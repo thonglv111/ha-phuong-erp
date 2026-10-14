@@ -2,7 +2,7 @@
 
 Mẫu `CK LUONG ỨNG T8.2026.xlsx`: sheet `eMB_BulkPayment`, dòng 1 tiêu đề, dòng 2 đầu cột, dữ liệu từ
 dòng 3 — STT · Số tài khoản · Tên thụ hưởng (IN HOA không dấu) · Ngân hàng · Số tiền · Chi tiết
-("CTY SAO VIET NHAT CHI LUONG T8.2026 DOT 1"). Chủ: *"tiền mặt thì ghi tiền mặt, còn chuyển khoản
+("CTY HA PHUONG CHI LUONG T8.2026 DOT 1"). Chủ: *"tiền mặt thì ghi tiền mặt, còn chuyển khoản
 thì ghi số tài khoản, tên ngân hàng của nhân viên"*.
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ def test_chi_tiet_la_ly_do_trong_thi_cau_mac_dinh():
     from app.services.tam_ung_excel import chi_tiet_thanh_toan
     ly_do = "Tạm ứng lương tháng 09/2026"
     assert chi_tiet_thanh_toan("tam_ung", 2026, 9, ly_do) == "TAM UNG LUONG THANG 09/2026"
-    assert chi_tiet_thanh_toan("luong_dot_1", 2026, 8, "  ") == "CTY SAO VIET NHAT CHI LUONG T8.2026 DOT 1"
+    assert chi_tiet_thanh_toan("luong_dot_1", 2026, 8, "  ") == "CTY HA PHUONG CHI LUONG T8.2026 DOT 1"
     assert len(chi_tiet_thanh_toan("tam_ung", 2026, 9, "x" * 300)) == 140
 
 

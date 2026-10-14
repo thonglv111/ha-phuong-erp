@@ -4099,7 +4099,7 @@
    (2) KHUÔN 4 — ELLIPSIS NUỐT TÊN.
    `.cc-loc-card-title` (`cham-cong.css:1348`) và `.cc-name-link` (`cham-cong.css:2833`) đều
    nowrap + `text-overflow: ellipsis`, riêng cái sau còn chốt `max-width: 130px`. Đo: tên điểm
-   chấm công cần 232px chỉ được 176px nên hiện "Xưởng in Sao Việt Nh…" (ảnh `t17b-diem-01.png`);
+   chấm công cần 232px chỉ được 176px nên hiện "Xưởng in Hà Phương Nh…" (ảnh `t17b-diem-01.png`);
    tên nhân viên trong Bảng công tháng cần 140-159px chỉ được 130px nên hiện "Nguyễn Thị Bích
    T…", "Phạm Thị Hồng Nh…" (ảnh `t17c-bangcong-09.png`). Chữa theo §45: ở màn hẹp cho xuống
    dòng. Dùng `overflow-wrap: break-word` chứ KHÔNG dùng `anywhere` (lý do ở §33: `anywhere`

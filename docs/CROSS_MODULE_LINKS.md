@@ -107,7 +107,7 @@ Consumer-Driven Contract (Pact) · Acyclic Dependencies Principle (Martin).
 > Ghi chú số hiệu (Planner chốt trước generate): `dm_chiet_khau` (SEAM-23) chưa có trong §38 L1056 →
 > đề xuất bổ sung `module_key`; enum `vehicle_type`/`expense_group`, đơn vị `capacity_kg`, tiền tố mã
 > (`GY###`/`KM###`/`XE###`/`TX###`), `driver_type`, `scope_product_type` (chiết khấu) đều **[chưa xác
-> nhận]** — chờ SVN, giữ nhãn trong feat.
+> nhận]** — chờ HP, giữ nhãn trong feat.
 
 ## Loại seam thường gặp
 - **port-interface** — bên cần định nghĩa interface, bên cung cấp implement (mặc định, linh hoạt nhất).

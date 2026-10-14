@@ -2069,7 +2069,7 @@ def test_xin_so_duong_cho_mat_hang_thieu_don_vi_van_bao_loi_doc_duoc(
     assert "báo kỹ thuật" in loi        # phần ĐẶC TRƯNG của chốt chặn — xem chú thích test trên
 
 
-# --- Vá sau nghiệm thu trên Postgres thật (DB dùng-một-lần svn_erp_wt_denghi) ----------------
+# --- Vá sau nghiệm thu trên Postgres thật (DB dùng-một-lần hp_erp_wt_denghi) ----------------
 
 def test_don_vi_gui_kho_khong_bao_gio_len_don_vi_tho_hon_goc(db):
     """Danh mục THẬT khai giấy gốc = "kg" (`seed_rebuild`, mọi dòng `don_vi_gia="kg"`) và có cạnh

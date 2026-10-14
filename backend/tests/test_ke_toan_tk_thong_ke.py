@@ -31,7 +31,7 @@ def _tai_khoan(client, h, *, so_tk="111222333") -> dict:
     r = client.post(
         "/api/accounting/company-bank-accounts",
         json={
-            "account_holder": "CÔNG TY SAO VIỆT NHẬT",
+            "account_holder": "CÔNG TY HÀ PHƯƠNG",
             "account_number": so_tk,
             "bank_name": "Vietcombank",
             "bank_branch": "Hà Nội",

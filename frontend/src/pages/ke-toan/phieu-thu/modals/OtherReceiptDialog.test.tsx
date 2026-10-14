@@ -18,7 +18,7 @@ vi.mock("../../../../api/client", async (goc) => ({
 import { OtherReceiptDialog } from "./OtherReceiptDialog";
 
 const TK = [
-  { id: 3, bank_name: "MB", account_number: "933134668", currency: "VND" },
+  { id: 3, bank_name: "MB", account_number: "123456789", currency: "VND" },
   { id: 4, bank_name: "VCB", account_number: "0281000456789", currency: "USD" },
 ];
 

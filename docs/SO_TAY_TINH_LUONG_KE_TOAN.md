@@ -1,5 +1,5 @@
 # SỔ TAY TÍNH LƯƠNG
-## NHÀ MÁY IN SAO VIỆT NHẬT — Bản dùng cho kế toán tiền lương và nhân sự
+## NHÀ MÁY IN HÀ PHƯƠNG — Bản dùng cho kế toán tiền lương và nhân sự
 
 > **Đọc dòng này trước khi làm bất cứ việc gì.**
 >

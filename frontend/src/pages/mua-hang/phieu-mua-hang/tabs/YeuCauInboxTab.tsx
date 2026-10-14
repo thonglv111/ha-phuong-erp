@@ -144,7 +144,7 @@ export function YeuCauInboxTab({
   openYcmh?: (code: string) => void;
   onMoLenh?: (l: MuaChoLenh) => void;
 }) {
-  const [xemTheo, setXemTheo] = useXemTheo("svn.mua-hang.yeu-cau.xem-theo", "mon");
+  const [xemTheo, setXemTheo] = useXemTheo("hp.mua-hang.yeu-cau.xem-theo", "mon");
   // Cột của hai lưới — nhớ riêng cho màn Mua hàng (cùng lưới ở Yêu cầu mua hàng nhớ khoá khác).
   const cotYc = useCotBang("mh-yc", COT_YEU_CAU);
   const cotMon = useCotBang("mh-yc-mon", COT_MON);

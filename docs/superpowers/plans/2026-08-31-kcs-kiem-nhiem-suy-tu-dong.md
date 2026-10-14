@@ -128,7 +128,7 @@ sang dựng bằng cách gán `department_id` của bước CUỐI trỏ tới m
 
 ## Nghiệm thu — verify UI thật trên dev-browser (2026-08-31 → 2026-09-01)
 
-Migration `0252` chạy sạch trên Postgres dev thật (`svn_erp_local`, cổng 5433) lúc uvicorn khởi
+Migration `0252` chạy sạch trên Postgres dev thật (`hp_erp_local`, cổng 5433) lúc uvicorn khởi
 động — kiểm bằng cách vào Danh mục Công đoạn/LSX routing, không còn cột `la_kcs` khai tay. Backend
 :8030 + frontend :5190 riêng cho worktree này, đăng nhập `admin`/`admin123`.
 

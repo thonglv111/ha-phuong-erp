@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiError, api, assetUrl, type PublicScan } from "../api/client";
 import { fmtDateISO } from "../utils/format";
 import { fmtQty } from "./khoShared";
-import logoUrl from "../assets/sao-viet-nhat-logo-mark.png";
+import logoUrl from "../assets/ha-phuong-logo-mark.png";
 import "./public-scan.css";
 
 // Trạng thái ô/tổng CHỈ dựa vào TỒN: còn hàng = "Bình thường", hết = "Hết hàng".
@@ -80,7 +80,7 @@ export function PublicScanPage({ scanToken }: { scanToken: string }) {
     <div className="pscan">
       <header className="pscan__brand">
         <img className="pscan__brand-logo" src={logoUrl} alt="" width={30} height={30} />
-        <span className="pscan__brand-text">Sao Việt Nhật · Tra kho</span>
+        <span className="pscan__brand-text">Hà Phương · Tra kho</span>
       </header>
 
       <main className="pscan__main">
@@ -248,7 +248,7 @@ export function PublicScanPage({ scanToken }: { scanToken: string }) {
         ) : null}
       </main>
 
-      <footer className="pscan__foot">Sao Việt Nhật ERP · Dữ liệu tồn kho tại thời điểm tra cứu</footer>
+      <footer className="pscan__foot">Hà Phương ERP · Dữ liệu tồn kho tại thời điểm tra cứu</footer>
 
       {zoom && data?.anh_url && (
         <div

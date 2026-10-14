@@ -7,7 +7,7 @@ không phải sửa dòng nào:
 
   - **Không có Redis** (test, máy dev): đẩy IN-PROCESS: mọi kết nối SSE nằm chung 1 tiến trình
     nên 1 dict trong RAM là đủ. Ràng buộc: đúng **1 uvicorn worker**.
-  - **Có Redis**: `publish/broadcast` bắn lên channel `svn:events`, mỗi worker `SUBSCRIBE` rồi
+  - **Có Redis**: `publish/broadcast` bắn lên channel `hp:events`, mỗi worker `SUBSCRIBE` rồi
     bơm vào subscriber cục bộ của mình → chạy được **nhiều worker**. Redis chớp tắt thì rơi về
     đẩy cục bộ (người cùng worker vẫn nhận) và tự nối lại.
 
@@ -34,7 +34,7 @@ from collections.abc import Iterable
 from typing import Any
 
 # Mọi worker cùng nghe một channel; `user_id = None` nghĩa là broadcast (hoặc gửi theo `dich`).
-CHANNEL = "svn:events"
+CHANNEL = "hp:events"
 
 # Người nhận bị rớt tin (hàng đợi đầy — mạng chậm, tab ngủ) ⇒ giao diện tự nạp lại badge + màn
 # đang mở thay vì tin rằng mình đang đủ tin.

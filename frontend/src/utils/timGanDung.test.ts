@@ -13,7 +13,7 @@ describe("boDau", () => {
     expect(boDau("Đóng gói")).toBe("dong goi");
   });
   it("gom mọi thứ không phải chữ/số thành MỘT khoảng trắng", () => {
-    expect(boDau("SVN-DL250 · Duplex 250gsm")).toBe("svn dl250 duplex 250gsm");
+    expect(boDau("HP-DL250 · Duplex 250gsm")).toBe("hp dl250 duplex 250gsm");
   });
 });
 
@@ -41,6 +41,6 @@ describe("khopGanDung", () => {
     expect(khopGanDung(MAY, "   ")).toBe(true);
   });
   it("số dính chữ tách được: 'duplex 250' khớp 'Duplex 250gsm'", () => {
-    expect(khopGanDung("SVN-DL250 · Duplex 250gsm", "duplex 250")).toBe(true);
+    expect(khopGanDung("HP-DL250 · Duplex 250gsm", "duplex 250")).toBe(true);
   });
 });

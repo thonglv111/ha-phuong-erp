@@ -7,7 +7,7 @@
 // để không lặp vô hạn nếu lỗi là thật).
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
-const CO_DA_TAI_LAI = "svn-tai-lai-vi-chunk";
+const CO_DA_TAI_LAI = "hp-tai-lai-vi-chunk";
 
 /** Lỗi do không nạp được một module động (chunk JS) — thường vì vừa deploy bản mới. */
 export function laLoiNapChunk(err: unknown): boolean {

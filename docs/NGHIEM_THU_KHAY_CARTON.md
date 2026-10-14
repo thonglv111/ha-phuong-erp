@@ -1,6 +1,6 @@
 # Nghiệm thu công thức Tính giá — phiếu vàng ĐAI QUẤN THE FISSHER (NextPrint)
 
-> **Vai trò:** Phiếu thật của NextPrint dùng làm **"đáp án chuẩn" (golden case)** để kiểm chứng engine tính giá SVN. Mọi thay đổi engine phải giữ phiếu này khớp.
+> **Vai trò:** Phiếu thật của NextPrint dùng làm **"đáp án chuẩn" (golden case)** để kiểm chứng engine tính giá HP. Mọi thay đổi engine phải giữ phiếu này khớp.
 > **Nguồn:** ảnh phiếu tính giá NextPrint (Trí Thành Software) — số phiếu QUO-049/07, ngày 03/07/2026.
 > **Liên quan:** [DATA_CONTRACTS.md](./DATA_CONTRACTS.md) (công thức) · [DANH_MUC_TINH_GIA.md](./DANH_MUC_TINH_GIA.md) (danh mục).
 
@@ -29,7 +29,7 @@
 |---|---|---|---|---|
 | Số con/khổ | floor(68/21,59) × floor(101,5/100,33) = 3×1 | **3** | 3 | ✅ |
 | Số tờ tốt | ceil(20.000 / 3) | **6.667** | 6.666 *(giấy)* / 6.667 *(lượt)* | ⚠️ NextPrint tự lệch |
-| Makeready | norm (SVN cấu hình) | 250 | 250 | ✅ |
+| Makeready | norm (HP cấu hình) | 250 | 250 | ✅ |
 | Tổng tờ | tờ tốt + makeready | 6.666+250 = 6.916 | 6.916 | ✅ |
 | Tiền giấy | tổng tờ × đơn giá/tờ = 6.916 × 5.384 | **37.235.744** | 37.235.744 | ✅ |
 | Số kẽm | màu × **số bộ khuôn** × tay = 6 × **1** × 1 | **6** | 6 | ✅ |
@@ -50,21 +50,21 @@
 
 | # | Quyết định | Ghi chú |
 |---|---|---|
-| **1** | **Số tờ luôn `ceil`**, nhất quán mọi chỗ (giấy = lượt = gia công) | Bỏ kiểu NextPrint chỗ 6.666 chỗ 6.667. **Giá trị chuẩn SVN = 6.667** (⇒ tổng tờ 6.917). |
+| **1** | **Số tờ luôn `ceil`**, nhất quán mọi chỗ (giấy = lượt = gia công) | Bỏ kiểu NextPrint chỗ 6.666 chỗ 6.667. **Giá trị chuẩn HP = 6.667** (⇒ tổng tờ 6.917). |
 | **2** | **Gia công tính trên số tờ TỐT, KHÔNG gồm makeready** | Tờ canh máy bỏ trước gia công. Hao riêng của gia công xử lý bằng **tỷ lệ đạt** (reverse chain). |
-| **3** | **Makeready = norm SVN cấu hình** (tra theo màu/máy) | Phiếu này 250 tờ cho 6 màu. Engine mặc định chỉ là fallback. |
+| **3** | **Makeready = norm HP cấu hình** (tra theo màu/máy) | Phiếu này 250 tờ cho 6 màu. Engine mặc định chỉ là fallback. |
 | **4** | **Kẽm tra giá theo KHỔ KẼM** (79×103), tách khổ giấy | `PlateDieRate` định giá theo khổ bản kẽm/máy CTP. |
-| **5** | **Công in là dòng riêng, cho nhập 0** | Engine vẫn tính theo lượt-màu (D1); SVN nhập 0 thì ra 0. |
+| **5** | **Công in là dòng riêng, cho nhập 0** | Engine vẫn tính theo lượt-màu (D1); HP nhập 0 thì ra 0. |
 | **6** | **Làm tròn giá bán lên bội số 10** (cấu hình được) | 2.308 → 2.310. Quy tắc ở lớp Báo giá. |
 
-> ⚠️ **Lưu ý giá trị chuẩn SVN ≠ NextPrint 1 tờ:** do quyết định #1 (ceil), SVN sẽ tính **6.917 tờ** (không phải 6.916). Chênh 1 tờ (~5.384đ) là **cố ý** (an toàn, không thiếu hàng). Golden test SVN assert **6.917**, không phải 6.916.
+> ⚠️ **Lưu ý giá trị chuẩn HP ≠ NextPrint 1 tờ:** do quyết định #1 (ceil), HP sẽ tính **6.917 tờ** (không phải 6.916). Chênh 1 tờ (~5.384đ) là **cố ý** (an toàn, không thiếu hàng). Golden test HP assert **6.917**, không phải 6.916.
 
 ---
 
 ## 4. Quan hệ Đơn hàng ↔ Tính giá (từ phiếu này)
 
 - Trên NextPrint, đơn giá dòng **Danh sách ấn phẩm** (872) là **ô gõ tay tự do**, **KHÔNG đồng bộ** từ bài tính giá (2.308/2.310). Phần mềm nhận cả giá **dưới giá vốn** mà **không cảnh báo**.
-- **Quyết định SVN (tốt hơn NextPrint):**
+- **Quyết định HP (tốt hơn NextPrint):**
   1. Đơn giá dòng đơn hàng **mặc định lấy từ báo giá/tính giá**, vẫn **cho sửa tay**.
   2. Giá gõ tay **< giá vốn → cảnh báo "bán dưới giá vốn"** (không chặn, ghi audit).
   3. **Snapshot copy-on-write khi chốt** — khóa cả giá vốn lẫn giá bán.

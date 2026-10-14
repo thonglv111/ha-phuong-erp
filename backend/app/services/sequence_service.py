@@ -40,7 +40,7 @@ FLAT_PREFIX_MAP = {
 
 # #18 — múi giờ NGHIỆP VỤ (VN = UTC+7, không DST → offset cố định, không cần tzdata). Server
 # thường chạy UTC nên date.today() lệch ngày ~7 giờ đầu năm mới giờ VN → mã sinh sai năm
-# (BG26 thay vì BG27). TODO(SVN): xác nhận múi giờ (nếu có chi nhánh khác múi giờ thì đổi).
+# (BG26 thay vì BG27). TODO(HP): xác nhận múi giờ (nếu có chi nhánh khác múi giờ thì đổi).
 BUSINESS_TZ = timezone(timedelta(hours=7))
 
 

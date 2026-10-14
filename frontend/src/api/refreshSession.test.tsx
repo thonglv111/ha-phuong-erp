@@ -94,7 +94,7 @@ describe("làm mới phiên — một lượt /refresh tại một thời điể
       },
     });
     await refreshSession();
-    expect(tenKhoa).toEqual(["svn-auth-refresh"]);
+    expect(tenKhoa).toEqual(["hp-auth-refresh"]);
   });
 });
 

@@ -1,4 +1,4 @@
-# AGENTS.md — Sao Việt Nhật ERP (SVN)
+# AGENTS.md — Hà Phương ERP (HP)
 
 ERP in offset đa phân hệ, full-stack. Chi tiết vận hành: README.md. Bản đồ tài liệu ở cuối file này.
 progress.md ĐÃ CŨ (dừng ở RBAC) — ĐỪNG tin nó để biết trạng thái hiện tại;
@@ -31,7 +31,7 @@ progress.md ĐÃ CŨ (dừng ở RBAC) — ĐỪNG tin nó để biết trạng 
 
 ## Triển khai
 
-- Live: <https://svn.superbai.io> — GitHub Actions → Docker Compose VPS. Push `main` = TỰ DEPLOY.
+- Live: <https://hp.superbai.io> — GitHub Actions → Docker Compose VPS. Push `main` = TỰ DEPLOY.
 - Repo private thuộc `thonglv111`: cần `gh auth switch --user thonglv111` mới fetch/push được.
 - Commit/push CHỈ khi mình yêu cầu.
 

@@ -4,7 +4,7 @@
 > `superpowers:executing-plans` để chạy plan này theo từng Task. Các bước dùng cú pháp checkbox
 > (`- [ ]`) để đánh dấu tiến độ.
 
-**Goal:** Mỗi màn của SVN dùng được thật trên điện thoại 375px — không mất nội dung, không chữ
+**Goal:** Mỗi màn của HP dùng được thật trên điện thoại 375px — không mất nội dung, không chữ
 chồng chữ, không chữ quá khổ, mọi nút/popup đều với tới và đọc được.
 
 **Architecture:** Sửa TẬP TRUNG ở một file lớp phủ `frontend/src/styles/responsive.css` (nạp thứ
@@ -20,7 +20,7 @@ mục `§N` → thao tác lại đúng chỗ đó → chụp bằng chứng đã
 *"có nhiều chỗ khi thao tác dưới điện thoại khó với khó nhìn á, tôi muốn bạn thao tác rồi chỉnh
 chi tiết từng màn một sâu nhất có thể"* và *"nhiều module popup nút các thứ khi ở điện thoại thì
 bị cắt mất lắm, hoặc chữ chồng lên nhau, hoặc chữ to đùng"*.
-Bộ nhớ nền: `.claude/projects/D--jobs-SVN/memory/bay-giao-dien-dien-thoai-svn.md`.
+Bộ nhớ nền: `.claude/projects/D--jobs-HAPHUONG/memory/bay-giao-dien-dien-thoai-hp.md`.
 
 ---
 
@@ -61,7 +61,7 @@ Bộ nhớ nền: `.claude/projects/D--jobs-SVN/memory/bay-giao-dien-dien-thoai-
 
 ## Sáu khuôn lỗi — soi đúng sáu chỗ này trước khi dò lung tung
 
-Đã đo toàn hệ: gần như mọi lỗi điện thoại của SVN rơi vào sáu khuôn dưới đây, không phải lỗi lẻ
+Đã đo toàn hệ: gần như mọi lỗi điện thoại của HP rơi vào sáu khuôn dưới đây, không phải lỗi lẻ
 từng màn. Mỗi task đều bắt đầu bằng việc soi sáu khuôn này.
 
 | # | Khuôn | Dấu hiệu trên ảnh | Cách chữa mẫu |
@@ -300,7 +300,7 @@ rồi lặp lại bước tương ứng.
 - [x] **Bước 6: Kiểm cân ngoặc + đánh dấu**
 
 ```bash
-python -c "import io;s=io.open('D:/jobs/SVN/frontend/src/styles/responsive.css',encoding='utf-8').read();d=0
+python -c "import io;s=io.open('D:/jobs/HP/frontend/src/styles/responsive.css',encoding='utf-8').read();d=0
 for c in s: d += 1 if c=='{' else (-1 if c=='}' else 0)
 print('depth',d,'muc',s.count('/* ===== §'))"
 ```
@@ -985,7 +985,7 @@ Chạy bộ đo (tràn màn · chồng chữ · chữ ≥22px · bảng chết c
 
 - [ ] **Bước 4: Cập nhật bộ nhớ**
 
-Cập nhật `.claude/projects/D--jobs-SVN/memory/bay-giao-dien-dien-thoai-svn.md`: bổ sung khuôn 5
+Cập nhật `.claude/projects/D--jobs-HAPHUONG/memory/bay-giao-dien-dien-thoai-hp.md`: bổ sung khuôn 5
 (chồng chữ) và khuôn 6 (chữ quá khổ) vào danh sách bốn khuôn hiện có.
 
 - [ ] **Bước 5: Xin phép commit**

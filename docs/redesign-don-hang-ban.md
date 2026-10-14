@@ -1,4 +1,4 @@
-# Thiết kế Module Đơn hàng bán — Sao Việt Nhật ERP
+# Thiết kế Module Đơn hàng bán — Hà Phương ERP
 
 > Khâu ④ luồng kinh doanh: **Báo giá đã duyệt → Chốt đơn**.
 > Chốt 2026-07-15, sau 2 vòng phản biện nghiệp vụ (góc chủ nhà in + góc kiểm soát ERP).

@@ -16,7 +16,7 @@
 - UI tiếng Việt; không chữ đậm; không "·"/dấu phẩy nối dữ liệu; không hồng; không viền một cạnh; chip trạng thái bộ `--tt-*`; màu chỉ cho chip phân loại.
 - Ngăn dùng độ rộng chung `--kt-ngan-w` (1180px), có kéo mép trái như các ngăn khác (xem memory "ngăn chi tiết: chia tab + kéo rộng" — tìm hook kéo rộng đang dùng: `grep -rn "kt-ngan-w" frontend/src --include=*.tsx`).
 - Màn có thanh bên ⇒ hẹp dùng `@container`, không `@media`, cho bố cục trong ngăn (`.thsx-panel { container-type: inline-size }`).
-- Sáu khuôn lỗi điện thoại (memory `bay-giao-dien-dien-thoai-svn`): không `space-between` ép giãn, bảng không ép 100% khi cuộn ngang, không hover-only, không ellipsis cắt số, không lưới đều cứng, không cỡ chữ cứng.
+- Sáu khuôn lỗi điện thoại (memory `bay-giao-dien-dien-thoai-hp`): không `space-between` ép giãn, bảng không ép 100% khi cuộn ngang, không hover-only, không ellipsis cắt số, không lưới đều cứng, không cỡ chữ cứng.
 - Ô ngày/giờ dùng `ChonNgay`/`ChonGio`/`ChonNgayGio`; ô tiền/số chịu bộ gõ Việt (`OGoDinhDang` nếu định dạng theo phím).
 - KHÔNG chạy `./init.ps1`; `npx tsc --noEmit -p .`, `npx vitest run <file>`; pytest nhắm file cho phần backend.
 - `ThsxDrawer.tsx`, `ThsxDrawer.test.tsx`, `thuc-hien-sx.css` đang có thay đổi chưa commit của phiên khác (KCS): Edit chèn đúng chỗ, không stash/checkout, không commit trừ khi được bảo.

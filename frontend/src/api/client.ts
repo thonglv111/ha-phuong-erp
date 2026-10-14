@@ -382,7 +382,7 @@ export function registerAuthCallbacks(cb: {
 }
 
 /** Khoá Web Locks dùng chung mọi tab cùng origin. */
-const REFRESH_LOCK = "svn-auth-refresh";
+const REFRESH_LOCK = "hp-auth-refresh";
 /** Hạn chờ riêng của lượt /refresh (ngắn hơn hạn ghi 60 s mặc định) — xem `refreshSession`. */
 const HAN_LAM_MOI_MS = 15_000;
 

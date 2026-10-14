@@ -1,4 +1,4 @@
-# HƯỚNG DẪN SỬ DỤNG SAO VIỆT NHẬT ERP
+# HƯỚNG DẪN SỬ DỤNG HÀ PHƯƠNG ERP
 
 ## Nhân sự & Lương · Thu mua · Kế toán
 

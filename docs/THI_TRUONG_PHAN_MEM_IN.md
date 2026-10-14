@@ -1,6 +1,6 @@
 # Thị trường phần mềm ngành in ấn & Domain nghiệp vụ in
 
-> **Mục đích:** Benchmark cho ERP nhà máy in offset đang tự xây (dự án SVN — stack FastAPI + React, tích hợp MISA).
+> **Mục đích:** Benchmark cho ERP nhà máy in offset đang tự xây (dự án HP — stack FastAPI + React, tích hợp MISA).
 > **Nguồn:** Nghiên cứu đa nguồn có kiểm chứng đối kháng (deep-research 2026-07-03) — 20 nguồn, 76 luận điểm, kiểm chứng 25 luận điểm quan trọng (**23 xác nhận / 2 bị bác**). Ký hiệu `[3-0]` = 3/3 phiếu xác nhận.
 > **Cảnh báo nguồn:** Phần lớn claim về năng lực sản phẩm dựa trên trang vendor / thông cáo báo chí — là *năng lực được quảng bá*, chưa benchmark hiệu năng độc lập. Vùng giá là yếu nhất.
 
@@ -9,7 +9,7 @@
 ## MỤC LỤC
 - [A. Domain nghiệp vụ in ấn (nền tảng)](#a-domain-nghiệp-vụ-in-ấn-nền-tảng)
 - [B. Thị trường phần mềm in ấn](#b-thị-trường-phần-mềm-in-ấn)
-- [C. Đối chiếu cho SVN (benchmark)](#c-đối-chiếu-cho-svn-benchmark)
+- [C. Đối chiếu cho HP (benchmark)](#c-đối-chiếu-cho-hp-benchmark)
 - [D. Nguồn tham khảo](#d-nguồn-tham-khảo)
 
 > 📄 **Tài liệu liên quan:** [DANH_MUC_TINH_GIA.md](./DANH_MUC_TINH_GIA.md) — các danh mục cấu hình cần khai để tính được giá (sơ đồ danh mục → biến công thức).
@@ -63,7 +63,7 @@ Tiền lãi = Lãi suất × Doanh số
 - **JDF** (Job Definition Format — CIP4, ra đời **2000**): job ticket dạng XML mô tả toàn bộ vòng đời job — từ ý định khách hàng → thông số prepress / press / finishing.
 - **JMF / XJMF** (Job Messaging Format): thông điệp XML **thời gian thực** giữa MIS ↔ thiết bị xưởng (nộp job, tracking, tiêu hao vật tư, điều khiển queue/pipe).
 - **Vai trò:** đây là **điểm tích hợp mấu chốt** giữa máy móc xưởng in và tầng MIS/ERP → cho phép *pre/post-calculation* (đối chiếu giá dự toán vs chi phí thực tế) một cách tự động.
-- **Hệ quả cho SVN:** bất kỳ Print MIS/ERP nghiêm túc nào cũng thiết kế xoay quanh JDF/JMF. SVN cần quyết sớm: hỗ trợ JDF/JMF cho tích hợp máy CTP/in/bế, hay dựa vào job ticket thủ công (tùy nền thiết bị thực tế).
+- **Hệ quả cho HP:** bất kỳ Print MIS/ERP nghiêm túc nào cũng thiết kế xoay quanh JDF/JMF. HP cần quyết sớm: hỗ trợ JDF/JMF cho tích hợp máy CTP/in/bế, hay dựa vào job ticket thủ công (tùy nền thiết bị thực tế).
 
 ### B3. Sản phẩm quốc tế `[xác nhận 3-0]`
 
@@ -75,7 +75,7 @@ Phân khúc theo quy mô xưởng:
 | **Vừa – lớn (commercial)** | **Tharstern, PrintVis, Avanti Slingshot, eProductivity/EFI PACE, PrintIQ, HiFlow, Accura, PressWise** | MIS/ERP đầy đủ, giá custom-quote |
 | **Workflow / tự động hóa thiết bị** | **Heidelberg Prinect**, HP PrintOS, Esko | Gắn máy in / CTP / bế |
 
-**Đáng chú ý cho SVN:**
+**Đáng chú ý cho HP:**
 
 - **PrintVis** `[3-0]` — MIS/ERP **nhúng hoàn toàn trong Microsoft Dynamics 365 Business Central**: không phải MIS đứng riêng, thừa hưởng tài chính / CRM / báo cáo của BC (chung một database), khỏi cần phần mềm kế toán tách rời. Đây là **mô hình quốc tế gần nhất với mục tiêu SVN tích hợp MISA**. Chức năng lõi: estimating/quoting, job costing, production planning, shop-floor với electronic job ticket real-time, tồn kho, CRM, hóa đơn. Nhắm mọi quy mô nhà in (commercial, packaging, label, large format, apparel, quick print) — **không khuyến nghị cho startup** (phức tạp, chi phí cao; triển khai ~$36k–$100k+).
 
@@ -95,11 +95,11 @@ Phân khúc theo quy mô xưởng:
   7. Nhân sự / Lương
   8. Thu chi (tài chính)
 
-  → Cấu trúc **gần trùng khớp bản đồ module SVN đang xây** — đối thủ nội địa sát nhất để đối chiếu.
+  → Cấu trúc **gần trùng khớp bản đồ module HP đang xây** — đối thủ nội địa sát nhất để đối chiếu.
 
 - **MekongSoft / Phần mềm Việt** — phần mềm quản lý xưởng in offset / bao bì / quảng cáo, tùy biến, nhắm nhà in nhỏ–vừa.
 
-- **giainoffset.com** `[xác nhận 3-0]` — công cụ tính giá offset (Excel) mã hóa đúng logic domain SVN cần:
+- **giainoffset.com** `[xác nhận 3-0]` — công cụ tính giá offset (Excel) mã hóa đúng logic domain HP cần:
   - **Cost-plus:** giấy + công in + nhân công/overhead + **bù hao in** + lãi bậc thang; xác nhận verbatim `Tiền lãi = Lãi suất × Doanh số` và `Doanh số = Giá vốn / (100% − Lãi suất)`.
   - **Bình bài tự động ("Bình Bài Tự Động")** tự chọn 1 trong **4 kiểu layout** theo thông số / số lượng / khổ máy:
     | Kiểu | Tên VN | Tên EN | Logic chọn |
@@ -108,7 +108,7 @@ Phân khúc theo quy mô xưởng:
     | 2 | In Tự trở | Work-and-turn | số con chẵn, chia 2 theo cạnh dài |
     | 3 | In Trở nhíp | Work-and-tumble | trở theo cạnh ngắn |
     | 4 | In A-B | Sheetwise / separate forms | khi tờ chung không là bội số kích thước sản phẩm |
-  - → Là **template cụ thể cho engine bình bài + bù hao của SVN**.
+  - → Là **template cụ thể cho engine bình bài + bù hao của HP**.
 
 ### B5. Xu hướng `[xác nhận 3-0]`
 - **Cloud + AI tự động hóa + hybrid offset/digital.**
@@ -122,9 +122,9 @@ Phân khúc theo quy mô xưởng:
 
 ---
 
-## C. ĐỐI CHIẾU CHO SVN (benchmark)
+## C. ĐỐI CHIẾU CHO HP (benchmark)
 
-| Năng lực chuẩn thị trường | SVN đang có? | Ghi chú |
+| Năng lực chuẩn thị trường | HP đang có? | Ghi chú |
 |---|---|---|
 | Estimating / tính giá offset cost-plus | ✅ Có | `pricing_engine`, tách Tính giá ≠ Báo giá |
 | Imposition / ghép bài | ⚠️ Một phần | Có `PrintForm`/`GangPlacement` + gợi ý số con/khổ; **nên bổ sung 4 mode như giainoffset** |
@@ -136,7 +136,7 @@ Phân khúc theo quy mô xưởng:
 | CRM | ⚠️ Một phần | Có Khách hàng, chưa CRM đầy đủ |
 
 ### Khuyến nghị rút ra
-1. **JDF/JMF** là điểm tích hợp thiết bị mà mọi MIS/ERP quốc tế đều xoay quanh → SVN nên quyết sớm: triển khai JDF/JMF hay dựa job ticket thủ công (tùy nền thiết bị thực của SVN).
+1. **JDF/JMF** là điểm tích hợp thiết bị mà mọi MIS/ERP quốc tế đều xoay quanh → HP nên quyết sớm: triển khai JDF/JMF hay dựa job ticket thủ công (tùy nền thiết bị thực của HP).
 2. **Mô hình PrintVis (nhúng trong BC)** là bản tham chiếu cho câu hỏi kiến trúc: MISA sync lỏng có đủ không, hay cần single-database để job-costing chính xác hơn?
 3. **giainoffset** là template domain sát nhất cho engine bình bài + bù hao → đối chiếu trực tiếp khi hoàn thiện đặc tả #7 (sản phẩm nhiều cấu phần) và logic imposition.
 

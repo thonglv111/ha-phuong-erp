@@ -12,7 +12,7 @@
 --       < scripts/xoa-tam-ung-thang-9-2026.sql
 --
 -- SAO LƯU TRƯỚC (bắt buộc — xoá rồi là không hoàn lại được; file phải cỡ MB, rỗng là hỏng):
---   docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > svn-$(date +%F-%H%M).sql
+--   docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > hp-$(date +%F-%H%M).sql
 --
 -- MẶC ĐỊNH KẾT THÚC BẰNG ROLLBACK: lần chạy đầu chỉ để XEM. Đọc bảng + NOTICE, khớp với màn hình
 -- (Tất cả 122 · Chờ duyệt 120 · Đã chi 1 · Từ chối/Huỷ 1) rồi mới đổi ROLLBACK ở cuối thành COMMIT.

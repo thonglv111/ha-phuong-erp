@@ -70,7 +70,7 @@ jobs:
             # môi trường KHÔNG được chạy chồng nhau — tranh CPU/RAM làm prod chậm, cả hai cùng migrate
             # cùng lúc thì khó đoán. Khoá giữ tới khi shell này thoát.
             echo "→ Chờ khoá deploy của VPS (môi trường kia có thể đang deploy)"
-            exec 9>/tmp/erp-svn-deploy.lock
+            exec 9>/tmp/erp-hp-deploy.lock
             if ! flock -w 1200 9; then
               echo "DỪNG: chờ khoá deploy quá 20 phút — lần deploy khác đang kẹt? Kiểm: ps aux | grep 'docker compose'"
               exit 1
@@ -148,7 +148,7 @@ jobs:
 
             # Kiểm thêm ĐƯỜNG THẬT người dùng đi: nginx (web) → backend. Backend healthy mà nginx
             # không tới được (sai tên service, resolver, web chưa lên) thì người dùng vẫn chỉ thấy lỗi.
-            # Gọi trong container `web` vì mỗi môi trường bind cổng khác nhau (stg 8181, prod 8180).
+            # Gọi trong container `web` vì mỗi môi trường bind cổng khác nhau (stg 8281, prod 8280).
             echo "→ Kiểm /api/health qua nginx (web → backend)"
             OK=0
             for i in $(seq 1 10); do
@@ -173,5 +173,5 @@ jobs:
             # và staging chung VPS, không dọn hộ project kia.
             echo "→ Dọn image cũ"
             PROJECT=$(grep -E '^COMPOSE_PROJECT_NAME=' .env | tail -n1 | cut -d= -f2- | tr -d "\"' " || true)
-            PROJECT=${PROJECT:-erp-svn}
+            PROJECT=${PROJECT:-erp-hp}
             docker image prune -f --filter "label=com.docker.compose.project=${PROJECT}"

@@ -1,9 +1,9 @@
-# Thiết kế lại Luồng Kinh doanh — Sao Việt Nhật ERP
+# Thiết kế lại Luồng Kinh doanh — Hà Phương ERP
 
 > Trạng thái: **BẢN THIẾT KẾ — CHƯA BUILD**. Khách hàng (CRM) + Tính giá đã xong.
 > Doc này thiết kế phần còn lại của luồng bán:
 > **Báo giá → Chốt đơn → Duyệt mẫu → (Sản xuất) → Giao hàng → Hóa đơn + Công nợ → Quyết toán.**
-> Con số thương mại (tỷ lệ cọc, hạn mức…) đánh dấu ⏳ chờ SVN xác nhận — KHÔNG hardcode, phải versioned.
+> Con số thương mại (tỷ lệ cọc, hạn mức…) đánh dấu ⏳ chờ HP xác nhận — KHÔNG hardcode, phải versioned.
 > Nguồn nền: `DOMAIN_NHA_MAY_IN.md` §8/§9/§32/§34/§42, `CROSS_MODULE_LINKS.md` (seam), `DB_SCHEMA.md`.
 
 ---
@@ -181,7 +181,7 @@ Ranh giới HYBRID (N1): ERP giữ chi tiết bán, MISA làm sổ + phát hành
   3. **Bút toán tổng hợp cuối kỳ** — doanh thu 511 · giá vốn 632 · công nợ 131 · thuế 3331 · chiết khấu 521 · hoa hồng 641 (theo bảng định khoản `AccountingMapping`, DOMAIN §42).
 - **Chiều ngược:** **số/ngày hóa đơn** từ MISA nhập về ERP → cập nhật `sales_invoices` (khớp công nợ AR).
 - **Kỳ đẩy:** theo **tháng** (hoặc theo lô).
-- ⏳ Cần lấy **mẫu cột Excel import thật của MISA SME** bên SVN để khớp template. Nâng API sau nếu chuyển AMIS/meInvoice.
+- ⏳ Cần lấy **mẫu cột Excel import thật của MISA SME** bên HP để khớp template. Nâng API sau nếu chuyển AMIS/meInvoice.
 
 ## 5. Hai cổng chặn
 
@@ -243,7 +243,7 @@ Phiếu bàn giao Chế bản/Kho **tái dùng seam có sẵn**, không tạo m�
 - Mỗi seam đóng: test skip → xanh + xoá stub + đổi trạng thái ⏳→✅ theo Context Map.
 - Backend phân tầng `routers → services → repositories → DB`; logic nghiệp vụ + engine ở services.
 
-## 10. Điểm còn treo (⏳ chờ SVN) + giả định tạm
+## 10. Điểm còn treo (⏳ chờ HP) + giả định tạm
 
 | Điểm | Giả định tạm (để dựng khung) |
 |---|---|
@@ -322,7 +322,7 @@ engine chiết khấu tự động (SEAM‑23, chiết khấu hiện nhập tay)
 
 - **Bản chất = A2, đặt sớm hơn:** bắt lỗi giá **trước khi gửi khách**, không đợi tới lúc chốt đơn.
 - **Điều kiện trip (ngưỡng cấu hình versioned):** biên lợi nhuận thấp (`min_margin_pct`) · bán dưới giá
-  vốn · giá trị đơn cao (`high_value_threshold` — vd 1 tỷ, chờ SVN chốt số). *(Vượt hạn mức công nợ
+  vốn · giá trị đơn cao (`high_value_threshold` — vd 1 tỷ, chờ HP chốt số). *(Vượt hạn mức công nợ
   KHÔNG ở đây — thuộc đơn hàng/Pha D.)*
 - **Cổng:** báo giá trip ngưỡng → **chặn hành động "Gửi khách"** (nháp→sent) tới khi **GĐ duyệt**. Bình
   thường → sales gửi thẳng. Ghi lý do + lưu vết + ghim số/ngưỡng (audit), cơ chế **"bao phủ"** (báo giá
@@ -368,9 +368,9 @@ engine chiết khấu tự động (SEAM‑23, chiết khấu hiện nhập tay)
 - **BG-3 (frontend):** nút từ PTG + màn Báo giá detail theo ảnh 1 + gỡ modal đa-pick. tsc + styleseed.
 - **BG-4 (dọn hệ cũ):** gỡ Estimate + xác nhận A1/A2 còn xanh.
 
-### 14.8 Còn treo (⏳ chờ SVN)
+### 14.8 Còn treo (⏳ chờ HP)
 
-- Ngưỡng đặc thù: **`high_value_threshold` = 1 tỷ (SVN CHỐT 2026-07-13)** — dùng CHUNG báo giá + đơn
+- Ngưỡng đặc thù: **`high_value_threshold` = 1 tỷ (HP CHỐT 2026-07-13)** — dùng CHUNG báo giá + đơn
   hàng (cùng một giá trị đơn), trong `services/exception_gate.py`. `min_margin_pct` = 15% (chờ soát
   lại theo overhead/hoa hồng). Màn cấu hình versioned để pha sau.
 - 1 PTG có nhiều "sản phẩm" là Ruột/Bìa (không bán rời): báo giá tách 2 dòng markup riêng (mặc định) hay

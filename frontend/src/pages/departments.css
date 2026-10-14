@@ -290,7 +290,7 @@
   min-width: 150px;
 }
 
-/* Custom styling for Select inside light floating dock — matches SVN native select */
+/* Custom styling for Select inside light floating dock — matches HP native select */
 .depts__dock-select-wrap select,
 .depts__dock-select-wrap .sel__btn {
   background: #ffffff !important;

@@ -7,7 +7,7 @@ thu"; cọc khách nộp bị trừ thẳng vào nợ như thể khách đã tr�
 `Ngày giao cam kết` — một cột kế hoạch mà Sale sửa được.
 
 **Nay:** công nợ CHỈ mọc khi kế toán **ghi nhận hóa đơn** (bước ⑤ "Hóa đơn" trong Vòng đời đơn).
-Hóa đơn đỏ xuất bên MISA, ở SVN chỉ chép lại số/ký hiệu/ngày.
+Hóa đơn đỏ xuất bên MISA, ở HP chỉ chép lại số/ký hiệu/ngày.
 
 Hệ quả đã được chốt và chấp nhận: **đơn đã chốt nhưng chưa xuất hóa đơn không tính vào hạn mức
 tín dụng nữa.**

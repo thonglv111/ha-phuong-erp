@@ -35,7 +35,7 @@
 # đừng cắt lưng chừng.
 #
 # Bí mật đọc từ `.env` cùng thư mục (KHÔNG commit). Bản mẫu duy nhất trong git: `.env.example`.
-name: erp-svn                          # COMPOSE_PROJECT_NAME trong .env ghi đè được
+name: erp-hp                          # COMPOSE_PROJECT_NAME trong .env ghi đè được
 
 # Log Docker mặc định KHÔNG giới hạn dung lượng: một service log dày (Postgres ghi câu chậm, backend
 # lỗi lặp) lấp đầy đĩa là Postgres chết theo. Mọi service gắn neo này: tối đa 5 tệp × 20MB.
@@ -71,9 +71,9 @@ services:
       - ./deploy/postgres/tu-chinh.sh:/tu-chinh.sh:ro
     ports:
       # CHỈ loopback — không ra Internet. Cần có để backend chạy NGOÀI container (./dev.ps1)
-      # nối được vào. 5433 chứ không phải 5432: máy dev thường đã cài sẵn Postgres, và trên
+      # nối được vào. 5533 chứ không phải 5432: máy dev thường đã cài sẵn Postgres, và trên
       # VPS thì 5432 đã thuộc stack myanphu-staging.
-      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5533}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
@@ -90,9 +90,9 @@ services:
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     ports:
       # CHỈ loopback — không ra Internet. Có mặt để backend chạy ngoài container (máy dev) nối
-      # được. 6380 chứ không phải 6379 vì cổng mặc định hay bị Redis khác chiếm sẵn; đặt qua
+      # được. 6480 chứ không phải 6379 vì cổng mặc định hay bị Redis khác chiếm sẵn; đặt qua
       # .env để prod và staging chạy chung VPS không đá cổng nhau.
-      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6480}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -120,9 +120,9 @@ services:
       # CHỈ loopback. Người dùng KHÔNG bao giờ chạm MinIO trực tiếp — họ đọc file qua backend
       # /api/files (có kiểm đăng nhập + quyền), nên Caddyfile không phải sửa gì. Hai cổng này
       # chỉ để backend-chạy-ngoài-container (dev) và để soi bucket bằng console.
-      # 9010/9002 thay vì 9000/9001: trên VPS 9001 đã thuộc stack myanphu-staging.
-      - "127.0.0.1:${MINIO_API_PORT:-9010}:9000"
-      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9002}:9001"
+      # 9110/9102 thay vì 9000/9001: trên VPS 9001 đã thuộc stack myanphu-staging.
+      - "127.0.0.1:${MINIO_API_PORT:-9110}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9102}:9001"
     healthcheck:
       # `curl` có sẵn trong image minio/minio (đã kiểm bằng cách chạy thật, không đoán).
       test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
@@ -182,7 +182,7 @@ services:
       MINIO_ENDPOINT: http://minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
-      MINIO_BUCKET: ${MINIO_BUCKET:-svn-files}
+      MINIO_BUCKET: ${MINIO_BUCKET:-hp-files}
       # /api/files chỉ kiểm quyền, nginx của `web` kéo byte thẳng từ MinIO (location /_kho_tep/).
       # Service này luôn đứng sau `web` nên mặc định bật; đặt false chỉ khi gọi backend không qua nginx.
       KHO_TEP_QUA_NGINX: ${KHO_TEP_QUA_NGINX:-true}
@@ -237,7 +237,7 @@ services:
       - "80"                             # Caddy CÙNG project gọi thẳng `web:80`
     ports:
       # Cổng để Caddy của project KHÁC với tới — đường staging đi nhờ TLS của Caddy production
-      # (xem Caddyfile + STG_UPSTREAM). Mỗi môi trường một cổng: production 8180, staging 8181.
+      # (xem Caddyfile + STG_UPSTREAM). Mỗi môi trường một cổng: production 8280, staging 8281.
       # Né 8080/8081 vì trên VPS stack myanphu đã chiếm.
       #
       # WEB_BIND: 127.0.0.1 CHỈ mở cho loopback của host — container KHÔNG vào được. Caddy gọi
@@ -246,7 +246,7 @@ services:
       # Staging vì thế khai WEB_BIND=172.17.0.1: container tới được, mà vẫn KHÔNG lộ ra
       # Internet (IP nội bộ của host). Production giữ mặc định 127.0.0.1 vì Caddy của nó nằm
       # cùng mạng compose, gọi thẳng `web:80`, không cần cổng này.
-      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8180}:80"
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8280}:80"
 
   # Reverse-proxy + auto-HTTPS (Let's Encrypt) cho subdomain.
   caddy:
@@ -261,11 +261,11 @@ services:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
     environment:
-      SITE_DOMAIN: ${SITE_DOMAIN}        # vd: svn.superbai.io (đặt trong .env)
+      SITE_DOMAIN: ${SITE_DOMAIN}        # vd: hp.superbai.io (đặt trong .env)
       # Staging đi nhờ TLS của Caddy này. Mặc định `stg.localhost` ⇒ chứng chỉ nội bộ, KHÔNG
       # gọi Let's Encrypt — an toàn cho máy dev và cho VPS chưa dựng staging.
       STG_DOMAIN: ${STG_DOMAIN:-stg.localhost}
-      STG_UPSTREAM: ${STG_UPSTREAM:-host.docker.internal:8181}
+      STG_UPSTREAM: ${STG_UPSTREAM:-host.docker.internal:8281}
     extra_hosts:
       # Linux không tự có `host.docker.internal` — khai để Caddy với tới cổng loopback của host
       # (nơi `web` của stack staging publish).
@@ -301,7 +301,7 @@ services:
       TZ: Asia/Ho_Chi_Minh
       BACKUP_GIO: ${BACKUP_GIO:-02:00}
       BACKUP_GIU_NGAY: ${BACKUP_GIU_NGAY:-14}
-      # RỖNG = chỉ lưu tại chỗ. Vd `dich:svn-backup/prod` (remote `dich` khai trong .env.backup).
+      # RỖNG = chỉ lưu tại chỗ. Vd `dich:hp-backup/prod` (remote `dich` khai trong .env.backup).
       BACKUP_RCLONE_DICH: ${BACKUP_RCLONE_DICH:-}
       PGHOST: db
       PGPORT: "5432"

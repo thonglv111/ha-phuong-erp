@@ -1,7 +1,7 @@
-"""Tạo dữ liệu cho stack ĐO TẢI (`erp-svn-tai`) — CHẠY BÊN TRONG container backend.
+"""Tạo dữ liệu cho stack ĐO TẢI (`erp-hp-tai`) — CHẠY BÊN TRONG container backend.
 
-    docker compose -p erp-svn-tai cp scripts/do-tai/tao_du_lieu.py backend:/tmp/tao_du_lieu.py
-    docker compose -p erp-svn-tai exec backend python /tmp/tao_du_lieu.py --so-nguoi 400 --mat-khau '...'
+    docker compose -p erp-hp-tai cp scripts/do-tai/tao_du_lieu.py backend:/tmp/tao_du_lieu.py
+    docker compose -p erp-hp-tai exec backend python /tmp/tao_du_lieu.py --so-nguoi 400 --mat-khau '...'
 
 Dựng (idempotent, chạy lại bao nhiêu lần cũng được):
   · Khối sản xuất: bật cờ `la_san_xuat` cho phòng "Sản xuất", thêm 4 tổ lá "Tổ đo tải 1..4" rồi đồng bộ
@@ -19,7 +19,7 @@ Dựng (idempotent, chạy lại bao nhiêu lần cũng được):
 `--xoa-cham-cong`: xoá mọi lượt chấm công của các hồ sơ `tai_*` (để lượt đo đầu ca sau lại là lượt VÀO
 chứ không bị luật "đã RA ca chính" chặn). Chỉ đụng hồ sơ của tài khoản `tai_*`.
 
-AN TOÀN: từ chối chạy nếu `DATABASE_URL` không chứa `svn_tai` — không bao giờ ghi vào DB dev/prod.
+AN TOÀN: từ chối chạy nếu `DATABASE_URL` không chứa `hp_tai` — không bao giờ ghi vào DB dev/prod.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ import sys
 import time
 from datetime import date, datetime, timedelta, timezone
 
-TEN_DB_DO_TAI = "svn_tai"
+TEN_DB_DO_TAI = "hp_tai"
 
 
 def _kiem_db() -> None:

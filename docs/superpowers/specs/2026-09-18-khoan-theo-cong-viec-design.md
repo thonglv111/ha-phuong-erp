@@ -46,7 +46,7 @@ Hệ quả sung sướng: **đơn vị của mẻ giữ nguyên `don_vi_ra` củ
 
 ## 3. Đo trước khi gỡ — dữ liệu dev không có xung đột
 
-Đếm trên `svn_erp_trong` ngày 18/09/2026 (chỉ đọc):
+Đếm trên `hp_erp_trong` ngày 18/09/2026 (chỉ đọc):
 
 | Kiểm | Kết quả | Nghĩa |
 |---|---|---|

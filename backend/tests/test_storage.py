@@ -99,12 +99,12 @@ def test_minio_duong_ky_san_chi_path_va_ky_kieu_tep():
 
     from app.storage import MinioStorage
 
-    kho = MinioStorage(endpoint="http://minio:9000", access_key="k", secret_key="s", bucket="svn-files")
+    kho = MinioStorage(endpoint="http://minio:9000", access_key="k", secret_key="s", bucket="hp-files")
     duong = kho.duong_ky_san("ky-thuat-may/sua_chua/1/0a1b2c3d_ảnh hỏng.jpg", kieu="image/jpeg",
                              trinh_bay="inline; filename=\"x.jpg\"")
     p = urlsplit(duong)
     assert not p.scheme and not p.netloc
-    assert p.path.startswith("/svn-files/ky-thuat-may/sua_chua/1/")
+    assert p.path.startswith("/hp-files/ky-thuat-may/sua_chua/1/")
     q = parse_qs(p.query)
     assert q["response-content-type"] == ["image/jpeg"]
     assert q["response-content-disposition"] == ['inline; filename="x.jpg"']

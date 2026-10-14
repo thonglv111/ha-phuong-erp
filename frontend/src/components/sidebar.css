@@ -393,7 +393,7 @@
   .sidebar__close {
     display: inline-flex;
   }
-  /* Chừa chỗ cho nút ✕ để nó không đè lên chữ "Sao Việt Nhật". */
+  /* Chừa chỗ cho nút ✕ để nó không đè lên chữ "Hà Phương". */
   .sidebar__brand {
     padding-right: 54px;
   }

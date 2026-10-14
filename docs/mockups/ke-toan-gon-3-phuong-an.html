@@ -583,9 +583,9 @@ function tabsPhieu(n) { return `<div class="tabs"><button class="on">Chi tiết<
 
 /* ---- ngăn phiếu của A: 3 kiểu xếp thông tin ---- */
 const PD = {
-  pc: { tk: [['Từ tài khoản', 'Techcombank 19036688123011', 'CN Thuận An', 'CÔNG TY CỔ PHẦN IN SAO VIỆT NHẬT'], ['Tới tài khoản', 'Techcombank 19028765432019', 'CN Tân Bình', 'CONG TY TNHH TM GIAY AN PHAT']],
+  pc: { tk: [['Từ tài khoản', 'Techcombank 19036688123011', 'CN Thuận An', 'CÔNG TY CỔ PHẦN IN HÀ PHƯƠNG'], ['Tới tài khoản', 'Techcombank 19028765432019', 'CN Tân Bình', 'CONG TY TNHH TM GIAY AN PHAT']],
         them: ['Đơn mua', 'DMH-261007-UIMN'], them2: ['Yêu cầu mua', 'YCMH-261007-O5HY'], sec: 'Trả cho đợt giao', mo: 'Mở đơn mua', ct: 'hoá đơn, ủy nhiệm chi' },
-  pt: { tk: [['Vào tài khoản', 'BIDV 65010001234568', 'CN Bình Dương', 'CÔNG TY CỔ PHẦN IN SAO VIỆT NHẬT'], ['Mã giao dịch', 'FT2628000002', '', '']],
+  pt: { tk: [['Vào tài khoản', 'BIDV 65010001234568', 'CN Bình Dương', 'CÔNG TY CỔ PHẦN IN HÀ PHƯƠNG'], ['Mã giao dịch', 'FT2628000002', '', '']],
         them: ['Đơn bán', 'DH002'], them2: null, sec: 'Áp vào hoá đơn', mo: 'Mở công nợ khách này', ct: 'báo có, biên nhận' },
 };
 const tabsPhieu2 = n => `<div class="tabs"><button class="on">Chi tiết</button><button>Chứng từ gốc <span class="amb" style="font-size:12px">chưa có</span></button><button>Lịch sử <span class="n">${n.ls}</span></button></div>`;
@@ -635,10 +635,10 @@ function nganPhieuA(k) {
 function nganPhieuB(k) {
   const c = CFG[k], n = NGAN[k];
   const flow = k === 'pc'
-    ? `<div class="flow"><div><div class="l">Từ</div><div class="nm">CÔNG TY CỔ PHẦN IN SAO VIỆT NHẬT</div><div class="mu">Techcombank 19036688123011 <span class="tag" style="margin-left:6px">CN Thuận An</span></div></div><div class="ar">${ic('arrow')}</div>
+    ? `<div class="flow"><div><div class="l">Từ</div><div class="nm">CÔNG TY CỔ PHẦN IN HÀ PHƯƠNG</div><div class="mu">Techcombank 19036688123011 <span class="tag" style="margin-left:6px">CN Thuận An</span></div></div><div class="ar">${ic('arrow')}</div>
        <div><div class="l">Tới</div><div class="nm">CONG TY TNHH TM GIAY AN PHAT</div><div class="mu">Techcombank 19028765432019 <span class="tag" style="margin-left:6px">CN Tân Bình</span></div></div></div>`
     : `<div class="flow"><div><div class="l">Từ</div><div class="nm">CÔNG TY CỔ PHẦN BIBICA</div><div class="mu">Mã giao dịch FT2628000002</div></div><div class="ar">${ic('arrow')}</div>
-       <div><div class="l">Tới</div><div class="nm">CÔNG TY CỔ PHẦN IN SAO VIỆT NHẬT</div><div class="mu">BIDV 65010001234568 <span class="tag" style="margin-left:6px">CN Bình Dương</span></div></div></div>`;
+       <div><div class="l">Tới</div><div class="nm">CÔNG TY CỔ PHẦN IN HÀ PHƯƠNG</div><div class="mu">BIDV 65010001234568 <span class="tag" style="margin-left:6px">CN Bình Dương</span></div></div></div>`;
   const tinh = k === 'pc'
     ? `<div class="sec">Trả cho đợt giao<span class="sp"></span><a class="lk" href="#">Mở đơn mua</a></div>
        <div class="sheet" style="padding:10px 14px"><div class="dh-row" style="margin-bottom:6px;white-space:nowrap"><a class="lk" href="#">DMH-261007-UIMN</a><span class="tag o">Đợt 1</span><span class="mu">giao 06/10/2026</span><span class="mu">hoá đơn HD9093426</span><span class="sp"></span><span class="tag">COUCHE 150GSM</span><span class="tag" style="margin-right:0">GIẤY IVORY 300-400GSM</span></div>
@@ -661,7 +661,7 @@ function nganPhieuB(k) {
 function nganPhieuC(k) {
   const c = CFG[k], n = NGAN[k];
   const paper = `<div class="paper" style="position:relative">
-      <div class="ph"><div>CÔNG TY CỔ PHẦN IN SAO VIỆT NHẬT<br><span style="font-size:12px">Thuận An, Bình Dương</span></div><div style="text-align:center">Mẫu số ${k === 'pc' ? '02-TT' : '01-TT'}<br><i style="font-size:11.5px">(Thông tư 99/2025/TT-BTC)</i></div></div>
+      <div class="ph"><div>CÔNG TY CỔ PHẦN IN HÀ PHƯƠNG<br><span style="font-size:12px">Thuận An, Bình Dương</span></div><div style="text-align:center">Mẫu số ${k === 'pc' ? '02-TT' : '01-TT'}<br><i style="font-size:11.5px">(Thông tư 99/2025/TT-BTC)</i></div></div>
       <div class="tit">${k === 'pc' ? 'PHIẾU CHI' : 'PHIẾU THU'}</div><div class="sub">Ngày 07 tháng 10 năm 2026 <span style="margin-left:30px;font-style:normal">Số: ${n.so}</span></div>
       <div class="ln"><span class="k">Họ và tên ${k === 'pc' ? 'người nhận tiền' : 'người nộp tiền'}:</span><span class="v">${n.ten}</span></div>
       <div class="ln"><span class="k">${k === 'pc' ? 'Lý do chi' : 'Lý do nộp'}:</span><span class="v">${n.ly}</span></div>

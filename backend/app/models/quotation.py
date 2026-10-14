@@ -32,7 +32,6 @@ DEFAULT_TERMS = "\n".join([
     "Thời gian giao hàng từ 7 - 10 ngày kể từ ngày duyệt mẫu in.",
     "Đơn giá trên đã bao gồm phí vận chuyển tận nơi đến khách hàng.",
     "Thời hạn thanh toán: 60 ngày kể từ ngày giao hàng và xuất hóa đơn tài chính.",
-    "Để biết thêm chi tiết về sản phẩm vui lòng liên hệ: Mr Sơn – Mobile: 093.313.4668",
 ])
 
 # Status constants for Quote (7 trạng thái nghiệp vụ, xem docs/redesign-bao-gia.md §3).

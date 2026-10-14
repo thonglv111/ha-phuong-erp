@@ -2,7 +2,7 @@
 
 > Nguồn tham khảo: `https://inan5.superbai.io/pages/17-tinh-gia.html` và `02-bao-gia.html`
 > (đã khảo sát list + detail cả 2 trang, 2026-07-03).
-> Kết luận thẩm định: **phù hợp ~85%** — prototype cùng tư duy domain với kiến trúc SVN
+> Kết luận thẩm định: **phù hợp ~85%** — prototype cùng tư duy domain với kiến trúc HP
 > (giá vốn khóa từ phiếu tính giá, báo giá theo phiên bản, markup tách khỏi giá vốn),
 > chi phí chuyển chủ yếu là tầng trình bày frontend.
 
@@ -24,7 +24,7 @@
 
 ## Mapping prototype ↔ code hiện có
 
-| Prototype | SVN |
+| Prototype | HP |
 | --- | --- |
 | "Giá vốn KHÓA TỪ PTG — không chỉnh ở đây" | SEAM-13 `EstimateCostingAdapter` + snapshot copy-on-write |
 | Phiên bản v1/v2/v3 + lý do + so sánh | `Quote → QuoteVersion(change_reason) → QuoteItem` |
@@ -146,7 +146,7 @@ demo BG-nhiều-dòng) + 2 phiếu **'calculated' độc lập** cho picker "Bá
 - [x] Phase 6 — picker đa phiếu (giỏ chip, mỗi phiếu kéo mức SL + giá vốn khóa; create gửi `picks[]`)
       + detail panel "GIÁ BÁN ĐỀ XUẤT" 4 gói biên áp cả phiếu khi nháp — verify e2e:
       BG26-0011 pick TG26-0002+0003 → 4 dòng → gói 12% → tổng 20.284.000 → 18.440.000
-- [x] Phase 7 — **Detail "ý hệt" prototype inan5 (2026-07-03, parity UI)**: user chốt inan5 là chuẩn → sửa SVN.
+- [x] Phase 7 — **Detail "ý hệt" prototype inan5 (2026-07-03, parity UI)**: user chốt inan5 là chuẩn → sửa HP.
       Chuyển `QuotationDetailDialog` (modal 4 tab) → `QuotationDetailView` (trang 2 cột in-page, `.bgv`,
       list⇄editor toggle như inan5). Trái: card giá vốn khóa dạng bảng dòng (SP+↳PTG+spec · SL · giá vốn ·
       markup% editable từng dòng · thành tiền VAT) + điều khoản/hiệu lực/lý do + follow-up "Theo dõi gửi khách"
@@ -154,15 +154,15 @@ demo BG-nhiều-dòng) + 2 phiếu **'calculated' độc lập** cho picker "Bá
       "GIÁ BÁN ĐỀ XUẤT" với 4 gói biên + **slider + ô % nhập tay đồng bộ** (1 dòng) / ẩn khi đa dòng, đơn giá/cái,
       toggle "Bắt buộc cấp trên duyệt", breakdown sống; card Khách hàng; timeline Hoạt động; Thảo luận (role selector).
       **Xem in = bản song ngữ VN/EN letterhead MY AN PHU** (bảng chưa-VAT, 5 ghi chú, 2 ô ký). CSS port `.bgv`+`.qpdf`
-      vào `bao-gia.css` (thêm `--paper-2`,`--rust-2`; tokens còn lại trùng SVN). Backend-backed chạy thật (margin
+      vào `bao-gia.css` (thêm `--paper-2`,`--rust-2`; tokens còn lại trùng HP). Backend-backed chạy thật (margin
       persist qua PUT + reload, transitions, requote, pdf). **Mockup parity-UI (localStorage, chưa backend):** thảo
       luận (`bgv_comments_*`), nhân bản, ghi nhận liên hệ (`bgv_contact_*`), toggle duyệt (`bgv_appr_*`). Verify e2e:
       BG26-0005 (sent, 1 dòng) layout+follow-up+in; BG26-0011 (nháp, 4 dòng) sửa markup dòng 1 12→30 → total
       18.440.000→19.489.143 persist thật; thảo luận gửi OK; typecheck sạch. **TODO nối backend sau:** comment/duplicate/
-      contact-log/approval-2-cấp. **Bản in đã đổi letterhead sang Sao Việt Nhật** (logo thật
-      `assets/sao-viet-nhat-logo-mark.png` + const `SVN_COMPANY`); các trường pháp lý (địa chỉ/MST/điện thoại/
-      email/website/người gửi) để "—" chờ khảo sát — KHÔNG bịa (luật "không hardcode số liệu"). Điền `SVN_COMPANY`
-      trong `BaoGiaPage.tsx` khi có giấy phép kinh doanh Sao Việt Nhật.
+      contact-log/approval-2-cấp. **Bản in đã đổi letterhead sang Hà Phương** (logo thật
+      `assets/ha-phuong-logo-mark.png` + const `HP_COMPANY`); các trường pháp lý (địa chỉ/MST/điện thoại/
+      email/website/người gửi) để "—" chờ khảo sát — KHÔNG bịa (luật "không hardcode số liệu"). Điền `HP_COMPANY`
+      trong `BaoGiaPage.tsx` khi có giấy phép kinh doanh Hà Phương.
 
 Backend đã heal + hoàn tất (commit a79fa6e): chuỗi import lành, `QuoteItem.estimate_id`,
 create đa phiếu strict, suite 298 pass. Bug bắt được khi làm: CHECK estimates thiếu

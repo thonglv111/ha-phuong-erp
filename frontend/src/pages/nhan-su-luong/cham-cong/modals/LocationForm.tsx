@@ -142,7 +142,7 @@ export function LocationForm({
               className="cc-input-text"
               value={form.name}
               onChange={(e) => set("name", e.target.value)}
-              placeholder="vd: Xưởng in Sao Việt Nhật, Văn phòng đại diện..."
+              placeholder="vd: Xưởng in Hà Phương, Văn phòng đại diện..."
             />
           </label>
 

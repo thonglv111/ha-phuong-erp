@@ -21,8 +21,8 @@ vá còn 23–26s lúc máy rảnh và 29s khi đang có tải (xem "Restart sau
 | | |
 |---|---|
 | Code đo | `8e7358ce` + working tree CHƯA commit của worktree `suc-chiu-tai`: 129 file đổi (+3619/−1145), 57 file mới. Build image lúc 17:41, đo 20:43–21:55 |
-| Stack | `docker-compose.yml` mới, project `erp-svn-tai`, profiles `db,redis,minio,backend,web`. **Không dựng `backup`, `caddy`**: profile chúng không bật, và lượt nền cũng không có Caddy. DB trắng `svn_tai`, `SEED_DEMO=false`, cùng `.env.tai` với lượt nền |
-| Backend | `python -m app.serve`. Log khởi động: `svn.serve may: 8 CPU, 980 MB RAM -> 2 worker, moi worker pool 20 + 10 ket noi`. Số worker bị RAM chặn: VM 1,92 GiB, cgroup không giới hạn nên lấy ½ RAM = 980 MB, chia 350 MB/worker ra 2. **Không ép `WEB_CONCURRENCY`**, không lượt nào OOM (RAM backend 470–565 MiB) |
+| Stack | `docker-compose.yml` mới, project `erp-hp-tai`, profiles `db,redis,minio,backend,web`. **Không dựng `backup`, `caddy`**: profile chúng không bật, và lượt nền cũng không có Caddy. DB trắng `hp_tai`, `SEED_DEMO=false`, cùng `.env.tai` với lượt nền |
+| Backend | `python -m app.serve`. Log khởi động: `hp.serve may: 8 CPU, 980 MB RAM -> 2 worker, moi worker pool 20 + 10 ket noi`. Số worker bị RAM chặn: VM 1,92 GiB, cgroup không giới hạn nên lấy ½ RAM = 980 MB, chia 350 MB/worker ra 2. **Không ép `WEB_CONCURRENCY`**, không lượt nào OOM (RAM backend 470–565 MiB) |
 | Cổng đồng thời | 28 request/worker (pool 30 − 2), chờ tối đa 30s rồi mới 503 |
 | Postgres | tự chỉnh qua `deploy/postgres/tu-chinh.sh`: `max_connections` 200, `shared_buffers` 490MB |
 | Máy, dữ liệu | như lượt nền: i5-9300H, Docker Desktop 8 CPU/1,92 GiB, 400 tài khoản `tai_*`, 4 tổ, DB rỗng nghiệp vụ |

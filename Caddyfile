@@ -32,7 +32,7 @@
 	}
 }
 
-# --- Staging: stack `erp-svn-stg` là project Compose KHÁC nên KHÔNG chung mạng Docker, không
+# --- Staging: stack `erp-hp-stg` là project Compose KHÁC nên KHÔNG chung mạng Docker, không
 # gọi được theo tên service. Đi qua cổng loopback mà `web` của nó publish — xem STG_UPSTREAM.
 # STG_DOMAIN mặc định `stg.localhost` để máy dev không vỡ: Caddy cấp chứng chỉ NỘI BỘ cho tên
 # `.localhost`, không gọi Let's Encrypt. Khi staging chưa dựng thì khối này chỉ trả 502, vô hại.
@@ -56,8 +56,8 @@
 
 # --- MES Vĩnh Phát (compose project `vinhphat`, /opt/vinhphat-mes) ---
 # Stack riêng, mạng Docker riêng nên KHÔNG gọi được theo tên service như khối
-# production của Sao Việt. Đi qua host.docker.internal (đã khai host-gateway trong
-# docker-compose.yml của erp-svn) → trỏ tới cổng mà fe/be publish trên 172.17.0.1.
+# production của Hà Phương. Đi qua host.docker.internal (đã khai host-gateway trong
+# docker-compose.yml của erp-hp) → trỏ tới cổng mà fe/be publish trên 172.17.0.1.
 vinhphat.superbai.io {
 	encode gzip
 

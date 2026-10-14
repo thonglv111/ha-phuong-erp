@@ -1,4 +1,4 @@
-# Sao Việt Nhật ERP
+# Hà Phương ERP
 
 Nền tảng ERP full-stack: **xác thực (JWT)** + **phân quyền (RBAC)** — bộ khung để các module
 nghiệp vụ cắm vào sau. Backend FastAPI phân tầng, frontend React + Vite, chạy SQLite (dev) hoặc

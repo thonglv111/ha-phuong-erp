@@ -1,6 +1,6 @@
 """Attendance / chấm công GPS business logic (module `nhan_su`, lát Chấm công).
 
-Geofence rule (chốt với SVN): HR khai nhiều điểm chấm công (toạ độ + bán kính). Nhân viên
+Geofence rule (chốt với HP): HR khai nhiều điểm chấm công (toạ độ + bán kính). Nhân viên
 gửi toạ độ trình duyệt; server tính khoảng cách Haversine tới điểm active gần nhất và CHẶN
 CỨNG nếu ngoài bán kính (không ghi log). Trong phạm vi ⇒ ghi 1 dòng, VÀO/RA tự luân phiên
 theo lần chấm gần nhất. Người chấm = user đăng nhập → hồ sơ NV qua `employees.user_id`.
@@ -204,7 +204,7 @@ def compute_day_cong(
     ot_sessions: list | None = None,
     main_absent: bool = False,
 ) -> dict:
-    """Tính CÔNG + TĂNG CA một ngày theo ca (chốt với SVN, cập nhật 25/07/2026 — tăng ca là PHIÊN
+    """Tính CÔNG + TĂNG CA một ngày theo ca (chốt với HP, cập nhật 25/07/2026 — tăng ca là PHIÊN
     CHẤM RIÊNG; 07/09/2026 — nghỉ giữa ca + từng phiên TC tính riêng):
       công = (số phút làm trong khung ca) ÷ (số phút chuẩn của ca), giữ 2 chữ số, tối đa 1,00.
       • Khung ca = (ra − vào) − NGHỈ GIỮA CA (`break_*`, None = không khai). Phút rơi vào khoảng nghỉ

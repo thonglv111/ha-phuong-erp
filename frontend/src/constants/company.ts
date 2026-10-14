@@ -5,9 +5,8 @@
  * KHÔNG bịa; nơi dùng tự bỏ qua hoặc in "—".
  */
 export const COMPANY = {
-  name: "CÔNG TY CỔ PHẦN IN SAO VIỆT NHẬT",
-  address:
-    "1/473, Khu Phố Hòa Lân 2, Phường Thuận Giao, Thành phố Hồ Chí Minh, Việt Nam.",
+  name: "CÔNG TY CỔ PHẦN IN HÀ PHƯƠNG",
+  address: "" as string, // chưa có số liệu Hà Phương — KHÔNG bịa; điền khi có
   taxCode: null as string | null,
   phone: null as string | null,
   email: null as string | null,

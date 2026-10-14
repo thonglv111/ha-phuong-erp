@@ -11,10 +11,10 @@ thì **cả tiến trình đứng theo**. Tải dừng rồi mà backend vẫn c
 | | |
 |---|---|
 | Commit đo | `8e7358ce` (HEAD `dev` trước mọi sửa đổi), worktree riêng `.claude/worktrees/do-tai-goc` |
-| Stack | `docker-compose.yml` của commit đó, project `erp-svn-tai`, profiles `db,redis,minio,backend,web` (không Caddy), truy cập qua nginx `http://127.0.0.1:8460`. `SEED_DEMO=false`, DB trắng `svn_tai` |
+| Stack | `docker-compose.yml` của commit đó, project `erp-hp-tai`, profiles `db,redis,minio,backend,web` (không Caddy), truy cập qua nginx `http://127.0.0.1:8460`. `SEED_DEMO=false`, DB trắng `hp_tai` |
 | Backend | 1 tiến trình uvicorn (Dockerfile gốc), pool SQLAlchemy mặc định 5 + 10 overflow, chờ 30s |
 | Máy | Windows 11, Intel i5-9300H (4 lõi/8 luồng), RAM 16 GB |
-| Docker Desktop | cấp 8 CPU, **1,92 GiB RAM** cho VM. VM này còn chạy chung các stack khác (`erp-svn-local`, `qlcb_*`, `erp-svn-kiemtra`) |
+| Docker Desktop | cấp 8 CPU, **1,92 GiB RAM** cho VM. VM này còn chạy chung các stack khác (`erp-hp-local`, `qlcb_*`, `erp-hp-kiemtra`) |
 | Dữ liệu | 400 tài khoản `tai_001..400`. Cứ 10 người có 1 "Quản lý đo tải" (21 màn có badge + trọn 4 tổ), còn lại là "Công nhân đo tải" (quyền vai Thợ SX + bàn tổ của mình). 4 tổ, 1 điểm chấm r=5000m, ca phủ giờ đo. Chưa có đơn/lệnh/báo giá nào, nên mọi màn đều đọc bảng rỗng |
 | Máy phát tải | `do_tai.py` trên host, httpx HTTP/1.1, trần kết nối N×6, timeout 60s, `--seed 1` |
 
@@ -114,7 +114,7 @@ Khi CPU chậm đi, mỗi request giữ kết nối DB lâu hơn, nên chạm tr
    chấm hỏng là do bị kéo theo, không phải do chấm chậm.
 
 Bằng chứng log (lệnh
-`docker compose -p erp-svn-tai logs backend --tail 200 | grep -i -E "error|timeout|QueuePool"`, sau lượt
+`docker compose -p erp-hp-tai logs backend --tail 200 | grep -i -E "error|timeout|QueuePool"`, sau lượt
 daudca 400, gộp dòng trùng):
 
 ```
@@ -136,7 +136,7 @@ sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, conn
 
 - **DB trắng**: chưa có lệnh SX, đơn, báo giá, lô kho. Vì vậy các hàm nặng theo dữ liệu (`can-doi`,
   `bai-ghep-2/hang-cho`, `work-items`, A7) ở đây rẻ hơn thật. Trên dữ liệu thật hệ còn gãy sớm hơn. Muốn
-  đo phần này thì phải nạp bản sao DB prod (đã ẩn danh) vào `svn_tai`.
+  đo phần này thì phải nạp bản sao DB prod (đã ẩn danh) vào `hp_tai`.
 - **Không có Caddy/HTTP/2.** Prod đi qua Caddy HTTP/2. Ở đây client nói HTTP/1.1 thẳng vào nginx, trần
   N×6 kết nối.
 - **Không có sự kiện SSE** trong lúc đo (không ai thao tác ghi), nên chưa đo "bão request do broadcast"

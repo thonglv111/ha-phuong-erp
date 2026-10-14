@@ -68,7 +68,7 @@ function ve() {
 beforeEach(() => {
   vi.clearAllMocks();
   companyAccounts.mockResolvedValue([
-    { id: 4, bank_name: "MB", account_number: "933134668", currency: "VND", is_active: true, account_holder: "SAO VIỆT NHẬT" },
+    { id: 4, bank_name: "MB", account_number: "123456789", currency: "VND", is_active: true, account_holder: "HÀ PHƯƠNG" },
     { id: 5, bank_name: "VCB", account_number: "0281", currency: "USD", is_active: true },
   ]);
   createSalesInvoiceReceipt.mockResolvedValue({ id: 900, code: "PT-261006-AB12", amount_vnd: 36_000_000 });

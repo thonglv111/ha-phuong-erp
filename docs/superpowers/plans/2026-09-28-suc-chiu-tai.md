@@ -18,7 +18,7 @@
 
 - Không Alembic: đổi cột hoặc thêm index phải viết vào `backend/app/db_migrations.py`; thêm cột thì cập nhật `docs/DB_SCHEMA.md` cùng lúc.
 - Cột Boolean: `server_default` phải là `false`/`true`, không dùng `"0"`/`"1"`.
-- Dev DB là Postgres thật (`svn_erp_trong`). KHÔNG chạy `python -c` trần trong `backend/`. Muốn thăm dò thì viết test tạm.
+- Dev DB là Postgres thật (`hp_erp_trong`). KHÔNG chạy `python -c` trần trong `backend/`. Muốn thăm dò thì viết test tạm.
 - Verify backend: `pytest` nhắm đúng file test (từ `backend/`). KHÔNG chạy `./init.ps1`. KHÔNG chạy pytest full.
 - Verify frontend: `npx tsc --noEmit` và `npx vitest run <file>` (từ `frontend/`).
 - Sửa luồng nghiệp vụ có UI (chấm công, bàn tổ, upload…) thì phải thao tác lại luồng đó bằng chuột/phím thật trên browser trước khi báo xong.
@@ -34,12 +34,12 @@
 
 **Files:**
 - Create: `scripts/do-tai/do_tai.py` — asyncio + httpx: N người dùng ảo, mỗi người đăng nhập → `/api/auth/permissions` → chùm badge giống AppShell → mở SSE giữ kết nối → tuỳ kịch bản: `chamcong` (status → check → status/logs), `bando` (teams/work-items lặp mỗi 3–8s), `reconnect` (đóng/mở SSE đồng loạt). In p50/p95/p99, tỉ lệ lỗi, số 5xx, số request treo quá 10s.
-- Create: `scripts/do-tai/tao_du_lieu.py` — tạo N tài khoản `tai_NNN` + hồ sơ nhân viên + 1 điểm chấm công bán kính lớn. CHỈ chạy vào DB của stack đo tải (kiểm `DATABASE_URL` chứa `svn_tai`, sai thì dừng).
-- Create: `scripts/do-tai/README.md` — cách dựng stack đo tải: `.env.tai` (COMPOSE_PROJECT_NAME=erp-svn-tai, cổng lệch, SEED_DEMO=false), lệnh chạy.
+- Create: `scripts/do-tai/tao_du_lieu.py` — tạo N tài khoản `tai_NNN` + hồ sơ nhân viên + 1 điểm chấm công bán kính lớn. CHỈ chạy vào DB của stack đo tải (kiểm `DATABASE_URL` chứa `hp_tai`, sai thì dừng).
+- Create: `scripts/do-tai/README.md` — cách dựng stack đo tải: `.env.tai` (COMPOSE_PROJECT_NAME=erp-hp-tai, cổng lệch, SEED_DEMO=false), lệnh chạy.
 
 - [ ] Step 1: viết `tao_du_lieu.py`, gọi service/repo có sẵn (UserRepository, EmployeeRepository, AttendanceRepository), không raw SQL.
 - [ ] Step 2: viết `do_tai.py`. Tham số: `--base`, `--users`, `--kich-ban`, `--thoi-gian`.
-- [ ] Step 3: dựng stack `erp-svn-tai` từ code HIỆN TẠI, chạy 3 kịch bản ở 100/200/400 người, lưu kết quả vào `scripts/do-tai/ket-qua/truoc.md`.
+- [ ] Step 3: dựng stack `erp-hp-tai` từ code HIỆN TẠI, chạy 3 kịch bản ở 100/200/400 người, lưu kết quả vào `scripts/do-tai/ket-qua/truoc.md`.
 
 ## Task 2: Backend thôi chặn event loop (A2)
 
@@ -79,9 +79,9 @@ Test:
 - `serve.main()` chạy lần lượt:
   - (1) `migrate.main()` (create_all + migration, có `SET lock_timeout='15s'` trên Postgres);
   - (2) `seed_all` + `dong_bo_danh_muc_he_thong` + `ensure_storage_ready` MỘT lần;
-  - (3) đặt env `SVN_SCHEMA_DA_SAN=1`;
+  - (3) đặt env `HP_SCHEMA_DA_SAN=1`;
   - (4) `uvicorn.run("app.main:app", workers=W, host, port, timeout_graceful_shutdown=5, proxy_headers=True, forwarded_allow_ips="*")`. `W = WEB_CONCURRENCY` nếu > 0; không thì `max(2, min(so_cpu()*2, ram_mb()//350, 8))`. In ra cấu hình đã chọn.
-- Lifespan: `SVN_SCHEMA_DA_SAN=1` thì bỏ `init_db`/`run_migrations`/`seed_all`/`ensure_storage_ready`. Dev/test chạy thẳng uvicorn thì giữ hành vi cũ.
+- Lifespan: `HP_SCHEMA_DA_SAN=1` thì bỏ `init_db`/`run_migrations`/`seed_all`/`ensure_storage_ready`. Dev/test chạy thẳng uvicorn thì giữ hành vi cũ.
 - `locks.chay_mot_noi(ten: str, ttl_ms: int) -> bool`: dùng Redis `SET NX PX` để giành quyền dẫn cho ticker, lần sau gia hạn nếu giá trị là của mình. Không có Redis thì luôn True. Client redis có `socket_timeout=2`, `socket_connect_timeout=2`.
 - Hai ticker: đầu mỗi vòng gọi `chay_mot_noi("ticker:care", ...)` / `("ticker:bao_tri", ...)`, không giành được thì bỏ lượt.
 - `nhat_ky_moi`: tiết chế 3s qua Redis `SET NX PX 3000`, không có Redis thì dùng biến trong tiến trình như cũ.
@@ -277,7 +277,7 @@ Quy tắc chung:
 
 ## Task 16: Đo tải sau khi sửa + báo cáo
 
-- Dựng lại stack `erp-svn-tai` với code mới, chạy 3 kịch bản như Task 1. Ghi `scripts/do-tai/ket-qua/sau.md` và bảng so sánh.
+- Dựng lại stack `erp-hp-tai` với code mới, chạy 3 kịch bản như Task 1. Ghi `scripts/do-tai/ket-qua/sau.md` và bảng so sánh.
 - Kiểm tay trên browser: chấm công (vào/ra, rớt mạng giả bằng offline DevTools), bàn tổ, upload ảnh, tải ảnh, deploy giả (restart backend) trong lúc đang mở app.
 - Cập nhật `docs/audit-suc-chiu-tai-2026-09-28.md`: mục nào đã xử lý, mục nào còn.
 

@@ -85,9 +85,9 @@ class Settings(BaseSettings):
     #
     # Số worker uvicorn (`app/serve.py`). 0 = 2×CPU, trần theo RAM và 8.
     web_concurrency: int = 0
-    # Số worker THẬT đang chạy — `serve.py` đặt biến SVN_SO_WORKER cho các worker con để chia ngân
+    # Số worker THẬT đang chạy — `serve.py` đặt biến HP_SO_WORKER cho các worker con để chia ngân
     # sách kết nối DB. Chạy thẳng uvicorn (dev/test) thì 1.
-    svn_so_worker: int = 1
+    hp_so_worker: int = 1
     # `max_connections` của Postgres — ngân sách kết nối chung cho mọi worker (phải khớp cấu hình
     # Postgres, xem deploy/postgres/tu-chinh.sh).
     pg_max_connections: int = 200
@@ -122,7 +122,7 @@ class Settings(BaseSettings):
     minio_endpoint: str = ""
     minio_access_key: str = ""
     minio_secret_key: str = ""
-    minio_bucket: str = "svn-files"
+    minio_bucket: str = "hp-files"
     # true = /api/files chỉ KIỂM QUYỀN rồi giao nginx kéo byte thẳng từ MinIO (X-Accel-Redirect tới
     # `location /_kho_tep/` trong frontend/nginx.conf) thay vì Python bơm từng khúc. CHỈ bật khi
     # đứng sau nginx của image `web` (compose); chạy uvicorn trần ở dev thì để false.

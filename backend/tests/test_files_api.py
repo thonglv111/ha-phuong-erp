@@ -210,7 +210,7 @@ class _KhoGia:
 
     def duong_ky_san(self, key, *, kieu, trinh_bay, giay=60):
         self.da_ky.append((key, kieu, trinh_bay))
-        return f"/svn-files/{key}?X-Amz-Signature=abc"
+        return f"/hp-files/{key}?X-Amz-Signature=abc"
 
 
 def _bat_nginx(monkeypatch) -> _KhoGia:
@@ -233,7 +233,7 @@ def test_qua_nginx_tra_x_accel_voi_duong_dan_da_ky(client, monkeypatch):
     assert got.status_code == 200
     assert got.content == b""                      # không một byte nào đi qua Python
     assert got.headers["x-accel-redirect"] == "/_kho_tep/"
-    assert got.headers["x-kho-duong"] == "/svn-files/avatars/0a1b2c3d_anh.png?X-Amz-Signature=abc"
+    assert got.headers["x-kho-duong"] == "/hp-files/avatars/0a1b2c3d_anh.png?X-Amz-Signature=abc"
     assert got.headers["x-tep-etag"] == '"avatars/0a1b2c3d_anh.png"'
     assert kho.da_ky == [("avatars/0a1b2c3d_anh.png", "image/png",
                           "inline; filename=\"anh.png\"; filename*=UTF-8''anh.png")]

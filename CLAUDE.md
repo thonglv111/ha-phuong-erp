@@ -1,4 +1,4 @@
-# CLAUDE.md — Sao Việt Nhật ERP (SVN)
+# CLAUDE.md — Hà Phương ERP (HP)
 
 ERP in offset đa phân hệ, full-stack. Chi tiết vận hành: README.md.
 progress.md ĐÃ CŨ (dừng ở RBAC) — ĐỪNG tin nó để biết trạng thái hiện tại; đọc code + docs/.
@@ -8,7 +8,7 @@ progress.md ĐÃ CŨ (dừng ở RBAC) — ĐỪNG tin nó để biết trạng 
 - Backend phân tầng `routers → services → repositories → DB`. Logic nghiệp vụ nằm ở services;
   router chỉ điều phối; truy vấn DB chỉ trong repositories. Engine tính giá ở services.
 - DB — CHUNG một tầng SQLAlchemy, nhưng BA nơi khác nhau, đừng nhầm:
-  - **dev**: PostgreSQL local `127.0.0.1:5433/svn_erp_local` (xem `backend/.env`). Dòng
+  - **dev**: PostgreSQL local `127.0.0.1:5533/hp_erp_local` (xem `backend/.env`). Dòng
     `sqlite:///./dev.db` vẫn còn nhưng ĐANG BỊ COMMENT — `backend/dev.db` không phải DB đang chạy.
   - **prod**: PostgreSQL 16 trên VPS.
   - **test**: `sqlite:///:memory:`, ép ở `backend/tests/conftest.py` TRƯỚC mọi import `app.*`.
@@ -37,7 +37,7 @@ progress.md ĐÃ CŨ (dừng ở RBAC) — ĐỪNG tin nó để biết trạng 
 - KHÔNG có Alembic. `create_all` chỉ TẠO bảng, KHÔNG ALTER. Thêm/đổi cột phải viết vào
   `backend/app/db_migrations.py` thì DB live/prod mới nhận. **Dev cũng là Postgres** (không phải
   file SQLite xoá là xong) nên migration là đường DUY NHẤT — muốn làm lại từ đầu thì phải
-  drop/create database `svn_erp_local`, và mất hết dữ liệu demo đang có.
+  drop/create database `hp_erp_local`, và mất hết dữ liệu demo đang có.
 - Cột Boolean: server_default phải là `false`/`true` (Python bool), KHÔNG phải `"0"`/`"1"` —
   chuỗi "0"/"1" chạy SQLite nhưng VỠ khi Postgres create_all trên DB trắng.
 - `docs/DB_SCHEMA.md` có guard test: mọi bảng/cột trong model phải được ghi vào đó, nếu không

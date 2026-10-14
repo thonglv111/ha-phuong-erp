@@ -1,14 +1,14 @@
-# Kế hoạch giá thành ngành in — lộ trình cho SVN
+# Kế hoạch giá thành ngành in — lộ trình cho HP
 
-> **Vai trò:** Biến mô hình giá thành đầy đủ ngành in (BOM động + Routing + Overhead) thành lộ trình cụ thể cho SVN: mỗi nhóm dữ liệu ghi rõ *đã có gì / thiếu gì / làm trước-sau*.
+> **Vai trò:** Biến mô hình giá thành đầy đủ ngành in (BOM động + Routing + Overhead) thành lộ trình cụ thể cho HP: mỗi nhóm dữ liệu ghi rõ *đã có gì / thiếu gì / làm trước-sau*.
 > **Nguyên tắc:** KHÔNG rewrite. Engine hiện tại đã phủ ~70% mô hình; chỉ **mọc thêm** phần thiếu. Mọi thứ quy về 3 khối **BOM (vật tư) + Routing (công đoạn) + Overhead (chi phí chung)** — không công thức đặc biệt.
 > **Liên quan:** [DANH_MUC_TINH_GIA.md](./DANH_MUC_TINH_GIA.md) · [DATA_CONTRACTS.md](./DATA_CONTRACTS.md) · [NGHIEM_THU_KHAY_CARTON.md](./NGHIEM_THU_KHAY_CARTON.md)
 
 ---
 
-## 1. Đối chiếu nhóm dữ liệu → SVN
+## 1. Đối chiếu nhóm dữ liệu → HP
 
-| # | Nhóm dữ liệu | SVN đã có | Thiếu | Ưu tiên |
+| # | Nhóm dữ liệu | HP đã có | Thiếu | Ưu tiên |
 |---|---|---|---|---|
 | 1 | Thông tin sản phẩm in | `product_type_catalog` + input phiếu | Quy cách đóng gói, mức chất lượng | P1 |
 | 2 | Định mức NVL (giấy/mực/kẽm/màng/keo/phụ) | `Material`+`MaterialCost` (ram/tờ/kg/m², gsm, quy đổi) | — | ✅ đủ |
@@ -27,7 +27,7 @@
 
 > **Chi phí chung (overhead) — quyết định BỎ tách dòng riêng.** Cho user **tự cộng điện/khấu hao/quản lý vào đơn giá sẵn có** (đơn giá giờ máy đã gồm điện+khấu hao; đơn giá gia công đã gồm quản lý). Lý do: (1) engine **đã ra giá đúng mà không cần overhead** — golden KHAY CARTON chứng minh; (2) nếu user đã cộng vào đơn giá rồi mà mình thêm dòng overhead riêng → **tính trùng, đội giá sai**. Cái giá: không xem tách bạch được "trong giá này điện/khấu hao bao nhiêu" — chấp nhận để gọn (xưởng vừa & nhỏ hầu hết làm kiểu gộp).
 
-> **MVP (bộ tối thiểu để bấm ra 1 báo giá):** Sản phẩm · Vật tư · Đơn giá · Máy · Công đoạn · Định mức · Báo giá — **SVN đã có đủ**. Job thường (1 loại giấy) **dùng luôn engine hiện tại, không cần thêm gì**.
+> **MVP (bộ tối thiểu để bấm ra 1 báo giá):** Sản phẩm · Vật tư · Đơn giá · Máy · Công đoạn · Định mức · Báo giá — **HP đã có đủ**. Job thường (1 loại giấy) **dùng luôn engine hiện tại, không cần thêm gì**.
 
 ---
 

@@ -1,7 +1,7 @@
 # REDESIGN — Module Báo giá (Quotation)
 
 > Trạng thái: **BẢN THIẾT KẾ — CHƯA BUILD** (chưa "làm đi"). Dọn Báo giá về **1 nguồn giá vốn**
-> (`PhieuTinhGia`), thay **máy trạng thái** theo SVN chốt, **auto-fill từ CRM**, bám **mẫu báo giá thật**,
+> (`PhieuTinhGia`), thay **máy trạng thái** theo HP chốt, **auto-fill từ CRM**, bám **mẫu báo giá thật**,
 > và vá loạt bug đang lộ.
 > Nguồn nền: `redesign-tinh-gia.md` (giá vốn — nguồn chuẩn), `PLAN_UI_TINH_GIA_BAO_GIA.md` (luật giá bán
 > đã khóa), `redesign-luong-kinh-doanh.md` (§11 phân quyền KD, cổng chốt đơn ăn báo giá `accepted`).
@@ -31,7 +31,7 @@ PhieuTinhGia** — nhưng backend + màn detail vẫn còn dấu vết cũ, đ�
 - **Một nguồn giá vốn:** Báo giá chỉ khởi & đọc giá vốn từ `PhieuTinhGia`; gỡ đường `Estimate` khỏi luồng.
 - **Máy trạng thái mới** (7 trạng thái) + cổng duyệt nội bộ cho đơn đặc thù + hủy có phân loại lý do.
 - **Auto-fill từ CRM** khi chọn khách (người liên hệ chính + địa chỉ giao mặc định) — snapshot, sửa được.
-- **Bám mẫu báo giá thật** (người liên hệ, ĐC giao hàng, MÃ PO, 3 ô ký) — giữ design system SVN.
+- **Bám mẫu báo giá thật** (người liên hệ, ĐC giao hàng, MÃ PO, 3 ô ký) — giữ design system HP.
 - **Vá UI:** link mở phiếu tính giá, chọn/gán khách ở detail, **MarginPicker** per‑dòng.
 - **RBAC** vai **Giám đốc Kinh doanh** duyệt đặc thù.
 - **Ngoài phạm vi:** engine giá vốn (thuộc `redesign-tinh-gia.md`); phí ship theo điểm giao (seam Tính giá/Giao
@@ -162,9 +162,9 @@ Màn detail = `QuotationDetailView` trong `frontend/src/pages/BaoGiaPage.tsx`.
   `quote.estimate_id` → BG từ PTG **rơi freeze**. Sửa: freeze snapshot giá vốn cho **đường PTG** tại mốc
   chuyển `sent` (Đã duyệt) — từ `PhieuThanhPhan`/`gia_von_tp` đã khóa lúc tạo.
 
-## 9. Bản in (bám mẫu thật, giữ design system SVN)
+## 9. Bản in (bám mẫu thật, giữ design system HP)
 
-Không bê nguyên quốc hiệu "CỘNG HÒA…" + lưới Excel thô của mẫu cũ — **giữ letterhead Sao Việt Nhật** + tokens
+Không bê nguyên quốc hiệu "CỘNG HÒA…" + lưới Excel thô của mẫu cũ — **giữ letterhead Hà Phương** + tokens
 kem/gạch nung. **Hút đủ field mẫu thật:**
 - Dòng **khách hàng + MST**, **người liên hệ (tên · SĐT)**, **ĐC giao hàng**.
 - Bảng dòng: STT · **MÃ PO** · Diễn giải (tên + spec) · ĐVT · Số lượng · Đơn giá · Ghi chú · Tổng.

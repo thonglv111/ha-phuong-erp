@@ -23,7 +23,7 @@
 - Mã chặng/đơn vị in ra giao diện phải qua `nhanChang` / `nhanDonVi` (`pages/lsxBuoc.ts`).
 - Kiểm thử: KHÔNG chạy `./init.ps1`, KHÔNG chạy cả bộ pytest. Chạy pytest nhắm tệp từ thư mục `backend/`: `python -m pytest tests/<tệp>.py -q`. Giao diện: từ `frontend/` chạy `npx tsc --noEmit` và `npx vitest run <tệp>`.
 - `python -c` hay script trần trong `backend/` đụng Postgres dev thật — thăm dò bằng test tạm, không bằng script.
-- Làm và commit trên nhánh worktree `lam-gon-lenh-theo-doi` (`D:\jobs\SVN\.claude\worktrees\lam-gon-lenh-theo-doi`, tách từ `dev` 6cfedc08), mỗi task một commit; KHÔNG merge vào `dev` trong kế hoạch này (checkout chính có sửa đổi dở của phiên khác chồng đúng các tệp này). Commit: message tiếng Việt, KHÔNG dòng `Co-Authored-By`. Chỉ `git add` đúng các tệp của task — CẤM `git add -A`, `git add .`, `git stash` trần. Trước khi commit chạy `git diff --cached --stat` và kiểm chỉ có tệp của task; tệp nào có sẵn sửa đổi không phải của mình thì DỪNG và báo.
+- Làm và commit trên nhánh worktree `lam-gon-lenh-theo-doi` (`D:\jobs\HP\.claude\worktrees\lam-gon-lenh-theo-doi`, tách từ `dev` 6cfedc08), mỗi task một commit; KHÔNG merge vào `dev` trong kế hoạch này (checkout chính có sửa đổi dở của phiên khác chồng đúng các tệp này). Commit: message tiếng Việt, KHÔNG dòng `Co-Authored-By`. Chỉ `git add` đúng các tệp của task — CẤM `git add -A`, `git add .`, `git stash` trần. Trước khi commit chạy `git diff --cached --stat` và kiểm chỉ có tệp của task; tệp nào có sẵn sửa đổi không phải của mình thì DỪNG và báo.
 - Hook pre-commit chấm `DB_SCHEMA.md` trên working tree — không dùng `--no-verify`.
 - Mỗi task kết thúc với `npx tsc --noEmit` xanh ở `frontend/` (CI build FE chạy trước test backend).
 

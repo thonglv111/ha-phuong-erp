@@ -13,7 +13,7 @@
  *  Cột Đơn giá + Thành tiền TỰ ẨN khi người in không có quyền `can_view_cost`: API không
  *  trả số (`don_gia === null`) nên ở đây chỉ cần dò null, không cần truyền thêm cờ quyền.
  */
-import logoUrl from "../assets/sao-viet-nhat-logo-mark.png";
+import logoUrl from "../assets/ha-phuong-logo-mark.png";
 import { COMPANY } from "../constants/company";
 import { amountInWords, dmyParts, escapeHtml, money } from "./format";
 

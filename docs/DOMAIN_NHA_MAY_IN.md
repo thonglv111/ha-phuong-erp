@@ -15,7 +15,7 @@
 >   claim xác nhận) → **tin cậy cao**.
 > - **THƯƠNG MẠI & VẬN HÀNH NHÀ MÁY VN** (giá ram, khổ giấy, % bù hao, lương khoán, định mức gia
 >   công) — bảng giá/blog ngành + tập quán sản xuất → **tham khảo**, đánh dấu `‹cần xác nhận với
->   Sao Việt Nhật›`. **Không hardcode số liệu**; coi là dữ liệu có phiên bản theo thời gian.
+>   Hà Phương›`. **Không hardcode số liệu**; coi là dữ liệu có phiên bản theo thời gian.
 
 ---
 
@@ -192,7 +192,7 @@ Chuỗi: **thiết kế → bình bản (imposition) → tách màu → RIP → 
   a*/b*; "hài hòa với ISO 12647"; GRACoL 2006 ≈ FOGRA 39 (nay FOGRA 51/52).
   [en.wikipedia/G7_Method; Techkon G7 Guide; Idealliance]
 - Vận hành QC: **chồng màu (registration)**, đo **mật độ mực**, đối chiếu **proof đã duyệt**, KCS
-  thành phẩm. Nhiều nhà in vận hành theo **ISO 9001** ‹cần xác nhận SVN có chứng nhận không›.
+  thành phẩm. Nhiều nhà in vận hành theo **ISO 9001** ‹cần xác nhận HP có chứng nhận không›.
 
 ---
 
@@ -216,7 +216,7 @@ Cơ cấu điển hình (ánh xạ phòng ban — đã có nền RBAC department
 | Quản trị | **Ban Giám đốc** | Duyệt, báo cáo |
 
 - Nhà in thường chạy **2–3 ca/ngày** → cần quản lý **ca/kíp** (ảnh hưởng chấm công, lịch máy, phụ
-  cấp ca đêm). ‹cần xác nhận số ca của SVN›
+  cấp ca đêm). ‹cần xác nhận số ca của HP›
 - Yếu tố **an toàn lao động & môi trường:** xử lý dung môi/hóa chất.
 
 ## 8. Quy trình từ yêu cầu khách → giao hàng
@@ -304,14 +304,14 @@ cọc/ứng giấy → **Mẫu duyệt** → **Phiếu sản xuất** → Phiế
 Nhà máy vận hành theo **định mức (norms)** — cơ sở để vừa tính giá vừa kiểm soát hao phí:
 
 - **Định mức giấy:** số tờ = (SL thành phẩm ÷ số con/khổ) + **bù hao**.
-- **Định mức mực:** g mực / 1.000 tờ / màu (tùy độ phủ — coverage). ‹định mức thực cần lấy từ SVN›
+- **Định mức mực:** g mực / 1.000 tờ / màu (tùy độ phủ — coverage). ‹định mức thực cần lấy từ HP›
 - **Định mức bù hao (giấy bù hao / waste):**
   - **Bù hao chế bản** (hỏng file/bản).
   - **Bù hao in** = makeready (canh máy, ~100 tờ/mặt hoặc >10 tờ canh chồng màu) + running waste.
   - **Bù hao gia công** (cán/bế/xén hỏng).
   - Tổng thường **~3–10%** (hay 3–5%) tùy số lượng, số màu, độ khó. [inmedia.vn; Dataline]
 - **Định mức gia công:** thời gian/đơn giá mỗi công đoạn (cán theo m², bế theo nghìn sản phẩm…).
-  ‹cần lấy định mức thực từ SVN›
+  ‹cần lấy định mức thực từ HP›
 - **Định mức nhân công:** sản lượng/giờ mỗi công đoạn → cơ sở **lương khoán** ([§17](#17-lương--đặc-biệt-lương-khoán)).
 
 > **Quy tắc ERP:** định mức & bù hao là **dữ liệu cấu hình có phiên bản**, dùng cho **báo giá**
@@ -451,7 +451,7 @@ treebox.vn; uprint.vn; Dataline MultiPress] *(Giấy là chi phí biến đổi;
   `OutputRecord`(NV × công đoạn × job × số lượng đạt), `PayrollPeriod`, `Payslip`.
 - **Luồng:** Chấm công ([§16](#16-hcns-nhân-sự--hành-chính)) + Sản lượng công đoạn ([§8](#8-quy-trình-từ-yêu-cầu-khách--giao-hàng)/[§14](#14-gia-công--3-hình-thái))
   → tính lương kỳ → phiếu lương → chi/Kế toán → **nhân công trực tiếp vào giá thành job**.
-- ‹**Cần khảo sát SVN:** khoán cá nhân hay tổ; đơn giá khoán theo công đoạn nào; quy đổi "công"/điểm;
+- ‹**Cần khảo sát HP:** khoán cá nhân hay tổ; đơn giá khoán theo công đoạn nào; quy đổi "công"/điểm;
   thưởng năng suất; phụ cấp ca.›
 
 ## 18. Công nợ phải thu / phải trả
@@ -477,7 +477,7 @@ treebox.vn; uprint.vn; Dataline MultiPress] *(Giấy là chi phí biến đổi;
   gian **makeready**, **bảo trì định kỳ/sự cố** (downtime ảnh hưởng tiến độ).
 - **Thực thể:** `Machine`, `MachineSchedule`, `MaintenancePlan`, `Downtime`.
 - Tích hợp: ← Sản xuất (lệnh SX cần máy); → Báo cáo (hiệu suất máy — OEE).
-- ‹Cần xác nhận: đội máy thực tế SVN.›
+- ‹Cần xác nhận: đội máy thực tế HP.›
 
 ## 21. Báo cáo & Dashboard
 
@@ -616,7 +616,7 @@ Nền **Auth + RBAC + Audit** (spec-01..05) đủ gán quyền & ghi vết cho t
 
 ## 26. Cần xác nhận với nhà máy thực tế
 
-Những thứ **không nguồn web nào có** — chỉ Sao Việt Nhật trả lời được, phải khảo sát trước khi build:
+Những thứ **không nguồn web nào có** — chỉ Hà Phương trả lời được, phải khảo sát trước khi build:
 
 1. **Đội máy thực tế:** tờ rời/cuộn, khổ máy tối đa, số đơn vị màu, trở nhật/lật, tốc độ, makeready
    thật → cho lịch máy & công in.
@@ -848,7 +848,7 @@ loại SP)**, versioned. **Không** dùng 1 cột "số lượng đạt" chung.
 **Cá nhân hay tổ:**
 - **Công đoạn máy** (in, cán, bế máy lớn) → **KHOÁN TỔ rồi chia**: `tiền_1_người = tổng_khoán_tổ ×
   (hệ_số × công của người đó) / Σ(hệ_số × công cả tổ)`. Trưởng máy hệ số ~1.3–1.5, phụ 1.0 (con số
-  chính xác **phải hỏi SVN**).
+  chính xác **phải hỏi HP**).
 - **Công đoạn thủ công** (gấp tay, dán, bắt cuốn) → **khoán cá nhân** trực tiếp.
 
 → `OutputRecord` ở **mức tổ HOẶC cá nhân**; mức tổ cần `CrewAllocation{ employee_id, factor,
@@ -913,13 +913,13 @@ work_units }`. **Payslip gộp nhiều cơ chế trong cùng kỳ:** `Σ khoán 
 - **P2 — Phase 4–5:** `CrewAllocation` chia khoán tổ + payslip gộp; tối ưu pha khổ giấy lẻ; gang-up
   tự động (imposition) — MVP chỉ cần **nhập tay** placement.
 
-**⚠️ 2 CÂU HỎI SỐNG CÒN — phải khảo sát Sao Việt Nhật TRƯỚC khi chốt schema MVP-1:**
+**⚠️ 2 CÂU HỎI SỐNG CÒN — phải khảo sát Hà Phương TRƯỚC khi chốt schema MVP-1:**
 
-1. **Tỷ trọng ghép bài (gang-up) của SVN là bao nhiêu %?** → quyết định `Order–Job` mở n-n ngay hay
+1. **Tỷ trọng ghép bài (gang-up) của HP là bao nhiêu %?** → quyết định `Order–Job` mở n-n ngay hay
    tạm 1-1. Xưởng hàng nhỏ (name card/tem/tờ rơi): 40–70% → **phải mở sớm**. Xưởng sách/bao bì lớn 1
    SP: ít → hoãn được. **Sai giả định này = đập lại costing engine ở P5.**
 2. **Hệ số chia khoán tổ** (trưởng máy vs phụ máy) và **đơn vị khoán từng công đoạn** thực tế của
-   SVN → quyết `PieceRate` + `CrewAllocation`. Không nguồn nào có; chỉ SVN trả lời được.
+   HP → quyết `PieceRate` + `CrewAllocation`. Không nguồn nào có; chỉ HP trả lời được.
 
 > *(Hai câu này bổ sung cho 9 vùng ở [§26](#26-cần-xác-nhận-với-nhà-máy-thực-tế).)*
 
@@ -1092,7 +1092,7 @@ toán→W`cong_no/ke_toan/gia_thanh`, ✓`credit_override/close_job`. HCNS→W`n
 
 ## 40. Ba quyết định lớn (D1–D3)
 
-### D1 — Phạm vi kế toán: HYBRID (SVN dùng **MISA**) ✅
+### D1 — Phạm vi kế toán: HYBRID (HP dùng **MISA**) ✅
 Một chiều **ERP → MISA**. ERP là nguồn nghiệp vụ; MISA là sổ pháp lý.
 
 | ERP GIỮ (chi tiết theo job) | KẾT XUẤT sang MISA (bút toán **tổng hợp theo kỳ**) |
@@ -1101,7 +1101,7 @@ Một chiều **ERP → MISA**. ERP là nguồn nghiệp vụ; MISA là sổ ph�
 | **KHÔNG** làm: NKC, sổ cái pháp lý, BCTC TT200/133, tờ khai thuế TT80, TSCĐ-CCDC + khấu hao | → để **MISA** |
 
 ERP đẩy **bút toán tổng hợp** (không đẩy từng giao dịch lẻ) + bảng kê đính kèm; dựng **connector
-MISA** (import Excel/XML hoặc API AMIS — chọn theo bản MISA của SVN). **Ranh giới đỏ:** ERP không
+MISA** (import Excel/XML hoặc API AMIS — chọn theo bản MISA của HP). **Ranh giới đỏ:** ERP không
 phát hành BCTC/tờ khai thuế.
 
 ### D2 — Ghép bài/PrintForm: schema n-n từ P0, UI ẩn khỏi Sale ✅
@@ -1113,7 +1113,7 @@ phát hành BCTC/tờ khai thuế.
 ### D3 — fault_party: duyệt theo ngưỡng + snapshot bất biến + điều chỉnh ngược ✅
 - Duyệt phân cấp: Thấp (<X)→Quản đốc; Trung (X–Y)→+Kế toán; Cao (>Y) hoặc tính tiền khách/đòi NCC→GĐ.
   `su_co.log` (ai cũng ghi) ≠ `su_co.disposition` (hạn chế vai+duyệt); chỉ `approved` mới nuôi giá
-  thành+lương; SoD người ghi ≠ người duyệt. *(Ngưỡng X/Y do SVN tự cấu hình.)*
+  thành+lương; SoD người ghi ≠ người duyệt. *(Ngưỡng X/Y do HP tự cấu hình.)*
 - **Điều chỉnh ngược:** snapshot đã chốt **bất biến** → thay đổi = bản ghi mới ở kỳ hiện tại
   (`PayrollAdjustment` claw-back kỳ sau · credit/debit note → MISA · `PostClosingAdjustment`); cờ
   `is_locked`, disposition cũ → `superseded` + audit.
@@ -1186,7 +1186,7 @@ phát hành BCTC/tờ khai thuế.
 ## 42. Ánh xạ nghiệp vụ → định khoản (kế toán hybrid)
 
 Bảng `AccountingMapping{ event_type, debit_acc, credit_acc, amount_source, dimension, vat_pct }` —
-**do Kế toán trưởng SVN cấu hình một lần** (mặc định TT200, versioned):
+**do Kế toán trưởng HP cấu hình một lần** (mặc định TT200, versioned):
 
 | Nghiệp vụ (ERP) | Nợ / Có |
 |---|---|
@@ -1203,7 +1203,7 @@ Bảng `AccountingMapping{ event_type, debit_acc, credit_acc, amount_source, dim
 
 ## 43. Tham số cấu hình + P0 schema + điểm còn ngỏ
 
-**Tham số SVN tự nhập trong app (versioned, KHÔNG hardcode):** tích hợp MISA (bản MISA, TT200/133,
+**Tham số HP tự nhập trong app (versioned, KHÔNG hardcode):** tích hợp MISA (bản MISA, TT200/133,
 kỳ đẩy, nơi phát hành hóa đơn) · ngưỡng duyệt X/Y · đơn giá + đơn vị khoán từng đầu việc (ở Tổ &
 Đầu việc) · hệ số chia khoán tổ · % bù hao/yield_rate/định mức · giá giấy/vật tư.
 
@@ -1237,9 +1237,9 @@ kỳ đẩy, nơi phát hành hóa đơn) · ngưỡng duyệt X/Y · đơn giá
 
 > **Cảnh báo chung:** Số liệu thương mại/vận hành VN (giá ram, % bù hao, tốc độ máy, lương khoán,
 > định mức gia công) là **giá trị tham khảo có phiên bản**, không phải hằng số — phải xác nhận với
-> Sao Việt Nhật. Số liệu kỹ thuật/tiêu chuẩn (ISO/G7/ICC) ổn định; vài chuẩn trong ngữ cảnh G7
+> Hà Phương. Số liệu kỹ thuật/tiêu chuẩn (ISO/G7/ICC) ổn định; vài chuẩn trong ngữ cảnh G7
 > (ISO 12647-2:2004, FOGRA39) là bản lịch sử (đã có 2013 / FOGRA51-52).
 >
-> *Tài liệu domain hợp nhất cho ERP Sao Việt Nhật — PHẦN I–VI (deep-research + tập quán xí nghiệp
+> *Tài liệu domain hợp nhất cho ERP Hà Phương — PHẦN I–VI (deep-research + tập quán xí nghiệp
 > in, 2026-06-30); PHẦN VII (2 vai×2 vòng) + VIII (3 vai×2 vòng: phòng ban & navbar/RBAC) + IX (hợp
 > nhất spec khách × domain in — BẢN LÀM VIỆC, còn chỉnh) bổ sung 2026-07-01.*

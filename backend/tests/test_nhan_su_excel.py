@@ -281,14 +281,14 @@ def test_nhap_cap_nhat_theo_ma(client):
     dong = next(r[0].row for r in ws.iter_rows(min_row=2)
                 if r[cot["Mã"] - 1].value == nv["code"])
     _dat(ws, dong, cot, "Điện thoại", "0999888777")
-    _dat(ws, dong, cot, "Email", "sua@svn.vn")
+    _dat(ws, dong, cot, "Email", "sua@hp.vn")
 
     kq = _nhap(client, token, wb, "commit").json()
     assert kq["hop_le"] is True, kq["loi"]
     assert kq["cap_nhat"] == 1
     ct = client.get(f"/api/employees/{nv['id']}", headers=_h(token)).json()
     assert ct["phone"] == "0999888777"
-    assert ct["email"] == "sua@svn.vn"
+    assert ct["email"] == "sua@hp.vn"
 
 
 def test_o_trong_o_cot_khong_cho_rong_thi_ve_mac_dinh(client):

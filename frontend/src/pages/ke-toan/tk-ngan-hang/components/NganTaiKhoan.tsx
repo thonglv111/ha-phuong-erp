@@ -1,6 +1,6 @@
 /** Ngăn tài khoản ngân hàng (đặc tả TK-2, khuôn A.5) — mở khi bấm thẻ, để XEM.
  *
- *  Đầu ngăn: "Tài khoản ngân hàng" — tiêu đề "MB 9331 3466 8" + pill — "Sửa" + "⋯" (Ngừng dùng / Dùng
+ *  Đầu ngăn: "Tài khoản ngân hàng" — tiêu đề "MB 1234 5678 9" + pill — "Sửa" + "⋯" (Ngừng dùng / Dùng
  *  lại) cho người có quyền sửa — tóm tắt Thu trong kỳ | Chi trong kỳ | Số phiếu trong kỳ | Loại tiền
  *  (kỳ = kỳ đang chọn ở danh sách). Ba tab: Thông tin | Phiếu qua tài khoản (n) | Lịch sử (n).
  *

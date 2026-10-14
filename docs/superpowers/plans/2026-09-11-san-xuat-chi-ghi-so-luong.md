@@ -15,7 +15,7 @@ mà không ghi DB. Gom nhóm + phân trang theo LỆNH làm ở **máy chủ** (
 FE chỉ vẽ. Không bảng mới, không cột mới — chỉ bỏ 3 cột `don_gia` và 1 bảng thưởng.
 
 **Tech Stack:** Python 3 · FastAPI · SQLAlchemy 2 (không Alembic — migration tay trong
-`backend/app/db_migrations.py`) · PostgreSQL (dev `127.0.0.1:5433/svn_erp_local`, prod PG16) ·
+`backend/app/db_migrations.py`) · PostgreSQL (dev `127.0.0.1:5433/hp_erp_local`, prod PG16) ·
 pytest + SQLite in-memory · React + TypeScript + Vite · vitest + testing-library.
 
 **Spec:** [docs/superpowers/specs/2026-09-11-san-xuat-chi-ghi-so-luong-design.md](../specs/2026-09-11-san-xuat-chi-ghi-so-luong-design.md)

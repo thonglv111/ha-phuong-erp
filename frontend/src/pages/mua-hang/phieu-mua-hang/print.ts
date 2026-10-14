@@ -1,6 +1,6 @@
 // Mẫu in phiếu mua hàng khổ A4 (tách từ pages/PurchaseRequestsPage.tsx).
 import type { PurchaseRequestRow } from "../../../api/client";
-import svnLogoUrl from "../../../assets/sao-viet-nhat-logo-mark.png";
+import hpLogoUrl from "../../../assets/ha-phuong-logo-mark.png";
 import { COMPANY } from "../../../constants/company";
 // `escapeHtml` nhập dưới tên `html` để không phải sửa ~30 chỗ gọi trong mẫu in. Bản chép tay cũ
 // trong file này đã xoá — hai bản escape song song là kiểu lỗi chỉ lộ ra ở một ký tự hiếm.
@@ -183,7 +183,7 @@ export function printPurchaseRequest(row: PurchaseRequestRow): boolean {
 <body>
   <div class="top">
     <div class="top-brand">
-      <img src="${svnLogoUrl}" alt="" />
+      <img src="${hpLogoUrl}" alt="" />
       <div class="company">${html(COMPANY.name)}</div>
     </div>
     <div class="print-meta">

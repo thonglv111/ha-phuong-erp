@@ -19,7 +19,7 @@
 #   RCLONE_CONFIG_MINIO_*                       remote `minio:` (S3, provider Minio)
 #   BACKUP_GIO          HH:MM, mặc định 02:00
 #   BACKUP_GIU_NGAY     số ngày giữ bản cũ tại chỗ, mặc định 14
-#   BACKUP_RCLONE_DICH  đích rclone ngoài VPS, vd `dich:svn-backup/prod`. RỖNG = chỉ lưu tại chỗ.
+#   BACKUP_RCLONE_DICH  đích rclone ngoài VPS, vd `dich:hp-backup/prod`. RỖNG = chỉ lưu tại chỗ.
 set -u
 
 GOC=/backups

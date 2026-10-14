@@ -15,7 +15,7 @@ from contextlib import contextmanager
 
 from .config import settings
 
-_PREFIX = "svn:lock:"
+_PREFIX = "hp:lock:"
 _DEFAULT_TTL_MS = 30_000
 
 # Chỉ xoá khoá nếu giá trị đúng của mình — tránh xoá nhầm khoá người khác vừa lấy sau khi

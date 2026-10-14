@@ -77,7 +77,7 @@ Lưu ⇒ cấp mã · tạo `employees` · **tự ghi event `hired`** (effective
   (RCU) cho vai trò **Trưởng phòng HCNS**.
 - Scope lát #1: `department` / `all` (HCNS). Sửa BHXH/trạng thái đều dưới `update` của `nhan_su`.
 
-## 6. Seam & ‹chờ SVN›
+## 6. Seam & ‹chờ HP›
 - `employees` = **provider sẵn** cho **SEAM-19** (đóng khi Tài xế build; chưa làm gì thêm giờ).
 - ‹mặc định, xác nhận sau›: prefix `NV###`.
 

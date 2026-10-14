@@ -228,7 +228,7 @@ export function BaiGhep2Page({
 
   return (
     <main className="khsx bg2">
-      {/* Header trang theo chuẩn Design System SVN */}
+      {/* Header trang theo chuẩn Design System HP */}
       <header className="bg2-header">
         <div className="bg2-header__left">
           <div className="bg2-header__eyebrow-row">

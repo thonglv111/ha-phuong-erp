@@ -12,7 +12,7 @@
 
 ## Bối cảnh
 
-Cuốn sổ tay đã viết xong 100% qua nhiều phiên, dựng từ môi trường cô lập (backend port 8010, frontend port 5174, DB Postgres `svn_erp_manual_demo`) qua live browser + đọc mã nguồn — **KHÔNG cần mở lại môi trường đó cho plan này**, vì mọi nội dung dùng lại đều đã verify khi viết chương gốc. Chỉ Chương 1 (Đơn vị đo & Quy đổi) có mục "Các tình huống thường gặp" (bảng `Vấn đề`/`Cách xử lý`, xem `chuong-01-don-vi-quy-doi.tex:143-175`); 12 chương còn lại thiếu hẳn — người dùng phát hiện và yêu cầu bổ sung đủ.
+Cuốn sổ tay đã viết xong 100% qua nhiều phiên, dựng từ môi trường cô lập (backend port 8010, frontend port 5174, DB Postgres `hp_erp_manual_demo`) qua live browser + đọc mã nguồn — **KHÔNG cần mở lại môi trường đó cho plan này**, vì mọi nội dung dùng lại đều đã verify khi viết chương gốc. Chỉ Chương 1 (Đơn vị đo & Quy đổi) có mục "Các tình huống thường gặp" (bảng `Vấn đề`/`Cách xử lý`, xem `chuong-01-don-vi-quy-doi.tex:143-175`); 12 chương còn lại thiếu hẳn — người dùng phát hiện và yêu cầu bổ sung đủ.
 
 Riêng Chương 10 đã có sẵn hai lớp liên quan đến "cảnh báo/tình huống" (không phải trùng lặp, giữ nguyên cả hai):
 - `\subsection{Những cảnh báo mềm bạn có thể gặp khi tính giá}` cuối chương (dòng 383–406) — liệt kê các cảnh báo HỆ THỐNG tự hiện (nhãn đỏ thiếu khổ/giấy, băng cảnh báo dữ liệu nền đổi, khổ tờ in vượt máy không cảnh báo, công đoạn thiếu công thức).
@@ -85,7 +85,7 @@ là nguyên nhân phổ biến nhất gây hụt số con. \\
 - [ ] **Bước 3: Biên dịch 2 lần, grep log**
 
 ```bash
-cd "D:/jobs/SVN/docs/user-manual-kinh-doanh" && export PATH="$PATH:/c/Users/Windows10 Pro/AppData/Local/Programs/MiKTeX/miktex/bin/x64" && xelatex -interaction=nonstopmode main.tex > compile1.log 2>&1; xelatex -interaction=nonstopmode main.tex > compile2.log 2>&1; grep -iE "^!|error:|undefined|missing character" compile2.log
+cd "D:/jobs/HP/docs/user-manual-kinh-doanh" && export PATH="$PATH:/c/Users/Windows10 Pro/AppData/Local/Programs/MiKTeX/miktex/bin/x64" && xelatex -interaction=nonstopmode main.tex > compile1.log 2>&1; xelatex -interaction=nonstopmode main.tex > compile2.log 2>&1; grep -iE "^!|error:|undefined|missing character" compile2.log
 ```
 
 Expected: chỉ còn các dòng `ignored error: Infinite glue shrinkage` đã biết, không có gì khác.
@@ -396,11 +396,11 @@ không có nút nào). Xem lại các dòng đã ngừng dùng bằng công tắ
 
 ```latex
 \begin{viDu}
-Khách hàng thật tạo trong phiên soạn tài liệu này: \textbf{KH001 — Công ty TNHH Bao bì Sao Việt}.
+Khách hàng thật tạo trong phiên soạn tài liệu này: \textbf{KH001 — Công ty TNHH Bao bì Hà Phương}.
 Email hoá đơn \texttt{hoadon@saoviet-baobi.vn}. Chính sách tài chính: hạn mức công nợ 50 triệu đồng,
 30 ngày kể từ ngày xuất hoá đơn, chiết khấu 0\%–10\%, markup 15\%–35\% (trên giá vốn). Một liên hệ
 chính: Nguyễn Văn An — Trưởng phòng mua hàng — 0909123456. Một điểm giao mặc định: Nhà máy Bao bì
-Sao Việt, Lô CN-12 KCN Quang Minh, Mê Linh, Hà Nội. Nhãn: VIP. Một ghi chú, một lịch hẹn chăm sóc
+Hà Phương, Lô CN-12 KCN Quang Minh, Mê Linh, Hà Nội. Nhãn: VIP. Một ghi chú, một lịch hẹn chăm sóc
 ngày 13/9/2026 (đã tích xong), một tài liệu loại GPKD.
 \end{viDu}
 
@@ -705,7 +705,7 @@ Hệ không tự kiểm tra hay cảnh báo việc này — phải tự nhớ b�
 - [ ] **Bước 2: Grep toàn bộ 13 file chương xác nhận đủ 13/13 chương có `Các tình huống thường gặp`**
 
 ```bash
-cd "D:/jobs/SVN/docs/user-manual-kinh-doanh" && grep -l "Các tình huống thường gặp" chuong-*.tex | wc -l
+cd "D:/jobs/HP/docs/user-manual-kinh-doanh" && grep -l "Các tình huống thường gặp" chuong-*.tex | wc -l
 ```
 
 Expected: `13`.

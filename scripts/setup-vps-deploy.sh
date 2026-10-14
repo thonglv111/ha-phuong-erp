@@ -34,19 +34,19 @@ echo "======================================================================"
 c_ask "Tên user deploy [deploy]: ";            read -r DEPLOY_USER;  DEPLOY_USER="${DEPLOY_USER:-deploy}"
 c_ask "Thư mục CHA chứa app [/var/www]: ";      read -r PARENT_DIR;   PARENT_DIR="${PARENT_DIR:-/var/www}"
 PARENT_DIR="${PARENT_DIR%/}"
-c_ask "Git remote SSH của repo [git@github.com:thonglv111/sao-viet-erp.git]: "; read -r GIT_REMOTE
-GIT_REMOTE="${GIT_REMOTE:-git@github.com:thonglv111/sao-viet-erp.git}"
+c_ask "Git remote SSH của repo [git@github.com:thonglv111/ha-phuong-erp.git]: "; read -r GIT_REMOTE
+GIT_REMOTE="${GIT_REMOTE:-git@github.com:thonglv111/ha-phuong-erp.git}"
 c_ask "VPS cần chạy Docker? (bỏ deploy vào group docker) [Y/n]: "; read -r WANT_DOCKER; WANT_DOCKER="${WANT_DOCKER:-Y}"
 
 # Tách thông tin từ remote (dạng scp:  git@HOST:OWNER/REPO.git)
 GIT_HOST="$(echo "$GIT_REMOTE" | sed -E 's/^[^@]*@([^:/]+).*/\1/')"     # github.com
-REPO_PATH="$(echo "$GIT_REMOTE" | sed -E 's#^[^:]+:##; s#\.git$##')"    # thonglv111/sao-viet-erp
-REPO_NAME="$(basename "$REPO_PATH")"                                    # sao-viet-erp
+REPO_PATH="$(echo "$GIT_REMOTE" | sed -E 's#^[^:]+:##; s#\.git$##')"    # thonglv111/ha-phuong-erp
+REPO_NAME="$(basename "$REPO_PATH")"                                    # ha-phuong-erp
 
 SSH_DIR="/home/${DEPLOY_USER}/.ssh"
 KEYA="$SSH_DIR/gha_vps"                       # Key A — DÙNG CHUNG mọi repo
 KEYB="$SSH_DIR/deploy_${REPO_NAME}"           # Key B — RIÊNG từng repo
-HOST_ALIAS="${GIT_HOST}-${REPO_NAME}"         # vd github.com-sao-viet-erp
+HOST_ALIAS="${GIT_HOST}-${REPO_NAME}"         # vd github.com-ha-phuong-erp
 CLONE_URL="git@${HOST_ALIAS}:${REPO_PATH}.git"
 APP_DIR="${PARENT_DIR}/${REPO_NAME}"
 

@@ -14,7 +14,7 @@ Sinh ra (mặc định):
 (`LsxRepository.by_order_lines`) chỉ soi `san_xuat_moi`; để mã khác thì hàng chờ tưởng cả 100.000
 dòng đơn đều chưa có lệnh, số đo tab Hàng chờ thành rác.
 
-⚠ Script GHI THẲNG vào DB ở `backend/.env` — tức Postgres dev `127.0.0.1:5433/svn_erp_local`,
+⚠ Script GHI THẲNG vào DB ở `backend/.env` — tức Postgres dev `127.0.0.1:5433/hp_erp_local`,
 không phải SQLite vứt đi. Nên có hai cửa chặn: `SEED_BENCH=1` và một lần gõ `yes` (bỏ qua bằng
 `--yes` khi chạy không tương tác).
 

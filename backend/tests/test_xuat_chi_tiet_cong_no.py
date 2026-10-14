@@ -51,7 +51,7 @@ def _khoi(ws, ten_chua: str) -> list[tuple]:
 def _unc(client, headers, purchase_id: int, amount: int, *, delivery_id: int) -> dict:
     tk = client.post(
         "/api/accounting/company-bank-accounts",
-        json={"account_holder": "CÔNG TY SAO VIỆT NHẬT", "account_number": "5550001",
+        json={"account_holder": "CÔNG TY HÀ PHƯƠNG", "account_number": "5550001",
               "bank_name": "Vietcombank", "bank_branch": "Hà Nội", "currency": "VND"},
         headers=headers,
     )

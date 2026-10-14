@@ -1,4 +1,4 @@
-/** Tạm ẩn UNC (Ủy nhiệm chi) + TK ngân hàng NHÀ CUNG CẤP — 2026-07 (yêu cầu SVN).
+/** Tạm ẩn UNC (Ủy nhiệm chi) + TK ngân hàng NHÀ CUNG CẤP — 2026-07 (yêu cầu HP).
  *  Bật lại: đổi thành true, không cần sửa gì khác.
  *
  *  CHỈ ẩn phần TẠO MỚI. Phiếu UNC cũ vẫn hiện đúng "UNC" ở cột Loại, vẫn sửa được,

@@ -45,7 +45,7 @@ def _khai_ngan_hang(eid: int, so: str, ngan_hang: str) -> None:
 
 def _tai_khoan_cong_ty(client, headers) -> int:
     r = client.post("/api/accounting/company-bank-accounts", json={
-        "account_holder": "CÔNG TY SAO VIỆT NHẬT", "account_number": "123456789",
+        "account_holder": "CÔNG TY HÀ PHƯƠNG", "account_number": "123456789",
         "bank_name": "Vietcombank", "bank_branch": "Hà Nội", "currency": "VND", "is_default": True,
     }, headers=headers)
     assert r.status_code == 201, r.text

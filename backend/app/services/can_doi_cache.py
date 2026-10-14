@@ -9,7 +9,7 @@ theo scope và bảng không có cột tiền (xem `schemas/ke_hoach_vat_tu.py`)
 tham số truy vấn (`q`, `chi_thieu`).
 
 Hạn 45 giây. Xoá sớm (`xoa_cache_can_doi`) ở đúng những chỗ phát `ke_hoach_vat_tu_thay_doi` /
-`lsx_changed`. Có `REDIS_URL` ⇒ cache chung mọi worker (khoá `svn:cache:can_doi:<hash>`, `SET EX`,
+`lsx_changed`. Có `REDIS_URL` ⇒ cache chung mọi worker (khoá `hp:cache:can_doi:<hash>`, `SET EX`,
 JSON); không có ⇒ dict trong tiến trình. Redis lỗi ⇒ bỏ qua cache, request vẫn chạy bình thường.
 
 Chỉ dùng cho đường ĐỌC: router `/can-doi`, đèn vật tư của danh sách Lệnh SX
@@ -29,7 +29,7 @@ from typing import Any, Callable
 from ..config import settings
 
 HAN_GIAY = 45
-_TIEN_TO = "svn:cache:can_doi:"
+_TIEN_TO = "hp:cache:can_doi:"
 #: Trần số khoá giữ trong tiến trình — `q` là ô gõ tự do, không chặn thì dict phình theo từng phím.
 _TRAN_KHOA = 256
 #: Ngăn PHỤ cho các khoá có thể đổi theo hình dạng dữ liệu (dự báo tồn của màn Tồn kho: mỗi tập khoá tồn một

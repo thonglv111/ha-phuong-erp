@@ -1171,7 +1171,7 @@ select.input {
 /* letterhead: NGUYÊN tấm ảnh letterhead giấy của công ty (tên đỏ + logo + thông tin liên hệ +
    4 huy hiệu chứng nhận + viền kép xanh đã có sẵn TRONG ảnh). Trước đây khối này dựng bằng HTML
    từ 5 ảnh rời; nay chủ xưởng đưa thẳng file letterhead nên không dựng lại nữa — đổi mẫu giấy
-   chỉ cần thay `assets/letterhead-sao-viet-nhat.jpg`, không đụng code. KHÔNG thêm viền/nền ở
+   chỉ cần thay `assets/letterhead-ha-phuong.jpg`, không đụng code. KHÔNG thêm viền/nền ở
    đây: cái gì cần đã nằm trong ảnh, kẻ thêm là ra hai vạch chồng nhau. */
 .qpdf .q-mh { padding: 0; }
 .qpdf .q-mh-img { display: block; width: 100%; height: auto; }

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Soạn một cuốn sổ tay sử dụng bằng LaTeX cho nhân viên Kinh doanh SVN, dạy họ khai đủ dữ liệu nền (danh mục) từ một DB trắng tinh theo đúng thứ tự phụ thuộc, rồi dùng dữ liệu đó ở Tính giá → Báo giá → Đơn hàng bán → Giao hàng — mọi nội dung neo vào ô nhập THẬT trên UI, không neo vào cột DB/tên hàm/migration.
+**Goal:** Soạn một cuốn sổ tay sử dụng bằng LaTeX cho nhân viên Kinh doanh HP, dạy họ khai đủ dữ liệu nền (danh mục) từ một DB trắng tinh theo đúng thứ tự phụ thuộc, rồi dùng dữ liệu đó ở Tính giá → Báo giá → Đơn hàng bán → Giao hàng — mọi nội dung neo vào ô nhập THẬT trên UI, không neo vào cột DB/tên hàm/migration.
 
 **Architecture:** Một file `main.tex` include từng chương `.tex` riêng (1 chương/danh mục hoặc 1 chương/module tiêu thụ). Mỗi chương độc lập biên dịch được (test bằng cách include tạm vào một file kiểm nhanh) trước khi khoá vào `main.tex`, để lỗi ở chương sau không chặn review chương trước.
 
@@ -14,7 +14,7 @@
 
 ## Global Constraints
 
-- **Người đọc là nhân viên Kinh doanh SVN, thao tác thật trên phần mềm — không phải dev.** Họ biết nghiệp vụ in offset, KHÔNG biết DB/model/migration/tên hàm. Văn phong mẫu: `docs/SO_TAY_TINH_LUONG_KE_TOAN.md` (gọi bằng tên màn/tên ô/tên nút, không một dòng code). Nguồn: memory `huong-dan-kinh-doanh-doi-tuong-doc.md`.
+- **Người đọc là nhân viên Kinh doanh HP, thao tác thật trên phần mềm — không phải dev.** Họ biết nghiệp vụ in offset, KHÔNG biết DB/model/migration/tên hàm. Văn phong mẫu: `docs/SO_TAY_TINH_LUONG_KE_TOAN.md` (gọi bằng tên màn/tên ô/tên nút, không một dòng code). Nguồn: memory `huong-dan-kinh-doanh-doi-tuong-doc.md`.
 - **Mọi trường mô tả trong tài liệu PHẢI có ô nhập thật trên UI, đúng thứ tự UI hiển thị.** Nếu một cột tồn tại ở DB/model nhưng KHÔNG có ô nhập trên form (vd `may_thiet_bi.toc_do_min`, `giay_nguyen.kho_dai`, `loai_san_pham.box_sub_type`), tài liệu phải nói rõ "trường này chỉ nằm trong dữ liệu mẫu / chỉ sửa được qua Excel — màn hình không có ô này", KHÔNG được liệt kê nó như một ô người dùng gõ được. Đây là chỉ đạo trực tiếp của người dùng trong phiên này ("nhớ là phải theo nhập liệu ở UI đấy") — áp cho MỌI Task bên dưới, đặc biệt Task 3/4/6/8/9 nơi nghiên cứu đã phát hiện lệch giữa schema và form.
 - **Không đụng code/schema/DB.** Đây thuần là việc viết tài liệu; không sửa file trong `backend/`, `frontend/`, không chạy migration.
 - **Không tự khen bằng cách dựng phương án tệ để đối lập, không thêm heading/bảng khi văn xuôi đã đủ rõ** — nhưng NGOẠI LỆ trong tài liệu cuối: bảng liệt kê ô nhập theo đúng thứ tự UI là bắt buộc (đây là bảng có tác dụng thật, không phải trang trí).
@@ -30,10 +30,10 @@ phần "nguồn xác thực" / "đọc lại file X" ghi trong từng Task cũ v
 đúng số liệu/tên trường khi viết), nhưng bản thân bản `.tex` phải ra từ việc THAO TÁC THẬT trên UI, không
 phải diễn giải lại từ code đọc được:
 
-1. **Môi trường cô lập:** BE riêng cổng 8010 (DB Postgres `svn_erp_manual_demo`, tách hẳn `svn_erp_local`),
+1. **Môi trường cô lập:** BE riêng cổng 8010 (DB Postgres `hp_erp_manual_demo`, tách hẳn `hp_erp_local`),
    FE riêng cổng 5174, `SEED_DEMO=false` — DB chỉ có seed KHÔNG điều kiện (đơn vị, quy đổi, nhóm máy…).
    Bật qua WMI để sống hết phiên (xem memory `bat-dev-server-uvicorn-tach-roi.md`). KHÔNG đụng
-   `svn_erp_local`.
+   `hp_erp_local`.
 2. **Đi UI thật bằng Playwright MCP**, thao tác từng màn/luồng của module, đọc đúng nguyên văn nhãn ô,
    thông báo lỗi, tên nút — không suy diễn từ tên biến trong code.
 3. **Chụp ảnh thật** bằng `browser_take_screenshot` (có `filename`) lưu vào
@@ -104,7 +104,7 @@ phải diễn giải lại từ code đọc được:
 \documentclass[12pt,a4paper]{report}
 \input{preamble}
 
-\title{Sổ tay sử dụng phân hệ Kinh doanh\\\large Hệ thống ERP Sao Việt Nhật}
+\title{Sổ tay sử dụng phân hệ Kinh doanh\\\large Hệ thống ERP Hà Phương}
 \author{Phòng Kinh doanh}
 \date{\today}
 
@@ -692,7 +692,7 @@ Mở dev-browser, xác nhận đúng 4 ô như Bước 2, xác nhận thao tác 
 
 **Ghi chú sau khi làm:** Khác chương 8 (Loại sản phẩm) vừa làm trước đó — nội dung có sẵn của
 `chuong-09-khach-hang.tex` KHÔNG bị lệch nặng. Kiểm sống từng khối trên hệ thống trắng (tạo thật
-khách hàng KH001 — Công ty TNHH Bao bì Sao Việt, điền đủ mọi khối con) khớp gần như tuyệt đối với
+khách hàng KH001 — Công ty TNHH Bao bì Hà Phương, điền đủ mọi khối con) khớp gần như tuyệt đối với
 bản thảo cũ: form tạo 6 ô, Chính sách tài chính 6 ô (2 cặp rào), Liên hệ 6 ô + cờ "Liên hệ chính"
 loại trừ lẫn nhau, Địa chỉ giao hàng 5 ô + cờ "Điểm giao mặc định" loại trừ lẫn nhau, luuy "Tính
 giá/Báo giá chưa đọc địa chỉ giao hàng" — tất cả ĐÚNG y hệt bản thảo cũ, không phải sửa gì.
@@ -882,7 +882,7 @@ một nút không tồn tại.
 
 Không thêm hình chụp màn hình nào — giữ đúng phong cách bản thảo gốc (chương này thuần bảng + văn
 xuôi, không có ví dụ trọn vẹn kiểu chương 10). Các ảnh `tam-*.png`/ghi chú `tam-*.md` dùng để kiểm
-sống trong phiên này là file nháp tạm ở `D:\jobs\SVN\` (ngoài cây tài liệu), sẽ xoá sau khi đóng Task.
+sống trong phiên này là file nháp tạm ở `D:\jobs\HP\` (ngoài cây tài liệu), sẽ xoá sau khi đóng Task.
 
 Biên dịch `xelatex` 2 lượt sạch, không lỗi tham chiếu treo; đã render 8 trang chương này (72→77 theo
 số trang in) sang PNG bằng PyMuPDF và soát bằng mắt — không có mục nào tràn trang, chồng chữ, hay số

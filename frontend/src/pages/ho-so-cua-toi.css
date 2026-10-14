@@ -2,7 +2,7 @@
 
 .mine { max-width: var(--page-max-w); margin: 0 auto; padding-bottom: var(--sp-8); }
 
-/* Hero tối (trang trọng, Slate Dark tone chuẩn SVN design tokens) */
+/* Hero tối (trang trọng, Slate Dark tone chuẩn HP design tokens) */
 .mine__hero {
   position: relative;
   display: flex; align-items: center; gap: var(--sp-6);

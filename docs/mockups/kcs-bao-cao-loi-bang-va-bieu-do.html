@@ -579,7 +579,7 @@ function ve() {
   const man = document.getElementById("man");
   man.innerHTML = dauMan() + thanhLoc() + hangSo() + `<div id="than"></div>`;
   document.getElementById("than").innerHTML = st.dang === "bang" ? veBang() : veBieuDo();
-  document.getElementById("q-giai").textContent = st.nguon === "gia" ? "Số giả định: 30 ngày 12/09–11/10, tên công đoạn, tổ, tiêu chí, lệnh, khách lấy từ DB dev" : "Số thật DB dev svn_erp_trong: 2 lần ghi lỗi ngày 11/10, chưa có kỳ trước";
+  document.getElementById("q-giai").textContent = st.nguon === "gia" ? "Số giả định: 30 ngày 12/09–11/10, tên công đoạn, tổ, tiêu chí, lệnh, khách lấy từ DB dev" : "Số thật DB dev hp_erp_trong: 2 lần ghi lỗi ngày 11/10, chưa có kỳ trước";
   document.querySelectorAll("[data-so]").forEach((b) => b.classList.toggle("on", b.dataset.so === st.nguon));
 }
 document.addEventListener("click", (e) => {

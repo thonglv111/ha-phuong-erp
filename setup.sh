@@ -6,7 +6,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-echo "=== Setup: GAN App / Sao Viet Nhat ERP ==="
+echo "=== Setup: GAN App / Ha Phuong ERP ==="
 
 # 1) Prerequisites
 require_cmd() {

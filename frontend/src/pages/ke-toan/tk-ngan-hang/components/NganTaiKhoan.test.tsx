@@ -56,7 +56,7 @@ beforeEach(() => {
 describe("NganTaiKhoan — đầu ngăn và Thông tin", () => {
   it("tiêu đề, pill, Sửa + ⋯ Ngừng dùng, tóm tắt 4 ô, tab có số; tab Thông tin không lặp số tài khoản / loại tiền", async () => {
     const { props } = veNgan();
-    const ngan = screen.getByRole("dialog", { name: "MB 9331 3466 8" });
+    const ngan = screen.getByRole("dialog", { name: "MB 1234 5678 9" });
     expect(within(ngan).getByText("Đang dùng")).toHaveClass("kt-tt--xanh");
     const su = [...ngan.querySelectorAll(".kt-ngan__su > div")].map((d) => d.textContent);
     expect(su).toEqual([
@@ -145,7 +145,7 @@ describe("NganTaiKhoan — Phiếu qua tài khoản", () => {
 
   it("thiếu quyền một sổ: tab không mang số (số thống kê gồm cả sổ bị ẩn); tiêu đề dùng nguyên tên ngân hàng khi không có mã", () => {
     veNgan({ quyen: { xemChi: true, xemThu: false }, taiKhoan: taiKhoan({ bank_name: "Vietcombank" }) });
-    expect(screen.getByRole("dialog", { name: "Vietcombank 9331 3466 8" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Vietcombank 1234 5678 9" })).toBeInTheDocument();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Thông tin", "Phiếu qua tài khoản", "Lịch sử1"]);
   });
 

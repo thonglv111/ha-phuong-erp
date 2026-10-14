@@ -183,7 +183,7 @@ def test_terms_text_prefilled_and_editable(client):
     assert r.status_code == 201, r.text
     q = r.json()
     assert q["terms_text"] == DEFAULT_TERMS
-    assert len(DEFAULT_TERMS.splitlines()) == 6
+    assert len(DEFAULT_TERMS.splitlines()) == 5
 
     mine = "Thanh toán 100% trước khi giao.\nGiao tại kho Bình Dương."
     r = client.put(f"/api/quotations/{q['id']}", json={"terms_text": mine}, headers=_h(token))

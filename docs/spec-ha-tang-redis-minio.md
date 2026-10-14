@@ -74,7 +74,7 @@ việc hồ sơ đó có tồn tại hay không.
 ## 5. Redis
 
 **`app/realtime.py`** — API `subscribe/unsubscribe/publish/broadcast` giữ nguyên.
-Có `REDIS_URL`: đẩy JSON `{"user_id": int|null, "event": {...}}` lên channel `svn:events`; mỗi
+Có `REDIS_URL`: đẩy JSON `{"user_id": int|null, "event": {...}}` lên channel `hp:events`; mỗi
 worker `SUBSCRIBE` rồi bơm vào subscriber cục bộ. Sự kiện do chính worker này publish cũng quay
 về qua đường đó — một lối giao duy nhất. Redis hỏng → rơi về đẩy cục bộ (người cùng worker vẫn
 nhận) và tự nối lại sau 2s.
@@ -132,8 +132,8 @@ mặc định lệch (5433/6380/9010/9002) vì máy dev thường đã cài Post
 
 **Đã chạy thật ở local để chốt** (`COMPOSE_PROFILES=db,redis,minio` + `uvicorn` trên máy):
 backend tạo **104 bảng** trong Postgres của container; upload avatar → object nằm trong bucket
-`svn-files-local` và **không** có trên đĩa `backend/static`; đọc lại qua `/api/files` có cookie
-ra 200 đúng bytes, không cookie ra 401; `redis-cli pubsub channels` thấy `svn:events` có người
+`hp-files-local` và **không** có trên đĩa `backend/static`; đọc lại qua `/api/files` có cookie
+ra 200 đúng bytes, không cookie ra 401; `redis-cli pubsub channels` thấy `hp:events` có người
 nghe → cầu SSE đang chạy.
 
 Healthcheck MinIO dùng `curl` — đã kiểm `curl` và `mc` đều có trong image `minio/minio` bằng cách
@@ -150,7 +150,7 @@ secret staging sẽ **nằm vĩnh viễn trong lịch sử git** — xoá ở co
 trên máy vận hành, và `.gitignore` chặn qua `.env.*`.
 
 `COMPOSE_PROJECT_NAME` trong `.env` ghi đè `name:` của compose — đã kiểm: cùng một file compose,
-đổi `.env` là ra `erp-svn` hay `erp-svn-stg`. Nhờ đó staging chạy chung một VPS với production
+đổi `.env` là ra `erp-hp` hay `erp-hp-stg`. Nhờ đó staging chạy chung một VPS với production
 cũng **không đè container và không dùng chung volume**. Kèm điều kiện: `HTTP_PORT`/`HTTPS_PORT`/
 `REDIS_PORT`/`MINIO_API_PORT`/`MINIO_CONSOLE_PORT` phải lệch nhau giữa hai môi trường.
 
@@ -173,7 +173,7 @@ Gate build/test giữ nguyên (offline). Bước SSH thêm:
 - Test mới: `test_storage.py`, `test_files_api.py`, `test_locks.py`.
 - **Chạy thật MinIO + Redis** (Docker Desktop): upload → object nằm đúng trong bucket → đọc lại
   qua `/api/files` đúng bytes → chưa đăng nhập 401 → `/static/...` 404 → `hub.broadcast` ra tới
-  channel `svn:events`.
+  channel `hp:events`.
 - `docker compose config` với cả `.env.prod` lẫn `.env.stg`; kiểm ma trận profile ở §6.
 - `npx tsc --noEmit` + `vite build`.
 

@@ -1997,7 +1997,7 @@ def seed_work_locations(db: Session) -> None:
     if repo.list_locations():
         return
     repo.create_location(
-        name="Xưởng in Sao Việt Nhật (demo)",
+        name="Xưởng in Hà Phương (demo)",
         latitude=10.7769000, longitude=106.7009000, radius_m=150,
         note="Toạ độ demo (TP.HCM) — HCNS chỉnh lại theo thực địa.", is_active=True,
     )

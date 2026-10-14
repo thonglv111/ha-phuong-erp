@@ -154,7 +154,7 @@ class NormRepository:
         # - quantity None: chỉ khớp hàng qty_min IS NULL AND qty_max IS NULL.
         # - quantity != None: (qty_min IS NULL OR qty_min <= quantity) AND (qty_max IS NULL OR qty_max > quantity).
         #   Cận trên LOẠI TRỪ để 2 dải kề nhau ([1000,5000] & [5000,10000]) không cùng khớp mốc biên 5000.
-        #   TODO(SVN): xác nhận quy ước nửa-mở cho dải số lượng định mức.
+        #   TODO(HP): xác nhận quy ước nửa-mở cho dải số lượng định mức.
         if quantity is None:
             stmt = stmt.where(Norm.qty_min.is_(None)).where(Norm.qty_max.is_(None))
         else:

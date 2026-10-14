@@ -20,7 +20,7 @@ from .config import settings
 CUA_SO_GIAY = 15 * 60
 TRAN_TEN = 10
 TRAN_IP = 30
-_TIEN_TO = "svn:dang_nhap_sai:"
+_TIEN_TO = "hp:dang_nhap_sai:"
 
 _client = None
 

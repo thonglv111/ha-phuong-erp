@@ -6,7 +6,7 @@
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 
-Write-Host "=== Setup: GAN App / Sao Viet Nhat ERP ===" -ForegroundColor Cyan
+Write-Host "=== Setup: GAN App / Ha Phuong ERP ===" -ForegroundColor Cyan
 
 # 1) Kiểm tra prerequisite
 function Require-Cmd([string]$name, [string]$hint) {

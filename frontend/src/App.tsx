@@ -2,7 +2,7 @@ import { useAuth } from "./auth/useAuth";
 import { AppShell } from "./components/AppShell";
 import { LoginPage } from "./pages/LoginPage";
 import { PublicScanPage, readScanToken } from "./pages/PublicScanPage";
-import logoUrl from "./assets/sao-viet-nhat-logo-mark.png";
+import logoUrl from "./assets/ha-phuong-logo-mark.png";
 import "./pages/auth.css";
 
 // Route by auth state (no router lib needed for the auth gate this spec):
@@ -25,7 +25,7 @@ export function App() {
             <div className="splash-glow" />
             <div className="splash-spinner-ring" />
             <div className="splash-logo">
-              <img src={logoUrl} alt="Sao Việt Nhật Logo" className="splash-logo-img" />
+              <img src={logoUrl} alt="Hà Phương Logo" className="splash-logo-img" />
             </div>
           </div>
           <div className="splash-content">
@@ -40,7 +40,7 @@ export function App() {
             <p className="splash-sub">
               {retrying
                 ? "Chưa kết nối được máy chủ — đang tự thử lại"
-                : "Sao Việt Nhật ERP — Hệ thống quản trị sản xuất in"}
+                : "Hà Phương ERP — Hệ thống quản trị sản xuất in"}
             </p>
           </div>
         </div>

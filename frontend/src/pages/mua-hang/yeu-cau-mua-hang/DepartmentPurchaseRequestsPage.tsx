@@ -108,7 +108,7 @@ export function DepartmentPurchaseRequestsPage({
   const [demTheoTab, setDemTheoTab] = useState<Record<string, number> | null>(null);
   // "Xem theo: Từng món" — bộ phận theo dõi món nào đã có đơn, đã về, đã nhập kho. Cùng ô tìm, kỳ và
   // điều kiện với chế độ Yêu cầu; chip đổi sang tình trạng món, trang tính riêng.
-  const [xemTheo, setXemTheo] = useXemTheo("svn.yeu-cau-mua-hang.xem-theo", "yc");
+  const [xemTheo, setXemTheo] = useXemTheo("hp.yeu-cau-mua-hang.xem-theo", "yc");
   const [tinhTrang, setTinhTrang] = useState("all");
   const [monPage, setMonPage] = useState(1);
   const mon = useMonYeuCau({

@@ -27,36 +27,36 @@ cd ../do-tai-src
 Tạo `.env.tai` ở gốc thư mục đó (đã bị `.gitignore` chặn qua mẫu `.env.*`, KHÔNG commit):
 
 ```dotenv
-COMPOSE_PROJECT_NAME=erp-svn-tai
+COMPOSE_PROJECT_NAME=erp-hp-tai
 COMPOSE_PROFILES=db,redis,minio,backend,web        # KHÔNG caddy
 POSTGRES_USER=tai
 POSTGRES_PASSWORD=<ngẫu nhiên ≥ 32 ký tự>
-POSTGRES_DB=svn_tai                                  # tao_du_lieu.py đòi tên này
-POSTGRES_PORT=5460
-REDIS_PORT=6460
-MINIO_API_PORT=9460
-MINIO_CONSOLE_PORT=9461
+POSTGRES_DB=hp_tai                                  # tao_du_lieu.py đòi tên này
+POSTGRES_PORT=5560
+REDIS_PORT=6560
+MINIO_API_PORT=9560
+MINIO_CONSOLE_PORT=9561
 MINIO_ROOT_USER=<ngẫu nhiên>
 MINIO_ROOT_PASSWORD=<ngẫu nhiên>
-MINIO_BUCKET=svn-files
-WEB_PORT=8460
+MINIO_BUCKET=hp-files
+WEB_PORT=8560
 WEB_BIND=127.0.0.1
 JWT_SECRET=<ngẫu nhiên ≥ 32 ký tự>
 ACCESS_TOKEN_EXPIRE_MINUTES=15
 SEED_ADMIN_USERNAME=admin
 SEED_ADMIN_PASSWORD=<ngẫu nhiên>
 SEED_DEMO=false
-CORS_ORIGINS=http://localhost:8460
+CORS_ORIGINS=http://localhost:8560
 VITE_API_BASE_URL=
 ```
 
 Sinh chuỗi ngẫu nhiên: `python -c "import secrets; print(secrets.token_hex(32))"`.
-Cổng 54xx/64xx/94xx/84xx cố ý lệch khỏi stack dev (5433/6380/9010/9002) và prod/staging.
+Cổng 54xx/64xx/94xx/84xx cố ý lệch khỏi stack dev (5533/6480/9110/9102) và prod/staging.
 
 ```bash
-docker compose -p erp-svn-tai --env-file .env.tai up -d --build
-docker compose -p erp-svn-tai ps          # backend "Up", web "Up"
-curl http://127.0.0.1:8460/api/health     # {"status":"ok"...}
+docker compose -p erp-hp-tai --env-file .env.tai up -d --build
+docker compose -p erp-hp-tai ps          # backend "Up", web "Up"
+curl http://127.0.0.1:8560/api/health     # {"status":"ok"...}
 ```
 
 Lần đầu backend chạy `create_all` + toàn bộ migration + seed nền (phòng ban, vai, admin) — đợi tới khi
@@ -71,13 +71,13 @@ migration mới tự chạy trên DB cũ, dữ liệu `tai_*` còn nguyên. Mu�
 Chạy từ thư mục chứa `scripts/do-tai/` (worktree có script), stack đang chạy:
 
 ```bash
-docker compose -p erp-svn-tai cp scripts/do-tai/tao_du_lieu.py backend:/tmp/tao_du_lieu.py
-docker compose -p erp-svn-tai exec backend python /tmp/tao_du_lieu.py --so-nguoi 400 --mat-khau "$TAI_PASSWORD"
+docker compose -p erp-hp-tai cp scripts/do-tai/tao_du_lieu.py backend:/tmp/tao_du_lieu.py
+docker compose -p erp-hp-tai exec backend python /tmp/tao_du_lieu.py --so-nguoi 400 --mat-khau "$TAI_PASSWORD"
 ```
 
 (`docker compose -p <project> cp/exec` không cần đứng trong thư mục compose.)
 
-Script từ chối chạy nếu `DATABASE_URL` không chứa `svn_tai`. Nó tạo (idempotent):
+Script từ chối chạy nếu `DATABASE_URL` không chứa `hp_tai`. Nó tạo (idempotent):
 
 - 4 tổ lá "Tổ đo tải 1..4" dưới phòng "Sản xuất" (bật cờ khối sản xuất) + dòng quyền theo tổ.
 - Vai "Công nhân đo tải" = quyền vai "Thợ SX" của seed + 3 ô mặc định + Xem bàn tổ phần của mình.
@@ -92,7 +92,7 @@ Script từ chối chạy nếu `DATABASE_URL` không chứa `svn_tai`. Nó tạ
 Trước MỖI lượt `daudca` phải xoá chấm công cũ, không thì lượt 2 là RA, lượt 3 bị chặn "đã RA ca chính":
 
 ```bash
-docker compose -p erp-svn-tai exec backend python /tmp/tao_du_lieu.py --so-nguoi 1 --mat-khau x --chi-xoa-cham-cong
+docker compose -p erp-hp-tai exec backend python /tmp/tao_du_lieu.py --so-nguoi 1 --mat-khau x --chi-xoa-cham-cong
 ```
 
 (`--chi-xoa-cham-cong` chỉ xoá lượt chấm của hồ sơ `tai_*` và dời ca về giờ hiện tại, không đụng tài
@@ -112,11 +112,11 @@ python scripts/do-tai/do_tai.py --users 200 --kich-ban anh       --may-id <id in
 |---|---|
 | `daudca` | N người vào dàn đều trong 60–120s (ngẫu nhiên). Mỗi người mở app (login → quyền → chùm badge + SSE) rồi: status chấm công → `POST /api/attendance/check` → status + logs. Giữ SSE tới hết giờ. |
 | `bando` | N người mở app (dàn 30s), rồi mỗi 3–8s: status chấm công, quyền, 2 badge ngẫu nhiên trong chùm của họ, `/api/san-xuat/teams` + `work-items` của tổ mình (nếu có bàn tổ). |
-| `reconnect` | N người mở app + giữ SSE; khi ≥95% đã nối, script chạy `docker compose -p erp-svn-tai restart backend`. Đo thời gian tới khi ≥95% SSE nối lại (client chờ CỐ ĐỊNH 3s như FE hiện tại) và lỗi request trong 60s sau restart. |
+| `reconnect` | N người mở app + giữ SSE; khi ≥95% đã nối, script chạy `docker compose -p erp-hp-tai restart backend`. Đo thời gian tới khi ≥95% SSE nối lại (client chờ CỐ ĐỊNH 3s như FE hiện tại) và lỗi request trong 60s sau restart. |
 | `anh` | N người mở app, mỗi lần mở màn kéo `--anh-moi-man` ảnh qua `/api/files` (cookie `file_access`, có ETag ⇒ lượt sau 304), gửi ảnh đại diện đã nén (`--anh-nho-kb`, xoá ảnh cũ bị thay), và cứ 10 người có 1 quản lý tạo phiếu sửa chữa trên máy `MAY-DO-TAI` rồi gửi `--so-anh-lon` ảnh GỐC (`--anh-lon-mb`) cùng lúc. Tối đa `--luot-gui` lượt gửi/người. Báo cáo thêm MB lên/xuống và RAM đỉnh backend/minio. |
 
 Tham số khác:
-- `--base` (mặc định `http://127.0.0.1:8460`), `--project` (mặc định `erp-svn-tai`).
+- `--base` (mặc định `http://127.0.0.1:8560`), `--project` (mặc định `erp-hp-tai`).
 - `--seed <n>`: lặp lại được phân bố thời gian. Lượt nền dùng `--seed 1`, lượt "sau" phải dùng đúng số này.
 - `--dan <giây>`: ghi đè thời gian dàn người vào.
 - `--ket-noi-moi-nguoi` (mặc định 6): trần kết nối httpx = N × số này (pool chung), hoặc trần của mỗi
@@ -125,7 +125,7 @@ Tham số khác:
   từ ~50 người trở lên.** Mặc định (một pool chung, giữ nguyên để so với lượt nền) thì chính máy phát tải
   nghẽn: pool httpcore quét mọi kết nối cho mỗi request, pool vài trăm–vài nghìn kết nối ăn hết một lõi,
   request xếp hàng ở client hàng chục giây trong khi nginx ghi `rt` < 1s. Đối chiếu bằng `rt=` trong log
-  nginx (`docker compose -p erp-svn-tai logs web`). File kết quả có hậu tố `-cm`.
+  nginx (`docker compose -p erp-hp-tai logs web`). File kết quả có hậu tố `-cm`.
 - `--cho-may-ranh <%>` (mặc định 40): chờ CPU host xuống dưới ngưỡng, tối đa 5 phút. Đặt `101` thì không
   chờ nhưng vẫn ghi CPU nền.
 - `--ra <file.md>`, `--khong-docker-stats`, `--verbose`.
@@ -144,17 +144,17 @@ toàn máy Windows (gồm cả máy phát tải + Docker VM); host ≥ 90% thì 
 Bằng chứng log sau mỗi lượt:
 
 ```bash
-docker compose -p erp-svn-tai logs backend --tail 200 | grep -i -E "error|timeout|QueuePool"
+docker compose -p erp-hp-tai logs backend --tail 200 | grep -i -E "error|timeout|QueuePool"
 ```
 
 ## 4. Dọn
 
 ```bash
-docker compose -p erp-svn-tai stop                 # tạm dừng, giữ dữ liệu
-docker compose -p erp-svn-tai down                 # xoá container, GIỮ volume (DB svn_tai còn)
-docker compose -p erp-svn-tai down -v              # xoá luôn volume đo tải (pgdata/miniodata) — không khôi phục được
+docker compose -p erp-hp-tai stop                 # tạm dừng, giữ dữ liệu
+docker compose -p erp-hp-tai down                 # xoá container, GIỮ volume (DB hp_tai còn)
+docker compose -p erp-hp-tai down -v              # xoá luôn volume đo tải (pgdata/miniodata) — không khôi phục được
 git worktree remove ../do-tai-src                  # bỏ worktree mã nguồn đo
 ```
 
-Mọi lệnh đều có `-p erp-svn-tai` — không bao giờ chạm container/volume của stack dev (`erp-svn-local`)
+Mọi lệnh đều có `-p erp-hp-tai` — không bao giờ chạm container/volume của stack dev (`erp-hp-local`)
 hay prod/staging.

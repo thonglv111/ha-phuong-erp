@@ -1,4 +1,4 @@
-# UI_DESIGN.md — Hệ thiết kế SVN
+# UI_DESIGN.md — Hệ thiết kế HP
 
 > **Nguồn chân lý cho mọi quyết định thị giác.** File này từng bị xoá (commit `ebb650d`)
 > trong khi 8 chỗ trong code vẫn trích dẫn nó — dựng lại 2026-07-30, luật rút từ **code

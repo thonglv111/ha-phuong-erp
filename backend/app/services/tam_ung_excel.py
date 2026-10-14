@@ -26,7 +26,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
 #: Tên công ty in ở cột "Chi tiết thanh toán" — đúng chữ của mẫu kế toán gửi.
-TEN_CONG_TY = "CTY SAO VIET NHAT"
+TEN_CONG_TY = "CTY HA PHUONG"
 TIEN_MAT = "TIỀN MẶT"
 
 _DAU_COT = [
@@ -50,7 +50,7 @@ def khong_dau_hoa(s: str | None) -> str:
 
 def chi_tiet_thanh_toan(kind: str, nam: int, thang: int, ly_do: str | None = None) -> str:
     """Lý do của phiếu (IN HOA không dấu, ≤ 140 ký tự — luật ngân hàng). Trống thì câu mặc định
-    theo chữ của mẫu: "CTY SAO VIET NHAT CHI LUONG T8.2026 DOT 1"."""
+    theo chữ của mẫu: "CTY HA PHUONG CHI LUONG T8.2026 DOT 1"."""
     ly_do = khong_dau_hoa(ly_do)
     if ly_do:
         return ly_do[:140]

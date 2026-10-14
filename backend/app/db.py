@@ -34,7 +34,7 @@ def _make_engine():
         from .tai_nguyen import cau_hinh_pool
 
         pool = cau_hinh_pool(
-            settings.svn_so_worker,
+            settings.hp_so_worker,
             pg_max_connections=settings.pg_max_connections,
             pool_size=settings.db_pool_size,
             max_overflow=settings.db_max_overflow,

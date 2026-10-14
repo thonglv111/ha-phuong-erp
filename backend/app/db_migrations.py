@@ -14075,7 +14075,7 @@ def _migrate_go_btp_san_xuat(db) -> None:
 
     Xoá TRƯỚC các dòng mang dữ liệu BTP (lô `loai_hang <> 'thanh_pham'`, hàng `btp` không còn lô
     hay yêu cầu nào, lot vào không trỏ mẻ) — giữ lại thì chúng thành thành phẩm giả sau khi mất cột
-    phân biệt. Dev + prod lúc viết không có dòng nào; DB worktree cũ `svn_erp_wt_denghi` có 2 lô.
+    phân biệt. Dev + prod lúc viết không có dòng nào; DB worktree cũ `hp_erp_wt_denghi` có 2 lô.
 
     Index bỏ TRƯỚC cột (SQLite từ chối `DROP COLUMN` trên cột có index); Postgres tự bỏ index + FK
     theo cột. Best-effort từng câu như mg `0305`. Mất dữ liệu các cột/dòng trên — không khôi phục được.

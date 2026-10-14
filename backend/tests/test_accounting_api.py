@@ -168,7 +168,7 @@ def _bank_accounts(client, headers, supplier_id: int) -> tuple[dict, dict]:
     company = client.post(
         "/api/accounting/company-bank-accounts",
         json={
-            "account_holder": "CÔNG TY SAO VIỆT NHẬT",
+            "account_holder": "CÔNG TY HÀ PHƯƠNG",
             "account_number": "123456789",
             "bank_name": "Vietcombank",
             "bank_branch": "Hà Nội",

@@ -174,7 +174,7 @@ table.g{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
     <li>Giao diện: <code>frontend/src/pages/kcs/KcsBaoCaoLoi.tsx</code> (3 cách xem: theo công đoạn và theo tổ là bảng ngày tô đậm dần, theo tiêu chí là bảng lần xét/hỏng), thanh lọc <code>ThanhLoc</code> kỳ theo ngày kiểm.</li>
     <li>Máy chủ: <code>backend/app/services/san_xuat/kcs_bao_cao.py</code> (<code>_bang_nhiet</code>, <code>_tieu_chi_hong</code>, <code>_xep_hang_loi</code>, <code>_lich_su_rows</code>), model <code>san_xuat_kcs.py</code> (lần ghi lỗi có mô tả, số, đơn vị, tổ chịu, công đoạn gây, ảnh, người ghi).</li>
     <li>Doc <code>design-kcs-quy-trach-nhiem.md</code> mục 4: đã BỎ Pareto, tỷ lệ đạt lần đầu, quy đổi đơn vị. Mockup này giữ đúng: thanh xếp hạng đơn giản, không đường cộng dồn, không quy đổi.</li>
-    <li>DB dev <code>svn_erp_trong</code> (chỉ đọc): mới có <b style="font-weight:500">2 lần ghi lỗi</b> và 2 lượt kiểm bước cuối, quá ít để thấy biểu đồ. Nên mockup mặc định dùng <b style="font-weight:500">30 ngày số GIẢ ĐỊNH</b> dựng từ tên thật (công đoạn, tổ, tiêu chí, lệnh, khách trong DB). Lệnh LSX26-0008, LSX26-0009, công đoạn Bế hộp, Dán hộp và tên người ghi là giả định. Nút "Số thật DB dev" trên thanh đen cho xem màn khi chỉ có 2 lần ghi lỗi.</li>
+    <li>DB dev <code>hp_erp_trong</code> (chỉ đọc): mới có <b style="font-weight:500">2 lần ghi lỗi</b> và 2 lượt kiểm bước cuối, quá ít để thấy biểu đồ. Nên mockup mặc định dùng <b style="font-weight:500">30 ngày số GIẢ ĐỊNH</b> dựng từ tên thật (công đoạn, tổ, tiêu chí, lệnh, khách trong DB). Lệnh LSX26-0008, LSX26-0009, công đoạn Bế hộp, Dán hộp và tên người ghi là giả định. Nút "Số thật DB dev" trên thanh đen cho xem màn khi chỉ có 2 lần ghi lỗi.</li>
   </ul>
 </div>
 
@@ -645,7 +645,7 @@ function ve() {
   document.getElementById("man").innerHTML = st.pa === "A" ? veA() : st.pa === "B" ? veB() : veC();
   const [t, g] = NHAN_PA[st.pa];
   document.getElementById("man-nhan").innerHTML = `<b>${t}</b><span>${g}</span>`;
-  document.getElementById("q-giai").textContent = st.nguon === "gia" ? "Số giả định: 30 ngày 12/09–11/10, tên công đoạn, tổ, tiêu chí, lệnh, khách lấy từ DB dev" : "Số thật DB dev svn_erp_trong: 2 lần ghi lỗi ngày 11/10, chưa có kỳ trước";
+  document.getElementById("q-giai").textContent = st.nguon === "gia" ? "Số giả định: 30 ngày 12/09–11/10, tên công đoạn, tổ, tiêu chí, lệnh, khách lấy từ DB dev" : "Số thật DB dev hp_erp_trong: 2 lần ghi lỗi ngày 11/10, chưa có kỳ trước";
   document.querySelectorAll("[data-pa]").forEach((b) => b.classList.toggle("on", b.dataset.pa === st.pa));
   document.querySelectorAll("[data-so]").forEach((b) => b.classList.toggle("on", b.dataset.so === st.nguon));
   const x = document.getElementById("b-xep"), y = document.getElementById("b-tach");

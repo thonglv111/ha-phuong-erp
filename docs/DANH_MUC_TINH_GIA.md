@@ -165,7 +165,7 @@ Cộng thêm **Danh mục CHỌN** (cấu trúc phiếu) và **Tham số** (ra g
 - **Ra GIÁ BÁN:** thêm **⑮ hệ số lợi nhuận + ⑯ thuế**.
 - **Job phức tạp:** thêm **⑫ Vật tư · ⑬ Đóng gói · ⑭ NCC gia công**.
 
-**Điểm nhấn thiết kế cho SVN:** đa số người xây phần mềm in nhớ khai **đơn giá (Nhóm 1)** nhưng **quên Nhóm 2 (định mức & bình bài)** — thiếu Nhóm 2 thì hệ thống không tự ra số lượng, buộc nhập tay, sai số cao. Ba khác biệt đáng học từ NextPrint: (a) **nguồn giấy / khách cung cấp** (giá 0) là một trạng thái phải mô hình hóa; (b) **máy in gộp luôn "gia công ngoài"** thành một dòng máy; (c) **bù hao bình bài rất chi tiết** (chừa nhíp / sản / lay kít / đuôi giấy / cả giấy) — SVN nên nâng danh mục định mức lên đúng độ chi tiết này.
+**Điểm nhấn thiết kế cho HP:** đa số người xây phần mềm in nhớ khai **đơn giá (Nhóm 1)** nhưng **quên Nhóm 2 (định mức & bình bài)** — thiếu Nhóm 2 thì hệ thống không tự ra số lượng, buộc nhập tay, sai số cao. Ba khác biệt đáng học từ NextPrint: (a) **nguồn giấy / khách cung cấp** (giá 0) là một trạng thái phải mô hình hóa; (b) **máy in gộp luôn "gia công ngoài"** thành một dòng máy; (c) **bù hao bình bài rất chi tiết** (chừa nhíp / sản / lay kít / đuôi giấy / cả giấy) — HP nên nâng danh mục định mức lên đúng độ chi tiết này.
 
 ---
 
@@ -234,7 +234,7 @@ thật sẽ ra:**
 | **Làm tròn giá bán** | cờ + mức làm tròn | (NextPrint có sẵn) |
 | **Hiệu lực / điều khoản** | ngày, text | Ngày hết hạn, điều khoản thanh toán |
 
-### 9.4 Lưu ý thiết kế (từ domain SVN)
+### 9.4 Lưu ý thiết kế (từ domain HP)
 
 1. **Snapshot giá copy-on-write khi chốt báo giá** — khóa Giá thành + lãi suất + chiết khấu tại thời điểm chốt; giá giấy/vật tư đổi sau đó không làm sai báo giá đã gửi. (Construct P0 bắt buộc.)
 2. **Chiết khấu & lãi suất cho override có duyệt + ghi audit**, không chặn cứng — linh hoạt nhưng truy vết được ai giảm giá.

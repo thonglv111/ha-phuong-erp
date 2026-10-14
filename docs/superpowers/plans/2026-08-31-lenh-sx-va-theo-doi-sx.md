@@ -168,8 +168,8 @@ Không được báo "xong" một màn khi chưa chạy hết nghi thức này t
 
 ### Luật cứng
 
-- **ĐÚNG MỘT trình duyệt.** Mọi script chạy với `dev-browser --browser svn`, và **đúng một**
-  named page tên `"svn"`. Cấm `browser.newPage()`, cấm tên page thứ hai. Nếu daemon đang
+- **ĐÚNG MỘT trình duyệt.** Mọi script chạy với `dev-browser --browser hp`, và **đúng một**
+  named page tên `"hp"`. Cấm `browser.newPage()`, cấm tên page thứ hai. Nếu daemon đang
   giữ browser khác: `dev-browser browsers` để xem, `dev-browser stop` trước khi mở lại.
 - **Soi hết MỘT màn rồi mới sang màn khác.** Không nhảy qua lại.
 - **Không dùng API/curl thay cho bất kỳ bước thao tác nào**, kể cả để dựng dữ liệu nhanh.
@@ -182,17 +182,17 @@ BE `127.0.0.1:8000`, FE `localhost:5173`. Đẻ tiến trình tách rời bằng
 `Start-Process` đều chết khi hết phiên):
 
 ```powershell
-$be = 'cmd /c "cd /d D:\jobs\SVN\backend && .venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000"'
+$be = 'cmd /c "cd /d D:\jobs\HP\backend && .venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000"'
 ([wmiclass]'Win32_Process').Create($be) | Out-Null
-$fe = 'cmd /c "cd /d D:\jobs\SVN\frontend && npm run dev"'
+$fe = 'cmd /c "cd /d D:\jobs\HP\frontend && npm run dev"'
 ([wmiclass]'Win32_Process').Create($fe) | Out-Null
 ```
 
 ### Bước 1 — Mở đúng một trang + đăng nhập
 
 ```bash
-dev-browser --browser svn <<'EOF'
-const page = await browser.getPage("svn");
+dev-browser --browser hp <<'EOF'
+const page = await browser.getPage("hp");
 await page.setViewportSize({ width: 1440, height: 900 });
 await page.goto("http://localhost:5173/", { waitUntil: "networkidle" });
 if (await page.locator('input[name="username"], input[type="text"]').first().isVisible().catch(() => false)) {
@@ -223,8 +223,8 @@ await page.evaluate(() => {
 ### Bước 2 — Kiểm kê mọi thứ bấm được trên màn
 
 ```bash
-dev-browser --browser svn <<'EOF'
-const page = await browser.getPage("svn");
+dev-browser --browser hp <<'EOF'
+const page = await browser.getPage("hp");
 const els = await page.evaluate(() => {
   const sel = 'button,a[href],[role="button"],[role="tab"],[role="switch"],input,select,textarea,summary,[tabindex]:not([tabindex="-1"])';
   return [...document.querySelectorAll(sel)].map((e, i) => ({
@@ -247,8 +247,8 @@ lần trước khi báo xong màn. Phần tử `disabled: true` phải giải th
 ### Bước 3 — Cuộn hết bốn hướng, bắt tràn ngang
 
 ```bash
-dev-browser --browser svn <<'EOF'
-const page = await browser.getPage("svn");
+dev-browser --browser hp <<'EOF'
+const page = await browser.getPage("hp");
 const o = await page.evaluate(() => {
   const d = document.documentElement;
   const cuon = [...document.querySelectorAll("*")]
@@ -268,8 +268,8 @@ Luật: `tran_ngang_body` phải là `false`. Bảng/Gantt rộng phải cuộn 
 (`overflowX: auto`), không đẩy cả trang. Sau đó cuộn thật để lộ nội dung cuối:
 
 ```bash
-dev-browser --browser svn <<'EOF'
-const page = await browser.getPage("svn");
+dev-browser --browser hp <<'EOF'
+const page = await browser.getPage("hp");
 for (const [dx, dy, ten] of [[0, 4000, "xuong"], [0, -4000, "len"], [4000, 0, "phai"], [-4000, 0, "trai"]]) {
   await page.mouse.move(700, 500);
   await page.mouse.wheel(dx, dy);
@@ -285,8 +285,8 @@ EOF
 Handler phải đăng ký trong CÙNG script với vòng bấm (script thoát là handler mất).
 
 ```bash
-dev-browser --browser svn --timeout 180 <<'EOF'
-const page = await browser.getPage("svn");
+dev-browser --browser hp --timeout 180 <<'EOF'
+const page = await browser.getPage("hp");
 const loi = [];
 page.on("console", m => { if (m.type() === "error") loi.push("console: " + m.text().slice(0, 200)); });
 page.on("pageerror", e => loi.push("pageerror: " + String(e).slice(0, 200)));
@@ -312,8 +312,8 @@ vô hại (kèm bằng chứng), không được bỏ qua.
 ### Bước 5 — Bề rộng điện thoại
 
 ```bash
-dev-browser --browser svn <<'EOF'
-const page = await browser.getPage("svn");
+dev-browser --browser hp <<'EOF'
+const page = await browser.getPage("hp");
 await page.setViewportSize({ width: 390, height: 844 });
 await page.reload({ waitUntil: "networkidle" });
 const o = await page.evaluate(() => ({
@@ -2118,7 +2118,7 @@ def test_gantt_co_phan_trang(client, seed_credentials, hai_muoi_lenh):
 - [ ] **Bước 5: NGHI THỨC SOI MÀN + kiểm realtime hai màn**
 
 Vẫn **một** trình duyệt. Mở màn Theo dõi sản xuất, cuộn xuống giữa danh sách, đặt một bộ lọc.
-Ở tab khác của **chính trình duyệt đó** (dùng `browser.getPage("svn")` rồi
+Ở tab khác của **chính trình duyệt đó** (dùng `browser.getPage("hp")` rồi
 `page.goto` qua lại — không mở page thứ hai) vào màn Thực hiện SX, bấm Bắt đầu một công việc.
 Quay lại màn Theo dõi: card phải tự đổi cột **mà không refresh**, và tab + bộ lọc + vị trí
 cuộn phải giữ nguyên. Chụp ảnh trước/sau.

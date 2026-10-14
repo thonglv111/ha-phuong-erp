@@ -194,7 +194,7 @@ chốt kỳ, mở lại kỳ đã chốt. Chốt kỳ và mở kỳ nên tách r
 - Xoá tài sản chỉ cho phép khi chưa có kỳ nào chốt liên quan; còn lại phải đi ghi giảm.
 - Chốt kỳ hai lần, hoặc chốt kỳ khi kỳ trước chưa chốt → chặn.
 
-## 9. Điểm cần kế toán SVN xác nhận trước khi code
+## 9. Điểm cần kế toán HP xác nhận trước khi code
 
 1. Tháng đầu tiên tính theo ngày (đúng quy định) hay làm tròn trọn tháng (nhiều nơi làm
    cho gọn)? Bản thiết kế này đang chọn tính theo ngày.

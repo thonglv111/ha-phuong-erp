@@ -145,7 +145,7 @@ function tachSach(tho: string): string[] {
 type CheDo = "truc_quan" | "chu";
 /** Chế độ xem nhớ theo TRÌNH DUYỆT — tiện riêng từng người, không phải dữ liệu. Private mode hay
  *  chặn bộ nhớ thì về mặc định, không được làm vỡ ô. */
-const KHOA_CHE_DO = "svn.congThuc.cheDo";
+const KHOA_CHE_DO = "hp.congThuc.cheDo";
 function docCheDo(): CheDo {
   try { return localStorage.getItem(KHOA_CHE_DO) === "chu" ? "chu" : "truc_quan"; } catch { return "truc_quan"; }
 }

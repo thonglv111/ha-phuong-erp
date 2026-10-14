@@ -11,7 +11,7 @@ Service `backup` trong `docker-compose.yml` (profile `backup`) mỗi ngày lúc 
 | Kết quả lượt gần nhất | `/backups/lan-cuoi.txt` | — |
 
 Mọi lệnh dưới đây chạy ở thư mục app trên VPS (nơi có `docker-compose.yml` + `.env`), vd
-`/var/www/erp-svn`. Các biến `$POSTGRES_USER`, `$POSTGRES_DB` lấy từ `.env`: nạp trước bằng
+`/var/www/ha-phuong-erp`. Các biến `$POSTGRES_USER`, `$POSTGRES_DB` lấy từ `.env`: nạp trước bằng
 `set -a; . ./.env; set +a`.
 
 > **Bản sao tại chỗ KHÔNG chống được hỏng ổ đĩa hay mất VPS** — volume `backups` nằm cùng ổ với dữ
@@ -80,10 +80,10 @@ bản sao từ đích ngoài về volume `backups` (mục 4c), khôi phục như
 ```bash
 docker compose exec backup rclone copy /backups/minio minio: --log-level NOTICE
 # Chỉ một bucket / một thư mục:
-docker compose exec backup rclone copy /backups/minio/svn-files/kcs minio:svn-files/kcs
+docker compose exec backup rclone copy /backups/minio/hp-files/kcs minio:hp-files/kcs
 # Tệp đã bị xoá/ghi đè TRƯỚC lượt sao lưu gần nhất thì nằm ở minio-cu:
 docker compose exec backup ls /backups/minio-cu
-docker compose exec backup rclone copy /backups/minio-cu/<YYYYmmdd-HHMM>/svn-files minio:svn-files
+docker compose exec backup rclone copy /backups/minio-cu/<YYYYmmdd-HHMM>/hp-files minio:hp-files
 ```
 
 **Đưa MinIO về ĐÚNG trạng thái lúc sao lưu** (xoá cả tệp tạo sau đó — thường đi cùng khôi phục
@@ -110,7 +110,7 @@ remote tên `dich` bằng biến `RCLONE_CONFIG_DICH_*` (mỗi khoá cấu hình
 RCLONE_CONFIG_DICH_TYPE=b2
 RCLONE_CONFIG_DICH_ACCOUNT=<keyID>
 RCLONE_CONFIG_DICH_KEY=<applicationKey>
-# .env:  BACKUP_RCLONE_DICH=dich:svn-backup/prod
+# .env:  BACKUP_RCLONE_DICH=dich:hp-backup/prod
 
 # S3 bất kỳ (AWS, Cloudflare R2, Wasabi, MinIO khác…)
 RCLONE_CONFIG_DICH_TYPE=s3
@@ -119,13 +119,13 @@ RCLONE_CONFIG_DICH_ACCESS_KEY_ID=<...>
 RCLONE_CONFIG_DICH_SECRET_ACCESS_KEY=<...>
 RCLONE_CONFIG_DICH_REGION=ap-southeast-1
 RCLONE_CONFIG_DICH_ENDPOINT=                    # R2/Wasabi: URL endpoint của nhà cung cấp
-# .env:  BACKUP_RCLONE_DICH=dich:svn-backup/prod
+# .env:  BACKUP_RCLONE_DICH=dich:hp-backup/prod
 
 # Google Drive: lấy token trên máy CÓ trình duyệt bằng `rclone authorize "drive"`, dán JSON nhận được
 RCLONE_CONFIG_DICH_TYPE=drive
 RCLONE_CONFIG_DICH_SCOPE=drive.file
 RCLONE_CONFIG_DICH_TOKEN='{"access_token":"...","token_type":"Bearer","refresh_token":"...","expiry":"..."}'
-# .env:  BACKUP_RCLONE_DICH=dich:svn-backup/prod
+# .env:  BACKUP_RCLONE_DICH=dich:hp-backup/prod
 ```
 
 Rồi: `docker compose up -d backup` (nạp lại biến) → `docker compose exec backup sao-luu.sh ngay` →
@@ -140,6 +140,6 @@ docker compose exec backup rclone copy "$BACKUP_RCLONE_DICH" /backups --log-leve
 Lưu ý:
 - Prod và staging chung VPS thì mỗi môi trường một đường dẫn đích riêng (`…/prod`, `…/stg`).
 - `rclone copy` không xoá ở đích nên đích lớn dần: đặt quy tắc vòng đời (lifecycle) của bucket xoá
-  tệp cũ hơn N ngày, hoặc dọn định kỳ `rclone delete --min-age 60d dich:svn-backup/prod/pg`.
+  tệp cũ hơn N ngày, hoặc dọn định kỳ `rclone delete --min-age 60d dich:hp-backup/prod/pg`.
 - Tài khoản đích nên chỉ có quyền ghi vào đúng bucket đó — VPS bị chiếm thì kẻ tấn công cũng không
   xoá được các bản sao cũ (với B2/S3 bật thêm object lock/versioning).

@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng superpowers:executing-plans để chạy từng task.
 > Các bước dùng cú pháp checkbox (`- [ ]`) để đánh dấu tiến độ.
 
-**Goal:** Dựng trọn kế hoạch sản xuất cho cả 6 đơn hàng đang có trên DB `svn_erp_trong`, mỗi đơn
+**Goal:** Dựng trọn kế hoạch sản xuất cho cả 6 đơn hàng đang có trên DB `hp_erp_trong`, mỗi đơn
 cố tình đi một nhánh nghiệp vụ khác nhau (kho đủ · kho thiếu phải mua · vật tư thay thế · routing
 dựng tay có bước thuê ngoài · tranh giữ chỗ · bài ghép), **toàn bộ bằng thao tác chuột/bàn phím
 thật trên dev-browser**.
@@ -15,7 +15,7 @@ xuất → tạo lệnh → dựng routing chi tiết hơn bài tính giá → k
 chỗ/đề nghị mua → luồng mua → đánh dấu Sẵn sàng.
 
 **Tech Stack:** FE React tại http://localhost:5173 · BE FastAPI 127.0.0.1:8000 trỏ Postgres
-`svn_erp_trong` · điều khiển giao diện bằng Browser pane (`mcp__Claude_Browser__*`).
+`hp_erp_trong` · điều khiển giao diện bằng Browser pane (`mcp__Claude_Browser__*`).
 
 **Spec:** Không có file spec riêng. Yêu cầu gốc của chủ nằm trong hội thoại, trích nguyên văn ở
 mục Global Constraints bên dưới.
@@ -37,8 +37,8 @@ mục Global Constraints bên dưới.
   nào… Nếu vì lý do nào đó buộc phải tắt qua API ở một đoạn, phải tự nói rõ ngay lúc báo cáo."*
 - CLAUDE.md: KHÔNG chạy `./init.ps1`. Không `python -c` trần trong `backend/`.
 - Tối đa 5 dev-browser cùng lúc.
-- Backend cổng 8000 phải trỏ `svn_erp_trong` (đã chuyển ở đầu phiên); nếu bị khởi động lại bằng
-  `.env` mặc định nó sẽ quay về `svn_erp_local` — kiểm lại trước khi thao tác.
+- Backend cổng 8000 phải trỏ `hp_erp_trong` (đã chuyển ở đầu phiên); nếu bị khởi động lại bằng
+  `.env` mặc định nó sẽ quay về `hp_erp_local` — kiểm lại trước khi thao tác.
 - Không commit, không push (chủ chưa yêu cầu).
 
 ## Số liệu nền đã đọc từ DB (dùng để đối chiếu khi thao tác)
@@ -1105,9 +1105,9 @@ trước vòng lặp. Giữ lại thành `backend/tests/test_migration_0267_ten_
 - vitest `lsxBuoc.test.ts` + `BuocChungForm.test.tsx`: 10/10.
 - pytest `test_lsx_service` + `test_bai_ghep_service` + `test_giu_cho_vat_tu`: **213 passed**.
 - pytest `test_migration_0267_ten_buoc.py`: 2/2 (nắn đúng, KHÔNG đè tên tự do người đặt, idempotent).
-- Backend restart trỏ `svn_erp_trong` (đặt `SEED_DEMO=false` để seeder không đè routing nhập tay),
+- Backend restart trỏ `hp_erp_trong` (đặt `SEED_DEMO=false` để seeder không đè routing nhập tay),
   startup sạch, mg `0267` ghi vào `schema_migrations` lúc 07:01:01.
-- Đọc thẳng DB `svn_erp_trong` (script CHỈ ĐỌC ngoài `backend/`): **0 dòng** còn nhãn tạm ở cả
+- Đọc thẳng DB `hp_erp_trong` (script CHỈ ĐỌC ngoài `backend/`): **0 dòng** còn nhãn tạm ở cả
   `lsx_cong_doan` lẫn `bai_ghep_cong_doan`; toàn bộ 6 bước LSX26-0009 và 10 bước LSX26-0010 khớp
   đúng tên danh mục.
 
@@ -1162,7 +1162,7 @@ thiếu field bắt buộc thì 500 thẳng.
 từng chữ với traceback production) → gỡ trường khỏi schema → XANH. Rồi
 `pytest tests/test_lsx_service.py tests/test_khsx_ui_contract.py` = **121 passed**.
 
-Backend restart (`Win32_Process.Create`, giữ `DATABASE_URL` trỏ `svn_erp_trong` + `SEED_DEMO=false`),
+Backend restart (`Win32_Process.Create`, giữ `DATABASE_URL` trỏ `hp_erp_trong` + `SEED_DEMO=false`),
 `/api/health` 200 sau 8s, log khởi động sạch.
 
 **Nghiệm thu bằng UI thật (đã trả xong nợ, 05/09/2026 — chủ tự đăng nhập):**
@@ -1211,7 +1211,7 @@ còn có `POST /api/lsx/10/xem-truoc-routing` → **409 Conflict**. Trên màn k
 **Nguyên nhân.** `LsxService._chan_dang_giu_cho` chặn khi `lsx.giu_cho_bat = true`, và docstring của
 nó nói rõ là **cố ý chặn CẢ preview**: cho preview chạy qua thì màn nói dối, bấm Lưu thật mới báo
 lỗi. `xem_truoc_routing` chạy đúng đường `replace_routing(commit=False)` nên dính guard này.
-`LSX26-0010` đang giữ chỗ (6/8 lệnh trong `svn_erp_trong` đều bật cờ — Task 15 bật, có chủ ý).
+`LSX26-0010` đang giữ chỗ (6/8 lệnh trong `hp_erp_trong` đều bật cờ — Task 15 bật, có chủ ý).
 
 Ba tầng cộng lại thành lỗi:
 
@@ -1248,7 +1248,7 @@ hai trong hai task liền) → thêm field → XANH. Thêm 2 test hợp đồng 
 `pytest tests/test_lsx_service.py tests/test_khsx_ui_contract.py` = **124 passed**;
 `npx tsc --noEmit` sạch; vitest **348 passed / 37 file**.
 
-**Nghiệm thu bằng UI thật.** Restart uvicorn (`Win32_Process.Create`, `svn_erp_trong`,
+**Nghiệm thu bằng UI thật.** Restart uvicorn (`Win32_Process.Create`, `hp_erp_trong`,
 `SEED_DEMO=false`), `/api/health` 200 sau 3s.
 
 *Nhánh KHOÁ — LSX26-0010:* Kế hoạch sản xuất → Lệnh sản xuất 8 → hàng LSX26-0010 → tab Công đoạn.
@@ -1402,7 +1402,7 @@ test_san_xuat_release · test_san_xuat_release_update · test_lsx_tong_quan` = *
 người gọi: chỉ `routers/lsx.py:372` gọi `LsxService.update`; bài ghép dùng `so_con=` như tham số
 tính toán chứ không đi qua `update`, nên không dính.
 
-**Nghiệm thu bằng UI thật.** Restart uvicorn (`Win32_Process.Create`, `svn_erp_trong`,
+**Nghiệm thu bằng UI thật.** Restart uvicorn (`Win32_Process.Create`, `hp_erp_trong`,
 `SEED_DEMO=false`) vì đổi service; `/api/health` 200.
 
 *Nhánh KHOÁ — LSX26-0010:* tab Quy cách, ô **Bình bài** `disabled` (Task 22 đã khoá) ⇒ luật mới
@@ -1503,7 +1503,7 @@ vì cụm đang chỉ-xem. Không cần soi thêm LSX26-0010: nó cùng neo C150
 
 *Log & dữ liệu:* từ mốc restart tới cuối — **0 dòng 409, 0 dòng 500**; request ghi vào LSX vẫn chỉ
 là 2 lần `PUT /api/lsx/8` của Task 23, phiên này **không phát sinh PUT/DELETE nào**. Đọc lại DB
-(`svn_erp_trong`, chỉ SELECT): `LSX26-0003 giay_id=3 gsm=300`, `LSX26-0008 giay_id=1 gsm=150
+(`hp_erp_trong`, chỉ SELECT): `LSX26-0003 giay_id=3 gsm=300`, `LSX26-0008 giay_id=1 gsm=150
 so_con=16` — nguyên trạng.
 
 **Còn để lại (không sửa, chỉ ghi).** Danh mục giấy đang có mã nhân bản rõ ràng
@@ -1627,7 +1627,7 @@ số lượng là số giao thật, gộp thành mức là sai nghiệp vụ.
 chạy `npx vitest run src/utils/gop-nhom.test.ts` → **7 đỏ** (`gopTrungTen is not a function`), 8 test
 cũ vẫn xanh → viết hàm → **15/15 xanh**. `npx tsc --noEmit` sạch.
 
-**Biên bản nghiệm thu UI** (dev-browser tab `seed`, DB `svn_erp_trong`):
+**Biên bản nghiệm thu UI** (dev-browser tab `seed`, DB `hp_erp_trong`):
 
 1. Mở **BG26-0006** (Sách bìa mềm 192 trang) → bấm **Xem bản in** → đọc DOM bảng in: **1 dòng**,
    không có `rowspan`, "Sách bìa mềm 192 trang, khổ 16x24cm" gộp bìa + ruột, 2.000 cuốn ·
@@ -1653,4 +1653,4 @@ cũ vẫn xanh → viết hàm → **15/15 xanh**. `npx tsc --noEmit` sạch.
 sửa code, không thay bước nghiệp vụ nào). Mọi bước bấm/gõ ở trên đều là chuột + bàn phím thật.
 
 **Còn để lại.** PTG-2026-0005 và BG26-0007 là dữ liệu dựng để nghiệm thu, **vẫn còn trong
-`svn_erp_trong`** — giữ lại để xem lại bản in, xoá lúc nào cũng được.
+`hp_erp_trong`** — giữ lại để xem lại bản in, xoá lúc nào cũng được.

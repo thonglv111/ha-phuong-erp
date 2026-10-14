@@ -18,7 +18,7 @@ from app.services.attendance_service import VN_TZ, _khung_nghi, compute_day_cong
 ADMIN = {"username": "admin", "password": "admin123"}
 NAM, THANG = 2026, 6          # 01/06/2026 = Thứ Hai, đã qua so với hôm nay ⇒ không dính "ngày chưa tới"
 
-# Ca 7:30–16:30 (450 → 990), nghỉ trưa 11:30–12:30 (690 → 750) — đúng nội quy SVN.
+# Ca 7:30–16:30 (450 → 990), nghỉ trưa 11:30–12:30 (690 → 750) — đúng nội quy HP.
 CA = dict(start_min=450, end_min=990, is_overnight=False, grace_min=5)
 NGHI = dict(break_start_min=690, break_end_min=750)
 
@@ -208,7 +208,7 @@ def test_o_biet_noi_cung_mau_so(client):
 
 def test_phieu_nua_buoi_quy_theo_khung_480(client):
     """Phiếu đi muộn/về sớm (module riêng) cũng chia cho 480': xin vắng 240' = đúng nửa ca ⇒ 0,5 ngày
-    phép nếu tick trừ phép (nhánh này SVN không dùng, nhưng mẫu số phải chung một luật)."""
+    phép nếu tick trừ phép (nhánh này HP không dùng, nhưng mẫu số phải chung một luật)."""
     from app.repositories.audit_repo import AuditLogRepository
     from app.repositories.employee_repo import EmployeeRepository
     from app.repositories.late_early_repo import LateEarlyRepository

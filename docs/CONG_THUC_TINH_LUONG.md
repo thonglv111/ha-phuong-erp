@@ -1,4 +1,4 @@
-# CÔNG THỨC TÍNH LƯƠNG — NHÀ MÁY IN SAO VIỆT NHẬT
+# CÔNG THỨC TÍNH LƯƠNG — NHÀ MÁY IN HÀ PHƯƠNG
 
 **Tài liệu nghiệp vụ nội bộ · Bản chuẩn đối chiếu với engine đang chạy**
 Người soạn: Kế toán trưởng · Cập nhật theo code ngày 07/08/2026

@@ -2,7 +2,7 @@
 
 Tách khỏi lifespan vì nhiều worker: mỗi worker có lifespan riêng, để nguyên thì N worker cùng chạy
 create_all + migration + seed song song — đua khoá DDL, đua INSERT `schema_migrations`. `serve.py`
-gọi hàm này đúng một lần ở tiến trình cha, báo cho worker bỏ qua bằng biến `SVN_SCHEMA_DA_SAN=1`.
+gọi hàm này đúng một lần ở tiến trình cha, báo cho worker bỏ qua bằng biến `HP_SCHEMA_DA_SAN=1`.
 Chạy thẳng `uvicorn app.main:app` (máy dev, test) thì lifespan tự gọi như cũ.
 
 Cha chuẩn bị SONG SONG với lúc worker import app (import mất 20–30 giây, đo tải 28/09/2026): chờ
@@ -15,9 +15,9 @@ from __future__ import annotations
 import asyncio
 import os
 
-BIEN_DA_SAN = "SVN_SCHEMA_DA_SAN"
+BIEN_DA_SAN = "HP_SCHEMA_DA_SAN"
 #: Đường tệp tín hiệu "schema đã sẵn" — cha tạo khi `chuan_bi` xong; `<đường>.loi` khi hỏng.
-BIEN_TIN_HIEU = "SVN_SCHEMA_TIN_HIEU"
+BIEN_TIN_HIEU = "HP_SCHEMA_TIN_HIEU"
 
 
 def schema_da_san() -> bool:

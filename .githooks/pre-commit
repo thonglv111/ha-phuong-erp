@@ -17,11 +17,11 @@ command -v python >/dev/null 2>&1 || exit 0
 python -c "import pytest" >/dev/null 2>&1 || exit 0
 
 echo "pre-commit: kiểm DB_SCHEMA.md khớp model…"
-if ! (cd backend && python -m pytest tests/test_schema_documented.py -q >/tmp/svn-schema-guard.log 2>&1); then
+if ! (cd backend && python -m pytest tests/test_schema_documented.py -q >/tmp/hp-schema-guard.log 2>&1); then
   echo ""
   echo "  ✗ docs/DB_SCHEMA.md LỆCH với model — commit bị chặn."
   echo ""
-  sed -n 's/^E *//p' /tmp/svn-schema-guard.log | head -20
+  sed -n 's/^E *//p' /tmp/hp-schema-guard.log | head -20
   echo ""
   echo "  Sửa: ghi bảng/cột mới vào docs/DB_SCHEMA.md (chép khung ở mục"
   echo "  \"Template for a new table\" cuối file), rồi commit lại."

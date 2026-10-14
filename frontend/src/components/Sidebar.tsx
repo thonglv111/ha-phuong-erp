@@ -5,7 +5,7 @@
 // are shown (feat-010) — sections with no visible items are dropped.
 // The user widget lives in the top header (Topbar), not here (feat-018).
 import { useEffect, useState } from "react";
-import logoUrl from "../assets/sao-viet-nhat-logo-mark.png";
+import logoUrl from "../assets/ha-phuong-logo-mark.png";
 import { BAI_GHEP_ENABLED, VOUCHER_PAGE_LABEL } from "../constants/features";
 import { Icon, type IconName } from "./Icons";
 import "./sidebar.css";
@@ -520,12 +520,12 @@ export function Sidebar({ activeId, onSelect, readable, itemChildren, dynamicIte
       >
         <Icon name="x" size={18} />
       </button>
-      <a className="sidebar__brand" href="#" aria-label="Sao Việt Nhật — Hệ thống ERP">
+      <a className="sidebar__brand" href="#" aria-label="Hà Phương — Hệ thống ERP">
         <span className="sidebar__logo">
           <img src={logoUrl} alt="" width={28} height={28} />
         </span>
         <span className="sidebar__brandtext">
-          <strong className="sidebar__name">Sao Việt Nhật</strong>
+          <strong className="sidebar__name">Hà Phương</strong>
           <span className="sidebar__tag">Hệ thống ERP</span>
         </span>
       </a>

@@ -57,7 +57,7 @@ commit riêng (tiếng Việt, chỉ `git add` file/hunk của mình — working
   ghép trên màn lệnh là dòng chỉ đọc bấm sang bài ghép (`BaiGhep2Page` nhận `openBaiGhepId`).
 - Phiếu chi: nhãn `nhan_nguon`. `npx tsc --noEmit -p .` + vitest nhắm file.
 
-## Task 7 — E2E UI thật (§9 spec) trên `svn_erp_e2e`, cổng 8010/5174
+## Task 7 — E2E UI thật (§9 spec) trên `hp_erp_e2e`, cổng 8010/5174
 Đơn hàng → 2 lệnh → bài ghép (In chung xưởng, Cán màng chung thuê ngoài) → phát hành → In chung ghi
 mẻ + bàn giao → mang đi → chốt (xem bảng chia) → Bế từng lệnh → KCS → nhập kho → giao → phiếu chi.
 Báo cáo từng bước vào scratchpad `bai-ghep-gcn-report.md`.

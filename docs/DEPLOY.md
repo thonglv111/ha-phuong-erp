@@ -32,7 +32,7 @@ tài liệu này còn `-f docker-compose.prod.yml` thì bỏ phần `-f …` đi
 | `VPS_HOST` | `103.245.237.54` | IP/host VPS |
 | `VPS_USER` | `deploy` | user SSH triển khai |
 | `VPS_PORT` | `22` | cổng SSH |
-| `APP_DIR` | `/var/www/erp-svn` | thư mục chứa repo trên VPS |
+| `APP_DIR` | `/var/www/ha-phuong-erp` | thư mục chứa repo trên VPS |
 
 **Secrets** (đã tạo):
 
@@ -71,12 +71,12 @@ Copy nội dung `.pub` → GitHub repo **Settings → Deploy keys → Add deploy
 
 ```bash
 sudo mkdir -p /var/www && sudo chown deploy:deploy /var/www
-sudo -u deploy git clone git@github.com:thonglv111/sao-viet-erp.git /var/www/erp-svn
+sudo -u deploy git clone git@github.com:thonglv111/ha-phuong-erp.git /var/www/ha-phuong-erp
 ```
 
 ### DNS & tường lửa (cho HTTPS)
 
-- Trỏ bản ghi **A** của subdomain (vd `erp.saovietnhat.vn`) → IP VPS `103.245.237.54`. Chờ DNS phân giải đúng **trước khi** chạy Caddy (Let's Encrypt cần điều này).
+- Trỏ bản ghi **A** của subdomain (vd `hp.superbai.io`) → IP VPS `103.245.237.54`. Chờ DNS phân giải đúng **trước khi** chạy Caddy (Let's Encrypt cần điều này).
 - Mở cổng **80** và **443**:
 
 ```bash
@@ -86,7 +86,7 @@ sudo ufw allow 80/tcp && sudo ufw allow 443/tcp
 ### Tạo file `.env` production
 
 ```bash
-cd /var/www/erp-svn
+cd /var/www/ha-phuong-erp
 cp .env.example .env    # rồi làm theo khối "TRIỂN KHAI THẬT" cuối file
 nano .env   # điền POSTGRES_PASSWORD, JWT_SECRET (openssl rand -hex 32), SEED_ADMIN_PASSWORD,
             # SITE_DOMAIN=subdomain, CORS_ORIGINS=https://subdomain
@@ -217,3 +217,10 @@ digest máy dev, ghim là compose đi kéo bản không tồn tại và deploy d
 - Lưu một bản phòng thân: `docker save minio/minio -o minio-image.tar` (khôi phục: `docker load -i …`).
 - VPS mới (không có image trong cache): nạp bản phòng thân (`docker load -i minio-image.tar`) hoặc
   đặt `MINIO_IMAGE=<image kéo được>` trong `.env`. Sao lưu (mục 7) trước khi đổi sang bản MinIO khác.
+
+## Chạy chung VPS với SVN
+
+Caddy của SVN giữ cổng 80/443 nên HP **không bật profile `caddy`**; HP đi nhờ TLS của Caddy SVN
+như staging đi nhờ production. Bộ cổng, `WEB_BIND=172.17.0.1` và khối Caddyfile cần thêm bên SVN
+nằm ở cuối `.env.example` (mục "CHẠY CHUNG VPS VỚI SVN"). Tóm tắt: HP dùng web `8280`, Postgres
+`5534`, Redis `6481`, MinIO `9111/9103` — lệch hẳn bộ cổng SVN (8180, 5434, 6381, 9011/9003).

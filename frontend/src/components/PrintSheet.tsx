@@ -1,7 +1,7 @@
 // Khuôn phiếu in dùng chung — header (logo · tiêu đề · số/ngày) + overlay preview + nút In.
 // Nội dung phiếu (bảng, tổng, chữ ký…) truyền vào qua children. Bám phong cách bản in Báo giá đã duyệt.
 import type { ReactNode } from "react";
-import svnLogoUrl from "../assets/sao-viet-nhat-logo-mark.png";
+import hpLogoUrl from "../assets/ha-phuong-logo-mark.png";
 import { COMPANY } from "../constants/company";
 import "./print-sheet.css";
 
@@ -41,7 +41,7 @@ export function PrintSheet({
         <div className="psheet">
           {!boDauTrang && <header className="ps-mh">
             <div className="ps-logo">
-              <img src={svnLogoUrl} alt="SVN" />
+              <img src={hpLogoUrl} alt="HP" />
             </div>
             <div className="ps-th">
               <h1>{title}</h1>

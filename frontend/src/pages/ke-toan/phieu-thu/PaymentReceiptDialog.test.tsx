@@ -23,7 +23,7 @@ vi.mock("../../../api/client", async (goc) => ({
 import { PaymentReceiptDialog } from "./PaymentReceiptDialog";
 
 const TK = [
-  { id: 3, bank_name: "MB", account_number: "933134668", currency: "VND" },
+  { id: 3, bank_name: "MB", account_number: "123456789", currency: "VND" },
   { id: 4, bank_name: "VCB", account_number: "0281000456789", currency: "USD" },
 ];
 
@@ -52,7 +52,7 @@ describe("Form sửa phiếu thu lại tiền đã chi (PT-4)", () => {
     expect(screen.getByLabelText(/Mã giao dịch/)).toHaveValue("FT2608");
     // Còn được thu = 10tr − 2tr − 3tr + 3tr (chính phiếu này đang chiếm chỗ).
     expect(screen.getAllByText("Còn được thu")[0].nextSibling).toHaveTextContent("8.000.000 đ");
-    await screen.findByRole("option", { name: "933134668 tại MB" });
+    await screen.findByRole("option", { name: "123456789 tại MB" });
     await u.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     expect(goi.updateReceipt).toHaveBeenCalledTimes(1);
     const [, id, gui] = goi.updateReceipt.mock.calls[0];

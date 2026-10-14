@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/useAuth";
-import logoUrl from "../assets/sao-viet-nhat-logo-mark.png";
+import logoUrl from "../assets/ha-phuong-logo-mark.png";
 import { Button } from "../components/Button";
 import { Field } from "../components/Field";
 import { Icon } from "../components/Icons";
@@ -72,9 +72,9 @@ export function LoginPage() {
         <div className="auth__card-body">
           <header className="auth__head auth__head--centered">
             <div className="auth__brand-logo-wrap">
-              <img src={logoUrl} alt="Logo Sao Việt Nhật" className="auth__brand-logo" />
+              <img src={logoUrl} alt="Logo Hà Phương" className="auth__brand-logo" />
             </div>
-            <span className="auth__brand-name">SAO VIỆT NHẬT ERP</span>
+            <span className="auth__brand-name">HÀ PHƯƠNG ERP</span>
             <h1 className="auth__title" id="auth-title">
               Đăng nhập
             </h1>

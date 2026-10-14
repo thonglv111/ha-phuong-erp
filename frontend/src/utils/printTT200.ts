@@ -6,7 +6,7 @@
  *  Thông tư 200 quy định CÁC Ô cần có, không cấm logo; mẫu giấy khảo sát ban đầu chưa
  *  có logo chỉ vì bản đó chưa in logo, không phải luật cấm.
  */
-import svnLogoUrl from "../assets/sao-viet-nhat-logo-mark.png";
+import hpLogoUrl from "../assets/ha-phuong-logo-mark.png";
 import { COMPANY } from "../constants/company";
 import { amountInWords, dmyParts, escapeHtml, money, originalMoney } from "./format";
 
@@ -123,7 +123,7 @@ h1{font-size:20px;margin:6px 0 2px;letter-spacing:.5px}
 ${data.cancelled ? '<div class="stamp">ĐÃ HỦY</div>' : ""}
 <div class="head">
   <div class="unit">
-    <img src="${svnLogoUrl}" alt="" />
+    <img src="${hpLogoUrl}" alt="" />
     <b>${escapeHtml(COMPANY.name)}</b>
   </div>
   <div class="form"><b>${form.formCode}</b>

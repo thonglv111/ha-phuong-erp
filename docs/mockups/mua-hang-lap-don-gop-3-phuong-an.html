@@ -144,7 +144,7 @@ tr.cong td{padding-top:4px;padding-bottom:12px;border-bottom:1px solid var(--rul
 <body>
 <div class="doc">
 <h1>Lập đơn mua từ nhiều yêu cầu: 3 phương án</h1>
-<p>Dữ liệu là 12 dòng yêu cầu thật trên DB dev (<code>svn_erp_trong</code>), lấy từ 9 yêu cầu của 5 bộ phận. Giá lấy từ sổ giá nhà cung cấp (<code>supplier_items</code>). Giả định thêm: việc chọn nhà cung cấp cho 9 món, đơn giá 25.000 của Couche 2.800 kg (để hiện "cao hơn giá sổ"), mã lệnh <code>LSX-261007-0012</code> của dòng keo 3 kg.</p>
+<p>Dữ liệu là 12 dòng yêu cầu thật trên DB dev (<code>hp_erp_trong</code>), lấy từ 9 yêu cầu của 5 bộ phận. Giá lấy từ sổ giá nhà cung cấp (<code>supplier_items</code>). Giả định thêm: việc chọn nhà cung cấp cho 9 món, đơn giá 25.000 của Couche 2.800 kg (để hiện "cao hơn giá sổ"), mã lệnh <code>LSX-261007-0012</code> của dòng keo 3 kg.</p>
 <p>Đã đọc: <code>PurchaseFormDrawer.tsx</code> (nhóm theo NCC, ô NCC trong ô tên, cột phải Tóm tắt chi phí), <code>OMuaCho.tsx</code>, mockup cũ <code>mua-hang-lap-don-tu-nhieu-yeu-cau.html</code>. Logic giữ nguyên: chọn nhà cung cấp từng món thì giá sổ tự điền, món cùng nhà cung cấp thành một đơn, ngày cần hàng và nội dung điền một lần cho mọi đơn, lưu ra N đơn Nháp.</p>
 
 <div class="h2">Đã tham khảo</div>

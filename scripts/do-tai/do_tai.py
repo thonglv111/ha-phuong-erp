@@ -1,6 +1,6 @@
-"""Giả lập N người dùng đồng thời đánh vào stack đo tải (`erp-svn-tai`) — chạy trên máy HOST.
+"""Giả lập N người dùng đồng thời đánh vào stack đo tải (`erp-hp-tai`) — chạy trên máy HOST.
 
-    python scripts/do-tai/do_tai.py --base http://127.0.0.1:8460 --users 200 \
+    python scripts/do-tai/do_tai.py --base http://127.0.0.1:8560 --users 200 \
         --kich-ban daudca --thoi-gian 150 --mat-khau '...'
 
 Mỗi người dùng ảo làm đúng những gì trình duyệt làm khi mở app (đọc từ `AppShell.tsx`):
@@ -767,7 +767,7 @@ def main() -> None:
         except Exception:
             pass
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--base", default="http://127.0.0.1:8460")
+    ap.add_argument("--base", default="http://127.0.0.1:8560")
     ap.add_argument("--users", type=int, required=True)
     ap.add_argument("--kich-ban", choices=["daudca", "bando", "reconnect", "anh"], required=True)
     ap.add_argument("--may-id", type=int, default=None,
@@ -788,7 +788,7 @@ def main() -> None:
     ap.add_argument("--tien-to", default="tai_")
     ap.add_argument("--client-moi-nguoi", action="store_true",
                     help="mỗi người dùng ảo một client (6 kết nối) thay vì một pool chung — xem May.cl")
-    ap.add_argument("--project", default="erp-svn-tai", help="compose project (restart + docker stats)")
+    ap.add_argument("--project", default="erp-hp-tai", help="compose project (restart + docker stats)")
     ap.add_argument("--khong-docker-stats", action="store_true")
     ap.add_argument("--ket-noi-moi-nguoi", type=int, default=6,
                     help="trần kết nối httpx = users × số này (mặc định 6)")

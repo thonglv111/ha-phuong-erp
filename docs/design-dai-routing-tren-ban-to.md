@@ -198,7 +198,7 @@ bề ngang ô, kết thúc bằng một vạch chặn (`.thsx-ray__chot`). Thi�
 xong thì liền nét màu rêu, chưa tới thì đứt nét xám. Chuỗi xuống dòng thì chốt nằm ở chỗ chuỗi thật
 sự hết, giữa hàng cuối, không phải ở mép phải.
 
-Bẫy màn xưởng phải né (theo `bay-giao-dien-dien-thoai-svn`): không `space-between` bóp chữ, không
+Bẫy màn xưởng phải né (theo `bay-giao-dien-dien-thoai-hp`): không `space-between` bóp chữ, không
 ellipsis nuốt tên công đoạn, không lưới chia đều đè chữ ở bề ngang hẹp. **Dưới 900px ray DỰNG
 ĐỨNG** (mốc trái, chữ phải) chứ không xếp cột: ray ngang ở bề ngang đó thì mỗi ô chỉ còn vài chục
 pixel, dựng đứng vẫn giữ nguyên chiều chảy và dài bao nhiêu bước cũng chứa được. Đuôi và chốt lật

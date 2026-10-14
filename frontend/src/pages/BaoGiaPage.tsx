@@ -52,9 +52,9 @@ import { kyLenUrl, kyTuUrl, thamSoKy, type KyDS } from "./thanh-loc/ky-danh-sach
 import { useLocMan } from "./thanh-loc/useLocMan";
 // Đầu trang bản in = ĐÚNG tấm letterhead giấy của công ty (tên + logo + thông tin liên hệ + 4
 // huy hiệu chứng nhận + viền kép, đã nằm sẵn trong ảnh) — chủ xưởng đưa file, chốt 10/09/2026.
-// Trước đây khối này dựng bằng HTML từ 5 ảnh rời + SVN_COMPANY: mỗi lần letterhead giấy đổi là
+// Trước đây khối này dựng bằng HTML từ 5 ảnh rời + HP_COMPANY: mỗi lần letterhead giấy đổi là
 // phải sửa code, mà chữ dựng lại vẫn không khớp bản in thật.
-import letterheadUrl from "../assets/letterhead-sao-viet-nhat.jpg";
+import letterheadUrl from "../assets/letterhead-ha-phuong.jpg";
 import { useInTuDong } from "./bao-gia-in-tu-dong";
 import {
   Activity,
@@ -97,21 +97,16 @@ const DEFAULT_TERMS = [
   "Thời gian giao mẫu 5 ngày kể từ khi duyệt file.",
   "Thời gian giao hàng từ 7 - 10 ngày kể từ ngày duyệt mẫu in.",
   "Đơn giá trên đã bao gồm phí vận chuyển tận nơi đến khách hàng.",
-  "Thời hạn thanh toán: 60 ngày kể từ ngày giao hàng và xuất hóa đơn tài chính.",
-  "Để biết thêm chi tiết về sản phẩm vui lòng liên hệ: Mr Sơn – Mobile: 093.313.4668"
+  "Thời hạn thanh toán: 60 ngày kể từ ngày giao hàng và xuất hóa đơn tài chính."
 ].join("\n");
 
-// Thông tin công ty in trên báo giá — Sao Việt Nhật. Số liệu lấy từ letterhead thật của công ty.
-const SVN_COMPANY = {
-  name: "CÔNG TY CỔ PHẦN IN SAO VIỆT NHẬT",
-  nameEn: "Sao Viet Nhat",
-  address: "1/473, Khu phố Hòa Lân 2, Phường Thuận Giao, TP. Hồ Chí Minh, VN",
-  taxCode: "0312514000",
-  phone: "0274 2460 048",
-  email: "inansaovietnhat@gmail.com",
-  website: "www.saovietnhat.com",
-  // Địa danh ban hành ghi trên dòng ngày tháng — theo đúng letterhead công ty đang dùng.
-  placeOfIssue: "Bình Dương",
+// Thông tin công ty in trên báo giá — Hà Phương. Liên hệ in trên letterhead.
+const HP_COMPANY = {
+  name: "CÔNG TY CỔ PHẦN IN HÀ PHƯƠNG",
+  // Địa chỉ/MST/điện thoại/email/website đã nằm trong ảnh letterhead (scripts/tao-letterhead.py);
+  // không lặp lại ở đây để khỏi lệch nhau.
+  // Địa danh ban hành ghi trên dòng ngày tháng; để rỗng thì chỉ in "Ngày … tháng … năm …".
+  placeOfIssue: "",
   sender: "—",
   senderEmail: "—",
 };
@@ -2145,10 +2140,10 @@ function QuotationPrintModal({
           {/* LETTERHEAD: nguyên tấm ảnh letterhead của công ty (tên + logo + liên hệ + chứng nhận
               + viền kép đã có sẵn trong ảnh) — không dựng lại bằng chữ nữa. */}
           <header className="q-mh">
-            <img className="q-mh-img" src={letterheadUrl} alt={SVN_COMPANY.name} />
+            <img className="q-mh-img" src={letterheadUrl} alt={HP_COMPANY.name} />
           </header>
 
-          <div className="q-date-line">{SVN_COMPANY.placeOfIssue}, ngày {p2(now.getDate())} tháng {p2(now.getMonth() + 1)} năm {now.getFullYear()}</div>
+          <div className="q-date-line">{HP_COMPANY.placeOfIssue ? `${HP_COMPANY.placeOfIssue}, ngày` : "Ngày"} {p2(now.getDate())} tháng {p2(now.getMonth() + 1)} năm {now.getFullYear()}</div>
 
           {/* KÍNH GỬI — tên + địa chỉ giao hàng của báo giá (Sale đã chọn tay khi lập phiếu) */}
           <div className="q-salut">
@@ -2158,7 +2153,7 @@ function QuotationPrintModal({
 
           <div className="q-th"><h1>BẢN BÁO GIÁ</h1></div>
 
-          <div className="q-intro">Cảm ơn Quý khách đã quan tâm sản phẩm của {SVN_COMPANY.name}. Chúng tôi xin gửi bảng báo giá chi tiết như sau:</div>
+          <div className="q-intro">Cảm ơn Quý khách đã quan tâm sản phẩm của {HP_COMPANY.name}. Chúng tôi xin gửi bảng báo giá chi tiết như sau:</div>
 
           {/* CHI TIẾT: đã có "BẢN BÁO GIÁ" ở trên nên bỏ tiêu đề mục lặp nghĩa; vào bảng luôn.
               Header xám, viền mảnh, cột tiền căn phải + tfoot Cộng/VAT */}
@@ -2249,7 +2244,7 @@ function QuotationPrintModal({
           {/* CHỮ KÝ — chỉ bên bán; khách xác nhận trên đơn hàng, không ký tay ở bản báo giá này */}
           <div className="q-signs">
             <div>
-              <div className="q-role">{SVN_COMPANY.name}</div>
+              <div className="q-role">{HP_COMPANY.name}</div>
               <div className="q-role-title">T. GIÁM ĐỐC</div>
               <div className="q-sp" />
             </div>

@@ -177,7 +177,7 @@ KL 1 tờ (kg) = (dài_m × rộng_m × gsm) / 1000
 
 1. **Chạy tay phiếu KHAY CARTON** (ảnh NextPrint) theo §2–§5 → đối chiếu số con, số tờ, tiền giấy, số kẽm, tiền công/mực, m² bồi/bế với phiếu gốc. Khớp mới code.
 2. Chạy thêm **1 job đơn giản** (tờ rơi 1 cấu phần) để chắc luồng cơ bản đúng.
-3. Chốt các con số norm thực của SVN (đơn giá, makeready, %hao, tỷ lệ đạt) — dữ liệu này SVN cấp.
+3. Chốt các con số norm thực của HP (đơn giá, makeready, %hao, tỷ lệ đạt) — dữ liệu này HP cấp.
 
 ---
 *Tạo 2026-07-03. Chốt: D1 công in theo lượt màu · D2 kẽm theo bình bài · D3 BOM đa cấu phần · D4 margin theo lãi suất.*

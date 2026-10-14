@@ -1,7 +1,7 @@
 """Điểm khởi động của container backend: chuẩn bị schema MỘT lần rồi bật N worker uvicorn.
 
 Số worker TỰ CO GIÃN theo CPU/RAM của container (`app/tai_nguyen.py`); `WEB_CONCURRENCY` chốt tay
-được. Ngân sách kết nối Postgres chia theo số worker thật — worker con đọc `SVN_SO_WORKER`.
+được. Ngân sách kết nối Postgres chia theo số worker thật — worker con đọc `HP_SO_WORKER`.
 
 Nhiều worker CHỈ khi có Redis: không Redis thì hub SSE là in-process — người A nối SSE vào worker 1,
 người B bấm duyệt ở worker 2 thì A không bao giờ nhận được tin. Khi đó ép 1 worker.
@@ -17,7 +17,7 @@ import sys
 import tempfile
 import threading
 
-log = logging.getLogger("svn.serve")
+log = logging.getLogger("hp.serve")
 
 
 def _chuan_bi_nen(duong: str, hong: threading.Event) -> None:
@@ -48,12 +48,12 @@ def noi_han_ping_worker(giay: float) -> None:
     truyền tham số; chạy lại hàm này nhiều lần không bọc chồng."""
     from uvicorn.supervisors import multiprocess
 
-    goc = getattr(multiprocess.Process.is_alive, "__svn_goc__", multiprocess.Process.is_alive)
+    goc = getattr(multiprocess.Process.is_alive, "__hp_goc__", multiprocess.Process.is_alive)
 
     def is_alive(self, timeout: float = giay) -> bool:
         return goc(self, timeout)
 
-    is_alive.__svn_goc__ = goc
+    is_alive.__hp_goc__ = goc
     multiprocess.Process.is_alive = is_alive
 
 
@@ -79,7 +79,7 @@ def main() -> None:
 
     # Migration + seed + bucket ở ĐÂY, một lần, SONG SONG lúc worker import app; worker chỉ nhận
     # request sau khi tệp tín hiệu xuất hiện (`khoi_dong.cho_schema_san`).
-    duong = os.path.join(tempfile.gettempdir(), f"svn-schema-{os.getpid()}")
+    duong = os.path.join(tempfile.gettempdir(), f"hp-schema-{os.getpid()}")
     for cu in (duong, duong + ".loi"):
         if os.path.exists(cu):
             os.remove(cu)
@@ -89,7 +89,7 @@ def main() -> None:
     # Worker con là tiến trình spawn mới — đọc lại cấu hình từ biến môi trường.
     os.environ[khoi_dong.BIEN_DA_SAN] = "1"
     os.environ[khoi_dong.BIEN_TIN_HIEU] = duong
-    os.environ["SVN_SO_WORKER"] = str(w)
+    os.environ["HP_SO_WORKER"] = str(w)
     if settings.database_url.startswith("postgresql"):
         pool = cau_hinh_pool(
             w,

@@ -67,14 +67,14 @@ jobs:
       db:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: svn
-          POSTGRES_PASSWORD: svn
-          POSTGRES_DB: svn_ci
+          POSTGRES_USER: hp
+          POSTGRES_PASSWORD: hp
+          POSTGRES_DB: hp_ci
         ports: ["5432:5432"]
-        # `-d svn_ci`: thiếu tên db thì pg_isready hỏi db mặc định trùng tên user ("svn") — không
-        # tồn tại, nên log CI đầy `FATAL: database "svn" does not exist` dù healthcheck vẫn xanh.
+        # `-d hp_ci`: thiếu tên db thì pg_isready hỏi db mặc định trùng tên user ("hp") — không
+        # tồn tại, nên log CI đầy `FATAL: database "hp" does not exist` dù healthcheck vẫn xanh.
         options: >-
-          --health-cmd "pg_isready -U svn -d svn_ci" --health-interval 5s
+          --health-cmd "pg_isready -U hp -d hp_ci" --health-interval 5s
           --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
@@ -90,7 +90,7 @@ jobs:
       - name: Chạy app.migrate hai lượt (lượt 2 phải là no-op)
         working-directory: backend
         env:
-          DATABASE_URL: postgresql://svn:svn@127.0.0.1:5432/svn_ci
+          DATABASE_URL: postgresql://hp:hp@127.0.0.1:5432/hp_ci
           JWT_SECRET: ci-only-not-a-real-secret
         run: |
           pip install -r requirements.txt

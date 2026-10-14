@@ -115,7 +115,7 @@ def test_xem_tai_khoan_ngan_hang_khong_keo_theo_quyen_sua(client):
     assert client.get("/api/accounting/company-bank-accounts", headers=chi_xem).status_code == 200
     r = client.post(
         "/api/accounting/company-bank-accounts",
-        json={"bank_name": "VCB", "account_number": "123", "account_holder": "SVN"},
+        json={"bank_name": "VCB", "account_number": "123", "account_holder": "HP"},
         headers=chi_xem,
     )
     assert r.status_code == 403, f"chỉ có Xem mà vẫn thêm được tài khoản: {r.text}"

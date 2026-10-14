@@ -227,7 +227,7 @@ Dự án đang có 2 khuôn in, mỗi cái một mục đích:
 
 | Khuôn | File | Dùng khi |
 |---|---|---|
-| **PrintSheet** — overlay xem trước, logo SVN, header công ty | `frontend/src/components/PrintSheet.tsx` | Chứng từ nội bộ: Lệnh SX, Xác nhận đơn, Phiếu tính giá |
+| **PrintSheet** — overlay xem trước, logo HP, header công ty | `frontend/src/components/PrintSheet.tsx` | Chứng từ nội bộ: Lệnh SX, Xác nhận đơn, Phiếu tính giá |
 | **printTT200** — pop-up, mẫu Bộ Tài chính, Times New Roman, tiền bằng chữ, ô ký | `frontend/src/utils/printTT200.ts` | Chứng từ kế toán: Phiếu thu (01-TT), Phiếu chi (02-TT) |
 
 Phiếu nhập/xuất kho **có mẫu chính thức trong cùng Thông tư 200/2014/TT-BTC**: **Mẫu 01-VT

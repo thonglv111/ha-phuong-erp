@@ -8,7 +8,7 @@ NV tự gửi phiếu → TỔ TRƯỞNG duyệt; HOẶC tổ trưởng khai h�
    - `leave_type_id = None` → không đụng quỹ phép; phần vắng KHÔNG được trả công.
    - `leave_type_id` khác None → tiêu `leave_cong` ngày phép (**làm tròn 0,5**) và phần vắng VẪN
      được trả như ngày phép (đủ mức nền từ 17/08/2026). ⚠️ Nhánh này ĐANG TẮT trên màn
-     (`LateEarlyTab.tsx` comment khối "Trừ vào phép năm") — SVN không có nghỉ nửa ngày phép (chủ
+     (`LateEarlyTab.tsx` comment khối "Trừ vào phép năm") — HP không có nghỉ nửa ngày phép (chủ
      chốt 07/09/2026); giữ code, không dựng lại UI.
 3. Tích trừ phép mà **hết phép** ⇒ chặn ngay, báo rõ còn bao nhiêu ngày.
 

@@ -90,7 +90,7 @@ describe("AccountingBankAccountsPage — tải (lỗi 1)", () => {
   it("chỉ gọi danh sách tài khoản + thu/chi trong kỳ đọc từ URL; không gọi nhà cung cấp hay sổ phiếu", async () => {
     window.history.replaceState(null, "", "/?man=ke-toan-tai-khoan-ngan-hang&ky=nam");
     render(<AccountingBankAccountsPage />);
-    await screen.findByRole("article", { name: "Tài khoản MB 9331 3466 8" });
+    await screen.findByRole("article", { name: "Tài khoản MB 1234 5678 9" });
     // Kỳ "Năm nay" của thanh lọc chung = trọn năm (khoangKy), không cắt ở hôm nay.
     const nam = khoangSo({ loai: "nam", moc: "gd" });
     expect(goi.companyAccounts.mock.calls).toEqual([["token-test", false, null, { ngan_hang: undefined, trang_thai: undefined }]]);
@@ -114,7 +114,7 @@ describe("AccountingBankAccountsPage — tải (lỗi 1)", () => {
     const cung = kyCungKy(tinhKy("nam", homNayVN()));
     await waitFor(() => expect(goi.thongKeTaiKhoan).toHaveBeenCalledTimes(2));
     expect(goi.thongKeTaiKhoan).toHaveBeenCalledWith("token-test", { tu_ngay: cung.tu, den_ngay: cung.den });
-    const the = await screen.findByRole("article", { name: "Tài khoản MB 9331 3466 8" });
+    const the = await screen.findByRole("article", { name: "Tài khoản MB 1234 5678 9" });
     await waitFor(() => expect(within(the).getByText("Cùng kỳ 100.000.000")).toHaveClass("kt-cung-ky"));
     expect(within(the).getByText("Cùng kỳ 90.000.000")).toBeInTheDocument();
   });
@@ -122,7 +122,7 @@ describe("AccountingBankAccountsPage — tải (lỗi 1)", () => {
   it("sự kiện đẩy (eventTick đổi) ⇒ nạp lại danh sách và thu/chi", async () => {
     window.history.replaceState(null, "", "/?man=ke-toan-tai-khoan-ngan-hang&ky=nam");
     const { rerender } = render(<AccountingBankAccountsPage eventTick={0} />);
-    await screen.findByRole("article", { name: "Tài khoản MB 9331 3466 8" });
+    await screen.findByRole("article", { name: "Tài khoản MB 1234 5678 9" });
     rerender(<AccountingBankAccountsPage eventTick={1} />);
     await waitFor(() => expect(goi.companyAccounts).toHaveBeenCalledTimes(2));
     expect(goi.thongKeTaiKhoan).toHaveBeenCalledTimes(4);
@@ -134,7 +134,7 @@ describe("AccountingBankAccountsPage — tải (lỗi 1)", () => {
     expect(await screen.findByText("Không tải được tài khoản ngân hàng.")).toBeInTheDocument();
     expect(screen.queryByText(/Chưa có tài khoản/)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Tải lại" }));
-    await screen.findByRole("article", { name: "Tài khoản MB 9331 3466 8" });
+    await screen.findByRole("article", { name: "Tài khoản MB 1234 5678 9" });
   });
 
   it("rỗng: một câu + nút Thêm tài khoản", async () => {
@@ -152,13 +152,13 @@ describe("AccountingBankAccountsPage — thẻ (TK-1)", () => {
   it("thẻ đang dùng: vòng chữ viết tắt, tên + chi nhánh, pill, số nhóm 4 + Chép, chủ tài khoản, thu/chi, thẻ nhỏ", async () => {
     window.history.replaceState(null, "", "/?man=ke-toan-tai-khoan-ngan-hang&ky=nam");
     render(<AccountingBankAccountsPage />);
-    const the = await screen.findByRole("article", { name: "Tài khoản MB 9331 3466 8" });
+    const the = await screen.findByRole("article", { name: "Tài khoản MB 1234 5678 9" });
     expect(the.querySelector(".kt-tk__vong")).toHaveTextContent("MB");
     expect(within(the).getByText("Ngân hàng TMCP Quân đội (MB)")).toHaveClass("kt-tk__nh");
     expect(within(the).getByText("Chi nhánh Bình Dương")).toHaveClass("kt-tk__cn");
     expect(within(the).getByText("Đang dùng")).toHaveClass("kt-tt", "kt-tt--xanh");
-    expect(the.querySelector(".kt-tk__so")).toHaveTextContent(/^9331 3466 8/);
-    expect(within(the).getByText("Công ty Cổ phần In Sao Việt Nhật")).toHaveClass("kt-tk__chu");
+    expect(the.querySelector(".kt-tk__so")).toHaveTextContent(/^1234 5678 9/);
+    expect(within(the).getByText("Công ty Cổ phần In Hà Phương")).toHaveClass("kt-tk__chu");
     expect(within(the).getByText("Thu trong kỳ")).toBeInTheDocument();
     expect(within(the).getByText("+120.000.000")).toHaveClass("kt-xanh");
     expect(within(the).getByText("Chi trong kỳ")).toBeInTheDocument();
@@ -167,7 +167,7 @@ describe("AccountingBankAccountsPage — thẻ (TK-1)", () => {
     expect(the_).toEqual(["Nhận tiền", "Trả tiền", "VND"]);
 
     await userEvent.click(within(the).getByRole("button", { name: "Chép" }));
-    expect(navigator.clipboard.writeText).toHaveBeenCalledWith("933134668");
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith("123456789");
     // Chép không mở ngăn.
     expect(nganMo.props).toBeNull();
     expect(await within(the).findByRole("button", { name: "Đã chép" })).toBeInTheDocument();
@@ -176,7 +176,7 @@ describe("AccountingBankAccountsPage — thẻ (TK-1)", () => {
   it("chép thất bại (trình duyệt chặn / không có clipboard) ⇒ nút báo ngắn 'Không chép được', không mở ngăn", async () => {
     (navigator.clipboard.writeText as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("chặn"));
     render(<AccountingBankAccountsPage />);
-    const the = await screen.findByRole("article", { name: "Tài khoản MB 9331 3466 8" });
+    const the = await screen.findByRole("article", { name: "Tài khoản MB 1234 5678 9" });
     await userEvent.click(within(the).getByRole("button", { name: "Chép" }));
     expect(await within(the).findByRole("button", { name: "Không chép được" })).toBeInTheDocument();
     expect(nganMo.props).toBeNull();
@@ -204,7 +204,7 @@ describe("AccountingBankAccountsPage — thẻ (TK-1)", () => {
     await screen.findByRole("article", { name: "Tài khoản ACB 1823 4567" });
     const cac = [...document.querySelectorAll(".kt-tks > *")];
     expect(cac.map((x) => x.getAttribute("aria-label") ?? x.textContent)).toEqual([
-      "Tài khoản MB 9331 3466 8",
+      "Tài khoản MB 1234 5678 9",
       "Tài khoản Vietcombank 0281 0004 5678 9",
       "Tài khoản ACB 1823 4567",
       "Thêm tài khoảnNhập ngân hàng và số tài khoản",
@@ -221,7 +221,7 @@ describe("AccountingBankAccountsPage — thẻ (TK-1)", () => {
   it("không nối mẩu thông tin bằng · • hay dấu phẩy", async () => {
     window.history.replaceState(null, "", "/?man=ke-toan-tai-khoan-ngan-hang&ky=nam");
     render(<AccountingBankAccountsPage />);
-    await screen.findByRole("article", { name: "Tài khoản MB 9331 3466 8" });
+    await screen.findByRole("article", { name: "Tài khoản MB 1234 5678 9" });
     for (const the of document.querySelectorAll(".kt-tk")) {
       expect(the.textContent).not.toMatch(/[·•]|, /);
     }
@@ -230,14 +230,14 @@ describe("AccountingBankAccountsPage — thẻ (TK-1)", () => {
   it("không có quyền sửa: không có nút Thêm tài khoản lẫn thẻ Thêm", async () => {
     quyen.coSua = false;
     render(<AccountingBankAccountsPage />);
-    await screen.findByRole("article", { name: "Tài khoản MB 9331 3466 8" });
+    await screen.findByRole("article", { name: "Tài khoản MB 1234 5678 9" });
     expect(screen.queryByRole("button", { name: /Thêm tài khoản/ })).toBeNull();
   });
 
   it("bấm thẻ hoặc Enter mở ngăn đúng tài khoản kèm số trong kỳ (điền 0 khi vắng); nút Thêm mở form trống", async () => {
     window.history.replaceState(null, "", "/?man=ke-toan-tai-khoan-ngan-hang&ky=nam");
     render(<AccountingBankAccountsPage />);
-    await userEvent.click(await screen.findByRole("article", { name: "Tài khoản MB 9331 3466 8" }));
+    await userEvent.click(await screen.findByRole("article", { name: "Tài khoản MB 1234 5678 9" }));
     expect(screen.getByRole("dialog", { name: "Ngăn 1" })).toBeInTheDocument();
     expect(nganMo.props).toMatchObject({ soLieu: { thu: 120_000_000, chi: 86_500_000, so_phieu: 14 }, coSua: true });
     // ↓ sang thẻ kế (VCB), không có phiếu ⇒ 0.
@@ -259,9 +259,9 @@ describe("AccountingBankAccountsPage — Ngừng dùng / Dùng lại (TK-4)", ()
   it("hỏi một lần với câu hệ quả; Đóng không gọi gì; Ngừng dùng gọi toggle đúng một lần rồi nạp lại", async () => {
     goi.toggleCompanyAccount.mockResolvedValue({ ...MB, is_active: false });
     render(<AccountingBankAccountsPage />);
-    await userEvent.click(await screen.findByRole("article", { name: "Tài khoản MB 9331 3466 8" }));
+    await userEvent.click(await screen.findByRole("article", { name: "Tài khoản MB 1234 5678 9" }));
     await userEvent.click(screen.getByRole("button", { name: "Đổi trạng thái ở ngăn" }));
-    const hoi = screen.getByRole("alertdialog", { name: "Ngừng dùng tài khoản MB 9331 3466 8?" });
+    const hoi = screen.getByRole("alertdialog", { name: "Ngừng dùng tài khoản MB 1234 5678 9?" });
     expect(within(hoi).getByText("Phiếu mới sẽ không chọn được tài khoản này.")).toBeInTheDocument();
     expect(within(hoi).getByText(/Phiếu cũ vẫn giữ nguyên số tài khoản đã ghi\./)).toBeInTheDocument();
     await userEvent.click(within(hoi).getByRole("button", { name: "Đóng" }));
@@ -290,7 +290,7 @@ describe("AccountingBankAccountsPage — Ngừng dùng / Dùng lại (TK-4)", ()
 
   it("con trỏ mở hộp ở 'Đóng' (không phải nút đổi trạng thái); Tab / Shift+Tab quẩn trong hộp; Enter ngay không gọi gì", async () => {
     render(<AccountingBankAccountsPage />);
-    await userEvent.click(await screen.findByRole("article", { name: "Tài khoản MB 9331 3466 8" }));
+    await userEvent.click(await screen.findByRole("article", { name: "Tài khoản MB 1234 5678 9" }));
     await userEvent.click(screen.getByRole("button", { name: "Đổi trạng thái ở ngăn" }));
     const hoi = screen.getByRole("alertdialog");
     const dong = within(hoi).getByRole("button", { name: "Đóng" });
@@ -311,7 +311,7 @@ describe("AccountingBankAccountsPage — Ngừng dùng / Dùng lại (TK-4)", ()
 
   it("Esc trong hộp hỏi chỉ đóng hộp", async () => {
     render(<AccountingBankAccountsPage />);
-    await userEvent.click(await screen.findByRole("article", { name: "Tài khoản MB 9331 3466 8" }));
+    await userEvent.click(await screen.findByRole("article", { name: "Tài khoản MB 1234 5678 9" }));
     await userEvent.click(screen.getByRole("button", { name: "Đổi trạng thái ở ngăn" }));
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -320,7 +320,7 @@ describe("AccountingBankAccountsPage — Ngừng dùng / Dùng lại (TK-4)", ()
 
   it("Sửa ở ngăn mở form sửa đúng tài khoản, chồng lên ngăn", async () => {
     render(<AccountingBankAccountsPage />);
-    await userEvent.click(await screen.findByRole("article", { name: "Tài khoản MB 9331 3466 8" }));
+    await userEvent.click(await screen.findByRole("article", { name: "Tài khoản MB 1234 5678 9" }));
     await userEvent.click(screen.getByRole("button", { name: "Sửa ở ngăn" }));
     expect(screen.getByRole("dialog", { name: "Form sửa" })).toBeInTheDocument();
     expect(formMo.props).toMatchObject({ editing: MB, tang: 1 });

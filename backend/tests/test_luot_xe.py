@@ -108,7 +108,7 @@ def _tien_ky() -> dict[int, float]:
 
 
 def _vong_young_poong_aobo(client):
-    """⭐ Vòng 01/08 của xe Tùng: SVN (91424) → Young Poong (91445) → AOBO (91452) → SVN (91469)."""
+    """⭐ Vòng 01/08 của xe Tùng: HP (91424) → Young Poong (91445) → AOBO (91452) → HP (91469)."""
     h, tx, px, xe = _canh(client)
     a = _len_don(client, h, suffix="yp", tx=tx, px=px, xe=xe)
     b = _len_don(client, h, suffix="aobo", tx=tx, px=px, xe=xe, luot=a["luot"]["id"])
@@ -311,7 +311,7 @@ def test_VONG_BA_CHANG_ra_dung_441000_nhu_so_hanh_trinh(client):
 
 
 def test_MOT_DON_di_va_ve_la_HAI_chang(client):
-    """SVN → Hoàng Long → SVN = 2 × 18 km × 11.200 = 403.200 (gộp 36 km: 36 × 8.200 = 295.200).
+    """HP → Hoàng Long → HP = 2 × 18 km × 11.200 = 403.200 (gộp 36 km: 36 × 8.200 = 295.200).
     Đi một mình ⇒ tài xế ăn trọn."""
     h, tx, _px, xe = _canh(client)
     a = _len_don(client, h, suffix="hl", tx=tx, xe=xe)
@@ -551,7 +551,7 @@ def test_LEN_LUOT_khong_chon_xe_bi_chan(client):
 
 
 def test_CA_LUOT_len_don_moi_chuyen_MOT_PHIEU_kho_xuat_bat_dau_mot_lan_roi_chi_tiet_theo_chang(client):
-    """⭐ Vòng 01/08: SVN 91424 → AOBO 91445 → Young Poong 91452 → SVN 91469. Lên lượt là gửi kho
+    """⭐ Vòng 01/08: HP 91424 → AOBO 91445 → Young Poong 91452 → HP 91469. Lên lượt là gửi kho
     luôn (12/10/2026) — mỗi chuyến một đề nghị xuất; kho ghi sổ là chuyến tự sang đã lấy hàng."""
     from app.models.stock_request import StockRequest
 

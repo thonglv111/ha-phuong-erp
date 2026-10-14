@@ -23,10 +23,10 @@ import type { DongPhieuTk } from "./types";
 
 describe("cách viết số tài khoản", () => {
   it("nhóm 4 chữ số, bỏ khoảng trắng gõ sẵn; chép thì không có khoảng trắng", () => {
-    expect(nhomBon("933134668")).toBe("9331 3466 8");
+    expect(nhomBon("123456789")).toBe("1234 5678 9");
     expect(nhomBon(" 0281 0004 56789 ")).toBe("0281 0004 5678 9");
     expect(nhomBon("18234567")).toBe("1823 4567");
-    expect(soChep(" 9331 3466 8 ")).toBe("933134668");
+    expect(soChep(" 1234 5678 9 ")).toBe("123456789");
   });
 
   it("số tiền có dấu: thu + xanh, chi − (dấu trừ thật), 0 không dấu", () => {
@@ -55,8 +55,8 @@ describe("vietTat — chữ trong vòng 40px, không dùng logo, không bảng t
 
 describe("tieuDeTaiKhoan — tiêu đề ngăn, aria-label thẻ, câu hỏi TK-4", () => {
   it("mã trong ngoặc nếu có, không thì NGUYÊN tên ngân hàng (không dùng chữ viết tắt suy ra)", () => {
-    expect(tieuDeTaiKhoan(taiKhoan())).toBe("MB 9331 3466 8");
-    expect(tieuDeTaiKhoan(taiKhoan({ bank_name: "Vietcombank (VCB)" }))).toBe("VCB 9331 3466 8");
+    expect(tieuDeTaiKhoan(taiKhoan())).toBe("MB 1234 5678 9");
+    expect(tieuDeTaiKhoan(taiKhoan({ bank_name: "Vietcombank (VCB)" }))).toBe("VCB 1234 5678 9");
     expect(tieuDeTaiKhoan(taiKhoan({ bank_name: " Vietcombank ", account_number: "0281000456789" }))).toBe(
       "Vietcombank 0281 0004 5678 9",
     );
@@ -137,11 +137,11 @@ describe("form TK-3", () => {
 
   it("payload thêm mới: đủ trường như bản cũ, cắt khoảng trắng, đang dùng, ghi chú rỗng thành null", () => {
     const f = {
-      ...formTrong(), bank_name: "  MB ", account_number: " 933134668 ", account_holder: " Công ty ", bank_branch: " Bình Dương ",
+      ...formTrong(), bank_name: "  MB ", account_number: " 123456789 ", account_holder: " Công ty ", bank_branch: " Bình Dương ",
       use_for_payments: false, note: "   ",
     };
     expect(payloadTaiKhoan(f, null)).toStrictEqual({
-      account_holder: "Công ty", account_number: "933134668", bank_name: "MB", bank_branch: "Bình Dương",
+      account_holder: "Công ty", account_number: "123456789", bank_name: "MB", bank_branch: "Bình Dương",
       currency: "VND", is_default: false, is_active: true, use_for_receipts: true, use_for_payments: false, note: null,
     });
   });
@@ -150,7 +150,7 @@ describe("form TK-3", () => {
     const cu = taiKhoan({ is_active: false });
     const f = { ...formTuTaiKhoan(cu), loaiTien: "khac" as const, tienKhac: "eur", note: " Ghi chú " };
     expect(payloadTaiKhoan(f, cu)).toStrictEqual({
-      account_holder: "Công ty Cổ phần In Sao Việt Nhật", account_number: "933134668",
+      account_holder: "Công ty Cổ phần In Hà Phương", account_number: "123456789",
       bank_name: "Ngân hàng TMCP Quân đội (MB)", bank_branch: "Bình Dương",
       currency: "EUR", is_default: false, is_active: false, use_for_receipts: true, use_for_payments: true, note: "Ghi chú",
     });

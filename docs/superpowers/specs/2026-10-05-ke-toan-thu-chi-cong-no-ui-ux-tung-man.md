@@ -558,7 +558,7 @@ Thiết kế mới (thẻ, Mercury):
 
 ### Màn TK-2 — Ngăn tài khoản (mới, để xem)
 
-Bấm thẻ mở ngăn (khuôn A.5, độ rộng chung): tiêu đề "MB 9331 3466 8" + pill; nút "Sửa" + "⋯" (Ngừng
+Bấm thẻ mở ngăn (khuôn A.5, độ rộng chung): tiêu đề "MB 1234 5678 9" + pill; nút "Sửa" + "⋯" (Ngừng
 dùng / Dùng lại); dải tóm tắt Thu trong kỳ — Chi trong kỳ — Số phiếu trong kỳ — Loại tiền (kỳ = kỳ
 đang chọn ở danh sách). Ba tab:
 **Thông tin** (ngân hàng, chi nhánh, chủ tài khoản, dùng để, ghi chú) — **Phiếu qua tài khoản (n)**
@@ -580,7 +580,7 @@ hoạt động" khỏi form (thành thao tác riêng). Trùng số tài khoản 
 
 ### Màn TK-4 — Ngừng dùng / Dùng lại
 
-Hộp xác nhận một lần: "Ngừng dùng tài khoản MB 9331 3466 8? Phiếu mới sẽ không chọn được tài khoản
+Hộp xác nhận một lần: "Ngừng dùng tài khoản MB 1234 5678 9? Phiếu mới sẽ không chọn được tài khoản
 này. Phiếu cũ vẫn giữ nguyên số tài khoản đã ghi." — "Đóng" / "Ngừng dùng". Dùng endpoint
 `toggle-active` đã có sẵn (UI chưa gọi).
 

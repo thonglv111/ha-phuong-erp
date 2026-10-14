@@ -622,7 +622,7 @@ class OrderRepository:
 
     def _next_order_no(self) -> str:
         """Next sequential order number: 'DH' + zero-padded number (DH001, DH002…). NOT
-        `PB###` (mã phòng ban). Pattern chưa xác nhận với SVN — DH### is the working default."""
+        `PB###` (mã phòng ban). Pattern chưa xác nhận với HP — DH### is the working default."""
         max_n = 0
         for no in self.db.execute(select(Order.order_no)).scalars():
             if no and no.startswith("DH"):

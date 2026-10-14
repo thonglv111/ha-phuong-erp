@@ -141,7 +141,7 @@ def test_phieu_thu_ky_theo_ngay_tao(client):
 def _tk(client, h, *, so: str, ngan_hang: str) -> dict:
     r = client.post(
         "/api/accounting/company-bank-accounts",
-        json={"account_holder": "CÔNG TY SAO VIỆT NHẬT", "account_number": so, "bank_name": ngan_hang,
+        json={"account_holder": "CÔNG TY HÀ PHƯƠNG", "account_number": so, "bank_name": ngan_hang,
               "bank_branch": "Hà Nội", "currency": "VND"},
         headers=h,
     )

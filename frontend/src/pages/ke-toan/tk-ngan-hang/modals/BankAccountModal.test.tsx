@@ -66,7 +66,7 @@ describe("BankAccountModal — thêm", () => {
     render(<BankAccountModal editing={null} onDong={vi.fn()} onDaLuu={onDaLuu} />);
     await userEvent.type(o("Ngân hàng"), " Vietcombank ");
     await userEvent.type(o("Số tài khoản"), "0281000456789");
-    await userEvent.type(o("Chủ tài khoản"), "Công ty Cổ phần In Sao Việt Nhật");
+    await userEvent.type(o("Chủ tài khoản"), "Công ty Cổ phần In Hà Phương");
     await userEvent.type(o("Chi nhánh"), "Thủ Dầu Một");
     await userEvent.click(screen.getByRole("button", { name: "Khác" }));
     await userEvent.type(o("Mã loại tiền"), "eur");
@@ -76,7 +76,7 @@ describe("BankAccountModal — thêm", () => {
     await waitFor(() => expect(goi.createCompanyAccount).toHaveBeenCalledTimes(1));
     expect(goi.createCompanyAccount.mock.calls[0][0]).toBe("token-test");
     expect(goi.createCompanyAccount.mock.calls[0][1]).toStrictEqual({
-      account_holder: "Công ty Cổ phần In Sao Việt Nhật",
+      account_holder: "Công ty Cổ phần In Hà Phương",
       account_number: "0281000456789",
       bank_name: "Vietcombank",
       bank_branch: "Thủ Dầu Một",
@@ -96,7 +96,7 @@ describe("BankAccountModal — thêm", () => {
     const onDaLuu = vi.fn();
     render(<BankAccountModal editing={null} onDong={vi.fn()} onDaLuu={onDaLuu} />);
     await userEvent.type(o("Ngân hàng"), "MB");
-    await userEvent.type(o("Số tài khoản"), "933134668");
+    await userEvent.type(o("Số tài khoản"), "123456789");
     await userEvent.type(o("Chủ tài khoản"), "Công ty");
     await userEvent.type(o("Chi nhánh"), "Bình Dương");
     await userEvent.click(screen.getByRole("button", { name: "Lưu tài khoản" }));
@@ -142,8 +142,8 @@ describe("BankAccountModal — sửa", () => {
     await waitFor(() => expect(goi.updateCompanyAccount).toHaveBeenCalledTimes(1));
     expect(goi.updateCompanyAccount.mock.calls[0].slice(0, 2)).toEqual(["token-test", 4]);
     expect(goi.updateCompanyAccount.mock.calls[0][2]).toStrictEqual({
-      account_holder: "Công ty Cổ phần In Sao Việt Nhật",
-      account_number: "933134668",
+      account_holder: "Công ty Cổ phần In Hà Phương",
+      account_number: "123456789",
       bank_name: "Ngân hàng TMCP Quân đội (MB)",
       bank_branch: "Bình Dương",
       currency: "USD",
