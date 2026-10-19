@@ -208,15 +208,19 @@ giờ chưa chạy; nên có người nhìn trạng thái này, và một dịch
 ## 8. Image MinIO
 
 Repo `minio/minio` đã bị gỡ khỏi Docker Hub (kiểm 28/09/2026: 404; `quay.io/minio/minio` đòi đăng
-nhập). `docker-compose.yml` giữ đúng tên `minio/minio` như trước — VPS đã có image này trong cache
-nên chạy bình thường, không phải kéo gì. Cố ý KHÔNG ghim digest: bản trong cache VPS có thể khác
-digest máy dev, ghim là compose đi kéo bản không tồn tại và deploy dừng. Nhưng:
+nhập) nên VPS mới không kéo được — deploy chết ở bước kéo image. `docker-compose.yml` mặc định dùng
+`pgsty/silo:RELEASE.2026-10-18T00-00-00Z` (fork MinIO còn duy trì; cùng lệnh `server /data`, cùng
+`MINIO_ROOT_*`, cùng S3 API, healthcheck `curl` chạy được — đã thử thật 19/10/2026). Ghim theo TAG,
+không ghim digest. Lưu ý:
 
-- ĐỪNG `docker image prune -a` / `docker system prune -a` trên VPS — mất image là không kéo lại được.
-  (Bước dọn của deploy chỉ xoá image lơ lửng của đúng project, không đụng image đang dùng.)
-- Lưu một bản phòng thân: `docker save minio/minio -o minio-image.tar` (khôi phục: `docker load -i …`).
-- VPS mới (không có image trong cache): nạp bản phòng thân (`docker load -i minio-image.tar`) hoặc
-  đặt `MINIO_IMAGE=<image kéo được>` trong `.env`. Sao lưu (mục 7) trước khi đổi sang bản MinIO khác.
+- **Chưa kiểm** silo đọc được dữ liệu do `minio/minio` ghi trên cùng volume (bài thử 19/10/2026 hỏng
+  cả ở bản đối chứng nên không kết luận được). VPS đã có dữ liệu thật: SAO LƯU (mục 7) trước, hoặc giữ
+  nguyên image cũ bằng `MINIO_IMAGE=minio/minio` trong `.env` của VPS đó (image còn trong cache máy).
+- ĐỪNG `docker image prune -a` / `docker system prune -a` trên VPS còn chạy `minio/minio` — mất image
+  là không kéo lại được. (Bước dọn của deploy chỉ xoá image lơ lửng của đúng project.)
+- Muốn quay về bản cũ: đặt `MINIO_IMAGE=minio/minio` (còn trong cache) rồi `docker compose up -d minio`.
+  Phòng thân: `docker save minio/minio -o minio-image.tar` (khôi phục: `docker load -i …`).
+- Đổi sang image khác: đặt `MINIO_IMAGE=<image kéo được>` trong `.env`.
 
 ## Chạy chung VPS với SVN
 

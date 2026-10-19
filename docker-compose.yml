@@ -101,13 +101,13 @@ services:
 
   minio:
     profiles: ["minio"]
-    # CẢNH BÁO (kiểm 28/09/2026): MinIO đã GỠ repo `minio/minio` khỏi Docker Hub (404), quay.io thì
-    # đòi đăng nhập — image này chỉ còn chạy được vì VPS đã có sẵn trong cache. VPS mới, hoặc lỡ
-    # `docker image prune -a` / `docker rmi`, sẽ KHÔNG kéo lại được. GIỮ đúng tên tag cũ, KHÔNG ghim
-    # digest: bản trong cache VPS có thể khác digest của máy dev, ghim digest là compose đi kéo bản
-    # không tồn tại và deploy chết. Đổi nguồn image thì đặt MINIO_IMAGE trong .env — xem
-    # docs/DEPLOY.md mục "Image MinIO".
-    image: ${MINIO_IMAGE:-minio/minio}
+    # `minio/minio` đã bị MinIO GỠ khỏi Docker Hub (kiểm 28/09/2026: 404), quay.io thì đòi đăng nhập
+    # ⇒ VPS mới không kéo được, deploy chết ở bước kéo image. Mặc định giờ là `pgsty/silo` — bản fork
+    # MinIO còn được duy trì: cùng lệnh `server /data`, cùng MINIO_ROOT_*, cùng S3 API, healthcheck
+    # `curl` bên dưới chạy được (đã thử thật 19/10/2026). Ghim theo TAG, không ghim digest.
+    # VPS đang chạy `minio/minio` từ cache mà muốn GIỮ NGUYÊN thì đặt MINIO_IMAGE=minio/minio trong
+    # .env của VPS đó. Đổi sang image khác cũng đặt MINIO_IMAGE — xem docs/DEPLOY.md mục "Image MinIO".
+    image: ${MINIO_IMAGE:-pgsty/silo:RELEASE.2026-10-18T00-00-00Z}
     restart: unless-stopped
     logging: *logging
     command: ["server", "/data", "--console-address", ":9001"]
