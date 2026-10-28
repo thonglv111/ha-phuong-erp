@@ -18282,3 +18282,1068 @@ def _migrate_sai_so_luot_cham(db: Session) -> None:
 
 
 MIGRATIONS.append(("0409_sai_so_luot_cham", _migrate_sai_so_luot_cham))
+
+
+def _migrate_ho_so_cua_toi_luon_xem(db: Session) -> None:
+    """mg 0410 — ô Xem "Hồ sơ của tôi" (`self_service`) LUÔN BẬT cho mọi vai (14/10/2026).
+
+    Chủ chốt: *"cái quyền này phải luôn bật và không thể tắt"* — hồ sơ, chấm công, phiếu lương CỦA
+    CHÍNH MÌNH là quyền của mọi người lao động. Trước đây ô gỡ được nên có vai bị tắt. Mg này cấp
+    lại cho vai đang tắt / chưa có dòng; từ nay `role_service.save_matrix` ép bật lúc lưu.
+    Đọc inspector TRƯỚC lệnh ghi; idempotent."""
+    insp = inspect(db.get_bind())
+    bang = set(insp.get_table_names())
+    if not {"roles", "role_permissions", "modules"} <= bang:
+        return
+    cols = sorted(_existing_columns(insp, "role_permissions"))
+    if not db.execute(text("SELECT 1 FROM modules WHERE key = 'self_service'")).first():
+        return
+    khac = [c for c in cols if c not in ("id", "role_id", "module_key", "scope")]
+    gia_tri = ", ".join("true" if c in ("can_read", "can_create") else "false" for c in khac)
+    db.execute(text(
+        f"INSERT INTO role_permissions (role_id, module_key, scope, {', '.join(khac)}) "
+        f"SELECT r.id, 'self_service', 'own', {gia_tri} FROM roles r "
+        "WHERE NOT EXISTS (SELECT 1 FROM role_permissions x "
+        "  WHERE x.role_id = r.id AND x.module_key = 'self_service')"
+    ))
+    db.execute(text(
+        "UPDATE role_permissions SET can_read = true "
+        "WHERE module_key = 'self_service' AND NOT can_read"
+    ))
+    db.commit()
+
+
+MIGRATIONS.append(("0410_ho_so_cua_toi_luon_xem", _migrate_ho_so_cua_toi_luon_xem))
+
+
+def _migrate_mua_hang_pham_vi_tat_ca(db: Session) -> None:
+    """mg 0411 — phạm vi dòng quyền Mua hàng (`thu_mua`) khoá "Tất cả" (14/10/2026).
+
+    Chủ chốt *"để tất cả và không chuyển đổi được"*: ai có màn Mua hàng thấy mọi phiếu mua. Dòng
+    cũ đang `own` / `department` đổ về `all`; từ nay `role_service.save_matrix` ép lúc lưu.
+    Idempotent."""
+    if "role_permissions" not in set(inspect(db.get_bind()).get_table_names()):
+        return
+    db.execute(text(
+        "UPDATE role_permissions SET scope = 'all' WHERE module_key = 'thu_mua' AND scope <> 'all'"
+    ))
+    db.commit()
+
+
+MIGRATIONS.append(("0411_mua_hang_pham_vi_tat_ca", _migrate_mua_hang_pham_vi_tat_ca))
+
+
+def _migrate_o_nhan_su_luon_bat(db: Session) -> None:
+    """mg 0412 — ô việc-của-chính-mình LUÔN BẬT cho mọi vai (15/10/2026).
+
+    Chủ chốt: Chấm công, Nghỉ phép, Tăng ca bật Xem + Thao tác; Lương bật Xem — *"bật và không thể
+    tắt như cái nội quy"*. Danh sách ở `rbac_repo.O_LUON_BAT`; từ nay `role_service.save_matrix` ép
+    lúc lưu. Lương KHÔNG khoá Thao tác: cột đó gồm sửa mức lương / cấu hình lương.
+    Thêm dòng cho vai chưa có (phạm vi Của tôi), bật cột cho dòng đang tắt. Đọc inspector TRƯỚC
+    lệnh ghi; idempotent."""
+    from .repositories.rbac_repo import O_LUON_BAT
+
+    insp = inspect(db.get_bind())
+    if not {"roles", "role_permissions", "modules"} <= set(insp.get_table_names()):
+        return
+    cols = sorted(_existing_columns(insp, "role_permissions"))
+    co_module = {r[0] for r in db.execute(text("SELECT key FROM modules")).all()}
+    khac = [c for c in cols if c not in ("id", "role_id", "module_key", "scope")]
+    for khoa, bat in O_LUON_BAT.items():
+        if khoa not in co_module:
+            continue
+        gia_tri = ", ".join("true" if c in bat else "false" for c in khac)
+        db.execute(text(
+            f"INSERT INTO role_permissions (role_id, module_key, scope, {', '.join(khac)}) "
+            f"SELECT r.id, :khoa, 'own', {gia_tri} FROM roles r "
+            "WHERE NOT EXISTS (SELECT 1 FROM role_permissions x "
+            "  WHERE x.role_id = r.id AND x.module_key = :khoa)"
+        ), {"khoa": khoa})
+        db.execute(text(
+            f"UPDATE role_permissions SET {', '.join(f'{c} = true' for c in bat)} "
+            f"WHERE module_key = :khoa AND NOT ({' AND '.join(bat)})"
+        ), {"khoa": khoa})
+    db.commit()
+
+
+MIGRATIONS.append(("0412_o_nhan_su_luon_bat", _migrate_o_nhan_su_luon_bat))
+
+
+def _migrate_chot_cong_no_hang_thang(db: Session) -> None:
+    """Thu mua: ngày chốt công nợ của đơn đổi từ MỘT ngày cố định (`debt_cutoff_date`, mg 0226)
+    sang chốt HẰNG THÁNG (`debt_cutoff_day` 1–31, 31 = cuối tháng) — 15/10/2026.
+
+    Một ngày cố định làm đợt giao sau mốc đó nhận hạn của kỳ đã qua. Backfill lấy NGÀY TRONG THÁNG
+    của mốc cũ (chốt 31/10 ⇒ chốt ngày 31 hằng tháng) nên đợt đã ghi trước mốc giữ nguyên hạn.
+    Rồi bỏ cột cũ. Đọc inspector TRƯỚC lệnh ghi đầu tiên; idempotent."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    if "purchase_requests" not in insp.get_table_names():
+        return
+    cols = _existing_columns(insp, "purchase_requests")
+    is_pg = (bind.dialect.name or "").startswith("postgres")
+    if "debt_cutoff_day" not in cols:
+        db.execute(text("ALTER TABLE purchase_requests ADD COLUMN debt_cutoff_day INTEGER"))
+    if "debt_cutoff_date" in cols:
+        ngay = (
+            "EXTRACT(DAY FROM debt_cutoff_date)::int"
+            if is_pg
+            else "CAST(strftime('%d', debt_cutoff_date) AS INTEGER)"
+        )
+        db.execute(text(
+            f"UPDATE purchase_requests SET debt_cutoff_day = {ngay} "
+            "WHERE debt_cutoff_date IS NOT NULL AND debt_cutoff_day IS NULL"
+        ))
+        db.execute(text("ALTER TABLE purchase_requests DROP COLUMN debt_cutoff_date"))
+    db.commit()
+
+
+MIGRATIONS.append(("0413_chot_cong_no_hang_thang", _migrate_chot_cong_no_hang_thang))
+
+
+def _migrate_so_mau_phu(db: Session) -> None:
+    """Biến công thức `so_mau` ĐỔI NGHĨA (16/10/2026): "Số màu in" = số kẽm một tay, đổi theo quy
+    cách in (AB 10 · tự trở 5 cho mặt A CMYK+Pantone / mặt B y hệt). Cách đếm cũ (mặt A + mặt B +
+    màu pha) sang tên mới `so_mau_phu` "Số màu phủ giấy".
+
+    Viết lại `\\bso_mau\\b` → `so_mau_phu` ở công thức đã lưu, TRỪ công thức có `so_kem` hoặc
+    `so_mau_pha` — đó là công thức TIỀN IN, đúng chỗ người dùng muốn nhân theo kẽm. Còn lại là mực
+    (`so_mau * dai_in * ...`), giờ máy (`so_mau / so_mat <= 4` — tự trở 5 màu trên máy 4 màu vẫn
+    phải 2 lượt), bình bài: chúng đếm màu PHỦ GIẤY, giữ y số cũ. `\\b` không đụng `so_mau_pha`/
+    `so_mau_phu` (gạch dưới là ký tự từ) nên chạy lại vô hại.
+
+    Không đụng `cong_thuc_lich_su` (lịch sử gõ công thức — sửa là bịa lịch sử). Raw SQL đích danh cột."""
+    import re as _re
+
+    insp = inspect(db.get_bind())
+    tables = set(insp.get_table_names())
+    re_mau = _re.compile(r"\bso_mau\b")
+    re_tien_in = _re.compile(r"\b(so_kem|so_mau_pha)\b")
+    cot_chu = (
+        ("cong_doan", "cong_thuc_gia"),
+        ("cong_doan_khoan", "cong_thuc_khoan"),
+        ("cong_doan_vat_tu", "cong_thuc_luong"),
+        ("cong_doan_may", "cong_thuc_gio"),
+        ("cong_doan_may", "cong_thuc_gia"),
+        ("piece_rates", "cong_thuc_khoan"),
+        ("giay_nguyen", "cong_thuc_gia"),
+        ("vat_tu_in_an", "cong_thuc_gia"),
+        ("vat_tu_in_an", "cong_thuc_dinh_muc"),
+    )
+    # Đọc cột TRƯỚC lệnh ghi đầu tiên — inspector chạy sau UPDATE làm SQLite rollback mất ghi.
+    co_cot = {(bang, cot) for bang, cot in cot_chu
+              if bang in tables and cot in _existing_columns(insp, bang)}
+    for bang, cot in cot_chu:
+        if (bang, cot) not in co_cot:
+            continue
+        rows = db.execute(text(
+            f"SELECT id, {cot} FROM {bang} WHERE {cot} LIKE '%so_mau%'")).all()
+        for _id, ct in rows:
+            ct = ct or ""
+            if not re_mau.search(ct) or re_tien_in.search(ct):
+                continue
+            db.execute(text(f"UPDATE {bang} SET {cot} = :ct WHERE id = :id"),
+                       {"ct": re_mau.sub("so_mau_phu", ct), "id": _id})
+    db.commit()
+
+
+MIGRATIONS.append(("0414_so_mau_phu", _migrate_so_mau_phu))
+
+
+def _migrate_chot_cong_no_theo_ncc(db: Session) -> None:
+    """Điều khoản trả tiền thuộc NHÀ CUNG CẤP (16/10/2026, docs/prd-dieu-khoan-tra-tien-theo-ncc.md):
+    ngày chốt công nợ hằng tháng dời từ `purchase_requests.debt_cutoff_day` (mg 0413) sang
+    `suppliers.debt_cutoff_day`. NCC chốt công nợ một lần cho cả công ty mình — mỗi đơn một cách
+    tính là sổ mình lệch bảng đối chiếu của họ.
+
+    Backfill: NCC lấy ngày chốt của ĐƠN MỚI NHẤT có khai. Hạn các đợt đã ghi được chốt vào
+    `purchase_deliveries.due_date` TRƯỚC khi bỏ cột (tính bằng đúng luật cũ, raw SQL không qua ORM)
+    để đợt cũ giữ hạn đang hiện. Đọc inspector TRƯỚC lệnh ghi đầu tiên; idempotent."""
+    import calendar as _cal
+    from datetime import timedelta as _td
+
+    bind = db.get_bind()
+    insp = inspect(bind)
+    tables = set(insp.get_table_names())
+    if "suppliers" not in tables:
+        return
+    cot_ncc = _existing_columns(insp, "suppliers")
+    cot_don = _existing_columns(insp, "purchase_requests") if "purchase_requests" in tables else set()
+    cot_dot = (
+        _existing_columns(insp, "purchase_deliveries") if "purchase_deliveries" in tables else set()
+    )
+    if "debt_cutoff_day" not in cot_ncc:
+        db.execute(text("ALTER TABLE suppliers ADD COLUMN debt_cutoff_day INTEGER"))
+    if "debt_cutoff_day" not in cot_don:
+        db.commit()
+        return
+
+    def _moc(ngay, chot):
+        def trong(nam, thang):
+            return ngay.replace(year=nam, month=thang, day=min(chot, _cal.monthrange(nam, thang)[1]))
+        moc = trong(ngay.year, ngay.month)
+        if ngay > moc:
+            nam, thang = (ngay.year + 1, 1) if ngay.month == 12 else (ngay.year, ngay.month + 1)
+            moc = trong(nam, thang)
+        return moc
+
+    if {"due_date", "invoice_date", "delivery_date"} <= cot_dot:
+        rows = db.execute(text(
+            "SELECT d.id, d.invoice_date, d.delivery_date, p.debt_cutoff_day, s.credit_days "
+            "FROM purchase_deliveries d JOIN purchase_requests p ON p.id = d.purchase_request_id "
+            "LEFT JOIN suppliers s ON s.id = p.supplier_id "
+            "WHERE s.credit_days IS NOT NULL "
+            "AND (p.debt_cutoff_day IS NOT NULL OR d.invoice_date IS NOT NULL OR d.due_date IS NULL)"
+        )).all()
+        # Chụp đúng hạn luật cũ đang hiện: có chốt ⇒ mốc chốt + số ngày; có hoá đơn ⇒ hoá đơn + số
+        # ngày (cả hai đè hạn tay); chỉ còn hạn tay thì giữ. Không chụp thì đợt của đơn không chốt
+        # sẽ đọc ngày chốt vừa backfill lên NCC và đổi hạn im lặng.
+        for did, ngay_hd, ngay_giao, chot, so_ngay in rows:
+            goc = ngay_hd or ngay_giao
+            if goc is None:
+                continue
+            if isinstance(goc, str):
+                from datetime import date as _date
+                goc = _date.fromisoformat(goc[:10])
+            if chot is not None:
+                goc = _moc(goc, int(chot))
+            db.execute(text("UPDATE purchase_deliveries SET due_date = :h WHERE id = :id"),
+                       {"h": goc + _td(days=int(so_ngay)), "id": did})
+    moi_nhat = db.execute(text(
+        "SELECT supplier_id, debt_cutoff_day FROM purchase_requests "
+        "WHERE supplier_id IS NOT NULL AND debt_cutoff_day IS NOT NULL ORDER BY id"
+    )).all()
+    theo_ncc = {sid: chot for sid, chot in moi_nhat}
+    for sid, chot in theo_ncc.items():
+        db.execute(text(
+            "UPDATE suppliers SET debt_cutoff_day = :c WHERE id = :id AND debt_cutoff_day IS NULL"
+        ), {"c": int(chot), "id": sid})
+    db.execute(text("ALTER TABLE purchase_requests DROP COLUMN debt_cutoff_day"))
+    db.commit()
+
+
+MIGRATIONS.append(("0415_chot_cong_no_theo_ncc", _migrate_chot_cong_no_theo_ncc))
+
+
+def _migrate_phieu_gop_phan_bo(db) -> None:
+    """0416 (17/10/2026) — phiếu chi / phiếu thu GỘP nhiều chứng từ.
+
+    Bảng `payment_voucher_lines` / `payment_receipt_lines` do `create_all` dựng. Ở đây:
+    - thêm `payment_receipts.customer_id` (phiếu gộp nhiều đơn không còn một nguồn để suy ra khách);
+    - backfill đúng MỘT dòng phân bổ cho mỗi phiếu cũ một chứng từ, khớp cột nguồn trên đầu phiếu:
+      phiếu chi trả đơn mua ⇒ (đơn, đợt, tiền); phiếu thu hoá đơn ⇒ (đơn của hoá đơn, hoá đơn, tiền);
+      phiếu thu cọc ⇒ (đơn, NULL, tiền). Phiếu đã có dòng thì bỏ qua — chạy lại không nhân dòng.
+    """
+    bind = db.get_bind()
+    insp = inspect(bind)
+    tables = set(insp.get_table_names())
+    if not {"payment_vouchers", "payment_receipts", "payment_voucher_lines", "payment_receipt_lines"} <= tables:
+        return
+    cot_thu = _existing_columns(insp, "payment_receipts")
+    if "customer_id" not in cot_thu:
+        db.execute(text("ALTER TABLE payment_receipts ADD COLUMN customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL"))
+        db.execute(text("CREATE INDEX IF NOT EXISTS ix_payment_receipts_customer_id ON payment_receipts (customer_id)"))
+    db.execute(text(
+        "INSERT INTO payment_voucher_lines (payment_voucher_id, purchase_request_id, delivery_id, amount_vnd) "
+        "SELECT v.id, v.purchase_request_id, v.delivery_id, v.amount_vnd FROM payment_vouchers v "
+        "WHERE v.source_type = 'purchase_request' AND v.purchase_request_id IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM payment_voucher_lines l WHERE l.payment_voucher_id = v.id)"
+    ))
+    db.execute(text(
+        "INSERT INTO payment_receipt_lines (payment_receipt_id, order_id, sales_invoice_id, amount_vnd) "
+        "SELECT p.id, s.order_id, s.id, p.amount_vnd FROM payment_receipts p "
+        "JOIN sales_invoices s ON s.id = p.sales_invoice_id "
+        "WHERE NOT EXISTS (SELECT 1 FROM payment_receipt_lines l WHERE l.payment_receipt_id = p.id)"
+    ))
+    db.execute(text(
+        "INSERT INTO payment_receipt_lines (payment_receipt_id, order_id, sales_invoice_id, amount_vnd) "
+        "SELECT p.id, p.order_id, NULL, p.amount_vnd FROM payment_receipts p "
+        "WHERE p.source_type = 'order_deposit' AND p.order_id IS NOT NULL AND p.sales_invoice_id IS NULL "
+        "AND NOT EXISTS (SELECT 1 FROM payment_receipt_lines l WHERE l.payment_receipt_id = p.id)"
+    ))
+    db.execute(text(
+        "UPDATE payment_receipts SET customer_id = (SELECT s.customer_id FROM sales_invoices s "
+        "WHERE s.id = payment_receipts.sales_invoice_id) "
+        "WHERE customer_id IS NULL AND sales_invoice_id IS NOT NULL"
+    ))
+    db.execute(text(
+        "UPDATE payment_receipts SET customer_id = (SELECT o.customer_id FROM orders o "
+        "WHERE o.id = payment_receipts.order_id) "
+        "WHERE customer_id IS NULL AND order_id IS NOT NULL AND source_type = 'order_deposit'"
+    ))
+    db.commit()
+
+
+MIGRATIONS.append(("0416_phieu_gop_phan_bo", _migrate_phieu_gop_phan_bo))
+
+
+def _migrate_order_lines_chiet_khau(db: Session) -> None:
+    """Dòng đơn mang tiền chiết khấu (giá bán = vốn + chiết khấu + lợi nhuận). Idempotent."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    if "order_lines" not in insp.get_table_names():
+        return
+    if "chiet_khau" not in _existing_columns(insp, "order_lines"):
+        db.execute(text("ALTER TABLE order_lines ADD COLUMN chiet_khau BIGINT"))
+    db.commit()
+
+
+MIGRATIONS.append(("0417_order_lines_chiet_khau", _migrate_order_lines_chiet_khau))
+
+
+def _migrate_sales_invoice_adjustments(db: Session) -> None:
+    """0418 (18/10/2026) — từng dựng bảng `sales_invoice_adjustments` (hóa đơn điều chỉnh giảm). Bỏ
+    tính năng đó ngày 20/10/2026 (mg 0427 xoá bảng) nên bước này nay KHÔNG làm gì; giữ id để DB đã
+    ghi nhận 0418 khỏi chạy lại."""
+    return None
+
+
+MIGRATIONS.append(("0418_sales_invoice_adjustments", _migrate_sales_invoice_adjustments))
+
+
+def _migrate_phieu_buoc_vat_tu_hang_loai(db: Session) -> None:
+    """0419 (18/10/2026) — giấy là vật tư của BƯỚC trong phiếu tính giá.
+
+    `phieu_buoc_vat_tu` thêm `hang_loai` (`vat_tu` | `giay`), khoá cặp như `lsx_cong_doan_vat_tu`.
+    Thành phần đang có `giay_id` mà chưa bước nào có dòng giấy ⇒ thêm MỘT dòng giấy vào bước In
+    (nhóm `print`) đầu tiên, không có bước In thì bước đầu chuỗi; thành phần không bước nào thì để
+    nguyên. `giay_id` giữ lại: từ nay nó là giấy chính dẫn xuất từ các dòng này. Chạy lại không
+    nhân dòng (thành phần đã có dòng giấy thì bỏ qua).
+    """
+    insp = inspect(db.get_bind())
+    if not {"phieu_buoc_vat_tu", "phieu_thanh_pham", "phieu_thanh_phan"} <= set(insp.get_table_names()):
+        return
+    co_cot = "hang_loai" in _existing_columns(insp, "phieu_buoc_vat_tu")
+    if not co_cot:
+        db.execute(text(
+            "ALTER TABLE phieu_buoc_vat_tu ADD COLUMN hang_loai VARCHAR(10) NOT NULL DEFAULT 'vat_tu'"))
+    rows = db.execute(text(
+        "SELECT tp.id, tp.giay_id, b.id, b.thu_tu, cd.nhom FROM phieu_thanh_phan tp "
+        "JOIN phieu_thanh_pham b ON b.thanh_phan_id = tp.id "
+        "LEFT JOIN cong_doan cd ON cd.id = b.cong_doan_id "
+        "WHERE tp.giay_id IS NOT NULL AND NOT EXISTS ("
+        "  SELECT 1 FROM phieu_buoc_vat_tu v JOIN phieu_thanh_pham b2 ON b2.id = v.thanh_pham_id "
+        "  WHERE b2.thanh_phan_id = tp.id AND v.hang_loai = 'giay') "
+        "ORDER BY tp.id, b.thu_tu, b.id"
+    )).all()
+    theo_tp: dict[int, list] = {}
+    for tp_id, giay_id, buoc_id, _thu_tu, nhom in rows:
+        theo_tp.setdefault(int(tp_id), []).append((int(giay_id), int(buoc_id), nhom))
+    bay_gio = datetime.now(timezone.utc)
+    for buocs in theo_tp.values():
+        giay_id = buocs[0][0]
+        dich = next((b for _g, b, nhom in buocs if nhom == "print"), buocs[0][1])
+        thu_tu = db.execute(text(
+            "SELECT COALESCE(MAX(thu_tu), -1) + 1 FROM phieu_buoc_vat_tu WHERE thanh_pham_id = :b"
+        ), {"b": dich}).scalar()
+        db.execute(text(
+            "INSERT INTO phieu_buoc_vat_tu (thanh_pham_id, thu_tu, hang_loai, vat_tu_id, "
+            "gia_tri_chip, created_at, updated_at) VALUES (:b, :t, 'giay', :g, NULL, :n, :n)"
+        ), {"b": dich, "t": int(thu_tu), "g": giay_id, "n": bay_gio})
+    db.commit()
+
+
+MIGRATIONS.append(("0419_phieu_buoc_vat_tu_hang_loai", _migrate_phieu_buoc_vat_tu_hang_loai))
+
+
+def _migrate_goi_phat_hanh_vet_thu_hoi(db: Session) -> None:
+    """0420 (18/10/2026) — `san_xuat_goi_phat_hanh` thêm `thu_hoi_ly_do`, `thu_hoi_at`,
+    `thu_hoi_by_id`: tab Lịch sử phát hành giữ được gói đã thu hồi kèm lý do (lỗi #25 bấm thử).
+    Gói đã thu hồi từ trước để trống, lý do cũ vẫn còn ở Nhật ký hệ thống. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "san_xuat_goi_phat_hanh" not in insp.get_table_names():
+        return
+    co = _existing_columns(insp, "san_xuat_goi_phat_hanh")
+    for ten, kieu in (("thu_hoi_ly_do", "VARCHAR(500)"), ("thu_hoi_at", "TIMESTAMP WITH TIME ZONE"),
+                      ("thu_hoi_by_id", "INTEGER")):
+        if ten not in co:
+            db.execute(text(f"ALTER TABLE san_xuat_goi_phat_hanh ADD COLUMN {ten} {kieu}"))
+    db.commit()
+
+
+MIGRATIONS.append(("0420_goi_phat_hanh_vet_thu_hoi", _migrate_goi_phat_hanh_vet_thu_hoi))
+def _migrate_giay_luon_co_to_kg(db: Session) -> None:
+    """0421 — Mã giấy LUÔN có nhóm tờ + nhóm kg (chốt 18/10/2026, spec
+    2026-10-18-luong-giay-theo-dau-vao-buoc): bước nhận tờ xin kho bằng tờ, bước ra kg xin kho bằng
+    kg. Mã cũ thiếu nhóm nào thì thêm đơn vị gốc của nhóm (`to` / `kg`) vào `don_vi_them`; nhóm đã có
+    qua đơn vị khác (ram ∈ tờ, tấn ∈ kg) thì thôi — cùng luật `VatLieuKhoService._bu_to_kg_giay`.
+    Danh mục Đơn vị chưa có mã đó (DB trắng) thì bỏ qua. Raw SQL đích danh cột; idempotent."""
+    import json
+
+    from .repositories.don_vi_do_repo import DonViDoRepository
+    from .services.kho_giay import GIAY_DON_VI_BAT_BUOC, GocMatHang, don_vi_khai
+    from .services.quy_doi_service import don_vi_map
+
+    insp = inspect(db.get_bind())
+    bang = set(insp.get_table_names())
+    if not {"giay_nguyen", "don_vi_do", "don_vi_quy_doi"} <= bang:
+        return
+    if "don_vi_them" not in _existing_columns(insp, "giay_nguyen"):
+        return
+    dvs = [{"ma": m, "ten": t} for m, t in db.execute(text("SELECT ma, ten FROM don_vi_do")).all()]
+    co = {(d["ma"] or "").strip().lower() for d in dvs}
+    gm = GocMatHang(don_vi_map(dvs), DonViDoRepository(db).cap_rows())
+
+    class _K:
+        def __init__(self, a, b) -> None:
+            self.don_vi_gia, self.don_vi_them = a, b
+
+    for gid, dvg, them in db.execute(text("SELECT id, don_vi_gia, don_vi_them FROM giay_nguyen")).all():
+        if isinstance(them, str):
+            try:
+                them = json.loads(them)
+            except ValueError:
+                them = []
+        khai = don_vi_khai(_K(dvg, them or []))
+        ra = list(khai)
+        for bat_buoc in GIAY_DON_VI_BAT_BUOC:
+            if bat_buoc in co and not any(gm.cung_nhom(u, bat_buoc) for u in ra):
+                ra.append(bat_buoc)
+        if ra == khai:
+            continue
+        db.execute(text("UPDATE giay_nguyen SET don_vi_gia = :g, don_vi_them = :t WHERE id = :i"),
+                   {"g": ra[0], "t": json.dumps(ra[1:]), "i": int(gid)})
+    db.commit()
+
+
+MIGRATIONS.append(("0421_giay_luon_co_to_kg", _migrate_giay_luon_co_to_kg))
+
+
+def _migrate_tong_bao_gia_theo_don(db: Session) -> None:
+    """0422 (19/10/2026) — tính lại tổng các phiên bản báo giá đã lưu theo luật mới của
+    `QuotationService._cong_tong` (lỗi #61, #62 bấm lại): giá bán tròn từng dòng, gồm VAT =
+    ⌊Σ giá tròn·(100 + VAT%)/100⌋ như đơn hàng; phiên bản đã chốt một phần chỉ cộng dòng khách lấy.
+    Không thêm cột. Raw SQL đích danh cột; chạy lại ra cùng số nên idempotent."""
+    insp = inspect(db.get_bind())
+    if not {"quote_versions", "quote_items"} <= set(insp.get_table_names()):
+        return
+    if "accepted" not in _existing_columns(insp, "quote_items"):
+        return
+    dong: dict[int, list] = {}
+    for vid, ban, vat, gv, ck, nhan in db.execute(text(
+            "SELECT quote_version_id, selling_price, vat_percent, total_cost_snapshot, discount_amount,"
+            " accepted FROM quote_items")).all():
+        dong.setdefault(int(vid), []).append((ban, vat, gv, ck, bool(nhan)))
+    for vid, status in db.execute(text("SELECT id, status FROM quote_versions")).all():
+        its = dong.get(int(vid), [])
+        if status == "accepted" and any(x[4] for x in its):
+            its = [x for x in its if x[4]]
+        tron = [int(round(float(x[0] or 0))) for x in its]
+        gom = sum(t * (100 + int(round(float(x[1] or 0)))) for t, x in zip(tron, its)) // 100
+        db.execute(text(
+            "UPDATE quote_versions SET total_cost_snapshot = :gv, subtotal_amount = :sub,"
+            " discount_amount = :ck, vat_amount = :vat, final_amount = :tong WHERE id = :i"), {
+            "gv": sum(float(x[2] or 0) for x in its), "sub": sum(tron),
+            "ck": sum(float(x[3] or 0) for x in its), "vat": gom - sum(tron), "tong": gom,
+            "i": int(vid)})
+    db.commit()
+
+
+MIGRATIONS.append(("0422_tong_bao_gia_theo_don", _migrate_tong_bao_gia_theo_don))
+
+
+def _migrate_phieu_luong_da_bao_mo(db: Session) -> None:
+    """0423 (19/10/2026) — `payroll_periods.da_bao_mo_luc`: dấu đã báo người lao động "phiếu lương đã
+    mở", để vòng quét báo bù khi máy chủ tắt đúng giờ hẹn (rà cuối). Kỳ cũ để NULL; vòng quét chỉ lùi
+    2 ngày nên không báo lại hàng loạt. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "payroll_periods" not in insp.get_table_names():
+        return
+    if "da_bao_mo_luc" not in _existing_columns(insp, "payroll_periods"):
+        db.execute(text("ALTER TABLE payroll_periods ADD COLUMN da_bao_mo_luc TIMESTAMP WITH TIME ZONE"))
+    db.commit()
+
+
+MIGRATIONS.append(("0423_phieu_luong_da_bao_mo", _migrate_phieu_luong_da_bao_mo))
+
+
+def _migrate_sua_chua_thoi_gian_dong(db: Session) -> None:
+    """0424 (19/10/2026) — `ky_thuat_sua_chua.thoi_gian_dong_giay`: số giây phiếu đã nằm ở trạng thái
+    đóng, cộng dồn mỗi lần mở lại (lỗi #71: "Sửa mất 15 giờ" tính cả quãng đã đóng). Phiếu cũ để 0 —
+    chưa từng mở lại trước khi có cột nên không có quãng đóng nào để trừ. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "ky_thuat_sua_chua" not in insp.get_table_names():
+        return
+    if "thoi_gian_dong_giay" not in _existing_columns(insp, "ky_thuat_sua_chua"):
+        db.execute(text(
+            "ALTER TABLE ky_thuat_sua_chua ADD COLUMN thoi_gian_dong_giay INTEGER NOT NULL DEFAULT 0"))
+    db.commit()
+
+
+MIGRATIONS.append(("0424_sua_chua_thoi_gian_dong", _migrate_sua_chua_thoi_gian_dong))
+
+
+# mg 0425 — chạy lại luật 0327 lần 4, cho bảng `sales_invoice_adjustments` (mg 0418, 18/10/2026):
+# hai cột vết `created_by_user_id` / `cancelled_by_user_id` lúc đầu khai SET NULL, lọt vì bảng đẻ ở
+# phiên song song chưa chạy guard `test_user_fk_cascade`. Luật chung: CASCADE cho MỌI FK trỏ users.
+MIGRATIONS.append(("0425_user_fks_delete_cascade_lan_4", _migrate_user_fks_delete_cascade))
+
+
+def _migrate_vat_tu_tu_lap(db: Session) -> None:
+    """Phát hành lệnh tự lập yêu cầu xuất vật tư (spec 2026-10-18): cờ `tu_lap` trên lần đề nghị và
+    cờ `can_vat_tu` trên công việc. Thuần cộng thêm, mặc định false: lệnh cũ không bị coi là
+    "Chưa yêu cầu". Idempotent."""
+    insp = inspect(db.get_bind())
+    bang = set(insp.get_table_names())
+    for t, cot in (("san_xuat_vat_tu_de_nghi", "tu_lap"), ("san_xuat_cong_viec", "can_vat_tu")):
+        if t in bang and cot not in _existing_columns(insp, t):
+            db.execute(text(f"ALTER TABLE {t} ADD COLUMN {cot} BOOLEAN NOT NULL DEFAULT false"))
+    db.commit()
+
+
+MIGRATIONS.append(("0420_vat_tu_tu_lap", _migrate_vat_tu_tu_lap))
+
+
+def _migrate_giay_loai(db: Session) -> None:
+    """0426 (19/10/2026) — `giay_nguyen.loai`: Giấy (`giay`) hay Sóng (`song`). Mọi mã cũ thành `giay`;
+    mã sóng phải sửa tay ở màn danh mục. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "giay_nguyen" not in insp.get_table_names():
+        return
+    if "loai" not in _existing_columns(insp, "giay_nguyen"):
+        db.execute(text("ALTER TABLE giay_nguyen ADD COLUMN loai VARCHAR(8) NOT NULL DEFAULT 'giay'"))
+    db.commit()
+
+
+MIGRATIONS.append(("0426_giay_loai", _migrate_giay_loai))
+
+
+def _migrate_bo_hoa_don_dieu_chinh(db: Session) -> None:
+    """0427 (20/10/2026) — bỏ hẳn hóa đơn điều chỉnh giảm: xoá bảng `sales_invoice_adjustments`.
+    Chiết khấu nay chi lại khách bằng phiếu chi khi hóa đơn hết nợ (mg 0428). Dữ liệu điều chỉnh cũ
+    mất theo bảng — chấp nhận, chưa có người dùng thật. Idempotent."""
+    if "sales_invoice_adjustments" in inspect(db.get_bind()).get_table_names():
+        db.execute(text("DROP TABLE sales_invoice_adjustments"))
+    db.commit()
+
+
+MIGRATIONS.append(("0427_bo_hoa_don_dieu_chinh", _migrate_bo_hoa_don_dieu_chinh))
+
+
+def _migrate_ke_gia_chi_ck(db: Session) -> None:
+    """0428 (20/10/2026) — kê giá + chi chiết khấu / kê theo hóa đơn + cọc nhập số tiền.
+
+    - `customers`: `ke_thue_tndn_pct` (mặc định 20, khách cũ nhận 20), `ke_min_pct`, `ke_max_pct`.
+    - `quote_items.ke_gia`, `quote_versions.ke_gia_amount`, `order_lines.ke_gia`, `orders.deposit_amount`.
+    - `sales_invoices`: `chiet_khau`, `ke_gia`, `ke_thue_tndn_pct`, `ke_thue_tndn`. Hóa đơn cũ còn hiệu
+      lực nhận phần chiết khấu của đơn theo tỉ lệ giá trị hóa đơn / tổng đơn gồm VAT (kê cũ = 0).
+    - Bảng mới `phieu_chi_ck_ke` (DB trắng do `create_all` dựng).
+    Raw SQL đích danh cột, idempotent."""
+    from .models.accounting import PhieuChiCkKe
+
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = set(insp.get_table_names())
+    them = (
+        ("customers", "ke_thue_tndn_pct", "FLOAT NOT NULL DEFAULT 20"),
+        ("customers", "ke_min_pct", "FLOAT"),
+        ("customers", "ke_max_pct", "FLOAT"),
+        ("quote_items", "ke_gia", "NUMERIC(15, 2) NOT NULL DEFAULT 0"),
+        ("quote_versions", "ke_gia_amount", "NUMERIC(15, 2) NOT NULL DEFAULT 0"),
+        ("order_lines", "ke_gia", "BIGINT"),
+        ("orders", "deposit_amount", "BIGINT"),
+        ("sales_invoices", "chiet_khau", "BIGINT NOT NULL DEFAULT 0"),
+        ("sales_invoices", "ke_gia", "BIGINT NOT NULL DEFAULT 0"),
+        ("sales_invoices", "ke_thue_tndn_pct", "FLOAT"),
+        ("sales_invoices", "ke_thue_tndn", "BIGINT NOT NULL DEFAULT 0"),
+    )
+    co_san = {t: _existing_columns(insp, t) for t in {t for t, _, _ in them} if t in bang}
+    hd_moi = "sales_invoices" in co_san and "chiet_khau" not in co_san["sales_invoices"]
+    for t, cot, kieu in them:
+        if t in co_san and cot not in co_san[t]:
+            db.execute(text(f"ALTER TABLE {t} ADD COLUMN {cot} {kieu}"))
+    if "phieu_chi_ck_ke" not in bang and "payment_vouchers" in bang and "sales_invoices" in bang:
+        PhieuChiCkKe.__table__.create(bind=db.connection(), checkfirst=True)
+    if hd_moi and "order_lines" in bang:
+        ck: dict[int, tuple[int, int]] = {}
+        for oid, tien, vat, c in db.execute(text(
+                "SELECT order_id, line_total, vat_pct_estimate, chiet_khau FROM order_lines")):
+            tong_x100, ck_don = ck.get(int(oid), (0, 0))
+            ck[int(oid)] = (tong_x100 + int(tien or 0) * (100 + int(vat or 0)), ck_don + int(c or 0))
+        for iid, oid, tien in list(db.execute(text(
+                "SELECT id, order_id, amount_vnd FROM sales_invoices WHERE status = 'issued'"))):
+            tong_x100, ck_don = ck.get(int(oid), (0, 0))
+            if ck_don > 0 and tong_x100 > 0:
+                phan = min(ck_don, round(ck_don * int(tien) * 100 / tong_x100))
+                db.execute(text("UPDATE sales_invoices SET chiet_khau = :p WHERE id = :i"),
+                           {"p": phan, "i": int(iid)})
+    db.commit()
+
+
+MIGRATIONS.append(("0428_ke_gia_chi_ck", _migrate_ke_gia_chi_ck))
+
+
+def _migrate_hai_luong_khoan(db: Session) -> None:
+    """0429 (21/10/2026) — hai lương khối Sản xuất + tiền khoán từ lần ghi.
+
+    - `payroll_lines.tang_ca_khoan`: 50% phần tổ vượt chỉ tiêu ngày (vế khoán), cột riêng.
+    - `payroll_lines.ve_thoi_gian`: vế thời gian đã đem so (bù lỗ theo công + tăng ca theo giờ + TC đêm).
+    - `cong_doan_khoan.gia_theo_to` / `cong_doan_khoan_phat_sinh.gia_theo_to`: bảng giá theo TỔ
+      (JSON `[{department_id, gia_co_dinh, don_gia}]`), NULL = mọi tổ dùng giá chung.
+    - `san_xuat_batch.gia_co_dinh_khoan_snapshot`: giá cố định của tổ chụp lúc ghi.
+    Raw SQL đích danh cột, idempotent."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = set(insp.get_table_names())
+    them = (
+        ("payroll_lines", "tang_ca_khoan", "NUMERIC(14, 2) NOT NULL DEFAULT 0"),
+        ("payroll_lines", "ve_thoi_gian", "NUMERIC(14, 2)"),
+        ("cong_doan_khoan", "gia_theo_to", "JSON"),
+        ("cong_doan_khoan_phat_sinh", "gia_theo_to", "JSON"),
+        ("san_xuat_batch", "gia_co_dinh_khoan_snapshot", "NUMERIC(14, 2)"),
+    )
+    co_san = {t: _existing_columns(insp, t) for t in {t for t, _, _ in them} if t in bang}
+    for t, cot, kieu in them:
+        if t in co_san and cot not in co_san[t]:
+            db.execute(text(f"ALTER TABLE {t} ADD COLUMN {cot} {kieu}"))
+            if (t, cot) == ("san_xuat_batch", "gia_co_dinh_khoan_snapshot"):
+                # Lần ghi cũ chụp giá chung — giá cố định của giá chung là 0, đừng để băng
+                # "Danh mục đã đổi" réo oan "giá cố định — → 0".
+                db.execute(text(
+                    "UPDATE san_xuat_batch SET gia_co_dinh_khoan_snapshot = 0 "
+                    "WHERE khoan_cong_doan_id IS NOT NULL AND don_gia_khoan_snapshot IS NOT NULL"))
+    db.commit()
+
+
+MIGRATIONS.append(("0429_hai_luong_khoan", _migrate_hai_luong_khoan))
+
+
+def _migrate_khoan_dot_2(db: Session) -> None:
+    """0430 (21/10/2026) — công thức khoán Đợt 2.
+
+    - `cong_doan_khoan.gia_co_dinh`: giá cố định CHUNG (bảng giá theo tổ trống thì mọi tổ dùng).
+    - `cong_doan_khoan.tuy_chon`: tuỳ chọn khi ghi (JSON), mỗi tuỳ chọn là một chip công thức.
+    - `san_xuat_batch.tuy_chon_khoan`: ảnh chụp tuỳ chọn của lần ghi (JSON).
+    Bảng `khoan_dung_may` mới ⇒ `create_all` tạo. Raw SQL đích danh cột, idempotent."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = set(insp.get_table_names())
+    them = (
+        ("cong_doan_khoan", "gia_co_dinh", "NUMERIC(14, 2) NOT NULL DEFAULT 0"),
+        ("cong_doan_khoan", "tuy_chon", "JSON"),
+        ("san_xuat_batch", "tuy_chon_khoan", "JSON"),
+    )
+    co_san = {t: _existing_columns(insp, t) for t in {t for t, _, _ in them} if t in bang}
+    for t, cot, kieu in them:
+        if t in co_san and cot not in co_san[t]:
+            db.execute(text(f"ALTER TABLE {t} ADD COLUMN {cot} {kieu}"))
+    db.commit()
+
+
+MIGRATIONS.append(("0430_khoan_dot_2", _migrate_khoan_dot_2))
+
+
+def _migrate_chup_cong_thuc_khoan(db: Session) -> None:
+    """0431 (21/10/2026) — `san_xuat_batch.cong_thuc_khoan_snapshot`: công thức khoán chụp vào lần
+    ghi như giá. Lần ghi cũ để NULL (dùng công thức hiện tại của công đoạn) — không backfill: chụp
+    công thức HÔM NAY vào lần ghi tháng trước là đoán. Raw SQL đích danh cột, idempotent."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    if "san_xuat_batch" not in set(insp.get_table_names()):
+        return
+    if "cong_thuc_khoan_snapshot" not in _existing_columns(insp, "san_xuat_batch"):
+        db.execute(text("ALTER TABLE san_xuat_batch ADD COLUMN cong_thuc_khoan_snapshot TEXT"))
+    db.commit()
+
+
+MIGRATIONS.append(("0431_chup_cong_thuc_khoan", _migrate_chup_cong_thuc_khoan))
+# 0432 (21/10/2026) — `khoan_dung_may.created_by` (mg 0430) lỡ tạo ON DELETE SET NULL, trái luật mg
+# 0327 "mọi FK tới users đều CASCADE". Chạy lại đúng hàm 0327: nó chỉ đổi FK chưa CASCADE, idempotent.
+MIGRATIONS.append(("0432_khoan_dung_may_fk_user_cascade", _migrate_user_fks_delete_cascade))
+
+
+def _migrate_bac_gia_khoan(db: Session) -> None:
+    """0433 (22/10/2026) — bậc giá khoán theo số màu (gộp 8 công đoạn in thành "Bài in").
+
+    - `cong_doan_khoan.bac_gia`: danh sách bậc (JSON); dòng `gia_theo_to` mang thêm khoá `bac`.
+    - `san_xuat_batch.bac_khoan_snapshot`: bậc chụp lúc ghi (JSON).
+    Raw SQL đích danh cột, idempotent."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = set(insp.get_table_names())
+    them = (
+        ("cong_doan_khoan", "bac_gia", "JSON"),
+        ("san_xuat_batch", "bac_khoan_snapshot", "JSON"),
+    )
+    co_san = {t: _existing_columns(insp, t) for t in {t for t, _, _ in them} if t in bang}
+    for t, cot, kieu in them:
+        if t in co_san and cot not in co_san[t]:
+            db.execute(text(f"ALTER TABLE {t} ADD COLUMN {cot} {kieu}"))
+    db.commit()
+
+
+MIGRATIONS.append(("0433_bac_gia_khoan", _migrate_bac_gia_khoan))
+
+
+def _migrate_cong_thuc_khoan_tuong_minh(db: Session) -> None:
+    """0434 (22/10/2026) — công thức khoán phải TƯỜNG MINH: ô trống nay ra 0 đồng (chủ chốt), không
+    còn ngầm `gia_co_dinh + sl_ghi × don_gia`. Chép đúng công thức ngầm đó vào mọi công đoạn khoán
+    và mọi ảnh chụp lần ghi đang để trống ('' — NULL là lần ghi cũ đọc công thức công đoạn) để tiền
+    giữ nguyên và người mở form thấy được. Raw SQL đích danh cột, idempotent."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = set(insp.get_table_names())
+    # Đọc cột TRƯỚC lệnh ghi đầu tiên — inspector sau UPDATE làm SQLite mất phần đã ghi.
+    co_chup = "san_xuat_batch" in bang and "cong_thuc_khoan_snapshot" in _existing_columns(insp, "san_xuat_batch")
+    ct = "gia_co_dinh + sl_ghi * don_gia_khoan"
+    if "cong_doan_khoan" in bang:
+        db.execute(text("UPDATE cong_doan_khoan SET cong_thuc_khoan = :ct "
+                        "WHERE cong_thuc_khoan IS NULL OR TRIM(cong_thuc_khoan) = ''"), {"ct": ct})
+    if co_chup:
+        db.execute(text("UPDATE san_xuat_batch SET cong_thuc_khoan_snapshot = :ct "
+                        "WHERE khoan_cong_doan_id IS NOT NULL AND cong_thuc_khoan_snapshot IS NOT NULL "
+                        "AND TRIM(cong_thuc_khoan_snapshot) = ''"), {"ct": ct})
+    db.commit()
+
+
+MIGRATIONS.append(("0434_cong_thuc_khoan_tuong_minh", _migrate_cong_thuc_khoan_tuong_minh))
+
+
+def _migrate_may_to(db: Session) -> None:
+    """0435 (22/10/2026) — bảng nối `may_to` (máy thuộc tổ, spec 2026-10-22-may-thuoc-to).
+
+    Chỉ TẠO bảng (thường `create_all` đã tạo trước): KHÔNG điền tổ cho máy, KHÔNG đụng
+    `cong_doan_may` hay lệnh/công việc — người dùng tự khai "Tổ đứng máy" ở danh mục Máy."""
+    from .models.may_thiet_bi import MayTo
+
+    MayTo.__table__.create(db.get_bind(), checkfirst=True)
+    db.commit()
+
+
+MIGRATIONS.append(("0435_may_to", _migrate_may_to))
+
+
+def _migrate_luong_an_cong_nhat(db: Session) -> None:
+    """0436 (22/10/2026) — `employee_salaries.an_cong_nhat`: người ở tổ sản xuất ăn công nhật (lương
+    theo công + tăng ca theo giờ, không hưởng tiền sản lượng). NULL = chưa chọn ⇒ theo trạng thái
+    (thử việc = công nhật, chính thức = lương khoán), đúng cách mọi mốc lương cũ đang tính.
+    Raw SQL đích danh cột, idempotent."""
+    insp = inspect(db.get_bind())
+    if ("employee_salaries" in insp.get_table_names()
+            and "an_cong_nhat" not in _existing_columns(insp, "employee_salaries")):
+        db.execute(text(
+            "ALTER TABLE employee_salaries ADD COLUMN an_cong_nhat BOOLEAN"))
+    db.commit()
+
+
+MIGRATIONS.append(("0436_luong_an_cong_nhat", _migrate_luong_an_cong_nhat))
+
+
+def _migrate_khoan_dung_may_yeu_cau(db: Session) -> None:
+    """0437 (23/10/2026) — `khoan_dung_may.yeu_cau_id`: ngày dừng máy báo cùng lúc gửi "Báo máy hỏng"
+    (hộp Báo dừng máy gộp Báo sự cố) nhớ yêu cầu đã gửi. Soft-ref, nullable. Raw SQL, idempotent."""
+    insp = inspect(db.get_bind())
+    if ("khoan_dung_may" in insp.get_table_names()
+            and "yeu_cau_id" not in _existing_columns(insp, "khoan_dung_may")):
+        db.execute(text("ALTER TABLE khoan_dung_may ADD COLUMN yeu_cau_id INTEGER"))
+    db.commit()
+
+
+MIGRATIONS.append(("0437_khoan_dung_may_yeu_cau", _migrate_khoan_dung_may_yeu_cau))
+
+
+def _migrate_khoan_cong_them(db: Session) -> None:
+    """0438 (23/10/2026) — `payroll_lines.khoan_cong_them`: tổng cột Cộng thêm kế toán gõ ở màn Khoán
+    theo tổ, cộng vào gross ngoài phép so 2 lương. Ba bảng sửa tay (`khoan_lan_ghi_tay`,
+    `khoan_dong_tay`, `khoan_cong_them`) là bảng mới — `create_all` tạo. Raw SQL, idempotent."""
+    insp = inspect(db.get_bind())
+    if ("payroll_lines" in insp.get_table_names()
+            and "khoan_cong_them" not in _existing_columns(insp, "payroll_lines")):
+        db.execute(text(
+            "ALTER TABLE payroll_lines ADD COLUMN khoan_cong_them NUMERIC(14, 2) NOT NULL DEFAULT 0"))
+    db.commit()
+
+
+MIGRATIONS.append(("0438_khoan_cong_them", _migrate_khoan_cong_them))
+
+
+def _migrate_bac_hoa_hong(db: Session) -> None:
+    """0439 (23/10/2026) — hoa hồng theo tiền thu, % theo BIỂU BẬC số ngày thu tiền (spec
+    2026-10-23-hoa-hong-theo-tien-thu-design.md). Thêm `employee_salaries.bac_hoa_hong`,
+    `orders.bac_hoa_hong`, `orders.hh_rieng_pct`, `orders.hh_rieng_ly_do`. Backfill: `commission_pct > 0`
+    cũ ⇒ biểu một bậc vô hạn cùng %. Hai cột `commission_pct` để lại DORMANT. Raw SQL, idempotent —
+    đọc cột/bảng TRƯỚC lệnh ghi đầu tiên (inspector sau UPDATE mất dữ liệu trên SQLite)."""
+    import json
+
+    insp = inspect(db.get_bind())
+    bang = set(insp.get_table_names())
+    cot_luong = _existing_columns(insp, "employee_salaries") if "employee_salaries" in bang else None
+    cot_don = _existing_columns(insp, "orders") if "orders" in bang else None
+    them: list[tuple[str, str]] = []
+    if cot_luong is not None and "bac_hoa_hong" not in cot_luong:
+        them.append(("employee_salaries", "ALTER TABLE employee_salaries ADD COLUMN bac_hoa_hong JSON"))
+    if cot_don is not None:
+        for ten, kieu in (("bac_hoa_hong", "JSON"), ("hh_rieng_pct", "NUMERIC(6, 4)"),
+                          ("hh_rieng_ly_do", "VARCHAR(255)")):
+            if ten not in cot_don:
+                them.append(("orders", f"ALTER TABLE orders ADD COLUMN {ten} {kieu}"))
+    for _bang, sql in them:
+        db.execute(text(sql))
+    for ten_bang in ("employee_salaries", "orders"):
+        if ten_bang not in bang:
+            continue
+        rows = db.execute(text(
+            f"SELECT id, commission_pct FROM {ten_bang} WHERE commission_pct > 0 AND bac_hoa_hong IS NULL"
+        )).all()
+        for rid, pct in rows:
+            db.execute(text(f"UPDATE {ten_bang} SET bac_hoa_hong = :b WHERE id = :id"),
+                       {"b": json.dumps([{"den_ngay": None, "pct": float(pct)}]), "id": int(rid)})
+    db.commit()
+
+
+MIGRATIONS.append(("0439_bac_hoa_hong", _migrate_bac_hoa_hong))
+
+
+def _migrate_quote_item_discount_percent(db: Session) -> None:
+    """0440 (23/10/2026) — `quote_items.discount_percent`: nhớ % chiết khấu người soạn gõ (trên giá bán
+    trước kê). Thiếu cột này thì lưu 3% xong thành số tiền cứng — gõ tay giá bán CK không theo giá gõ
+    như spec 2026-10-23-hoa-hong-theo-tien-thu. Không backfill: NULL = dòng cũ, suy % như trước."""
+    insp = inspect(db.get_bind())
+    if "quote_items" not in insp.get_table_names():
+        return
+    if "discount_percent" not in _existing_columns(insp, "quote_items"):
+        db.execute(text("ALTER TABLE quote_items ADD COLUMN discount_percent NUMERIC(7, 4)"))
+    db.commit()
+
+
+MIGRATIONS.append(("0440_quote_item_discount_percent", _migrate_quote_item_discount_percent))
+
+
+def _migrate_bac_hoa_hong_json_null(db: Session) -> None:
+    """0441 (24/10/2026) — biểu hoa hồng rỗng từng lưu JSON 'null' thay vì SQL NULL (cột `JSON` mặc định
+    của SQLAlchemy). Model đã đổi sang `JSON(none_as_null=True)`; dọn số cũ để `IS NULL` đúng nghĩa
+    "không hưởng"."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = [t for t in ("employee_salaries", "orders")
+            if t in insp.get_table_names() and "bac_hoa_hong" in _existing_columns(insp, t)]
+    la_pg = (bind.dialect.name or "").startswith("postgres")
+    for t in bang:
+        dk = "bac_hoa_hong::text = 'null'" if la_pg else "bac_hoa_hong = 'null'"
+        db.execute(text(f"UPDATE {t} SET bac_hoa_hong = NULL WHERE {dk}"))
+    db.commit()
+
+
+MIGRATIONS.append(("0441_bac_hoa_hong_json_null", _migrate_bac_hoa_hong_json_null))
+
+
+def _migrate_payroll_line_co_hoa_hong(db: Session) -> None:
+    """0442 (24/10/2026) — `payroll_lines.co_hoa_hong`: người có lần thu nhưng tổng hoa hồng âm (cột kẹp
+    0) vẫn phải bấm mở được ngăn soi. Dòng cũ để false — bấm Tính lại kỳ là cờ đúng lại."""
+    insp = inspect(db.get_bind())
+    if "payroll_lines" not in insp.get_table_names():
+        return
+    if "co_hoa_hong" not in _existing_columns(insp, "payroll_lines"):
+        db.execute(text("ALTER TABLE payroll_lines ADD COLUMN co_hoa_hong BOOLEAN NOT NULL DEFAULT false"))
+    db.commit()
+
+
+MIGRATIONS.append(("0442_payroll_line_co_hoa_hong", _migrate_payroll_line_co_hoa_hong))
+
+
+def _migrate_phat_sinh_cach_tinh_gia(db: Session) -> None:
+    """0443 (24/10/2026) — "Cách tính giá" của việc phát sinh: `cong_doan_khoan_phat_sinh.cong_thuc`
+    + ảnh chụp `san_xuat_batch_phat_sinh.cong_thuc_snapshot`. Dòng cũ để NULL (= dùng đơn giá / đọc
+    công thức hiện tại của danh mục)."""
+    insp = inspect(db.get_bind())
+    for bang, cot in (("cong_doan_khoan_phat_sinh", "cong_thuc"),
+                      ("san_xuat_batch_phat_sinh", "cong_thuc_snapshot")):
+        if bang in insp.get_table_names() and cot not in _existing_columns(insp, bang):
+            db.execute(text(f"ALTER TABLE {bang} ADD COLUMN {cot} TEXT"))
+    db.commit()
+
+
+MIGRATIONS.append(("0443_phat_sinh_cach_tinh_gia", _migrate_phat_sinh_cach_tinh_gia))
+
+
+def _migrate_cong_doan_he_thong(db: Session) -> None:
+    """0443 (24/10/2026, spec 2026-10-24-chuan-bi-giay §3) — bảy công đoạn HỆ THỐNG: Cắt giấy cuộn,
+    Tề giấy in, Tề sóng + bốn mã bồi. Cùng khuôn `KHO-TP` (mg 0398): không phải seed — DB nào cũng cần
+    đủ bảy dòng này và chúng không xoá được nên không có chuyện "xoá rồi mọc lại".
+      · Thiếu mã ⇒ tạo dòng với tên/nhóm/đơn vị chuẩn, tính theo tờ (`per_sheet`) để qua validate.
+      · Đã có ⇒ ép lại tên/nhóm/đơn vị vào–ra + bật lại; tổ, máy, năng suất, khoán giữ nguyên.
+    Đọc inspector TRƯỚC lệnh ghi đầu; raw SQL đích danh cột; idempotent."""
+    from .models.cong_doan import CD_HE_THONG
+
+    insp = inspect(db.get_bind())
+    if "cong_doan" not in set(insp.get_table_names()):
+        return
+    now = datetime.now(timezone.utc)
+    for ma, d in CD_HE_THONG.items():
+        tham = {"m": ma, "t": d["ten"], "n": d["nhom"], "v": d["don_vi_vao"], "r": d["don_vi_ra"],
+                "a": True, "now": now}
+        if db.execute(text("SELECT 1 FROM cong_doan WHERE ma = :m"), {"m": ma}).first() is None:
+            db.execute(text(
+                "INSERT INTO cong_doan (ma, ten, nhom, don_vi_vao, don_vi_ra, active, pricing_basis, "
+                "created_at, updated_at) VALUES (:m, :t, :n, :v, :r, :a, 'per_sheet', :now, :now)"),
+                tham)
+        else:
+            db.execute(text(
+                "UPDATE cong_doan SET ten = :t, nhom = :n, don_vi_vao = :v, don_vi_ra = :r, "
+                "active = :a, pricing_basis = COALESCE(pricing_basis, 'per_sheet') WHERE ma = :m"), tham)
+    db.commit()
+
+
+MIGRATIONS.append(("0443_cong_doan_he_thong", _migrate_cong_doan_he_thong))
+
+
+def _migrate_ptg_song_id_giay_len_san_pham(db: Session) -> None:
+    """0445 (24/10/2026, spec 2026-10-24-chuan-bi-giay §4) — Giấy và Sóng chọn ở SẢN PHẨM phiếu tính giá.
+      · Thêm `phieu_thanh_phan.song_id`.
+      · Dòng giấy của bước (`phieu_buoc_vat_tu.hang_loai='giay'`) lên sản phẩm theo LOẠI của mã: mã loại
+        `giay` đầu tiên (thứ tự bước rồi dòng) ⇒ `giay_id`, mã `song` đầu tiên ⇒ `song_id`, rồi xoá dòng
+        bước. Luật trần 1 Giấy + 1 Sóng (mg 0426) bảo đảm không mất mã nào. Mã đã xoá khỏi danh mục coi
+        là loại giấy (như `ptg_giay_buoc.loai_cua`).
+      · Sản phẩm không dòng giấy nào mà `giay_id` trỏ mã sóng (giấy chính cũ khi chỉ có sóng) ⇒ chuyển
+        sang `song_id`.
+    Đọc inspector TRƯỚC lệnh ghi đầu; raw SQL đích danh cột; idempotent."""
+    insp = inspect(db.get_bind())
+    bang = set(insp.get_table_names())
+    if "phieu_thanh_phan" not in bang:
+        return
+    co_song = "song_id" in {c["name"] for c in insp.get_columns("phieu_thanh_phan")}
+    co_buoc = {"phieu_buoc_vat_tu", "phieu_thanh_pham"} <= bang and "hang_loai" in {
+        c["name"] for c in insp.get_columns("phieu_buoc_vat_tu")}
+    co_loai = "giay_nguyen" in bang and "loai" in {c["name"] for c in insp.get_columns("giay_nguyen")}
+    if not co_song:
+        db.execute(text("ALTER TABLE phieu_thanh_phan ADD COLUMN song_id INTEGER"))
+    loai = (dict(db.execute(text("SELECT id, loai FROM giay_nguyen")).all()) if co_loai else {})
+
+    def _la_song(gid) -> bool:
+        return loai.get(gid) == "song"
+
+    if co_buoc:
+        dong = db.execute(text(
+            "SELECT tp.thanh_phan_id, v.id, v.vat_tu_id FROM phieu_buoc_vat_tu v "
+            "JOIN phieu_thanh_pham tp ON tp.id = v.thanh_pham_id WHERE v.hang_loai = 'giay' "
+            "ORDER BY tp.thanh_phan_id, tp.thu_tu, tp.id, v.thu_tu, v.id")).all()
+        theo_tp: dict[int, list[int]] = {}
+        for tp_id, _vid, gid in dong:
+            theo_tp.setdefault(tp_id, []).append(gid)
+        for tp_id, gids in theo_tp.items():
+            giay = next((g for g in gids if not _la_song(g)), None)
+            song = next((g for g in gids if _la_song(g)), None)
+            db.execute(text("UPDATE phieu_thanh_phan SET giay_id = :g, song_id = :s WHERE id = :i"),
+                       {"g": giay, "s": song, "i": tp_id})
+        if dong:
+            db.execute(text("DELETE FROM phieu_buoc_vat_tu WHERE hang_loai = 'giay'"))
+    for tp_id, gid in db.execute(text(
+            "SELECT id, giay_id FROM phieu_thanh_phan WHERE giay_id IS NOT NULL AND song_id IS NULL")).all():
+        if _la_song(gid):
+            db.execute(text("UPDATE phieu_thanh_phan SET giay_id = NULL, song_id = :s WHERE id = :i"),
+                       {"s": gid, "i": tp_id})
+    db.commit()
+
+
+MIGRATIONS.append(("0445_ptg_song_id_giay_len_san_pham", _migrate_ptg_song_id_giay_len_san_pham))
+
+
+def _migrate_lsx_nguon_giay(db: Session) -> None:
+    """0446 (24/10/2026, spec 2026-10-24-chuan-bi-giay §7) — `lsx.nguon_giay`: nguồn giấy máy chọn lúc
+    lập lệnh (to_in | to_nguyen | cuon | mua). Lệnh cũ để NULL, không dựng lại khâu. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "lsx" not in set(insp.get_table_names()):
+        return
+    if "nguon_giay" not in {c["name"] for c in insp.get_columns("lsx")}:
+        db.execute(text("ALTER TABLE lsx ADD COLUMN nguon_giay VARCHAR(12)"))
+    db.commit()
+
+
+MIGRATIONS.append(("0446_lsx_nguon_giay", _migrate_lsx_nguon_giay))
+
+
+def _migrate_bai_ghep_nguon_giay(db: Session) -> None:
+    """0447 (24/10/2026, spec 2026-10-24-chuan-bi-giay §8) — `bai_ghep.nguon_giay`: nguồn giấy của bài
+    (to_in | to_nguyen | cuon | mua). Bài cũ để NULL, không dựng lại khâu. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "bai_ghep" not in set(insp.get_table_names()):
+        return
+    if "nguon_giay" not in {c["name"] for c in insp.get_columns("bai_ghep")}:
+        db.execute(text("ALTER TABLE bai_ghep ADD COLUMN nguon_giay VARCHAR(12)"))
+    db.commit()
+
+
+MIGRATIONS.append(("0447_bai_ghep_nguon_giay", _migrate_bai_ghep_nguon_giay))
+
+
+def _migrate_khuon_thoi_la_tuy_chon(db: Session) -> None:
+    """0449 (26/10/2026) — "Trùng khuôn" / "Khuôn mới" thành CHIP máy dò từ dao của bước lệnh
+    (`bien_cong_thuc._RIENG_KHOAN`), chủ: không khai tuỳ chọn rồi bắt thợ tick. Gỡ hai tuỳ chọn mã
+    `trung_khuon` / `khuon_moi` khỏi `cong_doan_khoan.tuy_chon` — để nguyên thì form Ghi sản lượng
+    còn bày ô tick và lưu lại cấu hình bị chặn vì mã trùng chip. Công thức không đổi chữ (chip cùng
+    mã). Ảnh chụp tuỳ chọn ở lần ghi cũ để nguyên: chip máy đè lên lúc tính. Raw SQL, idempotent."""
+    from sqlalchemy import JSON, bindparam
+
+    if "cong_doan_khoan" not in set(inspect(db.get_bind()).get_table_names()):
+        return
+    bo = {"trung_khuon", "khuon_moi"}
+    ghi = text("UPDATE cong_doan_khoan SET tuy_chon = :t WHERE id = :i").bindparams(bindparam("t", type_=JSON))
+    for kid, tc in db.execute(text("SELECT id, tuy_chon FROM cong_doan_khoan WHERE tuy_chon IS NOT NULL")).all():
+        ds = json.loads(tc) if isinstance(tc, str) else tc
+        if not isinstance(ds, list):
+            continue
+        con = [t for t in ds if not (isinstance(t, dict) and t.get("ma") in bo)]
+        if len(con) != len(ds):
+            db.execute(ghi, {"t": con or None, "i": kid})
+    db.commit()
+
+
+MIGRATIONS.append(("0449_khuon_thoi_la_tuy_chon", _migrate_khuon_thoi_la_tuy_chon))
+
+
+def _migrate_xem_gia_giay_cong_doan(db: Session) -> None:
+    """0450 (26/10/2026, L-SX-39) — ô "Xem giá" mới ở danh mục Giấy và Công đoạn: máy chủ che đơn
+    giá giấy và tiền khoán công đoạn với người thiếu ô này. Vai đang SỬA được hai danh mục (`can_update`)
+    được bật sẵn ⇒ người đang khai giá không mất số đang thấy. Vai đọc được Giấy mà đang thấy giá vốn
+    kho (`kho.can_view_cost`, vd Kế toán kho) cũng được bật — cùng loại tiền. Vai chỉ Xem còn lại thì
+    thôi thấy giá. Raw SQL đích danh cột. Chạy lại vô hại."""
+    insp = inspect(db.get_bind())
+    if "role_permissions" not in set(insp.get_table_names()):
+        return
+    if "can_view_cost" not in set(_existing_columns(insp, "role_permissions")):
+        return
+    db.execute(text(
+        "UPDATE role_permissions SET can_view_cost = true "
+        "WHERE can_update = true AND can_view_cost = false "
+        "AND module_key IN ('dm_giay', 'dm_cong_doan')"
+    ))
+    db.execute(text(
+        "UPDATE role_permissions SET can_view_cost = true "
+        "WHERE can_read = true AND can_view_cost = false AND module_key = 'dm_giay' "
+        "AND role_id IN (SELECT x.role_id FROM role_permissions x "
+        "                WHERE x.module_key = 'kho' AND x.can_view_cost = true)"
+    ))
+    db.commit()
+
+
+MIGRATIONS.append(("0450_xem_gia_giay_cong_doan", _migrate_xem_gia_giay_cong_doan))
+
+
+def _migrate_nhap_tay_kho(db: Session) -> None:
+    """0451 (28/10/2026) — `stock_requests.nhap_tay`: yêu cầu + phiếu tự sinh khi Thêm / Import hàng ngay
+    trên màn Tồn kho (spec 2026-10-28-kho-them-xoa-import-export). Dòng cũ để false."""
+    insp = inspect(db.get_bind())
+    if "stock_requests" not in insp.get_table_names():
+        return
+    if "nhap_tay" not in _existing_columns(insp, "stock_requests"):
+        db.execute(text("ALTER TABLE stock_requests ADD COLUMN nhap_tay BOOLEAN NOT NULL DEFAULT false"))
+    db.commit()
+
+
+MIGRATIONS.append(("0451_nhap_tay_kho", _migrate_nhap_tay_kho))
+
+
+def _migrate_gia_lo_so_le(db: Session) -> None:
+    """0452 (28/10/2026) — `stock_lots.don_gia_nhap`: BIGINT → NUMERIC(18,6). Giá lô theo đơn vị gốc
+    làm tròn đồng thì nhập 100 kg × 21.000 quy ra 774 tờ thành 2.713 đ/tờ, tồn 2.099.862 lệch tiền nhập
+    2.100.000. Nới kiểu là mở rộng, giá cũ giữ nguyên. SQLite không ép kiểu ⇒ chỉ ALTER trên Postgres."""
+    bind = db.get_bind()
+    if (bind.dialect.name or "") != "postgresql":
+        return
+    if "stock_lots" not in inspect(bind).get_table_names():
+        return
+    db.execute(text("ALTER TABLE stock_lots ALTER COLUMN don_gia_nhap TYPE NUMERIC(18,6)"))
+    db.commit()
+
+
+MIGRATIONS.append(("0452_gia_lo_so_le", _migrate_gia_lo_so_le))

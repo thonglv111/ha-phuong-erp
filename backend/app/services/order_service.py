@@ -53,6 +53,7 @@ from ..schemas.order import (
 )
 from ..storage import get_storage, key_from_url, make_key, url_from_key
 from .accounting_service import AccountingService, AccountingValidationError
+from .coc import co_coc, coc_phai_thu
 
 
 class OrderError(Exception):
@@ -131,32 +132,47 @@ def _unlink_attachment(url: str) -> None:
         get_storage().delete(key)
 
 
-def _pct_hoa_hong_cua_sale(db, sale_user_id, *, on: date | None = None) -> float:
-    """% hoa hồng ĐANG hiệu lực của người sales tại ngày `on` (mặc định hôm nay), để chụp vào đơn.
+def _bac_hoa_hong_cua_sale(db, sale_user_id, *, on: date | None = None) -> list[dict] | None:
+    """BIỂU BẬC hoa hồng ĐANG hiệu lực của người phụ trách đơn tại ngày `on` (mặc định hôm nay), để
+    chụp vào đơn (thay % phẳng từ 23/10/2026 — xem `services/bac_hoa_hong.py`).
 
     Đọc `employee_salaries` (bảng versioned) qua `employees.user_id` — đơn ghi USER, mức lương thì
-    treo ở EMPLOYEE. Không tìm được người / chưa khai mức nào ⇒ 0, tức đơn không có hoa hồng.
+    treo ở EMPLOYEE. Không tìm được người / chưa khai biểu ⇒ None, tức đơn không có hoa hồng.
 
-    ⚠️ PHẢI chặn `effective_from <= on`. Nhân sự khai trước "từ 01/12 lên 20%" là chuyện thường;
-    không chặn thì đơn chốt HÔM NAY chụp luôn mức của tháng sau, tức trả theo lời hứa CHƯA tới
-    hạn. Engine lương tra mức đúng kiểu này (`latest_salaries_map(on)`) — giữ CÙNG một nếp.
-
-    Hoà ngày thì bản lưu SAU thắng (`id` lớn hơn), y như chỗ tra mức lương.
+    ⚠️ PHẢI chặn `effective_from <= on`: nhân sự khai trước "từ 01/12 đổi biểu" là chuyện thường;
+    không chặn thì đơn chốt HÔM NAY chụp luôn biểu của tháng sau. Engine lương tra mức đúng kiểu này
+    (`latest_salaries_map(on)`). Hoà ngày thì bản lưu SAU thắng (`id` lớn hơn).
     """
     if not sale_user_id:
-        return 0.0
+        return None
     from ..models.employee import Employee
     from ..models.payroll import EmployeeSalary
 
     emp = db.query(Employee).filter(Employee.user_id == int(sale_user_id)).first()
     if emp is None:
-        return 0.0
+        return None
     ms = (db.query(EmployeeSalary)
             .filter(EmployeeSalary.employee_id == emp.id,
                     EmployeeSalary.effective_from <= (on or date.today()))
             .order_by(EmployeeSalary.effective_from.desc(), EmployeeSalary.id.desc())
             .first())
-    return float(getattr(ms, "commission_pct", 0) or 0)
+    return getattr(ms, "bac_hoa_hong", None) or None
+
+
+def _chup_hoa_hong(order, db) -> None:
+    """Chụp biểu hoa hồng của người phụ trách vào đơn lúc CHỐT. Đơn đã có biểu thì giữ nguyên —
+    `confirm` chạy lại cũng không đổi số đã chụp."""
+    if order.bac_hoa_hong is None:
+        order.bac_hoa_hong = _bac_hoa_hong_cua_sale(db, order.sale_user_id)
+
+
+#: Trường sửa được ở đơn nháp → nhãn ghi nhật ký (#52: nhật ký nói đúng trường đã đổi).
+_NHAN_SUA_DON = {
+    "customer_po_no": "PO khách", "delivery_committed_date": "ngày hẹn giao",
+    "deposit_pct": "% cọc", "deposit_amount": "tiền cọc", "delivery_address": "địa chỉ giao", "delivery_contact_name": "người nhận",
+    "delivery_contact_phone": "điện thoại người nhận", "delivery_note": "ghi chú giao hàng",
+    "production_note": "lưu ý sản xuất", "is_rush": "đơn gấp",
+}
 
 
 class OrderService:
@@ -219,8 +235,7 @@ class OrderService:
         # V5: cọc đọc từ phiếu thu THẬT (Kế toán) — Σ PaymentReceipt(order, source=đơn, received).
         if received is None:
             received = self.accounting_repo.received_deposit_sum(order.id)
-        pct = order.deposit_pct
-        required = int(round(float(pct) * total_with_vat / 100)) if pct else 0
+        required = coc_phai_thu(order.deposit_pct, order.deposit_amount, total_with_vat)
         # biên: chỉ khi có giá vốn (cost_basis=quote) + có total
         margin = None
         if order.cost_basis == COST_BASIS_QUOTE and order_cost is not None and total:
@@ -277,7 +292,8 @@ class OrderService:
     def _row(self, order: Order, customer_name: str | None, sale_name: str | None,
              quotation_code: str | None = None, *, agg: dict | None = None,
              received: int | None = None,
-             line_sum: tuple[str, int] | None = None, refunded: int = 0) -> OrderRow:
+             line_sum: tuple[str, int] | None = None, refunded: int = 0,
+             tien_khach: tuple[int, int] = (0, 0)) -> OrderRow:
         m = self._money(order, agg=agg, received=received)
         return OrderRow(
             id=order.id,
@@ -293,10 +309,13 @@ class OrderService:
             total=m["total"],
             total_with_vat=m["total_with_vat"],
             deposit_pct=order.deposit_pct,
+            deposit_amount=order.deposit_amount,
             deposit_required=m["deposit_required"],
             deposit_received=m["deposit_received"],
             deposit_ok=m["deposit_ok"],
             deposit_refunded=refunded,
+            tien_khach_da_nhan=tien_khach[0],
+            tien_khach_con_giu=tien_khach[1],
             delivery_committed_date=order.delivery_committed_date,
             is_rush=order.is_rush,
             sale_user_id=order.sale_user_id,
@@ -319,11 +338,15 @@ class OrderService:
         names = self._user_names([order.sale_user_id, order.ordered_by])
         m = self._money(order)
         # V5: danh sách phiếu thu cọc (PaymentReceipt nguồn đơn) — thay bản ghi OrderDeposit cũ.
+        # Phiếu gộp nhiều đơn: chỉ phần cọc của ĐƠN NÀY (dòng phân bổ), không phải cả phiếu.
         deposits = [
             OrderDepositReceiptOut(
-                id=r.id, code=r.code, doc_no=r.doc_no, amount=int(r.amount),
+                id=r.id, code=r.code, doc_no=r.doc_no,
+                amount=sum(int(l.amount_vnd) for l in r.lines
+                           if l.order_id == order.id and l.sales_invoice_id is None),
                 receipt_method=r.receipt_method, status=r.status,
                 receipt_date=r.receipt_date, created_at=r.created_at,
+                gop=len(r.lines) > 1, tong_phieu=int(r.amount_vnd),
             )
             for r in self.accounting_repo.list_order_receipts(order.id)
         ]
@@ -338,6 +361,8 @@ class OrderService:
         can_confirm, blockers = self._confirm_gate(order)
         da_tra_lai = (self.accounting_repo.coc_da_tra_lai(order.id)
                       if order.status == STATUS_CANCELLED else 0)
+        tien_khach = self._tien_khach_don_huy([order.id] if order.status == STATUS_CANCELLED else [],
+                                              {order.id: m["deposit_received"]}).get(order.id, (0, 0))
         q_code = None
         quote_expired = False
         if order.quotation_id:
@@ -357,7 +382,8 @@ class OrderService:
             # chạy hai lần mỗi lần mở ngăn đơn (13/10/2026).
             **self._row(order, cust_name, names.get(order.sale_user_id), q_code,
                         agg={k: m[k] for k in ("total", "total_with_vat", "order_cost")},
-                        received=m["deposit_received"], refunded=da_tra_lai).model_dump(),
+                        received=m["deposit_received"], refunded=da_tra_lai,
+                        tien_khach=tien_khach).model_dump(),
             quotation_version=order.quotation_version,
             quotation_effective_from=order.quotation_effective_from,
             parent_order_id=order.parent_order_id,
@@ -390,36 +416,55 @@ class OrderService:
             return loc
         from dataclasses import replace
 
-        from .don_hang_san_xuat import CHO_TRA_COC, tom_tat_nhieu_don
+        from . import don_hang_san_xuat as dhsx
 
-        if loc.dang_cho == CHO_TRA_COC:
-            huy = self.repo.don_huy_khop(scope=scope, actor=actor, q=q, order_kind=order_kind,
-                                         nguoi=nguoi, loc=loc)
-            return replace(loc, chi_id=self._con_giu_coc(huy))
-
-        ung_vien = self.repo.don_da_chot_khop(scope=scope, actor=actor, q=q, order_kind=order_kind,
-                                              nguoi=nguoi, loc=loc)
-        tom = tom_tat_nhieu_don(self.db, ung_vien)
-        return replace(loc, chi_id=sorted(i for i, t in tom.items() if loc.dang_cho in t["dang_cho"]))
+        loc_kw = dict(scope=scope, actor=actor, q=q, order_kind=order_kind, nguoi=nguoi, loc=loc)
+        if loc.dang_cho == dhsx.CHO_TRA_COC:
+            return replace(loc, chi_id=self._con_giu_coc(self.repo.don_huy_khop(**loc_kw)))
+        # Đơn chưa phát hành chỉ mang "chờ cọc", đơn hoàn tất chỉ mang "xong" — SQL tự biết, không
+        # dựng tóm tắt sản xuất cho chúng (xem `don_da_chot_khop(chi_dang_do=…)`).
+        if loc.dang_cho == dhsx.CHO_COC:
+            return replace(loc, chi_id=sorted(self.repo.id_da_chot_khop(nhom="coc", **loc_kw)))
+        tom = dhsx.tom_tat_nhieu_don(self.db, self.repo.don_da_chot_khop(chi_dang_do=True, **loc_kw))
+        ids = {i for i, t in tom.items() if loc.dang_cho in t["dang_cho"]}
+        if loc.dang_cho == dhsx.CHO_XONG:
+            ids.update(self.repo.id_da_chot_khop(nhom="xong", **loc_kw))
+        return replace(loc, chi_id=sorted(ids))
 
     def dem_dang_cho(self, *, actor, scope: str) -> dict[str, int]:
         """Số đơn theo từng giá trị "Đang chờ" trong tầm nhìn — số đếm của menu lọc."""
-        from .don_hang_san_xuat import CHO_TAT_CA, CHO_TRA_COC, tom_tat_nhieu_don
+        from . import don_hang_san_xuat as dhsx
 
-        tom = tom_tat_nhieu_don(self.db, self.repo.don_da_chot_khop(scope=scope, actor=actor))
-        dem = {c: sum(1 for t in tom.values() if c in t["dang_cho"]) for c in CHO_TAT_CA}
-        dem[CHO_TRA_COC] = len(self._con_giu_coc(self.repo.don_huy_khop(scope=scope, actor=actor)))
+        tom = dhsx.tom_tat_nhieu_don(
+            self.db, self.repo.don_da_chot_khop(scope=scope, actor=actor, chi_dang_do=True))
+        dem = {c: sum(1 for t in tom.values() if c in t["dang_cho"]) for c in dhsx.CHO_TAT_CA}
+        # Hai nhóm SQL tự biết — xem `_ap_dang_cho`.
+        for nhom in (dhsx.CHO_COC, dhsx.CHO_XONG):
+            dem[nhom] += len(self.repo.id_da_chot_khop(nhom=nhom, scope=scope, actor=actor))
+        dem[dhsx.CHO_TRA_COC] = len(self._con_giu_coc(self.repo.don_huy_khop(scope=scope, actor=actor)))
         return dem
 
+    def _tien_khach_don_huy(self, huy_ids: list[int], coc: dict[int, int]) -> dict[int, tuple[int, int]]:
+        """`{order_id: (tiền khách đã đưa, còn giữ)}` cho các đơn ĐÃ HUỶ — `coc` = cọc đã thu đã nạp sẵn."""
+        if not huy_ids:
+            return {}
+        from .ban_hang_cho_thu_chi import tien_cho_tra_lai
+
+        thu_hd = self.accounting_repo.thu_hoa_don_huy_theo_don(huy_ids)
+        con = {r["order_id"]: r["con_lai"] for r in tien_cho_tra_lai(self.accounting_repo, huy_ids)}
+        return {i: (coc.get(i, 0) + thu_hd.get(i, 0), con.get(i, 0)) for i in huy_ids}
+
     def _con_giu_coc(self, order_ids: list[int]) -> list[int]:
-        """Trong các đơn (đã huỷ) cho vào, đơn nào còn giữ cọc của khách: đã thu − đã trả lại > 0.
-        Hai câu gộp cho cả tập. Không có ca "chuyển cọc sang đơn khác" (chủ chốt 13/10/2026) nên
-        tiền còn giữ chỉ có một lối ra là phiếu chi trả lại."""
+        """Trong các đơn (đã huỷ) cho vào, đơn nào còn giữ tiền khách: cọc + tiền hoá đơn đã huỷ −
+        đã trả lại > 0 — cùng phép tính hàng "Chờ trả lại khách" của Phiếu chi (17/10/2026). Không
+        có ca "chuyển cọc sang đơn khác" (chủ chốt 13/10/2026) nên tiền còn giữ chỉ có một lối ra là
+        phiếu chi trả lại."""
         if not order_ids:
             return []
-        thu = self.accounting_repo.received_deposit_sums(order_ids)
-        tra = self.accounting_repo.coc_da_tra_lai_nhieu(order_ids)
-        return sorted(i for i in order_ids if thu.get(i, 0) - tra.get(i, 0) > 0)
+        from .ban_hang_cho_thu_chi import tien_cho_tra_lai
+
+        return sorted(r["order_id"] for r in tien_cho_tra_lai(self.accounting_repo, order_ids)
+                      if r["don_huy"])
 
     def list(
         self, *, actor, scope: str, q: str | None, status: str | None,
@@ -444,17 +489,19 @@ class OrderService:
         # Đơn huỷ: đã trả lại cọc bao nhiêu (một câu cho cả trang); còn giữ thì đơn "chờ trả lại cọc".
         from .don_hang_san_xuat import CHO_TRA_COC
 
-        tra = self.accounting_repo.coc_da_tra_lai_nhieu(
-            [o.id for o in rows if o.status == STATUS_CANCELLED])
+        huy = [o.id for o in rows if o.status == STATUS_CANCELLED]
+        tra = self.accounting_repo.coc_da_tra_lai_nhieu(huy)
+        tien_khach = self._tien_khach_don_huy(huy, received)
         items = []
         for o in rows:
             dang_cho = sx.get(o.id, {}).get("dang_cho", [])
-            if o.status == STATUS_CANCELLED and received.get(o.id, 0) - tra.get(o.id, 0) > 0:
+            if tien_khach.get(o.id, (0, 0))[1] > 0:
                 dang_cho = [CHO_TRA_COC]
             items.append(self._row(o, names.get(o.id), sale_names.get(o.sale_user_id),
                                    q_codes.get(o.quotation_id),
                                    agg=sums.get(o.id, {}), received=received.get(o.id, 0),
-                                   line_sum=line_sums.get(o.id), refunded=tra.get(o.id, 0)).model_copy(update={
+                                   line_sum=line_sums.get(o.id), refunded=tra.get(o.id, 0),
+                                   tien_khach=tien_khach.get(o.id, (0, 0))).model_copy(update={
                 "san_xuat_mon": [MonSanXuatOut(**m) for m in sx.get(o.id, {}).get("mon", [])],
                 "dang_cho": dang_cho,
             }))
@@ -480,8 +527,7 @@ class OrderService:
         awaiting = shortfall = ordered_value = 0
         for oid, r in rows.items():
             twv = r["total_with_vat"]
-            pct = r["deposit_pct"]
-            required = int(round(float(pct) * twv / 100)) if pct else 0
+            required = coc_phai_thu(r["deposit_pct"], r["deposit_amount"], twv)
             if r["status"] == STATUS_ORDERED:
                 ordered_value += twv
             elif r["status"] == STATUS_DRAFT and required > 0 and received.get(oid, 0) < required:
@@ -557,7 +603,7 @@ class OrderService:
         if payload.deposit_pct is not None and not 0 <= payload.deposit_pct <= 100:
             raise OrderValidationError("% cọc phải trong khoảng 0–100")
 
-        order = self._create_from_quotation(actor=actor, payload=payload)
+        order = self._create_from_quotation(actor=actor, scope=scope, payload=payload)
 
         self.audit.create(
             actor_user_id=actor.id,
@@ -567,12 +613,16 @@ class OrderService:
         )
         return self._detail(order)
 
-    def _create_from_quotation(self, *, actor, payload) -> Order:
+    def _create_from_quotation(self, *, actor, scope: str, payload) -> Order:
         if not payload.quotation_id:
             raise OrderValidationError("Thiếu báo giá nguồn")
         quote: Quote | None = self.quotations.get_by_id(payload.quotation_id)
         if quote is None:
             raise OrderValidationError("Không tìm thấy báo giá")
+        # Báo giá nguồn phải trong phạm vi người bấm — cùng cổng đọc báo giá (chủ khách + nhóm dùng
+        # chung + cây phòng). Ngoài phạm vi = 404 như các đường đọc, không lộ tên khách / giá trị.
+        if not self.quotations.can_access(quote=quote, scope=scope, actor=actor):
+            raise OrderNotFound("Không tìm thấy báo giá")
         if quote.status != STATUS_ACCEPTED:
             raise OrderValidationError("Báo giá chưa được khách đồng ý (accepted)")
         if self.repo.active_order_for_quotation(quote.id) is not None:
@@ -589,9 +639,8 @@ class OrderService:
 
         lines = []
         for it in sorted(source_items, key=lambda x: x.line_no):
-            # line_total = NET trước VAT (SAU chiết khấu) = final_amount − vat_amount — khớp đúng số
-            # trên báo giá đã ghim. KHÔNG dùng qty×unit_price: `unit_price` của báo giá là giá GỘP
-            # (trước CK, = selling_price/qty) → nhân trực tiếp sẽ thổi phồng đúng bằng discount.
+            # line_total = giá bán trước VAT = final_amount − vat_amount, ĐÃ GỒM tiền chiết khấu (khoản
+            # hoàn lại khách, chép riêng sang `chiet_khau`) — khớp đúng số trên báo giá đã ghim.
             net_line = int(round(float(it.final_amount) - float(it.vat_amount)))
             unit = int(round(net_line / it.quantity)) if it.quantity else net_line
             lines.append(dict(
@@ -601,6 +650,9 @@ class OrderService:
                 dvt_nhom=getattr(it, "dvt_nhom", None),   # ĐVT cụm khi in gộp (khớp báo giá)
                 unit_price_snapshot=unit,
                 line_total=net_line,
+                chiet_khau=int(round(float(it.discount_amount or 0))),
+                # Kê giá (20/10/2026) nằm trong line_total (giá bán sau kê) — chép riêng để chia vào hoá đơn.
+                ke_gia=int(round(float(it.ke_gia or 0))),
                 vat_pct_estimate=_i(it.vat_percent),
                 cost_snapshot=(_i(it.total_cost_snapshot) if it.total_cost_snapshot else None),
                 phieu_thanh_phan_id=it.phieu_thanh_phan_id,   # pin truy vết ấn phẩm (soft) từ dòng báo giá
@@ -647,25 +699,44 @@ class OrderService:
         if order.status != STATUS_DRAFT:
             raise OrderConflict("Đơn đã chốt/hủy — không sửa được")
 
+        # KHÔNG gửi = giữ nguyên; GỬI `null` = xoá (#52, 18/10/2026). Trước đó mọi `None` bị bỏ qua nên
+        # xoá trắng PO / ngày hẹn / % cọc rồi Lưu thì giá trị cũ ở lại, mà nhật ký vẫn ghi đã cập nhật.
+        gui = payload.model_fields_set
         fields: dict = {}
-        for f in (
-            "customer_po_no", "delivery_committed_date", "delivery_address",
-            "delivery_contact_name", "delivery_contact_phone", "delivery_note",
-            "production_note", "is_rush",
-        ):
+        for f in _NHAN_SUA_DON:
+            if f not in gui:
+                continue
             val = getattr(payload, f)
-            if val is not None:
-                fields[f] = val
-        if payload.deposit_pct is not None:
-            if not 0 <= payload.deposit_pct <= 100:
+            if f == "is_rush" and val is None:
+                continue                      # cờ gấp không có trạng thái "trống"
+            if f == "deposit_pct" and val is not None and not 0 <= val <= 100:
                 raise OrderValidationError("% cọc phải trong khoảng 0–100")
-            fields["deposit_pct"] = payload.deposit_pct
+            if f == "deposit_amount" and val == 0:
+                val = None
+            cu = getattr(order, f)
+            if (float(cu) if f == "deposit_pct" and cu is not None else cu) != val:
+                fields[f] = val
+        # Cọc giữ MỘT cách (20/10/2026): lưu số tiền là xoá %, lưu % là xoá số tiền.
+        if fields.get("deposit_amount") is not None:
+            fields["deposit_pct"] = None
+            tong = self.repo.total_with_vat(order.id)
+            if fields["deposit_amount"] > tong:
+                raise OrderValidationError(
+                    f"Tiền cọc không được vượt giá trị đơn hàng ({tong:,} đ).".replace(",", "."))
+        elif fields.get("deposit_pct") is not None and order.deposit_amount is not None:
+            fields["deposit_amount"] = None
+        # Gửi tiền cọc = 0 là "không cọc" (L-VAI-34): đơn đang cọc theo % thì % cũng về 0, không thì
+        # hộp đóng êm mà cọc 30 % vẫn nằm đó. Cùng lúc gửi % > 0 thì % thắng như cũ.
+        if ("deposit_amount" in gui and not payload.deposit_amount
+                and not ("deposit_pct" in gui and payload.deposit_pct)
+                and (order.deposit_pct or 0) > 0):
+            fields["deposit_pct"] = 0
         if fields:
             self.repo.update(order, **fields)
-        self.audit.create(
-            actor_user_id=actor.id, action="update_order",
-            target=f"order:{order.id}", detail=f"Cập nhật đơn {order.order_no}",
-        )
+            self.audit.create(
+                actor_user_id=actor.id, action="update_order", target=f"order:{order.id}",
+                detail=f"Cập nhật đơn {order.order_no}: " + ", ".join(_NHAN_SUA_DON[f] for f in fields),
+            )
         return self._detail(self.repo.get_with_lines(order_id))
 
     def update_production_hint(self, *, order_id: int, actor, scope: str, payload) -> OrderDetailOut:
@@ -767,7 +838,7 @@ class OrderService:
         received = self.accounting_repo.received_deposit_sums(ids)
         for o in drafts:
             m = self._money(o, agg=sums.get(o.id, {}), received=received.get(o.id, 0))
-            if can_record_deposit and (o.deposit_pct or 0) > 0 and not m["deposit_ok"]:
+            if can_record_deposit and co_coc(o) and not m["deposit_ok"]:
                 deposit_pending += 1
             if can_chot and m["deposit_ok"]:
                 ready_to_confirm += 1
@@ -814,6 +885,19 @@ class OrderService:
         d = self._detail(self.repo.get_with_lines(order_id))
         d.phieu_vua_lap_id = phieu["id"]
         return d
+
+    def sau_thu_coc_ngoai(self, *, order_ids: list[int], actor) -> list[tuple[OrderDetailOut, bool]]:
+        """Phiếu thu GỘP có dòng cọc (lập ở Kế toán, 17/10/2026) = thu cọc thật: chạy đúng phần sau
+        phiếu của `add_deposit_receipt` cho từng đơn — tự chuyển SX khi đủ cọc. Trả (chi tiết đơn,
+        lần này mới chuyển SX) để router bắn đúng tín hiệu như thu cọc lẻ."""
+        ket: list[tuple[OrderDetailOut, bool]] = []
+        for oid in dict.fromkeys(order_ids):
+            order = self.repo.get_by_id(oid)
+            if order is None:
+                continue
+            moi = self._tu_chuyen_sx(order, actor)
+            ket.append((self._detail(self.repo.get_with_lines(oid)), moi))
+        return ket
 
     # --- Chốt đơn (P4) — transaction compare-and-set + khóa báo giá ---------
     def confirm(self, *, order_id: int, actor, scope: str) -> OrderDetailOut:
@@ -869,16 +953,14 @@ class OrderService:
         except ThanhPhamKhacKhach as exc:
             self.db.rollback()
             raise OrderValidationError(str(exc)) from exc
-        # CHỤP ẢNH % hoa hồng của người sales vào đơn (mg 0227 · §4.6). Chụp lúc CHỐT chứ không
-        # đọc-sống: đổi % cho người ta từ tháng sau KHÔNG được làm đổi hoa hồng của đơn đã chốt
-        # tháng trước.
+        # CHỤP ẢNH biểu hoa hồng của người phụ trách vào đơn (mg 0439, 23/10/2026; trước đó % phẳng
+        # `commission_pct`, nay DORMANT). Chụp lúc CHỐT chứ không đọc-sống: đổi biểu cho người ta từ
+        # tháng sau KHÔNG được làm đổi hoa hồng của đơn đã chốt tháng trước.
         #
-        # KHÔNG phơi `commission_pct` ra API/giao diện, cố ý (chủ chốt 21/08/2026): cho sale gõ %
-        # trên chính đơn mình bán là để người ta tự viết phiếu lương của mình. % chỉ khai được ở
-        # HỒ SƠ LƯƠNG (Lương → Thiết lập lương), tức do nhân sự đặt, không do người hưởng đặt.
-        # Điều kiện `còn để 0` giữ lại để `confirm` chạy lại cũng không đổi số đã chụp.
-        if not float(order.commission_pct or 0):
-            order.commission_pct = _pct_hoa_hong_cua_sale(self.db, order.sale_user_id)
+        # KHÔNG phơi biểu ra API/giao diện đơn hàng, cố ý (chủ chốt 21/08/2026): cho sale gõ % trên
+        # chính đơn mình bán là để người ta tự viết phiếu lương của mình. Biểu chỉ khai được ở HỒ SƠ
+        # LƯƠNG; % riêng của đơn chỉ đặt được qua API lương (ô `luong:update`).
+        _chup_hoa_hong(order, self.db)
         self.db.commit()
         self.audit.create(actor_user_id=actor.id, action="confirm_order",
             target=f"order:{order.id}", detail=f"Chốt đơn {order.order_no}")

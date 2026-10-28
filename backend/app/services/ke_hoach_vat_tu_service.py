@@ -59,6 +59,7 @@ from .mach_mua import dung_mach as _dung_mach
 from .kho_giay import (
     GocMatHang,
     co_don_vi_goc,
+    co_kho,
     don_vi_khai,
     chuan_kho,
     don_vi_goc_to,
@@ -190,6 +191,19 @@ def _giay_chua_kho(hang: tuple, dv_to: str) -> bool:
     if hang[4] == dv_to:
         return not (hang[2] and hang[3])
     return not hang[2]
+
+
+def phan_cua_phan_doan(tong: float, so_vao: list[float], vi_tri: int) -> float:
+    """Phần của phân đoạn `vi_tri` trong `tong`, chia theo số vào của từng phân đoạn (chưa khai số
+    vào thì chia đều). Phân đoạn cuối nhận số dư để cộng lại đúng bằng `tong`."""
+    n = len(so_vao)
+    if n <= 1:
+        return tong
+    cong = sum(max(float(x or 0), 0.0) for x in so_vao)
+    ty_le = [max(float(x or 0), 0.0) / cong for x in so_vao] if cong > 0 else [1 / n] * n
+    if vi_tri == n - 1:
+        return tong - sum(round(tong * t, 4) for t in ty_le[:-1])
+    return round(tong * ty_le[vi_tri], 4)
 
 
 class KeHoachVatTuService:
@@ -572,6 +586,18 @@ class KeHoachVatTuService:
         self.nap_nen_quy_doi(hangs)
         return self._hang_dang_ve(), self._vet_mua_theo_hang()
 
+    def _nhap_dot(self) -> dict[int, str]:
+        """`{id đợt giao: trạng thái yêu cầu nhập}` của mọi phiếu đang về — một câu, nhớ theo lượt."""
+        if self._nho is not None and "nhap_dot" in self._nho:
+            return self._nho["nhap_dot"]
+        doc = getattr(self.purchases, "trang_thai_nhap_dot", None)   # bản giả trong test cũ không có
+        ids = [d.id for p in self._doc("dang_ve", self.purchases.dong_dang_ve)
+               for d in getattr(p, "deliveries", None) or []]
+        m = doc(ids) if doc and ids else {}
+        if self._nho is not None:
+            self._nho["nhap_dot"] = m
+        return m
+
     def _hang_dang_ve(self) -> dict[tuple, list[tuple[date, float, str | None, int]]]:
         """`{hang: [(ngày về, số còn về, mã phiếu mua, id dòng phiếu)]}` đã sắp theo ngày — đơn vị GỐC.
 
@@ -584,14 +610,17 @@ class KeHoachVatTuService:
         `expected_receipt_date` trống ⇒ KHÔNG cộng: hàng không có ngày về thì không hứa được với
         lệnh nào cả.
         """
-        from .purchase_service import da_giao_theo_dong
+        from .purchase_service import da_vao_ton_theo_dong, ngay_ve_cua_phieu
 
         ra: dict[tuple, list[tuple[date, float, str | None, int]]] = {}
+        nhap = self._nhap_dot()
         for phieu in self._doc("dang_ve", self.purchases.dong_dang_ve):
-            ngay_ve = phieu.expected_receipt_date
+            ngay_ve = ngay_ve_cua_phieu(phieu, nhap)
             if ngay_ve is None:
                 continue
-            da_giao = da_giao_theo_dong(phieu)
+            # Chỉ đợt ĐÃ VÀO TỒN mới trừ khỏi "còn về" (#57): nhận rồi mà kho chưa nhập thì tồn chưa
+            # có, hàng vẫn phải đứng ở đây.
+            da_giao = da_vao_ton_theo_dong(phieu, nhap)
             for ln in phieu.lines:
                 if not ln.hang_loai or not ln.hang_id:
                     continue
@@ -633,13 +662,14 @@ class KeHoachVatTuService:
         mặt hàng để giao với danh sách còn thiếu — KHÔNG quy đổi số lượng (câu hỏi là "có/không",
         không phải "bao nhiêu").
         """
-        from .purchase_service import da_giao_theo_dong
+        from .purchase_service import da_vao_ton_theo_dong, ngay_ve_cua_phieu
 
         dong: list = []
+        nhap = self._nhap_dot()
         for phieu in self._doc("dang_ve", self.purchases.dong_dang_ve):
-            if phieu.expected_receipt_date is not None:
+            if ngay_ve_cua_phieu(phieu, nhap) is not None:
                 continue
-            da_giao = da_giao_theo_dong(phieu)
+            da_giao = da_vao_ton_theo_dong(phieu, nhap)
             for ln in phieu.lines:
                 if not ln.hang_loai or not ln.hang_id:
                     continue
@@ -669,9 +699,10 @@ class KeHoachVatTuService:
         Gộp cả hai chuỗi (YCMH của bộ phận → PMH của thu mua) vì người lập kế hoạch chỉ cần biết
         "đã có ai lo món này chưa", không cần biết nó đang nằm ở khâu nào.
         """
-        from .purchase_service import da_giao_theo_dong
+        from .purchase_service import da_vao_ton_theo_dong, ngay_ve_cua_phieu
 
         ra: dict[tuple, list[dict]] = {}
+        nhap = self._nhap_dot()
 
         def _them(hang: tuple, ma: str | None, loai: str, trang_thai: str, ngay_ve) -> None:
             if not ma:
@@ -718,7 +749,7 @@ class KeHoachVatTuService:
                 dong_yc_kep[int(src)] = nhan_kep
 
         for phieu in phieu_song:
-            da_giao = da_giao_theo_dong(phieu)
+            da_giao = da_vao_ton_theo_dong(phieu, nhap)
             for ln in phieu.lines:
                 if not ln.hang_loai or not ln.hang_id:
                     continue
@@ -729,11 +760,12 @@ class KeHoachVatTuService:
                     float(da_giao.get(ln.id, 0.0)) if da_giao is not None
                     else _f(ln.received_quantity)
                 )
-                # Dòng đã nhận đủ thì phiếu không còn là việc đang chạy của mặt hàng này.
+                # Dòng đã VÀO TỒN đủ thì phiếu không còn là việc đang chạy của mặt hàng này (nhận đủ
+                # mà kho chưa nhập vẫn là việc đang chạy — #57).
                 if _f(ln.quantity) - nhan <= 0:
                     continue
                 _them(hang, getattr(phieu, "code", None), "pmh", phieu.status,
-                      phieu.expected_receipt_date)
+                      ngay_ve_cua_phieu(phieu, nhap))
 
         for yc in self._doc("dang_de_nghi", self.dpr.dang_de_nghi):
             for ln in yc.lines:
@@ -778,13 +810,17 @@ class KeHoachVatTuService:
                 return None
             return self._ve_goc(hang, dvt, sl).get("sl")
 
+        doc_nhap = getattr(self.purchases, "trang_thai_nhap_dot", None)
+        dot_ids = {dt.id for d in dong_don for dt in getattr(d.request, "deliveries", None) or []}
+        nhap = {**self._nhap_dot(), **(doc_nhap(list(dot_ids)) if doc_nhap and dot_ids else {})}
         return _dung_mach(ycs, dong_don, ve_goc=ve_goc, can_o=lambda k: can_o.get(k, 0.0),
-                          khoa=self._khoa_mua)
+                          khoa=self._khoa_mua, nhap_dot=nhap)
 
     @property
     def mach(self) -> dict:
         """Mạch của lượt `can_doi()` gần nhất — rỗng nếu chưa dựng bảng."""
-        return getattr(self, "_mach", None) or {"mach": [], "theo_o": {}, "dat_cho": {}, "peg": {}}
+        return getattr(self, "_mach", None) or {"mach": [], "theo_o": {}, "dat_cho": {}, "peg": {},
+                                                "khac": {}}
 
     # ================== HÀM CHÍNH ==================
 
@@ -856,7 +892,7 @@ class KeHoachVatTuService:
 
         nhom = self._chay_con_tro(tho, ton=ton, dang_ve=dang_ve, da_cap=da_cap,
                                   dang_linh=dang_linh, vet_mua=vet_mua,
-                                  peg=self._mach["peg"])
+                                  peg=self._mach["peg"], khac=self._mach.get("khac"))
         self._gan_cung_kho_khac_don_vi(nhom, dang_ve)
         return {"items": self._loc(nhom, q=q, chi_thieu=chi_thieu)}
 
@@ -929,6 +965,59 @@ class KeHoachVatTuService:
         self._nap_don_vi()
         # Đường này chỉ cần mặt hàng + số, không cần ngày cần.
         self._ngay_can_map = {}
+        khoa_nho = ("bai", int(bai_id)) if bai_id else ("lsx", int(lsx_id))
+        tho = self._tho_nho.get(khoa_nho) if self._tho_nho is not None else None
+        if tho is None:
+            tho = self._tho_cua_pham_vi(lsx_id, bai_id)
+            if self._tho_nho is not None:
+                self._tho_nho[khoa_nho] = tho
+
+        # Neo về ĐÚNG bước: dòng lệnh so `buoc_id` với `lsx_cong_doan_id`, dòng bài so với
+        # `bai_ghep_cong_doan_id` (hai không gian id khác nhau — cặp `(lsx_id, bai_ghep_id)` trên
+        # dòng đã phân biệt sẵn, xem chú thích `_dong_bai`). Chép dòng: `_nap_mat_hang` /
+        # `_quy_doi_dong` ghi vào dòng, dòng gốc còn nằm trong bộ nhớ đệm cho bước khác.
+        neo_lsx = cv.lsx_cong_doan_id
+        neo_bg = cv.bai_ghep_cong_doan_id
+        cua_buoc = [
+            dict(d) for d in tho
+            if (d["bai_ghep_id"] and neo_bg and d["buoc_id"] == neo_bg)
+            or (d["lsx_id"] and neo_lsx and d["lsx_id"] == lsx_id and d["buoc_id"] == neo_lsx)
+        ]
+        if not cua_buoc:
+            return []
+        gom = self._gom_theo_khoa(cua_buoc)
+        if int(getattr(cv, "phan_doan_tong", None) or 1) > 1:
+            self._chia_phan_doan(cv, gom)
+        return gom
+
+    #: Bộ nhớ đệm `_gom_nhu_cau` theo phạm vi, chỉ sống trong `nho_nhu_cau()`.
+    _tho_nho: dict | None = None
+
+    @contextmanager
+    def nho_nhu_cau(self):
+        """Trong khối này `nhu_cau_cua_cong_viec` tính `_gom_nhu_cau` MỘT lần cho mỗi lệnh/bài —
+        phát hành cụm hàng chục bước khỏi cân đối lại từng bước. Chỉ dùng khi dòng vật tư của
+        bước không đổi giữa chừng (lập yêu cầu không đụng tới chúng)."""
+        cu = self._tho_nho
+        self._tho_nho = {} if cu is None else cu
+        try:
+            yield
+        finally:
+            self._tho_nho = cu
+
+    def _chia_phan_doan(self, cv, gom: list[dict]) -> None:
+        """Bước tách nhiều phân đoạn lịch: mỗi phân đoạn mang phần số kế hoạch theo số vào của nó,
+        không phải nguyên số của cả bước (N phân đoạn xin nguyên số là xin gấp N lần)."""
+        cung = self.repo.phan_doan_cung_buoc(cv)
+        vi_tri = next((i for i, x in enumerate(cung) if x.id == cv.id), None)
+        if vi_tri is None or len(cung) <= 1:
+            return
+        so_vao = [float(x.so_luong_vao or 0) for x in cung]
+        for d in gom:
+            d["sl"] = phan_cua_phan_doan(float(d["sl"] or 0), so_vao, vi_tri)
+            d["sl_goc"] = phan_cua_phan_doan(float(d["sl_goc"] or 0), so_vao, vi_tri)
+
+    def _tho_cua_pham_vi(self, lsx_id, bai_id) -> list[dict]:
         # Phạm vi HẸP thật: đúng lệnh/bài của công việc này. Đừng quay lại `_lenh_trong_pham_vi`
         # — nó đi qua `cho_mrp`, hàm luôn OR thêm `trang_thai IN TRANG_THAI_TINH`, nên nó kéo về
         # mọi lệnh còn sống của xưởng và biến một lần mở form thành một lần `can_doi()` toàn bảng.
@@ -946,22 +1035,9 @@ class KeHoachVatTuService:
         lsx_ids |= {tv.lsx_id for b in bais for tv in b.thanh_viens}
         lenh = self.lsx_repo.theo_ids(lsx_ids)
         lenh_map = {l.id: l for l in lenh}
+        return self._gom_nhu_cau(lenh, lenh_map, bais)
 
-        tho = self._gom_nhu_cau(lenh, lenh_map, bais)
-
-        # Neo về ĐÚNG bước: dòng lệnh so `buoc_id` với `lsx_cong_doan_id`, dòng bài so với
-        # `bai_ghep_cong_doan_id` (hai không gian id khác nhau — cặp `(lsx_id, bai_ghep_id)` trên
-        # dòng đã phân biệt sẵn, xem chú thích `_dong_bai`).
-        neo_lsx = cv.lsx_cong_doan_id
-        neo_bg = cv.bai_ghep_cong_doan_id
-        cua_buoc = [
-            d for d in tho
-            if (d["bai_ghep_id"] and neo_bg and d["buoc_id"] == neo_bg)
-            or (d["lsx_id"] and neo_lsx and d["lsx_id"] == lsx_id and d["buoc_id"] == neo_lsx)
-        ]
-        if not cua_buoc:
-            return []
-
+    def _gom_theo_khoa(self, cua_buoc: list[dict]) -> list[dict]:
         self._nap_mat_hang(cua_buoc)
         self._quy_doi_dong(cua_buoc)
 
@@ -1072,9 +1148,9 @@ class KeHoachVatTuService:
         self._chung_nap = self.bai_ghep_repo.buoc_chung_theo_bai(bai_ids)
         if bais:
             self._bg().nap_truoc(bai_ids, tv_ids, buoc_chung=self._chung_nap)
-        # Neo giấy bài = bước chung THẬT nhận giấy — cùng luật với chốt giấy (`buoc_lay_giay`):
-        # Ghi kẽm CTP đứng đầu tuyến bài (đơn vị `kem`) không phải bước lấy giấy. Nạp LÔ cho mọi bài.
-        from .san_xuat.chot_giay import buoc_lay_giay_bai_lo
+        # Neo giấy bài = bước chung THẬT nhận giấy (`buoc_giay_bai`, cùng luật đường tự lập yêu cầu
+        # khi phát hành): Ghi kẽm CTP đứng đầu tuyến bài (đơn vị `kem`) không phải bước lấy giấy.
+        from .san_xuat.buoc_giay_bai import buoc_lay_giay_bai_lo
 
         neo_bai = buoc_lay_giay_bai_lo(
             self.db, {bg.id: list(self._buoc_chung(bg.id)) for bg in bais if bg.giay_id})
@@ -1092,13 +1168,14 @@ class KeHoachVatTuService:
             qc_bai = quy_cach_bien_bai(bg, thanh_vien=lsx_map.values(), so_to=so_to_dict)
             buoc = sorted(self._buoc_chung(bg.id), key=lambda c: c.thu_tu)
             neo = neo_bai.get(bg.id)
-            gy = self._giay_bai_theo_buoc_dau(neo, qc_bai, so_to_dict)
+            gy = self._giay_bai_cuon(bg, neo, lsx_map, so_to_dict) or self._giay_bai_theo_buoc_dau(
+                neo, qc_bai, so_to_dict)
             if gy is None:
                 gy = goi_y_dong_giay(qc_bai)
             neo = neo or (buoc[0] if buoc else None)
             # Bước đầu nhận tờ (mã chặng tờ) ⇒ dòng đếm "tờ"; nhận giấy khổ rộng ⇒ dòng kg (đơn vị
             # gốc suy sau khi nạp danh mục — kg thường thuộc họ đơn vị giá của mã, xem `_nap_mat_hang`).
-            # `dong_giay_theo_dau_vao` chỉ trả "kg" ở nhánh giấy khổ rộng; mọi nhánh khác là tờ.
+            # `dong_giay_theo_dau_vao` trả "kg" khi bước nhận con/cái/tay hoặc đầu vào ngoài 5 chặng.
             to = (gy.get("don_vi") or "").strip().lower() != "kg"
             if not to and gy.get("so_luong") is None:
                 # Giấy khổ rộng thiếu gsm / khổ: KHÔNG lấy số tờ dán nhãn kg — dòng cảnh báo, nhu cầu 0.
@@ -1236,6 +1313,27 @@ class KeHoachVatTuService:
             if k not in dau or moc < dau[k][0]:
                 dau[k] = (moc, cd.id)
         return {k: v[1] for k, v in dau.items()}
+
+    def _giay_bai_cuon(self, bg, neo, lsx_map: dict, so_to: dict) -> dict | None:
+        """Bài lấy giấy từ CUỘN (`bai_ghep.nguon_giay='cuon'`) mà bước lấy giấy là Cắt giấy cuộn chung ⇒
+        kg theo rộng cuộn của dòng giấy ở bước thành viên nó phủ, số tờ nguyên = SL vào của bước đó
+        (spec 2026-10-24-chuan-bi-giay §8). Không phải ca đó ⇒ None, đi luật bước đầu như cũ."""
+        from ..models.cong_doan import CD_CAT_CUON
+        from ..repositories.cong_doan_repo import id_cong_doan_he_thong
+        from .chuan_bi_giay import NguonChon, dong_giay_buoc_dau
+
+        if getattr(bg, "nguon_giay", None) != "cuon" or neo is None or not neo.cong_doan_id:
+            return None
+        if neo.cong_doan_id != id_cong_doan_he_thong(self.db, CD_CAT_CUON):
+            return None
+        rong = self.repo.rong_cuon_cua_buoc_chung(neo.id, bg.giay_id)
+        dv = self._bg().dau_vao_giay_bai(bg, lsx_map, so_to)
+        if not rong or dv is None or dv.kho_nguyen is None:
+            return None
+        vao = _f(neo.so_luong_vao) or _f(so_to.get("to_nguyen_can"))
+        d = dong_giay_buoc_dau(NguonChon("cuon", int(rong), None), dv, vao)
+        return {"so_luong": _f(d["so_luong"]) or None, "don_vi": "kg",
+                "kho_rong": d["kho_rong"], "kho_dai": 0, "ly_do": None}
 
     def _giay_bai_theo_buoc_dau(self, neo, qc_bai: dict, so_to: dict) -> dict | None:
         """Dòng giấy của BÀI theo đầu vào của bước chung ĐẦU (kể cả bước cắt tổ chèn). Số lượng lấy từ
@@ -1459,7 +1557,7 @@ class KeHoachVatTuService:
     # ---- (d) ----------------------------------------------------------------
 
     def _chay_con_tro(self, tho, *, ton, dang_ve, da_cap, dang_linh, vet_mua=None,
-                      peg=None) -> list[dict]:
+                      peg=None, khac=None) -> list[dict]:
         # Phần đã cấp CÒN LẠI chưa gán cho dòng nào — bản sao để trừ dần, không đụng dict gốc.
         cap_con = dict(da_cap)
         theo_hang: dict[tuple, list[dict]] = {}
@@ -1576,6 +1674,10 @@ class KeHoachVatTuService:
                     "ly_do_canh_bao": d["ly_do_canh_bao"],
                     # Cùng cờ của nhóm — dòng là đơn vị người tick để lập mua.
                     "don_vi_chua_khai": chua_khai,
+                    # Đã có yêu cầu/đơn "Mua cho" lệnh này nhưng khác khổ/ĐVT (lỗi #23): không bù
+                    # số (tờ và kg không quy đổi), chỉ để không ai đề nghị mua lần hai.
+                    "mua_khac_quy_cach": list((khac or {}).get(
+                        (hang[0], int(hang[1]), d["lsx_id"], d["bai_ghep_id"]), [])),
                 })
             ra.append({
                 "loai_nhom": "vat_tu",
@@ -1583,6 +1685,8 @@ class KeHoachVatTuService:
                 "hang_id": hang[1],
                 "hang_ma": getattr(obj, "ma", None),
                 "hang_ten": getattr(obj, "ten", None),
+                # gsm danh mục của giấy — đề nghị mua đổ vào cột Định lượng chỉ đọc của form.
+                "dinh_luong": (getattr(obj, "gsm", None) or None) if hang[0] == HANG_GIAY else None,
                 # Nhóm = (mã, khổ, đơn vị gốc): giấy hai khổ là hai nhóm, cùng khổ mà một bên đếm tờ
                 # một bên đếm kg cũng là hai nhóm; tồn của nhóm chỉ là lô đúng khoá.
                 "kho_rong": hang[2],
@@ -1742,7 +1846,7 @@ class KeHoachVatTuService:
         da_xet: set[tuple] = set()
         for c in chon:
             loai = c.get("hang_loai")
-            kr, kd = (chuan_kho(c.get("kho_rong"), c.get("kho_dai")) if loai == HANG_GIAY
+            kr, kd = (chuan_kho(c.get("kho_rong"), c.get("kho_dai")) if co_kho(loai)
                       else (0, 0))
             khoa = _khoa_dong(loai, int(c.get("hang_id") or 0), kr, kd, c.get("don_vi_goc"), c)
             if co_don_vi_goc(loai) and not khoa[4]:
@@ -1806,6 +1910,7 @@ class KeHoachVatTuService:
                 "kho_dai": kd,
                 "item_name": g["hang_ten"],
                 "unit": g["don_vi_goc"] or "",
+                "dinh_luong": g.get("dinh_luong"),
                 # Làm tròn LÊN tới 0,01: cột `quantity` là Numeric(14,2) và ô số lượng trên form
                 # YCMH đi bước 0,01 — số 3 lẻ (vd 79,475) bị trình duyệt chặn Lưu. Mua dư một chút
                 # thì còn phủ đủ chỗ thiếu; làm tròn xuống là mua hụt.

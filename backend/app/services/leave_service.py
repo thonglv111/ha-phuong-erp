@@ -33,6 +33,7 @@ from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.employee_repo import EmployeeRepository
 from ..repositories.leave_repo import LeaveRepository
 from .ky_cong_guard import ly_do_ky_cong_da_chot
+from .attendance_service import VN_TZ, _as_utc   # mốc ngày VN + dán nhãn UTC cho SQLite
 
 
 class LeaveError(Exception):
@@ -120,23 +121,10 @@ class LeaveService:
         self._yc = yeu_cau_huy
 
     def _chan_phep_co_luong_khoan(self, emp, lt) -> None:
-        """Người ăn khoán sản lượng / khoán km KHÔNG được dùng loại nghỉ CÓ LƯƠNG.
-
-        Khách chốt 15/09/2026 (PRD bù lỗ §00 F): *"nghỉ phép có lương ấy bên khoán mình sẽ không cho
-        dùng"*. Lương cũng không đếm công phép của họ vào bù lỗ theo công — chặn ngay từ cửa đơn để
-        không đẻ ra đơn đã duyệt mà không ra tiền. Loại nghỉ KHÔNG lương vẫn dùng bình thường.
-        ⚠️ Rủi ro đã ghi cho khách: Đ113 BLLĐ cho nghỉ hằng năm hưởng nguyên lương — khách vẫn chọn."""
-        if lt is None or not bool(getattr(lt, "is_paid", False)):
-            return
-        if self._payroll is None:
-            return
-        if self._payroll.che_do_khoan(getattr(emp, "department_id", None)):
-            raise LeaveValidationError(
-                # Câu này HIỆN RA MÀN HÌNH cho người tạo đơn ⇒ chỉ nói luật + cách làm tiếp.
-                # Lý do / ngày chốt để ở docstring bên trên, đừng nhét vào câu người dùng đọc.
-                "Người ăn lương khoán / khoán km không dùng nghỉ phép có lương. "
-                    "Chọn loại nghỉ KHÔNG lương cho người này."
-            )
+        """GỠ 20/10/2026 — người khối Sản xuất / Giao hàng ĐƯỢC dùng nghỉ phép có lương (chủ chọn cách
+        A, đảo chốt khách 15/09/2026): ngày phép là một CÔNG trong vế thời gian của phép so 2 lương.
+        Giữ hàm rỗng để các cửa đang gọi (đơn nghỉ, phiếu đi muộn có tick trừ phép) khỏi đổi."""
+        return None
 
     def chan_phep_khoan(self, emp, leave_type_id) -> None:
         """Cửa công khai cho phiếu đi muộn / về sớm có tick "trừ phép" — cùng luật với đơn nghỉ."""
@@ -417,6 +405,23 @@ class LeaveService:
         if loi:
             raise LeaveValidationError(loi)
 
+    def _chan_da_cham_cong(self, emp, r: LeaveRequest) -> None:
+        """Ngày đã có lượt chấm công ⇒ không duyệt đơn nghỉ cả ngày phủ ngày đó (#40, 18/10/2026).
+        Trước đó duyệt lọt: bảng công lấy công chấm nên không ra tiền sai, nhưng người duyệt ký một
+        ngày nghỉ cho người đã đi làm mà không ai nhắc."""
+        if self._attendance is None:
+            return
+        dau = datetime(r.start_date.year, r.start_date.month, r.start_date.day, tzinfo=VN_TZ)
+        cuoi = datetime(r.end_date.year, r.end_date.month, r.end_date.day, tzinfo=VN_TZ) + timedelta(days=1)
+        logs = self._attendance.list_by_employee_in_range(emp.id, dau, cuoi)
+        if logs:
+            ngay = _as_utc(logs[0].checked_at).astimezone(VN_TZ)
+            raise LeaveValidationError(
+                f"{emp.full_name} đã chấm công ngày {ngay:%d/%m/%Y} (lượt đầu {ngay:%H:%M}) — không "
+                "duyệt nghỉ cả ngày cho ngày đã đi làm. Từ chối đơn, hoặc nhờ người xin sửa đơn bỏ "
+                "ngày đó ra."
+            )
+
     def _decide(self, *, actor, request_id, new_status, note, scope: str) -> LeaveRequest:
         r = self.leaves.get_request(request_id)
         if r is None:
@@ -436,6 +441,7 @@ class LeaveService:
             emp = self.employees.get_by_id(r.employee_id)
             if emp is not None:
                 self._chan_ngoai_bien_che(emp, r.start_date, r.end_date)
+                self._chan_da_cham_cong(emp, r)
             self._chan_neu_ky_cong_da_chot(r, "duyệt đơn nghỉ")
         self.leaves.update_request(
             r, status=new_status, decided_by=actor.id,
@@ -713,14 +719,12 @@ class LeaveService:
         last = date(year, month, _cal.monthrange(year, month)[1])
         reqs = self.leaves.list_overlapping(first, last, (STATUS_APPROVED, STATUS_PENDING))
         if actor is not None and scope != "all":
-            trong_tam: dict[int, bool] = {}
-            def _duoc_xem(emp_id: int) -> bool:
-                if emp_id not in trong_tam:
-                    emp = self.employees.get_by_id(emp_id)
-                    trong_tam[emp_id] = emp is not None and self.employees.can_access(
-                        employee=emp, scope=scope, actor=actor)
-                return trong_tam[emp_id]
-            reqs = [r for r in reqs if _duoc_xem(r.employee_id)]
+            # Một truy vấn cho cả tập người có đơn — thay `get_by_id` + `can_access` từng người.
+            duoc_xem = self.employees.ids_accessible({r.employee_id for r in reqs},
+                                                     scope=scope, actor=actor)
+            reqs = [r for r in reqs if r.employee_id in duoc_xem]
+        # Tên NV của cả lịch nạp MỘT lần (trước: mỗi người một câu).
+        nv = self.employees.map_by_ids({r.employee_id for r in reqs})
         types = {t.id: t for t in self.leaves.list_types()}
         # Đơn đã duyệt đang có yêu cầu hủy chờ quyết: VẪN là ngày nghỉ (đơn còn hiệu lực), chỉ gắn dấu
         # để tổ trưởng xếp người biết có thể người này sẽ đi làm lại (23/09/2026).
@@ -730,7 +734,7 @@ class LeaveService:
         for r in reqs:
             lt = types.get(r.leave_type_id)
             if r.employee_id not in out:
-                emp = self.employees.get_by_id(r.employee_id)
+                emp = nv.get(r.employee_id)
                 out[r.employee_id] = {
                     "employee_id": r.employee_id,
                     "employee_name": emp.full_name if emp is not None else f"NV#{r.employee_id}",

@@ -6,7 +6,8 @@ import type {
   DepartmentPurchaseRequestRow,
   DepartmentPurchaseSourceType,
 } from "../../../../api/client";
-import { chuanKho } from "../../../../lib/khoGiay";
+import { chuanKho, coKho } from "../../../../lib/khoGiay";
+import { homNayVN } from "../../../../utils/ky";
 
 export function emptyLine(): DepartmentPurchaseRequestLineInput {
   return {
@@ -56,10 +57,16 @@ export function coDonSong(line: DepartmentPurchaseRequestLineOut): boolean {
   return !!st && st !== "cancelled" && st !== "rejected";
 }
 
+/** Phiếu đã có chữ người dùng gõ chưa (ngày, nội dung, hoặc món). Dòng trống mồi sẵn không đếm. Dùng để
+ *  hỏi trước khi đóng ngăn Tạo yêu cầu: bấm nhầm ra nền là mất hết, không có đường quay lại. */
+export function phieuCoDuLieu(f: DepartmentPurchaseRequestInput): boolean {
+  if (f.content.trim() || f.needed_date) return true;
+  return f.lines.some((l) =>
+    !!(l.hang_loai || l.item_name.trim() || (l.note ?? "").trim() || Number(l.quantity) > 0));
+}
+
 export function todayInputValue(): string {
-  const now = new Date();
-  const localNow = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
-  return localNow.toISOString().slice(0, 10);
+  return homNayVN();
 }
 
 /** Chuẩn hoá phiếu trước khi gửi máy chủ (nguyên văn từ file gốc, chỉ bỏ 2 dấu cách thụt đầu
@@ -92,10 +99,10 @@ export function cleanRequest(
       unit: (line.unit ?? "").trim(),
       quantity: Number(line.quantity),
       note: trimOptional(line.note),
-      // Khổ CẦN chỉ có nghĩa với giấy (server cũng ép 0 cho hàng khác).
+      // Khổ CẦN: giấy + vật tư (khổ tuỳ chọn, 27/10/2026); server ép 0 cho hàng khác.
       ...(() => {
         const [kho_rong, kho_dai] =
-          line.hang_loai === "giay" ? chuanKho(line.kho_rong, line.kho_dai) : [0, 0];
+          coKho(line.hang_loai) ? chuanKho(line.kho_rong, line.kho_dai) : [0, 0];
         return { kho_rong, kho_dai };
       })(),
     })),

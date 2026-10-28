@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Building2, CalendarDays, ChevronLeft, ChevronRight, CircleDot, Clock, Inbox, RotateCcw, Search, Send,
-  SlidersHorizontal, Users, X, Zap, FileText, Package, Printer, Hash,
+  SlidersHorizontal, Users, X, Zap, FileText, Package, Printer, Hash, Wrench,
 } from "lucide-react";
 
 import {
@@ -21,6 +21,9 @@ import { XlKhay } from "./XlKhay";
 import { XlKhoangNgay } from "./XlKhoangNgay";
 import { XlLuoi, type HienThi } from "./XlLuoi";
 import { XlNgan } from "./XlNgan";
+import { XlKhoaMay } from "./XlKhoaMay";
+import { XlDanhSachDT } from "./XlDanhSachDT";
+import { useLaDienThoai } from "../utils/dienThoai";
 import {
   LOC_HANG_CHO_TRONG,
   MAN_XEP_LICH,
@@ -38,6 +41,7 @@ import {
   dauTuan, gioChu, moc, phutChayTrongCuaSo, soNgayGiua, themNgay, thuNgayGio, ymd,
 } from "./xlShared";
 import { CO_NHIN, NhanKhoang, khoangTheoCo, laCoNhin, soTuan, type CoNhin } from "./xlKhoang";
+import { cauBaoPhatHanh } from "./cauBaoPhatHanh";
 import "./ke-toan/ke-toan.css";
 import "./xep-lich-a.css";
 
@@ -57,7 +61,7 @@ const TT_NHOM: Record<string, string[]> = {
 
 type Nhanh = "tre" | "muon" | "chua";
 type BuocLui = { lsxId: number; ma: string; truoc: string | null };
-type Bao = { chu: string; loi?: boolean; hoanTac?: boolean };
+type Bao = { chu: string; loi?: boolean; hoanTac?: boolean; giai?: string };
 
 function docHien(): HienThi {
   try {
@@ -93,6 +97,8 @@ export function XepLichPage({
   navigate?: (id: string, params?: Record<string, unknown>) => void;
 }) {
   const { token } = useAuth();
+  // Điện thoại: lưới Gantt → danh sách lệnh theo ngày (XlDanhSachDT); khay chờ xếp đóng sẵn.
+  const laDT = useLaDienThoai();
   const can = useCan();
   const suaDuoc = can("xep_lich", "update");
   const duyetDuoc = can("xep_lich", "approve");
@@ -186,6 +192,8 @@ export function XepLichPage({
   const [chonId, setChonId] = useState<number | null>(null);
   const [ct, setCt] = useState<XlChiTiet | null>(null);
   const [taiCt, setTaiCt] = useState(false);
+  // Lượt nạp chi tiết lệnh hỏng thật — ngăn chỉ nói "Không mở được lệnh" theo cờ này (L-SX-13).
+  const [loiCt, setLoiCt] = useState(false);
   const [goi, setGoi] = useState<XlGoiPhatHanh | null>(null);
   const [dangGhi, setDangGhi] = useState(false);
   const [chePrompt, setChePrompt] = useState<"thu_hoi" | "cap_nhat" | null>(null);
@@ -205,6 +213,7 @@ export function XepLichPage({
 
   const [nhip, setNhip] = useState(0);
   const lamMoi = useCallback(() => setNhip((n) => n + 1), []);
+  const [moKhoaMay, setMoKhoaMay] = useState(false);
   const tickRef = useRef(eventTick);
   tickRef.current = eventTick;
   const theRef = useRef(the);
@@ -277,13 +286,17 @@ export function XepLichPage({
   useEffect(() => setTrang(1), [timCho, khoaLocCho]);
 
   useEffect(() => {
-    if (!token || chonId === null) { setCt(null); return; }
+    if (!token || chonId === null) { setCt(null); setLoiCt(false); return; }
     let huy = false;
     setTaiCt(true);
     api.xepLich
       .chiTiet(token, chonId)
-      .then((r) => !huy && setCt(r))
-      .catch((e) => !huy && setBao({ chu: e instanceof ApiError ? e.message : "Không tải được chi tiết lệnh.", loi: true }))
+      .then((r) => { if (!huy) { setCt(r); setLoiCt(false); } })
+      .catch((e) => {
+        if (huy) return;
+        setLoiCt(true);
+        setBao({ chu: e instanceof ApiError ? e.message : "Không tải được chi tiết lệnh.", loi: true });
+      })
       .finally(() => !huy && setTaiCt(false));
     return () => { huy = true; };
   }, [token, chonId, eventTick, nhip]);
@@ -393,8 +406,8 @@ export function XepLichPage({
     setDangGhi(true);
     const n = ct?.cum?.lsx.length ?? 1;
     try {
-      await api.xepLich.phatHanh(token, chonId);
-      setBao({ chu: n > 1 ? `Đã phát hành ${n} lệnh xuống xưởng.` : "Đã phát hành xuống xưởng." });
+      const r = await api.xepLich.phatHanh(token, chonId);
+      setBao(cauBaoPhatHanh(n, r.vat_tu));
       sau(chonId);
     } catch (e) {
       setBao({ chu: e instanceof ApiError ? e.message : "Không phát hành được.", loi: true });
@@ -475,7 +488,9 @@ export function XepLichPage({
     [dong, hienLuoi.hienXong],
   );
   const viTri = chonId === null ? -1 : dongThay.findIndex((d) => d.lsx_id === chonId);
-  const phutChay = useMemo(() => phutChayTrongCuaSo(dong, tu, soNgay), [dong, tu, soNgay]);
+  // Đếm đúng các lệnh lưới đang vẽ — lệnh đã xong bị ẩn mà vẫn cộng giờ thì đầu màn ghi "máy chạy
+  // 3 giờ" cạnh "0 lệnh trong khoảng".
+  const phutChay = useMemo(() => phutChayTrongCuaSo(dongThay, tu, soNgay), [dongThay, tu, soNgay]);
   const caPhut = useMemo(() => phutCa(cacCa), [cacCa]);
   const caDau = useMemo(() => cacCa.map((c) => c.tu.slice(0, 5)).sort()[0] ?? "00:00", [cacCa]);
   const truocDo = useMemo(() => {
@@ -583,6 +598,9 @@ export function XepLichPage({
           <ThanhLoc dieuKien={dieuKienLuoi} loc={locLuoi} onLoc={setLocLuoi} />
         </div>
         <span className="xa-gian" />
+        <button type="button" className="xa-btn" aria-haspopup="dialog" onClick={() => setMoKhoaMay(true)}>
+          <Wrench size={15} />Khoá máy
+        </button>
         <button ref={nutHienRef} type="button" className={`xa-btn${moHien ? " xa-btn--bat" : ""}`} aria-expanded={moHien} onClick={() => setMoHien((m) => !m)}>
           <SlidersHorizontal size={15} />Hiển thị
         </button>
@@ -631,6 +649,16 @@ export function XepLichPage({
       </div>
 
       <div className="xa-than">
+        {laDT ? (
+          <XlDanhSachDT
+            dong={dong}
+            vatTu={vatTu}
+            hienXong={hien.hienXong}
+            chonId={chonId}
+            trong={coLoc ? "Không có lệnh nào khớp bộ lọc." : undefined}
+            onChon={setChonId}
+          />
+        ) : (
         <main className="xa-luoi">
           <XlLuoi
             tu={tu}
@@ -652,6 +680,7 @@ export function XepLichPage({
             onThu={(id, gio, signal) => api.xepLich.thuMoc(token ?? "", id, gio, signal)}
           />
         </main>
+        )}
         {khayMo && (
           <XlKhay
             the={the}
@@ -698,7 +727,7 @@ export function XepLichPage({
 
       {bao && (
         <div className={`xa-toast${bao.loi ? " xa-toast--loi" : ""}`} role={bao.loi ? "alert" : "status"}>
-          <span>{bao.chu}</span>
+          <span title={bao.giai}>{bao.chu}</span>
           {bao.hoanTac && lui.length > 0 && (
             <button type="button" onClick={() => { setBao(null); void hoanTac(); }}><RotateCcw size={14} />Hoàn tác<kbd>Ctrl Z</kbd></button>
           )}
@@ -709,7 +738,7 @@ export function XepLichPage({
       {chonId !== null && (
         <XlNgan
           ct={ct && ct.lsx_id === chonId ? ct : null}
-          dangTai={taiCt}
+          dangTai={taiCt || (!(ct && ct.lsx_id === chonId) && !loiCt)}
           suaDuoc={suaDuoc}
           duyetDuoc={duyetDuoc}
           dangGhi={dangGhi}
@@ -730,6 +759,8 @@ export function XepLichPage({
           xuong={viTri >= 0 && viTri < dongThay.length - 1 ? () => setChonId(dongThay[viTri + 1].lsx_id) : undefined}
         />
       )}
+
+      <XlKhoaMay open={moKhoaMay} suaDuoc={suaDuoc} onDong={() => setMoKhoaMay(false)} onDoi={lamMoi} />
 
       <ConfirmDialog
         open={chePrompt !== null}

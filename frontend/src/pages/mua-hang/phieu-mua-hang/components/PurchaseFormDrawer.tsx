@@ -6,7 +6,7 @@
 // Hàm `save` (validate + gọi API) CỐ Ý Ở LẠI SHELL và truyền xuống làm handler của <form>.
 import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import { api, type DonViDungDuoc, type HangLoai, type PurchaseRequestRow, type SupplierRow } from "../../../../api/client";
-import { coDonViGoc } from "../../../../lib/khoGiay";
+import { coDonViGoc, coKho } from "../../../../lib/khoGiay";
 import { useAuth } from "../../../../auth/useAuth";
 import { Button } from "../../../../components/Button";
 import { ChonNgay } from "../../../../components/ChonNgay";
@@ -170,7 +170,11 @@ export function PurchaseFormDrawer({
   const nhieuYeuCau = new Set(form.lines.map((l) => l.yeu_cau_ma).filter(Boolean)).size > 1;
   const boPhanCua = new Map(nguon.map((n) => [n.code, n.bo_phan]));
   const nhieuBoPhan = new Set(nguon.map((n) => n.bo_phan).filter(Boolean)).size > 1;
-  const soCot = taoMoi ? 7 : 6;
+  // Khổ + Định lượng là cột riêng (spec 2026-10-24 §6): Khổ khi có dòng mang khổ (giấy + vật tư, khổ
+  // vật tư tuỳ chọn 27/10/2026), Định lượng chỉ khi có dòng giấy.
+  const coGiay = form.lines.some((l) => l.hang_loai === "giay");
+  const coCotKho = form.lines.some((l) => coKho(l.hang_loai));
+  const soCot = (taoMoi ? 7 : 6) + (coCotKho ? 1 : 0) + (coGiay ? 1 : 0);
 
   const batTuyChon = (index: number) =>
     setMoTuyChon((s) => {
@@ -184,6 +188,7 @@ export function PurchaseFormDrawer({
     const line = form.lines[index];
     const chon = dongDuocChon(line);
     const laGiay = line.hang_loai === "giay";
+    const laCoKho = coKho(line.hang_loai);
     const ds = dsCua(line);
     const dv = tenDonVi(line.unit) ?? line.unit;
     const tuyChon = chon && (moTuyChon.has(index) || (Number(line.discount_percent) || 0) > 0);
@@ -198,13 +203,13 @@ export function PurchaseFormDrawer({
     const boPhan = line.yeu_cau_ma ? boPhanCua.get(line.yeu_cau_ma) : null;
     // "Theo yêu cầu" là trường hợp thường — chỉ dựng chip khi món mua cho tồn kho hoặc cho lệnh.
     const coMuaCho = (line.mua_cho?.length ?? 0) > 0 || (line.loai_mua != null && line.loai_mua !== "theo_yeu_cau");
-    // Khổ mua của dòng giấy: hai cạnh, hoặc chỉ rộng. Chưa có khổ thì thẻ mời ghi — NCC chỉ được so
-    // trong cùng khổ, không khổ là không ai khớp.
-    const khoChu = !laGiay
+    // Khổ mua: hai cạnh, hoặc chỉ rộng. Giấy chưa có khổ thì thẻ mời ghi — NCC chỉ được so trong cùng
+    // khổ. Vật tư khổ tuỳ chọn: trống là món không khổ, thẻ vẫn bấm được để ghi.
+    const khoChu = !laCoKho
       ? null
       : line.kho_rong && line.kho_dai
         ? `${line.kho_rong} × ${line.kho_dai} mm`
-        : line.kho_rong ? `khổ ${line.kho_rong} mm` : "Chưa có khổ";
+        : line.kho_rong ? `khổ ${line.kho_rong} mm` : laGiay ? "Chưa có khổ" : "Không khổ";
     return [
       <tr key={index} className={chon ? undefined : "kna-mo"}>
         <td>
@@ -224,10 +229,6 @@ export function PurchaseFormDrawer({
                   <span>Không vào đơn này, dòng yêu cầu vẫn mở</span>
                 ) : (
                   <>
-                    {khoChu && (
-                      <button type="button" className="dfa-the-nho dfa-the-nho--bam" title="Sửa khổ mua"
-                        onClick={() => batTuyChon(index)}>{khoChu}</button>
-                    )}
                     {nhieuYeuCau && line.yeu_cau_ma && <span className="dfa-the-nho">{line.yeu_cau_ma}</span>}
                     {nhieuBoPhan && boPhan && <span className="dfa-the-nho">{boPhan}</span>}
                     {coMuaCho && <OMuaCho loai={line.loai_mua ? [line.loai_mua] : []} lenh={line.mua_cho} donVi={dv} />}
@@ -237,6 +238,15 @@ export function PurchaseFormDrawer({
             </div>
           </div>
         </td>
+        {coCotKho && (
+          <td>
+            {khoChu && chon && (
+              <button type="button" className="dfa-the-nho dfa-the-nho--bam" title="Sửa khổ mua"
+                onClick={() => batTuyChon(index)}>{khoChu}</button>
+            )}
+          </td>
+        )}
+        {coGiay && <td className="n">{laGiay ? (line.dinh_luong ?? <span className="kna-mo">–</span>) : ""}</td>}
         {taoMoi && (
           <td>
             {chon && (
@@ -245,6 +255,7 @@ export function PurchaseFormDrawer({
                   line={line}
                   suppliers={suppliers}
                   dsDonVi={ds}
+                  loi={daBamLuu}
                   onPick={(chao) =>
                     setLine(index, {
                       supplier_id: chao?.supplier_id ?? null,
@@ -257,8 +268,14 @@ export function PurchaseFormDrawer({
                             unit: chao.unit,
                             expected_unit_price: chao.unit_price,
                             vat_percent: chao.vat_percent,
-                            quantity: 0,
-                            doi_don_vi: true,
+                            // Giữ số đề nghị GỐC (đổi NCC lần hai không đè). NCC bán lại đúng ĐVT
+                            // đề nghị thì trả số lượng gốc về luôn.
+                            ...(() => {
+                              const goc = line.de_nghi ?? { so: line.quantity, unit: line.unit };
+                              return goc.unit === chao.unit
+                                ? { quantity: goc.so, de_nghi: null }
+                                : { quantity: 0, de_nghi: goc };
+                            })(),
                           }
                         : chao
                           ? {
@@ -280,22 +297,28 @@ export function PurchaseFormDrawer({
         )}
         <td className="n">
           {/* SỐ LƯỢNG MUA sửa được: mua khổ to hơn rồi tề, NCC chỉ bán chẵn ram… Mặc định = số yêu cầu. */}
-          <label className={`ycf-gi dfa-gi${daBamLuu && chon && !(line.quantity > 0) ? " loi" : ""}`}>
+          {/* Đổi ĐVT theo NCC: ô trống viền vàng + dòng xám số đề nghị gốc để quy đổi — không
+              dựng câu cảnh báo (cột hẹp, câu gãy hai dòng đỏ cả bảng). */}
+          <label className={`ycf-gi dfa-gi${
+            daBamLuu && chon && !(line.quantity > 0) ? " loi"
+              : chon && line.de_nghi && !(line.quantity > 0) ? " dfa-gi--cho" : ""}`}>
             <input
               inputMode="decimal"
               disabled={!chon}
               required={chon}
               aria-label={`Số lượng mua ${line.item_name}`}
+              placeholder={chon && line.de_nghi ? `Số ${dv}` : undefined}
               value={line.quantity > 0 ? String(line.quantity) : ""}
               onChange={(e) => setLine(index, {
                 quantity: Number(e.target.value.replace(",", ".").replace(/[^\d.]/g, "")) || 0,
-                doi_don_vi: false,
               })}
             />
-            <span title={line.doi_don_vi ? "Đơn vị nhà cung cấp bán" : "Đơn vị do bộ phận đề nghị khai"}>{dv}</span>
+            <span title={line.de_nghi ? "Đơn vị nhà cung cấp bán" : "Đơn vị do bộ phận đề nghị khai"}>{dv}</span>
           </label>
-          {chon && line.doi_don_vi && !(line.quantity > 0) && (
-            <div className="dfa-duoi ycd-vang">Đổi sang {dv} — gõ lại số lượng</div>
+          {chon && line.de_nghi && (
+            <div className="dfa-duoi dfa-duoi--1" title="Số lượng bộ phận đề nghị, trước khi đổi đơn vị theo nhà cung cấp">
+              Đề nghị {line.de_nghi.so > 0 ? so(line.de_nghi.so) : "?"} {tenDonVi(line.de_nghi.unit) ?? line.de_nghi.unit}
+            </div>
           )}
         </td>
         <td className="n">
@@ -338,8 +361,8 @@ export function PurchaseFormDrawer({
         <td>
           {chon && (
             <button type="button" className={`dfa-nut-tuy${tuyChon ? " is-mo" : ""}`}
-              aria-label={laGiay ? "Khổ mua, chiết khấu, ghi chú" : "Chiết khấu, ghi chú"}
-              title={laGiay ? "Khổ mua, chiết khấu, ghi chú" : "Chiết khấu, ghi chú"}
+              aria-label={laCoKho ? "Khổ mua, chiết khấu, ghi chú" : "Chiết khấu, ghi chú"}
+              title={laCoKho ? "Khổ mua, chiết khấu, ghi chú" : "Chiết khấu, ghi chú"}
               onClick={() => batTuyChon(index)}>
               <Icon name={tuyChon ? "minus" : "plus"} size={13} />
             </button>
@@ -350,7 +373,7 @@ export function PurchaseFormDrawer({
         <tr key={`${index}-tuy`} className="dfa-dong-tuy">
           <td colSpan={soCot}>
             <div className="dfa-tuy">
-              {laGiay && (
+              {laCoKho && (
                 <span className="dfa-tuy__o">
                   <span className="kna-mo">Khổ mua</span>
                   <KhungKho
@@ -528,9 +551,11 @@ export function PurchaseFormDrawer({
         </div>
 
         <div className="lds-bang lds-bang--nhap dfa-bang">
-          <table className="lds-g dfa-g" style={{ minWidth: taoMoi ? 900 : 700 }}>
+          <table className="lds-g dfa-g" style={{ minWidth: (taoMoi ? 900 : 700) + (coCotKho ? 124 : 0) + (coGiay ? 96 : 0) }}>
             <colgroup>
               <col />
+              {coCotKho && <col style={{ width: 124 }} />}
+              {coGiay && <col style={{ width: 96 }} />}
               {taoMoi && <col style={{ width: 230 }} />}
               <col style={{ width: 128 }} />
               <col style={{ width: 156 }} />
@@ -541,6 +566,8 @@ export function PurchaseFormDrawer({
             <thead>
               <tr>
                 <th>Vật tư</th>
+                {coCotKho && <th>Khổ</th>}
+                {coGiay && <th className="n">Định lượng</th>}
                 {taoMoi && <th>Nhà cung cấp</th>}
                 <th className="n">Số lượng</th>
                 <th className="n">Đơn giá</th>

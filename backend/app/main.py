@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from . import khoi_dong
+from .bat_loi_chung import BatLoiChung
 from .config import assert_secure_config, settings
 from .cong_dong_thoi import CongDongThoi, gioi_han_mac_dinh
 from .db import SessionLocal
@@ -53,6 +54,7 @@ from .routers import (
     delivery,
     kho_request,
     kho_voucher,
+    kho_nhap_tay,
     public_scan,
     khuon_be,
     danh_muc_xoa,
@@ -106,6 +108,7 @@ async def lifespan(app: FastAPI):
     bao_tri_task: asyncio.Task | None = None
     don_dep_task: asyncio.Task | None = None
     don_tep_task: asyncio.Task | None = None
+    phieu_luong_task: asyncio.Task | None = None
     if settings.care_reminder_seconds > 0:
         from .care_reminders import run_care_reminder_loop
         reminder_task = asyncio.create_task(run_care_reminder_loop(settings.care_reminder_seconds))
@@ -115,6 +118,11 @@ async def lifespan(app: FastAPI):
         from .bao_tri_reminders import run_bao_tri_reminder_loop
         bao_tri_task = asyncio.create_task(
             run_bao_tri_reminder_loop(max(60, settings.care_reminder_seconds * 10))
+        )
+        # Phiếu lương hẹn giờ công bố: tới giờ mở thì báo từng người (#39) — cùng nhịp nhắc hẹn.
+        from .services.phieu_luong_mo import run_phieu_luong_mo_loop
+        phieu_luong_task = asyncio.create_task(
+            run_phieu_luong_mo_loop(settings.care_reminder_seconds)
         )
         # Dọn refresh token quá hạn mỗi giờ (thay cho quét ở mỗi lượt đăng nhập).
         from .don_dinh_ky import run_don_dep_loop
@@ -129,7 +137,7 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
-        for task in (reminder_task, bao_tri_task, don_dep_task, don_tep_task, bridge_task):
+        for task in (reminder_task, bao_tri_task, don_dep_task, don_tep_task, phieu_luong_task, bridge_task):
             if task is not None:
                 task.cancel()
 
@@ -144,6 +152,8 @@ app.add_middleware(
     gioi_han=gioi_han_mac_dinh(),
     cho_toi_da=settings.cho_hang_doi_giay,
 )
+# Lỗi 500 chưa bắt trả JSON từ trong CORS — xem `app/bat_loi_chung.py`. Cũng khai TRƯỚC CORS.
+app.add_middleware(BatLoiChung)
 
 app.add_middleware(
     CORSMiddleware,
@@ -203,6 +213,8 @@ app.include_router(kho_voucher.router)
 app.include_router(kho_voucher.threshold_router)
 # Điều chuyển kho: /api/kho/dieu-chuyen — path RIÊNG, đăng ký TRƯỚC kho.router (path 1 đoạn).
 app.include_router(kho_voucher.dieu_chuyen_router)
+# Thêm / xoá / import / export hàng trên màn Tồn kho: /api/kho/ton/{kho_id}/hang/* — TRƯỚC kho.router.
+app.include_router(kho_nhap_tay.router)
 # Báo cáo kho (kế toán): /api/kho/bao-cao/* + /api/kho/khoa-so — TRƯỚC kho.router (path 1 đoạn).
 app.include_router(kho_baocao.router)
 app.include_router(notifications.router)

@@ -22,6 +22,7 @@ import {
   BangSanXuatMon, BuocGiaoHang, CanhBaoTre, ChanKhung, TomTat, coHangCum, napTruocTienDo, tomTatTienDo, useTienDoDon,
   viecTiepTheo,
 } from "./giao-hang/tien-do-don";
+import { duocHuyDon, trangThaiSanXuat } from "./don-hang-ban-dieu-kien";
 import {
   api,
   ApiError,
@@ -47,6 +48,7 @@ import { gopTheoNhom } from "../utils/gop-nhom";
 import { layHoaDonNapTruoc, layLenhNapTruoc, layNhatKyNapTruoc, napTruocNganDon } from "./napTruocNganDon";
 import "./don-hang-ban.css";
 import { fmtDateTime } from "../utils/format";
+import { homNayVN, ngayCuaMoc } from "../utils/ky";
 
 function vnd(v: number | null | undefined): string {
   if (v == null) return "—";
@@ -55,7 +57,7 @@ function vnd(v: number | null | undefined): string {
 function fmtDate(s: string | null): string {
   if (!s) return "—";
   const d = new Date(s);
-  return d.toLocaleDateString("vi-VN");
+  return d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 /** Tên gọi của người Việt là chữ cuối ("Nguyễn Thị Huyên" → "Huyên"); họ tên đủ để ở `title`. */
 const tenGoi = (ten: string) => ten.trim().split(/\s+/).pop() ?? ten;
@@ -161,9 +163,6 @@ export function DonHangBanPage({ navigate, openOrderId, openOrderChang, eventTic
   const canUpdate = can("don_hang_ban", "update");
   // Thu cọc = lập phiếu thu ⇒ hỏi Phiếu thu → Tạo (13/10/2026, trước đó là ô riêng của Đơn hàng bán).
   const canRecordDeposit = can("phieu_thu", "create");
-  // Hủy đơn đã chốt MẶC ĐỊNH BẬT cho vai có Sửa đơn (gỡ công tắc `approve_exception` 24/08/2026;
-  // luồng "duyệt đơn đặc thù" vốn đã bỏ nên cờ này giờ chỉ còn gác việc hủy đơn đã chốt).
-  const canApproveException = true;
 
   const [tab, setTab] = useState("all");
   const [q, setQ] = useState("");
@@ -369,7 +368,6 @@ export function DonHangBanPage({ navigate, openOrderId, openOrderChang, eventTic
           order={selected}
           canUpdate={canUpdate}
           canRecordDeposit={canRecordDeposit}
-          canApproveException={canApproveException}
           onClose={() => setSelected(null)}
           onSaved={(d) => {
             setSelected(d);
@@ -476,13 +474,15 @@ function ODon({ cot, o, mocNgay }: { cot: string; o: OrderRow; mocNgay: "tao" | 
       );
     }
     case "coc": {
-      // Đơn huỷ: cọc còn giữ của khách là việc kế toán phải trả — nói thẳng ra, không "Đủ cọc".
+      // Đơn huỷ: tiền khách còn giữ (cọc + tiền hoá đơn đã huỷ, 17/10/2026) là việc kế toán phải trả —
+      // nói thẳng ra, không "Đủ cọc".
       if (o.status === "cancelled") {
-        const conGiu = o.deposit_received - o.deposit_refunded;
+        const daNhan = o.tien_khach_da_nhan ?? o.deposit_received;
+        const conGiu = o.tien_khach_con_giu ?? 0;
         if (conGiu > 0) {
-          return <td title={`Đã thu ${vnd(o.deposit_received)}`}><ChipTT mau="cam" vuong>Còn giữ {soVN(conGiu)}</ChipTT></td>;
+          return <td title={`Đã nhận ${vnd(daNhan)}`}><ChipTT mau="cam" vuong>Còn giữ {soVN(conGiu)}</ChipTT></td>;
         }
-        return <td>{o.deposit_received > 0 ? <span className="lds-mu3">Đã trả lại</span> : <span className="lds-mu3">Không cọc</span>}</td>;
+        return <td>{daNhan > 0 ? <span className="lds-mu3">Đã trả lại</span> : <span className="lds-mu3">Không cọc</span>}</td>;
       }
       if (!o.deposit_required) return <td>{o.status === "draft" ? mu : <span className="lds-mu3">Không cọc</span>}</td>;
       return o.deposit_ok ? (
@@ -548,13 +548,12 @@ function ThanhKeoNgan() {
 }
 
 function OrderDrawer({
-  order, canUpdate, canRecordDeposit, canApproveException, onClose, onSaved, navigate,
+  order, canUpdate, canRecordDeposit, onClose, onSaved, navigate,
   eventTick, keToanTick, moChang,
 }: {
   order: OrderDetail;
   canUpdate: boolean;
   canRecordDeposit: boolean;
-  canApproveException: boolean;
   onClose: () => void;
   onSaved: (d: OrderDetail) => void;
   navigate?: (id: string, params?: Record<string, unknown>) => void;
@@ -575,10 +574,15 @@ function OrderDrawer({
   const [invoiceError, setInvoiceError] = useState<string | null>(null);
   const canCreateInvoice = can("phieu_thu", "create");
   const canCancelInvoice = can("phieu_thu", "cancel");
-  // Đơn đã huỷ còn cọc: "Trả lại cọc" = lập phiếu chi trả lại tiền cho khách (12/10/2026).
+  // Đơn đã huỷ còn tiền khách: nút trả lại = lập phiếu chi trả lại tiền cho khách (12/10/2026). Từ
+  // 17/10/2026 tiền còn giữ gồm cả tiền đã thu của hoá đơn đã huỷ — số do máy chủ tính, cùng hàng
+  // "Chờ trả lại khách" của Phiếu chi.
   const [traCoc, setTraCoc] = useState(false);
-  const cocConGiu = order.deposit_received - order.deposit_refunded;
-  const canCancel = (order.status === "draft" && canUpdate) || (order.status === "ordered" && canApproveException);
+  const cocConGiu = order.tien_khach_con_giu ?? 0;
+  const tienDaNhan = order.tien_khach_da_nhan ?? order.deposit_received;
+  const coTienHd = tienDaNhan > order.deposit_received;
+  // Hủy đơn (nháp hay đã chốt) = ô Sửa đơn, đúng cổng máy chủ (#53).
+  const canCancel = duocHuyDon(order.status, canUpdate);
 
   // `dungNapTruoc` chỉ ở lần nạp đầu của ngăn: lấy lại lời gọi đã bắn lúc bấm mở đơn.
   const taiHoaDon = useCallback(async (dungNapTruoc: boolean) => {
@@ -615,6 +619,18 @@ function OrderDrawer({
   const [acts, setActs] = useState<{ at: string; actor_name: string | null; action: string; detail: string }[]>([]);
   const isDraft = order.status === "draft";
   const [drawerTab, setDrawerTab] = useState<"overview" | "commercial" | "files" | "history">("overview");
+  // Tiền chiết khấu (hoàn lại khách) và kê (cộng sau giá bán, chi lại sau khi khách trả đủ) đều nằm
+  // trong thành tiền: tổng đơn, và ô từng dòng / cụm ("—" khi không có).
+  const tongCk = order.lines.reduce((t, l) => t + (l.chiet_khau ?? 0), 0);
+  const tongKe = order.lines.reduce((t, l) => t + (l.ke_gia ?? 0), 0);
+  const ckDong = (ds: { chiet_khau?: number | null }[]) => {
+    const t = ds.reduce((x, l) => x + (l.chiet_khau ?? 0), 0);
+    return t > 0 ? soVN(t) : "—";
+  };
+  const keDong = (ds: { ke_gia?: number | null }[]) => {
+    const t = ds.reduce((x, l) => x + (l.ke_gia ?? 0), 0);
+    return t > 0 ? soVN(t) : "—";
+  };
 
   const isChotDone = order.status === "ordered" || order.ordered_at != null;
   // Vòng đời: CHỐT (thông tin) → CỌC (kế toán thu, SAU chốt) → SẢN XUẤT. Cọc 'xong' = đã chốt VÀ
@@ -648,8 +664,8 @@ function OrderDrawer({
   const khoDone = td != null && tt.khoXong;
   const sxDone = lenhXongHet && khoDone;
   const giaoDone = td != null && tt.giaoXong;
-  const sxState: "chua" | "cho_kh" | "chay" =
-    !sxReleased ? "chua" : lenhs.length === 0 ? "cho_kh" : "chay";
+  // #54: không xem được lệnh thì `lenhs` rỗng — lấy "có lệnh" theo tiến độ máy chủ gộp.
+  const sxState = trangThaiSanXuat(sxReleased, lenhs.length, tt.coLenh);
   // Món có lệnh đã đóng hết mà hàng chưa đủ (máy chủ chốt `o = dong_thieu`) — không còn "đang chạy".
   const soMonDongThieu = (td?.cum ?? []).filter((c) => c.o === "dong_thieu").length;
   // Chỉ BÁO thiếu nguồn khi Kế hoạch đã bắt đầu lên lệnh: trước đó mọi món đều chưa có lệnh, báo
@@ -711,12 +727,15 @@ function OrderDrawer({
     { k: "hoadon", nhan: "Hóa đơn", sub: invoiceStageLabel.toLowerCase(), xong: invoiceStage === "full" },
   ];
 
+  // Nạp lại mỗi khi đơn đổi (Lưu, chốt, cọc… trả về đơn mới — lỗi #64). Chỉ lần đầu lấy lời gọi bắn
+  // sẵn lúc bấm mở đơn; các lần sau phải hỏi lại, bản bắn sẵn là nhật ký TRƯỚC thao tác.
+  const nkLan = useRef(0);
   useEffect(() => {
-    if (token) {
-      (layNhatKyNapTruoc(order.id) || api.orders.activity(token, order.id))
-        .then((r) => setActs(r.items)).catch(() => {});
-    }
-  }, [token, order.id]);
+    if (!token) return;
+    const dau = nkLan.current++ === 0;
+    ((dau && layNhatKyNapTruoc(order.id)) || api.orders.activity(token, order.id))
+      .then((r) => setActs(r.items)).catch(() => {});
+  }, [token, order]);
 
   useEffect(() => {
     // Đơn hủy → dừng chuỗi tại "Chốt" (đã có khối lý-do-hủy riêng), đừng để mặc định trôi
@@ -737,7 +756,7 @@ function OrderDrawer({
   // tính đơn. Mỗi thẻ chặng CHỈ nói chuyện của chặng đó; mỗi thông tin nằm đúng một chỗ: hạn giao ở
   // dòng việc tiếp theo, ngày chốt ở thẻ Chốt, người phụ trách ở đầu ngăn, báo giá nguồn ở thẻ Đơn hàng.
   const soNgayHen = order.delivery_committed_date && order.ordered_at
-    ? Math.round((Date.parse(order.delivery_committed_date.slice(0, 10)) - Date.parse(order.ordered_at.slice(0, 10))) / 86_400_000)
+    ? Math.round((Date.parse(order.delivery_committed_date.slice(0, 10)) - Date.parse(ngayCuaMoc(order.ordered_at))) / 86_400_000)
     : null;
   const phieuCuoi = order.deposits.length > 0
     ? order.deposits.reduce((a, d) => (d.created_at > a.created_at ? d : a))
@@ -842,7 +861,8 @@ function OrderDrawer({
                                 ))}
                               </span>
                             )}
-                            {viec.nut && (viec.nut.toi !== activeStep) && (
+                            {viec.nut && (viec.nut.toi !== activeStep)
+                              && (viec.nut.toi !== "ke-hoach-sx" || can("san_xuat", "read")) && (
                               <Button variant="secondary" className="dhb__viec-nut"
                                 onClick={() => {
                                   const toi = viec.nut!.toi;
@@ -891,15 +911,15 @@ function OrderDrawer({
                         <TomTat d={[
                           { nhan: "Lý do hủy", so: order.cancel_reason ?? "—" },
                           ...(order.cancel_fault ? [{ nhan: "Lỗi tại", so: order.cancel_fault === "khach" ? "Khách hàng" : "Xưởng in" }] : []),
-                          ...(order.deposit_received > 0 ? [
-                            { nhan: "Cọc đã nhận", so: soVN(order.deposit_received) },
+                          ...(tienDaNhan > 0 ? [
+                            { nhan: coTienHd ? "Tiền khách đã đưa" : "Cọc đã nhận", dien: coTienHd ? "cọc và hóa đơn đã hủy" : undefined, so: soVN(tienDaNhan) },
                             ...(order.deposit_refunded > 0 ? [{ nhan: "Đã trả lại", so: soVN(order.deposit_refunded) }] : []),
-                            { nhan: "Cọc còn giữ", so: soVN(cocConGiu), tong: true, tone: cocConGiu > 0 ? "chu" as const : undefined },
+                            { nhan: "Còn giữ", so: soVN(cocConGiu), tong: true, tone: cocConGiu > 0 ? "chu" as const : undefined },
                           ] : []),
                         ]} />
                         {cocConGiu > 0 && order.customer_id != null && can("phieu_chi", "create") && (
-                          <ChanKhung chu="Đơn đã hủy nhưng còn giữ cọc của khách.">
-                            <button type="button" className="btn" onClick={() => setTraCoc(true)}>Trả lại cọc</button>
+                          <ChanKhung chu={coTienHd ? "Đơn đã hủy nhưng còn giữ tiền của khách." : "Đơn đã hủy nhưng còn giữ cọc của khách."}>
+                            <button type="button" className="btn" onClick={() => setTraCoc(true)}>{coTienHd ? "Trả lại tiền khách" : "Trả lại cọc"}</button>
                           </ChanKhung>
                         )}
                       </>
@@ -920,13 +940,14 @@ function OrderDrawer({
                             so: soVN(order.deposit_required) },
                           ...order.deposits.map((d) => ({
                             khoa: `pt-${d.id}`,
-                            nhan: (
+                            nhan: can("phieu_thu", "read") ? (
                               <button type="button" className="dhb__td-link" title="Mở phiếu thu này bên Kế toán"
                                 onClick={() => navigate?.("ke-toan-phieu-thu", { focusReceiptQuery: d.code })}>
                                 {d.doc_no ?? d.code}
                               </button>
-                            ),
-                            dien: `${RECEIPT_METHOD_LABELS[d.receipt_method] ?? d.receipt_method} lúc ${fmtDateTime(d.created_at)}`,
+                            ) : (d.doc_no ?? d.code),
+                            dien: `${RECEIPT_METHOD_LABELS[d.receipt_method] ?? d.receipt_method} lúc ${fmtDateTime(d.created_at)}`
+                              + (d.gop && d.tong_phieu ? ` phiếu gộp ${soVN(d.tong_phieu)}` : ""),
                             so: soVN(d.amount),
                           })),
                           { nhan: "Đã thu", dien: order.deposits.length > 0 ? `${order.deposits.length} phiếu thu` : undefined,
@@ -983,12 +1004,14 @@ function OrderDrawer({
                           <BangSanXuatMon td={td}
                             onMoLenh={navigate && can("san_xuat", "read") ? (id) => navigate("ke-hoach-sx", { openLsxId: id }) : undefined} />
                         </div>
-                        <ChanKhung chu="Theo dõi từng công đoạn của lệnh ở Kế hoạch sản xuất.">
-                          <button type="button" className="btn"
-                            onClick={() => navigate?.("ke-hoach-sx", { openSxOrderId: order.id })}>
-                            Mở Kế hoạch sản xuất ↗
-                          </button>
-                        </ChanKhung>
+                        {can("san_xuat", "read") && (
+                          <ChanKhung chu="Theo dõi từng công đoạn của lệnh ở Kế hoạch sản xuất.">
+                            <button type="button" className="btn"
+                              onClick={() => navigate?.("ke-hoach-sx", { openSxOrderId: order.id })}>
+                              Mở Kế hoạch sản xuất ↗
+                            </button>
+                          </ChanKhung>
+                        )}
                       </>
                     )}
                   </TheChang>
@@ -1020,7 +1043,9 @@ function OrderDrawer({
                 <TheBen tieuDe="Đơn hàng">
                   <DongBen k="Nguồn" v={order.source_type === "bao_gia" && order.quotation_code ? (
                     <>
-                      <button type="button" className="dhb__td-link" onClick={moBaoGia}>{order.quotation_code} ↗</button>
+                      {can("bao_gia", "read")
+                        ? <button type="button" className="dhb__td-link" onClick={moBaoGia}>{order.quotation_code} ↗</button>
+                        : order.quotation_code}
                       {order.quotation_version != null && <span className="dhb__muted dhb__ben-phu">bản {order.quotation_version}</span>}
                     </>
                   ) : "Nhập giá tay"} />
@@ -1028,7 +1053,7 @@ function OrderDrawer({
                   {order.parent_order_no && <DongBen k="Đơn gốc" v={order.parent_order_no} />}
                   <DongBen k="Số PO khách" v={order.customer_po_no || "—"} />
                   <DongBen k="Ngày tạo" v={<span className="dhb__mono">{fmtDate(order.created_at)}</span>} />
-                  <DongBen k="Cọc quy định" v={order.deposit_pct != null ? `${order.deposit_pct}%` : "—"} />
+                  <DongBen k="Cọc quy định" v={order.deposit_amount != null ? `${soVN(order.deposit_amount)} đ` : order.deposit_pct != null ? `${order.deposit_pct}%` : "—"} />
                 </TheBen>
 
                 {/* Lưu ý sản xuất — sửa được cả khi đã chốt (đường hẹp D3 → realtime bàn Kế hoạch). */}
@@ -1070,6 +1095,10 @@ function OrderDrawer({
                         <th>Đơn vị</th>
                         <th className="dhb__text-right">Đơn giá</th>
                         <th className="dhb__text-right">VAT</th>
+                        <th className="dhb__text-right" title="Đã nằm trong đơn giá — chi lại cho khách khi hóa đơn thu đủ">Chiết khấu</th>
+                        {tongKe > 0 && (
+                          <th className="dhb__text-right" title="Đã cộng vào đơn giá — chi lại cho người bên khách, trừ thuế TNDN, khi hóa đơn thu đủ">Kê</th>
+                        )}
                         <th className="dhb__text-right">Thành tiền</th>
                       </tr>
                     </thead>
@@ -1097,6 +1126,8 @@ function OrderDrawer({
                             <td>{g.donViTinh || "—"}</td>
                             <td className="dhb__mono dhb__text-right">{g.donGia == null ? "—" : soVN(g.donGia)}</td>
                             <td className="dhb__mono dhb__text-right">{g.vatPct === null ? "—" : `${g.vatPct}%`}</td>
+                            <td className="dhb__mono dhb__text-right">{ckDong(g.goc)}</td>
+                            {tongKe > 0 && <td className="dhb__mono dhb__text-right">{keDong(g.goc)}</td>}
                             <td className="dhb__mono dhb__text-right">{soVN(g.thanhTien)}</td>
                           </tr>,
                           ...(dongLe ? [] : g.goc.map((l, k) => (
@@ -1107,6 +1138,8 @@ function OrderDrawer({
                               <td>{l.don_vi_tinh || "—"}</td>
                               <td className="dhb__mono dhb__text-right">{l.unit_price_snapshot == null ? "—" : soVN(l.unit_price_snapshot)}</td>
                               <td className="dhb__mono dhb__text-right">{l.vat_pct_estimate}%</td>
+                              <td className="dhb__mono dhb__text-right">{ckDong([l])}</td>
+                              {tongKe > 0 && <td className="dhb__mono dhb__text-right">{keDong([l])}</td>}
                               <td className="dhb__mono dhb__text-right">{l.line_total == null ? "—" : soVN(l.line_total)}</td>
                             </tr>
                           ))),
@@ -1116,8 +1149,20 @@ function OrderDrawer({
                   </table>
                 </div>
                 <div className="dhb__hh-tong">
+                  {/* Khoảng trống bên trái khối tổng: nói một lần chiết khấu / kê là gì, ai nhận, bao giờ chi. */}
+                  {(tongCk > 0 || tongKe > 0) && (
+                    <p className="dhb__hh-ghi">
+                      {tongCk > 0 && tongKe > 0 ? "Chiết khấu và kê đã nằm trong đơn giá" : tongCk > 0 ? "Chiết khấu đã nằm trong đơn giá" : "Kê đã nằm trong đơn giá"}
+                      . Khách trả đủ hóa đơn nào thì kế toán chi lại phần của hóa đơn đó
+                      {tongCk > 0 ? ": chiết khấu trả lại cho khách" : ""}
+                      {tongCk > 0 && tongKe > 0 ? "; " : tongKe > 0 ? ": " : ""}
+                      {tongKe > 0 ? "kê trả cho người bên khách sau khi trừ thuế TNDN" : ""}.
+                    </p>
+                  )}
                   <TomTat d={[
                     { nhan: "Cộng trước VAT", so: order.total == null ? "—" : soVN(order.total) },
+                    ...(tongCk > 0 ? [{ nhan: "Trong đó chiết khấu", so: soVN(tongCk) }] : []),
+                    ...(tongKe > 0 ? [{ nhan: "Trong đó kê", so: soVN(tongKe) }] : []),
                     { nhan: "Thuế VAT", so: order.total == null ? "—" : soVN(order.total_with_vat - order.total) },
                     { nhan: "Tổng gồm VAT", so: soVN(order.total_with_vat), tong: true },
                   ]} />
@@ -1188,7 +1233,8 @@ function OrderDrawer({
           <TraLaiTienKhachModal
             khachId={order.customer_id}
             khachTen={order.customer_name ?? "Khách hàng"}
-            don={{ id: order.id, ma: order.order_no, daNhan: order.deposit_received, conLai: cocConGiu }}
+            don={{ id: order.id, ma: order.order_no, daNhan: tienDaNhan, conLai: cocConGiu,
+              ...(coTienHd ? { daTraLai: order.deposit_refunded } : {}) }}
             onClose={() => setTraCoc(false)}
             onDone={() => {
               setTraCoc(false);
@@ -1259,11 +1305,7 @@ function InvoicePanel({
   navigate?: (id: string, params?: Record<string, unknown>) => void;
 }) {
   const { token } = useAuth();
-  const today = (() => {
-    const now = new Date();
-    const offset = now.getTimezoneOffset() * 60_000;
-    return new Date(now.getTime() - offset).toISOString().slice(0, 10);
-  })();
+  const today = homNayVN();
   // Lượt đang ghi hóa đơn: hóa đơn lập theo từng lượt khách đã nhận, không vượt hàng của lượt.
   const [luotGhi, setLuotGhi] = useState<LuotGiaoHoaDon | null>(null);
   const showCreate = luotGhi !== null;
@@ -1280,15 +1322,26 @@ function InvoicePanel({
   const issued = book?.items.filter((item) => item.status === "issued") ?? [];
   const outstanding = issued.reduce((sum, item) => sum + item.remaining_amount, 0);
   const truCoc = issued.reduce((sum, item) => sum + item.deposit_offset_amount, 0);
-  const daTra = issued.reduce((sum, item) => sum + item.direct_received_amount, 0);
+  // "Khách đã trả" chỉ tính tới giá trị hóa đơn; khoản trả dư là tiền chờ trả lại — hiện riêng một dòng.
+  const daTra = issued.reduce((sum, item) => sum + Math.min(item.direct_received_amount, item.amount_vnd), 0);
+  // Số còn phải trả lại lấy từ máy chủ: đã trừ phần chi trả lại rồi, và cấn quỹ của đơn vào hóa đơn khác.
+  const traDu = book?.cho_tra_lai ?? 0;
   const phieuThu = book?.phieu_thu ?? [];
+  // Tiền trả lại khách KHÔNG gắn đơn cộng nợ lại vào hoá đơn (17/10/2026) là khoản RIÊNG
+  // (`hoan_khong_don`): trừ cọc / đã trả giữ số thật của phiếu, tóm tắt thêm một dòng cộng.
+  const hoanNgoai = issued.reduce((sum, item) => sum + (item.hoan_khong_don ?? 0), 0);
+  const thuHdHuy = cancelTarget?.direct_received_amount ?? 0;
+  // Tiền của hoá đơn đã huỷ về quỹ của đơn như cọc ⇒ dòng trừ ghi cả hai loại phiếu (17/10/2026).
+  const phieuHdHuy = book?.phieu_thu_hd_huy ?? [];
   // Số phiếu thu mở phiếu bên Kế toán — cùng cách chặng Cọc.
   const linkPhieu = (code: string, docNo: string | null) => navigate ? (
     <button type="button" className="dhb__td-link" title="Mở phiếu thu này bên Kế toán"
       onClick={() => navigate("ke-toan-phieu-thu", { focusReceiptQuery: code })}>{docNo ?? code}</button>
   ) : <span>{docNo ?? code}</span>;
   const depositAlreadyOffset = issued.reduce((sum, item) => sum + item.deposit_offset_amount, 0);
-  const depositAvailable = Math.max(0, (book?.deposit_received ?? 0) - depositAlreadyOffset);
+  // Tiền có thể cấn = cọc + tiền hoá đơn đã huỷ về quỹ đơn, trừ phần đã cấn (L-VAI-36).
+  const tienHdHuy = phieuHdHuy.reduce((sum, p) => sum + p.amount, 0);
+  const depositAvailable = Math.max(0, (book?.deposit_received ?? 0) + tienHdHuy - depositAlreadyOffset);
   const enteredAmount = Math.max(0, Number(amount || 0));
   const expectedOffset = Math.min(depositAvailable, enteredAmount);
   const expectedDebt = Math.max(0, enteredAmount - expectedOffset);
@@ -1400,7 +1453,15 @@ function InvoicePanel({
           <small>{fmtDate(item.invoice_date)}</small>
         </td>
         <td className="dhb__mono dhb__muted">{item.invoice_symbol}</td>
-        <td className="dhb__mono dhb__text-right">{soVN(item.amount_vnd)}</td>
+        <td className="dhb__text-right dhb__g-hai">
+          <span className="dhb__mono">{soVN(item.amount_vnd)}</span>
+          {/* Chiết khấu / kê của hóa đơn (20/10/2026) — trước VAT, chi lại khách khi hóa đơn thu đủ. */}
+          {(item.chiet_khau ?? 0) > 0 && <small>chiết khấu {soVN(item.chiet_khau ?? 0)}</small>}
+          {(item.ck_da_chi ?? 0) > 0 && <small>đã chi chiết khấu {soVN(item.ck_da_chi ?? 0)}</small>}
+          {(item.ke_gia ?? 0) > 0 && <small>kê {soVN(item.ke_gia ?? 0)}</small>}
+          {(item.ke_thue_tndn ?? 0) > 0 && <small>thuế TNDN trên kê {soVN(item.ke_thue_tndn ?? 0)}</small>}
+          {(item.ke_da_chi ?? 0) > 0 && <small>đã chi kê {soVN(item.ke_da_chi ?? 0)}</small>}
+        </td>
         <td className={item.due_date && !huy ? "dhb__mono" : "dhb__muted"}>
           {huy ? "" : item.due_date ? fmtDate(item.due_date) : "chưa đặt"}
         </td>
@@ -1411,13 +1472,13 @@ function InvoicePanel({
               ? <span className="dhb__mono">{soVN(item.remaining_amount)}</span>
               : <span><ChipTT mau="la">Đã thu đủ</ChipTT></span>}
           {/* Vì sao còn nợ nhỏ hơn giá trị: phần trừ cọc và phần khách đã trả của chính hóa đơn này. */}
-          {!huy && item.deposit_offset_amount > 0 && <small>trừ cọc {soVN(item.deposit_offset_amount)}</small>}
+          {!huy && item.deposit_offset_amount > 0 && <small>{phieuHdHuy.length > 0 ? "trừ tiền đã thu" : "trừ cọc"} {soVN(item.deposit_offset_amount)}</small>}
           {!huy && item.direct_received_amount > 0 && <small>đã trả {soVN(item.direct_received_amount)}</small>}
+          {!huy && (item.hoan_khong_don ?? 0) > 0 && <small>cộng lại {soVN(item.hoan_khong_don ?? 0)} đã trả khách ngoài đơn</small>}
         </td>
         <td className="dhb__text-right dhb__g-nut">
-          {/* ĐÃ CÓ PHIẾU THU thì KHÔNG bày nút hủy (chủ 22/08/2026) — máy chủ vốn đã chặn.
-              Dùng `direct_received_amount`: cọc cấn trừ gắn với ĐƠN, không chặn hủy. */}
-          {!huy && canCancel && item.direct_received_amount <= 0 && (
+          {/* Khách đã trả vẫn hủy được (17/10/2026): tiền về quỹ của đơn, trừ vào hóa đơn ghi lại. */}
+          {!huy && canCancel && (
             <button type="button" className="dhb__td-link dhb__td-link--do" title="Hủy hóa đơn"
               onClick={() => { setCancelTarget(item); setCancelReason(""); setFormError(null); }}>
               Hủy
@@ -1444,17 +1505,40 @@ function InvoicePanel({
               tone: (book.invoiceable_amount ?? 0) > 0 ? "chu" : undefined },
             { nhan: "Đã ghi hóa đơn", dien: issued.length > 0 ? `${issued.length} hóa đơn` : undefined, so: soVN(book.invoiced_amount) },
             ...(truCoc > 0 ? [{
-              nhan: "Trừ cọc",
-              dien: <span className="dhb__g-cach">{order.deposits.map((d) => <span key={d.id}>{linkPhieu(d.code, d.doc_no)}</span>)}</span>,
+              nhan: phieuHdHuy.length > 0 ? "Trừ tiền đã thu" : "Trừ cọc",
+              dien: (
+                <span className="dhb__g-cach">
+                  {order.deposits.map((d) => <span key={d.id}>{linkPhieu(d.code, d.doc_no)}</span>)}
+                  {phieuHdHuy.map((p) => <span key={`h${p.id}`}>{linkPhieu(p.code, p.doc_no)}</span>)}
+                </span>
+              ),
               so: `−${soVN(truCoc)}`,
             }] : []),
             ...(daTra > 0 ? [{
               nhan: "Khách đã trả",
-              dien: <span className="dhb__g-cach">{phieuThu.map((p) => <span key={p.id}>{linkPhieu(p.code, p.doc_no)}</span>)}</span>,
+              dien: (
+                <span className="dhb__g-cach">
+                  {phieuThu.map((p) => (
+                    <span key={p.id} title={p.gop ? `Phiếu gộp nhiều chứng từ. Phần của hoá đơn này ${soVN(p.amount)}` : undefined}>
+                      {linkPhieu(p.code, p.doc_no)}
+                    </span>
+                  ))}
+                </span>
+              ),
               so: `−${soVN(daTra)}`,
+            }] : []),
+            ...(hoanNgoai > 0 ? [{
+              nhan: "Đã trả lại khách ngoài đơn",
+              dien: "cộng nợ lại",
+              so: `+${soVN(hoanNgoai)}`,
             }] : []),
             { nhan: "Còn phải thu", dien: "trên các hóa đơn đã ghi", so: soVN(outstanding), tong: true,
               tone: outstanding > 0 ? "chu" : undefined },
+            ...(traDu > 0 ? [{
+              nhan: "Khách trả dư",
+              dien: "chờ trả lại ở Phiếu chi",
+              so: soVN(traDu),
+            }] : []),
           ]} />
 
           {(luotGiao.length > 0 || book.items.length > 0) && (
@@ -1548,7 +1632,13 @@ function InvoicePanel({
             <form className="dhb__invoice-cancel-form" style={{ margin: "0 20px 12px" }} onSubmit={cancelInvoice}>
               <div>
                 <span>Hủy hóa đơn {cancelTarget.invoice_number}</span>
-                <small>Hóa đơn đã có phiếu thu sẽ không thể hủy. Hãy hủy phiếu thu liên quan trước.</small>
+                {thuHdHuy > 0 ? (
+                  <small>
+                    {`Khách đã trả ${soVN(thuHdHuy)} cho hóa đơn này. Phiếu thu giữ nguyên, số tiền được trừ vào hóa đơn ghi lại. Đơn không còn gì để ghi hóa đơn thì khoản này sang Phiếu chi, mục Chờ trả lại khách.`}
+                  </small>
+                ) : (
+                  <small>Hủy xong, lượt giao của hóa đơn này ghi lại được hóa đơn mới.</small>
+                )}
               </div>
               <textarea className="dhb__input" rows={2} value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} placeholder="Lý do hủy *" />
               <div className="dhb__invoice-form-actions">
@@ -1587,7 +1677,7 @@ function InvoicePanel({
                 </label>
                 <label>
                   <span>Ngày hóa đơn <b>*</b></span>
-                  <ChonNgay className="dhb__input" aria-label="Ngày hóa đơn" min={order.ordered_at?.slice(0, 10)} max={today} value={invoiceDate} onChange={(v) => { setInvoiceDate(v); setFormError(null); }} />
+                  <ChonNgay className="dhb__input" aria-label="Ngày hóa đơn" min={order.ordered_at ? ngayCuaMoc(order.ordered_at) : undefined} max={today} value={invoiceDate} onChange={(v) => { setInvoiceDate(v); setFormError(null); }} />
                 </label>
                 <label>
                   <span>Giá trị hóa đơn <b>*</b></span>
@@ -1770,12 +1860,21 @@ function EditDialog({ order, onCancel, onSaved }: { order: OrderDetail; onCancel
   const [deliveryNote, setDeliveryNote] = useState(order.delivery_note ?? "");
   const [productionNote, setProductionNote] = useState(order.production_note ?? "");
   const [isRush, setIsRush] = useState(order.is_rush);
-  const [depositPct, setDepositPct] = useState(order.deposit_pct != null ? String(order.deposit_pct) : "");
+  const [depositPct, setDepositPct] = useState(order.deposit_pct != null ? String(order.deposit_pct).replace(".", ",") : "");
+  // Cọc hai tab (20/10/2026): "%" trên tổng đơn gồm VAT hoặc "Số" tiền gõ thẳng. Lưu tab nào thì máy
+  // chủ xoá cách kia. Số tiền không vượt tổng đơn gồm VAT.
+  const [cocKieu, setCocKieu] = useState<"pct" | "so">(order.deposit_amount != null ? "so" : "pct");
+  const [depositAmount, setDepositAmount] = useState(order.deposit_amount != null ? String(order.deposit_amount) : "");
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   async function save() {
     if (!token) return;
+    const tienCoc = depositAmount === "" ? null : Number(depositAmount);
+    if (cocKieu === "so" && tienCoc != null && tienCoc > order.total_with_vat) {
+      setErr(`Tiền cọc không được vượt giá trị đơn hàng (${soVN(order.total_with_vat)} đ).`);
+      return;
+    }
     setSaving(true);
     setErr(null);
     try {
@@ -1785,7 +1884,10 @@ function EditDialog({ order, onCancel, onSaved }: { order: OrderDetail; onCancel
         delivery_note: deliveryNote.trim() || null,
         production_note: productionNote.trim() || null,
         is_rush: isRush,
-        deposit_pct: depositPct.trim() === "" ? null : Number(depositPct),
+        ...(cocKieu === "so"
+          ? { deposit_amount: tienCoc, ...(tienCoc == null ? { deposit_pct: null } : {}) }
+          : { deposit_pct: depositPct.trim() === "" ? null : Math.min(100, Number(depositPct.replace(",", ".")) || 0),
+              ...(depositPct.trim() === "" ? { deposit_amount: null } : {}) }),
       });
       onSaved(d);
     } catch (e: unknown) {
@@ -1800,19 +1902,41 @@ function EditDialog({ order, onCancel, onSaved }: { order: OrderDetail; onCancel
       <div onClick={(e) => e.stopPropagation()} className="dhb__modal-content" style={{ width: 480, display: "grid", gap: 8 }}>
       <h3 className="dhb__modal-title" style={{ fontSize: 18, margin: 0 }}>Sửa đơn {order.order_no}</h3>
       <Field label="Số PO khách"><input value={po} onChange={(e) => setPo(e.target.value)} className="dhb__input" /></Field>
-      <Field label="% cọc">
-        <OGoDinhDang
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          value={depositPct}
-          onChange={(e) => {
-            const digits = e.target.value.replace(/[^0-9]/g, "");
-            setDepositPct(digits === "" ? "" : String(Math.min(100, Number(digits))));
-          }}
-          placeholder="vd 30"
-          className="dhb__input"
-        />
+      <Field label="Cọc phải thu">
+        <div className="dhb__coc">
+          <div className="dhb__coc-tab" role="tablist" aria-label="Cọc phải thu — cách nhập">
+            {(["pct", "so"] as const).map((k) => (
+              <button key={k} type="button" role="tab" aria-selected={cocKieu === k}
+                className={cocKieu === k ? "is-on" : undefined} onClick={() => { setCocKieu(k); setErr(null); }}>
+                {k === "pct" ? "%" : "Số"}
+              </button>
+            ))}
+          </div>
+          {cocKieu === "pct" ? (
+            <OGoDinhDang
+              type="text"
+              inputMode="decimal"
+              aria-label="% cọc"
+              value={depositPct}
+              onChange={(e) => {
+                // Nhận số thập phân "12,5" (L-VAI-33): giữ chữ số và MỘT dấu phẩy/chấm; kẹp 100 lúc gửi.
+                const v = e.target.value.replace(/[^0-9.,]/g, "");
+                const i = v.search(/[.,]/);
+                setDepositPct(i < 0 ? v : v.slice(0, i) + "," + v.slice(i + 1).replace(/[.,]/g, ""));
+              }}
+              placeholder="vd 30"
+              className="dhb__input"
+            />
+          ) : (
+            <span className="dhb__invoice-money-wrap">
+              <OGoDinhDang className="dhb__input dhb__invoice-money" inputMode="numeric" aria-label="Tiền cọc"
+                value={depositAmount ? Number(depositAmount).toLocaleString("vi-VN") : ""}
+                onChange={(e) => { setDepositAmount(e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "")); setErr(null); }}
+                placeholder={`tối đa ${soVN(order.total_with_vat)}`} />
+              <i>đ</i>
+            </span>
+          )}
+        </div>
       </Field>
       <Field label="Ngày giao cam kết"><ChonNgay aria-label="Ngày giao cam kết" value={date} onChange={(v) => setDate(v)} className="dhb__input" /></Field>
       {/* Địa chỉ giao + người nhận: KẾ THỪA từ báo giá gốc (Sale chọn ở màn Báo giá) — chỉ đọc ở

@@ -30,7 +30,10 @@ LOAI_GIAY = "giay"
 LOAI_VAT_TU = "vat_tu"
 LOAI_CONG_DOAN = "cong_doan"
 LOAI_QUY_DOI = "quy_doi"
-LOAI = (LOAI_GIAY, LOAI_VAT_TU, LOAI_CONG_DOAN, LOAI_QUY_DOI)
+# Ô "Công thức khoán" của Công đoạn (21/10/2026) — chạy THẬT ở lần ghi sản lượng: bộ `quy_doi` +
+# ba chip của lần ghi (`_RIENG_KHOAN`). Tách loại riêng để ba chip ấy không lọt vào ô quy đổi.
+LOAI_KHOAN = "khoan"
+LOAI = (LOAI_GIAY, LOAI_VAT_TU, LOAI_CONG_DOAN, LOAI_QUY_DOI, LOAI_KHOAN)
 
 _TIEN = (LOAI_GIAY, LOAI_VAT_TU, LOAI_CONG_DOAN)   # ba ô công thức tiền
 _MOI_O = (*_TIEN, LOAI_QUY_DOI)                    # bộ CHUNG — có mặt ở cả bốn ô
@@ -39,7 +42,7 @@ _MOI_O = (*_TIEN, LOAI_QUY_DOI)                    # bộ CHUNG — có mặt �
 #
 # BỘ CHUNG 17 BIẾN (15 + hai chip quy cách sách, 03/09/2026) + đúng MỘT biến đơn giá cho ô nào có
 # mục để lấy giá, + năm chip TẦNG BƯỚC cho hai ô đứng ở một bước:
-#     Giấy 19 · Vật tư 22 · Công đoạn 19 · Quy đổi 22 (Vật tư mở thêm chip bước 03/10/2026)
+#     Giấy 20 · Vật tư 23 · Công đoạn 20 · Quy đổi 23 (+ `so_mau_phu` 16/10/2026) (Vật tư mở thêm chip bước 03/10/2026)
 # Con số này bị khoá bằng test (`test_bon_o_dung_chung_bo_bien_va_hai_chip_rieng_cua_buoc`).
 # Công đoạn KHÔNG có biến tiền — không có ô nhập đơn giá ở cả phiếu lẫn danh mục, và 13/13 công
 # thức đang gõ đơn giá thẳng vào công thức. Quy đổi dùng chung bộ 16: nó chỉ chạy ở TẦNG LỆNH
@@ -94,10 +97,15 @@ _BANG: tuple[tuple[str, str, str, str, str, tuple[str, ...]], ...] = (
     ("to_nguyen", "Tờ giấy nguyên", "Số tờ giấy nguyên tiêu hao (giấy to chưa cắt)", "tờ",
      "CHUỖI BÙ HAO NGƯỢC — đọc tại bước xả giấy; không có bước xả thì chia số mảnh xả", _MOI_O),
     # --- Quy cách in ----------------------------------------------------------------------------
-    ("so_mau", "Số màu in", "Tổng số màu in (mặt A + mặt B)", "màu",
-     "dẫn xuất từ TẬP MỰC mỗi mặt, không phải số gõ tay", _MOI_O),
-    ("so_mau_pha", "Số màu pha", "Số màu pha riêng (Pantone) trong tổng số màu", "màu",
-     "dẫn xuất từ tập mực — phần màu pha riêng", _MOI_O),
+    # 16/10/2026: "Số màu in" = SỐ KẼM một tay, đổi theo quy cách in (AB cộng hai mặt, tự trở/trở
+    # nhíp hợp hai mặt) — tiền in tính theo bản lên máy. Cách đếm cũ (mặt A + mặt B + màu pha) sang
+    # tên mới `so_mau_phu` cho mực, giờ máy, bình bài; mg 0414 chuyển công thức đã lưu.
+    ("so_mau", "Số màu in", "Số màu lên máy = số kẽm một tay, đổi theo quy cách in", "màu",
+     "dẫn xuất từ TẬP MỰC mỗi mặt + quy cách in (AB cộng hai mặt, tự trở hợp hai mặt)", _MOI_O),
+    ("so_mau_pha", "Số màu pha", "Số kẽm màu pha (Pantone) trong Số màu in", "màu",
+     "dẫn xuất từ tập mực + quy cách in — AB có Pantone hai mặt là 2", _MOI_O),
+    ("so_mau_phu", "Số màu phủ giấy", "Tổng màu phủ lên giấy: mặt A + mặt B (màu pha đếm một lần)",
+     "màu", "dẫn xuất từ tập mực — không đổi theo quy cách in; dùng cho mực, giờ máy", _MOI_O),
     ("so_mat", "Số mặt in", "Số mặt qua máy (1 mặt = 1 · 2 mặt/tự trở = 2)", "mặt",
      "quy cách in của lệnh — CÔNG ĐOẠN gõ số riêng vào ô của bước thì ăn số đó, để trống mới theo quy cách", _MOI_O),
     ("so_kem", "Số bản kẽm", "Số bản kẽm = số bản mỗi tay × số tay", "bản",
@@ -181,9 +189,54 @@ _BANG: tuple[tuple[str, str, str, str, str, tuple[str, ...]], ...] = (
      (LOAI_QUY_DOI,)),
 )
 
+# Chip CHỈ ô Công thức khoán có — số của chính LẦN GHI, `khoan_ky` bơm lúc tính tiền kỳ lương.
+# Đợt 2 (21/10/2026): gỡ `sl_tot` (chủ: một chip số lượng duy nhất), thêm `so_lan_chay` / `tien_gio`
+# / `tu_tro`. Tuỳ chọn khi ghi của từng công đoạn là chip riêng, không nằm ở bảng này.
+_RIENG_KHOAN: tuple[tuple[str, str, str, str, str, tuple[str, ...]], ...] = (
+    ("sl_ghi", "SL ghi", "Số lượng thợ ghi ở lần ghi — cột Số lượng của bàn tổ", "đơn vị của lần ghi",
+     "ô Số lượng của lần ghi sản lượng", (LOAI_KHOAN,)),
+    ("gia_co_dinh", "Giá cố định", "Giá cố định của tổ ghi (vd giá một bài in)", "đ",
+     "Giá cố định chung hoặc bảng Giá theo tổ — ảnh chụp lúc ghi", (LOAI_KHOAN,)),
+    # 23/10/2026 chủ đổi tên "Số lần chạy" → "Số lần ghi sản lượng" (đúng cái máy đếm); mã giữ nguyên
+    # vì công thức đã chụp vào lần ghi (mg 0431) đang trỏ `so_lan_chay`.
+    ("so_lan_chay", "Số lần ghi sản lượng",
+     "Số lần ghi của cùng lệnh ở cùng công đoạn tính tới cuối kỳ lương, tối thiểu 1", "lần",
+     "đếm lần ghi lúc tính lương", (LOAI_KHOAN,)),
+    # 24/10/2026 — sổ T08 tổ dán: tiền canh chia cho số lần ghi TRỪ lần có thợ thử việc làm.
+    ("so_lan_thu_viec", "Số lần ghi có thử việc",
+     "Trong số lần ghi sản lượng, số lần có ít nhất một người làm đang thử việc ngày ghi", "lần",
+     "trạng thái hồ sơ nhân sự tại ngày ghi", (LOAI_KHOAN,)),
+    # 24/10/2026 — sổ T08 tổ in: in tiếp ngay lần trước thì không lên bài lại, không miễn 3.000 tờ.
+    ("chay_tiep", "Chạy tiếp",
+     "1 khi lần ghi liền trước trên cùng máy (việc không gắn máy thì cùng tổ) là chính dòng công "
+     "việc này và cùng ngày, ngược lại 0 (qua đêm là canh lại)", "0/1", "thứ tự lần ghi trên máy",
+     (LOAI_KHOAN,)),
+    # 26/10/2026 — chủ: khuôn là CHIP máy dò từ dao của bước lệnh (danh mục Khuôn), không còn là tuỳ
+    # chọn bắt thợ tick. Mã giữ đúng tên tuỳ chọn cũ nên công thức Bế đang khai không phải sửa.
+    ("trung_khuon", "Trùng khuôn",
+     "1 khi lần ghi liền trước trên cùng máy (việc không gắn máy thì cùng tổ) dùng cùng con dao — "
+     "dao còn trên máy, khỏi lên khuôn; ngược lại 0", "0/1", "dao của bước lệnh + thứ tự lần ghi trên máy",
+     (LOAI_KHOAN,)),
+    ("khuon_moi", "Khuôn mới",
+     "1 khi đây là lần ghi đầu tiên từng dùng con dao của bước, ngược lại 0 (bước không dao cũng 0)",
+     "0/1", "dao của bước lệnh + lịch sử lần ghi", (LOAI_KHOAN,)),
+    ("tien_gio", "Tiền giờ",
+     "Σ người làm (lương vị trí + trách nhiệm) ÷ 26 ÷ 8 × số giờ lần ghi", "đ",
+     "hồ sơ lương + giờ bắt đầu / kết thúc của lần ghi", (LOAI_KHOAN,)),
+    ("tu_tro", "Tự trở", "1 khi quy cách in là tự trở hoặc trở nhíp, ngược lại 0", "0/1",
+     "quy cách in của lệnh (bài ghép lấy của bài)", (LOAI_KHOAN,)),
+    # 22/10/2026 — bậc giá (Bài in): bậc Pantone UV có giá riêng đã gồm mực UV, công thức đọc chip này
+    # để khỏi nhân đôi lần nữa.
+    ("gia_gom_uv", "Giá đã gồm UV",
+     "1 khi bậc giá của lần ghi đã gồm mực UV (vd bậc Pantone UV), ngược lại 0", "0/1",
+     "bậc giá chụp lúc ghi", (LOAI_KHOAN,)),
+)
+
 BIEN: tuple[dict, ...] = tuple(
-    {"ma": ma, "nhan": nhan, "mo_ta": mo_ta, "don_vi": don_vi, "nguon": nguon, "loai": list(loai)}
-    for ma, nhan, mo_ta, don_vi, nguon, loai in _BANG
+    {"ma": ma, "nhan": nhan, "mo_ta": mo_ta, "don_vi": don_vi, "nguon": nguon,
+     # Ô Công thức khoán thừa hưởng TRỌN bộ của ô quy đổi.
+     "loai": [*loai, LOAI_KHOAN] if LOAI_QUY_DOI in loai else list(loai)}
+    for ma, nhan, mo_ta, don_vi, nguon, loai in (*_BANG, *_RIENG_KHOAN)
 )
 
 _THEO_MA = {b["ma"]: b for b in BIEN}
@@ -310,7 +363,7 @@ def ngu_canh_phieu(
     so_luong: float, so_con: float,
     so_trang: float, trang_moi_tay: float,
     to_dau_vao: float, to_sau_in: float, to_nguyen: float,
-    so_mau: float, so_mau_pha: float, so_mat: float, so_kem: float,
+    so_mau: float, so_mau_pha: float, so_mau_phu: float, so_mat: float, so_kem: float,
     dinh_luong: float,
 ) -> dict[str, float]:
     """Ngữ cảnh biến cho ba ô công thức TIỀN — engine `thanh_phan_engine` gọi hàm này.
@@ -328,7 +381,8 @@ def ngu_canh_phieu(
         "so_luong": so_luong, "so_con": so_con,
         "so_trang": so_trang, "trang_moi_tay": trang_moi_tay,
         "to_dau_vao": to_dau_vao, "to_sau_in": to_sau_in, "to_nguyen": to_nguyen,
-        "so_mau": so_mau, "so_mau_pha": so_mau_pha, "so_mat": so_mat, "so_kem": so_kem,
+        "so_mau": so_mau, "so_mau_pha": so_mau_pha, "so_mau_phu": so_mau_phu,
+        "so_mat": so_mat, "so_kem": so_kem,
         "dinh_luong": dinh_luong,
     }
     # Chốt tại chỗ: bảng khai và ngữ cảnh phải trùng khít. Test guard cũng soi, nhưng bắt ngay ở
@@ -336,6 +390,32 @@ def ngu_canh_phieu(
     assert set(ctx) == set(MA_NGU_CANH_PHIEU), (
         f"bảng khai và ngữ cảnh lệch: {set(ctx) ^ set(MA_NGU_CANH_PHIEU)}")
     return ctx
+
+
+def _dem_mau_lenh(qc: dict) -> tuple[float, float, float]:
+    """`(so_mau, so_mau_pha, so_mau_phu)` ở TẦNG LỆNH — đếm bằng ĐÚNG hàm của phiếu
+    (`thanh_phan_engine.dem_mau_cong_thuc`), không đếm lại ở đây.
+
+    Ba cột `so_mau_a/b/pha` trong quy cách lệnh giữ nghĩa cũ (UI, phiếu công nghệ đọc chúng), nên
+    biến công thức phải tính riêng từ tập mực + quy cách in. Bài ghép thì `muc_gop` đếm sẵn trên
+    HỢP tập mực rồi gửi qua khoá `bien_so_mau*`. Không có gì về mực thì lùi về khoá `so_mau` cũ
+    (ảnh chụp kiểu `{"so_mau": 4}`) cho cả hai nghĩa — không đoán quy cách.
+    """
+    if "bien_so_mau" in qc:
+        return (_f(qc.get("bien_so_mau")), _f(qc.get("bien_so_mau_pha")),
+                _f(qc.get("bien_so_mau_phu")))
+    muc_a, muc_b = qc.get("muc_a"), qc.get("muc_b")
+    co_so = any(_f(qc.get(k)) > 0 for k in ("so_mau_a", "so_mau_b", "so_mau_pha"))
+    if not muc_a and not muc_b and not co_so:
+        cu = _f(qc.get("so_mau"))
+        return cu, 0.0, cu
+    # Import trễ: engine import file này ở cấp module (`ngu_canh_phieu`).
+    from .thanh_phan_engine import dem_mau_cong_thuc, tap_muc, tap_muc_tu_so
+    a, b = tap_muc(muc_a), tap_muc(muc_b)
+    if not a and not b:
+        a, b = tap_muc_tu_so(qc.get("so_mau_a"), qc.get("so_mau_b"), qc.get("so_mau_pha"))
+    m, p, phu = dem_mau_cong_thuc(a, b, str(qc.get("quy_cach_in") or "mot_mat"))
+    return float(m), float(p), float(phu)
 
 
 def ngu_canh_lenh(quy_cach: dict | None) -> dict[str, float]:
@@ -381,8 +461,7 @@ def ngu_canh_lenh(quy_cach: dict | None) -> dict[str, float]:
                 return v
         return 0.0
 
-    so_mau = _so("so_mau") or (_f(qc.get("so_mau_a")) + _f(qc.get("so_mau_b"))
-                               + _f(qc.get("so_mau_pha")))
+    so_mau, so_mau_pha, so_mau_phu = _dem_mau_lenh(qc)
     ctx = {
         "dai_tp": _met("dai_tp", "dai_thanh_pham"),
         "rong_tp": _met("rong_tp", "rong_thanh_pham"),
@@ -414,7 +493,8 @@ def ngu_canh_lenh(quy_cach: dict | None) -> dict[str, float]:
         # Tờ TỐT sau in: lệnh không có cột riêng — đọc `so_luong_ra` của bước nhóm `print`.
         "to_sau_in": _so("to_sau_in"),
         "so_mau": so_mau,
-        "so_mau_pha": _so("so_mau_pha"),
+        "so_mau_pha": so_mau_pha,
+        "so_mau_phu": so_mau_phu,
         "so_mat": _so("so_mat") or (2.0 if qc.get("quy_cach_in") == "hai_mat" else 1.0),
         "so_kem": _so("so_kem"),
         # kg/m² — cùng đơn vị với `dinh_luong` của công thức tiền, khỏi hai nghĩa cho một chữ.

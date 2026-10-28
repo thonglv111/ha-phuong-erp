@@ -8,7 +8,7 @@
 // cột "Cần xem lại". Không có test thì lần sau ai đó "dọn" cái cờ `tren_dong_giay` là nó lặng lẽ
 // quay lại.
 import { describe, expect, it } from "vitest";
-import { boBuoc, chenBuoc, emptyRow, giayChoLuu, laMayTinh, loiDong, mayChonDuoc, nhanGiayTheoDauVao, toBody, type EditRow } from "./lsxBuoc";
+import { boBuoc, chenBuoc, doiChoBuoc, donViChuoi, tickConLaCuaNguoiKhac, CUA_SO_TU_LAM_MS, emptyRow, lyDoChanLuu, giayChoLuu, laMayTinh, loiDong, congDoanKhongMay, mayChonDuoc, mayMacDinhCuaTo, nhanGiayTheoDauVao, toChuaCoMay, toBody, toEdit, toKhacCuaMay, patchLoaiBuoc, toChonDuoc, type EditRow } from "./lsxBuoc";
 
 /** Dòng routing tối thiểu. `may_id` đặt sẵn để khỏi dính cảnh báo "chưa gán tổ / máy" — thứ đang
  *  không phải chủ đề của phần lớn test dưới đây. */
@@ -67,6 +67,24 @@ describe("loiDong — đứt đơn vị", () => {
   it("bước ĐẦU chuỗi không có gì phía trước để đứt", () => {
     expect(loiDong([dong({ don_vi_vao: "to", don_vi_ra: "to" })], 0)).toEqual([]);
   });
+
+  it("tuyến rẽ nhánh so với TIỀN NHIỆM THẬT, không với dòng liền trên (e2e chuẩn bị giấy 24/10)", () => {
+    // Hộp sóng nguồn cuộn: Tề sóng là nhánh riêng chỉ nối vào Bồi, đứng ngay trên Cắt giấy cuộn
+    // trong bảng. Bản cũ so `tờ in` (ra của Tề sóng) với `tờ nguyên` (vào của Cắt giấy cuộn).
+    const rows = [
+      dong({ ten: "Tề sóng", key: "ts", don_vi_vao: "to", don_vi_ra: "to" }),
+      dong({ ten: "Cắt giấy cuộn", key: "cgc", don_vi_vao: "to_nguyen", don_vi_ra: "to_nguyen" }),
+      dong({ ten: "Tề giấy in", key: "tgi", don_vi_vao: "to_nguyen", don_vi_ra: "to",
+             phu_thuoc_step_keys: ["cgc"] }),
+      dong({ ten: "In", key: "in", don_vi_vao: "to", don_vi_ra: "to", phu_thuoc_step_keys: ["tgi"] }),
+      dong({ ten: "Bồi", key: "boi", don_vi_vao: "to", don_vi_ra: "to",
+             phu_thuoc_step_keys: ["in", "ts"] }),
+    ];
+    expect(loiCua(rows).flat()).toEqual([]);
+    // Đứt thật trên một nhánh vẫn bắt: Bồi nhận `cái` mà tiền nhiệm ra `tờ in`.
+    const dut = rows.map((r) => (r.key === "boi" ? { ...r, don_vi_vao: "cai" } : r));
+    expect(loiDong(dut, 4)).toContain("đứt đơn vị");
+  });
 });
 
 describe("loiDong — các kiểm còn lại giữ nguyên", () => {
@@ -99,50 +117,82 @@ describe("loiDong — các kiểm còn lại giữ nguyên", () => {
   });
 });
 
-// Máy chọn được trong drawer bước — phải khớp ĐÚNG luật `BaiGhepService.may_ngoai_cong_doan` của
-// backend. Không khớp thì kế hoạch gán được một máy mà xếp lịch / bài ghép sẽ từ chối, và người
-// dùng chỉ biết ở khâu sau cùng.
+// Máy chọn được trong drawer bước — phải khớp ĐÚNG luật `may_to.may_chon_duoc` của backend (máy
+// thuộc tổ, spec 2026-10-22-may-thuoc-to). Không khớp thì kế hoạch gán được một máy mà lưu lệnh /
+// bài ghép sẽ từ chối, và người dùng chỉ biết ở khâu sau cùng.
 describe("mayChonDuoc — máy nào được mời cho một bước", () => {
-  // Đúng dữ liệu DB dev: nhóm "Máy in" có 6 máy, "In ngoài" 4 máy, còn công đoạn In offset chỉ
-  // khai 4 máy cụ thể (IN-01, IN-02, IN-03, IN-06).
+  const TO_2MAU = 1, TO_4MAU = 2, TO_KHONG_MAY = 3;
+  const IN01 = 11, IN02 = 12, IN03 = 13;
   const MAY = [
-    { id: 1, ten: "IN-01", nhom: "Máy in" },
-    { id: 2, ten: "IN-02", nhom: "Máy in" },
-    { id: 3, ten: "IN-03", nhom: "Máy in" },
-    { id: 4, ten: "IN-04", nhom: "Máy in" },
-    { id: 5, ten: "IN-05", nhom: "Máy in" },
-    { id: 6, ten: "IN-06", nhom: "Máy in" },
-    { id: 7, ten: "IN-07", nhom: "In ngoài" },
-    { id: 27, ten: "TB-0001", nhom: "CTP" },
+    { id: IN01, ten: "IN-01", toIds: [TO_2MAU] },
+    { id: IN02, ten: "IN-02", toIds: [TO_4MAU] },
+    { id: IN03, ten: "IN-03", toIds: [TO_4MAU], active: false },
+    { id: 27, ten: "TB-0001", toIds: [] },
   ];
   const ten = (ds: { ten: string }[]) => ds.map((m) => m.ten);
-  const IN_OFFSET = { nhomMayChoPhep: ["In ngoài", "Máy in"], mayChoPhep: [1, 2, 3, 6] };
+  const CD = { mayChoPhep: [IN01, IN02, IN03], coRangBuocTo: true };
 
-  it("① bảng máy của công đoạn THẮNG hàng tick nhóm máy", () => {
-    expect(ten(mayChonDuoc(MAY, IN_OFFSET, null)))
-      .toEqual(["IN-01", "IN-02", "IN-03", "IN-06"]);
+  it("công đoạn có tổ ⇒ chỉ máy của tổ đang chọn", () => {
+    expect(mayChonDuoc(MAY, CD, TO_2MAU, null).map((m) => m.id)).toEqual([IN01]);
   });
 
-  it("② chưa khai máy nào thì lùi về nhóm máy", () => {
-    const cd = { nhomMayChoPhep: ["CTP"], mayChoPhep: [] };
-    expect(ten(mayChonDuoc(MAY, cd, null))).toEqual(["TB-0001"]);
+  it("máy ĐANG gán luôn còn trong danh sách dù không thuộc tổ", () => {
+    // Lệnh cũ gán IN-02 rồi đổi tổ. Loại nó đi là ô máy về trống trơn, người lập tưởng chưa gán.
+    expect(mayChonDuoc(MAY, CD, TO_2MAU, IN02).map((m) => m.id)).toEqual([IN01, IN02]);
   });
 
-  it("chưa khai cả hai ⇒ mọi máy", () => {
-    expect(mayChonDuoc(MAY, { nhomMayChoPhep: null, mayChoPhep: null }, null)).toHaveLength(MAY.length);
-    expect(mayChonDuoc(MAY, null, null)).toHaveLength(MAY.length);
+  it("công đoạn chưa tick tổ ⇒ không ràng buộc tổ, mời cả bảng máy", () => {
+    expect(mayChonDuoc(MAY, { mayChoPhep: [IN01, IN02], coRangBuocTo: false }, TO_2MAU, null))
+      .toHaveLength(2);
   });
 
-  it("máy ĐANG gán luôn còn trong danh sách dù rớt cả hai tầng", () => {
-    // Lệnh cũ gán IN-07 rồi công đoạn mới siết bảng máy lại. Loại nó đi là ô máy về trống trơn.
-    expect(ten(mayChonDuoc(MAY, IN_OFFSET, 7)))
-      .toEqual(["IN-01", "IN-02", "IN-03", "IN-06", "IN-07"]);
+  it("chưa chọn tổ ⇒ cả bảng máy còn dùng của công đoạn", () => {
+    expect(ten(mayChonDuoc(MAY, CD, null, null))).toEqual(["IN-01", "IN-02"]);
   });
 
-  it("máy chưa khai nhóm KHÔNG lọt bộ lọc nhóm", () => {
-    const cd = { nhomMayChoPhep: ["Máy in"], mayChoPhep: null };
-    const ds = [...MAY, { id: 99, ten: "MAY-LA", nhom: null }];
-    expect(ten(mayChonDuoc(ds, cd, null))).not.toContain("MAY-LA");
+  it("công đoạn chưa khai máy nào và không tổ ⇒ mọi máy", () => {
+    expect(mayChonDuoc(MAY, { mayChoPhep: null, coRangBuocTo: false }, null, null)).toHaveLength(3);
+    expect(mayChonDuoc(MAY, null, null, null)).toHaveLength(3);
+  });
+
+  it("máy ngừng dùng không được mời", () => {
+    expect(mayChonDuoc(MAY, CD, TO_4MAU, null).map((m) => m.id)).toEqual([IN02]);
+  });
+
+  it("máy mặc định của tổ = máy đầu bảng thuộc tổ, tổ không có máy ⇒ null", () => {
+    expect(mayMacDinhCuaTo(MAY, CD, TO_4MAU)).toBe(IN02);
+    expect(mayMacDinhCuaTo(MAY, CD, TO_2MAU)).toBe(IN01);
+    expect(mayMacDinhCuaTo(MAY, CD, TO_KHONG_MAY)).toBeNull();
+  });
+
+  it("tổ chỉ có ĐÚNG máy đang gán vẫn là tổ CÓ máy — câu 'chưa có máy' chỉ khi tổ trống hẳn", () => {
+    expect(toChuaCoMay(MAY, CD, TO_2MAU)).toBe(false);       // IN-01 là máy duy nhất, đang gán
+    expect(toChuaCoMay(MAY, CD, TO_KHONG_MAY)).toBe(true);
+    expect(toChuaCoMay(MAY, { mayChoPhep: [IN01], coRangBuocTo: false }, TO_KHONG_MAY)).toBe(false);
+    expect(toChuaCoMay(MAY, CD, null)).toBe(false);
+  });
+
+  // Ngay sau mg 0435 mọi công đoạn có tick tổ mà chưa máy nào khai tổ ⇒ bảng máy rỗng. Máy chủ
+  // (`may_to.may_chon_duoc`) trả [] và lưu bất kỳ máy nào là 400 — ô máy KHÔNG được mời mọi máy.
+  const CD_TRONG = { mayChoPhep: [] as number[], coRangBuocTo: true };
+
+  it("công đoạn có tổ mà chưa có máy nào ⇒ không mời máy nào, chỉ giữ máy đang gán", () => {
+    expect(mayChonDuoc(MAY, CD_TRONG, TO_2MAU, null)).toEqual([]);
+    expect(mayChonDuoc(MAY, CD_TRONG, null, null)).toEqual([]);
+    expect(mayChonDuoc(MAY, CD_TRONG, TO_2MAU, IN02).map((m) => m.id)).toEqual([IN02]);
+  });
+
+  it("công đoạn có tổ mà chưa có máy nào ⇒ tổ đang chọn là tổ chưa có máy", () => {
+    expect(toChuaCoMay(MAY, CD_TRONG, TO_2MAU)).toBe(true);
+    expect(mayMacDinhCuaTo(MAY, CD_TRONG, TO_2MAU)).toBeNull();
+  });
+
+  it("công đoạn mà mọi tổ đều không có máy CÒN DÙNG ⇒ bước mặc định loại tổ", () => {
+    expect(congDoanKhongMay(MAY, CD_TRONG)).toBe(true);
+    expect(congDoanKhongMay(MAY, { mayChoPhep: [IN03], coRangBuocTo: true })).toBe(true); // ngừng dùng
+    expect(congDoanKhongMay(MAY, CD)).toBe(false);
+    expect(congDoanKhongMay(MAY, { mayChoPhep: [], coRangBuocTo: false })).toBe(false);
+    expect(congDoanKhongMay(MAY, null)).toBe(false);
   });
 });
 
@@ -257,12 +307,13 @@ describe("toBody — dòng giấy dẫn xuất từ đầu vào của bước", 
     so_luong: "5000", tu_dong: false, kho_rong, kho_dai,
   });
 
-  it("dòng giấy chỉ gửi MÃ (số + khổ máy chủ tự ghi); dòng vật tư không gửi khổ", () => {
+  it("dòng giấy chỉ gửi MÃ (số + khổ máy chủ tự ghi); dòng vật tư gửi khổ người kế hoạch gõ", () => {
     const [body] = toBody([dong({ ten: "In offset", vat_tus: [
-      mon("giay", "905", "780"), mon("vat_tu", "", "")] })]);
+      mon("giay", "905", "780"), mon("vat_tu", "", ""), { ...mon("vat_tu", "320", ""), vat_tu_id: 8 }] })]);
     expect(body.vat_tus).toEqual([
       { hang_loai: "giay", vat_tu_id: 7, so_luong: null, tu_dong: false, kho_rong: 0, kho_dai: 0 },
-      { hang_loai: "vat_tu", vat_tu_id: 7, tu_dong: false, gia_tri_chip: {} },
+      { hang_loai: "vat_tu", vat_tu_id: 7, tu_dong: false, gia_tri_chip: {}, kho_rong: 0, kho_dai: 0 },
+      { hang_loai: "vat_tu", vat_tu_id: 8, tu_dong: false, gia_tri_chip: {}, kho_rong: 320, kho_dai: 0 },
     ]);
   });
 });
@@ -274,7 +325,8 @@ describe("toBody — vật tư khác giấy", () => {
       { hang_loai: "giay", vat_tu_id: 9, so_luong: "10", tu_dong: false, kho_rong: "0", kho_dai: "0" },
     ] } as never;
     const body = toBody([r])[0];
-    expect(body.vat_tus![0]).toEqual({ hang_loai: "vat_tu", vat_tu_id: 1, tu_dong: true, gia_tri_chip: { dai_support: 500 } });
+    expect(body.vat_tus![0]).toEqual({ hang_loai: "vat_tu", vat_tu_id: 1, tu_dong: true, gia_tri_chip: { dai_support: 500 },
+      kho_rong: 0, kho_dai: 0 });
     expect(body.vat_tus![1].so_luong).toBeNull();
   });
   it("dòng người đã gõ định mức gửi kèm so_luong + sua_tay", () => {
@@ -282,7 +334,8 @@ describe("toBody — vật tư khác giấy", () => {
       { hang_loai: "vat_tu", vat_tu_id: 1, so_luong: "12.5", tu_dong: true, sua_tay: true, gia_tri_chip: {}, chips: [] },
     ] } as never;
     expect(toBody([r])[0].vat_tus![0]).toEqual(
-      { hang_loai: "vat_tu", vat_tu_id: 1, tu_dong: false, sua_tay: true, so_luong: 12.5, gia_tri_chip: {} });
+      { hang_loai: "vat_tu", vat_tu_id: 1, tu_dong: false, sua_tay: true, so_luong: 12.5, gia_tri_chip: {},
+        kho_rong: 0, kho_dai: 0 });
   });
 });
 
@@ -310,5 +363,122 @@ describe("dòng giấy là số MÁY tính", () => {
     expect(giayChoLuu({ hang_loai: "giay" })).toBe(true);
     expect(giayChoLuu({ hang_loai: "giay", don_vi_goc: "to" })).toBe(false);
     expect(giayChoLuu({ hang_loai: "vat_tu" })).toBe(false);
+  });
+});
+
+// Lỗi #15 (E2E 18/10/2026): ▲▼ chỉ dời dòng, Be thu vẫn ghi tiền nhiệm "Cán màng" nằm SAU nó.
+describe("doiChoBuoc", () => {
+  it("tuyến thẳng: dời bước thì nối lại tiền nhiệm theo thứ tự mới", () => {
+    expect(day(doiChoBuoc(chuoiThang(), 2, 1))).toEqual([["A"], ["C", "A"], ["B", "C"]]);
+  });
+
+  it("tuyến thẳng: dời bước đầu xuống thì bước kế thành đầu chuỗi", () => {
+    expect(day(doiChoBuoc(chuoiThang(), 0, 1))).toEqual([["B"], ["A", "B"], ["C", "A"]]);
+  });
+
+  it("giữ tiền nhiệm ngoài bảng (cạnh xuyên lệnh) khi nối lại", () => {
+    const rows = [
+      dong({ ten: "A", key: "ka" }),
+      dong({ ten: "B", key: "kb", phu_thuoc_step_keys: ["ka", "ngoai"] }),
+      dong({ ten: "C", key: "kc", phu_thuoc_step_keys: ["kb"] }),
+    ];
+    expect(day(doiChoBuoc(rows, 2, 1))).toEqual([["A"], ["C", "A"], ["B", "C", "ngoai"]]);
+  });
+
+  it("tuyến rẽ nhánh: chỉ dời dòng, không tự sửa phụ thuộc (máy chủ chặn nếu ngược)", () => {
+    const rows = [
+      dong({ ten: "A", key: "ka" }),
+      dong({ ten: "B", key: "kb", phu_thuoc_step_keys: ["ka"] }),
+      dong({ ten: "C", key: "kc", phu_thuoc_step_keys: ["ka"] }),
+    ];
+    expect(day(doiChoBuoc(rows, 2, 1))).toEqual([["A"], ["C", "A"], ["B", "A"]]);
+  });
+
+  it("chỉ số ngoài bảng thì giữ nguyên", () => {
+    const rows = chuoiThang();
+    expect(doiChoBuoc(rows, 0, -1)).toBe(rows);
+  });
+});
+
+describe("lyDoChanLuu (#15: ô lý do bắt buộc khi tuyến khác bài tính giá)", () => {
+  it("đổi cấu trúc mà lý do trống thì chặn, nói rõ cần gì", () => {
+    expect(lyDoChanLuu(true, "  ")).toBe("Ghi lý do đổi công đoạn rồi mới lưu được");
+  });
+  it("có lý do, hoặc không đổi cấu trúc, thì lưu được", () => {
+    expect(lyDoChanLuu(true, "khách đổi cán thuê ngoài")).toBeNull();
+    expect(lyDoChanLuu(false, "")).toBeNull();
+  });
+});
+
+describe("donViChuoi · chặng tờ nguyên (#66)", () => {
+  it("routing không có bước xả thì giấy nguyên ghi 'tờ nguyên', KHÔNG mượn nhãn 'tờ in'", () => {
+    const dv = donViChuoi({ don_vi_to: "to", don_vi_to_nguyen: null });
+    expect(dv.toNguyen).toBe("tờ nguyên");
+    expect(dv.toNguyen).not.toContain("tờ in");
+  });
+});
+
+describe("tickConLaCuaNguoiKhac · banner 'Có thay đổi mới' (#65)", () => {
+  const T0 = 1_000_000;
+  it("sự kiện SSE về ngay sau thao tác của chính mình thì coi là đã xem", () => {
+    expect(tickConLaCuaNguoiKhac(5, 4, T0, T0 + 500)).toBe(false);
+    expect(tickConLaCuaNguoiKhac(5, 4, T0, T0 + CUA_SO_TU_LAM_MS)).toBe(false);
+  });
+  it("sự kiện về khi mình không vừa thao tác (người khác đổi) thì vẫn báo", () => {
+    expect(tickConLaCuaNguoiKhac(5, 4, T0, T0 + CUA_SO_TU_LAM_MS + 1)).toBe(true);
+    expect(tickConLaCuaNguoiKhac(5, 4, 0, T0)).toBe(true);
+  });
+  it("tick không vượt mốc đã xem thì không báo", () => {
+    expect(tickConLaCuaNguoiKhac(4, 4, 0, T0)).toBe(false);
+  });
+});
+
+describe("bước đã bắt đầu + tổ khác của máy (23/10/2026)", () => {
+  it("toEdit giữ cờ việc đã bắt đầu để ngăn bước khoá ô tổ/máy", () => {
+    const cd = { step_key: "b1", id: 5, ten: "In", loai_buoc: "may", vat_tus: [] } as never;
+    expect(toEdit({ ...(cd as object), da_bat_dau: true } as never).da_bat_dau).toBe(true);
+    expect(toEdit(cd).da_bat_dau).toBe(false);
+  });
+
+  it("máy thuộc tổ đang chọn thì tổ khác là 'cũng thuộc'; máy không thuộc tổ đang chọn thì lệch", () => {
+    expect(toKhacCuaMay([1, 2], 1)).toEqual({ khac: [2], lech: false });
+    expect(toKhacCuaMay([2, 3], 1)).toEqual({ khac: [2, 3], lech: true });
+    expect(toKhacCuaMay([1], 1)).toEqual({ khac: [], lech: false });
+    expect(toKhacCuaMay([2], null)).toEqual({ khac: [2], lech: false });
+    expect(toKhacCuaMay(null, 1)).toEqual({ khac: [], lech: false });
+  });
+});
+
+// Bảng công đoạn sửa loại bước + tổ ngay trên ô (phương án B, 28/10/2026) — cùng luật với ngăn chi
+// tiết. Hai nơi tự viết hai bản là lệch nhau ở lần sửa sau.
+describe("patchLoaiBuoc — đổi loại bước dọn gì", () => {
+  it("sang Thuê ngoài: bỏ tổ, máy, vật tư, về một lượt", () => {
+    expect(patchLoaiBuoc("thue_ngoai")).toEqual({
+      loai_buoc: "thue_ngoai", may_id: null, department_id: null, department_ten: null,
+      so_luot_chay: "1", vat_tus: [],
+    });
+  });
+  it("sang Tổ: bỏ máy, về một lượt, giữ tổ", () => {
+    expect(patchLoaiBuoc("to")).toEqual({ loai_buoc: "to", may_id: null, so_luot_chay: "1" });
+  });
+  it("sang Máy: chỉ đổi loại", () => {
+    expect(patchLoaiBuoc("may")).toEqual({ loai_buoc: "may" });
+  });
+});
+
+describe("toChonDuoc — tổ được mời cho một bước", () => {
+  const toRefs = [{ id: 1, ten: "Tổ in" }, { id: 2, ten: "Tổ cán" }, { id: 3, ten: "Tổ bế" }];
+  it("công đoạn khai tổ: chỉ các tổ đó, đúng thứ tự khai", () => {
+    expect(toChonDuoc(toRefs, { toChoPhep: [3, 1] }, null)).toEqual({
+      items: [{ id: 3, ten: "Tổ bế" }, { id: 1, ten: "Tổ in" }], gioiHan: true,
+    });
+  });
+  it("chưa khai tổ: mời mọi tổ", () => {
+    expect(toChonDuoc(toRefs, null, null)).toEqual({ items: toRefs, gioiHan: false });
+  });
+  it("tổ đang gán không còn phụ trách vẫn hiện, gắn nhãn", () => {
+    expect(toChonDuoc(toRefs, { toChoPhep: [1] }, 2).items).toEqual([
+      { id: 1, ten: "Tổ in" }, { id: 2, ten: "Tổ cán (không còn phụ trách công đoạn)" },
+    ]);
   });
 });

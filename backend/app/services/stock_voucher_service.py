@@ -37,7 +37,7 @@ from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.kho_khoa_so_repo import KhoKhoaSoRepository
 from ..repositories.kho_ky_ton_repo import KhoKyTonRepository
 from ..repositories.stock_lot_repo import goc_cua
-from .kho_giay import chuan_kho, co_don_vi_goc, khoa_dong, khoa_ton, nhan_kho
+from .kho_giay import chuan_kho, co_don_vi_goc, co_kho, khoa_dong, khoa_ton, nhan_kho
 from ..storage import get_storage, key_from_url, url_from_key
 
 # Đính kèm phiếu kho: byte đi qua storage.py (LocalStorage <backend>/static hoặc MinIO) rồi phục vụ
@@ -116,7 +116,7 @@ class StockVoucherService:
                 f"số đã tính, xong thì tính giá lại.{them}"
             )
 
-    def _quy_doi(self, rl, qty: float) -> dict:
+    def _quy_doi(self, rl, qty: float, kho_rong=0, kho_dai=0) -> dict:
         """Số trên phiếu (theo `dvt` của dòng đề nghị) → số theo ĐƠN VỊ GỐC để ghi vào lô.
         Giấy + vật tư: gốc của CHÍNH dòng đề nghị (`rl.don_vi_goc` — một đơn vị đã khai ở danh mục);
         dòng cũ chưa có thì suy từ ĐVT (`don_vi_goc` trong kết quả nói gốc nào)."""
@@ -124,15 +124,46 @@ class StockVoucherService:
 
         goc = (rl.don_vi_goc or None) if co_don_vi_goc(rl.hang_loai) else None
         try:
-            return self.hang.quy_ve_goc(rl.hang_loai, rl.hang_id, rl.dvt, qty, goc=goc)
+            return self.hang.quy_ve_goc(rl.hang_loai, rl.hang_id, rl.dvt, qty, goc=goc,
+                                        kho_rong=kho_rong, kho_dai=kho_dai)
         except VatLieuKhoError as e:
             raise StockVoucherError(str(e)) from None
+
+    # --- Nhật ký ------------------------------------------------------------
+
+    def _nhat_ky(self, user, action: str, v: StockVoucher, *, them: str = "",
+                 commit: bool = True) -> None:
+        """Một dòng nhật ký cho thao tác lập / ghi sổ / huỷ phiếu (lỗi E2E #49, 18/10/2026: ba việc
+        này không để lại dấu vết, màn Nhật ký trống đúng lúc kho làm việc nhiều nhất).
+
+        `target = voucher:<id>` — cùng khoá với dòng "điều chỉnh phiếu xuất" nên tab lịch sử của
+        phiếu đọc chung được. `commit=False` cho chỗ đang đóng một giao dịch lớn (ghi sổ): dòng
+        nhật ký sống/chết cùng sổ kho. `user=None` (tác vụ nền) ⇒ actor rỗng, vẫn ghi."""
+        from ..models.kho_hang import KhoHang
+
+        kho = self.vouchers.db.get(KhoHang, v.kho_id) if v.kho_id else None
+        loai = "nhập" if v.loai == VOUCHER_NHAP else "xuất"
+        detail = f"Phiếu {loai} {v.ma}" + (f" tại {kho.ten}" if kho is not None else "")
+        if them:
+            detail += f": {them}"
+        AuditLogRepository(self.vouchers.db).create(
+            actor_user_id=getattr(user, "id", None), action=action, target=f"voucher:{v.id}",
+            detail=detail, commit=commit,
+        )
+
+    def _chan_lenh_thu_hoi(self, request_id: int) -> None:
+        """Yêu cầu đã xuất một phần của lệnh bị thu hồi (thu hồi chỉ huỷ yêu cầu CHƯA xuất) ⇒ không
+        lập / ghi sổ phiếu tiếp tới khi phát hành lại (L-SX-14)."""
+        from ..repositories.san_xuat_vat_tu_repo import SanXuatVatTuRepository
+
+        if SanXuatVatTuRepository(self.requests.db).yeu_cau_cua_lenh_thu_hoi(request_id):
+            raise StockVoucherError("Lệnh đã thu hồi phát hành, chờ phát hành lại mới xuất tiếp.")
 
     # --- Lập phiếu ----------------------------------------------------------
 
     def create(self, *, user, request_id: int, kho_id: int, lines: list[dict],
                ngay: date | None = None, ma: str | None = None,
-               _dc_dest: bool = False, **header) -> StockVoucher:
+               _dc_dest: bool = False, ghi_so: bool = False, **header) -> StockVoucher:
         req = self.requests.get_with_lines(request_id)
         if req is None:
             raise StockVoucherError("Không tìm thấy yêu cầu.")
@@ -141,9 +172,14 @@ class StockVoucherService:
             raise StockVoucherError(
                 "Chỉ lập phiếu cho yêu cầu đã duyệt (và chưa hoàn tất)."
             )
+        self._chan_lenh_thu_hoi(request_id)
         if not lines:
             raise StockVoucherError("Phiếu phải có ít nhất 1 dòng.")
-        # Lập phiếu NHÁP chưa vào sổ → không xét khóa kỳ ở đây (chỉ xét lúc GHI SỔ).
+        # Lập phiếu NHÁP chưa vào sổ → không xét khóa kỳ ở đây (chỉ xét lúc GHI SỔ). Trừ khi người
+        # dùng bấm "Tạo và ghi sổ" (`ghi_so`): xét ngay, không thì lượt ghi sổ sau bị chặn mà phiếu
+        # nháp đã nằm lại, bấm lại là đẻ thêm phiếu (#45, 18/10/2026).
+        if ghi_so:
+            self._assert_period_open(kho_id, ngay or date.today())
 
         loai = req.loai
         if loai not in VOUCHER_KINDS:
@@ -187,7 +223,7 @@ class StockVoucherService:
             # cầu (ĐVT dòng đã chốt ở yêu cầu — phiếu không đổi được đơn vị).
             kr, kd = self._kho_cua_dong(rl, ln, loai)
             # Chốt hệ số quy đổi NGAY LÚC NÀY (xem `StockVoucherLine.sl_goc`).
-            qd = self._quy_doi(rl, qty)
+            qd = self._quy_doi(rl, qty, kr, kd)
             dv_goc = (qd.get("don_vi_goc") or "").lower() if co_don_vi_goc(rl.hang_loai) else ""
 
             item = {
@@ -285,6 +321,7 @@ class StockVoucherService:
         )
         # Đã lập phiếu (nháp) → yêu cầu rời "Cần cấp" sang "Đang cấp" (Đang chuẩn bị).
         self.request_service.mark_in_progress(req)
+        self._nhat_ky(user, "kho_phieu_lap", voucher)
         return voucher
 
     def _chan_thanh_pham_ngoai_kho(self, req, loai: str, kho_id: int) -> None:
@@ -324,8 +361,8 @@ class StockVoucherService:
     @staticmethod
     def _kho_cua_dong(rl, ln: dict, loai: str) -> tuple[int, int]:
         """Khổ hiệu lực của dòng phiếu. Phiếu NHẬP giấy khai khổ thì lấy khổ đó, bỏ trống ⇒ kế thừa dòng
-        yêu cầu. Hàng không phải giấy: 0 · 0."""
-        if rl.hang_loai != "giay":
+        yêu cầu. Vật tư cùng luật (khổ tuỳ chọn, 27/10/2026); hàng khác: 0 · 0."""
+        if not co_kho(rl.hang_loai):
             return 0, 0
         if loai == VOUCHER_NHAP:
             kr, kd = chuan_kho(ln.get("kho_rong"), ln.get("kho_dai"))
@@ -354,7 +391,7 @@ class StockVoucherService:
                 raise StockVoucherError(
                     f"Lô {lot.ma_lo} đếm theo {self._ten_dv(lot.don_vi_goc)}, "
                     f"dòng xin theo {self._ten_dv(goc_dong)}.")
-        if rl is not None and rl.hang_loai == "giay":
+        if rl is not None and co_kho(rl.hang_loai):
             kr, kd = chuan_kho(rl.kho_rong, rl.kho_dai)
             if kr and (int(lot.kho_rong or 0), int(lot.kho_dai or 0)) != (kr, kd):
                 raise StockVoucherError(
@@ -390,7 +427,7 @@ class StockVoucherService:
             raise StockVoucherError(
                 "Điều chuyển giấy phải chọn đúng dòng tồn (khổ + đơn vị) — mỗi khổ, mỗi đơn vị một dòng.")
         raise StockVoucherError(
-            "Điều chuyển phải chọn đúng dòng tồn theo đơn vị — mỗi đơn vị một dòng.")
+            "Điều chuyển phải chọn đúng dòng tồn (khổ + đơn vị) — mỗi khổ, mỗi đơn vị một dòng.")
 
     # --- Ghi sổ -------------------------------------------------------------
 
@@ -470,12 +507,12 @@ class StockVoucherService:
                 sl_goc = float(ln.sl_goc)
                 # Đơn giá khai theo ĐƠN VỊ NGƯỜI NHẬP (đ/ram), lô lưu theo đơn vị gốc (đ/kg) —
                 # quy theo đúng tỉ lệ của chính dòng này: 1.020.000 đ/ram ÷ 41,93 kg/ram ≈ 24.325 đ/kg.
-                gia_goc = round(float(ln.don_gia or 0) * float(ln.so_luong) / sl_goc) if sl_goc else 0
+                gia_goc = float(ln.don_gia or 0) * float(ln.so_luong) / sl_goc if sl_goc else 0.0
                 # Lô thuộc họ lô gốc (điều chuyển, hàng trả về): cả họ MỘT giá — đọc giá gốc HIỆN TẠI
                 # của lô gốc, vì kế toán có thể đã gõ giá gốc sau lúc lập yêu cầu (mg 0401).
                 goc_lo = self.lots.get(ln.lo_goc_id) if ln.lo_goc_id else None
                 if goc_lo is not None and not getattr(req, "dieu_chuyen", False):
-                    gia_goc = int(goc_lo.don_gia_nhap or 0)
+                    gia_goc = float(goc_lo.don_gia_nhap or 0)
                     ln.don_gia = round(gia_goc * sl_goc / float(ln.so_luong)) if ln.so_luong else gia_goc
                 lot = self.lots.create(
                     ma_lo=self.lots.next_ma_lo(mh.ma, v.ngay),
@@ -554,6 +591,8 @@ class StockVoucherService:
             raise StockVoucherError("Không tìm thấy phiếu.")
         if v.trang_thai != VOUCHER_DRAFT:
             raise StockVoucherError("Chỉ ghi sổ được phiếu đang ở trạng thái Nháp.")
+        if v.request_id:
+            self._chan_lenh_thu_hoi(v.request_id)
 
         dest_req = self.requests.get_with_lines(v.request_id)
         # Phiếu XUẤT nguồn của điều chuyển KHÔNG ghi sổ riêng — nó tự ghi sổ khi kho đích nhập.
@@ -577,7 +616,14 @@ class StockVoucherService:
 
         src_req = self._apply_post(src_v, user) if src_v is not None else None  # trừ nguồn
         req = self._apply_post(v, user)                                          # cộng đích
+        # Nhật ký cùng giao dịch với sổ kho: phiếu đã vào sổ thì dòng này có, rollback thì mất theo.
+        # Điều chuyển ghi sổ CẢ CẶP một nhịp nên mỗi phiếu một dòng, để tab lịch sử phiếu nào cũng đủ.
+        if src_v is not None:
+            self._nhat_ky(user, "kho_phieu_ghi_so", src_v, them=f"cùng phiếu điều chuyển {v.ma}",
+                          commit=False)
+        self._nhat_ky(user, "kho_phieu_ghi_so", v, commit=False)
         self.vouchers.db.commit()  # MỘT commit → trừ nguồn + cộng đích cùng nhịp (atomic)
+        AuditLogRepository.bao_co_dong_moi()   # `commit=False` ở trên không tự báo màn Nhật ký
         self.vouchers.db.refresh(v)
         if self.giu_cho is not None:
             self.giu_cho.sau_ghi_so()
@@ -842,7 +888,7 @@ class StockVoucherService:
             # GIẤY chuyển theo NHÓM LÔ (khổ, đơn vị gốc), VẬT TƯ theo đơn vị gốc: mỗi nhóm một dòng,
             # số theo đơn vị gốc đó.
             kr, kd = (chuan_kho(it.get("kho_rong"), it.get("kho_dai"))
-                      if hang_loai == "giay" else (0, 0))
+                      if co_kho(hang_loai) else (0, 0))
             dv_goc = (self._goc_dieu_chuyen(hang_loai, hang_id, kho_nguon_id, it, kr, kd)
                       if co_don_vi_goc(hang_loai) else None)
             kd_key = khoa_dong(hang_loai, hang_id, dv_goc, kr, kd)
@@ -867,7 +913,7 @@ class StockVoucherService:
                 raise StockVoucherError(
                     f"“{ten}”: kho nguồn không đủ tồn để điều chuyển (thiếu {thieu:g} {dvt_goc})."
                 )
-            tong_tien = sum(float(a["so_luong"]) * int(a["don_gia_nhap"] or 0) for a in alloc)
+            tong_tien = sum(float(a["so_luong"]) * float(a["don_gia_nhap"] or 0) for a in alloc)
             prepared.append({
                 "hang_loai": hang_loai, "hang_id": hang_id, "dvt_goc": dvt_goc,
                 "kho_rong": kr, "kho_dai": kd, "khoa": kd_key,
@@ -951,10 +997,13 @@ class StockVoucherService:
         return {"yeu_cau": dest_req, "phieu_xuat": xuat, "phieu_nhap": nhap,
                 "gia_von": tong_gia_von}
 
-    def cancel(self, voucher_id: int, ly_do: str):
+    def cancel(self, voucher_id: int, ly_do: str, user=None):
         """Hủy phiếu khi CÒN NHÁP — BẮT BUỘC lý do; yêu cầu chuyển 'Đã hủy' kèm lý do (KẾT THÚC,
         không cấp lại). Phiếu đã ghi sổ không hủy được — muốn sửa thì lập phiếu điều chỉnh
         (BRD §1.5: chứng từ đã ghi không sửa trực tiếp)."""
+        # Khoá dòng phiếu TRƯỚC khi đọc trạng thái, như `post`: huỷ và ghi sổ cùng lúc thì lượt sau
+        # chờ lượt đầu commit rồi đọc lại — không có phiếu vừa ghi sổ vừa "đã huỷ".
+        self.vouchers.lock_for_update(voucher_id)
         v = self.vouchers.get(voucher_id)
         if v is None:
             raise StockVoucherError("Không tìm thấy phiếu.")
@@ -980,9 +1029,10 @@ class StockVoucherService:
             rows, _ = self.vouchers.list(request_id=req.id)
             if not any(x.trang_thai != VOUCHER_CANCELLED for x in rows):
                 self.request_service.cancel_by_kho(req, ly_do)
+        self._nhat_ky(user, "kho_phieu_huy", v, them=f"lý do {ly_do}")
         return v
 
-    def huy_dieu_chuyen(self, dest_req_id: int, ly_do: str):
+    def huy_dieu_chuyen(self, dest_req_id: int, ly_do: str, user=None):
         """Hủy CẢ phiếu điều chuyển khi CHƯA ghi sổ (spec-phieu-dieu-chuyen §5). Nhờ (ii) trừ-khi-ghi-
         sổ nên trước ghi sổ CHƯA trừ gì → hủy sạch: phiếu NHẬP đích (nháp) + phiếu XUẤT nguồn (nháp)
         + đóng 2 yêu cầu, KHÔNG đụng tồn. Đã ghi sổ → chặn (sửa sai bằng điều chuyển ngược)."""
@@ -1004,13 +1054,23 @@ class StockVoucherService:
         self.vouchers.save(dest_v)
         # Phiếu XUẤT nguồn (nháp) gắn cặp — hủy luôn + đóng yêu cầu xuất nội bộ (nếu còn nháp).
         src_v = self.vouchers.get(dest_req.xuat_voucher_id) if dest_req.xuat_voucher_id else None
+        src_huy_luc_nay = False     # chỉ ghi nhật ký "huỷ" cho phiếu mà CHÍNH lần này huỷ
         if src_v is not None and src_v.trang_thai == VOUCHER_DRAFT:
+            src_huy_luc_nay = True
             src_v.trang_thai = VOUCHER_CANCELLED
             self.vouchers.save(src_v)
             src_req = self.requests.get_with_lines(src_v.request_id)
             if src_req is not None:
                 self.request_service.cancel_by_kho(src_req, ly_do)
         self.request_service.cancel_by_kho(dest_req, ly_do)
+        # Hai phiếu con bị huỷ cùng nhịp: mỗi phiếu một dòng để tab lịch sử phiếu nào cũng đủ.
+        self._nhat_ky(user, "kho_phieu_huy", dest_v, them=f"huỷ cả cặp điều chuyển, lý do {ly_do}",
+                      commit=False)
+        if src_huy_luc_nay:
+            self._nhat_ky(user, "kho_phieu_huy", src_v,
+                          them=f"huỷ cả cặp điều chuyển, lý do {ly_do}", commit=False)
+        self.vouchers.db.commit()
+        AuditLogRepository.bao_co_dong_moi()
         return dest_req
 
     def dc_request_id_for_voucher(self, voucher_id: int) -> int | None:
@@ -1127,7 +1187,7 @@ class StockVoucherService:
                 "hsd": lot.hsd,
                 "sl_con_lai": float(lot.sl_con_lai),
                 "so_luong": take,
-                "don_gia_nhap": int(lot.don_gia_nhap or 0),
+                "don_gia_nhap": float(lot.don_gia_nhap or 0),
                 "lo_goc_id": goc_cua(lot),
                 "don_vi_goc": lot.don_vi_goc or "", "kho_rong": lot.kho_rong, "kho_dai": lot.kho_dai,
                 "order_ma": n.get("order_ma"),
@@ -1155,7 +1215,7 @@ class StockVoucherService:
                 # XUẤT: giá của lô theo ĐƠN VỊ GỐC nên phải nhân với `sl_goc`, không phải
                 # `so_luong` — nhân nhầm là giá vốn lệch đúng bằng hệ số quy đổi.
                 lot = self.lots.get(ln.lot_id) if ln.lot_id else None
-                unit = int(lot.don_gia_nhap or 0) if lot else 0
+                unit = float(lot.don_gia_nhap or 0) if lot else 0
                 total += int(round(unit * float(ln.sl_goc)))
         return total
 

@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+from types import SimpleNamespace
 from uuid import uuid4
 
 from sqlalchemy import (
-    MetaData, Table, and_, asc, case, desc, exists, false, func, inspect, or_, select, update,
+    MetaData, Table, and_, asc, case, desc, false, func, inspect, or_, select, update,
 )
 from sqlalchemy.orm import Session, selectinload
 
@@ -17,13 +18,18 @@ from ..models.accounting import (
     PAYMENT_VOUCHER_PAID,
     RECEIPT_SOURCE_ORDER,
     RECEIPT_SOURCE_PURCHASE,
+    SALES_INVOICE_CANCELLED,
     SALES_INVOICE_ISSUED,
+    VOUCHER_SOURCE_CUSTOMER_REFUND,
     VOUCHER_SOURCE_GIA_CONG,
     CompanyBankAccount,
     PaymentReceipt,
     PaymentReceiptAttachment,
+    PaymentReceiptLine,
     PaymentVoucher,
     PaymentVoucherAttachment,
+    PaymentVoucherLine,
+    PhieuChiCkKe,
     SalesInvoice,
     SupplierBankAccount,
 )
@@ -32,8 +38,8 @@ from ..models.muc_thu_chi import MUC_CO_DINH, NGUON_CO_DINH_CHI, NGUON_CO_DINH_T
 from .customer_repo import CustomerRepository
 from .loc_danh_sach import dk_khoang_ngay
 from ..models.payroll import SalaryAdvance
-from ..models.order import STATUS_CANCELLED as ORDER_CANCELLED, Order
-from ..models.purchase import PurchaseRequest, PurchaseRequestSource, Supplier
+from ..models.order import Order
+from ..models.purchase import PurchaseDelivery, PurchaseRequest, PurchaseRequestSource, Supplier
 
 
 _VOUCHER_SORTABLE = {
@@ -51,6 +57,41 @@ _RECEIPT_SORTABLE = {
     "receipt_date": PaymentReceipt.receipt_date,
     "created_at": PaymentReceipt.created_at,
 }
+
+
+#: Quá số id này thì đọc cả bảng (vài cột) rồi lọc bằng Python thay vì `IN (...)`: biên dịch một
+#: IN-list hàng chục nghìn tham số tốn hơn đọc thẳng bảng.
+_IN_LIST_TOI_DA = 2000
+
+
+def _loc_id(stmt, cot, ids):
+    """Gắn `cot IN ids` vào `stmt`, trừ khi tập quá `_IN_LIST_TOI_DA` — khi đó trả kèm tập để người
+    gọi lọc dòng kết quả bằng Python (câu chạy trên cả bảng, thường là SUM ... GROUP BY rẻ). Trả
+    `(stmt, tap_loc | None)`."""
+    tap = {int(i) for i in ids if i is not None}
+    if len(tap) > _IN_LIST_TOI_DA:
+        return stmt, tap
+    return stmt.where(cot.in_(tap)), None
+
+#: Cột LÕI của BẢN NHẸ phiếu thu cho sổ công nợ (`phieu_thu_cho_bao_cao`) — tiền, ngày, truy
+#: khách / NCC. Cùng tên thuộc tính ORM.
+_COT_PHIEU_THU_LOI = (
+    "id", "source_type", "payment_voucher_id", "order_id", "sales_invoice_id", "supplier_id",
+    "customer_id", "customer_name_snapshot", "supplier_name_snapshot", "receipt_date", "amount_vnd",
+)
+
+#: Cột MẶT PHIẾU — chỉ sổ chi tiết in ra (số, diễn giải, giờ, TK đối ứng).
+_COT_PHIEU_THU_MAT = (
+    "code", "content", "receipt_method", "company_bank_account_id", "company_bank_name_snapshot",
+    "company_account_number_snapshot", "received_at", "created_at",
+)
+
+#: Cột của BẢN NHẸ hoá đơn bán (`hoa_don_phat_hanh_nhe`) — cùng tên thuộc tính ORM.
+_COT_HOA_DON_NHE = (
+    "id", "order_id", "customer_id", "invoice_symbol", "invoice_number", "invoice_date",
+    "amount_vnd", "payment_term_days_snapshot", "due_date", "customer_name_snapshot", "status",
+    "created_at", "chiet_khau", "ke_gia", "ke_thue_tndn",
+)
 
 
 def _loc_muc(bang, loai: str, muc: list[int]):
@@ -190,8 +231,10 @@ class AccountingRepository:
         (id nhỏ hơn). Không tính chính phiếu đó."""
         return int(
             self.db.execute(
-                select(func.coalesce(func.sum(PaymentVoucher.amount_vnd), 0)).where(
-                    PaymentVoucher.delivery_id == delivery_id,
+                select(func.coalesce(func.sum(PaymentVoucherLine.amount_vnd), 0))
+                .join(PaymentVoucher, PaymentVoucher.id == PaymentVoucherLine.payment_voucher_id)
+                .where(
+                    PaymentVoucherLine.delivery_id == delivery_id,
                     PaymentVoucher.status == PAYMENT_VOUCHER_PAID,
                     PaymentVoucher.id < voucher_id,
                 )
@@ -202,8 +245,10 @@ class AccountingRepository:
         """Σ tiền các phiếu thu ĐÃ THU gắn hoá đơn này, lập TRƯỚC phiếu `receipt_id`."""
         return int(
             self.db.execute(
-                select(func.coalesce(func.sum(PaymentReceipt.amount_vnd), 0)).where(
-                    PaymentReceipt.sales_invoice_id == sales_invoice_id,
+                select(func.coalesce(func.sum(PaymentReceiptLine.amount_vnd), 0))
+                .join(PaymentReceipt, PaymentReceipt.id == PaymentReceiptLine.payment_receipt_id)
+                .where(
+                    PaymentReceiptLine.sales_invoice_id == sales_invoice_id,
                     PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED,
                     PaymentReceipt.id < receipt_id,
                 )
@@ -288,7 +333,7 @@ class AccountingRepository:
     ) -> list:
         """Điều kiện lọc CHUNG cho bảng, số đếm thẻ lọc và tổng tiền — một nguồn, không ba chỗ tự lọc.
 
-        KHÔNG gồm `status` / `chung_tu`: hai cái đó là thẻ lọc, thẻ phải đếm trên nền CHƯA chọn thẻ
+        KHÔNG gồm `status`: đó là thẻ lọc, thẻ phải đếm trên nền CHƯA chọn thẻ
         (chọn "Đã huỷ" mà các thẻ còn lại về 0 thì người dùng không còn thấy đường quay lại)."""
         c = []
         if q:
@@ -302,10 +347,15 @@ class AccountingRepository:
                     func.lower(func.coalesce(PaymentVoucher.cash_recipient_name, "")).like(like),
                     func.lower(func.coalesce(PaymentVoucher.beneficiary_account_holder_snapshot, "")).like(like),
                     func.lower(PaymentVoucher.content).like(like),
-                    PaymentVoucher.purchase_request.has(func.lower(PurchaseRequest.code).like(like)),
-                    PaymentVoucher.purchase_request.has(
-                        PurchaseRequest.sources.any(
-                            func.lower(PurchaseRequestSource.source_code_snapshot).like(like)
+                    # Mã đơn tìm qua DÒNG phân bổ — phiếu gộp nhiều đơn cũng ra (17/10/2026).
+                    PaymentVoucher.lines.any(
+                        PaymentVoucherLine.purchase_request.has(func.lower(PurchaseRequest.code).like(like))
+                    ),
+                    PaymentVoucher.lines.any(
+                        PaymentVoucherLine.purchase_request.has(
+                            PurchaseRequest.sources.any(
+                                func.lower(PurchaseRequestSource.source_code_snapshot).like(like)
+                            )
                         )
                     ),
                 )
@@ -321,7 +371,7 @@ class AccountingRepository:
         if supplier_id is not None:
             c.append(PaymentVoucher.supplier_id == supplier_id)
         if purchase_request_id is not None:
-            c.append(PaymentVoucher.purchase_request_id == purchase_request_id)
+            c.append(PaymentVoucher.lines.any(PaymentVoucherLine.purchase_request_id == purchase_request_id))
         # Kỳ tính theo mốc (06/10/2026): `chi` = ngày chi trên chứng từ (Date), `tao` = lúc lập phiếu
         # (mốc giờ UTC — ranh ngày theo giờ VN).
         if moc == "tao":
@@ -349,29 +399,23 @@ class AccountingRepository:
             )
         return c
 
-    @staticmethod
-    def _co_chung_tu_chi():
-        return exists().where(PaymentVoucherAttachment.payment_voucher_id == PaymentVoucher.id)
-
     def _the_loc_chi(self, nen: list) -> dict:
         """Số trên hàng thẻ lọc: đếm trên nền đã lọc kỳ + bộ lọc nâng cao nhưng CHƯA chọn thẻ.
-        "Thiếu chứng từ" chỉ tính phiếu ĐÃ CHI (phiếu huỷ không cần chứng từ)."""
+        Đếm "Thiếu chứng từ" gỡ 18/10/2026 cùng điều kiện lọc Chứng từ."""
         da_chi = PaymentVoucher.status == PAYMENT_VOUCHER_PAID
         stmt = select(
             func.count(),
             func.coalesce(func.sum(case((da_chi, 1), else_=0)), 0),
             func.coalesce(func.sum(case((da_chi, PaymentVoucher.amount_vnd), else_=0)), 0),
-            func.coalesce(func.sum(case((and_(da_chi, ~self._co_chung_tu_chi()), 1), else_=0)), 0),
             func.coalesce(func.sum(case((PaymentVoucher.status == PAYMENT_VOUCHER_CANCELLED, 1), else_=0)), 0),
         ).select_from(PaymentVoucher)
         for dk in nen:
             stmt = stmt.where(dk)
-        tat_ca, xong, xong_tien, thieu, huy = self.db.execute(stmt).one()
+        tat_ca, xong, xong_tien, huy = self.db.execute(stmt).one()
         return {
             "tat_ca": int(tat_ca),
             "xong": int(xong),
             "xong_tien": int(xong_tien),
-            "thieu_chung_tu": int(thieu),
             "da_huy": int(huy),
             "cho": int(tat_ca) - int(xong) - int(huy),
         }
@@ -394,7 +438,6 @@ class AccountingRepository:
         muc: list[int] | None = None,
         tai_khoan_id: int | None = None,
         nguoi_lap_id: int | None = None,
-        chung_tu: str | None = None,
         nhan: str | None = None,
         moc: str = "chi",
         dem_only: bool = False,
@@ -411,10 +454,6 @@ class AccountingRepository:
         conditions = list(nen)
         if status:
             conditions.append(PaymentVoucher.status == status)
-        if chung_tu == "co":
-            conditions.append(self._co_chung_tu_chi())
-        elif chung_tu == "thieu":
-            conditions.append(~self._co_chung_tu_chi())
 
         stmt = self._voucher_stmt()
         count_stmt = select(func.count()).select_from(PaymentVoucher)
@@ -523,7 +562,7 @@ class AccountingRepository:
         moc: str = "thu",
     ) -> list:
         """Điều kiện lọc CHUNG của phiếu thu (bảng + số thẻ lọc + tổng đã thu). KHÔNG gồm `status`
-        và `chung_tu` — xem `_dieu_kien_phieu_chi`."""
+        — xem `_dieu_kien_phieu_chi`."""
         conditions = []
         if source_type is not None:
             conditions.append(PaymentReceipt.source_type == source_type)
@@ -559,9 +598,12 @@ class AccountingRepository:
                     func.lower(PaymentReceipt.supplier_name_snapshot).like(like),
                     func.lower(PaymentReceipt.order_no_snapshot).like(like),
                     func.lower(PaymentReceipt.customer_name_snapshot).like(like),
-                    PaymentReceipt.sales_invoice.has(
+                    PaymentReceipt.lines.any(PaymentReceiptLine.sales_invoice.has(
                         func.lower(SalesInvoice.invoice_number).like(like)
-                    ),
+                    )),
+                    PaymentReceipt.lines.any(PaymentReceiptLine.order.has(
+                        func.lower(Order.order_no).like(like)
+                    )),
                     func.lower(PaymentReceipt.payer_name).like(like),
                     func.lower(PaymentReceipt.content).like(like),
                 )
@@ -573,10 +615,6 @@ class AccountingRepository:
             conditions.append(func.lower(PaymentReceipt.payer_name).like(like_nhan))
         return conditions
 
-    @staticmethod
-    def _co_chung_tu_thu():
-        return exists().where(PaymentReceiptAttachment.payment_receipt_id == PaymentReceipt.id)
-
     def _the_loc_thu(self, nen: list) -> dict:
         """Số trên hàng thẻ lọc phiếu thu: nền đã lọc kỳ + bộ lọc nâng cao, CHƯA chọn thẻ.
         `xong` = đã thu, `cho` = chờ thu (phần còn lại sau khi trừ đã thu và đã huỷ)."""
@@ -585,17 +623,15 @@ class AccountingRepository:
             func.count(),
             func.coalesce(func.sum(case((da_thu, 1), else_=0)), 0),
             func.coalesce(func.sum(case((da_thu, PaymentReceipt.amount_vnd), else_=0)), 0),
-            func.coalesce(func.sum(case((and_(da_thu, ~self._co_chung_tu_thu()), 1), else_=0)), 0),
             func.coalesce(func.sum(case((PaymentReceipt.status == PAYMENT_RECEIPT_CANCELLED, 1), else_=0)), 0),
         ).select_from(PaymentReceipt)
         for dk in nen:
             stmt = stmt.where(dk)
-        tat_ca, xong, xong_tien, thieu, huy = self.db.execute(stmt).one()
+        tat_ca, xong, xong_tien, huy = self.db.execute(stmt).one()
         return {
             "tat_ca": int(tat_ca),
             "xong": int(xong),
             "xong_tien": int(xong_tien),
-            "thieu_chung_tu": int(thieu),
             "da_huy": int(huy),
             "cho": int(tat_ca) - int(xong) - int(huy),
         }
@@ -616,7 +652,6 @@ class AccountingRepository:
         muc: list[int] | None = None,
         tai_khoan_id: int | None = None,
         nguoi_lap_id: int | None = None,
-        chung_tu: str | None = None,
         nhan: str | None = None,
         moc: str = "thu",
         dem_only: bool = False,
@@ -633,10 +668,6 @@ class AccountingRepository:
         conditions = list(nen)
         if status:
             conditions.append(PaymentReceipt.status == status)
-        if chung_tu == "co":
-            conditions.append(self._co_chung_tu_thu())
-        elif chung_tu == "thieu":
-            conditions.append(~self._co_chung_tu_thu())
 
         stmt = self._receipt_stmt()
         count_stmt = select(func.count()).select_from(PaymentReceipt)
@@ -699,17 +730,15 @@ class AccountingRepository:
 
     def receipt_received_sum_for_order(self, order_id: int) -> int:
         """Σ phiếu thu ĐÃ THU của một đơn bán (cổng chốt đơn đọc số này)."""
-        stmt = select(func.coalesce(func.sum(PaymentReceipt.amount_vnd), 0)).where(
-            PaymentReceipt.order_id == order_id,
-            PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED,
-        )
-        return int(self.db.execute(stmt).scalar_one())
+        return self.received_deposit_sum(order_id)
 
     def list_receipts_for_order(self, order_id: int) -> list[PaymentReceipt]:
         """Các phiếu thu (mọi trạng thái) của một đơn bán, mới nhất trước."""
         stmt = (
             self._receipt_stmt()
-            .where(PaymentReceipt.order_id == order_id)
+            .where(PaymentReceipt.lines.any(
+                (PaymentReceiptLine.order_id == order_id) & PaymentReceiptLine.sales_invoice_id.is_(None)
+            ))
             .order_by(PaymentReceipt.created_at.desc())
         )
         return list(self.db.execute(stmt).scalars().all())
@@ -720,35 +749,35 @@ class AccountingRepository:
     def received_deposit_sum(self, order_id: int) -> int:
         """Σ tiền THỰC thu của phiếu thu cọc (source=order, đã 'received') gắn đơn —
         base cổng đủ cọc. 0 nếu chưa có phiếu received."""
-        stmt = select(func.coalesce(func.sum(PaymentReceipt.amount), 0)).where(
-            PaymentReceipt.order_id == order_id,
-            PaymentReceipt.source_type == RECEIPT_SOURCE_ORDER,
-            PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED,
-        )
-        return int(self.db.execute(stmt).scalar_one())
+        return int(self.received_deposit_sums([order_id]).get(order_id, 0))
 
     def received_deposit_sums(self, order_ids: list[int]) -> dict[int, int]:
         """Batch của received_deposit_sum: `{order_id: Σ tiền đã thu}` cho nhiều đơn (KPI, tránh
         N+1). Chỉ đơn có phiếu 'received' mới xuất hiện trong map."""
         if not order_ids:
             return {}
-        stmt = (
-            select(PaymentReceipt.order_id, func.coalesce(func.sum(PaymentReceipt.amount), 0))
+        stmt, tap = _loc_id(
+            select(PaymentReceiptLine.order_id, func.coalesce(func.sum(PaymentReceiptLine.amount_vnd), 0))
+            .join(PaymentReceipt, PaymentReceipt.id == PaymentReceiptLine.payment_receipt_id)
             .where(
-                PaymentReceipt.order_id.in_(order_ids),
-                PaymentReceipt.source_type == RECEIPT_SOURCE_ORDER,
+                PaymentReceiptLine.sales_invoice_id.is_(None),
                 PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED,
             )
-            .group_by(PaymentReceipt.order_id)
+            .group_by(PaymentReceiptLine.order_id),
+            PaymentReceiptLine.order_id, order_ids,
         )
-        return {int(oid): int(s) for oid, s in self.db.execute(stmt)}
+        return {int(oid): int(s) for oid, s in self.db.execute(stmt) if tap is None or oid in tap}
 
     def tong_coc_da_thu(self, order_ids_stmt) -> int:
         """Σ cọc đã thu (phiếu 'received') của mọi đơn trong câu chọn id — dòng "Cộng" của lưới đơn."""
-        stmt = select(func.coalesce(func.sum(PaymentReceipt.amount), 0)).where(
-            PaymentReceipt.order_id.in_(order_ids_stmt),
-            PaymentReceipt.source_type == RECEIPT_SOURCE_ORDER,
-            PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED,
+        stmt = (
+            select(func.coalesce(func.sum(PaymentReceiptLine.amount_vnd), 0))
+            .join(PaymentReceipt, PaymentReceipt.id == PaymentReceiptLine.payment_receipt_id)
+            .where(
+                PaymentReceiptLine.order_id.in_(order_ids_stmt),
+                PaymentReceiptLine.sales_invoice_id.is_(None),
+                PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED,
+            )
         )
         return int(self.db.execute(stmt).scalar_one() or 0)
 
@@ -758,10 +787,10 @@ class AccountingRepository:
         return list(
             self.db.execute(
                 select(PaymentReceipt)
-                .where(
-                    PaymentReceipt.order_id == order_id,
-                    PaymentReceipt.source_type == RECEIPT_SOURCE_ORDER,
-                )
+                .options(selectinload(PaymentReceipt.lines))
+                .where(PaymentReceipt.lines.any(
+                    (PaymentReceiptLine.order_id == order_id) & PaymentReceiptLine.sales_invoice_id.is_(None)
+                ))
                 .order_by(PaymentReceipt.id.asc())
             ).scalars()
         )
@@ -800,33 +829,46 @@ class AccountingRepository:
             out.setdefault(cid, (ten, sdt))
         return out
 
-    def lan_thu_cuoi_cong_no(self, *, invoice_ids: list[int], order_ids: list[int]) -> list[tuple]:
+    def lan_thu_cuoi_cong_no(
+        self, *, invoice_ids: list[int] | None = None, order_ids: list[int] | None = None
+    ) -> list[tuple]:
         """Phiếu thu ĐÃ THU gắn các hoá đơn / cọc đơn này, MỚI NHẤT trước — cột thô
         `(sales_invoice_id, order_id, receipt_date, id, amount_vnd)`, không nạp đối tượng. Cùng luật
-        nối với `list_receipts_for_receivables` nhưng KHÔNG mốc kỳ: "thu gần nhất" là của cả lịch sử."""
-        if not invoice_ids and not order_ids:
+        nối với `list_receipts_for_receivables` nhưng KHÔNG mốc kỳ: "thu gần nhất" là của cả lịch sử.
+        Không truyền cả hai = MỌI hoá đơn `issued` và đơn của chúng (truy vấn con, không IN-list)."""
+        if invoice_ids is None and order_ids is None:
+            noi = self._noi_dong_moi_hoa_don_phat_hanh()
+        elif not invoice_ids and not order_ids:
             return []
-        links = []
-        if invoice_ids:
-            links.append(PaymentReceipt.sales_invoice_id.in_(invoice_ids))
-        if order_ids:
-            links.append(
-                (PaymentReceipt.order_id.in_(order_ids))
-                & (PaymentReceipt.source_type == RECEIPT_SOURCE_ORDER)
-            )
+        else:
+            noi = self._noi_dong_cong_no(invoice_ids or [], order_ids or [])
+        # Cột của BẢNG (không qua thuộc tính ORM): kết quả đi đường Core, bớt tầng dựng dòng ORM —
+        # lời "mọi hoá đơn" trả hàng chục nghìn dòng.
+        dong, pt = PaymentReceiptLine.__table__, PaymentReceipt.__table__
         return list(
             self.db.execute(
-                select(
-                    PaymentReceipt.sales_invoice_id,
-                    PaymentReceipt.order_id,
-                    PaymentReceipt.receipt_date,
-                    PaymentReceipt.id,
-                    PaymentReceipt.amount_vnd,
-                )
-                .where(or_(*links), PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED)
-                .order_by(PaymentReceipt.receipt_date.desc(), PaymentReceipt.id.desc())
+                select(dong.c.sales_invoice_id, dong.c.order_id, pt.c.receipt_date, pt.c.id,
+                       pt.c.amount_vnd)
+                .select_from(dong)
+                .join(pt, pt.c.id == dong.c.payment_receipt_id)
+                .where(noi,
+                       PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED)
+                .order_by(PaymentReceipt.receipt_date.desc(), PaymentReceipt.id.desc(),
+                          PaymentReceiptLine.id.asc())
             ).all()
         )
+
+    @staticmethod
+    def _noi_dong_cong_no(invoice_ids: list[int], order_ids: list[int]):
+        """Dòng phân bổ thuộc công nợ của các hoá đơn / cọc của các đơn này."""
+        links = []
+        if invoice_ids:
+            links.append(PaymentReceiptLine.sales_invoice_id.in_(invoice_ids))
+        if order_ids:
+            links.append(
+                PaymentReceiptLine.order_id.in_(order_ids) & PaymentReceiptLine.sales_invoice_id.is_(None)
+            )
+        return or_(*links)
 
     def customer_ids_co_nhan(self, label: str) -> set[int]:
         """Id các khách mang nhãn `label` — lọc Công nợ phải thu theo nhãn. Gọi thẳng
@@ -883,30 +925,18 @@ class AccountingRepository:
             .where(SalesInvoice.order_id.in_(order_ids), SalesInvoice.status == SALES_INVOICE_ISSUED)
             .group_by(SalesInvoice.order_id)
         )
-        coc_stmt = (
-            select(PaymentReceipt.order_id, func.coalesce(func.sum(PaymentReceipt.amount_vnd), 0))
-            .where(PaymentReceipt.order_id.in_(order_ids),
-                   PaymentReceipt.sales_invoice_id.is_(None),
-                   PaymentReceipt.source_type != RECEIPT_SOURCE_PURCHASE,
+        thu_stmt = (
+            select(PaymentReceiptLine.order_id, func.coalesce(func.sum(PaymentReceiptLine.amount_vnd), 0))
+            .join(PaymentReceipt, PaymentReceipt.id == PaymentReceiptLine.payment_receipt_id)
+            .where(PaymentReceiptLine.order_id.in_(order_ids),
                    PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED)
-            .group_by(PaymentReceipt.order_id)
-        )
-        thu_hd_stmt = (
-            select(SalesInvoice.order_id, func.coalesce(func.sum(PaymentReceipt.amount_vnd), 0))
-            .join(SalesInvoice, SalesInvoice.id == PaymentReceipt.sales_invoice_id)
-            .where(SalesInvoice.order_id.in_(order_ids),
-                   PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED)
-            .group_by(SalesInvoice.order_id)
+            .group_by(PaymentReceiptLine.order_id)
         )
         if den_ngay is not None:
             hd_stmt = hd_stmt.where(SalesInvoice.invoice_date <= den_ngay)
-            coc_stmt = coc_stmt.where(PaymentReceipt.receipt_date <= den_ngay)
-            thu_hd_stmt = thu_hd_stmt.where(PaymentReceipt.receipt_date <= den_ngay)
+            thu_stmt = thu_stmt.where(PaymentReceipt.receipt_date <= den_ngay)
         hoa_don = {int(o): int(s or 0) for o, s in self.db.execute(hd_stmt)}
-        da_thu: dict[int, int] = {}
-        for stmt in (coc_stmt, thu_hd_stmt):
-            for o, s in self.db.execute(stmt):
-                da_thu[int(o)] = da_thu.get(int(o), 0) + int(s or 0)
+        da_thu = {int(o): int(s or 0) for o, s in self.db.execute(thu_stmt)}
         return hoa_don, da_thu
 
     def issued_invoice_sums(self, order_ids: list[int]) -> dict[int, int]:
@@ -917,6 +947,47 @@ class AccountingRepository:
             select(SalesInvoice.order_id, func.coalesce(func.sum(SalesInvoice.amount_vnd), 0))
             .where(SalesInvoice.order_id.in_(order_ids), SalesInvoice.status == SALES_INVOICE_ISSUED)
             .group_by(SalesInvoice.order_id))}
+
+    def hoa_don_cua_don_co_ck_ke(
+        self, *, order_ids: list[int] | None = None, customer_id: int | None = None
+    ) -> list[SimpleNamespace]:
+        """Mọi hóa đơn còn hiệu lực của các đơn có ÍT NHẤT một hóa đơn còn hiệu lực mang CK hoặc kê
+        (20/10/2026) — hàng chờ chi CK / kê cần đủ hóa đơn của đơn để cấn cọc FIFO đúng. BẢN NHẸ
+        (`hoa_don_phat_hanh_nhe`, 26/10/2026)."""
+        don = select(SalesInvoice.order_id).where(
+            SalesInvoice.status == SALES_INVOICE_ISSUED,
+            or_(SalesInvoice.chiet_khau > 0, SalesInvoice.ke_gia > 0),
+        )
+        if order_ids is not None:
+            if not order_ids:
+                return []
+            don = don.where(SalesInvoice.order_id.in_(order_ids))
+        if customer_id is not None:
+            don = don.where(SalesInvoice.customer_id == customer_id)
+        return self.hoa_don_phat_hanh_nhe(SalesInvoice.order_id.in_(don.distinct()))
+
+    def da_chi_ck_ke(self, invoice_ids: list[int]) -> dict[tuple[int, str], int]:
+        """{(hóa đơn, loại): Σ đã chi} qua phiếu chi CK / kê chưa huỷ."""
+        if not invoice_ids:
+            return {}
+        rows = self.db.execute(
+            select(PhieuChiCkKe.sales_invoice_id, PhieuChiCkKe.loai,
+                   func.coalesce(func.sum(PhieuChiCkKe.amount_vnd), 0))
+            .join(PaymentVoucher, PaymentVoucher.id == PhieuChiCkKe.payment_voucher_id)
+            .where(PhieuChiCkKe.sales_invoice_id.in_(invoice_ids),
+                   PaymentVoucher.status != PAYMENT_VOUCHER_CANCELLED)
+            .group_by(PhieuChiCkKe.sales_invoice_id, PhieuChiCkKe.loai)
+        ).all()
+        return {(int(i), str(loai)): int(so) for i, loai, so in rows}
+
+    def ck_ke_da_ghi_cua_don(self, order_id: int) -> tuple[int, int]:
+        """(Σ CK, Σ kê) của các hóa đơn còn hiệu lực của đơn."""
+        ck, ke = self.db.execute(
+            select(func.coalesce(func.sum(SalesInvoice.chiet_khau), 0),
+                   func.coalesce(func.sum(SalesInvoice.ke_gia), 0))
+            .where(SalesInvoice.order_id == order_id, SalesInvoice.status == SALES_INVOICE_ISSUED)
+        ).one()
+        return int(ck), int(ke)
 
     def issued_invoice_amount_for_order(self, order_id: int) -> int:
         return int(
@@ -944,42 +1015,69 @@ class AccountingRepository:
     def received_invoice_receipt_sums(self, invoice_ids: list[int]) -> dict[int, int]:
         if not invoice_ids:
             return {}
-        stmt = (
+        stmt, tap = _loc_id(
             select(
-                PaymentReceipt.sales_invoice_id,
-                func.coalesce(func.sum(PaymentReceipt.amount_vnd), 0),
+                PaymentReceiptLine.sales_invoice_id,
+                func.coalesce(func.sum(PaymentReceiptLine.amount_vnd), 0),
             )
+            .join(PaymentReceipt, PaymentReceipt.id == PaymentReceiptLine.payment_receipt_id)
             .where(
-                PaymentReceipt.sales_invoice_id.in_(invoice_ids),
+                PaymentReceiptLine.sales_invoice_id.is_not(None),
                 PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED,
             )
-            .group_by(PaymentReceipt.sales_invoice_id)
+            .group_by(PaymentReceiptLine.sales_invoice_id),
+            PaymentReceiptLine.sales_invoice_id, invoice_ids,
         )
-        return {int(iid): int(amount) for iid, amount in self.db.execute(stmt)}
+        return {
+            int(iid): int(amount) for iid, amount in self.db.execute(stmt).all() if tap is None or iid in tap
+        }
 
-    def received_invoice_receipts(self, invoice_ids: list[int]) -> list[PaymentReceipt]:
-        """Phiếu thu ĐÃ THU gắn thẳng vào các hoá đơn — từng phiếu, cùng tập với
-        `received_invoice_receipt_sums`."""
+    def received_invoice_receipts(self, invoice_ids: list[int]) -> list[PaymentReceiptLine]:
+        """DÒNG phân bổ của phiếu thu ĐÃ THU gắn vào các hoá đơn — cùng tập với
+        `received_invoice_receipt_sums`. Dòng mang mặt phiếu (`receipt_id`, `code`, `doc_no`,
+        `receipt_date`); tiền là của dòng."""
         if not invoice_ids:
             return []
         stmt = (
-            select(PaymentReceipt)
+            self._dong_thu_stmt()
             .where(
-                PaymentReceipt.sales_invoice_id.in_(invoice_ids),
+                PaymentReceiptLine.sales_invoice_id.in_(invoice_ids),
                 PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED,
             )
-            .order_by(PaymentReceipt.receipt_date, PaymentReceipt.id)
+            .order_by(PaymentReceipt.receipt_date, PaymentReceipt.id, PaymentReceiptLine.id)
         )
         return list(self.db.execute(stmt).scalars())
 
-    def sales_invoice_has_active_receipts(self, invoice_id: int) -> bool:
-        return bool(
-            self.db.execute(
-                select(func.count()).select_from(PaymentReceipt).where(
-                    PaymentReceipt.sales_invoice_id == invoice_id,
-                    PaymentReceipt.status != PAYMENT_RECEIPT_CANCELLED,
-                )
-            ).scalar_one()
+    def dong_coc_da_thu(self, order_id: int) -> list[PaymentReceiptLine]:
+        """DÒNG cọc của đơn trên phiếu thu ĐÃ THU — popup chi tiết khoản cọc."""
+        stmt = (
+            self._dong_thu_stmt()
+            .where(
+                PaymentReceiptLine.order_id == order_id,
+                PaymentReceiptLine.sales_invoice_id.is_(None),
+                PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED,
+            )
+            .order_by(PaymentReceipt.receipt_date, PaymentReceipt.id, PaymentReceiptLine.id)
+        )
+        return list(self.db.execute(stmt).scalars())
+
+    def luot_giao(self, trip_id: int):
+        from ..models.delivery import DeliveryTrip
+
+        return self.db.execute(
+            select(DeliveryTrip).options(selectinload(DeliveryTrip.lines)).where(DeliveryTrip.id == trip_id)
+        ).scalar_one_or_none()
+
+    @staticmethod
+    def _dong_thu_stmt():
+        return (
+            select(PaymentReceiptLine)
+            .join(PaymentReceipt, PaymentReceipt.id == PaymentReceiptLine.payment_receipt_id)
+            .options(
+                selectinload(PaymentReceiptLine.receipt).selectinload(PaymentReceipt.lines),
+                selectinload(PaymentReceiptLine.sales_invoice),
+                selectinload(PaymentReceiptLine.order),
+            )
         )
 
     def list_receipts_for_receivables(
@@ -988,26 +1086,20 @@ class AccountingRepository:
         invoice_ids: list[int],
         order_ids: list[int],
         since=None,
-    ) -> list[PaymentReceipt]:
+    ) -> list[PaymentReceiptLine]:
+        """DÒNG phân bổ (một lần thu = một dòng) thuộc công nợ của các hoá đơn / cọc của các đơn."""
         if not invoice_ids and not order_ids:
             return []
-        links = []
-        if invoice_ids:
-            links.append(PaymentReceipt.sales_invoice_id.in_(invoice_ids))
-        if order_ids:
-            links.append(
-                (PaymentReceipt.order_id.in_(order_ids))
-                & (PaymentReceipt.source_type == RECEIPT_SOURCE_ORDER)
-            )
-        stmt = self._receipt_stmt().where(
-            or_(*links),
+        stmt = self._dong_thu_stmt().where(
+            self._noi_dong_cong_no(invoice_ids, order_ids),
             PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED,
         )
         if since is not None:
             stmt = stmt.where(PaymentReceipt.receipt_date >= since)
         return list(
             self.db.execute(
-                stmt.order_by(PaymentReceipt.receipt_date.desc(), PaymentReceipt.id.desc())
+                stmt.order_by(PaymentReceipt.receipt_date.desc(), PaymentReceipt.id.desc(),
+                              PaymentReceiptLine.id.asc())
             ).scalars()
         )
 
@@ -1017,31 +1109,222 @@ class AccountingRepository:
     # mà số dư đầu kỳ là tổng mọi chứng từ TRƯỚC kỳ. Cắt bớt ở SQL là mất đúng phần đó.
     # Chặn trên `den_ngay` thì có — chứng từ sau kỳ không thuộc báo cáo nào.
 
-    def phieu_thu_cho_bao_cao(self, *, den_ngay: date) -> list[PaymentReceipt]:
-        """Mọi phiếu thu ĐÃ THU tới hết `den_ngay`.
+    def phieu_thu_cho_bao_cao(
+        self, *, den_ngay: date, chi_ncc_hoan: bool = False, mat: bool = True, dong: bool = True
+    ) -> list[SimpleNamespace]:
+        """Mọi phiếu thu ĐÃ THU tới hết `den_ngay`. `chi_ncc_hoan=True` = chỉ phiếu NCC hoàn tiền
+        (`purchase_refund`) — sổ 331 chỉ cần nhánh đó, đừng nạp cả chục nghìn phiếu thu của khách.
 
         Chỉ `received`: phiếu chờ chưa động vào tiền nên chưa vào công nợ — cùng luật với
         `payables/receivables` đang chạy, hai chỗ tính hai kiểu là hai chỗ lệch.
-        """
+
+        Trả BẢN NHẸ (26/10/2026), không phải đối tượng ORM: cột thô (phiếu + dòng phân bổ) thay cho
+        selectinload năm quan hệ — trên DB đo tải 13 nghìn phiếu tốn ~10 s chỉ để dựng đối tượng.
+        Bản nhẹ mang ĐÚNG các thuộc tính sổ công nợ đọc, cùng tên với ORM: phần LÕI (tiền, ngày,
+        truy khách / NCC: `sales_invoice.customer_id`, `lines[].sales_invoice.{status, order_id}`,
+        `payment_voucher.{supplier_id, purchase_request.supplier_id}`) luôn có; phần MẶT PHIẾU (số,
+        diễn giải, giờ, hình thức, `company_bank_account`…) chỉ khi `mat=True` — sổ tổng hợp và tuổi
+        nợ không đọc mặt phiếu, sổ chi tiết nạp bù cho đúng phiếu cần bằng `nap_mat_phieu_thu`.
+        `dong=False`: không nạp dòng phân bổ (`lines`) — người gọi lấy tiền theo hoá đơn / đơn đã
+        cộng sẵn ở SQL (`tien_thu_hoa_don_va_coc`).
+        Đọc thuộc tính chưa nạp là AttributeError ngay, không lặng lẽ ra None."""
+        pt = PaymentReceipt.__table__
+        dk = [pt.c.status == PAYMENT_RECEIPT_RECEIVED, pt.c.receipt_date <= den_ngay]
+        if chi_ncc_hoan:
+            dk.append(pt.c.source_type == RECEIPT_SOURCE_PURCHASE)
+        hd = SalesInvoice.__table__.alias("hd_phieu")
+        pc = PaymentVoucher.__table__.alias("pc_phieu")
+        pm = PurchaseRequest.__table__.alias("pm_phieu")
         stmt = (
-            select(PaymentReceipt)
-            .options(
-                selectinload(PaymentReceipt.sales_invoice),
-                # Nhánh `purchase_refund` (NCC hoàn tiền) của TK 331 truy NCC qua phiếu chi rồi
-                # qua phiếu mua. Không nạp sẵn là N+1 HAI TẦNG trên báo cáo cả năm.
-                selectinload(PaymentReceipt.payment_voucher).selectinload(
-                    PaymentVoucher.purchase_request
-                ),
-                # Cột "TK đối ứng" của sổ chi tiết lùi về đây khi phiếu cũ thiếu bản chụp.
-                selectinload(PaymentReceipt.company_bank_account),
+            select(
+                *[pt.c[c] for c in _COT_PHIEU_THU_LOI], hd.c.customer_id, pc.c.supplier_id,
+                pm.c.id, pm.c.supplier_id,
             )
-            .where(
-                PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED,
-                PaymentReceipt.receipt_date <= den_ngay,
-            )
-            .order_by(PaymentReceipt.receipt_date, PaymentReceipt.id)
+            .select_from(pt)
+            .outerjoin(hd, hd.c.id == pt.c.sales_invoice_id)
+            .outerjoin(pc, pc.c.id == pt.c.payment_voucher_id)
+            .outerjoin(pm, pm.c.id == pc.c.purchase_request_id)
+            .where(*dk)
+            .order_by(pt.c.receipt_date, pt.c.id)
         )
-        return list(self.db.execute(stmt).scalars().unique().all())
+        n = len(_COT_PHIEU_THU_LOI)
+        ra: list[SimpleNamespace] = []
+        theo_id: dict[int, SimpleNamespace] = {}
+        for r in self.db.execute(stmt).all():
+            p = SimpleNamespace(**dict(zip(_COT_PHIEU_THU_LOI, r)))
+            hd_kh, pc_ncc, pm_id, pm_ncc = r[n:]
+            p.sales_invoice = (
+                SimpleNamespace(id=p.sales_invoice_id, customer_id=hd_kh)
+                if p.sales_invoice_id is not None else None
+            )
+            p.payment_voucher = (
+                SimpleNamespace(
+                    id=p.payment_voucher_id, supplier_id=pc_ncc,
+                    purchase_request=(
+                        SimpleNamespace(id=pm_id, supplier_id=pm_ncc) if pm_id is not None else None
+                    ),
+                )
+                if p.payment_voucher_id is not None else None
+            )
+            if dong:
+                p.lines = []
+            ra.append(p)
+            theo_id[p.id] = p
+        if not ra or not dong:
+            if ra and mat:
+                self.nap_mat_phieu_thu(ra, _dk=dk)
+            return ra
+        # Dòng phân bổ của CÙNG tập phiếu (cùng điều kiện, JOIN thay cho IN-list id), thứ tự dòng
+        # theo `PaymentReceipt.lines` (order_by id).
+        dong = PaymentReceiptLine.__table__
+        hd_dong = SalesInvoice.__table__.alias("hd_dong")
+        dong_stmt = (
+            select(
+                dong.c.payment_receipt_id, dong.c.id, dong.c.order_id, dong.c.sales_invoice_id,
+                dong.c.amount_vnd, hd_dong.c.status, hd_dong.c.order_id,
+            )
+            .select_from(dong)
+            .join(pt, pt.c.id == dong.c.payment_receipt_id)
+            .outerjoin(hd_dong, hd_dong.c.id == dong.c.sales_invoice_id)
+            .where(*dk)
+            .order_by(dong.c.id)
+        )
+        for pid, lid, don_id, hd_id, tien, h_tt, h_don in self.db.execute(dong_stmt).all():
+            p = theo_id.get(pid)
+            if p is None:
+                continue
+            p.lines.append(SimpleNamespace(
+                id=lid, payment_receipt_id=pid, order_id=don_id, sales_invoice_id=hd_id,
+                amount_vnd=tien,
+                sales_invoice=(
+                    SimpleNamespace(id=hd_id, status=h_tt, order_id=h_don) if hd_id is not None else None
+                ),
+            ))
+        if mat:
+            self.nap_mat_phieu_thu(ra, _dk=dk)
+        return ra
+
+    def tien_thu_hoa_don_va_coc(self, *, den_ngay: date) -> tuple[dict[int, int], dict[int, int]]:
+        """`(thu ĐÍCH DANH theo hoá đơn, quỹ CỌC theo đơn)` của mọi phiếu thu ĐÃ THU tới hết
+        `den_ngay` — bản cộng ở SQL của `bao_cao_cong_no.tien_thu_tu_phieu`, CÙNG luật:
+        dòng gắn hoá đơn đã huỷ ⇒ quỹ của đơn của hoá đơn đó; dòng gắn hoá đơn khác ⇒ đích danh;
+        dòng không gắn hoá đơn ⇒ quỹ của đơn của dòng. Phiếu NCC hoàn tiền không thuộc 131."""
+        pt = PaymentReceipt.__table__
+        dong = PaymentReceiptLine.__table__
+        hd = SalesInvoice.__table__.alias("hd_tien")
+        nen = (
+            select()
+            .select_from(dong)
+            .join(pt, pt.c.id == dong.c.payment_receipt_id)
+            .outerjoin(hd, hd.c.id == dong.c.sales_invoice_id)
+            .where(pt.c.status == PAYMENT_RECEIPT_RECEIVED, pt.c.receipt_date <= den_ngay,
+                   pt.c.source_type != RECEIPT_SOURCE_PURCHASE)
+        )
+        huy = and_(hd.c.id.is_not(None), hd.c.status != SALES_INVOICE_ISSUED)
+        tong = func.coalesce(func.sum(dong.c.amount_vnd), 0)
+        dich_danh = {
+            int(i): int(t) for i, t in self.db.execute(
+                nen.add_columns(dong.c.sales_invoice_id, tong)
+                .where(dong.c.sales_invoice_id.is_not(None), ~huy)
+                .group_by(dong.c.sales_invoice_id)
+            ).all()
+        }
+        don_cua_dong = case((dong.c.sales_invoice_id.is_(None), dong.c.order_id), else_=hd.c.order_id)
+        coc = {
+            int(i): int(t) for i, t in self.db.execute(
+                nen.add_columns(don_cua_dong, tong)
+                .where(or_(dong.c.sales_invoice_id.is_(None), huy))
+                .group_by(don_cua_dong)
+            ).all()
+        }
+        return dich_danh, coc
+
+    def nap_mat_phieu_thu(self, phieu: list, *, _dk=None) -> None:
+        """Nạp bù phần MẶT PHIẾU (`_COT_PHIEU_THU_MAT` + `company_bank_account`) vào các phiếu thu
+        BẢN NHẸ của `phieu_thu_cho_bao_cao(mat=False)`. Đối tượng ORM (đã đủ cột) thì bỏ qua."""
+        can = [p for p in phieu if isinstance(p, SimpleNamespace)]
+        if not can:
+            return
+        pt = PaymentReceipt.__table__
+        tk = CompanyBankAccount.__table__.alias("tk_phieu")
+        stmt = (
+            select(pt.c.id, *[pt.c[c] for c in _COT_PHIEU_THU_MAT], tk.c.id, tk.c.bank_name,
+                   tk.c.account_number)
+            .select_from(pt)
+            .outerjoin(tk, tk.c.id == pt.c.company_bank_account_id)
+        )
+        theo_id = {p.id: p for p in can}
+        if _dk is not None:
+            stmt = stmt.where(*_dk)
+        else:
+            stmt, _tap = _loc_id(stmt, pt.c.id, theo_id)
+        n = len(_COT_PHIEU_THU_MAT)
+        for r in self.db.execute(stmt).all():
+            p = theo_id.get(r[0])
+            if p is None:
+                continue
+            for k, v in zip(_COT_PHIEU_THU_MAT, r[1:n + 1]):
+                setattr(p, k, v)
+            tk_id, tk_nh, tk_so = r[n + 1:]
+            p.company_bank_account = (
+                SimpleNamespace(id=tk_id, bank_name=tk_nh, account_number=tk_so)
+                if tk_id is not None else None
+            )
+
+    def hoa_don_phat_hanh_nhe(self, *dieu_kien) -> list[SimpleNamespace]:
+        """MỌI hoá đơn bán `issued` (thêm `dieu_kien` để thu hẹp), xếp (ngày hoá đơn, id) — BẢN NHẸ của
+        `list_sales_invoices(status=issued)` cho màn Công nợ phải thu và sổ 131 (26/10/2026).
+
+        Một câu cột thô JOIN đơn (lấy `order.order_no`) thay cho selectinload order/customer/receipts
+        của từng hoá đơn (~6 s trên 13 nghìn hoá đơn của DB đo tải). Mang đúng các thuộc tính
+        `receivable_rows` và `bao_cao_cong_no` đọc, cùng tên với ORM."""
+        si, dh = SalesInvoice.__table__, Order.__table__
+        # Cột của BẢNG (không qua thuộc tính ORM) — kết quả đi đường Core, bớt tầng dựng dòng ORM.
+        stmt = (
+            select(*[si.c[c] for c in _COT_HOA_DON_NHE], dh.c.order_no)
+            .select_from(si)
+            .join(dh, dh.c.id == si.c.order_id)
+            .where(si.c.status == SALES_INVOICE_ISSUED, *dieu_kien)
+            .order_by(si.c.invoice_date, si.c.id)
+        )
+        ra = []
+        for r in self.db.execute(stmt).all():
+            hd = SimpleNamespace(**dict(zip(_COT_HOA_DON_NHE, r)))
+            hd.order = SimpleNamespace(id=hd.order_id, order_no=r[-1])
+            ra.append(hd)
+        return ra
+
+    @staticmethod
+    def _noi_dong_moi_hoa_don_phat_hanh():
+        """`_noi_dong_cong_no` cho TOÀN BỘ hoá đơn `issued` và đơn của chúng — bằng truy vấn con,
+        không đẩy IN-list hàng chục nghìn id lên máy chủ."""
+        hd_ids = select(SalesInvoice.id).where(SalesInvoice.status == SALES_INVOICE_ISSUED)
+        don_ids = select(SalesInvoice.order_id).where(SalesInvoice.status == SALES_INVOICE_ISSUED)
+        return or_(
+            PaymentReceiptLine.sales_invoice_id.in_(hd_ids),
+            PaymentReceiptLine.order_id.in_(don_ids) & PaymentReceiptLine.sales_invoice_id.is_(None),
+        )
+
+    def thu_cong_no_theo_dong(self, *, since: date | None, until: date | None) -> list[tuple]:
+        """`[(sales_invoice_id, order_id, Σ tiền dòng)]` của phiếu thu ĐÃ THU có ngày thu trong
+        [`since`, `until`] (None = không chặn), thuộc công nợ của MỌI hoá đơn `issued` — cùng tập
+        dòng với `list_receipts_for_receivables(invoice_ids=mọi hoá đơn issued, order_ids=đơn của
+        chúng)`, nhưng cộng sẵn ở SQL. Cột "đã thu trong kỳ" của màn Công nợ phải thu."""
+        stmt = (
+            select(
+                PaymentReceiptLine.sales_invoice_id, PaymentReceiptLine.order_id,
+                func.coalesce(func.sum(PaymentReceiptLine.amount_vnd), 0),
+            )
+            .join(PaymentReceipt, PaymentReceipt.id == PaymentReceiptLine.payment_receipt_id)
+            .where(self._noi_dong_moi_hoa_don_phat_hanh(),
+                   PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED)
+            .group_by(PaymentReceiptLine.sales_invoice_id, PaymentReceiptLine.order_id)
+        )
+        if since is not None:
+            stmt = stmt.where(PaymentReceipt.receipt_date >= since)
+        if until is not None:
+            stmt = stmt.where(PaymentReceipt.receipt_date <= until)
+        return [(hd, don, int(t)) for hd, don, t in self.db.execute(stmt).all()]
 
     def coc_da_tra_lai(self, order_id: int) -> int:
         """Σ phiếu chi TRẢ LẠI CỌC (còn hiệu lực) của một đơn đã huỷ. Cọc còn lại của đơn =
@@ -1058,40 +1341,140 @@ class AccountingRepository:
         ids = sorted({int(i) for i in order_ids if i})
         if not ids:
             return {}
-        stmt = (
+        stmt, tap = _loc_id(
             select(PaymentVoucher.order_id, func.coalesce(func.sum(PaymentVoucher.amount_vnd), 0))
-            .where(PaymentVoucher.order_id.in_(ids), PaymentVoucher.status == PAYMENT_VOUCHER_PAID)
-            .group_by(PaymentVoucher.order_id)
+            .where(PaymentVoucher.order_id.is_not(None), PaymentVoucher.status == PAYMENT_VOUCHER_PAID)
+            .group_by(PaymentVoucher.order_id),
+            PaymentVoucher.order_id, ids,
         )
-        return {int(oid): int(s) for oid, s in self.db.execute(stmt)}
+        return {int(oid): int(s) for oid, s in self.db.execute(stmt) if tap is None or oid in tap}
 
-    def coc_don_huy_con_giu(self, customer_id: int | None = None) -> list[dict]:
-        """Đơn ĐÃ HUỶ còn giữ cọc của khách — đã thu − đã trả lại > 0 (13/10/2026, việc kế toán
-        phải lập phiếu chi trả lại). Mỗi phần tử: `order_id`, `order_code`, `customer_id`,
-        `da_nhan`, `con_lai`. Hai câu cho cả tập; `customer_id` thu hẹp về một khách."""
+    def hoan_khach_khong_don(self, customer_ids=None, *, den_ngay: date | None = None) -> dict[int, int]:
+        """`{customer_id: Σ phiếu chi trả lại khách ĐÃ CHI không gắn đơn}` (17/10/2026) — tiền trả
+        ngoài đơn (vd. hàng lỗi) cộng nợ lại vào hoá đơn hạn muộn nhất của khách. `None` = mọi khách.
+        `den_ngay`: chỉ phiếu chi tới hết ngày đó (Báo cáo kinh doanh in lại kỳ cũ)."""
         stmt = (
-            select(Order.id, Order.order_no, Order.customer_id,
-                   func.coalesce(func.sum(PaymentReceipt.amount), 0))
-            .join(PaymentReceipt, PaymentReceipt.order_id == Order.id)
+            select(PaymentVoucher.customer_id, func.coalesce(func.sum(PaymentVoucher.amount_vnd), 0))
+            .where(PaymentVoucher.source_type == VOUCHER_SOURCE_CUSTOMER_REFUND,
+                   PaymentVoucher.status == PAYMENT_VOUCHER_PAID,
+                   PaymentVoucher.order_id.is_(None),
+                   PaymentVoucher.customer_id.is_not(None))
+            .group_by(PaymentVoucher.customer_id)
+        )
+        if den_ngay is not None:
+            stmt = stmt.where(PaymentVoucher.voucher_date <= den_ngay)
+        if customer_ids is not None:
+            ids = sorted({int(i) for i in customer_ids if i})
+            if not ids:
+                return {}
+            stmt = stmt.where(PaymentVoucher.customer_id.in_(ids))
+        return {int(c): int(t) for c, t in self.db.execute(stmt) if int(t) > 0}
+
+    def ncc_hoan_khong_don(self, supplier_ids=None) -> dict[int, int]:
+        """`{supplier_id: Σ phiếu thu NCC hoàn tiền ĐÃ THU lập thẳng cho NCC}` (#36, 18/10/2026) — phiếu
+        không qua phiếu chi gốc nên không gắn đơn mua nào; mình nợ NCC thêm đúng số đó. Phiếu hoàn qua
+        phiếu chi đã nằm sẵn trong `net_paid` của đơn. `None` = mọi NCC."""
+        stmt = (
+            select(PaymentReceipt.supplier_id, func.coalesce(func.sum(PaymentReceipt.amount_vnd), 0))
+            .where(PaymentReceipt.source_type == RECEIPT_SOURCE_PURCHASE,
+                   PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED,
+                   PaymentReceipt.payment_voucher_id.is_(None),
+                   PaymentReceipt.purchase_request_id.is_(None),
+                   PaymentReceipt.supplier_id.is_not(None))
+            .group_by(PaymentReceipt.supplier_id)
+        )
+        if supplier_ids is not None:
+            ids = sorted({int(i) for i in supplier_ids if i})
+            if not ids:
+                return {}
+            stmt = stmt.where(PaymentReceipt.supplier_id.in_(ids))
+        return {int(s): int(t) for s, t in self.db.execute(stmt) if int(t) > 0}
+
+    def hoa_don_hieu_luc_cua_khach(self, customer_ids) -> list[SimpleNamespace]:
+        """Hoá đơn `issued` của các khách — BẢN NHẸ (`hoa_don_phat_hanh_nhe`)."""
+        ids = sorted({int(i) for i in customer_ids if i})
+        if not ids:
+            return []
+        return self.hoa_don_phat_hanh_nhe(SalesInvoice.customer_id.in_(ids))
+
+    def thu_hoa_don_huy_theo_don(self, order_ids=None) -> dict[int, int]:
+        """`{order_id: Σ phiếu thu ĐÃ THU gắn hoá đơn ĐÃ HUỶ}` (17/10/2026). Hoá đơn huỷ khi khách đã
+        trả thì phiếu thu vẫn giữ (tiền đã vào quỹ); số tiền đó về chung quỹ tiền của đơn như cọc,
+        trừ vào hoá đơn ghi lại sau. `order_ids=None` = mọi đơn."""
+        stmt = (
+            select(SalesInvoice.order_id, func.coalesce(func.sum(PaymentReceiptLine.amount_vnd), 0))
+            .join(SalesInvoice, PaymentReceiptLine.sales_invoice_id == SalesInvoice.id)
+            .join(PaymentReceipt, PaymentReceipt.id == PaymentReceiptLine.payment_receipt_id)
             .where(
-                Order.status == ORDER_CANCELLED,
-                PaymentReceipt.source_type == RECEIPT_SOURCE_ORDER,
+                SalesInvoice.status == SALES_INVOICE_CANCELLED,
                 PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED,
             )
-            .group_by(Order.id, Order.order_no, Order.customer_id)
-            .order_by(Order.id)
+            .group_by(SalesInvoice.order_id)
         )
-        if customer_id is not None:
-            stmt = stmt.where(Order.customer_id == customer_id)
-        thu = list(self.db.execute(stmt))
-        tra = self.coc_da_tra_lai_nhieu([r[0] for r in thu])
-        out = []
-        for oid, ma, cid, s in thu:
-            con = int(s) - tra.get(int(oid), 0)
-            if con > 0 and cid is not None:
-                out.append({"order_id": int(oid), "order_code": ma, "customer_id": int(cid),
-                            "da_nhan": int(s), "con_lai": con})
-        return out
+        tap = None
+        if order_ids is not None:
+            ids = sorted({int(i) for i in order_ids if i})
+            if not ids:
+                return {}
+            stmt, tap = _loc_id(stmt, SalesInvoice.order_id, ids)
+        return {
+            int(oid): int(s) for oid, s in self.db.execute(stmt)
+            if int(s) > 0 and (tap is None or oid in tap)
+        }
+
+    # --- Hàng việc tiền của đơn bán (services/ban_hang_cho_thu_chi.py, 17/10/2026) ---
+    def don_chot_co_coc(self) -> list[Order]:
+        """Đơn ĐÃ CHỐT có % cọc — ứng viên hàng "cọc chờ thu"."""
+        from ..models.order import STATUS_ORDERED
+        return list(self.db.scalars(
+            select(Order).where(Order.status == STATUS_ORDERED,
+                                (Order.deposit_pct > 0) | (Order.deposit_amount > 0))
+            .order_by(Order.ordered_at, Order.id)))
+
+    def don_co_coc_da_thu(self) -> set[int]:
+        """Id mọi đơn có phiếu thu cọc ĐÃ THU."""
+        return {int(i) for i in self.db.scalars(
+            select(PaymentReceiptLine.order_id)
+            .join(PaymentReceipt, PaymentReceipt.id == PaymentReceiptLine.payment_receipt_id)
+            .where(
+                PaymentReceiptLine.sales_invoice_id.is_(None),
+                PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED).distinct())}
+
+    def don_cua_khach_co_tien(self, customer_id: int) -> set[int]:
+        """Id mọi đơn của khách — `tien_dang_de` lọc tiếp theo quỹ tiền của đơn."""
+        return {int(i) for i in self.db.scalars(select(Order.id).where(Order.customer_id == customer_id))}
+
+    def don_theo_ids(self, order_ids) -> dict[int, Order]:
+        ids = sorted({int(i) for i in order_ids if i})
+        if not ids:
+            return {}
+        return {o.id: o for o in self.db.scalars(select(Order).where(Order.id.in_(ids)))}
+
+    def hoa_don_hieu_luc_cua_don(self, order_ids) -> list[SimpleNamespace]:
+        """Hoá đơn `issued` của các đơn — BẢN NHẸ (`hoa_don_phat_hanh_nhe`)."""
+        ids = sorted({int(i) for i in order_ids if i})
+        if not ids:
+            return []
+        return self.hoa_don_phat_hanh_nhe(SalesInvoice.order_id.in_(ids))
+
+    def hoa_don_huy_da_thu(self, order_ids) -> dict[int, list[str]]:
+        """`{order_id: [số hoá đơn ĐÃ HUỶ mà khách đã trả tiền]}`."""
+        ids = sorted({int(i) for i in order_ids if i})
+        if not ids:
+            return {}
+        stmt = (
+            select(SalesInvoice.order_id, SalesInvoice.invoice_number)
+            .join(PaymentReceiptLine, PaymentReceiptLine.sales_invoice_id == SalesInvoice.id)
+            .join(PaymentReceipt, PaymentReceipt.id == PaymentReceiptLine.payment_receipt_id)
+            .where(SalesInvoice.order_id.in_(ids),
+                   SalesInvoice.status == SALES_INVOICE_CANCELLED,
+                   PaymentReceipt.status == PAYMENT_RECEIPT_RECEIVED)
+            .distinct().order_by(SalesInvoice.order_id, SalesInvoice.invoice_number)
+        )
+        ra: dict[int, list[str]] = {}
+        for oid, so in self.db.execute(stmt):
+            ra.setdefault(int(oid), []).append(so)
+        return ra
 
     def phieu_chi_hoan_khach(self) -> list[PaymentVoucher]:
         """Phiếu chi ĐÃ CHI có gắn khách (trả lại tiền cho khách, nguồn `customer_refund`) — vế Nợ
@@ -1164,12 +1547,32 @@ class AccountingRepository:
         Phiếu thu `order_deposit` chỉ giữ `order_id`; không có bảng tra này thì mỗi phiếu là một
         query (N+1 trên màn báo cáo cả năm).
         """
-        if not order_ids:
+        ids = {int(i) for i in order_ids if i is not None}
+        if not ids:
             return {}
-        rows = self.db.execute(
-            select(Order.id, Order.customer_id).where(Order.id.in_(order_ids))
-        ).all()
-        return {oid: cid for oid, cid in rows if cid is not None}
+        stmt = select(Order.id, Order.customer_id).where(Order.customer_id.is_not(None))
+        if len(ids) <= _IN_LIST_TOI_DA:
+            stmt = stmt.where(Order.id.in_(ids))
+        # Tập lớn (sổ cả năm: mỗi phiếu thu một đơn): đọc cả bảng hai cột rồi lọc ở đây — rẻ hơn
+        # đẩy IN-list hàng chục nghìn tham số qua bước biên dịch SQL.
+        return {oid: cid for oid, cid in self.db.execute(stmt).all() if oid in ids}
+
+    def khach_nhe_theo_ids(self, customer_ids) -> dict[int, SimpleNamespace]:
+        """`{customer_id: khách}` BẢN NHẸ — chỉ các cột sổ công nợ đọc (`code`, `name`,
+        `credit_limit`, `payment_term_days`, `sale_user_id`), không dựng đối tượng ORM. Tập lớn đọc cả
+        bảng rồi lọc như `khach_cua_don`."""
+        ids = {int(i) for i in customer_ids if i}
+        if not ids:
+            return {}
+        stmt = select(Customer.id, Customer.code, Customer.name, Customer.credit_limit,
+                      Customer.payment_term_days, Customer.sale_user_id)
+        if len(ids) <= _IN_LIST_TOI_DA:
+            stmt = stmt.where(Customer.id.in_(ids))
+        return {
+            r[0]: SimpleNamespace(id=r[0], code=r[1], name=r[2], credit_limit=r[3],
+                                  payment_term_days=r[4], sale_user_id=r[5])
+            for r in self.db.execute(stmt).all() if r[0] in ids
+        }
 
     def ncc_theo_ids(self, supplier_ids: set[int]) -> dict[int, Supplier]:
         """`{supplier_id: NCC}` — song sinh của `customers_by_ids` cho phía 331."""
@@ -1252,6 +1655,9 @@ class AccountingRepository:
             selectinload(PaymentReceipt.company_bank_account),
             selectinload(PaymentReceipt.attachments),
             selectinload(PaymentReceipt.muc_thu_chi),
+            selectinload(PaymentReceipt.lines).options(
+                selectinload(PaymentReceiptLine.sales_invoice), selectinload(PaymentReceiptLine.order)
+            ),
         )
 
     # --- receipt attachments ------------------------------------------------
@@ -1323,9 +1729,15 @@ class AccountingRepository:
             .selectinload(PurchaseRequest.sources)
             .selectinload(PurchaseRequestSource.department_request),
             # Các phiếu chi anh em cùng PMH — tính "PMH đã chi" cho dải nhóm.
-            selectinload(PaymentVoucher.purchase_request).selectinload(
-                PurchaseRequest.payment_vouchers
-            ),
+            selectinload(PaymentVoucher.purchase_request).selectinload(PurchaseRequest.khoan_chi)
+            .selectinload(PaymentVoucherLine.voucher),
+            selectinload(PaymentVoucher.lines).selectinload(PaymentVoucherLine.purchase_request)
+            .selectinload(PurchaseRequest.deliveries),
+            # Đợt giao + dòng đợt của đơn mua — `purchase_money` đọc cả hai; thiếu là mỗi phiếu tự
+            # SELECT dòng đợt từng đợt (N+1, đo 26/10/2026).
+            selectinload(PaymentVoucher.purchase_request).selectinload(PurchaseRequest.deliveries)
+            .selectinload(PurchaseDelivery.lines),
+            selectinload(PaymentVoucher.order),
             selectinload(PaymentVoucher.supplier),
             selectinload(PaymentVoucher.company_bank_account),
             selectinload(PaymentVoucher.supplier_bank_account),

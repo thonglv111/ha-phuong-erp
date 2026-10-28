@@ -72,12 +72,14 @@ from ..schemas.quotation import (
     QuoteItemOut,
 )
 from ..services.quotation_service import (
+    STATUS_LABELS,
     QuotationConflict,
     QuotationForbidden,
     QuotationLocked,
     QuotationNotFound,
     QuotationService,
     QuotationValidationError,
+    markup_binh_quan,
 )
 from ..services.quotation_state import TRANSITIONS
 from ..services.thong_bao_man import bao
@@ -96,21 +98,7 @@ MODULE = "bao_gia"
 Service = Annotated[QuotationService, Depends(get_quotation_service)]
 Authz = Annotated[AuthorizationService, Depends(get_authorization_service)]
 
-STATUS_LABELS = {
-    # 7 trạng thái nghiệp vụ (redesign-bao-gia §3) — bám đúng chữ chủ đầu tư chốt.
-    "draft": "Nháp",
-    "pending_approval": "Chờ duyệt",   # đặc thù đã "Trình duyệt", chờ Giám đốc Kinh doanh
-    "approved": "Đã duyệt",             # GĐ KD duyệt xong, CHỜ sale gửi khách (tách duyệt/gửi)
-    "sent": "Đã gửi khách",             # sale tự gửi (tách khỏi "duyệt")
-    "accepted": "Khách đồng ý",   # một tên cho cả chip lẫn tab (07/10/2026, trước là "Khách chốt"/"Khách hàng đồng ý")
-    "rejected": "Bị từ chối",   # khách từ chối HOẶC GĐ/TP từ chối đặc thù (phân biệt bằng banner/nhật ký)
-    "expired": "Hết hiệu lực",
-    "converted_to_order": "Đã lên đơn",
-    "cancelled": "Hủy báo giá",
-    # Trạng thái riêng của PHIÊN BẢN (không phải header) — pill lịch sử phiên bản dùng chung enum này.
-    "locked": "Đã khóa",
-    "superseded": "Đã thay thế",
-}
+# Nhãn trạng thái nằm ở service (nhật ký cũng cần — #70); router dùng lại.
 
 
 def _scope_for(authz: AuthorizationService, user: User) -> str:
@@ -172,12 +160,12 @@ def _row(
         version=active_version.version_number if active_version else 1,
         customer_id=q.customer_id,
         customer_name=customer_name or q.customer_name_snapshot,
-        total=int(active_version.final_amount) if active_version else 0,
+        total=round(active_version.final_amount) if active_version else 0,
         status=q.status,
         valid_until=q.valid_until,
         version_count=len(q.versions),
         sent_at=active_version.sent_at if active_version else None,
-        margin_percent=float(items[0].margin_percent) if items else None,
+        margin_percent=markup_binh_quan(items, q.status),
         product_summary=product_summary,
         updated_at=q.updated_at,
         salesperson_name=(user_names or {}).get(q.salesperson_id),
@@ -251,6 +239,9 @@ def _detail(
                     gia_go_tay=bool(item.gia_go_tay),
                     unit_price=float(item.unit_price),
                     discount_amount=float(item.discount_amount),
+                    discount_percent=QuotationService.pct_ck_dong(item),
+                    ke_gia=float(item.ke_gia or 0),
+                    gia_sau_ke=float(item.selling_price) + float(item.ke_gia or 0),
                     vat_percent=float(item.vat_percent),
                     vat_amount=float(item.vat_amount),
                     final_amount=float(item.final_amount),
@@ -266,10 +257,11 @@ def _detail(
                 id=v.id,
                 version=v.version_number,
                 status=v.status,
-                total=int(v.final_amount),
-                total_cost=int(v.total_cost_snapshot) if v.total_cost_snapshot is not None else None,
-                subtotal=int(v.subtotal_amount) if v.subtotal_amount is not None else None,
-                discount=int(v.discount_amount) if v.discount_amount is not None else None,
+                total=round(v.final_amount),   # làm tròn như thẻ giá bán — int() cắt cụt lệch 1 đ
+                total_cost=round(v.total_cost_snapshot) if v.total_cost_snapshot is not None else None,
+                subtotal=round(v.subtotal_amount) if v.subtotal_amount is not None else None,
+                discount=round(v.discount_amount) if v.discount_amount is not None else None,
+                ke_gia=round(v.ke_gia_amount or 0),
                 created_at=v.created_at,
                 change_reason=v.change_reason,
             )
@@ -313,6 +305,7 @@ def _detail(
         total_cost=total_cost,
         subtotal_amount=subtotal_amount,
         discount_amount=discount_amount,
+        ke_gia_amount=float(active_version.ke_gia_amount or 0) if active_version else 0.0,
         vat_amount=vat_amount,
         total=total,
         versions=versions_out,
@@ -493,9 +486,9 @@ def mark_decisions_seen(
     return {"ok": True}
 
 
-def _authenticate_sse(token: str | None) -> int:
+def _authenticate_sse(token: str | None) -> tuple[int, int]:
     """Xác thực bearer token cho SSE mà KHÔNG giữ session request-scoped (stream sống lâu — 200 kết
-    nối giữ session sẽ cạn pool). Mở session ngắn, validate, đóng ngay; trả user_id."""
+    nối giữ session sẽ cạn pool). Mở session ngắn, validate, đóng ngay; trả (user_id, token_version)."""
     unauth = HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated",
                            headers={"WWW-Authenticate": "Bearer"})
     if not token:
@@ -512,7 +505,18 @@ def _authenticate_sse(token: str | None) -> int:
         db.close()
     if claims.get("tv") != user.token_version or not user.is_active:
         raise unauth
-    return user.id
+    return user.id, user.token_version
+
+
+def _sse_con_hieu_luc(user_id: int, tv: int) -> bool:
+    """Kênh đã nối còn được sống không: tài khoản chưa khoá, phiên chưa bị thu hồi (L-VAI-23).
+    Hỏi lúc nhận `quyen_doi` — khoá / thu hồi / nghỉ việc đều đẩy sự kiện đó."""
+    db = SessionLocal()
+    try:
+        user = UserRepository(db).get_by_id(user_id)
+        return user is not None and user.is_active and user.token_version == tv
+    finally:
+        db.close()
 
 
 @router.get("/events")
@@ -530,7 +534,7 @@ async def quote_events(
         token = authorization[7:]
     # Xác thực đụng DB (đồng bộ) — chạy thẳng trong hàm async là chặn event loop của CẢ worker
     # trong lúc chờ DB; 200 người nối lại cùng lúc là mọi request khác đứng theo.
-    user_id = await chay_ngoai_cong(_authenticate_sse, token)
+    user_id, tv = await chay_ngoai_cong(_authenticate_sse, token)
     # Bộ quyền nhận tin — hub chỉ giao sự kiện `gui(quyen=…, to=…)` cho kết nối có quyền khớp.
     queue = hub.subscribe(user_id, quyen=await chay_ngoai_cong(nap_quyen_nhan, user_id))
 
@@ -542,6 +546,11 @@ async def quote_events(
                     break
                 if hub.can_nap_lai_quyen(queue):
                     # Vừa nhận `quyen_doi`: nạp lại bộ quyền trước khi nhận tin kế tiếp.
+                    try:
+                        if not await chay_ngoai_cong(_sse_con_hieu_luc, user_id, tv):
+                            break
+                    except Exception:  # noqa: BLE001 — DB chớp: giữ kênh, lần sau xét lại
+                        pass
                     try:
                         hub.cap_nhat_quyen(queue, await chay_ngoai_cong(nap_quyen_nhan, user_id))
                     except Exception:  # noqa: BLE001 — DB chớp: tạm nhận hết còn hơn lọt tin
@@ -568,6 +577,21 @@ async def quote_events(
 
 # --- create / read / update ---------------------------------------------------
 
+def _thay_phieu(db: Session, phieu_id: int, user: User, authz: AuthorizationService) -> bool:
+    """Phiếu tính giá có trong phạm vi Tính giá của `user` không — cùng luật cửa xem chi tiết
+    (`phieu_tinh_gia._fetch_in_scope`): chủ phiếu = sale phụ trách khách, thiếu thì người lập.
+    Phiếu không tồn tại coi như thấy (đường gọi tự báo lỗi riêng)."""
+    from ..models.phieu_tinh_gia import PhieuTinhGia
+    from ..repositories.org_scope import chu_cua
+    from .phieu_tinh_gia import _owner_ids_for_scope as _ptg_owner_ids
+
+    ptg = db.get(PhieuTinhGia, phieu_id)
+    if ptg is None:
+        return True
+    owner_ids = _ptg_owner_ids(db, user, authz)
+    return owner_ids is None or chu_cua(db, ptg.customer_id, ptg.created_by) in owner_ids
+
+
 @router.post("", response_model=QuotationDetailOut, status_code=status.HTTP_201_CREATED)
 def create_quotation(
     payload: QuotationCreate,
@@ -578,14 +602,9 @@ def create_quotation(
     scope = _scope_for(authz, user)
     # Phải THẤY được phiếu nguồn (phạm vi Tính giá) mới lập được báo giá từ nó — không thì ai có
     # quyền Tạo báo giá cũng chép được giá vốn phiếu người khác bằng cách gọi thẳng API. Ẩn = 404.
-    from ..models.phieu_tinh_gia import PhieuTinhGia
-    from .phieu_tinh_gia import _owner_ids_for_scope as _ptg_owner_ids
-
-    if payload.phieu_tinh_gia_id is not None:
-        ptg = svc.quotations.db.get(PhieuTinhGia, payload.phieu_tinh_gia_id)
-        owner_ids = _ptg_owner_ids(svc.quotations.db, user, authz)
-        if ptg is not None and owner_ids is not None and ptg.created_by not in owner_ids:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy phiếu tính giá.")
+    if payload.phieu_tinh_gia_id is not None and not _thay_phieu(
+            svc.quotations.db, payload.phieu_tinh_gia_id, user, authz):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy phiếu tính giá.")
     try:
         q = svc.create_quotation(
             customer_id=payload.customer_id,
@@ -609,12 +628,14 @@ def create_quotation(
 def quote_id_for_phieu(
     phieu_tinh_gia_id: int,
     svc: Service,
-    _: Annotated[User, Depends(require_permission(MODULE, "read"))],
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
 ) -> dict:
     """Báo giá (duy nhất, mọi trạng thái) của 1 Phiếu tính giá — để màn phiếu quyết 'Lập báo giá'
-    hay 'Mở báo giá có sẵn'. Trả `{quote_id, quote_number}` hoặc `{quote_id: null}` nếu chưa có."""
+    hay 'Mở báo giá có sẵn'. Trả `{quote_id, quote_number}` hoặc `{quote_id: null}` nếu chưa có.
+    Phiếu ngoài phạm vi xem cũng trả null — không lộ mã báo giá của khách người khác."""
     existing = svc.quotations.cua_phieu(phieu_tinh_gia_id)
-    if existing is None:
+    if existing is None or not _thay_phieu(svc.quotations.db, phieu_tinh_gia_id, user, authz):
         return {"quote_id": None, "quote_number": None}
     return {"quote_id": existing.id, "quote_number": existing.quote_number}
 
@@ -733,11 +754,10 @@ def transition_quotation(
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from None
     except QuotationValidationError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from None
-    # Real-time: TRÌNH DUYỆT (thêm vào 'chờ duyệt') hoặc HỦY (rời 'chờ duyệt') → báo người duyệt
-    # ngay (họ tự refetch 'chờ tôi duyệt'; badge nhảy + toast khi số tăng).
-    if payload.to_status in ("pending_approval", "cancelled"):
-        # Nhóm `ban_hang`: badge + danh sách Báo giá, cùng các màn bán hàng nghe nhóm đó.
-        hub.gui({"type": "quote_pending_changed", "code": q.quote_number}, quyen=MAN_BAN_HANG)
+    # Real-time: MỌI lần đổi trạng thái (trình duyệt, gửi khách, khách chốt/từ chối, huỷ…) báo nhóm
+    # `ban_hang` ngay — badge 'chờ tôi duyệt' tự refetch, màn chi tiết đang mở của người khác nạp lại
+    # (lỗi #60: trước chỉ trình duyệt/huỷ mới phát nên Gửi khách đứng yên ở màn người khác).
+    hub.gui({"type": "quote_pending_changed", "code": q.quote_number}, quyen=MAN_BAN_HANG)
     if payload.to_status == "pending_approval":
         # Chấm đỏ Báo giá cho người duyệt đặc thù trong phạm vi phòng của Sale đứng tên.
         sale = db.get(User, q.salesperson_id) if q.salesperson_id else None

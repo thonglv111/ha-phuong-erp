@@ -28,6 +28,7 @@ from ..repositories.employee_repo import EmployeeRepository
 from ..repositories.loc_don_nhan_su import LocDon
 from ..repositories.rbac_repo import DepartmentRepository
 from ..schemas.loc_danh_sach import LuaChonLoc
+from ._tra_json import tra_json
 from ..schemas.attendance import (
     AdjustIn,
     AdjustQuotaOut,
@@ -56,6 +57,7 @@ from ..schemas.attendance import (
     AttendancePeriodOut,
     ShiftChangeOut,
     ShiftChangesOut,
+    ShiftPlanCellOut,
     ShiftPlanOut,
     ShiftPlanSaveIn,
     ShiftPlanSaveOut,
@@ -164,7 +166,7 @@ def _chan_neu_khong_toan_cong_ty(authz: AuthorizationService, user: User, viec: 
         )
 
 
-def _ghi_cau_hinh_chung(action: str, viec: str):
+def _ghi_cau_hinh_chung(action: str, viec: str, o_tab: str):
     """Dependency cho các đường GHI vào dữ liệu DÙNG CHUNG cả nhà máy: điểm chấm công · khai ca ·
     lịch & ngày lễ (chủ chốt 15/08/2026).
 
@@ -172,16 +174,20 @@ def _ghi_cau_hinh_chung(action: str, viec: str):
     viên. Người phạm vi "Của tôi" / "Cả phòng" mà sửa được thì họ đụng vào bảng công của cả công
     ty — cùng loại rủi ro với Chốt kỳ công, nên dùng chung một hàng rào.
 
+    Đòi thêm ô chi tiết của tab (`o_tab`, 15/10/2026): Thao tác Chấm công nay LUÔN BẬT cho mọi vai
+    (mg 0412 — tự chấm, xin chỉnh công), nên riêng nó không còn phân biệt được ai sửa dữ liệu chung.
+
     Trả về `User` để endpoint dùng như `require_permission` bình thường."""
 
     doi_o = require_permission(MODULE, action)
+    doi_tab = require_permission(MODULE, o_tab)
 
     # ⚠️ KHÔNG dùng `Annotated[...]` ở đây: file bật `from __future__ import annotations` nên chú
     # thích kiểu thành CHUỖI, mà chuỗi đó lại tham chiếu `action` — biến của closure, không nằm
     # trong globals. FastAPI giải không ra ⇒ coi `user` là tham số QUERY và trả 422 "Field
     # required". Tham số mặc định thì `Depends(...)` được tính NGAY, không qua chú thích.
     def _dep(authz: AuthorizationService = Depends(get_authorization_service),
-             user: User = Depends(doi_o)) -> User:
+             user: User = Depends(doi_o), _tab: User = Depends(doi_tab)) -> User:
         _chan_neu_khong_toan_cong_ty(authz, user, viec)
         return user
 
@@ -240,7 +246,7 @@ def list_shifts(
 def create_shift(
     body: WorkShiftIn,
     svc: Service,
-    user: Annotated[User, Depends(_ghi_cau_hinh_chung("create", "Khai ca"))],
+    user: Annotated[User, Depends(_ghi_cau_hinh_chung("create", "Khai ca", "manage_shifts"))],
 ) -> WorkShiftOut:
     try:
         s = svc.create_shift(
@@ -261,7 +267,7 @@ def update_shift(
     shift_id: int,
     body: WorkShiftIn,
     svc: Service,
-    user: Annotated[User, Depends(_ghi_cau_hinh_chung("update", "Khai ca"))],
+    user: Annotated[User, Depends(_ghi_cau_hinh_chung("update", "Khai ca", "manage_shifts"))],
 ) -> WorkShiftOut:
     try:
         s = svc.update_shift(
@@ -281,7 +287,7 @@ def update_shift(
 def delete_shift(
     shift_id: int,
     svc: Service,
-    user: Annotated[User, Depends(_ghi_cau_hinh_chung("delete", "Khai ca"))],
+    user: Annotated[User, Depends(_ghi_cau_hinh_chung("delete", "Khai ca", "manage_shifts"))],
 ):
     try:
         svc.delete_shift(actor=user, shift_id=shift_id)
@@ -303,7 +309,7 @@ def get_shift_plan(
     year: int,
     month: int,
     department_id: int | None = None,
-) -> ShiftPlanOut:
+) -> Response:
     """Lưới khai ca của một tháng. Lọc theo scope người gọi — tổ trưởng (scope
     `department`) chỉ thấy và sửa được tổ mình."""
     try:
@@ -313,11 +319,24 @@ def get_shift_plan(
         )
     except AttendanceError as exc:
         _raise(exc)
-    return ShiftPlanOut(
+    # Lưới cả xưởng là ~200 nghìn ô mà chỉ vài chục dạng khác nhau: ô GIỐNG HỆT nhau dùng chung một
+    # `ShiftPlanCellOut` đã kiểm (khoá = bộ trường-giá trị, mọi trường là None/bool/int/str), rồi ghi
+    # JSON thẳng một lượt (`_tra_json`).
+    o_da_kiem: dict[tuple, ShiftPlanCellOut] = {}
+
+    def _o(v: dict) -> ShiftPlanCellOut:
+        k = tuple(v.items())
+        m = o_da_kiem.get(k)
+        if m is None:
+            m = o_da_kiem[k] = ShiftPlanCellOut.model_validate(v)
+        return m
+
+    rows = [{**r, "days": {k: _o(v) for k, v in r["days"].items()}} for r in data["rows"]]
+    return tra_json(ShiftPlanOut, dict(
         year=data["year"], month=data["month"], days_in_month=data["days_in_month"],
         locked=data["locked"], calendar=data["calendar"],
-        shifts=[_shift_out(s) for s in data["shifts"]], rows=data["rows"],
-    )
+        shifts=[_shift_out(s) for s in data["shifts"]], rows=rows,
+    ))
 
 
 @router.put("/shift-plan", response_model=ShiftPlanSaveOut)
@@ -325,7 +344,7 @@ def save_shift_plan(
     body: ShiftPlanSaveIn,
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(_ghi_cau_hinh_chung("update", "Khai ca (lưới phân ca)"))],
+    user: Annotated[User, Depends(_ghi_cau_hinh_chung("update", "Khai ca (lưới phân ca)", "manage_shifts"))],
 ) -> ShiftPlanSaveOut:
     """Ghi hàng loạt ô lưới trong MỘT request (không lặp N request). Ô không hợp lệ
     trả về trong `rejected` kèm lý do thay vì bị bỏ qua im lặng."""
@@ -402,7 +421,7 @@ def list_locations(
 def create_location(
     body: WorkLocationIn,
     svc: Service,
-    user: Annotated[User, Depends(_ghi_cau_hinh_chung("create", "Điểm chấm công"))],
+    user: Annotated[User, Depends(_ghi_cau_hinh_chung("create", "Điểm chấm công", "manage_locations"))],
 ) -> WorkLocationOut:
     try:
         loc = svc.create_location(
@@ -419,7 +438,7 @@ def update_location(
     location_id: int,
     body: WorkLocationIn,
     svc: Service,
-    user: Annotated[User, Depends(_ghi_cau_hinh_chung("update", "Điểm chấm công"))],
+    user: Annotated[User, Depends(_ghi_cau_hinh_chung("update", "Điểm chấm công", "manage_locations"))],
 ) -> WorkLocationOut:
     try:
         loc = svc.update_location(
@@ -435,7 +454,7 @@ def update_location(
 def delete_location(
     location_id: int,
     svc: Service,
-    user: Annotated[User, Depends(_ghi_cau_hinh_chung("delete", "Điểm chấm công"))],
+    user: Annotated[User, Depends(_ghi_cau_hinh_chung("delete", "Điểm chấm công", "manage_locations"))],
 ):
     try:
         svc.delete_location(actor=user, location_id=location_id)
@@ -568,11 +587,8 @@ def list_logs(
     logs, total = svc.list_logs(scope=_scope_for(authz, user), actor=user, loc=loc, q=q,
                                 page=page, size=size)
     loc_names = {l.id: l.name for l in svc.list_locations()}
-    emp_names: dict[int, str] = {}
-    for eid in {l.employee_id for l in logs}:
-        emp = employees.get_by_id(eid)
-        if emp is not None:
-            emp_names[eid] = emp.full_name
+    # Tên nhân viên cả trang MỘT truy vấn (trước 26/10/2026 mỗi người một câu).
+    emp_names = {eid: e.full_name for eid, e in employees.map_by_ids({l.employee_id for l in logs}).items()}
     return AttendanceLogsOut(items=[_log_out(l, emp_names, loc_names) for l in logs],
                              total=total, page=page, size=size)
 
@@ -592,22 +608,33 @@ def loc_logs(
 # --- bảng công tháng (HR) ---------------------------------------------------
 
 
-def _timesheet_rows(svc: AttendanceService, depts: DepartmentRepository, data: dict) -> list[TimesheetRow]:
-    dept_names: dict[int, str] = {}
-    rows: list[TimesheetRow] = []
+def _timesheet_rows_dict(depts: DepartmentRepository, data: dict) -> list[dict]:
+    """Hàng Bảng công dạng dict đúng khuôn `TimesheetRow` — để kiểm schema MỘT lượt cho cả bảng."""
+    # Tên tổ: MỘT truy vấn cho mọi tổ có mặt trên bảng (trước đây mỗi tổ một câu).
+    dept_names = depts.names_by_ids({r["department_id"] for r in data["rows"]
+                                     if r["department_id"] is not None})
+    # Ô ngày GIỐNG HỆT nhau (vd mọi ngày "không chấm" cùng một ca) dùng chung MỘT `TimesheetDay` đã
+    # kiểm — bảng cả xưởng ~130 nghìn ô mà chỉ vài trăm dạng khác nhau, kiểm từng ô tốn vài giây.
+    # Khoá là bộ (trường, giá trị): mọi trường của ô là bool/int/float/str/None nên hai ô bằng nhau
+    # theo `==` cho ra cùng một model sau kiểm.
+    o_da_kiem: dict[tuple, TimesheetDay] = {}
+
+    def _o(v: dict) -> TimesheetDay:
+        k = tuple(v.items())
+        m = o_da_kiem.get(k)
+        if m is None:
+            m = o_da_kiem[k] = TimesheetDay.model_validate(v)
+        return m
+
+    rows: list[dict] = []
     for r in data["rows"]:
-        dn = None
         did = r["department_id"]
-        if did is not None:
-            if did not in dept_names:
-                d = depts.get_by_id(did)
-                dept_names[did] = d.name if d is not None else ""
-            dn = dept_names[did] or None
-        rows.append(TimesheetRow(
+        dn = (dept_names.get(did) or None) if did is not None else None
+        rows.append(dict(
             employee_id=r["employee_id"], employee_code=r["employee_code"],
             employee_name=r["employee_name"], department_id=did, department_name=dn,
             shift_id=r.get("shift_id"), shift_name=r.get("shift_name"),
-            days={k: TimesheetDay(**v) for k, v in r["days"].items()},
+            days={k: _o(v) for k, v in r["days"].items()},
             total_days=r["total_days"], total_leave=r.get("total_leave", 0),
             paid_leave_days=r.get("paid_leave_days", 0),
             total_hours=r["total_hours"], total_cong=r.get("total_cong"),
@@ -619,6 +646,10 @@ def _timesheet_rows(svc: AttendanceService, depts: DepartmentRepository, data: d
     return rows
 
 
+def _timesheet_rows(svc: AttendanceService, depts: DepartmentRepository, data: dict) -> list[TimesheetRow]:
+    return [TimesheetRow.model_validate(r) for r in _timesheet_rows_dict(depts, data)]
+
+
 @router.get("/timesheet", response_model=TimesheetOut)
 def timesheet(
     svc: Service,
@@ -628,19 +659,20 @@ def timesheet(
     year: int = Query(ge=2000, le=2100),
     month: int = Query(ge=1, le=12),
     department_id: int | None = Query(default=None),
-) -> TimesheetOut:
+) -> Response:
     try:
         data = svc.monthly_timesheet(year=year, month=month, department_id=department_id,
                                      scope=_scope_for(authz, user), actor=user)
     except AttendanceError as exc:
         _raise(exc)
-    return TimesheetOut(
+    # Cả xưởng là hàng trăm nghìn ô ngày — kiểm schema một lượt rồi ghi JSON thẳng (`_tra_json`).
+    return tra_json(TimesheetOut, dict(
         year=data["year"], month=data["month"], days_in_month=data["days_in_month"],
         standard_cong=data.get("standard_cong"),
-        holidays=[HolidayMark(**h) for h in data.get("holidays", [])],
-        he_so_ngay=HeSoNgay(**data.get("he_so_ngay", {})),
-        rows=_timesheet_rows(svc, depts, data),
-    )
+        holidays=data.get("holidays", []),
+        he_so_ngay=data.get("he_so_ngay", {}),
+        rows=_timesheet_rows_dict(depts, data),
+    ))
 
 
 @router.get("/timesheet.xlsx")

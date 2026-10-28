@@ -9,7 +9,7 @@
 // công đoạn" duy nhất ở bảng, nên người dùng không phải nhớ mình đang ở tầng lưu nào.
 //
 // Năng suất là snapshot chỉ đọc từ máy hoặc định mức đầu việc; người dùng chỉ nhập đè thời gian.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ApiError, api, LSX_LOAI_BUOC_META, type LsxLoaiBuoc, type NhaGiaCong } from "../api/client";
 import { useAuth } from "../auth/useAuth";
 import { Button } from "../components/Button";
@@ -17,7 +17,8 @@ import { Select, type SelectOption } from "../components/Select";
 import { CongThucTip, ketQuaDienGiai } from "../components/CongThucTip";
 import type { ViTriDai } from "./gia-cong/giaCong";
 import { dvNhan as dvNhanChung, type RefRow } from "./LsxRoutingTable";
-import { coDonViGoc, nhanDongTon } from "../lib/khoGiay";
+import { coDonViGoc, nhanDongTon, nhanKho } from "../lib/khoGiay";
+import { KhungKho } from "../components/kho-giay/KhungKho";
 import { num } from "./keHoachSxShared";
 import { donViOptions, tenDonVi, useNapTenDonVi } from "./tenDonVi";
 import {
@@ -28,13 +29,18 @@ import {
   heSoChu,
   mayChonDuoc,
   mayMacDinh,
+  mayMacDinhCuaTo,
+  toChuaCoMay,
+  toKhacCuaMay,
   nhanChang,
   nhanDonVi,
   nhanGiayTheoDauVao,
+  patchLoaiBuoc,
   phut,
   tenBuoc,
   thoiLuong,
   thoiLuongLive,
+  toChonDuoc,
 } from "./lsxBuoc";
 
 // Bước THUÊ NGOÀI (spec gia công ngoài 2026-09-26): nhà gia công lo máy, người, vật tư, thời gian.
@@ -45,7 +51,9 @@ const LOAI_BUOC_ORDER: LsxLoaiBuoc[] = ["may", "to", "thue_ngoai"];
 /** Gom máy theo `loai_may`.
  *  Xưởng có ~24 máy đủ loại (bế, bồi, UV, cán, in) — đổ phẳng thì gán máy bế cho bước ghi kẽm
  *  cũng trôi. Nhóm KHÔNG chặn: vẫn chọn được máy bất kỳ, chỉ là mắt phải đi qua nhãn loại. */
-function nhomMayTheoLoai(mayRefs: RefRow[]): { ten: string; items: RefRow[] }[] {
+const DS_TEN = new Intl.ListFormat("vi", { style: "long", type: "conjunction" });
+
+export function nhomMayTheoLoai(mayRefs: RefRow[]): { ten: string; items: RefRow[] }[] {
   const groups = new Map<string, RefRow[]>();
   for (const m of mayRefs) {
     const k = (m.nhom || "").trim() || "Chưa phân loại";
@@ -260,18 +268,33 @@ export function LsxBuocDrawer({
   const t = useMemo(() => thoiLuong(row, mayForm), [row, mayForm]);
   const tg = useMemo(() => thoiLuongLive(row, mayForm), [row, mayForm]);
   // Luật lọc nằm ở `mayChonDuoc` (xem `lsxBuoc.ts`) — cùng một luật với backend, và tách ra khỏi
-  // JSX để test được: bảng máy của công đoạn thắng, chưa khai thì lùi về nhóm máy.
-  const nhomMay = useMemo(() => {
-    if (!mayRefs) return [];
-    const cd = congDoanRefs?.find((c) => c.id === row.cong_doan_id) ?? null;
-    return nhomMayTheoLoai(mayChonDuoc(mayRefs, cd, row.may_id));
-  }, [mayRefs, congDoanRefs, row.cong_doan_id, row.may_id]);
-  // Máy đầu danh sách của công đoạn — ô chọn máy ghi "(mặc định)" như ô tổ.
+  // JSX để test được: máy của bảng công đoạn, công đoạn có tổ thì chỉ máy THUỘC tổ của bước.
+  const cdBuoc = congDoanRefs?.find((c) => c.id === row.cong_doan_id) ?? null;
+  const mayMoi = useMemo(
+    () => (mayRefs ? mayChonDuoc(mayRefs, cdBuoc, row.department_id, row.may_id) : []),
+    [mayRefs, cdBuoc, row.department_id, row.may_id],
+  );
+  const nhomMay = useMemo(() => nhomMayTheoLoai(mayMoi), [mayMoi]);
+  // Máy đầu danh sách (của tổ, khi công đoạn có tổ) — ô chọn máy ghi "(mặc định)" như ô tổ.
   const mayMd = useMemo(() => {
     if (!mayRefs) return null;
-    const cd = congDoanRefs?.find((c) => c.id === row.cong_doan_id) ?? null;
-    return (cd?.mayChoPhep?.length ?? 0) > 1 ? mayMacDinh(mayRefs, cd) : null;
-  }, [mayRefs, congDoanRefs, row.cong_doan_id]);
+    if (cdBuoc?.coRangBuocTo) {
+      return mayMoi.filter((m) => m.id !== row.may_id || m.active !== false).length > 1
+        ? mayMacDinhCuaTo(mayRefs, cdBuoc, row.department_id) : null;
+    }
+    return (cdBuoc?.mayChoPhep?.length ?? 0) > 1 ? mayMacDinh(mayRefs, cdBuoc) : null;
+  }, [mayRefs, cdBuoc, mayMoi, row.department_id, row.may_id]);
+  // Máy thuộc nhiều tổ (mg `0435`): bày TÊN các tổ khác của máy — chọn máy không bị chặn, chỉ để
+  // người lập biết máy đang chia cho tổ nào nữa. `lech` = máy đang gán KHÔNG thuộc tổ đang chọn ⇒
+  // nói "thuộc", không nói "cũng thuộc" (23/10/2026).
+  const toKhacCua = useCallback((m: RefRow): { ten: string[]; lech: boolean } => {
+    const { khac, lech } = toKhacCuaMay(m.toIds, row.department_id);
+    return { ten: khac.map((t) => toRefs?.find((x) => x.id === t)?.ten ?? `Tổ #${t}`), lech };
+  }, [toRefs, row.department_id]);
+  // Việc của bước đã chạy ở bàn tổ ⇒ máy chủ không nhận đổi tổ/máy ở lệnh: khoá sẵn hai ô.
+  const khoaToMay = !canUpdate || row.da_bat_dau;
+  // Tổ của bước chưa có máy nào chạy được công đoạn ⇒ nói thẳng, đừng để ô máy trống không lời.
+  const toHetMay = !!mayRefs && toChuaCoMay(mayRefs, cdBuoc, row.department_id);
   // Ô TỔ: chỉ các tổ phụ trách khai ở danh mục Công đoạn (nhiều tổ, 18/09/2026), đúng thứ tự khai
   // (tổ đầu = mặc định). Công đoạn chưa khai tổ ⇒ mời mọi tổ, như server không chặn.
   // CHỈ nút lá (07/10/2026): `toRefs` là danh sách tổ = nút lá khối Sản xuất, id nào không nằm trong
@@ -281,15 +304,7 @@ export function LsxBuocDrawer({
   const toChon = useMemo(() => {
     if (!toRefs) return { items: [] as { id: number; ten: string }[], gioiHan: false };
     const cd = congDoanRefs?.find((c) => c.id === row.cong_doan_id) ?? null;
-    const ids = (cd?.toChoPhep ?? []).filter((id) => toRefs.some((t) => t.id === id));
-    const items = ids.length
-      ? ids.map((id) => ({ id, ten: toRefs.find((t) => t.id === id)!.ten }))
-      : toRefs.map((t) => ({ id: t.id, ten: t.ten }));
-    const dangGan = toRefs.find((t) => t.id === row.department_id);
-    if (dangGan && !items.some((t) => t.id === dangGan.id)) {
-      items.push({ id: dangGan.id, ten: `${dangGan.ten} (không còn phụ trách công đoạn)` });
-    }
-    return { items, gioiHan: ids.length > 0 };
+    return toChonDuoc(toRefs, cd, row.department_id);
   }, [toRefs, congDoanRefs, row.cong_doan_id, row.department_id]);
   const toDangGanHienDuoc = row.department_id != null && toChon.items.some((t) => t.id === row.department_id);
 
@@ -341,28 +356,9 @@ export function LsxBuocDrawer({
   // `tuDinhMuc` · `bungVatTu` · `chonDauViec` GỠ 18/09/2026: vật tư bung theo CÔNG ĐOẠN ở server
   // (tab Vật tư của danh mục, mg `0316`), bước thôi chọn đầu việc.
 
+  // Luật dọn khi đổi loại bước ở `patchLoaiBuoc` — dùng chung với ô "Loại" trên bảng công đoạn.
   function doiLoaiBuoc(k: LsxLoaiBuoc) {
-    if (k === "thue_ngoai") {
-      // Gia công ngoài: không tổ, không máy, một lượt, không vật tư — nhà gia công lo. Dọn ngay
-      // trong bản nháp để bảng không còn chip tổ/máy cũ; máy chủ cũng dọn khi lưu (Task 3).
-      onPatch({
-        loai_buoc: k, may_id: null, department_id: null, department_ten: null,
-        so_luot_chay: "1", vat_tus: [],
-      });
-      return;
-    }
-    // Máy: giờ theo tốc độ máy. Tổ: giờ kế hoạch gõ tay (tab Thời gian).
-    if (k === "may") {
-      onPatch({ loai_buoc: k });
-      return;
-    }
-    onPatch({
-      loai_buoc: k,
-      may_id: null,
-      // Ô "số lượt qua máy" không hiện ở bước tổ (08/09/2026) — trả về 1 ngay lúc đổi loại, để
-      // số 2 lượt của bước máy cũ không nằm lại vô hình trong bản nháp.
-      so_luot_chay: "1",
-    });
+    onPatch(patchLoaiBuoc(k));
   }
 
   const meta = LSX_LOAI_BUOC_META[row.loai_buoc];
@@ -801,7 +797,7 @@ export function LsxBuocDrawer({
                             <select
                               className="khsx-select-std"
                               value={toDangGanHienDuoc ? (row.department_id ?? "") : ""}
-                              disabled={!canUpdate}
+                              disabled={khoaToMay}
                               onChange={(e) => onDoiTo(e.target.value ? Number(e.target.value) : null)}
                             >
                               {!toDangGanHienDuoc && <option value="">— chọn tổ —</option>}
@@ -812,7 +808,8 @@ export function LsxBuocDrawer({
                               ))}
                             </select>
                             <span className="khsx-field__hint">
-                              {toChon.gioiHan
+                              {row.da_bat_dau ? "Việc đã bắt đầu ở bàn tổ — đổi máy ở bàn tổ."
+                                : toChon.gioiHan
                                 ? "Chỉ các tổ phụ trách khai ở danh mục Công đoạn. Lúc ghi sản lượng, bàn tổ chọn trong công việc khoán của tổ này."
                                 : "Công đoạn chưa khai tổ phụ trách — đang mời mọi tổ."}
                             </span>
@@ -839,7 +836,7 @@ export function LsxBuocDrawer({
                             <select
                               className="khsx-select-std"
                               value={row.may_id ?? ""}
-                              disabled={!canUpdate}
+                              disabled={khoaToMay}
                               onChange={(e) =>
                                 onDoiMay(e.target.value ? Number(e.target.value) : null)
                               }
@@ -847,17 +844,30 @@ export function LsxBuocDrawer({
                               <option value="">— chưa gán máy —</option>
                               {nhomMay.map((g) => (
                                 <optgroup key={g.ten} label={g.ten}>
-                                  {g.items.map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                      {m.active === false ? `${m.ten} (ngừng dùng)`
-                                        : m.id === mayMd ? `${m.ten} (mặc định)` : m.ten}
-                                    </option>
-                                  ))}
+                                  {g.items.map((m) => {
+                                    const { ten: khac, lech } = toKhacCua(m);
+                                    const nhan = m.active === false ? `${m.ten} (ngừng dùng)`
+                                      : m.id === mayMd ? `${m.ten} (mặc định)` : m.ten;
+                                    return (
+                                      <option key={m.id} value={m.id}>
+                                        {khac.length ? `${nhan} — ${lech ? "thuộc" : "cũng thuộc"} ${DS_TEN.format(khac)}` : nhan}
+                                      </option>
+                                    );
+                                  })}
                                 </optgroup>
                               ))}
                             </select>
                           ) : (
                             <span className="khsx-val-text">—</span>
+                          )}
+                          {!(buocGhep && deLen) && mayForm && toKhacCua(mayForm).ten.length > 0 && (
+                            <span className="khsx-field__hint">
+                              {toKhacCua(mayForm).lech ? "Máy này không thuộc tổ đang chọn, máy của" : "Máy này cũng thuộc"}{" "}
+                              {toKhacCua(mayForm).ten.map((t) => <span key={t} className="lds-tag">{t}</span>)}
+                            </span>
+                          )}
+                          {!(buocGhep && deLen) && toHetMay && (
+                            <span className="khsx-field__hint">Tổ này chưa có máy chạy công đoạn này.</span>
                           )}
                         </label>
                       )}
@@ -967,6 +977,27 @@ export function LsxBuocDrawer({
                                     ))}
                                   </div>
                                 )}
+                                {/* Vật tư khác: khổ TUỲ CHỌN người kế hoạch gõ (27/10/2026) — màng bóng chỉ rộng,
+                                    decal hai cạnh, mực/keo để trống. Kế hoạch vật tư, mua hàng, kho tách theo khổ này. */}
+                                {v.hang_loai !== "giay" && (canUpdate ? (
+                                  <div className="khsx-vattu-kho">
+                                    <span className="khsx-vattu-kho__label">Khổ</span>
+                                    <KhungKho
+                                      ariaLabel={`Khổ ${v.vat_tu_ten}`}
+                                      rong={Number(v.kho_rong) || 0}
+                                      dai={Number(v.kho_dai) || 0}
+                                      onChange={(k) =>
+                                        set("vat_tus", row.vat_tus.map((x, j) => (j === i
+                                          ? { ...x, kho_rong: k.rong ? String(k.rong) : "", kho_dai: k.dai ? String(k.dai) : "" }
+                                          : x)))
+                                      }
+                                    />
+                                  </div>
+                                ) : Number(v.kho_rong) > 0 && (
+                                  <div className="khsx-vattu-kho">
+                                    <span className="khsx-vattu-kho__label">{nhanKho(Number(v.kho_rong), Number(v.kho_dai) || 0)}</span>
+                                  </div>
+                                ))}
                                 {/* Giấy: khổ + đơn vị gốc do MÁY CHỦ suy từ đầu vào của bước — chỉ đọc. */}
                                 {v.hang_loai === "giay" && (
                                   <div className="khsx-vattu-kho">
@@ -1703,6 +1734,37 @@ function NhaGiaCongCard({
   canUpdate: boolean;
   onPatch: (p: Partial<EditRow>) => void;
 }) {
+  return (
+    <section className="khsx-section-card">
+      <div className="khsx-section-card__head">
+        <h3 className="khsx-section-card__title">Nhà gia công</h3>
+      </div>
+      <div className="khsx-assign-grid">
+        <label className="khsx-field">
+          <span className="khsx-field__label">NHÀ GIA CÔNG</span>
+          <ChonNhaGiaCong row={row} canUpdate={canUpdate} onPatch={onPatch} />
+          {dai?.truoc && (
+            <span className="khsx-field__hint">
+              Đi chung một lần gia công với bước “{dai.truoc}”.
+            </span>
+          )}
+        </label>
+      </div>
+    </section>
+  );
+}
+
+/** Ô chọn NHÀ GIA CÔNG của bước thuê ngoài — dùng chung cho thẻ trong ngăn và ô "Tổ và máy" trên
+ *  bảng công đoạn. Nhà gia công = Nhà cung cấp tích "Nhận gia công". */
+export function ChonNhaGiaCong({
+  row,
+  canUpdate,
+  onPatch,
+}: {
+  row: EditRow;
+  canUpdate: boolean;
+  onPatch: (p: Partial<EditRow>) => void;
+}) {
   const { token } = useAuth();
   const [ds, setDs] = useState<NhaGiaCong[] | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
@@ -1718,57 +1780,41 @@ function NhaGiaCongCard({
   // trong khi bước vẫn trỏ tới họ, và bảng "còn thiếu" không nhắc (máy chủ giữ nguyên id).
   const mat = row.nha_cung_cap_id != null && ds != null
     && !ds.some((n) => n.id === row.nha_cung_cap_id);
+  if (loi) return <span className="khsx-field__hint">{loi}</span>;
   return (
-    <section className="khsx-section-card">
-      <div className="khsx-section-card__head">
-        <h3 className="khsx-section-card__title">Nhà gia công</h3>
-      </div>
-      <div className="khsx-assign-grid">
-        <label className="khsx-field">
-          <span className="khsx-field__label">NHÀ GIA CÔNG</span>
-          {loi ? (
-            <span className="khsx-field__hint">{loi}</span>
-          ) : (
-            // Tìm GẦN ĐÚNG như ô Tên công đoạn ở trên — gõ không dấu, một mẩu tên.
-            <Select<number | null>
-              value={row.nha_cung_cap_id ?? null}
-              disabled={!canUpdate || ds == null}
-              ariaLabel="Nhà gia công"
-              placeholder="— chọn nhà gia công —"
-              searchable
-              searchPlaceholder="Gõ tên nhà gia công…"
-              options={[
-                ...(mat && row.nha_cung_cap_id != null
-                  ? [{
-                      value: row.nha_cung_cap_id,
-                      label: row.nha_cung_cap || "Nhà đã chọn",
-                      sub: "Đã bỏ tích “Nhận gia công”",
-                    }]
-                  : []),
-                ...(ds ?? []).map((n) => ({ value: n.id, label: n.ten })),
-              ]}
-              onChange={(id) => {
-                onPatch({
-                  nha_cung_cap_id: id,
-                  nha_cung_cap: ds?.find((n) => n.id === id)?.ten
-                    ?? (id != null && id === row.nha_cung_cap_id ? row.nha_cung_cap ?? "" : ""),
-                });
-              }}
-            />
-          )}
-          {ds != null && ds.length === 0 && (
-            <span className="khsx-field__hint">
-              Chưa có nhà cung cấp nào tích “Nhận gia công” — vào màn Nhà cung cấp tích ô đó cho
-              nhà gia công rồi chọn lại ở đây.
-            </span>
-          )}
-          {dai?.truoc && (
-            <span className="khsx-field__hint">
-              Đi chung một lần gia công với bước “{dai.truoc}”.
-            </span>
-          )}
-        </label>
-      </div>
-    </section>
+    <>
+      {/* Tìm GẦN ĐÚNG như ô Tên công đoạn — gõ không dấu, một mẩu tên. */}
+      <Select<number | null>
+        value={row.nha_cung_cap_id ?? null}
+        disabled={!canUpdate || ds == null}
+        ariaLabel="Nhà gia công"
+        placeholder="— chọn nhà gia công —"
+        searchable
+        searchPlaceholder="Gõ tên nhà gia công…"
+        options={[
+          ...(mat && row.nha_cung_cap_id != null
+            ? [{
+                value: row.nha_cung_cap_id,
+                label: row.nha_cung_cap || "Nhà đã chọn",
+                sub: "Đã bỏ tích “Nhận gia công”",
+              }]
+            : []),
+          ...(ds ?? []).map((n) => ({ value: n.id, label: n.ten })),
+        ]}
+        onChange={(id) => {
+          onPatch({
+            nha_cung_cap_id: id,
+            nha_cung_cap: ds?.find((n) => n.id === id)?.ten
+              ?? (id != null && id === row.nha_cung_cap_id ? row.nha_cung_cap ?? "" : ""),
+          });
+        }}
+      />
+      {ds != null && ds.length === 0 && (
+        <span className="khsx-field__hint">
+          Chưa có nhà cung cấp nào tích “Nhận gia công” — vào màn Nhà cung cấp tích ô đó cho
+          nhà gia công rồi chọn lại ở đây.
+        </span>
+      )}
+    </>
   );
 }

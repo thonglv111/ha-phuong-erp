@@ -21,7 +21,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy.orm import Session
 
 from ...models.lsx import (
-    LB_MAY, LB_THUE_NGOAI, TT_DA_LAP_KE_HOACH, TT_DA_PHAT_HANH, TT_SAN_SANG,
+    LB_MAY, LB_THUE_NGOAI, TT_DA_DONG, TT_DA_LAP_KE_HOACH, TT_DA_PHAT_HANH, TT_SAN_SANG,
 )
 from ...models.san_xuat import CV_HOAN_THANH, CV_PHAT_HANH
 from ...models.xep_lich_lenh import XepLichLenh
@@ -393,6 +393,7 @@ class XepLichLenhService:
         if not tat_ca:
             return r
         r.lsx = self.repo.lsx_theo_ids(tat_ca)
+        self._nap_don_khach(r.lsx.values())
         r.routing = self.repo.routing_theo_lo(tat_ca)
         r.moc = self.repo.theo_nhieu_lsx(tat_ca)
         self._nap_may(tat_ca)
@@ -583,6 +584,17 @@ class XepLichLenhService:
                 continue
             d = self._dong(l, m, kq, tin, tt, kq_con)
             d.update(self._phan_cum(cum, l.id))
+            # Bước ĐÃ XONG không còn chạy trên máy nào — máy hỏng/khoá sau đó không phải việc của
+            # lệnh này nữa (#79: LSX26-0016 xong In 18/10 vẫn ghi "máy dừng chờ sửa").
+            da_xong = {cd.id for cd in cds
+                       if self._thuc_te_cua(cd, l.id).get("trang_thai") == CV_HOAN_THANH}
+            d["_khung_may"] = [
+                (tin[b.lsx_cong_doan_id]["may_id"], tin[b.lsx_cong_doan_id]["may_ten"],
+                 b.bat_dau, b.ket_thuc)
+                for b in (kq_con or kq).buoc
+                if not b.la_thue_ngoai and b.lsx_cong_doan_id not in da_xong
+                and (tin.get(b.lsx_cong_doan_id) or {}).get("may_id")
+            ]
             d["_khach_id"] = getattr(self._don_cua(l), "customer_id", None)
             dong.append(d)
 
@@ -608,8 +620,10 @@ class XepLichLenhService:
         dem = {k: sum(1 for d in dong if self._nhanh(d, k)) for k in ("tre", "muon", "chua")}
         if nhanh in dem:
             dong = [d for d in dong if self._nhanh(d, nhanh)]
+        self._gan_canh_bao_may(dong, d_tu, d_den)
         for d in dong:
             d.pop("_khach_id", None)
+            d.pop("_khung_may", None)
         co_cum = {d["cum_id"] for d in dong if d.get("cum_id")}
         return {
             "dem": dem,
@@ -620,6 +634,55 @@ class XepLichLenhService:
             "cac_ca": mo_ta_ca(self._ca_xuong),
             "cum": [cum.cum[i] for i in sorted(co_cum)],
         }
+
+    def _gan_canh_bao_may(self, dong: list[dict], d_tu: datetime, d_den: datetime) -> None:
+        """`canh_bao_may` của từng thanh: bước chạy đè vùng khoá máy, hoặc máy đang dừng chờ sửa.
+
+        CHỈ nhắc, không chặn — cùng mức với `constraint.de_vung_khoa_may` (chủ hạ 21/08/2026: bản
+        khai tay còn thưa, chặn cứng thì bịt khe của máy đang chạy tốt). Lỗi #50 và #27 bấm thử
+        18/10/2026: khai được khoá máy rồi mà thanh lệnh vẫn im, máy dừng chờ sửa cũng im.
+        Vùng khoá hỏi MỘT lượt cho cả cửa sổ; báo hỏng cũng một lượt cho mọi máy có mặt trên bàn.
+        """
+        from ...models.machine_unavailable import (
+            KIEU_CHAN, LY_DO_BAO_TRI, LY_DO_HONG_HOC, LY_DO_NGHI,
+        )
+        from ...repositories.machine_unavailable_repo import MachineUnavailableRepository
+        from ..may_trang_thai import bao_hong_dang_mo_nhieu
+
+        may_ids = {k[0] for d in dong for k in d.get("_khung_may") or ()}
+        if not may_ids:
+            for d in dong:
+                d["canh_bao_may"] = []
+            return
+        khoa: dict[int, list] = {}
+        for p in MachineUnavailableRepository(self.db).list_range(tu=d_tu.date(), den=d_den.date()):
+            if p.may_id in may_ids and (getattr(p, "kieu", None) or KIEU_CHAN) == KIEU_CHAN:
+                khoa.setdefault(p.may_id, []).append(
+                    (_aware(p.unavailable_from), _aware(p.unavailable_to), p.reason))
+        dung: dict[int, str] = {}
+        for mid, ds in bao_hong_dang_mo_nhieu(self.db, may_ids).items():
+            ma = next((b["ma"] for b in ds if b["may_dung"]), None)
+            if ma:
+                dung[mid] = ma
+        ten_ly_do = {LY_DO_BAO_TRI: "bảo trì", LY_DO_HONG_HOC: "hỏng", LY_DO_NGHI: "nghỉ"}
+        for d in dong:
+            cau: list[str] = []
+            for mid, ten, a, b in d.get("_khung_may") or ():
+                ten = ten or "Máy"
+                a, b = _aware(a), _aware(b)
+                for k_tu, k_den, ly_do in khoa.get(mid, ()):
+                    # Bước 0 phút (thiếu dữ kiện) vẫn phải bắt được khi mốc nằm TRONG vùng khoá.
+                    if k_tu < max(b, a + timedelta(seconds=1)) and a < k_den:
+                        c = (f"{ten} có lịch {ten_ly_do.get(ly_do, 'khoá máy')} "
+                             f"{_naive(k_tu):%d/%m %H:%M}–{_naive(k_den):%d/%m %H:%M}, "
+                             f"đè lên giờ chạy.")
+                        if c not in cau:
+                            cau.append(c)
+                if mid in dung:
+                    c = f"{ten} đang dừng chờ sửa ({dung[mid]})."
+                    if c not in cau:
+                        cau.append(c)
+            d["canh_bao_may"] = cau
 
     def vat_tu(self, lsx_ids: list[int]) -> list[dict]:
         """Đèn vật tư của các lệnh đang hiện trên bàn — ĐƯỜNG RIÊNG, màn gọi SAU khi lưới đã vẽ.
@@ -637,12 +700,12 @@ class XepLichLenhService:
     @staticmethod
     def _nhanh(d: dict, k: str) -> bool:
         """Ba nút lọc nhanh của đầu màn. `tre`: xong (thực tế nếu đã chạy) sau hết ngày hạn SX — không
-        có hạn SX thì so hạn giao. `muon`: có bước chưa tính được giờ nên ngày xong đang lạc quan.
-        `chua`: có lịch nhưng chưa phát hành."""
+        có hạn SX thì so hạn giao. `muon`: có bước chưa tính được giờ nên ngày xong đang lạc quan —
+        lệnh đã đóng thì ngày xong là số thật, không tính. `chua`: có lịch nhưng chưa phát hành."""
         if k == "chua":
             return d["trang_thai"] in TT_XEP_DUOC
         if k == "muon":
-            return d.get("so_buoc_chua_gio", 0) > 0
+            return d["trang_thai"] != TT_DA_DONG and d.get("so_buoc_chua_gio", 0) > 0
         han = d.get("han_hoan_thanh_sx") or d.get("han_giao_khach")
         xong = d.get("ket_thuc_thuc_te") or d.get("ket_thuc")
         return bool(han and xong and xong > datetime.combine(han, time.max))
@@ -772,6 +835,9 @@ class XepLichLenhService:
             "nguoi_phu_trach_ten": self._ten_nguoi(l.nguoi_phu_trach_id),
             "luu_y_gui_xuong": l.ghi_chu,
             "giay": _chu(qc.get("giay_ten") or qc.get("giay")),
+            # Mọi giấy khai ở các bước, giấy trước sóng sau (hộp bồi couche + sóng là HAI mã). `giay` của
+            # quy cách chỉ là giấy chính chụp lúc tạo lệnh.
+            "giays": self.repo.giay_cac_buoc(l.id),
             "kho_in": _chu(qc.get("kho_in") or qc.get("kho")),
             "so_mau": _chu(qc.get("so_mau") or qc.get("mau")),
             "so_kem": _chu(qc.get("so_kem")),
@@ -997,6 +1063,7 @@ class XepLichLenhService:
         from ...repositories.san_xuat_repo import SanXuatRepository
         from ..san_xuat.component import thanh_phan_lien_thong
         from ..san_xuat.release import phat_hanh as _sx_phat_hanh
+        from ..san_xuat.vat_tu_tu_lap import lap_khi_phat_hanh
 
         l = self.repo.lsx_theo_ids([lsx_id]).get(lsx_id)
         if l is None:
@@ -1018,11 +1085,15 @@ class XepLichLenhService:
             if bg.trang_thai != BG_PHAT_HANH:
                 bg.trang_thai = BG_PHAT_HANH
         try:
-            _sx_phat_hanh(self.db, lsx_ids=tp.lsx_ids, bai_ghep_ids=tp.bai_ghep_ids, actor=actor)
+            goi = _sx_phat_hanh(self.db, lsx_ids=tp.lsx_ids, bai_ghep_ids=tp.bai_ghep_ids,
+                                actor=actor)
         except ValueError as exc:
             # Gom lần gia công ngoài từ chối (bước thuê ngoài chưa chọn nhà gia công) — trả 400.
             self.db.rollback()
             raise XepLichLenhError(str(exc)) from None
+        # Tự lập yêu cầu xuất vật tư cho từng bước, CÙNG giao dịch (spec 2026-10-18 §4.1) và
+        # TRƯỚC dòng audit (audit tự commit). Lỗi từng dòng không chặn, nằm ở `bo_qua`.
+        tu_lap = lap_khi_phat_hanh(self.db, goi_id=goi.id, nguoi=actor)
         if self.audit is not None:
             self.audit.create(
                 actor_user_id=getattr(actor, "id", None), action="xep_lich_phat_hanh",
@@ -1031,8 +1102,10 @@ class XepLichLenhService:
                        f"{len(tp.bai_ghep_ids)} bài ghép) — màn Xếp lịch, không cửa gác",
             )
         self.db.commit()
-        return {"lsx_id": l.id, "trang_thai": l.trang_thai,
-                "cum_lsx": sorted(tp.lsx_ids), "cum_bai_ghep": sorted(tp.bai_ghep_ids)}
+        return {"lsx_id": l.id, "ma": l.ma, "trang_thai": l.trang_thai,
+                "cum_lsx": sorted(tp.lsx_ids), "cum_bai_ghep": sorted(tp.bai_ghep_ids),
+                "vat_tu": {"so_yeu_cau": len(tu_lap["request_ids"]), "bo_qua": tu_lap["bo_qua"]},
+                "_tu_lap": tu_lap}
 
     def thu_hoi(self, lsx_id: int, *, actor=None, ly_do: str | None = None) -> dict:
         """Thu hồi phát hành. Đi ĐƯỜNG CHUNG `go_phat_hanh_lsx` — hai điều kiện của nó KHÔNG phải
@@ -1095,19 +1168,23 @@ class XepLichLenhService:
                         detail=f"Thu hồi phát hành bài ghép {bg.ma} cùng cụm với lệnh {l.ma} — {ly_do}",
                         commit=False,
                     )
+        from ..san_xuat.vat_tu_tu_lap import KHOA_YC_HUY
+
         try:
             XepLichVanDeService(self.db, self.audit).go_phat_hanh_lsx(
                 lsx_id=lsx_id, actor=actor, ly_do=ly_do,
             )
         except Exception:
             self.db.rollback()
+            self.db.info.pop(KHOA_YC_HUY, None)
             raise
         # Lệnh được bấm mà vốn không ở `da_phat_hanh` thì đường chung không commit gì — chốt nốt.
         self.db.commit()
+        yc_huy = self.db.info.pop(KHOA_YC_HUY, [])
         for x in [l, *khac]:
             self._ve_san_sang(x, actor=actor)
         return {"lsx_id": lsx_id, "trang_thai": l.trang_thai,
-                "cum_lsx": sorted({lsx_id, *(x.id for x in khac)})}
+                "cum_lsx": sorted({lsx_id, *(x.id for x in khac)}), "yeu_cau_da_huy": yc_huy}
 
     def _cum_cua_goi(self, lsx_id: int) -> tuple[set[int], set[int]]:
         """(lsx_ids, bai_ghep_ids) của gói ĐANG hiệu lực chứa lệnh này. Không có gói ⇒ chỉ lệnh này.
@@ -1506,6 +1583,30 @@ class XepLichLenhService:
             self._nho_don[oid] = self.db.get(Order, oid)
         return self._nho_don[oid]
 
+    def _nap_don_khach(self, lsxs) -> None:
+        """Nạp sẵn đơn + khách của cả lô lệnh vào bộ nhớ `_don_cua`/`_ten_khach` — HAI câu cho cả bàn.
+
+        Bộ nhớ theo id không đỡ được khi mỗi lệnh một đơn (DB đo tải 26/10/2026: 124 câu orders +
+        93 câu customers trên bàn tháng)."""
+        from sqlalchemy import select
+
+        from ...models.customer import Customer
+        from ...models.order import Order
+
+        oids = {getattr(l, "order_id", None) for l in lsxs} - {None, 0} - set(self._nho_don)
+        if oids:
+            for o in self.db.execute(select(Order).where(Order.id.in_(oids))).scalars():
+                self._nho_don[o.id] = o
+            for oid in oids:
+                self._nho_don.setdefault(oid, None)
+        cids = {getattr(o, "customer_id", None) for o in self._nho_don.values() if o is not None}
+        cids -= {None, 0} | set(self._nho_kh)
+        if cids:
+            for c in self.db.execute(select(Customer).where(Customer.id.in_(cids))).scalars():
+                self._nho_kh[c.id] = c
+            for cid in cids:
+                self._nho_kh.setdefault(cid, None)
+
     def _ten_khach(self, l) -> str | None:
         cid = getattr(self._don_cua(l), "customer_id", None)
         if not cid:
@@ -1522,7 +1623,9 @@ class XepLichLenhService:
         from ...models.user import User
 
         u = self.db.get(User, user_id)
-        return getattr(u, "full_name", None) or getattr(u, "username", None)
+        # Họ tên nằm ở `User.name` — `full_name` là cột của HỒ SƠ nhân sự, User không có; đọc nhầm thì
+        # ngăn luôn in tên đăng nhập ("admin", "nguyenthihuyen").
+        return (getattr(u, "name", None) or "").strip() or getattr(u, "username", None)
 
     def _nap_to(self, dept_ids: list[int | None]) -> None:
         """Tên tổ của cả bảng công đoạn — MỘT truy vấn. Trước 14/09/2026 mỗi bước một `db.get`:

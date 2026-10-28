@@ -11,7 +11,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from ..services.kho_giay import chuan_kho, co_don_vi_goc, khoa_dong
+from ..services.kho_giay import chuan_kho, co_don_vi_goc, co_kho, khoa_dong
 from .purchase import MuaChoLenhOut
 
 
@@ -19,7 +19,7 @@ def _chuan_kho_giay(hang_loai: str | None, kho_rong, kho_dai) -> tuple[int, int]
     """Khổ của dòng kho: giấy chuẩn hoá cạnh ngắn × cạnh dài (một cạnh ⇒ khổ chỉ-rộng `(r, 0)`); hàng
     khác ép 0 · 0 (client gửi gì cũng bỏ). Giấy KHÔNG còn dạng cuộn/tờ (10/10/2026) — đơn vị gốc của dòng
     máy chủ suy từ ĐVT, client gửi thừa `dang_giay` thì schema bỏ qua (không 422)."""
-    if hang_loai is not None and hang_loai != "giay":
+    if hang_loai is not None and not co_kho(hang_loai):
         return 0, 0
     return chuan_kho(kho_rong, kho_dai)
 
@@ -119,6 +119,10 @@ class StockRequestLineOut(BaseModel):
     don_vi_goc_ten: str | None = None
     sl_quy_doi: float | None = None
     quy_doi_dien_giai: str | None = None
+    # Giấy khổ hai cạnh khai kg (gốc tờ): kg của MỘT ĐVT + gsm, để phiếu nhập tính lại số tờ làm
+    # tròn xuống khi kho gõ số khác hoặc sửa khổ thực nhận. Dòng khác: None.
+    kg_moi_dvt: float | None = None
+    gsm: int | None = None
     canh_bao_dv: str | None = None
     sl_de_nghi: float
     sl_duyet: float
@@ -191,6 +195,8 @@ class StockRequestOut(BaseModel):
     kho_nguon_id: int | None = None
     kho_nguon_ten: str | None = None
     xuat_voucher_id: int | None = None
+    # NHẬP TAY Ở MÀN TỒN KHO (mg 0451): Thêm / Sửa tồn / Import tự sinh yêu cầu này — cột Nguồn gọi tên.
+    nhap_tay: bool = False
     # NGUỒN MUA HÀNG: yêu cầu nhập lập từ một đợt giao của phiếu mua — ngăn kho hiện "DMH-… Đợt 2".
     purchase_delivery_id: int | None = None
     don_mua_id: int | None = None
@@ -218,6 +224,10 @@ class StockRequestOut(BaseModel):
     # NGUỒN GIA CÔNG NGOÀI (mg 0339) — ô Nguồn hiện thẻ "Gia công", khớp điều kiện lọc Nguồn.
     gia_cong_ngoai_id: int | None = None
     san_xuat_cong_doan_ten: str | None = None
+    # Hệ thống tự lập lúc phát hành lệnh (spec 2026-10-18) — ô Nguồn ghi "Tự lập khi phát hành".
+    san_xuat_tu_lap: bool = False
+    # Lệnh của việc đã thu hồi phát hành (L-SX-14) — kho không lập / ghi sổ phiếu tiếp được.
+    san_xuat_lenh_thu_hoi: bool = False
     lines: list[StockRequestLineOut] = []
 
 
@@ -259,7 +269,7 @@ class BaoCaoKhoRow(BaseModel):
     #: Tên (hoặc khoảng ngày) của kỳ ĐÃ KHÓA SỔ phủ ngày chứng từ của dòng; None = chưa khóa.
     ky_khoa: str | None = None
     #: Phiếu sinh ra từ đâu (mã + chữ hiện): nhap_mua · nhap_thanh_pham · nhap_gia_cong · nhap_tra_vat_tu ·
-    #: nhap_khac · xuat_san_xuat · xuat_giao_khach · xuat_gia_cong · xuat_khac.
+    #: nhap_tay · nhap_khac · xuat_san_xuat · xuat_giao_khach · xuat_gia_cong · xuat_tay · xuat_khac.
     ly_do: str | None = None
     ly_do_ten: str | None = None
     lenh: str | None = None               # mã lệnh sản xuất của dòng (nếu có)
@@ -591,6 +601,9 @@ class StockVoucherCreate(BaseModel):
     ngay: date | None = None
     ghi_chu: str | None = Field(default=None, max_length=1000)
     lines: list[StockVoucherLineIn] = Field(min_length=1)
+    # Người dùng bấm "Tạo và ghi sổ": xét khoá kỳ NGAY lúc tạo, đừng để lại phiếu nháp khi lượt ghi
+    # sổ sau đó bị chặn (#45, 18/10/2026). Lập nháp thuần thì bỏ trống — vẫn lập được trong kỳ khoá.
+    ghi_so: bool = False
 
 
 class StockVoucherLineOut(BaseModel):
@@ -666,6 +679,8 @@ class StockVoucherOut(BaseModel):
     # ĐIỀU CHUYỂN KHO (mig 0203): true cho cả phiếu xuất nguồn lẫn phiếu nhập đích — FE/báo cáo
     # gắn nhãn "điều chuyển"; báo cáo loại khỏi tổng mua/bán.
     dieu_chuyen: bool = False
+    # Phiếu tự sinh từ Thêm / Sửa tồn / Import trên màn Tồn kho (cờ ở yêu cầu gốc, mg 0451).
+    nhap_tay: bool = False
     lines: list[StockVoucherLineOut] = []
     # Tổng giá vốn — chỉ có khi `can_view_cost`.
     gia_von: int | None = None
@@ -788,7 +803,7 @@ class GiaGocOut(BaseModel):
     ma_lo: str
     don_gia_cu: int
     don_gia: int
-    don_gia_nhap: int
+    don_gia_nhap: float
     so_lo: int
 
 
@@ -829,13 +844,19 @@ class StockLotOut(BaseModel):
     ncc: str | None = None
     sl_ban_dau: float
     sl_con_lai: float
+    #: Giấy: gsm của danh mục; tờ: số kg quy từ `sl_con_lai` (cuộn ⇒ None) — chỉ hiển thị (spec §6).
+    dinh_luong: int | None = None
+    quy_kg: float | None = None
+    #: Màn Tồn kho (`/lo/ton-nhom`): các đơn vị QUY ĐƯỢC từ đơn vị gốc của dòng — xem tồn theo ram, kg…
+    #: (spec 2026-10-28 §7b). `he_so` = số đơn vị gốc trong 1 đơn vị đó; đơn vị gốc đứng đầu.
+    don_vi_xem: list[dict] | None = None
     hsd: date | None = None
     trang_thai: str
     # Phiếu NHẬP đã tạo ra lô này — màn Tồn kho hiển thị lô THEO MÃ PHIẾU (link mở phiếu). Null = đầu kỳ.
     voucher_id: int | None = None
     voucher_ma: str | None = None
     # Giá vốn của lô — chỉ có khi `can_view_cost`. Thủ kho chọn lô mà không thấy giá.
-    don_gia_nhap: int | None = None
+    don_gia_nhap: float | None = None
     # SL yêu cầu đã sinh ra lô (đọc-nối qua dòng phiếu NHẬP tạo lô → dòng yêu cầu). Không lưu cột.
     # Không phải tiền → luôn hiện được. None = lô đầu kỳ / không nối được dòng yêu cầu.
     sl_de_nghi: float | None = None
@@ -875,7 +896,7 @@ class AllocationLineOut(BaseModel):
     don_vi_goc: str = ""
     kho_rong: int = 0
     kho_dai: int = 0
-    don_gia_nhap: int | None = None
+    don_gia_nhap: float | None = None
     # Nguồn lô thành phẩm (đọc ở lô gốc) + cảnh báo "Lô này sản xuất cho đơn DH…" khi xuất cho Giao
     # hàng mà lô thuộc đơn khác cùng khách.
     order_ma: str | None = None
@@ -908,7 +929,7 @@ class MaterialXuatRow(BaseModel):
     dvt_yeu_cau: str | None = None
     so_luong: float
     # Giá vốn ĐÍCH DANH của lô đã xuất — router XÓA khi thiếu `can_view_cost`.
-    don_gia: int | None = None
+    don_gia: float | None = None
     # Dòng xuất này thuộc phiếu ĐIỀU CHUYỂN (chuyển đi) → lịch sử mặt hàng xếp vào tab "Chuyển kho".
     dieu_chuyen: bool = False
     # Vị trí + HSD của LÔ đã xuất (đọc cùng câu) và lô thành phẩm từ KCS chưa có giá gốc.
@@ -939,7 +960,7 @@ class MaterialChuyenRow(BaseModel):
     voucher_id: int | None = None
     voucher_ma: str | None = None
     so_luong: float
-    don_gia: int | None = None
+    don_gia: float | None = None
     chua_gia_goc: bool = False
     vi_tri: str | None = None
     hsd: date | None = None
@@ -1097,6 +1118,8 @@ class TonKhoaRow(BaseModel):
     ton: float = 0
     don_vi_goc: str | None = None
     don_vi_goc_ten: str | None = None
+    dinh_luong: int | None = None
+    quy_kg: float | None = None
 
 
 class DuBaoTonRow(BaseModel):
@@ -1145,6 +1168,9 @@ class TonNhomMuc(BaseModel):
     dang_ve: float | None = None
     du_kien: float | None = None
     duoi_cuoi: bool = False
+    #: Giấy: gsm của danh mục; giấy tờ: tồn quy kg (cuộn ⇒ None). Chỉ hiển thị (spec 2026-10-24 §6).
+    dinh_luong: int | None = None
+    quy_kg: float | None = None
     #: Dòng dự báo đầy đủ (lệnh, đơn về) cho ngăn chi tiết — chỉ dòng trong trang; None khi dự báo hỏng.
     du_bao: DuBaoTonRow | None = None
 

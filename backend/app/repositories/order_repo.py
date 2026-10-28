@@ -198,6 +198,15 @@ class OrderRepository:
     def get_by_id(self, order_id: int) -> Order | None:
         return self.db.get(Order, order_id)
 
+    def theo_ids_kem_dong(self, ids) -> dict[int, Order]:
+        """`{order_id: đơn kèm dòng}` trong một lượt nạp — dựng cả trang khỏi hỏi từng đơn."""
+        ids = {int(i) for i in ids if i is not None}
+        if not ids:
+            return {}
+        return {o.id: o for o in self.db.execute(
+            select(Order).where(Order.id.in_(ids)).options(selectinload(Order.lines))
+        ).scalars()}
+
     def get_with_lines(self, order_id: int) -> Order | None:
         return self.db.execute(
             select(Order).where(Order.id == order_id).options(selectinload(Order.lines))
@@ -646,6 +655,8 @@ class OrderRepository:
                     norm_snapshot=ln.get("norm_snapshot"),
                     vat_pct_estimate=ln.get("vat_pct_estimate", 0),
                     line_total=ln.get("line_total"),
+                    chiet_khau=ln.get("chiet_khau"),   # tiền chiết khấu nằm trong line_total
+                    ke_gia=ln.get("ke_gia"),           # tiền kê giá nằm trong line_total
                     cost_snapshot=ln.get("cost_snapshot"),  # giá vốn dòng (soi biên)
                     phieu_thanh_phan_id=ln.get("phieu_thanh_phan_id"),  # pin ấn phẩm (soft)
                     nhom=ln.get("nhom"),   # nhãn gộp dòng khi in xác nhận đơn (khớp bản báo giá)
@@ -685,15 +696,36 @@ class OrderRepository:
 
     def don_da_chot_khop(
         self, *, scope: str, actor, q: str | None = None, order_kind: str | None = None,
-        nguoi: int | None = None, loc: LocDonHang | None = None,
+        nguoi: int | None = None, loc: LocDonHang | None = None, chi_dang_do: bool = False,
     ) -> list[Order]:
         """Đơn ĐÃ CHỐT khớp phạm vi + ô tìm + bộ lọc (trừ "Đang chờ") — tập ứng viên để service suy
-        ra đơn đang chờ ai. Nạp sẵn dòng đơn (cụm bán đọc `order.lines`)."""
+        ra đơn đang chờ ai. Nạp sẵn dòng đơn (cụm bán đọc `order.lines`).
+
+        `chi_dang_do` (26/10/2026): bỏ đơn CHƯA phát hành (chỉ "chờ cọc") và đơn HOÀN TẤT (chỉ
+        "xong") — hai nhóm đó SQL tự biết (`id_da_chot_khop`). Đơn bán không có trạng thái "xong",
+        nên không bỏ thì tập này phình theo mọi đơn từ ngày đầu dùng phần mềm."""
+        conds = self._dk_da_chot_khop(scope=scope, actor=actor, q=q, order_kind=order_kind,
+                                      nguoi=nguoi, loc=loc)
+        if chi_dang_do:
+            conds += [Order.san_xuat_released_at.isnot(None), ~_hoan_tat()]
+        stmt = select(Order).where(*conds).options(selectinload(Order.lines))
+        return list(self.db.execute(stmt).scalars())
+
+    def id_da_chot_khop(
+        self, *, nhom: str, scope: str, actor, q: str | None = None, order_kind: str | None = None,
+        nguoi: int | None = None, loc: LocDonHang | None = None,
+    ) -> list[int]:
+        """Id đơn đã chốt khớp bộ lọc thuộc nhóm SQL tự biết: `coc` = chưa phát hành sản xuất (chỉ
+        "chờ cọc"), `xong` = `_hoan_tat()` — cặp với `chi_dang_do` của `don_da_chot_khop`."""
+        conds = self._dk_da_chot_khop(scope=scope, actor=actor, q=q, order_kind=order_kind,
+                                      nguoi=nguoi, loc=loc)
+        conds.append(Order.san_xuat_released_at.is_(None) if nhom == "coc" else _hoan_tat())
+        return [int(i) for i in self.db.execute(select(Order.id).where(*conds)).scalars()]
+
+    def _dk_da_chot_khop(self, *, scope, actor, q, order_kind, nguoi, loc) -> list:
         conds = [c for c in [self._scope_condition(scope=scope, actor=actor)] if c is not None]
         conds.extend(self._dk_loc(q=q, order_kind=order_kind, nguoi=nguoi, loc=loc))
-        stmt = select(Order).where(Order.status == STATUS_ORDERED, *conds).options(
-            selectinload(Order.lines))
-        return list(self.db.execute(stmt).scalars())
+        return [Order.status == STATUS_ORDERED, *conds]
 
     def don_huy_khop(
         self, *, scope: str, actor, q: str | None = None, order_kind: str | None = None,
@@ -756,7 +788,7 @@ class OrderRepository:
     def value_rows(self, *, scope: str, actor, statuses: tuple[str, ...],
                    nguoi: int | None = None) -> dict[int, dict]:
         """Nguyên liệu tính KPI tiền cho từng đơn trong phạm vi (status ∈ statuses):
-        `{order_id: {status, deposit_pct, total_with_vat}}`. total_with_vat khớp ĐÚNG helper
+        `{order_id: {status, deposit_pct, deposit_amount, total_with_vat}}`. total_with_vat khớp ĐÚNG helper
         `total_with_vat` (Σ line_total·(100+vat) rồi //100 theo TỪNG đơn) → KPI = tổng số per-row,
         không lệch. 1 truy vấn GROUP BY, không N+1."""
         base = self._scope_condition(scope=scope, actor=actor)
@@ -765,20 +797,22 @@ class OrderRepository:
                 Order.id,
                 Order.status,
                 Order.deposit_pct,
+                Order.deposit_amount,
                 func.coalesce(func.sum(_line_total_with_vat()), 0),
             )
             .select_from(Order)
             .join(OrderLine, OrderLine.order_id == Order.id, isouter=True)
             .where(Order.status.in_(statuses))
-            .group_by(Order.id, Order.status, Order.deposit_pct)
+            .group_by(Order.id, Order.status, Order.deposit_pct, Order.deposit_amount)
         )
         if base is not None:
             stmt = stmt.where(base)
         if nguoi is not None:
             stmt = stmt.where(Order.sale_user_id == nguoi)
         out: dict[int, dict] = {}
-        for oid, status, pct, num in self.db.execute(stmt):
-            out[int(oid)] = {"status": status, "deposit_pct": pct, "total_with_vat": int(num) // 100}
+        for oid, status, pct, so_tien, num in self.db.execute(stmt):
+            out[int(oid)] = {"status": status, "deposit_pct": pct, "deposit_amount": so_tien,
+                             "total_with_vat": int(num) // 100}
         return out
 
     # V5: Σ cọc đã thu chuyển sang AccountingRepository.received_deposit_sum (cọc = PaymentReceipt).

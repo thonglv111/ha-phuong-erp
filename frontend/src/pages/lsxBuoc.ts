@@ -40,6 +40,9 @@ export interface EditRow {
    *  công đoạn). CHỈ ĐỌC — tổ khai ở danh mục Công đoạn, drawer chỉ bày lại, không cho đổi. */
   department_ten: string | null;
   may_id: number | null;
+  /** Việc của bước đã chạy ở bàn tổ — CHỈ ĐỌC. Máy chủ không cho đổi tổ/máy nữa nên ngăn bước khoá
+   *  sẵn hai ô đó (23/10/2026). */
+  da_bat_dau: boolean;
   /** Hai cờ dụng cụ đọc từ danh mục Công đoạn — CHỈ ĐỌC, không gửi lên. Chúng quyết định bước có
    *  hỏi khuôn không, và `tooling_type` là chiều lọc thứ hai của ô chọn dao.
    *  `khuon_be_id` là thứ người cấu hình lệnh chọn; bốn field còn lại là ảnh chụp để bày cho thợ. */
@@ -175,6 +178,7 @@ export function toEdit(cd: LsxCongDoan): EditRow {
     department_id: cd.department_id,
     department_ten: cd.department_ten ?? null,
     may_id: cd.may_id,
+    da_bat_dau: !!cd.da_bat_dau,
     requires_tooling: !!cd.requires_tooling,
     tooling_type: cd.tooling_type ?? null,
     khuon_be_id: cd.khuon_be_id ?? null,
@@ -236,24 +240,19 @@ export function tenBuoc(
   return r.ten;
 }
 
-/** MÁY chọn được cho một bước — cùng MỘT luật với `BaiGhepService.may_ngoai_cong_doan` ở backend,
- *  nơi bài ghép và engine xếp lịch (`_may_lam_duoc`) phán quyết. HAI TẦNG, tầng dưới chỉ chạy khi
- *  tầng trên im:
- *    ① công đoạn đã khai bảng "Máy chạy được công đoạn này" ⇒ CHỈ những máy đó. Bảng ấy cũng là
- *       chỗ khai công thức giờ/giá của từng cặp (công đoạn, máy), nên máy ngoài nó không có công
- *       thức nào để chạy;
- *    ② chưa khai máy nào ⇒ lùi về hàng tick NHÓM máy (`nhomMayChoPhep`);
- *    chưa khai cả hai ⇒ mọi máy, đúng lối "chưa khai = không chặn" của cả hệ.
+/** Máy MỜI cho một bước — cùng luật server (`may_to.may_chon_duoc`, spec máy thuộc tổ 22/10/2026):
+ *    • công đoạn có bảng "Máy chạy được công đoạn này" (`mayChoPhep` = máy của các tổ đã tick) ⇒
+ *      CHỈ những máy đó; bảng rỗng ⇒ công đoạn KHÔNG tick tổ thì mọi máy ("chưa khai = không
+ *      chặn"), có tick tổ thì KHÔNG máy nào (tổ chưa có máy — máy chủ cũng không nhận);
+ *    • công đoạn có tick tổ (`coRangBuocTo`) và bước đã chọn tổ ⇒ chỉ máy THUỘC tổ đó.
+ *  Hàng tick NHÓM máy gỡ khỏi luật — máy đi theo tổ.
  *
- *  Trước 07/09/2026 drawer bước chỉ có tầng ②: công đoạn In offset khai đúng 4 máy trong bảng mà
- *  dropdown vẫn mời cả 10 máy của hai nhóm "Máy in" + "In ngoài" — người lên kế hoạch gán được
- *  máy rồi xếp lịch mới từ chối, hai màn nói hai kiểu về cùng một ràng buộc.
- *
- *  Máy ĐANG gán luôn giữ lại dù rớt bộ lọc (dữ liệu cũ, hoặc công đoạn siết danh sách sau khi lệnh
- *  đã gán) — không thì mở lệnh cũ ra là ô máy trống trơn, người xếp lịch tưởng chưa ai gán. */
-export function mayChonDuoc<T extends { id: number; nhom?: string | null; active?: boolean | null }>(
+ *  Máy ĐANG gán luôn giữ lại dù rớt bộ lọc (dữ liệu cũ, hoặc vừa đổi tổ) — không thì mở lệnh cũ ra
+ *  là ô máy trống trơn, người xếp lịch tưởng chưa ai gán. */
+export function mayChonDuoc<T extends { id: number; toIds?: number[] | null; active?: boolean | null }>(
   mayRefs: T[],
-  cd: { nhomMayChoPhep?: string[] | null; mayChoPhep?: number[] | null } | null | undefined,
+  cd: { mayChoPhep?: number[] | null; coRangBuocTo?: boolean } | null | undefined,
+  toId: number | null | undefined,
   mayDangGan: number | null | undefined,
 ): T[] {
   // Máy đã NGỪNG DÙNG ở danh mục thì không mời cho bước nữa — cùng lời hứa của hộp thoại
@@ -261,12 +260,20 @@ export function mayChonDuoc<T extends { id: number; nhom?: string | null; active
   // rơi về trống, người dùng tưởng chưa gán rồi lưu đè mất máy cũ.
   const con = mayRefs.filter((m) => m.active !== false || m.id === mayDangGan);
   const ds = cd?.mayChoPhep ?? null;
-  if (ds && ds.length > 0) {
-    return con.filter((m) => ds.includes(m.id) || m.id === mayDangGan);
+  if (!ds || ds.length === 0) {
+    // Công đoạn có tick tổ mà chưa tổ nào có máy ⇒ máy chủ không nhận máy nào (`may_chon_duoc` = []);
+    // mời mọi máy là để người lập chọn rồi ăn 400 lúc lưu. Chỉ giữ máy đang gán (dữ liệu cũ).
+    if (cd?.coRangBuocTo) return con.filter((m) => m.id === mayDangGan);
+    return con;
   }
-  const nhom = cd?.nhomMayChoPhep ?? null;
-  if (!nhom || nhom.length === 0) return con;
-  return con.filter((m) => (m.nhom != null && nhom.includes(m.nhom)) || m.id === mayDangGan);
+  const theoId = new Map(con.map((m) => [m.id, m]));
+  const loc = cd?.coRangBuocTo && toId != null;
+  // Thứ tự theo bảng máy của công đoạn — máy "Đặt mặc định" đứng đầu.
+  const ra = ds.map((id) => theoId.get(id)).filter((m): m is T =>
+    m != null && (!loc || (m.toIds ?? []).includes(toId as number)));
+  const dangGan = mayDangGan != null && !ra.some((m) => m.id === mayDangGan)
+    ? theoId.get(mayDangGan) : undefined;
+  return dangGan ? [...ra, dangGan] : ra;
 }
 
 /** MÁY MẶC ĐỊNH của công đoạn = máy còn dùng đứng ĐẦU bảng "Máy chạy được công đoạn này" — cùng luật
@@ -281,10 +288,85 @@ export function mayMacDinh<T extends { id: number; active?: boolean | null }>(
   return null;
 }
 
+/** Máy điền sẵn khi bước đổi sang tổ `toId`: máy đầu bảng thuộc tổ đó (`may_to.may_mac_dinh`).
+ *  Tổ chưa có máy chạy công đoạn này ⇒ null — bước trống máy, ô máy nói rõ vì sao. */
+export function mayMacDinhCuaTo<T extends { id: number; toIds?: number[] | null; active?: boolean | null }>(
+  mayRefs: T[],
+  cd: { mayChoPhep?: number[] | null; coRangBuocTo?: boolean } | null | undefined,
+  toId: number | null | undefined,
+): number | null {
+  if (!(cd?.mayChoPhep?.length)) return null;
+  return mayChonDuoc(mayRefs, cd, toId, null)[0]?.id ?? null;
+}
+
+/** Tổ `toId` không có máy nào chạy được công đoạn (máy ĐANG gán cũng tính là máy của tổ nếu thuộc
+ *  tổ) — ô máy nói "Tổ này chưa có máy chạy công đoạn này". Công đoạn không ràng buộc tổ ⇒ false:
+ *  không có gì để nói. */
+export function toChuaCoMay<T extends { id: number; toIds?: number[] | null; active?: boolean | null }>(
+  mayRefs: T[],
+  cd: { mayChoPhep?: number[] | null; coRangBuocTo?: boolean } | null | undefined,
+  toId: number | null | undefined,
+): boolean {
+  if (!cd?.coRangBuocTo || toId == null) return false;
+  return mayChonDuoc(mayRefs, cd, toId, null).length === 0;
+}
+
+/** Tổ khác của máy so với tổ đang chọn. `lech` = máy KHÔNG thuộc tổ đang chọn (chỉ gặp ở máy đang
+ *  gán từ trước) ⇒ nhãn phải nói "thuộc", nói "cũng thuộc" là nghe như máy thuộc cả tổ đang chọn. */
+export function toKhacCuaMay(toIds: number[] | null | undefined, toId: number | null): { khac: number[]; lech: boolean } {
+  const ds = toIds ?? [];
+  const khac = ds.filter((t) => t !== toId);
+  return { khac, lech: toId != null && khac.length > 0 && !ds.includes(toId) };
+}
+
+/** Công đoạn có tick tổ mà không tổ nào có máy CÒN DÙNG chạy nó ⇒ bước ở kế hoạch mặc định loại TỔ
+ *  (23/10/2026) — cùng luật server (`may_to.to_khong_may`). */
+export function congDoanKhongMay<T extends { id: number; toIds?: number[] | null; active?: boolean | null }>(
+  mayRefs: T[],
+  cd: { mayChoPhep?: number[] | null; coRangBuocTo?: boolean } | null | undefined,
+): boolean {
+  return !!cd?.coRangBuocTo && mayChonDuoc(mayRefs, cd, null, null).length === 0;
+}
+
+/** Đổi LOẠI BƯỚC thì dọn gì — một luật cho cả ngăn chi tiết lẫn ô "Loại" trên bảng.
+ *  Thuê ngoài: không tổ, không máy, một lượt, không vật tư — nhà gia công lo; máy chủ cũng dọn khi
+ *  lưu. Tổ: bỏ máy, số lượt về 1 (ô số lượt không hiện ở bước tổ, để số 2 lượt cũ nằm lại vô hình
+ *  trong bản nháp là sai tiền). Máy: chỉ đổi loại, giờ theo tốc độ máy. */
+export function patchLoaiBuoc(k: LsxLoaiBuoc): Partial<EditRow> {
+  if (k === "thue_ngoai") {
+    return {
+      loai_buoc: k, may_id: null, department_id: null, department_ten: null,
+      so_luot_chay: "1", vat_tus: [],
+    };
+  }
+  if (k === "may") return { loai_buoc: k };
+  return { loai_buoc: k, may_id: null, so_luot_chay: "1" };
+}
+
+/** Tổ được mời cho bước: chỉ các tổ phụ trách khai ở danh mục Công đoạn (nhiều tổ, 18/09/2026),
+ *  đúng thứ tự khai (tổ đầu = mặc định). Công đoạn chưa khai tổ ⇒ mời mọi tổ, như server không chặn.
+ *  CHỈ nút lá (07/10/2026): `toRefs` là danh sách tổ = nút lá khối Sản xuất, id nào không nằm trong
+ *  đó thì không bày. Tổ đang gán không còn phụ trách công đoạn vẫn hiện (gắn nhãn). */
+export function toChonDuoc(
+  toRefs: { id: number; ten: string }[],
+  cd: { toChoPhep?: number[] | null } | null | undefined,
+  dangGanId: number | null | undefined,
+): { items: { id: number; ten: string }[]; gioiHan: boolean } {
+  const ids = (cd?.toChoPhep ?? []).filter((id) => toRefs.some((t) => t.id === id));
+  const items = ids.length
+    ? ids.map((id) => ({ id, ten: toRefs.find((t) => t.id === id)!.ten }))
+    : toRefs.map((t) => ({ id: t.id, ten: t.ten }));
+  const dangGan = toRefs.find((t) => t.id === dangGanId);
+  if (dangGan && !items.some((t) => t.id === dangGan.id)) {
+    items.push({ id: dangGan.id, ten: `${dangGan.ten} (không còn phụ trách công đoạn)` });
+  }
+  return { items, gioiHan: ids.length > 0 };
+}
+
 export function emptyRow(): EditRow {
   return {
     key: newKey(), id: null, cong_doan_id: null, ten: "", nhom: null, loai_buoc: "may",
-    department_id: null, department_ten: null, may_id: null,
+    department_id: null, department_ten: null, may_id: null, da_bat_dau: false,
     requires_tooling: false, tooling_type: null, khuon_be_id: null, khuon_be_ma: null,
     khuon_be_ten: null, khuon_be_so_ke: null, khuon_be_tinh_trang: null,
     khuon_nguon: null, khuon_phi: 0, khuon_lech: null,
@@ -360,6 +442,38 @@ export function boBuoc(rows: EditRow[], idx: number): EditRow[] {
     });
 }
 
+/** Dời một bước từ `from` sang `to` (nút ▲▼ / kéo thả) — lỗi #15, 18/10/2026.
+ *
+ * Bản cũ chỉ `splice` dòng, dây phụ thuộc giữ nguyên: Be thu lên trên Cán màng mà vẫn ghi tiền
+ * nhiệm "Cán màng" đứng SAU nó, máy chủ tính chuỗi ngược theo thứ tự mới ra số sai. Nay:
+ *  · tuyến THẲNG (mỗi bước chỉ phụ thuộc đúng bước liền trên trong bảng) ⇒ nối lại dây theo thứ
+ *    tự mới, giữ các tiền nhiệm ngoài bảng (cạnh xuyên lệnh) ở sau;
+ *  · tuyến rẽ nhánh ⇒ chỉ dời dòng — người lập lệnh tự sửa tab Phụ thuộc; máy chủ từ chối lưu
+ *    nếu còn bước phụ thuộc bước đứng sau nó (`LsxService._kiem_tuyen_luu`). */
+export function doiChoBuoc(rows: EditRow[], from: number, to: number): EditRow[] {
+  if (to < 0 || to >= rows.length || from < 0 || from >= rows.length || from === to) return rows;
+  const trong = new Set(rows.map((r) => r.key));
+  const thang = rows.every((r, i) => {
+    const dep = r.phu_thuoc_step_keys.filter((k) => trong.has(k));
+    return i === 0 ? dep.length === 0 : dep.length === 1 && dep[0] === rows[i - 1].key;
+  });
+  const next = [...rows];
+  const [row] = next.splice(from, 1);
+  next.splice(to, 0, row);
+  if (!thang) return next;
+  return next.map((r, i) => {
+    const ngoai = r.phu_thuoc_step_keys.filter((k) => !trong.has(k));
+    return { ...r, phu_thuoc_step_keys: [...(i === 0 ? [] : [next[i - 1].key]), ...ngoai] };
+  });
+}
+
+/** Lý do nút "Lưu công đoạn" bị khoá vì thiếu lý do đổi tuyến (§10, lỗi #15). `null` = lưu được.
+ *  Tuyến khác bài tính giá mà không ghi lý do thì nhật ký chỉ còn "3 → 3 công đoạn", không ai đối
+ *  chiếu lại được vì sao lệnh lệch phiếu. */
+export function lyDoChanLuu(doiCauTruc: boolean, lyDo: string): string | null {
+  return doiCauTruc && !lyDo.trim() ? "Ghi lý do đổi công đoạn rồi mới lưu được" : null;
+}
+
 export function n(v: string): number {
   const x = Number(v);
   return Number.isFinite(x) ? x : 0;
@@ -416,12 +530,15 @@ export function toBody(rows: EditRow[]): LsxCongDoanBody[] {
         ? { hang_loai: v.hang_loai, vat_tu_id: v.vat_tu_id, so_luong: null,
             tu_dong: v.tu_dong, kho_rong: 0, kho_dai: 0 }
         // Vật tư KHÁC: định mức do MÁY tính từ công thức + chip ⇒ không gửi so_luong — trừ dòng
-        // người đã gõ định mức (`sua_tay`): gửi đúng số đó, máy chủ giữ nguyên.
+        // người đã gõ định mức (`sua_tay`): gửi đúng số đó, máy chủ giữ nguyên. Khổ tuỳ chọn người
+        // kế hoạch gõ (27/10/2026) luôn gửi; trống = 0 · 0 = không khổ.
         : v.sua_tay && v.so_luong.trim() !== "" && Number.isFinite(Number(v.so_luong))
           ? { hang_loai: v.hang_loai, vat_tu_id: v.vat_tu_id, tu_dong: false, sua_tay: true,
-              so_luong: Number(v.so_luong), gia_tri_chip: v.gia_tri_chip ?? {} }
+              so_luong: Number(v.so_luong), gia_tri_chip: v.gia_tri_chip ?? {},
+              kho_rong: Number(v.kho_rong) || 0, kho_dai: Number(v.kho_dai) || 0 }
           : { hang_loai: v.hang_loai, vat_tu_id: v.vat_tu_id, tu_dong: v.tu_dong,
-              gia_tri_chip: v.gia_tri_chip ?? {} })),
+              gia_tri_chip: v.gia_tri_chip ?? {},
+              kho_rong: Number(v.kho_rong) || 0, kho_dai: Number(v.kho_dai) || 0 })),
       // Chỉ gửi khi bước ĐANG là thuê ngoài — đổi loại rồi thì server tự dọn (Task 3).
       nha_cung_cap_id: ngoai ? r.nha_cung_cap_id : null,
       ghi_chu: ot(r.ghi_chu),
@@ -461,14 +578,35 @@ export function loiDong(rows: EditRow[], i: number): string[] {
     if (r.nha_cung_cap_id == null) out.push("chưa chọn nhà gia công");
   } else if (r.department_id == null && r.may_id == null) out.push("chưa gán tổ / máy");
   if (r.tren_dong_giay && r.don_vi_vao) {
-    const truoc = rows
-      .slice(0, i)
-      .reverse()
-      .find((x) => x.tren_dong_giay && x.don_vi_vao && x.don_vi_ra);
-    if (truoc && truoc.don_vi_ra !== r.don_vi_vao) out.push("đứt đơn vị");
+    if (tienNhiemGiay(rows, i).some((x) => x.don_vi_ra !== r.don_vi_vao)) out.push("đứt đơn vị");
   }
   if (i > 0 && r.ten && rows[i - 1].ten === r.ten) out.push("trùng bước trước");
   return out;
+}
+
+/** Bước trên dòng giấy đổ giấy vào dòng `i`. Tuyến đã nối dây (`phu_thuoc_step_keys`) thì đi theo
+ *  dây — hộp sóng có Tề sóng là nhánh riêng nối thẳng vào Bồi, đứng liền trên Cắt giấy cuộn trong
+ *  bảng mà không đổ giấy cho nó; bước ngoài dòng giấy ở giữa thì đi xuyên qua tới tiền nhiệm của nó.
+ *  Bảng chưa nối dây nào thì coi là tuyến thẳng: lấy bước dòng giấy gần nhất phía trên. */
+function tienNhiemGiay(rows: EditRow[], i: number): EditRow[] {
+  const theoKey = new Map(rows.map((x) => [x.key, x]));
+  const coDay = rows.some((x) => x.phu_thuoc_step_keys.some((k) => theoKey.has(k)));
+  const laGiay = (x: EditRow) => x.tren_dong_giay && !!x.don_vi_vao && !!x.don_vi_ra;
+  if (!coDay) {
+    const truoc = rows.slice(0, i).reverse().find(laGiay);
+    return truoc ? [truoc] : [];
+  }
+  const ra: EditRow[] = [];
+  const daXet = new Set<string>([rows[i].key]);
+  const cho = [...rows[i].phu_thuoc_step_keys];
+  while (cho.length) {
+    const x = theoKey.get(cho.pop()!);
+    if (!x || daXet.has(x.key)) continue;
+    daXet.add(x.key);
+    if (laGiay(x)) ra.push(x);
+    else cho.push(...x.phu_thuoc_step_keys);
+  }
+  return ra;
 }
 
 /** Preview tức thời trong drawer trước khi lưu.
@@ -683,8 +821,8 @@ export interface DonViChuoi {
   tp: string;
   /** Chặng GIỮA (tay sách) — chỉ có khi chuỗi đổi mức từ 2 lần trở lên. "" = không có. */
   tay: string;
-  /** Chặng TỜ NGUYÊN. Routing KHÔNG có bước xả giấy ⇒ tờ nguyên đếm bằng chính đơn vị tờ in
-   *  (không xả thì một tờ nguyên đúng là một tờ in), nên trả luôn `to` — KHÔNG bịa chữ khác. */
+  /** Chặng TỜ NGUYÊN. Routing KHÔNG có bước xả giấy ⇒ lùi về nhãn "tờ nguyên", KHÔNG mượn chữ
+   *  "tờ in" (giấy nguyên lấy kho không phải tờ in). */
   toNguyen: string;
 }
 
@@ -696,6 +834,21 @@ export interface MaDonViChuoi {
   don_vi_to_nguyen?: string | null;
 }
 
+/** Nhãn dự phòng chặng tờ nguyên khi danh mục chặng chưa nạp / routing không có bước xả. */
+const NHAN_TO_NGUYEN = "tờ nguyên";
+
+/** Sau thao tác của CHÍNH MÌNH (lưu, đổi trạng thái…) máy chủ broadcast SSE; client gộp nhịp 400 ms nên
+ *  tick về SAU khi dữ liệu trả về. Tick nhảy trong cửa sổ này sau thao tác của mình là của mình. */
+export const CUA_SO_TU_LAM_MS = 3000;
+
+/** Banner "Có thay đổi mới" có hiện không? `tuLamLuc` = mốc (ms) thao tác thành công gần nhất của chính
+ *  người dùng, 0 = chưa có. Tick vượt mốc đã xem mà rơi trong cửa sổ sau thao tác của mình ⇒ KHÔNG báo;
+ *  người khác đổi (ngoài cửa sổ) vẫn báo. */
+export function tickConLaCuaNguoiKhac(eventTick: number, daXem: number, tuLamLuc: number, now: number): boolean {
+  if (eventTick <= daXem) return false;
+  return !(tuLamLuc > 0 && now - tuLamLuc <= CUA_SO_TU_LAM_MS);
+}
+
 /** MÃ bốn chặng (server) → TÊN bốn chặng (danh mục).
  *
  *  LUẬT SUY CHẶNG NẰM Ở SERVER, đúng một bản: `services/dong_giay.don_vi_chuoi`. Hàm này chỉ dịch
@@ -705,7 +858,8 @@ export interface MaDonViChuoi {
  *
  *  Hai lối lùi ở đây là DẪN XUẤT chứ không phải nhãn bịa:
  *   · `tp` rỗng → ĐVT của chính sản phẩm (người dùng khai ở đơn/phiếu).
- *   · `toNguyen` rỗng → dùng `to`: routing không có bước xả thì một tờ nguyên đúng là một tờ in.
+ *   · `toNguyen` rỗng → "tờ nguyên" (nhãn chặng): routing không có bước xả thì SỐ vẫn bằng số tờ in,
+ *     nhưng nó là GIẤY NGUYÊN lấy kho — gọi "tờ in" là sai tên (#66, 19/10/2026).
  *  Ngoài hai lối đó, chặng nào server không nói thì trả RỖNG — nơi gọi hiện mỗi con số. Nhãn khối
  *  đã nói CHẶNG ("Vào máy" · "Giấy nguyên") nên rỗng cũng không mất nghĩa.
  */
@@ -715,7 +869,7 @@ export function donViChuoi(src: MaDonViChuoi, dvSanPham?: string | null): DonViC
     to,
     tp: nhanChang(src.don_vi_tp) || dvSanPham || "",
     tay: nhanChang(src.don_vi_tay),
-    toNguyen: nhanChang(src.don_vi_to_nguyen) || to,
+    toNguyen: nhanChang(src.don_vi_to_nguyen) || nhanTram("to_nguyen") || NHAN_TO_NGUYEN,
   };
 }
 

@@ -38,6 +38,7 @@ from ..models.quotation import Quote
 from ..repositories.loc_danh_sach import dk_khoang_ngay
 from ..schemas.loc_danh_sach import LuaChonLoc
 from ..services.actor_display import actor_labels
+from ..services.ptg_giay_buoc import bang_giay, kiem_giay_song, nhom_va_ma_cong_doan
 from ..schemas.phieu_tinh_gia import (
     DanhMucDoi,
     DanhMucDoiOut,
@@ -183,9 +184,26 @@ def _con_cua_thanh_phan(tp: PhieuThanhPhan, rows_in: list[dict],
         tp.chi_phi_khacs.append(PhieuChiPhiKhac(**cd))
 
 
+def chan_giay_song(db: Session, thanh_phans: list[ThanhPhanIn] | None) -> None:
+    """422 khi một sản phẩm chọn sai loại giấy/sóng, có sóng mà thiếu bước bồi, hay bước còn mang giấy
+    (spec 2026-10-24-chuan-bi-giay §4). Danh mục nạp MỘT lượt cho cả phiếu."""
+    tps = list(thanh_phans or [])
+    nhom_ma = nhom_va_ma_cong_doan(db, (r.cong_doan_id for t in tps for r in (t.thanh_phams or [])))
+    bang = bang_giay(db, (g for t in tps for g in (t.giay_id, t.song_id)))
+    for t in tps:
+        loi = kiem_giay_song(db, t.model_dump(), nhom_ma, bang=bang)
+        if loi:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=loi)
+
+
+def _du_lieu_thanh_phan(tp_in: ThanhPhanIn) -> dict:
+    """Payload → dict để ghi (chỉ field được gửi)."""
+    return tp_in.model_dump(exclude_unset=True)
+
+
 def _build_thanh_phan(tp_in: ThanhPhanIn, thu_tu: int) -> PhieuThanhPhan:
     """Dựng ORM thành phần MỚI + con finishing từ payload (chỉ set field được gửi → giữ default model)."""
-    data = tp_in.model_dump(exclude_unset=True)
+    data = _du_lieu_thanh_phan(tp_in)
     rows_in = data.pop("thanh_phams", None) or []
     cpk_in = data.pop("chi_phi_khacs", None) or []
     data.setdefault("thu_tu", thu_tu)
@@ -213,7 +231,7 @@ def _mac_dinh_cot(ten_cot: str):
 
 def _ghi_de_thanh_phan(tp: PhieuThanhPhan, tp_in: ThanhPhanIn, thu_tu: int) -> None:
     """Ghi payload lên thành phần CÓ SẴN, GIỮ NGUYÊN `id` (đây là chỗ cứu pin ấn phẩm)."""
-    data = tp_in.model_dump(exclude_unset=True)
+    data = _du_lieu_thanh_phan(tp_in)
     rows_in = data.pop("thanh_phams", None) or []
     cpk_in = data.pop("chi_phi_khacs", None) or []
     data.setdefault("thu_tu", thu_tu)
@@ -534,10 +552,11 @@ def create_item(
         db, p, payload.model_dump(exclude_unset=True, include=set(ptg_khach_hang_service.O_KHACH)),
         actor=user, scope_khach=authz.scope_for(user, "khach_hang"),
     )
+    chan_giay_song(db, payload.thanh_phans)
     _ghi_thanh_phans(p, payload.thanh_phans)
     db.add(p)
     db.flush()
-    compute_phieu_snapshot(db, p)
+    _chan_neu_chuoi_dut(compute_phieu_snapshot(db, p))
     # Nhật ký hoạt động: ai LẬP phiếu, khi nào — cùng một commit với phiếu.
     AuditLogRepository(db).create(
         actor_user_id=user.id,
@@ -548,6 +567,17 @@ def create_item(
     )
     db.commit()
     return _out_day_du(db, _nap_lai(db, p.id))
+
+
+def _chan_neu_chuoi_dut(result: dict) -> None:
+    """Engine báo chuỗi công đoạn đứt đơn vị (`result["loi"]`) ⇒ KHÔNG lưu: số tính trên chuỗi
+    đứt là giá vốn sai (lỗi #8). Ném trước `commit` nên phiếu đã lưu giữ nguyên bản cũ."""
+    loi = result.get("loi") or []
+    if loi:
+        raise HTTPException(
+            status_code=422,
+            detail=" ".join(loi) + " Sửa thứ tự hoặc đơn vị vào/ra của công đoạn rồi tính lại.",
+        )
 
 
 @router.post("/{p_id}/nhan-ban", response_model=PhieuTinhGiaOut, status_code=status.HTTP_201_CREATED)
@@ -566,7 +596,7 @@ def nhan_ban_phieu(
     p = ptg_nhan_ban_service.nhan_ban(nguon, ma=_next_ma(db), actor=user)
     db.add(p)
     db.flush()
-    compute_phieu_snapshot(db, p)
+    _chan_neu_chuoi_dut(compute_phieu_snapshot(db, p))
     AuditLogRepository(db).create(
         actor_user_id=user.id,
         action="create_ptg",
@@ -581,6 +611,7 @@ def nhan_ban_phieu(
 @router.get("/san-pham-tai-ban", response_model=list[SanPhamTaiBanGoiY])
 def san_pham_tai_ban_goi_y(
     db: Annotated[Session, Depends(get_db)],
+    authz: Authz,
     user: Annotated[User, Depends(require_permission(MODULE, "read"))],
     _ruot: RuotGia,
     customer_id: int = Query(...),
@@ -588,19 +619,30 @@ def san_pham_tai_ban_goi_y(
     size: int = Query(default=20, ge=1, le=50),
 ) -> list[dict]:
     """Thành phẩm CỦA KHÁCH đầu phiếu để chọn tái bản (11/10/2026 — trước đó chung mọi khách, khoá
-    theo tên). Đặt TRƯỚC route `/{p_id}` (int) — lý do như `/stats`."""
+    theo tên). Đặt TRƯỚC route `/{p_id}` (int) — lý do như `/stats`. Khách ngoài phạm vi → rỗng."""
+    if not _khach_trong_pham_vi(db, customer_id, user, authz):
+        return []
     return san_pham_tai_ban_service.tim_kiem(db, customer_id, q, size)
+
+
+def _khach_trong_pham_vi(db: Session, customer_id: int, user: User, authz: AuthorizationService) -> bool:
+    """Khách có thuộc phạm vi Tính giá của `user` — cùng luật chủ phiếu (`_CHU_PHIEU`): sale phụ
+    trách khách, khách chưa gán ai thì coi như của người đang lập."""
+    owner_ids = _owner_ids_for_scope(db, user, authz)
+    return owner_ids is None or chu_cua(db, customer_id, user.id) in owner_ids
 
 
 @router.get("/san-pham-tai-ban/{id}", response_model=SanPhamTaiBanChiTiet)
 def san_pham_tai_ban_chi_tiet(
     id: int,
     db: Annotated[Session, Depends(get_db)],
+    authz: Authz,
     user: Annotated[User, Depends(require_permission(MODULE, "read"))],
     _ruot: RuotGia,
     customer_id: int = Query(...),
 ) -> dict:
-    row = san_pham_tai_ban_service.lay_chi_tiet(db, customer_id, id)
+    row = (san_pham_tai_ban_service.lay_chi_tiet(db, customer_id, id)
+           if _khach_trong_pham_vi(db, customer_id, user, authz) else None)
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                             detail="Không tìm thấy sản phẩm tái bản của khách này")
@@ -679,9 +721,10 @@ def update_item(
         if field in data:
             setattr(p, field, data[field])
     if "thanh_phans" in data:
+        chan_giay_song(db, payload.thanh_phans)
         _ghi_thanh_phans(p, payload.thanh_phans)
     db.flush()
-    compute_phieu_snapshot(db, p)
+    _chan_neu_chuoi_dut(compute_phieu_snapshot(db, p))
     # Báo giá NHÁP của phiếu theo ngay số lượng / giá vốn mới (dòng gõ tay giữ giá gõ tay);
     # báo giá đã gửi giữ nguyên, màn báo giá hiện băng "phiếu đã đổi".
     ptg_khach_hang_service.dong_bo_bao_gia_nhap(db, p, actor=user)
@@ -760,8 +803,8 @@ def phieu_activity(
 ) -> PtgActivityOut:
     """Nhật ký hoạt động THẬT của 1 phiếu tính giá (ai làm gì · khi nào) — nhiều vai trò
     (KTV/sale/TP) có thể cùng sửa 1 phiếu nên mỗi thao tác để lại dấu vết. Đọc audit theo
-    target `phieu_tinh_gia:{id}`, mới→cũ, kèm NGƯỜI thao tác ghi theo HỒ SƠ ("Phòng ban · Chức vụ
-    · Tên" — `actor_display`, dùng chung với feed Báo giá). RBAC + phạm vi qua `_fetch_in_scope`
+    target `phieu_tinh_gia:{id}`, mới→cũ, kèm NGƯỜI thao tác ghi theo HỒ SƠ ("Tên (Phòng ban)"
+    — `actor_display`, dùng chung với feed Báo giá). RBAC + phạm vi qua `_fetch_in_scope`
     (ngoài phạm vi = 404, không lộ tồn tại)."""
     _fetch_in_scope(db, p_id, user, authz)
     rows = AuditLogRepository(db).list_by_target(f"phieu_tinh_gia:{p_id}")

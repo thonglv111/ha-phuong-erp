@@ -261,12 +261,32 @@ def _ncc_cua_hoan(p) -> int | None:
     return _ncc_cua_phieu_chi(v) if v is not None else None
 
 
-def _chung_tu_phai_thu(hoa_don, phieu, khach_don, ma_khach, hoan_khach=()) -> list[dict]:
+def _khach_cua_phieu_thu(p, khach_don: dict) -> int | None:
+    """Khách của MỘT phiếu thu trên sổ 131: gắn thẳng, không thì qua hoá đơn, không thì qua đơn.
+    `None` = không truy được (phiếu lập tay) hoặc phiếu NCC hoàn tiền (thuộc 331)."""
+    if p.source_type == RECEIPT_SOURCE_PURCHASE:
+        return None
+    kh_id = getattr(p, "customer_id", None)
+    if kh_id is None and p.sales_invoice is not None:
+        kh_id = p.sales_invoice.customer_id
+    elif kh_id is None and p.order_id is not None:
+        kh_id = khach_don.get(p.order_id)
+    return kh_id
+
+
+def _chung_tu_phai_thu(
+    hoa_don, phieu, khach_don, ma_khach, hoan_khach=(), den_ngay: date | None = None,
+    *, mat: bool = True,
+) -> list[dict]:
     """Phải thu: hoá đơn bán → NỢ (khách nợ thêm) · phiếu thu → CÓ (khách trả bớt) · phiếu chi
     hoàn tiền cho khách → NỢ (tiền khách đã đưa nay trả lại).
 
     Chỉ chứng từ truy được về MỘT khách (11/10/2026): phiếu thu lập tay không gắn hoá đơn/đơn là
-    chuyện của Báo cáo thu chi, không phải nợ của ai — trước đây nó dồn thành một dòng không tên."""
+    chuyện của Báo cáo thu chi, không phải nợ của ai — trước đây nó dồn thành một dòng không tên.
+
+    `mat=False` (26/10/2026): dòng hoá đơn / phiếu thu chỉ mang phần tiền (đối tượng, ngày, `net`,
+    loại) — sổ tổng hợp không in số / diễn giải / giờ / TK đối ứng, và hoá đơn / phiếu thu bản nhẹ
+    nạp với `mat=False` không có các cột đó."""
 
     def _dt(kh_id: int | None, ten_lui: str | None) -> dict:
         k = ma_khach.get(kh_id) if kh_id else None
@@ -278,39 +298,43 @@ def _chung_tu_phai_thu(hoa_don, phieu, khach_don, ma_khach, hoan_khach=()) -> li
 
     ra: list[dict] = []
     for hd in hoa_don:
-        ra.append({
+        dong = {
             **_dt(hd.customer_id, hd.customer_name_snapshot),
             "ngay": hd.invoice_date,
             "loai": "hoa_don",
-            "so_ct": _so_hoa_don(hd),
-            # Sao kê tách cột Ký hiệu và mở đơn bán của hoá đơn (13/10/2026).
-            "ky_hieu": (getattr(hd, "invoice_symbol", None) or "").strip() or None,
-            "don_id": getattr(hd, "order_id", None),
-            "dien_giai": "Hoá đơn bán hàng",
-            "luc": getattr(hd, "created_at", None),
             "net": int(hd.amount_vnd),
-            "tk_doi_ung": "",
-        })
+        }
+        if mat:
+            dong.update({
+                "so_ct": _so_hoa_don(hd),
+                # Sao kê tách cột Ký hiệu và mở đơn bán của hoá đơn (13/10/2026).
+                "ky_hieu": (getattr(hd, "invoice_symbol", None) or "").strip() or None,
+                "don_id": getattr(hd, "order_id", None),
+                "dien_giai": "Hoá đơn bán hàng",
+                "luc": hd.created_at,
+                "tk_doi_ung": "",
+            })
+        ra.append(dong)
     for p in phieu:
-        if p.source_type == RECEIPT_SOURCE_PURCHASE:
-            continue  # tiền NCC trả lại — thuộc 331, không phải 131.
-        kh_id = None
-        if p.sales_invoice is not None:
-            kh_id = p.sales_invoice.customer_id
-        elif p.order_id is not None:
-            kh_id = khach_don.get(p.order_id)
+        # Một phiếu = một dòng Có, kể cả phiếu gộp nhiều hoá đơn/đơn (mọi dòng cùng một khách).
+        # Phiếu NCC trả lại (thuộc 331) và phiếu không truy được khách ra None — bỏ.
+        kh_id = _khach_cua_phieu_thu(p, khach_don)
         if kh_id is None:
             continue
-        ra.append({
+        dong = {
             **_dt(kh_id, p.customer_name_snapshot),
             "ngay": p.receipt_date,
             "loai": "phieu_thu",
-            "so_ct": p.code,
-            "dien_giai": (p.content or "").strip() or "Khách trả tiền",
-            "luc": getattr(p, "received_at", None) or getattr(p, "created_at", None),
             "net": -int(p.amount_vnd),
-            "tk_doi_ung": _tk_doi_ung(p.receipt_method, p),
-        })
+        }
+        if mat:
+            dong.update({
+                "so_ct": p.code,
+                "dien_giai": (p.content or "").strip() or "Khách trả tiền",
+                "luc": getattr(p, "received_at", None) or getattr(p, "created_at", None),
+                "tk_doi_ung": _tk_doi_ung(p.receipt_method, p),
+            })
+        ra.append(dong)
     for v in hoan_khach:
         ra.append({
             **_dt(v.customer_id, None),
@@ -390,30 +414,35 @@ def _chung_tu_phai_tra(don, chi, hoan, ma_ncc, *, den_ngay: date) -> list[dict]:
 
 
 def _nap_phai_thu(
-    repo, *, den_ngay: date, hoa_don_da_nap: list | None = None
+    repo, *, den_ngay: date, hoa_don_da_nap: list | None = None, mat: bool = True,
+    dong: bool = True,
 ) -> tuple[list, list, dict, dict, list]:
     """Nạp nguyên liệu TK 131 MỘT LẦN. Dùng chung cho sổ tổng hợp và sổ chi tiết — hai bên phải
     nhìn CÙNG một tập chứng từ, không chỉ cùng luật cộng.
 
     `hoa_don_da_nap` = MỌI hoá đơn `issued` (chưa lọc ngày) mà người gọi đã nạp sẵn bằng đúng
     `list_sales_invoices(status=issued)` — màn Công nợ phải thu truyền vào để khỏi nạp lần hai.
-    Không truyền thì tự nạp như cũ."""
+    Không truyền thì tự nạp như cũ. `mat=False`: phiếu thu chỉ nạp phần tiền (xem
+    `phieu_thu_cho_bao_cao`) — cho người gọi không in mặt phiếu. `dong=False`: phiếu không mang
+    dòng phân bổ — người gọi tính tuổi nợ bằng `repo.tien_thu_hoa_don_va_coc`."""
     nguon = (
         hoa_don_da_nap
         if hoa_don_da_nap is not None
-        else repo.list_sales_invoices(status=SALES_INVOICE_ISSUED)
+        else repo.hoa_don_phat_hanh_nhe()
     )
     hoa_don = [hd for hd in nguon if hd.invoice_date <= den_ngay]
-    phieu = repo.phieu_thu_cho_bao_cao(den_ngay=den_ngay)
+    phieu = repo.phieu_thu_cho_bao_cao(den_ngay=den_ngay, mat=mat, dong=dong)
     hoan_khach = [v for v in repo.phieu_chi_hoan_khach() if ngay_chi(v) <= den_ngay]
     khach_don = repo.khach_cua_don([p.order_id for p in phieu if p.order_id is not None])
+    khach_phieu = {p.customer_id for p in phieu if getattr(p, "customer_id", None)}
     # Nạp danh mục khách MỘT LẦN cho cả ba nguồn. Trước đó dùng hai bản đồ rời nên khách chỉ có
     # phiếu thu (chưa hoá đơn nào) rơi vào nhánh tên-snapshot và MẤT mã — mà mã chính là thứ để
     # đối chiếu với sổ MISA.
-    ma_khach = repo.customers_by_ids(
+    ma_khach = repo.khach_nhe_theo_ids(
         {hd.customer_id for hd in hoa_don if hd.customer_id}
         | {p.sales_invoice.customer_id for p in phieu if p.sales_invoice is not None}
         | set(khach_don.values())
+        | khach_phieu
         | {v.customer_id for v in hoan_khach}
     )
     return hoa_don, phieu, khach_don, ma_khach, hoan_khach
@@ -435,7 +464,7 @@ def _nap_phai_tra(
     ]
     hoan = [
         p
-        for p in repo.phieu_thu_cho_bao_cao(den_ngay=den_ngay)
+        for p in repo.phieu_thu_cho_bao_cao(den_ngay=den_ngay, chi_ncc_hoan=True)
         if p.source_type == RECEIPT_SOURCE_PURCHASE
     ]
     # Nạp danh mục NCC MỘT LẦN cho cả bốn nguồn. Trước đó chỉ lấy tên từ `list_for_payables`, nên
@@ -458,46 +487,116 @@ def _nap_phai_tra(
 # dòng đó — tự viết vòng thứ hai là mở cửa cho hai con số cãi nhau.
 
 
-def _khoan_phai_thu(hoa_don, phieu):
-    """Phần CÒN LẠI của từng hoá đơn bán tính tới `den_ngay` (phiếu đã nạp sẵn tới mốc đó).
+def phan_bo_hoan_khong_don(khoan: list[dict], hoan: dict) -> dict:
+    """Tiền trả lại khách KHÔNG gắn đơn (vd. hàng lỗi) cộng nợ lại vào hoá đơn của khách (17/10/2026):
+    khoản hạn MUỘN NHẤT trước, mỗi khoản tới đủ giá trị gốc; phần vượt hết sức chứa dồn vào khoản muộn
+    nhất. Đây là luật cũ của `_can_theo_so_du` cho tiền hoàn, nay áp riêng — tiền đang để ở đơn khác
+    KHÔNG còn cấn chéo sang hoá đơn của đơn này (chủ chốt 17/10/2026: tiền đơn nào trừ vào hoá đơn đơn
+    đó; tổng các khoản có thể lớn hơn dư Nợ 131 đúng bằng tiền khách đang để).
 
-    Phải tính lại ở đây, không mượn `remaining_amount` của `_receivable_rows` — số đó là "còn lại
-    tính tới HÔM NAY", nên tiền khách trả SAU kỳ đã bị trừ mất và tuổi nợ của kỳ cũ hoá ra nhẹ đi.
-    Cách cấn trừ y hệt `receivable_rows`: thu ĐÍCH DANH hoá đơn trừ trước, cọc của đơn cấn FIFO
-    theo (ngày hoá đơn, id). Chép luật ở đây là có ý — bản gốc không nhận mốc ngày."""
+    `khoan`: dict có `id`, `doi_tuong_id`, `han`, `ngay`, `goc`, `con_no`, tuỳ chọn `thua` (tiền thu
+    đích danh VƯỢT giá trị hoá đơn). `hoan`: `{doi_tuong_id: tiền}`. Phần thu vượt trừ vào tiền hoàn
+    trước: khách đã trả lại phần được cộng nợ thì không cộng lần nữa. Trả `{id: tiền cộng thêm}`.
+    Dùng chung cho ảnh chụp hôm nay (`receivable_rows`) và sổ theo kỳ."""
+    theo_dt: dict = {}
+    for k in khoan:
+        theo_dt.setdefault(k["doi_tuong_id"], []).append(k)
+    them: dict = {}
+    for dt, tien in hoan.items():
+        ds = sorted(theo_dt.get(dt, []),
+                    key=lambda k: (k["han"] is None, k["han"] or date.max, k["ngay"], k["id"]))
+        con = int(tien) - sum(k.get("thua", 0) for k in ds)
+        if not ds or con <= 0:
+            continue
+        for k in reversed(ds):
+            cong = min(max(0, k["goc"] - k["con_no"]), con)
+            if cong:
+                them[k["id"]] = them.get(k["id"], 0) + cong
+                con -= cong
+        if con:
+            them[ds[-1]["id"]] = them.get(ds[-1]["id"], 0) + con
+    return them
+
+
+def tien_thu_tu_phieu(phieu) -> tuple[dict[int, int], dict[int, int]]:
+    """`(thu ĐÍCH DANH theo hoá đơn, quỹ CỌC theo đơn)` cộng từ DÒNG phân bổ của các phiếu thu đã nạp.
+    Tiền đi theo DÒNG (17/10/2026) — phiếu gộp trả nhiều hoá đơn / cọc nhiều đơn. Phiếu NCC hoàn tiền
+    không thuộc 131. Bản cộng ở SQL (cùng luật): `AccountingRepository.tien_thu_hoa_don_va_coc`."""
     thu_dich_danh: dict[int, int] = {}
     coc_theo_don: dict[int, int] = {}
     for p in phieu:
         if p.source_type == RECEIPT_SOURCE_PURCHASE:
             continue
-        if p.sales_invoice_id is not None:
-            thu_dich_danh[p.sales_invoice_id] = (
-                thu_dich_danh.get(p.sales_invoice_id, 0) + int(p.amount_vnd)
-            )
-        elif p.order_id is not None:
-            coc_theo_don[p.order_id] = coc_theo_don.get(p.order_id, 0) + int(p.amount_vnd)
+        for l in getattr(p, "lines", None) or []:
+            hd = l.sales_invoice if l.sales_invoice_id is not None else None
+            if hd is not None and hd.status != SALES_INVOICE_ISSUED:
+                # Hoá đơn đã huỷ: tiền khách đã trả về quỹ của đơn như cọc (`quy_tien_don`).
+                coc_theo_don[hd.order_id] = coc_theo_don.get(hd.order_id, 0) + int(l.amount_vnd)
+            elif l.sales_invoice_id is not None:
+                thu_dich_danh[l.sales_invoice_id] = (
+                    thu_dich_danh.get(l.sales_invoice_id, 0) + int(l.amount_vnd)
+                )
+            else:
+                coc_theo_don[l.order_id] = coc_theo_don.get(l.order_id, 0) + int(l.amount_vnd)
+    return thu_dich_danh, coc_theo_don
+
+
+def _khoan_phai_thu(
+    hoa_don, phieu, hoan_khach=(), den_ngay: date | None = None, *, tien_thu=None
+) -> list[dict]:
+    """Phần CÒN LẠI của từng hoá đơn bán tính tới `den_ngay` (phiếu đã nạp sẵn tới mốc đó).
+
+    Phải tính lại ở đây, không mượn `remaining_amount` của `_receivable_rows` — số đó là "còn lại
+    tính tới HÔM NAY", nên tiền khách trả SAU kỳ đã bị trừ mất và tuổi nợ của kỳ cũ hoá ra nhẹ đi.
+    Cách cấn trừ y hệt `receivable_rows`: thu ĐÍCH DANH hoá đơn trừ trước, quỹ tiền của đơn (cọc +
+    tiền hoá đơn đã huỷ − đã trả lại theo đơn) cấn FIFO theo (ngày hoá đơn, id), tiền trả lại không
+    gắn đơn cộng nợ lại (`phan_bo_hoan_khong_don`). Chép luật ở đây là có ý — bản gốc không nhận mốc
+    ngày. `hoan_khach` = phiếu chi trả lại khách đã nạp tới cùng mốc.
+
+    `tien_thu` (26/10/2026): `(thu đích danh, quỹ cọc)` đã cộng sẵn ở SQL tới cùng mốc
+    (`tien_thu_hoa_don_va_coc`) — khi đó `phieu` không cần mang dòng phân bổ. Không truyền thì cộng
+    từ `phieu` (`tien_thu_tu_phieu`).
+
+    Số chứng từ của khoản (`so_ct`) KHÔNG dựng ở đây — chỉ tab "Hoá đơn còn nợ" in nó, cho đúng
+    các khoản nó in (`_ra_khoan_con_no` đọc `hd`)."""
+    thu_dich_danh, coc_theo_don = tien_thu if tien_thu is not None else tien_thu_tu_phieu(phieu)
+
+    tra_theo_don: dict[int, int] = {}
+    hoan_rieng: dict[int, int] = {}
+    for v in hoan_khach:
+        if v.order_id is not None:
+            tra_theo_don[v.order_id] = tra_theo_don.get(v.order_id, 0) + int(v.amount_vnd)
+        elif v.customer_id is not None:
+            hoan_rieng[v.customer_id] = hoan_rieng.get(v.customer_id, 0) + int(v.amount_vnd)
 
     theo_don: dict[int, list] = {}
     for hd in hoa_don:
         theo_don.setdefault(hd.order_id, []).append(hd)
 
+    ra: list[dict] = []
     for don_id, ds in theo_don.items():
-        con_coc = coc_theo_don.get(don_id, 0)
+        con_coc = max(0, coc_theo_don.get(don_id, 0) - tra_theo_don.get(don_id, 0))
         for hd in sorted(ds, key=lambda x: (x.invoice_date, x.id)):
             tien = int(hd.amount_vnd)
             truc_tiep = min(tien, thu_dich_danh.get(hd.id, 0))
             bu_coc = min(con_coc, max(0, tien - truc_tiep))
             con_coc -= bu_coc
-            yield {
+            ra.append({
+                "id": hd.id,
                 "hoa_don_id": hd.id,
                 "doi_tuong_id": hd.customer_id,
                 "ten_lui": hd.customer_name_snapshot,
-                "so_ct": _so_hoa_don(hd),
+                "hd": hd,
                 "ngay": hd.invoice_date,
                 "han": hd.due_date,
                 "goc": tien,
                 "con_no": max(0, tien - truc_tiep - bu_coc),
-            }
+                "thua": max(0, thu_dich_danh.get(hd.id, 0) - int(hd.amount_vnd)),
+            })
+    them = phan_bo_hoan_khong_don(ra, hoan_rieng)
+    for k in ra:
+        k["con_no"] += them.get(k["id"], 0)
+    return ra
 
 
 def _khoan_phai_tra(don, *, den_ngay: date):
@@ -518,7 +617,7 @@ def _khoan_phai_tra(don, *, den_ngay: date):
                 # Số ĐỢT TRONG ĐƠN, cùng cách ghi với dòng "Hàng đã nhận" của sổ chi tiết.
                 "so_ct": f"{pr.code} đợt {d.seq_no}",
                 "ngay": d.delivery_date,
-                "han": han_tra_dot(d, pr.supplier, pr.debt_cutoff_date),
+                "han": han_tra_dot(d, pr.supplier),
                 "goc": int(m["amount"]),
                 "con_no": int(m["con_no"]),
             }
@@ -579,7 +678,7 @@ def _ra_khoan_con_no(khoan, *, doi_tuong_id: int | None, den_ngay: date) -> dict
             continue
         tre = (den_ngay - k["han"]).days if k["han"] is not None else 0
         ra.append({
-            "so_ct": k["so_ct"],
+            "so_ct": k["so_ct"] if "so_ct" in k else _so_hoa_don(k["hd"]),
             "ngay": k["ngay"],
             "han": k["han"],
             "con_no": k["con_no"],
@@ -593,28 +692,15 @@ def _ra_khoan_con_no(khoan, *, doi_tuong_id: int | None, den_ngay: date) -> dict
 
 def khoan_con_no_phai_thu(repo, *, doi_tuong_id: int | None, den_ngay: date) -> dict:
     """Các hoá đơn bán CÒN NỢ của một khách tại `den_ngay` — tab "Hoá đơn còn nợ"."""
-    hoa_don, phieu, khach_don, ma_khach, hoan_khach = _nap_phai_thu(repo, den_ngay=den_ngay)
-    chung_tu = _chung_tu_phai_thu(hoa_don, phieu, khach_don, ma_khach, hoan_khach)
-    khoan = _can_theo_so_du(
-        list(_khoan_phai_thu(hoa_don, phieu)), _con_no_theo_doi_tuong(chung_tu, phai_tra=False)
+    hoa_don, phieu, _khach_don, _ma_khach, hoan_khach = _nap_phai_thu(
+        repo, den_ngay=den_ngay, mat=False, dong=False
+    )
+    # Theo ĐƠN, không cân theo dư 131 (17/10/2026) — xem `phan_bo_hoan_khong_don`.
+    khoan = _khoan_phai_thu(
+        hoa_don, phieu, hoan_khach, den_ngay,
+        tien_thu=repo.tien_thu_hoa_don_va_coc(den_ngay=den_ngay),
     )
     return _ra_khoan_con_no(khoan, doi_tuong_id=doi_tuong_id, den_ngay=den_ngay)
-
-
-def con_no_tung_hoa_don(repo, *, den_ngay: date, hoa_don_da_nap: list | None = None) -> dict[int, int]:
-    """Còn nợ của TỪNG hoá đơn bán tại `den_ngay`, đã cân theo số dư 131 của khách (`_can_theo_so_du`).
-
-    Màn Công nợ phải thu (ảnh chụp hôm nay) dùng số này thay `remaining_amount` của `receivable_rows`
-    (12/10/2026): số kia bỏ qua tiền hoàn khách và tiền chưa cấn được vào hoá đơn nào, nên còn nợ
-    trên màn lệch sổ. Khoá = id hoá đơn; hoá đơn không có mặt (ngày sau mốc) thì người gọi giữ số cũ."""
-    hoa_don, phieu, khach_don, ma_khach, hoan_khach = _nap_phai_thu(
-        repo, den_ngay=den_ngay, hoa_don_da_nap=hoa_don_da_nap
-    )
-    chung_tu = _chung_tu_phai_thu(hoa_don, phieu, khach_don, ma_khach, hoan_khach)
-    khoan = _can_theo_so_du(
-        list(_khoan_phai_thu(hoa_don, phieu)), _con_no_theo_doi_tuong(chung_tu, phai_tra=False)
-    )
-    return {k["hoa_don_id"]: k["con_no"] for k in khoan}
 
 
 def khoan_con_no_phai_tra(
@@ -706,6 +792,10 @@ def cat_trang_so_chi_tiet(so: dict, *, page: int, size: int | None) -> dict:
     return {**so, "dong": moi_truoc[(page - 1) * size: page * size], "so_dong": len(dong)}
 
 
+# Thứ tự trong một ngày của sổ chi tiết: chứng từ phát sinh nợ trước, chứng từ trả/thu sau.
+_HANG_TRONG_NGAY = {"hoa_don": 0, "dot_giao": 0}
+
+
 def _so_chi_tiet(
     chung_tu: list[dict],
     *,
@@ -732,8 +822,11 @@ def _so_chi_tiet(
         # Cùng một ngày thì xếp theo GIỜ ghi nhận (`luc`), rồi tới số chứng từ cho ổn định — in
         # lại sổ phải ra đúng thứ tự cũ, không phụ thuộc thứ tự SQL trả về. So bằng chuỗi ISO để
         # không vấp chuyện datetime có/không mang múi giờ.
+        # Trong một ngày, chứng từ PHÁT SINH nợ (hoá đơn, đợt nhận hàng) đứng trước chứng từ trả/thu:
+        # nhận hàng nhập vào hệ sau phiếu chi cùng ngày thì số dư giữa kỳ ra âm (#73).
         key=lambda c: (
             c["ngay"],
+            _HANG_TRONG_NGAY.get(c["loai"], 1),
             c["luc"].isoformat() if isinstance(c.get("luc"), datetime) else "",
             c["so_ct"] or "",
         ),
@@ -812,7 +905,7 @@ def tong_hop_phai_thu(
     """
     gom = _Gom(tu_ngay, den_ngay, TK_PHAI_THU, KHONG_GAN_TEN_THU)
     hoa_don, phieu, khach_don, ma_khach, hoan_khach = _nap_phai_thu(
-        repo, den_ngay=den_ngay, hoa_don_da_nap=hoa_don_da_nap
+        repo, den_ngay=den_ngay, hoa_don_da_nap=hoa_don_da_nap, mat=False, dong=False
     )
 
     def _muc(kh_id: int | None, ten_lui: str | None) -> dict:
@@ -821,10 +914,12 @@ def tong_hop_phai_thu(
 
     # --- PS Nợ (hoá đơn bán) + PS Có (phiếu thu) ---
     # Đi qua ĐÚNG luồng chứng từ mà sổ chi tiết dùng, không tự lặp lại luật ngày/dấu ở đây.
-    # `ban_ky`: phần PS Nợ là HOÁ ĐƠN — cột "Bán trong kỳ" của màn Công nợ đọc số này; PS Nợ còn
-    # gồm phiếu hoàn tiền khách, không phải bán.
+    # `ban_ky`: phần PS Nợ là HOÁ ĐƠN — cột "Bán trong kỳ" của màn Công nợ đọc số này; PS Nợ còn gồm
+    # phiếu hoàn tiền khách, không phải bán.
     ban_ky: dict[int | None, int] = {}
-    chung_tu = _chung_tu_phai_thu(hoa_don, phieu, khach_don, ma_khach, hoan_khach)
+    chung_tu = _chung_tu_phai_thu(
+        hoa_don, phieu, khach_don, ma_khach, hoan_khach, den_ngay, mat=False
+    )
     for ct in chung_tu:
         gom.cong(
             gom.muc(ct["doi_tuong_id"], ct["ten"], ct["ma"]), ct["ngay"], ct["net"],
@@ -842,11 +937,13 @@ def tong_hop_phai_thu(
     #
     # Cách cấn trừ y hệt `receivable_rows`: thu ĐÍCH DANH hoá đơn trừ trước, cọc của đơn cấn FIFO
     # theo (ngày hoá đơn, id). Chép luật ở đây là có ý — bản gốc không nhận mốc ngày.
-    # Tiền chưa cấn được vào hoá đơn nào và phiếu hoàn tiền khách được cân theo số dư của sổ
-    # (`_can_theo_so_du`), để sáu mốc hạn của một khách cộng lại đúng bằng còn nợ cuối kỳ.
+    # Từ 17/10/2026 tuổi nợ đi THEO ĐƠN (không cân theo dư 131): tiền khách đang để ở đơn khác không
+    # trừ vào hoá đơn của đơn này, nên sáu mốc hạn của một khách có thể cộng lớn hơn dư Nợ cuối kỳ
+    # đúng bằng phần tiền đó. Phiếu trả lại không gắn đơn vẫn cộng nợ lại (`phan_bo_hoan_khong_don`).
     khoan = (
-        _can_theo_so_du(
-            list(_khoan_phai_thu(hoa_don, phieu)), _con_no_theo_doi_tuong(chung_tu, phai_tra=False)
+        _khoan_phai_thu(
+            hoa_don, phieu, hoan_khach, den_ngay,
+            tien_thu=repo.tien_thu_hoa_don_va_coc(den_ngay=den_ngay),
         )
         if tinh_tuoi else ()
     )
@@ -955,10 +1052,17 @@ def tong_hop_phai_tra(
 def so_chi_tiet_phai_thu(
     repo, *, doi_tuong_id: int | None, tu_ngay: date, den_ngay: date
 ) -> dict:
-    """Sổ chi tiết TK 131 của một khách hàng. `doi_tuong_id=None` = dòng không gắn khách (dữ liệu cũ)."""
-    hoa_don, phieu, khach_don, ma_khach, hoan_khach = _nap_phai_thu(repo, den_ngay=den_ngay)
+    """Sổ chi tiết TK 131 của một khách hàng. `doi_tuong_id=None` = dòng không gắn khách (dữ liệu cũ).
+
+    Phiếu thu nạp phần tiền cho cả sổ, rồi chỉ nạp bù MẶT PHIẾU cho phiếu của đúng khách này
+    (26/10/2026) — `_so_chi_tiet` vốn chỉ giữ chứng từ của `doi_tuong_id`."""
+    hoa_don, phieu, khach_don, ma_khach, hoan_khach = _nap_phai_thu(
+        repo, den_ngay=den_ngay, mat=False, dong=False
+    )
+    phieu = [p for p in phieu if _khach_cua_phieu_thu(p, khach_don) == doi_tuong_id]
+    repo.nap_mat_phieu_thu(phieu)
     return _so_chi_tiet(
-        _chung_tu_phai_thu(hoa_don, phieu, khach_don, ma_khach, hoan_khach),
+        _chung_tu_phai_thu(hoa_don, phieu, khach_don, ma_khach, hoan_khach, den_ngay),
         doi_tuong_id=doi_tuong_id,
         tu_ngay=tu_ngay,
         den_ngay=den_ngay,
@@ -1039,9 +1143,9 @@ def _so_chi_tiet_moi_doi_tuong(
 
 def so_chi_tiet_tat_ca_phai_thu(repo, *, tu_ngay: date, den_ngay: date, loc=TAT_CA) -> dict:
     """Sổ chi tiết TK 131 của MỌI khách có số trong kỳ — hoặc đúng một khách (`loc`)."""
-    hoa_don, phieu, khach_don, ma_khach, hoan_khach = _nap_phai_thu(repo, den_ngay=den_ngay)
+    hoa_don, phieu, khach_don, ma_khach, hoan_khach = _nap_phai_thu(repo, den_ngay=den_ngay, dong=False)
     return _so_chi_tiet_moi_doi_tuong(
-        _chung_tu_phai_thu(hoa_don, phieu, khach_don, ma_khach, hoan_khach),
+        _chung_tu_phai_thu(hoa_don, phieu, khach_don, ma_khach, hoan_khach, den_ngay),
         tu_ngay=tu_ngay, den_ngay=den_ngay, tk=TK_PHAI_THU,
         tieu_de="SỔ CHI TIẾT CÔNG NỢ PHẢI THU", ten_khong_gan=KHONG_GAN_TEN_THU, loc=loc,
     )

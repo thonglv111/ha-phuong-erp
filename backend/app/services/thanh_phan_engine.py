@@ -27,6 +27,7 @@ import ast
 import operator
 import re
 from collections.abc import Iterable
+from functools import lru_cache
 from math import ceil, floor
 
 from .routing_engine import basis_qty, compute_step_cost
@@ -34,7 +35,7 @@ from .routing_engine import basis_qty, compute_step_cost
 # xưởng khai mã riêng cho một chặng (`to_in` gắn cờ *tờ in*) vẫn khớp. Xem `services/dong_giay.py`.
 from ..models.don_vi_do import TRAM_CAI, TRAM_CON, TRAM_TAY, TRAM_TO, TRAM_TO_NGUYEN
 from .bien_cong_thuc import MA_TANG_BUOC_TIEN, ma_hop_le, ngu_canh_phieu
-from .bu_hao_engine import chuoi_nguoc_dv
+from .bu_hao_engine import chuoi_nguoc_dv, kiem_chuoi_don_vi
 from .dong_giay import dich_chuoi
 
 
@@ -160,6 +161,32 @@ def so_mau_dan_xuat(muc_a, muc_b) -> tuple[int, int, int]:
     )
 
 
+def dem_mau_cong_thuc(muc_a, muc_b, quy_cach_in: str) -> tuple[int, int, int]:
+    """Ba biến màu của công thức — `(so_mau, so_mau_pha, so_mau_phu)`. NGUỒN DUY NHẤT cho phiếu,
+    lệnh và bài ghép (16/10/2026).
+
+    - `so_mau` "Số màu in" = SỐ KẼM MỘT TAY, đổi theo quy cách in (`so_kem_moi_tay`): mặt A CMYK +
+      Pantone, mặt B y hệt ⇒ AB 10 · tự trở/trở nhíp 5 · 1 mặt 5. Tiền in tính theo bản lên máy.
+    - `so_mau_pha` "Số màu pha" = số KẼM màu pha, cùng luật: AB đếm riêng từng mặt (Pantone ở hai
+      mặt là hai bản), tự trở/trở nhíp hợp hai mặt. Nhờ vậy `so_mau - so_mau_pha` = kẽm màu thường.
+    - `so_mau_phu` "Số màu phủ giấy" = màu process mặt A + mặt B + màu pha phân biệt — ĐÚNG nghĩa
+      cũ của `so_mau` (trước 16/10/2026). Tự trở vẫn phủ mực cả hai mặt giấy, nên mực, giờ máy
+      (`so_mau / so_mat <= 4`), bình bài phải đếm theo số này; mg 0414 đã chuyển các công thức đó.
+    """
+    a, b = tap_muc(muc_a), tap_muc(muc_b)
+    sa, sb, sp = so_mau_dan_xuat(a, b)
+    proc = set(MUC_PROCESS)
+    pa = [m for m in a if m not in proc]
+    pb = [m for m in b if m not in proc]
+    if quy_cach_in == "mot_mat":
+        kem_pha = len(pa)
+    elif quy_cach_in in ("tu_tro", "tro_nhip"):
+        kem_pha = len(set(pa) | set(pb))
+    else:
+        kem_pha = len(pa) + len(pb)
+    return so_kem_moi_tay(a, b, quy_cach_in), kem_pha, sa + sb + sp
+
+
 def _f(v, d: float = 0.0) -> float:
     if v is None:
         return d
@@ -279,12 +306,95 @@ def _chuan_hoa(expr_str: str) -> str:
     return _CHUYEN_TU_IF.sub('if_(', expr_str).strip()
 
 
+def _loi(msg: str):
+    def ham(variables):
+        raise ValueError(msg)
+    return ham
+
+
+def _bien_dich(node):
+    """Cây → hàm `(variables) → số`, ra ĐÚNG số và ĐÚNG câu lỗi như `_eval_node` — lỗi nổ lúc CHẠY,
+    cùng thứ tự duyệt (vế trái trước, đối số trước toán tử). Kỳ lương chạy một công thức cho hàng
+    nghìn lần ghi: duyệt cây bằng chuỗi `isinstance` mỗi lần là phần đắt của `safe_eval`."""
+    if isinstance(node, ast.Num):
+        n = node.n
+        return lambda variables: float(n)
+    if isinstance(node, ast.Constant):
+        val = node.value
+        if isinstance(val, (int, float)):
+            return lambda variables: float(val)
+        return _loi(f"Hằng số không hợp lệ: {val}")
+    if isinstance(node, ast.Name):
+        name = node.id
+
+        def bien(variables):
+            if name in variables:
+                return float(variables[name] or 0.0)
+            raise ValueError(f"Biến không xác định: {name}")
+        return bien
+    if isinstance(node, ast.BinOp):
+        trai, phai, op_type = _bien_dich(node.left), _bien_dich(node.right), type(node.op)
+
+        def hai_ngoi(variables):
+            left = trai(variables)
+            right = phai(variables)
+            if op_type in OPERATORS:
+                return OPERATORS[op_type](left, right)
+            raise ValueError(f"Toán tử không được hỗ trợ: {op_type}")
+        return hai_ngoi
+    if isinstance(node, ast.UnaryOp):
+        con, op_type = _bien_dich(node.operand), type(node.op)
+
+        def mot_ngoi(variables):
+            operand = con(variables)
+            if op_type in OPERATORS:
+                return OPERATORS[op_type](operand)
+            raise ValueError(f"Toán tử một ngôi không được hỗ trợ: {op_type}")
+        return mot_ngoi
+    if isinstance(node, ast.Call):
+        if not isinstance(node.func, ast.Name):
+            return _loi("Gọi hàm không hợp lệ")
+        func_name = node.func.id
+        if func_name == 'if_':  # xem `_eval_node`
+            func_name = 'if'
+        if func_name not in FUNCTIONS:
+            return _loi(f"Hàm không được hỗ trợ: {func_name}")
+        doi = [_bien_dich(arg) for arg in node.args]
+
+        def goi(variables):
+            args = [d(variables) for d in doi]
+            if func_name == 'if':
+                return FUNCTIONS['if'](*args)
+            return float(FUNCTIONS[func_name](*args))
+        return goi
+    if isinstance(node, ast.Compare):
+        if len(node.ops) != 1:
+            return _loi("Chỉ so sánh 1 điều kiện (vd a > b), không so chuỗi kiểu a > b > c")
+        op_type = type(node.ops[0])
+        if op_type not in COMPARATORS:
+            return _loi(f"Toán tử so sánh không được hỗ trợ: {op_type}")
+        trai, phai = _bien_dich(node.left), _bien_dich(node.comparators[0])
+
+        def so_sanh(variables):
+            left = trai(variables)
+            right = phai(variables)
+            return COMPARATORS[op_type](left, right)
+        return so_sanh
+    return _loi(f"Cú pháp không được hỗ trợ: {type(node)}")
+
+
+@lru_cache(maxsize=2048)
+def _ham_cong_thuc(expr_str: str):
+    """Hàm tính của một công thức (`_bien_dich` cây của nó) — kỳ lương chạy cùng một công thức hàng
+    nghìn lần ghi. Câu lỗi cú pháp không vào cache (ngoại lệ không được nhớ)."""
+    return _bien_dich(ast.parse(_chuan_hoa(expr_str), mode='eval').body)
+
+
 def safe_eval(expr_str: str, variables: dict) -> float:
     if not expr_str or not expr_str.strip():
         return 0.0
     try:
-        node = ast.parse(_chuan_hoa(expr_str), mode='eval').body
-        result = _eval_node(node, variables)
+        result = _ham_cong_thuc(expr_str)(variables)
         if isinstance(result, bool):
             raise ValueError("Kết quả là điều kiện đúng/sai — cần bọc trong if(dieu_kien, dung, sai)")
         return float(result)
@@ -372,7 +482,7 @@ def luong_tu_cong_thuc(formula_str: str, eval_ctx: dict) -> float | None:
     Công thức tiền của vật tư luôn có dạng *lượng × đơn giá* (tiền bắt buộc tỉ lệ thuận với giá),
     nên thay đơn giá bằng 1 thì kết quả chính là lượng, theo đúng đơn vị của đơn giá::
 
-        mực CMYK  `so_mau * dai_in * rong_in * don_gia_vat_tu * to_dau_vao * 0.0003` → **kg**
+        mực CMYK  `so_mau_phu * dai_in * rong_in * don_gia_vat_tu * to_dau_vao * 0.0003` → **kg**
         màng bóng `dai_in * rong_in * don_gia_vat_tu * to_sau_in`                → **m²**
 
     (Chú thích cũ ở đây nói hai công thức trên "sai thang 10⁶ vì `dai_in`/`rong_in` là milimét" —
@@ -432,7 +542,7 @@ def _rut_gon_the_so(formula_str: str, variables: dict) -> tuple[str, dict[str, s
                         args.append(a)
                         continue
                     ma = f"giu_cho_{len(giu_cho)}"
-                    giu_cho[ma] = _vi(_r(_eval_node(a, variables)))
+                    giu_cho[ma] = _vi_dau_vao(_eval_node(a, variables))
                     args.append(ast.Name(id=ma, ctx=ast.Load()))
                 node.args = args
                 return node
@@ -450,6 +560,14 @@ def format_substituted_formula(formula_str: str, variables: dict) -> str:
     if not formula_str or not formula_str.strip():
         return ""
     formula_str, giu_cho = _rut_gon_the_so(formula_str, variables)
+    # Hằng số người khai gõ thẳng vào câu (150000, 1300…) cũng định dạng vi-VN như số đã thế, nếu
+    # không thì cùng một dòng có "79.520,61" cạnh "150000" (15/10/2026). Đổi sang tên giữ chỗ để
+    # các bước chèn khoảng trắng phía dưới không đụng vào dấu "."/"," của số.
+    def _giu_hang(m):
+        ma = f"hang_so_{len(giu_cho)}"
+        giu_cho[ma] = _vi_dau_vao(float(m.group(0)))
+        return ma
+    formula_str = re.sub(r'(?<![\w.])\d+(?:\.\d+)?(?![\w.])', _giu_hang, formula_str)
     word_regex = re.compile(r'\b([a-zA-Z_][a-zA-Z0-9_]*)\b')
     def replacer(match):
         word = match.group(1)
@@ -457,12 +575,12 @@ def format_substituted_formula(formula_str: str, variables: dict) -> str:
             return word
         if word in variables:
             val = variables[word]
-            return f"{word}({_vi(val)})"
+            return f"{word}({_vi_dau_vao(val)})"
         return word
     substituted = word_regex.sub(replacer, formula_str)
     substituted = substituted.replace('*', ' × ').replace('/', ' ÷ ').replace('-', ' − ').replace('+', ' + ')
     substituted = re.sub(r'\s+', ' ', substituted).strip()
-    # Thay vế đã tính sẵn của max/min SAU CÙNG — số có thể mang dấu "−"/"." mà các bước trên
+    # Thay vế đã tính sẵn của max/min và hằng số SAU CÙNG — số có thể mang dấu "−"/"." mà các bước trên
     # lại đi chèn khoảng trắng quanh dấu phép tính.
     for ma, so in giu_cho.items():
         substituted = re.sub(rf"\b{ma}\b", so, substituted)
@@ -710,6 +828,16 @@ def _vi(n) -> str:
     return f"{n:,.2f}".replace(",", "\x00").replace(".", ",").replace("\x00", ".")
 
 
+def _vi_dau_vao(n) -> str:
+    """Số ĐẦU VÀO trong dòng thế số — giữ đủ số lẻ (tối đa 6), bỏ số 0 thừa. KHÔNG ép 2 số lẻ như
+    `_vi`: rộng 395 mm = 0,395 m mà in "0,40" thì người kiểm nhân tay ra kết quả khác (15/10/2026)."""
+    n = _f(n)
+    if n == int(n):
+        return f"{int(n):,}".replace(",", ".")
+    s = f"{n:,.6f}".rstrip("0").rstrip(".")
+    return s.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+
+
 def _ct(dan: str, tien: float, sl: int) -> str:
     """Công thức đã-THAY-SỐ cho phiếu in: '<dẫn giải> ÷ <SL> = <đ/sp>'. sl≤0 → chỉ tổng.
 
@@ -741,8 +869,50 @@ def _step_cost_safe(cd: dict, ctx: dict, warnings: list[str], ten: str) -> tuple
         return 0.0, "lỗi cấu hình — 0đ"
     rate = res.get("rate_used")
     bq = res.get("basis_qty")
-    ghi = f"{_vi(bq)} × {_vi(rate)}đ" if (rate is not None and bq is not None) else ""
+    ghi = f"{_vi_dau_vao(bq)} × {_vi_dau_vao(rate)}đ" if (rate is not None and bq is not None) else ""
     return _f(res.get("total")), ghi
+
+
+def _dong_song(song: dict, *, chain: list[dict], buoc: dict, to_sau_in: float, ten_tp: str, sl: int,
+               dai_in_m: float, rong_in_m: float, ctx_vars: dict, warnings: list[str]) -> dict:
+    """Dòng tiền SÓNG của sản phẩm (spec 2026-10-24-chuan-bi-giay §4). `buoc` = phân rã dòng giấy theo
+    chỉ số bước gốc; bước bồi ngoài dòng giấy (thiếu đơn vị) thì lấy tờ sau in."""
+    from ..models.cong_doan import CD_BOI
+
+    ten = song.get("ten") or "Sóng"
+    i_boi = next((i for i, r in enumerate(chain) if (r.get("cong_doan") or {}).get("ma") in CD_BOI), None)
+    if i_boi is None:
+        warnings.append(f"Thành phần '{ten_tp}': có sóng nhưng chuỗi chưa có bước bồi — chưa tính tiền sóng.")
+        so_to = 0
+    else:
+        b = buoc.get(i_boi)
+        so_to = ceil(b["vao"]) if b else ceil(to_sau_in)
+    don_gia = _f(song.get("don_gia"))
+    don_vi = song.get("don_vi_gia") or "to"
+    he_so = song.get("he_so")
+    formula = (song.get("cong_thuc_gia") or "").strip() or (
+        "dinh_luong * dai_nguyen * rong_nguyen * don_gia_giay * to_nguyen" if don_vi in ("kg", "tan")
+        else "don_gia_giay * to_nguyen")
+    ctx = {**ctx_vars, "dinh_luong": _f(song.get("gsm")) / 1000.0, "dai_nguyen": dai_in_m,
+           "rong_nguyen": rong_in_m, "to_nguyen": so_to,
+           "don_gia_giay": don_gia * float(he_so) if he_so is not None else _don_gia_co_so(don_gia, don_vi)}
+    try:
+        tien = safe_eval(formula, ctx)
+        dan = _ct(format_substituted_formula(formula, ctx), tien, sl)
+    except Exception as e:  # noqa: BLE001 — công thức người khai, lỗi gì cũng chỉ báo
+        warnings.append(f"Thành phần '{ten_tp}': lỗi công thức sóng '{ten}' ({e}) — tính 0đ.")
+        tien, dan = 0.0, "lỗi công thức — 0đ"
+    return {
+        "loai": "song",
+        "cong_thuc_goc": formula,
+        "ten": _pre(ten_tp, ten),
+        "so_to": so_to,
+        "don_gia": _r(don_gia),
+        "thanh_tien": _r(tien),
+        "gia_don_sp": _r(tien / sl) if sl > 0 else 0.0,
+        "cong_thuc": dan,
+        "vat_tu_id": song.get("vat_tu_id"),
+    }
 
 
 def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: dict) -> dict:
@@ -818,8 +988,9 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
     if con < 1:
         con = max(_i(tp.get("so_con"), 1), 1)   # fallback: nhập tay
 
-    # --- Số mảnh xả (② lên ①): cắt tờ giấy CHẠY MÁY (kho_may) từ giấy nguyên, KHÔNG dùng vùng in ---
-    xa = _fit(kho_ng_d, kho_ng_r, kho_may_d, kho_may_r) if (kho_ng_d > 0 and kho_ng_r > 0) else 1
+    # --- Số mảnh xả (② lên ①): cắt TỜ IN (kho_in) từ giấy nguyên (16/10/2026) — khớp lệnh sản xuất,
+    # nơi thợ xả đúng khổ tờ in. Khổ máy chỉ còn dùng để cảnh báo tờ in vượt máy.
+    xa = _fit(kho_ng_d, kho_ng_r, kho_in_d, kho_in_r) if (kho_ng_d > 0 and kho_ng_r > 0) else 1
     xa = max(xa, 1)
 
     # --- Số tờ CẦN in (net) — tính TRƯỚC để tra bù hao THEO SỐ TỜ (không phải số lượng) ---
@@ -907,8 +1078,14 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
     tram_cuoi = buoc_in[-1]["tram_ra"] if buoc_in else None
     to_can = dich_chuoi(sl, tram_ra_cuoi=tram_cuoi, cai_moi_to=cai_moi_to, he_so=he_so_dv)
     buoc_giay, canh_bao_dv = chuoi_nguoc_dv(buoc_in, to_can=to_can, he_so=he_so_dv)
+    # Chuỗi ĐỨT đơn vị là LỖI chặn ra giá (lỗi #8, 18/10/2026), không phải cảnh báo: số tính trên
+    # chuỗi đứt chia số con hai lần, bù hao âm, giá vốn thấp hơn thật. Engine vẫn chạy hết để màn
+    # xem trước có số mà soi, nhưng `loi_chuoi` báo đích danh bước và máy chủ từ chối LƯU phiếu.
+    _dut = kiem_chuoi_don_vi(buoc_in)
+    loi_chuoi = [f"Thành phần '{name}': {_c}" for _c in _dut]
     for _c in canh_bao_dv:
-        warnings.append(f"Thành phần '{name}': {_c}")
+        if _c not in _dut:
+            warnings.append(f"Thành phần '{name}': {_c}")
 
     # --- Số tờ: đọc RA KHỎI CHUỖI tại đúng ranh giới đơn vị, không tính riêng bên ngoài ---
 
@@ -981,7 +1158,8 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
         muc_a, muc_b = tap_muc_tu_so(
             tp.get("so_mau_a"), tp.get("so_mau_b"), tp.get("so_mau_pha"))
     so_mau_a, so_mau_b, so_mau_pha = so_mau_dan_xuat(muc_a, muc_b)
-    so_mau = so_mau_a + so_mau_b + so_mau_pha
+    # Ba BIẾN công thức (khác ba cột trên): Số màu in = số kẽm một tay, đổi theo quy cách in.
+    bien_mau, bien_mau_pha, bien_mau_phu = dem_mau_cong_thuc(muc_a, muc_b, qc)
     co_in = bool(tp.get("co_in", True))
 
     # --- Biến đổi đơn vị cho biến công thức (mm -> m) ---
@@ -1009,7 +1187,8 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
         so_luong=sl, so_con=con,
         so_trang=so_trang, trang_moi_tay=trang_moi_tay,
         to_dau_vao=to_dau_vao, to_sau_in=to_sau_in, to_nguyen=to_nguyen,
-        so_mau=so_mau, so_mau_pha=so_mau_pha, so_mat=passes, so_kem=so_kem,
+        so_mau=bien_mau, so_mau_pha=bien_mau_pha, so_mau_phu=bien_mau_phu,
+        so_mat=passes, so_kem=so_kem,
         dinh_luong=dinh_luong,
     )
 
@@ -1018,10 +1197,13 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
     rows: dict[str, list[dict]] = {k: [] for k in _NHOM}
 
     # --- Giấy (Nguyên vật liệu) ---
+    # 24/10/2026 (spec 2026-10-24-chuan-bi-giay §4): giấy chọn MỘT lần ở SẢN PHẨM — một dòng tiền theo
+    # tờ nguyên của cả chuỗi. Bước không mang giấy nữa (khâu chuẩn bị giấy do lệnh tự dựng).
     # GỠ 2026-08-09 (Đợt 4 · K): nhánh "khách cấp giấy → 0đ". Cột `nguon_giay` còn trong DB nhưng
     # engine KHÔNG đọc nữa — mọi thành phần đều tính tiền giấy theo công thức.
-    # ⚠️ Phiếu CŨ có `nguon_giay='khach'` mở ra tính lại sẽ NHẢY GIÁ TĂNG (trước không tính tiền
-    # giấy, nay có). Báo giá đã chốt không ảnh hưởng — chúng đã chụp giá tại thời điểm gửi.
+    giay_cap_sp = _f(tp.get("don_gia_giay")) > 0 or bool((tp.get("cong_thuc_gia") or "").strip())
+    if not giay_cap_sp:
+        warnings.append(f"Thành phần '{name}': chưa chọn giấy — chưa tính tiền giấy.")
     don_gia_giay = _f(tp.get("don_gia_giay"))
     don_vi = tp.get("don_gia_don_vi", "to")
     giay_ten = tp.get("giay_ten") or tp.get("kho_nguyen") or "Giấy"
@@ -1034,7 +1216,12 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
             formula = "don_gia_giay * to_nguyen"
 
     eval_ctx = dict(ctx_vars)
-    eval_ctx["don_gia_giay"] = _don_gia_co_so(don_gia_giay, don_vi)
+    # Hệ số quy về giá MỘT tờ (hoặc một kg với giấy bán theo cân) do tầng service tra bằng cặp
+    # đơn vị đã khai (`he_so_gia_giay`) — khai đ/ram thì 1/500. Vắng (gọi thẳng engine) thì lùi về
+    # luật cứng cũ chỉ biết tấn → kg.
+    he_so = tp.get("don_gia_giay_he_so")
+    eval_ctx["don_gia_giay"] = (don_gia_giay * float(he_so) if he_so is not None
+                                else _don_gia_co_so(don_gia_giay, don_vi))
 
     try:
         gia_giay = safe_eval(formula, eval_ctx)
@@ -1042,7 +1229,7 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
         warnings.append(f"Thành phần '{name}': lỗi công thức giấy ({e}) — tính 0đ.")
         gia_giay = 0.0
 
-    rows["nvl"].append({
+    rows["nvl"].extend([] if not giay_cap_sp else [{
         # Nhóm `nvl` trộn GIẤY với vật tư (mực/màng/keo) trong cùng một danh sách. Panel số tờ của
         # sản phẩm cần tách riêng dòng giấy nên phải có cờ — dò bằng "dòng đầu tiên" là đúng hôm
         # nay và sai ngay hôm engine đổi thứ tự.
@@ -1057,7 +1244,16 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
         # dòng DUY NHẤT không quy ra đơn giá/sản phẩm — người lập phiếu phải bấm máy tính tay để
         # so với mấy dòng công đoạn ngay bên dưới (kêu 25/08/2026).
         "cong_thuc": _ct(format_substituted_formula(formula, eval_ctx), gia_giay, sl),
-    })
+    }])
+
+    # --- Sóng (24/10/2026): dòng cấp sản phẩm. Số tờ = SL VÀO của bước bồi hệ thống ĐẦU TIÊN (tấm sóng
+    # bồi vào từng tờ in), khổ sóng = khổ in. Công thức giá của mã sóng chạy với `to_nguyen` = số tờ
+    # sóng và khổ in ở chỗ khổ nguyên; trống thì theo đơn vị giá: tờ ⇒ đơn giá × tờ, kg ⇒ kg × đơn giá.
+    song = tp.get("song")
+    if song:
+        rows["nvl"].append(_dong_song(song, chain=chain, buoc=buoc, to_sau_in=to_sau_in, ten_tp=name,
+                                      sl=sl, dai_in_m=dai_in_m, rong_in_m=rong_in_m,
+                                      ctx_vars=ctx_vars, warnings=warnings))
 
     # --- Vật tư THEO BƯỚC (01/10/2026): mỗi bước mang danh sách vật tư riêng + số chip nhập ở phiếu.
     # Vật tư → Nguyên vật liệu: thế biến vào CÔNG THỨC của vật tư
@@ -1136,6 +1332,7 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
                     tien_vt, dan_vt = 0.0, "lỗi công thức — 0đ"
             rows["nvl"].append({
                 "loai": "vat_tu",
+                "hang_loai": "vat_tu",
                 "cong_thuc_goc": (vt_formula or "").strip(),
                 "ten": _pre(name, vt_ten),
                 "so_to": to_dau_vao,
@@ -1367,6 +1564,7 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
             "so_mau_a": so_mau_a, "so_mau_b": so_mau_b, "so_mau_pha": so_mau_pha,
             "to_dau_vao": to_dau_vao, "to_sau_in": to_sau_in,
             "bu_hao_auto": _r(finishing_spoilage_sum),   # Σ bù hao công đoạn (chuỗi ngược)
+            "loi_chuoi": loi_chuoi,                      # chuỗi đứt đơn vị — LỖI chặn lưu phiếu
             "bu_hao_chi_tiet": bu_hao_chi_tiet,          # phân rã: bước nào ăn bao nhiêu tờ
             "so_trang": so_trang, "trang_moi_tay": trang_moi_tay,   # người dùng khai
             "so_to_per_sp": so_to_per_sp,                # số bài in — DẪN XUẤT: so_trang / trang_moi_tay
@@ -1485,4 +1683,6 @@ def compute_phieu(*, so_luong: int, thanh_phans: list[dict], warnings: list[str]
         "groups": groups,
         "grand_total": _r(grand_total),
         "warnings": warns,
+        # LỖI chặn LƯU phiếu (khác `warnings`): số đã tính là số sai, không được thành giá vốn.
+        "loi": [s for c in components for s in (c.get("loi_chuoi") or [])],
     }

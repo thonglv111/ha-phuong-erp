@@ -25,6 +25,7 @@ import math
 
 from sqlalchemy.orm import Session
 
+from ...models.san_xuat import CV_PHAT_HANH
 from ...models.san_xuat_san_luong import BG_DE_XUAT, BG_XAC_NHAN
 from ...repositories.don_vi_do_repo import DonViDoRepository, nhan_don_vi
 from ...repositories.san_xuat_kcs_repo import SanXuatKcsRepository
@@ -73,6 +74,63 @@ def _khoa(c) -> tuple:
     if c.step_key:
         return ("buoc", c.step_key)
     return ("cv", c.id)
+
+
+class NapTruoc:
+    """Repo sản lượng đã NẠP SẴN nguồn "công đoạn trước" cho cả một tập việc (26/10/2026).
+
+    Đưa vào `nhom_truoc` / `tran_nhan` thay cho repo thường khi tính cho CẢ TRANG (bàn tổ): mỗi
+    hàm đọc trả từ dict nạp một lượt thay vì hỏi DB từng việc. Việc ngoài tập, hay hàm không nạp
+    sẵn, rơi về repo thật — kết quả luôn y như bản từng việc."""
+
+    def __init__(self, repo: SanXuatSanLuongRepository, cvs):
+        self._repo = repo
+        cvs = list(cvs)
+        self._ids = {cv.id for cv in cvs}
+        self._truoc = repo.cong_viec_chang_truoc_nhieu(cvs)
+        self._canh = repo.canh_phu_thuoc_toi_nhieu(self._ids)
+        them = {c.nguon_cong_viec_id for ds in self._canh.values() for c in ds}
+        self._cv = repo.cong_viec_nhieu(them)
+        self._bg: dict[int, list] | None = None
+        self._tot: dict[int, float] | None = None
+        self._tot_ids: set[int] = set()
+
+    def __getattr__(self, ten):
+        return getattr(self._repo, ten)
+
+    def cong_viec_chang_truoc(self, cv):
+        if cv.id in self._ids:
+            return list(self._truoc.get(cv.id, []))
+        return self._repo.cong_viec_chang_truoc(cv)
+
+    def canh_phu_thuoc_toi(self, dich_cong_viec_id: int):
+        if dich_cong_viec_id in self._ids:
+            return list(self._canh.get(dich_cong_viec_id, []))
+        return self._repo.canh_phu_thuoc_toi(dich_cong_viec_id)
+
+    def cong_viec_nhieu(self, ids):
+        ids = {i for i in ids if i}
+        if ids <= set(self._cv):
+            return {i: self._cv[i] for i in self._cv if i in ids}
+        return self._repo.cong_viec_nhieu(ids)
+
+    def ban_giao_toi_dich(self, cong_viec_id: int):
+        if cong_viec_id not in self._ids:
+            return self._repo.ban_giao_toi_dich(cong_viec_id)
+        if self._bg is None:
+            self._bg = self._repo.ban_giao_toi_nhieu_dich(self._ids)
+        return list(self._bg.get(cong_viec_id, []))
+
+    def tong_tot_nhieu(self, cong_viec_ids):
+        ids = {i for i in cong_viec_ids if i}
+        if self._tot is None:
+            # Nạp một lượt tổng TỐT của MỌI việc có thể là nguồn trước của tập.
+            self._tot_ids = ({c.id for ds in self._truoc.values() for c in ds} | set(self._cv)
+                             | self._ids)
+            self._tot = self._repo.tong_tot_nhieu(self._tot_ids)
+        if not ids <= self._tot_ids:
+            return self._repo.tong_tot_nhieu(ids)
+        return {i: v for i, v in self._tot.items() if i in ids}
 
 
 def nhom_truoc(repo: SanXuatSanLuongRepository, cv) -> list[list]:
@@ -162,7 +220,8 @@ def tran_nhan(
         return None
     da_nhan, g, cung_to = min(muc, key=lambda t: t[0])
     return {
-        "toi_da": round(da_nhan * he_so, 3),
+        # Làm tròn XUỐNG như `quy_ra`: 4.150 tay ÷ 4 tay/cuốn không thành 1.037,5 cuốn.
+        "toi_da": float(math.floor(da_nhan * he_so + 1e-6)),
         "da_nhan": da_nhan,
         "he_so": he_so,
         "don_vi_nhan": dv_vao,
@@ -185,6 +244,17 @@ def tran_ghi(
     loi = SanXuatKcsRepository(db).tong_loi(cv.id)
     return {**t, "toi_da_nhan": t["toi_da"], "loi_kcs": loi,
             "toi_da": round(max(0.0, t["toi_da"] - loi), 3)}
+
+
+def bang_dv_viec(db: Session, cv) -> dict[str, str]:
+    """Bảng mã → tên đơn vị cho câu báo của `cv`: chặng thành phẩm ("cai") gọi bằng ĐVT của lệnh
+    ("cuốn") như KCS và kho — không thì cùng một hàng tổ đọc "cái", kho đọc "cuốn"."""
+    bang = DonViDoRepository(db).ten_theo_ma()
+    if cv.lsx_id and not cv.bai_ghep_id:
+        dvt = SanXuatRepository(db).lsx_dvt({cv.lsx_id}).get(cv.lsx_id)
+        if dvt:
+            bang = {**bang, "cai": dvt}
+    return bang
 
 
 def _cau_tran(dv_ten: dict[str, str], cv, t: dict) -> str:
@@ -214,7 +284,7 @@ def kiem_tran_ghi(db: Session, repo: SanXuatSanLuongRepository, cv, them: float,
     da_ghi = repo.tong_tot(cv.id) - bo_qua
     if da_ghi + them <= t["toi_da"] + _EPS:
         return
-    dv_ten = DonViDoRepository(db).ten_theo_ma()
+    dv_ten = bang_dv_viec(db, cv)
     dv_ra = nhan_don_vi(dv_ten, cv.don_vi_ra) if cv.don_vi_ra else ""
     con = max(0.0, t["toi_da"] - da_ghi)
     if con > _EPS:
@@ -263,12 +333,36 @@ def kiem_giam_buoc_sau(db: Session, repo: SanXuatSanLuongRepository, cv,
         cu = truoc.get(d.id)
         if t["toi_da"] + _EPS >= da_ghi or (cu is not None and t["toi_da"] >= cu - _EPS):
             continue
-        dv_ten = DonViDoRepository(db).ten_theo_ma()
+        dv_ten = bang_dv_viec(db, d)
         dv_ra = nhan_don_vi(dv_ten, d.don_vi_ra) if d.don_vi_ra else ""
         raise ValueError(
             f"Không giảm được: {d.ten_cong_doan} đã ghi {_so(da_ghi)} {dv_ra}, "
             f"giảm thế thì số nhận chỉ đủ cho {_so(t['toi_da'])} {dv_ra}."
         )
+
+
+def _to_tien(repo: SanXuatSanLuongRepository, cv, da: set) -> set:
+    """Khoá (`_khoa`) của MỌI bước đứng trước `cv` theo routing, đi ngược hết chuỗi."""
+    for g in nhom_truoc(repo, cv):
+        k = _khoa(g[0])
+        if k in da:
+            continue
+        da.add(k)
+        _to_tien(repo, g[0], da)
+    return da
+
+
+def _nhom_truoc_truc_tiep(repo: SanXuatSanLuongRepository, cv) -> list[list]:
+    """`nhom_truoc` bỏ các bước chỉ là cạnh BẮC CẦU (18/10/2026, lỗi #29): Z phụ thuộc cả X lẫn
+    Y mà Y đã đứng sau X thì hàng của X tới Z QUA Y — đòi Z nhận thẳng từ X là kẹt vĩnh viễn, vì
+    X giao hết số cho Y. Lưu tuyến mới đã bị chặn cạnh thừa (`LsxService._kiem_tuyen_luu`); hàm
+    này gỡ cho lệnh CŨ đang chạy có sẵn cạnh đó."""
+    nhom = nhom_truoc(repo, cv)
+    if len(nhom) < 2:
+        return nhom
+    tien = {_khoa(g[0]): _to_tien(repo, g[0], set()) for g in nhom}
+    return [g for g in nhom
+            if not any(_khoa(g[0]) in tien[_khoa(h[0])] for h in nhom if h is not g)]
 
 
 def thieu_dau_vao(repo: SanXuatSanLuongRepository, cv) -> list[str]:
@@ -278,7 +372,7 @@ def thieu_dau_vao(repo: SanXuatSanLuongRepository, cv) -> list[str]:
     Bước trước CÙNG TỔ + CÙNG LỆNH không tính vào cổng (23/09/2026): hàng chưa rời tổ, bắt tổ tự
     giao cho chính mình rồi mới được bắt đầu là thao tác rỗng. Trần ghi mẻ vẫn giữ, chỉ đổi sang
     bám sản lượng bước trước (`tran_ghi`)."""
-    nhom = [g for g in nhom_truoc(repo, cv) if not cung_to_cung_lsx(g[0], cv)]
+    nhom = [g for g in _nhom_truoc_truc_tiep(repo, cv) if not cung_to_cung_lsx(g[0], cv)]
     if not nhom:
         return []
     co_nhan = {
@@ -289,13 +383,15 @@ def thieu_dau_vao(repo: SanXuatSanLuongRepository, cv) -> list[str]:
 
 
 def kiem_bat_dau(repo: SanXuatSanLuongRepository, cv) -> None:
-    # Cổng "chờ tổ Cắt" (spec giấy theo khổ §4.7) đứng TRƯỚC cổng đầu vào: chưa chốt thì chưa biết
-    # bước này còn chặng trước là Cắt hay không.
-    from .chot_giay import ly_do_cho_chot
+    # Cổng VẬT TƯ (spec 2026-10-18 §5.3, chủ dự án chốt "để bắt đầu thì vật tư phải sẵn sàng"):
+    # chỉ lần bắt đầu ĐẦU — việc tạm dừng đã từng đủ vật tư, lần bổ sung đang chờ kho không giữ
+    # chân thợ đang làm dở.
+    if cv.trang_thai == CV_PHAT_HANH:
+        from .trang_thai_vat_tu import chan_bat_dau, ly_do_vat_tu, trang_thai_vat_tu
 
-    ly_do = ly_do_cho_chot(repo.db, cv)
-    if ly_do:
-        raise ValueError(ly_do)
+        tt = trang_thai_vat_tu(repo.db, [cv])[cv.id]
+        if tt and chan_bat_dau(tt["muc"]):
+            raise ValueError(ly_do_vat_tu(tt["muc"]))
     thieu = thieu_dau_vao(repo, cv)
     if thieu:
         raise ValueError(

@@ -446,12 +446,14 @@ def get_overtime_service(
     attendance: Annotated[AttendanceRepository, Depends(get_attendance_repository)],
     payroll: Annotated[PayrollRepository, Depends(get_payroll_repository)],
     yeu_cau_huy: Annotated[YeuCauHuyRepository, Depends(get_yeu_cau_huy_repository)],
+    leaves: Annotated[LeaveRepository, Depends(get_leave_repository)],
 ) -> OvertimeService:
     # attendance (REPO) → chặn duyệt/hủy phiếu của tháng ĐÃ CHỐT CÔNG (12/08/2026).
     # payroll (REPO) → đọc trần giờ làm thêm ở `payroll_params` (Đ107, chủ chốt 17/08/2026).
     # yeu_cau_huy (REPO) → xin hủy phiếu ĐÃ DUYỆT (23/09/2026), cùng luật với đơn nghỉ.
+    # leaves (REPO) → ngày đã duyệt nghỉ cả ngày thì không tăng ca (#40, 18/10/2026).
     return OvertimeService(overtime, employees, audit, attendance=attendance, payroll=payroll,
-                           yeu_cau_huy=yeu_cau_huy)
+                           yeu_cau_huy=yeu_cau_huy, leaves=leaves)
 
 
 def get_payroll_repository(
@@ -837,9 +839,18 @@ def get_purchase_service(
         suppliers=suppliers,
         don_vi=DonViDoRepository(db),
     )
+    # Lưu đợt giao = tạo yêu cầu NHẬP kho của đợt (20/10/2026) — dựng đúng như
+    # `routers/kho_request.py::get_service()`, dùng chung `hang` để luật mặt hàng / đơn vị y hệt.
+    from .repositories.stock_lot_repo import StockThresholdRepository
+    from .services.stock_request_service import StockRequestService
+
+    yeu_cau_kho = StockRequestService(
+        StockRequestRepository(db), StockLotRepository(db), StockThresholdRepository(db),
+        SequenceService(DocumentSequenceRepository(db)), hang=hang,
+    )
     return PurchaseService(
         suppliers, department_requests, requests, users, departments, audit, authz, lich_su,
-        hang=hang, giu_cho=GiuChoService(db, kh_vt),
+        hang=hang, giu_cho=GiuChoService(db, kh_vt), stock_requests=yeu_cau_kho,
     )
 
 

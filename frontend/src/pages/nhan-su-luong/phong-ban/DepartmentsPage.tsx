@@ -62,7 +62,6 @@ import {
   Move,
   ShieldCheck,
   Printer,
-  Scissors,
   AlertCircle,
   ArrowRightLeft,
 } from "lucide-react";
@@ -90,6 +89,7 @@ import "../../departments.css";
 import "../../nhan-su.css";
 import "../../redesign-phong-ban.css";
 import { EmptyState } from "../../../components/EmptyState";
+import { useLaDienThoai } from "../../../utils/dienThoai";
 
 // Kỳ (Ngày tạo) + điều kiện lọc cây — ghi lên URL, nhớ theo màn.
 type LocMan = { ky: KyDS; loc: LocPhongBan };
@@ -252,6 +252,14 @@ export function DepartmentsPage({
 
   const [departments, setDepartments] = useState<Department[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // ĐIỆN THOẠI: không có cột phải ⇒ chi tiết phòng là MÀN PHỦ mở khi chạm một phòng, ✕ quay về danh
+  // sách (vẫn giữ phòng đang chọn). Máy lớn: chi tiết luôn ở cột phải như cũ.
+  const laDT = useLaDienThoai();
+  const [moCtDT, setMoCtDT] = useState(false);
+  const chonPhong = (id: number) => {
+    setSelectedId(id);
+    if (laDT) setMoCtDT(true);
+  };
   const [members, setMembers] = useState<DepartmentMember[]>([]);
   // Mở form Thêm NV vào phòng đang xem; meta (danh sách phòng/vai trò…) nạp 1 lần khi có quyền.
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -288,6 +296,8 @@ export function DepartmentsPage({
   const [editRoleError, setEditRoleError] = useState<string | null>(null);
   const [editRoleBusy, setEditRoleBusy] = useState(false);
   const [editRoleConfirmDelete, setEditRoleConfirmDelete] = useState(false);
+  // Xoá bị chặn vì còn N người giữ vai ⇒ hỏi lần hai "Vẫn xóa" (cưỡng chế, 15/10/2026).
+  const [editRoleSoNguoi, setEditRoleSoNguoi] = useState<number | null>(null);
   const [editRoleDeleting, setEditRoleDeleting] = useState(false);
   // Vai đang được nhân bản (null = hộp thoại đóng).
   const [nhanBanVai, setNhanBanVai] = useState<Role | null>(null);
@@ -355,8 +365,6 @@ export function DepartmentsPage({
   // (chủ chốt 24/08/2026). Ở đây chỉ còn CỜ bật/tắt Bộ phận Giao hàng.
   // Cờ TỔ IN (mg 0304, khách chốt 15/09/2026) — đích danh từng tổ, không kế thừa cây con.
   const [editLaToIn, setEditLaToIn] = useState(false);
-  // Cờ TỔ CẮT (mg 0355) — đích danh, không kế thừa cây con: tổ chốt giấy sau phát hành.
-  const [editLaToCat, setEditLaToCat] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -844,7 +852,6 @@ export function DepartmentsPage({
     setEditLaKinhDoanh(dept?.la_kinh_doanh ?? false);
     setEditLaGiaoHang(dept?.la_giao_hang ?? false);
     setEditLaToIn(dept?.la_to_in ?? false);
-    setEditLaToCat(dept?.la_to_cat ?? false);
     if (!token || selectedId == null) {
       setMembers([]);
       setRoles([]);
@@ -948,7 +955,6 @@ export function DepartmentsPage({
     setEditLaKinhDoanh(currentDept?.la_kinh_doanh ?? false);
     setEditLaGiaoHang(currentDept?.la_giao_hang ?? false);
     setEditLaToIn(currentDept?.la_to_in ?? false);
-    setEditLaToCat(currentDept?.la_to_cat ?? false);
     setSaveError(null);
     setDirty(false);
     setInfoOpen(true);
@@ -1127,8 +1133,7 @@ export function DepartmentsPage({
         currentDept?.level_id ?? null, // cấp đơn vị đã gỡ khỏi UI; giữ nguyên giá trị cũ
         editParentId,
         {
-          // `has_piece_work` KHÔNG gửi từ đây (backend: không gửi = giữ nguyên) — cửa sửa
-          // duy nhất là công tắc "Lương khoán / sản lượng" ở Cấu hình lương.
+          // `has_piece_work` KHÔNG gửi từ đây (backend: không gửi = giữ nguyên).
         },
         editLaSanXuat,
         editLaKinhDoanh,
@@ -1136,7 +1141,6 @@ export function DepartmentsPage({
         // Khoán km (đơn giá + %) ĐÃ DỜI sang Cấu hình lương — không gửi từ đây nữa.
         undefined,
         editLaToIn,
-        editLaToCat,
       );
       await refresh(selectedId);
       setDirty(false);
@@ -1281,6 +1285,7 @@ export function DepartmentsPage({
     setEditRoleMatrix([]);
     setEditRoleError(null);
     setEditRoleConfirmDelete(false);
+    setEditRoleSoNguoi(null);
     setEditRoleOpen(true);
     setEditRoleLoading(true);
     try {
@@ -1298,6 +1303,7 @@ export function DepartmentsPage({
     setEditRoleOpen(false);
     setEditRoleId(null);
     setEditRoleConfirmDelete(false);
+    setEditRoleSoNguoi(null);
     setEditRoleError(null);
   }
 
@@ -1346,24 +1352,31 @@ export function DepartmentsPage({
     }
   }
 
-  async function deleteEditRole() {
+  async function deleteEditRole(force = false) {
     if (!token || editRoleId == null || editRoleDeleting) return;
     setEditRoleDeleting(true);
     setEditRoleError(null);
+    let conNguoi = false;
     try {
-      await api.rbac.deleteRole(token, editRoleId);
+      await api.rbac.deleteRole(token, editRoleId, force);
       if (selectedId != null) setRoles(await api.rbac.roles(token, selectedId));
       setEditRoleOpen(false);
       setEditRoleId(null);
     } catch (err) {
-      // 409 = a user still holds this role (delete blocked).
-      if (err instanceof ApiError && err.isConflict) setEditRoleError(err.message);
+      // 409 = còn người giữ vai ⇒ không báo lỗi, chuyển sang hỏi "Vẫn xóa" (gỡ vai khỏi họ).
+      if (err instanceof ApiError && err.isConflict && !force) {
+        conNguoi = true;
+        setEditRoleSoNguoi(Number(/còn (\d+)/.exec(err.message)?.[1]) || 1);
+      } else if (err instanceof ApiError && err.isConflict) setEditRoleError(err.message);
       else if (err instanceof ApiError && err.isForbidden)
         setEditRoleError("Bạn không có quyền xóa vai trò.");
       else setEditRoleError("Không xóa được vai trò. Vui lòng thử lại.");
     } finally {
       setEditRoleDeleting(false);
-      setEditRoleConfirmDelete(false);
+      if (!conNguoi) {
+        setEditRoleConfirmDelete(false);
+        setEditRoleSoNguoi(null);
+      }
     }
   }
 
@@ -1403,11 +1416,11 @@ export function DepartmentsPage({
         tabIndex={0}
         aria-pressed={isActive}
         style={{ marginLeft: depth * 14 }}
-        onClick={() => setSelectedId(d.id)}
+        onClick={() => chonPhong(d.id)}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            setSelectedId(d.id);
+            chonPhong(d.id);
           }
         }}
       >
@@ -1557,7 +1570,7 @@ export function DepartmentsPage({
             className={`rdx-org-node${isSelected ? " is-selected" : ""}${
               dept.la_san_xuat ? " is-sx" : ""
             }`}
-            onClick={() => setSelectedId(dept.id)}
+            onClick={() => chonPhong(dept.id)}
           >
             <div className="rdx-org-node__head">
               <div className="rdx-org-node__icon">
@@ -2036,7 +2049,10 @@ export function DepartmentsPage({
 
         {/* ── CỘT PHẢI: drawer chi tiết (4 tab) ─────────────────────────── */}
         {(selectedId != null || viewMode === "tree") && (
-          <section className="rdx-dept__detail" aria-label="Chi tiết phòng ban">
+          <section
+            className={`rdx-dept__detail${laDT && moCtDT ? " is-mo-dt" : ""}`}
+            aria-label="Chi tiết phòng ban"
+          >
           {selectedId != null && currentDept ? (
             <div className="rdx-drawer">
               <header className="rdx-drawer__head">
@@ -2067,9 +2083,6 @@ export function DepartmentsPage({
                       {currentDept.la_giao_hang && (
                         <span className="rdx-drawer__pill rdx-drawer__pill--gh">Giao hàng</span>
                       )}
-                      {currentDept.la_to_cat && (
-                        <span className="rdx-drawer__pill rdx-drawer__pill--gh">Tổ Cắt</span>
-                      )}
                     </div>
                   </div>
                 </div>
@@ -2095,7 +2108,7 @@ export function DepartmentsPage({
                     className="rdx-drawer__close"
                     aria-label="Đóng chi tiết"
                     title="Đóng chi tiết phòng ban"
-                    onClick={() => setSelectedId(null)}
+                    onClick={() => (laDT ? setMoCtDT(false) : setSelectedId(null))}
                   >
                     <Icon name="x" size={18} />
                   </button>
@@ -2204,12 +2217,6 @@ export function DepartmentsPage({
                           </div>
                         );
                       })}
-                      <div className="rdx-ov__item">
-                        <span className="rdx-ov__k">Lương khoán</span>
-                        <span className="rdx-ov__v">
-                          {currentDept.has_piece_work ? "Có" : "Không"}
-                        </span>
-                      </div>
                       <div className="rdx-ov__item rdx-ov__item--wide">
                         <span className="rdx-ov__k">Lương thử việc</span>
                         <span className="rdx-ov__v">
@@ -2231,7 +2238,7 @@ export function DepartmentsPage({
                             <div
                               key={child.id}
                               className="rdx-subdept-card"
-                              onClick={() => setSelectedId(child.id)}
+                              onClick={() => chonPhong(child.id)}
                             >
                               <span className="rdx-subdept-card__name" title={child.name}>
                                 {child.name}
@@ -2671,21 +2678,30 @@ export function DepartmentsPage({
                             {editRoleConfirmDelete ? (
                               <div className="depts__inline">
                                 <span className="depts__confirm-count">
-                                  Xóa vai trò này? Không thể hoàn tác.
+                                  {editRoleSoNguoi != null
+                                    ? `Còn ${editRoleSoNguoi} người đang giữ vai trò này. Vẫn xóa thì họ mất vai trò, chỉ còn quyền mặc định.`
+                                    : "Xóa vai trò này? Không thể hoàn tác."}
                                 </span>
                                 <button
                                   type="button"
                                   className="btn btn--danger"
                                   disabled={editRoleDeleting}
-                                  onClick={deleteEditRole}
+                                  onClick={() => deleteEditRole(editRoleSoNguoi != null)}
                                 >
-                                  {editRoleDeleting ? "Đang xóa…" : "Xác nhận xóa"}
+                                  {editRoleDeleting
+                                    ? "Đang xóa…"
+                                    : editRoleSoNguoi != null
+                                      ? "Vẫn xóa"
+                                      : "Xác nhận xóa"}
                                 </button>
                                 <button
                                   type="button"
                                   className="btn btn--ghost"
                                   disabled={editRoleDeleting}
-                                  onClick={() => setEditRoleConfirmDelete(false)}
+                                  onClick={() => {
+                                    setEditRoleConfirmDelete(false);
+                                    setEditRoleSoNguoi(null);
+                                  }}
                                 >
                                   Hủy
                                 </button>
@@ -2980,7 +2996,7 @@ export function DepartmentsPage({
                   <div className="rdx-switch-card__main">
                     <span className="rdx-switch-card__title">
                       Tổ in
-                      <InfoHint label="Đánh dấu ĐÍCH DANH tổ máy in — KHÔNG kế thừa cho cây con. Chỉ đổi tiền khi tổ bật Lương khoán: ngày Chủ nhật / lễ đi làm không có công gốc, cả 2 / 3 / 5 công trả ở phần thêm và bù lỗ theo công không đếm ngày đó. Sản lượng ngày đó vẫn vào tiền khoán." />
+                      <InfoHint label="Đánh dấu ĐÍCH DANH tổ máy in — KHÔNG kế thừa cho cây con. Chỉ đổi tiền của người tổ này ăn khoán: ngày Chủ nhật / lễ đi làm không tính sản lượng mà ăn công — không có công gốc, cả 2 / 3 / 5 công trả ở phần thêm và bù lỗ theo công không đếm ngày đó." />
                     </span>
                     <span className="rdx-switch-card__desc">
                       Ngày Chủ nhật / lễ của thợ in trả hết ở phần thêm, không nằm trong phần so với tiền khoán
@@ -2990,40 +3006,6 @@ export function DepartmentsPage({
                 <div className="rdx-toggle-switch" aria-hidden="true" />
               </div>
             </div>
-
-            {/* Switch Card "Tổ Cắt" — đích danh, KHÔNG kế thừa cây con (như "Tổ in"). Spec giấy
-                theo khổ §4.6: lệnh có giấy sau phát hành tới tổ này chốt chèn bước cắt hay không. */}
-            <div className="field depts__field--full">
-              <div
-                className={`rdx-switch-card${editLaToCat ? " is-checked" : ""}`}
-                onClick={() => {
-                  setEditLaToCat(!editLaToCat);
-                  setDirty(true);
-                }}
-              >
-                <div className="rdx-switch-card__left">
-                  <div className="rdx-switch-card__icon">
-                    <Scissors size={20} />
-                  </div>
-                  <div className="rdx-switch-card__main">
-                    <span className="rdx-switch-card__title">
-                      Tổ Cắt
-                      <InfoHint label="Đánh dấu ĐÍCH DANH tổ cắt giấy — KHÔNG kế thừa cho cây con. Khi có ít nhất một tổ bật, bước đầu tiên dùng giấy của lệnh chỉ bắt đầu được sau khi tổ Cắt chốt: chèn bước cắt hoặc bấm Không cần cắt." />
-                    </span>
-                    <span className="rdx-switch-card__desc">
-                      Lệnh có giấy sau phát hành tới tổ này để chốt cắt hay không cắt.
-                    </span>
-                  </div>
-                </div>
-                <div className="rdx-toggle-switch" aria-hidden="true" />
-              </div>
-            </div>
-
-            {/* Nút gạt "Tổ hưởng lương khoán" ĐÃ ẨN 04/09/2026 — cờ
-                `departments.has_piece_work` nay chỉ còn MỘT cửa sửa: Lương → Cấu hình lương →
-                công tắc "Lương khoán / sản lượng" (chiều đó ghi ngược về cờ này). Bật/tắt ở đây
-                KHÔNG đụng `department_salary_components` nên hai màn lệch nhau khi tổ đã khai
-                dòng lương. Trạng thái vẫn xem được ở khối Tổng quan. */}
 
             {/* Thuộc tính lương thử việc */}
             <div className="field depts__field--full">

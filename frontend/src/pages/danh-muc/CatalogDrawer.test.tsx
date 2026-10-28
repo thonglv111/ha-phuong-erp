@@ -151,6 +151,35 @@ describe("CatalogDrawer — form của màn danh mục dùng chung", () => {
     expect(ghi.body?.ten).toBe("Bế tay");
   });
 
+  it("#4 mã sinh ngầm (`autoCode`) + giữ drawer sau khi tạo: ô Mã hiện mã máy chủ vừa cấp, không để trống", async () => {
+    // Khai báo kho: tạo xong drawer ở lại để khai vị trí, đổi sang chế độ sửa và bày ô Mã — nhưng form
+    // vẫn là bản lúc MỞ (chưa có mã) nên ô Mã trống dù danh sách đã có KHO-0006.
+    const user = userEvent.setup();
+    moMan({
+      ...CO_BAN,
+      autoCode: true,
+      moLaiSauKhiTao: true,
+      fields: [{ key: "ghi_chu", label: "Ghi chú", type: "text" }],
+    });
+    const goc = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) =>
+      (init?.method ?? "GET").toUpperCase() === "POST"
+        ? Promise.resolve(new Response(JSON.stringify({ id: 99, ma: "KHO-0006", ten: "Kho mới", ghi_chu: "" }),
+          { status: 200, headers: { "Content-Type": "application/json" } }))
+        : (goc as typeof fetch)(url, init)));
+    await moDrawerTao(user, false);
+
+    await user.type(drawer().getByLabelText(/^Tên/), "Kho mới");
+    await user.click(drawer().getByRole("button", { name: "Tạo mới" }));
+
+    const oMa = (await drawer().findByPlaceholderText("Mã...")) as HTMLInputElement;
+    await waitFor(() => expect(oMa.value).toBe("KHO-0006"));
+    expect(oMa).toBeDisabled();
+    // Mã máy cấp không phải việc người dùng sửa ⇒ đóng ngay không bị hỏi "bỏ thay đổi?".
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("body POST đúng KIỂU: ô số ra số, ô công tắc ra boolean, mã viết HOA", async () => {
     const user = userEvent.setup();
     const goi = moMan({
@@ -206,6 +235,42 @@ describe("CatalogDrawer — form của màn danh mục dùng chung", () => {
     expect(ghi.path).toBe("/api/cong-doan/7");     // đúng id bản ghi, không phải id nào khác
     expect(ghi.body?.ten).toBe("Bế nổi");
     expect(ghi.body?.ma).toBe("CD-007");            // ô khoá nhưng VẪN gửi lên
+  });
+
+  it("`oKhoaKhiCoDinh`: dòng hệ thống khoá tên + ô liệt kê, ô khác vẫn sửa được và vẫn gửi đủ", async () => {
+    const user = userEvent.setup();
+    const rows: Row[] = [
+      { id: 7, ma: "TGI", ten: "Tề giấy in", nhom: "prepress", ghi_chu: "", co_dinh: true },
+      { id: 8, ma: "CD-008", ten: "Bế", nhom: "finishing", ghi_chu: "" },
+    ];
+    const goi = moMan({
+      ...CO_BAN, oKhoaKhiCoDinh: ["ten", "nhom"],
+      fields: [
+        { key: "nhom", label: "Giai đoạn", type: "select",
+          options: [{ value: "prepress", label: "Trước in" }, { value: "finishing", label: "Sau in" }] },
+        { key: "ghi_chu", label: "Ghi chú", type: "text" },
+      ],
+    }, rows);
+
+    await user.click(await screen.findByText("Tề giấy in"));
+    await screen.findByRole("dialog");
+    expect(drawer().getByLabelText(/^Tên/)).toBeDisabled();
+    expect(drawer().getByLabelText(/Giai đoạn/)).toBeDisabled();
+    const oGhiChu = drawer().getByLabelText(/Ghi chú/);
+    expect(oGhiChu).not.toBeDisabled();
+    await user.type(oGhiChu, "máy tề 2");
+    await user.click(drawer().getByRole("button", { name: "Lưu thay đổi" }));
+    await waitFor(() => expect(soLanGhi(goi)).toBe(1));
+    expect(bodyGhi(goi).body).toMatchObject({ ten: "Tề giấy in", nhom: "prepress", ghi_chu: "máy tề 2" });
+  });
+
+  it("`oKhoaKhiCoDinh` không đụng dòng thường", async () => {
+    const user = userEvent.setup();
+    const rows: Row[] = [{ id: 8, ma: "CD-008", ten: "Bế", ghi_chu: "" }];
+    moMan({ ...CO_BAN, oKhoaKhiCoDinh: ["ten"], fields: [] }, rows);
+    await user.click(await screen.findByText("Bế"));
+    await screen.findByRole("dialog");
+    expect(drawer().getByLabelText(/^Tên/)).not.toBeDisabled();
   });
 
   it("`tabsKhai`: tab không còn ô nào để hiện thì BỎ HẲN, không bày ra rồi mở ra trắng", async () => {

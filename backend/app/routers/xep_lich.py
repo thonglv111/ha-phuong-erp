@@ -42,6 +42,9 @@ from ..schemas.xep_lich import (
     PhatHanhCapNhatIn,
     ThuMocOut,
     VatTuLenhOut,
+    MayGonOut,
+    VungKhoaIn,
+    VungKhoaOut,
 )
 from ..services.xep_lich import (
     XepLichLenhConflict,
@@ -52,6 +55,7 @@ from ..services.xep_lich import (
 from ..services.xep_lich_service import (
     XepLichConflict,
     XepLichNotFound,
+    XepLichService,
     XepLichValidationError,
 )
 
@@ -95,6 +99,11 @@ def _phat_goi_xuong_xuong(lsx_id: int) -> None:
     (bàn nào có việc của lệnh thì phải tự nạp; tra tổ cần đọc lại gói, còn cửa này thưa)."""
     _phat_lich_doi(lsx_id)
     hub.gui({"type": "lsx_changed"}, quyen=hop(NGHE_LENH, (BAN_TO,)))
+
+
+def _phat_lich_doi_may(may_id: int) -> None:
+    """Khai / bỏ khoá máy: thanh lệnh trên máy đó đổi cảnh báo ⇒ nhích cùng tập người như dời mốc."""
+    hub.gui({"type": "xep_lich_changed", "may_id": may_id}, quyen=hop(MAN_THEO_LENH, MAN_KHVT))
 
 
 # --- Đọc ---------------------------------------------------------------------
@@ -254,35 +263,27 @@ def _cham_viec_moi(db: Session, lsx_id: int, actor_id: int) -> None:
         bao(db, kenh=kenh_to(to_id), loai="viec_moi", actor_id=actor_id)
 
 
-def _bao_to_cat(db: Session, lsx_id: int, actor_id: int) -> None:
-    """Phát hành lệnh có giấy chưa chốt ⇒ tổ Cắt có dòng mới ở "Chờ chốt giấy" (spec giấy theo khổ
-    §4.6): chấm đỏ + toast tức thì, bàn tổ Cắt tự nạp lại."""
-    from ..services.san_xuat.chot_giay import to_cat_can_bao
-
-    to_cat = to_cat_can_bao(db, lsx_id)
-    for to_id in to_cat:
-        bao(db, kenh=kenh_to(to_id), loai="cho_chot_giay", actor_id=actor_id)
-    if to_cat:
-        hub.gui({"type": "san_xuat_cong_viec_changed", "team_id": to_cat[0]},
-                **kem_ban_to(MAN_THEO_LENH, to_cat))
-
-
 @router.post("/phat-hanh/{lsx_id}", response_model=None)
 def phat_hanh(
     lsx_id: int,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(require_permission(MODULE, "approve"))],
 ) -> dict:
-    """Phát hành xuống xưởng — BẤM LÀ ĐI, không hộp thoại, không cửa gác (spec §1)."""
+    """Phát hành xuống xưởng — BẤM LÀ ĐI, không hộp thoại, không cửa gác (spec §1).
+
+    Trả kèm `vat_tu` = số yêu cầu xuất vừa tự lập + các món chưa tự lập được (spec 2026-10-18 §4)
+    để toast nói cho người phát hành biết."""
+    from ..services.san_xuat.vat_tu_tu_lap import bao_sau_phat_hanh
+
     try:
-        _svc(db).phat_hanh(lsx_id, actor=user)
+        kq = _svc(db).phat_hanh(lsx_id, actor=user)
     except Exception as exc:
         raise _map(exc)
     xoa_cache_can_doi()
     _phat_goi_xuong_xuong(lsx_id)
     _cham_viec_moi(db, lsx_id, user.id)
-    _bao_to_cat(db, lsx_id, user.id)
-    return {"ok": True}
+    bao_sau_phat_hanh(db, kq["_tu_lap"], ma_lenh=kq["ma"], actor_id=user.id)
+    return {"ok": True, "vat_tu": kq["vat_tu"]}
 
 
 @router.get("/phat-hanh/{lsx_id}/goi", response_model=None)
@@ -315,7 +316,10 @@ def phat_hanh_cap_nhat(
         kq = _svc(db).phat_hanh_cap_nhat(lsx_id, actor=user, ly_do=payload.ly_do)
     except Exception as exc:
         raise _map(exc)
+    from ..services.san_xuat.vat_tu_tu_lap import bao_doi_gio
+
     xoa_cache_can_doi()
+    bao_doi_gio(db, kq.get("yeu_cau_doi_gio") or [])
     _cham_viec_moi(db, lsx_id, user.id)
     # (Từng bắn thêm `san_xuat_changed` — FE không có nhánh riêng, chỉ nhích nhóm `san_xuat` mà
     # `lsx_changed` ngay trong `_phat_goi_xuong_xuong` đã nhích cho cùng tập người. Bỏ 28/09/2026.)
@@ -335,8 +339,69 @@ def thu_hoi(
         kq = _svc(db).thu_hoi(lsx_id, actor=user, ly_do=ly_do)
     except Exception as exc:
         raise _map(exc)
+    from ..services.san_xuat.vat_tu_tu_lap import bao_da_huy
+
     xoa_cache_can_doi()
+    bao_da_huy(db, kq.get("yeu_cau_da_huy") or [])
     _phat_goi_xuong_xuong(lsx_id)
     for i in kq["cum_lsx"]:
         _cham_cho_xep(db, i, user.id)
     return {"ok": True, "cum_lsx": kq["cum_lsx"]}
+
+# --- Vùng khoá máy (bảo trì / hỏng / nghỉ) — lỗi #50 bấm thử 18/10/2026 ---------------------------
+# Route cũ mất cùng bàn theo công đoạn (0001d386, 20/08/2026) nên `tao_vung_khoa` chỉ còn test gọi:
+# nhãn "Đang bảo trì" ở màn Máy và cảnh báo đè lịch bảo trì không bao giờ có dữ liệu để hiện.
+def _khoa_svc(db: Session) -> XepLichService:
+    from ..repositories.xep_lich_repo import XepLichRepository
+
+    return XepLichService(db, XepLichRepository(db), AuditLogRepository(db))
+
+
+@router.get("/may", response_model=list[MayGonOut])
+def danh_sach_may(
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+) -> list[dict]:
+    """Máy còn dùng cho ô chọn của hộp Khoá máy — gác bằng quyền Xếp lịch, không mượn khoá màn Máy."""
+    from ..services.xep_lich_service import may_cho_hop_khoa
+
+    return may_cho_hop_khoa(db)
+
+
+@router.get("/may/{may_id}/vung-khoa", response_model=list[VungKhoaOut])
+def list_vung_khoa(
+    may_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+) -> list[dict]:
+    return _khoa_svc(db).list_vung_khoa(may_id=may_id)
+
+
+@router.post("/may/{may_id}/vung-khoa", response_model=VungKhoaOut)
+def tao_vung_khoa(
+    may_id: int,
+    body: VungKhoaIn,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(require_permission(MODULE, "update"))],
+) -> dict:
+    try:
+        kq = _khoa_svc(db).tao_vung_khoa(may_id=may_id, tu=body.tu, den=body.den, ly_do=body.ly_do,
+                                         note=(body.note or "").strip() or None, actor=user)
+    except Exception as exc:
+        raise _map(exc)
+    _phat_lich_doi_may(may_id)
+    return kq
+
+
+@router.delete("/vung-khoa/{pid}", response_model=None)
+def xoa_vung_khoa(
+    pid: int,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(require_permission(MODULE, "update"))],
+) -> dict:
+    try:
+        may_id = _khoa_svc(db).xoa_vung_khoa(pid=pid, actor=user)
+    except Exception as exc:
+        raise _map(exc)
+    _phat_lich_doi_may(may_id)
+    return {"ok": True}

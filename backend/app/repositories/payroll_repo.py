@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..models.payroll import (
@@ -17,6 +17,7 @@ from ..models.payroll import (
     KhoanToTruong,
     LatePenaltyBracket,
     PayrollLine,
+    PayrollLineComponent,
     PayrollParams,
     PERIOD_LOCKED,
     PERIOD_PAID,
@@ -192,6 +193,14 @@ class PayrollRepository:
             ).scalars()
         )
 
+    def all_dept_components(self) -> list[DepartmentSalaryComponent]:
+        """Mọi dòng thành phần lương theo bộ phận — một câu cho cả lượt tính bảng (bảng nhỏ)."""
+        return list(
+            self.db.execute(
+                select(DepartmentSalaryComponent).order_by(DepartmentSalaryComponent.id)
+            ).scalars()
+        )
+
     def get_dept_component(self, department_id: int, key: str) -> DepartmentSalaryComponent | None:
         return self.db.execute(
             select(DepartmentSalaryComponent).where(
@@ -249,19 +258,40 @@ class PayrollRepository:
             ).scalars().first()
         )
 
+    def current_salaries_map(self, employee_ids, on: date) -> dict[int, EmployeeSalary]:
+        """Như `current_salary` cho nhiều NV trong MỘT truy vấn; NV chưa có bản nào thì vắng mặt."""
+        ids = sorted({int(i) for i in (employee_ids or []) if i is not None})
+        if not ids:
+            return {}
+        out: dict[int, EmployeeSalary] = {}
+        for s in self.db.execute(
+                select(EmployeeSalary)
+                .where(EmployeeSalary.employee_id.in_(ids), EmployeeSalary.effective_from <= on)
+                .order_by(EmployeeSalary.employee_id, EmployeeSalary.effective_from.asc(),
+                          EmployeeSalary.id.asc())).scalars():
+            out[s.employee_id] = s   # asc ⇒ cái sau ghi đè = hiện hành
+        return out
+
+    def _id_luong_hien_hanh(self, on: date, employee_ids=None):
+        """Subquery id bản lương HIỆN HÀNH ≤ on của từng NV: bản có (effective_from, id) lớn nhất —
+        đúng bản "xếp tăng, bản sau ghi đè" thắng. Lọc ngay ở SQL thay vì nạp mọi phiên bản lương
+        (DB đo tải: 19 nghìn bản cho 6.300 người) rồi bỏ hai phần ba."""
+        rn = func.row_number().over(
+            partition_by=EmployeeSalary.employee_id,
+            order_by=(EmployeeSalary.effective_from.desc(), EmployeeSalary.id.desc()),
+        ).label("rn")
+        q = select(EmployeeSalary.id.label("id"), rn).where(EmployeeSalary.effective_from <= on)
+        if employee_ids is not None:
+            q = q.where(EmployeeSalary.employee_id.in_(sorted({int(i) for i in employee_ids})))
+        sub = q.subquery()
+        return select(sub.c.id).where(sub.c.rn == 1)
+
     def latest_salaries_map(self, on: date) -> dict[int, EmployeeSalary]:
         """{employee_id → bản lương hiện hành ≤ on} cho toàn bộ NV (1 query, để tính cả bảng)."""
-        rows = list(
-            self.db.execute(
-                select(EmployeeSalary)
-                .where(EmployeeSalary.effective_from <= on)
-                .order_by(EmployeeSalary.employee_id, EmployeeSalary.effective_from.asc(), EmployeeSalary.id.asc())
-            ).scalars()
-        )
-        out: dict[int, EmployeeSalary] = {}
-        for s in rows:  # asc order → cái sau ghi đè = hiện hành
-            out[s.employee_id] = s
-        return out
+        return {s.employee_id: s for s in self.db.execute(
+            select(EmployeeSalary).where(EmployeeSalary.id.in_(self._id_luong_hien_hanh(on)))
+            .order_by(EmployeeSalary.employee_id)
+        ).scalars()}
 
     def get_salary(self, salary_id: int) -> EmployeeSalary | None:
         return self.db.get(EmployeeSalary, salary_id)
@@ -275,6 +305,10 @@ class PayrollRepository:
         ).scalars().first()
 
     def create_salary(self, **fields) -> EmployeeSalary:
+        # Đường cũ chỉ gửi % phẳng (`commission_pct`: tạo nhân viên, nhập Excel) ⇒ lưu thành biểu MỘT
+        # bậc vô hạn (mg 0439). Engine chỉ đọc biểu; bỏ dòng này là ô % đó khai bao nhiêu cũng ra 0.
+        if fields.get("bac_hoa_hong") is None and float(fields.get("commission_pct") or 0) > 0:
+            fields["bac_hoa_hong"] = [{"den_ngay": None, "pct": float(fields["commission_pct"])}]
         s = EmployeeSalary(**fields)
         self.db.add(s)
         self.db.commit()
@@ -488,6 +522,53 @@ class PayrollRepository:
             ).scalars()
         )
 
+    def lines_cua_nv(self, period_id: int, employee_ids) -> list[PayrollLine]:
+        """Dòng lương của một kỳ CHỈ cho tập NV — cùng thứ tự `list_lines` (theo id)."""
+        ids = sorted({int(i) for i in (employee_ids or [])})
+        if not ids:
+            return []
+        return list(self.db.execute(
+            select(PayrollLine).where(PayrollLine.period_id == period_id,
+                                      PayrollLine.employee_id.in_(ids)).order_by(PayrollLine.id)
+        ).scalars())
+
+    def cot_dong_luong(self, period_id: int, *cot: str) -> list:
+        """CHỈ vài cột của các dòng lương một kỳ, cùng thứ tự `list_lines` (theo id) — cho các phép
+        soi cả kỳ (cảnh báo chốt) khỏi dựng hàng nghìn object `PayrollLine` rộng ~80 cột. Mỗi dòng
+        đọc theo tên cột như object (`r.employee_id`)."""
+        return list(self.db.execute(
+            select(*[getattr(PayrollLine, c) for c in cot])
+            .where(PayrollLine.period_id == period_id).order_by(PayrollLine.id)
+        ).all())
+
+    def muc_bh_hien_hanh(self, on: date, employee_ids=None) -> dict[int, tuple]:
+        """{employee_id → (insurance_base, insurance_elsewhere)} của bản lương hiện hành ≤ on — cùng
+        luật chọn bản với `latest_salaries_map` (xếp tăng, bản sau ghi đè), chỉ đọc hai cột.
+        `employee_ids` (tuỳ chọn) chỉ lấy cho tập NV đó — phiếu lương một người khỏi quét cả công ty."""
+        stmt = (select(EmployeeSalary.employee_id, EmployeeSalary.insurance_base,
+                       EmployeeSalary.insurance_elsewhere)
+                .where(EmployeeSalary.id.in_(self._id_luong_hien_hanh(on, employee_ids)))
+                .order_by(EmployeeSalary.employee_id))
+        return {r.employee_id: (r.insurance_base, r.insurance_elsewhere) for r in self.db.execute(stmt)}
+
+    def user_ids_cua_ky(self, period_id: int) -> list[int]:
+        """Tài khoản của những người có dòng lương trong kỳ — người nhận tin "phiếu đã công bố"."""
+        from ..models.employee import Employee
+
+        return sorted(self.db.execute(
+            select(Employee.user_id).join(PayrollLine, PayrollLine.employee_id == Employee.id)
+            .where(PayrollLine.period_id == period_id, Employee.user_id.is_not(None)).distinct()
+        ).scalars())
+
+    def ky_mo_chua_bao(self, tu, until) -> list[PayrollPeriod]:
+        """Kỳ đã tới giờ mở phiếu (trong (tu, until]) mà lần mở đó chưa báo người lao động (#39)."""
+        return list(self.db.execute(
+            select(PayrollPeriod).where(
+                PayrollPeriod.cong_bo_luc > tu, PayrollPeriod.cong_bo_luc <= until,
+                or_(PayrollPeriod.da_bao_mo_luc.is_(None),
+                    PayrollPeriod.da_bao_mo_luc < PayrollPeriod.cong_bo_luc))
+        ).scalars())
+
     def get_line(self, line_id: int) -> PayrollLine | None:
         return self.db.get(PayrollLine, line_id)
 
@@ -511,7 +592,8 @@ class PayrollRepository:
             self.db.flush()      # cần `ln.id` ngay để ghi snapshot khoản của dòng
         return ln
 
-    def update_line(self, ln: PayrollLine, *, commit: bool = True, **fields) -> PayrollLine:
+    def update_line(self, ln: PayrollLine, *, commit: bool = True, flush: bool = True,
+                    **fields) -> PayrollLine:
         """Sửa một dòng lương.
 
         `commit=False` (09/09/2026) để `PayrollService.generate` chốt MỘT lần cho cả kỳ:
@@ -519,19 +601,29 @@ class PayrollRepository:
           · nặng hơn nữa, mỗi commit làm SQLAlchemy HẾT HẠN mọi đối tượng đang giữ, nên vòng sau
             phải nạp lại thứ đã nạp sẵn (đo được: `employee_events` bị đọc lại 2,2 lần/người);
           · và nếu đứt giữa chừng thì bảng lương nằm lại NỬA MỚI NỬA CŨ, không dấu vết.
-        Đường sửa một ô (`update_line` của service) vẫn dùng mặc định `commit=True`."""
+        Đường sửa một ô (`update_line` của service) vẫn dùng mặc định `commit=True`.
+        `flush=False` (cùng `commit=False`): để lần commit cuối gộp mọi UPDATE — vòng tính cả kỳ không
+        đọc lại dòng từ CSDL, flush từng dòng là mỗi người thêm vài lượt khứ hồi CSDL."""
         for k, v in fields.items():
             setattr(ln, k, v)
         if commit:
             self.db.commit()
             self.db.refresh(ln)
-        else:
+        elif flush:
             self.db.flush()
         return ln
 
     def commit(self) -> None:
         """Chốt cả mẻ — dùng khi caller tự quyết ranh giới transaction (vòng tính lương cả kỳ)."""
         self.db.commit()
+
+    def delete_lines(self, ids: list[int]) -> None:
+        """Xoá các dòng lương theo id cùng khoản trên dòng — KHÔNG commit (người gọi gom vào giao dịch
+        của lần Tính lại). Xoá khoản trước: SQLite test không bật FK nên ON DELETE CASCADE không chạy."""
+        if not ids:
+            return
+        self.db.execute(delete(PayrollLineComponent).where(PayrollLineComponent.line_id.in_(ids)))
+        self.db.execute(delete(PayrollLine).where(PayrollLine.id.in_(ids)))
 
     def delete_lines_for_period(self, period_id: int) -> None:
         for ln in self.list_lines(period_id):

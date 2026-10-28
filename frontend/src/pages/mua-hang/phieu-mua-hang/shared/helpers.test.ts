@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DonViDungDuoc, SupplierItemRow, SupplierRow } from "../../../../api/client";
-import { chaoGiaChoMatHang, khoNhapTuDongMua, nhanKhoMua, supplierItemForLine } from "./helpers";
+import { chaoGiaChoMatHang, khoNhanThieuCanh, khoNhapTuDongMua, nhanKhoMua, supplierItemForLine } from "./helpers";
 
 describe("nhanKhoMua", () => {
   it("giấy có khổ mua ⇒ ghi khổ, chỉ rộng ⇒ một cạnh", () => {
@@ -14,6 +14,23 @@ describe("nhanKhoMua", () => {
   });
 });
 
+/** Đợt giao: khổ nhận chỉ bị chặn "thiếu cạnh" khi đơn đặt giấy TỜ (hai cạnh) mà nhận thiếu một
+ *  cạnh, hoặc có dài mà không có rộng. Cuộn đặt theo rộng thì nhận chỉ rộng là đúng (e2e MH3 25/10). */
+describe("khoNhanThieuCanh", () => {
+  it("cuộn đặt theo rộng, nhận chỉ rộng ⇒ không thiếu", () => {
+    expect(khoNhanThieuCanh({ kho_rong: 860, kho_dai: 0 }, { rong: 860, dai: 0 })).toBe(false);
+    expect(khoNhanThieuCanh({ kho_rong: 860, kho_dai: 0 }, { rong: 870, dai: 0 })).toBe(false);
+  });
+  it("tờ đặt hai cạnh, nhận thiếu một cạnh ⇒ thiếu", () => {
+    expect(khoNhanThieuCanh({ kho_rong: 650, kho_dai: 860 }, { rong: 650, dai: 0 })).toBe(true);
+    expect(khoNhanThieuCanh({ kho_rong: 650, kho_dai: 860 }, { rong: 640, dai: 860 })).toBe(false);
+  });
+  it("có dài mà không rộng ⇒ thiếu, đơn chưa ghi khổ nhận chỉ rộng ⇒ không thiếu", () => {
+    expect(khoNhanThieuCanh({ kho_rong: 0, kho_dai: 0 }, { rong: 0, dai: 860 })).toBe(true);
+    expect(khoNhanThieuCanh({ kho_rong: 0, kho_dai: 0 }, { rong: 900, dai: 0 })).toBe(false);
+  });
+});
+
 /** Nhập kho từ đợt giao: dòng yêu cầu nhập (form khoá) phải mang đúng khổ MUA của dòng đơn, vì tồn
  *  giấy tách theo khổ — nhập sai khổ là giữ chỗ/kiểm xuất đếm nhầm lô. Không còn dạng cuộn/tờ. */
 describe("khoNhapTuDongMua", () => {
@@ -22,9 +39,10 @@ describe("khoNhapTuDongMua", () => {
     expect(khoNhapTuDongMua({ hang_loai: "giay", kho_rong: 1000, kho_dai: 0 })).toEqual({ kho_rong: 1000, kho_dai: 0 });
   });
 
-  it("hàng khác giấy hoặc không khớp được dòng đơn ⇒ 0 · 0", () => {
+  it("vật tư mang khổ tuỳ chọn như giấy; hàng khác hoặc không khớp được dòng đơn ⇒ 0 · 0", () => {
     const rong = { kho_rong: 0, kho_dai: 0 };
-    expect(khoNhapTuDongMua({ hang_loai: "vat_tu", kho_rong: 5, kho_dai: 5 })).toEqual(rong);
+    expect(khoNhapTuDongMua({ hang_loai: "vat_tu", kho_rong: 700, kho_dai: 500 })).toEqual({ kho_rong: 500, kho_dai: 700 });
+    expect(khoNhapTuDongMua({ hang_loai: "thanh_pham", kho_rong: 5, kho_dai: 5 })).toEqual(rong);
     expect(khoNhapTuDongMua(undefined)).toEqual(rong);
   });
 });

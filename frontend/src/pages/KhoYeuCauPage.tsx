@@ -66,7 +66,7 @@ import {
   writeStoredKho,
 } from "./khoShared";
 import { tenDonVi, useNapTenDonVi } from "./tenDonVi";
-import { chuanKho, coDonViGoc, nhanKhoGiay } from "../lib/khoGiay";
+import { chuanKho, coDonViGoc, coKho, nhanKhoGiay, toTuKg } from "../lib/khoGiay";
 import { khoaTonKho } from "../auth/quyenKho";
 import {
   LOC_MAN_YCK_TRONG,
@@ -105,6 +105,7 @@ import {
 } from "./khoNganA";
 import { OMuaCho } from "./mua-hang/mua-cho/OMuaCho";
 import { khopGanDung } from "../utils/timGanDung";
+import { ngayVN } from "../utils/ky";
 import "./rebuild-catalog.css";
 import "./kho-request.css";
 import "./ke-toan/ke-toan.css";
@@ -576,7 +577,7 @@ function OYeuCauKho({ cot, r, onLapPhieu }: { cot: string; r: StockRequest; onLa
       const daCo = r.lines.some((l) => l.sl_da_ung > 0);
       return (
         <td className="lds-nut" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-          {FULFILLABLE.includes(r.trang_thai) && (
+          {FULFILLABLE.includes(r.trang_thai) && !(r.san_xuat_lenh_thu_hoi && r.open_voucher_id == null) && (
             <button type="button" className={r.open_voucher_id != null || daCo ? "lds-btn" : "btn btn--accent"}
               onClick={() => onLapPhieu(r)}>
               {r.open_voucher_id != null ? "Xem phiếu" : daCo ? "Lập phiếu tiếp" : "Lập phiếu"}
@@ -772,7 +773,7 @@ export function TransferDrawer({
     // NHẬP đích (per-lô + giá vốn + HSD). Giá vốn null khi thiếu quyền → bản in tự bỏ 2 cột tiền.
     const data: TransferPrintData = {
       docNo: req.ma,
-      docDate: v ? v.ngay : (req.created_at ? req.created_at.slice(0, 10) : null),
+      docDate: v ? v.ngay : (req.created_at ? ngayVN(req.created_at) : null),
       khoNguon: req.kho_nguon_ten,
       khoDich: req.kho_ten,
       nguoiLap: v?.nguoi_lap_ten ?? req.nguoi_tao_ten ?? null,
@@ -1142,6 +1143,8 @@ export function InboxRequestDrawer({
   }, [taiLai, reload]);
 
   const canFulfill = canCreate && req != null && FULFILLABLE.includes(req.trang_thai);
+  // Lệnh đã thu hồi phát hành (L-SX-14): máy chủ chặn lập / ghi sổ phiếu tiếp tới khi phát hành lại.
+  const lapDuoc = canFulfill && !(req.san_xuat_lenh_thu_hoi && req.open_voucher_id == null);
   const nhap = req?.loai === "NHAP";
   const dongYc = req?.lines ?? [];
   // Giá bán (tham khảo) — CỘT RIÊNG, chỉ dựng khi có dòng thành phẩm mang giá bán.
@@ -1191,7 +1194,7 @@ export function InboxRequestDrawer({
               )}
               {thaoTac?.(req)}
               {/* Kho đi thẳng "Chờ xử lý → Lập phiếu"; phiếu tự chuyển yêu cầu sang "đang chuẩn bị". */}
-              {canFulfill && (
+              {lapDuoc && (
                 <button type="button" className={`kna-nut${req.open_voucher_id != null ? "" : " kna-nut--chinh"}`}
                   onClick={() => onCreateVoucher(req)}>
                   {req.open_voucher_id != null ? (
@@ -1561,11 +1564,11 @@ interface AllocBlock {
   warnLotId: number | null;
 }
 
-/** Bộ lọc lô của một dòng yêu cầu: đơn vị gốc (`don_vi_goc`, máy chủ suy từ ĐVT dòng) + khổ (giấy).
- *  Vật tư khác chỉ lọc đơn vị gốc (kg và thùng không lấy lẫn). Hàng khác ⇒ rỗng. */
+/** Bộ lọc lô của một dòng yêu cầu: đơn vị gốc (`don_vi_goc`, máy chủ suy từ ĐVT dòng) + khổ (giấy;
+ *  vật tư khi dòng có ghi khổ — khổ tuỳ chọn 27/10/2026, trống thì lấy lô mọi khổ). Hàng khác ⇒ rỗng. */
 function locGiayDong(l: StockRequestLine): { goc?: string | null; kho_rong?: number; kho_dai?: number } {
   if (!coDonViGoc(l.hang_loai)) return {};
-  if (l.hang_loai !== "giay") return { goc: l.don_vi_goc || null };
+  if (l.hang_loai !== "giay" && !l.kho_rong) return { goc: l.don_vi_goc || null };
   return { goc: l.don_vi_goc || null, kho_rong: l.kho_rong, kho_dai: l.kho_dai };
 }
 
@@ -1838,7 +1841,7 @@ function VoucherCreateDrawer({
           don_gia: canViewCost ? Math.round(Number(b.donGia) || 0) : undefined,
           vi_tri: b.viTri.trim() || undefined,
           hsd: b.hsd || undefined,
-          ...(b.line.hang_loai === "giay" && b.khoRong
+          ...(coKho(b.line.hang_loai) && b.khoRong
             ? {
                 kho_rong: chuanKho(b.khoRong, b.khoDai)[0],
                 kho_dai: chuanKho(b.khoRong, b.khoDai)[1],
@@ -1924,6 +1927,7 @@ function VoucherCreateDrawer({
         ngay,
         ghi_chu: ghiChu || null,
         lines: payload,
+        ghi_so: post,
       });
       // Chứng từ đã chọn cần voucher_id → upload NGAY SAU khi tạo phiếu (trước khi ghi sổ).
       for (const f of files) {
@@ -1974,8 +1978,9 @@ function VoucherCreateDrawer({
     const lay = isNhap ? b.cap : b.lots.reduce((s, x) => s + x.so_luong, 0) / (b.heSoVeGoc || 1);
     return lay >= b.line.sl_con_lai - 1e-9;
   }).length;
-  // NHẬP: Vị trí + Hạn dùng (+ Khổ khi có dòng giấy) là cột của lưới, mỗi mặt hàng MỘT dòng.
-  const coGiay = isNhap && blocks.some((b) => b.line.hang_loai === "giay" && b.line.sl_con_lai > 0);
+  // NHẬP: Vị trí + Hạn dùng (+ Khổ khi có dòng giấy / vật tư — khổ vật tư tuỳ chọn 27/10/2026) là cột
+  // của lưới, mỗi mặt hàng MỘT dòng.
+  const coGiay = isNhap && blocks.some((b) => coKho(b.line.hang_loai) && b.line.sl_con_lai > 0);
   const soCot = (isNhap ? 8 + (coGiay ? 1 : 0) : 7) + (hienGiaBan ? 1 : 0);
   const soCanXem = isNhap ? 0 : blocks.filter(canXemDong).length;
   const dongHien = isNhap
@@ -2407,11 +2412,22 @@ function AllocRow({
   const slChuaGia = isNhap ? 0 : block.lots.reduce((s, x) => s + (x.chua_gia_goc ? x.so_luong : 0), 0);
 
   // Con số THẬT SỰ vào tồn — nhập "10 ram" mà lô ghi 419,25 kg thì phải nói ra ngay đây.
+  // Giấy tờ khai kg: tính lại theo số gõ + khổ thực nhận, làm tròn xuống như lúc ghi sổ — nhân hệ số
+  // của số đề nghị (đã làm tròn) là ra tờ lẻ / lệch 1 tờ.
+  const [rNhan, dNhan] = chuanKho(block.khoRong, block.khoDai);
+  const toNhan = l.kg_moi_dvt != null && l.gsm != null
+    ? toTuKg(block.cap * l.kg_moi_dvt, rNhan, dNhan, l.gsm) : undefined;
   const quyDoiHint =
-    isNhap && block.heSoVeGoc !== 1 && block.cap > 0 && l.don_vi_goc ? (
+    isNhap && block.heSoVeGoc !== 1 && block.cap > 0 && l.don_vi_goc && toNhan !== null ? (
       <div className="kna-phu__goi">
-        Vào tồn {fmtQty(block.cap * block.heSoVeGoc)} {tenDv(l.don_vi_goc)}
-        {l.quy_doi_dien_giai ? <> ({l.quy_doi_dien_giai})</> : null}
+        {toNhan === undefined ? (
+          <>
+            Vào tồn {fmtQty(block.cap * block.heSoVeGoc)} {tenDv(l.don_vi_goc)}
+            {l.quy_doi_dien_giai ? <> ({l.quy_doi_dien_giai})</> : null}
+          </>
+        ) : (
+          <>Vào tồn {fmtQty(toNhan)} {tenDv(l.don_vi_goc)} (làm tròn xuống theo khổ thực nhận)</>
+        )}
       </div>
     ) : null;
   // Cấp/nhập ÍT HƠN còn phải cấp → BẮT BUỘC nhập lý do; hiện ở ngăn yêu cầu.
@@ -2453,7 +2469,7 @@ function AllocRow({
         className="kna-o kna-o--nho kna-o--so"
         value={block.khoRong || null}
         onChange={(n) => onKho({ khoRong: n ?? 0 })}
-        aria-label="Khổ giấy, cạnh rộng (mm)"
+        aria-label="Khổ, cạnh rộng (mm)"
         placeholder="Rộng"
       />
       <span aria-hidden="true">×</span>
@@ -2462,7 +2478,7 @@ function AllocRow({
         className="kna-o kna-o--nho kna-o--so"
         value={block.khoDai || null}
         onChange={(n) => onKho({ khoDai: n ?? 0 })}
-        aria-label="Khổ giấy, cạnh dài (mm), để trống nếu chỉ có khổ rộng"
+        aria-label="Khổ, cạnh dài (mm), để trống nếu chỉ có khổ rộng"
         placeholder="Dài"
       />
       <span className="kna-dv">mm</span>
@@ -2503,7 +2519,7 @@ function AllocRow({
           <HangA ten={block.matLabel} anhNut={anhNut}
             phu={<>
               {block.matCode && <span className="kna-tag kna-tag--ma">{block.matCode}</span>}
-              {!(isNhap && l.hang_loai === "giay") && nhanKhoGiay(l) && <span>{nhanKhoGiay(l)}</span>}
+              {!(isNhap && coKho(l.hang_loai)) && nhanKhoGiay(l) && <span>{nhanKhoGiay(l)}</span>}
               {(l.lsx_ma || l.bai_ghep_ma) && <span>{l.lsx_ma ?? l.bai_ghep_ma}</span>}
             </>} />
         </td>
@@ -2585,7 +2601,7 @@ function AllocRow({
             )}
           </td>
         )}
-        {coGiay && <td>{!settled && l.hang_loai === "giay" ? khoGiayO : null}</td>}
+        {coGiay && <td>{!settled && coKho(l.hang_loai) ? khoGiayO : null}</td>}
         {isNhap && (
           <td className="n kna-so">
             {kcsChuaGia ? (
@@ -2675,7 +2691,9 @@ function AllocRow({
                               <td>
                                 <span className="kna-nguon">
                                   <span className="kna-tag kna-tag--ma">{lot.voucher_ma ?? lot.ma_lo}</span>
-                                  {l.hang_loai === "giay" && <span>{nhanKhoGiay({ hang_loai: "giay", kho_rong: lot.kho_rong, kho_dai: lot.kho_dai })}</span>}
+                                  {coKho(l.hang_loai) && nhanKhoGiay({ hang_loai: l.hang_loai, kho_rong: lot.kho_rong, kho_dai: lot.kho_dai }) && (
+                                    <span>{nhanKhoGiay({ hang_loai: l.hang_loai, kho_rong: lot.kho_rong, kho_dai: lot.kho_dai })}</span>
+                                  )}
                                   {lot.order_ma && <span className="kna-tag">{lot.order_ma}</span>}
                                   {lot.khach_hang && <span>{lot.khach_hang}</span>}
                                   {lot.canh_bao && <span className="kna-tag kna-tag--canh">{lot.canh_bao}</span>}

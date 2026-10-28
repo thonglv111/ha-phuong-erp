@@ -10,7 +10,8 @@ import type {
   PurchaseRequestRow,
   SupplierRow,
 } from "../../../../api/client";
-import { chuanKho, coDonViGoc } from "../../../../lib/khoGiay";
+import { chuanKho, coDonViGoc, coKho } from "../../../../lib/khoGiay";
+import { homNayVN } from "../../../../utils/ky";
 import { SO_NCC_GOI_Y } from "./constants";
 import type { ChaoGia, FormLine, FormState } from "./types";
 
@@ -20,7 +21,7 @@ import type { ChaoGia, FormLine, FormState } from "./types";
 export function khoNhapTuDongMua(
   pl: Pick<PurchaseRequestLineOut, "hang_loai" | "kho_rong" | "kho_dai"> | undefined,
 ): { kho_rong: number; kho_dai: number } {
-  if (pl?.hang_loai !== "giay") return { kho_rong: 0, kho_dai: 0 };
+  if (!pl || !coKho(pl.hang_loai)) return { kho_rong: 0, kho_dai: 0 };
   const [r, d] = chuanKho(pl.kho_rong, pl.kho_dai);
   return { kho_rong: r, kho_dai: d };
 }
@@ -31,10 +32,21 @@ export function khoNhapTuDongMua(
 export function nhanKhoMua(
   pl: Pick<PurchaseRequestLineOut, "hang_loai" | "kho_rong" | "kho_dai">,
 ): string {
-  if (pl.hang_loai !== "giay") return "";
+  if (!coKho(pl.hang_loai)) return "";
   const [r, d] = chuanKho(pl.kho_rong, pl.kho_dai);
   if (!r) return "";
   return d ? `Khổ ${r} × ${d} mm` : `Khổ ${r} mm`;
+}
+
+/** Khổ NHẬN của một dòng giấy ở đợt giao thiếu cạnh: đơn đặt giấy tờ (hai cạnh) mà nhận thiếu một
+ *  cạnh, hoặc có dài mà không có rộng. Cuộn đặt theo rộng ⇒ nhận chỉ rộng là đúng. */
+export function khoNhanThieuCanh(
+  dat: { kho_rong: number; kho_dai: number },
+  nhan: { rong: number; dai: number },
+): boolean {
+  const [r, d] = chuanKho(dat.kho_rong, dat.kho_dai);
+  const datTo = !!(r && d);
+  return (!nhan.rong && !!nhan.dai) || (datTo && !(nhan.rong && nhan.dai));
 }
 
 export function emptyLine(): FormLine {
@@ -70,9 +82,7 @@ export function noiDung(row: { content?: string | null; purpose?: string | null;
 }
 
 export function todayInputValue(): string {
-  const now = new Date();
-  const localNow = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
-  return localNow.toISOString().slice(0, 10);
+  return homNayVN();
 }
 
 export function fromRequest(row: PurchaseRequestRow): FormState {
@@ -102,6 +112,7 @@ export function fromRequest(row: PurchaseRequestRow): FormState {
       hang_id: line.hang_id,
       kho_rong: line.kho_rong,
       kho_dai: line.kho_dai,
+      dinh_luong: line.dinh_luong ?? null,
       yeu_cau_ma: line.yeu_cau_ma,
       loai_mua: line.loai_mua,
       mua_cho: line.mua_cho,
@@ -143,13 +154,16 @@ const maDv = (ma: string | null | undefined) => (ma ?? "").trim().toLowerCase();
 
 /** Khổ dòng bảng giá so với khổ dòng đơn (luật khớp khổ của máy chủ, 10/10/2026): chuẩn hoá cạnh
  *  ngắn trước rồi so bằng ⇒ "dung"; dòng giá khổ 0 · 0 = NCC bán MỌI khổ ⇒ "moi" (khớp, xếp sau dòng
- *  đúng khổ); còn lại ⇒ null. Khổ chỉ-rộng (r, 0) chỉ khớp (r, 0), không khớp khổ hai cạnh. */
+ *  đúng khổ); còn lại ⇒ null. Khổ chỉ-rộng (r, 0) chỉ khớp (r, 0), không khớp khổ hai cạnh.
+ *  Dòng VẬT TƯ trống khổ (khổ tuỳ chọn, 27/10/2026) ⇒ mọi dòng giá đều "dung" — như máy chủ không
+ *  gửi khổ thì không lọc khổ. Giấy trống khổ vẫn so tuyệt đối. */
 export function khopKho(
   item: { kho_rong?: number | null; kho_dai?: number | null },
-  line: { kho_rong?: number | null; kho_dai?: number | null },
+  line: { hang_loai?: string | null; kho_rong?: number | null; kho_dai?: number | null },
 ): "dung" | "moi" | null {
   const [ir, id] = chuanKho(item.kho_rong, item.kho_dai);
   const [r, d] = chuanKho(line.kho_rong, line.kho_dai);
+  if (line.hang_loai === "vat_tu" && !r) return "dung";
   if (ir === r && id === d) return "dung";
   if (!ir && !id) return "moi";
   return null;
@@ -255,8 +269,9 @@ export function chaoGiaChoMatHang(
     line.hang_loai && line.hang_id && i.hang_id
       ? i.hang_loai === line.hang_loai && i.hang_id === line.hang_id
       : normalizeItemName(i.item_name) === ten;
-  const laGiay = line.hang_loai === "giay";
-  // Giấy + vật tư khác tách theo nhóm đơn vị đã khai (khổ vẫn chỉ giấy).
+  // Khổ: giấy + vật tư (khổ tuỳ chọn, 27/10/2026 — `khopKho` cho vật tư trống khổ khớp mọi dòng).
+  const laGiay = coKho(line.hang_loai);
+  // Giấy + vật tư khác tách theo nhóm đơn vị đã khai.
   const coGoc = coDonViGoc(line.hang_loai);
   const unit = line.unit ?? "";
   const gocCua = (i: DongGia) => maDv(i.don_vi_goc) || traDonVi(dsDonVi, i.unit)?.goc || "";

@@ -6,7 +6,7 @@
 //   - Bảng món trải hết bề ngang: Vật tư | Khổ | Tồn khổ này | Số lượng mua | Ghi chú. Kho và mua hàng
 //     giấy tờ chỉ đếm "tờ"; tờ khác tờ ở KHỔ.
 // Toàn bộ `save` / validate ở trang cha giữ NGUYÊN.
-import { useEffect, useMemo, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import type {
   DepartmentPurchaseRequestInput,
   DepartmentPurchaseRequestRow,
@@ -20,22 +20,20 @@ import { ChonNgay } from "../../../../components/ChonNgay";
 import { Icon } from "../../../../components/Icons";
 import { DonViChonTheoHang, MaterialCombobox } from "../../../../components/MaterialCombobox";
 import { KhungKho } from "../../../../components/kho-giay/KhungKho";
-import { NganPhai } from "../../../ke-toan/shared/NganPhai";
+import { NganPhai, useDongNgan } from "../../../ke-toan/shared/NganPhai";
 import { fmtQty } from "../../../khoShared";
 import { OMuaCho } from "../../mua-cho/OMuaCho";
 import { SOURCE_TYPE_LABELS } from "../shared/constants";
-import { chuanKho, coDonViGoc } from "../../../../lib/khoGiay";
-import { emptyLine, laGiayDong, todayInputValue } from "../shared/helpers";
+import { chuanKho, coDonViGoc, coKho } from "../../../../lib/khoGiay";
+import { congNgay as congNgayVN } from "../../../../utils/ky";
+import { emptyLine, laGiayDong, phieuCoDuLieu, todayInputValue } from "../shared/helpers";
 import "../../../ke-toan/ke-toan.css";
 import "../../../kho-ngan-a.css";
 import "./yc-form-a.css";
 
-/** Ngày cách hôm nay `n` ngày, dạng yyyy-mm-dd theo giờ máy. */
+/** Ngày cách hôm nay `n` ngày, dạng yyyy-mm-dd theo giờ xưởng. */
 function congNgay(n: number): string {
-  const d = new Date(`${todayInputValue()}T00:00:00`);
-  d.setDate(d.getDate() + n);
-  const tz = new Date(d.getTime() - d.getTimezoneOffset() * 60_000);
-  return tz.toISOString().slice(0, 10);
+  return congNgayVN(todayInputValue(), n);
 }
 
 const CHON_NHANH: { nhan: string; ngay: number }[] = [
@@ -69,6 +67,12 @@ function useTonKhoa(token: string | null, lines: DepartmentPurchaseRequestLineIn
   return ton;
 }
 
+/** Nút Huỷ ở chân ngăn: đi qua cửa đóng của ngăn để cũng hỏi "Bỏ phiếu đang nhập?" khi gõ dở. */
+function NutHuy({ disabled }: { disabled: boolean }) {
+  const dong = useDongNgan();
+  return <Button variant="ghost" onClick={dong} disabled={disabled}>Huỷ</Button>;
+}
+
 export function RequestFormDrawer({
   editing,
   departmentName,
@@ -93,6 +97,10 @@ export function RequestFormDrawer({
   closeForm: () => void;
 }) {
   const { token, user } = useAuth();
+  // Gõ dở = hỏi trước khi đóng (bấm nền / Esc / nút X). TẠO MỚI: có chữ nào đã gõ là hỏi. SỬA: chỉ hỏi
+  // khi khác bản lúc mở — phiếu cũ vốn đầy dữ liệu, mở ra xem rồi đóng không có gì để mất.
+  const bangLucMo = useRef(JSON.stringify(form));
+  const dangGoDo = () => !saving && (editing ? JSON.stringify(form) !== bangLucMo.current : phieuCoDuLieu(form));
   const ton = useTonKhoa(token, form.lines);
   const coQuyenTon = !Object.values(ton).some((v) => v === null);
 
@@ -107,8 +115,9 @@ export function RequestFormDrawer({
   const laChoLenh = !!form.nguon_lenh?.length || form.loai_mua === "cho_lsx";
 
   /** Tồn của dòng. Giấy: CÙNG khổ (khổ chỉ-rộng không khớp khổ hai cạnh), tách theo đơn vị gốc —
-   *  tờ và kg không cộng được nên mỗi đơn vị một số, hiện cạnh nhau. Vật tư khác: không khổ, tách
-   *  theo đơn vị gốc như giấy (kg và thùng không cộng được). Hàng khác: một số. */
+   *  tờ và kg không cộng được nên mỗi đơn vị một số, hiện cạnh nhau. Vật tư khác: khổ tuỳ chọn
+   *  (27/10/2026) — có khổ thì cùng khổ, trống khổ thì cộng mọi khổ; tách theo đơn vị gốc như giấy
+   *  (kg và thùng không cộng được). Hàng khác: một số. */
   function tonDong(l: DepartmentPurchaseRequestLineInput): { so: number; dv: string }[] | null {
     const rows = ton[`${l.hang_loai}:${l.hang_id}`];
     if (!rows) return null;
@@ -116,10 +125,11 @@ export function RequestFormDrawer({
     const laGiay = l.hang_loai === "giay";
     const [r0, d0] = chuanKho(l.kho_rong, l.kho_dai);
     if (laGiay && !r0) return null;
+    const theoKho = laGiay || r0 > 0;
     const theoGoc = new Map<string, { so: number; dv: string }>();
     for (const r of rows) {
       const [r1, d1] = chuanKho(r.kho_rong, r.kho_dai);
-      if (laGiay && (r1 !== r0 || d1 !== d0)) continue;
+      if (theoKho && (r1 !== r0 || d1 !== d0)) continue;
       const k = r.don_vi_goc ?? "";
       const cu = theoGoc.get(k) ?? { so: 0, dv: r.don_vi_goc_ten ?? r.don_vi_goc ?? "" };
       theoGoc.set(k, { ...cu, so: cu.so + r.ton });
@@ -142,10 +152,11 @@ export function RequestFormDrawer({
     return [...theoKho.values()].map((g) => ({ rong: g.rong, dai: g.dai, ghiChu: `Tồn ${g.chu.join("  ")}` }));
   }
 
-  function themMon(m: { hang_loai: "giay" | "vat_tu"; hang_id: number; ten: string }) {
+  function themMon(m: { hang_loai: "giay" | "vat_tu"; hang_id: number; ten: string; dinh_luong?: number | null }) {
     setForm((c) => {
       const dong: DepartmentPurchaseRequestLineInput = {
         ...emptyLine(), hang_loai: m.hang_loai, hang_id: m.hang_id, item_name: m.ten,
+        dinh_luong: m.dinh_luong ?? null,
       };
       // Dòng trống mồi sẵn (form mới) thì thay luôn, khỏi để một hàng rác.
       const lines = c.lines.filter((l) => l.hang_loai || l.item_name.trim());
@@ -163,14 +174,14 @@ export function RequestFormDrawer({
         )}
       </span>
       <span className="rc__spacer" />
-      <Button variant="ghost" onClick={closeForm} disabled={saving}>Huỷ</Button>
+      <NutHuy disabled={saving} />
       <Button type="submit" form="ycmh-form" variant="accent" loading={saving}>
         <Icon name={editing ? "edit" : "send"} size={14} /> {editing ? "Cập nhật yêu cầu" : "Gửi yêu cầu"}
       </Button>
     </>
   );
 
-  const soCot = coQuyenTon ? 6 : 5;
+  const soCot = coQuyenTon ? 7 : 6;
 
   return (
     <NganPhai
@@ -187,6 +198,7 @@ export function RequestFormDrawer({
       }
       chan={chan}
       onDong={closeForm}
+      chanDong={dangGoDo}
     >
       <form
         id="ycmh-form"
@@ -263,10 +275,11 @@ export function RequestFormDrawer({
 
         <div className="ycf3-muc">Vật tư cần mua<span className="mh-tag">{mon.length} món</span></div>
         <div className="lds-bang lds-bang--nhap ycf3-khung">
-          <table className="lds-g ycf3-bang" style={{ minWidth: coQuyenTon ? 890 : 794 }}>
+          <table className="lds-g ycf3-bang" style={{ minWidth: coQuyenTon ? 986 : 890 }}>
             <colgroup>
               <col />
               <col style={{ width: 230 }} />
+              <col style={{ width: 96 }} />
               {coQuyenTon && <col style={{ width: 96 }} />}
               <col style={{ width: 160 }} />
               <col style={{ width: 160 }} />
@@ -276,6 +289,7 @@ export function RequestFormDrawer({
               <tr>
                 <th>Vật tư</th>
                 <th>Khổ</th>
+                <th className="n">Định lượng</th>
                 {coQuyenTon && <th className="n">Tồn khổ này</th>}
                 <th className="n">Số lượng mua</th>
                 <th>Ghi chú</th>
@@ -296,7 +310,7 @@ export function RequestFormDrawer({
                           chiCoNhaCungCap
                           onPick={(m) => setLine(index, {
                             hang_loai: m.hang_loai, hang_id: m.hang_id, item_name: m.ten, unit: "",
-                            kho_rong: 0, kho_dai: 0,
+                            kho_rong: 0, kho_dai: 0, dinh_luong: m.dinh_luong ?? null,
                           })}
                         />
                       </td>
@@ -321,7 +335,7 @@ export function RequestFormDrawer({
                       {line.item_name}
                     </td>
                     <td>
-                      {laGiay ? (
+                      {coKho(line.hang_loai) ? (
                         <KhungKho
                           rong={line.kho_rong ?? 0}
                           dai={line.kho_dai ?? 0}
@@ -332,6 +346,8 @@ export function RequestFormDrawer({
                         <span className="mh-mo3">Không theo khổ</span>
                       )}
                     </td>
+                    {/* Định lượng CHỈ ĐỌC — gsm khai ở danh mục giấy, không ai gõ ở chứng từ mua. */}
+                    <td className="n">{laGiay ? (line.dinh_luong ?? <span className="mh-mo3">–</span>) : ""}</td>
                     {coQuyenTon && (
                       <td className="n">
                         {t == null ? (

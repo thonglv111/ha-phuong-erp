@@ -18,6 +18,8 @@ class OrderLineOut(BaseModel):
     unit_price_snapshot: int | None
     vat_pct_estimate: int
     line_total: int | None
+    chiet_khau: int | None = None            # tiền chiết khấu nằm trong line_total (hoàn lại khách)
+    ke_gia: int | None = None                # tiền kê nằm trong line_total (giá bán sau kê)
     cost_snapshot: int | None
     phieu_thanh_phan_id: int | None = None   # pin truy vết ấn phẩm (từ dòng báo giá nguồn)
     nhom: str | None = None                  # nhãn gộp dòng khi IN xác nhận đơn (khớp báo giá)
@@ -67,6 +69,9 @@ class OrderDepositReceiptOut(BaseModel):
     status: str
     receipt_date: date | None = None
     created_at: datetime
+    #: Phiếu gộp nhiều chứng từ (17/10/2026): `amount` là phần cọc của đơn này, `tong_phieu` cả phiếu.
+    gop: bool = False
+    tong_phieu: int | None = None
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -96,6 +101,8 @@ class OrderUpdate(BaseModel):
     """Chỉ sửa khi đơn còn NHÁP — chỉ thông tin ĐẶT HÀNG. Dòng + giá + VAT BẤT BIẾN (đổi = tạo
     nháp mới), KHÔNG sửa qua đây. Field None = giữ nguyên."""
     deposit_pct: float | None = None   # % cọc — sale sửa trên đơn khi còn nháp
+    # Cọc gõ bằng SỐ TIỀN (20/10/2026). Gửi số này là xoá `deposit_pct` và ngược lại.
+    deposit_amount: int | None = Field(default=None, ge=0)
     customer_po_no: str | None = None
     delivery_committed_date: date | None = None
     delivery_address: str | None = None
@@ -172,12 +179,17 @@ class OrderRow(BaseModel):
     total: int | None                   # Σ line_total (trước VAT)
     total_with_vat: int
     deposit_pct: float | None
-    deposit_required: int               # deposit_pct% × total_with_vat
+    deposit_amount: int | None = None   # cọc gõ bằng số tiền — thắng deposit_pct
+    deposit_required: int               # services.coc.coc_phai_thu
     deposit_received: int               # Σ phiếu thu cọc received (V5)
     deposit_ok: bool
     # Đơn đã huỷ: Σ phiếu chi TRẢ LẠI CỌC còn hiệu lực. Cọc còn giữ = deposit_received − số này.
     # Lên dòng danh sách từ 13/10/2026 để cột Cọc của đơn huỷ nói "Còn giữ … / Đã trả lại".
     deposit_refunded: int = 0
+    # Đơn đã huỷ (17/10/2026): tiền khách đã đưa = cọc + tiền đã thu của hoá đơn đã huỷ; còn giữ =
+    # phần chưa trả lại — cùng số hàng "Chờ trả lại khách" của Phiếu chi. Đơn chưa huỷ để 0.
+    tien_khach_da_nhan: int = 0
+    tien_khach_con_giu: int = 0
     delivery_committed_date: date | None
     sale_user_id: int | None
     sale_name: str | None

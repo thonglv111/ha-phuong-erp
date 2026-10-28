@@ -21,8 +21,10 @@ export const COT_MON: CotMH[] = [
   { key: "chon", label: "Chọn", coDinh: true, w: 40 },
   { key: "vat_tu", label: "Vật tư", coDinh: true, w: 260 },
   { key: "yc", label: "Yêu cầu", w: 150 },
+  { key: "nv", label: "NV yêu cầu", w: 160 },
   { key: "can", label: "Cần hàng", w: 200 },
   { key: "kho", label: "Khổ", w: 120 },
+  { key: "dl", label: "Định lượng", w: 100, n: true },
   { key: "sl", label: "Số lượng", w: 110, n: true },
   { key: "mua_cho", label: "Mua cho", w: 160 },
   { key: "don", label: "Đơn mua", w: 150 },
@@ -31,10 +33,10 @@ export const COT_MON: CotMH[] = [
 ];
 
 function khoMon(r: YeuCauMonRow) {
-  if (r.hang_loai !== "giay") return <span className="lds-mu3">Không theo khổ</span>;
+  if (r.hang_loai !== "giay" && r.hang_loai !== "vat_tu") return <span className="lds-mu3">Không theo khổ</span>;
   if (r.kho_rong > 0 && r.kho_dai > 0) return `${r.kho_rong} × ${r.kho_dai} mm`;
   if (r.kho_rong > 0) return `khổ ${r.kho_rong} mm`;
-  return <span className="lds-mu3">Không ghi khổ</span>;
+  return <span className="lds-mu3">{r.hang_loai === "giay" ? "Không ghi khổ" : "Không khổ"}</span>;
 }
 
 /** Chú thích của mã yêu cầu: nội dung, bộ phận và người yêu cầu, ngày tạo. */
@@ -208,6 +210,12 @@ export function BangMonYeuCau({
                               )}
                             </td>
                           );
+                        case "nv":
+                          return (
+                            <td key={c.key} title={r.requesting_department_name ?? undefined}>
+                              {r.requested_by_name || <span className="lds-mu3">Không rõ</span>}
+                            </td>
+                          );
                         case "can":
                           return (
                             <td key={c.key}>
@@ -216,6 +224,9 @@ export function BangMonYeuCau({
                           );
                         case "kho":
                           return <td key={c.key}>{khoMon(r)}</td>;
+                        case "dl":
+                          // gsm khai ở danh mục giấy — chỉ đọc (spec 2026-10-24 §6).
+                          return <td key={c.key} className="n">{r.hang_loai === "giay" ? (r.dinh_luong ?? <span className="lds-mu3">–</span>) : ""}</td>;
                         case "sl":
                           return (
                             <td key={c.key} className="n">

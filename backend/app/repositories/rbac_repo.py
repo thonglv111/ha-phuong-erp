@@ -14,6 +14,23 @@ from ..models.role import SCOPE_ALL, SCOPE_DEPARTMENT, SCOPE_OWN, Role, RolePerm
 from ..models.unit_level import UnitLevel
 from ..models.user import User
 
+#: Ô LUÔN BẬT, không tắt được (15/10/2026, mg 0412) — việc người lao động làm cho CHÍNH MÌNH:
+#: chấm công, gửi đơn nghỉ, gửi phiếu tăng ca, xem phiếu lương. Vai mới sinh ra đã có;
+#: `role_service.save_matrix` ép bật lúc lưu nên client gửi tắt cũng không tắt được.
+#:   · Chấm công / Nghỉ phép / Tăng ca: Xem + Thao tác. Thao tác ở đây là gửi của mình; sửa dữ
+#:     liệu chung (ca, điểm chấm công, lịch) còn đòi phạm vi "Tất cả" + ô chi tiết riêng.
+#:   · Lương: CHỈ Xem. Thao tác của Lương gồm sửa mức lương, cấu hình lương, khoản thu nhập —
+#:     khoá bật là mọi nhân viên sửa được lương.
+#:   · Hồ sơ của tôi: Xem (mg 0410).
+_GHI = ("can_create", "can_update", "can_delete")
+O_LUON_BAT: dict[str, tuple[str, ...]] = {
+    "self_service": ("can_read",),
+    "cham_cong": ("can_read", *_GHI),
+    "nghi_phep": ("can_read", *_GHI),
+    "tang_ca": ("can_read", *_GHI),
+    "luong": ("can_read",),
+}
+
 
 class ModuleRepository:
     def __init__(self, db: Session) -> None:
@@ -240,18 +257,10 @@ class DepartmentRepository:
         self.db.refresh(dept)
         return dept
 
-    def set_la_to_cat(self, dept: Department, value: bool) -> Department:
-        """Đánh dấu / bỏ dấu TỔ CẮT (mg 0355). Đích danh — KHÔNG cascade cây con, như `la_to_in`."""
-        dept.la_to_cat = bool(value)
-        self.db.commit()
-        self.db.refresh(dept)
-        return dept
-
-    def dept_ids_to_cat(self) -> set[int]:
-        """Id tổ bật cờ TỔ CẮT — chỉ tổ TỰ bật, không kế thừa cây. Chốt giấy sau phát hành hỏi câu này."""
-        return set(self.db.execute(
-            select(Department.id).where(Department.la_to_cat.is_(True))
-        ).scalars().all())
+    def dept_ids_khoi_san_xuat(self) -> set[int]:
+        """Id phòng/tổ thuộc KHỐI SẢN XUẤT — tự bật `la_san_xuat` hoặc có tổ tiên bật (kế thừa cây,
+        cả tổ cha lẫn tổ lá). Lương hỏi câu này để biết ai tính 2 lương (chủ chốt 20/10/2026)."""
+        return {d.id for d in self.production_departments(fallback_all=False)}
 
     def dept_ids_to_in(self) -> set[int]:
         """Id tổ bật cờ TỔ IN — CHỈ tổ TỰ bật, KHÔNG kế thừa cây (cùng luật `dept_ids_giao_hang`).
@@ -332,14 +341,14 @@ class RoleRepository:
     #: được gán vai không tự chấm công nổi, và mỗi lần thêm vai lại phải nhớ tick tay — nhớ được
     #: một lần, quên từ lần thứ hai. Khác trước ở chỗ: nay chúng HIỆN trên ma trận và GỠ ĐƯỢC,
     #: chứ không phải luật ngầm "ai đăng nhập cũng làm được".
-    O_MAC_DINH: tuple[str, ...] = ("self_service", "noi_quy")
+    O_MAC_DINH: tuple[str, ...] = ("self_service", "noi_quy", *O_LUON_BAT)
 
     def create(self, *, name: str, department_id: int) -> Role:
         role = Role(name=name, department_id=department_id)
         self.db.add(role)
         self.db.commit()
         self.db.refresh(role)
-        for khoa in self.O_MAC_DINH:
+        for khoa in dict.fromkeys(self.O_MAC_DINH):
             # Module chưa tồn tại (DB cũ chưa chạy migration) thì bỏ qua — khoá ngoại sẽ vỡ.
             # ⚠️ Tra theo CỘT `key`, không dùng `db.get(Module, khoa)`: khoá chính của bảng là `id`
             # (số), nên `get` bằng chuỗi luôn trả None và nhánh này lặng lẽ bỏ qua MỌI lần.
@@ -348,9 +357,12 @@ class RoleRepository:
                 continue
             # `self_service` cần CẢ ô Thao tác (`can_create`) — nếu không thì vai mới gán
             # xong, thợ mở màn Chấm công ra mà không bấm được nút nào (đổi 11/08/2026).
+            luon_bat = O_LUON_BAT.get(khoa, ())
             self.db.add(RolePermission(
                 role_id=role.id, module_key=khoa, can_read=True,
-                can_create=(khoa == "self_service"),
+                can_create=(khoa == "self_service" or "can_create" in luon_bat),
+                can_update="can_update" in luon_bat,
+                can_delete="can_delete" in luon_bat,
                 # `noi_quy` là tài liệu CHUNG toàn công ty ⇒ phạm vi `all` ngay từ lúc sinh vai
                 # (24/09/2026). Để mặc định `own` thì ô chọn phạm vi — nay đã khoá về một lựa
                 # chọn "Tất cả" — hiện RỖNG vì giá trị đang lưu không nằm trong danh sách.
@@ -447,6 +459,17 @@ class RoleRepository:
                 RolePermission.module_key == module_key,
             )
         ).scalar_one_or_none()
+
+    def permission_by_roles(self, role_ids, module_key: str) -> dict[int, RolePermission]:
+        """`{role_id: dòng quyền của module}` cho nhiều vai trong MỘT truy vấn — `get_permission`
+        của cả danh sách người. Vai chưa có dòng quyền thì vắng mặt."""
+        ids = sorted({int(i) for i in (role_ids or []) if i is not None})
+        if not ids:
+            return {}
+        return {p.role_id: p for p in self.db.execute(
+            select(RolePermission).where(
+                RolePermission.role_id.in_(ids), RolePermission.module_key == module_key)
+        ).scalars()}
 
     def permissions_for(self, role_id: int) -> list[RolePermission]:
         return list(

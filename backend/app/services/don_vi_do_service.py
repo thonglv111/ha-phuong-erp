@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
+from functools import lru_cache
 
 from ..models.don_vi_do import HO_GOI_Y
 from .bien_cong_thuc import LOAI_QUY_DOI, bien_cho
@@ -18,6 +19,7 @@ from .catalog_base import (
     CatalogDuplicate, CatalogError, CatalogNotFound, CatalogService, CatalogValidationError,
 )
 from ..repositories.don_vi_do_repo import DonViDoRepository
+from .kho_giay import GIAY_DON_VI_BAT_BUOC
 from .quy_doi_service import (
     BIEN, _so, bien_trong, cap_map, cum_tinh, duong_di, he_so_duong,
 )
@@ -29,13 +31,20 @@ from .thanh_phan_engine import safe_eval
 SAI_SO = 1e-6
 
 
+@lru_cache(maxsize=2048)
 def cong_thuc_chu(cong_thuc: str) -> str:
     """Công thức → chữ đọc được: `dinh_luong * dai_in * rong_in` → "Định lượng giấy × Dài tờ in ×
-    Rộng tờ in". Nhãn lấy từ TỪ ĐIỂN CHUNG nên thêm biến mới là câu này tự đọc được."""
+    Rộng tờ in". Nhãn lấy từ TỪ ĐIỂN CHUNG nên thêm biến mới là câu này tự đọc được.
+
+    Nhớ theo chuỗi công thức (26/10/2026): từ điển `BIEN` là hằng của module nên kết quả chỉ phụ
+    thuộc chuỗi; trải lịch một bàn tháng gọi lại cùng vài công thức hàng trăm lần."""
     ra = cong_thuc or ""
     for b in bien_cho(LOAI_QUY_DOI):
         ra = re.sub(rf"\b{b['ma']}\b", b["nhan"], ra)
     return ra.replace("*", "×").replace("/", "÷")
+
+
+_BIEN_DAI_TRUOC = tuple(sorted(bien_cho(LOAI_QUY_DOI), key=lambda x: -len(x["ma"])))
 
 
 def cong_thuc_the_so(cong_thuc: str, ctx: dict) -> str:
@@ -47,8 +56,11 @@ def cong_thuc_the_so(cong_thuc: str, ctx: dict) -> str:
     Biến không có trong `ctx` thì GIỮ NGUYÊN mã — thà lộ tên biến còn hơn in số 0 giả.
     """
     ra = cong_thuc or ""
-    for b in sorted(bien_cho(LOAI_QUY_DOI), key=lambda x: -len(x["ma"])):
-        if b["ma"] in ctx and ctx[b["ma"]] is not None:
+    # Chỉ đụng biến CÓ trong công thức (26/10/2026) — thế mã bằng số không đẻ ra mã mới nên kết quả
+    # y như duyệt cả từ điển, mà bớt hàng chục lượt `re.sub` cho mỗi bước khi trải lịch.
+    co = set(re.findall(r"\w+", ra))
+    for b in _BIEN_DAI_TRUOC:
+        if b["ma"] in co and b["ma"] in ctx and ctx[b["ma"]] is not None:
             ra = re.sub(rf"\b{b['ma']}\b", _so(ctx[b["ma"]]), ra)
     return ra.replace("*", "×").replace("/", "÷")
 
@@ -73,6 +85,12 @@ class DonViDoNotFound(DonViDoError, CatalogNotFound):
 # Don vi va cap quy doi la HAI bang, danh so rieng => hai chuoi target rieng.
 LOAI_DON_VI = "don_vi_do"
 LOAI_CAP = "don_vi_quy_doi"
+
+
+def la_don_vi_khoa(ma: str | None) -> bool:
+    """Tờ + kg bị KHOÁ ở module Đơn vị & quy đổi (chốt 18/10/2026): mọi mã giấy bắt buộc có hai
+    nhóm này. Không xoá, không ngừng dùng, không đổi mã; tên và quy đổi vẫn sửa được."""
+    return (ma or "").strip().lower() in GIAY_DON_VI_BAT_BUOC
 
 
 class DonViDoService(CatalogService):
@@ -100,6 +118,9 @@ class DonViDoService(CatalogService):
         if not (data.get("ten") or "").strip():
             raise DonViDoValidationError("Tên đơn vị không được trống.")
         self._kiem_trung_ten(data, obj)
+        if obj is not None and la_don_vi_khoa(obj.ma)                 and (data.get("ma") or "").strip().lower() != (obj.ma or "").strip().lower():
+            raise DonViDoValidationError(
+                f"Không đổi được mã «{obj.ma}» — tờ và kg là đơn vị bắt buộc của giấy.")
         # `tram_dong_giay` (cờ TRẠM trên dòng giấy) GỠ 06/09/2026. Nó là lớp trung gian cho một thứ
         # không cần trung gian: dòng giấy có ĐÚNG 5 chặng đóng cứng trong engine, cờ này chỉ cho
         # đổi TÊN chặng chứ không thêm được chặng thứ 6 — đổi lại bắt người khai đơn vị (việc của
@@ -108,6 +129,17 @@ class DonViDoService(CatalogService):
         # CÁCH ĐO của đơn vị (`cong_thuc`, mg 0192) GỠ 17/08/2026 — xem mg `0215`. Module này nay
         # chỉ còn HAI việc: khai đơn vị, và quy đổi giữa các đơn vị bằng hệ số cố định. Câu "một
         # lệnh cần bao nhiêu" thuộc về MÓN / MÁY / ĐẦU VIỆC / BƯỚC, mỗi nơi đã có ô riêng.
+
+    def _blockers(self, obj) -> list[str]:
+        if la_don_vi_khoa(obj.ma):
+            return ["tờ và kg là đơn vị bắt buộc của giấy"]
+        return []
+
+    def dat_active(self, item_id: int, active: bool, actor_id: int | None = None):
+        if not active and la_don_vi_khoa(self.get(item_id).ma):
+            raise DonViDoValidationError(
+                "Không ngừng dùng được — tờ và kg là đơn vị bắt buộc của giấy.")
+        return super().dat_active(item_id, active, actor_id)
 
     def _kiem_trung_ten(self, data: dict, obj=None) -> None:
         """Chặn hai đơn vị cùng TÊN (bỏ hoa thường, bỏ khoảng trắng hai đầu).
