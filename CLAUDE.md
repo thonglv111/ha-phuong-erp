@@ -43,6 +43,13 @@ progress.md ĐÃ CŨ (dừng ở RBAC) — ĐỪNG tin nó để biết trạng 
 - Biên dịch XeLaTeX 2 lần, 0 tham chiếu treo, dọn `*.aux *.log *.out *.toc`. Đổi `\label` thì kiểm lại
   liên kết chéo từ PDF Kinh doanh sang PDF Cấu hình. Commit .tex + .pdf + ảnh cùng commit với code.
 - Thay đổi không đụng nội dung tài liệu nào thì nói rõ một câu "không ảnh hưởng tài liệu" trong báo cáo.
+- Tài liệu RIÊNG của Hà Phương nằm ở `docs/huong-dan-ha-phuong/` (cùng hai file .tex trên, đã bỏ các phân hệ
+  HP tắt: lương, khoán, chấm công, nghỉ phép, xe, giao hàng, hoa hồng, tài sản, sửa chữa; thêm Xuất hàng ở đơn
+  bán; ảnh chụp bằng dữ liệu HP). `docs/huong-dan-cau-hinh/` và `docs/huong-dan-kinh-doanh/` là bản SVN đi theo
+  merge, ĐỪNG giao cho HP.
+- Merge `svn/dev` mà commit có sửa .tex của SVN → BẮT BUỘC sửa đoạn tương ứng trong bản HP cùng lượt merge
+  (bỏ qua phần thuộc phân hệ HP đã tắt), ảnh đổi thì chụp lại trên HP dev, biên dịch lại PDF HP. Xem nhanh:
+  `git diff <trước-merge>..HEAD -- docs/huong-dan-cau-hinh docs/huong-dan-kinh-doanh`.
 
 ## Bẫy kỹ thuật — sai là vỡ DB thật (BẮT BUỘC nhớ)
 
