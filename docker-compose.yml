@@ -172,7 +172,7 @@ services:
       SEED_DEMO: ${SEED_DEMO:-false}     # production: KHÔNG seed dữ liệu demo
       # Hà Phương không dùng lương, khoán, hoa hồng, giao hàng, tài sản & CCDC, chấm công, sửa chữa & bảo dưỡng
       # (docs/prd-tat-phan-he-theo-ban-cai.md).
-      PHAN_HE_TAT: ${PHAN_HE_TAT:-luong,khoan,hoa_hong,giao_hang,tai_san,cham_cong,sua_chua}
+      PHAN_HE_TAT: ${PHAN_HE_TAT:-luong,khoan,hoa_hong,giao_hang,tai_san,cham_cong,sua_chua,ke_gia}
       CORS_ORIGINS: ${CORS_ORIGINS}
       # Gốc URL của frontend cho QR trên phiếu công nghệ. RỖNG = rơi về origin ĐẦU của
       # CORS_ORIGINS (`config.frontend_origin`) = đúng hành vi hôm nay, deploy hiện tại không đổi
