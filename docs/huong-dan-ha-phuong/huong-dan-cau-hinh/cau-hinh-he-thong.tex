@@ -190,6 +190,10 @@ Chọn phòng ở cây, bấm \oo{Chỉnh sửa}.
 
 Xong bấm \oo{Lưu thay đổi} ở chân hộp.}
 
+Phòng hay tổ đi giao hàng thì bật thêm công tắc \oo{Bộ phận Giao hàng} trong hộp này. Cờ không áp cho tổ con: tổ con
+có người giao thì bật ở chính tổ đó. Lúc Xuất hàng chọn \oo{Giao nội bộ}, ô \oo{Người giao} chỉ liệt kê người đang
+làm việc trong phòng, tổ bật cờ này. Cây bên trái có nhãn \oo{Giao hàng} cạnh phòng đã bật.
+
 % ============================================================
 \section{Phân quyền}\label{phan-quyen}
 
@@ -423,6 +427,14 @@ giấy. Lịch sử giá thì chỉ \oo{Xem giá} của Giấy mới mở đư�
 
 Năm màn ở cuối nhóm (\oo{Thành phẩm}, \oo{Khuôn}, \oo{Khai báo kho}, \oo{Tiêu chí KCS}, \oo{Mục thu chi}) chỉ có \oo{Xem} và \oo{Thao tác}, không có quyền chi tiết.
 
+Hai dòng riêng của In Hà Phương nằm trong cùng nhóm:
+\begin{itemize}
+\item \oo{Hàng thương mại} (mục \ref{danh-muc-hang-thuong-mai}): có \oo{Nhân bản} và \oo{Xem giá}. Không bật
+\oo{Xem giá} thì cột \oo{Giá bán} để trống, sửa mặt hàng vẫn giữ nguyên giá cũ.
+\item \oo{Xe giao hàng} (mục \ref{danh-muc-giao-hang}): chỉ có \oo{Xem} và \oo{Thao tác}. Người lập Xuất hàng vẫn
+chọn được xe dù không có dòng này.
+\end{itemize}
+
 \Needspace*{12\baselineskip}
 \subsection{Đơn vị \& quy đổi}\label{danh-muc-don-vi}
 
@@ -654,6 +666,55 @@ Bấm một dòng để mở:
 \so{3} \oo{Đơn hàng đầu tiên} và \oo{Khách hàng}: chỉ đọc.
 
 Thành phẩm thuộc về một khách. Khách khác đặt cùng tên thì phần mềm tạo một mã khác.}
+
+\Needspace*{14\baselineskip}
+\subsection{Hàng thương mại}\label{danh-muc-hang-thuong-mai}
+
+\begin{boicanh}
+Hàng thương mại là hàng mua về rồi bán lại, không qua sản xuất. \duong{Cấu hình danh mục > Hàng thương mại}, nằm
+cạnh Vật tư khác. Mặt hàng ở đây mới chọn được trên đơn thương mại (cuốn Kinh doanh). Một mặt hàng chỉ thuộc một
+màn: tiệm bán lại đúng thứ xưởng đang dùng (giấy A4, keo) thì khai một mã hàng thương mại riêng, tồn không chung với
+vật tư sản xuất.
+\end{boicanh}
+
+Bấm \oo{Thêm} rồi khai:
+
+\begin{itemize}
+\item \oo{Mã}, \oo{Tên}.
+\item \oo{Đơn vị tính (ĐVT)} và \oo{Đơn vị thêm}: như Vật tư khác (mục \ref{danh-muc-vat-tu}). Mặt hàng bán được
+theo mọi đơn vị đã khai ở hai ô này.
+\item \oo{Giá bán theo đơn vị}: mỗi đơn vị một ô giá, chưa gồm VAT, ví dụ cái 5.000 đ, hộp 45.000 đ. Bán theo đơn vị
+nào thì dòng đơn tự lấy giá đó, người bán sửa được trên dòng. Đơn vị để trống giá thì dòng đơn trống giá, phần mềm
+không quy đổi giá từ đơn vị khác.
+\item \oo{Ghi chú}.
+\end{itemize}
+
+Hàng về tiệm bằng mua để tồn như vật tư: yêu cầu mua, đơn mua, nhận hàng. Muốn biết tồn ở tiệm thì khai một kho
+\q{Cửa hàng} ở \duong{Cấu hình danh mục > Khai báo kho} (mục \ref{danh-muc-kho}) và cấp quyền kho đó cho nhân
+viên cửa hàng. Phần mềm không đặt tên kho cứng: \q{Cửa hàng} là một kho như mọi kho, nhập và xuất ở kho nào cũng được
+theo quyền kho của người làm.
+
+\Needspace*{14\baselineskip}
+\subsection{Khai cho giao hàng}\label{danh-muc-giao-hang}
+
+\begin{boicanh}
+Mỗi lần Xuất hàng, người xuất chọn một trong ba cách giao: \oo{Không cần giao}, \oo{Giao nội bộ} (nhân viên của
+mình đi giao), \oo{Thuê vận chuyển}. Hai cách sau lấy người, xe và đơn vị vận chuyển từ ba chỗ khai dưới đây.
+\end{boicanh}
+
+\begin{enumerate}
+\item Người giao: bật cờ \oo{Bộ phận Giao hàng} cho phòng, tổ đi giao (mục \ref{nhan-su-sua-phong}).
+\item Xe: \duong{Cấu hình danh mục > Xe giao hàng}. Mỗi xe khai \oo{Biển số}, \oo{Tên}, \oo{Người phụ trách} và
+\oo{Ghi chú}. Người phụ trách chỉ chọn được người thuộc bộ phận giao hàng. Lúc Xuất hàng chọn người giao thì ô
+\oo{Xe} tự điền xe người đó phụ trách, đổi được. Xe bán đi thì bấm ngừng dùng, các lần giao cũ vẫn giữ biển số.
+\item Đơn vị vận chuyển: \duong{Thu mua > Nhà cung cấp}, mở nhà cung cấp, bật công tắc \oo{Đơn vị vận chuyển} ở
+tab thông tin chung. Chỉ nhà cung cấp đang hoạt động có cờ này mới hiện trong ô \oo{Đơn vị vận chuyển} lúc Xuất
+hàng. Bảng nhà cung cấp có nhãn \oo{Vận chuyển} ở tên.
+\end{enumerate}
+
+Tiền cước của lần thuê vận chuyển chờ chi ở \duong{Kế toán > Phiếu chi}, mục \oo{Cước chờ chi}. Kế toán tick nhiều
+lần giao cùng một đơn vị vận chuyển để lập một phiếu chi, chọn \oo{Mục chi} cho phiếu. Phiếu chi huỷ thì cước quay
+lại hàng chờ. Tiền cước chỉ người có quyền \oo{Xem} của Phiếu chi mới thấy.
 
 % ============================================================
 \Needspace*{14\baselineskip}
