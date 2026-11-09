@@ -19478,6 +19478,56 @@ def _migrate_ke_hoach_bo_phan(db: Session) -> None:
 MIGRATIONS.append(("0455_ke_hoach_bo_phan", _migrate_ke_hoach_bo_phan))
 
 
+def _migrate_giao_don_lam_lenh(db: Session) -> None:
+    """0456 (08/11/2026) — giao đơn ở Hàng chờ tiếp nhận cho người làm lệnh
+    (docs/design-giao-don-lam-lenh.md). Bốn cột trên `orders`: người được giao, lúc giao, người giao,
+    lúc người được giao mở đơn lần đầu (chấm "chưa mở"). Đơn đang chờ lúc lên bản ở trạng thái Chưa
+    giao (NULL) — không backfill. Ô quyền "Giao đơn" dùng lại cột có sẵn `role_permissions.can_reassign`
+    của khoá `san_xuat`, không đổi schema quyền.
+
+    Idempotent: đọc cột TRƯỚC lệnh ghi đầu tiên rồi chỉ thêm cột còn thiếu."""
+    insp = inspect(db.get_bind())
+    if "orders" not in insp.get_table_names():
+        return
+    cols = _existing_columns(insp, "orders")
+    la_pg = (db.get_bind().dialect.name or "") == "postgresql"
+    tg = "TIMESTAMP WITH TIME ZONE" if la_pg else "TIMESTAMP"
+    nguoi = "INTEGER REFERENCES users(id) ON DELETE SET NULL"
+    moi = {
+        "nguoi_lam_lenh_id": nguoi,
+        "giao_lam_lenh_at": tg,
+        "nguoi_giao_lam_lenh_id": nguoi,
+        "nguoi_lam_lenh_mo_at": tg,
+    }
+    for c, kieu in moi.items():
+        if c not in cols:
+            db.execute(text(f"ALTER TABLE orders ADD COLUMN {c} {kieu}"))
+    db.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_orders_nguoi_lam_lenh_id ON orders (nguoi_lam_lenh_id)"))
+    db.commit()
+
+
+MIGRATIONS.append(("0456_giao_don_lam_lenh", _migrate_giao_don_lam_lenh))
+
+
+def _migrate_cham_don_chuyen_sx_chi_nguoi_giao(db: Session) -> None:
+    """0457 (08/11/2026) — chấm đỏ "đơn mới chuyển sản xuất" chỉ dành cho người có ô Giao đơn.
+
+    Từ 0456 dòng `don_chuyen_sx` ghi kèm `required_action='reassign'`; dòng cũ ghi trước đó để NULL
+    nên ai có quyền Xem ở Lệnh sản xuất (kể cả người làm lệnh chưa được giao gì) vẫn thấy chấm.
+    Gắn lại ô quyền cho các dòng cũ đó. Idempotent: chỉ đụng dòng còn NULL."""
+    insp = inspect(db.get_bind())
+    if "module_notifications" not in insp.get_table_names():
+        return
+    db.execute(text(
+        "UPDATE module_notifications SET required_action = 'reassign' "
+        "WHERE channel = 'san_xuat' AND event_type = 'don_chuyen_sx' AND required_action IS NULL"))
+    db.commit()
+
+
+MIGRATIONS.append(("0457_cham_don_chuyen_sx_chi_nguoi_giao", _migrate_cham_don_chuyen_sx_chi_nguoi_giao))
+
+
 def _chep_quyen_module(db: Session, insp, *, cu: str, moi: str, nhan: str) -> None:
     """Khai module quyền MỚI `moi` và chép nguyên bit của `cu` cho mọi vai đang có `cu` (cùng khuôn
     mg 0296). Module mới nằm trong `SCOPELESS_MODULES` ⇒ scope ghi thẳng 'all'. Idempotent."""
@@ -19587,3 +19637,97 @@ def _migrate_giao_hang_hp(db: Session) -> None:
 
 
 MIGRATIONS.append(("0463_giao_hang_hp", _migrate_giao_hang_hp))
+
+
+KET_MOC_CU = "Giờ cũ của bàn kéo thả, chưa phải giờ hẹn đẩy. Hẹn lại giờ."
+
+
+def _migrate_xep_lich_hen_day(db: Session) -> None:
+    """0470 (08/11/2026) — bàn Xếp lịch thành bàn hẹn đẩy (docs/design-go-toc-do-may-va-xep-lich.md).
+
+    · `xep_lich_lenh.nguoi_hen_id INTEGER NULL` — soft → `users.id`; backfill = `created_by` (mốc cũ
+      coi như do người đặt mốc hẹn).
+    · `xep_lich_lenh.ket_ly_do TEXT NULL`, `xep_lich_lenh.ket_luc TIMESTAMPTZ NULL` — tới giờ mà đẩy
+      không được. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "xep_lich_lenh" not in insp.get_table_names():
+        return
+    co = _existing_columns(insp, "xep_lich_lenh")
+    # Đọc TRƯỚC lệnh ghi đầu tiên: inspector gọi sau UPDATE trên SQLite cuốn mất phần đã ghi.
+    lsx_co_tt = ("lsx" in insp.get_table_names()
+                 and "trang_thai" in _existing_columns(insp, "lsx"))
+    kieu_gio = "TIMESTAMP WITH TIME ZONE" if db.get_bind().dialect.name == "postgresql" else "DATETIME"
+    them_hen = "nguoi_hen_id" not in co
+    if them_hen:
+        db.execute(text("ALTER TABLE xep_lich_lenh ADD COLUMN nguoi_hen_id INTEGER"))
+    if "ket_ly_do" not in co:
+        db.execute(text("ALTER TABLE xep_lich_lenh ADD COLUMN ket_ly_do TEXT"))
+    if "ket_luc" not in co:
+        db.execute(text(f"ALTER TABLE xep_lich_lenh ADD COLUMN ket_luc {kieu_gio}"))
+    if them_hen:
+        from .models.lsx import TT_DA_LAP_KE_HOACH, TT_SAN_SANG
+
+        db.execute(text("UPDATE xep_lich_lenh SET nguoi_hen_id = created_by WHERE nguoi_hen_id IS NULL"))
+        # Mốc cũ của bàn kéo thả là giờ BẮT ĐẦU chạy, không phải giờ hẹn đẩy, và đa phần đã trôi
+        # qua: để nguyên thì vòng tự đẩy thả cả loạt lệnh xuống xưởng ngay phút đầu. Lệnh chưa đẩy
+        # mang mốc cũ vào tab Kẹt kèm lý do, người điều phối hẹn lại giờ.
+        if lsx_co_tt:
+            db.execute(text(
+                "UPDATE xep_lich_lenh SET ket_ly_do = :ly_do, ket_luc = CURRENT_TIMESTAMP "
+                "WHERE lsx_id IN (SELECT id FROM lsx WHERE trang_thai IN (:a, :b))"),
+                {"ly_do": KET_MOC_CU, "a": TT_SAN_SANG, "b": TT_DA_LAP_KE_HOACH})
+    db.commit()
+
+
+MIGRATIONS.append(("0470_xep_lich_hen_day", _migrate_xep_lich_hen_day))
+
+
+def _migrate_ke_hoach_tung_bo_phan(db: Session) -> None:
+    """0471 (08/11/2026; số gốc 0456 trùng Giao đơn nên đổi lúc gộp dev 09/11/2026).
+
+    Kế hoạch bộ phận thôi là MỘT mục ở khối Sản xuất: mỗi bộ phận có mục
+    "Kế hoạch" của riêng nó dưới khối Tổ sản xuất, và MỘT DÒNG QUYỀN riêng `ke_hoach_bp_<id bộ phận>`
+    (cùng khuôn dòng theo tổ / theo kho; chủ dự án: "mỗi module sinh ra phải có quyền tương ứng").
+
+    1. Sinh dòng `ke_hoach_bp_<id>` cho mọi bộ phận hiện có (sau này `dong_bo_dong_quyen_ke_hoach`
+       giữ khớp cây lúc khởi động). Vai đang có Xem ở dòng cũ `ke_hoach_bo_phan` được chép Xem (và
+       Giao việc nếu có Thao tác) sang MỌI dòng mới, phạm vi Tất cả — dòng theo bộ phận không có
+       phạm vi theo người. Dự án chưa có người dùng thật nên chép rộng không lộ gì.
+    2. Gỡ dòng cũ `ke_hoach_bo_phan` cùng mọi ô đã cấp.
+    3. Gỡ cột `san_xuat_cong_viec.thu_tu_xep`: kế hoạch không sắp thứ tự chạy nữa (doc §11).
+    Idempotent. Đọc cột/bảng TRƯỚC lệnh ghi đầu tiên."""
+    insp = inspect(db.get_bind())
+    tables = set(insp.get_table_names())
+    cols = _existing_columns(insp, "san_xuat_cong_viec") if "san_xuat_cong_viec" in tables else set()
+    co_cot = ([c for c in sorted(_existing_columns(insp, "role_permissions")) if c.startswith("can_")]
+              if "role_permissions" in tables else [])
+    bp = sorted(set(_bo_phan_theo_cay(db).values())) if "departments" in tables else []
+    if {"modules", "role_permissions", "departments"} <= tables:
+        ten = dict(db.execute(text("SELECT id, name FROM departments")).all())
+        cu = db.execute(text(
+            "SELECT role_id, can_update FROM role_permissions "
+            "WHERE module_key = 'ke_hoach_bo_phan' AND can_read")).all()
+        for b in bp:
+            k = f"ke_hoach_bp_{b}"
+            db.execute(text(
+                "INSERT INTO modules (key, label, created_at) "
+                "SELECT :k, :l, CURRENT_TIMESTAMP WHERE NOT EXISTS (SELECT 1 FROM modules WHERE key = :k)"),
+                {"k": k, "l": f"Kế hoạch {ten.get(b, b)}"})
+            for role_id, sua in cu:
+                # Mọi cột `can_*` khác phải ghi rõ False: mặc định của chúng chỉ nằm ở ORM.
+                gia_tri = {c: False for c in co_cot}
+                gia_tri.update({"can_read": True, "can_update": bool(sua)})
+                db.execute(text(
+                    f"INSERT INTO role_permissions (role_id, module_key, scope, {', '.join(gia_tri)}) "
+                    f"SELECT :r, :k, 'all', {', '.join(':' + c for c in gia_tri)} "
+                    "WHERE NOT EXISTS (SELECT 1 FROM role_permissions "
+                    "  WHERE role_id = :r AND module_key = :k)"),
+                    {"r": role_id, "k": k, **gia_tri})
+        db.execute(text("DELETE FROM role_permissions WHERE module_key = 'ke_hoach_bo_phan'"))
+        db.execute(text("DELETE FROM modules WHERE key = 'ke_hoach_bo_phan'"))
+    if "thu_tu_xep" in cols:
+        db.execute(text("ALTER TABLE san_xuat_cong_viec DROP COLUMN thu_tu_xep"))
+    db.commit()
+
+
+MIGRATIONS.append(("0471_ke_hoach_tung_bo_phan", _migrate_ke_hoach_tung_bo_phan))

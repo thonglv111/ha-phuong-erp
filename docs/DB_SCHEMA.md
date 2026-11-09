@@ -784,6 +784,10 @@ data. Duyệt bản in + tiến độ SX = luồng NGOÀI hệ thống (không l
 | `ordered_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Đóng dấu lúc chốt đơn (P4). |
 | `ordered_by` | `Integer` → `INTEGER` | **FK→users.id** | yes | — | Người chốt đơn. |
 | `san_xuat_released_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Sale bấm "Chuyển xuống sản xuất" (sau chốt, đủ cọc) → đơn vào hàng chờ kế hoạch. NULL = chưa chuyển (migration `0078`). |
+| `nguoi_lam_lenh_id` | `Integer` → `INTEGER` | **FK→users.id** (ON DELETE SET NULL) | yes | — | Người được giao làm lệnh cho đơn ở Hàng chờ tiếp nhận (08/11/2026). NULL = Chưa giao. Người không có ô Giao đơn chỉ thấy và chỉ tạo lệnh cho đơn có cột này là mình; lệnh tạo ra lấy người này làm người phụ trách (migration `0456`). |
+| `giao_lam_lenh_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Lúc giao (hoặc giao lại) gần nhất (migration `0456`). |
+| `nguoi_giao_lam_lenh_id` | `Integer` → `INTEGER` | **FK→users.id** (ON DELETE SET NULL) | yes | — | Người bấm Giao, server lấy từ tài khoản (migration `0456`). |
+| `nguoi_lam_lenh_mo_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Lúc người được giao mở đơn lần đầu sau lần giao gần nhất; NULL = chưa mở (chấm đỏ). Giao lại thì xoá về NULL (migration `0456`). |
 | `cancel_by` | `Integer` → `INTEGER` | **FK→users.id** | yes | — | Người hủy đơn. |
 | `cancel_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Thời điểm hủy. |
 | `cancel_fault` | `String(16)` → `VARCHAR(16)` | — | yes | — | Lỗi tại ai khi hủy ∈ {khach, xuong}. |
@@ -791,7 +795,7 @@ data. Duyệt bản in + tiến độ SX = luồng NGOÀI hệ thống (không l
 **Keys & indexes**
 
 - Primary key: `id`.
-- Indexes: `ix_orders_order_no` (U), `ix_orders_customer_id`, `ix_orders_quotation_id`, `ix_orders_parent_order_id`, `ix_orders_sale_user_id` (scope filter).
+- Indexes: `ix_orders_order_no` (U), `ix_orders_customer_id`, `ix_orders_quotation_id`, `ix_orders_parent_order_id`, `ix_orders_sale_user_id` (scope filter), `ix_orders_nguoi_lam_lenh_id` (hàng chờ của người làm lệnh).
 - Foreign keys: `customer_id FK→customers.id` (ON DELETE CASCADE), `parent_order_id FK→orders.id` (ON DELETE CASCADE, self-FK), `sale_user_id FK→users.id`. `quotation_id` is deliberately NOT a FK (SEAM-04; báo giá versioned — the (id, version) pin is the reference).
 
 ### `payments`
@@ -4855,7 +4859,7 @@ Trước đó bảng cân đối **chỉ đọc**, tồn không thuộc về ai:
 
 ### `xep_lich_lenh`
 
-**Purpose:** Mốc BẮT ĐẦU do người điều độ đặt cho MỘT lệnh sản xuất (module Xếp lịch 3, RBAC `xep_lich_3`). Một dòng = một lệnh. Ngày kết thúc lệnh, mốc từng công đoạn và các đoạn máy chạy trong ca đều là số DẪN XUẤT — tính lúc đọc ở `services/xep_lich_3`, KHÔNG lưu cột. Bảng mới, có migration `0291`.
+**Purpose:** Từ 08/11/2026 (mg `0470`): GIỜ HẸN ĐẨY lệnh xuống xưởng — tới giờ thì vòng nền `services/xep_lich/hen_day.py` tự đẩy bằng quyền người hẹn. Trước đó: mốc BẮT ĐẦU do người điều độ đặt cho MỘT lệnh sản xuất (module Xếp lịch 3, RBAC `xep_lich_3`). Một dòng = một lệnh. Ngày kết thúc lệnh, mốc từng công đoạn và các đoạn máy chạy trong ca đều là số DẪN XUẤT — tính lúc đọc ở `services/xep_lich_3`, KHÔNG lưu cột. Bảng mới, có migration `0291`.
 
 | Column       | Type (SQLAlchemy → SQLite / Postgres)                  | Key                     | Null | Default        | Meaning                                                                    |
 | ------------ | ------------------------------------------------------ | ----------------------- | ---- | -------------- | -------------------------------------------------------------------------- |
@@ -4865,6 +4869,9 @@ Trước đó bảng cân đối **chỉ đọc**, tồn không thuộc về ai:
 | `created_by` | `Integer` → `INTEGER`                                  | —                       | yes  | —              | Soft → `users.id` — ai đặt mốc lần đầu.                                    |
 | `created_at` | `DateTime(timezone=True)`                              | —                       | no   | now (UTC)      | Khi tạo.                                                                   |
 | `updated_at` | `DateTime(timezone=True)`                              | —                       | no   | now/onupdate   | Chốt chống ghi đè khi hai người cùng kéo (`expected_updated_at` → 409).    |
+| `nguoi_hen_id` | `Integer` → `INTEGER`                                | —                       | yes  | —              | Soft → `users.id` — người HẸN ĐẨY (mg `0470`, 08/11/2026). Tới giờ vòng nền đẩy bằng quyền của người này; backfill = `created_by`. |
+| `ket_ly_do`  | `Text` → `TEXT`                                        | —                       | yes  | —              | Tới giờ hẹn mà đẩy không được ⇒ câu lỗi (lệnh ở tab Kẹt). Hẹn lại thì xoá. |
+| `ket_luc`    | `DateTime(timezone=True)`                              | —                       | yes  | —              | Lúc kẹt (UTC thật). Hẹn lại thì xoá.                                       |
 
 **Keys & indexes**
 
@@ -5016,7 +5023,6 @@ Trước đó bảng cân đối **chỉ đọc**, tồn không thuộc về ai:
 | `bo_phan_id` | `Integer` | IX | yes | — | Bộ phận nhận việc (mg `0455`, `docs/design-lenh-san-xuat-ke-hoach-bo-phan.md`): phòng trực thuộc ngay dưới phòng gốc khối Sản xuất, chép từ `lsx_cong_doan.department_id` lúc phát hành. NULL = việc gia công. |
 | `da_giao_at` | `DateTime(timezone=True)` | — | yes | — | Lúc bộ phận bấm Giao xuống nhóm (mg `0455`). NULL = còn ở khay Kế hoạch bộ phận. Việc phát hành trước mg `0455` backfill = `created_at`. |
 | `da_giao_by_id` | `Integer` | — | yes | — | Người bấm Giao (soft → `users.id`), máy chủ gán từ tài khoản. |
-| `thu_tu_xep` | `Integer` | — | yes | — | Thứ tự chạy trong cột máy hoặc cột Làm tay của Kế hoạch bộ phận. NULL = chưa xếp. |
 | `nhom_xep_id` | `Integer` | — | yes | — | Nhóm bộ phận đã chọn mà chưa bấm Giao (soft → `departments.id`, mg `0455`). Lúc Giao chép sang `department_id`; rút lại thì nhóm cũ quay về đây. |
 | `la_kcs_cuoi` | `Boolean` | — | no | `false` | CÔNG ĐOẠN CUỐI của nhóm thành phẩm, bất kể tổ nào làm (đúng một bước/nhóm, mọi phân đoạn của bước đó; mg `0306`, `docs/design-kcs-theo-lenh.md` mục 6). Phần KCS kiểm đạt ở bước này là số đề nghị nhập kho. |
 | `kcs_tieu_chi_json` | `JSON` | — | yes | — | SNAPSHOT checklist KCS của bước tại lúc PHÁT HÀNH, lấy từ danh mục `san_xuat_kcs_tieu_chi` gắn theo công đoạn (nguồn DUY NHẤT từ mg `0283` — ô "bổ sung" ở lệnh đã gỡ). **NULL ⇔ công đoạn chưa gắn tiêu chí nào** — đừng ghi `[]` thay NULL. Từ mg `0381` mỗi mục `{tieu_chi_id, ma, ten, thu_tu}`, `thu_tu` = vị trí 1..n (ảnh chụp cũ còn khoá `huong_dan`/`bat_buoc`/`nguon`, không ai đọc nữa). |
@@ -5046,7 +5052,7 @@ Trước đó bảng cân đối **chỉ đọc**, tồn không thuộc về ai:
 | `created_at` | `DateTime(timezone=True)` | — | no | now (UTC) | |
 | `updated_at` | `DateTime(timezone=True)` | — | no | now/onupdate | |
 
-**Tất cả cột:** `id`, `goi_id`, `phien_ban_so`, `nhom_id`, `lsx_id`, `bai_ghep_id`, `lsx_cong_doan_id`, `bai_ghep_cong_doan_id`, `step_key`, `phan_doan_so`, `phan_doan_tong`, `ten_cong_doan`, `nhom_cong_doan`, `loai_buoc`, `department_id`, `bo_phan_id`, `da_giao_at`, `da_giao_by_id`, `thu_tu_xep`, `nhom_xep_id`, `la_kcs_cuoi`, `kcs_tieu_chi_json`, `may_id`, `du_kien_bat_dau`, `du_kien_ket_thuc`, `so_luong_vao`, `so_luong_ra`, `don_vi_vao`, `don_vi_ra`, `he_so_quy_doi`, `dinh_muc_json`, `vat_tu_json`, `can_vat_tu`, `nha_cung_cap`, `gia_cong_ngoai_id`, `khuon_json`, `khuon_nhan_luc`, `khuon_nhan_by_id`, `khuon_tra_luc`, `trang_thai`, `hoan_thanh_luc`, `version`, `created_at`, `updated_at`.
+**Tất cả cột:** `id`, `goi_id`, `phien_ban_so`, `nhom_id`, `lsx_id`, `bai_ghep_id`, `lsx_cong_doan_id`, `bai_ghep_cong_doan_id`, `step_key`, `phan_doan_so`, `phan_doan_tong`, `ten_cong_doan`, `nhom_cong_doan`, `loai_buoc`, `department_id`, `bo_phan_id`, `da_giao_at`, `da_giao_by_id`, `nhom_xep_id`, `la_kcs_cuoi`, `kcs_tieu_chi_json`, `may_id`, `du_kien_bat_dau`, `du_kien_ket_thuc`, `so_luong_vao`, `so_luong_ra`, `don_vi_vao`, `don_vi_ra`, `he_so_quy_doi`, `dinh_muc_json`, `vat_tu_json`, `can_vat_tu`, `nha_cung_cap`, `gia_cong_ngoai_id`, `khuon_json`, `khuon_nhan_luc`, `khuon_nhan_by_id`, `khuon_tra_luc`, `trang_thai`, `hoan_thanh_luc`, `version`, `created_at`, `updated_at`.
 
 ### `san_xuat_cong_viec_lich_su`
 
