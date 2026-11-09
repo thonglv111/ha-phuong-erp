@@ -677,17 +677,31 @@ màn: tiệm bán lại đúng thứ xưởng đang dùng (giấy A4, keo) thì 
 vật tư sản xuất.
 \end{boicanh}
 
-Bấm \oo{Thêm} rồi khai:
+Bấm \oo{Thêm hàng thương mại}. Ngăn khai chia hai cột: bên trái để khai, bên phải là thẻ \oo{Trạng thái} và, khi sửa
+mặt hàng đã có, thẻ \oo{Tồn hiện có}. Bên trái khai:
 
 \begin{itemize}
-\item \oo{Mã}, \oo{Tên}.
-\item \oo{Đơn vị tính (ĐVT)} và \oo{Đơn vị thêm}: như Vật tư khác (mục \ref{danh-muc-vat-tu}). Mặt hàng bán được
-theo mọi đơn vị đã khai ở hai ô này.
-\item \oo{Giá bán theo đơn vị}: mỗi đơn vị một ô giá, chưa gồm VAT, ví dụ cái 5.000 đ, hộp 45.000 đ. Bán theo đơn vị
-nào thì dòng đơn tự lấy giá đó, người bán sửa được trên dòng. Đơn vị để trống giá thì dòng đơn trống giá, phần mềm
-không quy đổi giá từ đơn vị khác.
+\item \oo{Mã}, \oo{Tên hàng}.
+\item Bảng \oo{Đơn vị bán và giá}: mỗi dòng một đơn vị kèm giá bán của nó, chưa gồm VAT. Dòng đầu là đơn vị chính,
+gõ tên đơn vị để chọn. Bấm \oo{Thêm đơn vị} để thêm dòng, ví dụ cái 5.000 đ, hộp 90.000 đ. Danh sách thêm đơn vị không
+hiện đơn vị quy đổi được với đơn vị đã có trên bảng (như Vật tư khác, mục \ref{danh-muc-vat-tu}). Bán theo đơn vị nào
+thì dòng đơn tự lấy giá đơn vị đó, người bán sửa được trên dòng. Ô giá để trống thì dòng đơn trống giá, phần mềm không
+quy đổi giá từ đơn vị khác. Bấm \oo{×} cuối dòng để bỏ đơn vị; đơn vị còn tồn kho hoặc còn chứng từ chưa xong thì
+phần mềm báo và không cho bỏ.
 \item \oo{Ghi chú}.
 \end{itemize}
+
+Khi sửa, bảng đơn vị có thêm cột \oo{Giá nhập gần nhất}: đơn giá của lô nhập kho mới nhất có giá theo đơn vị đó, chỉ
+để xem; đơn vị chưa nhập lần nào hiện \q{Chưa nhập}. Người không có quyền \oo{Xem giá} của màn này chỉ thấy cột đơn
+vị, không thấy giá bán lẫn giá nhập.
+
+Thẻ \oo{Trạng thái} có công tắc \oo{Đang bán}. Tắt rồi bấm \oo{Lưu} thì mặt hàng sang \oo{Ngừng bán} và không chọn
+được trên đơn thương mại nữa; bật lại theo cùng cách. Thẻ \oo{Tồn hiện có} cộng mọi kho theo từng đơn vị. Ngăn sửa có
+ba tab: \oo{Thông tin}, \oo{Tồn theo kho} (tồn từng kho, mỗi đơn vị một dòng) và \oo{Lịch sử} (ai tạo, ai sửa gì).
+
+Bảng danh sách có cột \oo{Giá bán}, mỗi đơn vị một thẻ như \q{5.000 đ/cái}; đơn vị chưa có giá hiện chữ cam
+\q{hộp chưa đặt giá}. Cột \oo{Tồn} cộng mọi kho theo từng đơn vị, như \q{320 cái}; hết lô thì hiện \q{Hết hàng}. Hàng
+lọc trên cùng chia \oo{Đang bán} và \oo{Ngừng bán}.
 
 Hàng về tiệm bằng mua để tồn như vật tư: yêu cầu mua, đơn mua, nhận hàng. Muốn biết tồn ở tiệm thì khai một kho
 \q{Cửa hàng} ở \duong{Cấu hình danh mục > Khai báo kho} (mục \ref{danh-muc-kho}) và cấp quyền kho đó cho nhân
