@@ -15,8 +15,9 @@ from sqlalchemy import BigInteger, and_, asc, cast, desc, exists, func, or_, sel
 from sqlalchemy.orm import Session, selectinload
 
 from ..models.customer import Customer
+from ..models.giao_hang_hp import PhuongThucGiaoHp
 from ..models.order import (
-    SOURCE_BAO_GIA, STATUS_CANCELLED, STATUS_DRAFT, STATUS_ORDERED, Order, OrderLine,
+    SOURCE_BAO_GIA, SOURCE_THUONG_MAI, STATUS_CANCELLED, STATUS_DRAFT, STATUS_ORDERED, Order, OrderLine,
 )
 from ..models.quotation import Quote
 from ..models.role import SCOPE_ALL, SCOPE_DEPARTMENT, SCOPE_OWN
@@ -141,7 +142,10 @@ def _gia_cong_cua_don(*dk):
 
 #: Đã chốt mà chưa xuống sản xuất = còn chờ kế toán thu đủ cọc (chốt xong đủ cọc là tự chuyển —
 #: `OrderService._tu_chuyen_sx`). Cùng cách đọc với ô "Chờ đủ cọc" ở cột Sản xuất ngoài bảng.
-_CHO_COC = and_(Order.status == STATUS_ORDERED, Order.san_xuat_released_at.is_(None))
+#: Đơn thương mại không bao giờ xuống sản xuất (docs/design-hang-thuong-mai-ha-phuong.md, Vòng đời)
+#: nên "chưa phát hành" của nó không có nghĩa là chờ cọc.
+_LA_DON_SX = or_(Order.source_type.is_(None), Order.source_type != SOURCE_THUONG_MAI)
+_CHO_COC = and_(Order.status == STATUS_ORDERED, Order.san_xuat_released_at.is_(None), _LA_DON_SX)
 
 
 def _hoan_tat():
@@ -181,6 +185,12 @@ class LocDonHang:
     giao: str | None = None
     #: `chua` | `mot_phan` | `du` — hoá đơn đã ghi so với giá trị gồm VAT.
     hoa_don: str | None = None
+    #: `thuong_mai` = đơn tạo ở màn Đơn hàng bán (chỉ In Hà Phương có), `san_xuat` = mọi đơn còn lại.
+    ban: str | None = None
+    #: Giao hàng kiểu Hà Phương: đơn có ÍT NHẤT MỘT lần xuất khớp cách giao / người giao / đơn vị vận chuyển.
+    cach_giao: str | None = None
+    nguoi_giao: int | None = None
+    don_vi_vc: int | None = None
     #: Cho test ghim ngày; bỏ trống = hôm nay giờ Việt Nam.
     hom_nay: date | None = None
 
@@ -512,6 +522,19 @@ class OrderRepository:
             conditions.append(Order.customer_id == loc.khach)
         if loc.gap is not None:
             conditions.append(Order.is_rush.is_(loc.gap))
+        if loc.ban == "thuong_mai":
+            conditions.append(Order.source_type == SOURCE_THUONG_MAI)
+        elif loc.ban == "san_xuat":
+            conditions.append(_LA_DON_SX)
+        if loc.cach_giao or loc.nguoi_giao is not None or loc.don_vi_vc is not None:
+            dk_giao = [PhuongThucGiaoHp.order_id == Order.id]
+            if loc.cach_giao:
+                dk_giao.append(PhuongThucGiaoHp.loai == loc.cach_giao)
+            if loc.nguoi_giao is not None:
+                dk_giao.append(PhuongThucGiaoHp.nguoi_giao_id == loc.nguoi_giao)
+            if loc.don_vi_vc is not None:
+                dk_giao.append(PhuongThucGiaoHp.don_vi_vc_id == loc.don_vi_vc)
+            conditions.append(exists().where(*dk_giao))
         if loc.gia_tu is not None:
             conditions.append(_tong_vat_x100() >= loc.gia_tu * 100)
         if loc.gia_den is not None:
@@ -745,7 +768,7 @@ class OrderRepository:
         "chờ cọc"), `xong` = `_hoan_tat()` — cặp với `chi_dang_do` của `don_da_chot_khop`."""
         conds = self._dk_da_chot_khop(scope=scope, actor=actor, q=q, order_kind=order_kind,
                                       nguoi=nguoi, loc=loc)
-        conds.append(Order.san_xuat_released_at.is_(None) if nhom == "coc" else _hoan_tat())
+        conds.append(and_(Order.san_xuat_released_at.is_(None), _LA_DON_SX) if nhom == "coc" else _hoan_tat())
         return [int(i) for i in self.db.execute(select(Order.id).where(*conds)).scalars()]
 
     def _dk_da_chot_khop(self, *, scope, actor, q, order_kind, nguoi, loc) -> list:
