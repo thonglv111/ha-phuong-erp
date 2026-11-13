@@ -704,16 +704,16 @@ Bảng danh sách có cột \oo{Giá bán}, mỗi đơn vị một thẻ như \q
 lọc trên cùng chia \oo{Đang bán} và \oo{Ngừng bán}.
 
 Hàng về tiệm bằng mua để tồn như vật tư: yêu cầu mua, đơn mua, nhận hàng. Muốn biết tồn ở tiệm thì khai một kho
-\q{Cửa hàng} ở \duong{Cấu hình danh mục > Khai báo kho} (mục \ref{danh-muc-kho}) và cấp quyền kho đó cho nhân
-viên cửa hàng. Phần mềm không đặt tên kho cứng: \q{Cửa hàng} là một kho như mọi kho, nhập và xuất ở kho nào cũng được
-theo quyền kho của người làm.
+\q{Cửa hàng} ở \duong{Cấu hình danh mục > Khai báo kho} (mục \ref{danh-muc-kho}), bật \oo{Kho hàng thương mại}
+và cấp quyền kho đó cho nhân viên cửa hàng. Phần mềm không đặt tên kho cứng: kho nào bật \oo{Kho hàng thương mại}
+thì đơn thương mại xuất hàng được từ kho đó, ô \oo{Kho xuất} của đơn chỉ liệt kê những kho này.
 
 \Needspace*{14\baselineskip}
 \subsection{Khai cho giao hàng}\label{danh-muc-giao-hang}
 
 \begin{boicanh}
 Mỗi lần Xuất hàng, người xuất chọn một trong ba cách giao: \oo{Không cần giao}, \oo{Giao nội bộ} (nhân viên của
-mình đi giao), \oo{Thuê vận chuyển}. Hai cách sau lấy người, xe và đơn vị vận chuyển từ ba chỗ khai dưới đây.
+mình đi giao), \oo{Thuê vận chuyển}. Người giao và xe khai sẵn ở hai chỗ dưới đây; đơn vị vận chuyển thêm ngay lúc Xuất hàng.
 \end{boicanh}
 
 \begin{enumerate}
@@ -721,9 +721,9 @@ mình đi giao), \oo{Thuê vận chuyển}. Hai cách sau lấy người, xe và
 \item Xe: \duong{Cấu hình danh mục > Xe giao hàng}. Mỗi xe khai \oo{Biển số}, \oo{Tên}, \oo{Người phụ trách} và
 \oo{Ghi chú}. Người phụ trách chỉ chọn được người thuộc bộ phận giao hàng. Lúc Xuất hàng chọn người giao thì ô
 \oo{Xe} tự điền xe người đó phụ trách, đổi được. Xe bán đi thì bấm ngừng dùng, các lần giao cũ vẫn giữ biển số.
-\item Đơn vị vận chuyển: \duong{Thu mua > Nhà cung cấp}, mở nhà cung cấp, bật công tắc \oo{Đơn vị vận chuyển} ở
-tab thông tin chung. Chỉ nhà cung cấp đang hoạt động có cờ này mới hiện trong ô \oo{Đơn vị vận chuyển} lúc Xuất
-hàng. Bảng nhà cung cấp có nhãn \oo{Vận chuyển} ở tên.
+\item Đơn vị vận chuyển: không khai ở màn nào, cũng không liên quan nhà cung cấp. Người xuất hàng thêm, bỏ ngay
+trong ô \oo{Đơn vị vận chuyển} của hộp Xuất hàng (cuốn Kinh doanh, mục Xuất hàng). Ô có sẵn mục \oo{Thêm nhanh} các hãng
+phổ biến như Giao Hàng Nhanh, Giao Hàng Tiết Kiệm, Viettel Post.
 \end{enumerate}
 
 Tiền cước của lần thuê vận chuyển chờ chi ở \duong{Kế toán > Phiếu chi}, mục \oo{Cước chờ chi}. Kế toán tick nhiều
@@ -886,6 +886,9 @@ Mỗi kho khai ở đây tự hiện thành một mục dưới nhóm \oo{Kho h�
 
 \duong{Cấu hình danh mục > Khai báo kho}, bấm \oo{Thêm kho hàng}. \so{1} \oo{Tên}, ví dụ Kho giấy. \so{2}
 \oo{Vị trí kho}: kho nằm ở đâu, ví dụ Xưởng 2. Bấm \oo{Tạo mới}.
+
+Kho để hàng thương mại (ví dụ Cửa hàng) thì bật thêm \oo{Kho hàng thương mại}. Ô \oo{Kho xuất} của đơn thương
+mại chỉ liệt kê kho có công tắc này; danh sách kho có thêm cột \oo{Kho hàng thương mại} ghi \q{Có}.
 
 \so{3} Tab \oo{Vị trí kho}: khai kệ, ô cất hàng trong kho (gõ tên như Kệ A1, bấm \oo{Thêm}). Lập lô hoặc phiếu
 nhập xuất sẽ chọn vị trí từ danh sách này. Tab này chỉ dùng được sau khi kho đã lưu: mở lại kho vừa tạo rồi khai.
