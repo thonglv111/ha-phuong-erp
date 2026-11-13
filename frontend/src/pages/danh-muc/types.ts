@@ -55,6 +55,9 @@ export interface FieldDef {
    *  đã ngừng dùng, người ta chọn xong bấm Lưu mới ăn lỗi từ server. */
   refParams?: Record<string, unknown>;
   required?: boolean;
+  /** Ô số để trống được: đang có số mà xoá trống rồi lưu thì gửi `null` để máy chủ xoá hẳn. Không
+   *  có cờ thì ô số trống bị bỏ khỏi payload (giữ số cũ) — đúng cho cột NOT NULL như đơn giá. */
+  xoaTrongLaNull?: boolean;
   /** Chuỗi tĩnh, HOẶC hàm dựng câu từ chính form đang gõ — vd quy cách đóng gói hiện
    *  "1 thùng = 3 kg" ghép từ ô đơn vị đóng gói + ô hệ số + ĐVT. Câu đọc được kiểm bằng mắt
    *  ngay lúc khai, đỡ hơn hẳn hai ô số rời không nói lên nghĩa gì. */
@@ -76,7 +79,7 @@ export interface FieldDef {
   jsonKey?: string;             // field lưu LỒNG trong cột JSON này (vd "fields_theo_loai")
   /** Thuộc phân hệ tắt được theo bản cài (`useTat`, docs/prd-tat-phan-he-theo-ban-cai.md) — tắt
    *  thì ẩn hẳn. Viết chữ thay vì import `PhanHe`: file này chỉ được import `type ReactNode`. */
-  phanHe?: "luong" | "khoan" | "hoa_hong" | "giao_hang" | "sua_chua";
+  phanHe?: "luong" | "khoan" | "hoa_hong" | "giao_hang" | "sua_chua" | "thuong_mai";
 }
 
 export interface ColumnDef {
@@ -92,7 +95,7 @@ export interface ColumnDef {
   render?: (r: Row, extra?: unknown) => ReactNode;
   /** Thuộc phân hệ tắt được theo bản cài (`useTat`, docs/prd-tat-phan-he-theo-ban-cai.md) — tắt
    *  thì ẩn hẳn. Viết chữ thay vì import `PhanHe`: file này chỉ được import `type ReactNode`. */
-  phanHe?: "luong" | "khoan" | "hoa_hong" | "giao_hang";
+  phanHe?: "luong" | "khoan" | "hoa_hong" | "giao_hang" | "thuong_mai";
 }
 
 /** Một điều kiện của THANH LỌC chung (`pages/thanh-loc/ThanhLoc`, 06/10/2026) — chọn MỘT giá trị.

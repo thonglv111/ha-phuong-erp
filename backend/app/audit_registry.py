@@ -100,6 +100,11 @@ _HD += _dong("kinh_doanh", "don_hang_ban", {
     "upload_consent": "Đính kèm tệp vào đơn",
     "delete_consent": "Xoá tệp đính kèm của đơn",
 })
+# Đơn vị vận chuyển (13/11/2026, chỉ In Hà Phương): thêm, bỏ ngay ở hộp Xuất hàng.
+_HD += _dong("kinh_doanh", "don_hang_ban", {
+    "dvvc_them": "Thêm đơn vị vận chuyển",
+    "dvvc_bo": "Bỏ đơn vị vận chuyển khỏi danh sách",
+})
 _HD += _dong("kinh_doanh", "tinh_gia_thanh", {
     "create_ptg": "Tạo phiếu tính giá",
     "update_ptg": "Sửa phiếu tính giá",
@@ -119,6 +124,7 @@ _HD += _dong("san_xuat", "san_xuat", {
     "update_lsx_routing": "Sửa chuỗi công đoạn của lệnh",
     "update_lsx_danh_muc": "Cập nhật lệnh theo danh mục",
     "doi_nguon_giay": "Đổi nguồn giấy của lệnh",
+    "doi_vat_lieu_dau_vao": "Đổi vật liệu đầu vào của lệnh",
     "lsx_dinh_kem_them": "Đính kèm tệp vào lệnh",
     "lsx_dinh_kem_xoa": "Xoá tệp đính kèm lệnh",
     "gia_cong_ngoai_dat": "Đặt gia công ngoài",
