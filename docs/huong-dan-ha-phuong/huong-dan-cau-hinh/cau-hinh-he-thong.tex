@@ -430,7 +430,10 @@ Năm màn ở cuối nhóm (\oo{Thành phẩm}, \oo{Khuôn}, \oo{Khai báo kho},
 Hai dòng riêng của In Hà Phương nằm trong cùng nhóm:
 \begin{itemize}
 \item \oo{Hàng thương mại} (mục \ref{danh-muc-hang-thuong-mai}): có \oo{Nhân bản} và \oo{Xem giá}. Không bật
-\oo{Xem giá} thì cột \oo{Giá bán} để trống, sửa mặt hàng vẫn giữ nguyên giá cũ.
+\oo{Xem giá} thì cột \oo{Giá bán} để trống, sửa mặt hàng vẫn giữ nguyên giá cũ. Ô \oo{Xem} của dòng này còn quyết
+ai thấy mặt hàng thương mại ở ô chọn mặt hàng của yêu cầu mua, phiếu kho và bảng giá nhà cung cấp: không có ô này
+thì chỉ thấy hàng sản xuất (giấy, vật tư khác, thành phẩm), và không lập được yêu cầu mua có hàng thương mại. Người
+chỉ có ô này, không có quyền nào phía sản xuất, kho hay mua, thì ô chọn chỉ ra hàng thương mại.
 \item \oo{Xe giao hàng} (mục \ref{danh-muc-giao-hang}): chỉ có \oo{Xem} và \oo{Thao tác}. Người lập Xuất hàng vẫn
 chọn được xe dù không có dòng này.
 \end{itemize}
@@ -703,7 +706,21 @@ Bảng danh sách có cột \oo{Giá bán}, mỗi đơn vị một thẻ như \q
 \q{hộp chưa đặt giá}. Cột \oo{Tồn} cộng mọi kho theo từng đơn vị, như \q{320 cái}; hết lô thì hiện \q{Hết hàng}. Hàng
 lọc trên cùng chia \oo{Đang bán} và \oo{Ngừng bán}.
 
-Hàng về tiệm bằng mua để tồn như vật tư: yêu cầu mua, đơn mua, nhận hàng. Muốn biết tồn ở tiệm thì khai một kho
+Khai nhiều mặt hàng một lúc thì bấm \oo{Nhập Excel} ở đầu màn, rồi \oo{Tải file mẫu (.xlsx)} trong hộp hiện ra.
+File mẫu chỉ có dòng tiêu đề: \oo{Mã}, \oo{Tên}, \oo{Đơn vị giá}, \oo{ĐVT thêm}, \oo{Giá bán}, \oo{Ghi chú},
+\oo{Trạng thái}. Mỗi dòng một mặt hàng. Đơn vị ghi tên hoặc mã trong danh mục Đơn vị, ô \oo{ĐVT thêm} nhiều đơn vị
+thì cách nhau dấu phẩy. Ô \oo{Giá bán} của hàng một đơn vị chỉ cần gõ số (\q{15000}); hàng nhiều đơn vị thì ghi
+\q{cái: 15000; hộp: 150000}, đơn vị nào ghi giá thì phải có ở \oo{Đơn vị giá} hoặc \oo{ĐVT thêm}. \oo{Trạng thái}
+ghi \q{Có} (đang bán) hoặc \q{Không}. Chọn file xong, phần mềm đọc thử và liệt kê từng chỗ sai theo dòng và cột;
+còn một chỗ sai thì chưa ghi dòng nào. Hết lỗi thì bấm \oo{Nhập}. Mã đã có thì sửa mặt hàng đó, mã mới thì thêm.
+Muốn sửa hàng loạt thì bấm \oo{Xuất Excel}, sửa trên chính file đó rồi nhập lại. Người không có quyền \oo{Xem giá}
+nhận file không có cột \oo{Giá bán}, và file của họ có cột này thì phần mềm bỏ qua, giá giữ nguyên.
+
+Hàng về tiệm bằng mua để tồn như vật tư: yêu cầu mua, đơn mua, nhận hàng. Mở một mặt hàng rồi bấm \oo{Tạo yêu cầu
+mua} ở chân ngăn: phần mềm sang màn Yêu cầu mua hàng, mở form tạo đã điền nguồn \oo{Kinh doanh}, loại \oo{Mua tồn
+kho}, nội dung \q{Nhập hàng thương mại \ldots} và một dòng là mặt hàng đó theo đơn vị chính. Người lập gõ số lượng,
+ngày cần hàng rồi bấm \oo{Gửi yêu cầu}. Nút chỉ hiện với người có quyền xem và tạo ở màn Yêu cầu mua hàng. Như mọi vật
+tư, mặt hàng phải có ít nhất một nhà cung cấp khai bán thì mới gửi được. Muốn biết tồn ở tiệm thì khai một kho
 \q{Cửa hàng} ở \duong{Cấu hình danh mục > Khai báo kho} (mục \ref{danh-muc-kho}), bật \oo{Kho hàng thương mại}
 và cấp quyền kho đó cho nhân viên cửa hàng. Phần mềm không đặt tên kho cứng: kho nào bật \oo{Kho hàng thương mại}
 thì đơn thương mại xuất hàng được từ kho đó, ô \oo{Kho xuất} của đơn chỉ liệt kê những kho này.
