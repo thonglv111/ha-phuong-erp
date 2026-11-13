@@ -170,9 +170,9 @@ services:
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
       SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-Admin}
       SEED_DEMO: ${SEED_DEMO:-false}     # production: KHÔNG seed dữ liệu demo
-      # Hà Phương không dùng lương, khoán, hoa hồng, giao hàng, tài sản & CCDC, chấm công, sửa chữa & bảo dưỡng
-      # (docs/prd-tat-phan-he-theo-ban-cai.md).
-      PHAN_HE_TAT: ${PHAN_HE_TAT:-luong,khoan,hoa_hong,giao_hang,tai_san,cham_cong,sua_chua,ke_gia}
+      # Hà Phương không dùng lương, khoán, hoa hồng, giao hàng, tài sản & CCDC, chấm công, sửa chữa & bảo dưỡng,
+      # kê giá, và không duyệt đơn mua ở Kế toán: Mua hàng chốt đơn luôn (docs/prd-tat-phan-he-theo-ban-cai.md).
+      PHAN_HE_TAT: ${PHAN_HE_TAT:-luong,khoan,hoa_hong,giao_hang,tai_san,cham_cong,sua_chua,ke_gia,duyet_don_mua}
       # Hàng thương mại và giao hàng kiểu Hà Phương chỉ chạy khi khai ở đây (docs/design-hang-thuong-mai-ha-phuong.md).
       PHAN_HE_BAT: ${PHAN_HE_BAT:-thuong_mai,giao_hang_hp}
       CORS_ORIGINS: ${CORS_ORIGINS}
