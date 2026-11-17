@@ -146,7 +146,9 @@ trả lời khách. Hàng vào kho thì sale bấm Xuất hàng ở đơn, kho l
 lần xuất và thu tiền.
 
 Trên phần mềm, cùng luồng này nằm ở \duong{Kinh doanh > Quy trình kinh doanh}. Mỗi ô có số thứ tự, cột là phòng
-làm bước đó, bấm vào một ô để mở đúng màn của bước.
+làm bước đó, bấm vào một ô để mở đúng màn của bước. Đầu trang có hai nút \oo{Đơn sản xuất} và
+\oo{Hàng thương mại}; sơ đồ dưới đây là \oo{Đơn sản xuất}, sơ đồ \oo{Hàng thương mại} xem ở chương
+\ref{thuong-mai}.
 
 \rong[0.8\linewidth]{kd-01-quy-trinh.png}
 
@@ -660,7 +662,7 @@ chuyển. Đơn không cần cọc thì xuống hàng chờ ngay khi chốt.
 \rong[0.85\linewidth]{kd-33-dh-sx.png}
 
 Chặng \oo{Sản xuất} liệt kê từng sản phẩm của đơn. \so{1} Mã lệnh sản xuất, bấm để mở hồ sơ lệnh. Cột \oo{Đang ở}
-cho biết lệnh đang ở bước nào hoặc ở nhà gia công ngoài, cột \oo{Đã có hàng} là số thành phẩm kho đã nhận.
+cho biết lệnh đang ở bước nào, cột \oo{Đã có hàng} là số thành phẩm kho đã nhận.
 
 \so{2} Dòng tóm tắt, ví dụ \q{Xưởng đang chạy LSX26-0006, đang Cán màng}: lệnh nào đang chạy, ở bước nào.
 \so{3} \oo{Mở Lệnh sản xuất} để xem chi tiết từng công đoạn (cần quyền xem Lệnh sản xuất).
@@ -771,6 +773,14 @@ qua tính giá và báo giá. Mặt hàng lấy từ danh mục Hàng thương m
 (TM001, TM002\ldots), nhìn mã là biết đơn thương mại; đơn sản xuất vẫn là \oo{DH}.
 \end{boicanh}
 
+Cả đường đi của hàng thương mại xem ở \duong{Kinh doanh > Quy trình kinh doanh}, bấm \oo{Hàng thương mại} ở đầu
+trang. Nửa trên là đường nhập hàng: khai mặt hàng (1), tạo yêu cầu mua (2), Mua hàng đặt mua và nhận hàng (3), kho
+ghi sổ nhập vào kho cửa hàng (4), Kế toán trả tiền nhà cung cấp (5). Nửa dưới là đường bán: lập đơn thương mại (6),
+thu cọc nếu có (7), xuất hàng (8), kho ghi sổ xuất khi người bấm xuất không có quyền ghi sổ kho (9), ghi hoá đơn
+(10), thu tiền (11). Bấm vào một ô để xem mô tả và mở đúng màn của bước.
+
+\rong[0.8\linewidth]{kd-tm-quy-trinh.png}
+
 \subsection{Lập đơn}\label{thuong-mai-lap}
 
 \duong{Kinh doanh > Đơn hàng bán}, bấm \oo{Tạo đơn thương mại} ở đầu màn. Nút chỉ hiện với người có quyền tạo đơn
@@ -785,6 +795,24 @@ của dòng. \oo{Thêm mặt hàng} để thêm dòng.
 \item \oo{Tiền cọc}: để trống là không cọc.
 \item \oo{Ghi chú}.
 \end{itemize}
+
+Đơn nhiều mặt hàng thì nhập bằng Excel. Ba nút ở đầu bảng mặt hàng:
+\begin{itemize}
+\item \oo{Tải mẫu}: file Excel kẻ sẵn năm cột Mã hàng, Tên hàng, Đơn vị, Số lượng, VAT~\%. Trang thứ hai
+\q{Danh mục hàng} liệt kê mọi hàng thương mại đang bán cùng đơn vị của nó. Ô Mã hàng chọn được từ danh sách đó, gõ
+mã xong thì Tên hàng tự hiện (mã sai hiện \q{Không có mã này}). File không có cột đơn giá.
+\item \oo{Nhập Excel}: chọn file đã điền. Mỗi dòng một mặt hàng; mã hàng không phân biệt chữ hoa chữ thường,
+\oo{Đơn vị} bỏ trống là đơn vị chính, \oo{VAT~\%} bỏ trống là 0. Đơn giá lấy giá bán đã khai cho đơn vị đó; đơn vị
+chưa khai giá thì ô đơn giá trống, bạn gõ trên trang. Các dòng nhập thêm vào sau những dòng đang có trên trang,
+chưa lưu gì. File có dòng sai (mã không có trong danh mục, đơn vị chưa khai, số lượng không
+phải số nguyên\ldots) thì không nhập dòng nào, chân trang báo đủ các dòng sai để bạn sửa file rồi nhập lại.
+\item \oo{Xuất Excel}: tải các dòng đang có trên trang ra file cùng mẫu.
+\end{itemize}
+
+Số lượng vượt tồn thì ô \oo{Số lượng} tô vàng và dưới bảng hiện dải \q{N mặt hàng thiếu tồn ở kho \ldots} (kho
+xuất đang chọn; chọn xuất sau thì so với tồn mọi kho). Người có quyền tạo yêu cầu mua hàng thấy nút \oo{Lưu nháp và
+tạo yêu cầu mua}: phần mềm lưu nháp đơn rồi mở form Tạo yêu cầu mua hàng đã điền sẵn phần thiếu của từng mặt hàng,
+mục đích \q{Mua hàng cho đơn TM\ldots} và mã đơn ở ô chứng từ liên quan. Bạn chọn ngày cần hàng rồi gửi.
 
 Dưới bảng có \oo{Tổng gồm VAT}. Bấm \oo{Tạo đơn}. Đơn mở ở \oo{Nháp}. Đơn còn nháp thì bấm \oo{Sửa} ở ngăn
 đơn: trang \oo{Sửa đơn} mở lại đúng trang tạo đơn, sửa được mặt hàng, khách, xuất hàng, thanh toán, cọc và ghi chú.
