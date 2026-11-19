@@ -790,19 +790,23 @@ hàng bán.
 \item \oo{Khách hàng}: bắt buộc. Gõ tên, mã hoặc số điện thoại để tìm. Khách mua lẻ không lấy tên thì chọn khách
 \q{Khách lẻ} (người quản trị khai một lần ở màn Khách hàng, phần mềm không tự tạo).
 \item Bảng mặt hàng: gõ mã hoặc tên hàng ở ô \oo{Mặt hàng}, chọn \oo{Đơn vị}, gõ \oo{Số lượng}. Ô \oo{Đơn giá}
-(chưa VAT) tự lấy giá bán khai cho đơn vị đó, gõ đè được. Đơn vị chưa khai giá thì ô trống, bạn gõ giá. Gõ \oo{VAT}
-của dòng. \oo{Thêm mặt hàng} để thêm dòng.
+(chưa VAT) tự lấy giá bán khai cho đơn vị đó, gõ đè được. Đơn vị chưa khai giá thì ô trống, bạn gõ giá. Ô
+\oo{CK~\%} là chiết khấu phần trăm của dòng, gõ được số lẻ (2,5), để trống là không chiết khấu. Gõ \oo{VAT} của
+dòng. \oo{Thêm mặt hàng} để thêm dòng.
+\item \oo{Thành tiền} của dòng = số lượng $	imes$ đơn giá $	imes$ (100 $-$ CK) \%. VAT tính trên thành tiền đã trừ
+chiết khấu. Ví dụ 2 ram giá 155.000, CK 12,5\%, VAT 10\%: thành tiền 271.250, tổng gồm VAT 298.375.
 \item \oo{Tiền cọc}: để trống là không cọc.
 \item \oo{Ghi chú}.
 \end{itemize}
 
 Đơn nhiều mặt hàng thì nhập bằng Excel. Ba nút ở đầu bảng mặt hàng:
 \begin{itemize}
-\item \oo{Tải mẫu}: file Excel kẻ sẵn năm cột Mã hàng, Tên hàng, Đơn vị, Số lượng, VAT~\%. Trang thứ hai
+\item \oo{Tải mẫu}: file Excel kẻ sẵn sáu cột Mã hàng, Tên hàng, Đơn vị, Số lượng, VAT~\%, CK~\%. Trang thứ hai
 \q{Danh mục hàng} liệt kê mọi hàng thương mại đang bán cùng đơn vị của nó. Ô Mã hàng chọn được từ danh sách đó, gõ
 mã xong thì Tên hàng tự hiện (mã sai hiện \q{Không có mã này}). File không có cột đơn giá.
 \item \oo{Nhập Excel}: chọn file đã điền. Mỗi dòng một mặt hàng; mã hàng không phân biệt chữ hoa chữ thường,
-\oo{Đơn vị} bỏ trống là đơn vị chính, \oo{VAT~\%} bỏ trống là 0. Đơn giá lấy giá bán đã khai cho đơn vị đó; đơn vị
+\oo{Đơn vị} bỏ trống là đơn vị chính, \oo{VAT~\%} và \oo{CK~\%} bỏ trống là 0, CK gõ số lẻ bằng dấu phẩy
+hoặc chấm, từ 0 tới 100. Đơn giá lấy giá bán đã khai cho đơn vị đó; đơn vị
 chưa khai giá thì ô đơn giá trống, bạn gõ trên trang. Các dòng nhập thêm vào sau những dòng đang có trên trang,
 chưa lưu gì. File có dòng sai (mã không có trong danh mục, đơn vị chưa khai, số lượng không
 phải số nguyên\ldots) thì không nhập dòng nào, chân trang báo đủ các dòng sai để bạn sửa file rồi nhập lại.
@@ -814,7 +818,8 @@ xuất đang chọn; chọn xuất sau thì so với tồn mọi kho). Người 
 tạo yêu cầu mua}: phần mềm lưu nháp đơn rồi mở form Tạo yêu cầu mua hàng đã điền sẵn phần thiếu của từng mặt hàng,
 mục đích \q{Mua hàng cho đơn TM\ldots} và mã đơn ở ô chứng từ liên quan. Bạn chọn ngày cần hàng rồi gửi.
 
-Dưới bảng có \oo{Tổng gồm VAT}. Bấm \oo{Tạo đơn}. Đơn mở ở \oo{Nháp}. Đơn còn nháp thì bấm \oo{Sửa} ở ngăn
+Dưới bảng có \oo{Tổng gồm VAT}. Ở ngăn đơn, tab \oo{Hàng hoá} có cột \oo{CK} và dòng \oo{Chiết khấu đã trừ} (tổng
+tiền chiết khấu các dòng) ngay trên \oo{Cộng trước VAT}. Bấm \oo{Tạo đơn}. Đơn mở ở \oo{Nháp}. Đơn còn nháp thì bấm \oo{Sửa} ở ngăn
 đơn: trang \oo{Sửa đơn} mở lại đúng trang tạo đơn, sửa được mặt hàng, khách, xuất hàng, thanh toán, cọc và ghi chú.
 Đổi khách thì người phụ trách đổi theo khách mới. \oo{Lưu nháp} giữ đơn ở nháp và giữ luôn các lựa chọn Xuất
 hàng (xuất ngay hay xuất sau, kho xuất, cách giao, người giao, xe, đơn vị vận chuyển, tiền cước) và Thanh toán
