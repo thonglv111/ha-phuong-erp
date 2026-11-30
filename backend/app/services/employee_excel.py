@@ -42,6 +42,7 @@ from datetime import date, datetime
 from io import BytesIO
 from typing import Any
 
+from ..shift_notify import tat_bao_doi_ca
 from .catalog_excel import ExcelSaiMan, mot_giao_dich
 from .employee_service import EDITABLE_FIELDS, SENSITIVE_FIELDS, EmployeeError
 from .payroll_service import PayrollError
@@ -639,7 +640,7 @@ def nhap_excel(du_lieu: bytes, *, svc, nc: NguCanh, actor, scope: str,
     with mot_giao_dich(db) as gd:
         # Xem trước KHÔNG được "ting" cho ai: `update_employee` đẩy thông báo đổi ca ngay lúc gọi,
         # mà bản xem trước rollback ngay sau đó ⇒ người ta nhận báo đổi ca chưa hề xảy ra.
-        with _im_lang_neu_xem_truoc(ghi):
+        with tat_bao_doi_ca(not ghi):
             for hang, gia_tri in ke_hoach:
                 diem = db.begin_nested()
                 try:
@@ -664,29 +665,6 @@ def nhap_excel(du_lieu: bytes, *, svc, nc: NguCanh, actor, scope: str,
         kq.da_ghi = bool(ghi and kq.hop_le)
         gd["chot"] = kq.da_ghi
     return kq
-
-
-class _im_lang_neu_xem_truoc:
-    """Tắt đẩy thông báo đổi ca trong lượt XEM TRƯỚC. No-op khi chốt thật."""
-
-    def __init__(self, ghi: bool) -> None:
-        self.ghi = ghi
-
-    def __enter__(self):
-        if self.ghi:
-            return self
-        from . import employee_service as es
-
-        self._that = es.push_shift_changes
-        es.push_shift_changes = lambda logs: (0, 0)  # type: ignore[assignment]
-        return self
-
-    def __exit__(self, *a):
-        if not self.ghi:
-            from . import employee_service as es
-
-            es.push_shift_changes = self._that  # type: ignore[assignment]
-        return False
 
 
 def _chay_mot_dong(svc, nc: NguCanh, gia_tri: dict, *, actor, scope: str, co_sua_luong: bool,
