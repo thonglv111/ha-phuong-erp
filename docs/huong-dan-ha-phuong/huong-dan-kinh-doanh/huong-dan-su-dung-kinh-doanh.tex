@@ -79,7 +79,7 @@
 {\tieude\small\color{xamchu} ERP Hà Phương}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn sử dụng phòng Kinh doanh}\par\vspace{4pt}
 {\small Tính giá, báo giá, đơn hàng bán, theo dõi sản xuất, xuất hàng, hoá đơn}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 03/11/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 30/11/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu cho Trợ lý kinh doanh và Sale, dùng hằng ngày. Đi theo đúng đường một đơn hàng: khách hỏi giá, lập phiếu
@@ -175,7 +175,13 @@ không thấy chi tiết giá vốn và công thức, trên phiếu tính giá c
 Báo giá và đơn luôn đứng tên người phụ trách khách, kể cả khi trợ lý lập hộ. Ví dụ ở chương này: ảnh chụp bằng tài khoản
 Admin, nhưng báo giá BG26-0001 ghi \oo{NV phụ trách Lê Thu Hương}, vì Lê Thu Hương phụ trách khách Điện máy Phúc Long.
 
-Quyền cụ thể từng vai do quản trị phần mềm cài, xem \kb{kinh-doanh-quyen}{Quyền của năm màn}. Bảng và nút nào bạn không thấy trong tài liệu này là do vai của bạn chưa được bật.
+Hàng sản xuất và hàng thương mại có màn riêng và quyền riêng. Hàng sản xuất đi qua \duong{Báo giá in ấn} và
+\duong{Đơn hàng sản xuất}, hàng thương mại đi qua \duong{Báo giá thương mại} và \duong{Đơn hàng thương mại}
+(chương \ref{thuong-mai}). Người chỉ được cấp một loại thì chỉ thấy hai màn của loại đó; ở hồ sơ khách cũng chỉ
+thấy đơn, báo giá và số liệu của loại đó. Mở đơn hay báo giá của loại kia bằng đường dẫn thì phần mềm báo không có
+quyền. Người được cấp cả hai thì thấy đủ bốn màn.
+
+Quyền cụ thể từng vai do quản trị phần mềm cài, xem \kb{kinh-doanh-quyen}{Quyền của các màn Kinh doanh}. Bảng và nút nào bạn không thấy trong tài liệu này là do vai của bạn chưa được bật.
 
 % ============================================================
 \Needspace*{16\baselineskip}
@@ -200,6 +206,34 @@ Các tab còn lại: \oo{Chăm sóc} để hẹn gọi, gặp khách, \oo{Liên 
 khách, \oo{Giao hàng} là các địa chỉ nhận hàng in lên phiếu xuất. Cuối tab \oo{Tổng quan} có thẻ \oo{Chính sách tài chính}: hạn mức
 công nợ và rào giá. Rào giá quyết định báo giá nào phải trình duyệt (mục \ref{dac-thu}). Cách đặt hai số này ở
 \kb{kinh-doanh-tai-chinh}{Chính sách tài chính của khách}.
+
+Hai tab lịch sử và các số ở \oo{Tổng quan} chỉ gồm loại hàng bạn có quyền xem: người chỉ có quyền hàng thương mại
+thì không thấy đơn và báo giá sản xuất của khách, số đơn và doanh số cũng không cộng phần đó (mục \ref{vai}). Số
+đơn, doanh số trên từng dòng ở danh sách khách hàng cũng tính như vậy.
+
+\Needspace*{12\baselineskip}
+\subsection{Người liên hệ}\label{khach-lien-he}
+
+Một khách có thể có nhiều người liên hệ, ví dụ một người đặt hàng, một người làm kế toán. Tab \oo{Liên hệ} của hồ
+sơ khách liệt kê từng người. Mỗi người có một mã do phần mềm cấp, gồm mã khách và số thứ tự, ví dụ khách
+\oo{KH001} có \oo{KH001-LH01}, \oo{KH001-LH02}. Mã không sửa được và không trùng, nhìn mã là biết người đó thuộc
+khách nào.
+
+Người liên hệ được ghi lên phiếu tính giá (ô người nhận), báo giá và đơn. Báo giá lập từ phiếu chép người liên hệ của
+phiếu, đơn lên từ báo giá chép của báo giá. Đơn thương mại có ô \oo{Người liên hệ} riêng (mục \ref{thuong-mai-lap}).
+
+Sửa tên, chức vụ, điện thoại của một người thì phiếu, báo giá, đơn đã lập vẫn in theo thông tin lúc lập. Số liệu và
+công nợ vẫn tính cho đúng người đó, vì phần mềm nhận người theo mã chứ không theo tên.
+
+Người đã có chứng từ thì không xoá được: nút thùng rác cuối dòng của người đó đổi thành nút vòng tròn gạch chéo (rê
+chuột vào thấy chữ \q{Ngừng dùng}). Người ngừng dùng không còn trong ô chọn khi lập phiếu, báo giá, đơn mới, nhưng vẫn
+còn trong ô lọc (ghi \q{đã ngừng}) để xem lịch sử. Nút mũi tên vòng (\q{Dùng lại người này}) mở lại. Người chưa có
+chứng từ nào thì xoá hẳn được.
+
+Lọc theo người liên hệ: ở hàng chọn kỳ của tab \oo{Tổng quan} có ô \oo{Mọi người liên hệ}. Chọn một người
+thì doanh số, số đơn, nhịp đặt, tỉ lệ chốt báo giá, biểu đồ theo tháng, hai tab \oo{Lịch sử mua hàng},
+\oo{Lịch sử báo giá} và số đếm trên hai tab chỉ còn phần của người đó. Dòng cuối \oo{Chưa ghi người liên hệ} gom các
+đơn, báo giá không ghi ai. Ba tab \oo{Chăm sóc}, \oo{Ghi chú}, \oo{Giao hàng} không lọc theo người liên hệ.
 
 % ============================================================
 \Needspace*{16\baselineskip}
@@ -232,7 +266,8 @@ nhận lấy theo khách, bấm vào để đổi. Khách chưa có thì tạo t
 
 \so{2} \oo{Thêm sản phẩm}: mở form cấu hình (các mục \ref{tinh-gia-kho} đến \ref{tinh-gia-gv}). Hàng khách đã
 từng đặt thì gõ tên rồi chọn trong gợi ý. Phần mềm hỏi \oo{Nạp cấu hình tái bản?}, đồng ý thì cả quy cách, giấy,
-máy, công đoạn của lần trước được điền sẵn, chỉ cần sửa số lượng.
+máy, công đoạn của lần trước được điền sẵn, chỉ cần sửa số lượng. Hàng đã làm cho khách khác thì xem mục
+\ref{tinh-gia-chep}.
 
 \so{3} \oo{Tính giá \& lưu}: tính lại và lưu phiếu.
 
@@ -240,6 +275,32 @@ máy, công đoạn của lần trước được điền sẵn, chỉ cần s�
 
 Form sản phẩm có sáu khối bên trái, đánh số 1 đến 6. Bên phải là sơ đồ bình bài, số tờ và giá vốn của sản phẩm,
 tự cập nhật ngay khi bạn gõ, chưa cần bấm tính giá.
+
+\Needspace*{12\baselineskip}
+\subsection{Chép cấu hình hàng của khách khác}\label{tinh-gia-chep}
+
+Khách hỏi một sản phẩm mà xưởng đã từng làm cho khách khác, ví dụ phiếu gửi xe. Không cần khai lại từ đầu.
+
+\begin{enumerate}
+\item Ở ô \oo{Tên sản phẩm} của thẻ, gõ vài chữ của tên, ví dụ \q{phiếu gửi}.
+\item Danh sách gợi ý có hai nhóm. Nhóm trên \q{Hàng khách đã đặt, chọn để tái bản} là hàng của chính khách đầu
+phiếu. Nhóm dưới \q{Hàng của khách khác, chọn để chép cấu hình} ghi tên sản phẩm, mã và khách đang giữ mã, ví dụ
+\q{TP-00001 của Công ty TNHH An Phát}. Nhóm dưới chỉ hiện khi đã gõ chữ, tối đa 20 dòng, mã chốt gần nhất đứng trước.
+\item Bấm một dòng của nhóm dưới. Thẻ được điền đủ giấy, khổ, kỹ thuật in, máy, công đoạn, vật tư, chi phí khác như
+lần làm cho khách kia. Số lượng bạn đang gõ giữ nguyên. Sản phẩm nhiều phần (ruột, bìa) thì thêm đủ thẻ.
+\item Dưới tên thẻ có dòng nhỏ \q{Chép cấu hình từ TP-00001 của Công ty TNHH An Phát} để biết nguồn. Dòng này không
+lưu, mở lại phiếu là không còn.
+\end{enumerate}
+
+Thẻ đang có thay đổi chưa lưu, hoặc thẻ cùng nhóm báo giá với thẻ khác, thì phần mềm hiện hộp hỏi
+\q{Chép cấu hình hàng của khách khác?} trước khi ghi đè.
+
+Khác với tái bản: mã của khách kia không gắn vào thẻ. Với khách đầu phiếu đây vẫn là sản phẩm mới, chốt đơn thì
+phần mềm tạo mã thành phẩm mới cho khách này. Mã mới hiện bằng chữ nhỏ dưới tên hàng ở tab \oo{Hàng hoá} của đơn,
+ví dụ \q{TP-00002}. Hàng, giá và tồn của hai khách không lẫn nhau.
+
+Nhóm dưới chỉ có hàng của khách nằm trong phạm vi Tính giá của bạn: sale chỉ thấy hàng của khách mình phụ trách.
+Mã chưa từng chốt cấu hình thì không hiện, vì chọn cũng không có gì để chép.
 
 \Needspace*{20\baselineskip}
 \subsection{Khối 1: sản phẩm và khổ chi tiết}\label{tinh-gia-kho}
@@ -523,6 +584,9 @@ tính giá mẫu}.
 Báo giá lập từ phiếu tính giá, không lập tay. Nút \oo{Báo giá mới} ở màn \duong{Kinh doanh > Báo giá in ấn} cũng
 đưa về màn Tính giá để chọn phiếu. Báo giá đi qua các trạng thái: Nháp, (Chờ duyệt, Đã duyệt nếu là báo giá đặc
 thù), Đã gửi khách, Khách đồng ý hoặc Từ chối, Đã lên đơn.
+
+Chương này là báo giá hàng in. Báo giá hàng thương mại lập ở màn riêng, không cần phiếu tính giá, xem mục
+\ref{thuong-mai-bao-gia}.
 \end{boicanh}
 
 \subsection{Đặt giá bán}\label{bao-gia-gia}
@@ -609,10 +673,11 @@ ra một đơn. Đơn tạo xong thì nút đổi thành \oo{Xem đơn hàng}, n
 
 % ============================================================
 \Needspace*{16\baselineskip}
-\section{Đơn hàng bán}\label{don}
+\section{Đơn hàng sản xuất}\label{don}
 
 \begin{boicanh}
-Đơn tạo từ báo giá mở ở trạng thái \oo{Nháp}. Bạn điền số PO, cọc, ngày giao rồi chốt đơn. Từ lúc chốt, đơn đi
+Đơn hàng sản xuất nằm ở \duong{Kinh doanh > Đơn hàng sản xuất}. Đơn thương mại ở màn riêng, xem chương
+\ref{thuong-mai}. Đơn tạo từ báo giá mở ở trạng thái \oo{Nháp}. Bạn điền số PO, cọc, ngày giao rồi chốt đơn. Từ lúc chốt, đơn đi
 qua năm chặng hiện trên đầu ngăn đơn: \oo{Chốt}, \oo{Cọc}, \oo{Sản xuất}, \oo{Giao}, \oo{Hóa đơn}. Bấm vào một chặng
 để xem chi tiết chặng đó.
 \end{boicanh}
@@ -760,7 +825,7 @@ nào trống thì form nói rõ phải khai ở đâu.
 
 Sau khi gửi, chặng Giao của đơn có thêm bảng \oo{Cách giao}: mỗi lần xuất một dòng gồm cách giao, người giao hoặc
 đơn vị vận chuyển, biển số xe hoặc mã vận đơn. Cột \oo{Tiền cước} chỉ hiện với người có quyền xem Phiếu chi. Ở danh
-sách \duong{Kinh doanh > Đơn hàng bán}, cột \oo{Giao hàng} ghi cách giao của lần xuất gần nhất kèm tên người giao
+sách \duong{Kinh doanh > Đơn hàng sản xuất} và \duong{Đơn hàng thương mại}, cột \oo{Giao hàng} ghi cách giao của lần xuất gần nhất kèm tên người giao
 hoặc đơn vị vận chuyển.
 
 % ============================================================
@@ -768,9 +833,11 @@ hoặc đơn vị vận chuyển.
 \section{Đơn thương mại}\label{thuong-mai}
 
 \begin{boicanh}
-Đơn thương mại là đơn bán hàng có sẵn, mua về rồi bán lại, không qua sản xuất. Lập thẳng ở màn Đơn hàng bán, không
-qua tính giá và báo giá. Mặt hàng lấy từ danh mục Hàng thương mại (cuốn Cấu hình). Mã đơn bắt đầu bằng \oo{TM}
-(TM001, TM002\ldots), nhìn mã là biết đơn thương mại; đơn sản xuất vẫn là \oo{DH}.
+Đơn thương mại là đơn bán hàng có sẵn, mua về rồi bán lại, không qua sản xuất và không qua tính giá. Đơn nằm ở màn
+riêng \duong{Kinh doanh > Đơn hàng thương mại}. Có hai đường lên đơn: lập thẳng tại quầy (mục
+\ref{thuong-mai-lap}), hoặc lập báo giá thương mại gửi khách, khách đồng ý thì ra đơn (mục \ref{thuong-mai-bao-gia}).
+Mặt hàng lấy từ danh mục Hàng thương mại (cuốn Cấu hình). Mã đơn bắt đầu bằng \oo{TM} (TM001, TM002\ldots), nhìn
+mã là biết đơn thương mại; đơn sản xuất vẫn là \oo{DH}.
 \end{boicanh}
 
 Cả đường đi của hàng thương mại xem ở \duong{Kinh doanh > Quy trình kinh doanh}, bấm \oo{Hàng thương mại} ở đầu
@@ -781,14 +848,60 @@ thu cọc nếu có (7), xuất hàng (8), kho ghi sổ xuất khi người bấ
 
 \rong[0.8\linewidth]{kd-tm-quy-trinh.png}
 
+\Needspace*{16\baselineskip}
+\subsection{Báo giá thương mại}\label{thuong-mai-bao-gia}
+
+Khách muốn có báo giá trước khi đặt thì lập báo giá thương mại. Khách mua ngay tại tiệm thì bỏ qua bước này, lập đơn
+thẳng như mục \ref{thuong-mai-lap}.
+
+\duong{Kinh doanh > Báo giá thương mại}, bấm \oo{Báo giá mới}. Trang \oo{Tạo báo giá thương mại} mở ra, không cần
+phiếu tính giá.
+
+\begin{itemize}
+\item Bảng \oo{Mặt hàng}: chọn mặt hàng, đơn vị, số lượng y như trang tạo đơn thương mại. \oo{Đơn giá} tự lấy giá
+bán khai cho đơn vị đó; sửa ở đây là giá riêng cho báo giá này, giá khai ở danh mục không đổi. \oo{CK} theo
+\oo{\%} hoặc \oo{Số}, \oo{VAT \%} của dòng như đơn thương mại.
+\item \oo{Điều khoản}: điền sẵn bộ điều khoản của hàng thương mại (tình trạng CO/CQ, thời gian giao hàng, bảo hành,
+phương thức thanh toán, thuế GTGT, địa điểm giao hàng, người đàm phán). Mỗi dòng là một điều khoản, bản in tự đánh
+số nên không gõ số. Dòng \q{Thời gian bảo hành:} và \q{Thuế GTGT, tổng giá trị hàng hóa:} để trống sau dấu hai
+chấm, bạn điền theo từng báo giá.
+\item Cột phải: \oo{Khách hàng}, \oo{Người liên hệ} (tự điền người liên hệ chính của khách, đổi được), ô
+hiệu lực \oo{Báo giá có hiệu lực đến} (để trống là 30 ngày kể từ hôm nay), hai ô \oo{Ghi chú gửi khách} và
+\oo{Ghi chú nội bộ}.
+\end{itemize}
+
+Bấm \oo{Lưu báo giá}. Báo giá mở ở trạng thái \oo{Nháp}, chân trang có các nút:
+
+\begin{itemize}
+\item \oo{Xem bản in}: cùng khuôn với báo giá in ấn. Cột mô tả là tên mặt hàng, không có các dòng kỹ thuật in.
+\item \oo{Sửa}: chỉ khi còn nháp.
+\item \oo{Gửi khách}: bấm sau khi đã gửi bản in cho khách. Báo giá thương mại không có bước trình duyệt.
+\item \oo{Khách đồng ý} hoặc \oo{Khách từ chối}: ghi kết quả sau khi khách trả lời.
+\item \oo{Huỷ báo giá}: gõ lý do rồi bấm lại \oo{Huỷ báo giá}.
+\end{itemize}
+
+Bảng mặt hàng ở trang chi tiết có thêm cột \oo{Giá vốn} (giá nhập bình quân của mặt hàng) và \oo{Lãi}, dưới bảng có
+\oo{Lãi trước VAT}. Người không được cấp ô \oo{Xem giá vốn} ở Báo giá thương mại thấy các ô này trống; phần mềm không
+gửi số đó về máy của họ.
+
+Báo giá đã \oo{Khách đồng ý} có nút \oo{Tạo đơn thương mại}, chỉ hiện với người có quyền thêm ở Đơn hàng thương mại.
+Bấm vào thì trang Tạo đơn thương mại mở ra, điền sẵn khách, người liên hệ và các dòng (mặt hàng, số lượng, giá, CK,
+VAT). Bạn còn sửa được, ghi cọc, chọn xuất ngay hay xuất sau rồi mới lưu (mục \ref{thuong-mai-lap}). Lưu xong, báo
+giá sang \oo{Đã lên đơn}, ô \oo{Đơn hàng} ở thẻ \oo{Báo giá} thành đường dẫn tới đơn và nút tạo đơn không còn. Một
+báo giá chỉ ra một đơn. Ở ngăn đơn, dòng \oo{Nguồn} dẫn ngược về báo giá.
+
+\Needspace*{12\baselineskip}
 \subsection{Lập đơn}\label{thuong-mai-lap}
 
-\duong{Kinh doanh > Đơn hàng bán}, bấm \oo{Tạo đơn thương mại} ở đầu màn. Nút chỉ hiện với người có quyền tạo đơn
-hàng bán.
+\duong{Kinh doanh > Đơn hàng thương mại}, bấm \oo{Tạo đơn thương mại} ở đầu màn. Nút chỉ hiện với người có quyền
+thêm ở Đơn hàng thương mại.
 
 \begin{itemize}
 \item \oo{Khách hàng}: bắt buộc. Gõ tên, mã hoặc số điện thoại để tìm. Khách mua lẻ không lấy tên thì chọn khách
 \q{Khách lẻ} (người quản trị khai một lần ở màn Khách hàng, phần mềm không tự tạo).
+\item \oo{Người liên hệ}: chọn khách xong thì tự điền người liên hệ chính của khách. Bấm để đổi người, hoặc chọn
+không ghi người liên hệ. Người liên hệ của đơn dùng để lọc số liệu ở hồ sơ khách (mục \ref{khach-lien-he}) và chia
+công nợ theo người (chương \ref{tien}).
 \item Bảng mặt hàng: gõ mã hoặc tên hàng ở ô \oo{Mặt hàng}, chọn \oo{Đơn vị}, gõ \oo{Số lượng}. Ô \oo{Đơn giá}
 (chưa VAT) tự lấy giá bán khai cho đơn vị đó, gõ đè được. Đơn vị chưa khai giá thì ô trống, bạn gõ giá. Ô
 \oo{CK} là chiết khấu của dòng, có hai nút ngay trong ô: \oo{\%} gõ phần trăm (được số lẻ, 2,5), \oo{Số} gõ
@@ -849,8 +962,10 @@ nhiêu chưa xuất. Bấm \oo{Xuất hàng}:
 \item \oo{Kho xuất}: chỉ liệt kê kho được đánh dấu \oo{Kho hàng thương mại} ở danh mục Khai báo kho, thường là
 kho \q{Cửa hàng}. Chưa kho nào được đánh dấu thì ô trống, nhờ người quản trị đánh dấu.
 \item Bảng \oo{Còn chưa xuất} và \oo{Xuất lần này} của từng mặt hàng.
-\item Bạn có quyền ghi sổ kho đó thì bấm xuất là hàng trừ tồn ngay, khỏi qua màn Kho. Không có quyền thì dưới
-ô \oo{Kho xuất} ghi \q{Yêu cầu xuất sẽ gửi tới người giữ kho}; kho ghi sổ xong thì lần xuất tự chuyển \oo{Đã xuất}.
+\item Bạn có quyền ghi sổ kho đó thì bấm xuất là hàng trừ tồn ngay, khỏi qua màn Kho. Kho đã khai người quản lý
+thì chỉ người quản lý kho đó mới xuất ngay được, kể cả khi bạn có quyền kho; nhân viên bán ở tiệm cần được khai là
+người quản lý kho Cửa hàng. Không xuất ngay được thì dưới ô \oo{Kho xuất} ghi \q{Yêu cầu xuất sẽ gửi tới người giữ
+kho}; kho ghi sổ xong thì lần xuất tự chuyển \oo{Đã xuất}.
 \item \oo{Cách giao}: như đơn sản xuất (mục \ref{giao-cach}).
 \end{itemize}
 
@@ -875,8 +990,43 @@ ghi hoá đơn chưa, khách còn nợ bao nhiêu.
 \so{1} Chặng \oo{Hóa đơn} của đơn. \so{2} \oo{Tổng đơn}, \oo{Đã giao}, \oo{Đã giao chưa ghi} (hàng kho đã xuất mà
 Kế toán chưa ghi hoá đơn), \oo{Đã ghi hóa đơn}, \oo{Còn phải thu}. Có hoá đơn thì khách mới phát sinh công nợ.
 
-Cột \oo{Cọc} và \oo{Giao khách} ở danh sách \duong{Kinh doanh > Đơn hàng bán} cho thấy nhanh đơn nào đủ cọc, xuất
+Cột \oo{Cọc} và \oo{Giao khách} ở danh sách \duong{Kinh doanh > Đơn hàng sản xuất} (và \duong{Đơn hàng thương
+mại}) cho thấy nhanh đơn nào đủ cọc, xuất
 tới đâu; cột \oo{Giao hàng} cho biết lần xuất gần nhất giao bằng cách nào. Khách nợ quá hạn hay vượt hạn mức thì Kế toán thấy ở màn Công nợ phải thu.
+
+\Needspace*{12\baselineskip}
+\subsection{Công nợ theo người liên hệ}\label{tien-lien-he}
+
+Màn \duong{Kế toán > Công nợ phải thu} vẫn để mỗi khách một dòng, số trên dòng là công nợ chung của khách. Khách
+có nợ ghi cho từ hai người liên hệ trở lên thì đầu dòng có mũi tên. Bấm vào thì mở ra các dòng con, mỗi người một
+dòng, mang mã và tên người đó (ví dụ \q{KH001-LH02 Vũ Thị Mai}) cùng số hoá đơn, còn nợ và các mốc tuổi nợ. Hạn
+mức, hạn nợ, người phụ trách vẫn tính theo khách nên dòng con để trống các cột đó. Phần nợ của đơn không ghi người
+liên hệ gom vào dòng con \q{Chưa ghi người liên hệ}.
+
+Nợ của một người là tổng còn nợ của các hoá đơn thuộc đơn ghi người đó. Tiền thu đã trừ vào hoá đơn nào thì giảm nợ
+của người của hoá đơn đó. Tiền khách trả trước hay đang để, chưa trừ vào hoá đơn nào, là của chung công ty, không
+chia cho ai; số này hiện ở chip \oo{Đang để} cạnh tên khách. Vì vậy các dòng con cộng lại bằng tổng nợ các hoá đơn,
+còn dòng khách bằng tổng đó trừ tiền đang để.
+
+Muốn xem nợ của một người trên cả danh sách, bấm \oo{Lọc}, chọn \oo{Người liên hệ}, gõ tên hoặc mã rồi chọn người,
+ví dụ \q{KH001-LH01 Đỗ Văn Hùng (Công ty TNHH An Phát)}. Bảng chỉ còn khách của người đó, số trên dòng là nợ của
+người đó. Bấm vào dòng thì ngăn công nợ mở sẵn ở người đó. Chọn kỳ đã qua (\oo{Còn nợ tới} trước hôm nay) thì số chưa
+chia theo người: bảng vẫn chỉ còn khách của người đó nhưng số là của cả khách, đầu bảng ghi \q{Kỳ đã qua nên số là
+của cả khách, chưa chia theo người liên hệ}.
+
+Bấm vào dòng khách để mở ngăn công nợ. Trên hàng tab có ô chọn người liên hệ: \oo{Mọi người liên hệ}, rồi từng người
+kèm số còn nợ, ví dụ \q{Đỗ Văn Hùng còn nợ 170.000 đ}. Chọn một người thì:
+
+\begin{itemize}
+\item Tab \oo{Còn nợ} chỉ còn hoá đơn của người đó, số \oo{Còn nợ tới} ở cột phải đổi theo, dòng \oo{Người liên hệ}
+ở cột phải hiện người đang chọn. Hạn mức vẫn hiện theo khách. Dưới ô chọn có dòng nhắc tiền khách đang để là của
+chung công ty.
+\item Tab \oo{Sao kê} chỉ còn phát sinh của người đó: dư đầu kỳ, hoá đơn, phần tiền thu đã trừ vào hoá đơn của
+người đó, dư cuối kỳ. \oo{In sao kê} in theo đúng người đang chọn.
+\item Tab \oo{Lịch sử} chỉ còn hoá đơn và lần thu của người đó, cùng nguồn với tab \oo{Sao kê}.
+\end{itemize}
+
+Ai không có quyền xem tiền thì không thấy các số này, như dòng khách.
 
 % ============================================================
 \Needspace*{16\baselineskip}
@@ -905,6 +1055,14 @@ Báo giá đặc thù (mục \ref{dac-thu}). Trình duyệt, chờ giám đốc 
 \item[Nút Xuất hàng bị mờ.]
 Kho chưa nhận thành phẩm của đơn, hoặc hàng ở kho đã giữ hết cho lần xuất đang chờ. Dòng nhắc dưới bảng nói
 rõ trường hợp nào, đang chờ lệnh nào. Cột \oo{Đang có ở kho} cho biết kho thực còn bao nhiêu.
+
+\item[Không thấy màn Đơn hàng thương mại, hoặc mở đơn TM thì báo không có quyền.]
+Vai của bạn chỉ được cấp quyền hàng sản xuất. Hàng thương mại và hàng sản xuất có quyền riêng (mục \ref{vai}),
+nhờ quản trị cấp thêm nếu bạn cần làm cả hai.
+
+\item[Gõ tên sản phẩm mà không thấy hàng đã làm cho khách khác.]
+Nhóm \q{Hàng của khách khác} chỉ hiện khi đã gõ chữ, và chỉ có hàng của khách trong phạm vi của bạn (mục
+\ref{tinh-gia-chep}). Sale không thấy hàng của khách do sale khác phụ trách.
 
 \item[Khách của mình đứng tên người khác.]
 Báo trưởng phòng dùng chức năng \oo{Điều chuyển} ở màn Khách hàng để chuyển khách về đúng người, xem

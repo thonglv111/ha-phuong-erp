@@ -52,11 +52,11 @@ import { dkTheoTab } from "./thanh-loc/thanh-loc";
 import "./loc-kinh-doanh/loc-kinh-doanh.css";
 import { kyLenUrl, kyTuUrl, thamSoKy, type KyDS } from "./thanh-loc/ky-danh-sach";
 import { useLocMan } from "./thanh-loc/useLocMan";
-// Đầu trang bản in = ĐÚNG tấm letterhead giấy của công ty (tên + logo + thông tin liên hệ + 4
-// huy hiệu chứng nhận + viền kép, đã nằm sẵn trong ảnh) — chủ xưởng đưa file, chốt 10/09/2026.
-// Trước đây khối này dựng bằng HTML từ 5 ảnh rời + HP_COMPANY: mỗi lần letterhead giấy đổi là
-// phải sửa code, mà chữ dựng lại vẫn không khớp bản in thật.
-import letterheadUrl from "../assets/letterhead-ha-phuong.jpg";
+// Đầu trang bản in (phương án C, 30/11/2026): logo nhỏ đứng cạnh tên công ty, cả cụm căn giữa;
+// địa chỉ, điện thoại, email gom một dòng bên dưới, kẻ một nét. Chỉ logo có màu, chữ đen hết.
+// Chữ lấy từ COMPANY; ô nào null thì bỏ hẳn, không in "Đang cập nhật".
+import { COMPANY } from "../constants/company";
+import hpLogoUrl from "../assets/ha-phuong-logo-mark.png";
 import { useInTuDong } from "./bao-gia-in-tu-dong";
 import { congTongBaoGia, dongDuocCong } from "./bao-gia-tong";
 import { useKhiTickDoi } from "../hooks/useKhiTickDoi";
@@ -105,11 +105,9 @@ const DEFAULT_TERMS = [
   "Thời hạn thanh toán: 60 ngày kể từ ngày giao hàng và xuất hóa đơn tài chính."
 ].join("\n");
 
-// Thông tin công ty in trên báo giá — Hà Phương. Liên hệ in trên letterhead.
+// Thông tin công ty in trên báo giá — Hà Phương. Liên hệ in ở đầu trang, đọc từ COMPANY.
 const HP_COMPANY = {
-  name: "CÔNG TY CỔ PHẦN IN HÀ PHƯƠNG",
-  // Địa chỉ/MST/điện thoại/email/website đã nằm trong ảnh letterhead (scripts/tao-letterhead.py);
-  // không lặp lại ở đây để khỏi lệch nhau.
+  name: COMPANY.name,
   // Địa danh ban hành ghi trên dòng ngày tháng; để rỗng thì chỉ in "Ngày … tháng … năm …".
   placeOfIssue: "",
   sender: "—",
@@ -2242,10 +2240,20 @@ function QuotationPrintModal({
           <button type="button" className="bg__close" onClick={onClose} aria-label="Đóng"><X size={18} /></button>
         </div>
         <div className="qpdf">
-          {/* LETTERHEAD: nguyên tấm ảnh letterhead của công ty (tên + logo + liên hệ + chứng nhận
-              + viền kép đã có sẵn trong ảnh) — không dựng lại bằng chữ nữa. */}
           <header className="q-mh">
-            <img className="q-mh-img" src={letterheadUrl} alt={HP_COMPANY.name} />
+            <div className="q-mh-ten">
+              <img className="q-mh-logo" src={hpLogoUrl} alt="" />
+              <span>{COMPANY.name}</span>
+            </div>
+            {/* Mỗi mẩu liên hệ là một ô, cách nhau bằng khoảng trống — không nối bằng dấu.
+                Số điện thoại trong COMPANY ghi "a - b" thì tách thành từng số. */}
+            <div className="q-mh-lh">
+              {COMPANY.address && <span>{COMPANY.address}</span>}
+              {COMPANY.phone && <span className="q-mh-dt">ĐT {COMPANY.phone.split(/\s+-\s+/).map((so) => <span key={so}>{so}</span>)}</span>}
+              {COMPANY.email && <span>{COMPANY.email}</span>}
+              {COMPANY.taxCode && <span>MST {COMPANY.taxCode}</span>}
+              {COMPANY.website && <span>{COMPANY.website}</span>}
+            </div>
           </header>
 
           <div className="q-date-line">{HP_COMPANY.placeOfIssue ? `${HP_COMPANY.placeOfIssue}, ngày` : "Ngày"} {p2(now.getDate())} tháng {p2(now.getMonth() + 1)} năm {now.getFullYear()}</div>
@@ -2351,15 +2359,7 @@ function QuotationPrintModal({
           <ol className="q-notes">
             {termLines.map((t, i) => <li key={i}>{t}</li>)}
           </ol>
-
-          {/* CHỮ KÝ — chỉ bên bán; khách xác nhận trên đơn hàng, không ký tay ở bản báo giá này */}
-          <div className="q-signs">
-            <div>
-              <div className="q-role">{HP_COMPANY.name}</div>
-              <div className="q-role-title">T. GIÁM ĐỐC</div>
-              <div className="q-sp" />
-            </div>
-          </div>
+          {/* Không có khối ký tên (28/10/2026, Hà Phương bỏ) — báo giá dừng ở điều khoản. */}
         </div>
         <div className="bg__dialog-actions" style={{ padding: "16px 20px" }}>
           <Button variant="ghost" onClick={onClose}>Đóng</Button>
