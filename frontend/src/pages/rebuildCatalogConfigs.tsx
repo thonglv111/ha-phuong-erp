@@ -10,6 +10,7 @@ import { QuyDoiCuaDonVi } from "./QuyDoiCuaDonVi";
 import { KhoViTriPanel } from "./KhoViTriPanel";
 import { DON_VI_KHOA } from "./danh-muc/ODonViNhieu";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { NutMisaVatTu } from "../components/NutMisa";
 import { Package } from "lucide-react";
 import { ChipTT, TheDem, type MauTT } from "../components/LuoiDs";
 import { CodeLink } from "../components/CodeLink";
@@ -541,6 +542,7 @@ export const CFG_GIAY: CatalogConfig = {
   moduleQuyen: "dm_giay",
   enableClone: true,
   enableImport: true,
+  renderNutDau: ({ taiLai }) => <NutMisaVatTu onImported={taiLai} />,
   prefix: "/api/vat-lieu-kho/giay",
   nhatKyLoai: "giay",
   softDelete: true,
@@ -593,6 +595,7 @@ export const CFG_VAT_TU: CatalogConfig = {
   moduleQuyen: "dm_vat_tu",
   enableClone: true,
   enableImport: true,
+  renderNutDau: ({ taiLai }) => <NutMisaVatTu onImported={taiLai} />,
   prefix: "/api/vat-lieu-kho/vat-tu-in-an",
   nhatKyLoai: "vat_tu",
   man: "vat-tu-in-an",

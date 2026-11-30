@@ -57,7 +57,9 @@ from ..storage import get_storage, key_from_url
 
 # MST is 10 digits (doanh nghiệp) or 13 digits (đơn vị trực thuộc: 10 + '-' + 3, but we
 # store digits only) — suy luận theo chuẩn VN, chưa xác nhận với người giao.
-_MST_RE = re.compile(r"^\d{10}$|^\d{13}$")
+# MST chi nhánh viết kiểu MISA "0304422444-024" (10 số + gạch + 3 số) cũng là MST hợp lệ — 43 khách
+# trong danh sách MISA mang dạng này (30/11/2026).
+_MST_RE = re.compile(r"^\d{10}$|^\d{13}$|^\d{10}-\d{3}$")
 
 
 class CustomerError(Exception):
@@ -172,7 +174,7 @@ class CustomerService:
         if tax_code is None:
             return None
         if not _MST_RE.match(tax_code):
-            raise CustomerValidationError("MST phải gồm 10 hoặc 13 chữ số.")
+            raise CustomerValidationError("MST phải gồm 10 hoặc 13 chữ số (MST chi nhánh viết 0304422444-024 cũng được).")
         return tax_code
 
     @staticmethod

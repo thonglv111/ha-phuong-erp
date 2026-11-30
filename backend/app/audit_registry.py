@@ -336,6 +336,7 @@ _HD += _dong("ke_toan", "bao_cao_cong_no", {
     "cong_no_mo_ky": "Mở kỳ công nợ",
 })
 _HD += _dong("ke_toan", "cong_no_phai_thu", {
+    "nhap_so_du_misa": "Nhập số dư công nợ từ MISA",
     "create_sales_invoice": "Tạo hoá đơn bán hàng",
     "cancel_sales_invoice": "Huỷ hoá đơn bán hàng",
     "create_sales_invoice_adjustment": "Lập hoá đơn điều chỉnh",
@@ -667,7 +668,7 @@ TEN_DOI_TUONG: dict[str, str] = {
     "attendance_adjust_request": "Yêu cầu chỉnh công", "attendance_day": "Ngày công",
     "attendance_shift_plan": "Lịch ca", "employee_shift_bulk": "Xếp ca hàng loạt", "tai_san": "Tài sản",
     "muc_khoan_km": "Mức khoán km", "khuon_be": "Khuôn bế", "kho_khoa_so": "Kỳ kho",
-    "cong_no_khoa_so": "Kỳ công nợ", "nhom_dung_chung": "Nhóm dùng chung", "xep_lich": "Xếp lịch",
+    "cong_no_khoa_so": "Kỳ công nợ", "cong_no_so_du": "Số dư công nợ MISA", "nhom_dung_chung": "Nhóm dùng chung", "xep_lich": "Xếp lịch",
     "xep_lich_van_de": "Vấn đề xếp lịch", "ky_thuat_sua_chua": "Phiếu sửa chữa",
     "ky_thuat_yeu_cau": "Yêu cầu báo hỏng",
     # L-SX-38: ba loại đối tượng nhật ký còn hiện mã thô.

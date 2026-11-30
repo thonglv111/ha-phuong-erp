@@ -85,10 +85,10 @@ class SupplierIn(BaseModel):
     # MÃ NCC — để trống được. Dùng khớp với mã bên sổ MISA khi đối chiếu công nợ 331
     # (docs/prd-bao-cao-cong-no.md §❷). Chuỗi rỗng ⇒ NULL, xem `_ma_ncc` ở service: hai NCC cùng
     # mã "" sẽ đụng UNIQUE, mà đó không phải lỗi người dùng gây ra.
-    code: str | None = Field(default=None, max_length=32)
+    code: str | None = Field(default=None, max_length=50)
     name: str = Field(min_length=1, max_length=255)
     tax_code: str = Field(min_length=1, max_length=20)
-    phone: str = Field(min_length=1, max_length=30)
+    phone: str = Field(min_length=1, max_length=100)
     email: str = Field(min_length=1, max_length=255)
     address: str = Field(min_length=1, max_length=500)
     contact_name: str = Field(min_length=1, max_length=255)

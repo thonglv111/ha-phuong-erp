@@ -20370,3 +20370,41 @@ def _migrate_order_lines_ck_tien(db: Session) -> None:
 
 
 MIGRATIONS.append(("0487_order_lines_ck_tien", _migrate_order_lines_ck_tien))
+
+
+def _migrate_misa_dong_bo(db: Session) -> None:
+    """0491 (30/11/2026) — nhập / xuất qua lại với MISA (docs/spec-dong-bo-misa.md).
+
+    · Nới cột để chứa mã + điện thoại MISA: `customers.code` 20→50, `customers.phone` 30→100,
+      `suppliers.code` 32→50, `suppliers.phone` 30→100, `giay_nguyen.ma` / `vat_tu_in_an.ma` 30→50.
+      Chỉ Postgres cần ALTER; SQLite không ép độ dài.
+    · Thêm `nhom_misa`, `chi_nhanh_misa` cho `customers` và `suppliers` (cột "Nhóm KH, NCC" và
+      "Chi nhánh" của file MISA).
+    · Thêm `dvt_misa` cho `giay_nguyen` và `vat_tu_in_an` (ĐVT nguyên văn của MISA).
+    · Bảng `cong_no_so_du` (số dư công nợ chuyển từ MISA) — bảng mới, `create_all` dựng.
+    Idempotent."""
+    insp = inspect(db.get_bind())
+    bang = set(insp.get_table_names())
+    pg = db.get_bind().dialect.name == "postgresql"
+    if pg:
+        for ten_bang, cot, rong in (
+            ("customers", "code", 50), ("customers", "phone", 100),
+            ("suppliers", "code", 50), ("suppliers", "phone", 100),
+            ("giay_nguyen", "ma", 50), ("vat_tu_in_an", "ma", 50),
+        ):
+            if ten_bang in bang:
+                db.execute(text(f"ALTER TABLE {ten_bang} ALTER COLUMN {cot} TYPE VARCHAR({rong})"))
+    for ten_bang in ("customers", "suppliers"):
+        if ten_bang not in bang:
+            continue
+        co = _existing_columns(insp, ten_bang)
+        for cot in ("nhom_misa", "chi_nhanh_misa"):
+            if cot not in co:
+                db.execute(text(f"ALTER TABLE {ten_bang} ADD COLUMN {cot} VARCHAR(255)"))
+    for ten_bang in ("giay_nguyen", "vat_tu_in_an"):
+        if ten_bang in bang and "dvt_misa" not in _existing_columns(insp, ten_bang):
+            db.execute(text(f"ALTER TABLE {ten_bang} ADD COLUMN dvt_misa VARCHAR(50)"))
+    db.commit()
+
+
+MIGRATIONS.append(("0491_misa_dong_bo", _migrate_misa_dong_bo))
