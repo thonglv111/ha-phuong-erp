@@ -48,6 +48,10 @@ import {
   thamSoLocNhanSu,
   type LocNhanSu,
 } from "./dieu-kien-nhan-su";
+// Ngăn hồ sơ (EmployeeDetailPanel) dùng vỏ `rc-drawer`; quy tắc định vị scrim/ngăn nằm ở
+// rebuild-catalog.css. Không import thì vào thẳng màn này (chưa ghé màn Danh mục nào) ngăn rơi xuống
+// dưới bảng (30/11/2026). Đặt TRƯỚC nhan-su.css để `.ns-detail-drawer` vẫn đè được.
+import "../../rebuild-catalog.css";
 import "../../nhan-su.css";
 
 // Kỳ + điều kiện lọc của danh sách — ghi lên URL, nhớ theo màn khi mở hồ sơ rồi quay lại.
