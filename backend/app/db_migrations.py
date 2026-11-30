@@ -20385,6 +20385,11 @@ def _migrate_misa_dong_bo(db: Session) -> None:
     Idempotent."""
     insp = inspect(db.get_bind())
     bang = set(insp.get_table_names())
+    # Đọc HẾT cột TRƯỚC lệnh ghi đầu tiên: inspector chạy trên kết nối khác, mà ALTER của phiên này
+    # giữ khoá độc quyền tới lúc commit ⇒ đọc cột sau ALTER là tự chờ khoá của chính mình tới hết
+    # lock_timeout (CI Postgres trắng đỏ 30/11/2026).
+    cot_co = {t: _existing_columns(insp, t) for t in
+              ("customers", "suppliers", "giay_nguyen", "vat_tu_in_an") if t in bang}
     pg = db.get_bind().dialect.name == "postgresql"
     if pg:
         for ten_bang, cot, rong in (
@@ -20392,17 +20397,14 @@ def _migrate_misa_dong_bo(db: Session) -> None:
             ("suppliers", "code", 50), ("suppliers", "phone", 100),
             ("giay_nguyen", "ma", 50), ("vat_tu_in_an", "ma", 50),
         ):
-            if ten_bang in bang:
+            if ten_bang in cot_co:
                 db.execute(text(f"ALTER TABLE {ten_bang} ALTER COLUMN {cot} TYPE VARCHAR({rong})"))
     for ten_bang in ("customers", "suppliers"):
-        if ten_bang not in bang:
-            continue
-        co = _existing_columns(insp, ten_bang)
         for cot in ("nhom_misa", "chi_nhanh_misa"):
-            if cot not in co:
+            if ten_bang in cot_co and cot not in cot_co[ten_bang]:
                 db.execute(text(f"ALTER TABLE {ten_bang} ADD COLUMN {cot} VARCHAR(255)"))
     for ten_bang in ("giay_nguyen", "vat_tu_in_an"):
-        if ten_bang in bang and "dvt_misa" not in _existing_columns(insp, ten_bang):
+        if ten_bang in cot_co and "dvt_misa" not in cot_co[ten_bang]:
             db.execute(text(f"ALTER TABLE {ten_bang} ADD COLUMN dvt_misa VARCHAR(50)"))
     db.commit()
 
