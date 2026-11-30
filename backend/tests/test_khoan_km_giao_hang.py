@@ -15,9 +15,10 @@ Ba luật xương sống, sửa là hỏng:
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
 from app.db import SessionLocal
+from app.repositories.loc_danh_sach import hom_nay_vn
 from app.models.delivery import DeliveryTrip
 from app.repositories.rbac_repo import DepartmentRepository
 from tests.test_giao_hang_api import (
@@ -220,7 +221,7 @@ def test_chuyen_CU_chua_chup_gia_thi_KHONG_de_tien_nguoc(client):
 # #1 · #18 — vào bảng lương, và KHÔNG đẻ dòng trong danh mục khoản
 # =============================================================================================
 def _tinh_luong(client, h, eid: int) -> dict:
-    hom_nay = date.today()
+    hom_nay = hom_nay_vn()
     r = client.post("/api/luong/generate",
                     json={"year": hom_nay.year, "month": hom_nay.month}, headers=h)
     assert r.status_code in (200, 201), r.text

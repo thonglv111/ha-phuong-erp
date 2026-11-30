@@ -31,6 +31,7 @@ from datetime import date, datetime, time, timezone
 
 from sqlalchemy import or_, select
 
+from ..repositories.loc_danh_sach import _dau_ngay
 from ..models.delivery import (
     LAN_GIAO_CO_HANG_DEN_TAY,
     LG_DA_TRA_HANG,
@@ -52,11 +53,10 @@ TRANG_THAI_TINH_TIEN = (*LAN_GIAO_CO_HANG_DEN_TAY, LG_THAT_BAI, LG_DANG_TRA_HANG
 
 
 def _bien_ky(nam: int, thang: int) -> tuple[datetime, datetime]:
-    """Nửa mở [đầu tháng, đầu tháng sau) — tránh bẫy "ngày cuối tháng bị rơi" của `<=` trên ngày."""
-    tu = datetime.combine(date(nam, thang, 1), time.min, tzinfo=timezone.utc)
-    den = datetime.combine(
-        date(nam + (thang == 12), 1 if thang == 12 else thang + 1, 1), time.min, tzinfo=timezone.utc
-    )
+    """Nửa mở [đầu tháng, đầu tháng sau) theo GIỜ VN — tránh bẫy "ngày cuối tháng bị rơi" của `<=`
+    trên ngày. Lấy 00:00 UTC thì chuyến về kho lúc 0h–7h sáng ngày 1 bị tính lương tháng trước."""
+    tu = _dau_ngay(date(nam, thang, 1))
+    den = _dau_ngay(date(nam + (thang == 12), 1 if thang == 12 else thang + 1, 1))
     return tu, den
 
 
