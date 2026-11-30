@@ -74,6 +74,7 @@ NHAN: dict[str, str] = {
     "tho": "Thớ",
     "don_gia": "Đơn giá",
     "don_vi_gia": "ĐVT",
+    "dvt_misa": "ĐVT bên MISA",        # Giấy, Vật tư khác (mg 0491)
     "don_vi_them": "Đơn vị thêm",
     "don_vi_dong_goi": "Đơn vị đóng gói",
     "quy_cach": "Quy cách",
