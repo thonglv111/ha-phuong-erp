@@ -9,7 +9,28 @@ thì, không bắt người ta F5.
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+
 from .realtime import hub
+
+# Cờ "đang xem trước, đừng báo" — gắn theo NGỮ CẢNH của lượt gọi chứ không tráo hàm của cả tiến trình.
+# Bản cũ (employee_excel `_im_lang_neu_xem_truoc`) gán đè `employee_service.push_shift_changes` bằng
+# `lambda logs: ...`: (1) chỗ gọi thêm `db=` từ 29/09 làm lambda nổ TypeError ⇒ nhập Excel nhân sự có
+# dòng SỬA người cũ ra 500 ở bước xem trước (prod 30/11/2026); (2) trong lúc một người xem trước, mọi
+# luồng khác đổi ca thật cũng mất thông báo vì biến module là của chung.
+_TAT_BAO: ContextVar[bool] = ContextVar("tat_bao_doi_ca", default=False)
+
+
+@contextmanager
+def tat_bao_doi_ca(tat: bool = True) -> Iterator[None]:
+    """Trong khối `with`, `push_shift_changes` của CHÍNH lượt gọi này không đẩy gì. `tat=False` = no-op."""
+    token = _TAT_BAO.set(tat)
+    try:
+        yield
+    finally:
+        _TAT_BAO.reset(token)
 
 
 def push_shift_changes(logs, db=None) -> tuple[int, int]:
@@ -25,6 +46,8 @@ def push_shift_changes(logs, db=None) -> tuple[int, int]:
     xưởng) ⇒ không có chỗ nào để nhận. Đếm riêng để màn Khai ca nói thẳng "N người chưa báo
     được" thay vì im lặng bỏ qua — chốt của chủ 28/07/2026.
     """
+    if _TAT_BAO.get():
+        return 0, 0
     by_user: dict[int, int] = {}
     not_notified = 0
     for log in logs:

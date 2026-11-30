@@ -291,6 +291,47 @@ def test_nhap_cap_nhat_theo_ma(client):
     assert ct["email"] == "sua@hp.vn"
 
 
+def test_xem_truoc_dong_sua_nguoi_cu_khong_500(client):
+    """Prod 30/11/2026: XEM TRƯỚC file có dòng sửa người đã có ra 500 — hàm giả tráo vào
+    `push_shift_changes` không nhận `db=` mà `update_employee` truyền từ 29/09. Test cũ chỉ sửa ở
+    `commit` nên không bắt được."""
+    token = _token(client)
+    nv = _tao_nv(client, token, full_name="Xem Trước Sửa", phone="0900000003")
+    wb = _tai_xuat(client, token)
+    ws = wb[SHEET]
+    cot = _cot(ws)
+    dong = next(r[0].row for r in ws.iter_rows(min_row=2)
+                if r[cot["Mã"] - 1].value == nv["code"])
+    _dat(ws, dong, cot, "Điện thoại", "0999000111")
+
+    xem = _nhap(client, token, wb, "preview")
+    assert xem.status_code == 200, xem.text
+    kq = xem.json()
+    assert kq["hop_le"] is True, kq["loi"]
+    assert (kq["cap_nhat"], kq["da_ghi"]) == (1, False)
+    ct = client.get(f"/api/employees/{nv['id']}", headers=_h(token)).json()
+    assert ct["phone"] == "0900000003"          # xem trước không ghi
+
+
+def test_co_tat_bao_doi_ca_chi_tat_trong_khoi_with(monkeypatch):
+    """Cờ tắt báo theo ngữ cảnh lượt gọi: trong khối thì không đẩy, ra khỏi khối thì đẩy lại."""
+    from types import SimpleNamespace
+
+    from app import shift_notify
+
+    da_day: list[int] = []
+    monkeypatch.setattr(shift_notify.hub, "publish", lambda uid, _ev: da_day.append(uid))
+    log = SimpleNamespace(notified_user_id=7, actor_user_id=None)
+
+    with shift_notify.tat_bao_doi_ca():
+        assert shift_notify.push_shift_changes([log]) == (0, 0)
+    assert da_day == []
+    with shift_notify.tat_bao_doi_ca(False):
+        assert shift_notify.push_shift_changes([log]) == (1, 0)
+    assert shift_notify.push_shift_changes([log]) == (1, 0)
+    assert da_day == [7, 7]
+
+
 def test_o_trong_o_cot_khong_cho_rong_thi_ve_mac_dinh(client):
     """Ô trống ở cột NOT NULL phải về MẶC ĐỊNH, không ghi NULL.
 
