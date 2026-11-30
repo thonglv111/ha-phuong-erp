@@ -39,6 +39,6 @@ class CongNoSoDu(Base):
     du_no: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
     du_co: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
     nguoi_nhap_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)

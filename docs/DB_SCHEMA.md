@@ -6158,14 +6158,14 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 | `ngay` | `Date` → `DATE` | — | no | — | Ngày của số dư — "đến ngày" ở dòng 2 file MISA. |
 | `du_no` | `BigInteger` → `BIGINT` | — | no | `0` | Dư Nợ cuối kỳ (VNĐ). |
 | `du_co` | `BigInteger` → `BIGINT` | — | no | `0` | Dư Có cuối kỳ (VNĐ). |
-| `nguoi_nhap_id` | `Integer` → `INTEGER` | **FK→users.id** (SET NULL) | yes | — | Người nhập file. |
+| `nguoi_nhap_id` | `Integer` → `INTEGER` | **FK→users.id** (CASCADE) | yes | — | Người nhập file. |
 | `created_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Lúc nhập. |
 
 **Keys & indexes**
 
 - Primary key: `id`.
 - Unique: `uq_cong_no_so_du_doi_tuong (phan_he, doi_tuong_id)`.
-- Foreign keys: `nguoi_nhap_id FK→users.id ON DELETE SET NULL`.
+- Foreign keys: `nguoi_nhap_id FK→users.id ON DELETE CASCADE`.
 
 **Keys & indexes**
 

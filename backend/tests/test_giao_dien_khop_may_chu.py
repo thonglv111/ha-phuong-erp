@@ -92,6 +92,12 @@ def _may_chu_gac() -> set[tuple[str, str]]:
             for m, a in re.findall(r'\(\s*([\w".]+)\s*,\s*"(\w+)"\s*\)', blob):
                 if (k := giai(m)):
                     dung.add((k, a))
+        # `require_all_permissions((A, "x"), (B, "y"))` gác CẢ các ô (vd MISA vật tư cần đọc cả
+        # dm_giay lẫn dm_vat_tu).
+        for blob in re.findall(r'require_all_permissions\(((?:\s*\([^()]*\)\s*,?)+)', s):
+            for m, a in re.findall(r'\(\s*([\w".]+)\s*,\s*"(\w+)"\s*\)', blob):
+                if (k := giai(m)):
+                    dung.add((k, a))
         for blob in re.findall(r'require_any_permission\(([\s\S]{0,400}?)\)\s*\)', s):
             for m, a in re.findall(r'\(\s*([\w".]+)\s*,\s*"(\w+)"\s*\)', blob):
                 if (k := giai(m)):
