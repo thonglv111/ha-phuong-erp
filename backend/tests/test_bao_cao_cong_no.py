@@ -303,9 +303,13 @@ def test_file_xuat_dung_khuon_misa(client):
 
     assert ws["A1"].value == "TỔNG HỢP CÔNG NỢ PHẢI THU"
     assert ws["A2"].value.startswith("Tài khoản: 131; Loại tiền: Tổng hợp; Từ ngày ")
+    # Sổ 131 của MISA có thêm J-L (Số lượng, Đơn giá, Thành Tiền) — 30/11/2026.
     assert sorted(str(m) for m in ws.merged_cells.ranges) == [
-        "A1:I1", "A2:I2", "A3:A4", "B3:B4", "C3:C4", "D3:E3", "F3:G3", "H3:I3",
+        "A1:L1", "A2:L2", "A3:A4", "B3:B4", "C3:C4", "D3:E3", "F3:G3", "H3:I3",
+        "J3:J4", "K3:K4", "L3:L4",
     ]
+    assert (ws["J3"].value, ws["K3"].value, ws["L3"].value) == ("Số lượng", "Đơn giá", "Thành Tiền")
+    assert ws["A3"].fill.fgColor.rgb == "FFC2CFF8"
     assert (ws["A3"].value, ws["B3"].value, ws["C3"].value) == (
         "Mã khách hàng", "Tên khách hàng", "TK công nợ",
     )
@@ -326,6 +330,7 @@ def test_file_xuat_dung_khuon_misa(client):
     # Cột A-C theo mẫu MISA; D-I (6 cột tiền) đặt 17.1 để số tiền lớn không bị tràn.
     assert {k: round(v.width, 1) for k, v in ws.column_dimensions.items() if v.width} == {
         "A": 17.1, "B": 30.0, "C": 14.3, "D": 17.1, "E": 17.1, "F": 17.1, "G": 17.1, "H": 17.1, "I": 17.1,
+        "J": 17.1, "K": 17.1, "L": 17.1,
     }
 
 

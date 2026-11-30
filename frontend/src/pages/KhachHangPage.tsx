@@ -27,6 +27,7 @@ import {
 import type { NavigateFn } from "../components/AppShell";
 import { useAuth } from "../auth/useAuth";
 import { useCan, useScopeOf, useTat } from "../auth/permissions";
+import { NutMisa } from "../components/NutMisa";
 import { BangLichHen, CareCalendar, useLichHen } from "./CareCalendar";
 import { TabBaoGia, TabMuaHang, TabTongQuan, ThanhKy, useSoLieuKhach, type TabSoLieu } from "./khachHangThongKe";
 import { Button } from "../components/Button";
@@ -112,7 +113,8 @@ import {
 } from "./dieu-kien-khach-hang";
 
 
-const MST_RE = /^(\d{10}|\d{13})$/;
+// MST chi nhánh "0304422444-024" (10 số + gạch + 3 số) cũng hợp lệ — khách nhập từ MISA mang dạng này.
+const MST_RE = /^(\d{10}|\d{13}|\d{10}-\d{3})$/;
 // Thanh lọc chung (06/10/2026): kỳ theo Ngày tạo + điều kiện (NV phụ trách, Nhãn, Trạng thái mua
 // hàng, Loại khách) — lọc ở máy chủ, ghi lên URL `?man=khach-hang`.
 const MOC_KH: [string, string][] = [["tao", "Ngày tạo"]];
@@ -604,6 +606,16 @@ export function KhachHangPage({ navigate, onBadgeStale, eventTick = 0, openCusto
           )}
           {canReassign && (
             <button type="button" className="lds-btn" onClick={openReassign} disabled={sales.length < 2}>
+          <NutMisa
+            duong="khach-hang"
+            ten="khách hàng"
+            coXuat={canExport}
+            coNhap={canCreate && can("khach_hang", "update")}
+            luat={"File \"Danh sách khách hàng\" xuất từ MISA. Mã đã có thì cập nhật, mã mới thì thêm với đúng mã MISA "
+              + "(kể cả dấu cách đầu). Khách mới chưa gán Sale; MST chi nhánh dạng 0304422444-024 giữ nguyên."}
+            onLoi={setListError}
+            onImported={() => { setPage(1); load(); }}
+          />
               <ArrowLeftRight size={14} /> Điều chuyển
             </button>
           )}
@@ -5140,7 +5152,7 @@ function CustomerFormDialog({
     if (!form.name.trim()) next.name = "Tên khách hàng là bắt buộc.";
     // MST chỉ áp cho công ty; nếu có nhập thì phải đúng định dạng (khách lẻ không cần MST).
     if (form.customer_kind === "cong_ty" && form.tax_code.trim() && !MST_RE.test(form.tax_code.trim()))
-      next.tax_code = "MST phải gồm 10 hoặc 13 chữ số.";
+      next.tax_code = "MST phải gồm 10 hoặc 13 chữ số (MST chi nhánh viết 0304422444-024 cũng được).";
     setErrors(next);
     return Object.keys(next).length === 0;
   }

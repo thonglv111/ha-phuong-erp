@@ -50,8 +50,10 @@ class Customer(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     # System-generated sequential code (KH001, KH002…). Unique + read-only; never entered
     # by the user (spec-06 KH-02, following the PB### pattern of feat-023).
+    # Ngoại lệ (30/11/2026, mg 0491): nhập từ file MISA thì giữ NGUYÊN mã MISA, kể cả dấu cách đầu
+    # — MISA coi " CT-247" và "CT-247" là hai đối tượng. Rộng 50 vì mã MISA dài tới 40.
     code: Mapped[str] = mapped_column(
-        String(20), unique=True, index=True, nullable=False
+        String(50), unique=True, index=True, nullable=False
     )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     # MST (mã số thuế). Optional; indexed for the duplicate-check but NOT unique — a
@@ -59,9 +61,14 @@ class Customer(Base):
     tax_code: Mapped[str | None] = mapped_column(
         String(20), index=True, nullable=True
     )
-    phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    # Rộng 100 (mg 0491): ô điện thoại MISA là chữ tự do, kiểu "C Phương Anh 091…/0988… C Tâm".
+    phone: Mapped[str | None] = mapped_column(String(100), nullable=True)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     address: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Hai cột chỉ để khớp file danh sách MISA (mg 0491): "Nhóm KH, NCC" và "Chi nhánh". Giữ nguyên
+    # chữ MISA, hệ không dùng vào nghiệp vụ nào — có mặt để nhập rồi xuất lại không mất cột.
+    nhom_misa: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    chi_nhanh_misa: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # Contact person at the customer (suy luận CRM — not in the domain but standard).
     contact_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # Credit limit in VND (integer đồng), default 0. This is the LIMIT only; the live

@@ -18,6 +18,7 @@ export function SuppliersToolbar({
   dem,
   canCreate,
   openCreate,
+  nutPhu,
   banner,
 }: {
   q: string;
@@ -32,6 +33,8 @@ export function SuppliersToolbar({
   dem: { tong: number; dangHopTac: number; tamNgung: number } | null;
   canCreate: boolean;
   openCreate: () => void;
+  /** Nút phụ đứng trước nút Thêm (Xuất / Nhập MISA). */
+  nutPhu?: ReactNode;
   /** Lời báo lỗi: giữa đầu màn và thẻ lọc — chen giữa thẻ lọc và lưới là gãy tấm. */
   banner?: ReactNode;
 }) {
@@ -39,11 +42,14 @@ export function SuppliersToolbar({
     <>
       <header className="lds-dau">
         <h1 className="lds-dau__ten">Nhà cung cấp</h1>
-        {canCreate && (
+        {(canCreate || nutPhu) && (
           <div className="lds-dau__nut">
-            <Button variant="accent" onClick={openCreate}>
-              + Thêm nhà cung cấp
-            </Button>
+            {nutPhu}
+            {canCreate && (
+              <Button variant="accent" onClick={openCreate}>
+                + Thêm nhà cung cấp
+              </Button>
+            )}
           </div>
         )}
       </header>

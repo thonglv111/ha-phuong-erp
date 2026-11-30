@@ -690,6 +690,12 @@ Thành phẩm không cần khai trước. Danh mục của kho, KCS, thu chi ở
 Màn nào cũng cùng một khuôn: thanh trên có nút \oo{Thêm \ldots}, \oo{Nhập Excel}, \oo{Xuất Excel}. Bấm một dòng
 trong bảng để mở ngăn sửa, sửa xong bấm \oo{Lưu thay đổi}.
 
+Màn \oo{Giấy} và \oo{Vật tư khác} có thêm \oo{Xuất MISA} và \oo{Nhập từ MISA}. Hai nút này dùng file
+\oo{Danh mục vật tư} của MISA, gồm cả giấy lẫn vật tư khác. MISA không phân biệt hai loại, nên mã chưa có trong
+phần mềm phải ghi cột \oo{Loại hàng} ngay sau cột ĐVT, là \oo{Giấy} hoặc \oo{Vật tư khác}. File tải bằng
+\oo{Xuất MISA} có sẵn cột này. ĐVT chưa có trong danh mục Đơn vị thì ô ĐVT để trống, chữ của MISA vẫn được giữ
+để xuất trả.
+
 \Needspace*{20\baselineskip}
 \subsection{Quyền của các màn danh mục}\label{danh-muc-quyen}
 
@@ -1060,6 +1066,12 @@ khi trợ lý lập phiếu, báo giá, đơn hộ.
 Trùng mã số thuế, tên hoặc email với khách đã có thì phần mềm cảnh báo nhưng vẫn cho lưu. Đọc kỹ trước khi bấm
 tiếp: khách trùng là hai hồ sơ riêng, báo giá và công nợ bị tách ra hai nơi. Khách đang có trong sổ sách cũ thì
 dùng \oo{Nhập Excel} để đưa vào một lần.
+
+Khách đang có trong MISA thì bấm \oo{Nhập từ MISA} và chọn file \oo{Danh sách khách hàng} xuất từ MISA. Mỗi khách
+giữ đúng mã MISA, kể cả dấu cách ở đầu mã, nên \oo{ CT-247} và \oo{CT-247} là hai khách. Khách nhập kiểu này chưa
+gán NV phụ trách và không bị bắt theo dạng mã số thuế của form. \oo{Xuất MISA} cho ra file cùng khuôn để nhập
+ngược vào MISA. Màn \oo{Nhà cung cấp} có hai nút y như vậy, dùng file \oo{Danh sách nhà cung cấp}. Số dư công nợ
+từ MISA nhập ở màn \oo{Báo cáo công nợ}, nút \oo{Nhập số dư MISA}.
 
 \Needspace*{12\baselineskip}
 \subsection{Chính sách tài chính của khách}\label{kinh-doanh-tai-chinh}

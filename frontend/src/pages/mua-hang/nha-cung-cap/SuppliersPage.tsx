@@ -28,6 +28,7 @@ import { NganPhai, useDongNgan } from "../../ke-toan/shared/NganPhai";
 import { useAuth } from "../../../auth/useAuth";
 import { useKhiTickDoi } from "../../../hooks/useKhiTickDoi";
 import { useCan } from "../../../auth/permissions";
+import { NutMisa } from "../../../components/NutMisa";
 import { Button } from "../../../components/Button";
 import { ChipTT, ChonCot, useCauHinhLuoi } from "../../../components/LuoiDs";
 import { Star } from "lucide-react";
@@ -545,6 +546,17 @@ export function SuppliersPage({
         chonCot={<ChonCot cot={COT_NCC} {...luoi.chonCot} />}
         canCreate={canCreate}
         openCreate={openCreate}
+        nutPhu={
+          <NutMisa
+            duong="nha-cung-cap"
+            ten="nhà cung cấp"
+            coXuat={can("nha_cung_cap", "read")}
+            coNhap={canCreate && canUpdate}
+            luat={"File \"Danh sách nhà cung cấp\" xuất từ MISA. Mã đã có thì cập nhật, mã mới thì thêm, "
+              + "giữ nguyên mã như MISA (kể cả dấu cách đầu). Dòng từ MISA không bắt email, người liên hệ, nhóm."}
+            onImported={() => { loadAll(); load(); }}
+          />
+        }
         banner={
           error && (
             <div className="banner banner--error" role="alert">
