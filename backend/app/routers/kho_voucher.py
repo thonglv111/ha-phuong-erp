@@ -23,6 +23,7 @@ from fastapi import (
     UploadFile,
     status,
 )
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..db import SessionLocal, get_db
@@ -34,6 +35,7 @@ from ..deps import (
 )
 from ..services.quyen_kho import gia_lo_theo_man, kho_duoc, khoa_kho, xem_ton_kho
 from ..models.stock_voucher import VOUCHER_NHAP
+from ..phan_he import DIEU_CHUYEN_HAI_BUOC, tat
 from ..models.audit import AuditLog
 from ..models.user import User
 from ..repositories.audit_repo import AuditLogRepository
@@ -96,6 +98,7 @@ from ..services.sequence_service import SequenceService
 from ..services.stock_request_service import StockRequestService
 from ..services.stock_voucher_service import (
     MAX_ATTACHMENT_BYTES,
+    KhongQuanLyKho,
     StockVoucherError,
     StockVoucherService,
 )
@@ -200,6 +203,9 @@ Authz = Annotated[AuthorizationService, Depends(get_authorization_service)]
 
 
 def _err(e: StockVoucherError) -> HTTPException:
+    # Người không quản lý kho làm phiếu của kho đó (In Hà Phương) là chuyện quyền, không phải dữ liệu sai.
+    if isinstance(e, KhongQuanLyKho):
+        return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
@@ -773,6 +779,81 @@ def huy_dieu_chuyen(
         raise _err(e) from None
 
 
+class NhanDieuChuyenDong(BaseModel):
+    request_line_id: int
+    so_luong: float = Field(ge=0)
+
+
+class NhanDieuChuyenIn(BaseModel):
+    """Kho nhận nhập hàng điều chuyển (hai bước, In Hà Phương). `dong` vắng = nhận đủ."""
+
+    dong: list[NhanDieuChuyenDong] = Field(default_factory=list)
+    ly_do: str | None = Field(default=None, max_length=400)
+
+
+@dieu_chuyen_router.post("/{req_id}/nhan")
+def nhan_dieu_chuyen(
+    req_id: int, payload: NhanDieuChuyenIn, svc: Service,
+    user: Annotated[User, Depends(require_permission(MODULE, "create"))],
+) -> dict:
+    """Người quản lý kho nhận đếm hàng, ghi số thực nhận rồi nhập kho (docs/design-ha-phuong-30-11-2026.md
+    phần 5). Nhận thiếu phải có lý do."""
+    if tat(DIEU_CHUYEN_HAI_BUOC):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không có chức năng này.")
+    try:
+        v = svc.nhan_dieu_chuyen(req_id, user=user,
+                                 thuc_nhan={d.request_line_id: d.so_luong for d in payload.dong} or None,
+                                 ly_do=payload.ly_do)
+    except StockVoucherError as e:
+        raise _err(e) from None
+    return {"phieu_nhap_id": v.id, "phieu_nhap_ma": v.ma}
+
+
+@dieu_chuyen_router.get("/dang-chuyen")
+def ds_dang_chuyen(
+    svc: Service, db: Db,
+    user: Annotated[User, Depends(require_xem_kho_nao((MODULE, "read")))],
+    kho_id: int | None = Query(default=None),
+) -> list[dict]:
+    """Hàng kho đi đã xuất mà kho nhận chưa nhập (hai bước, In Hà Phương): "Chờ nhận" ở kho nhận, "Đang
+    chuyển" ở kho đi. Mỗi lần một dòng kèm các mặt hàng và số lượng; không có tiền. `co_the_nhan` /
+    `co_the_huy` theo người quản lý của hai kho."""
+    if tat(DIEU_CHUYEN_HAI_BUOC):
+        return []
+    from ..services import quan_ly_kho
+
+    ds = svc.dang_chuyen(kho_id)
+    kho_ids = {x["req"].kho_id for x in ds} | {x["req"].kho_nguon_id for x in ds}
+    ten_kho = KhoHangRepository(db).ten_theo_ids(kho_ids)
+    nguoi = UserRepository(db)
+    hang = _hang_service(db)
+    ra = []
+    for x in ds:
+        r, px, pn = x["req"], x["phieu_xuat"], x["phieu_nhap"]
+        ten_hang = hang.map_theo_cap([(rl.hang_loai, rl.hang_id) for rl in r.lines])
+        sl_theo_dong: dict[int, float] = {}
+        for ln in pn.lines:
+            sl_theo_dong[ln.request_line_id] = sl_theo_dong.get(ln.request_line_id, 0.0) + float(ln.so_luong)
+        nx = nguoi.get_by_id(px.nguoi_ghi_so_id or px.nguoi_lap_id)
+        ra.append({
+            "yeu_cau_id": r.id, "yeu_cau_ma": r.ma,
+            "kho_nguon_id": r.kho_nguon_id, "kho_nguon_ten": ten_kho.get(r.kho_nguon_id),
+            "kho_den_id": r.kho_id, "kho_den_ten": ten_kho.get(r.kho_id),
+            "phieu_xuat_ma": px.ma, "ngay_xuat": px.ghi_so_luc or px.ngay,
+            "nguoi_xuat": getattr(nx, "name", None),
+            "ghi_chu": r.ghi_chu,
+            "co_the_nhan": quan_ly_kho.duoc_lam_o_kho(db, user, r.kho_id),
+            "co_the_huy": (quan_ly_kho.duoc_lam_o_kho(db, user, r.kho_id)
+                           or quan_ly_kho.duoc_lam_o_kho(db, user, r.kho_nguon_id)),
+            "dong": [{
+                "request_line_id": rl.id,
+                "ten": getattr(ten_hang.get((rl.hang_loai, rl.hang_id)), "ten", None) or f"#{rl.hang_id}",
+                "dvt": rl.dvt, "so_luong": sl_theo_dong.get(rl.id, 0.0),
+            } for rl in r.lines],
+        })
+    return ra
+
+
 @dieu_chuyen_router.get("/by-voucher/{voucher_id}")
 def dc_request_by_voucher(
     voucher_id: int, svc: Service,
@@ -1231,6 +1312,7 @@ def _dong_chuyen_kho(svc, db, rows: list[dict], can_view_cost: bool) -> list[Chu
             gia_tri=round(r["gia_tri"]) if can_view_cost else None,
             nguoi=getattr(u, "name", None),
             don_vi_xem=dv_xem.get(khoa_dv(r)),
+            da_nhan=r.get("da_nhan"),
         ))
     return out
 

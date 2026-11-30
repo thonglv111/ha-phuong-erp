@@ -39,6 +39,7 @@ from ..repositories.order_repo import OrderRepository
 from ..repositories.xe_repo import MucKhoanKmRepository, XeRepository
 from ..repositories.rbac_repo import DepartmentRepository
 from ..repositories.user_repo import UserRepository
+from ..repositories.loc_danh_sach import hom_nay_vn
 from ..schemas.loc_danh_sach import LuaChonLoc
 from ..services.san_xuat.vat_tu_de_nghi import can_luc_hien_thi
 from pydantic import BaseModel, Field
@@ -1266,7 +1267,7 @@ def nhan_vien_giao_hang(svc: Service, db: Db, authz: Authz, user: DriverViewer,
     Gộp một tham số thì xem tháng sau là cột "hôm nay" nhảy sang ngày 1 tháng sau — một con số
     không có nghĩa gì. Trạng thái / chuyến đang chạy luôn là BÂY GIỜ, không đổi theo tháng xem.
     """
-    hom = ngay or date.today()
+    hom = ngay or hom_nay_vn()
     if thang:
         nam_s, thang_s = thang.split("-")
         moc_thang = date(int(nam_s), int(thang_s), 1)

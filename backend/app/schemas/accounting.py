@@ -991,6 +991,26 @@ class PayablesDetailOut(BaseModel):
 # --- Công nợ phải thu ------------------------------------------------------
 
 
+class TheoLienHeOut(BaseModel):
+    """Công nợ của MỘT người liên hệ của khách (In Hà Phương, cờ `loc_theo_lien_he`): hoá đơn của các
+    đơn ghi người đó. `contact_id` None = các đơn chưa ghi người liên hệ."""
+
+    contact_id: int | None = None
+    code: str | None = None
+    ten: str | None = None
+    sdt: str | None = None
+    active: bool = True
+    invoice_count: int = 0
+    total_due: int = 0
+    overdue_amount: int = 0
+    no_han_amount: int = 0
+    aging: dict[str, AgingCellOut] = Field(default_factory=dict)
+    received_in_period: int = 0
+    ban_trong_ky: int = 0
+    thu_gan_nhat_ngay: date | None = None
+    thu_gan_nhat_tien: int = 0
+
+
 class ReceivableCustomerOut(BaseModel):
     customer_id: int | None = None
     customer_name: str
@@ -1026,6 +1046,15 @@ class ReceivableCustomerOut(BaseModel):
     #: là phần phải trả lại ngay (đơn huỷ / đã ghi đủ hoá đơn mà vẫn dư). Nút nhóm `tra_coc` đếm số này.
     cho_tra_lai: int = 0
     tien_dang_de: int = 0
+    #: Dòng con theo người liên hệ (chỉ In Hà Phương, chỉ khi xem ảnh chụp tới hôm nay).
+    theo_lien_he: list[TheoLienHeOut] = Field(default_factory=list)
+
+
+class LienHeLocCongNo(BaseModel):
+    """Một người liên hệ trong ô Lọc "Người liên hệ" của Công nợ phải thu (In Hà Phương)."""
+    ma: str | None = None
+    ten: str
+    khach: str
 
 
 class ReceivablesSummaryOut(BaseModel):
@@ -1074,6 +1103,9 @@ class ReceivableItemOut(BaseModel):
     remaining_amount: int
     #: Tiền trả lại khách không gắn đơn cộng nợ lại vào hoá đơn này (17/10/2026).
     hoan_khong_don: int = 0
+    #: Người liên hệ của đơn (In Hà Phương).
+    contact_id: int | None = None
+    lien_he_ten: str | None = None
 
 
 class ReceivableReceiptOut(BaseModel):
@@ -1138,6 +1170,9 @@ class ReceivablesDetailOut(BaseModel):
     as_of: date
     #: Tiền khách đang để ở từng đơn (17/10/2026) — đơn còn phải trả lại có nút "Trả lại" gắn đúng đơn.
     tien_dang_de: list[TienDangDeOut] = Field(default_factory=list)
+    #: Người liên hệ đang lọc (-1 = chưa ghi; None = tất cả) và danh sách người có nợ cho ô chọn.
+    lien_he: int | None = None
+    theo_lien_he: list[TheoLienHeOut] = Field(default_factory=list)
 
 
 # --- báo cáo tổng hợp công nợ theo kỳ (docs/prd-bao-cao-cong-no.md §5.1) ------------------
@@ -1290,6 +1325,8 @@ class SoChiTietCongNoOut(BaseModel):
     hoan: int = 0
     cuoi_no: int = 0
     cuoi_co: int = 0
+    #: Sao kê của riêng một người liên hệ (In Hà Phương): tên người đó.
+    lien_he_ten: str | None = None
 
 
 class CongNoKhoaSoIn(BaseModel):

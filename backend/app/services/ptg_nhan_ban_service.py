@@ -16,7 +16,7 @@ from ..models.phieu_tinh_gia import (
 O_DAU_PHIEU = (
     "ten_san_pham", "kho_thanh_pham", "so_luong", "ghi_chu",
     "customer_id", "delivery_address", "contact_name_snapshot", "contact_phone_snapshot",
-    "contact_title_snapshot", "contact_email_snapshot",
+    "contact_title_snapshot", "contact_email_snapshot", "contact_id",
 )
 _BO_QUA = {"id", "created_at", "updated_at"}
 

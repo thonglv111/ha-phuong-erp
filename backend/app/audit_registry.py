@@ -286,6 +286,8 @@ _HD += _dong("kho", "kho", {
 _HD += _dong("kho", "dm_kho_hang", {
     "kho_vi_tri_create": "Tạo vị trí trong kho",
     "kho_vi_tri_delete": "Xoá vị trí trong kho",
+    # In Hà Phương: người quản lý từng kho (cờ `dieu_chuyen_hai_buoc`).
+    "kho_quan_ly": "Đổi người quản lý kho",
 })
 
 # --- Mua hàng -------------------------------------------------------------------------------
@@ -334,9 +336,9 @@ _HD += _dong("ke_toan", "ke_toan", {
 _HD += _dong("ke_toan", "bao_cao_cong_no", {
     "cong_no_khoa_ky": "Khoá kỳ công nợ",
     "cong_no_mo_ky": "Mở kỳ công nợ",
+    "nhap_so_du_misa": "Nhập số dư công nợ từ MISA",
 })
 _HD += _dong("ke_toan", "cong_no_phai_thu", {
-    "nhap_so_du_misa": "Nhập số dư công nợ từ MISA",
     "create_sales_invoice": "Tạo hoá đơn bán hàng",
     "cancel_sales_invoice": "Huỷ hoá đơn bán hàng",
     "create_sales_invoice_adjustment": "Lập hoá đơn điều chỉnh",

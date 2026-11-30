@@ -3686,6 +3686,15 @@
   align-items: center;
   gap: var(--sp-1);
 }
+/* Mã người liên hệ máy cấp (KH012-LH01) — chữ nhỏ dưới tên, docs/design-ha-phuong-30-11-2026.md phần 2. */
+.kh__contact-ma {
+  font-size: 12px;
+  color: var(--ash);
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+/* Người đã ngừng dùng: mờ đi, vẫn đọc được để tra lịch sử. */
+.kh__contact-card--ngung { opacity: 0.6; }
 .kh__contact-title {
   font-size: 12px;
   color: var(--ash);

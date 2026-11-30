@@ -259,7 +259,7 @@ def test_api_loc_thang_theo_NGAY_SUA_khong_theo_ngay_ap_dung(client):
     Bẫy thật gặp phải: hôm nay đổi ca nền áp dụng từ THÁNG SAU. Lọc theo `apply_date` thì dòng
     đó biến mất khỏi màn tháng này — vừa bấm xong đã không thấy đâu, đúng lúc người ta cần đối
     chiếu nhất. `apply_date` chỉ là dữ liệu HIỂN THỊ trên dòng."""
-    from datetime import date
+    from app.repositories.loc_danh_sach import hom_nay_vn
 
     token = _admin_token(client)
     a = _mk_shift(client, token, "Nền lọc A", "08:00", "17:00")
@@ -269,7 +269,7 @@ def test_api_loc_thang_theo_NGAY_SUA_khong_theo_ngay_ap_dung(client):
     # Hiệu lực TƯƠNG LAI xa (mốc đặt hôm nay nhưng áp dụng sang năm sau).
     _set_base(client, token, emp["id"], b["id"], "2027-03-01")
 
-    hom_nay = date.today()
+    hom_nay = hom_nay_vn()  # tháng trên màn là tháng giờ VN
     r = client.get(
         f"/api/attendance/shift-changes?employee_id={emp['id']}"
         f"&year={hom_nay.year}&month={hom_nay.month}&kind=base",

@@ -42,7 +42,7 @@ def test_tra_ngay_xuat_ngay_mot_lan_bam(client, bat_tm):
     cho = client.get("/api/orders", headers=h, params={"status": "cho_coc", "size": 100}).json()["items"]
     assert d["id"] not in [o["id"] for o in cho]
     assert client.get("/api/orders/stats", headers=h).json()["cho_coc"] == len(cho)
-    dong = next(o for o in client.get("/api/orders", headers=h, params={"size": 100}).json()["items"]
+    dong = next(o for o in client.get("/api/orders", headers=h, params={"size": 100, "loai": "thuong_mai"}).json()["items"]
                 if o["id"] == d["id"])
     assert dong["dang_cho"] == []
 

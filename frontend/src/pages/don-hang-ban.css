@@ -690,6 +690,9 @@
   border-top: 1px solid var(--rust);
   border-bottom-color: transparent;
 }
+/* Mã thành phẩm của khách (TP-xxxxx) dòng đã sinh lúc chốt: dòng phụ xám dưới tên hàng. */
+.dhb__hh-ma { margin-top: 2px; font-size: 11px; color: var(--ash-2); }
+
 .dhb__comm-nhomSub {
   margin-left: 8px;
   font-size: 11px;

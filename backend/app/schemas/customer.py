@@ -163,12 +163,18 @@ class ContactIn(BaseModel):
     phone: str | None = Field(default=None, max_length=30)
     email: str | None = Field(default=None, max_length=255)
     is_primary: bool = False
+    # Vắng = giữ nguyên; True = dùng lại người đã ngừng. Ngừng dùng đi qua nút xoá.
+    active: bool | None = None
 
 
 class ContactOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    code: str | None = None
+    active: bool = True
+    # Đã có phiếu tính giá / báo giá / đơn trỏ tới: xoá chỉ thành ngừng dùng.
+    co_chung_tu: bool = False
     name: str
     title: str | None = None
     duty: str | None = None

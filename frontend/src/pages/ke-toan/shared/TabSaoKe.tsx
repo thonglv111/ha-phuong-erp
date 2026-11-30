@@ -36,7 +36,7 @@ export function chieuCongNo(ben: BenCongNo, d: Pick<SoChiTietDong, "no" | "co" |
 
 /** Tải sổ chi tiết của một đối tác cho một khoảng ngày. Câu trả lời cũ về muộn bị bỏ; tải hỏng thì
  *  xoá số cũ (im lặng không được giả làm số đúng). `lan` đổi ⇒ tải lại (sự kiện đẩy, vừa lập phiếu). */
-export function useSoCongNo(ben: BenCongNo, id: number, ky: KyXem | null, lan = 0) {
+export function useSoCongNo(ben: BenCongNo, id: number, ky: KyXem | null, lan = 0, lienHe: number | null = null) {
   const { token } = useAuth();
   const [so, setSo] = useState<SoChiTietCongNo | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function useSoCongNo(ben: BenCongNo, id: number, ky: KyXem | null, lan = 
     const l = ++luot.current;
     setDangTai(true);
     api.accounting
-      .saoKeDoiTac(token, ben, id, { tuNgay: tu, denNgay: den })
+      .saoKeDoiTac(token, ben, id, lienHe == null ? { tuNgay: tu, denNgay: den } : { tuNgay: tu, denNgay: den, lienHe })
       .then((d) => {
         if (l !== luot.current) return;
         setSo(d);
@@ -64,7 +64,7 @@ export function useSoCongNo(ben: BenCongNo, id: number, ky: KyXem | null, lan = 
       .finally(() => {
         if (l === luot.current) setDangTai(false);
       });
-  }, [token, ben, id, tu, den, lan]);
+  }, [token, ben, id, tu, den, lan, lienHe]);
 
   return { so, loi, dangTai };
 }
@@ -251,6 +251,7 @@ export function TabSaoKe({
   onMoPhieu,
   onMoDon,
   onMoDonMua,
+  lienHe = null,
 }: {
   ben: BenCongNo;
   id: number;
@@ -269,13 +270,15 @@ export function TabSaoKe({
   onMoDon?: (orderId: number) => void;
   /** Mở đơn mua (bấm "DMH-… đợt N" ở sao kê phải trả); không có = không có quyền xem đơn mua. */
   onMoDonMua?: (code: string) => void;
+  /** In Hà Phương: sao kê của riêng một người liên hệ của khách (-1 = các đơn chưa ghi người). */
+  lienHe?: number | null;
 }) {
   const homNay = homNayVN();
   const [chon, setChon] = useState<ChonKy>("trang");
   const [tuy, setTuy] = useState<KyXem>(kyTrang);
   const loiTuy = chon === "tuy" ? loiKhoang(tuy.tu, tuy.den) : null;
   const ky: KyXem | null = chon === "trang" ? kyTrang : chon === "tuy" ? (loiTuy ? null : tuy) : tinhKy(chon, homNay);
-  const { so, loi, dangTai } = useSoCongNo(ben, id, ky, lan);
+  const { so, loi, dangTai } = useSoCongNo(ben, id, ky, lan, lienHe);
   const c = CHU[ben];
 
   return (
@@ -316,6 +319,12 @@ export function TabSaoKe({
                 <span className="ps-lbl">{`${c.doiTac}: `}</span>
                 <b>{ten}</b>
               </div>
+              {so.lien_he_ten && (
+                <div>
+                  <span className="ps-lbl">Người liên hệ: </span>
+                  {so.lien_he_ten}
+                </div>
+              )}
               <div>
                 <span className="ps-lbl">Kỳ: </span>
                 {`${ngay(so.tu_ngay)} đến ${ngay(so.den_ngay)}`}

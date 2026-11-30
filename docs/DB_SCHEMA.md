@@ -343,17 +343,19 @@ Bất biến (service): tối đa MỘT `is_primary` mỗi khách.
 | ------------- | ------------------------------------------------------ | ------------------------------------- | ---- | -------------- | --------------------------------------------------- |
 | `id`          | `Integer` → `INTEGER` / `SERIAL`                       | **PK**                                | no   | auto-increment | Surrogate primary key.                              |
 | `customer_id` | `Integer` → `INTEGER`                                  | **FK→customers.id** (CASCADE), **IX** | no   | —              | Khách hàng sở hữu.                                  |
+| `code`        | `String(30)` → `VARCHAR(30)`                           | **UQ IX**                             | yes  | —              | Mã do máy cấp `<mã khách>-LHnn` (KH012-LH01), chỉ đọc, không trùng; số = số lớn nhất đã cấp của khách + 1. Migration 0490 cấp cho người cũ theo thứ tự `id`. |
 | `name`        | `String(255)` → `VARCHAR(255)`                         | —                                     | no   | —              | Tên người liên hệ (bắt buộc).                       |
 | `title`       | `String(120)` → `VARCHAR(120)`                         | —                                     | yes  | —              | Chức vụ (kế toán, mua hàng…).                       |
 | `duty`        | `String(255)` → `VARCHAR(255)`                         | —                                     | yes  | —              | Nhiệm vụ (đối chiếu công nợ, nhận hàng…).           |
 | `phone`       | `String(30)` → `VARCHAR(30)`                           | —                                     | yes  | —              | Điện thoại.                                         |
 | `email`       | `String(255)` → `VARCHAR(255)`                         | —                                     | yes  | —              | Email.                                              |
 | `is_primary`  | `Boolean` → `BOOLEAN`                                  | —                                     | no   | `false`        | Liên hệ chính (#11) — service giữ tối đa một/khách. |
+| `active`      | `Boolean` → `BOOLEAN`                                  | —                                     | no   | `true`         | false = Ngừng dùng: xoá người đã có phiếu tính giá / báo giá / đơn trỏ tới (`contact_id`) thì chỉ ngừng dùng, thôi luôn liên hệ chính. Không điền vào chứng từ mới, vẫn còn trong ô lọc. Migration 0490. |
 | `created_at`  | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | —                                     | no   | now (UTC)      | Thời điểm tạo.                                      |
 
 **Keys & indexes**
 
-- Primary key: `id`. Index: `ix_customer_contacts_customer_id` on `customer_id`.
+- Primary key: `id`. Index: `ix_customer_contacts_customer_id` on `customer_id`; `ix_customer_contacts_code` (unique) on `code`.
 - Foreign keys: `customer_id FK→customers.id` (ON DELETE CASCADE).
 
 ---
@@ -608,6 +610,7 @@ phẳng cũ (bảng cũ còn trong dev.db như orphan, model đã gỡ). Header 
 | `customer_id` | `Integer` | **FK→customers.id** (SET NULL), **IX** | yes | — | Khách hàng (SEAM-14 CRM read). |
 | `customer_name_snapshot` | `String(255)` | — | yes | — | Tên KH chốt tại thời điểm tạo (copy-on-write hiển thị). |
 | `phieu_tinh_gia_id` | `Integer` → `INTEGER` | **UQ IX** (soft) | yes | — | **BG-1**: nguồn = 1 Phiếu tính giá (PTG). Soft link (plain int). MỘT phiếu ↔ MỘT báo giá, MỌI trạng thái — UNIQUE index `ix_quotes_phieu_tinh_gia_id` (mg `0365`, 04/10/2026) + guard ở service. Báo giá khác = nhân bản phiếu. Migration 0051. |
+| `loai` | `String(16)` → `VARCHAR(16)` | — | no | `'in_an'` | Loại báo giá: `in_an` (từ phiếu tính giá) hoặc `thuong_mai` (dòng là mặt hàng thương mại, không có phiếu — chỉ In Hà Phương, 30/11/2026). Quyết định ô quyền `bao_gia` hay `bao_gia_thuong_mai`. Migration 0489. |
 | `salesperson_id` | `Integer` | **FK→users.id** (CASCADE), **IX** | yes | — | Sale phụ trách — RBAC data-scope owner. |
 | `status` | `String(20)` | — | no | `draft` | draft/**pending_approval**/sent/accepted/rejected/expired/converted_to_order/cancelled (redesign-bao-gia §3). |
 | `current_version_id` | `Integer` | **IX** | yes | — | Phiên bản đang hiệu lực (con trỏ, không FK để tránh vòng). |
@@ -618,6 +621,7 @@ phẳng cũ (bảng cũ còn trong dev.db như orphan, model đã gỡ). Header 
 | `contact_phone_snapshot` | `String(30)` | — | yes | — | SĐT người liên hệ snapshot. Migration 0052. |
 | `contact_title_snapshot` | `String(120)` | — | yes | — | Chức vụ người liên hệ snapshot. Migration 0052. |
 | `contact_email_snapshot` | `String(255)` | — | yes | — | Email người liên hệ snapshot (in trên bản in báo giá). Migration 0241. |
+| `contact_id` | `Integer` | **IX** | yes | — | Người liên hệ trỏ về danh bạ (soft → `customer_contacts.id`): chép từ phiếu tính giá, báo giá thương mại chọn trực tiếp; đơn chốt từ báo giá chép theo. Bản chụp ở trên để in, cột này để lọc theo người (docs/design-ha-phuong-30-11-2026.md phần 2). Migration 0490 gán một lần theo tên chụp khi khớp đúng một người cùng khách. |
 | `customer_note` | `String(1000)` | — | yes | — | Ghi chú hiện cho khách. |
 | `internal_note` | `String(1000)` | — | yes | — | Ghi chú nội bộ. |
 | `cancel_reason` | `String(500)` | — | yes | — | Lý do hủy (bắt buộc khi cancelled). |
@@ -670,6 +674,7 @@ Phiếu tính giá nguồn** (báo giá không soạn tay). Giá vốn đóng b�
 | `id` | `Integer` | **PK** | no | auto | PK. |
 | `quote_version_id` | `Integer` | **FK→quote_versions.id** (CASCADE), **IX** | no | — | Version cha. |
 | `phieu_thanh_phan_id` | `Integer` → `INTEGER` | (soft) | yes | — | **BG-1**: dòng báo giá nguồn từ 1 "sản phẩm" (`PhieuThanhPhan`) của PTG. Soft ref. Migration 0051. |
+| `hang_thuong_mai_id` | `Integer` → `INTEGER` | (soft) | yes | — | Dòng báo giá thương mại: mặt hàng thương mại (`vat_tu_in_an.id`, cờ `la_hang_thuong_mai`). Soft ref. Dòng báo giá in ấn để trống. Migration 0489. |
 | `nhom` | `String(120)` → `VARCHAR(120)` | — | yes | — | Nhãn NHÓM GỘP KHI IN (migration 0111) — đông cứng từ `phieu_thanh_phan.nhom_bao_gia` lúc tạo dòng. Bản in gửi khách gom các dòng cùng nhãn thành 1 dòng (ruột + bìa → "quyển sách"); dữ liệu vẫn 1 dòng/thành phần. |
 | `anh_minh_hoa` | `String(500)` → `VARCHAR(500)` | — | yes | — | **Ảnh minh họa in cho khách** (migration 0295) — URL đọc qua `/api/files/bao-gia/...`, hiện ở cột "Hình ảnh minh họa" của bản in (cột thay chỗ "Thành tiền" đã bỏ). Thuộc CỤM IN chứ không thuộc dòng: mọi dòng cùng nhãn `nhom` / cùng `product_name` mang CHUNG một URL, đặt/xóa ở dòng nào cũng ghi cả cụm. NULL = chưa có ảnh, bản in để trống ô. |
 | `line_no` | `Integer` | — | no | — | Thứ tự dòng. |
@@ -751,6 +756,7 @@ data. Duyệt bản in + tiến độ SX = luồng NGOÀI hệ thống (không l
 | `order_no` | `String(20)` → `VARCHAR(20)` | **U**, **IX** | no | — | System-generated order number (DH001, DH002…). Unique. NOT `PB###` (mã phòng ban); pattern chưa xác nhận với HP. |
 | `customer_id` | `Integer` → `INTEGER` | **FK→customers.id**, **IX** | yes | — | Customer kéo từ báo giá (read-only display via CRM). Nullable so a draft can exist while wiring. |
 | `quotation_id` | `Integer` → `INTEGER` | **IX** | yes | — | Referenced approved quotation (SEAM-04 quotation_ref). Plain Integer (NO FK) — báo giá versioned, pin the exact version below. |
+| `contact_id` | `Integer` → `INTEGER` | **IX** | yes | — | Người liên hệ của khách cho đơn (soft → `customer_contacts.id`): chép từ báo giá; đơn thương mại chọn tay được, để trống được. Lọc tổng quan / công nợ theo người. Migration 0490 lấy theo báo giá của đơn. |
 | `quotation_version` | `Integer` → `INTEGER` | — | yes | — | The exact quotation version pinned (C1); không tự nhảy sang version mới hơn. |
 | `quotation_effective_from` | `Date` → `DATE` | — | yes | — | Effective-from of the snapshotted quotation price window (copy-on-write source pointer, not a FK). |
 | `order_kind` | `String(16)` → `VARCHAR(16)` | — | no | `moi` | Loại ∈ {moi, bo_sung}. Đơn bổ sung mang giá bán riêng, giữ kẽm cũ → rẻ (§32). *(order_type ĐÃ BỎ 2026-07-16 — mig 0073 drop; in nội bộ đi thẳng Lệnh sản xuất.)* |
@@ -2056,14 +2062,14 @@ vật tư/dịch vụ, dùng để chọn vào phiếu yêu cầu mua hàng.
 | `credit_days`    | `Integer` → `INTEGER`                                  | —      | yes  | —              | ĐỊNH MỨC công nợ = số NGÀY cho nợ từ ngày giao; dùng suy hạn trả của đợt giao. `0` = trả ngay · `NULL` = CHƯA đặt hạn (đợt giao không vào cột Quá hạn). Migration 0168. |
 | `debt_cutoff_day` | `Integer` → `INTEGER` | — | yes | — | Cách tính hạn trả của NCC: `NULL` = từ ngày hoá đơn (chưa có thì ngày nhận) + `credit_days`; 1–31 = **chốt công nợ hằng tháng** ngày đó (31 = cuối tháng, tháng ngắn rơi về ngày cuối) ⇒ hạn = mốc chốt gần nhất không sớm hơn ngày hoá đơn + `credit_days`. Điều khoản thuộc NCC, đơn mua không có điều khoản riêng. Sửa chỉ áp cho đợt ghi từ đó — đợt cũ đã chụp hạn vào `purchase_deliveries.due_date`. Migration 0415 dời từ `purchase_requests.debt_cutoff_day`. |
 | `status`         | `String(16)` → `VARCHAR(16)`                           | —      | no   | `"active"`     | Trạng thái `active`/`inactive`.                      |
+| `nhom_misa` | `String(255)` → `VARCHAR(255)` | — | yes | — | Cột "Nhóm KH, NCC" của danh sách NCC MISA — chỉ để xuất trả lại; khác `supplier_group` (nhóm của phần mềm). Mg 0491. |
+| `chi_nhanh_misa` | `String(255)` → `VARCHAR(255)` | — | yes | — | Cột "Chi nhánh" của danh sách NCC MISA — chỉ để xuất trả lại. Mg 0491. |
 | `note`           | `Text` → `TEXT`                                        | —      | yes  | —              | Ghi chú.                                             |
 | `created_at`     | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | —      | no   | now (UTC)      | Khi tạo.                                             |
 | `updated_at`     | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | —      | no   | now (UTC)      | Cập nhật cuối.                                       |
 
 Cột `nhan_gia_cong` (tích "Nhận gia công", mg 0339) GỠ 16/11/2026 ở mg `0484`: nhà gia công là danh sách riêng `tgc_nha_gia_cong`; NCC đang hoạt động có tích được chép sang đó trước khi DROP.
 
-| `nhom_misa` | `String(255)` → `VARCHAR(255)` | — | yes | — | Cột "Nhóm KH, NCC" của danh sách NCC MISA — chỉ để xuất trả lại; khác `supplier_group` (nhóm của phần mềm). Mg 0491. |
-| `chi_nhanh_misa` | `String(255)` → `VARCHAR(255)` | — | yes | — | Cột "Chi nhánh" của danh sách NCC MISA — chỉ để xuất trả lại. Mg 0491. |
 **Keys & indexes**
 
 - Primary key: `id`.
@@ -3922,6 +3928,19 @@ Kho cố định `KHO-TP` "Kho thành phẩm" (mg 0398, 12/10/2026): dòng hệ 
 - UNIQUE `(kho_id, ma)` (`uq_kho_vi_tri_kho_ma`) — không trùng tên vị trí trong CÙNG kho; khác kho được trùng.
 - **Tất cả cột:** `id`, `kho_id`, `ma`, `ghi_chu`, `active`, `created_at`.
 
+### `kho_hang_quan_ly`
+
+**Purpose:** người quản lý của từng kho (30/11/2026, chỉ In Hà Phương, cờ `dieu_chuyen_hai_buoc`, docs/design-ha-phuong-30-11-2026.md phần 5). Kho có dòng ở đây thì chỉ những người này (và người sửa được danh mục Kho) lập, ghi sổ, huỷ phiếu của kho đó, kể cả nhận hàng điều chuyển; kho không có dòng nào thì như cũ. Bảng mới → `create_all` tự dựng (không migration). Đọc theo `dm_kho_hang:read`, đổi theo `dm_kho_hang:update` (`PUT /api/kho/{kho_id}/quan-ly`), mỗi lần đổi ghi nhật ký `kho_quan_ly`.
+
+| Cột | Kiểu | Ràng buộc | Null | Default | Ý nghĩa |
+|---|---|---|---|---|---|
+| `id` | `Integer` → `INTEGER` | PK | no | auto | — |
+| `kho_id` | `Integer` → `INTEGER` | **FK→kho_hang.id (CASCADE)**, **IX** | no | — | Kho được giữ. |
+| `user_id` | `Integer` → `INTEGER` | **FK→users.id (CASCADE)**, **IX** | no | — | Tài khoản quản lý kho đó. |
+
+- UNIQUE `(kho_id, user_id)` (`uq_kho_hang_quan_ly`).
+- **Tất cả cột:** `id`, `kho_id`, `user_id`.
+
 ### `muc_thu_chi`
 
 **Purpose:** danh mục MỤC THU CHI (11/10/2026) — mỗi phiếu thu, phiếu chi mang một mục từ đây; Báo cáo thu chi gom Mục × tháng theo bảng này. Không có khái niệm "thu chi khác": phiếu chưa có mục hiện ở dòng "Chưa phân loại". Bảy mục CỐ ĐỊNH theo nguồn phiếu (trả đơn mua, gia công ngoài, tạm ứng lương, trả lại tiền cho khách, thu theo hoá đơn, cọc đơn, nhà cung cấp hoàn tiền) KHÔNG có dòng ở đây — `models/muc_thu_chi.MUC_CO_DINH`, id âm (mg 0396, 0397). Cột `can_khach_hang` ĐÃ BỎ ở mg 0397 (mục bật cờ chuyển Ngừng dùng). Mục KHÔNG có ô tài khoản kế toán (hệ không định khoản). Bảng mới → `create_all` tự dựng. Gác quyền module `dm_muc_thu_chi`; đọc mở thêm cho `phieu_chi`, `phieu_thu`, `bao_cao_thu_chi`. Xóa = ngừng dùng (`active=false`) vì phiếu trỏ vào bằng FK.
@@ -4141,8 +4160,9 @@ khoá: `bao_tri` → `phieu_bao_tri`, `yeu_cau` → `yeu_cau_sua_chua` **hoặc*
 
 **Purpose:** Phiếu tính giá (costing ticket) THEO THÀNH PHẦN — bản LƯU của máy tính giá vốn. 1 phiếu = header (thông tin chung + SL đặt) + NHIỀU thành phần (`phieu_thanh_phan`, mỗi thành phần = 1 tờ giấy). Giữ ẢNH CHỤP kết quả engine (`result_json`, `tong_gia_von`, `gia_von_don`, `warnings_json`) để FE liệt kê + mở lại xem/sửa/tính lại. Số con / màu / mặt / giấy / máy / công đoạn ĐÃ DỜI xuống `phieu_thanh_phan`. Không có công nghệ / trạng thái (thuộc module Báo giá). KHÁCH HÀNG chọn ở phiếu từ 04/10/2026 (mg `0363`).
 
-**Tất cả cột:** `id`, `ma`, `ten_san_pham`, `kho_thanh_pham`, `so_luong`, `tong_gia_von`, `gia_von_don`, `result_json`, `warnings_json`, `ktv`, `created_by`, `ghi_chu`, `customer_id`, `delivery_address`, `contact_name_snapshot`, `contact_phone_snapshot`, `contact_title_snapshot`, `contact_email_snapshot`, `created_at`, `updated_at`.
+**Tất cả cột:** `id`, `ma`, `ten_san_pham`, `kho_thanh_pham`, `so_luong`, `tong_gia_von`, `gia_von_don`, `result_json`, `warnings_json`, `ktv`, `created_by`, `ghi_chu`, `customer_id`, `delivery_address`, `contact_name_snapshot`, `contact_phone_snapshot`, `contact_title_snapshot`, `contact_email_snapshot`, `contact_id`, `created_at`, `updated_at`.
 
+- `contact_id` (soft → `customer_contacts.id`, index `ix_phieu_tinh_gia_contact_id`, migration `0490`): người nhận chọn từ danh bạ khách, báo giá lập từ phiếu chép theo. Đổi khách ⇒ theo liên hệ chính của khách mới; gõ tay tên khác mà không chọn từ danh bạ ⇒ để trống. Người đã ngừng dùng không chọn mới được.
 - `ghi_chu`: ghi chú NỘI BỘ của phiếu. Báo giá lập từ phiếu hiện nó ở ô "Ghi chú nội bộ" (chép vào `quotes.internal_note`, chỉ đọc ở báo giá), không in ra khách.
 - `customer_id` (soft → `customers.id`, index `ix_phieu_tinh_gia_customer_id`), `delivery_address`, `contact_name_snapshot` / `contact_phone_snapshot` / `contact_title_snapshot` / `contact_email_snapshot` (migration `0363`): khách, địa chỉ giao, người nhận — CHỌN Ở PHIẾU, cùng khuôn với `quotes`. Đổi khách mà không gửi kèm địa chỉ/người nhận thì máy điền địa chỉ mặc định + liên hệ chính. Báo giá chép sang và KHÔNG sửa được ở báo giá (máy chủ trả 422); phiếu đổi thì báo giá NHÁP theo ngay, báo giá đã gửi giữ nguyên. Phiếu chưa có khách thì không lập được báo giá. Backfill: phiếu cũ lấy theo báo giá mới nhất có khách của nó.
 - `created_by`: `Integer` soft → `users.id` — chủ sở hữu phiếu (P8, migration 0053). Lọc phạm vi Tính giá: NV Sales scope "Của tôi" chỉ thấy phiếu mình lập, TP KD/GĐ scope phòng/tất cả thấy hết. Dữ liệu cũ backfill từ `ktv` (khớp name/username), không khớp = NULL (chỉ scope 'all' thấy).
@@ -6125,26 +6145,6 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 
 ---
 
-### `cong_no_ky_chot`
-
-**Purpose:** Snapshot công nợ chi tiết từng đối tượng / đơn / đợt giao khi chốt kỳ kế toán công nợ.
-
-| Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
-|---|---|---|---|---|---|
-| `id` | `Integer` → `INTEGER` / `SERIAL` | **PK** | no | auto-increment | Surrogate primary key. |
-| `phan_he` | `String(16)` → `VARCHAR(16)` | — | no | — | `phai_thu` (AR) hoặc `phai_tra` (AP). |
-| `doi_tuong_id` | `Integer` → `INTEGER` | **IX** | no | — | `customer_id` hoặc `supplier_id`. |
-| `ref_type` | `String(32)` → `VARCHAR(32)` | — | no | — | Loại tham chiếu: `sales_invoice`, `purchase_delivery`, `deposit`. |
-| `ref_id` | `Integer` → `INTEGER` | — | no | — | ID của tham chiếu. |
-| `tu_ngay` | `Date` → `DATE` | — | no | — | Đầu khoảng kỳ đã chốt. |
-| `den_ngay` | `Date` → `DATE` | **IX** | no | — | Cuối khoảng kỳ đã chốt. |
-| `ten_ky` | `String(120)` → `VARCHAR(120)` | — | yes | — | Tên kỳ đã chốt (ví dụ "Tháng 08/2026"). |
-| `tong_tien` | `BigInteger` → `BIGINT` | — | no | `0` | Tổng tiền của đơn/đợt giao. |
-| `da_thanh_toan` | `BigInteger` → `BIGINT` | — | no | `0` | Tiền đã thanh toán tại thời điểm chốt. |
-| `con_no` | `BigInteger` → `BIGINT` | — | no | `0` | Tiền còn nợ tại thời điểm chốt. |
-| `is_settled` | `Boolean` → `BOOLEAN` | — | no | `false` | Đã tất toán trong kỳ hay còn dở dang. |
-| `created_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Thời điểm ghi snapshot. |
-
 
 ### `cong_no_so_du`
 
@@ -6166,6 +6166,26 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 - Primary key: `id`.
 - Unique: `uq_cong_no_so_du_doi_tuong (phan_he, doi_tuong_id)`.
 - Foreign keys: `nguoi_nhap_id FK→users.id ON DELETE CASCADE`.
+
+### `cong_no_ky_chot`
+
+**Purpose:** Snapshot công nợ chi tiết từng đối tượng / đơn / đợt giao khi chốt kỳ kế toán công nợ.
+
+| Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
+|---|---|---|---|---|---|
+| `id` | `Integer` → `INTEGER` / `SERIAL` | **PK** | no | auto-increment | Surrogate primary key. |
+| `phan_he` | `String(16)` → `VARCHAR(16)` | — | no | — | `phai_thu` (AR) hoặc `phai_tra` (AP). |
+| `doi_tuong_id` | `Integer` → `INTEGER` | **IX** | no | — | `customer_id` hoặc `supplier_id`. |
+| `ref_type` | `String(32)` → `VARCHAR(32)` | — | no | — | Loại tham chiếu: `sales_invoice`, `purchase_delivery`, `deposit`. |
+| `ref_id` | `Integer` → `INTEGER` | — | no | — | ID của tham chiếu. |
+| `tu_ngay` | `Date` → `DATE` | — | no | — | Đầu khoảng kỳ đã chốt. |
+| `den_ngay` | `Date` → `DATE` | **IX** | no | — | Cuối khoảng kỳ đã chốt. |
+| `ten_ky` | `String(120)` → `VARCHAR(120)` | — | yes | — | Tên kỳ đã chốt (ví dụ "Tháng 08/2026"). |
+| `tong_tien` | `BigInteger` → `BIGINT` | — | no | `0` | Tổng tiền của đơn/đợt giao. |
+| `da_thanh_toan` | `BigInteger` → `BIGINT` | — | no | `0` | Tiền đã thanh toán tại thời điểm chốt. |
+| `con_no` | `BigInteger` → `BIGINT` | — | no | `0` | Tiền còn nợ tại thời điểm chốt. |
+| `is_settled` | `Boolean` → `BOOLEAN` | — | no | `false` | Đã tất toán trong kỳ hay còn dở dang. |
+| `created_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Thời điểm ghi snapshot. |
 
 **Keys & indexes**
 

@@ -182,6 +182,23 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
       hint: "Cho phép tạo đơn hàng từ báo giá khách đã đồng ý. Lưu ý: bật ô này là bật luôn Chỉnh sửa ở Đơn hàng bán, tắt cũng vậy.",
     },
   ],
+  // Báo giá thương mại (chỉ In Hà Phương): giá nhập bình quân là giá vốn — máy chủ xoá giá vốn và lãi
+  // khỏi phản hồi khi thiếu ô này (`routers/quotations.py` `_xem_von`). Lên đơn hỏi ô Đơn hàng thương mại.
+  bao_gia_thuong_mai: [
+    {
+      key: "can_view_cost",
+      label: "Xem giá vốn",
+      hint: "Xem giá nhập bình quân và lãi từng dòng báo giá thương mại. Không bật thì các ô này để trống.",
+    },
+    {
+      key: "can_create",
+      keys: WRITE_ACTIONS,
+      mod: "don_ban_thuong_mai",
+      chung: "chung ô Đơn hàng thương mại",
+      label: "Tạo đơn hàng",
+      hint: "Cho phép tạo đơn thương mại từ báo giá khách đã đồng ý. Lưu ý: bật ô này là bật luôn Thêm ở Đơn hàng thương mại, tắt cũng vậy.",
+    },
+  ],
   // Đơn hàng bán: mọi việc dính TIỀN trên ngăn đơn đi theo quyền của màn kế toán (13/10/2026) — ở đây
   // chỉ SOI các ô đó lên (`mod`), không có cột riêng. "Ghi phiếu thu cọc" (`can_record_deposit`) đã gỡ
   // (mg 0407): thu cọc được mà không lập được phiếu thu là lệch.
@@ -671,6 +688,10 @@ const MODULE_HINTS: Record<string, string> = {
     "Xem: danh sách khách và lịch sử giao dịch. Thao tác: thêm, sửa khách; nhập Excel; người liên hệ, địa chỉ, ghi chú, nhãn, tệp, lịch hẹn. Lưu ý: không có xoá khách.",
   bao_gia:
     "Xem: báo giá. Thao tác: tạo, sửa, gửi khách, ghi kết quả, huỷ báo giá; tải PDF gửi khách.",
+  bao_gia_thuong_mai:
+    "Xem: báo giá hàng thương mại. Thao tác: tạo, sửa nháp, gửi khách, ghi kết quả, huỷ báo giá.",
+  don_ban_thuong_mai:
+    "Xem: đơn hàng thương mại. Chỉnh sửa: tạo, sửa, chốt, huỷ đơn; xuất hàng.",
   don_hang_ban:
     "Xem: đơn hàng bán. Chỉnh sửa: tạo, sửa, chốt, huỷ đơn; chuyển đơn xuống sản xuất. Lưu ý: bật Chỉnh sửa là bật luôn Tạo đơn hàng ở Báo giá, tắt cũng vậy.",
   // 6 dòng dưới đây gác 6 MÀN RIÊNG (tách 17/08/2026). Trước đó `san_xuat` mở 4 màn và
@@ -851,7 +872,11 @@ const MODULE_GROUPS: {
       "quy_trinh_kinh_doanh",
       "tinh_gia_thanh",
       "bao_gia",
+      // Hai ô thương mại (30/11/2026, chỉ In Hà Phương) đứng cạnh ô sản xuất cùng loại; bản cài
+      // không bật phân hệ `thuong_mai` thì máy chủ không trả hai dòng này.
+      "bao_gia_thuong_mai",
       "don_hang_ban",
+      "don_ban_thuong_mai",
       "giao_hang",
       "khach_hang",
     ],

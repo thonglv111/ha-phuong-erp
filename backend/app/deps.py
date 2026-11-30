@@ -673,6 +673,53 @@ def require_permission(module_key: str, action: str):
     return dependency
 
 
+def require_quyen_don(action: str):
+    """Cổng của route có `order_id`: hỏi ô quyền theo LOẠI đơn — đơn thương mại đi
+    `don_ban_thuong_mai`, đơn sản xuất đi `don_hang_ban` (`services/quyen_loai_chung_tu.py`). Bản cài
+    không tách thì mọi đơn đi `don_hang_ban` như cũ."""
+    O_QUYEN_DUOC_GAC.update({("don_hang_ban", action), ("don_ban_thuong_mai", action)})
+
+    def dependency(
+        order_id: int,
+        user: CurrentUser,
+        db: Annotated[Session, Depends(get_db)],
+        authz: Annotated[AuthorizationService, Depends(get_authorization_service)],
+    ) -> User:
+        from .services.quyen_loai_chung_tu import module_cua_don_id
+
+        if not authz.can(user, module_cua_don_id(db, order_id), action):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Bạn không có quyền thực hiện thao tác này",
+            )
+        return user
+
+    return dependency
+
+
+def require_quyen_bao_gia(action: str):
+    """Cổng của route có `quotation_id`: báo giá thương mại đi `bao_gia_thuong_mai`, báo giá in ấn đi
+    `bao_gia` (cùng luật `require_quyen_don`). Bản cài không tách thì mọi báo giá đi `bao_gia`."""
+    O_QUYEN_DUOC_GAC.update({("bao_gia", action), ("bao_gia_thuong_mai", action)})
+
+    def dependency(
+        quotation_id: int,
+        user: CurrentUser,
+        db: Annotated[Session, Depends(get_db)],
+        authz: Annotated[AuthorizationService, Depends(get_authorization_service)],
+    ) -> User:
+        from .services.quyen_loai_chung_tu import module_cua_bao_gia_id
+
+        if not authz.can(user, module_cua_bao_gia_id(db, quotation_id), action):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Bạn không có quyền thực hiện thao tác này",
+            )
+        return user
+
+    return dependency
+
+
 def require_quyen_to(viec: str = "read", *hoac: tuple[str, str], cho_dong_kho: bool = False):
     """Cổng Bàn tổ (mg 0302): cho qua nếu vai của user bật `viec` ("read" | "run_order" |
     "confirm_output" | "warehouse") trên ÍT NHẤT MỘT dòng quyền theo tổ — hoặc có một trong

@@ -144,6 +144,8 @@ export interface NavParams {
   openOrderId?: number;
   /** Đi kèm `openOrderId`: mở ngăn đơn ở chặng Hóa đơn (liên kết từ Công nợ phải thu). */
   openOrderChang?: "hoadon";
+  /** Màn Đơn hàng thương mại: mở trang Tạo đơn điền sẵn từ báo giá thương mại này (id). */
+  taoTuBaoGia?: number;
   /** Mở thẳng hồ sơ của đúng khách này ở màn Khách hàng (nút "Hồ sơ khách hàng" ở Công nợ phải thu). */
   openCustomerId?: number;
   /** Mở thẳng hồ sơ của đúng NCC này ở màn Nhà cung cấp (nút "Hồ sơ nhà cung cấp" ở Công nợ phải trả). */
@@ -178,9 +180,10 @@ export interface NavParams {
   focusReceivableCustomer?: { id: number | null; name: string };
   /** P3 (redesign-bao-gia §6): mở thẳng 1 Phiếu tính giá (link "↳ PTG" từ Báo giá). */
   focusPhieuId?: number;
-  /** Liên thông Hồ sơ khách → Tính giá: mở thẳng form phiếu tính giá MỚI (phiếu nháp, chưa ghi DB).
-   *  Phiếu tính giá không mang khách hàng — khách chỉ được chọn ở bước Báo giá. */
+  /** Liên thông Hồ sơ khách → Tính giá: mở thẳng form phiếu tính giá MỚI (phiếu nháp, chưa ghi DB). */
   taoPhieuTinhGia?: boolean;
+  /** Đi kèm `taoPhieuTinhGia`: phiếu mới chọn sẵn khách này (điểm giao mặc định + liên hệ chính). */
+  khachPhieuMoi?: number;
   /** Liên thông Kho → YCMH: mở form Yêu cầu mua hàng điền sẵn dòng vật tư (Tên + ĐVT). */
   purchaseSeedLines?: {
     hang_loai?: HangLoai | null;
@@ -733,7 +736,7 @@ export function AppShell() {
     } else if (readable.has("don_hang_ban") && e.type === "order_deposit_ok") {
       pushToast(`🔔 Đơn ${e.code} đã đủ cọc — chuyển xuống sản xuất được rồi`, "info");
       napBadge("tat_ca", reloadBadges);
-    } else if (readable.has("don_hang_ban") && e.type === "order_pending_changed") {
+    } else if ((readable.has("don_hang_ban") || readable.has("don_ban_thuong_mai")) && e.type === "order_pending_changed") {
       napBadge("tat_ca", reloadBadges);
     } else if (e.type === "shift_changed") {
       // Ca của TÔI bị đổi: chấm + lời nhắc đi theo kênh `cham_cong` (đích danh).
@@ -1431,6 +1434,7 @@ export function AppShell() {
             navigate={navigate}
             openPhieuId={navParams?.focusPhieuId}
             taoMoi={navParams?.taoPhieuTinhGia}
+            khachMoi={navParams?.khachPhieuMoi}
             eventTick={tickCua("danh_muc")}
           />
         );
@@ -1442,14 +1446,31 @@ export function AppShell() {
             eventTick={tickCua("ban_hang")}
           />
         );
+      case "bao-gia-thuong-mai":
+        // Báo giá thương mại (In Hà Phương, docs/design-ha-phuong-30-11-2026.md phần 3): cùng màn danh
+        // sách với báo giá in ấn, khác loại; `key` riêng để đổi màn là dựng lại.
+        return (
+          <BaoGiaPage
+            key={baseId}
+            loai="thuong_mai"
+            openQuoteId={navParams?.openQuoteId ?? null}
+            navigate={navigate}
+            eventTick={tickCua("ban_hang")}
+          />
+        );
       case "don-hang-ban":
+      case "don-hang-thuong-mai":
         // Drawer đơn bày tiến độ (sản xuất · kho · giao) và hoá đơn (kế toán) — hai tick riêng, thay cho
-        // hai kênh SSE mà drawer từng tự mở (28/09/2026).
+        // hai kênh SSE mà drawer từng tự mở (28/09/2026). Đơn hàng thương mại (In Hà Phương, 30/11/2026)
+        // là cùng màn, chỉ khác loại đơn; `key` riêng để đổi màn là dựng lại, không mang state sang.
         return (
           <DonHangBanPage
+            key={baseId}
+            loai={baseId === "don-hang-thuong-mai" ? "thuong_mai" : "san_xuat"}
             navigate={navigate}
             openOrderId={navParams?.openOrderId ?? null}
             openOrderChang={navParams?.openOrderChang ?? null}
+            taoTuBaoGia={navParams?.taoTuBaoGia ?? null}
             eventTick={tickCua("ban_hang", "san_xuat", "kho", "giao_hang")}
             keToanTick={tickCua("mua_ke_toan")}
           />

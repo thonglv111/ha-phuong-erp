@@ -1,6 +1,6 @@
 // Đơn thương mại — chỉ In Hà Phương (phân hệ `thuong_mai`, docs/design-hang-thuong-mai-ha-phuong.md).
 // Máy chủ: `backend/app/routers/thuong_mai.py`. Bản cài tắt phân hệ thì mọi đường ở đây trả 404.
-import { ApiError, authed, refreshSession, type OrderDetail } from "./client";
+import { ApiError, authed, refreshSession, type OrderDetail, type QuotationDetail } from "./client";
 import type { CachGiaoInput } from "./giaoHangHp";
 
 export interface DongThuongMaiInput {
@@ -98,9 +98,42 @@ export interface DuKienThuongMai extends DuKienThuongMaiInput {
 export const duKienCua = (o: OrderDetail): DuKienThuongMai | null =>
   (o as OrderDetail & { tm_du_kien?: DuKienThuongMai | null }).tm_du_kien ?? null;
 
+/** Báo giá thương mại (docs/design-ha-phuong-30-11-2026.md phần 3): tạo / sửa nháp. Đọc, gửi khách, ghi kết
+ *  quả, huỷ đi đường chung `api.quotations`. */
+export interface BaoGiaThuongMaiInput {
+  customer_id: number;
+  lines: DongThuongMaiInput[];
+  valid_until?: string | null;
+  terms_text?: string | null;
+  customer_note?: string | null;
+  internal_note?: string | null;
+  /** Người liên hệ chọn từ danh bạ khách; vắng = liên hệ chính (lúc tạo / đổi khách) hoặc giữ người cũ. */
+  contact_id?: number | null;
+}
+
+/** Điền sẵn trang Tạo đơn từ báo giá khách đã đồng ý. */
+export interface KhungDonTuBaoGia {
+  quotation_id: number;
+  quote_number: string;
+  customer_id: number | null;
+  customer_name: string | null;
+  contact_id?: number | null;
+  lines: DongThuongMaiInput[];
+}
+
 export const thuongMaiApi = {
+  taoBaoGia(token: string, body: BaoGiaThuongMaiInput): Promise<QuotationDetail> {
+    return authed<QuotationDetail>("/api/thuong-mai/bao-gia", token, { method: "POST", body: JSON.stringify(body) });
+  },
+  suaBaoGia(token: string, id: number, body: BaoGiaThuongMaiInput): Promise<QuotationDetail> {
+    return authed<QuotationDetail>(`/api/thuong-mai/bao-gia/${id}`, token, { method: "PUT", body: JSON.stringify(body) });
+  },
+  khungDon(token: string, quotationId: number): Promise<KhungDonTuBaoGia> {
+    return authed<KhungDonTuBaoGia>(`/api/thuong-mai/bao-gia/${quotationId}/khung-don`, token);
+  },
   taoDon(token: string, body: { customer_id: number; lines: DongThuongMaiInput[]; deposit_pct?: number | null;
-    deposit_amount?: number | null; ghi_chu?: string | null; du_kien?: DuKienThuongMaiInput | null }): Promise<OrderDetail> {
+    deposit_amount?: number | null; ghi_chu?: string | null; du_kien?: DuKienThuongMaiInput | null;
+    quotation_id?: number | null; contact_id?: number | null }): Promise<OrderDetail> {
     return authed<OrderDetail>("/api/thuong-mai/don", token, { method: "POST", body: JSON.stringify(body) });
   },
   suaDong(token: string, orderId: number, lines: DongThuongMaiInput[]): Promise<OrderDetail> {
@@ -110,13 +143,14 @@ export const thuongMaiApi = {
   },
   /** Lưu nháp ở trang Sửa đơn: sửa trọn khách, dòng, cọc, ghi chú của đơn còn nháp (14/11/2026). */
   suaDon(token: string, orderId: number, body: { customer_id: number; lines: DongThuongMaiInput[];
-    deposit_amount?: number | null; ghi_chu?: string | null; du_kien?: DuKienThuongMaiInput | null }): Promise<OrderDetail> {
+    deposit_amount?: number | null; ghi_chu?: string | null; du_kien?: DuKienThuongMaiInput | null;
+    contact_id?: number | null }): Promise<OrderDetail> {
     return authed<OrderDetail>(`/api/thuong-mai/don/${orderId}`, token, { method: "PUT", body: JSON.stringify(body) });
   },
   /** Trang Tạo đơn: tạo + chốt, kèm xuất hết hàng (`xuat`) và/hoặc phiếu thu theo đơn (`thu`).
    *  Có `orderId` (trang Sửa đơn) = lưu trọn đơn nháp đó rồi chốt / xuất / thu trên chính nó. */
   banNhanh(token: string, body: { customer_id: number; lines: DongThuongMaiInput[]; deposit_amount?: number | null;
-    ghi_chu?: string | null;
+    ghi_chu?: string | null; quotation_id?: number | null; contact_id?: number | null;
     thu?: { receipt_method: "cash" | "bank_transfer"; amount: number; company_bank_account_id?: number | null;
       bank_reference?: string | null } | null;
     xuat?: { kho_id: number; ghi_so: boolean; phuong_thuc?: CachGiaoInput } | null }, orderId?: number): Promise<OrderDetail> {

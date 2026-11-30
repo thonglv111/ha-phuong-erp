@@ -14,6 +14,7 @@ import {
   api,
   type BuocBieuDo,
   type CotBieuDo,
+  type CustomerContact,
   type DongBaoGia,
   type KyXem,
   type ThongKeKhach,
@@ -78,6 +79,9 @@ export function useSoLieuKhach(customerId: number, moTab: (t: TabSoLieu) => void
   const [buocChon, setBuocChonState] = useState<BuocChon>(nho.buoc);
   const [khoanDon, setKhoanDon] = useState<KhoanXem | null>(null);
   const [khoanBg, setKhoanBg] = useState<KhoanXem | null>(null);
+  // In Hà Phương: chỉ xem số của một người liên hệ (null = mọi người, -1 = chưa ghi người).
+  const [lienHe, setLienHeState] = useState<number | null>(null);
+  const lh = lienHe ?? undefined;
 
   const ky = useMemo(() => tinhKy(loai, homNay, tuy), [loai, homNay, tuy]);
   const buoc: BuocBieuDo = buocChon === "auto" ? buocTuDong(ky) : buocChon;
@@ -104,6 +108,11 @@ export function useSoLieuKhach(customerId: number, moTab: (t: TabSoLieu) => void
     nho.buoc = v;
     setBuocChonState(v);
   }, []);
+  const setLienHe = useCallback((v: number | null) => {
+    setLienHeState(v);
+    setKhoanDon(null);
+    setKhoanBg(null);
+  }, []);
 
   // Bộ nhớ đệm theo khách: một yêu cầu y hệt chỉ gửi một lần trong lúc hồ sơ còn mở.
   const cache = useRef(new Map<string, Promise<unknown>>());
@@ -127,16 +136,17 @@ export function useSoLieuKhach(customerId: number, moTab: (t: TabSoLieu) => void
     if (!token) return;
     let huy = false;
     setLoiTk(null);
-    lay(`tk|${ky.tu}|${ky.den}|${buoc}`, () => api.customers.thongKe(token, customerId, ky, buoc))
+    lay(`tk|${ky.tu}|${ky.den}|${buoc}|${lh ?? ""}`, () => api.customers.thongKe(token, customerId, ky, buoc, lh))
       .then((r) => !huy && setTk(r))
       .catch(() => !huy && setLoiTk("Không tải được số liệu của kỳ này."));
     return () => {
       huy = true;
     };
-  }, [token, customerId, ky, buoc, lay]);
+  }, [token, customerId, ky, buoc, lay, lh]);
   // Đổi khách thì xoá số cũ ngay — đừng để số của khách trước nằm dưới tên khách mới.
   useEffect(() => {
     setTk(null);
+    setLienHeState(null);
     setKhoanDon(null);
     setKhoanBg(null);
   }, [customerId]);
@@ -211,6 +221,8 @@ export function useSoLieuKhach(customerId: number, moTab: (t: TabSoLieu) => void
     tk,
     loiTk,
     lay,
+    lienHe,
+    setLienHe,
     khoanDon,
     khoanBg,
     boKhoan,
@@ -335,7 +347,7 @@ function PhanTrang({ trang, tongSo, onTrang }: { trang: number; tongSo: number; 
 // Thanh chọn kỳ
 // =============================================================================
 
-export function ThanhKy({ sl }: { sl: SoLieuKhach }) {
+export function ThanhKy({ sl, lienHe }: { sl: SoLieuKhach; lienHe?: CustomerContact[] | null }) {
   const [tu, setTu] = useState(sl.ky.tu);
   const [den, setDen] = useState(sl.ky.den);
   const loi = sl.loai === "tuy" ? loiKhoang(tu, den) : null;
@@ -390,6 +402,23 @@ export function ThanhKy({ sl }: { sl: SoLieuKhach }) {
           />
           {loi && <span className="khtk__loi">{loi}</span>}
         </div>
+      )}
+      {lienHe && lienHe.length > 0 && (
+        <select
+          className="input khtk__lh"
+          aria-label="Người liên hệ"
+          value={sl.lienHe ?? ""}
+          onChange={(e) => sl.setLienHe(e.target.value === "" ? null : Number(e.target.value))}
+        >
+          <option value="">Mọi người liên hệ</option>
+          {lienHe.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.code ? `${c.code} ${c.name}` : c.name}
+              {c.active === false ? " (đã ngừng)" : ""}
+            </option>
+          ))}
+          <option value={-1}>Chưa ghi người liên hệ</option>
+        </select>
       )}
       <label className="khtk__so">
         <input type="checkbox" checked={sl.soSanh} onChange={(e) => sl.setSoSanh(e.target.checked)} />
@@ -945,14 +974,14 @@ function LichSuDon({ sl, code, khoan }: { sl: SoLieuKhach; code: string; khoan: 
   const [loi, setLoi] = useState<string | null>(null);
   const [dangXuat, setDangXuat] = useState(false);
   const range: KyXem = khoan ?? sl.ky;
-  const [trang, setTrang] = useTrangTheoLoc(`${range.tu}|${range.den}|${q}|${nhom}|${sapXep}`);
+  const [trang, setTrang] = useTrangTheoLoc(`${range.tu}|${range.den}|${q}|${nhom}|${sapXep}|${sl.lienHe ?? ""}`);
   useEffect(() => {
     if (!token) return;
     let huy = false;
     setLoi(null);
     const loc = { q, nhom, sap_xep: sapXep, trang, co: CO_TRANG };
-    sl.lay(`don|${range.tu}|${range.den}|${q}|${nhom}|${sapXep}|${trang}`, () =>
-      api.customers.orderHistory(token, sl.customerId, range, loc),
+    sl.lay(`don|${range.tu}|${range.den}|${q}|${nhom}|${sapXep}|${trang}|${sl.lienHe ?? ""}`, () =>
+      api.customers.orderHistory(token, sl.customerId, range, { ...loc, lien_he: sl.lienHe ?? undefined }),
     )
       .then((r) => !huy && setKq(r))
       .catch(() => !huy && setLoi("Không tải được lịch sử mua hàng."));
@@ -961,13 +990,14 @@ function LichSuDon({ sl, code, khoan }: { sl: SoLieuKhach; code: string; khoan: 
     };
     // range là object mới mỗi lần dựng — so theo hai ngày.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, sl.customerId, sl.lay, range.tu, range.den, q, nhom, sapXep, trang]);
+  }, [token, sl.customerId, sl.lay, range.tu, range.den, q, nhom, sapXep, trang, sl.lienHe]);
 
   async function xuat() {
     if (!token) return;
     setDangXuat(true);
     try {
-      const url = await api.customers.orderCsvBlobUrl(token, sl.customerId, range, { q, nhom });
+      const url = await api.customers.orderCsvBlobUrl(token, sl.customerId, range,
+        { q, nhom, lien_he: sl.lienHe ?? undefined });
       const a = document.createElement("a");
       a.href = url;
       a.download = `lich-su-mua-hang-${code}-${range.tu}-${range.den}.csv`;
@@ -1195,13 +1225,14 @@ function LichSuBaoGia({
   const [kq, setKq] = useState<TrangBaoGia | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const range: KyXem = khoan ?? sl.ky;
-  const [trang, setTrang] = useTrangTheoLoc(`${range.tu}|${range.den}|${q}|${nhom}`);
+  const [trang, setTrang] = useTrangTheoLoc(`${range.tu}|${range.den}|${q}|${nhom}|${sl.lienHe ?? ""}`);
   useEffect(() => {
     if (!token) return;
     let huy = false;
     setLoi(null);
-    sl.lay(`bg|${range.tu}|${range.den}|${q}|${nhom}|${trang}`, () =>
-      api.customers.quoteHistory(token, sl.customerId, range, { q, nhom, trang, co: CO_TRANG }),
+    sl.lay(`bg|${range.tu}|${range.den}|${q}|${nhom}|${trang}|${sl.lienHe ?? ""}`, () =>
+      api.customers.quoteHistory(token, sl.customerId, range,
+        { q, nhom, trang, co: CO_TRANG, lien_he: sl.lienHe ?? undefined }),
     )
       .then((r) => !huy && setKq(r))
       .catch(() => !huy && setLoi("Không tải được lịch sử báo giá."));
@@ -1209,7 +1240,7 @@ function LichSuBaoGia({
       huy = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, sl.customerId, sl.lay, range.tu, range.den, q, nhom, trang]);
+  }, [token, sl.customerId, sl.lay, range.tu, range.den, q, nhom, trang, sl.lienHe]);
 
   const { tk, soSanh } = sl;
   return (

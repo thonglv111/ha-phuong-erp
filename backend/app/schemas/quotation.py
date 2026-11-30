@@ -117,6 +117,8 @@ class QuotationRow(BaseModel):
     don_hang_id: int | None = None
     don_hang_ma: str | None = None
     don_hang_trang_thai: str | None = None
+    # "in_an" | "thuong_mai" (docs/design-ha-phuong-30-11-2026.md phần 3, chỉ In Hà Phương).
+    loai: str = "in_an"
 
 
 class QuotationListOut(BaseModel):
@@ -170,8 +172,9 @@ class QuoteItemOut(BaseModel):
     quantity: int
     unit: str                      # ĐVT thật của phần này ("cái" cho tấm bìa)
     dvt_nhom: str | None = None    # ĐVT của cụm khi bản in gộp ruột + bìa ("cuốn")
-    total_cost_snapshot: float
-    margin_percent: float
+    # None = người xem không có ô "Xem giá vốn" của báo giá thương mại (router gác, không chỉ ẩn ở màn).
+    total_cost_snapshot: float | None
+    margin_percent: float | None
     selling_price: float
     gia_go_tay: bool = False       # giá bán gõ tay, không theo markup
     unit_price: float
@@ -187,6 +190,7 @@ class QuoteItemOut(BaseModel):
     # Khách chốt một phần: True = khách ưng (kéo lên đơn), False = không lấy. Chỉ có nghĩa khi báo
     # giá đã `accepted`; UI dùng để làm mờ/gạch dòng khách không lấy.
     accepted: bool = False
+    hang_thuong_mai_id: int | None = None   # chỉ dòng báo giá thương mại
 
 
 class QuotationDetailOut(BaseModel):
@@ -199,6 +203,7 @@ class QuotationDetailOut(BaseModel):
     customer: CustomerDisplayOut | None = None
     phieu_tinh_gia_id: int | None = None
     phieu_tinh_gia_ma: str | None = None
+    loai: str = "in_an"   # "in_an" | "thuong_mai"
     # Phiếu nguồn đã đổi SL / giá vốn / sản phẩm so với phiên bản đang xem → băng "Cập nhật theo phiếu".
     phieu_doi: bool = False
     valid_until: date | None
@@ -212,11 +217,12 @@ class QuotationDetailOut(BaseModel):
     contact_phone_snapshot: str | None = None
     contact_title_snapshot: str | None = None
     contact_email_snapshot: str | None = None
+    contact_id: int | None = None
     customer_note: str | None
     internal_note: str | None
     
-    # Financial snapshot totals from active version
-    total_cost: float
+    # Financial snapshot totals from active version. None = giá vốn bị gác (báo giá thương mại).
+    total_cost: float | None
     subtotal_amount: float
     discount_amount: float
     ke_gia_amount: float = 0   # Σ kê — subtotal_amount đã gồm

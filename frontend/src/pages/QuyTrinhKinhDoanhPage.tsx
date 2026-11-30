@@ -174,15 +174,15 @@ export const BUOC_TM: Buoc[] = [
     moTa: "Lập phiếu chi cho đơn mua khi tới hạn trả theo điều khoản của nhà cung cấp." },
   { id: "coton", ten: "Hàng có ở cửa hàng", boPhan: "kho", hang: 3, loai: "cuoi" },
   { id: "dau-ban", ten: "Khách mua hàng", boPhan: "kd", hang: 4, loai: "dau" },
-  { id: "dontm", stt: 6, ten: "Lập đơn thương mại", boPhan: "kd", hang: 5, man: "don-hang-ban", tenMan: "Đơn hàng bán",
-    moTa: "Ở Đơn hàng bán bấm Tạo đơn thương mại, chọn khách và mặt hàng. Khách trả ngay tại tiệm thì một nút lưu, chốt, xuất hàng và thu tiền luôn. Mã đơn bắt đầu bằng TM." },
+  { id: "dontm", stt: 6, ten: "Lập đơn thương mại", boPhan: "kd", hang: 5, man: "don-hang-thuong-mai", tenMan: "Đơn hàng thương mại",
+    moTa: "Ở Đơn hàng thương mại bấm Tạo đơn thương mại, chọn khách và mặt hàng. Khách trả ngay tại tiệm thì một nút lưu, chốt, xuất hàng và thu tiền luôn. Mã đơn bắt đầu bằng TM." },
   { id: "coctm", stt: 7, ten: "Thu cọc", boPhan: "kt", hang: 5, man: "ke-toan-phieu-thu", tenMan: "Phiếu thu",
     moTa: "Đơn có tiền cọc thì lập phiếu thu cọc. Cọc không chặn xuất hàng: hàng chưa về vẫn chốt và thu cọc được." },
-  { id: "xuattm", stt: 8, ten: "Xuất hàng", boPhan: "kd", hang: 6, man: "don-hang-ban", tenMan: "Đơn hàng bán",
+  { id: "xuattm", stt: 8, ten: "Xuất hàng", boPhan: "kd", hang: 6, man: "don-hang-thuong-mai", tenMan: "Đơn hàng thương mại",
     moTa: "Bấm Xuất hàng ở đơn, chọn kho hàng thương mại, số lượng và cách giao. Người có quyền ghi sổ kho đó thì hàng trừ tồn ngay, khỏi qua bước 9." },
   { id: "ghisotm", stt: 9, ten: "Kho ghi sổ xuất", boPhan: "kho", hang: 6, man: "kho-main", tenMan: "Yêu cầu nhập xuất",
     moTa: "Người bấm xuất không có quyền ghi sổ kho thì yêu cầu xuất tới đây. Kho ghi sổ xong thì lần xuất tự chuyển Đã xuất." },
-  { id: "hoadontm", stt: 10, ten: "Ghi hóa đơn", boPhan: "kt", hang: 7, man: "don-hang-ban", tenMan: "Đơn hàng bán",
+  { id: "hoadontm", stt: 10, ten: "Ghi hóa đơn", boPhan: "kt", hang: 7, man: "don-hang-thuong-mai", tenMan: "Đơn hàng thương mại",
     moTa: "Ghi số hóa đơn theo từng lần xuất đã xong, ở chặng Hóa đơn của đơn. Có hóa đơn mới phát sinh công nợ." },
   { id: "thutm", stt: 11, ten: "Thu tiền, đối công nợ", boPhan: "kt", hang: 8, man: "ke-toan-cong-no-phai-thu", tenMan: "Công nợ phải thu",
     moTa: "Theo dõi khoản phải thu của từng khách, lập phiếu thu khi khách trả." },
@@ -264,6 +264,8 @@ export function QuyTrinhKinhDoanhPage({
   const coTM = !tat("thuong_mai");
   const [loaiQT, setLoaiQT] = useState<"sx" | "tm">(docLoai);
   const xemTM = coTM && loaiQT === "tm";
+  // Bật thương mại thì thanh bên gọi đơn còn lại là "Đơn hàng sản xuất": nút mở màn gọi theo đúng tên đó.
+  const nhanMan = (t?: string) => (coTM && t === "Đơn hàng bán" ? "Đơn hàng sản xuất" : t);
   const { NHOM, BO_PHAN, BUOC, NOI, theoId, lanCua, SO_HANG } = xemTM ? SO_DO_TM : tat("giao_hang") ? SO_DO_XUAT : SO_DO_DU;
   const [locLuu, setLoc] = useState<BoPhan | "all">(docLoc);
   // Lọc bộ phận không có làn trong sơ đồ đang xem (vd Mua hàng khi xem đơn sản xuất) ⇒ coi như xem tất cả.
@@ -404,13 +406,13 @@ export function QuyTrinhKinhDoanhPage({
                   {b.moTa && <p className="qtkd-dt__mota">{b.moTa}</p>}
                   {b.man && (moDuoc(b.man) ? (
                     <button type="button" className="qtkd-dt__mo" onClick={() => navigate(b.man!)}>
-                      Mở {b.tenMan}
+                      Mở {nhanMan(b.tenMan)}
                       <Icon name="arrowRight" size={14} />
                     </button>
                   ) : (
                     <span className="qtkd-dt__mo is-khoa">
                       <Icon name="lock" size={13} />
-                      {b.tenMan}: chưa có quyền
+                      {nhanMan(b.tenMan)}: chưa có quyền
                     </span>
                   ))}
                 </div>
@@ -535,13 +537,13 @@ export function QuyTrinhKinhDoanhPage({
               <p className="qtkd__the-mota">{nutChon.moTa}</p>
               {nutChon.man && (moDuoc(nutChon.man) ? (
                 <button type="button" className="qtkd__mo" onClick={() => navigate(nutChon.man!)}>
-                  Mở {nutChon.tenMan}
+                  Mở {nhanMan(nutChon.tenMan)}
                   <Icon name="arrowRight" size={14} />
                 </button>
               ) : (
                 <span className="qtkd__mo is-khoa" title="Tài khoản của bạn chưa được cấp quyền mở màn này">
                   <Icon name="lock" size={13} />
-                  {nutChon.tenMan}: chưa có quyền
+                  {nhanMan(nutChon.tenMan)}: chưa có quyền
                 </span>
               ))}
             </div>

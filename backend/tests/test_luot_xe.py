@@ -10,9 +10,10 @@ tháng 8 (xe 3,5T, thang thường 18.000 · 11.200 · 8.200 · 7.200 …, kíp 
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 from app.db import SessionLocal
+from app.repositories.loc_danh_sach import hom_nay_vn
 from app.models.delivery import DeliveryTrip, LuotXe
 from app.services.khoan_km_service import KhoanKmService
 from tests.test_giao_hang_api import _admin, _don_da_chot, _kho_xuat, _tao_yc
@@ -101,7 +102,7 @@ def _luot(luot_id) -> LuotXe:
 def _tien_ky() -> dict[int, float]:
     db = SessionLocal()
     try:
-        hom_nay = date.today()
+        hom_nay = hom_nay_vn()
         return KhoanKmService(db).theo_ky(hom_nay.year, hom_nay.month)
     finally:
         db.close()
@@ -167,7 +168,7 @@ def test_LUOT_ba_khach_hen_kho_CHUNG_gio_ghi_chu_RIENG(client):
                     headers=h).json()
     assert len(ds) == 3 and len({d["ma"] for d in ds}) == 3, ds
 
-    mai = (date.today() + timedelta(days=1)).isoformat()
+    mai = (hom_nay_vn() + timedelta(days=1)).isoformat()
     r = client.put(f"{GOC}/de-nghi-kho", json={"ngay_can": mai, "gio_can": "14:00", "dong": [
         {"trip_id": t, "ghi_chu": f"Khach {i}"} for i, t in enumerate(trips)]}, headers=h)
     assert r.status_code == 200, r.text
@@ -327,7 +328,7 @@ def test_BANG_DOI_CHIEU_co_dong_VE_KHO_va_cong_dung_bang_tien_luong(client):
     _ve_kho(client, h, a["luot"]["id"], 91469)
     db = SessionLocal()
     try:
-        hom_nay = date.today()
+        hom_nay = hom_nay_vn()
         dong = KhoanKmService(db).chi_tiet(tx, hom_nay.year, hom_nay.month)
     finally:
         db.close()
@@ -454,7 +455,7 @@ def test_CANH_BAO_truoc_chot_luong_khi_con_luot_chua_ve_kho(client):
     _lay_hang(client, h, a["id"])
     _bat_dau(client, h, a["id"], 7000)
     _ket_qua(client, h, a["id"], 7018)
-    hom_nay = date.today()
+    hom_nay = hom_nay_vn()
     db = SessionLocal()
     try:
         ma = KhoanKmService(db).luot_chua_ve_kho(hom_nay.year, hom_nay.month)
@@ -479,7 +480,7 @@ def test_TONG_KM_tab_nhan_vien_gom_ca_chang_ve_kho(client):
     _bat_dau(client, h, a["id"], 8000)
     _ket_qua(client, h, a["id"], 8018)
     _ve_kho(client, h, a["luot"]["id"], 8036)
-    thang = date.today().strftime("%Y-%m")
+    thang = hom_nay_vn().strftime("%Y-%m")
     ds = client.get(f"{GOC}/nhan-vien", params={"thang": thang}, headers=h).json()["items"]
     dong = next(d for d in ds if d["employee_id"] == tx)
     assert dong["tong_km_thang"] == 36, dong

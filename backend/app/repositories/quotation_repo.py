@@ -99,6 +99,10 @@ class LocBaoGia:
 class QuotationRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
+        #: Chỉ báo giá của MỘT loại ("in_an" | "thuong_mai"), None = mọi loại. Router báo giá gán khi bản
+        #: cài tách báo giá thương mại khỏi báo giá in ấn (docs/design-ha-phuong-30-11-2026.md phần 4):
+        #: AND vào phạm vi nên danh sách, thanh tab, số đếm và hộp lọc cùng chỉ thấy loại đó.
+        self.chi_loai: str | None = None
 
     def get_by_id(self, quote_id: int) -> Quote | None:
         return self.db.get(Quote, quote_id)
@@ -170,6 +174,13 @@ class QuotationRepository:
         )
 
     def _scope_condition(self, *, scope: str, actor):
+        dk = self._dk_pham_vi(scope=scope, actor=actor)
+        if self.chi_loai is None:
+            return dk
+        loai = Quote.loai == self.chi_loai
+        return loai if dk is None else and_(dk, loai)
+
+    def _dk_pham_vi(self, *, scope: str, actor):
         if scope == SCOPE_ALL:
             return None
         # Chủ báo giá = sale phụ trách KHÁCH, thiếu thì người soạn — xem `org_scope.chu_theo_khach`.

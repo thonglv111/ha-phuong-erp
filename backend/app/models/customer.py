@@ -144,6 +144,9 @@ class CustomerContact(Base):
     customer_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("customers.id", ondelete="CASCADE"), index=True, nullable=False
     )
+    # Mã do máy cấp `<mã khách>-LHnn` (KH012-LH01), chỉ đọc, không trùng (docs/design-ha-phuong-30-11-2026.md
+    # phần 2). Nhìn mã biết người thuộc khách nào; lọc theo người dùng `id`, không dò theo tên.
+    code: Mapped[str | None] = mapped_column(String(30), unique=True, index=True, nullable=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     title: Mapped[str | None] = mapped_column(String(120), nullable=True)   # chức vụ
     duty: Mapped[str | None] = mapped_column(String(255), nullable=True)    # nhiệm vụ
@@ -153,6 +156,9 @@ class CustomerContact(Base):
     is_primary: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    # false = "Ngừng dùng": người đã có chứng từ thì nút xoá thành ngừng dùng — không hiện ở ô chọn khi
+    # lập mới, vẫn còn trong ô lọc để xem lịch sử.
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )

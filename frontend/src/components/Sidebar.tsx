@@ -5,7 +5,7 @@
 // are shown (feat-010) — sections with no visible items are dropped.
 // The user widget lives in the top header (Topbar), not here (feat-018).
 import { useEffect, useState } from "react";
-import { useTenNhomNhanSu } from "../auth/permissions";
+import { useTat, useTenNhomNhanSu } from "../auth/permissions";
 import logoUrl from "../assets/ha-phuong-logo-mark.png";
 import { BAI_GHEP_ENABLED, VOUCHER_PAGE_LABEL } from "../constants/features";
 import { Icon, type IconName } from "./Icons";
@@ -90,7 +90,12 @@ export const NAV: NavSection[] = [
       },
       { id: "tinh-gia", label: "Tính giá", icon: "calculator", module: "tinh_gia_thanh" },
       { id: "bao-gia", label: "Báo giá in ấn", icon: "fileText", module: "bao_gia" },
+      // Thương mại tách khỏi sản xuất (30/11/2026, chỉ In Hà Phương — docs/design-ha-phuong-30-11-2026.md
+      // phần 4): mỗi loại một màn, một ô quyền. Bản cài không bật phân hệ `thuong_mai` thì máy chủ
+      // không cấp hai ô này cho ai nên hai mục tự ẩn.
+      { id: "bao-gia-thuong-mai", label: "Báo giá thương mại", icon: "fileText", module: "bao_gia_thuong_mai" },
       { id: "don-hang-ban", label: "Đơn hàng bán", icon: "receipt", module: "don_hang_ban" },
+      { id: "don-hang-thuong-mai", label: "Đơn hàng thương mại", icon: "store", module: "don_ban_thuong_mai" },
       // Giao hàng là khúc SAU của đơn hàng bán nên nằm ngay dưới nó, không dựng nhóm mới.
       // Gác bằng MỘT ô `giao_hang` — không có cửa phụ nào khác (bài học ô ma `self_service`).
       { id: "giao-hang", label: "Giao hàng", icon: "route", module: "giao_hang" },
@@ -453,6 +458,8 @@ function docGap(): Set<string> {
 
 export function Sidebar({ activeId, onSelect, readable, itemChildren, dynamicItems, badges, hiddenIds, onClose }: SidebarProps) {
   const tenNhomNhanSu = useTenNhomNhanSu();
+  // Bật phân hệ thương mại thì đơn còn lại gọi là "Đơn hàng sản xuất" cho khỏi lẫn với đơn thương mại.
+  const tachThuongMai = !useTat()("thuong_mai");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [gap, setGap] = useState<Set<string>>(docGap);
@@ -482,6 +489,7 @@ export function Sidebar({ activeId, onSelect, readable, itemChildren, dynamicIte
           AUTHENTICATED_NAV_IDS.has(i.id) ||
           (i.modules ?? [i.module]).some((module) => readable.has(module)),
         )
+        .map((i) => (tachThuongMai && i.id === "don-hang-ban" ? { ...i, label: "Đơn hàng sản xuất" } : i))
         .map((i) => {
           const dyn = itemChildren?.[i.id];
           if (dyn && dyn.length) return { ...i, children: dyn };

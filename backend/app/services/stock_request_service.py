@@ -598,7 +598,7 @@ class StockRequestService:
         self._notify(req, "Kho đang chuẩn bị hàng")
         return req
 
-    def mark_in_progress(self, req: StockRequest) -> StockRequest:
+    def mark_in_progress(self, req: StockRequest, *, nguoi_bam: int | None = None) -> StockRequest:
         """LẬP PHIẾU (nháp) cho yêu cầu → rời 'Cần cấp' sang 'Đang cấp' (Đang chuẩn bị). Idempotent:
         chỉ đẩy khi còn approved/received; partial/done/preparing giữ nguyên. Gọi từ voucher.create."""
         # Vế XUẤT nguồn của điều chuyển: phiếu tự lập + ghi sổ ngay trong 1 nhịp → bỏ qua bước
@@ -608,7 +608,9 @@ class StockRequestService:
         if req.trang_thai in (REQ_APPROVED, REQ_RECEIVED):
             req.trang_thai = REQ_PREPARING
             req = self.requests.save(req)
-            self._notify(req, "Kho đã lập phiếu — đang chuẩn bị")
+            # Người vừa bấm lập phiếu không cần toast về chính việc mình làm (điều chuyển: người bấm Chuyển
+            # là người tạo yêu cầu nhập đích, toast này tới họ ngay sau cú bấm là thừa).
+            self._notify(req, "Kho đã lập phiếu — đang chuẩn bị", bo_qua=nguoi_bam)
         return req
 
     def cancel_by_kho(self, req: StockRequest, ly_do: str) -> StockRequest:
@@ -683,7 +685,8 @@ class StockRequestService:
 
     # --- Đẩy realtime -------------------------------------------------------
 
-    def _notify(self, req: StockRequest, message: str, *, targeted: bool = True) -> None:
+    def _notify(self, req: StockRequest, message: str, *, targeted: bool = True,
+                bo_qua: int | None = None) -> None:
         """Đẩy real-time (badge nhảy + toast ngay). Kèm `loai` để FE toast đúng chiều nhập/xuất.
 
         `targeted=False` (dùng lúc TẠO): CHỈ broadcast — mọi người có quyền kho nhận ĐÚNG 1 toast
@@ -702,7 +705,7 @@ class StockRequestService:
                 "message": message,
             }
             for uid in {req.nguoi_tao_id, req.nguoi_duyet_id}:
-                if uid:
+                if uid and uid != bo_qua:
                     hub.publish(uid, event)
         # Tín hiệu 'danh sách chờ đổi' + chiều → FE refetch số đếm; toast "việc mới" khi số TĂNG.
         # ĐẨY THEO PHẠM VI (không broadcast toàn hệ): chỉ tới người XỬ LÝ kho mà PHÒNG của yêu
@@ -767,27 +770,40 @@ class StockRequestService:
         for uid in uids:
             hub.publish(uid, {"type": "notification_new"})
 
-    def thong_bao_hang_chuyen_toi(self, req: StockRequest, *, so_mat_hang: int) -> None:
+    def thong_bao_hang_chuyen_toi(self, req: StockRequest, *, so_mat_hang: int, cho_nhan: bool = False) -> None:
         """Chuyển kho đã ghi sổ xong: báo NGAY người kho (chuông + SSE) rằng hàng đã vào kho đích —
-        tin báo, không phải việc chờ xử lý nên không bật chấm đỏ "việc mới". Gọi SAU commit."""
+        tin báo, không phải việc chờ xử lý nên không bật chấm đỏ "việc mới". Gọi SAU commit.
+
+        `cho_nhan` (hai bước, In Hà Phương): kho đi vừa xuất, hàng CHỜ kho nhận nhập — báo người quản lý
+        kho nhận (kho chưa khai ai thì báo người kho như cũ)."""
         from ..repositories.kho_hang_repo import KhoHangRepository
         db = self.requests.db
+        ql = KhoHangRepository(db).quan_ly_cua(req.kho_id) if cho_nhan else []
         uids = [
-            u for u in RoleRepository(db).kho_notify_user_ids(
+            u for u in (ql or RoleRepository(db).kho_notify_user_ids(
                 bo_phan_id=req.bo_phan_id, creator_id=req.nguoi_tao_id,
-            ) if u != req.nguoi_tao_id
+            )) if u != req.nguoi_tao_id
         ]
         if not uids:
             return
         kho = {i: k.ten for i, k in KhoHangRepository(db).theo_ids([req.kho_id, req.kho_nguon_id]).items()}
+        tieu_de = (f"Hàng chờ nhận ở {kho.get(req.kho_id, 'kho')}" if cho_nhan
+                   else f"Hàng chuyển tới {kho.get(req.kho_id, 'kho')}")
+        noi_dung = f"{req.ma} từ {kho.get(req.kho_nguon_id, 'kho khác')}, {so_mat_hang} mặt hàng"
         NotificationRepository(db).add_many(
-            uids, loai="kho_moi",
-            tieu_de=f"Hàng chuyển tới {kho.get(req.kho_id, 'kho')}",
-            noi_dung=f"{req.ma} từ {kho.get(req.kho_nguon_id, 'kho khác')}, {so_mat_hang} mặt hàng",
+            uids, loai="kho_moi", tieu_de=tieu_de, noi_dung=noi_dung,
             link_loai="kho_inbox", link_id=req.id,
         )
+        # Chuông chưa có chỗ hiện trên giao diện ⇒ đẩy kèm tin kho đích danh để người nhận có toast ngay
+        # và số trên màn Kho tự nạp lại (AppShell toast `stock_request` nguyên câu chữ).
+        su_kien = {"type": "stock_request", "request_id": req.id, "ma": req.ma, "loai": req.loai,
+                   "trang_thai": req.trang_thai,
+                   "message": (f"{req.ma} có {so_mat_hang} mặt hàng từ {kho.get(req.kho_nguon_id, 'kho khác')} "
+                               + (f"đang chờ nhận ở {kho.get(req.kho_id, 'kho')}" if cho_nhan
+                                  else f"đã chuyển tới {kho.get(req.kho_id, 'kho')}"))}
         for uid in uids:
             hub.publish(uid, {"type": "notification_new"})
+            hub.publish(uid, su_kien)
 
     def _to_tu_lap(self, req: StockRequest) -> int | None:
         """Tổ của bước nếu yêu cầu là lần đề nghị TỰ LẬP lúc phát hành lệnh, không thì None."""

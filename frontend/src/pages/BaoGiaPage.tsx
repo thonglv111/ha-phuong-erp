@@ -13,6 +13,7 @@ import {
   api,
   anhNho, assetUrl,
   type EnumOption,
+  type LoaiBaoGia,
   type QuotationActivity,
   type QuotationDetail,
   type QuotationEnumsOut,
@@ -93,6 +94,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import "./bao-gia.css";
+import { ChiTietBaoGiaThuongMai, FormBaoGiaThuongMai } from "./thuong-mai/BaoGiaThuongMai";
 import { taoLuot } from "../lib/luotMoiNhat";
 
 // Điều khoản MẶC ĐỊNH điền sẵn khi tạo báo giá (khớp DEFAULT_TERMS backend). Mỗi dòng = 1 điều
@@ -148,14 +150,23 @@ export function BaoGiaPage({
   openQuoteId = null,
   navigate,
   eventTick = 0,
+  loai,
 }: {
   openQuoteId?: number | null;
   navigate?: (id: string, params?: any) => void;
+  /** Màn Báo giá thương mại (In Hà Phương, docs/design-ha-phuong-30-11-2026.md phần 3) dùng lại danh
+   *  sách này với `loai="thuong_mai"`; vắng = báo giá in ấn. Bản cài tắt phân hệ thương mại thì bỏ qua. */
+  loai?: LoaiBaoGia;
   /** Tăng 1 mỗi lần kênh SSE báo luồng duyệt đổi (AppShell giữ kênh DUY NHẤT, đẩy tick xuống đây).
    *  Vào deps của `load()` → danh sách + số đếm tab tự tươi, không phải F5. */
   eventTick?: number;
 } = {}) {
   const { token } = useAuth();
+  const tatPhanHe = useTat();
+  const loaiMan: LoaiBaoGia | undefined = tatPhanHe("thuong_mai") ? undefined : (loai ?? "in_an");
+  const laTM = loaiMan === "thuong_mai";
+  const khoaMan = laTM ? "bao-gia-thuong-mai" : "bao-gia";
+  const [taoMoi, setTaoMoi] = useState(false);
 
   const [rows, setRows] = useState<QuotationRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -167,12 +178,12 @@ export function BaoGiaPage({
   const [statusFilter, setStatusFilter] = useState("");
   const [enums, setEnums] = useState<QuotationEnumsOut | null>(null);
   // Dải kỳ + bộ lọc nâng cao — ghi lên URL, nhớ theo màn khi mở chi tiết rồi quay lại.
-  const [locMan, setLocManGoc] = useLocMan("bao-gia", LOC_MAN_TRONG, docLocMan, ghiLocMan);
+  const [locMan, setLocManGoc] = useLocMan(khoaMan, LOC_MAN_TRONG, docLocMan, ghiLocMan);
   const setLocMan = (t: LocMan) => {
     setLocManGoc(t);
     setPage(1);
   };
-  const dkRieng = useDieuKienBaoGia();
+  const dkRieng = useDieuKienBaoGia(loaiMan);
   const khoaLoc = JSON.stringify({ ...thamSoKy(locMan.ky), ...thamSoLocBG(locMan.loc) });
   // Mặc định xếp mới nhất theo đúng mốc của cột ngày (mở từ link "theo hạn hiệu lực" thì xếp theo hạn).
   const [sort, setSort] = useState(() => `-${COT_SAP_THEO_MOC[locMan.ky.moc]}`);
@@ -187,8 +198,9 @@ export function BaoGiaPage({
 
   const [stats, setStats] = useState<QuotationStats | null>(null);
   const [tongGiaBan, setTongGiaBan] = useState(0);
-  const luoi = useCauHinhLuoi("bao-gia");
-  const xemDon = useCan()("don_hang_ban", "read");
+  const luoi = useCauHinhLuoi(khoaMan);
+  const xemDon = useCan()(laTM ? "don_ban_thuong_mai" : "don_hang_ban", "read");
+  const taoDuoc = useCan()("bao_gia_thuong_mai", "create");
 
   // Đi từ màn khác tới (phiếu tính giá, CRM, nhật ký): mở thẳng chi tiết.
   useEffect(() => {
@@ -208,7 +220,7 @@ export function BaoGiaPage({
         sort,
         page,
         size,
-        loc: JSON.parse(khoaLoc),
+        loc: { ...JSON.parse(khoaLoc), loai: loaiMan },
       })
       .then((res) => {
         setRows(res.items);
@@ -223,12 +235,12 @@ export function BaoGiaPage({
 
     // Số đếm cho thanh tab — theo ĐÚNG ô tìm, kỳ, bộ lọc đang áp: bấm tab nào bảng ra đúng số đó.
     api.quotations
-      .stats(token, nguoi, { q: q.trim() || undefined, ...JSON.parse(khoaLoc) })
+      .stats(token, nguoi, { q: q.trim() || undefined, ...JSON.parse(khoaLoc), loai: loaiMan })
       .then(setStats)
       .catch(() => setStats(null));
     // eventTick: SSE báo có trình duyệt / có quyết định → chạy lại cả list lẫn stats.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, q, statusFilter, sort, page, size, eventTick, nguoi, openId, khoaLoc]);
+  }, [token, q, statusFilter, sort, page, size, eventTick, nguoi, openId, khoaLoc, loaiMan]);
 
   useEffect(() => {
     load();
@@ -255,10 +267,10 @@ export function BaoGiaPage({
     { key: "draft", label: "Soạn", count: stats?.draft },
     // "Chờ duyệt" = báo giá đặc thù đã Trình duyệt (list đã lọc theo phạm vi → người duyệt
     // thấy đúng "chờ TÔI duyệt"). Tone alert để nổi bật việc cần quyết định.
-    { key: "pending_approval", label: "Chờ duyệt", count: stats?.pending_approval, tone: "alert" },
+    ...(laTM ? [] : [{ key: "pending_approval", label: "Chờ duyệt", count: stats?.pending_approval, tone: "alert" as const }]),
     // "Đã duyệt" cũng tô đỏ: GĐ duyệt xong thì bóng sang chân sale — còn nằm đây là còn
     // việc (phải gửi khách), không phải trạng thái nghỉ.
-    { key: "approved", label: "Đã duyệt", count: stats?.approved, tone: "alert" },
+    ...(laTM ? [] : [{ key: "approved", label: "Đã duyệt", count: stats?.approved, tone: "alert" as const }]),
     { key: "sent", label: "Đã gửi khách", count: stats?.sent },
     { key: "accepted", label: "Khách đồng ý", count: stats?.accepted },
     { key: "converted_to_order", label: "Đã lên đơn", count: stats?.converted_to_order },
@@ -289,6 +301,20 @@ export function BaoGiaPage({
     );
   }
 
+  // Báo giá thương mại: trang Soạn và trang Chi tiết riêng (không phiếu tính giá, không bước duyệt).
+  if (laTM && taoMoi) {
+    return (
+      <FormBaoGiaThuongMai onClose={() => setTaoMoi(false)}
+        onSaved={(d) => { setTaoMoi(false); setOpenId(d.id); }} />
+    );
+  }
+  if (laTM && openId != null) {
+    return (
+      <ChiTietBaoGiaThuongMai quotationId={openId} statuses={statuses} navigate={navigate}
+        onClose={() => setOpenId(null)} onChanged={() => load()} eventTick={eventTick} />
+    );
+  }
+
   // Detail = trang 2 cột in-page (thay danh sách), giống prototype inan5 (viewList ⇄ viewEditor).
   if (openId != null) {
     return (
@@ -315,13 +341,21 @@ export function BaoGiaPage({
   return (
     <main className="rdx-quote lds">
       <header className="lds-dau">
-        <h1 className="lds-dau__ten">Báo giá thương mại</h1>
-        {/* Báo giá LUÔN khởi từ 1 Phiếu tính giá (1 PTG → 1 BG): nút này sang màn Tính giá, ở đó
-            bấm "Báo giá →" để tạo/mở báo giá. */}
+        <h1 className="lds-dau__ten">{loaiMan === "in_an" ? "Báo giá in ấn" : "Báo giá thương mại"}</h1>
+        {/* Báo giá in ấn LUÔN khởi từ 1 Phiếu tính giá (1 PTG → 1 BG): nút này sang màn Tính giá, ở đó
+            bấm "Báo giá →" để tạo/mở báo giá. Báo giá thương mại soạn thẳng ở trang Soạn báo giá. */}
         <div className="lds-dau__nut">
-          <Button variant="accent" onClick={() => navigate?.("tinh-gia")}>
-            <Plus size={15} /> Báo giá mới
-          </Button>
+          {laTM ? (
+            taoDuoc && (
+              <Button variant="accent" onClick={() => setTaoMoi(true)}>
+                <Plus size={15} /> Báo giá mới
+              </Button>
+            )
+          ) : (
+            <Button variant="accent" onClick={() => navigate?.("tinh-gia")}>
+              <Plus size={15} /> Báo giá mới
+            </Button>
+          )}
         </div>
       </header>
 
@@ -352,7 +386,7 @@ export function BaoGiaPage({
             onLoc={(loc) => setLocMan({ ...locMan, loc })}
           />
           <LocNguoiPhuTrach
-            nap={api.quotations.nguoiPhuTrach}
+            nap={(t) => api.quotations.nguoiPhuTrach(t, loaiMan)}
             value={nguoi}
             onChange={(v) => {
               setNguoi(v);
@@ -427,7 +461,9 @@ export function BaoGiaPage({
                         r={r}
                         statuses={statuses}
                         mocNgay={mocNgay}
-                        onMoDon={xemDon && navigate ? (id) => navigate("don-hang-ban", { openOrderId: id }) : undefined}
+                        onMoDon={xemDon && navigate
+                          ? (id) => navigate(laTM ? "don-hang-thuong-mai" : "don-hang-ban", { openOrderId: id })
+                          : undefined}
                       />
                     ))}
                   </tr>
@@ -498,6 +534,12 @@ const MAU_TRANG_THAI: Record<string, MauTT | undefined> = {
   expired: "cam",
   cancelled: "xam",
 };
+
+/** Chip trạng thái báo giá dùng ngoài vỏ `.rdx-quote` (chi tiết báo giá thương mại): cùng sắc với
+ *  chip ở dòng danh sách. `StatusPill` chỉ có kiểu bên trong `.rdx-quote`. */
+export function ChipTrangThaiBaoGia({ status, statuses }: { status: string; statuses: EnumOption[] }) {
+  return <ChipTT mau={MAU_TRANG_THAI[status] ?? "slate"}>{labelOf(statuses, status)}</ChipTT>;
+}
 
 const NHAN_DON: Record<string, string> = {
   draft: "Nháp",
@@ -640,7 +682,7 @@ const BADGE_TRANG_THAI: Record<string, string> = {
 function statusBadgeVariant(status: string): string {
   return BADGE_TRANG_THAI[status] ?? "tt-slate";
 }
-function StatusPill({ status, statuses }: { status: string; statuses: EnumOption[] }) {
+export function StatusPill({ status, statuses }: { status: string; statuses: EnumOption[] }) {
   return (
     <span className={`badge ${statusBadgeVariant(status)}`}>
       <span className="d" />
@@ -2180,7 +2222,7 @@ export function QuotationDetailView({
 }
 
 // ---- Bản in báo giá (một ngôn ngữ — tiếng Việt) ----------------------------
-function QuotationPrintModal({
+export function QuotationPrintModal({
   d,
   canDownload,
   onClose,

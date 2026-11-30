@@ -19533,9 +19533,11 @@ def _migrate_cham_don_chuyen_sx_chi_nguoi_giao(db: Session) -> None:
 MIGRATIONS.append(("0457_cham_don_chuyen_sx_chi_nguoi_giao", _migrate_cham_don_chuyen_sx_chi_nguoi_giao))
 
 
-def _chep_quyen_module(db: Session, insp, *, cu: str, moi: str, nhan: str) -> None:
+def _chep_quyen_module(db: Session, insp, *, cu: str, moi: str, nhan: str,
+                       giu_pham_vi: bool = False) -> None:
     """Khai module quyền MỚI `moi` và chép nguyên bit của `cu` cho mọi vai đang có `cu` (cùng khuôn
-    mg 0296). Module mới nằm trong `SCOPELESS_MODULES` ⇒ scope ghi thẳng 'all'. Idempotent."""
+    mg 0296). Module mới nằm trong `SCOPELESS_MODULES` ⇒ scope ghi thẳng 'all'; `giu_pham_vi=True`
+    cho module có phạm vi thật ⇒ chép y scope của `cu`. Idempotent."""
     bang = set(insp.get_table_names())
     if "modules" in bang:
         db.execute(
@@ -19547,7 +19549,7 @@ def _chep_quyen_module(db: Session, insp, *, cu: str, moi: str, nhan: str) -> No
     if "role_permissions" in bang:
         cols = sorted(_existing_columns(insp, "role_permissions"))
         chep = [c for c in cols if c not in ("id", "module_key")]
-        chon = ["'all'" if c == "scope" else f"rp.{c}" for c in chep]
+        chon = ["'all'" if c == "scope" and not giu_pham_vi else f"rp.{c}" for c in chep]
         db.execute(
             text(
                 f"INSERT INTO role_permissions (module_key, {', '.join(chep)}) "
@@ -20370,6 +20372,106 @@ def _migrate_order_lines_ck_tien(db: Session) -> None:
 
 
 MIGRATIONS.append(("0487_order_lines_ck_tien", _migrate_order_lines_ck_tien))
+
+
+def _migrate_cap_quyen_thuong_mai(db: Session) -> None:
+    """0488 (30/11/2026) — tách quyền thương mại khỏi sản xuất (docs/design-ha-phuong-30-11-2026.md
+    phần 4, chỉ In Hà Phương). Hai module mới `bao_gia_thuong_mai`, `don_ban_thuong_mai`; vai nào
+    đang có `bao_gia` / `don_hang_ban` được chép y bit + phạm vi sang ô mới, để không ai mất việc
+    đang làm. Chủ bản cài tự gỡ bớt ở ma trận. Bản cài không bật phân hệ `thuong_mai` thì hai ô coi
+    như không ai có (`app.phan_he`). Idempotent."""
+    insp = inspect(db.get_bind())
+    _chep_quyen_module(db, insp, cu="bao_gia", moi="bao_gia_thuong_mai", nhan="Báo giá thương mại",
+                       giu_pham_vi=True)
+    _chep_quyen_module(db, insp, cu="don_hang_ban", moi="don_ban_thuong_mai",
+                       nhan="Đơn hàng thương mại", giu_pham_vi=True)
+    db.commit()
+
+
+MIGRATIONS.append(("0488_cap_quyen_thuong_mai", _migrate_cap_quyen_thuong_mai))
+
+
+def _migrate_bao_gia_thuong_mai(db: Session) -> None:
+    """0489 (30/11/2026) — báo giá thương mại (docs/design-ha-phuong-30-11-2026.md phần 3, chỉ In Hà
+    Phương). `quotes.loai` VARCHAR(16) NOT NULL DEFAULT 'in_an' (báo giá cũ đều là in ấn, không cần
+    backfill); `quote_items.hang_thuong_mai_id` INTEGER NULL — mặt hàng thương mại của dòng. Idempotent."""
+    insp = inspect(db.get_bind())
+    bang = set(insp.get_table_names())
+    if "quotes" in bang and "loai" not in _existing_columns(insp, "quotes"):
+        db.execute(text("ALTER TABLE quotes ADD COLUMN loai VARCHAR(16) NOT NULL DEFAULT 'in_an'"))
+    if "quote_items" in bang and "hang_thuong_mai_id" not in _existing_columns(insp, "quote_items"):
+        db.execute(text("ALTER TABLE quote_items ADD COLUMN hang_thuong_mai_id INTEGER"))
+    db.commit()
+
+
+MIGRATIONS.append(("0489_bao_gia_thuong_mai", _migrate_bao_gia_thuong_mai))
+
+
+def _migrate_lien_he_ma_va_contact_id(db: Session) -> None:
+    """0490 (30/11/2026) — người liên hệ có mã và được trỏ từ chứng từ (docs/design-ha-phuong-30-11-2026.md
+    phần 2). `customer_contacts.code` VARCHAR(30) unique (cấp `<mã khách>-LHnn` theo thứ tự id trong từng
+    khách) + `active` BOOLEAN NOT NULL DEFAULT true; `contact_id` INTEGER NULL có index ở `phieu_tinh_gia`,
+    `quotes`, `orders`. Gán `contact_id` một lần theo tên chụp khi khớp ĐÚNG một người cùng khách (khớp
+    nhiều hoặc không khớp thì để trống = "Chưa ghi người liên hệ"); đơn lấy theo báo giá của nó.
+    Idempotent: chỉ cấp mã cho người chưa có, chỉ gán cho chứng từ chưa có `contact_id`."""
+    insp = inspect(db.get_bind())
+    bang = set(insp.get_table_names())
+    if "customer_contacts" not in bang:
+        return
+    cot = _existing_columns(insp, "customer_contacts")
+    if "code" not in cot:
+        db.execute(text("ALTER TABLE customer_contacts ADD COLUMN code VARCHAR(30)"))
+    if "active" not in cot:
+        db.execute(text("ALTER TABLE customer_contacts ADD COLUMN active BOOLEAN NOT NULL DEFAULT true"))
+    db.execute(text(
+        "CREATE UNIQUE INDEX IF NOT EXISTS ix_customer_contacts_code ON customer_contacts (code)"))
+    for t in ("phieu_tinh_gia", "quotes", "orders"):
+        if t in bang and "contact_id" not in _existing_columns(insp, t):
+            db.execute(text(f"ALTER TABLE {t} ADD COLUMN contact_id INTEGER"))
+        if t in bang:
+            db.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{t}_contact_id ON {t} (contact_id)"))
+
+    # Cấp mã: số tiếp theo của từng khách = số lớn nhất đã cấp + 1.
+    rows = db.execute(text(
+        "SELECT cc.id, cc.customer_id, cc.code, c.code FROM customer_contacts cc "
+        "JOIN customers c ON c.id = cc.customer_id ORDER BY cc.customer_id, cc.id")).all()
+    lon_nhat: dict[int, int] = {}
+    for _id, kh, ma, _ in rows:
+        if ma and "-LH" in ma:
+            try:
+                lon_nhat[kh] = max(lon_nhat.get(kh, 0), int(ma.rsplit("-LH", 1)[1]))
+            except ValueError:
+                pass
+    for _id, kh, ma, ma_kh in rows:
+        if ma:
+            continue
+        n = lon_nhat.get(kh, 0) + 1
+        lon_nhat[kh] = n
+        db.execute(text("UPDATE customer_contacts SET code = :m WHERE id = :i"),
+                   {"m": f"{ma_kh}-LH{n:02d}", "i": _id})
+
+    # Gán contact_id theo tên chụp: chỉ khi khớp đúng một người cùng khách.
+    theo_ten: dict[tuple[int, str], list[int]] = {}
+    for _id, kh, ten in db.execute(text("SELECT id, customer_id, name FROM customer_contacts")).all():
+        theo_ten.setdefault((kh, (ten or "").strip().lower()), []).append(_id)
+    for t in ("phieu_tinh_gia", "quotes"):
+        if t not in bang:
+            continue
+        for _id, kh, ten in db.execute(text(
+            f"SELECT id, customer_id, contact_name_snapshot FROM {t} "
+            "WHERE contact_id IS NULL AND customer_id IS NOT NULL AND contact_name_snapshot IS NOT NULL"
+        )).all():
+            ung = theo_ten.get((kh, ten.strip().lower()), [])
+            if len(ung) == 1:
+                db.execute(text(f"UPDATE {t} SET contact_id = :c WHERE id = :i"), {"c": ung[0], "i": _id})
+    if "orders" in bang and "quotes" in bang:
+        db.execute(text(
+            "UPDATE orders SET contact_id = (SELECT q.contact_id FROM quotes q WHERE q.id = orders.quotation_id) "
+            "WHERE contact_id IS NULL AND quotation_id IS NOT NULL"))
+    db.commit()
+
+
+MIGRATIONS.append(("0490_lien_he_ma_va_contact_id", _migrate_lien_he_ma_va_contact_id))
 
 
 def _migrate_misa_dong_bo(db: Session) -> None:

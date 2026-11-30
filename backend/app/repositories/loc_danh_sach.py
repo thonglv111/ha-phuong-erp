@@ -15,6 +15,13 @@ def hom_nay_vn() -> date:
     return datetime.now(timezone.utc).astimezone(VN_TZ).date()
 
 
+def ngay_vn(luc: datetime) -> date:
+    """Ngày giờ VN của một mốc giờ đã lưu. Mốc không múi giờ coi là UTC (SQLite trả về như vậy)."""
+    if luc.tzinfo is None:
+        luc = luc.replace(tzinfo=timezone.utc)
+    return luc.astimezone(VN_TZ).date()
+
+
 def _dau_ngay(d: date) -> datetime:
     """00:00 giờ VN của ngày `d`, quy về UTC: SQLite (bộ test) cất mốc giờ dạng chuỗi không múi,
     ghép mốc +07:00 vào là so lệch 7 tiếng; Postgres thì UTC hay +07:00 đều như nhau."""

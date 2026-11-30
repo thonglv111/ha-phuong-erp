@@ -3,10 +3,10 @@
  *  chuyển" (nay là Đang chờ = Đủ cọc). */
 import { useEffect, useState } from "react";
 import {
-  Banknote, CalendarClock, Factory, FileText, Hourglass, Receipt, Store, Truck, UserRound, Users, Warehouse, Zap,
+  Banknote, CalendarClock, Factory, FileText, Hourglass, Receipt, Truck, UserRound, Users, Warehouse, Zap,
 } from "lucide-react";
 
-import { api, type DangCho, type ThamSoLoc } from "../../api/client";
+import { api, type DangCho, type LoaiDon, type ThamSoLoc } from "../../api/client";
 import { giaoHangHpApi } from "../../api/giaoHangHp";
 import { useAuth } from "../../auth/useAuth";
 import { useTat } from "../../auth/permissions";
@@ -155,13 +155,13 @@ export function locDHLenUrl(loc: LocDonHang): GiaTriUrl {
 }
 
 /** Giá trị ô "Đang chờ" kèm số đơn của từng giá trị (đếm ở máy chủ, trong tầm nhìn). */
-function useDangCho(): GiaTriDK[] {
+function useDangCho(loai?: LoaiDon): GiaTriDK[] {
   const { token } = useAuth();
   const [dem, setDem] = useState<Partial<Record<DangCho, number>>>({});
   useEffect(() => {
     if (!token) return;
-    api.orders.dangChoDem(token).then(setDem).catch(() => setDem({}));
-  }, [token]);
+    api.orders.dangChoDem(token, loai).then(setDem).catch(() => setDem({}));
+  }, [token, loai]);
   return DANG_CHO.map((d) => ({ ...d, so: dem[d.value] }));
 }
 
@@ -181,19 +181,16 @@ function useNguoiGiao(bat: boolean): GiaTriDK[] {
   return ds;
 }
 
-export function useDieuKienDonHang(): DieuKien<LocDonHang>[] {
-  const khach = useLuaChonLoc(api.orders.khachLoc);
-  const nhaGiaCong = useLuaChonLoc(api.orders.nhaGiaCongLoc);
-  const dangCho = useDangCho();
-  const coThuongMai = !useTat()("thuong_mai");
+/** `loai`: màn Đơn hàng sản xuất hoặc Đơn hàng thương mại khi bản cài tách hai loại (In Hà Phương,
+ *  30/11/2026) — số đếm và lựa chọn của mọi ô chỉ tính đơn loại đó. Mỗi loại đã là một màn riêng nên ô
+ *  "Loại đơn" không còn bày ra; vắng `loai` (bản cài không tách) thì như cũ, cũng không có ô đó. */
+export function useDieuKienDonHang(loai?: LoaiDon): DieuKien<LocDonHang>[] {
+  const khach = useLuaChonLoc((t) => api.orders.khachLoc(t, loai));
+  const nhaGiaCong = useLuaChonLoc((t) => api.orders.nhaGiaCongLoc(t, loai));
+  const dangCho = useDangCho(loai);
   const coGiaoHp = !useTat()("giao_hang_hp");
   const nguoiGiao = useNguoiGiao(coGiaoHp);
   return [
-    ...(coThuongMai ? [{
-      khoa: "ban", nhan: "Loại đơn", icon: Store, kieu: "mot", giaTri: BAN,
-      doc: (l) => l.ban,
-      ghi: (l, v) => ({ ...l, ban: v as LocDonHang["ban"] }),
-    } satisfies DieuKien<LocDonHang>] : []),
     {
       khoa: "khach", nhan: "Khách hàng", icon: Users, kieu: "mot", tim: true, giaTri: khach,
       doc: (l) => idThanhChu(l.khach),

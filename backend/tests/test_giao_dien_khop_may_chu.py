@@ -98,6 +98,12 @@ def _may_chu_gac() -> set[tuple[str, str]]:
             for m, a in re.findall(r'\(\s*([\w".]+)\s*,\s*"(\w+)"\s*\)', blob):
                 if (k := giai(m)):
                     dung.add((k, a))
+        # Cổng theo loại chứng từ (deps.py): báo giá / đơn thương mại đi ô `*_thuong_mai`, còn lại đi ô
+        # in ấn — gác THẬT cả hai ô cùng việc.
+        for a in re.findall(r'require_quyen_bao_gia\(\s*"(\w+)"', s):
+            dung.update({("bao_gia", a), ("bao_gia_thuong_mai", a)})
+        for a in re.findall(r'require_quyen_don\(\s*"(\w+)"', s):
+            dung.update({("don_hang_ban", a), ("don_ban_thuong_mai", a)})
         for blob in re.findall(r'require_any_permission\(([\s\S]{0,400}?)\)\s*\)', s):
             for m, a in re.findall(r'\(\s*([\w".]+)\s*,\s*"(\w+)"\s*\)', blob):
                 if (k := giai(m)):

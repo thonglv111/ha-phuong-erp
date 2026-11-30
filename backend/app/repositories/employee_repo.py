@@ -25,7 +25,7 @@ from ..models.employee import (
 from ..models.attendance import WorkShift
 from ..models.profile_request import ProfileUpdateRequest
 from ..models.role import SCOPE_ALL, SCOPE_DEPARTMENT, SCOPE_OWN
-from .loc_danh_sach import dk_khoang_ngay
+from .loc_danh_sach import _dau_ngay, dk_khoang_ngay
 from .org_scope import dept_subtree_ids
 
 # Columns a caller may sort by (whitelist — never interpolate a raw sort key).
@@ -596,9 +596,10 @@ class EmployeeRepository:
 
     @staticmethod
     def _day_start(d: date) -> datetime:
-        """00:00 UTC của một ngày — `created_at` lưu timezone-aware nên so với `date` trần sẽ
-        lỗi trên Postgres."""
-        return datetime(d.year, d.month, d.day, tzinfo=timezone.utc)
+        """00:00 giờ VN của một ngày, quy về UTC — `created_at` lưu timezone-aware nên so với `date`
+        trần sẽ lỗi trên Postgres. Tháng trên màn là tháng giờ VN: lấy 00:00 UTC thì việc sửa lúc
+        0h–7h sáng ngày 1 bị xếp sang tháng trước."""
+        return _dau_ngay(d)
 
     def log_shift_change(
         self, *, employee_id: int, kind: str, origin: str, action: str, apply_date: date,

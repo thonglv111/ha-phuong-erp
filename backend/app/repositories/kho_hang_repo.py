@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from sqlalchemy import func, select
 
-from ..models.kho_hang import KhoHang, KhoViTri
+from ..models.kho_hang import KhoHang, KhoHangQuanLy, KhoViTri
 from ..models.stock_lot import StockLot
 from ..models.stock_request import REQUEST_FULFILLABLE, StockRequest
 from ..models.stock_voucher import VOUCHER_DRAFT, StockVoucher
@@ -15,6 +15,36 @@ class KhoHangRepository(CatalogRepo):
     fields = ("ten", "vi_tri", "ghi_chu", "active", "la_kho_thuong_mai")
     ma_prefix = "KHO-"
     commit_on_write = False   # `KhoHangService` chốt sau khi đã ghi nhật ký — xem `catalog_base`
+
+    # --- Người quản lý kho (In Hà Phương, cờ `dieu_chuyen_hai_buoc`) ---------------------------
+
+    def quan_ly_theo_kho(self, kho_ids) -> dict[int, list[int]]:
+        """`{kho_id: [user_id]}` — kho không có ai thì không có khoá."""
+        ids = list({int(k) for k in kho_ids if k is not None})
+        if not ids:
+            return {}
+        ra: dict[int, list[int]] = {}
+        for kid, uid in self.db.execute(
+            select(KhoHangQuanLy.kho_id, KhoHangQuanLy.user_id)
+            .where(KhoHangQuanLy.kho_id.in_(ids)).order_by(KhoHangQuanLy.id)
+        ).all():
+            ra.setdefault(kid, []).append(uid)
+        return ra
+
+    def quan_ly_cua(self, kho_id: int) -> list[int]:
+        return self.quan_ly_theo_kho([kho_id]).get(kho_id, [])
+
+    def dat_quan_ly(self, kho_id: int, user_ids) -> None:
+        """Thay trọn danh sách người quản lý của kho. Không commit."""
+        muon = list(dict.fromkeys(int(u) for u in user_ids))
+        for r in self.db.scalars(select(KhoHangQuanLy).where(KhoHangQuanLy.kho_id == kho_id)).all():
+            if r.user_id in muon:
+                muon.remove(r.user_id)
+            else:
+                self.db.delete(r)
+        for uid in muon:
+            self.db.add(KhoHangQuanLy(kho_id=kho_id, user_id=uid))
+        self.db.flush()
 
     def dang_dung(self) -> list[tuple[int, str]]:
         """[(id, tên)] các kho đang dùng, theo tên — giá trị của điều kiện lọc "Kho"."""

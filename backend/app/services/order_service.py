@@ -312,6 +312,14 @@ class OrderService:
                 )
         return (len(blockers) == 0), blockers
 
+    def _ten_lien_he(self, contact_id: int | None) -> str | None:
+        if contact_id is None:
+            return None
+        from ..models.customer import CustomerContact
+
+        c = self.db.get(CustomerContact, contact_id)
+        return c.name if c else None
+
     def _row(self, order: Order, customer_name: str | None, sale_name: str | None,
              quotation_code: str | None = None, *, agg: dict | None = None,
              received: int | None = None,
@@ -409,6 +417,8 @@ class OrderService:
                         tien_khach=tien_khach).model_dump(),
             quotation_version=order.quotation_version,
             quotation_effective_from=order.quotation_effective_from,
+            contact_id=order.contact_id,
+            contact_name=self._ten_lien_he(order.contact_id),
             parent_order_id=order.parent_order_id,
             delivery_address=order.delivery_address,
             delivery_contact_name=order.delivery_contact_name,
@@ -416,7 +426,7 @@ class OrderService:
             delivery_note=order.delivery_note,
             production_note=order.production_note,
             vat_pct_estimate=order.vat_pct_estimate,
-            lines=[_che_gia_von_tm(order, OrderLineOut.model_validate(ln)) for ln in order.lines],
+            lines=self._dong_don(order),
             order_cost=m["order_cost"],
             margin_pct=m["margin_pct"],
             cancel_reason=order.cancel_reason,
@@ -430,6 +440,16 @@ class OrderService:
             tm_da_thu=self._tm_da_thu(order),
             tm_du_kien=self._tm_du_kien(order),
         )
+
+    def _dong_don(self, order: Order) -> list[OrderLineOut]:
+        """Dòng đơn cho ngăn chi tiết, kèm mã thành phẩm (TP-xxxxx) của dòng đã sinh thành phẩm."""
+        ma = self.repo.ma_thanh_pham(ln.thanh_pham_id for ln in order.lines)
+        out = []
+        for ln in order.lines:
+            d = _che_gia_von_tm(order, OrderLineOut.model_validate(ln))
+            d.ma_thanh_pham = ma.get(ln.thanh_pham_id) if ln.thanh_pham_id else None
+            out.append(d)
+        return out
 
     def _tm_du_kien(self, order: Order) -> dict | None:
         """Đơn thương mại còn nháp: Xuất hàng + Thanh toán dự kiến (14/11/2026)."""
@@ -704,6 +724,7 @@ class OrderService:
             lines=lines,
             source_type=SOURCE_BAO_GIA,
             customer_id=quote.customer_id,
+            contact_id=quote.contact_id,
             quotation_id=quote.id,
             quotation_version=version.version_number,
             quotation_effective_from=(version.created_at.date() if version.created_at else None),
