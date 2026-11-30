@@ -126,6 +126,67 @@ def tim_kiem(db: Session, customer_id: int, q: str = "", size: int = 20) -> list
     } for r in rows[:size]]
 
 
+def _khach_duoc_xem(owner_ids: set[int] | None):
+    """Điều kiện SQL "khách nằm trong phạm vi Tính giá": None = mọi khách. Khách chưa gán sale coi như
+    của người đang lập (cùng luật `chu_cua`), nên luôn được xem."""
+    from ..models.customer import Customer
+
+    if owner_ids is None:
+        return None
+    return (Customer.sale_user_id.in_(owner_ids)) | (Customer.sale_user_id.is_(None))
+
+
+def tim_kiem_khach_khac(db: Session, customer_id: int, q: str, owner_ids: set[int] | None,
+                        size: int = 20) -> list[dict]:
+    """Hàng CỦA KHÁCH KHÁC để chép cấu hình (In Hà Phương, cờ `chep_hang_khach_khac`, 30/11/2026).
+
+    Chỉ mã đã có cấu hình chốt (chọn mã rỗng không nạp được gì), chỉ khách trong phạm vi Tính giá của
+    người lập, chỉ khi đã gõ chữ. Mã chốt gần nhất trước. Kèm tên khách đang giữ mã."""
+    from ..models.customer import Customer
+    from ..models.vat_lieu_kho import VatTuInAn
+
+    khoa = chuan_hoa_ten(q)
+    if not khoa:
+        return []
+    stmt = (select(VatTuInAn, Customer.name)
+            .join(Customer, Customer.id == VatTuInAn.customer_id)
+            .where(VatTuInAn.la_thanh_pham.is_(True), VatTuInAn.active.is_(True),
+                   VatTuInAn.customer_id != customer_id))
+    dk = _khach_duoc_xem(owner_ids)
+    if dk is not None:
+        stmt = stmt.where(dk)
+    rows = [(r, ten_khach) for r, ten_khach in db.execute(stmt).all()
+            if r.cau_hinh_tai_ban and (khoa in chuan_hoa_ten(r.ten) or khoa in chuan_hoa_ten(r.ma))]
+    rows.sort(key=lambda x: (x[0].tai_ban_luc is None,
+                             -(x[0].tai_ban_luc.timestamp() if x[0].tai_ban_luc else 0), x[0].ma))
+    return [{
+        "id": r.id, "ma": r.ma, "ten": r.ten, "don_vi": None,
+        "so_thanh_phan": len(r.cau_hinh_tai_ban or []), "tai_ban_luc": r.tai_ban_luc,
+        "khach_ten": ten_khach, "cua_khach_khac": True,
+    } for r, ten_khach in rows[:size]]
+
+
+def lay_chi_tiet_khach_khac(db: Session, customer_id: int, tp_id: int,
+                            owner_ids: set[int] | None) -> dict | None:
+    """Cấu hình mã của KHÁCH KHÁC để chép (không gắn mã). None khi không phải thành phẩm, là hàng của
+    chính khách đầu phiếu (đi đường tái bản), hoặc khách giữ mã nằm ngoài phạm vi người lập."""
+    from ..models.customer import Customer
+    from ..models.vat_lieu_kho import VatTuInAn
+
+    r = db.get(VatTuInAn, tp_id)
+    if r is None or not r.la_thanh_pham or r.customer_id is None or r.customer_id == customer_id:
+        return None
+    kh = db.get(Customer, r.customer_id)
+    if kh is None:
+        return None
+    if owner_ids is not None and kh.sale_user_id is not None and kh.sale_user_id not in owner_ids:
+        return None
+    out = lay_chi_tiet(db, r.customer_id, tp_id)
+    if out is not None:
+        out["khach_ten"] = kh.name
+    return out
+
+
 def lay_chi_tiet(db: Session, customer_id: int, tp_id: int) -> dict | None:
     """Mã + cấu hình từng thành phần để nạp vào thẻ. None khi không phải thành phẩm của khách."""
     from ..models.vat_lieu_kho import VatTuInAn

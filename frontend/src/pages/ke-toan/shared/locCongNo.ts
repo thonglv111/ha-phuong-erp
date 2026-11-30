@@ -4,9 +4,9 @@
  *  Hàm thuần, không React. Mọi lọc chạy ở MÁY CHỦ (`LocCongNo` của `api.accounting.payables` /
  *  `receivables`); số tổng đầu màn không đổi theo lọc — máy chủ tính trên toàn bộ.
  */
-import { Banknote, CalendarClock, CheckCheck, FileExclamationPoint, Gauge, Hourglass, Tag, UserRound } from "lucide-react";
+import { Banknote, CalendarClock, CheckCheck, Contact, FileExclamationPoint, Gauge, Hourglass, Tag, UserRound } from "lucide-react";
 
-import type { AgingBucket, CotSapXepCongNo, KyXem, LocCongNo, SaleOption } from "../../../api/client";
+import type { AgingBucket, CotSapXepCongNo, KyXem, LienHeLocCongNo, LocCongNo, SaleOption } from "../../../api/client";
 import type { DieuKien, GiaTriDK } from "../../thanh-loc/thanh-loc";
 import { soDuong } from "./locPhieu";
 import type { GiaTriUrl } from "./urlMan";
@@ -28,6 +28,8 @@ export type LocNangCaoCongNo = {
   phu_trach_id?: number;
   /** Chỉ màn phải thu: nhãn khách. */
   nhan?: string;
+  /** Chỉ màn phải thu, In Hà Phương: mã người liên hệ (máy chủ khớp theo mã hoặc tên). */
+  lien_he?: string;
 };
 
 export const LOC_CONG_NO_TRONG: LocNangCaoCongNo = {};
@@ -69,6 +71,7 @@ export function soDieuKienCongNo(loc: LocNangCaoCongNo): number {
   if (loc.thieu_hoa_don) n++;
   if (loc.phu_trach_id != null) n++;
   if (loc.nhan?.trim()) n++;
+  if (loc.lien_he?.trim()) n++;
   return n;
 }
 
@@ -94,6 +97,7 @@ export function dieuKienCongNo(
   aging: AgingBucket[],
   nguoi: SaleOption[] | null = null,
   nhanKhach: string[] | null = null,
+  lienHe: LienHeLocCongNo[] | null = null,
 ): DieuKien<LocThanhCongNo>[] {
   const doi = (l: LocThanhCongNo, moi: Partial<LocNangCaoCongNo>): LocThanhCongNo => ({ ...l, loc: { ...l.loc, ...moi } });
   const ds: DieuKien<LocThanhCongNo>[] = [
@@ -137,6 +141,15 @@ export function dieuKienCongNo(
       ghi: (l, v) => doi(l, { nhan: v }),
     });
   }
+  if (lienHe && lienHe.length > 0) {
+    ds.push({
+      khoa: "lien_he", nhan: "Người liên hệ", icon: Contact, kieu: "mot",
+      tim: true,
+      giaTri: lienHe.map((c) => ({ value: c.ma ?? c.ten, nhan: `${c.ma ? `${c.ma} ` : ""}${c.ten} (${c.khach})` })),
+      doc: (l) => l.loc.lien_he?.trim() || undefined,
+      ghi: (l, v) => doi(l, { lien_he: v }),
+    });
+  }
   ds.push({
     khoa: "het", nhan: ch.nhanHet, icon: CheckCheck, kieu: "mot",
     giaTri: [{ value: "hien", nhan: "Hiện cả" }],
@@ -175,6 +188,7 @@ export function thamSoCongNo({ the, tuoi, tim, loc }: TrangThaiCongNo, ky: KyXem
     thieu_hoa_don: loc.thieu_hoa_don || undefined,
     phu_trach_id: loc.phu_trach_id,
     nhan: loc.nhan?.trim() || undefined,
+    lien_he: loc.lien_he?.trim() || undefined,
   };
 }
 
@@ -201,6 +215,7 @@ export function congNoLenUrl({ the, tuoi, tim, loc }: TrangThaiCongNo): GiaTriUr
     thd: loc.thieu_hoa_don ? "1" : undefined,
     pt: loc.phu_trach_id != null ? String(loc.phu_trach_id) : undefined,
     nhan: loc.nhan?.trim() || undefined,
+    lh: loc.lien_he?.trim() || undefined,
   };
 }
 
@@ -254,5 +269,7 @@ export function congNoTuUrl(p: URLSearchParams | null): TrangThaiCongNo {
   if (pt != null) loc.phu_trach_id = pt;
   const nhan = p.get("nhan")?.trim();
   if (nhan) loc.nhan = nhan.slice(0, 64);
+  const lh = p.get("lh")?.trim();
+  if (lh) loc.lien_he = lh.slice(0, 100);
   return { the, tuoi: moc && MA_MOC.test(moc) ? moc : null, tim: p.get("q") ?? "", loc };
 }

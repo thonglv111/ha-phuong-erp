@@ -1415,6 +1415,10 @@
 
 /* ── KhoViTriPanel: danh sách vị trí gọn (08/10/2026) — hàng nhập ở đầu, lưới Vị trí | Ghi chú ── */
 .kvt { display: grid; gap: 12px; }
+/* Người quản lý kho (In Hà Phương): hai khối trong một tab, dòng tên + nút bỏ. */
+.kql-tab { display: grid; gap: 20px; }
+.kql-tab > .rc-sec__title { margin: 0; }
+.kvt__dong.kql__dong { grid-template-columns: minmax(0, 1fr) auto; }
 .kvt__ghi { margin: 0; font-size: 13px; color: var(--ash-2); }
 .kvt__them { display: flex; gap: 8px; flex-wrap: wrap; }
 .kvt__them .kvt__o-ma { flex: 1 1 200px; min-width: 0; }

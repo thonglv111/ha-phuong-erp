@@ -8,6 +8,7 @@ import { MapPin, Tags, User, Warehouse } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { api, ApiError } from "../../api/client";
+import { useTat } from "../../auth/permissions";
 import type {
   ChuyenKhoPage,
   ChuyenKhoRow,
@@ -34,6 +35,7 @@ import { thamSoKy, type KyDS } from "../thanh-loc/ky-danh-sach";
 import type { DieuKien } from "../thanh-loc/thanh-loc";
 import { Chenh, LOP_VIEC, OGhiChu } from "./BangChuyenKho";
 import { loChuaGiaGoc, NhanChuaGiaGoc } from "./oLo";
+import { HangDangChuyenKho } from "./HangDangChuyen";
 
 type TabBang = TabLichSuMatHang;
 type KhoaLoc = "viec" | "nguoi" | "vi_tri" | "kho_tu" | "kho_den";
@@ -190,13 +192,14 @@ export function TabBangNgan({
   onLuuGhiChu: (id: number, ghiChu: string) => Promise<void>;
 }) {
   const luoi = useCauHinhLuoi(`kho-ngan-${tab}`);
+  const haiBuoc = !useTat()("dieu_chuyen_hai_buoc");
   const dvd = useDvDong();
   const dvCua = (k: string) => dvd.dvCua(k, dv, dvtGoc);
   const sl = (k: string, n: number | null | undefined, dau = "") => (n == null ? tru : `${dau}${fmtQty(n / dvCua(k).heSo)}`);
   const gia = (k: string, n: number | null | undefined) => (n == null ? "" : money(n * dvCua(k).heSo));
   const oDv = (k: string) => dvd.oDv(k, dv, dvtGoc);
 
-  const cot = cotTheoTab(tab, { sl, gia, dvCua, oDv, laGiay, canViewCost, canCreate, onBoSungKho, onOpenVoucher, onLuuGhiChu, suaDuoc: !!trang?.sua_ghi_chu, lo: trang?.lo ?? [] });
+  const cot = cotTheoTab(tab, { sl, gia, dvCua, oDv, laGiay, canViewCost, canCreate, onBoSungKho, onOpenVoucher, onLuuGhiChu, suaDuoc: !!trang?.sua_ghi_chu, lo: trang?.lo ?? [], haiBuoc });
   const coLoc = !!loc.q || loc.ky.loai !== "tat_ca" || Object.values(loc.loc).some((v) => v?.length);
   const xoaLoc = () => onLoc(locTabTrong(tab));
   const rows: unknown[] = trang
@@ -248,6 +251,7 @@ export function TabBangNgan({
 export function TabDieuChuyenKho({ token, khoId, canViewCost }: { token: string; khoId: number; canViewCost: boolean }) {
   useNapTenDonVi();
   const luoi = useCauHinhLuoi("kho-dieu-chuyen");
+  const haiBuoc = !useTat()("dieu_chuyen_hai_buoc");
   const dvd = useDvDong();
   const [loc, setLoc] = useState<LocTab>(() => locTabTrong("chuyen"));
   const [qGui, setQGui] = useState("");
@@ -286,7 +290,7 @@ export function TabDieuChuyenKho({ token, khoId, canViewCost }: { token: string;
     dvCua,
     oDv: (k) => dvd.oDv(k, ...dvOf(k)),
     laGiay: false, canViewCost, canCreate: false, onBoSungKho: () => {}, onOpenVoucher: () => {},
-    onLuuGhiChu: async () => {}, suaDuoc: false, lo: [],
+    onLuuGhiChu: async () => {}, suaDuoc: false, lo: [], haiBuoc,
   }) as Cot<ChuyenKhoRow>[];
   const cotHang: Cot<ChuyenKhoRow> = {
     key: "hang", label: "Mặt hàng", w: 250,
@@ -304,6 +308,8 @@ export function TabDieuChuyenKho({ token, khoId, canViewCost }: { token: string;
 
   return (
     <>
+      {/* In Hà Phương: hàng kho đi đã xuất mà kho nhận chưa nhập — cờ tắt thì không vẽ gì. */}
+      <HangDangChuyenKho token={token} khoId={khoId} canViewCost={canViewCost} onDoi={() => setLan((n) => n + 1)} />
       <section className="lds-loc">
         <div className="lds-loc__thanh tl-thanh" role="search">
           <OTim value={loc.q} onChange={(q) => doiLoc({ ...loc, q })} placeholder="Tìm mã, tên vật tư"
@@ -361,6 +367,8 @@ interface BoiCanh {
   onLuuGhiChu: (id: number, ghiChu: string) => Promise<void>;
   suaDuoc: boolean;
   lo: StockLot[];
+  /** Điều chuyển hai bước (In Hà Phương): thêm cột "Đã nhận" vì kho nhận có thể nhận thiếu hoặc chưa nhận. */
+  haiBuoc?: boolean;
 }
 
 function phieu(id: number | null | undefined, ma: string | null | undefined, mo: (id: number) => void, trong = "Đầu kỳ") {
@@ -444,6 +452,11 @@ function cotTheoTab(tab: TabBang, b: BoiCanh): Cot<never>[] {
       { key: "cat_o", label: "Cất ở", w: 90, o: (r) => r.cat_o || tru },
       { key: "dvt", label: "ĐVT", w: 80, o: (r) => b.oDv(r.key) },
       { key: "so_luong", label: "Số lượng", w: 110, n: true, o: (r) => b.sl(r.key, r.so_luong) },
+      ...(b.haiBuoc ? [{
+        key: "da_nhan", label: "Đã nhận", w: 110, n: true,
+        o: (r: ChuyenKhoRow) => (r.da_nhan == null ? <span className="lds-mu3">Chờ nhận</span> : b.sl(r.key, r.da_nhan)),
+        lop: (r: ChuyenKhoRow) => (r.da_nhan != null && r.da_nhan < r.so_luong - 1e-9 ? "lss-giam" : ""),
+      }] : []),
       ...(b.canViewCost ? [{ key: "gia_tri", label: "Giá trị", w: 130, n: true, o: (r: ChuyenKhoRow) => (r.gia_tri != null ? money(r.gia_tri) : "") }] : []),
       { key: "nguoi", label: "Người chuyển", w: 140, o: (r) => r.nguoi || tru },
     ];

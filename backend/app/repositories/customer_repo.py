@@ -333,6 +333,21 @@ class CustomerRepository:
             .order_by(CustomerContact.is_primary.desc(), CustomerContact.id)
         ).scalars())
 
+    def lien_he_chinh(self, customer_ids: list[int]) -> dict[int, tuple[str, str | None]]:
+        """`{customer_id: (tên, số điện thoại)}` của người liên hệ đứng ở thẻ "Liên hệ chính" trong hồ sơ: người
+        `is_primary` còn dùng, không có thì người còn dùng khai trước nhất. Một câu SQL cho cả trang."""
+        if not customer_ids:
+            return {}
+        rows = self.db.execute(
+            select(CustomerContact.customer_id, CustomerContact.name, CustomerContact.phone)
+            .where(CustomerContact.customer_id.in_(customer_ids), CustomerContact.active.is_(True))
+            .order_by(CustomerContact.is_primary.desc(), CustomerContact.id)
+        ).all()
+        out: dict[int, tuple[str, str | None]] = {}
+        for cid, ten, sdt in rows:
+            out.setdefault(cid, (ten, sdt))
+        return out
+
     def get_contact(self, contact_id: int) -> CustomerContact | None:
         return self.db.get(CustomerContact, contact_id)
 
@@ -341,9 +356,47 @@ class CustomerRepository:
             if c.is_primary and c.id != except_id:
                 c.is_primary = False
 
+    def ma_lien_he_moi(self, customer_id: int) -> str:
+        """Mã người liên hệ tiếp theo của khách: `<mã khách>-LHnn`, nn = số lớn nhất đã cấp + 1."""
+        ma_kh = self.db.execute(select(Customer.code).where(Customer.id == customer_id)).scalar_one()
+        lon_nhat = 0
+        for (ma,) in self.db.execute(
+            select(CustomerContact.code).where(CustomerContact.customer_id == customer_id)
+        ).all():
+            if ma and "-LH" in ma:
+                try:
+                    lon_nhat = max(lon_nhat, int(ma.rsplit("-LH", 1)[1]))
+                except ValueError:
+                    pass
+        return f"{ma_kh}-LH{lon_nhat + 1:02d}"
+
+    def lien_he_co_chung_tu(self, contact_id: int) -> bool:
+        """Người liên hệ đã được phiếu tính giá, báo giá hay đơn nào trỏ tới chưa."""
+        return contact_id in self.lien_he_co_chung_tu_ids([contact_id])
+
+    def lien_he_co_chung_tu_ids(self, contact_ids: list[int]) -> set[int]:
+        """Trong `contact_ids`, những người đã có phiếu tính giá, báo giá hay đơn trỏ tới (3 câu SQL)."""
+        from ..models.order import Order
+        from ..models.phieu_tinh_gia import PhieuTinhGia
+        from ..models.quotation import Quote
+
+        if not contact_ids:
+            return set()
+        co: set[int] = set()
+        for m in (PhieuTinhGia, Quote, Order):
+            co |= set(self.db.execute(
+                select(m.contact_id).where(m.contact_id.in_(contact_ids)).distinct()).scalars())
+        return co
+
+    def lien_he_cua(self, customer_id: int | None, contact_id: int) -> CustomerContact | None:
+        """Người liên hệ `contact_id` nếu đúng là người của khách `customer_id`, không thì None."""
+        c = self.db.get(CustomerContact, contact_id)
+        return c if c is not None and c.customer_id == customer_id else None
+
     def add_contact(self, customer_id: int, **fields) -> CustomerContact:
         if fields.get("is_primary"):
             self._clear_primary(customer_id)
+        fields.setdefault("code", self.ma_lien_he_moi(customer_id))
         contact = CustomerContact(customer_id=customer_id, **fields)
         self.db.add(contact)
         self.db.commit()
@@ -362,6 +415,14 @@ class CustomerRepository:
     def delete_contact(self, contact: CustomerContact) -> None:
         self.db.delete(contact)
         self.db.commit()
+
+    def ngung_dung_contact(self, contact: CustomerContact) -> CustomerContact:
+        """Người đã có chứng từ: không xoá, chỉ ngừng dùng (thôi luôn liên hệ chính)."""
+        contact.active = False
+        contact.is_primary = False
+        self.db.commit()
+        self.db.refresh(contact)
+        return contact
 
     # --- địa chỉ giao hàng (#9) ------------------------------------------------
 

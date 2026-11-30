@@ -979,6 +979,8 @@ class ChuyenKhoRow(BaseModel):
     nguoi: str | None = None
     #: Đơn vị xem được của dòng (gốc đứng đầu, `he_so` = số đơn vị gốc trong 1 đơn vị) — cột ĐVT.
     don_vi_xem: list[dict] | None = None
+    #: Số kho nhận đã nhập (đơn vị như `so_luong`). None = còn chờ kho nhận nhận (điều chuyển hai bước).
+    da_nhan: float | None = None
 
 
 class LichSuSuaDoi(BaseModel):

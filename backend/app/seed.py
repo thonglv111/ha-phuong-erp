@@ -47,7 +47,12 @@ MODULES: list[tuple[str, str]] = [
     ("quy_trinh_kinh_doanh", "Quy trình kinh doanh"),
     ("khach_hang", "Khách hàng"),
     ("bao_gia", "Báo giá in ấn"),
+    # Thương mại tách khỏi sản xuất (30/11/2026, chỉ In Hà Phương — docs/design-ha-phuong-30-11-2026.md
+    # phần 4): hai ô riêng cho báo giá và đơn hàng thương mại. Thuộc phân hệ `thuong_mai` nên bản cài
+    # không bật thì không ai có (`phan_he.MODULE_CUA_PHAN_HE`). Mg 0488 chép quyền từ hai ô cũ.
+    ("bao_gia_thuong_mai", "Báo giá thương mại"),
     ("don_hang_ban", "Đơn hàng bán"),
+    ("don_ban_thuong_mai", "Đơn hàng thương mại"),
     # Báo cáo kinh doanh theo khách (24/09/2026) — mục menu RIÊNG. Xem = xem + xuất Excel. Cấp theo
     # đúng luật hai màn chỉ-đọc Lệnh SX: vai đọc được `don_hang_ban` → được Xem, ĐÚNG scope của
     # `don_hang_ban` (mg 0329 chép y như vậy cho DB đang chạy).

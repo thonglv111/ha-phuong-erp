@@ -22,6 +22,9 @@ from ..models.user import User
 from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.kho_hang_repo import KhoHangRepository
 from ..repositories.kho_vi_tri_repo import KhoViTriRepository
+from ..repositories.user_repo import UserRepository
+from ..phan_he import DIEU_CHUYEN_HAI_BUOC, tat
+from pydantic import BaseModel, Field
 from ..schemas.kho_hang import (
     KhoHangIn, KhoHangListOut, KhoHangRow, KhoViTriIn, KhoViTriListOut, KhoViTriRow,
 )
@@ -106,6 +109,68 @@ def delete_vi_tri(vi_tri_id: int, svc: ViTriService,
         svc.delete(vi_tri_id, actor_id=user.id)
     except KhoViTriNotFound as e:
         raise HTTPException(status_code=404, detail=str(e)) from None
+
+
+# ── Người quản lý kho (In Hà Phương, cờ `dieu_chuyen_hai_buoc`) ──────────────────────────────
+# Chỉ người quản lý của kho mới lập và ghi sổ phiếu kho đó (`services/quan_ly_kho.py`). Kho chưa khai ai
+# thì như cũ. Đọc theo quyền đọc danh mục Kho, đổi theo quyền sửa.
+
+
+class NguoiQuanLyIn(BaseModel):
+    user_ids: list[int] = Field(default_factory=list, max_length=50)
+
+
+def _nguoi_quan_ly(db: Session, kho_id: int) -> dict:
+    from ..models.user import User as U
+
+    ds = KhoHangRepository(db).quan_ly_cua(kho_id)
+    ten = UserRepository(db).get_many(ds)
+    ung_vien = db.query(U.id, U.name).filter(U.is_active.is_(True), U.role_id.isnot(None)).order_by(U.name).all()
+    return {
+        "dang_chon": [{"id": u, "name": ten[u].name} for u in ds if u in ten],
+        "ung_vien": [{"id": i, "name": n} for i, n in ung_vien],
+    }
+
+
+@router.get("/{kho_id}/quan-ly")
+def xem_quan_ly(kho_id: int, db: Annotated[Session, Depends(get_db)],
+                _: Annotated[User, Depends(require_permission(MODULE, "read"))]) -> dict:
+    if tat(DIEU_CHUYEN_HAI_BUOC):
+        raise HTTPException(status_code=404, detail="Không có chức năng này.")
+    if KhoHangRepository(db).get(kho_id) is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy kho.")
+    return _nguoi_quan_ly(db, kho_id)
+
+
+@router.get("/{kho_id}/toi-lam-duoc")
+def toi_lam_duoc(kho_id: int, db: Annotated[Session, Depends(get_db)],
+                 user: Annotated[User, Depends(require_permission("kho", "read"))]) -> dict:
+    """Người đang đăng nhập có lập, ghi sổ phiếu ở kho này được không, để giao diện ẩn nút thay vì bấm
+    rồi mới báo lỗi. Cùng luật với cổng ở máy chủ (`quan_ly_kho.duoc_lam_o_kho`)."""
+    from ..services import quan_ly_kho
+
+    return {"lam_duoc": quan_ly_kho.duoc_lam_o_kho(db, user, kho_id)}
+
+
+@router.put("/{kho_id}/quan-ly")
+def dat_quan_ly(kho_id: int, body: NguoiQuanLyIn, db: Annotated[Session, Depends(get_db)],
+                user: Annotated[User, Depends(require_permission(MODULE, "update"))]) -> dict:
+    if tat(DIEU_CHUYEN_HAI_BUOC):
+        raise HTTPException(status_code=404, detail="Không có chức năng này.")
+    repo = KhoHangRepository(db)
+    kho = repo.get(kho_id)
+    if kho is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy kho.")
+    co = UserRepository(db).get_many(body.user_ids)
+    if len(co) != len(set(body.user_ids)):
+        raise HTTPException(status_code=422, detail="Có tài khoản không tồn tại.")
+    repo.dat_quan_ly(kho_id, body.user_ids)
+    ten = [co[u].name for u in dict.fromkeys(body.user_ids)]
+    AuditLogRepository(db).create(
+        actor_user_id=user.id, action="kho_quan_ly", target=f"kho_hang:{kho_id}",
+        detail=f"{kho.ten}: {', '.join(ten) if ten else 'bỏ hết người quản lý'}", commit=False)
+    db.commit()
+    return _nguoi_quan_ly(db, kho_id)
 
 
 def _dung_rows(svc: KhoHangService, objs: list) -> list[KhoHangRow]:

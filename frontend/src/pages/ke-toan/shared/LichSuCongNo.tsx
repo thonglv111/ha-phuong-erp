@@ -64,6 +64,7 @@ export function LichSuCongNo({
   tre,
   chuTre,
   lan = 0,
+  lienHe = null,
   onMoPhieu,
 }: {
   ben: BenCongNo;
@@ -75,11 +76,13 @@ export function LichSuCongNo({
   /** "chưa thu đủ" / "chưa trả đủ". */
   chuTre: string;
   lan?: number;
+  /** Ngăn công nợ đang lọc một người liên hệ (`loc_theo_lien_he`): chỉ chứng từ của người đó, như Sao kê. */
+  lienHe?: number | null;
   /** Chỉ phiếu của chính màn (phiếu thu bên phải thu, phiếu chi bên phải trả) mới mở được. */
   onMoPhieu?: (code: string) => void;
 }) {
   const ky = useMemo(() => ({ tu: TU_DAU, den: homNay }), [homNay]);
-  const { so, loi, dangTai } = useSoCongNo(ben, id, ky, lan);
+  const { so, loi, dangTai } = useSoCongNo(ben, id, ky, lan, lienHe);
   const [soHien, setSoHien] = useState(MOI_TRANG);
   const loaiPhieu = ben === "receivables" ? "phieu_thu" : "phieu_chi";
 

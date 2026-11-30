@@ -1,7 +1,7 @@
 /** Điều kiện lọc của danh sách Báo giá (06/10/2026). Lọc và đếm ở máy chủ; thanh lọc chung lo giao diện. */
 import { BadgeCheck, Banknote, CalendarClock, UserCheck, Users } from "lucide-react";
 
-import { api, type ThamSoLoc } from "../../api/client";
+import { api, type LoaiBaoGia, type ThamSoLoc } from "../../api/client";
 import type { GiaTriUrl } from "../ke-toan/shared/urlMan";
 import { soLenUrl, soTuUrl } from "../thanh-loc/ky-danh-sach";
 import { chuThanhId, idThanhChu, useLuaChonLoc } from "../thanh-loc/lua-chon";
@@ -65,10 +65,12 @@ export function locBGLenUrl(loc: LocBaoGia): GiaTriUrl {
   };
 }
 
-export function useDieuKienBaoGia(): DieuKien<LocBaoGia>[] {
-  const khach = useLuaChonLoc(api.quotations.khachLoc);
-  const nguoiDuyet = useLuaChonLoc(api.quotations.nguoiDuyet);
-  return [
+export function useDieuKienBaoGia(loai?: LoaiBaoGia): DieuKien<LocBaoGia>[] {
+  const khach = useLuaChonLoc((t) => api.quotations.khachLoc(t, loai));
+  const nguoiDuyet = useLuaChonLoc((t) => api.quotations.nguoiDuyet(t, loai));
+  // Báo giá thương mại không có bước duyệt: bỏ hai ô lọc theo duyệt.
+  const theoDuyet = new Set(loai === "thuong_mai" ? ["nguoi_duyet", "duyet"] : []);
+  return ([
     {
       khoa: "khach", nhan: "Khách hàng", icon: Users, kieu: "mot", tim: true, giaTri: khach,
       doc: (l) => idThanhChu(l.khach),
@@ -94,5 +96,5 @@ export function useDieuKienBaoGia(): DieuKien<LocBaoGia>[] {
       doc: (l) => l.hieu_luc,
       ghi: (l, v) => ({ ...l, hieu_luc: v as LocBaoGia["hieu_luc"] }),
     },
-  ];
+  ] as DieuKien<LocBaoGia>[]).filter((d) => !theoDuyet.has(d.khoa));
 }

@@ -1,0 +1,7 @@
+/* Hàng đang chuyển giữa hai kho (In Hà Phương, cờ `dieu_chuyen_hai_buoc`) — đầu tab Điều chuyển. */
+.hdc { display: grid; gap: 16px; margin-bottom: 16px; }
+.hdc__cuon { overflow-x: auto; }
+.hdc__tieu { margin: 0; padding: 10px 12px; font-size: 14px; font-weight: 500; color: var(--ink); border-bottom: 1px solid var(--rule-soft); }
+.hdc__so { color: var(--ash-2); font-weight: 400; margin-left: 4px; }
+.hdc__bang { min-width: 760px; }
+.hdc__bang td { vertical-align: top; }

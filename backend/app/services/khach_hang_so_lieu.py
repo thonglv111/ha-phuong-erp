@@ -17,10 +17,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import and_, case, exists, func, or_, select
+from sqlalchemy import and_, case, exists, false, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
-from ..models.order import STATUS_CANCELLED, STATUS_DRAFT, STATUS_ORDERED, Order, OrderLine
+from ..models.order import SOURCE_THUONG_MAI, STATUS_CANCELLED, STATUS_DRAFT, STATUS_ORDERED, Order, OrderLine
 from ..models.quotation import Quote, QuoteVersion
 from .customer_analytics import CHOT_DA_CHAO, CHOT_THANG
 
@@ -38,12 +38,44 @@ NHOM_DON = {
 }
 
 BUOC = ("tuan", "thang", "quy")
+
+
+def _dk_loai_don(chi_loai: set[str]):
+    """Điều kiện SQL "đơn thuộc một trong các loại `chi_loai`" ({"san_xuat", "thuong_mai"})."""
+    la_tm = Order.source_type == SOURCE_THUONG_MAI
+    la_sx = or_(Order.source_type.is_(None), Order.source_type != SOURCE_THUONG_MAI)
+    dk = [d for loai, d in (("san_xuat", la_sx), ("thuong_mai", la_tm)) if loai in chi_loai]
+    return or_(*dk) if dk else false()
+
+
+def _loc_loai_don(chi_loai: set[str] | None) -> list:
+    """Lọc đơn theo loại người xem đọc được. None = bản cài không tách, không lọc."""
+    return [] if chi_loai is None else [_dk_loai_don(chi_loai)]
+
+
+def _loc_loai_bao_gia(chi_loai: set[str] | None) -> list:
+    """Lọc báo giá theo loại người xem đọc được ({"in_an", "thuong_mai"}). None = không lọc."""
+    if chi_loai is None:
+        return []
+    return [Quote.loai.in_(sorted(chi_loai)) if chi_loai else false()]
 TRAN_COT = 60          # biểu đồ quá 60 cột thì tự lên bước thô hơn
 SAP_HET_HAN_NGAY = 7   # báo giá đang chờ còn ≤ 7 ngày hiệu lực ⇒ "sắp hết hạn"
 TRAN_KHOANG_NGAY = 3700  # ~10 năm — chặn khoảng ngày vô lý làm quét cả bảng
 
 
 # --- ngày giờ ----------------------------------------------------------------------------------
+
+
+#: Giá trị `lien_he` nghĩa là "Chưa ghi người liên hệ" (chứng từ không trỏ về ai).
+CHUA_GHI_LIEN_HE = -1
+
+
+def dk_lien_he(cot, lien_he: int | None) -> list:
+    """Điều kiện lọc theo người liên hệ (docs/design-ha-phuong-30-11-2026.md phần 2): None = mọi người,
+    `CHUA_GHI_LIEN_HE` = chứng từ không ghi ai, còn lại = đúng người đó. Trả list để `*` vào where."""
+    if lien_he is None:
+        return []
+    return [cot.is_(None)] if lien_he == CHUA_GHI_LIEN_HE else [cot == lien_he]
 
 
 def hom_nay_vn() -> date:
@@ -251,18 +283,26 @@ class SoLieuKhachService:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def dem_tab(self, customer_id: int) -> tuple[int, int]:
-        """(số đơn, số báo giá) mọi trạng thái — con số trên nhãn hai tab lịch sử."""
+    def dem_tab(self, customer_id: int, lien_he: int | None = None, *, loai_don: set[str] | None = None,
+                loai_bao_gia: set[str] | None = None) -> tuple[int, int]:
+        """(số đơn, số báo giá) mọi trạng thái — con số trên nhãn hai tab lịch sử. `loai_don` /
+        `loai_bao_gia`: loại người xem đọc được (In Hà Phương tách thương mại, phần 4); None = mọi loại."""
         so_don = self.db.execute(
-            select(func.count(Order.id)).where(Order.customer_id == customer_id)).scalar_one()
+            select(func.count(Order.id)).where(Order.customer_id == customer_id,
+                                               *dk_lien_he(Order.contact_id, lien_he),
+                                               *_loc_loai_don(loai_don))).scalar_one()
         so_bg = self.db.execute(
-            select(func.count(Quote.id)).where(Quote.customer_id == customer_id)).scalar_one()
+            select(func.count(Quote.id)).where(Quote.customer_id == customer_id,
+                                               *dk_lien_he(Quote.contact_id, lien_he),
+                                               *_loc_loai_bao_gia(loai_bao_gia))).scalar_one()
         return int(so_don), int(so_bg)
 
     # --- Tổng quan ------------------------------------------------------------------------------
 
     def thong_ke(self, customer_id: int, tu: date, den: date, buoc: str,
-                 hom_nay: date | None = None) -> ThongKeKhach:
+                 hom_nay: date | None = None, lien_he: int | None = None, *,
+                 loai_don: set[str] | None = None, loai_bao_gia: set[str] | None = None) -> ThongKeKhach:
+        """`loai_don` / `loai_bao_gia`: chỉ cộng loại người xem đọc được (xem `dem_tab`)."""
         hom_nay = hom_nay or hom_nay_vn()
         tu_cu, den_cu = lui_nam(tu), lui_nam(den)
         quet_tu, quet_den = tu_cu, den
@@ -275,7 +315,9 @@ class SoLieuKhachService:
             .join(OrderLine, OrderLine.order_id == Order.id, isouter=True)
             .where(Order.customer_id == customer_id,
                    Order.created_at >= moc(quet_tu),
-                   Order.created_at < moc(quet_den + timedelta(days=1)))
+                   Order.created_at < moc(quet_den + timedelta(days=1)),
+                   *dk_lien_he(Order.contact_id, lien_he),
+                   *_loc_loai_don(loai_don))
         ):
             o = don.setdefault(oid, {"st": st, "ngay": ngay_vn(created), "tong": 0, "dong": []})
             if tien is not None:
@@ -352,7 +394,8 @@ class SoLieuKhachService:
                         nhanh_nhat=min(kc), lau_nhat=max(kc), so_don=len(chot),
                         du_kien=chot[-1] + timedelta(days=tb))
 
-        bg, bg_cu, dang_cho = self._bao_gia_tong(customer_id, tu, den, tu_cu, den_cu, hom_nay)
+        bg, bg_cu, dang_cho = self._bao_gia_tong(customer_id, tu, den, tu_cu, den_cu, hom_nay, lien_he,
+                                                 loai_bao_gia)
         return ThongKeKhach(
             tu=tu, den=den, tu_cu=tu_cu, den_cu=den_cu, buoc=buoc_thuc,
             don=tong_don(tu, den), don_cu=tong_don(tu_cu, den_cu),
@@ -361,7 +404,8 @@ class SoLieuKhachService:
         )
 
     def _bao_gia_tong(self, customer_id: int, tu: date, den: date, tu_cu: date, den_cu: date,
-                      hom_nay: date) -> tuple[TongBaoGia, TongBaoGia, DangCho]:
+                      hom_nay: date, lien_he: int | None = None,
+                      loai_bao_gia: set[str] | None = None) -> tuple[TongBaoGia, TongBaoGia, DangCho]:
         # Đơn đầu tiên (không huỷ) sinh từ báo giá — để đo "từ báo đến chốt".
         don_dau = (
             select(Order.quotation_id.label("qid"), func.min(Order.created_at).label("ngay"))
@@ -376,6 +420,8 @@ class SoLieuKhachService:
             .join(don_dau, don_dau.c.qid == Quote.id, isouter=True)
             .where(
                 Quote.customer_id == customer_id,
+                *dk_lien_he(Quote.contact_id, lien_he),
+                *_loc_loai_bao_gia(loai_bao_gia),
                 or_(
                     and_(Quote.created_at >= moc(min(tu, tu_cu)),
                          Quote.created_at < moc(max(den, den_cu) + timedelta(days=1))),
@@ -415,9 +461,10 @@ class SoLieuKhachService:
 
     # --- Lịch sử mua hàng ------------------------------------------------------------------------
 
-    def _loc_don(self, customer_id: int, tu: date, den: date, q: str | None):
+    def _loc_don(self, customer_id: int, tu: date, den: date, q: str | None, lien_he: int | None = None):
         dk = [Order.customer_id == customer_id,
-              Order.created_at >= moc(tu), Order.created_at < moc(den + timedelta(days=1))]
+              Order.created_at >= moc(tu), Order.created_at < moc(den + timedelta(days=1)),
+              *dk_lien_he(Order.contact_id, lien_he)]
         tim = (q or "").strip()
         if tim:
             mau = f"%{tim}%"
@@ -433,8 +480,12 @@ class SoLieuKhachService:
 
     def lich_su_don(self, customer_id: int, *, tu: date, den: date, q: str | None = None,
                     nhom: str | None = None, sap_xep: str = "-ngay", trang: int = 1,
-                    co: int = 50) -> TrangDon:
-        dk = self._loc_don(customer_id, tu, den, q)
+                    co: int = 50, chi_loai: set[str] | None = None, lien_he: int | None = None) -> TrangDon:
+        """`chi_loai`: loại đơn người xem được ({"san_xuat", "thuong_mai"}) khi bản cài tách hai loại
+        (In Hà Phương, 30/11/2026); None = mọi đơn như cũ. `lien_he`: xem `dk_lien_he`."""
+        dk = self._loc_don(customer_id, tu, den, q, lien_he)
+        if chi_loai is not None:
+            dk.append(_dk_loai_don(chi_loai))
 
         # Số đếm cho các nút nhóm + tiền chốt: 1 câu GROUP BY (tổng đơn tính trong subquery để
         # COUNT không bị nhân theo số dòng hàng).
@@ -509,11 +560,17 @@ class SoLieuKhachService:
 
     def lich_su_bao_gia(self, customer_id: int, *, tu: date, den: date, q: str | None = None,
                         nhom: str | None = None, trang: int = 1, co: int = 50,
-                        hom_nay: date | None = None) -> TrangBaoGia:
+                        hom_nay: date | None = None, chi_loai: set[str] | None = None,
+                        lien_he: int | None = None) -> TrangBaoGia:
+        """`chi_loai`: loại báo giá người xem đọc được ({"in_an", "thuong_mai"}); None = mọi loại.
+        `lien_he`: xem `dk_lien_he`."""
         hom_nay = hom_nay or hom_nay_vn()
         nhom_sql = _nhom_bao_gia_sql(hom_nay)
         dk = [Quote.customer_id == customer_id,
-              Quote.created_at >= moc(tu), Quote.created_at < moc(den + timedelta(days=1))]
+              Quote.created_at >= moc(tu), Quote.created_at < moc(den + timedelta(days=1)),
+              *dk_lien_he(Quote.contact_id, lien_he)]
+        if chi_loai is not None:
+            dk.append(Quote.loai.in_(sorted(chi_loai)) if chi_loai else false())
         tim = (q or "").strip()
         if tim:
             mau = f"%{tim}%"

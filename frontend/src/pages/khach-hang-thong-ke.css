@@ -66,6 +66,14 @@
   color: var(--signal);
   font-size: 12px;
 }
+/* Ô chọn người liên hệ (In Hà Phương) đứng cạnh dải kỳ. */
+.khtk__lh {
+  width: auto;
+  max-width: 240px;
+  height: 30px;
+  padding: 0 8px;
+}
+
 .khtk__so {
   display: inline-flex;
   align-items: center;

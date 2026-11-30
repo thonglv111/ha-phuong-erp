@@ -22,6 +22,8 @@ class OrderLineOut(BaseModel):
     ke_gia: int | None = None                # tiền kê nằm trong line_total (giá bán sau kê)
     cost_snapshot: int | None
     phieu_thanh_phan_id: int | None = None   # pin truy vết ấn phẩm (từ dòng báo giá nguồn)
+    thanh_pham_id: int | None = None         # mã thành phẩm của khách mà dòng đơn sinh ra lúc chốt
+    ma_thanh_pham: str | None = None         # mã của thành phẩm đó (TP-xxxxx), service điền
     nhom: str | None = None                  # nhãn gộp dòng khi IN xác nhận đơn (khớp báo giá)
     hang_thuong_mai_id: int | None = None    # đơn thương mại (chỉ In Hà Phương): mặt hàng của dòng
     ck_pct: float | None = None              # CK % dòng đơn thương mại (giảm thẳng vào line_total)
@@ -252,6 +254,9 @@ class TmDuKienOut(BaseModel):
 
 
 class OrderDetailOut(OrderRow):
+    # Người liên hệ của khách cho đơn (soft → customer_contacts.id); tên theo danh bạ hiện tại.
+    contact_id: int | None = None
+    contact_name: str | None = None
     quotation_version: int | None
     quotation_effective_from: date | None
     parent_order_id: int | None

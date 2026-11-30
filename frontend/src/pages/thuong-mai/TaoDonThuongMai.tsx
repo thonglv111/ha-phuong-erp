@@ -7,7 +7,7 @@ import { duKienCua, thuongMaiApi, type DongThuongMaiInput, type KhoXuat } from "
 import { useAuth } from "../../auth/useAuth";
 import { useCan, useTat } from "../../auth/permissions";
 import { OGoDinhDang } from "../../components/OGoDinhDang";
-import { OChonKhach } from "../../components/ChonKhachHang";
+import { OChonKhach, OChonLienHe } from "../../components/ChonKhachHang";
 import { OChonGon } from "../../components/OChonGon";
 import { soVN } from "../../components/LuoiDs";
 import { boCachGiao, CACH_GIAO_TRONG, ChonCachGiao, loiCachGiao, type CachGiao } from "../giao-hang-hp/ChonCachGiao";
@@ -51,10 +51,13 @@ function taiVe(blob: Blob, ten: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function TaoDonThuongMai({ order, onClose, onSaved, onDoDang, navigate }: {
+export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, navigate }: {
   /** Có = "Sửa đơn" của đơn nháp: mở lại đúng trang này, sửa được mọi ô; nút chính chốt / xuất / thu trên
    *  chính đơn đó (14/11/2026). */
   order?: OrderDetail;
+  /** Id báo giá thương mại khách đã đồng ý: điền sẵn khách + dòng đúng giá đã báo, đơn gắn báo giá đó
+   *  (docs/design-ha-phuong-30-11-2026.md phần 3). */
+  tuBaoGia?: number;
   onClose: () => void;
   /** Lưu xong (nháp hoặc đã chốt) — mở ngăn đơn. */
   onSaved: (d: OrderDetail) => void;
@@ -78,6 +81,9 @@ export function TaoDonThuongMai({ order, onClose, onSaved, onDoDang, navigate }:
 
   const [khach, setKhach] = useState<KhachChon | null>(
     order?.customer_id ? { id: order.customer_id, name: order.customer_name ?? "" } : null);
+  // Người liên hệ của khách (chỉ khi bật `loc_theo_lien_he`), được để trống.
+  const coLienHe = !tat("loc_theo_lien_he");
+  const [lienHe, setLienHe] = useState<number | null>(order?.contact_id ?? null);
   const [dong, setDong] = useState<Dong[]>([dongMoi()]);
   const [ghiChu, setGhiChu] = useState(order?.delivery_note ?? "");
   // Thanh toán
@@ -108,6 +114,8 @@ export function TaoDonThuongMai({ order, onClose, onSaved, onDoDang, navigate }:
 
   const [luu, setLuu] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // Báo giá nguồn (mã hiện ở đầu trang); null = đơn lập thẳng.
+  const [baoGia, setBaoGia] = useState<{ id: number; ma: string } | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -154,6 +162,19 @@ export function TaoDonThuongMai({ order, onClose, onSaved, onDoDang, navigate }:
     }).catch((e) => setErr(loi(e, "Không tải được mặt hàng của đơn.")));
   }, [token, order, tenDvt]);
 
+  // Tạo từ báo giá: khách + dòng khách đồng ý, giữ đơn giá, CK, VAT đã báo.
+  useEffect(() => {
+    if (!token || order || tuBaoGia == null) return;
+    Promise.all([thuongMaiApi.khungDon(token, tuBaoGia), thuongMaiApi.hang(token, "")]).then(([k, r]) => {
+      const theoId = new Map(r.items.map((h) => [h.id, h]));
+      setBaoGia({ id: k.quotation_id, ma: k.quote_number });
+      if (k.customer_id) setKhach({ id: k.customer_id, name: k.customer_name ?? "" });
+      setLienHe(k.contact_id ?? null);
+      setDong(k.lines.map((l) => ({ ...dongMoi(), hang: theoId.get(l.hang_id) ?? null, dvt: l.dvt, qty: String(l.qty),
+        gia: l.don_gia != null ? String(Math.round(l.don_gia)) : "", vat: String(l.vat_pct ?? 0), ...ckTuDong(l) })));
+    }).catch((e) => setErr(loi(e, "Không tải được báo giá.")));
+  }, [token, order, tuBaoGia]);
+
   const sua = (k: number, p: Partial<Dong>) => setDong((ds) => ds.map((d) => (d.khoa === k ? { ...d, ...p } : d)));
   // Luôn chừa đúng một dòng trống cuối bảng để gõ món tiếp (thay nút "Thêm mặt hàng").
   useEffect(() => {
@@ -196,7 +217,8 @@ export function TaoDonThuongMai({ order, onClose, onSaved, onDoDang, navigate }:
     setLuu(true);
     setErr(null);
     try {
-      const body = { customer_id: khach.id, lines,
+      const body = { customer_id: khach.id, lines, quotation_id: order ? null : baoGia?.id ?? null,
+        ...(coLienHe ? { contact_id: lienHe } : {}),
         deposit_amount: !traNgay && coc ? Number(coc) : null, ghi_chu: ghiChu.trim() || null,
         // Giữ Xuất hàng + Thanh toán đang chọn để mở Sửa thấy đúng, ngăn đơn hiện ra (14/11/2026).
         du_kien: {
@@ -291,7 +313,8 @@ export function TaoDonThuongMai({ order, onClose, onSaved, onDoDang, navigate }:
     setErr(null);
     try {
       onSaved(await thuongMaiApi.banNhanh(token, {
-        customer_id: khach.id, lines, ghi_chu: ghiChu.trim() || null,
+        customer_id: khach.id, lines, ghi_chu: ghiChu.trim() || null, quotation_id: order ? null : baoGia?.id ?? null,
+        ...(coLienHe ? { contact_id: lienHe } : {}),
         deposit_amount: !traNgay && coc ? Number(coc) : null,
         thu: traNgay ? { receipt_method: cachNhan, amount: phieuGhi,
           company_bank_account_id: cachNhan === "bank_transfer" ? tkId : null,
@@ -318,8 +341,10 @@ export function TaoDonThuongMai({ order, onClose, onSaved, onDoDang, navigate }:
   return (
     <main className="tdtm" aria-label={order ? `Sửa đơn ${order.order_no}` : "Tạo đơn thương mại"}>
       <header className="tdtm__dau">
-        <button type="button" className="tdtm__lui" onClick={onClose} disabled={luu}>← Đơn hàng bán</button>
-        <h1 className="tdtm__ten">{order ? `Sửa đơn ${order.order_no}` : "Tạo đơn thương mại"}</h1>
+        <button type="button" className="tdtm__lui" onClick={onClose} disabled={luu}>← Đơn hàng thương mại</button>
+        <h1 className="tdtm__ten">
+          {order ? `Sửa đơn ${order.order_no}` : baoGia ? `Tạo đơn từ báo giá ${baoGia.ma}` : "Tạo đơn thương mại"}
+        </h1>
       </header>
 
       <div className="tdtm__than">
@@ -468,6 +493,10 @@ export function TaoDonThuongMai({ order, onClose, onSaved, onDoDang, navigate }:
         <div className="tdtm__cot">
           {/* Ô tự làm thẻ, nhãn Khách hàng nằm trong ô nên không thêm tiêu đề thẻ. */}
           <OChonKhach value={khach} onChange={(k) => { setKhach(k); setErr(null); }} />
+          {coLienHe && (
+            <OChonLienHe customerId={khach?.id ?? null} value={lienHe} onChange={setLienHe} choTrong
+              giuNguyenLanDau={!!order} />
+          )}
 
           <section className="tdtm__the" aria-label="Thanh toán">
             <h2 className="tdtm__tieu">Thanh toán</h2>

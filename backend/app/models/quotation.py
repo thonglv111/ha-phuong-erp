@@ -35,6 +35,22 @@ DEFAULT_TERMS = "\n".join([
     "Để biết thêm chi tiết về sản phẩm vui lòng liên hệ: Mr Sơn – Mobile: 093.313.4668",
 ])
 
+# Điều khoản mặc định của BÁO GIÁ THƯƠNG MẠI (chỉ In Hà Phương, chủ chốt 30/11/2026 —
+# docs/design-ha-phuong-30-11-2026.md phần 3). Sửa được trên từng báo giá như báo giá sản xuất.
+DEFAULT_TERMS_THUONG_MAI = "\n".join([
+    "Tình trạng CO/CQ: Còn mới chưa qua sử dụng",
+    "Thời gian giao hàng: 04-10 ngày",
+    "Thời gian bảo hành:",
+    "Phương thức thanh toán: chuyển khoản",
+    "Thuế GTGT, tổng giá trị hàng hóa:",
+    "Địa điểm giao hàng: Văn phòng công ty Xuân Thành",
+    "Thông tin người đàm phán: Lê Thị Phương - 0914370180",
+])
+
+# Loại báo giá: in ấn (từ phiếu tính giá) hoặc thương mại (bán hàng có sẵn, chỉ In Hà Phương).
+LOAI_IN_AN = "in_an"
+LOAI_THUONG_MAI = "thuong_mai"
+
 # Status constants for Quote (7 trạng thái nghiệp vụ, xem docs/redesign-bao-gia.md §3).
 STATUS_DRAFT = "draft"                       # Nháp
 STATUS_PENDING_APPROVAL = "pending_approval" # Chờ duyệt — CHỈ báo giá đặc thù, đã "Trình duyệt"
@@ -84,6 +100,9 @@ class Quote(Base):
     # convention repo). MỘT phiếu ↔ MỘT báo giá, mọi trạng thái (chốt 04/10/2026, mg 0365): UNIQUE
     # cứng. Điều chỉnh = "Tạo phiên bản mới" trong báo giá đó; báo giá khác = nhân bản phiếu.
     phieu_tinh_gia_id: Mapped[int | None] = mapped_column(Integer, index=True, unique=True, nullable=True)
+    # `in_an` (mặc định, từ phiếu tính giá) | `thuong_mai` (dòng là mặt hàng thương mại, không có phiếu).
+    # Loại quyết định ô quyền: `bao_gia` hay `bao_gia_thuong_mai` (services/quyen_loai_chung_tu.py). Mg 0489.
+    loai: Mapped[str] = mapped_column(String(16), nullable=False, server_default=LOAI_IN_AN, default=LOAI_IN_AN)
 
     salesperson_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=True
@@ -108,6 +127,9 @@ class Quote(Base):
     contact_phone_snapshot: Mapped[str | None] = mapped_column(String(30), nullable=True)
     contact_title_snapshot: Mapped[str | None] = mapped_column(String(120), nullable=True)
     contact_email_snapshot: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Người liên hệ trỏ về danh bạ (soft → customer_contacts.id), chép từ phiếu; đơn chốt từ báo giá
+    # chép theo. Lọc theo người đi bằng cột này (docs/design-ha-phuong-30-11-2026.md phần 2).
+    contact_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
     customer_note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     internal_note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     cancel_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -185,6 +207,9 @@ class QuoteItem(Base):
     )
     # BG-1: dòng báo giá nguồn từ 1 "sản phẩm" (PhieuThanhPhan) của PTG. Soft ref.
     phieu_thanh_phan_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Dòng báo giá thương mại: mặt hàng thương mại (`vat_tu_in_an.id`, cờ `la_hang_thuong_mai`). Soft ref,
+    # mg 0489. Dòng báo giá in ấn để trống.
+    hang_thuong_mai_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     line_no: Mapped[int] = mapped_column(Integer, nullable=False)
     # Mã PO của khách cho dòng này (cột "MÃ PO" trên mẫu báo giá thật) — tùy chọn, nhập tay.
     po_code: Mapped[str | None] = mapped_column(String(60), nullable=True)

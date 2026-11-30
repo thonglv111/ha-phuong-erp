@@ -97,6 +97,8 @@ import {
   Copy,
   FilePlus2,
   CalendarPlus,
+  Ban,
+  RotateCcw,
 } from "lucide-react";
 
 import "./khach-hang.css";
@@ -604,8 +606,6 @@ export function KhachHangPage({ navigate, onBadgeStale, eventTick = 0, openCusto
               <UploadCloud size={14} /> Nhập Excel
             </button>
           )}
-          {canReassign && (
-            <button type="button" className="lds-btn" onClick={openReassign} disabled={sales.length < 2}>
           <NutMisa
             duong="khach-hang"
             ten="khách hàng"
@@ -616,6 +616,8 @@ export function KhachHangPage({ navigate, onBadgeStale, eventTick = 0, openCusto
             onLoi={setListError}
             onImported={() => { setPage(1); load(); }}
           />
+          {canReassign && (
+            <button type="button" className="lds-btn" onClick={openReassign} disabled={sales.length < 2}>
               <ArrowLeftRight size={14} /> Điều chuyển
             </button>
           )}
@@ -1109,10 +1111,22 @@ function CustomerObjectPage({
   const [customer, setCustomer] = useState<CustomerRow | null>(null);
   // Số trên nhãn hai tab lịch sử (mọi trạng thái, mọi thời gian) — đi kèm câu tải hồ sơ.
   const [dem, setDem] = useState<{ don: number; bg: number } | null>(null);
+  const coLocLienHe = !useTat()("loc_theo_lien_he");
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("dashboard");
   // Kỳ xem + thống kê dùng chung ba tab Tổng quan / Mua hàng / Báo giá (tải MỘT lần mỗi kỳ).
   const sl = useSoLieuKhach(customerId, setTab as (t: TabSoLieu) => void);
+  // Đang lọc một người liên hệ: số trên nhãn hai tab lịch sử là của người đó.
+  const [demLh, setDemLh] = useState<{ don: number; bg: number } | null>(null);
+  useEffect(() => {
+    setDemLh(null);
+    if (!token || sl.lienHe == null) return;
+    let huy = false;
+    api.customers.demTab(token, customerId, sl.lienHe)
+      .then((r) => !huy && setDemLh({ don: r.so_don, bg: r.so_bao_gia }))
+      .catch(() => undefined);
+    return () => { huy = true; };
+  }, [token, customerId, sl.lienHe]);
   const panelRef = useRef<HTMLDivElement>(null);
   // Thẻ "Liên hệ chính" ở đầu hồ sơ đọc danh sách liên hệ THẬT (người is_primary, rồi người đầu).
   const [contacts, setContacts] = useState<CustomerContact[] | null>(null);
@@ -1220,7 +1234,7 @@ function CustomerObjectPage({
               onEdit={() => onEdit(customer)}
               onTaoPhieu={() => {
                 onClose();
-                navigate("tinh-gia", { taoPhieuTinhGia: true });
+                navigate("tinh-gia", { taoPhieuTinhGia: true, khachPhieuMoi: customer.id });
               }}
               onHen={() => {
                 setTab("care");
@@ -1240,8 +1254,8 @@ function CustomerObjectPage({
               {(
                 [
                   ["dashboard", "Tổng quan", <Gauge size={14} key="i" />, null],
-                  ["orders", "Lịch sử mua hàng", <ReceiptText size={14} key="i" />, dem.don],
-                  ["quotes", "Lịch sử báo giá", <FileText size={14} key="i" />, dem.bg],
+                  ["orders", "Lịch sử mua hàng", <ReceiptText size={14} key="i" />, (demLh ?? dem).don],
+                  ["quotes", "Lịch sử báo giá", <FileText size={14} key="i" />, (demLh ?? dem).bg],
                   ["care", "Chăm sóc", <HeartHandshake size={14} key="i" />, null],
                   ["notes", "Ghi chú", <StickyNote size={14} key="i" />, null],
                   ["contacts", "Liên hệ", <Users size={14} key="i" />, null],
@@ -1271,7 +1285,9 @@ function CustomerObjectPage({
                 </button>
               ))}
             </nav>
-            {(tab === "dashboard" || tab === "orders" || tab === "quotes") && <ThanhKy sl={sl} />}
+            {(tab === "dashboard" || tab === "orders" || tab === "quotes") && (
+              <ThanhKy sl={sl} lienHe={coLocLienHe ? contacts : null} />
+            )}
 
             <div className="kh__so-body">
               {tab === "dashboard" && (
@@ -1534,11 +1550,13 @@ function TheLienHeChinh({
 
   // Người liên hệ chính: dòng is_primary (máy chủ đã xếp lên đầu), không có thì người đầu tiên.
   // Khách cũ chưa khai bảng liên hệ nhưng còn ô "liên hệ nhanh" trên hồ sơ thì dùng tạm ô đó.
-  const chinh = contacts.find((c) => c.is_primary) ?? contacts[0] ?? null;
+  // Người đã ngừng dùng không đứng ở thẻ liên hệ chính và không đổi sang được.
+  const dung = contacts.filter((c) => c.active !== false);
+  const chinh = dung.find((c) => c.is_primary) ?? dung[0] ?? null;
   const ten = chinh?.name ?? customer.contact_name ?? null;
   const sdt = chinh ? chinh.phone : customer.phone;
   const email = chinh ? chinh.email : customer.email;
-  const khac = chinh ? contacts.filter((c) => c.id !== chinh.id) : [];
+  const khac = chinh ? dung.filter((c) => c.id !== chinh.id) : [];
 
   if (!ten) {
     return (
@@ -3748,14 +3766,29 @@ function ContactsTab({ customerId, onChanged, moThemTick = 0 }: {
     }
   }
 
-  async function remove(id: number) {
+  // Người đã có phiếu tính giá, báo giá hay đơn thì máy chủ chỉ cho ngừng dùng (giữ lịch sử, bộ lọc).
+  async function remove(c: CustomerContact) {
     if (!token) return;
     try {
-      await api.customers.deleteContact(token, customerId, id);
+      await api.customers.deleteContact(token, customerId, c.id);
       reload();
       onChanged?.();
     } catch {
-      setError("Xóa không thành công.");
+      setError(c.co_chung_tu ? "Ngừng dùng không thành công." : "Xóa không thành công.");
+    }
+  }
+
+  async function dungLai(c: CustomerContact) {
+    if (!token) return;
+    try {
+      await api.customers.updateContact(token, customerId, c.id, {
+        name: c.name, title: c.title, duty: c.duty, phone: c.phone, email: c.email, is_primary: false,
+        active: true,
+      });
+      reload();
+      onChanged?.();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Dùng lại không thành công.");
     }
   }
 
@@ -3860,7 +3893,8 @@ function ContactsTab({ customerId, onChanged, moThemTick = 0 }: {
             {items.map((c) => {
               const initials = c.name.trim().split(/\s+/).map(p => p[0]).filter(Boolean).slice(-2).join("").toUpperCase();
               return (
-                <div key={c.id} className={`kh__contact-card ${c.is_primary ? "kh__contact-card--primary" : ""}`}>
+                <div key={c.id}
+                  className={`kh__contact-card ${c.is_primary ? "kh__contact-card--primary" : ""}${c.active === false ? " kh__contact-card--ngung" : ""}`}>
                   <div className="kh__contact-header">
                     <div className="contact-avatar">{initials}</div>
                     <div className="kh__contact-info">
@@ -3869,8 +3903,10 @@ function ContactsTab({ customerId, onChanged, moThemTick = 0 }: {
                       </h4>
                       {/* Nhãn "Chính" nằm ở dòng chức vụ, không cạnh tên: dòng tên phải chừa chỗ cho
                           cụm nút sửa/xoá ở góc, thêm nhãn vào đó là tên bị cắt cụt. */}
-                      {(c.title || c.is_primary) && (
+                      {c.code && <p className="kh__contact-ma">{c.code}</p>}
+                      {(c.title || c.is_primary || c.active === false) && (
                         <p className="kh__contact-title">
+                          {c.active === false && <span className="kh__badge">Đã ngừng</span>}
                           {c.is_primary && (
                             <span className="kh__badge kh__badge--moss" style={{ flex: "none", fontSize: "12px", padding: "1px 6px", display: "inline-flex", alignItems: "center", gap: "2px" }}>
                               <CheckCircle2 size={10} /> Chính
@@ -3922,14 +3958,27 @@ function ContactsTab({ customerId, onChanged, moThemTick = 0 }: {
                       >
                         <PencilLine size={14} />
                       </button>
-                      <button
-                        type="button"
-                        className="contact-action-btn contact-action-btn--delete"
-                        onClick={() => remove(c.id)}
-                        title="Xoá liên hệ"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                      {c.active === false ? (
+                        <button type="button" className="contact-action-btn" onClick={() => dungLai(c)}
+                          title="Dùng lại người này">
+                          <RotateCcw size={14} />
+                        </button>
+                      ) : c.co_chung_tu ? (
+                        <button type="button" className="contact-action-btn contact-action-btn--delete"
+                          onClick={() => remove(c)}
+                          title="Ngừng dùng: người này đã có chứng từ nên không xoá, chứng từ cũ vẫn giữ tên">
+                          <Ban size={14} />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="contact-action-btn contact-action-btn--delete"
+                          onClick={() => remove(c)}
+                          title="Xoá liên hệ"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
