@@ -46,11 +46,14 @@ SAN_LUONG_TUNG_NGUOI = "san_luong_tung_nguoi"
 CHEP_HANG_KHACH_KHAC = "chep_hang_khach_khac"
 LOC_THEO_LIEN_HE = "loc_theo_lien_he"
 DIEU_CHUYEN_HAI_BUOC = "dieu_chuyen_hai_buoc"
+# Nhập / xuất qua lại với MISA (01/12/2026): không có module riêng, tắt thì router `/api/misa` trả 404 và
+# nút Xuất MISA / Nhập từ MISA ẩn ở mọi màn. Sao Việt Nhật bật, In Hà Phương tắt bằng `PHAN_HE_TAT`.
+MISA = "misa"
 CHI_BAT_KHI_KHAI = frozenset({THUONG_MAI, GIAO_HANG_HP, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
                               CHEP_HANG_KHACH_KHAC, LOC_THEO_LIEN_HE, DIEU_CHUYEN_HAI_BUOC})
 CAC_PHAN_HE = (LUONG, KHOAN, HOA_HONG, GIAO_HANG, TAI_SAN, CHAM_CONG, SUA_CHUA, KE_GIA, THUONG_MAI,
                GIAO_HANG_HP, DUYET_DON_MUA, THUE_GIA_CONG, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
-               CHEP_HANG_KHACH_KHAC, LOC_THEO_LIEN_HE, DIEU_CHUYEN_HAI_BUOC)
+               CHEP_HANG_KHACH_KHAC, LOC_THEO_LIEN_HE, DIEU_CHUYEN_HAI_BUOC, MISA)
 
 # Module quyền mất hẳn khi tắt phân hệ. `khoan` / `hoa_hong` không có module riêng — chúng nằm
 # trong màn khác nên tắt bằng cờ ở service và giao diện.

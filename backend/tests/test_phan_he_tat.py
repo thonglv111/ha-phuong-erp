@@ -101,3 +101,18 @@ def test_tat_hoa_hong_thi_chot_don_khong_chup_bieu(monkeypatch):
     monkeypatch.setattr(settings, "phan_he_tat", "")
     order_service._chup_hoa_hong(don, db=None)
     assert don.bac_hoa_hong == [{"den_ngay": 30, "pct": 0.02}]
+
+
+def test_tat_misa_thi_chan_moi_duong_misa(client, monkeypatch):
+    # In Hà Phương không dùng MISA (01/12/2026): khai `misa` ở PHAN_HE_TAT ⇒ cả router 404, admin cũng vậy.
+    monkeypatch.setattr(settings, "phan_he_bat", "")
+    h = _admin(client)
+    monkeypatch.setattr(settings, "phan_he_tat", "")
+    assert client.get("/api/misa/khach-hang.xlsx", headers=h).status_code == 200
+    monkeypatch.setattr(settings, "phan_he_tat", "misa")
+    assert "misa" in client.get("/api/auth/permissions", headers=h).json()["phan_he_tat"]
+    for duong in ("khach-hang.xlsx", "nha-cung-cap.xlsx", "vat-tu.xlsx"):
+        assert client.get(f"/api/misa/{duong}", headers=h).status_code == 404
+    tep = {"file": ("a.xlsx", b"x", "application/octet-stream")}
+    for duong in ("khach-hang", "nha-cung-cap", "vat-tu", "so-du/phai_thu"):
+        assert client.post(f"/api/misa/{duong}?mode=preview", headers=h, files=tep).status_code == 404
