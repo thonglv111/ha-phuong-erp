@@ -1613,6 +1613,7 @@ function TheLienHeChinh({
               type="button"
               className="kh__hd-doi-btn"
               aria-expanded={doiMo}
+              title="Chọn người khác làm liên hệ chính"
               onClick={() => setDoiMo((v) => !v)}
             >
               Đổi
@@ -1655,7 +1656,7 @@ function TheLienHeChinh({
 
       {tomTatKhac && (
         <button type="button" className="kh__hd-lh-khac" onClick={onXemLienHe}>
-          {tomTatKhac} <ArrowRight size={13} aria-hidden="true" />
+          Liên hệ khác: {tomTatKhac} <ArrowRight size={13} aria-hidden="true" />
         </button>
       )}
     </div>

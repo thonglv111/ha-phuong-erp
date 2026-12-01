@@ -8432,6 +8432,9 @@ export interface ReceivableItemRow {
   remaining_amount: number;
   /** Tiền trả lại khách không gắn đơn cộng nợ lại vào hoá đơn này (17/10/2026). */
   hoan_khong_don?: number;
+  /** In Hà Phương: người liên hệ của đơn bán (null = đơn chưa ghi người). */
+  contact_id?: number | null;
+  lien_he_ten?: string | null;
 }
 
 export interface ReceivableReceiptRow {

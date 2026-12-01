@@ -535,7 +535,7 @@ export function TrangBaoGiaThuongMai({ quotationId, statuses, navigate, onClose,
           </div>
         </div>
       )}
-      {in_ && d && <QuotationPrintModal d={d} canDownload={suaDuoc} onClose={() => setIn(false)} />}
+      {in_ && d && <QuotationPrintModal d={d} canDownload={suaDuoc} thuongMai onClose={() => setIn(false)} />}
     </main>
   );
 }
