@@ -10,6 +10,7 @@ Số đối chiếu lấy từ sổ lương T08/2026 (sheet DOANH THU T8, Lươn
 from __future__ import annotations
 
 from datetime import date
+from itertools import count
 
 from app.db import SessionLocal
 from app.models.accounting import (
@@ -31,6 +32,8 @@ from app.security import hash_password
 from app.services.hoa_hong_service import HoaHongService
 
 KY_TU, KY_DEN = date(2026, 8, 1), date(2026, 8, 31)
+# Mã nhân viên lấy từ bộ đếm: `hash(ten) % 9000` đổi theo từng lần chạy Python nên có lúc trùng mã.
+_SO_NV = count(1000)
 
 
 def _sales(ten: str, *, pct: float = 0.05, bac: list | None = None) -> tuple[int, int]:
@@ -40,7 +43,7 @@ def _sales(ten: str, *, pct: float = 0.05, bac: list | None = None) -> tuple[int
         u = User(username=f"sale-{ten}", name=ten, password_hash=hash_password("x"))
         db.add(u)
         db.flush()
-        e = Employee(code=f"NVKD{abs(hash(ten)) % 9000 + 1000}", full_name=ten,
+        e = Employee(code=f"NVKD{next(_SO_NV)}", full_name=ten,
                      hire_date=date(2020, 1, 1), user_id=u.id, status=STATUS_ACTIVE)
         db.add(e)
         db.flush()
