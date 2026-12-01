@@ -1,7 +1,8 @@
 // Hộp Thêm hàng / Sửa tồn của màn Tồn kho (28/10/2026, spec `2026-10-28-kho-them-xoa-import-export`).
 //
 // Một dòng của file nhập tồn — cùng cột, cùng luật, cùng câu lỗi (máy chủ kiểm chung một đường).
-// Mã chưa có trong danh mục (01/12/2026): bấm "Tạo mã mới" để ghi mã, loại hàng, tên, định lượng —
+// Mã chưa có trong danh mục (01/12/2026): dòng "Tạo mã mới" ghim đáy danh sách của ô Vật tư (gõ tìm
+// không ra thì dòng đó mang luôn mã vừa gõ) mở các ô mã, loại hàng, tên, định lượng —
 // Lưu một lần là máy chủ vừa tạo mã vào danh mục Giấy / Vật tư khác vừa nhập tồn. Nút này chỉ hiện với
 // người có quyền Thêm ở danh mục đó (máy chủ gác lại cùng ô quyền).
 // Trùng mã + khổ + đơn vị gốc với dòng đang có = CẬP NHẬT: số tăng thành lô mới theo giá ghi ở đây,
@@ -43,10 +44,15 @@ const soChu = (n: number) => dinhDangSo(String(n).replace(".", ","));
 
 /** Một ô của form: nhãn + ô nhập + lỗi máy chủ trả cho đúng cột này. Đặt NGOÀI hộp — định nghĩa
  *  trong thân hộp thì mỗi phím gõ dựng lại ô và ô mất con trỏ. */
-function O({ cot, bat, loi, children }: { cot: string; bat?: boolean; loi: string[]; children: ReactNode }) {
+function O({ cot, bat, loi, phu, children }: {
+  cot: string; bat?: boolean; loi: string[]; children: ReactNode;
+  /** Nút phụ đứng cùng hàng với nhãn, bên phải — không thêm dòng. */
+  phu?: ReactNode;
+}) {
+  const nhan = <label>{cot}{bat && <em> *</em>}</label>;
   return (
     <div className="tkh-o">
-      <label>{cot}{bat && <em> *</em>}</label>
+      {phu ? <div className="tkh-o__dau">{nhan}{phu}</div> : nhan}
       {children}
       {loi.map((x) => <p key={x} className="tkh-loi">{x}</p>)}
     </div>
@@ -255,10 +261,13 @@ export function HopThemHang({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [f.loai, taoMoi],
   );
-  function doiCach(moi: boolean) {
+  /** Đổi giữa chọn mã có sẵn và tạo mã mới. `ma`: chuỗi người vừa gõ tìm mà không ra — điền sẵn làm mã. */
+  function doiCach(moi: boolean, ma = "") {
     setTaoMoi(moi);
-    setF((x) => ({ ...x, ma: "", dvt: "", loai: moi && loaiDuoc.length === 1 ? loaiDuoc[0].gt : "", ten: "", dinh_luong: "" }));
+    setF((x) => ({ ...x, ma: moi ? ma : "", dvt: "", loai: moi && loaiDuoc.length === 1 ? loaiDuoc[0].gt : "", ten: "", dinh_luong: "" }));
   }
+  // Chuỗi tìm trông như một mã (một cụm, không dấu cách) thì điền sẵn; gõ theo tên thì để ô mã trống.
+  const maTuTim = (q: string) => (/^\S{1,50}$/.test(q.trim()) ? q.trim().toUpperCase() : "");
   const tieuDe = dong ? "Sửa tồn" : "Thêm hàng";
 
   return (
@@ -278,14 +287,12 @@ export function HopThemHang({
           {taoMoi ? (
             <>
               <div className="tkh-hai">
-                <O cot="Mã hàng" loi={loiO("Mã hàng")} bat>
+                <O cot="Mã hàng mới" loi={loiO("Mã hàng")} bat
+                  phu={<button type="button" className="tkh-o__phu" onClick={() => doiCach(false)}>Chọn mã có sẵn</button>}>
                   <div className="tkh-nhap tkh-nhap--nho">
-                    <input value={f.ma} aria-label="Mã hàng" maxLength={50} autoFocus
+                    <input value={f.ma} aria-label="Mã hàng" maxLength={50} autoFocus={!f.ma}
                       onChange={(e) => dat("ma", e.target.value)} placeholder="Mã chưa có trong danh mục" />
                   </div>
-                  <button type="button" className="tkh-lk tkh-lk--dau" onClick={() => doiCach(false)}>
-                    Chọn mã có sẵn trong danh mục
-                  </button>
                 </O>
                 <O cot="Loại hàng" loi={loiO("Loại hàng")} bat>
                   <select className="tkh-nhap tkh-nhap--nho tkh-chon" value={f.loai} aria-label="Loại hàng"
@@ -297,7 +304,7 @@ export function HopThemHang({
               </div>
               <O cot="Tên hàng" loi={loiO("Tên hàng")} bat>
                 <div className="tkh-nhap">
-                  <input value={f.ten} aria-label="Tên hàng" maxLength={150}
+                  <input value={f.ten} aria-label="Tên hàng" maxLength={150} autoFocus={!!f.ma}
                     onChange={(e) => dat("ten", e.target.value)} />
                 </div>
               </O>
@@ -329,12 +336,11 @@ export function HopThemHang({
                 portal
                 disabled={!!dong}
                 className="rc-input tkh-chon-hang"
+                hanhDong={!dong && loaiDuoc.length > 0 ? {
+                  nhan: (q) => (maTuTim(q) ? `Tạo mã mới “${maTuTim(q)}”` : "Tạo mã mới chưa có trong danh mục"),
+                  chon: (q) => doiCach(true, maTuTim(q)),
+                } : undefined}
               />
-              {!dong && loaiDuoc.length > 0 && (
-                <button type="button" className="tkh-lk tkh-lk--dau" onClick={() => doiCach(true)}>
-                  Mã chưa có trong danh mục? Tạo mã mới
-                </button>
-              )}
             </O>
           )}
           <div className="tkh-hai">
@@ -387,7 +393,9 @@ export function HopThemHang({
               <div className="tkh-nhap tkh-nhap--nho">
                 <OGoDinhDang inputMode="decimal" value={f.don_gia} aria-label="Đơn giá"
                   onChange={(e) => dat("don_gia", dinhDangSo(e.target.value))} />
-                <span>đ / {f.dvt ? (donVi.find((d) => d.ma === f.dvt)?.ten ?? f.dvt) : "ĐVT"}</span>
+                <span>đ / {f.dvt
+                  ? (donVi.find((d) => d.ma === f.dvt)?.ten ?? donViMoi.find((d) => d.ma === f.dvt)?.ten ?? f.dvt)
+                  : "ĐVT"}</span>
               </div>
             </O>
             <O cot="Vị trí" loi={loiO("Vị trí")}>

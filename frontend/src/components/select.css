@@ -173,6 +173,19 @@
 .sel__group + .sel__opt {
   margin-top: 0;
 }
+/* Dòng hành động (prop `hanhDong`) — dính đáy danh sách khi cuộn, tách khỏi các lựa chọn bằng một vạch. */
+.sel__opt.sel__hanh-dong {
+  position: sticky;
+  bottom: -4px;
+  margin: 4px -4px -4px;
+  padding: 9px 14px;
+  border-radius: 0;
+  background: #ffffff;
+  border-top: 1px solid #f1f5f9;
+  z-index: 1;
+}
+.sel__opt.sel__hanh-dong.is-active { background: var(--rule-hair, #f1f5f9); }
+.sel__hanh-dong-dau { width: 14px; text-align: center; font-size: 15px; line-height: 1; color: var(--ash-2, #64748b); }
 .sel__empty {
   padding: 10px;
   font-size: 12.5px;
