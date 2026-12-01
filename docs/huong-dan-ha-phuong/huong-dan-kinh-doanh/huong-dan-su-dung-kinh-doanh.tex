@@ -220,7 +220,11 @@ sơ khách liệt kê từng người. Mỗi người có một mã do phần m�
 khách nào.
 
 Người liên hệ được ghi lên phiếu tính giá (ô người nhận), báo giá và đơn. Báo giá lập từ phiếu chép người liên hệ của
-phiếu, đơn lên từ báo giá chép của báo giá. Đơn thương mại có ô \oo{Người liên hệ} riêng (mục \ref{thuong-mai-lap}).
+phiếu, đơn lên từ báo giá chép của báo giá. Đơn thương mại có ô \oo{Người nhận} riêng (mục \ref{thuong-mai-lap}). Ô
+chọn người chỉ hiện tên và số điện thoại, không hiện mã. Mã xem ở tab \oo{Liên hệ}.
+
+Góc phải đầu hồ sơ khách là thẻ liên hệ chính: tên, chức vụ, nút gọi. Nút \oo{Đổi} chọn người khác làm liên hệ
+chính. Dòng \oo{Liên hệ khác} dưới thẻ nêu những người còn lại, bấm vào thì sang tab \oo{Liên hệ}.
 
 Sửa tên, chức vụ, điện thoại của một người thì phiếu, báo giá, đơn đã lập vẫn in theo thông tin lúc lập. Số liệu và
 công nợ vẫn tính cho đúng người đó, vì phần mềm nhận người theo mã chứ không theo tên.
@@ -877,8 +881,11 @@ Bấm \oo{Lưu báo giá}. Báo giá ở trạng thái \oo{Nháp}, vẫn sửa t
 \oo{Lưu thay đổi}. Gửi bản báo giá cho khách như sau:
 
 \begin{enumerate}
-\item Bấm \oo{Xem bản in}. Hộp in của trình duyệt mở ra với bản báo giá cùng khuôn báo giá in ấn: tên công ty,
-khách, người nhận, địa chỉ giao, bảng mặt hàng (cột mô tả là tên mặt hàng), tổng tiền và điều khoản.
+\item Bấm \oo{Xem bản in}. Hộp in của trình duyệt mở ra với \q{Bảng báo giá chi tiết} khổ A4 ngang: tên công ty,
+khách, người nhận, địa chỉ giao, rồi bảng mặt hàng gồm \oo{Nội dung}, \oo{ĐVT}, \oo{Số lượng}, \oo{Đơn giá},
+\oo{Thành tiền}, \oo{Thuế suất}, \oo{Tiền thuế}, \oo{Thành tiền có thuế} và \oo{Ghi chú} của dòng. Cuối bảng là dòng
+\oo{Tổng cộng} và dòng \oo{Bằng chữ} đọc số tiền có thuế, sau đó là điều khoản. Đơn giá in ra là giá đã trừ chiết
+khấu, nên số lượng nhân đơn giá khớp thành tiền. Báo giá thương mại không có cột ảnh minh họa như báo giá in ấn.
 \item Chọn máy in để in giấy, hoặc chọn lưu PDF để gửi qua Zalo, email.
 \item Gửi xong thì bấm \oo{Gửi khách}. Báo giá sang \oo{Đã gửi khách} và khoá sửa. Báo giá thương mại không có bước
 trình duyệt.
@@ -913,8 +920,8 @@ thêm ở Đơn hàng thương mại.
 \begin{itemize}
 \item \oo{Khách hàng}: bắt buộc. Gõ tên, mã hoặc số điện thoại để tìm. Khách mua lẻ không lấy tên thì chọn khách
 \q{Khách lẻ} (người quản trị khai một lần ở màn Khách hàng, phần mềm không tự tạo).
-\item \oo{Người liên hệ}: chọn khách xong thì tự điền người liên hệ chính của khách. Bấm để đổi người, hoặc chọn
-không ghi người liên hệ. Người liên hệ của đơn dùng để lọc số liệu ở hồ sơ khách (mục \ref{khach-lien-he}) và chia
+\item \oo{Người nhận}: chọn khách xong thì tự điền người liên hệ chính của khách. Bấm để đổi người, hoặc chọn
+\oo{Không ghi người nhận}. Người liên hệ của đơn dùng để lọc số liệu ở hồ sơ khách (mục \ref{khach-lien-he}) và chia
 công nợ theo người (chương \ref{tien}).
 \item Bảng mặt hàng: gõ mã hoặc tên hàng ở ô \oo{Mặt hàng}, chọn \oo{Đơn vị}, gõ \oo{Số lượng}. Ô \oo{Đơn giá}
 (chưa VAT) tự lấy giá bán khai cho đơn vị đó, gõ đè được. Đơn vị chưa khai giá thì ô trống, bạn gõ giá. Ô
@@ -1028,12 +1035,14 @@ người đó. Bấm vào dòng thì ngăn công nợ mở sẵn ở người đ
 chia theo người: bảng vẫn chỉ còn khách của người đó nhưng số là của cả khách, đầu bảng ghi \q{Kỳ đã qua nên số là
 của cả khách, chưa chia theo người liên hệ}.
 
-Bấm vào dòng khách để mở ngăn công nợ. Trên hàng tab có ô chọn người liên hệ: \oo{Mọi người liên hệ}, rồi từng người
-kèm số còn nợ, ví dụ \q{Đỗ Văn Hùng còn nợ 170.000 đ}. Chọn một người thì:
+Bấm vào dòng khách để mở ngăn công nợ. Đầu tab \oo{Còn nợ} có dải nút \oo{Người liên hệ}: \oo{Tất cả}, rồi từng
+người kèm số còn nợ, ví dụ \q{Đỗ Văn Hùng 400.000 đ}. Đang ở \oo{Tất cả} mà nợ ghi cho từ hai người trở lên thì bảng
+hoá đơn ghi tên người: nhóm theo đơn bán thì tên nằm ở dòng đơn, xếp theo hạn thu thì tên nằm dưới mã đơn. Bấm một
+người thì:
 
 \begin{itemize}
 \item Tab \oo{Còn nợ} chỉ còn hoá đơn của người đó, số \oo{Còn nợ tới} ở cột phải đổi theo, dòng \oo{Người liên hệ}
-ở cột phải hiện người đang chọn. Hạn mức vẫn hiện theo khách. Dưới ô chọn có dòng nhắc tiền khách đang để là của
+ở cột phải hiện người đang chọn. Hạn mức vẫn hiện theo khách. Dưới dải nút có dòng nhắc tiền khách đang để là của
 chung công ty.
 \item Tab \oo{Sao kê} chỉ còn phát sinh của người đó: dư đầu kỳ, hoá đơn, phần tiền thu đã trừ vào hoá đơn của
 người đó, dư cuối kỳ. \oo{In sao kê} in theo đúng người đang chọn.
