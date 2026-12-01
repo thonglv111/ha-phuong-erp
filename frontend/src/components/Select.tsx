@@ -60,6 +60,9 @@ interface SelectProps<T extends SelectValue> {
   /** Class THÊM cho popover. Cần vì bản `portal` treo ở `document.body`, ra NGOÀI mọi selector
    *  bọc theo màn — không có class riêng thì màn không cách nào chỉnh được cái danh sách. */
   listClassName?: string;
+  /** Một dòng hành động ghim ở đáy danh sách (vd "Tạo mã mới" khi tìm không ra). `nhan` nhận chuỗi đang
+   *  gõ để đổi chữ theo; `chon` nhận chuỗi đó rồi danh sách đóng. Phím ↓ đi tới dòng này sau dòng cuối. */
+  hanhDong?: { nhan: (query: string) => string; chon: (query: string) => void };
 }
 
 export function Select<T extends SelectValue>({
@@ -78,6 +81,7 @@ export function Select<T extends SelectValue>({
   dropUp = false,
   className,
   listClassName,
+  hanhDong,
 }: SelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -174,7 +178,14 @@ export function Select<T extends SelectValue>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // Dòng hành động đứng sau dòng cuối: chỉ số `shown.length`.
+  const iHanhDong = hanhDong ? shown.length : -1;
   function choose(i: number) {
+    if (i === iHanhDong && hanhDong) {
+      setOpen(false);
+      hanhDong.chon(query);
+      return;
+    }
     const opt = shown[i];
     if (!opt || opt.disabled) return;
     onChange(opt.value);
@@ -198,7 +209,7 @@ export function Select<T extends SelectValue>({
       setOpen(false);
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((a) => Math.min(a + 1, shown.length - 1));
+      setActive((a) => Math.min(a + 1, shown.length - (hanhDong ? 0 : 1)));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((a) => Math.max(a - 1, 0));
@@ -312,6 +323,22 @@ export function Select<T extends SelectValue>({
         </li>
         </Fragment>
       ))}
+      {hanhDong && (
+        <li
+          id={`${listId}-${iHanhDong}`}
+          role="option"
+          aria-selected={false}
+          className={`sel__opt sel__hanh-dong${active === iHanhDong ? " is-active" : ""}`}
+          onMouseEnter={() => setActive(iHanhDong)}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            choose(iHanhDong);
+          }}
+        >
+          <span className="sel__hanh-dong-dau" aria-hidden="true">+</span>
+          <span className="sel__opt-label">{hanhDong.nhan(query)}</span>
+        </li>
+      )}
     </ul>
   );
 

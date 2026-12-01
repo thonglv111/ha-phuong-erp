@@ -92,28 +92,35 @@ COT: tuple[Cot, ...] = (
     Cot("dvt", "ĐVT", 8, True, "@", "center",
         "Đơn vị đã khai của mặt hàng, hoặc đơn vị quy đổi được (ví dụ ram, hệ thống quy về tờ)."),
     Cot("so_luong", "Số lượng", 12, True, "General", "right", "Số tồn thực tế theo ĐVT ở cột trước."),
-    Cot("don_gia", "Đơn giá", 12, True, "General", "right",
-        "Giá theo ĐVT ở cột trước, đơn vị đồng. File xuất ra là giá bình quân của hàng còn tồn.", tien=True),
+    # Không đánh (*): máy chủ chỉ đòi đơn giá ở mặt hàng chưa có trong kho (`kiem_sau_so`); hàng đang có
+    # bỏ trống thì phần tăng lấy giá lô nhập gần nhất (`_dong_tang`).
+    Cot("don_gia", "Đơn giá", 12, False, "General", "right",
+        "Giá theo ĐVT ở cột trước, đơn vị đồng. Bắt buộc với mặt hàng chưa có trong kho. Mặt hàng đang có "
+        "mà bỏ trống thì phần tăng lấy giá lô nhập gần nhất. File xuất ra là giá bình quân của hàng còn tồn.",
+        tien=True),
     Cot("thanh_tien", "Thành tiền", 14, False, "#,##0", "right", "Số lượng nhân đơn giá.", tien=True),
     Cot("vi_tri", "Vị trí", 9, False, "@", "center", "Vị trí đã khai trong kho."),
-    Cot("hsd", "Hạn dùng", 11, False, "dd/mm/yyyy", "center", "Dạng dd/mm/yyyy."),
+    Cot("hsd", "Hạn dùng", 11, False, "dd/mm/yyyy", "center",
+        "Dạng dd/mm/yyyy. Ghi vào lô nhập mới khi số lượng tăng."),
     Cot("ngay_nhap", "Ngày nhập", 11, False, "dd/mm/yyyy", "center",
         "Dạng dd/mm/yyyy. Bỏ trống thì lấy ngày hôm nay."),
-    Cot("ncc", "Nhà cung cấp", 20, False, "@", "left", ""),
-    Cot("ghi_chu", "Ghi chú", 24, False, "@", "left", ""),
+    Cot("ncc", "Nhà cung cấp", 20, False, "@", "left", "Ghi vào lô nhập mới khi số lượng tăng."),
+    Cot("ghi_chu", "Ghi chú", 24, False, "@", "left", "Ghi vào phiếu nhập hoặc phiếu xuất của dòng này."),
 )
 NHAN = {c.khoa: c.nhan for c in COT}
 LUU_Y = (
-    "Mỗi mặt hàng được xác định bằng Mã hàng, Khổ và ĐVT. Mặt hàng đã có trong kho thì dòng trong file sẽ "
-    "cập nhật lại số lượng, không tạo dòng mới.",
+    "Mỗi mặt hàng được xác định bằng Mã hàng, Khổ và đơn vị lưu kho. Mặt hàng đã có trong kho thì dòng "
+    "trong file cập nhật lại số tồn, không tạo dòng mới.",
     "Cùng mã nhưng khác khổ là hai mặt hàng khác nhau.",
-    "Mỗi mặt hàng chỉ ghi một dòng. Ghi 2 ram và 1000 tờ cho cùng một khổ là trùng.",
+    "Mỗi mặt hàng chỉ ghi một dòng. ĐVT quy đổi được về cùng đơn vị lưu kho là cùng một mặt hàng: ghi "
+    "2 ram và 1000 tờ cho cùng một khổ là trùng.",
     "Số lượng tăng thì phần tăng thành lô mới theo đơn giá và ngày nhập của dòng. Số lượng giảm thì trừ vào "
     "lô nhập trước.",
     "Ngày nhập trước kỳ báo cáo thì được tính vào tồn đầu kỳ, trong kỳ thì tính vào nhập trong kỳ. Không nhập "
     "được vào kỳ đã khoá sổ hoặc đã tính giá.",
     "Mã chưa có trong danh mục thì hệ thống tạo mã mới vào danh mục Giấy hoặc Vật tư khác theo cột Loại hàng, "
-    "lấy tên ở cột Tên hàng và ĐVT ở cột ĐVT. Cần quyền thêm mã ở danh mục đó.",
+    "lấy tên ở cột Tên hàng. Vật tư khác lấy ĐVT ở cột ĐVT làm đơn vị của mã. Giấy luôn có hai đơn vị "
+    "tờ và kg. Cần quyền thêm mã ở danh mục đó.",
     "File có lỗi thì không dòng nào được ghi, kể cả mã mới. Sửa hết lỗi theo thông báo rồi nhập lại.",
     "File chỉ nhập được vào đúng kho đã tải file về.",
 )
