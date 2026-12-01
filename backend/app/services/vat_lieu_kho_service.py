@@ -378,15 +378,27 @@ class VatLieuKhoService:
         return self.repo.dem_theo_cot(kind, cot, **kw)
 
     def create(self, kind: str, data: dict, actor_id: int | None = None):
+        obj = self.tao_chua_chot(kind, data, actor_id=actor_id)
+        # Repo chỉ `flush()`; chốt Ở ĐÂY để bản ghi và dòng nhật ký đi chung một giao dịch —
+        # cùng luật với 7 danh mục dùng `services/catalog_base.CatalogService`.
+        self.repo.chot_giao_dich()
+        return obj
+
+    def tao_chua_chot(self, kind: str, data: dict, *, actor_id: int | None = None, audit=None):
+        """Tạo một mã đúng luật của `create` nhưng KHÔNG chốt giao dịch — cho nơi gọi đang gom nhiều
+        việc vào một giao dịch (nhập tồn kho tự tạo mã mới, 01/12/2026: xem trước chạy thật rồi
+        rollback, mã mới phải rollback theo). `audit` ghi nhật ký với `commit=False`; vắng thì dùng
+        `self.audit` (đường `create`, chốt ngay sau đó)."""
         self._chan_tao_tay(kind)
         self._validate(kind, data)
         if self.repo.find_by_ma(kind, data["ma"]) is not None:
             raise VatLieuKhoDuplicate("Mã đã tồn tại.")
         obj = self.repo.create(kind, data)
-        nk.ghi_tao(self.audit, actor_id=actor_id, loai=kind, obj=obj)
-        # Repo chỉ `flush()`; chốt Ở ĐÂY để bản ghi và dòng nhật ký đi chung một giao dịch —
-        # cùng luật với 7 danh mục dùng `services/catalog_base.CatalogService`.
-        self.repo.chot_giao_dich()
+        if audit is not None:
+            audit.create(actor_user_id=actor_id, action=nk.ACTION_TAO, target=f"{kind}:{obj.id}",
+                         detail=str(obj.ten or obj.ma), commit=False)
+        else:
+            nk.ghi_tao(self.audit, actor_id=actor_id, loai=kind, obj=obj)
         return obj
 
     def update(self, kind: str, item_id: int, data: dict, actor_id: int | None = None):

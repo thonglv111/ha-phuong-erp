@@ -26,7 +26,9 @@ from tests.test_kho_lo_giay import _don_vi
 PW = "pw123456"
 
 
-def _nguoi(username: str, kho_id: int, *, adjust: bool = True, nguong: bool = False) -> dict:
+def _nguoi(username: str, kho_id: int, *, adjust: bool = True, nguong: bool = False,
+           danh_muc: tuple[str, ...] = ()) -> dict:
+    """`danh_muc`: các module danh mục ("dm_giay", "dm_vat_tu") người này được Thêm mã."""
     db = SessionLocal()
     try:
         dept = DepartmentRepository(db).get_by_name("Kho") or DepartmentRepository(db).create(name="Kho")
@@ -35,6 +37,9 @@ def _nguoi(username: str, kho_id: int, *, adjust: bool = True, nguong: bool = Fa
         roles.set_permission(role_id=role.id, module_key=khoa_kho(kho_id), can_read=True,
                              can_adjust=adjust, can_view_cost=True, can_set_threshold=nguong,
                              scope=SCOPE_ALL)
+        for mod in danh_muc:
+            roles.set_permission(role_id=role.id, module_key=mod, can_read=True, can_create=True,
+                                 scope=SCOPE_ALL)
         u = UserRepository(db).create(username=username, name=username, password_hash=hash_password(PW))
         UserRepository(db).set_assignment(u, department_id=dept.id, role_id=role.id, is_active=True)
         db.commit()
@@ -489,9 +494,104 @@ def test_import_file_kho_khac_va_thieu_cot(client):
     r = _gui(client, kho2, _login(client, "thukho2"), wb)
     assert r.status_code == 422 and "đúng kho" in r.json()["detail"]
     ws = wb["Tồn kho"]
-    ws.delete_cols(6)   # bỏ cột ĐVT
+    ws.delete_cols([c.value for c in ws[1]].index("ĐVT (*)") + 1)   # bỏ cột ĐVT
     r = _gui(client, kho_id, h, wb)
     assert r.status_code == 422 and "ĐVT" in r.json()["detail"]
+
+
+# ---------- mã mới tự tạo vào danh mục (01/12/2026) ----------
+
+
+def _nguoi_tao_ma(username: str, kho_id: int, *danh_muc: str) -> None:
+    _nguoi(username, kho_id, danh_muc=danh_muc)
+
+
+def _dem_ma(model, ma: str) -> int:
+    db = SessionLocal()
+    try:
+        return db.query(model).filter(model.ma == ma).count()
+    finally:
+        db.close()
+
+
+def test_them_hang_ma_moi_tao_vao_danh_muc(client):
+    admin = _admin(client)
+    kho_id = _mk_kho(client, admin)
+    _don_vi()
+    _nguoi_tao_ma("thukho", kho_id, "dm_vat_tu")
+    h = _login(client, "thukho")
+    d = dict(ma="VPP-BUT", loai_hang="Vật tư khác", ten="Bút bi xanh", dvt="kg", so_luong=10, don_gia=5000)
+    xem = _them(client, kho_id, h, xem_truoc=True, **d).json()
+    assert xem["hop_le"] and xem["ma_moi"] == ["VPP-BUT (Vật tư khác)"] and not xem["da_ghi"], xem
+    assert _dem_ma(VatTuInAn, "VPP-BUT") == 0          # xem trước thì mã mới rollback theo
+    kq = _them(client, kho_id, h, **d).json()
+    assert kq["da_ghi"] and kq["tao_moi"] == 1, kq
+    db = SessionLocal()
+    try:
+        vt = db.query(VatTuInAn).filter(VatTuInAn.ma == "VPP-BUT").one()
+        assert (vt.ten, vt.don_vi_gia, vt.la_thanh_pham) == ("Bút bi xanh", "kg", False)
+    finally:
+        db.close()
+    assert _ton(kho_id) == 10
+    # Lần sau mã đã có: không cần loại, không tạo nữa.
+    kq = _them(client, kho_id, h, ma="VPP-BUT", dvt="kg", so_luong=12, don_gia=5000).json()
+    assert kq["da_ghi"] and kq["ma_moi"] == [] and kq["cap_nhat"] == 1, kq
+
+
+def test_ma_moi_thieu_quyen_loai_ten(client):
+    kho_id, h = _moc(client)      # thủ kho KHÔNG có quyền Thêm ở danh mục
+    loi = lambda **d: " | ".join(x["ly_do"] for x in _them(client, kho_id, h, **d).json()["loi"])  # noqa: E731
+    co_ban = dict(ma="MOI1", dvt="kg", so_luong=1, don_gia=1)
+    assert "ghi Loại hàng" in loi(**co_ban)
+    assert "cần quyền thêm ở danh mục Vật tư khác" in loi(loai_hang="Vật tư khác", ten="X", **co_ban)
+    assert _dem_ma(VatTuInAn, "MOI1") == 0
+
+    _nguoi_tao_ma("thukho9", kho_id, "dm_giay", "dm_vat_tu")
+    h9 = _login(client, "thukho9")
+    loi9 = lambda **d: " | ".join(x["ly_do"] for x in _them(client, kho_id, h9, **d).json()["loi"])  # noqa: E731
+    assert "ghi Tên hàng" in loi9(loai_hang="Giấy", **co_ban)
+    assert "không hợp lệ" in loi9(loai_hang="Mực", ten="X", **co_ban)
+    assert "Định lượng phải" in loi9(loai_hang="Giấy", ten="X", dinh_luong="abc", **co_ban)
+    _vat_tu(ma="KEO")
+    assert "đang ở danh mục Vật tư khác" in loi9(ma="KEO", loai_hang="Giấy", dvt="kg", so_luong=1, don_gia=1)
+
+
+def test_import_ma_moi_nhieu_kho_va_loi_thi_khong_tao(client):
+    admin = _admin(client)
+    kho_id = _mk_kho(client, admin)
+    _don_vi()
+    _nguoi_tao_ma("thukho", kho_id, "dm_giay")
+    h = _login(client, "thukho")
+    wb = _file(client, kho_id, h)
+    ws = wb["Tồn kho"]
+    for r, (kr, kd) in enumerate(((790, 1090), (650, 860)), start=2):
+        _ghi_dong(ws, r, **{"Mã hàng": "IVORY300", "Loại hàng": "Giấy", "Tên hàng": "Ivory 300",
+                            "Định lượng": 300, "Khổ rộng": kr, "Khổ dài": kd, "ĐVT": "ram",
+                            "Số lượng": 2, "Đơn giá": 900_000})
+    _ghi_dong(ws, 4, **{"Mã hàng": "SAI", "ĐVT": "kg", "Số lượng": 1, "Đơn giá": 1})
+    kq = _gui(client, kho_id, h, wb, "commit").json()
+    assert not kq["da_ghi"] and [x["dong"] for x in kq["loi"]] == [4], kq
+    assert _dem_ma(GiayNguyen, "IVORY300") == 0 and _lo(kho_id) == []   # một dòng lỗi ⇒ mã mới cũng không
+
+    ws.delete_rows(4)
+    kq = _gui(client, kho_id, h, wb, "commit").json()
+    assert kq["da_ghi"] and kq["tao_moi"] == 2 and kq["ma_moi"] == ["IVORY300 (Giấy)"], kq
+    db = SessionLocal()
+    try:
+        g = db.query(GiayNguyen).filter(GiayNguyen.ma == "IVORY300").one()
+        assert (g.ten, g.gsm, g.don_vi_gia) == ("Ivory 300", 300, "kg")
+    finally:
+        db.close()
+    assert _ton(kho_id) == 2000      # 2 ram × 500 tờ × 2 khổ
+
+
+def test_export_co_cot_loai_hang(client):
+    kho_id, h = _moc(client)
+    _vat_tu(ma="KEO")
+    _them(client, kho_id, h, ma="KEO", dvt="kg", so_luong=3, don_gia=10)
+    ws = _file(client, kho_id, h, "xuat-excel")["Tồn kho"]
+    nhan = [c.value for c in ws[1]]
+    assert ws.cell(row=2, column=nhan.index("Loại hàng") + 1).value == "Vật tư khác"
 
 
 def test_export_roi_import_lai_khong_doi(client):
