@@ -99,7 +99,8 @@ def test_sua_dong_luc_nhap(client, bat_tm):
 
 
 def test_loc_danh_sach_theo_san_xuat_hay_thuong_mai(client, bat_tm):
-    """Nút Lọc của Đơn hàng bán: `ban=thuong_mai` chỉ đơn TM, `ban=san_xuat` mọi đơn còn lại."""
+    """Bật phân hệ thì đơn thương mại và đơn sản xuất là hai màn riêng (30/11/2026): `loai=thuong_mai`
+    chỉ đơn TM, `loai=san_xuat` (mặc định) mọi đơn còn lại."""
     h = _admin(client)
     hid, dv = _hang(client, h)
     kh = _khach(client, h)
@@ -112,14 +113,14 @@ def test_loc_danh_sach_theo_san_xuat_hay_thuong_mai(client, bat_tm):
         db.get(Order, ids[1]).source_type = "bao_gia"
         db.commit()
 
-    def ds(ban):
-        r = client.get(f"/api/orders?ban={ban}&size=50", headers=h)
+    def ds(loai):
+        r = client.get(f"/api/orders?loai={loai}&size=50", headers=h)
         assert r.status_code == 200, r.text
         return {x["id"] for x in r.json()["items"]}
 
     assert ids[0] in ds("thuong_mai") and ids[1] not in ds("thuong_mai")
     assert ids[1] in ds("san_xuat") and ids[0] not in ds("san_xuat")
-    assert client.get("/api/orders?ban=khac", headers=h).status_code == 422
+    assert client.get("/api/orders?loai=khac", headers=h).status_code == 422
 
 
 def test_ck_tru_vao_thanh_tien_va_vat_tinh_sau_ck(client, bat_tm):

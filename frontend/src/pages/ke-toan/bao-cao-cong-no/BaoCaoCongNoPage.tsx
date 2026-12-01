@@ -31,6 +31,7 @@ import { Button } from "../../../components/Button";
 import { ChonNgay } from "../../../components/ChonNgay";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { EmptyRow } from "../../../components/EmptyState";
+import { NutMisa } from "../../../components/NutMisa";
 import { Icon } from "../../../components/Icons";
 import {
   ChipTT, ChonCot, CuonLuoi, LocNhanhTrangThai, OTim, rongLuoi, soVN, useCauHinhLuoi,
@@ -511,6 +512,17 @@ export function BaoCaoCongNoPage({
             title="Sổ chi tiết mọi đối tượng trong kỳ: từng chứng từ, tài khoản đối ứng, số dư luỹ kế">
             <Icon name="fileText" size={14} /> {dangXuat === "chi_tiet" ? "Đang xuất…" : "Xuất Excel chi tiết"}
           </Button>
+          <NutMisa
+            duong={`so-du/${phanHe}`}
+            ten="số dư"
+            nhanNhap="Nhập số dư MISA"
+            coXuat={false}
+            coNhap={canKhoaSo}
+            luat={`File "Tổng hợp công nợ ${phanHe === "phai_thu" ? "phải thu (TK 131)" : "phải trả (TK 331)"}" xuất từ MISA. `
+              + `Lấy cột Số dư cuối kỳ tại ngày "đến ngày" của file làm số dư ${phanHe === "phai_thu" ? "từng khách" : "từng nhà cung cấp"}; `
+              + "kỳ sau ngày đó thấy nó ở đầu kỳ. Nhập lại sẽ thay toàn bộ số dư cũ. Mã chưa có trong phần mềm thì tạo mới theo tên trên dòng."}
+            onImported={load}
+          />
           {canKhoaSo && (
             <Button variant="secondary" onClick={openKhoaModal} disabled={chanMoKy}
               title={

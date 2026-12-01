@@ -421,6 +421,7 @@ export function CatalogListPage({ config, onMutate, navigate }: {
       <header className="lds-dau">
         <h1 className="lds-dau__ten">{config.heading ?? config.title}</h1>
         <div className="lds-dau__nut">
+          {config.renderNutDau?.({ taiLai: load })}
           {duocXuatExcel && (
             <Button variant="ghost" onClick={() => void xuatExcel()} title="Xuất toàn bộ cấu hình đang dùng ra Excel — sửa rồi nhập lại để cập nhật hàng loạt">
               <DownloadIcon /> Xuất Excel

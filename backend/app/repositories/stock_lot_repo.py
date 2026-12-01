@@ -460,6 +460,30 @@ class StockLotRepository:
             stmt = stmt.where(StockLot.ngay_nhap <= den)
         return {tuple(r) for r in self.db.execute(stmt.distinct()).all()}
 
+    def gia_nhap_binh_quan(self, hang_loai: str, hang_ids) -> dict[int, tuple[str, float]]:
+        """Giá nhập bình quân của từng mặt hàng: Σ(SL nhập ban đầu × đơn giá nhập) ÷ Σ SL nhập, chỉ lô
+        GỐC (lô sinh ra do điều chuyển trỏ `lo_goc_id` là cùng hàng đó, cộng nữa là đếm hai lần). Trả
+        `{hang_id: (đơn vị gốc, đ/đơn vị gốc)}`; mặt hàng có lô ở nhiều đơn vị gốc thì lấy đơn vị
+        nhập nhiều nhất. Mặt hàng chưa nhập lô nào thì vắng."""
+        ids = {int(i) for i in hang_ids if i}
+        if not ids:
+            return {}
+        rows = self.db.execute(
+            select(StockLot.hang_id, StockLot.don_vi_goc,
+                   func.sum(StockLot.sl_ban_dau),
+                   func.sum(StockLot.sl_ban_dau * StockLot.don_gia_nhap))
+            .where(StockLot.hang_loai == hang_loai, StockLot.hang_id.in_(ids),
+                   StockLot.lo_goc_id.is_(None))
+            .group_by(StockLot.hang_id, StockLot.don_vi_goc)
+        ).all()
+        ra: dict[int, tuple[str, float, float]] = {}
+        for hid, goc, sl, tien in rows:
+            sl = float(sl or 0)
+            if sl <= 0 or (hid in ra and ra[hid][2] >= sl):
+                continue
+            ra[hid] = (goc or "", float(tien or 0) / sl, sl)
+        return {k: (v[0], v[1]) for k, v in ra.items()}
+
     def khoa_trong_kho(self, kho_id: int) -> list:
         """Các bộ cột khoá tồn (DISTINCT) từng có lô trong kho — đủ cho `khoa_ton_cua`, khỏi nạp lô."""
         return list(self.db.execute(select(*self._COT_KHOA).where(StockLot.kho_id == kho_id).distinct()))

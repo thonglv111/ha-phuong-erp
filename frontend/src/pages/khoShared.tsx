@@ -185,10 +185,12 @@ export function ChipTrangThaiPhieu({ status }: { status: StockVoucherStatus }) {
 
 /** Trạng thái PHIẾU ĐIỀU CHUYỂN (mặt tiền là vế NHẬP đích): chờ kho đích ghi sổ · đã ghi sổ (hoàn
  *  tất cả tuyến) · đã hủy. Nhãn RIÊNG so với phiếu thường ("Hoàn tất" thay "Đã ghi sổ"). */
-export type TransferStatus = "cho-ghi-so" | "hoan-tat" | "da-huy";
+export type TransferStatus = "cho-ghi-so" | "dang-chuyen" | "hoan-tat" | "da-huy";
 
 const TRANSFER_STATUS: Record<TransferStatus, Tone> = {
   "cho-ghi-so": { label: "Chờ ghi sổ", tone: "amber" },
+  // In Hà Phương (điều chuyển hai bước): kho đi đã xuất, kho nhận chưa nhập.
+  "dang-chuyen": { label: "Đang chuyển", tone: "sky" },
   "hoan-tat": { label: "Hoàn tất", tone: "moss" },
   "da-huy": { label: "Đã hủy", tone: "gray" },
 };
@@ -203,7 +205,9 @@ export function TransferStatusBadge({ status }: { status: TransferStatus }) {
   );
 }
 
-const MAU_TT_DIEU_CHUYEN: Record<TransferStatus, MauTT> = { "cho-ghi-so": "vang", "hoan-tat": "la", "da-huy": "xam" };
+const MAU_TT_DIEU_CHUYEN: Record<TransferStatus, MauTT> = {
+  "cho-ghi-so": "vang", "dang-chuyen": "cyan", "hoan-tat": "la", "da-huy": "xam",
+};
 
 export function ChipTrangThaiDieuChuyen({ status }: { status: TransferStatus }) {
   return <ChipTT mau={MAU_TT_DIEU_CHUYEN[status]}>{TRANSFER_STATUS[status].label}</ChipTT>;

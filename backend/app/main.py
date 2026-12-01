@@ -23,6 +23,7 @@ from .db import SessionLocal
 from .services import su_kien_danh_muc  # noqa: F401 — đăng ký listener SSE "danh mục đã đổi"
 from .routers import (
     accounting,
+    misa,
     thuong_mai,
     giao_hang_hp,
     xe_giao_hang,
@@ -199,6 +200,7 @@ app.include_router(orders.router)
 app.include_router(bao_cao_kinh_doanh.router)
 app.include_router(purchases.router)
 app.include_router(accounting.router)
+app.include_router(misa.router)              # Nhập / xuất qua lại với MISA (docs/spec-dong-bo-misa.md)
 app.include_router(module_notifications.router)
 app.include_router(machines.router)
 app.include_router(operations.router)

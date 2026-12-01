@@ -118,6 +118,9 @@ class Order(Base):
     quotation_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
     quotation_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     quotation_effective_from: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Người liên hệ của khách cho đơn (soft → customer_contacts.id): chép từ báo giá, đơn thương mại
+    # chọn tay được. Lọc tổng quan / công nợ theo người (docs/design-ha-phuong-30-11-2026.md phần 2).
+    contact_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
 
     # Nguồn + bản chất
     source_type: Mapped[str] = mapped_column(String(16), nullable=False, default=SOURCE_BAO_GIA)

@@ -758,10 +758,11 @@ cả chuỗi. Cách lập phiếu, báo giá, đơn hàng xem ở tài liệu h�
 \end{boicanh}
 
 \Needspace*{16\baselineskip}
-\subsection{Quyền của năm màn}\label{kinh-doanh-quyen}
+\subsection{Quyền của các màn Kinh doanh}\label{kinh-doanh-quyen}
 
-Nhóm \duong{Kinh doanh} có năm màn. \oo{Quy trình kinh doanh} là sơ đồ luồng bán hàng, chỉ cần \oo{Xem}. Bốn màn
-còn lại có quyền chi tiết. Ảnh dưới chụp vai Trưởng phòng KD: \so{1} bấm chip \oo{chi tiết} để mở, \so{2} các
+Nhóm \duong{Kinh doanh} có bảy màn. \oo{Quy trình kinh doanh} là sơ đồ luồng bán hàng, chỉ cần \oo{Xem}. Sáu màn
+còn lại có quyền chi tiết: \oo{Khách hàng}, \oo{Tính giá}, \oo{Báo giá in ấn}, \oo{Đơn hàng bán} (trên thanh bên
+mang tên \oo{Đơn hàng sản xuất}), \oo{Báo giá thương mại}, \oo{Đơn hàng thương mại}. Ảnh dưới chụp vai Trưởng phòng KD: \so{1} bấm chip \oo{chi tiết} để mở, \so{2} các
 quyền chi tiết của dòng.
 
 \rong[0.7\linewidth]{70-quyen-khach.png}
@@ -787,6 +788,24 @@ vốn, hoặc chiết khấu, markup ngoài rào của khách. \oo{Tạo đơn h
 \oo{Đơn hàng bán}: \oo{Thao tác} gồm tạo, sửa, chốt, huỷ đơn và chuyển đơn xuống sản xuất. Ba quyền chi tiết
 dính tới tiền, nên chung ô với màn kế toán: \oo{Thu cọc và ghi hoá đơn} chung với Phiếu thu, \oo{Huỷ hoá đơn}
 chung với Phiếu thu, \oo{Trả lại cọc} chung với Phiếu chi.
+
+\Needspace*{8\baselineskip}
+Hàng thương mại có hai dòng riêng, tách khỏi hai dòng của hàng sản xuất:
+
+\begin{itemize}
+\item \oo{Báo giá thương mại}: \oo{Thao tác} gồm lập, sửa, gửi khách, ghi kết quả, huỷ. \oo{Xem giá vốn} cho thấy
+giá nhập bình quân và lãi từng dòng; không bật thì các ô đó trống và phần mềm không gửi số đó về máy người xem.
+\oo{Tạo đơn hàng} chung ô với \oo{Thao tác} của dòng Đơn hàng thương mại. Báo giá thương mại không có bước duyệt.
+\item \oo{Đơn hàng thương mại}: \oo{Chỉnh sửa} gồm tạo, sửa, chốt, huỷ đơn thương mại và xuất hàng. Dòng này không
+có quyền chi tiết. Thu cọc, ghi hoá đơn trên đơn thương mại đi theo ô \oo{Chỉnh sửa} của màn Phiếu thu, như đơn
+sản xuất.
+\end{itemize}
+
+Người chỉ có hai dòng thương mại thì chỉ thấy báo giá, đơn thương mại; người chỉ có hai dòng sản xuất thì ngược
+lại. Ở hồ sơ khách, tab lịch sử và các số ở Tổng quan cũng chỉ gồm loại người đó được xem. Mở chứng từ của loại kia
+bằng đường dẫn thì phần mềm báo không có quyền. Lúc nâng cấp, vai nào đang có Báo giá in ấn hay Đơn hàng bán được
+chép y các ô sang dòng thương mại tương ứng, nên không ai mất quyền; muốn tách thì gỡ bớt ở ma trận. Các màn Công nợ
+phải thu, Phiếu thu, Giao hàng, Báo cáo kinh doanh giữ quyền của chính màn đó và vẫn thấy cả hai loại đơn.
 
 Phạm vi theo luật chung (mục \ref{phan-quyen-pham-vi}). Sale để \oo{Của tôi} và lập nhóm dùng chung
 với trợ lý của mình (mục \ref{phan-quyen-nhom}) thì hai người cùng thấy khách, báo giá, đơn của nhau.
@@ -909,6 +928,50 @@ mại chỉ liệt kê kho có công tắc này; danh sách kho có thêm cột 
 
 \so{3} Tab \oo{Vị trí kho}: khai kệ, ô cất hàng trong kho (gõ tên như Kệ A1, bấm \oo{Thêm}). Lập lô hoặc phiếu
 nhập xuất sẽ chọn vị trí từ danh sách này. Tab này chỉ dùng được sau khi kho đã lưu: mở lại kho vừa tạo rồi khai.
+
+\Needspace*{16\baselineskip}
+\subsection{Người quản lý kho và điều chuyển}\label{danh-muc-kho-quan-ly}
+
+\begin{boicanh}
+Kho nào người nấy giữ. Kho đã khai người quản lý thì chỉ người đó lập và ghi sổ mọi phiếu của kho: nhập mua, xuất
+bán, xuất sản xuất, điều chuyển. Kho chưa khai ai thì như cũ, ai có quyền Kho cũng làm được. Quản trị (người có
+quyền sửa Khai báo kho) làm được ở mọi kho.
+\end{boicanh}
+
+Khai người quản lý: mở kho ở \duong{Cấu hình danh mục > Khai báo kho}, tab \oo{Vị trí kho}. Khối \oo{Người quản lý
+kho} ở đầu tab. Chọn tài khoản ở ô \oo{Chọn tài khoản}, bấm \oo{Thêm}; một kho được nhiều người. Bấm thùng rác cuối
+dòng để bỏ một người. Ví dụ: thủ kho thành phẩm là người quản lý \oo{Kho thành phẩm}, nhân viên bán ở tiệm là người
+quản lý kho \oo{Cửa hàng}. Người có quyền Kho phạm vi \oo{Tất cả} cũng chỉ làm ở kho mình quản lý.
+
+Người không quản lý kho đang xem thì ở trang kho đó không có nút lập phiếu, \oo{Chuyển kho}; gọi thẳng vào phần mềm
+cũng bị chặn. Bán tại quầy cũng theo luật này: người bán không quản lý kho Cửa hàng thì \oo{Xuất ngay} của đơn
+thương mại thành yêu cầu xuất gửi người quản lý.
+
+Điều chuyển đi hai bước, kho đi xuất rồi kho nhận nhập:
+
+\begin{enumerate}
+\item Người quản lý kho đi mở trang kho, bấm \oo{Chuyển kho}, chọn kho nhận, một hay nhiều mặt hàng và số lượng.
+Phần mềm ghi sổ phiếu xuất ở kho đi, tồn kho đi trừ ngay, và gửi sang kho nhận một yêu cầu nhập mang giá vốn từng lô
+của kho đi.
+\item Người quản lý kho nhận được báo ngay, không phải tải lại trang: góc màn hình hiện thông báo kiểu
+\q{DC00003 có 1 mặt hàng từ Kho Giấy đang chờ nhận ở Cửa hàng}, và \duong{Kho > Yêu cầu nhập xuất} có chấm đỏ. Người
+bấm \oo{Chuyển kho} không nhận thông báo nào. Trong lúc chưa nhận, hàng không thuộc tồn kho nào. Tab \oo{Điều chuyển}
+của trang kho nhận có bảng \oo{Chờ nhận}, của trang kho đi có bảng \oo{Đang chuyển đi}: mã, ngày xuất, kho, mặt hàng,
+người xuất.
+\item Bấm \oo{Nhận hàng} ở dòng \oo{Chờ nhận}. Ngăn phiếu điều chuyển có khối \oo{Số thực nhận}: đếm hàng rồi gõ số
+thực nhận từng mặt hàng. Đơn giá khoá theo giá vốn kho đi, không sửa được. Bấm \oo{Nhận hàng} rồi xác nhận, tồn kho
+nhận được cộng đúng số thực nhận.
+\item Nhận ít hơn số kho đi xuất thì phải gõ \oo{Lý do nhận thiếu}. Phần chênh ghi là \q{Thiếu khi điều chuyển} để
+hai người quản lý đối chiếu, không tự cộng lại vào kho đi. Muốn trả hàng về thì kho nhận làm điều chuyển ngược.
+\end{enumerate}
+
+Bảng lịch sử ở tab \oo{Điều chuyển} có cột \oo{Đã nhận} cạnh \oo{Số lượng}: số kho nhận thực nhận, hoặc chữ
+\q{Chờ nhận} khi phiếu chưa nhận. Nhận thiếu thì \oo{Đã nhận} nhỏ hơn \oo{Số lượng} và tô màu khác.
+
+Chưa nhận thì người quản lý một trong hai kho bấm \oo{Hủy} ở ngăn phiếu, gõ lý do: kho nhận dùng để từ chối cả phiếu,
+kho đi dùng khi chuyển nhầm. Hàng trả về đúng lô cũ ở kho đi, kho nhận không cộng gì. Không nhận được gì thì bấm
+\oo{Hủy}, không nhận số 0. Nhận rồi thì không hủy được, chuyển nhầm thì chuyển ngược. Tên người xuất, người nhận lấy
+từ tài khoản đăng nhập.
 
 \Needspace*{20\baselineskip}
 \subsection{Tiêu chí KCS}\label{danh-muc-kcs}

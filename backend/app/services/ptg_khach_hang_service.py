@@ -20,7 +20,7 @@ from .quotation_service import QuotationService
 #: Ô khách hàng của phiếu (trừ ghi chú — ghi chú là cột sẵn có, router tự gán).
 O_KHACH = (
     "customer_id", "delivery_address", "contact_name_snapshot", "contact_phone_snapshot",
-    "contact_title_snapshot", "contact_email_snapshot",
+    "contact_title_snapshot", "contact_email_snapshot", "contact_id",
 )
 _O_NGUOI_NHAN = O_KHACH[1:]
 
@@ -54,6 +54,7 @@ def ap_khach(db: Session, p: PhieuTinhGia, data: dict, *, actor, scope_khach: st
         # Gỡ gắn, giữ nguyên cấu hình kỹ thuật đã nạp: chốt đơn sẽ khai mã mới cho khách mới.
         for tp in p.thanh_phans:
             tp.tai_ban_thanh_pham_id = None
+        p.contact_id = None   # người của khách cũ không còn đúng
         if not any(k in data for k in _O_NGUOI_NHAN):
             d = _qs(db)._customer_defaults(cid)
             p.delivery_address = d["delivery_address"]
@@ -61,10 +62,30 @@ def ap_khach(db: Session, p: PhieuTinhGia, data: dict, *, actor, scope_khach: st
             p.contact_phone_snapshot = d["contact_phone"]
             p.contact_title_snapshot = d["contact_title"]
             p.contact_email_snapshot = d["contact_email"]
+            p.contact_id = d["contact_id"]
+    ten_cu = p.contact_name_snapshot
     for k in _O_NGUOI_NHAN:
-        if k in data:
+        if k in data and k != "contact_id":
             v = data[k]
             setattr(p, k, (v.strip() or None) if isinstance(v, str) else v)
+    if "contact_id" in data:
+        p.contact_id = kiem_lien_he(db, p.customer_id, data["contact_id"], cu=p.contact_id)
+    elif "contact_name_snapshot" in data and p.contact_name_snapshot != ten_cu:
+        # Gõ tay tên khác mà không chọn từ danh bạ: không còn trỏ về người nào.
+        p.contact_id = None
+
+
+def kiem_lien_he(db: Session, customer_id: int | None, contact_id: int | None, *, cu: int | None = None):
+    """`contact_id` hợp lệ cho chứng từ của khách `customer_id`: phải là người của chính khách đó, và
+    chọn mới thì người đó phải còn dùng (giữ nguyên người cũ đã ngừng thì vẫn được). Sai ⇒ 422."""
+    if contact_id is None:
+        return None
+    c = CustomerRepository(db).lien_he_cua(customer_id, int(contact_id))
+    if c is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Người liên hệ không thuộc khách hàng này.")
+    if not c.active and c.id != cu:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Người liên hệ {c.name} đã ngừng dùng.")
+    return c.id
 
 
 def dong_bo_bao_gia_nhap(db: Session, p: PhieuTinhGia, *, actor) -> None:

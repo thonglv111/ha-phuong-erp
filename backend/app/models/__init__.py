@@ -103,6 +103,7 @@ from .don_vi_do import DonViDo, DonViQuyDoi
 from .kho_hang import KhoHang, KhoViTri
 from .muc_thu_chi import MucThuChi
 from .cong_no_khoa_so import CongNoKhoaSo, CongNoKyChot
+from .cong_no_so_du import CongNoSoDu
 from .kho_khoa_so import KhoKhoaSo
 from .kho_ky_ton import KhoKyTon
 from .notification import Notification
@@ -288,6 +289,7 @@ __all__ = [
     "KhoViTri",
     "CongNoKhoaSo",
     "CongNoKyChot",
+    "CongNoSoDu",
     "KhoKhoaSo",
     "KhoKyTon",
     "Notification",

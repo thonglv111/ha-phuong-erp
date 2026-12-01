@@ -57,7 +57,9 @@ from ..storage import get_storage, key_from_url
 
 # MST is 10 digits (doanh nghiệp) or 13 digits (đơn vị trực thuộc: 10 + '-' + 3, but we
 # store digits only) — suy luận theo chuẩn VN, chưa xác nhận với người giao.
-_MST_RE = re.compile(r"^\d{10}$|^\d{13}$")
+# MST chi nhánh viết kiểu MISA "0304422444-024" (10 số + gạch + 3 số) cũng là MST hợp lệ — 43 khách
+# trong danh sách MISA mang dạng này (30/11/2026).
+_MST_RE = re.compile(r"^\d{10}$|^\d{13}$|^\d{10}-\d{3}$")
 
 
 class CustomerError(Exception):
@@ -172,7 +174,7 @@ class CustomerService:
         if tax_code is None:
             return None
         if not _MST_RE.match(tax_code):
-            raise CustomerValidationError("MST phải gồm 10 hoặc 13 chữ số.")
+            raise CustomerValidationError("MST phải gồm 10 hoặc 13 chữ số (MST chi nhánh viết 0304422444-024 cũng được).")
         return tax_code
 
     @staticmethod
@@ -593,6 +595,10 @@ class CustomerService:
         self._guarded(customer_id=customer_id, scope=scope, actor=actor)
         return self.customers.list_contacts(customer_id)
 
+    def lien_he_co_chung_tu(self, contacts: list[CustomerContact]) -> set[int]:
+        """Id những người đã có chứng từ — nút xoá của họ là "Ngừng dùng"."""
+        return self.customers.lien_he_co_chung_tu_ids([c.id for c in contacts])
+
     def add_contact(
         self, *, customer_id: int, scope: str, actor, name: str, title: str | None,
         duty: str | None, phone: str | None, email: str | None, is_primary: bool,
@@ -608,25 +614,36 @@ class CustomerService:
     def update_contact(
         self, *, customer_id: int, contact_id: int, scope: str, actor, name: str,
         title: str | None, duty: str | None, phone: str | None, email: str | None,
-        is_primary: bool,
+        is_primary: bool, active: bool | None = None,
     ) -> CustomerContact:
+        """Sửa thông tin người liên hệ. Chứng từ cũ giữ bản chụp lúc lập, không đổi theo.
+        `active` vắng = giữ nguyên; `True` = dùng lại người đã ngừng."""
         self._guarded(customer_id=customer_id, scope=scope, actor=actor)
         contact = self.customers.get_contact(contact_id)
         if contact is None or contact.customer_id != customer_id:
             raise CustomerNotFound("Không tìm thấy người liên hệ.")
         name = self._validate_name(name)
+        dung = contact.active if active is None else bool(active)
+        if is_primary and not dung:
+            raise CustomerValidationError("Người đã ngừng dùng không làm liên hệ chính được.")
         return self.customers.update_contact(
             contact,
             name=name, title=_clean(title), duty=_clean(duty),
-            phone=_clean(phone), email=_clean(email), is_primary=bool(is_primary),
+            phone=_clean(phone), email=_clean(email), is_primary=bool(is_primary), active=dung,
         )
 
-    def delete_contact(self, *, customer_id: int, contact_id: int, scope: str, actor) -> None:
+    def delete_contact(self, *, customer_id: int, contact_id: int, scope: str, actor) -> bool:
+        """Xoá người liên hệ. Người đã có phiếu tính giá, báo giá hay đơn trỏ tới thì chỉ NGỪNG DÙNG
+        (để lịch sử và bộ lọc theo người còn đúng). Trả True nếu xoá hẳn, False nếu ngừng dùng."""
         self._guarded(customer_id=customer_id, scope=scope, actor=actor)
         contact = self.customers.get_contact(contact_id)
         if contact is None or contact.customer_id != customer_id:
             raise CustomerNotFound("Không tìm thấy người liên hệ.")
+        if self.customers.lien_he_co_chung_tu(contact.id):
+            self.customers.ngung_dung_contact(contact)
+            return False
         self.customers.delete_contact(contact)
+        return True
 
     def list_addresses(self, *, customer_id: int, scope: str, actor) -> list[CustomerAddress]:
         self._guarded(customer_id=customer_id, scope=scope, actor=actor)

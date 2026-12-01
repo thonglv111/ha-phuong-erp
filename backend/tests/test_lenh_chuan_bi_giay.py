@@ -31,7 +31,7 @@ def _cd_he_thong(db, ma: str) -> CongDoan:
 
 def _ptg(db, *, song: bool = False, kho_nguyen: tuple[int, int] | None = (650, 860),
          co_in: bool = True) -> PhieuTinhGia:
-    """In → (Bồi Duplex với Krap TĐ nếu có sóng) → Cán màng. Giấy + sóng chọn ở sản phẩm."""
+    """In → (Bồi nếu có sóng) → Cán màng. Giấy + sóng chọn ở sản phẩm."""
     giay = GiayNguyen(ma="G-DUP350", ten="Duplex 350", loai="giay", gsm=350, don_gia=3_000,
                       don_vi_gia="to", don_vi_them=["to", "kg"])
     db.add(giay)
@@ -232,7 +232,7 @@ def test_xoa_buoc_boi_khi_co_te_song_bi_chan(db, orders, lsx_svc, admin, custome
     lsx = _tao(db, orders, lsx_svc, admin, customer, _ptg_song_co_te(db))
     rows = [LsxCongDoanIn(step_key=c.step_key, cong_doan_id=c.cong_doan_id, ten=c.ten, nhom=c.nhom,
                           department_id=c.department_id, may_id=c.may_id)
-            for c in _buoc(lsx) if c.ten != "Bồi Duplex với Krap TĐ"]
+            for c in _buoc(lsx) if c.ten != "Bồi"]
     with pytest.raises(LsxValidationError, match="Tề sóng cần bước bồi"):
         lsx_svc.replace_routing(lsx_id=lsx.id, rows_in=rows, actor=admin)
 

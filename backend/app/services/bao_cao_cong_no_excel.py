@@ -61,11 +61,18 @@ def _ngay_vn(d: date) -> str:
 def xuat_xlsx(bao_cao: dict) -> bytes:
     """`bao_cao` = kết quả `tong_hop_phai_thu` / `tong_hop_phai_tra` → nội dung file .xlsx."""
     from openpyxl import Workbook
-    from openpyxl.styles import Alignment, Border, Font, Side
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
     wb = Workbook()
     ws = wb.active
     ws.title = "Báo cáo"
+    # Sổ 131 của MISA có thêm ba cột J-L (Số lượng, Đơn giá, Thành Tiền) — luôn trống ở dòng đối
+    # tượng, chân ghi 0. Giữ y để file xuất ra là file nhập vào MISA được (30/11/2026).
+    them_jkl = bao_cao["tk"] == "131"
+    cuoi = "L" if them_jkl else "I"
+    cot_bang = "ABCDEFGHI" + ("JKL" if them_jkl else "")
+    nen_tieu_de = PatternFill("solid", fgColor="FFC2CFF8")
+    nen_chan = PatternFill("solid", fgColor="FFF0F0F0")
 
     def _font(spec) -> Font:
         ten, co, dam = spec
@@ -78,12 +85,12 @@ def xuat_xlsx(bao_cao: dict) -> bytes:
     phai = Alignment(horizontal="right", vertical="center")
 
     # --- dòng 1-2: tiêu đề + kỳ ---
-    ws.merge_cells("A1:I1")
+    ws.merge_cells(f"A1:{cuoi}1")
     ws["A1"] = bao_cao["tieu_de"]
     ws["A1"].font = _font(_FONT_TIEU_DE)
     ws["A1"].alignment = Alignment(horizontal="center")
 
-    ws.merge_cells("A2:I2")
+    ws.merge_cells(f"A2:{cuoi}2")
     ws["A2"] = (
         f"Tài khoản: {bao_cao['tk']}; Loại tiền: Tổng hợp; "
         f"Từ ngày {_ngay_vn(bao_cao['tu_ngay'])} đến ngày {_ngay_vn(bao_cao['den_ngay'])}"
@@ -105,12 +112,17 @@ def xuat_xlsx(bao_cao: dict) -> bytes:
         ws.merge_cells(o)
     for cot, chu in zip("DEFGHI", ("Nợ", "Có") * 3):
         ws[f"{cot}4"] = chu
+    if them_jkl:
+        for cot, chu in (("J", "Số lượng"), ("K", "Đơn giá"), ("L", "Thành Tiền")):
+            ws[f"{cot}3"] = chu
+            ws.merge_cells(f"{cot}3:{cot}4")
     for hang in (3, 4):
-        for cot in "ABCDEFGHI":
+        for cot in cot_bang:
             o = ws[f"{cot}{hang}"]
             o.font = _font(_FONT_BANG)
             o.alignment = giua
             o.border = vien
+            o.fill = nen_tieu_de
 
     # --- dòng 5+: dữ liệu ---
     hang = 5
@@ -120,7 +132,7 @@ def xuat_xlsx(bao_cao: dict) -> bytes:
         ws[f"C{hang}"] = ""  # Để trống cột TK công nợ theo yêu cầu
         for cot, khoa in zip("DEFGHI", _COT_TIEN):
             ws[f"{cot}{hang}"] = int(d.get(khoa) or 0)
-        _to_hang(ws, hang, _font(_FONT_BANG), vien, trai, phai)
+        _to_hang(ws, hang, _font(_FONT_BANG), vien, trai, phai, cot_bang)
         hang += 1
 
     # --- dòng chân: "Số dòng = N" + tổng ---
@@ -128,10 +140,18 @@ def xuat_xlsx(bao_cao: dict) -> bytes:
     ws[f"A{hang}"] = f"Số dòng = {tong.get('so_dong', len(bao_cao['items']))}"
     for cot, khoa in zip("DEFGHI", _COT_TIEN):
         ws[f"{cot}{hang}"] = int(tong.get(khoa) or 0)
-    _to_hang(ws, hang, _font(_FONT_BANG), vien, trai, phai)
+    if them_jkl:
+        ws[f"J{hang}"] = 0
+        ws[f"L{hang}"] = 0
+    _to_hang(ws, hang, _font(_FONT_BANG), vien, trai, phai, cot_bang)
+    for cot in cot_bang:
+        ws[f"{cot}{hang}"].fill = nen_chan
 
     for cot, rong in RONG_COT.items():
         ws.column_dimensions[cot].width = rong
+    if them_jkl:
+        for cot in "JKL":
+            ws.column_dimensions[cot].width = 17.14
     # Khoá hai dòng tiêu đề bảng: sổ 275 dòng mà cuộn xuống mất tiêu đề thì không biết cột nào là
     # Nợ cột nào là Có. Bản của MISA không có, nhưng đây là thứ chỉ giúp người đọc chứ không đổi
     # khuôn — mở file bằng Excel vẫn ra đúng bảng đó.
@@ -142,9 +162,14 @@ def xuat_xlsx(bao_cao: dict) -> bytes:
     return buf.getvalue()
 
 
-def _to_hang(ws, hang: int, font, vien, trai, phai) -> None:
+#: Định dạng ba cột J-L của sổ 131 MISA (Đơn giá ba số lẻ).
+_DINH_DANG_JKL = {"J": "#,##0.00_);[Red](#,##0.00)", "K": "#,##0.000_);[Red](#,##0.000)",
+                  "L": "#,##0.00_);[Red](#,##0.00)"}
+
+
+def _to_hang(ws, hang: int, font, vien, trai, phai, cot_bang: str = "ABCDEFGHI") -> None:
     """Một hàng dữ liệu: chữ canh trái, tiền canh phải + định dạng số, cả hàng có viền."""
-    for cot in "ABCDEFGHI":
+    for cot in cot_bang:
         o = ws[f"{cot}{hang}"]
         o.font = font
         o.border = vien
@@ -152,7 +177,7 @@ def _to_hang(ws, hang: int, font, vien, trai, phai) -> None:
             o.alignment = trai
         else:
             o.alignment = phai
-            o.number_format = DINH_DANG_TIEN
+            o.number_format = _DINH_DANG_JKL.get(cot, DINH_DANG_TIEN)
 
 
 # ══════════════════════════════════════════════════════════════════════════════════

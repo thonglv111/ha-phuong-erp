@@ -211,6 +211,9 @@ def _khai_giay(db: Session, lsx: Lsx, cong_doan_id: int) -> None:
     goi = goi_y_dong_giay(qc)
     if buoc is None or g is None or not goi["so_luong"]:
         return
+    # Lập lệnh đã tự dựng dòng giấy ở bước In thì giữ nguyên dòng đó (thêm nữa là trùng khoá).
+    if any(v.hang_loai == HANG_GIAY and v.vat_tu_id == g.id for v in buoc.vat_tus or []):
+        return
     db.add(LsxCongDoanVatTu(
         lsx_cong_doan_id=buoc.id, hang_loai=HANG_GIAY, vat_tu_id=g.id,
         vat_tu_ma_snapshot=g.ma, vat_tu_ten_snapshot=g.ten, don_vi_snapshot=goi["don_vi"],

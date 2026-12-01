@@ -1168,15 +1168,22 @@ select.input {
 .qpdf * { box-sizing: border-box; }
 .qpdf h1 { margin: 0; }
 
-/* letterhead: NGUYÊN tấm ảnh letterhead giấy của công ty (tên đỏ + logo + thông tin liên hệ +
-   4 huy hiệu chứng nhận + viền kép xanh đã có sẵn TRONG ảnh). Trước đây khối này dựng bằng HTML
-   từ 5 ảnh rời; nay chủ xưởng đưa thẳng file letterhead nên không dựng lại nữa — đổi mẫu giấy
-   chỉ cần thay `assets/letterhead-ha-phuong.jpg`, không đụng code. KHÔNG thêm viền/nền ở
-   đây: cái gì cần đã nằm trong ảnh, kẻ thêm là ra hai vạch chồng nhau. */
-.qpdf .q-mh { padding: 0; }
-.qpdf .q-mh-img { display: block; width: 100%; height: auto; }
+/* Đầu trang (phương án C, 30/11/2026): logo nhỏ cạnh tên công ty, cả cụm căn giữa; một dòng
+   liên hệ bên dưới, các mẩu cách nhau bằng khoảng trống; kẻ một nét đen ngăn với phần thân.
+   Chỉ logo có màu — tên và liên hệ đều mực đen như cả tờ. */
+.qpdf .q-mh { padding: 0 0 5px; border-bottom: 1px solid var(--q-ink); text-align: center; }
+.qpdf .q-mh-ten {
+  display: flex; align-items: center; justify-content: center; gap: var(--q-sp-3);
+  font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: 13pt; line-height: 1.2;
+}
+.qpdf .q-mh-logo { width: 44px; height: auto; display: block; flex: none; }
+.qpdf .q-mh-dt { display: inline-flex; column-gap: var(--q-sp-2); }
+.qpdf .q-mh-lh {
+  display: flex; flex-wrap: wrap; justify-content: center; column-gap: var(--q-sp-4);
+  margin-top: 2px; font-size: var(--q-fs-small); line-height: 1.5;
+}
 
-.qpdf .q-date-line { text-align: right; font-style: italic; font-size: var(--q-fs-small); margin: var(--q-sp-3) 0 0; }
+.qpdf .q-date-line { text-align: right; font-style: italic; font-size: var(--q-fs-small); margin: var(--q-sp-1) 0 0; }
 
 /* Kính gửi: đúng thể thức thư mời — tên khách in đậm, địa chỉ lấy từ ĐC giao hàng Sale đã chọn.
    Lưới 4 cột nhãn|giá trị|nhãn|giá trị: cột nhãn co theo chữ dài nhất nên dấu hai chấm thẳng hàng;

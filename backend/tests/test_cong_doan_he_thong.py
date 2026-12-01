@@ -37,7 +37,7 @@ def test_migration_tao_du_bay_cong_doan_he_thong():
     assert bang["CGC"] == ("Cắt giấy cuộn", "prepress", "to_nguyen", "to_nguyen", True)
     assert bang["TGI"] == ("Tề giấy in", "prepress", "to_nguyen", "to", True)
     assert bang["TS"] == ("Tề sóng", "prepress", "to", "to", True)
-    assert bang["BTĐ"] == ("Bồi Duplex với Krap TĐ", "finishing", "to", "to", True)
+    assert bang["BTĐ"] == ("Bồi", "finishing", "to", "to", True)
     assert db.query(CongDoan).count() == 7
 
 

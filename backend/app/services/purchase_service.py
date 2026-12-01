@@ -1067,7 +1067,9 @@ class PurchaseService:
             # MÃ NCC: rỗng ⇒ NULL, KHÔNG phải chuỗi rỗng. Cột có UNIQUE index, mà "" là một giá
             # trị thật nên NCC thứ hai để trống mã sẽ đụng ràng buộc — lỗi người dùng không hề gây
             # ra. NULL thì bao nhiêu dòng cũng được (cả Postgres lẫn SQLite).
-            "code": (values.get("code") or "").strip() or None,
+            # Không cắt dấu cách hai đầu (30/11/2026): mã nhập từ MISA giữ nguyên dấu cách đầu, vì MISA coi
+            # " CT-247" và "CT-247" là hai nhà cung cấp. Cắt đi thì lưu form một NCC như thế là đụng NCC kia.
+            "code": (values.get("code") or "") if (values.get("code") or "").strip() else None,
             "name": name,
             "tax_code": tax_code,
             "phone": phone,
@@ -1193,8 +1195,8 @@ class PurchaseService:
 
         BỎ TRỐNG THÌ KHÔNG CHẶN — mã là tuỳ chọn, chỉ cần khi đối chiếu với sổ MISA.
         """
-        ma = (code or "").strip()
-        if not ma:
+        ma = code or ""
+        if not ma.strip():
             return
         trung = self.suppliers.find_by_code(ma)
         if trung is not None and trung.id != bo_qua_id:

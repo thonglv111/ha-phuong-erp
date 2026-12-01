@@ -68,7 +68,9 @@ CD_HE_THONG: dict[str, dict] = {
     CD_TE_SONG: dict(ten="Tề sóng", nhom="prepress", don_vi_vao="to", don_vi_ra="to"),
     "BCT3LEB": dict(ten="Bồi carton 2, 3 lớp E,B", nhom="finishing", don_vi_vao="to", don_vi_ra="to"),
     "BCT5LBEC": dict(ten="Bồi carton 4,5 lớp BE, BC", nhom="finishing", don_vi_vao="to", don_vi_ra="to"),
-    "BTĐ": dict(ten="Bồi Duplex với Krap TĐ", nhom="finishing", don_vi_vao="to", don_vi_ra="to"),
+    # Hà Phương chỉ có MỘT công đoạn bồi (28/10/2026): mã BTĐ mang tên "Bồi"; ba mã bồi còn lại
+    # giữ trong bảng cho khớp SVN nhưng DB Hà Phương không có dòng nào.
+    "BTĐ": dict(ten="Bồi", nhom="finishing", don_vi_vao="to", don_vi_ra="to"),
     "BBTĐ": dict(ten="Bồi Duplex với Krap bán TĐ", nhom="finishing", don_vi_vao="to", don_vi_ra="to"),
 }
 O_KHOA_HE_THONG = ("ma", "ten", "nhom", "don_vi_vao", "don_vi_ra")

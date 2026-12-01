@@ -17,6 +17,8 @@ export interface KhachCuaPhieu {
   contact_phone_snapshot: string | null;
   contact_title_snapshot: string | null;
   contact_email_snapshot: string | null;
+  /** Người nhận trỏ về danh bạ khách (lọc theo người liên hệ). Trống = chưa chọn từ danh bạ. */
+  contact_id?: number | null;
 }
 
 /** Thay đổi gửi lên — đúng khuôn `PATCH /phieu-tinh-gia/{id}/khach-hang`. */
@@ -41,9 +43,11 @@ interface Props {
   nhanDiemGiao?: string | null;
   /** Dòng chân dải: lý do, nguồn, đường về phiếu. */
   chan?: ReactNode;
+  /** Id khách chọn sẵn một lần khi dải còn trống (phiếu mới mở từ hồ sơ khách). */
+  chonSan?: number;
 }
 
-export function DaiKhachHang({ giaTri, ghiChu, onDoi, khoa, phuKhach, nhanDiemGiao, chan }: Props) {
+export function DaiKhachHang({ giaTri, ghiChu, onDoi, khoa, phuKhach, nhanDiemGiao, chan, chonSan }: Props) {
   const { token } = useAuth();
   const sua = !!onDoi;
   const [mo, setMo] = useState<O | null>(null);
@@ -102,6 +106,16 @@ export function DaiKhachHang({ giaTri, ghiChu, onDoi, khoa, phuKhach, nhanDiemGi
     };
   }, [mo]);
 
+  // Chọn sẵn khách cho phiếu mới mở từ hồ sơ khách: đi đúng đường `chonKhach` để điểm giao mặc định
+  // và liên hệ chính được điền như khi người dùng tự chọn. Chỉ một lần, và chỉ khi dải còn trống.
+  const daChonSan = useRef(false);
+  useEffect(() => {
+    if (daChonSan.current || chonSan == null || !sua || !token || cid != null) return;
+    daChonSan.current = true;
+    api.customers.get(token, chonSan).then((r) => chonKhach(r.customer)).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chonSan, sua, token, cid]);
+
   async function chonKhach(k: CustomerRow) {
     setMo(null);
     if (!onDoi || !token || k.id === cid) return;
@@ -112,7 +126,8 @@ export function DaiKhachHang({ giaTri, ghiChu, onDoi, khoa, phuKhach, nhanDiemGi
       api.customers.contacts(token, k.id).then((r) => r.items).catch(() => [] as CustomerContact[]),
     ]);
     const a = dg.find((x) => x.is_default) ?? dg[0];
-    const c = lh.find((x) => x.is_primary) ?? lh[0];
+    const dung = lh.filter((x) => x.active !== false);
+    const c = dung.find((x) => x.is_primary) ?? dung[0];
     onDoi({
       customer_id: k.id,
       customer_name: k.name,
@@ -121,14 +136,19 @@ export function DaiKhachHang({ giaTri, ghiChu, onDoi, khoa, phuKhach, nhanDiemGi
       contact_phone_snapshot: c ? c.phone : k.phone,
       contact_title_snapshot: c ? c.title : null,
       contact_email_snapshot: c ? c.email : (k.email ?? null),
+      contact_id: c ? c.id : null,
     });
   }
 
   const dgDangChon = diemGiao.find((a) => a.address === giaTri.delivery_address) ?? null;
   const lhDangChon =
-    lienHe.find(
-      (c) => c.name === giaTri.contact_name_snapshot && (c.phone ?? null) === giaTri.contact_phone_snapshot,
-    ) ?? null;
+    (giaTri.contact_id != null
+      ? lienHe.find((c) => c.id === giaTri.contact_id)
+      : lienHe.find(
+          (c) => c.name === giaTri.contact_name_snapshot && (c.phone ?? null) === giaTri.contact_phone_snapshot,
+        )) ?? null;
+  // Người đã ngừng dùng không chọn được nữa (người đang chọn sẵn thì vẫn hiện để thấy).
+  const lienHeChon = lienHe.filter((c) => c.active !== false || c === lhDangChon);
 
   const nhan = (Icon: typeof User, ten: string) => (
     <div className="dkh__k">
@@ -288,8 +308,8 @@ export function DaiKhachHang({ giaTri, ghiChu, onDoi, khoa, phuKhach, nhanDiemGi
               <div className="dkh__none">Khách chưa khai điểm giao. Thêm ở hồ sơ khách hàng.</div>
             ))}
           {mo === "ng" && dsXong === cid &&
-            (lienHe.length ? (
-              lienHe.map((c) => (
+            (lienHeChon.length ? (
+              lienHeChon.map((c) => (
                 <button
                   type="button"
                   key={c.id}
@@ -302,6 +322,7 @@ export function DaiKhachHang({ giaTri, ghiChu, onDoi, khoa, phuKhach, nhanDiemGi
                         contact_phone_snapshot: c.phone,
                         contact_title_snapshot: c.title,
                         contact_email_snapshot: c.email,
+                        contact_id: c.id,
                       });
                   }}
                 >
@@ -311,6 +332,7 @@ export function DaiKhachHang({ giaTri, ghiChu, onDoi, khoa, phuKhach, nhanDiemGi
                       {c.is_primary && <span className="dkh__tag">liên hệ chính</span>}
                     </span>
                     <span className="dkh__opt-d">
+                      {c.code && <span>{c.code}</span>}
                       {c.title && <span>{c.title}</span>}
                       {c.phone && <span>{c.phone}</span>}
                     </span>

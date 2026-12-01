@@ -476,6 +476,8 @@ def receivable_rows(
                 "received_amount": received,
                 "remaining_amount": max(0, amount - received),
                 "hoan_khong_don": 0,
+                # Người liên hệ của đơn — công nợ theo người (In Hà Phương, `cong_no_lien_he`).
+                "contact_id": getattr(invoice.order, "contact_id", None),
             }
         )
     if hoan:
@@ -933,9 +935,15 @@ class AccountingService:
         )
 
     def so_chi_tiet_phai_thu(
-        self, *, doi_tuong_id: int | None, tu_ngay: date, den_ngay: date
+        self, *, doi_tuong_id: int | None, tu_ngay: date, den_ngay: date, lien_he: int | None = None,
     ) -> dict:
-        """Sổ chi tiết TK 131 của MỘT khách — từng chứng từ + luỹ kế (PRD §5.1)."""
+        """Sổ chi tiết TK 131 của MỘT khách — từng chứng từ + luỹ kế (PRD §5.1). `lien_he` (In Hà
+        Phương, cờ `loc_theo_lien_he`): sao kê của riêng một người liên hệ (`cong_no_lien_he.so_chi_tiet`)."""
+        from . import cong_no_lien_he
+
+        if lien_he is not None and doi_tuong_id is not None and cong_no_lien_he.bat():
+            return cong_no_lien_he.so_chi_tiet(
+                self.repo, doi_tuong_id=doi_tuong_id, lien_he=lien_he, tu_ngay=tu_ngay, den_ngay=den_ngay)
         return bao_cao_cong_no.so_chi_tiet_phai_thu(
             self.repo, doi_tuong_id=doi_tuong_id, tu_ngay=tu_ngay, den_ngay=den_ngay
         )
@@ -2276,6 +2284,14 @@ class AccountingService:
             for row in receipts
         ]
 
+    def danh_ba_lien_he_cong_no(self) -> list[dict]:
+        """Giá trị ô Lọc "Người liên hệ" của Công nợ phải thu. Tắt cờ `loc_theo_lien_he` thì rỗng."""
+        from . import cong_no_lien_he
+
+        if not cong_no_lien_he.bat():
+            return []
+        return [{"ma": ma, "ten": ten, "khach": khach} for ma, ten, khach in self.repo.danh_ba_lien_he()]
+
     def receivables_summary(
         self,
         *,
@@ -2297,8 +2313,13 @@ class AccountingService:
         chi_tong: bool = False,
         sap_xep: str | None = None,
         chieu: str | None = None,
+        lien_he: str | None = None,
     ) -> dict:
         """Công nợ phải thu gom theo khách hàng.
+
+        THEO NGƯỜI LIÊN HỆ (In Hà Phương, cờ `loc_theo_lien_he`, 30/11/2026): mỗi dòng mang thêm
+        `theo_lien_he` — dòng con từng người (xem `cong_no_lien_he.dong_con`), chỉ khi xem ảnh chụp.
+        `lien_he` (gõ tên hoặc mã) chỉ giữ khách có người khớp, số trên dòng là của người đó.
 
         PHÂN TUỔI NỢ thêm 29/08/2026 — trước đó chỉ có MỘT ô "Quá hạn" gộp tất, nên khoản trễ 3
         ngày và khoản trễ 90 ngày nằm chung, nhìn vào không biết đòi cái nào trước. Dùng lại y
@@ -2345,9 +2366,8 @@ class AccountingService:
         invoice_to_customer = {r["invoice_id"]: r["customer_id"] for r in rows}
         # Đã thu trong kỳ: chỉ cần TIỀN theo (hoá đơn, đơn) — cộng sẵn ở SQL, không dựng từng dòng
         # phiếu (`_receipts_for_receivable_rows` nạp đủ mặt phiếu + tên người lập cho ngăn chi tiết).
-        for hd_id, don_id, tien in self.repo.thu_cong_no_theo_dong(
-            since=moc_ky, until=cuoi_ky if co_ky else None
-        ):
+        thu_dong = self.repo.thu_cong_no_theo_dong(since=moc_ky, until=cuoi_ky if co_ky else None)
+        for hd_id, don_id, tien in thu_dong:
             cid = (
                 invoice_to_customer.get(hd_id)
                 if hd_id is not None
@@ -2451,7 +2471,8 @@ class AccountingService:
                     theo_khach[cid]["cho_tra_lai"] = tra
 
             # Lần thu gần nhất (cả lịch sử): hàng đầu tiên gặp của mỗi khách là mới nhất.
-            for hd_id, don_id, ngay_thu, _, tien_thu in self.repo.lan_thu_cuoi_cong_no():
+            lan_thu = self.repo.lan_thu_cuoi_cong_no()
+            for hd_id, don_id, ngay_thu, _, tien_thu in lan_thu:
                 cid = invoice_to_customer.get(hd_id) if hd_id is not None else order_to_customer.get(don_id)
                 muc = theo_khach.get(cid)
                 if muc is not None and muc["thu_gan_nhat_ngay"] is None:
@@ -2474,6 +2495,17 @@ class AccountingService:
                 muc["ban_trong_ky"] = it["ban_ky"] if it else 0
                 if not so_chup:
                     _ap_du_cuoi_ky_qua_khu(muc, it, phai_tra=False)
+
+        from . import cong_no_lien_he
+
+        theo_lh = cong_no_lien_he.bat() and so_chup and not chi_tong
+        if theo_lh:
+            con = cong_no_lien_he.dong_con(
+                self.repo, rows, hom_nay=hom_nay, thu_dong=thu_dong, lan_thu=lan_thu,
+                ky=(tu_ngay, cuoi_ky) if co_ky else None,
+            )
+            for cid, muc in theo_khach.items():
+                muc["theo_lien_he"] = con.get(cid, [])
 
         def _co_so(i) -> bool:
             return (
@@ -2525,6 +2557,13 @@ class AccountingService:
         if (nhan or "").strip():
             co_nhan = self.repo.customer_ids_co_nhan(nhan)
             items = [i for i in items if i["customer_id"] in co_nhan]
+        if theo_lh and (lien_he or "").strip():
+            items = cong_no_lien_he.loc_theo_tu(items, lien_he)
+        elif cong_no_lien_he.bat() and (lien_he or "").strip():
+            # Kỳ đã qua: sổ chưa chia dư cuối kỳ theo người, nên chỉ thu về các khách có người khớp và
+            # giữ số của cả khách (màn nói rõ điều này), không lặng lẽ bỏ điều kiện lọc.
+            co = cong_no_lien_he.khach_co_nguoi_khop(self.repo, lien_he)
+            items = [i for i in items if i["customer_id"] in co]
         if aging_bucket in AGING_KEYS:
             items = [i for i in items if i["aging"][aging_bucket]["amount"] > 0]
         # Số trên nhóm nút: đếm TRƯỚC `filter_` — cùng luật với phải trả.
@@ -2551,7 +2590,7 @@ class AccountingService:
         page = min(page, pages)
         bat_dau = (page - 1) * size
         trang = [] if dem_only else items[bat_dau:bat_dau + size]
-        self._dien_lien_he_khach(trang)
+        self._dien_lien_he_khach(trang, giu_lien_he=theo_lh and bool((lien_he or "").strip()))
         return {
             "items": trang,
             "total": total,
@@ -2563,7 +2602,7 @@ class AccountingService:
             **tong_so,
         }
 
-    def _dien_lien_he_khach(self, trang: list[dict]) -> None:
+    def _dien_lien_he_khach(self, trang: list[dict], *, giu_lien_he: bool = False) -> None:
         """Mã khách, liên hệ chính, tên sale phụ trách — chỉ cho các dòng CỦA TRANG (tối đa ba truy
         vấn). Không có liên hệ chính thì lùi về ô liên hệ nhanh của khách (`contact_name` / `phone`)."""
         ids = {m["customer_id"] for m in trang if m["customer_id"] is not None}
@@ -2579,7 +2618,9 @@ class AccountingService:
             if kh is None:
                 continue
             m["customer_code"] = kh.code
-            m["lien_he_ten"], m["lien_he_sdt"] = chinh.get(kh.id, (kh.contact_name, kh.phone))
+            # Lọc theo một người liên hệ: cột Liên hệ là chính người đó (`loc_theo_lien_he`).
+            if not (giu_lien_he and m.get("lien_he_ten")):
+                m["lien_he_ten"], m["lien_he_sdt"] = chinh.get(kh.id, (kh.contact_name, kh.phone))
             sid = m["sale_user_id"]
             if sid is not None:
                 if sid not in ten_sale:
@@ -2595,9 +2636,14 @@ class AccountingService:
         den_ngay: date | None = None,
         paid_page: int = 1,
         paid_size: int | None = None,
+        lien_he: int | None = None,
     ) -> dict:
         """Chi tiết công nợ một khách. `tu_ngay` + `den_ngay` chỉ đổi tab Đã thu (phiếu thu trong
         kỳ); các hoá đơn còn nợ vẫn là của hôm nay. `all_history` thắng kỳ.
+
+        `lien_he` (In Hà Phương, cờ `loc_theo_lien_he`): id người liên hệ, -1 = chưa ghi — chỉ còn hoá
+        đơn của các đơn của người đó và phần thu trừ vào chúng; tiền đang để là phần chung nên ẩn.
+        `theo_lien_he` = mọi người có nợ của khách kèm số còn nợ, cho ô chọn người.
 
         `paid_size` (06/10/2026, cùng khuôn `payables_detail`): rổ "đã thu" chỉ trả MỘT TRANG
         (`paid_page`, mới nhất trước) — nút "Xem thêm" của ngăn gọi trang tiếp. `paid_total` /
@@ -2612,7 +2658,19 @@ class AccountingService:
         customer = self.repo.get_customer(customer_id)
         if customer is None:
             raise AccountingNotFound("Không tìm thấy khách hàng.")
+        from . import cong_no_lien_he
+
         rows = self._receivable_rows(customer_id=customer_id)
+        theo_lien_he: list[dict] = []
+        if cong_no_lien_he.bat():
+            theo_lien_he = cong_no_lien_he.dong_con(
+                self.repo, rows, hom_nay=hom_nay, thu_dong=[], lan_thu=None, ky=None,
+            ).get(customer_id, [])
+            if lien_he is not None:
+                rows = [r for r in rows if cong_no_lien_he.khop(r.get("contact_id"), lien_he)]
+        else:
+            lien_he = None
+        ten_lh = self.repo.lien_he_theo_ids({r["contact_id"] for r in rows if r.get("contact_id")})
         items = []
         for row in rows:
             con_no = row["remaining_amount"]
@@ -2645,6 +2703,9 @@ class AccountingService:
                     "received_amount": row["received_amount"],
                     "remaining_amount": con_no,
                     "hoan_khong_don": row.get("hoan_khong_don", 0),
+                    "contact_id": row.get("contact_id"),
+                    "lien_he_ten": (ten_lh[row["contact_id"]].name
+                                    if row.get("contact_id") in ten_lh else None),
                 }
             )
         ro_chi_tiet = _aging_rong()
@@ -2669,6 +2730,14 @@ class AccountingService:
         # Liên hệ chính + sale phụ trách: đi ĐÚNG đường của dòng danh sách (`_dien_lien_he_khach`).
         thong_tin = {"customer_id": customer.id, "sale_user_id": customer.sale_user_id}
         self._dien_lien_he_khach([thong_tin])
+        if lien_he is not None:
+            # Cột phải "Người liên hệ" hiện người đang chọn.
+            chon = next((c for c in theo_lien_he if cong_no_lien_he.khop(c["contact_id"], lien_he)), None)
+            if chon is None and lien_he != -1:
+                c = self.repo.lien_he_theo_ids({lien_he}).get(lien_he)
+                chon = {"ten": c.name, "sdt": c.phone} if c else None
+            thong_tin["lien_he_ten"] = chon["ten"] if chon else cong_no_lien_he.CHUA_GHI
+            thong_tin["lien_he_sdt"] = chon["sdt"] if chon else None
         return {
             "customer_id": customer.id,
             "customer_name": customer.name,
@@ -2689,7 +2758,10 @@ class AccountingService:
             "aging": _aging_ra_danh_sach(ro_chi_tiet),
             "received_in_period": tong_da_thu,
             "as_of": hom_nay,
-            "tien_dang_de": _tien_dang_de(self.repo, customer_id),
+            # Tiền đang để không chia cho ai: chỉ hiện khi xem Tất cả.
+            "tien_dang_de": _tien_dang_de(self.repo, customer_id) if lien_he is None else [],
+            "lien_he": lien_he,
+            "theo_lien_he": theo_lien_he,
         }
 
     # --- payment receipts ---------------------------------------------------

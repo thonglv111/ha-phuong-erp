@@ -79,6 +79,7 @@ export function ReceivablesDrawer({
   xuong,
   onClose,
   onChanged,
+  lienHe: lienHeDau = null,
 }: {
   customerId: number;
   customerName: string;
@@ -97,8 +98,11 @@ export function ReceivablesDrawer({
   xuong?: () => void;
   onClose: () => void;
   onChanged: () => void;
+  /** In Hà Phương: mở sẵn công nợ của một người liên hệ (bấm dòng con), -1 = các đơn chưa ghi người. */
+  lienHe?: number | null;
 }) {
   const { token } = useAuth();
+  const [lienHe, setLienHe] = useState<number | null>(lienHeDau);
   const [tabNho, setTabNho] = useTabNho("cong-no-phai-thu", "no");
   const [tab, setTabTho] = useState(
     bucket === "paid" ? "sk" : bucket === "overdue" || tuoi ? "no" : TAB.includes(tabNho) ? tabNho : "no",
@@ -118,10 +122,10 @@ export function ReceivablesDrawer({
   // để có nạp lại theo sự kiện đẩy và bỏ câu trả lời cũ về muộn.
   const { detail, setDetail, loading, loi, reload } = useChiTietCongNo<ReceivableReceiptRow, ReceivablesDetail>({
     token,
-    khoa: String(customerId),
+    khoa: `${customerId}|${lienHe ?? ""}`,
     coTrang: PAID_PAGE,
     goi: (t, trang) =>
-      api.accounting.receivablesDetail(t, customerId, false, { tu_ngay: ky.tu, den_ngay: ky.den }, trang),
+      api.accounting.receivablesDetail(t, customerId, false, { tu_ngay: ky.tu, den_ngay: ky.den }, trang, lienHe),
     khoaDong: (p) => p.receipt_id,
     eventTick,
     chuLoi: "Không tải được chi tiết công nợ.",
@@ -290,6 +294,32 @@ export function ReceivablesDrawer({
           ) : undefined
         }
       >
+        {hopLe && (detail!.theo_lien_he?.length ?? 0) > 0 && (
+          <div className="kt-hang-loc kt-ncn-lh">
+            <select
+              className="kt-sk__chon kt-ncn-lh__chon"
+              aria-label="Người liên hệ"
+              value={lienHe ?? ""}
+              onChange={(e) => {
+                setLienHe(e.target.value === "" ? null : Number(e.target.value));
+                setChon(new Set());
+              }}
+            >
+              <option value="">Mọi người liên hệ</option>
+              {detail!.theo_lien_he!.map((c) => (
+                <option key={c.contact_id ?? -1} value={c.contact_id ?? -1}>
+                  {`${c.ten ?? ""} còn nợ ${tien(c.total_due)}`}
+                </option>
+              ))}
+              {lienHe != null && !detail!.theo_lien_he!.some((c) => (c.contact_id ?? -1) === lienHe) && (
+                <option value={lienHe}>{detail!.lien_he_ten ?? "Người liên hệ đang chọn"}</option>
+              )}
+            </select>
+            {lienHe != null && tab === "no" && (
+              <span className="kt-mo">Tiền khách đang để là của chung công ty, không chia theo người.</span>
+            )}
+          </div>
+        )}
         {hopLe && tab === "no" && (
           <>
             {nhan && (
@@ -313,12 +343,13 @@ export function ReceivablesDrawer({
         )}
 
         {hopLe && tab === "sk" && (
-          <TabSaoKe ben="receivables" id={customerId} ten={ten} ma={ma} kyTrang={ky} lan={lan}
+          <TabSaoKe ben="receivables" id={customerId} ten={ten} ma={ma} kyTrang={ky} lan={lan} lienHe={lienHe}
             dangIn={dangIn} onDongIn={() => setDangIn(false)} onMoPhieu={moPhieu} onMoDon={moDon} />
         )}
 
         {hopLe && tab === "ls" && (
           <LichSuCongNo ben="receivables" id={customerId} homNay={detail!.as_of} tre={tre} chuTre="chưa thu đủ" lan={lan}
+            lienHe={lienHe}
             onMoPhieu={moPhieu} />
         )}
 

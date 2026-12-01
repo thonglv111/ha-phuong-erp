@@ -56,6 +56,24 @@ class KhoHang(Base):
     )
 
 
+class KhoHangQuanLy(Base):
+    """Người quản lý của MỘT kho (In Hà Phương, cờ `dieu_chuyen_hai_buoc`, docs/design-ha-phuong-30-11-2026.md
+    phần 5): chỉ người quản lý của kho mới lập và ghi sổ phiếu kho đó. Kho chưa khai ai thì như cũ. Bảng
+    MỚI ⇒ create_all tự dựng."""
+
+    __tablename__ = "kho_hang_quan_ly"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    kho_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("kho_hang.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+
+    __table_args__ = (UniqueConstraint("kho_id", "user_id", name="uq_kho_hang_quan_ly"),)
+
+
 class KhoViTri(Base):
     """1 dòng = 1 VỊ TRÍ cất (kệ/ô) đã khai của MỘT kho. Danh sách này để khai lô chọn từ dropdown
     thay vì gõ tự do (`stock_lots.vi_tri`/`stock_voucher_lines.vi_tri` vẫn là chuỗi — chỉ dùng danh

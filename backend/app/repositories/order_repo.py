@@ -209,11 +209,24 @@ HEN_GIAO_SAP_NGAY = 7
 class OrderRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
+        #: Chỉ đơn của MỘT loại ("thuong_mai" | "san_xuat"), None = mọi loại. Router đơn hàng gán khi
+        #: bản cài tách quyền thương mại khỏi sản xuất (docs/design-ha-phuong-30-11-2026.md phần 4):
+        #: AND vào phạm vi nên danh sách, thanh tab, số đếm và hộp lọc cùng chỉ thấy loại đó.
+        self.chi_ban: str | None = None
 
     # --- reads --------------------------------------------------------------
 
     def get_by_id(self, order_id: int) -> Order | None:
         return self.db.get(Order, order_id)
+
+    def ma_thanh_pham(self, ids) -> dict[int, str]:
+        """`{id: mã}` của các thành phẩm mà dòng đơn trỏ tới (`order_lines.thanh_pham_id`)."""
+        from ..models.vat_lieu_kho import VatTuInAn
+
+        ids = {int(i) for i in ids if i is not None}
+        if not ids:
+            return {}
+        return dict(self.db.execute(select(VatTuInAn.id, VatTuInAn.ma).where(VatTuInAn.id.in_(ids))).all())
 
     def theo_ids_kem_dong(self, ids) -> dict[int, Order]:
         """`{order_id: đơn kèm dòng}` trong một lượt nạp — dựng cả trang khỏi hỏi từng đơn."""
@@ -230,7 +243,14 @@ class OrderRepository:
         ).scalar_one_or_none()
 
     def _scope_condition(self, *, scope: str, actor):
-        """WHERE expression narrowing orders to a data scope, or None for `all`."""
+        """WHERE expression narrowing orders to a data scope (+ loại đơn `chi_ban`), or None."""
+        dk = self._dk_pham_vi(scope=scope, actor=actor)
+        if self.chi_ban is None:
+            return dk
+        loai = Order.source_type == SOURCE_THUONG_MAI if self.chi_ban == "thuong_mai" else _LA_DON_SX
+        return loai if dk is None else and_(dk, loai)
+
+    def _dk_pham_vi(self, *, scope: str, actor):
         if scope == SCOPE_ALL:
             return None
         # Chủ đơn = sale phụ trách KHÁCH, thiếu thì sale của đơn — xem `org_scope.chu_theo_khach`.

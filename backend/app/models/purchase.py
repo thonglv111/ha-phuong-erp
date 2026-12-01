@@ -131,12 +131,15 @@ class Supplier(Base):
     # NULLABLE có chủ ý: 100% NCC đang có đều chưa có mã, ép NOT NULL là phải bịa mã cho tất.
     # UNIQUE nhưng nhiều NULL vẫn hợp lệ (cả Postgres lẫn SQLite) — trùng mã là lỗi thật, phải nổ
     # lúc nhập chứ đừng để hai NCC cùng mã rồi báo cáo cộng nhầm vào một dòng.
+    # Rộng 50 + giữ NGUYÊN mã MISA kể cả dấu cách đầu (mg 0491, 30/11/2026): MISA coi " CT-247" và
+    # "CT-247" là hai nhà cung cấp khác nhau.
     code: Mapped[str | None] = mapped_column(
-        String(32), nullable=True, unique=True, index=True
+        String(50), nullable=True, unique=True, index=True
     )
     name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     tax_code: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
-    phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    # Rộng 100 (mg 0491): ô điện thoại MISA là chữ tự do.
+    phone: Mapped[str | None] = mapped_column(String(100), nullable=True)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     address: Mapped[str | None] = mapped_column(String(500), nullable=True)
     contact_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -159,6 +162,10 @@ class Supplier(Base):
     # `purchase_requests.debt_cutoff_day` sang đây.
     debt_cutoff_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default=SUPPLIER_ACTIVE)
+    # Hai cột chỉ để khớp file danh sách MISA (mg 0491): "Nhóm KH, NCC" và "Chi nhánh". Tách khỏi
+    # `supplier_group` (nhóm nội bộ của Thu mua) — giữ nguyên chữ MISA, không dùng vào nghiệp vụ.
+    nhom_misa: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    chi_nhanh_misa: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # Cờ "Nhận gia công" (`nhan_gia_cong`) GỠ 16/11/2026 (mg 0484): nhà gia công có danh sách riêng
     # `tgc_nha_gia_cong`, thêm bỏ ngay ở hộp Lập đơn gia công, không dính nhà cung cấp.
     # Cờ "Đơn vị vận chuyển" (`la_don_vi_van_chuyen`) GỠ 13/11/2026 (mg 0478): đơn vị vận chuyển có

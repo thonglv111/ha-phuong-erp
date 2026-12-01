@@ -18,7 +18,8 @@ class _CustomerIdentity(BaseModel):
     # Loại KH: ca_nhan | cong_ty (service validate; default cong_ty).
     customer_kind: str = Field(default="cong_ty", max_length=12)
     tax_code: str | None = Field(default=None, max_length=20)
-    phone: str | None = Field(default=None, max_length=30)
+    # 100 (mg 0491): khách nhập từ MISA mang điện thoại chữ tự do — form Sửa gửi lại nguyên ô đó.
+    phone: str | None = Field(default=None, max_length=100)
     email: str | None = Field(default=None, max_length=255)
     address: str | None = Field(default=None, max_length=500)
     contact_name: str | None = Field(default=None, max_length=255)
@@ -162,12 +163,18 @@ class ContactIn(BaseModel):
     phone: str | None = Field(default=None, max_length=30)
     email: str | None = Field(default=None, max_length=255)
     is_primary: bool = False
+    # Vắng = giữ nguyên; True = dùng lại người đã ngừng. Ngừng dùng đi qua nút xoá.
+    active: bool | None = None
 
 
 class ContactOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    code: str | None = None
+    active: bool = True
+    # Đã có phiếu tính giá / báo giá / đơn trỏ tới: xoá chỉ thành ngừng dùng.
+    co_chung_tu: bool = False
     name: str
     title: str | None = None
     duty: str | None = None

@@ -39,9 +39,18 @@ GIAO_HANG_HP = "giao_hang_hp"
 SAP_XEP_GIAY = "sap_xep_giay"
 CHUYEN_KHO_TP = "chuyen_kho_tp"
 SAN_LUONG_TUNG_NGUOI = "san_luong_tung_nguoi"
-CHI_BAT_KHI_KHAI = frozenset({THUONG_MAI, GIAO_HANG_HP, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI})
+# CHỈ In Hà Phương (30/11/2026, docs/design-ha-phuong-30-11-2026.md), bật bằng `PHAN_HE_BAT`:
+# - chọn hàng của khách khác ở ô tên sản phẩm phiếu tính giá để chép cấu hình (không gắn mã);
+# - người liên hệ có mã, lưu trên chứng từ, lọc ngăn khách và công nợ theo người liên hệ;
+# - điều chuyển kho hai bước (kho đi xuất, kho nhận nhập) + người quản lý từng kho.
+CHEP_HANG_KHACH_KHAC = "chep_hang_khach_khac"
+LOC_THEO_LIEN_HE = "loc_theo_lien_he"
+DIEU_CHUYEN_HAI_BUOC = "dieu_chuyen_hai_buoc"
+CHI_BAT_KHI_KHAI = frozenset({THUONG_MAI, GIAO_HANG_HP, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
+                              CHEP_HANG_KHACH_KHAC, LOC_THEO_LIEN_HE, DIEU_CHUYEN_HAI_BUOC})
 CAC_PHAN_HE = (LUONG, KHOAN, HOA_HONG, GIAO_HANG, TAI_SAN, CHAM_CONG, SUA_CHUA, KE_GIA, THUONG_MAI,
-               GIAO_HANG_HP, DUYET_DON_MUA, THUE_GIA_CONG, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI)
+               GIAO_HANG_HP, DUYET_DON_MUA, THUE_GIA_CONG, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
+               CHEP_HANG_KHACH_KHAC, LOC_THEO_LIEN_HE, DIEU_CHUYEN_HAI_BUOC)
 
 # Module quyền mất hẳn khi tắt phân hệ. `khoan` / `hoa_hong` không có module riêng — chúng nằm
 # trong màn khác nên tắt bằng cờ ở service và giao diện.
@@ -54,7 +63,8 @@ MODULE_CUA_PHAN_HE: dict[str, frozenset[str]] = {
     # Sửa chữa & bảo dưỡng: Sửa chữa máy + Phiếu bảo trì (03/11/2026). `may-chon` của router
     # ky_thuat_may gác theo quyền tổ, không theo module ⇒ bàn tổ vẫn Đổi máy được.
     SUA_CHUA: frozenset({"ky_thuat_may", "phieu_bao_tri"}),
-    THUONG_MAI: frozenset({"hang_thuong_mai"}),
+    # Báo giá + đơn hàng thương mại tách ô quyền khỏi sản xuất (30/11/2026).
+    THUONG_MAI: frozenset({"hang_thuong_mai", "bao_gia_thuong_mai", "don_ban_thuong_mai"}),
     GIAO_HANG_HP: frozenset({"xe_giao_hang"}),
     THUE_GIA_CONG: frozenset({"thue_gia_cong"}),
 }

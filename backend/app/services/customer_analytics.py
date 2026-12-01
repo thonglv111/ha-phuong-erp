@@ -135,7 +135,7 @@ class CustomerAnalyticsService:
 
     # --- list roll-up -------------------------------------------------------
 
-    def list_stats(self, customers: list[Customer]) -> CustomerListStats:
+    def list_stats(self, customers: list[Customer], *, loai_don: set[str] | None = None) -> CustomerListStats:
         """Roll up KPIs + per-customer tier over the given (already scoped+paged? no —
         WHOLE scoped set for the header) list of customers, in a bounded number of
         queries. `customers` should be the full scoped set so the KPI strip reflects the
@@ -147,8 +147,10 @@ class CustomerAnalyticsService:
         ids = [c.id for c in customers]
         # "12 tháng qua" tính theo NGÀY giờ VN, y hệt kỳ "12 tháng qua" ở hồ sơ khách
         # (khach_hang_so_lieu) — hai nơi cùng một nhãn mà lệch ngày là lệch số.
-        from .khach_hang_so_lieu import hom_nay_vn, moc  # import trễ: module kia import ngược file này
+        from .khach_hang_so_lieu import _loc_loai_don, hom_nay_vn, moc  # import trễ: module kia import ngược file này
         since = moc(hom_nay_vn() - timedelta(days=364))
+        # Bản tách loại đơn (In Hà Phương): chỉ cộng loại đơn người xem đọc được, như ngăn hồ sơ khách.
+        loc_loai = _loc_loai_don(loai_don)
 
         # Realised revenue + order count per customer over trailing 12 months (non-cancelled).
         rev_rows = self.db.execute(
@@ -162,6 +164,7 @@ class CustomerAnalyticsService:
                 Order.customer_id.in_(ids),
                 Order.status.in_(_REVENUE_ORDER_STATUSES),
                 Order.created_at >= since,
+                *loc_loai,
             )
             .group_by(Order.customer_id)
         ).all()
@@ -179,6 +182,7 @@ class CustomerAnalyticsService:
             .where(
                 Order.customer_id.in_(ids),
                 Order.status.in_(_REVENUE_ORDER_STATUSES),
+                *loc_loai,
             )
             .group_by(Order.customer_id)
         ).all()

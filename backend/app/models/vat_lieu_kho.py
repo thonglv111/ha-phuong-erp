@@ -53,7 +53,7 @@ class GiayNguyen(Base):
     __tablename__ = "giay_nguyen"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    ma: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False)
+    ma: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)  # 50: mã MISA (mg 0491)
     ten: Mapped[str] = mapped_column(String(150), nullable=False)
     kho_dai: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0", default=0)   # mm; 0 = cuộn/khổ mở
     kho_rong: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0", default=0)  # mm; 0 = cuộn/khổ mở
@@ -70,6 +70,9 @@ class GiayNguyen(Base):
     # don_vi_dung_duoc`). NULL = chưa chọn: không mặc định "kg" nữa vì đoán sai một lần là sai
     # vĩnh viễn — màn danh mục hiện "Chưa chọn đơn vị" để người khai tự chọn.
     don_vi_gia: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    # ĐVT NGUYÊN VĂN của MISA (mg 0491) — "Tấm", "Bộ"… để xuất trả MISA đúng chữ cũ, kể cả khi danh mục
+    # Đơn vị chưa có đơn vị đó. Chỉ dùng khi xuất MISA; mọi tính toán vẫn đọc `don_vi_gia`.
+    dvt_misa: Mapped[str | None] = mapped_column(String(50), nullable=True)
     # ĐƠN VỊ THÊM (mg 0390, 10/10/2026) — mảng mã đơn vị mua/nhập được NGOÀI ĐVT chính, có thứ tự.
     # Mỗi đơn vị kéo cả nhóm quy đổi của nó (tờ ⇒ ram); hai đơn vị khai không cùng nhóm, không quy đổi
     # lẫn nhau (tờ và kg). Tồn tách theo đơn vị gốc. Đơn giá `don_gia` chỉ thuộc `don_vi_gia`.
@@ -131,10 +134,13 @@ class VatTuInAn(Base):
     __tablename__ = "vat_tu_in_an"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    ma: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False)
+    ma: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)  # 50: mã MISA (mg 0491)
     ten: Mapped[str] = mapped_column(String(150), nullable=False)
     # ĐƠN VỊ GỐC — mã trong `don_vi_do`. NULL = chưa chọn (xem ghi chú ở `GiayNguyen.don_vi_gia`).
     don_vi_gia: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    # ĐVT NGUYÊN VĂN của MISA (mg 0491) — "Tấm", "Bộ"… để xuất trả MISA đúng chữ cũ, kể cả khi danh mục
+    # Đơn vị chưa có đơn vị đó. Chỉ dùng khi xuất MISA; mọi tính toán vẫn đọc `don_vi_gia`.
+    dvt_misa: Mapped[str | None] = mapped_column(String(50), nullable=True)
     # ĐƠN VỊ THÊM (mg 0390) — như `GiayNguyen.don_vi_them`. Màn Thành phẩm (chung bảng) không khai.
     don_vi_them: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     # BỎ quy cách đóng gói (`don_vi_dong_goi` / `he_so_dong_goi`, mg 0170 → gỡ 10/08/2026): khai
