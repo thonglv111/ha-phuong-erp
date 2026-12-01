@@ -490,6 +490,24 @@ def test_thieu_ho_ten_khi_tao_moi_thi_bao_dong_nao(client):
     assert any(l["dong"] == 2 and l["cot"] == "Họ tên" for l in kq["loi"]), kq["loi"]
 
 
+def test_thieu_ho_ten_va_sai_o_khac_bao_ca_hai_trong_mot_lan(client):
+    """Dòng vừa sai ô khác vừa trống Họ tên: phải báo đủ hai lỗi ngay lần đầu. Trước 01/12/2026
+    lỗi Họ tên bị bỏ qua vì dòng đã hỏng ⇒ người dùng sửa xong ô kia, nhập lại mới thấy lỗi mới."""
+    token = _token(client)
+    wb = load_workbook(BytesIO(client.get("/api/employees/mau-nhap.xlsx",
+                                          headers=_h(token)).content))
+    del wb["Huong dan"]
+    ws = wb[SHEET]
+    cot = _cot(ws)
+    _dat(ws, 2, cot, "Phòng/Tổ", "Phòng Không Có Thật")
+    _dat(ws, 2, cot, "Điện thoại", "0900000004")
+
+    kq = _nhap(client, token, wb, "preview").json()
+    assert kq["hop_le"] is False
+    cot_loi = {l["cot"] for l in kq["loi"] if l["dong"] == 2}
+    assert {"Phòng/Tổ", "Họ tên"} <= cot_loi, kq["loi"]
+
+
 def test_khong_nhan_workbook_cua_man_khac(client):
     token = _token(client)
     wb = Workbook()

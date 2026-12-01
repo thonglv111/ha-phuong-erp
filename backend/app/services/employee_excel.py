@@ -612,6 +612,8 @@ def nhap_excel(du_lieu: bytes, *, svc, nc: NguCanh, actor, scope: str,
     # cùng luật với `create_employee` / `update_employee`, không lưu lén.
     if not co_sua_luong:
         co_mat = [c for c in co_mat if not c.nhay_cam]
+    nhan_ma = next(c.nhan for c in co_mat if c.field == "code")
+    nhan_ten = next(c.nhan for c in co_mat if c.field == "full_name")
 
     kq = KetQua()
     ke_hoach: list[tuple[int, dict]] = []
@@ -629,10 +631,12 @@ def nhap_excel(du_lieu: bytes, *, svc, nc: NguCanh, actor, scope: str,
             except GiaTriSai as e:
                 kq.loi.append(Loi(ws.title, hang, c.nhan, str(e)))
                 hong = True
-        if hong:
-            continue
-        if not gia_tri.get("code") and not gia_tri.get("full_name"):
+        # Kiểm trên ô GỐC, trước khi bỏ dòng hỏng: dòng vừa sai ô khác vừa trống Họ tên phải báo
+        # đủ cả hai ngay lần đầu, không thì sửa xong ô kia nhập lại mới lòi ra lỗi Họ tên.
+        if _rong(o[nhan_ma]) and _rong(o[nhan_ten]):
             kq.loi.append(Loi(ws.title, hang, "Họ tên", "Bắt buộc khi tạo người mới."))
+            hong = True
+        if hong:
             continue
         ke_hoach.append((hang, gia_tri))
 

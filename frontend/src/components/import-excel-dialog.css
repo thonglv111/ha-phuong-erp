@@ -277,6 +277,17 @@
 .imx__buoc .imx__file-card,
 .imx__buoc .imx__wrap,
 .imx__buoc .banner { align-self: stretch; }
+/* Bảng trong dáng ba bước hiện đủ mọi dòng: thân hộp thoại đã cuộn, khung cuộn lồng bên trong
+   từng làm 5 lỗi chỉ thấy 1. Chỉ giữ cuộn ngang. */
+.imx__buoc .imx__wrap { max-height: none; overflow-x: auto; overflow-y: visible; }
+.imx__luat {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--ash);
+}
+.imx__luat li + li { margin-top: 2px; }
 .imx__dropzone--gon { min-height: 0; padding: var(--sp-4); gap: 4px; color: var(--ash); }
 .imx__doi {
   flex: none;
