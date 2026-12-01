@@ -11,6 +11,7 @@ cho phần thiết kế khỏi bị "sửa cho gọn" rồi vỡ — bốn luậ
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from itertools import count
 
 from app.db import SessionLocal
 from app.models.customer import Customer
@@ -85,6 +86,11 @@ def _don_da_chot(*, suffix: str, qty: int = 100, nap_ton: bool = True) -> tuple[
     return oid, lid
 
 
+# Mã nhân viên lấy từ bộ đếm, không từ `hash(ten)`: hash chuỗi đổi theo từng lần chạy Python nên
+# `hash % 9000` thỉnh thoảng cho hai tài xế cùng mã ⇒ UNIQUE employees.code đỏ ngẫu nhiên trên CI.
+_SO_NV = count(1000)
+
+
 def _tai_xe(ten: str, *, phong: str = "Sản xuất") -> int:
     db = SessionLocal()
     try:
@@ -92,7 +98,7 @@ def _tai_xe(ten: str, *, phong: str = "Sản xuất") -> int:
         # CHÍNH THỨC, không để mặc định `probation` của model: từ 16/09/2026 tài xế / phụ xe THỬ
         # VIỆC ăn bù lỗ theo công chứ không ăn tiền km (PRD §00.9) ⇒ để thử việc thì mọi test tiền
         # km ở đây đo ra 0đ, không còn khoá được luật nào.
-        e = Employee(code=f"NVGH{abs(hash(ten)) % 9000 + 1000}", full_name=ten,
+        e = Employee(code=f"NVGH{next(_SO_NV)}", full_name=ten,
                      department_id=dept.id, hire_date=date(2020, 1, 1), status=STATUS_ACTIVE)
         db.add(e)
         db.commit()
