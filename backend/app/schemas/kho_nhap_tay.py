@@ -11,6 +11,11 @@ class HangThemIn(BaseModel):
     với file (câu lỗi giống hệt)."""
 
     ma: str | None = None
+    # Ba ô chỉ dùng khi mã CHƯA có trong danh mục (01/12/2026): tạo mã mới vào danh mục Giấy hoặc
+    # Vật tư khác. Mã đã có thì tên, định lượng lấy theo danh mục.
+    loai_hang: str | None = Field(default=None, max_length=30)
+    ten: str | None = Field(default=None, max_length=150)
+    dinh_luong: float | str | None = None
     dvt: str | None = None
     so_luong: float | str | None = None
     don_gia: float | str | None = None
@@ -68,6 +73,8 @@ class NhapTayOut(BaseModel):
     tong_dong: int
     tao_moi: int
     cap_nhat: int
+    # Mã mới tạo vào danh mục trong lượt này (đếm riêng với dòng tồn): "COUCHE200 (Giấy)".
+    ma_moi: list[str] = []
     khong_doi: int
     da_ghi: bool
     loi: list[LoiDongOut]

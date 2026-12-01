@@ -47,6 +47,14 @@ def _quyen(authz: AuthorizationService, user: User, kho_id: int) -> None:
                             detail="Cần quyền chi tiết “Thêm, xoá, import, export hàng” của kho này.")
 
 
+def _tao_duoc(authz: AuthorizationService, user: User) -> frozenset[str]:
+    """Danh mục người này được thêm mã — mã chưa có trong danh mục thì Thêm hàng / Nhập Excel tạo mã
+    mới vào đó (01/12/2026). Cùng ô quyền với nút Thêm ở màn danh mục: kho không tự đẻ mã khi người
+    nhập không có quyền khai danh mục."""
+    return frozenset(loai for loai, mod in (("giay", "dm_giay"), ("vat_tu", "dm_vat_tu"))
+                     if authz.can(user, mod, "create"))
+
+
 def _sau_ghi_nen() -> None:
     """Bảng cân đối vật tư cache theo tồn ⇒ xoá cache + báo màn Kế hoạch vật tư, rồi nhặt thêm giữ
     chỗ cho lệnh đang chờ (hàng vừa tăng). Session mới — session của request đã đóng."""
@@ -66,7 +74,7 @@ def _sau_ghi_nen() -> None:
 
 def _out(kq: KetQua) -> NhapTayOut:
     return NhapTayOut(
-        hop_le=kq.hop_le, tong_dong=kq.tong_dong, tao_moi=kq.tao_moi, cap_nhat=kq.cap_nhat,
+        hop_le=kq.hop_le, tong_dong=kq.tong_dong, tao_moi=kq.tao_moi, cap_nhat=kq.cap_nhat, ma_moi=kq.ma_moi,
         khong_doi=kq.khong_doi, da_ghi=kq.da_ghi,
         loi=[{"sheet": "Tồn kho", "dong": x.dong, "cot": x.cot, "ly_do": x.ly_do} for x in kq.loi],
         thay_doi=[vars(x) for x in kq.thay_doi], canh_bao=[vars(x) for x in kq.canh_bao],
@@ -82,7 +90,7 @@ def them_hang(kho_id: int, payload: HangThemIn, db: Db, authz: Authz, nen: Backg
     d = payload.model_dump()
     xem = d.pop("xem_truoc")
     try:
-        kq = _svc(db).chay(kho_id, [DongVao(dong=0, **d)], user, ghi=not xem)
+        kq = _svc(db).chay(kho_id, [DongVao(dong=0, **d)], user, ghi=not xem, tao_duoc=_tao_duoc(authz, user))
     except KhoNhapTayError as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(e)) from None
     if kq.da_ghi:
@@ -138,7 +146,8 @@ def import_excel(kho_id: int, db: Db, authz: Authz, nen: BackgroundTasks,
     svc = _svc(db)
     try:
         dong = svc.doc_file(kho_id, doc_gioi_han(file, TRAN_EXCEL, cho_rong=True))
-        kq = svc.chay(kho_id, dong, user, ghi=(mode == "commit"), nguon="excel")
+        kq = svc.chay(kho_id, dong, user, ghi=(mode == "commit"), nguon="excel",
+                      tao_duoc=_tao_duoc(authz, user))
     except ExcelSaiMan as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from None
     except KhoNhapTayError as e:

@@ -165,6 +165,8 @@ export interface ImportExcelOut {
   thay_doi?: { dong: number; ma: string; ten: string; cot: string; cu: string; moi: string }[];
   /** Không chặn ghi, chỉ nhắc (vd đổi vị trí áp cho mọi lô còn tồn). */
   canh_bao?: { dong: number; noi_dung: string }[];
+  /** Tồn kho (01/12/2026): mã chưa có trong danh mục sẽ / đã được tạo mới — "IVORY300 (Giấy)". */
+  ma_moi?: string[];
 }
 
 export const mayThietBi = crud("/api/may-thiet-bi");

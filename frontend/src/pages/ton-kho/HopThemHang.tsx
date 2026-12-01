@@ -1,6 +1,9 @@
 // Hộp Thêm hàng / Sửa tồn của màn Tồn kho (28/10/2026, spec `2026-10-28-kho-them-xoa-import-export`).
 //
 // Một dòng của file nhập tồn — cùng cột, cùng luật, cùng câu lỗi (máy chủ kiểm chung một đường).
+// Mã chưa có trong danh mục (01/12/2026): bấm "Tạo mã mới" để ghi mã, loại hàng, tên, định lượng —
+// Lưu một lần là máy chủ vừa tạo mã vào danh mục Giấy / Vật tư khác vừa nhập tồn. Nút này chỉ hiện với
+// người có quyền Thêm ở danh mục đó (máy chủ gác lại cùng ô quyền).
 // Trùng mã + khổ + đơn vị gốc với dòng đang có = CẬP NHẬT: số tăng thành lô mới theo giá ghi ở đây,
 // số giảm thành phiếu xuất trừ lô nhập trước. Vừa gõ vừa hỏi máy chủ bản xem trước (chạy thật rồi
 // rollback) nên trước khi Lưu đã thấy dòng là thêm mới hay đổi gì, cũ → mới.
@@ -8,6 +11,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 import { ApiError, api, type DonViDungDuoc, type MatHangOption } from "../../api/client";
+import { useCan } from "../../auth/permissions";
+import { donViDangDung, useNapTenDonVi } from "../tenDonVi";
 import type { ImportExcelOut } from "../../api/rebuildCatalog";
 import { Button } from "../../components/Button";
 import { ChonNgay } from "../../components/ChonNgay";
@@ -50,6 +55,10 @@ function O({ cot, bat, loi, children }: { cot: string; bat?: boolean; loi: strin
 
 type Form = {
   ma: string;
+  /** Chỉ khi tạo mã mới. */
+  loai: "" | "giay" | "vat_tu";
+  ten: string;
+  dinh_luong: string;
   kho_rong: string;
   kho_dai: string;
   dvt: string;
@@ -61,6 +70,11 @@ type Form = {
   ncc: string;
   ghi_chu: string;
 };
+
+const LOAI = [
+  { gt: "giay" as const, chu: "Giấy", module: "dm_giay" },
+  { gt: "vat_tu" as const, chu: "Vật tư khác", module: "dm_vat_tu" },
+];
 
 export function HopThemHang({
   token,
@@ -80,6 +94,9 @@ export function HopThemHang({
 }) {
   const [f, setF] = useState<Form>({
     ma: dong?.ma ?? "",
+    loai: "",
+    ten: "",
+    dinh_luong: "",
     kho_rong: dong?.khoRong ? String(dong.khoRong) : "",
     kho_dai: dong?.khoDai ? String(dong.khoDai) : "",
     dvt: dong?.dvt ?? "",
@@ -92,6 +109,15 @@ export function HopThemHang({
     ghi_chu: "",
   });
   const dat = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
+
+  // Tạo mã mới: chỉ danh mục người này được Thêm mới hiện trong ô Loại hàng.
+  const can = useCan();
+  const loaiDuoc = useMemo(
+    () => LOAI.filter((l) => can(l.module, "create")),
+    [can],
+  );
+  const [taoMoi, setTaoMoi] = useState(false);
+  useNapTenDonVi();
 
   // Chọn vật tư như ô chọn: nạp cả danh mục giấy + vật tư một lần, gõ trong danh sách lọc gần đúng
   // theo tên hoặc mã (bỏ dấu, tách từ — xem `Select`). Chọn xong thì nạp các ĐVT mặt hàng đó nhận.
@@ -118,7 +144,9 @@ export function HopThemHang({
     [dsHang],
   );
   useEffect(() => {
-    if (!hang) {
+    // Đang tạo mã mới: ĐVT chọn trong cả danh mục Đơn vị, không theo mã — gõ trùng một mã đã có thì máy
+    // chủ coi là mã đó (xem trước sẽ nói), không xoá ĐVT người đã chọn.
+    if (!hang || taoMoi) {
       setDonVi([]);
       return;
     }
@@ -139,7 +167,7 @@ export function HopThemHang({
     return () => {
       song = false;
     };
-  }, [token, hang, dong]);
+  }, [token, hang, dong, taoMoi]);
 
   // Xem trước: đủ mã + ĐVT + số lượng thì hỏi máy chủ (chờ 400 ms sau phím cuối). Lượt mới nhất thắng.
   const [xem, setXem] = useState<ImportExcelOut | null>(null);
@@ -147,9 +175,17 @@ export function HopThemHang({
   const [busy, setBusy] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
   const luot = useRef(0);
-  const duTruong = f.ma.trim() !== "" && f.dvt.trim() !== "" && f.so_luong.trim() !== "";
+  const duTruong = f.ma.trim() !== "" && f.dvt.trim() !== "" && f.so_luong.trim() !== ""
+    && (!taoMoi || (f.loai !== "" && f.ten.trim() !== ""));
   const than = () => ({
     ma: f.ma.trim(),
+    ...(taoMoi
+      ? {
+          loai_hang: LOAI.find((l) => l.gt === f.loai)?.chu ?? null,
+          ten: f.ten.trim() || null,
+          dinh_luong: f.loai === "giay" ? f.dinh_luong.trim() || null : null,
+        }
+      : {}),
     dvt: f.dvt.trim(),
     so_luong: f.so_luong.trim(),
     don_gia: f.don_gia.trim() || null,
@@ -177,7 +213,7 @@ export function HopThemHang({
     }, 400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, khoId, f, duTruong]);
+  }, [token, khoId, f, duTruong, taoMoi]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -209,8 +245,20 @@ export function HopThemHang({
   }
 
   const loiO = (cot: string) => xem?.loi.filter((l) => l.cot === cot).map((l) => l.ly_do) ?? [];
-  const loiKhac = xem?.loi.filter((l) => !["Mã hàng", "Khổ rộng", "Khổ dài", "ĐVT", "Số lượng", "Đơn giá",
-    "Vị trí", "Hạn dùng", "Ngày nhập", "Nhà cung cấp", "Ghi chú"].includes(l.cot)) ?? [];
+  const loiKhac = xem?.loi.filter((l) => !["Mã hàng", "Loại hàng", "Tên hàng", "Định lượng", "Khổ rộng", "Khổ dài",
+    "ĐVT", "Số lượng", "Đơn giá", "Vị trí", "Hạn dùng", "Ngày nhập", "Nhà cung cấp", "Ghi chú"].includes(l.cot)) ?? [];
+  // ĐVT của mã mới: chọn trong danh mục Đơn vị. Giấy chỉ đếm theo nhóm tờ (tờ, ram) hoặc khối lượng.
+  const donViMoi = useMemo(
+    () => donViDangDung()
+      .filter((d) => f.loai !== "giay" || d.ho === "to" || d.ho === "khoi_luong")
+      .sort((a, b) => a.ten.localeCompare(b.ten, "vi")),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [f.loai, taoMoi],
+  );
+  function doiCach(moi: boolean) {
+    setTaoMoi(moi);
+    setF((x) => ({ ...x, ma: "", dvt: "", loai: moi && loaiDuoc.length === 1 ? loaiDuoc[0].gt : "", ten: "", dinh_luong: "" }));
+  }
   const tieuDe = dong ? "Sửa tồn" : "Thêm hàng";
 
   return (
@@ -227,23 +275,68 @@ export function HopThemHang({
           <button type="button" className="tkh-x" aria-label="Đóng" onClick={onClose} disabled={busy}><X /></button>
         </div>
         <div className="tkh-hop__than">
-          <O cot="Vật tư" loi={loiO("Mã hàng")} bat>
-            <Select<string>
-              options={luaChonHang}
-              value={hang ? `${hang.hang_loai}:${hang.hang_id}` : ""}
-              onChange={(v) => {
-                const x = dsHang.find((h) => `${h.hang_loai}:${h.hang_id}` === v);
-                if (x) dat("ma", x.ma);
-              }}
-              placeholder={dong ? dong.ten : "Chọn giấy hoặc vật tư"}
-              ariaLabel="Vật tư"
-              searchable
-              searchPlaceholder="Gõ tên hoặc mã…"
-              portal
-              disabled={!!dong}
-              className="rc-input tkh-chon-hang"
-            />
-          </O>
+          {taoMoi ? (
+            <>
+              <div className="tkh-hai">
+                <O cot="Mã hàng" loi={loiO("Mã hàng")} bat>
+                  <div className="tkh-nhap tkh-nhap--nho">
+                    <input value={f.ma} aria-label="Mã hàng" maxLength={50} autoFocus
+                      onChange={(e) => dat("ma", e.target.value)} placeholder="Mã chưa có trong danh mục" />
+                  </div>
+                  <button type="button" className="tkh-lk tkh-lk--dau" onClick={() => doiCach(false)}>
+                    Chọn mã có sẵn trong danh mục
+                  </button>
+                </O>
+                <O cot="Loại hàng" loi={loiO("Loại hàng")} bat>
+                  <select className="tkh-nhap tkh-nhap--nho tkh-chon" value={f.loai} aria-label="Loại hàng"
+                    onChange={(e) => setF((x) => ({ ...x, loai: e.target.value as Form["loai"], dvt: "" }))}>
+                    <option value="">Chọn danh mục</option>
+                    {loaiDuoc.map((l) => <option key={l.gt} value={l.gt}>{l.chu}</option>)}
+                  </select>
+                </O>
+              </div>
+              <O cot="Tên hàng" loi={loiO("Tên hàng")} bat>
+                <div className="tkh-nhap">
+                  <input value={f.ten} aria-label="Tên hàng" maxLength={150}
+                    onChange={(e) => dat("ten", e.target.value)} />
+                </div>
+              </O>
+              {f.loai === "giay" && (
+                <div className="tkh-hai">
+                  <O cot="Định lượng" loi={loiO("Định lượng")}>
+                    <div className="tkh-nhap tkh-nhap--nho">
+                      <OGoDinhDang inputMode="numeric" value={f.dinh_luong} aria-label="Định lượng"
+                        onChange={(e) => dat("dinh_luong", e.target.value.replace(/\D/g, ""))} />
+                      <span>g/m2</span>
+                    </div>
+                  </O>
+                </div>
+              )}
+            </>
+          ) : (
+            <O cot="Vật tư" loi={loiO("Mã hàng")} bat>
+              <Select<string>
+                options={luaChonHang}
+                value={hang ? `${hang.hang_loai}:${hang.hang_id}` : ""}
+                onChange={(v) => {
+                  const x = dsHang.find((h) => `${h.hang_loai}:${h.hang_id}` === v);
+                  if (x) dat("ma", x.ma);
+                }}
+                placeholder={dong ? dong.ten : "Chọn giấy hoặc vật tư"}
+                ariaLabel="Vật tư"
+                searchable
+                searchPlaceholder="Gõ tên hoặc mã…"
+                portal
+                disabled={!!dong}
+                className="rc-input tkh-chon-hang"
+              />
+              {!dong && loaiDuoc.length > 0 && (
+                <button type="button" className="tkh-lk tkh-lk--dau" onClick={() => doiCach(true)}>
+                  Mã chưa có trong danh mục? Tạo mã mới
+                </button>
+              )}
+            </O>
+          )}
           <div className="tkh-hai">
             <O cot="Khổ rộng" loi={loiO("Khổ rộng")}>
               <div className="tkh-nhap tkh-nhap--nho">
@@ -268,7 +361,13 @@ export function HopThemHang({
               </div>
             </O>
             <O cot="ĐVT" loi={loiO("ĐVT")} bat>
-              {donVi.length > 0 ? (
+              {taoMoi ? (
+                <select className="tkh-nhap tkh-nhap--nho tkh-chon" value={f.dvt} aria-label="ĐVT"
+                  onChange={(e) => dat("dvt", e.target.value)}>
+                  <option value="">Chọn đơn vị</option>
+                  {donViMoi.map((d) => <option key={d.ma} value={d.ma}>{d.ten}</option>)}
+                </select>
+              ) : donVi.length > 0 ? (
                 <select className="tkh-nhap tkh-nhap--nho tkh-chon" value={f.dvt} aria-label="ĐVT"
                   onChange={(e) => dat("dvt", e.target.value)}>
                   <option value="">Chọn đơn vị</option>
@@ -320,7 +419,9 @@ export function HopThemHang({
 
           <div className="tkh-tinh-ho tkh-xem-truoc" role="status" aria-live="polite">
             {!duTruong ? (
-              <span>Ghi mã, số lượng và ĐVT để xem dòng này thêm mới hay cập nhật.</span>
+              <span>{taoMoi
+                ? "Ghi mã, loại hàng, tên, số lượng và ĐVT để xem trước."
+                : "Ghi mã, số lượng và ĐVT để xem dòng này thêm mới hay cập nhật."}</span>
             ) : dangXem && !xem ? (
               <span>Đang kiểm…</span>
             ) : !xem ? null : !xem.hop_le ? (
@@ -331,6 +432,7 @@ export function HopThemHang({
               <span>Không đổi gì so với tồn đang có.</span>
             ) : (
               <div className="tkh-xem-truoc__ds">
+                {(xem.ma_moi?.length ?? 0) > 0 && <span>Tạo mã mới trong danh mục: {xem.ma_moi!.join(", ")}.</span>}
                 <span>{xem.tao_moi > 0 ? "Thêm dòng mới vào kho." : "Cập nhật dòng đang có:"}</span>
                 {xem.thay_doi?.map((t, i) => (
                   <span key={i}>{t.cot}: {t.cu ? `${t.cu} → ${t.moi}` : t.moi}</span>
