@@ -621,18 +621,15 @@ export function NhanSuPage({ navigate }: { navigate?: NavigateFn }) {
           ten="hồ sơ nhân sự"
           chay={(f, mode) => api.employees.importExcel(token, f, mode)}
           taiMau={taiMauNhap}
-          luat={
-            "Bấm “Tải file mẫu” để lấy file trắng đúng định dạng, hoặc “Xuất Excel” " +
-            "để lấy file có sẵn người hiện có rồi sửa trên chính file đó. Mã đã có là sửa đúng " +
-            "người đó; mã CHƯA có là thêm người mới GIỮ NGUYÊN mã đó (chuyển dữ liệu sang máy " +
-            "khác thì mã không bị cấp lại); để TRỐNG ô Mã thì máy tự cấp NV001, NV002… Cột không " +
-            "có trong file thì giữ nguyên, ô trống ở cột CÓ trong file thì xoá giá trị — riêng " +
-            "Thâm niên trước, Số người phụ thuộc, Cách tính thuế TNCN thì về mặc định (0 · 0 · " +
-            "Luỹ tiến). Ai không có mặt " +
-            "trong file thì không bị đụng tới. Cả file là MỘT lượt: còn một dòng lỗi thì không ghi " +
-            "gì cả. Trạng thái của người đã có và tài khoản đăng nhập thì file không đổi được — " +
-            "làm trên màn."
-          }
+          kieu="ba-buoc"
+          moTaMau="File trắng đúng cột. Muốn sửa người đang có thì bấm Xuất Excel ở danh sách rồi sửa trên file đó."
+          luat={[
+            "Mã đã có thì sửa người đó. Mã chưa có thì thêm người mới giữ đúng mã đó. Để trống ô Mã thì máy tự cấp NV001, NV002…",
+            "Cột bỏ khỏi file thì giữ nguyên. Ô để trống thì xoá giá trị đang có, riêng Thâm niên trước và Số người phụ thuộc về 0, Cách tính thuế TNCN về Luỹ tiến.",
+            "Người không có trong file thì không bị đụng tới.",
+            "Còn một dòng lỗi thì cả file không ghi gì.",
+            "Trạng thái và tài khoản đăng nhập của người đã có thì đổi trên màn, file không đổi được.",
+          ]}
           onClose={() => setImportOpen(false)}
           onImported={() => { setImportOpen(false); load(); }}
         />

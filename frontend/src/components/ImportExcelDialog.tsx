@@ -33,11 +33,12 @@ export function ImportExcelDialog({
   onImported: () => void;
   /** Có thì hiện nút "Tải file mẫu" ngay trong dialog (màn nào có endpoint mẫu riêng). */
   taiMau?: () => void | Promise<void>;
-  /** Câu mô tả luật nhập của màn — thay dòng mặc định (vốn viết cho danh mục). */
-  luat?: string;
+  /** Luật nhập của màn — thay dòng mặc định (vốn viết cho danh mục). Mảng thì mỗi phần tử là một
+   *  câu ngắn, dáng "ba-buoc" xếp thành danh sách dưới bước "Điền vào file". */
+  luat?: string | string[];
   /** "ba-buoc": ba bước đánh số theo đúng thứ tự làm (1 Tải file mẫu → 2 Điền → 3 Chọn file), file
-   *  lỗi thì nút chính thành "Chọn lại file". Mặc định giữ dáng cũ — 13 màn danh mục + Nhân sự
-   *  chưa duyệt đổi (Tài sản dùng trước, thiết kế 05/10/2026 màn 5). */
+   *  lỗi thì nút chính thành "Chọn lại file". Mặc định giữ dáng cũ — 13 màn danh mục chưa duyệt
+   *  đổi (Tài sản dùng trước, thiết kế 05/10/2026 màn 5; Nhân sự đổi 01/12/2026). */
   kieu?: "mac-dinh" | "ba-buoc";
   /** Chỉ dáng "ba-buoc": một câu dưới bước 1 (vd "Mỗi dòng một tài sản đang dùng."). */
   moTaMau?: string;
@@ -154,7 +155,9 @@ export function ImportExcelDialog({
               <span className="imx__buoc-so">{taiMau ? 2 : 1}</span>
               <div>
                 <h4>Điền vào file</h4>
-                {luat && <p>{luat}</p>}
+                {Array.isArray(luat) ? (
+                  <ul className="imx__luat">{luat.map((c, i) => <li key={i}>{c}</li>)}</ul>
+                ) : luat && <p>{luat}</p>}
               </div>
             </li>
             <li>
@@ -312,7 +315,7 @@ export function ImportExcelDialog({
             </div>
             {luat ? (
               <p className="imx__hint" style={{ margin: 0 }}>
-                {luat}
+                {Array.isArray(luat) ? luat.join(" ") : luat}
               </p>
             ) : (
               <ul className="imx__rules-list">
