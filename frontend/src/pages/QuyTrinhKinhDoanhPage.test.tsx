@@ -74,7 +74,7 @@ describe("Quy trình kinh doanh", () => {
     expect(s.BUOC.filter((b) => b.stt).map((b) => b.stt)).toEqual(Array.from({ length: 16 }, (_, i) => i + 1));
   });
 
-  it("hàng thương mại: mọi mũi tên nối bước có thật, không chồng ô, màn có thật, đánh số liền 1..11", () => {
+  it("hàng thương mại: mọi mũi tên nối bước có thật, không chồng ô, màn có thật, đánh số liền 1..12", () => {
     const s = SO_DO_TM;
     const id = new Set(s.BUOC.map((b) => b.id));
     expect(s.NOI.every((n) => id.has(n.tu) && id.has(n.toi))).toBe(true);
@@ -84,7 +84,7 @@ describe("Quy trình kinh doanh", () => {
     expect(new Set(o).size).toBe(o.length);
     const man = s.BUOC.map((b) => b.man).filter(Boolean) as string[];
     expect(man.filter((m) => !MOI_MAN_MENU.has(m))).toEqual([]);
-    expect(s.BUOC.filter((b) => b.stt).map((b) => b.stt)).toEqual(Array.from({ length: 11 }, (_, i) => i + 1));
+    expect(s.BUOC.filter((b) => b.stt).map((b) => b.stt)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
     // Tên dải nằm ở làn cuối của hàng đầu dải: ô đó phải trống.
     const lanCuoi = s.BO_PHAN[s.BO_PHAN.length - 1].key;
     expect(s.NHOM.filter((n) => s.BUOC.some((b) => b.hang === n.hang && b.boPhan === lanCuoi))).toEqual([]);
@@ -93,7 +93,7 @@ describe("Quy trình kinh doanh", () => {
   it("bật phân hệ thương mại: bấm Hàng thương mại thì ra sơ đồ thương mại và nhớ lựa chọn", async () => {
     render(<QuyTrinhKinhDoanhPage navigate={() => {}} />);
     await userEvent.click(screen.getByRole("radio", { name: "Hàng thương mại" }));
-    expect(screen.getByRole("button", { name: "Bước 6: Lập đơn thương mại" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Bước 7: Lập đơn thương mại" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Bước 2: Lập phiếu tính giá" })).toBeNull();
     expect(localStorage.getItem("qtkd:loai")).toBe("tm");
     await userEvent.click(screen.getByRole("radio", { name: "Đơn sản xuất" }));

@@ -120,6 +120,17 @@ def test_sua_nhap_va_danh_sach_theo_loai(client, bat_tm):
     assert x["terms_text"] == "Điều khoản riêng"
     assert len(x["items"]) == 1 and x["items"][0]["selling_price"] == 7000
     assert x["items"][0]["discount_percent"] == 0 and x["items"][0]["discount_amount"] == 500
+    # Giao tới in lên bản báo giá: gửi thì lưu, lần sửa sau không gửi thì giữ, gửi rỗng thì xoá.
+    dong = [{"hang_id": hid, "dvt": dv, "qty": 3}]
+    r = client.put(f"/api/thuong-mai/bao-gia/{d['id']}", headers=h, json={
+        "customer_id": kh, "lines": dong, "delivery_address": "  12 Lê Lợi, Huế "})
+    assert r.status_code == 200, r.text
+    assert r.json()["delivery_address"] == "12 Lê Lợi, Huế"
+    r = client.put(f"/api/thuong-mai/bao-gia/{d['id']}", headers=h, json={"customer_id": kh, "lines": dong})
+    assert r.json()["delivery_address"] == "12 Lê Lợi, Huế"
+    r = client.put(f"/api/thuong-mai/bao-gia/{d['id']}", headers=h, json={
+        "customer_id": kh, "lines": dong, "delivery_address": ""})
+    assert r.json()["delivery_address"] is None
     tm = {q["id"] for q in client.get("/api/quotations?loai=thuong_mai&size=50", headers=h).json()["items"]}
     in_an = {q["id"] for q in client.get("/api/quotations?size=50", headers=h).json()["items"]}
     assert d["id"] in tm and d["id"] not in in_an
