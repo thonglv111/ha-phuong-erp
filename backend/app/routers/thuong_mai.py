@@ -712,6 +712,8 @@ class BaoGiaThuongMaiIn(BaseModel):
     internal_note: str | None = Field(None, max_length=1000)
     # Người liên hệ chọn từ danh bạ khách. Vắng = liên hệ chính (lúc tạo / đổi khách) hoặc giữ người cũ.
     contact_id: int | None = None
+    # Địa chỉ giao in lên bản báo giá. Vắng = địa chỉ giao mặc định của khách (lúc tạo / đổi khách) hoặc giữ cũ.
+    delivery_address: str | None = Field(None, max_length=500)
 
 
 class KhungDonOut(BaseModel):
@@ -754,7 +756,8 @@ def tao_bao_gia(
             actor=user, customer_id=body.customer_id, lines=[ln.model_dump() for ln in body.lines],
             valid_until=body.valid_until, terms_text=body.terms_text,
             customer_note=body.customer_note, internal_note=body.internal_note,
-            **({"contact_id": body.contact_id} if "contact_id" in body.model_fields_set else {}))
+            **({"contact_id": body.contact_id} if "contact_id" in body.model_fields_set else {}),
+            **({"delivery_address": body.delivery_address} if "delivery_address" in body.model_fields_set else {}))
     except (LookupError, ValueError) as e:
         db.rollback()
         raise _loi(e) from None
@@ -775,7 +778,8 @@ def sua_bao_gia(
             quote=q, actor=user, customer_id=body.customer_id, lines=[ln.model_dump() for ln in body.lines],
             valid_until=body.valid_until, terms_text=body.terms_text,
             customer_note=body.customer_note, internal_note=body.internal_note,
-            **({"contact_id": body.contact_id} if "contact_id" in body.model_fields_set else {}))
+            **({"contact_id": body.contact_id} if "contact_id" in body.model_fields_set else {}),
+            **({"delivery_address": body.delivery_address} if "delivery_address" in body.model_fields_set else {}))
     except (LookupError, ValueError) as e:
         db.rollback()
         raise _loi(e) from None

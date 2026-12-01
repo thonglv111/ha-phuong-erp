@@ -134,3 +134,25 @@
 .bgtm__ls li { display: grid; gap: 2px; }
 .bgtm__ls small { color: var(--ash); }
 .bgtm__ly-do { width: min(360px, 100%); }
+
+/* Trang báo giá thương mại theo khuôn trang chi tiết báo giá in ấn (01/12/2026). Bảng dòng dùng chung lớp
+   `bg-dong` của báo giá in ấn; ở đây chỉ chỉnh ô nhập trong bảng và vài khoảng cách riêng. */
+.bgtm__nhac { margin-bottom: 14px; }
+.bgtm .bgtm__bang.is-nhap tbody td { padding-top: 8px; padding-bottom: 8px; vertical-align: middle; }
+.bgtm .bgtm__bang .dhb__input { width: 100%; min-width: 0; }
+.bgtm .bgtm__bang th:nth-child(2), .bgtm .bgtm__bang td:nth-child(2) { width: 110px; }
+.bgtm .bgtm__bang.is-nhap td.num:nth-child(3) { width: 96px; }
+.bgtm .bgtm__bang.is-nhap td.num:nth-child(4) { width: 130px; }
+.bgtm .bgtm__bang.is-nhap td.num:nth-child(5) { width: 150px; }
+.bgtm .bgtm__bang.is-nhap td.num:nth-child(6) { width: 76px; }
+.bgtm .bgtm__bang.is-nhap td:last-child { width: 36px; text-align: center; }
+.bgtm .bgtm__ghi-khach { margin-top: 14px; }
+.bgtm .bgtm__ls-khung { padding: 12px 16px; }
+/* Ô thêm hàng thả danh sách gợi ý tuyệt đối dưới ô: khung bảng và thẻ của báo giá in ấn cắt mất
+   (`overflow: hidden` / cuộn ngang). Màn rộng mở khung; màn hẹp giữ cuộn ngang, danh sách nằm trong dòng. */
+.bgtm .bg-dong-panel, .bgtm .bg-dong-cuon { overflow: visible; }
+@media (max-width: 900px) {
+  .bgtm .bg-dong-cuon { overflow-x: auto; }
+  .bgtm .bg-dong-cuon .bg-dong { min-width: 760px; }
+  .bgtm .bg-dong-cuon .dtm__goi-y { position: static; margin-top: 2px; }
+}

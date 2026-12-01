@@ -161,7 +161,7 @@ class BaoGiaThuongMaiService:
 
     def tao(self, *, actor, customer_id: int, lines: list[dict], valid_until: date | None = None,
             terms_text: str | None = None, customer_note: str | None = None,
-            internal_note: str | None = None, contact_id=...) -> Quote:
+            internal_note: str | None = None, contact_id=..., delivery_address=...) -> Quote:
         self._kiem_chung(customer_id, valid_until)
         quote = Quote(
             quote_number=self.q.sequence.generate_code("quotation") if self.q.sequence else "BG26-0001",
@@ -171,6 +171,8 @@ class BaoGiaThuongMaiService:
             customer_note=customer_note or None, internal_note=internal_note or None,
         )
         self._gan_khach(quote, customer_id, contact_id)
+        if delivery_address is not ...:
+            quote.delivery_address = (delivery_address or "").strip() or None
         self.db.add(quote)
         self.db.flush()
         version = QuoteVersion(quote_id=quote.id, version_number=1, status=VERSION_STATUS_DRAFT,
@@ -191,7 +193,7 @@ class BaoGiaThuongMaiService:
 
     def sua(self, *, quote: Quote, actor, customer_id: int, lines: list[dict], valid_until: date | None,
             terms_text: str | None, customer_note: str | None, internal_note: str | None,
-            contact_id=...) -> Quote:
+            contact_id=..., delivery_address=...) -> Quote:
         """Sửa trọn báo giá thương mại còn nháp: khách, dòng, hạn, điều khoản, ghi chú. Đã gửi khách thì
         khoá — muốn đổi giá thì huỷ và lập báo giá mới (không có phiên bản như báo giá in ấn)."""
         if not la_bao_gia_thuong_mai(quote):
@@ -200,6 +202,8 @@ class BaoGiaThuongMaiService:
             raise BaoGiaThuongMaiError("Báo giá đã gửi khách, không sửa được nữa.")
         self._kiem_chung(customer_id, valid_until)
         self._gan_khach(quote, customer_id, contact_id)
+        if delivery_address is not ...:
+            quote.delivery_address = (delivery_address or "").strip() or None
         quote.valid_until = valid_until or quote.valid_until
         quote.terms_text = (terms_text or "").strip() or DEFAULT_TERMS_THUONG_MAI
         quote.customer_note = customer_note or None

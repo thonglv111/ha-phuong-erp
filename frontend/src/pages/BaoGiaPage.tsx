@@ -94,7 +94,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import "./bao-gia.css";
-import { ChiTietBaoGiaThuongMai, FormBaoGiaThuongMai } from "./thuong-mai/BaoGiaThuongMai";
+import { TrangBaoGiaThuongMai } from "./thuong-mai/BaoGiaThuongMai";
 import { taoLuot } from "../lib/luotMoiNhat";
 
 // Điều khoản MẶC ĐỊNH điền sẵn khi tạo báo giá (khớp DEFAULT_TERMS backend). Mỗi dòng = 1 điều
@@ -301,17 +301,14 @@ export function BaoGiaPage({
     );
   }
 
-  // Báo giá thương mại: trang Soạn và trang Chi tiết riêng (không phiếu tính giá, không bước duyệt).
-  if (laTM && taoMoi) {
+  // Báo giá thương mại: MỘT trang cho tạo mới, sửa nháp và xem, cùng khuôn trang chi tiết báo giá in ấn
+  // (không phiếu tính giá, không bước duyệt). Lưu báo giá mới xong ở lại đúng trang đó với mã vừa cấp.
+  if (laTM && (taoMoi || openId != null)) {
     return (
-      <FormBaoGiaThuongMai onClose={() => setTaoMoi(false)}
-        onSaved={(d) => { setTaoMoi(false); setOpenId(d.id); }} />
-    );
-  }
-  if (laTM && openId != null) {
-    return (
-      <ChiTietBaoGiaThuongMai quotationId={openId} statuses={statuses} navigate={navigate}
-        onClose={() => setOpenId(null)} onChanged={() => load()} eventTick={eventTick} />
+      <TrangBaoGiaThuongMai key={openId ?? "moi"} quotationId={taoMoi ? null : openId} statuses={statuses}
+        navigate={navigate} eventTick={eventTick} onChanged={() => load()}
+        onClose={() => { setTaoMoi(false); setOpenId(null); }}
+        onCreated={(id) => { setTaoMoi(false); setOpenId(id); }} />
     );
   }
 
