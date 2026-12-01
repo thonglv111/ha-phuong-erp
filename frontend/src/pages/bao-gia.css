@@ -1240,6 +1240,15 @@ select.input {
 /* ĐVT là MỘT chữ ("cuốn", "quyển", "hộp") — cấm bẻ giữa chữ (rule chung `overflow-wrap: anywhere`
    từng xẻ "cuốn" thành "cuố/n"). ĐVT nhiều chữ vẫn xuống dòng ở dấu cách. */
 .qpdf table.q-tbl td.q-dvt { overflow-wrap: normal; word-break: keep-all; padding-left: var(--q-sp-1); padding-right: var(--q-sp-1); }
+/* Báo giá thương mại (`BangInBaoGiaTM`): tờ A4 ngang cho đủ 10 cột tiền và thuế. */
+.qpdf.qpdf--ngang { width: 297mm; min-height: 210mm; }
+.qpdf .q-tm-dvt { margin-top: var(--q-sp-4); text-align: right; font-style: italic; font-size: var(--q-fs-small); }
+.qpdf .q-tm-dvt + table.q-tbl { margin-top: var(--q-sp-1); }
+/* 10 cột hẹp: nhãn "Thành tiền có thuế" phải xuống dòng theo chữ, không đè sang cột bên. */
+.qpdf table.q-tbl.q-tbl--tm thead th { white-space: normal; overflow-wrap: normal; word-break: keep-all; }
+.qpdf table.q-tbl tfoot tr.q-tm-tong td { font-weight: 700; border-top: 1px solid var(--q-ink); }
+.qpdf .q-tm-bangchu { margin-top: var(--q-sp-2); font-style: italic; }
+.qpdf .q-tm-bangchu > span { font-weight: 700; }
 .qpdf table.q-tbl td.q-empty { font-style: italic; padding: var(--q-sp-4) var(--q-sp-2); }
 .qpdf table.q-tbl td.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qpdf table.q-tbl .q-prod { font-weight: 700; }

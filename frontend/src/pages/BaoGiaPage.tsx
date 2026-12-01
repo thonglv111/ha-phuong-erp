@@ -95,6 +95,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import "./bao-gia.css";
 import { TrangBaoGiaThuongMai } from "./thuong-mai/BaoGiaThuongMai";
+import { BangInBaoGiaTM } from "./thuong-mai/BangInBaoGiaTM";
 import { taoLuot } from "../lib/luotMoiNhat";
 
 // Điều khoản MẶC ĐỊNH điền sẵn khi tạo báo giá (khớp DEFAULT_TERMS backend). Mỗi dòng = 1 điều
@@ -2230,11 +2231,15 @@ export function QuotationPrintModal({
   d,
   canDownload,
   onClose,
+  thuongMai = false,
 }: {
   d: QuotationDetail;
   /** Quyền chi tiết `export`: thiếu thì chỉ xem trước, ẩn nút In. */
   canDownload: boolean;
   onClose: () => void;
+  /** Báo giá thương mại: bảng riêng `BangInBaoGiaTM` (đủ tiền, thuế, tổng, bằng chữ, không cột ảnh),
+   *  tờ A4 ngang. Đầu trang, Kính gửi, điều khoản và chữ ký dùng chung với báo giá in ấn. */
+  thuongMai?: boolean;
 }) {
   // Tự in + tự đóng khung xem trước (chỉ khi có quyền export). Xem `bao-gia-in-tu-dong.ts`:
   // listener `afterprint` PHẢI nằm ở effect riêng, không thì StrictMode gỡ mất và nút
@@ -2278,14 +2283,14 @@ export function QuotationPrintModal({
           giữ đúng khổ A4 để xem trước ra sao thì in ra vậy. */}
       <div
         className="card bg__dialog"
-        style={{ maxWidth: "820px", padding: 0, maxHeight: "88vh", overflow: "auto" }}
+        style={{ maxWidth: thuongMai ? "1160px" : "820px", padding: 0, maxHeight: "88vh", overflow: "auto" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="bg__dialog-head">
           <h2>Xem trước báo giá in</h2>
           <button type="button" className="bg__close" onClick={onClose} aria-label="Đóng"><X size={18} /></button>
         </div>
-        <div className="qpdf">
+        <div className={thuongMai ? "qpdf qpdf--ngang" : "qpdf"}>
           {/* LETTERHEAD: nguyên tấm ảnh letterhead của công ty (tên + logo + liên hệ + chứng nhận
               + viền kép đã có sẵn trong ảnh) — không dựng lại bằng chữ nữa. */}
           <header className="q-mh">
@@ -2306,12 +2311,13 @@ export function QuotationPrintModal({
             {d.contact_name_snapshot && <><span>Người liên hệ:</span><span>{d.contact_name_snapshot}</span></>}
           </div>
 
-          <div className="q-th"><h1>BẢN BÁO GIÁ</h1></div>
+          <div className="q-th"><h1>{thuongMai ? "BẢNG BÁO GIÁ CHI TIẾT" : "BẢN BÁO GIÁ"}</h1></div>
 
           <div className="q-intro">Cảm ơn Quý khách đã quan tâm sản phẩm của {SVN_COMPANY.name}. Chúng tôi xin gửi bảng báo giá chi tiết như sau:</div>
 
           {/* CHI TIẾT: đã có "BẢN BÁO GIÁ" ở trên nên bỏ tiêu đề mục lặp nghĩa; vào bảng luôn.
               Header xám, viền mảnh, cột tiền căn phải + tfoot Cộng/VAT */}
+          {thuongMai ? <BangInBaoGiaTM d={d} /> : (
           <table className="q-tbl">
             {/* Bỏ 2 cột không mang tin: "Kích thước" (khổ đã nằm ở dòng đầu phần diễn giải) và
                 "Mã hàng" (dòng gộp ruột+bìa có 2 mã khác nhau nên luôn để trống — mà báo giá kiểu
@@ -2389,6 +2395,7 @@ export function QuotationPrintModal({
                 tờ gửi khách chỉ chào ĐƠN GIÁ từng món, khách chọn món và số lượng rồi mới ra
                 tổng ở đơn hàng. Số tổng vẫn tính đủ và hiện ở màn soạn nội bộ. */}
           </table>
+          )}
 
           {/* ĐIỀU KHOẢN — bám dữ liệu thật (terms_text), tự đánh số theo dòng */}
           <div className="q-sec">Điều khoản</div>
