@@ -122,3 +122,28 @@ def test_ncc_loc_ket_hop_trang_thai_nhom_va_ky(client):
     p = {"status": "active", "supplier_group": "Giấy", "tu_ngay": "2025-10-01", "den_ngay": "2025-10-31"}
     r = client.get("/api/suppliers", params=p, headers=_h(t)).json()
     assert {i["name"] for i in r["items"]} == {"NCC 1"} and r["total"] == 1
+
+
+def test_ncc_tim_theo_ma_va_tra_ma_ra_danh_sach(client):
+    """Ô tìm của màn NCC tìm cả theo Mã NCC (01/12/2026), và danh sách trả `code` để hiện cột Mã NCC."""
+    t = _token(client)
+    _ncc("NCC Tìm Mã", code="NCC-TIM-01")
+    _ncc("NCC Không Mã")
+    r = client.get("/api/suppliers", params={"q": "ncc-tim", "size": 200}, headers=_h(t))
+    assert r.status_code == 200, r.text
+    items = r.json()["items"]
+    assert [(i["name"], i["code"]) for i in items] == [("NCC Tìm Mã", "NCC-TIM-01")]
+
+
+def test_sua_ncc_gui_lai_ma_thi_giu_ma(client):
+    """Form sửa NCC gửi lại `code` — trước 01/12/2026 form không có ô mã nên mỗi lần lưu là xoá mã MISA."""
+    t = _token(client)
+    sid = _ncc("NCC Giữ Mã", code=" CT-247")
+    goc = client.get(f"/api/suppliers/{sid}", headers=_h(t)).json()
+    body = {
+        "code": goc["code"], "name": goc["name"], "tax_code": "0101234567", "phone": "0988123456",
+        "email": "a@b.vn", "address": "Hà Nội", "contact_name": "Anh Nam", "supplier_group": "Giấy",
+    }
+    r = client.put(f"/api/suppliers/{sid}", json=body, headers=_h(t))
+    assert r.status_code == 200, r.text
+    assert r.json()["code"] == " CT-247"
