@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Download, UploadCloud } from "lucide-react";
 import { useAuth } from "../auth/useAuth";
-import { useCan } from "../auth/permissions";
+import { useCan, useTat } from "../auth/permissions";
 import { misa, type DuongMisa } from "../api/misa";
 import { ApiError } from "../api/client";
 import { ImportExcelDialog } from "./ImportExcelDialog";
@@ -32,6 +32,8 @@ export function NutMisa({
   const { token } = useAuth();
   const [mo, setMo] = useState(false);
   const [dangXuat, setDangXuat] = useState(false);
+  // Bản cài tắt phân hệ `misa` (In Hà Phương) thì không hiện nút nào; router /api/misa cũng 404.
+  const tatMisa = useTat()("misa");
 
   async function xuat() {
     if (!token || dangXuat || duong.startsWith("so-du/")) return;
@@ -54,6 +56,8 @@ export function NutMisa({
       setDangXuat(false);
     }
   }
+
+  if (tatMisa) return null;
 
   return (
     <>

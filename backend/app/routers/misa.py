@@ -27,13 +27,15 @@ from ..deps import (
 )
 from ..models.role import SCOPE_ALL
 from ..models.user import User
+from ..phan_he import MISA, chan_khi_tat
 from ..services import misa_dong_bo as db_misa
 from ..services.rbac_service import AuthorizationService
 from ..services.customer_service import CustomerService
 from ..services.misa_excel import MEDIA_XLSX, MisaSaiKhuon
 from ..tai_len import TRAN_EXCEL, doc_gioi_han
 
-router = APIRouter(prefix="/api/misa", tags=["misa"])
+# Bản cài tắt phân hệ `misa` (In Hà Phương) ⇒ mọi đường 404, nút ở giao diện cũng ẩn theo `useTat`.
+router = APIRouter(prefix="/api/misa", tags=["misa"], dependencies=[Depends(chan_khi_tat(MISA))])
 
 MODULE_KHACH = "khach_hang"
 MODULE_NCC = "nha_cung_cap"
