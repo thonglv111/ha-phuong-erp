@@ -1603,6 +1603,21 @@ input.kho-num,
   letter-spacing: .03em;
   white-space: nowrap;
 }
+/* Khối tên của ô Tên sản phẩm ở phiếu tính giá (`SanPhamTaiBanGoiY`): tên sản phẩm, dưới là tên khách
+   khi là hàng của khách khác. Khối co theo chỗ còn lại, mã bên phải giữ nguyên. */
+.kho-combo__khoi {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.kho-combo__khach {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--ash);
+}
 .kho-combo__code {
   font-family: var(--ff-sans);
   font-size: 11px;

@@ -148,11 +148,14 @@ export function SanPhamTaiBanGoiY({
             chon(o);
           }}
         >
-          <span className="kho-combo__name">{o.ten}</span>
+          {/* Hàng của khách khác: tên khách xuống dòng riêng dưới tên sản phẩm. Viết liền "mã của khách"
+              ở cột mã (không co) từng chiếm hết bề ngang, tên sản phẩm chỉ còn "Thiệp ch…". */}
+          <span className="kho-combo__khoi" title={o.ten}>
+            <span className="kho-combo__name">{o.ten}</span>
+            {o.cua_khach_khac && <span className="kho-combo__khach">{o.khach_ten ?? "Khách khác"}</span>}
+          </span>
           <span className="kho-combo__code">
-            {o.cua_khach_khac
-              ? `${o.ma} của ${o.khach_ten ?? "khách khác"}`
-              : o.so_thanh_phan > 0 ? o.ma : `${o.ma} chưa có cấu hình`}
+            {o.cua_khach_khac || o.so_thanh_phan > 0 ? o.ma : `${o.ma} chưa có cấu hình`}
           </span>
         </li>
     );
