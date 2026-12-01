@@ -109,6 +109,8 @@ export interface BaoGiaThuongMaiInput {
   internal_note?: string | null;
   /** Người liên hệ chọn từ danh bạ khách; vắng = liên hệ chính (lúc tạo / đổi khách) hoặc giữ người cũ. */
   contact_id?: number | null;
+  /** Địa chỉ giao in lên bản báo giá. Vắng = địa chỉ giao mặc định của khách. */
+  delivery_address?: string | null;
 }
 
 /** Điền sẵn trang Tạo đơn từ báo giá khách đã đồng ý. */
