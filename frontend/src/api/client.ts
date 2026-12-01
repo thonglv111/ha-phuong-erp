@@ -7619,6 +7619,8 @@ export interface SoGiaOut {
 
 export interface SupplierRow {
   id: number;
+  /** Mã NCC, để trống được; trùng mã bên MISA khi nhập từ MISA (giữ nguyên cả dấu cách đầu). */
+  code: string | null;
   name: string;
   tax_code: string | null;
   phone: string | null;
@@ -7691,6 +7693,8 @@ export interface SupplierItemImportOut {
 }
 
 export interface SupplierInput {
+  /** Mã NCC — PHẢI gửi lại khi sửa: máy chủ ghi đè cả hồ sơ, thiếu ô này là xoá mất mã MISA. */
+  code?: string | null;
   name: string;
   tax_code: string;
   phone: string;

@@ -69,6 +69,7 @@ export function emptySupplierItem(): SupplierItemInput {
 
 export function emptySupplier(): SupplierInput {
   return {
+    code: "",
     name: "",
     tax_code: "",
     phone: "",
@@ -90,6 +91,7 @@ export function emptySupplier(): SupplierInput {
 
 export function fromSupplier(row: SupplierRow): SupplierInput {
   return {
+    code: row.code ?? "",
     name: row.name,
     tax_code: row.tax_code ?? "",
     phone: row.phone ?? "",
@@ -156,6 +158,9 @@ export function cleanSupplier(input: SupplierInput): SupplierInput {
     return s || null;
   };
   return {
+    // Mã NCC KHÔNG cắt dấu cách: MISA coi " CT-247" và "CT-247" là hai NCC (máy chủ cũng giữ nguyên).
+    // Chỉ toàn dấu cách thì coi như để trống.
+    code: (input.code ?? "").trim() ? input.code : null,
     name: (input.name ?? "").trim(),
     tax_code: (input.tax_code ?? "").trim(),
     phone: (input.phone ?? "").trim(),

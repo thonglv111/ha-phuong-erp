@@ -123,6 +123,16 @@ export function SupplierInfoTab({
               placeholder="VD: Công ty TNHH Giấy Việt Triều"
             />
           </Dong>
+          {/* Mã NCC để trống được: chỉ cần khi đối chiếu với sổ MISA. Không cắt dấu cách (xem cleanSupplier). */}
+          <Dong nhan="Mã nhà cung cấp">
+            <input
+              className="ncc-a__o"
+              maxLength={50}
+              value={form.code ?? ""}
+              onChange={(e) => doi({ code: e.target.value })}
+              placeholder="Để trống nếu chưa có"
+            />
+          </Dong>
           <Dong nhan="Nhóm hàng" batBuoc>
             <input
               className="ncc-a__o"
