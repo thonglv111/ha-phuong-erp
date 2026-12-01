@@ -344,6 +344,7 @@ class SupplierRepository:
             like = f"%{q.strip().lower()}%"
             conditions.append(
                 or_(
+                    func.lower(Supplier.code).like(like),
                     func.lower(Supplier.name).like(like),
                     func.lower(Supplier.tax_code).like(like),
                     func.lower(Supplier.phone).like(like),

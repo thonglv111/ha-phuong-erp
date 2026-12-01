@@ -177,9 +177,10 @@ function ODanhGia({ row }: { row: SupplierRow }) {
 interface CotNcc extends CotLuoi {
   w?: number;
 }
-/** Thứ tự mặc định: tên (cố định) → Ngày tạo → nhóm hàng → thuế → liên hệ → điện thoại → mặt hàng →
- *  đánh giá → trạng thái. Tên là cột co giãn nên không đặt `w`. */
+/** Thứ tự mặc định: mã + tên (cố định, như màn Khách hàng) → Ngày tạo → nhóm hàng → thuế → liên hệ →
+ *  điện thoại → mặt hàng → đánh giá → trạng thái. Tên là cột co giãn nên không đặt `w`. */
 export const COT_NCC: CotNcc[] = [
+  { key: "ma", label: "Mã NCC", coDinh: true, w: 130 },
   { key: "ten", label: "Nhà cung cấp", coDinh: true },
   { key: "ngay", label: "Ngày tạo", w: 104 },
   { key: "nhom", label: "Nhóm hàng", w: 100 },
@@ -196,6 +197,8 @@ const RONG_TEN = 240;
 
 function ONcc({ cot, row, moBangGia }: { cot: string; row: SupplierRow; moBangGia: () => void }) {
   switch (cot) {
+    case "ma":
+      return <td title={row.code ?? undefined}>{row.code || <span className="lds-mu3">Chưa có</span>}</td>;
     case "ten":
       return (
         <td title={row.name}>

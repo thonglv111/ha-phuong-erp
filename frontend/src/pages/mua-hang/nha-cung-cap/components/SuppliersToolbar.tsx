@@ -69,7 +69,7 @@ export function SuppliersToolbar({
           <OTim
             value={q}
             onChange={onQ}
-            placeholder="Tìm tên, mã số thuế, điện thoại, người liên hệ, vật tư"
+            placeholder="Tìm mã NCC, tên, mã số thuế, điện thoại"
             ariaLabel="Tìm nhà cung cấp"
           />
           {boLoc}
