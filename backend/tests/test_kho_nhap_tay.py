@@ -594,6 +594,22 @@ def test_export_co_cot_loai_hang(client):
     assert ws.cell(row=2, column=nhan.index("Loại hàng") + 1).value == "Vật tư khác"
 
 
+def test_huong_dan_khop_luat_may_chu(client):
+    """Sheet Hướng dẫn không được nói khác máy chủ (01/12/2026): Đơn giá chỉ bắt buộc với hàng chưa có
+    trong kho nên không đánh (*), khoá mặt hàng là đơn vị lưu kho chứ không phải chữ ĐVT."""
+    kho_id, h = _moc(client)
+    wb = _file(client, kho_id, h)
+    nhan = [c.value for c in wb["Tồn kho"][1]]
+    assert "Đơn giá" in nhan and "ĐVT (*)" in nhan, nhan
+    hd = wb["Hướng dẫn"]
+    dong = {r[1]: r for r in hd.iter_rows(min_row=5, values_only=True) if r[1]}
+    assert dong["Đơn giá"][2] in (None, "") and "chưa có trong kho" in dong["Đơn giá"][3]
+    assert dong["Nhà cung cấp"][3] and dong["Ghi chú"][3]
+    chu = " ".join(str(v) for r in hd.iter_rows(values_only=True) for v in r if v)
+    assert "Mã hàng, Khổ và ĐVT" not in chu and "đơn vị lưu kho" in chu
+    assert "Giấy luôn có hai đơn vị tờ và kg" in chu
+
+
 def test_export_roi_import_lai_khong_doi(client):
     kho_id, h = _moc(client)
     _giay()

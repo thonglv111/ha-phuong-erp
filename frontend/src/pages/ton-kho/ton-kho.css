@@ -85,6 +85,11 @@
 .tkh-x svg { width: 16px; height: 16px; }
 .tkh-o label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 5px; }
 .tkh-o label em { color: var(--signal); font-style: normal; }
+/* Nhãn + nút phụ cùng một hàng (vd "Chọn mã có sẵn" ở ô Mã hàng mới) — không thêm dòng dưới ô. */
+.tkh-o__dau { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+.tkh-o__dau label { margin-bottom: 0; }
+.tkh-o__phu { border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px; color: var(--ash-2); cursor: pointer; }
+.tkh-o__phu:hover { color: var(--ink); text-decoration: underline; }
 .tkh-o p { margin: 5px 0 0; font-size: 12px; color: var(--ash-2); }
 .tkh-nhap { display: flex; align-items: center; height: 38px; border: 1px solid var(--rule); border-radius: 8px; padding: 0 10px; background: var(--canvas); gap: 6px; }
 .tkh-nhap:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px var(--rule-soft); }
