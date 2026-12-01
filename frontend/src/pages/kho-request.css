@@ -1611,6 +1611,11 @@ input.kho-num,
   flex: 1 1 auto;
   min-width: 0;
 }
+/* Ô gợi ý chỉ rộng bằng ô Tên sản phẩm: tên dài xuống dòng để đọc trọn, không cắt "…". */
+.kho-combo__khoi .kho-combo__name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .kho-combo__khach {
   overflow: hidden;
   text-overflow: ellipsis;

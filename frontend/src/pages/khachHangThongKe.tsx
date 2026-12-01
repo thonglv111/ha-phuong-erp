@@ -24,6 +24,7 @@ import {
 import { useAuth } from "../auth/useAuth";
 import { Button } from "../components/Button";
 import { ChonNgay } from "../components/ChonNgay";
+import { Select } from "../components/Select";
 import {
   LOAI_KY,
   TEN_BUOC,
@@ -404,21 +405,25 @@ export function ThanhKy({ sl, lienHe }: { sl: SoLieuKhach; lienHe?: CustomerCont
         </div>
       )}
       {lienHe && lienHe.length > 0 && (
-        <select
-          className="input khtk__lh"
-          aria-label="Người liên hệ"
-          value={sl.lienHe ?? ""}
-          onChange={(e) => sl.setLienHe(e.target.value === "" ? null : Number(e.target.value))}
-        >
-          <option value="">Mọi người liên hệ</option>
-          {lienHe.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.code ? `${c.code} ${c.name}` : c.name}
-              {c.active === false ? " (đã ngừng)" : ""}
-            </option>
-          ))}
-          <option value={-1}>Chưa ghi người liên hệ</option>
-        </select>
+        // Ô chọn của app (không dùng ô chọn gốc của trình duyệt): tên người, dòng dưới là điện thoại; mã
+        // người liên hệ chỉ để gõ tìm, không in ra cho đỡ rối. 0 = mọi người, -1 = chứng từ chưa ghi người.
+        <div className="khtk__lh">
+          <Select<number>
+            ariaLabel="Người liên hệ"
+            value={sl.lienHe ?? 0}
+            onChange={(v) => sl.setLienHe(v === 0 ? null : v)}
+            searchable={lienHe.length > 6}
+            options={[
+              { value: 0, label: "Mọi người liên hệ" },
+              ...lienHe.map((c) => ({
+                value: c.id, label: c.name, sub: c.phone ?? undefined,
+                hint: c.active === false ? "đã ngừng" : c.is_primary ? "liên hệ chính" : undefined,
+                search: c.code ?? undefined,
+              })),
+              { value: -1, label: "Chưa ghi người liên hệ" },
+            ]}
+          />
+        </div>
       )}
       <label className="khtk__so">
         <input type="checkbox" checked={sl.soSanh} onChange={(e) => sl.setSoSanh(e.target.checked)} />

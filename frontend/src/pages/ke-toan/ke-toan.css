@@ -689,8 +689,14 @@
 .kt-ray .kt-lk { font-weight: 400; }
 .kt-hang-loc.kt-ncn-loc { margin-bottom: 10px; }
 /* Ô chọn người liên hệ trong ngăn công nợ khách (In Hà Phương). */
-.kt-hang-loc.kt-ncn-lh { margin-bottom: 10px; }
-.kt-ncn-lh__chon { max-width: 320px; }
+.kt-hang-loc.kt-ncn-lh { margin-bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.kt-ncn-lh__nhan { color: var(--ash); font-size: 12.5px; }
+.kt-ncn-lh__dai button { display: inline-flex; align-items: baseline; gap: 6px; }
+.kt-ncn-lh__no { color: var(--ash); font-variant-numeric: tabular-nums; font-size: 12px; }
+.kt-ncn-lh__dai button.on .kt-ncn-lh__no { color: var(--ink); }
+/* Tên người liên hệ của đơn ở dòng nhóm / dưới mã đơn trong bảng Còn nợ. */
+.kt-ncn-lh-ten { color: var(--ash); margin-left: 10px; }
+.kt-ncn-lh-duoi { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kt-ngan__muc .kt-dai-tab button { padding: 2px 10px; font-size: 12.5px; }
 .kt-bang .kt-ncn-g .kt-lk { display: inline; font-weight: 400; }
 .kt-bang .kt-ncn-g .kt-ck { vertical-align: middle; }
