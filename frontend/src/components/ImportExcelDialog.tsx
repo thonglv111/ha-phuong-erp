@@ -134,6 +134,7 @@ export function ImportExcelDialog({
             {kq && kq.tao_moi === 0 && kq.cap_nhat > 0
               ? `Đã cập nhật ${kq.cap_nhat} ${ten}.`
               : `Đã nhập xong ${kq?.tao_moi ?? 0} ${ten}${kq && kq.cap_nhat > 0 ? `, cập nhật ${kq.cap_nhat}` : ""}.`}
+            {(kq?.ma_moi?.length ?? 0) > 0 && ` Đã tạo ${kq!.ma_moi!.length} mã mới trong danh mục: ${kq!.ma_moi!.join(", ")}.`}
           </div>
         ) : (
           <ol className="imx__buoc">
@@ -198,6 +199,11 @@ export function ImportExcelDialog({
                       : kq.thay_doi
                         ? `Đọc được ${kq.tong_dong} dòng: ${kq.tao_moi} thêm mới, ${kq.cap_nhat} cập nhật, ${kq.khong_doi} không đổi.`
                         : `Đọc được ${kq.tong_dong} dòng, không có lỗi. Bấm Nhập để ghi.`}
+                  </p>
+                )}
+                {kq && kq.hop_le && (kq.ma_moi?.length ?? 0) > 0 && (
+                  <p className="imx__kq" role="status">
+                    Sẽ tạo {kq.ma_moi!.length} mã mới trong danh mục: {kq.ma_moi!.join(", ")}.
                   </p>
                 )}
                 {kq && kq.hop_le && (kq.canh_bao?.length ?? 0) > 0 && (

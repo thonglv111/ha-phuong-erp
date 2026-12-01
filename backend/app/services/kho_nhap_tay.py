@@ -18,6 +18,7 @@ này, mọi dòng phiếu trỏ tới các lô đó, mức tồn của dòng. Kh
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field as dc_field
 from datetime import date, datetime, timezone
 from io import BytesIO
@@ -76,9 +77,15 @@ class Cot:
 
 
 COT: tuple[Cot, ...] = (
-    Cot("ma", "Mã hàng", 13, True, "@", "left", "Mã trong danh mục giấy hoặc danh mục vật tư."),
-    Cot("ten", "Tên hàng", 28, False, "@", "left", "Hệ thống lấy theo mã."),
-    Cot("dinh_luong", "Định lượng", 10, False, "0", "right", "Chỉ giấy, đơn vị g/m2. Hệ thống lấy theo mã."),
+    Cot("ma", "Mã hàng", 13, True, "@", "left",
+        "Mã trong danh mục giấy hoặc danh mục vật tư. Mã chưa có thì hệ thống tạo mã mới theo cột Loại hàng."),
+    Cot("loai_hang", "Loại hàng", 12, False, "@", "center",
+        "Giấy hoặc Vật tư khác. Chỉ cần ghi khi mã chưa có trong danh mục."),
+    Cot("ten", "Tên hàng", 28, False, "@", "left",
+        "Mã đã có thì hệ thống lấy theo mã. Mã mới thì bắt buộc, thành tên trong danh mục."),
+    Cot("dinh_luong", "Định lượng", 10, False, "0", "right",
+        "Chỉ giấy, đơn vị g/m2. Mã đã có thì hệ thống lấy theo mã. Giấy mới ghi định lượng thì mới quy "
+        "được kg ra tờ."),
     Cot("kho_rong", "Khổ rộng", 9, False, "0", "right",
         "Đơn vị mm. Hàng không có khổ thì bỏ trống cả khổ rộng và khổ dài."),
     Cot("kho_dai", "Khổ dài", 9, False, "0", "right", "Đơn vị mm. Giấy cuộn, màng chỉ ghi khổ rộng."),
@@ -105,7 +112,9 @@ LUU_Y = (
     "lô nhập trước.",
     "Ngày nhập trước kỳ báo cáo thì được tính vào tồn đầu kỳ, trong kỳ thì tính vào nhập trong kỳ. Không nhập "
     "được vào kỳ đã khoá sổ hoặc đã tính giá.",
-    "File có lỗi thì không dòng nào được ghi. Sửa hết lỗi theo thông báo rồi nhập lại.",
+    "Mã chưa có trong danh mục thì hệ thống tạo mã mới vào danh mục Giấy hoặc Vật tư khác theo cột Loại hàng, "
+    "lấy tên ở cột Tên hàng và ĐVT ở cột ĐVT. Cần quyền thêm mã ở danh mục đó.",
+    "File có lỗi thì không dòng nào được ghi, kể cả mã mới. Sửa hết lỗi theo thông báo rồi nhập lại.",
     "File chỉ nhập được vào đúng kho đã tải file về.",
 )
 
@@ -113,6 +122,20 @@ LUU_Y = (
 def _nhan_goc(nhan: str) -> str:
     """Tiêu đề trong file mang "(*)" ở cột bắt buộc — so khớp thì bỏ dấu đó đi."""
     return nhan.replace("(*)", "").strip().lower()
+
+
+TEN_LOAI = {"giay": "Giấy", "vat_tu": "Vật tư khác"}
+_LOAI_THEO_CHU = {"giấy": "giay", "giay": "giay", "vật tư khác": "vat_tu", "vat tu khac": "vat_tu",
+                  "vật tư": "vat_tu", "vat tu": "vat_tu"}
+
+
+def _loai_hang(v: Any) -> tuple[str | None, bool]:
+    """Ô Loại hàng → ("giay" | "vat_tu" | None, hợp lệ). Trống ⇒ (None, True)."""
+    s = _chu(v)
+    if s is None:
+        return None, True
+    loai = _LOAI_THEO_CHU.get(unicodedata.normalize("NFC", " ".join(s.split())).lower())
+    return loai, loai is not None
 
 
 # ======================= kết quả =======================
@@ -148,6 +171,8 @@ class KetQua:
     cap_nhat: int = 0
     khong_doi: int = 0
     da_ghi: bool = False
+    # Mã mới tạo vào danh mục trong lượt này — "COUCHE200 (Giấy)".
+    ma_moi: list[str] = dc_field(default_factory=list)
     loi: list[LoiDong] = dc_field(default_factory=list)
     thay_doi: list[ThayDoi] = dc_field(default_factory=list)
     canh_bao: list[CanhBao] = dc_field(default_factory=list)
@@ -163,6 +188,10 @@ class DongVao:
 
     dong: int = 0
     ma: Any = None
+    # Chỉ dùng khi mã chưa có trong danh mục — tạo mã mới (01/12/2026).
+    loai_hang: Any = None
+    ten: Any = None
+    dinh_luong: Any = None
     dvt: Any = None
     so_luong: Any = None
     don_gia: Any = None
@@ -300,6 +329,10 @@ class KhoNhapTayService:
         self.v = vsvc
         self.hang = vsvc.hang
         self._dv_ten: dict[str, str] | None = None
+        # Một lượt `chay`: danh mục người chạy được thêm mã ("giay", "vat_tu") + mã mới đã tạo.
+        self._tao_duoc: frozenset[str] = frozenset()
+        self._ma_moi: dict[str, tuple[str, Any, int]] = {}
+        self._nguoi = None
 
     # ---------- tra cứu ----------
 
@@ -320,8 +353,9 @@ class KhoNhapTayService:
             .order_by(KhoViTri.ma)).scalars())
 
     def tra_ma(self, ma: str):
-        """(hang_loai, bản ghi) theo mã — tra cả Giấy lẫn Vật tư khác (không thành phẩm). Lỗi khi không
-        có, hoặc mã có ở CẢ HAI danh mục (mã chỉ duy nhất trong từng danh mục)."""
+        """(hang_loai, bản ghi) theo mã — tra cả Giấy lẫn Vật tư khác (không thành phẩm). None khi không
+        có ở danh mục nào (nơi gọi tạo mã mới). Lỗi khi mã đang là mã thành phẩm, hoặc có ở CẢ HAI danh
+        mục (mã chỉ duy nhất trong từng danh mục)."""
         tim = []
         g = self.hang.repo.find_by_ma("giay", ma)
         if g is not None:
@@ -330,7 +364,9 @@ class KhoNhapTayService:
         if vt is not None and not getattr(vt, "la_thanh_pham", False):
             tim.append(("vat_tu", vt))
         if not tim:
-            raise KhoNhapTayError(f"Không có mã “{ma}” trong danh mục giấy hoặc danh mục vật tư.")
+            if vt is not None:
+                raise KhoNhapTayError(f"Mã “{ma}” đang là mã của một thành phẩm — thành phẩm không nhập ở đây.")
+            return None
         if len(tim) > 1:
             raise KhoNhapTayError(
                 f"Mã “{ma}” có ở cả danh mục giấy lẫn danh mục vật tư — đổi mã ở một bên rồi nhập lại.")
@@ -375,6 +411,15 @@ class KhoNhapTayService:
                 hang = self.tra_ma(ma)
             except KhoNhapTayError as e:
                 loi("ma", str(e))
+            else:
+                loai_file, ok_loai = _loai_hang(d.loai_hang)
+                if not ok_loai:
+                    loi("loai_hang", f"Loại hàng “{_chu(d.loai_hang)}” không hợp lệ — ghi “Giấy” hoặc “Vật tư khác”.")
+                elif hang is not None and loai_file is not None and loai_file != hang[0]:
+                    loi("loai_hang", f"Mã “{ma}” đang ở danh mục {TEN_LOAI[hang[0]]}, cột Loại hàng ghi "
+                                     f"{TEN_LOAI[loai_file]} — sửa lại hoặc để trống.")
+                elif hang is None:
+                    hang = self._ma_moi_cua_dong(d, ma, loai_file, loi)
 
         kr_raw, ok_r = _so(d.kho_rong)
         kd_raw, ok_d = _so(d.kho_dai)
@@ -441,6 +486,77 @@ class KhoNhapTayService:
             he_so=he_so, so_luong=float(sl), sl_goc=float(sl_goc), gia_goc=gia_goc,
             don_gia=gia, vi_tri=vi_tri, hsd=hsd, ngay=ngay, ncc=_chu(d.ncc), ghi_chu=_chu(d.ghi_chu),
         )
+
+    def _ma_moi_cua_dong(self, d: DongVao, ma: str, loai: str | None, loi):
+        """Mã chưa có ở danh mục nào ⇒ tạo mã mới (01/12/2026) theo Loại hàng, Tên hàng, ĐVT, Định lượng
+        của dòng — đúng luật của màn danh mục (`VatLieuKhoService.tao_chua_chot`), chưa chốt giao dịch:
+        cả lượt lỗi hoặc chỉ xem trước thì mã rollback theo. Nhiều dòng cùng mã mới (khác khổ) dùng
+        chung một mã. Trả (hang_loai, bản ghi) hoặc None khi lỗi (đã ghi vào `loi`)."""
+        ten = _chu(d.ten)
+        khoa = ma.strip().upper()
+        da = self._ma_moi.get(khoa)
+        if da is not None:
+            kind, obj, dong_dau = da
+            if loai is not None and loai != kind:
+                loi("loai_hang", f"Mã mới “{ma}” đã tạo ở dòng {dong_dau} với loại {TEN_LOAI[kind]} — "
+                                 "các dòng cùng mã phải ghi cùng loại hàng.")
+                return None
+            if ten and ten != obj.ten:
+                loi("ten", f"Mã mới “{ma}” đã tạo ở dòng {dong_dau} với tên “{obj.ten}” — các dòng cùng mã "
+                           "phải ghi cùng tên hoặc để trống.")
+                return None
+            return kind, obj
+        if loai is None:
+            loi("ma", f"Không có mã “{ma}” trong danh mục giấy hoặc danh mục vật tư. Muốn tạo mã mới thì "
+                      "ghi Loại hàng (Giấy hoặc Vật tư khác) và Tên hàng.")
+            return None
+        if loai not in self._tao_duoc:
+            loi("ma", f"Mã “{ma}” chưa có trong danh mục {TEN_LOAI[loai]}. Tạo mã mới cần quyền thêm ở danh "
+                      f"mục {TEN_LOAI[loai]} — nhờ người quản lý danh mục tạo mã trước.")
+            return None
+        if len(ma) > 50:
+            loi("ma", f"Mã dài quá 50 ký tự ({len(ma)}).")
+            return None
+        if not ten:
+            loi("ten", f"Mã “{ma}” chưa có trong danh mục — ghi Tên hàng để tạo mã mới.")
+            return None
+        if len(ten) > 150:
+            loi("ten", f"Tên hàng dài quá 150 ký tự ({len(ten)}).")
+            return None
+        dvt = _chu(d.dvt)
+        if not dvt:
+            return None     # "Chưa ghi ĐVT" báo ở bước kiểm ĐVT
+        data: dict[str, Any] = {"ma": ma, "ten": ten}
+        if loai == "giay":
+            gsm, ok = _so(d.dinh_luong)
+            if not ok or (gsm is not None and gsm <= 0):
+                loi("dinh_luong", "Định lượng phải là số g/m2 lớn hơn 0.")
+                return None
+            if gsm is not None:
+                data["gsm"] = int(round(gsm))
+            # Giấy có đúng hai đơn vị tờ và kg; ĐVT chính là đơn vị của dòng nếu là một trong hai, còn
+            # lại (ram, tấn…) để trống cho danh mục chọn mặc định kg — ram / tấn vẫn quy được.
+            ma_dvt = self._ma_don_vi(dvt)
+            if ma_dvt in ("to", "kg"):
+                data["don_vi_gia"] = ma_dvt
+        else:
+            data["don_vi_gia"] = dvt
+        try:
+            obj = self.hang.tao_chua_chot(loai, data, actor_id=getattr(self._nguoi, "id", None),
+                                          audit=AuditLogRepository(self.db))
+        except VatLieuKhoError as e:
+            msg = str(e)
+            loi("dvt" if "đơn vị" in msg.lower() else "ma", f"Không tạo được mã “{ma}”: {msg}")
+            return None
+        self._ma_moi[khoa] = (loai, obj, d.dong)
+        return loai, obj
+
+    def _ma_don_vi(self, chu: str) -> str:
+        """Mã đơn vị của chữ người ghi: đúng mã thì giữ, đúng tên (duy nhất) thì đổi ra mã."""
+        v = chu.strip().lower()
+        if v in {(x.ma or "").strip().lower() for x in self.hang.don_vi.all_rows()}:
+            return v
+        return (self.hang.don_vi.ma_theo_ten().get(v) or v).strip().lower()
 
     def _quy_dvt(self, loai: str, obj, dvt: str, sl: float | None, kr: int, kd: int):
         """(gốc, tên gốc, hệ số 1 đvt → gốc, số gốc, mã đvt) — hoặc câu lỗi. Một luật với kho / mua hàng
@@ -616,10 +732,16 @@ class KhoNhapTayService:
 
     # ---------- một lượt (form / file) ----------
 
-    def chay(self, kho_id: int, dong: list[DongVao], user, *, ghi: bool, nguon: str = "tay") -> KetQua:
-        """Kiểm hết các dòng → còn lỗi thì dừng TRƯỚC khi chạm DB → không lỗi thì ghi cả lượt trong
-        MỘT giao dịch. `ghi=False` = XEM TRƯỚC: chạy y hệt rồi rollback (như import khách hàng)."""
+    def chay(self, kho_id: int, dong: list[DongVao], user, *, ghi: bool, nguon: str = "tay",
+             tao_duoc: frozenset[str] = frozenset()) -> KetQua:
+        """Kiểm hết các dòng → còn lỗi thì dừng TRƯỚC khi ghi tồn → không lỗi thì ghi cả lượt trong
+        MỘT giao dịch. `ghi=False` = XEM TRƯỚC: chạy y hệt rồi rollback (như import khách hàng).
+
+        `tao_duoc`: danh mục người chạy được thêm mã ("giay", "vat_tu") — mã chưa có thì tạo mã mới vào
+        đó (01/12/2026). Mã mới flush ngay lúc đọc dòng (quy đổi ĐVT cần bản ghi), nên còn lỗi thì
+        rollback để mã mới không sống sót một mình."""
         self.kho(kho_id)
+        self._tao_duoc, self._ma_moi, self._nguoi = frozenset(tao_duoc), {}, user
         kq = KetQua()
         vt = self.vi_tri_kho(kho_id)
         vi_tri_hop = set(vt) if vt else None
@@ -659,7 +781,10 @@ class KhoNhapTayService:
             lam.append(k)
         kq.loi.sort(key=lambda x: (x.dong, x.cot))
         kq.canh_bao.sort(key=lambda x: x.dong)
+        kq.ma_moi = [f"{obj.ma} ({TEN_LOAI[kind]})" for kind, obj, _ in self._ma_moi.values()]
         if kq.loi:
+            if self._ma_moi:
+                self.db.rollback()
             return kq
 
         so_dong = 0
@@ -691,6 +816,7 @@ class KhoNhapTayService:
             self.db.rollback()
             kq.loi.append(LoiDong(so_dong, "", str(e)))
             kq.tao_moi = kq.cap_nhat = 0
+            kq.ma_moi = []
         except Exception:
             self.db.rollback()
             raise
@@ -782,7 +908,7 @@ class KhoNhapTayService:
             hsd = [x.hsd for x in ds if x.hsd]
             goc = khoa[4] or getattr(m, "don_vi_gia", "") or ""
             ra.append(dict(
-                ma=m.ma, ten=m.ten, dinh_luong=getattr(m, "gsm", None) if khoa[0] == "giay" else None,
+                ma=m.ma, loai_hang=TEN_LOAI[khoa[0]], ten=m.ten, dinh_luong=getattr(m, "gsm", None) if khoa[0] == "giay" else None,
                 kho_rong=khoa[2] or None, kho_dai=khoa[3] or None, dvt=self.ten_dv(goc),
                 so_luong=sl, don_gia=round(gt / sl, 3) if sl else 0, vi_tri=moi.vi_tri,
                 hsd=min(hsd) if hsd else None, ngay_nhap=moi.ngay_nhap, ncc=moi.ncc, ghi_chu=None,
@@ -849,6 +975,9 @@ class KhoNhapTayService:
             dv = DataValidation(type="list", formula1=f"={SHEET_DS}!$A$1:$A${len(dvt)}", allow_blank=True)
             ws.add_data_validation(dv)
             dv.add(f"{L['dvt']}2:{L['dvt']}{han}")
+        dv = DataValidation(type="list", formula1=f'"{TEN_LOAI["giay"]},{TEN_LOAI["vat_tu"]}"', allow_blank=True)
+        ws.add_data_validation(dv)
+        dv.add(f"{L['loai_hang']}2:{L['loai_hang']}{han}")
         if vt:
             dv = DataValidation(type="list", formula1=f"={SHEET_DS}!$B$1:$B${len(vt)}", allow_blank=True)
             ws.add_data_validation(dv)
@@ -869,8 +998,8 @@ class KhoNhapTayService:
             hd.column_dimensions[c].width = w
         hd["A1"] = f"HƯỚNG DẪN NHẬP TỒN KHO — {kho.ten.upper()}"
         hd["A1"].font = Font(name=font, size=12, bold=True)
-        hd["A2"] = ("Cột có dấu (*) là bắt buộc. Tên hàng, Định lượng, Thành tiền do hệ thống tự điền, ghi vào "
-                    "sẽ không được dùng.")
+        hd["A2"] = ("Cột có dấu (*) là bắt buộc. Thành tiền do hệ thống tự tính. Loại hàng, Tên hàng, Định lượng "
+                    "chỉ dùng khi tạo mã mới; mã đã có thì hệ thống lấy theo danh mục.")
         hd["A2"].font = chu
         for i, t in enumerate(("STT", "Cột", "Bắt buộc", "Cách ghi"), start=1):
             o = hd.cell(row=4, column=i, value=t)
@@ -944,10 +1073,11 @@ class KhoNhapTayService:
         for so, dong in enumerate(hang[1:], start=2):
             o = {k: (dong[i] if i < len(dong) else None) for k, i in vi_tri.items()}
             # Dòng chỉ có công thức Thành tiền (mẫu kẻ sẵn) hoặc trắng hoàn toàn ⇒ bỏ qua, không là lỗi.
-            if all(_chu(v) is None for k, v in o.items() if k not in ("thanh_tien", "ten", "dinh_luong")):
+            if all(_chu(v) is None for k, v in o.items()
+                   if k not in ("thanh_tien", "ten", "dinh_luong", "loai_hang")):
                 continue
             ra.append(DongVao(dong=so, **{k: o.get(k) for k in (
-                "ma", "dvt", "so_luong", "don_gia", "kho_rong", "kho_dai", "vi_tri", "hsd", "ngay_nhap",
+                "ma", "loai_hang", "ten", "dinh_luong", "dvt", "so_luong", "don_gia", "kho_rong", "kho_dai", "vi_tri", "hsd", "ngay_nhap",
                 "ncc", "ghi_chu")}))
         return ra
 

@@ -12172,6 +12172,11 @@ function datLocGiay(qs: URLSearchParams, p: { goc?: string | null; kho_rong?: nu
 /** Một dòng form Thêm hàng — đúng các cột của file nhập tồn. Ô trống gửi null. */
 export interface HangThemIn {
   ma: string;
+  /** Ba ô chỉ dùng khi mã CHƯA có trong danh mục (01/12/2026): máy chủ tạo mã mới vào danh mục
+   *  "Giấy" hoặc "Vật tư khác" — cần quyền Thêm ở danh mục đó. */
+  loai_hang?: string | null;
+  ten?: string | null;
+  dinh_luong?: string | number | null;
   dvt: string;
   so_luong: string | number | null;
   don_gia?: string | number | null;
