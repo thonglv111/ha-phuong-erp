@@ -1043,7 +1043,9 @@ export function KhoTonKhoPage({
           khoTen={ten}
           dong={themMo === "moi" ? null : themMo}
           onClose={() => setThemMo(null)}
-          onSaved={(kq) => sauGhi(kq.tao_moi > 0 ? "Đã thêm hàng vào kho." : "Đã cập nhật tồn.")}
+          onSaved={(kq) => sauGhi((kq.ma_moi?.length ?? 0) > 0
+            ? `Đã tạo mã ${kq.ma_moi!.join(", ")} trong danh mục và thêm hàng vào kho.`
+            : kq.tao_moi > 0 ? "Đã thêm hàng vào kho." : "Đã cập nhật tồn.")}
         />
       )}
       {importMo && (
@@ -1051,7 +1053,7 @@ export function KhoTonKhoPage({
           ten="mặt hàng"
           kieu="ba-buoc"
           moTaMau="Mỗi dòng một mặt hàng theo mã, khổ và ĐVT. Muốn sửa tồn đang có thì bấm Xuất Excel, sửa rồi nhập lại."
-          luat="Dòng trùng mã, khổ và ĐVT với hàng đang có là cập nhật: số tăng thành lô mới theo đơn giá ghi trong file, số giảm thì trừ lô nhập trước. Cả file một lượt, còn một dòng lỗi là chưa ghi gì."
+          luat="Dòng trùng mã, khổ và ĐVT với hàng đang có là cập nhật: số tăng thành lô mới theo đơn giá ghi trong file, số giảm thì trừ lô nhập trước. Mã chưa có trong danh mục thì ghi thêm Loại hàng (Giấy hoặc Vật tư khác) và Tên hàng, hệ thống tạo mã mới. Cả file một lượt, còn một dòng lỗi là chưa ghi gì."
           taiMau={() => taiFileKho("mau-excel")}
           chay={(file, mode) => api.kho.hang.importExcel(token, khoId, file, mode)}
           onClose={() => setImportMo(false)}
