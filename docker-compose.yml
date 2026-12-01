@@ -173,7 +173,7 @@ services:
       # Hà Phương không dùng lương, khoán, hoa hồng, giao hàng, tài sản & CCDC, chấm công, sửa chữa & bảo dưỡng,
       # kê giá, thuê gia công, và không duyệt đơn mua ở Kế toán: Mua hàng chốt đơn luôn
       # (docs/prd-tat-phan-he-theo-ban-cai.md).
-      PHAN_HE_TAT: ${PHAN_HE_TAT:-luong,khoan,hoa_hong,giao_hang,tai_san,cham_cong,sua_chua,ke_gia,duyet_don_mua,thue_gia_cong}
+      PHAN_HE_TAT: ${PHAN_HE_TAT:-luong,khoan,hoa_hong,giao_hang,tai_san,cham_cong,sua_chua,ke_gia,duyet_don_mua,thue_gia_cong,misa}
       # Hàng thương mại, giao hàng kiểu Hà Phương, sắp xếp theo giấy ở Kế hoạch tổ, chuyển kho thành phẩm và
       # sản lượng từng người chỉ chạy khi khai ở đây (docs/design-hang-thuong-mai-ha-phuong.md).
       PHAN_HE_BAT: ${PHAN_HE_BAT:-thuong_mai,giao_hang_hp,sap_xep_giay,chuyen_kho_tp,san_luong_tung_nguoi,chep_hang_khach_khac,loc_theo_lien_he,dieu_chuyen_hai_buoc}
