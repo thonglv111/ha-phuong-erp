@@ -332,7 +332,6 @@ export function DaiKhachHang({ giaTri, ghiChu, onDoi, khoa, phuKhach, nhanDiemGi
                       {c.is_primary && <span className="dkh__tag">liên hệ chính</span>}
                     </span>
                     <span className="dkh__opt-d">
-                      {c.code && <span>{c.code}</span>}
                       {c.title && <span>{c.title}</span>}
                       {c.phone && <span>{c.phone}</span>}
                     </span>

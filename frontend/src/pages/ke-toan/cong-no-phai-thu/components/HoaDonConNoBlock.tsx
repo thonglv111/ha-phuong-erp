@@ -56,6 +56,7 @@ export function HoaDonConNoBlock({
   onMoDon,
   chon,
   onChon,
+  hienLienHe = false,
 }: {
   /** Hoá đơn đang hiện (đã lọc), giữ thứ tự máy chủ. */
   items: ReceivableItemRow[];
@@ -74,7 +75,11 @@ export function HoaDonConNoBlock({
   /** Hoá đơn đã tick (invoice_id). Không có `onChon` = không có ô tick. */
   chon?: Set<number>;
   onChon?: (chon: Set<number>) => void;
+  /** In Hà Phương, đang xem mọi người liên hệ của khách có từ hai người: ghi người liên hệ của đơn ở dòng
+   *  nhóm (xếp theo hạn thì dưới mã đơn), để biết hoá đơn nào của ai. */
+  hienLienHe?: boolean;
 }) {
+  const tenLh = (r: ReceivableItemRow) => r.lien_he_ten ?? "Chưa ghi người liên hệ";
   const [xep, setXep] = useState<Xep>("don");
 
   if (items.length === 0) {
@@ -115,7 +120,12 @@ export function HoaDonConNoBlock({
           )}
         </td>
         <td className="lds-mu">{row.invoice_symbol}</td>
-        {theoHan && <td>{row.order_code}</td>}
+        {theoHan && (
+          <td title={hienLienHe ? `${row.order_code}, người liên hệ ${tenLh(row)}` : undefined}>
+            {row.order_code}
+            {hienLienHe && <div className="lds-mu kt-ncn-lh-duoi">{tenLh(row)}</div>}
+          </td>
+        )}
         <td>{ngay(row.invoice_date)}</td>
         <td title={row.due_date && !row.chua_dat_han ? chuHanDu(row.due_date, homNay) : undefined}>
           <OHanThu row={row} homNay={homNay} khachChuaDatHan={khachChuaDatHan} />
@@ -170,6 +180,7 @@ export function HoaDonConNoBlock({
                 <span>{g.code}</span>
               )}
               <span className="lds-mu kt-ncn-ben">{`${vietSo(g.ds.length)} hoá đơn`}</span>
+              {hienLienHe && <span className="kt-ncn-lh-ten">{tenLh(g.ds[0])}</span>}
             </span>
           </td>
           <td className="n">{vietSo(congGiaTri(g.ds))}</td>

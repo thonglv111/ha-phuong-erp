@@ -230,22 +230,17 @@ export function OChonLienHe({
       >
         <div className="dkh__k">
           <User size={13} aria-hidden="true" />
-          Người liên hệ
+          Người nhận
           <ChevronDown size={13} className="dkh__chev" aria-hidden="true" />
         </div>
         {dangChon ? (
           <>
             <div className="dkh__v">{dangChon.name}</div>
-            {(dangChon.code || dangChon.phone) && (
-              <div className="dkh__s dkh__s--manh">
-                {dangChon.code && <span>{dangChon.code}</span>}
-                {dangChon.phone && <span>{dangChon.phone}</span>}
-              </div>
-            )}
+            {dangChon.phone && <div className="dkh__s dkh__s--manh"><span>{dangChon.phone}</span></div>}
           </>
         ) : (
           <span className="dkh__empty">
-            {customerId == null ? "Chọn khách hàng trước" : choTrong ? "Không ghi người liên hệ" : "Chọn người liên hệ"}
+            {customerId == null ? "Chọn khách hàng trước" : choTrong ? "Không ghi người nhận" : "Chọn người nhận"}
           </span>
         )}
       </button>
@@ -254,7 +249,7 @@ export function OChonLienHe({
           {choTrong && (
             <button type="button" className={`dkh__opt${value == null ? " is-sel" : ""}`}
               onClick={() => { setMo(false); onChange(null); }}>
-              <span><span className="dkh__opt-t">Không ghi người liên hệ</span></span>
+              <span><span className="dkh__opt-t">Không ghi người nhận</span></span>
               <Check size={14} className="dkh__ck" aria-hidden="true" />
             </button>
           )}
@@ -268,7 +263,6 @@ export function OChonLienHe({
                   {c.active === false && <span className="dkh__tag">đã ngừng</span>}
                 </span>
                 <span className="dkh__opt-d">
-                  {c.code && <span>{c.code}</span>}
                   {c.title && <span>{c.title}</span>}
                   {c.phone && <span>{c.phone}</span>}
                 </span>

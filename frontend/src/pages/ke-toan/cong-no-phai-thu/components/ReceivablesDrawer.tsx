@@ -295,26 +295,26 @@ export function ReceivablesDrawer({
         }
       >
         {hopLe && (detail!.theo_lien_he?.length ?? 0) > 0 && (
+          // Dải nút chọn người liên hệ: mỗi nút là một người kèm số còn nợ của người đó, bấm là lọc cả ba
+          // tab. Khách thường chỉ có vài người nên dải nút đọc nhanh hơn ô thả xuống.
           <div className="kt-hang-loc kt-ncn-lh">
-            <select
-              className="kt-sk__chon kt-ncn-lh__chon"
-              aria-label="Người liên hệ"
-              value={lienHe ?? ""}
-              onChange={(e) => {
-                setLienHe(e.target.value === "" ? null : Number(e.target.value));
-                setChon(new Set());
-              }}
-            >
-              <option value="">Mọi người liên hệ</option>
-              {detail!.theo_lien_he!.map((c) => (
-                <option key={c.contact_id ?? -1} value={c.contact_id ?? -1}>
-                  {`${c.ten ?? ""} còn nợ ${tien(c.total_due)}`}
-                </option>
+            <span className="kt-ncn-lh__nhan">Người liên hệ</span>
+            <div className="kt-dai-tab kt-ncn-lh__dai" role="group" aria-label="Người liên hệ">
+              {[
+                // Số của "Tất cả" cộng từ từng người: đang lọc một người thì total_due chỉ còn của người đó.
+                { id: null as number | null, ten: "Tất cả", no: detail!.theo_lien_he!.reduce((t, c) => t + c.total_due, 0) },
+                ...detail!.theo_lien_he!.map((c) => ({ id: c.contact_id ?? -1, ten: c.ten ?? "Chưa ghi người liên hệ", no: c.total_due })),
+                ...(lienHe != null && !detail!.theo_lien_he!.some((c) => (c.contact_id ?? -1) === lienHe)
+                  ? [{ id: lienHe, ten: detail!.lien_he_ten ?? "Người liên hệ đang chọn", no: 0 }] : []),
+              ].map((o) => (
+                <button key={o.id ?? "tat-ca"} type="button" aria-pressed={o.id === lienHe}
+                  className={o.id === lienHe ? "on" : undefined}
+                  onClick={() => { setLienHe(o.id); setChon(new Set()); }}>
+                  {o.ten}
+                  <span className="kt-ncn-lh__no">{tien(o.no)}</span>
+                </button>
               ))}
-              {lienHe != null && !detail!.theo_lien_he!.some((c) => (c.contact_id ?? -1) === lienHe) && (
-                <option value={lienHe}>{detail!.lien_he_ten ?? "Người liên hệ đang chọn"}</option>
-              )}
-            </select>
+            </div>
             {lienHe != null && tab === "no" && (
               <span className="kt-mo">Tiền khách đang để là của chung công ty, không chia theo người.</span>
             )}
@@ -338,7 +338,8 @@ export function ReceivablesDrawer({
             )}
             <HoaDonConNoBlock items={dangHien} homNay={detail!.as_of} khachChuaDatHan={detail!.payment_term_days == null}
               dangLoc={loc != null} coThu={quyen.thu} onThu={setDangThu} onMoDon={moDon}
-              chon={chon} onChon={quyen.thu ? setChon : undefined} />
+              chon={chon} onChon={quyen.thu ? setChon : undefined}
+              hienLienHe={lienHe == null && (detail!.theo_lien_he?.length ?? 0) > 1} />
           </>
         )}
 
