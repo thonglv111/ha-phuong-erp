@@ -284,8 +284,9 @@ Khách hỏi một sản phẩm mà xưởng đã từng làm cho khách khác, 
 \begin{enumerate}
 \item Ở ô \oo{Tên sản phẩm} của thẻ, gõ vài chữ của tên, ví dụ \q{phiếu gửi}.
 \item Danh sách gợi ý có hai nhóm. Nhóm trên \q{Hàng khách đã đặt, chọn để tái bản} là hàng của chính khách đầu
-phiếu. Nhóm dưới \q{Hàng của khách khác, chọn để chép cấu hình} ghi tên sản phẩm, mã và khách đang giữ mã, ví dụ
-\q{TP-00001 của Công ty TNHH An Phát}. Nhóm dưới chỉ hiện khi đã gõ chữ, tối đa 20 dòng, mã chốt gần nhất đứng trước.
+phiếu. Nhóm dưới \q{Hàng của khách khác, chọn để chép cấu hình} có mã ở bên phải, tên sản phẩm ở dòng trên và
+khách đang giữ mã ở dòng nhỏ bên dưới, ví dụ \q{Công ty TNHH An Phát}. Tên dài quá thì rê chuột vào dòng để xem
+đủ. Nhóm dưới chỉ hiện khi đã gõ chữ, tối đa 20 dòng, mã chốt gần nhất đứng trước.
 \item Bấm một dòng của nhóm dưới. Thẻ được điền đủ giấy, khổ, kỹ thuật in, máy, công đoạn, vật tư, chi phí khác như
 lần làm cho khách kia. Số lượng bạn đang gõ giữ nguyên. Sản phẩm nhiều phần (ruột, bìa) thì thêm đủ thẻ.
 \item Dưới tên thẻ có dòng nhỏ \q{Chép cấu hình từ TP-00001 của Công ty TNHH An Phát} để biết nguồn. Dòng này không
@@ -842,9 +843,10 @@ mã là biết đơn thương mại; đơn sản xuất vẫn là \oo{DH}.
 
 Cả đường đi của hàng thương mại xem ở \duong{Kinh doanh > Quy trình kinh doanh}, bấm \oo{Hàng thương mại} ở đầu
 trang. Nửa trên là đường nhập hàng: khai mặt hàng (1), tạo yêu cầu mua (2), Mua hàng đặt mua và nhận hàng (3), kho
-ghi sổ nhập vào kho cửa hàng (4), Kế toán trả tiền nhà cung cấp (5). Nửa dưới là đường bán: lập đơn thương mại (6),
-thu cọc nếu có (7), xuất hàng (8), kho ghi sổ xuất khi người bấm xuất không có quyền ghi sổ kho (9), ghi hoá đơn
-(10), thu tiền (11). Bấm vào một ô để xem mô tả và mở đúng màn của bước.
+ghi sổ nhập vào kho cửa hàng (4), Kế toán trả tiền nhà cung cấp (5). Nửa dưới là đường bán: báo giá thương mại gửi
+khách (6, khách mua ngay tại tiệm thì bỏ qua), khách đồng ý thì lập đơn thương mại (7), thu cọc nếu có (8), xuất
+hàng (9), kho ghi sổ xuất khi người bấm xuất không có quyền ghi sổ kho (10), ghi hoá đơn (11), thu tiền (12). Bấm
+vào một ô để xem mô tả và mở đúng màn của bước.
 
 \rong[0.8\linewidth]{kd-tm-quy-trinh.png}
 
@@ -854,34 +856,46 @@ thu cọc nếu có (7), xuất hàng (8), kho ghi sổ xuất khi người bấ
 Khách muốn có báo giá trước khi đặt thì lập báo giá thương mại. Khách mua ngay tại tiệm thì bỏ qua bước này, lập đơn
 thẳng như mục \ref{thuong-mai-lap}.
 
-\duong{Kinh doanh > Báo giá thương mại}, bấm \oo{Báo giá mới}. Trang \oo{Tạo báo giá thương mại} mở ra, không cần
-phiếu tính giá.
+\duong{Kinh doanh > Báo giá thương mại}, bấm \oo{Báo giá mới}. Trang báo giá mở ra, bố cục giống trang báo giá in
+ấn, không cần phiếu tính giá. Lập mới, sửa nháp và xem đều trên cùng một trang.
 
 \begin{itemize}
-\item Bảng \oo{Mặt hàng}: chọn mặt hàng, đơn vị, số lượng y như trang tạo đơn thương mại. \oo{Đơn giá} tự lấy giá
-bán khai cho đơn vị đó; sửa ở đây là giá riêng cho báo giá này, giá khai ở danh mục không đổi. \oo{CK} theo
-\oo{\%} hoặc \oo{Số}, \oo{VAT \%} của dòng như đơn thương mại.
-\item \oo{Điều khoản}: điền sẵn bộ điều khoản của hàng thương mại (tình trạng CO/CQ, thời gian giao hàng, bảo hành,
-phương thức thanh toán, thuế GTGT, địa điểm giao hàng, người đàm phán). Mỗi dòng là một điều khoản, bản in tự đánh
-số nên không gõ số. Dòng \q{Thời gian bảo hành:} và \q{Thuế GTGT, tổng giá trị hàng hóa:} để trống sau dấu hai
-chấm, bạn điền theo từng báo giá.
-\item Cột phải: \oo{Khách hàng}, \oo{Người liên hệ} (tự điền người liên hệ chính của khách, đổi được), ô
-hiệu lực \oo{Báo giá có hiệu lực đến} (để trống là 30 ngày kể từ hôm nay), hai ô \oo{Ghi chú gửi khách} và
-\oo{Ghi chú nội bộ}.
+\item Dải đầu trang: \oo{Khách hàng}, \oo{Giao tới} (tự điền địa chỉ giao mặc định của khách, đổi được, in lên bản
+báo giá), \oo{Người nhận} (tự điền người liên hệ chính của khách, đổi được) và \oo{Ghi chú nội bộ}.
+\item Bảng \oo{Mặt hàng}: gõ mã hoặc tên vào ô cuối bảng để thêm hàng, rồi chọn đơn vị, số lượng. \oo{Đơn giá} tự
+lấy giá bán khai cho đơn vị đó; sửa ở đây là giá riêng cho báo giá này, giá khai ở danh mục không đổi.
+\oo{Chiết khấu} theo \oo{\%} hoặc số tiền cả dòng, \oo{VAT \%} của dòng như đơn thương mại.
+\item \oo{Điều khoản \& Hiệu lực báo giá}: điền sẵn bộ điều khoản của hàng thương mại (tình trạng CO/CQ, thời gian
+giao hàng, bảo hành, phương thức thanh toán, thuế GTGT, địa điểm giao hàng, người đàm phán). Mỗi dòng là một điều
+khoản, bản in tự đánh số nên không gõ số. Dòng \q{Thời gian bảo hành:} và \q{Thuế GTGT, tổng giá trị hàng hóa:} để
+trống sau dấu hai chấm, bạn điền theo từng báo giá. \oo{Hạn hiệu lực báo giá} để trống là 30 ngày kể từ hôm nay.
+Dưới cùng là ô \oo{Ghi chú gửi khách}.
+\item Thẻ tối bên phải \oo{Tổng gồm VAT}: tiền hàng, chiết khấu, trước VAT, VAT, cập nhật ngay khi sửa dòng.
 \end{itemize}
 
-Bấm \oo{Lưu báo giá}. Báo giá mở ở trạng thái \oo{Nháp}, chân trang có các nút:
+Bấm \oo{Lưu báo giá}. Báo giá ở trạng thái \oo{Nháp}, vẫn sửa thẳng trên trang được; sửa xong bấm
+\oo{Lưu thay đổi}. Gửi bản báo giá cho khách như sau:
+
+\begin{enumerate}
+\item Bấm \oo{Xem bản in}. Hộp in của trình duyệt mở ra với bản báo giá cùng khuôn báo giá in ấn: tên công ty,
+khách, người nhận, địa chỉ giao, bảng mặt hàng (cột mô tả là tên mặt hàng), tổng tiền và điều khoản.
+\item Chọn máy in để in giấy, hoặc chọn lưu PDF để gửi qua Zalo, email.
+\item Gửi xong thì bấm \oo{Gửi khách}. Báo giá sang \oo{Đã gửi khách} và khoá sửa. Báo giá thương mại không có bước
+trình duyệt.
+\end{enumerate}
+
+Đang có thay đổi chưa lưu thì \oo{Xem bản in} và \oo{Gửi khách} mờ đi, để bản gửi khách luôn là bản đã lưu. Các nút
+còn lại ở đầu trang:
 
 \begin{itemize}
-\item \oo{Xem bản in}: cùng khuôn với báo giá in ấn. Cột mô tả là tên mặt hàng, không có các dòng kỹ thuật in.
-\item \oo{Sửa}: chỉ khi còn nháp.
-\item \oo{Gửi khách}: bấm sau khi đã gửi bản in cho khách. Báo giá thương mại không có bước trình duyệt.
-\item \oo{Khách đồng ý} hoặc \oo{Khách từ chối}: ghi kết quả sau khi khách trả lời.
+\item \oo{Khách đồng ý} hoặc \oo{Khách từ chối}: ghi kết quả sau khi khách trả lời. Khách chốt ngay tại cửa hàng thì
+bấm \oo{Khách đồng ý} lúc còn nháp cũng được.
 \item \oo{Huỷ báo giá}: gõ lý do rồi bấm lại \oo{Huỷ báo giá}.
 \end{itemize}
 
-Bảng mặt hàng ở trang chi tiết có thêm cột \oo{Giá vốn} (giá nhập bình quân của mặt hàng) và \oo{Lãi}, dưới bảng có
-\oo{Lãi trước VAT}. Người không được cấp ô \oo{Xem giá vốn} ở Báo giá thương mại thấy các ô này trống; phần mềm không
+Khung \oo{Lịch sử} dưới điều khoản ghi ai lập, ai gửi khách, ai ghi kết quả. Báo giá đã lưu và không còn thay đổi chờ
+lưu thì thẻ tổng có thêm \oo{Giá vốn} (giá nhập bình quân của mặt hàng) và \oo{Lãi trước VAT}; từ khi đã gửi khách,
+bảng mặt hàng có thêm cột \oo{Giá vốn} và \oo{Lãi} từng dòng. Người không được cấp ô \oo{Xem giá vốn} ở Báo giá thương mại thấy các ô này trống; phần mềm không
 gửi số đó về máy của họ.
 
 Báo giá đã \oo{Khách đồng ý} có nút \oo{Tạo đơn thương mại}, chỉ hiện với người có quyền thêm ở Đơn hàng thương mại.
