@@ -678,6 +678,9 @@ interface EditableComponent {
   /** Mã thành phẩm CỦA KHÁCH đang gắn tái bản (11/10/2026). Null = sản phẩm mới: chốt đơn sẽ khai
    *  mã mới cho khách. Món nhiều thành phần (ruột + bìa) thì mọi thẻ của món mang cùng mã. */
   tai_ban: TaiBanNhan | null;
+  /** Cấu hình chép từ hàng của KHÁCH KHÁC (In Hà Phương, 30/11/2026) — chỉ để người lập biết nguồn,
+   *  không gửi lên máy chủ, mở lại phiếu là mất. VD "TP-0123 của Dược phẩm An Thịnh". */
+  chep_tu?: string | null;
 }
 
 function blankFinishing(
@@ -888,7 +891,7 @@ export function toThanhPhanIn(c: EditableComponent): ThanhPhanIn {
  *  `so_luong` truyền vào (SL đơn cũ KHÔNG nạp lại), điền lại mọi thứ khác (tên + toàn bộ kỹ
  *  thuật/công đoạn/vật tư) và gắn mã. `gia_von_tp` luôn về 0 — chưa tính lại. */
 function fromThanhPhanIn(
-  cfg: ThanhPhanIn, giu: { uid: string; so_luong: number; tai_ban: TaiBanNhan | null },
+  cfg: ThanhPhanIn, giu: { uid: string; so_luong: number; tai_ban: TaiBanNhan | null; chep_tu?: string | null },
 ): EditableComponent {
   const tapMuc = tapMucCuaComp({
     muc_a: cfg.muc_a ?? null, muc_b: cfg.muc_b ?? null,
@@ -956,6 +959,7 @@ function fromThanhPhanIn(
       })),
     })),
     tai_ban: giu.tai_ban,
+    chep_tu: giu.chep_tu ?? null,
   };
 }
 
@@ -1298,7 +1302,7 @@ function useDanhMucDonVi(): string[] {
 // ------------------------------- Component -------------------------------
 const KHACH_TRONG: KhachCuaPhieu = {
   customer_id: null, customer_name: null, delivery_address: null, contact_name_snapshot: null,
-  contact_phone_snapshot: null, contact_title_snapshot: null, contact_email_snapshot: null,
+  contact_phone_snapshot: null, contact_title_snapshot: null, contact_email_snapshot: null, contact_id: null,
 };
 
 /** MST + nhãn điểm giao máy chủ trả kèm phiếu — chỉ đúng với khách `cid` (đổi khách là bỏ). */
@@ -1321,6 +1325,7 @@ function khachTuOut(out: PhieuTinhGiaOut): KhachCuaPhieu {
     contact_phone_snapshot: out.contact_phone_snapshot ?? null,
     contact_title_snapshot: out.contact_title_snapshot ?? null,
     contact_email_snapshot: out.contact_email_snapshot ?? null,
+    contact_id: out.contact_id ?? null,
   };
 }
 
@@ -1344,10 +1349,12 @@ function layDanhMucPhieu(token: string, tick: number): Promise<DanhMucPhieu> {
   return p;
 }
 
-export function PhieuTinhGiaDetailView({ id, onBack, onMoPhieu, navigate, eventTick = 0 }: {
+export function PhieuTinhGiaDetailView({ id, khachMoi, onBack, onMoPhieu, navigate, eventTick = 0 }: {
   // null = phiếu NHÁP chưa ghi DB (vừa bấm "Lập phiếu tính giá"). Form chạy đủ — bình bài và số
   // tờ live đều tính không cần id — chỉ LƯU là hoãn tới khi có sản phẩm thật, để không đẻ phiếu rỗng.
   id: number | null;
+  // Phiếu mới mở từ hồ sơ khách: chọn sẵn khách này như khi người dùng tự chọn ở dải khách.
+  khachMoi?: number;
   onBack: () => void;
   // Mở một phiếu khác trong cùng màn (sau khi nhân bản). Không truyền → ẩn nút Nhân bản.
   onMoPhieu?: (id: number) => void;
@@ -1759,6 +1766,7 @@ export function PhieuTinhGiaDetailView({ id, onBack, onMoPhieu, navigate, eventT
           contact_phone_snapshot: khach.contact_phone_snapshot,
           contact_title_snapshot: khach.contact_title_snapshot,
           contact_email_snapshot: khach.contact_email_snapshot,
+          contact_id: khach.contact_id ?? null,
         })
       : api.phieuTinhGia.update(token, pid, payload);
     req
@@ -2110,6 +2118,7 @@ export function PhieuTinhGiaDetailView({ id, onBack, onMoPhieu, navigate, eventT
             ? khachPhu.nhanDiemGiao : null
         }
         onDoi={suaDuoc ? doiKhach : undefined}
+        chonSan={id == null ? khachMoi : undefined}
         khoa={loading || luuKhach}
         chan={
           khach.customer_id == null ? (
@@ -2752,17 +2761,28 @@ function ComponentModal({
   const snapKhongTen = (x: EditableComponent) =>
     JSON.stringify({ ...toThanhPhanIn(x), ten: "", tai_ban_thanh_pham_id: null });
   const openSnapRef = useRef(snapKhongTen(c));
-  const [taiBanXacNhan, setTaiBanXacNhan] = useState<number | null>(null);
+  const [taiBanXacNhan, setTaiBanXacNhan] = useState<{ id: number; khac: boolean } | null>(null);
   const [taiBanBusy, setTaiBanBusy] = useState(false);
   const [taiBanErr, setTaiBanErr] = useState<string | null>(null);
   const napTaiBan = useCallback(
-    (id: number, dongXacNhanKhiXong: boolean) => {
+    (id: number, dongXacNhanKhiXong: boolean, khachKhac = false) => {
       if (!token || customerId == null) return;
       setTaiBanBusy(true);
       setTaiBanErr(null);
       api.phieuTinhGia
-        .chiTietSanPhamTaiBan(token, customerId, id)
+        .chiTietSanPhamTaiBan(token, customerId, id, khachKhac)
         .then((ct) => {
+          if (khachKhac) {
+            // Hàng của KHÁCH KHÁC: chép cấu hình, KHÔNG gắn mã — với khách đầu phiếu đây vẫn là sản phẩm
+            // mới, chốt đơn sẽ khai mã mới cho khách này.
+            const chepTu = `${ct.ma} của ${ct.khach_ten ?? "khách khác"}`;
+            if (ct.thanh_phans.length === 0) patchComp(c.uid, { ten: ct.ten, tai_ban: null, chep_tu: chepTu });
+            else thayComp(c.uid, ct.thanh_phans.map((cfg, i) => fromThanhPhanIn(cfg, {
+              uid: i === 0 ? c.uid : nextUid(), so_luong: c.so_luong, tai_ban: null, chep_tu: chepTu,
+            })));
+            if (dongXacNhanKhiXong) setTaiBanXacNhan(null);
+            return;
+          }
           const taiBan = { id: ct.id, ma: ct.ma, ten: ct.ten };
           if (ct.thanh_phans.length === 0) {
             // Mã chưa từng chốt qua phiếu (khai tay, nhập Excel): không có cấu hình để nạp, chỉ gắn mã.
@@ -2784,10 +2804,10 @@ function ComponentModal({
   // Danh tính tái bản do người lập phiếu CHỌN ở gợi ý của ô tên, không tự gắn theo tên trùng —
   // đoán theo tên từng làm hàng hai sản phẩm khác nhau chung một mã.
   const chonTaiBan = useCallback(
-    (id: number) => {
+    (id: number, khachKhac = false) => {
       const dirty = snapKhongTen(c) !== openSnapRef.current;
-      if (dirty || cungNhom > 0) setTaiBanXacNhan(id);
-      else napTaiBan(id, false);
+      if (dirty || cungNhom > 0) setTaiBanXacNhan({ id, khac: khachKhac });
+      else napTaiBan(id, false, khachKhac);
     },
     [c, napTaiBan, cungNhom],
   );
@@ -3111,6 +3131,11 @@ function ComponentModal({
                     >
                       Bỏ, làm sản phẩm mới
                     </Button>
+                  </div>
+                )}
+                {c.chep_tu && !c.tai_ban && (
+                  <div className="tg-taiban tg-span-12">
+                    <span className="tg-taiban__nhan">Chép cấu hình từ {c.chep_tu}</span>
                   </div>
                 )}
                 {taiBanErr && !taiBanXacNhan && (
@@ -4247,15 +4272,15 @@ function ComponentModal({
     </div>
     <ConfirmDialog
       open={taiBanXacNhan !== null}
-      title="Nạp cấu hình tái bản?"
+      title={taiBanXacNhan?.khac ? "Chép cấu hình hàng của khách khác?" : "Nạp cấu hình tái bản?"}
       message={cungNhom > 0
-        ? `Thẻ này cùng nhóm «${c.nhom_bao_gia.trim()}» với ${cungNhom} thẻ khác. Tái bản chọn theo cả món nên cả ${cungNhom + 1} thẻ sẽ được THAY bằng cấu hình của sản phẩm tái bản (giữ nguyên số lượng).`
-        : "Sản phẩm này đang có thay đổi CHƯA lưu. Nạp cấu hình tái bản sẽ GHI ĐÈ toàn bộ giấy/in/màu/công đoạn/vật tư của thẻ (giữ nguyên số lượng). Món có nhiều thành phần thì các thành phần sau thêm thẻ ngay dưới."}
+        ? `Thẻ này cùng nhóm «${c.nhom_bao_gia.trim()}» với ${cungNhom} thẻ khác. ${taiBanXacNhan?.khac ? "Chép" : "Tái bản"} chọn theo cả món nên cả ${cungNhom + 1} thẻ sẽ được THAY bằng cấu hình của sản phẩm ${taiBanXacNhan?.khac ? "được chép" : "tái bản"} (giữ nguyên số lượng).`
+        : `Sản phẩm này đang có thay đổi CHƯA lưu. ${taiBanXacNhan?.khac ? "Chép cấu hình" : "Nạp cấu hình tái bản"} sẽ GHI ĐÈ toàn bộ giấy/in/màu/công đoạn/vật tư của thẻ (giữ nguyên số lượng). Món có nhiều thành phần thì các thành phần sau thêm thẻ ngay dưới.`}
       confirmLabel="Ghi đè, nạp lại"
       danger
       busy={taiBanBusy}
       error={taiBanErr}
-      onConfirm={() => taiBanXacNhan != null && napTaiBan(taiBanXacNhan, true)}
+      onConfirm={() => taiBanXacNhan != null && napTaiBan(taiBanXacNhan.id, true, taiBanXacNhan.khac)}
       onCancel={() => { setTaiBanXacNhan(null); setTaiBanErr(null); }}
     />
     </>

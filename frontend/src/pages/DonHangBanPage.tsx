@@ -3,6 +3,7 @@
 // Màn này KHÔNG tạo đơn: đơn sinh từ màn Báo giá khi khách chốt. Luồng duyệt đơn đặc thù đã gỡ.
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Plus } from "lucide-react";
 import { OGoDinhDang } from "../components/OGoDinhDang";
 
 import { Button } from "../components/Button";
@@ -34,6 +35,7 @@ import {
   type SalesInvoiceListOut,
   type SalesInvoiceRow,
   type LuotGiaoHoaDon,
+  type LoaiDon,
 } from "../api/client";
 import { PhieuXuatBanHangPrint } from "./giao-hang/phieu-giao-hang";
 import { DepositReceiptDialog } from "./ke-toan/phieu-thu/modals/DepositReceiptDialog";
@@ -158,26 +160,39 @@ interface Props {
   eventTick?: number;
   /** Tick nhóm mua hàng · kế toán — drawer nạp lại hoá đơn bán của đơn. */
   keToanTick?: number;
+  /** Màn của loại đơn nào khi bản cài tách thương mại khỏi sản xuất (In Hà Phương, 30/11/2026,
+   *  docs/design-ha-phuong-30-11-2026.md phần 4). Vắng = đơn sản xuất. Bản cài không tách thì bỏ qua. */
+  loai?: LoaiDon;
+  /** Mở thẳng trang Tạo đơn thương mại điền sẵn từ báo giá thương mại khách đã đồng ý (id báo giá). */
+  taoTuBaoGia?: number | null;
 }
 
-export function DonHangBanPage({ navigate, openOrderId, openOrderChang, eventTick, keToanTick }: Props) {
+export function DonHangBanPage({ navigate, openOrderId, openOrderChang, eventTick, keToanTick, loai, taoTuBaoGia }: Props) {
   // Chặng mở sẵn của ngăn — chỉ cho đơn mở qua liên kết; mở từ danh sách thì về chặng đang chạy.
   const [changMo, setChangMo] = useState<"hoadon" | null>(null);
   const { token } = useAuth();
   const can = useCan();
+  const tat = useTat();
+  // Bản cài tách hai loại: mỗi màn chỉ một loại đơn, đi ô quyền riêng của loại đó.
+  const loaiMan: LoaiDon | undefined = tat("thuong_mai") ? undefined : (loai ?? "san_xuat");
+  const moduleMan = loaiMan === "thuong_mai" ? "don_ban_thuong_mai" : "don_hang_ban";
   // `create` KHÔNG còn được dùng ở màn này (đơn sinh từ Báo giá) — quyền vẫn tồn tại, gác ở đó.
-  const canUpdate = can("don_hang_ban", "update");
-  // Đơn thương mại (chỉ In Hà Phương): bán hàng có sẵn, lập ngay ở màn này — không qua báo giá.
-  const coThuongMai = !useTat()("thuong_mai") && can("don_hang_ban", "create");
+  const canUpdate = can(moduleMan, "update");
+  // Đơn thương mại (chỉ In Hà Phương): bán hàng có sẵn, lập ngay ở màn Đơn hàng thương mại — không
+  // qua báo giá. Màn đơn sản xuất không có nút này.
+  const coThuongMai = loaiMan === "thuong_mai" && can("don_ban_thuong_mai", "create");
   const [taoTM, setTaoTM] = useState(false);
+  const [tuBaoGia, setTuBaoGia] = useState<number | null>(null);
+  useEffect(() => {
+    if (taoTuBaoGia != null && coThuongMai) { setTuBaoGia(taoTuBaoGia); setTaoTM(true); }
+  }, [taoTuBaoGia, coThuongMai]);
   // "Sửa" của đơn thương mại nháp mở lại đúng trang Tạo đơn thương mại, sửa được mọi ô (14/11/2026).
   const [suaTM, setSuaTM] = useState<OrderDetail | null>(null);
   // Gọi trước kho, hàng, tồn, tên ĐVT để bấm Tạo đơn thương mại là trang có đủ số ngay.
   useEffect(() => { if (coThuongMai && token) napTruocThuongMai(token); }, [coThuongMai, token]);
   // Giao hàng kiểu Hà Phương: cột Cách giao + Người giao theo lần xuất gần nhất.
-  const coCachGiao = !useTat()("giao_hang_hp");
-  const coLoaiDon = !useTat()("thuong_mai");
-  const cotDs = COT_DH.filter((c) => ((c.key !== "cach_giao" && c.key !== "nguoi_giao") || coCachGiao) && (c.key !== "loai" || coLoaiDon));
+  const coCachGiao = !tat("giao_hang_hp");
+  const cotDs = COT_DH.filter((c) => (c.key !== "cach_giao" && c.key !== "nguoi_giao") || coCachGiao);
   // Thu cọc = lập phiếu thu ⇒ hỏi Phiếu thu → Tạo (13/10/2026, trước đó là ô riêng của Đơn hàng bán).
   const canRecordDeposit = can("phieu_thu", "create");
 
@@ -193,7 +208,8 @@ export function DonHangBanPage({ navigate, openOrderId, openOrderChang, eventTic
   const [sort, setSort] = useState("-created_at");
   // Bản giao hàng kiểu Hà Phương có thêm Cách giao + Người giao: ẩn sẵn PO khách để bảng vừa màn 1600px
   // (chỉ áp cho người chưa tự chỉnh cột lần nào; bật lại ở nút Cột).
-  const luoi = useCauHinhLuoi("don-hang-ban", coCachGiao ? ["po"] : undefined);
+  const khoaMan = loaiMan === "thuong_mai" ? "don-hang-thuong-mai" : "don-hang-ban";
+  const luoi = useCauHinhLuoi(khoaMan, coCachGiao ? ["po"] : undefined);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   // `/enums` không còn được nạp ở đây: nó chỉ phục vụ hộp thoại tạo đơn (đã xoá). Nhãn trạng thái
@@ -202,8 +218,8 @@ export function DonHangBanPage({ navigate, openOrderId, openOrderChang, eventTic
   const [selected, setSelected] = useState<OrderDetail | null>(null);
   const [stats, setStats] = useState<OrderStatsOut | null>(null);
   // Dải kỳ + bộ lọc nâng cao — ghi lên URL, nhớ theo màn khi sang màn khác rồi quay lại.
-  const [locMan, setLocMan] = useLocMan("don-hang-ban", LOC_MAN_TRONG, docLocMan, ghiLocMan);
-  const dkRieng = useDieuKienDonHang();
+  const [locMan, setLocMan] = useLocMan(khoaMan, LOC_MAN_TRONG, docLocMan, ghiLocMan);
+  const dkRieng = useDieuKienDonHang(loaiMan);
   // "Trạng thái" trong nút Lọc đọc/ghi thẳng tab — không đẻ state lọc thứ hai.
   const dieuKien = [
     dkTheoTab<LocDonHang>({
@@ -224,7 +240,7 @@ export function DonHangBanPage({ navigate, openOrderId, openOrderChang, eventTic
     api.orders
       .list(token, {
         q: q || undefined, status: tabDangMo.status, nguoi,
-        sort, page, size, loc: JSON.parse(khoaLoc),
+        sort, page, size, loc: { ...JSON.parse(khoaLoc), loai: loaiMan },
       })
       .then((r) => {
         setRows(r.items);
@@ -235,10 +251,10 @@ export function DonHangBanPage({ navigate, openOrderId, openOrderChang, eventTic
       .finally(() => setLoading(false));
     // Số trên tab theo ĐÚNG ô tìm, kỳ, bộ lọc đang áp: bấm tab nào bảng ra đúng số đó.
     api.orders
-      .stats(token, undefined, nguoi, { q: q || undefined, ...JSON.parse(khoaLoc) })
+      .stats(token, undefined, nguoi, { q: q || undefined, ...JSON.parse(khoaLoc), loai: loaiMan })
       .then(setStats)
       .catch(() => {});
-  }, [token, q, tabDangMo.status, sort, page, size, nguoi, khoaLoc]);
+  }, [token, q, tabDangMo.status, sort, page, size, nguoi, khoaLoc, loaiMan]);
 
   useEffect(() => {
     load();
@@ -287,9 +303,10 @@ export function DonHangBanPage({ navigate, openOrderId, openOrderChang, eventTic
 
   // Tạo đơn thương mại mở TRANG riêng thay cho danh sách (phương án C, 09/11/2026).
   if (taoTM || suaTM) {
-    const dong = () => { setTaoTM(false); setSuaTM(null); };
+    const dong = () => { setTaoTM(false); setSuaTM(null); setTuBaoGia(null); };
     return (
-      <TaoDonThuongMai order={suaTM ?? undefined} onClose={dong} onDoDang={load} navigate={navigate}
+      <TaoDonThuongMai order={suaTM ?? undefined} tuBaoGia={suaTM ? undefined : tuBaoGia ?? undefined}
+        onClose={dong} onDoDang={load} navigate={navigate}
         onSaved={(d) => { dong(); setSelected(d); load(); }} />
     );
   }
@@ -299,9 +316,15 @@ export function DonHangBanPage({ navigate, openOrderId, openOrderChang, eventTic
       {/* Đơn sản xuất chỉ sinh từ Báo giá khi khách đồng ý. Nút duy nhất ở đầu trang là Tạo đơn thương mại,
           và chỉ bản cài bật phân hệ thương mại (In Hà Phương) mới có. */}
       <header className="lds-dau">
-        <h1 className="lds-dau__ten">Đơn hàng bán</h1>
+        <h1 className="lds-dau__ten">
+          {loaiMan === "thuong_mai" ? "Đơn hàng thương mại" : loaiMan ? "Đơn hàng sản xuất" : "Đơn hàng bán"}
+        </h1>
         {coThuongMai && (
-          <button type="button" className="btn btn--primary" onClick={() => setTaoTM(true)}>Tạo đơn thương mại</button>
+          <div className="lds-dau__nut">
+            <Button variant="accent" onClick={() => setTaoTM(true)}>
+              <Plus size={15} /> Tạo đơn thương mại
+            </Button>
+          </div>
         )}
       </header>
 
@@ -319,7 +342,7 @@ export function DonHangBanPage({ navigate, openOrderId, openOrderChang, eventTic
             loc={locMan.loc}
             onLoc={(loc) => setLocMan({ ...locMan, loc })}
           />
-          <LocNguoiPhuTrach nap={api.orders.nguoiPhuTrach} value={nguoi} onChange={setNguoi} donVi="đơn" />
+          <LocNguoiPhuTrach nap={(t) => api.orders.nguoiPhuTrach(t, loaiMan)} value={nguoi} onChange={setNguoi} donVi="đơn" />
           <ChonCot cot={cotDs} {...luoi.chonCot} />
         </div>
       </section>
@@ -435,12 +458,10 @@ export function DonHangBanPage({ navigate, openOrderId, openOrderChang, eventTic
 // Thứ tự: Mã, Ngày tạo, Khách, Hàng, PO khách, Giá trị, Trạng thái, rồi các khâu theo luồng (Hẹn giao,
 // Cọc, Sản xuất, Giao khách), cuối là Phụ trách.
 // Độ rộng mặc định chia để các cột vừa khung bảng ở màn 1600px (≈1290px) không phải cuộn ngang
-// (09/11/2026; bản Hà Phương ẩn sẵn PO khách): ngày, loại đơn, giá trị, trạng thái đủ chỗ; tên khách, hàng,
+// (09/11/2026; bản Hà Phương ẩn sẵn PO khách): ngày, giá trị, trạng thái đủ chỗ; tên khách, hàng,
 // "còn N ngày", người giao dài thì bị cắt, rê chuột xem đủ, cột nào cần rộng thì kéo mép.
 const COT_DH: (CotLuoi & { w?: number; n?: boolean; sx?: string })[] = [
   { key: "ma", label: "Mã đơn", coDinh: true, w: 85, sx: "order_no" },
-  // Chỉ bản cài bật hàng thương mại (`thuong_mai`, In Hà Phương) — bản khác lọc cột này đi.
-  { key: "loai", label: "Loại đơn", w: 105 },
   { key: "ngay", label: "Ngày tạo", w: 95, sx: "created_at" },
   { key: "khach", label: "Khách hàng", w: 115 },
   { key: "hang", label: "Hàng", w: 115 },
@@ -500,8 +521,6 @@ function ODon({ cot, o, mocNgay, cg }: { cot: string; o: OrderRow; mocNgay: "tao
           {o.is_rush ? <span className="lds-tag lds-do">Gấp</span> : null}
         </td>
       );
-    case "loai":
-      return <td>{o.source_type === "thuong_mai" ? "Thương mại" : "Sản xuất"}</td>;
     case "ngay":
       return <td>{ngayVN(mocNgay === "chot" ? o.ordered_at : o.created_at)}</td>;
     case "khach":
@@ -852,7 +871,7 @@ function OrderDrawer({
   const phieuCuoi = order.deposits.length > 0
     ? order.deposits.reduce((a, d) => (d.created_at > a.created_at ? d : a))
     : null;
-  const moBaoGia = () => navigate?.("bao-gia", { openQuoteId: order.quotation_id });
+  const moBaoGia = () => navigate?.(laTM ? "bao-gia-thuong-mai" : "bao-gia", { openQuoteId: order.quotation_id });
 
   return (
     <div
@@ -1144,7 +1163,12 @@ function OrderDrawer({
 
               <div className="dhb__tq-phai">
                 <TheBen tieuDe="Đơn hàng">
-                  <DongBen k="Nguồn" v={laTM ? "Đơn thương mại" : order.source_type === "bao_gia" && order.quotation_code ? (
+                  <DongBen k="Nguồn" v={laTM ? (order.quotation_code ? (
+                    // Đơn thương mại lập từ báo giá thương mại (In Hà Phương, phần 3): link về báo giá nguồn.
+                    can("bao_gia_thuong_mai", "read")
+                      ? <button type="button" className="dhb__td-link" onClick={moBaoGia}>{order.quotation_code} ↗</button>
+                      : order.quotation_code
+                  ) : "Đơn thương mại") : order.source_type === "bao_gia" && order.quotation_code ? (
                     <>
                       {can("bao_gia", "read")
                         ? <button type="button" className="dhb__td-link" onClick={moBaoGia}>{order.quotation_code} ↗</button>
@@ -1262,6 +1286,7 @@ function OrderDrawer({
                             <td>
                               {g.ten}
                               {!dongLe && <span className="dhb__comm-nhomSub">{g.goc.length} phần</span>}
+                              {dongLe && g.goc[0].ma_thanh_pham && <div className="dhb__hh-ma">{g.goc[0].ma_thanh_pham}</div>}
                             </td>
                             <td className="dhb__mono dhb__text-right">{soVN(g.soLuong)}</td>
                             <td>{g.donViTinh || "—"}</td>
@@ -1278,7 +1303,7 @@ function OrderDrawer({
                           ...(dongLe ? [] : g.goc.map((l, k) => (
                             <tr key={`${g.key}-${l.id}`}
                               className={`dhb__comm-con${k === g.goc.length - 1 ? " dhb__comm-conCuoi" : ""}`}>
-                              <td>{l.description}</td>
+                              <td>{l.description}{l.ma_thanh_pham && <div className="dhb__hh-ma">{l.ma_thanh_pham}</div>}</td>
                               <td className="dhb__mono dhb__text-right">{soVN(l.qty)}</td>
                               <td>{l.don_vi_tinh || "—"}</td>
                               <td className="dhb__mono dhb__text-right">{l.unit_price_snapshot == null ? "—" : soVN(l.unit_price_snapshot)}</td>

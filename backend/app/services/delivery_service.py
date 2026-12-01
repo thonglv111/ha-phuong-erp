@@ -38,6 +38,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from .stock_request_service import StockRequestService
 from .thanh_pham_khai_bao import cum_ban, khai_mot_dong
 from ..realtime import hub
+from ..repositories.loc_danh_sach import ngay_vn
 from ..models.delivery import (
     HUONG_XU_LY,
     KM_CANH_BAO,
@@ -2297,9 +2298,12 @@ class DeliveryService:
                 "trang_thai": "nghi" if self._dang_nghi(eid, ngay) else _trang_thai_theo_chuyen(trips),
                 "dang": dang,
                 "ke_tiep": ke_tiep,
-                "ngay": _thong_ke_chuyen(trips, vk, lambda luc: luc.date() == ngay),
+                # Mốc lưu UTC ⇒ quy về ngày VN rồi mới so: so thẳng thì chuyến kết thúc 0h–7h sáng
+                # bị đếm sang hôm trước, ngày 1 thì sang tháng trước.
+                "ngay": _thong_ke_chuyen(trips, vk, lambda luc: ngay_vn(luc) == ngay),
                 "thang": _thong_ke_chuyen(
-                    trips, vk, lambda luc: (luc.year, luc.month) == (moc_thang.year, moc_thang.month)),
+                    trips, vk,
+                    lambda luc: (ngay_vn(luc).year, ngay_vn(luc).month) == (moc_thang.year, moc_thang.month)),
             }
         return ra
 

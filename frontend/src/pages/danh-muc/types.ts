@@ -258,6 +258,9 @@ export interface CatalogConfig {
    *  còn tồn / phiếu chờ ghi sổ / đề nghị dở rồi bắt gõ mã mới cho xóa. Dialog tự gọi API; xong
    *  gọi ctx.onDone (đóng + reload), hủy thì ctx.onClose. */
   renderDeleteDialog?: (row: Row, ctx: { token: string; onClose: () => void; onDone: () => void }) => ReactNode;
+  /** Nút riêng của màn ở đầu trang, đứng trước Xuất Excel — vd Xuất / Nhập MISA của Giấy và Vật tư
+   *  khác. `taiLai` nạp lại bảng sau khi nút đó ghi dữ liệu. */
+  renderNutDau?: (ctx: { taiLai: () => void }) => ReactNode;
 }
 
 /** "Nhóm máy" là CHỮ TỰ DO nên phải đoán bằng tên. Định nghĩa ở đây (không phải trong

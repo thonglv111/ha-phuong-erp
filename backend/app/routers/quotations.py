@@ -28,9 +28,13 @@ from ..cong_dong_thoi import chay_ngoai_cong
 from ..doi_tuong_nhan import nap_quyen_nhan
 from ..db import SessionLocal, get_db
 from ..deps import (
+    O_QUYEN_DUOC_GAC,
+    CurrentUser,
     get_authorization_service,
     get_quotation_service,
+    require_any_permission,
     require_permission,
+    require_quyen_bao_gia,
 )
 from ..doi_tuong_nhan import MAN_BAN_HANG
 from ..realtime import hub
@@ -87,6 +91,14 @@ from ..schemas.customer import SaleOption
 from ..schemas.loc_danh_sach import LuaChonLoc
 from ..repositories.quotation_repo import LocBaoGia
 from ..services.nguoi_phu_trach_service import lua_chon_nguoi
+from ..services.quyen_loai_chung_tu import (
+    BAO_GIA_SAN_XUAT,
+    BAO_GIA_THUONG_MAI,
+    module_cua_bao_gia,
+    module_cua_bao_gia_id,
+    module_cua_loai_bao_gia,
+    tach_loai,
+)
 from ..services.rbac_service import AuthorizationService
 from ..storage import get_storage, key_from_url, make_key, url_from_key
 from ..tai_len import doc_gioi_han
@@ -101,8 +113,56 @@ Authz = Annotated[AuthorizationService, Depends(get_authorization_service)]
 # Nhãn trạng thái nằm ở service (nhật ký cũng cần — #70); router dùng lại.
 
 
-def _scope_for(authz: AuthorizationService, user: User) -> str:
-    return authz.scope_for(user, MODULE) or "own"
+def _scope_for(authz: AuthorizationService, user: User, module: str = MODULE) -> str:
+    return authz.scope_for(user, module) or "own"
+
+
+# --- Báo giá thương mại tách quyền khỏi báo giá in ấn (docs/design-ha-phuong-30-11-2026.md phần 3–4,
+# chỉ In Hà Phương). Bản cài không tách thì mọi thứ dưới đây trả về đúng ô `bao_gia` như cũ.
+
+def _mod_bg(svc: QuotationService, quotation_id: int) -> str:
+    return module_cua_bao_gia_id(svc.quotations.db, quotation_id)
+
+
+def _scope_bg(authz: AuthorizationService, user: User, svc: QuotationService, quotation_id: int) -> str:
+    """Phạm vi theo ô quyền của LOẠI báo giá này (`require_quyen_bao_gia`)."""
+    return _scope_for(authz, user, _mod_bg(svc, quotation_id))
+
+
+def _loai(loai: str = Query(default="in_an", pattern="^(in_an|thuong_mai)$")) -> str | None:
+    """Loại báo giá của màn đang xem. Bản cài không tách ⇒ None = mọi báo giá, như cũ."""
+    return loai if tach_loai() else None
+
+
+LoaiBG = Annotated[str | None, Depends(_loai)]
+
+
+def _cong_loai(action: str):
+    """Cổng các route cấp danh sách: hỏi ô quyền của loại báo giá đang xem, rồi khoá repo vào loại đó
+    để danh sách, thanh tab, số đếm và hộp lọc chỉ thấy báo giá loại đó."""
+    O_QUYEN_DUOC_GAC.update({(BAO_GIA_SAN_XUAT, action), (BAO_GIA_THUONG_MAI, action)})
+
+    def dependency(user: CurrentUser, authz: Authz, svc: Service, loai: LoaiBG) -> User:
+        if not authz.can(user, module_cua_loai_bao_gia(loai), action):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                                detail="Bạn không có quyền thực hiện thao tác này")
+        svc.quotations.chi_loai = loai
+        return user
+
+    return dependency
+
+
+def _xem_von(authz: AuthorizationService, user: User, q) -> bool:
+    """Giá vốn và lãi của báo giá THƯƠNG MẠI chỉ người có ô Xem giá vốn của Báo giá thương mại mới
+    nhận (giá nhập bình quân là tiền mua hàng). Báo giá in ấn giữ như cũ: Sale tự gõ markup nên thấy vốn."""
+    return getattr(q, "loai", None) != "thuong_mai" or authz.can(user, BAO_GIA_THUONG_MAI, "view_cost")
+
+
+def _ra(svc: QuotationService, q: Quote, scope: str, authz: AuthorizationService,
+        user: User) -> QuotationDetailOut:
+    return _detail(svc, q, scope,
+                   can_approve_exception=authz.can(user, module_cua_bao_gia(q), "approve_exception"),
+                   xem_von=_xem_von(authz, user, q))
 
 
 # "Tạo phiên bản mới" (requote) CHỈ khi báo giá BỊ TỪ CHỐI (khách từ chối HOẶC GĐ/TP từ chối đặc
@@ -124,6 +184,7 @@ def _row(
     user_names: dict[int, str] | None = None,
     duyet: dict | None = None,
     don_hang: tuple[int, str, str] | None = None,
+    xem_von: bool = True,
 ) -> QuotationRow:
     active_version = None
     for v in q.versions:
@@ -165,7 +226,7 @@ def _row(
         valid_until=q.valid_until,
         version_count=len(q.versions),
         sent_at=active_version.sent_at if active_version else None,
-        margin_percent=markup_binh_quan(items, q.status),
+        margin_percent=markup_binh_quan(items, q.status) if xem_von else None,
         product_summary=product_summary,
         updated_at=q.updated_at,
         salesperson_name=(user_names or {}).get(q.salesperson_id),
@@ -178,12 +239,14 @@ def _row(
         don_hang_id=don_hang[0] if don_hang else None,
         don_hang_ma=don_hang[1] if don_hang else None,
         don_hang_trang_thai=don_hang[2] if don_hang else None,
+        loai=q.loai or "in_an",
     )
 
 
 def _detail(
     svc: QuotationService, q: Quote, scope: str, *,
     can_approve_exception: bool = False,
+    xem_von: bool = True,
 ) -> QuotationDetailOut:
     ref = svc.customer_display(q)
     customer = (
@@ -233,8 +296,8 @@ def _detail(
                     unit=item.unit,
                     dvt_nhom=item.dvt_nhom,   # ĐVT cụm khi in gộp — thiếu là bản in mất "cuốn"
 
-                    total_cost_snapshot=float(item.total_cost_snapshot),
-                    margin_percent=float(item.margin_percent),
+                    total_cost_snapshot=float(item.total_cost_snapshot) if xem_von else None,
+                    margin_percent=float(item.margin_percent) if xem_von else None,
                     selling_price=float(item.selling_price),
                     gia_go_tay=bool(item.gia_go_tay),
                     unit_price=float(item.unit_price),
@@ -247,6 +310,7 @@ def _detail(
                     final_amount=float(item.final_amount),
                     note=item.note,
                     accepted=bool(item.accepted),
+                    hang_thuong_mai_id=item.hang_thuong_mai_id,
                 )
             )
 
@@ -258,7 +322,8 @@ def _detail(
                 version=v.version_number,
                 status=v.status,
                 total=round(v.final_amount),   # làm tròn như thẻ giá bán — int() cắt cụt lệch 1 đ
-                total_cost=round(v.total_cost_snapshot) if v.total_cost_snapshot is not None else None,
+                total_cost=(round(v.total_cost_snapshot)
+                            if v.total_cost_snapshot is not None and xem_von else None),
                 subtotal=round(v.subtotal_amount) if v.subtotal_amount is not None else None,
                 discount=round(v.discount_amount) if v.discount_amount is not None else None,
                 ke_gia=round(v.ke_gia_amount or 0),
@@ -290,6 +355,7 @@ def _detail(
         customer=customer,
         phieu_tinh_gia_id=q.phieu_tinh_gia_id,
         phieu_tinh_gia_ma=svc.phieu_tinh_gia_ref(q)["ma"],
+        loai=q.loai or "in_an",
         phieu_doi=svc.phieu_doi_theo(q, active_version),
         valid_until=q.valid_until,
         status=q.status,
@@ -300,9 +366,10 @@ def _detail(
         contact_phone_snapshot=_contact["phone"],
         contact_title_snapshot=_contact["title"],
         contact_email_snapshot=_contact["email"],
+        contact_id=q.contact_id,
         customer_note=q.customer_note,
         internal_note=q.internal_note,
-        total_cost=total_cost,
+        total_cost=total_cost if xem_von else None,
         subtotal_amount=subtotal_amount,
         discount_amount=discount_amount,
         ke_gia_amount=float(active_version.ke_gia_amount or 0) if active_version else 0.0,
@@ -329,7 +396,8 @@ def _gate_fields(svc: QuotationService, q: Quote, can_see_numbers: bool = True) 
 
 @router.get("/enums", response_model=QuotationEnumsOut)
 def quotation_enums(
-    _: Annotated[User, Depends(require_permission(MODULE, "read"))],
+    _: Annotated[User, Depends(require_any_permission((BAO_GIA_SAN_XUAT, "read"),
+                                                       (BAO_GIA_THUONG_MAI, "read")))],
 ) -> QuotationEnumsOut:
     return QuotationEnumsOut(
         statuses=[
@@ -367,7 +435,8 @@ LocBG = Annotated[LocBaoGia, Depends(_loc_bao_gia)]
 def list_quotations(
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+    loai: LoaiBG,
+    user: Annotated[User, Depends(_cong_loai("read"))],
     loc: LocBG,
     q: str | None = Query(default=None),
     status_filter: str | None = Query(default=None, alias="status"),
@@ -376,7 +445,7 @@ def list_quotations(
     size: int = Query(default=20, ge=1, le=200),
     nguoi: int | None = Query(default=None),
 ) -> QuotationListOut:
-    scope = _scope_for(authz, user)
+    scope = _scope_for(authz, user, module_cua_loai_bao_gia(loai))
     rows, total, names, tong_gia_ban = svc.list_quotations(
         scope=scope, actor=user, q=q, status=status_filter, sort=sort, page=page, size=size,
         nguoi=nguoi, loc=loc,
@@ -389,7 +458,8 @@ def list_quotations(
     don_hang = svc.don_hang_cua(rows)
 
     return QuotationListOut(
-        items=[_row(r, names.get(r.id), user_names, duyet.get(r.id), don_hang.get(r.id)) for r in rows],
+        items=[_row(r, names.get(r.id), user_names, duyet.get(r.id), don_hang.get(r.id),
+                    xem_von=_xem_von(authz, user, r)) for r in rows],
         total=total,
         tong_gia_ban=tong_gia_ban,
         page=page,
@@ -401,25 +471,27 @@ def list_quotations(
 def quotation_stats(
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+    loai: LoaiBG,
+    user: Annotated[User, Depends(_cong_loai("read"))],
     loc: LocBG,
     q: str | None = Query(default=None),
     nguoi: int | None = Query(default=None),
 ) -> QuotationStatsOut:
     """Số đếm cho thanh tab list Báo giá — cùng phạm vi, ô tìm, dải kỳ và bộ lọc với bảng."""
-    return QuotationStatsOut(**svc.stats(scope=_scope_for(authz, user), actor=user, nguoi=nguoi, q=q, loc=loc))
+    return QuotationStatsOut(**svc.stats(scope=_scope_for(authz, user, module_cua_loai_bao_gia(loai)), actor=user, nguoi=nguoi, q=q, loc=loc))
 
 
 @router.get("/khach-loc", response_model=list[LuaChonLoc])
 def list_khach_loc(
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+    loai: LoaiBG,
+    user: Annotated[User, Depends(_cong_loai("read"))],
 ) -> list[LuaChonLoc]:
     """Ô "Khách hàng" của bảng lọc: khách đang có báo giá trong tầm nhìn, kèm số báo giá."""
     return [
         LuaChonLoc(id=i, ten=t, so=n)
-        for i, t, n in svc.dem_theo_khach(scope=_scope_for(authz, user), actor=user)
+        for i, t, n in svc.dem_theo_khach(scope=_scope_for(authz, user, module_cua_loai_bao_gia(loai)), actor=user)
     ]
 
 
@@ -427,12 +499,13 @@ def list_khach_loc(
 def list_nguoi_duyet(
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+    loai: LoaiBG,
+    user: Annotated[User, Depends(_cong_loai("read"))],
 ) -> list[LuaChonLoc]:
     """Ô "Người duyệt" của bảng lọc: ai đã ra quyết định duyệt gần nhất trên báo giá trong tầm nhìn."""
     return [
         LuaChonLoc(id=i, ten=t, so=n)
-        for i, t, n in svc.dem_theo_nguoi_duyet(scope=_scope_for(authz, user), actor=user)
+        for i, t, n in svc.dem_theo_nguoi_duyet(scope=_scope_for(authz, user, module_cua_loai_bao_gia(loai)), actor=user)
     ]
 
 
@@ -440,11 +513,12 @@ def list_nguoi_duyet(
 def list_nguoi_phu_trach(
     svc: Service,
     authz: Authz,
+    loai: LoaiBG,
     db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+    user: Annotated[User, Depends(_cong_loai("read"))],
 ) -> list[SaleOption]:
     """Hộp lọc NV phụ trách: người đang giữ báo giá TRONG tầm nhìn (phạm vi + nhóm dùng chung)."""
-    return lua_chon_nguoi(db, svc.dem_theo_nguoi(scope=_scope_for(authz, user), actor=user), user)
+    return lua_chon_nguoi(db, svc.dem_theo_nguoi(scope=_scope_for(authz, user, module_cua_loai_bao_gia(loai)), actor=user), user)
 
 
 @router.get("/pending-approval-count")
@@ -621,7 +695,7 @@ def create_quotation(
     except QuotationConflict as e:
         # BG-1: PTG đã có báo giá đang hiệu lực (1 PTG → 1 BG).
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from None
-    return _detail(svc, q, scope, can_approve_exception=authz.can(user, MODULE, "approve_exception"))
+    return _ra(svc, q, scope, authz, user)
 
 
 @router.get("/by-phieu/{phieu_tinh_gia_id}")
@@ -669,16 +743,16 @@ def get_quotation(
     quotation_id: int,
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+    user: Annotated[User, Depends(require_quyen_bao_gia("read"))],
 ) -> QuotationDetailOut:
-    scope = _scope_for(authz, user)
+    scope = _scope_bg(authz, user, svc, quotation_id)
     try:
         q = svc.get_quotation(quotation_id=quotation_id, scope=scope, actor=user)
     except QuotationNotFound:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy báo giá.") from None
     except QuotationForbidden:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy báo giá.") from None
-    return _detail(svc, q, scope, can_approve_exception=authz.can(user, MODULE, "approve_exception"))
+    return _ra(svc, q, scope, authz, user)
 
 
 @router.put("/{quotation_id}", response_model=QuotationDetailOut)
@@ -687,9 +761,9 @@ def update_quotation(
     payload: QuotationUpdate,
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "update"))],
+    user: Annotated[User, Depends(require_quyen_bao_gia("update"))],
 ) -> QuotationDetailOut:
-    scope = _scope_for(authz, user)
+    scope = _scope_bg(authz, user, svc, quotation_id)
     try:
         items_payload_list = None
         if payload.items is not None:
@@ -717,7 +791,7 @@ def update_quotation(
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from None
     except QuotationValidationError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from None
-    return _detail(svc, q, scope, can_approve_exception=authz.can(user, MODULE, "approve_exception"))
+    return _ra(svc, q, scope, authz, user)
 
 
 # --- lifecycle transitions ----------------------------------------------------
@@ -729,13 +803,13 @@ def transition_quotation(
     svc: Service,
     authz: Authz,
     db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+    user: Annotated[User, Depends(require_quyen_bao_gia("read"))],
 ) -> QuotationDetailOut:
-    scope = _scope_for(authz, user)
+    scope = _scope_bg(authz, user, svc, quotation_id)
     # Vòng đời báo giá (gửi khách · ghi nhận Khách đồng ý/từ chối · hủy · hết hạn) là thao tác THƯỜNG:
     # ai SỬA được báo giá thì làm được — KHÔNG tách quyền chi tiết vụn (chủ đầu tư chốt P8). Riêng báo giá
     # ĐẶC THÙ vẫn bị chặn: phải TRÌNH DUYỆT (service) + chỉ approve_exception mới duyệt (record_approval).
-    if not authz.can(user, MODULE, "update"):
+    if not authz.can(user, _mod_bg(svc, quotation_id), "update"):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Bạn không có quyền thao tác báo giá.")
     try:
         q = svc.transition(
@@ -764,7 +838,7 @@ def transition_quotation(
         bao(db, kenh="bao_gia", loai="bao_gia_cho_duyet", actor_id=user.id,
             quyen="approve_exception", phong_id=sale.department_id if sale else None,
             ma=q.quote_number)
-    return _detail(svc, q, scope, can_approve_exception=authz.can(user, MODULE, "approve_exception"))
+    return _ra(svc, q, scope, authz, user)
 
 
 # --- BG-2: GĐ duyệt "báo giá đặc thù" → mở khóa "gửi khách" --------------------
@@ -776,11 +850,11 @@ def record_quote_approval(
     svc: Service,
     authz: Authz,
     db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(require_permission(MODULE, "approve_exception"))],
+    user: Annotated[User, Depends(require_quyen_bao_gia("approve_exception"))],
 ) -> QuotationDetailOut:
     """GĐ DUYỆT / TỪ CHỐI báo giá đặc thù (perm `approve_exception` — CHỈ Giám đốc). Duyệt 'bao phủ' →
     cho 'gửi khách'. Trả về báo giá kèm khối gate cập nhật (người duyệt có quyền → thấy số biên)."""
-    scope = _scope_for(authz, user)
+    scope = _scope_bg(authz, user, svc, quotation_id)
     try:
         svc.record_approval(
             quotation_id=quotation_id, decision=payload.decision, note=payload.note,
@@ -801,7 +875,7 @@ def record_quote_approval(
         bao(db, kenh="bao_gia", loai="bao_gia_quyet_dinh", actor_id=user.id,
             nguoi_nhan=q.salesperson_id, ma=q.quote_number)
     hub.gui({"type": "quote_pending_changed", "code": q.quote_number}, quyen=MAN_BAN_HANG)
-    return _detail(svc, q, scope, can_approve_exception=authz.can(user, MODULE, "approve_exception"))
+    return _ra(svc, q, scope, authz, user)
 
 
 @router.get("/{quotation_id}/approvals", response_model=QuoteApprovalListOut)
@@ -809,10 +883,10 @@ def list_quote_approvals(
     quotation_id: int,
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "approve_exception"))],
+    user: Annotated[User, Depends(require_quyen_bao_gia("approve_exception"))],
 ) -> QuoteApprovalListOut:
     """Lịch sử duyệt/từ chối báo giá đặc thù — chứa số biên/giá vốn nên CHỈ người có quyền duyệt (GĐ)."""
-    scope = _scope_for(authz, user)
+    scope = _scope_bg(authz, user, svc, quotation_id)
     try:
         items = svc.list_approvals(quotation_id=quotation_id, scope=scope, actor=user)
     except (QuotationNotFound, QuotationForbidden):
@@ -827,9 +901,9 @@ def requote_quotation(
     svc: Service,
     authz: Authz,
     # Tạo bản mới = thao tác thường: ai SỬA được báo giá thì làm được (gộp vào `update`, P8).
-    user: Annotated[User, Depends(require_permission(MODULE, "update"))],
+    user: Annotated[User, Depends(require_quyen_bao_gia("update"))],
 ) -> QuotationDetailOut:
-    scope = _scope_for(authz, user)
+    scope = _scope_bg(authz, user, svc, quotation_id)
     try:
         new_v = svc.requote(
             quotation_id=quotation_id, scope=scope, actor=user,
@@ -841,7 +915,7 @@ def requote_quotation(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from None
     except QuotationConflict as e:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from None
-    return _detail(svc, new_v, scope, can_approve_exception=authz.can(user, MODULE, "approve_exception"))
+    return _ra(svc, new_v, scope, authz, user)
 
 
 @router.get("/{quotation_id}/activity", response_model=QuoteActivityOut)
@@ -849,10 +923,10 @@ def quotation_activity(
     quotation_id: int,
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+    user: Annotated[User, Depends(require_quyen_bao_gia("read"))],
 ) -> QuoteActivityOut:
     """Feed Hoạt động — nhật ký tương tác THẬT (ai làm gì) của báo giá này."""
-    scope = _scope_for(authz, user)
+    scope = _scope_bg(authz, user, svc, quotation_id)
     try:
         rows = svc.activity(quotation_id=quotation_id, scope=scope, actor=user)
     except (QuotationNotFound, QuotationForbidden):
@@ -870,9 +944,9 @@ def quotation_pdf(
     # PDF đi theo ô THAO TÁC của Báo giá (05/10/2026, chủ chốt: "là quyền thao tác trong báo giá").
     # Trước đó gác `export` — mà ma trận không có ô `can_export` cho Báo giá ⇒ ngoài admin không ai
     # tải được PDF dù đã bật đủ Xem + Thao tác.
-    user: Annotated[User, Depends(require_permission(MODULE, "update"))],
+    user: Annotated[User, Depends(require_quyen_bao_gia("update"))],
 ) -> Response:
-    scope = _scope_for(authz, user)
+    scope = _scope_bg(authz, user, svc, quotation_id)
     try:
         q = svc.get_quotation(quotation_id=quotation_id, scope=scope, actor=user)
     except (QuotationNotFound, QuotationForbidden):
@@ -1027,11 +1101,11 @@ def list_quote_attachments(
     quotation_id: int,
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+    user: Annotated[User, Depends(require_quyen_bao_gia("read"))],
 ) -> QuoteAttachmentsOut:
     try:
         items = svc.list_attachments(
-            quotation_id=quotation_id, scope=_scope_for(authz, user), actor=user
+            quotation_id=quotation_id, scope=_scope_bg(authz, user, svc, quotation_id), actor=user
         )
     except (QuotationNotFound, QuotationForbidden):
         raise _quote_404() from None
@@ -1043,10 +1117,10 @@ def upload_quote_attachment(
     quotation_id: int,
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "update"))],
+    user: Annotated[User, Depends(require_quyen_bao_gia("update"))],
     file: UploadFile = File(...),
 ) -> QuoteAttachmentOut:
-    scope = _scope_for(authz, user)
+    scope = _scope_bg(authz, user, svc, quotation_id)
     # Kiểm quyền truy cập + trạng thái TRƯỚC khi ghi file (né ghi rác cho phiếu ngoài phạm vi / đã hủy).
     try:
         quote = svc.get_quotation(quotation_id=quotation_id, scope=scope, actor=user)
@@ -1081,12 +1155,12 @@ def delete_quote_attachment(
     attachment_id: int,
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "update"))],
+    user: Annotated[User, Depends(require_quyen_bao_gia("update"))],
 ):
     try:
         file_url = svc.delete_attachment(
             quotation_id=quotation_id, attachment_id=attachment_id,
-            scope=_scope_for(authz, user), actor=user,
+            scope=_scope_bg(authz, user, svc, quotation_id), actor=user,
         )
     except (QuotationNotFound, QuotationForbidden):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy tài liệu.") from None
@@ -1113,10 +1187,10 @@ def set_quote_item_image(
     item_id: int,
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "update"))],
+    user: Annotated[User, Depends(require_quyen_bao_gia("update"))],
     file: UploadFile = File(...),
 ) -> QuoteItemImageOut:
-    scope = _scope_for(authz, user)
+    scope = _scope_bg(authz, user, svc, quotation_id)
     # Kiểm quyền + trạng thái TRƯỚC khi ghi file (né file rác cho phiếu ngoài phạm vi / đã hủy).
     try:
         quote = svc.get_quotation(quotation_id=quotation_id, scope=scope, actor=user)
@@ -1158,12 +1232,12 @@ def clear_quote_item_image(
     item_id: int,
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "update"))],
+    user: Annotated[User, Depends(require_quyen_bao_gia("update"))],
 ):
     try:
         don_dep = svc.clear_item_image(
             quotation_id=quotation_id, item_id=item_id,
-            scope=_scope_for(authz, user), actor=user,
+            scope=_scope_bg(authz, user, svc, quotation_id), actor=user,
         )
     except (QuotationNotFound, QuotationForbidden):
         raise _quote_404() from None

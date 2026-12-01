@@ -813,6 +813,35 @@ class AccountingRepository:
         ).scalars()
         return {row.id: row for row in rows}
 
+    def lien_he_theo_ids(self, ids: set[int]) -> dict[int, CustomerContact]:
+        """`{id: người liên hệ}` — tên, mã, số điện thoại cho dòng con công nợ theo người."""
+        if not ids:
+            return {}
+        return {c.id: c for c in self.db.execute(
+            select(CustomerContact).where(CustomerContact.id.in_(ids))).scalars()}
+
+    def lien_he_cua_don(self, order_ids: set[int]) -> dict[int, int | None]:
+        """`{order_id: contact_id}` — người liên hệ của đơn (sao kê theo người)."""
+        ids = {i for i in order_ids if i is not None}
+        if not ids:
+            return {}
+        return dict(self.db.execute(select(Order.id, Order.contact_id).where(Order.id.in_(ids))).all())
+
+    def lien_he_ten_ma_theo_khach(self) -> list[tuple[int, str, str | None]]:
+        """`(customer_id, tên, mã)` của mọi người liên hệ — ô Lọc "Người liên hệ" khi xem kỳ đã qua."""
+        return [tuple(r) for r in self.db.execute(
+            select(CustomerContact.customer_id, CustomerContact.name, CustomerContact.code)).all()]
+
+    def danh_ba_lien_he(self) -> list[tuple[str | None, str, str]]:
+        """`(mã, tên, tên khách)` của mọi người liên hệ còn dùng — giá trị ô Lọc "Người liên hệ" của
+        bảng Công nợ phải thu. Xếp theo tên khách rồi mã."""
+        return [tuple(r) for r in self.db.execute(
+            select(CustomerContact.code, CustomerContact.name, Customer.name)
+            .join(Customer, Customer.id == CustomerContact.customer_id)
+            .where(CustomerContact.active.is_(True))
+            .order_by(Customer.name, CustomerContact.code, CustomerContact.id)
+        ).all()]
+
     def lien_he_chinh_theo_khach(self, customer_ids: set[int]) -> dict[int, tuple[str, str | None]]:
         """`{customer_id: (tên, số điện thoại)}` của LIÊN HỆ CHÍNH (`is_primary`) — cột Liên hệ của
         bảng Công nợ phải thu. Khách chưa đánh dấu ai là chính thì KHÔNG có khoá: người gọi lùi về
@@ -1281,7 +1310,7 @@ class AccountingRepository:
         si, dh = SalesInvoice.__table__, Order.__table__
         # Cột của BẢNG (không qua thuộc tính ORM) — kết quả đi đường Core, bớt tầng dựng dòng ORM.
         stmt = (
-            select(*[si.c[c] for c in _COT_HOA_DON_NHE], dh.c.order_no)
+            select(*[si.c[c] for c in _COT_HOA_DON_NHE], dh.c.order_no, dh.c.contact_id)
             .select_from(si)
             .join(dh, dh.c.id == si.c.order_id)
             .where(si.c.status == SALES_INVOICE_ISSUED, *dieu_kien)
@@ -1290,7 +1319,7 @@ class AccountingRepository:
         ra = []
         for r in self.db.execute(stmt).all():
             hd = SimpleNamespace(**dict(zip(_COT_HOA_DON_NHE, r)))
-            hd.order = SimpleNamespace(id=hd.order_id, order_no=r[-1])
+            hd.order = SimpleNamespace(id=hd.order_id, order_no=r[-2], contact_id=r[-1])
             ra.append(hd)
         return ra
 

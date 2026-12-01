@@ -79,11 +79,17 @@ export type PhanHe = "luong" | "khoan" | "hoa_hong" | "giao_hang" | "tai_san" | 
   | "thuong_mai" | "giao_hang_hp" | "duyet_don_mua" | "thue_gia_cong"
   // Chỉ In Hà Phương (18/11/2026), bật bằng PHAN_HE_BAT: sắp xếp theo giấy ở Kế hoạch tổ, chuyển kho thành phẩm,
   // ghi sản lượng từng người.
-  | "sap_xep_giay" | "chuyen_kho_tp" | "san_luong_tung_nguoi";
+  | "sap_xep_giay" | "chuyen_kho_tp" | "san_luong_tung_nguoi"
+  // Chỉ In Hà Phương (30/11/2026): chép hàng của khách khác, người liên hệ trên chứng từ và lọc theo họ,
+  // điều chuyển kho hai bước.
+  | "chep_hang_khach_khac" | "loc_theo_lien_he" | "dieu_chuyen_hai_buoc";
 // Khi chưa có danh sách từ máy chủ (test dựng màn không bọc quyền), mấy phân hệ CHỈ In Hà Phương
 // mới thêm 18/11/2026 coi như tắt — đúng mặc định máy chủ (`phan_he.CHI_BAT_KHI_KHAI`), để màn Sao
 // Việt Nhật không tự đổi dáng. Thực tế danh sách luôn tới từ máy chủ nên dòng này không đổi gì.
-export const PHAN_HE_TAT_MAC_DINH: ReadonlySet<PhanHe> = new Set<PhanHe>(["sap_xep_giay", "chuyen_kho_tp", "san_luong_tung_nguoi"]);
+export const PHAN_HE_TAT_MAC_DINH: ReadonlySet<PhanHe> = new Set<PhanHe>([
+  "sap_xep_giay", "chuyen_kho_tp", "san_luong_tung_nguoi", "chep_hang_khach_khac", "loc_theo_lien_he",
+  "dieu_chuyen_hai_buoc",
+]);
 
 const PermissionsContext = createContext<PermissionsCtx>({
   can: () => false,

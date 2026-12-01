@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { api, type SanPhamTaiBanGoiY as GoiY } from "../api/client";
+import { useTat } from "../auth/permissions";
 import { boDau } from "../utils/timGanDung";
 
 export function SanPhamTaiBanGoiY({
@@ -26,12 +27,17 @@ export function SanPhamTaiBanGoiY({
   customerId: number | null;
   value: string;
   onChange: (ten: string) => void;
-  /** Chọn một hàng cũ của khách ⇒ tái bản mã đó. */
-  onChon: (id: number) => void;
+  /** Chọn một hàng cũ của khách ⇒ tái bản mã đó. `khachKhac` = hàng của KHÁCH KHÁC (In Hà Phương,
+   *  cờ `chep_hang_khach_khac`) ⇒ chỉ chép cấu hình, không gắn mã. */
+  onChon: (id: number, khachKhac?: boolean) => void;
   placeholder?: string;
   ariaLabel?: string;
 }) {
   const [opts, setOpts] = useState<GoiY[]>([]);
+  // Hàng của khách khác — chỉ khi bật cờ và đã gõ chữ. Danh sách ghép = hàng khách mình rồi tới nhóm này.
+  const tat = useTat();
+  const choKhachKhac = !tat("chep_hang_khach_khac");
+  const [optsKhac, setOptsKhac] = useState<GoiY[]>([]);
   const [open, setOpen] = useState(false);
   // Đang chờ kết quả lượt gõ hiện tại — chưa có kết quả thì KHÔNG được nói "khách chưa đặt hàng nào".
   const [dangTim, setDangTim] = useState(false);
@@ -46,6 +52,14 @@ export function SanPhamTaiBanGoiY({
     let huy = false;
     setDangTim(true);
     const t = setTimeout(() => {
+      const q = value.trim();
+      if (choKhachKhac && q) {
+        api.phieuTinhGia.timSanPhamTaiBan(token, customerId, q, 20, true)
+          .then((items) => { if (!huy) setOptsKhac(items); })
+          .catch(() => {});
+      } else {
+        setOptsKhac([]);
+      }
       api.phieuTinhGia
         .timSanPhamTaiBan(token, customerId, value.trim(), 20)
         .then((items) => {
@@ -63,7 +77,7 @@ export function SanPhamTaiBanGoiY({
       huy = true;
       clearTimeout(t);
     };
-  }, [value, open, token, customerId]);
+  }, [value, open, token, customerId, choKhachKhac]);
 
   function reposition() {
     const el = inputRef.current;
@@ -92,9 +106,11 @@ export function SanPhamTaiBanGoiY({
   }, [open]);
 
   function chon(o: GoiY) {
-    onChon(o.id);
+    onChon(o.id, !!o.cua_khach_khac);
     setOpen(false);
   }
+  // Một danh sách phẳng cho phím mũi tên: hàng khách mình trước, hàng khách khác sau.
+  const tatCa = [...opts, ...optsKhac];
 
   const list = (
     <ul
@@ -111,7 +127,16 @@ export function SanPhamTaiBanGoiY({
             ? "Khách chưa đặt hàng nào tên như vậy, đây là sản phẩm mới."
             : "Khách chưa đặt hàng nào."}
       </li>
-      {opts.map((o, i) => (
+      {opts.map((o, i) => dongGoiY(o, i))}
+      {optsKhac.length > 0 && (
+        <li className="kho-combo__empty" role="presentation">Hàng của khách khác, chọn để chép cấu hình</li>
+      )}
+      {optsKhac.map((o, j) => dongGoiY(o, opts.length + j))}
+    </ul>
+  );
+
+  function dongGoiY(o: GoiY, i: number) {
+    return (
         <li
           key={o.id}
           role="option"
@@ -125,12 +150,13 @@ export function SanPhamTaiBanGoiY({
         >
           <span className="kho-combo__name">{o.ten}</span>
           <span className="kho-combo__code">
-            {o.so_thanh_phan > 0 ? o.ma : `${o.ma} chưa có cấu hình`}
+            {o.cua_khach_khac
+              ? `${o.ma} của ${o.khach_ten ?? "khách khác"}`
+              : o.so_thanh_phan > 0 ? o.ma : `${o.ma} chưa có cấu hình`}
           </span>
         </li>
-      ))}
-    </ul>
-  );
+    );
+  }
 
   return (
     <div className="kho-combo" ref={rootRef}>
@@ -152,16 +178,16 @@ export function SanPhamTaiBanGoiY({
           if (e.key === "ArrowDown") {
             e.preventDefault();
             setOpen(true);
-            setActive((a) => Math.min(a + 1, opts.length - 1));
+            setActive((a) => Math.min(a + 1, tatCa.length - 1));
           } else if (e.key === "ArrowUp") {
             e.preventDefault();
             setActive((a) => Math.max(a - 1, -1));
           } else if (e.key === "Enter") {
             // Chưa chủ động chọn dòng nào (active = -1) thì Enter KHÔNG tự gắn tái bản — gõ tên mới
             // rồi Enter không được biến thành in lại hàng cũ.
-            if (!open || active < 0 || active >= opts.length) return;
+            if (!open || active < 0 || active >= tatCa.length) return;
             e.preventDefault();
-            chon(opts[active]);
+            chon(tatCa[active]);
           } else if (e.key === "Escape" || e.key === "Tab") {
             setOpen(false);
           }

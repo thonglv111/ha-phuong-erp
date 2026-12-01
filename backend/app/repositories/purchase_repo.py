@@ -196,8 +196,9 @@ class SupplierRepository:
         Song sinh của `find_by_tax_code`, dùng cho ràng buộc "mã không trùng" ở tầng service, để
         người dùng nhận về tên NCC đang giữ mã đó thay vì một IntegrityError 500.
         """
-        code = (code or "").strip()
-        if not code:
+        # KHÔNG cắt dấu cách (30/11/2026): mã MISA " CT-247" và "CT-247" là hai NCC khác nhau.
+        code = code or ""
+        if not code.strip():
             return None
         return self.db.execute(
             select(Supplier).where(func.lower(Supplier.code) == code.lower())

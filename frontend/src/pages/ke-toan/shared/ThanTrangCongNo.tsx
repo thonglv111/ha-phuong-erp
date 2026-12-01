@@ -15,7 +15,8 @@
  *  Mỗi mốc trễ là một cột riêng (tiêu đề một hàng như mọi lưới lds). Cột tên đứng yên khi cuộn ngang
  *  (cột cố định của `CuonLuoi`).
  */
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 
 import { ThanhLoc } from "../../thanh-loc/ThanhLoc";
 import { dkTheoTab, type DieuKien } from "../../thanh-loc/thanh-loc";
@@ -102,7 +103,13 @@ export type CauHinhThanCongNo<R> = {
   theThem?: [TheCongNo, string][];
   /** Dấu cạnh tên đối tác (phải thu: cọc đơn huỷ còn giữ). */
   danhDau?: (r: R) => ReactNode;
+  /** Dòng con mở dưới một dòng (In Hà Phương: công nợ theo từng người liên hệ của khách). Dòng con có
+   *  cùng dạng dòng đối tác; các ô thuộc về cả đối tác (hạn mức, cho nợ, phụ trách, hạn) để trống. */
+  dongCon?: (r: R) => R[];
 };
+
+/** Ô của dòng con để trống: số thuộc về cả đối tác, không chia theo người. */
+const O_CHI_DOI_TAC = new Set(["han", "han_muc", "da_dung", "cho_no", "phu_trach", "lien_he"]);
 
 /** Hai bộ cột của lưới; lựa chọn nhớ chung cho hai màn. */
 type BoCot = "tuoi" | "ky";
@@ -240,6 +247,17 @@ export function ThanTrangCongNo<R extends DongCongNo, S extends TomTatTrang<R>>(
     if (ch.id(row) != null) onMo(row, noi);
   };
   const chuHet = ch.chuHet.toLocaleLowerCase("vi");
+  // Dòng đang mở dòng con (khoá theo tên hiện của dòng: id có thể trống ở dòng gom).
+  const [moRong, setMoRong] = useState<Set<string>>(new Set());
+  const khoaDong = (row: R) => String(ch.id(row) ?? ch.ten(row));
+  const lat = (row: R) =>
+    setMoRong((cu) => {
+      const moi = new Set(cu);
+      const k = khoaDong(row);
+      if (moi.has(k)) moi.delete(k);
+      else moi.add(k);
+      return moi;
+    });
   const soKhoanCua = (row: R) => Object.values(row.aging ?? {}).reduce((s, c) => s + c.count, 0);
 
   // ---------- Hai bộ cột ----------
@@ -274,8 +292,12 @@ export function ThanTrangCongNo<R extends DongCongNo, S extends TomTatTrang<R>>(
   const luoi = boCot === "tuoi" ? luoiTuoi : luoiKy;
   const cotHien = luoi.rongHien(luoi.xep(cotDay).filter((c) => !luoi.an.has(c.key)));
 
-  /** Ô của một dòng đối tác theo khoá cột. */
-  const oDong = (c: CotCN, row: R) => {
+  /** Ô của một dòng đối tác theo khoá cột. `laCon` = dòng con (người liên hệ) dưới dòng đối tác. */
+  const oDong = (c: CotCN, row: R, laCon = false) => {
+    if (laCon && O_CHI_DOI_TAC.has(c.key)) return <td key={c.key} />;
+    if (laCon && c.key === "ten") {
+      return <td key={c.key} title={ch.ten(row)}><span className="kt-cn-con">{ch.ten(row)}</span></td>;
+    }
     const ten = ch.ten(row);
     const choNo = ch.choNo(row);
     const ganNhat = ch.ganNhat(row);
@@ -285,8 +307,21 @@ export function ThanTrangCongNo<R extends DongCongNo, S extends TomTatTrang<R>>(
     switch (c.key) {
       case "ten": {
         const dau = ch.danhDau?.(row);
-        return dau ? (
-          <td key={c.key} title={ten}><div className="kt-ten-dau"><span>{ten}</span>{dau}</div></td>
+        const soCon = ch.dongCon?.(row).length ?? 0;
+        const mo = moRong.has(khoaDong(row));
+        const nutLat = soCon > 0 ? (
+          <button type="button" className="kt-cn-lat" aria-expanded={mo}
+            aria-label={mo ? "Thu gọn người liên hệ" : "Xem theo người liên hệ"}
+            onClick={(e) => {
+              e.stopPropagation();
+              lat(row);
+            }}
+            onKeyDown={(e) => e.stopPropagation()}>
+            {mo ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          </button>
+        ) : null;
+        return dau || nutLat ? (
+          <td key={c.key} title={ten}><div className="kt-ten-dau">{nutLat}<span className="kt-ten-dau__khoi"><span className="kt-ten-dau__ten">{ten}</span>{dau}</span></div></td>
         ) : <td key={c.key} title={ten}>{ten}</td>;
       }
       case "khoan":
@@ -438,6 +473,10 @@ export function ThanTrangCongNo<R extends DongCongNo, S extends TomTatTrang<R>>(
         {/* Tải hỏng thì câu lỗi nằm MỘT chỗ — dòng rỗng của lưới bên dưới. */}
         <div className="lds-dau__nut">
           {data ? <span className="lds-mu kt-cn-moc">{`Còn nợ tới ${ngay(moc)}`}</span> : null}
+          {/* Kỳ đã qua: sổ chưa chia dư cuối kỳ theo người liên hệ, máy chủ chỉ thu bảng về khách có người đó. */}
+          {data && loc.lien_he?.trim() && moc < homNay ? (
+            <span className="lds-mu kt-cn-moc">Kỳ đã qua nên số là của cả khách, chưa chia theo người liên hệ</span>
+          ) : null}
         </div>
       </header>
 
@@ -489,9 +528,17 @@ export function ThanTrangCongNo<R extends DongCongNo, S extends TomTatTrang<R>>(
                 </tr>
               ) : (
                 rows.map((row) => (
-                  <tr key={ch.id(row) ?? ch.ten(row)} {...dongProps(row)}>
-                    {cotHien.map((c) => oDong(c, row))}
-                  </tr>
+                  <Fragment key={ch.id(row) ?? ch.ten(row)}>
+                    <tr {...dongProps(row)}>
+                      {cotHien.map((c) => oDong(c, row))}
+                    </tr>
+                    {moRong.has(khoaDong(row)) && (ch.dongCon?.(row) ?? []).map((con, i) => (
+                      <tr key={`con-${i}`} className="lds-dong kt-cn-dong-con" tabIndex={0}
+                        onClick={() => mo(con)} onKeyDown={(e) => diChuyen(e, () => mo(con))}>
+                        {cotHien.map((c) => oDong(c, con, true))}
+                      </tr>
+                    ))}
+                  </Fragment>
                 ))
               )}
               {/* Dòng Cộng: Σ của MỌI dòng khớp bộ lọc (máy chủ cộng `tong_loc`), không chỉ trang đang xem. */}

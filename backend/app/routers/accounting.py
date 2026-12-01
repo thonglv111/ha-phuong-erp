@@ -74,6 +74,7 @@ from ..schemas.accounting import (
     PayablesSummaryOut,
     ReceivablesDetailOut,
     ReceivablesSummaryOut,
+    LienHeLocCongNo,
     SalesInvoiceIn,
     SalesInvoiceListOut,
     SalesInvoiceOut,
@@ -359,6 +360,8 @@ def accounting_receivables(
     # Cùng tên, cùng nghĩa với `/payables`.
     sap_xep: str | None = Query(default=None),
     chieu: str | None = Query(default=None),
+    # In Hà Phương (cờ `loc_theo_lien_he`): gõ tên hoặc mã người liên hệ.
+    lien_he: str | None = Query(default=None, max_length=100),
 ) -> ReceivablesSummaryOut:
     _ky_du_hai_dau(tu_ngay, den_ngay)
     return ReceivablesSummaryOut(
@@ -367,9 +370,19 @@ def accounting_receivables(
             tu_ngay=tu_ngay, den_ngay=den_ngay, no_tu=no_tu, no_den=no_den,
             han_tra=han_tra, han_muc=han_muc, ca_da_tra_het=ca_da_tra_het,
             phu_trach_id=phu_trach_id, nhan=nhan, dem_only=dem_only, chi_tong=chi_tong,
-            sap_xep=sap_xep, chieu=chieu,
+            sap_xep=sap_xep, chieu=chieu, lien_he=lien_he,
         )
     )
+
+
+@router.get("/api/accounting/receivables/lien-he", response_model=list[LienHeLocCongNo])
+def accounting_receivables_lien_he(
+    svc: Annotated[AccountingService, Depends(get_accounting_service)],
+    _: Annotated[User, Depends(require_permission(MODULE_CN_THU, "read"))],
+) -> list[LienHeLocCongNo]:
+    """Danh bạ người liên hệ cho ô Lọc "Người liên hệ" (In Hà Phương, cờ `loc_theo_lien_he`).
+    Đặt TRƯỚC `/receivables/{customer_id}` để chữ "lien-he" không bị đọc thành mã khách."""
+    return [LienHeLocCongNo(**d) for d in svc.danh_ba_lien_he_cong_no()]
 
 
 @router.get("/api/accounting/receivables/{customer_id}", response_model=ReceivablesDetailOut)
@@ -383,12 +396,14 @@ def accounting_receivables_detail(
     # Trang của rổ "đã thu" (nút "Xem thêm"); không truyền `paid_size` = trả trọn như cũ.
     paid_page: int = Query(default=1, ge=1),
     paid_size: int | None = Query(default=None, ge=1, le=200),
+    # In Hà Phương (cờ `loc_theo_lien_he`): id người liên hệ, -1 = các đơn chưa ghi người.
+    lien_he: int | None = Query(default=None, ge=-1),
 ) -> ReceivablesDetailOut:
     _ky_du_hai_dau(tu_ngay, den_ngay)
     return ReceivablesDetailOut(
         **svc.receivables_detail(
             customer_id, all_history=all_history, tu_ngay=tu_ngay, den_ngay=den_ngay,
-            paid_page=paid_page, paid_size=paid_size,
+            paid_page=paid_page, paid_size=paid_size, lien_he=lien_he,
         )
     )
 
@@ -404,10 +419,12 @@ def accounting_receivables_sao_ke(
     _: Annotated[User, Depends(require_permission(MODULE_CN_THU, "read"))],
     tu_ngay: date = Query(...),
     den_ngay: date = Query(...),
+    lien_he: int | None = Query(default=None, ge=-1),
 ) -> SoChiTietCongNoOut:
     _khoang_ngay(tu_ngay, den_ngay)
     return SoChiTietCongNoOut(**bao_cao_cong_no.cat_trang_so_chi_tiet(
-        svc.so_chi_tiet_phai_thu(doi_tuong_id=customer_id, tu_ngay=tu_ngay, den_ngay=den_ngay),
+        svc.so_chi_tiet_phai_thu(doi_tuong_id=customer_id, tu_ngay=tu_ngay, den_ngay=den_ngay,
+                                 lien_he=lien_he),
         page=1, size=None,
     ))
 

@@ -121,6 +121,18 @@ from ..services.customer_service import (
     nguoi_du_tu_cach_nhan_khach,
     ReceivableUnavailable,
 )
+from ..services.quyen_loai_chung_tu import loai_bao_gia_duoc_xem, loai_don_duoc_xem
+
+
+def _lien_he(lien_he: int | None) -> int | None:
+    """Ô lọc "Người liên hệ" chỉ có khi bật `loc_theo_lien_he` (In Hà Phương); tắt thì bỏ qua tham số."""
+    from ..phan_he import LOC_THEO_LIEN_HE, tat
+
+    return None if tat(LOC_THEO_LIEN_HE) else lien_he
+
+
+#: Tham số lọc theo người liên hệ: id người, -1 = "Chưa ghi người liên hệ", vắng = mọi người.
+LienHeQ = Annotated[int | None, Query(description="id người liên hệ, -1 = chưa ghi")]
 from ..services.rbac_service import AuthorizationService
 from ..storage import get_storage, make_key, url_from_key
 from ..tai_len import TRAN_EXCEL, TRAN_TAI_LIEU, doc_gioi_han
@@ -216,7 +228,7 @@ def list_customers(
     05/10/2026 — trùng việc với nút "Lịch hẹn" (`GET /lich-hen`)."""
     scope = _scope_for(authz, user)
     book = svc.list_scoped_all(scope=scope, actor=user)
-    stats = analytics.list_stats(book)
+    stats = analytics.list_stats(book, loai_don=loai_don_duoc_xem(authz, user))
 
     # Text search (name / MST / phone) — mirror the repo's q semantics.
     needle = (q or "").strip().lower()
@@ -283,11 +295,19 @@ def list_customers(
     sale_ids = {c.sale_user_id for c in page_rows if c.sale_user_id is not None}
     names = _sale_names(users, sale_ids)
     tag_map = svc.customers.tags_for([c.id for c in page_rows])
+    lien_he = svc.customers.lien_he_chinh([c.id for c in page_rows])
+    items = [
+        _row(c, names, stats.per_customer.get(c.id), tags=tag_map.get(c.id)) for c in page_rows
+    ]
+    # Cột "Liên hệ chính" và "Điện thoại" đọc bảng người liên hệ như thẻ ở đầu hồ sơ; khách cũ chưa khai
+    # ai thì mới lùi về ô liên hệ nhanh `contact_name` / `phone` (đã nạp sẵn trong `_row`). Người chưa
+    # có số thì vẫn hiện số của khách. Chỉ đổi số hiển thị: form Sửa và hồ sơ khách nạp riêng.
+    for r in items:
+        if r.id in lien_he:
+            r.contact_name, sdt = lien_he[r.id]
+            r.phone = sdt or r.phone
     return CustomerListOut(
-        items=[
-            _row(c, names, stats.per_customer.get(c.id), tags=tag_map.get(c.id))
-            for c in page_rows
-        ],
+        items=items,
         total=total,
         page=page,
         size=size,
@@ -784,9 +804,10 @@ def get_customer(
     names = _sale_names(
         users, {customer.sale_user_id} if customer.sale_user_id else set()
     )
-    stat = analytics.list_stats([customer]).per_customer.get(customer.id)
+    stat = analytics.list_stats([customer], loai_don=loai_don_duoc_xem(authz, user)).per_customer.get(customer.id)
     tag_map = svc.customers.tags_for([customer.id])
-    so_don, so_bao_gia = so_lieu.dem_tab(customer.id)
+    so_don, so_bao_gia = so_lieu.dem_tab(customer.id, loai_don=loai_don_duoc_xem(authz, user),
+                                         loai_bao_gia=loai_bao_gia_duoc_xem(authz, user))
     return CustomerDetailOut(
         customer=_row(customer, names, stat, tags=tag_map.get(customer.id)),
         receivable=_receivable_card(
@@ -813,6 +834,23 @@ def _ky(tu: date | None, den: date | None) -> tuple[date, date]:
     return tu, den
 
 
+@router.get("/{customer_id}/dem-tab")
+def customer_dem_tab(
+    customer_id: int,
+    svc: Service,
+    so_lieu: SoLieu,
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+    lien_he: LienHeQ = None,
+) -> dict[str, int]:
+    """Số đơn / số báo giá trên nhãn hai tab lịch sử, theo người liên hệ đang lọc."""
+    _load_scoped(svc, customer_id, _scope_for(authz, user), user)
+    so_don, so_bao_gia = so_lieu.dem_tab(customer_id, _lien_he(lien_he),
+                                         loai_don=loai_don_duoc_xem(authz, user),
+                                         loai_bao_gia=loai_bao_gia_duoc_xem(authz, user))
+    return {"so_don": so_don, "so_bao_gia": so_bao_gia}
+
+
 @router.get("/{customer_id}/thong-ke", response_model=ThongKeKhachOut)
 def customer_thong_ke(
     customer_id: int,
@@ -823,6 +861,7 @@ def customer_thong_ke(
     tu: date | None = Query(default=None),
     den: date | None = Query(default=None),
     buoc: str = Query(default="thang"),
+    lien_he: LienHeQ = None,
 ) -> ThongKeKhachOut:
     """Tab Tổng quan: số theo KỲ + cùng kỳ năm trước, biểu đồ theo tuần/tháng/quý, sản phẩm,
     nhịp đặt hàng, báo giá đang chờ. Mọi số tính từ đơn/báo giá THẬT."""
@@ -830,7 +869,9 @@ def customer_thong_ke(
     if buoc not in BUOC:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Bước biểu đồ không hợp lệ.")
     tu, den = _ky(tu, den)
-    t = so_lieu.thong_ke(customer_id, tu, den, buoc)
+    t = so_lieu.thong_ke(customer_id, tu, den, buoc, lien_he=_lien_he(lien_he),
+                         loai_don=loai_don_duoc_xem(authz, user),
+                         loai_bao_gia=loai_bao_gia_duoc_xem(authz, user))
     return ThongKeKhachOut.model_validate(t, from_attributes=True)
 
 
@@ -848,12 +889,14 @@ def customer_order_history(
     sap_xep: str = Query(default="-ngay"),
     trang: int = Query(default=1, ge=1),
     co: int = Query(default=50, ge=1, le=200),
+    lien_he: LienHeQ = None,
 ) -> TrangDonOut:
     """Lịch sử mua hàng — lọc kỳ / tìm / nhóm trạng thái / sắp xếp / phân trang ở MÁY CHỦ."""
     _load_scoped(svc, customer_id, _scope_for(authz, user), user)
     tu, den = _ky(tu, den)
     r = so_lieu.lich_su_don(customer_id, tu=tu, den=den, q=q, nhom=nhom, sap_xep=sap_xep,
-                            trang=trang, co=co)
+                            trang=trang, co=co, chi_loai=loai_don_duoc_xem(authz, user),
+                            lien_he=_lien_he(lien_he))
     return TrangDonOut(
         items=[DongDonOut.model_validate(d, from_attributes=True) for d in r.items],
         tong_so=r.tong_so, dem=r.dem, tien_chot=r.tien_chot, tien_huy=r.tien_huy,
@@ -874,11 +917,13 @@ def customer_quote_history(
     nhom: str | None = Query(default=None),
     trang: int = Query(default=1, ge=1),
     co: int = Query(default=50, ge=1, le=200),
+    lien_he: LienHeQ = None,
 ) -> TrangBaoGiaOut:
     """Lịch sử báo giá — lọc kỳ / tìm / nhóm kết quả / phân trang ở MÁY CHỦ, kèm đơn sinh ra."""
     _load_scoped(svc, customer_id, _scope_for(authz, user), user)
     tu, den = _ky(tu, den)
-    r = so_lieu.lich_su_bao_gia(customer_id, tu=tu, den=den, q=q, nhom=nhom, trang=trang, co=co)
+    r = so_lieu.lich_su_bao_gia(customer_id, tu=tu, den=den, q=q, nhom=nhom, trang=trang, co=co,
+                                chi_loai=loai_bao_gia_duoc_xem(authz, user), lien_he=_lien_he(lien_he))
     return TrangBaoGiaOut(
         items=[DongBaoGiaOut.model_validate(d, from_attributes=True) for d in r.items],
         tong_so=r.tong_so, dem=r.dem, trang=trang, co=co,
@@ -1019,6 +1064,7 @@ def customer_order_history_csv(
     den: date | None = Query(default=None),
     q: str | None = Query(default=None, max_length=100),
     nhom: str | None = Query(default=None),
+    lien_he: LienHeQ = None,
 ) -> Response:
     """Xuất Excel (CSV UTF-8 BOM) — ĐÚNG kỳ và bộ lọc đang xem trên tab Lịch sử mua hàng."""
     scope = _scope_for(authz, user)
@@ -1031,7 +1077,8 @@ def customer_order_history_csv(
                 "Thành tiền (VND)"])
     trang = 1
     while True:  # theo trang 200 dòng — không dựng một câu không giới hạn
-        r = so_lieu.lich_su_don(customer_id, tu=tu, den=den, q=q, nhom=nhom, trang=trang, co=200)
+        r = so_lieu.lich_su_don(customer_id, tu=tu, den=den, q=q, nhom=nhom, trang=trang, co=200,
+                                chi_loai=loai_don_duoc_xem(authz, user), lien_he=_lien_he(lien_he))
         for d in r.items:
             w.writerow([
                 d.order_no,
@@ -1146,7 +1193,7 @@ def update_customer_financial(
     names = _sale_names(
         users, {customer.sale_user_id} if customer.sale_user_id else set()
     )
-    stat = analytics.list_stats([customer]).per_customer.get(customer.id)
+    stat = analytics.list_stats([customer], loai_don=loai_don_duoc_xem(authz, user)).per_customer.get(customer.id)
     tag_map = svc.customers.tags_for([customer.id])
     return CustomerDetailOut(
         customer=_row(customer, names, stat, tags=tag_map.get(customer.id)),
@@ -1172,7 +1219,9 @@ def list_contacts(
         )
     except (CustomerNotFound, CustomerForbidden):
         raise _not_found() from None
-    return ContactsOut(items=[ContactOut.model_validate(c) for c in items])
+    co = svc.lien_he_co_chung_tu(items)
+    return ContactsOut(items=[ContactOut.model_validate(c).model_copy(update={"co_chung_tu": c.id in co})
+                              for c in items])
 
 
 @router.post("/{customer_id}/contacts", response_model=ContactOut, status_code=201)
@@ -1211,6 +1260,7 @@ def update_contact(
             scope=_scope_for(authz, user), actor=user,
             name=payload.name, title=payload.title, duty=payload.duty,
             phone=payload.phone, email=payload.email, is_primary=payload.is_primary,
+            active=payload.active,
         )
     except CustomerValidationError as e:
         raise HTTPException(status_code=422, detail=str(e)) from None

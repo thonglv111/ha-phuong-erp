@@ -194,7 +194,8 @@ def test_loc_don_hang_ban_theo_cach_giao_va_nguoi_giao(client, hp):
         db.commit()
 
     def ds(qs):
-        r = client.get(f"/api/orders?{qs}&size=100", headers=h)
+        # Đơn thương mại xem ở màn riêng (`loai=thuong_mai`, đợt 30/11): mặc định danh sách là đơn sản xuất.
+        r = client.get(f"/api/orders?{qs}&loai=thuong_mai&size=100", headers=h)
         assert r.status_code == 200, r.text
         return {x["id"] for x in r.json()["items"]} & {a, b, c}
 
@@ -203,7 +204,7 @@ def test_loc_don_hang_ban_theo_cach_giao_va_nguoi_giao(client, hp):
     assert ds(f"nguoi_giao={uid}") == {a}
     assert ds(f"don_vi_vc={vc}") == {b}
     assert ds(f"cach_giao=noi_bo&nguoi_giao={uid}") == {a}
-    assert client.get("/api/orders?cach_giao=xe_om", headers=h).status_code == 422
+    assert client.get("/api/orders?cach_giao=xe_om&loai=thuong_mai", headers=h).status_code == 422
 
 
 def test_danh_sach_don_vi_van_chuyen_them_bo_ngay_o_hop_xuat(client, hp):

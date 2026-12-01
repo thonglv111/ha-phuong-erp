@@ -403,6 +403,7 @@ class StockVoucherRepository:
             ).all():
                 if r[6]:
                     cat[tuple(r[:6])] = r[6]
+        da_nhan = self._da_nhan_chuyen_kho(rows)
         return [
             {
                 "key": f"{r.xuat_id}-{r.hang_loai}-{r.hang_id}-{r.don_vi_goc}-{r.kho_rong}x{r.kho_dai}-{r.vi_tri or ''}",
@@ -414,9 +415,37 @@ class StockVoucherRepository:
                 "cat_o": cat.get((r.req_id, r.hang_loai, r.hang_id, r.don_vi_goc or "",
                                   int(r.kho_rong or 0), int(r.kho_dai or 0))),
                 "so_luong": float(r.so_luong or 0), "gia_tri": float(r.gia_tri or 0),
+                "da_nhan": da_nhan.get(i),
             }
-            for r in rows
+            for i, r in enumerate(rows)
         ], tong
+
+    def _da_nhan_chuyen_kho(self, rows) -> dict[int, float]:
+        """Số kho nhận ĐÃ NHẬP của từng dòng lịch sử chuyển kho (khoá = số thứ tự dòng trong `rows`). Lần
+        chuyển còn chờ nhận (hai bước, In Hà Phương) thì không có khoá. Kho nhận nhận thiếu thì phần thiếu
+        trừ từ dòng cuối về đầu của cùng mặt hàng, như `nhan_dieu_chuyen` bớt từ dòng lô cuối."""
+        from ..models.stock_voucher import VOUCHER_NHAP, VOUCHER_POSTED
+
+        if not rows:
+            return {}
+        L = StockVoucherLine
+        con: dict[tuple, float] = {}
+        for req_id, hl, hid, goc, kr, kd, sl in self.db.execute(
+            select(StockVoucher.request_id, L.hang_loai, L.hang_id, L.don_vi_goc, L.kho_rong, L.kho_dai,
+                   func.sum(L.so_luong))
+            .join(StockVoucher, StockVoucher.id == L.voucher_id)
+            .where(StockVoucher.request_id.in_(sorted({r.req_id for r in rows})),
+                   StockVoucher.loai == VOUCHER_NHAP, StockVoucher.trang_thai == VOUCHER_POSTED)
+            .group_by(StockVoucher.request_id, L.hang_loai, L.hang_id, L.don_vi_goc, L.kho_rong, L.kho_dai)
+        ).all():
+            con[(req_id, hl, hid, goc or "", int(kr or 0), int(kd or 0))] = float(sl or 0)
+        ra: dict[int, float] = {}
+        for i, r in enumerate(rows):
+            k = (r.req_id, r.hang_loai, r.hang_id, r.don_vi_goc or "", int(r.kho_rong or 0), int(r.kho_dai or 0))
+            if k in con:
+                ra[i] = min(float(r.so_luong or 0), con[k])
+                con[k] -= ra[i]
+        return ra
 
     def dem_xuat_theo_chieu(self, hang: tuple[str, int], kho_id: int, *, goc: str | None = None,
                             kho_rong: int = 0, kho_dai: int = 0) -> dict[bool, int]:

@@ -45,6 +45,7 @@ import {
   todayISO,
 } from "./khoShared";
 import { InboxRequestDrawer, VoucherDrawer } from "./KhoYeuCauPage";
+import { useLamDuocOKho } from "./KhoQuanLyPanel";
 import { khoaTonKho } from "../auth/quyenKho";
 import {
   LOC_PK_TRONG,
@@ -346,7 +347,9 @@ export function KhoTonKhoPage({
   // Mỗi kho một dòng quyền `ton_kho_<id>` (05/10/2026) — Xem = số tồn + lô của KHO NÀY, ô chi tiết
   // "Khai ngưỡng tồn" = ngưỡng của kho này. Kho khác bật/tắt không ảnh hưởng.
   const canViewStock = can(khoaTonKho(khoId), "read");
-  const canCreate = can("kho", "create");
+  // In Hà Phương: kho đã khai người quản lý thì chỉ họ (và quản trị) lập phiếu ở kho này.
+  const lamDuoc = useLamDuocOKho(khoId);
+  const canCreate = can("kho", "create") && lamDuoc;
   // ĐÃ GỘP quyền: ghi sổ + hủy dùng CHUNG quyền lập phiếu (create) — không còn 'post' riêng.
   const canPost = canCreate;
   const canSetThreshold = can(khoaTonKho(khoId), "set_threshold");
@@ -1105,7 +1108,7 @@ export function KhoTonKhoPage({
           onXemDonMua={can("thu_mua", "read") ? (ma) => navigate("mua-hang", { focusRequestCode: ma }) : undefined}
           refreshTick={matTick}
           // Kho ĐÍCH khi điều chuyển = mọi kho khác kho hiện tại.
-          khoDich={khoOptions.filter((w) => w.id !== khoId)}
+          khoDich={lamDuoc ? khoOptions.filter((w) => w.id !== khoId) : []}
           onOpenVoucher={setOpenVoucher}
           // Điều chuyển xong TRỪ TỒN NGUỒN NGAY → nạp lại tồn + phiếu để bảng phản ánh tức thì.
           onDieuChuyenDone={() => {
@@ -1196,7 +1199,7 @@ export function KhoTonKhoPage({
           token={token}
           khoNguonId={khoId}
           khoNguonTen={ten}
-          khoDich={khoOptions.filter((w) => w.id !== khoId)}
+          khoDich={lamDuoc ? khoOptions.filter((w) => w.id !== khoId) : []}
           items={chonDs().map((g) => dcItemTu(g, g.total))}
           onDone={() => {
             setDcBulkOpen(false);

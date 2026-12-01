@@ -22,6 +22,7 @@ export function ImportExcelDialog({
   luat,
   kieu = "mac-dinh",
   moTaMau,
+  nguon = "Excel",
 }: {
   /** Tên thứ đang nhập, số ít viết thường — vd "công đoạn", "giấy", "hồ sơ nhân sự". */
   ten: string;
@@ -40,6 +41,8 @@ export function ImportExcelDialog({
   kieu?: "mac-dinh" | "ba-buoc";
   /** Chỉ dáng "ba-buoc": một câu dưới bước 1 (vd "Mỗi dòng một tài sản đang dùng."). */
   moTaMau?: string;
+  /** File lấy từ đâu, đứng sau chữ "từ" ở tiêu đề — "MISA" cho nút Nhập từ MISA. */
+  nguon?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -104,7 +107,7 @@ export function ImportExcelDialog({
     const coLoi = Boolean(kq && !kq.hop_le && !xong);
     return (
       <DetailModal
-        title={`Nhập ${ten} từ Excel`}
+        title={`Nhập ${ten} từ ${nguon}`}
         onClose={onClose}
         footer={
           xong ? (
@@ -128,8 +131,9 @@ export function ImportExcelDialog({
       >
         {xong ? (
           <div className="banner banner--success" role="status">
-            Đã nhập xong {kq?.tao_moi ?? 0} {ten}
-            {kq && kq.cap_nhat > 0 ? `, cập nhật ${kq.cap_nhat}` : ""}.
+            {kq && kq.tao_moi === 0 && kq.cap_nhat > 0
+              ? `Đã cập nhật ${kq.cap_nhat} ${ten}.`
+              : `Đã nhập xong ${kq?.tao_moi ?? 0} ${ten}${kq && kq.cap_nhat > 0 ? `, cập nhật ${kq.cap_nhat}` : ""}.`}
           </div>
         ) : (
           <ol className="imx__buoc">
@@ -198,7 +202,8 @@ export function ImportExcelDialog({
                 )}
                 {kq && kq.hop_le && (kq.canh_bao?.length ?? 0) > 0 && (
                   <ul className="imx__canh-bao">
-                    {kq.canh_bao!.map((c, i) => <li key={i}>Dòng {c.dong}: {c.noi_dung}</li>)}
+                    {/* `dong` 0 = lời nhắc chung cả file, không thuộc dòng nào. */}
+                    {kq.canh_bao!.map((c, i) => <li key={i}>{c.dong > 0 ? `Dòng ${c.dong}: ` : ""}{c.noi_dung}</li>)}
                   </ul>
                 )}
                 {kq && kq.hop_le && (kq.thay_doi?.length ?? 0) > 0 && (
@@ -260,7 +265,7 @@ export function ImportExcelDialog({
   return (
     <DetailModal
       kicker="Nhập Excel"
-      title={`Nhập ${ten} từ Excel`}
+      title={`Nhập ${ten} từ ${nguon}`}
       onClose={onClose}
       footer={
         xong ? (

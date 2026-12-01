@@ -60,6 +60,9 @@ class PhieuTinhGia(Base):
     contact_phone_snapshot: Mapped[str | None] = mapped_column(String(30), nullable=True)
     contact_title_snapshot: Mapped[str | None] = mapped_column(String(120), nullable=True)
     contact_email_snapshot: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Người nhận trỏ về danh bạ (soft → customer_contacts.id): bản chụp ở trên để in, cột này để lọc
+    # theo người (docs/design-ha-phuong-30-11-2026.md phần 2). Báo giá lập từ phiếu chép theo.
+    contact_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(

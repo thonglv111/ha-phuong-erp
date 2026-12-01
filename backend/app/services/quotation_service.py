@@ -10,6 +10,7 @@ from typing import Any
 
 from ..models.quotation import (
     DEFAULT_TERMS,
+    LOAI_THUONG_MAI,
     Quote,
     QuoteVersion,
     QuoteItem,
@@ -237,16 +238,19 @@ class QuotationService:
         lên đầu; fallback phần tử đầu nếu chưa đặt cờ. Rỗng nếu không có khách/repo."""
         out = {
             "contact_name": None, "contact_phone": None, "contact_title": None,
-            "contact_email": None, "delivery_address": None,
+            "contact_email": None, "delivery_address": None, "contact_id": None,
         }
         if customer_id is None or self._customers is None:
             return out
-        contacts = list(getattr(self._customers, "list_contacts", lambda _cid: [])(customer_id))
+        # Người đã ngừng dùng không được điền vào chứng từ mới.
+        contacts = [c for c in getattr(self._customers, "list_contacts", lambda _cid: [])(customer_id)
+                    if getattr(c, "active", True) is not False]
         primary = next((c for c in contacts if c.is_primary), contacts[0] if contacts else None)
         if primary is not None:
             out.update(
                 contact_name=primary.name, contact_phone=primary.phone,
                 contact_title=primary.title, contact_email=primary.email,
+                contact_id=primary.id,
             )
         else:
             # Chưa có danh bạ liên hệ riêng → lấy tạm liên hệ ngay trên hồ sơ khách
@@ -287,6 +291,7 @@ class QuotationService:
         quote.contact_phone_snapshot = ptg.contact_phone_snapshot
         quote.contact_title_snapshot = ptg.contact_title_snapshot
         quote.contact_email_snapshot = ptg.contact_email_snapshot
+        quote.contact_id = ptg.contact_id
         quote.internal_note = ptg.ghi_chu
 
     def dong_bo_nhap_theo_phieu(self, ptg, *, actor) -> Quote | None:
@@ -1006,7 +1011,9 @@ class QuotationService:
             self.quotations.db.get(QuoteVersion, quote.current_version_id)
             if quote.current_version_id else None
         )
-        if version is None:
+        # Báo giá thương mại (chỉ In Hà Phương) không có bước duyệt đặc thù: gửi khách thẳng
+        # (docs/design-ha-phuong-30-11-2026.md phần 3).
+        if version is None or getattr(quote, "loai", None) == LOAI_THUONG_MAI:
             return _exc_evaluate_quote(subtotal=0, total_gross=0, cost=None)
         # Giá bán đã GỒM chiết khấu (khoản sẽ hoàn lại khách) ⇒ doanh thu khách trả = subtotal. Soi markup
         # bằng lợi nhuận / (vốn + chiết khấu): đưa `cost` = vốn + chiết khấu vào cổng.
@@ -1273,6 +1280,8 @@ class QuotationService:
         """`ke_thua_gui` = các ô KẾ THỪA từ phiếu (`KE_THUA_TU_PHIEU`) mà client CÓ gửi lên. Gửi
         đúng giá trị đang có thì bỏ qua (client cũ echo cả form); gửi khác ⇒ 422, chỉ đường sửa ở phiếu."""
         quote = self.get_quotation(quotation_id=quotation_id, scope=scope, actor=actor)
+        if quote.loai == LOAI_THUONG_MAI:
+            raise QuotationValidationError("Báo giá thương mại sửa ở màn Báo giá thương mại.")
         if quote.status not in (STATUS_DRAFT,):
             raise QuotationLocked("Chỉ chỉnh sửa được báo giá ở trạng thái nháp.")
 
@@ -1520,6 +1529,8 @@ class QuotationService:
         if not reason:
             raise QuotationValidationError("Phải ghi chú/lý do cho phiên bản mới trước khi tạo.")
         quote = self.get_quotation(quotation_id=quotation_id, scope=scope, actor=actor)
+        if quote.loai == LOAI_THUONG_MAI:
+            raise QuotationConflict("Báo giá thương mại không tạo phiên bản mới — lập báo giá mới.")
 
         # Tạo phiên bản mới CHỈ khi báo giá BỊ TỪ CHỐI (khách từ chối HOẶC GĐ/TP từ chối đặc thù —
         # cả hai đều `rejected`) → sale sửa lại rồi trình duyệt/gửi lại. Trạng thái khác: nháp thì

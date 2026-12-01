@@ -4267,6 +4267,8 @@ export interface LocLichSu {
   sap_xep?: string;
   trang?: number;
   co?: number;
+  /** In Hà Phương (cờ `loc_theo_lien_he`): id người liên hệ, -1 = đơn/báo giá chưa ghi người. */
+  lien_he?: number;
 }
 
 function _qsKy(ky: KyXem, them: Record<string, string | number | undefined> = {}): string {
@@ -4322,6 +4324,12 @@ export interface CustomerCreateOut {
 
 export interface CustomerContact {
   id: number;
+  /** Mã máy cấp `<mã khách>-LHnn`, chỉ đọc (người cũ trước migration 0490 có thể trống). */
+  code?: string | null;
+  /** false = Ngừng dùng: không chọn được khi lập mới, vẫn còn để xem lịch sử. */
+  active?: boolean;
+  /** Đã có phiếu tính giá / báo giá / đơn trỏ tới: nút xoá thành "Ngừng dùng". */
+  co_chung_tu?: boolean;
   name: string;
   title: string | null;
   duty: string | null;
@@ -4337,6 +4345,8 @@ export interface CustomerContactInput {
   phone: string | null;
   email: string | null;
   is_primary: boolean;
+  /** Vắng = giữ nguyên; true = dùng lại người đã ngừng. */
+  active?: boolean;
 }
 
 export interface CustomerAddress {
@@ -4908,6 +4918,7 @@ export interface PhieuTinhGiaOut {
   contact_phone_snapshot: string | null;
   contact_title_snapshot: string | null;
   contact_email_snapshot: string | null;
+  contact_id?: number | null;
   thanh_phans: ThanhPhanOut[];
   created_at: string | null;
   updated_at: string | null;
@@ -5005,6 +5016,9 @@ export interface SanPhamTaiBanGoiY {
   don_vi: string | null;
   so_thanh_phan: number;
   tai_ban_luc: string | null;
+  /** Hàng của KHÁCH KHÁC (In Hà Phương): chọn là chép cấu hình, không gắn mã. */
+  khach_ten?: string | null;
+  cua_khach_khac?: boolean;
 }
 /** Mã tái bản + cấu hình từng thành phần (ruột + bìa…) để nạp vào phiếu. */
 export interface SanPhamTaiBanChiTiet {
@@ -5012,6 +5026,7 @@ export interface SanPhamTaiBanChiTiet {
   ma: string;
   ten: string;
   thanh_phans: ThanhPhanIn[];
+  khach_ten?: string | null;
 }
 /** Nhãn mã tái bản đang gắn trên thẻ phiếu. */
 export interface TaiBanNhan {
@@ -5032,6 +5047,7 @@ export interface PhieuTinhGiaCreate {
   contact_phone_snapshot?: string | null;
   contact_title_snapshot?: string | null;
   contact_email_snapshot?: string | null;
+  contact_id?: number | null;
   thanh_phans?: ThanhPhanIn[];
 }
 /** PUT: REPLACE-ALL con — BE tự tính lại + snapshot. */
@@ -5045,6 +5061,7 @@ export interface PhieuTinhGiaKhachHangPatch {
   contact_phone_snapshot?: string | null;
   contact_title_snapshot?: string | null;
   contact_email_snapshot?: string | null;
+  contact_id?: number | null;
   ghi_chu?: string | null;
 }
 
@@ -5085,6 +5102,7 @@ export interface QuotationRow {
   don_hang_id?: number | null;
   don_hang_ma?: string | null;
   don_hang_trang_thai?: string | null;
+  loai?: LoaiBaoGia;
 }
 
 export interface QuotationListOut {
@@ -5156,6 +5174,8 @@ export interface QuoteItemDetail {
   /** ĐVT của CỤM khi bản in gộp ruột + bìa thành 1 dòng ("cuốn"). null = không gộp / cụm chưa
    *  chọn đơn vị riêng ⇒ dòng gộp lấy ĐVT của dòng đầu cụm như cũ. */
   dvt_nhom: string | null;
+  /** Báo giá thương mại mà người xem thiếu ô Xem giá vốn: máy chủ trả null — chỉ màn Báo giá thương mại
+   *  đọc hai ô này kiểu `number | null`; báo giá in ấn luôn có số. */
   total_cost_snapshot: number;
   margin_percent: number;
   selling_price: number;
@@ -5175,6 +5195,7 @@ export interface QuoteItemDetail {
   note: string | null;
   /** Khách chốt một phần: true = khách ưng (kéo lên đơn), false = không lấy. Chỉ có nghĩa khi báo giá đã accepted. */
   accepted: boolean;
+  hang_thuong_mai_id?: number | null;
 }
 
 /** Kết quả đặt ảnh minh họa: URL vừa gắn + các dòng đã nhận nó (cả cụm cùng tên). */
@@ -5200,6 +5221,7 @@ export interface QuotationDetail {
   customer: CustomerDisplay | null;
   phieu_tinh_gia_id: number | null;
   phieu_tinh_gia_ma: string | null;
+  loai?: LoaiBaoGia;
   /** Phiếu nguồn đã đổi SL / giá vốn / sản phẩm so với phiên bản đang xem. */
   phieu_doi?: boolean;
   valid_until: string | null;
@@ -5214,10 +5236,12 @@ export interface QuotationDetail {
   contact_phone_snapshot: string | null;
   contact_title_snapshot: string | null;
   contact_email_snapshot: string | null;
+  contact_id?: number | null;
   customer_note: string | null;
   internal_note: string | null;
   
   // Financial snapshot totals
+  /** null khi báo giá thương mại và người xem thiếu ô Xem giá vốn (xem `total_cost_snapshot`). */
   total_cost: number;
   subtotal_amount: number;
   discount_amount: number;
@@ -7959,6 +7983,8 @@ export interface SoChiTietCongNo {
   cuoi_co: number;
   /** Tổng số chứng từ trong kỳ — gửi `size` thì `dong` chỉ là một trang (mới nhất lên đầu). */
   so_dong: number;
+  /** Sao kê của riêng một người liên hệ (In Hà Phương). */
+  lien_he_ten?: string | null;
 }
 
 export interface CongNoKyRow {
@@ -8212,6 +8238,49 @@ export interface ReceivableCustomerRow {
    *  phần phải trả lại ngay (đơn huỷ, hoặc đã ghi đủ hoá đơn mà vẫn dư). */
   cho_tra_lai?: number;
   tien_dang_de?: number;
+  /** Dòng con theo người liên hệ (In Hà Phương, chỉ khi xem tới hôm nay). */
+  theo_lien_he?: CongNoLienHe[];
+}
+
+/** Công nợ của MỘT người liên hệ của khách: hoá đơn của các đơn ghi người đó. `contact_id` null = các
+ *  đơn chưa ghi người liên hệ. */
+/** Một lần điều chuyển kho đi đã xuất, kho nhận chưa nhập (In Hà Phương). Không có tiền. */
+export interface HangDangChuyen {
+  yeu_cau_id: number;
+  yeu_cau_ma: string;
+  kho_nguon_id: number;
+  kho_nguon_ten: string | null;
+  kho_den_id: number;
+  kho_den_ten: string | null;
+  phieu_xuat_ma: string | null;
+  ngay_xuat: string | null;
+  nguoi_xuat: string | null;
+  ghi_chu: string | null;
+  co_the_nhan: boolean;
+  co_the_huy: boolean;
+  dong: { request_line_id: number; ten: string; dvt: string | null; so_luong: number }[];
+}
+
+export interface NguoiQuanLyKho {
+  dang_chon: { id: number; name: string }[];
+  ung_vien: { id: number; name: string }[];
+}
+
+export interface CongNoLienHe {
+  contact_id: number | null;
+  code: string | null;
+  ten: string | null;
+  sdt: string | null;
+  active: boolean;
+  invoice_count: number;
+  total_due: number;
+  overdue_amount: number;
+  no_han_amount: number;
+  aging: Record<string, AgingCell>;
+  received_in_period: number;
+  ban_trong_ky: number;
+  thu_gan_nhat_ngay: string | null;
+  thu_gan_nhat_tien: number;
 }
 
 export interface ReceivablesSummary {
@@ -8502,6 +8571,9 @@ export interface ReceivablesDetail {
   as_of: string;
   /** Tiền khách đang để ở từng đơn — đơn còn phải trả lại có nút trả lại gắn đúng đơn. */
   tien_dang_de?: TienDangDe[];
+  /** In Hà Phương: người liên hệ đang lọc (-1 = chưa ghi) và danh sách người có nợ cho ô chọn. */
+  lien_he?: number | null;
+  theo_lien_he?: CongNoLienHe[];
 }
 
 export interface TienDangDe {
@@ -9432,10 +9504,15 @@ export type LocCongNo = {
   chi_tong?: boolean;
   phu_trach_id?: number;
   nhan?: string;
+  /** In Hà Phương (cờ `loc_theo_lien_he`): mã hoặc tên người liên hệ, chỉ màn phải thu. */
+  lien_he?: string;
   /** Sắp xếp ở MÁY CHỦ: cột + chiều. Không gửi = thứ tự mặc định (còn nợ giảm dần). */
   sap_xep?: CotSapXepCongNo;
   chieu?: "asc" | "desc";
 };
+
+/** Một người liên hệ trong ô Lọc "Người liên hệ" của Công nợ phải thu. */
+export type LienHeLocCongNo = { ma: string | null; ten: string; khach: string };
 
 /** Cột sắp xếp được của hai bảng công nợ. */
 export type CotSapXepCongNo = "con_no" | "han" | "gan_nhat";
@@ -9459,6 +9536,7 @@ function locCongNoVaoQuery(p: LocCongNo): string {
   if (p.chi_tong) qs.set("chi_tong", "true");
   if (p.phu_trach_id != null) qs.set("phu_trach_id", String(p.phu_trach_id));
   if (p.nhan?.trim()) qs.set("nhan", p.nhan.trim());
+  if (p.lien_he?.trim()) qs.set("lien_he", p.lien_he.trim());
   if (p.sap_xep) qs.set("sap_xep", p.sap_xep);
   if (p.chieu) qs.set("chieu", p.chieu);
   return qs.toString() ? `?${qs.toString()}` : "";
@@ -9472,8 +9550,10 @@ function chiTietCongNoQuery(
   allHistory: boolean,
   ky?: { tu_ngay: string; den_ngay: string },
   trang?: TrangDaTra,
+  lienHe?: number | null,
 ): string {
   const qs = new URLSearchParams();
+  if (lienHe != null) qs.set("lien_he", String(lienHe));
   if (allHistory) qs.set("all_history", "true");
   if (ky) {
     qs.set("tu_ngay", ky.tu_ngay);
@@ -9664,6 +9744,8 @@ export interface OrderLineOut {
   ke_gia?: number | null;
   cost_snapshot: number | null;
   phieu_thanh_phan_id: number | null;
+  /** Mã thành phẩm của khách (TP-xxxxx) mà dòng sinh ra lúc chốt đơn; chưa chốt thì null. */
+  ma_thanh_pham?: string | null;
   /** Nhãn nhóm gộp KHI IN xác nhận đơn — copy từ dòng báo giá, khớp bản khách đã nhận. */
   nhom: string | null;
   /** Đơn thương mại (chỉ In Hà Phương): mặt hàng thương mại của dòng. */
@@ -9846,6 +9928,9 @@ export interface OrderListOut {
   tong_coc?: number;
 }
 export interface OrderDetail extends OrderRow {
+  /** Người liên hệ của khách cho đơn (chép từ báo giá; đơn thương mại chọn tay). */
+  contact_id?: number | null;
+  contact_name?: string | null;
   quotation_version: number | null;
   quotation_effective_from: string | null;
   parent_order_id: number | null;
@@ -9938,6 +10023,21 @@ export interface OrderActivity {
   action: string;
   detail: string;
 }
+/** Loại đơn của màn đang xem khi bản cài tách thương mại khỏi sản xuất (In Hà Phương, 30/11/2026).
+ *  Vắng = máy chủ hiểu là đơn sản xuất; bản cài không tách thì máy chủ bỏ qua. */
+export type LoaiDon = "san_xuat" | "thuong_mai";
+
+/** Loại báo giá (docs/design-ha-phuong-30-11-2026.md phần 3–4). Vắng = bản cài không tách. */
+export type LoaiBaoGia = "in_an" | "thuong_mai";
+
+function thamSoLoaiBaoGia(loai?: LoaiBaoGia): string {
+  return loai ? `?loai=${loai}` : "";
+}
+
+function thamSoLoaiDon(loai?: LoaiDon): string {
+  return loai ? `?loai=${loai}` : "";
+}
+
 export interface OrderListParams {
   q?: string;
   status?: string;
@@ -12295,6 +12395,8 @@ export interface ChuyenKhoRow {
   nguoi: string | null;
   /** Đơn vị xem được của dòng (gốc đứng đầu, `he_so` = số đơn vị gốc trong 1 đơn vị) — cột ĐVT. */
   don_vi_xem?: { ma: string; ten: string; he_so: number }[] | null;
+  /** Số kho nhận đã nhập; null = còn chờ nhận (điều chuyển hai bước, In Hà Phương). */
+  da_nhan?: number | null;
 }
 
 /** Một trang tab Điều chuyển của trang kho: dòng + giá trị chọn của nút Lọc. */
@@ -13178,8 +13280,12 @@ export const api = {
     get(token: string, id: number): Promise<CustomerDetailOut> {
       return authed<CustomerDetailOut>(`/api/customers/${id}`, token);
     },
-    thongKe(token: string, id: number, ky: KyXem, buoc: BuocBieuDo): Promise<ThongKeKhach> {
-      return authed<ThongKeKhach>(`/api/customers/${id}/thong-ke?${_qsKy(ky, { buoc })}`, token);
+    thongKe(token: string, id: number, ky: KyXem, buoc: BuocBieuDo, lienHe?: number): Promise<ThongKeKhach> {
+      return authed<ThongKeKhach>(`/api/customers/${id}/thong-ke?${_qsKy(ky, { buoc, lien_he: lienHe })}`, token);
+    },
+    /** Số trên nhãn hai tab lịch sử khi đang lọc một người liên hệ (In Hà Phương). */
+    demTab(token: string, id: number, lienHe: number): Promise<{ so_don: number; so_bao_gia: number }> {
+      return authed<{ so_don: number; so_bao_gia: number }>(`/api/customers/${id}/dem-tab?lien_he=${lienHe}`, token);
     },
     orderHistory(token: string, id: number, ky: KyXem, loc: LocLichSu = {}): Promise<TrangDon> {
       return authed<TrangDon>(`/api/customers/${id}/orders?${_qsKy(ky, { ...loc })}`, token);
@@ -13193,7 +13299,7 @@ export const api = {
     /** Xuất Excel (CSV) lịch sử mua hàng — fetch as a blob (bearer + refresh-aware). */
     async orderCsvBlobUrl(token: string, id: number, ky: KyXem, loc: LocLichSu = {}): Promise<string> {
       // Xuất ĐÚNG kỳ + bộ lọc đang xem (không xuất cả lịch sử).
-      const qs = _qsKy(ky, { q: loc.q, nhom: loc.nhom });
+      const qs = _qsKy(ky, { q: loc.q, nhom: loc.nhom, lien_he: loc.lien_he });
       const doFetch = (bearer: string) =>
         fetch(`${BASE_URL}/api/customers/${id}/orders.csv?${qs}`, {
           credentials: "include",
@@ -14845,13 +14951,15 @@ export const api = {
       return authed<{ items: PtgActivity[] }>(`/api/phieu-tinh-gia/${id}/activity`, token);
     },
     /** Thành phẩm CỦA KHÁCH để chọn tái bản (lọc theo tên hoặc mã, bỏ dấu). */
-    timSanPhamTaiBan(token: string, customerId: number, q: string, size = 20): Promise<SanPhamTaiBanGoiY[]> {
+    timSanPhamTaiBan(token: string, customerId: number, q: string, size = 20, khachKhac = false): Promise<SanPhamTaiBanGoiY[]> {
       const qs = new URLSearchParams({ customer_id: String(customerId), q, size: String(size) });
+      if (khachKhac) qs.set("khach_khac", "true");
       return authed<SanPhamTaiBanGoiY[]>(`/api/phieu-tinh-gia/san-pham-tai-ban?${qs.toString()}`, token);
     },
     /** Mã tái bản + cấu hình từng thành phần để nạp vào phiếu. */
-    chiTietSanPhamTaiBan(token: string, customerId: number, id: number): Promise<SanPhamTaiBanChiTiet> {
+    chiTietSanPhamTaiBan(token: string, customerId: number, id: number, khachKhac = false): Promise<SanPhamTaiBanChiTiet> {
       const qs = new URLSearchParams({ customer_id: String(customerId) });
+      if (khachKhac) qs.set("khach_khac", "true");
       return authed<SanPhamTaiBanChiTiet>(`/api/phieu-tinh-gia/san-pham-tai-ban/${id}?${qs.toString()}`, token);
     },
   },
@@ -15928,16 +16036,16 @@ export const api = {
       return authed<QuotationStats>(`/api/quotations/stats${suffix}`, token);
     },
     /** Ô "Khách hàng" của bảng lọc — khách đang có báo giá trong tầm nhìn. */
-    khachLoc(token: string): Promise<LuaChonLoc[]> {
-      return authed<LuaChonLoc[]>("/api/quotations/khach-loc", token);
+    khachLoc(token: string, loai?: LoaiBaoGia): Promise<LuaChonLoc[]> {
+      return authed<LuaChonLoc[]>(`/api/quotations/khach-loc${thamSoLoaiBaoGia(loai)}`, token);
     },
     /** Ô "Người duyệt" của bảng lọc — ai đã ra quyết định duyệt trên báo giá trong tầm nhìn. */
-    nguoiDuyet(token: string): Promise<LuaChonLoc[]> {
-      return authed<LuaChonLoc[]>("/api/quotations/nguoi-duyet", token);
+    nguoiDuyet(token: string, loai?: LoaiBaoGia): Promise<LuaChonLoc[]> {
+      return authed<LuaChonLoc[]>(`/api/quotations/nguoi-duyet${thamSoLoaiBaoGia(loai)}`, token);
     },
     /** Hộp lọc NV phụ trách — chỉ người có báo giá TRONG tầm nhìn (phạm vi + nhóm dùng chung). */
-    nguoiPhuTrach(token: string): Promise<SaleOption[]> {
-      return authed<SaleOption[]>("/api/quotations/nguoi-phu-trach", token);
+    nguoiPhuTrach(token: string, loai?: LoaiBaoGia): Promise<SaleOption[]> {
+      return authed<SaleOption[]>(`/api/quotations/nguoi-phu-trach${thamSoLoaiBaoGia(loai)}`, token);
     },
     get(token: string, id: number): Promise<QuotationDetail> {
       return authed<QuotationDetail>(`/api/quotations/${id}`, token);
@@ -16079,20 +16187,20 @@ export const api = {
       return authed<OrderListOut>(`/api/orders${suffix}`, token);
     },
     /** Ô "Khách hàng" của bảng lọc — khách đang có đơn trong tầm nhìn. */
-    khachLoc(token: string): Promise<LuaChonLoc[]> {
-      return authed<LuaChonLoc[]>("/api/orders/khach-loc", token);
+    khachLoc(token: string, loai?: LoaiDon): Promise<LuaChonLoc[]> {
+      return authed<LuaChonLoc[]>(`/api/orders/khach-loc${thamSoLoaiDon(loai)}`, token);
     },
     /** Hộp lọc NV phụ trách — chỉ người có đơn TRONG tầm nhìn (phạm vi + nhóm dùng chung). */
-    nguoiPhuTrach(token: string): Promise<SaleOption[]> {
-      return authed<SaleOption[]>("/api/orders/nguoi-phu-trach", token);
+    nguoiPhuTrach(token: string, loai?: LoaiDon): Promise<SaleOption[]> {
+      return authed<SaleOption[]>(`/api/orders/nguoi-phu-trach${thamSoLoaiDon(loai)}`, token);
     },
     /** Số đơn theo từng giá trị ô lọc "Đang chờ", trong tầm nhìn. */
-    dangChoDem(token: string): Promise<Record<DangCho, number>> {
-      return authed<Record<DangCho, number>>("/api/orders/dang-cho-dem", token);
+    dangChoDem(token: string, loai?: LoaiDon): Promise<Record<DangCho, number>> {
+      return authed<Record<DangCho, number>>(`/api/orders/dang-cho-dem${thamSoLoaiDon(loai)}`, token);
     },
     /** Ô "Nhà gia công" của bảng lọc — nhà gia công có lần trên đơn trong tầm nhìn. */
-    nhaGiaCongLoc(token: string): Promise<LuaChonLoc[]> {
-      return authed<LuaChonLoc[]>("/api/orders/nha-gia-cong-loc", token);
+    nhaGiaCongLoc(token: string, loai?: LoaiDon): Promise<LuaChonLoc[]> {
+      return authed<LuaChonLoc[]>(`/api/orders/nha-gia-cong-loc${thamSoLoaiDon(loai)}`, token);
     },
     enums(token: string): Promise<OrderEnumsOut> {
       return authed<OrderEnumsOut>("/api/orders/enums", token);
@@ -16767,15 +16875,20 @@ export const api = {
     receivables(token: string, params: LocCongNo = {}): Promise<ReceivablesSummary> {
       return authed<ReceivablesSummary>(`/api/accounting/receivables${locCongNoVaoQuery(params)}`, token);
     },
+    /** Danh bạ người liên hệ cho ô Lọc "Người liên hệ" (In Hà Phương). Tắt cờ thì rỗng. */
+    receivablesLienHe(token: string): Promise<LienHeLocCongNo[]> {
+      return authed<LienHeLocCongNo[]>("/api/accounting/receivables/lien-he", token);
+    },
     receivablesDetail(
       token: string,
       customerId: number,
       allHistory = false,
       ky?: { tu_ngay: string; den_ngay: string },
       trang?: TrangDaTra,
+      lienHe?: number | null,
     ): Promise<ReceivablesDetail> {
       return authed<ReceivablesDetail>(
-        `/api/accounting/receivables/${customerId}${chiTietCongNoQuery(allHistory, ky, trang)}`,
+        `/api/accounting/receivables/${customerId}${chiTietCongNoQuery(allHistory, ky, trang, lienHe)}`,
         token,
       );
     },
@@ -16852,9 +16965,11 @@ export const api = {
       token: string,
       ben: "receivables" | "payables",
       id: number,
-      params: { tuNgay: string; denNgay: string },
+      params: { tuNgay: string; denNgay: string; lienHe?: number | null },
     ): Promise<SoChiTietCongNo> {
       const qs = new URLSearchParams({ tu_ngay: params.tuNgay, den_ngay: params.denNgay });
+      // In Hà Phương: sao kê của riêng một người liên hệ (-1 = các đơn chưa ghi người).
+      if (params.lienHe != null) qs.set("lien_he", String(params.lienHe));
       return authed<SoChiTietCongNo>(`/api/accounting/${ben}/${id}/so-chi-tiet?${qs.toString()}`, token);
     },
     /** File .xlsx đúng khuôn MISA. Phải fetch kèm bearer rồi dựng blob — thẻ `<a href>` trần
@@ -17911,6 +18026,33 @@ export const api = {
        *  PHIẾU ĐIỀU CHUYỂN. 404 nếu không phải phiếu điều chuyển. */
       byVoucher(token: string, voucherId: number): Promise<{ request_id: number }> {
         return authed<{ request_id: number }>(`/api/kho/dieu-chuyen/by-voucher/${voucherId}`, token);
+      },
+      /** In Hà Phương (cờ `dieu_chuyen_hai_buoc`): hàng kho đi đã xuất, kho nhận chưa nhập. Cờ tắt trả []. */
+      dangChuyen(token: string, khoId?: number | null): Promise<HangDangChuyen[]> {
+        const qs = khoId != null ? `?kho_id=${khoId}` : "";
+        return authed<HangDangChuyen[]>(`/api/kho/dieu-chuyen/dang-chuyen${qs}`, token);
+      },
+      /** Kho nhận nhập hàng điều chuyển. `dong` rỗng = nhận đủ; nhận thiếu phải có `ly_do`. */
+      nhan(token: string, reqId: number, body: { dong: { request_line_id: number; so_luong: number }[]; ly_do: string | null }):
+        Promise<{ phieu_nhap_id: number; phieu_nhap_ma: string }> {
+        return authed(`/api/kho/dieu-chuyen/${reqId}/nhan`, token, { method: "POST", body: JSON.stringify(body) });
+      },
+    },
+
+    /** Người quản lý từng kho (In Hà Phương, cờ `dieu_chuyen_hai_buoc`). Đọc theo quyền đọc danh mục Kho,
+     *  đổi theo quyền sửa. */
+    quanLy: {
+      get(token: string, khoId: number): Promise<NguoiQuanLyKho> {
+        return authed<NguoiQuanLyKho>(`/api/kho/${khoId}/quan-ly`, token);
+      },
+      put(token: string, khoId: number, userIds: number[]): Promise<NguoiQuanLyKho> {
+        return authed<NguoiQuanLyKho>(`/api/kho/${khoId}/quan-ly`, token, {
+          method: "PUT", body: JSON.stringify({ user_ids: userIds }),
+        });
+      },
+      /** Người đang đăng nhập có lập, ghi sổ phiếu ở kho này được không. */
+      toiLamDuoc(token: string, khoId: number): Promise<{ lam_duoc: boolean }> {
+        return authed<{ lam_duoc: boolean }>(`/api/kho/${khoId}/toi-lam-duoc`, token);
       },
     },
 

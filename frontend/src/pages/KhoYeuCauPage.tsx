@@ -15,6 +15,7 @@ import {
   api,
   anhNho, assetUrl,
   type DieuChinhLichSu,
+  type HangDangChuyen,
   type HangLoai,
   type StockAllocationLine,
   type StockLot,
@@ -29,7 +30,7 @@ import {
 } from "../api/client";
 import { crud } from "../api/rebuildCatalog";
 import { useAuth } from "../auth/useAuth";
-import { useCan } from "../auth/permissions";
+import { useCan, useTat } from "../auth/permissions";
 import { Button } from "../components/Button";
 import { Icon } from "../components/Icons";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -171,6 +172,9 @@ export function KhoYeuCauPage({
   // create. Ai lập được phiếu là ghi sổ được luôn, không còn bước "Chờ ghi sổ" chờ người khác.
   const canPost = canCreate;
   const canViewCost = can("kho", "view_cost");
+  // In Hà Phương: điều chuyển hai bước — kho đi xuất trước, kho nhận đếm rồi bấm Nhận hàng.
+  const tat = useTat();
+  const haiBuoc = dieuChuyen && !tat("dieu_chuyen_hai_buoc");
 
   const [khoList, setKhoList] = useState<KhoOption[]>([]);
   // Cột "tồn khả dụng" trên dòng yêu cầu — đọc quyền của màn TỒN KHO, mỗi kho một dòng
@@ -309,7 +313,7 @@ export function KhoYeuCauPage({
   // yêu cầu NHẬP đích còn phiếu nháp chờ ghi sổ). Nhánh Nhập/Xuất giữ nhãn cũ.
   const tabs: { id: TabId; label: string }[] = [
     { id: "tat-ca", label: "Tất cả" },
-    { id: "can-cap", label: dieuChuyen ? "Chờ ghi sổ" : "Cần xử lý" },
+    { id: "can-cap", label: dieuChuyen ? (haiBuoc ? "Đang chuyển" : "Chờ ghi sổ") : "Cần xử lý" },
     { id: "done", label: "Hoàn tất" },
     { id: "da-huy", label: "Đã hủy" },
   ];
@@ -407,7 +411,7 @@ export function KhoYeuCauPage({
                     {cotHien.map((c) =>
                       dieuChuyen
                         ? <ODieuChuyen key={c.key} cot={c.key} r={r} moi={r.id === newestReqId} canViewCost={canViewCost}
-                            onMo={() => setOpenTransfer(r.id)} />
+                            haiBuoc={haiBuoc} onMo={() => setOpenTransfer(r.id)} />
                         : <OYeuCauKho key={c.key} cot={c.key} r={r} onLapPhieu={openFulfil} />)}
                   </tr>
                 ))
@@ -592,15 +596,16 @@ function OYeuCauKho({ cot, r, onLapPhieu }: { cot: string; r: StockRequest; onLa
 }
 
 /** Trạng thái PHIẾU ĐIỀU CHUYỂN suy từ yêu cầu NHẬP đích: hủy → da-huy · hoàn tất → hoan-tat ·
- *  còn phiếu nháp chờ ghi sổ → cho-ghi-so. */
-function transferStatusOf(r: StockRequest): TransferStatus {
+ *  còn phiếu nháp chờ ghi sổ → cho-ghi-so. Điều chuyển hai bước (In Hà Phương): phiếu xuất kho đi đã
+ *  ghi sổ, phiếu nhập còn nháp → dang-chuyen. */
+function transferStatusOf(r: StockRequest, haiBuoc = false): TransferStatus {
   if (r.trang_thai === "cancelled") return "da-huy";
   if (r.trang_thai === "done") return "hoan-tat";
-  return "cho-ghi-so";
+  return haiBuoc ? "dang-chuyen" : "cho-ghi-so";
 }
 
-function ODieuChuyen({ cot, r, moi, canViewCost, onMo }: {
-  cot: string; r: StockRequest; moi: boolean; canViewCost: boolean; onMo: () => void;
+function ODieuChuyen({ cot, r, moi, canViewCost, haiBuoc, onMo }: {
+  cot: string; r: StockRequest; moi: boolean; canViewCost: boolean; haiBuoc: boolean; onMo: () => void;
 }) {
   switch (cot) {
     case "ma":
@@ -612,7 +617,7 @@ function ODieuChuyen({ cot, r, moi, canViewCost, onMo }: {
       return <td title={tuyen}>{tuyen}</td>;
     }
     case "tt":
-      return <td><ChipTrangThaiDieuChuyen status={transferStatusOf(r)} /></td>;
+      return <td><ChipTrangThaiDieuChuyen status={transferStatusOf(r, haiBuoc)} /></td>;
     case "giavon":
       return canViewCost
         ? <td className="n">{soVN(r.lines.reduce((s, l) => s + (l.don_gia ?? 0) * l.sl_duyet, 0))}</td>
@@ -623,7 +628,7 @@ function ODieuChuyen({ cot, r, moi, canViewCost, onMo }: {
       return (
         <td className="lds-nut" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           <button type="button" className={r.open_voucher_id == null ? "lds-btn" : "btn btn--accent"} onClick={onMo}>
-            {r.open_voucher_id != null ? "Ghi sổ" : "Xem"}
+            {r.open_voucher_id != null ? (haiBuoc ? "Xem hàng" : "Ghi sổ") : "Xem"}
           </button>
         </td>
       );
@@ -659,6 +664,14 @@ export function TransferDrawer({
   const [popupBlocked, setPopupBlocked] = useState(false);
   // Vị trí cất lô khai TRƯỚC ghi sổ (phiếu điều chuyển đích không có form nhập) — keyed theo line id.
   const [viTriEdit, setViTriEdit] = useState<Record<number, string>>({});
+  // Điều chuyển hai bước (In Hà Phương): lần này kho đi đã xuất, kho nhận chưa nhập. `dc` null = phiếu
+  // một nhịp như cũ (cờ tắt, hoặc phiếu lập trước khi bật cờ).
+  const tat = useTat();
+  const haiBuoc = !tat("dieu_chuyen_hai_buoc");
+  const [dc, setDc] = useState<HangDangChuyen | null>(null);
+  const [thucNhan, setThucNhan] = useState<Record<number, number | null>>({});
+  const [lyDoThieu, setLyDoThieu] = useState("");
+  const [askNhan, setAskNhan] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -669,6 +682,14 @@ export function TransferDrawer({
       .then(async (r) => {
         if (cancelled) return;
         setReq(r);
+        if (haiBuoc && r.trang_thai !== "cancelled" && r.trang_thai !== "done") {
+          const ds = await api.kho.dieuChuyen.dangChuyen(token, r.kho_id).catch(() => [] as HangDangChuyen[]);
+          const x = ds.find((d) => d.yeu_cau_id === requestId) ?? null;
+          if (!cancelled) {
+            setDc(x);
+            setThucNhan(Object.fromEntries((x?.dong ?? []).map((d) => [d.request_line_id, d.so_luong])));
+          }
+        }
         // Phiếu NHẬP đích: còn chờ ghi sổ thì có `open_voucher_id`; đã ghi sổ / đã hủy thì null →
         // truy lại qua list (request_id + loai NHAP) để vẫn hiện được các dòng theo lô.
         let voucherId = r.open_voucher_id;
@@ -692,7 +713,7 @@ export function TransferDrawer({
     return () => {
       cancelled = true;
     };
-  }, [token, requestId]);
+  }, [token, requestId, haiBuoc]);
 
   // Nạp vị trí sẵn có của dòng phiếu vào ô sửa (điều chuyển đích thường trống tới khi thủ kho khai).
   useEffect(() => {
@@ -721,10 +742,41 @@ export function TransferDrawer({
       ? "da-huy"
       : v?.trang_thai === "posted" || req?.trang_thai === "done"
         ? "hoan-tat"
-        : "cho-ghi-so";
-  // Ghi sổ / Hủy chỉ khi CHƯA ghi sổ (còn phiếu nháp đích) — đã ghi sổ/hủy → chỉ đọc.
-  const canAct =
+        : dc
+          ? "dang-chuyen"
+          : "cho-ghi-so";
+  // Ghi sổ / Hủy chỉ khi CHƯA ghi sổ (còn phiếu nháp đích) — đã ghi sổ/hủy → chỉ đọc. Hai bước: Ghi sổ
+  // nhường cho Nhận hàng (chỉ người quản lý kho nhận), Hủy chỉ người quản lý một trong hai kho.
+  const conNhap =
     canCreate && req != null && req.open_voucher_id != null && req.trang_thai !== "cancelled";
+  const canAct = conNhap && dc == null;
+  const nhanDuoc = conNhap && dc != null && dc.co_the_nhan;
+  const huyDuoc = conNhap && (dc == null || dc.co_the_huy);
+  const soNhan = (dc?.dong ?? []).map((d) => ({ d, n: thucNhan[d.request_line_id] ?? NaN }));
+  const sai = soNhan.find((x) => !Number.isFinite(x.n) || x.n < 0 || x.n > x.d.so_luong + 1e-9);
+  const thieu = soNhan.some((x) => Number.isFinite(x.n) && x.n < x.d.so_luong - 1e-9);
+
+  function nhan() {
+    if (!v || !dc) return;
+    setBusy(true);
+    setError(null);
+    const viTriLines = v.lines.map((l) => ({ line_id: l.id, vi_tri: (viTriEdit[l.id] ?? "").trim() || null }));
+    api.kho.phieu
+      .suaViTriDong(token, v.id, viTriLines)
+      .then(() => api.kho.dieuChuyen.nhan(token, requestId, {
+        dong: soNhan.map((x) => ({ request_line_id: x.d.request_line_id, so_luong: x.n })),
+        ly_do: thieu ? lyDoThieu.trim() : null,
+      }))
+      .then(() => {
+        onChanged();
+        onClose();
+      })
+      .catch((e) => {
+        setAskNhan(false);
+        setBusy(false);
+        setError(e instanceof ApiError ? e.message : "Không nhận được hàng.");
+      });
+  }
 
   function ghiSo() {
     if (!v) return;
@@ -880,9 +932,76 @@ export function TransferDrawer({
                   </div>
                 </section>
 
-                <div className="banner banner--info">
-                  <span>Ghi sổ sẽ <b>TRỪ</b> kho nguồn và <b>CỘNG</b> kho đích cùng lúc.</span>
-                </div>
+                {dc ? (
+                  <div className="banner banner--info">
+                    <span>
+                      {dc.kho_nguon_ten ?? "Kho đi"} đã xuất hàng ngày {dc.ngay_xuat ? fmtDate(dc.ngay_xuat) : "—"}
+                      {dc.nguoi_xuat ? `, người xuất ${dc.nguoi_xuat}` : ""}. Tồn {dc.kho_den_ten ?? "kho nhận"} chỉ
+                      cộng khi người quản lý kho nhận đếm hàng và bấm Nhận hàng.
+                    </span>
+                  </div>
+                ) : status === "cho-ghi-so" ? (
+                  <div className="banner banner--info">
+                    <span>Ghi sổ sẽ <b>TRỪ</b> kho nguồn và <b>CỘNG</b> kho đích cùng lúc.</span>
+                  </div>
+                ) : null}
+
+                {dc && nhanDuoc && (
+                  <section className="rc-sec">
+                    <h3 className="rc-sec__title">Số thực nhận</h3>
+                    <div className="lds-bang lds-bang--nhap">
+                      <table className="lds-g">
+                        <colgroup>
+                          <col />
+                          <col style={{ width: 140 }} />
+                          <col style={{ width: 160 }} />
+                        </colgroup>
+                        <thead>
+                          <tr>
+                            <th>Mặt hàng</th>
+                            <th className="n">Kho đi đã xuất</th>
+                            <th className="n">Thực nhận</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {dc.dong.map((d) => (
+                            <tr key={d.request_line_id}>
+                              <td>{d.ten}</td>
+                              <td className="n">{fmtQty(d.so_luong)} {tenDonVi(d.dvt) ?? d.dvt ?? ""}</td>
+                              <td className="n">
+                                <DecimalInput
+                                  className={`kna-o kna-o--nho kna-o--so${sai?.d === d ? " kna-o--loi" : ""}`}
+                                  style={{ width: "100%" }}
+                                  allowNull
+                                  aria-label={`Thực nhận ${d.ten}, kho đi đã xuất ${fmtQty(d.so_luong)}`}
+                                  value={thucNhan[d.request_line_id] ?? null}
+                                  onChange={(n) => setThucNhan((m) => ({ ...m, [d.request_line_id]: n }))}
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {sai && (
+                      <p className="lds-do" role="alert">
+                        {sai.d.ten}: gõ số từ 0 tới {fmtQty(sai.d.so_luong)}.
+                      </p>
+                    )}
+                    {thieu && (
+                      <label className="rc-field">
+                        <span className="rc-field__label">Lý do nhận thiếu <em>*</em></span>
+                        <textarea
+                          className="rc-textarea"
+                          rows={2}
+                          value={lyDoThieu}
+                          onChange={(e) => setLyDoThieu(e.target.value)}
+                          placeholder="Vì sao nhận ít hơn số kho đi đã xuất"
+                        />
+                      </label>
+                    )}
+                  </section>
+                )}
 
                 <section className="rc-sec">
                   <h3 className="rc-sec__title">Dòng điều chuyển (theo lô)</h3>
@@ -943,7 +1062,7 @@ export function TransferDrawer({
                               )}
                               <td>{l.hsd ? fmtDateISO(l.hsd) : "—"}</td>
                               <td>
-                                {canAct ? (
+                                {canAct || nhanDuoc ? (
                                   <input
                                     className="rc-input"
                                     style={{ width: "100%" }}
@@ -990,7 +1109,13 @@ export function TransferDrawer({
                 Ghi sổ
               </Button>
             )}
-            {canAct && (
+            {nhanDuoc && (
+              <Button variant="accent" loading={busy} disabled={!!sai || (thieu && !lyDoThieu.trim())}
+                onClick={() => setAskNhan(true)}>
+                Nhận hàng
+              </Button>
+            )}
+            {huyDuoc && (
               <button
                 type="button"
                 className="btn btn--danger"
@@ -1027,9 +1152,23 @@ export function TransferDrawer({
       />
 
       <ConfirmDialog
+        open={askNhan}
+        title={`Nhận hàng vào ${dc?.kho_den_ten ?? "kho"}?`}
+        message={thieu
+          ? "Tồn kho nhận cộng đúng số thực nhận. Phần thiếu không tự về kho đi, lý do ghi vào phiếu."
+          : "Tồn kho nhận cộng đủ số kho đi đã xuất, phiếu không sửa được nữa."}
+        confirmLabel="Nhận hàng"
+        busy={busy}
+        onCancel={() => setAskNhan(false)}
+        onConfirm={nhan}
+      />
+
+      <ConfirmDialog
         open={askCancel}
         title="Hủy phiếu điều chuyển này?"
-        message="Cả phiếu điều chuyển sẽ bị hủy kèm lý do. Chỉ hủy được khi CHƯA ghi sổ."
+        message={dc
+          ? `Hàng trả về đúng lô cũ ở ${dc.kho_nguon_ten ?? "kho đi"}, kho nhận không cộng gì.`
+          : "Cả phiếu điều chuyển sẽ bị hủy kèm lý do. Chỉ hủy được khi CHƯA ghi sổ."}
         confirmLabel="Hủy phiếu"
         cancelLabel="Giữ lại"
         danger

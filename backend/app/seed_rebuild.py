@@ -8,7 +8,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models.cong_doan import CongDoan
+from .models.cong_doan import CD_HE_THONG, CongDoan
 from .models.don_vi_do import DonViDo, DonViQuyDoi
 from .models.khuon_be import KhuonBe
 from .models.may_thiet_bi import MayThietBi
@@ -314,7 +314,9 @@ def seed_rebuild_catalog(db: Session) -> None:
         b.append({"sl_den": None, "gia_tri": pct, "don_vi": "pct"})
         return b
 
-    if _empty(db, CongDoan):
+    # Migration tạo sẵn các công đoạn hệ thống (`CD_HE_THONG`) TRƯỚC seed, nên "bảng trống" phải bỏ qua
+    # chúng — đếm cả chúng thì DB trắng không bao giờ có công đoạn mẫu và seed demo vỡ ở CD-0002.
+    if db.execute(select(CongDoan.id).where(CongDoan.ma.not_in(list(CD_HE_THONG))).limit(1)).first() is None:
         # ĐƠN VỊ VÀO/RA phải khai NGAY Ở ĐÂY (sửa 12/08/2026). Trước nay chúng do MIGRATION gán, mà
         # trên DB TRẮNG migration chạy TRƯỚC seed nên không có dòng nào để gán → 11/13 công đoạn ra
         # đời với đơn vị rỗng ⇒ mọi bước rơi khỏi dòng giấy ⇒ **mọi lệnh 0 tờ, im lặng**.

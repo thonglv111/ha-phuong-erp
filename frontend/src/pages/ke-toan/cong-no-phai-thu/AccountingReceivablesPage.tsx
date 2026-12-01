@@ -18,9 +18,11 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { api, type ReceivableCustomerRow, type ReceivablesSummary, type SaleOption } from "../../../api/client";
+import {
+  api, type CongNoLienHe, type LienHeLocCongNo, type ReceivableCustomerRow, type ReceivablesSummary, type SaleOption,
+} from "../../../api/client";
 import { useAuth } from "../../../auth/useAuth";
-import { useCan } from "../../../auth/permissions";
+import { useCan, useTat } from "../../../auth/permissions";
 import type { NavigateFn } from "../../../components/AppShell";
 import { ChipTT, soVN } from "../../../components/LuoiDs";
 import { LOC_CONG_NO_TRONG, THE_TRA_COC, dangLocCongNo, dieuKienCongNo, type TrangThaiCongNo } from "../shared/locCongNo";
@@ -30,6 +32,32 @@ import { ReceivablesDrawer } from "./components/ReceivablesDrawer";
 import { PAGE_SIZE } from "./shared/constants";
 import type { Bucket } from "./shared/types";
 import "../ke-toan.css";
+
+/** Dòng con theo người liên hệ (In Hà Phương): cùng dạng dòng khách, mang thêm người đang chọn
+ *  (`lhCon`, -1 = các đơn chưa ghi người) để bấm vào mở ngăn lọc sẵn người đó. */
+type DongPhaiThu = ReceivableCustomerRow & { lhCon?: number };
+
+function dongTheoNguoi(cha: ReceivableCustomerRow, c: CongNoLienHe): DongPhaiThu {
+  return {
+    ...cha,
+    customer_name: c.code ? `${c.code} ${c.ten ?? ""}${c.active ? "" : " (đã ngừng)"}` : c.ten ?? "",
+    invoice_count: c.invoice_count,
+    total_due: c.total_due,
+    overdue_amount: c.overdue_amount,
+    no_han_amount: c.no_han_amount,
+    aging: c.aging,
+    received_in_period: c.received_in_period,
+    ban_trong_ky: c.ban_trong_ky,
+    thu_gan_nhat_ngay: c.thu_gan_nhat_ngay,
+    thu_gan_nhat_tien: c.thu_gan_nhat_tien,
+    lien_he_ten: c.ten,
+    lien_he_sdt: c.sdt,
+    cho_tra_lai: 0,
+    tien_dang_de: 0,
+    theo_lien_he: [],
+    lhCon: c.contact_id ?? -1,
+  };
+}
 
 /** Mã màn — khoá nhớ kỳ và dấu `man` trên URL (trùng id AppShell). */
 const MAN = "ke-toan-cong-no-phai-thu";
@@ -66,6 +94,8 @@ const CAU_HINH: CauHinhThanCongNo<ReceivableCustomerRow> = {
     ) : (r.tien_dang_de ?? 0) > 0 ? (
       <ChipTT mau="xam" vuong title="Tiền khách đang để ở đơn, sẽ trừ vào hoá đơn của chính đơn đó">Đang để {soVN(r.tien_dang_de ?? 0)}</ChipTT>
     ) : null,
+  // Chỉ mở khi khách có từ hai nhóm trở lên: một người thì dòng con lặp lại đúng dòng khách.
+  dongCon: (r) => ((r.theo_lien_he?.length ?? 0) > 1 ? r.theo_lien_he!.map((c) => dongTheoNguoi(r, c)) : []),
 };
 
 type KhachMo = { id: number | null; name: string };
@@ -125,17 +155,38 @@ export function AccountingReceivablesPage({
     };
   }, [token, xemKhach]);
 
+  // Ô Lọc "Người liên hệ" (In Hà Phương, cờ `loc_theo_lien_he`): danh bạ người liên hệ của mọi khách.
+  const coLienHe = !useTat()("loc_theo_lien_he");
+  const [lienHe, setLienHe] = useState<LienHeLocCongNo[] | null>(null);
+  useEffect(() => {
+    if (!token || !coLienHe) return;
+    let song = true;
+    api.accounting.receivablesLienHe(token).then((ds) => song && setLienHe(ds)).catch(() => song && setLienHe(null));
+    return () => {
+      song = false;
+    };
+  }, [token, coLienHe]);
+
   const aging = sp.data?.aging;
   const dieuKien = useMemo(
-    () => dieuKienCongNo({ nhanHan: "Hạn thu", nhanHet: "Khách đã thu hết" }, aging ?? [], nguoi, nhanKhach),
-    [aging, nguoi, nhanKhach],
+    () => dieuKienCongNo({ nhanHan: "Hạn thu", nhanHet: "Khách đã thu hết" }, aging ?? [], nguoi, nhanKhach,
+      coLienHe ? lienHe : null),
+    [aging, nguoi, nhanKhach, coLienHe, lienHe],
   );
 
-  const [open, setOpen] = useState<{ id: number; name: string; bucket: Bucket } | null>(null);
+  const [open, setOpen] = useState<{ id: number; name: string; bucket: Bucket; lienHe?: number } | null>(null);
   const moDuoc = useMemo(() => rows.filter((r) => r.customer_id != null), [rows]);
   const viTri = open ? moDuoc.findIndex((r) => r.customer_id === open.id) : -1;
   const mo = (row: ReceivableCustomerRow, bucket: Bucket = "all") => {
-    if (row.customer_id != null) setOpen({ id: row.customer_id, name: row.customer_name, bucket });
+    if (row.customer_id == null) return;
+    // Bảng đang lọc theo một người liên hệ mà dòng khách chỉ còn đúng người đó: ngăn mở sẵn người đó,
+    // để số trong ngăn khớp số trên dòng vừa bấm.
+    const khop = sp.ttData?.loc.lien_he?.trim() ? row.theo_lien_he ?? [] : [];
+    const lh = (row as DongPhaiThu).lhCon
+      ?? (khop.length === 1 && khop[0].contact_id != null ? khop[0].contact_id : undefined);
+    // Dòng con: tên ngăn vẫn là tên khách, ngăn lọc sẵn người đó.
+    const cha = lh != null ? rows.find((r) => r.customer_id === row.customer_id) : null;
+    setOpen({ id: row.customer_id, name: cha?.customer_name ?? row.customer_name, bucket, lienHe: lh });
   };
 
   // Liên thông: chỉ mở ngăn khi số đang hiện là của ĐÚNG lượt tải theo tên khách — `ttData` là bộ lọc
@@ -177,7 +228,8 @@ export function AccountingReceivablesPage({
       ngan={
         open && (
           <ReceivablesDrawer
-            key={`${open.id}:${open.bucket}`}
+            key={`${open.id}:${open.bucket}:${open.lienHe ?? ""}`}
+            lienHe={open.lienHe ?? null}
             customerId={open.id}
             customerName={open.name}
             ma={sp.data?.items.find((r) => r.customer_id === open.id)?.customer_code ?? null}

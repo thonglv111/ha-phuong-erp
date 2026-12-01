@@ -7,9 +7,10 @@ import type { CatalogConfig } from "./RebuildCatalogPage";
 import { nhanTramDai, tenDonVi, tramOptions } from "./tenDonVi";
 import { NHOM_CONG_DOAN, ngayGio } from "./keHoachSxShared";
 import { QuyDoiCuaDonVi } from "./QuyDoiCuaDonVi";
-import { KhoViTriPanel } from "./KhoViTriPanel";
+import { KhoTabViTriQuanLy } from "./KhoQuanLyPanel";
 import { DON_VI_KHOA } from "./danh-muc/ODonViNhieu";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { NutMisaVatTu } from "../components/NutMisa";
 import { Package } from "lucide-react";
 import { ChipTT, TheDem, type MauTT } from "../components/LuoiDs";
 import { CodeLink } from "../components/CodeLink";
@@ -541,6 +542,7 @@ export const CFG_GIAY: CatalogConfig = {
   moduleQuyen: "dm_giay",
   enableClone: true,
   enableImport: true,
+  renderNutDau: ({ taiLai }) => <NutMisaVatTu onImported={taiLai} />,
   prefix: "/api/vat-lieu-kho/giay",
   nhatKyLoai: "giay",
   softDelete: true,
@@ -593,6 +595,7 @@ export const CFG_VAT_TU: CatalogConfig = {
   moduleQuyen: "dm_vat_tu",
   enableClone: true,
   enableImport: true,
+  renderNutDau: ({ taiLai }) => <NutMisaVatTu onImported={taiLai} />,
   prefix: "/api/vat-lieu-kho/vat-tu-in-an",
   nhatKyLoai: "vat_tu",
   man: "vat-tu-in-an",
@@ -982,7 +985,8 @@ export const CFG_KHO_HANG: CatalogConfig = {
   // giữ drawer mở sau khi TẠO kho để khai vị trí ngay (panel cần id, tạo mới chưa có).
   nhanTabCongThuc: "Vị trí kho",
   moLaiSauKhiTao: true,
-  renderExtra: (_form, existing) => <KhoViTriPanel kho={existing} />,
+  // In Hà Phương: đầu tab thêm ô Người quản lý kho (cờ `dieu_chuyen_hai_buoc`).
+  renderExtra: (_form, existing) => <KhoTabViTriQuanLy kho={existing} />,
   renderDeleteDialog: (row, ctx) => <KhoDeleteDialog row={row} {...ctx} />,
   // Kho thành phẩm của hệ thống (`KHO-TP`, 12/10/2026): ổ khoá, không nút xoá — như mục cố định của
   // Mục thu chi. Khác ở chỗ VẪN mở được để khai vị trí / ghi chú / vị trí cất; máy chủ chặn đổi tên,

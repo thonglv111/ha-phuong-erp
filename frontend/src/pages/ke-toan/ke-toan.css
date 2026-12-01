@@ -688,6 +688,9 @@
 .kt-ncn-vang { color: var(--tt-vang-fg); }
 .kt-ray .kt-lk { font-weight: 400; }
 .kt-hang-loc.kt-ncn-loc { margin-bottom: 10px; }
+/* Ô chọn người liên hệ trong ngăn công nợ khách (In Hà Phương). */
+.kt-hang-loc.kt-ncn-lh { margin-bottom: 10px; }
+.kt-ncn-lh__chon { max-width: 320px; }
 .kt-ngan__muc .kt-dai-tab button { padding: 2px 10px; font-size: 12.5px; }
 .kt-bang .kt-ncn-g .kt-lk { display: inline; font-weight: 400; }
 .kt-bang .kt-ncn-g .kt-ck { vertical-align: middle; }
@@ -770,9 +773,17 @@
 }
 
 /* Tên đối tác kèm dấu (phải thu: "Còn giữ cọc …"): tên co lại cắt ba chấm, dấu giữ nguyên. */
+/* Ô tên công nợ: [nút mở dòng con] + khối (tên + chip "Đang để"/"Chờ trả lại"). Ô hẹp thì chip xuống dòng
+   dưới tên thay vì bóp tên thành "…". */
 .kt-ten-dau { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.kt-ten-dau > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.kt-ten-dau > :last-child { flex: none; }
+.kt-ten-dau__khoi { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; flex: 1 1 auto; }
+.kt-ten-dau__khoi > .kt-ten-dau__ten { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.kt-ten-dau__khoi > :not(.kt-ten-dau__ten) { flex: none; }
+/* Công nợ theo người liên hệ (In Hà Phương): nút mở dòng con + dòng con thụt vào dưới dòng khách. */
+.kt-cn-lat { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0;
+  border: 0; border-radius: var(--r-2); background: transparent; color: var(--ash-2); cursor: pointer; }
+.kt-cn-lat:hover { background: var(--rule-hair); }
+.kt-cn-con { display: block; padding-left: 26px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kt-coc-huy { margin-bottom: 12px; }
 
 /* Phiếu chi/thu gộp nhiều khoản (17/10/2026): ô tick trên hàng chờ, dải chân "Đã chọn n khoản",

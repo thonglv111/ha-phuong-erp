@@ -1,10 +1,11 @@
 """Đơn thương mại — chỉ In Hà Phương (phân hệ `thuong_mai`, docs/design-hang-thuong-mai-ha-phuong.md §6).
 
-Dùng chung quyền màn Đơn hàng bán (`don_hang_ban`), không thêm mục thanh bên. Bản cài không bật phân hệ
+Ô quyền riêng `don_ban_thuong_mai` / `bao_gia_thuong_mai` (docs/design-ha-phuong-30-11-2026.md phần 3–4). Bản cài không bật phân hệ
 thì mọi đường ở đây trả 404. Chốt / huỷ / cọc của đơn thương mại đi đường `/api/orders` như đơn sản xuất.
 """
 from __future__ import annotations
 
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
@@ -12,12 +13,17 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import get_authorization_service, get_order_service, require_permission
+from ..deps import (
+    get_authorization_service, get_order_service, get_quotation_service,
+    require_permission, require_quyen_bao_gia,
+)
 from ..models.user import User
 from ..phan_he import GIAO_HANG_HP, THUONG_MAI, chan_khi_tat, tat
 from ..schemas.giao_hang_hp import PhuongThucGiaoIn
 from ..schemas.order import OrderDetailOut
+from ..schemas.quotation import QuotationDetailOut
 from ..services.order_service import OrderService
+from ..services.quotation_service import QuotationForbidden, QuotationNotFound, QuotationService
 from ..services.rbac_service import AuthorizationService
 from ..services.quyen_kho import kho_duoc
 from ..services.thuong_mai.don_thuong_mai import (
@@ -28,8 +34,12 @@ from ..services.thuong_mai.luot_xuat import LuotXuatService, da_dung_theo_dong
 router = APIRouter(prefix="/api/thuong-mai", tags=["thuong-mai"],
                    dependencies=[Depends(chan_khi_tat(THUONG_MAI))])
 
-MODULE = "don_hang_ban"
+# Ô quyền RIÊNG của đơn thương mại (docs/design-ha-phuong-30-11-2026.md phần 4): người chỉ được cấp
+# đơn sản xuất không đụng được đơn thương mại và ngược lại. Router chỉ sống khi phân hệ bật.
+MODULE = "don_ban_thuong_mai"
+MODULE_BG = "bao_gia_thuong_mai"
 Service = Annotated[OrderService, Depends(get_order_service)]
+QSvc = Annotated[QuotationService, Depends(get_quotation_service)]
 Authz = Annotated[AuthorizationService, Depends(get_authorization_service)]
 Db = Annotated[Session, Depends(get_db)]
 
@@ -60,6 +70,12 @@ class DuKienIn(BaseModel):
 class DonThuongMaiIn(BaseModel):
     customer_id: int
     lines: list[DongThuongMaiIn] = Field(min_length=1)
+    # Lên đơn từ báo giá thương mại khách đã đồng ý (docs/design-ha-phuong-30-11-2026.md phần 3). Chỉ
+    # dùng lúc tạo đơn; một báo giá một đơn.
+    quotation_id: int | None = None
+    # Người liên hệ của khách cho đơn (được để trống). Vắng: đơn từ báo giá lấy người của báo giá, sửa đơn
+    # thì giữ người cũ (docs/design-ha-phuong-30-11-2026.md phần 2).
+    contact_id: int | None = None
     deposit_pct: float | None = None
     deposit_amount: int | None = Field(None, ge=0)
     ghi_chu: str | None = Field(None, max_length=1000)
@@ -89,13 +105,74 @@ def _don_cua(svc: OrderService, authz: AuthorizationService, user: User, order_i
     return order
 
 
+def _bao_gia_nguon(body: DonThuongMaiIn, qsvc: QuotationService, authz: AuthorizationService, user: User):
+    """Báo giá thương mại mà đơn lên từ đó: người tạo phải THẤY báo giá (ô + phạm vi của Báo giá thương
+    mại), báo giá khách đã đồng ý, còn hạn, chưa có đơn sống, cùng khách với đơn. Vắng ⇒ None."""
+    from ..services.thuong_mai.bao_gia_thuong_mai import BaoGiaThuongMaiService
+
+    if body.quotation_id is None:
+        return None
+    if not authz.can(user, MODULE_BG, "read"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Bạn không có quyền xem báo giá thương mại")
+    try:
+        q = qsvc.get_quotation(quotation_id=body.quotation_id,
+                               scope=authz.scope_for(user, MODULE_BG) or "own", actor=user)
+    except (QuotationNotFound, QuotationForbidden):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy báo giá thương mại") from None
+    try:
+        BaoGiaThuongMaiService(qsvc).kiem_len_don(q)
+    except (LookupError, ValueError) as e:
+        raise _loi(e) from None
+    if q.customer_id != body.customer_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Đơn lên từ báo giá phải cùng khách hàng với báo giá.")
+    return q
+
+
+def _kiem_lien_he_truoc(db: Session, body: DonThuongMaiIn, order=None) -> None:
+    """Kiểm người liên hệ gửi lên TRƯỚC khi ghi đơn, để sai thì không còn đơn dở."""
+    from ..services.ptg_khach_hang_service import kiem_lien_he
+
+    if "contact_id" in body.model_fields_set:
+        kiem_lien_he(db, body.customer_id, body.contact_id, cu=order.contact_id if order is not None else None)
+
+
+def _gan_lien_he(db: Session, order, body: DonThuongMaiIn, quote) -> None:
+    """Ghi `contact_id` lên đơn (chưa commit). Gửi thì kiểm người thuộc khách của đơn và còn dùng; vắng
+    thì đơn từ báo giá lấy người của báo giá, còn lại giữ nguyên."""
+    from ..repositories.customer_repo import CustomerRepository
+    from ..services.ptg_khach_hang_service import kiem_lien_he
+
+    if "contact_id" in body.model_fields_set:
+        order.contact_id = kiem_lien_he(db, order.customer_id, body.contact_id, cu=order.contact_id)
+    elif quote is not None:
+        order.contact_id = quote.contact_id
+    elif order.contact_id is not None and CustomerRepository(db).lien_he_cua(
+            order.customer_id, order.contact_id) is None:
+        order.contact_id = None   # đổi khách: người của khách cũ không còn đúng
+
+
+def _gan_bao_gia(db: Session, qsvc: QuotationService, quote, order, user: User) -> None:
+    from ..services.thuong_mai.bao_gia_thuong_mai import BaoGiaThuongMaiService
+
+    if quote is None:
+        return
+    BaoGiaThuongMaiService(qsvc).ghi_len_don(quote, order)
+    qsvc.audit.create(actor_user_id=user.id, action="transition_converted_to_order",
+                      target=f"quote:{quote.id}",
+                      detail=f"{quote.quote_number}: lên đơn thương mại {order.order_no}", commit=False)
+    db.commit()
+
+
 @router.post("/don", response_model=OrderDetailOut, status_code=status.HTTP_201_CREATED)
 def tao_don(
-    body: DonThuongMaiIn, svc: Service, db: Db,
+    body: DonThuongMaiIn, svc: Service, db: Db, qsvc: QSvc, authz: Authz,
     user: Annotated[User, Depends(require_permission(MODULE, "create"))],
 ) -> OrderDetailOut:
     from .orders import _order_changed
 
+    quote = _bao_gia_nguon(body, qsvc, authz, user)
+    _kiem_lien_he_truoc(db, body)
     tm = DonThuongMaiService(db, svc.repo, svc.audit)
     try:
         order = tm.tao(actor=user, customer_id=body.customer_id,
@@ -105,6 +182,9 @@ def tao_don(
     except (DonThuongMaiError, DonThuongMaiNotFound) as e:
         db.rollback()
         raise _loi(e) from None
+    _gan_lien_he(db, order, body, quote)
+    db.commit()
+    _gan_bao_gia(db, qsvc, quote, order, user)
     _order_changed(order.order_no)
     return svc._detail(svc.repo.get_with_lines(order.id))
 
@@ -133,6 +213,7 @@ def sua_don(
     from .orders import _order_changed
 
     order = _don_cua(svc, authz, user, order_id)
+    _kiem_lien_he_truoc(db, body, order)
     tm = DonThuongMaiService(db, svc.repo, svc.audit)
     try:
         tm.sua_don(order=order, actor=user, customer_id=body.customer_id,
@@ -142,6 +223,8 @@ def sua_don(
     except (DonThuongMaiError, DonThuongMaiNotFound) as e:
         db.rollback()
         raise _loi(e) from None
+    _gan_lien_he(db, order, body, None)
+    db.commit()
     _order_changed(order.order_no)
     return svc._detail(svc.repo.get_with_lines(order_id))
 
@@ -201,10 +284,13 @@ class XuatHangState(BaseModel):
     kho: list[KhoXuatOut]
 
 
-def _ghi_so_duoc(authz: AuthorizationService, user: User, kho_id: int) -> bool:
+def _ghi_so_duoc(db: Session, authz: AuthorizationService, user: User, kho_id: int) -> bool:
     """Cùng luật ghi sổ ở màn Kho (`kho_voucher.post_voucher`): ô Lập phiếu của Kho. Dòng quyền từng kho
-    chỉ gác đọc số tồn, không gác ghi sổ — ở đây cũng vậy."""
-    return authz.can(user, "kho", "create")
+    chỉ gác đọc số tồn, không gác ghi sổ — ở đây cũng vậy. In Hà Phương: kho đã khai người quản lý thì chỉ
+    người đó ghi sổ; người bán khác bấm xuất là gửi yêu cầu xuất cho người quản lý."""
+    from ..services import quan_ly_kho
+
+    return authz.can(user, "kho", "create") and quan_ly_kho.duoc_lam_o_kho(db, user, kho_id)
 
 
 def _luot_out(db: Session, luots, order, xem_gia: bool) -> list[LuotXuatOut]:
@@ -246,7 +332,7 @@ def _state(db: Session, authz: AuthorizationService, user: User, order) -> XuatH
         con_lai={ln.id: max(int(ln.qty or 0) - da.get(ln.id, 0), 0) for ln in order.lines},
         # Kho người bán xuất được: mọi kho hàng thương mại đang dùng (yêu cầu xuất ai cũng gửi được).
         # Kho người đó có dòng quyền xếp trước — mặc định chọn kho đầu.
-        kho=sorted([KhoXuatOut(id=k.id, ma=k.ma, ten=k.ten, ghi_so_duoc=_ghi_so_duoc(authz, user, k.id))
+        kho=sorted([KhoXuatOut(id=k.id, ma=k.ma, ten=k.ten, ghi_so_duoc=_ghi_so_duoc(db, authz, user, k.id))
                     for k in khos], key=lambda k: (k.id not in duoc, k.ten)),
     )
 
@@ -263,7 +349,7 @@ def kho_xuat(
     # Chỉ kho có cờ kho hàng thương mại (13/11/2026) — tick ở danh mục Kho hàng.
     khos = db.query(KhoHang).filter(KhoHang.active.is_(True), KhoHang.la_kho_thuong_mai.is_(True)).order_by(
         KhoHang.ten).all()
-    return sorted([KhoXuatOut(id=k.id, ma=k.ma, ten=k.ten, ghi_so_duoc=_ghi_so_duoc(authz, user, k.id))
+    return sorted([KhoXuatOut(id=k.id, ma=k.ma, ten=k.ten, ghi_so_duoc=_ghi_so_duoc(db, authz, user, k.id))
                    for k in khos], key=lambda k: (k.id not in duoc, k.ten))
 
 
@@ -400,10 +486,10 @@ class BanNhanhIn(DonThuongMaiIn):
 
 @router.post("/ban-nhanh", response_model=OrderDetailOut, status_code=status.HTTP_201_CREATED)
 def ban_nhanh(
-    body: BanNhanhIn, svc: Service, db: Db, authz: Authz,
+    body: BanNhanhIn, svc: Service, db: Db, authz: Authz, qsvc: QSvc,
     user: Annotated[User, Depends(require_permission(MODULE, "create"))],
 ) -> OrderDetailOut:
-    return _ban_nhanh(body, svc, db, authz, user)
+    return _ban_nhanh(body, svc, db, authz, user, qsvc=qsvc)
 
 
 @router.post("/don/{order_id}/ban-nhanh", response_model=OrderDetailOut)
@@ -417,7 +503,7 @@ def ban_nhanh_don_nhap(
 
 
 def _ban_nhanh(body: BanNhanhIn, svc: OrderService, db: Session, authz: AuthorizationService, user: User,
-               order=None) -> OrderDetailOut:
+               order=None, qsvc: QuotationService | None = None) -> OrderDetailOut:
     from ..models.customer import Customer
     from ..services.ban_hang_cho_thu_chi import bao_hang_cho
     from ..services.order_service import OrderError
@@ -433,11 +519,16 @@ def _ban_nhanh(body: BanNhanhIn, svc: OrderService, db: Session, authz: Authoriz
     if body.thu is not None and not authz.can(user, "phieu_thu", "create"):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
                             detail="Bạn chưa có quyền lập phiếu thu — chọn Thanh toán sau.")
-    if body.xuat is not None and body.xuat.ghi_so and not _ghi_so_duoc(authz, user, body.xuat.kho_id):
+    if body.xuat is not None and body.xuat.ghi_so and not _ghi_so_duoc(db, authz, user, body.xuat.kho_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
                             detail="Bạn chưa có quyền ghi sổ kho này — bỏ chọn ghi sổ để gửi yêu cầu cho kho.")
 
     # 1) Kiểm hết trước khi ghi dòng đầu tiên.
+    if order is not None and body.quotation_id is not None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Chỉ gắn báo giá lúc tạo đơn mới.")
+    quote = _bao_gia_nguon(body, qsvc, authz, user) if qsvc is not None else None
+    _kiem_lien_he_truoc(db, body, order)
     pt_cot = None
     phieu = phieu_service(db)
     try:
@@ -475,6 +566,9 @@ def _ban_nhanh(body: BanNhanhIn, svc: OrderService, db: Session, authz: Authoriz
     except (DonThuongMaiError, DonThuongMaiNotFound) as e:
         db.rollback()
         raise _loi(e) from None
+    _gan_lien_he(db, order, body, quote)
+    db.commit()
+    _gan_bao_gia(db, qsvc, quote, order, user)
     scope = _scope(authz, user)
 
     def _do_dang(buoc: str, e: Exception) -> HTTPException:
@@ -554,7 +648,7 @@ def xuat_hang(
     from .kho_voucher import get_service as phieu_service
 
     order = _don_cua(svc, authz, user, order_id)
-    if body.ghi_so and not _ghi_so_duoc(authz, user, body.kho_id):
+    if body.ghi_so and not _ghi_so_duoc(db, authz, user, body.kho_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
                             detail="Bạn chưa có quyền ghi sổ kho này — bỏ chọn ghi sổ để gửi yêu cầu cho kho.")
     # Bản cài bật giao hàng kiểu Hà Phương: bắt chọn cách giao, kiểm TRƯỚC khi lập lượt.
@@ -603,3 +697,113 @@ def xuat_hang(
                             detail=f"Đã gửi yêu cầu xuất {req.ma} cho kho, nhưng chưa ghi sổ được: {loi_ghi_so}")
     db.expire_all()
     return _state(db, authz, user, svc.repo.get_with_lines(order_id))
+
+
+# --- Báo giá thương mại (docs/design-ha-phuong-30-11-2026.md phần 3) ------------------------------
+# Đọc, gửi khách, ghi kết quả, huỷ, in đi đường chung `/api/quotations/{id}` (cổng theo loại báo giá).
+# Ở đây chỉ phần riêng: tạo, sửa nháp, dữ liệu điền sẵn trang Tạo đơn.
+
+class BaoGiaThuongMaiIn(BaseModel):
+    customer_id: int
+    lines: list[DongThuongMaiIn] = Field(min_length=1)
+    valid_until: date | None = None
+    terms_text: str | None = Field(None, max_length=5000)
+    customer_note: str | None = Field(None, max_length=1000)
+    internal_note: str | None = Field(None, max_length=1000)
+    # Người liên hệ chọn từ danh bạ khách. Vắng = liên hệ chính (lúc tạo / đổi khách) hoặc giữ người cũ.
+    contact_id: int | None = None
+
+
+class KhungDonOut(BaseModel):
+    quotation_id: int
+    quote_number: str
+    customer_id: int | None
+    customer_name: str | None = None
+    contact_id: int | None = None
+    lines: list[DongThuongMaiIn]
+
+
+def _chi_tiet_bg(qsvc: QuotationService, q, authz: AuthorizationService, user: User):
+    from .quotations import _ra
+
+    return _ra(qsvc, q, authz.scope_for(user, MODULE_BG) or "own", authz, user)
+
+
+def _bg_cua(qsvc: QuotationService, authz: AuthorizationService, user: User, quotation_id: int):
+    from ..services.thuong_mai.bao_gia_thuong_mai import la_bao_gia_thuong_mai
+
+    try:
+        q = qsvc.get_quotation(quotation_id=quotation_id,
+                               scope=authz.scope_for(user, MODULE_BG) or "own", actor=user)
+    except (QuotationNotFound, QuotationForbidden):
+        q = None
+    if q is None or not la_bao_gia_thuong_mai(q):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy báo giá thương mại")
+    return q
+
+
+@router.post("/bao-gia", response_model=QuotationDetailOut, status_code=status.HTTP_201_CREATED)
+def tao_bao_gia(
+    body: BaoGiaThuongMaiIn, qsvc: QSvc, db: Db, authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE_BG, "create"))],
+) -> QuotationDetailOut:
+    from ..services.thuong_mai.bao_gia_thuong_mai import BaoGiaThuongMaiService
+
+    try:
+        q = BaoGiaThuongMaiService(qsvc).tao(
+            actor=user, customer_id=body.customer_id, lines=[ln.model_dump() for ln in body.lines],
+            valid_until=body.valid_until, terms_text=body.terms_text,
+            customer_note=body.customer_note, internal_note=body.internal_note,
+            **({"contact_id": body.contact_id} if "contact_id" in body.model_fields_set else {}))
+    except (LookupError, ValueError) as e:
+        db.rollback()
+        raise _loi(e) from None
+    _bao_gia_doi(q.quote_number)
+    return _chi_tiet_bg(qsvc, q, authz, user)
+
+
+@router.put("/bao-gia/{quotation_id}", response_model=QuotationDetailOut)
+def sua_bao_gia(
+    quotation_id: int, body: BaoGiaThuongMaiIn, qsvc: QSvc, db: Db, authz: Authz,
+    user: Annotated[User, Depends(require_quyen_bao_gia("update"))],
+) -> QuotationDetailOut:
+    from ..services.thuong_mai.bao_gia_thuong_mai import BaoGiaThuongMaiService
+
+    q = _bg_cua(qsvc, authz, user, quotation_id)
+    try:
+        BaoGiaThuongMaiService(qsvc).sua(
+            quote=q, actor=user, customer_id=body.customer_id, lines=[ln.model_dump() for ln in body.lines],
+            valid_until=body.valid_until, terms_text=body.terms_text,
+            customer_note=body.customer_note, internal_note=body.internal_note,
+            **({"contact_id": body.contact_id} if "contact_id" in body.model_fields_set else {}))
+    except (LookupError, ValueError) as e:
+        db.rollback()
+        raise _loi(e) from None
+    _bao_gia_doi(q.quote_number)
+    return _chi_tiet_bg(qsvc, q, authz, user)
+
+
+@router.get("/bao-gia/{quotation_id}/khung-don", response_model=KhungDonOut)
+def khung_don_tu_bao_gia(
+    quotation_id: int, qsvc: QSvc, authz: Authz,
+    user: Annotated[User, Depends(require_quyen_bao_gia("read"))],
+) -> KhungDonOut:
+    """Trang Tạo đơn thương mại mở từ báo giá: khách + các dòng khách đồng ý, đúng giá đã báo."""
+    from ..services.thuong_mai.bao_gia_thuong_mai import BaoGiaThuongMaiService
+
+    if not authz.can(user, MODULE, "create"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Bạn không có quyền tạo đơn thương mại")
+    q = _bg_cua(qsvc, authz, user, quotation_id)
+    try:
+        return KhungDonOut(**BaoGiaThuongMaiService(qsvc).khung_don(q))
+    except (LookupError, ValueError) as e:
+        raise _loi(e) from None
+
+
+def _bao_gia_doi(ma: str) -> None:
+    """Real-time: danh sách báo giá đang mở ở máy người khác tự nạp lại (cùng sự kiện báo giá in ấn)."""
+    from ..doi_tuong_nhan import MAN_BAN_HANG
+    from ..realtime import hub
+
+    hub.gui({"type": "quote_pending_changed", "code": ma}, quyen=MAN_BAN_HANG)
+

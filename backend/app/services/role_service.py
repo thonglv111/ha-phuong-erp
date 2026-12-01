@@ -308,6 +308,7 @@ class RoleService:
         from ..deps import O_CHET_DA_XAC_MINH
         from ..repositories.quyen_kho_repo import QuyenKhoRepository
         from .quyen_kho import khoa_kho, la_khoa_kho
+        from .quyen_loai_chung_tu import tach_loai
         from .quyen_ke_hoach import khoa_ke_hoach, la_khoa_ke_hoach
         from .quyen_to import doc_cay, khoa_to
 
@@ -350,7 +351,9 @@ class RoleService:
                     continue  # dòng mồ côi (cây vừa đổi, chưa đồng bộ) — không bày ra
                 tinh.append({
                     "key": m.key,
-                    "label": m.label,
+                    # Bản cài tách đơn thương mại (In Hà Phương) gọi đơn còn lại là "Đơn hàng sản xuất".
+                    "label": ("Đơn hàng sản xuất" if m.key == "don_hang_ban" and tach_loai()
+                              else m.label),
                     "viec_chet": sorted(a for (k, a) in O_CHET_DA_XAC_MINH if k == m.key),
                 })
             else:

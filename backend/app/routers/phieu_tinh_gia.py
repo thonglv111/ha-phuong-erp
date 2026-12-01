@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
 from ..deps import get_authorization_service, require_permission
+from ..phan_he import CHEP_HANG_KHACH_KHAC, tat
 from ..models.phieu_tinh_gia import (
     PhieuChiPhiKhac, PhieuThanhPham, PhieuThanhPhan, PhieuTinhGia, PhieuBuocVatTu,
 )
@@ -617,11 +618,20 @@ def san_pham_tai_ban_goi_y(
     customer_id: int = Query(...),
     q: str = Query(default=""),
     size: int = Query(default=20, ge=1, le=50),
+    khach_khac: bool = Query(default=False),
 ) -> list[dict]:
     """Thành phẩm CỦA KHÁCH đầu phiếu để chọn tái bản (11/10/2026 — trước đó chung mọi khách, khoá
-    theo tên). Đặt TRƯỚC route `/{p_id}` (int) — lý do như `/stats`. Khách ngoài phạm vi → rỗng."""
+    theo tên). Đặt TRƯỚC route `/{p_id}` (int) — lý do như `/stats`. Khách ngoài phạm vi → rỗng.
+
+    `khach_khac=1` (In Hà Phương, cờ `chep_hang_khach_khac`): hàng của KHÁCH KHÁC trong phạm vi người
+    lập, để chép cấu hình. Cờ tắt → rỗng."""
     if not _khach_trong_pham_vi(db, customer_id, user, authz):
         return []
+    if khach_khac:
+        if tat(CHEP_HANG_KHACH_KHAC):
+            return []
+        return san_pham_tai_ban_service.tim_kiem_khach_khac(
+            db, customer_id, q, _owner_ids_for_scope(db, user, authz), size)
     return san_pham_tai_ban_service.tim_kiem(db, customer_id, q, size)
 
 
@@ -640,9 +650,15 @@ def san_pham_tai_ban_chi_tiet(
     user: Annotated[User, Depends(require_permission(MODULE, "read"))],
     _ruot: RuotGia,
     customer_id: int = Query(...),
+    khach_khac: bool = Query(default=False),
 ) -> dict:
-    row = (san_pham_tai_ban_service.lay_chi_tiet(db, customer_id, id)
-           if _khach_trong_pham_vi(db, customer_id, user, authz) else None)
+    if not _khach_trong_pham_vi(db, customer_id, user, authz):
+        row = None
+    elif khach_khac:
+        row = (None if tat(CHEP_HANG_KHACH_KHAC) else san_pham_tai_ban_service.lay_chi_tiet_khach_khac(
+            db, customer_id, id, _owner_ids_for_scope(db, user, authz)))
+    else:
+        row = san_pham_tai_ban_service.lay_chi_tiet(db, customer_id, id)
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                             detail="Không tìm thấy sản phẩm tái bản của khách này")

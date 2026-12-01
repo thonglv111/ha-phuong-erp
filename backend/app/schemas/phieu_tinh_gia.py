@@ -92,6 +92,9 @@ class SanPhamTaiBanGoiY(BaseModel):
     don_vi: str | None = None
     so_thanh_phan: int = 0
     tai_ban_luc: datetime | None = None
+    # Hàng của KHÁCH KHÁC (In Hà Phương, cờ `chep_hang_khach_khac`): chọn là chép cấu hình, KHÔNG gắn mã.
+    khach_ten: str | None = None
+    cua_khach_khac: bool = False
 
 
 class SanPhamTaiBanChiTiet(BaseModel):
@@ -100,6 +103,7 @@ class SanPhamTaiBanChiTiet(BaseModel):
     ma: str
     ten: str
     thanh_phans: list["ThanhPhanIn"] = Field(default_factory=list)
+    khach_ten: str | None = None
 
 
 class TaiBanNhan(BaseModel):
@@ -256,6 +260,7 @@ class PhieuTinhGiaCreate(BaseModel):
     contact_phone_snapshot: str | None = Field(default=None, max_length=30)
     contact_title_snapshot: str | None = Field(default=None, max_length=120)
     contact_email_snapshot: str | None = Field(default=None, max_length=255)
+    contact_id: int | None = None   # người nhận chọn từ danh bạ khách (lọc theo người liên hệ)
     thanh_phans: list[ThanhPhanIn] | None = None
 
 
@@ -273,6 +278,7 @@ class PhieuTinhGiaKhachHangPatch(BaseModel):
     contact_phone_snapshot: str | None = Field(default=None, max_length=30)
     contact_title_snapshot: str | None = Field(default=None, max_length=120)
     contact_email_snapshot: str | None = Field(default=None, max_length=255)
+    contact_id: int | None = None   # người nhận chọn từ danh bạ khách (lọc theo người liên hệ)
 
 
 class PhieuTinhGiaUpdate(BaseModel):
@@ -331,6 +337,7 @@ class PhieuTinhGiaOut(BaseModel):
     contact_phone_snapshot: str | None = None
     contact_title_snapshot: str | None = None
     contact_email_snapshot: str | None = None
+    contact_id: int | None = None
     thanh_phans: list[ThanhPhanOut] = Field(default_factory=list)
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -393,6 +400,7 @@ class PhieuTinhGiaOutRutGon(BaseModel):
     contact_phone_snapshot: str | None = None
     contact_title_snapshot: str | None = None
     contact_email_snapshot: str | None = None
+    contact_id: int | None = None
     thanh_phans: list[ThanhPhanRutGonOut] = Field(default_factory=list)
     # Router gán tay từ `result_json` (không đọc được từ ORM) — xem `get_item`.
     nhom_tong: list[NhomTongOut] = Field(default_factory=list)

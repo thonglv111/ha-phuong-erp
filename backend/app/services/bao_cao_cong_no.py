@@ -216,6 +216,32 @@ def _tong(items: list[dict]) -> dict:
 LOAI_HOAN = frozenset({"hoan_tien_khach", "hoan_tien"})
 
 
+#: Loại chứng từ của SỐ DƯ CHUYỂN TỪ MISA (bảng `cong_no_so_du`, 30/11/2026).
+LOAI_SO_DU_MISA = "so_du_misa"
+
+
+def _chung_tu_so_du(repo, phan_he: str, *, den_ngay: date) -> list[dict]:
+    """Số dư nhập từ file "Tổng hợp công nợ" của MISA, mỗi đối tượng MỘT chứng từ đặt đúng ngày của
+    số dư: kỳ bắt đầu SAU ngày đó thì nó vào đầu kỳ, kỳ chứa ngày đó thì nó là phát sinh.
+
+    Không vào phân tuổi nợ: MISA không cho biết số dư gồm những hoá đơn nào, hạn bao giờ.
+    `repo` không có phiên DB (repo giả của test) ⇒ không có số dư."""
+    db = getattr(repo, "db", None)
+    if db is None:
+        return []
+    from ..repositories.misa_repo import MisaRepository
+
+    ra = []
+    for sd, ma, ten in MisaRepository(db).so_du_kem_doi_tuong(phan_he, den_ngay=den_ngay):
+        ra.append({
+            "doi_tuong_id": sd.doi_tuong_id, "ten": ten, "ma": ma, "ngay": sd.ngay,
+            "loai": LOAI_SO_DU_MISA, "net": int(sd.du_no) - int(sd.du_co),
+            "so_ct": "", "dien_giai": "Số dư chuyển từ MISA", "luc": sd.created_at,
+            "tk_doi_ung": "",
+        })
+    return ra
+
+
 def _so_hoa_don(hd) -> str:
     """Số hiển thị của hoá đơn bán. Chưa điền số thì lùi về id — sổ không được có dòng trống số."""
     so = (hd.invoice_number or "").strip()
@@ -919,7 +945,7 @@ def tong_hop_phai_thu(
     ban_ky: dict[int | None, int] = {}
     chung_tu = _chung_tu_phai_thu(
         hoa_don, phieu, khach_don, ma_khach, hoan_khach, den_ngay, mat=False
-    )
+    ) + _chung_tu_so_du(repo, "phai_thu", den_ngay=den_ngay)
     for ct in chung_tu:
         gom.cong(
             gom.muc(ct["doi_tuong_id"], ct["ten"], ct["ma"]), ct["ngay"], ct["net"],
@@ -1005,7 +1031,7 @@ def tong_hop_phai_tra(
     # --- PS Có (hàng đã nhận theo từng ĐỢT GIAO) + PS Nợ (phiếu chi) + PS Có (NCC hoàn tiền) ---
     # Đi qua ĐÚNG luồng chứng từ mà sổ chi tiết dùng, không tự lặp lại luật ngày/dấu ở đây.
     chung_tu = _chung_tu_phai_tra(don, chi, hoan, ma_ncc, den_ngay=den_ngay)
-    for ct in chung_tu:
+    for ct in chung_tu + _chung_tu_so_du(repo, "phai_tra", den_ngay=den_ngay):
         gom.cong(
             gom.muc(ct["doi_tuong_id"], ct["ten"], ct["ma"]), ct["ngay"], ct["net"],
             hoan=ct["loai"] in LOAI_HOAN,
@@ -1062,7 +1088,8 @@ def so_chi_tiet_phai_thu(
     phieu = [p for p in phieu if _khach_cua_phieu_thu(p, khach_don) == doi_tuong_id]
     repo.nap_mat_phieu_thu(phieu)
     return _so_chi_tiet(
-        _chung_tu_phai_thu(hoa_don, phieu, khach_don, ma_khach, hoan_khach, den_ngay),
+        _chung_tu_phai_thu(hoa_don, phieu, khach_don, ma_khach, hoan_khach, den_ngay)
+        + _chung_tu_so_du(repo, "phai_thu", den_ngay=den_ngay),
         doi_tuong_id=doi_tuong_id,
         tu_ngay=tu_ngay,
         den_ngay=den_ngay,
@@ -1078,7 +1105,8 @@ def so_chi_tiet_phai_tra(
     """Sổ chi tiết TK 331 của một nhà cung cấp. `doi_tuong_id=None` = dòng không gắn NCC (dữ liệu cũ)."""
     don, chi, hoan, ma_ncc = _nap_phai_tra(repo, purchases, den_ngay=den_ngay)
     return _so_chi_tiet(
-        _chung_tu_phai_tra(don, chi, hoan, ma_ncc, den_ngay=den_ngay),
+        _chung_tu_phai_tra(don, chi, hoan, ma_ncc, den_ngay=den_ngay)
+        + _chung_tu_so_du(repo, "phai_tra", den_ngay=den_ngay),
         doi_tuong_id=doi_tuong_id,
         tu_ngay=tu_ngay,
         den_ngay=den_ngay,
@@ -1145,7 +1173,8 @@ def so_chi_tiet_tat_ca_phai_thu(repo, *, tu_ngay: date, den_ngay: date, loc=TAT_
     """Sổ chi tiết TK 131 của MỌI khách có số trong kỳ — hoặc đúng một khách (`loc`)."""
     hoa_don, phieu, khach_don, ma_khach, hoan_khach = _nap_phai_thu(repo, den_ngay=den_ngay, dong=False)
     return _so_chi_tiet_moi_doi_tuong(
-        _chung_tu_phai_thu(hoa_don, phieu, khach_don, ma_khach, hoan_khach, den_ngay),
+        _chung_tu_phai_thu(hoa_don, phieu, khach_don, ma_khach, hoan_khach, den_ngay)
+        + _chung_tu_so_du(repo, "phai_thu", den_ngay=den_ngay),
         tu_ngay=tu_ngay, den_ngay=den_ngay, tk=TK_PHAI_THU,
         tieu_de="SỔ CHI TIẾT CÔNG NỢ PHẢI THU", ten_khong_gan=KHONG_GAN_TEN_THU, loc=loc,
     )
@@ -1157,7 +1186,8 @@ def so_chi_tiet_tat_ca_phai_tra(
     """Sổ chi tiết TK 331 của MỌI nhà cung cấp có số trong kỳ — hoặc đúng một NCC (`loc`)."""
     don, chi, hoan, ma_ncc = _nap_phai_tra(repo, purchases, den_ngay=den_ngay)
     return _so_chi_tiet_moi_doi_tuong(
-        _chung_tu_phai_tra(don, chi, hoan, ma_ncc, den_ngay=den_ngay),
+        _chung_tu_phai_tra(don, chi, hoan, ma_ncc, den_ngay=den_ngay)
+        + _chung_tu_so_du(repo, "phai_tra", den_ngay=den_ngay),
         tu_ngay=tu_ngay, den_ngay=den_ngay, tk=TK_PHAI_TRA,
         tieu_de="SỔ CHI TIẾT CÔNG NỢ PHẢI TRẢ", ten_khong_gan=KHONG_GAN_TEN_TRA, loc=loc,
     )
