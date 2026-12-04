@@ -27,6 +27,8 @@ import {
 import type { NavigateFn } from "../../../../components/AppShell";
 import { EmptyState } from "../../../../components/EmptyState";
 import { homNayVN } from "../../../../utils/ky";
+import { useKhiTickDoi } from "../../../../hooks/useKhiTickDoi";
+import { DongMayCham } from "../components/DongMayCham";
 import { GpsRadarMap2D } from "../components/GpsRadarMap2D";
 import { MyHistoryModal } from "../modals/MyHistoryModal";
 import {
@@ -49,8 +51,11 @@ export function MyCheckIn({
   canDatDiem,
   coQuyenGhi,
   navigate,
+  eventTick = 0,
 }: {
   token: string;
+  /** Tăng theo sự kiện SSE nhóm nhân sự (vd `device_decision`) → nạp lại trạng thái, dòng Máy chấm công tự đổi. */
+  eventTick?: number;
   /** Ô Điểm chấm công (`manage_locations`) — nút "Đặt điểm chấm công tại đây" tạo điểm mới, máy chủ
    *  đòi đúng ô này (#37, 18/10/2026: trước gác bằng ô Thao tác chung, có Thao tác bấm ra 403). */
   canDatDiem: boolean;
@@ -104,6 +109,7 @@ export function MyCheckIn({
   useEffect(() => {
     load();
   }, [load]);
+  useKhiTickDoi(eventTick, load);
 
   // Clock live update
   useEffect(() => {
@@ -413,6 +419,8 @@ export function MyCheckIn({
                 {status.check_block_reason}
               </div>
             )}
+
+            {status.may_cham && <DongMayCham token={token} may={status.may_cham} onDoi={load} />}
 
             {/* Glow Pulsing Radar Button */}
             <div className="cc-radar-container" style={{ margin: "24px 0" }}>

@@ -535,6 +535,9 @@ export type QuoteEvent =
   // Yêu cầu chỉnh công (E7, 08/09/2026): gửi/huỷ → người duyệt refetch; duyệt/từ chối → đẩy đúng NV.
   | { type: "adjust_pending_changed"; code?: string }
   | { type: "adjust_decision"; code?: string; decision: "approved" | "rejected" }
+  // Máy chấm công (04/12/2026): gửi/huỷ yêu cầu → người duyệt tải lại; duyệt/từ chối/thu hồi → đẩy đúng NV.
+  | { type: "device_pending_changed" }
+  | { type: "device_decision"; decision: "approved" | "rejected" | "revoked" }
   | { type: "el_decision"; code?: string; decision: "approved" | "rejected" }
   // Quản lý đổi ca của một người → đẩy RIÊNG cho chính người đó (5 đường: lưới phân ca, panel
   // Gán ca, gán hàng loạt, sửa hồ sơ, gỡ mốc). `count` = số thay đổi trong lần lưu đó.
@@ -5748,6 +5751,55 @@ export interface TodaySummary {
   ot_minutes: number;
 }
 
+/** Trạng thái một máy chấm công (bảng `attendance_devices`). */
+export type TrangThaiMayCham = "cho_duyet" | "dang_dung" | "tu_choi" | "thu_hoi" | "huy";
+
+/** Một máy chấm công của chính nhân viên (`/me/status`, `/me/device/*`). `ten_may` do máy chủ đọc từ User-Agent. */
+export interface DeviceOut {
+  id: number;
+  ten_may: string;
+  trang_thai: TrangThaiMayCham;
+  requested_at: string | null;
+  decided_at?: string | null;
+  decision_note?: string | null;
+  last_used_at?: string | null;
+}
+
+/** Trạng thái của TRÌNH DUYỆT đang dùng đối với máy chấm công (suy từ cookie `cham_cong_may`). */
+export type TrangThaiMayNay =
+  | "chua_dang_ky"
+  | "cho_duyet"
+  | "dang_dung"
+  | "tu_choi"
+  | "thu_hoi"
+  | "cua_nguoi_khac";
+
+export interface MayChamStatus {
+  trang_thai_may_nay: TrangThaiMayNay;
+  may_nay: DeviceOut | null;
+  may_dang_dung: DeviceOut | null;
+  /** Công tắc toàn công ty "Chỉ chấm trên máy đã duyệt". */
+  bat_buoc: boolean;
+}
+
+/** Một dòng ở tab Máy chấm công (người duyệt). */
+export interface DeviceRow {
+  id: number;
+  employee_id: number;
+  ten_nhan_vien: string | null;
+  ma_nhan_vien: string | null;
+  phong_ban: string | null;
+  ten_may: string;
+  trang_thai: TrangThaiMayCham;
+  requested_at: string | null;
+  decided_by_name: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  last_used_at: string | null;
+  /** Tên máy đang dùng hiện tại của người đó (nếu có) — có thì đây là yêu cầu ĐỔI máy. */
+  may_dang_dung_cu: string | null;
+}
+
 export interface AttendanceStatus {
   has_employee: boolean;
   employee_name: string | null;
@@ -5759,6 +5811,8 @@ export interface AttendanceStatus {
   locations_configured: boolean;
   shift: MyShift | null;         // ca mặc định của NV (nếu đã gán)
   today: TodaySummary | null;    // tóm tắt "Hôm nay của tôi"
+  /** Máy chấm công (04/12/2026). Máy chủ cũ chưa trả thì vắng ⇒ dòng máy không hiện. */
+  may_cham?: MayChamStatus;
 }
 
 export interface WorkShift {
@@ -5980,6 +6034,8 @@ export interface ShiftChange {
 }
 export interface AttendanceNotify {
   unseen_shift_changes: number;
+  /** Số máy chấm công đang chờ duyệt trong phạm vi người xem (0 nếu không có ô Duyệt). */
+  may_cham_cho_duyet?: number;
 }
 
 // --- Nghỉ phép (leave) ---
@@ -13899,6 +13955,39 @@ export const api = {
       return authed<AttendancePreview>("/api/attendance/me/preview", token, {
         method: "POST",
         body: JSON.stringify({ latitude, longitude, accuracy }),
+      });
+    },
+    /** Đăng ký trình duyệt này làm máy chấm công — máy chủ đặt cookie `cham_cong_may`
+     *  (`credentials: "include"` đã gắn sẵn ở `request`). 409 nếu máy đang là của người khác. */
+    registerDevice(token: string): Promise<DeviceOut> {
+      return authed<DeviceOut>("/api/attendance/me/device/register", token, { method: "POST" });
+    },
+    cancelDevice(token: string): Promise<DeviceOut> {
+      return authed<DeviceOut>("/api/attendance/me/device/cancel", token, { method: "POST" });
+    },
+    /** Danh sách máy chấm công trong phạm vi người duyệt: `trang_thai` cho_duyet|dang_dung|all, `q`, `page`, `size`. */
+    listDevices(token: string, p: { trang_thai?: string; q?: string; page?: number; size?: number }): Promise<PagedTab<DeviceRow>> {
+      return authed<PagedTab<DeviceRow>>(`/api/attendance/devices${qs(p)}`, token);
+    },
+    approveDevice(token: string, id: number): Promise<DeviceRow> {
+      return authed<DeviceRow>(`/api/attendance/devices/${id}/approve`, token, { method: "POST" });
+    },
+    rejectDevice(token: string, id: number, note: string): Promise<DeviceRow> {
+      return authed<DeviceRow>(`/api/attendance/devices/${id}/reject`, token, {
+        method: "POST", body: JSON.stringify({ note }),
+      });
+    },
+    revokeDevice(token: string, id: number, note?: string): Promise<DeviceRow> {
+      return authed<DeviceRow>(`/api/attendance/devices/${id}/revoke`, token, {
+        method: "POST", body: JSON.stringify({ note: note || null }),
+      });
+    },
+    deviceSettings(token: string): Promise<{ bat_buoc: boolean }> {
+      return authed<{ bat_buoc: boolean }>("/api/attendance/device-settings", token);
+    },
+    setDeviceSettings(token: string, batBuoc: boolean): Promise<{ bat_buoc: boolean }> {
+      return authed<{ bat_buoc: boolean }>("/api/attendance/device-settings", token, {
+        method: "PUT", body: JSON.stringify({ bat_buoc: batBuoc }),
       });
     },
     myLogs(token: string): Promise<{ items: AttendanceLog[] }> {

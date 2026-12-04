@@ -29,6 +29,7 @@ import { soKetQuaKiemCuoi, toastKhoNhapThanhPham } from "../pages/kcs/kcsNhan";
 import { num } from "../pages/keHoachSxShared";
 import { kenhCuaNav, loiNhacCua, navCuaKenh } from "../lib/thongBaoMan";
 import { toLaDauTien } from "../lib/banToLa";
+import { SU_KIEN_TOAST, type SacToast } from "../lib/toastNoi";
 import type { KhoNhapSeed } from "../pages/KhoDeNghiPage";
 // Danh mục rebuild (config .tsx — render pill JSX). Nạp TĨNH: bảng này quyết định định tuyến
 // (`REBUILD_CONFIGS[baseId]`) nên phải có ngay, không chờ được.
@@ -356,6 +357,15 @@ export function AppShell() {
     },
     [],
   );
+  // Màn con (vd dòng Máy chấm công) bắn toast qua `phatToast` (lib/toastNoi.ts).
+  useEffect(() => {
+    const nghe = (ev: Event) => {
+      const d = (ev as CustomEvent<{ text: string; tone: SacToast }>).detail;
+      if (d?.text) pushToast(d.text, d.tone ?? "info");
+    };
+    window.addEventListener(SU_KIEN_TOAST, nghe);
+    return () => window.removeEventListener(SU_KIEN_TOAST, nghe);
+  }, [pushToast]);
 
   // Single navigation entrypoint: switches the active screen AND carries an optional
   // payload (pinned customer / document to open). A fresh params OBJECT each call does
@@ -949,6 +959,20 @@ export function AppShell() {
           : `✕ Yêu cầu chỉnh công ngày ${e.code ?? ""} bị từ chối — xem lý do ở Chấm công`,
         e.decision === "approved" ? "ok" : "warn",
       );
+      napBadge("tat_ca", reloadBadges);
+    } else if (e.type === "device_decision") {
+      // Máy chấm công của chính mình vừa được duyệt / từ chối / thu hồi (04/12/2026). Lý do từ chối nằm ở
+      // dòng Máy chấm công — màn "Chấm công của tôi" tự nạp lại theo eventTick.
+      pushToast(
+        e.decision === "approved"
+          ? "✓ Máy chấm công đã được duyệt"
+          : e.decision === "rejected"
+            ? "✕ Máy chấm công bị từ chối — xem lý do ở Chấm công"
+            : "✕ Máy chấm công đã bị thu hồi",
+        e.decision === "approved" ? "ok" : "warn",
+      );
+      napBadge("tat_ca", reloadBadges);
+    } else if (readable.has("cham_cong") && e.type === "device_pending_changed") {      // Có yêu cầu máy chấm công mới/huỷ → người duyệt refetch (tab Máy chấm công tự tải lại theo eventTick).
       napBadge("tat_ca", reloadBadges);
     } else if (readable.has("cham_cong") && e.type === "adjust_pending_changed") {
       // Có yêu cầu chỉnh công mới/huỷ → người duyệt refetch (tab đang mở tự tải lại theo eventTick).
