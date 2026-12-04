@@ -470,7 +470,7 @@ class HoaDonBanService:
             hd.ghi_chu = _chuan(truong["ghi_chu"])
         if lines is not None:
             if hd.loai == LOAI_CT_DIEU_CHINH:
-                raise HoaDonBanConflict("Chứng từ điều chỉnh không sửa dòng — huỷ rồi lập lại.")
+                raise HoaDonBanConflict("Chứng từ điều chỉnh không sửa dòng — hủy rồi lập lại.")
             if self.repo.co_phieu_thu(hd.id):
                 raise HoaDonBanConflict("Chứng từ đã có phiếu thu — không sửa dòng. Dùng hóa đơn điều chỉnh hoặc thay thế.")
             if self.repo.dieu_chinh_hieu_luc_cua([hd.id], ca_da_huy=True):
@@ -478,7 +478,7 @@ class HoaDonBanService:
             from ...repositories.accounting_repo import AccountingRepository
 
             if any(AccountingRepository(self.repo.db).da_chi_ck_ke([hd.id]).values()):
-                raise HoaDonBanConflict("Chứng từ đã có phiếu chi chiết khấu/kê — huỷ phiếu chi trước khi sửa dòng.")
+                raise HoaDonBanConflict("Chứng từ đã có phiếu chi chiết khấu/kê — hủy phiếu chi trước khi sửa dòng.")
             rows, don_theo_id, canh_bao = self._dung_dong(
                 hd.customer_id, lines, bo_qua_hoa_don_id=hd.id,
                 ngay_chung_tu=hd.ngay_chung_tu, invoice_date=hd_date)
@@ -510,19 +510,19 @@ class HoaDonBanService:
         if hd.status == SALES_INVOICE_CANCELLED:
             raise HoaDonBanConflict("Hóa đơn đã hủy rồi.")
         if hd.status == SALES_INVOICE_REPLACED:
-            raise HoaDonBanConflict("Chứng từ đã bị thay thế — không huỷ được.")
+            raise HoaDonBanConflict("Chứng từ đã bị thay thế — không hủy được.")
         if hd.loai == LOAI_CT_THAY_THE:
             # Huỷ chứng từ thay thế sẽ để các gốc "bị thay thế" mà không còn chứng từ nào sinh nợ.
             raise HoaDonBanConflict(
-                "Chứng từ thay thế không huỷ được — sai thì điều chỉnh, hoặc thay thế lại bằng chứng từ khác.")
+                "Chứng từ thay thế không hủy được — sai thì điều chỉnh, hoặc thay thế lại bằng chứng từ khác.")
         if hd.loai != LOAI_CT_DIEU_CHINH and self.repo.dieu_chinh_hieu_luc_cua([hd.id]):
-            raise HoaDonBanConflict("Chứng từ đã có hóa đơn điều chỉnh — huỷ điều chỉnh trước.")
+            raise HoaDonBanConflict("Chứng từ đã có hóa đơn điều chỉnh — hủy điều chỉnh trước.")
         ly_do = _chuan(reason)
         if not ly_do:
             raise HoaDonBanValidationError("Lý do hủy không được để trống.")
         # Khách đã trả vẫn huỷ được: phiếu thu giữ nguyên, tiền về quỹ của đơn. Đã chi CK/kê thì chặn.
         if any(AccountingRepository(self.repo.db).da_chi_ck_ke([hd.id]).values()):
-            raise HoaDonBanConflict("Hóa đơn đã có phiếu chi chiết khấu/kê — huỷ phiếu chi trước.")
+            raise HoaDonBanConflict("Hóa đơn đã có phiếu chi chiết khấu/kê — hủy phiếu chi trước.")
         loi = loi_ky_khoa(self.repo.db, hd)
         if loi:
             raise HoaDonBanValidationError(loi)

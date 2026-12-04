@@ -60,7 +60,7 @@ function BangDongSua({ dong, setDong, thu, donCoThe }: {
 
   return (
     <>
-      <div className="lds-bang">
+      <div className="lds-bang hdb-bang">
         <table className="lds-g" aria-label="Dòng hàng đang sửa" style={{ minWidth: 900 }}>
           <thead>
             <tr>
@@ -486,7 +486,7 @@ export function HopDieuChinh({ hd, token, onXong, onDong, onDo }: {
       <p className="kt-ghi">
         Dùng khi hóa đơn thật sai số lượng hay đơn giá, hoặc khách trả hàng hay được giảm giá. Chứng từ gốc vẫn giữ nguyên. Mỗi dòng nhập số lượng hoặc tiền trước thuế, trừ thì gõ dấu trừ phía trước.
       </p>
-      <div className="lds-bang">
+      <div className="lds-bang hdb-bang">
         <table className="lds-g" aria-label="Dòng điều chỉnh" style={{ minWidth: 860 }}>
           <thead>
             <tr>

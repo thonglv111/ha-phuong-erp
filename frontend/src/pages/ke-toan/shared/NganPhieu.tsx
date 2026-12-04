@@ -145,8 +145,9 @@ export function MenuThaoTac({ muc }: { muc: MucMenu[] }) {
 }
 
 /** Trạng thái khung Hủy phiếu. `goiHuy` gọi máy chủ; xong thì `onXong` nhận phiếu đã hủy.
- *  `goiHuy` null (chưa có token) ⇒ bấm Hủy không gọi gì, như bản cũ. */
-export function useHuyPhieu<T>(goiHuy: ((lyDo: string) => Promise<T>) | null, onXong: (p: T) => void) {
+ *  `goiHuy` null (chưa có token) ⇒ bấm Hủy không gọi gì, như bản cũ. `ten`: gọi đối tượng là gì trong câu báo
+ *  (mặc định "phiếu"; Hóa đơn bán "chứng từ", Hóa đơn mua "hóa đơn"). */
+export function useHuyPhieu<T>(goiHuy: ((lyDo: string) => Promise<T>) | null, onXong: (p: T) => void, ten = "phiếu") {
   const [mo, setMo] = useState(false);
   const [lyDo, setLyDoTho] = useState("");
   const [loi, setLoi] = useState<string | null>(null);
@@ -160,7 +161,7 @@ export function useHuyPhieu<T>(goiHuy: ((lyDo: string) => Promise<T>) | null, on
   async function xacNhan() {
     if (!goiHuy) return;
     if (!lyDo.trim()) {
-      setLoi("Ghi lý do để người xem sổ sau này hiểu vì sao phiếu bị hủy.");
+      setLoi(`Ghi lý do để người xem sổ sau này hiểu vì sao ${ten} bị hủy.`);
       return;
     }
     setDangHuy(true);
@@ -171,7 +172,7 @@ export function useHuyPhieu<T>(goiHuy: ((lyDo: string) => Promise<T>) | null, on
       setLyDoTho("");
       onXong(p);
     } catch (e) {
-      setLoi(e instanceof ApiError ? e.message : "Không hủy được phiếu.");
+      setLoi(e instanceof ApiError ? e.message : `Không hủy được ${ten}.`);
     } finally {
       setDangHuy(false);
     }

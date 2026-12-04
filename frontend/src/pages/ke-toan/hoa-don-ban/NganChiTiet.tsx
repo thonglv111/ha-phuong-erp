@@ -111,6 +111,7 @@ export function NganChiTiet({
       setHd(r);
       thayDoi();
     },
+    "chứng từ",
   );
 
   const conHieuLuc = hd.status === "issued";
@@ -301,7 +302,7 @@ export function NganChiTiet({
 function TabDong({ hd, daNap }: { hd: HoaDonBan; daNap: boolean }) {
   if (!daNap && hd.lines.length === 0) return <p className="lds-mu">Đang tải…</p>;
   return (
-    <div className="lds-bang">
+    <div className="lds-bang hdb-bang">
       <table className="lds-g" aria-label="Dòng hàng của chứng từ" style={{ minWidth: 960 }}>
         <thead>
           <tr>
@@ -349,7 +350,7 @@ function TabPhan({ hd, daNap }: { hd: HoaDonBan; daNap: boolean }) {
   if (!daNap && hd.parts.length === 0) return <p className="lds-mu">Đang tải…</p>;
   return (
     <>
-      <div className="lds-bang">
+      <div className="lds-bang hdb-bang">
         <table className="lds-g" aria-label="Phần theo đơn" style={{ minWidth: 480 }}>
           <thead>
             <tr>

@@ -84,7 +84,8 @@ class HoaDonMuaRepository:
         cau = select(PurchaseInvoice).where(
             PurchaseInvoice.supplier_id == supplier_id,
             PurchaseInvoice.invoice_symbol == invoice_symbol,
-            PurchaseInvoice.invoice_number == invoice_number,
+            # Số hóa đơn so không phân biệt hoa thường: "hd-01" và "HD-01" cùng NCC là một tờ.
+            func.upper(PurchaseInvoice.invoice_number) == invoice_number.upper(),
             PurchaseInvoice.status == PI_ISSUED,
         )
         if bo_qua_id is not None:

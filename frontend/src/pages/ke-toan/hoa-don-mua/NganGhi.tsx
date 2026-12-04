@@ -15,6 +15,7 @@ import {
 } from "../../../api/client";
 import { useAuth } from "../../../auth/useAuth";
 import { ChonNgay } from "../../../components/ChonNgay";
+import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { OGoDinhDang } from "../../../components/OGoDinhDang";
 import { OSoLe } from "../../../components/OSoLe";
 import { ChipTT, soVN } from "../../../components/LuoiDs";
@@ -253,6 +254,9 @@ export function NganGhi({
 
   const codo = nccId != null && (tich.size > 0 || buoc === 2);
   const dangNap = nccId != null && ds === null && !loiDs;
+  // Nút Đóng ở chân ngăn đi qua cùng chốt hỏi như nút X và phím Esc của NganPhai.
+  const [hoiDong, setHoiDong] = useState(false);
+  const bamDongChan = () => { if (codo) setHoiDong(true); else onDong(); };
 
   return (
     <NganPhai
@@ -279,7 +283,7 @@ export function NganGhi({
             {nccId == null && <span className="hdb-goi">Chọn nhà cung cấp trước</span>}
           </span>
           <span className="hdb-chan-phai">
-            <button type="button" className="kt-btn kt-btn--tron" onClick={onDong}>Đóng</button>
+            <button type="button" className="kt-btn kt-btn--tron" onClick={bamDongChan}>Đóng</button>
             <button key="tiep" type="button" className="kt-btn kt-btn--chinh"
               disabled={nccId == null} onClick={tiep}
               title={tich.size === 0 ? "Không tích dòng nào thì hóa đơn chỉ có dòng dịch vụ" : undefined}>
@@ -295,7 +299,7 @@ export function NganGhi({
             {coLech && <ChipTT mau="cam">Lệch</ChipTT>}
           </span>
           <span className="hdb-chan-phai">
-            <button type="button" className="kt-btn kt-btn--tron" onClick={onDong}>Đóng</button>
+            <button type="button" className="kt-btn kt-btn--tron" onClick={bamDongChan}>Đóng</button>
             <button key="ghi" type="submit" form={idForm} className="kt-btn kt-btn--chinh" disabled={dangGhi || dong.length === 0}>
               {dangGhi ? "Đang lưu…" : sua ? "Lưu" : "Ghi hóa đơn mua"}
             </button>
@@ -493,6 +497,10 @@ export function NganGhi({
           </section>
         </form>
       )}
+      <ConfirmDialog open={hoiDong} title="Bỏ hóa đơn đang ghi?" message="Những gì đã gõ sẽ mất."
+        cancelLabel="Nhập tiếp" confirmLabel="Bỏ" danger
+        onCancel={() => setHoiDong(false)}
+        onConfirm={() => { setHoiDong(false); onDong(); }} />
     </NganPhai>
   );
 }

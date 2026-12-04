@@ -320,6 +320,7 @@ export function PurchaseRequestsPage({
   const [deletingDelivery, setDeletingDelivery] = useState<null | {
     row: PurchaseRequestRow;
     delivery: PurchaseDeliveryRow;
+    error?: string | null;
   }>(null);
   // "Đóng đơn (không giao nữa)" — cắt phần hàng chưa về ra khỏi công nợ nên BẮT lý do.
   const [closeModal, setCloseModal] = useState<null | {
@@ -924,7 +925,7 @@ export function PurchaseRequestsPage({
     if (!token || !deletingDelivery) return;
     const { row, delivery } = deletingDelivery;
     setActionBusy(`del-dot:${delivery.id}`);
-    setError(null);
+    setDeletingDelivery({ row, delivery, error: null });
     try {
       updateRow(
         await api.purchaseRequests.deleteDelivery(token, row.id, delivery.id),
@@ -932,10 +933,9 @@ export function PurchaseRequestsPage({
       setDeletingDelivery(null);
       napLaiYeuCau();
     } catch (err) {
-      // Ca hay gặp: đợt đã có phiếu chi gắn vào ⇒ server chặn. Câu báo của server nói rõ phiếu
-      // nào, nên đừng nuốt nó bằng câu chung chung.
-      setError(err instanceof ApiError ? err.message : "Không xóa được đợt giao.");
-      setDeletingDelivery(null);
+      // Ca hay gặp: đợt đã có phiếu chi hoặc hóa đơn mua gắn vào ⇒ server chặn. Câu báo của server nói
+      // rõ chứng từ nào; hiện ngay trong hộp xác nhận vì lỗi cấp trang bị ngăn chi tiết che mất.
+      setDeletingDelivery({ row, delivery, error: err instanceof ApiError ? err.message : "Không xóa được đợt giao." });
     } finally {
       setActionBusy(null);
     }

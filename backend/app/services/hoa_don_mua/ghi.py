@@ -267,7 +267,7 @@ class HoaDonMuaService:
         giữ nguyên. Không đổi nhà cung cấp (đã có dòng trỏ phiếu mua của nhà cung cấp đó)."""
         hd = self._lay(hoa_don_id, khoa=True)
         if hd.status != PI_ISSUED:
-            raise PurchaseConflict("Hóa đơn đã huỷ — không sửa được.")
+            raise PurchaseConflict("Hóa đơn đã hủy — không sửa được.")
         supplier = hd.supplier
         dot_truoc = self._dot_cua(hd.lines)
         ky_hieu, so, ngay = self._chuan_dau(
@@ -297,7 +297,7 @@ class HoaDonMuaService:
         if da_chi and tien_dv < da_chi:
             raise PurchaseConflict(
                 f"Hóa đơn này đã có phiếu chi trả {so_vn(da_chi)}đ, tiền dịch vụ không được thấp hơn "
-                f"({so_vn(tien_dv)}đ). Huỷ phiếu chi liên quan trước nếu cần giảm."
+                f"({so_vn(tien_dv)}đ). Hủy phiếu chi liên quan trước nếu cần giảm."
             )
         self._luu_moi(hd)
         self._chot_han_cac_dot(dot_truoc | self._dot_cua(hd.lines))
@@ -313,16 +313,16 @@ class HoaDonMuaService:
         đợt, hạn các đợt chạm tới được tính lại, dòng dịch vụ thôi sinh nợ."""
         ly_do = (reason or "").strip()
         if not ly_do:
-            raise PurchaseValidationError("Phải ghi lý do huỷ hóa đơn.")
+            raise PurchaseValidationError("Phải ghi lý do hủy hóa đơn.")
         hd = self._lay(hoa_don_id, khoa=True)
         if hd.status == PI_CANCELLED:
-            raise PurchaseConflict("Hóa đơn này đã huỷ rồi.")
+            raise PurchaseConflict("Hóa đơn này đã hủy rồi.")
         self._chan_ky_khoa([hd.invoice_date], co_dich_vu=any(ln.kind == PIL_DICH_VU for ln in hd.lines))
         da_chi = da_chi_theo_hoa_don(self.db, [hd.id]).get(hd.id, 0)
         if da_chi:
             raise PurchaseConflict(
-                f"Hóa đơn này đã có phiếu chi trả {so_vn(da_chi)}đ trỏ vào. Huỷ phiếu chi đó trước, "
-                "rồi mới huỷ hóa đơn."
+                f"Hóa đơn này đã có phiếu chi trả {so_vn(da_chi)}đ trỏ vào. Hủy phiếu chi đó trước, "
+                "rồi mới hủy hóa đơn."
             )
         dc = doi_chieu(hd)
         hd.status = PI_CANCELLED
@@ -433,7 +433,7 @@ class HoaDonMuaService:
         if trung is not None:
             raise PurchaseConflict(
                 f"Nhà cung cấp này đã có hóa đơn {ky_hieu + ' ' if ky_hieu else ''}{so} (ghi ngày "
-                f"{trung.created_at:%d/%m/%Y}). Mở hóa đơn đó để sửa, hoặc huỷ nó nếu ghi nhầm."
+                f"{trung.created_at:%d/%m/%Y}). Mở hóa đơn đó để sửa, hoặc hủy nó nếu ghi nhầm."
             )
 
     def _luu_moi(self, hd: PurchaseInvoice) -> None:

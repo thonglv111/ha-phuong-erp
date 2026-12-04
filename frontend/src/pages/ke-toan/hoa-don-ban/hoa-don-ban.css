@@ -31,6 +31,11 @@
 .hdb-gocs { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .hdb-tieu-muc { margin: 4px 0 0; font-size: var(--fs-sm); font-weight: 500; color: var(--ash); }
 
+/* Điện thoại: bảng thành thẻ (data-the, dưới 640px) đã có viền riêng từng thẻ, bỏ khung bảng bao ngoài cho khỏi hai viền lồng nhau. */
+@media (max-width: 639px) {
+  .lds-bang.hdb-bang { border: 0; border-radius: 0; background: transparent; overflow: visible; }
+}
+
 @media (max-width: 640px) {
   .hdb-luot { grid-template-columns: auto 1fr; }
   .hdb-luot__v { grid-column: 2; justify-items: start; }

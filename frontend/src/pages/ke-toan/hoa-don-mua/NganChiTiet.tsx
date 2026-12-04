@@ -110,6 +110,7 @@ export function NganChiTiet({
       setHd(r);
       thayDoi();
     },
+    "hóa đơn",
   );
 
   const conHieuLuc = hd.status === "issued";

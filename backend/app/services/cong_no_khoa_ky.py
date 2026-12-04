@@ -93,7 +93,7 @@ def loi_khoa_hoa_don_mua(db, ngay, *, co_dich_vu: bool) -> str | None:
     for n in sorted({d for d in ngay if d}):
         if repo.is_locked(n, PHAN_HE_PHAI_TRA):
             return (f"Kỳ công nợ {_TEN_SO[PHAN_HE_PHAI_TRA]} chứa ngày {n:%d/%m/%Y} đã khoá — không ghi, "
-                    "sửa hay huỷ hóa đơn mua có dòng dịch vụ có ngày trong kỳ này. Mở lại kỳ rồi mới làm.")
+                    "sửa hay hủy hóa đơn mua có dòng dịch vụ có ngày trong kỳ này. Mở lại kỳ rồi mới làm.")
     return None
 
 
@@ -117,5 +117,5 @@ def loi_ky_khoa(db, obj) -> str | None:
     for n in sorted(d for d in ngay if d):
         if repo.is_locked(n, phan_he):
             return (f"Kỳ công nợ {_TEN_SO[phan_he]} chứa ngày {n:%d/%m/%Y} đã khoá — không lập, sửa hay "
-                    f"huỷ {ten} có ngày trong kỳ này. Mở lại kỳ rồi mới làm.")
+                    f"hủy {ten} có ngày trong kỳ này. Mở lại kỳ rồi mới làm.")
     return None

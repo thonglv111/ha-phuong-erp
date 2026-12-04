@@ -92,8 +92,14 @@ def test_chan_trung_so_khi_con_hieu_luc_huy_roi_ghi_lai_duoc(client):
         "invoice_date": _hom_nay().isoformat(), "lines": [_hang(dl, 100)],
     }, headers=headers)
     assert r.status_code == 409, r.text
+    # Số chỉ khác chữ hoa thường vẫn là cùng một tờ hóa đơn.
+    r = client.post(URL, json={
+        "supplier_id": ncc["id"], "invoice_symbol": "AA/26E", "invoice_number": "hd-1",
+        "invoice_date": _hom_nay().isoformat(), "lines": [_hang(dl, 100)],
+    }, headers=headers)
+    assert r.status_code == 409, r.text
 
-    thieu = client.post(f"{URL}/{hd['id']}/huy", json={"reason": " "}, headers=headers)
+    thieu =client.post(f"{URL}/{hd['id']}/huy", json={"reason": " "}, headers=headers)
     assert thieu.status_code == 422
     huy = client.post(f"{URL}/{hd['id']}/huy", json={"reason": "Nhập nhầm"}, headers=headers)
     assert huy.status_code == 200, huy.text

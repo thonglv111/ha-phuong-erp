@@ -14,7 +14,7 @@
 .hdm-ncc__dong:hover, .hdm-ncc__dong.is-tro { background: var(--rule-hair); }
 
 /* Ô mục chi nằm dưới ô diễn giải của dòng dịch vụ. */
-.hdm-muc { margin-top: 6px; }
+.hdm-muc { display: block; margin-top: 6px; }
 
 /* Cảnh báo lệch: chỉ nhắc, không chặn. */
 .hdm-lech { margin: 0; padding: 8px 10px; border-radius: var(--r-3); background: var(--tt-vang-bg); color: var(--tt-vang-fg);

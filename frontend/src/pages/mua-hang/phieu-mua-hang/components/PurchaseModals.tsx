@@ -162,6 +162,7 @@ export function PurchaseModals({
             ? actionBusy === `del-dot:${deletingDelivery.delivery.id}`
             : false
         }
+        error={deletingDelivery?.error ?? null}
         onConfirm={confirmXoaDot}
         onCancel={() => setDeletingDelivery(null)}
       />

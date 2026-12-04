@@ -61,10 +61,10 @@ def thay_the(
             raise HoaDonBanValidationError(
                 f"Chứng từ {_ten(g)} là hóa đơn điều chỉnh — thay thế chứng từ gốc, không thay điều chỉnh.")
         if g.status != TRANG_THAI_SINH_NO:
-            raise HoaDonBanConflict(f"Chứng từ {_ten(g)} đã bị thay thế hoặc huỷ — không thay thế được.")
+            raise HoaDonBanConflict(f"Chứng từ {_ten(g)} đã bị thay thế hoặc hủy — không thay thế được.")
     if repo.dieu_chinh_hieu_luc_cua(ids):
         raise HoaDonBanConflict(
-            "Chứng từ gốc đã có hóa đơn điều chỉnh — huỷ điều chỉnh trước, hoặc điều chỉnh tiếp thay vì thay thế.")
+            "Chứng từ gốc đã có hóa đơn điều chỉnh — hủy điều chỉnh trước, hoặc điều chỉnh tiếp thay vì thay thế.")
 
     khach = repo.khach(gocs[0].customer_id)
     if khach is None:

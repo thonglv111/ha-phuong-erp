@@ -122,7 +122,7 @@ def dieu_chinh(
             raise HoaDonBanValidationError(
                 f"Chứng từ {_ten(g)} là hóa đơn điều chỉnh — điều chỉnh dòng của chứng từ gốc hoặc thay thế.")
         if g.status != TRANG_THAI_SINH_NO:
-            raise HoaDonBanConflict(f"Chứng từ {_ten(g)} đã bị thay thế hoặc huỷ — không điều chỉnh được.")
+            raise HoaDonBanConflict(f"Chứng từ {_ten(g)} đã bị thay thế hoặc hủy — không điều chỉnh được.")
     khach = repo.khach(next(iter(goc.values())).customer_id)
     if khach is None:
         raise HoaDonBanNotFound("Không tìm thấy khách hàng.")

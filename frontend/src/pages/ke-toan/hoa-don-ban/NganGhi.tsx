@@ -21,7 +21,7 @@ import { soVN } from "../../../components/LuoiDs";
 import { homNayVN } from "../../../utils/ky";
 import { NHAN_TIEN, ngay, tien } from "../shared/dinhDang";
 import { OF, idO, nhayToiLoi, type LoiForm } from "../shared/KhungFormPhieu";
-import { NganPhai } from "../shared/NganPhai";
+import { NganPhai, useDongNgan } from "../shared/NganPhai";
 import {
   dongGuiDi, dongKhacMoi, dongTuGoiY, khoaLuot, loiDong, soTuChu, tienDong, tongTheoDon, type DongGhi,
 } from "./dongGhi";
@@ -31,6 +31,12 @@ const KHOA_LUOT_CUA = (d: DongGhi) => (d.kind === "hang" ? khoaLuot(d.kind_luot!
 /** Chuỗi chữ số gõ vào → hiện có dấu chấm nghìn. */
 const hienSo = (v: string) => (v === "" ? "" : soTuChu(v).toLocaleString("vi-VN"));
 const chiSo = (v: string) => v.replace(/\D/g, "");
+
+/** Nút Đóng ở chân ngăn: đi qua `useDongNgan` để gõ dở thì hỏi "Bỏ chứng từ đang ghi?" như Esc và nút ✕. */
+function NutDong() {
+  const dong = useDongNgan();
+  return <button type="button" className="kt-btn kt-btn--tron" onClick={dong}>Đóng</button>;
+}
 
 export function NganGhi({
   khachSan, tichHet, onDong, onDaGhi,
@@ -59,6 +65,9 @@ export function NganGhi({
   const [dangGhi, setDangGhi] = useState(false);
   const demKhac = useRef(0);
   const tichSan = useRef(!!tichHet);
+  const loiMayRef = useRef<HTMLParagraphElement>(null);
+  // Lỗi máy chủ nằm đầu thân ngăn còn nút Ghi ở chân: cuộn tới để người ghi thấy ngay.
+  useEffect(() => { if (loiMayChu) loiMayRef.current?.scrollIntoView?.({ block: "nearest" }); }, [loiMayChu]);
 
   // Nạp lượt của khách mỗi khi đổi khách.
   const khachId = khach?.id ?? null;
@@ -230,7 +239,7 @@ export function NganGhi({
             )}
           </span>
           <span className="hdb-chan-phai">
-            <button type="button" className="kt-btn kt-btn--tron" onClick={onDong}>Đóng</button>
+            <NutDong />
             <button key="tiep" type="button" className="kt-btn kt-btn--chinh" disabled={tich.size === 0} onClick={tiep}>
               Tiếp: kiểm dòng hàng
             </button>
@@ -243,7 +252,7 @@ export function NganGhi({
             <span>{`${NHAN_TIEN.tong} ${soVN(tongTruoc + tongThue)}`}</span>
           </span>
           <span className="hdb-chan-phai">
-            <button type="button" className="kt-btn kt-btn--tron" onClick={onDong}>Đóng</button>
+            <NutDong />
             <button key="ghi" type="submit" form={idForm} className="kt-btn kt-btn--chinh" disabled={dangGhi || dong.length === 0}>
               {dangGhi ? "Đang ghi…" : "Ghi chứng từ"}
             </button>
@@ -265,7 +274,7 @@ export function NganGhi({
           {luot && luot.length > 0 && (
             <>
               <p className="hdb-dan">{`Khách này đã nhận và còn phần chưa ghi: ${luot.length} lượt của ${theoDon.length} đơn đã chốt`}</p>
-              <div className="lds-bang">
+              <div className="lds-bang hdb-bang">
                 <table className="lds-g hdm-b1" aria-label="Lượt chưa ghi chứng từ" style={{ minWidth: 560 }}>
                   <thead>
                     <tr>
@@ -318,9 +327,9 @@ export function NganGhi({
         </div>
       ) : (
         <form id={idForm} className="hdb-b2" noValidate onSubmit={(e) => void ghi(e)}>
-          {loiMayChu && <p className="kt-o__loi hdb-loi-may" role="alert"><CircleAlert size={14} aria-hidden="true" />{loiMayChu}</p>}
+          {loiMayChu && <p ref={loiMayRef} className="kt-o__loi hdb-loi-may" role="alert"><CircleAlert size={14} aria-hidden="true" />{loiMayChu}</p>}
           <p className="hdb-dan">Máy điền sẵn từ số đã giao chưa ghi. Sửa số lượng hoặc đơn giá khi hóa đơn thật khác. Tiền dưới đây là số tạm, máy chủ tính lại khi ghi.</p>
-          <div className="lds-bang">
+          <div className="lds-bang hdb-bang">
             <table className="lds-g" aria-label="Dòng hàng của chứng từ" style={{ minWidth: 900 }}>
               <thead>
                 <tr>
@@ -440,7 +449,7 @@ export function NganGhi({
             )}
           </section>
 
-          <div className="lds-bang">
+          <div className="lds-bang hdb-bang">
             <table className="lds-g" aria-label="Tổng theo đơn" style={{ minWidth: 560 }}>
               <thead>
                 <tr>

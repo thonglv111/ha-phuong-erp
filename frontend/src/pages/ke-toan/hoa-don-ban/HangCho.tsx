@@ -26,7 +26,7 @@ export function HangCho({ ds, loi, coGhi, onGhi, onDong }: {
       ) : ds.length === 0 ? (
         <p className="lds-mu">Không còn lượt nào chờ ghi.</p>
       ) : (
-        <div className="lds-bang">
+        <div className="lds-bang hdb-bang">
           <table className="lds-g" aria-label="Khách có lượt đã giao chưa ghi" style={{ minWidth: 640 }}>
             <thead>
               <tr>
