@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session
 
 from app.db import SessionLocal
-from app.db_migrations import _migrate_may_cham_cong
+from app.db_migrations import _migrate_may_cham_cong, _migrate_tach_o_duyet_may_cham_cong
 from app.models.attendance import AttendanceDevice, AttendanceLog
 from app.repositories.rbac_repo import DepartmentRepository, RoleRepository
 from app.repositories.user_repo import UserRepository
@@ -199,7 +199,8 @@ def test_reject_bat_buoc_ly_do_va_revoke(client):
     assert r2.status_code == 200 and r2.json()["trang_thai"] == "cho_duyet" and ck2 != ck
 
 
-def _vai_duyet(ten_vai: str, pham_vi: str, dept_name: str, *, update=False, manage_locations=False):
+def _vai_duyet(ten_vai: str, pham_vi: str, dept_name: str, *, update=False, manage_locations=False,
+               duyet_may=True, chinh_cong=False):
     db = SessionLocal()
     try:
         depts, roles, users = DepartmentRepository(db), RoleRepository(db), UserRepository(db)
@@ -207,8 +208,8 @@ def _vai_duyet(ten_vai: str, pham_vi: str, dept_name: str, *, update=False, mana
         role = roles.get_by_name_and_department(ten_vai, dept.id) or roles.create(
             name=ten_vai, department_id=dept.id)
         roles.set_permission(role_id=role.id, module_key="cham_cong", scope=pham_vi, can_read=True,
-                             can_create=True, can_approve=True, can_update=update,
-                             can_manage_locations=manage_locations)
+                             can_create=True, can_approve=chinh_cong, can_update=update,
+                             can_approve_devices=duyet_may, can_manage_locations=manage_locations)
         u = users.create(username=f"probe-{ten_vai.lower().replace(' ', '-')}", name=ten_vai,
                          password_hash=hash_password("x"))
         users.set_assignment(u, department_id=dept.id, role_id=role.id, is_active=True)
@@ -233,6 +234,52 @@ def test_ngoai_pham_vi_phong_khong_duyet_duoc(client):
     # Người không có ô duyệt: không xem danh sách, đếm = 0.
     assert client.get("/api/attendance/devices", headers=_h(tok)).status_code == 403
     assert client.get("/api/attendance/notify-summary", headers=_h(tok)).json()["may_cham_cho_duyet"] == 0
+
+
+def test_ho_chi_co_o_chinh_cong_khong_duyet_duoc_may_403(client):
+    admin = _setup_cham(client)
+    _, tok = _nv(client, admin, "nv-o1", "NV O Mot")
+    did = _dang_ky(client, tok)[0].json()["id"]
+    chi_chinh_cong = _vai_duyet("Probe Chi Chinh Cong", "all", "Hành chính nhân sự",
+                                duyet_may=False, chinh_cong=True)
+    assert client.get("/api/attendance/devices", headers=_h(chi_chinh_cong)).status_code == 403
+    for viec, body in (("approve", None), ("reject", {"note": "x"}), ("revoke", {})):
+        rr = client.post(f"/api/attendance/devices/{did}/{viec}", json=body, headers=_h(chi_chinh_cong))
+        assert rr.status_code == 403, (viec, rr.text)
+    assert client.get("/api/attendance/device-settings", headers=_h(chi_chinh_cong)).status_code == 403
+    assert client.get("/api/attendance/notify-summary",
+                      headers=_h(chi_chinh_cong)).json()["may_cham_cho_duyet"] == 0
+    # Máy vẫn chờ duyệt, chưa ai đổi được trạng thái.
+    assert client.get("/api/attendance/devices", headers=_h(admin)).json()["dem_theo_tab"]["cho_duyet"] == 1
+
+
+def test_ho_chi_co_o_duyet_may_duyet_duoc_may_nhung_khong_duyet_chinh_cong(client):
+    admin = _setup_cham(client)
+    _, tok = _nv(client, admin, "nv-o2", "NV O Hai")
+    did = _dang_ky(client, tok)[0].json()["id"]
+    chi_may = _vai_duyet("Probe Chi Duyet May", "all", "Hành chính nhân sự")
+    assert client.get("/api/attendance/devices", headers=_h(chi_may)).status_code == 200
+    assert client.get("/api/attendance/notify-summary", headers=_h(chi_may)).json()["may_cham_cho_duyet"] == 1
+    assert client.get("/api/attendance/device-settings", headers=_h(chi_may)).status_code == 200
+    ok = client.post(f"/api/attendance/devices/{did}/approve", json=None, headers=_h(chi_may))
+    assert ok.status_code == 200 and ok.json()["trang_thai"] == "dang_dung"
+    # Ô Duyệt yêu cầu chỉnh công là ô khác: vẫn 403.
+    assert client.get("/api/attendance/adjust-requests", headers=_h(chi_may)).status_code == 403
+
+
+def test_migration_tach_o_duyet_may_rot_tu_can_approve():
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    with engine.begin() as c:
+        c.execute(text("CREATE TABLE role_permissions (id INTEGER PRIMARY KEY, role_id INTEGER, "
+                       "module_key VARCHAR(50), can_approve BOOLEAN NOT NULL DEFAULT 0)"))
+        c.execute(text("INSERT INTO role_permissions (id, role_id, module_key, can_approve) VALUES "
+                       "(1, 1, 'cham_cong', 1), (2, 2, 'cham_cong', 0), (3, 3, 'nghi_phep', 1)"))
+    with Session(engine) as db:
+        _migrate_tach_o_duyet_may_cham_cong(db)
+        _migrate_tach_o_duyet_may_cham_cong(db)  # chạy lại không lỗi, không đổi thêm
+        kq = dict(db.execute(text("SELECT id, can_approve_devices FROM role_permissions")).all())
+    # Vai đang duyệt chỉnh công ở Chấm công được ô mới; vai không có hoặc module khác thì không.
+    assert [bool(kq[1]), bool(kq[2]), bool(kq[3])] == [True, False, False]
 
 
 # --- công tắc ----------------------------------------------------------------------------------

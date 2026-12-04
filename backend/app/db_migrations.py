@@ -21128,3 +21128,30 @@ def _migrate_may_cham_cong(db: Session) -> None:
 
 
 MIGRATIONS.append(("0498_may_cham_cong", _migrate_may_cham_cong))
+
+
+def _migrate_tach_o_duyet_may_cham_cong(db: Session) -> None:
+    """0499 (04/12/2026) — Tách ô "Duyệt máy chấm công" khỏi `cham_cong.can_approve`.
+
+    Tab Máy chấm công từng dùng chung ô "Duyệt yêu cầu chỉnh công". Luật "một ô = một tab" (xem
+    `_migrate_cham_cong_mot_o_mot_tab`) đòi ô riêng: cột `role_permissions.can_approve_devices`.
+
+    `create_all` không ALTER bảng cũ nên ADD COLUMN khi thiếu (đọc inspector TRƯỚC lệnh ghi đầu tiên).
+    Rót CHỈ BẬT THÊM: vai nào đang có `can_approve` ở dòng Chấm công thì được `can_approve_devices` —
+    đúng bộ vai đang duyệt được máy trước đó, không vai nào mất quyền. Raw SQL đích danh cột,
+    idempotent, chạy được cả Postgres lẫn SQLite."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    if "role_permissions" not in insp.get_table_names():
+        return
+    cot = _existing_columns(insp, "role_permissions")
+    if "can_approve_devices" not in cot:
+        db.execute(text("ALTER TABLE role_permissions ADD COLUMN can_approve_devices "
+                        "BOOLEAN NOT NULL DEFAULT false"))
+    db.execute(text(
+        "UPDATE role_permissions SET can_approve_devices = true "
+        "WHERE module_key = 'cham_cong' AND can_approve AND NOT can_approve_devices"))
+    db.commit()
+
+
+MIGRATIONS.append(("0499_tach_o_duyet_may_cham_cong", _migrate_tach_o_duyet_may_cham_cong))

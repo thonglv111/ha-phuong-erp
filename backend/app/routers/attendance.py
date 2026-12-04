@@ -107,6 +107,7 @@ router = APIRouter(prefix="/api/attendance", tags=["attendance"],
 #   lock    — Chốt kỳ / Mở lại kỳ ⚠️ (TÁCH khỏi `adjust` 10/08/2026: một cú bấm đóng băng đầu
 #             vào lương toàn nhà máy, không được đi kèm quyền sửa công thường ngày)
 #   approve — Duyệt yêu cầu chỉnh công
+#   approve_devices — Duyệt máy chấm công (tab Máy chấm công; ô chi tiết riêng, tách khỏi `approve`)
 #   update  — Cấu hình chấm công: Điểm chấm công · Khai ca · Lịch & Ngày lễ (gác cả ĐỌC lẫn
 #             GHI — trước đây đường đọc chỉ đòi `read` nên vai chỉ-xem đọc được toạ độ + bán
 #             kính mọi điểm chấm công và lưới phân ca cả tháng)
@@ -424,7 +425,7 @@ def mark_my_shift_changes_seen(svc: Service, user: SelfUser) -> AttendanceNotify
 def notify_summary(svc: Service, authz: Authz, user: SelfUser) -> AttendanceNotifyOut:
     """Số nuôi badge + toast real-time (SSE đẩy `shift_changed` → FE gọi lại hàm này)."""
     cho = (svc.may_cham_cho_duyet(scope=_scope_for(authz, user), actor=user)
-           if authz.can(user, MODULE, "approve") else 0)
+           if authz.can(user, MODULE, "approve_devices") else 0)
     return AttendanceNotifyOut(unseen_shift_changes=svc.unseen_shift_changes(user=user),
                                may_cham_cho_duyet=cho)
 
@@ -1030,8 +1031,9 @@ def reject_adjust_request(
 
 
 # --- Máy chấm công (04/12/2026): chỉ nhận lượt chấm từ trình duyệt đã được duyệt -----------------
-# Spec docs/superpowers/specs/2026-12-04-may-cham-cong-design.md. Ô duyệt dùng lại `cham_cong:approve`
-# (cùng loại việc "duyệt yêu cầu của nhân viên", cùng phạm vi); công tắc toàn công ty đòi ô Điểm chấm
+# Spec docs/superpowers/specs/2026-12-04-may-cham-cong-design.md. Ô duyệt máy là ô chi tiết riêng
+# `cham_cong:approve_devices` (một ô = một tab, tách khỏi `approve` của yêu cầu chỉnh công; phạm vi vẫn
+# lấy từ dòng Chấm công); công tắc toàn công ty đòi ô Điểm chấm
 # công + phạm vi cả công ty.
 
 
@@ -1071,7 +1073,7 @@ def cancel_device(svc: Service, user: SelfWriter) -> DeviceOut:
 def list_devices(
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "approve"))],
+    user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
     trang_thai: str = Query(default="cho_duyet", pattern="^(cho_duyet|dang_dung|all)$"),
     q: str | None = Query(default=None, max_length=100),
     page: int = Query(default=1, ge=1),
@@ -1086,7 +1088,7 @@ def list_devices(
 @router.post("/devices/{device_id}/approve", response_model=DeviceOut)
 def approve_device(
     device_id: int, svc: Service, authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "approve"))],
+    user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
 ) -> DeviceOut:
     try:
         dev, emp = svc.may.duyet(actor=user, scope=_scope_for(authz, user), device_id=device_id)
@@ -1099,7 +1101,7 @@ def approve_device(
 @router.post("/devices/{device_id}/reject", response_model=DeviceOut)
 def reject_device(
     device_id: int, body: RejectDeviceIn, svc: Service, authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "approve"))],
+    user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
 ) -> DeviceOut:
     try:
         dev, emp = svc.may.tu_choi(actor=user, scope=_scope_for(authz, user), device_id=device_id,
@@ -1113,7 +1115,7 @@ def reject_device(
 @router.post("/devices/{device_id}/revoke", response_model=DeviceOut)
 def revoke_device(
     device_id: int, svc: Service, authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "approve"))],
+    user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
     body: RevokeDeviceIn | None = None,
 ) -> DeviceOut:
     try:
@@ -1129,7 +1131,7 @@ def revoke_device(
 def get_device_settings(svc: Service, authz: Authz,
                         user: Annotated[User, Depends(get_current_user)]) -> DeviceSettingsOut:
     # Người duyệt cần thấy trạng thái công tắc; người cấu hình điểm chấm công cũng vậy.
-    if not (authz.can(user, MODULE, "approve") or authz.can(user, MODULE, "manage_locations")):
+    if not (authz.can(user, MODULE, "approve_devices") or authz.can(user, MODULE, "manage_locations")):
         raise HTTPException(status_code=403, detail="Bạn không có quyền thực hiện thao tác này")
     return DeviceSettingsOut(bat_buoc=svc.may.bat_buoc())
 

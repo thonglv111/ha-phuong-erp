@@ -4002,6 +4002,7 @@ export interface ModuleCapability {
   /** cham_cong (mg 0194) — MỘT Ô = MỘT TAB. Xem `PermissionMatrix` để biết ô nào mở tab nào. */
   can_view_timesheet?: boolean;
   can_approve_late_early?: boolean;
+  can_approve_devices?: boolean;
   can_manage_locations?: boolean;
   can_manage_shifts?: boolean;
   can_manage_calendar?: boolean;
@@ -4083,6 +4084,7 @@ export interface PermissionRow {
   /** cham_cong (mg 0194) — MỘT Ô = MỘT TAB. Xem `PermissionMatrix` để biết ô nào mở tab nào. */
   can_view_timesheet?: boolean;
   can_approve_late_early?: boolean;
+  can_approve_devices?: boolean;
   can_manage_locations?: boolean;
   can_manage_shifts?: boolean;
   can_manage_calendar?: boolean;

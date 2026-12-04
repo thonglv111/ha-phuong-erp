@@ -296,6 +296,7 @@ def _full(scope: str, *, can_approve_exception: bool = False) -> dict:
         # thiếu ô nào là vai Giám đốc / HCNS mất đúng tab đó mà không ai ngờ.
         can_view_timesheet=True,
         can_approve_late_early=True,
+        can_approve_devices=True,
         can_manage_locations=True,
         can_manage_shifts=True,
         can_manage_calendar=True,

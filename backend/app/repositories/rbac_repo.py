@@ -556,6 +556,7 @@ class RoleRepository:
         can_view_log: bool = False,
         can_view_timesheet: bool = False,
         can_approve_late_early: bool = False,
+        can_approve_devices: bool = False,
         can_manage_locations: bool = False,
         can_manage_shifts: bool = False,
         can_manage_calendar: bool = False,
@@ -612,6 +613,7 @@ class RoleRepository:
         perm.can_view_log = can_view_log
         perm.can_view_timesheet = can_view_timesheet
         perm.can_approve_late_early = can_approve_late_early
+        perm.can_approve_devices = can_approve_devices
         perm.can_manage_locations = can_manage_locations
         perm.can_manage_shifts = can_manage_shifts
         perm.can_manage_calendar = can_manage_calendar
