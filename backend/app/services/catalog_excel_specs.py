@@ -385,6 +385,7 @@ GIAY = CatalogExcelSpec(
     # Không có ô nhập trên form (15/10/2026) — bày ra Excel là mời sửa thứ không ai thấy ở màn; cột vắng mặt khi nhập thì giữ nguyên giá trị cũ.
     loai_tru=frozenset({"caliper_micron", "gia_thi_truong", "kho_tinh_gia", "tho"}),
     truoc_khi_ghi=_giay_truoc_khi_ghi,
+    cot_don_vi=("Đơn vị giá", "ĐVT thêm"),
 )
 
 VAT_TU = CatalogExcelSpec(
@@ -399,6 +400,7 @@ VAT_TU = CatalogExcelSpec(
     ),
     # Không có ô nhập trên form (15/10/2026) — bày ra Excel là mời sửa thứ không ai thấy ở màn; cột vắng mặt khi nhập thì giữ nguyên giá trị cũ.
     loai_tru=frozenset({"cong_thuc_gia", "cong_thuc_dinh_muc", "don_gia"}),
+    cot_don_vi=("Đơn vị giá", "ĐVT thêm"),
 )
 
 THANH_PHAM = CatalogExcelSpec(
@@ -413,6 +415,7 @@ THANH_PHAM = CatalogExcelSpec(
         Cot("Ghi chú", "ghi_chu", rong=32),
         CO_ACTIVE,
     ),
+    cot_don_vi=("Đơn vị giá",),
 )
 
 
@@ -524,6 +527,7 @@ HANG_THUONG_MAI = CatalogExcelSpec(
          Cot("Giá bán", "gia_ban_theo_dvt", rong=30, doc=_doc_gia_ban, ghi=_ghi_gia_ban),
          *_COT_HTM_CUOI),
     truoc_khi_ghi=_htm_truoc_khi_ghi,
+    cot_don_vi=("Đơn vị giá", "ĐVT thêm", "Giá bán"),
 )
 
 HANG_THUONG_MAI_KHONG_GIA = CatalogExcelSpec(
@@ -531,6 +535,7 @@ HANG_THUONG_MAI_KHONG_GIA = CatalogExcelSpec(
     cot=(*_COT_HTM, *_COT_HTM_CUOI),
     # Người không có ô Xem giá: không xuất giá, nhập vào không đụng giá.
     loai_tru=frozenset({"gia_ban_theo_dvt"}),
+    cot_don_vi=("Đơn vị giá", "ĐVT thêm"),
 )
 
 

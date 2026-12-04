@@ -1114,3 +1114,35 @@ def test_nhap_sheet_may_cua_cong_doan_giu_nguyen_cong_thuc_gio_trong_db(client, 
     finally:
         db.close()
     assert gio == "sl_vao * 2"
+
+
+def test_vat_tu_dvt_chua_co_thi_tu_them_don_vi(client):
+    """ĐVT chưa có trong danh mục Đơn vị & quy đổi ⇒ nhập Excel tự thêm đơn vị (mã sinh từ tên) và gắn
+    vào mặt hàng; xem trước thì báo "sẽ thêm" mà không ghi gì (04/12/2026)."""
+    from app.models.don_vi_do import DonViDo
+
+    h = _login(client)
+    spec = SPECS["vat_tu"]
+    f = _wb_tu(["Mã", "Tên", "Đơn vị giá", "ĐVT thêm"],
+               [["VT-DV1", "Nhãn dán", "chiếc", "Thùng to, chiếc"]],
+               ten_sheet=spec.tieu_de[:31], loai=spec.loai)
+
+    xem = _nhap(client, h, PREFIX["vat_tu"], f).json()
+    assert xem["hop_le"] is True and xem["da_ghi"] is False, xem
+    assert [c["noi_dung"] for c in xem["canh_bao"]] == [
+        'ĐVT "chiếc" chưa có trong danh mục Đơn vị & quy đổi — sẽ thêm đơn vị mới mã "chiec" (1 dòng).',
+        'ĐVT "Thùng to" chưa có trong danh mục Đơn vị & quy đổi — sẽ thêm đơn vị mới mã "thung_to" (1 dòng).',
+    ]
+    with SessionLocal() as s:
+        assert s.query(DonViDo).filter(DonViDo.ma.in_(["chiec", "thung_to"])).count() == 0
+
+    kq = _nhap(client, h, PREFIX["vat_tu"], f, "commit").json()
+    assert (kq["hop_le"], kq["tao_moi"]) == (True, 1), kq
+    with SessionLocal() as s:
+        dv = {d.ma: d.ten for d in s.query(DonViDo).filter(DonViDo.ma.in_(["chiec", "thung_to"]))}
+        assert dv == {"chiec": "chiếc", "thung_to": "Thùng to"}
+        vt = s.query(VatTuInAn).filter_by(ma="VT-DV1").one()
+        assert (vt.don_vi_gia, vt.don_vi_them) == ("chiec", ["thung_to"])
+
+    lai = _nhap(client, h, PREFIX["vat_tu"], f, "commit").json()
+    assert lai["canh_bao"] == [] and lai["hop_le"] is True, lai

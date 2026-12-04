@@ -196,6 +196,10 @@ class CatalogExcelSpec:
     gop_an: Callable[[dict, dict, "NguCanh"], None] | None = None
     """Chiều ngược của `sheet_an`."""
 
+    cot_don_vi: tuple[str, ...] = ()
+    """Nhãn các cột chứa ĐVT. Chữ ĐVT chưa có trong danh mục Đơn vị & quy đổi thì nhập tự thêm đơn vị
+    mới (`don_vi_tu_them`, 04/12/2026)."""
+
     def cot_theo_field(self) -> dict[str, Cot]:
         return {c.field: c for c in self.cot}
 
@@ -576,6 +580,49 @@ class KetQua:
     khong_doi: int = 0
     da_ghi: bool = False
     loi: list[LoiDong] = dc_field(default_factory=list)
+    #: Lời nhắc không chặn ghi: `(dòng, nội dung)`.
+    canh_bao: list[tuple[int, str]] = dc_field(default_factory=list)
+
+
+def _tach_dvt(nhan: str, gt: Any) -> list[str]:
+    """Các chữ ĐVT trong một ô: "ĐVT thêm" cách nhau dấu phẩy, "Giá bán" dạng `hộp: 150000; cái: 15000`
+    (ô chỉ có con số thì không có ĐVT), cột khác là một ĐVT."""
+    if gt is None or isinstance(gt, (int, float)):
+        return []
+    chu = str(gt).strip()
+    if nhan == "Giá bán":
+        return [m.split(":", 1)[0].strip() for m in chu.split(";") if ":" in m and m.split(":", 1)[0].strip()]
+    if nhan == "ĐVT thêm":
+        return [t.strip() for t in chu.split(",") if t.strip()]
+    return [chu] if chu else []
+
+
+def _tu_them_don_vi(spec: "CatalogExcelSpec", ctx: "NguCanh", tieu_de: list[str], dong_chinh: list[tuple],
+                    actor_id: int | None, ghi: bool, kq: KetQua) -> None:
+    """ĐVT chưa có trong danh mục Đơn vị & quy đổi ⇒ thêm đơn vị mới trước khi đọc dòng (04/12/2026),
+    để mọi bước sau (tra tên ra mã, kiểm của service) thấy đơn vị đó như đơn vị đã khai. Chạy TRONG
+    giao dịch của lượt nhập: xem trước hoặc có lỗi thì rollback cả đơn vị mới."""
+    if not spec.cot_don_vi:
+        return
+    from .don_vi_tu_them import TuThemDonVi
+
+    tu_them = TuThemDonVi(ctx.db, actor_id=actor_id, nguon="nhập Excel")
+    gap: dict[str, list[int]] = {}
+    for c in spec.cot:
+        if c.nhan not in spec.cot_don_vi or (i := c.vi_tri(tieu_de)) is None:
+            continue
+        for so_dong, hang in enumerate(dong_chinh, start=2):
+            for chu in _tach_dvt(c.nhan, hang[i] if i < len(hang) else None):
+                if tu_them.tra(chu) is None and not tu_them.la_ten_trung(chu) and len(chu) <= 60:
+                    ds = gap.setdefault(chu.strip(), [])
+                    if so_dong not in ds:
+                        ds.append(so_dong)
+    for chu, ds in sorted(gap.items(), key=lambda x: min(x[1])):
+        ma = tu_them.dam_bao(chu)
+        if ma is not None:
+            kq.canh_bao.append((min(ds), (
+                f'ĐVT "{chu}" chưa có trong danh mục Đơn vị & quy đổi — '
+                f'{"đã thêm" if ghi else "sẽ thêm"} đơn vị mới mã "{ma}" ({len(ds)} dòng).')))
 
 
 def _mo_workbook(du_lieu: bytes):
@@ -760,6 +807,7 @@ def nhap_excel(spec: CatalogExcelSpec, svc, InModel, du_lieu: bytes, *,
         raise ExcelSaiMan(f'Sheet chính thiếu cột "{NHAN_MA}" — không biết cập nhật dòng nào.')
     i_ma = tieu_de.index(NHAN_MA)
     co_mat = {c.nhan: i for c in spec.cot if (i := c.vi_tri(tieu_de)) is not None}
+    _tu_them_don_vi(spec, ctx, tieu_de, dong_chinh, actor_id, ghi, kq)
 
     # -- sheet con CÓ MẶT (vắng mặt = giữ nguyên dữ liệu con) --------------------------
     con_theo_sheet: dict[str, dict[str, list[dict]]] = {}
