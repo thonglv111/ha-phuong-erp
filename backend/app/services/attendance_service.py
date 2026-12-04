@@ -459,6 +459,10 @@ class AttendanceForbidden(AttendanceError):
     """Có quyền nhưng KHÔNG được làm việc này với đối tượng này (vd tự duyệt yêu cầu của mình)."""
 
 
+class AttendanceConflict(AttendanceError):
+    """Xung đột trạng thái (vd trình duyệt đã là máy chấm công của người khác) ⇒ HTTP 409."""
+
+
 class NoLinkedEmployee(AttendanceError):
     """The acting user has no linked employee record — cannot self check-in."""
 
@@ -533,6 +537,15 @@ class AttendanceService:
         # đúng phần đã xin, và (khi tick trừ phép) hoàn công trả theo lương vị trí.
         self.late_early = late_early
         self._shift_id_cache: dict[tuple[int, date], int | None] = {}
+        self._may = None
+
+    @property
+    def may(self):
+        """Luật Máy chấm công (spec 04/12/2026) — dựng lười để không đổi chữ ký dựng service."""
+        if self._may is None:
+            from .may_cham_cong import MayChamCong
+            self._may = MayChamCong(self)
+        return self._may
 
     def _shift_for_day(self, employee, work_date: date, shifts: dict | None = None):
         key = (employee.id, work_date)
@@ -1103,7 +1116,7 @@ class AttendanceService:
                              else "Về sớm" if info["early"] else None)
         return out
 
-    def my_status(self, *, user) -> dict:
+    def my_status(self, *, user, may_token: str | None = None) -> dict:
         """What the self-check-in card needs: linked employee, next action, last check,
         whether any location is configured, ca hôm nay + tóm tắt công hôm nay."""
         emp = self.employees.get_by_user_id(user.id)
@@ -1128,10 +1141,15 @@ class AttendanceService:
             ot_mode = False
         else:
             next_action, block_reason, ot_mode = self._check_timing(emp.id, shift, work_day, now_local)
+        may = self.may.trang_thai_cho_man(emp, may_token)
+        if may["ly_do_chan"] is not None:
+            # Công tắc bật mà máy này chưa hợp lệ: lý do về máy đi trước (khớp thứ tự chặn ở `check`).
+            block_reason = may["ly_do_chan"]
         return {
             "has_employee": True,
             "employee_id": emp.id,
             "employee_name": emp.full_name,
+            "may_cham": may["may_cham"],
             "next_action": next_action,
             # Lượt kế tiếp thuộc phiên TĂNG CA (vào/ra tăng ca) → FE đổi nhãn nút.
             "ot_mode": ot_mode,
@@ -1143,11 +1161,13 @@ class AttendanceService:
             "check_block_reason": block_reason,
         }
 
-    def preview(self, *, user, latitude, longitude, accuracy=None) -> dict:
+    def preview(self, *, user, latitude, longitude, accuracy=None,
+                may_token: str | None = None) -> dict:
         """Dry-run geofence cho card chấm 'sống': tính điểm gần nhất + trong/ngoài phạm vi +
         còn cách bao nhiêu — KHÔNG ghi log. Dùng để vẽ vòng geofence realtime cho NV."""
         sai_so = _sai_so(accuracy)
         emp = self._employee_for_user(user)  # chỉ NV có hồ sơ mới preview (self-service)
+        self.may.kiem_cho_cham(emp, may_token)
         now_local = datetime.now(timezone.utc).astimezone(VN_TZ)
         shift, work_day = self._shift_for_check(emp, now_local)
         check_type, block_reason, ot_mode = self._check_timing(emp.id, shift, work_day, now_local)
@@ -1187,12 +1207,16 @@ class AttendanceService:
                         else f"Ngoài phạm vi '{nearest.name}' — còn cách {meters_out:.0f} m."),
         }
 
-    def check(self, *, user, latitude, longitude, accuracy=None) -> dict:
+    def check(self, *, user, latitude, longitude, accuracy=None,
+              may_token: str | None = None) -> dict:
         """Attempt a GPS check-in/out. Returns a result dict; a log is created ONLY when
         the point is inside some active location's radius (chặn cứng) and the browser did not
         report an approximate-location accuracy (`SAI_SO_GAN_DUNG_M`)."""
         sai_so = _sai_so(accuracy)
         emp = self._employee_for_user(user)
+        # Luật 6 máy chấm công: công tắc bật mà trình duyệt không phải máy đã duyệt của chính người
+        # này ⇒ chặn TRƯỚC mọi thứ khác (kể cả trả lại lượt vừa chấm), không ghi gì.
+        may = self.may.kiem_cho_cham(emp, may_token)
         # Hai lượt bấm của cùng một người (bấm đúp, mạng chậm bấm lại, hai máy) xếp hàng ở đây.
         self.employees.khoa_de_cham(emp.id)
         now_local = datetime.now(timezone.utc).astimezone(VN_TZ)
@@ -1244,14 +1268,17 @@ class AttendanceService:
         log = self.attendance.create_log(
             employee_id=emp.id, work_location_id=nearest.id, check_type=check_type,
             latitude=lat, longitude=lon, distance_m=distance, accuracy_m=sai_so, within_range=True,
+            device_id=may.id if may is not None else None,
         )
+        if may is not None:
+            self.may.ghi_nhan_dung(may)
         suffix = " TĂNG CA" if ot_mode else ""
         verb = ("VÀO" if check_type == CHECK_IN else "RA") + suffix
         return {
             "success": True, "within_range": True, "check_type": check_type, "ot_mode": ot_mode,
             "distance_m": distance, "nearest_location": nearest,
             "message": f"Đã chấm {verb} tại '{nearest.name}' (cách {distance:.0f} m).",
-            "log": log,
+            "log": log, "device_id": may.id if may is not None else None,
         }
 
     # Hai lượt chấm của cùng một người cách nhau dưới bấy nhiêu giây = một lần bấm bị gửi lại (bấm
@@ -1377,6 +1404,9 @@ class AttendanceService:
         rows = self.employees.list_my_shift_changes(
             user.id, unseen_only=unseen_only, limit=limit)
         return self._decorate_shift_changes(rows)
+
+    def may_cham_cho_duyet(self, *, scope, actor) -> int:
+        return self.may.dem_cho_duyet(scope=scope, actor=actor)
 
     def unseen_shift_changes(self, *, user) -> int:
         return self.employees.count_unseen_shift_changes(user.id)

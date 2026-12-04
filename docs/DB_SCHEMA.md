@@ -1843,6 +1843,7 @@ mét quanh BẤT KỲ điểm `is_active` nào (kiểm khoảng cách Haversine 
 | `fault_party`        | `String(20)` → `VARCHAR(20)`                           | —                                | yes  | —              | Nguyên nhân chấm bù: `nv_quen`/`may_hong`/`duyet`/`khac`. Migration 0016.                                               |
 | `created_by_user_id` | `Integer` → `INTEGER`                                  | —                                | yes  | —              | User (HCNS) thực hiện điều chỉnh. Migration 0016.                                                                       |
 | `created_at`         | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | —                                | no   | now (UTC)      | Khi ghi máy.                                                                                                            |
+| `device_id`          | `Integer` → `INTEGER`                                  | **FK→attendance_devices.id**     | yes  | —              | Máy chấm công đã dùng cho lượt này (ON DELETE SET NULL). NULL = lượt cũ / chấm tay / công tắc tắt mà không có máy hợp lệ. Migration 0498. |
 
 **Keys & indexes**
 
@@ -1971,6 +1972,53 @@ Yêu cầu chỉnh công: NV tự gửi (giải trình 1 ngày công) → HCNS d
 **Relationships**
 
 - Many requests belong to one `employees` (cascade delete). Approval writes a manual `attendance_logs` row.
+
+---
+
+### `attendance_devices`
+
+Máy chấm công (04/12/2026): một trình duyệt trên một máy đã hoặc đang xin được duyệt để chấm công GPS. Nhận diện bằng cookie HttpOnly `cham_cong_may` chứa mã ngẫu nhiên 32 byte, DB chỉ lưu SHA-256 của mã. Một mã gắn đúng một nhân viên; mỗi nhân viên tối đa một máy `dang_dung` và một máy `cho_duyet`. Bảng do `create_all` tạo; migration 0498 dựng lại nếu thiếu.
+
+| Column | Type (Py → SQL) | Key | Null | Default | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` | **PK** | no | auto | Khóa chính. |
+| `employee_id` | `Integer` → `INTEGER` | **FK→employees.id, IX** | no | — | Chủ máy (ON DELETE CASCADE). |
+| `token_hash` | `String(64)` → `VARCHAR(64)` | **UNIQUE** | no | — | SHA-256 hex của mã trong cookie; không lưu mã gốc. |
+| `ten_may` | `String(120)` → `VARCHAR(120)` | — | no | — | Tên máy đọc từ User-Agent, vd "Chrome trên Android". |
+| `user_agent` | `String(400)` → `VARCHAR(400)` | — | yes | — | User-Agent lúc đăng ký (cắt 400 ký tự). |
+| `trang_thai` | `String(12)` → `VARCHAR(12)` | **IX** | no | `cho_duyet` | `cho_duyet` / `dang_dung` / `tu_choi` / `thu_hoi` / `huy`. |
+| `requested_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Lúc đăng ký. |
+| `decided_by` | `Integer` → `INTEGER` | — | yes | — | User id người duyệt / từ chối. |
+| `decided_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Lúc duyệt / từ chối. |
+| `decision_note` | `String(500)` → `VARCHAR(500)` | — | yes | — | Lý do từ chối / thu hồi. |
+| `revoked_by` | `Integer` → `INTEGER` | — | yes | — | User id người thu hồi. |
+| `revoked_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Lúc thu hồi. |
+| `last_used_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Lần chấm công gần nhất bằng máy này. |
+| `created_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Khi tạo dòng. |
+
+**Keys & indexes**
+
+- Primary key: `id`.
+- Unique: `token_hash`.
+- Indexes: `ix_attendance_devices_employee_id`, `ix_attendance_devices_trang_thai`.
+- Foreign keys: `employee_id FK→employees.id` (CASCADE).
+
+---
+
+### `attendance_settings`
+
+Cấu hình chấm công toàn công ty (04/12/2026), một dòng (id nhỏ nhất); chưa có dòng nào nghĩa là mọi giá trị mặc định. Bảng do `create_all` tạo; migration 0498 dựng lại nếu thiếu.
+
+| Column | Type (Py → SQL) | Key | Null | Default | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` | **PK** | no | auto | Khóa chính. |
+| `bat_buoc_may_cham` | `Boolean` → `BOOLEAN` | — | no | `false` | Công tắc "Chỉ chấm trên máy đã duyệt". |
+| `updated_by` | `Integer` → `INTEGER` | — | yes | — | User id người đổi gần nhất. |
+| `updated_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Lúc đổi gần nhất. |
+
+**Keys & indexes**
+
+- Primary key: `id`.
 
 ---
 

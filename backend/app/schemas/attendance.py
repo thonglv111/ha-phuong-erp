@@ -110,6 +110,7 @@ class AttendanceLogOut(BaseModel):
     accuracy_m: float | None = None
     within_range: bool = True
     note: str | None = None
+    device_id: int | None = None  # máy chấm công đã dùng (04/12/2026)
 
     @field_serializer("checked_at")
     def _utc_checked_at(self, dt: datetime) -> str:
@@ -188,6 +189,70 @@ class TodaySummaryOut(BaseModel):
     ot_minutes: int = 0
 
 
+def _utc_z(dt: datetime | None) -> str | None:
+    """Giờ ghi UTC nhưng SQLite trả naive ⇒ gắn nhãn UTC ('...Z') để client không lệch 7 giờ."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+class DeviceOut(BaseModel):
+    """Một máy chấm công. Màn "Chấm công của tôi" chỉ cần nửa đầu; tab Máy chấm công cần cả hàng."""
+
+    id: int
+    employee_id: int
+    ten_nhan_vien: str | None = None
+    ma_nhan_vien: str | None = None
+    phong_ban: str | None = None
+    ten_may: str
+    trang_thai: str  # cho_duyet | dang_dung | tu_choi | thu_hoi | huy
+    requested_at: datetime
+    decided_by_name: str | None = None
+    decided_at: datetime | None = None
+    decision_note: str | None = None
+    last_used_at: datetime | None = None
+    # Tên máy đang dùng hiện tại của người đó — chỉ có ở dòng chờ duyệt (để biết đây là đổi máy).
+    may_dang_dung_cu: str | None = None
+
+    @field_serializer("requested_at", "decided_at", "last_used_at")
+    def _utc(self, dt: datetime | None) -> str | None:
+        return _utc_z(dt)
+
+
+class MayChamOut(BaseModel):
+    # chua_dang_ky | cho_duyet | dang_dung | tu_choi | thu_hoi | cua_nguoi_khac
+    trang_thai_may_nay: str
+    may_nay: DeviceOut | None = None
+    may_dang_dung: DeviceOut | None = None
+    bat_buoc: bool = False
+
+
+class DevicesOut(BaseModel):
+    items: list[DeviceOut]
+    total: int
+    page: int
+    size: int
+    dem_theo_tab: dict[str, int]
+
+
+class RejectDeviceIn(BaseModel):
+    note: str = Field(min_length=1, max_length=500)
+
+
+class RevokeDeviceIn(BaseModel):
+    note: str | None = Field(default=None, max_length=500)
+
+
+class DeviceSettingsIn(BaseModel):
+    bat_buoc: bool
+
+
+class DeviceSettingsOut(BaseModel):
+    bat_buoc: bool
+
+
 class MyStatusOut(BaseModel):
     has_employee: bool
     employee_name: str | None = None
@@ -195,6 +260,7 @@ class MyStatusOut(BaseModel):
     ot_mode: bool = False                    # lượt kế tiếp thuộc phiên TĂNG CA → FE đổi nhãn nút
     can_check: bool = False
     check_block_reason: str | None = None
+    may_cham: MayChamOut | None = None       # Máy chấm công (04/12/2026)
     last_check: AttendanceLogOut | None = None
     locations_configured: bool = False
     shift: MyShiftOut | None = None          # ca mặc định của NV (nếu đã gán)
@@ -409,6 +475,7 @@ class AttendanceNotifyOut(BaseModel):
     """Số nuôi badge real-time — mirror `quotations.notify_summary`."""
 
     unseen_shift_changes: int = 0
+    may_cham_cho_duyet: int = 0  # máy chấm công chờ duyệt trong phạm vi (0 nếu không có ô duyệt)
 
 
 # --- Chốt công tháng (kỳ công) ----------------------------------------------

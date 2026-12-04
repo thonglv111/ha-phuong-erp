@@ -423,6 +423,15 @@ _HD += _dong("nhan_su", "cham_cong", {
     "lock_attendance_period": "Khoá kỳ công",
     "reopen_attendance_period": "Mở lại kỳ công",
 })
+# Máy chấm công (04/12/2026): đăng ký / duyệt / từ chối / thu hồi / huỷ máy, và công tắc bắt buộc.
+_HD += _dong("nhan_su", "cham_cong", {
+    "register_attendance_device": "Đăng ký máy chấm công",
+    "approve_attendance_device": "Duyệt máy chấm công",
+    "reject_attendance_device": "Từ chối máy chấm công",
+    "revoke_attendance_device": "Thu hồi máy chấm công",
+    "cancel_attendance_device": "Huỷ đăng ký máy chấm công",
+    "update_attendance_device_settings": "Đổi luật bắt buộc máy chấm công",
+})
 _HD += _dong("nhan_su", "yeu_cau_chinh_cong", {
     "cancel_attendance_adjust_request": "Huỷ yêu cầu chỉnh công",
     "reject_attendance_adjust_request": "Từ chối yêu cầu chỉnh công",
@@ -667,7 +676,7 @@ TEN_DOI_TUONG: dict[str, str] = {
     "leave_type": "Loại nghỉ", "dept": "Phòng ban", "to": "Tổ", "voucher": "Phiếu kho", "kho": "Kho",
     "stock_lot": "Lô kho", "sales_invoice": "Hoá đơn bán", "sales_invoice_adjustment": "Hoá đơn điều chỉnh",
     "noi_quy_record": "Biên bản nội quy", "attendance_period": "Kỳ công", "attendance_log": "Lượt chấm công",
-    "attendance_adjust_request": "Yêu cầu chỉnh công", "attendance_day": "Ngày công",
+    "attendance_adjust_request": "Yêu cầu chỉnh công", "attendance_device": "Máy chấm công", "attendance_settings": "Cấu hình chấm công", "attendance_day": "Ngày công",
     "attendance_shift_plan": "Lịch ca", "employee_shift_bulk": "Xếp ca hàng loạt", "tai_san": "Tài sản",
     "muc_khoan_km": "Mức khoán km", "khuon_be": "Khuôn bế", "kho_khoa_so": "Kỳ kho",
     "cong_no_khoa_so": "Kỳ công nợ", "cong_no_so_du": "Số dư công nợ MISA", "nhom_dung_chung": "Nhóm dùng chung", "xep_lich": "Xếp lịch",

@@ -20529,3 +20529,43 @@ def _migrate_ptg_so_kem_tay(db: Session) -> None:
 
 
 MIGRATIONS.append(("0492_ptg_so_kem_tay", _migrate_ptg_so_kem_tay))
+
+
+def _migrate_may_cham_cong(db: Session) -> None:
+    """0498 (04/12/2026) — Máy chấm công: bảng `attendance_devices`, `attendance_settings` và cột
+    `attendance_logs.device_id` (spec 2026-12-04-may-cham-cong-design).
+
+    `create_all` đã dựng hai bảng mới ở khởi động nên hàm chỉ dựng lại khi thiếu (DB đang ở trạng thái
+    trung gian) rồi ADD COLUMN cho `attendance_logs` — create_all không ALTER bảng cũ. Raw SQL; đọc
+    inspector TRƯỚC lệnh ghi đầu tiên. Idempotent, chạy được cả Postgres lẫn SQLite."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = set(insp.get_table_names())
+    cot_log = _existing_columns(insp, "attendance_logs") if "attendance_logs" in bang else None
+    pg = bind.dialect.name == "postgresql"
+    khoa = "SERIAL PRIMARY KEY" if pg else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    tz = "TIMESTAMP WITH TIME ZONE" if pg else "DATETIME"
+    if "attendance_devices" not in bang and "employees" in bang:
+        db.execute(text(
+            f"CREATE TABLE attendance_devices (id {khoa}, "
+            "employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE, "
+            "token_hash VARCHAR(64) NOT NULL UNIQUE, ten_may VARCHAR(120) NOT NULL, "
+            f"user_agent VARCHAR(400), trang_thai VARCHAR(12) NOT NULL, requested_at {tz} NOT NULL, "
+            f"decided_by INTEGER, decided_at {tz}, decision_note VARCHAR(500), revoked_by INTEGER, "
+            f"revoked_at {tz}, last_used_at {tz}, created_at {tz} NOT NULL)"))
+        db.execute(text("CREATE INDEX IF NOT EXISTS ix_attendance_devices_employee_id "
+                        "ON attendance_devices (employee_id)"))
+        db.execute(text("CREATE INDEX IF NOT EXISTS ix_attendance_devices_trang_thai "
+                        "ON attendance_devices (trang_thai)"))
+    if "attendance_settings" not in bang:
+        db.execute(text(
+            f"CREATE TABLE attendance_settings (id {khoa}, "
+            "bat_buoc_may_cham BOOLEAN NOT NULL DEFAULT false, "
+            f"updated_by INTEGER, updated_at {tz})"))
+    if cot_log is not None and "device_id" not in cot_log:
+        db.execute(text("ALTER TABLE attendance_logs ADD COLUMN device_id INTEGER "
+                        "REFERENCES attendance_devices(id) ON DELETE SET NULL"))
+    db.commit()
+
+
+MIGRATIONS.append(("0498_may_cham_cong", _migrate_may_cham_cong))
