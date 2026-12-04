@@ -192,7 +192,10 @@ export function DonHangBanPage({ navigate, openOrderId, openOrderChang, eventTic
   useEffect(() => { if (coThuongMai && token) napTruocThuongMai(token); }, [coThuongMai, token]);
   // Giao hàng kiểu Hà Phương: cột Cách giao + Người giao theo lần xuất gần nhất.
   const coCachGiao = !tat("giao_hang_hp");
-  const cotDs = COT_DH.filter((c) => (c.key !== "cach_giao" && c.key !== "nguoi_giao") || coCachGiao);
+  // Người liên hệ của đơn + tìm theo tên / số điện thoại (chỉ In Hà Phương, cờ `loc_theo_lien_he`).
+  const coLienHe = !tat("loc_theo_lien_he");
+  const cotDs = COT_DH.filter((c) => ((c.key !== "cach_giao" && c.key !== "nguoi_giao") || coCachGiao)
+    && (c.key !== "lien_he" || coLienHe));
   // Thu cọc = lập phiếu thu ⇒ hỏi Phiếu thu → Tạo (13/10/2026, trước đó là ô riêng của Đơn hàng bán).
   const canRecordDeposit = can("phieu_thu", "create");
 
@@ -209,7 +212,8 @@ export function DonHangBanPage({ navigate, openOrderId, openOrderChang, eventTic
   // Bản giao hàng kiểu Hà Phương có thêm Cách giao + Người giao: ẩn sẵn PO khách để bảng vừa màn 1600px
   // (chỉ áp cho người chưa tự chỉnh cột lần nào; bật lại ở nút Cột).
   const khoaMan = loaiMan === "thuong_mai" ? "don-hang-thuong-mai" : "don-hang-ban";
-  const luoi = useCauHinhLuoi(khoaMan, coCachGiao ? ["po"] : undefined);
+  const anSan = [...(coCachGiao ? ["po"] : []), ...(coLienHe ? ["lien_he"] : [])];
+  const luoi = useCauHinhLuoi(khoaMan, anSan.length ? anSan : undefined);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   // `/enums` không còn được nạp ở đây: nó chỉ phục vụ hộp thoại tạo đơn (đã xoá). Nhãn trạng thái
@@ -333,7 +337,7 @@ export function DonHangBanPage({ navigate, openOrderId, openOrderChang, eventTic
       <section className="lds-loc">
         <LocNhanhTrangThai muc={muc} dang={tab} onChon={setTab} />
         <div className="lds-loc__thanh tl-thanh" role="search">
-          <OTim value={q} onChange={setQ} placeholder="Tìm mã đơn, khách, PO, hàng" ariaLabel="Tìm đơn hàng" />
+          <OTim value={q} onChange={setQ} placeholder={coLienHe ? "Tìm mã đơn, khách, PO, hàng, người liên hệ, SĐT" : "Tìm mã đơn, khách, PO, hàng"} ariaLabel="Tìm đơn hàng" />
           <ThanhLoc
             ky={locMan.ky}
             moc={MOC_DH}
@@ -465,6 +469,8 @@ const COT_DH: (CotLuoi & { w?: number; n?: boolean; sx?: string })[] = [
   { key: "ngay", label: "Ngày tạo", w: 95, sx: "created_at" },
   { key: "khach", label: "Khách hàng", w: 115 },
   { key: "hang", label: "Hàng", w: 115 },
+  // Chỉ bản cài bật `loc_theo_lien_he` (In Hà Phương), ẩn sẵn — bật ở nút Cột.
+  { key: "lien_he", label: "Người liên hệ", w: 130 },
   { key: "po", label: "PO khách", w: 65 },
   { key: "gia", label: "Giá trị", w: 100, n: true },
   { key: "tt", label: "Trạng thái", w: 95, sx: "status" },
@@ -532,6 +538,13 @@ function ODon({ cot, o, mocNgay, cg }: { cot: string; o: OrderRow; mocNgay: "tao
           {o.line_count > 1 ? <span className="lds-tag">+{o.line_count - 1}</span> : null}
         </td>
       );
+    case "lien_he":
+      return o.lien_he_ten || o.lien_he_sdt ? (
+        <td title={[o.lien_he_ten, o.lien_he_sdt].filter(Boolean).join(" - ")}>
+          {o.lien_he_ten ?? mu}
+          {o.lien_he_sdt ? <span className="lds-u2">{o.lien_he_sdt}</span> : null}
+        </td>
+      ) : <td>{mu}</td>;
     case "po":
       return <td title={o.customer_po_no ?? undefined}>{o.customer_po_no ?? mu}</td>;
     case "gia":

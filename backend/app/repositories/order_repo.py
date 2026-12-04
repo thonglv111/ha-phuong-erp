@@ -25,7 +25,7 @@ from ..models.user import User
 from .org_scope import dept_subtree_ids
 from .org_scope import chu_cua, chu_theo_khach, nhom_dung_chung_user_ids
 from .loc_danh_sach import dk_khoang_ngay, hom_nay_vn
-from .tim_khong_dau import like_khong_dau
+from .tim_khong_dau import like_khong_dau, like_so_dien_thoai
 
 # Columns a caller may sort by (whitelist — never interpolate a raw sort key).
 def _line_total_with_vat():
@@ -512,6 +512,52 @@ class OrderRepository:
             mon.setdefault(oid, set()).add(("nhom", nhom) if nhom else ("dong", lid))
         return {oid: (dau[oid], len(mon[oid])) for oid in dau}
 
+    @staticmethod
+    def _dk_q_lien_he(q: str) -> list:
+        """Nhánh người liên hệ của ô tìm (In Hà Phương, cờ `loc_theo_lien_he`; tắt thì không thêm gì):
+        tên / mã người liên hệ trong danh bạ qua `contact_id`, tên và số điện thoại chụp trên đơn, số
+        điện thoại trong danh bạ so theo chữ số. Danh bạ qua truy vấn con (không JOIN) để đếm và
+        phân trang không nhân dòng."""
+        from ..models.customer import CustomerContact
+        from ..phan_he import LOC_THEO_LIEN_HE, tat
+
+        if tat(LOC_THEO_LIEN_HE):
+            return []
+        sdt_danh_ba = like_so_dien_thoai(CustomerContact.phone, q)
+        khop_danh_ba = [like_khong_dau(CustomerContact.name, q), like_khong_dau(CustomerContact.code, q)]
+        if sdt_danh_ba is not None:
+            khop_danh_ba.append(sdt_danh_ba)
+        dk = [
+            Order.contact_id.in_(select(CustomerContact.id).where(or_(*khop_danh_ba))),
+            like_khong_dau(Order.delivery_contact_name, q),
+        ]
+        sdt_don = like_so_dien_thoai(Order.delivery_contact_phone, q)
+        if sdt_don is not None:
+            dk.append(sdt_don)
+        return dk
+
+    def lien_he_cua_trang(self, rows) -> dict[int, tuple[str | None, str | None]]:
+        """`{order_id: (tên, số điện thoại)}` người liên hệ của các đơn trên trang: lấy từ danh bạ khi
+        đơn có `contact_id` (MỘT câu cho cả trang), không thì từ bản chụp trên đơn. Đơn không có gì thì
+        không có khoá."""
+        from ..models.customer import CustomerContact
+
+        ids = {r.contact_id for r in rows if r.contact_id is not None}
+        danh_ba: dict[int, tuple[str | None, str | None]] = {}
+        if ids:
+            danh_ba = {i: (ten, sdt) for i, ten, sdt in self.db.execute(
+                select(CustomerContact.id, CustomerContact.name, CustomerContact.phone)
+                .where(CustomerContact.id.in_(ids)))}
+        out: dict[int, tuple[str | None, str | None]] = {}
+        for r in rows:
+            ten, sdt = danh_ba.get(r.contact_id, (None, None)) if r.contact_id is not None else (None, None)
+            if not ten:
+                ten = r.delivery_contact_name
+                sdt = r.delivery_contact_phone
+            if ten or sdt:
+                out[r.id] = (ten or None, sdt or None)
+        return out
+
     def _dk_loc(
         self, *, q: str | None, order_kind: str | None, nguoi: int | None, loc: LocDonHang | None,
     ) -> list:
@@ -529,6 +575,7 @@ class OrderRepository:
                     like_khong_dau(Order.customer_po_no, q),
                     Order.customer_id.in_(cust_ids),
                     Order.id.in_(line_ids),
+                    *self._dk_q_lien_he(q),
                 )
             )
         if order_kind:
