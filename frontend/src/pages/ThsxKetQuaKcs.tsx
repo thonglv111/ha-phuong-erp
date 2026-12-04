@@ -20,11 +20,11 @@ import { useAuth } from "../auth/useAuth";
 import { EmptyState } from "../components/EmptyState";
 import { KcsLoiCuaTo, loiCuaTo } from "./kcs/KcsLanKiemList";
 import { num } from "./keHoachSxShared";
-import { nhanDonVi } from "./lsxBuoc";
+import { nhanChangLenh, nhanDonVi } from "./lsxBuoc";
 import "./kcs/kcs.css";
 
 export function ThsxKetQuaKcs({
-  congViecId, kcsTick, loiChoXem, onXem,
+  congViecId, kcsTick, loiChoXem, onXem, donViTinh,
 }: {
   congViecId: number;
   kcsTick?: number;
@@ -32,6 +32,8 @@ export function ThsxKetQuaKcs({
   loiChoXem?: ReadonlySet<number>;
   /** Ghi "tổ đã xem" cho các lỗi vừa bày ra trong tab. */
   onXem?: (loiIds: number[]) => void;
+  /** Đơn vị tính của sản phẩm trên lệnh: chặng Thành phẩm gọi bằng chữ này (`nhanChangLenh`). */
+  donViTinh?: string | null;
 }) {
   const { token } = useAuth();
   const [data, setData] = useState<SxKcsCongViec | null>(null);
@@ -85,8 +87,8 @@ export function ThsxKetQuaKcs({
       </div>
       {cuoi && (
         <p className="kcs-bs__cuoi">
-          <span>KCS đạt {num(cuoi.dat)} trên tổ ghi tốt {num(cuoi.tot)} {nhanDonVi(cuoi.don_vi)}</span>
-          <span>Đã đề nghị nhập kho {num(cuoi.da_de_nghi_kho)} {nhanDonVi(cuoi.don_vi)}</span>
+          <span>KCS đạt {num(cuoi.dat)} trên tổ ghi tốt {num(cuoi.tot)} {nhanChangLenh(cuoi.don_vi, donViTinh)}</span>
+          <span>Đã đề nghị nhập kho {num(cuoi.da_de_nghi_kho)} {nhanChangLenh(cuoi.don_vi, donViTinh)}</span>
         </p>
       )}
       {dong.length > 0

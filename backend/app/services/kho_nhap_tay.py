@@ -46,6 +46,7 @@ from ..repositories.kho_khoa_so_repo import KhoKhoaSoRepository
 from ..repositories.kho_ky_ton_repo import KhoKyTonRepository
 from .catalog_excel import PHIEN_BAN, SHEET_META, ExcelSaiMan
 from .kho_giay import DON_VI_TO_KHO, chuan_kho, kg_tu_to, la_kho_to
+from .don_vi_tu_them import TuThemDonVi
 from .kho_nhat_ky_ton import gom, target_dong_ton
 from .quy_doi_service import don_vi_dung_duoc, don_vi_map
 from .vat_lieu_kho_service import VatLieuKhoError
@@ -547,7 +548,14 @@ class KhoNhapTayService:
             if ma_dvt in ("to", "kg"):
                 data["don_vi_gia"] = ma_dvt
         else:
-            data["don_vi_gia"] = dvt
+            # ĐVT chưa có trong danh mục Đơn vị & quy đổi ⇒ tự thêm đơn vị mới (04/12/2026); đơn vị
+            # rollback theo lượt như mã mới.
+            truoc = len(self._tu_them.da_them)
+            data["don_vi_gia"] = self._tu_them.dam_bao(dvt) or dvt
+            for ma_dv, ten_dv in self._tu_them.da_them[truoc:]:
+                self._dv_moi.append(CanhBao(d.dong, (
+                    f"ĐVT “{ten_dv}” chưa có trong danh mục Đơn vị & quy đổi — "
+                    f"{'đã thêm' if self._ghi else 'sẽ thêm'} đơn vị mới mã “{ma_dv}”.")))
         try:
             obj = self.hang.tao_chua_chot(loai, data, actor_id=getattr(self._nguoi, "id", None),
                                           audit=AuditLogRepository(self.db))
@@ -749,6 +757,9 @@ class KhoNhapTayService:
         rollback để mã mới không sống sót một mình."""
         self.kho(kho_id)
         self._tao_duoc, self._ma_moi, self._nguoi = frozenset(tao_duoc), {}, user
+        self._tu_them = TuThemDonVi(self.db, actor_id=getattr(user, "id", None), nguon="nhập kho")
+        self._dv_moi: list[CanhBao] = []
+        self._ghi = ghi
         kq = KetQua()
         vt = self.vi_tri_kho(kho_id)
         vi_tri_hop = set(vt) if vt else None
@@ -787,10 +798,11 @@ class KhoNhapTayService:
                     "chỗ hàng này, kế hoạch vật tư sẽ tính lại.")))
             lam.append(k)
         kq.loi.sort(key=lambda x: (x.dong, x.cot))
+        kq.canh_bao.extend(self._dv_moi)
         kq.canh_bao.sort(key=lambda x: x.dong)
         kq.ma_moi = [f"{obj.ma} ({TEN_LOAI[kind]})" for kind, obj, _ in self._ma_moi.values()]
         if kq.loi:
-            if self._ma_moi:
+            if self._ma_moi or self._tu_them.da_them:
                 self.db.rollback()
             return kq
 

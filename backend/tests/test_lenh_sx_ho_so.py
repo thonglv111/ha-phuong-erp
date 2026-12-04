@@ -662,6 +662,10 @@ def test_kho_liet_ke_yeu_cau_nhap_va_so_kho_da_nhan(client, seed_credentials, se
     assert yc["so_luong_yeu_cau"] == 500.0 and yc["so_luong_xac_nhan"] == 500.0
     assert yc["con_lai"] == 0.0 and yc["trang_thai"] == "done"
     assert yc["xac_nhan_luc"] is not None
+    # Giờ phải mang múi (UTC) để FE đổi sang giờ Việt Nam; chuỗi trần không múi bị trình duyệt coi là
+    # giờ địa phương và hiện lệch 7 tiếng (DNN00008: "07:21" thay vì 14:21).
+    for k in ("tao_luc", "xac_nhan_luc"):
+        assert yc[k].endswith("Z") or yc[k].endswith("+00:00"), yc[k]
 
 
 def test_giao_hang_da_giao_luon_la_so_cap_nhom(client, seed_credentials, sess, lenh_that):
@@ -1158,3 +1162,15 @@ def test_ngan_tra_the_quy_cach_va_o_duoi_nhu_ban_to(client, seed_credentials, le
     assert all(v is not None for v in d["quy_cach"].values()), "thẻ bỏ hẳn khoá không có số"
     assert d["dai_duoi"]["loai"] == "ve_kho"
     assert d["dai_duoi"]["so"] is None
+
+
+def test_nhan_dau_ra_buoc_chang_thanh_pham_la_dvt_san_pham():
+    """Chặng Thành phẩm (`cai`) gọi bằng ĐVT sản phẩm của lệnh; chặng khác và lệnh không có ĐVT giữ
+    nhãn danh mục. Chỉ đổi nhãn."""
+    from app.services.lenh_sx.ho_so import nhan_dau_ra_buoc
+    bang = {"cai": "cái", "to": "tờ", "cuon": "cuốn"}
+    assert nhan_dau_ra_buoc(bang, "cai", "cuon") == "cuốn"
+    assert nhan_dau_ra_buoc(bang, "CAI", "cuon") == "cuốn"
+    assert nhan_dau_ra_buoc(bang, "to", "cuon") == "tờ"
+    assert nhan_dau_ra_buoc(bang, "cai", None) == "cái"
+    assert nhan_dau_ra_buoc(bang, None, "cuon") is None

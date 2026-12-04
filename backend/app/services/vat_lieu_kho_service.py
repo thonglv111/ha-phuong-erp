@@ -675,7 +675,7 @@ class VatLieuKhoService:
 
     def _quy_kg_ra_to(self, giay_id: int, dvt: str, so_luong: float, kho_rong, kho_dai) -> dict | None:
         """Giấy KHỔ HAI CẠNH khai theo họ kg (kg, tấn…) ⇒ quy ra TỜ: số tờ là gốc của giấy tờ (spec
-        2026-10-24-chuan-bi-giay §5), gsm của danh mục, làm tròn xuống. Sóng khai theo họ m² (m², cm²)
+        2026-10-24-chuan-bi-giay §5), gsm của danh mục, giữ tờ lẻ (4 số lẻ). Sóng khai theo họ m² (m², cm²)
         ⇒ quy ra tờ theo khổ, không cần định lượng (12/11/2026). ĐVT thuộc họ khác (tờ, ram) ⇒ None,
         để đường chung xử lý. Ra 0 tờ ⇒ lỗi — lô 0 tờ không có nghĩa."""
         ra = self.quy_tu_don_vi(self.don_vi_cua_mat_hang("giay", giay_id), dvt, so_luong)
@@ -692,6 +692,9 @@ class VatLieuKhoService:
                 raise VatLieuKhoValidationError(
                     f"“{obj.ten}” chưa khai định lượng nên không quy được kg ra tờ.") from None
         sl = f"{float(so_luong):g}".replace(".", ",")          # dấu phẩy thập phân kiểu Việt
+        # Tờ được lẻ (04/12/2026): 1.000 kg ≈ 93.923,1755 tờ — chấm ngăn nghìn, phẩy thập phân.
+        to_chu = (f"{so_to:,.4f}".rstrip("0").rstrip(".")
+                  .replace(",", "\0").replace(".", ",").replace("\0", "."))
         if so_to <= 0:
             raise VatLieuKhoValidationError(
                 f"“{obj.ten}”: {sl} {dvt} khổ {kho_rong}×{kho_dai} quy ra 0 tờ.")
@@ -699,8 +702,8 @@ class VatLieuKhoService:
             "ma_don_vi": ra["ma_don_vi"], "sl_goc": float(so_to),
             "don_vi_goc": DON_VI_TO_KHO, "don_vi_goc_ten": "tờ",
             "he_so_ve_goc": so_to / float(so_luong),
-            "dien_giai": (f"{sl} {dvt} ≈ {so_to} tờ (khổ {kho_rong}×{kho_dai})" if ho == DON_VI_M2
-                          else f"{sl} {dvt} ≈ {so_to} tờ (khổ {kho_rong}×{kho_dai}, {obj.gsm} gsm)"),
+            "dien_giai": (f"{sl} {dvt} ≈ {to_chu} tờ (khổ {kho_rong}×{kho_dai})" if ho == DON_VI_M2
+                          else f"{sl} {dvt} ≈ {to_chu} tờ (khổ {kho_rong}×{kho_dai}, {obj.gsm} gsm)"),
         }
 
     def quy_tu_don_vi(self, ra: dict, dvt: str, so_luong: float) -> dict:

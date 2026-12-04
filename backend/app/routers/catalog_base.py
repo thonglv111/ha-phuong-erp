@@ -52,6 +52,13 @@ class ImportExcelLoi(BaseModel):
     ly_do: str
 
 
+class ImportExcelCanhBao(BaseModel):
+    """Một lời nhắc không chặn ghi — vd. ĐVT chưa có nên đã tự thêm đơn vị mới."""
+
+    dong: int
+    noi_dung: str
+
+
 class ImportExcelOut(BaseModel):
     """Kết quả nhập Excel — CÙNG một phong bì cho `mode=preview` lẫn `mode=commit`.
 
@@ -72,6 +79,7 @@ class ImportExcelOut(BaseModel):
     khong_doi: int = 0
     da_ghi: bool = False
     loi: list[ImportExcelLoi] = []
+    canh_bao: list[ImportExcelCanhBao] = []
 
 
 class _ActiveIn(BaseModel):
@@ -348,6 +356,7 @@ def make_catalog_router(
                 cap_nhat=kq.cap_nhat, khong_doi=kq.khong_doi, da_ghi=kq.da_ghi,
                 loi=[ImportExcelLoi(sheet=x.sheet, dong=x.dong, cot=x.cot, ly_do=x.ly_do)
                      for x in kq.loi],
+                canh_bao=[ImportExcelCanhBao(dong=d, noi_dung=n) for d, n in kq.canh_bao],
             )
         _import_excel.__annotations__["svc"] = ServiceDep
         _import_excel.__annotations__["user"] = User

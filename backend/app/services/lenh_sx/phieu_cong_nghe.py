@@ -435,6 +435,8 @@ def render_pdf(
 
     so_trang = ts.get("so_trang")
     nhieu_trang = bool(so_trang) and float(so_trang) > 1
+    # "Trang một tay" chỉ có nghĩa với SÁCH (gấp tay); tờ rời nhiều trang chỉ cần "Số trang".
+    la_sach = bool(ts.get("trang_moi_tay")) and float(ts["trang_moi_tay"]) > 1
     # Hộp bồi couche lên sóng: ô Giấy + ô Sóng tách theo loại (mg 0426). Lệnh cũ nhiều mã cùng loại thì
     # ô kể đủ, mỗi mã một dòng; nhiều GIẤY thì bỏ định lượng — `dinh_luong` chỉ là gsm của giấy chính.
     giays, songs = LsxRepository(db).giay_song_cac_buoc(lsx_id)
@@ -461,7 +463,7 @@ def render_pdf(
             # "kẽm" (bản in offset), KHÔNG phải "kèm" — cả hệ gọi nó là "Số kẽm".
             ("Số kẽm", _so(ts.get("so_kem")) if ts.get("so_kem") else ""),
             ("Số trang", f"{_so(so_trang)} trang" if nhieu_trang else ""),
-            ("Trang một tay", f"{_so(ts['trang_moi_tay'])} trang" if nhieu_trang and ts.get("trang_moi_tay") else ""),
+            ("Trang một tay", f"{_so(ts['trang_moi_tay'])} trang" if nhieu_trang and la_sach else ""),
         ],
         "finishing": [
             ("Thành phẩm", kho(ts.get("dai_thanh_pham"), ts.get("rong_thanh_pham"))),

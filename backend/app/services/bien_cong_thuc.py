@@ -81,12 +81,13 @@ _BANG: tuple[tuple[str, str, str, str, str, tuple[str, ...]], ...] = (
     # thì không, nên mọi công thức phải đi vòng qua `so_con`/`sl_ra` — không tính được thứ tính theo
     # TRANG (bình file, ghi kẽm theo tay, gấp, bắt tay) mà chỉ tính theo tờ.
     #
-    # Tờ rời và hộp: cả hai = 1 (mặc định cột, và mg 0147 backfill dữ liệu cũ về 1), nên
-    # `x * so_trang` trên bài tờ rời ra đúng `x` — thêm chip này KHÔNG đổi số của công thức cũ.
+    # Tờ rời và hộp mặc định 1 (cột, và mg 0147 backfill dữ liệu cũ về 1), nên `x * so_trang` trên
+    # bài tờ rời ra đúng `x`. Từ 04/12/2026 tờ rời cũng khai được số trang THẬT (sổ ruột 100 trang):
+    # số tờ in mỗi sản phẩm = ceil(so_trang / số mặt in), chip này vẫn là số trang người gõ.
     # `trang_moi_tay > 1` là dấu hiệu DUY NHẤT của "làm kiểu sách" (xem `la_sach` ở lsx_service),
     # nên `if(trang_moi_tay > 1, ..., ...)` là cách khai một công thức chạy cả hai kiểu bài.
-    ("so_trang", "Số trang sách", "Số trang nội dung của 1 sản phẩm (tờ rời/hộp = 1)", "trang",
-     "ô Số trang của sản phẩm ở phiếu tính giá — tờ rời/hộp là 1", _MOI_O),
+    ("so_trang", "Số trang sách", "Số trang nội dung của 1 sản phẩm (sách, sổ ruột nhiều trang; tờ rời/hộp thường là 1)", "trang",
+     "ô Số trang của sản phẩm ở phiếu tính giá — tờ rời là số trang thật, hộp thường là 1", _MOI_O),
     ("trang_moi_tay", "Trang mỗi tay", "Số trang trên 1 tay gấp (8 · 16 · 32); 1 = không gấp tay",
      "trang", "ô Trang mỗi tay của sản phẩm — 1 nghĩa là không gấp tay (tờ rời, hộp)", _MOI_O),
     # Ba biến tờ dưới đây ĐÃ GỒM BÙ HAO — kết quả của chuỗi bù hao ngược, không phải số thô.
@@ -108,8 +109,8 @@ _BANG: tuple[tuple[str, str, str, str, str, tuple[str, ...]], ...] = (
      "màu", "dẫn xuất từ tập mực — không đổi theo quy cách in; dùng cho mực, giờ máy", _MOI_O),
     ("so_mat", "Số mặt in", "Số mặt qua máy (1 mặt = 1 · 2 mặt/tự trở = 2)", "mặt",
      "quy cách in của lệnh — CÔNG ĐOẠN gõ số riêng vào ô của bước thì ăn số đó, để trống mới theo quy cách", _MOI_O),
-    ("so_kem", "Số bản kẽm", "Số bản kẽm = số bản mỗi tay × số tay", "bản",
-     "số bản mỗi tay × số tay", _MOI_O),
+    ("so_kem", "Số bản kẽm", "Số bản kẽm: số gõ tay ở phiếu, trống thì máy gợi ý (bản mỗi tay × số tay nếu sách, × 1 nếu tờ rời)", "bản",
+     "số kẽm gõ tay ở phiếu, trống thì máy gợi ý theo mực, quy cách in và số tay", _MOI_O),
     # Định lượng là thuộc tính CỦA GIẤY — chỉ ô Giấy khai được. Ô Quy đổi vẫn phải có: cạnh quy đổi
     # `tờ → kg` còn dùng nó. (Ô "Công thức tính định mức" của Giấy đã gỡ, mg `0348`: giấy đếm theo
     # tờ × khổ, không ra kg bằng công thức.)

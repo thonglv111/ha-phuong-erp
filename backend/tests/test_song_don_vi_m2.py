@@ -40,7 +40,7 @@ def test_nhap_song_bang_m2_quy_ra_to_theo_kho():
     s = svc.create("giay", dict(ma="S3", ten="Sóng B", loai="song"))
     ra = svc.quy_ve_goc("giay", s.id, "m2", 7.344 * 10, kho_rong=720, kho_dai=1020)
     assert ra["don_vi_goc"] == "to" and ra["sl_goc"] == 100
-    assert to_tu_m2(7.343, 720, 1020) == 9          # làm tròn xuống
+    assert to_tu_m2(7.343, 720, 1020) == 9.9986     # giữ tờ lẻ (04/12/2026)
 
 
 def test_he_so_gia_m2_bang_1():

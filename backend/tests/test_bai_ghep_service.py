@@ -1618,3 +1618,27 @@ def test_lenh_da_phat_hanh_khong_bi_bao_khong_con_san_sang(db, orders, lsx_svc, 
     created[0].trang_thai = TT_CHO_BO_SUNG
     db.commit()
     assert "thanh_vien_khong_san_sang" in bg_svc.canh_bao_cua(bg_svc._get(bg.id))
+
+
+def test_to_roi_nhieu_to_moi_cuon_khong_vao_duoc_bai_ghep(db, orders, lsx_svc, bg_svc, admin, customer):
+    """Tờ rời mà mỗi sản phẩm cần > 1 tờ (sổ ruột 100 trang, 1 mặt) cũng KHÔNG ghép bài được —
+    chặn ở hàng chờ lẫn cửa ghi, thông báo nói rõ vì sao. Tờ rời 1 tờ (k = 1) vẫn ghép bình thường."""
+    created = _hai_lsx_san_sang(db, orders, lsx_svc, admin, customer)
+    so = lsx_svc.get(created[0].id)
+    so.quy_cach_json = {**(so.quy_cach_json or {}), "so_trang": 100, "trang_moi_tay": 1,
+                        "quy_cach_in": "mot_mat"}
+    db.commit()
+    bia = created[1]
+
+    cho = {r["lsx_id"] for r in bg_svc.hang_cho_ghep()["items"]}
+    assert so.id not in cho
+    assert bia.id in cho
+
+    with pytest.raises(BaiGhepValidationError) as e:
+        bg_svc.tao(lsx_ids=[so.id, bia.id], actor=admin)
+    assert "nhiều tờ mỗi cuốn không ghép bài được" in str(e.value)
+
+    # 2 trang in 2 mặt = 1 tờ mỗi sản phẩm → không bị chặn oan.
+    so.quy_cach_json = {**so.quy_cach_json, "so_trang": 2, "quy_cach_in": "hai_mat"}
+    db.commit()
+    assert so.id in {r["lsx_id"] for r in bg_svc.hang_cho_ghep()["items"]}

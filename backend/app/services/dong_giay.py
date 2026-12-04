@@ -71,6 +71,13 @@ def tren_dong_giay(don_vi_vao: str | None, don_vi_ra: str | None, ban_do: dict[s
             and tram_cua(don_vi_ra, ban_do) is not None)
 
 
+def _bam_nguyen(x: float) -> float:
+    """Hệ số phân số (`con / k`) chia ngược hay lệch float vài e-16: 1062 ÷ (9/125) ra 14750,0000000002
+    và `ceil` đẩy dư một tờ. Lệch dưới 1e-9 thì coi như số nguyên."""
+    r = round(x)
+    return float(r) if abs(x - r) < 1e-9 else x
+
+
 def dich_chuoi(so_luong_dat: float, *, tram_ra_cuoi: str | None, cai_moi_to: float,
                he_so: dict) -> float:
     """ĐÍCH của chuỗi bù hao ngược, quy về ĐƠN VỊ RA của bước cuối. Hàm THUẦN.
@@ -90,11 +97,11 @@ def dich_chuoi(so_luong_dat: float, *, tram_ra_cuoi: str | None, cai_moi_to: flo
     mốc TỜ — thà bảo toàn số giấy còn hơn nhân bằng hệ số đoán.
     """
     cmt = float(cai_moi_to or 0)
-    to_can = float(so_luong_dat) / cmt if cmt > 0 else 0.0
+    to_can = _bam_nguyen(float(so_luong_dat) / cmt) if cmt > 0 else 0.0
     if not tram_ra_cuoi or tram_ra_cuoi == TRAM_TO:
         return to_can
     cau = float((he_so or {}).get((TRAM_TO, tram_ra_cuoi)) or 0)
-    return to_can * cau if cau > 0 else to_can
+    return _bam_nguyen(to_can * cau) if cau > 0 else to_can
 
 
 def ma_cua_tram(tram: str, ban_do: dict[str, str]) -> str | None:

@@ -183,7 +183,7 @@ _TP_SCALAR_FIELDS = (
     "thu_tu", "loai_thanh_phan", "ten", "dai_thanh_pham", "rong_thanh_pham",
     # `don_vi_tinh` đi qua engine như mọi trường khác → lệnh sản xuất kế thừa được ĐVT từ PHIẾU,
     # thôi cảnh mỗi tầng tự lấy một đường rồi không ai kiểm chúng có khớp nhau không.
-    "don_vi_tinh", "so_to_per_sp", "so_trang", "trang_moi_tay", "so_luong",
+    "don_vi_tinh", "so_to_per_sp", "so_trang", "trang_moi_tay", "so_kem_tay", "so_luong",
     "giay_id", "song_id", "kho_nguyen", "kho_nguyen_dai", "kho_nguyen_rong", "don_gia_giay",
     "don_gia_don_vi", "nguon_giay",
     "chua_nhip",
