@@ -15,7 +15,8 @@ A = ["C", "M", "Y", "K", "Reflex Blue"]
 
 
 def test_so_mau_bang_so_kem_theo_quy_cach_in():
-    assert dem_mau_cong_thuc(A, A, "mot_mat") == (5, 1, 9)
+    # In 1 mặt thì mặt B không tồn tại (`muc_hieu_luc`): phủ giấy chỉ còn 5 màu của mặt A.
+    assert dem_mau_cong_thuc(A, A, "mot_mat") == (5, 1, 5)
     assert dem_mau_cong_thuc(A, A, "ab") == (10, 2, 9)
     assert dem_mau_cong_thuc(A, A, "tu_tro") == (5, 1, 9)
     assert dem_mau_cong_thuc(A, A, "tro_nhip") == (5, 1, 9)
@@ -30,9 +31,9 @@ def test_hai_mat_khac_mau_pha():
 
 def test_tang_lenh_dem_cung_luat_voi_phieu():
     qc = {"muc_a": A, "muc_b": A}
-    for cach, mau in (("ab", 10), ("tu_tro", 5), ("mot_mat", 5)):
+    for cach, mau, phu in (("ab", 10, 9), ("tu_tro", 5, 9), ("mot_mat", 5, 5)):
         ctx = ngu_canh_lenh({**qc, "quy_cach_in": cach})
-        assert (ctx["so_mau"], ctx["so_mau_phu"]) == (mau, 9)
+        assert (ctx["so_mau"], ctx["so_mau_phu"]) == (mau, phu)
 
 
 def test_tang_lenh_anh_chup_cu_chi_co_so_mau():
