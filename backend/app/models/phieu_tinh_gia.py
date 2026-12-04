@@ -102,12 +102,13 @@ class PhieuThanhPhan(Base):
     # Thời còn INTEGER, gõ 215.9 là engine trả 422 `int_from_float` và ô bình bài đứng im.
     dai_thanh_pham: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False, default=0)   # mm — khổ thành phẩm ③ (bình bài)
     rong_thanh_pham: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False, default=0)  # mm ★
-    # Số BÀI IN (khuôn) mỗi sản phẩm — mỗi bài 1 bộ kẽm. Sách: số tay. KHÔNG phải số tờ giấy.
-    # DẪN XUẤT từ `so_trang / trang_moi_tay`; engine ghi lại mỗi lần tính, người dùng không nhập.
+    # Số TỜ IN mỗi sản phẩm. Sách (trang mỗi tay > 1): số tay = ceil(so_trang / trang_moi_tay).
+    # Tờ rời: ceil(so_trang / số mặt in). DẪN XUẤT; engine ghi lại mỗi lần tính, người dùng không nhập.
     so_to_per_sp: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     # Số TRANG NỘI DUNG của 1 sản phẩm (tờ rời 1 mặt = 1, 2 mặt = 2, sách = số trang thật) và số
     # trang mỗi tay gấp. Người dùng khai, LƯU lại (trước đây popover tính xong là mất).
-    # Số tờ in = SL × so_trang / (con × số mặt) — số mặt suy từ `quy_cach_in`.
+    # Số tờ in: sách = SL × số tay / 1 (mỗi tờ một tay); tờ rời = ceil(SL × k / con) với
+    # k = ceil(so_trang / số mặt), số mặt suy từ `quy_cach_in`.
     so_trang: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     trang_moi_tay: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     so_luong: Mapped[int] = mapped_column(Integer, nullable=False, default=0)   # SL đặt của SẢN PHẨM này (0 = lấy SL mặc định phiếu)
@@ -156,6 +157,9 @@ class PhieuThanhPhan(Base):
     kho_in_rong: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False, default=0)    # mm ★
     so_con: Mapped[int] = mapped_column(Integer, nullable=False, default=1)         # con/tờ ④ (auto bình bài; override được)
     con_auto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)   # True: engine tự bình bài; False: dùng so_con
+    # SỐ KẼM gõ tay của sản phẩm (mg 0492). NULL = dùng số máy gợi ý; có số (kể cả 0: khách cấp kẽm)
+    # = dùng đúng số đó. Đổi mực / quy cách in / số trang / trang mỗi tay thì client đặt lại NULL.
+    so_kem_tay: Mapped[int | None] = mapped_column(Integer, nullable=True)
     may_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)   # → may_thiet_bi.id (soft)
     don_gia_cong_in: Mapped[float] = mapped_column(Numeric(18, 4), nullable=False, default=0)  # mực GỘP trong đơn giá
 

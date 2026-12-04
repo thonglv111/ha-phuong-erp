@@ -17,16 +17,24 @@
 }
 .tg-muc__kem {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-family: var(--ff-sans);
   font-size: 12px;
   color: var(--ash);
 }
-.tg-muc__kem b {
-  font-family: var(--ff-sans);
-  font-size: 17px;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-  margin-right: 3px;
+.tg-muc__kem .tg-revert {
+  margin-left: 0;
+}
+.tg-muc__kemlbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tg-muc__kemin {
+  width: 64px;
+  text-align: right;
 }
 .tg-muc__row {
   display: flex;

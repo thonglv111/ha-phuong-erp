@@ -252,25 +252,39 @@ tự cập nhật ngay khi bạn gõ, chưa cần bấm tính giá.
 \so{3} \so{4} Dài và rộng chi tiết phẳng, tính bằng mm: khổ trải phẳng của một con trước khi bế, gấp, dán. Hộp
 thì là khổ trải hộp, sách thì là khổ một trang.
 
-\so{5} \oo{Số bài in}: số mặt in khác nhau phải ra kẽm riêng. Tờ rơi, hộp, name card là 1. Sách nhiều tay thì
-mỗi tay là một bài, bấm \oo{tính từ số trang} để phần mềm đếm.}
+\so{5} \oo{Số trang} và \oo{Đóng thành}: số trang của sản phẩm và cách đóng, tờ rời hay gấp tay. Hộp, name card,
+tờ rơi một tờ thì để 1 trang, tờ rời. Dòng nhỏ bên dưới cho biết kết quả, ví dụ \q{= 100 tờ mỗi cuốn (in 1 mặt)}.}
 
 \Needspace*{14\baselineskip}
 \canh{0.55}{kd-18-so-trang.png}{%
-Sách, catalogue, tạp chí in nhiều tay:
+Sách, catalogue, tạp chí đóng thành các tay gấp:
 
-\so{1} Bấm \oo{tính từ số trang}.
+\so{1} \oo{Số trang}: gõ tổng số trang của phần đang tính, ví dụ ruột 160 trang.
 
-\so{2} \oo{Số trang}: tổng số trang của phần đang tính, ví dụ ruột 64 trang.
+\so{2} \oo{Đóng thành}: bấm \oo{Gấp tay}. Đang in 1 mặt thì phần mềm tự chuyển sang AB, vì sách luôn in hai mặt.
 
-\so{3} \oo{Trang mỗi tay}: số trang một tay sách, hoặc \so{4} bấm nhanh 8, 16, 32 trang.
+\so{3} \oo{Trang mỗi tay}: số trang một tay sách. Bấm nhanh 8, 16 hoặc 32 trang, \so{4} hoặc gõ số khác vào ô bên
+cạnh.
 
-\so{5} Kết quả: 64 ÷ 16 = 4 tay đủ, tức 4 bài in.
+\so{5} Dòng kết quả: 160 trang, mỗi tay 32 trang thì ra 5 tay.}
 
-\so{6} \oo{Dùng 4} để điền vào ô \oo{Số bài in}.}
+Hai cách đóng cho ra số tờ khác nhau:
 
-Có số bài in khác 1 thì sơ đồ bên phải đổi thành \oo{Sơ đồ tay sách}, và khối 3 tự chuyển sang kiểu in sách (mục
-\ref{tinh-gia-in}). Số kẽm nhân theo số bài in.
+\begin{itemize}
+\item \oo{Tờ rời}: một tờ in được hai mặt thì hai trang nằm chung một tờ. Số tờ mỗi sản phẩm bằng số trang chia số
+mặt in, làm tròn lên. Sổ 100 trang in 1 mặt là 100 tờ mỗi cuốn. In 2 mặt thì là 50 tờ mỗi cuốn.
+\item \oo{Gấp tay}: số tay bằng số trang chia số trang mỗi tay, làm tròn lên. Mỗi tay là một bài in riêng, có kẽm
+riêng.
+\end{itemize}
+
+Gấp tay thì sơ đồ bên phải đổi thành \oo{Sơ đồ tay sách}, và khối 3 tự chuyển sang kiểu in sách (mục
+\ref{tinh-gia-in}).
+
+Ví dụ ruột sổ 100 trang, tờ rời, in 1 mặt 1 màu, 1.000 cuốn, mỗi tờ in xếp được 8 con. Số tờ mỗi cuốn là 100.
+Tờ in cần 1.000 × 100 ÷ 8 = 12.500 tờ, chưa tính hao. Số kẽm máy gợi ý là 1, vì mọi trang dùng chung một kẽm. Ruột
+mà mỗi trang một nội dung khác nhau thì phải sửa số kẽm, cách sửa ở khối 3 (mục \ref{tinh-gia-in}).
+
+Sản phẩm nhiều tờ mỗi cuốn, như sổ 100 trang tờ rời, không ghép chung bài với sản phẩm khác được.
 
 Bìa và ruột in khác giấy, khác màu thì làm hai sản phẩm riêng trong cùng phiếu, rồi gộp lại thành một dòng khi báo
 giá (mục \ref{tinh-gia-gop}).
@@ -281,7 +295,7 @@ giá (mục \ref{tinh-gia-gop}).
 Ô \so{6} ở ảnh trên. Chọn \oo{Giấy} và, nếu là hàng sóng, chọn thêm \oo{Sóng}. Một sản phẩm có tối đa một Giấy và
 một Sóng. Gõ \oo{Dài nguyên} và \oo{Rộng nguyên} là khổ tờ giấy mua về, ví dụ 1090 × 790 mm.
 
-Đơn giá hiện ngay dưới ô chọn giấy, ví dụ \q{18.515 đ / kg}. Số này lấy từ danh mục, không sửa trên phiếu. Giá giấy
+Đơn giá hiện ngay dưới ô chọn giấy, ví dụ \q{26.000 đ / kg}. Số này lấy từ danh mục, không sửa trên phiếu. Giá giấy
 đổi thì báo người khai danh mục sửa ở \kb{danh-muc-giay}{Giấy}. Ở đó cũng có định lượng và công thức tính tiền giấy
 mà phiếu dùng.
 
@@ -297,7 +311,9 @@ giấy, đuôi, lề hông theo thông số máy. Khổ tờ in sửa được, 
 
 \so{2} \oo{Quy cách in} (giải thích dưới).
 
-\so{3} \oo{Mực in}: bấm các màu C, M, Y, K, hoặc \oo{+ Pantone} cho màu pha.}
+\so{3} \oo{Mực in}: bấm các màu C, M, Y, K, hoặc \oo{+ Pantone} cho màu pha.
+
+\so{4} \oo{Số kẽm}: số kẽm của cả sản phẩm, máy điền sẵn, sửa được (giải thích dưới).}
 
 Với hàng không phải sách, ô \oo{Số con} có nút \oo{tự bình bài}: phần mềm thử các cách xếp con lên tờ in (xoay
 hoặc không xoay) và lấy cách được nhiều con nhất. Sơ đồ bên phải vẽ cách xếp đó, kèm số con mỗi tờ và hiệu suất
@@ -309,7 +325,7 @@ hoặc không xoay) và lấy cách được nhiều con nhất. Sơ đồ bên 
 \small
 \begin{tabularx}{0.95\linewidth}{@{}l X X@{}}
 \toprule
-Quy cách & Nghĩa & Số kẽm một bài \\
+Quy cách & Nghĩa & Số kẽm một tay \\
 \midrule
 1 mặt & Chỉ in mặt A & Số màu mặt A \\
 AB & Hai mặt, mỗi mặt một bộ kẽm & Màu mặt A cộng màu mặt B \\
@@ -320,23 +336,35 @@ Trở nhíp & Hai mặt chung một bộ kẽm, lật tờ theo chiều nhíp & 
 \end{center}
 
 Ví dụ mặt A in CMYK, mặt B chỉ in K. In AB ra 4 + 1 = 5 kẽm. In tự trở ra 4 kẽm, vì kẽm K dùng chung cho hai mặt.
-Tổng kẽm của sản phẩm bằng số kẽm một bài nhân số bài in.
+
+\oo{Số kẽm} là số kẽm của cả sản phẩm, máy điền sẵn theo cách đóng:
+
+\begin{itemize}
+\item Sách gấp tay: số kẽm một tay nhân số tay. Ví dụ AB, mực K cả hai mặt, 5 tay: 1 + 1 = 2 kẽm một tay, nhân 5
+tay là 10 kẽm.
+\item Tờ rời: số kẽm một tay, tức là coi mọi trang dùng chung một bộ kẽm. Sổ 100 trang in 1 mặt, mực K là 1 kẽm.
+\end{itemize}
+
+Ruột tờ rời mà mỗi trang một nội dung khác nhau thì kẽm nhiều hơn số máy gợi ý. Gõ số đúng vào ô \oo{Số kẽm}.
+Số này đi vào tiền công đoạn ghi kẽm CTP, báo giá và lệnh sản xuất. Gõ số khác số máy gợi ý thì cạnh ô hiện nút
+\oo{tự tính (N)}, bấm để trả về số máy gợi ý. Gõ 0 khi khách tự cấp kẽm: chân khối ghi \q{0 kẽm} và tiền ghi kẽm CTP về 0 đ.
+
+Máy giữ số bạn gõ khi bạn sửa các ô khác, ví dụ số lượng hay giấy. Đổi mực in, quy cách in, số trang hoặc trang mỗi
+tay thì số kẽm tự về số máy gợi ý, vì các ô đó làm đổi số kẽm một tay.
 
 \Needspace*{14\baselineskip}
 \canh{0.55}{kd-17-sach-in.png}{%
-Kiểu in sách (số bài in khác 1), ví dụ ruột catalogue 64 trang, 4 tay:
+Kiểu in sách (đóng gấp tay), ví dụ ruột 160 trang, mỗi tay 32 trang, 5 tay:
 
 \so{1} Quy cách hiện nhãn \oo{sách in 2 mặt}, không còn \oo{1 mặt}.
 
-\so{2} \oo{Trang mỗi mặt}: nhãn \oo{theo tay} nghĩa là tự lấy bằng trang mỗi tay chia 2 mặt, ở đây 16 ÷ 2 = 8.
+\so{2} \oo{Trang mỗi mặt}: nhãn \oo{theo tay} nghĩa là tự lấy bằng trang mỗi tay chia 2 mặt, ở đây 32 ÷ 2 = 16.
 
 \so{3} Màu của mặt A và mặt B.
 
-\so{4} Tổng kẽm 32, ghi rõ ở \so{5}: 4 + 4 = 8 kẽm mỗi tay, nhân 4 tay.
+\so{4} \oo{Số kẽm} 10, máy tự điền.
 
-\so{6} Ô của vật tư mực: \oo{Độ phủ mực (\%)}, mục \ref{tinh-gia-cd}.
-
-\so{7} Vật tư \oo{Kẽm CTP} tự lấy đúng 32 tấm.}
+\so{5} Cách ra số: 1 + 1 = 2 kẽm mỗi tay, nhân 5 tay.}
 
 \Needspace*{16\baselineskip}
 \subsection{Khối 4: chuỗi công đoạn và vật tư}\label{tinh-gia-cd}
@@ -345,9 +373,9 @@ Chuỗi công đoạn là các bước làm ra sản phẩm, bắt đầu từ I
 đóng gói. Các bước trước in như cắt tờ, ra kẽm không đưa vào chuỗi. Ở ảnh khối 3:
 
 \begin{itemize}
-\item \so{4} Danh sách bước. Bấm một bước để xem vật tư của bước đó ở cột bên phải. Mũi tên lên, xuống đổi thứ tự;
+\item \so{5} Danh sách bước. Bấm một bước để xem vật tư của bước đó ở cột bên phải. Mũi tên lên, xuống đổi thứ tự;
 nút thùng rác bỏ bước. \oo{Thêm công đoạn} ở cuối danh sách thêm một bước, gõ tên để tìm.
-\item \so{5} \oo{+ Thêm vật tư}: thêm vật tư cho bước đang chọn, gõ tên để tìm. Vật tư mà danh mục công đoạn đã gắn
+\item \so{6} \oo{+ Thêm vật tư}: thêm vật tư cho bước đang chọn, gõ tên để tìm. Vật tư mà danh mục công đoạn đã gắn
 sẵn thì tự có, không cần thêm.
 \end{itemize}
 
@@ -356,8 +384,8 @@ Tiền của một bước gồm hai phần, đều tính bằng công thức c�
 \begin{itemize}
 \item Tiền công đoạn, theo công thức tính giá của công đoạn. Xem \kb{danh-muc-cong-doan}{Công đoạn}, tab Công thức
 tính giá. Công đoạn chưa có công thức thì dòng này ra 0 đ.
-\item Tiền từng vật tư, theo công thức tính giá của vật tư. Lượng vật tư (23,15 kg mực, 32 tấm kẽm, 1,92 kg dung
-dịch ở ảnh khối 3) cũng tự tính. Xem \kb{danh-muc-vat-tu}{Vật tư khác}.
+\item Tiền từng vật tư, theo công thức tính giá của vật tư. Lượng vật tư (kg mực, số tấm kẽm, kg dung
+dịch) cũng tự tính. Xem \kb{danh-muc-vat-tu}{Vật tư khác}.
 \end{itemize}
 
 Một số vật tư cần người tính giá cho thêm một con số mà chỉ nhìn mẫu mới biết. Ô đó hiện ngay dưới tên vật tư, ví
@@ -402,9 +430,11 @@ trong danh mục (thuê ngoài, mua hàng gửi kèm) thì đưa vào đây.
 Ô \so{7} ở ảnh khối 1, đọc từ trên xuống:
 
 \begin{itemize}
-\item \oo{Thành phẩm cần}: số lượng ở khối 1, ví dụ 2.000 cuốn.
-\item \oo{Tờ in cần (chưa hao)}: số lượng chia số con mỗi tờ in, làm tròn lên. Sách thì là số lượng nhân số tay:
-2.000 cuốn × 4 tay = 8.000 tờ in.
+\item \oo{Thành phẩm cần}: số lượng ở khối 1, ví dụ 1.000 cuốn.
+\item \oo{Tờ in cần (chưa hao)}: dòng nhỏ bên dưới ghi đúng phép tính, làm tròn lên. Hàng một tờ thì là số lượng
+chia số con mỗi tờ in. Tờ rời nhiều trang thì nhân thêm số tờ mỗi sản phẩm: 1.000 cuốn × 100 tờ ÷ 8 con = 12.500
+tờ in, như ảnh. Số tờ mỗi sản phẩm bằng số trang chia số mặt in, làm tròn lên (1 mặt là 1, AB, tự trở, trở nhíp
+là 2). Sách gấp tay thì nhân số tay: 2.000 cuốn × 4 tay = 8.000 tờ in.
 \item \oo{+ Bù hao công đoạn}: số tờ chạy thêm để bù hàng hỏng. Bấm dòng này để xem hao của từng bước.
 \item \oo{= Tờ in}: tờ in cần cộng bù hao. Đây là số tờ đưa vào máy in.
 \item \oo{= Tờ nguyên}: số tờ giấy phải mua, bằng tờ in chia số tờ in cắt được từ một tờ nguyên.
@@ -412,8 +442,11 @@ trong danh mục (thuê ngoài, mua hàng gửi kèm) thì đưa vào đây.
 
 Bù hao không gõ trên phiếu. Mỗi công đoạn có bảng bù hao riêng theo bậc số lượng, khai ở \kb{danh-muc-cong-doan}{Công
 đoạn}, phần Bù hao. Phần mềm cộng ngược từ bước cuối về bước in: bước bế hao 50 tờ, bước cán hao 30 tờ thì máy in
-phải ra thêm 80 tờ. Ví dụ trong ảnh có bù hao 0 tờ vì công đoạn In của dữ liệu mẫu chưa khai bù hao. Thấy bù hao 0
+phải ra thêm 80 tờ. Ví dụ trong ảnh bù hao 330 tờ, nên tờ in là 12.500 + 330 = 12.830 tờ. Thấy bù hao 0
 mà thực tế xưởng có hao thì báo người khai danh mục.
+
+Chân khối \oo{Số tờ máy tự tính} ghi tổng số kẽm của sản phẩm, đúng số ở ô \oo{Số kẽm} của khối 3, ở ảnh là \q{1 kẽm}. Sách ghi thêm
+số trang mỗi mặt, ví dụ \q{16 trang/mặt 10 kẽm}.
 
 \Needspace*{18\baselineskip}
 \subsection{Giá vốn sản phẩm}\label{tinh-gia-gv}

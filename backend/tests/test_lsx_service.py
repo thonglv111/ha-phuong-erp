@@ -339,9 +339,16 @@ def test_cau_to_sang_cai_sach_gap_tay_nguoc_chieu_voi_cat_roi(db, lsx_svc):
     the = Lsx(so_con=99, quy_cach_json={"so_manh_xa": 1})
     assert lsx_svc._he_so_cau(the)[("to", "cai")] == 99.0
 
-    # `trang_moi_tay = 1` là hàng thường, không phải sách một tay.
-    mot_tay = Lsx(so_con=4, quy_cach_json={"so_trang": 4, "trang_moi_tay": 1})
+    # `trang_moi_tay = 1` là hàng thường, không phải sách một tay: 1 trang → một tờ ra `con` cái.
+    mot_tay = Lsx(so_con=4, quy_cach_json={"so_trang": 1, "trang_moi_tay": 1})
     assert lsx_svc._he_so_cau(mot_tay)[("to", "cai")] == 4.0
+
+    # TỜ RỜI NHIỀU TRANG (luật 04/12/2026): mỗi sản phẩm cần k = ceil(trang / số mặt) tờ, một tờ ra
+    # `con` mảnh → hệ số `con / k`. 4 trang in 1 mặt = 4 tờ → 4/4 = 1; in 2 mặt = 2 tờ → 4/2 = 2.
+    nhieu_to = Lsx(so_con=4, quy_cach_json={"so_trang": 4, "trang_moi_tay": 1, "quy_cach_in": "mot_mat"})
+    assert lsx_svc._he_so_cau(nhieu_to)[("to", "cai")] == 1.0
+    hai_mat = Lsx(so_con=4, quy_cach_json={"so_trang": 4, "trang_moi_tay": 1, "quy_cach_in": "hai_mat"})
+    assert lsx_svc._he_so_cau(hai_mat)[("to", "cai")] == 2.0
 
 
 def test_chuoi_nguoc_sach_can_nhieu_to_hon_so_cuon(db, lsx_svc):
@@ -3732,3 +3739,50 @@ def test_bang_danh_muc_doi_khong_bao_dong_giay_vi_don_vi(db, orders, lsx_svc, ad
     assert not any(v.get("hang_loai") == "giay"
                    for b in doi["buocs"] for k in ("vat_tu_them", "vat_tu_bo", "vat_tu_lech")
                    for v in b[k])
+
+
+def test_so_kem_tay_di_tu_phieu_xuong_lenh_doi_kho_giu_doi_muc_tinh_lai(db, orders, lsx_svc, admin, customer):
+    """Số kẽm sửa tay ở phiếu tính giá đi xuyên xuống lệnh: lệnh tạo ra mang đúng 13; đổi khổ tờ in
+    thì GIỮ 13 (không phải thông số khoá kẽm); đổi mực thì về số máy gợi ý và bỏ số gõ tay."""
+    from app.schemas.lsx import LsxQuyCachIn
+
+    ptg = _ptg_2_san_pham(db)
+    ptg.thanh_phans[0].so_kem_tay = 13
+    db.commit()
+    d = _don_da_chuyen_sx(db, orders, admin, customer, ptg)
+    ids = [l["order_line_id"] for l in lsx_svc.preview(d.id)["lines"]]
+    [hop, _tem] = lsx_svc.tao(order_id=d.id, order_line_ids=ids, actor=admin)
+    qc0 = dict(hop.quy_cach_json or {})
+    assert qc0["so_kem"] == 13
+
+    # Đổi khổ tờ in: không thuộc KHOA_DIEN_LAI_KEM → giữ 13.
+    hop = lsx_svc.update(
+        lsx_id=hop.id, actor=admin,
+        payload=LsxUpdateIn(quy_cach=LsxQuyCachIn(kho_in_dai=float(qc0["kho_in_dai"]) - 10)),
+    )
+    assert hop.quy_cach_json["so_kem"] == 13
+
+    # Đổi mực: tính lại theo gợi ý (thêm Pantone → 1 bản mỗi tay × số tờ mỗi sản phẩm là 1 tờ rời).
+    muc_a = list(qc0.get("muc_a") or []) + ["185C"]
+    hop = lsx_svc.update(
+        lsx_id=hop.id, actor=admin,
+        payload=LsxUpdateIn(quy_cach=LsxQuyCachIn(muc_a=muc_a, muc_b=qc0.get("muc_b") or [])),
+    )
+    qc = hop.quy_cach_json
+    assert qc["so_kem_tay"] is None
+    assert qc["so_kem"] == qc["kem_moi_tay"] == len(qc["muc_a"])     # 1 mặt, tờ rời: × 1
+
+
+def test_ap_quy_cach_to_roi_nhieu_trang_so_to_va_kem_goi_y(db, orders, lsx_svc, admin, customer):
+    """Lệnh tờ rời 100 trang in 1 mặt: `so_to_per_sp` = 100 (số tờ mỗi sản phẩm), kẽm gợi ý chỉ là
+    kẽm một tay × 1 — không nhân 100."""
+    ptg = _ptg_2_san_pham(db)
+    d = _don_da_chuyen_sx(db, orders, admin, customer, ptg)
+    ids = [l["order_line_id"] for l in lsx_svc.preview(d.id)["lines"]]
+    [hop, _tem] = lsx_svc.tao(order_id=d.id, order_line_ids=ids, actor=admin)
+    qc, doi = lsx_svc.ap_quy_cach(hop, {"so_trang": 100, "trang_moi_tay": 1})
+    assert "so_trang" in doi
+    assert qc["so_to_per_sp"] == 100
+    assert qc["so_kem"] == qc["kem_moi_tay"]
+    qc2, _ = lsx_svc.ap_quy_cach(hop, {"so_trang": 100, "quy_cach_in": "hai_mat"})
+    assert qc2["so_to_per_sp"] == 50

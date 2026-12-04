@@ -84,7 +84,9 @@ from ..services.quy_doi_service import (
     _so as _so_vn, bien_trong, doi_theo_quy_cach, don_vi_map,
 )
 from ..services.thanh_phan_engine import safe_eval
-from ..services.thanh_phan_engine import cau_to_sang_cai, chua_theo_chieu, compute_phieu
+from ..services.thanh_phan_engine import (
+    cau_to_sang_cai, chua_theo_chieu, compute_phieu, san_xuong, tran_len,
+)
 from ..services.tinh_gia_service import _resolve_thanh_phan
 
 # Công đoạn sau xén → đếm bằng CON (thành phẩm); còn lại đếm bằng TỜ. Heuristic theo tên để điền
@@ -2178,6 +2180,7 @@ class LsxService:
         # cấp thiếu giấy đúng `con × so_tay` lần, một chiều, không ai báo.
         to_sang_cai = cau_to_sang_cai(
             trang_moi_tay=qc.get("trang_moi_tay"), so_trang=qc.get("so_trang"), con=con,
+            quy_cach_in=qc.get("quy_cach_in"),
         )
         so_con = float(max(int(con or 0), 1))
         # Khoá là cặp TRẠM, KHÔNG phải cặp mã đơn vị — `dich_chuoi` tra bằng `TRAM_*`, và mọi nơi
@@ -2318,14 +2321,14 @@ class LsxService:
                 fixed, pct = hao_buoc(_quy_tac_bu_hao(cd.cong_doan_id), sl=can_ra)
             hs = he_so.get((tram_vao, tram_ra), 1.0) if tram_vao != tram_ra else 1.0
             pct = max(pct, 0.0)
-            vao = float(ceil(can_ra / hs * (1.0 + pct / 100.0) + fixed))
+            vao = float(tran_len(can_ra / hs * (1.0 + pct / 100.0) + fixed))
             out[i] = {
                 # `idx` = vị trí trong danh sách đã sort — dùng để áp ngược. KHÔNG khớp theo `id`:
                 # lúc `tao()` các bước chưa flush nên `id` còn None, khớp theo id là trượt sạch.
                 "idx": i,
                 "id": cd.id, "thu_tu": cd.thu_tu, "ten": cd.ten,
                 "so_luong_vao": vao,
-                "so_luong_ra": float(ceil(can_ra)),
+                "so_luong_ra": float(tran_len(can_ra)),
                 "don_vi_vao": cd.don_vi_vao, "don_vi_ra": cd.don_vi_ra,
                 "he_so_quy_doi": hs, "hao_hut": fixed, "hao_hut_pct": pct,
             }
@@ -2342,7 +2345,7 @@ class LsxService:
             pct = max(pct, 0.0)
             out[i] = {
                 "idx": i, "id": cd.id, "thu_tu": cd.thu_tu, "ten": cd.ten,
-                "so_luong_vao": float(ceil(ra * (1.0 + pct / 100.0) + fixed)), "so_luong_ra": ra,
+                "so_luong_vao": float(tran_len(ra * (1.0 + pct / 100.0) + fixed)), "so_luong_ra": ra,
                 "don_vi_vao": cd.don_vi_vao, "don_vi_ra": cd.don_vi_ra,
                 "he_so_quy_doi": 1.0, "hao_hut": fixed, "hao_hut_pct": pct,
             }
@@ -2405,7 +2408,7 @@ class LsxService:
             pct = max(pct, 0.0)
             hs = _hs(cd)
             ra = (dang_co - fixed) / (1.0 + pct / 100.0) * hs
-            ra = max(0.0, floor(ra))
+            ra = max(0.0, san_xuong(ra))
             out.append({
                 "idx": i, "step_key": cd.step_key, "thu_tu": cd.thu_tu, "ten": cd.ten,
                 "so_luong_vao": dang_co, "so_luong_ra": ra,
@@ -2583,7 +2586,7 @@ class LsxService:
             giay_id=int(qc["giay_id"]), gsm=_f(getattr(giay, "gsm", None)),
             kho_in=(int(_f(qc.get("kho_in_rong"))), int(_f(qc.get("kho_in_dai")))),
             kho_nguyen=kn if all(kn) else None,
-            so_to_in=int(ceil(_f(so_to_in))), so_manh_xa=int(_f(qc.get("so_manh_xa"))) or None)
+            so_to_in=int(tran_len(_f(so_to_in))), so_manh_xa=int(_f(qc.get("so_manh_xa"))) or None)
 
     def _chon_nguon_theo_ton(self, dv: DauVaoGiay) -> NguonChon:
         """`chon_nguon` trên tồn tự do của mọi khoá ứng viên — dùng chung cho lệnh và bài ghép."""
@@ -3603,8 +3606,8 @@ class LsxService:
         phiếu, quay về hỏi phiếu là xoá mất đúng thứ người kế hoạch vừa sửa.
         """
         from .thanh_phan_engine import (
-            _fit, binh_bai_con, chua_theo_chieu, so_kem_moi_tay, so_mau_dan_xuat,
-            so_tay_moi_cuon, tap_muc,
+            KHOA_DIEN_LAI_KEM, _fit, binh_bai_con, chua_theo_chieu, so_kem_goi_y,
+            so_kem_moi_tay, so_mau_dan_xuat, so_to_moi_sp, tap_muc,
         )
 
         qc = dict(lsx.quy_cach_json or {})
@@ -3646,13 +3649,17 @@ class LsxService:
                 lsx.so_con = con
         qc["chua_dai"], qc["chua_rong"] = chua_d, chua_r
 
-        # ③ số bài in = số TAY, và số kẽm = kẽm mỗi tay × số tay.
-        so_tay = so_tay_moi_cuon(
-            trang_moi_tay=qc.get("trang_moi_tay"), so_trang=qc.get("so_trang"))
-        qc["so_to_per_sp"] = so_tay
-        qc["kem_moi_tay"] = so_kem_moi_tay(
-            qc["muc_a"], qc["muc_b"], str(qc.get("quy_cach_in") or "mot_mat"))
-        qc["so_kem"] = qc["kem_moi_tay"] * so_tay
+        # ③ số tờ mỗi sản phẩm (sách: số tay; tờ rời: ceil(số trang / số mặt)).
+        qua = str(qc.get("quy_cach_in") or "mot_mat")
+        qc["so_to_per_sp"] = so_to_moi_sp(qc.get("so_trang"), qc.get("trang_moi_tay"), qua)
+        qc["kem_moi_tay"] = so_kem_moi_tay(qc["muc_a"], qc["muc_b"], qua)
+        # Số kẽm: chỉ về số gợi ý khi đổi mực / quy cách in / số trang / trang mỗi tay (luật điền
+        # lại dùng chung với phiếu). Đổi khổ, giấy, bình bài… thì GIỮ số đang có — kể cả số người
+        # đã sửa tay ở phiếu hay ở lệnh.
+        if set(doi) & KHOA_DIEN_LAI_KEM:
+            qc["so_kem_tay"] = None
+            qc["so_kem"] = so_kem_goi_y(
+                qc["muc_a"], qc["muc_b"], qua, qc.get("so_trang"), qc.get("trang_moi_tay"))
         return qc, doi
 
     def xem_truoc_quy_cach(self, *, lsx_id: int, patch: dict) -> dict:
