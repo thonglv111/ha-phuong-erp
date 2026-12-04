@@ -84,7 +84,9 @@ from ..services.quy_doi_service import (
     _so as _so_vn, bien_trong, doi_theo_quy_cach, don_vi_map,
 )
 from ..services.thanh_phan_engine import safe_eval
-from ..services.thanh_phan_engine import cau_to_sang_cai, chua_theo_chieu, compute_phieu
+from ..services.thanh_phan_engine import (
+    cau_to_sang_cai, chua_theo_chieu, compute_phieu, san_xuong, tran_len,
+)
 from ..services.tinh_gia_service import _resolve_thanh_phan
 
 # Công đoạn sau xén → đếm bằng CON (thành phẩm); còn lại đếm bằng TỜ. Heuristic theo tên để điền
@@ -509,6 +511,7 @@ class LsxService:
         self._dv_cache: dict | None = None      # danh mục đơn vị (xem `_don_vis`)
         self._cap_cache: dict | None = None     # đồ thị cặp quy đổi (xem `_cap_quy_doi`)
         self._ma_dv_cache: dict | None = None   # tên đơn vị → mã (xem `_ma_don_vi`)
+        self._ho_dv_cache: dict[str, str] | None = None   # mã đơn vị → họ (xem `_ho_don_vi`)
         self._mon_cache: dict | None = None     # giấy + vật tư đang dùng (xem `_mon_active`)
         self._vt_theo_id_cache: dict | None = None
         self._loai_giay_cache: dict[int, str] | None = None   # id giấy → loại (xem `_loai_giay`)
@@ -663,6 +666,45 @@ class LsxService:
                 self._ma_dv_cache[(r.ten or "").strip().lower()] = r.ma
                 self._ma_dv_cache[(r.ma or "").strip().lower()] = r.ma
         return self._ma_dv_cache.get((ten or "").strip().lower())
+
+    def _ho_don_vi(self, ma: str | None) -> str | None:
+        """HỌ quy đổi của một mã đơn vị (`don_vi_do.ho`) — CỜ trên danh mục, không dò theo tên.
+
+        Bước ngoài dòng giấy mà đơn vị RA thuộc họ `kem` thì số kế hoạch của nó là số kẽm của
+        lệnh (`_dong_bo_buoc_kem`). Không lọc `active` vì cùng lẽ với `_don_vis`.
+        """
+        if self._ho_dv_cache is None:
+            self._ho_dv_cache = {
+                r.ma: (r.ho or "") for r in self.db.execute(select(DonViDo)).scalars()}
+        return self._ho_dv_cache.get(ma) if ma else None
+
+    def _dong_bo_buoc_kem(self, lsx: Lsx, kem_cu: int | None = None) -> None:
+        """Số kẽm của lệnh thành SỐ KẾ HOẠCH của bước chế bản người lập lệnh tự khai. KHÔNG commit.
+
+        Bước nhận diện bằng CỜ: ngoài dòng giấy, do người kế hoạch khai đơn vị tại lệnh
+        (`tu_khai_don_vi`) và đơn vị RA thuộc họ `kem`. Số ra trống (0) thì điền số kẽm; số vào
+        trống thì lấy bằng số ra (kẽm không hao trong chuỗi giấy). `kem_cu` có nghĩa là số kẽm vừa
+        đổi: bước đang giữ ĐÚNG số kẽm cũ là chưa ai gõ khác nên đi theo số mới, bước đã gõ khác
+        thì giữ. Không có cột "đã gõ tay" — so với số cũ là đủ.
+        """
+        kem = int((lsx.quy_cach_json or {}).get("so_kem") or 0)
+        if kem <= 0:
+            return
+        tram = self._tram()
+        for cd in lsx.cong_doans:
+            if self._ho_don_vi(cd.don_vi_ra) != "kem" or tren_dong_giay(
+                    cd.don_vi_vao, cd.don_vi_ra, tram):
+                continue
+            obj = self.db.get(CongDoan, cd.cong_doan_id) if cd.cong_doan_id else None
+            if not tu_khai_don_vi(cd, obj):
+                continue
+            vao, ra = _f(cd.so_luong_vao), _f(cd.so_luong_ra)
+            if ra <= 0 or (kem_cu is not None and ra == kem_cu):
+                cd.so_luong_ra = float(kem)
+                if vao <= 0 or (kem_cu is not None and vao == kem_cu):
+                    cd.so_luong_vao = float(kem)
+            elif vao <= 0:
+                cd.so_luong_vao = ra
 
     def _cap_quy_doi(self) -> list:
         """DÒNG cặp quy đổi — nguồn chân lý của mọi phép đổi (bảng `don_vi_quy_doi`).
@@ -2178,6 +2220,7 @@ class LsxService:
         # cấp thiếu giấy đúng `con × so_tay` lần, một chiều, không ai báo.
         to_sang_cai = cau_to_sang_cai(
             trang_moi_tay=qc.get("trang_moi_tay"), so_trang=qc.get("so_trang"), con=con,
+            quy_cach_in=qc.get("quy_cach_in"),
         )
         so_con = float(max(int(con or 0), 1))
         # Khoá là cặp TRẠM, KHÔNG phải cặp mã đơn vị — `dich_chuoi` tra bằng `TRAM_*`, và mọi nơi
@@ -2318,14 +2361,14 @@ class LsxService:
                 fixed, pct = hao_buoc(_quy_tac_bu_hao(cd.cong_doan_id), sl=can_ra)
             hs = he_so.get((tram_vao, tram_ra), 1.0) if tram_vao != tram_ra else 1.0
             pct = max(pct, 0.0)
-            vao = float(ceil(can_ra / hs * (1.0 + pct / 100.0) + fixed))
+            vao = float(tran_len(can_ra / hs * (1.0 + pct / 100.0) + fixed))
             out[i] = {
                 # `idx` = vị trí trong danh sách đã sort — dùng để áp ngược. KHÔNG khớp theo `id`:
                 # lúc `tao()` các bước chưa flush nên `id` còn None, khớp theo id là trượt sạch.
                 "idx": i,
                 "id": cd.id, "thu_tu": cd.thu_tu, "ten": cd.ten,
                 "so_luong_vao": vao,
-                "so_luong_ra": float(ceil(can_ra)),
+                "so_luong_ra": float(tran_len(can_ra)),
                 "don_vi_vao": cd.don_vi_vao, "don_vi_ra": cd.don_vi_ra,
                 "he_so_quy_doi": hs, "hao_hut": fixed, "hao_hut_pct": pct,
             }
@@ -2342,7 +2385,7 @@ class LsxService:
             pct = max(pct, 0.0)
             out[i] = {
                 "idx": i, "id": cd.id, "thu_tu": cd.thu_tu, "ten": cd.ten,
-                "so_luong_vao": float(ceil(ra * (1.0 + pct / 100.0) + fixed)), "so_luong_ra": ra,
+                "so_luong_vao": float(tran_len(ra * (1.0 + pct / 100.0) + fixed)), "so_luong_ra": ra,
                 "don_vi_vao": cd.don_vi_vao, "don_vi_ra": cd.don_vi_ra,
                 "he_so_quy_doi": 1.0, "hao_hut": fixed, "hao_hut_pct": pct,
             }
@@ -2405,7 +2448,7 @@ class LsxService:
             pct = max(pct, 0.0)
             hs = _hs(cd)
             ra = (dang_co - fixed) / (1.0 + pct / 100.0) * hs
-            ra = max(0.0, floor(ra))
+            ra = max(0.0, san_xuong(ra))
             out.append({
                 "idx": i, "step_key": cd.step_key, "thu_tu": cd.thu_tu, "ten": cd.ten,
                 "so_luong_vao": dang_co, "so_luong_ra": ra,
@@ -2531,6 +2574,9 @@ class LsxService:
             cd.hao_hut = r["hao_hut"]
             cd.hao_hut_pct = r["hao_hut_pct"]
 
+        # Bước chế bản khai tay đơn vị họ kẽm: số trống thì lấy số kẽm của lệnh.
+        self._dong_bo_buoc_kem(lsx)
+
         # Hai mốc số tờ = ĐỌC RA khỏi chuỗi tại đúng ranh giới, không tính riêng bên ngoài.
         # Dò theo TRẠM: xưởng khai mã riêng cho chặng tờ in thì dò theo mã không thấy, hai mốc rơi
         # về 0 và số giấy phải mua biến mất — hỏng im lặng.
@@ -2583,7 +2629,7 @@ class LsxService:
             giay_id=int(qc["giay_id"]), gsm=_f(getattr(giay, "gsm", None)),
             kho_in=(int(_f(qc.get("kho_in_rong"))), int(_f(qc.get("kho_in_dai")))),
             kho_nguyen=kn if all(kn) else None,
-            so_to_in=int(ceil(_f(so_to_in))), so_manh_xa=int(_f(qc.get("so_manh_xa"))) or None)
+            so_to_in=int(tran_len(_f(so_to_in))), so_manh_xa=int(_f(qc.get("so_manh_xa"))) or None)
 
     def _chon_nguon_theo_ton(self, dv: DauVaoGiay) -> NguonChon:
         """`chon_nguon` trên tồn tự do của mọi khoá ứng viên — dùng chung cho lệnh và bài ghép."""
@@ -3603,8 +3649,8 @@ class LsxService:
         phiếu, quay về hỏi phiếu là xoá mất đúng thứ người kế hoạch vừa sửa.
         """
         from .thanh_phan_engine import (
-            _fit, binh_bai_con, chua_theo_chieu, so_kem_moi_tay, so_mau_dan_xuat,
-            so_tay_moi_cuon, tap_muc,
+            KHOA_DIEN_LAI_KEM, _fit, binh_bai_con, chua_theo_chieu, so_kem_goi_y,
+            so_kem_moi_tay, so_mau_dan_xuat, so_to_moi_sp, tap_muc,
         )
 
         qc = dict(lsx.quy_cach_json or {})
@@ -3646,13 +3692,22 @@ class LsxService:
                 lsx.so_con = con
         qc["chua_dai"], qc["chua_rong"] = chua_d, chua_r
 
-        # ③ số bài in = số TAY, và số kẽm = kẽm mỗi tay × số tay.
-        so_tay = so_tay_moi_cuon(
-            trang_moi_tay=qc.get("trang_moi_tay"), so_trang=qc.get("so_trang"))
-        qc["so_to_per_sp"] = so_tay
-        qc["kem_moi_tay"] = so_kem_moi_tay(
-            qc["muc_a"], qc["muc_b"], str(qc.get("quy_cach_in") or "mot_mat"))
-        qc["so_kem"] = qc["kem_moi_tay"] * so_tay
+        # ③ số tờ mỗi sản phẩm (sách: số tay; tờ rời: ceil(số trang / số mặt)).
+        qua = str(qc.get("quy_cach_in") or "mot_mat")
+        qc["so_to_per_sp"] = so_to_moi_sp(qc.get("so_trang"), qc.get("trang_moi_tay"), qua)
+        qc["kem_moi_tay"] = so_kem_moi_tay(qc["muc_a"], qc["muc_b"], qua)
+        # Số kẽm: chỉ về số gợi ý khi đổi mực / quy cách in / số trang / trang mỗi tay (luật điền
+        # lại dùng chung với phiếu). Đổi khổ, giấy, bình bài… thì GIỮ số đang có — kể cả số người
+        # đã sửa tay ở phiếu hay ở lệnh.
+        if set(doi) & KHOA_DIEN_LAI_KEM:
+            kem_cu = int(qc.get("so_kem") or 0)
+            qc["so_kem_tay"] = None
+            qc["so_kem"] = so_kem_goi_y(
+                qc["muc_a"], qc["muc_b"], qua, qc.get("so_trang"), qc.get("trang_moi_tay"))
+            if int(qc["so_kem"] or 0) != kem_cu:
+                # Bước chế bản đang giữ đúng số kẽm cũ đi theo số mới (bước đã gõ khác thì giữ).
+                lsx.quy_cach_json = qc
+                self._dong_bo_buoc_kem(lsx, kem_cu)
         return qc, doi
 
     def xem_truoc_quy_cach(self, *, lsx_id: int, patch: dict) -> dict:

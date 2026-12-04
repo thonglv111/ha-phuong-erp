@@ -21,8 +21,9 @@ def test_kg_tu_to_duplex_350():
     assert kg_tu_to(1530, 650, 860, 350) == pytest.approx(299.35, abs=0.01)
 
 
-def test_to_tu_kg_lam_tron_xuong():
-    assert to_tu_kg(299.35, 650, 860, 350) == math.floor(299.35 / (0.65 * 0.86 * 0.35))
+def test_to_tu_kg_giu_to_le():
+    # Tờ được lẻ (chốt 04/12/2026): 299,35 kg = 1.530,0281 tờ, không cắt về 1.530.
+    assert to_tu_kg(299.35, 650, 860, 350) == round(299.35 / (0.65 * 0.86 * 0.35), 4) == 1530.0281
     assert to_tu_kg(299.35, 860, 650, 350) == to_tu_kg(299.35, 650, 860, 350)   # cạnh ghi ngược
 
 
@@ -42,7 +43,7 @@ def test_nhap_giay_to_tinh_kg_luu_lo_to(client):
     g = _giay()
     _nhap(client, kho_id, _dong(g, dvt="kg", sl=500, kr=650, kd=860, gia=20_000))
     (lo,) = _lo(g)
-    so_to = math.floor(500 / KG_MOT_TO)
+    so_to = round(500 / KG_MOT_TO, 4)
     assert (lo.don_vi_goc, lo.kho_rong, lo.kho_dai) == ("to", 650, 860)
     assert float(lo.sl_ban_dau) == so_to
     # Tiền dòng chia đều cho số tờ, giữ số lẻ (mg 0452) — tồn ra đúng 10.000.000, không lệch vì làm tròn.
@@ -59,13 +60,22 @@ def test_nhap_cuon_kg_giu_kg(client):
     assert (lo.don_vi_goc, lo.kho_rong, lo.kho_dai, float(lo.sl_ban_dau)) == ("kg", 860, 0, 300.0)
 
 
-def test_nhap_kg_qua_nho_ra_0_to_bi_chan(client):
+def test_nhap_kg_nho_giu_to_le(client):
+    """Tờ được lẻ (04/12/2026): 0,01 kg khổ 650×860 = 0,0596 tờ, ghi được, không còn chặn "0 tờ"."""
     kho_id, _ = _setup(client)
     _don_vi()
     g = _giay()
     r = _de_nghi(client, kho_id, "NHAP", [_dong(g, dvt="kg", sl=0.01, kr=650, kd=860)])
-    assert r.status_code == 400, r.text
-    assert "0,01 kg khổ 650×860 quy ra 0 tờ" in r.json()["detail"]   # dấu phẩy thập phân kiểu Việt
+    assert r.status_code == 201, r.text
+    assert r.json()["lines"][0]["sl_quy_doi"] == round(0.01 / KG_MOT_TO, 4)
+
+
+def test_nhap_1000_kg_ra_dung_1000_kg():
+    """Ca thật 04/12/2026: duplex 250 khổ 273×156 nhập 1.000 kg. Làm tròn xuống ra 93.923 tờ, quy ngược
+    999,998 kg. Giữ tờ lẻ thì quy ngược về đúng 1.000 kg."""
+    so_to = to_tu_kg(1000, 273, 156, 250)
+    assert so_to == 93923.1708
+    assert round(kg_tu_to(so_to, 273, 156, 250), 3) == 1000
 
 
 def test_kg_va_ram_cung_kho_la_mot_mon(client):
@@ -90,12 +100,12 @@ def test_phan_hoi_dong_kg_kho_hai_canh_quy_ra_to(client):
     assert r.status_code == 201, r.text
     ln = r.json()["lines"][0]
     assert ln["don_vi_goc"] == "to" and ln["canh_bao_dv"] is None
-    assert ln["sl_quy_doi"] == math.floor(500 / KG_MOT_TO)
+    assert ln["sl_quy_doi"] == round(500 / KG_MOT_TO, 4)
 
 
 def test_phan_hoi_dong_kg_kho_hai_canh_tra_kg_moi_dvt_va_gsm(client):
-    """Phiếu nhập gõ số khác số đề nghị (hoặc sửa khổ thực nhận) ⇒ FE tự tính lại số tờ làm tròn
-    xuống, nên cần kg của MỘT ĐVT và gsm — nhân hệ số đã làm tròn (N tờ / 500 kg) là lệch tờ."""
+    """Phiếu nhập gõ số khác số đề nghị (hoặc sửa khổ thực nhận) ⇒ FE tự tính lại số tờ theo khổ
+    thực nhận, nên cần kg của MỘT ĐVT và gsm."""
     kho_id, _ = _setup(client)
     _don_vi()
     g = _giay()
@@ -126,7 +136,7 @@ def test_de_nghi_xuat_kg_kho_hai_canh_quy_ra_to_va_tru_lo_to(client):
     r = _de_nghi(client, kho_id, "XUAT", [_dong(g, dvt="kg", sl=40, kr=650, kd=860)])
     assert r.status_code == 201, r.text
     req = r.json()
-    so_to = math.floor(40 / KG_MOT_TO)
+    so_to = round(40 / KG_MOT_TO, 4)
     assert (req["lines"][0]["don_vi_goc"], req["lines"][0]["sl_quy_doi"]) == ("to", so_to)
     r = client.post("/api/kho/phieu", headers=_login(client, "t_thukho"), json={
         "request_id": req["id"], "kho_id": kho_id,

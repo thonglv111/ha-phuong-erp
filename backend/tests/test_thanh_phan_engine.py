@@ -884,7 +884,9 @@ def test_thanh_phan_chi_co_so_mau_ra_y_het_so_cu():
         m = compute_phieu(so_luong=1000, thanh_phans=[tp])["meta"]["components"][0]
         assert m["so_kem"] == ky_vong, qc
         # Ba số dẫn xuất quay về đúng giá trị đưa vào → tiền mực không nhúc nhích.
-        assert (m["so_mau_a"], m["so_mau_b"], m["so_mau_pha"]) == (4, 2, 1), qc
+        # In 1 mặt thì mặt B không tồn tại (`muc_hieu_luc`) nên so_mau_b về 0.
+        assert (m["so_mau_a"], m["so_mau_b"], m["so_mau_pha"]) == (
+            4, 0 if qc == "mot_mat" else 2, 1), qc
 
 
 def test_khai_qua_4_mau_process_tach_thanh_pha_nhung_giu_TONG():
@@ -1206,3 +1208,113 @@ def test_he_so_gia_giay_tra_bang_cap_don_vi():
     assert he_so_gia_giay("kg", nap) == 1
     assert he_so_gia_giay("cai", nap) is None
     assert he_so_gia_giay(None, nap) is None
+
+
+# --- Tờ rời nhiều trang + số kẽm gõ tay (04/12/2026) -------------------------------------------
+
+
+def _so_ruot(**kw) -> dict:
+    """Sổ ruột 100 trang tờ rời, 8 con/tờ, mực K, không bước nào (chỉ giấy + số tờ)."""
+    tp = _component()
+    tp.update({"quy_cach_in": "mot_mat", "muc_a": ["K"], "muc_b": [], "so_trang": 100,
+               "trang_moi_tay": 1, "con_auto": False, "so_con": 8, **kw})
+    return tp
+
+
+def _meta(tp: dict, sl: int) -> dict:
+    return compute_phieu(so_luong=sl, thanh_phans=[tp])["meta"]["components"][0]
+
+
+def test_to_roi_100_trang_mot_mat_ra_12500_to_va_1_kem_goi_y():
+    m = _meta(_so_ruot(), 1000)
+    assert m["so_to_per_sp"] == 100
+    assert m["to_net"] == 12_500            # 1.000 × 100 ÷ 8 con
+    assert m["so_kem_goi_y"] == m["kem_moi_tay"] == 1
+    assert m["so_kem"] == 1 and m["so_kem_tay"] is None
+
+
+@pytest.mark.parametrize("qc", ["hai_mat", "tu_tro", "tro_nhip"])
+def test_to_roi_hai_mat_mot_nua_so_to(qc):
+    m = _meta(_so_ruot(quy_cach_in=qc, muc_a=["K"], muc_b=["K"]), 1000)
+    assert m["so_to_per_sp"] == 50          # 100 trang ÷ 2 mặt
+    assert m["to_net"] == 6_250
+    assert m["so_luot"] == m["to_dau_vao"] * 2     # so_luot = tờ vào máy × số mặt, giữ nguyên
+
+
+@pytest.mark.parametrize("qc", ["mot_mat", "hai_mat", "tu_tro", "tro_nhip"])
+def test_so_trang_1_to_net_va_so_kem_nhu_truoc(qc):
+    tp = _so_ruot(quy_cach_in=qc, so_trang=1, so_con=8, muc_a=["C", "M", "Y", "K"], muc_b=["K"])
+    m = _meta(tp, 1000)
+    assert m["so_to_per_sp"] == 1
+    assert m["to_net"] == ceil(1000 / 8)
+    assert m["so_kem"] == m["kem_moi_tay"]            # × 1 tay như cũ
+
+
+def test_to_roi_so_trang_le_lam_tron_len_theo_tung_san_pham():
+    # 101 trang, 2 mặt → 51 tờ mỗi sản phẩm (cuốn lẻ vẫn ăn trọn một tờ), không phải 50,5.
+    m = _meta(_so_ruot(quy_cach_in="hai_mat", muc_b=["K"], so_trang=101), 1000)
+    assert m["so_to_per_sp"] == 51
+    assert m["to_net"] == ceil(1000 * 51 / 8)
+
+
+@pytest.mark.parametrize("sl", [1062, 1728])
+def test_to_roi_con_9_so_trang_125_khong_lech_mot_to_do_float(sl):
+    """con=9, k=125 → hệ số 9/125 không biểu diễn chính xác; ceil trần đẩy dư một tờ."""
+    m = _meta(_so_ruot(so_trang=125, so_con=9), sl)
+    dung = -(-sl * 125 // 9)                           # ceil bằng số nguyên
+    assert m["to_net"] == dung
+    assert m["to_gross"] >= dung
+
+
+def test_sach_van_la_so_tay_va_kem_theo_tay():
+    m = _meta(_so_ruot(so_trang=128, trang_moi_tay=16), 1000)
+    assert m["so_to_per_sp"] == 8
+    assert m["to_net"] == 8_000                        # 1.000 cuốn × 8 tay, con không vào công thức
+    assert m["so_kem"] == m["so_kem_goi_y"] == 8
+
+
+def test_so_kem_tay_dung_dung_so_nguoi_gõ_va_doi_tien_buoc():
+    tp = _so_ruot()
+    tp["thanh_phams"] = [{"ten": "Chế bản kẽm", "don_gia": 50_000,
+                          "cong_doan": {"nhom": "prepress", "cong_thuc_gia": "so_kem * 50000"}}]
+    goi_y = compute_phieu(so_luong=1000, thanh_phans=[tp])
+    tp13 = dict(tp, so_kem_tay=13)
+    sua = compute_phieu(so_luong=1000, thanh_phans=[tp13])
+    m = sua["meta"]["components"][0]
+    assert (m["so_kem"], m["so_kem_goi_y"], m["so_kem_tay"]) == (13, 1, 13)
+    assert _grp(goi_y, "cong_doan")["subtotal"] == 1 * 50_000
+    assert _grp(sua, "cong_doan")["subtotal"] == 13 * 50_000
+    # 0 là số hợp lệ (khách cấp kẽm), không bị đọc nhầm thành "trống".
+    m0 = _meta(dict(tp, so_kem_tay=0), 1000)
+    assert m0["so_kem"] == 0 and m0["so_kem_tay"] == 0
+
+
+def test_ham_dung_chung_so_mat_so_to_so_kem_goi_y():
+    from app.services.thanh_phan_engine import (
+        KHOA_DIEN_LAI_KEM, la_nhieu_to_roi, so_kem_goi_y, so_mat_in, so_to_moi_sp,
+    )
+    assert [so_mat_in(q) for q in ("mot_mat", "hai_mat", "tu_tro", "tro_nhip")] == [1, 2, 2, 2]
+    assert so_to_moi_sp(100, 1, "mot_mat") == 100
+    assert so_to_moi_sp(100, 1, "tu_tro") == 50
+    assert so_to_moi_sp(160, 16, "hai_mat") == 10       # sách: số tay, không chia mặt
+    assert so_kem_goi_y(["K"], [], "mot_mat", 100, 1) == 1
+    assert so_kem_goi_y(["K"], ["K"], "hai_mat", 160, 16) == 20   # (1+1) × 10 tay
+    assert KHOA_DIEN_LAI_KEM == {"muc_a", "muc_b", "quy_cach_in", "so_trang", "trang_moi_tay"}
+    assert la_nhieu_to_roi({"so_trang": 100, "trang_moi_tay": 1, "quy_cach_in": "mot_mat"})
+    assert not la_nhieu_to_roi({"so_trang": 2, "trang_moi_tay": 1, "quy_cach_in": "hai_mat"})
+    assert not la_nhieu_to_roi({"so_trang": 160, "trang_moi_tay": 16})
+
+
+def test_mot_mat_bo_mat_b_khi_dem_mau_du_muc_b_con_sot():
+    """Phiếu nhân bản từ mẫu 2 mặt: UI ẩn mặt B nhưng `muc_b` còn trong DB. In 1 mặt thì mặt B
+    không tồn tại với mọi phép đếm; đổi lại AB thì mực B tính lại (dữ liệu không bị xoá)."""
+    from app.services.thanh_phan_engine import dem_mau_cong_thuc, muc_hieu_luc
+
+    assert muc_hieu_luc(["k"], ["K", "185C"], "mot_mat") == (["K"], [])
+    assert dem_mau_cong_thuc(["K"], ["K"], "mot_mat") == (1, 0, 1)      # kẽm 1, pha 0, phủ 1
+    # Pha ở mặt B không được tính vào màu pha khi 1 mặt.
+    assert dem_mau_cong_thuc(["K"], ["K", "PANTONE 185C"], "mot_mat") == (1, 0, 1)
+    # AB: cùng mực vẫn đếm cả hai mặt.
+    assert dem_mau_cong_thuc(["K"], ["K"], "hai_mat") == (2, 0, 2)
+    assert dem_mau_cong_thuc(["K"], ["K", "PANTONE 185C"], "hai_mat") == (3, 1, 3)
+

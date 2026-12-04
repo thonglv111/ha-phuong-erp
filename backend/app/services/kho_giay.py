@@ -2,7 +2,6 @@
 MỘT nơi chuẩn hoá — đừng tự min/max."""
 from __future__ import annotations
 
-import math
 
 #: Khoá so tồn / giữ chỗ / nhu cầu: (hang_loai, hang_id, kho_rong, kho_dai, don_vi_goc).
 #: Giấy KHÔNG còn DẠNG cuộn/tờ (chủ chốt 10/10/2026): một mã giấy tách theo KHỔ + ĐƠN VỊ GỐC của dòng.
@@ -59,12 +58,18 @@ def kg_tu_to(so_to: float, rong_mm: float, dai_mm: float, gsm: float) -> float:
     return float(so_to) * float(rong_mm) / 1000 * float(dai_mm) / 1000 * float(gsm) / 1000
 
 
-def to_tu_kg(kg: float, rong_mm: float, dai_mm: float, gsm: float) -> int:
-    """Số tờ từ kg, LÀM TRÒN XUỐNG — tờ lẻ không có thật. Thiếu khổ hai cạnh / gsm ⇒ ValueError."""
+#: Số lẻ của số tờ quy ra — khớp scale `stock_lots.sl_con_lai` / `stock_voucher_lines.sl_goc`
+#: (Numeric(14,4)), để số ghi sổ đúng bằng số đã tính.
+LE_TO = 4
+
+
+def to_tu_kg(kg: float, rong_mm: float, dai_mm: float, gsm: float) -> float:
+    """Số tờ từ kg, GIỮ TỜ LẺ (làm tròn 4 số lẻ). Chủ dự án chốt 04/12/2026: tờ được lẻ, vì làm tròn
+    xuống thì 1.000 kg vào kho thành 999,998 kg và lệch giá xuất kho. Thiếu khổ hai cạnh / gsm ⇒
+    ValueError."""
     if not la_kho_to(rong_mm, dai_mm) or not gsm or float(gsm) <= 0:
         raise ValueError("Cần đủ khổ hai cạnh và định lượng để quy kg ra tờ.")
-    # Cộng 1e-9 để 299.35 kg đúng bằng N tờ không rơi xuống N−1 vì sai số dấu phẩy động.
-    return math.floor(float(kg) / kg_tu_to(1, rong_mm, dai_mm, gsm) + 1e-9)
+    return round(float(kg) / kg_tu_to(1, rong_mm, dai_mm, gsm), LE_TO)
 
 
 def dinh_luong_va_quy_kg(hang_loai: str, mat_hang, so_luong, kho_rong, kho_dai,
@@ -197,11 +202,11 @@ DON_VI_M2 = "m2"
 SONG_DON_VI_BAT_BUOC = (DON_VI_M2, DON_VI_TO_KHO)
 
 
-def to_tu_m2(m2: float, rong_mm: float, dai_mm: float) -> int:
-    """Số tờ từ m², LÀM TRÒN XUỐNG như `to_tu_kg`. Thiếu khổ hai cạnh ⇒ ValueError."""
+def to_tu_m2(m2: float, rong_mm: float, dai_mm: float) -> float:
+    """Số tờ từ m², GIỮ TỜ LẺ như `to_tu_kg`. Thiếu khổ hai cạnh ⇒ ValueError."""
     if not la_kho_to(rong_mm, dai_mm):
         raise ValueError("Cần đủ khổ hai cạnh để quy m² ra tờ.")
-    return math.floor(float(m2) / (float(rong_mm) / 1000 * float(dai_mm) / 1000) + 1e-9)
+    return round(float(m2) / (float(rong_mm) / 1000 * float(dai_mm) / 1000), LE_TO)
 
 
 def la_ma_to_giay(dvt: str | None) -> bool:

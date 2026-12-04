@@ -43,9 +43,9 @@ from .bu_hao_engine import chuoi_nguoc_dv, hao_buoc
 from ..models.don_vi_do import TRAM_CAI, TRAM_TAY, TRAM_TO, TRAM_TO_NGUYEN
 from .dong_giay import ban_do_tram, don_vi_chuoi, tram_cua, tren_dong_giay
 from .thanh_phan_engine import (
-    cau_to_sang_cai, dem_mau_cong_thuc, la_gap_tay, so_kem_moi_tay, so_mau_dan_xuat,
-    so_tay_moi_cuon, tap_muc,
-    tap_muc_tu_so,
+    cau_to_sang_cai, dem_mau_cong_thuc, la_gap_tay, la_nhieu_to_roi, so_kem_moi_tay, so_mau_dan_xuat,
+    muc_hieu_luc, so_tay_moi_cuon, tap_muc,
+    tap_muc_tu_so, tran_len,
 )
 
 NHOM_PRINT = "print"
@@ -231,7 +231,7 @@ class BaiGhepService:
             raise BaiGhepConflict("Bài ghép đã lập kế hoạch — gỡ kế hoạch trước khi sửa")
 
     def _la_sach_khong_ghep_duoc(self, quy_cach: dict | None) -> bool:
-        return la_gap_tay(quy_cach)
+        return la_gap_tay(quy_cach) or la_nhieu_to_roi(quy_cach)
 
     def _chan_dang_giu_cho(self, bg: BaiGhep) -> None:
         """DÂY KHOÁ THỨ NHẤT: bài đang giữ chỗ vật tư → không thêm/rút/sửa thành viên, không phá bài.
@@ -322,7 +322,8 @@ class BaiGhepService:
                 # lệnh có thể là hai bộ mực khác nhau (CMYK/K với CMYK/185C) — chung tờ là chung
                 # bản, nên nhìn con số mà gật là ghép một bài không in chung được.
                 "so_mau_a": qc.get("so_mau_a"), "so_mau_b": qc.get("so_mau_b"),
-                "muc_a": tap_muc(qc.get("muc_a")), "muc_b": tap_muc(qc.get("muc_b")),
+                "muc_a": tap_muc(qc.get("muc_a")),
+                "muc_b": muc_hieu_luc(qc.get("muc_a"), qc.get("muc_b"), qc.get("quy_cach_in"))[1],
                 "quy_cach_in": qc.get("quy_cach_in"),
                 "kho_tp": _kho(qc.get("dai_thanh_pham"), qc.get("rong_thanh_pham")),
                 "kho_in": _kho(qc.get("kho_in_dai"), qc.get("kho_in_rong")),
@@ -347,6 +348,11 @@ class BaiGhepService:
             # nổi — cho vào là ra số vô nghĩa chứ không phải số xấp xỉ. BÌA sách vẫn ghép bình
             # thường vì bìa là hàng cắt rời. Chặn ở đây chứ không chỉ ở hàng chờ: hàng chờ là bộ
             # lọc HIỂN THỊ, API vẫn gọi thẳng được.
+            if la_nhieu_to_roi(l.quy_cach_json):
+                raise BaiGhepValidationError(
+                    f"LSX {l.ma}: sản phẩm nhiều tờ mỗi cuốn không ghép bài được — mỗi sản phẩm "
+                    f"cần nhiều tờ in riêng nên không xếp chung một tờ với lệnh khác."
+                )
             if self._la_sach_khong_ghep_duoc(l.quy_cach_json):
                 tay = so_tay_moi_cuon(
                     trang_moi_tay=(l.quy_cach_json or {}).get("trang_moi_tay"),
@@ -1202,6 +1208,7 @@ class BaiGhepService:
         qc = (getattr(lsx, "quy_cach_json", None) or {}) if lsx else {}
         return cau_to_sang_cai(
             trang_moi_tay=qc.get("trang_moi_tay"), so_trang=qc.get("so_trang"), con=so_con,
+            quy_cach_in=qc.get("quy_cach_in"),
         )
 
     def _cau_quy_doi(self, bg: BaiGhep, lsx_map: dict[int, Lsx]) -> dict:
@@ -1268,7 +1275,7 @@ class BaiGhepService:
              if tram_cua(cd.don_vi_vao, bd) == TRAM_TO and (r := rows.get(i))),
             None,
         )
-        return ceil(_f(vao_to)) if vao_to else ceil(can / so_con)
+        return tran_len(_f(vao_to)) if vao_to else ceil(can / so_con)
 
     def _con_toi_da(self, l: Lsx | None, bg: BaiGhep) -> int:
         """Ước lượng con/tờ TỐI ĐA theo hình học: khổ tờ in của bài ÷ khổ thành phẩm (xét xoay 90°).
@@ -1625,9 +1632,9 @@ class BaiGhepService:
         for (c, dv_v, dv_r), h in zip(dvs, hang):
             tv, tr = h.get("tram_vao") or dv_v, h.get("tram_ra") or dv_r
             hs = 1.0 if tv == tr else (_f(cau.get((tv, tr))) or 1.0)
-            vao, ra_quy = ceil(h["vao"]), ceil(h["ra"] / hs)
+            vao, ra_quy = tran_len(h["vao"]), tran_len(h["ra"] / hs)
             ket[c.id] = {
-                **h, "vao": float(vao), "ra": float(ceil(h["ra"])),
+                **h, "vao": float(vao), "ra": float(tran_len(h["ra"])),
                 "he_so": hs, "ra_quy": float(ra_quy), "hao": float(vao - ra_quy),
                 "canh_bao": [],
             }
@@ -1829,10 +1836,12 @@ class BaiGhepService:
         for tv in bg.thanh_viens:
             qc = (lsx_map[tv.lsx_id].quy_cach_json or {}) if tv.lsx_id in lsx_map else {}
             so_mau_a = max(so_mau_a, _f(qc.get("so_mau_a")))
-            so_mau_b = max(so_mau_b, _f(qc.get("so_mau_b")))
+            mot_mat = qc.get("quy_cach_in") == "mot_mat"   # 1 mặt: bỏ mặt B còn sót
+            so_mau_b = max(so_mau_b, 0.0 if mot_mat else _f(qc.get("so_mau_b")))
             gsm = max(gsm, _f(qc.get("gsm")))
             muc_a |= {str(m).strip().upper() for m in (qc.get("muc_a") or []) if str(m or "").strip()}
-            muc_b |= {str(m).strip().upper() for m in (qc.get("muc_b") or []) if str(m or "").strip()}
+            if not mot_mat:
+                muc_b |= {str(m).strip().upper() for m in (qc.get("muc_b") or []) if str(m or "").strip()}
         return {
             "kho_in_dai": bg.kho_in_dai, "kho_in_rong": bg.kho_in_rong,
             "so_mau_a": so_mau_a, "so_mau_b": so_mau_b, "gsm": gsm,
@@ -2213,7 +2222,8 @@ class BaiGhepService:
                 # lệnh có thể là hai bộ mực khác nhau (CMYK/K với CMYK/185C) — chung tờ là chung
                 # bản, nên nhìn con số mà gật là ghép một bài không in chung được.
                 "so_mau_a": qc.get("so_mau_a"), "so_mau_b": qc.get("so_mau_b"),
-                "muc_a": tap_muc(qc.get("muc_a")), "muc_b": tap_muc(qc.get("muc_b")),
+                "muc_a": tap_muc(qc.get("muc_a")),
+                "muc_b": muc_hieu_luc(qc.get("muc_a"), qc.get("muc_b"), qc.get("quy_cach_in"))[1],
                 "quy_cach_in": qc.get("quy_cach_in"),
                 "kho_tp": _kho(qc.get("dai_thanh_pham"), qc.get("rong_thanh_pham")),
                 "han_hoan_thanh_sx": l.han_hoan_thanh_sx if l else None,

@@ -369,7 +369,7 @@ def test_snapshot_chep_du_moi_o_nhap(db):
     db.flush()
     tp = PhieuThanhPhan(
         phieu_id=p.id, thu_tu=0, loai_thanh_phan="hop", ten="Hộp đủ ô",
-        dai_thanh_pham=90.5, rong_thanh_pham=54.5, so_trang=4, trang_moi_tay=2, so_luong=1000,
+        dai_thanh_pham=90.5, rong_thanh_pham=54.5, so_trang=4, trang_moi_tay=2, so_kem_tay=13, so_luong=1000,
         don_vi_tinh="hộp", nhom_bao_gia="Bộ hộp", dvt_nhom="bộ",
         giay_id=101, song_id=102, kho_nguyen="65x86", kho_nguyen_dai=650, kho_nguyen_rong=860,
         don_gia_giay=25000, don_gia_don_vi="kg", nguon_giay="khach", chua_nhip=12,

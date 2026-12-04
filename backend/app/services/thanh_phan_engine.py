@@ -39,16 +39,62 @@ from .bu_hao_engine import chuoi_nguoc_dv, kiem_chuoi_don_vi
 from .dong_giay import dich_chuoi
 
 
-def cau_to_sang_cai(*, trang_moi_tay, so_trang, con) -> float:
+def tran_len(x: float) -> int:
+    """`ceil` có dung sai 1e-9: hệ số phân số (`con / k`) nhân ngược lại hay lệch float vài e-16,
+    `ceil` thường đẩy một tờ thừa (vd 1062 / (9/125) ra 14750,0000000002 → 14751 thay vì 14750)."""
+    return ceil(x - 1e-9)
+
+
+def san_xuong(x: float) -> int:
+    """`floor` có dung sai 1e-9, cùng lý do với `tran_len`."""
+    return floor(x + 1e-9)
+
+
+def so_mat_in(quy_cach_in) -> int:
+    """Số MẶT in của một tờ: 1 mặt = 1; 2 mặt, tự trở, trở nhíp = 2 (bằng số lượt qua máy)."""
+    return 1 if (quy_cach_in or "mot_mat") == "mot_mat" else 2
+
+
+def so_to_moi_sp(so_trang, trang_moi_tay, quy_cach_in) -> int:
+    """Số TỜ in mỗi sản phẩm (`so_to_per_sp`). NGUỒN DUY NHẤT.
+
+    - SÁCH (trang mỗi tay > 1): số tay = `ceil(so_trang / trang_moi_tay)`.
+    - TỜ RỜI (trang mỗi tay = 1): mỗi tờ chứa `số mặt` trang → `ceil(so_trang / số mặt)`; làm tròn
+      lên theo từng sản phẩm. `so_trang = 1` luôn ra 1 tờ, y như trước.
+    """
+    st = max(int(_f(so_trang) or 1), 1)
+    tmt = max(int(_f(trang_moi_tay) or 1), 1)
+    if tmt > 1:
+        return max(ceil(st / tmt), 1)
+    return max(ceil(st / so_mat_in(quy_cach_in)), 1)
+
+
+def so_kem_goi_y(muc_a, muc_b, quy_cach_in, so_trang, trang_moi_tay) -> int:
+    """Số kẽm máy GỢI Ý = kẽm mỗi tay × (số tay nếu sách, 1 nếu tờ rời). Tờ rời coi mọi trang cùng
+    nội dung; trang khác nhau thì người sửa số kẽm tay (`so_kem_tay`)."""
+    kem = so_kem_moi_tay(muc_a, muc_b, quy_cach_in)
+    if max(int(_f(trang_moi_tay) or 1), 1) > 1:
+        return kem * so_tay_moi_cuon(trang_moi_tay=trang_moi_tay, so_trang=so_trang)
+    return kem
+
+
+# Đổi một trong các thông số này thì số kẽm đã sửa tay bị bỏ, quay về số gợi ý. Dùng chung cho
+# phiếu (FE) và lệnh SX (`ap_quy_cach`).
+KHOA_DIEN_LAI_KEM = frozenset({"muc_a", "muc_b", "quy_cach_in", "so_trang", "trang_moi_tay"})
+
+
+def cau_to_sang_cai(*, trang_moi_tay, so_trang, con, quy_cach_in=None) -> float:
     """Hệ số cầu `tờ in → cái` của MỘT sản phẩm. NGUỒN SỰ THẬT DUY NHẤT cho cả tính giá, lệnh sản
     xuất và bài ghép — ba tầng tự suy riêng thì ba số khác nhau cho cùng một cuốn sách.
 
-    HAI KIỂU LÀM khác hẳn nhau, `trang_moi_tay` là thứ phân biệt (không cần thêm cờ nào):
+    BA KIỂU, `trang_moi_tay` và số trang là thứ phân biệt (không cần thêm cờ nào):
 
     - **GẤP TAY** (sách, trang mỗi tay > 1): tờ in gấp NGUYÊN VẸN thành một tay → 1 tờ = 1 tay,
       một cuốn cần `so_tay` tờ. Hệ số **`1/so_tay`**, NHỎ HƠN 1. Tờ không bị cắt rời nên `con`
       KHÔNG vào công thức — nó chỉ để vẽ sơ đồ bình bài và kiểm khổ có vừa tờ.
-    - **CẮT RỜI** (tờ rơi, danh thiếp, hộp): một tờ cắt ra `con` cái.
+    - **CẮT RỜI** (tờ rơi, danh thiếp, hộp; số trang 1): một tờ cắt ra `con` cái.
+    - **TỜ RỜI NHIỀU TỜ** (sổ ruột kẻ 100 tờ…): mỗi sản phẩm cần `k = so_to_moi_sp` tờ, một tờ ra
+      `con` mảnh → hệ số **`con / k`**. `k = 1` thì quay về nhánh cắt rời.
 
     Lấy `con` cho cả hai kiểu là sai hẳn với sách: 10 tờ mới ra 1 cuốn mà tính thành 1 tờ ra N
     cuốn thì số giấy hụt đúng `con × so_tay` lần, và hụt một chiều (không bao giờ thừa).
@@ -59,7 +105,9 @@ def cau_to_sang_cai(*, trang_moi_tay, so_trang, con) -> float:
     tmt = max(int(_f(trang_moi_tay) or 1), 1)
     if tmt > 1:
         return 1.0 / so_tay_moi_cuon(trang_moi_tay=trang_moi_tay, so_trang=so_trang)
-    return float(max(int(_f(con) or 0), 1))
+    c = float(max(int(_f(con) or 0), 1))
+    k = so_to_moi_sp(so_trang, trang_moi_tay, quy_cach_in)
+    return c / k
 
 
 def so_tay_moi_cuon(*, trang_moi_tay, so_trang) -> int:
@@ -76,6 +124,15 @@ def la_gap_tay(quy_cach) -> bool:
     đừng tự gõ lại `trang_moi_tay > 1` ở chỗ khác.
     """
     return max(int(_f((quy_cach or {}).get("trang_moi_tay")) or 1), 1) > 1
+
+
+def la_nhieu_to_roi(quy_cach) -> bool:
+    """Tờ RỜI mà mỗi sản phẩm cần HƠN MỘT tờ (sổ ruột 100 tờ…): không ghép bài được, vì mỗi sản phẩm
+    góp `k` tờ chứ không góp một bố cục tờ như mô hình bài ghép giả định."""
+    qc = quy_cach or {}
+    if la_gap_tay(qc):
+        return False
+    return so_to_moi_sp(qc.get("so_trang"), qc.get("trang_moi_tay"), qc.get("quy_cach_in")) > 1
 
 
 MUC_PROCESS = ("C", "M", "Y", "K")
@@ -119,6 +176,18 @@ def tap_muc_tu_so(so_mau_a, so_mau_b, so_mau_pha) -> tuple[list[str], list[str]]
     a = proc[:n_a] + [f"MỰC A{i}" for i in range(5, n_a + 1)]
     b = proc[:n_b] + [f"MỰC B{i}" for i in range(5, n_b + 1)]
     a += [f"PHA {i}" for i in range(1, n_pha + 1)]
+    return a, b
+
+
+def muc_hieu_luc(muc_a, muc_b, quy_cach_in) -> tuple[list[str], list[str]]:
+    """`(mực mặt A, mực mặt B)` ĐANG CÓ HIỆU LỰC theo quy cách in. LUẬT DUY NHẤT: in 1 mặt thì
+    mặt B KHÔNG tồn tại với mọi phép đếm màu/mực và mọi chỗ hiển thị.
+
+    UI chỉ ẩn mặt B khi chọn 1 mặt chứ không xoá `muc_b` (đổi lại AB thì mực B hiện lại — cố ý giữ),
+    nên phiếu nhân bản từ mẫu 2 mặt còn mực B sót trong DB. Mọi nơi đếm/hiện mực B phải đi qua đây."""
+    a, b = tap_muc(muc_a), tap_muc(muc_b)
+    if quy_cach_in == "mot_mat":
+        return a, []
     return a, b
 
 
@@ -173,7 +242,7 @@ def dem_mau_cong_thuc(muc_a, muc_b, quy_cach_in: str) -> tuple[int, int, int]:
       cũ của `so_mau` (trước 16/10/2026). Tự trở vẫn phủ mực cả hai mặt giấy, nên mực, giờ máy
       (`so_mau / so_mat <= 4`), bình bài phải đếm theo số này; mg 0414 đã chuyển các công thức đó.
     """
-    a, b = tap_muc(muc_a), tap_muc(muc_b)
+    a, b = muc_hieu_luc(muc_a, muc_b, quy_cach_in)
     sa, sb, sp = so_mau_dan_xuat(a, b)
     proc = set(MUC_PROCESS)
     pa = [m for m in a if m not in proc]
@@ -885,7 +954,7 @@ def _dong_song(song: dict, *, chain: list[dict], buoc: dict, to_sau_in: float, t
         so_to = 0
     else:
         b = buoc.get(i_boi)
-        so_to = ceil(b["vao"]) if b else ceil(to_sau_in)
+        so_to = tran_len(b["vao"]) if b else tran_len(to_sau_in)
     don_gia = _f(song.get("don_gia"))
     don_vi = song.get("don_vi_gia") or "to"
     he_so = song.get("he_so")
@@ -927,10 +996,10 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
     trang_moi_tay = max(_i(tp.get("trang_moi_tay"), 1), 1)
     # Số TAY = số bài in (khuôn) — DẪN XUẤT, mỗi tay 1 bộ kẽm. Sách 160 trang tay 16 → 10 tay.
     # Tờ rời 1/1 → 1 tay, y như trước.
-    so_tay = max(ceil(so_trang / trang_moi_tay), 1)
-    so_to_per_sp = so_tay
     qc = tp.get("quy_cach_in", "mot_mat")
-    passes = 1 if qc == "mot_mat" else 2                    # số mặt qua máy (2 mặt / tự trở = 2)
+    passes = so_mat_in(qc)                                  # số mặt qua máy (2 mặt / tự trở = 2)
+    # Sách: số tay. Tờ rời: số tờ mỗi sản phẩm `ceil(so_trang / số mặt)` (xem `so_to_moi_sp`).
+    so_to_per_sp = so_to_moi_sp(so_trang, trang_moi_tay, qc)
 
     # --- Khổ (mm) ---
     kho_ng_d = _f(tp.get("kho_dai"))     # giấy nguyên ①
@@ -997,8 +1066,9 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
     #  · CẮT RỜI (tờ rơi, danh thiếp, hộp): một tờ cắt ra `con` cái.
     # `cai_moi_to` dùng lại làm HỆ SỐ quy đổi tờ↔cái cho chuỗi bù hao ngược ở dưới — một nguồn duy
     # nhất, khỏi hai chỗ tính lệch nhau.
-    cai_moi_to = cau_to_sang_cai(trang_moi_tay=trang_moi_tay, so_trang=so_trang, con=con)
-    to_net = ceil(sl / cai_moi_to) if sl > 0 and cai_moi_to > 0 else 0
+    cai_moi_to = cau_to_sang_cai(trang_moi_tay=trang_moi_tay, so_trang=so_trang, con=con,
+                                 quy_cach_in=qc)
+    to_net = tran_len(sl / cai_moi_to) if sl > 0 and cai_moi_to > 0 else 0
 
     # --- Bù hao NGƯỢC theo công đoạn: đi từ CUỐI chuỗi lên, mỗi bước tra bậc theo số đi qua CHÍNH
     # NÓ, ở ĐÚNG đơn vị của nó (bước in rơi bậc cao hơn bước xén cuối — cộng xuôi phẳng theo
@@ -1096,20 +1166,20 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
     to_can_vao = _vao_tai(TRAM_TO)
     if to_can_vao is None:      # chuỗi rỗng, hoặc toàn bước không chạm tờ in
         to_can_vao = float(to_net)
-    finishing_spoilage_sum = ceil(to_can_vao) - to_net       # Σ bù hao công đoạn (hiện trên panel)
-    to_dau_vao = ceil(to_can_vao)
+    finishing_spoilage_sum = tran_len(to_can_vao) - to_net       # Σ bù hao công đoạn (hiện trên panel)
+    to_dau_vao = tran_len(to_can_vao)
     # Chuỗi CÓ bước xả giấy → tờ nguyên đọc thẳng từ bước đó; không có thì quy đổi ở đây như cũ.
     _vao_nguyen = _vao_tai(TRAM_TO_NGUYEN)
     if _vao_nguyen is not None:
-        to_nguyen = ceil(_vao_nguyen)
+        to_nguyen = tran_len(_vao_nguyen)
     else:
-        to_nguyen = ceil(to_dau_vao / xa) if to_dau_vao > 0 else 0
+        to_nguyen = tran_len(to_dau_vao / xa) if to_dau_vao > 0 else 0
     # Tờ TỐT còn lại sau in = `ra` của bước IN (bước in cuối nếu chuỗi có nhiều) — nuôi công thức
     # tiền của công đoạn sau in. Chuỗi không có bước in → giữ nguyên tờ vào máy (tương thích cũ).
     to_sau_in = float(to_dau_vao)
     for _i_row, _b in zip(idx_giay, buoc_giay):
         if (chain[_i_row].get("cong_doan") or {}).get("nhom") == "print":
-            to_sau_in = float(ceil(_b["ra"]))
+            to_sau_in = float(tran_len(_b["ra"]))
     # Phân rã từng bước cho UI: bước nào ăn bao nhiêu tờ. Chế bản KHÔNG có mặt (không chạm tờ).
     buoc = {i: b for i, b in zip(idx_giay, buoc_giay)}   # tra theo chỉ số dòng GỐC
     bu_hao_chi_tiet = [
@@ -1122,16 +1192,16 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
             "ten": _ten_buoc(chain[i]),
             "nhom": (chain[i].get("cong_doan") or {}).get("nhom"),   # UI neo "Tờ sau in" vào bước in
             "dv_vao": b["dv_vao"], "dv_ra": b["dv_ra"],   # UI hiện chỗ ĐỔI đơn vị
-            "vao": ceil(b["vao"]),
-            "ra": ceil(b["ra"]),
+            "vao": tran_len(b["vao"]),
+            "ra": tran_len(b["ra"]),
             # `ra` QUY về đơn vị vào + hệ số đã dùng. Không có hai số này thì dòng đổi đơn vị đọc
             # lên vô lý: "55 tờ in → 5.070 con" mà 55 × 210 = 11.550, người xem không kiểm được.
             # Ràng buộc: ra_quy + hao == vao (đúng theo cách `hao` tính ngay dưới).
-            "ra_quy": ceil(b["ra"] / (he_so_dv.get((b["tram_vao"], b["tram_ra"])) or 1.0)),
+            "ra_quy": tran_len(b["ra"] / (he_so_dv.get((b["tram_vao"], b["tram_ra"])) or 1.0)),
             "he_so": he_so_dv.get((b["tram_vao"], b["tram_ra"])) or 1.0,
             # Hao đo bằng ĐƠN VỊ VÀO: bước bế vào 74 tờ ra 15.540 con thì hao là 50 TỜ, không phải
             # hiệu hai con số khác đơn vị.
-            "hao": ceil(b["vao"]) - ceil(b["ra"] / (he_so_dv.get((b["tram_vao"], b["tram_ra"])) or 1.0)),
+            "hao": tran_len(b["vao"]) - tran_len(b["ra"] / (he_so_dv.get((b["tram_vao"], b["tram_ra"])) or 1.0)),
         }
         for i, b in zip(idx_giay, buoc_giay)
     ]
@@ -1141,10 +1211,10 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
     # Bước cuối nhả ra thứ gì thì chia lại đúng cầu đó — nghịch đảo của `dich_chuoi`: kết ở thành
     # phẩm giữ nguyên, kết ở TỜ thì × số cái mỗi tờ, kết ở CON thì × cái/con. Bản cũ chỉ tách hai
     # ca (`cai` hay không) nên chuỗi kết ở `con` bị nhân nguyên `cai_moi_to` — đếm thừa `con` lần.
-    to_ra_cuoi = ceil(buoc_giay[-1]["ra"]) if buoc_giay else to_dau_vao
+    to_ra_cuoi = tran_len(buoc_giay[-1]["ra"]) if buoc_giay else to_dau_vao
     cau_cuoi = (1.0 if not tram_cuoi or tram_cuoi == TRAM_TO
                 else float(he_so_dv.get((TRAM_TO, tram_cuoi)) or 1.0))
-    so_tp_ra = floor(to_ra_cuoi * cai_moi_to / cau_cuoi) if cau_cuoi > 0 else 0
+    so_tp_ra = san_xuong(to_ra_cuoi * cai_moi_to / cau_cuoi) if cau_cuoi > 0 else 0
 
     # --- Mực in: TẬP mã mỗi mặt là nguồn sự thật; ba số màu là dẫn xuất ---
     muc_a, muc_b = tap_muc(tp.get("muc_a")), tap_muc(tp.get("muc_b"))
@@ -1153,7 +1223,9 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
         # theo ĐÚNG luật migration `0154` dùng. Không có nhánh này thì chúng ra 0 kẽm lặng lẽ.
         muc_a, muc_b = tap_muc_tu_so(
             tp.get("so_mau_a"), tp.get("so_mau_b"), tp.get("so_mau_pha"))
-    so_mau_a, so_mau_b, so_mau_pha = so_mau_dan_xuat(muc_a, muc_b)
+    # Ba số dẫn xuất đếm trên mực CÓ HIỆU LỰC (1 mặt ⇒ bỏ mặt B); `muc_a`/`muc_b` giữ nguyên làm
+    # dữ liệu người dùng khai (trả ngược lên UI ở `meta`).
+    so_mau_a, so_mau_b, so_mau_pha = so_mau_dan_xuat(*muc_hieu_luc(muc_a, muc_b, qc))
     # Ba BIẾN công thức (khác ba cột trên): Số màu in = số kẽm một tay, đổi theo quy cách in.
     bien_mau, bien_mau_pha, bien_mau_phu = dem_mau_cong_thuc(muc_a, muc_b, qc)
     co_in = bool(tp.get("co_in", True))
@@ -1169,7 +1241,10 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
 
     # --- Số kẽm --- mỗi TAY một bộ bản (mỗi tay một nội dung khác), xem `so_kem_moi_tay`.
     kem_mau = so_kem_moi_tay(muc_a, muc_b, qc)
-    so_kem = kem_mau * so_to_per_sp
+    kem_goi_y = so_kem_goi_y(muc_a, muc_b, qc, so_trang, trang_moi_tay)
+    _kem_tay = tp.get("so_kem_tay")
+    so_kem_tay = max(int(_kem_tay), 0) if _kem_tay is not None else None
+    so_kem = so_kem_tay if so_kem_tay is not None else kem_goi_y    # số DÙNG THẬT
     so_luot = to_dau_vao * passes
 
     # --- Ngữ cảnh biến dùng chung: dựng từ TỪ ĐIỂN, không khai lại dict ở đây ---
@@ -1269,8 +1344,8 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
             _rm_vt = _i(r_buoc.get("so_mat"))
             _so_mat_vt = _rm_vt if _rm_vt > 0 else passes
         _buoc_vt = {
-            "sl_vao": ceil(_b_vt["vao"]) if _b_vt else to_dau_vao,
-            "sl_ra": ceil(_b_vt["ra"]) if _b_vt else to_dau_vao,
+            "sl_vao": tran_len(_b_vt["vao"]) if _b_vt else to_dau_vao,
+            "sl_ra": tran_len(_b_vt["ra"]) if _b_vt else to_dau_vao,
             "so_luot_chay": max(_i(r_buoc.get("so_luot_chay"), 1), 1),
             "so_mat": _so_mat_vt,
         }
@@ -1389,8 +1464,8 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
         # Bước không nằm trên dòng giấy (chế bản: nhả kẽm, không chạm tờ) rơi về tờ vào máy — kẽm
         # phục vụ cả lượt in. KHÔNG để trống: công thức lỡ gõ `sl_vao` sẽ thiếu biến rồi ra 0đ.
         _b_nay = buoc.get(idx_buoc)
-        ctx["sl_vao"] = ceil(_b_nay["vao"]) if _b_nay else to_dau_vao
-        ctx["sl_ra"] = ceil(_b_nay["ra"]) if _b_nay else to_dau_vao
+        ctx["sl_vao"] = tran_len(_b_nay["vao"]) if _b_nay else to_dau_vao
+        ctx["sl_ra"] = tran_len(_b_nay["ra"]) if _b_nay else to_dau_vao
         # Ô công đoạn không có chip này, nhưng bộ tầng bước bơm chung với ô giá vật tư.
         ctx["so_luot_chay"] = max(_i(row.get("so_luot_chay"), 1), 1)
         # so_mat: dòng IN (nhom=print) LUÔN theo số mặt cách in (passes) — KHÔNG để field mặc định=1
@@ -1556,6 +1631,7 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
             "con": con, "con_auto": bool(con_auto), "so_manh_xa": xa,
             "to_net": to_net, "to_gross": to_dau_vao, "to_nguyen": to_nguyen,
             "so_kem": so_kem, "so_luot": so_luot,
+            "so_kem_goi_y": kem_goi_y, "so_kem_tay": so_kem_tay,
             # Mực + ba số dẫn xuất trả ngược lên UI: người dùng gõ TẬP, engine chốt SỐ — client
             # khỏi phải cài lại luật đếm process/pha rồi lệch với backend.
             "muc_a": muc_a, "muc_b": muc_b, "kem_moi_tay": kem_mau,
@@ -1565,7 +1641,7 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
             "loi_chuoi": loi_chuoi,                      # chuỗi đứt đơn vị — LỖI chặn lưu phiếu
             "bu_hao_chi_tiet": bu_hao_chi_tiet,          # phân rã: bước nào ăn bao nhiêu tờ
             "so_trang": so_trang, "trang_moi_tay": trang_moi_tay,   # người dùng khai
-            "so_to_per_sp": so_to_per_sp,                # số bài in — DẪN XUẤT: so_trang / trang_moi_tay
+            "so_to_per_sp": so_to_per_sp,                # sách: số tay; tờ rời: số tờ mỗi sản phẩm
             "to_ra_cuoi": to_ra_cuoi, "so_tp_ra": so_tp_ra,  # khép mạch tờ → thành phẩm
             # Hai ô nhập tay đã bỏ hẳn ("− Hao" trước, "+ Bù thêm" 15/08/2026) — giữ khoá trả về
             # ở 0 để phiếu cũ và màn cũ đọc không vỡ; đừng dựng lại ô nào ở đây.

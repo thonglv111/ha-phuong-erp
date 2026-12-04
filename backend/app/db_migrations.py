@@ -20512,3 +20512,20 @@ def _migrate_misa_dong_bo(db: Session) -> None:
 
 
 MIGRATIONS.append(("0491_misa_dong_bo", _migrate_misa_dong_bo))
+
+
+def _migrate_ptg_so_kem_tay(db: Session) -> None:
+    """0492 (04/12/2026) — `phieu_thanh_phan.so_kem_tay INTEGER NULL`: số kẽm người dùng gõ tay.
+
+    NULL = dùng số máy gợi ý (`so_kem_goi_y`); có số (kể cả 0) = dùng đúng số đó. Phiếu cũ mặc
+    định NULL nên số kẽm giữ nguyên như máy tự tính. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "phieu_thanh_phan" not in insp.get_table_names():
+        return
+    cols = _existing_columns(insp, "phieu_thanh_phan")
+    if "so_kem_tay" not in cols:
+        db.execute(text("ALTER TABLE phieu_thanh_phan ADD COLUMN so_kem_tay INTEGER"))
+    db.commit()
+
+
+MIGRATIONS.append(("0492_ptg_so_kem_tay", _migrate_ptg_so_kem_tay))

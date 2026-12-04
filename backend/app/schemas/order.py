@@ -208,6 +208,10 @@ class OrderRow(BaseModel):
     # Cột Sản xuất (07/10/2026): từng mặt hàng đang ở đâu + đơn đang chờ ai. Chỉ đơn đã chốt.
     san_xuat_mon: list[MonSanXuatOut] = []
     dang_cho: list[str] = []
+    # Người liên hệ của đơn (In Hà Phương, cờ `loc_theo_lien_he`; tắt thì luôn None): danh bạ khi đơn có
+    # `contact_id`, không thì bản chụp trên đơn. Chỉ có ở danh sách.
+    lien_he_ten: str | None = None
+    lien_he_sdt: str | None = None
 
 
 class OrderListOut(BaseModel):

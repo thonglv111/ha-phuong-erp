@@ -22,7 +22,7 @@ import { dvNhan as dvNhanChung, type RefRow } from "./LsxRoutingTable";
 import { coDonViGoc, nhanDongTon, nhanKho } from "../lib/khoGiay";
 import { KhungKho } from "../components/kho-giay/KhungKho";
 import { num } from "./keHoachSxShared";
-import { donViOptions, tenDonVi, useNapTenDonVi } from "./tenDonVi";
+import { donViDangDung, donViOptions, tenDonVi, useNapTenDonVi } from "./tenDonVi";
 import {
   type EditRow,
   type HangLoai,
@@ -87,6 +87,7 @@ export function LsxBuocDrawer({
   tong,
   laBuocGiao,
   soLuongDat,
+  soKemLenh = 0,
   congDoanRefs,
   // (`toRefs`, `mayRefs` vẫn là prop; drawer thôi chọn tổ, máy từ 07/11/2026.)
   khuonRefs,
@@ -121,6 +122,8 @@ export function LsxBuocDrawer({
    *  vẫn có thể đứng cuối bảng mà không giao khách. */
   laBuocGiao: boolean;
   soLuongDat: number;
+  /** Số kẽm của lệnh (`quy_cach_json.so_kem`) — điền sẵn cho bước ngoài dòng giấy khai đơn vị họ kẽm. */
+  soKemLenh?: number;
   congDoanRefs: RefRow[] | null;
   toRefs: RefRow[] | null;
   mayRefs: RefRow[] | null;
@@ -226,6 +229,30 @@ export function LsxBuocDrawer({
   // Thôi truyền `row` từ 20/09/2026: nhãn giờ chỉ phụ thuộc MÃ đơn vị, không còn bị nhóm công
   // đoạn của bước bịt lại (xem `dvNhan` ở LsxRoutingTable).
   const dvNhan = dvNhanChung;
+  // Bước chế bản khai đơn vị họ KẼM (cờ `ho` của danh mục Đơn vị, không dò theo tên): số kế hoạch
+  // là số kẽm của lệnh. Điền sẵn, gõ khác thì giữ, nút "tự tính" đưa về — máy chủ làm cùng luật
+  // (`_dong_bo_buoc_kem`) nên số hiện ở đây khớp số lưu xuống.
+  const laHoKem = (ma: string | null | undefined) =>
+    !!ma && napDv >= 0 && donViDangDung().some((d) => d.ma === ma && d.ho === "kem");
+  const kemTuTinh = khaiTay && soKemLenh > 0 && laHoKem(row.don_vi_ra) ? soKemLenh : 0;
+  const lechKem = (v: string | number | null | undefined) =>
+    kemTuTinh > 0 && Number(v || 0) !== kemTuTinh;
+  const nutTuTinh = (truong: "so_luong_vao" | "so_luong_ra") =>
+    lechKem(row[truong]) ? (
+      <button
+        type="button"
+        className="khsx-flow-revert"
+        onClick={() => onPatch({ [truong]: String(kemTuTinh) })}
+        title="Về số kẽm của lệnh"
+      >
+        tự tính ({kemTuTinh})
+      </button>
+    ) : null;
+  // Chọn đơn vị RA họ kẽm (từ đơn vị không phải kẽm) thì điền cả hai ô số bằng số kẽm của lệnh.
+  const dienKem = (donViRaMoi: string): Partial<EditRow> =>
+    soKemLenh > 0 && laHoKem(donViRaMoi) && !laHoKem(row.don_vi_ra)
+      ? { so_luong_vao: String(soKemLenh), so_luong_ra: String(soKemLenh) }
+      : {};
   // Dòng "Số vào = ra ÷ hệ số × (1 + hao%) + hao" của bước ngoài dòng GỠ 18/09/2026 (mg `0324`)
   // cùng `LsxService.buoc_ngoai_dong` nó diễn giải — server thôi suy số vào từ số ra cho bước ấy.
 
@@ -636,7 +663,7 @@ export function LsxBuocDrawer({
                             // Server chỉ coi là "khai tay" khi ĐỦ CẢ HAI ô, nên để người dùng chọn
                             // một ô rồi tưởng xong là ô kia im lặng không có tác dụng gì.
                             onChange={(v) => onPatch({
-                              don_vi_vao: v, ...(row.don_vi_ra ? {} : { don_vi_ra: v }),
+                              don_vi_vao: v, ...(row.don_vi_ra ? {} : { don_vi_ra: v, ...dienKem(v) }),
                             })}
                             ariaLabel="Đơn vị đầu vào của bước"
                             searchable
@@ -653,6 +680,7 @@ export function LsxBuocDrawer({
                     </div>
                     <span className="khsx-flow-node__hint">
                       {khaiTay ? "Bước ngoài dòng giấy — kế hoạch tự khai" : "Đầu vào công đoạn"}
+                      {nutTuTinh("so_luong_vao")}
                     </span>
                   </div>
 
@@ -729,7 +757,7 @@ export function LsxBuocDrawer({
                             options={dvOpts}
                             value={row.don_vi_ra}
                             onChange={(v) => onPatch({
-                              don_vi_ra: v, ...(row.don_vi_vao ? {} : { don_vi_vao: v }),
+                              don_vi_ra: v, ...(row.don_vi_vao ? {} : { don_vi_vao: v }), ...dienKem(v),
                             })}
                             ariaLabel="Đơn vị đầu ra của bước"
                             searchable
@@ -752,6 +780,7 @@ export function LsxBuocDrawer({
                           : laNgoaiDong
                             ? "Bước ngoài dòng giấy — kế hoạch tự khai"
                             : "Tự động tính ngược từ bước cuối"}
+                      {nutTuTinh("so_luong_ra")}
                     </span>
                   </div>
                 </div>

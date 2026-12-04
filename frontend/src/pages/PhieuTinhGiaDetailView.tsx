@@ -8,7 +8,7 @@ import BuocVatTu, {
   chipsCua, khoaVatTu, soOChipTrong, type BuocVatTuDong, type DinhMuc,
 } from "./BuocVatTu";
 import { OGiaySong } from "./OGiaySong";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   api,
   ApiError,
@@ -99,6 +99,19 @@ const laSach = (c: { trang_moi_tay: number }): boolean => (c.trang_moi_tay || 1)
 /** Số vị trí TRANG trên MỘT mặt tờ in. Tay bắt buộc in 2 mặt nên chia đôi. */
 const trangMoiMat = (c: { trang_moi_tay: number }): number =>
   Math.max(1, Math.ceil((c.trang_moi_tay || 1) / 2));
+/** Số MẶT in = số lượt qua máy mỗi tờ: 1 mặt thì 1, còn lại 2 — khớp `so_mat_in` của engine. */
+const soMatIn = (quyCach: string): number => (quyCach === "mot_mat" ? 1 : 2);
+/** Số tờ mỗi sản phẩm: sách = số tay, tờ rời = ⌈số trang ÷ số mặt in⌉ — khớp `so_to_moi_sp`. */
+const soToMoiSp = (c: { so_trang: number; trang_moi_tay: number; quy_cach_in: string }): number =>
+  laSach(c)
+    ? soBaiIn(c)
+    : Math.max(1, Math.ceil((c.so_trang || 1) / soMatIn(c.quy_cach_in)));
+/** Đổi một trong các ô này thì số kẽm sửa tay trả về số gợi ý — luật điền lại DUY NHẤT, nằm
+ *  trong `patchComp`. Khớp `KHOA_DIEN_LAI_KEM` của engine. Đổi ô khác thì giữ số đang có. */
+/** Kẽm gợi ý khi chưa có preview về: kẽm một tay × số tay (sách) hoặc × 1 (tờ rời). */
+const soKemGoiY = (c: EditableComponent): number =>
+  soKemMoiTay(c.muc_a, c.muc_b, c.quy_cach_in) * (laSach(c) ? soBaiIn(c) : 1);
+const KHOA_DIEN_LAI_KEM = ["muc_a", "muc_b", "quy_cach_in", "so_trang", "trang_moi_tay"] as const;
 
 // ---------------------------------- MỰC IN ----------------------------------
 /** Chuẩn hoá y hệt `tap_muc` của server: viết hoa, gộp khoảng trắng, bỏ trùng, giữ thứ tự. */
@@ -631,6 +644,7 @@ interface EditableComponent {
   so_to_per_sp: number; // DẪN XUẤT (server ghi) — chỉ để đọc lại phiếu cũ
   so_trang: number;      // số trang nội dung của 1 sản phẩm (tờ rời = 1)
   trang_moi_tay: number; // số trang mỗi tay gấp (tờ rời = 1)
+  so_kem_tay: number | null; // số kẽm sửa tay (null = dùng số gợi ý, 0 = khách cấp kẽm)
   so_luong: number; // SL đặt của SP này (0 = lấy SL mặc định phiếu)
   don_vi_tinh: string; // ĐVT sản phẩm (text tự do, mặc định "cái") → chảy sang Báo giá
   // Nhãn GỘP DÒNG KHI BÁO GIÁ: ruột + bìa cùng cuốn gõ giống nhau → báo giá in 1 dòng "quyển
@@ -717,6 +731,7 @@ function blankComponent(ten = ""): EditableComponent {
     so_to_per_sp: 1,
     so_trang: 1,
     trang_moi_tay: 1,
+    so_kem_tay: null,
     so_luong: 0,
     don_vi_tinh: "cái",
     nhom_bao_gia: "",
@@ -785,6 +800,7 @@ export function fromComponent(c: ThanhPhanOut): EditableComponent {
     so_to_per_sp: c.so_to_per_sp ?? 1,
     so_trang: c.so_trang ?? 1,
     trang_moi_tay: c.trang_moi_tay ?? 1,
+    so_kem_tay: c.so_kem_tay ?? null,
     so_luong: c.so_luong ?? 0,
     don_vi_tinh: c.don_vi_tinh ?? "cái",
     nhom_bao_gia: c.nhom_bao_gia ?? "",
@@ -830,6 +846,7 @@ export function toThanhPhanIn(c: EditableComponent): ThanhPhanIn {
     rong_thanh_pham: c.rong_thanh_pham,
     so_trang: c.so_trang,
     trang_moi_tay: c.trang_moi_tay,
+    so_kem_tay: c.so_kem_tay, // luôn gửi, kể cả null: server đặt cột vắng về mặc định
     so_luong: c.so_luong,
     don_vi_tinh: c.don_vi_tinh.trim() || "cái",
     nhom_bao_gia: c.nhom_bao_gia.trim() || null,
@@ -906,6 +923,7 @@ function fromThanhPhanIn(
     so_to_per_sp: 1,
     so_trang: cfg.so_trang ?? 1,
     trang_moi_tay: cfg.trang_moi_tay ?? 1,
+    so_kem_tay: cfg.so_kem_tay ?? null,
     so_luong: giu.so_luong,
     don_vi_tinh: cfg.don_vi_tinh ?? "cái",
     nhom_bao_gia: cfg.nhom_bao_gia ?? "",
@@ -1021,25 +1039,52 @@ function Seg({
 function MucInBlock({
   comp,
   soTay,
+  kemGoiY,
   onChange,
 }: {
   comp: EditableComponent;
   soTay: number;
+  /** Số kẽm máy gợi ý (server nếu đã có, không thì tính tại chỗ). */
+  kemGoiY: number;
   onChange: (patch: Partial<EditableComponent>) => void;
 }) {
   const kemMoiTay = soKemMoiTay(comp.muc_a, comp.muc_b, comp.quy_cach_in);
+  const sach = laSach(comp);
+  const kemHienTai = comp.so_kem_tay ?? kemGoiY;
+  const chanDong = sach
+    ? `${comp.quy_cach_in === "hai_mat" ? `${comp.muc_a.length} + ${comp.muc_b.length} = ` : ""}${kemMoiTay} kẽm mỗi tay × ${soTay} tay = ${kemMoiTay * soTay}`
+    : `${kemMoiTay} kẽm mỗi tay, mọi trang dùng chung. Trang khác nhau thì sửa số kẽm.`;
   return (
     <div className="tg-muc">
       <div className="tg-muc__head">
         <span className="tg-microlabel">Mực in</span>
         <span className="tg-muc__kem">
-          <b>{kemMoiTay * Math.max(soTay, 1)}</b> kẽm
+          {comp.so_kem_tay != null && comp.so_kem_tay !== kemGoiY && (
+            <button
+              type="button"
+              className="tg-revert"
+              onClick={() => onChange({ so_kem_tay: null })}
+              title="Về số kẽm máy tự tính"
+            >
+              <RevertIcon /> tự tính ({kemGoiY})
+            </button>
+          )}
+          <label className="tg-muc__kemlbl">
+            Số kẽm
+            <OSoNguyen
+              className="tg-muc__kemin"
+              value={kemHienTai}
+              maxLen={4}
+              onCommit={(n) => onChange({ so_kem_tay: n })}
+            />
+          </label>
         </span>
       </div>
       <MucInHang
         mucA={comp.muc_a}
         mucB={comp.muc_b}
         quyCachIn={comp.quy_cach_in}
+        chanDong={chanDong}
         onChange={(a, b) => onChange({ muc_a: a, muc_b: b })}
       />
     </div>
@@ -1138,137 +1183,38 @@ function NumField({
 }
 
 
-const KhuonCalcIcon = () => (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="4" y="2" width="16" height="20" rx="2" />
-    <path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h4M8 19h8" />
-  </svg>
-);
-
-
-/** Số trang → SỐ BÀI IN. Hai ô này nay ĐƯỢC LƯU (`so_trang` / `trang_moi_tay`): số tờ in của
- *  engine đi thẳng từ số trang, nên mở lại phiếu phải thấy đúng thứ người ta đã khai — trước đây
- *  tính xong là mất, chỉ còn lại kết quả nên không ai biết nó ra từ đâu. Mặc định 1/1 = tờ rời. */
-function KhuonCalc({ domId, soTrangDaLuu, moiTayDaLuu, onApply, onClose }: {
-  domId: string;
-  soTrangDaLuu: number;
-  moiTayDaLuu: number;
-  onApply: (soTrang: number, moiTay: number) => void;
-  onClose: () => void;
+/** Ô số nguyên gõ thẳng: giữ chuỗi đang gõ, chỉ báo ra ngoài khi đã đủ `min` — gõ "16" qua "1"
+ *  không làm trang mỗi tay nháy về 1 giữa chừng. Rời ô mà để trống thì trả về số đang có. */
+function OSoNguyen({ value, min = 0, maxLen = 5, className, ariaLabel, onCommit }: {
+  value: number;
+  min?: number;
+  maxLen?: number;
+  className?: string;
+  ariaLabel?: string;
+  onCommit: (n: number) => void;
 }) {
-  const [soTrang, setSoTrang] = useState(soTrangDaLuu);
-  const [moiTay, setMoiTay] = useState(moiTayDaLuu);
-  const boxRef = useRef<HTMLDivElement | null>(null);
-  const firstRef = useRef<HTMLInputElement | null>(null);
-
-  // Mở → focus ô đầu; đóng (Esc · bấm ngoài · Dùng · Đóng) → TRẢ focus về nút mở,
-  // không để người dùng bàn phím rơi về body mất chỗ đứng.
+  const [str, setStr] = useState(String(value));
+  const [dangGo, setDangGo] = useState(false);
   useEffect(() => {
-    firstRef.current?.focus();
-    return () => {
-      document.querySelector<HTMLElement>(`[aria-controls="${domId}"]`)?.focus();
-    };
-  }, [domId]);
-  useEffect(() => {
-    // Esc bắt ở pha CAPTURE để đóng popover trước, không để drawer cha nuốt mất phím.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    const onDown = (e: MouseEvent) => {
-      if (boxRef.current && !boxRef.current.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener("keydown", onKey, true);
-    document.addEventListener("mousedown", onDown);
-    return () => {
-      document.removeEventListener("keydown", onKey, true);
-      document.removeEventListener("mousedown", onDown);
-    };
-  }, [onClose]);
-
-  const khuon = soTrang > 0 && moiTay > 0 ? Math.ceil(soTrang / moiTay) : 0;
-  const tayDu = moiTay > 0 ? Math.floor(soTrang / moiTay) : 0;
-  const du = moiTay > 0 ? soTrang % moiTay : 0;
-  const apply = () => {
-    if (khuon > 0) onApply(soTrang, moiTay);
-  };
-  const onEnter = (e: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      apply();
-    }
-  };
-
+    if (!dangGo) setStr(String(value));
+  }, [value, dangGo]);
   return (
-    <div className="tg-calc" id={domId} ref={boxRef} role="dialog" aria-label="Tính số bài in từ số trang">
-      <div className="tg-calc__row">
-        <label className="tg-field">
-          <span className="tg-microlabel">Số trang</span>
-          <input
-            ref={firstRef}
-            className="tg-input tg-input--num"
-            type="number"
-            min={0}
-            step="1"
-            value={soTrang || ""}
-            onChange={(e) => setSoTrang(Math.max(0, Number(e.target.value)))}
-            onKeyDown={onEnter}
-          />
-        </label>
-        <label className="tg-field">
-          <span className="tg-microlabel">Trang mỗi tay</span>
-          <input
-            className="tg-input tg-input--num"
-            type="number"
-            min={1}
-            step="1"
-            value={moiTay || ""}
-            onChange={(e) => setMoiTay(Math.max(1, Number(e.target.value)))}
-            onKeyDown={onEnter}
-          />
-        </label>
-      </div>
-      <div className="tg-chipgrid">
-        {[8, 16, 32].map((v) => (
-          <button
-            key={v}
-            type="button"
-            className={`tg-chip tg-chip--sm${moiTay === v ? " tg-chip--on" : ""}`}
-            aria-pressed={moiTay === v}
-            onClick={() => setMoiTay(v)}
-          >
-            {v} trang
-          </button>
-        ))}
-      </div>
-      {/* Kết quả là thứ người ta mở popover để xem → số phải TO nhất, cách tính đứng dưới. */}
-      <p className="tg-calc__out" aria-live="polite">
-        {khuon > 0 ? (
-          <>
-            <span className="tg-calc__num">{khuon}</span> bài in
-            <span className="tg-calc__how">
-              {soTrang} ÷ {moiTay} = {tayDu} tay đủ
-              {du > 0 ? ` + 1 tay ${du} trang` : ""}
-            </span>
-          </>
-        ) : (
-          <span className="tg-calc__how">Nhập số trang để tính</span>
-        )}
-      </p>
-      <div className="tg-calc__act">
-        <button type="button" className="tg-chip" onClick={onClose}>
-          Đóng
-        </button>
-        <button type="button" className="tg-calc__apply" disabled={khuon < 1} onClick={apply}>
-          Dùng {khuon > 0 ? khuon : ""}
-        </button>
-      </div>
-    </div>
+    <input
+      className={`tg-input tg-input--num${className ? ` ${className}` : ""}`}
+      type="text"
+      inputMode="numeric"
+      aria-label={ariaLabel}
+      value={str}
+      onFocus={(e) => { setDangGo(true); e.target.select(); }}
+      onChange={(e) => {
+        const raw = e.target.value.replace(/\D/g, "").slice(0, maxLen);
+        setStr(raw);
+        if (raw !== "" && Number(raw) >= min) onCommit(Number(raw));
+      }}
+      onBlur={() => { setDangGo(false); setStr(String(value)); }}
+    />
   );
 }
-
 
 /** Danh mục ĐƠN VỊ TÍNH cho các ô ĐVT (chủ 21/08/2026: "lấy theo Đơn vị tính trong danh mục cho
  *  họ chọn"). Nạp Ở CẤP TRANG rồi luồn xuống — trước đây modal tự gọi nên mỗi lần mở một sản phẩm
@@ -1535,7 +1481,10 @@ export function PhieuTinhGiaDetailView({ id, khachMoi, onBack, onMoPhieu, naviga
 
   // ---- Mutators (immutable, keyed by uid) ----
   const patchComp = useCallback((uid: string, patch: Partial<EditableComponent>) => {
-    setComps((cs) => cs.map((c) => (c.uid === uid ? { ...c, ...patch } : c)));
+    // Luật điền lại số kẽm: đổi mực, quy cách in, số trang hay trang mỗi tay thì số sửa tay bỏ đi.
+    const dienLai = !("so_kem_tay" in patch) && KHOA_DIEN_LAI_KEM.some((k) => k in patch);
+    const p = dienLai ? { ...patch, so_kem_tay: null } : patch;
+    setComps((cs) => cs.map((c) => (c.uid === uid ? { ...c, ...p } : c)));
   }, []);
   const removeComp = useCallback((uid: string) => {
     setComps((cs) => cs.filter((c) => c.uid !== uid));
@@ -1698,7 +1647,7 @@ export function PhieuTinhGiaDetailView({ id, khachMoi, onBack, onMoPhieu, naviga
       sl: c.so_luong,
       kd: c.kho_in_dai, kr: c.kho_in_rong, d: c.dai_thanh_pham, r: c.rong_thanh_pham,
       knd: c.kho_nguyen_dai, knr: c.kho_nguyen_rong,
-      ca: c.con_auto, sc: c.so_con, tr: c.so_trang, tmt: c.trang_moi_tay, qc: c.quy_cach_in,
+      ca: c.con_auto, sc: c.so_con, tr: c.so_trang, tmt: c.trang_moi_tay, qc: c.quy_cach_in, skt: c.so_kem_tay,
       // Ký theo TẬP mực, không theo ba số dẫn xuất: server ghi đè ba số đó nên chúng không đổi
       // ngay khi bấm chip, ký nhầm vào chúng là preview đứng im trong khi số kẽm đã khác.
       ma: c.muc_a, mb: c.muc_b,
@@ -2812,8 +2761,6 @@ function ComponentModal({
     [c, napTaiBan, cungNhom],
   );
 
-  // uid của sản phẩm đang mở trợ lý "tính số khuôn từ số trang" (mỗi lúc chỉ 1 popover).
-  const [calcUid, setCalcUid] = useState<string | null>(null);
   // Bung phân rã bù hao: bước nào trong chuỗi ăn bao nhiêu tờ. Mặc định thu gọn.
   const [moPhanRa, setMoPhanRa] = useState(false);
   // "Tờ sau in" là tờ tốt ra khỏi bước IN — neo vào đúng bước đó để không phải đoán con số ở đâu ra.
@@ -3161,68 +3108,62 @@ function ComponentModal({
                         suffix="mm"
                       />
                     </div>
-                    {/* Ô này KHÔNG dùng NumField: cần nút "tính từ số trang" nằm cùng hàng nhãn,
-                        và popover trợ lý neo ngay dưới ô (nút phải ở NGOÀI <label>, không thì bấm
-                        nút lại kích hoạt label → nhảy focus về input). */}
-                    <div className="tg-span-12 tg-field tg-calcwrap">
-                      <div className="tg-calcwrap__head">
-                        {/* Nhãn phải gọn 1 dòng: ô rộng 186px, thêm chữ là ô nhập tụt xuống,
-                            lệch hàng với "Tay gấp" bên cạnh → câu hỏi gợi ý đẩy xuống tg-note. */}
-                        <span className="tg-microlabel" id={`khuon-lbl-${c.uid}`}>
-                          Số bài in
-                        </span>
-                        <button
-                          type="button"
-                          className="tg-calc__open"
-                          aria-expanded={calcUid === c.uid}
-                          aria-controls={`khuon-calc-${c.uid}`}
-                          onClick={() => setCalcUid(calcUid === c.uid ? null : c.uid)}
-                        >
-                          <KhuonCalcIcon /> tính từ số trang
-                        </button>
-                      </div>
-                      {/* DẪN XUẤT `so_trang / trang_moi_tay` — sửa ở popover, không gõ thẳng vào
-                          đây: gõ tay thì server cũng ghi đè lúc tính, thành ô ma. */}
-                      <input
-                        className="tg-input tg-input--num"
-                        type="number"
-                        readOnly
-                        aria-labelledby={`khuon-lbl-${c.uid}`}
-                        value={soBaiIn(c)}
+                    <label className="tg-field tg-span-6">
+                      <span className="tg-microlabel">Số trang</span>
+                      <OSoNguyen
+                        value={c.so_trang}
+                        min={1}
+                        onCommit={(n) => patchComp(c.uid, { so_trang: n })}
                       />
-                      {calcUid === c.uid && (
-                        <KhuonCalc
-                          domId={`khuon-calc-${c.uid}`}
-                          soTrangDaLuu={c.so_trang}
-                          moiTayDaLuu={c.trang_moi_tay}
-                          onApply={(soTrang, moiTay) => {
-                            // LƯU cả hai ô — engine tự chia ra số bài in, không ghi kết quả vào đây.
-                            patchComp(c.uid, {
-                              so_trang: Math.max(1, soTrang),
-                              trang_moi_tay: Math.max(1, moiTay),
-                            });
-                            setCalcUid(null);
-                          }}
-                          onClose={() => setCalcUid(null)}
-                        />
-                      )}
+                    </label>
+                    <div className="tg-field tg-span-6">
+                      <span className="tg-microlabel">Đóng thành</span>
+                      <Seg
+                        ariaLabel="Đóng thành"
+                        value={laSach(c) ? "tay" : "roi"}
+                        onChange={(v) =>
+                          patchComp(
+                            c.uid,
+                            v === "tay"
+                              ? {
+                                  trang_moi_tay: 16,
+                                  // Sách luôn in 2 mặt: bỏ "1 mặt" cùng một lần đổi.
+                                  ...(c.quy_cach_in === "mot_mat" ? { quy_cach_in: "hai_mat" } : {}),
+                                }
+                              : { trang_moi_tay: 1 },
+                          )
+                        }
+                        options={[
+                          { val: "roi", label: "Tờ rời" },
+                          { val: "tay", label: "Gấp tay" },
+                        ]}
+                      />
                     </div>
-                    {/* Ô "Tay gấp" gỡ 2026-07-29 (đụng nghĩa với "trang mỗi tay" của trợ lý cạnh
-                        đây). Cột `tay_gap` — cùng `kho_thanh_pham` / `kho_mo_rong` — nay DROP hẳn
-                        ở mig 0144: từ khi gỡ ô nhập thì phiếu mới luôn rỗng, mà bản lệnh vẫn vẽ ra
-                        ba dòng "—" làm người đọc tưởng phiếu có khai. */}
-                    {/* Số bài in nhân cả tờ giấy LẪN kẽm (gõ nhầm 50 thay vì 7 là kẽm phồng 7 lần)
-                        → dòng này LUÔN hiện để nói rõ phải điền GÌ, không chỉ nói hậu quả. */}
-                    {/* Chú thích NẰM CẠNH ô (span-8, cùng hàng) chứ không phải dòng dưới cả hàng
-                        — dòng dưới thì không biết đang nói về ô nào. */}
-                    <p className="tg-note tg-span-12">
-                      <b>Mấy bài in khác nhau?</b> In giống nhau cả loạt → 1 (tờ rơi, hộp, name
-                      card). Sách 200 trang tay 32 → 7, vì mỗi tay một nội dung khác.
-                      {" "}Bấm <b>tính từ số trang</b> để khai — số bài in tự ra.
-                      {soBaiIn(c) > 1 ? (
-                        <> Đang {c.so_trang} trang ÷ {c.trang_moi_tay} = {soBaiIn(c)} bài
-                        → kẽm ×{soBaiIn(c)}.</>
-                      ) : null}
+                    {laSach(c) && (
+                      <div className="tg-field tg-span-12">
+                        <span className="tg-microlabel">Trang mỗi tay</span>
+                        <div className="tg-tayrow">
+                          <Seg
+                            ariaLabel="Trang mỗi tay"
+                            value={String(c.trang_moi_tay)}
+                            onChange={(v) => patchComp(c.uid, { trang_moi_tay: Number(v) })}
+                            options={[8, 16, 32].map((v) => ({ val: String(v), label: String(v) }))}
+                          />
+                          <OSoNguyen
+                            ariaLabel="Trang mỗi tay, số khác"
+                            className="tg-tayrow__in"
+                            value={c.trang_moi_tay}
+                            min={2}
+                            maxLen={3}
+                            onCommit={(n) => patchComp(c.uid, { trang_moi_tay: n })}
+                          />
+                        </div>
+                      </div>
+                    )}
+                    <p className="tg-note tg-span-12" aria-live="polite">
+                      {laSach(c)
+                        ? `= ${soBaiIn(c)} tay, mỗi tay ${c.trang_moi_tay} trang`
+                        : `= ${soToMoiSp(c)} tờ mỗi ${c.don_vi_tinh.trim() || "sản phẩm"} (in ${soMatIn(c.quy_cach_in)} mặt)`}
                     </p>
                 {/* Ô "Bleed (tràn lề)" và "Khe cắt giữa con" gỡ 07/11/2026 (mg 0454 DROP cột):
                     bình bài lấy đúng dài/rộng thành phẩm, con xếp sát nhau. */}
@@ -3320,13 +3261,6 @@ function ComponentModal({
                       { val: "tro_nhip", label: "Trở nhíp" },
                     ]}
                   />
-                  {/* Phiếu CŨ đã lỡ lưu "1 mặt" rồi mới khai tay — không nút nào sáng, phải nói
-                      rõ vì sao, không thì trông như hỏng. */}
-                  {laSach(c) && c.quy_cach_in === "mot_mat" && (
-                    <span className="tg-hint" style={{ marginTop: "2px", color: "var(--rust)" }}>
-                      Phiếu đang để 1 mặt — chọn lại AB / Tự trở / Trở nhíp.
-                    </span>
-                  )}
                 </div>
                 <div className="tg-span-3">
                   <NumField
@@ -3418,6 +3352,7 @@ function ComponentModal({
                   <MucInBlock
                     comp={c}
                     soTay={soBaiIn(c)}
+                    kemGoiY={soKemGoiY(c)}
                     onChange={(p) => patchComp(c.uid, p)}
                   />
                 </div>
@@ -3927,10 +3862,10 @@ function ComponentModal({
                       </em>
                     ) : liveMeta.con > 0 ? (
                       <em className="tg-sheetrow__derive">
-                        ⌈{fmt(liveMeta.so_luong)}
-                        {(liveMeta.so_trang ?? 1) > 1 ? ` × ${fmt(liveMeta.so_trang ?? 1)} trang` : ""}
+                        {fmt(liveMeta.so_luong)} {c.don_vi_tinh || "cái"}
+                        {(liveMeta.so_to_per_sp ?? 1) > 1 ? ` × ${fmt(liveMeta.so_to_per_sp ?? 1)} tờ` : ""}
                         {" ÷ "}
-                        {fmt(liveMeta.con)} {dvCuoiChuoi}/{dvDauChuoi}⌉
+                        {fmt(liveMeta.con)} con
                       </em>
                     ) : null)}
                 </span>
@@ -4088,12 +4023,12 @@ function ComponentModal({
                       ? null
                       : (
                         <>
-                          <span>
-                            {(liveMeta.trang_moi_tay ?? 1) > 1
-                              ? `${fmt(Math.ceil((liveMeta.trang_moi_tay ?? 2) / 2))} trang/mặt`
-                              : `${fmt(liveMeta.con)} ${dvCuoiChuoi}/${dvDauChuoi}`}
-                          </span>
-                          {" "}
+                          {(liveMeta.trang_moi_tay ?? 1) > 1 && (
+                            <>
+                              <span>{fmt(Math.ceil((liveMeta.trang_moi_tay ?? 2) / 2))} trang/mặt</span>
+                              {" "}
+                            </>
+                          )}
                           <span>{fmt(liveMeta.so_kem)} kẽm</span>
                         </>
                       ))

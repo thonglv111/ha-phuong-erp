@@ -84,12 +84,14 @@ export const soKemMoiTay = (mucA: string[], mucB: string[], quyCach: string): nu
 
 /** Hai hàng chip mực + dòng phép tính. Màn nào cần khung/tiêu đề thì tự bọc bên ngoài. */
 export function MucInHang({
-  mucA, mucB, quyCachIn, disabled, onChange,
+  mucA, mucB, quyCachIn, disabled, chanDong, onChange,
 }: {
   mucA: string[];
   mucB: string[];
   quyCachIn: string;
   disabled?: boolean;
+  /** Thay dòng chân mặc định "… = N kẽm mỗi tay" (nơi cần diễn giải khác, vd nhân với số tay). */
+  chanDong?: string;
   onChange: (a: string[], b: string[]) => void;
 }) {
   const [openMat, setOpenMat] = useState<"a" | "b" | null>(null);
@@ -291,7 +293,7 @@ export function MucInHang({
     <>
       {hang("a", "Mặt A")}
       {!motMat && hang("b", "Mặt B")}
-      <div className="tg-muc__derive">{dienGiai} = {kem} kẽm mỗi tay</div>
+      <div className="tg-muc__derive">{chanDong ?? `${dienGiai} = ${kem} kẽm mỗi tay`}</div>
     </>
   );
 }

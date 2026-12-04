@@ -65,4 +65,15 @@ describe("Phiếu tính giá — payload giấy/sóng", () => {
     const vt = (out.thanh_phams ?? []).flatMap((f) => f.vat_tus ?? []);
     expect(vt.map((v) => [v.hang_loai, v.vat_tu_id])).toEqual([["vat_tu", 4]]);
   });
+
+  it("so_kem_tay, so_trang, trang_moi_tay đi vòng qua form rồi lên lại đúng, kể cả null và 0", () => {
+    const tp = (kem: number | null) =>
+      ({ id: 1, ten: "Sổ", so_trang: 100, trang_moi_tay: 16, so_kem_tay: kem, thanh_phams: [] }) as unknown as ThanhPhanOut;
+    const a = toThanhPhanIn(fromComponent(tp(13)));
+    expect([a.so_trang, a.trang_moi_tay, a.so_kem_tay]).toEqual([100, 16, 13]);
+    expect(toThanhPhanIn(fromComponent(tp(0))).so_kem_tay).toBe(0);
+    const c = toThanhPhanIn(fromComponent(tp(null)));
+    expect("so_kem_tay" in c).toBe(true);
+    expect(c.so_kem_tay).toBeNull();
+  });
 });

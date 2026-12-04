@@ -553,6 +553,9 @@ class OrderService:
         huy = [o.id for o in rows if o.status == STATUS_CANCELLED]
         tra = self.accounting_repo.coc_da_tra_lai_nhieu(huy)
         tien_khach = self._tien_khach_don_huy(huy, received)
+        from ..phan_he import LOC_THEO_LIEN_HE, tat
+
+        lien_he = {} if tat(LOC_THEO_LIEN_HE) else self.repo.lien_he_cua_trang(rows)
         items = []
         for o in rows:
             dang_cho = sx.get(o.id, {}).get("dang_cho", [])
@@ -565,6 +568,8 @@ class OrderService:
                                    tien_khach=tien_khach.get(o.id, (0, 0))).model_copy(update={
                 "san_xuat_mon": [MonSanXuatOut(**m) for m in sx.get(o.id, {}).get("mon", [])],
                 "dang_cho": dang_cho,
+                "lien_he_ten": lien_he.get(o.id, (None, None))[0],
+                "lien_he_sdt": lien_he.get(o.id, (None, None))[1],
             }))
         ids = self.repo.ids_khop_cuoi
         return OrderListOut(items=items, total=total, page=page, size=size,

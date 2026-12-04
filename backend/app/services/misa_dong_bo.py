@@ -29,6 +29,7 @@ from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.don_vi_do_repo import DonViDoRepository
 from ..repositories.misa_repo import MisaRepository
 from . import misa_excel as mx
+from .don_vi_tu_them import TuThemDonVi
 from .nhat_ky_danh_muc import ACTION_SUA, ACTION_TAO
 
 PHAN_HE_THU = "phai_thu"
@@ -285,7 +286,7 @@ def nhap_vat_tu(db: Session, du_lieu: bytes, *, actor, ghi: bool) -> KetQua:
     kq.tong_dong = len(gop)
 
     giay, vat_tu = repo.giay_theo_ma(), repo.vat_tu_theo_ma()
-    ma_dvt = {_khoa_dvt(t): m for t, m in DonViDoRepository(db).ma_theo_ten().items()}
+    dv = TuThemDonVi(db, actor_id=getattr(actor, "id", None), nguon="nhập từ MISA")
     thieu_loai: list[int] = []
     dvt_la: dict[str, list[int]] = {}
     ke_hoach: list[tuple[mx.DongVatTu, str, object | None, str | None]] = []
@@ -323,16 +324,24 @@ def nhap_vat_tu(db: Session, du_lieu: bytes, *, actor, ghi: bool) -> KetQua:
             kq.loi.append(DongBao(d.dong, f'Mã "{d.ma}" đang ở danh mục {dang}, file ghi "{d.loai}". '
                                           "Phần mềm không chuyển mặt hàng giữa hai danh mục."))
             continue
-        dvt = ma_dvt.get(_khoa_dvt(d.dvt)) if d.dvt.strip() else None
+        dvt = dv.tra(d.dvt) if d.dvt.strip() else None
         if d.dvt.strip() and dvt is None:
-            dvt_la.setdefault(d.dvt, []).append(d.dong)
+            dvt_la.setdefault(_khoa_dvt(d.dvt), []).append(d)
         ke_hoach.append((d, kind, obj, dvt))
 
-    # Gom theo ĐVT: file thật có ~1.000 dòng mang vài ĐVT lạ, nhắc từng dòng là chôn mất lời nhắc.
-    for ten_dvt, ds in sorted(dvt_la.items(), key=lambda x: x[1][0]):
-        kq.canh_bao.append(DongBao(ds[0], (
-            f'ĐVT "{ten_dvt}" ({len(ds)} mã) chưa có trong danh mục Đơn vị & quy đổi — ô ĐVT của phần mềm '
-            "để trống, chữ MISA vẫn giữ để xuất trả. Thêm đơn vị này vào danh mục rồi nhập lại thì tự gắn.")))
+    # ĐVT chưa có trong danh mục ⇒ TỰ THÊM đơn vị mới lúc ghi (`don_vi_tu_them`). Gom theo ĐVT để báo
+    # một dòng cho mỗi đơn vị, không nhắc từng mã. Tên đang trùng ở hai đơn vị thì không thêm được.
+    for ds in sorted(dvt_la.values(), key=lambda x: x[0].dong):
+        ten_dvt = ds[0].dvt.strip()
+        ma = dv.ma_se_them(ten_dvt)
+        if ma is None:
+            kq.canh_bao.append(DongBao(ds[0].dong, (
+                f'ĐVT "{ten_dvt}" ({len(ds)} mã) đang trùng tên ở hai đơn vị trong danh mục Đơn vị & quy '
+                "đổi nên không biết gắn đơn vị nào — ô ĐVT của phần mềm để trống, chữ MISA vẫn giữ.")))
+            continue
+        kq.canh_bao.append(DongBao(ds[0].dong, (
+            f'ĐVT "{ten_dvt}" ({len(ds)} mã) chưa có trong danh mục Đơn vị & quy đổi — '
+            f'{"đã thêm" if ghi else "sẽ thêm"} đơn vị mới mã "{ma}".')))
 
     if thieu_loai:
         dau = ", ".join(map(str, thieu_loai[:10])) + (" …" if len(thieu_loai) > 10 else "")
@@ -346,6 +355,8 @@ def nhap_vat_tu(db: Session, du_lieu: bytes, *, actor, ghi: bool) -> KetQua:
 
     try:
         for d, kind, obj, dvt in ke_hoach:
+            if dvt is None and d.dvt.strip():
+                dvt = dv.dam_bao(d.dvt)
             dvt_misa = d.dvt if d.dvt.strip() else None
             if obj is None:
                 obj = (GiayNguyen(ma=d.ma, ten=d.ten, don_vi_gia=dvt, dvt_misa=dvt_misa) if kind == "giay" else

@@ -6,10 +6,25 @@ lệnh DỰ KIẾN dẫn xuất tại chỗ từ dòng đơn + phiếu tính gi�
 """
 from __future__ import annotations
 
-from datetime import date, datetime
-from typing import Literal
+from datetime import date, datetime, timezone
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+
+def _gan_utc(dt: datetime | None) -> datetime | None:
+    """Cột `DateTime(timezone=True)` ghi bằng `datetime.now(timezone.utc)` nhưng SQLite/Postgres
+    (timestamp không múi) đọc ra NAIVE; JSON không kèm múi thì trình duyệt đọc như giờ máy khách
+    và lệch 7 tiếng. Dán nhãn UTC để chuỗi ISO có `Z`/`+00:00`. CHỈ dùng cho mốc lưu UTC thật,
+    không dùng cho mốc kế hoạch (giờ xưởng — xem `gio_xuong`)."""
+    if dt is not None and dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+# Mốc lưu UTC thật (default `datetime.now(timezone.utc)`): created_at/updated_at của lệnh và đơn,
+# `ban_giao_at` / `san_xuat_released_at` (= Order.san_xuat_released_at), `tai_luc` của đính kèm.
+UtcDatetime = Annotated[datetime, AfterValidator(_gan_utc)]
 
 
 
@@ -22,8 +37,8 @@ class HangChoItem(BaseModel):
     delivery_committed_date: date | None = None
     is_rush: bool = False
     production_note: str | None = None
-    san_xuat_released_at: datetime | None = None
-    created_at: datetime | None = None   # ngày tạo đơn — cột "Ngày tạo" + mốc kỳ `tao`
+    san_xuat_released_at: UtcDatetime | None = None
+    created_at: UtcDatetime | None = None   # ngày tạo đơn — cột "Ngày tạo" + mốc kỳ `tao`
     so_dong: int = 0        # tổng dòng đơn
     so_dong_co_lsx: int = 0  # dòng đã lên lệnh
     # Tên các hạng mục của đơn (OrderLine.description, bỏ trùng) — service đã trả từ lâu nhưng
@@ -364,7 +379,7 @@ class LsxListItem(BaseModel):
     han_giao_khach: date | None = None
     han_hoan_thanh_sx: date | None = None
     is_rush: bool = False
-    created_at: datetime | None = None   # ngày tạo lệnh — cột "Ngày tạo" + mốc kỳ `tao`
+    created_at: UtcDatetime | None = None   # ngày tạo lệnh — cột "Ngày tạo" + mốc kỳ `tao`
     to_dau_ten: str | None = None   # tổ của bước đầu (nhìn biết ai bắt việc)
     so_cong_doan: int = 0
     # MÃ đơn vị chặng TỜ IN của lệnh này — cột "Tờ in" liệt kê nhiều lệnh, mỗi lệnh có thể đếm
@@ -528,7 +543,7 @@ class LsxOut(BaseModel):
     don_vi_tp: str | None = None
     don_vi_tay: str | None = None
 
-    ban_giao_at: datetime | None = None
+    ban_giao_at: UtcDatetime | None = None
     han_giao_khach: date | None = None
     han_hoan_thanh_sx: date | None = None
     is_rush: bool
@@ -542,8 +557,8 @@ class LsxOut(BaseModel):
     ghi_chu: str | None = None
     # "Lưu ý sản xuất (gửi xưởng)" đọc SỐNG từ đơn — nguồn ô lưu ý thợ thấy trên lệnh.
     luu_y_gui_xuong: str | None = None
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
     cong_doans: list[LsxCongDoanOut] = Field(default_factory=list)
     # `thieu` CHẶN nút "Sẵn sàng lập kế hoạch" (§12). Rổ cảnh báo MỀM §14 (`canh_bao`) đã gỡ
@@ -830,7 +845,7 @@ class LsxDinhKemOut(BaseModel):
     content_type: str | None = None
     kich_thuoc: int
     nguoi_tai_ten: str | None = None
-    tai_luc: datetime
+    tai_luc: UtcDatetime
 
 
 class LsxDinhKemListOut(BaseModel):
