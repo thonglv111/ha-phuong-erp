@@ -471,7 +471,7 @@ export function ThsxDrawer({
 
                 {/* KCS kiểm công đoạn này (theo lệnh, mg 0306): các lần kiểm, lỗi + ảnh. Mở tab là tổ đã xem. */}
                 {activeTab === "kcs" && !boPhan && (
-                  <ThsxKetQuaKcs congViecId={cv.id} kcsTick={kcsTick} loiChoXem={kcsLoiChoXem} onXem={onXemKcs} />
+                  <ThsxKetQuaKcs congViecId={cv.id} kcsTick={kcsTick} loiChoXem={kcsLoiChoXem} onXem={onXemKcs} donViTinh={cv.don_vi_tinh} />
                 )}
 
                 {activeTab === "ls" && <ThsxTabLichSu congViecId={cv.id} tick={chiTiet} nap={boPhan?.napLichSu} />}

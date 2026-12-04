@@ -174,3 +174,75 @@ def test_buoc_tren_dong_giay_van_bi_chuoi_nguoc_ghi_de(db, orders, lsx_svc, admi
     # In là bước cuối trên dòng giấy ⇒ ra chặng Thành phẩm (11/10/2026); client gửi "kem" vô hiệu.
     assert (b.don_vi_vao, b.don_vi_ra) == ("to", "cai")
     assert float(b.so_luong_vao) == vao_that
+
+
+# --- ⑥ Đơn vị họ kẽm: số kẽm của lệnh thành kế hoạch của bước -----------------------------------
+def _dat_ho(db, ma, ho):
+    from app.models.don_vi_do import DonViDo
+    dv = db.query(DonViDo).filter(DonViDo.ma == ma).first()
+    if dv is None:
+        dv = DonViDo(ma=ma, ten=ma, ho=ho)
+        db.add(dv)
+    dv.ho = ho
+    db.commit()
+
+
+def test_buoc_khai_tay_don_vi_ho_kem_lay_so_kem_cua_lenh(db, orders, lsx_svc, admin, customer):
+    """Chọn đơn vị họ kẽm, số để 0 ⇒ máy chủ điền số vào = số ra = số kẽm của lệnh (4); số người
+    đã gõ khác thì giữ."""
+    _dat_ho(db, "kem", "kem")
+    to = _to_ky_thuat(db, admin)
+    a, key = _lenh_co_ghi_kem(db, orders, lsx_svc, admin, customer, to_id=to.id)
+    lsx_svc.replace_routing(lsx_id=a.id, actor=admin, rows_in=_rows(
+        a, **{key: dict(don_vi_vao="kem", don_vi_ra="kem", so_luong_vao=0, so_luong_ra=0)}))
+    b = _buoc(lsx_svc.get(a.id), key)
+    assert (float(b.so_luong_vao), float(b.so_luong_ra)) == (4.0, 4.0)
+
+    # Người gõ 3 ⇒ giữ 3 qua lần Lưu sau, số vào không bị ép theo.
+    lsx_svc.replace_routing(lsx_id=a.id, actor=admin, rows_in=_rows(
+        lsx_svc.get(a.id), **{key: dict(so_luong_vao=3, so_luong_ra=3)}))
+    b = _buoc(lsx_svc.get(a.id), key)
+    assert (float(b.so_luong_vao), float(b.so_luong_ra)) == (3.0, 3.0)
+
+
+def test_so_kem_doi_thi_buoc_chua_go_di_theo_buoc_da_go_giu(
+    db, orders, lsx_svc, admin, customer
+):
+    from app.schemas.lsx import LsxQuyCachIn, LsxUpdateIn
+
+    _dat_ho(db, "kem", "kem")
+    to = _to_ky_thuat(db, admin)
+    a, key = _lenh_co_ghi_kem(db, orders, lsx_svc, admin, customer, to_id=to.id)
+    lsx_svc.replace_routing(lsx_id=a.id, actor=admin, rows_in=_rows(
+        a, **{key: dict(don_vi_vao="kem", don_vi_ra="kem", so_luong_vao=0, so_luong_ra=0)}))
+    a = lsx_svc.get(a.id)
+    kem_cu = int(a.quy_cach_json["so_kem"])
+    assert kem_cu == 4 and float(_buoc(a, key).so_luong_ra) == 4.0
+    muc_a = list(a.quy_cach_json.get("muc_a") or []) + ["185C", "186C"]
+
+    a = lsx_svc.update(lsx_id=a.id, actor=admin, payload=LsxUpdateIn(
+        quy_cach=LsxQuyCachIn(muc_a=muc_a, muc_b=a.quy_cach_json.get("muc_b") or [])))
+    kem_moi = int(a.quy_cach_json["so_kem"])
+    assert kem_moi != kem_cu
+    b = _buoc(a, key)
+    assert (float(b.so_luong_vao), float(b.so_luong_ra)) == (float(kem_moi), float(kem_moi))
+
+    # Bước đã gõ khác số kẽm (7) thì đổi mực KHÔNG đụng tới.
+    lsx_svc.replace_routing(lsx_id=a.id, actor=admin, rows_in=_rows(
+        lsx_svc.get(a.id), **{key: dict(so_luong_vao=7, so_luong_ra=7)}))
+    a = lsx_svc.get(a.id)
+    a = lsx_svc.update(lsx_id=a.id, actor=admin, payload=LsxUpdateIn(
+        quy_cach=LsxQuyCachIn(muc_a=muc_a[:-2], muc_b=a.quy_cach_json.get("muc_b") or [])))
+    assert int(a.quy_cach_json["so_kem"]) != kem_moi
+    b = _buoc(a, key)
+    assert (float(b.so_luong_vao), float(b.so_luong_ra)) == (7.0, 7.0)
+
+
+def test_don_vi_ho_khac_khong_bi_dung_toi(db, orders, lsx_svc, admin, customer):
+    _dat_ho(db, "bai", "bai")
+    to = _to_ky_thuat(db, admin)
+    a, key = _lenh_co_ghi_kem(db, orders, lsx_svc, admin, customer, to_id=to.id)
+    lsx_svc.replace_routing(lsx_id=a.id, actor=admin, rows_in=_rows(
+        a, **{key: dict(don_vi_vao="bai", don_vi_ra="bai", so_luong_vao=0, so_luong_ra=0)}))
+    b = _buoc(lsx_svc.get(a.id), key)
+    assert (float(b.so_luong_vao or 0), float(b.so_luong_ra or 0)) == (0.0, 0.0)

@@ -1602,6 +1602,7 @@ export function LsxDetailView({
                     songId={Number((d.quy_cach_json ?? {}).song_id) || null}
                     congDoans={d.cong_doans}
                     soLuongDat={d.so_luong_dat}
+                    soKemLenh={Number((d.quy_cach_json ?? {}).so_kem) || 0}
                     leadTime={d.lead_time}
                     baiGhep={d.bai_ghep}
                     congDoanRefs={congDoanRefs}
