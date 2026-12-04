@@ -108,6 +108,7 @@ export function dvNhan(dv: string | null | undefined): string {
 export function LsxRoutingTable({
   congDoans,
   soLuongDat,
+  soKemLenh,
   baiGhep,
   congDoanRefs,
   toRefs,
@@ -148,6 +149,8 @@ export function LsxRoutingTable({
   songId?: number | null;
   congDoans: LsxCongDoan[];
   soLuongDat: number;
+  /** Số kẽm của lệnh — chuyển xuống ngăn sửa bước để điền sẵn cho bước chế bản đơn vị họ kẽm. */
+  soKemLenh?: number;
   /** Không đọc nữa từ 07/11/2026 (lệnh không tính giờ). Giữ trong kiểu để nơi gọi khỏi sửa. */
   leadTime: LsxLeadTime | null;
   /** Lệnh đang ghép chung tờ → thông số tờ do BÀI quyết, bước in khoá lại ở màn này. */
@@ -1175,6 +1178,7 @@ export function LsxRoutingTable({
           tong={rows.length}
           laBuocGiao={moBuoc === idxBuocGiao}
           soLuongDat={soLuongDat}
+          soKemLenh={soKemLenh}
           congDoanRefs={congDoanRefs}
           toRefs={toRefs}
           mayRefs={mayRefs}
