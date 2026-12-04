@@ -62,3 +62,29 @@ def like_khong_dau(col, q: str | None):
     if not kim:
         return None
     return bo_dau_sql(col).like(f"%{kim}%")
+
+
+_PHAN_CACH_SDT = " .-()+"
+
+
+def so_dien_thoai(q: str | None) -> str | None:
+    """Chuỗi chữ số của `q` nếu `q` là số điện thoại (bỏ khoảng trắng . - ( ) +, còn ≥ 4 chữ số và
+    không còn chữ cái); không thì `None` — gõ mã đơn `DH004` không bị coi là điện thoại."""
+    s = "".join(ch for ch in (q or "") if ch not in _PHAN_CACH_SDT)
+    return s if len(s) >= 4 and s.isdigit() else None
+
+
+def chu_so_sql(col):
+    """`col` chỉ còn chữ số: lồng `replace` cho từng ký tự phân cách (6 tầng, SQLite lẫn Postgres)."""
+    for ch in _PHAN_CACH_SDT:
+        col = func.replace(col, ch, "")
+    return col
+
+
+def like_so_dien_thoai(col, q: str | None):
+    """Điều kiện số điện thoại `col` chứa dãy chữ số của `q`, so theo chữ số hai phía (`0243.791.5504`
+    khớp `0243 791 5504`, đuôi `7915504` cũng khớp). `None` khi `q` không phải số điện thoại."""
+    so = so_dien_thoai(q)
+    if so is None:
+        return None
+    return chu_so_sql(col).like(f"%{so}%")

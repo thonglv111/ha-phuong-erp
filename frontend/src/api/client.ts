@@ -9880,6 +9880,9 @@ export interface OrderRow {
   san_xuat_mon: MonSanXuat[];
   /** Đơn đang chờ ai — cùng giá trị ô lọc "Đang chờ". */
   dang_cho: DangCho[];
+  /** In Hà Phương (cờ `loc_theo_lien_he`): người liên hệ của đơn, từ danh bạ hoặc bản chụp trên đơn; tắt cờ thì null. */
+  lien_he_ten?: string | null;
+  lien_he_sdt?: string | null;
 }
 
 /** Mặt hàng đang ở đâu — `backend/app/services/don_hang_san_xuat.py` O_*. */
