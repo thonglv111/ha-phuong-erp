@@ -1,6 +1,8 @@
 """Danh mục Hàng thương mại — chỉ In Hà Phương (phân hệ `thuong_mai`, mặc định tắt)."""
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 import pytest
 
 from app.config import settings
@@ -342,7 +344,8 @@ def test_khong_quyen_hang_thuong_mai_thi_khong_thay_khong_mua(client, bat_tm, mo
     chi_sx = ma_cua()
     assert "TM-QUYEN" not in chi_sx and chi_sx == tat_ca - {"TM-QUYEN"}
     r = client.post("/api/department-purchase-requests", headers=h, json={
-        "content": "thử", "needed_date": "2026-12-01",
+        # Ngày cần hàng phải từ hôm nay trở đi, ghi cứng thì test tự đỏ khi ngày đó qua.
+        "content": "thử", "needed_date": (date.today() + timedelta(days=7)).isoformat(),
         "lines": [{"item_name": "Hàng thử quyền", "unit": dv, "quantity": 1, "hang_loai": "vat_tu", "hang_id": hid}]})
     assert r.status_code == 403 and "Hàng thương mại" in r.json()["detail"], r.text
 
