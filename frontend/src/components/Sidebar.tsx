@@ -227,11 +227,25 @@ export const NAV: NavSection[] = [
         icon: "wallet",
         module: "cong_no_phai_tra",
       },
+      // Hóa đơn bán / Hóa đơn mua (04/12/2026): hai module RIÊNG, mỗi module một ô quyền. Hóa đơn bán
+      // là chứng từ bán gộp nhiều đơn; ghi và xem hóa đơn chỉ ở đây, không còn ở ngăn Đơn hàng bán.
+      {
+        id: "ke-toan-hoa-don-mua",
+        label: "Hóa đơn mua",
+        icon: "fileText",
+        module: "hoa_don_mua",
+      },
       {
         id: "ke-toan-phieu-thu",
         label: "Phiếu thu",
         icon: "banknoteIn",
         module: "phieu_thu",
+      },
+      {
+        id: "ke-toan-hoa-don-ban",
+        label: "Hóa đơn bán",
+        icon: "fileCheck",
+        module: "hoa_don_ban",
       },
       {
         id: "ke-toan-cong-no-phai-thu",

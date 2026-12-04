@@ -5,18 +5,16 @@ trang Tạo đơn (khách trả ngay) đều lập phiếu thu theo đơn. Phi�
 """
 from __future__ import annotations
 
-from ...models.accounting import SALES_INVOICE_ISSUED
-
-
 def tien_da_thu(accounting_repo, order_id: int) -> int:
-    """Tiền khách đã đưa cho đơn: quỹ tiền của đơn (cọc + thu của hoá đơn đã huỷ − đã trả lại) cộng
-    tiền thu đích danh trên hoá đơn còn hiệu lực của đơn. Cùng phép tính quỹ cấn vào công nợ."""
+    """Tiền khách đã đưa cho đơn: quỹ tiền của đơn (cọc + thu của chứng từ không còn sinh nợ + thu vượt
+    nợ của phần − đã trả lại) cộng tiền thu đích danh trong giới hạn nợ của từng PHẦN của đơn trên
+    chứng từ còn hiệu lực. Cùng phép tính quỹ cấn vào công nợ (`receivable_rows`)."""
     from ..accounting_service import quy_tien_don
 
-    quy = quy_tien_don(accounting_repo, [order_id]).get(order_id, 0)
-    hd = [i.id for i in accounting_repo.list_sales_invoices(order_id=order_id)
-          if i.status == SALES_INVOICE_ISSUED]
-    return quy + sum(accounting_repo.received_invoice_receipt_sums(hd).values())
+    phan = accounting_repo.hoa_don_phat_hanh_nhe(order_ids=[order_id])
+    truc_tiep = accounting_repo.received_invoice_receipt_sums(sorted({p.id for p in phan}))
+    quy = quy_tien_don(accounting_repo, [order_id], phan=phan, truc_tiep=truc_tiep).get(order_id, 0)
+    return quy + sum(min(int(p.amount_vnd), int(truc_tiep.get((p.id, p.order_id), 0))) for p in phan)
 
 
 def con_thieu(accounting_repo, order_id: int, tong_gom_vat: int) -> int:

@@ -8,6 +8,7 @@ Khi có `tu_ngay`/`den_ngay`:
 Không có kỳ thì giữ nguyên hành vi cũ (ảnh chụp tại hôm nay, cột "đã trả" 3 tháng).
 """
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 from datetime import timedelta
 
@@ -184,8 +185,6 @@ def _ghi_dot(
         f"/api/purchase-requests/{purchase_id}/deliveries",
         json={
             "delivery_date": ngay or _hom_nay().isoformat(),
-            "invoice_number": None,
-            "invoice_date": None,
             "lines": lines,
         },
         headers=headers,
@@ -597,7 +596,7 @@ def test_phai_thu_loc_nguoi_phu_trach(client):
     order_a, kh_a = _sales_order(total=300_000, suffix="A1", sale_user_id=sale_a)
     order_b, kh_b = _sales_order(total=700_000, suffix="B1", sale_user_id=sale_b)
     for order_id, so in ((order_a, "KY-0001"), (order_b, "KY-0002")):
-        r = client.post("/api/accounting/sales-invoices", json=_invoice_payload(order_id, number=so), headers=h)
+        r = ghi_theo_payload_cu(client, h, _invoice_payload(order_id, number=so))
         assert r.status_code == 201, r.text
 
     ky = _ky_thang_nay()
@@ -635,13 +634,14 @@ def _hoa_don_lui_ngay(client, h, *, suffix: str, total: int) -> tuple[int, int, 
     from app.models.accounting import SalesInvoice
 
     order_id, kh = _sales_order(total=total, suffix=suffix)
-    r = client.post("/api/accounting/sales-invoices", json=_invoice_payload(order_id, number=f"QK-{suffix}"), headers=h)
+    r = ghi_theo_payload_cu(client, h, _invoice_payload(order_id, number=f"QK-{suffix}"))
     assert r.status_code == 201, r.text
     hn = _hom_nay()
     db = SessionLocal()
     try:
         hd = db.get(SalesInvoice, r.json()["id"])
         hd.invoice_date = hn - timedelta(days=10)
+        hd.ngay_chung_tu = hd.ngay_tinh_han = hn - timedelta(days=10)
         hd.due_date = hn - timedelta(days=5)
         db.commit()
     finally:
@@ -763,7 +763,7 @@ def test_phai_thu_the_loc_dem_truoc_nut_dang_chon(client):
     h = _headers(client)
     _, kh_tre, _ = _hoa_don_lui_ngay(client, h, suffix="TL1", total=300_000)   # quá hạn 5 ngày
     order_vuot, kh_vuot = _sales_order(total=700_000, suffix="TL2")            # hạn mức 500.000
-    r = client.post("/api/accounting/sales-invoices", json=_invoice_payload(order_vuot, number="TL-0002"), headers=h)
+    r = ghi_theo_payload_cu(client, h, _invoice_payload(order_vuot, number="TL-0002"))
     assert r.status_code == 201, r.text
 
     def _thu(**p) -> dict:
@@ -817,12 +817,17 @@ def test_loc_co_dot_giao_chua_ghi_hoa_don(client):
     don = _don(client, h, du["id"], quantity=400); _da_mua(client, h, don["id"])
     r = client.post(
         f"/api/purchase-requests/{don['id']}/deliveries",
-        json={"delivery_date": _hom_nay().isoformat(), "due_date": None, "invoice_number": "0001234",
-              "invoice_date": _hom_nay().isoformat(),
+        json={"delivery_date": _hom_nay().isoformat(), "due_date": None,
               "lines": [{"purchase_request_line_id": _dong_dau_tien(don), "quantity": 400}]},
         headers=h,
     )
     assert r.status_code == 200, r.text
+    dot = r.json()["deliveries"][0]
+    hd = client.post("/api/hoa-don-mua", json={
+        "supplier_id": du["id"], "invoice_number": "0001234", "invoice_date": _hom_nay().isoformat(),
+        "lines": [{"kind": "hang", "purchase_delivery_line_id": dot["lines"][0]["id"], "qty": 400}],
+    }, headers=h)
+    assert hd.status_code == 201, hd.text
 
     assert {x["supplier_id"] for x in _payables(client, h, q="HDon")["items"]} == {thieu["id"], du["id"]}
     loc = _payables(client, h, q="HDon", thieu_hoa_don=True)
@@ -840,7 +845,7 @@ def test_chi_tiet_phai_thu_phan_trang_da_thu(client):
     `paid_total` và `received_in_period` vẫn là của cả phạm vi. Không truyền = trả trọn như cũ."""
     h = _headers(client)
     order_id, kh = _sales_order(total=900_000, suffix="PG1")
-    r = client.post("/api/accounting/sales-invoices", json=_invoice_payload(order_id, number="PG-0001"), headers=h)
+    r = ghi_theo_payload_cu(client, h, _invoice_payload(order_id, number="PG-0001"))
     assert r.status_code == 201, r.text
     hd_id = r.json()["id"]
     for so in (100_000, 200_000, 300_000):
@@ -947,7 +952,7 @@ def test_phai_thu_chi_tong_bang_dung_so_tong_cua_loi_thuong(client):
     order_tre, _, _ = _hoa_don_lui_ngay(client, h, suffix="CT1", total=300_000)   # trễ 5 ngày
     _thu_coc_hom_nay(order_tre, 100_000)
     order_vuot, _ = _sales_order(total=700_000, suffix="CT2")                      # hạn mức 500.000
-    r = client.post("/api/accounting/sales-invoices", json=_invoice_payload(order_vuot, number="CT-0002"), headers=h)
+    r = ghi_theo_payload_cu(client, h, _invoice_payload(order_vuot, number="CT-0002"))
     assert r.status_code == 201, r.text
 
     so_thu = (*_SO_TONG, "received_in_period", "ban_trong_ky")
@@ -1005,7 +1010,7 @@ def test_tong_hop_nap_san_va_bo_tuoi_khong_doi_so_cua_so(client):
         thu = bao_cao_cong_no.tong_hop_phai_thu(repo, tu_ngay=tu, den_ngay=den)
         thu_san = bao_cao_cong_no.tong_hop_phai_thu(
             repo, tu_ngay=tu, den_ngay=den,
-            hoa_don_da_nap=repo.list_sales_invoices(status=SALES_INVOICE_ISSUED))
+            hoa_don_da_nap=repo.hoa_don_phat_hanh_nhe())
         assert thu_san == thu
         thu_khong_tuoi = bao_cao_cong_no.tong_hop_phai_thu(repo, tu_ngay=tu, den_ngay=den, tinh_tuoi=False)
         assert any(a["amount"] for a in thu["aging"])

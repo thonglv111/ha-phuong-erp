@@ -58,6 +58,13 @@ from ..models.purchase import (
     SOURCE_SAN_XUAT,
     Supplier,
 )
+from .hoa_don_mua.no_dich_vu import no_dich_vu_ncc
+from .hoa_don_mua.doc import (
+    da_ghi_theo_dong_dot,
+    dong_dot_co_hoa_don,
+    ngay_hoa_don_som_cua_dot,
+    phieu_co_dong_hoa_don,
+)
 from .mua_cho import gop_mua_cho, nap_mua_cho
 from ..models.accounting import (
     PAYMENT_RECEIPT_RECEIVED,
@@ -371,42 +378,68 @@ def phan_bo_du_dot(row) -> dict[int, dict]:
 
     Trả `{delivery_id: {"amount": int, "lines": {delivery_line_id: {"tinh_tien", "du", "thanh_tien"}}}}`.
     """
-    line_by_id = {line.id: line for line in row.lines}
+    dong_dat = {
+        line.id: (
+            float(line.quantity),
+            int(line.expected_unit_price),
+            float(line.discount_percent or 0),
+            float(line.vat_percent or 0),
+        )
+        for line in row.lines
+    }
     dots = sorted(
         getattr(row, "deliveries", []) or [], key=lambda d: (d.delivery_date, d.seq_no)
     )
+    return chia_du_dot_tu_so(
+        dong_dat,
+        [
+            (d.id, [(dl.id, dl.purchase_request_line_id, float(dl.quantity)) for dl in d.lines])
+            for d in dots
+        ],
+    )
+
+
+def chia_du_dot_tu_so(
+    dong_dat: dict[int, tuple[float, int, float, float]],
+    dots: list[tuple[int, list[tuple[int, int, float]]]],
+) -> dict[int, dict]:
+    """LÕI THUẦN của `phan_bo_du_dot`: chạy trên SỐ, không đụng ORM — để migration chuyển hoá đơn
+    (mg 0500, raw SQL) và `phan_bo_du_dot` dùng CHUNG một công thức chứ không chép.
+
+    `dong_dat` = `{id dòng đặt: (số đặt, đơn giá, % chiết khấu, % VAT)}`.
+    `dots` = các đợt ĐÃ SẮP theo (ngày giao, số đợt): `[(id đợt, [(id dòng đợt, id dòng đặt, số nhận)])]`.
+    Trả cùng hình dạng như `phan_bo_du_dot`."""
     luy_ke: dict[int, float] = {}
     out: dict[int, dict] = {}
-    for d in dots:
+    for delivery_id, dong_dot in dots:
         tien = 0
         chi_tiet: dict[int, dict] = {}
-        for dl in d.lines:
-            line = line_by_id.get(dl.purchase_request_line_id)
-            nhan = float(dl.quantity)
-            if line is None:
+        for dl_id, line_id, nhan in dong_dot:
+            dat_dong = dong_dat.get(line_id)
+            if dat_dong is None:
                 # Dòng đợt trỏ tới dòng đặt đã bị xoá (dữ liệu lỗi): bỏ qua tiền, thà thiếu một
                 # dòng còn hơn nổ cả màn công nợ. Vẫn khai báo để giao diện không mất dòng.
-                chi_tiet[dl.id] = {"tinh_tien": 0.0, "du": nhan, "thanh_tien": 0}
+                chi_tiet[dl_id] = {"tinh_tien": 0.0, "du": nhan, "thanh_tien": 0}
                 continue
-            dat = float(line.quantity)
-            truoc = luy_ke.get(line.id, 0.0)
+            dat, don_gia, chiet_khau, vat = dat_dong
+            truoc = luy_ke.get(line_id, 0.0)
             sau = truoc + nhan
-            luy_ke[line.id] = sau
+            luy_ke[line_id] = sau
             tinh_tien = max(0.0, min(sau, dat) - min(truoc, dat))
-            chi_tiet[dl.id] = {"tinh_tien": tinh_tien, "du": max(0.0, nhan - tinh_tien), "thanh_tien": 0}
+            chi_tiet[dl_id] = {"tinh_tien": tinh_tien, "du": max(0.0, nhan - tinh_tien), "thanh_tien": 0}
             if tinh_tien <= 0:
                 continue
             _, _, _, thanh_tien = _purchase_line_amounts(
                 quantity=tinh_tien,
-                unit_price=int(line.expected_unit_price),
-                discount_percent=float(line.discount_percent or 0),
-                vat_percent=float(line.vat_percent or 0),
+                unit_price=don_gia,
+                discount_percent=chiet_khau,
+                vat_percent=vat,
             )
             # Thành tiền TỪNG dòng (popup "Mua hàng chờ chi" kể vật tư của đợt) — đúng số đã cộng
             # vào `amount`, để giao diện khỏi tự nhân lại rồi lệch đồng lẻ.
-            chi_tiet[dl.id]["thanh_tien"] = thanh_tien
+            chi_tiet[dl_id]["thanh_tien"] = thanh_tien
             tien += thanh_tien
-        out[d.id] = {"amount": tien, "lines": chi_tiet}
+        out[delivery_id] = {"amount": tien, "lines": chi_tiet}
     return out
 
 
@@ -550,27 +583,33 @@ def coc_chua_bu(row) -> int:
     return max(0, coc)
 
 
-def tinh_han_dot(delivery, supplier) -> date | None:
-    """Hạn trả của một đợt tính theo ĐIỀU KHOẢN TRẢ của NCC (16/10/2026 — điều khoản thuộc NCC, không
-    thuộc đơn: docs/prd-dieu-khoan-tra-tien-theo-ncc.md).
-
-    - NCC chốt công nợ HẰNG THÁNG (`suppliers.debt_cutoff_day`): mốc chốt gần nhất không sớm hơn ngày
-      hoá đơn của đợt (chưa có thì ngày nhận hàng) + `credit_days`. Giao 05/8 và 28/8, chốt cuối
-      tháng ⇒ cùng hạn 31/8 + N; giao 03/9 sang kỳ 30/9.
-    - Không chốt: ngày hoá đơn (chưa có thì ngày nhận hàng) + `credit_days`.
-
-    `credit_days` NULL = NCC CHƯA ĐẶT hạn ⇒ None = đợt **không bao giờ vào cột Quá hạn**; màn Công
-    nợ đẩy đợt không-có-hạn lên ĐẦU kèm nhãn — im lặng ở đây là một món nợ không ai canh."""
+def tinh_han_tu_ngay(goc: date | None, supplier) -> date | None:
+    """Hạn trả tính từ MỘT ngày gốc theo điều khoản của NCC (dùng cho đợt giao lẫn phần dịch vụ của
+    hoá đơn mua). NCC chưa khai `credit_days` ⇒ None (không có hạn)."""
     so_ngay = getattr(supplier, "credit_days", None) if supplier is not None else None
-    if so_ngay is None:
-        return None
-    goc = delivery.invoice_date or delivery.delivery_date
-    if goc is None:
+    if so_ngay is None or goc is None:
         return None
     ngay_chot = getattr(supplier, "debt_cutoff_day", None)
     if ngay_chot:
         goc = moc_chot_thang(goc, int(ngay_chot))
     return goc + timedelta(days=int(so_ngay))
+
+
+def tinh_han_dot(delivery, supplier, ngay_hoa_don_som: date | None = None) -> date | None:
+    """Hạn trả của một đợt tính theo ĐIỀU KHOẢN TRẢ của NCC (16/10/2026 — điều khoản thuộc NCC, không
+    thuộc đơn: docs/prd-dieu-khoan-tra-tien-theo-ncc.md).
+
+    Ngày gốc = ngày HOÁ ĐƠN SỚM NHẤT còn hiệu lực trỏ vào đợt (`ngay_hoa_don_som`, đọc từ
+    `purchase_invoices` — 04/12/2026), chưa có hoá đơn thì ngày nhận hàng.
+
+    - NCC chốt công nợ HẰNG THÁNG (`suppliers.debt_cutoff_day`): mốc chốt gần nhất không sớm hơn ngày
+      gốc + `credit_days`. Giao 05/8 và 28/8, chốt cuối tháng ⇒ cùng hạn 31/8 + N; giao 03/9 sang
+      kỳ 30/9.
+    - Không chốt: ngày gốc + `credit_days`.
+
+    `credit_days` NULL = NCC CHƯA ĐẶT hạn ⇒ None = đợt **không bao giờ vào cột Quá hạn**; màn Công
+    nợ đẩy đợt không-có-hạn lên ĐẦU kèm nhãn — im lặng ở đây là một món nợ không ai canh."""
+    return tinh_han_tu_ngay(ngay_hoa_don_som or delivery.delivery_date, supplier)
 
 
 def han_tra_dot(delivery, supplier) -> date | None:
@@ -3379,6 +3418,39 @@ class PurchaseService:
                 f"Đợt giao này đã có phiếu chi ({', '.join(vuong)}) — huỷ phiếu chi trước rồi mới sửa."
             )
 
+    def _chan_sua_dong_da_ghi_hoa_don(self, dot: PurchaseDelivery, cleaned: list[dict]) -> None:
+        """Đợt đã có dòng hoá đơn còn hiệu lực trỏ vào thì: không bỏ dòng đó khỏi đợt, không giảm số
+        nhận xuống dưới số đã ghi hoá đơn (04/12/2026). Sửa hoá đơn hoặc huỷ nó trước."""
+        if dot.id is None or not dot.lines:
+            return
+        db = self.requests.db
+        moi = {c["purchase_request_line_id"]: float(c["quantity"]) for c in cleaned}
+        da_ghi = da_ghi_theo_dong_dot(db, [dl.id for dl in dot.lines])
+        co_hd = dong_dot_co_hoa_don(db, [dl.id for dl in dot.lines if da_ghi.get(dl.id, 0.0) > 0])
+        for dl in dot.lines:
+            ghi = da_ghi.get(dl.id, 0.0)
+            if ghi <= 0:
+                continue
+            so = ", ".join(co_hd.get(dl.id, [])) or "hóa đơn mua"
+            if dl.purchase_request_line_id not in moi:
+                raise PurchaseConflict(
+                    f"Dòng này đã được ghi vào hóa đơn mua ({so}) — sửa hoặc huỷ hóa đơn trước rồi mới bỏ dòng khỏi đợt."
+                )
+            if moi[dl.purchase_request_line_id] < ghi - 1e-9:
+                raise PurchaseConflict(
+                    f"Số nhận ({moi[dl.purchase_request_line_id]:g}) thấp hơn số đã ghi vào hóa đơn mua "
+                    f"({ghi:g}, {so}) — sửa hoặc huỷ hóa đơn trước."
+                )
+
+    def _chan_neu_phieu_da_co_hoa_don(self, row: PurchaseRequest, viec: str) -> None:
+        """Phiếu đã có hoá đơn mua còn hiệu lực trỏ vào đợt giao thì không xoá đợt / huỷ / lùi trạng
+        thái (04/12/2026). `dong_don` không chặn: đóng đơn chỉ chốt số đã giao, không làm mất dòng đợt."""
+        so = phieu_co_dong_hoa_don(self.requests.db, row.id)
+        if so:
+            raise PurchaseConflict(
+                f"Phiếu đã có hóa đơn mua ({', '.join(so)}) — sửa hoặc huỷ hóa đơn trước rồi mới {viec}."
+            )
+
     def _clean_dot_lines(self, row: PurchaseDelivery | None, request: PurchaseRequest, raw_lines) -> list[dict]:
         """Chuẩn hoá + kiểm dòng của một đợt giao.
 
@@ -3464,28 +3536,23 @@ class PurchaseService:
             raise PurchaseValidationError(
                 "Ngày giao không được ở tương lai — kiểm lại xem có gõ nhầm không."
             )
-        ngay_hd = values.get("invoice_date")
-        if ngay_hd is not None and ngay_hd > _business_today():
-            raise PurchaseValidationError("Ngày hóa đơn không được ở tương lai.")
-        so_hd = (values.get("invoice_number") or "").strip() or None
-        ky_hieu = _ky_hieu_hoa_don(values.get("invoice_symbol"))
-        if ky_hieu and not so_hd:
-            raise PurchaseValidationError("Có ký hiệu thì phải có số hóa đơn.")
         # KHÔNG nhận số tiền: tiền của đợt do máy tính từ đơn giá đã chốt trên phiếu
         # (chủ chốt 07/08/2026 — xem `phan_bo_du_dot`). Cột `amount` để dormant.
+        # KHÔNG nhận hoá đơn: hoá đơn mua là bản ghi riêng (module Hóa đơn mua, 04/12/2026).
         return {
             "delivery_date": ngay,
-            "invoice_symbol": ky_hieu if so_hd else None,
-            "invoice_number": so_hd,
-            "invoice_date": ngay_hd,
             "note": (values.get("note") or "").strip() or None,
         }
 
-    @staticmethod
-    def _chot_han_dot(dot, row) -> None:
+    def _chot_han_dot(self, dot, row) -> None:
         """CHỐT hạn trả của đợt theo điều khoản NCC lúc này (16/10/2026). Gọi ở mọi chỗ đổi mốc tính
-        hạn của đợt — ghi, sửa đợt, gán hoá đơn. Sửa điều khoản NCC sau đó không kéo hạn đợt theo."""
-        dot.due_date = tinh_han_dot(dot, row.supplier)
+        hạn của đợt — ghi, sửa đợt; hoá đơn mua ghi / sửa / huỷ thì `HoaDonMuaService` chốt lại. Gốc
+        là ngày hoá đơn SỚM NHẤT còn hiệu lực trỏ vào đợt, chưa có thì ngày nhận. Sửa điều khoản NCC
+        sau đó không kéo hạn đợt theo."""
+        som = None
+        if dot.id is not None:
+            som = ngay_hoa_don_som_cua_dot(self.requests.db, [dot.id]).get(dot.id)
+        dot.due_date = tinh_han_dot(dot, row.supplier, som)
 
     def ghi_dot_giao(self, request_id: int, *, lines: list[dict], actor, **values) -> dict:
         """Ghi một đợt giao mới cho phiếu mua."""
@@ -3507,6 +3574,7 @@ class PurchaseService:
         # tự commit, kho từ chối dòng sau mốc đó là đợt đã nằm sổ mà không có yêu cầu.
         yc = self._tao_yeu_cau_nhap(row, dot, actor)
         self._sau_khi_doi_dot(row)
+        self._bao_hoa_don_mua_dot_nhan(row, actor)
         saved = self.requests.save(row)
         self.audit.create(
             actor_user_id=actor.id,
@@ -3518,6 +3586,17 @@ class PurchaseService:
             self.stock_requests.thong_bao_yeu_cau_moi(yc)
         return self._to_request_out(saved)
 
+    def _bao_hoa_don_mua_dot_nhan(self, row: PurchaseRequest, actor) -> None:
+        """Đợt giao vừa ghi/sửa số nhận ⇒ chấm không số ở Hóa đơn mua (hàng chờ "Đã nhận chưa có hóa
+        đơn"). Đi chung giao dịch của `requests.save`, SSE chỉ bắn khi commit. Nuốt lỗi: việc phụ."""
+        try:
+            from .thong_bao_man import bao
+
+            bao(self.requests.db, kenh="hoa_don_mua", loai="dot_da_nhan", actor_id=actor.id,
+                ma=row.code, commit=False)
+        except Exception:
+            pass
+
     def sua_dot_giao(self, request_id: int, delivery_id: int, *, lines: list[dict] | None, actor, **values) -> dict:
         row = self._request_ghi(request_id, actor)
         dot = self._dot_giao(row, delivery_id)
@@ -3527,6 +3606,7 @@ class PurchaseService:
             setattr(dot, k, v)
         if lines is not None:
             cleaned = self._clean_dot_lines(dot, row, lines)
+            self._chan_sua_dong_da_ghi_hoa_don(dot, cleaned)
             # Cập nhật TẠI CHỖ theo dòng gốc. Gán cả collection bằng object mới khiến SQLAlchemy
             # có thể INSERT dòng thay thế trước khi DELETE dòng cũ, đụng UNIQUE
             # (delivery_id, purchase_request_line_id) và nổ 500 khi sửa một đợt đã có hàng.
@@ -3548,6 +3628,8 @@ class PurchaseService:
         self._chot_han_dot(dot, row)
         yc = self._sua_yeu_cau_nhap(row, dot)
         self._sau_khi_doi_dot(row)
+        if lines is not None:
+            self._bao_hoa_don_mua_dot_nhan(row, actor)
         saved = self.requests.save(row)
         self.audit.create(
             actor_user_id=actor.id,
@@ -3563,6 +3645,12 @@ class PurchaseService:
         row = self._request_ghi(request_id, actor)
         dot = self._dot_giao(row, delivery_id)
         self._chan_neu_dot_da_co_phieu_chi(row, delivery_id)
+        co_hd = dong_dot_co_hoa_don(self.requests.db, [dl.id for dl in dot.lines])
+        if co_hd:
+            so = sorted({x for ds in co_hd.values() for x in ds})
+            raise PurchaseConflict(
+                f"Đợt giao này đã được ghi vào hóa đơn mua ({', '.join(so)}) — sửa hoặc huỷ hóa đơn trước rồi mới xoá đợt."
+            )
         seq = dot.seq_no
         tom_tat = self._tom_tat_dot_giao(dot, row)
         yc = self._huy_yeu_cau_nhap(dot)
@@ -3694,45 +3782,6 @@ class PurchaseService:
         except StockRequestError as exc:
             raise self._loi_kho(exc) from None
 
-    def gan_hoa_don(
-        self,
-        request_id: int,
-        *,
-        delivery_ids: list[int],
-        invoice_number: str | None,
-        invoice_date: date | None,
-        actor,
-        invoice_symbol: str | None = None,
-    ) -> dict:
-        """Gán MỘT hoá đơn cho NHIỀU đợt giao.
-
-        Ca thật: NCC giao ba đợt rồi mới xuất một hoá đơn chung. Không có thao tác này thì kế toán
-        phải mở sửa từng đợt và gõ lại cùng một số ba lần — gõ lệch một ký tự là hệ hiểu thành ba
-        hoá đơn khác nhau."""
-        row = self._request_ghi(request_id, actor)
-        if not delivery_ids:
-            raise PurchaseValidationError("Chưa chọn đợt giao nào để gán hóa đơn.")
-        so_hd = (invoice_number or "").strip() or None
-        ky_hieu = _ky_hieu_hoa_don(invoice_symbol)
-        if ky_hieu and not so_hd:
-            raise PurchaseValidationError("Có ký hiệu thì phải có số hóa đơn.")
-        if invoice_date is not None and invoice_date > _business_today():
-            raise PurchaseValidationError("Ngày hóa đơn không được ở tương lai.")
-        for did in delivery_ids:
-            dot = self._dot_giao(row, did)
-            dot.invoice_symbol = ky_hieu if so_hd else None
-            dot.invoice_number = so_hd
-            dot.invoice_date = invoice_date
-            self._chot_han_dot(dot, row)
-        saved = self.requests.save(row)
-        self.audit.create(
-            actor_user_id=actor.id,
-            action="assign_purchase_invoice",
-            target=f"purchase_request:{row.id}",
-            detail=f"{row.code} — HĐ {' '.join(x for x in (ky_hieu, so_hd) if x) or '(gỡ)'} cho {len(delivery_ids)} đợt",
-        )
-        return self._to_request_out(saved)
-
     # --- hạn mức công nợ NCC -----------------------------------------------
 
     def han_muc_ncc(self, supplier_id: int | None) -> dict:
@@ -3762,10 +3811,12 @@ class PurchaseService:
         if supplier is None:
             return trong
         han_muc = int(getattr(supplier, "credit_limit", 0) or 0)
+        # Nợ HÀNG (đợt giao đã nhận − đã chi) + nợ DỊCH VỤ của hóa đơn mua (04/12/2026): cùng hai
+        # nguồn với tổng nợ của NCC ở màn Công nợ phải trả.
         no = sum(
             purchase_money(r)["outstanding_amount"]
             for r in self.requests.list_for_payables(supplier_id=supplier_id)
-        )
+        ) + no_dich_vu_ncc(self.requests.db, supplier_id)
         return {
             "payment_terms": getattr(supplier, "payment_terms", None),
             "credit_limit": han_muc,
@@ -3842,6 +3893,8 @@ class PurchaseService:
         Bytes vào `mua-hang/<pmh_id>/`. Tiền tố `mua-hang` PHẢI có trong `_PREFIX_PERMISSION` của
         `routers/files.py`, nếu không thì file đọc được bởi bất kỳ ai đăng nhập — bảng đó fail-MỞ."""
         row = self._request_ghi(request_id, actor)
+        if kind == "hoa_don":
+            raise PurchaseValidationError("Đính file hóa đơn ở mục Hóa đơn mua.")
         if kind not in PURCHASE_ATTACHMENT_KINDS:
             raise PurchaseValidationError("Loại tài liệu không hợp lệ.")
         if delivery_id is not None:
@@ -4086,6 +4139,7 @@ class PurchaseService:
             raise PurchaseConflict(
                 "Đơn đã có phiếu chi ĐÃ CHI — xử lý phần tiền trước khi lùi trạng thái."
             )
+        self._chan_neu_phieu_da_co_hoa_don(row, "lùi trạng thái")
         self._dat_trang_thai(
             row,
             PR_PARTIALLY_RECEIVED if row.deliveries else PR_PURCHASED,
@@ -4130,6 +4184,7 @@ class PurchaseService:
                 )
         if any(voucher.status == PAYMENT_VOUCHER_PAID for voucher in row.khoan_chi):
             raise PurchaseConflict("Phiếu đã có chứng từ thanh toán nên không thể hủy.")
+        self._chan_neu_phieu_da_co_hoa_don(row, "huỷ phiếu")
         self._dat_trang_thai(row, PR_CANCELLED, doc_type=DOC_PMH, actor=actor, ly_do=reason)
         row.reject_reason = (reason or "").strip() or row.reject_reason
         for link in row.sources:
@@ -4431,9 +4486,6 @@ class PurchaseService:
                 # NULL = NCC chưa khai số ngày cho nợ ⇒ đợt này không bao giờ vào cột Quá hạn.
                 # Cờ này để màn hình đẩy nó lên đầu kèm badge thay vì để nó chìm nghỉm.
                 "chua_dat_han": han_tra_dot(d, row.supplier) is None,
-                "invoice_symbol": d.invoice_symbol,
-                "invoice_number": d.invoice_number,
-                "invoice_date": d.invoice_date,
                 "note": d.note,
                 "amount": chia_dot.get(d.id, {}).get("amount", 0),
                 "paid_amount": phan_bo.get(d.id, {}).get("paid", 0),

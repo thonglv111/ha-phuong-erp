@@ -125,6 +125,7 @@ export function AccountingReceivablesPage({
     xemPhieuThu: can("phieu_thu", "read"),
     xemKhach: can("khach_hang", "read"),
     xemDonBan: can("don_hang_ban", "read"),
+    xemHoaDonBan: can("hoa_don_ban", "read"),
   };
 
   const sp = useTrangCongNo<ReceivablesSummary>(

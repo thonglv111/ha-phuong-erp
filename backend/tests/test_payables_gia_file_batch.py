@@ -100,9 +100,9 @@ def test_dot_chua_co_file_thi_hoa_don_files_rong(client):
     assert row["hoa_don_files"] == []
 
 
-def test_upload_anh_hoa_don_o_thu_mua_thi_hien_ngay_ben_ke_toan(client):
-    """⭐ File đính kèm ở Thu mua (kind=hoa_don, gắn đúng đợt) phải hiện lại ở Công nợ phải trả —
-    không bắt kế toán nhảy màn mới xem được ảnh (04/09/2026)."""
+def test_scan_hoa_don_mua_hien_ngay_ben_ke_toan_va_thu_mua_khong_nhan_kind_hoa_don(client):
+    """⭐ File hoá đơn chỉ đính ở HÓA ĐƠN MUA (04/12/2026); Thu mua từ chối `kind=hoa_don` (400).
+    Scan của hoá đơn phủ đợt vẫn hiện ở Công nợ phải trả để kế toán khỏi nhảy màn."""
     headers = _headers(client)
     ncc = _supplier(client, headers, name="NCC Co File Hoa Don")
     don = _don(client, headers, ncc["id"])
@@ -113,9 +113,24 @@ def test_upload_anh_hoa_don_o_thu_mua_thi_hien_ngay_ben_ke_toan(client):
     )
     delivery_id = dot["deliveries"][0]["id"]
 
-    up = client.post(
+    tu_choi = client.post(
         f"/api/purchase-requests/{don['id']}/attachments",
         params={"kind": "hoa_don", "delivery_id": delivery_id},
+        files={"file": ("hoa-don.png", _ANH_1PX, _MIME_ANH)},
+        headers=headers,
+    )
+    assert tu_choi.status_code == 400, tu_choi.text
+    assert "Hóa đơn mua" in tu_choi.json()["detail"]
+
+    hd = client.post("/api/hoa-don-mua", json={
+        "supplier_id": ncc["id"], "invoice_number": "HD-F1",
+        "invoice_date": dot["deliveries"][0]["delivery_date"],
+        "lines": [{"kind": "hang", "purchase_delivery_line_id": dot["deliveries"][0]["lines"][0]["id"],
+                   "qty": 400}],
+    }, headers=headers)
+    assert hd.status_code == 201, hd.text
+    up = client.post(
+        f"/api/hoa-don-mua/{hd.json()['id']}/dinh-kem",
         files={"file": ("hoa-don.png", _ANH_1PX, _MIME_ANH)},
         headers=headers,
     )

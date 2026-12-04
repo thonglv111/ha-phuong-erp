@@ -95,7 +95,9 @@ describe("ThuTienHoaDon — payload (tiền thật)", () => {
     const [token, invoiceId, payload] = createSalesInvoiceReceipt.mock.calls[0];
     expect(token).toBe("token-test");
     expect(invoiceId).toBe(1);
+    // `order_id` chỉ rõ PHẦN (đơn) của chứng từ: chứng từ gộp nhiều đơn mà thiếu thì máy chủ báo lỗi.
     expect(payload).toStrictEqual({
+      order_id: 40,
       payer_name: "Thực phẩm An Phát",
       payer_address: null,
       receipt_method: "cash",
@@ -132,6 +134,7 @@ describe("ThuTienHoaDon — payload (tiền thật)", () => {
     await lap();
     await waitFor(() => expect(createSalesInvoiceReceipt).toHaveBeenCalledTimes(1));
     expect(createSalesInvoiceReceipt.mock.calls[0][2]).toStrictEqual({
+      order_id: 40,
       payer_name: "Phạm Thu Hà",
       payer_address: "12 Lê Lợi",
       receipt_method: "bank_transfer",
@@ -225,6 +228,29 @@ describe("ThuTienHoaDon — ngày thu", () => {
     fireEvent.blur(o);
     expect(o.value).toBe("21/07/2026");
     expect(createSalesInvoiceReceipt).not.toHaveBeenCalled();
+  });
+});
+
+describe("ThuTienHoaDon — chứng từ gộp hai đơn", () => {
+  it("thu đúng phần của đơn đang mở: gửi order_id của phần đó; phần còn lại của cùng chứng từ hiện ở Hoá đơn khác", async () => {
+    const phanMot: ReceivableItemRow = { ...ITEM, invoice_id: 5, invoice_number: null, invoice_symbol: null, order_id: 40, order_code: "DH-0398", remaining_amount: 6_000_000 };
+    const phanHai: ReceivableItemRow = { ...phanMot, order_id: 41, order_code: "DH-0412", remaining_amount: 4_000_000 };
+    receivablesDetail.mockResolvedValue({ ...CHI_TIET, items: [phanMot, phanHai], paid: [] } as unknown as ReceivablesDetail);
+    render(
+      <ThuTienHoaDon item={phanHai} customerId={12} customerName="Thực phẩm An Phát" onDong={onDong} onDaLap={onDaLap}
+        onMoTaiKhoan={onMoTaiKhoan} />,
+    );
+    expect(oTien()).toHaveValue("4.000.000");
+    // Chứng từ không số: tiêu đề ghi Không số, không in null.
+    expect(screen.getAllByText(/Không số/).length).toBeGreaterThan(0);
+    // Phần đơn kia của cùng chứng từ vẫn là phần khác còn nợ.
+    expect(await screen.findByText(/Khách còn nợ hoá đơn khác/)).toBeInTheDocument();
+    await lap();
+    await waitFor(() => expect(createSalesInvoiceReceipt).toHaveBeenCalledTimes(1));
+    const [, invoiceId, payload] = createSalesInvoiceReceipt.mock.calls[0];
+    expect(invoiceId).toBe(5);
+    expect(payload.order_id).toBe(41);
+    expect(payload.amount).toBe(4_000_000);
   });
 });
 

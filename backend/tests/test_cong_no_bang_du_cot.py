@@ -3,6 +3,7 @@ phương án 1): mỗi dòng mang thêm mã, liên hệ chính, phụ trách, l�
 không theo kỳ) và hai màn nhận tham số sắp xếp `sap_xep` + `chieu` — sắp ở MÁY CHỦ trước khi cắt trang.
 """
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 from datetime import timedelta
 
@@ -25,7 +26,7 @@ from tests.test_ke_toan_cong_no_theo_ky import (
 
 
 def _hoa_don(client, h, order_id: int, so: str) -> int:
-    r = client.post("/api/accounting/sales-invoices", json=_invoice_payload(order_id, number=so), headers=h)
+    r = ghi_theo_payload_cu(client, h, _invoice_payload(order_id, number=so))
     assert r.status_code == 201, r.text
     return r.json()["id"]
 

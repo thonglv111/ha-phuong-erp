@@ -10,7 +10,7 @@
 import { ExternalLink } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import type { MuaHangChoChi, PurchaseDeliveryRow } from "../../../../api/client";
+import type { DichVuChoChi, MuaHangChoChi, PurchaseDeliveryRow } from "../../../../api/client";
 import type { KhoanGop } from "./LapPhieuChiGop";
 import { CuonLuoi, rongLuoi, type CauHinhLuoi, type CotLuoi } from "../../../../components/LuoiDs";
 import { ChiTietKhoan } from "../../shared/ChiTietKhoan";
@@ -35,18 +35,38 @@ export const COT_MUA_HANG: (CotLuoi & { w?: number; n?: boolean })[] = [
 /** Khoản được bấm lập phiếu: CỌC của đơn, hoặc ĐÚNG một đợt giao. */
 export type KhoanChi = { coc: true } | { coc: false; dotId: number };
 
+/** Ba loại khoản: cọc của đơn mua, một đợt giao, hoặc một hóa đơn dịch vụ còn nợ (04/12/2026). */
 export type DongMuaHang =
   | { loai: "coc"; r: MuaHangChoChi }
-  | { loai: "dot"; r: MuaHangChoChi; d: PurchaseDeliveryRow };
+  | { loai: "dot"; r: MuaHangChoChi; d: PurchaseDeliveryRow }
+  | { loai: "dv"; dv: DichVuChoChi };
 
-const khoaDong = (x: DongMuaHang) => (x.loai === "coc" ? `coc-${x.r.don.id}` : `dot-${x.d.id}`);
-const khoanCua = (x: DongMuaHang): KhoanChi => (x.loai === "coc" ? { coc: true } : { coc: false, dotId: x.d.id });
-const nhanKhoan = (x: DongMuaHang) => (x.loai === "coc" ? "Cọc" : `Đợt ${x.d.seq_no}`);
-const khoaNcc = (x: DongMuaHang) => String(x.r.don.supplier_id ?? x.r.don.supplier_name ?? "");
-const conCua = (x: DongMuaHang) => (x.loai === "coc" ? x.r.coc_can_chi : x.d.con_no);
+const khoaDong = (x: DongMuaHang) =>
+  x.loai === "dv" ? `dv-${x.dv.purchase_invoice_id}` : x.loai === "coc" ? `coc-${x.r.don.id}` : `dot-${x.d.id}`;
+const khoanCua = (x: Exclude<DongMuaHang, { loai: "dv" }>): KhoanChi =>
+  x.loai === "coc" ? { coc: true } : { coc: false, dotId: x.d.id };
+const nhanKhoan = (x: DongMuaHang) => (x.loai === "dv" ? "Dịch vụ" : x.loai === "coc" ? "Cọc" : `Đợt ${x.d.seq_no}`);
+const khoaNcc = (x: DongMuaHang) =>
+  x.loai === "dv" ? String(x.dv.supplier_id) : String(x.r.don.supplier_id ?? x.r.don.supplier_name ?? "");
+const tenNcc = (x: DongMuaHang) => (x.loai === "dv" ? x.dv.supplier_name : x.r.don.supplier_name);
+const conCua = (x: DongMuaHang) => (x.loai === "dv" ? x.dv.con_no : x.loai === "coc" ? x.r.coc_can_chi : x.d.con_no);
+/** Mã hiện ở cột đầu của khoản: mã đơn mua, hoặc số hóa đơn với khoản dịch vụ. */
+const maCua = (x: DongMuaHang) => (x.loai === "dv" ? x.dv.so_hoa_don : x.r.don.code);
 
-/** Ảnh chụp một khoản cho form phiếu chi gộp. */
+/** Ảnh chụp một khoản cho form phiếu chi gộp. Khoản dịch vụ trỏ hóa đơn, không có đơn mua và đợt. */
 export function khoanGop(x: DongMuaHang): KhoanGop {
+  if (x.loai === "dv") {
+    return {
+      purchase_request_id: null,
+      purchase_invoice_id: x.dv.purchase_invoice_id,
+      ma_don: x.dv.so_hoa_don,
+      delivery_id: null,
+      nhan: "Dịch vụ",
+      dien_giai: x.dv.dien_giai,
+      han: x.dv.han,
+      con: x.dv.con_no,
+    };
+  }
   return {
     purchase_request_id: x.r.don.id,
     ma_don: x.r.don.code,
@@ -58,8 +78,9 @@ export function khoanGop(x: DongMuaHang): KhoanGop {
 }
 
 /** Trải đơn ra từng khoản: cọc trước (giữ thứ tự máy chủ — đơn quá hạn lên đầu), rồi các đợt còn nợ theo
- *  hạn chi tăng dần, đợt chưa có hạn ở cuối. Cũng là số đếm của mục lọc. */
-export function dongMuaHang(rows: MuaHangChoChi[]): DongMuaHang[] {
+ *  hạn chi tăng dần, đợt chưa có hạn ở cuối, cuối cùng là hóa đơn dịch vụ còn nợ (máy chủ đã sắp theo
+ *  hạn). Cũng là số đếm của mục lọc. */
+export function dongMuaHang(rows: MuaHangChoChi[], dichVu: DichVuChoChi[] = []): DongMuaHang[] {
   const coc = rows.filter((r) => r.coc_can_chi > 0).map((r) => ({ loai: "coc" as const, r }));
   const dot = rows
     .flatMap((r) => r.don.deliveries.filter((d) => d.con_no > 0).map((d) => ({ loai: "dot" as const, r, d })))
@@ -67,25 +88,32 @@ export function dongMuaHang(rows: MuaHangChoChi[]): DongMuaHang[] {
       a.d.due_date === b.d.due_date
         ? a.d.delivery_date.localeCompare(b.d.delivery_date) || a.d.seq_no - b.d.seq_no
         : a.d.due_date == null ? 1 : b.d.due_date == null ? -1 : a.d.due_date.localeCompare(b.d.due_date));
-  return [...coc, ...dot];
+  const dv = dichVu.filter((d) => d.con_no > 0).map((d) => ({ loai: "dv" as const, dv: d }));
+  return [...coc, ...dot, ...dv];
 }
 
 export function HangChoMuaHang({
   rows,
+  dichVu = [],
   loi,
   tim = "",
   onLap,
+  onLapDichVu,
   onLapGop,
   onMoDon,
   luoi,
 }: {
   rows: MuaHangChoChi[] | null;
+  /** Hóa đơn mua có dòng dịch vụ còn nợ (`GET /api/accounting/dich-vu-cho-chi`): mỗi hóa đơn một dòng. */
+  dichVu?: DichVuChoChi[];
   loi: string | null;
   /** Ô tìm của trang — lọc ngay trên máy theo mã đơn / tên NCC (cả hàng đã nạp hết, không phân trang).
    *  Link "Phiếu chi → Mua hàng chờ chi" từ ngăn Đơn mua hàng điền sẵn mã đơn vào đây. */
   tim?: string;
   /** Không có = không có quyền lập phiếu chi ⇒ không hiện nút. */
   onLap?: (row: MuaHangChoChi, khoan: KhoanChi) => void;
+  /** Lập phiếu chi cho MỘT hóa đơn dịch vụ. Không có = không có nút ở dòng dịch vụ. */
+  onLapDichVu?: (dv: DichVuChoChi) => void;
   /** Lập MỘT phiếu chi cho các khoản đã tick (cùng NCC). Không có = không có ô tick. */
   onLapGop?: (ncc: { id: number | null; ten: string }, khoan: KhoanGop[]) => void;
   /** Không có = không có quyền xem màn Đơn mua hàng ⇒ mã đơn là chữ thường. */
@@ -97,8 +125,11 @@ export function HangChoMuaHang({
     if (!rows) return null;
     const t = tim.trim().toLowerCase();
     const ds = t ? rows.filter((r) => `${r.don.code} ${r.don.supplier_name ?? ""}`.toLowerCase().includes(t)) : rows;
-    return dongMuaHang(ds);
-  }, [rows, tim]);
+    const dv = t
+      ? dichVu.filter((d) => `${d.so_hoa_don} ${d.supplier_name} ${d.dien_giai ?? ""}`.toLowerCase().includes(t))
+      : dichVu;
+    return dongMuaHang(ds, dv);
+  }, [rows, dichVu, tim]);
   // Cột Cọc trừ chỉ mọc khi có đợt được cọc bù vào.
   const coCocTru = dong?.some((x) => x.loai === "dot" && x.d.coc_bu > 0) ?? false;
   const goc = COT_MUA_HANG.filter((c) => (c.key !== "coc_tru" || coCocTru) && (c.key !== "chon" || !!onLapGop));
@@ -106,8 +137,15 @@ export function HangChoMuaHang({
 
   const [xem, setXem] = useState<string | null>(null);
   // Chi đủ ⇒ khoản rời hàng ⇒ popup (nếu còn mở) tự đóng theo.
-  const dangXem = xem == null ? null : (dong ?? []).find((x) => khoaDong(x) === xem) ?? null;
-  const lap = onLap ? (x: DongMuaHang) => { setXem(null); onLap(x.r, khoanCua(x)); } : undefined;
+  const dangXem = xem == null ? null
+    : (dong ?? []).find((x): x is Exclude<DongMuaHang, { loai: "dv" }> => x.loai !== "dv" && khoaDong(x) === xem) ?? null;
+  const lap = onLap
+    ? (x: DongMuaHang) => {
+        setXem(null);
+        if (x.loai === "dv") onLapDichVu?.(x.dv);
+        else onLap(x.r, khoanCua(x));
+      }
+    : undefined;
 
   // Khoản đã tick — chỉ giữ khoản còn trong hàng (chi đủ / nạp lại thì tự rơi khỏi lựa chọn).
   const [chon, setChon] = useState<Set<string>>(new Set());
@@ -127,7 +165,7 @@ export function HangChoMuaHang({
         return (
           <td key="chon" className="kt-gop-tick" onClick={(e) => e.stopPropagation()}>
             <label title={khac ? "Khác nhà cung cấp" : undefined}>
-              <input type="checkbox" aria-label={`Chọn ${nhanKhoan(x)} của ${x.r.don.code}`}
+              <input type="checkbox" aria-label={`Chọn ${nhanKhoan(x)} của ${maCua(x)}`}
                 checked={chon.has(khoaDong(x))} disabled={khac} onChange={() => tick(x)} />
             </label>
           </td>
@@ -177,11 +215,12 @@ export function HangChoMuaHang({
               dong.map((x) => (
                 <tr
                   key={khoaDong(x)}
-                  className={`lds-dong${xem === khoaDong(x) ? " is-chon" : ""}`}
-                  tabIndex={0}
-                  aria-haspopup="dialog"
-                  onClick={() => setXem(khoaDong(x))}
+                  className={x.loai === "dv" ? undefined : `lds-dong${xem === khoaDong(x) ? " is-chon" : ""}`}
+                  tabIndex={x.loai === "dv" ? undefined : 0}
+                  aria-haspopup={x.loai === "dv" ? undefined : "dialog"}
+                  onClick={x.loai === "dv" ? undefined : () => setXem(khoaDong(x))}
                   onKeyDown={(e) => {
+                    if (x.loai === "dv") return;
                     if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
                       e.preventDefault();
                       setXem(khoaDong(x));
@@ -198,12 +237,15 @@ export function HangChoMuaHang({
     </div>
       {onLapGop && daChon.length > 0 && (
         <div className="kt-gop-chan" role="region" aria-label="Khoản đã chọn">
-          <span>{`Đã chọn ${vietSo(daChon.length)} khoản của ${daChon[0].r.don.supplier_name ?? "nhà cung cấp"}`}</span>
+          <span>{`Đã chọn ${vietSo(daChon.length)} khoản của ${tenNcc(daChon[0]) ?? "nhà cung cấp"}`}</span>
           <span className="kt-gop-chan__tong">{tien(tongChon)}</span>
           <button type="button" className="kt-btn kt-btn--tron" onClick={() => setChon(new Set())}>Bỏ chọn</button>
           <button type="button" className="kt-btn kt-btn--chinh"
             onClick={() => onLapGop(
-              { id: daChon[0].r.don.supplier_id ?? null, ten: daChon[0].r.don.supplier_name ?? "" },
+              {
+                id: daChon[0].loai === "dv" ? daChon[0].dv.supplier_id : daChon[0].r.don.supplier_id ?? null,
+                ten: tenNcc(daChon[0]) ?? "",
+              },
               daChon.map(khoanGop),
             )}>
             Lập một phiếu chi
@@ -227,6 +269,7 @@ function oKhoan(
   lap?: (x: DongMuaHang) => void,
   onMoDon?: (code: string) => void,
 ) {
+  if (x.loai === "dv") return oDichVu(key, x.dv, homNay, lap ? () => lap(x) : undefined);
   const don = x.r.don;
   const maDon = onMoDon ? (
     <button type="button" className="lds-lk" onClick={(e) => { e.stopPropagation(); onMoDon(don.code); }}>{don.code}</button>
@@ -237,17 +280,12 @@ function oKhoan(
     case "khoan":
       return <td key={key}><span className="lds-tag">{x.loai === "coc" ? "Cọc" : `Đợt ${x.d.seq_no}`}</span></td>;
     case "nguon": {
-      // Như "Đơn hàng chờ thu": cọc chỉ mã đơn; đợt ghi hoá đơn NCC của đợt rồi tới đơn. Ký hiệu + ngày
-      // hoá đơn ở `title` và popup.
+      // Hóa đơn của nhà cung cấp không còn gắn vào đợt giao (04/12/2026): cột chỉ ghi đơn mua.
       if (x.loai === "coc") return <td key={key}>{maDon}</td>;
       const d = x.d;
-      const hd = d.invoice_number
-        ? `Hóa đơn ${d.invoice_symbol ? `${d.invoice_symbol} ` : ""}${d.invoice_number}${d.invoice_date ? ` ngày ${ngay(d.invoice_date)}` : ""}`
-        : "Chưa có hóa đơn";
       return (
-        <td key={key} title={`${hd} đợt ${d.seq_no} đơn ${don.code}`}>
-          {d.invoice_number ? `HĐ ${d.invoice_number}` : <span className="lds-mu">chưa có HĐ</span>}
-          {" "}<span className="lds-mu">đơn</span> {maDon}
+        <td key={key} title={`Đợt ${d.seq_no} đơn ${don.code}`}>
+          <span className="lds-mu">đơn</span> {maDon}
         </td>
       );
     }
@@ -290,6 +328,49 @@ function oKhoan(
   }
 }
 
+/** Ô của một hóa đơn dịch vụ: nguồn là số hóa đơn kèm diễn giải, hạn lấy từ ngày hóa đơn cộng điều khoản
+ *  nhà cung cấp (máy chủ đã tính, `qua_han` chốt sẵn). Không có Cọc trừ vì dịch vụ không qua cọc đơn mua. */
+function oDichVu(key: string, dv: DichVuChoChi, homNay: string, lap?: () => void) {
+  switch (key) {
+    case "ncc":
+      return <td key={key} title={dv.supplier_name}>{dv.supplier_name}</td>;
+    case "khoan":
+      return <td key={key}><span className="lds-tag">Dịch vụ</span></td>;
+    case "nguon":
+      return (
+        <td key={key} title={dv.dien_giai ? `Hóa đơn ${dv.so_hoa_don}: ${dv.dien_giai}` : `Hóa đơn ${dv.so_hoa_don}`}>
+          <span className="lds-mu">hóa đơn</span> {dv.so_hoa_don}
+          {dv.dien_giai && <span className="lds-mu kt-ncn-ben">{dv.dien_giai}</span>}
+        </td>
+      );
+    case "han": {
+      if (!dv.han) return <td key={key} />;
+      const tre = dv.qua_han || dv.han < homNay;
+      return <td key={key} className={tre ? "lds-do" : undefined} title={tre ? "Quá hạn" : undefined}>{ngay(dv.han)}</td>;
+    }
+    case "phai_chi":
+      return <td key={key} className="n">{tien(dv.tien)}</td>;
+    case "coc_tru":
+      return <td key={key} className="n" />;
+    case "da_chi":
+      return <td key={key} className="n">{dv.da_chi > 0 ? tien(dv.da_chi) : ""}</td>;
+    case "con":
+      return <td key={key} className="n">{tien(dv.con_no)}</td>;
+    case "nut":
+      return (
+        <td key={key} className="lds-nut">
+          {lap && (
+            <button type="button" className="kt-btn kt-btn--nho" onClick={(e) => { e.stopPropagation(); lap(); }}>
+              Lập phiếu chi
+            </button>
+          )}
+        </td>
+      );
+    default:
+      return <td key={key} />;
+  }
+}
+
 /** Popup một khoản kiểu B (`ChiTietKhoan`): cọc kể hàng đã đặt của cả đơn + các phiếu cọc; đợt kể hàng về
  *  của đợt + nhận hàng, cọc trừ, các phiếu chi (phiếu gộp: số là phần của đợt). */
 function PopupKhoanMua({
@@ -299,7 +380,7 @@ function PopupKhoanMua({
   onMoDon,
   onLap,
 }: {
-  x: DongMuaHang;
+  x: Exclude<DongMuaHang, { loai: "dv" }>;
   homNay: string;
   onClose: () => void;
   onMoDon?: (code: string) => void;
@@ -400,15 +481,6 @@ function PopupKhoanMua({
           ) : <span className="lds-mu">chưa có</span>,
         },
         { nhan: "Ngày giao", giaTri: ngay(d.delivery_date) },
-        {
-          nhan: "Hoá đơn",
-          giaTri: d.invoice_number ? (
-            <>
-              {`${d.invoice_symbol ? `${d.invoice_symbol} ` : ""}${d.invoice_number}`}
-              {d.invoice_date && <><br /><span className="lds-mu">{`ngày ${ngay(d.invoice_date)}`}</span></>}
-            </>
-          ) : <span className="lds-mu">chưa có</span>,
-        },
         { nhan: "Đơn mua", giaTri: maDon },
         { nhan: "Cả đơn", giaTri: <>{tien(don.total_estimate)}<br /><span className="lds-mu">{`đã chi ${tien(don.net_paid)}`}</span></> },
       ]}

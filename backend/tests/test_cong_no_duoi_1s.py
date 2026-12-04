@@ -103,15 +103,13 @@ def _don(db, ma: str, khach: Customer, tong: int = 1_000_000) -> Order:
 
 def _hd(db, don: Order, so: str, tien: int, ngay: date, *, han: int | None = 30,
         tt: str = SALES_INVOICE_ISSUED) -> SalesInvoice:
-    hd = SalesInvoice(
-        order_id=don.id, customer_id=don.customer_id, invoice_symbol="1C26T", invoice_number=so,
-        invoice_date=ngay, amount_vnd=tien, payment_term_days_snapshot=han,
-        due_date=(ngay + timedelta(days=han)) if han is not None else None,
-        customer_name_snapshot=f"Snap {so}", status=tt,
+    from tests.helpers_hoa_don_ban import tao_hoa_don_orm
+
+    return tao_hoa_don_orm(
+        db, order_id=don.id, customer_id=don.customer_id, invoice_symbol="1C26T", invoice_number=so,
+        invoice_date=ngay, amount_vnd=tien, payment_term_days=han,
+        customer_name=f"Snap {so}", status=tt,
     )
-    db.add(hd)
-    db.flush()
-    return hd
 
 
 def _pt(db, ma: str, ngay: date, dong: list[tuple], *, nguon: str = RECEIPT_SOURCE_SALES_INVOICE,
@@ -170,7 +168,11 @@ def _du_lieu_kho() -> dict:
         # Hoá đơn có chiết khấu + kê đã thu đủ ⇒ hàng "Chờ chi chiết khấu / kê".
         o4 = _don(db, "4", a, 50_000)
         i6 = _hd(db, o4, "0006", 50_000, _ngay(12))
-        i6.chiet_khau, i6.ke_gia, i6.ke_thue_tndn = 5_000, 8_000, 1_000
+        p6 = i6.parts[0]
+        p6.chiet_khau, p6.ke_gia, p6.ke_thue_tndn = 5_000, 8_000, 1_000
+        i6.ke_thue_tndn_pct = 12.5
+        for dong in i6.lines:
+            dong.chiet_khau, dong.ke_gia = 5_000, 8_000
         _pt(db, "CK", _ngay(11), [(o4.id, i6.id, 50_000)], khach=a)
         # Trước kỳ.
         _pt(db, "CU", _ngay(80), [(o1.id, i1.id, 40_000)], khach=a, content="")
@@ -272,14 +274,42 @@ def _tien_thu_orm(self, *, den_ngay):
     return tien_thu_tu_phieu(_phieu_thu_orm(self, den_ngay=den_ngay))
 
 
-def _hoa_don_orm(self, *dieu_kien):
-    return list(self.db.scalars(
-        self._sales_invoice_stmt().where(SalesInvoice.status == SALES_INVOICE_ISSUED, *dieu_kien)
-        .order_by(SalesInvoice.invoice_date, SalesInvoice.id)))
+def _hoa_don_orm(self, *, order_ids=None, customer_ids=None, invoice_ids=None, gom_da_thay=False,
+                 don_co_ck_ke=False):
+    """Đường ORM của `hoa_don_phat_hanh_nhe`: mỗi PHẦN một đối tượng, dựng từ quan hệ `parts`."""
+    from types import SimpleNamespace
+
+    from app.repositories.accounting_repo import _COT_HOA_DON_NHE
+
+    trang_thai = [SALES_INVOICE_ISSUED] + (["replaced"] if gom_da_thay else [])
+    ds = self.db.scalars(
+        self._sales_invoice_stmt().where(SalesInvoice.status.in_(trang_thai), SalesInvoice.loai != "dieu_chinh")
+        .order_by(SalesInvoice.ngay_tinh_han, SalesInvoice.id)).unique().all()
+    don_ck = {p.order_id for hd in ds if hd.status == SALES_INVOICE_ISSUED
+              for p in hd.parts if p.chiet_khau > 0 or p.ke_gia > 0}
+    ra = []
+    for hd in ds:
+        if customer_ids is not None and hd.customer_id not in customer_ids:
+            continue
+        if invoice_ids is not None and hd.id not in invoice_ids:
+            continue
+        for p in sorted(hd.parts, key=lambda x: x.order_id):
+            if order_ids is not None and p.order_id not in order_ids:
+                continue
+            if don_co_ck_ke and p.order_id not in don_ck:
+                continue
+            ns = SimpleNamespace(**{c: getattr(hd, c) for c in _COT_HOA_DON_NHE})
+            ns.part_id, ns.order_id, ns.contact_id = p.id, p.order_id, p.contact_id
+            ns.amount_vnd, ns.chiet_khau, ns.ke_gia, ns.ke_thue_tndn = (
+                int(p.amount_vnd), int(p.chiet_khau), int(p.ke_gia), int(p.ke_thue_tndn))
+            ns.dieu_chinh_vnd = 0
+            ns.order = SimpleNamespace(id=p.order_id, order_no=p.order.order_no, contact_id=p.order.contact_id)
+            ra.append(ns)
+    return ra
 
 
 def _thu_theo_dong_orm(self, *, since, until):
-    hd = self.list_sales_invoices(status=SALES_INVOICE_ISSUED)
+    hd = _hoa_don_orm(self)
     gom: dict = {}
     for l in self.list_receipts_for_receivables(
         invoice_ids=sorted({x.id for x in hd}), order_ids=sorted({x.order_id for x in hd}), since=since
@@ -295,7 +325,7 @@ _goc_lan_thu = AccountingRepository.lan_thu_cuoi_cong_no
 
 
 def _lan_thu_orm(self, *, invoice_ids=None, order_ids=None):
-    hd = self.list_sales_invoices(status=SALES_INVOICE_ISSUED)
+    hd = _hoa_don_orm(self)
     return _goc_lan_thu(self, invoice_ids=sorted({x.id for x in hd}),
                         order_ids=sorted({x.order_id for x in hd}))
 

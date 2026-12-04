@@ -1039,9 +1039,9 @@ vốn, hoặc chiết khấu, markup, kê ngoài rào của khách. \oo{Tạo đ
 
 \rong[0.7\linewidth]{73-quyen-don-ban.png}
 
-\oo{Đơn hàng bán}: \oo{Thao tác} gồm tạo, sửa, chốt, huỷ đơn và chuyển đơn xuống sản xuất. Ba quyền chi tiết
-dính tới tiền, nên chung ô với màn kế toán: \oo{Thu cọc và ghi hoá đơn} chung với Phiếu thu, \oo{Huỷ hoá đơn}
-chung với Hủy phiếu thu, \oo{Trả lại cọc} chung với Phiếu chi.
+\oo{Đơn hàng bán}: \oo{Thao tác} gồm tạo, sửa, chốt, huỷ đơn và chuyển đơn xuống sản xuất. Quyền chi tiết dính tới
+tiền là \oo{Trả lại cọc}, chung ô với Phiếu chi. Đơn không còn ghi hay huỷ hóa đơn: việc đó nằm ở hai module
+\oo{Hóa đơn bán} và \oo{Hóa đơn mua} của phân hệ Kế toán (mục \ref{ke-toan-quyen-hoa-don}).
 
 Phạm vi các dòng theo luật chung (mục \ref{phan-quyen-pham-vi}). Sale để \oo{Của tôi} và lập nhóm dùng chung
 với trợ lý của mình (mục \ref{phan-quyen-nhom}) thì hai người cùng thấy khách, báo giá, đơn của nhau.
@@ -1092,7 +1092,8 @@ Mở hồ sơ khách, tab \oo{Tổng quan}, kéo xuống cuối: \so{1} thẻ \o
 \canh{0.55}{78-kh-taichinh-sua.png}{%
 \so{1} \oo{Hạn mức công nợ}: Công nợ phải thu đánh dấu khách nợ vượt số này.
 
-\so{2} \oo{Hạn thanh toán}: số ngày kể từ ngày xuất hoá đơn. Quá ngày thì khoản nợ tính là quá hạn.
+\so{2} \oo{Hạn thanh toán}: số ngày kể từ ngày hóa đơn, chứng từ bán không có hóa đơn thì kể từ ngày chứng từ. Quá
+ngày thì khoản nợ tính là quá hạn.
 
 \so{3} \oo{Rào giá khi báo giá}: khoảng \oo{Từ} đến \oo{Đến} của \oo{Chiết khấu cho phép}, \oo{Markup trên giá
 vốn}, \oo{Kê cho phép}. Báo giá ra ngoài khoảng thì phải trình duyệt. Để trống một đầu là không giới hạn đầu đó.
@@ -1153,6 +1154,30 @@ Ba dòng \oo{Khai báo kho}, \oo{Tiêu chí KCS}, \oo{Mục thu chi} nằm cuố
 
 Thường chỉ bật Thao tác cho người phụ trách từng phần: thủ kho với Khai báo kho, trưởng KCS với Tiêu chí KCS, kế
 toán với Mục thu chi.}
+
+\Needspace*{12\baselineskip}
+\subsection{Quyền của Hóa đơn bán và Hóa đơn mua}\label{ke-toan-quyen-hoa-don}
+
+Phân hệ Kế toán có hai module riêng cho hóa đơn, mỗi module một dòng trong ma trận, đặt cạnh Phiếu thu và Phiếu chi.
+Ô \oo{Xem} cũng là quyền thấy tiền: ai có \oo{Xem} thì thấy số tiền trên hóa đơn, ai không có thì không mở được màn.
+
+\oo{Hóa đơn bán}: \oo{Xem}, \oo{Tạo}, \oo{Sửa} và quyền chi tiết \oo{Hủy chứng từ bán}. \oo{Tạo} là ghi chứng từ từ
+các lượt đã giao, \oo{Sửa} là điền số hóa đơn sau hay ghi chứng từ thay thế, điều chỉnh. Vai đang có quyền lập phiếu
+thu được \oo{Xem}, \oo{Tạo}, \oo{Sửa} Hóa đơn bán; vai được hủy phiếu thu được \oo{Hủy chứng từ bán}. Quyền này mở
+mục \oo{Hủy chứng từ} trong menu \oo{Thao tác khác} của ngăn chi tiết; \oo{Thay thế} và \oo{Điều chỉnh} đứng cùng menu
+và đi theo quyền \oo{Sửa}.
+
+\oo{Hóa đơn mua}: \oo{Xem}, \oo{Tạo}, \oo{Sửa} và quyền chi tiết \oo{Hủy hóa đơn mua}, mở mục \oo{Hủy hóa đơn} trong
+menu \oo{Thao tác khác}. Vai đang được sửa phiếu mua được toàn quyền Hóa đơn mua.
+
+Hai module chỉ có phạm vi \oo{Tất cả}. Đơn hàng bán và đợt giao của phiếu mua không còn ô ghi hóa đơn.
+
+Ở \oo{Hóa đơn bán}, nút \oo{Đã giao chưa ghi chứng từ} liệt kê các lượt khách đã nhận mà chưa ghi chứng từ, xếp theo
+khách, kèm số đơn, số lượt giao và ngày nhận sớm nhất. Ở \oo{Hóa đơn mua}, nút \oo{Đã nhận chưa có hóa đơn} (có chấm
+khi còn việc) liệt kê các đợt hàng đã nhận mà chưa ghi hóa đơn, xếp theo nhà cung cấp; ghi đủ thì đợt rụng khỏi hàng
+chờ. Dòng dịch vụ trên hóa đơn mua (cước vận chuyển,
+gia công) sinh khoản nợ riêng, hiện ở thẻ \oo{Mua hàng chờ chi} của màn Phiếu chi, và phiếu chi không được chi quá phần
+còn nợ của khoản đó.
 
 \Needspace*{16\baselineskip}
 \subsection{Khai báo kho}\label{danh-muc-kho}

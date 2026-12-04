@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class BankAccountBaseIn(BaseModel):
@@ -104,6 +104,9 @@ class PaymentVoucherBaseIn(BaseModel):
 
 class PaymentVoucherIn(PaymentVoucherBaseIn):
     purchase_request_id: int | None = Field(default=None, gt=0)
+    # Phiếu chi trả MỘT hóa đơn mua có dịch vụ (04/12/2026): thay cho `purchase_request_id`, trần =
+    # còn nợ của hóa đơn, không gắn đợt giao.
+    purchase_invoice_id: int | None = Field(default=None, gt=0)
     # Phiếu TẠM ỨNG LƯƠNG nguồn (18/08/2026). Truyền cái này thì `source_type` tự là
     # `salary_advance`, và SỐ TIỀN + NGƯỜI NHẬN lấy từ phiếu tạm ứng — payload gửi lên bị bỏ qua,
     # để phiếu chi không thể lệch số đã duyệt.
@@ -126,9 +129,14 @@ class CancelPaymentVoucherIn(BaseModel):
 
 
 class PaymentVoucherLineOut(BaseModel):
-    """Một dòng phân bổ của phiếu chi trả đơn mua."""
+    """Một dòng phân bổ của phiếu chi: trả đơn mua (cọc / đợt giao) HOẶC trả hóa đơn dịch vụ
+    (`purchase_invoice_id`, `purchase_request_id` = None; `invoice_number` = số hóa đơn mua)."""
 
-    purchase_request_id: int
+    purchase_request_id: int | None = None
+    #: Hóa đơn mua (dòng dịch vụ) được trả — 04/12/2026, đúng một trong `purchase_request_id` / này.
+    purchase_invoice_id: int | None = None
+    #: Diễn giải dòng dịch vụ của hóa đơn được trả (chỉ dòng trỏ hóa đơn mua).
+    dien_giai: str | None = None
     purchase_code: str | None = None
     delivery_id: int | None = None
     delivery_seq_no: int | None = None
@@ -244,11 +252,14 @@ class CocChoThuOut(BaseModel):
 class HoaDonChoThuOut(BaseModel):
     """Một dòng "hoá đơn chờ thu" — hoá đơn còn hiệu lực khách chưa trả hết."""
     invoice_id: int
-    invoice_symbol: str
-    invoice_number: str
-    invoice_date: date
+    invoice_symbol: str | None = None
+    invoice_number: str | None = None
+    invoice_date: date | None = None
+    ngay_chung_tu: date | None = None
     due_date: date | None = None
+    #: Mỗi dòng là một PHẦN (chứng từ, đơn); chứng từ gộp hai đơn ra hai dòng.
     order_id: int
+    part_id: int | None = None
     order_code: str
     customer_id: int | None = None
     customer_name: str | None = None
@@ -283,10 +294,21 @@ class TraLaiKhachChoChiOut(BaseModel):
 
 
 class PhieuChiGopDongIn(BaseModel):
-    purchase_request_id: int = Field(gt=0)
-    #: Bỏ trống = trả CỌC của đơn; có = trả cho đợt giao đó.
+    #: Đúng MỘT trong `purchase_request_id` (cọc / đợt giao của đơn mua) và `purchase_invoice_id`
+    #: (hóa đơn mua có dòng dịch vụ, trần = còn nợ của hóa đơn).
+    purchase_request_id: int | None = Field(default=None, gt=0)
+    purchase_invoice_id: int | None = Field(default=None, gt=0)
+    #: Bỏ trống = trả CỌC của đơn; có = trả cho đợt giao đó. Dòng trỏ hóa đơn không có đợt.
     delivery_id: int | None = Field(default=None, gt=0)
     amount: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _dung_mot_nguon(self):
+        if (self.purchase_request_id is None) == (self.purchase_invoice_id is None):
+            raise ValueError("Mỗi khoản phải chọn đúng một nguồn: phiếu mua hoặc hóa đơn mua.")
+        if self.purchase_invoice_id is not None and self.delivery_id is not None:
+            raise ValueError("Khoản trả hóa đơn mua không gắn đợt giao.")
+        return self
 
 
 class PhieuChiGopIn(BaseModel):
@@ -319,9 +341,10 @@ class PhieuChiGopIn(BaseModel):
 
 class CkKeChoChiRow(BaseModel):
     sales_invoice_id: int
+    part_id: int | None = None
     invoice_symbol: str | None = None
-    invoice_number: str
-    invoice_date: date
+    invoice_number: str | None = None
+    invoice_date: date | None = None
     order_id: int
     order_code: str
     customer_id: int | None = None
@@ -342,6 +365,8 @@ class CkKeChoChiOut(BaseModel):
 
 class PhieuChiCkKeDongIn(BaseModel):
     sales_invoice_id: int = Field(gt=0)
+    #: Đơn của phần chứng từ (CK / kê tính theo phần). Chứng từ MỘT đơn thì bỏ trống được.
+    order_id: int | None = Field(default=None, gt=0)
     amount: int = Field(gt=0)
 
 
@@ -465,6 +490,12 @@ class PaymentReceiptIn(BaseModel):
     # Mục thu — phiếu thu lập tay bắt buộc; phiếu theo hoá đơn / cọc / NCC hoàn tiền bỏ qua — mục
     # của nó là mục cố định theo nguồn.
     muc_thu_chi_id: int | None = Field(default=None, gt=0)
+
+
+class PhieuThuHoaDonIn(PaymentReceiptIn):
+    """Phiếu thu lẻ theo chứng từ bán. Chứng từ nhiều đơn: `order_id` chỉ rõ thu cho đơn nào."""
+
+    order_id: int | None = Field(default=None, gt=0)
 
 
 class PhieuThuGopDongIn(BaseModel):
@@ -652,13 +683,16 @@ class CancelSalesInvoiceIn(BaseModel):
 
 class SalesInvoiceOut(BaseModel):
     id: int
-    order_id: int
+    #: Đơn của PHẦN này (ngăn đơn); cancel trả đơn của phần đầu tiên.
+    order_id: int | None = None
     order_code: str
     customer_id: int | None = None
     customer_name: str
     invoice_symbol: str | None = None
-    invoice_number: str
-    invoice_date: date
+    invoice_number: str | None = None
+    invoice_date: date | None = None
+    ngay_chung_tu: date | None = None
+    ngay_tinh_han: date | None = None
     amount_vnd: int
     payment_term_days_snapshot: int | None = None
     due_date: date | None = None
@@ -874,7 +908,14 @@ class PayableItemOut(BaseModel):
     `chua_dat_han` True. Không có hạn trả nên không bao giờ vào cột Quá hạn — vì thế nó phải nổi
     lên đầu danh sách chứ không được chìm."""
 
-    purchase_request_id: int
+    #: `hang` = đợt giao của phiếu mua · `dich_vu` = hóa đơn mua có dòng dịch vụ (04/12/2026): dòng
+    #: dịch vụ có `purchase_request_id` = None, `purchase_invoice_id` = id hóa đơn, `code` = số hóa
+    #: đơn, `delivery_date` = ngày hóa đơn, `amount` = tiền dịch vụ, `paid` = đã chi theo hóa đơn.
+    loai: str = "hang"
+    purchase_request_id: int | None = None
+    purchase_invoice_id: int | None = None
+    #: Diễn giải dòng dịch vụ đầu tiên của hóa đơn (chỉ `loai = dich_vu`).
+    dien_giai: str | None = None
     code: str
     status: str
     #: Hàng của đợt. RỖNG với dòng "cả đơn" (phiếu cũ không theo dõi theo đợt).
@@ -925,8 +966,12 @@ class PayablePaidOut(BaseModel):
     # Số đợt (1, 2, 3…) để màn hình ghi "Đợt 2" thay vì "trả theo đợt" chung chung — cầm sao kê
     # NCC đối chiếu thì phải biết dòng nào là đợt mấy.
     delivery_seq_no: int | None = None
-    purchase_request_id: int
-    purchase_code: str
+    #: `hang` (trả đơn mua) · `dich_vu` (trả hóa đơn mua: `purchase_request_id` = None,
+    #: `purchase_invoice_id` có giá trị, `purchase_code` = số hóa đơn).
+    loai: str = "hang"
+    purchase_request_id: int | None = None
+    purchase_invoice_id: int | None = None
+    purchase_code: str | None = None
     # Phần của khoản này. Phiếu GỘP (`so_dong > 1`) hiện nhiều dòng — `voucher_amount` là tổng phiếu.
     amount: int
     voucher_amount: int | None = None
@@ -953,6 +998,25 @@ class PayableCocOut(BaseModel):
     # Không có hai số này thì màn hình chỉ nói "trừ 100.000" mà không nói trừ vào đâu.
     da_dung: int = 0
     con_du: int = 0
+
+
+class DichVuChoChiOut(BaseModel):
+    """Một dòng hàng chờ chi "Dịch vụ chờ chi" (04/12/2026): hóa đơn mua có dòng dịch vụ còn nợ.
+    Lập phiếu chi qua `POST /api/accounting/payment-vouchers/gop` (dòng `purchase_invoice_id`) hoặc
+    `POST /api/accounting/payment-vouchers` với `purchase_invoice_id`."""
+
+    purchase_invoice_id: int
+    supplier_id: int
+    supplier_name: str
+    #: Ký hiệu + số hóa đơn.
+    so_hoa_don: str
+    invoice_date: date
+    han: date | None = None
+    qua_han: bool = False
+    dien_giai: str | None = None
+    tien: int
+    da_chi: int
+    con_no: int
 
 
 class PayablesDetailOut(BaseModel):
@@ -1082,9 +1146,14 @@ class ReceivablesSummaryOut(BaseModel):
 
 class ReceivableItemOut(BaseModel):
     invoice_id: int
+    #: Phần (chứng từ, đơn) — mỗi dòng là MỘT phần; chứng từ gộp nhiều đơn ra nhiều dòng.
+    part_id: int | None = None
     invoice_symbol: str | None = None
-    invoice_number: str
+    #: Chứng từ chưa có số hoá đơn thì trống.
+    invoice_number: str | None = None
     invoice_date: date
+    ngay_chung_tu: date | None = None
+    ngay_tinh_han: date | None = None
     order_id: int
     order_code: str
     customer_id: int | None = None

@@ -97,7 +97,7 @@ const KY = { tu: "2026-10-01", den: "2026-10-31" };
 const navigate = vi.fn();
 const onChanged = vi.fn();
 const onClose = vi.fn();
-const QUYEN = { thu: true, xemPhieuThu: true, xemKhach: true, xemDonBan: true };
+const QUYEN = { thu: true, xemPhieuThu: true, xemKhach: true, xemDonBan: true, xemHoaDonBan: true };
 
 function ve(o: {
   eventTick?: number; bucket?: "all" | "overdue" | "paid"; tuoi?: { khoa: string; nhan: string } | null;
@@ -223,7 +223,7 @@ describe("ReceivablesDrawer — tab Còn nợ", () => {
     expect(within(bang).getByText("Cộng 3 hoá đơn").closest("tr")!.querySelectorAll("td")[1]).toHaveTextContent("238.000.000");
 
     await userEvent.click(within(nhom).getByRole("button", { name: "DH-0398" }));
-    expect(navigate).toHaveBeenCalledWith("don-hang-ban", { openOrderId: 40, openOrderChang: "hoadon" });
+    expect(navigate).toHaveBeenCalledWith("ke-toan-hoa-don-ban", { locHoaDonBanDon: { id: 40, ma: null } });
     expect(screen.getByRole("dialog").textContent).not.toMatch(/[·•]/);
   });
 
@@ -313,7 +313,7 @@ describe("ReceivablesDrawer — Sao kê và Lịch sử", () => {
     expect(navigate).toHaveBeenCalledWith("ke-toan-phieu-thu", { focusReceiptQuery: "PT-300" });
     // Hoá đơn không có màn riêng: bấm số mở đơn bán của nó.
     await userEvent.click(within(bang).getByRole("button", { name: "0001251" }));
-    expect(navigate).toHaveBeenCalledWith("don-hang-ban", { openOrderId: 40, openOrderChang: "hoadon" });
+    expect(navigate).toHaveBeenCalledWith("ke-toan-hoa-don-ban", { locHoaDonBanDon: { id: 40, ma: null } });
   });
 
   it("đổi kỳ sao kê thì tải lại đúng khoảng; Tuỳ chọn ngược thì báo, không gọi máy chủ", async () => {

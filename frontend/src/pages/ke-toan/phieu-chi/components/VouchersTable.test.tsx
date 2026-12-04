@@ -40,6 +40,25 @@ function chuTran(el: Element): string[] {
 }
 
 describe("VouchersTable", () => {
+  it("phiếu trả một hóa đơn dịch vụ: Chi theo ghi Dịch vụ và số hóa đơn, chữ nổi có diễn giải, không có nút mở đơn mua", () => {
+    ve({
+      rows: [phieu({
+        id: 12, code: "PC-261204-DV01", source_type: "purchase_request", payment_stage: "final",
+        purchase_request_id: null, purchase_request_code: "AA/26E 0004571",
+        lines: [{
+          purchase_request_id: null, purchase_invoice_id: 31, purchase_code: null, delivery_id: null, delivery_seq_no: null,
+          invoice_number: "AA/26E 0004571", dien_giai: "Xăng dầu tháng 11", amount: 2_000_000,
+        }],
+      })],
+      tong: 1,
+      onMoDonMua: vi.fn(),
+    });
+    const o = screen.getByText("hóa đơn AA/26E 0004571").closest("td")!;
+    expect(within(o).getByText("Dịch vụ")).toHaveClass("lds-tag");
+    expect(o).toHaveAttribute("title", "hóa đơn AA/26E 0004571 Xăng dầu tháng 11");
+    expect(within(o).queryByRole("button")).toBeNull();
+  });
+
   it("phiếu gộp: Chi theo ghi số chứng từ, chữ nổi liệt kê từng dòng (mỗi dòng một hàng)", () => {
     ve({
       rows: [phieu({

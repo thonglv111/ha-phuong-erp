@@ -261,15 +261,13 @@ def _phieu_thu(order_id: int, tien: int, ngay: date, *, hoa_don_id: int | None =
 
 
 def _hoa_don(order_id: int, khach_id: int, tien: int, ngay: date) -> int:
-    from app.models.accounting import SalesInvoice
+    from tests.helpers_hoa_don_ban import tao_hoa_don_orm
 
     db = SessionLocal()
     try:
-        hd = SalesInvoice(order_id=order_id, customer_id=khach_id, invoice_symbol="1C26T",
-                          invoice_number=f"BCKD-{order_id}-{ngay:%m%d}", invoice_date=ngay,
-                          amount_vnd=tien, customer_name_snapshot="Khách")
-        db.add(hd)
-        db.commit()
+        hd = tao_hoa_don_orm(db, order_id=order_id, customer_id=khach_id, invoice_symbol="1C26T",
+                             invoice_number=f"BCKD-{order_id}-{ngay:%m%d}", invoice_date=ngay,
+                             amount_vnd=tien, customer_name="Khách")
         return hd.id
     finally:
         db.close()

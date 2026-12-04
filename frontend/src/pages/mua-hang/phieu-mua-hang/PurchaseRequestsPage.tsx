@@ -167,7 +167,6 @@ export function PurchaseRequestsPage({
         don_mua_ma: row.code,   // hiện rõ mã đơn mua ở THÔNG TIN CHUNG của form nhập
         dot_so: dot.seq_no,
         ncc_ten: row.supplier_name || undefined,
-        hoa_don: dot.invoice_number || undefined,
       },
     });
   };
@@ -318,9 +317,6 @@ export function PurchaseRequestsPage({
     row: PurchaseRequestRow;
     delivery: PurchaseDeliveryRow | null;
   }>(null);
-  const [invoiceModal, setInvoiceModal] = useState<PurchaseRequestRow | null>(
-    null,
-  );
   const [deletingDelivery, setDeletingDelivery] = useState<null | {
     row: PurchaseRequestRow;
     delivery: PurchaseDeliveryRow;
@@ -1124,7 +1120,6 @@ export function PurchaseRequestsPage({
           setReceiveModal={setReceiveModal}
           setReasonModal={setReasonModal}
           setDeliveryModal={setDeliveryModal}
-          setInvoiceModal={setInvoiceModal}
           setDeletingDelivery={setDeletingDelivery}
           setCloseModal={setCloseModal}
         />
@@ -1163,8 +1158,6 @@ export function PurchaseRequestsPage({
         setReceiveModal={setReceiveModal}
         deliveryModal={deliveryModal}
         setDeliveryModal={setDeliveryModal}
-        invoiceModal={invoiceModal}
-        setInvoiceModal={setInvoiceModal}
         deletingDelivery={deletingDelivery}
         setDeletingDelivery={setDeletingDelivery}
         confirmXoaDot={confirmXoaDot}

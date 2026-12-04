@@ -10,6 +10,7 @@ Bất biến sống còn của file này — **ĐỐI CHIẾU HAI SỔ**: luỹ 
 toán chỉ phát hiện ra lúc ngồi đối chiếu với NCC, tức là quá muộn.
 """
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 from tests.test_bao_cao_cong_no import _bao_cao, _dong, _ngay
 from tests.test_payables_api import (
@@ -186,11 +187,7 @@ def test_phai_thu_hoa_don_ben_no_phieu_thu_ben_co(client):
     headers = _headers(client)
     # `_invoice_payload` ghi ngày hoá đơn = HÔM NAY, nên kỳ phải ôm tới hôm nay.
     order_id, khach_id = _sales_order(suffix="SOCT1")
-    r = client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_id, number="79000001", amount=400_000),
-        headers=headers,
-    )
+    r = ghi_theo_payload_cu(client, headers, _invoice_payload(order_id, number="79000001", amount=400_000))
     assert r.status_code == 201, r.text
 
     tong = _bao_cao(client, headers, "receivables", tu=_ngay(30), den=_ngay(0))
@@ -267,11 +264,7 @@ def test_sao_ke_ngan_phai_thu_khop_so_chi_tiet_va_chan_ky_nguoc(client):
 
     headers = _headers(client)
     order_id, khach_id = _sales_order(suffix="SAOKE1")
-    r = client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_id, number="79000002", amount=500_000),
-        headers=headers,
-    )
+    r = ghi_theo_payload_cu(client, headers, _invoice_payload(order_id, number="79000002", amount=500_000))
     assert r.status_code == 201, r.text
     ky = {"tu_ngay": _ngay(30), "den_ngay": _ngay(0)}
 

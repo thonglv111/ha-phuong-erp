@@ -5,6 +5,7 @@ import type {
   PaymentVoucherRow,
 } from "../../../../api/client";
 import { homNayVN } from "../../../../utils/ky";
+import { KHONG_SO } from "../../shared/phanHoaDon";
 import { METHOD_LABELS, SOURCE_LABELS } from "./constants";
 
 /** Hôm nay theo giờ Việt Nam (đặc tả A.14) — bản cũ lấy ngày UTC nên 0h–7h sáng ra hôm qua. */
@@ -71,7 +72,8 @@ export function sourceLabel(row: Pick<PaymentReceiptRow, "source_type">): string
 /** Mã chứng từ nguồn: số hoá đơn, mã đơn bán (cọc) hoặc mã phiếu chi (thu lại). Thu khác: không có. */
 export function sourceCode(row: PaymentReceiptRow): string | null {
   if (row.source_type === "order_deposit") return row.order_code;
-  if (row.source_type === "sales_invoice") return row.sales_invoice_number;
+  // Chứng từ bán không số hoá đơn thì ghi "Không số", không để ô trống.
+  if (row.source_type === "sales_invoice") return row.sales_invoice_number ?? (row.sales_invoice_id != null ? KHONG_SO : null);
   if (row.source_type === "purchase_refund") return row.payment_voucher_code;
   return null;
 }

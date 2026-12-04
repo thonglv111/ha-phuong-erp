@@ -1512,6 +1512,7 @@ class DeliveryService:
             trip.thoi_gian_ket_thuc = datetime.now(timezone.utc)
             self._doi_trang_thai(trip, LG_THANH_CONG, actor=actor,
                                  ghi_chu=f"Kho đã xuất hàng — {stock_request.ma}")
+            self._bao_luot_khach_nhan(trip, req, actor=actor)
             return trip
         self._doi_trang_thai(trip, LG_DA_LAY_HANG, actor=actor,
                              ghi_chu=f"Kho đã xuất hàng — {stock_request.ma}")
@@ -1920,6 +1921,8 @@ class DeliveryService:
         trip.nguoi_nhan_thuc_te = nguoi_nhan_thuc_te
         trip.ghi_chu_ket_qua = ghi_chu
         self._doi_trang_thai(trip, ket_qua, actor=actor, ly_do=ly_do_that_bai, ghi_chu=ghi_chu)
+        if ket_qua in (LG_THANH_CONG, LG_GIAO_THIEU):
+            self._bao_luot_khach_nhan(trip, req, actor=actor)
 
         # ⚠️ CHỈ ca THẤT BẠI mới đổi trạng thái sang "đang trả hàng". Ca GIAO THIẾU cũng phải trả
         # phần thừa về kho, nhưng KHÔNG được đổi trạng thái: `giao_thieu` là KẾT CỤC, mà mọi phép
@@ -1934,6 +1937,13 @@ class DeliveryService:
         if ket_qua in (LG_THAT_BAI, LG_GIAO_THIEU):
             self._lap_yeu_cau_tra_hang(trip, actor=actor)
         return {"trip": trip, "canh_bao": canh_bao}
+
+    def _bao_luot_khach_nhan(self, trip, req, *, actor) -> None:
+        """Lượt vừa thành "khách đã nhận" ⇒ chấm mục Hóa đơn bán (hàng chờ "đã giao chưa ghi")."""
+        from .hoa_don_ban.hang_cho import bao_luot_khach_nhan
+
+        bao_luot_khach_nhan(self.deliveries.db, actor_id=getattr(actor, "id", None),
+                            order_id=getattr(req, "order_id", None), ma=getattr(req, "code", None))
 
     def _lap_yeu_cau_tra_hang(self, trip, *, actor):
         """Yêu cầu NHẬP trả hàng về Kho thành phẩm (12/10/2026 — thành phẩm chỉ nằm ở kho đó, xem

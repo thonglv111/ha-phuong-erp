@@ -7,7 +7,6 @@ import type { PurchaseRequestRow } from "../../../../api/client";
 import { ConfirmDialog } from "../../../../components/ConfirmDialog";
 import { fmtDate, money } from "../../../../utils/format";
 import { DeliveryDialog } from "../modals/DeliveryDialog";
-import { InvoiceDialog } from "../modals/InvoiceDialog";
 import { ReceiveDialog } from "../modals/ReceiveDialog";
 import type {
   CloseModalState,
@@ -31,8 +30,6 @@ export function PurchaseModals({
   setReceiveModal,
   deliveryModal,
   setDeliveryModal,
-  invoiceModal,
-  setInvoiceModal,
   deletingDelivery,
   setDeletingDelivery,
   confirmXoaDot,
@@ -53,8 +50,6 @@ export function PurchaseModals({
   setReceiveModal: Dispatch<SetStateAction<ReceiveModalState | null>>;
   deliveryModal: DeliveryModalState | null;
   setDeliveryModal: Dispatch<SetStateAction<DeliveryModalState | null>>;
-  invoiceModal: PurchaseRequestRow | null;
-  setInvoiceModal: Dispatch<SetStateAction<PurchaseRequestRow | null>>;
   deletingDelivery: DeletingDeliveryState | null;
   setDeletingDelivery: Dispatch<SetStateAction<DeletingDeliveryState | null>>;
   confirmXoaDot: () => Promise<void>;
@@ -142,17 +137,6 @@ export function PurchaseModals({
           onChanged={(next) => {
             updateRow(next);
             setDeliveryModal((cur) => (cur ? { ...cur, row: next } : cur));
-          }}
-        />
-      )}
-
-      {invoiceModal && (
-        <InvoiceDialog
-          row={invoiceModal}
-          onClose={() => setInvoiceModal(null)}
-          onDone={(next) => {
-            updateRow(next);
-            setInvoiceModal(null);
           }}
         />
       )}

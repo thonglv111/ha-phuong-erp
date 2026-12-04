@@ -1,6 +1,6 @@
 // GHI / SỬA MỘT ĐỢT GIAO (tách từ pages/PurchaseRequestsPage.tsx).
 // ⚠️ KHỐI CẤM XÉ: `tienDot` / `conLai` / `daGiaoKhac` sinh thẳng ra công nợ, và vòng đời `blob:`
-// của ảnh hoá đơn (tạo → xem trước → thu hồi) phải nằm nguyên một chỗ. Dài quá trần 400 dòng là
+// của ảnh biên bản giao (tạo → xem trước → thu hồi) phải nằm nguyên một chỗ. Dài quá trần 400 dòng là
 // CỐ Ý — xé nhỏ là tách con số ra khỏi luật sinh ra nó.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -63,7 +63,7 @@ export function DeliveryDialog({
   onClose: () => void;
   /** Lưu XONG đợt — cập nhật rồi ĐÓNG hộp. */
   onDone: (next: PurchaseRequestRow) => void;
-  /** Đổi thứ gì đó mà hộp phải MỞ TIẾP (xoá một ảnh hoá đơn). Đóng hộp ở đây là người dùng mất
+  /** Đổi thứ gì đó mà hộp phải MỞ TIẾP (xoá một ảnh biên bản). Đóng hộp ở đây là người dùng mất
    *  hết những gì đang gõ dở chỉ vì bấm nhầm một cái ×. */
   onChanged: (next: PurchaseRequestRow) => void;
 }) {
@@ -83,13 +83,9 @@ export function DeliveryDialog({
   const [ngayGiao, setNgayGiao] = useState(
     delivery?.delivery_date ?? todayInputValue(),
   );
-  // Một hoá đơn = cặp ký hiệu + số (13/10/2026): số chỉ duy nhất trong một ký hiệu.
-  const [kyHieu, setKyHieu] = useState(delivery?.invoice_symbol ?? "");
-  const [soHoaDon, setSoHoaDon] = useState(delivery?.invoice_number ?? "");
-  const [ngayHoaDon, setNgayHoaDon] = useState(delivery?.invoice_date ?? "");
   // HẠN TRẢ của đợt do MÁY CHỦ chụp lúc lưu theo điều khoản NCC (16/10/2026) — không ô nào đổi
   // được. Đây chỉ xem trước bằng đúng luật `tinh_han_dot`; sửa đợt thì hạn tính lại như vậy.
-  const hanDot = hanTraDot(row.supplier_credit_days, row.supplier_debt_cutoff_day, ngayHoaDon || null, ngayGiao || null);
+  const hanDot = hanTraDot(row.supplier_credit_days, row.supplier_debt_cutoff_day, null, ngayGiao || null);
   const [ghiChu, setGhiChu] = useState(delivery?.note ?? "");
   // Ghi chú là ô HIẾM dùng ⇒ mặc định thu về một nút chữ. Nhưng đợt đang sửa mà ĐÃ có ghi chú thì
   // phải mở sẵn: giấu nó đi là người sửa không thấy câu cũ, và tưởng đợt này chưa ghi gì.
@@ -129,12 +125,12 @@ export function DeliveryDialog({
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Ảnh/PDF hoá đơn chụp ngay lúc ghi đợt. Phải GIỮ TRONG BỘ NHỚ rồi tải sau khi lưu: đợt chưa
+  // Ảnh/PDF biên bản giao chụp ngay lúc ghi đợt. Phải GIỮ TRONG BỘ NHỚ rồi tải sau khi lưu: đợt chưa
   // tồn tại thì chưa có `delivery_id` để gắn file vào. Ghi đợt xong mới quay ra tìm nút đính kèm
-  // là kiểu người ta quên — hoá đơn đang cầm trên tay lúc nhận hàng, không phải lúc mở lại phiếu.
+  // là kiểu người ta quên — biên bản đang cầm trên tay lúc nhận hàng, không phải lúc mở lại phiếu.
   //
   // Mỗi file mang theo một `blob:` URL để hiện ẢNH THẬT ngay khi chọn: người nhận hàng phải soát
-  // được con số trên tờ hoá đơn có đọc nổi không TRƯỚC khi lưu, chứ không phải sau khi tải xong.
+  // được con số trên tờ biên bản có đọc nổi không TRƯỚC khi lưu, chứ không phải sau khi tải xong.
   const [anhMoi, setAnhMoi] = useState<AnhCho[]>([]);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [dangKeo, setDangKeo] = useState(false);
@@ -153,7 +149,7 @@ export function DeliveryDialog({
   const anhDaCo = (delivery?.id ?? null) === null
     ? []
     : row.attachments.filter(
-        (a) => a.delivery_id === delivery!.id && a.kind === "hoa_don",
+        (a) => a.delivery_id === delivery!.id && a.kind === "bien_ban_giao",
       );
 
   // CHIA SỐ NHẬN thành phần TÍNH TIỀN và phần DƯ (28/08/2026). NCC giao thêm mà giá giữ nguyên
@@ -275,10 +271,6 @@ export function DeliveryDialog({
       setError("Đợt giao phải có ngày nhận hàng.");
       return;
     }
-    if (kyHieu.trim() && !soHoaDon.trim()) {
-      setError("Có ký hiệu thì phải có số hoá đơn.");
-      return;
-    }
     // Chỉ giấy TỜ mới cần đủ hai cạnh — cuộn đặt theo rộng thì nhận chỉ rộng là đúng.
     const thieuCanh = row.lines.find((line) => {
       const kho = khoNhan[line.id];
@@ -309,9 +301,6 @@ export function DeliveryDialog({
         });
       const payload: PurchaseDeliveryInput = {
         delivery_date: ngayGiao,
-        invoice_symbol: kyHieu.trim().toUpperCase() || null,
-        invoice_number: soHoaDon.trim() || null,
-        invoice_date: ngayHoaDon || null,
         note: ghiChu.trim() || null,
         lines: linesChanged ? lines : null,
       };
@@ -339,7 +328,7 @@ export function DeliveryDialog({
               token,
               row.id,
               file,
-              "hoa_don",
+              "bien_ban_giao",
               dotId,
             );
           }
@@ -357,26 +346,6 @@ export function DeliveryDialog({
     }
   }
 
-  // Hoá đơn chung nhiều đợt (NCC giao nhiều đợt rồi xuất một hoá đơn): lối chọn nhanh "Cùng đợt N"
-  // điền lại ký hiệu + số + ngày hoá đơn của đợt đó. Mỗi hoá đơn (ký hiệu + số) một nút, lấy đợt
-  // đầu tiên mang hoá đơn đó.
-  const hoaDonCu = useMemo(() => {
-    const out: { seq: number; ky: string; so: string; ngay: string | null }[] = [];
-    for (const d of [...row.deliveries].sort((a, b) => a.seq_no - b.seq_no)) {
-      if (d.id === delivery?.id || !d.invoice_number) continue;
-      const ky = d.invoice_symbol ?? "";
-      if (out.some((h) => h.so === d.invoice_number && h.ky === ky)) continue;
-      out.push({ seq: d.seq_no, ky, so: d.invoice_number, ngay: d.invoice_date });
-    }
-    return out;
-  }, [row.deliveries, delivery]);
-  const laHoaDonCu = (h: { ky: string; so: string }) =>
-    h.so === soHoaDon.trim() && h.ky === kyHieu.trim().toUpperCase();
-  const datHoaDon = (ky: string, so: string, ngay: string) => {
-    setKyHieu(ky);
-    setSoHoaDon(so);
-    setNgayHoaDon(ngay);
-  };
   const soDong = row.lines.filter((l) => (Number(soNhan[l.id]) || 0) > 0).length;
   const coGiay = row.lines.some((l) => l.hang_loai === "giay");
   const coCotKho = row.lines.some((l) => coKho(l.hang_loai));
@@ -402,12 +371,7 @@ export function DeliveryDialog({
       the={row.supplier_name ? <span className="kna-tag">{row.supplier_name}</span> : undefined}
       chan={chan}
       onDong={onClose}
-      chanDong={() =>
-        !busy &&
-        (anhMoi.length > 0 ||
-          soHoaDon !== (delivery?.invoice_number ?? "") ||
-          kyHieu !== (delivery?.invoice_symbol ?? ""))
-      }
+      chanDong={() => !busy && anhMoi.length > 0}
     >
       <div className="kna">
         {error && <div className="kna-canh kna-canh--do" role="alert">{error}</div>}
@@ -570,76 +534,7 @@ export function DeliveryDialog({
                   />
                 </label>
                 <div className="kna-o-truong">
-                  <span>Hoá đơn của nhà cung cấp</span>
-                  {/* Ba ô có nhãn riêng (13/10/2026): ngày hoá đơn KHÁC ngày nhận hàng ở trên —
-                      hạn trả tính từ ngày hoá đơn, chưa có mới lùi về ngày nhận hàng. */}
-                  <div className="dgd-hd">
-                    <label className="dgd-hd__o">
-                      <span>Ký hiệu</span>
-                      <input
-                        className="kna-o"
-                        maxLength={64}
-                        value={kyHieu}
-                        onChange={(e) => setKyHieu(e.target.value.toUpperCase())}
-                        placeholder="VD 1C26TAA"
-                      />
-                    </label>
-                    <label className="dgd-hd__o">
-                      <span>Số hoá đơn</span>
-                      <input
-                        className="kna-o"
-                        maxLength={64}
-                        value={soHoaDon}
-                        onChange={(e) => setSoHoaDon(e.target.value)}
-                      />
-                    </label>
-                    <label className="dgd-hd__o">
-                      <span>Ngày hoá đơn</span>
-                      <ChonNgay
-                        className="kna-o"
-                        aria-label="Ngày hoá đơn"
-                        max={todayInputValue()}
-                        value={ngayHoaDon}
-                        onChange={(v) => setNgayHoaDon(v)}
-                      />
-                    </label>
-                  </div>
-                  {/* Chọn nhanh CHỈ khi đơn đã có hoá đơn ở đợt trước. Chưa có đợt nào thì để trống
-                      hai ô là đủ nói "chưa có hoá đơn" — một nút "Chưa có" đứng lẻ chỉ gây rối. */}
-                  {hoaDonCu.length > 0 && (
-                  <div className="ycf-pick dgd-pick" role="group" aria-label="Chọn nhanh hoá đơn">
-                    {hoaDonCu.map((h) => (
-                      <button
-                        key={`${h.ky} ${h.so}`}
-                        type="button"
-                        className={laHoaDonCu(h) ? "on" : ""}
-                        title={`Hoá đơn ${`${h.ky} ${h.so}`.trim()}`}
-                        onClick={() => datHoaDon(h.ky, h.so, h.ngay ?? "")}
-                      >
-                        Cùng đợt {h.seq}
-                      </button>
-                    ))}
-                      <button
-                        type="button"
-                        className={soHoaDon && !hoaDonCu.some(laHoaDonCu) ? "on" : ""}
-                        onClick={() => {
-                          if (hoaDonCu.some(laHoaDonCu)) datHoaDon("", "", "");
-                        }}
-                      >
-                        Hoá đơn mới
-                      </button>
-                    <button
-                      type="button"
-                      className={!soHoaDon && !ngayHoaDon && !kyHieu ? "on" : ""}
-                      onClick={() => datHoaDon("", "", "")}
-                    >
-                      Chưa có
-                    </button>
-                  </div>
-                  )}
-                </div>
-                <div className="kna-o-truong">
-                  <span>Ảnh hoá đơn, biên bản giao</span>
+                  <span>Ảnh biên bản giao</span>
                   {/* Input thật ẩn; cái người dùng thấy là vùng bấm + thả. Kéo thả gọi lại đúng
                       `themAnh` nên luật ảnh/PDF + 10 MB chỉ ở một chỗ. */}
                   <input
@@ -691,7 +586,7 @@ export function DeliveryDialog({
                       ))}
                       {anhMoi.map((a, i) => (
                         <div className="pdot__file" key={`${a.file.name}-${i}`}>
-                          {/* Xem trước ẢNH THẬT để soát con số trên hoá đơn TRƯỚC khi lưu. */}
+                          {/* Xem trước ẢNH THẬT để soát con số trên biên bản TRƯỚC khi lưu. */}
                           {a.url ? (
                             <img className="pdot__thumb pdot__thumb--cho" src={a.url} alt={a.file.name} title={a.file.name} />
                           ) : (

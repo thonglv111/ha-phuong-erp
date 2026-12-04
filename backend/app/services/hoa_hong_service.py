@@ -41,8 +41,9 @@ from ..models.accounting import (
     PAYMENT_RECEIPT_RECEIVED,
     PaymentReceipt,
     PaymentReceiptLine,
-    SALES_INVOICE_CANCELLED,
+    SALES_INVOICE_ISSUED,
     SalesInvoice,
+    SalesInvoicePart,
 )
 from ..models.employee import Employee
 from ..models.order import STATUS_CANCELLED, Order
@@ -86,11 +87,12 @@ class HoaHongService:
                    for l in order.lines)
         return tien * rong / co_vat
 
-    def _goc_hoa_don(self, order: Order, inv: SalesInvoice, tien: int) -> float:
-        tong_hd = int(inv.amount_vnd or 0)
+    def _goc_hoa_don(self, order: Order, phan: SalesInvoicePart, tien: int) -> float:
+        """Gốc của tiền thu vào MỘT PHẦN (chứng từ, đơn): CK + kê của phần trên giá trị phần."""
+        tong_hd = int(phan.amount_vnd or 0)
         if tong_hd <= 0:
             return 0.0
-        tru = int(inv.chiet_khau or 0) + int(inv.ke_gia or 0)
+        tru = int(phan.chiet_khau or 0) + int(phan.ke_gia or 0)
         return tien * self._ty_le_truoc_vat(order) - tru * tien / tong_hd
 
     # ---------------------------------------------------------------- từng khoản
@@ -132,6 +134,10 @@ class HoaHongService:
         inv_ids = sorted({int(d[2]) for d in dong if d[2]})
         hoa_don = {i.id: i for i in self.db.execute(
             select(SalesInvoice).where(SalesInvoice.id.in_(inv_ids))).scalars()} if inv_ids else {}
+        # Phần (chứng từ, đơn): dòng thu trả cho đúng một phần, CK / kê và giá trị tính theo phần đó.
+        phan_theo_cap = {(int(p.sales_invoice_id), int(p.order_id)): p for p in self.db.execute(
+            select(SalesInvoicePart).where(SalesInvoicePart.sales_invoice_id.in_(inv_ids))
+        ).scalars()} if inv_ids else {}
 
         ra: list[dict] = []
         for rid, oid, iid, tien, ngay_thu, doc_no, code in dong:
@@ -143,10 +149,16 @@ class HoaHongService:
                 continue                      # người phụ trách chưa nối hồ sơ NV
             tien = int(tien or 0)
             inv = hoa_don.get(int(iid)) if iid else None
-            huy = inv is not None and inv.status == SALES_INVOICE_CANCELLED
-            if inv is not None:
-                goc = self._goc_coc(o, tien) if huy else self._goc_hoa_don(o, inv, tien)
-                so_ngay = max(0, (ngay_thu - inv.invoice_date).days)
+            # Chứng từ không còn sinh nợ (huỷ hoặc bị thay thế): tiền về quỹ của đơn như cọc.
+            huy = inv is not None and inv.status != SALES_INVOICE_ISSUED
+            phan = phan_theo_cap.get((int(iid), int(oid))) if iid else None
+            if inv is not None and phan is not None:
+                goc = self._goc_coc(o, tien) if huy else self._goc_hoa_don(o, phan, tien)
+                # Số ngày tính từ NGÀY TÍNH HẠN của chứng từ (bậc hoa hồng theo thời gian thu).
+                so_ngay = max(0, (ngay_thu - inv.ngay_tinh_han).days)
+            elif inv is not None:
+                goc = self._goc_coc(o, tien)
+                so_ngay = max(0, (ngay_thu - inv.ngay_tinh_han).days)
             else:
                 goc = self._goc_coc(o, tien)
                 so_ngay = 0
@@ -156,7 +168,7 @@ class HoaHongService:
                 "employee_id": emp_id, "receipt_id": int(rid), "so_phieu": doc_no or code,
                 "order_id": o.id, "order_no": o.order_no,
                 "invoice_no": inv.invoice_number if inv is not None else None, "hoa_don_huy": huy,
-                "ngay_hoa_don": inv.invoice_date if inv is not None else None,
+                "ngay_hoa_don": (inv.invoice_date or inv.ngay_chung_tu) if inv is not None else None,
                 "ngay_thu": ngay_thu, "so_ngay": so_ngay, "tien_thu": tien,
                 "goc": goc, "pct": pct, "pct_rieng": rieng,
                 "ly_do_rieng": o.hh_rieng_ly_do if rieng else None,

@@ -7394,10 +7394,12 @@ def _migrate_sales_invoices_ar(db: Session) -> None:
             "CONSTRAINT uq_sales_invoice_symbol_number "
             "UNIQUE (invoice_symbol, invoice_number))"
         ))
-        db.execute(text(
-            "CREATE INDEX IF NOT EXISTS ix_sales_invoices_order_id "
-            "ON sales_invoices (order_id)"
-        ))
+        # Đầu chứng từ kiểu mới (mg 0496 đã gỡ `order_id`): không có cột thì không dựng index.
+        if "order_id" in _existing_columns(inspect(bind), "sales_invoices"):
+            db.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_sales_invoices_order_id "
+                "ON sales_invoices (order_id)"
+            ))
         db.execute(text(
             "CREATE INDEX IF NOT EXISTS ix_sales_invoices_customer_id "
             "ON sales_invoices (customer_id)"
@@ -18063,6 +18065,9 @@ def _migrate_hoa_don_gan_luot_giao(db: Session) -> None:
     insp = inspect(db.get_bind())
     if "sales_invoices" not in set(insp.get_table_names()):
         return
+    if "order_id" not in _existing_columns(insp, "sales_invoices"):
+        # Đầu chứng từ kiểu mới (mg 0496 đã gỡ cột đơn / lượt): lượt nằm ở DÒNG chứng từ.
+        return
     if "delivery_trip_id" not in _existing_columns(insp, "sales_invoices"):
         db.execute(text(
             "ALTER TABLE sales_invoices ADD COLUMN delivery_trip_id INTEGER "
@@ -18545,6 +18550,9 @@ def _migrate_phieu_gop_phan_bo(db) -> None:
     if not {"payment_vouchers", "payment_receipts", "payment_voucher_lines", "payment_receipt_lines"} <= tables:
         return
     cot_thu = _existing_columns(insp, "payment_receipts")
+    # Đọc cột `sales_invoices` TRƯỚC lệnh ghi đầu tiên: mỗi lần gọi inspector trả kết nối về pool làm
+    # rollback, trên SQLite :memory: nó xoá luôn INSERT chưa commit (nguyên nhân test migration đỏ).
+    co_order_hd = "sales_invoices" in tables and "order_id" in _existing_columns(insp, "sales_invoices")
     if "customer_id" not in cot_thu:
         db.execute(text("ALTER TABLE payment_receipts ADD COLUMN customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL"))
         db.execute(text("CREATE INDEX IF NOT EXISTS ix_payment_receipts_customer_id ON payment_receipts (customer_id)"))
@@ -18554,12 +18562,22 @@ def _migrate_phieu_gop_phan_bo(db) -> None:
         "WHERE v.source_type = 'purchase_request' AND v.purchase_request_id IS NOT NULL "
         "AND NOT EXISTS (SELECT 1 FROM payment_voucher_lines l WHERE l.payment_voucher_id = v.id)"
     ))
-    db.execute(text(
-        "INSERT INTO payment_receipt_lines (payment_receipt_id, order_id, sales_invoice_id, amount_vnd) "
-        "SELECT p.id, s.order_id, s.id, p.amount_vnd FROM payment_receipts p "
-        "JOIN sales_invoices s ON s.id = p.sales_invoice_id "
-        "WHERE NOT EXISTS (SELECT 1 FROM payment_receipt_lines l WHERE l.payment_receipt_id = p.id)"
-    ))
+    # Đơn của hoá đơn: cột cũ `sales_invoices.order_id`; đầu chứng từ kiểu mới (mg 0496) đã gỡ cột đó
+    # thì lấy đơn của phần đầu tiên (không có phần ⇒ không có gì để backfill).
+    if co_order_hd:
+        don_hd = "s.order_id"
+    elif "sales_invoice_parts" in tables:
+        don_hd = "(SELECT MIN(sp.order_id) FROM sales_invoice_parts sp WHERE sp.sales_invoice_id = s.id)"
+    else:
+        don_hd = None
+    if don_hd is not None and "sales_invoices" in tables:
+        db.execute(text(
+            "INSERT INTO payment_receipt_lines (payment_receipt_id, order_id, sales_invoice_id, amount_vnd) "
+            f"SELECT p.id, {don_hd}, s.id, p.amount_vnd FROM payment_receipts p "
+            "JOIN sales_invoices s ON s.id = p.sales_invoice_id "
+            f"WHERE {don_hd} IS NOT NULL "
+            "AND NOT EXISTS (SELECT 1 FROM payment_receipt_lines l WHERE l.payment_receipt_id = p.id)"
+        ))
     db.execute(text(
         "INSERT INTO payment_receipt_lines (payment_receipt_id, order_id, sales_invoice_id, amount_vnd) "
         "SELECT p.id, p.order_id, NULL, p.amount_vnd FROM payment_receipts p "
@@ -18853,8 +18871,12 @@ def _migrate_ke_gia_chi_ck(db: Session) -> None:
         ("sales_invoices", "ke_thue_tndn", "BIGINT NOT NULL DEFAULT 0"),
     )
     co_san = {t: _existing_columns(insp, t) for t in {t for t, _, _ in them} if t in bang}
-    hd_moi = "sales_invoices" in co_san and "chiet_khau" not in co_san["sales_invoices"]
+    hd_moi = "sales_invoices" in co_san and "chiet_khau" not in co_san["sales_invoices"] and "order_id" in co_san["sales_invoices"]
+    hd_cu = "sales_invoices" in co_san and "order_id" in co_san["sales_invoices"]
     for t, cot, kieu in them:
+        # Đầu chứng từ kiểu mới (mg 0496 đã gỡ cột đơn / CK / kê): CK / kê nằm ở phần chứng từ.
+        if t == "sales_invoices" and not hd_cu and cot != "ke_thue_tndn_pct":
+            continue
         if t in co_san and cot not in co_san[t]:
             db.execute(text(f"ALTER TABLE {t} ADD COLUMN {cot} {kieu}"))
     if "phieu_chi_ck_ke" not in bang and "payment_vouchers" in bang and "sales_invoices" in bang:
@@ -19616,6 +19638,8 @@ def _migrate_luot_xuat_thuong_mai(db: Session) -> None:
     for t in ("stock_requests", "sales_invoices"):
         if t not in bang:
             continue
+        if t == "sales_invoices" and "order_id" not in _existing_columns(insp, t):
+            continue   # đầu chứng từ kiểu mới (mg 0496): lượt xuất nằm ở dòng chứng từ
         if "luot_xuat_tm_id" not in _existing_columns(insp, t):
             db.execute(text(f"ALTER TABLE {t} ADD COLUMN luot_xuat_tm_id INTEGER"))
         db.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{t}_luot_xuat_tm_id ON {t} (luot_xuat_tm_id)"))
@@ -20529,6 +20553,541 @@ def _migrate_ptg_so_kem_tay(db: Session) -> None:
 
 
 MIGRATIONS.append(("0492_ptg_so_kem_tay", _migrate_ptg_so_kem_tay))
+
+
+def _migrate_chung_tu_ban(db: Session) -> None:
+    """0493 (04/12/2026) — `sales_invoices` thành đầu CHỨNG TỪ BÁN (gộp nhiều đơn, có dòng, có phần).
+
+    docs/superpowers/specs/2026-12-04-hoa-don-ban-mua-design.md §7, §11.1–11.2.
+
+    · Cột mới trên đầu: `ngay_chung_tu`, `loai`, `ngay_tinh_han`, `thay_boi_id`, `het_hieu_luc_tu`,
+      `tien_truoc_thue`, `tien_thue`. `order_id`, `invoice_symbol`, `invoice_number`, `invoice_date`
+      nới nullable (chỉ Postgres cần ALTER). GIỮ các cột cũ `order_id`, `delivery_trip_id`,
+      `luot_xuat_tm_id`, `chiet_khau`, `ke_gia`, `ke_thue_*` cho code cũ — Task 3 mới gỡ.
+    · Bảng mới `sales_invoice_lines`, `sales_invoice_parts`.
+    · Chuỗi rỗng ở ký hiệu / số đổi thành NULL; unique (ký hiệu, số) dựng lại (DROP cả CONSTRAINT lẫn
+      INDEX, vì DB nâng cấp dần có thể mang index còn DB trắng mang constraint).
+    · Mỗi hóa đơn cũ chưa có dòng: `ngay_chung_tu` = `ngay_tinh_han` = `invoice_date`, `loai` = 'goc',
+      `customer_id` từ đơn; dòng `hang` theo giá trị từng dòng đơn của lượt đã gắn (tính bằng
+      `hoa_don_ban/gia_tri_luot.py`), hóa đơn không gắn lượt (hoặc tiền khác giá trị lượt) một dòng
+      `khac` trỏ đơn; phần lấy chiết khấu / kê / thuế TNDN từ đầu cũ và `contact_id` từ đơn.
+    Idempotent; backfill bằng raw SQL nêu đích danh cột."""
+    from .models.accounting import SalesInvoiceLine, SalesInvoicePart
+    from .services.hoa_don_ban.gia_tri_luot import gia_tri_theo_dong_luot
+    from .services.hoa_don_ban.phan import dong_cho_chung_tu_cu
+
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = set(insp.get_table_names())
+    if "sales_invoices" not in bang:
+        return
+    # Đọc HẾT cấu trúc TRƯỚC lệnh ghi đầu tiên (inspector dùng kết nối khác với phiên này).
+    cot_hd = {c["name"]: c for c in insp.get_columns("sales_invoices")}
+    cot_don = _existing_columns(insp, "orders") if "orders" in bang else set()
+    pg = bind.dialect.name == "postgresql"
+
+    moi = (
+        ("ngay_chung_tu", "DATE"),
+        ("loai", "VARCHAR(16) NOT NULL DEFAULT 'goc'"),
+        ("ngay_tinh_han", "DATE"),
+        ("thay_boi_id", "INTEGER REFERENCES sales_invoices(id) ON DELETE SET NULL"),
+        ("het_hieu_luc_tu", "DATE"),
+        ("tien_truoc_thue", "BIGINT NOT NULL DEFAULT 0"),
+        ("tien_thue", "BIGINT NOT NULL DEFAULT 0"),
+    )
+    for ten, kieu in moi:
+        if ten not in cot_hd:
+            db.execute(text(f"ALTER TABLE sales_invoices ADD COLUMN {ten} {kieu}"))
+    db.execute(text("CREATE INDEX IF NOT EXISTS ix_sales_invoices_ngay_chung_tu ON sales_invoices (ngay_chung_tu)"))
+    db.execute(text("CREATE INDEX IF NOT EXISTS ix_sales_invoices_thay_boi_id ON sales_invoices (thay_boi_id)"))
+
+    # Hai bảng mới: dùng chính kết nối của phiên để không chờ khoá của ALTER ở trên.
+    ket_noi = db.connection()
+    SalesInvoiceLine.__table__.create(ket_noi, checkfirst=True)
+    SalesInvoicePart.__table__.create(ket_noi, checkfirst=True)
+
+    if pg:
+        for ten in ("order_id", "invoice_symbol", "invoice_number", "invoice_date"):
+            if ten in cot_hd and not cot_hd[ten]["nullable"]:
+                db.execute(text(f"ALTER TABLE sales_invoices ALTER COLUMN {ten} DROP NOT NULL"))
+    # SQLite không DROP NOT NULL được: chỉ đổi chuỗi rỗng ở cột đã cho phép NULL.
+    cho_null = {t for t in ("invoice_symbol", "invoice_number") if cot_hd.get(t, {}).get("nullable", True) or pg}
+    for ten in cho_null:
+        if ten in cot_hd:
+            db.execute(text(f"UPDATE sales_invoices SET {ten} = NULL WHERE TRIM({ten}) = ''"))
+
+    # Unique (ký hiệu, số) dựng lại: DROP cả CONSTRAINT lẫn INDEX rồi mới tạo.
+    if pg:
+        db.execute(text("ALTER TABLE sales_invoices DROP CONSTRAINT IF EXISTS uq_sales_invoice_symbol_number"))
+    db.execute(text("DROP INDEX IF EXISTS uq_sales_invoice_symbol_number"))
+    db.execute(text(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_sales_invoice_symbol_number "
+        "ON sales_invoices (invoice_symbol, invoice_number)"
+    ))
+
+    # Backfill đầu chứng từ.
+    if "invoice_date" in cot_hd:
+        db.execute(text(
+            "UPDATE sales_invoices SET ngay_chung_tu = invoice_date WHERE ngay_chung_tu IS NULL"))
+        db.execute(text(
+            "UPDATE sales_invoices SET ngay_tinh_han = COALESCE(ngay_chung_tu, invoice_date) "
+            "WHERE ngay_tinh_han IS NULL"))
+    if "order_id" in cot_hd:
+        db.execute(text(
+            "UPDATE sales_invoices SET customer_id = "
+            "(SELECT o.customer_id FROM orders o WHERE o.id = sales_invoices.order_id) "
+            "WHERE customer_id IS NULL AND order_id IS NOT NULL"))
+
+    # Dòng và phần cho hóa đơn cũ chưa có dòng.
+    co_dong = {int(r[0]) for r in db.execute(text("SELECT DISTINCT sales_invoice_id FROM sales_invoice_lines")).all()}
+    if "order_id" in cot_hd:
+        # Cột cũ nào đã gỡ (DB nâng cấp sau mg 0496) thì thay bằng giá trị rỗng.
+        bieu_thuc = ", ".join(
+            c if c in cot_hd else ("NULL" if c.endswith("_id") else "0")
+            for c in ("chiet_khau", "ke_gia", "ke_thue_tndn", "delivery_trip_id", "luot_xuat_tm_id"))
+        cu = db.execute(text(
+            f"SELECT id, order_id, amount_vnd, {bieu_thuc} "
+            "FROM sales_invoices WHERE order_id IS NOT NULL ORDER BY id"
+        )).all()
+    else:
+        cu = []
+    ket_qua_don: dict[int, dict] = {}
+    cot_lien_he = "contact_id" in cot_don
+    for hd_id, order_id, amount, ck, ke, thue, trip_id, tm_id in cu:
+        if int(hd_id) in co_dong:
+            continue
+        ket_qua = None
+        if trip_id or tm_id:
+            if int(order_id) not in ket_qua_don:
+                ket_qua_don[int(order_id)] = gia_tri_theo_dong_luot(db, int(order_id))
+            ket_qua = ket_qua_don[int(order_id)]
+        dong = dong_cho_chung_tu_cu(
+            order_id=int(order_id), amount_vnd=int(amount or 0), chiet_khau=int(ck or 0),
+            ke_gia=int(ke or 0), ket_qua=ket_qua,
+            delivery_trip_id=int(trip_id) if trip_id else None,
+            luot_xuat_tm_id=int(tm_id) if tm_id else None,
+        )
+        for d in dong:
+            db.execute(text(
+                "INSERT INTO sales_invoice_lines (sales_invoice_id, kind, order_id, order_line_id, "
+                "delivery_trip_id, luot_xuat_tm_id, dien_giai, qty, don_gia, vat_pct, tien_truoc_thue, "
+                "tien_thue, thanh_tien, chiet_khau, ke_gia) VALUES (:hd, :kind, :order_id, :order_line_id, "
+                ":delivery_trip_id, :luot_xuat_tm_id, :dien_giai, :qty, :don_gia, :vat_pct, "
+                ":tien_truoc_thue, :tien_thue, :thanh_tien, :chiet_khau, :ke_gia)"
+            ), {"hd": int(hd_id), **d})
+        lien_he = None
+        if cot_lien_he:
+            lien_he = db.execute(text("SELECT contact_id FROM orders WHERE id = :o"),
+                                 {"o": int(order_id)}).scalar()
+        db.execute(text(
+            "INSERT INTO sales_invoice_parts (sales_invoice_id, order_id, contact_id, amount_vnd, "
+            "tien_truoc_thue, tien_thue, chiet_khau, ke_gia, ke_thue_tndn) VALUES (:hd, :o, :c, :a, "
+            ":bt, :t, :ck, :ke, :tn)"
+        ), {"hd": int(hd_id), "o": int(order_id), "c": lien_he, "a": int(amount or 0),
+            "bt": sum(d["tien_truoc_thue"] for d in dong), "t": sum(d["tien_thue"] for d in dong),
+            "ck": int(ck or 0), "ke": int(ke or 0), "tn": int(thue or 0)})
+        db.execute(text(
+            "UPDATE sales_invoices SET tien_truoc_thue = :bt, tien_thue = :t WHERE id = :hd"
+        ), {"bt": sum(d["tien_truoc_thue"] for d in dong), "t": sum(d["tien_thue"] for d in dong),
+            "hd": int(hd_id)})
+
+    if pg:
+        for ten in ("ngay_chung_tu", "ngay_tinh_han", "customer_id"):
+            con_null = db.execute(text(f"SELECT COUNT(*) FROM sales_invoices WHERE {ten} IS NULL")).scalar()
+            if not con_null:
+                db.execute(text(f"ALTER TABLE sales_invoices ALTER COLUMN {ten} SET NOT NULL"))
+    db.commit()
+
+
+MIGRATIONS.append(("0493_chung_tu_ban", _migrate_chung_tu_ban))
+
+
+def _migrate_hoa_don_mua(db: Session) -> None:
+    """0500 (04/12/2026) — HÓA ĐƠN MUA thành chứng từ riêng (`purchase_invoices` + dòng), gỡ ba cột
+    hóa đơn khỏi đợt giao.
+
+    docs/superpowers/specs/2026-12-04-hoa-don-ban-mua-design.md §5, §11.6.
+
+    · Bảng mới `purchase_invoices`, `purchase_invoice_lines` (đã có nếu `create_all` dựng sẵn).
+    · `purchase_attachments`: thêm `purchase_invoice_id` (+ index); Postgres nới `purchase_request_id`
+      cho NULL (file của hoá đơn không thuộc một phiếu mua).
+    · Dữ liệu CŨ: mỗi cụm đợt giao cùng (nhà cung cấp, ký hiệu, số hoá đơn) thành MỘT hoá đơn có dòng
+      `hang` cho mọi dòng đợt; tiền dòng do `chia_du_dot_tu_so` chia (đúng công thức công nợ), ba số
+      gõ = tổng tiền máy tính (hoá đơn cũ không có số gõ riêng nên không thể "lệch"); file `hoa_don`
+      của các đợt đó nối sang hoá đơn mới.
+    · Gỡ `purchase_deliveries.invoice_symbol/number/date` + index số hoá đơn — CHỈ khi mọi đợt có số
+      hoá đơn đã chuyển hết (đợt của phiếu chưa có nhà cung cấp không dựng được hoá đơn ⇒ giữ cột).
+
+    Đọc HẾT cấu trúc bằng inspector TRƯỚC lệnh ghi đầu tiên. Backfill bằng raw SQL nêu đích danh cột
+    (ORM full-select sẽ nổ khi model đã bỏ cột còn DB chưa). Idempotent."""
+    from datetime import date as _date
+
+    from .models.purchase import PurchaseInvoice, PurchaseInvoiceLine
+    from .services.hoa_don_mua.ghi import tach_thue
+    from .services.purchase_service import chia_du_dot_tu_so
+
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = set(insp.get_table_names())
+    if "purchase_deliveries" not in bang or "purchase_attachments" not in bang:
+        return
+    pg = (bind.dialect.name or "").startswith("postgres")
+    cot_dot = _existing_columns(insp, "purchase_deliveries")
+    cot_file = _existing_columns(insp, "purchase_attachments")
+    con_cot_cu = {"invoice_symbol", "invoice_number", "invoice_date"} <= cot_dot
+    chi_muc_dot = {i["name"] for i in insp.get_indexes("purchase_deliveries")}
+    chi_muc_file = {i["name"] for i in insp.get_indexes("purchase_attachments")}
+
+    for model in (PurchaseInvoice, PurchaseInvoiceLine):
+        if model.__table__.name not in bang:
+            model.__table__.create(bind=bind, checkfirst=True)
+
+    if "purchase_invoice_id" not in cot_file:
+        db.execute(text(
+            "ALTER TABLE purchase_attachments ADD COLUMN purchase_invoice_id INTEGER "
+            "REFERENCES purchase_invoices(id) ON DELETE CASCADE"
+        ))
+    if "ix_purchase_attachments_purchase_invoice_id" not in chi_muc_file:
+        db.execute(text(
+            "CREATE INDEX IF NOT EXISTS ix_purchase_attachments_purchase_invoice_id "
+            "ON purchase_attachments (purchase_invoice_id)"
+        ))
+    if pg:
+        db.execute(text("ALTER TABLE purchase_attachments ALTER COLUMN purchase_request_id DROP NOT NULL"))
+
+    chua_chuyen = 0
+    if con_cot_cu:
+        rows = db.execute(text(
+            "SELECT d.id, d.purchase_request_id, d.delivery_date, d.due_date, d.invoice_symbol, "
+            "d.invoice_number, d.invoice_date, r.supplier_id "
+            "FROM purchase_deliveries d JOIN purchase_requests r ON r.id = d.purchase_request_id "
+            "WHERE d.invoice_number IS NOT NULL AND TRIM(d.invoice_number) <> ''"
+        )).all()
+        cum: dict[tuple, list] = {}
+        for d_id, po_id, ngay_giao, han, ky, so, ngay_hd, ncc in rows:
+            if ncc is None:
+                chua_chuyen += 1
+                continue
+            cum.setdefault((int(ncc), (ky or "").strip(), so.strip()), []).append(
+                (int(d_id), int(po_id), ngay_giao, han, ngay_hd)
+            )
+
+        # Tiền từng dòng đợt: chia một lần cho mỗi phiếu mua có đợt cần chuyển.
+        thanh_tien: dict[int, int] = {}
+        nhan_dong: dict[int, tuple[int, int, float]] = {}  # dl_id -> (delivery_id, po_id, nhan)
+        vat_dong: dict[int, float] = {}
+        gia_dong: dict[int, int] = {}
+        can_phieu = sorted({po for ds in cum.values() for _, po, *_ in ds})
+        for po_id in can_phieu:
+            dat = db.execute(text(
+                "SELECT id, quantity, expected_unit_price, discount_percent, vat_percent "
+                "FROM purchase_request_lines WHERE purchase_request_id = :p"
+            ), {"p": po_id}).all()
+            dong_dat = {int(i): (float(q), int(g), float(ck or 0), float(v or 0)) for i, q, g, ck, v in dat}
+            for i, _q, g, _ck, v in dat:
+                vat_dong[int(i)] = float(v or 0)
+                gia_dong[int(i)] = int(g)
+            dots = db.execute(text(
+                "SELECT id, delivery_date, seq_no FROM purchase_deliveries "
+                "WHERE purchase_request_id = :p ORDER BY delivery_date, seq_no"
+            ), {"p": po_id}).all()
+            ds = []
+            for d_id, _ng, _sq in dots:
+                ls = db.execute(text(
+                    "SELECT id, purchase_request_line_id, quantity FROM purchase_delivery_lines "
+                    "WHERE delivery_id = :d ORDER BY id"
+                ), {"d": int(d_id)}).all()
+                ds.append((int(d_id), [(int(a), int(b), float(c)) for a, b, c in ls]))
+            chia = chia_du_dot_tu_so(dong_dat, ds)
+            for d_id, dong in ds:
+                for dl_id, line_id, nhan in dong:
+                    thanh_tien[dl_id] = int(chia[d_id]["lines"].get(dl_id, {}).get("thanh_tien", 0))
+                    nhan_dong[dl_id] = (d_id, po_id, nhan, line_id)
+
+        for (ncc, ky, so), dots_cum in sorted(cum.items()):
+            if db.execute(text(
+                "SELECT 1 FROM purchase_invoices WHERE supplier_id = :s AND invoice_symbol = :k "
+                "AND invoice_number = :n"
+            ), {"s": ncc, "k": ky, "n": so}).first():
+                continue  # đã chuyển ở lần chạy trước
+            ds_ids = [d for d, *_ in dots_cum]
+            ngay_hd = min(
+                (x[4] for x in dots_cum if x[4] is not None),
+                default=min(x[2] for x in dots_cum),
+            )
+            if isinstance(ngay_hd, str):
+                ngay_hd = _date.fromisoformat(ngay_hd[:10])
+            han_cum = min((x[3] for x in dots_cum if x[3] is not None), default=None)
+            dong_ra = []
+            for d_id in ds_ids:
+                for dl_id, (dd, po_id, nhan, line_id) in sorted(nhan_dong.items()):
+                    if dd != d_id or nhan <= 0:
+                        continue
+                    tien = thanh_tien.get(dl_id, 0)
+                    truoc, thue = tach_thue(tien, vat_dong.get(line_id, 0.0))
+                    dong_ra.append({
+                        "dl": dl_id, "po": po_id, "qty": nhan, "gia": gia_dong.get(line_id, 0),
+                        "vat": vat_dong.get(line_id, 0.0), "truoc": truoc, "thue": thue, "tong": tien,
+                    })
+            if not dong_ra:
+                continue
+            tt, th, tg = (sum(d[k] for d in dong_ra) for k in ("truoc", "thue", "tong"))
+            hd_id = db.execute(text(
+                "INSERT INTO purchase_invoices (supplier_id, invoice_symbol, invoice_number, invoice_date, "
+                "tien_truoc_thue_go, tien_thue_go, tong_go, status, due_date, created_at, updated_at) "
+                "VALUES (:s, :k, :n, :ngay, :tt, :th, :tg, 'issued', :han, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) "
+                "RETURNING id"
+            ), {"s": ncc, "k": ky, "n": so, "ngay": ngay_hd, "tt": tt, "th": th, "tg": tg,
+                "han": han_cum}).scalar()
+            for d in dong_ra:
+                db.execute(text(
+                    "INSERT INTO purchase_invoice_lines (purchase_invoice_id, kind, purchase_delivery_line_id, "
+                    "purchase_request_id, qty, don_gia, vat_pct, tien_truoc_thue, tien_thue, thanh_tien) "
+                    "VALUES (:hd, 'hang', :dl, :po, :qty, :gia, :vat, :truoc, :thue, :tong)"
+                ), {"hd": int(hd_id), **d})
+            db.execute(text(
+                "UPDATE purchase_attachments SET purchase_invoice_id = :hd "
+                "WHERE kind = 'hoa_don' AND purchase_invoice_id IS NULL AND delivery_id IN ("
+                + ", ".join(str(int(i)) for i in ds_ids) + ")"
+            ), {"hd": int(hd_id)})
+
+    if con_cot_cu and not chua_chuyen:
+        if "ix_purchase_deliveries_invoice_number" in chi_muc_dot:
+            db.execute(text("DROP INDEX IF EXISTS ix_purchase_deliveries_invoice_number"))
+        for cot in ("invoice_symbol", "invoice_number", "invoice_date"):
+            db.execute(text(f"ALTER TABLE purchase_deliveries DROP COLUMN {cot}"))
+    elif "invoice_number" not in cot_dot:
+        # DB trắng: create_all không còn ba cột, nhưng 0404 đã thêm lại `invoice_symbol` (và có thể
+        # `invoice_date`). Không có số hoá đơn thì không có gì để chuyển ⇒ gỡ cột sót.
+        for cot in ("invoice_symbol", "invoice_date"):
+            if cot in cot_dot:
+                db.execute(text(f"ALTER TABLE purchase_deliveries DROP COLUMN {cot}"))
+    db.commit()
+
+
+MIGRATIONS.append(("0500_hoa_don_mua", _migrate_hoa_don_mua))
+
+
+def _migrate_chep_quyen_hoa_don_mua(db: Session) -> None:
+    """0501 (04/12/2026) — module quyền `hoa_don_mua` (Hóa đơn mua).
+
+    Vai đang có Thao tác `thu_mua` (người ghi đợt giao, trước đây gắn số hoá đơn bằng đúng ô đó) được
+    Xem / Tạo / Sửa / Huỷ `hoa_don_mua`; phạm vi `all`. Không cấp Xóa (ô chết). Idempotent: không đẻ
+    hàng trùng, không đè hàng đã có."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = set(insp.get_table_names())
+    if not {"modules", "role_permissions"} <= bang:
+        return
+    co_huy = "can_cancel" in _existing_columns(insp, "role_permissions")
+    db.execute(
+        text("INSERT INTO modules (key, label, created_at) "
+             "SELECT :k, :l, CURRENT_TIMESTAMP "
+             "WHERE NOT EXISTS (SELECT 1 FROM modules WHERE key = :k)"),
+        {"k": "hoa_don_mua", "l": "Hóa đơn mua"},
+    )
+    cot_huy = ", can_cancel" if co_huy else ""
+    val_huy = ", true" if co_huy else ""
+    db.execute(
+        text(
+            "INSERT INTO role_permissions "
+            f"(module_key, role_id, can_read, can_create, can_update, can_delete, scope{cot_huy}) "
+            f"SELECT :k, rp.role_id, true, true, true, false, 'all'{val_huy} "
+            "FROM role_permissions rp "
+            "WHERE rp.module_key = 'thu_mua' AND rp.can_update = true AND NOT EXISTS ("
+            "  SELECT 1 FROM role_permissions x "
+            "  WHERE x.role_id = rp.role_id AND x.module_key = :k)"
+        ),
+        {"k": "hoa_don_mua"},
+    )
+    db.commit()
+
+
+MIGRATIONS.append(("0501_chep_quyen_hoa_don_mua", _migrate_chep_quyen_hoa_don_mua))
+
+
+def _migrate_hoa_don_ban_quyen_ghi_chu(db: Session) -> None:
+    """0494 (04/12/2026) — module quyền `hoa_don_ban` (Hóa đơn bán) + cột `sales_invoices.ghi_chu`.
+
+    Quyền chép theo §11.7: vai có `phieu_thu:create` được Xem / Tạo / Sửa; vai có
+    `phieu_thu:can_cancel` được Huỷ (kèm Xem nếu chưa có dòng nào). Phạm vi `all`, không cấp Xóa.
+    Idempotent: không đẻ hàng trùng, không đè hàng đã có."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = set(insp.get_table_names())
+    cot_hd = _existing_columns(insp, "sales_invoices") if "sales_invoices" in bang else set()
+    co_rp = {"modules", "role_permissions"} <= bang
+    co_huy = co_rp and "can_cancel" in _existing_columns(insp, "role_permissions")
+    if cot_hd and "ghi_chu" not in cot_hd:
+        db.execute(text("ALTER TABLE sales_invoices ADD COLUMN ghi_chu TEXT"))
+    if not co_rp:
+        db.commit()
+        return
+    db.execute(
+        text("INSERT INTO modules (key, label, created_at) "
+             "SELECT :k, :l, CURRENT_TIMESTAMP "
+             "WHERE NOT EXISTS (SELECT 1 FROM modules WHERE key = :k)"),
+        {"k": "hoa_don_ban", "l": "Hóa đơn bán"},
+    )
+    cot_huy = ", can_cancel" if co_huy else ""
+    # 1) vai có Tạo phiếu thu: Xem/Tạo/Sửa; Huỷ theo ô Huỷ phiếu thu của chính vai đó.
+    val_huy = ", rp.can_cancel" if co_huy else ""
+    db.execute(
+        text(
+            "INSERT INTO role_permissions "
+            f"(module_key, role_id, can_read, can_create, can_update, can_delete, scope{cot_huy}) "
+            f"SELECT :k, rp.role_id, true, true, true, false, 'all'{val_huy} "
+            "FROM role_permissions rp "
+            "WHERE rp.module_key = 'phieu_thu' AND rp.can_create = true AND NOT EXISTS ("
+            "  SELECT 1 FROM role_permissions x "
+            "  WHERE x.role_id = rp.role_id AND x.module_key = :k)"
+        ),
+        {"k": "hoa_don_ban"},
+    )
+    # 2) vai chỉ có Huỷ phiếu thu (không Tạo): được Huỷ + Xem để thấy bản ghi mà huỷ.
+    if co_huy:
+        db.execute(
+            text(
+                "INSERT INTO role_permissions "
+                "(module_key, role_id, can_read, can_create, can_update, can_delete, scope, can_cancel) "
+                "SELECT :k, rp.role_id, true, false, false, false, 'all', true "
+                "FROM role_permissions rp "
+                "WHERE rp.module_key = 'phieu_thu' AND rp.can_cancel = true AND NOT EXISTS ("
+                "  SELECT 1 FROM role_permissions x "
+                "  WHERE x.role_id = rp.role_id AND x.module_key = :k)"
+            ),
+            {"k": "hoa_don_ban"},
+        )
+    db.commit()
+
+
+MIGRATIONS.append(("0494_hoa_don_ban_quyen_ghi_chu", _migrate_hoa_don_ban_quyen_ghi_chu))
+
+
+def _migrate_phieu_chi_ck_ke_theo_phan(db: Session) -> None:
+    """0495 (04/12/2026) — `phieu_chi_ck_ke.order_id`: CK / kê chi theo PHẦN (chứng từ, đơn).
+
+    Chứng từ bán gộp nhiều đơn: phiếu chi CK / kê trả cho một phần nên dòng chi phải nêu rõ đơn
+    (spec 2026-12-04-hoa-don-ban-mua-design.md §11.3). Dòng cũ lấy đơn của chứng từ: đầu chứng từ cũ
+    `sales_invoices.order_id` nếu còn cột, không thì đơn của phần đầu tiên (nhỏ nhất). Raw SQL nêu
+    đích danh cột; đọc inspector TRƯỚC lệnh ghi; idempotent."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = set(insp.get_table_names())
+    if "phieu_chi_ck_ke" not in bang:
+        return
+    cot = _existing_columns(insp, "phieu_chi_ck_ke")
+    cot_hd = _existing_columns(insp, "sales_invoices") if "sales_invoices" in bang else set()
+    co_phan = "sales_invoice_parts" in bang
+    if "order_id" not in cot:
+        db.execute(text(
+            "ALTER TABLE phieu_chi_ck_ke ADD COLUMN order_id INTEGER REFERENCES orders(id) ON DELETE RESTRICT"))
+    db.execute(text("CREATE INDEX IF NOT EXISTS ix_phieu_chi_ck_ke_order_id ON phieu_chi_ck_ke (order_id)"))
+    if "order_id" in cot_hd:
+        db.execute(text(
+            "UPDATE phieu_chi_ck_ke SET order_id = "
+            "(SELECT s.order_id FROM sales_invoices s WHERE s.id = phieu_chi_ck_ke.sales_invoice_id) "
+            "WHERE order_id IS NULL"))
+    if co_phan:
+        db.execute(text(
+            "UPDATE phieu_chi_ck_ke SET order_id = "
+            "(SELECT MIN(p.order_id) FROM sales_invoice_parts p "
+            "WHERE p.sales_invoice_id = phieu_chi_ck_ke.sales_invoice_id) "
+            "WHERE order_id IS NULL"))
+    if bind.dialect.name == "postgresql":
+        con_null = db.execute(text("SELECT COUNT(*) FROM phieu_chi_ck_ke WHERE order_id IS NULL")).scalar()
+        if not con_null:
+            db.execute(text("ALTER TABLE phieu_chi_ck_ke ALTER COLUMN order_id SET NOT NULL"))
+    db.commit()
+
+
+MIGRATIONS.append(("0495_phieu_chi_ck_ke_order_id", _migrate_phieu_chi_ck_ke_theo_phan))
+
+
+def _migrate_go_cot_cu_chung_tu_ban(db: Session) -> None:
+    """0496 (04/12/2026) — gỡ các cột cũ của đầu chứng từ bán: `order_id`, `delivery_trip_id`,
+    `luot_xuat_tm_id`, `chiet_khau`, `ke_gia`, `ke_thue_tndn`.
+
+    Mọi reader công nợ đã đọc PHẦN (`sales_invoice_parts`) và DÒNG (`sales_invoice_lines`) — đơn nằm ở
+    phần, lượt nằm ở dòng, CK / kê / thuế TNDN nằm ở phần. Chỉ gỡ khi mọi chứng từ cũ ĐÃ có phần
+    (mg 0493 dựng): chứng từ còn thiếu phần thì dừng, không mất đường lui. Index trên cột gỡ trước.
+    Best-effort mỗi câu (SQLite cũ có thể từ chối DROP COLUMN cột có khoá ngoại → cột mồ côi vô hại,
+    vì cột mới của ORM không còn ghi vào). Idempotent."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = set(insp.get_table_names())
+    if "sales_invoices" not in bang:
+        return
+    cot = _existing_columns(insp, "sales_invoices")
+    cu = [c for c in ("order_id", "delivery_trip_id", "luot_xuat_tm_id", "chiet_khau", "ke_gia", "ke_thue_tndn")
+          if c in cot]
+    if not cu:
+        return
+    if "sales_invoice_parts" in bang and "order_id" in cot:
+        thieu = db.execute(text(
+            "SELECT COUNT(*) FROM sales_invoices s WHERE s.order_id IS NOT NULL AND NOT EXISTS "
+            "(SELECT 1 FROM sales_invoice_parts p WHERE p.sales_invoice_id = s.id)")).scalar()
+        if thieu:
+            return
+    pg = bind.dialect.name == "postgresql"
+
+    def chay(sql: str) -> None:
+        try:
+            db.execute(text(sql))
+            db.commit()
+        except Exception:
+            db.rollback()
+
+    for c in cu:
+        chay(f"DROP INDEX IF EXISTS ix_sales_invoices_{c}")
+        if pg:
+            chay(f"ALTER TABLE sales_invoices DROP COLUMN IF EXISTS {c}")
+        else:
+            chay(f"ALTER TABLE sales_invoices DROP COLUMN {c}")
+
+
+MIGRATIONS.append(("0496_go_cot_cu_chung_tu_ban", _migrate_go_cot_cu_chung_tu_ban))
+
+
+def _migrate_phieu_chi_dong_hoa_don_mua(db: Session) -> None:
+    """0497 (04/12/2026) — phiếu chi trỏ được HÓA ĐƠN MUA (công nợ dịch vụ, spec §5.3, §11.6).
+
+    `payment_voucher_lines`: `purchase_request_id` nới NULLABLE, thêm `purchase_invoice_id` (FK
+    `purchase_invoices`, RESTRICT) và CHECK `ck_payment_voucher_line_nguon` — đúng MỘT trong hai cột có
+    giá trị. Dòng cũ đều có phiếu mua nên thoả CHECK sẵn. Raw SQL; đọc inspector và `pg_constraint`
+    TRƯỚC lệnh ghi đầu tiên (mỗi lần gọi inspector trả kết nối về pool, trên SQLite `:memory:` nó
+    rollback luôn lệnh chưa commit). Idempotent.
+
+    SQLite chỉ có ADD COLUMN: không gỡ được NOT NULL / không thêm CHECK lên bảng đã có — DB SQLite thật
+    chỉ là DB thử (pytest dựng bảng mới bằng `create_all`, đã có sẵn cả hai), dev và production là
+    Postgres."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = set(insp.get_table_names())
+    if not {"payment_voucher_lines", "purchase_invoices"} <= bang:
+        return
+    cot = _existing_columns(insp, "payment_voucher_lines")
+    pg = bind.dialect.name == "postgresql"
+    co_check = bool(pg and db.execute(text(
+        "SELECT 1 FROM pg_constraint WHERE conname = 'ck_payment_voucher_line_nguon'")).first())
+    if "purchase_invoice_id" not in cot:
+        db.execute(text(
+            "ALTER TABLE payment_voucher_lines ADD COLUMN purchase_invoice_id INTEGER "
+            "REFERENCES purchase_invoices(id) ON DELETE RESTRICT"))
+    db.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_payment_voucher_lines_purchase_invoice_id "
+        "ON payment_voucher_lines (purchase_invoice_id)"))
+    if pg:
+        db.execute(text("ALTER TABLE payment_voucher_lines ALTER COLUMN purchase_request_id DROP NOT NULL"))
+        if not co_check:
+            db.execute(text(
+                "ALTER TABLE payment_voucher_lines ADD CONSTRAINT ck_payment_voucher_line_nguon CHECK ("
+                "(purchase_request_id IS NOT NULL AND purchase_invoice_id IS NULL) "
+                "OR (purchase_request_id IS NULL AND purchase_invoice_id IS NOT NULL))"))
+    db.commit()
+
+
+MIGRATIONS.append(("0497_phieu_chi_dong_hoa_don_mua", _migrate_phieu_chi_dong_hoa_don_mua))
 
 
 def _migrate_may_cham_cong(db: Session) -> None:

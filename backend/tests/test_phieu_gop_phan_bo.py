@@ -4,6 +4,7 @@ Bảng phân bổ `payment_voucher_lines` / `payment_receipt_lines` là nguồn 
 đi vào chứng từ nào". Phiếu một chứng từ vẫn mang nguồn trên đầu phiếu và tự có đúng một dòng.
 """
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 from sqlalchemy import text
 
@@ -64,7 +65,7 @@ def test_phieu_chi_le_tu_co_dung_mot_dong(client):
 def test_phieu_thu_le_tu_co_dong_va_khach(client):
     h = _headers(client)
     don, kh = _sales_order(total=1_000_000, suffix="GL1")
-    r = client.post("/api/accounting/sales-invoices", json=_invoice_payload(don, number="GL-1", amount=600_000), headers=h)
+    r = ghi_theo_payload_cu(client, h, _invoice_payload(don, number="GL-1", amount=600_000))
     assert r.status_code == 201, r.text
     pt = _thu_hd(client, h, r.json()["id"], 250_000)
     assert _dong_thu(pt["id"]) == [(don, r.json()["id"], 250_000)]
@@ -366,7 +367,7 @@ def test_phieu_thu_gop_tru_dung_tung_hoa_don_va_coc(client):
         repo = AccountingRepository(db)
         assert repo.received_deposit_sums([x, y, z]) == {z: 150_000}
         assert repo.received_deposit_sum(z) == 150_000
-        assert repo.received_invoice_receipt_sums([hd1["id"], hd2["id"]]) == {hd1["id"]: 300_000, hd2["id"]: 400_000}
+        assert repo.received_invoice_receipt_sums([hd1["id"], hd2["id"]]) == {(hd1["id"], x): 300_000, (hd2["id"], y): 400_000}
         assert z in repo.don_co_coc_da_thu()
         hd, thu = repo.hoa_don_va_da_thu_toi_ngay([x, y, z])
         assert thu == {x: 300_000, y: 400_000, z: 150_000}

@@ -293,9 +293,37 @@ def _ghi_dot(
         f"/api/purchase-requests/{purchase_id}/deliveries",
         json={
             "delivery_date": ngay or _hom_nay().isoformat(),
+            "lines": lines,
+        },
+        headers=headers,
+    )
+    assert r.status_code == expect, r.text
+    body = r.json()
+    if so_hd and expect == 200:
+        # Từ 04/12/2026 hoá đơn là chứng từ riêng (`/api/hoa-don-mua`), không còn ô trên đợt giao.
+        dot = max(body["deliveries"], key=lambda d: d["id"])
+        ghi_hoa_don(
+            client, headers, body["supplier_id"], dot["lines"], so_hd=so_hd,
+            ngay_hd=ngay_hd or ngay or _hom_nay().isoformat(),
+        )
+        body = client.get(f"/api/purchase-requests/{purchase_id}", headers=headers).json()
+    return body
+
+
+def ghi_hoa_don(client, headers, supplier_id: int, dong_dot: list[dict], *, so_hd: str,
+                ngay_hd: str, ky_hieu: str | None = None, expect: int = 201) -> dict:
+    """Ghi MỘT hoá đơn mua phủ trọn các dòng đợt đã cho (số nhận đủ)."""
+    r = client.post(
+        "/api/hoa-don-mua",
+        json={
+            "supplier_id": supplier_id,
+            "invoice_symbol": ky_hieu,
             "invoice_number": so_hd,
             "invoice_date": ngay_hd,
-            "lines": lines,
+            "lines": [
+                {"kind": "hang", "purchase_delivery_line_id": d["id"], "qty": d["quantity"]}
+                for d in dong_dot
+            ],
         },
         headers=headers,
     )
@@ -1210,8 +1238,10 @@ def test_so_ngay_cho_no_cua_ncc_suy_ra_han_tra(client):
         client, headers, don["id"],
         lines=[{"purchase_request_line_id": _dong_dau_tien(don), "quantity": 1000}],
         ngay=ngay_giao.isoformat(),
+        so_hd="HD-SO-NGAY",
         ngay_hd=ngay_hoa_don.isoformat(),
     )
+    # `_ghi_dot` trả phiếu đọc lại SAU khi ghi hoá đơn ⇒ hạn đã theo ngày hoá đơn.
     assert sau["deliveries"][0]["due_date"] == (
         ngay_hoa_don + timedelta(days=30)
     ).isoformat()
@@ -1340,7 +1370,7 @@ def test_ke_toan_xem_duoc_canh_bao_han_muc_ncc(client):
 
 
 def test_mot_hoa_don_phu_nhieu_dot_giao(client):
-    """NCC giao 3 đợt rồi mới xuất MỘT hoá đơn chung — gán một lần cho cả ba."""
+    """NCC giao 3 đợt rồi mới xuất MỘT hoá đơn chung — một hoá đơn phủ dòng của cả ba đợt."""
     headers = _headers(client)
     supplier = _supplier(client, headers, name="NCC Mot Hoa Don")
     don = _don(client, headers, supplier["id"])
@@ -1352,25 +1382,22 @@ def test_mot_hoa_don_phu_nhieu_dot_giao(client):
             client, headers, don["id"],
             lines=[{"purchase_request_line_id": dong, "quantity": sl}],
         )
-    ids = [d["id"] for d in sau["deliveries"]]
-    assert len(ids) == 3
+    dong_dot = [d["lines"][0] for d in sau["deliveries"]]
+    assert len(dong_dot) == 3
 
-    r = client.post(
-        f"/api/purchase-requests/{don['id']}/invoice",
-        json={
-            "delivery_ids": ids,
-            "invoice_number": "HD-0001",
-            "invoice_date": _hom_nay().isoformat(),
-        },
-        headers=headers,
+    hd = ghi_hoa_don(
+        client, headers, supplier["id"], dong_dot, so_hd="HD-0001", ngay_hd=_hom_nay().isoformat()
     )
-    assert r.status_code == 200, r.text
-    assert {d["invoice_number"] for d in r.json()["deliveries"]} == {"HD-0001"}
+    assert hd["so_dong_hang"] == 3
+    assert hd["lines"][0]["thanh_tien"] + hd["lines"][1]["thanh_tien"] + hd["lines"][2]["thanh_tien"] == 2_200_000
+    items = _cong_no_ncc(client, headers, supplier["id"])["items"]
+    assert {x["invoice_number"] for x in items} == {"HD-0001"}
 
 
 def test_ky_hieu_hoa_don_cua_dot_di_toi_cong_no_va_sao_ke(client):
     """Một hoá đơn đầu vào = cặp ký hiệu + số (13/10/2026). Ký hiệu chuẩn hoá viết hoa, đi tới
-    dòng công nợ của đợt và sao kê; sao kê tách số, ký hiệu, ngày hoá đơn khỏi ngày nhận hàng."""
+    dòng công nợ của đợt và sao kê; sao kê tách số, ký hiệu, ngày hoá đơn khỏi ngày nhận hàng.
+    Từ 04/12/2026 hoá đơn là chứng từ `/api/hoa-don-mua`, không còn ô trên đợt giao."""
     headers = _headers(client)
     supplier = _supplier(client, headers, name="NCC Ky Hieu")
     don = _don(client, headers, supplier["id"])
@@ -1380,26 +1407,19 @@ def test_ky_hieu_hoa_don_cua_dot_di_toi_cong_no_va_sao_ke(client):
     ngay_nhan = (hom_nay - timedelta(days=3)).isoformat()
     ngay_hd = (hom_nay - timedelta(days=1)).isoformat()
 
-    # Có ký hiệu mà không có số ⇒ chặn.
-    r = client.post(
-        f"/api/purchase-requests/{don['id']}/deliveries",
-        json={"delivery_date": ngay_nhan, "invoice_symbol": "1C26TAA",
-              "lines": [{"purchase_request_line_id": dong, "quantity": 300}]},
-        headers=headers,
+    sau = _ghi_dot(
+        client, headers, don["id"], ngay=ngay_nhan,
+        lines=[{"purchase_request_line_id": dong, "quantity": 300}],
     )
-    assert r.status_code == 422, r.text
-    assert "ký hiệu" in r.json()["detail"]
+    dot = sau["deliveries"][0]
+    # Phiếu mua và đợt giao KHÔNG còn trường hoá đơn nào.
+    assert not any(k.startswith("invoice_") or k == "hoa_don" for k in dot)
 
-    r = client.post(
-        f"/api/purchase-requests/{don['id']}/deliveries",
-        json={"delivery_date": ngay_nhan, "invoice_symbol": " 1c26taa ", "invoice_number": "0000811",
-              "invoice_date": ngay_hd, "lines": [{"purchase_request_line_id": dong, "quantity": 300}]},
-        headers=headers,
+    hd = ghi_hoa_don(
+        client, headers, supplier["id"], dot["lines"], so_hd="0000811", ngay_hd=ngay_hd,
+        ky_hieu=" 1c26taa ",
     )
-    assert r.status_code == 200, r.text
-    dot = r.json()["deliveries"][0]
-    assert dot["invoice_symbol"] == "1C26TAA"
-    assert dot["invoice_number"] == "0000811"
+    assert hd["invoice_symbol"] == "1C26TAA"
 
     muc = next(x for x in _cong_no_ncc(client, headers, supplier["id"])["items"] if x["delivery_id"] == dot["id"])
     assert (muc["invoice_symbol"], muc["invoice_number"], muc["invoice_date"]) == ("1C26TAA", "0000811", ngay_hd)
@@ -1416,21 +1436,15 @@ def test_ky_hieu_hoa_don_cua_dot_di_toi_cong_no_va_sao_ke(client):
         "0000811", "1C26TAA", ngay_hd, don["code"]
     )
 
-    # Gán hoá đơn khác cho đợt: đổi cả ký hiệu; gỡ số thì gỡ luôn ký hiệu.
-    r = client.post(
-        f"/api/purchase-requests/{don['id']}/invoice",
-        json={"delivery_ids": [dot["id"]], "invoice_symbol": "1c27tbb", "invoice_number": "0000005"},
-        headers=headers,
-    )
+    # Sửa ký hiệu trên hoá đơn đi tới công nợ; huỷ hoá đơn thì đợt về "chưa có hoá đơn".
+    r = client.patch(f"/api/hoa-don-mua/{hd['id']}", json={"invoice_symbol": "1c27tbb"}, headers=headers)
     assert r.status_code == 200, r.text
-    assert r.json()["deliveries"][0]["invoice_symbol"] == "1C27TBB"
-    r = client.post(
-        f"/api/purchase-requests/{don['id']}/invoice",
-        json={"delivery_ids": [dot["id"]], "invoice_number": None},
-        headers=headers,
-    )
+    muc = next(x for x in _cong_no_ncc(client, headers, supplier["id"])["items"] if x["delivery_id"] == dot["id"])
+    assert muc["invoice_symbol"] == "1C27TBB"
+    r = client.post(f"/api/hoa-don-mua/{hd['id']}/huy", json={"reason": "Nhập nhầm"}, headers=headers)
     assert r.status_code == 200, r.text
-    assert r.json()["deliveries"][0]["invoice_symbol"] is None
+    muc = next(x for x in _cong_no_ncc(client, headers, supplier["id"])["items"] if x["delivery_id"] == dot["id"])
+    assert muc["invoice_symbol"] is None and muc["invoice_number"] in (None, "")
 
 
 # --- hợp đồng + cọc dự kiến -------------------------------------------------

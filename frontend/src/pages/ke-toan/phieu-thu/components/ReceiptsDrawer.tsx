@@ -22,6 +22,7 @@ import {
 import { useAuth } from "../../../../auth/useAuth";
 import { Cum, TheNho } from "../../shared/Cum";
 import { ngay, ngayGio, tien, vietSo } from "../../shared/dinhDang";
+import { ngayChungTu, nhanHoaDon, soHoaDonHien } from "../../shared/phanHoaDon";
 import { RayThuocTinh, soPhieu } from "../../shared/LuoiGon";
 import { NganPhai } from "../../shared/NganPhai";
 import {
@@ -209,7 +210,7 @@ export function ReceiptsDrawer({
   const heQuaHuy =
     // Chỉ hoá đơn còn hiệu lực mới "quay lại còn nợ": hoá đơn đã hủy máy chủ ép còn nợ về 0.
     phieu.source_type === "sales_invoice" && phieu.status === "received" && hoaDon?.status === "issued"
-      ? `Hoá đơn ${hoaDon.invoice_number} sẽ quay lại còn nợ ${tien(hoaDon.remaining_amount + phieu.amount_vnd)}`
+      ? `Hoá đơn ${soHoaDonHien(hoaDon.invoice_number)} sẽ quay lại còn nợ ${tien(hoaDon.remaining_amount + phieu.amount_vnd)}`
       : phieu.source_type === "order_deposit" && phieu.status === "received"
         ? `${phieu.order_code ? `Đơn ${phieu.order_code}` : "Đơn bán"} sẽ bớt ${tien(phieu.amount_vnd)} đã cọc`
         : "Phiếu còn trong sổ với dấu Đã hủy";
@@ -385,11 +386,11 @@ export function ReceiptsDrawer({
                   <tbody>
                     {phieu.lines!.map((l) => {
                       // Đối chiếu chỉ có cho dòng hoá đơn (cọc không phải nợ).
-                      const dc = l.invoice_number
+                      const dc = l.sales_invoice_id != null || l.invoice_number
                         ? phieu.doi_chieu?.find((d) => d.order_code === l.order_code && d.invoice_number === l.invoice_number)
                         : undefined;
                       return (
-                        <tr key={l.sales_invoice_id != null ? `hd-${l.sales_invoice_id}` : `coc-${l.order_id}`}>
+                        <tr key={l.sales_invoice_id != null ? `hd-${l.sales_invoice_id}:${l.order_id}` : `coc-${l.order_id}`}>
                           <td>
                             {onMoDonBan ? (
                               <button type="button" className="kt-lk" onClick={() => onMoDonBan(l.order_id)}>{l.order_code}</button>
@@ -397,7 +398,7 @@ export function ReceiptsDrawer({
                               l.order_code
                             )}
                           </td>
-                          <td>{l.invoice_number ? `HĐ ${l.invoice_number}` : "Cọc"}</td>
+                          <td>{l.sales_invoice_id != null || l.invoice_number ? nhanHoaDon(l.invoice_number) : "Cọc"}</td>
                           <td className="n"><OSo so={dc?.truoc_do} /></td>
                           <td className="n">{vietSo(l.amount)}</td>
                           <td className="n"><OSo so={dc?.con_no_sau} /></td>
@@ -447,10 +448,10 @@ export function ReceiptsDrawer({
                     <tbody>
                       <tr>
                         <td style={{ whiteSpace: "normal", lineHeight: "20px" }}>
-                          <span className="kt-ma-hd">{[hoaDon.invoice_symbol, hoaDon.invoice_number].filter(Boolean).join(" ")}</span>
+                          <span className="kt-ma-hd">{hoaDon.invoice_number ? [hoaDon.invoice_symbol, hoaDon.invoice_number].filter(Boolean).join(" ") : soHoaDonHien(null)}</span>
                           {hoaDon.status === "cancelled" && <TheNho>Đã hủy</TheNho>}
                         </td>
-                        <td>{ngay(hoaDon.invoice_date)}</td>
+                        <td>{ngay(ngayChungTu(hoaDon))}</td>
                         <td className="n"><OSo so={hoaDon.amount_vnd} /></td>
                         <td className="n"><OSo so={hoaDon.deposit_offset_amount} /></td>
                         <td className="n"><OSo so={phieu.truoc_do} /></td>

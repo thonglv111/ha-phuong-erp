@@ -145,12 +145,17 @@ Nhóm A, nguồn và cấu hình cần thêm:
 - Bán hàng (BH):
   - Doanh thu 5112 lấy từ dòng đơn có `thanh_pham_id`.
   - Thuế 33311 tách theo `vat_pct_estimate` của dòng đơn.
-  - Số hóa đơn lấy từ `sales_invoices`.
-  - "Diễn giải chung" là số đơn ("ĐH 187/01-26").
-  - Số lượng và đơn giá lấy từ lượt giao.
-  - `sales_invoices` chỉ có tổng tiền, nên tách thuế phải dựa vào thuế suất ở dòng đơn.
+  - Số, ký hiệu và ngày hóa đơn lấy từ chứng từ bán `sales_invoices` (module Hóa đơn bán). Chứng từ
+    bán không số thì các ô này trống. Chỉ xuất chứng từ `status = issued`; chứng từ bị thay thế lấy
+    theo `het_hieu_luc_tu`.
+  - "Diễn giải chung" là số đơn ("ĐH 187/01-26"). Một chứng từ gộp nhiều đơn thì mỗi đơn là một phần
+    (`sales_invoice_parts`), tách dòng theo phần.
+  - Số lượng, đơn giá, tiền trước thuế, thuế suất và tiền thuế lấy thẳng từ dòng chứng từ
+    `sales_invoice_lines`, không cần tách thuế từ dòng đơn.
 - Nhập kho mua hàng (NK, NKGC, NKDC):
-  - Số lượng, thuế suất và số/ký hiệu/ngày hóa đơn đều đã có ở lượt nhận hàng.
+  - Số lượng và thuế suất có ở lượt nhận hàng. Số/ký hiệu/ngày hóa đơn lấy từ hóa đơn mua
+    `purchase_invoices` qua `purchase_invoice_lines.purchase_delivery_line_id`; một đợt có thể gắn
+    nhiều hóa đơn, chưa có hóa đơn thì trống.
   - Tài khoản 152 / 1531 / 1561 / 6273 / 6418... phụ thuộc mặt hàng. Đo trên file: 99% dòng lấy
     đúng nếu mỗi mặt hàng mang một tài khoản ngầm định.
   - Cần thêm cột tài khoản cho Giấy và Vật tư khác, điền sẵn từ lịch sử MISA.
@@ -166,7 +171,9 @@ Nhóm B:
   - bảo hiểm, xăng dầu, thuê tài chính;
   - sửa chữa, đúc lô, dây curoa...
 
-  Các khoản này chỉ xuất được nếu kế toán nhập vào hệ thống. Tài khoản theo diễn giải đúng 87–97%.
+  Các khoản này chỉ xuất được nếu kế toán nhập vào hệ thống. Từ 04/12/2026 kế toán ghi chúng thành
+  dòng `dich_vu` của hóa đơn mua (`purchase_invoice_lines`, có `muc_thu_chi_id`). Tài khoản theo diễn
+  giải đúng 87–97%.
 
 Nhóm D, không làm:
 

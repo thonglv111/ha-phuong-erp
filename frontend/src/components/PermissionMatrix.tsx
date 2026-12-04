@@ -206,25 +206,8 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
     // "Duyệt đơn đặc thù · hủy đơn đã chốt" (can_approve_exception) đã gỡ khỏi ma trận 24/08/2026:
     // luồng duyệt đơn đặc thù vốn đã bỏ, nay chốt hủy-đơn-đã-chốt MẶC ĐỊNH BẬT cho vai có Sửa đơn.
     // Cột DB + ActionKey giữ nguyên (đảo được: thêm lại entry ở đây là bật lại toggle).
-    {
-      key: "can_create",
-      keys: WRITE_ACTIONS,
-      mod: "phieu_thu",
-      chung: "chung ô Phiếu thu",
-      label: "Thu cọc và ghi hoá đơn",
-      hint: "Cho phép thu cọc và ghi hoá đơn ngay trên đơn. Lưu ý: bật ô này là bật luôn Chỉnh sửa ở Phiếu thu, tắt cũng vậy.",
-      hintKhiBat: {
-        phanHe: "thuong_mai",
-        hint: "Thu cọc, ghi hoá đơn trên đơn. Đơn thương mại thì chọn được Khách trả ngay. Lưu ý: bật, tắt cùng ô Chỉnh sửa ở Phiếu thu.",
-      },
-    },
-    {
-      key: "can_cancel",
-      mod: "phieu_thu",
-      chung: "chung ô Phiếu thu",
-      label: "Huỷ hoá đơn",
-      hint: "Cho phép huỷ hoá đơn đã ghi trên đơn. Lưu ý: bật ô này là bật luôn Hủy phiếu thu ở Phiếu thu, tắt cũng vậy.",
-    },
+    // Hai ô "chung ô Phiếu thu" (Thu cọc và ghi hoá đơn, Huỷ hoá đơn) ĐÃ GỠ 04/12/2026: hoá đơn không
+    // còn ghi trên ngăn đơn, ghi và huỷ ở module Hoá đơn bán (ô riêng `hoa_don_ban`).
     {
       key: "can_create",
       keys: WRITE_ACTIONS,
@@ -651,8 +634,14 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
   // (`mark-received`) cho phiếu CŨ lỡ nằm lại ở trạng thái chờ, nhưng không bày thành ô bật/tắt
   // nữa — bày một ô cho cái nút không bao giờ hiện chỉ tổ làm người cấp quyền đoán mò.
   phieu_thu: [
-    { key: "can_cancel", label: "Hủy phiếu thu / hoá đơn bán", hint: "Cho phép huỷ phiếu thu và hoá đơn bán. Lưu ý: bật ô này là bật luôn Huỷ hoá đơn ở Đơn hàng bán, tắt cũng vậy." },
+    { key: "can_cancel", label: "Hủy phiếu thu", hint: "Cho phép huỷ phiếu thu đã lập." },
     { key: "can_export", label: "Nút In phiếu thu", hint: "Chỉ hiện nút In phiếu thu. Ai có ô Xem đã thấy đủ nội dung phiếu." },
+  ],
+  hoa_don_ban: [
+    { key: "can_cancel", label: "Hủy chứng từ bán", hint: "Cho phép hủy chứng từ bán ghi nhầm trong phần mềm. Hóa đơn thật sai thì dùng Thay thế hoặc Điều chỉnh." },
+  ],
+  hoa_don_mua: [
+    { key: "can_cancel", label: "Hủy hóa đơn mua", hint: "Cho phép hủy hóa đơn mua ghi nhầm trong phần mềm." },
   ],
 };
 
@@ -718,8 +707,12 @@ const MODULE_HINTS: Record<string, string> = {
     "Xem: mở màn, thấy mọi đơn mua hàng đã gửi duyệt (chờ duyệt, đã duyệt, đang chi…). Lưu ý: duyệt, từ chối đơn cần ô Duyệt đơn mua hàng.",
   phieu_chi:
     "Xem: phiếu chi. Chỉnh sửa: lập phiếu chi. Lưu ý: bật Chỉnh sửa là bật luôn Trả lại cọc ở Đơn hàng bán, tắt cũng vậy.",
+  hoa_don_ban:
+    "Xem: chứng từ bán và hóa đơn bán, thấy cả tiền. Thao tác: ghi chứng từ từ các lượt đã giao, điền số hóa đơn sau, huỷ chứng từ ghi nhầm.",
+  hoa_don_mua:
+    "Xem: hóa đơn mua và các khoản dịch vụ trên hóa đơn, thấy cả tiền. Thao tác: ghi, sửa, huỷ hóa đơn mua.",
   phieu_thu:
-    "Xem: phiếu thu. Chỉnh sửa: lập, sửa phiếu thu. Lưu ý: bật Chỉnh sửa là bật luôn Thu cọc và ghi hoá đơn ở Đơn hàng bán, tắt cũng vậy.",
+    "Xem: phiếu thu. Chỉnh sửa: lập, sửa phiếu thu.",
   cong_no_phai_tra:
     "Xem: số còn nợ từng nhà cung cấp.",
   cong_no_phai_thu:
@@ -922,14 +915,16 @@ const MODULE_GROUPS: {
   {
     key: "ke_toan",
     label: "Kế toán",
-    // Thứ tự = menu: Đơn mua hàng → Phiếu chi → Công nợ phải trả → Phiếu thu → Công nợ phải thu
+    // Thứ tự = menu: Đơn mua hàng → Phiếu chi → Công nợ phải trả → Hóa đơn mua → Phiếu thu → Hóa đơn bán → Công nợ phải thu
     // → Báo cáo → Tài khoản ngân hàng → Tài sản & CCDC. `tai_san` ĐƯA VỀ ĐÂY 24/09/2026 (trước
     // rơi vào "Khác" từ lúc dựng màn).
     modules: [
       "ke_toan",
       "phieu_chi",
       "cong_no_phai_tra",
+      "hoa_don_mua",
       "phieu_thu",
+      "hoa_don_ban",
       "cong_no_phai_thu",
       "tk_ngan_hang",
       "tai_san",
@@ -1243,6 +1238,8 @@ const PHAM_VI_CHO_PHEP: Record<string, Scope[]> = {
   // `SCOPELESS_MODULES` (ép `all` lúc lưu), giao diện khoá cho khớp.
   phieu_chi: ["all"],
   phieu_thu: ["all"],
+  hoa_don_ban: ["all"],
+  hoa_don_mua: ["all"],
   tk_ngan_hang: ["all"],
   tai_san: ["all"],
   // Kỹ thuật máy nằm trong `SCOPELESS_MODULES` của máy chủ (ép `all` lúc lưu) NHƯNG ở nhóm Sản

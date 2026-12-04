@@ -10,6 +10,7 @@ cho NCC, phiếu thu NCC hoàn tiền. Thu/chi khác không thuộc sổ công n
 hệ này không đụng phân hệ kia. Mở kỳ lại thì làm được như thường.
 """
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 from app.db import SessionLocal
 from app.models.purchase import Supplier
@@ -57,8 +58,7 @@ def test_khoa_ky_phai_thu_chan_lap_huy_phieu_thu_va_hoa_don(client):
     don2, _ = _sales_order(suffix="kk1b")
     _khoa(client, h, "phai_thu")
 
-    _bi_chan(client.post("/api/accounting/sales-invoices", headers=h,
-                         json=_invoice_payload(don2, number="0000902", amount=300_000)))
+    _bi_chan(ghi_theo_payload_cu(client, h, _invoice_payload(don2, number="0000902", amount=300_000)))
     _bi_chan(client.post(f"/api/accounting/sales-invoices/{hd['id']}/receipts", headers=h, json={
         "payer_name": "Khách", "receipt_method": "cash", "receipt_date": _ngay(0),
         "amount": 50_000, "content": "Thu tiếp",
@@ -76,8 +76,7 @@ def test_khoa_ky_phai_tra_chan_ncc_hoan_khong_dung_phai_thu(client):
     _bi_chan(_ncc_hoan(client, h, ncc))
     # Sổ phải thu không bị khoá theo.
     don, _ = _sales_order(suffix="kk2")
-    assert client.post("/api/accounting/sales-invoices", headers=h,
-                       json=_invoice_payload(don, number="0000903", amount=300_000)).status_code == 201
+    assert ghi_theo_payload_cu(client, h, _invoice_payload(don, number="0000903", amount=300_000)).status_code == 201
 
 
 def test_mo_ky_lai_thi_lap_duoc(client):

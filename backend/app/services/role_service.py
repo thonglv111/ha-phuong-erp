@@ -52,6 +52,10 @@ SCOPELESS_MODULES = frozenset(MODULE_KEYS) | {
     # niệm "phiếu của tôi", nên bày dropdown Phạm vi chỉ khiến người cấp quyền tưởng mình vừa giới
     # hạn được cái gì.
     "ky_thuat_may",
+    # Hóa đơn mua (04/12/2026): hoá đơn NCC là chứng từ chung của kế toán / mua hàng, không có "của tôi".
+    "hoa_don_mua",
+    # Hóa đơn bán (04/12/2026): chứng từ chung của kế toán / bán hàng, không có "của tôi".
+    "hoa_don_ban",
     # Ba màn tách khỏi `san_xuat` ngày 17/08/2026. Đã soi: KHÔNG router nào của chúng đọc scope
     # (`bai_ghep_2.py` · `xep_lich.py` · `ke_hoach_vat_tu.py` đều 0 lần) — bài ghép và lịch xưởng
     # là bức tranh chung, không có "bài ghép của tôi". Riêng `san_xuat` KHÔNG vào đây: `lsx.py` đọc

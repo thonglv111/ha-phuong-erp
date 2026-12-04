@@ -51,11 +51,13 @@ export type KhoanThuGop = {
   nhan: string;
   han: string | null;
   con: number;
-  /** Ngày hoá đơn — ngày thu không được trước ngày này. */
+  /** Ngày chứng từ — ngày thu không được trước ngày này. */
   ngay_hd?: string | null;
 };
 
-const khoaKhoan = (k: KhoanThuGop) => (k.sales_invoice_id != null ? `hd-${k.sales_invoice_id}` : `coc-${k.order_id}`);
+/** Khoá theo PHẦN: chứng từ gộp hai đơn là hai khoản riêng, không đè nhau. */
+const khoaKhoan = (k: KhoanThuGop) =>
+  k.sales_invoice_id != null ? `hd-${k.sales_invoice_id}:${k.order_id}` : `coc-${k.order_id}`;
 
 /** Thứ tự ô trên form — con trỏ nhảy tới ô sai đầu tiên. */
 const THU_TU = ["khoan", "receipt_date", "company_bank_account_id", "bank_reference", "payer_name"];

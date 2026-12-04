@@ -21,6 +21,7 @@ import {
   type PaymentReceiptInput,
   type PaymentReceiptRow,
   type PaymentVoucherType,
+  type PhieuThuHoaDonInput,
   type ReceivableItemRow,
   type ReceivablesDetail,
 } from "../../../../api/client";
@@ -33,6 +34,7 @@ import { methodText, optional } from "../../phieu-thu/shared/helpers";
 import { useTaiKhoanNhan } from "../../phieu-thu/shared/taiKhoanNhan";
 import { BanXemPhieu } from "../../shared/BanXemPhieu";
 import { ngay, vietSo } from "../../shared/dinhDang";
+import { khoaPhan, ngayChungTu, soHoaDonHien } from "../../shared/phanHoaDon";
 import {
   GoiYTen,
   HangDoiChieu,
@@ -108,7 +110,9 @@ export function ThuTienHoaDon({
     receipt_date: homNayVN(),
     amount: conNo,
     exchange_rate: 1,
-    content: `Thu hóa đơn ${item.invoice_number} của đơn ${item.order_code}`,
+    content: item.invoice_number
+      ? `Thu hóa đơn ${item.invoice_number} của đơn ${item.order_code}`
+      : `Thu chứng từ bán không số của đơn ${item.order_code}`,
     company_bank_account_id: null,
     bank_reference: null,
     note: null,
@@ -145,12 +149,13 @@ export function ThuTienHoaDon({
   }, [token, customerId]);
 
   const lanTruoc = useMemo(
-    () => (ct?.paid ?? []).filter((p) => p.sales_invoice_id === item.invoice_id),
-    [ct, item.invoice_id],
+    () => (ct?.paid ?? []).filter((p) => p.sales_invoice_id === item.invoice_id && (p.order_id == null || p.order_id === item.order_id)),
+    [ct, item.invoice_id, item.order_id],
   );
+  // Phần khác (chứng từ + đơn) còn nợ: cùng chứng từ nhưng khác đơn vẫn là phần khác.
   const hdKhac = useMemo(
-    () => (ct?.items ?? []).filter((x) => x.invoice_id !== item.invoice_id && x.remaining_amount > 0),
-    [ct, item.invoice_id],
+    () => (ct?.items ?? []).filter((x) => khoaPhan(x) !== khoaPhan(item) && x.remaining_amount > 0),
+    [ct, item],
   );
 
   const set: DatOThu = (key, value) => {
@@ -177,8 +182,8 @@ export function ThuTienHoaDon({
     }
     const loiNgay = loiNgayPhieu(form.receipt_date, "Ngày thu");
     if (loiNgay) l.receipt_date = loiNgay;
-    else if (form.receipt_date < item.invoice_date) {
-      l.receipt_date = `Ngày thu không được trước ngày hoá đơn ${ngay(item.invoice_date)}.`;
+    else if (form.receipt_date < ngayChungTu(item)) {
+      l.receipt_date = `Ngày thu không được trước ngày chứng từ ${ngay(ngayChungTu(item))}.`;
     }
     if (isBank && !form.company_bank_account_id) l.company_bank_account_id = "Chọn tài khoản công ty nhận tiền.";
     if (isBank && !optional(form.bank_reference)) {
@@ -201,7 +206,9 @@ export function ThuTienHoaDon({
       window.setTimeout(() => nhayToiLoi(l, THU_TU), 0);
       return;
     }
-    const payload: PaymentReceiptInput = {
+    // `order_id` chỉ rõ phần (đơn) của chứng từ: chứng từ nhiều đơn mà thiếu thì máy chủ báo lỗi.
+    const payload: PhieuThuHoaDonInput = {
+      order_id: item.order_id,
       payer_name: form.payer_name.trim(),
       payer_address: optional(form.payer_address),
       receipt_method: form.receipt_method,
@@ -257,7 +264,9 @@ export function ThuTienHoaDon({
   ];
 
   const tk = taiKhoan.find((t) => t.id === form.company_bank_account_id);
-  const soHd = item.invoice_symbol ? `${item.invoice_symbol} ${item.invoice_number}` : item.invoice_number;
+  const soHd = item.invoice_number
+    ? item.invoice_symbol ? `${item.invoice_symbol} ${item.invoice_number}` : item.invoice_number
+    : soHoaDonHien(null);
 
   return (
     <KhungFormPhieu
@@ -266,14 +275,14 @@ export function ThuTienHoaDon({
         <>
           {customerName}
           <ChevronRight size={14} aria-hidden="true" />
-          {`Hoá đơn ${item.invoice_number}`}
+          {`Hoá đơn ${soHoaDonHien(item.invoice_number)}`}
         </>
       }
-      tieuDe={`Thu tiền hoá đơn ${item.invoice_number}`}
+      tieuDe={`Thu tiền hoá đơn ${soHoaDonHien(item.invoice_number)}`}
       phuDe={
         <>
           <span className="kt-tag">
-            Ngày hoá đơn <b>{ngay(item.invoice_date)}</b>
+            Ngày chứng từ <b>{ngay(ngayChungTu(item))}</b>
           </span>
           {item.invoice_symbol && (
             <span className="kt-tag">
@@ -388,8 +397,8 @@ export function ThuTienHoaDon({
               <>
                 Khách còn nợ hoá đơn khác:
                 {hdKhac.map((x) => (
-                  <span key={x.invoice_id} className={x.overdue_days > 0 ? "kt-tag kt-tag--do" : "kt-tag"}>
-                    {`HĐ ${x.invoice_number}`} <b>{vietSo(x.remaining_amount)}</b>
+                  <span key={khoaPhan(x)} className={x.overdue_days > 0 ? "kt-tag kt-tag--do" : "kt-tag"}>
+                    {x.invoice_number ? `HĐ ${x.invoice_number}` : soHoaDonHien(null)} <b>{vietSo(x.remaining_amount)}</b>
                     {x.overdue_days > 0 ? `trễ ${vietSo(x.overdue_days)} ngày` : null}
                   </span>
                 ))}
@@ -409,8 +418,8 @@ export function ThuTienHoaDon({
         <PhanNhanBang form={form} set={set} loi={loi} onDoiCach={chonCach} taiKhoan={taiKhoan} dangTai={dangTaiTk}
           loiTai={loiTaiTk} tienTe="VND" onMoTaiKhoan={onMoTaiKhoan} nutThemTaiKhoan gon
           oNgay={
-            <ONgayPhieu khoa="receipt_date" nhan="Ngày thu" goi={`Từ ngày hoá đơn ${ngay(item.invoice_date)} tới hôm nay`}
-              min={item.invoice_date} value={form.receipt_date} onChange={(v) => set("receipt_date", v)}
+            <ONgayPhieu khoa="receipt_date" nhan="Ngày thu" goi={`Từ ngày chứng từ ${ngay(ngayChungTu(item))} tới hôm nay`}
+              min={ngayChungTu(item)} value={form.receipt_date} onChange={(v) => set("receipt_date", v)}
               loi={loi.receipt_date} />
           } />
       </KhoiForm>

@@ -79,7 +79,13 @@ MODULES: list[tuple[str, str]] = [
     # phần "/ UNC" là biến thể của cùng một màn, không phải màn khác.
     ("phieu_chi", "Phiếu chi"),
     ("phieu_thu", "Phiếu thu"),
+    # Hóa đơn bán (04/12/2026): chứng từ bán gộp nhiều đơn, bán không số vẫn sinh nợ. Ô Huỷ = gỡ bản
+    # ghi nhập nhầm; ô Xóa là ô chết.
+    ("hoa_don_ban", "Hóa đơn bán"),
     ("cong_no_phai_tra", "Công nợ phải trả"),
+    # Hóa đơn mua (04/12/2026): ghi nhận hoá đơn NCC, quyết định hạn trả + nợ dịch vụ. Ô Huỷ = huỷ
+    # hoá đơn nhập nhầm (giữ vết); ô Xóa là ô chết.
+    ("hoa_don_mua", "Hóa đơn mua"),
     ("cong_no_phai_thu", "Công nợ phải thu"),
     # TÁCH RIÊNG (chủ chốt 04/09/2026: "báo cáo đó là một module riêng mà") — trước "Báo cáo"
     # ăn ké quyền Xem của hai khoá trên, migration 0260 sao chép quyền cũ sang.
@@ -805,6 +811,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "dashboard": _read(SCOPE_ALL),
             "don_hang_ban": _read(SCOPE_ALL),
             "phieu_thu": _rcu(SCOPE_ALL),
+            "hoa_don_ban": _rcu(SCOPE_ALL),
             "bao_cao_kinh_doanh": _read(SCOPE_ALL),
             # Xem lệnh SX của MỌI đơn: cùng phạm vi ALL với đơn hàng.
             "lenh_san_xuat": _read(SCOPE_ALL),
@@ -830,6 +837,8 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
                 "can_manage_status": True, "can_cancel": True, "can_export": True,
             },
             "cong_no_phai_tra": _read(SCOPE_ALL),
+            "hoa_don_ban": {**_rcu(SCOPE_ALL), "can_cancel": True},
+            "hoa_don_mua": {**_rcu(SCOPE_ALL), "can_cancel": True},
             "cong_no_phai_thu": _read(SCOPE_ALL),
             # Tài khoản ngân hàng: sửa số dư / ghi chú, KHÔNG tự mở hay xoá tài khoản.
             "tk_ngan_hang": {**_read(SCOPE_ALL), "can_update": True},
@@ -939,6 +948,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             # cả công ty gửi sang — lọc theo "của tôi" thì bộ phận mua hàng không còn gì để làm.
             "nha_cung_cap": _rcu(SCOPE_ALL),
             "yeu_cau_mua_hang": _ycmh_lap(SCOPE_ALL),
+            "hoa_don_mua": {**_rcu(SCOPE_ALL), "can_cancel": True},
         },
     ),
     # TÁCH VAI (chủ 04/08/2026): bộ phận Mua hàng KHÔNG duyệt phiếu mua của chính mình — ai đề

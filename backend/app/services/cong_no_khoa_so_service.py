@@ -15,6 +15,7 @@ from ..models.cong_no_khoa_so import (
 from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.cong_no_khoa_so_repo import CongNoKhoaSoRepository
 from ..services.accounting_service import AccountingService
+from ..services.hoa_don_mua.no_dich_vu import khoan_dich_vu
 
 
 def _utcnow() -> datetime:
@@ -171,15 +172,16 @@ class CongNoKhoaSoService:
             # Snapshot phải thu
             rcv_rows = self.acct_svc._receivable_rows()
             for r in rcv_rows:
-                inv_date = r.get("invoice_date")
+                # Mỗi PHẦN (chứng từ, đơn) một dòng chốt; ngày là NGÀY CHỨNG TỪ.
+                inv_date = r.get("ngay_chung_tu")
                 if inv_date and inv_date <= den_ngay:
                     con_no = r.get("remaining_amount", 0)
                     snapshots.append(
                         CongNoKyChot(
                             phan_he="phai_thu",
                             doi_tuong_id=r["customer_id"],
-                            ref_type="sales_invoice",
-                            ref_id=r["invoice_id"],
+                            ref_type="sales_invoice_part",
+                            ref_id=r["part_id"],
                             tu_ngay=tu_ngay,
                             den_ngay=den_ngay,
                             ten_ky=ten_ky,
@@ -218,6 +220,24 @@ class CongNoKhoaSoService:
                                 is_settled=(con_no <= 0),
                             )
                         )
+            # Nợ DỊCH VỤ của hóa đơn mua (04/12/2026): mỗi hóa đơn còn hiệu lực có dòng dịch vụ và ngày
+            # hóa đơn tới hết kỳ là một dòng chốt; đã trả = phiếu chi trỏ hóa đơn tới hết ngày chốt.
+            for k in khoan_dich_vu(self.acct_svc.repo.db, den_ngay=den_ngay):
+                snapshots.append(
+                    CongNoKyChot(
+                        phan_he="phai_tra",
+                        doi_tuong_id=k.supplier_id,
+                        ref_type="purchase_invoice",
+                        ref_id=k.id,
+                        tu_ngay=tu_ngay,
+                        den_ngay=den_ngay,
+                        ten_ky=ten_ky,
+                        tong_tien=k.tien,
+                        da_thanh_toan=k.da_chi,
+                        con_no=k.con_no,
+                        is_settled=(k.con_no <= 0),
+                    )
+                )
 
         if snapshots:
             self.repo.save_snapshots(snapshots)

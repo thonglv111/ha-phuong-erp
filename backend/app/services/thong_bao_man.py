@@ -35,6 +35,10 @@ KENH: dict[str, tuple[str, ...]] = {
     # ở Phiếu thu, "Chờ trả lại khách" ở Phiếu chi.
     "phieu_chi": ("create",),
     "phieu_thu": ("create",),
+    # Hàng chờ "đã giao chưa ghi chứng từ" (04/12/2026): chấm không số, thấy bản ghi là đã xem.
+    "hoa_don_ban": (),
+    # Hàng chờ "Đã nhận chưa có hóa đơn" của Hóa đơn mua (04/12/2026): cũng chấm không số.
+    "hoa_don_mua": (),
     "ky_thuat_may": (),
     "phieu_bao_tri": (),
     "khach_hang": (),
