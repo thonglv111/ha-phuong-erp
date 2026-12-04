@@ -18,16 +18,19 @@ export function chuanKho(a: unknown, b: unknown): [number, number] {
   return [x || y, 0];
 }
 
-/** Số tờ từ kg, LÀM TRÒN XUỐNG — phản chiếu `kho_giay.to_tu_kg` (cùng +1e-9 chống sai số dấu
- *  phẩy động). Thiếu một cạnh khổ hoặc gsm ⇒ null. */
+/** Làm tròn 4 số lẻ như `round(x, 4)` của máy chủ (`kho_giay.LE_TO`). */
+const lamTronTo = (x: number) => Math.round(x * 1e4) / 1e4;
+
+/** Số tờ từ kg, GIỮ TỜ LẺ (4 số lẻ) — phản chiếu `kho_giay.to_tu_kg`. Thiếu một cạnh khổ hoặc
+ *  gsm ⇒ null. */
 export function toTuKg(kg: number, rong: number, dai: number, gsm: number): number | null {
   if (!(rong > 0 && dai > 0 && gsm > 0)) return null;
-  return Math.floor(kg / ((rong / 1000) * (dai / 1000) * (gsm / 1000)) + 1e-9);
+  return lamTronTo(kg / ((rong / 1000) * (dai / 1000) * (gsm / 1000)));
 }
 
-/** Số tờ từ m² theo khổ, LÀM TRÒN XUỐNG như `toTuKg` (sóng tính theo m²). */
+/** Số tờ từ m² theo khổ, GIỮ TỜ LẺ như `toTuKg` (sóng tính theo m²). */
 export function toTuM2(m2: number, rong: number, dai: number): number {
-  return Math.floor(m2 / ((rong / 1000) * (dai / 1000)) + 1e-9);
+  return lamTronTo(m2 / ((rong / 1000) * (dai / 1000)));
 }
 
 /** Gốc + số gốc của một dòng xin: giấy KHỔ HAI CẠNH xin theo họ kg ⇒ TỜ (`toTuKg`), như máy chủ quy

@@ -58,7 +58,7 @@ Theo khuôn `KHO-TP` (dòng DB có mã cố định). Máy nhận ra bằng MÃ,
 
 - `kg = số tờ × rộng(mm)/1000 × dài(mm)/1000 × gsm/1000`, gsm của danh mục giấy.
 - Số tờ là số gốc của lô giấy tờ; kg chỉ là số suy ra.
-- Nhập kho giấy có đủ hai cạnh khổ mà dòng tính kg ⇒ quy ra tờ, LÀM TRÒN XUỐNG, lô lưu `to`.
+- Nhập kho giấy có đủ hai cạnh khổ mà dòng tính kg ⇒ quy ra tờ, GIỮ TỜ LẺ (4 số lẻ, khớp `sl_goc`), lô lưu `to`. Đổi 04/12/2026: trước đây làm tròn xuống, nhập 1.000 kg thành 999,998 kg và lệch giá xuất kho.
 - Cuộn (khổ `(rộng, 0)`) lưu `kg`, không có số tờ trong kho.
 - Lô giấy tờ đang lưu kg (DB dev) ⇒ migration quy sang tờ cùng luật.
 
