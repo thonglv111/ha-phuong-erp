@@ -46,15 +46,16 @@ describe("khoaTon / khoaNguong — khớp khoá 5 phần của máy chủ", () =
   });
 });
 
-// Phản chiếu `kho_giay.to_tu_kg`: tờ lẻ không có thật ⇒ làm tròn xuống; thiếu khổ/gsm ⇒ null.
+// Phản chiếu `kho_giay.to_tu_kg`: tờ được lẻ (04/12/2026), làm tròn 4 số lẻ; thiếu khổ/gsm ⇒ null.
 describe("toTuKg", () => {
-  it("làm tròn xuống theo khổ + gsm, không theo hệ số đã làm tròn", () => {
-    expect(toTuKg(84, 650, 860, 300)).toBe(500);
-    expect(toTuKg(50, 650, 860, 300)).toBe(298);   // 50 × (500/84) = 297,6 sẽ lệch 1 tờ
-    expect(toTuKg(299.35, 650, 860, 350)).toBe(1530);
+  it("giữ tờ lẻ theo khổ + gsm", () => {
+    expect(toTuKg(84, 650, 860, 300)).toBe(500.8945);
+    expect(toTuKg(50, 650, 860, 300)).toBe(298.1515);
+    expect(toTuKg(299.35, 650, 860, 350)).toBe(1530.0281);
+    expect(toTuKg(1000, 273, 156, 250)).toBe(93923.1708);   // ca thật: không còn ra 999,998 kg
   });
-  it("kg quá nhỏ ra 0 tờ", () => {
-    expect(toTuKg(0.1, 650, 860, 300)).toBe(0);
+  it("kg nhỏ vẫn ra tờ lẻ, không về 0", () => {
+    expect(toTuKg(0.1, 650, 860, 300)).toBe(0.5963);
   });
   it("thiếu cạnh hoặc gsm ⇒ null", () => {
     expect(toTuKg(10, 860, 0, 300)).toBeNull();
@@ -63,9 +64,9 @@ describe("toTuKg", () => {
 });
 
 describe("gocDongXin — dòng xin giấy khổ hai cạnh theo kg đọc thành tờ như máy chủ", () => {
-  it("kg khổ hai cạnh ⇒ tờ, làm tròn xuống", () => {
+  it("kg khổ hai cạnh ⇒ tờ, giữ tờ lẻ", () => {
     expect(gocDongXin({ hangLoai: "giay", donViGoc: "kg", rong: 430, dai: 650, slGoc: 20, gsm: 150 }))
-      .toEqual({ goc: "to", sl: 477 });
+      .toEqual({ goc: "to", sl: 477.0423 });
   });
   it("cuộn, tờ sẵn, hàng khác, thiếu gsm ⇒ giữ nguyên", () => {
     expect(gocDongXin({ hangLoai: "giay", donViGoc: "kg", rong: 870, dai: 0, slGoc: 20, gsm: 150 }))
