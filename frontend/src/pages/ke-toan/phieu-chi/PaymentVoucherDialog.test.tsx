@@ -120,15 +120,12 @@ describe("PaymentVoucherDialog — nối trần vào form", () => {
     expect(screen.getByLabelText(/Số tiền/)).toHaveValue("1.200.000");
   });
 
-  it("thẻ đợt: ngày nhận hàng tách khỏi ngày hoá đơn, ký hiệu là một thẻ riêng", () => {
-    const coHd = { ...dot(11, 1, 3_000_000), invoice_number: "0000123", invoice_symbol: "1C26TAA", invoice_date: "2026-10-10" };
-    render(<PaymentVoucherDialog purchase={don({ deliveries: [coHd, dot(12, 2, 2_000_000)] as never })}
+  it("thẻ đợt chỉ nói ngày nhận hàng, không còn số hoá đơn (hóa đơn ghi ở Hóa đơn mua)", () => {
+    render(<PaymentVoucherDialog purchase={don({ deliveries: [dot(11, 1, 3_000_000), dot(12, 2, 2_000_000)] as never })}
       onClose={() => {}} onSaved={() => {}} />);
     const the1 = screen.getByRole("radio", { name: /Đợt 1/ });
     expect(within(the1).getByText("Nhận hàng 28/09/2026")).toBeInTheDocument();
-    expect(within(the1).getByText("Số hoá đơn 0000123")).toBeInTheDocument();
-    expect(within(the1).getByText("Ký hiệu 1C26TAA")).toBeInTheDocument();
-    expect(within(the1).getByText("Ngày hoá đơn 10/10/2026")).toBeInTheDocument();
-    expect(within(screen.getByRole("radio", { name: /Đợt 2/ })).getByText("Chưa có hoá đơn")).toBeInTheDocument();
+    expect(within(the1).queryByText(/hoá đơn/i)).toBeNull();
+    expect(within(screen.getByRole("radio", { name: /Đợt 2/ })).queryByText(/hoá đơn/i)).toBeNull();
   });
 });

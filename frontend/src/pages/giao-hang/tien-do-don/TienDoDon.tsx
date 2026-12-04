@@ -165,7 +165,9 @@ export function viecTiepTheo(o: {
   gap: boolean;
   hanGiao: string | null;
   td: DonTienDo | null;
-  hoaDon: "none" | "partial" | "full";
+  /** Tình trạng hóa đơn của đơn, nếu nơi gọi biết. Ngăn Đơn hàng bán không còn đọc sổ hóa đơn
+   *  (04/12/2026): bỏ trống thì đơn đã giao đủ chỉ kèm nút sang module Hóa đơn bán. */
+  hoaDon?: "none" | "partial" | "full";
   homNay?: Date;
   /** Bản cài tắt giao hàng: sale bấm Xuất hàng, kho xuất là xong. */
   xuat?: boolean;
@@ -254,6 +256,9 @@ export function viecTiepTheo(o: {
       : tt.soYeuCauMo > 0 ? `Giao hàng đang xử lý ${tt.soYeuCauMo} yêu cầu`
       : giaoDuoc > 0 ? "Lập yêu cầu giao hàng" : "Chờ giao hàng";
     return { cau, the: [...theThua, ...the], nut: { nhan: o.xuat ? "Xem xuất hàng" : "Xem giao hàng", toi: "giao" } };
+  }
+  if (o.hoaDon === undefined) {
+    return { cau: "Đã giao đủ", the: [], nut: { nhan: "Xem hóa đơn", toi: "hoadon" } };
   }
   if (o.hoaDon !== "full") {
     return { cau: "Kế toán ghi hóa đơn", the: [], nut: { nhan: "Xem hóa đơn", toi: "hoadon" } };

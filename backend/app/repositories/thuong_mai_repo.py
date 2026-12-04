@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ..models.accounting import SALES_INVOICE_ISSUED, SalesInvoice
+from ..models.accounting import SALES_INVOICE_ISSUED, SalesInvoice, SalesInvoiceLine
 from ..models.stock_lot import StockLot
 from ..models.stock_voucher import VOUCHER_POSTED, VOUCHER_XUAT, StockVoucher, StockVoucherLine
 from ..models.thuong_mai import LXTM_DA_XUAT, LXTM_HUY, LuotXuatThuongMai, LuotXuatThuongMaiDong
@@ -81,10 +81,11 @@ class ThuongMaiRepository:
     def hoa_don_da_ghi_theo_luot(self, order_id: int) -> dict[int, int]:
         """{lượt xuất: Σ tiền hoá đơn còn hiệu lực đã ghi theo lượt đó}."""
         rows = (
-            self.db.query(SalesInvoice.luot_xuat_tm_id, func.sum(SalesInvoice.amount_vnd))
-            .filter(SalesInvoice.order_id == order_id, SalesInvoice.status == SALES_INVOICE_ISSUED,
-                    SalesInvoice.luot_xuat_tm_id.isnot(None))
-            .group_by(SalesInvoice.luot_xuat_tm_id)
+            self.db.query(SalesInvoiceLine.luot_xuat_tm_id, func.sum(SalesInvoiceLine.thanh_tien))
+            .join(SalesInvoice, SalesInvoice.id == SalesInvoiceLine.sales_invoice_id)
+            .filter(SalesInvoiceLine.order_id == order_id, SalesInvoice.status == SALES_INVOICE_ISSUED,
+                    SalesInvoiceLine.luot_xuat_tm_id.isnot(None))
+            .group_by(SalesInvoiceLine.luot_xuat_tm_id)
             .all()
         )
         return {int(a): int(b or 0) for a, b in rows}

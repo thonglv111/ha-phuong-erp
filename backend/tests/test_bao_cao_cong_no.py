@@ -21,6 +21,7 @@ Ngày lấy từ seam `_business_today` của service, KHÔNG cắm ngày cứng
 test tự đỏ vài tháng sau (bài học từ 5 test đỏ hôm 02/09/2026).
 """
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 from datetime import timedelta
 
@@ -199,11 +200,7 @@ def test_hoa_don_ban_vao_ps_no_va_can_so(client):
     """Xuất hoá đơn = khách nợ mình = PS **Nợ** của 131."""
     headers = _headers(client)
     order_id, _ = _sales_order(suffix="BC1")
-    r = client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_id, number="70000001", amount=400_000),
-        headers=headers,
-    )
+    r = ghi_theo_payload_cu(client, headers, _invoice_payload(order_id, number="70000001", amount=400_000))
     assert r.status_code == 201, r.text
 
     bc = _bao_cao(client, headers, "receivables", tu=_ngay(30), den=_ngay(0))
@@ -239,11 +236,7 @@ def test_tong_cong_theo_cot_khong_triet_tieu(client):
     headers = _headers(client)
     no_id, _ = _sales_order(suffix="BC3")
     co_id, _ = _sales_order(suffix="BC4")
-    assert client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(no_id, number="70000002", amount=300_000),
-        headers=headers,
-    ).status_code == 201
+    assert ghi_theo_payload_cu(client, headers, _invoice_payload(no_id, number="70000002", amount=300_000)).status_code == 201
     _add_deposit(co_id, 300_000)
 
     bc = _bao_cao(client, headers, "receivables", tu=_ngay(30), den=_ngay(0))
@@ -428,12 +421,8 @@ def test_tien_thu_sau_ky_khong_lam_nhe_tuoi_no_cua_ky_cu(client):
     """
     headers = _headers(client)
     order_id, _ = _sales_order(suffix="RO1", term_days=0)
-    r = client.post(
-        "/api/accounting/sales-invoices",
-        json={**_invoice_payload(order_id, number="70000009", amount=500_000),
-              "invoice_date": _ngay(20)},
-        headers=headers,
-    )
+    r = ghi_theo_payload_cu(client, headers, {**_invoice_payload(order_id, number="70000009", amount=500_000),
+              "invoice_date": _ngay(20)})
     assert r.status_code == 201, r.text
     _add_deposit(order_id, 500_000)                   # cọc ghi HÔM NAY, tức SAU kỳ dưới đây
 
@@ -529,11 +518,7 @@ def test_coc_o_don_khac_khong_tru_vao_hoa_don_cua_don_nay(client):
         don_b_id = don_b.id
     finally:
         db.close()
-    r = client.post(
-        "/api/accounting/sales-invoices",
-        json={**_invoice_payload(don_a, number="70000031", amount=500_000), "invoice_date": _ngay(10)},
-        headers=headers,
-    )
+    r = ghi_theo_payload_cu(client, headers, {**_invoice_payload(don_a, number="70000031", amount=500_000), "invoice_date": _ngay(10)})
     assert r.status_code == 201, r.text
     _add_deposit(don_b_id, 120_000)
 

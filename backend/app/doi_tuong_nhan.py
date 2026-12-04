@@ -33,7 +33,7 @@ KCS = "kcs"
 # --- Màn nghe theo NHÓM sự kiện (FE `suKienNhom.ts`) ----------------------------------------------
 #: nhóm `ban_hang`: Báo giá · Đơn hàng bán · Giao hàng · Kế hoạch SX · Công nợ phải thu · Phiếu thu.
 #: Hai màn thương mại (`bao_gia_thuong_mai`, `don_ban_thuong_mai`, 30/11/2026) chỉ In Hà Phương có.
-MAN_BAN_HANG = ("bao_gia", "don_hang_ban", "giao_hang", "san_xuat", "cong_no_phai_thu", "phieu_thu",
+MAN_BAN_HANG = ("bao_gia", "don_hang_ban", "giao_hang", "san_xuat", "cong_no_phai_thu", "phieu_thu", "hoa_don_ban",
                 "bao_gia_thuong_mai", "don_ban_thuong_mai")
 #: nhóm `mua_ke_toan`: drawer Đơn hàng bán (hoá đơn) · Yêu cầu mua hàng (menu mở cho cả bao_gia, kho,
 #: san_xuat, dm_giay, ke_toan) · Mua hàng · Nhà cung cấp · Đơn mua hàng (kế toán) · Phiếu chi ·
@@ -41,7 +41,7 @@ MAN_BAN_HANG = ("bao_gia", "don_hang_ban", "giao_hang", "san_xuat", "cong_no_pha
 MAN_MUA_KE_TOAN = (
     "don_hang_ban", "yeu_cau_mua_hang", "bao_gia", "kho", "san_xuat", "dm_giay", "ke_toan",
     "thu_mua", "nha_cung_cap", "phieu_chi", "cong_no_phai_tra", "cong_no_phai_thu", "phieu_thu",
-    "don_ban_thuong_mai",
+    "don_ban_thuong_mai", "hoa_don_mua",
 )
 #: nhóm `nhan_su`: Chấm công · Nghỉ phép · Tăng ca · Lương.
 MAN_NHAN_SU = ("cham_cong", "nghi_phep", "tang_ca", "luong")

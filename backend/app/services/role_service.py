@@ -52,6 +52,10 @@ SCOPELESS_MODULES = frozenset(MODULE_KEYS) | {
     # niệm "phiếu của tôi", nên bày dropdown Phạm vi chỉ khiến người cấp quyền tưởng mình vừa giới
     # hạn được cái gì.
     "ky_thuat_may",
+    # Hóa đơn mua (04/12/2026): hoá đơn NCC là chứng từ chung của kế toán / mua hàng, không có "của tôi".
+    "hoa_don_mua",
+    # Hóa đơn bán (04/12/2026): chứng từ chung của kế toán / bán hàng, không có "của tôi".
+    "hoa_don_ban",
     # Ba màn tách khỏi `san_xuat` ngày 17/08/2026. Đã soi: KHÔNG router nào của chúng đọc scope
     # (`bai_ghep_2.py` · `xep_lich.py` · `ke_hoach_vat_tu.py` đều 0 lần) — bài ghép và lịch xưởng
     # là bức tranh chung, không có "bài ghép của tôi". Riêng `san_xuat` KHÔNG vào đây: `lsx.py` đọc
@@ -141,6 +145,7 @@ READ_IMPLYING_KEYS = (
     "can_view_log",
     "can_view_timesheet",
     "can_approve_late_early",
+    "can_approve_devices",
     "can_manage_locations",
     "can_manage_shifts",
     "can_manage_calendar",
@@ -392,6 +397,7 @@ class RoleService:
                     "can_view_log": bool(p.can_view_log) if p else False,
                     "can_view_timesheet": bool(p.can_view_timesheet) if p else False,
                     "can_approve_late_early": bool(p.can_approve_late_early) if p else False,
+                    "can_approve_devices": bool(p.can_approve_devices) if p else False,
                     "can_manage_locations": bool(p.can_manage_locations) if p else False,
                     "can_manage_shifts": bool(p.can_manage_shifts) if p else False,
                     "can_manage_calendar": bool(p.can_manage_calendar) if p else False,
@@ -530,6 +536,7 @@ class RoleService:
                 can_view_log=normalized.get("can_view_log", False),
                 can_view_timesheet=normalized.get("can_view_timesheet", False),
                 can_approve_late_early=normalized.get("can_approve_late_early", False),
+                can_approve_devices=normalized.get("can_approve_devices", False),
                 can_manage_locations=normalized.get("can_manage_locations", False),
                 can_manage_shifts=normalized.get("can_manage_shifts", False),
                 can_manage_calendar=normalized.get("can_manage_calendar", False),

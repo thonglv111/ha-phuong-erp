@@ -140,6 +140,10 @@ def ghi_giao_thang(db: Session, *, user, don, lsx_id: int, cv, so: float, phieu_
     repo.add_trip_line(trip.id, ln.id, qty)
     repo.ghi_lich_su(trip_id=trip.id, tu_trang_thai=None, den_trang_thai=LG_THANH_CONG,
                      nguoi_thao_tac_id=uid, ghi_chu="Ghi từ phiếu nhận gia công")
+    # Khách đã nhận ⇒ chấm mục Hóa đơn bán (hàng chờ "đã giao chưa ghi"); SSE bắn khi giao dịch commit.
+    from ..hoa_don_ban.hang_cho import bao_luot_khach_nhan
+
+    bao_luot_khach_nhan(db, actor_id=uid, order_id=order.id, ma=req.code)
     return trip
 
 

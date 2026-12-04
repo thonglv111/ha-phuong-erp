@@ -34,7 +34,7 @@ import {
   useTabNho,
 } from "../../shared/NganPhieu";
 import { NguoiLapO, OSo, TaiKhoanO, tabChungTuGoc } from "../../shared/PhieuGon";
-import { laGop } from "../../shared/phieuGop";
+import { laDongDichVu, laGop } from "../../shared/phieuGop";
 import { TabChungTu } from "../../shared/TabChungTu";
 import { printVoucher } from "../print";
 import { SOURCE_LABELS, STATUS_META, VOUCHER_METHOD_LABELS, nguonPhieu } from "../shared/list-constants";
@@ -56,7 +56,7 @@ export type QuyenNgan = {
  *  "1.234.567.890" 94px ⇒ cột tiền 114 (+2px vì ô lds-g đệm 10px); Trừ cọc, Trả trước đó 104 (đủ trăm
  *  triệu); "Ngày nhận hàng" ⇒ 120, "0000123" ⇒ 112, "1C26TAA" ⇒ 88. Cột Hàng giữ tối thiểu 200 (116 thì
  *  ba tên giấy xếp thành sáu dòng, bảng cao 250px). Khung hẹp hơn thì bảng cuộn ngang. */
-const COT_DOT = [56, 120, 112, 88, 114, null];
+const COT_DOT = [56, 120, null];
 const COT_TIEN_DOT = [116, 106, 106, 116, 116];
 const COT_GOP = [120, 72, 104, 112, 112, 112];
 const rongToiThieu = (cot: (number | null)[]) => cot.reduce<number>((t, w) => t + (w ?? 200), 0);
@@ -181,6 +181,11 @@ export function VouchersDrawer({
   const moDon = laDonMua && !gop && nguon.ma && onMoDonMua ? () => onMoDonMua(nguon.ma!) : undefined;
   // Phiếu gộp: mỗi đơn mua của các dòng một lần, theo thứ tự dòng.
   const maDonGop = gop ? [...new Set(phieu.lines!.map((l) => l.purchase_code).filter((m): m is string => !!m))] : [];
+  // Số hóa đơn mua của các dòng dịch vụ (không mở được như đơn mua, chỉ để đọc).
+  const soHoaDonDichVu = gop
+    ? [...new Set(phieu.lines!.filter(laDongDichVu).map((l) => l.invoice_number).filter((m): m is string => !!m))]
+    : [];
+  const chiDichVu = gop && phieu.lines!.every(laDongDichVu);
 
   return (
     <NganPhai
@@ -254,8 +259,9 @@ export function VouchersDrawer({
           { nhan: "Địa chỉ người nhận", giaTri: !chuyenKhoan && phieu.cash_recipient_address },
           { nhan: "CCCD người nhận", giaTri: !chuyenKhoan && phieu.cash_recipient_identity },
           // Mã nguồn: đơn mua (mở được khi có quyền), lệnh gia công, phiếu tạm ứng lương.
-          { nhan: SOURCE_LABELS[phieu.source_type] ?? "Nguồn", giaTri: gop ? (
+          { nhan: chiDichVu ? "Hóa đơn mua" : SOURCE_LABELS[phieu.source_type] ?? "Nguồn", giaTri: gop ? (
             <Cum>
+              {soHoaDonDichVu.map((so) => <span key={`hd-${so}`}>{so}</span>)}
               {maDonGop.map((ma) =>
                 onMoDonMua ? (
                   <button key={ma} type="button" className="kt-lk" onClick={() => onMoDonMua(ma)}>{ma}</button>
@@ -328,7 +334,7 @@ export function VouchersDrawer({
                   </colgroup>
                   <thead>
                     <tr>
-                      <th>Đơn mua</th>
+                      <th>{chiDichVu ? "Hóa đơn mua" : "Đơn mua"}</th>
                       <th>Khoản</th>
                       <th>Số hoá đơn</th>
                       <th className="n">Trả trước đó</th>
@@ -343,9 +349,11 @@ export function VouchersDrawer({
                         ? phieu.doi_chieu?.find((d) => d.purchase_code === l.purchase_code && d.delivery_seq_no === l.delivery_seq_no)
                         : undefined;
                       return (
-                        <tr key={`${l.purchase_request_id}:${l.delivery_id ?? "coc"}`}>
+                        <tr key={laDongDichVu(l) ? `hd:${l.purchase_invoice_id}` : `${l.purchase_request_id}:${l.delivery_id ?? "coc"}`}>
                           <td>
-                            {onMoDonMua && l.purchase_code ? (
+                            {laDongDichVu(l) ? (
+                              l.invoice_number || <span className="lds-mu3">–</span>
+                            ) : onMoDonMua && l.purchase_code ? (
                               <button type="button" className="kt-lk" onClick={() => onMoDonMua(l.purchase_code!)}>
                                 {l.purchase_code}
                               </button>
@@ -353,8 +361,15 @@ export function VouchersDrawer({
                               l.purchase_code
                             )}
                           </td>
-                          <td>{l.delivery_seq_no != null ? `Đợt ${l.delivery_seq_no}` : "Cọc"}</td>
-                          <td>{l.invoice_number || <span className="lds-mu3">–</span>}</td>
+                          <td title={l.dien_giai ?? undefined}>
+                            {laDongDichVu(l) ? (
+                              <>
+                                Dịch vụ
+                                {l.dien_giai && <span className="lds-mu kt-ncn-ben">{l.dien_giai}</span>}
+                              </>
+                            ) : l.delivery_seq_no != null ? `Đợt ${l.delivery_seq_no}` : "Cọc"}
+                          </td>
+                          <td>{laDongDichVu(l) ? <span className="lds-mu3">–</span> : l.invoice_number || <span className="lds-mu3">–</span>}</td>
                           <td className="n"><OSo so={dc?.truoc_do} /></td>
                           <td className="n">{vietSo(l.amount)}</td>
                           <td className="n"><OSo so={dc?.con_no_sau} /></td>
@@ -398,9 +413,6 @@ export function VouchersDrawer({
                         <tr>
                           <th>Đợt</th>
                           <th>Ngày nhận hàng</th>
-                          <th>Số hoá đơn</th>
-                          <th>Ký hiệu</th>
-                          <th>Ngày hoá đơn</th>
                           <th>Hàng</th>
                         </tr>
                       </thead>
@@ -408,11 +420,6 @@ export function VouchersDrawer({
                         <tr>
                           <td>{`Đợt ${phieu.delivery_seq_no}`}</td>
                           <td>{dot?.delivery_date ? ngay(dot.delivery_date) : <span className="lds-mu3">–</span>}</td>
-                          <td title={dot?.invoice_number || undefined}>
-                            {dot?.invoice_number || <span className="lds-mu3">–</span>}
-                          </td>
-                          <td className="lds-mu">{dot?.invoice_symbol || <span className="lds-mu3">–</span>}</td>
-                          <td>{dot?.invoice_date ? ngay(dot.invoice_date) : <span className="lds-mu3">–</span>}</td>
                           <td style={{ whiteSpace: "normal", lineHeight: "24px" }}
                             title={dot?.lines.map((l) => l.item_name).join("\n") || undefined}>
                             {dot && dot.lines.length > 0

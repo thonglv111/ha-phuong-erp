@@ -1074,7 +1074,7 @@ class OrderService:
                 raise OrderForbidden("Hủy đơn đã chốt cần quyền duyệt (TP KD / Giám đốc)")
             if fault not in (FAULT_KHACH, FAULT_XUONG):
                 raise OrderValidationError("Hủy đơn đã chốt phải nêu lỗi tại ai (khách / xưởng)")
-            if self.accounting_repo.issued_invoice_amount_for_order(order.id) > 0:
+            if self.accounting_repo.don_co_hoa_don_hieu_luc(order.id):
                 raise OrderConflict(
                     "Đơn đã có hóa đơn còn hiệu lực; hãy hủy hóa đơn trước khi hủy đơn."
                 )

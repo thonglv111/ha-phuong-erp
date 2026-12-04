@@ -296,7 +296,8 @@ export function ChonNgay({
   };
   const chot = () => {
     const t = chu.trim();
-    if (!t) { if (value && (xoaDuoc ?? !required)) onChange(""); setChu(""); return; }
+    // Ô bắt buộc không xoá được: xoá chữ rồi rời ô thì hiện lại giá trị đang giữ, không để ô trống mà vẫn lưu giá trị cũ.
+    if (!t) { if (value && (xoaDuoc ?? !required)) { onChange(""); setChu(""); } else setChu(hienNgay(value)); return; }
     const v = docNgayGo(t, (docYmd(value) ?? new Date()).getFullYear());
     if (v && trongKhoang(v, min, max)) { if (v !== value) onChange(v); setChu(hienNgay(v)); }
     else setChu(hienNgay(value));
@@ -398,7 +399,8 @@ export function ChonGio({
   const dat = (v: string) => { onChange(v); setChu(v); setMo(false); };
   const chot = () => {
     const t = chu.trim();
-    if (!t) { if (value && (xoaDuoc ?? !required)) onChange(""); setChu(""); return; }
+    // Ô bắt buộc không xoá được: xoá chữ rồi rời ô thì hiện lại giá trị đang giữ, không để ô trống mà vẫn lưu giá trị cũ.
+    if (!t) { if (value && (xoaDuoc ?? !required)) { onChange(""); setChu(""); } else setChu(value.slice(0, 5)); return; }
     const v = docGioGo(t);
     if (v && trongKhoang(v, min, max)) { if (v !== value.slice(0, 5)) onChange(v); setChu(v); }
     else setChu(value.slice(0, 5));
@@ -482,7 +484,7 @@ export function ChonNgayGio({
   };
   const chotNgay = () => {
     const t = chuNgay.trim();
-    if (!t) { if (value && xoaDuocThat) onChange(""); setChuNgay(""); setChuGio(""); return; }
+    if (!t) { if (value && xoaDuocThat) { onChange(""); setChuNgay(""); setChuGio(""); } else setChuNgay(hienNgay(ngay)); return; }
     const n = docNgayGo(t, (docYmd(ngay) ?? new Date()).getFullYear());
     if (n && trongKhoang(n, minN, maxN)) { if (n !== ngay) ghep(n, gioCu || chuGioHopLe() || gioMacDinh); setChuNgay(hienNgay(n)); }
     else setChuNgay(hienNgay(ngay));

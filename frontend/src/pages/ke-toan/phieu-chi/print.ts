@@ -2,7 +2,7 @@
 import type { PaymentVoucherRow } from "../../../api/client";
 import { printTT200, type TT200Line } from "../../../utils/printTT200";
 import { vietSo } from "../shared/dinhDang";
-import { laGop, tenDongChi } from "../shared/phieuGop";
+import { laDongDichVu, laGop, tenDongChi } from "../shared/phieuGop";
 import { SOURCE_LABELS, STAGE_LABELS } from "./shared/list-constants";
 
 /** Các dòng phụ in trên phiếu chi — chung cho bản in và bản xem trước trong form lập. */
@@ -29,7 +29,8 @@ export function dongPhuPhieuChi(
     ...(laGop(row)
       ? row.lines!.map((l, i) => ({
           label: `Khoản ${i + 1}`,
-          value: `${tenDongChi(l)}${l.invoice_number ? ` hoá đơn ${l.invoice_number}` : ""} số tiền ${vietSo(l.amount)} đ`,
+          // Dòng dịch vụ đã có số hóa đơn và diễn giải trong tên, không nhắc lại số hóa đơn lần hai.
+          value: `${tenDongChi(l)}${l.invoice_number && !laDongDichVu(l) ? ` hoá đơn ${l.invoice_number}` : ""} số tiền ${vietSo(l.amount)} đ`,
         }))
       : []),
     ...(row.source_type === "purchase_request" && !laGop(row)

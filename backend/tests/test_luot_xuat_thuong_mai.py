@@ -1,5 +1,6 @@
 """Lượt xuất của đơn thương mại — chỉ In Hà Phương (docs/design-hang-thuong-mai-ha-phuong.md §6 Xuất hàng)."""
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 import pytest
 
@@ -150,11 +151,11 @@ def test_hoa_don_theo_luot_xuat_va_bao_cao_da_giao(client, bat_tm):
 
     hd = {"order_id": d["id"], "invoice_symbol": "1C26THM", "invoice_number": "0000901",
           "invoice_date": date.today().isoformat()}
-    r = client.post("/api/accounting/sales-invoices", headers=h, json=hd)
+    r = ghi_theo_payload_cu(client, h, hd)
     assert r.status_code == 422 and "lượt xuất" in r.json()["detail"]
-    r = client.post("/api/accounting/sales-invoices", headers=h, json={**hd, "luot_xuat_tm_id": luot["id"]})
+    r = ghi_theo_payload_cu(client, h, {**hd, "luot_xuat_tm_id": luot["id"]})
     assert r.status_code == 201, r.text
-    assert r.json()["amount_vnd"] == 10000 and r.json()["luot_xuat_tm_id"] == luot["id"]
+    assert r.json()["amount_vnd"] == 10000 and r.json()["lines"][0]["luot_xuat_tm_id"] == luot["id"]
     ds = client.get("/api/accounting/sales-invoices", headers=h, params={"order_id": d["id"]}).json()
     assert ds["items"][0]["luot_giao_ma"] == luot["ma"] and ds["luot_giao"][0]["con_ghi"] == 0
 

@@ -26,6 +26,13 @@ REQ_APPROVED = "approved"
 REQ_REJECTED = "rejected"
 REQ_CANCELLED = "cancelled"
 
+# Trạng thái máy chấm công (04/12/2026):
+DEV_CHO_DUYET = "cho_duyet"
+DEV_DANG_DUNG = "dang_dung"
+DEV_TU_CHOI = "tu_choi"
+DEV_THU_HOI = "thu_hoi"
+DEV_HUY = "huy"
+
 CHECK_IN = "in"
 CHECK_OUT = "out"
 CHECK_TYPES = (CHECK_IN, CHECK_OUT)
@@ -167,6 +174,11 @@ class AttendanceLog(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
+    # Máy chấm công dùng cho lượt này (04/12/2026). NULL = lượt cũ / chấm tay / công tắc tắt mà
+    # trình duyệt không mang cookie máy hợp lệ. SET NULL khi dòng máy bị xoá.
+    device_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("attendance_devices.id", ondelete="SET NULL"), nullable=True
+    )
 
 
 class AttendanceAdjustRequest(Base):
@@ -287,3 +299,48 @@ class AttendancePeriodLine(Base):
     ot_days_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     note: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class AttendanceDevice(Base):
+    """Máy chấm công: một trình duyệt trên một máy đã (hoặc đang xin) được duyệt để chấm công GPS.
+
+    Nhận diện bằng cookie HttpOnly `cham_cong_may` chứa mã ngẫu nhiên 32 byte; DB chỉ giữ SHA-256 của
+    mã đó. Một mã gắn đúng một nhân viên; mỗi nhân viên tối đa một máy `dang_dung` và một `cho_duyet`.
+    """
+
+    __tablename__ = "attendance_devices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    employee_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("employees.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    ten_may: Mapped[str] = mapped_column(String(120), nullable=False)
+    user_agent: Mapped[str | None] = mapped_column(String(400), nullable=True)
+    trang_thai: Mapped[str] = mapped_column(String(12), index=True, nullable=False,
+                                            default=DEV_CHO_DUYET)
+    requested_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+    decided_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decision_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    revoked_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+
+
+class AttendanceSetting(Base):
+    """Cấu hình chấm công toàn công ty (một dòng, id nhỏ nhất)."""
+
+    __tablename__ = "attendance_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    bat_buoc_may_cham: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    updated_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

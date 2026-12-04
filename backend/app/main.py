@@ -41,6 +41,8 @@ from .routers import (
     machines,
     operations,
     purchases,
+    hoa_don_ban,
+    hoa_don_mua,
     noi_quy,
     profile,
     quotations,
@@ -199,6 +201,8 @@ app.include_router(quotations.router)
 app.include_router(orders.router)
 app.include_router(bao_cao_kinh_doanh.router)
 app.include_router(purchases.router)
+app.include_router(hoa_don_ban.router)
+app.include_router(hoa_don_mua.router)
 app.include_router(accounting.router)
 app.include_router(misa.router)              # Nhập / xuất qua lại với MISA (docs/spec-dong-bo-misa.md)
 app.include_router(module_notifications.router)

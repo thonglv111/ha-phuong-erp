@@ -1,0 +1,42 @@
+/* Màn Hóa đơn bán (04/12/2026). Chỉ phần riêng của màn; phần dùng chung với Hóa đơn mua nằm ở
+   `shared/hoa-don-chung.css`, lưới, ngăn, ô nhập dùng `lds-*` và `kt-*` chung.
+   Màu theo token, hover nền --rule-hair, phần tử đang chọn viền đủ bốn cạnh (không vạch một cạnh). */
+
+/* Viên thuốc lọc theo đơn ngay dưới thanh công cụ (nút ✕ bỏ lọc). */
+.hdb-loc-don { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; }
+.hdb-loc-don__the { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 6px 0 10px;
+  border: 1px solid var(--rule); border-radius: 99px; background: var(--canvas); font-size: var(--fs-sm); color: var(--ink); }
+.hdb-loc-don__nhan { color: var(--ash); }
+.hdb-loc-don__the button { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--ash); cursor: pointer; }
+.hdb-loc-don__the button:hover { background: var(--rule-hair); }
+
+/* Thẻ một chứng từ gốc ở hộp Thay thế: ô tích, mã, ngày, đơn, tổng thanh toán. */
+.hdb-luot { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 10px 12px;
+  border: 1px solid var(--rule-soft); border-radius: var(--r-3); background: var(--canvas); cursor: pointer; }
+.hdb-luot:hover { background: var(--rule-hair); }
+.hdb-luot.on { border-color: var(--charcoal); background: var(--canvas); }
+.hdb-luot input { width: 16px; height: 16px; margin: 0; accent-color: var(--charcoal); }
+.hdb-luot__m { display: grid; gap: 2px; min-width: 0; }
+.hdb-luot__m small, .hdb-luot__v small { color: var(--ash-2); font-size: 12px; }
+.hdb-luot__m small { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.hdb-luot__v { display: grid; justify-items: end; gap: 2px; font-size: var(--fs-sm); color: var(--ink); }
+
+.hdb-giai-ban { margin: 0; padding: 8px 10px; border-radius: var(--r-3); background: var(--rule-hair); color: var(--ash);
+  font-size: var(--fs-sm); }
+
+/* Ngăn chi tiết: chứng từ liên quan, các khối của hộp sửa sai. */
+.hdb-lienket { margin: 0 0 12px; }
+.hdb-lienket dd { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; }
+.hdb-gocs { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hdb-tieu-muc { margin: 4px 0 0; font-size: var(--fs-sm); font-weight: 500; color: var(--ash); }
+
+/* Điện thoại: bảng thành thẻ (data-the, dưới 640px) đã có viền riêng từng thẻ, bỏ khung bảng bao ngoài cho khỏi hai viền lồng nhau. */
+@media (max-width: 639px) {
+  .lds-bang.hdb-bang { border: 0; border-radius: 0; background: transparent; overflow: visible; }
+}
+
+@media (max-width: 640px) {
+  .hdb-luot { grid-template-columns: auto 1fr; }
+  .hdb-luot__v { grid-column: 2; justify-items: start; }
+}

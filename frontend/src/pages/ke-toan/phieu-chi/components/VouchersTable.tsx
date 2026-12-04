@@ -12,7 +12,7 @@ import { PhanTrangDayDu } from "../../../../components/PhanTrangDayDu";
 import { diChuyen } from "../../shared/BangPhieu";
 import { ngay, ngayGio } from "../../shared/dinhDang";
 import { soPhieu } from "../../shared/LuoiGon";
-import { laGop, tenDongChi } from "../../shared/phieuGop";
+import { laDongDichVu, laGop, tenDongChi } from "../../shared/phieuGop";
 import { VOUCHER_METHOD_LABELS, nguonPhieu } from "../shared/list-constants";
 
 export interface CotPhieuChi extends CotLuoi {
@@ -59,6 +59,16 @@ function OPhieuChi({ cot, row, onMoDonMua }: {
       if (!nguon.ma && nguon.loai === "Khác") return <td />;
       // Phiếu gộp: không một mã nào đại diện được — ghi số chứng từ, chữ nổi liệt kê từng dòng.
       if (laGop(row)) {
+        // Một dòng dịch vụ: nói thẳng hóa đơn nào, không ghi "1 chứng từ".
+        if (row.lines!.length === 1) {
+          const l = row.lines![0];
+          return (
+            <td title={tenDongChi(l)}>
+              <span className="lds-tag">{laDongDichVu(l) ? "Dịch vụ" : nguon.loai}</span>{" "}
+              <span className="lds-mu">{laDongDichVu(l) ? `hóa đơn ${l.invoice_number ?? ""}`.trim() : tenDongChi(l)}</span>
+            </td>
+          );
+        }
         return (
           <td title={row.lines!.map((l) => `${tenDongChi(l)} ${soVN(l.amount)}`).join("\n")}>
             <span className="lds-tag">{nguon.loai}</span>{" "}

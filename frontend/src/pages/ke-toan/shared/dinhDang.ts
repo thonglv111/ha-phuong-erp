@@ -7,6 +7,14 @@ export function tien(n: number | null | undefined): string {
   return n == null ? "—" : money(n);
 }
 
+/** Ba nhãn tiền theo đúng chữ trên mẫu hóa đơn, dùng cho mọi chỗ của Hóa đơn bán và Hóa đơn mua (bảng, ngăn
+ *  ghi, ngăn chi tiết, hộp sửa sai). Cột hẹp vẫn viết đủ chữ, tăng bề rộng thay vì rút gọn. */
+export const NHAN_TIEN = {
+  truocThue: "Tiền trước thuế",
+  thue: "Tiền thuế GTGT",
+  tong: "Tổng thanh toán",
+} as const;
+
 /** Số đếm có dấu chấm nghìn: "1.204" (phiếu, việc…). */
 export function vietSo(n: number): string {
   return n.toLocaleString("vi-VN");

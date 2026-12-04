@@ -26,8 +26,6 @@
 .dga-nut { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
 .dga-anh { cursor: pointer; border: 0; font: inherit; }
 .dga-chan { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-/* Hoá đơn của đợt: Ký hiệu | Số hoá đơn một hàng, Ngày hoá đơn hàng dưới — mỗi ô một nhãn nhỏ để
-   không lẫn ngày hoá đơn với ngày nhận hàng (13/10/2026). */
 .dgd-hd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; }
 .dgd-hd__o { display: block; min-width: 0; }
 .dgd-hd__o > span { display: block; font-size: 12px; color: var(--ash-2); margin-bottom: 4px; }

@@ -146,6 +146,10 @@ def _chot_da_xuat(db: Session, req: StockRequest, luot: LuotXuatThuongMai) -> No
     luot.trang_thai = LXTM_DA_XUAT
     luot.xuat_luc = datetime.now(timezone.utc)
     db.flush()
+    # Lượt thành "khách đã nhận" ⇒ chấm mục Hóa đơn bán (SSE bắn khi giao dịch commit).
+    from ..hoa_don_ban.hang_cho import bao_luot_khach_nhan
+
+    bao_luot_khach_nhan(db, actor_id=None, order_id=luot.order_id, ma=getattr(luot, "ma", None))
     # Giá vốn dòng đơn = Σ giá vốn các lượt đã xuất của dòng đó (cộng dồn qua các lượt).
     for ol_id in {d.order_line_id for d in luot.dong}:
         ol = db.get(OrderLine, ol_id)

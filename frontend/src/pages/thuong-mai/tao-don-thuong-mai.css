@@ -1,5 +1,7 @@
 /* Trang Tạo đơn thương mại (phương án C, docs/mockups/ban-hang-thuong-mai-3-phuong-an.html tab C). */
-.tdtm { display: grid; gap: 16px; padding: 16px 24px 32px; min-width: 0; }
+/* Khung trang là container: xếp một cột theo bề rộng THẬT của vùng nội dung (thanh bên mở hay đóng), không theo
+   bề rộng cửa sổ — trước đó bảng mặt hàng tràn sang cột Khách hàng ở màn laptop có thanh bên (05/12/2026). */
+.tdtm { display: grid; gap: 16px; padding: 16px 24px 32px; min-width: 0; container-type: inline-size; }
 .tdtm__dau { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .tdtm__lui {
   border: 0; background: none; padding: 0; font: inherit; font-size: var(--fs-sm, 13px);
@@ -107,17 +109,27 @@
 .tdtm__tom > div.is-tong span:first-child { color: var(--ink); }
 .tdtm__ghi-chu { min-height: 64px; resize: vertical; width: 100%; box-sizing: border-box; }
 
-/* Bảng mặt hàng cần ~690px: dưới mức đó cột trái không chứa nổi thì xếp một cột. */
-@media (max-width: 1300px) {
-  .tdtm__than { grid-template-columns: 1fr; }
+/* Ô CK trong lưới: gọn lại cho vừa cột (ô số + hai nút % / Số). */
+.tdtm__luoi .ck2 { padding: 0 4px; }
+.tdtm__luoi .ck2__o { height: 28px; }
+.tdtm__luoi .ck2__in { width: 44px; height: 26px; }
+.tdtm__luoi .ck2__in--tien { width: 76px; }
+
+/* Bảng mặt hàng cần ~800px (kể cả ô CK hai cách nhập), cột phải 320px: vùng nội dung dưới ~1200px thì xếp
+   một cột. Đo theo container `.tdtm`, không theo cửa sổ. */
+@container (max-width: 1200px) {
+  .tdtm__than { grid-template-columns: minmax(0, 1fr); }
 }
-/* Màn hẹp: bảng cuộn ngang trong thẻ, gợi ý mặt hàng nằm trong dòng thay vì nổi để khỏi bị khung cuộn cắt. */
+/* Vùng nội dung hẹp: bảng cuộn ngang trong thẻ, gợi ý mặt hàng nằm trong dòng thay vì nổi để khỏi bị khung
+   cuộn cắt. */
+@container (max-width: 860px) {
+  .tdtm__cuon { overflow-x: auto; }
+  .tdtm__cuon .dtm__bang { min-width: 780px; }
+  .tdtm__cuon .dtm__goi-y { position: static; margin-top: 2px; }
+}
 @media (max-width: 960px) {
   .tdtm { padding: 12px 16px 24px; }
   .tdtm__chan { margin: 0 -16px -24px; padding: 10px 16px; }
-  .tdtm__cuon { overflow-x: auto; }
-  .tdtm__cuon .dtm__bang { min-width: 640px; }
-  .tdtm__cuon .dtm__goi-y { position: static; margin-top: 2px; }
 }
 @media (max-width: 640px) {
   .tdtm__hai-chon, .tdtm__hang { grid-template-columns: 1fr; }

@@ -63,6 +63,7 @@ def hoa_don_cho_thu(svc) -> list[dict]:
             "invoice_id": r["invoice_id"], "invoice_symbol": r["invoice_symbol"],
             "invoice_number": r["invoice_number"], "invoice_date": r["invoice_date"],
             "due_date": r["due_date"], "order_id": r["order_id"], "order_code": r["order_code"],
+            "part_id": r["part_id"], "ngay_chung_tu": r["ngay_chung_tu"],
             "customer_id": r["customer_id"], "customer_name": r["customer_name"],
             "amount": r["amount"], "direct_received_amount": r["direct_received_amount"],
             "deposit_offset_amount": r["deposit_offset_amount"],
@@ -72,7 +73,7 @@ def hoa_don_cho_thu(svc) -> list[dict]:
         for r in rows if r["remaining_amount"] > 0
     ]
     ra.sort(key=lambda r: (r["due_date"] is None, r["due_date"] or r["invoice_date"],
-                           r["invoice_date"], r["invoice_id"]))
+                           r["invoice_date"], r["invoice_id"], r["order_id"]))
     return ra
 
 
@@ -90,10 +91,11 @@ def tien_cua_don(repo, order_ids: list[int] | None = None) -> list[dict]:
     đơn để trừ tiếp. `con_lai` = phần phải trả lại ngay (0 nếu còn chỗ ghi), `tinh_trang`:
     `don_huy` / `ghi_du` (đã ghi đủ mà vẫn dư) / `coc_vuot` (cọc thu vượt tổng đơn, chưa ghi hoá
     đơn nào) / `cho_tru` (sẽ trừ vào hoá đơn ghi sau)."""
-    from .accounting_service import quy_tien_don, receivable_rows
+    from .accounting_service import _thu_vuot_theo_don, quy_tien_don, receivable_rows
 
     if order_ids is None:
-        order_ids = sorted(repo.don_co_coc_da_thu() | set(repo.thu_hoa_don_huy_theo_don()))
+        order_ids = sorted(repo.don_co_coc_da_thu() | set(repo.thu_hoa_don_huy_theo_don())
+                           | set(_thu_vuot_theo_don(repo, None, None, None)))
     quy = quy_tien_don(repo, order_ids)
     ids = sorted(i for i, so in quy.items() if so > 0)
     if not ids:
@@ -101,7 +103,11 @@ def tien_cua_don(repo, order_ids: list[int] | None = None) -> list[dict]:
     don = repo.don_theo_ids(ids)
     da_tru: dict[int, int] = {}
     da_ghi: dict[int, int] = {}
-    for r in receivable_rows(repo, invoices=repo.hoa_don_hieu_luc_cua_don(ids), hoan=False):
+    dieu_chinh: dict[int, int] = {}
+    phan = repo.hoa_don_hieu_luc_cua_don(ids)
+    for p in phan:
+        dieu_chinh[p.order_id] = dieu_chinh.get(p.order_id, 0) + int(getattr(p, "dieu_chinh_vnd", 0))
+    for r in receivable_rows(repo, invoices=phan, hoan=False):
         da_tru[r["order_id"]] = da_tru.get(r["order_id"], 0) + r["deposit_offset_amount"]
         da_ghi[r["order_id"]] = da_ghi.get(r["order_id"], 0) + r["amount"]
     tong = OrderRepository(repo.db).money_sums(ids)
@@ -117,8 +123,10 @@ def tien_cua_don(repo, order_ids: list[int] | None = None) -> list[dict]:
         if du <= 0:
             continue
         don_huy = o.status == STATUS_CANCELLED
+        # Tổng đơn HIỆU LỰC = giá trị đơn + chứng từ điều chỉnh (âm giảm, dương tăng): phần khách trả
+        # thừa sau điều chỉnh âm không còn chỗ ghi nên thành tiền phải trả lại (§11.3).
         con_ghi = 0 if don_huy else max(
-            0, tong.get(oid, {}).get("total_with_vat", 0) - da_ghi.get(oid, 0))
+            0, tong.get(oid, {}).get("total_with_vat", 0) + dieu_chinh.get(oid, 0) - da_ghi.get(oid, 0))
         con_lai = max(0, du - con_ghi)
         k = khach.get(o.customer_id) if o.customer_id else None
         ra.append({

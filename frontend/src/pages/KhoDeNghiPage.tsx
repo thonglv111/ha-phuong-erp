@@ -138,7 +138,7 @@ export function KhoDeNghiPage({
   // null = đóng; "new" = soạn mới; {id} = mở yêu cầu đã có; {seed} = tạo lại từ yêu cầu cũ.
   const [drawer, setDrawer] = useState<
     | null
-    | { mode: "new"; seed?: SeedLine[]; loai?: StockRequestKind; ghiChu?: string; ngayCan?: string; gioCan?: string; locked?: boolean; deliveryId?: number; donMuaMa?: string; dotSo?: number; nccTen?: string; hoaDon?: string }
+    | { mode: "new"; seed?: SeedLine[]; loai?: StockRequestKind; ghiChu?: string; ngayCan?: string; gioCan?: string; locked?: boolean; deliveryId?: number; donMuaMa?: string; dotSo?: number; nccTen?: string }
     | { mode: "open"; id: number }
   >(null);
   // Phiếu kho mở từ ngăn yêu cầu (chồng lên trên).
@@ -159,7 +159,6 @@ export function KhoDeNghiPage({
         donMuaMa: initialSeed.don_mua_ma,
         dotSo: initialSeed.dot_so,
         nccTen: initialSeed.ncc_ten,
-        hoaDon: initialSeed.hoa_don,
       });
       onSeedConsumed?.();
     }
@@ -453,7 +452,6 @@ export function KhoDeNghiPage({
           seedDonMuaMa={drawer.donMuaMa}
           seedDotSo={drawer.dotSo}
           seedNccTen={drawer.nccTen}
-          seedHoaDon={drawer.hoaDon}
           canRequest={canRequest}
           onClose={() => setDrawer(null)}
           onSaved={() => {
@@ -858,9 +856,8 @@ export interface KhoNhapSeed {
   /** Mã đơn mua (purchase_requests.code) + số đợt giao — hiện rõ nguồn ngay ở form nhập. */
   don_mua_ma?: string;
   dot_so?: number;
-  /** Nhà cung cấp + số hoá đơn của đợt — thẻ Nguồn của form nhập (mockup P2). */
+  /** Nhà cung cấp của đợt — thẻ Nguồn của form nhập (mockup P2). */
   ncc_ten?: string;
-  hoa_don?: string;
 }
 
 export interface DraftLine extends SeedLine {
@@ -957,7 +954,6 @@ interface RequestDrawerProps {
   seedDonMuaMa?: string;
   seedDotSo?: number;
   seedNccTen?: string;
-  seedHoaDon?: string;
   canRequest: boolean;
   onClone: (lines: SeedLine[], loai: StockRequestKind) => void;
   onClose: () => void;
@@ -1136,7 +1132,6 @@ export function TaoYeuCauP2({
   seedDonMuaMa,
   seedDotSo,
   seedNccTen,
-  seedHoaDon,
   canRequest,
   onClose,
   onSaved,
@@ -1497,7 +1492,6 @@ export function TaoYeuCauP2({
       {seedDotSo != null && (<><dt>Đợt giao</dt><dd>Đợt {seedDotSo}</dd></>)}
       {seedNccTen && (<><dt>Nhà cung cấp</dt><dd>{seedNccTen}</dd></>)}
       {ngayCan && (<><dt>Ngày nhận</dt><dd>{fmtDateISO(ngayCan)}</dd></>)}
-      {seedHoaDon && (<><dt>Hoá đơn</dt><dd>{seedHoaDon}</dd></>)}
     </dl>
   );
 

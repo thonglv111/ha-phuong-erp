@@ -1,0 +1,49 @@
+/* Phần CSS dùng chung của hai màn Hóa đơn bán và Hóa đơn mua (04/12/2026): hai bước của ngăn ghi, bảng
+   dòng sửa được, khối thuộc tính của ngăn chi tiết. Hai màn cùng import file này, không import chéo nhau.
+   Màu theo token, hover nền --rule-hair, phần tử đang chọn viền đủ bốn cạnh (không vạch một cạnh). */
+
+/* Hai bước của ngăn ghi. Bước đã qua bấm quay lại được. */
+.hdb-buoc { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-sm); color: var(--ash); }
+.hdb-buoc > span, .hdb-buoc > button { padding: 3px 10px; border: 1px solid transparent; border-radius: 99px; }
+.hdb-buoc > button { background: transparent; font: inherit; color: var(--ash); cursor: pointer; }
+.hdb-buoc > button:hover { background: var(--rule-hair); }
+.hdb-buoc > span.on { border-color: var(--rule); background: var(--canvas); color: var(--ink); font-weight: 500; }
+
+.hdb-dan { margin: 14px 0 8px; color: var(--ash); font-size: var(--fs-sm); }
+.hdb-b1 { display: grid; gap: 4px; align-content: start; }
+.hdb-nhom { display: grid; gap: 6px; margin-top: 8px; }
+.hdb-nhom__dau { display: flex; align-items: center; gap: 8px; }
+
+/* Bước 1: bảng đặc các lượt hoặc dòng đợt chưa ghi, gom theo đơn (bán) hoặc phiếu mua (mua). */
+.hdm-dot td { background: var(--rule-hair); }
+.hdm-dot td > * + * { margin-left: 8px; }
+.hdm-b1 input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--charcoal); }
+
+/* Chân ngăn ghi. */
+.hdb-chan-trai { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--ash); font-size: var(--fs-sm); }
+.hdb-chan-trai .hdb-goi { color: var(--ash-2); font-size: var(--fs-xs); }
+.hdb-chan-phai { margin-left: auto; display: inline-flex; gap: 8px; }
+
+/* Bước 2. */
+.hdb-b2 { display: grid; gap: 10px; align-content: start; }
+.hdb-in { width: 100%; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--rule); border-radius: var(--r-3);
+  background: var(--canvas); font: inherit; font-size: var(--fs-sm); color: var(--ink); }
+.hdb-in.n { text-align: right; }
+.hdb-in:focus { outline: 2px solid var(--charcoal); outline-offset: -1px; border-color: var(--charcoal); }
+.hdb-in[aria-invalid="true"] { border-color: var(--signal); }
+.hdb-dong-loi td { vertical-align: top; }
+.hdb-them { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hdb-khoi { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--rule-soft); border-radius: var(--r-5); }
+.hdb-khoi h4 { margin: 0; font-size: var(--fs-sm); font-weight: 500; color: var(--ash); }
+.hdb-luoi-o { display: flex; gap: 12px; flex-wrap: wrap; }
+.hdb-luoi-o > .kt-o { flex: 1 1 160px; min-width: 0; }
+.hdb-loi-may { margin: 0; }
+
+/* Ngăn chi tiết. */
+.hdb-canh { display: grid; gap: 4px; padding: 8px 10px; margin-bottom: 8px; border-radius: var(--r-3); background: var(--tt-vang-bg);
+  color: var(--tt-vang-fg); font-size: var(--fs-sm); }
+.hdb-canh p { margin: 0; }
+.hdb-kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 12px 0 0; font-size: var(--fs-sm); }
+.hdb-kv dt { color: var(--ash); }
+.hdb-kv dd { margin: 0; text-align: right; }
+.hdb-kv--dau { margin: 0 0 12px; }

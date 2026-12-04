@@ -29,16 +29,22 @@ import { isoToday, optional } from "../shared/helpers";
 
 /** Một khoản đưa vào phiếu: CỌC của đơn (`delivery_id` trống) hoặc một đợt giao. `con` = trần. */
 export type KhoanGop = {
-  purchase_request_id: number;
+  /** Trống ở khoản dịch vụ (trả một hóa đơn mua): khi đó `purchase_invoice_id` có giá trị, `ma_don` là
+   *  số hóa đơn, `delivery_id` trống. */
+  purchase_request_id: number | null;
+  purchase_invoice_id?: number | null;
   ma_don: string;
   delivery_id: number | null;
-  /** "Cọc" / "Đợt 2" — chữ của cột Khoản. */
+  /** "Cọc" / "Đợt 2" / "Dịch vụ" — chữ của cột Khoản. */
   nhan: string;
+  /** Diễn giải dòng dịch vụ, hiện ở title của ô Khoản. */
+  dien_giai?: string | null;
   han: string | null;
   con: number;
 };
 
-const khoaKhoan = (k: KhoanGop) => `${k.purchase_request_id}:${k.delivery_id ?? "coc"}`;
+const khoaKhoan = (k: KhoanGop) =>
+  k.purchase_invoice_id != null ? `hd:${k.purchase_invoice_id}` : `${k.purchase_request_id}:${k.delivery_id ?? "coc"}`;
 
 /** Thứ tự ô trên form — con trỏ nhảy tới ô sai đầu tiên. */
 const THU_TU = [
@@ -161,11 +167,11 @@ export function LapPhieuChiGop({
     }
 
     const payload: PhieuChiGopInput = {
-      lines: khoan.map((k) => ({
-        purchase_request_id: k.purchase_request_id,
-        delivery_id: k.delivery_id,
-        amount: soChi[khoaKhoan(k)] ?? 0,
-      })),
+      lines: khoan.map((k) =>
+        k.purchase_invoice_id != null
+          ? { purchase_invoice_id: k.purchase_invoice_id, amount: soChi[khoaKhoan(k)] ?? 0 }
+          : { purchase_request_id: k.purchase_request_id, delivery_id: k.delivery_id, amount: soChi[khoaKhoan(k)] ?? 0 },
+      ),
       voucher_type: form.voucher_type,
       voucher_date: form.voucher_date,
       content: optional(form.content),
@@ -218,7 +224,8 @@ export function LapPhieuChiGop({
     ...(conNoNcc != null ? [{ nhan: "Nhà cung cấp còn nợ", tu: conNoNcc, den: conNoNcc - tong }] : []),
     ...(conNoNcc != null && hanMuc > 0 ? [{ nhan: "Hạn mức còn được nợ", den: hanMuc - (conNoNcc - tong) }] : []),
   ];
-  const soDon = new Set(khoan.map((k) => k.purchase_request_id)).size;
+  const soDon = new Set(khoan.filter((k) => k.purchase_request_id != null).map((k) => k.purchase_request_id)).size;
+  const soHoaDon = khoan.filter((k) => k.purchase_invoice_id != null).length;
 
   return (
     <KhungFormPhieu
@@ -252,7 +259,8 @@ export function LapPhieuChiGop({
         <HangDoiChieu
           o={[
             { nhan: "Số khoản", giaTri: vietSo(n) },
-            { nhan: "Số đơn mua", giaTri: vietSo(soDon) },
+            ...(soDon > 0 || soHoaDon === 0 ? [{ nhan: "Số đơn mua", giaTri: vietSo(soDon) }] : []),
+            ...(soHoaDon > 0 ? [{ nhan: "Số hóa đơn dịch vụ", giaTri: vietSo(soHoaDon) }] : []),
             { nhan: "Tổng phiếu", giaTri: tien(tong), chot: true },
           ]}
         />
@@ -267,7 +275,7 @@ export function LapPhieuChiGop({
             </colgroup>
             <thead>
               <tr>
-                <th>Đơn mua</th>
+                <th>{soHoaDon > 0 ? (soDon > 0 ? "Đơn mua và hóa đơn" : "Hóa đơn mua") : "Đơn mua"}</th>
                 <th>Khoản</th>
                 <th>Hạn</th>
                 <th className="n">Còn</th>
@@ -281,7 +289,7 @@ export function LapPhieuChiGop({
                 return (
                   <tr key={khoa}>
                     <td>{k.ma_don}</td>
-                    <td>{k.nhan}</td>
+                    <td title={k.dien_giai ?? undefined}>{k.nhan}</td>
                     <td>{k.han ? ngay(k.han) : ""}</td>
                     <td className="n">{vietSo(k.con)}</td>
                     <td className="n">

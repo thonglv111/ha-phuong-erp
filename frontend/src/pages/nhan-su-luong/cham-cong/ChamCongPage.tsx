@@ -3,7 +3,7 @@
 //   • Điểm chấm công (HR) — khai toạ độ + bán kính; "Lấy vị trí hiện tại" để điền nhanh.
 //   • Nhật ký chấm công (HR) — 100 lượt bấm gần nhất, tìm được theo tên/mã NV.
 // Server là cổng geofence thật (Haversine); ngoài phạm vi bị chặn cứng.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   UserCheck,
   CalendarDays,
@@ -14,8 +14,11 @@ import {
   ClipboardList,
   Table,
   FileEdit,
+  Smartphone,
 } from "lucide-react";
+import { api } from "../../../api/client";
 import { useAuth } from "../../../auth/useAuth";
+import { useKhiTickDoi } from "../../../hooks/useKhiTickDoi";
 import { useCan, useScopeOf, useSelfService } from "../../../auth/permissions";
 import type { NavigateFn } from "../../../components/AppShell";
 import type { Tab } from "./shared/types";
@@ -24,6 +27,7 @@ import { CalendarTab } from "./tabs/CalendarTab";
 import { LateEarlyTab } from "./tabs/LateEarlyTab";
 import { LocationsTab } from "./tabs/LocationsTab";
 import { LogsTab } from "./tabs/LogsTab";
+import { MayChamCongTab } from "./tabs/MayChamCongTab";
 import { MyCheckIn } from "./tabs/MyCheckInTab";
 import { MyTimesheetTab } from "./tabs/MyTimesheetTab";
 import { ShiftsTab } from "./tabs/ShiftsTab";
@@ -75,6 +79,10 @@ export function ChamCongPage({
   // Tab Yêu cầu chỉnh công hiện theo chính ô DUYỆT — bỏ ô "xem" riêng (mg 0194).
   const canViewYcch = can("cham_cong", "approve");
   const canApproveYcch = can("cham_cong", "approve");
+  // Tab Máy chấm công (04/12/2026) có ô riêng "Duyệt máy chấm công" — không còn dùng chung ô Duyệt yêu cầu chỉnh công.
+  const canDuyetMay = can("cham_cong", "approve_devices");
+  // Công tắc "Chỉ chấm trên máy đã duyệt" đòi ô Điểm chấm công + phạm vi cả công ty (máy chủ chặn đúng thế).
+  const canCongTacMay = canDiemChamCong && scopeOf("cham_cong") === "all";
   // Ô TỰ PHỤC VỤ (đợt 3) — quản trị TẮT ĐƯỢC. Không hỏi thì tắt xong nút vẫn bày ra, bấm
   // mới ăn 403: trông như hệ thống hỏng chứ không như "anh không có quyền".
   const tuPhucVu = useSelfService();
@@ -88,6 +96,19 @@ export function ChamCongPage({
   // Mặc định vào tab của mình; ai bị gỡ ô Tự phục vụ thì mở thẳng tab xem được — không thì
   // vào màn là thấy một tab trống trơn không hiểu vì sao.
   const [tab, setTab] = useState<Tab>("me");
+  // Số máy chấm công chờ duyệt trên nút tab — tự nhảy theo SSE (`device_pending_changed`).
+  const [mayChoDuyet, setMayChoDuyet] = useState(0);
+  const taiSoMay = useCallback(() => {
+    if (!canDuyetMay || !token) return;
+    api.attendance
+      .notifySummary(token)
+      .then((r) => setMayChoDuyet(r.may_cham_cho_duyet ?? 0))
+      .catch(() => {});
+  }, [canDuyetMay, token]);
+  useEffect(() => {
+    taiSoMay();
+  }, [taiSoMay]);
+  useKhiTickDoi(eventTick ?? 0, taiSoMay);
 
   // Liên thông từ Hồ sơ NV → mở "Nhật ký chấm công" lọc đúng NV đó; nút "Đặt ca nền" thì mở
   // thẳng Khai ca (bản rà E6, 07/09/2026) — lưới phân ca tự lọc + mở form ca nền cho người đó.
@@ -188,6 +209,15 @@ export function ChamCongPage({
             <FileEdit size={14} /> Yêu cầu chỉnh công
           </button>
         )}
+        {canDuyetMay && (
+          <button
+            className={tab === "may-cham" ? "is-active" : ""}
+            onClick={() => setTab("may-cham")}
+          >
+            <Smartphone size={14} /> Máy chấm công
+            {mayChoDuyet > 0 && <span className="stabs__count stabs__count--alert">{mayChoDuyet}</span>}
+          </button>
+        )}
       </nav>
 
       {tab === "me" && (
@@ -196,6 +226,7 @@ export function ChamCongPage({
           canDatDiem={canDatDiem}
           coQuyenGhi={tuPhucVuGhi}
           navigate={navigate}
+          eventTick={eventTick}
         />
       )}
       {tab === "my-timesheet" && tuPhucVu && <MyTimesheetTab token={token!} />}
@@ -227,6 +258,9 @@ export function ChamCongPage({
       )}
       {tab === "yeu-cau" && canViewYcch && (
         <AdjustRequestsTab token={token!} canAdjust={canApproveYcch} eventTick={eventTick} />
+      )}
+      {tab === "may-cham" && canDuyetMay && (
+        <MayChamCongTab token={token!} canToggle={canCongTacMay} eventTick={eventTick} onDoi={taiSoMay} />
       )}
     </main>
   );

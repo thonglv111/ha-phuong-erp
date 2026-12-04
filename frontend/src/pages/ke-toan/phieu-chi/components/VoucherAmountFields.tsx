@@ -14,7 +14,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { useState } from "react";
 
 import type { PaymentVoucherBaseInput, PurchaseRequestRow } from "../../../../api/client";
-import { Cum, TheNho } from "../../shared/Cum";
+import { Cum } from "../../shared/Cum";
 import { ngay, tien } from "../../shared/dinhDang";
 import { OTienLon, SauPhieu } from "../../shared/KhungFormPhieu";
 import { conNoDot } from "../shared/helpers";
@@ -51,18 +51,7 @@ export function ChonDotGiao({
               <span className="kt-vong-chon" aria-hidden="true" />
               <Cum>
                 <b>{`Đợt ${d.seq_no}`}</b>
-                {/* Ngày nhận hàng và ngày hoá đơn là hai mốc khác nhau (hạn trả tính từ ngày hoá đơn)
-                    ⇒ mỗi mẩu một nhãn riêng, ký hiệu đứng cạnh số hoá đơn. */}
                 <span>{`Nhận hàng ${ngay(d.delivery_date)}`}</span>
-                {d.invoice_number ? (
-                  <>
-                    <TheNho>{`Số hoá đơn ${d.invoice_number}`}</TheNho>
-                    {d.invoice_symbol && <TheNho>{`Ký hiệu ${d.invoice_symbol}`}</TheNho>}
-                    {d.invoice_date && <TheNho>{`Ngày hoá đơn ${ngay(d.invoice_date)}`}</TheNho>}
-                  </>
-                ) : (
-                  <TheNho>Chưa có hoá đơn</TheNho>
-                )}
               </Cum>
               {du ? (
                 <span className="kt-pill kt-pill--xanh">Đã trả đủ</span>
