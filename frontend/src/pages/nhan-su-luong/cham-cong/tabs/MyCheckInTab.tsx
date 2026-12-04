@@ -29,6 +29,7 @@ import { EmptyState } from "../../../../components/EmptyState";
 import { homNayVN } from "../../../../utils/ky";
 import { useKhiTickDoi } from "../../../../hooks/useKhiTickDoi";
 import { DongMayCham } from "../components/DongMayCham";
+import { chanVayMay } from "../shared/mayCham";
 import { GpsRadarMap2D } from "../components/GpsRadarMap2D";
 import { MyHistoryModal } from "../modals/MyHistoryModal";
 import {
@@ -143,14 +144,17 @@ export function MyCheckIn({
       if (mounted.current) setLocating(false);
     }
   }, [token]);
+  const chanBoiMay = !!status && !status.can_check && !!status.may_cham && chanVayMay(status.may_cham);
   // Dò lại cả khi lượt kế tiếp đổi (vừa chấm xong). Lượt kế tiếp bị chặn (vd đã ra ca, không phiếu
   // tăng ca) thì KHÔNG dò: máy chủ từ chối preview ⇒ hộp lỗi đỏ lặp lại đúng lý do ở băng vàng.
   useEffect(() => {
-    if (status?.has_employee && status.can_check && status.locations_configured)
+    // Chặn chỉ vì máy chưa duyệt: máy chủ vẫn trả preview, nên vẫn dò để radar nói đúng trong/ngoài vùng.
+    if (status?.has_employee && (status.can_check || chanBoiMay) && status.locations_configured)
       refreshPreview();
   }, [
     status?.has_employee,
     status?.can_check,
+    chanBoiMay,
     status?.locations_configured,
     status?.next_action,
     refreshPreview,
@@ -450,7 +454,9 @@ export function MyCheckIn({
                     : locating
                     ? "Đang dò GPS…"
                     : !status.can_check
-                    ? otMode
+                    ? chanBoiMay
+                      ? "MÁY CHƯA ĐƯỢC DUYỆT"
+                      : otMode
                       ? "ĐÃ RA CA" // đã ra ca chính, chưa/không được vào tăng ca — lý do ở băng vàng
                       : "CHƯA ĐẾN GIỜ CHẤM"
                     : actionLabel}

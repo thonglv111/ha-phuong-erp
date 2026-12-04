@@ -537,7 +537,7 @@ export type QuoteEvent =
   | { type: "adjust_decision"; code?: string; decision: "approved" | "rejected" }
   // Máy chấm công (04/12/2026): gửi/huỷ yêu cầu → người duyệt tải lại; duyệt/từ chối/thu hồi → đẩy đúng NV.
   | { type: "device_pending_changed" }
-  | { type: "device_decision"; decision: "approved" | "rejected" | "revoked" }
+  | { type: "device_decision"; decision: "approved" | "rejected" | "revoked"; note?: string | null }
   | { type: "el_decision"; code?: string; decision: "approved" | "rejected" }
   // Quản lý đổi ca của một người → đẩy RIÊNG cho chính người đó (5 đường: lưới phân ca, panel
   // Gán ca, gán hàng loạt, sửa hồ sơ, gỡ mốc). `count` = số thay đổi trong lần lưu đó.

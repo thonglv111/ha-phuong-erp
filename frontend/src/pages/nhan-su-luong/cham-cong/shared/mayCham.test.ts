@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DeviceOut, MayChamStatus } from "../../../../api/client";
-import { dongMayCham, gioPhut } from "./mayCham";
+import { chanVayMay, dongMayCham, gioPhut } from "./mayCham";
 
 const may = (p: Partial<DeviceOut> = {}): DeviceOut => ({
   id: 1,
@@ -58,6 +58,31 @@ describe("dongMayCham", () => {
     const d = dongMayCham(st({ trang_thai_may_nay: "cua_nguoi_khac" }));
     expect(d.cau).toBe("Máy này đang là máy chấm công của người khác.");
     expect(d.nut).toBeNull();
+  });
+});
+
+describe("dongMayCham khi công tắc bật (băng vàng đã nói lý do)", () => {
+  const bat = (p: Partial<MayChamStatus>) => st({ bat_buoc: true, ...p });
+  it("câu ngắn, không dấu chấm cuối", () => {
+    expect(dongMayCham(bat({})).cau).toBe("Máy này chưa đăng ký chấm công.");
+    expect(dongMayCham(bat({ may_dang_dung: may({ ten_may: "Safari trên iPhone" }) })).cau).toBe(
+      "Máy chấm công của bạn: Safari trên iPhone",
+    );
+    expect(dongMayCham(bat({ trang_thai_may_nay: "cho_duyet", may_nay: may({ trang_thai: "cho_duyet" }) })).cau).toBe(
+      "Đang chờ duyệt máy này (gửi 08:12)",
+    );
+    expect(
+      dongMayCham(bat({ trang_thai_may_nay: "tu_choi", may_nay: may({ trang_thai: "tu_choi", decision_note: "Chưa rõ." }) })).cau,
+    ).toBe("Máy này bị từ chối");
+    expect(dongMayCham(bat({ trang_thai_may_nay: "thu_hoi" })).cau).toBe("Máy này đã bị thu hồi");
+    const k = dongMayCham(bat({ trang_thai_may_nay: "cua_nguoi_khac" }));
+    expect(k.cau).toBe("Máy này là máy chấm công của người khác");
+    expect(k.nut).toBeNull();
+  });
+  it("chanVayMay: chỉ khi bật và máy chưa đang dùng", () => {
+    expect(chanVayMay(bat({}))).toBe(true);
+    expect(chanVayMay(bat({ trang_thai_may_nay: "dang_dung" }))).toBe(false);
+    expect(chanVayMay(st({}))).toBe(false);
   });
 });
 

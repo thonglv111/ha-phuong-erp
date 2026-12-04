@@ -8468,12 +8468,12 @@
    MÁY CHẤM CÔNG (04/12/2026) — dòng trong thẻ Trung tâm Chấm công + tab của người duyệt
    ========================================================================== */
 
-/* Dòng thấp cùng ngôn ngữ với .cc-employee-sub-chip: biểu tượng nhỏ, một câu, tối đa một nút. */
+/* Dòng thấp cùng ngôn ngữ với .cc-employee-sub-chip: biểu tượng nhỏ, một câu ngắn căn trái, tối đa một nút.
+   Desktop gọn một dòng (câu dài cắt bằng ellipsis, đủ chữ ở title); điện thoại mới xuống hàng. */
 .cc-may-cham {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 8px 10px;
   width: 100%;
   margin-top: 10px;
   padding: 6px 12px;
@@ -8483,11 +8483,20 @@
   font-family: var(--ff-sans);
   font-size: 12px;
   color: var(--ash);
+  text-align: left;
 }
-.cc-may-cham__ic { flex-shrink: 0; color: var(--ash-2); }
-.cc-may-cham__cau { flex: 1 1 200px; min-width: 0; line-height: 1.4; }
+.cc-may-cham__ic { flex: none; color: var(--ash-2); }
+.cc-may-cham__cau {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.4;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .cc-may-cham__nut {
-  flex-shrink: 0;
+  flex: none;
   min-height: 28px;
   padding: 3px 12px;
   font-size: 12px;
@@ -8521,22 +8530,43 @@
   font-size: 13px;
   color: var(--ash);
 }
-.cc-may-bar__tt { color: var(--ink); font-weight: var(--fw-medium); }
+.cc-may-bar__chu--bam { cursor: pointer; user-select: none; }
+.cc-may-bar__tt { color: var(--ink); font-weight: var(--fw-medium, 500); }
 .cc-may-bar__cong-tac { cursor: pointer; }
-
-/* Bảng người duyệt: cột Nhân viên ghim trái, cuộn ngang trên màn hẹp. */
-.cc-may-table { min-width: 980px; }
-.cc-may-table .cc-may-sticky {
-  position: sticky;
-  left: 0;
-  z-index: 4;
-  background: var(--canvas);
-  border-right: 1px solid var(--rule-soft);
+.cc-may-bar__cong-tac input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.cc-may-bar__cong-tac input:focus-visible + .shift-switch__slider {
+  outline: 2px solid var(--rust);
+  outline-offset: 2px;
 }
-.cc-may-table th.cc-may-sticky { z-index: 11; }
-.cc-may-table tbody tr:hover td.cc-may-sticky { background: var(--rule-hair); }
-.cc-may-th-ten .cc-may-chon { margin-right: 8px; vertical-align: middle; }
-.cc-may-chon { width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--rust); cursor: pointer; }
+
+/* Thanh công cụ: ô tìm + chip tab con cùng một hàng, hẹp thì xuống hàng gọn. */
+.cc-may-loc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.cc-may-tim input { width: 230px; }
+
+/* Bảng người duyệt: khung có viền; vùng cuộn ngang nằm TRONG khung, chân phân trang nằm NGOÀI vùng cuộn. */
+.cc-may-khung { overflow: hidden; }
+.cc-may-cuon { overflow-x: auto; }
+.cc-may-table { width: 100%; }
+.cc-may-table th,
+.cc-may-table td { padding-left: 12px; padding-right: 12px; }
+.cc-may-table th { padding: 8px 12px !important; text-align: left; }
+.cc-may-table td { padding-top: 9px; padding-bottom: 9px; }
+.cc-may-table .cc-may-th-xuly,
+.cc-may-table .cc-may-td-xuly { text-align: right; }
+.cc-may-table .cc-may-xuly { justify-content: flex-end; }
+.cc-may-table .cc-may-cot-chon { width: 40px; min-width: 40px; padding-left: 14px; padding-right: 0; text-align: left; }
+.cc-may-table .cc-may-cat {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-may-chon { width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--rust); cursor: pointer; vertical-align: middle; }
 .cc-may-nguoi { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .cc-may-nguoi__ten {
   max-width: 180px;
@@ -8547,19 +8577,40 @@
   font-weight: var(--fw-regular, 400);
 }
 .cc-may-nguoi__ma { font-size: 11px; color: var(--ash-2); }
-.cc-may-table .cc-decision-note-sub {
-  max-width: 220px;
+/* Ghi chú: chữ thường màu mờ, không khung, cắt ellipsis. */
+.cc-may-table .cc-may-ghichu {
+  max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--ash-2);
 }
 
+/* Màn hẹp (bảng tràn thật): ghim cột Nhân viên, nền đặc trùng nền dòng, bóng mép phải mảnh. */
+.cc-may-cuon--tran .cc-may-table { min-width: 940px; }
+.cc-may-cuon--tran .cc-may-table .cc-may-sticky {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  background: var(--canvas);
+  box-shadow: 1px 0 0 var(--rule-soft), 4px 0 6px -4px rgba(20, 19, 15, 0.12);
+}
+.cc-may-cuon--tran .cc-may-table th.cc-may-sticky { z-index: 11; }
+.cc-may-cuon--tran.cc-may-cuon--chon .cc-may-table .cc-may-sticky { left: 40px; }
+.cc-may-cuon--tran .cc-may-table .cc-may-cot-chon { position: sticky; left: 0; z-index: 5; background: var(--canvas); }
+.cc-may-cuon--tran .cc-may-table th.cc-may-cot-chon { z-index: 12; }
+.cc-may-cuon--tran .cc-may-table tbody tr:hover td.cc-may-sticky,
+.cc-may-cuon--tran .cc-may-table tbody tr:hover td.cc-may-cot-chon { background: var(--rule-hair); }
+
 @media (max-width: 640px) {
-  /* Dòng máy xuống hàng gọn, nút rộng hết bề ngang, chạm >= 44px. */
+  /* Dòng máy xuống hàng gọn, chữ được bẻ dòng, nút rộng hết bề ngang, chạm >= 44px. */
+  .cc-may-cham { flex-wrap: wrap; }
+  .cc-may-cham__cau { white-space: normal; flex: 1 1 calc(100% - 30px); }
   .cc-may-cham__nut { width: 100%; min-height: 44px; font-size: 13px; }
   .cc-may-cham--mo { padding: 2px 0; }
   .cc-may-table .cc-adjust-actions-group .btn { min-height: 44px; min-width: 76px; }
   .cc-may-table .cc-may-chon { width: 22px; height: 22px; }
   .cc-may-duyet-nhieu { min-height: 44px; }
   .cc-may-bar__cong-tac { padding: 11px 0; }
+  .cc-may-tim { flex: 1 1 100%; }
+  .cc-may-tim input { width: 100%; }
 }

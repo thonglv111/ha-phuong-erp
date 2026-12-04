@@ -45,7 +45,7 @@ export function DongMayCham({
     <>
       <div className={`cc-may-cham${dong.mo ? " cc-may-cham--mo" : ""}`}>
         <Smartphone size={14} className="cc-may-cham__ic" aria-hidden="true" />
-        <span className="cc-may-cham__cau">{dong.cau}</span>
+        <span className="cc-may-cham__cau" title={dong.cau}>{dong.cau}</span>
         {dong.nut && (
           <button type="button" className="btn btn--ghost cc-may-cham__nut" onClick={bamNut} disabled={dangGui}>
             {dangGui && dong.nut.hanhDong === "dang_ky" ? "Đang gửi…" : dong.nut.nhan}

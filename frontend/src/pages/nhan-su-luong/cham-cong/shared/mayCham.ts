@@ -27,7 +27,13 @@ function boChamCuoi(s: string): string {
   return s.trim().replace(/[.\s]+$/u, "");
 }
 
+/** Công tắc bật mà máy này chưa hợp lệ: băng vàng phía trên đã nói lý do, nên dòng máy chỉ dùng câu ngắn. */
+export function chanVayMay(m: MayChamStatus): boolean {
+  return m.bat_buoc && m.trang_thai_may_nay !== "dang_dung";
+}
+
 export function dongMayCham(m: MayChamStatus): DongMay {
+  const ngan = chanVayMay(m);
   switch (m.trang_thai_may_nay) {
     case "dang_dung":
       return {
@@ -38,39 +44,42 @@ export function dongMayCham(m: MayChamStatus): DongMay {
     case "chua_dang_ky":
       return m.may_dang_dung
         ? {
-            cau: `Máy chấm công của bạn là ${m.may_dang_dung.ten_may}. Muốn chấm trên máy này thì xin đổi máy.`,
+            cau: ngan
+              ? `Máy chấm công của bạn: ${m.may_dang_dung.ten_may}`
+              : `Máy chấm công của bạn là ${m.may_dang_dung.ten_may}. Muốn chấm trên máy này thì xin đổi máy.`,
             nut: { nhan: "Xin đổi sang máy này", hanhDong: "dang_ky" },
             mo: false,
           }
         : {
-            cau: "Máy này chưa là máy chấm công của bạn.",
+            cau: ngan ? "Máy này chưa đăng ký chấm công." : "Máy này chưa là máy chấm công của bạn.",
             nut: { nhan: "Đăng ký máy này", hanhDong: "dang_ky" },
             mo: false,
           };
     case "cho_duyet": {
       const gio = gioPhut(m.may_nay?.requested_at);
-      return {
-        cau: gio ? `Đang chờ duyệt máy này (gửi ${gio}).` : "Đang chờ duyệt máy này.",
-        nut: { nhan: "Huỷ yêu cầu", hanhDong: "huy" },
-        mo: false,
-      };
+      const goc = gio ? `Đang chờ duyệt máy này (gửi ${gio})` : "Đang chờ duyệt máy này";
+      return { cau: ngan ? goc : `${goc}.`, nut: { nhan: "Huỷ yêu cầu", hanhDong: "huy" }, mo: false };
     }
     case "tu_choi": {
       const lyDo = boChamCuoi(m.may_nay?.decision_note ?? "");
       return {
-        cau: lyDo ? `Máy này bị từ chối: ${lyDo}.` : "Máy này bị từ chối.",
+        cau: ngan ? "Máy này bị từ chối" : lyDo ? `Máy này bị từ chối: ${lyDo}.` : "Máy này bị từ chối.",
         nut: { nhan: "Đăng ký lại", hanhDong: "dang_ky" },
         mo: false,
       };
     }
     case "thu_hoi":
       return {
-        cau: "Máy này đã bị thu hồi.",
+        cau: ngan ? "Máy này đã bị thu hồi" : "Máy này đã bị thu hồi.",
         nut: { nhan: "Đăng ký lại", hanhDong: "dang_ky" },
         mo: false,
       };
     case "cua_nguoi_khac":
-      return { cau: "Máy này đang là máy chấm công của người khác.", nut: null, mo: false };
+      return {
+        cau: ngan ? "Máy này là máy chấm công của người khác" : "Máy này đang là máy chấm công của người khác.",
+        nut: null,
+        mo: false,
+      };
   }
 }
 

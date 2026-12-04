@@ -970,12 +970,11 @@ export function AppShell() {
     } else if (e.type === "device_decision") {
       // Máy chấm công của chính mình vừa được duyệt / từ chối / thu hồi (04/12/2026). Lý do từ chối nằm ở
       // dòng Máy chấm công — màn "Chấm công của tôi" tự nạp lại theo eventTick.
+      const ghiChu = e.note?.trim();
       pushToast(
         e.decision === "approved"
           ? "✓ Máy chấm công đã được duyệt"
-          : e.decision === "rejected"
-            ? "✕ Máy chấm công bị từ chối — xem lý do ở Chấm công"
-            : "✕ Máy chấm công đã bị thu hồi",
+          : `✕ Máy chấm công ${e.decision === "rejected" ? "bị từ chối" : "đã bị thu hồi"}${ghiChu ? `: ${ghiChu}` : ""}`,
         e.decision === "approved" ? "ok" : "warn",
       );
       napBadge("tat_ca", reloadBadges);
