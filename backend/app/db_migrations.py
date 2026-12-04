@@ -21155,3 +21155,8 @@ def _migrate_tach_o_duyet_may_cham_cong(db: Session) -> None:
 
 
 MIGRATIONS.append(("0499_tach_o_duyet_may_cham_cong", _migrate_tach_o_duyet_may_cham_cong))
+
+# mg 0502 (04/12/2026): mg 0500 tạo `purchase_invoices.created_by_id` với ON DELETE SET NULL, trái luật
+# mg 0327 (mọi FK tới users đều CASCADE). Chạy lại đúng hàm 0327: nó chỉ đổi FK nào chưa CASCADE, giữ tên
+# constraint, nên DB nào đã đúng thì không có gì để làm. SQLite bỏ qua như 0327.
+MIGRATIONS.append(("0502_fk_users_cascade_hoa_don_mua", _migrate_user_fks_delete_cascade))
