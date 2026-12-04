@@ -2263,7 +2263,7 @@ tiền tố không khai thì chỉ cần đăng nhập là đọc được, tứ
 | `note` | `Text` → `TEXT` | — | yes | — | Ghi chú. |
 | `cancel_reason` | `Text` → `TEXT` | — | yes | — | Lý do huỷ (bắt buộc khi huỷ). |
 | `cancelled_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Khi huỷ. |
-| `created_by_id` | `Integer` → `INTEGER` | **FK→users.id** (SET NULL), **IX** | yes | — | Người ghi — server gán từ tài khoản đăng nhập. |
+| `created_by_id` | `Integer` → `INTEGER` | **FK→users.id** (CASCADE), **IX** | yes | — | Người ghi — server gán từ tài khoản đăng nhập. FK CASCADE theo luật mg 0327; DB đã chạy mg 0500 với SET NULL được mg 0502 đổi lại. |
 | `created_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Khi ghi vào phần mềm. |
 | `updated_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Cập nhật cuối. |
 
