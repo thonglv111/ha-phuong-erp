@@ -263,7 +263,7 @@ def test_cong_tac_bat_khong_cookie_bi_chan_khong_ghi_log(client):
     assert st["may_cham"]["trang_thai_may_nay"] == "chua_dang_ky" and st["may_cham"]["bat_buoc"] is True
     r = _goi(client, "POST", "/api/attendance/check", tok, json=TAI_XUONG)
     assert r.status_code == 400
-    assert _goi(client, "POST", "/api/attendance/me/preview", tok, json=TAI_XUONG).status_code == 400
+    assert _goi(client, "POST", "/api/attendance/me/preview", tok, json=TAI_XUONG).status_code == 200
     db = SessionLocal()
     try:
         assert db.query(AttendanceLog).filter(AttendanceLog.employee_id == emp_id).count() == 0

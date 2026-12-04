@@ -1167,7 +1167,8 @@ class AttendanceService:
         còn cách bao nhiêu — KHÔNG ghi log. Dùng để vẽ vòng geofence realtime cho NV."""
         sai_so = _sai_so(accuracy)
         emp = self._employee_for_user(user)  # chỉ NV có hồ sơ mới preview (self-service)
-        self.may.kiem_cho_cham(emp, may_token)
+        # Không áp luật máy chấm công ở đây: preview chỉ vẽ vòng địa lý. Máy chưa duyệt mà vẫn đứng
+        # trong xưởng thì radar phải nói "trong vùng"; chặn thật nằm ở `check` (lý do qua /me/status).
         now_local = datetime.now(timezone.utc).astimezone(VN_TZ)
         shift, work_day = self._shift_for_check(emp, now_local)
         check_type, block_reason, ot_mode = self._check_timing(emp.id, shift, work_day, now_local)
