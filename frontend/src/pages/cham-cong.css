@@ -8627,11 +8627,19 @@
   .cc-may-duyet-nhieu { min-height: 44px; }
   .cc-may-bar__cong-tac { padding: 11px 0; }
   .cc-may-tim { flex: 1 1 100%; min-width: 0; max-width: none; }
-  .cc-may-loc .stabs { max-width: 100%; width: 100%; }
-  .cc-may-loc .stabs__tab { flex: 1 1 0; min-width: 0; justify-content: center; padding-left: 6px; padding-right: 6px; }
+  /* Ba chip phải vừa 375px: đè luật chip điện thoại chung (`.stabs.stabs .stabs__tab` flex:none, đệm 14px)
+     bằng selector nặng hơn, chip chia đều bề ngang thay vì cuộn ngang. */
+  .cc-may-loc .stabs.stabs { max-width: 100%; width: 100%; margin: 0; padding: 2px 0; overflow-x: visible; }
+  .cc-may-loc .stabs.stabs .stabs__tab {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+    padding: 0 8px;
+  }
 }
 
-/* Dạng thẻ (điện thoại): giá trị Phòng ban/Máy canh phải thẳng hàng với các ô khác, bỏ trần bề rộng của bản bảng. */
+/* Dạng thẻ (điện thoại): giá trị Phòng ban/Máy/Ghi chú canh phải thẳng hàng với các ô khác, bỏ trần bề rộng của bản bảng. */
 @media (max-width: 639px) {
-  .cc-may-table .cc-may-cat { max-width: none; }
+  .cc-may-table .cc-may-cat,
+  .cc-may-table .cc-may-ghichu { max-width: none; }
 }
