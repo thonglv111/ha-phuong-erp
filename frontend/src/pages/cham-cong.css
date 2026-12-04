@@ -8469,7 +8469,7 @@
    ========================================================================== */
 
 /* Dòng thấp cùng ngôn ngữ với .cc-employee-sub-chip: biểu tượng nhỏ, một câu ngắn căn trái, tối đa một nút.
-   Desktop gọn một dòng (câu dài cắt bằng ellipsis, đủ chữ ở title); điện thoại mới xuống hàng. */
+   Desktop gọn một dòng (câu dài tối đa hai dòng, đủ chữ ở title); điện thoại mới xuống hàng. */
 .cc-may-cham {
   display: flex;
   align-items: center;
@@ -8491,9 +8491,10 @@
   min-width: 0;
   line-height: 1.4;
   text-align: left;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .cc-may-cham__nut {
   flex: none;
@@ -8604,7 +8605,7 @@
 @media (max-width: 640px) {
   /* Dòng máy xuống hàng gọn, chữ được bẻ dòng, nút rộng hết bề ngang, chạm >= 44px. */
   .cc-may-cham { flex-wrap: wrap; }
-  .cc-may-cham__cau { white-space: normal; flex: 1 1 calc(100% - 30px); }
+  .cc-may-cham__cau { display: block; -webkit-line-clamp: unset; white-space: normal; flex: 1 1 calc(100% - 30px); }
   .cc-may-cham__nut { width: 100%; min-height: 44px; font-size: 13px; }
   .cc-may-cham--mo { padding: 2px 0; }
   .cc-may-table .cc-adjust-actions-group .btn { min-height: 44px; min-width: 76px; }

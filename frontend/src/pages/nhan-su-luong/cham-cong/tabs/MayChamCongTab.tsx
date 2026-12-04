@@ -60,8 +60,40 @@ export function MayChamCongTab({
   const hopMo = tuChoi != null || thuHoi != null;
   useEffect(() => {
     if (!hopMo) return;
+    const nutMo = document.activeElement as HTMLElement | null;
     const t = requestAnimationFrame(() => oLyDo.current?.focus());
-    return () => cancelAnimationFrame(t);
+    // Khoá Tab trong hộp: phần tử cuối → đầu, Shift+Tab ngược lại.
+    function khoa(e: KeyboardEvent) {
+      if (e.key !== "Tab") return;
+      const hop = document.querySelector<HTMLElement>(".cdlg[role='dialog']");
+      if (!hop) return;
+      const ds = Array.from(hop.querySelectorAll<HTMLElement>("button, textarea, input, select, a[href], [tabindex]")).filter(
+        (el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0,
+      );
+      if (ds.length === 0) return;
+      const dau = ds[0];
+      const cuoi = ds[ds.length - 1];
+      const dangO = document.activeElement;
+      if (!hop.contains(dangO)) {
+        e.preventDefault();
+        (e.shiftKey ? cuoi : dau).focus();
+      } else if (e.shiftKey && dangO === dau) {
+        e.preventDefault();
+        cuoi.focus();
+      } else if (!e.shiftKey && dangO === cuoi) {
+        e.preventDefault();
+        dau.focus();
+      }
+    }
+    document.addEventListener("keydown", khoa, true);
+    return () => {
+      cancelAnimationFrame(t);
+      document.removeEventListener("keydown", khoa, true);
+      // Đóng hộp: trả focus về nút đã mở hộp (nếu nút còn trên trang).
+      requestAnimationFrame(() => {
+        if (nutMo && nutMo.isConnected) nutMo.focus();
+      });
+    };
   }, [hopMo]);
 
   // Ô tìm: chờ 300ms im tay rồi mới gọi máy chủ (như Nhật ký chấm công).
