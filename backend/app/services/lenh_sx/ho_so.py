@@ -74,6 +74,7 @@ from ...models.san_xuat_thuc_thi import (
 )
 from ...models.user import User
 from ...repositories.bai_ghep_repo import BaiGhepRepository
+from ...models.don_vi_do import TRAM_CAI
 from ...repositories.don_vi_do_repo import DonViDoRepository, nhan_don_vi
 from ..gio_xuong import lich_hien_thi, thuc_te_hien_thi
 from .. import lsx_tong_quan
@@ -111,6 +112,17 @@ def _aware(dt: datetime) -> datetime:
     """SQLite trả datetime NAIVE — ép aware UTC trước khi so/sắp (bẫy tái phát của repo). Khai lại
     cục bộ thay vì import `tien_do._aware`, đúng thói quen sẵn có của gói này."""
     return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+def nhan_dau_ra_buoc(dv_ten: dict[str, str], ma: str | None, dvt_sp: str | None) -> str | None:
+    """Tên đơn vị đầu ra của bước. Chặng THÀNH PHẨM (`cai`) gọi bằng ĐVT sản phẩm của lệnh
+    ("cuốn", "hộp"), giống `nhanChangLenh` của FE và `dv_buoc` của phiếu công nghệ; chặng khác tra
+    danh mục như cũ. Chỉ đổi nhãn, không đổi số."""
+    if not ma:
+        return None
+    if ma.strip().lower() == TRAM_CAI and (dvt_sp or "").strip():
+        return nhan_don_vi(dv_ten, dvt_sp)
+    return nhan_don_vi(dv_ten, ma)
 
 
 def _f(x) -> float:
@@ -708,8 +720,8 @@ def _kho(bc: BoiCanh, lsx_id: int, *, so_lenh_trong_nhom: int) -> dict:
             "con_lai": max(0.0, d.sl_hieu_luc - d.sl_da_nhan) if d.con_hieu_luc else 0.0,
             "don_vi": d.dvt,
             "trang_thai": d.trang_thai,
-            "tao_luc": d.created_at,
-            "xac_nhan_luc": d.nhan_luc,
+            "tao_luc": _aware(d.created_at) if d.created_at is not None else None,
+            "xac_nhan_luc": _aware(d.nhan_luc) if d.nhan_luc is not None else None,
         })
     return {"so_lenh_trong_nhom": so_lenh_trong_nhom, "yeu_cau": yeu_cau}
 
@@ -1090,7 +1102,7 @@ def ho_so(
         # Tên đơn vị đầu ra ("tờ", không phải mã "to") — một lượt đọc cho cả routing.
         dv_ten = DonViDoRepository(db).ten_theo_ma()
         for n in ra["routing"]["nodes"]:
-            n["don_vi_ra_ten"] = nhan_don_vi(dv_ten, n["don_vi_ra"]) if n["don_vi_ra"] else None
+            n["don_vi_ra_ten"] = nhan_dau_ra_buoc(dv_ten, n["don_vi_ra"], lsx.don_vi_tinh)
     if "vat_tu" in can:
         ra["vat_tu"] = _vat_tu(
             bc, lsx_id, bang=bang,
