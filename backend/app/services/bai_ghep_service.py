@@ -44,7 +44,7 @@ from ..models.don_vi_do import TRAM_CAI, TRAM_TAY, TRAM_TO, TRAM_TO_NGUYEN
 from .dong_giay import ban_do_tram, don_vi_chuoi, tram_cua, tren_dong_giay
 from .thanh_phan_engine import (
     cau_to_sang_cai, dem_mau_cong_thuc, la_gap_tay, la_nhieu_to_roi, so_kem_moi_tay, so_mau_dan_xuat,
-    so_tay_moi_cuon, tap_muc,
+    muc_hieu_luc, so_tay_moi_cuon, tap_muc,
     tap_muc_tu_so, tran_len,
 )
 
@@ -322,7 +322,8 @@ class BaiGhepService:
                 # lệnh có thể là hai bộ mực khác nhau (CMYK/K với CMYK/185C) — chung tờ là chung
                 # bản, nên nhìn con số mà gật là ghép một bài không in chung được.
                 "so_mau_a": qc.get("so_mau_a"), "so_mau_b": qc.get("so_mau_b"),
-                "muc_a": tap_muc(qc.get("muc_a")), "muc_b": tap_muc(qc.get("muc_b")),
+                "muc_a": tap_muc(qc.get("muc_a")),
+                "muc_b": muc_hieu_luc(qc.get("muc_a"), qc.get("muc_b"), qc.get("quy_cach_in"))[1],
                 "quy_cach_in": qc.get("quy_cach_in"),
                 "kho_tp": _kho(qc.get("dai_thanh_pham"), qc.get("rong_thanh_pham")),
                 "kho_in": _kho(qc.get("kho_in_dai"), qc.get("kho_in_rong")),
@@ -1835,10 +1836,12 @@ class BaiGhepService:
         for tv in bg.thanh_viens:
             qc = (lsx_map[tv.lsx_id].quy_cach_json or {}) if tv.lsx_id in lsx_map else {}
             so_mau_a = max(so_mau_a, _f(qc.get("so_mau_a")))
-            so_mau_b = max(so_mau_b, _f(qc.get("so_mau_b")))
+            mot_mat = qc.get("quy_cach_in") == "mot_mat"   # 1 mặt: bỏ mặt B còn sót
+            so_mau_b = max(so_mau_b, 0.0 if mot_mat else _f(qc.get("so_mau_b")))
             gsm = max(gsm, _f(qc.get("gsm")))
             muc_a |= {str(m).strip().upper() for m in (qc.get("muc_a") or []) if str(m or "").strip()}
-            muc_b |= {str(m).strip().upper() for m in (qc.get("muc_b") or []) if str(m or "").strip()}
+            if not mot_mat:
+                muc_b |= {str(m).strip().upper() for m in (qc.get("muc_b") or []) if str(m or "").strip()}
         return {
             "kho_in_dai": bg.kho_in_dai, "kho_in_rong": bg.kho_in_rong,
             "so_mau_a": so_mau_a, "so_mau_b": so_mau_b, "gsm": gsm,
@@ -2219,7 +2222,8 @@ class BaiGhepService:
                 # lệnh có thể là hai bộ mực khác nhau (CMYK/K với CMYK/185C) — chung tờ là chung
                 # bản, nên nhìn con số mà gật là ghép một bài không in chung được.
                 "so_mau_a": qc.get("so_mau_a"), "so_mau_b": qc.get("so_mau_b"),
-                "muc_a": tap_muc(qc.get("muc_a")), "muc_b": tap_muc(qc.get("muc_b")),
+                "muc_a": tap_muc(qc.get("muc_a")),
+                "muc_b": muc_hieu_luc(qc.get("muc_a"), qc.get("muc_b"), qc.get("quy_cach_in"))[1],
                 "quy_cach_in": qc.get("quy_cach_in"),
                 "kho_tp": _kho(qc.get("dai_thanh_pham"), qc.get("rong_thanh_pham")),
                 "han_hoan_thanh_sx": l.han_hoan_thanh_sx if l else None,

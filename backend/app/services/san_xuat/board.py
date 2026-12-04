@@ -28,6 +28,7 @@ from ...repositories.san_xuat_repo import SanXuatRepository
 from ...repositories.san_xuat_san_luong_repo import SanXuatSanLuongRepository
 from ...repositories.san_xuat_thuc_thi_repo import SanXuatThucThiRepository
 from ...repositories.san_xuat_vat_tu_repo import SanXuatVatTuRepository
+from .snapshot import the_da_chup
 from ...repositories.stock_request_repo import StockRequestRepository
 from ...services.rbac_service import AuthorizationService
 from ..quyen_to import (
@@ -314,7 +315,7 @@ def _item_dict(cv, lsx_map, bg_map, may_map, nhom_map, phien_map=None, so_map=No
         # Dặn dò của kế hoạch + thẻ quy cách rút gọn — hai thứ tổ trưởng không có cửa nào tra
         # ngược (không có quyền `lsx`), nên chúng đi theo thẻ việc từ lúc phát hành.
         "ghi_chu": cv.ghi_chu,
-        "quy_cach": cv.quy_cach_json or None,
+        "quy_cach": the_da_chup(cv.quy_cach_json) or None,
         "so_luong_vao": _num(cv.so_luong_vao),
         "so_luong_ra": _num(cv.so_luong_ra),
         "don_vi_vao": cv.don_vi_vao,

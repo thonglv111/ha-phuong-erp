@@ -179,6 +179,18 @@ def tap_muc_tu_so(so_mau_a, so_mau_b, so_mau_pha) -> tuple[list[str], list[str]]
     return a, b
 
 
+def muc_hieu_luc(muc_a, muc_b, quy_cach_in) -> tuple[list[str], list[str]]:
+    """`(mực mặt A, mực mặt B)` ĐANG CÓ HIỆU LỰC theo quy cách in. LUẬT DUY NHẤT: in 1 mặt thì
+    mặt B KHÔNG tồn tại với mọi phép đếm màu/mực và mọi chỗ hiển thị.
+
+    UI chỉ ẩn mặt B khi chọn 1 mặt chứ không xoá `muc_b` (đổi lại AB thì mực B hiện lại — cố ý giữ),
+    nên phiếu nhân bản từ mẫu 2 mặt còn mực B sót trong DB. Mọi nơi đếm/hiện mực B phải đi qua đây."""
+    a, b = tap_muc(muc_a), tap_muc(muc_b)
+    if quy_cach_in == "mot_mat":
+        return a, []
+    return a, b
+
+
 def so_kem_moi_tay(muc_a, muc_b, quy_cach_in: str) -> int:
     """Số bản kẽm cho MỘT tay (một bài in). NGUỒN SỰ THẬT DUY NHẤT của công thức kẽm.
 
@@ -230,7 +242,7 @@ def dem_mau_cong_thuc(muc_a, muc_b, quy_cach_in: str) -> tuple[int, int, int]:
       cũ của `so_mau` (trước 16/10/2026). Tự trở vẫn phủ mực cả hai mặt giấy, nên mực, giờ máy
       (`so_mau / so_mat <= 4`), bình bài phải đếm theo số này; mg 0414 đã chuyển các công thức đó.
     """
-    a, b = tap_muc(muc_a), tap_muc(muc_b)
+    a, b = muc_hieu_luc(muc_a, muc_b, quy_cach_in)
     sa, sb, sp = so_mau_dan_xuat(a, b)
     proc = set(MUC_PROCESS)
     pa = [m for m in a if m not in proc]
@@ -1211,7 +1223,9 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
         # theo ĐÚNG luật migration `0154` dùng. Không có nhánh này thì chúng ra 0 kẽm lặng lẽ.
         muc_a, muc_b = tap_muc_tu_so(
             tp.get("so_mau_a"), tp.get("so_mau_b"), tp.get("so_mau_pha"))
-    so_mau_a, so_mau_b, so_mau_pha = so_mau_dan_xuat(muc_a, muc_b)
+    # Ba số dẫn xuất đếm trên mực CÓ HIỆU LỰC (1 mặt ⇒ bỏ mặt B); `muc_a`/`muc_b` giữ nguyên làm
+    # dữ liệu người dùng khai (trả ngược lên UI ở `meta`).
+    so_mau_a, so_mau_b, so_mau_pha = so_mau_dan_xuat(*muc_hieu_luc(muc_a, muc_b, qc))
     # Ba BIẾN công thức (khác ba cột trên): Số màu in = số kẽm một tay, đổi theo quy cách in.
     bien_mau, bien_mau_pha, bien_mau_phu = dem_mau_cong_thuc(muc_a, muc_b, qc)
     co_in = bool(tp.get("co_in", True))

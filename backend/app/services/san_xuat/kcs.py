@@ -50,6 +50,7 @@ from ..lenh_sx import boi_canh
 from ..quyen_to import MUC_CUA_TOI, VIEC_XAC_NHAN, gate_to_tron, nguoi_co_quyen
 from .kcs_checklist import checklist_gop, chuoi_gop, khoa_ket_qua, kiem_ket_qua
 from .nguoi_trong_me import nguoi_theo_me
+from .snapshot import the_da_chup
 from .thuc_thi import _moc
 
 # Dung sai làm tròn (cột Numeric(18,3)) — như san_luong.
@@ -1094,7 +1095,7 @@ def chuoi_cong_doan_kcs(db: Session, user, lsx_id: int) -> dict:
             "so_luong_ra": float(cv.so_luong_ra) if cv.so_luong_ra is not None else None,
             "may": may.ten if may else None,
             "ghi_chu_ky_thuat": cv.ghi_chu,
-            "quy_cach": cv.quy_cach_json or None,
+            "quy_cach": the_da_chup(cv.quy_cach_json) or None,
             "me": [
                 {"id": b.id, "bat_dau": thuc_te_hien_thi(b.bat_dau),
                  "ket_thuc": thuc_te_hien_thi(b.ket_thuc), "so_luong": float(b.tot or 0),

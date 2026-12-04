@@ -884,7 +884,9 @@ def test_thanh_phan_chi_co_so_mau_ra_y_het_so_cu():
         m = compute_phieu(so_luong=1000, thanh_phans=[tp])["meta"]["components"][0]
         assert m["so_kem"] == ky_vong, qc
         # Ba số dẫn xuất quay về đúng giá trị đưa vào → tiền mực không nhúc nhích.
-        assert (m["so_mau_a"], m["so_mau_b"], m["so_mau_pha"]) == (4, 2, 1), qc
+        # In 1 mặt thì mặt B không tồn tại (`muc_hieu_luc`) nên so_mau_b về 0.
+        assert (m["so_mau_a"], m["so_mau_b"], m["so_mau_pha"]) == (
+            4, 0 if qc == "mot_mat" else 2, 1), qc
 
 
 def test_khai_qua_4_mau_process_tach_thanh_pha_nhung_giu_TONG():
@@ -1301,3 +1303,18 @@ def test_ham_dung_chung_so_mat_so_to_so_kem_goi_y():
     assert la_nhieu_to_roi({"so_trang": 100, "trang_moi_tay": 1, "quy_cach_in": "mot_mat"})
     assert not la_nhieu_to_roi({"so_trang": 2, "trang_moi_tay": 1, "quy_cach_in": "hai_mat"})
     assert not la_nhieu_to_roi({"so_trang": 160, "trang_moi_tay": 16})
+
+
+def test_mot_mat_bo_mat_b_khi_dem_mau_du_muc_b_con_sot():
+    """Phiếu nhân bản từ mẫu 2 mặt: UI ẩn mặt B nhưng `muc_b` còn trong DB. In 1 mặt thì mặt B
+    không tồn tại với mọi phép đếm; đổi lại AB thì mực B tính lại (dữ liệu không bị xoá)."""
+    from app.services.thanh_phan_engine import dem_mau_cong_thuc, muc_hieu_luc
+
+    assert muc_hieu_luc(["k"], ["K", "185C"], "mot_mat") == (["K"], [])
+    assert dem_mau_cong_thuc(["K"], ["K"], "mot_mat") == (1, 0, 1)      # kẽm 1, pha 0, phủ 1
+    # Pha ở mặt B không được tính vào màu pha khi 1 mặt.
+    assert dem_mau_cong_thuc(["K"], ["K", "PANTONE 185C"], "mot_mat") == (1, 0, 1)
+    # AB: cùng mực vẫn đếm cả hai mặt.
+    assert dem_mau_cong_thuc(["K"], ["K"], "hai_mat") == (2, 0, 2)
+    assert dem_mau_cong_thuc(["K"], ["K", "PANTONE 185C"], "hai_mat") == (3, 1, 3)
+

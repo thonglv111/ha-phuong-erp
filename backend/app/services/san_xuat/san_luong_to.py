@@ -33,7 +33,7 @@ from ...repositories.san_xuat_san_luong_to_repo import LocMe, SanXuatSanLuongToR
 from ..gio_xuong import thuc_te_hien_thi, ve_gio_xuong, ve_utc_that
 from .board import _nhan_vien_id, _pham_vi_doc
 from .nguoi_trong_me import nguoi_theo_me
-from .snapshot import the_quy_cach
+from .snapshot import the_da_chup, the_quy_cach
 
 CO_TRANG_MAC_DINH = 20
 KHOANG_TOI_DA = 366  # ngày — chặn một cú lọc cả chục năm kéo sập bảng mẻ
@@ -179,7 +179,7 @@ def san_luong(
         n["dau"] = ngay if n["dau"] is None or (ngay and ngay < n["dau"]) else n["dau"]
         n["cuoi"] = ngay if n["cuoi"] is None or (ngay and ngay > n["cuoi"]) else n["cuoi"]
         if n["qc"] is None:
-            n["qc"] = {**(the_quy_cach(qc_lenh.get(cv.lsx_id)) or {}), **(cv.quy_cach_json or {})}
+            n["qc"] = {**(the_quy_cach(qc_lenh.get(cv.lsx_id)) or {}), **(the_da_chup(cv.quy_cach_json) or {})}
         la_khach = cv.department_id not in cua_minh
         c = n["cd"].setdefault(cv.id, {
             "cong_viec_id": cv.id, "ten_cong_doan": cv.ten_cong_doan, "to_id": cv.department_id,

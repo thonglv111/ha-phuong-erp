@@ -77,6 +77,7 @@ from ...repositories.bai_ghep_repo import BaiGhepRepository
 from ...repositories.don_vi_do_repo import DonViDoRepository, nhan_don_vi
 from ..gio_xuong import lich_hien_thi, thuc_te_hien_thi
 from .. import lsx_tong_quan
+from ..thanh_phan_engine import muc_hieu_luc
 from . import boi_canh, danh_sach, pham_vi, tien_do, trang_thai
 from .boi_canh import BoiCanh
 
@@ -199,6 +200,9 @@ def _thong_so(lsx: Lsx) -> dict:
         như số thật của phiếu.
     """
     qc = lsx.quy_cach_json or {}
+    # In 1 mặt thì không có mặt B dù `muc_b` còn sót từ phiếu mẫu (dữ liệu giữ nguyên, chỉ không hiện).
+    _, muc_b_hl = muc_hieu_luc(qc.get("muc_a"), qc.get("muc_b"), qc.get("quy_cach_in"))
+    mot_mat = qc.get("quy_cach_in") == "mot_mat"
     return {
         "giay_ten": qc.get("giay_ten"),
         "dinh_luong": qc.get("dinh_luong"),
@@ -210,9 +214,9 @@ def _thong_so(lsx: Lsx) -> dict:
         "rong_thanh_pham": qc.get("rong_thanh_pham"),
         "quy_cach_in": qc.get("quy_cach_in"),
         "so_mau_a": qc.get("so_mau_a"),
-        "so_mau_b": qc.get("so_mau_b"),
+        "so_mau_b": 0 if mot_mat else qc.get("so_mau_b"),
         "muc_a": list(qc.get("muc_a") or []),
-        "muc_b": list(qc.get("muc_b") or []),
+        "muc_b": muc_b_hl,
         "so_trang": qc.get("so_trang"),
         "trang_moi_tay": qc.get("trang_moi_tay"),
         "so_kem": qc.get("so_kem"),
