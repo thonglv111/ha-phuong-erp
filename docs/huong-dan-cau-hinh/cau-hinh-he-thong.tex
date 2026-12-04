@@ -320,7 +320,8 @@ mình). Việc cấu hình nằm ở ba quyền chi tiết:
 sửa thì phạm vi của dòng phải là \oo{Tất cả}.
 \item \oo{Bảng công tháng}, \oo{Xem Nhật ký chấm công}: xem công và từng lượt chấm của người khác.
 \item Các quyền duyệt phiếu đi muộn, về sớm, nghỉ nửa buổi, \oo{Duyệt yêu cầu chỉnh công}, \oo{Chấm bù / sửa công},
-\oo{Chốt kỳ công / Mở lại kỳ}: việc hằng tháng của người quản lý công, không phải cấu hình.
+\oo{Chốt kỳ công / Mở lại kỳ}: việc hằng tháng của người quản lý công, không phải cấu hình. \oo{Duyệt yêu
+cầu chỉnh công} mở thêm tab \oo{Máy chấm công} (mục \ref{nhan-su-may-cham-cong}).
 \end{itemize}
 
 \canh{0.42}{3d-diem-them.png}{%
@@ -403,6 +404,36 @@ lương}.
 \so{4} \oo{Hưởng nguyên lương}: bật thì mọi người được cộng một công ngày đó.
 
 Bấm \oo{Thêm ngày} để lưu.}
+
+\Needspace*{18\baselineskip}
+\subsection{Máy chấm công}\label{nhan-su-may-cham-cong}
+
+\begin{boicanh}
+Chấm công GPS chỉ biết tài khoản nào bấm và đang đứng đâu. Người vắng đưa mật khẩu cho đồng nghiệp đang ở xưởng
+là được chấm hộ. Máy chấm công khoá việc bấm \oo{Vào}, \oo{Ra} vào đúng trình duyệt trên điện thoại đã được duyệt
+của từng người. Đăng nhập, xem công, gửi phiếu và mọi màn khác trên máy tính vẫn dùng như cũ.
+\end{boicanh}
+
+Nhân viên mở tab \oo{Chấm công của tôi} trên điện thoại của mình. Dòng ngay trên nút chấm cho biết máy này đã là
+máy chấm công chưa. Bấm \oo{Đăng ký máy này} để gửi yêu cầu duyệt. Đã có máy khác thì nút là \oo{Xin đổi sang
+máy này}. Mỗi người chỉ có một máy đang dùng. Một máy chỉ chấm cho một người: đăng nhập tài khoản khác trên máy
+đó thì không đăng ký được.
+
+\rong[0.9\linewidth]{3d-may-cham-cong.png}
+
+Người có quyền \oo{Duyệt yêu cầu chỉnh công} thấy tab \oo{Máy chấm công}, số trên tab là số máy đang chờ. Chip
+\oo{Chờ duyệt} có nút \oo{Duyệt} và \oo{Từ chối}. Từ chối phải ghi lý do, nhân viên nhận được ngay. Tick nhiều
+dòng để duyệt một lượt. Duyệt máy mới thì máy cũ của người đó tự thôi dùng. Chip \oo{Đang dùng} có nút
+\oo{Thu hồi}, dùng khi nhân viên mất máy hoặc nghỉ việc.
+
+Dòng \oo{Chỉ chấm trên máy đã duyệt} ở đầu tab, mặc định tắt. Khi tắt, ai cũng chấm được như trước, máy đã duyệt
+chỉ được ghi kèm vào lượt chấm. Khi bật, người chưa có máy được duyệt, đổi trình duyệt, mở tab ẩn danh hay
+mượn máy người khác đều không bấm được nút chấm, lý do hiện ngay trên màn. Chỉ người có quyền \oo{Điểm chấm
+công} với phạm vi \oo{Tất cả} mới bật, tắt được, người khác chỉ thấy chữ \oo{Đang tắt} hay \oo{Đang bật}.
+
+Nên bật sau khi mọi người đã đăng ký và được duyệt máy: hộp xác nhận lúc bật báo còn bao nhiêu máy chờ duyệt.
+Nhân viên xoá dữ liệu trình duyệt hay đổi điện thoại thì phải đăng ký lại. Người không có điện thoại vẫn được
+chấm tay như hiện nay.
 
 \Needspace*{18\baselineskip}
 \subsection{Loại nghỉ phép}\label{nhan-su-nghi-phep}
