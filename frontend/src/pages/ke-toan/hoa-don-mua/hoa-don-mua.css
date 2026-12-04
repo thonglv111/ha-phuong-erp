@@ -1,0 +1,29 @@
+/* Màn Hóa đơn mua (04/12/2026). Dùng chung lớp `hdb-*` và `hdm-dot` ở `shared/hoa-don-chung.css`; đây chỉ là
+   phần riêng. Màu theo token, hover nền --rule-hair, phần tử chọn viền đủ bốn cạnh. */
+
+/* Ô chọn nhà cung cấp. */
+.hdm-ncc { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hdm-ncc__the { display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; border: 1px solid var(--rule);
+  border-radius: var(--r-3); background: var(--canvas); font-size: var(--fs-sm); color: var(--ink); }
+.hdm-ncc--tim { display: grid; gap: 6px; align-items: start; }
+.hdm-ncc__ds { display: grid; border: 1px solid var(--rule-soft); border-radius: var(--r-3); overflow: hidden; }
+.hdm-ncc__dong { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 12px;
+  border: 0; border-bottom: 1px solid var(--rule-hair); background: var(--canvas); font: inherit; font-size: var(--fs-sm);
+  color: var(--ink); text-align: left; cursor: pointer; }
+.hdm-ncc__dong:last-child { border-bottom: 0; }
+.hdm-ncc__dong:hover, .hdm-ncc__dong.is-tro { background: var(--rule-hair); }
+
+/* Ô mục chi nằm dưới ô diễn giải của dòng dịch vụ. */
+.hdm-muc { display: block; margin-top: 6px; }
+
+/* Cảnh báo lệch: chỉ nhắc, không chặn. */
+.hdm-lech { margin: 0; padding: 8px 10px; border-radius: var(--r-3); background: var(--tt-vang-bg); color: var(--tt-vang-fg);
+  font-size: var(--fs-sm); }
+
+/* File của hóa đơn. */
+.hdm-file__ds { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.hdm-file__ds li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hdm-file__ds a { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink); font-size: var(--fs-sm); text-decoration: none; }
+.hdm-file__ds a:hover { background: var(--rule-hair); }
+.hdm-file__ds a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hdm-file__ds img { width: 40px; height: 40px; object-fit: cover; border-radius: var(--r-3); border: 1px solid var(--rule-soft); }

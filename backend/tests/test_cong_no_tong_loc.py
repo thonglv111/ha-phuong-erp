@@ -4,6 +4,7 @@
 vốn không theo bộ lọc nâng cao. Hai lối nhanh `chi_tong` và `dem_only` không tính (giữ nhẹ).
 """
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 from datetime import timedelta
 
@@ -123,7 +124,7 @@ def _them_don_cho_khach(customer_id: int, suffix: str, total: int) -> int:
 
 
 def _hoa_don(client, h, order_id: int, so: str, *, han) -> int:
-    r = client.post("/api/accounting/sales-invoices", json=_invoice_payload(order_id, number=so), headers=h)
+    r = ghi_theo_payload_cu(client, h, _invoice_payload(order_id, number=so))
     assert r.status_code == 201, r.text
     hd = r.json()["id"]
     db = SessionLocal()

@@ -12,6 +12,8 @@ from __future__ import annotations
 from datetime import date
 from itertools import count
 
+from sqlalchemy import select
+
 from app.db import SessionLocal
 from app.models.accounting import (
     PAYMENT_RECEIPT_CANCELLED,
@@ -22,6 +24,7 @@ from app.models.accounting import (
     PaymentReceipt,
     PaymentReceiptLine,
     SalesInvoice,
+    SalesInvoicePart,
 )
 from app.models.customer import Customer
 from app.models.employee import STATUS_ACTIVE, Employee
@@ -83,14 +86,14 @@ def _hoa_don_chi(order_id: int, so_tien_co_vat: int, *, ngay: date = date(2026, 
     db = SessionLocal()
     try:
         o = db.get(Order, order_id)
-        inv = SalesInvoice(
-            order_id=order_id, customer_id=o.customer_id,
+        from tests.helpers_hoa_don_ban import tao_hoa_don_orm
+
+        inv = tao_hoa_don_orm(
+            db, order_id=order_id, customer_id=o.customer_id,
             invoice_symbol="1C26TAA", invoice_number=f"{order_id}{ngay:%m%d}{so_tien_co_vat % 997}",
             invoice_date=ngay, amount_vnd=so_tien_co_vat, chiet_khau=chiet_khau, ke_gia=ke,
-            customer_name_snapshot="Khach test", status=SALES_INVOICE_ISSUED,
+            customer_name="Khach test", status=SALES_INVOICE_ISSUED,
         )
-        db.add(inv)
-        db.commit()
         return inv.id
     finally:
         db.close()
@@ -193,8 +196,13 @@ def test_hoa_hong_tru_ck_va_toan_bo_ke(client):
     _hoa_don(oid, 16_500_000)
     db = SessionLocal()
     try:
-        inv = db.query(SalesInvoice).filter(SalesInvoice.order_id == oid).one()
-        inv.chiet_khau, inv.ke_gia, inv.ke_thue_tndn = 1_000_000, 5_000_000, 1_000_000
+        inv = db.query(SalesInvoice).filter(SalesInvoice.id.in_(
+            select(SalesInvoicePart.sales_invoice_id).where(SalesInvoicePart.order_id == oid))).one()
+        inv.ke_thue_tndn_pct = 20.0
+        phan = inv.parts[0]
+        phan.chiet_khau, phan.ke_gia, phan.ke_thue_tndn = 1_000_000, 5_000_000, 1_000_000
+        for dong in inv.lines:
+            dong.chiet_khau, dong.ke_gia = 1_000_000, 5_000_000
         db.commit()
     finally:
         db.close()

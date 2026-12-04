@@ -143,7 +143,7 @@ Khách hỏi giá thì sale ghi yêu cầu vào hồ sơ khách. Trợ lý lập
 cho khách, ghi đồng ý hay từ chối, lên đơn và chốt đơn (trợ lý cũng lập đơn hộ được). Đơn cần cọc thì chờ Kế toán
 thu đủ cọc mới sang sản xuất, đơn không cần cọc thì sang thẳng. Trong lúc sản xuất, trợ lý theo dõi tiến độ để
 trả lời khách. Hàng vào kho thì sale bấm Xuất hàng ở đơn, thủ kho lập phiếu xuất và ghi sổ. Kho xuất xong, Kế toán
-ghi hoá đơn và thu tiền, tiền về thì tính hoa hồng cho sale phụ trách khách.
+ghi chứng từ bán (hóa đơn) và thu tiền, tiền về thì tính hoa hồng cho sale phụ trách khách.
 
 Trên phần mềm, cùng luồng này nằm ở \duong{Kinh doanh > Quy trình kinh doanh}. Mỗi ô có số thứ tự, cột là phòng
 làm bước đó, bấm vào một ô để mở đúng màn của bước.
@@ -155,7 +155,7 @@ kết quả, 5 lên đơn và chốt đơn, 13 xuất hàng. Các bước còn l
 dõi để trả lời khách:
 
 \begin{itemize}
-\item Kế toán thu cọc (bước 6), ghi hoá đơn (15), thu tiền (16).
+\item Kế toán thu cọc (bước 6), ghi hóa đơn bán (15), thu tiền (16).
 \item Kế hoạch sản xuất lên lệnh, lo vật tư, xếp lịch máy (7 đến 9). Tổ sản xuất chạy công đoạn, KCS kiểm hàng,
 kho nhận thành phẩm (10 đến 12).
 \item Kho soạn hàng, lập phiếu xuất và ghi sổ (14).
@@ -647,7 +647,7 @@ ra một đơn. Đơn tạo xong thì nút đổi thành \oo{Xem đơn hàng}, t
 
 \begin{boicanh}
 Đơn tạo từ báo giá mở ở trạng thái \oo{Nháp}. Bạn điền số PO, cọc, ngày giao rồi chốt đơn. Từ lúc chốt, đơn đi
-qua năm chặng hiện trên đầu ngăn đơn: \oo{Chốt}, \oo{Cọc}, \oo{Sản xuất}, \oo{Giao}, \oo{Hóa đơn}. Bấm vào một chặng
+qua bốn chặng hiện trên đầu ngăn đơn: \oo{Chốt}, \oo{Cọc}, \oo{Sản xuất}, \oo{Giao}. Bấm vào một chặng
 để xem chi tiết chặng đó.
 \end{boicanh}
 
@@ -764,21 +764,44 @@ hay cho đơn khác của khách.
 \q{Chờ kho xuất}. Thủ kho thấy đề nghị ở \duong{Kho hàng > Yêu cầu nhập xuất}, lập phiếu xuất rồi ghi sổ. Cột
 \oo{Lần xuất} ghi số phiếu xuất của kho (PXK…), chưa có phiếu thì ghi \q{chờ kho lập phiếu}. Ghi sổ xong, cột
 \oo{Kho} đổi thành \q{Đã xuất} kèm giờ xuất, nút \oo{In phiếu xuất} mở ra, và số kho xuất được tính là đã giao
-cho khách. Bảng hoá đơn gọi lần xuất bằng đúng số phiếu này.
+cho khách. Kế toán ghi hóa đơn bán gọi lần xuất này bằng đúng số phiếu đó.
 
 % ============================================================
 \Needspace*{16\baselineskip}
 \section{Hoá đơn, tiền về và hoa hồng}\label{tien}
 
 \begin{boicanh}
-Kế toán ghi hoá đơn theo phần đã giao và thu tiền. Kinh doanh không làm hai việc này nhưng cần đọc được: đơn đã ghi
-hoá đơn chưa, khách còn nợ bao nhiêu, hoa hồng của mình ra sao.
+Kế toán ghi hóa đơn theo phần đã giao và thu tiền. Kinh doanh không làm hai việc này nhưng cần đọc được: đơn đã ghi
+hóa đơn chưa, khách còn nợ bao nhiêu, hoa hồng của mình ra sao. Ngăn đơn không còn chặng hay khối Hóa đơn; hóa
+đơn chỉ ghi và xem ở \duong{Kế toán > Hóa đơn bán}.
 \end{boicanh}
 
 \rong[0.85\linewidth]{kd-52-hoa-don.png}
 
-\so{1} Chặng \oo{Hóa đơn} của đơn. \so{2} \oo{Tổng đơn}, \oo{Đã giao}, \oo{Đã giao chưa ghi} (hàng kho đã xuất
-mà Kế toán chưa ghi hoá đơn), \oo{Đã ghi hóa đơn}, \oo{Còn phải thu}. Có hoá đơn thì khách mới phát sinh công nợ.
+\so{1} \oo{Hóa đơn bán}: mỗi dòng là một chứng từ bán của một khách, có ký hiệu và số hóa đơn ở hai cột riêng và ba
+số tiền \oo{Tiền trước thuế}, \oo{Tiền thuế GTGT}, \oo{Tổng thanh toán}. Dòng \oo{Cộng} ở cuối bảng cộng các chứng
+từ còn hiệu lực theo bộ lọc đang chọn. Một chứng từ gộp được nhiều đơn và nhiều lượt giao của cùng khách. \so{2}
+\oo{Đã giao chưa ghi chứng từ}: hàng chờ các lượt khách đã nhận mà Kế toán chưa ghi chứng từ, xếp theo khách, kèm số
+đơn, số lượt giao và ngày nhận sớm nhất. Lượt ghi đủ thì rụng khỏi hàng chờ.
+
+Bấm \oo{Ghi} ở một khách thì ngăn ghi mở ở Bước 1: bảng các lượt chưa ghi gom theo đơn, mỗi lượt một dòng. Ô
+\oo{Cả đơn} tích hết lượt của đơn đó; chưa tích lượt nào thì chân ngăn nhắc tích ít nhất một lượt. Bước 2 hiện số
+lượng, đơn giá từng dòng và ô số hóa đơn, chân ngăn luôn có \oo{Tổng thanh toán} để đối chiếu với tờ hóa đơn thật.
+
+Ở \oo{Tiến độ đơn} (Giao hàng), đơn giao đủ có nút \oo{Xem hóa đơn}: bấm vào thì mở \oo{Hóa đơn bán} đã lọc sẵn
+theo đơn đó.
+
+Bán không xuất hóa đơn thì Kế toán vẫn ghi chứng từ, để trống ký hiệu, số và ngày hóa đơn. Chứng từ còn hiệu lực
+đều sinh công nợ, có số hay không có số. Điền số về sau không đổi hạn trả: hạn tính từ ngày hóa đơn, không có thì
+từ ngày chứng từ, cộng số ngày nợ của khách.
+
+Hóa đơn thật đã xuất mà sai thì Kế toán dùng \oo{Thay thế} hoặc \oo{Điều chỉnh}. \oo{Thay thế} ghi một chứng từ mới
+đứng thay chứng từ cũ: chứng từ cũ chuyển sang \oo{Bị thay thế}, mờ đi và không còn tính công nợ, còn chứng từ mới ghi
+rõ \oo{Thay cho} số nào. Tiền hàng đã ghi của một đơn không được vượt tổng đơn, nên không nâng giá lên quá tổng đơn
+bằng cách thay thế. \oo{Điều chỉnh} ghi thêm một chứng từ cộng hoặc trừ số lượng hay tiền trước thuế (chỉ chọn một
+trong hai), chứng từ gốc vẫn còn hiệu lực và công nợ của khách đổi theo số điều chỉnh. \oo{Hủy chứng từ} chỉ để gỡ chứng từ nhập
+nhầm trong phần mềm. Ngăn chi tiết chỉ để nút \oo{Sửa} bên ngoài; \oo{Thay thế}, \oo{Điều chỉnh} và \oo{Hủy chứng
+từ} nằm trong menu \oo{Thao tác khác}, mỗi mục ghi một câu hệ quả.
 
 Cột \oo{Cọc} và \oo{Giao khách} ở danh sách \duong{Kinh doanh > Đơn hàng bán} cho thấy nhanh đơn nào đủ cọc, giao
 tới đâu. Khách nợ quá hạn hay vượt hạn mức thì Kế toán thấy ở màn Công nợ phải thu.
@@ -788,11 +811,13 @@ tới đâu. Khách nợ quá hạn hay vượt hạn mức thì Kế toán th�
 Hoa hồng thuộc người phụ trách khách, ghi trên đơn ở dòng \q{\ldots{} phụ trách}. Phần mềm tính như sau:
 
 \begin{itemize}
-\item Hoa hồng chỉ phát sinh khi tiền về, tức khi Kế toán lập phiếu thu. Đơn chốt, giao, ghi hoá đơn mà khách chưa
+\item Hoa hồng chỉ phát sinh khi tiền về, tức khi Kế toán lập phiếu thu. Đơn chốt, giao, ghi hóa đơn mà khách chưa
 trả thì chưa có hoa hồng.
-\item Tiền tính hoa hồng là tiền thu về trước VAT, trừ chiết khấu và kê của đơn.
-\item Phần trăm tra theo biểu bậc của bạn, theo số ngày từ ngày hoá đơn tới ngày thu tiền: khách trả càng sớm phần
-trăm càng cao. Tiền cọc thu trước khi có hoá đơn tính theo bậc đầu tiên.
+\item Tiền tính hoa hồng là tiền thu về trước VAT, trừ chiết khấu và kê của đơn. Chứng từ gộp nhiều đơn thì mỗi đơn
+tính theo phần của đơn đó, không theo tổng chứng từ.
+\item Phần trăm tra theo biểu bậc của bạn, theo số ngày từ ngày tính hạn (ngày hóa đơn, không có thì ngày chứng từ)
+tới ngày thu tiền: khách trả càng sớm phần trăm càng cao. Điền số hóa đơn sau không làm đổi số ngày. Tiền cọc thu
+trước khi có chứng từ tính theo bậc đầu tiên.
 \item Biểu bậc chụp vào đơn lúc chốt. Biểu đổi về sau thì đơn đã chốt vẫn tính theo biểu cũ.
 \end{itemize}
 

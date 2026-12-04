@@ -330,7 +330,27 @@ _HD += _dong("mua_hang", "nha_cung_cap", {
 
 # --- Kế toán --------------------------------------------------------------------------------
 _HD += _dong("ke_toan", "ke_toan", {
+    # Mã của đường gán hoá đơn trên đợt giao (gỡ 04/12/2026, thay bằng module Hóa đơn mua) — dữ liệu
+    # cũ trong bảng nhật ký vẫn mang mã này nên phải khai.
     "assign_purchase_invoice": "Gán hoá đơn cho đơn mua hàng",
+})
+# Hóa đơn mua (04/12/2026): ghi nhận hoá đơn của nhà cung cấp, trỏ dòng đợt giao + dòng dịch vụ.
+_HD += _dong("ke_toan", "hoa_don_mua", {
+    "create_purchase_invoice": "Ghi hóa đơn mua",
+    "update_purchase_invoice": "Sửa hóa đơn mua",
+    "cancel_purchase_invoice": "Huỷ hóa đơn mua",
+    "add_purchase_invoice_attachment": "Đính kèm tệp vào hóa đơn mua",
+    "delete_purchase_invoice_attachment": "Xoá tệp đính kèm hóa đơn mua",
+})
+# Hóa đơn bán (04/12/2026): chứng từ bán gộp nhiều đơn, có thể để trống số hóa đơn.
+_HD += _dong("ke_toan", "hoa_don_ban", {
+    "create_chung_tu_ban": "Ghi chứng từ bán",
+    "update_chung_tu_ban": "Sửa chứng từ bán",
+    "cancel_chung_tu_ban": "Huỷ chứng từ bán",
+    "create_chung_tu_thay_the": "Lập chứng từ thay thế",
+    "replace_chung_tu_ban": "Chứng từ bị thay thế",
+    "create_chung_tu_dieu_chinh": "Lập hóa đơn điều chỉnh",
+    "bu_tru_ck_ke_dieu_chinh": "Bù trừ chiết khấu/kê đã chi thừa",
 })
 # Khoá / mở kỳ công nợ (phải thu 131, phải trả 331): cổng GHI của màn là quyền Báo cáo công nợ.
 _HD += _dong("ke_toan", "bao_cao_cong_no", {
@@ -339,10 +359,7 @@ _HD += _dong("ke_toan", "bao_cao_cong_no", {
     "nhap_so_du_misa": "Nhập số dư công nợ từ MISA",
 })
 _HD += _dong("ke_toan", "cong_no_phai_thu", {
-    "create_sales_invoice": "Tạo hoá đơn bán hàng",
     "cancel_sales_invoice": "Huỷ hoá đơn bán hàng",
-    "create_sales_invoice_adjustment": "Lập hoá đơn điều chỉnh",
-    "cancel_sales_invoice_adjustment": "Huỷ hoá đơn điều chỉnh",
     "create_sales_invoice_receipt": "Ghi thu theo hoá đơn bán hàng",
 })
 _HD += _dong("ke_toan", "phieu_thu", {
@@ -422,6 +439,15 @@ _HD += _dong("nhan_su", "cham_cong", {
     "delete_manual_attendance": "Xoá chấm công nhập tay",
     "lock_attendance_period": "Khoá kỳ công",
     "reopen_attendance_period": "Mở lại kỳ công",
+})
+# Máy chấm công (04/12/2026): đăng ký / duyệt / từ chối / thu hồi / huỷ máy, và công tắc bắt buộc.
+_HD += _dong("nhan_su", "cham_cong", {
+    "register_attendance_device": "Đăng ký máy chấm công",
+    "approve_attendance_device": "Duyệt máy chấm công",
+    "reject_attendance_device": "Từ chối máy chấm công",
+    "revoke_attendance_device": "Thu hồi máy chấm công",
+    "cancel_attendance_device": "Huỷ đăng ký máy chấm công",
+    "update_attendance_device_settings": "Đổi luật bắt buộc máy chấm công",
 })
 _HD += _dong("nhan_su", "yeu_cau_chinh_cong", {
     "cancel_attendance_adjust_request": "Huỷ yêu cầu chỉnh công",
@@ -647,6 +673,7 @@ _DM = {"dm_tao": "Thêm", "dm_sua": "Sửa", "dm_xoa": "Xoá"}
 # "voucher:188"). Loại danh mục đã có nhãn riêng ở facet `loai` của màn Nhật ký.
 TEN_DOI_TUONG: dict[str, str] = {
     "purchase_request": "Đơn mua hàng", "department_purchase_request": "Yêu cầu mua hàng",
+    "purchase_invoice": "Hóa đơn mua",
     "department_purchase_request_line": "Món yêu cầu mua", "lsx": "Lệnh sản xuất", "bai_ghep": "Bài ghép",
     "employee": "Nhân viên", "quote": "Báo giá", "payment_receipt": "Phiếu thu", "payment_voucher": "Phiếu chi",
     "user": "Tài khoản", "role": "Vai trò", "customer": "Khách hàng", "order": "Đơn hàng bán",
@@ -667,7 +694,7 @@ TEN_DOI_TUONG: dict[str, str] = {
     "leave_type": "Loại nghỉ", "dept": "Phòng ban", "to": "Tổ", "voucher": "Phiếu kho", "kho": "Kho",
     "stock_lot": "Lô kho", "sales_invoice": "Hoá đơn bán", "sales_invoice_adjustment": "Hoá đơn điều chỉnh",
     "noi_quy_record": "Biên bản nội quy", "attendance_period": "Kỳ công", "attendance_log": "Lượt chấm công",
-    "attendance_adjust_request": "Yêu cầu chỉnh công", "attendance_day": "Ngày công",
+    "attendance_adjust_request": "Yêu cầu chỉnh công", "attendance_device": "Máy chấm công", "attendance_settings": "Cấu hình chấm công", "attendance_day": "Ngày công",
     "attendance_shift_plan": "Lịch ca", "employee_shift_bulk": "Xếp ca hàng loạt", "tai_san": "Tài sản",
     "muc_khoan_km": "Mức khoán km", "khuon_be": "Khuôn bế", "kho_khoa_so": "Kỳ kho",
     "cong_no_khoa_so": "Kỳ công nợ", "cong_no_so_du": "Số dư công nợ MISA", "nhom_dung_chung": "Nhóm dùng chung", "xep_lich": "Xếp lịch",

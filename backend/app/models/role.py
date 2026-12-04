@@ -236,6 +236,12 @@ class RolePermission(Base):
     can_approve_late_early: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    # Duyệt / từ chối / thu hồi MÁY CHẤM CÔNG của nhân viên (tab Máy chấm công, 04/12/2026). Tách khỏi
+    # `can_approve` (Duyệt yêu cầu chỉnh công): hai tab, hai ô. Migration 0499 rót từ `can_approve`
+    # để không vai nào mất quyền đang có.
+    can_approve_devices: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     # Ba ô tách ra từ "Cấu hình chấm công", gọi đúng tên tab:
     can_manage_locations: Mapped[bool] = mapped_column(     # tab Điểm chấm công
         Boolean, nullable=False, default=False, server_default="false"

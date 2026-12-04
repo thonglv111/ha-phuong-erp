@@ -19,6 +19,7 @@ import { useTat } from "../../../../auth/permissions";
 import { useAuth } from "../../../../auth/useAuth";
 import { OGoDinhDang } from "../../../../components/OGoDinhDang";
 import { ngay, tien, vietSo } from "../../shared/dinhDang";
+import { khoaPhanHd, soHoaDonHien } from "../../shared/phanHoaDon";
 import { HangDoiChieu, KhoiForm, ONgayPhieu } from "../../shared/KhungFormPhieu";
 import { TEN_LOAI_CK_KE } from "../components/HangChoCkKe";
 import { HangTraBang, KhoiChungTuChi, KhoiNguoiNhan } from "../components/KhoiPhieuChi";
@@ -76,8 +77,9 @@ export function LapPhieuChiCkKeModal({
     beneficiary_bank_branch: "",
   }));
   const [dau] = useState(form);
-  const [soChi, setSoChi] = useState<Record<number, number>>(() =>
-    Object.fromEntries(dong.map((r) => [r.sales_invoice_id, r.con])),
+  // Khoá theo PHẦN (chứng từ, đơn): chứng từ gộp hai đơn là hai khoản chi riêng.
+  const [soChi, setSoChi] = useState<Record<string, number>>(() =>
+    Object.fromEntries(dong.map((r) => [khoaPhanHd(r), r.con])),
   );
   const [taiKhoan, setTaiKhoan] = useState<CompanyBankAccountRow[]>([]);
   const [dangTaiTk, setDangTaiTk] = useState(true);
@@ -107,10 +109,10 @@ export function LapPhieuChiCkKeModal({
   };
 
   const n = dong.length;
-  const tong = dong.reduce((s, r) => s + (soChi[r.sales_invoice_id] ?? 0), 0);
+  const tong = dong.reduce((s, r) => s + (soChi[khoaPhanHd(r)] ?? 0), 0);
   const isBank = form.voucher_type === "bank_transfer";
   const sai = (r: CkKeChoChi) => {
-    const v = soChi[r.sales_invoice_id] ?? 0;
+    const v = soChi[khoaPhanHd(r)] ?? 0;
     return v <= 0 || v > r.con;
   };
 
@@ -123,9 +125,9 @@ export function LapPhieuChiCkKeModal({
     const khoanSai = dong.find(sai);
     const moi: LoiForm = {
       khoan: khoanSai
-        ? (soChi[khoanSai.sales_invoice_id] ?? 0) <= 0
-          ? `Hóa đơn ${khoanSai.invoice_number} chưa có số tiền chi.`
-          : `Hóa đơn ${khoanSai.invoice_number} chi quá phần còn phải chi (${tien(khoanSai.con)}).`
+        ? (soChi[khoaPhanHd(khoanSai)] ?? 0) <= 0
+          ? `Hóa đơn ${soHoaDonHien(khoanSai.invoice_number)} đơn ${khoanSai.order_code} chưa có số tiền chi.`
+          : `Hóa đơn ${soHoaDonHien(khoanSai.invoice_number)} đơn ${khoanSai.order_code} chi quá phần còn phải chi (${tien(khoanSai.con)}).`
         : undefined,
       voucher_date: loiNgayChi(form.voucher_date),
       cash_recipient_name: !(form.cash_recipient_name ?? "").trim() ? "Ghi người nhận tiền." : undefined,
@@ -133,13 +135,13 @@ export function LapPhieuChiCkKeModal({
     };
     if (Object.values(moi).some(Boolean)) {
       setLoi(moi);
-      if (moi.khoan && khoanSai) document.getElementById(idO(`khoan-${khoanSai.sales_invoice_id}`))?.focus();
+      if (moi.khoan && khoanSai) document.getElementById(idO(`khoan-${khoaPhanHd(khoanSai)}`))?.focus();
       else nhayToiLoi(moi, THU_TU);
       return;
     }
     const payload: PhieuChiCkKeInput = {
       loai,
-      dong: dong.map((r) => ({ sales_invoice_id: r.sales_invoice_id, amount: soChi[r.sales_invoice_id] ?? 0 })),
+      dong: dong.map((r) => ({ sales_invoice_id: r.sales_invoice_id, order_id: r.order_id, amount: soChi[khoaPhanHd(r)] ?? 0 })),
       voucher_type: form.voucher_type,
       voucher_date: form.voucher_date,
       content: optional(form.content),
@@ -184,7 +186,7 @@ export function LapPhieuChiCkKeModal({
 
   const goDo = () =>
     files.length > 0 ||
-    dong.some((r) => soChi[r.sales_invoice_id] !== r.con) ||
+    dong.some((r) => soChi[khoaPhanHd(r)] !== r.con) ||
     (Object.keys(dau) as (keyof PaymentVoucherBaseInput)[]).some((k) => form[k] !== dau[k]);
 
   return (
@@ -240,23 +242,23 @@ export function LapPhieuChiCkKeModal({
             </thead>
             <tbody>
               {dong.map((r) => {
-                const v = soChi[r.sales_invoice_id] ?? 0;
+                const v = soChi[khoaPhanHd(r)] ?? 0;
                 return (
-                  <tr key={r.sales_invoice_id}>
-                    <td>{r.invoice_number}</td>
-                    <td>{ngay(r.invoice_date)}</td>
+                  <tr key={khoaPhanHd(r)}>
+                    <td>{soHoaDonHien(r.invoice_number)}</td>
+                    <td>{r.invoice_date ? ngay(r.invoice_date) : ""}</td>
                     <td>{r.order_code}</td>
                     <td className="n">{vietSo(r.tien)}</td>
                     {!laCk && <td className="n">{vietSo(r.thue_tndn)}</td>}
                     <td className="n">{vietSo(r.con)}</td>
                     <td className="n">
                       <div className="kt-o-tien kt-o-tien--nho kt-gop-o">
-                        <OGoDinhDang id={idO(`khoan-${r.sales_invoice_id}`)} type="text" inputMode="numeric" placeholder="0"
-                          aria-label={`Chi lần này hóa đơn ${r.invoice_number}`} aria-invalid={sai(r) || undefined}
+                        <OGoDinhDang id={idO(`khoan-${khoaPhanHd(r)}`)} type="text" inputMode="numeric" placeholder="0"
+                          aria-label={`Chi lần này hóa đơn ${soHoaDonHien(r.invoice_number)} đơn ${r.order_code}`} aria-invalid={sai(r) || undefined}
                           value={v ? v.toLocaleString("vi-VN") : ""}
                           onChange={(e) => {
                             const so = e.target.value.replace(/\D/g, "");
-                            setSoChi((cu) => ({ ...cu, [r.sales_invoice_id]: so ? Number(so) : 0 }));
+                            setSoChi((cu) => ({ ...cu, [khoaPhanHd(r)]: so ? Number(so) : 0 }));
                             setLoi((l) => (l.khoan ? { ...l, khoan: undefined } : l));
                           }} />
                         <span>đ</span>
@@ -296,7 +298,7 @@ export function LapPhieuChiCkKeModal({
         khoaTen={laCk ? "Chiết khấu trả đúng khách của hóa đơn" : undefined}>
         <OF khoa="content" nhan="Lý do chi" rong>
           <input id={idO("content")} value={form.content}
-            placeholder={`Để trống thì máy ghi "Chi ${tenLoai.toLowerCase()} hóa đơn ${dong.map((r) => r.invoice_number).join(", ")}"`}
+            placeholder={`Để trống thì máy ghi "Chi ${tenLoai.toLowerCase()} hóa đơn ${dong.map((r) => soHoaDonHien(r.invoice_number)).join(", ")}"`}
             onChange={(e) => set("content", e.target.value)} />
         </OF>
       </KhoiNguoiNhan>

@@ -197,6 +197,7 @@ gets on that module.
 | `can_close_book` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (kho) — **KHÓA KỲ** (chốt sổ) kế toán kho: xem **Báo cáo kho** + **export Excel MISA** + chốt/mở kỳ khóa sổ (`kho_khoa_so`). Chỉ Kế toán kho + Giám đốc. Thêm qua migration 0169. |
 | `can_view_timesheet` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0194) — tab **Bảng công tháng**: lưới người × ngày của cả phạm vi, chứa nút Chốt kỳ công. Công cụ QUẢN LÝ, cùng hạng với Bảng lương — thợ mở màn Chấm công để bấm giờ nhưng không được thấy công cả xưởng. Tách khỏi `can_read` (nay = mở màn + ba tab của chính mình). |
 | `can_approve_late_early` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0194) — tab con **Duyệt phiếu đi muộn / về sớm / nghỉ nửa buổi** của người khác (khai hộ = duyệt luôn). Gộp từ khoá `di_muon` cũ: nó vốn là một tab của màn này, không phải một màn riêng. |
+| `can_approve_devices` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0499) — tab **Máy chấm công**: duyệt, từ chối, thu hồi máy chấm công của nhân viên. Tách khỏi `can_approve` (Duyệt yêu cầu chỉnh công); mg 0499 bật cho mọi vai đang có `can_approve` ở dòng Chấm công. |
 | `can_manage_locations` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0194) — tab **Điểm chấm công**. Tách từ `can_update` ("Cấu hình chấm công") vốn mở một lúc ba tab. |
 | `can_manage_shifts` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0194) — tab **Khai ca**. Tách từ `can_update`. |
 | `can_manage_calendar` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0194) — tab **Lịch & Ngày lễ**. Tách từ `can_update`. |
@@ -1843,6 +1844,7 @@ mét quanh BẤT KỲ điểm `is_active` nào (kiểm khoảng cách Haversine 
 | `fault_party`        | `String(20)` → `VARCHAR(20)`                           | —                                | yes  | —              | Nguyên nhân chấm bù: `nv_quen`/`may_hong`/`duyet`/`khac`. Migration 0016.                                               |
 | `created_by_user_id` | `Integer` → `INTEGER`                                  | —                                | yes  | —              | User (HCNS) thực hiện điều chỉnh. Migration 0016.                                                                       |
 | `created_at`         | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | —                                | no   | now (UTC)      | Khi ghi máy.                                                                                                            |
+| `device_id`          | `Integer` → `INTEGER`                                  | **FK→attendance_devices.id**     | yes  | —              | Máy chấm công đã dùng cho lượt này (ON DELETE SET NULL). NULL = lượt cũ / chấm tay / công tắc tắt mà không có máy hợp lệ. Migration 0498. |
 
 **Keys & indexes**
 
@@ -1971,6 +1973,53 @@ Yêu cầu chỉnh công: NV tự gửi (giải trình 1 ngày công) → HCNS d
 **Relationships**
 
 - Many requests belong to one `employees` (cascade delete). Approval writes a manual `attendance_logs` row.
+
+---
+
+### `attendance_devices`
+
+Máy chấm công (04/12/2026): một trình duyệt trên một máy đã hoặc đang xin được duyệt để chấm công GPS. Nhận diện bằng cookie HttpOnly `cham_cong_may` chứa mã ngẫu nhiên 32 byte, DB chỉ lưu SHA-256 của mã. Một mã gắn đúng một nhân viên; mỗi nhân viên tối đa một máy `dang_dung` và một máy `cho_duyet`. Bảng do `create_all` tạo; migration 0498 dựng lại nếu thiếu.
+
+| Column | Type (Py → SQL) | Key | Null | Default | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` | **PK** | no | auto | Khóa chính. |
+| `employee_id` | `Integer` → `INTEGER` | **FK→employees.id, IX** | no | — | Chủ máy (ON DELETE CASCADE). |
+| `token_hash` | `String(64)` → `VARCHAR(64)` | **UNIQUE** | no | — | SHA-256 hex của mã trong cookie; không lưu mã gốc. |
+| `ten_may` | `String(120)` → `VARCHAR(120)` | — | no | — | Tên máy đọc từ User-Agent, vd "Chrome trên Android". |
+| `user_agent` | `String(400)` → `VARCHAR(400)` | — | yes | — | User-Agent lúc đăng ký (cắt 400 ký tự). |
+| `trang_thai` | `String(12)` → `VARCHAR(12)` | **IX** | no | `cho_duyet` | `cho_duyet` / `dang_dung` / `tu_choi` / `thu_hoi` / `huy`. |
+| `requested_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Lúc đăng ký. |
+| `decided_by` | `Integer` → `INTEGER` | — | yes | — | User id người duyệt / từ chối. |
+| `decided_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Lúc duyệt / từ chối. |
+| `decision_note` | `String(500)` → `VARCHAR(500)` | — | yes | — | Lý do từ chối / thu hồi. |
+| `revoked_by` | `Integer` → `INTEGER` | — | yes | — | User id người thu hồi. |
+| `revoked_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Lúc thu hồi. |
+| `last_used_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Lần chấm công gần nhất bằng máy này. |
+| `created_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Khi tạo dòng. |
+
+**Keys & indexes**
+
+- Primary key: `id`.
+- Unique: `token_hash`.
+- Indexes: `ix_attendance_devices_employee_id`, `ix_attendance_devices_trang_thai`.
+- Foreign keys: `employee_id FK→employees.id` (CASCADE).
+
+---
+
+### `attendance_settings`
+
+Cấu hình chấm công toàn công ty (04/12/2026), một dòng (id nhỏ nhất); chưa có dòng nào nghĩa là mọi giá trị mặc định. Bảng do `create_all` tạo; migration 0498 dựng lại nếu thiếu.
+
+| Column | Type (Py → SQL) | Key | Null | Default | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` | **PK** | no | auto | Khóa chính. |
+| `bat_buoc_may_cham` | `Boolean` → `BOOLEAN` | — | no | `false` | Công tắc "Chỉ chấm trên máy đã duyệt". |
+| `updated_by` | `Integer` → `INTEGER` | — | yes | — | User id người đổi gần nhất. |
+| `updated_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Lúc đổi gần nhất. |
+
+**Keys & indexes**
+
+- Primary key: `id`.
 
 ---
 
@@ -2132,10 +2181,7 @@ chỉ là một con số cộng dồn trên dòng nên công nợ chỉ biết "
 | `purchase_request_id` | `Integer` → `INTEGER` | **FK→purchase_requests.id** (CASCADE), **IX** | no | — | Phiếu mua chứa đợt giao này. |
 | `seq_no` | `Integer` → `INTEGER` | **U** cùng `purchase_request_id` | no | — | Đợt 1, 2, 3… trong phạm vi MỘT phiếu mua. Cố ý không cấp mã chứng từ toàn hệ. |
 | `delivery_date` | `Date` → `DATE` | — | no | — | Ngày hàng về — gốc tính hạn trả. |
-| `due_date` | `Date` → `DATE` | — | yes | — | Hạn trả của đợt, MÁY CHỤP lúc ghi/sửa đợt và gán hoá đơn theo điều khoản NCC lúc đó (`tinh_han_dot`); sửa điều khoản NCC không kéo hạn đợt đã chụp. `NULL` = lúc ghi NCC chưa khai số ngày cho nợ ⇒ đọc sống theo NCC; vẫn chưa khai thì đợt KHÔNG có hạn ⇒ không vào cột Quá hạn. |
-| `invoice_symbol` | `String(64)` → `VARCHAR(64)` | — | yes | — | Ký hiệu hoá đơn (mg 0404). Một hoá đơn = cặp ký hiệu + số. |
-| `invoice_number` | `String(64)` → `VARCHAR(64)` | **IX** | yes | — | Số hoá đơn. Nhiều đợt mang CÙNG ký hiệu + số = cùng MỘT hoá đơn (NCC hay giao 3 đợt rồi mới xuất một hoá đơn chung). |
-| `invoice_date` | `Date` → `DATE` | — | yes | — | Ngày hoá đơn. |
+| `due_date` | `Date` → `DATE` | — | yes | — | Hạn trả của đợt, MÁY CHỤP lúc ghi/sửa đợt và lúc ghi/sửa/huỷ hoá đơn mua (`purchase_invoices`) theo điều khoản NCC lúc đó (`tinh_han_dot`); sửa điều khoản NCC không kéo hạn đợt đã chụp. `NULL` = lúc ghi NCC chưa khai số ngày cho nợ ⇒ đọc sống theo NCC; vẫn chưa khai thì đợt KHÔNG có hạn ⇒ không vào cột Quá hạn. |
 | `amount` | `BigInteger` → `BIGINT` | — | yes | — | SỐ TIỀN của đợt **theo hoá đơn**, người khai gõ tay — công nợ bám con số này. `NULL` = chưa khai ⇒ lùi về số máy tính từ đơn giá đã chốt trên phiếu (cũng là số form điền sẵn). Cố ý KHÔNG ràng buộc khớp đơn giá và KHÔNG chặn vượt giá trị đơn: hoá đơn là chứng từ, ghi sao nhập vậy; lệch thì `purchase_money` gắn cờ `vuot_gia_tri_don`. Migration 0170. |
 | `note` | `Text` → `TEXT` | — | yes | — | Ghi chú. |
 | `stock_voucher_id` | `Integer` → `INTEGER` | **IX** (soft ref) | yes | — | 🔌 Chỗ neo cho Phiếu nhập kho — đợt giao và phiếu nhập kho là CÙNG một sự kiện vật lý. Luôn NULL cho tới khi build Kho ↔ Mua hàng. |
@@ -2147,6 +2193,7 @@ chỉ là một con số cộng dồn trên dòng nên công nợ chỉ biết "
 
 - `UNIQUE (purchase_request_id, seq_no)` — số đợt không trùng trong một phiếu.
 - Bảng MỚI 06/08/2026 ⇒ `create_all` dựng; không có migration ADD COLUMN cho chính bảng này.
+- 04/12/2026 (mg 0500) GỠ ba cột `invoice_symbol`, `invoice_number`, `invoice_date` + index `ix_purchase_deliveries_invoice_number`: hoá đơn mua là chứng từ riêng `purchase_invoices` (dòng trỏ `purchase_delivery_lines`); dữ liệu cũ đã chuyển sang đó.
 
 ---
 
@@ -2185,7 +2232,8 @@ tiền tố không khai thì chỉ cần đăng nhập là đọc được, tứ
 | Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `Integer` → `INTEGER` / `SERIAL` | **PK** | no | auto-increment | Surrogate primary key. |
-| `purchase_request_id` | `Integer` → `INTEGER` | **FK→purchase_requests.id** (CASCADE), **IX** | no | — | Phiếu mua sở hữu file. |
+| `purchase_request_id` | `Integer` → `INTEGER` | **FK→purchase_requests.id** (CASCADE), **IX** | yes | — | Phiếu mua sở hữu file. `NULL` khi file thuộc một hoá đơn mua (`purchase_invoice_id`) — mg 0500. |
+| `purchase_invoice_id` | `Integer` → `INTEGER` | **FK→purchase_invoices.id** (CASCADE), **IX** | yes | — | Hoá đơn mua sở hữu file scan (04/12/2026, mg 0500). Bytes ở `hoa-don-mua/<id hoá đơn>/` — tiền tố có trong `_PREFIX_PERMISSION` (ô `hoa_don_mua:read`). File `hoa_don` cũ của đợt giao được nối sang hoá đơn mới lúc chuyển dữ liệu. |
 | `delivery_id` | `Integer` → `INTEGER` | **FK→purchase_deliveries.id** (CASCADE), **IX** | yes | — | `NULL` = file của cả phiếu mua (hợp đồng); có giá trị = file của riêng một đợt giao. |
 | `kind` | `String(24)` → `VARCHAR(24)` | — | no | `"khac"` | `hop_dong` · `hoa_don` · `bien_ban_giao` · `khac`. |
 | `file_name` | `String(255)` → `VARCHAR(255)` | — | no | — | Tên file đã chuẩn hoá chống traversal. |
@@ -2193,6 +2241,57 @@ tiền tố không khai thì chỉ cần đăng nhập là đọc được, tứ
 | `file_type` | `String(100)` → `VARCHAR(100)` | — | yes | — | Content type (ảnh hoặc PDF). |
 | `uploaded_by` | `Integer` → `INTEGER` | **FK→users.id** | yes | — | Người tải lên. |
 | `uploaded_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Khi tải lên. |
+
+---
+
+### `purchase_invoices`
+
+**Purpose:** HÓA ĐƠN MUA (04/12/2026, mg 0500) — một hoá đơn của nhà cung cấp, ghi nhận để quyết định HẠN TRẢ của các đợt giao và sinh nợ dịch vụ. One row = một hoá đơn (ký hiệu + số) của một NCC. Hoá đơn KHÔNG đổi tiền đợt giao: nợ hàng vẫn sinh từ đợt; dòng `hang` chỉ chia lại phần tiền đó để đối chiếu.
+
+| Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` / `SERIAL` | **PK** | no | auto-increment | Surrogate primary key. |
+| `supplier_id` | `Integer` → `INTEGER` | **FK→suppliers.id** (RESTRICT), **IX** | no | — | Nhà cung cấp phát hành hoá đơn. |
+| `invoice_symbol` | `String(64)` → `VARCHAR(64)` | **UQ từng phần** | no | `""` | Ký hiệu hoá đơn; chuỗi rỗng = hoá đơn không ghi ký hiệu. |
+| `invoice_number` | `String(64)` → `VARCHAR(64)` | **UQ từng phần**, **IX** | no | — | Số hoá đơn. |
+| `invoice_date` | `Date` → `DATE` | **IX** | no | — | Ngày hoá đơn — gốc tính hạn trả của các đợt trỏ vào (hoá đơn sớm nhất còn hiệu lực). |
+| `tien_truoc_thue_go` | `BigInteger` → `BIGINT` | — | no | `0` | Tiền trước thuế người ghi gõ theo hoá đơn giấy — CHỈ để đối chiếu với tổng dòng. |
+| `tien_thue_go` | `BigInteger` → `BIGINT` | — | no | `0` | Tiền thuế gõ theo hoá đơn — chỉ đối chiếu. |
+| `tong_go` | `BigInteger` → `BIGINT` | — | no | `0` | Tổng cộng gõ theo hoá đơn — chỉ đối chiếu. Lệch tổng dòng quá 1đ chỉ là cảnh báo, không chặn. |
+| `status` | `String(16)` → `VARCHAR(16)` | **IX** | no | `"issued"` | `issued` (còn hiệu lực) · `cancelled` (nhập nhầm, đã huỷ). |
+| `due_date` | `Date` → `DATE` | — | yes | — | Hạn trả của hoá đơn theo điều khoản NCC, máy chụp lúc ghi/sửa. |
+| `note` | `Text` → `TEXT` | — | yes | — | Ghi chú. |
+| `cancel_reason` | `Text` → `TEXT` | — | yes | — | Lý do huỷ (bắt buộc khi huỷ). |
+| `cancelled_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Khi huỷ. |
+| `created_by_id` | `Integer` → `INTEGER` | **FK→users.id** (CASCADE), **IX** | yes | — | Người ghi — server gán từ tài khoản đăng nhập. FK CASCADE theo luật mg 0327; DB đã chạy mg 0500 với SET NULL được mg 0502 đổi lại. |
+| `created_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Khi ghi vào phần mềm. |
+| `updated_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Cập nhật cuối. |
+
+**Keys & indexes**
+
+- `UNIQUE (supplier_id, invoice_symbol, invoice_number) WHERE status = 'issued'` (index `uq_purchase_invoice_supplier_symbol_number`, từng phần): hoá đơn đã huỷ không chiếm số, ghi lại được.
+
+---
+
+### `purchase_invoice_lines`
+
+**Purpose:** dòng của hoá đơn mua. `kind = 'hang'` trỏ một dòng đợt giao (tiền do máy chia từ thành tiền dòng đợt, dồn lẻ về dòng cuối); `kind = 'dich_vu'` là khoản ngoài phiếu mua (xăng dầu, cước, sửa chữa…) tự khai diễn giải + đơn giá và sinh nợ từ chính hoá đơn.
+
+| Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` / `SERIAL` | **PK** | no | auto-increment | Surrogate primary key. |
+| `purchase_invoice_id` | `Integer` → `INTEGER` | **FK→purchase_invoices.id** (CASCADE), **IX** | no | — | Hoá đơn chứa dòng. |
+| `kind` | `String(16)` → `VARCHAR(16)` | — | no | — | `hang` · `dich_vu`. CHECK: `hang` bắt buộc có dòng đợt, `dich_vu` không có. |
+| `purchase_delivery_line_id` | `Integer` → `INTEGER` | **FK→purchase_delivery_lines.id** (RESTRICT), **IX** | yes | — | Dòng đợt giao mà dòng hoá đơn này phủ (chỉ `hang`). |
+| `purchase_request_id` | `Integer` → `INTEGER` | **FK→purchase_requests.id** (SET NULL), **IX** | yes | — | Phiếu mua của dòng đợt (chụp để lọc nhanh). |
+| `dien_giai` | `String(500)` → `VARCHAR(500)` | — | yes | — | Diễn giải (bắt buộc với `dich_vu`). |
+| `qty` | `Numeric(14,2)` → `NUMERIC(14,2)` | — | no | `0` | Số lượng ghi hoá đơn. Tổng các hoá đơn còn hiệu lực của một dòng đợt không vượt số nhận. |
+| `don_gia` | `BigInteger` → `BIGINT` | — | no | `0` | Đơn giá (hang: chụp từ dòng đặt; dich_vu: người ghi gõ). |
+| `vat_pct` | `Numeric(5,2)` → `NUMERIC(5,2)` | — | no | `0` | % VAT. |
+| `tien_truoc_thue` | `BigInteger` → `BIGINT` | — | no | `0` | Tiền trước thuế của dòng. |
+| `tien_thue` | `BigInteger` → `BIGINT` | — | no | `0` | Tiền thuế của dòng. |
+| `thanh_tien` | `BigInteger` → `BIGINT` | — | no | `0` | Thành tiền gồm VAT. |
+| `muc_thu_chi_id` | `Integer` → `INTEGER` | **FK→muc_thu_chi.id**, **IX** | yes | — | Mục chi của dòng dịch vụ (cho báo cáo thu chi). |
 
 ---
 
@@ -2562,29 +2661,35 @@ cần mua trong phiếu.
 
 ### `sales_invoices`
 
-**Purpose:** Hóa đơn bán đã phát hành — mốc làm phát sinh công nợ phải thu. Một Đơn hàng bán
-có thể phát hành nhiều hóa đơn; công nợ chỉ tính các hóa đơn `issued`, không lấy trực tiếp từ
-giá trị đơn đã chốt. One row = 1 hóa đơn bán.
+**Purpose:** Đầu CHỨNG TỪ BÁN (04/12/2026, migration 0493) — mốc làm phát sinh công nợ phải thu. Một
+chứng từ gộp được nhiều đơn của cùng một khách: dòng ở `sales_invoice_lines`, phần theo đơn ở
+`sales_invoice_parts` (máy chủ dựng lại; reader công nợ đọc phần). Ký hiệu, số, ngày hóa đơn để trống
+được (bán không xuất hóa đơn). Công nợ chỉ tính chứng từ `issued`. Các cột cũ `order_id`,
+`delivery_trip_id`, `luot_xuat_tm_id`, `chiet_khau`, `ke_gia`, `ke_thue_tndn` của thời một-hóa-đơn-một-đơn
+đã GỠ ở migration 0496: đơn nằm ở `sales_invoice_parts`, lượt nằm ở `sales_invoice_lines`, CK / kê / thuế
+TNDN nằm ở phần. One row = 1 chứng từ bán.
 
 | Column                       | Type (SQLAlchemy → SQLite / Postgres)                  | Key                               | Null | Default    | Meaning                                                        |
 | ---------------------------- | ------------------------------------------------------ | --------------------------------- | ---- | ---------- | -------------------------------------------------------------- |
 | `id`                         | `Integer` → `INTEGER` / `SERIAL`                       | **PK**                            | no   | auto       | Surrogate primary key.                                         |
-| `order_id`                   | `Integer` → `INTEGER`                                  | **FK→orders.id**, **IX**          | no   | —          | Đơn hàng bán nguồn; `ON DELETE RESTRICT`.                       |
-| `customer_id`                | `Integer` → `INTEGER`                                  | **FK→customers.id**, **IX**       | yes  | —          | Khách hàng; `ON DELETE SET NULL`.                               |
-| `invoice_symbol`             | `String(64)` → `VARCHAR(64)`                           | **UQ pair**                       | no   | —          | Ký hiệu hóa đơn.                                                |
-| `invoice_number`             | `String(64)` → `VARCHAR(64)`                           | **UQ pair**                       | no   | —          | Số hóa đơn.                                                     |
-| `invoice_date`               | `Date` → `DATE`                                        | —                                 | no   | —          | Ngày phát hành hóa đơn.                                         |
-| `amount_vnd`                 | `BigInteger` → `BIGINT`                                | —                                 | no   | —          | Giá trị hóa đơn bằng VND; service bắt buộc lớn hơn 0.           |
+| `customer_id`                | `Integer` → `INTEGER`                                  | **FK→customers.id**, **IX**       | no   | —          | Khách hàng; mọi dòng cùng khách. `ON DELETE RESTRICT`. DB nâng cấp: 0493 chỉ ép NOT NULL khi không còn dòng NULL. |
+| `invoice_symbol`             | `String(64)` → `VARCHAR(64)`                           | **UQ pair**                       | yes  | —          | Ký hiệu hóa đơn; NULL = bán không hóa đơn (chuỗi rỗng lưu NULL).  |
+| `invoice_number`             | `String(64)` → `VARCHAR(64)`                           | **UQ pair**                       | yes  | —          | Số hóa đơn; NULL = chưa có / không có số.                        |
+| `invoice_date`               | `Date` → `DATE`                                        | —                                 | yes  | —          | Ngày hóa đơn; NULL = bán không hóa đơn.                          |
+| `ngay_chung_tu`              | `Date` → `DATE`                                        | **IX**                            | no   | —          | Ngày chứng từ, bất biến: khoá kỳ và sổ theo kỳ dùng ngày này. Migration 0493. |
+| `loai`                       | `String(16)` → `VARCHAR(16)`                           | —                                 | no   | `goc`      | `goc` / `thay_the` / `dieu_chinh`. Migration 0493.               |
+| `ngay_tinh_han`              | `Date` → `DATE`                                        | —                                 | no   | —          | Mốc tính hạn trả, tuổi nợ, ngày hoa hồng; tính MỘT lần lúc ghi (gốc: ngày hóa đơn nếu có, không thì ngày chứng từ; thay thế/điều chỉnh: sớm nhất của các gốc). Điền số/ngày hóa đơn sau không đổi. Migration 0493. |
+| `thay_boi_id`                | `Integer` → `INTEGER`                                  | **FK→sales_invoices.id**, **IX**  | yes  | —          | Chứng từ thay thế nó (gốc bị thay thế trỏ sang chứng từ mới); `ON DELETE SET NULL`. Migration 0493. |
+| `het_hieu_luc_tu`            | `Date` → `DATE`                                        | —                                 | yes  | —          | Ngày chứng từ hết sinh nợ (bị thay thế). Báo cáo theo mốc D coi còn sinh nợ khi `het_hieu_luc_tu > D`. Migration 0493. |
+| `ghi_chu`                    | `Text` → `TEXT`                                        | —                                 | yes  | —          | Ghi chú của người ghi chứng từ. Migration 0494. |
+| `amount_vnd`                 | `BigInteger` → `BIGINT`                                | —                                 | no   | —          | Tổng chứng từ gồm VAT, bằng VND; máy chủ cộng từ dòng (`dung_lai_phan`). |
+| `tien_truoc_thue`            | `BigInteger` → `BIGINT`                                | —                                 | no   | `0`        | Tổng tiền hàng trước thuế (cộng từ dòng). Migration 0493.        |
+| `tien_thue`                  | `BigInteger` → `BIGINT`                                | —                                 | no   | `0`        | Tổng tiền thuế (cộng từ dòng). Migration 0493.                   |
 | `payment_term_days_snapshot` | `Integer` → `INTEGER`                                  | —                                 | yes  | —          | Số ngày công nợ được chụp tại lúc phát hành.                    |
 | `due_date`                   | `Date` → `DATE`                                        | —                                 | yes  | —          | Hạn thanh toán của hóa đơn.                                     |
 | `customer_name_snapshot`     | `String(255)` → `VARCHAR(255)`                         | —                                 | no   | —          | Tên khách hàng tại lúc phát hành.                               |
-| `delivery_trip_id`           | `Integer` → `INTEGER`                                  | **FK→delivery_trips.id**, **IX**  | yes  | —          | Lượt giao (khách đã nhận) mà hóa đơn lập cho; `ON DELETE RESTRICT`. Hóa đơn mới bắt buộc, giá trị không vượt hàng của lượt. Hóa đơn cũ để trống. Migration 0402. |
-| `luot_xuat_tm_id` | `Integer` → `INTEGER` | **IX** | yes | — | Chỉ In Hà Phương: lượt xuất của đơn THƯƠNG MẠI mà hoá đơn lập cho (soft ref → `luot_xuat_thuong_mai.id`), thay `delivery_trip_id` vì đơn thương mại không đi chuyến giao. Giá trị không vượt hàng của lượt. Migration 0462. |
-| `chiet_khau` | `BigInteger` → `BIGINT` | — | no | `0` | Chiết khấu của đơn rơi vào hóa đơn (trước VAT), chia theo hàng của lượt giao; hóa đơn ghi đủ đơn nhận phần dư. Hết nợ ⇒ chờ chi đủ số này. Migration 0428 (hóa đơn cũ chia theo tỉ lệ giá trị). |
-| `ke_gia` | `BigInteger` → `BIGINT` | — | no | `0` | Kê giá của đơn rơi vào hóa đơn (trước VAT), cùng cách chia. Migration 0428. |
-| `ke_thue_tndn_pct` | `Float` → `FLOAT` | — | yes | — | % thuế TNDN trên kê chụp từ khách lúc ghi hóa đơn. Migration 0428. |
-| `ke_thue_tndn` | `BigInteger` → `BIGINT` | — | no | `0` | `round(ke_gia × ke_thue_tndn_pct / 100)` — phần kê công ty giữ lại; chi kê = `ke_gia − ke_thue_tndn`. Migration 0428. |
-| `status`                     | `String(16)` → `VARCHAR(16)`                           | **IX**                            | no   | `issued`   | `issued` hoặc `cancelled`.                                      |
+| `ke_thue_tndn_pct` | `Float` → `FLOAT` | — | yes | — | % thuế TNDN trên kê chụp từ khách lúc ghi chứng từ (thuế của từng phần = `round(ke_gia của phần × % / 100)`). Migration 0428. |
+| `status`                     | `String(16)` → `VARCHAR(16)`                           | **IX**                            | no   | `issued`   | `issued` (sinh nợ, hằng `TRANG_THAI_SINH_NO`), `replaced` (bị thay thế) hoặc `cancelled`. |
 | `created_by_user_id`         | `Integer` → `INTEGER`                                  | **FK→users.id**                   | yes  | —          | Người ghi nhận hóa đơn; `ON DELETE CASCADE`.                   |
 | `created_at`                 | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | —                                 | no   | now (UTC)  | Khi tạo.                                                        |
 | `updated_at`                 | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | —                                 | no   | now (UTC)  | Cập nhật cuối.                                                  |
@@ -2594,10 +2699,11 @@ giá trị đơn đã chốt. One row = 1 hóa đơn bán.
 
 **Keys, indexes & rules**
 
-- Primary key: `id`; unique constraint `(invoice_symbol, invoice_number)`.
-- Indexes: `order_id`, `customer_id`, `status`.
-- `amount_vnd > 0` được kiểm tra tại service.
-- Hóa đơn `issued` làm phát sinh công nợ; hóa đơn `cancelled` không tính vào công nợ.
+- Primary key: `id`; unique `(invoice_symbol, invoice_number)` (NULL không đụng nhau nên bán không số ghi bao nhiêu cũng được). Migration 0493 dựng lại, DROP cả CONSTRAINT lẫn INDEX cũ.
+- Indexes: `customer_id`, `ngay_chung_tu`, `thay_boi_id`, `status`.
+- `amount_vnd > 0` được kiểm tra tại service (chứng từ điều chỉnh có thể âm theo dòng).
+- Chứng từ `issued` làm phát sinh công nợ; `replaced` và `cancelled` thôi sinh nợ ở trạng thái hiện tại.
+- Dòng ở `sales_invoice_lines`, phần theo đơn ở `sales_invoice_parts`.
 
 **Relationships**
 
@@ -2605,6 +2711,64 @@ giá trị đơn đã chốt. One row = 1 hóa đơn bán.
 - One sales invoice has many `payment_receipts` rows; FK phía phiếu thu dùng `ON DELETE RESTRICT`.
 
 ---
+
+### `sales_invoice_lines`
+
+**Purpose:** Dòng của chứng từ bán (04/12/2026, migration 0493). `hang`: trỏ một dòng đơn và một lượt khách
+đã nhận (chuyến giao, hoặc với đơn thương mại Hà Phương, lượt xuất). `khac`: khoản không trỏ hàng (cước,
+làm tròn, hóa đơn cũ không gắn lượt), vẫn gắn một đơn của khách. Số âm chỉ ở chứng từ điều chỉnh. Tiền
+dòng `hang` do máy chủ tính từ `services/hoa_don_ban/gia_tri_luot.py`. One row = 1 dòng chứng từ.
+
+| Column | Type | Key | Null | Default | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` / `SERIAL` | **PK** | no | auto | Surrogate primary key. |
+| `sales_invoice_id` | `Integer` | **FK→sales_invoices.id (CASCADE)**, **IX** | no | — | Chứng từ chứa dòng. |
+| `kind` | `String(8)` | — | no | `hang` | `hang` hoặc `khac` (CHECK). |
+| `order_id` | `Integer` | **FK→orders.id (RESTRICT)**, **IX** | no | — | Đơn mà dòng thuộc; tiền đi theo đơn. |
+| `order_line_id` | `Integer` | **FK→order_lines.id (RESTRICT)**, **IX** | yes | — | Dòng đơn (bắt buộc khi `kind=hang`). |
+| `delivery_trip_id` | `Integer` | **FK→delivery_trips.id (RESTRICT)**, **IX** | yes | — | Lượt giao khách đã nhận; với `kind=hang` đúng MỘT trong `delivery_trip_id` / `luot_xuat_tm_id` (CHECK). |
+| `luot_xuat_tm_id` | `Integer` | **IX** | yes | — | Đơn thương mại: lượt xuất (soft ref → `luot_xuat_thuong_mai.id`). |
+| `goc_line_id` | `Integer` | **FK→sales_invoice_lines.id (RESTRICT)**, **IX** | yes | — | Dòng gốc mà dòng của chứng từ điều chỉnh trỏ tới. |
+| `dien_giai` | `String(500)` | — | yes | — | Diễn giải (dòng `khac`). |
+| `qty` | `Integer` | — | yes | — | Số lượng (dòng `hang`); âm ở chứng từ điều chỉnh. |
+| `don_gia` | `BigInteger` | — | yes | — | Đơn giá sau chiết khấu, trước VAT. Người ghi sửa được. |
+| `vat_pct` | `Integer` | — | no | `0` | VAT %. |
+| `tien_truoc_thue` | `BigInteger` | — | no | `0` | Thành tiền trước thuế. |
+| `tien_thue` | `BigInteger` | — | no | `0` | Tiền thuế (phần suy ra: `thanh_tien − tien_truoc_thue`). |
+| `thanh_tien` | `BigInteger` | — | no | `0` | Thành tiền gồm VAT; tính cộng dồn, dồn lẻ về dòng cuối. |
+| `chiet_khau` | `BigInteger` | — | no | `0` | Chiết khấu của dòng đơn rơi vào dòng này (trước VAT). |
+| `ke_gia` | `BigInteger` | — | no | `0` | Kê giá rơi vào dòng này (trước VAT). |
+
+**Keys, indexes & rules**
+
+- Primary key: `id`. Indexes: `sales_invoice_id`, `order_id`, `order_line_id`, `delivery_trip_id`, `luot_xuat_tm_id`, `goc_line_id`.
+- Tổng số lượng theo cặp (dòng đơn, lượt) không vượt số đã giao: service gác (Task 2).
+- Chứng từ cũ không gắn lượt (hoặc tiền khác giá trị lượt) chuyển thành một dòng `khac` bằng `amount_vnd` cũ.
+
+### `sales_invoice_parts`
+
+**Purpose:** Phần của chứng từ bán theo từng đơn (04/12/2026, migration 0493): gom dòng theo `order_id`. Máy
+chủ dựng lại mỗi lần ghi hoặc sửa dòng (`services/hoa_don_ban/phan.py: dung_lai_phan`), không ai gõ.
+Mọi reader công nợ, hoa hồng, chiết khấu/kê, báo cáo đọc bảng này, không đọc đầu chứng từ. Phiếu thu trỏ
+đúng một phần qua cặp (`sales_invoice_id`, `order_id`). One row = 1 (chứng từ, đơn).
+
+| Column | Type | Key | Null | Default | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` / `SERIAL` | **PK** | no | auto | Surrogate primary key. |
+| `sales_invoice_id` | `Integer` | **FK→sales_invoices.id (CASCADE)**, **IX**, **UQ pair** | no | — | Chứng từ. |
+| `order_id` | `Integer` | **FK→orders.id (RESTRICT)**, **IX**, **UQ pair** | no | — | Đơn của phần. |
+| `contact_id` | `Integer` | **IX** | yes | — | Người liên hệ của đơn (soft ref), chụp từ `orders.contact_id`; công nợ theo người liên hệ. |
+| `amount_vnd` | `BigInteger` | — | no | `0` | Tổng gồm VAT của các dòng thuộc đơn. |
+| `tien_truoc_thue` | `BigInteger` | — | no | `0` | Tiền hàng trước thuế. |
+| `tien_thue` | `BigInteger` | — | no | `0` | Tiền thuế. |
+| `chiet_khau` | `BigInteger` | — | no | `0` | Chiết khấu của đơn rơi vào phần (trước VAT); hết nợ thì sinh khoản chờ chi. |
+| `ke_gia` | `BigInteger` | — | no | `0` | Kê giá của đơn rơi vào phần (trước VAT). |
+| `ke_thue_tndn` | `BigInteger` | — | no | `0` | `round(ke_gia × % thuế TNDN / 100)` — phần kê công ty giữ lại; chi kê = `ke_gia − ke_thue_tndn`. |
+
+**Keys, indexes & rules**
+
+- Primary key: `id`; unique `(sales_invoice_id, order_id)`. Indexes: `sales_invoice_id`, `order_id`, `contact_id`.
+- Tổng `amount_vnd` của các phần bằng `sales_invoices.amount_vnd`.
 
 ### `payment_receipts`
 
@@ -4339,11 +4503,12 @@ khoá: `bao_tri` → `phieu_bao_tri`, `yeu_cau` → `yeu_cau_sua_chua` **hoặc*
 | --- | --- | --- | --- | --- | --- |
 | `id` | `Integer` | **PK** | no | auto-increment | Surrogate primary key. |
 | `payment_voucher_id` | `Integer` | **FK→payment_vouchers.id (CASCADE)**, **IX** | no | — | Phiếu chi chứa dòng. |
-| `purchase_request_id` | `Integer` | **FK→purchase_requests.id (RESTRICT)**, **IX** | no | — | Đơn mua được trả. |
-| `delivery_id` | `Integer` | **IX** | yes | — | Đợt giao được trả (soft ref như `payment_vouchers.delivery_id`). NULL = dòng cọc của đơn. |
+| `purchase_request_id` | `Integer` | **FK→purchase_requests.id (RESTRICT)**, **IX** | yes | — | Đơn mua được trả. Từ mg 0497 nullable: đúng MỘT trong hai cột này có giá trị (CHECK `ck_payment_voucher_line_nguon`). |
+| `purchase_invoice_id` | `Integer` | **FK→purchase_invoices.id (RESTRICT)**, **IX** | yes | — | Hóa đơn mua (dòng dịch vụ) được trả — mg 0497, 04/12/2026. Dòng trỏ hóa đơn không có `delivery_id`; trần = còn nợ dịch vụ của hóa đơn. |
+| `delivery_id` | `Integer` | **IX** | yes | — | Đợt giao được trả (soft ref như `payment_vouchers.delivery_id`). NULL = dòng cọc của đơn (hoặc dòng trỏ hóa đơn). |
 | `amount_vnd` | `BigInteger` | — | no | — | Số tiền của dòng; tổng các dòng = `payment_vouchers.amount_vnd`. |
 
-**Tất cả cột:** `id`, `payment_voucher_id`, `purchase_request_id`, `delivery_id`, `amount_vnd`.
+**Tất cả cột:** `id`, `payment_voucher_id`, `purchase_request_id`, `purchase_invoice_id`, `delivery_id`, `amount_vnd`.
 
 ---
 
@@ -4355,11 +4520,12 @@ khoá: `bao_tri` → `phieu_bao_tri`, `yeu_cau` → `yeu_cau_sua_chua` **hoặc*
 | --- | --- | --- | --- | --- | --- |
 | `id` | `Integer` | **PK** | no | auto-increment | Surrogate primary key. |
 | `payment_voucher_id` | `Integer` | **FK→payment_vouchers.id (CASCADE)**, **IX** | no | — | Phiếu chi chứa dòng. |
-| `sales_invoice_id` | `Integer` | **FK→sales_invoices.id (RESTRICT)**, **IX** | no | — | Hóa đơn bán được chi CK / kê. |
+| `sales_invoice_id` | `Integer` | **FK→sales_invoices.id (RESTRICT)**, **IX** | no | — | Chứng từ bán được chi CK / kê. |
+| `order_id` | `Integer` | **FK→orders.id (RESTRICT)**, **IX** | no | — | Đơn của PHẦN (chứng từ, đơn) được chi: CK / kê tính theo phần. Migration 0495 (dòng cũ lấy đơn của chứng từ). |
 | `loai` | `String(16)` | — | no | — | `chiet_khau` hoặc `ke_gia`; trùng loại của phiếu. |
 | `amount_vnd` | `BigInteger` | — | no | — | Số tiền chi cho khoản này; tổng các dòng = `payment_vouchers.amount_vnd`. |
 
-**Tất cả cột:** `id`, `payment_voucher_id`, `sales_invoice_id`, `loai`, `amount_vnd`.
+**Tất cả cột:** `id`, `payment_voucher_id`, `sales_invoice_id`, `order_id`, `loai`, `amount_vnd`.
 
 ---
 
@@ -6178,7 +6344,7 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 | `id` | `Integer` → `INTEGER` / `SERIAL` | **PK** | no | auto-increment | Surrogate primary key. |
 | `phan_he` | `String(16)` → `VARCHAR(16)` | — | no | — | `phai_thu` (AR) hoặc `phai_tra` (AP). |
 | `doi_tuong_id` | `Integer` → `INTEGER` | **IX** | no | — | `customer_id` hoặc `supplier_id`. |
-| `ref_type` | `String(32)` → `VARCHAR(32)` | — | no | — | Loại tham chiếu: `sales_invoice`, `purchase_delivery`, `deposit`. |
+| `ref_type` | `String(32)` → `VARCHAR(32)` | — | no | — | Loại tham chiếu: `sales_invoice_part` (`ref_id` = id phần chứng từ bán, từ mg 0496), `sales_invoice` (kỳ chốt cũ), `purchase_delivery`, `deposit`. |
 | `ref_id` | `Integer` → `INTEGER` | — | no | — | ID của tham chiếu. |
 | `tu_ngay` | `Date` → `DATE` | — | no | — | Đầu khoảng kỳ đã chốt. |
 | `den_ngay` | `Date` → `DATE` | **IX** | no | — | Cuối khoảng kỳ đã chốt. |

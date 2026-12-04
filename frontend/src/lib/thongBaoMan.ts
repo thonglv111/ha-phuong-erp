@@ -15,6 +15,8 @@ const KENH_NAV: Record<string, string> = {
   kho: "kho-main",
   phieu_chi: "ke-toan-phieu-chi",
   phieu_thu: "ke-toan-phieu-thu",
+  hoa_don_ban: "ke-toan-hoa-don-ban",
+  hoa_don_mua: "ke-toan-hoa-don-mua",
   ky_thuat_may: "sua-chua-may",
   phieu_bao_tri: "phieu-bao-tri",
   khach_hang: "khach-hang",

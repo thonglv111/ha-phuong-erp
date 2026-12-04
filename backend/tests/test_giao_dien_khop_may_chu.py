@@ -221,6 +221,7 @@ NUT_NGUY_HIEM: list[tuple[str, str, str, tuple[str, ...]]] = [
     # hàng chỉ còn duyệt (dòng "Duyệt đơn mua hàng" ở trên).
     ("Lập phiếu chi", "phieu_chi", "create", MAN_KE_TOAN_PHIEU_CHI),
     ("Duyệt phiếu đi muộn / về sớm", "cham_cong", "approve_late_early", MAN_CHAM_CONG),
+    ("Duyệt máy chấm công", "cham_cong", "approve_devices", MAN_CHAM_CONG),
     # MỘT Ô = MỘT TAB: ba tab cấu hình tách khỏi ô "Cấu hình chấm công" cũ.
     ("Bảng công tháng", "cham_cong", "view_timesheet", MAN_CHAM_CONG),
     ("Điểm chấm công", "cham_cong", "manage_locations", MAN_CHAM_CONG),

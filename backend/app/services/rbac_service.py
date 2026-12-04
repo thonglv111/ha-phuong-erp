@@ -61,6 +61,7 @@ ACTION_CLOSE_BOOK = "close_book"  # kho: KHÓA KỲ (chốt sổ) + xem Báo cá
 # cham_cong (mg 0194) — MỘT Ô = MỘT TAB. Tên động từ gọi đúng tên tab để màn hỏi cho khỏi lẫn.
 ACTION_VIEW_TIMESHEET = "view_timesheet"          # tab Bảng công tháng
 ACTION_APPROVE_LATE_EARLY = "approve_late_early"  # tab con Duyệt phiếu đi muộn / về sớm
+ACTION_APPROVE_DEVICES = "approve_devices"        # tab Máy chấm công: duyệt / từ chối / thu hồi máy
 ACTION_MANAGE_LOCATIONS = "manage_locations"      # tab Điểm chấm công
 ACTION_MANAGE_SHIFTS = "manage_shifts"            # tab Khai ca
 ACTION_MANAGE_CALENDAR = "manage_calendar"        # tab Lịch & Ngày lễ
@@ -120,6 +121,7 @@ _ACTION_ATTR = {
     ACTION_CLOSE_BOOK: "can_close_book",
     ACTION_VIEW_TIMESHEET: "can_view_timesheet",
     ACTION_APPROVE_LATE_EARLY: "can_approve_late_early",
+    ACTION_APPROVE_DEVICES: "can_approve_devices",
     ACTION_MANAGE_LOCATIONS: "can_manage_locations",
     ACTION_MANAGE_SHIFTS: "can_manage_shifts",
     ACTION_MANAGE_CALENDAR: "can_manage_calendar",
@@ -285,6 +287,7 @@ class AuthorizationService:
                 # tầng thứ SÁU của chuỗi nối một ô quyền; năm tầng kia không thay được nó.
                 "can_view_timesheet": p.can_view_timesheet,
                 "can_approve_late_early": p.can_approve_late_early,
+                "can_approve_devices": p.can_approve_devices,
                 "can_manage_locations": p.can_manage_locations,
                 "can_manage_shifts": p.can_manage_shifts,
                 "can_manage_calendar": p.can_manage_calendar,

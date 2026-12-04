@@ -4,6 +4,7 @@
 được từng phiếu ⇒ máy chủ tính riêng ở route đọc MỘT phiếu. Danh sách không tính (tránh N truy vấn).
 """
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 from tests.test_ke_toan_cong_no_theo_ky import (
     _da_mua,
@@ -151,8 +152,7 @@ def _thu(client, h, hd_id: int, so_tien: int) -> dict:
 def test_phieu_thu_truoc_do_va_con_no_sau(client):
     h = _headers(client)
     order, _kh = _sales_order(total=10_000_000, suffix="TD1")
-    r = client.post("/api/accounting/sales-invoices",
-                    json=_invoice_payload(order, number="TD-0001"), headers=h)
+    r = ghi_theo_payload_cu(client, h, _invoice_payload(order, number="TD-0001"))
     assert r.status_code == 201, r.text
     hd = r.json()["id"]
     p1 = _thu(client, h, hd, 4_000_000)
@@ -204,8 +204,7 @@ def test_phieu_thu_tru_coc_don_vao_hoa_don(client):
     h = _headers(client)
     order, _kh = _sales_order(total=10_000_000, suffix="TD2")
     _add_deposit(order, 2_000_000)
-    r = client.post("/api/accounting/sales-invoices",
-                    json=_invoice_payload(order, number="TD-0002"), headers=h)
+    r = ghi_theo_payload_cu(client, h, _invoice_payload(order, number="TD-0002"))
     assert r.status_code == 201, r.text
     p = _thu(client, h, r.json()["id"], 4_000_000)
     g = client.get(f"/api/accounting/payment-receipts/{p['id']}", headers=h)
@@ -217,8 +216,7 @@ def test_phieu_thu_tru_coc_don_vao_hoa_don(client):
 def test_phieu_thu_cua_hoa_don_da_huy_khong_bao_con_no(client):
     h = _headers(client)
     order, _kh = _sales_order(total=10_000_000, suffix="TD3")
-    r = client.post("/api/accounting/sales-invoices",
-                    json=_invoice_payload(order, number="TD-0003"), headers=h)
+    r = ghi_theo_payload_cu(client, h, _invoice_payload(order, number="TD-0003"))
     assert r.status_code == 201, r.text
     hd = r.json()["id"]
     p = _thu(client, h, hd, 4_000_000)

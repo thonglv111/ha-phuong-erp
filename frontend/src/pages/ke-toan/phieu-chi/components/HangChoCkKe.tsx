@@ -7,6 +7,7 @@ import type { CkKeChoChi } from "../../../../api/client";
 import { useTat } from "../../../../auth/permissions";
 import { CuonLuoi, rongLuoi, type CauHinhLuoi, type CotLuoi } from "../../../../components/LuoiDs";
 import { ngay, tien, vietSo } from "../../shared/dinhDang";
+import { soHoaDonHien } from "../../shared/phanHoaDon";
 
 export const TEN_LOAI_CK_KE: Record<CkKeChoChi["loai"], string> = { chiet_khau: "Chiết khấu", ke_gia: "Kê" };
 
@@ -31,7 +32,8 @@ export function cotCkKe(coKe: boolean): typeof COT_CK_KE {
   return COT_CK_KE.filter((c) => c.key !== "thue").map((c) => (c.key === "tien" ? { ...c, label: "Tiền chiết khấu" } : c));
 }
 
-const khoa = (r: CkKeChoChi) => `${r.sales_invoice_id}:${r.loai}`;
+/** Khoá theo PHẦN (chứng từ, đơn) và loại: chứng từ gộp hai đơn là hai dòng riêng. */
+const khoa = (r: CkKeChoChi) => `${r.sales_invoice_id}:${r.order_id}:${r.loai}`;
 const nhom = (r: CkKeChoChi) => `${r.customer_id ?? r.customer_name}:${r.loai}`;
 
 export function HangChoCkKe({
@@ -71,7 +73,8 @@ export function HangChoCkKe({
         return (
           <td key={key} className="kt-gop-tick">
             <label title={khac ? "Khác khách hoặc khác khoản chi" : undefined}>
-              <input type="checkbox" aria-label={`Chọn ${TEN_LOAI_CK_KE[r.loai]} hóa đơn ${r.invoice_number}`}
+              <input type="checkbox" aria-label={`Chọn ${TEN_LOAI_CK_KE[r.loai]} hóa đơn ${soHoaDonHien(r.invoice_number)}${
+                  (rows ?? []).filter((x) => x.sales_invoice_id === r.sales_invoice_id && x.loai === r.loai).length > 1 ? ` đơn ${r.order_code}` : ""}`}
                 checked={chon.has(khoa(r))} disabled={khac} onChange={() => tick(r)} />
             </label>
           </td>
@@ -82,9 +85,9 @@ export function HangChoCkKe({
       case "loai":
         return <td key={key}><span className="lds-tag">{TEN_LOAI_CK_KE[r.loai]}</span></td>;
       case "hoa_don":
-        return <td key={key}>{r.invoice_number}</td>;
+        return <td key={key}>{soHoaDonHien(r.invoice_number)}</td>;
       case "ngay":
-        return <td key={key}>{ngay(r.invoice_date)}</td>;
+        return <td key={key}>{r.invoice_date ? ngay(r.invoice_date) : ""}</td>;
       case "don":
         return (
           <td key={key}>

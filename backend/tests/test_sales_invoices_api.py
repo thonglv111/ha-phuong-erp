@@ -1,5 +1,6 @@
 """Sales invoice is the only event that creates accounts receivable."""
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 from datetime import timedelta
 
@@ -117,11 +118,7 @@ def test_confirmed_order_does_not_create_receivable_until_invoice(client):
     assert before.json()["total_due"] == 0
     assert all(row["customer_id"] != customer_id for row in before.json()["items"])
 
-    created = client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_id, number="00000001", amount=400_000),
-        headers=headers,
-    )
+    created = ghi_theo_payload_cu(client, headers, _invoice_payload(order_id, number="00000001", amount=400_000))
     assert created.status_code == 201, created.text
     body = created.json()
     assert body["remaining_amount"] == 400_000
@@ -138,16 +135,8 @@ def test_cong_no_phai_thu_phan_trang_nhung_tong_tien_khong_doi(client):
     headers = _headers(client)
     order_a, customer_a = _sales_order(total=300_000, suffix="P1")
     order_b, customer_b = _sales_order(total=700_000, suffix="P2")
-    assert client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_a, number="PAG-0001"),
-        headers=headers,
-    ).status_code == 201
-    assert client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_b, number="PAG-0002"),
-        headers=headers,
-    ).status_code == 201
+    assert ghi_theo_payload_cu(client, headers, _invoice_payload(order_a, number="PAG-0001")).status_code == 201
+    assert ghi_theo_payload_cu(client, headers, _invoice_payload(order_b, number="PAG-0002")).status_code == 201
 
     trang_1 = client.get("/api/accounting/receivables?page=1&size=1", headers=headers)
     trang_2 = client.get("/api/accounting/receivables?page=2&size=1", headers=headers)
@@ -172,11 +161,7 @@ def test_so_hoa_don_cua_don_tra_so_ngay_cong_no_va_ky_hieu_gan_nhat(client):
     assert truoc["payment_term_days"] == 45
     assert truoc["last_invoice_symbol"] is None
 
-    created = client.post(
-        "/api/accounting/sales-invoices",
-        json={**_invoice_payload(order_id, number="00000009", amount=100_000), "invoice_symbol": "1C26TAB"},
-        headers=headers,
-    )
+    created = ghi_theo_payload_cu(client, headers, {**_invoice_payload(order_id, number="00000009", amount=100_000), "invoice_symbol": "1C26TAB"})
     assert created.status_code == 201, created.text
 
     # Ký hiệu gần nhất lấy trên MỌI đơn; khách chưa đặt số ngày công nợ ⇒ null.
@@ -189,25 +174,13 @@ def test_partial_invoices_are_capped_by_order_total(client):
     headers = _headers(client)
     order_id, _ = _sales_order()
 
-    first = client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_id, number="00000002", amount=400_000),
-        headers=headers,
-    )
+    first = ghi_theo_payload_cu(client, headers, _invoice_payload(order_id, number="00000002", amount=400_000))
     assert first.status_code == 201, first.text
-    second = client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_id, number="00000003"),
-        headers=headers,
-    )
+    second = ghi_theo_payload_cu(client, headers, _invoice_payload(order_id, number="00000003"))
     assert second.status_code == 201, second.text
     assert second.json()["amount_vnd"] == 600_000
 
-    too_much = client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_id, number="00000004", amount=1),
-        headers=headers,
-    )
+    too_much = ghi_theo_payload_cu(client, headers, _invoice_payload(order_id, number="00000004", amount=1))
     assert too_much.status_code == 422, too_much.text
 
 
@@ -221,20 +194,12 @@ def test_deposit_offsets_issued_invoices_fifo_without_creating_early_debt(client
     ).json()
     assert before["total_due"] == 0
 
-    first = client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_id, number="00000005", amount=200_000),
-        headers=headers,
-    )
+    first = ghi_theo_payload_cu(client, headers, _invoice_payload(order_id, number="00000005", amount=200_000))
     assert first.status_code == 201, first.text
     assert first.json()["deposit_offset_amount"] == 200_000
     assert first.json()["remaining_amount"] == 0
 
-    second = client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_id, number="00000006", amount=300_000),
-        headers=headers,
-    )
+    second = ghi_theo_payload_cu(client, headers, _invoice_payload(order_id, number="00000006", amount=300_000))
     assert second.status_code == 201, second.text
     assert second.json()["deposit_offset_amount"] == 100_000
     assert second.json()["remaining_amount"] == 200_000
@@ -243,11 +208,7 @@ def test_deposit_offsets_issued_invoices_fifo_without_creating_early_debt(client
 def test_invoice_receipt_reduces_debt_and_invoice_still_cancellable(client):
     headers = _headers(client)
     order_id, customer_id = _sales_order()
-    invoice = client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_id, number="00000007", amount=500_000),
-        headers=headers,
-    ).json()
+    invoice = ghi_theo_payload_cu(client, headers, _invoice_payload(order_id, number="00000007", amount=500_000)).json()
 
     receipt = client.post(
         f"/api/accounting/sales-invoices/{invoice['id']}/receipts",
@@ -311,9 +272,7 @@ def test_overdue_and_credit_limit_use_invoice_date_and_snapshot(client):
     order_id, customer_id = _sales_order(term_days=1)
     payload = _invoice_payload(order_id, number="00000012")
     payload["invoice_date"] = (_hom_nay() - timedelta(days=3)).isoformat()
-    created = client.post(
-        "/api/accounting/sales-invoices", json=payload, headers=headers
-    )
+    created = ghi_theo_payload_cu(client, headers, payload)
     assert created.status_code == 201, created.text
 
     summary = client.get("/api/accounting/receivables", headers=headers).json()
@@ -326,11 +285,7 @@ def test_overdue_and_credit_limit_use_invoice_date_and_snapshot(client):
 def test_invoice_without_payment_terms_is_due_but_not_overdue(client):
     headers = _headers(client)
     order_id, customer_id = _sales_order(term_days=None)
-    created = client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_id, number="00000013"),
-        headers=headers,
-    )
+    created = ghi_theo_payload_cu(client, headers, _invoice_payload(order_id, number="00000013"))
     assert created.status_code == 201, created.text
     assert created.json()["due_date"] is None
 
@@ -360,14 +315,12 @@ def test_phan_tuoi_no_phai_thu_xe_dung_ro_va_tong_luon_khop(client):
     for i, (ro, tre) in enumerate(mong.items(), start=40):
         payload = _invoice_payload(order_id, number=f"000000{i}", amount=1_000_000)
         payload["invoice_date"] = (_hom_nay() - timedelta(days=tre)).isoformat()
-        r = client.post("/api/accounting/sales-invoices", json=payload, headers=headers)
+        r = ghi_theo_payload_cu(client, headers, payload)
         assert r.status_code == 201, (ro, r.text)
     # Một hoá đơn CHƯA tới hạn để rổ đầu không rỗng.
     chua = _invoice_payload(order_id, number="00000049", amount=1_000_000)
     chua["invoice_date"] = _hom_nay().isoformat()
-    assert client.post(
-        "/api/accounting/sales-invoices", json=chua, headers=headers
-    ).status_code == 201
+    assert ghi_theo_payload_cu(client, headers, chua).status_code == 201
 
     tong = client.get("/api/accounting/receivables", headers=headers).json()
     khach = next(i for i in tong["items"] if i["customer_id"] == customer_id)
@@ -416,11 +369,7 @@ def test_hoa_don_khong_co_han_nam_o_ro_chua_toi_han(client):
     `chua_dat_han` ở màn chi tiết để không ai tưởng nó đã được canh."""
     headers = _headers(client)
     order_id, customer_id = _sales_order(term_days=None, suffix="khhan")
-    assert client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_id, number="00000051"),
-        headers=headers,
-    ).status_code == 201
+    assert ghi_theo_payload_cu(client, headers, _invoice_payload(order_id, number="00000051")).status_code == 201
 
     tong = client.get("/api/accounting/receivables", headers=headers).json()
     khach = next(i for i in tong["items"] if i["customer_id"] == customer_id)
@@ -441,27 +390,19 @@ def test_invoice_validation_requires_traceable_identity_and_valid_date(client):
 
     missing_symbol = _invoice_payload(order_id, number="00000008")
     missing_symbol.pop("invoice_symbol")
-    response = client.post(
-        "/api/accounting/sales-invoices", json=missing_symbol, headers=headers
-    )
+    response = ghi_theo_payload_cu(client, headers, missing_symbol)
     assert response.status_code == 422, response.text
 
     future = _invoice_payload(order_id, number="00000009")
     future["invoice_date"] = (_hom_nay() + timedelta(days=1)).isoformat()
-    response = client.post(
-        "/api/accounting/sales-invoices", json=future, headers=headers
-    )
+    response = ghi_theo_payload_cu(client, headers, future)
     assert response.status_code == 422, response.text
 
 
 def test_order_with_issued_invoice_cannot_be_cancelled(client):
     headers = _headers(client)
     order_id, _ = _sales_order()
-    created = client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_id, number="00000011"),
-        headers=headers,
-    )
+    created = ghi_theo_payload_cu(client, headers, _invoice_payload(order_id, number="00000011"))
     assert created.status_code == 201, created.text
 
     response = client.post(
@@ -474,11 +415,7 @@ def test_order_with_issued_invoice_cannot_be_cancelled(client):
 def test_man_khach_hang_va_man_cong_no_khong_duoc_lech(client):
     headers = _headers(client)
     order_id, customer_id = _sales_order()
-    created = client.post(
-        "/api/accounting/sales-invoices",
-        json=_invoice_payload(order_id, number="00000010", amount=650_000),
-        headers=headers,
-    )
+    created = ghi_theo_payload_cu(client, headers, _invoice_payload(order_id, number="00000010", amount=650_000))
     assert created.status_code == 201, created.text
 
     ar = client.get(
@@ -491,22 +428,21 @@ def test_man_khach_hang_va_man_cong_no_khong_duoc_lech(client):
 
 
 def test_hoa_don_theo_so_da_giao_tung_luot(client):
-    """Hóa đơn gắn lượt khách đã nhận; trần duy nhất là tổng đơn (13/10/2026).
+    """Chứng từ gắn lượt khách đã nhận; số lượng ghi không vượt số đã giao của lượt, tổng không vượt
+    tổng đơn (04/12/2026 — thay luật "trần từng lượt bằng tiền" của 13/10/2026).
 
-    Đơn 100 hộp 1.000.000 đ: chưa giao thì không ghi được; giao 30 hộp (300.000) vẫn ghi được
-    500.000 rồi 500.000 nữa — tới tổng đơn thì chặn. Lượt sau giao 70 nốt đã được phần dư phủ."""
+    Đơn 100 hộp 1.000.000 đ: chưa giao thì không ghi được; giao 30 hộp (300.000) chỉ ghi được tối đa
+    30 hộp; lượt sau giao 70 nốt ghi nốt phần còn lại."""
+    from tests.helpers_hoa_don_ban import ghi_chung_tu, khach_cua_don
+
     headers = _headers(client)
-    order_id, _ = _sales_order(suffix="GL1")
+    order_id, customer_id = _sales_order(suffix="GL1")
     khac_id, _ = _sales_order(suffix="GL2")
-    goc = {
-        "order_id": order_id, "invoice_symbol": "1C26TSV",
-        "invoice_date": _hom_nay().isoformat(),
-    }
 
-    r = client.post("/api/accounting/sales-invoices", json={**goc, "invoice_number": "GL-1"},
-                    headers=headers)
-    assert r.status_code == 422 and "lượt giao" in r.json()["detail"], r.text
-
+    # Chưa lượt nào: không có dòng nào để ghi.
+    r = ghi_theo_payload_cu(client, headers, {"order_id": order_id, "invoice_symbol": "1C26TSV",
+                                            "invoice_number": "GL-1", "invoice_date": _hom_nay().isoformat()})
+    assert r.status_code == 422, r.text
     book = client.get(f"/api/accounting/sales-invoices?order_id={order_id}", headers=headers).json()
     assert (book["delivered_amount"], book["invoiceable_amount"], book["luot_giao"]) == (0, 0, [])
 
@@ -519,42 +455,31 @@ def test_hoa_don_theo_so_da_giao_tung_luot(client):
 
     # Lượt của đơn khác không ghi được cho đơn này.
     l_khac = giao_het(khac_id)
-    r = client.post("/api/accounting/sales-invoices",
-                    json={**goc, "invoice_number": "GL-2", "delivery_trip_id": l_khac}, headers=headers)
+    r = ghi_chung_tu(client, headers, customer_id, [(order_id, dong, l_khac, 1)], so="GL-2")
     assert r.status_code == 422, r.text
 
-    r = client.post("/api/accounting/sales-invoices",
-                    json={**goc, "invoice_number": "GL-3", "delivery_trip_id": l1, "amount_vnd": 1_000_001},
-                    headers=headers)
-    assert r.status_code == 422 and "1.000.000 đ" in r.json()["detail"], r.text
+    # Vượt số đã giao của lượt thì chặn.
+    r = ghi_chung_tu(client, headers, customer_id, [(order_id, dong, l1, 31)], so="GL-3")
+    assert r.status_code == 422 and "vượt số đã giao" in r.json()["detail"], r.text
 
-    # Không gõ số thì điền sẵn phần chưa ghi của lượt.
-    r = client.post("/api/accounting/sales-invoices",
-                    json={**goc, "invoice_number": "GL-4", "delivery_trip_id": l1}, headers=headers)
+    # Không gõ số lượng thì điền sẵn phần chưa ghi của lượt.
+    r = ghi_chung_tu(client, headers, customer_id, [(order_id, dong, l1, None)], so="GL-4")
     assert r.status_code == 201, r.text
-    assert (r.json()["amount_vnd"], r.json()["delivery_trip_id"]) == (300_000, l1)
+    assert (r.json()["amount_vnd"], r.json()["lines"][0]["delivery_trip_id"]) == (300_000, l1)
+    # Lượt đã ghi đủ thì không ghi thêm được.
+    r = ghi_chung_tu(client, headers, customer_id, [(order_id, dong, l1, 1)], so="GL-5")
+    assert r.status_code == 422 and "vượt số đã giao" in r.json()["detail"], r.text
 
-    # Vượt hàng của lượt vẫn được, miễn chưa quá tổng đơn.
-    r = client.post("/api/accounting/sales-invoices",
-                    json={**goc, "invoice_number": "GL-5", "delivery_trip_id": l1, "amount_vnd": 200_000},
-                    headers=headers)
-    assert r.status_code == 201, r.text
-    # Lượt đã ghi đủ thì điền sẵn phần còn lại của cả đơn.
-    r = client.post("/api/accounting/sales-invoices",
-                    json={**goc, "invoice_number": "GL-6", "delivery_trip_id": l1}, headers=headers)
-    assert r.status_code == 201 and r.json()["amount_vnd"] == 500_000, r.text
-    r = client.post("/api/accounting/sales-invoices",
-                    json={**goc, "invoice_number": "GL-7", "delivery_trip_id": l1}, headers=headers)
-    assert r.status_code == 422 and "đủ tổng" in r.json()["detail"], r.text
-
-    # Lượt sau giao nốt: phần ghi dư ở lượt 1 dồn sang phủ lượt 2.
+    # Lượt sau giao nốt: ghi nốt phần còn lại, tổng các chứng từ bằng đúng tổng đơn.
     l2 = giao_het(order_id)
+    r = ghi_chung_tu(client, headers, customer_id, [(order_id, dong, l2, None)], so="GL-6")
+    assert r.status_code == 201 and r.json()["amount_vnd"] == 700_000, r.text
     book = client.get(f"/api/accounting/sales-invoices?order_id={order_id}", headers=headers).json()
     assert (book["delivered_amount"], book["invoiced_amount"]) == (1_000_000, 1_000_000)
     assert [(x["trip_id"], x["gia_tri"], x["da_ghi"], x["con_ghi"]) for x in book["luot_giao"]] == [
         (l1, 300_000, 300_000, 0), (l2, 700_000, 700_000, 0),
     ]
-    assert book["items"][0]["luot_giao_ma"] == book["luot_giao"][0]["ma"]
+    assert khach_cua_don(order_id) == customer_id
 
 
 def test_gia_tri_luot_co_vat_va_lam_tron_khop_tong_don(client):
@@ -578,22 +503,19 @@ def test_gia_tri_luot_co_vat_va_lam_tron_khop_tong_don(client):
 
 def test_hoa_don_cu_chua_gan_luot_don_vao_luot_theo_thu_tu(client):
     """Hóa đơn ghi trước mg 0402 không có lượt: dồn vào lượt đầu, lượt chỉ còn phần chưa ghi."""
-    from app.models.accounting import SalesInvoice
+    from tests.helpers_hoa_don_ban import tao_hoa_don_orm
 
     headers = _headers(client)
     order_id, customer_id = _sales_order(suffix="GL4")
     db = SessionLocal()
     try:
-        db.add(SalesInvoice(order_id=order_id, customer_id=customer_id, invoice_symbol="1C26TSV",
-                            invoice_number="CU-1", invoice_date=_hom_nay(), amount_vnd=400_000,
-                            customer_name_snapshot="x", status="issued"))
-        db.commit()
+        tao_hoa_don_orm(db, order_id=order_id, customer_id=customer_id, invoice_symbol="1C26TSV",
+                        invoice_number="CU-1", invoice_date=_hom_nay(), amount_vnd=400_000,
+                        customer_name="x")
     finally:
         db.close()
     luot = giao_het(order_id)
     book = client.get(f"/api/accounting/sales-invoices?order_id={order_id}", headers=headers).json()
     assert [(x["da_ghi"], x["con_ghi"]) for x in book["luot_giao"]] == [(400_000, 600_000)]
-    r = client.post("/api/accounting/sales-invoices", json={
-        "order_id": order_id, "invoice_symbol": "1C26TSV", "invoice_number": "CU-2",
-        "invoice_date": _hom_nay().isoformat(), "delivery_trip_id": luot}, headers=headers)
-    assert r.status_code == 201 and r.json()["amount_vnd"] == 600_000, r.text
+    # Ghi tiếp bằng chứng từ mới tính theo số lượng (Hóa đơn bán), không còn theo "dồn tiền vào lượt":
+    # hóa đơn cũ không dòng được chuyển thành dòng `khac` bởi migration 0493 (xem test_hoa_don_ban_du_lieu).

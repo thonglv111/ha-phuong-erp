@@ -47,7 +47,7 @@ def _phan_he_phieu_chi(v: PaymentVoucher) -> str | None:
         return PHAN_HE_PHAI_THU
     if (v.source_type in (VOUCHER_SOURCE_PURCHASE, VOUCHER_SOURCE_GIA_CONG) or v.purchase_request_id
             or v.supplier_id
-            or any(l.purchase_request_id for l in v.lines)):
+            or any(l.purchase_request_id or l.purchase_invoice_id for l in v.lines)):
         return PHAN_HE_PHAI_TRA
     return None
 
@@ -70,12 +70,31 @@ def _xep(obj) -> tuple[str | None, str, str]:
     if isinstance(obj, PaymentReceipt):
         return _phan_he_phieu_thu(obj), "phiếu thu", "receipt_date"
     if isinstance(obj, SalesInvoice):
-        return PHAN_HE_PHAI_THU, "hoá đơn bán", "invoice_date"
+        return PHAN_HE_PHAI_THU, "hoá đơn bán", "ngay_chung_tu"
     return None, "", ""
 
 
 _COT_NGAY = {PaymentVoucher: "voucher_date", PaymentReceipt: "receipt_date",
-             SalesInvoice: "invoice_date"}
+             SalesInvoice: "ngay_chung_tu"}
+
+
+def loi_khoa_hoa_don_mua(db, ngay, *, co_dich_vu: bool) -> str | None:
+    """Câu báo khi ghi / sửa / huỷ một HÓA ĐƠN MUA có ngày hóa đơn (hoặc ngày cũ trước lần sửa) trong
+    kỳ phải trả đã khoá; None nếu được lưu (04/12/2026).
+
+    Chỉ hóa đơn CÓ dòng dịch vụ mới đổi số sổ 331 (nợ dịch vụ sinh từ chính hóa đơn, ngày hóa đơn là
+    ngày chứng từ). Hóa đơn chỉ có dòng hàng không đổi số nợ — nợ hàng sinh từ đợt giao — và hóa đơn về
+    muộn là chuyện thường, nên không bị chặn. `ngay` = mọi ngày cần xét (ngày mới và ngày cũ);
+    `co_dich_vu` = hóa đơn có dòng dịch vụ TRƯỚC hoặc SAU lần sửa. Ngày truyền sẵn vì `ghi.py` đọc
+    chúng trước khi chạm DB (autoflush xoá `history` của thuộc tính)."""
+    if not co_dich_vu:
+        return None
+    repo = CongNoKhoaSoRepository(db)
+    for n in sorted({d for d in ngay if d}):
+        if repo.is_locked(n, PHAN_HE_PHAI_TRA):
+            return (f"Kỳ công nợ {_TEN_SO[PHAN_HE_PHAI_TRA]} chứa ngày {n:%d/%m/%Y} đã khoá — không ghi, "
+                    "sửa hay hủy hóa đơn mua có dòng dịch vụ có ngày trong kỳ này. Mở lại kỳ rồi mới làm.")
+    return None
 
 
 def loi_ky_khoa(db, obj) -> str | None:
@@ -98,5 +117,5 @@ def loi_ky_khoa(db, obj) -> str | None:
     for n in sorted(d for d in ngay if d):
         if repo.is_locked(n, phan_he):
             return (f"Kỳ công nợ {_TEN_SO[phan_he]} chứa ngày {n:%d/%m/%Y} đã khoá — không lập, sửa hay "
-                    f"huỷ {ten} có ngày trong kỳ này. Mở lại kỳ rồi mới làm.")
+                    f"hủy {ten} có ngày trong kỳ này. Mở lại kỳ rồi mới làm.")
     return None

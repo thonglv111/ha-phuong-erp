@@ -41,7 +41,6 @@ from ..schemas.purchase import (
     DepartmentPurchaseRequestOut,
     PurchaseContractIn,
     PurchaseDeliveryIn,
-    PurchaseInvoiceAssignIn,
     PurchaseNotifySummaryOut,
     PurchaseRequestBatchIn,
     PurchaseRequestIn,
@@ -124,8 +123,7 @@ def _notify_purchase_changed(
     from ..services.can_doi_cache import xoa_cache_can_doi
 
     xoa_cache_can_doi()
-    quyen = (MAN_MUA_KE_TOAN if event_type == "purchase_invoice_updated"
-             else hop(MAN_MUA_KE_TOAN, MAN_KHVT))
+    quyen = hop(MAN_MUA_KE_TOAN, MAN_KHVT)
     hub.gui({
         "type": event_type,
         "code": code,
@@ -1069,32 +1067,6 @@ def delete_purchase_delivery(
     return PurchaseRequestOut(**row)
 
 
-@router.post("/api/purchase-requests/{request_id}/invoice", response_model=PurchaseRequestOut)
-def assign_purchase_invoice(
-    request_id: int,
-    payload: PurchaseInvoiceAssignIn,
-    svc: Annotated[PurchaseService, Depends(get_purchase_service)],
-    notifications: NotificationRepo,
-    user: Annotated[User, Depends(require_permission(MODULE, "update"))],
-) -> PurchaseRequestOut:
-    try:
-        row = svc.gan_hoa_don(
-            request_id,
-            delivery_ids=payload.delivery_ids,
-            invoice_symbol=payload.invoice_symbol,
-            invoice_number=payload.invoice_number,
-            invoice_date=payload.invoice_date,
-            actor=user,
-        )
-    except PurchaseError as exc:
-        raise _map_error(exc) from None
-    _notify_purchase_changed(
-        row.get("code"), event_type="purchase_invoice_updated",
-        notifications=notifications, channel=CHANNEL_KE_TOAN, actor_user_id=user.id,
-    )
-    return PurchaseRequestOut(**row)
-
-
 @router.post("/api/purchase-requests/{request_id}/close", response_model=PurchaseRequestOut)
 def close_purchase_request(
     request_id: int,
@@ -1162,6 +1134,10 @@ def upload_purchase_attachment(
     delivery_id: int | None = Query(default=None),
     file: UploadFile = File(...),
 ) -> PurchaseRequestOut:
+    if kind == "hoa_don":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Đính file hóa đơn ở mục Hóa đơn mua."
+        )
     # Tệp rỗng để service báo bằng câu của nó.
     data = doc_gioi_han(file, MAX_PURCHASE_ATTACHMENT_BYTES, cho_rong=True)
     try:

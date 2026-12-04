@@ -41,7 +41,6 @@ export function PurchaseDetailDrawer({
   setReceiveModal,
   setReasonModal,
   setDeliveryModal,
-  setInvoiceModal,
   setDeletingDelivery,
   setCloseModal,
 }: {
@@ -68,7 +67,6 @@ export function PurchaseDetailDrawer({
   setReceiveModal: Dispatch<SetStateAction<ReceiveModalState | null>>;
   setReasonModal: Dispatch<SetStateAction<ReasonModalState | null>>;
   setDeliveryModal: Dispatch<SetStateAction<DeliveryModalState | null>>;
-  setInvoiceModal: Dispatch<SetStateAction<PurchaseRequestRow | null>>;
   setDeletingDelivery: Dispatch<SetStateAction<DeletingDeliveryState | null>>;
   setCloseModal: Dispatch<SetStateAction<CloseModalState | null>>;
 }) {
@@ -214,13 +212,11 @@ export function PurchaseDetailDrawer({
       credit={credit}
       viecDot={{
         ghiDuoc: ghiDotDuoc(selected),
-        ganHoaDonDuoc: canUpdate && GHI_DOT_DUOC.includes(selected.status),
         nhapKhoDuoc: canUpdate && coQuyenNhapKho,
         onSua: (delivery) => setDeliveryModal({ row: selected, delivery }),
         onXoa: (delivery) => setDeletingDelivery({ row: selected, delivery }),
         onNhapKho: (dot) => nhapKhoTuDot(selected, dot),
         onXemNhap: (dot) => xemYeuCauNhap(dot),
-        onGanHoaDon: () => setInvoiceModal(selected),
       }}
       suaDuoc={canUpdate}
       onDoi={updateRow}

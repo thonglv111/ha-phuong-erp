@@ -108,6 +108,8 @@ export type DeliveryModalState = {
 export type DeletingDeliveryState = {
   row: PurchaseRequestRow;
   delivery: PurchaseDeliveryRow;
+  /** Câu máy chủ khi xoá bị chặn (vd đợt đã có hóa đơn mua): hiện ngay trong hộp, không ở cấp trang bị ngăn che. */
+  error?: string | null;
 };
 
 export type CloseModalState = {

@@ -23,6 +23,7 @@ import { Fragment, useState, type ReactNode } from "react";
 
 import type { ReceivableItemRow } from "../../../../api/client";
 import { ngay, vietSo } from "../../shared/dinhDang";
+import { khoaPhan, ngayChungTu, soHoaDonHien } from "../../shared/phanHoaDon";
 import { soNgay } from "../../../../utils/ky";
 import { chuHanDu, HangXep, OTien } from "../../shared/NganCongNo";
 
@@ -72,15 +73,18 @@ export function HoaDonConNoBlock({
   onThu: (item: ReceivableItemRow) => void;
   /** Không có = không có quyền xem Đơn hàng bán ⇒ mã đơn là chữ thường. */
   onMoDon?: (orderId: number) => void;
-  /** Hoá đơn đã tick (invoice_id). Không có `onChon` = không có ô tick. */
-  chon?: Set<number>;
-  onChon?: (chon: Set<number>) => void;
+  /** Phần đã tick, theo khoá phần `khoaPhan` (chứng từ + đơn). Không có `onChon` = không có ô tick. */
+  chon?: Set<string>;
+  onChon?: (chon: Set<string>) => void;
   /** In Hà Phương, đang xem mọi người liên hệ của khách có từ hai người: ghi người liên hệ của đơn ở dòng
    *  nhóm (xếp theo hạn thì dưới mã đơn), để biết hoá đơn nào của ai. */
   hienLienHe?: boolean;
 }) {
   const tenLh = (r: ReceivableItemRow) => r.lien_he_ten ?? "Chưa ghi người liên hệ";
   const [xep, setXep] = useState<Xep>("don");
+  // Chứng từ gộp nhiều đơn ra nhiều dòng: tên truy cập thêm mã đơn để hai ô tick, hai nút Thu không trùng tên.
+  const nhieuPhan = new Set(items.filter((r, i) => items.findIndex((x) => x.invoice_id === r.invoice_id) !== i).map((r) => r.invoice_id));
+  const hauToDon = (r: ReceivableItemRow) => (nhieuPhan.has(r.invoice_id) ? ` đơn ${r.order_code}` : "");
 
   if (items.length === 0) {
     return <p className="kt-mo">{dangLoc ? "Không có hoá đơn nào còn nợ ở mục này." : "Không còn hoá đơn nào nợ."}</p>;
@@ -100,23 +104,23 @@ export function HoaDonConNoBlock({
 
   // Xếp theo hạn thì không còn dòng nhóm: mã đơn bán có cột riêng.
   const dong = (row: ReceivableItemRow) => (
-    <Fragment key={row.invoice_id}>
+    <Fragment key={khoaPhan(row)}>
       <tr>
-        <td title={row.invoice_number}>
+        <td title={soHoaDonHien(row.invoice_number)}>
           {onChon && row.remaining_amount > 0 ? (
             <label className="kt-gop-trong">
-              <input type="checkbox" aria-label={`Chọn hoá đơn số ${row.invoice_number}`}
-                checked={chon?.has(row.invoice_id) ?? false}
+              <input type="checkbox" aria-label={`Chọn hoá đơn số ${soHoaDonHien(row.invoice_number)}${hauToDon(row)}`}
+                checked={chon?.has(khoaPhan(row)) ?? false}
                 onChange={() => {
                   const moi = new Set(chon);
-                  if (moi.has(row.invoice_id)) moi.delete(row.invoice_id);
-                  else moi.add(row.invoice_id);
+                  if (moi.has(khoaPhan(row))) moi.delete(khoaPhan(row));
+                  else moi.add(khoaPhan(row));
                   onChon(moi);
                 }} />
-              {row.invoice_number}
+              {soHoaDonHien(row.invoice_number)}
             </label>
           ) : (
-            row.invoice_number
+            soHoaDonHien(row.invoice_number)
           )}
         </td>
         <td className="lds-mu">{row.invoice_symbol}</td>
@@ -126,7 +130,7 @@ export function HoaDonConNoBlock({
             {hienLienHe && <div className="lds-mu kt-ncn-lh-duoi">{tenLh(row)}</div>}
           </td>
         )}
-        <td>{ngay(row.invoice_date)}</td>
+        <td>{ngay(ngayChungTu(row))}</td>
         <td title={row.due_date && !row.chua_dat_han ? chuHanDu(row.due_date, homNay) : undefined}>
           <OHanThu row={row} homNay={homNay} khachChuaDatHan={khachChuaDatHan} />
         </td>
@@ -137,7 +141,7 @@ export function HoaDonConNoBlock({
         {coThu && (
           <td className="lds-nut">
             {row.remaining_amount > 0 && (
-              <button type="button" className="kt-btn kt-btn--nho" aria-label={`Thu tiền hoá đơn số ${row.invoice_number}`}
+              <button type="button" className="kt-btn kt-btn--nho" aria-label={`Thu tiền hoá đơn số ${soHoaDonHien(row.invoice_number)}${hauToDon(row)}`}
                 onClick={() => onThu(row)}>
                 Thu
               </button>
@@ -224,7 +228,7 @@ export function HoaDonConNoBlock({
           <tbody>
             {than}
             <tr className="lds-cong">
-              <td colSpan={cotDau}>{`Cộng ${vietSo(items.length)} hoá đơn`}</td>
+              <td colSpan={cotDau}>{`Cộng ${vietSo(new Set(items.map((r) => r.invoice_id)).size)} hoá đơn`}</td>
               <td className="n">{vietSo(congGiaTri(items))}</td>
               <td className="n"><OTien so={cong(items, "deposit_offset_amount")} /></td>
               <td className="n"><OTien so={cong(items, "direct_received_amount")} /></td>

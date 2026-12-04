@@ -4,6 +4,7 @@
 thì ngày chốt ra 17/10 và hoá đơn đề 17/10 lọt qua dù luật cấm hoá đơn trước ngày chốt.
 """
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 from datetime import date, datetime, timezone
 
@@ -24,17 +25,13 @@ def _dat_ordered_at(order_id: int, luc: datetime) -> None:
 
 
 def _ghi(client, headers, order_id: int, trip_id: int, ngay: str, so: str):
-    return client.post(
-        "/api/accounting/sales-invoices",
-        json={
+    return ghi_theo_payload_cu(client, headers, {
             "order_id": order_id,
             "delivery_trip_id": trip_id,
             "invoice_symbol": "1C26TSV",
             "invoice_number": so,
             "invoice_date": ngay,
-        },
-        headers=headers,
-    )
+        })
 
 
 def test_hoa_don_truoc_ngay_chot_theo_gio_vn_bi_chan(client, monkeypatch):

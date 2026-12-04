@@ -10,6 +10,7 @@ from datetime import date, datetime, timezone
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     Float,
@@ -118,7 +119,23 @@ RECEIPT_SOURCES = (
 
 SALES_INVOICE_ISSUED = "issued"
 SALES_INVOICE_CANCELLED = "cancelled"
-SALES_INVOICE_STATUSES = (SALES_INVOICE_ISSUED, SALES_INVOICE_CANCELLED)
+# Bị thay thế bằng chứng từ khác (04/12/2026): thôi sinh nợ ở trạng thái hiện tại, còn sinh nợ ở mốc
+# ngày trước `het_hieu_luc_tu`.
+SALES_INVOICE_REPLACED = "replaced"
+SALES_INVOICE_STATUSES = (SALES_INVOICE_ISSUED, SALES_INVOICE_CANCELLED, SALES_INVOICE_REPLACED)
+# MỘT hằng duy nhất "chứng từ bán sinh công nợ": chỉ `issued`. Mọi chỗ lọc để cộng nợ hay trả tiền về
+# quỹ đơn dùng `== TRANG_THAI_SINH_NO` / `!= TRANG_THAI_SINH_NO`, không so với `cancelled`.
+TRANG_THAI_SINH_NO = SALES_INVOICE_ISSUED
+
+# Loại chứng từ bán.
+LOAI_CT_GOC = "goc"
+LOAI_CT_THAY_THE = "thay_the"
+LOAI_CT_DIEU_CHINH = "dieu_chinh"
+LOAI_CHUNG_TU_BAN = (LOAI_CT_GOC, LOAI_CT_THAY_THE, LOAI_CT_DIEU_CHINH)
+
+# Kiểu dòng chứng từ bán.
+DONG_CT_HANG = "hang"
+DONG_CT_KHAC = "khac"
 
 
 def _utcnow() -> datetime:
@@ -344,6 +361,11 @@ class PhieuChiCkKe(Base):
     sales_invoice_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("sales_invoices.id", ondelete="RESTRICT"), nullable=False, index=True
     )
+    # Phần (chứng từ, đơn) mà khoản chi thuộc về (mg 0495): chứng từ gộp nhiều đơn thì CK / kê chi theo
+    # từng phần. Trên DB nâng cấp cột NOT NULL chỉ ép khi mọi dòng cũ đã điền.
+    order_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("orders.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
     loai: Mapped[str] = mapped_column(String(16), nullable=False)
     amount_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
@@ -352,7 +374,13 @@ class PhieuChiCkKe(Base):
 
 
 class SalesInvoice(Base):
-    """Hóa đơn bán đã phát hành — mốc làm phát sinh công nợ phải thu."""
+    """Chứng từ bán (đầu chứng từ) — mốc làm phát sinh công nợ phải thu.
+
+    Từ 04/12/2026 một chứng từ gộp được nhiều đơn của cùng một khách: dòng ở `sales_invoice_lines`,
+    phần theo đơn ở `sales_invoice_parts` (máy chủ dựng lại, mọi reader công nợ đọc phần). Ký hiệu, số,
+    ngày hóa đơn để trống được (bán không xuất hóa đơn). Đầu chứng từ KHÔNG còn `order_id`, lượt giao,
+    chiết khấu / kê (mg 0496): đơn, lượt và CK / kê nằm ở dòng và phần. `ke_thue_tndn_pct` giữ ở đầu
+    vì là % chụp từ khách lúc ghi, phần tính thuế TNDN trên kê của từng đơn từ nó."""
 
     __tablename__ = "sales_invoices"
     __table_args__ = (
@@ -362,35 +390,36 @@ class SalesInvoice(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    order_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("orders.id", ondelete="RESTRICT"), nullable=False, index=True
+    # NOT NULL trên DB trắng; trên DB nâng cấp migration 0493 chỉ ép khi không còn dòng NULL.
+    customer_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("customers.id", ondelete="RESTRICT"), nullable=False, index=True
     )
-    customer_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("customers.id", ondelete="SET NULL"), nullable=True, index=True
+    # Ký hiệu, số, ngày hóa đơn để trống = bán không hóa đơn. Chuỗi rỗng lưu NULL.
+    invoice_symbol: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    invoice_number: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    invoice_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Ngày chứng từ (bất biến): khoá kỳ và sổ theo kỳ dùng ngày này.
+    ngay_chung_tu: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    # Loại chứng từ: goc / thay_the / dieu_chinh.
+    loai: Mapped[str] = mapped_column(String(16), nullable=False, default=LOAI_CT_GOC, server_default=LOAI_CT_GOC)
+    # Mốc tính hạn trả, tuổi nợ, ngày hoa hồng — tính MỘT lần lúc ghi, điền số/ngày hóa đơn sau không đổi.
+    ngay_tinh_han: Mapped[date] = mapped_column(Date, nullable=False)
+    # Chứng từ thay thế nó (gốc bị thay thế trỏ sang chứng từ mới) và ngày nó hết hiệu lực.
+    thay_boi_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("sales_invoices.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    invoice_symbol: Mapped[str] = mapped_column(String(64), nullable=False)
-    invoice_number: Mapped[str] = mapped_column(String(64), nullable=False)
-    invoice_date: Mapped[date] = mapped_column(Date, nullable=False)
+    het_hieu_luc_tu: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Ghi chú của người ghi chứng từ (migration 0494).
+    ghi_chu: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Tổng chứng từ gồm VAT; máy chủ cộng từ dòng (`dung_lai_phan`).
     amount_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    tien_truoc_thue: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    tien_thue: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
     payment_term_days_snapshot: Mapped[int | None] = mapped_column(Integer, nullable=True)
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     customer_name_snapshot: Mapped[str] = mapped_column(String(255), nullable=False)
-    # Lượt giao mà hóa đơn này lập cho (mg 0402, 13/10/2026). Hóa đơn bán hàng lập lúc giao hàng,
-    # giao nhiều lần thì mỗi lần một hóa đơn đúng số đã giao — nên hóa đơn mới BẮT BUỘC gắn một
-    # lượt khách đã nhận. Hóa đơn ghi trước đó để trống.
-    delivery_trip_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("delivery_trips.id", ondelete="RESTRICT"), nullable=True, index=True
-    )
-    # Đơn THƯƠNG MẠI (chỉ In Hà Phương, mg 0462): hoá đơn lập theo LƯỢT XUẤT thay cho lượt giao —
-    # đơn thương mại không đi chuyến giao. Soft ref → `luot_xuat_thuong_mai.id`.
-    luot_xuat_tm_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
-    # Chiết khấu / kê giá của đơn rơi vào hóa đơn này (mg 0428, 20/10/2026), TRƯỚC VAT: chia theo hàng
-    # của lượt giao lúc ghi, hóa đơn ghi đủ đơn nhận phần dư. Hết nợ thì sinh khoản chờ chi: CK chi đủ,
-    # kê chi `ke_gia − ke_thue_tndn`. `ke_thue_tndn_pct` chụp từ khách lúc ghi.
-    chiet_khau: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0", default=0)
-    ke_gia: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0", default=0)
+    # % thuế TNDN trên kê chụp từ khách lúc ghi (None = chứng từ không có kê).
     ke_thue_tndn_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
-    ke_thue_tndn: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0", default=0)
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default=SALES_INVOICE_ISSUED, index=True
     )
@@ -409,11 +438,100 @@ class SalesInvoice(Base):
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancel_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    order = relationship("Order")
     customer = relationship("Customer")
     receipts: Mapped[list["PaymentReceipt"]] = relationship(
         "PaymentReceipt", back_populates="sales_invoice", order_by="PaymentReceipt.id"
     )
+    lines: Mapped[list["SalesInvoiceLine"]] = relationship(
+        "SalesInvoiceLine", back_populates="invoice", order_by="SalesInvoiceLine.id",
+        cascade="all, delete-orphan", foreign_keys="SalesInvoiceLine.sales_invoice_id",
+    )
+    parts: Mapped[list["SalesInvoicePart"]] = relationship(
+        "SalesInvoicePart", back_populates="invoice", order_by="SalesInvoicePart.id",
+        cascade="all, delete-orphan",
+    )
+
+
+class SalesInvoiceLine(Base):
+    """Dòng của chứng từ bán. `hang`: trỏ một dòng đơn và một lượt khách đã nhận (chuyến giao hoặc,
+    đơn thương mại, lượt xuất). `khac`: khoản không trỏ hàng (cước, làm tròn…), vẫn gắn một đơn của
+    khách. Số âm chỉ ở chứng từ điều chỉnh (service gác). Tiền dòng `hang` do máy chủ tính."""
+
+    __tablename__ = "sales_invoice_lines"
+    __table_args__ = (
+        CheckConstraint("kind IN ('hang', 'khac')", name="ck_sales_invoice_lines_kind"),
+        CheckConstraint(
+            "kind <> 'hang' OR (order_line_id IS NOT NULL AND "
+            "((delivery_trip_id IS NOT NULL AND luot_xuat_tm_id IS NULL) "
+            "OR (delivery_trip_id IS NULL AND luot_xuat_tm_id IS NOT NULL)))",
+            name="ck_sales_invoice_lines_hang_luot",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    sales_invoice_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("sales_invoices.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    kind: Mapped[str] = mapped_column(String(8), nullable=False, default=DONG_CT_HANG)
+    order_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("orders.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    order_line_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("order_lines.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    delivery_trip_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("delivery_trips.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    # Đơn thương mại (chỉ In Hà Phương): lượt xuất thay chuyến giao. Soft ref → luot_xuat_thuong_mai.id.
+    luot_xuat_tm_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    # Dòng gốc mà dòng điều chỉnh trỏ tới.
+    goc_line_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("sales_invoice_lines.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    dien_giai: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    qty: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    don_gia: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    vat_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    tien_truoc_thue: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    tien_thue: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    thanh_tien: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    chiet_khau: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    ke_gia: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+
+    invoice: Mapped["SalesInvoice"] = relationship(
+        "SalesInvoice", back_populates="lines", foreign_keys=[sales_invoice_id]
+    )
+
+
+class SalesInvoicePart(Base):
+    """Phần của chứng từ bán theo từng đơn (04/12/2026): gom dòng theo `order_id`. Máy chủ dựng lại mỗi
+    lần ghi hoặc sửa dòng (`services/hoa_don_ban/phan.py`), không ai gõ. MỌI reader công nợ, hoa hồng,
+    chiết khấu/kê, báo cáo đọc bảng này — không đọc đầu chứng từ. Phiếu thu trỏ đúng một phần qua cặp
+    (`sales_invoice_id`, `order_id`)."""
+
+    __tablename__ = "sales_invoice_parts"
+    __table_args__ = (
+        UniqueConstraint("sales_invoice_id", "order_id", name="uq_sales_invoice_parts_invoice_order"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    sales_invoice_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("sales_invoices.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    order_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("orders.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    # Người liên hệ của đơn (công nợ theo người liên hệ), chụp từ `orders.contact_id`.
+    contact_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    amount_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    tien_truoc_thue: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    tien_thue: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    chiet_khau: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    ke_gia: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    ke_thue_tndn: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+
+    invoice: Mapped["SalesInvoice"] = relationship("SalesInvoice", back_populates="parts")
+    order = relationship("Order")
 
 
 class PaymentReceipt(Base):
@@ -544,19 +662,32 @@ class PaymentVoucherLine(Base):
     trạng thái của PHIẾU (`status` dưới đây đọc thẳng từ phiếu)."""
 
     __tablename__ = "payment_voucher_lines"
+    __table_args__ = (
+        CheckConstraint(
+            "(purchase_request_id IS NOT NULL AND purchase_invoice_id IS NULL) "
+            "OR (purchase_request_id IS NULL AND purchase_invoice_id IS NOT NULL)",
+            name="ck_payment_voucher_line_nguon",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     payment_voucher_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("payment_vouchers.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    purchase_request_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("purchase_requests.id", ondelete="RESTRICT"), nullable=False, index=True
+    # Đúng MỘT trong hai (CHECK `ck_payment_voucher_line_nguon`, mg 0497): phiếu mua (cọc / đợt giao)
+    # HOẶC hóa đơn mua (dòng dịch vụ — spec 2026-12-04 §5.3). Dòng trỏ hóa đơn không có `delivery_id`.
+    purchase_request_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("purchase_requests.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    purchase_invoice_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("purchase_invoices.id", ondelete="RESTRICT"), nullable=True, index=True
     )
     delivery_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     amount_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
     voucher = relationship("PaymentVoucher", back_populates="lines")
     purchase_request = relationship("PurchaseRequest", back_populates="khoan_chi")
+    purchase_invoice = relationship("PurchaseInvoice")
 
     # Đọc qua phiếu — để các vòng tính tiền cũ (viết cho phiếu) chạy nguyên trên dòng.
     @property
@@ -699,7 +830,18 @@ def _dong_thu_mac_dinh(session, p: "PaymentReceipt") -> None:
         hd = session.get(SalesInvoice, p.sales_invoice_id)
         if hd is None:
             return
-        don_id, hd_id, khach = hd.order_id, hd.id, hd.customer_id
+        hd_id, khach = hd.id, hd.customer_id
+        # Đơn của dòng thu: chứng từ MỘT phần thì suy được; nhiều phần thì người lập phải chọn đơn
+        # (dòng đã mang `order_id` hợp lệ). Không đoán (§11.3 của spec 04/12/2026).
+        don_phan = [int(x.order_id) for x in hd.parts]
+        don_id = None
+        if len(p.lines) == 1 and p.lines[0].order_id in don_phan:
+            don_id = int(p.lines[0].order_id)
+        elif len(don_phan) == 1:
+            don_id = don_phan[0]
+        elif len(p.lines) <= 1:
+            raise ValueError(
+                "Chứng từ bán có nhiều đơn: phiếu thu phải chỉ rõ thu cho đơn nào của chứng từ.")
     elif p.source_type == RECEIPT_SOURCE_ORDER and p.order_id is not None:
         don = session.get(Order, p.order_id)
         if don is None:
@@ -728,6 +870,16 @@ def _dong_phan_bo_mac_dinh(session, flush_context, instances) -> None:
             _dong_chi_mac_dinh(obj)
         elif isinstance(obj, PaymentReceipt):
             _dong_thu_mac_dinh(session, obj)
+
+
+@event.listens_for(Session, "before_flush")
+def _chuan_so_chung_tu_ban(session, flush_context, instances) -> None:
+    """Ký hiệu / số hóa đơn bán để trống thì lưu NULL, không lưu chuỗi rỗng: unique (ký hiệu, số) coi
+    hai chuỗi rỗng là trùng nhau, còn hai NULL thì không. Mọi cột khác do code ghi tự điền."""
+    for obj in list(session.new) + list(session.dirty):
+        if isinstance(obj, SalesInvoice):
+            obj.invoice_symbol = (obj.invoice_symbol or "").strip() or None
+            obj.invoice_number = (obj.invoice_number or "").strip() or None
 
 
 class PaymentVoucherAttachment(Base):

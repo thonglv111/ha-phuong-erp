@@ -419,6 +419,7 @@ class PermissionRow(BaseModel):
     # cham_cong (mg 0194) — MỘT Ô = MỘT TAB. Xem `models/role.py` để biết ô nào mở tab nào.
     can_view_timesheet: bool = False      # tab Bảng công tháng (lưới cả công ty + nút Chốt kỳ)
     can_approve_late_early: bool = False  # tab con Duyệt phiếu đi muộn / về sớm / nghỉ nửa buổi
+    can_approve_devices: bool = False     # tab Máy chấm công: duyệt, từ chối, thu hồi máy
     can_manage_locations: bool = False    # tab Điểm chấm công
     can_manage_shifts: bool = False       # tab Khai ca
     can_manage_calendar: bool = False     # tab Lịch & Ngày lễ

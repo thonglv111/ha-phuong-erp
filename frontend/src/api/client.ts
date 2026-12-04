@@ -535,6 +535,9 @@ export type QuoteEvent =
   // Yêu cầu chỉnh công (E7, 08/09/2026): gửi/huỷ → người duyệt refetch; duyệt/từ chối → đẩy đúng NV.
   | { type: "adjust_pending_changed"; code?: string }
   | { type: "adjust_decision"; code?: string; decision: "approved" | "rejected" }
+  // Máy chấm công (04/12/2026): gửi/huỷ yêu cầu → người duyệt tải lại; duyệt/từ chối/thu hồi → đẩy đúng NV.
+  | { type: "device_pending_changed" }
+  | { type: "device_decision"; decision: "approved" | "rejected" | "revoked"; note?: string | null }
   | { type: "el_decision"; code?: string; decision: "approved" | "rejected" }
   // Quản lý đổi ca của một người → đẩy RIÊNG cho chính người đó (5 đường: lưới phân ca, panel
   // Gán ca, gán hàng loạt, sửa hồ sơ, gỡ mốc). `count` = số thay đổi trong lần lưu đó.
@@ -585,6 +588,7 @@ export type QuoteEvent =
   | { type: "sales_invoice_receipt_created"; code?: string | null; invoice_id?: number; receipt_code?: string | null }
   | { type: "sales_invoice_created"; code?: string | null; invoice_id?: number; invoice_number?: string | null }
   | { type: "sales_invoice_cancelled"; code?: string | null; invoice_id?: number; invoice_number?: string | null }
+  | { type: "sales_invoice_updated"; id?: number; actor_user_id?: number | null }
   | { type: "sales_invoice_receipt_created"; code?: string | null; invoice_id?: number; receipt_code?: string | null }
   | { type: "purchase_pending_approval"; code?: string | null; actor_user_id?: number | null }
   | {
@@ -597,7 +601,7 @@ export type QuoteEvent =
   | { type: "purchase_delivery_created"; code?: string | null; seq_no?: number | null; actor_user_id?: number | null }
   | { type: "purchase_delivery_updated"; code?: string | null; seq_no?: number | null; actor_user_id?: number | null }
   | { type: "purchase_delivery_deleted"; code?: string | null; seq_no?: number | null; actor_user_id?: number | null }
-  | { type: "purchase_invoice_updated"; code?: string | null; actor_user_id?: number | null }
+  | { type: "purchase_invoice_changed"; id?: number | null; actor_user_id?: number | null }
   | {
       type: "payment_voucher_created";
       code?: string | null;
@@ -3998,6 +4002,7 @@ export interface ModuleCapability {
   /** cham_cong (mg 0194) — MỘT Ô = MỘT TAB. Xem `PermissionMatrix` để biết ô nào mở tab nào. */
   can_view_timesheet?: boolean;
   can_approve_late_early?: boolean;
+  can_approve_devices?: boolean;
   can_manage_locations?: boolean;
   can_manage_shifts?: boolean;
   can_manage_calendar?: boolean;
@@ -4079,6 +4084,7 @@ export interface PermissionRow {
   /** cham_cong (mg 0194) — MỘT Ô = MỘT TAB. Xem `PermissionMatrix` để biết ô nào mở tab nào. */
   can_view_timesheet?: boolean;
   can_approve_late_early?: boolean;
+  can_approve_devices?: boolean;
   can_manage_locations?: boolean;
   can_manage_shifts?: boolean;
   can_manage_calendar?: boolean;
@@ -5748,6 +5754,55 @@ export interface TodaySummary {
   ot_minutes: number;
 }
 
+/** Trạng thái một máy chấm công (bảng `attendance_devices`). */
+export type TrangThaiMayCham = "cho_duyet" | "dang_dung" | "tu_choi" | "thu_hoi" | "huy";
+
+/** Một máy chấm công của chính nhân viên (`/me/status`, `/me/device/*`). `ten_may` do máy chủ đọc từ User-Agent. */
+export interface DeviceOut {
+  id: number;
+  ten_may: string;
+  trang_thai: TrangThaiMayCham;
+  requested_at: string | null;
+  decided_at?: string | null;
+  decision_note?: string | null;
+  last_used_at?: string | null;
+}
+
+/** Trạng thái của TRÌNH DUYỆT đang dùng đối với máy chấm công (suy từ cookie `cham_cong_may`). */
+export type TrangThaiMayNay =
+  | "chua_dang_ky"
+  | "cho_duyet"
+  | "dang_dung"
+  | "tu_choi"
+  | "thu_hoi"
+  | "cua_nguoi_khac";
+
+export interface MayChamStatus {
+  trang_thai_may_nay: TrangThaiMayNay;
+  may_nay: DeviceOut | null;
+  may_dang_dung: DeviceOut | null;
+  /** Công tắc toàn công ty "Chỉ chấm trên máy đã duyệt". */
+  bat_buoc: boolean;
+}
+
+/** Một dòng ở tab Máy chấm công (người duyệt). */
+export interface DeviceRow {
+  id: number;
+  employee_id: number;
+  ten_nhan_vien: string | null;
+  ma_nhan_vien: string | null;
+  phong_ban: string | null;
+  ten_may: string;
+  trang_thai: TrangThaiMayCham;
+  requested_at: string | null;
+  decided_by_name: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  last_used_at: string | null;
+  /** Tên máy đang dùng hiện tại của người đó (nếu có) — có thì đây là yêu cầu ĐỔI máy. */
+  may_dang_dung_cu: string | null;
+}
+
 export interface AttendanceStatus {
   has_employee: boolean;
   employee_name: string | null;
@@ -5759,6 +5814,8 @@ export interface AttendanceStatus {
   locations_configured: boolean;
   shift: MyShift | null;         // ca mặc định của NV (nếu đã gán)
   today: TodaySummary | null;    // tóm tắt "Hôm nay của tôi"
+  /** Máy chấm công (04/12/2026). Máy chủ cũ chưa trả thì vắng ⇒ dòng máy không hiện. */
+  may_cham?: MayChamStatus;
 }
 
 export interface WorkShift {
@@ -5980,6 +6037,8 @@ export interface ShiftChange {
 }
 export interface AttendanceNotify {
   unseen_shift_changes: number;
+  /** Số máy chấm công đang chờ duyệt trong phạm vi người xem (0 nếu không có ô Duyệt). */
+  may_cham_cho_duyet?: number;
 }
 
 // --- Nghỉ phép (leave) ---
@@ -7718,6 +7777,22 @@ export interface SupplierInput {
   items?: SupplierItemInput[];
 }
 
+/** Một dòng "Dịch vụ chờ chi" (04/12/2026): hóa đơn mua có dòng dịch vụ còn nợ. */
+export interface DichVuChoChi {
+  purchase_invoice_id: number;
+  supplier_id: number;
+  supplier_name: string;
+  /** Ký hiệu + số hóa đơn. */
+  so_hoa_don: string;
+  invoice_date: string;
+  han: string | null;
+  qua_han: boolean;
+  dien_giai: string | null;
+  tien: number;
+  da_chi: number;
+  con_no: number;
+}
+
 /** Một dòng tab "Mua hàng chờ chi" (màn Phiếu chi, docs/prd-mua-hang-cho-chi-o-phieu-chi.md): ĐƠN đã
  *  duyệt còn cọc chưa chi hoặc còn đợt giao còn nợ. `don` là nguyên dòng đơn — form lập phiếu chi dùng
  *  thẳng; từng đợt còn nợ đọc ở `don.deliveries[].con_no`. */
@@ -8109,7 +8184,14 @@ export interface PayableHoaDonFile {
 }
 
 export interface PayableItemRow {
-  purchase_request_id: number;
+  /** `hang` = đợt giao của phiếu mua · `dich_vu` = hóa đơn mua có dòng dịch vụ (04/12/2026): khi đó
+   *  `purchase_request_id` trống, `purchase_invoice_id` có giá trị, `code` là số hóa đơn. */
+  loai?: "hang" | "dich_vu";
+  /** Trống với khoản dịch vụ. */
+  purchase_request_id: number | null;
+  purchase_invoice_id?: number | null;
+  /** Diễn giải dòng dịch vụ đầu tiên của hóa đơn (chỉ khoản dịch vụ). */
+  dien_giai?: string | null;
   code: string;
   status: PurchaseRequestStatus;
   /** Hàng của đợt. RỖNG với dòng "cả đơn" — phiếu cũ không theo dõi theo đợt nên không có hàng
@@ -8168,7 +8250,10 @@ export interface PayablePaidRow {
   delivery_id: number | null;
   /** Số đợt (1, 2, 3…). null = phiếu đặt cọc, hoặc đơn không theo đợt. */
   delivery_seq_no: number | null;
-  purchase_request_id: number;
+  /** `dich_vu` = chi cho hóa đơn mua: `purchase_request_id` trống, `purchase_code` là số hóa đơn. */
+  loai?: "hang" | "dich_vu";
+  purchase_request_id: number | null;
+  purchase_invoice_id?: number | null;
   purchase_code: string;
   amount: number;
   invoice_number: string | null;
@@ -8332,9 +8417,13 @@ export interface CocChoThu {
 /** Một dòng hoá đơn chờ thu — còn nợ đã cân theo sổ 131, cùng số màn Công nợ phải thu. */
 export interface HoaDonChoThu {
   invoice_id: number;
-  invoice_symbol: string;
-  invoice_number: string;
-  invoice_date: string;
+  /** Mỗi dòng là một PHẦN (chứng từ, đơn); chứng từ gộp hai đơn ra hai dòng. */
+  part_id?: number | null;
+  invoice_symbol: string | null;
+  /** Chứng từ bán không số hoá đơn thì null. */
+  invoice_number: string | null;
+  invoice_date: string | null;
+  ngay_chung_tu?: string | null;
   due_date: string | null;
   order_id: number;
   order_code: string;
@@ -8379,9 +8468,11 @@ export interface TraLaiKhachChoChi {
 /** Một dòng "Chờ chi chiết khấu / kê" (20/10/2026) — một khoản (hóa đơn, loại) đã thu đủ còn phải chi. */
 export interface CkKeChoChi {
   sales_invoice_id: number;
+  part_id?: number | null;
   invoice_symbol: string | null;
-  invoice_number: string;
-  invoice_date: string;
+  /** Chứng từ bán không số hoá đơn thì null. */
+  invoice_number: string | null;
+  invoice_date: string | null;
   order_id: number;
   order_code: string;
   customer_id: number | null;
@@ -8398,7 +8489,7 @@ export interface CkKeChoChi {
 /** MỘT phiếu chi trả chiết khấu HOẶC kê của nhiều hóa đơn cùng khách. CK: người nhận máy khoá theo khách. */
 export interface PhieuChiCkKeInput extends PaymentVoucherAccountsInput {
   loai: "chiet_khau" | "ke_gia";
-  dong: { sales_invoice_id: number; amount: number }[];
+  dong: { sales_invoice_id: number; order_id?: number | null; amount: number }[];
   voucher_type: PaymentVoucherType;
   voucher_date: string;
   content?: string | null;
@@ -8416,9 +8507,15 @@ export interface PhieuChiCkKeInput extends PaymentVoucherAccountsInput {
 
 export interface ReceivableItemRow {
   invoice_id: number;
+  /** Mỗi dòng là một PHẦN (chứng từ, đơn); chứng từ gộp hai đơn ra hai dòng. */
+  part_id?: number | null;
   invoice_symbol: string | null;
-  invoice_number: string;
+  /** Chứng từ bán không số hoá đơn thì null. */
+  invoice_number: string | null;
+  /** Ngày hoá đơn (có thể trống); ngày hiển thị là `ngay_chung_tu`. */
   invoice_date: string;
+  ngay_chung_tu?: string | null;
+  ngay_tinh_han?: string | null;
   order_id: number;
   order_code: string;
   customer_id: number | null;
@@ -8483,8 +8580,11 @@ export interface SalesInvoiceRow {
   customer_id: number | null;
   customer_name: string;
   invoice_symbol: string | null;
-  invoice_number: string;
+  /** Chứng từ bán không số hoá đơn thì null. */
+  invoice_number: string | null;
   invoice_date: string;
+  ngay_chung_tu?: string | null;
+  ngay_tinh_han?: string | null;
   amount_vnd: number;
   payment_term_days_snapshot: number | null;
   due_date: string | null;
@@ -8899,10 +8999,6 @@ export interface PurchaseDeliveryRow {
   /** true = NCC chưa khai số ngày cho nợ ⇒ đợt này KHÔNG BAO GIỜ vào cột Quá hạn. Màn hình phải
       đẩy nó lên đầu kèm badge, không để chìm — im lặng ở đây là một món nợ không ai canh. */
   chua_dat_han: boolean;
-  /** Ký hiệu hoá đơn NCC. NHIỀU đợt cùng ký hiệu + số = cùng MỘT hoá đơn. */
-  invoice_symbol?: string | null;
-  invoice_number: string | null;
-  invoice_date: string | null;
   note: string | null;
   /** Thành tiền của đợt — MÁY TÍNH từ số lượng × đơn giá/CK/VAT đã chốt trên phiếu.
    *  Không ai gõ tay (chủ chốt 07/08/2026, đảo lại quyết định 06/08). */
@@ -8933,7 +9029,6 @@ export interface PhieuChiCuaKhoan {
 /** `hop_dong` = file của cả phiếu mua · các loại còn lại thường gắn vào một đợt giao. */
 export type PurchaseAttachmentKind =
   | "hop_dong"
-  | "hoa_don"
   | "bien_ban_giao"
   | "khac";
 
@@ -8960,20 +9055,9 @@ export interface PurchaseDeliveryLineInput {
 
 export interface PurchaseDeliveryInput {
   delivery_date: string;
-  invoice_symbol?: string | null;
-  invoice_number?: string | null;
-  invoice_date?: string | null;
   note?: string | null;
   /** `null`/bỏ trống khi SỬA = giữ nguyên các dòng hàng, chỉ đổi phần đầu đợt. */
   lines?: PurchaseDeliveryLineInput[] | null;
-}
-
-/** Gán MỘT hoá đơn cho NHIỀU đợt — ca NCC giao 3 đợt rồi mới xuất một hoá đơn chung. */
-export interface PurchaseInvoiceAssignInput {
-  delivery_ids: number[];
-  invoice_symbol?: string | null;
-  invoice_number?: string | null;
-  invoice_date?: string | null;
 }
 
 export interface PurchaseContractInput {
@@ -9245,6 +9329,9 @@ export interface PaymentVoucherBaseInput extends PaymentVoucherAccountsInput {
 
 export interface PaymentVoucherInput extends PaymentVoucherBaseInput {
   purchase_request_id?: number | null;
+  /** Phiếu chi trả MỘT hóa đơn mua có dịch vụ (04/12/2026): thay cho `purchase_request_id`, trần = còn
+   *  nợ của hóa đơn, không gắn đợt giao. */
+  purchase_invoice_id?: number | null;
   /** Phiếu TẠM ỨNG LƯƠNG nguồn. Truyền id này thì `source_type` tự thành `salary_advance`, còn
    *  `amount` + `cash_recipient_name` gửi lên BỊ BỎ QUA — backend lấy số tiền và tên nhân viên
    *  của chính phiếu tạm ứng, để phiếu chi không lệch số đã duyệt. */
@@ -9257,8 +9344,10 @@ export interface PaymentVoucherInput extends PaymentVoucherBaseInput {
 
 /** Một khoản trong phiếu chi gộp (17/10/2026): `delivery_id` trống = CỌC của đơn. */
 export interface PhieuChiGopDong {
-  purchase_request_id: number;
-  delivery_id: number | null;
+  /** Đúng MỘT trong `purchase_request_id` và `purchase_invoice_id` (hóa đơn dịch vụ, không có đợt). */
+  purchase_request_id?: number | null;
+  purchase_invoice_id?: number | null;
+  delivery_id?: number | null;
   amount: number;
 }
 
@@ -9287,7 +9376,11 @@ export interface PhieuChiGopInput extends PaymentVoucherAccountsInput {
 
 /** Một dòng phân bổ của phiếu chi đơn mua. Phiếu lẻ có đúng một dòng; phiếu gộp có nhiều. */
 export interface PaymentVoucherLineRow {
-  purchase_request_id: number;
+  /** Trống ở dòng trả hóa đơn dịch vụ (`purchase_invoice_id` có giá trị, `invoice_number` là số hóa đơn). */
+  purchase_request_id: number | null;
+  purchase_invoice_id?: number | null;
+  /** Diễn giải dòng dịch vụ của hóa đơn được trả. */
+  dien_giai?: string | null;
   purchase_code: string | null;
   delivery_id: number | null;
   delivery_seq_no: number | null;
@@ -9623,6 +9716,11 @@ export interface PaymentReceiptInput extends PaymentVoucherAccountsInput {
   /** Mục thu. Phiếu thu lập tay BẮT BUỘC; phiếu theo hoá đơn / NCC hoàn tiền bỏ trống thì máy chủ
    *  lấy mục "điền sẵn" của nguồn đó. */
   muc_thu_chi_id?: number | null;
+}
+
+/** Phiếu thu lẻ theo chứng từ bán. Chứng từ nhiều đơn: `order_id` chỉ rõ thu cho đơn nào. */
+export interface PhieuThuHoaDonInput extends PaymentReceiptInput {
+  order_id?: number | null;
 }
 
 export interface PaymentReceiptRow {
@@ -13901,6 +13999,39 @@ export const api = {
         body: JSON.stringify({ latitude, longitude, accuracy }),
       });
     },
+    /** Đăng ký trình duyệt này làm máy chấm công — máy chủ đặt cookie `cham_cong_may`
+     *  (`credentials: "include"` đã gắn sẵn ở `request`). 409 nếu máy đang là của người khác. */
+    registerDevice(token: string): Promise<DeviceOut> {
+      return authed<DeviceOut>("/api/attendance/me/device/register", token, { method: "POST" });
+    },
+    cancelDevice(token: string): Promise<DeviceOut> {
+      return authed<DeviceOut>("/api/attendance/me/device/cancel", token, { method: "POST" });
+    },
+    /** Danh sách máy chấm công trong phạm vi người duyệt: `trang_thai` cho_duyet|dang_dung|all, `q`, `page`, `size`. */
+    listDevices(token: string, p: { trang_thai?: string; q?: string; page?: number; size?: number }): Promise<PagedTab<DeviceRow>> {
+      return authed<PagedTab<DeviceRow>>(`/api/attendance/devices${qs(p)}`, token);
+    },
+    approveDevice(token: string, id: number): Promise<DeviceRow> {
+      return authed<DeviceRow>(`/api/attendance/devices/${id}/approve`, token, { method: "POST" });
+    },
+    rejectDevice(token: string, id: number, note: string): Promise<DeviceRow> {
+      return authed<DeviceRow>(`/api/attendance/devices/${id}/reject`, token, {
+        method: "POST", body: JSON.stringify({ note }),
+      });
+    },
+    revokeDevice(token: string, id: number, note?: string): Promise<DeviceRow> {
+      return authed<DeviceRow>(`/api/attendance/devices/${id}/revoke`, token, {
+        method: "POST", body: JSON.stringify({ note: note || null }),
+      });
+    },
+    deviceSettings(token: string): Promise<{ bat_buoc: boolean }> {
+      return authed<{ bat_buoc: boolean }>("/api/attendance/device-settings", token);
+    },
+    setDeviceSettings(token: string, batBuoc: boolean): Promise<{ bat_buoc: boolean }> {
+      return authed<{ bat_buoc: boolean }>("/api/attendance/device-settings", token, {
+        method: "PUT", body: JSON.stringify({ bat_buoc: batBuoc }),
+      });
+    },
     myLogs(token: string): Promise<{ items: AttendanceLog[] }> {
       return authed<{ items: AttendanceLog[] }>("/api/attendance/me/logs", token);
     },
@@ -16691,17 +16822,6 @@ export const api = {
         { method: "DELETE" },
       );
     },
-    /** Gán MỘT hoá đơn cho NHIỀU đợt cùng lúc — gõ lại số ba lần là hệ hiểu thành ba hoá đơn. */
-    assignInvoice(
-      token: string,
-      id: number,
-      input: PurchaseInvoiceAssignInput,
-    ): Promise<PurchaseRequestRow> {
-      return authed<PurchaseRequestRow>(`/api/purchase-requests/${id}/invoice`, token, {
-        method: "POST",
-        body: JSON.stringify(input),
-      });
-    },
     /** "Đóng đơn (không giao nữa)" — chốt số thực nhận = số đã giao. Bắt lý do; server đòi
      *  `thu_mua:approve` vì nó cắt phần hàng chưa về ra khỏi công nợ. */
     close(token: string, id: number, reason: string): Promise<PurchaseRequestRow> {
@@ -16823,6 +16943,10 @@ export const api = {
   },
   accounting: {
     /** Tab "Mua hàng chờ chi" của màn Phiếu chi — mỗi đơn một dòng (khoá `phieu_chi` read). */
+    /** Hóa đơn mua có dòng dịch vụ còn nợ (04/12/2026), mỗi hóa đơn một dòng. */
+    dichVuChoChi(token: string, params: { q?: string; supplier_id?: number | null } = {}) {
+      return authed<DichVuChoChi[]>(`/api/accounting/dich-vu-cho-chi${qs(params)}`, token);
+    },
     muaHangChoChi(token: string, params: { q?: string; supplier_id?: number | null } = {}) {
       return authed<MuaHangChoChi[]>(`/api/accounting/mua-hang-cho-chi${qs(params)}`, token);
     },
@@ -17116,8 +17240,11 @@ export const api = {
         { method: "POST", body: JSON.stringify({ reason }) },
       );
     },
-    chiTietKhoanThu(token: string, khoan: { invoice_id: number } | { order_id: number }): Promise<ChiTietKhoanThu> {
-      const q = "invoice_id" in khoan ? `invoice_id=${khoan.invoice_id}` : `order_id=${khoan.order_id}`;
+    /** Hoá đơn kèm `order_id` = đúng PHẦN (chứng từ, đơn); chỉ `order_id` = cọc của đơn. */
+    chiTietKhoanThu(token: string, khoan: { invoice_id: number; order_id?: number } | { order_id: number }): Promise<ChiTietKhoanThu> {
+      const q = "invoice_id" in khoan
+        ? `invoice_id=${khoan.invoice_id}${khoan.order_id != null ? `&order_id=${khoan.order_id}` : ""}`
+        : `order_id=${khoan.order_id}`;
       return authed<ChiTietKhoanThu>(`/api/accounting/chi-tiet-khoan-thu?${q}`, token);
     },
     /** MỘT phiếu thu cho NHIỀU khoản của CÙNG một khách (17/10/2026). Một khoản ⇒ phiếu lẻ thường. */
@@ -17130,7 +17257,7 @@ export const api = {
     createSalesInvoiceReceipt(
       token: string,
       invoiceId: number,
-      input: PaymentReceiptInput,
+      input: PhieuThuHoaDonInput,
     ): Promise<PaymentReceiptRow> {
       return authed<PaymentReceiptRow>(
         `/api/accounting/sales-invoices/${invoiceId}/receipts`,
@@ -18279,6 +18406,85 @@ export const api = {
     },
   },
 
+  /** Hóa đơn bán (chứng từ bán, 04/12/2026): gộp nhiều đơn của một khách, để trống số được.
+   *  Quyền module `hoa_don_ban`. Lỗi 409/422 mang câu tiếng Việt trong `message`. */
+  hoaDonBan: {
+    danhSach(token: string, p: HoaDonBanThamSo = {}): Promise<HoaDonBanDs> {
+      return authed<HoaDonBanDs>(`/api/hoa-don-ban/${qs({ ...p })}`, token);
+    },
+    chiTiet(token: string, id: number): Promise<HoaDonBan> {
+      return authed<HoaDonBan>(`/api/hoa-don-ban/${id}`, token);
+    },
+    /** Lượt khách đã nhận còn phần chưa ghi của một khách (bước 1 của màn ghi). */
+    luotChuaGhi(token: string, customerId: number): Promise<HoaDonBanLuot[]> {
+      return authed<HoaDonBanLuot[]>(`/api/hoa-don-ban/luot-chua-ghi${qs({ customer_id: customerId })}`, token);
+    },
+    /** Hàng chờ "Đã giao chưa ghi": mỗi khách một dòng. */
+    hangCho(token: string): Promise<HoaDonBanHangCho[]> {
+      return authed<HoaDonBanHangCho[]>("/api/hoa-don-ban/hang-cho", token);
+    },
+    tao(token: string, body: HoaDonBanIn): Promise<HoaDonBan> {
+      return authed<HoaDonBan>("/api/hoa-don-ban/", token, { method: "POST", body: JSON.stringify(body) });
+    },
+    sua(token: string, id: number, body: HoaDonBanSua): Promise<HoaDonBan> {
+      return authed<HoaDonBan>(`/api/hoa-don-ban/${id}`, token, { method: "PATCH", body: JSON.stringify(body) });
+    },
+    thayThe(token: string, body: HoaDonBanThayThe): Promise<HoaDonBan> {
+      return authed<HoaDonBan>("/api/hoa-don-ban/thay-the", token, { method: "POST", body: JSON.stringify(body) });
+    },
+    dieuChinh(token: string, body: HoaDonBanDieuChinh): Promise<HoaDonBan> {
+      return authed<HoaDonBan>("/api/hoa-don-ban/dieu-chinh", token, { method: "POST", body: JSON.stringify(body) });
+    },
+    huy(token: string, id: number, reason: string): Promise<HoaDonBan> {
+      return authed<HoaDonBan>(`/api/hoa-don-ban/${id}/huy`, token, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      });
+    },
+  },
+
+  /** Hóa đơn mua (hóa đơn của nhà cung cấp, 04/12/2026): gom dòng đợt giao của mọi phiếu mua của một nhà
+   *  cung cấp, kèm dòng dịch vụ. Quyền module `hoa_don_mua`. Lỗi 409/422 mang câu tiếng Việt trong `message`. */
+  hoaDonMua: {
+    danhSach(token: string, p: HoaDonMuaThamSo = {}): Promise<HoaDonMuaDs> {
+      return authed<HoaDonMuaDs>(`/api/hoa-don-mua${qs({ ...p })}`, token);
+    },
+    chiTiet(token: string, id: number): Promise<HoaDonMua> {
+      return authed<HoaDonMua>(`/api/hoa-don-mua/${id}`, token);
+    },
+    /** Dòng đợt giao còn số lượng chưa ghi của một nhà cung cấp (bước 1 của màn ghi). */
+    dongChuaGhi(
+      token: string,
+      p: { supplier_id: number; delivery_id?: number | null; request_id?: number | null; bo_qua_hoa_don_id?: number | null },
+    ): Promise<HoaDonMuaDongChuaGhi[]> {
+      return authed<HoaDonMuaDongChuaGhi[]>(`/api/hoa-don-mua/dong-chua-ghi${qs({ ...p })}`, token);
+    },
+    /** Hàng chờ "Đã nhận chưa có hóa đơn": mỗi nhà cung cấp một dòng. */
+    hangCho(token: string): Promise<HoaDonMuaHangCho[]> {
+      return authed<HoaDonMuaHangCho[]>("/api/hoa-don-mua/hang-cho", token);
+    },
+    tao(token: string, body: HoaDonMuaIn): Promise<HoaDonMua> {
+      return authed<HoaDonMua>("/api/hoa-don-mua", token, { method: "POST", body: JSON.stringify(body) });
+    },
+    sua(token: string, id: number, body: HoaDonMuaSua): Promise<HoaDonMua> {
+      return authed<HoaDonMua>(`/api/hoa-don-mua/${id}`, token, { method: "PATCH", body: JSON.stringify(body) });
+    },
+    huy(token: string, id: number, reason: string): Promise<HoaDonMua> {
+      return authed<HoaDonMua>(`/api/hoa-don-mua/${id}/huy`, token, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      });
+    },
+    dinhKem(token: string, id: number, file: File): Promise<HoaDonMua> {
+      const form = new FormData();
+      form.append("file", file);
+      return authed<HoaDonMua>(`/api/hoa-don-mua/${id}/dinh-kem`, token, { method: "POST", body: form });
+    },
+    xoaDinhKem(token: string, id: number, attachmentId: number): Promise<HoaDonMua> {
+      return authed<HoaDonMua>(`/api/hoa-don-mua/${id}/dinh-kem/${attachmentId}`, token, { method: "DELETE" });
+    },
+  },
+
   /** Endpoint CÔNG KHAI — tra kho khi quét tem QR (KHÔNG đăng nhập, KHÔNG giá vốn). */
   public: {
     khoScan(scanToken: string): Promise<PublicScan> {
@@ -19162,3 +19368,426 @@ export interface DonNoiNhan {
   lien_he: { id: number; ten: string; chuc_vu: string | null; sdt: string | null; chinh: boolean }[];
 }
 
+
+/* ---------- Hóa đơn bán (chứng từ bán, 04/12/2026) ---------- */
+
+export type HoaDonBanLoai = "goc" | "thay_the" | "dieu_chinh";
+export type HoaDonBanTrangThai = "issued" | "replaced" | "cancelled";
+
+export interface HoaDonBanThamSo {
+  tu_ngay?: string | null;
+  den_ngay?: string | null;
+  /** `chung_tu` (mặc định) | `hoa_don` | `ghi`. */
+  moc?: string | null;
+  q?: string | null;
+  loai?: string | null;
+  trang_thai?: string | null;
+  co_so?: boolean | null;
+  customer_id?: number | null;
+  order_id?: number | null;
+  page?: number;
+  size?: number;
+}
+
+export interface HoaDonBanDong {
+  id: number;
+  kind: "hang" | "khac";
+  order_id: number;
+  order_code: string | null;
+  order_line_id: number | null;
+  mo_ta_hang: string | null;
+  delivery_trip_id: number | null;
+  luot_xuat_tm_id: number | null;
+  /** Số phiếu xuất kho của chuyến, hoặc mã lượt xuất thương mại; dòng khác thì null. */
+  luot_ma?: string | null;
+  goc_line_id: number | null;
+  dien_giai: string | null;
+  qty: number | null;
+  don_gia: number | null;
+  vat_pct: number;
+  tien_truoc_thue: number;
+  tien_thue: number;
+  thanh_tien: number;
+  chiet_khau: number;
+  ke_gia: number;
+}
+
+export interface HoaDonBanPhan {
+  id: number;
+  order_id: number;
+  order_code: string | null;
+  contact_id: number | null;
+  amount_vnd: number;
+  tien_truoc_thue: number;
+  tien_thue: number;
+  chiet_khau: number;
+  ke_gia: number;
+  ke_thue_tndn: number;
+  da_thu: number | null;
+  con_no: number | null;
+}
+
+export interface HoaDonBanLichSu {
+  at: string | null;
+  action: string;
+  nhan: string;
+  nguoi: string | null;
+  detail: string | null;
+}
+
+export interface HoaDonBan {
+  id: number;
+  customer_id: number;
+  customer_name: string;
+  ngay_chung_tu: string;
+  loai: HoaDonBanLoai;
+  status: HoaDonBanTrangThai;
+  invoice_symbol: string | null;
+  invoice_number: string | null;
+  invoice_date: string | null;
+  co_so: boolean;
+  ngay_tinh_han: string;
+  due_date: string | null;
+  payment_term_days_snapshot: number | null;
+  thay_boi_id: number | null;
+  het_hieu_luc_tu: string | null;
+  ghi_chu: string | null;
+  amount_vnd: number;
+  tien_truoc_thue: number;
+  tien_thue: number;
+  chiet_khau: number;
+  ke_gia: number;
+  so_dong: number;
+  so_don: number;
+  don_hang: string[];
+  created_by_user_id: number | null;
+  created_by_name: string | null;
+  created_at: string | null;
+  cancelled_by_user_id: number | null;
+  cancelled_by_name: string | null;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+  received_amount: number;
+  remaining_amount: number;
+  direct_received_amount: number;
+  deposit_offset_amount: number;
+  ke_thue_tndn_pct: number | null;
+  ke_thue_tndn: number;
+  lines: HoaDonBanDong[];
+  parts: HoaDonBanPhan[];
+  lich_su: HoaDonBanLichSu[];
+  /** Liên kết, chỉ chi tiết mới có (danh sách để trống). `so` là "ký hiệu số" hoặc "Không số". */
+  thay_boi: HoaDonBanLienKet | null;
+  thay_cho: HoaDonBanLienKet[];
+  dieu_chinh: HoaDonBanLienKetDieuChinh[];
+  dieu_chinh_cho: HoaDonBanLienKet[];
+  canh_bao: string[];
+}
+
+export interface HoaDonBanLienKet {
+  id: number;
+  so: string;
+  ngay_chung_tu: string;
+}
+
+export interface HoaDonBanLienKetDieuChinh extends HoaDonBanLienKet {
+  status: HoaDonBanTrangThai;
+  tong: number;
+}
+
+export interface HoaDonBanFacets {
+  trang_thai?: Record<string, number>;
+  loai?: Record<string, number>;
+  co_so?: Record<string, number>;
+  khach_hang?: { id: number; ten: string; so: number }[];
+}
+
+export interface HoaDonBanDs {
+  items: HoaDonBan[];
+  total: number;
+  page: number;
+  size: number;
+  facets: HoaDonBanFacets;
+  /** Tổng thanh toán của mọi chứng từ còn hiệu lực khớp bộ lọc (không theo trang). */
+  tong_tien: number;
+}
+
+/** Dòng gợi ý cho phần còn chưa ghi của một cặp (dòng đơn, lượt). */
+export interface HoaDonBanDongGoiY {
+  order_id: number;
+  order_code: string | null;
+  order_line_id: number;
+  mo_ta_hang: string | null;
+  kind_luot: "trip" | "tm";
+  luot_id: number;
+  qty_giao: number;
+  qty_da_ghi: number;
+  qty_con: number;
+  don_gia: number;
+  vat_pct: number;
+  tien_truoc_thue: number;
+  tien_thue: number;
+  thanh_tien: number;
+  chiet_khau: number;
+  ke_gia: number;
+}
+
+export interface HoaDonBanLuot {
+  order_id: number;
+  order_code: string | null;
+  kind_luot: "trip" | "tm";
+  luot_id: number;
+  ma: string;
+  ngay_giao: string | null;
+  gia_tri: number;
+  gia_tri_con: number;
+  dong: HoaDonBanDongGoiY[];
+}
+
+export interface HoaDonBanHangCho {
+  customer_id: number;
+  customer_name: string;
+  so_luot: number;
+  so_don: number;
+  gia_tri_con: number;
+  /** Ngày nhận sớm nhất trong các lượt còn chưa ghi. */
+  ngay_giao_som_nhat: string | null;
+}
+
+export interface HoaDonBanDongIn {
+  kind: "hang" | "khac";
+  order_id: number;
+  order_line_id?: number | null;
+  delivery_trip_id?: number | null;
+  luot_xuat_tm_id?: number | null;
+  qty?: number | null;
+  don_gia?: number | null;
+  dien_giai?: string | null;
+  tien_truoc_thue?: number | null;
+  vat_pct?: number | null;
+}
+
+export interface HoaDonBanIn {
+  customer_id: number;
+  ngay_chung_tu?: string | null;
+  invoice_symbol?: string | null;
+  invoice_number?: string | null;
+  invoice_date?: string | null;
+  ghi_chu?: string | null;
+  lines: HoaDonBanDongIn[];
+}
+
+export interface HoaDonBanSua {
+  invoice_symbol?: string | null;
+  invoice_number?: string | null;
+  invoice_date?: string | null;
+  ghi_chu?: string | null;
+  lines?: HoaDonBanDongIn[];
+}
+
+/** Chứng từ mới thay một hay nhiều chứng từ gốc CÙNG KHÁCH. */
+export interface HoaDonBanThayThe {
+  goc_ids: number[];
+  ngay_chung_tu?: string | null;
+  invoice_symbol?: string | null;
+  invoice_number?: string | null;
+  invoice_date?: string | null;
+  ghi_chu?: string | null;
+  lines: HoaDonBanDongIn[];
+}
+
+/** Một dòng điều chỉnh: đúng MỘT trong `qty` và `tien_truoc_thue`, dương hoặc âm. */
+export interface HoaDonBanDongDieuChinh {
+  goc_line_id: number;
+  qty?: number | null;
+  tien_truoc_thue?: number | null;
+  dien_giai?: string | null;
+}
+
+export interface HoaDonBanDieuChinh {
+  ngay_chung_tu?: string | null;
+  invoice_symbol?: string | null;
+  invoice_number?: string | null;
+  invoice_date?: string | null;
+  ghi_chu?: string | null;
+  lines: HoaDonBanDongDieuChinh[];
+}
+
+/* ---------- Hóa đơn mua (hóa đơn của nhà cung cấp, 04/12/2026) ---------- */
+
+export type HoaDonMuaTrangThai = "issued" | "cancelled";
+
+export interface HoaDonMuaThamSo {
+  tu_ngay?: string | null;
+  den_ngay?: string | null;
+  /** `hoa_don` (mặc định) | `ghi`. */
+  moc?: string | null;
+  q?: string | null;
+  supplier_id?: number | null;
+  /** true = chỉ hóa đơn lệch so với dòng; false = chỉ hóa đơn khớp. */
+  lech?: boolean | null;
+  trang_thai?: string | null;
+  page?: number;
+  size?: number;
+}
+
+export interface HoaDonMuaDoiChieu {
+  tien_truoc_thue_dong: number;
+  tien_thue_dong: number;
+  tong_dong: number;
+  tien_truoc_thue_go: number;
+  tien_thue_go: number;
+  tong_go: number;
+  lech_truoc_thue: number;
+  lech_thue: number;
+  lech_tong: number;
+  lech: boolean;
+}
+
+export interface HoaDonMuaDong {
+  id: number;
+  kind: "hang" | "dich_vu";
+  purchase_delivery_line_id: number | null;
+  purchase_request_id: number | null;
+  phieu_ma: string | null;
+  delivery_id: number | null;
+  dot_seq: number | null;
+  delivery_date: string | null;
+  item_name: string | null;
+  unit: string | null;
+  so_nhan: number | null;
+  dien_giai: string | null;
+  qty: number;
+  don_gia: number;
+  vat_pct: number;
+  tien_truoc_thue: number;
+  tien_thue: number;
+  thanh_tien: number;
+  muc_thu_chi_id: number | null;
+}
+
+export interface HoaDonMuaFile {
+  id: number;
+  file_name: string;
+  file_url: string;
+  file_type: string | null;
+  uploaded_by_name: string | null;
+  uploaded_at: string | null;
+}
+
+export interface HoaDonMuaLichSu {
+  action: string;
+  nhan: string;
+  detail: string | null;
+  actor_name: string | null;
+  created_at: string;
+}
+
+/** Đầu hóa đơn như dòng của danh sách; chi tiết thêm `canh_bao`, `lines`, `files`, `lich_su`. */
+export interface HoaDonMua {
+  id: number;
+  supplier_id: number;
+  supplier_name: string | null;
+  supplier_code: string | null;
+  invoice_symbol: string | null;
+  invoice_number: string;
+  invoice_date: string;
+  tien_truoc_thue_go: number;
+  tien_thue_go: number;
+  tong_go: number;
+  status: HoaDonMuaTrangThai;
+  due_date: string | null;
+  note: string | null;
+  cancel_reason: string | null;
+  cancelled_at: string | null;
+  created_by_id: number | null;
+  created_by_name: string | null;
+  created_at: string;
+  updated_at: string | null;
+  so_dong_hang: number;
+  so_dong_dich_vu: number;
+  phieu_mua: { id: number; code: string }[];
+  doi_chieu: HoaDonMuaDoiChieu;
+  lech: boolean;
+  canh_bao?: string[];
+  lines?: HoaDonMuaDong[];
+  files?: HoaDonMuaFile[];
+  lich_su?: HoaDonMuaLichSu[];
+}
+
+export interface HoaDonMuaFacets {
+  trang_thai?: Record<string, number>;
+  lech?: { lech?: number; khop?: number };
+  nha_cung_cap?: { id: number; ten: string; so: number }[];
+}
+
+export interface HoaDonMuaDs {
+  items: HoaDonMua[];
+  total: number;
+  page: number;
+  size: number;
+  facets: HoaDonMuaFacets;
+  /** Tổng thanh toán theo hóa đơn của mọi hóa đơn còn hiệu lực khớp bộ lọc (không theo trang). */
+  tong_tien: number;
+}
+
+export interface HoaDonMuaHangCho {
+  supplier_id: number;
+  supplier_name: string;
+  so_dot: number;
+  gia_tri_chua_ghi: number;
+  ngay_nhan_som_nhat: string | null;
+  dong_dot_ids: number[];
+}
+
+export interface HoaDonMuaDongChuaGhi {
+  purchase_delivery_line_id: number;
+  purchase_request_id: number;
+  phieu_ma: string;
+  delivery_id: number;
+  dot_seq: number;
+  delivery_date: string;
+  item_name: string;
+  unit: string;
+  so_nhan: number;
+  da_ghi: number;
+  con_lai: number;
+  don_gia: number;
+  vat_pct: number;
+  tien_truoc_thue_goi_y: number;
+  tien_thue_goi_y: number;
+  thanh_tien_goi_y: number;
+}
+
+export interface HoaDonMuaDongIn {
+  kind: "hang" | "dich_vu";
+  purchase_delivery_line_id?: number | null;
+  qty: number;
+  dien_giai?: string | null;
+  don_gia?: number;
+  vat_pct?: number;
+  muc_thu_chi_id?: number | null;
+}
+
+export interface HoaDonMuaIn {
+  supplier_id: number;
+  invoice_symbol?: string | null;
+  invoice_number: string;
+  invoice_date: string;
+  tien_truoc_thue_go: number;
+  tien_thue_go: number;
+  tong_go: number;
+  note?: string | null;
+  lines: HoaDonMuaDongIn[];
+}
+
+export interface HoaDonMuaSua {
+  invoice_symbol?: string | null;
+  invoice_number?: string;
+  invoice_date?: string;
+  tien_truoc_thue_go?: number;
+  tien_thue_go?: number;
+  tong_go?: number;
+  note?: string | null;
+  lines?: HoaDonMuaDongIn[];
+}

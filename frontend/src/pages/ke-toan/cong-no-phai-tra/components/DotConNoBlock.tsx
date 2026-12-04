@@ -20,7 +20,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { assetUrl, type PayableItemRow, type PayablesDetail } from "../../../../api/client";
 import { ngay, vietSo } from "../../shared/dinhDang";
 import { ChuHan, chuHanDu, HangXep, OTien } from "../../shared/NganCongNo";
-import { gomTheoDon, tenKhoan } from "../shared/helpers";
+import { gomTheoDon, khoaChon, khoaDong, laDichVu, tenKhoan } from "../shared/helpers";
 import { HangCuaDot } from "./HangCuaDot";
 
 type Xep = "don" | "han";
@@ -63,7 +63,7 @@ function OChonDon({ ma, chon, mot, khoa, onDoi }: { ma: string; chon: boolean; m
 function OHanTra({ row, homNay }: { row: PayableItemRow; homNay: string }) {
   if (row.da_tat_toan) return <span className="lds-mu3">đã trả xong</span>;
   if (row.chua_dat_han || !row.due_date) {
-    return <span className="lds-mu3">{row.delivery_id == null ? "không theo đợt" : "chưa đặt hạn"}</span>;
+    return <span className="lds-mu3">{row.delivery_id == null && !laDichVu(row) ? "không theo đợt" : "chưa đặt hạn"}</span>;
   }
   return (
     <>
@@ -149,11 +149,13 @@ export function DotConNoBlock({
   }
 
   function dongDot(row: PayableItemRow, coMaDon: boolean) {
-    const khoa = `${row.purchase_request_id}:${row.delivery_id ?? "don"}`;
+    const khoa = khoaDong(row);
+    const dichVu = laDichVu(row);
+    const khoaTich = khoaChon(row);
     // Dòng "cả đơn" (phiếu CŨ) không có hàng nào quy về được ⇒ không mở khối hàng.
     const coHang = row.lines.length > 0;
     const mo = coHang && moHang === khoa;
-    const daTich = row.delivery_id != null && chon.has(row.delivery_id);
+    const daTich = khoaTich != null && chon.has(khoaTich);
     const lop = [coHang ? "lds-dong" : "", row.da_tat_toan ? "kt-xong" : ""].filter(Boolean).join(" ");
     const bam = () => coHang && onMoHang(mo ? null : khoa);
     return (
@@ -177,7 +179,7 @@ export function DotConNoBlock({
           }}>
           {coChon && (
             <td className="c" onClick={(e) => e.stopPropagation()}>
-              {row.delivery_id == null ? (
+              {khoaTich == null ? (
                 // Đơn cũ không theo đợt: ô mờ + lời giải thích, không giấu đi — giấu thì người dùng
                 // tưởng dòng này trả gộp được mà không ra. Máy chủ chặn phiếu thanh toán không gắn
                 // đợt (luật 09/08/2026) và màn Đơn mua hàng không có nút lập phiếu chi ⇒ nói đúng lý
@@ -188,19 +190,28 @@ export function DotConNoBlock({
               ) : chonDuoc(row) ? (
                 <input type="checkbox" className="kt-ck" checked={daTich}
                   aria-label={`Chọn ${tenKhoan(row)} của ${row.code}`}
-                  onChange={(e) => dao([row.delivery_id as number], e.target.checked)} />
+                  onChange={(e) => dao([khoaTich], e.target.checked)} />
               ) : null}
             </td>
           )}
           {coMaDon ? (
-            <td title={`${row.code} ${tenKhoan(row).toLowerCase()}`}>
+            <td title={`${row.code} ${tenKhoan(row).toLowerCase()}${row.dien_giai ? ` ${row.dien_giai}` : ""}`}>
               {row.code}
               <span className="lds-mu kt-ncn-ben">{tenKhoan(row).toLowerCase()}</span>
+              {dichVu && row.dien_giai && <span className="lds-mu kt-ncn-ben">{row.dien_giai}</span>}
+            </td>
+          ) : dichVu ? (
+            // Khoản dịch vụ không có ngày nhận hàng nên ô Đợt (58px) tràn sang cột Ngày nhận hàng: diễn
+            // giải có chỗ hiện, không bị cắt còn "Dịc…". Dòng hàng vẫn một ô Đợt hẹp như cũ.
+            <td colSpan={2} title={row.dien_giai ? `${tenKhoan(row)} ${row.dien_giai}` : undefined}>
+              {tenKhoan(row)}
+              {row.dien_giai && <span className="lds-mu kt-ncn-ben">{row.dien_giai}</span>}
             </td>
           ) : (
             <td>{tenKhoan(row)}</td>
           )}
-          <td>{row.delivery_date ? ngay(row.delivery_date) : ""}</td>
+          {/* Khoản dịch vụ không có ngày nhận hàng: ngày của hóa đơn đứng ở cột Ngày hoá đơn. */}
+          {(coMaDon || !dichVu) && <td>{row.delivery_date && !dichVu ? ngay(row.delivery_date) : ""}</td>}
           <td title={row.invoice_number ?? undefined}>
             <OHoaDon row={row} />
           </td>
@@ -230,11 +241,14 @@ export function DotConNoBlock({
     than = ds.map((row) => dongDot(row, true));
   } else {
     than = gomTheoDon(khoanNo, detail.coc_chung).map((don) => {
-      const idChon = don.items.filter(chonDuoc).map((r) => r.delivery_id as number);
+      const idChon = don.items.filter(chonDuoc).map((r) => khoaChon(r) as number);
       const soDaChon = idChon.filter((id) => chon.has(id)).length;
-      const tenNhom = `${don.code} ${vietSo(don.items.length)} đợt${don.coc && don.coc.con_du > 0 ? ` cọc còn ${vietSo(don.coc.con_du)}` : ""}`;
+      // Nhóm "Dịch vụ" (không có đơn mua): đếm hóa đơn, không có link mở đơn.
+      const laNhomDv = don.purchase_request_id == null;
+      const donVi = laNhomDv ? "hóa đơn" : "đợt";
+      const tenNhom = `${don.code} ${vietSo(don.items.length)} ${donVi}${don.coc && don.coc.con_du > 0 ? ` cọc còn ${vietSo(don.coc.con_du)}` : ""}`;
       return (
-        <Fragment key={don.purchase_request_id}>
+        <Fragment key={don.purchase_request_id ?? "dich-vu"}>
           <tr className="lds-cong lds-nhom">
             {coChon && (
               <td className="c">
@@ -245,12 +259,12 @@ export function DotConNoBlock({
             )}
             <td colSpan={6} title={tenNhom}>
               <span className="lds-dinh-trai">
-                {onMoDon ? (
+                {onMoDon && !laNhomDv ? (
                   <button type="button" className="kt-lk" onClick={() => onMoDon(don.code)}>{don.code}</button>
                 ) : (
                   <span>{don.code}</span>
                 )}
-                <span className="lds-mu kt-ncn-ben">{`${vietSo(don.items.length)} đợt`}</span>
+                <span className="lds-mu kt-ncn-ben">{`${vietSo(don.items.length)} ${donVi}`}</span>
                 {/* Cọc của CHÍNH đơn này còn dư (chưa chiếu hết xuống các đợt). */}
                 {don.coc && don.coc.con_du > 0 && (
                   <span className="lds-mu kt-ncn-ben">{`cọc còn ${vietSo(don.coc.con_du)}`}</span>
@@ -302,7 +316,7 @@ export function DotConNoBlock({
             {than}
             <tr className="lds-cong">
               {coChon && <td />}
-              <td colSpan={6}>{`Cộng ${vietSo(khoanNo.length)} đợt`}</td>
+              <td colSpan={6}>{`Cộng ${vietSo(khoanNo.length)} ${khoanNo.some(laDichVu) ? "khoản" : "đợt"}`}</td>
               <td className="n">{vietSo(cong(khoanNo, "amount"))}</td>
               <td className="n"><OTien so={cong(khoanNo, "coc_bu")} /></td>
               <td className="n"><OTien so={cong(khoanNo, "paid")} /></td>

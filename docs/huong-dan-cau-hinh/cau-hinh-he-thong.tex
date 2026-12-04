@@ -320,7 +320,8 @@ mình). Việc cấu hình nằm ở ba quyền chi tiết:
 sửa thì phạm vi của dòng phải là \oo{Tất cả}.
 \item \oo{Bảng công tháng}, \oo{Xem Nhật ký chấm công}: xem công và từng lượt chấm của người khác.
 \item Các quyền duyệt phiếu đi muộn, về sớm, nghỉ nửa buổi, \oo{Duyệt yêu cầu chỉnh công}, \oo{Chấm bù / sửa công},
-\oo{Chốt kỳ công / Mở lại kỳ}: việc hằng tháng của người quản lý công, không phải cấu hình.
+\oo{Chốt kỳ công / Mở lại kỳ}: việc hằng tháng của người quản lý công, không phải cấu hình. \oo{Duyệt yêu
+cầu chỉnh công} mở thêm tab \oo{Máy chấm công} (mục \ref{nhan-su-may-cham-cong}).
 \end{itemize}
 
 \canh{0.42}{3d-diem-them.png}{%
@@ -403,6 +404,36 @@ lương}.
 \so{4} \oo{Hưởng nguyên lương}: bật thì mọi người được cộng một công ngày đó.
 
 Bấm \oo{Thêm ngày} để lưu.}
+
+\Needspace*{18\baselineskip}
+\subsection{Máy chấm công}\label{nhan-su-may-cham-cong}
+
+\begin{boicanh}
+Chấm công GPS chỉ biết tài khoản nào bấm và đang đứng đâu. Người vắng đưa mật khẩu cho đồng nghiệp đang ở xưởng
+là được chấm hộ. Máy chấm công khoá việc bấm \oo{Vào}, \oo{Ra} vào đúng trình duyệt trên điện thoại đã được duyệt
+của từng người. Đăng nhập, xem công, gửi phiếu và mọi màn khác trên máy tính vẫn dùng như cũ.
+\end{boicanh}
+
+Nhân viên mở tab \oo{Chấm công của tôi} trên điện thoại của mình. Dòng ngay trên nút chấm cho biết máy này đã là
+máy chấm công chưa. Bấm \oo{Đăng ký máy này} để gửi yêu cầu duyệt. Đã có máy khác thì nút là \oo{Xin đổi sang
+máy này}. Mỗi người chỉ có một máy đang dùng. Một máy chỉ chấm cho một người: đăng nhập tài khoản khác trên máy
+đó thì không đăng ký được.
+
+\rong[0.9\linewidth]{3d-may-cham-cong.png}
+
+Người có quyền \oo{Duyệt yêu cầu chỉnh công} thấy tab \oo{Máy chấm công}, số trên tab là số máy đang chờ. Chip
+\oo{Chờ duyệt} có nút \oo{Duyệt} và \oo{Từ chối}. Từ chối phải ghi lý do, nhân viên nhận được ngay. Tick nhiều
+dòng để duyệt một lượt. Duyệt máy mới thì máy cũ của người đó tự thôi dùng. Chip \oo{Đang dùng} có nút
+\oo{Thu hồi}, dùng khi nhân viên mất máy hoặc nghỉ việc.
+
+Dòng \oo{Chỉ chấm trên máy đã duyệt} ở đầu tab, mặc định tắt. Khi tắt, ai cũng chấm được như trước, máy đã duyệt
+chỉ được ghi kèm vào lượt chấm. Khi bật, người chưa có máy được duyệt, đổi trình duyệt, mở tab ẩn danh hay
+mượn máy người khác đều không bấm được nút chấm, lý do hiện ngay trên màn. Chỉ người có quyền \oo{Điểm chấm
+công} với phạm vi \oo{Tất cả} mới bật, tắt được, người khác chỉ thấy chữ \oo{Đang tắt} hay \oo{Đang bật}.
+
+Nên bật sau khi mọi người đã đăng ký và được duyệt máy: hộp xác nhận lúc bật báo còn bao nhiêu máy chờ duyệt.
+Nhân viên xoá dữ liệu trình duyệt hay đổi điện thoại thì phải đăng ký lại. Người không có điện thoại vẫn được
+chấm tay như hiện nay.
 
 \Needspace*{18\baselineskip}
 \subsection{Loại nghỉ phép}\label{nhan-su-nghi-phep}
@@ -1039,9 +1070,9 @@ vốn, hoặc chiết khấu, markup, kê ngoài rào của khách. \oo{Tạo đ
 
 \rong[0.7\linewidth]{73-quyen-don-ban.png}
 
-\oo{Đơn hàng bán}: \oo{Thao tác} gồm tạo, sửa, chốt, huỷ đơn và chuyển đơn xuống sản xuất. Ba quyền chi tiết
-dính tới tiền, nên chung ô với màn kế toán: \oo{Thu cọc và ghi hoá đơn} chung với Phiếu thu, \oo{Huỷ hoá đơn}
-chung với Hủy phiếu thu, \oo{Trả lại cọc} chung với Phiếu chi.
+\oo{Đơn hàng bán}: \oo{Thao tác} gồm tạo, sửa, chốt, huỷ đơn và chuyển đơn xuống sản xuất. Quyền chi tiết dính tới
+tiền là \oo{Trả lại cọc}, chung ô với Phiếu chi. Đơn không còn ghi hay huỷ hóa đơn: việc đó nằm ở hai module
+\oo{Hóa đơn bán} và \oo{Hóa đơn mua} của phân hệ Kế toán (mục \ref{ke-toan-quyen-hoa-don}).
 
 Phạm vi các dòng theo luật chung (mục \ref{phan-quyen-pham-vi}). Sale để \oo{Của tôi} và lập nhóm dùng chung
 với trợ lý của mình (mục \ref{phan-quyen-nhom}) thì hai người cùng thấy khách, báo giá, đơn của nhau.
@@ -1092,7 +1123,8 @@ Mở hồ sơ khách, tab \oo{Tổng quan}, kéo xuống cuối: \so{1} thẻ \o
 \canh{0.55}{78-kh-taichinh-sua.png}{%
 \so{1} \oo{Hạn mức công nợ}: Công nợ phải thu đánh dấu khách nợ vượt số này.
 
-\so{2} \oo{Hạn thanh toán}: số ngày kể từ ngày xuất hoá đơn. Quá ngày thì khoản nợ tính là quá hạn.
+\so{2} \oo{Hạn thanh toán}: số ngày kể từ ngày hóa đơn, chứng từ bán không có hóa đơn thì kể từ ngày chứng từ. Quá
+ngày thì khoản nợ tính là quá hạn.
 
 \so{3} \oo{Rào giá khi báo giá}: khoảng \oo{Từ} đến \oo{Đến} của \oo{Chiết khấu cho phép}, \oo{Markup trên giá
 vốn}, \oo{Kê cho phép}. Báo giá ra ngoài khoảng thì phải trình duyệt. Để trống một đầu là không giới hạn đầu đó.
@@ -1153,6 +1185,30 @@ Ba dòng \oo{Khai báo kho}, \oo{Tiêu chí KCS}, \oo{Mục thu chi} nằm cuố
 
 Thường chỉ bật Thao tác cho người phụ trách từng phần: thủ kho với Khai báo kho, trưởng KCS với Tiêu chí KCS, kế
 toán với Mục thu chi.}
+
+\Needspace*{12\baselineskip}
+\subsection{Quyền của Hóa đơn bán và Hóa đơn mua}\label{ke-toan-quyen-hoa-don}
+
+Phân hệ Kế toán có hai module riêng cho hóa đơn, mỗi module một dòng trong ma trận, đặt cạnh Phiếu thu và Phiếu chi.
+Ô \oo{Xem} cũng là quyền thấy tiền: ai có \oo{Xem} thì thấy số tiền trên hóa đơn, ai không có thì không mở được màn.
+
+\oo{Hóa đơn bán}: \oo{Xem}, \oo{Tạo}, \oo{Sửa} và quyền chi tiết \oo{Hủy chứng từ bán}. \oo{Tạo} là ghi chứng từ từ
+các lượt đã giao, \oo{Sửa} là điền số hóa đơn sau hay ghi chứng từ thay thế, điều chỉnh. Vai đang có quyền lập phiếu
+thu được \oo{Xem}, \oo{Tạo}, \oo{Sửa} Hóa đơn bán; vai được hủy phiếu thu được \oo{Hủy chứng từ bán}. Quyền này mở
+mục \oo{Hủy chứng từ} trong menu \oo{Thao tác khác} của ngăn chi tiết; \oo{Thay thế} và \oo{Điều chỉnh} đứng cùng menu
+và đi theo quyền \oo{Sửa}.
+
+\oo{Hóa đơn mua}: \oo{Xem}, \oo{Tạo}, \oo{Sửa} và quyền chi tiết \oo{Hủy hóa đơn mua}, mở mục \oo{Hủy hóa đơn} trong
+menu \oo{Thao tác khác}. Vai đang được sửa phiếu mua được toàn quyền Hóa đơn mua.
+
+Hai module chỉ có phạm vi \oo{Tất cả}. Đơn hàng bán và đợt giao của phiếu mua không còn ô ghi hóa đơn.
+
+Ở \oo{Hóa đơn bán}, nút \oo{Đã giao chưa ghi chứng từ} liệt kê các lượt khách đã nhận mà chưa ghi chứng từ, xếp theo
+khách, kèm số đơn, số lượt giao và ngày nhận sớm nhất. Ở \oo{Hóa đơn mua}, nút \oo{Đã nhận chưa có hóa đơn} (có chấm
+khi còn việc) liệt kê các đợt hàng đã nhận mà chưa ghi hóa đơn, xếp theo nhà cung cấp; ghi đủ thì đợt rụng khỏi hàng
+chờ. Dòng dịch vụ trên hóa đơn mua (cước vận chuyển,
+gia công) sinh khoản nợ riêng, hiện ở thẻ \oo{Mua hàng chờ chi} của màn Phiếu chi, và phiếu chi không được chi quá phần
+còn nợ của khoản đó.
 
 \Needspace*{16\baselineskip}
 \subsection{Khai báo kho}\label{danh-muc-kho}

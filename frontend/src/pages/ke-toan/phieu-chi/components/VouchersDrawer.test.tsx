@@ -98,9 +98,9 @@ describe("VouchersDrawer — kiểu 3", () => {
     render(<VouchersDrawer dau={DOT} eventTick={0} quyen={QUYEN} onDong={() => {}} onDoi={() => {}}
       onMoPhieuThu={() => {}} />);
     expect(screen.getByText("Trả cho đợt giao")).toBeInTheDocument();
-    // Hai bảng: đợt (ngày nhận hàng tách khỏi ngày hoá đơn, ký hiệu cạnh số) và tiền của đợt.
+    // Hai bảng: đợt (ngày nhận hàng và hàng; hóa đơn không còn gắn vào đợt) và tiền của đợt.
     expect(within(screen.getByRole("table", { name: "Đợt giao" })).getAllByRole("columnheader").map((th) => th.textContent))
-      .toEqual(["Đợt", "Ngày nhận hàng", "Số hoá đơn", "Ký hiệu", "Ngày hoá đơn", "Hàng"]);
+      .toEqual(["Đợt", "Ngày nhận hàng", "Hàng"]);
     const bang = screen.getByRole("table", { name: "Tiền của đợt" });
     const tieuDe = within(bang).getAllByRole("columnheader").map((th) => th.textContent);
     expect(tieuDe).toEqual(["Giá trị đợt", "Trừ cọc", "Trả trước đó", "Phiếu này", "Còn nợ"]);

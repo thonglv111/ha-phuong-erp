@@ -36,7 +36,7 @@ import { useTabNho } from "../../shared/NganPhieu";
 import { TabSaoKe } from "../../shared/TabSaoKe";
 import { NccHoanTienModal } from "../../phieu-thu/modals/NccHoanTienModal";
 import { PAID_PAGE } from "../shared/constants";
-import { tenKhoan } from "../shared/helpers";
+import { khoaChon, khoaDong, laDichVu, tenKhoan } from "../shared/helpers";
 import type { Bucket } from "../shared/types";
 import { LapPhieuChiGop } from "../../phieu-chi/components/LapPhieuChiGop";
 import { DotConNoBlock } from "./DotConNoBlock";
@@ -117,7 +117,7 @@ export function PayablesDrawer({
   const [soLanLap, setSoLanLap] = useState(0);
 
   const chonDuoc = useCallback(
-    (row: PayableItemRow) => quyen.lap && row.delivery_id != null && row.con_no > 0,
+    (row: PayableItemRow) => quyen.lap && khoaChon(row) != null && row.con_no > 0,
     [quyen.lap],
   );
 
@@ -136,7 +136,7 @@ export function PayablesDrawer({
     chuLoiThem: "Không tải thêm được lần trả.",
     onTai: (d) => {
       // Đợt đã trả xong / biến mất sau khi nạp lại thì bỏ khỏi lựa chọn.
-      const conChon = new Set((Array.isArray(d.items) ? d.items : []).filter(chonDuoc).map((r) => r.delivery_id as number));
+      const conChon = new Set((Array.isArray(d.items) ? d.items : []).filter(chonDuoc).map((r) => khoaChon(r) as number));
       setChon((cu) => {
         const giu = [...cu].filter((id) => conChon.has(id));
         return giu.length === cu.size ? cu : new Set(giu);
@@ -162,14 +162,17 @@ export function PayablesDrawer({
   // Số trên tab = số đợt CÒN nợ (lỗi 7) — đợt đã trả xong chỉ nằm đó để dò cọc, không đếm.
   const soConNo = items.filter((x) => x.con_no > 0).length;
   const khoanNo = useMemo(() => items.filter((x) => khopLoc(x, loc)), [items, loc]);
-  const dotDaChon = khoanNo.filter((row) => row.delivery_id != null && chon.has(row.delivery_id));
+  const dotDaChon = khoanNo.filter((row) => {
+    const k = khoaChon(row);
+    return k != null && chon.has(k);
+  });
   const tongDaChon = dotDaChon.reduce((s, row) => s + row.con_no, 0);
   const tre = useMemo<KhoanTre[]>(
     () =>
       items
         .filter((x) => x.con_no > 0 && x.overdue_days > 0 && x.due_date)
         .map((x) => ({
-          khoa: `${x.purchase_request_id}:${x.delivery_id ?? "don"}`,
+          khoa: khoaDong(x),
           ten: x.seq_no != null ? `${x.code} đợt ${x.seq_no}` : `${x.code} ${tenKhoan(x).toLowerCase()}`,
           han: x.due_date as string,
           conNo: x.con_no,
@@ -347,10 +350,12 @@ export function PayablesDrawer({
           conNoNcc={detail?.total_due ?? null}
           hanMuc={detail?.credit_limit ?? 0}
           khoan={moTra.map((it) => ({
-            purchase_request_id: it.purchase_request_id,
+            purchase_request_id: laDichVu(it) ? null : it.purchase_request_id,
+            purchase_invoice_id: laDichVu(it) ? it.purchase_invoice_id ?? null : null,
             ma_don: it.code,
             delivery_id: it.delivery_id,
             nhan: tenKhoan(it),
+            dien_giai: it.dien_giai ?? null,
             han: it.due_date,
             con: it.con_no,
           }))}

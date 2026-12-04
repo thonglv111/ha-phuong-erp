@@ -5,6 +5,7 @@ Phiếu chi: "Chờ trả lại khách" = đơn hết chỗ ghi hoá đơn (ghi 
 Huỷ hoá đơn khách đã trả: phiếu thu giữ nguyên, tiền về quỹ của đơn và trừ vào hoá đơn ghi lại.
 """
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 from app.db import SessionLocal
 from app.models.order import STATUS_CANCELLED, Order
@@ -28,8 +29,7 @@ def _sua_don(order_id: int, **cot) -> int:
 
 
 def _ghi_hd(client, h, order_id: int, so: str, tien: int) -> dict:
-    r = client.post("/api/accounting/sales-invoices",
-                    json=_invoice_payload(order_id, number=so, amount=tien), headers=h)
+    r = ghi_theo_payload_cu(client, h, _invoice_payload(order_id, number=so, amount=tien))
     assert r.status_code == 201, r.text
     return r.json()
 

@@ -113,11 +113,15 @@ def _da_giao_gi():
 
 
 def _hoa_don_x100():
-    from ..models.accounting import SALES_INVOICE_ISSUED, SalesInvoice
+    from ..models.accounting import LOAI_CT_DIEU_CHINH, SALES_INVOICE_ISSUED, SalesInvoice, SalesInvoicePart
 
+    # Tổng PHẦN của đơn trên chứng từ bán còn hiệu lực (không tính chứng từ điều chỉnh).
     return (
-        select(func.coalesce(func.sum(cast(SalesInvoice.amount_vnd, BigInteger)), 0) * 100)
-        .where(SalesInvoice.order_id == Order.id, SalesInvoice.status == SALES_INVOICE_ISSUED)
+        select(func.coalesce(func.sum(cast(SalesInvoicePart.amount_vnd, BigInteger)), 0) * 100)
+        .select_from(SalesInvoicePart)
+        .join(SalesInvoice, SalesInvoice.id == SalesInvoicePart.sales_invoice_id)
+        .where(SalesInvoicePart.order_id == Order.id, SalesInvoice.status == SALES_INVOICE_ISSUED,
+               SalesInvoice.loai != LOAI_CT_DIEU_CHINH)
         .correlate(Order)
         .scalar_subquery()
     )

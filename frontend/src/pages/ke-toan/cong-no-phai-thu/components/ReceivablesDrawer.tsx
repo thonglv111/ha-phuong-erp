@@ -31,6 +31,7 @@ import { useChiTietCongNo } from "../../shared/chiTietCongNo";
 import { tien, vietSo } from "../../shared/dinhDang";
 import { LichSuCongNo, type KhoanTre } from "../../shared/LichSuCongNo";
 import { nhanLocNo, TheLocNo } from "../../shared/locNoNgan";
+import { khoaPhan, ngayChungTu, soHoaDonHien } from "../../shared/phanHoaDon";
 import { RayThuocTinh } from "../../shared/LuoiGon";
 import { NganCongNo, oRayCongNo } from "../../shared/NganCongNo";
 import { useTabNho } from "../../shared/NganPhieu";
@@ -51,6 +52,8 @@ export type QuyenCongNoThu = {
   xemPhieuThu: boolean;
   xemKhach: boolean;
   xemDonBan: boolean;
+  /** Quyền đọc module Hóa đơn bán: mở hóa đơn của đơn từ công nợ. */
+  xemHoaDonBan?: boolean;
 };
 
 const TAB = ["no", "sk", "ls"];
@@ -110,7 +113,7 @@ export function ReceivablesDrawer({
   const [loc, setLoc] = useState<string | null>(bucket === "overdue" ? "overdue" : tuoi ? tuoi.khoa : null);
   const [dangThu, setDangThu] = useState<ReceivableItemRow | null>(null);
   // Thu nhiều hoá đơn một phiếu: hoá đơn đã tick + ẢNH CHỤP lúc bấm "Lập một phiếu thu".
-  const [chon, setChon] = useState<Set<number>>(new Set());
+  const [chon, setChon] = useState<Set<string>>(new Set());
   const [moGop, setMoGop] = useState<ReceivableItemRow[] | null>(null);
   const [daLap, setDaLap] = useState<PaymentReceiptRow | PaymentVoucherRow | null>(null);
   // Trả lại tiền: `don` vắng = trả chung; có = trả lại cọc của đúng đơn đã huỷ đó.
@@ -132,7 +135,7 @@ export function ReceivablesDrawer({
     chuLoiThem: "Không tải thêm được lần thu.",
     onTai: (d) => {
       // Hoá đơn đã thu đủ / biến mất sau khi nạp lại thì bỏ khỏi lựa chọn.
-      const con = new Set((Array.isArray(d.items) ? d.items : []).filter((x) => x.remaining_amount > 0).map((x) => x.invoice_id));
+      const con = new Set((Array.isArray(d.items) ? d.items : []).filter((x) => x.remaining_amount > 0).map((x) => khoaPhan(x)));
       setChon((cu) => {
         const giu = [...cu].filter((id) => con.has(id));
         return giu.length === cu.size ? cu : new Set(giu);
@@ -151,7 +154,7 @@ export function ReceivablesDrawer({
   const hopLe = detail != null && Array.isArray(detail.items) && Array.isArray(detail.aging);
   const conNo = useMemo(() => (hopLe ? detail!.items.filter((x) => x.remaining_amount > 0) : []), [hopLe, detail]);
   const dangHien = useMemo(() => conNo.filter((x) => khopLoc(x, loc)), [conNo, loc]);
-  const hdDaChon = dangHien.filter((x) => chon.has(x.invoice_id));
+  const hdDaChon = dangHien.filter((x) => chon.has(khoaPhan(x)));
   const tongDaChon = hdDaChon.reduce((s, x) => s + x.remaining_amount, 0);
   // Chân tối chỉ ở tab Còn nợ, khi đã tick và không có ngăn chồng nào đang mở.
   const coChan = tab === "no" && hdDaChon.length > 0 && !moGop;
@@ -160,8 +163,8 @@ export function ReceivablesDrawer({
       conNo
         .filter((x) => x.overdue_days > 0 && x.due_date)
         .map((x) => ({
-          khoa: String(x.invoice_id),
-          ten: `Hoá đơn số ${x.invoice_number}`,
+          khoa: khoaPhan(x),
+          ten: `Hoá đơn số ${soHoaDonHien(x.invoice_number)}`,
           han: x.due_date as string,
           conNo: x.remaining_amount,
           soNgayTre: x.overdue_days,
@@ -185,7 +188,7 @@ export function ReceivablesDrawer({
             total_due: Math.max(0, cu.total_due - tienThu),
             overdue_amount: row.overdue_days > 0 ? Math.max(0, cu.overdue_amount - tienThu) : cu.overdue_amount,
             items: cu.items.map((x) =>
-              x.invoice_id === row.invoice_id
+              khoaPhan(x) === khoaPhan(row)
                 ? {
                     ...x,
                     direct_received_amount: x.direct_received_amount + tienThu,
@@ -204,11 +207,11 @@ export function ReceivablesDrawer({
     onChanged();
   }
 
-  const moDon = quyen.xemDonBan
+  const moDon = quyen.xemHoaDonBan
     ? (orderId: number) => {
         onClose();
-        // Từ công nợ thì cái cần xem là hoá đơn của đơn ⇒ mở thẳng chặng Hóa đơn.
-        navigate("don-hang-ban", { openOrderId: orderId, openOrderChang: "hoadon" });
+        // Từ công nợ thì cái cần xem là hoá đơn của đơn ⇒ mở module Hóa đơn bán lọc theo đơn.
+        navigate("ke-toan-hoa-don-ban", { locHoaDonBanDon: { id: orderId, ma: null } });
       }
     : undefined;
   const moPhieu = quyen.xemPhieuThu
@@ -377,7 +380,7 @@ export function ReceivablesDrawer({
 
       {dangThu && (
         <ThuTienHoaDon
-          key={dangThu.invoice_id}
+          key={khoaPhan(dangThu)}
           item={dangThu}
           customerId={customerId}
           customerName={ten}
@@ -401,10 +404,10 @@ export function ReceivablesDrawer({
             sales_invoice_id: x.invoice_id,
             order_id: x.order_id,
             ma_don: x.order_code,
-            nhan: `HĐ ${x.invoice_number}`,
+            nhan: x.invoice_number ? `HĐ ${x.invoice_number}` : soHoaDonHien(null),
             han: x.due_date,
             con: x.remaining_amount,
-            ngay_hd: x.invoice_date,
+            ngay_hd: ngayChungTu(x),
           }))}
           onClose={() => setMoGop(null)}
           onMoTaiKhoan={() => {
