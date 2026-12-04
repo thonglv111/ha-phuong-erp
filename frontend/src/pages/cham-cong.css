@@ -8548,7 +8548,8 @@
   gap: 8px 16px;
   margin-bottom: 12px;
 }
-.cc-may-tim input { width: 230px; }
+.cc-may-tim { flex: 1 1 280px; min-width: 260px; max-width: 420px; }
+.cc-may-tim input { width: 100%; min-width: 0; }
 
 /* Bảng người duyệt: khung có viền; vùng cuộn ngang nằm TRONG khung, chân phân trang nằm NGOÀI vùng cuộn. */
 .cc-may-khung { overflow: hidden; }
@@ -8586,21 +8587,34 @@
   color: var(--ash-2);
 }
 
-/* Màn hẹp (bảng tràn thật): ghim cột Nhân viên, nền đặc trùng nền dòng, bóng mép phải mảnh. */
+/* Màn hẹp (bảng tràn thật): ghim ô chọn + Nhân viên bên trái và Xử lý bên phải, nền đặc, bóng mép mảnh.
+   Cột ô chọn rộng đúng 44px (cả th lẫn td, border-box) để Nhân viên ghim ở left:44px không đè lên nó. */
+.cc-may-table .cc-may-cot-chon { box-sizing: border-box; width: 44px; min-width: 44px; max-width: 44px; }
+.cc-may-table th.cc-may-cot-chon { padding: 8px 0 8px 14px !important; }
 .cc-may-cuon--tran .cc-may-table { min-width: 940px; }
-.cc-may-cuon--tran .cc-may-table .cc-may-sticky {
+.cc-may-khung .cc-may-cuon--tran .cc-may-table .cc-may-sticky {
   position: sticky;
   left: 0;
   z-index: 4;
   background: var(--canvas);
   box-shadow: 1px 0 0 var(--rule-soft), 4px 0 6px -4px rgba(20, 19, 15, 0.12);
 }
-.cc-may-cuon--tran .cc-may-table th.cc-may-sticky { z-index: 11; }
-.cc-may-cuon--tran.cc-may-cuon--chon .cc-may-table .cc-may-sticky { left: 40px; }
-.cc-may-cuon--tran .cc-may-table .cc-may-cot-chon { position: sticky; left: 0; z-index: 5; background: var(--canvas); }
-.cc-may-cuon--tran .cc-may-table th.cc-may-cot-chon { z-index: 12; }
+.cc-may-khung .cc-may-cuon--tran .cc-may-table th.cc-may-sticky { z-index: 11; }
+.cc-may-khung .cc-may-cuon--tran.cc-may-cuon--chon .cc-may-table .cc-may-sticky { left: 44px; }
+.cc-may-khung .cc-may-cuon--tran .cc-may-table .cc-may-cot-chon { position: sticky; left: 0; z-index: 5; background: var(--canvas); }
+.cc-may-khung .cc-may-cuon--tran .cc-may-table th.cc-may-cot-chon { z-index: 12; }
+.cc-may-khung .cc-may-cuon--tran .cc-may-table .cc-may-th-xuly,
+.cc-may-khung .cc-may-cuon--tran .cc-may-table .cc-may-td-xuly {
+  position: sticky;
+  right: 0;
+  z-index: 4;
+  background: var(--canvas);
+  box-shadow: -1px 0 0 var(--rule-soft), -4px 0 6px -4px rgba(20, 19, 15, 0.12);
+}
+.cc-may-khung .cc-may-cuon--tran .cc-may-table th.cc-may-th-xuly { z-index: 11; }
 .cc-may-cuon--tran .cc-may-table tbody tr:hover td.cc-may-sticky,
-.cc-may-cuon--tran .cc-may-table tbody tr:hover td.cc-may-cot-chon { background: var(--rule-hair); }
+.cc-may-cuon--tran .cc-may-table tbody tr:hover td.cc-may-cot-chon,
+.cc-may-cuon--tran .cc-may-table tbody tr:hover td.cc-may-td-xuly { background: var(--rule-hair); }
 
 @media (max-width: 640px) {
   /* Dòng máy xuống hàng gọn, chữ được bẻ dòng, nút rộng hết bề ngang, chạm >= 44px. */
@@ -8612,6 +8626,12 @@
   .cc-may-table .cc-may-chon { width: 22px; height: 22px; }
   .cc-may-duyet-nhieu { min-height: 44px; }
   .cc-may-bar__cong-tac { padding: 11px 0; }
-  .cc-may-tim { flex: 1 1 100%; }
-  .cc-may-tim input { width: 100%; }
+  .cc-may-tim { flex: 1 1 100%; min-width: 0; max-width: none; }
+  .cc-may-loc .stabs { max-width: 100%; width: 100%; }
+  .cc-may-loc .stabs__tab { flex: 1 1 0; min-width: 0; justify-content: center; padding-left: 6px; padding-right: 6px; }
+}
+
+/* Dạng thẻ (điện thoại): giá trị Phòng ban/Máy canh phải thẳng hàng với các ô khác, bỏ trần bề rộng của bản bảng. */
+@media (max-width: 639px) {
+  .cc-may-table .cc-may-cat { max-width: none; }
 }
