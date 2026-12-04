@@ -49,6 +49,7 @@ export type PermAction =
   // cham_cong (mg 0194) — MỘT Ô = MỘT TAB. Tên động từ gọi đúng tên tab.
   | "view_timesheet"        // tab Bảng công tháng (lưới cả xưởng + nút Chốt kỳ)
   | "approve_late_early"    // tab con Duyệt phiếu đi muộn / về sớm / nghỉ nửa buổi
+  | "approve_devices"       // tab Máy chấm công: duyệt, từ chối, thu hồi máy
   | "manage_locations"      // tab Điểm chấm công
   | "manage_shifts"         // tab Khai ca
   | "manage_calendar"       // tab Lịch & Ngày lễ

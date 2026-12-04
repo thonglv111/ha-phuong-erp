@@ -9,6 +9,7 @@ Dữ liệu dựng thẳng bằng ORM: mỗi phiếu một người lập + mộ
 admin nằm sẵn trong phiên nên tra tên không tốn câu nào và che mất lỗi).
 """
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 from contextlib import contextmanager
 from datetime import date, datetime
@@ -162,8 +163,7 @@ def _khach_no(client, h, n: int, tt: str) -> None:
     for i in range(n):
         sale = _user_id(f"sale_{tt}{i}")
         order_id, _kh = _sales_order(total=100_000 + i, suffix=f"{tt}{i}", sale_user_id=sale)
-        r = client.post("/api/accounting/sales-invoices",
-                        json=_invoice_payload(order_id, number=f"{tt.upper()}{i:05d}"), headers=h)
+        r = ghi_theo_payload_cu(client, h, _invoice_payload(order_id, number=f"{tt.upper()}{i:05d}"))
         assert r.status_code == 201, r.text
         # Khách trả một phần; phiếu thu do một người lập riêng.
         pt = client.post(f"/api/accounting/sales-invoices/{r.json()['id']}/receipts", json={

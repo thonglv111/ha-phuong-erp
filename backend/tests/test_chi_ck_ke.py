@@ -5,6 +5,7 @@ Spec: docs/superpowers/specs/2026-10-19-ke-gia-va-chi-chiet-khau-design.md.
 khách thuế TNDN trên kê 20% ⇒ kê chi lại 4.000.000.
 """
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 from app.db import SessionLocal
 from app.models.accounting import PaymentVoucher
@@ -41,7 +42,7 @@ def _hoa_don(client, h, order_id: int, so: str, *, trip: int | None = None, amou
             "invoice_symbol": "1C26TCK", "invoice_number": so, "invoice_date": _hom_nay().isoformat()}
     if amount is not None:
         body["amount_vnd"] = amount
-    r = client.post("/api/accounting/sales-invoices", json=body, headers=h)
+    r = ghi_theo_payload_cu(client, h, body)
     assert r.status_code == 201, r.text
     return r.json()
 

@@ -1,9 +1,9 @@
-// Nạp SẴN phần còn lại của ngăn đơn bán (13/10/2026): sổ hoá đơn, nhật ký, lệnh sản xuất. Trước đó ba
-// lời gọi này chỉ bắn khi chi tiết đơn đã về (ngăn mới mount) ⇒ mở ngăn tốn thêm nguyên một vòng chi
+// Nạp SẴN phần còn lại của ngăn đơn bán (13/10/2026): nhật ký, lệnh sản xuất (sổ hoá đơn gỡ 04/12/2026: hóa đơn xem ở module
+// Hóa đơn bán). Trước đó hai lời gọi này chỉ bắn khi chi tiết đơn đã về (ngăn mới mount) ⇒ mở ngăn tốn thêm nguyên một vòng chi
 // tiết đơn. Giờ bắn ngay lúc bấm mở đơn, song song với chi tiết đơn + tiến độ; ngăn lấy lại đúng lời
 // gọi đó ở lần nạp đầu. Cùng luật với `napTruocTienDo`: lấy KHÔNG xoá (dev chạy StrictMode, hiệu ứng
 // mount hai lần), quá 15 giây thì bỏ để không vẽ số cũ, mỗi lần bấm mở đơn ghi đè.
-import { api, type OrderActivity, type SalesInvoiceListOut } from "../api/client";
+import { api, type OrderActivity } from "../api/client";
 
 const HAN_MS = 15_000;
 const kho = new Map<string, { luc: number; hua: Promise<unknown> }>();
@@ -25,7 +25,6 @@ export function napTruocNganDon(
   orderId: number,
   dong?: { status: string; san_xuat_released_at: string | null },
 ) {
-  dat(`hd:${orderId}`, api.accounting.salesInvoices(token, orderId));
   dat(`nk:${orderId}`, api.orders.activity(token, orderId));
   if (dong?.status === "ordered" && dong.san_xuat_released_at) {
     dat(`lsx:${orderId}`, api.lsx.list(token, { order_id: orderId }));
@@ -34,6 +33,5 @@ export function napTruocNganDon(
   }
 }
 
-export const layHoaDonNapTruoc = (orderId: number) => lay<SalesInvoiceListOut>(`hd:${orderId}`);
 export const layNhatKyNapTruoc = (orderId: number) => lay<{ items: OrderActivity[] }>(`nk:${orderId}`);
 export const layLenhNapTruoc = (orderId: number) => lay<Awaited<ReturnType<typeof api.lsx.list>>>(`lsx:${orderId}`);

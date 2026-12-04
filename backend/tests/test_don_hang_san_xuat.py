@@ -11,6 +11,7 @@ from app.repositories.order_repo import LocDonHang
 from app.services.don_hang_san_xuat import tom_tat_nhieu_don
 from app.services.thue_gia_cong.tron_goi import dat as dat_tron_goi
 from tests.gia_cong_fixtures import lenh_chua_phat, ncc, nhan_vien_cua
+from tests.helpers_hoa_don_ban import tao_hoa_don_orm
 from tests.lenh_sx_fixtures import admin, customer, orders, lsx_svc, sess  # noqa: F401
 
 
@@ -133,9 +134,9 @@ def test_tab_hoan_tat_can_giao_du_va_hoa_don_du(sess, admin, orders):
                            sort="order_no", page=1, size=5).items[0].total_with_vat)
 
     def hoa_don(so_tien: int):
-        sess.add(SalesInvoice(order_id=o.id, customer_id=kh.id, invoice_symbol="1C26T",
-                              invoice_number=f"{len(sess.query(SalesInvoice).all()) + 1}", invoice_date=date(2026, 10, 2),
-                              amount_vnd=so_tien, customer_name_snapshot=kh.name))
+        tao_hoa_don_orm(sess, order_id=o.id, customer_id=kh.id, invoice_symbol="1C26T",
+                        invoice_number=f"{len(sess.query(SalesInvoice).all()) + 1}", invoice_date=date(2026, 10, 2),
+                        amount_vnd=so_tien, customer_name=kh.name)
         sess.commit()
 
     def thay():
@@ -243,9 +244,9 @@ def _don_hoan_tat(sess, admin, orders, ma: str) -> Order:
     sess.flush()
     tong = int(orders.list(actor=admin, scope="all", q=ma, status=None, order_kind=None,
                            sort="order_no", page=1, size=5).items[0].total_with_vat)
-    sess.add(SalesInvoice(order_id=o.id, customer_id=kh.id, invoice_symbol="1C26T",
-                          invoice_number=f"HD-{ma}", invoice_date=date(2026, 10, 2),
-                          amount_vnd=tong, customer_name_snapshot=kh.name))
+    tao_hoa_don_orm(sess, order_id=o.id, customer_id=kh.id, invoice_symbol="1C26T",
+                    invoice_number=f"HD-{ma}", invoice_date=date(2026, 10, 2),
+                    amount_vnd=tong, customer_name=kh.name)
     sess.commit()
     return o
 

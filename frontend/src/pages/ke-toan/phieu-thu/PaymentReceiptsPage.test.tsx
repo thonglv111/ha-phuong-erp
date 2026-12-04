@@ -200,7 +200,7 @@ describe("PaymentReceiptsPage — nối dây", () => {
     render(<PaymentReceiptsPage navigate={vi.fn()} />);
     await userEvent.click(await screen.findByText("Katinat"));
     const popup = await screen.findByRole("dialog", { name: "Hoá đơn 56 đơn DH007" });
-    expect(goi.chiTietKhoanThu).toHaveBeenCalledWith("token-test", { invoice_id: 8 });
+    expect(goi.chiTietKhoanThu).toHaveBeenCalledWith("token-test", { invoice_id: 8, order_id: 7 });
     expect(await within(popup).findByRole("row", { name: /Ruột sách A5/ })).toHaveTextContent("2.000.000");
     expect(within(popup).getByText("Cộng tiền hàng").nextElementSibling).toHaveTextContent("2.000.000 đ");
     expect(within(popup).getByText("Cộng tiền hàng").closest("dl")).toHaveTextContent("VAT200.000 đ");

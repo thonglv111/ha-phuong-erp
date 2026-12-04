@@ -167,7 +167,6 @@ export function PurchaseRequestsPage({
         don_mua_ma: row.code,   // hiện rõ mã đơn mua ở THÔNG TIN CHUNG của form nhập
         dot_so: dot.seq_no,
         ncc_ten: row.supplier_name || undefined,
-        hoa_don: dot.invoice_number || undefined,
       },
     });
   };
@@ -318,12 +317,10 @@ export function PurchaseRequestsPage({
     row: PurchaseRequestRow;
     delivery: PurchaseDeliveryRow | null;
   }>(null);
-  const [invoiceModal, setInvoiceModal] = useState<PurchaseRequestRow | null>(
-    null,
-  );
   const [deletingDelivery, setDeletingDelivery] = useState<null | {
     row: PurchaseRequestRow;
     delivery: PurchaseDeliveryRow;
+    error?: string | null;
   }>(null);
   // "Đóng đơn (không giao nữa)" — cắt phần hàng chưa về ra khỏi công nợ nên BẮT lý do.
   const [closeModal, setCloseModal] = useState<null | {
@@ -928,7 +925,7 @@ export function PurchaseRequestsPage({
     if (!token || !deletingDelivery) return;
     const { row, delivery } = deletingDelivery;
     setActionBusy(`del-dot:${delivery.id}`);
-    setError(null);
+    setDeletingDelivery({ row, delivery, error: null });
     try {
       updateRow(
         await api.purchaseRequests.deleteDelivery(token, row.id, delivery.id),
@@ -936,10 +933,9 @@ export function PurchaseRequestsPage({
       setDeletingDelivery(null);
       napLaiYeuCau();
     } catch (err) {
-      // Ca hay gặp: đợt đã có phiếu chi gắn vào ⇒ server chặn. Câu báo của server nói rõ phiếu
-      // nào, nên đừng nuốt nó bằng câu chung chung.
-      setError(err instanceof ApiError ? err.message : "Không xóa được đợt giao.");
-      setDeletingDelivery(null);
+      // Ca hay gặp: đợt đã có phiếu chi hoặc hóa đơn mua gắn vào ⇒ server chặn. Câu báo của server nói
+      // rõ chứng từ nào; hiện ngay trong hộp xác nhận vì lỗi cấp trang bị ngăn chi tiết che mất.
+      setDeletingDelivery({ row, delivery, error: err instanceof ApiError ? err.message : "Không xóa được đợt giao." });
     } finally {
       setActionBusy(null);
     }
@@ -1124,7 +1120,6 @@ export function PurchaseRequestsPage({
           setReceiveModal={setReceiveModal}
           setReasonModal={setReasonModal}
           setDeliveryModal={setDeliveryModal}
-          setInvoiceModal={setInvoiceModal}
           setDeletingDelivery={setDeletingDelivery}
           setCloseModal={setCloseModal}
         />
@@ -1163,8 +1158,6 @@ export function PurchaseRequestsPage({
         setReceiveModal={setReceiveModal}
         deliveryModal={deliveryModal}
         setDeliveryModal={setDeliveryModal}
-        invoiceModal={invoiceModal}
-        setInvoiceModal={setInvoiceModal}
         deletingDelivery={deletingDelivery}
         setDeletingDelivery={setDeletingDelivery}
         confirmXoaDot={confirmXoaDot}

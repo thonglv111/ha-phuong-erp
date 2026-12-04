@@ -205,6 +205,28 @@ def get_audit_repository(db: Annotated[Session, Depends(get_db)]) -> AuditLogRep
     return AuditLogRepository(db)
 
 
+def get_hoa_don_mua_service(
+    db: Annotated[Session, Depends(get_db)],
+    audit: Annotated[AuditLogRepository, Depends(get_audit_repository)],
+):
+    """Dịch vụ Hóa đơn mua (import trễ để tránh vòng import với purchase_service)."""
+    from .repositories.hoa_don_mua_repo import HoaDonMuaRepository
+    from .services.hoa_don_mua.ghi import HoaDonMuaService
+
+    return HoaDonMuaService(HoaDonMuaRepository(db), audit)
+
+
+def get_hoa_don_ban_service(
+    db: Annotated[Session, Depends(get_db)],
+    audit: Annotated[AuditLogRepository, Depends(get_audit_repository)],
+):
+    """Dịch vụ Hóa đơn bán — chứng từ bán (import trễ để tránh vòng import với accounting_service)."""
+    from .repositories.hoa_don_ban_repo import HoaDonBanRepository
+    from .services.hoa_don_ban.ghi import HoaDonBanService
+
+    return HoaDonBanService(HoaDonBanRepository(db), audit)
+
+
 def get_role_service(
     roles: Annotated[RoleRepository, Depends(get_role_repository)],
     modules: Annotated[ModuleRepository, Depends(get_module_repository)],
@@ -577,6 +599,8 @@ O_QUYEN_GAC_O_SERVICE: set[tuple[str, str]] = {
 #: `test_o_quyen_chet_tu_sinh.py` soi đủ ba nơi và đối chiếu với danh sách này — thêm bừa một dòng
 #: mà chỗ nào đó vẫn đang hỏi thì test đỏ.
 O_CHET_DA_XAC_MINH: set[tuple[str, str]] = {
+    # Hóa đơn mua: hoá đơn ghi sai thì HUỶ (ô Huỷ, giữ vết + lý do), không xoá hẳn khỏi sổ.
+    ("hoa_don_mua", "delete"),
     # Quy trình kinh doanh: BẢN ĐỒ LUỒNG tĩnh, vẽ bằng SVG ở trình duyệt — không endpoint nào,
     # không dữ liệu nào để thêm/sửa/xoá. Chỉ ô Xem (mở mục menu) là có nghĩa.
     ("quy_trinh_kinh_doanh", "create"),

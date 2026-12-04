@@ -9,8 +9,9 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 
+from ..config import settings
 from ..phan_he import CHAM_CONG, chan_khi_tat
 from ..deps import (
     get_current_user,
@@ -42,10 +43,17 @@ from ..schemas.attendance import (
     CheckIn,
     CheckResultOut,
     DayDetailOut,
+    DeviceOut,
+    DeviceSettingsIn,
+    DeviceSettingsOut,
+    DevicesOut,
+    RejectDeviceIn,
+    RevokeDeviceIn,
     OtConfirmCandidatesOut,
     OtConfirmIn,
     OtConfirmResultOut,
     MyShiftOut,
+    MayChamOut,
     MyStatusOut,
     NearestLocationOut,
     PreviewOut,
@@ -75,7 +83,9 @@ from ..schemas.attendance import (
 )
 from ..services.bang_cong_excel import MEDIA_XLSX, loc_nhan_vien, xuat_bang_cong
 from ..services.rbac_service import AuthorizationService
+from ..services.may_cham_cong import COOKIE_MAX_AGE, COOKIE_MAY, COOKIE_PATH
 from ..services.attendance_service import (
+    AttendanceConflict,
     AttendanceError,
     AttendanceForbidden,
     AttendanceNotFound,
@@ -97,6 +107,7 @@ router = APIRouter(prefix="/api/attendance", tags=["attendance"],
 #   lock    — Chốt kỳ / Mở lại kỳ ⚠️ (TÁCH khỏi `adjust` 10/08/2026: một cú bấm đóng băng đầu
 #             vào lương toàn nhà máy, không được đi kèm quyền sửa công thường ngày)
 #   approve — Duyệt yêu cầu chỉnh công
+#   approve_devices — Duyệt máy chấm công (tab Máy chấm công; ô chi tiết riêng, tách khỏi `approve`)
 #   update  — Cấu hình chấm công: Điểm chấm công · Khai ca · Lịch & Ngày lễ (gác cả ĐỌC lẫn
 #             GHI — trước đây đường đọc chỉ đòi `read` nên vai chỉ-xem đọc được toạ độ + bán
 #             kính mọi điểm chấm công và lưới phân ca cả tháng)
@@ -196,7 +207,18 @@ def _ghi_cau_hinh_chung(action: str, viec: str, o_tab: str):
     return _dep
 
 
+def _set_may_cookie(response: Response, raw: str) -> None:
+    """Cookie nhận diện máy chấm công (khuôn `_set_refresh_cookie` của auth). Đăng xuất / đổi mật
+    khẩu KHÔNG xoá cookie này — nó thuộc về máy, không thuộc phiên đăng nhập."""
+    response.set_cookie(
+        key=COOKIE_MAY, value=raw, max_age=COOKIE_MAX_AGE, httponly=True,
+        secure=settings.is_production, samesite="lax", path=COOKIE_PATH,
+    )
+
+
 def _raise(exc: Exception) -> None:
+    if isinstance(exc, AttendanceConflict):
+        raise HTTPException(status_code=409, detail=str(exc))
     if isinstance(exc, AttendanceNotFound):
         raise HTTPException(status_code=404, detail=str(exc))
     if isinstance(exc, AttendanceForbidden):
@@ -400,9 +422,12 @@ def mark_my_shift_changes_seen(svc: Service, user: SelfUser) -> AttendanceNotify
 
 
 @router.get("/notify-summary", response_model=AttendanceNotifyOut)
-def notify_summary(svc: Service, user: SelfUser) -> AttendanceNotifyOut:
+def notify_summary(svc: Service, authz: Authz, user: SelfUser) -> AttendanceNotifyOut:
     """Số nuôi badge + toast real-time (SSE đẩy `shift_changed` → FE gọi lại hàm này)."""
-    return AttendanceNotifyOut(unseen_shift_changes=svc.unseen_shift_changes(user=user))
+    cho = (svc.may_cham_cho_duyet(scope=_scope_for(authz, user), actor=user)
+           if authz.can(user, MODULE, "approve_devices") else 0)
+    return AttendanceNotifyOut(unseen_shift_changes=svc.unseen_shift_changes(user=user),
+                               may_cham_cho_duyet=cho)
 
 
 # --- work locations (HR) ----------------------------------------------------
@@ -468,8 +493,8 @@ def delete_location(
 
 
 @router.get("/me/status", response_model=MyStatusOut)
-def my_status(svc: Service, user: SelfUser) -> MyStatusOut:
-    st = svc.my_status(user=user)
+def my_status(request: Request, svc: Service, user: SelfUser) -> MyStatusOut:
+    st = svc.my_status(user=user, may_token=request.cookies.get(COOKIE_MAY))
     last = st.get("last_check")
     shift = st.get("shift")
     today = st.get("today")
@@ -480,6 +505,7 @@ def my_status(svc: Service, user: SelfUser) -> MyStatusOut:
         ot_mode=st.get("ot_mode", False),
         can_check=st.get("can_check", False),
         check_block_reason=st.get("check_block_reason"),
+        may_cham=MayChamOut(**st["may_cham"]) if st.get("may_cham") is not None else None,
         last_check=AttendanceLogOut.model_validate(last) if last is not None else None,
         locations_configured=st["locations_configured"],
         shift=(MyShiftOut(id=shift.id, name=shift.name,
@@ -492,23 +518,27 @@ def my_status(svc: Service, user: SelfUser) -> MyStatusOut:
 
 
 @router.post("/me/preview", response_model=PreviewOut)
-def preview(body: CheckIn, svc: Service, user: SelfUser) -> PreviewOut:
+def preview(body: CheckIn, request: Request, svc: Service, user: SelfUser) -> PreviewOut:
     """Dry-run geofence (không ghi log) cho card chấm 'sống' — self-service."""
     try:
         res = svc.preview(user=user, latitude=body.latitude, longitude=body.longitude,
-                          accuracy=body.accuracy)
+                          accuracy=body.accuracy, may_token=request.cookies.get(COOKIE_MAY))
     except AttendanceError as exc:
         _raise(exc)
     return PreviewOut(**res)
 
 
 @router.post("/check", response_model=CheckResultOut)
-def check(body: CheckIn, svc: Service, user: SelfWriter) -> CheckResultOut:
+def check(body: CheckIn, request: Request, response: Response, svc: Service,
+          user: SelfWriter) -> CheckResultOut:
+    token = request.cookies.get(COOKIE_MAY)
     try:
         res = svc.check(user=user, latitude=body.latitude, longitude=body.longitude,
-                        accuracy=body.accuracy)
+                        accuracy=body.accuracy, may_token=token)
     except AttendanceError as exc:
         _raise(exc)
+    if res.get("device_id") is not None and token:
+        _set_may_cookie(response, token)  # chấm thành công ⇒ gia hạn thêm 400 ngày
     nearest = res["nearest_location"]
     return CheckResultOut(
         success=res["success"],
@@ -998,3 +1028,118 @@ def reject_adjust_request(
         _raise(exc)
     _notify_adjust_decision(svc, data, "rejected")
     return AdjustRequestOut(**data)
+
+
+# --- Máy chấm công (04/12/2026): chỉ nhận lượt chấm từ trình duyệt đã được duyệt -----------------
+# Spec docs/superpowers/specs/2026-12-04-may-cham-cong-design.md. Ô duyệt máy là ô chi tiết riêng
+# `cham_cong:approve_devices` (một ô = một tab, tách khỏi `approve` của yêu cầu chỉnh công; phạm vi vẫn
+# lấy từ dòng Chấm công); công tắc toàn công ty đòi ô Điểm chấm
+# công + phạm vi cả công ty.
+
+
+def _notify_device_pending() -> None:
+    hub.gui({"type": "device_pending_changed"}, quyen=MAN_NHAN_SU)
+
+
+def _notify_device_decision(emp, decision: str, note: str | None = None) -> None:
+    if emp is not None and emp.user_id is not None:
+        hub.publish(emp.user_id, {"type": "device_decision", "decision": decision, "note": note})
+    _notify_device_pending()
+
+
+@router.post("/me/device/register", response_model=DeviceOut)
+def register_device(request: Request, response: Response, svc: Service, user: SelfWriter) -> DeviceOut:
+    try:
+        dev, token = svc.may.dang_ky(user=user, token=request.cookies.get(COOKIE_MAY),
+                                     user_agent=request.headers.get("user-agent"))
+    except AttendanceError as exc:
+        _raise(exc)
+    _set_may_cookie(response, token)
+    _notify_device_pending()
+    return DeviceOut(**svc.may.out(dev, svc.employees.get_by_id(dev.employee_id)))
+
+
+@router.post("/me/device/cancel", response_model=DeviceOut)
+def cancel_device(svc: Service, user: SelfWriter) -> DeviceOut:
+    try:
+        dev, emp = svc.may.huy_yeu_cau(user=user)
+    except AttendanceError as exc:
+        _raise(exc)
+    _notify_device_pending()
+    return DeviceOut(**svc.may.out(dev, emp))
+
+
+@router.get("/devices", response_model=DevicesOut)
+def list_devices(
+    svc: Service,
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
+    trang_thai: str = Query(default="cho_duyet", pattern="^(cho_duyet|dang_dung|all)$"),
+    q: str | None = Query(default=None, max_length=100),
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=50, ge=1, le=200),
+) -> DevicesOut:
+    items, total, dem = svc.may.danh_sach(scope=_scope_for(authz, user), actor=user,
+                                          trang_thai=trang_thai, q=q, page=page, size=size)
+    return DevicesOut(items=[DeviceOut(**r) for r in items], total=total, page=page, size=size,
+                      dem_theo_tab=dem)
+
+
+@router.post("/devices/{device_id}/approve", response_model=DeviceOut)
+def approve_device(
+    device_id: int, svc: Service, authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
+) -> DeviceOut:
+    try:
+        dev, emp = svc.may.duyet(actor=user, scope=_scope_for(authz, user), device_id=device_id)
+    except AttendanceError as exc:
+        _raise(exc)
+    _notify_device_decision(emp, "approved")
+    return DeviceOut(**svc.may.ket_qua(dev, emp))
+
+
+@router.post("/devices/{device_id}/reject", response_model=DeviceOut)
+def reject_device(
+    device_id: int, body: RejectDeviceIn, svc: Service, authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
+) -> DeviceOut:
+    try:
+        dev, emp = svc.may.tu_choi(actor=user, scope=_scope_for(authz, user), device_id=device_id,
+                                   note=body.note)
+    except AttendanceError as exc:
+        _raise(exc)
+    _notify_device_decision(emp, "rejected", dev.decision_note)
+    return DeviceOut(**svc.may.ket_qua(dev, emp))
+
+
+@router.post("/devices/{device_id}/revoke", response_model=DeviceOut)
+def revoke_device(
+    device_id: int, svc: Service, authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
+    body: RevokeDeviceIn | None = None,
+) -> DeviceOut:
+    try:
+        dev, emp = svc.may.thu_hoi(actor=user, scope=_scope_for(authz, user), device_id=device_id,
+                                   note=body.note if body is not None else None)
+    except AttendanceError as exc:
+        _raise(exc)
+    _notify_device_decision(emp, "revoked", dev.decision_note)
+    return DeviceOut(**svc.may.ket_qua(dev, emp))
+
+
+@router.get("/device-settings", response_model=DeviceSettingsOut)
+def get_device_settings(svc: Service, authz: Authz,
+                        user: Annotated[User, Depends(get_current_user)]) -> DeviceSettingsOut:
+    # Người duyệt cần thấy trạng thái công tắc; người cấu hình điểm chấm công cũng vậy.
+    if not (authz.can(user, MODULE, "approve_devices") or authz.can(user, MODULE, "manage_locations")):
+        raise HTTPException(status_code=403, detail="Bạn không có quyền thực hiện thao tác này")
+    return DeviceSettingsOut(bat_buoc=svc.may.bat_buoc())
+
+
+@router.put("/device-settings", response_model=DeviceSettingsOut)
+def put_device_settings(
+    body: DeviceSettingsIn, svc: Service,
+    user: Annotated[User, Depends(_ghi_cau_hinh_chung("update", "Bắt buộc máy chấm công",
+                                                      "manage_locations"))],
+) -> DeviceSettingsOut:
+    return DeviceSettingsOut(bat_buoc=svc.may.dat_bat_buoc(actor=user, value=body.bat_buoc))

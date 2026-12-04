@@ -10,7 +10,8 @@ export type Tab =
   | "lich-le"
   | "logs"
   | "timesheet"
-  | "yeu-cau";
+  | "yeu-cau"
+  | "may-cham";
 
 export type PillO = { text: string; tone: string; title: string };
 export type ONgay = {

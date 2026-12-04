@@ -41,4 +41,18 @@ describe("dongPhuPhieuChi — phiếu gộp", () => {
       { label: "Khoản 2", value: "PMH-0010 đợt 1 hoá đơn 88 số tiền 764.000 đ" },
     ]);
   });
+
+  it("phiếu trả một hóa đơn dịch vụ (một dòng) vẫn in theo khoản: số hóa đơn và diễn giải, không có Đợt thanh toán", () => {
+    const dong = dongPhuPhieuChi({
+      ...goc, payment_stage: "final", delivery_seq_no: null,
+      lines: [{
+        purchase_request_id: null, purchase_invoice_id: 31, purchase_code: null, delivery_id: null, delivery_seq_no: null,
+        invoice_number: "AA/26E 0004571", dien_giai: "Xăng dầu tháng 11", amount: 2_000_000,
+      }],
+    });
+    expect(dong.find((l) => l.label === "Đợt thanh toán")).toBeUndefined();
+    expect(dong.filter((l) => l.label.startsWith("Khoản"))).toEqual([
+      { label: "Khoản 1", value: "hóa đơn AA/26E 0004571 Xăng dầu tháng 11 số tiền 2.000.000 đ" },
+    ]);
+  });
 });

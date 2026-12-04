@@ -28,7 +28,12 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from ..models.accounting import RECEIPT_SOURCE_PURCHASE, SALES_INVOICE_ISSUED, VOUCHER_CASH
+from ..models.accounting import RECEIPT_SOURCE_PURCHASE, VOUCHER_CASH
+from ..repositories.accounting_repo import con_hieu_luc, ve_moc_dieu_chinh
+from sqlalchemy.orm import object_session
+
+from .hoa_don_mua import hoa_don_cua_dot, so_hoa_don_ghep
+from .hoa_don_mua.no_dich_vu import khoan_dich_vu
 from .purchase_service import han_tra_dot, phan_bo_du_dot, phan_bo_tien_dot
 
 #: Tài khoản công nợ in ra cột "TK công nợ". Cứng, vì hệ CHƯA có danh mục tài khoản kế toán —
@@ -326,7 +331,7 @@ def _chung_tu_phai_thu(
     for hd in hoa_don:
         dong = {
             **_dt(hd.customer_id, hd.customer_name_snapshot),
-            "ngay": hd.invoice_date,
+            "ngay": hd.ngay_chung_tu,
             "loai": "hoa_don",
             "net": int(hd.amount_vnd),
         }
@@ -375,9 +380,12 @@ def _chung_tu_phai_thu(
     return ra
 
 
-def _chung_tu_phai_tra(don, chi, hoan, ma_ncc, *, den_ngay: date) -> list[dict]:
-    """Phải trả: đợt giao → CÓ (nợ tăng) · phiếu chi → NỢ (nợ giảm) · NCC hoàn tiền → CÓ.
-    `chi` chỉ gồm phiếu chi truy được nhà cung cấp — `_nap_phai_tra` đã lọc."""
+def _chung_tu_phai_tra(don, chi, hoan, ma_ncc, *, den_ngay: date, dich_vu=()) -> list[dict]:
+    """Phải trả: đợt giao → CÓ (nợ tăng) · hóa đơn mua có dòng dịch vụ → CÓ (MỖI HÓA ĐƠN MỘT dòng) ·
+    phiếu chi → NỢ (nợ giảm) · NCC hoàn tiền → CÓ.
+    `chi` chỉ gồm phiếu chi truy được nhà cung cấp — `_nap_phai_tra` đã lọc. Phiếu chi trỏ hóa đơn dịch
+    vụ vẫn là MỘT dòng phiếu chi như mọi phiếu chi (không tính hai lần): liên kết chỉ để cột "còn nợ"
+    của từng hóa đơn trừ đúng."""
 
     def _dt(ncc_id: int | None, ten_lui: str | None) -> dict:
         n = ma_ncc.get(ncc_id) if ncc_id else None
@@ -388,6 +396,12 @@ def _chung_tu_phai_tra(don, chi, hoan, ma_ncc, *, den_ngay: date) -> list[dict]:
         }
 
     ra: list[dict] = []
+    # Hóa đơn của mọi đợt, đọc MỘT lần cho cả lô (mg 0500: số hoá đơn không còn là cột của đợt).
+    tat_ca_dot = [d.id for pr in don for d in (getattr(pr, "deliveries", None) or [])]
+    hd_theo_dot = (
+        hoa_don_cua_dot(object_session(don[0]), tat_ca_dot)
+        if don and tat_ca_dot and object_session(don[0]) is not None else {}
+    )
     for pr in don:
         tien_dot = phan_bo_du_dot(pr)
         for d in getattr(pr, "deliveries", None) or []:
@@ -403,9 +417,9 @@ def _chung_tu_phai_tra(don, chi, hoan, ma_ncc, *, den_ngay: date) -> list[dict]:
                 "so_ct": f"{pr.code} đợt {d.seq_no}",
                 # Hoá đơn NCC của đợt (13/10/2026): sao kê tách Số hoá đơn, Ký hiệu, Ngày hoá đơn
                 # khỏi ngày nhận hàng của dòng.
-                "so_hoa_don": (d.invoice_number or "").strip() or None,
-                "ky_hieu": (getattr(d, "invoice_symbol", None) or "").strip() or None,
-                "ngay_hoa_don": d.invoice_date,
+                "so_hoa_don": so_hoa_don_ghep(hd_theo_dot.get(d.id, [])),
+                "ky_hieu": (hd_theo_dot[d.id][0].invoice_symbol or None) if hd_theo_dot.get(d.id) else None,
+                "ngay_hoa_don": hd_theo_dot[d.id][0].invoice_date if hd_theo_dot.get(d.id) else None,
                 "don_ma": pr.code,
                 "dien_giai": "Hàng đã nhận",
                 "luc": getattr(d, "created_at", None),
@@ -413,6 +427,21 @@ def _chung_tu_phai_tra(don, chi, hoan, ma_ncc, *, den_ngay: date) -> list[dict]:
                 # Hàng về không phải phiếu thu/chi — TK đối ứng chỉ đi theo phiếu tiền.
                 "tk_doi_ung": "",
             })
+    for k in dich_vu:
+        ra.append({
+            **_dt(k.supplier_id, None),
+            "ngay": k.invoice_date,
+            "loai": "dich_vu",
+            "so_ct": k.so,
+            "so_hoa_don": k.so_hd,
+            "ky_hieu": k.ky_hieu or None,
+            "ngay_hoa_don": k.invoice_date,
+            "don_ma": None,
+            "dien_giai": k.dien_giai or "Dịch vụ",
+            "luc": None,
+            "net": -k.tien,
+            "tk_doi_ung": "",
+        })
     for v in chi:
         ra.append({
             **_dt(_ncc_cua_phieu_chi(v), v.supplier_name_snapshot),
@@ -454,9 +483,11 @@ def _nap_phai_thu(
     nguon = (
         hoa_don_da_nap
         if hoa_don_da_nap is not None
-        else repo.hoa_don_phat_hanh_nhe()
+        else repo.hoa_don_phat_hanh_nhe(gom_da_thay=True)
     )
-    hoa_don = [hd for hd in nguon if hd.invoice_date <= den_ngay]
+    # Mỗi PHẦN (chứng từ, đơn) một dòng; ngày của sổ là NGÀY CHỨNG TỪ, còn hiệu lực tại `den_ngay`.
+    hoa_don = [ve_moc_dieu_chinh(hd, den_ngay) for hd in nguon if hd.ngay_chung_tu <= den_ngay
+               and con_hieu_luc(hd.status, hd.het_hieu_luc_tu, den_ngay)]
     phieu = repo.phieu_thu_cho_bao_cao(den_ngay=den_ngay, mat=mat, dong=dong)
     hoan_khach = [v for v in repo.phieu_chi_hoan_khach() if ngay_chi(v) <= den_ngay]
     khach_don = repo.khach_cua_don([p.order_id for p in phieu if p.order_id is not None])
@@ -476,12 +507,15 @@ def _nap_phai_thu(
 
 def _nap_phai_tra(
     repo, purchases, *, den_ngay: date, don_da_nap: list | None = None
-) -> tuple[list, list, list, dict]:
-    """Nạp nguyên liệu TK 331 MỘT LẦN — xem ghi chú ở `_nap_phai_thu`.
+) -> tuple[list, list, list, dict, list]:
+    """Nạp nguyên liệu TK 331 MỘT LẦN — xem ghi chú ở `_nap_phai_thu`. Phần tử thứ năm là các khoản
+    DỊCH VỤ của hóa đơn mua (`khoan_dich_vu(den_ngay=…)`, mỗi hóa đơn một khoản, đã chi tính tới hết
+    `den_ngay`).
 
     `don_da_nap` = kết quả `purchases.list_for_payables()` mà người gọi đã nạp sẵn (màn Công nợ
     phải trả truyền vào để khỏi nạp lại cả lịch sử phiếu mua). Không truyền thì tự nạp như cũ."""
     don = don_da_nap if don_da_nap is not None else purchases.list_for_payables()
+    dich_vu = khoan_dich_vu(repo.db, den_ngay=den_ngay)
     # Chỉ phiếu chi truy được NCC (11/10/2026). Chi nội bộ, tạm ứng lương, chi lặt vặt không
     # phải nợ của ai — chúng nằm ở Báo cáo thu chi, không dồn thành một dòng không tên ở đây.
     chi = [
@@ -500,8 +534,9 @@ def _nap_phai_tra(
         {pr.supplier_id for pr in don if pr.supplier_id}
         | {n for n in (_ncc_cua_phieu_chi(v) for v in chi) if n}
         | {n for n in (_ncc_cua_hoan(p) for p in hoan) if n}
+        | {k.supplier_id for k in dich_vu}
     )
-    return don, chi, hoan, ma_ncc
+    return don, chi, hoan, ma_ncc, dich_vu
 
 
 # ══════════════════════════════════════════════════════════════════════════════════
@@ -544,24 +579,23 @@ def phan_bo_hoan_khong_don(khoan: list[dict], hoan: dict) -> dict:
     return them
 
 
-def tien_thu_tu_phieu(phieu) -> tuple[dict[int, int], dict[int, int]]:
-    """`(thu ĐÍCH DANH theo hoá đơn, quỹ CỌC theo đơn)` cộng từ DÒNG phân bổ của các phiếu thu đã nạp.
+def tien_thu_tu_phieu(phieu, den_ngay: date | None = None) -> tuple[dict[tuple[int, int], int], dict[int, int]]:
+    """`(thu ĐÍCH DANH theo PHẦN (chứng từ, đơn), quỹ CỌC theo đơn)` cộng từ DÒNG phân bổ của các phiếu thu đã nạp.
     Tiền đi theo DÒNG (17/10/2026) — phiếu gộp trả nhiều hoá đơn / cọc nhiều đơn. Phiếu NCC hoàn tiền
     không thuộc 131. Bản cộng ở SQL (cùng luật): `AccountingRepository.tien_thu_hoa_don_va_coc`."""
-    thu_dich_danh: dict[int, int] = {}
+    thu_dich_danh: dict[tuple[int, int], int] = {}
     coc_theo_don: dict[int, int] = {}
     for p in phieu:
         if p.source_type == RECEIPT_SOURCE_PURCHASE:
             continue
         for l in getattr(p, "lines", None) or []:
             hd = l.sales_invoice if l.sales_invoice_id is not None else None
-            if hd is not None and hd.status != SALES_INVOICE_ISSUED:
-                # Hoá đơn đã huỷ: tiền khách đã trả về quỹ của đơn như cọc (`quy_tien_don`).
-                coc_theo_don[hd.order_id] = coc_theo_don.get(hd.order_id, 0) + int(l.amount_vnd)
+            if hd is not None and not con_hieu_luc(hd.status, hd.het_hieu_luc_tu, den_ngay):
+                # Chứng từ đã huỷ / bị thay thế: tiền khách đã trả về quỹ của ĐƠN CỦA DÒNG như cọc.
+                coc_theo_don[l.order_id] = coc_theo_don.get(l.order_id, 0) + int(l.amount_vnd)
             elif l.sales_invoice_id is not None:
-                thu_dich_danh[l.sales_invoice_id] = (
-                    thu_dich_danh.get(l.sales_invoice_id, 0) + int(l.amount_vnd)
-                )
+                khoa = (l.sales_invoice_id, l.order_id)
+                thu_dich_danh[khoa] = thu_dich_danh.get(khoa, 0) + int(l.amount_vnd)
             else:
                 coc_theo_don[l.order_id] = coc_theo_don.get(l.order_id, 0) + int(l.amount_vnd)
     return thu_dich_danh, coc_theo_don
@@ -585,7 +619,7 @@ def _khoan_phai_thu(
 
     Số chứng từ của khoản (`so_ct`) KHÔNG dựng ở đây — chỉ tab "Hoá đơn còn nợ" in nó, cho đúng
     các khoản nó in (`_ra_khoan_con_no` đọc `hd`)."""
-    thu_dich_danh, coc_theo_don = tien_thu if tien_thu is not None else tien_thu_tu_phieu(phieu)
+    thu_dich_danh, coc_theo_don = tien_thu if tien_thu is not None else tien_thu_tu_phieu(phieu, den_ngay)
 
     tra_theo_don: dict[int, int] = {}
     hoan_rieng: dict[int, int] = {}
@@ -601,23 +635,27 @@ def _khoan_phai_thu(
 
     ra: list[dict] = []
     for don_id, ds in theo_don.items():
-        con_coc = max(0, coc_theo_don.get(don_id, 0) - tra_theo_don.get(don_id, 0))
-        for hd in sorted(ds, key=lambda x: (x.invoice_date, x.id)):
+        # Thu đích danh vượt nợ của phần (điều chỉnh âm sau khi đã thu đủ) vào quỹ tiền của đơn như cọc.
+        vuot = sum(max(0, thu_dich_danh.get((h.id, don_id), 0) - int(h.amount_vnd)) for h in ds)
+        con_coc = max(0, coc_theo_don.get(don_id, 0) + vuot - tra_theo_don.get(don_id, 0))
+        for hd in sorted(ds, key=lambda x: (x.ngay_tinh_han, x.id)):
             tien = int(hd.amount_vnd)
-            truc_tiep = min(tien, thu_dich_danh.get(hd.id, 0))
+            thu_phan = thu_dich_danh.get((hd.id, don_id), 0)
+            truc_tiep = min(tien, thu_phan)
             bu_coc = min(con_coc, max(0, tien - truc_tiep))
             con_coc -= bu_coc
             ra.append({
-                "id": hd.id,
+                "id": hd.part_id,
                 "hoa_don_id": hd.id,
+                "order_id": don_id,
                 "doi_tuong_id": hd.customer_id,
                 "ten_lui": hd.customer_name_snapshot,
                 "hd": hd,
-                "ngay": hd.invoice_date,
+                "ngay": hd.ngay_chung_tu,
                 "han": hd.due_date,
                 "goc": tien,
                 "con_no": max(0, tien - truc_tiep - bu_coc),
-                "thua": max(0, thu_dich_danh.get(hd.id, 0) - int(hd.amount_vnd)),
+                "thua": max(0, thu_phan - tien),
             })
     them = phan_bo_hoan_khong_don(ra, hoan_rieng)
     for k in ra:
@@ -625,8 +663,9 @@ def _khoan_phai_thu(
     return ra
 
 
-def _khoan_phai_tra(don, *, den_ngay: date):
-    """Phần còn nợ của từng ĐỢT GIAO tính tới `den_ngay`.
+def _khoan_phai_tra(don, *, den_ngay: date, dich_vu=()):
+    """Phần còn nợ của từng ĐỢT GIAO tính tới `den_ngay` (+ mỗi hóa đơn dịch vụ một khoản, trừ phiếu
+    chi trỏ đích danh hóa đơn; `_can_theo_so_du` cân phần còn lại theo sổ).
 
     `phan_bo_tien_dot(..., den_ngay=...)` chỉ đếm tiền đã chi TỚI HẾT ngày đó, nên phần còn nợ
     của từng đợt là con số ĐÚNG TẠI MỐC ĐANG XEM. Hạn trả lấy bằng `han_tra_dot` — cùng thang
@@ -647,6 +686,16 @@ def _khoan_phai_tra(don, *, den_ngay: date):
                 "goc": int(m["amount"]),
                 "con_no": int(m["con_no"]),
             }
+    for k in dich_vu:
+        yield {
+            "doi_tuong_id": k.supplier_id,
+            "ten_lui": None,
+            "so_ct": k.so,
+            "ngay": k.invoice_date,
+            "han": k.han,
+            "goc": k.tien,
+            "con_no": k.con_no,
+        }
 
 
 def _con_no_theo_doi_tuong(chung_tu: list[dict], *, phai_tra: bool) -> dict:
@@ -733,10 +782,11 @@ def khoan_con_no_phai_tra(
     repo, purchases, *, doi_tuong_id: int | None, den_ngay: date
 ) -> dict:
     """Các đợt giao CÒN NỢ của một nhà cung cấp tại `den_ngay` — tab "Đợt còn nợ"."""
-    don, chi, hoan, ma_ncc = _nap_phai_tra(repo, purchases, den_ngay=den_ngay)
-    chung_tu = _chung_tu_phai_tra(don, chi, hoan, ma_ncc, den_ngay=den_ngay)
+    don, chi, hoan, ma_ncc, dich_vu = _nap_phai_tra(repo, purchases, den_ngay=den_ngay)
+    chung_tu = _chung_tu_phai_tra(don, chi, hoan, ma_ncc, den_ngay=den_ngay, dich_vu=dich_vu)
     khoan = _can_theo_so_du(
-        list(_khoan_phai_tra(don, den_ngay=den_ngay)), _con_no_theo_doi_tuong(chung_tu, phai_tra=True)
+        list(_khoan_phai_tra(don, den_ngay=den_ngay, dich_vu=dich_vu)),
+        _con_no_theo_doi_tuong(chung_tu, phai_tra=True),
     )
     return _ra_khoan_con_no(khoan, doi_tuong_id=doi_tuong_id, den_ngay=den_ngay)
 
@@ -819,7 +869,7 @@ def cat_trang_so_chi_tiet(so: dict, *, page: int, size: int | None) -> dict:
 
 
 # Thứ tự trong một ngày của sổ chi tiết: chứng từ phát sinh nợ trước, chứng từ trả/thu sau.
-_HANG_TRONG_NGAY = {"hoa_don": 0, "dot_giao": 0}
+_HANG_TRONG_NGAY = {"hoa_don": 0, "dot_giao": 0, "dich_vu": 0}
 
 
 def _so_chi_tiet(
@@ -920,7 +970,7 @@ def tong_hop_phai_thu(
     tuổi của mọi dòng ra 0. Chỉ màn Công nợ (kỳ kết thúc hôm nay, đọc số theo ảnh chụp) dùng,
     vì nó không đọc rổ tuổi của sổ; sổ báo cáo luôn tính đủ.
 
-    PS Nợ = hoá đơn bán `issued` có `invoice_date` trong kỳ.
+    PS Nợ = phần chứng từ bán còn hiệu lực có `ngay_chung_tu` trong kỳ.
     PS Có = phiếu thu `received` có `receipt_date` trong kỳ, truy về khách qua hoá đơn hoặc đơn.
 
     CỌC ĐƠN HÀNG cũng là PS Có, kể cả khi chưa cấn trừ vào hoá đơn nào — khách đã đưa tiền thì
@@ -1020,7 +1070,7 @@ def tong_hop_phai_tra(
     PS Có (thêm) = phiếu thu `purchase_refund` — NCC hoàn tiền lại thì nợ TĂNG trở lại.
     """
     gom = _Gom(tu_ngay, den_ngay, TK_PHAI_TRA, KHONG_GAN_TEN_TRA)
-    don, chi, hoan, ma_ncc = _nap_phai_tra(
+    don, chi, hoan, ma_ncc, dich_vu = _nap_phai_tra(
         repo, purchases, den_ngay=den_ngay, don_da_nap=don_da_nap
     )
 
@@ -1030,7 +1080,7 @@ def tong_hop_phai_tra(
 
     # --- PS Có (hàng đã nhận theo từng ĐỢT GIAO) + PS Nợ (phiếu chi) + PS Có (NCC hoàn tiền) ---
     # Đi qua ĐÚNG luồng chứng từ mà sổ chi tiết dùng, không tự lặp lại luật ngày/dấu ở đây.
-    chung_tu = _chung_tu_phai_tra(don, chi, hoan, ma_ncc, den_ngay=den_ngay)
+    chung_tu = _chung_tu_phai_tra(don, chi, hoan, ma_ncc, den_ngay=den_ngay, dich_vu=dich_vu)
     for ct in chung_tu + _chung_tu_so_du(repo, "phai_tra", den_ngay=den_ngay):
         gom.cong(
             gom.muc(ct["doi_tuong_id"], ct["ten"], ct["ma"]), ct["ngay"], ct["net"],
@@ -1045,7 +1095,8 @@ def tong_hop_phai_tra(
     # Tiền trả chưa vào đợt nào và tiền NCC hoàn được cân theo số dư của sổ — xem `_can_theo_so_du`.
     khoan = (
         _can_theo_so_du(
-            list(_khoan_phai_tra(don, den_ngay=den_ngay)), _con_no_theo_doi_tuong(chung_tu, phai_tra=True)
+            list(_khoan_phai_tra(don, den_ngay=den_ngay, dich_vu=dich_vu)),
+            _con_no_theo_doi_tuong(chung_tu, phai_tra=True),
         )
         if tinh_tuoi else ()
     )
@@ -1103,9 +1154,9 @@ def so_chi_tiet_phai_tra(
     repo, purchases, *, doi_tuong_id: int | None, tu_ngay: date, den_ngay: date
 ) -> dict:
     """Sổ chi tiết TK 331 của một nhà cung cấp. `doi_tuong_id=None` = dòng không gắn NCC (dữ liệu cũ)."""
-    don, chi, hoan, ma_ncc = _nap_phai_tra(repo, purchases, den_ngay=den_ngay)
+    don, chi, hoan, ma_ncc, dich_vu = _nap_phai_tra(repo, purchases, den_ngay=den_ngay)
     return _so_chi_tiet(
-        _chung_tu_phai_tra(don, chi, hoan, ma_ncc, den_ngay=den_ngay)
+        _chung_tu_phai_tra(don, chi, hoan, ma_ncc, den_ngay=den_ngay, dich_vu=dich_vu)
         + _chung_tu_so_du(repo, "phai_tra", den_ngay=den_ngay),
         doi_tuong_id=doi_tuong_id,
         tu_ngay=tu_ngay,
@@ -1184,9 +1235,9 @@ def so_chi_tiet_tat_ca_phai_tra(
     repo, purchases, *, tu_ngay: date, den_ngay: date, loc=TAT_CA
 ) -> dict:
     """Sổ chi tiết TK 331 của MỌI nhà cung cấp có số trong kỳ — hoặc đúng một NCC (`loc`)."""
-    don, chi, hoan, ma_ncc = _nap_phai_tra(repo, purchases, den_ngay=den_ngay)
+    don, chi, hoan, ma_ncc, dich_vu = _nap_phai_tra(repo, purchases, den_ngay=den_ngay)
     return _so_chi_tiet_moi_doi_tuong(
-        _chung_tu_phai_tra(don, chi, hoan, ma_ncc, den_ngay=den_ngay)
+        _chung_tu_phai_tra(don, chi, hoan, ma_ncc, den_ngay=den_ngay, dich_vu=dich_vu)
         + _chung_tu_so_du(repo, "phai_tra", den_ngay=den_ngay),
         tu_ngay=tu_ngay, den_ngay=den_ngay, tk=TK_PHAI_TRA,
         tieu_de="SỔ CHI TIẾT CÔNG NỢ PHẢI TRẢ", ten_khong_gan=KHONG_GAN_TEN_TRA, loc=loc,

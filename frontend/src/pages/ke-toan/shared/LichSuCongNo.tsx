@@ -42,6 +42,10 @@ function viecCuaDong(ben: BenCongNo, d: SoChiTietDong, i: number, onMoPhieu?: (c
     case "dot_giao":
       return { ...goc, loai: "khac", icon: <PackageCheck size={14} aria-hidden="true" />, ten: `Nhận hàng ${d.so_ct}`,
         chiTiet: <span>{tien(s.tang)}</span> };
+    case "dich_vu":
+      // Hóa đơn mua có dòng dịch vụ (04/12/2026): nợ tăng theo hóa đơn, diễn giải nằm ở chi tiết.
+      return { ...goc, loai: "khac", icon: <FileText size={14} aria-hidden="true" />, ten: `Dịch vụ ${d.so_ct}`,
+        chiTiet: <Cum><span>{tien(s.tang)}</span><span>{d.dien_giai}</span></Cum> };
     case "phieu_thu":
       return { ...goc, loai: "lap", icon: <Banknote size={14} aria-hidden="true" />, ten: `Thu ${tien(s.giam)}`, chiTiet: phieu };
     case "phieu_chi":

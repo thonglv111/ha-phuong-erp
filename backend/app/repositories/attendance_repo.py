@@ -9,12 +9,17 @@ from datetime import date
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from ..models.department import Department
 from ..models.employee import Employee
 from ..models.attendance import (
     AttendanceAdjustRequest,
+    AttendanceDevice,
     AttendanceLog,
     AttendancePeriod,
     AttendancePeriodLine,
+    AttendanceSetting,
+    DEV_CHO_DUYET,
+    DEV_DANG_DUNG,
     REQ_APPROVED,
     REQ_PENDING,
     WorkLocation,
@@ -493,3 +498,101 @@ class AttendanceRepository:
         self.db.commit()
         self.db.refresh(ln)
         return ln
+
+    # --- attendance_devices (Máy chấm công, 04/12/2026) ---------------------
+
+    def get_device(self, device_id: int) -> AttendanceDevice | None:
+        return self.db.get(AttendanceDevice, device_id)
+
+    def get_device_by_hash(self, token_hash: str) -> AttendanceDevice | None:
+        return self.db.execute(
+            select(AttendanceDevice).where(AttendanceDevice.token_hash == token_hash)
+        ).scalars().first()
+
+    def devices_of_employee(self, employee_id: int, trang_thai: str) -> list[AttendanceDevice]:
+        return list(self.db.execute(
+            select(AttendanceDevice).where(AttendanceDevice.employee_id == employee_id,
+                                           AttendanceDevice.trang_thai == trang_thai)
+            .order_by(AttendanceDevice.id)
+        ).scalars())
+
+    def ten_phong(self, department_id: int | None) -> str | None:
+        if department_id is None:
+            return None
+        return self.db.execute(
+            select(Department.name).where(Department.id == department_id)).scalar_one_or_none()
+
+    def create_device(self, **fields) -> AttendanceDevice:
+        dev = AttendanceDevice(**fields)
+        self.db.add(dev)
+        self.db.commit()
+        self.db.refresh(dev)
+        return dev
+
+    def update_device(self, dev: AttendanceDevice, **fields) -> AttendanceDevice:
+        for k, v in fields.items():
+            setattr(dev, k, v)
+        self.db.commit()
+        self.db.refresh(dev)
+        return dev
+
+    def _dk_may(self, *, employee_ids: set[int] | None, q: str | None) -> list:
+        M = AttendanceDevice
+        dk: list = []
+        if employee_ids is not None:
+            dk.append(M.employee_id.in_(employee_ids))
+        kw = (q or "").strip()
+        if kw:
+            like = f"%{kw.lower()}%"
+            dk.append(or_(func.lower(Employee.full_name).like(like), func.lower(Employee.code).like(like)))
+        return dk
+
+    def loc_devices(self, *, trang_thai: str | None, employee_ids: set[int] | None, q: str | None,
+                    limit: int, offset: int) -> tuple[list[tuple], int, dict]:
+        """(dòng `(máy, nhân viên, tên phòng)`, tổng, đếm theo tab). Chờ duyệt lên đầu, rồi mới nhất."""
+        M = AttendanceDevice
+        dk = self._dk_may(employee_ids=employee_ids, q=q)
+        base_dem = select(M.trang_thai, func.count()).select_from(M).join(
+            Employee, M.employee_id == Employee.id).where(*dk).group_by(M.trang_thai)
+        theo = {t: int(n) for t, n in self.db.execute(base_dem).all()}
+        dem = {"cho_duyet": theo.get(DEV_CHO_DUYET, 0), "dang_dung": theo.get(DEV_DANG_DUNG, 0),
+               "all": sum(theo.values())}
+        if trang_thai is not None:
+            dk = [*dk, M.trang_thai == trang_thai]
+        base = (select(M, Employee, Department.name).join(Employee, M.employee_id == Employee.id)
+                .outerjoin(Department, Employee.department_id == Department.id).where(*dk))
+        total = int(self.db.execute(
+            select(func.count()).select_from(
+                select(M.id).join(Employee, M.employee_id == Employee.id).where(*dk).subquery())
+        ).scalar_one())
+        cho_len_dau = (M.trang_thai != DEV_CHO_DUYET)
+        rows = [tuple(r) for r in self.db.execute(
+            base.order_by(cho_len_dau, M.requested_at.desc(), M.id.desc()).limit(limit).offset(offset)
+        ).all()]
+        return rows, total, dem
+
+    def count_devices_cho_duyet(self, *, employee_ids: set[int] | None) -> int:
+        M = AttendanceDevice
+        stmt = select(func.count()).select_from(M).where(M.trang_thai == DEV_CHO_DUYET)
+        if employee_ids is not None:
+            stmt = stmt.where(M.employee_id.in_(employee_ids))
+        return int(self.db.execute(stmt).scalar_one())
+
+    # --- attendance_settings -----------------------------------------------
+
+    def get_setting(self) -> AttendanceSetting | None:
+        return self.db.execute(
+            select(AttendanceSetting).order_by(AttendanceSetting.id).limit(1)
+        ).scalars().first()
+
+    def save_setting(self, **fields) -> AttendanceSetting:
+        row = self.get_setting()
+        if row is None:
+            row = AttendanceSetting(**fields)
+            self.db.add(row)
+        else:
+            for k, v in fields.items():
+                setattr(row, k, v)
+        self.db.commit()
+        self.db.refresh(row)
+        return row

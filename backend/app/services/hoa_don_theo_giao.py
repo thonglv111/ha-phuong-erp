@@ -10,7 +10,6 @@ VAT (`_order_total_with_vat`).
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from fractions import Fraction
 from zoneinfo import ZoneInfo
 
 
@@ -23,16 +22,10 @@ def _ngay_vn(luc: datetime | None):
 
 
 def _gia_tri_cong_don(dong: dict, da_nhan: dict[int, int]) -> int:
-    tong = Fraction(0)
-    for lid, sl in da_nhan.items():
-        ln = dong.get(lid)
-        dat = int(ln.qty or 0) if ln is not None else 0
-        if dat <= 0:
-            continue
-        tong += Fraction(
-            int(ln.line_total or 0) * (100 + int(ln.vat_pct_estimate or 0)) * min(int(sl), dat), dat
-        )
-    return int(tong // 100)
+    # Công thức cộng dồn nằm ở `hoa_don_ban/gia_tri_luot.py` (giá trị theo cặp dòng đơn × lượt).
+    from .hoa_don_ban.gia_tri_luot import tong_gia_tri_vat
+
+    return tong_gia_tri_vat(dong, da_nhan)
 
 
 def gia_tri_luot_giao(order, trips) -> list[dict]:

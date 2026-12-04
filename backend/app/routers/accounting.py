@@ -34,6 +34,7 @@ from ..repositories.module_notification_repo import (
     ModuleNotificationRepository,
 )
 from ..schemas.accounting import (
+    DichVuChoChiOut,
     NganHangLocOut,
     ApproveAndCreateVoucherIn,
     BaoCaoCongNoOut,
@@ -66,6 +67,7 @@ from ..schemas.accounting import (
     CkKeChoChiOut,
     CkKeChoChiRow,
     PhieuThuGopIn,
+    PhieuThuHoaDonIn,
     ChiTietKhoanThuOut,
     VoucherBatchOut,
     VoucherFromAdvancesBatchIn,
@@ -860,33 +862,10 @@ def list_sales_invoices(
         raise _map_error(exc) from None
 
 
-@router.post(
-    "/api/accounting/sales-invoices",
-    response_model=SalesInvoiceOut,
-    status_code=status.HTTP_201_CREATED,
-)
-def create_sales_invoice(
-    payload: SalesInvoiceIn,
-    svc: Annotated[AccountingService, Depends(get_accounting_service)],
-    user: Annotated[User, Depends(require_permission(MODULE_PT, "create"))],
-) -> SalesInvoiceOut:
-    try:
-        row = svc.create_sales_invoice(actor=user, **payload.model_dump())
-    except (AccountingValidationError, AccountingConflict, AccountingNotFound) as exc:
-        raise _map_error(exc) from None
-    _notify_accounting_changed(
-        row.get("order_code"),
-        event_type="sales_invoice_created",
-        invoice_id=row.get("id"),
-        invoice_number=row.get("invoice_number"),
-    )
-    ban_hang_cho_thu_chi.bao_hang_cho(
-        svc.repo.db, svc.repo, actor_id=user.id, order_id=row.get("order_id"),
-        order_code=row.get("order_code"), hoa_don_moi=row.get("invoice_number"),
-    )
-    # Cọc phủ trọn hóa đơn ⇒ hóa đơn vào hàng chờ chi CK / kê ngay lúc ghi.
-    bao_ck_ke(svc.repo.db, svc.repo, actor_id=user.id, order_ids=[row.get("order_id")])
-    return SalesInvoiceOut(**row)
+@router.post("/api/accounting/sales-invoices", status_code=status.HTTP_410_GONE)
+def create_sales_invoice() -> None:
+    """Đường ghi cũ (một đơn, một lượt) đã gỡ 04/12/2026: hóa đơn bán nay là chứng từ gộp nhiều đơn."""
+    raise HTTPException(status_code=status.HTTP_410_GONE, detail="Ghi hóa đơn ở mục Hóa đơn bán.")
 
 
 @router.post(
@@ -1153,6 +1132,19 @@ def mua_hang_cho_chi(
     return purchases.hang_cho_chi(q=q, supplier_id=supplier_id)
 
 
+@router.get("/api/accounting/dich-vu-cho-chi", response_model=list[DichVuChoChiOut])
+def dich_vu_cho_chi(
+    svc: Annotated[AccountingService, Depends(get_accounting_service)],
+    _: Annotated[User, Depends(require_permission(MODULE_PC, "read"))],
+    q: str | None = Query(default=None),
+    supplier_id: int | None = Query(default=None),
+):
+    """Hàng chờ chi "Dịch vụ chờ chi" của màn Phiếu chi (04/12/2026): hóa đơn mua có dòng dịch vụ còn
+    nợ, mỗi hóa đơn một dòng. Lập phiếu: `POST /api/accounting/payment-vouchers/gop` với dòng
+    `purchase_invoice_id` (hoặc `POST /api/accounting/payment-vouchers` có `purchase_invoice_id`)."""
+    return svc.dich_vu_cho_chi(q=q, supplier_id=supplier_id)
+
+
 @router.get("/api/accounting/payment-vouchers/{voucher_id}", response_model=PaymentVoucherOut)
 def get_payment_voucher(
     voucher_id: int,
@@ -1182,7 +1174,9 @@ def create_payment_voucher(
         raise _map_error(exc) from None
     if row.get("source_type") == VOUCHER_SOURCE_GIA_CONG:
         _phat_gia_cong_chi_doi()
-    purchase_code = row.get("purchase_request_code")
+    # Phiếu chi trả hóa đơn dịch vụ không có phiếu mua ⇒ không có người lập để báo, chỉ nhích màn.
+    chi_hoa_don = bool(row.get("lines")) and all(l.get("purchase_invoice_id") for l in row["lines"])
+    purchase_code = None if chi_hoa_don else row.get("purchase_request_code")
     _notify_accounting_changed(
         purchase_code or row.get("code"),
         event_type="payment_voucher_created" if purchase_code else "accounting_changed",
@@ -1535,7 +1529,7 @@ def create_supplier_refund_receipt(
 )
 def create_sales_invoice_receipt(
     invoice_id: int,
-    payload: PaymentReceiptIn,
+    payload: PhieuThuHoaDonIn,
     svc: Annotated[AccountingService, Depends(get_accounting_service)],
     user: Annotated[User, Depends(require_permission(MODULE_PT, "create"))],
 ) -> PaymentReceiptOut:

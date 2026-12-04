@@ -469,3 +469,48 @@ describe("Phiếu chi gộp từ ngăn công nợ — NPT-3", () => {
     expect(await screen.findByText("Đã lập PC-0101")).toBeInTheDocument();
   });
 });
+
+describe("Khoản dịch vụ ở Công nợ phải trả (04/12/2026)", () => {
+  const DV = {
+    ...dot, loai: "dich_vu" as const, purchase_request_id: null, purchase_invoice_id: 31, dien_giai: "Xăng dầu tháng 11",
+    code: "AA/26E 0004571", delivery_id: null, seq_no: null, delivery_date: "2026-11-20", due_date: "2026-12-20",
+    invoice_symbol: "AA/26E", invoice_number: "0004571", invoice_date: "2026-11-20", amount: 3_000_000, paid: 1_000_000,
+    con_no: 2_000_000,
+  };
+
+  beforeEach(() => {
+    payablesDetail.mockImplementation(async () => {
+      const c = chiTiet();
+      return { ...c, items: [...c.items, DV] };
+    });
+  });
+
+  it("khoản dịch vụ là một dòng nợ riêng: nhóm Dịch vụ, diễn giải, số hóa đơn, còn nợ; không vỡ khi thiếu purchase_request_id", async () => {
+    await moTabNo();
+    const bang = screen.getByRole("table", { name: "Các đợt còn nợ" });
+    const dong = within(bang).getByRole("checkbox", { name: "Chọn Dịch vụ của AA/26E 0004571" }).closest("tr")!;
+    expect(dong).toHaveTextContent("Dịch vụ");
+    expect(dong).toHaveTextContent("Xăng dầu tháng 11");
+    // Ký hiệu và số đứng hai cột riêng, diễn giải nằm ở ô Đợt tràn sang cột Ngày nhận hàng (không bị cắt).
+    expect(within(dong).getByText("0004571").closest("td")).not.toBe(within(dong).getByText("AA/26E").closest("td"));
+    expect(within(dong).getByText("Xăng dầu tháng 11").closest("td")).toHaveAttribute("colspan", "2");
+    expect(dong).toHaveTextContent("2.000.000");
+    // Nhóm riêng "Dịch vụ", không có link mở đơn mua.
+    const nhom = within(bang).getByRole("checkbox", { name: "Chọn mọi đợt còn nợ của Dịch vụ" }).closest("tr")!;
+    expect(nhom).toHaveTextContent("1 hóa đơn");
+    expect(within(nhom).queryByRole("button")).toBeNull();
+  });
+
+  it("tích khoản dịch vụ rồi Lập phiếu chi trả: payload trỏ purchase_invoice_id, không có purchase_request_id", async () => {
+    await moTabNo();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Chọn Dịch vụ của AA/26E 0004571" }));
+    const chan = document.querySelector(".kt-ngan__chan--toi") as HTMLElement;
+    expect(within(chan).getByText(/Đã chọn 1 đợt/)).toBeInTheDocument();
+    await userEvent.click(within(chan).getByRole("button", { name: "Lập phiếu chi trả" }));
+    const ngan = await screen.findByRole("dialog", { name: "Lập phiếu chi 1 khoản" });
+    await userEvent.click(within(ngan).getByRole("button", { name: "Lập phiếu chi" }));
+    await waitFor(() => expect(createVoucherGop).toHaveBeenCalled());
+    const lines = createVoucherGop.mock.calls[0][1].lines;
+    expect(lines).toEqual([{ purchase_invoice_id: 31, amount: 2_000_000 }]);
+  });
+});

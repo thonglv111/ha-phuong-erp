@@ -4,12 +4,15 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { khoangSo } from "../shared/kyKeToan";
+import { phieu } from "./components/phieuMau";
 
 const vouchers = vi.fn();
 const choChi = vi.fn();
 const traLai = vi.fn();
 const ckKe = vi.fn();
 const muaHangChoChi = vi.fn();
+const dichVuChoChi = vi.fn();
+const createVoucherGop = vi.fn();
 
 vi.mock("../../../auth/useAuth", () => ({ useAuth: () => ({ token: "token-test" }) }));
 vi.mock("../../../auth/permissions", async (goc) => ({
@@ -26,6 +29,10 @@ vi.mock("../../../api/client", async (goc) => ({
       traLaiKhachChoChi: (...a: unknown[]) => traLai(...a),
       ckKeChoChi: (...a: unknown[]) => ckKe(...a),
       muaHangChoChi: (...a: unknown[]) => muaHangChoChi(...a),
+      dichVuChoChi: (...a: unknown[]) => dichVuChoChi(...a),
+      createVoucherGop: (...a: unknown[]) => createVoucherGop(...a),
+      voucher: (...a: unknown[]) => createVoucherGop.mock.results[0]?.value ?? Promise.reject(a),
+      voucherAttachments: async () => ({ items: [] }),
     },
   },
 }));
@@ -48,6 +55,9 @@ beforeEach(() => {
   ckKe.mockResolvedValue([]);
   muaHangChoChi.mockReset();
   muaHangChoChi.mockResolvedValue([]);
+  dichVuChoChi.mockReset();
+  dichVuChoChi.mockResolvedValue([]);
+  createVoucherGop.mockReset();
   vouchers.mockImplementation(async () => traVe());
 });
 afterEach(() => window.history.replaceState(null, "", "/"));
@@ -209,9 +219,9 @@ describe("PaymentVouchersPage — nối dây", () => {
       ["", "Giấy Tân Mai", "Cọc", "PMH26-0009", "", "500.000 đ", "100.000 đ", "400.000 đ", "Lập phiếu chi"]);
     const dot = screen.getByRole("row", { name: /Đợt 1/ });
     expect([...dot.querySelectorAll("td")].map((c) => c.textContent)).toEqual(
-      ["", "Giấy Tân Mai", "Đợt 1", "HĐ 0000777 đơn PMH26-0009", "31/10/2026", "864.000 đ", "", "864.000 đ", "Lập phiếu chi"]);
-    // Ký hiệu + ngày hoá đơn ở title của ô Nguồn (như bên Phiếu thu chỉ ghi số hoá đơn).
-    expect(dot.querySelectorAll("td")[3]).toHaveAttribute("title", "Hóa đơn 1C26TAA 0000777 ngày 01/10/2026 đợt 1 đơn PMH26-0009");
+      ["", "Giấy Tân Mai", "Đợt 1", "đơn PMH26-0009", "31/10/2026", "864.000 đ", "", "864.000 đ", "Lập phiếu chi"]);
+    // Hóa đơn nhà cung cấp không còn gắn vào đợt giao (04/12/2026): ô Nguồn chỉ ghi đơn mua.
+    expect(dot.querySelectorAll("td")[3]).toHaveAttribute("title", "Đợt 1 đơn PMH26-0009");
     expect(screen.queryByRole("row", { name: /Đợt 2/ })).toBeNull();
     // Không đợt nào được cọc bù ⇒ không mọc cột Cọc trừ.
     expect(screen.queryByRole("columnheader", { name: "Cọc trừ" })).toBeNull();
@@ -300,5 +310,45 @@ describe("PaymentVouchersPage — nối dây", () => {
     // Ô tìm điền sẵn mã đơn ⇒ chỉ còn các khoản của đơn đó.
     expect(await screen.findByRole("row", { name: /Cọc/ })).toHaveTextContent("PMH26-0009");
     expect(screen.getByRole("textbox", { name: "Tìm đơn mua chờ chi" })).toHaveValue("PMH26-0009");
+  });
+
+  it("hóa đơn dịch vụ còn nợ nằm trong hàng chờ chi: dòng có số hóa đơn, diễn giải, còn nợ; lập phiếu gửi purchase_invoice_id", async () => {
+    dichVuChoChi.mockResolvedValue([{
+      purchase_invoice_id: 31, supplier_id: 4, supplier_name: "Cây xăng Hòa Bình", so_hoa_don: "AA/26E 0004571",
+      invoice_date: "2026-11-20", han: "2026-12-20", qua_han: false, dien_giai: "Xăng dầu tháng 11",
+      tien: 3_000_000, da_chi: 1_000_000, con_no: 2_000_000,
+    }]);
+    createVoucherGop.mockResolvedValue(phieu({
+      id: 700, code: "PC-261204-DV01", amount: 2_000_000, amount_vnd: 2_000_000, status: "paid",
+      source_type: "purchase_request", purchase_request_id: null, purchase_request_code: "AA/26E 0004571",
+      lines: [{
+        purchase_request_id: null, purchase_invoice_id: 31, purchase_code: null, delivery_id: null,
+        delivery_seq_no: null, invoice_number: "AA/26E 0004571", dien_giai: "Xăng dầu tháng 11", amount: 2_000_000,
+      }],
+    }));
+    window.history.replaceState(null, "", "/?man=ke-toan-phieu-chi&ky=tat_ca&the=mh");
+    const u = userEvent.setup();
+    render(<PaymentVouchersPage navigate={() => {}} />);
+    const dong = await screen.findByRole("row", { name: /Dịch vụ/ });
+    expect(dong).toHaveTextContent("Cây xăng Hòa Bình");
+    expect(dong).toHaveTextContent("AA/26E 0004571");
+    expect(dong).toHaveTextContent("Xăng dầu tháng 11");
+    expect(dong).toHaveTextContent("3.000.000 đ");
+    expect(dong).toHaveTextContent("1.000.000 đ");
+    expect(dong).toHaveTextContent("2.000.000 đ");
+    await u.click(within(dong).getByRole("button", { name: "Lập phiếu chi" }));
+    const form = await screen.findByRole("dialog", { name: "Lập phiếu chi 1 khoản" });
+    const o = within(form).getByRole("textbox", { name: /Chi lần này AA\/26E 0004571 Dịch vụ/ });
+    expect(o).toHaveValue("2.000.000");
+    await u.click(within(form).getByRole("button", { name: "Lập phiếu chi" }));
+    await waitFor(() => expect(createVoucherGop).toHaveBeenCalled());
+    const goi = createVoucherGop.mock.calls[0][1];
+    expect(goi.lines).toEqual([{ purchase_invoice_id: 31, amount: 2_000_000 }]);
+    expect(JSON.stringify(goi.lines)).not.toContain("purchase_request_id");
+    // Ngăn chi tiết của phiếu vừa lập: dòng dịch vụ hiện số hóa đơn và diễn giải, không vỡ khi thiếu phiếu mua.
+    const bang = await screen.findByRole("table", { name: "Các khoản trong phiếu" });
+    expect(bang).toHaveTextContent("AA/26E 0004571");
+    expect(bang).toHaveTextContent("Dịch vụ");
+    expect(bang).toHaveTextContent("Xăng dầu tháng 11");
   });
 });

@@ -7,6 +7,7 @@ Thu: phiếu NHÀ CUNG CẤP HOÀN TIỀN lập từ ngăn Công nợ phải tr�
 gốc; thuộc mục cố định "Nhà cung cấp hoàn tiền" và vào Công nợ phải trả của đúng NCC.
 """
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 from app.db import SessionLocal
 from app.models.order import STATUS_CANCELLED, Order
@@ -102,8 +103,7 @@ def test_tra_lai_tien_khach_cong_lai_vao_con_no_man_cong_no_phai_thu(client):
     nợ 300.000 như sổ 131 (trước 12/10/2026 màn này bỏ qua tiền trả lại, ra 200.000)."""
     h = _headers(client)
     order_id, kh = _sales_order(suffix="TL4", term_days=0)
-    r = client.post("/api/accounting/sales-invoices",
-                    json=_invoice_payload(order_id, number="70000041", amount=500_000), headers=h)
+    r = ghi_theo_payload_cu(client, h, _invoice_payload(order_id, number="70000041", amount=500_000))
     assert r.status_code == 201, r.text
     hd_id = r.json()["id"]
     r = client.post(f"/api/accounting/sales-invoices/{hd_id}/receipts", json={

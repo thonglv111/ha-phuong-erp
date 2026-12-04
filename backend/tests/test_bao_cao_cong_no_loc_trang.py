@@ -10,6 +10,7 @@ Ba luật:
 3. **Sổ chi tiết cắt trang ở máy chủ, mới nhất lên đầu**; luỹ kế không đổi vì cắt sau khi tính.
 """
 from __future__ import annotations
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 
 from tests.test_bao_cao_cong_no import _bao_cao, _dong, _ngay
 from tests.test_payables_api import (
@@ -135,11 +136,7 @@ def test_dot_con_no_cong_ra_dung_o_tuoi_no_cua_dong(client):
 def test_hoa_don_con_no_cua_khach(client):
     headers = _headers(client)
     order_id, kh_id = _sales_order(suffix="KC1", term_days=0)
-    r = client.post(
-        "/api/accounting/sales-invoices",
-        json={**_invoice_payload(order_id, number="70000031", amount=500_000), "invoice_date": _ngay(20)},
-        headers=headers,
-    )
+    r = ghi_theo_payload_cu(client, headers, {**_invoice_payload(order_id, number="70000031", amount=500_000), "invoice_date": _ngay(20)})
     assert r.status_code == 201, r.text
     tu, den = _ngay(60), _ngay(0)
 

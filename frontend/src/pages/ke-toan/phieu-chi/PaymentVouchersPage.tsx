@@ -15,7 +15,7 @@ import { Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
-  ApiError, api, type CkKeChoChi, type MuaHangChoChi, type PaymentVoucherRow, type TraLaiKhachChoChi,
+  ApiError, api, type CkKeChoChi, type DichVuChoChi, type MuaHangChoChi, type PaymentVoucherRow, type TraLaiKhachChoChi,
 } from "../../../api/client";
 import { useAuth } from "../../../auth/useAuth";
 import { useCan, useTat } from "../../../auth/permissions";
@@ -184,6 +184,8 @@ export function PaymentVouchersPage({
   // Phiếu chi gộp: các khoản đã tick cùng NCC. `lanGop` đổi sau khi lập để hàng chờ bỏ hết dấu tick.
   const [lapGop, setLapGop] = useState<{ ncc: { id: number | null; ten: string }; khoan: KhoanGop[] } | null>(null);
   const [lanGop, setLanGop] = useState(0);
+  // Hóa đơn dịch vụ còn nợ (04/12/2026) nằm chung hàng này: nạp song song, lỗi nào cũng hiện lỗi chung.
+  const [dv, setDv] = useState<DichVuChoChi[]>([]);
   const taiMh = useCallback(() => {
     if (!token) return;
     api.accounting
@@ -193,6 +195,10 @@ export function PaymentVouchersPage({
         setMhLoi(null);
       })
       .catch((e: unknown) => setMhLoi(e instanceof ApiError ? e.message : "Không tải được hàng mua hàng chờ chi."));
+    api.accounting
+      .dichVuChoChi(token)
+      .then((r) => setDv(r))
+      .catch((e: unknown) => setMhLoi(e instanceof ApiError ? e.message : "Không tải được hóa đơn dịch vụ chờ chi."));
   }, [token]);
   useEffect(() => {
     taiMh();
@@ -254,9 +260,9 @@ export function PaymentVouchersPage({
       : [{ key: "cuoc", label: "Cước chờ chi", mau: "cam" as const, count: cuoc?.length }]),
     // Đơn mua chờ chi: luôn hiện (đây là chỗ duy nhất lập phiếu theo đơn mua) — đếm ĐƠN, không cộng tiền.
     // Đếm KHOẢN (cọc, từng đợt) như dòng của hàng — cùng cách đếm "Đơn hàng chờ thu".
-    { key: "mh", label: "Mua hàng chờ chi", mau: "cam", count: mh ? dongMuaHang(mh).length : undefined },
+    { key: "mh", label: "Mua hàng chờ chi", mau: "cam", count: mh ? dongMuaHang(mh, dv).length : undefined },
     { key: "da_huy", label: "Đã hủy", mau: "xam", count: soThe?.da_huy },
-  ], [soThe, gc, gcLoi, coGc, tl, tlLoi, ck, ckLoi, cuoc, cuocLoi, coCuoc, the, mh]);
+  ], [soThe, gc, gcLoi, coGc, tl, tlLoi, ck, ckLoi, cuoc, cuocLoi, coCuoc, the, mh, dv]);
   // Trạng thái trong nút Lọc = các tab có bảng (các hàng chờ thay cả bảng nên không vào).
   const dieuKien = useMemo(
     () => [
@@ -342,9 +348,17 @@ export function PaymentVouchersPage({
         <HangChoMuaHang
           key={lanGop}
           rows={mh}
+          dichVu={dv}
           loi={mhLoi}
           tim={timMh}
           onLap={coLap ? (row, khoan) => setLapMh({ row, khoan }) : undefined}
+          onLapDichVu={coLap ? (d) => setLapGop({
+            ncc: { id: d.supplier_id, ten: d.supplier_name },
+            khoan: [{
+              purchase_request_id: null, purchase_invoice_id: d.purchase_invoice_id, ma_don: d.so_hoa_don,
+              delivery_id: null, nhan: "Dịch vụ", dien_giai: d.dien_giai, han: d.han, con: d.con_no,
+            }],
+          }) : undefined}
           onLapGop={coLap ? (ncc, khoan) => setLapGop({ ncc, khoan }) : undefined}
           onMoDon={moDonMua}
           luoi={luoiMh}

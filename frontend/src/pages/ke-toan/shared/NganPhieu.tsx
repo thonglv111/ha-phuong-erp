@@ -145,8 +145,9 @@ export function MenuThaoTac({ muc }: { muc: MucMenu[] }) {
 }
 
 /** Trạng thái khung Hủy phiếu. `goiHuy` gọi máy chủ; xong thì `onXong` nhận phiếu đã hủy.
- *  `goiHuy` null (chưa có token) ⇒ bấm Hủy không gọi gì, như bản cũ. */
-export function useHuyPhieu<T>(goiHuy: ((lyDo: string) => Promise<T>) | null, onXong: (p: T) => void) {
+ *  `goiHuy` null (chưa có token) ⇒ bấm Hủy không gọi gì, như bản cũ. `ten`: gọi đối tượng là gì trong câu báo
+ *  (mặc định "phiếu"; Hóa đơn bán "chứng từ", Hóa đơn mua "hóa đơn"). */
+export function useHuyPhieu<T>(goiHuy: ((lyDo: string) => Promise<T>) | null, onXong: (p: T) => void, ten = "phiếu") {
   const [mo, setMo] = useState(false);
   const [lyDo, setLyDoTho] = useState("");
   const [loi, setLoi] = useState<string | null>(null);
@@ -160,7 +161,7 @@ export function useHuyPhieu<T>(goiHuy: ((lyDo: string) => Promise<T>) | null, on
   async function xacNhan() {
     if (!goiHuy) return;
     if (!lyDo.trim()) {
-      setLoi("Ghi lý do để người xem sổ sau này hiểu vì sao phiếu bị hủy.");
+      setLoi(`Ghi lý do để người xem sổ sau này hiểu vì sao ${ten} bị hủy.`);
       return;
     }
     setDangHuy(true);
@@ -171,7 +172,7 @@ export function useHuyPhieu<T>(goiHuy: ((lyDo: string) => Promise<T>) | null, on
       setLyDoTho("");
       onXong(p);
     } catch (e) {
-      setLoi(e instanceof ApiError ? e.message : "Không hủy được phiếu.");
+      setLoi(e instanceof ApiError ? e.message : `Không hủy được ${ten}.`);
     } finally {
       setDangHuy(false);
     }
@@ -201,17 +202,19 @@ export function useHuyPhieu<T>(goiHuy: ((lyDo: string) => Promise<T>) | null, on
 }
 
 /** Khung viền đỏ "Hủy phiếu …" ở đầu tab Chi tiết (đặc tả PC-6, PT-2). */
-export function KhungHuyPhieu({ ma, ghi, huy }: {
+export function KhungHuyPhieu({ ma, ghi, huy, ten = "phiếu" }: {
   ma: string;
+  /** Gọi đối tượng bị huỷ là gì: mặc định "phiếu"; Hóa đơn bán gọi "chứng từ". */
+  ten?: string;
   /** Câu hệ quả, vd "Phiếu vẫn còn trong sổ với dấu Đã hủy, in ra có chữ ĐÃ HỦY. Cần chi lại thì lập phiếu mới." */
   ghi: string;
   huy: ReturnType<typeof useHuyPhieu<unknown>>;
 }) {
   return (
-    <section className="kt-khung kt-khung--do" aria-label={`Hủy phiếu ${ma}`}>
+    <section className="kt-khung kt-khung--do" aria-label={`Hủy ${ten} ${ma}`}>
       <h3>
         <Ban size={18} className="kt-do" aria-hidden="true" />
-        {`Hủy phiếu ${ma}`}
+        {`Hủy ${ten} ${ma}`}
         <button type="button" className="kt-ic" aria-label="Đóng khung hủy" title="Đóng" onClick={huy.dong}>
           <X size={16} aria-hidden="true" />
         </button>
@@ -219,7 +222,7 @@ export function KhungHuyPhieu({ ma, ghi, huy }: {
       <p className="kt-ghi">{ghi}</p>
       <div className={`kt-o${huy.loi ? " kt-o--loi" : ""}`}>
         <label htmlFor="kt-ly-do-huy">Lý do hủy <em className="kt-bb">*</em></label>
-        <textarea id="kt-ly-do-huy" autoFocus value={huy.lyDo} placeholder="VD: Ghi nhầm số tiền nên lập lại phiếu đúng"
+        <textarea id="kt-ly-do-huy" autoFocus value={huy.lyDo} placeholder={`VD: Ghi nhầm số tiền nên lập lại ${ten} đúng`}
           aria-invalid={huy.loi ? true : undefined}
           onChange={(e) => huy.setLyDo(e.target.value)} />
         {huy.loi && (
@@ -232,7 +235,7 @@ export function KhungHuyPhieu({ ma, ghi, huy }: {
       <div className="kt-khung__nut">
         <button type="button" className="kt-btn kt-btn--tron" onClick={huy.dong}>Đóng</button>
         <button type="button" className="kt-btn kt-btn--do" disabled={huy.dangHuy} onClick={() => void huy.xacNhan()}>
-          {huy.dangHuy ? "Đang hủy…" : "Hủy phiếu"}
+          {huy.dangHuy ? "Đang hủy…" : `Hủy ${ten}`}
         </button>
       </div>
     </section>

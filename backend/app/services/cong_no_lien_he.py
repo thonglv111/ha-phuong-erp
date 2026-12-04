@@ -54,6 +54,8 @@ def dong_con(
     `repo.lan_thu_cuoi_cong_no()` (None = bỏ lần thu gần nhất), `ky` = (từ, đến) để cộng bán trong kỳ."""
     don_lh = {r["order_id"]: (r["customer_id"], r.get("contact_id")) for r in rows}
     hd_lh = {r["invoice_id"]: (r["customer_id"], r.get("contact_id")) for r in rows}
+    phan_lh = {(r["invoice_id"], r["order_id"]): (r["customer_id"], r.get("contact_id")) for r in rows}
+    hd_no: dict[tuple, set] = {}
     con: dict[tuple, dict] = {}
 
     def lay(cid, lh) -> dict:
@@ -64,12 +66,14 @@ def dong_con(
 
     for r in rows:
         m = lay(r["customer_id"], r.get("contact_id"))
-        if ky is not None and ky[0] <= r["invoice_date"] <= ky[1]:
+        if ky is not None and ky[0] <= r["ngay_chung_tu"] <= ky[1]:
             m["ban_trong_ky"] += r["amount"]
         no = r["remaining_amount"]
         if no <= 0:
             continue
-        m["invoice_count"] += 1
+        # Đếm CHỨNG TỪ còn nợ của người này, không đếm phần.
+        hd_no.setdefault((r["customer_id"], r.get("contact_id")), set()).add(r["invoice_id"])
+        m["invoice_count"] = len(hd_no[(r["customer_id"], r.get("contact_id"))])
         m["total_due"] += no
         tre = (hom_nay - r["due_date"]).days if r["due_date"] is not None and r["due_date"] < hom_nay else 0
         if tre > 0:
@@ -81,11 +85,11 @@ def dong_con(
         m["aging"][khoa]["count"] += 1
 
     for hd_id, don_id, tien in thu_dong:
-        k = hd_lh.get(hd_id) if hd_id is not None else don_lh.get(don_id)
+        k = (phan_lh.get((hd_id, don_id)) or hd_lh.get(hd_id)) if hd_id is not None else don_lh.get(don_id)
         if k is not None:
             lay(*k)["received_in_period"] += int(tien)
     for hd_id, don_id, ngay, _, tien in lan_thu or []:
-        k = hd_lh.get(hd_id) if hd_id is not None else don_lh.get(don_id)
+        k = (phan_lh.get((hd_id, don_id)) or hd_lh.get(hd_id)) if hd_id is not None else don_lh.get(don_id)
         if k is not None and k in con and con[k]["thu_gan_nhat_ngay"] is None:
             con[k]["thu_gan_nhat_ngay"] = ngay
             con[k]["thu_gan_nhat_tien"] = int(tien)
@@ -171,9 +175,10 @@ def so_chi_tiet(repo, *, doi_tuong_id: int, lien_he: int, tu_ngay: date, den_nga
     hoa_don = [hd for hd in hoa_don if khop(lh_don.get(hd.order_id), lien_he)]
 
     def don_cua(hd_id, don_id, hd_obj=None):
-        if hd_id is not None:
-            return don_hd.get(hd_id) or getattr(hd_obj, "order_id", None)
-        return don_id
+        # Dòng thu mang sẵn đơn của phần; chỉ phiếu cũ không có dòng mới phải suy từ chứng từ.
+        if don_id is not None:
+            return don_id
+        return don_hd.get(hd_id) if hd_id is not None else None
 
     giu = []
     for p in phieu:

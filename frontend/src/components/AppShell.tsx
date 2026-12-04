@@ -29,6 +29,7 @@ import { soKetQuaKiemCuoi, toastKhoNhapThanhPham } from "../pages/kcs/kcsNhan";
 import { num } from "../pages/keHoachSxShared";
 import { kenhCuaNav, loiNhacCua, navCuaKenh } from "../lib/thongBaoMan";
 import { toLaDauTien } from "../lib/banToLa";
+import { SU_KIEN_TOAST, type SacToast } from "../lib/toastNoi";
 import type { KhoNhapSeed } from "../pages/KhoDeNghiPage";
 // Danh mục rebuild (config .tsx — render pill JSX). Nạp TĨNH: bảng này quyết định định tuyến
 // (`REBUILD_CONFIGS[baseId]`) nên phải có ngay, không chờ được.
@@ -106,6 +107,10 @@ const PaymentVouchersPage = lazy(() =>
   import("../pages/ke-toan/phieu-chi").then((m) => ({ default: m.PaymentVouchersPage })));
 const PaymentReceiptsPage = lazy(() =>
   import("../pages/ke-toan/phieu-thu").then((m) => ({ default: m.PaymentReceiptsPage })));
+const HoaDonBanPage = lazy(() =>
+  import("../pages/ke-toan/hoa-don-ban").then((m) => ({ default: m.HoaDonBanPage })));
+const HoaDonMuaPage = lazy(() =>
+  import("../pages/ke-toan/hoa-don-mua").then((m) => ({ default: m.HoaDonMuaPage })));
 const AccountingBankAccountsPage = lazy(() =>
   import("../pages/ke-toan/tk-ngan-hang").then((m) => ({ default: m.AccountingBankAccountsPage })));
 const TaiSanPage = lazy(() => import("../pages/tai-san").then((m) => ({ default: m.TaiSanPage })));
@@ -142,8 +147,11 @@ export interface NavParams {
   openQuoteId?: number;
   /** Open this order's detail on the Đơn hàng bán screen. */
   openOrderId?: number;
-  /** Đi kèm `openOrderId`: mở ngăn đơn ở chặng Hóa đơn (liên kết từ Công nợ phải thu). */
-  openOrderChang?: "hoadon";
+  /** Mở Hóa đơn bán (04/12/2026) lọc sẵn theo đơn này: dải "Đơn …" có nút bỏ lọc, kỳ để Tất cả. `ma` có
+   *  thì dải hiện mã ngay, không thì màn tự đọc mã đơn. */
+  locHoaDonBanDon?: { id: number; ma: string | null };
+  /** Mở Hóa đơn bán và bung thẳng màn ghi chứng từ ở Bước 1 với khách này chọn sẵn (từ hàng chờ). */
+  ghiHoaDonBanKhach?: number;
   /** Màn Đơn hàng thương mại: mở trang Tạo đơn điền sẵn từ báo giá thương mại này (id). */
   taoTuBaoGia?: number;
   /** Mở thẳng hồ sơ của đúng khách này ở màn Khách hàng (nút "Hồ sơ khách hàng" ở Công nợ phải thu). */
@@ -356,6 +364,15 @@ export function AppShell() {
     },
     [],
   );
+  // Màn con (vd dòng Máy chấm công) bắn toast qua `phatToast` (lib/toastNoi.ts).
+  useEffect(() => {
+    const nghe = (ev: Event) => {
+      const d = (ev as CustomEvent<{ text: string; tone: SacToast }>).detail;
+      if (d?.text) pushToast(d.text, d.tone ?? "info");
+    };
+    window.addEventListener(SU_KIEN_TOAST, nghe);
+    return () => window.removeEventListener(SU_KIEN_TOAST, nghe);
+  }, [pushToast]);
 
   // Single navigation entrypoint: switches the active screen AND carries an optional
   // payload (pinned customer / document to open). A fresh params OBJECT each call does
@@ -950,6 +967,20 @@ export function AppShell() {
         e.decision === "approved" ? "ok" : "warn",
       );
       napBadge("tat_ca", reloadBadges);
+    } else if (e.type === "device_decision") {
+      // Máy chấm công của chính mình vừa được duyệt / từ chối / thu hồi (04/12/2026). Lý do từ chối nằm ở
+      // dòng Máy chấm công — màn "Chấm công của tôi" tự nạp lại theo eventTick.
+      const ghiChu = e.note?.trim();
+      pushToast(
+        e.decision === "approved"
+          ? "✓ Máy chấm công đã được duyệt"
+          : `✕ Máy chấm công ${e.decision === "rejected" ? "bị từ chối" : "đã bị thu hồi"}${ghiChu ? `: ${ghiChu}` : ""}`,
+        e.decision === "approved" ? "ok" : "warn",
+      );
+      napBadge("tat_ca", reloadBadges);
+    } else if (readable.has("cham_cong") && e.type === "device_pending_changed") {
+      // Có yêu cầu máy chấm công mới/huỷ → người duyệt refetch (tab Máy chấm công tự tải lại theo eventTick).
+      napBadge("tat_ca", reloadBadges);
     } else if (readable.has("cham_cong") && e.type === "adjust_pending_changed") {
       // Có yêu cầu chỉnh công mới/huỷ → người duyệt refetch (tab đang mở tự tải lại theo eventTick).
       napBadge("tat_ca", reloadBadges);
@@ -995,8 +1026,7 @@ export function AppShell() {
       (readable.has("ke_toan") || readable.has("phieu_chi")) &&
       (e.type === "purchase_delivery_created" ||
         e.type === "purchase_delivery_updated" ||
-        e.type === "purchase_delivery_deleted" ||
-        e.type === "purchase_invoice_updated") &&
+        e.type === "purchase_delivery_deleted") &&
       e.actor_user_id !== user?.id
     ) {
       const code = e.code ? ` ${e.code}` : "";
@@ -1007,10 +1037,8 @@ export function AppShell() {
         );
       } else if (e.type === "purchase_delivery_updated") {
         pushToast(`Đợt giao của đơn mua hàng${code} đã được cập nhật`, "info");
-      } else if (e.type === "purchase_delivery_deleted") {
-        pushToast(`Đợt giao của đơn mua hàng${code} đã được xóa`, "warn");
       } else {
-        pushToast(`Hóa đơn của đơn mua hàng${code} đã được cập nhật`, "info");
+        pushToast(`Đợt giao của đơn mua hàng${code} đã được xóa`, "warn");
       }
       napBadge("tat_ca", reloadBadges);
     } else if (
@@ -1460,8 +1488,8 @@ export function AppShell() {
         );
       case "don-hang-ban":
       case "don-hang-thuong-mai":
-        // Drawer đơn bày tiến độ (sản xuất · kho · giao) và hoá đơn (kế toán) — hai tick riêng, thay cho
-        // hai kênh SSE mà drawer từng tự mở (28/09/2026). Đơn hàng thương mại (In Hà Phương, 30/11/2026)
+        // Drawer đơn bày tiến độ (sản xuất · kho · giao), tick riêng thay cho kênh SSE mà drawer từng tự
+        // mở (28/09/2026); hóa đơn đã gỡ khỏi ngăn đơn (04/12/2026). Đơn hàng thương mại (In Hà Phương, 30/11/2026)
         // là cùng màn, chỉ khác loại đơn; `key` riêng để đổi màn là dựng lại, không mang state sang.
         return (
           <DonHangBanPage
@@ -1469,10 +1497,8 @@ export function AppShell() {
             loai={baseId === "don-hang-thuong-mai" ? "thuong_mai" : "san_xuat"}
             navigate={navigate}
             openOrderId={navParams?.openOrderId ?? null}
-            openOrderChang={navParams?.openOrderChang ?? null}
             taoTuBaoGia={navParams?.taoTuBaoGia ?? null}
             eventTick={tickCua("ban_hang", "san_xuat", "kho", "giao_hang")}
-            keToanTick={tickCua("mua_ke_toan")}
           />
         );
       case "bao-cao-kinh-doanh":
@@ -1623,6 +1649,17 @@ export function AppShell() {
         return <AccountingBankAccountsPage navigate={navigate} eventTick={tickCua("mua_ke_toan", "ban_hang")} />;
       case "tai-san":
         return <TaiSanPage />;
+      case "ke-toan-hoa-don-ban":
+        return (
+          <HoaDonBanPage
+            navigate={navigate}
+            eventTick={tickCua("mua_ke_toan", "ban_hang", "giao_hang")}
+            locDon={navParams?.locHoaDonBanDon ?? null}
+            ghiKhach={navParams?.ghiHoaDonBanKhach ?? null}
+          />
+        );
+      case "ke-toan-hoa-don-mua":
+        return <HoaDonMuaPage eventTick={tickCua("mua_ke_toan", "khvt")} />;
       case "ke-toan-phieu-thu":
         return (
           <PaymentReceiptsPage

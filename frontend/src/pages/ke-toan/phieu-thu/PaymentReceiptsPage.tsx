@@ -35,6 +35,7 @@ import { COT_PHIEU_THU, ReceiptsTable } from "./components/ReceiptsTable";
 import { DepositReceiptDialog } from "./modals/DepositReceiptDialog";
 import { OtherReceiptDialog } from "./modals/OtherReceiptDialog";
 import { PaymentReceiptDialog } from "./PaymentReceiptDialog";
+import { khoaPhan } from "../shared/phanHoaDon";
 import { PAGE_SIZE } from "./shared/constants";
 import {
   CAU_HINH_LOC_PT,
@@ -330,7 +331,7 @@ export function PaymentReceiptsPage({
       )}
       {lapDh?.loai === "hoa_don" && lapDh.r.customer_id != null && (
         <ThuTienHoaDon
-          key={lapDh.r.invoice_id}
+          key={khoaPhan(lapDh.r)}
           item={hoaDonThanhDongCongNo(lapDh.r)}
           customerId={lapDh.r.customer_id}
           customerName={lapDh.r.customer_name ?? ""}
@@ -372,9 +373,11 @@ export function PaymentReceiptsPage({
 function hoaDonThanhDongCongNo(h: HoaDonChoThu): ReceivableItemRow {
   return {
     invoice_id: h.invoice_id,
+    part_id: h.part_id,
     invoice_symbol: h.invoice_symbol,
     invoice_number: h.invoice_number,
-    invoice_date: h.invoice_date,
+    invoice_date: h.invoice_date ?? h.ngay_chung_tu ?? "",
+    ngay_chung_tu: h.ngay_chung_tu,
     order_id: h.order_id,
     order_code: h.order_code,
     customer_id: h.customer_id,

@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hóa đơn bán và Hóa đơn mua: bản vẽ lần 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f8fafc;--canvas:#fff;--ink:#0f172a;--ash:#475569;--ash-2:#64748b;
+  --rust:#c5400a;--rule:#cbd5e1;--rule-soft:#e2e8f0;--rule-hair:#f1f5f9;--charcoal:#0f172a;
+  --tt-vang-bg:#fef3c7;--tt-vang-fg:#b45309;--tt-vang-dot:#f59e0b;
+  --tt-cam-bg:#ffedd5;--tt-cam-fg:#c2410c;--tt-cam-dot:#f97316;
+  --tt-xanh-bg:#dbeafe;--tt-xanh-fg:#1d4ed8;--tt-xanh-dot:#3b82f6;
+  --tt-cyan-bg:#cffafe;--tt-cyan-fg:#0e7490;--tt-cyan-dot:#06b6d4;
+  --tt-tim-bg:#ede9fe;--tt-tim-fg:#6d28d9;--tt-tim-dot:#8b5cf6;
+  --tt-ngoc-bg:#ccfbf1;--tt-ngoc-fg:#0f766e;--tt-ngoc-dot:#14b8a6;
+  --tt-la-bg:#dcfce7;--tt-la-fg:#15803d;--tt-la-dot:#22c55e;
+  --tt-do-bg:#fee2e2;--tt-do-fg:#b91c1c;--tt-do-dot:#ef4444;
+  --tt-xam-bg:#e5e7eb;--tt-xam-fg:#374151;--tt-xam-dot:#6b7280;
+  --tt-slate-bg:#f1f5f9;--tt-slate-fg:#475569;--tt-slate-dot:#94a3b8;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#e9edf2;color:var(--ink);font:13.5px/1.45 "Be Vietnam Pro",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+b,strong,h1,h2,h3,h4,th{font-weight:500}
+button,input,select{font:inherit;color:inherit}
+.doc{max-width:1600px;margin:0 auto;padding:28px 24px 80px}
+.doc h1{font-size:24px;margin:0 0 6px}
+.doc h2{font-size:17px;margin:30px 0 8px}
+.doc h3{font-size:14px;margin:0 0 8px;color:var(--ash)}
+.doc p{color:var(--ash);max-width:1100px;margin:4px 0}
+.sw{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sw.top{position:sticky;top:0;z-index:40;background:#e9edf2;padding:12px 0 10px;border-bottom:1px solid var(--rule);margin-top:16px}
+.sw.sub{margin:18px 0 6px}
+.sw .lb{color:var(--ash-2);font-size:12.5px;margin-right:4px}
+.pill{border:1px solid var(--rule);background:#fff;border-radius:8px;padding:5px 14px;cursor:pointer;color:var(--ash)}
+.pill:hover{background:var(--rule-hair)}
+.pill.on{border-color:var(--ink);color:var(--ink)}
+.pa{display:none}.pa.on{display:block}
+.note{background:#fff;border:1px solid var(--rule-soft);border-radius:10px;padding:12px 16px;margin:14px 0;max-width:1100px}
+.note h2{margin:0 0 6px;font-size:16px}
+.note ul{margin:4px 0;padding-left:18px;color:var(--ash)}
+.note li{margin:3px 0}
+.scroll{overflow-x:auto;padding-bottom:6px}
+.frame{background:var(--paper);border:1px solid var(--rule);border-radius:12px;overflow:hidden;min-width:1380px}
+.fh{background:#fff;border-bottom:1px solid var(--rule-soft);padding:9px 20px;display:flex;align-items:center;gap:10px;color:var(--ash);font-size:13px}
+.fh .path{color:var(--ash-2)}
+.cap{color:var(--ash-2);font-size:12.5px;margin:18px 0 6px}
+.cap.big{color:var(--ink);font-size:15px;margin:30px 0 4px}
+.tool{display:flex;align-items:center;gap:8px;padding:12px 20px 10px;flex-wrap:wrap}
+.tool h2{font-size:18px;margin:0 10px 0 0;font-weight:500}
+.sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--rule);background:#fff;border-radius:7px;padding:4px 11px;font-size:13px;cursor:pointer;white-space:nowrap;color:var(--ink)}
+.btn:hover{background:var(--rule-hair)}
+.btn.pri{background:var(--rust);border-color:var(--rust);color:#fff}
+.btn.pri:hover{background:#a8350a}
+.btn.sel{border-color:var(--ink)}
+.btn .lb{color:var(--ash-2)}
+.btn.sm{padding:2px 9px;font-size:12.5px}
+.seg{display:inline-flex;gap:6px;flex-wrap:wrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--rust);display:inline-block}
+.search{border:1px solid var(--rule);background:#fff;border-radius:7px;padding:4px 10px;width:230px;color:var(--ash-2)}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 9px 1px 7px;font-size:12px;white-space:nowrap}
+.chip i{width:6px;height:6px;border-radius:50%;display:inline-block}
+.chip.la{background:var(--tt-la-bg);color:var(--tt-la-fg)}.chip.la i{background:var(--tt-la-dot)}
+.chip.cam{background:var(--tt-cam-bg);color:var(--tt-cam-fg)}.chip.cam i{background:var(--tt-cam-dot)}
+.chip.xam{background:var(--tt-xam-bg);color:var(--tt-xam-fg)}.chip.xam i{background:var(--tt-xam-dot)}
+.chip.tim{background:var(--tt-tim-bg);color:var(--tt-tim-fg)}.chip.tim i{background:var(--tt-tim-dot)}
+.chip.ngoc{background:var(--tt-ngoc-bg);color:var(--tt-ngoc-fg)}.chip.ngoc i{background:var(--tt-ngoc-dot)}
+.chip.slate{background:var(--tt-slate-bg);color:var(--tt-slate-fg)}.chip.slate i{background:var(--tt-slate-dot)}
+.chip.xanh{background:var(--tt-xanh-bg);color:var(--tt-xanh-fg)}.chip.xanh i{background:var(--tt-xanh-dot)}
+.chip.vang{background:var(--tt-vang-bg);color:var(--tt-vang-fg)}.chip.vang i{background:var(--tt-vang-dot)}
+.chip.cyan{background:var(--tt-cyan-bg);color:var(--tt-cyan-fg)}.chip.cyan i{background:var(--tt-cyan-dot)}
+.chip.do{background:var(--tt-do-bg);color:var(--tt-do-fg)}.chip.do i{background:var(--tt-do-dot)}
+.tag{display:inline-block;background:var(--rule-hair);border:1px solid var(--rule-soft);border-radius:4px;padding:0 6px;font-size:12px;line-height:19px;white-space:nowrap;color:var(--ink)}
+.tag.mo{color:var(--ash-2)}
+.mut{color:var(--ash-2)}
+.gw{margin:0 20px;background:#fff;border:1px solid var(--rule-soft);border-radius:8px;overflow-x:auto}
+table.g{border-collapse:collapse;width:100%;font-size:13px}
+table.g th{height:34px;padding:0 10px;text-align:left;color:var(--ash-2);font-size:12px;background:var(--paper);border-bottom:1px solid var(--rule-soft);white-space:nowrap}
+table.g td{height:34px;padding:0 10px;border-bottom:1px solid var(--rule-hair);white-space:nowrap}
+table.g tr:hover td{background:var(--rule-hair)}
+table.g .r{text-align:right}
+table.g tr.on td{background:#fff;box-shadow:inset 0 1px 0 var(--ink),inset 0 -1px 0 var(--ink)}
+table.g tr.on td:first-child{box-shadow:inset 0 1px 0 var(--ink),inset 0 -1px 0 var(--ink),inset 1px 0 0 var(--ink)}
+table.g tr.on td:last-child{box-shadow:inset 0 1px 0 var(--ink),inset 0 -1px 0 var(--ink),inset -1px 0 0 var(--ink)}
+table.g tr.grp td{background:var(--paper);color:var(--ash)}
+table.g tr.grp:hover td{background:var(--paper)}
+table.g tr.sum td{background:var(--paper)}
+table.g tr.sum:hover td{background:var(--paper)}
+.neg{color:var(--tt-do-fg)}
+.pager{display:flex;align-items:center;gap:12px;padding:10px 20px 14px;color:var(--ash);font-size:12.5px;flex-wrap:wrap}
+.pager .pg{display:inline-flex;gap:4px}
+.pager .pg span{border:1px solid var(--rule);background:#fff;border-radius:6px;min-width:26px;height:26px;display:grid;place-items:center}
+.pager .pg span.on{border-color:var(--ink);color:var(--ink)}
+.in{border:1px solid var(--rule);background:#fff;border-radius:6px;padding:3px 8px;height:28px;min-width:0}
+.in.r{text-align:right}
+.in.ph{color:var(--ash-2)}
+.in.lock{background:var(--rule-hair);color:var(--ash)}
+.fld{display:flex;flex-direction:column;gap:3px}
+.fld label{font-size:12px;color:var(--ash-2)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.chk{width:15px;height:15px;accent-color:var(--rust);vertical-align:middle;margin:0}
+.stage{background:#cfd6df;padding:18px;display:flex;gap:18px;align-items:flex-start}
+.drawer{background:#fff;border:1px solid var(--rule);border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,.14);display:flex;flex-direction:column}
+.dh{padding:12px 16px;border-bottom:1px solid var(--rule-soft)}
+.dh h3{margin:0;color:var(--ink);font-size:15px}
+.dh .sub{color:var(--ash-2);font-size:12.5px;margin-top:3px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.dtabs{display:flex;gap:22px;padding:0 16px;border-bottom:1px solid var(--rule-soft)}
+.dtabs span{padding:9px 0 8px;color:var(--ash-2);cursor:pointer;border-bottom:2px solid transparent}
+.dtabs span.on{color:var(--ink);border-bottom-color:var(--ink)}
+.db{padding:12px 16px;flex:1}
+.df{padding:10px 16px;border-top:1px solid var(--rule-soft);display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--paper)}
+.steps{display:flex;gap:8px;align-items:center;margin-top:8px}
+.steps span{border:1px solid var(--rule);border-radius:999px;padding:1px 11px;color:var(--ash-2);font-size:12.5px}
+.steps span.on{border-color:var(--ink);color:var(--ink)}
+.luot{border:1px solid var(--rule-soft);border-radius:8px;padding:8px 10px;margin:6px 0;display:flex;gap:10px;align-items:flex-start;background:#fff;cursor:pointer}
+.luot:hover{background:var(--rule-hair)}
+.luot.on{border-color:var(--ink)}
+.luot .m{flex:1;min-width:0}
+.luot .t1{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.luot .t2{color:var(--ash-2);font-size:12.5px;margin-top:3px}
+.luot .v{text-align:right;white-space:nowrap}
+.dongh{margin:12px 0 4px;color:var(--ash);font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.alert{border:1px solid var(--tt-vang-dot);background:var(--tt-vang-bg);color:var(--tt-vang-fg);border-radius:8px;padding:7px 11px;font-size:12.5px}
+.alert.info{border-color:var(--tt-xanh-dot);background:var(--tt-xanh-bg);color:var(--tt-xanh-fg)}
+.alert.warn{border-color:var(--tt-cam-dot);background:var(--tt-cam-bg);color:var(--tt-cam-fg)}
+.box{border:1px solid var(--rule-soft);border-radius:8px;background:#fff;padding:10px 12px}
+.box h4{margin:0 0 8px;font-size:13px;color:var(--ash)}
+.tot{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
+.tot .k{color:var(--ash-2);font-size:12px;margin-right:6px}
+.pane{display:none}.pane.on{display:block}
+.two{display:grid;grid-template-columns:420px 1fr;gap:0;min-height:560px}
+.two .lc{border-right:1px solid var(--rule-soft);padding:12px 16px;background:var(--paper)}
+.two .rc{padding:12px 16px;background:#fff}
+.help{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.help div{border:1px solid var(--rule-soft);border-radius:8px;padding:8px 10px;background:#fff;font-size:12.5px;color:var(--ash)}
+.help .btn{margin-bottom:6px}
+.lbl{display:inline-block;border:1px dashed var(--ash-2);border-radius:999px;padding:0 9px;font-size:12px;color:var(--ash)}
+.lbl.moi{border-style:solid;border-color:var(--tt-xanh-dot);color:var(--tt-xanh-fg);background:var(--tt-xanh-bg)}
+.lbl.chon{border-style:solid;border-color:var(--tt-la-dot);color:var(--tt-la-fg);background:var(--tt-la-bg)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.cmp h3{margin:0 0 8px;font-size:14px;color:var(--ink)}
+/* ngăn Đơn hàng bán */
+.dhb{display:grid;grid-template-columns:1fr 262px;gap:14px;padding:12px 16px;background:var(--paper);flex:1}
+.chang{display:flex;gap:8px;margin-bottom:10px}
+.chang>div{flex:1;border:1px solid var(--rule-soft);border-radius:8px;padding:6px 10px;background:#fff;min-width:0}
+.chang>div.on{border-color:var(--ink)}
+.chang .n{display:flex;gap:6px;align-items:center}
+.chang .s{color:var(--ash-2);font-size:12px;margin-top:1px}
+.card{border:1px solid var(--rule-soft);border-radius:8px;background:#fff;padding:10px 12px;margin-bottom:10px}
+.card h4{margin:0 0 8px;font-size:13px;color:var(--ash)}
+.card.bo{border:1px dashed var(--tt-do-dot);position:relative}
+.card.bo .gan{position:absolute;right:10px;top:8px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:13px}
+.kv span:first-child{color:var(--ash-2)}
+.kv.tong{border-top:1px solid var(--rule-soft);margin-top:3px;padding-top:6px}
+/* thanh bên */
+.sb{width:250px;background:#fff;border:1px solid var(--rule);border-radius:10px;padding:10px}
+.sb .gh{color:var(--ash-2);font-size:12px;padding:8px 8px 4px}
+.sb .it{display:flex;align-items:center;gap:8px;padding:0 10px;height:34px;border:1px solid transparent;border-radius:7px;color:var(--ash)}
+.sb .it:hover{background:var(--rule-hair)}
+.sb .it.on{border-color:var(--ink);color:var(--ink)}
+.sb .it .sp{flex:1}
+/* hộp đợt giao */
+.dlg{background:#fff;border:1px solid var(--rule);border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,.14)}
+.dlg .cols{display:grid;grid-template-columns:1fr 290px;gap:0}
+.dlg .cl{padding:12px 16px;border-right:1px solid var(--rule-soft)}
+.dlg .cr{padding:12px 16px;background:var(--paper);display:flex;flex-direction:column;gap:12px}
+.tha{border:1px dashed var(--rule);border-radius:8px;padding:10px;color:var(--ash-2);font-size:12.5px;background:#fff}
+.fchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--rule-soft);border-radius:6px;background:#fff;padding:1px 8px;font-size:12.5px;margin-top:6px}
+.bo-in{border:1px dashed var(--tt-do-dot);border-radius:8px;padding:8px;position:relative}
+.bo-in .gan{position:absolute;right:8px;top:-9px;background:var(--paper)}
+/* hàng chọn của hóa đơn mua */
+.mhead{display:grid;grid-template-columns:20px 1fr 64px 64px 70px;gap:8px;padding:2px 8px;color:var(--ash-2);font-size:12px}
+.mrow{display:grid;grid-template-columns:20px 1fr 64px 64px 70px;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--rule-soft);border-radius:8px;margin:4px 0;background:#fff;cursor:pointer}
+.mrow:hover{background:var(--rule-hair)}
+.mrow.on{border-color:var(--ink)}
+.mrow .r{text-align:right}
+.mrow .t{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.ln{height:1px;background:var(--rule-soft);margin:10px 0}
+.loc-ban{display:flex;align-items:center;gap:8px;padding:0 20px 10px;flex-wrap:wrap}
+.vao{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:8px 0 14px}
+.vao .box{min-height:150px}
+.vao .btn.sel{border-color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>Hóa đơn bán và Hóa đơn mua: bản vẽ lần 2</h1>
+  <p>Mockup cho spec 04/12/2026 sau khi chủ dự án chốt: bỏ toàn bộ phần nhập liệu và hiển thị hóa đơn khỏi Đơn hàng bán và Phiếu mua hàng, mọi thứ hóa đơn đi qua hai module Kế toán. Dữ liệu là mẫu, mã đơn và phiếu là mã giả.</p>
+  <div class="sw top" data-g="main">
+    <span class="lb">Phần</span>
+    <button class="pill on" data-t="0">0. Thay đổi ở màn cũ</button>
+    <button class="pill" data-t="1">1. Hóa đơn bán</button>
+    <button class="pill" data-t="2">2. Hóa đơn mua</button>
+  </div>
+  <section class="pa on" data-g="main" data-t="0" id="s0"></section>
+  <section class="pa" data-g="main" data-t="1" id="s1"></section>
+  <section class="pa" data-g="main" data-t="2" id="s2"></section>
+</div>
+
+<script>
+/* ---------- mảnh dùng chung ---------- */
+const chip=(c,t)=>`<span class="chip ${c}"><i></i>${t}</span>`;
+const tag=(t,m)=>`<span class="tag ${m?'mo':''}">${t}</span>`;
+const LOAI={goc:chip('slate','Gốc'),thay:chip('tim','Thay thế'),dc:chip('ngoc','Điều chỉnh')};
+const TT={ok:chip('la','Còn hiệu lực'),bi:chip('cam','Bị thay thế'),huy:chip('xam','Huỷ')};
+const KS='1C26TAA';
+const so=(n)=>tag(KS)+' '+tag(n);
+const khong=tag('Không số','mo');
+const num=(s,cls='')=>`<td class="r ${cls}">${s}</td>`;
+const inp=(v,w,r)=>`<input class="in ${r?'r':''}" style="width:${w}px" value="${v}">`;
+const pagerHTML=(a,b,n,unit)=>`<div class="pager"><span>Hiển thị ${a} đến ${b} trên ${n} ${unit}</span><span class="sp"></span>
+  <span>Số dòng mỗi trang</span><button class="btn sm">25 ▾</button>
+  <span class="pg"><span>‹</span><span class="on">1</span>${n>25?'<span>2</span><span>3</span><span>…</span><span>8</span>':''}<span>›</span></span></div>`;
+
+/* ======================================================================
+   PHẦN 0. THAY ĐỔI Ở MÀN CŨ
+   ====================================================================== */
+function ngoDonBan(sau){
+  const chang=[
+    ['Chốt','12/11/2026',1,0],['Cọc','đủ 30%',1,0],['Sản xuất','đang làm 2 trên 3 món',1,0],['Giao','đã giao 1 trên 2 lượt',0,1]];
+  const cs=chang.map(c=>`<div class="${c[3]?'on':''}"><div class="n">${c[2]?chip('la','Xong'):chip('vang','Đang')}<span>${c[0]}</span></div><div class="s">${c[1]}</div></div>`).join('');
+  const hd5=sau?'':`<div class="bo-in" style="margin-bottom:0;flex:1;min-width:0"><span class="lbl gan" style="background:#fff">Bỏ</span><div class="n" style="display:flex;gap:6px;align-items:center">${chip('vang','Đang')}<span>Hóa đơn</span></div><div class="s mut" style="font-size:12px">ghi một phần</div></div>`;
+  const khoiHD=sau?'':`<div class="card bo"><span class="lbl gan">Bỏ cả khối</span><h4>Hóa đơn</h4>
+    <div class="kv"><span>Tổng đơn</span><span>29.376.000</span></div>
+    <div class="kv"><span>Đã giao</span><span>19.062.000</span></div>
+    <div class="kv"><span>Đã giao chưa ghi</span><span>12.852.000</span></div>
+    <div class="kv"><span>Đã ghi hóa đơn</span><span>6.210.000</span></div>
+    <div class="kv tong"><span>Còn phải thu</span><span>6.210.000</span></div>
+    <div class="dongh" style="margin-top:8px">Hóa đơn ghi theo từng lượt khách đã nhận. Chỉ hóa đơn đã ghi mới thành công nợ phải thu.</div>
+    <div class="luot" style="cursor:default"><div class="m"><div class="t1">${tag('Lượt 1')} ${chip('la','Đã ghi')} ${tag('1C26TAA')} ${tag('00000170')}</div></div><div class="v">6.210.000</div></div>
+    <div class="luot" style="cursor:default"><div class="m"><div class="t1">${tag('Lượt 2')} ${chip('vang','Chưa ghi')}</div></div><div class="v"><button class="btn sm">Ghi hóa đơn</button></div></div></div>`;
+  return `<div class="drawer" style="width:900px;flex:none">
+    <div class="dh"><div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><h3>Đơn hàng bán DH184</h3>
+      <div class="sub">Bao bì Hải Long ${chip('xanh','Đã chốt')} ${tag('Sản xuất')}</div></div>
+      <button class="btn">Sửa</button><button class="btn">In</button></div></div>
+    <div class="dtabs"><span class="on">Tổng quan</span><span>Hàng hóa</span><span>Nhật ký</span></div>
+    <div class="dhb">
+      <div>
+        <div class="chang">${cs}${hd5}</div>
+        <div class="card"><h4>Giao hàng</h4>
+          <table class="g"><thead><tr><th>Mặt hàng</th><th class="r">Đặt</th><th class="r">Đã giao</th><th class="r">Còn lại</th></tr></thead><tbody>
+          <tr><td>Hộp giấy Ivory</td><td class="r">3.000</td><td class="r">3.000</td><td class="r">0</td></tr>
+          <tr><td>Nhãn decal PP</td><td class="r">5.000</td><td class="r">5.000</td><td class="r">0</td></tr>
+          <tr><td>Catalogue A4 16 trang</td><td class="r">500</td><td class="r">0</td><td class="r">500</td></tr></tbody></table>
+          <div class="dongh">Các lượt giao ${tag('Lượt 1 ngày 24/11')} ${chip('la','Thành công')} ${tag('Lượt 2 ngày 05/12')} ${chip('cyan','Đang giao')}</div>
+        </div>
+        ${khoiHD}
+      </div>
+      <div>
+        <div class="card"><h4>Đơn hàng</h4>
+          <div class="kv"><span>Nguồn</span><span>BG-0412 ${tag('bản 2')}</span></div>
+          <div class="kv"><span>Loại đơn</span><span>Đơn mới</span></div>
+          <div class="kv"><span>Số PO khách</span><span>PO-8841</span></div>
+          <div class="kv"><span>Ngày tạo</span><span>12/11/2026</span></div>
+          <div class="kv"><span>Cọc quy định</span><span>30%</span></div></div>
+        <div class="card"><h4>Lưu ý sản xuất</h4><div class="mut">Canh màu theo mẫu duyệt, cấn bế sát mép.</div></div>
+        <div class="card"><h4>Giao tới</h4>
+          <div class="kv"><span>Người nhận</span><span>Nguyễn Văn Hải</span></div>
+          <div class="kv"><span>Điện thoại</span><span>0903 112 456</span></div>
+          <div class="mut" style="margin-top:4px">KCN Quế Võ, Bắc Ninh</div></div>
+      </div>
+    </div></div>`;
+}
+
+function dotGiao(sau){
+  const hd=sau?'':`<div class="bo-in"><span class="lbl gan">Bỏ</span>
+      <div class="fld"><label>Hóa đơn của nhà cung cấp</label>
+        <div class="row"><div class="fld"><label>Ký hiệu</label>${inp('1C26TGP',80)}</div><div class="fld"><label>Số hóa đơn</label>${inp('00004312',80)}</div><div class="fld"><label>Ngày hóa đơn</label>${inp('02/12/2026',90)}</div></div>
+        <div class="row" style="margin-top:6px"><span class="btn sm">Cùng đợt 1</span><span class="btn sm">Hóa đơn mới</span><span class="btn sm">Chưa có</span></div></div></div>`;
+  const tepNhan=sau?'Chứng từ giao hàng (không bắt buộc)':'Ảnh hóa đơn, biên bản giao';
+  const tep=sau?`<div class="tha">Kéo phiếu giao hàng vào đây hoặc bấm chọn. Ảnh hoặc PDF, tối đa 10 MB.</div><span class="fchip">phieu-giao-0128.pdf <span class="mut">✕</span></span>`
+    :`<div class="tha">Kéo ảnh hóa đơn, biên bản vào đây hoặc bấm chọn. Ảnh hoặc PDF, tối đa 10 MB.</div><span class="fchip">hoa-don-4312.pdf <span class="mut">✕</span></span> <span class="fchip">bien-ban-giao.jpg <span class="mut">✕</span></span>`;
+  const nutGan=sau?'':`<button class="btn sm bo-btn" style="border-style:dashed">Gán hóa đơn đã có</button> <span class="lbl">Bỏ</span>`;
+  return `<div class="dlg" style="width:880px;flex:none">
+    <div class="dh"><h3>Ghi đợt giao</h3><div class="sub">${tag('PM-1124-003')} Giấy Tân Phú ${chip('cyan','Đợt 2')}</div></div>
+    <div class="cols"><div class="cl">
+      <table class="g"><thead><tr><th>Mặt hàng</th><th class="r">Đặt</th><th class="r">Đã nhận trước</th><th class="r">Nhận đợt này</th></tr></thead><tbody>
+      <tr><td>Giấy Couche ${tag('150','m')} ${tag('79x109','m')}</td><td class="r">5.000 tờ</td><td class="r">2.400</td><td class="r">${inp('1.500',80,1)}</td></tr>
+      <tr><td>Mực in offset Cyan</td><td class="r">24 kg</td><td class="r">12</td><td class="r">${inp('12',80,1)}</td></tr></tbody></table>
+      <div style="margin-top:10px" class="mut">${nutGan}</div>
+      <div class="fld" style="margin-top:10px"><label>Ghi chú đợt</label><input class="in ph" value="Ví dụ: giao tại kho 2, thiếu 3 ram bù sau."></div>
+    </div><div class="cr">
+      <div class="fld"><label>Ngày nhận hàng (bắt buộc)</label>${inp('04/12/2026',130)}</div>
+      ${hd}
+      <div class="fld"><label>${tepNhan}</label>${tep}</div>
+    </div></div>
+    <div class="df"><span class="sp"></span><button class="btn">Bỏ qua</button><button class="btn pri">Lưu đợt giao</button></div></div>`;
+}
+
+function thanhBen(sau){
+  const it=(t,on,extra)=>`<div class="it ${on?'on':''}">${t}${extra||''}</div>`;
+  const moi=sau?` <span class="chip xanh" style="padding:0 7px">Mới</span>`:'';
+  return `<div class="sb"><div class="gh">Kế toán</div>
+    ${it('Phiếu thu')}${it('Phiếu chi')}${it('Đơn mua hàng')}${it('Công nợ phải thu')}${it('Công nợ phải trả')}
+    ${sau?it('Hóa đơn bán',1,`<span class="sp"></span><span class="dot" title="Có lượt đã giao chưa ghi"></span>`)+it('Hóa đơn mua',0,'<span class="sp"></span>'+moi.trim()):''}
+    ${it('Tài khoản ngân hàng')}${it('Báo cáo công nợ')}${it('Báo cáo thu chi')}</div>`;
+}
+
+function s0(){
+  return `
+  <div class="note"><h2>Màn cũ chỉ bớt, không dựng lại</h2><ul>
+    <li>Ngăn Đơn hàng bán, hộp Ghi đợt giao của phiếu mua và thanh bên Kế toán, mỗi chỗ vẽ TRƯỚC bên trái và SAU bên phải. Phần không đổi giữ nguyên cỡ và vị trí, chỗ bỏ ra thì bỏ trống, không kéo giãn phần còn lại.</li>
+    <li>Nét đứt đỏ và nhãn Bỏ chỉ có ở bên TRƯỚC, để chỉ ra cái gì mất. Nhãn Mới trên thanh bên chỉ để giải thích, bản thật không có.</li></ul></div>
+
+  <div class="cap big">a. Ngăn Đơn hàng bán: năm chặng thành bốn, bỏ khối Hóa đơn</div>
+  <p>Dải tiến độ còn Chốt, Cọc, Sản xuất, Giao. Khối Hóa đơn gồm Tổng đơn, Đã giao, Đã giao chưa ghi, Đã ghi hóa đơn, Còn phải thu, câu chú thích và nút Ghi hóa đơn bỏ hẳn. Cột bên phải (Đơn hàng, Lưu ý sản xuất, Giao tới) y nguyên. Mở đơn đã giao xong thì chặng mặc định là Giao, không còn nhảy sang Hóa đơn.</p>
+  <div class="scroll"><div class="stage" style="min-width:1880px">
+    <div><div class="cap" style="margin-top:0">TRƯỚC</div>${ngoDonBan(false)}</div>
+    <div><div class="cap" style="margin-top:0">SAU</div>${ngoDonBan(true)}</div></div></div>
+
+  <div class="cap big">b. Đợt giao của phiếu mua: bỏ hóa đơn khỏi đợt</div>
+  <p>Đợt giao chỉ còn ngày nhận, số lượng từng dòng và file chứng từ giao hàng nếu có (phiếu giao, biên bản). Ô Ký hiệu, Số, Ngày hóa đơn, ba nút chọn nhanh, nút gán hóa đơn và việc đính file hóa đơn đều chuyển sang module Hóa đơn mua. Ngăn phiếu mua cũng không còn danh sách hóa đơn.</p>
+  <div class="scroll"><div class="stage" style="min-width:1860px">
+    <div><div class="cap" style="margin-top:0">TRƯỚC</div>${dotGiao(false)}</div>
+    <div><div class="cap" style="margin-top:0">SAU</div>${dotGiao(true)}</div></div></div>
+
+  <div class="cap big">c. Thanh bên phân hệ Kế toán: thêm hai mục</div>
+  <p>Hóa đơn bán nằm sau Công nợ phải trả, kèm chấm không số khi có lượt khách đã nhận mà chưa ghi chứng từ (thấy bản ghi trong danh sách là đã xem, theo luật dấu chưa xem). Hóa đơn mua đứng ngay dưới, chưa có chấm.</p>
+  <div class="scroll"><div class="stage" style="min-width:640px">
+    <div><div class="cap" style="margin-top:0">TRƯỚC</div>${thanhBen(false)}</div>
+    <div><div class="cap" style="margin-top:0">SAU</div>${thanhBen(true)}</div></div></div>`;
+}
+
+/* ======================================================================
+   PHẦN 1. HÓA ĐƠN BÁN
+   ====================================================================== */
+const ROWS=[
+ ['03/12/2026','Bao bì Hải Long',so('00000187'),'03/12/2026',['DH184','DH191'],'27.200.000','2.176.000','29.376.000','19.376.000','goc','ok','04/12/2026 09:12',1],
+ ['03/12/2026','Thực phẩm An Phát',so('00000186'),'03/12/2026',['DH196'],'41.500.000','3.320.000','44.820.000','20.000.000','goc','ok','04/12/2026 08:40'],
+ ['02/12/2026','Mỹ phẩm Lá Xanh',khong,'',['DH188'],'12.800.000','1.024.000','13.824.000','13.824.000','goc','ok','03/12/2026 15:05'],
+ ['01/12/2026','Bao bì Hải Long',so('00000181'),'28/11/2026',['DH178'],'8.400.000','672.000','9.072.000','0','goc','bi','01/12/2026 10:21'],
+ ['01/12/2026','Bao bì Hải Long',so('00000185'),'01/12/2026',['DH178'],'8.000.000','640.000','8.640.000','8.640.000','thay','ok','01/12/2026 10:25'],
+ ['30/11/2026','Dược phẩm Minh Châu',so('00000183'),'30/11/2026',['DH170'],'-1.500.000','-120.000','-1.620.000','0','dc','ok','30/11/2026 16:48'],
+ ['29/11/2026','In quảng cáo Việt Tiến',khong,'',['DH205','DH209'],'6.250.000','500.000','6.750.000','6.750.000','goc','ok','29/11/2026 11:02'],
+ ['28/11/2026','Thực phẩm An Phát',so('00000179'),'28/11/2026',['DH173'],'5.000.000','400.000','5.400.000','0','goc','huy','28/11/2026 14:30'],
+ ['27/11/2026','Mỹ phẩm Lá Xanh',so('00000178'),'27/11/2026',['DH169'],'22.000.000','1.760.000','23.760.000','0','goc','ok','27/11/2026 09:55'],
+ ['26/11/2026','Bao bì Hải Long',khong,'',['DH184'],'3.600.000','288.000','3.888.000','3.888.000','goc','ok','26/11/2026 17:10'],
+ ['25/11/2026','Dược phẩm Minh Châu',so('00000176'),'25/11/2026',['DH170'],'15.000.000','1.200.000','16.200.000','0','goc','ok','25/11/2026 13:33'],
+ ['24/11/2026','In quảng cáo Việt Tiến',so('00000175'),'24/11/2026',['DH201'],'9.800.000','784.000','10.584.000','5.000.000','goc','ok','24/11/2026 10:08'],
+ ['20/11/2026','Bao bì Hải Long',so('00000170'),'20/11/2026',['DH184'],'5.750.000','460.000','6.210.000','0','goc','ok','20/11/2026 15:44'],
+];
+function listHTML(opts={}){
+  const src=opts.don?ROWS.filter(r=>r[4].includes(opts.don)):ROWS;
+  const body=src.map(r=>{
+    const neg=r[5].startsWith('-');
+    return `<tr class="${r[12]&&!opts.noSel&&!opts.don?'on':''}">
+      <td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]||'<span class="mut">chưa có</span>'}</td>
+      <td>${r[4].map(d=>tag(d)).join(' ')}</td>
+      ${num(r[5],neg?'neg':'')}${num(r[6],neg?'neg':'')}${num(r[7],neg?'neg':'')}${num(r[8])}
+      <td>${LOAI[r[9]]}</td><td>${TT[r[10]]}</td><td class="mut">${r[11]}</td></tr>`}).join('');
+  const loc=opts.don?`<div class="loc-ban"><span class="btn sel"><span class="lb">Đơn</span> ${opts.don} <span class="mut">✕</span></span>
+    <button class="btn sm">Bỏ lọc</button><span class="mut" style="font-size:12.5px">Đang xem hóa đơn của riêng đơn này. Bỏ lọc để xem cả kỳ.</span></div>`:'';
+  return `<div class="frame">
+    <div class="fh"><span class="path">Kế toán</span><span>Hóa đơn bán</span></div>
+    <div class="tool">
+      <h2>Hóa đơn bán</h2>
+      <button class="btn"><span class="lb">Kỳ</span> ${opts.don?'Tất cả thời gian':'Tháng 12/2026'} ▾</button>
+      <span class="search">Tìm khách, số hóa đơn, đơn…</span>
+      <span class="seg">
+        <button class="btn"><span class="lb">Loại</span> Tất cả ▾</button>
+        <button class="btn"><span class="lb">Trạng thái</span> Tất cả ▾</button>
+        <button class="btn"><span class="lb">Số hóa đơn</span> Tất cả ▾</button>
+      </span>
+      <span class="sp"></span>
+      <button class="btn" title="Lượt khách đã nhận mà chưa ghi chứng từ"><span class="dot"></span> Đã giao chưa ghi</button>
+      <button class="btn pri">Ghi chứng từ bán</button>
+    </div>
+    ${loc}
+    <div class="gw"><table class="g"><thead><tr>
+      <th>Ngày chứng từ</th><th>Khách</th><th>Ký hiệu và số</th><th>Ngày hóa đơn</th><th>Các đơn</th>
+      <th class="r">Tiền trước thuế</th><th class="r">Thuế</th><th class="r">Tổng</th><th class="r">Còn nợ</th>
+      <th>Loại</th><th>Trạng thái</th><th>Ngày tạo</th></tr></thead><tbody>${body}</tbody></table></div>
+    ${opts.don?pagerHTML(1,src.length,src.length,'chứng từ'):pagerHTML(1,13,187,'chứng từ')}
+  </div>`;
+}
+
+function hangChoHTML(){
+  return `<div class="drawer" style="width:460px">
+    <div class="dh"><h3>Đã giao chưa ghi</h3><div class="sub">Lượt khách đã nhận mà chưa ghi chứng từ bán. Ghi đủ thì lượt tự rụng khỏi đây.</div></div>
+    <div class="db">
+      <table class="g"><thead><tr><th>Khách</th><th class="r">Số lượt</th><th class="r">Giá trị chưa ghi</th><th></th></tr></thead><tbody>
+      <tr><td>Bao bì Hải Long</td><td class="r">4</td><td class="r">34.506.000</td><td><button class="btn sm">Ghi</button></td></tr>
+      <tr><td>Thực phẩm An Phát</td><td class="r">1</td><td class="r">12.420.000</td><td><button class="btn sm">Ghi</button></td></tr>
+      <tr><td>In quảng cáo Việt Tiến</td><td class="r">2</td><td class="r">8.964.000</td><td><button class="btn sm">Ghi</button></td></tr>
+      </tbody></table>
+    </div></div>`;
+}
+
+/* luồng vào từ nơi khác */
+function luongVao(){
+  return `<div class="vao">
+    <div class="box"><h4>1. Tiến độ đơn</h4>
+      <table class="g" style="font-size:12.5px"><thead><tr><th>Đơn</th><th>Khách</th><th>Giao</th><th></th></tr></thead><tbody>
+      <tr class="on"><td>${tag('DH184')}</td><td>Bao bì Hải Long</td><td>1 trên 2 lượt</td><td><button class="btn sm sel">Xem hóa đơn</button></td></tr>
+      <tr><td>${tag('DH191')}</td><td>Bao bì Hải Long</td><td>Đã giao</td><td><button class="btn sm">Xem hóa đơn</button></td></tr></tbody></table></div>
+    <div class="box"><h4>2. Ngăn Công nợ phải thu của đơn</h4>
+      <div class="row" style="align-items:center"><span>${tag('DH184')} Bao bì Hải Long</span><span class="sp"></span><button class="btn sel">Xem hóa đơn</button></div>
+      <div class="kv" style="margin-top:8px"><span>Còn nợ</span><span>9.062.000</span></div>
+      <div class="kv"><span>Hạn trả</span><span>17/01/2027</span></div></div>
+    <div class="box"><h4>3. Quy trình kinh doanh</h4>
+      <div class="row" style="align-items:center;gap:6px"><span class="tag">5 Giao hàng</span><span class="mut">→</span><button class="btn sel">6 Ghi hóa đơn</button><span class="mut">→</span><span class="tag">7 Thu tiền</span></div>
+      <p class="mut" style="font-size:12.5px;margin-top:10px">Ô Ghi hóa đơn mở danh sách chưa lọc đơn nào.</p></div>
+  </div>
+  <div class="alert info" style="max-width:1100px">Cả ba nút cùng mở module Hóa đơn bán ở tab danh sách với bộ lọc đơn đã đặt sẵn. Hóa đơn của đơn đó hiện ngay bên dưới, bấm một dòng để mở ngăn chi tiết.</div>`;
+}
+
+/* dữ liệu ghi mẫu: khách Bao bì Hải Long */
+const LUOT=[
+ {ma:'PXK-0142',ngay:'24/11/2026',gt:'12.852.000',mon:'Hộp giấy Ivory',on:1},
+ {ma:'PXK-0151',ngay:'28/11/2026',gt:'5.184.000',mon:'Hộp giấy Ivory',on:1},
+ {ma:'PXK-0149',ngay:'26/11/2026',gt:'9.990.000',mon:'Catalogue A4 16 trang',on:1},
+ {ma:'PXK-0156',ngay:'02/12/2026',gt:'6.480.000',mon:'Túi giấy kraft 25x32',on:0},
+];
+function luotCard(l){
+  return `<label class="luot ${l.on?'on':''}"><input type="checkbox" class="chk" ${l.on?'checked':''}>
+    <div class="m"><div class="t1">${tag(l.ma)}</div>
+    <div class="t2">Nhận ${l.ngay}</div><div class="t2">${l.mon}</div></div>
+    <div class="v">${l.gt}<div class="t2">chưa ghi</div></div></label>`;
+}
+const HANG=[
+ ['DH184','PXK-0142','Hộp giấy Ivory','2.000','4.800','8','9.600.000','768.000'],
+ ['DH184','PXK-0142','Nhãn decal PP','5.000','650','8','3.250.000','260.000'],
+ ['DH184','PXK-0151','Hộp giấy Ivory','1.000','4.800','8','4.800.000','384.000'],
+ ['DH191','PXK-0149','Catalogue A4 16 trang','500','18.500','8','9.250.000','740.000'],
+];
+function dongHangRows(editable){
+  return HANG.map(h=>`<tr>
+    <td>${tag(h[0])}</td><td>${tag(h[1])}</td><td>${h[2]}</td>
+    <td class="r">${editable?inp(h[3],76,1):h[3]}</td>
+    <td class="r">${editable?inp(h[4],76,1):h[4]}</td>
+    <td class="r">${editable?inp(h[5],44,1):h[5]}</td>
+    <td class="r">${h[6]}</td><td class="r">${h[7]}</td></tr>`).join('');
+}
+const dongKhac=`<tr><td>${tag('DH191')}</td><td>${tag('Dòng khác','mo')}</td><td>${inp('Cước giao hàng',230)}</td>
+  <td class="r">${inp('1',76,1)}</td><td class="r">${inp('300.000',76,1)}</td><td class="r">${inp('8',44,1)}</td><td class="r">300.000</td><td class="r">24.000</td></tr>`;
+const invFields=`<div class="row">
+  <div class="fld"><label>Ngày chứng từ (bắt buộc)</label>${inp('04/12/2026',120)}</div>
+  <div class="fld"><label>Ký hiệu hóa đơn (để trống được)</label>${inp(KS,130)}</div>
+  <div class="fld"><label>Số hóa đơn (để trống được)</label>${inp('00000187',130)}</div>
+  <div class="fld"><label>Ngày hóa đơn (để trống được)</label>${inp('04/12/2026',120)}</div>
+  <div class="fld" style="flex:1;min-width:200px"><label>Ghi chú</label><input class="in ph" value="Không bắt buộc"></div></div>
+  <div class="alert info" style="margin-top:8px">Để trống ký hiệu và số thì chứng từ này là bán không hóa đơn. Vẫn tính là công nợ phải thu, điền số sau được nhưng chỉ cho chính chứng từ này.</div>`;
+const tongDon=`<table class="g"><thead><tr><th>Phần theo đơn</th><th class="r">Trước thuế</th><th class="r">Thuế</th><th class="r">Tổng</th><th>Chỗ còn ghi được</th></tr></thead><tbody>
+  <tr><td>${tag('DH184')}</td><td class="r">17.650.000</td><td class="r">1.412.000</td><td class="r">19.062.000</td><td class="mut">31.988.000</td></tr>
+  <tr><td>${tag('DH191')}</td><td class="r">9.550.000</td><td class="r">764.000</td><td class="r">10.314.000</td><td class="mut">2.686.000</td></tr>
+  <tr class="sum"><td>Cả chứng từ</td><td class="r">27.200.000</td><td class="r">2.176.000</td><td class="r">29.376.000</td><td></td></tr></tbody></table>`;
+const nhomLuot=`<div class="dongh" style="margin-top:0">${tag('DH184')} <span class="mut">đã chốt 12/11/2026</span></div>${luotCard(LUOT[0])}${luotCard(LUOT[1])}
+    <div class="dongh">${tag('DH191')} <span class="mut">đã chốt 20/11/2026</span></div>${luotCard(LUOT[2])}
+    <div class="dongh">${tag('DH197')} <span class="mut">đã chốt 27/11/2026</span></div>${luotCard(LUOT[3])}`;
+
+/* ngăn chi tiết hóa đơn bán */
+function chiTietBan(){
+  const nut=`<button class="btn">Thay thế</button><button class="btn">Điều chỉnh</button><button class="btn">Huỷ</button>`;
+  const giaiThich=`<div class="help" style="margin-top:12px">
+    <div><button class="btn sm">Thay thế</button><br>Hóa đơn thật sai thông tin và đã phát hành lại. Ghi chứng từ mới thay cho chứng từ này, chứng từ này thôi tính nợ.</div>
+    <div><button class="btn sm">Điều chỉnh</button><br>Hóa đơn thật sai số lượng hay đơn giá, hoặc khách trả hàng hay được giảm giá. Ghi chứng từ điều chỉnh cộng hoặc trừ.</div>
+    <div><button class="btn sm">Huỷ</button><br>Chỉ dùng khi ghi nhầm trong phần mềm này, ví dụ chọn nhầm khách hay nhầm lượt. Bắt nhập lý do. Sai trên hóa đơn thật thì không huỷ, dùng Thay thế hoặc Điều chỉnh.</div></div>`;
+  const huy=`<div class="drawer" style="width:430px;flex:none">
+    <div class="dh"><h3>Huỷ chứng từ bán</h3><div class="sub">${tag(KS)} ${tag('00000187')} Bao bì Hải Long</div></div>
+    <div class="db"><div class="alert warn">Huỷ chỉ để gỡ chứng từ ghi nhầm trong phần mềm. Nếu hóa đơn thật đã phát hành mà sai, bấm Thay thế hoặc Điều chỉnh thay vì huỷ.</div>
+      <div class="dongh">Việc xảy ra khi huỷ</div>
+      <table class="g"><tbody><tr><td>Các lượt đã tích</td><td>Trở lại hàng chờ Đã giao chưa ghi</td></tr>
+      <tr><td>Tiền đã thu 10.000.000</td><td>Về quỹ của đơn DH184</td></tr>
+      <tr><td>Chiết khấu đã chi</td><td>Phải huỷ phiếu chi trước</td></tr></tbody></table>
+      <div class="fld" style="margin-top:10px"><label>Lý do huỷ (bắt buộc)</label><input class="in" value="Chọn nhầm khách khi ghi"></div></div>
+    <div class="df"><span class="sp"></span><button class="btn">Đóng</button><button class="btn pri">Xác nhận huỷ</button></div></div>`;
+  const ds=`<div class="drawer" style="width:860px;flex:none">
+    <div class="dh"><div style="display:flex;gap:10px;align-items:flex-start">
+      <div style="flex:1"><h3>Chứng từ bán ngày 03/12/2026</h3>
+      <div class="sub">Bao bì Hải Long ${tag(KS)} ${tag('00000187')} ${LOAI.goc} ${TT.ok}</div></div>
+      <div style="display:flex;gap:6px">${nut}</div></div></div>
+    <div class="dtabs" data-g="ctban"><span class="on" data-t="1">Dòng hàng</span><span data-t="2">Phần theo đơn và tiền thu</span><span data-t="3">Lịch sử</span></div>
+    <div class="db">
+      <div class="pane on" data-g="ctban" data-t="1">
+        <table class="g"><thead><tr><th>Đơn</th><th>Lượt</th><th>Nội dung</th><th class="r">Số lượng</th><th class="r">Đơn giá</th><th class="r">VAT %</th><th class="r">Thành tiền</th><th class="r">Thuế</th></tr></thead><tbody>
+        ${dongHangRows(false)}
+        <tr><td>${tag('DH191')}</td><td>${tag('Dòng khác','mo')}</td><td>Cước giao hàng</td><td class="r">1</td><td class="r">300.000</td><td class="r">8</td><td class="r">300.000</td><td class="r">24.000</td></tr>
+        <tr class="sum"><td colspan="6">Cả chứng từ</td><td class="r">27.200.000</td><td class="r">2.176.000</td></tr></tbody></table>
+      </div>
+      <div class="pane" data-g="ctban" data-t="2">
+        <table class="g"><thead><tr><th>Đơn</th><th class="r">Tổng phần của đơn</th><th class="r">Đã thu</th><th class="r">Còn nợ</th><th>Hạn trả</th></tr></thead><tbody>
+          <tr><td>${tag('DH184')}</td><td class="r">19.062.000</td><td class="r">10.000.000</td><td class="r">9.062.000</td><td>17/01/2027</td></tr>
+          <tr><td>${tag('DH191')}</td><td class="r">10.314.000</td><td class="r">0</td><td class="r">10.314.000</td><td>17/01/2027</td></tr>
+          <tr class="sum"><td>Cả chứng từ</td><td class="r">29.376.000</td><td class="r">10.000.000</td><td class="r">19.376.000</td><td></td></tr></tbody></table>
+        <div class="dongh">Tiền đã thu theo từng phiếu</div>
+        <table class="g"><thead><tr><th>Phiếu thu</th><th>Ngày</th><th>Thu cho đơn</th><th class="r">Số tiền</th></tr></thead><tbody>
+          <tr><td>${tag('PT-1203-009')}</td><td>03/12/2026</td><td>${tag('DH184')}</td><td class="r">10.000.000</td></tr></tbody></table>
+      </div>
+      <div class="pane" data-g="ctban" data-t="3">
+        <table class="g"><thead><tr><th>Thời điểm</th><th>Người làm</th><th>Việc</th></tr></thead><tbody>
+          <tr><td>04/12/2026 09:12</td><td>Nguyễn Thị Hà</td><td>Ghi chứng từ từ 3 lượt giao</td></tr>
+          <tr><td>04/12/2026 09:20</td><td>Nguyễn Thị Hà</td><td>Thêm dòng khác Cước giao hàng cho DH191</td></tr>
+          <tr><td>04/12/2026 10:05</td><td>Lê Văn Tùng</td><td>Điền ký hiệu và số hóa đơn</td></tr></tbody></table>
+      </div>
+      ${giaiThich}
+    </div></div>`;
+  return `<div class="stage" style="min-width:1340px">${ds}${huy}</div>`;
+}
+
+/* ---- phương án ghi A / B / C ---- */
+function ghiA(){
+  const b1=`<div class="drawer" style="width:560px;flex:none">
+    <div class="dh"><h3>Ghi chứng từ bán</h3><div class="steps"><span class="on">1. Chọn khách và lượt</span><span>2. Kiểm dòng hàng và hóa đơn</span></div></div>
+    <div class="db">
+      <div class="fld"><label>Khách (bắt buộc)</label><input class="in" value="Bao bì Hải Long ▾"></div>
+      <div class="dongh">Khách này đã nhận và còn phần chưa ghi: 4 lượt của 3 đơn đã chốt</div>
+      ${nhomLuot}
+    </div>
+    <div class="df"><span class="mut">Đã tích 3 lượt</span><span class="tag">28.026.000 chưa ghi</span><span class="sp"></span><button class="btn">Bỏ qua</button><button class="btn pri">Tiếp: kiểm dòng hàng</button></div>
+  </div>`;
+  const b2=`<div class="drawer" style="width:860px;flex:none">
+    <div class="dh"><h3>Ghi chứng từ bán</h3><div class="steps"><span>1. Chọn khách và lượt</span><span class="on">2. Kiểm dòng hàng và hóa đơn</span><span class="mut" style="border:none">Bao bì Hải Long</span></div></div>
+    <div class="db">
+      <div class="dongh" style="margin-top:0">Máy điền sẵn từ số đã giao chưa ghi. Sửa số lượng hoặc đơn giá khi hóa đơn thật khác.</div>
+      <table class="g"><thead><tr><th>Đơn</th><th>Lượt</th><th>Nội dung</th><th class="r">Số lượng</th><th class="r">Đơn giá</th><th class="r">VAT %</th><th class="r">Thành tiền</th><th class="r">Thuế</th></tr></thead><tbody>
+      ${dongHangRows(true)}${dongKhac}</tbody></table>
+      <div class="row" style="margin-top:8px"><button class="btn sm">Thêm dòng khác (chọn đơn)</button><span class="mut" style="font-size:12.5px">Dòng khác như cước hay làm tròn phải gắn một đơn của khách.</span></div>
+      <div class="box" style="margin-top:12px"><h4>Hóa đơn</h4>${invFields}</div>
+      <div class="box" style="margin-top:12px">${tongDon}</div>
+    </div>
+    <div class="df"><button class="btn">Quay lại chọn lượt</button><span class="sp"></span><button class="btn">Bỏ qua</button><button class="btn pri">Ghi chứng từ</button></div>
+  </div>`;
+  return `<div class="note"><h2>A. Ngăn phải hai bước</h2><ul>
+   <li>Giữ nếp quen của app: danh sách ở giữa, ghi trong ngăn bên phải. Bước 1 chỉ chọn lượt, bước 2 chỉ kiểm dòng, mỗi bước ít thứ nên khó sai.</li>
+   <li>Nhược: bảng dòng bị bó trong ngăn nên gộp hơn 6 đơn phải cuộn ngang, và đổi ý lượt phải quay lại bước 1.</li>
+   <li>Hợp với kế toán ghi vài chứng từ mỗi ngày, mỗi chứng từ 1 đến 3 đơn.</li></ul></div>
+  <div class="scroll"><div class="stage" style="min-width:1480px">${b1}${b2}</div></div>`;
+}
+function ghiB(){
+  const trang=`<div class="frame">
+    <div class="fh"><span class="path">Kế toán</span><span class="path">Hóa đơn bán</span><span>Ghi chứng từ bán</span></div>
+    <div class="tool"><h2>Ghi chứng từ bán</h2><span class="sp"></span><button class="btn">Bỏ qua</button><button class="btn pri">Ghi chứng từ</button></div>
+    <div class="two" style="border-top:1px solid var(--rule-soft)">
+      <div class="lc">
+        <div class="fld"><label>Khách (bắt buộc)</label><input class="in" value="Bao bì Hải Long ▾"></div>
+        <div class="dongh">Lượt khách đã nhận còn phần chưa ghi, gom theo đơn</div>
+        ${nhomLuot}
+        <div class="row" style="margin-top:10px"><span class="tag">Tích 3 lượt</span><span class="tag">28.026.000 chưa ghi</span></div>
+      </div>
+      <div class="rc">
+        <div class="box" style="margin-bottom:12px"><h4>Hóa đơn</h4>${invFields}</div>
+        <div class="dongh" style="margin-top:0">Dòng hàng máy điền sẵn từ các lượt đã tích. Bỏ tích một lượt thì dòng của nó biến mất.</div>
+        <table class="g"><thead><tr><th>Đơn</th><th>Lượt</th><th>Nội dung</th><th class="r">Số lượng</th><th class="r">Đơn giá</th><th class="r">VAT %</th><th class="r">Thành tiền</th><th class="r">Thuế</th></tr></thead><tbody>
+        ${dongHangRows(true)}${dongKhac}</tbody></table>
+        <div class="row" style="margin:8px 0 12px"><button class="btn sm">Thêm dòng khác (chọn đơn)</button></div>
+        <div class="box">${tongDon}</div>
+        <div class="alert" style="margin-top:10px">Dòng khác cộng thêm làm tổng đơn DH191 vượt tổng đơn thì máy chỉ cảnh báo. Dòng hàng thì bị chặn khi vượt số đã giao hay tổng đơn.</div>
+      </div>
+    </div></div>`;
+  return `<div class="note"><h2>B. Trang đầy đủ chia hai cột ${'<span class="lbl chon">Người điều phối đang chọn</span>'}</h2><ul>
+   <li>Ghi chứng từ là một trang riêng như phần mềm kế toán: cột trái là các lượt khách đã nhận gom theo đơn, cột phải là khung hóa đơn, bảng dòng và tổng từng đơn. Tích lượt thì dòng hiện ngay bên cạnh.</li>
+   <li>Ưu: thấy cùng lúc lượt và dòng, bảng dòng rộng thoải mái, gộp nhiều đơn dễ. Nhược: rời danh sách sang trang khác, tốn chiều ngang trên màn nhỏ.</li>
+   <li>Hợp với kế toán ghi nhiều chứng từ gộp cuối tháng. Hóa đơn mua ở phần 2 dùng cùng khuôn này.</li></ul></div>
+  <div class="scroll">${trang}</div>`;
+}
+function ghiC(){
+  const L=(on,ma,mon,sl,gia,vat,tt,th,max)=>`<tr>
+    <td><input type="checkbox" class="chk" ${on?'checked':''}></td>
+    <td>${tag(ma)}</td><td>${mon}</td><td class="mut">${max}</td>
+    <td class="r">${on?inp(sl,70,1):''}</td>
+    <td class="r">${on?inp(gia,76,1):`<span class="mut">${gia}</span>`}</td>
+    <td class="r">${on?vat:''}</td><td class="r">${on?tt:''}</td><td class="r">${on?th:''}</td></tr>`;
+  const G=(don,txt)=>`<tr class="grp"><td></td><td colspan="8">${tag(don)} <span class="mut">${txt}</span></td></tr>`;
+  const S=(txt,a,b,c)=>`<tr class="sum"><td></td><td colspan="5">${txt}</td><td class="r">${a}</td><td class="r">${b}</td><td class="r">${c}</td></tr>`;
+  const phang=`<div class="frame">
+    <div class="fh"><span class="path">Kế toán</span><span class="path">Hóa đơn bán</span><span>Ghi chứng từ bán</span></div>
+    <div class="tool"><h2>Ghi chứng từ bán</h2><span class="sp"></span><button class="btn">Bỏ qua</button><button class="btn pri">Ghi chứng từ</button></div>
+    <div style="padding:0 20px 10px"><div class="row">
+      <div class="fld"><label>Khách (bắt buộc)</label>${inp('Bao bì Hải Long ▾',240)}</div>
+      <div class="fld"><label>Ngày chứng từ (bắt buộc)</label>${inp('04/12/2026',120)}</div>
+      <div class="fld"><label>Ký hiệu (để trống được)</label>${inp(KS,120)}</div>
+      <div class="fld"><label>Số (để trống được)</label>${inp('00000187',120)}</div>
+      <div class="fld"><label>Ngày hóa đơn (để trống được)</label>${inp('04/12/2026',120)}</div>
+      <div class="fld" style="flex:1;min-width:200px"><label>Ghi chú</label><input class="in ph" value="Không bắt buộc"></div></div>
+      <div class="alert info" style="margin-top:8px">Để trống ký hiệu và số thì đây là bán không hóa đơn, vẫn là công nợ phải thu, điền số sau được cho chính chứng từ này.</div></div>
+    <div class="gw"><table class="g"><thead><tr><th style="width:34px"></th><th>Lượt</th><th>Hàng của dòng đơn</th><th>Chưa ghi</th><th class="r">Số lượng ghi</th><th class="r">Đơn giá</th><th class="r">VAT %</th><th class="r">Thành tiền</th><th class="r">Thuế</th></tr></thead><tbody>
+      ${G('DH184','đã chốt 12/11/2026')}
+      ${L(1,'PXK-0142','Hộp giấy Ivory','2.000','4.800','8','9.600.000','768.000','2.000 hộp nhận 24/11')}
+      ${L(1,'PXK-0142','Nhãn decal PP','5.000','650','8','3.250.000','260.000','5.000 nhãn nhận 24/11')}
+      ${L(1,'PXK-0151','Hộp giấy Ivory','1.000','4.800','8','4.800.000','384.000','1.000 hộp nhận 28/11')}
+      ${S('Phần đơn DH184','17.650.000','1.412.000','19.062.000')}
+      ${G('DH191','đã chốt 20/11/2026')}
+      ${L(1,'PXK-0149','Catalogue A4 16 trang','500','18.500','8','9.250.000','740.000','500 cuốn nhận 26/11')}
+      <tr><td></td><td>${tag('Dòng khác','mo')}</td><td>${inp('Cước giao hàng',240)}</td><td class="mut">gắn đơn này</td><td class="r">${inp('1',70,1)}</td><td class="r">${inp('300.000',76,1)}</td><td class="r">8</td><td class="r">300.000</td><td class="r">24.000</td></tr>
+      ${S('Phần đơn DH191','9.550.000','764.000','10.314.000')}
+      ${G('DH197','đã chốt 27/11/2026')}
+      ${L(0,'PXK-0156','Túi giấy kraft 25x32','','4.500','8','','','1.200 túi nhận 02/12')}
+    </tbody></table></div>
+    <div class="pager" style="gap:14px"><button class="btn sm">Thêm dòng khác</button><span class="sp"></span>
+      <div class="tot"><span><span class="k">Trước thuế</span>27.200.000</span><span><span class="k">Thuế</span>2.176.000</span><span><span class="k">Tổng chứng từ</span>29.376.000</span></div></div>
+  </div>`;
+  return `<div class="note"><h2>C. Bảng phẳng một lưới gom theo đơn</h2><ul>
+   <li>Một bảng duy nhất: dòng chưa ghi của mọi đơn đã chốt, gom dưới đầu đơn. Tích ô ngay trên dòng thì ô số lượng và đơn giá mở ra để sửa, tổng từng đơn hiện ngay dưới nhóm.</li>
+   <li>Ưu: ít bước nhất, quen tay như Excel, thấy phần của từng đơn lúc ghi. Nhược: không thấy lượt như một khối, người cần ghi theo phiếu xuất kho phải đọc cột Lượt.</li>
+   <li>Hợp với kế toán rành số, ghi nhanh nhiều chứng từ trong ngày.</li></ul></div>
+  <div class="scroll">${phang}</div>`;
+}
+
+function s1(){
+  return `
+  <div class="cap big" style="margin-top:14px">1.1 Danh sách Hóa đơn bán</div>
+  <p>Khuôn như các màn chứng từ Kế toán: thanh lọc kỳ ở máy chủ, lưới đặc, chân bảng phân trang đầy đủ, cột Ngày tạo. Nút có chấm là hàng chờ lượt đã giao chưa ghi.</p>
+  <div class="scroll">${listHTML()}</div>
+  <div class="cap">Bấm nút Đã giao chưa ghi: hàng chờ theo khách, mỗi dòng có nút Ghi mở trang ghi với khách chọn sẵn</div>
+  <div class="scroll"><div class="stage" style="min-width:520px">${hangChoHTML()}</div></div>
+
+  <div class="cap big">1.2 Lối vào từ nơi khác: xem hóa đơn của một đơn</div>
+  <p>Ngăn Đơn hàng bán không còn chặng Hóa đơn, nên ba lối cũ đổi thành bấm sang module Hóa đơn bán, danh sách đã lọc theo đơn. Dải lọc nằm ngay dưới thanh công cụ, có nút bỏ lọc.</p>
+  ${luongVao()}
+  <div class="scroll">${listHTML({don:'DH184'})}</div>
+
+  <div class="cap big">1.3 Ghi chứng từ bán: ba phương án</div>
+  <div class="sw sub" data-g="ghi">
+    <span class="lb">Phương án</span>
+    <button class="pill" data-t="A">A. Ngăn phải hai bước</button>
+    <button class="pill on" data-t="B">B. Trang hai cột (đang chọn)</button>
+    <button class="pill" data-t="C">C. Bảng phẳng gom theo đơn</button>
+  </div>
+  <div class="pa" data-g="ghi" data-t="A">${ghiA()}</div>
+  <div class="pa on" data-g="ghi" data-t="B">${ghiB()}</div>
+  <div class="pa" data-g="ghi" data-t="C">${ghiC()}</div>
+
+  <div class="cap big">1.4 Ngăn chi tiết chứng từ bán</div>
+  <p>Đầu ngăn cố định, ba tab Dòng hàng, Phần theo đơn và tiền thu, Lịch sử. Ba nút sửa sai đứng ở đầu ngăn, mỗi nút có câu giải thích ngay dưới. Bên phải là hộp Huỷ mở ra sau khi bấm Huỷ.</p>
+  <div class="scroll">${chiTietBan()}</div>`;
+}
+
+/* ======================================================================
+   PHẦN 2. HÓA ĐƠN MUA
+   ====================================================================== */
+const MROWS=[
+ ['02/12/2026','Giấy Tân Phú','1C26TGP','00004312',['PM-1120-014','PM-1124-003'],'34.050.000','2.736.000','36.786.000','12.000','ok','04/12/2026 09:40',1],
+ ['01/12/2026','Mực in Đại Nam','1C26TDN','00001208',['PM-1128-001'],'18.600.000','1.488.000','20.088.000','','ok','02/12/2026 14:12'],
+ ['30/11/2026','Vận tải Bình Minh','1C26TBM','00000955',[],'3.200.000','256.000','3.456.000','','ok','01/12/2026 08:55'],
+ ['29/11/2026','Giấy Tân Phú','1C26TGP','00004288',['PM-1118-009'],'52.000.000','4.160.000','56.160.000','-8.000','ok','30/11/2026 16:20'],
+ ['28/11/2026','Xăng dầu Thanh Hà','1C26TTH','00007741',[],'4.545.455','454.545','5.000.000','','ok','29/11/2026 09:03'],
+ ['27/11/2026','Màng Phú Thịnh','1C26TPT','00002210',['PM-1122-004'],'9.800.000','784.000','10.584.000','','huy','28/11/2026 11:47'],
+ ['26/11/2026','Hóa chất Việt Hưng','1C26THV','00000417',['PM-1119-006'],'6.400.000','512.000','6.912.000','','ok','27/11/2026 10:30'],
+ ['25/11/2026','Giấy Tân Phú','1C26TGP','00004251',['PM-1115-002','PM-1116-010'],'71.500.000','5.720.000','77.220.000','5.000','ok','26/11/2026 13:18'],
+ ['24/11/2026','Sửa chữa máy Hoàng Gia','1C26THG','00000093',[],'12.000.000','960.000','12.960.000','','ok','25/11/2026 15:02'],
+];
+const MTT={ok:chip('la','Còn hiệu lực'),huy:chip('xam','Huỷ')};
+function muaListHTML(){
+  const body=MROWS.map(r=>`<tr class="${r[11]?'on':''}">
+    <td>${r[0]}</td><td>${r[1]}</td><td>${tag(r[2])}</td><td>${tag(r[3])}</td>
+    <td>${r[4].length?r[4].map(d=>tag(d)).join(' '):tag('Dịch vụ, không qua phiếu mua','mo')}</td>
+    ${num(r[5])}${num(r[6])}${num(r[7])}
+    <td class="r">${r[8]?chip('cam','Lệch '+r[8]):'<span class="mut">khớp</span>'}</td>
+    <td>${MTT[r[9]]}</td><td class="mut">${r[10]}</td></tr>`).join('');
+  return `<div class="frame">
+    <div class="fh"><span class="path">Kế toán</span><span>Hóa đơn mua</span></div>
+    <div class="tool">
+      <h2>Hóa đơn mua</h2>
+      <button class="btn"><span class="lb">Kỳ</span> Tháng 12/2026 ▾</button>
+      <span class="search">Tìm nhà cung cấp, số hóa đơn, phiếu mua…</span>
+      <span class="seg">
+        <button class="btn"><span class="lb">Nhà cung cấp</span> Tất cả ▾</button>
+        <button class="btn"><span class="lb">Trạng thái</span> Còn hiệu lực ▾</button>
+        <button class="btn sel"><span class="lb">Lệch so với dòng</span> Chỉ hóa đơn lệch ▾</button>
+      </span>
+      <span class="sp"></span>
+      <button class="btn pri">Ghi hóa đơn mua</button>
+    </div>
+    <div class="gw"><table class="g"><thead><tr>
+      <th>Ngày HĐ</th><th>Nhà cung cấp</th><th>Ký hiệu</th><th>Số</th><th>Phiếu mua liên quan</th>
+      <th class="r">Tiền trước thuế</th><th class="r">Thuế</th><th class="r">Tổng</th><th class="r">Lệch</th>
+      <th>Trạng thái</th><th>Ngày tạo</th></tr></thead><tbody>${body}</tbody></table></div>
+    ${pagerHTML(1,9,142,'hóa đơn')}
+  </div>`;
+}
+
+/* màn ghi hóa đơn mua */
+function mrow(on,ten,tags,nhan,da,con,hint){
+  return `<label class="mrow ${on?'on':''}"><input type="checkbox" class="chk" ${on?'checked':''}>
+    <div class="m"><div class="t"><span>${ten}</span>${tags}</div></div>
+    <div class="r">${nhan}</div><div class="r mut">${da}</div><div class="r">${con}</div></label>`;
+}
+function muaGhi(){
+  const trai=`<div class="fld"><label>Nhà cung cấp (bắt buộc)</label><input class="in" value="Giấy Tân Phú ▾"></div>
+    <div class="dongh">Dòng đợt giao còn chưa ghi hóa đơn, của mọi phiếu mua của nhà cung cấp này</div>
+    <div class="mhead"><span></span><span>Mặt hàng</span><span class="r" style="text-align:right">Số nhận</span><span style="text-align:right">Đã ghi</span><span style="text-align:right">Còn lại</span></div>
+    <div class="dongh">${tag('PM-1120-014')} <span class="mut">Đợt 2 nhận 25/11/2026</span></div>
+    ${mrow(1,'Giấy Ivory',tag('300','m')+tag('65x86','m'),'4.000','0','4.000')}
+    ${mrow(0,'Màng PE cuộn',tag('Cuộn','m'),'120','80','40')}
+    <div class="dongh">${tag('PM-1124-003')} <span class="mut">Đợt 1 nhận 28/11/2026</span></div>
+    ${mrow(1,'Giấy Couche',tag('150','m')+tag('79x109','m'),'2.400','0','2.400')}
+    <div class="dongh">${tag('PM-1124-003')} <span class="mut">Đợt 2 nhận 03/12/2026</span></div>
+    ${mrow(0,'Mực in offset Cyan',tag('kg','m'),'12','0','12')}
+    <div class="row" style="margin-top:10px"><span class="tag">Tích 2 dòng</span><span class="tag">32.250.000 trước thuế</span></div>`;
+  const hangRows=`<tr><td>${tag('PM-1120-014')}</td><td>Đợt 2</td><td>Giấy Ivory ${tag('300','m')} ${tag('65x86','m')}</td>
+      <td class="r">${inp('4.000',80,1)}<div class="mut" style="font-size:11.5px;text-align:right">tối đa 4.000</div></td><td class="r"><span class="tag mo">khoá</span> 6.000</td><td class="r">8</td><td class="r">24.000.000</td><td class="r">1.920.000</td></tr>
+    <tr><td>${tag('PM-1124-003')}</td><td>Đợt 1</td><td>Giấy Couche ${tag('150','m')} ${tag('79x109','m')}</td>
+      <td class="r">${inp('1.500',80,1)}<div class="mut" style="font-size:11.5px;text-align:right">tối đa 2.400</div></td><td class="r"><span class="tag mo">khoá</span> 5.500</td><td class="r">8</td><td class="r">8.250.000</td><td class="r">660.000</td></tr>`;
+  const dvRows=`<tr><td>${inp('Cước vận chuyển giấy về xưởng',280)}</td><td class="r">${inp('1',64,1)}</td><td class="r">${inp('1.800.000',100,1)}</td><td class="r">${inp('8',44,1)}</td><td class="r">1.800.000</td><td class="r">144.000</td><td>${tag('Vận chuyển')} <span class="mut">▾</span></td></tr>`;
+  const doi=`<table class="g"><thead><tr><th></th><th class="r">Cộng từ các dòng (máy tính)</th><th class="r">Theo hóa đơn giấy (gõ)</th><th class="r">Lệch</th></tr></thead><tbody>
+    <tr><td>Tiền hàng trước thuế</td><td class="r">34.050.000</td><td class="r">${inp('34.050.000',120,1)}</td><td class="r mut">0</td></tr>
+    <tr><td>Tiền thuế</td><td class="r">2.724.000</td><td class="r">${inp('2.736.000',120,1)}</td><td class="r neg">12.000</td></tr>
+    <tr><td>Tổng thanh toán</td><td class="r">36.774.000</td><td class="r">${inp('36.786.000',120,1)}</td><td class="r neg">12.000</td></tr></tbody></table>`;
+  return `<div class="frame">
+    <div class="fh"><span class="path">Kế toán</span><span class="path">Hóa đơn mua</span><span>Ghi hóa đơn mua</span></div>
+    <div class="tool"><h2>Ghi hóa đơn mua</h2><span class="sp"></span><button class="btn">Bỏ qua</button><button class="btn pri">Lưu hóa đơn mua</button></div>
+    <div class="two" style="border-top:1px solid var(--rule-soft);grid-template-columns:470px 1fr">
+      <div class="lc">${trai}</div>
+      <div class="rc">
+        <div class="box"><h4>Hóa đơn giấy của nhà cung cấp (chép đúng như trên hóa đơn)</h4>
+          <div class="row">
+            <div class="fld"><label>Nhà cung cấp</label>${inp('Giấy Tân Phú',200).replace('class="in','class="in lock')}</div>
+            <div class="fld"><label>Ký hiệu (bắt buộc)</label>${inp('1C26TGP',110)}</div>
+            <div class="fld"><label>Số (bắt buộc)</label>${inp('00004312',110)}</div>
+            <div class="fld"><label>Ngày hóa đơn (bắt buộc)</label>${inp('02/12/2026',110)}</div>
+            <div class="fld" style="flex:1;min-width:160px"><label>Ghi chú</label><input class="in ph" value="Không bắt buộc"></div>
+          </div></div>
+        <div class="dongh">Dòng hàng từ các dòng đợt giao đã tích. Số lượng sửa được nhưng không vượt Còn lại, tiền do máy tính từ đơn giá phiếu mua.</div>
+        <div class="gw" style="margin:0"><table class="g"><thead><tr><th>Phiếu mua</th><th>Đợt</th><th>Mặt hàng</th><th class="r">Số lượng ghi</th><th class="r">Đơn giá</th><th class="r">VAT %</th><th class="r">Thành tiền</th><th class="r">Thuế</th></tr></thead><tbody>${hangRows}</tbody></table></div>
+        <div class="dongh">Dòng dịch vụ, không qua phiếu mua. Tự gõ diễn giải và đơn giá</div>
+        <div class="gw" style="margin:0"><table class="g"><thead><tr><th>Diễn giải</th><th class="r">Số lượng</th><th class="r">Đơn giá</th><th class="r">VAT %</th><th class="r">Thành tiền</th><th class="r">Thuế</th><th>Mục chi (không bắt buộc)</th></tr></thead><tbody>${dvRows}</tbody></table></div>
+        <div class="row" style="margin:8px 0 12px"><button class="btn sm">Thêm dòng dịch vụ</button>
+          <div class="fld" style="margin-left:10px"><label>Phiếu chi đã trả cho dòng dịch vụ (không bắt buộc)</label>${inp('Chọn phiếu chi đã có ▾',250).replace('class="in','class="in ph')}</div></div>
+        <div class="box"><h4>Đối chiếu với hóa đơn giấy</h4>${doi}
+          <div class="alert warn" style="margin-top:10px"><b>Lệch so với dòng.</b> Thuế và tổng trên hóa đơn nhiều hơn các dòng 12.000. Chỉ cảnh báo, vẫn lưu được vì hóa đơn thật có thể làm tròn.</div></div>
+        <div class="box" style="margin-top:12px"><h4>File hóa đơn</h4>
+          <div class="tha">Kéo file hóa đơn vào đây hoặc bấm chọn. Ảnh hoặc PDF, tối đa 10 MB.</div>
+          <span class="fchip">hoa-don-4312.pdf <span class="mut">412 KB ✕</span></span></div>
+      </div>
+    </div></div>`;
+}
+
+function chiTietMua(){
+  const ds=`<div class="drawer" style="width:900px;flex:none">
+    <div class="dh"><div style="display:flex;gap:10px;align-items:flex-start">
+      <div style="flex:1"><h3>Hóa đơn mua ngày 02/12/2026</h3>
+      <div class="sub">Giấy Tân Phú ${tag('1C26TGP')} ${tag('00004312')} ${MTT.ok} ${chip('cam','Lệch 12.000')}</div></div>
+      <div style="display:flex;gap:6px"><button class="btn">Sửa</button><button class="btn">Huỷ</button></div></div></div>
+    <div class="dtabs" data-g="ctmua"><span class="on" data-t="1">Dòng</span><span data-t="2">Đối chiếu và file</span><span data-t="3">Lịch sử</span></div>
+    <div class="db">
+      <div class="pane on" data-g="ctmua" data-t="1">
+        <table class="g"><thead><tr><th>Loại</th><th>Phiếu mua</th><th>Đợt</th><th>Nội dung</th><th class="r">Số lượng</th><th class="r">Đơn giá</th><th class="r">VAT %</th><th class="r">Thành tiền</th><th class="r">Thuế</th></tr></thead><tbody>
+          <tr><td>${chip('xanh','Hàng')}</td><td>${tag('PM-1120-014')}</td><td>Đợt 2</td><td>Giấy Ivory ${tag('300','m')} ${tag('65x86','m')}</td><td class="r">4.000</td><td class="r">6.000</td><td class="r">8</td><td class="r">24.000.000</td><td class="r">1.920.000</td></tr>
+          <tr><td>${chip('xanh','Hàng')}</td><td>${tag('PM-1124-003')}</td><td>Đợt 1</td><td>Giấy Couche ${tag('150','m')} ${tag('79x109','m')}</td><td class="r">1.500</td><td class="r">5.500</td><td class="r">8</td><td class="r">8.250.000</td><td class="r">660.000</td></tr>
+          <tr><td>${chip('tim','Dịch vụ')}</td><td>${tag('Không qua phiếu mua','mo')}</td><td></td><td>Cước vận chuyển giấy về xưởng ${tag('Vận chuyển')}</td><td class="r">1</td><td class="r">1.800.000</td><td class="r">8</td><td class="r">1.800.000</td><td class="r">144.000</td></tr>
+          <tr class="sum"><td colspan="7">Cộng các dòng</td><td class="r">34.050.000</td><td class="r">2.724.000</td></tr></tbody></table>
+        <p class="mut" style="font-size:12.5px;margin-top:8px">Dòng hàng không sinh thêm nợ, nợ đã có từ đợt giao. Chỉ dòng dịch vụ sinh nợ từ chính hóa đơn này.</p>
+      </div>
+      <div class="pane" data-g="ctmua" data-t="2">
+        <table class="g"><thead><tr><th></th><th class="r">Cộng từ dòng</th><th class="r">Theo hóa đơn giấy</th><th class="r">Lệch</th></tr></thead><tbody>
+          <tr><td>Tiền hàng trước thuế</td><td class="r">34.050.000</td><td class="r">34.050.000</td><td class="r mut">0</td></tr>
+          <tr><td>Tiền thuế</td><td class="r">2.724.000</td><td class="r">2.736.000</td><td class="r neg">12.000</td></tr>
+          <tr><td>Tổng thanh toán</td><td class="r">36.774.000</td><td class="r">36.786.000</td><td class="r neg">12.000</td></tr></tbody></table>
+        <div class="dongh">Phần dịch vụ sinh nợ</div>
+        <table class="g"><thead><tr><th>Dòng dịch vụ</th><th class="r">Tổng gồm thuế</th><th class="r">Đã trả</th><th class="r">Còn nợ</th><th>Hạn trả</th></tr></thead><tbody>
+          <tr><td>Cước vận chuyển giấy về xưởng</td><td class="r">1.944.000</td><td class="r">0</td><td class="r">1.944.000</td><td>01/01/2027</td></tr></tbody></table>
+        <div class="dongh">File hóa đơn</div>
+        <span class="fchip">hoa-don-4312.pdf <span class="mut">412 KB</span></span>
+        <div class="alert" style="margin-top:12px">Huỷ chỉ để gỡ hóa đơn ghi nhầm trong phần mềm. Dòng hàng nhả lại số lượng chưa ghi để ghi hóa đơn khác. Hóa đơn thật đã đúng nhưng nhập sai số thì bấm Sửa.</div>
+      </div>
+      <div class="pane" data-g="ctmua" data-t="3">
+        <table class="g"><thead><tr><th>Thời điểm</th><th>Người làm</th><th>Việc</th></tr></thead><tbody>
+          <tr><td>04/12/2026 09:40</td><td>Nguyễn Thị Hà</td><td>Ghi hóa đơn mua từ 2 dòng đợt giao và 1 dòng dịch vụ</td></tr>
+          <tr><td>04/12/2026 09:42</td><td>Nguyễn Thị Hà</td><td>Đính file hoa-don-4312.pdf</td></tr>
+          <tr><td>04/12/2026 10:15</td><td>Lê Văn Tùng</td><td>Sửa số lượng Giấy Couche từ 1.400 lên 1.500</td></tr></tbody></table>
+      </div>
+    </div></div>`;
+  return `<div class="stage" style="min-width:960px">${ds}</div>`;
+}
+
+function s2(){
+  return `
+  <div class="note" style="margin-top:14px"><h2>Hóa đơn mua theo khuôn của phương án B</h2><ul>
+   <li>Chọn nhà cung cấp trước, cột trái bày dòng đợt giao còn chưa ghi của mọi phiếu mua của nhà cung cấp đó, gom theo phiếu mua rồi đợt. Tích dòng nào thì dòng hàng sang cột phải.</li>
+   <li>Ba ô gõ theo hóa đơn giấy nằm ở khối Đối chiếu, bên cạnh số máy cộng từ dòng. Lệch chỉ cảnh báo, không chặn lưu.</li></ul></div>
+  <div class="cap big">2.1 Danh sách Hóa đơn mua</div>
+  <p>Bộ lọc Lệch so với dòng đang bật sẵn trong hình để thấy chip lệch. Ba hóa đơn lệch hiện chip cam, hóa đơn khớp ghi chữ khớp mờ.</p>
+  <div class="scroll">${muaListHTML()}</div>
+  <div class="cap big">2.2 Ghi hóa đơn mua</div>
+  <div class="scroll">${muaGhi()}</div>
+  <div class="cap big">2.3 Ngăn chi tiết hóa đơn mua</div>
+  <p>Ba tab Dòng, Đối chiếu và file, Lịch sử. Nút Sửa và Huỷ ở đầu ngăn. Câu giải thích Huỷ nằm trong tab Đối chiếu và file, nơi người dùng xem số lệch.</p>
+  <div class="scroll">${chiTietMua()}</div>`;
+}
+
+/* ---------- dựng và nối sự kiện ---------- */
+document.getElementById('s0').innerHTML=s0();
+document.getElementById('s1').innerHTML=s1();
+document.getElementById('s2').innerHTML=s2();
+document.querySelectorAll('.sw[data-g] .pill').forEach(b=>b.onclick=()=>{
+  const g=b.parentElement.dataset.g,t=b.dataset.t;
+  b.parentElement.querySelectorAll('.pill').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.pa[data-g="'+g+'"]').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+  if(g==='main')window.scrollTo({top:0});
+});
+document.querySelectorAll('.dtabs span').forEach(s=>s.onclick=()=>{
+  const g=s.parentElement.dataset.g,t=s.dataset.t;
+  s.parentElement.querySelectorAll('span').forEach(x=>x.classList.toggle('on',x===s));
+  document.querySelectorAll('.pane[data-g="'+g+'"]').forEach(p=>p.classList.toggle('on',p.dataset.t===t));
+});
+</script>
+</body>
+</html>

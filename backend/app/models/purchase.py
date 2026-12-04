@@ -15,11 +15,13 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -79,6 +81,15 @@ PURCHASE_ATTACHMENT_KINDS = (
     PURCHASE_ATTACHMENT_BIEN_BAN,
     PURCHASE_ATTACHMENT_KHAC,
 )
+
+# HOÁ ĐƠN MUA (04/12/2026): bản ghi riêng, không còn là ba ô trên đợt giao.
+PI_ISSUED = "issued"
+PI_CANCELLED = "cancelled"
+PURCHASE_INVOICE_STATUSES = (PI_ISSUED, PI_CANCELLED)
+#: Dòng hoá đơn: `hang` trỏ một dòng đợt giao, `dich_vu` không trỏ đợt giao (xăng dầu, cước, sửa chữa…).
+PIL_HANG = "hang"
+PIL_DICH_VU = "dich_vu"
+PURCHASE_INVOICE_LINE_KINDS = (PIL_HANG, PIL_DICH_VU)
 
 DPR_OPEN = "open"
 DPR_PENDING_APPROVAL = "pending_approval"
@@ -419,9 +430,9 @@ class PurchaseDelivery(Base):
 
     Có đợt giao thì **nợ phát sinh theo từng đợt** — hàng về tới đâu nợ tới đó.
 
-    HOÁ ĐƠN: nhiều đợt mang CÙNG `invoice_number` = cùng MỘT hoá đơn (thực tế NCC hay giao 3 đợt
-    rồi mới xuất một hoá đơn chung). Cố ý chưa tách bảng `purchase_invoices` — khi nào cần hoá đơn
-    mang SỐ TIỀN riêng lệch với tổng các đợt (VAT làm tròn, chiết khấu cuối kỳ) thì mới tách.
+    HOÁ ĐƠN không còn nằm ở đây (04/12/2026, mg 0500): một hoá đơn mua trỏ vào DÒNG đợt giao của
+    nhiều phiếu mua qua `purchase_invoice_lines`, một dòng đợt chia được cho nhiều hoá đơn. Đợt giao
+    chỉ còn hiển thị các hoá đơn đã trỏ vào nó.
     """
 
     __tablename__ = "purchase_deliveries"
@@ -437,14 +448,11 @@ class PurchaseDelivery(Base):
     # phải chứng từ ký được, nó là sự kiện của phiếu mua.
     seq_no: Mapped[int] = mapped_column(Integer, nullable=False)
     delivery_date: Mapped[date] = mapped_column(Date, nullable=False)
-    # HẠN TRẢ ĐÃ CHỐT của đợt (16/10/2026): máy tính theo điều khoản NCC lúc ghi/sửa đợt hoặc gán
-    # hoá đơn (`tinh_han_dot`) rồi LƯU lại — sửa điều khoản NCC sau đó không kéo hạn đợt này theo.
+    # HẠN TRẢ ĐÃ CHỐT của đợt (16/10/2026): máy tính theo điều khoản NCC lúc ghi/sửa đợt hoặc lúc
+    # ghi/sửa/huỷ hoá đơn mua trỏ vào đợt (`tinh_han_dot`, gốc là ngày hoá đơn SỚM NHẤT còn hiệu lực)
+    # rồi LƯU lại — sửa điều khoản NCC sau đó không kéo hạn đợt này theo.
     # NULL = lúc chốt NCC chưa khai số ngày cho nợ ⇒ `han_tra_dot` tính theo điều khoản hiện hành.
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
-    # Ký hiệu hoá đơn (VD 1C26TAA). Một hoá đơn = cặp ký hiệu + số: số chỉ duy nhất trong một ký hiệu.
-    invoice_symbol: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    invoice_number: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
-    invoice_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     # SỐ TIỀN của đợt, theo HOÁ ĐƠN — người khai gõ tay (chủ chốt 06/08/2026, sửa Đ4).
     #
     # Ban đầu thiết kế để máy tự tính từ đơn giá trên phiếu, cố ý không có cột này. Chủ bác bỏ:
@@ -531,12 +539,20 @@ class PurchaseAttachment(Base):
     __tablename__ = "purchase_attachments"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    purchase_request_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("purchase_requests.id", ondelete="CASCADE"), index=True, nullable=False
+    # NULL chỉ với file của HOÁ ĐƠN MUA (`purchase_invoice_id` có giá trị): hoá đơn gộp nhiều phiếu mua
+    # hoặc chỉ có dòng dịch vụ thì không thuộc phiếu nào.
+    purchase_request_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("purchase_requests.id", ondelete="CASCADE"), index=True, nullable=True
     )
     # NULL = file của cả phiếu mua (hợp đồng). Có giá trị = file của riêng một đợt giao.
     delivery_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("purchase_deliveries.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    # File scan của một HOÁ ĐƠN MUA (04/12/2026): bytes ở `hoa-don-mua/<id>/`, đọc gác bằng
+    # `hoa_don_mua:read` (`routers/files.py`). File `hoa_don` cũ treo ở đợt được nối sang hoá đơn
+    # chuyển dữ liệu (mg 0500) nhưng bytes vẫn ở `mua-hang/…`.
+    purchase_invoice_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("purchase_invoices.id", ondelete="CASCADE"), index=True, nullable=True
     )
     kind: Mapped[str] = mapped_column(
         String(24), nullable=False, default=PURCHASE_ATTACHMENT_KHAC
@@ -551,10 +567,125 @@ class PurchaseAttachment(Base):
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
 
-    request: Mapped[PurchaseRequest] = relationship("PurchaseRequest", back_populates="attachments")
+    request: Mapped[PurchaseRequest | None] = relationship("PurchaseRequest", back_populates="attachments")
     delivery: Mapped[PurchaseDelivery | None] = relationship(
         "PurchaseDelivery", back_populates="attachments"
     )
+    invoice: Mapped["PurchaseInvoice | None"] = relationship(
+        "PurchaseInvoice", back_populates="attachments"
+    )
+
+
+class PurchaseInvoice(Base):
+    """HOÁ ĐƠN MUA — bản ghi hoá đơn của nhà cung cấp, chỉ GHI NHẬN (không phát hành).
+
+    Mục đích duy nhất là công nợ phải trả. Hàng vẫn sinh nợ từ ĐỢT GIAO (kể cả khi chưa có hoá đơn);
+    hoá đơn không sinh thêm nợ cho dòng hàng, chỉ (a) cho biết hạn trả của đợt (ngày hoá đơn sớm
+    nhất), (b) sinh nợ cho dòng DỊCH VỤ, (c) lưu ba con số gõ theo hoá đơn để đối chiếu với tổng các
+    dòng — lệch thì cảnh báo, không chặn. Spec: docs/superpowers/specs/2026-12-04-hoa-don-ban-mua-design.md §5.
+    """
+
+    __tablename__ = "purchase_invoices"
+    __table_args__ = (
+        # Cặp (NCC, ký hiệu, số) duy nhất giữa các hoá đơn CÒN HIỆU LỰC: hoá đơn nhập nhầm đã huỷ
+        # không giữ chỗ, ghi lại đúng số đó được.
+        Index(
+            "uq_purchase_invoice_supplier_symbol_number",
+            "supplier_id", "invoice_symbol", "invoice_number",
+            unique=True,
+            postgresql_where=text("status = 'issued'"),
+            sqlite_where=text("status = 'issued'"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    supplier_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("suppliers.id", ondelete="RESTRICT"), index=True, nullable=False
+    )
+    # Ký hiệu viết hoa (VD 1C26TAA). Chuỗi rỗng = hoá đơn không ghi ký hiệu (dữ liệu cũ), không phải NULL
+    # để unique của cặp (NCC, ký hiệu, số) còn tác dụng.
+    invoice_symbol: Mapped[str] = mapped_column(String(64), nullable=False, default="", server_default="")
+    invoice_number: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    invoice_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    # BA SỐ GÕ THEO HOÁ ĐƠN — để đối chiếu với tổng dòng, không bao giờ làm tiền nợ.
+    tien_truoc_thue_go: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
+    tien_thue_go: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    tong_go: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default=PI_ISSUED, index=True)
+    # Hạn trả của PHẦN DỊCH VỤ: ngày hoá đơn + điều khoản NCC (`tinh_han_tu_ngay`). Dòng hàng đi theo
+    # `purchase_deliveries.due_date` của từng đợt. NULL = NCC chưa khai số ngày cho nợ.
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cancel_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+    supplier: Mapped[Supplier] = relationship("Supplier")
+    lines: Mapped[list["PurchaseInvoiceLine"]] = relationship(
+        "PurchaseInvoiceLine",
+        back_populates="invoice",
+        cascade="all, delete-orphan",
+        order_by="PurchaseInvoiceLine.id",
+    )
+    attachments: Mapped[list["PurchaseAttachment"]] = relationship(
+        "PurchaseAttachment",
+        back_populates="invoice",
+        cascade="all, delete-orphan",
+        order_by="PurchaseAttachment.id",
+    )
+
+
+class PurchaseInvoiceLine(Base):
+    """Dòng hoá đơn mua: `hang` (trỏ MỘT dòng đợt giao) hoặc `dich_vu` (không trỏ đợt giao).
+
+    Dòng hàng: số lượng do người ghi chọn, TIỀN do máy tính từ thành tiền của dòng đợt × số lượng /
+    số nhận (dồn lẻ về dòng cuối) — đơn giá khoá theo phiếu mua, không ai gõ tay. Một dòng đợt chia
+    được cho nhiều hoá đơn, tổng số lượng các dòng hoá đơn còn hiệu lực không vượt số nhận.
+    Dòng dịch vụ: người ghi gõ diễn giải, số lượng, đơn giá, VAT; máy tính thành tiền.
+    """
+
+    __tablename__ = "purchase_invoice_lines"
+    __table_args__ = (
+        CheckConstraint(
+            "(kind = 'hang' AND purchase_delivery_line_id IS NOT NULL) "
+            "OR (kind = 'dich_vu' AND purchase_delivery_line_id IS NULL)",
+            name="ck_purchase_invoice_line_kind",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    purchase_invoice_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("purchase_invoices.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    purchase_delivery_line_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("purchase_delivery_lines.id", ondelete="RESTRICT"), index=True, nullable=True
+    )
+    # Phiếu mua của dòng hàng (chép từ dòng đợt để lọc / hiển thị không phải nối ba bảng). NULL với dịch vụ.
+    purchase_request_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("purchase_requests.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    dien_giai: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    qty: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False, default=0)
+    don_gia: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    vat_pct: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False, default=0, server_default="0")
+    tien_truoc_thue: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    tien_thue: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    thanh_tien: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    # Mục thu chi của dòng dịch vụ (không bắt buộc) — phục vụ báo cáo / xuất MISA sau này.
+    muc_thu_chi_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("muc_thu_chi.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+
+    invoice: Mapped[PurchaseInvoice] = relationship("PurchaseInvoice", back_populates="lines")
 
 
 class DepartmentPurchaseRequest(Base):

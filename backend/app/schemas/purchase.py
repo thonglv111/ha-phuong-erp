@@ -676,9 +676,6 @@ class PurchaseDeliveryOut(BaseModel):
     # True = NCC chưa khai số ngày cho nợ ⇒ đợt này không bao giờ vào cột Quá hạn. Màn hình phải
     # đẩy nó lên đầu kèm badge, không để chìm — im lặng ở đây là một món nợ không ai canh.
     chua_dat_han: bool = False
-    invoice_symbol: str | None = None
-    invoice_number: str | None = None
-    invoice_date: date | None = None
     note: str | None = None
     # Thành tiền của đợt — MÁY TÍNH từ số lượng × đơn giá/CK/VAT đã chốt trên phiếu, không ai gõ
     # tay (chủ chốt 07/08/2026, đảo lại quyết định 06/08).
@@ -718,22 +715,11 @@ class PurchaseDeliveryLineIn(BaseModel):
 
 class PurchaseDeliveryIn(BaseModel):
     delivery_date: date
-    invoice_symbol: str | None = Field(default=None, max_length=64)
-    invoice_number: str | None = Field(default=None, max_length=64)
-    invoice_date: date | None = None
     note: str | None = Field(default=None, max_length=2000)
-    # None khi SỬA = giữ nguyên các dòng hàng, chỉ đổi phần đầu đợt (ngày, hoá đơn).
+    # None khi SỬA = giữ nguyên các dòng hàng, chỉ đổi phần đầu đợt (ngày giao, ghi chú).
+    # Hoá đơn KHÔNG còn nhận ở đây (04/12/2026): ghi ở module Hóa đơn mua.
     # Hạn trả KHÔNG nhận từ ngoài (16/10/2026): máy tính theo điều khoản NCC lúc ghi/sửa đợt.
     lines: list[PurchaseDeliveryLineIn] | None = None
-
-
-class PurchaseInvoiceAssignIn(BaseModel):
-    """Gán MỘT hoá đơn cho NHIỀU đợt giao — ca NCC giao 3 đợt rồi mới xuất một hoá đơn chung."""
-
-    delivery_ids: list[int] = Field(min_length=1)
-    invoice_symbol: str | None = Field(default=None, max_length=64)
-    invoice_number: str | None = Field(default=None, max_length=64)
-    invoice_date: date | None = None
 
 
 class PurchaseSubmitIn(BaseModel):

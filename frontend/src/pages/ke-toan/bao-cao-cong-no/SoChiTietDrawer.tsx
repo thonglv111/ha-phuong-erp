@@ -26,6 +26,7 @@ const NHAN_LOAI: Record<string, string> = {
   hoa_don: "Hoá đơn bán",
   phieu_thu: "Phiếu thu",
   dot_giao: "Nhận hàng",
+  dich_vu: "Dịch vụ",
   phieu_chi: "Phiếu chi",
   hoan_tien: "NCC hoàn tiền",
   hoan_tien_khach: "Trả lại tiền khách",
