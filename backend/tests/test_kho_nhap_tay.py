@@ -538,6 +538,31 @@ def test_them_hang_ma_moi_tao_vao_danh_muc(client):
     assert kq["da_ghi"] and kq["ma_moi"] == [] and kq["cap_nhat"] == 1, kq
 
 
+def test_ma_moi_dvt_chua_co_thi_tu_them_don_vi(client):
+    """Mã mới mang ĐVT chưa có trong danh mục Đơn vị & quy đổi ⇒ tự thêm đơn vị (04/12/2026)."""
+    from app.models.don_vi_do import DonViDo
+
+    admin = _admin(client)
+    kho_id = _mk_kho(client, admin)
+    _don_vi()
+    _nguoi_tao_ma("thukho", kho_id, "dm_vat_tu")
+    h = _login(client, "thukho")
+    d = dict(ma="VPP-GHIM", loai_hang="Vật tư khác", ten="Ghim bấm", dvt="Vỉ", so_luong=3, don_gia=2000)
+    xem = _them(client, kho_id, h, xem_truoc=True, **d).json()
+    assert xem["hop_le"] and not xem["da_ghi"], xem
+    assert [c["noi_dung"] for c in xem["canh_bao"]] == [
+        "ĐVT “Vỉ” chưa có trong danh mục Đơn vị & quy đổi — sẽ thêm đơn vị mới mã “vi”."]
+    assert _dem_ma(DonViDo, "vi") == 0
+    kq = _them(client, kho_id, h, **d).json()
+    assert kq["da_ghi"] and kq["tao_moi"] == 1, kq
+    db = SessionLocal()
+    try:
+        assert db.query(DonViDo).filter(DonViDo.ma == "vi").one().ten == "Vỉ"
+        assert db.query(VatTuInAn).filter(VatTuInAn.ma == "VPP-GHIM").one().don_vi_gia == "vi"
+    finally:
+        db.close()
+
+
 def test_ma_moi_thieu_quyen_loai_ten(client):
     kho_id, h = _moc(client)      # thủ kho KHÔNG có quyền Thêm ở danh mục
     loi = lambda **d: " | ".join(x["ly_do"] for x in _them(client, kho_id, h, **d).json()["loi"])  # noqa: E731

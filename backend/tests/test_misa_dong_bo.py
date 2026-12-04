@@ -174,6 +174,59 @@ def test_vat_tu_nhap_gop_ma_hai_kho_va_xuat_lai(client):
     assert (lai["tao_moi"], lai["cap_nhat"]) == (0, 0), lai
 
 
+def test_vat_tu_dvt_chua_co_thi_tu_them_don_vi(client):
+    """ĐVT chưa có trong danh mục ⇒ tự thêm đơn vị (mã sinh từ tên) và gắn vào mặt hàng (04/12/2026)."""
+    from app.db import SessionLocal
+    from app.models.don_vi_do import DonViDo
+    from app.models.vat_lieu_kho import GiayNguyen, VatTuInAn
+
+    h = _h(client)
+    f = _vat_tu([("Kho NVL", [
+        ["V-1", "Nhãn dán", "chiếc", "Vật tư khác"],
+        ["V-2", "Tem bảo hành", "Chiếc", "Vật tư khác"],
+        ["G-1", "Giấy Couche 150", "Ream", "Giấy"],
+    ])], co_loai=True)
+
+    thu = _nhap(client, h, "vat-tu", f).json()
+    assert thu["hop_le"] is True and thu["da_ghi"] is False, thu
+    assert [c["ly_do"] for c in thu["canh_bao"]] == [
+        'ĐVT "chiếc" (2 mã) chưa có trong danh mục Đơn vị & quy đổi — sẽ thêm đơn vị mới mã "chiec".',
+        'ĐVT "Ream" (1 mã) chưa có trong danh mục Đơn vị & quy đổi — sẽ thêm đơn vị mới mã "ream".',
+    ]
+    s = SessionLocal()
+    try:
+        assert s.query(DonViDo).filter(DonViDo.ma.in_(["chiec", "ream"])).count() == 0
+    finally:
+        s.close()
+
+    kq = _nhap(client, h, "vat-tu", f, "commit").json()
+    assert (kq["hop_le"], kq["tao_moi"]) == (True, 3), kq
+    s = SessionLocal()
+    try:
+        dv = {d.ma: d for d in s.query(DonViDo).filter(DonViDo.ma.in_(["chiec", "ream"]))}
+        assert (dv["chiec"].ten, dv["ream"].ten, dv["chiec"].ho) == ("chiếc", "Ream", "khac")
+        vt = {v.ma: v.don_vi_gia for v in s.query(VatTuInAn).filter(VatTuInAn.ma.in_(["V-1", "V-2"]))}
+        assert vt == {"V-1": "chiec", "V-2": "chiec"}
+        assert s.query(GiayNguyen).filter_by(ma="G-1").one().don_vi_gia == "ream"
+    finally:
+        s.close()
+
+    # Nhập lại: đơn vị đã có ⇒ không thêm nữa, không cảnh báo.
+    lai = _nhap(client, h, "vat-tu", f, "commit").json()
+    assert lai["canh_bao"] == [] and (lai["tao_moi"], lai["cap_nhat"]) == (0, 0), lai
+
+
+def test_ma_don_vi_moi_bo_dau_va_tranh_trung():
+    from app.services.don_vi_tu_them import ma_don_vi_moi
+
+    da_co = {"cap", "m2"}
+    assert ma_don_vi_moi("cặp", da_co) == "cap_2"
+    assert ma_don_vi_moi("m2", da_co) == "m2_2"
+    assert ma_don_vi_moi("Cuộn (lớn)", da_co) == "cuon_lon"
+    assert ma_don_vi_moi("***", da_co) == "dv"
+    assert len(ma_don_vi_moi("x" * 40, da_co)) == 24
+
+
 # ── số dư công nợ ──────────────────────────────────────────────────────────────────────
 def test_so_du_phai_thu_vao_dau_ky_va_nhap_lai_la_thay(client):
     h = _h(client)

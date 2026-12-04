@@ -145,6 +145,25 @@ class _SoPhatHanh:
         }
 
 
+def the_da_chup(the: dict | None) -> dict | None:
+    """Thẻ quy cách ĐÃ CHỤP ở thẻ việc (`SanXuatCongViec.quy_cach_json`) khi trả ra màn.
+
+    Thẻ chụp lúc phát hành nên thẻ cũ của lệnh in 1 mặt còn `muc_b` sót và `so_mau` đếm cả mặt B.
+    Luật `muc_hieu_luc`: 1 mặt thì không có mặt B — sửa lúc ĐỌC để thẻ cũ đúng ngay, không cần
+    migration (dữ liệu chụp giữ nguyên). Chỉ đụng khi thẻ nói rõ `cach_in == "mot_mat"` và có mực B."""
+    if not the or the.get("cach_in") != "mot_mat" or not the.get("muc_b"):
+        return the
+    from ..thanh_phan_engine import dem_mau_cong_thuc
+
+    ra = {k: v for k, v in the.items() if k != "muc_b"}
+    muc_a = the.get("muc_a")
+    if muc_a:
+        phu = dem_mau_cong_thuc(muc_a, [], "mot_mat")[2]
+        if phu > 0:
+            ra["so_mau"] = float(phu)
+    return ra
+
+
 def the_quy_cach(qc: dict | None) -> dict | None:
     """THẺ QUY CÁCH rút gọn — đủ để đứng máy, không bê cả `lsx.quy_cach_json`.
 
@@ -163,7 +182,7 @@ def the_quy_cach(qc: dict | None) -> dict | None:
     sẵn HỢP tập mực các thành viên (`quy_cach_bien_cua_bai`).
     """
     from ..bien_cong_thuc import ngu_canh_lenh
-    from ..thanh_phan_engine import tap_muc, tap_muc_tu_so
+    from ..thanh_phan_engine import muc_hieu_luc, tap_muc, tap_muc_tu_so
 
     qc = qc or {}
     ctx = ngu_canh_lenh(qc)
@@ -178,6 +197,8 @@ def the_quy_cach(qc: dict | None) -> dict | None:
     muc_a, muc_b = tap_muc(qc.get("muc_a")), tap_muc(qc.get("muc_b"))
     if not muc_a and not muc_b:
         muc_a, muc_b = tap_muc_tu_so(qc.get("so_mau_a"), qc.get("so_mau_b"), qc.get("so_mau_pha"))
+    # In 1 mặt thì không có mặt B, dù `muc_b` còn sót từ phiếu mẫu.
+    muc_a, muc_b = muc_hieu_luc(muc_a, muc_b, (qc.get("quy_cach_in") or "").strip())
 
     # Giấy và Sóng tách ô (mg 0426; `giays`/`songs` do `_SoPhatHanh` gắn). Bình thường mỗi loại một
     # mã; lệnh cũ (trước luật) hoặc mã bị đổi loại sau khi lập lệnh mà có nhiều mã cùng loại thì ô là

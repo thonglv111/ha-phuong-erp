@@ -126,3 +126,24 @@ def test_migration_them_khoa_moi_khong_dung_khoa_cu_va_bo_qua_the_null():
 
     _run(engine)  # idempotent
     assert _the(engine) == t
+
+def test_mot_mat_muc_b_con_sot_thi_the_khong_co_mat_b_va_so_mau_chi_mat_a():
+    """PTG nhân bản từ mẫu 2 mặt: `muc_b` còn K cũ nhưng in 1 mặt ⇒ thẻ "Số màu 1", không mặt B."""
+    the = the_quy_cach({"quy_cach_in": "mot_mat", "muc_a": ["K"], "muc_b": ["K"],
+                        "so_mau_a": 1, "so_mau_b": 1})
+    assert the["so_mau"] == 1 and the["muc_a"] == ["K"] and "muc_b" not in the
+    # Đổi lại AB thì mặt B hiện lại (dữ liệu không bị xoá).
+    ab = the_quy_cach({"quy_cach_in": "hai_mat", "muc_a": ["K"], "muc_b": ["K"]})
+    assert ab["so_mau"] == 2 and ab["muc_b"] == ["K"]
+
+
+def test_the_da_chup_cu_cua_lenh_mot_mat_duoc_sua_khi_doc():
+    from app.services.san_xuat.snapshot import the_da_chup
+
+    cu = {"cach_in": "mot_mat", "so_mau": 2.0, "muc_a": ["K"], "muc_b": ["K"], "so_kem": 1.0}
+    moi = the_da_chup(cu)
+    assert moi["so_mau"] == 1.0 and "muc_b" not in moi and moi["muc_a"] == ["K"]
+    assert "muc_b" in cu                                   # không sửa tại chỗ
+    ab = {"cach_in": "hai_mat", "so_mau": 2.0, "muc_a": ["K"], "muc_b": ["K"]}
+    assert the_da_chup(ab) is ab and the_da_chup(None) is None
+

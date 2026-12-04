@@ -48,8 +48,11 @@ def dau_muc_can(quy_cach: dict | None) -> float:
     qc = quy_cach or {}
     a = [m for m in (qc.get("muc_a") or []) if str(m or "").strip()]
     b = [m for m in (qc.get("muc_b") or []) if str(m or "").strip()]
+    if qc.get("quy_cach_in") == "mot_mat":
+        b = []        # in 1 mặt: không có mặt B dù `muc_b` còn sót (luật `muc_hieu_luc`)
     if not a and not b:
-        return max(_f(qc.get("so_mau_a")), _f(qc.get("so_mau_b")))
+        so_b = 0.0 if qc.get("quy_cach_in") == "mot_mat" else _f(qc.get("so_mau_b"))
+        return max(_f(qc.get("so_mau_a")), so_b)
     if qc.get("quy_cach_in") in ("tu_tro", "tro_nhip"):
         return float(len({str(m).strip().upper() for m in a + b}))
     return float(max(len(a), len(b)))

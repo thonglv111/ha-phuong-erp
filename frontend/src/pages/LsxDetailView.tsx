@@ -730,6 +730,13 @@ export function LsxDetailView({
     ? `Sách gấp tay — ${dvTp}/${dvTo} chỉ để bình bài và kiểm khổ, KHÔNG chi phối số giấy. `
       + `Giấy tính theo ${num(soTay)} ${dvTo} = 1 ${d.don_vi_tinh || "cuốn"}.`
     : undefined;
+  // Tờ rời nhiều trang: một sản phẩm gồm nhiều tờ, giấy tính theo số tờ mỗi sản phẩm.
+  const soToMoiSp = Math.max(n("so_to_per_sp") || 1, 1);
+  const giaiThichNhieuTo = !laSach && soToMoiSp > 1
+    ? `Tờ rời nhiều trang — 1 ${d.don_vi_tinh || "sản phẩm"} gồm ${num(soToMoiSp)} ${dvTo}, `
+      + `giấy tính theo ${num(soToMoiSp)} ${dvTo} mỗi ${d.don_vi_tinh || "sản phẩm"}.`
+    : undefined;
+  const giaiThichGiay = giaiThichSach ?? giaiThichNhieuTo;
   // Số tờ in / tờ nguyên KHÔNG còn tính ở đây: chúng là hai mốc ĐỌC RA từ chuỗi ngược bên server
   // (`_ap_chuoi_nguoc`). Giữ bản tính thứ hai ở frontend là mở đường cho hai số lệch nhau.
   // Thanh KPI và khối "Máy tự tính" đọc THẲNG số đã lưu (`d.*`) từ 07/09/2026: không còn ô nào
@@ -1325,9 +1332,8 @@ export function LsxDetailView({
                     <KV k="Đơn vị tính" v={s("don_vi_tinh")} />
                     {/* Hai số PHÂN BIỆT sách với hàng cắt rời. Có sẵn trong ảnh chụp quy cách nhưng
                         trước đây không màn nào render → nhìn lệnh không biết đây là loại gì. */}
-                    {laSach && (
-                      <KV k="Số trang / trang mỗi tay" v={`${num(n("so_trang"))} / ${num(trangMoiTay)}`} mono />
-                    )}
+                    {n("so_trang") > 1 && <KV k="Số trang" v={num(n("so_trang"))} mono />}
+                    {laSach && <KV k="Trang mỗi tay" v={num(trangMoiTay)} mono />}
                     {/* Ưu tiên nhãn ĐỌC SỐNG từ dòng đơn; ảnh chụp quy cách chỉ là dự phòng cho
                         lệnh tạo trước khi có tính năng nhóm. */}
                     <KV k="Thuộc sản phẩm" v={d.nhom || s("nhom_bao_gia")} />
@@ -1408,7 +1414,9 @@ export function LsxDetailView({
                       {(form.qc.so_trang ?? 1) > 1 && (
                         <>
                           <KVSo k="Số trang" v={form.qc.so_trang} />
-                          <KVSo k="Trang mỗi tay" v={form.qc.trang_moi_tay} />
+                          {(form.qc.trang_moi_tay ?? 1) > 1 && (
+                            <KVSo k="Trang mỗi tay" v={form.qc.trang_moi_tay} />
+                          )}
                         </>
                       )}
                     </div>
@@ -1463,7 +1471,7 @@ export function LsxDetailView({
                         trình bày": đổi con/tờ là `_ap_chuoi_nguoc` viết lại số tờ kế hoạch ⇒ đổi
                         lượng giấy cần (đo trên LSX26-0008: 16 → 8 con làm giấy nguyên 368 → 505
                         tờ). Bài ghép mới là chỗ ép lại con/tờ, ở đó có bàn giấy và máy thật. */}
-                    <div className="khsx-kv" title={giaiThichSach}>
+                    <div className="khsx-kv" title={giaiThichGiay}>
                       {/* Nhãn NGẮN, tỉ số để trong tooltip: nhét "· SẢN PHẨM XONG mỗi TỜ CHẠY MÁY"
                           vào nhãn thì ô đầu tiên cao gấp đôi mấy ô cạnh nó, cả lưới lệch. */}
                       <span
@@ -1476,8 +1484,8 @@ export function LsxDetailView({
                         {num(Number(form.so_con) || 0)}
                       </span>
                     </div>
-                    {laSach && (
-                      <p className="khsx-nhom__sub khsx-kv--span">{giaiThichSach}</p>
+                    {giaiThichGiay && (
+                      <p className="khsx-nhom__sub khsx-kv--span">{giaiThichGiay}</p>
                     )}
                     <KVSoDv k="1 tờ nguyên xả thành" dv={dvTo} v={n("so_manh_xa")} />
                     <KVSoDv k="Kẽm cần ra" v={n("so_kem")} />
@@ -1488,7 +1496,11 @@ export function LsxDetailView({
                         nhìn như một chỗ bị lặp, trong khi chúng là hai chặng khác nhau. */}
                     <KVSoDv k="Tờ in chạy máy" dv={dvTo} v={d.so_to_ke_hoach} />
                     <KVSoDv k="Giấy nguyên lấy kho" dv={dvToNguyen} v={d.so_to_nguyen} />
-                    <KVSoDv k="Số bài in cho 1 sản phẩm" dv={dvTay} v={n("so_to_per_sp") || 1} />
+                    <KVSoDv
+                      k={laSach ? "Số tay mỗi cuốn" : "Số tờ mỗi sản phẩm"}
+                      dv={laSach ? dvTay : dvTo}
+                      v={n("so_to_per_sp") || 1}
+                    />
                     {/* GỠ 07/09/2026: ô "Cách bình" (`con_auto`). Nó chỉ nói ENGINE đã bình bài kiểu
                         nào — máy tự xếp hay ép đúng số con khai ở phiếu tính giá — mà kết quả của cả
                         hai kiểu đã nằm ngay ô "Con / tờ in" phía trên. Ở lệnh thì không ai chọn được

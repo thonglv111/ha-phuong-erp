@@ -7,7 +7,7 @@ from .bai_ghep_service import (
     BaiGhepService,
     BaiGhepValidationError,
 )
-from .thanh_phan_engine import la_gap_tay, so_tay_moi_cuon
+from .thanh_phan_engine import la_gap_tay, la_nhieu_to_roi, so_tay_moi_cuon
 
 
 class BaiGhep2Service(BaiGhepService):
@@ -21,6 +21,8 @@ class BaiGhep2Service(BaiGhepService):
         return super().hang_cho_ghep(giay_id=None, q=q)
 
     def _la_sach_khong_ghep_duoc(self, quy_cach: dict | None) -> bool:
+        if la_nhieu_to_roi(quy_cach):
+            return True
         if not la_gap_tay(quy_cach):
             return False
         qc = quy_cach or {}
@@ -35,6 +37,10 @@ class BaiGhep2Service(BaiGhepService):
                 raise BaiGhepValidationError(f"LSX #{lsx_id} không tồn tại")
             if lsx.trang_thai not in self._TRANG_THAI_HANG_CHO:
                 raise BaiGhepValidationError(f"LSX {lsx.ma} đã lập kế hoạch hoặc phát hành")
+            if la_nhieu_to_roi(lsx.quy_cach_json):
+                raise BaiGhepValidationError(
+                    f"LSX {lsx.ma}: sản phẩm nhiều tờ mỗi cuốn không ghép bài được nên không vào Bài ghép 2"
+                )
             if self._la_sach_khong_ghep_duoc(lsx.quy_cach_json):
                 tay = so_tay_moi_cuon(
                     trang_moi_tay=(lsx.quy_cach_json or {}).get("trang_moi_tay"),

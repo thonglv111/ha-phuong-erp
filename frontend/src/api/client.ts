@@ -4612,7 +4612,9 @@ export interface TinhGiaComponentMeta {
   to_net: number; // tờ in NET
   to_gross: number; // tờ in GROSS (đã bù hao)
   to_nguyen: number; // tờ giấy nguyên
-  so_kem: number;
+  so_kem: number; // số kẽm dùng thật (số sửa tay nếu có, không thì số gợi ý)
+  so_kem_goi_y: number; // số kẽm máy gợi ý theo mực, quy cách in, số trang
+  so_kem_tay: number | null; // số kẽm người lập phiếu sửa tay (null = dùng gợi ý)
   so_luot: number;
   to_dau_vao: number;
   to_sau_in: number;
@@ -4621,7 +4623,7 @@ export interface TinhGiaComponentMeta {
   bu_hao_chi_tiet?: BuHaoBuoc[]; // phân rã: bước nào ăn bao nhiêu tờ (thứ tự xuôi)
   so_trang?: number; // số trang nội dung của 1 sản phẩm (người dùng khai)
   trang_moi_tay?: number; // số trang mỗi tay gấp
-  so_to_per_sp?: number; // số bài in — DẪN XUẤT: so_trang / trang_moi_tay
+  so_to_per_sp?: number; // sách = số tay mỗi cuốn, tờ rời = số tờ mỗi sản phẩm (DẪN XUẤT)
   to_ra_cuoi?: number; // tờ ra khỏi bước cuối chuỗi
   so_tp_ra?: number; // thành phẩm thật sự có = to_ra_cuoi × con/tờ
   /** Σ phí khuôn của sản phẩm này — khoản MỘT LẦN, nhưng ĐÃ NẰM TRONG `gia_von_tp` (và do đó
@@ -4833,9 +4835,10 @@ export interface ThanhPhanOut {
   /** ĐVT của CẢ NHÓM gộp khi in cho khách (chọn từ danh mục Đơn vị & quy đổi, lưu TÊN).
    *  null = dòng gộp lấy ĐVT của dòng đầu nhóm như trước. */
   dvt_nhom: string | null;
-  so_to_per_sp: number; // DẪN XUẤT (server ghi) = so_trang / trang_moi_tay
+  so_to_per_sp: number; // DẪN XUẤT (server ghi): sách = số tay, tờ rời = số tờ mỗi sản phẩm
   so_trang: number; // số trang nội dung của 1 sản phẩm (tờ rời = 1)
   trang_moi_tay: number; // số trang mỗi tay gấp (tờ rời = 1)
+  so_kem_tay: number | null; // số kẽm sửa tay (null = dùng số gợi ý, 0 hợp lệ)
   so_luong: number; // SL đặt của sản phẩm này (0 = lấy SL mặc định phiếu)
   don_vi_tinh: string; // ĐVT sản phẩm (text tự do, mặc định "cái") → chảy sang Báo giá
   // Giấy in
@@ -4963,6 +4966,7 @@ export interface ThanhPhanIn {
   dvt_nhom?: string | null; // ĐVT của cả nhóm gộp (null = lấy ĐVT dòng đầu nhóm)
   so_trang?: number; // số trang nội dung (số bài in do server dẫn xuất, không gửi)
   trang_moi_tay?: number;
+  so_kem_tay?: number | null; // số kẽm sửa tay; luôn gửi, null = dùng số gợi ý
   so_luong?: number; // SL đặt của sản phẩm này (0 = SL mặc định phiếu)
   don_vi_tinh?: string | null; // ĐVT sản phẩm (text tự do)
   giay_id?: number | null;
