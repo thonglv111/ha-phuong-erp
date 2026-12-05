@@ -11,9 +11,7 @@ from typing import Annotated
 
 from collections.abc import Iterator
 
-from fastapi import (
-    APIRouter, Depends, File, Form, HTTPException, Path, Query, Request, Response, UploadFile, status,
-)
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
@@ -38,7 +36,6 @@ from ..repositories.rbac_repo import DepartmentRepository
 from ..schemas.loc_danh_sach import LuaChonLoc
 from ._tra_json import tra_json
 from ..schemas.attendance import (
-    AppConfigIn,
     AppConfigOut,
     AppInfoOut,
     AdjustIn,
@@ -90,10 +87,9 @@ from ..schemas.attendance import (
 )
 from ..services.bang_cong_excel import MEDIA_XLSX, loc_nhan_vien, xuat_bang_cong
 from ..services.rbac_service import AuthorizationService
-from ..services.app_cham_cong import MAX_APK_BYTES, MIME_APK, doc_thong_tin_app, doc_van_tay_header
+from ..services.app_cham_cong import MIME_APK, doc_thong_tin_app, doc_van_tay_header
 from ..services.may_cham_cong import COOKIE_MAX_AGE, COOKIE_MAY, COOKIE_PATH
 from ..storage import LuongTep
-from ..tai_len import doc_gioi_han
 from ..services.attendance_service import (
     AttendanceConflict,
     AttendanceError,
@@ -1171,30 +1167,3 @@ def get_app_config(
     user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
 ) -> AppConfigOut:
     return AppConfigOut(**svc.app_cfg.doc())
-
-
-@router.put("/app-config", response_model=AppConfigOut, dependencies=[Depends(chan_khi_tat(APP_DIEN_THOAI))])
-def put_app_config(
-    body: AppConfigIn, svc: Service,
-    user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
-) -> AppConfigOut:
-    try:
-        res = svc.app_cfg.sua(actor=user, phien_ban_toi_thieu=body.phien_ban_toi_thieu, link_ios=body.link_ios)
-    except AttendanceError as exc:
-        _raise(exc)
-    return AppConfigOut(**res)
-
-
-@router.post("/app-config/apk", response_model=AppConfigOut, dependencies=[Depends(chan_khi_tat(APP_DIEN_THOAI))])
-def upload_apk(
-    svc: Service,
-    user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
-    phien_ban: str = Form(...),
-    file: UploadFile = File(...),
-) -> AppConfigOut:
-    data = doc_gioi_han(file, MAX_APK_BYTES, ten="Tệp APK", cho_rong=True)
-    try:
-        res = svc.app_cfg.tai_apk(actor=user, file_name=file.filename, data=data, phien_ban=phien_ban)
-    except AttendanceError as exc:
-        _raise(exc)
-    return AppConfigOut(**res)

@@ -94,6 +94,8 @@ class Settings(BaseSettings):
     # App điện thoại (06/12/2026): chỉ bật ở STAGING, production mặc định ẩn. Env riêng `APP_DIEN_THOAI=true`
     # (không đè `PHAN_HE_BAT` của In Hà Phương); bật phân hệ `app_dien_thoai` (app/phan_he.py).
     app_dien_thoai: bool = False
+    # Link TestFlight công khai của app iPhone (tạo một lần trên App Store Connect). Rỗng = chưa có bản iPhone.
+    ios_testflight_link: str = ""
 
     # --- Sức chịu tải: TỰ CO GIÃN theo máy (app/tai_nguyen.py) -------------
     # Mọi số 0 / -1 dưới đây nghĩa là "tự tính theo CPU/RAM của container". Đặt số dương qua biến

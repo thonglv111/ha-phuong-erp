@@ -8,7 +8,9 @@ nằm ở `AttendanceRepository`.
 from __future__ import annotations
 
 import hashlib
+import io
 import re
+import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -88,21 +90,27 @@ def la_ua_dien_thoai(ua: str | None) -> bool:
 
 
 class CauHinhApp:
-    """Cài đặt app chấm công (bảng `attendance_app_config`, một dòng)."""
+    """Trạng thái bản app (bảng `attendance_app_config`, một dòng). Chỉ ĐỌC qua API; bản APK do deploy tự
+    nạp bằng `python -m app.nap_apk` (xem `nap_apk.py`), không có ô nhập nào."""
 
-    def __init__(self, svc) -> None:
-        self.svc = svc
-        self.repo = svc.attendance
-        self.audit = svc.audit
+    def __init__(self, repo, audit) -> None:
+        self.repo = repo
+        self.audit = audit
+
+    @staticmethod
+    def link_ios() -> str | None:
+        """Link TestFlight công khai: lấy từ env `IOS_TESTFLIGHT_LINK` (cột `link_ios` không còn dùng)."""
+        from ..config import settings
+        return (settings.ios_testflight_link or "").strip() or None
 
     def hien_tai(self):
-        """Dòng cài đặt, hoặc giá trị mặc định (công tắc tắt, phiên bản tối thiểu 1.0.0) khi chưa lưu."""
+        """Dòng cài đặt, hoặc giá trị mặc định (phiên bản tối thiểu 1.0.0) khi chưa nạp bản nào."""
         row = self.repo.lay_cau_hinh_app()
         if row is not None:
             return row
         return SimpleNamespace(
             phien_ban_toi_thieu=PHIEN_BAN_MAC_DINH, apk_key=None,
-            apk_phien_ban=None, apk_ten_tep=None, apk_kich_thuoc=None, link_ios=None,
+            apk_phien_ban=None, apk_ten_tep=None, apk_kich_thuoc=None,
             updated_by=None, updated_at=None)
 
     def thong_tin_cong_khai(self) -> dict:
@@ -113,76 +121,55 @@ class CauHinhApp:
             "apk_phien_ban": c.apk_phien_ban,
             "apk_kich_thuoc": c.apk_kich_thuoc,
             "co_apk": bool(c.apk_key),
-            "link_ios": c.link_ios,
+            "link_ios": self.link_ios(),
         }
 
     def doc(self) -> dict:
         c = self.hien_tai()
         return {
             "phien_ban_toi_thieu": c.phien_ban_toi_thieu,
-            "link_ios": c.link_ios,
+            "link_ios": self.link_ios(),
             "co_apk": bool(c.apk_key),
             "apk_phien_ban": c.apk_phien_ban,
             "apk_ten_tep": c.apk_ten_tep,
             "apk_kich_thuoc": c.apk_kich_thuoc,
-            "updated_at": c.updated_at,
+            "apk_luc": c.updated_at if c.apk_key else None,
         }
 
-    def sua(self, *, actor, phien_ban_toi_thieu: str | None = None, link_ios: str | None = None) -> dict:
-        """Trường nào None thì giữ nguyên; `link_ios` rỗng ("") thì xoá link."""
+    def nap_apk(self, *, data: bytes, phien_ban: str | None) -> dict:
+        """Nạp bản APK mới (deploy tự gọi): kiểm phiên bản x.y.z, tệp là zip có `AndroidManifest.xml`, tối
+        đa 100 MB; lưu qua `storage`; cập nhật `apk_*`, đặt `phien_ban_toi_thieu` = phiên bản vừa nạp; xoá
+        tệp cũ SAU khi lưu xong tệp mới; nhật ký `nap_ban_app` (người làm là hệ thống)."""
         from .attendance_service import AttendanceValidationError
-        cu = self.hien_tai()
-        fields: dict = {}
-        ghi: list[str] = []
-        if phien_ban_toi_thieu is not None:
-            pb = phien_ban_toi_thieu.strip()
-            if not phien_ban_hop_le(pb):
-                raise AttendanceValidationError("Phiên bản tối thiểu phải có dạng số như 1.0.2.")
-            if pb != cu.phien_ban_toi_thieu:
-                fields["phien_ban_toi_thieu"] = pb
-                ghi.append(f"Phiên bản tối thiểu: {pb}")
-        if link_ios is not None:
-            link = link_ios.strip()
-            if link and (len(link) > 500 or not re.match(r"^https?://\S+$", link)):
-                raise AttendanceValidationError("Link iPhone phải là địa chỉ web bắt đầu bằng https://.")
-            if (link or None) != cu.link_ios:
-                fields["link_ios"] = link or None
-                ghi.append("Link iPhone: " + (link or "xoá"))
-        if fields:
-            fields.update(updated_by=actor.id, updated_at=datetime.now(timezone.utc))
-            self.repo.luu_cau_hinh_app(**fields)
-            self.audit.create(actor_user_id=actor.id, action="update_attendance_app_config",
-                              target="attendance_app_config", detail="; ".join(ghi))
-        return self.doc()
-
-    def tai_apk(self, *, actor, file_name: str | None, data: bytes, phien_ban: str | None) -> dict:
-        """Lưu tệp APK mới qua `storage`; tệp cũ xoá SAU khi lưu xong tệp mới và cập nhật dòng cài đặt."""
-        from .attendance_service import AttendanceValidationError
-        ten = (file_name or "").strip()
-        if not ten.lower().endswith(".apk"):
-            raise AttendanceValidationError("Chỉ nhận tệp có đuôi .apk.")
         pb = (phien_ban or "").strip()
-        if not phien_ban_hop_le(pb):
-            raise AttendanceValidationError("Phiên bản của tệp APK phải có dạng số như 1.0.2.")
+        if not re.match(r"^\d{1,5}\.\d{1,5}\.\d{1,5}$", pb):
+            raise AttendanceValidationError(f"Phiên bản \"{pb}\" sai dạng, phải là số như 1.0.2.")
         if not data:
             raise AttendanceValidationError("Tệp APK rỗng.")
         if len(data) > MAX_APK_BYTES:
             raise AttendanceValidationError("Tệp APK quá lớn (tối đa 100 MB).")
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                co_manifest = "AndroidManifest.xml" in z.namelist()
+        except zipfile.BadZipFile:
+            raise AttendanceValidationError("Tệp không phải APK (không đọc được như tệp nén zip).") from None
+        if not co_manifest:
+            raise AttendanceValidationError("Tệp không phải APK (thiếu AndroidManifest.xml).")
         store = get_storage()
-        key, ten_sach = make_key("app-cham-cong", "android", ten)
+        ten = f"sao-viet-nhat-{pb}.apk"
+        key, ten_sach = make_key("app-dien-thoai", "android", ten)
         store.save(key, data, MIME_APK)
         key_cu = self.hien_tai().apk_key
         self.repo.luu_cau_hinh_app(
-            apk_key=key, apk_phien_ban=pb, apk_ten_tep=ten_sach[:200], apk_kich_thuoc=len(data),
-            updated_by=actor.id, updated_at=datetime.now(timezone.utc))
+            apk_key=key, apk_phien_ban=pb, apk_ten_tep=ten_sach, apk_kich_thuoc=len(data),
+            phien_ban_toi_thieu=pb, updated_by=None, updated_at=datetime.now(timezone.utc))
         if key_cu and key_cu != key:
             try:
                 store.delete(key_cu)
-            except Exception:  # noqa: BLE001 — tệp mồ côi không được làm hỏng lần tải lên
+            except Exception:  # noqa: BLE001 — tệp mồ côi không được làm hỏng lần nạp
                 pass
-        self.audit.create(actor_user_id=actor.id, action="update_attendance_app_config",
-                          target="attendance_app_config",
-                          detail=f"Tải bản Android {pb} ({ten_sach}, {len(data)} byte)")
+        self.audit.create(actor_user_id=None, action="nap_ban_app", target="attendance_app_config",
+                          detail=f"Bản Android {pb} ({len(data)} byte)")
         return self.doc()
 
     def mo_apk(self):

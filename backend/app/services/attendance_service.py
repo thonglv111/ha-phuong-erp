@@ -545,7 +545,7 @@ class AttendanceService:
         """Cài đặt app chấm công (spec 05/12/2026) — dựng lười như `may`."""
         if self._app_cfg is None:
             from .app_cham_cong import CauHinhApp
-            self._app_cfg = CauHinhApp(self)
+            self._app_cfg = CauHinhApp(self.attendance, self.audit)
         return self._app_cfg
 
     @property

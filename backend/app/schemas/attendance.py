@@ -748,15 +748,10 @@ class AppConfigOut(BaseModel):
     apk_phien_ban: str | None = None
     apk_ten_tep: str | None = None
     apk_kich_thuoc: int | None = None
-    updated_at: datetime | None = None
+    apk_luc: datetime | None = None  # lúc nạp bản APK hiện tại
 
-    @field_serializer("updated_at")
+    @field_serializer("apk_luc")
     def _utc(self, dt: datetime | None) -> str | None:
         return _utc_z(dt)
 
 
-class AppConfigIn(BaseModel):
-    """Trường nào bỏ trống (null) thì giữ nguyên; `link_ios` = "" thì xoá link."""
-
-    phien_ban_toi_thieu: str | None = Field(default=None, max_length=20)
-    link_ios: str | None = Field(default=None, max_length=500)

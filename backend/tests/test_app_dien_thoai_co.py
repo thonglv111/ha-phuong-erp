@@ -76,9 +76,9 @@ def test_co_tat_cac_duong_app_tra_404_va_phan_he_nam_trong_danh_sach_tat(client)
     assert client.get(f"{url}/app-info").status_code == 404
     assert client.get(f"{url}/app/android.apk").status_code == 404
     assert client.get(f"{url}/app-config", headers=_h(admin)).status_code == 404
-    assert client.put(f"{url}/app-config", headers=_h(admin), json={"phien_ban_toi_thieu": "1.0.1"}).status_code == 404
+    assert client.put(f"{url}/app-config", headers=_h(admin), json={"phien_ban_toi_thieu": "1.0.1"}).status_code in (404, 405)
     assert client.post(f"{url}/app-config/apk", headers=_h(admin), data={"phien_ban": "1.0.0"},
-                       files={"file": ("a.apk", b"x", "application/octet-stream")}).status_code == 404
+                       files={"file": ("a.apk", b"x", "application/octet-stream")}).status_code in (404, 405)
     ds = client.get("/api/auth/permissions", headers=_h(admin)).json()["phan_he_tat"]
     assert "app_dien_thoai" in ds
 
