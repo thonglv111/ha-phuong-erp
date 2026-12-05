@@ -8629,63 +8629,57 @@
   .cc-may-table .cc-may-ghichu { max-width: none; }
 }
 
-/* App chấm công (05/12/2026): băng thay vòng nút chấm khi điện thoại phải dùng app (luật K). */
-.cc-bang-app {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  margin: 20px 0;
-  padding: 20px 16px;
-  width: 100%;
-  text-align: center;
-  background: var(--tt-cam-bg);
-  border: 1px solid var(--tt-cam-dot);
-  border-radius: var(--radius, 12px);
-}
-.cc-bang-app__icon { color: var(--tt-cam-fg); }
-.cc-bang-app__tieu { margin: 0; font-size: 15px; font-weight: 500; color: var(--ink); }
-.cc-bang-app .cc-note { margin: 0; }
-.cc-bang-app .btn { margin-top: 6px; min-height: 44px; display: inline-flex; align-items: center; padding: 0 24px; text-decoration: none; }
+/* Lời luật K/M kèm nút Tải app dưới băng báo. */
+.cc-loi-cot { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 100%; }
+.cc-tai-app-nut { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 20px; text-decoration: none; }
+@media (max-width: 639px) { .cc-tai-app-nut { width: 100%; min-height: 44px; } }
+.cc-tai-app-nut:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
 
 /* Tab Máy chấm công: nút Cài đặt app đứng cuối thanh công cụ, cột Loại gọn (App Android / 1.0.2 hai dòng). */
 .cc-may-cai-dat { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; }
-.cc-may-table .cc-may-loai { white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+.cc-may-the-pb { align-self: flex-start; margin-top: 3px; padding: 0 8px; border-radius: 999px; background: var(--rule-hair); font-size: 11px; line-height: 18px; color: var(--ash); }
 
-/* Hộp Cài đặt app. */
+/* Hộp Cài đặt app: nhãn đặt trên ô, ô rộng hết hộp, ba nhóm cách nhau bằng vạch --rule-hair. */
 .cc-app-box { width: min(560px, 100%); max-width: 560px; }
-.cc-app-body { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
-.cc-app-dong { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; }
-.cc-app-chu { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
-.cc-app-nhan { font-size: 13px; font-weight: 500; color: var(--ink); }
-.cc-app-chu .cc-note, .cc-app-khoi > .cc-note { margin: 0; }
-.cc-app-o { flex: 1 1 220px; min-width: 0; }
-.cc-app-dong > .cc-app-o { flex: 0 1 260px; }
-.cc-app-o--ngan { flex: 0 1 200px; }
-.cc-app-luu { display: flex; justify-content: flex-end; }
-.cc-app-khoi { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--rule-soft); }
-.cc-app-h3 { margin: 0; font-size: 13px; font-weight: 500; color: var(--ink); }
-.cc-app-apk { display: flex; flex-direction: column; gap: 2px; }
-.cc-app-apk__ten { font-size: 13px; overflow-wrap: anywhere; }
-.cc-app-tai { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.cc-app-tep { flex: 1 1 100%; min-width: 0; font-size: 13px; }
-.cc-app-khoi .cc-app-tai > .cc-app-o:only-of-type { flex: 1 1 220px; }
-/* Công tắc */
-.cc-gat {
-  flex: none; position: relative; width: 44px; height: 26px; padding: 0;
-  border: 1px solid var(--rule-soft); border-radius: 999px; background: var(--rule-soft); cursor: pointer;
-}
-.cc-gat__nut {
-  position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.3); transition: transform 0.15s;
-}
-.cc-gat.is-bat { background: var(--tt-la-dot, #22c55e); border-color: var(--tt-la-dot, #22c55e); }
-.cc-gat.is-bat .cc-gat__nut { transform: translateX(18px); }
-.cc-gat:disabled { opacity: 0.5; cursor: default; }
+.ns-modal__head .cc-app-tieude { margin: 0; font-size: 16px; font-weight: 500; }
+.cc-app-body { display: flex; flex-direction: column; gap: 0; overflow-y: auto; padding-top: 4px; }
+.cc-app-nhom { display: flex; flex-direction: column; gap: 12px; padding: 16px 0; border-top: 1px solid var(--rule-hair); }
+.cc-app-nhom:first-child { border-top: 0; padding-top: 8px; }
+.cc-app-nhom__tieu { margin: 0; font-size: 13px; font-weight: 500; color: var(--ash); }
+.cc-app-nhan { font-size: 13px; font-weight: 400; color: var(--ink); }
+.cc-app-goi-y { font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--ash-2); }
+.cc-app-truong { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.cc-app-o { width: 100%; min-width: 0; box-sizing: border-box; }
+.cc-app-o--loi { border-color: var(--tt-do-dot); }
+.cc-app-loi { font-size: 12px; line-height: 1.4; color: var(--tt-do-fg); }
+.cc-app-canh-bao { font-size: 12px; line-height: 1.4; color: var(--tt-cam-fg); }
+/* Thẻ tệp Android */
+.cc-app-the { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--rule-soft); border-radius: 10px; background: var(--paper); }
+.cc-app-the--cho { flex-direction: column; align-items: stretch; }
+.cc-app-the__hang { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; }
+.cc-app-the__icon { flex: none; color: var(--ash); }
+.cc-app-the__chu { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cc-app-the__ten { font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-app-the-nho-hang { display: flex; flex-wrap: wrap; gap: 6px; }
+.cc-app-the-nho { padding: 1px 8px; border-radius: 999px; background: var(--rule-hair); font-size: 12px; color: var(--ash); }
+.cc-app-the__nut { display: flex; justify-content: flex-end; gap: 8px; }
+.cc-app-nut-tai, .cc-app-nut-chep { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; }
+.cc-app-thay { flex: none; }
+.cc-app-tep-an { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.cc-app-the .cc-app-tep-an { display: none; }
+.cc-app-tha { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 112px; padding: 16px; border: 2px dashed var(--rule); border-radius: 10px; background: var(--canvas); text-align: center; cursor: pointer; }
+.cc-app-tha:hover, .cc-app-tha--active { border-color: var(--rust); background: var(--rule-hair); }
+.cc-app-tha__icon { color: var(--rust); }
+.cc-app-tha__chu { font-size: 14px; font-weight: 400; color: var(--ink); }
+.cc-app-chep { display: flex; gap: 8px; }
+.cc-app-chep .cc-app-o { flex: 1 1 auto; }
+.cc-app-chan { display: flex; justify-content: flex-end; gap: 8px; }
 @media (max-width: 639px) {
-  .cc-app-dong:not(.cc-app-dong--gat) { flex-direction: column; align-items: stretch; }
-  .cc-app-dong > .cc-app-o { flex: 1 1 auto; }
-  .cc-app-dong:not(.cc-app-dong--gat) .cc-app-chu { flex: 0 0 auto; }
+  .cc-may-td-may--gon .cc-may-nguoi { align-items: flex-end; margin-left: auto; text-align: right; }
+  .cc-may-table .cc-may-td-may.cc-may-td-may--gon { max-width: none; width: auto; min-width: 0; }
+  .cc-may-td-may--gon .cc-may-the-pb { align-self: flex-end; }
   .cc-may-cai-dat { margin-left: 0; min-height: 44px; }
   .cc-app-box .btn { min-height: 44px; }
+  .cc-app-the:not(.cc-app-the--cho) { flex-wrap: wrap; }
+  .cc-app-chep { flex-direction: column; }
 }

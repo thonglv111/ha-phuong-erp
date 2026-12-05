@@ -76,3 +76,14 @@
   color: var(--tt-do-fg, #b91c1c);
   font-size: 14px;
 }
+.taiapp__mo {
+  align-self: flex-start;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ash, #64748b);
+  text-decoration: underline;
+  cursor: pointer;
+}

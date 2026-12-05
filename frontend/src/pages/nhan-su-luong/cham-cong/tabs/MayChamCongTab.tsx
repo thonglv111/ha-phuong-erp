@@ -15,6 +15,7 @@ import { fmtDateTimePhut } from "../../../../utils/format";
 import { getInitials } from "../shared/helpers";
 import { NHAN_MAY } from "../shared/mayCham";
 import { CaiDatAppModal } from "../modals/CaiDatAppModal";
+import { useTat } from "../../../../auth/permissions";
 
 /** Mốc thời gian hai dòng: giờ trên, ngày dưới (cùng khuôn cột Duyệt lúc), để cột hẹp lại. */
 function gioTrenNgayDuoi(v: string | null | undefined) {
@@ -30,18 +31,10 @@ function gioTrenNgayDuoi(v: string | null | undefined) {
   );
 }
 
-/** Cột Loại: "Web" hoặc "App Android" / "App iPhone" kèm phiên bản ở dòng dưới. */
-function loaiMay(r: DeviceRow) {
-  if (r.loai !== "app") return "Web";
-  const he = r.he_dieu_hanh === "ios" ? "App iPhone" : r.he_dieu_hanh === "android" ? "App Android" : "App";
-  return r.phien_ban_app ? (
-    <div className="cc-may-nguoi">
-      <span>{he}</span>
-      <span className="cc-may-nguoi__ma">{r.phien_ban_app}</span>
-    </div>
-  ) : (
-    he
-  );
+/** Tên máy hiển thị: web giữ tên đọc từ User-Agent, máy app ghi "App trên Android" / "App trên iPhone". */
+function tenMayHienThi(r: DeviceRow): string {
+  if (r.loai !== "app") return r.ten_may;
+  return r.he_dieu_hanh === "ios" ? "App trên iPhone" : r.he_dieu_hanh === "android" ? "App trên Android" : "App";
 }
 
 const TAB_MAY: { key: string; label: string; demKey: string }[] = [
@@ -76,6 +69,7 @@ export function MayChamCongTab({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [moCaiDat, setMoCaiDat] = useState(false);
+  const tat = useTat();
 
   const [tuChoi, setTuChoi] = useState<DeviceRow | null>(null);
   const [thuHoi, setThuHoi] = useState<DeviceRow | null>(null);
@@ -254,7 +248,7 @@ export function MayChamCongTab({
     if (bang) ro.observe(bang);
     return () => ro.disconnect();
   }, [tt, items]);
-  const soCot = tt === "cho_duyet" ? 8 : tt === "dang_dung" ? 7 : 8;
+  const soCot = tt === "cho_duyet" ? 7 : tt === "dang_dung" ? 6 : 7;
   const nutXuLy = (r: DeviceRow) => {
     const moHop = (dat: (r: DeviceRow) => void) => () => {
       setLyDo("");
@@ -327,9 +321,11 @@ export function MayChamCongTab({
           />
         </label>
         <StatusTabs tabs={tabs} active={tt} onChange={doiTab} />
-        <button type="button" className="btn btn--ghost cc-may-cai-dat" onClick={() => setMoCaiDat(true)}>
-          <Smartphone size={14} /> Cài đặt app
-        </button>
+        {!tat("app_dien_thoai") && (
+          <button type="button" className="btn btn--ghost cc-may-cai-dat" onClick={() => setMoCaiDat(true)}>
+            <Smartphone size={14} /> Cài đặt app
+          </button>
+        )}
         {chon.size > 0 && (
           <button type="button" className="btn btn--primary cc-may-duyet-nhieu" onClick={duyetNhieu} disabled={busy}>
             Duyệt {chon.size} máy
@@ -364,7 +360,6 @@ export function MayChamCongTab({
                 <th className="cc-may-sticky">Nhân viên</th>
                 <th>Phòng ban</th>
                 <th>Máy</th>
-                <th>Loại</th>
                 {tt === "all" && <th>Trạng thái</th>}
                 {tt === "dang_dung" ? <th>Duyệt lúc</th> : <th>Gửi lúc</th>}
                 {tt === "cho_duyet" && <th>Đang dùng trước đó</th>}
@@ -414,19 +409,17 @@ export function MayChamCongTab({
                         </div>
                       </td>
                       <td className="cc-may-cat" title={r.phong_ban ?? undefined}>{r.phong_ban ?? "—"}</td>
-                      <td className={r.trung_voi ? "cc-may-td-may" : "cc-may-cat"} title={r.loai === "app" ? undefined : r.ten_may}>
-                        {r.trung_voi ? (
-                          <div className="cc-may-nguoi">
-                            {r.loai !== "app" && <span className="cc-may-cat-ten">{r.ten_may}</span>}
+                      <td className={r.trung_voi ? "cc-may-td-may" : "cc-may-td-may cc-may-td-may--gon"} title={tenMayHienThi(r)}>
+                        <div className="cc-may-nguoi">
+                          <span className="cc-may-cat-ten">{tenMayHienThi(r)}</span>
+                          {r.loai === "app" && r.phien_ban_app && (
+                            <span className="cc-may-the-pb">{r.phien_ban_app}</span>
+                          )}
+                          {r.trung_voi && (
                             <span className="cc-may-canh-bao">Có thể cùng một điện thoại với máy chấm công của {r.trung_voi}.</span>
-                          </div>
-                        ) : r.loai === "app" ? (
-                          "—" // tên máy app chỉ lặp lại cột Loại
-                        ) : (
-                          r.ten_may
-                        )}
+                          )}
+                        </div>
                       </td>
-                      <td className="cc-may-loai">{loaiMay(r)}</td>
                       {tt === "all" && (
                         <td>
                           <span className={`cc-badge-status ${cls}`}>{nhan}</span>

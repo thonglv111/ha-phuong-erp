@@ -1,4 +1,4 @@
-// Cầu nối giữa trang web và vỏ app SVN Chấm công (Capacitor, thư mục `mobile/`).
+// Cầu nối giữa trang web và vỏ app (Capacitor, thư mục `mobile/`).
 // Vỏ app nạp thẳng trang web thật nên chính frontend phải biết mình đang chạy trong app để gọi hai plugin
 // native (mã điện thoại, vị trí kèm cờ GPS giả). Mở trên trình duyệt thường thì `trongApp()` là false và
 // mọi đường app bị bỏ qua. Spec: docs/superpowers/specs/2026-12-05-app-cham-cong-design.md.
@@ -44,6 +44,17 @@ let viTriThat: ViTriThatPlugin | null = null;
 const plugThietBi = () => (thietBi ??= registerPlugin<ThietBiPlugin>("ThietBi"));
 const plugViTri = () => (viTriThat ??= registerPlugin<ViTriThatPlugin>("ViTriThat"));
 
+// Phân hệ `app_dien_thoai` (mặc định TẮT, chỉ staging bật). PermissionsProvider báo xuống đây khi đã biết
+// bản cài; tắt thì không gắn header app, không gọi plugin, không gửi X-Van-Tay. Chưa biết thì coi là bật
+// (vỏ app chỉ có ở bản đã bật; máy chủ tự bỏ qua header nếu phân hệ tắt).
+let appBat = true;
+export function datAppBat(bat: boolean): void {
+  appBat = bat;
+}
+export function appDangBat(): boolean {
+  return appBat;
+}
+
 /** Trang đang chạy trong vỏ app (Android hoặc iPhone). */
 export function trongApp(): boolean {
   try {
@@ -75,7 +86,7 @@ export function viTriApp(tuyChon: LayViTriTuyChon = { doChinhXacCao: true, hetGi
 
 /** Ba header gắn vào mọi request API khi chạy trong app; ngoài app hoặc plugin lỗi thì rỗng. */
 export async function headerApp(): Promise<Record<string, string>> {
-  if (!trongApp()) return {};
+  if (!trongApp() || !appBat) return {};
   try {
     const t = await thongTinApp();
     return {
@@ -86,34 +97,4 @@ export async function headerApp(): Promise<Record<string, string>> {
   } catch {
     return {};
   }
-}
-
-export interface MoiTruongMay {
-  userAgent: string;
-  maxTouchPoints: number;
-  /** Cạnh ngắn của màn hình, px. */
-  canhNganManHinh: number;
-}
-
-const UA_DIEN_THOAI = /Android|iPhone|iPad|iPod|Mobile/i;
-
-function moiTruongHienTai(): MoiTruongMay {
-  const nav = typeof navigator !== "undefined" ? navigator : undefined;
-  const scr = typeof screen !== "undefined" ? screen : undefined;
-  return {
-    userAgent: nav?.userAgent ?? "",
-    maxTouchPoints: nav?.maxTouchPoints ?? 0,
-    canhNganManHinh: scr ? Math.min(scr.width, scr.height) : Number.POSITIVE_INFINITY,
-  };
-}
-
-/**
- * Luật K: đây là điện thoại hoặc máy tính bảng khi User-Agent khớp mẫu di động, hoặc iPad bật "Trang cho máy
- * tính" (UA là Macintosh nhưng cảm ứng nhiều điểm), hoặc có cảm ứng mà cạnh ngắn màn hình dưới 600 px.
- * Laptop màn cảm ứng (cạnh ngắn từ 600 px) vẫn là máy tính.
- */
-export function laDienThoai(env: MoiTruongMay = moiTruongHienTai()): boolean {
-  if (UA_DIEN_THOAI.test(env.userAgent)) return true;
-  if (env.maxTouchPoints > 1 && /Macintosh/i.test(env.userAgent)) return true;
-  return env.maxTouchPoints > 0 && env.canhNganManHinh < 600;
 }

@@ -333,9 +333,9 @@ export function kiemSaiSoDatDiem(pos: GeolocationPosition, goiY: string): Geoloc
 
 export function geoErrText(e: unknown): string {
   const code = (e as { code?: number | string } | null)?.code;
-  // Mã lỗi chữ của plugin vị trí trong app SVN Chấm công (mobile/src/plugins.d.ts).
+  // Mã lỗi chữ của plugin vị trí trong app (mobile/src/plugins.d.ts).
   if (code === "TU_CHOI_QUYEN")
-    return "Hãy cho phép SVN Chấm công dùng vị trí (Cài đặt > Ứng dụng > SVN Chấm công > Vị trí).";
+    return "Hãy cho phép app dùng vị trí trong Cài đặt của điện thoại.";
   if (code === "HET_GIO")
     return "Lấy vị trí quá lâu. Ra chỗ thoáng, bật Định vị của điện thoại rồi thử lại.";
   if (code === "DANG_BAN") return "Điện thoại đang lấy vị trí, chờ một chút rồi bấm lại.";

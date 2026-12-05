@@ -174,7 +174,7 @@ async function request<T>(path: string, init: TuyChonGoi = {}): Promise<T> {
   // rớt phản hồi — tự gửi lại là ghi hai lần (chấm công, mẻ sản lượng…).
   const thuLaiDuoc = method === "GET" || method === "HEAD";
   const ngoai = rest.signal ?? null;
-  // Trong app SVN Chấm công: gắn mã máy, hệ điều hành, phiên bản app vào MỌI request (ngoài app thì rỗng).
+  // Trong app: gắn mã máy, hệ điều hành, phiên bản app vào MỌI request (ngoài app thì rỗng).
   const hApp = trongApp() ? await headerApp() : {};
 
   const motLuot = async (lan: number): Promise<KetQuaLuot<T>> => {
@@ -5799,8 +5799,6 @@ export interface MayChamStatus {
   trang_thai_may_nay: TrangThaiMayNay;
   may_nay: DeviceOut | null;
   may_dang_dung: DeviceOut | null;
-  /** Công tắc luật K đang bật: điện thoại phải chấm bằng app (web hiện băng "Tải app"). */
-  phai_dung_app?: boolean;
 }
 
 /** Một dòng ở tab Máy chấm công (người duyệt). */
@@ -5840,7 +5838,6 @@ export interface AppInfo {
 
 /** `GET/PUT /api/attendance/app-config` (ô `cham_cong:approve_devices`). */
 export interface AppConfig {
-  dien_thoai_phai_dung_app: boolean;
   phien_ban_toi_thieu: string;
   link_ios: string | null;
   co_apk: boolean;
@@ -14032,8 +14029,9 @@ export const api = {
     deleteLocation(token: string, id: number): Promise<void> {
       return authed<void>(`/api/attendance/locations/${id}`, token, { method: "DELETE" });
     },
-    myStatus(token: string): Promise<AttendanceStatus> {
-      return authed<AttendanceStatus>("/api/attendance/me/status", token);
+    /** `vanTay`: vân tay trình duyệt gửi qua header `X-Van-Tay` để máy chủ áp luật K (bỏ qua nếu null). */
+    myStatus(token: string, vanTay: string | null = null): Promise<AttendanceStatus> {
+      return authed<AttendanceStatus>("/api/attendance/me/status", token, vanTay ? { headers: { "X-Van-Tay": vanTay } } : {});
     },
     /** `accuracy` = `coords.accuracy` (mét): máy chủ từ chối khi cỡ "vị trí gần đúng" và lưu kèm lượt chấm. */
     /** `luot` = chiều đang hiện trên nút ("in"/"out"): máy chủ chỉ gộp lượt gửi lại cùng chiều, màn cũ thì từ chối. */
@@ -14044,14 +14042,14 @@ export const api = {
       accuracy?: number,
       vanTay: string | null = null,
       luot: "in" | "out" | null = null,
-      /** Luật K/L: `gpsGia` chỉ có nghĩa trong app; `laDienThoai` do trình duyệt tính. */
-      app: { gpsGia?: boolean; laDienThoai?: boolean } = {},
+      /** Luật L: `gpsGia` chỉ có nghĩa trong app (máy chủ bỏ qua cờ từ web). */
+      app: { gpsGia?: boolean } = {},
     ): Promise<CheckResult> {
       return authed<CheckResult>("/api/attendance/check", token, {
         method: "POST",
         body: JSON.stringify({
           latitude, longitude, accuracy, van_tay: vanTay, luot,
-          gps_gia: !!app.gpsGia, la_dien_thoai: !!app.laDienThoai,
+          gps_gia: !!app.gpsGia,
         }),
       });
     },
@@ -14064,7 +14062,7 @@ export const api = {
     },
     putAppConfig(
       token: string,
-      body: { dien_thoai_phai_dung_app?: boolean; phien_ban_toi_thieu?: string; link_ios?: string },
+      body: { phien_ban_toi_thieu?: string; link_ios?: string },
     ): Promise<AppConfig> {
       return authed<AppConfig>("/api/attendance/app-config", token, { method: "PUT", body: JSON.stringify(body) });
     },

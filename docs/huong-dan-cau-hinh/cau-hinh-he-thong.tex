@@ -434,17 +434,18 @@ Người có quyền \oo{Duyệt máy chấm công} thấy tab \oo{Máy chấm c
 dòng để duyệt một lượt. Duyệt máy mới thì máy cũ của người đó tự thôi dùng. Yêu cầu nghi trùng điện thoại có
 dòng chữ cam \oo{Có thể cùng một điện thoại với máy chấm công của} kèm tên người kia, xem kỹ trước khi duyệt.
 Chip \oo{Đang dùng} cũng hiện dòng cam này khi máy đang dùng trùng với máy của người khác; dòng cam chỉ để cảnh báo,
-không chặn lượt chấm của máy đã duyệt. Cột \oo{Loại} ghi \oo{Web}, hoặc \oo{App Android} và \oo{App iPhone} kèm
-phiên bản app.
+không chặn lượt chấm của máy đã duyệt. Máy cài app ghi \oo{App trên Android} hoặc \oo{App trên iPhone} ở cột
+\oo{Máy}, kèm một thẻ nhỏ ghi phiên bản app.
 Chip \oo{Đang dùng} có biểu tượng \oo{Thu hồi} (mũi tên vòng màu đỏ), dùng khi nhân viên mất máy hoặc nghỉ việc. Máy tự nhận ở lần chấm đầu
 ghi \oo{Tự nhận ở lần chấm đầu} ở cột người duyệt.
 
 Nhân viên xoá dữ liệu trình duyệt hay đổi điện thoại thì lần chấm sau tự gửi yêu cầu, chờ duyệt xong mới chấm
 được. Máy bị thu hồi cũng vậy. Người không có điện thoại vẫn được chấm tay như hiện nay.
 
-\paragraph{App SVN Chấm công.} Web không đọc được mã thật của điện thoại và không biết vị trí có phải giả hay không,
-nên có thêm app \oo{SVN Chấm công} cho Android (cài tệp APK) và iPhone (cài qua TestFlight), chạy song song với web.
-App mở thẳng trang ERP, các màn khác dùng như trên web điện thoại. Trong app có thêm các luật sau:
+\paragraph{App.} App hiện chỉ bật ở bản thử (staging). Web không đọc được mã thật của điện thoại và không biết vị trí có phải giả hay không, nên có thêm
+app cho Android (cài tệp APK) và iPhone (cài qua TestFlight), chạy song song với web. App mở thẳng phần mềm, các màn
+khác dùng như trên web điện thoại; chấm công trên web vẫn dùng được như cũ. Khi chấm công trong app có thêm các
+luật sau:
 
 \begin{itemize}
 \item Mỗi điện thoại chỉ thuộc một người. Đăng xuất rồi đăng nhập tài khoản khác trên cùng điện thoại thì lượt chấm
@@ -461,26 +462,39 @@ dòng vào nhật ký.
 \item Bản app cũ hơn \oo{Phiên bản app tối thiểu} bị chặn, báo tải bản mới.
 \end{itemize}
 
+\paragraph{Chấm công trên web khi điện thoại đã cài app của người khác.} Nếu trình duyệt đang bấm có vân tay trùng
+với điện thoại đã cài app cho một tài khoản khác, lượt chấm web bị chặn và nút chấm khoá sẵn, kèm dòng \q{Điện thoại
+này đã cài app cho tài khoản khác. Hãy chấm công bằng app trên điện thoại của bạn} và nút \oo{Tải app}. Luật này xét ở
+mọi lượt chấm web, nên máy web đã duyệt trước đó cũng bị chặn ngay khi người khác cài app trên cùng điện thoại.
+Phần mềm không nêu tên người kia. Trường hợp báo oan, ví dụ nhân viên dùng điện thoại riêng nhưng cùng đời với điện
+thoại của đồng nghiệp nên trùng vân tay, thì chỉ cần cài app và chấm trong app: app nhận theo mã điện thoại riêng của
+máy đó nên chấm được.
+
 \paragraph{Cài đặt app.} Người có quyền \oo{Duyệt máy chấm công} thấy nút \oo{Cài đặt app} ở thanh công cụ của tab
-\oo{Máy chấm công}. Bấm vào để mở hộp dưới đây.
+\oo{Máy chấm công}. Bấm vào để mở hộp dưới đây. Hộp có một nút lưu duy nhất: chưa sửa gì thì chân hộp chỉ có
+\oo{Đóng}; sửa rồi thì chân hộp hiện \oo{Huỷ} và \oo{Lưu thay đổi}. Đóng hộp khi còn sửa dở thì phần mềm hỏi có bỏ
+thay đổi không.
+
 
 \rong[0.62\linewidth]{3d-cai-dat-app.png}
 
 \begin{itemize}
-\item \oo{Điện thoại phải chấm công bằng app}: mặc định tắt. Bật thì điện thoại và máy tính bảng không chấm công
-được trên web nữa, chỉ chấm được trong app; máy tính vẫn chấm trên web như cũ. Bật sẽ có hộp xác nhận, vì điện thoại
-chưa cài app sẽ không chấm công được. Chỉ nên bật sau khi mọi người đã cài app. Khi bật, màn \oo{Chấm công của tôi}
-trên web điện thoại thay nút chấm bằng dòng \oo{Trên điện thoại phải chấm công bằng app} và nút \oo{Tải app}.
-\item \oo{Phiên bản app tối thiểu}: viết dạng số như 1.0.2. Đổi lên khi cần ép mọi người cập nhật.
-\item \oo{Link iPhone (TestFlight)}: link mời công khai của nhóm TestFlight. Để trống thì trang tải app ghi
-\q{Chưa có bản iPhone}. Sửa hai ô trên xong bấm \oo{Lưu}.
-\item \oo{Bản Android}: chọn tệp APK (tối đa 100 MB), điền phiên bản rồi bấm \oo{Tải bản mới lên}. Bản mới thay bản
+\item \oo{Phiên bản app tối thiểu}: viết dạng số như 1.0.2. App cũ hơn bản này phải cập nhật mới chấm công được. Nếu
+số này cao hơn bản Android đang có, dưới ô hiện dòng cam báo người dùng Android sẽ không chấm được cho tới khi có bản
+mới; viết sai dạng thì ô báo đỏ và nút lưu bị khoá.
+\item \oo{Bản Android}: chưa có bản nào thì có vùng \oo{Chọn hoặc kéo tệp .apk vào đây} (tối đa 100 MB). Chọn tệp
+xong, điền phiên bản (tên tệp có dạng 1.0.2 thì tự điền) rồi bấm \oo{Tải lên}. Tải lên là việc riêng, không cần bấm
+\oo{Lưu thay đổi}. Đã có bản thì hộp hiện tên tệp, phiên bản, dung lượng và nút \oo{Thay bản mới}; bản mới thay bản
 cũ, không cần làm gì trên máy chủ.
-\item \oo{Link trang tải app}: bấm \oo{Sao chép} rồi gửi cho nhân viên, mở được khi chưa đăng nhập.
+\item \oo{Bản iPhone}: dán link mời công khai của nhóm TestFlight. Để trống thì trang tải app ghi \q{Chưa có bản
+iPhone}.
+\item \oo{Link gửi nhân viên}: bấm \oo{Sao chép} (nút đổi thành \oo{Đã chép}) rồi gửi cho nhân viên, mở được khi chưa
+đăng nhập.
 \end{itemize}
 
 \paragraph{Trang Tải app.} Trang công khai, mở bằng link \texttt{/\#tai-app}, không cần đăng nhập và không lộ dữ liệu
-nội bộ. Trang tự nhận Android hay iPhone và đặt đúng phần của máy đó lên trước.
+nội bộ. Trang tự nhận Android hay iPhone: phần của máy đang mở đứng đầu và đầy đủ, phần của hệ kia thu thành một dòng
+\q{Dùng iPhone? Xem cách cài} (hoặc \q{Dùng Android?}), bấm vào thì mở ra. Máy tính thì hiện cả hai.
 
 \canh{0.34}{3d-tai-app.png}{%
 Android: bấm \oo{Tải app Android} (kèm phiên bản và dung lượng), mở tệp vừa tải, bật \q{Cho phép cài ứng dụng không
@@ -489,7 +503,7 @@ rõ nguồn} cho trình duyệt nếu máy hỏi, rồi cài.
 iPhone: bấm \oo{Cài TestFlight} nếu máy chưa có, sau đó bấm \oo{Mở link mời} và cài app. Chưa có link thì trang ghi
 \q{Chưa có bản iPhone}.
 
-Mở app, đăng nhập bằng tài khoản ERP như thường. Lần chấm đầu trong app, điện thoại tự thành máy chấm công của bạn.}
+Mở app, đăng nhập bằng tài khoản của bạn như thường. Lần chấm đầu trong app, điện thoại tự thành máy chấm công của bạn.}
 
 \Needspace*{18\baselineskip}
 \subsection{Loại nghỉ phép}\label{nhan-su-nghi-phep}
