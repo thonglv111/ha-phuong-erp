@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
+from ..phan_he import APP_DIEN_THOAI, tat
 from ..storage import StorageFileNotFound, get_storage, make_key
 
 MAX_APK_BYTES = 100 * 1024 * 1024
@@ -43,6 +44,8 @@ class ThongTinApp:
 def doc_thong_tin_app(headers) -> ThongTinApp | None:
     """Có `X-App-Phien-Ban` thì request được coi là từ app (None = từ web). `X-Ma-Thiet-Bi` đúng 64
     hex mới nhận, sai dạng coi như thiếu."""
+    if tat(APP_DIEN_THOAI):  # phân hệ tắt: header app bị bỏ qua như request web thường
+        return None
     pb = (headers.get("x-app-phien-ban") or "").strip()
     if not pb:
         return None
@@ -54,6 +57,8 @@ def doc_thong_tin_app(headers) -> ThongTinApp | None:
 
 def doc_van_tay_header(headers) -> str | None:
     """`X-Van-Tay` của web ở GET /me/status (luật K): đúng 64 hex mới nhận, sai dạng coi như không có."""
+    if tat(APP_DIEN_THOAI):
+        return None
     raw = (headers.get("x-van-tay") or "").strip()
     return raw.lower() if _RE_MA_THIET_BI.match(raw) else None
 

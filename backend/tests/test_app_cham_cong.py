@@ -26,6 +26,14 @@ from tests.test_may_cham_cong import (
 
 UA_MAY_TINH = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
                "Chrome/120.0.0.0 Safari/537.36")
+
+@pytest.fixture(autouse=True)
+def _bat_app_dien_thoai(monkeypatch):
+    """Mọi test luật H–N chạy với phân hệ `app_dien_thoai` BẬT (staging); cờ tắt ở test_app_dien_thoai_co."""
+    from app.config import settings
+    monkeypatch.setattr(settings, "app_dien_thoai", True)
+
+
 MA_1 = "1" * 64
 MA_2 = "2" * 64
 

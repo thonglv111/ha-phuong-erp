@@ -18,7 +18,7 @@ from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
 from ..config import settings
-from ..phan_he import CHAM_CONG, chan_khi_tat
+from ..phan_he import APP_DIEN_THOAI, CHAM_CONG, chan_khi_tat
 from ..deps import (
     get_current_user,
     CurrentUser,
@@ -1147,12 +1147,12 @@ def _phat_apk(stream: LuongTep) -> Iterator[bytes]:
         stream.close()
 
 
-@router.get("/app-info", response_model=AppInfoOut)
+@router.get("/app-info", response_model=AppInfoOut, dependencies=[Depends(chan_khi_tat(APP_DIEN_THOAI))])
 def app_info(svc: Service) -> AppInfoOut:
     return AppInfoOut(**svc.app_cfg.thong_tin_cong_khai())
 
 
-@router.get("/app/android.apk")
+@router.get("/app/android.apk", dependencies=[Depends(chan_khi_tat(APP_DIEN_THOAI))])
 def tai_apk_android(svc: Service) -> StreamingResponse:
     try:
         stream, size, ten = svc.app_cfg.mo_apk()
@@ -1165,7 +1165,7 @@ def tai_apk_android(svc: Service) -> StreamingResponse:
                              background=BackgroundTask(stream.close))
 
 
-@router.get("/app-config", response_model=AppConfigOut)
+@router.get("/app-config", response_model=AppConfigOut, dependencies=[Depends(chan_khi_tat(APP_DIEN_THOAI))])
 def get_app_config(
     svc: Service,
     user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
@@ -1173,7 +1173,7 @@ def get_app_config(
     return AppConfigOut(**svc.app_cfg.doc())
 
 
-@router.put("/app-config", response_model=AppConfigOut)
+@router.put("/app-config", response_model=AppConfigOut, dependencies=[Depends(chan_khi_tat(APP_DIEN_THOAI))])
 def put_app_config(
     body: AppConfigIn, svc: Service,
     user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
@@ -1185,7 +1185,7 @@ def put_app_config(
     return AppConfigOut(**res)
 
 
-@router.post("/app-config/apk", response_model=AppConfigOut)
+@router.post("/app-config/apk", response_model=AppConfigOut, dependencies=[Depends(chan_khi_tat(APP_DIEN_THOAI))])
 def upload_apk(
     svc: Service,
     user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],

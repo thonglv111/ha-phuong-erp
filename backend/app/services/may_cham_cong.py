@@ -21,6 +21,7 @@ from ..models.attendance import (
     LOAI_APP,
     LOAI_WEB,
 )
+from ..phan_he import APP_DIEN_THOAI, tat
 from .app_cham_cong import ThongTinApp, la_ua_dien_thoai, phien_ban_nho_hon
 
 COOKIE_MAY = "cham_cong_may"
@@ -180,7 +181,7 @@ class MayChamCong:
         """Luật K: lượt WEB (không header app) mà vân tay trùng máy loại `app` `dang_dung`/`cho_duyet` của
         NGƯỜI KHÁC ⇒ chặn sớm. Xét mọi lượt web, kể cả máy web đã duyệt. Trùng máy app của chính mình hay
         máy web của người khác thì không chặn (máy web trùng web vẫn theo luật D)."""
-        if app is not None or not van_tay:
+        if app is not None or not van_tay or tat(APP_DIEN_THOAI):
             return None
         if any(d.loai == LOAI_APP
                for d, _ in self.repo.may_trung_van_tay(van_tay, tru_employee_id=emp.id)):
