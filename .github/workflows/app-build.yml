@@ -1,13 +1,34 @@
 name: Build app Sao Việt Nhật
 
-# Chỉ chạy tay (Actions > Build app Sao Việt Nhật > Run workflow). Không đụng ci.yml, deploy.yml,
-# build-test.yml. Cách chuẩn bị secret và cách phát bản mới: mobile/README.md.
+# Hai cách chạy, cùng một bộ bước:
+#   · Tự động: deploy.yml (push `dev` của repo Sao Việt Nhật) gọi workflow này như reusable
+#     (`workflow_call`) với phiên bản tự tính từ lịch sử `mobile/`; APK ra artifact `apk-staging`.
+#   · Chạy tay: Actions > Build app Sao Việt Nhật > Run workflow (artifact đặt tên theo phiên bản).
+# Cách chuẩn bị secret và cách phát bản: mobile/README.md.
 #
 #   · Job Android: ra APK đã ký, tải ở mục Artifacts của lần chạy. Thiếu secret ký thì job ĐỎ
 #     (APK không ký thì không cài được, im lặng bỏ qua chỉ làm người ta tưởng đã có bản).
 #   · Job iPhone: ký, đóng gói và đẩy thẳng lên TestFlight. Thiếu secret thì BỎ QUA có báo rõ
 #     và job vẫn xanh, để chưa có tài khoản Apple vẫn build được Android.
 on:
+  workflow_call:
+    inputs:
+      svn_url:
+        description: Địa chỉ ERP mà app nạp
+        type: string
+        required: true
+      version_name:
+        description: Phiên bản x.y.z
+        type: string
+        required: true
+      version_code:
+        description: Số build nguyên dương
+        type: string
+        required: true
+      artifact_name:
+        description: Tên artifact APK (bỏ trống thì đặt theo phiên bản)
+        type: string
+        default: ""
   workflow_dispatch:
     inputs:
       svn_url:
@@ -25,10 +46,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: app-build
-  cancel-in-progress: false
 
 env:
   SVN_URL: ${{ inputs.svn_url }}
@@ -113,15 +130,16 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: sao-viet-nhat-android-${{ inputs.version_name }}
+          name: ${{ inputs.artifact_name || format('sao-viet-nhat-android-{0}', inputs.version_name) }}
           path: dist/sao-viet-nhat-*.apk
           if-no-files-found: error
           retention-days: 30
 
-  ios:
-    name: iPhone (TestFlight)
-    runs-on: macos-latest
-    timeout-minutes: 60
+  kiem-apple:
+    name: Kiểm secret Apple
+    runs-on: ubuntu-latest
+    outputs:
+      co: ${{ steps.kiem.outputs.co }}
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -148,38 +166,40 @@ jobs:
           else
             echo "co=true" >> "$GITHUB_OUTPUT"
           fi
-          if ! [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || ! [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
-            echo "::error::version_name phải dạng x.y.z và version_code là số nguyên dương"; exit 1
-          fi
-          if ! [[ "$SVN_URL" =~ ^https?://[^/[:space:]]+$ ]]; then
-            echo "::error::svn_url phải dạng https://ten-mien (không có đường dẫn phía sau)"; exit 1
-          fi
 
+  ios:
+    name: iPhone (TestFlight)
+    needs: kiem-apple
+    if: needs.kiem-apple.outputs.co == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+      IOS_DIST_CERT_P12_B64: ${{ secrets.IOS_DIST_CERT_P12_B64 }}
+      IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+      IOS_PROFILE_B64: ${{ secrets.IOS_PROFILE_B64 }}
+    steps:
       - uses: actions/checkout@v4
-        if: steps.kiem.outputs.co == 'true'
-
       - uses: actions/setup-node@v4
-        if: steps.kiem.outputs.co == 'true'
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: mobile/package-lock.json
 
       - name: Chọn Xcode mới nhất
-        if: steps.kiem.outputs.co == 'true'
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
 
       - name: Cài phụ thuộc và đồng bộ
-        if: steps.kiem.outputs.co == 'true'
         working-directory: mobile
         run: |
           npm ci
           npx cap sync ios
 
       - name: Nạp chứng chỉ và hồ sơ cấp phép
-        if: steps.kiem.outputs.co == 'true'
         run: |
           set -euo pipefail
           KEYCHAIN="$RUNNER_TEMP/svn-ci.keychain-db"
@@ -204,7 +224,6 @@ jobs:
           echo "Hồ sơ cấp phép: $PROFILE_NAME (team $TEAM_ID)"
 
       - name: Archive
-        if: steps.kiem.outputs.co == 'true'
         working-directory: mobile/ios/App
         run: |
           set -euo pipefail
@@ -220,7 +239,6 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
       - name: Export, ký và tải lên TestFlight
-        if: steps.kiem.outputs.co == 'true'
         run: |
           set -euo pipefail
           mkdir -p "$HOME/private_keys"
@@ -256,7 +274,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Dọn khoá và chứng chỉ tạm
-        if: always() && steps.kiem.outputs.co == 'true'
+        if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/svn-ci.keychain-db" || true
           rm -f "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/profile.plist"

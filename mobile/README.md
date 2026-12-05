@@ -8,15 +8,20 @@ Cấu trúc: `capacitor.config.ts` (địa chỉ ERP, `SVN_URL`), `www/offline.h
 
 Máy dev Windows không build được app (không có JDK 21, Android SDK, Mac). Việc build chạy trên GitHub Actions bằng workflow `.github/workflows/app-build.yml`.
 
-## Phát một bản mới (làm mỗi lần)
+## Phát bản: tự động, không ai nhập gì
 
-1. Quyết định số phiên bản `x.y.z` (ví dụ `1.0.1`) và số build nguyên dương. Số build PHẢI lớn hơn bản trước, nếu không Android không cho cập nhật đè và Apple từ chối bản tải lên. Nên dùng cùng một số cho cả hai nền tảng.
-2. Trên GitHub: Actions, chọn "Build app Sao Việt Nhật", Run workflow, điền `version_name`, `version_code`, và `svn_url` (mặc định là staging; không có dấu `/` ở cuối).
-3. Android: xong thì tải APK ở mục Artifacts của lần chạy (tên `sao-viet-nhat-<phiên bản>.apk`, giữ 30 ngày). Vào ERP, tab Máy chấm công, nút "Cài đặt app", khối "Bản Android", nhập phiên bản rồi bấm "Tải bản mới lên". Người dùng tải ở trang `#tai-app`.
-4. iPhone: job tự ký và đẩy lên TestFlight. Vài phút đến vài chục phút sau Apple xử lý xong, bản hiện trong App Store Connect, mục TestFlight. Người dùng đã vào nhóm thì app tự báo có bản mới.
-5. Chỉ muốn nâng "phiên bản app tối thiểu" để ép người dùng cập nhật thì làm sau khi cả hai bản đã phát, ở hộp Cài đặt app. Nâng trước khi phát bản mới sẽ chặn cả những người chưa kịp cài.
+Mỗi lần push nhánh `dev` của repo Sao Việt Nhật, `deploy.yml` tự lo phần app Android:
 
-Nếu phiên bản app thay đổi ở file nào khác với những gì workflow truyền vào thì lấy workflow làm chuẩn: workflow truyền `-PversionName`/`-PversionCode` cho Gradle và `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` cho Xcode. Giá trị mặc định trong repo (`1.0.0`, build `1`) chỉ dùng khi mở bằng tay trong Android Studio hoặc Xcode.
+1. Tính phiên bản từ lịch sử git: `N = git rev-list --count HEAD -- mobile/`, bản là `1.0.N` (`versionName`), số build là `N` (`versionCode`). Bản chỉ tăng khi thư mục `mobile/` có commit mới; sửa web thì app không cần bản mới vì app nạp thẳng trang thật.
+2. Hỏi staging (`/api/attendance/app-info`) xem đã có APK `1.0.N` chưa. Có rồi thì bỏ qua build, ghi rõ trong summary của lần chạy. Chưa có, hoặc không hỏi được, thì gọi `app-build.yml` build APK ký, artifact tên `apk-staging`.
+3. Job deploy chép APK lên VPS, và sau khi web lên (qua kiểm `/api/health`) chạy `python -m app.nap_apk` trong container backend để nạp bản mới. Người dùng tải ở trang `#tai-app`; tab Máy chấm công có hộp "Bản app" chỉ đọc cho người có quyền.
+4. Kết quả `app-android` không chặn deploy web: build hoặc nạp app lỗi thì lượt chạy đỏ để thấy, web vẫn chạy bản mới. Production (`main`) và repo In Hà Phương không chạy gì liên quan app.
+
+Muốn có bản mới thì chỉ việc commit thay đổi trong `mobile/` rồi push `dev`. Chạy tay `app-build.yml` (Actions, "Build app Sao Việt Nhật", Run workflow, điền `svn_url`, `version_name`, `version_code`) chỉ dùng để thử hoặc build cho địa chỉ khác; APK ra ở Artifacts, không tự nạp lên máy chủ.
+
+Phiên bản mặc định trong repo (`1.0.0`, build `1`) chỉ dùng khi mở bằng tay trong Android Studio hoặc Xcode; workflow truyền `-PversionName`/`-PversionCode` cho Gradle và `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` cho Xcode.
+
+Ký APK cần 4 secret của repo (Settings, Secrets and variables, Actions): `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (cách tạo ở mục Android bên dưới). Chưa có secret thì job `app-android` đỏ kèm lời chỉ dẫn; deploy web không bị ảnh hưởng.
 
 ## Android
 
@@ -43,7 +48,7 @@ Không ký lại được. Android chỉ cho cập nhật đè khi cùng khoá k
 
 ### Cài APK cho người dùng
 
-APK không qua Google Play nên người dùng phải bật "Cho phép cài ứng dụng không rõ nguồn" cho trình duyệt họ dùng để tải. Trang `#tai-app` hướng dẫn 3 bước. Cập nhật bản mới cũng là tải APK mới và cài đè (cùng khoá ký nên giữ nguyên dữ liệu).
+APK không qua Google Play nên người dùng phải bật "Cho phép cài ứng dụng không rõ nguồn" cho trình duyệt họ dùng để tải. Trang `#tai-app` hướng dẫn 3 bước và có nút tải bản mới nhất. Cập nhật bản mới cũng là tải APK mới và cài đè (cùng khoá ký nên giữ nguyên dữ liệu). Không có bước tải APK lên tay: deploy staging tự nạp.
 
 ## iPhone
 
@@ -58,7 +63,7 @@ APK không qua Google Play nên người dùng phải bật "Cho phép cài ứn
 
 ### Secret cho GitHub Actions
 
-`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_B64` (base64 của tệp `.p8`), `IOS_DIST_CERT_P12_B64` (base64 của `.p12`), `IOS_DIST_CERT_PASSWORD`, `IOS_PROFILE_B64` (base64 của `.mobileprovision`). Thiếu bất kỳ cái nào thì job iPhone tự bỏ qua kèm thông báo, job Android không bị ảnh hưởng.
+`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_B64` (base64 của tệp `.p8`), `IOS_DIST_CERT_P12_B64` (base64 của `.p12`), `IOS_DIST_CERT_PASSWORD`, `IOS_PROFILE_B64` (base64 của `.mobileprovision`). Thiếu bất kỳ cái nào thì job iPhone tự bỏ qua kèm thông báo, job Android không bị ảnh hưởng. Có đủ secret thì job iPhone chạy trong cùng chuỗi với job Android mỗi khi deploy staging build app.
 
 Chứng chỉ phân phối và hồ sơ cấp phép có hạn (thường một năm); hết hạn thì tạo lại và cập nhật hai secret tương ứng.
 
@@ -69,7 +74,7 @@ Nhân viên không nằm trong tài khoản Apple của công ty nên dùng nhó
 1. Ở App Store Connect, app, TestFlight, thêm nhóm bên ngoài (External Group).
 2. Chọn bản build (lần đầu cần điền thông tin thử nghiệm và gửi Beta App Review, Apple duyệt thường trong 1 đến 2 ngày; các bản sau thường được duyệt nhanh hơn).
 3. Bật Public Link cho nhóm, đặt giới hạn số người (tối đa 10.000), copy link.
-4. Dán link vào ô "Link iPhone" trong hộp Cài đặt app của ERP. Trang `#tai-app` sẽ hiện nút mở link cho người dùng iPhone.
+4. Đặt link vào biến repo `IOS_TESTFLIGHT_LINK` (Settings, Secrets and variables, Actions, tab Variables). Deploy staging truyền biến này cho máy chủ, trang `#tai-app` sẽ hiện nút mở link cho người dùng iPhone. Không còn ô nhập link trong ERP.
 
 Người dùng cài app TestFlight của Apple, mở link mời, bấm Cài đặt.
 
@@ -77,7 +82,7 @@ Nếu Apple loại bản vì "chỉ là trang web": app đã có phần native t
 
 ### Bản TestFlight hết hạn sau 90 ngày
 
-Mỗi bản build chỉ chạy được 90 ngày kể từ lúc tải lên. Phải build bản mới (tăng số build) và đẩy lên TestFlight TRƯỚC khi bản cũ hết hạn, nếu không app ngừng mở được trên iPhone. Đặt nhắc lịch ở mốc 75 ngày sau mỗi lần phát.
+Mỗi bản build chỉ chạy được 90 ngày kể từ lúc tải lên. Deploy chỉ build lại khi `mobile/` đổi, nên phải chủ động: commit một thay đổi nhỏ trong `mobile/` (số build tự tăng) hoặc chạy tay `app-build.yml` với `version_code` lớn hơn bản trước, để có bản mới trên TestFlight TRƯỚC khi bản cũ hết hạn, nếu không app ngừng mở được trên iPhone. Đặt nhắc lịch ở mốc 75 ngày sau mỗi lần phát.
 
 ## Mã điện thoại và vị trí (cho người viết gói web)
 
