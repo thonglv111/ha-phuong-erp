@@ -5784,7 +5784,7 @@ export interface DeviceOut {
   tu_nhan: boolean;
   /** Tên nhân viên khác có máy đang dùng hoặc chờ duyệt cùng vân tay phần cứng (luật N, cả hai chip). */
   trung_voi: string | null;
-  /** App chấm công (05/12/2026): "web" hoặc "app"; hệ điều hành và phiên bản chỉ có ở máy app. */
+  /** App điện thoại (05/12/2026): "web" hoặc "app"; hệ điều hành và phiên bản chỉ có ở máy app. */
   loai?: "web" | "app";
   he_dieu_hanh?: "android" | "ios" | null;
   phien_ban_app?: string | null;
