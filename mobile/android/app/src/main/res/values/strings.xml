@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SVN Chấm công</string>
+    <string name="title_activity_main">SVN Chấm công</string>
+    <string name="package_name">vn.saovietnhat.chamcong</string>
+    <string name="custom_url_scheme">vn.saovietnhat.chamcong</string>
+</resources>
