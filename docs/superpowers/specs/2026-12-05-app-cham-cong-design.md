@@ -1,4 +1,6 @@
-# App chấm công Android + iPhone chạy song song web (05/12/2026)
+# App Sao Việt Nhật (Android + iPhone) chạy song song web: phần chấm công (05/12/2026)
+
+> **Sửa 06/12/2026:** app là app của cả phần mềm ERP, chấm công chỉ là một phần, không có "app chấm công" riêng. Chữ trên UI chỉ ghi "app" / "Tải app", không ghi tên app. Bỏ công tắc "Điện thoại phải chấm bằng app": chủ dự án chốt app VÀ web đều dùng được, kể cả web trên điện thoại. Luật K nay là chặn web khi trình duyệt trùng vân tay với điện thoại đã cài app của người khác.
 
 Nối tiếp [2026-12-04-may-cham-cong-design.md](2026-12-04-may-cham-cong-design.md) (luật A–G của đợt 1 và đợt 2 giữ nguyên, file này đánh tiếp từ H).
 
@@ -12,8 +14,8 @@ Trong phạm vi:
 - App Android (APK cài tay) và iPhone (TestFlight), không phát hành lên Google Play hay App Store.
 - Một điện thoại trong app chỉ thuộc một người, nhận theo mã phần cứng.
 - App từ chối lượt chấm có vị trí giả.
-- Có công tắc "Điện thoại phải chấm bằng app" để đóng hẳn đường chấm web trên điện thoại khi đã phát app xong.
-- Web trên máy tính vẫn chấm như cũ.
+- Web vẫn chấm được như cũ trên mọi máy, kể cả điện thoại. Không có công tắc nào buộc điện thoại phải dùng app.
+- Trên cùng một điện thoại, app của người A và trình duyệt của người B không cùng chấm được (luật K).
 
 Ngoài phạm vi (chủ dự án đã chốt hoặc tự chốt, ghi để khỏi hỏi lại):
 - Không mở khoá vân tay hay khuôn mặt, không chụp ảnh mặt lúc chấm.
@@ -55,13 +57,17 @@ J. **Chuyển từ web sang app trên cùng điện thoại thì tự chuyển.*
 3. Không có máy `dang_dung` hay `cho_duyet` nào của người khác trùng vân tay đó.
 4. Lượt chấm đã qua đủ kiểm tra giờ, toạ độ, sai số, trong vùng.
 
-Thiếu một điều kiện thì theo luật C (gửi yêu cầu đổi máy). Luật này có để khi bật công tắc K, vài trăm người chuyển sang app không đổ cả vào hàng chờ duyệt. Rủi ro: người khác cầm điện thoại cùng đời, có mật khẩu của A, chiếm được máy của A mà không qua duyệt. Bù lại, máy cũ của A bị thu hồi nên A thấy ngay ở lần chấm sau, còn người duyệt thấy dòng "Tự chuyển sang app" trong Đang dùng.
+Thiếu một điều kiện thì theo luật C (gửi yêu cầu đổi máy). Luật này có để người đang chấm web trên điện thoại của mình mà cài app thì chuyển được ngay, không đổ cả vào hàng chờ duyệt. Rủi ro: người khác cầm điện thoại cùng đời, có mật khẩu của A, chiếm được máy của A mà không qua duyệt. Bù lại, máy cũ của A bị thu hồi nên A thấy ngay ở lần chấm sau, còn người duyệt thấy dòng "Tự chuyển sang app" trong Đang dùng.
 
-K. **Công tắc "Điện thoại phải chấm bằng app"** (mặc định TẮT; bật sau khi đã phát app). Khi bật, lượt chấm web từ điện thoại hoặc máy tính bảng bị chặn sớm 400: "Trên điện thoại phải chấm công bằng app SVN Chấm công. Tải app ở trang <đường dẫn #tai-app>." Một lượt chấm là "điện thoại" khi có một trong hai dấu hiệu:
-- Máy chủ: User-Agent khớp `Android|iPhone|iPad|iPod|Mobile`.
-- Trình duyệt: body gửi `la_dien_thoai = true`. Trình duyệt tính giá trị này là true khi UA khớp mẫu trên, hoặc `maxTouchPoints > 1` mà UA có `Macintosh` (iPad), hoặc `maxTouchPoints > 0` mà cạnh ngắn của màn hình < 600 px. Ý là vẫn bắt được khi bật "Trang cho máy tính".
+K. **Trình duyệt trùng điện thoại đã cài app của người khác ⇒ chặn web.** Lượt chấm WEB (không có header app) mà `van_tay` trùng `van_tay` của một máy loại `app` đang `dang_dung` hoặc `cho_duyet` của NGƯỜI KHÁC thì chặn sớm, trả 400, không tạo gì: "Điện thoại này đã cài app cho tài khoản khác. Hãy chấm công bằng app trên điện thoại của bạn." Không nêu tên người kia.
 
-Máy tính, kể cả laptop màn cảm ứng (cạnh ngắn ≥ 600), vẫn chấm web như cũ. Bật công tắc xong thì điện thoại chỉ còn đường app, mà app khoá theo luật H, nên ca "A chấm app, B chấm web trên cùng máy" bị đóng hẳn.
+Luật này xét ở MỌI lượt chấm web, không chỉ lúc nhận máy, nên máy web đã duyệt trước đó cũng bị chặn ngay khi người khác cài app trên cùng điện thoại. `GET /me/status` cũng áp luật này để khoá nút sẵn: trình duyệt gửi vân tay qua header `X-Van-Tay`.
+
+Vì sao chặn hẳn được: máy app gắn với mã phần cứng thật, còn vân tay trình duyệt trên cùng điện thoại trùng vân tay WebView của app (cùng nhân trình duyệt).
+- Ca gian lận: B mở web trên điện thoại của A. Web bị chặn. App trên máy đó là của A nên B cũng bị chặn theo luật H.
+- Ca oan: B dùng điện thoại riêng nhưng cùng đời với điện thoại của A nên trùng vân tay. B cài app là chấm được, vì app nhận theo mã phần cứng riêng của máy B. Lời báo chỉ đúng hướng đó.
+
+Trùng vân tay giữa hai máy web vẫn theo luật D đợt 2 (giữ chờ duyệt), không chặn.
 
 L. **GPS giả trong app.** Native trả kèm toạ độ một cờ `gps_gia`:
 - Android: `Location.isMock()` (API 31+), máy cũ hơn dùng `LocationCompat.isMock()`.
@@ -69,14 +75,14 @@ L. **GPS giả trong app.** Native trả kèm toạ độ một cờ `gps_gia`:
 
 `gps_gia = true` thì máy chủ từ chối trước mọi kiểm tra khác (400): "Điện thoại đang dùng vị trí giả. Tắt ứng dụng giả vị trí rồi chấm lại." Ghi nhật ký `fake_gps_attempt` kèm toạ độ, không tạo lượt chấm hay yêu cầu nào. Trong app, phía web BẮT BUỘC lấy vị trí qua plugin native, không dùng `navigator.geolocation`.
 
-M. **App quá cũ.** `X-App-Phien-Ban` nhỏ hơn "phiên bản app tối thiểu" trong cấu hình thì `POST /check` trả 400: "Bản app đã cũ. Tải bản mới ở trang <#tai-app>." Thiếu hoặc sai dạng `X-Ma-Thiet-Bi` khi có `X-App-Phien-Ban` thì cũng 400: "App không đọc được mã điện thoại. Cài lại app."
+M. **App quá cũ.** `X-App-Phien-Ban` nhỏ hơn "phiên bản app tối thiểu" trong cấu hình thì `POST /check` trả 400: "Bản app đã cũ. Hãy tải bản mới." Thiếu hoặc sai dạng `X-Ma-Thiet-Bi` khi có `X-App-Phien-Ban` thì cũng 400: "App không đọc được mã điện thoại. Cài lại app."
 
-N. **Vân tay trùng với máy đang dùng (vá lỗ hở đợt 2, áp cho cả web và app).** Đợt 2 chỉ báo trùng ở dòng `cho_duyet`, còn máy `dang_dung` từ đợt 1 chưa có vân tay thì được điền vân tay ở lượt chấm sau mà không ai so. Nay `trung_voi` tính cho cả dòng `dang_dung` và `cho_duyet`: là tên những người khác có máy `dang_dung` hoặc `cho_duyet` cùng vân tay, so cả máy web lẫn app. Dòng nào có `trung_voi` thì hiện cảnh báo cam ở cả hai chip Chờ duyệt và Đang dùng. Vân tay vẫn chỉ để cảnh báo hoặc giữ chờ duyệt (luật D), không chặn lượt chấm của máy đã duyệt.
+N. **Vân tay trùng với máy đang dùng (vá lỗ hở đợt 2, áp cho cả web và app).** Đợt 2 chỉ báo trùng ở dòng `cho_duyet`, còn máy `dang_dung` từ đợt 1 chưa có vân tay thì được điền vân tay ở lượt chấm sau mà không ai so. Nay `trung_voi` tính cho cả dòng `dang_dung` và `cho_duyet`: là tên những người khác có máy `dang_dung` hoặc `cho_duyet` cùng vân tay, so cả máy web lẫn app. Dòng nào có `trung_voi` thì hiện cảnh báo cam ở cả hai chip Chờ duyệt và Đang dùng. Hai máy cùng loại `app` mà khác `ma_thiet_bi` chắc chắn là hai điện thoại khác nhau, nên không cảnh báo trùng giữa chúng. Ngoài luật K, vân tay chỉ để cảnh báo hoặc giữ chờ duyệt.
 
 Thứ tự kiểm trong `POST /check`:
 1. M (app cũ hoặc thiếu mã máy).
 2. L (GPS giả).
-3. K (điện thoại chấm web khi công tắc bật).
+3. K (web trùng vân tay điện thoại đã cài app của người khác).
 4. E và H (chặn sớm theo cookie và mã máy).
 5. Giờ, ca, toạ độ, sai số, vùng như cũ.
 6. `chon_may_de_ghi`: I, J, rồi B, C, D.
@@ -94,7 +100,6 @@ Migration mới trong `backend/app/db_migrations.py` (có guard, chạy lại kh
   - `phien_ban_app` String(20) NULL: phiên bản app ở lượt dùng gần nhất.
 - Bảng mới `attendance_app_config`, một dòng. KHÔNG đặt tên `attendance_settings`, vì migration đợt 2 có `DROP TABLE IF EXISTS attendance_settings`. Các cột:
   - `id`
-  - `dien_thoai_phai_dung_app` Boolean NOT NULL default false
   - `phien_ban_toi_thieu` String(20) NOT NULL default `'1.0.0'`
   - `apk_key` String(300) NULL: khoá tệp trong `storage.py`
   - `apk_phien_ban` String(20) NULL
@@ -113,15 +118,14 @@ Migration mới trong `backend/app/db_migrations.py` (có guard, chạy lại kh
 
 - `POST /check` body thêm hai trường:
   - `gps_gia: bool = false`: chỉ có nghĩa khi có `X-App-Phien-Ban`. Từ web thì bỏ qua.
-  - `la_dien_thoai: bool = false`
 
-  Router đọc ba header ở mục "Nhận diện điện thoại trong app" rồi chuyển xuống service. Kiểm `X-Ma-Thiet-Bi` đúng 64 hex; sai dạng thì coi như thiếu.
-- `GET /me/status` đọc cùng các header đó. Khối `may_cham` thêm `phai_dung_app: bool` = công tắc K đang bật (web dùng nó, kèm `la_dien_thoai` tự tính, để hiện băng "Tải app"). Khi có header app, `trang_thai_may_nay` xét cả mã máy theo luật H và I.
+  Router đọc ba header app (và `X-Van-Tay` cho `GET /me/status`) ở mục "Nhận diện điện thoại trong app" rồi chuyển xuống service. Kiểm `X-Ma-Thiet-Bi` đúng 64 hex; sai dạng thì coi như thiếu.
+- `GET /me/status` đọc cùng các header đó. Đọc thêm `X-Van-Tay` (64 hex) để áp luật K. Khi có header app, `trang_thai_may_nay` xét cả mã máy theo luật H và I.
 - `POST /me/device/cancel` cũng đọc header, để huỷ đúng yêu cầu của điện thoại này.
 - `DeviceOut` thêm `loai`, `he_dieu_hanh`, `phien_ban_app`, `tu_chuyen: bool` (máy được tạo theo luật J). `trung_voi` tính theo luật N.
 - `GET /app-info`: CÔNG KHAI, không cần đăng nhập. Trả `{ phien_ban_toi_thieu, apk_phien_ban, apk_kich_thuoc, co_apk, link_ios }`.
-- `GET /app/android.apk`: CÔNG KHAI. Đọc luồng tệp APK từ `storage` với `Content-Type: application/vnd.android.package-archive` và `Content-Disposition: attachment; filename="svn-cham-cong-<phien_ban>.apk"`. Chưa có tệp thì 404.
-- `GET /app-config` và `PUT /app-config` (ô quyền `cham_cong:approve_devices`): đọc và sửa `dien_thoai_phai_dung_app`, `phien_ban_toi_thieu`, `link_ios`.
+- `GET /app/android.apk`: CÔNG KHAI. Đọc luồng tệp APK từ `storage` với `Content-Type: application/vnd.android.package-archive` và `Content-Disposition: attachment; filename="sao-viet-nhat-<phien_ban>.apk"`. Chưa có tệp thì 404.
+- `GET /app-config` và `PUT /app-config` (ô quyền `cham_cong:approve_devices`): đọc và sửa `phien_ban_toi_thieu`, `link_ios`.
 - `POST /app-config/apk` (cùng ô quyền): multipart, gồm tệp `.apk` tối đa 100 MB và `phien_ban`. Lưu qua `storage.save`, tệp cũ xoá sau khi lưu xong tệp mới.
 
 Kiểm phiên bản bằng so sánh số theo từng phần x.y.z, không so chuỗi.
@@ -132,15 +136,13 @@ Kiểm phiên bản bằng so sánh số theo từng phần x.y.z, không so chu
   - `trongApp()`: `Capacitor.isNativePlatform()`.
   - `thongTinApp()`: Promise của `{ maThietBi, heDieuHanh, phienBan }`, gọi plugin `ThietBi` một lần rồi nhớ.
   - `viTriApp()`: Promise của `{ latitude, longitude, accuracy, gpsGia }`, gọi plugin `ViTriThat.layViTri()`.
-  - `laDienThoai()`: theo luật K.
 
   Thêm phụ thuộc `@capacitor/core` vào `frontend/package.json`.
 - Api client: khi `trongApp()` thì gắn ba header vào mọi request.
 - `MyCheckInTab.tsx`:
   - Trong app thì lấy vị trí bằng `viTriApp()` và gửi `gps_gia`; ngoài app giữ `navigator.geolocation`.
-  - Luôn gửi `la_dien_thoai`.
-  - Web trên điện thoại mà `phai_dung_app` đang bật: thay vòng nút bằng băng "Trên điện thoại phải chấm công bằng app" kèm nút "Tải app" mở `#tai-app`.
-  - Lỗi quyền vị trí trong app: báo "Hãy cho phép SVN Chấm công dùng vị trí (Cài đặt > Ứng dụng > SVN Chấm công > Vị trí)".
+  - Ngoài app: `GET /me/status` gửi header `X-Van-Tay`. Bị chặn theo luật K hoặc M thì vòng nút hiện đúng lời máy chủ kèm nút "Tải app" mở `#tai-app`.
+  - Lỗi quyền vị trí trong app: báo "Hãy cho phép app dùng vị trí trong Cài đặt của điện thoại."
 - Trang công khai `#tai-app`, bắt trước cổng đăng nhập theo khuôn `#s=` của `PublicScanPage`:
   - Tự nhận Android hay iPhone theo UA, nút chính là đúng nền tảng.
   - Android: nút "Tải app Android (bản x.y.z, 8 MB)" và 3 bước bật "Cho phép cài ứng dụng không rõ nguồn".
@@ -150,17 +152,17 @@ Kiểm phiên bản bằng so sánh số theo từng phần x.y.z, không so chu
   - Thêm cột "Loại", ghi "Web" hoặc "App Android 1.0.2" / "App iPhone 1.0.2".
   - Cảnh báo cam `trung_voi` ở cả chip Đang dùng.
   - Cột duyệt của máy `tu_chuyen` ghi "Tự chuyển sang app".
-  - Nút "Cài đặt app" ở thanh công cụ của tab mở ngăn hoặc hộp gồm: công tắc K (hộp xác nhận khi bật, nói rõ "điện thoại chưa cài app sẽ không chấm được"), ô phiên bản tối thiểu, ô link iPhone, khối "Bản Android" (tên tệp, phiên bản, ngày tải lên, nút "Tải bản mới lên"), và link sao chép trang `#tai-app`.
+  - Nút "Cài đặt app" ở thanh công cụ của tab mở ngăn hoặc hộp gồm: ô phiên bản tối thiểu, ô link iPhone, khối "Bản Android" (tên tệp, phiên bản, ngày tải lên, nút "Tải bản mới lên"), và link sao chép trang `#tai-app`.
   - Nút chỉ hiện với ô `cham_cong:approve_devices`.
 - Tài liệu: `docs/huong-dan-cau-hinh/cau-hinh-he-thong.tex` mục 4.3 "Máy chấm công" thêm các luật H–N bằng lời dễ hiểu, hộp Cài đặt app, trang Tải app, và chụp lại hình. Cuốn hướng dẫn nhân viên có phần chấm công thì thêm "Cài app" (đọc `.agents/rules/pdf-docs.md` để biết cuốn nào).
 
 ## Vỏ app (`mobile/` ở gốc repo)
 
-- Capacitor (bản ổn định mới nhất), `appId` `vn.saovietnhat.chamcong`, tên "SVN Chấm công".
+- Capacitor (bản ổn định mới nhất), `appId` `vn.saovietnhat.erp`, tên hiển thị trên điện thoại "Sao Việt Nhật" (app của cả phần mềm, chấm công chỉ là một phần).
 - `capacitor.config.ts`:
   - `server.url` lấy từ biến build `SVN_URL` (mặc định production), `allowNavigation` theo tên miền đó, `server.errorPath` = `offline.html`.
   - `webDir` = `www`, chỉ có `offline.html` và icon.
-  - Trang mở đầu: `<SVN_URL>/?man=cham-cong`.
+  - Trang mở đầu: `<SVN_URL>/` (trang chủ như web, không mở thẳng màn chấm công).
 - Plugin native viết tại chỗ trong dự án app, không kéo plugin bên thứ ba:
   - `ThietBi.layThongTin()`: trả `{ maThietBi (sha256 hex), heDieuHanh, phienBan }`. Phiên bản lấy từ `versionName` hoặc `CFBundleShortVersionString`.
   - `ViTriThat.layViTri({ doChinhXacCao: true, hetGioMs: 15000 })`: trả `{ latitude, longitude, accuracy, gpsGia }`, tự xin quyền vị trí khi dùng.
@@ -169,7 +171,7 @@ Kiểm phiên bản bằng so sánh số theo từng phần x.y.z, không so chu
     - Bị từ chối quyền thì lỗi mã `TU_CHOI_QUYEN`, hết giờ thì `HET_GIO`.
 - Quyền:
   - Android: `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`.
-  - iPhone: `NSLocationWhenInUseUsageDescription` = "SVN Chấm công dùng vị trí để xác nhận bạn đang ở điểm chấm công."
+  - iPhone: `NSLocationWhenInUseUsageDescription` = "App dùng vị trí để xác nhận bạn đang ở điểm chấm công."
   - Không xin vị trí nền.
 - Icon và màn chờ lấy logo Sao Việt Nhật đang có ở frontend.
 - `.github/workflows/app-build.yml`, chỉ chạy bằng `workflow_dispatch`, có hai việc:
@@ -191,19 +193,19 @@ Tự động:
   - H chặn và không tạo dòng.
   - I nhận lại và đổi `token_hash`.
   - J tự chuyển khi đủ bốn điều kiện; mỗi điều kiện thiếu thì thành `cho_duyet`.
-  - K chặn web điện thoại theo UA hoặc `la_dien_thoai`, máy tính vẫn qua, công tắc tắt thì không chặn.
+  - K: web trùng vân tay máy app của người khác thì bị chặn ở `/check` và `/me/status`; trùng máy app của chính mình, hoặc trùng máy web của người khác, thì không bị K chặn.
   - L từ chối và ghi nhật ký, cờ `gps_gia` từ web bị bỏ qua.
   - M so phiên bản theo từng phần ("1.10.0" > "1.9.0").
   - N `trung_voi` ở dòng `dang_dung`.
   - `/app-info` và `/app/android.apk` không cần đăng nhập. `/app-config` cần ô quyền.
   - Migration chạy hai lần không lỗi.
-- Vitest cho `laDienThoai()` và `appVo.ts` khi không có Capacitor.
+- Vitest cho `appVo.ts` khi không có Capacitor.
 - `npx tsc --noEmit`.
 
 Bấm thử trên dev-browser bằng chuột và phím:
-- Hộp Cài đặt app: bật và tắt công tắc, tải một tệp `.apk` giả lên, đổi phiên bản tối thiểu.
+- Hộp Cài đặt app: tải một tệp `.apk` giả lên, đổi phiên bản tối thiểu.
 - Trang `#tai-app` ở chế độ chưa đăng nhập, khổ 375 px.
-- Giả lập điện thoại (UA Android, khổ 375): công tắc bật thì thấy băng "Tải app", nút chấm bị thay; công tắc tắt thì chấm như cũ.
+- Web điện thoại (UA Android, khổ 375) cùng vân tay với điện thoại giả đã cài app cho người khác: nút chấm bị khoá đúng lời, có nút "Tải app". Đổi vân tay thì chấm như thường.
 - Giả lập app bằng cách tiêm `window.Capacitor` giả với plugin trả mã máy cố định trong một kịch bản Playwright, để chạy luồng H, I, J, L qua UI thật.
 - Tab Máy chấm công: cột Loại, cảnh báo cam ở chip Đang dùng, khổ 1180 và 375.
 
@@ -218,7 +220,7 @@ Trên máy thật (KHÔNG làm được ở máy dev này, chủ dự án hoặc
 | Gói | Nội dung | Phụ thuộc | Người làm |
 | --- | --- | --- | --- |
 | G1 Máy chủ | Migration + model + DB_SCHEMA; luật H–N trong `may_cham_cong.py` / `attendance_service.py`; router đọc header; `/app-info`, `/app/android.apk`, `/app-config`, `/app-config/apk`; nhãn nhật ký; pytest | — | session Sonnet medium |
-| G2 Web | `appVo.ts`, header trong api client, `MyCheckInTab` (vị trí native, `la_dien_thoai`, băng Tải app), trang `#tai-app`, tab Máy chấm công (cột Loại, cảnh báo ở Đang dùng, hộp Cài đặt app), tài liệu `.tex` + chụp hình | hợp đồng API ở trên; bấm thử cần G1 | session Sonnet medium, sau G1 |
+| G2 Web | `appVo.ts`, header trong api client, `MyCheckInTab` (vị trí native, `X-Van-Tay`, nút Tải app khi bị chặn), trang `#tai-app`, tab Máy chấm công (cột Loại, cảnh báo ở Đang dùng, hộp Cài đặt app), tài liệu `.tex` + chụp hình | hợp đồng API ở trên; bấm thử cần G1 | session Sonnet medium, sau G1 |
 | G3 Vỏ app | `mobile/` Capacitor, hai plugin native Android (Kotlin) + iOS (Swift), `offline.html`, icon, workflow `app-build.yml`, `mobile/README.md`, `.gitignore` | hợp đồng plugin ở trên | session Sonnet medium, song song G1 |
 | G4 Bấm thử | Kịch bản Playwright với `window.Capacitor` giả + bấm tay các luồng ở Kế hoạch thử | G1 + G2 | session Haiku low, điều phối tự rà ảnh |
 
@@ -226,7 +228,6 @@ Commit theo gói, tiền tố `feat(cham-cong)` / `feat(app-cham-cong)`. Không 
 
 ## Giả định đã tự chốt
 
-- Mặc định công tắc K TẮT, để phát hành không làm ai đang chấm web trên điện thoại bị chặn. Chủ dự án bật khi đã phát app.
 - APK lưu trong kho tệp đang có (`storage.py`) và được tải lên từ màn Cài đặt app, không sửa nginx hay docker-compose, không cần SSH lên VPS cho mỗi bản mới.
 - App nạp cả ERP, mở thẳng màn chấm công; người dùng vẫn đi được các màn khác như trên web điện thoại.
 - iPhone phát qua TestFlight người ngoài (tối đa 10.000 người, bản sống 90 ngày); Ad Hoc là đường dự phòng.
