@@ -8558,7 +8558,7 @@
 .cc-may-nguoi__ma { font-size: 11px; color: var(--ash-2); }
 /* Máy chờ duyệt nghi cùng một điện thoại với máy của người khác: cảnh báo màu cam dưới tên máy,
    chữ thường, không viền một cạnh, được bẻ dòng (câu dài hơn ô thường). */
-.cc-may-table .cc-may-td-may { min-width: 200px; max-width: 280px; }
+.cc-may-table .cc-may-td-may { width: 190px; min-width: 170px; max-width: 210px; }
 .cc-may-cat-ten { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cc-may-canh-bao { margin-top: 2px; font-size: 11px; line-height: 1.35; color: var(--tt-cam-fg); white-space: normal; }
 /* Ghi chú: chữ thường màu mờ, không khung, cắt ellipsis. */
