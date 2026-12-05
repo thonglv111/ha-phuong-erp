@@ -117,6 +117,38 @@ def test_khop_nhieu_don_vi_bao_loi_khong_them_don_vi(client):
     assert _so_don_vi() == truoc
 
 
+def test_trung_ma_nhung_bo_dau_ra_nhieu_don_vi_van_bao_loi(client):
+    _co_don_vi()
+    with SessionLocal() as s:   # bộ mã bo đã có; thêm bó mã bo_2 (mã sinh từ tên bỏ dấu)
+        s.add(DonViDo(ma="bo_2", ten="bó", ho="khac", hieu_luc_tu=date.today(), active=True))
+        s.commit()
+    try:
+        h = _login(client)
+        truoc = _so_don_vi()
+        kq = _nhap(client, h, PREFIX["vat_tu"], _file([["VT-W1", "Chữ trần", "BO", None]]),
+                   "commit").json()
+        assert kq["hop_le"] is False and kq["da_ghi"] is False, kq
+        assert [(x["dong"], x["cot"], x["ly_do"]) for x in kq["loi"]] == [
+            (2, "Đơn vị giá", 'ĐVT "BO" khớp nhiều đơn vị: bộ, bó. Ghi đúng dấu.')], kq["loi"]
+        assert _so_don_vi() == truoc
+        kq = _nhap(client, h, PREFIX["vat_tu"], _file([["VT-W2", "Bó", "bó", None],
+                                                       ["VT-W3", "Bộ", "BỘ", None]]), "commit").json()
+        assert kq["hop_le"] is True and kq["canh_bao"] == [], kq
+        assert (_dvt_cua("VT-W2"), _dvt_cua("VT-W3")) == ("bo_2", "bo")
+    finally:
+        with SessionLocal() as s:
+            s.query(DonViDo).filter(DonViDo.ma == "bo_2").delete()
+            s.commit()
+
+
+def test_trung_ma_mot_don_vi_lay_luon(client):
+    _co_don_vi()
+    h = _login(client)
+    kq = _nhap(client, h, PREFIX["vat_tu"], _file([["VT-T1", "Một tờ", "TO", None]]), "commit").json()
+    assert kq["hop_le"] is True and kq["loi"] == [] and kq["canh_bao"] == [], kq
+    assert _dvt_cua("VT-T1") == "to"
+
+
 def test_chu_la_van_tu_them_don_vi(client):
     _co_don_vi()
     h = _login(client)

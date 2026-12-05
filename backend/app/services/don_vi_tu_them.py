@@ -106,13 +106,19 @@ class TuThemDonVi:
         return self._theo_ten.get(k)
 
     def khop(self, chu: str | None) -> KetQuaKhop:
-        """Luật chung của mọi đường nhập file. Một: trùng mã hoặc tên duy nhất thì lấy luôn. Hai: không
+        """Luật chung của mọi đường nhập file. Một: trùng tên duy nhất thì lấy luôn; trùng mã mà không trùng tên thì chỉ lấy khi chữ bỏ dấu
+        ra đúng một đơn vị. Hai: không
         trùng thì so lại sau khi bỏ dấu cả hai phía, gom ứng viên theo MÃ; đúng một ứng viên thì lấy
         (kèm cảnh báo ở nơi gọi), từ hai thì báo nhiều, không tự chọn. Không ứng viên nào thì `khong`."""
         k = khoa_dvt(chu)
         if not k:
             return KetQuaKhop("khong")
-        ma = self.tra(k)
+        ma = self._theo_ten.get(k)
+        if ma is None and k in self._ma:
+            # Trùng MÃ mà không trùng tên: mã sinh từ tên bỏ dấu (bộ → bo), nên chỉ lấy khi chữ bỏ dấu
+            # chỉ ra đúng đơn vị đó; từ hai đơn vị (bó, bộ) thì để rơi xuống báo nhiều.
+            if len(self._tran.get(khoa_tran(chu), set())) <= 1:
+                ma = k
         if ma is not None:
             return KetQuaKhop("dung", ma, self._ten_cua_ma.get(ma, ma))
         if k in self._ten_trung:
