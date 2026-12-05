@@ -7,6 +7,7 @@
 import type { ImportExcelOut } from "./rebuildCatalog";
 import { laAnhCanNen, nenNeuLaAnh } from "../lib/anhNen";
 import { cauLoi422 } from "./loi422";
+import { headerApp, trongApp } from "../lib/appVo";
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000").replace(
   /\/$/,
@@ -173,6 +174,8 @@ async function request<T>(path: string, init: TuyChonGoi = {}): Promise<T> {
   // rớt phản hồi — tự gửi lại là ghi hai lần (chấm công, mẻ sản lượng…).
   const thuLaiDuoc = method === "GET" || method === "HEAD";
   const ngoai = rest.signal ?? null;
+  // Trong app: gắn mã máy, hệ điều hành, phiên bản app vào MỌI request (ngoài app thì rỗng).
+  const hApp = trongApp() ? await headerApp() : {};
 
   const motLuot = async (lan: number): Promise<KetQuaLuot<T>> => {
     const ctl = new AbortController();
@@ -199,6 +202,7 @@ async function request<T>(path: string, init: TuyChonGoi = {}): Promise<T> {
           // Let the browser set the multipart boundary itself for FormData; force JSON otherwise.
           headers: {
             ...(isForm ? {} : { "Content-Type": "application/json" }),
+            ...hApp,
             ...(rest.headers ?? {}),
           },
         });
@@ -5778,8 +5782,14 @@ export interface DeviceOut {
   last_used_at?: string | null;
   /** Máy do hệ thống tự nhận ở lần chấm đầu (không ai duyệt). */
   tu_nhan: boolean;
-  /** Tên nhân viên có máy khác cùng vân tay phần cứng (chỉ dòng chờ duyệt ở danh sách người duyệt). */
+  /** Tên nhân viên khác có máy đang dùng hoặc chờ duyệt cùng vân tay phần cứng (luật N, cả hai chip). */
   trung_voi: string | null;
+  /** App điện thoại (05/12/2026): "web" hoặc "app"; hệ điều hành và phiên bản chỉ có ở máy app. */
+  loai?: "web" | "app";
+  he_dieu_hanh?: "android" | "ios" | null;
+  phien_ban_app?: string | null;
+  /** Máy app tạo theo luật J (tự chuyển từ máy web cùng điện thoại). */
+  tu_chuyen?: boolean;
 }
 
 /** Trạng thái của TRÌNH DUYỆT đang dùng đối với máy chấm công (suy từ cookie `cham_cong_may`). */
@@ -5789,6 +5799,8 @@ export interface MayChamStatus {
   trang_thai_may_nay: TrangThaiMayNay;
   may_nay: DeviceOut | null;
   may_dang_dung: DeviceOut | null;
+  /** Luật K: vân tay trình duyệt trùng điện thoại đã cài app của người khác (trạng thái khi đó là `cua_nguoi_khac`). */
+  trung_may_app?: boolean;
 }
 
 /** Một dòng ở tab Máy chấm công (người duyệt). */
@@ -5809,8 +5821,32 @@ export interface DeviceRow {
   may_dang_dung_cu: string | null;
   /** Máy do hệ thống tự nhận ở lần chấm đầu. */
   tu_nhan: boolean;
-  /** Tên nhân viên có máy khác cùng vân tay phần cứng (chỉ dòng chờ duyệt). */
+  /** Tên nhân viên khác có máy đang dùng hoặc chờ duyệt cùng vân tay phần cứng (luật N). */
   trung_voi: string | null;
+  loai?: "web" | "app";
+  he_dieu_hanh?: "android" | "ios" | null;
+  phien_ban_app?: string | null;
+  tu_chuyen?: boolean;
+}
+
+/** `GET /api/attendance/app-info` — công khai, trang Tải app dùng. */
+export interface AppInfo {
+  phien_ban_toi_thieu: string;
+  apk_phien_ban: string | null;
+  apk_kich_thuoc: number | null;
+  co_apk: boolean;
+  link_ios: string | null;
+}
+
+/** `GET/PUT /api/attendance/app-config` (ô `cham_cong:approve_devices`). */
+export interface AppConfig {
+  phien_ban_toi_thieu: string;
+  link_ios: string | null;
+  co_apk: boolean;
+  apk_phien_ban: string | null;
+  apk_ten_tep: string | null;
+  apk_kich_thuoc: number | null;
+  updated_at: string | null;
 }
 
 export interface AttendanceStatus {
@@ -13995,8 +14031,9 @@ export const api = {
     deleteLocation(token: string, id: number): Promise<void> {
       return authed<void>(`/api/attendance/locations/${id}`, token, { method: "DELETE" });
     },
-    myStatus(token: string): Promise<AttendanceStatus> {
-      return authed<AttendanceStatus>("/api/attendance/me/status", token);
+    /** `vanTay`: vân tay trình duyệt gửi qua header `X-Van-Tay` để máy chủ áp luật K (bỏ qua nếu null). */
+    myStatus(token: string, vanTay: string | null = null): Promise<AttendanceStatus> {
+      return authed<AttendanceStatus>("/api/attendance/me/status", token, vanTay ? { headers: { "X-Van-Tay": vanTay } } : {});
     },
     /** `accuracy` = `coords.accuracy` (mét): máy chủ từ chối khi cỡ "vị trí gần đúng" và lưu kèm lượt chấm. */
     /** `luot` = chiều đang hiện trên nút ("in"/"out"): máy chủ chỉ gộp lượt gửi lại cùng chiều, màn cũ thì từ chối. */
@@ -14007,11 +14044,35 @@ export const api = {
       accuracy?: number,
       vanTay: string | null = null,
       luot: "in" | "out" | null = null,
+      /** Luật L: `gpsGia` chỉ có nghĩa trong app (máy chủ bỏ qua cờ từ web). */
+      app: { gpsGia?: boolean } = {},
     ): Promise<CheckResult> {
       return authed<CheckResult>("/api/attendance/check", token, {
         method: "POST",
-        body: JSON.stringify({ latitude, longitude, accuracy, van_tay: vanTay, luot }),
+        body: JSON.stringify({
+          latitude, longitude, accuracy, van_tay: vanTay, luot,
+          gps_gia: !!app.gpsGia,
+        }),
       });
+    },
+    /** Công khai (không cần đăng nhập): trang `#tai-app`. */
+    appInfo(): Promise<AppInfo> {
+      return request<AppInfo>("/api/attendance/app-info");
+    },
+    getAppConfig(token: string): Promise<AppConfig> {
+      return authed<AppConfig>("/api/attendance/app-config", token);
+    },
+    putAppConfig(
+      token: string,
+      body: { phien_ban_toi_thieu?: string; link_ios?: string },
+    ): Promise<AppConfig> {
+      return authed<AppConfig>("/api/attendance/app-config", token, { method: "PUT", body: JSON.stringify(body) });
+    },
+    taiApk(token: string, file: File, phienBan: string): Promise<AppConfig> {
+      const fd = new FormData();
+      fd.append("phien_ban", phienBan);
+      fd.append("file", file, file.name);
+      return authed<AppConfig>("/api/attendance/app-config/apk", token, { method: "POST", body: fd, giuNguyenAnh: true });
     },
     /** Dry-run geofence (không ghi log) cho card chấm "sống". */
     preview(token: string, latitude: number, longitude: number, accuracy?: number): Promise<AttendancePreview> {

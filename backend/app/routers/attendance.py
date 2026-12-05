@@ -9,10 +9,16 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response, status
+from collections.abc import Iterator
+
+from fastapi import (
+    APIRouter, Depends, File, Form, HTTPException, Path, Query, Request, Response, UploadFile, status,
+)
+from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
 
 from ..config import settings
-from ..phan_he import CHAM_CONG, chan_khi_tat
+from ..phan_he import APP_DIEN_THOAI, CHAM_CONG, chan_khi_tat
 from ..deps import (
     get_current_user,
     CurrentUser,
@@ -32,6 +38,9 @@ from ..repositories.rbac_repo import DepartmentRepository
 from ..schemas.loc_danh_sach import LuaChonLoc
 from ._tra_json import tra_json
 from ..schemas.attendance import (
+    AppConfigIn,
+    AppConfigOut,
+    AppInfoOut,
     AdjustIn,
     AdjustQuotaOut,
     AdjustRequestOut,
@@ -81,7 +90,10 @@ from ..schemas.attendance import (
 )
 from ..services.bang_cong_excel import MEDIA_XLSX, loc_nhan_vien, xuat_bang_cong
 from ..services.rbac_service import AuthorizationService
+from ..services.app_cham_cong import MAX_APK_BYTES, MIME_APK, doc_thong_tin_app, doc_van_tay_header
 from ..services.may_cham_cong import COOKIE_MAX_AGE, COOKIE_MAY, COOKIE_PATH
+from ..storage import LuongTep
+from ..tai_len import doc_gioi_han
 from ..services.attendance_service import (
     AttendanceConflict,
     AttendanceError,
@@ -492,7 +504,9 @@ def delete_location(
 
 @router.get("/me/status", response_model=MyStatusOut)
 def my_status(request: Request, svc: Service, user: SelfUser) -> MyStatusOut:
-    st = svc.my_status(user=user, may_token=request.cookies.get(COOKIE_MAY))
+    st = svc.my_status(user=user, may_token=request.cookies.get(COOKIE_MAY),
+                       app=doc_thong_tin_app(request.headers),
+                       van_tay=doc_van_tay_header(request.headers))
     last = st.get("last_check")
     shift = st.get("shift")
     today = st.get("today")
@@ -533,7 +547,8 @@ def check(body: CheckIn, request: Request, response: Response, svc: Service,
     try:
         res = svc.check(user=user, luot=body.luot, latitude=body.latitude, longitude=body.longitude,
                         accuracy=body.accuracy, may_token=token, van_tay=body.van_tay,
-                        user_agent=request.headers.get("user-agent"))
+                        user_agent=request.headers.get("user-agent"),
+                        app=doc_thong_tin_app(request.headers), gps_gia=body.gps_gia)
     except AttendanceError as exc:
         _raise(exc)
     # Mã mới (tự nhận / yêu cầu đổi máy) hoặc chấm thành công bằng máy cũ (gia hạn thêm 400 ngày).
@@ -1053,9 +1068,9 @@ def _notify_device_decision(emp, decision: str, note: str | None = None) -> None
 
 
 @router.post("/me/device/cancel", response_model=DeviceOut)
-def cancel_device(svc: Service, user: SelfWriter) -> DeviceOut:
+def cancel_device(request: Request, svc: Service, user: SelfWriter) -> DeviceOut:
     try:
-        dev, emp = svc.may.huy_yeu_cau(user=user)
+        dev, emp = svc.may.huy_yeu_cau(user=user, app=doc_thong_tin_app(request.headers))
     except AttendanceError as exc:
         _raise(exc)
     _notify_device_pending()
@@ -1118,3 +1133,68 @@ def revoke_device(
         _raise(exc)
     _notify_device_decision(emp, "revoked", dev.decision_note)
     return DeviceOut(**svc.may.ket_qua(dev, emp))
+
+
+# --- App chấm công Android + iPhone (spec 2026-12-05-app-cham-cong-design) -----------------------
+# `/app-info` và `/app/android.apk` CÔNG KHAI (trang `#tai-app` mở được khi chưa đăng nhập, điện thoại
+# chưa có app thì cũng chưa có phiên). Cài đặt và tải APK lên đòi ô `cham_cong:approve_devices`.
+
+
+def _phat_apk(stream: LuongTep) -> Iterator[bytes]:
+    try:
+        yield from stream
+    finally:
+        stream.close()
+
+
+@router.get("/app-info", response_model=AppInfoOut, dependencies=[Depends(chan_khi_tat(APP_DIEN_THOAI))])
+def app_info(svc: Service) -> AppInfoOut:
+    return AppInfoOut(**svc.app_cfg.thong_tin_cong_khai())
+
+
+@router.get("/app/android.apk", dependencies=[Depends(chan_khi_tat(APP_DIEN_THOAI))])
+def tai_apk_android(svc: Service) -> StreamingResponse:
+    try:
+        stream, size, ten = svc.app_cfg.mo_apk()
+    except AttendanceError as exc:
+        _raise(exc)
+    headers = {"Content-Disposition": f'attachment; filename="{ten}"'}
+    if size is not None:
+        headers["Content-Length"] = str(size)
+    return StreamingResponse(_phat_apk(stream), media_type=MIME_APK, headers=headers,
+                             background=BackgroundTask(stream.close))
+
+
+@router.get("/app-config", response_model=AppConfigOut, dependencies=[Depends(chan_khi_tat(APP_DIEN_THOAI))])
+def get_app_config(
+    svc: Service,
+    user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
+) -> AppConfigOut:
+    return AppConfigOut(**svc.app_cfg.doc())
+
+
+@router.put("/app-config", response_model=AppConfigOut, dependencies=[Depends(chan_khi_tat(APP_DIEN_THOAI))])
+def put_app_config(
+    body: AppConfigIn, svc: Service,
+    user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
+) -> AppConfigOut:
+    try:
+        res = svc.app_cfg.sua(actor=user, phien_ban_toi_thieu=body.phien_ban_toi_thieu, link_ios=body.link_ios)
+    except AttendanceError as exc:
+        _raise(exc)
+    return AppConfigOut(**res)
+
+
+@router.post("/app-config/apk", response_model=AppConfigOut, dependencies=[Depends(chan_khi_tat(APP_DIEN_THOAI))])
+def upload_apk(
+    svc: Service,
+    user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
+    phien_ban: str = Form(...),
+    file: UploadFile = File(...),
+) -> AppConfigOut:
+    data = doc_gioi_han(file, MAX_APK_BYTES, ten="Tệp APK", cho_rong=True)
+    try:
+        res = svc.app_cfg.tai_apk(actor=user, file_name=file.filename, data=data, phien_ban=phien_ban)
+    except AttendanceError as exc:
+        _raise(exc)
+    return AppConfigOut(**res)

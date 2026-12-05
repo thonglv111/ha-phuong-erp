@@ -19,7 +19,7 @@ def test_ha_phuong_khai_thi_bat(monkeypatch):
     monkeypatch.setattr(settings, "phan_he_tat", "luong,giao_hang")
     monkeypatch.setattr(settings, "phan_he_bat",
                         "thuong_mai, giao_hang_hp, sap_xep_giay, chuyen_kho_tp, san_luong_tung_nguoi,"
-                        " chep_hang_khach_khac, loc_theo_lien_he, dieu_chuyen_hai_buoc")
+                        " chep_hang_khach_khac, loc_theo_lien_he, dieu_chuyen_hai_buoc, app_dien_thoai")
     assert phan_he_tat() == frozenset({"luong", "giao_hang"})
     assert not module_bi_tat("hang_thuong_mai") and not module_bi_tat("xe_giao_hang")
 

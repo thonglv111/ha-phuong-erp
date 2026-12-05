@@ -3,6 +3,7 @@
 // this only improves UX. AppShell loads the matrix once and provides it here.
 import { createContext, useCallback, useContext, type ReactNode } from "react";
 import type { ModuleCapability, Scope } from "../api/client";
+import { datAppBat } from "../lib/appVo";
 
 export type PermAction =
   | "read"
@@ -85,13 +86,15 @@ export type PhanHe = "luong" | "khoan" | "hoa_hong" | "giao_hang" | "tai_san" | 
   // điều chuyển kho hai bước.
   | "chep_hang_khach_khac" | "loc_theo_lien_he" | "dieu_chuyen_hai_buoc"
   // Nhập / xuất qua lại với MISA (01/12/2026): Sao Việt Nhật bật, In Hà Phương tắt bằng PHAN_HE_TAT.
-  | "misa";
+  | "misa"
+  // App điện thoại (06/12/2026): mặc định TẮT, chỉ staging bật bằng APP_DIEN_THOAI.
+  | "app_dien_thoai";
 // Khi chưa có danh sách từ máy chủ (test dựng màn không bọc quyền), mấy phân hệ CHỈ In Hà Phương
 // mới thêm 18/11/2026 coi như tắt — đúng mặc định máy chủ (`phan_he.CHI_BAT_KHI_KHAI`), để màn Sao
 // Việt Nhật không tự đổi dáng. Thực tế danh sách luôn tới từ máy chủ nên dòng này không đổi gì.
 export const PHAN_HE_TAT_MAC_DINH: ReadonlySet<PhanHe> = new Set<PhanHe>([
   "sap_xep_giay", "chuyen_kho_tp", "san_luong_tung_nguoi", "chep_hang_khach_khac", "loc_theo_lien_he",
-  "dieu_chuyen_hai_buoc",
+  "dieu_chuyen_hai_buoc", "app_dien_thoai",
 ]);
 
 const PermissionsContext = createContext<PermissionsCtx>({
@@ -116,6 +119,8 @@ export function PermissionsProvider({
   phanHeTat?: ReadonlySet<PhanHe>;
   children: ReactNode;
 }) {
+  // Báo cho lớp cầu nối app biết phân hệ app điện thoại bật hay tắt.
+  datAppBat(!phanHeTat.has("app_dien_thoai"));
   function can(moduleKey: string, action: PermAction): boolean {
     // TRA THẲNG theo tên cờ, KHÔNG liệt kê từng động từ nữa (15/08/2026).
     //

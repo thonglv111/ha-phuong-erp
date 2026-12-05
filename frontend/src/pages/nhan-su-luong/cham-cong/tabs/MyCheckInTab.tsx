@@ -29,9 +29,11 @@ import { EmptyState } from "../../../../components/EmptyState";
 import { homNayVN } from "../../../../utils/ky";
 import { phatToast } from "../../../../lib/toastNoi";
 import { vanTayMay } from "../../../../lib/vanTayMay";
+import { appDangBat, trongApp, viTriApp } from "../../../../lib/appVo";
+import { useTat } from "../../../../auth/permissions";
 import { useKhiTickDoi } from "../../../../hooks/useKhiTickDoi";
 import { DongMayCham } from "../components/DongMayCham";
-import { chanVayMay } from "../shared/mayCham";
+import { chanVayMay, loiCanTaiApp } from "../shared/mayCham";
 import { GpsRadarMap2D } from "../components/GpsRadarMap2D";
 import { MyHistoryModal } from "../modals/MyHistoryModal";
 import {
@@ -48,6 +50,31 @@ import {
 function tenCa(ten: string): string {
   return /^ca(\s|$)/i.test(ten.trim()) ? ten : `Ca ${ten}`;
 }
+
+/** Trong app vị trí PHẢI lấy bằng plugin native (có cờ vị trí giả), không dùng
+ *  `navigator.geolocation`; ngoài app giữ cách cũ. */
+async function layViTriCham(): Promise<{ pos: GeolocationPosition; gpsGia: boolean }> {
+  if (!trongApp() || !appDangBat()) return { pos: await getPosition(), gpsGia: false };
+  const v = await viTriApp();
+  const pos = {
+    coords: { latitude: v.latitude, longitude: v.longitude, accuracy: v.accuracy },
+    timestamp: Date.now(),
+  } as unknown as GeolocationPosition;
+  return { pos, gpsGia: v.gpsGia };
+}
+
+/** Link nhỏ "Tải app" dưới lời báo luật M: mở trang công khai ở tab mới để khỏi mất màn đang xem. */
+function NutTaiApp() {
+  const tat = useTat();
+  if (tat("app_dien_thoai")) return null;
+  return (
+    <a className="cc-tai-app-link" href="#tai-app" target="_blank" rel="noopener">
+      Tải app
+    </a>
+  );
+}
+
+const LOI_GPS_GIA = "Điện thoại đang dùng vị trí giả. Tắt ứng dụng giả vị trí rồi chấm lại.";
 
 export function MyCheckIn({
   token,
@@ -92,8 +119,10 @@ export function MyCheckIn({
   }, []);
 
   const load = useCallback(() => {
-    api.attendance
-      .myStatus(token)
+    // Ngoài app: gửi vân tay trình duyệt để máy chủ áp luật K ngay ở trạng thái nút (null thì bỏ qua).
+    (trongApp() || !appDangBat() ? Promise.resolve(null) : vanTayMay())
+      .catch(() => null)
+      .then((vt) => api.attendance.myStatus(token, vt))
       .then((st) => {
         if (!mounted.current) return;
         setStatus(st);
@@ -132,7 +161,8 @@ export function MyCheckIn({
     setLocating(true);
     setGeoErr(null);
     try {
-      const pos = await getPosition();
+      const { pos, gpsGia } = await layViTriCham();
+      if (gpsGia) throw new Error(LOI_GPS_GIA);
       const p = await api.attendance.preview(
         token,
         pos.coords.latitude,
@@ -186,7 +216,7 @@ export function MyCheckIn({
     setResult(null);
     setGeoErr(null);
     try {
-      const pos = await getPosition();
+      const { pos, gpsGia } = await layViTriCham();
       const res = await api.attendance.check(
         token,
         pos.coords.latitude,
@@ -194,6 +224,7 @@ export function MyCheckIn({
         pos.coords.accuracy,
         await vanTayMay(),
         isOut ? "out" : "in",
+        { gpsGia },
       );
       if (res.may_cho_duyet) {
         // Máy này vừa tự gửi yêu cầu duyệt (lượt chấm bị giữ): toast cảnh báo đúng lời máy chủ, dòng máy sang "chờ duyệt".
@@ -223,8 +254,10 @@ export function MyCheckIn({
     setResult(null);
     setGeoErr(null);
     try {
+      const vt = await layViTriCham();
+      const gpsGia = vt.gpsGia;
       const pos = kiemSaiSoDatDiem(
-        await getPosition(),
+        vt.pos,
         "Bật Vị trí chính xác cho trình duyệt, ra chỗ thoáng rồi thử lại, hoặc nhờ HCNS đặt điểm trên bản đồ.",
       );
       await api.attendance.createLocation(token, {
@@ -240,6 +273,8 @@ export function MyCheckIn({
         pos.coords.longitude,
         pos.coords.accuracy,
         await vanTayMay(),
+        null,
+        { gpsGia },
       );
       if (res.may_cho_duyet) {
         phatToast(res.message, "warn");
@@ -421,8 +456,10 @@ export function MyCheckIn({
           <div className="cc-punch-card">
             <div className="cc-punch-card-header">
               <span className="cc-punch-card-title">Trung tâm Chấm công</span>
-              <span className={`cc-type-badge ${preview?.within_range ? "cc-type-badge--paid" : "cc-type-badge--unpaid"}`}>
-                {preview?.within_range ? (
+              <span className={`cc-type-badge ${!preview ? "cc-type-badge--chua-ro" : preview.within_range ? "cc-type-badge--paid" : "cc-type-badge--unpaid"}`}>
+                {!preview ? (
+                  "Chưa rõ vị trí"
+                ) : preview.within_range ? (
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                     <CheckCircle2 size={13} /> Trong vùng
                   </span>
@@ -436,7 +473,10 @@ export function MyCheckIn({
 
             {status.check_block_reason && (
               <div className="banner banner--warn" style={{ width: "100%", marginTop: 10 }}>
-                {status.check_block_reason}
+                <div className="cc-loi-cot">
+                  <span>{status.check_block_reason}</span>
+                  {loiCanTaiApp(status.check_block_reason) && <NutTaiApp />}
+                </div>
               </div>
             )}
 
@@ -575,6 +615,7 @@ export function MyCheckIn({
                 style={{ marginTop: 12, width: "100%" }}
               >
                 {geoErr}{" "}
+                {loiCanTaiApp(geoErr) && <NutTaiApp />}
                 <button
                   className="btn btn--ghost"
                   style={{ marginLeft: 8, display: "inline-flex", alignItems: "center", gap: 4 }}

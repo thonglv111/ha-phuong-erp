@@ -1997,13 +1997,41 @@ Máy chấm công (04/12/2026): một trình duyệt trên một máy đã hoặ
 | `revoked_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Lúc thu hồi. |
 | `last_used_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Lần chấm công gần nhất bằng máy này. |
 | `created_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Khi tạo dòng. |
+| `loai` | `String(8)` → `VARCHAR(8)` | — | no | `web` | App chấm công (05/12/2026, migration 0504): `web` (trình duyệt) / `app` (vỏ Capacitor Android, iPhone). Máy cũ tự là `web`. |
+| `he_dieu_hanh` | `String(10)` → `VARCHAR(10)` | — | yes | — | `android` / `ios`; chỉ máy app. |
+| `ma_thiet_bi` | `String(64)` → `VARCHAR(64)` | **IX** | yes | — | SHA-256 (`bam_ma`) của mã phần cứng gửi qua header `X-Ma-Thiet-Bi`; chỉ máy app. KHÔNG unique: một điện thoại có thể có nhiều dòng lịch sử (bị từ chối, thu hồi, đổi chủ). Luật H (một điện thoại một người) và I (cài lại app nhận lại máy) dựa vào cột này. |
+| `phien_ban_app` | `String(20)` → `VARCHAR(20)` | — | yes | — | Phiên bản app ở lượt dùng gần nhất (header `X-App-Phien-Ban`); chỉ máy app. |
+
+Máy `app` tạo theo luật J (tự chuyển từ máy web cùng điện thoại) mang `decision_note` = "Tự chuyển sang app" và `decided_by` NULL; máy web cũ chuyển `thu_hoi` với `decision_note` = "Chuyển sang app". API suy cờ `tu_chuyen` từ ghi chú đó (mất khi người duyệt thu hồi máy và ghi ghi chú khác).
 
 **Keys & indexes**
 
 - Primary key: `id`.
 - Unique: `token_hash`.
-- Indexes: `ix_attendance_devices_employee_id`, `ix_attendance_devices_trang_thai`, `ix_attendance_devices_van_tay`.
+- Indexes: `ix_attendance_devices_employee_id`, `ix_attendance_devices_trang_thai`, `ix_attendance_devices_van_tay`, `ix_attendance_devices_ma_thiet_bi`.
 - Foreign keys: `employee_id FK→employees.id` (CASCADE).
+
+---
+
+### `attendance_app_config`
+
+Cài đặt app (05/12/2026): MỘT dòng, tạo lần đầu khi chủ dự án lưu cài đặt (chưa có dòng thì máy chủ dùng mặc định: phiên bản tối thiểu 1.0.0). Không đặt tên `attendance_settings` vì migration 0503 có `DROP TABLE IF EXISTS attendance_settings`. Bảng do `create_all` tạo; migration 0504 dựng lại nếu thiếu.
+
+| Column | Type (Py → SQL) | Key | Null | Default | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` | **PK** | no | auto | Khóa chính. |
+| `phien_ban_toi_thieu` | `String(20)` → `VARCHAR(20)` | — | no | `1.0.0` | Luật M: `X-App-Phien-Ban` nhỏ hơn (so từng phần x.y.z) thì `POST /check` trả 400. |
+| `apk_key` | `String(300)` → `VARCHAR(300)` | — | yes | — | Khoá tệp APK trong `storage.py`. |
+| `apk_phien_ban` | `String(20)` → `VARCHAR(20)` | — | yes | — | Phiên bản của tệp APK đang phát. |
+| `apk_ten_tep` | `String(200)` → `VARCHAR(200)` | — | yes | — | Tên tệp APK lúc tải lên. |
+| `apk_kich_thuoc` | `Integer` → `INTEGER` | — | yes | — | Kích thước tệp APK (byte). |
+| `link_ios` | `String(500)` → `VARCHAR(500)` | — | yes | — | Link TestFlight công khai. |
+| `updated_by` | `Integer` → `INTEGER` | — | yes | — | User id người sửa gần nhất. |
+| `updated_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | now (UTC) | Lần sửa gần nhất. |
+
+**Keys & indexes**
+
+- Primary key: `id`.
 
 ---
 

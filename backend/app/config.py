@@ -91,6 +91,9 @@ class Settings(BaseSettings):
     # Phân hệ CHỈ BẬT KHI KHAI (08/11/2026): chiều ngược của `phan_he_tat`. Tính năng chỉ In Hà Phương
     # có (`thuong_mai`, `giao_hang_hp`) mặc định TẮT; bản cài nào muốn dùng thì khai tên ở đây.
     phan_he_bat: str = ""
+    # App điện thoại (06/12/2026): chỉ bật ở STAGING, production mặc định ẩn. Env riêng `APP_DIEN_THOAI=true`
+    # (không đè `PHAN_HE_BAT` của In Hà Phương); bật phân hệ `app_dien_thoai` (app/phan_he.py).
+    app_dien_thoai: bool = False
 
     # --- Sức chịu tải: TỰ CO GIÃN theo máy (app/tai_nguyen.py) -------------
     # Mọi số 0 / -1 dưới đây nghĩa là "tự tính theo CPU/RAM của container". Đặt số dương qua biến
