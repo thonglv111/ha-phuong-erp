@@ -8543,7 +8543,7 @@
 .cc-may-xuly--icon .btn.rowact__icon-btn { width: 28px; height: 28px; flex: 0 0 28px; }
 .cc-may-table .cc-may-cot-chon { width: 40px; min-width: 40px; padding-left: 14px; padding-right: 0; text-align: left; }
 .cc-may-table .cc-may-cat {
-  max-width: 150px;
+  max-width: 104px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -8561,12 +8561,12 @@
 .cc-may-nguoi__ma { font-size: 11px; color: var(--ash-2); }
 /* Máy chờ duyệt nghi cùng một điện thoại với máy của người khác: cảnh báo màu cam dưới tên máy,
    chữ thường, không viền một cạnh, được bẻ dòng (câu dài hơn ô thường). */
-.cc-may-table .cc-may-td-may { width: 190px; min-width: 170px; max-width: 210px; }
+.cc-may-table .cc-may-td-may { width: 170px; min-width: 150px; max-width: 180px; }
 .cc-may-cat-ten { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cc-may-canh-bao { margin-top: 2px; font-size: 11px; line-height: 1.35; color: var(--tt-cam-fg); white-space: normal; }
 /* Ghi chú: chữ thường màu mờ, không khung, cắt ellipsis. */
 .cc-may-table .cc-may-ghichu {
-  max-width: 140px;
+  max-width: 80px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -8627,4 +8627,65 @@
 @media (max-width: 639px) {
   .cc-may-table .cc-may-cat,
   .cc-may-table .cc-may-ghichu { max-width: none; }
+}
+
+/* App chấm công (05/12/2026): băng thay vòng nút chấm khi điện thoại phải dùng app (luật K). */
+.cc-bang-app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 20px 0;
+  padding: 20px 16px;
+  width: 100%;
+  text-align: center;
+  background: var(--tt-cam-bg);
+  border: 1px solid var(--tt-cam-dot);
+  border-radius: var(--radius, 12px);
+}
+.cc-bang-app__icon { color: var(--tt-cam-fg); }
+.cc-bang-app__tieu { margin: 0; font-size: 15px; font-weight: 500; color: var(--ink); }
+.cc-bang-app .cc-note { margin: 0; }
+.cc-bang-app .btn { margin-top: 6px; min-height: 44px; display: inline-flex; align-items: center; padding: 0 24px; text-decoration: none; }
+
+/* Tab Máy chấm công: nút Cài đặt app đứng cuối thanh công cụ, cột Loại gọn (App Android / 1.0.2 hai dòng). */
+.cc-may-cai-dat { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; }
+.cc-may-table .cc-may-loai { white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+
+/* Hộp Cài đặt app. */
+.cc-app-box { width: min(560px, 100%); max-width: 560px; }
+.cc-app-body { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+.cc-app-dong { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; }
+.cc-app-chu { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
+.cc-app-nhan { font-size: 13px; font-weight: 500; color: var(--ink); }
+.cc-app-chu .cc-note, .cc-app-khoi > .cc-note { margin: 0; }
+.cc-app-o { flex: 1 1 220px; min-width: 0; }
+.cc-app-dong > .cc-app-o { flex: 0 1 260px; }
+.cc-app-o--ngan { flex: 0 1 200px; }
+.cc-app-luu { display: flex; justify-content: flex-end; }
+.cc-app-khoi { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--rule-soft); }
+.cc-app-h3 { margin: 0; font-size: 13px; font-weight: 500; color: var(--ink); }
+.cc-app-apk { display: flex; flex-direction: column; gap: 2px; }
+.cc-app-apk__ten { font-size: 13px; overflow-wrap: anywhere; }
+.cc-app-tai { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cc-app-tep { flex: 1 1 100%; min-width: 0; font-size: 13px; }
+.cc-app-khoi .cc-app-tai > .cc-app-o:only-of-type { flex: 1 1 220px; }
+/* Công tắc */
+.cc-gat {
+  flex: none; position: relative; width: 44px; height: 26px; padding: 0;
+  border: 1px solid var(--rule-soft); border-radius: 999px; background: var(--rule-soft); cursor: pointer;
+}
+.cc-gat__nut {
+  position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.3); transition: transform 0.15s;
+}
+.cc-gat.is-bat { background: var(--tt-la-dot, #22c55e); border-color: var(--tt-la-dot, #22c55e); }
+.cc-gat.is-bat .cc-gat__nut { transform: translateX(18px); }
+.cc-gat:disabled { opacity: 0.5; cursor: default; }
+@media (max-width: 639px) {
+  .cc-app-dong:not(.cc-app-dong--gat) { flex-direction: column; align-items: stretch; }
+  .cc-app-dong > .cc-app-o { flex: 1 1 auto; }
+  .cc-app-dong:not(.cc-app-dong--gat) .cc-app-chu { flex: 0 0 auto; }
+  .cc-may-cai-dat { margin-left: 0; min-height: 44px; }
+  .cc-app-box .btn { min-height: 44px; }
 }
