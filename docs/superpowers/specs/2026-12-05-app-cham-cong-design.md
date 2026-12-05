@@ -32,6 +32,7 @@ Mọi thứ liên quan đến app chỉ bật trên staging, production mặc đ
   - Máy chủ trả 404 cho các endpoint app.
   - Máy chủ bỏ qua header app, `gps_gia` và `X-Van-Tay`, nên luật H, I, J, K, L, M không áp; hành vi y hệt đợt 2.
   - Web ẩn nút Cài đặt app, trang `#tai-app` và các nút Tải app, không gọi plugin.
+- In Hà Phương ẩn app hoàn toàn, cả staging lẫn production. Dòng export trong `deploy.yml` chỉ chạy khi `github.repository` là repo Sao Việt Nhật. Khi đồng bộ sang HP, thêm `app_dien_thoai` vào `PHAN_HE_TAT` mặc định trong `docker-compose.yml` của HP.
 - App mặc định nạp `https://stgsvn.superbai.io`. Khi mở cho production thì build lại với `svn_url=https://svn.superbai.io` và đặt `APP_DIEN_THOAI=true` cho production.
 
 ## Quyết định kiến trúc
