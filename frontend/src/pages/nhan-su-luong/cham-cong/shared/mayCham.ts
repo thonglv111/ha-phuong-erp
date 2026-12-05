@@ -76,14 +76,12 @@ export const NHAN_MAY: Record<TrangThaiMayCham, [string, string]> = {
   huy: ["cc-badge-status--cancelled", "Đã huỷ"],
 };
 
-// Lời máy chủ khi chặn theo luật K (điện thoại đã cài app cho tài khoản khác) và luật M (app quá cũ).
-// Nhận ra bằng tiền tố để kèm nút "Tải app"; đổi lời ở backend (may_cham_cong.py) thì đổi ở đây.
-const TIEN_TO_CAN_TAI_APP = [
-  "Điện thoại này đã cài app cho tài khoản khác.",
-  "Bản app đã cũ.",
-];
+// Lời máy chủ khi chặn theo luật M (app quá cũ), nhận ra bằng tiền tố để kèm link "Tải app".
+// Luật K không cần nhận lời: máy chủ trả trạng thái `cua_nguoi_khac` kèm `trung_may_app`.
+// Đổi lời ở backend (may_cham_cong.py) thì đổi ở đây.
+const TIEN_TO_CAN_TAI_APP = ["Bản app đã cũ."];
 
-/** Lời báo này kèm nút "Tải app" (mở trang #tai-app). */
+/** Lời báo này kèm link "Tải app" (mở trang #tai-app). */
 export function loiCanTaiApp(msg: string | null | undefined): boolean {
   return !!msg && TIEN_TO_CAN_TAI_APP.some((t) => msg.startsWith(t));
 }

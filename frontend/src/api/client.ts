@@ -5799,6 +5799,8 @@ export interface MayChamStatus {
   trang_thai_may_nay: TrangThaiMayNay;
   may_nay: DeviceOut | null;
   may_dang_dung: DeviceOut | null;
+  /** Luật K: vân tay trình duyệt trùng điện thoại đã cài app của người khác (trạng thái khi đó là `cua_nguoi_khac`). */
+  trung_may_app?: boolean;
 }
 
 /** Một dòng ở tab Máy chấm công (người duyệt). */

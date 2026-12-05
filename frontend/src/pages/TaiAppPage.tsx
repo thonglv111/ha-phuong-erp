@@ -57,9 +57,12 @@ export function TaiAppPage({ onTat }: { onTat?: () => void } = {}) {
       {!info ? null : info.co_apk ? (
         <>
           <a className="taiapp__nut" href={assetUrl("/api/attendance/app/android.apk") ?? "#"}>
-            Tải app Android (bản {info.apk_phien_ban}
-            {info.apk_kich_thuoc ? `, ${fmtDungLuong(info.apk_kich_thuoc)}` : ""})
+            Tải app Android
           </a>
+          <div className="taiapp__the-hang">
+            <span className="taiapp__the">Bản {info.apk_phien_ban}</span>
+            {info.apk_kich_thuoc ? <span className="taiapp__the">{fmtDungLuong(info.apk_kich_thuoc)}</span> : null}
+          </div>
           <ol className="taiapp__buoc">
             <li>Mở tệp vừa tải về (trong thông báo của trình duyệt hoặc ứng dụng Tệp, mục Tải xuống).</li>
             <li>Nếu máy hỏi, bấm Cài đặt rồi bật "Cho phép cài ứng dụng không rõ nguồn" cho trình duyệt đang dùng.</li>

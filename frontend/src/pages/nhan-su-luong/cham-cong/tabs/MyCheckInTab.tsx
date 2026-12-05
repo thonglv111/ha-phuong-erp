@@ -63,12 +63,12 @@ async function layViTriCham(): Promise<{ pos: GeolocationPosition; gpsGia: boole
   return { pos, gpsGia: v.gpsGia };
 }
 
-/** Nút "Tải app" dưới lời báo luật K / M: mở trang công khai ở tab mới để khỏi mất màn đang xem. */
+/** Link nhỏ "Tải app" dưới lời báo luật M: mở trang công khai ở tab mới để khỏi mất màn đang xem. */
 function NutTaiApp() {
   const tat = useTat();
   if (tat("app_dien_thoai")) return null;
   return (
-    <a className="btn btn--primary cc-tai-app-nut" href="#tai-app" target="_blank" rel="noopener">
+    <a className="cc-tai-app-link" href="#tai-app" target="_blank" rel="noopener">
       Tải app
     </a>
   );

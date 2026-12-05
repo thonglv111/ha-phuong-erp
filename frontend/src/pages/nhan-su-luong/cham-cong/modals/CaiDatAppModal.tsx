@@ -179,7 +179,6 @@ export function CaiDatAppModal({ token, onClose }: { token: string; onClose: () 
             {cfg && (
               <>
                 <section className="cc-app-nhom" aria-label="Phiên bản app">
-                  <h3 className="cc-app-nhom__tieu">Phiên bản app</h3>
                   <label className="cc-app-truong">
                     <span className="cc-app-nhan">Phiên bản app tối thiểu</span>
                     <input

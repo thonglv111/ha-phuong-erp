@@ -411,10 +411,12 @@ export function MayChamCongTab({
                       <td className="cc-may-cat" title={r.phong_ban ?? undefined}>{r.phong_ban ?? "—"}</td>
                       <td className={r.trung_voi ? "cc-may-td-may" : "cc-may-td-may cc-may-td-may--gon"} title={tenMayHienThi(r)}>
                         <div className="cc-may-nguoi">
-                          <span className="cc-may-cat-ten">{tenMayHienThi(r)}</span>
-                          {r.loai === "app" && r.phien_ban_app && (
-                            <span className="cc-may-the-pb">{r.phien_ban_app}</span>
-                          )}
+                          <div className="cc-may-ten-hang">
+                            <span className="cc-may-cat-ten">{tenMayHienThi(r)}</span>
+                            {r.loai === "app" && r.phien_ban_app && (
+                              <span className="cc-may-the-pb">{r.phien_ban_app}</span>
+                            )}
+                          </div>
                           {r.trung_voi && (
                             <span className="cc-may-canh-bao">Có thể cùng một điện thoại với máy chấm công của {r.trung_voi}.</span>
                           )}
