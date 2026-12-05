@@ -454,7 +454,7 @@ _HD += _dong("nhan_su", "cham_cong", {
     "rebind_attendance_device": "Nhận lại máy chấm công sau khi cài lại app",
     "auto_switch_attendance_device": "Tự chuyển máy chấm công sang app",
     "fake_gps_attempt": "Chấm công bằng vị trí giả",
-    "update_attendance_app_config": "Sửa cài đặt app chấm công",
+    "update_attendance_app_config": "Sửa cài đặt app",
 })
 _HD += _dong("nhan_su", "yeu_cau_chinh_cong", {
     "cancel_attendance_adjust_request": "Huỷ yêu cầu chỉnh công",
@@ -701,7 +701,7 @@ TEN_DOI_TUONG: dict[str, str] = {
     "leave_type": "Loại nghỉ", "dept": "Phòng ban", "to": "Tổ", "voucher": "Phiếu kho", "kho": "Kho",
     "stock_lot": "Lô kho", "sales_invoice": "Hoá đơn bán", "sales_invoice_adjustment": "Hoá đơn điều chỉnh",
     "noi_quy_record": "Biên bản nội quy", "attendance_period": "Kỳ công", "attendance_log": "Lượt chấm công",
-    "attendance_adjust_request": "Yêu cầu chỉnh công", "attendance_device": "Máy chấm công", "attendance_settings": "Cấu hình chấm công", "attendance_app_config": "Cài đặt app chấm công", "attendance_day": "Ngày công",
+    "attendance_adjust_request": "Yêu cầu chỉnh công", "attendance_device": "Máy chấm công", "attendance_settings": "Cấu hình chấm công", "attendance_app_config": "Cài đặt app", "attendance_day": "Ngày công",
     "attendance_shift_plan": "Lịch ca", "employee_shift_bulk": "Xếp ca hàng loạt", "tai_san": "Tài sản",
     "muc_khoan_km": "Mức khoán km", "khuon_be": "Khuôn bế", "kho_khoa_so": "Kỳ kho",
     "cong_no_khoa_so": "Kỳ công nợ", "cong_no_so_du": "Số dư công nợ MISA", "nhom_dung_chung": "Nhóm dùng chung", "xep_lich": "Xếp lịch",

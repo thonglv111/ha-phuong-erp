@@ -2015,7 +2015,7 @@ Máy `app` tạo theo luật J (tự chuyển từ máy web cùng điện thoạ
 
 ### `attendance_app_config`
 
-Cài đặt app chấm công (05/12/2026): MỘT dòng, tạo lần đầu khi chủ dự án lưu cài đặt (chưa có dòng thì máy chủ dùng mặc định: công tắc tắt, phiên bản tối thiểu 1.0.0). Không đặt tên `attendance_settings` vì migration 0503 có `DROP TABLE IF EXISTS attendance_settings`. Bảng do `create_all` tạo; migration 0504 dựng lại nếu thiếu.
+Cài đặt app (05/12/2026): MỘT dòng, tạo lần đầu khi chủ dự án lưu cài đặt (chưa có dòng thì máy chủ dùng mặc định: phiên bản tối thiểu 1.0.0). Không đặt tên `attendance_settings` vì migration 0503 có `DROP TABLE IF EXISTS attendance_settings`. Bảng do `create_all` tạo; migration 0504 dựng lại nếu thiếu.
 
 | Column | Type (Py → SQL) | Key | Null | Default | Notes |
 | --- | --- | --- | --- | --- | --- |

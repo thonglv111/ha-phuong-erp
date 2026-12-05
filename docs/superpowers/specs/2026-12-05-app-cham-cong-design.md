@@ -124,7 +124,7 @@ Migration mới trong `backend/app/db_migrations.py` (có guard, chạy lại kh
   - `rebind_attendance_device`: "Nhận lại máy chấm công sau khi cài lại app"
   - `auto_switch_attendance_device`: "Tự chuyển máy chấm công sang app"
   - `fake_gps_attempt`: "Chấm công bằng vị trí giả"
-  - `update_attendance_app_config`: "Sửa cài đặt app chấm công"
+  - `update_attendance_app_config`: "Sửa cài đặt app"
 
 ## API (prefix `/api/attendance`)
 
