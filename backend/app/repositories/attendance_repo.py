@@ -13,6 +13,7 @@ from ..models.department import Department
 from ..models.employee import Employee
 from ..models.attendance import (
     AttendanceAdjustRequest,
+    AttendanceAppConfig,
     AttendanceDevice,
     AttendanceLog,
     AttendancePeriod,
@@ -595,3 +596,31 @@ class AttendanceRepository:
         if employee_ids is not None:
             stmt = stmt.where(M.employee_id.in_(employee_ids))
         return int(self.db.execute(stmt).scalar_one())
+
+    def may_theo_ma_thiet_bi(self, ma_bam: str) -> list[AttendanceDevice]:
+        """Máy `dang_dung`/`cho_duyet` (của bất kỳ ai) mang mã điện thoại này — luật H, I."""
+        M = AttendanceDevice
+        return list(self.db.execute(
+            select(M).where(M.ma_thiet_bi == ma_bam, M.trang_thai.in_((DEV_DANG_DUNG, DEV_CHO_DUYET)))
+            .order_by(M.id)
+        ).scalars())
+
+    # --- attendance_app_config (cài đặt app chấm công, 05/12/2026) -----------
+
+    def lay_cau_hinh_app(self) -> AttendanceAppConfig | None:
+        return self.db.execute(
+            select(AttendanceAppConfig).order_by(AttendanceAppConfig.id).limit(1)
+        ).scalars().first()
+
+    def luu_cau_hinh_app(self, **fields) -> AttendanceAppConfig:
+        """Sửa dòng duy nhất; chưa có thì tạo."""
+        row = self.lay_cau_hinh_app()
+        if row is None:
+            row = AttendanceAppConfig()
+            self.db.add(row)
+        for k, v in fields.items():
+            setattr(row, k, v)
+        self.db.commit()
+        self.db.refresh(row)
+        return row
+

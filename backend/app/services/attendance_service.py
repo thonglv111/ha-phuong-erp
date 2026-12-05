@@ -538,6 +538,15 @@ class AttendanceService:
         self.late_early = late_early
         self._shift_id_cache: dict[tuple[int, date], int | None] = {}
         self._may = None
+        self._app_cfg = None
+
+    @property
+    def app_cfg(self):
+        """Cài đặt app chấm công (spec 05/12/2026) — dựng lười như `may`."""
+        if self._app_cfg is None:
+            from .app_cham_cong import CauHinhApp
+            self._app_cfg = CauHinhApp(self)
+        return self._app_cfg
 
     @property
     def may(self):
@@ -1116,7 +1125,8 @@ class AttendanceService:
                              else "Về sớm" if info["early"] else None)
         return out
 
-    def my_status(self, *, user, may_token: str | None = None) -> dict:
+    def my_status(self, *, user, may_token: str | None = None, app=None,
+                  user_agent: str | None = None) -> dict:
         """What the self-check-in card needs: linked employee, next action, last check,
         whether any location is configured, ca hôm nay + tóm tắt công hôm nay."""
         emp = self.employees.get_by_user_id(user.id)
@@ -1141,7 +1151,7 @@ class AttendanceService:
             ot_mode = False
         else:
             next_action, block_reason, ot_mode = self._check_timing(emp.id, shift, work_day, now_local)
-        may = self.may.trang_thai_cho_man(emp, may_token)
+        may = self.may.trang_thai_cho_man(emp, may_token, app=app, user_agent=user_agent)
         if may["ly_do_chan"] is not None:
             # Máy đang chờ duyệt / là của người khác: lý do về máy đi trước (khớp luật chặn sớm ở `check`).
             block_reason = may["ly_do_chan"]
@@ -1210,7 +1220,8 @@ class AttendanceService:
 
     def check(self, *, user, latitude, longitude, accuracy=None, luot: str | None = None,
               may_token: str | None = None, van_tay: str | None = None,
-              user_agent: str | None = None) -> dict:
+              user_agent: str | None = None, app=None, gps_gia: bool = False,
+              la_dien_thoai: bool = False) -> dict:
         """Attempt a GPS check-in/out. Returns a result dict; a log is created ONLY when
         the point is inside some active location's radius (chặn cứng), the browser did not
         report an approximate-location accuracy (`SAI_SO_GAN_DUNG_M`) and the browser is (or just
@@ -1221,8 +1232,19 @@ class AttendanceService:
         thô router phải đặt vào cookie; `bao_nguoi_duyet` = người này mới vào hàng chờ duyệt."""
         sai_so = _sai_so(accuracy)
         emp = self._employee_for_user(user)
-        # Chặn sớm (400, không tạo gì): cookie là máy của người khác hoặc yêu cầu đang chờ của chính mình.
-        may = self.may.kiem_cho_cham(emp, may_token)
+        # Thứ tự kiểm (spec app chấm công 05/12/2026): M app cũ / thiếu mã máy, L GPS giả, K điện thoại
+        # chấm web khi công tắc bật, rồi E+H chặn sớm theo cookie và mã điện thoại. Tất cả 400, không tạo gì
+        # (riêng L ghi nhật ký).
+        ly_do = self.may.ly_do_chan_dau(app, user_agent, la_dien_thoai) if app is not None else None
+        if ly_do is not None:
+            raise AttendanceValidationError(ly_do)
+        self.may.kiem_gps_gia(user=user, emp=emp, app=app, gps_gia=gps_gia,
+                              latitude=latitude, longitude=longitude)
+        if app is None:
+            ly_do = self.may.ly_do_chan_dau(None, user_agent, la_dien_thoai)
+            if ly_do is not None:
+                raise AttendanceValidationError(ly_do)
+        may, cai_lai = self.may.kiem_cho_cham(emp, may_token, app)
         # Hai lượt bấm của cùng một người (bấm đúp, mạng chậm bấm lại, hai máy) xếp hàng ở đây.
         self.employees.khoa_de_cham(emp.id)
         now_local = datetime.now(timezone.utc).astimezone(VN_TZ)
@@ -1284,7 +1306,7 @@ class AttendanceService:
         # Tự nhận máy / gửi yêu cầu đổi máy chỉ xảy ra ở đúng chỗ lượt chấm sắp được ghi: ngoài giờ,
         # ngoài vùng, sai số lớn đã trả lỗi ở trên và không tạo gì.
         chon = self.may.chon_may_de_ghi(user=user, emp=emp, may=may, van_tay=van_tay,
-                                        user_agent=user_agent)
+                                        user_agent=user_agent, app=app, cai_lai=cai_lai)
         giu = chon.get("giu")
         if giu is not None:
             return {
@@ -1299,7 +1321,7 @@ class AttendanceService:
             latitude=lat, longitude=lon, distance_m=distance, accuracy_m=sai_so, within_range=True,
             device_id=may.id,
         )
-        self.may.ghi_nhan_dung(may, van_tay)
+        self.may.ghi_nhan_dung(may, van_tay, app)
         suffix = " TĂNG CA" if ot_mode else ""
         verb = ("VÀO" if check_type == CHECK_IN else "RA") + suffix
         return {

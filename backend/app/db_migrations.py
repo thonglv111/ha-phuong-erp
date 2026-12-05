@@ -21182,3 +21182,43 @@ def _migrate_may_cham_cong_dot2(db: Session) -> None:
 
 
 MIGRATIONS.append(("0503_may_cham_cong_dot2", _migrate_may_cham_cong_dot2))
+
+
+def _migrate_app_cham_cong(db: Session) -> None:
+    """0504 (05/12/2026) — App chấm công: bốn cột `attendance_devices` (`loai`, `he_dieu_hanh`,
+    `ma_thiet_bi` + index, `phien_ban_app`) và bảng `attendance_app_config` (spec
+    2026-12-05-app-cham-cong-design). KHÔNG đặt tên `attendance_settings` (0503 DROP tên đó).
+
+    Đọc inspector TRƯỚC lệnh ghi đầu tiên. Raw SQL đích danh cột. Idempotent, chạy được cả Postgres
+    lẫn SQLite. `loai` NOT NULL DEFAULT 'web' nên máy cũ tự thành máy web."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = set(insp.get_table_names())
+    cot = _existing_columns(insp, "attendance_devices") if "attendance_devices" in bang else None
+    pg = bind.dialect.name == "postgresql"
+    khoa = "SERIAL PRIMARY KEY" if pg else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    tz = "TIMESTAMP WITH TIME ZONE" if pg else "DATETIME"
+    if cot is not None:
+        if "loai" not in cot:
+            db.execute(text("ALTER TABLE attendance_devices ADD COLUMN loai VARCHAR(8) "
+                            "NOT NULL DEFAULT 'web'"))
+        if "he_dieu_hanh" not in cot:
+            db.execute(text("ALTER TABLE attendance_devices ADD COLUMN he_dieu_hanh VARCHAR(10)"))
+        if "ma_thiet_bi" not in cot:
+            db.execute(text("ALTER TABLE attendance_devices ADD COLUMN ma_thiet_bi VARCHAR(64)"))
+        if "phien_ban_app" not in cot:
+            db.execute(text("ALTER TABLE attendance_devices ADD COLUMN phien_ban_app VARCHAR(20)"))
+        db.execute(text("CREATE INDEX IF NOT EXISTS ix_attendance_devices_ma_thiet_bi "
+                        "ON attendance_devices (ma_thiet_bi)"))
+    if "attendance_app_config" not in bang:
+        db.execute(text(
+            f"CREATE TABLE attendance_app_config (id {khoa}, "
+            "dien_thoai_phai_dung_app BOOLEAN NOT NULL DEFAULT false, "
+            "phien_ban_toi_thieu VARCHAR(20) NOT NULL DEFAULT '1.0.0', "
+            "apk_key VARCHAR(300), apk_phien_ban VARCHAR(20), apk_ten_tep VARCHAR(200), "
+            "apk_kich_thuoc INTEGER, link_ios VARCHAR(500), updated_by INTEGER, "
+            f"updated_at {tz})"))
+    db.commit()
+
+
+MIGRATIONS.append(("0504_app_cham_cong", _migrate_app_cham_cong))

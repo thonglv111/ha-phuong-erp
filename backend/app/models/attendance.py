@@ -33,6 +33,10 @@ DEV_TU_CHOI = "tu_choi"
 DEV_THU_HOI = "thu_hoi"
 DEV_HUY = "huy"
 
+# Loại máy (app chấm công 05/12/2026): trình duyệt web hay app Capacitor.
+LOAI_WEB = "web"
+LOAI_APP = "app"
+
 CHECK_IN = "in"
 CHECK_OUT = "out"
 CHECK_TYPES = (CHECK_IN, CHECK_OUT)
@@ -333,4 +337,33 @@ class AttendanceDevice(Base):
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+    # App chấm công (05/12/2026): `loai` web|app; ba cột sau chỉ có ở máy app.
+    loai: Mapped[str] = mapped_column(String(8), nullable=False, default=LOAI_WEB,
+                                      server_default=LOAI_WEB)
+    he_dieu_hanh: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    # `bam_ma` của header X-Ma-Thiet-Bi. KHÔNG unique: một điện thoại có thể có nhiều dòng lịch sử.
+    ma_thiet_bi: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    phien_ban_app: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+
+class AttendanceAppConfig(Base):
+    """Cài đặt app chấm công — MỘT dòng (spec 2026-12-05-app-cham-cong-design). Không đặt tên
+    `attendance_settings`: migration 0503 có `DROP TABLE IF EXISTS attendance_settings`."""
+
+    __tablename__ = "attendance_app_config"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    dien_thoai_phai_dung_app: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False,
+                                                           server_default="false")
+    phien_ban_toi_thieu: Mapped[str] = mapped_column(String(20), nullable=False, default="1.0.0",
+                                                     server_default="1.0.0")
+    apk_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    apk_phien_ban: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    apk_ten_tep: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    apk_kich_thuoc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    link_ios: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    updated_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=True
     )

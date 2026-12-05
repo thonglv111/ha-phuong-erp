@@ -143,6 +143,10 @@ class CheckIn(BaseModel):
     # SHA-256 hex (64 ký tự) vân tay phần cứng do FE tính. Sai dạng / quá dài / không phải chuỗi ⇒ coi như
     # không gửi (None), KHÔNG 422: vân tay chỉ để giữ lại chờ duyệt, thiếu nó thì chấm vẫn chạy.
     van_tay: str | None = None
+    # App chấm công (05/12/2026). `gps_gia` chỉ có nghĩa khi request có header `X-App-Phien-Ban` (từ web
+    # bị bỏ qua). `la_dien_thoai` do trình duyệt tính (luật K), máy chủ còn tự xét User-Agent.
+    gps_gia: bool = False
+    la_dien_thoai: bool = False
 
     @field_validator("van_tay", mode="before")
     @classmethod
@@ -233,6 +237,12 @@ class DeviceOut(BaseModel):
     tu_nhan: bool = False
     # Tên nhân viên có máy `dang_dung`/`cho_duyet` khác cùng vân tay — chỉ tính ở dòng chờ duyệt của GET /devices.
     trung_voi: str | None = None
+    # App chấm công (05/12/2026): loại máy, hệ điều hành + phiên bản (chỉ máy app), và máy app tạo theo
+    # luật J (tự chuyển từ máy web cùng điện thoại).
+    loai: str = "web"  # web | app
+    he_dieu_hanh: str | None = None  # android | ios
+    phien_ban_app: str | None = None
+    tu_chuyen: bool = False
 
     @field_serializer("requested_at", "decided_at", "last_used_at")
     def _utc(self, dt: datetime | None) -> str | None:
@@ -245,6 +255,8 @@ class MayChamOut(BaseModel):
     trang_thai_may_nay: str
     may_nay: DeviceOut | None = None
     may_dang_dung: DeviceOut | None = None
+    # Công tắc luật K đang bật (điện thoại phải chấm bằng app): web dùng để hiện băng "Tải app".
+    phai_dung_app: bool = False
 
 
 class DevicesOut(BaseModel):
@@ -718,3 +730,36 @@ class OtConfirmResultOut(BaseModel):
 
 class RejectRequestIn(BaseModel):
     note: str = Field(min_length=1, max_length=500)
+
+
+class AppInfoOut(BaseModel):
+    """`GET /app-info` — CÔNG KHAI, chỉ những gì trang Tải app cần."""
+
+    phien_ban_toi_thieu: str
+    apk_phien_ban: str | None = None
+    apk_kich_thuoc: int | None = None
+    co_apk: bool = False
+    link_ios: str | None = None
+
+
+class AppConfigOut(BaseModel):
+    dien_thoai_phai_dung_app: bool
+    phien_ban_toi_thieu: str
+    link_ios: str | None = None
+    co_apk: bool = False
+    apk_phien_ban: str | None = None
+    apk_ten_tep: str | None = None
+    apk_kich_thuoc: int | None = None
+    updated_at: datetime | None = None
+
+    @field_serializer("updated_at")
+    def _utc(self, dt: datetime | None) -> str | None:
+        return _utc_z(dt)
+
+
+class AppConfigIn(BaseModel):
+    """Trường nào bỏ trống (null) thì giữ nguyên; `link_ios` = "" thì xoá link."""
+
+    dien_thoai_phai_dung_app: bool | None = None
+    phien_ban_toi_thieu: str | None = Field(default=None, max_length=20)
+    link_ios: str | None = Field(default=None, max_length=500)
