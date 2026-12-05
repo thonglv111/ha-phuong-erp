@@ -98,7 +98,8 @@ jobs:
             fi
 
             # App điện thoại chỉ bật ở staging (nhánh dev); production không đặt ⇒ false trong docker-compose.yml.
-            if [ "${{ github.ref_name }}" = "dev" ]; then export APP_DIEN_THOAI=true; fi
+            # Chỉ repo Sao Việt Nhật: In Hà Phương nhận file này qua merge nhưng ẩn app ở cả staging lẫn prod.
+            if [ "${{ github.ref_name }}" = "dev" ] && [ "${{ github.repository }}" = "thonglv111/sao-viet-erp" ]; then export APP_DIEN_THOAI=true; fi
 
             # Build image MỚI nhưng CHƯA thay container đang phục vụ. Phải build trước bước migrate
             # ở dưới, nếu không container tạm sẽ chạy migration bằng image CŨ.
