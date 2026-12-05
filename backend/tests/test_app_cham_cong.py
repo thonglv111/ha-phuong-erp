@@ -326,7 +326,7 @@ def test_j_luot_chua_qua_kiem_tra_vung_thi_khong_tu_chuyen(client):
 
 # --- K: web trùng vân tay điện thoại đã cài app của người khác ---------------------------------
 
-LOI_K = "Điện thoại này đã cài app cho tài khoản khác. Hãy chấm công bằng app trên điện thoại của bạn."
+LOI_K = "Máy này đang là máy chấm công của người khác. Hãy chấm công trên máy của bạn."  # lời luật E
 
 
 def test_k_web_trung_van_tay_may_app_nguoi_khac_bi_chan_o_check_va_status(client):
@@ -341,12 +341,12 @@ def test_k_web_trung_van_tay_may_app_nguoi_khac_bi_chan_o_check_va_status(client
     client.cookies.clear()
     st = client.get("/api/attendance/me/status", headers={**_h(tok_b), "X-Van-Tay": VT_A}).json()
     assert st["can_check"] is False and st["check_block_reason"] == LOI_K
-    assert "phai_dung_app" not in st["may_cham"]
+    assert st["may_cham"]["trang_thai_may_nay"] == "cua_nguoi_khac" and st["may_cham"]["trung_may_app"] is True
     # Không gửi vân tay, hoặc gửi sai dạng: K không có gì để so, status không khoá.
     for hd in ({}, {"X-Van-Tay": "xyz"}):
         client.cookies.clear()
         st = client.get("/api/attendance/me/status", headers={**_h(tok_b), **hd}).json()
-        assert st["check_block_reason"] != LOI_K
+        assert st["may_cham"]["trung_may_app"] is False and st["may_cham"]["trang_thai_may_nay"] != "cua_nguoi_khac"
 
 
 def test_k_xet_ca_may_web_da_duyet(client):

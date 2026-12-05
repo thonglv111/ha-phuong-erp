@@ -40,7 +40,8 @@ def test_co_tat_luat_k_khong_ap_va_bo_qua_x_van_tay(client):
     _db_may_app(a, "ck-co-k-a", MA_1, van_tay=VT_A)
     b, tok_b = _nv(client, admin, "co-k-b", "NV Co K B")
     st = client.get("/api/attendance/me/status", headers={**_h(tok_b), "X-Van-Tay": VT_A}).json()
-    assert st["check_block_reason"] is None or "app" not in st["check_block_reason"]
+    assert st["may_cham"]["trung_may_app"] is False and st["may_cham"]["trang_thai_may_nay"] != "cua_nguoi_khac"
+    assert st["check_block_reason"] is None
     r = _cham(client, tok_b, van_tay=VT_A)
     assert r.status_code == 200 and "đã cài app" not in r.text  # trùng vân tay máy app: theo luật D như đợt 2
     assert r.json()["may_cho_duyet"] is True  # luật D đợt 2: giữ chờ duyệt, không phải 400 của luật K

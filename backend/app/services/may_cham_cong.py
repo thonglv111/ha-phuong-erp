@@ -37,8 +37,6 @@ GHI_CHU_MAY_WEB_CU = "Chuyển sang app"
 LOI_APP_CU = "Bản app đã cũ. Hãy tải bản mới."
 LOI_THIEU_MA = "App không đọc được mã điện thoại. Cài lại app."
 LOI_GPS_GIA = "Điện thoại đang dùng vị trí giả. Tắt ứng dụng giả vị trí rồi chấm lại."
-LOI_WEB_TRUNG_MAY_APP = ("Điện thoại này đã cài app cho tài khoản khác. "
-                         "Hãy chấm công bằng app trên điện thoại của bạn.")
 LOI_DIEN_THOAI_CUA_NGUOI_KHAC = ("Điện thoại này đang là máy chấm công của người khác. "
                                  "Hãy chấm công trên điện thoại của bạn.")
 
@@ -177,16 +175,15 @@ class MayChamCong:
             return LOI_THIEU_MA
         return None
 
-    def ly_do_web_trung_may_app(self, emp, app: ThongTinApp | None, van_tay: str | None) -> str | None:
+    def web_trung_may_app(self, emp, app: ThongTinApp | None, van_tay: str | None) -> bool:
         """Luật K: lượt WEB (không header app) mà vân tay trùng máy loại `app` `dang_dung`/`cho_duyet` của
-        NGƯỜI KHÁC ⇒ chặn sớm. Xét mọi lượt web, kể cả máy web đã duyệt. Trùng máy app của chính mình hay
-        máy web của người khác thì không chặn (máy web trùng web vẫn theo luật D)."""
+        NGƯỜI KHÁC ⇒ coi như máy của người khác (trạng thái `cua_nguoi_khac`, lời của luật E). Xét mọi lượt
+        web, kể cả máy web đã duyệt. Trùng máy app của chính mình hay máy web của người khác thì không
+        (máy web trùng web vẫn theo luật D). Phân hệ `app_dien_thoai` tắt thì không áp."""
         if app is not None or not van_tay or tat(APP_DIEN_THOAI):
-            return None
-        if any(d.loai == LOAI_APP
-               for d, _ in self.repo.may_trung_van_tay(van_tay, tru_employee_id=emp.id)):
-            return LOI_WEB_TRUNG_MAY_APP
-        return None
+            return False
+        return any(d.loai == LOAI_APP
+                   for d, _ in self.repo.may_trung_van_tay(van_tay, tru_employee_id=emp.id))
 
     def kiem_gps_gia(self, *, user, emp, app: ThongTinApp | None, gps_gia: bool,
                      latitude, longitude) -> None:
@@ -346,16 +343,17 @@ class MayChamCong:
         """Khối `may_cham` của GET /me/status + lý do chặn (None nếu không chặn). Áp M, K rồi H/E như
         `POST /check` để khoá nút sẵn."""
         dev, _ = self._may_hien_tai(emp, token, app)
-        tt = self.phan_loai(emp, dev)
+        trung_app = self.web_trung_may_app(emp, app, van_tay)
+        tt = "cua_nguoi_khac" if trung_app else self.phan_loai(emp, dev)
         cua_minh = dev if (dev is not None and dev.employee_id == emp.id) else None
         dang = self.repo.devices_of_employee(emp.id, DEV_DANG_DUNG)
         out = {
             "trang_thai_may_nay": tt,
             "may_nay": self.out(cua_minh, emp) if cua_minh is not None else None,
             "may_dang_dung": self.out(dang[0], emp) if dang else None,
+            "trung_may_app": trung_app,
         }
-        ly_do = (self.ly_do_chan_dau(app) or self.ly_do_web_trung_may_app(emp, app, van_tay)
-                 or self.ly_do_chan(tt, app=app is not None))
+        ly_do = self.ly_do_chan_dau(app) or self.ly_do_chan(tt, app=app is not None)
         return {"may_cham": out, "ly_do_chan": ly_do}
 
     # --- huỷ yêu cầu (nhân viên) -------------------------------------------------

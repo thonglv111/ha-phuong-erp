@@ -253,6 +253,9 @@ class MayChamOut(BaseModel):
     trang_thai_may_nay: str
     may_nay: DeviceOut | None = None
     may_dang_dung: DeviceOut | None = None
+    # Luật K: trình duyệt này trùng vân tay điện thoại đã cài app của người khác (trạng thái là
+    # `cua_nguoi_khac`). Các ca khác false.
+    trung_may_app: bool = False
 
 
 class DevicesOut(BaseModel):

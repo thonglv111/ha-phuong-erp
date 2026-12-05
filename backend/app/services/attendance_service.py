@@ -1239,9 +1239,8 @@ class AttendanceService:
             raise AttendanceValidationError(ly_do)
         self.may.kiem_gps_gia(user=user, emp=emp, app=app, gps_gia=gps_gia,
                               latitude=latitude, longitude=longitude)
-        ly_do = self.may.ly_do_web_trung_may_app(emp, app, van_tay)
-        if ly_do is not None:
-            raise AttendanceValidationError(ly_do)
+        if self.may.web_trung_may_app(emp, app, van_tay):
+            raise AttendanceValidationError(self.may.ly_do_chan("cua_nguoi_khac"))
         may, cai_lai = self.may.kiem_cho_cham(emp, may_token, app)
         # Hai lượt bấm của cùng một người (bấm đúp, mạng chậm bấm lại, hai máy) xếp hàng ở đây.
         self.employees.khoa_de_cham(emp.id)
