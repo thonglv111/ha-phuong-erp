@@ -456,8 +456,10 @@ export function MyCheckIn({
           <div className="cc-punch-card">
             <div className="cc-punch-card-header">
               <span className="cc-punch-card-title">Trung tâm Chấm công</span>
-              <span className={`cc-type-badge ${preview?.within_range ? "cc-type-badge--paid" : "cc-type-badge--unpaid"}`}>
-                {preview?.within_range ? (
+              <span className={`cc-type-badge ${!preview ? "cc-type-badge--chua-ro" : preview.within_range ? "cc-type-badge--paid" : "cc-type-badge--unpaid"}`}>
+                {!preview ? (
+                  "Chưa rõ vị trí"
+                ) : preview.within_range ? (
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                     <CheckCircle2 size={13} /> Trong vùng
                   </span>

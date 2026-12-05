@@ -1131,6 +1131,10 @@
   color: var(--signal);
 }
 
+.cc-radar-metric-val.is-chua-ro {
+  color: var(--ash);
+}
+
 /* Radar Legend Footer */
 .cc-radar-map-legend {
   display: flex;
@@ -1217,6 +1221,13 @@
   background: var(--moss-soft);
   color: var(--moss-deep);
   border: 1px solid rgba(47, 93, 58, 0.2);
+}
+
+/* Chưa đọc được vị trí (vị trí giả, từ chối quyền, đang dò): không nói trong hay ngoài vùng. */
+.cc-type-badge--chua-ro {
+  background: var(--steel-soft);
+  color: var(--steel);
+  border: 1px solid var(--rule-soft);
 }
 
 .cc-type-badge--unpaid {
