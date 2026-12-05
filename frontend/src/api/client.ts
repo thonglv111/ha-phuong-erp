@@ -13838,9 +13838,12 @@ export const api = {
       });
     },
     update(token: string, id: number, input: EmployeeInput): Promise<EmployeeUpdateOut> {
+      // `pit_mode` null = bị che theo quyền (GET trả null khi thiếu quyền xem lương), không phải
+      // giá trị người dùng chọn ⇒ không gửi lên.
+      const { pit_mode, ...rest } = input;
       return authed<EmployeeUpdateOut>(`/api/employees/${id}`, token, {
         method: "PUT",
-        body: JSON.stringify(input),
+        body: JSON.stringify(pit_mode ? input : rest),
       });
     },
     /** Gán ca mặc định (an toàn — chỉ đụng default_shift_id). Dùng cho panel Gán ca ở Chấm công. */
