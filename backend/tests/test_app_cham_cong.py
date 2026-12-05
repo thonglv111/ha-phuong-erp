@@ -578,7 +578,7 @@ def test_nhan_nhat_ky_moi_co_trong_registry():
         "rebind_attendance_device": "Nhận lại máy chấm công sau khi cài lại app",
         "auto_switch_attendance_device": "Tự chuyển máy chấm công sang app",
         "fake_gps_attempt": "Chấm công bằng vị trí giả",
-        "update_attendance_app_config": "Sửa cài đặt app chấm công",
+        "update_attendance_app_config": "Sửa cài đặt app",
     }.items():
         assert f'"{khoa}": "{nhan}"' in ma_nguon
 
