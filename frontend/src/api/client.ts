@@ -5721,6 +5721,8 @@ export interface CheckResult {
   vi_tri_gan_dung?: boolean;   // bị từ chối vì trình duyệt chỉ cho vị trí gần đúng
   message: string;
   log: AttendanceLog | null;
+  /** Lượt chấm bị giữ vì máy này phải chờ duyệt (đã tự gửi yêu cầu); `message` là lời máy chủ nói. */
+  may_cho_duyet: boolean;
 }
 
 export interface AttendancePreview {
@@ -5766,23 +5768,19 @@ export interface DeviceOut {
   decided_at?: string | null;
   decision_note?: string | null;
   last_used_at?: string | null;
+  /** Máy do hệ thống tự nhận ở lần chấm đầu (không ai duyệt). */
+  tu_nhan: boolean;
+  /** Tên nhân viên có máy khác cùng vân tay phần cứng (chỉ dòng chờ duyệt ở danh sách người duyệt). */
+  trung_voi: string | null;
 }
 
 /** Trạng thái của TRÌNH DUYỆT đang dùng đối với máy chấm công (suy từ cookie `cham_cong_may`). */
-export type TrangThaiMayNay =
-  | "chua_dang_ky"
-  | "cho_duyet"
-  | "dang_dung"
-  | "tu_choi"
-  | "thu_hoi"
-  | "cua_nguoi_khac";
+export type TrangThaiMayNay = "dang_dung" | "chua_co_may" | "can_duyet" | "cho_duyet" | "cua_nguoi_khac";
 
 export interface MayChamStatus {
   trang_thai_may_nay: TrangThaiMayNay;
   may_nay: DeviceOut | null;
   may_dang_dung: DeviceOut | null;
-  /** Công tắc toàn công ty "Chỉ chấm trên máy đã duyệt". */
-  bat_buoc: boolean;
 }
 
 /** Một dòng ở tab Máy chấm công (người duyệt). */
@@ -5801,6 +5799,10 @@ export interface DeviceRow {
   last_used_at: string | null;
   /** Tên máy đang dùng hiện tại của người đó (nếu có) — có thì đây là yêu cầu ĐỔI máy. */
   may_dang_dung_cu: string | null;
+  /** Máy do hệ thống tự nhận ở lần chấm đầu. */
+  tu_nhan: boolean;
+  /** Tên nhân viên có máy khác cùng vân tay phần cứng (chỉ dòng chờ duyệt). */
+  trung_voi: string | null;
 }
 
 export interface AttendanceStatus {
@@ -13989,10 +13991,10 @@ export const api = {
       return authed<AttendanceStatus>("/api/attendance/me/status", token);
     },
     /** `accuracy` = `coords.accuracy` (mét): máy chủ từ chối khi cỡ "vị trí gần đúng" và lưu kèm lượt chấm. */
-    check(token: string, latitude: number, longitude: number, accuracy?: number): Promise<CheckResult> {
+    check(token: string, latitude: number, longitude: number, accuracy?: number, vanTay: string | null = null): Promise<CheckResult> {
       return authed<CheckResult>("/api/attendance/check", token, {
         method: "POST",
-        body: JSON.stringify({ latitude, longitude, accuracy }),
+        body: JSON.stringify({ latitude, longitude, accuracy, van_tay: vanTay }),
       });
     },
     /** Dry-run geofence (không ghi log) cho card chấm "sống". */
@@ -14001,11 +14003,6 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ latitude, longitude, accuracy }),
       });
-    },
-    /** Đăng ký trình duyệt này làm máy chấm công — máy chủ đặt cookie `cham_cong_may`
-     *  (`credentials: "include"` đã gắn sẵn ở `request`). 409 nếu máy đang là của người khác. */
-    registerDevice(token: string): Promise<DeviceOut> {
-      return authed<DeviceOut>("/api/attendance/me/device/register", token, { method: "POST" });
     },
     cancelDevice(token: string): Promise<DeviceOut> {
       return authed<DeviceOut>("/api/attendance/me/device/cancel", token, { method: "POST" });
@@ -14025,14 +14022,6 @@ export const api = {
     revokeDevice(token: string, id: number, note?: string): Promise<DeviceRow> {
       return authed<DeviceRow>(`/api/attendance/devices/${id}/revoke`, token, {
         method: "POST", body: JSON.stringify({ note: note || null }),
-      });
-    },
-    deviceSettings(token: string): Promise<{ bat_buoc: boolean }> {
-      return authed<{ bat_buoc: boolean }>("/api/attendance/device-settings", token);
-    },
-    setDeviceSettings(token: string, batBuoc: boolean): Promise<{ bat_buoc: boolean }> {
-      return authed<{ bat_buoc: boolean }>("/api/attendance/device-settings", token, {
-        method: "PUT", body: JSON.stringify({ bat_buoc: batBuoc }),
       });
     },
     myLogs(token: string): Promise<{ items: AttendanceLog[] }> {

@@ -27,6 +27,8 @@ import {
 import type { NavigateFn } from "../../../../components/AppShell";
 import { EmptyState } from "../../../../components/EmptyState";
 import { homNayVN } from "../../../../utils/ky";
+import { phatToast } from "../../../../lib/toastNoi";
+import { vanTayMay } from "../../../../lib/vanTayMay";
 import { useKhiTickDoi } from "../../../../hooks/useKhiTickDoi";
 import { DongMayCham } from "../components/DongMayCham";
 import { chanVayMay } from "../shared/mayCham";
@@ -190,7 +192,14 @@ export function MyCheckIn({
         pos.coords.latitude,
         pos.coords.longitude,
         pos.coords.accuracy,
+        await vanTayMay(),
       );
+      if (res.may_cho_duyet) {
+        // Máy này vừa tự gửi yêu cầu duyệt (lượt chấm bị giữ): toast cảnh báo đúng lời máy chủ, dòng máy sang "chờ duyệt".
+        phatToast(res.message, "warn");
+        load();
+        return;
+      }
       setResult(res);
       load();
       if (!res.success) refreshPreview(); // chấm hụt (ngoài vùng) → vẽ lại vòng geofence
@@ -229,7 +238,13 @@ export function MyCheckIn({
         pos.coords.latitude,
         pos.coords.longitude,
         pos.coords.accuracy,
+        await vanTayMay(),
       );
+      if (res.may_cho_duyet) {
+        phatToast(res.message, "warn");
+        load();
+        return;
+      }
       setResult(res);
       load();
     } catch (e) {
