@@ -1,7 +1,7 @@
 // Ô chọn khách hàng dùng chung: danh sách tìm khách của dải Khách hàng ở Phiếu tính giá
 // (DaiKhachHang) tách ra để màn khác dùng lại cùng cách bày. Tìm ở MÁY CHỦ, đúng phạm vi Khách hàng
 // của người dùng.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as PhimReact, type ReactNode } from "react";
 import { Building2, Check, ChevronDown, Plus, User } from "lucide-react";
 import { api, type CustomerContact, type CustomerRow } from "../api/client";
 import { useAuth } from "../auth/useAuth";
@@ -9,7 +9,8 @@ import "./dai-khach-hang.css";
 
 const phuMst = (k: CustomerRow) => (k.tax_code ? <span>MST {k.tax_code}</span> : null);
 
-/** Ô tìm + danh sách khách, nằm trong khung `.dkh__pop`. */
+/** Ô tìm + danh sách khách, nằm trong khung `.dkh__pop`. Chọn bằng chuột, hoặc bằng phím: mũi tên lên xuống
+ *  đổi dòng đang tô, Enter chọn dòng đó (chưa tô dòng nào thì Enter không làm gì), Esc do khung chứa đóng. */
 export function DsTimKhach({
   chonId,
   onChon,
@@ -26,6 +27,10 @@ export function DsTimKhach({
   const [tim, setTim] = useState("");
   const [khachs, setKhachs] = useState<CustomerRow[]>([]);
   const [dangTim, setDangTim] = useState(true);
+  /** Dòng đang tô bằng phím; -1 = chưa tô dòng nào. */
+  const [tro, setTro] = useState(-1);
+  const idDs = useId();
+  const dsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -33,28 +38,63 @@ export function DsTimKhach({
     const h = window.setTimeout(() => {
       api.customers
         .list(token, { q: tim.trim() || undefined, size: 20, sort: "name" })
-        .then((r) => setKhachs(r.items))
+        .then((r) => {
+          setKhachs(r.items);
+          setTro(-1);
+        })
         .catch(() => setKhachs([]))
         .finally(() => setDangTim(false));
     }, 200);
     return () => window.clearTimeout(h);
   }, [tim, token]);
 
+  // Dòng tô bằng phím luôn nằm trong tầm nhìn khi danh sách dài hơn khung.
+  useEffect(() => {
+    if (tro < 0) return;
+    dsRef.current?.querySelector<HTMLElement>(`[data-tro="${tro}"]`)?.scrollIntoView?.({ block: "nearest" });
+  }, [tro]);
+
+  function phim(e: PhimReact<HTMLInputElement>) {
+    const dem = khachs.length;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (dem === 0) return;
+      e.preventDefault();
+      setTro((t) => (e.key === "ArrowDown" ? (t + 1) % dem : t <= 0 ? dem - 1 : t - 1));
+    } else if (e.key === "Enter") {
+      // Luôn chặn Enter: ô nằm trong form (ngăn ghi chứng từ, tạo đơn) thì Enter không được gửi form.
+      e.preventDefault();
+      if (tro >= 0 && khachs[tro]) onChon(khachs[tro]);
+    }
+  }
+
   return (
-    <>
+    <div ref={dsRef} className="dkh__ds">
       <input
         autoFocus
         className="dkh__search"
         placeholder={goiY}
         value={tim}
         onChange={(e) => setTim(e.target.value)}
+        onKeyDown={phim}
         aria-label="Tìm khách hàng"
+        role="combobox"
+        aria-expanded={khachs.length > 0}
+        aria-controls={idDs}
+        aria-autocomplete="list"
+        aria-activedescendant={tro >= 0 && khachs[tro] ? `${idDs}-${tro}` : undefined}
       />
-      {khachs.map((k) => (
+      <div id={idDs} role="listbox" aria-label="Khách hàng">
+      {khachs.map((k, i) => (
         <button
           type="button"
           key={k.id}
-          className={`dkh__opt${k.id === chonId ? " is-sel" : ""}`}
+          id={`${idDs}-${i}`}
+          role="option"
+          tabIndex={-1}
+          aria-selected={k.id === chonId}
+          data-tro={i}
+          className={`dkh__opt${k.id === chonId ? " is-sel" : ""}${i === tro ? " is-tro" : ""}`}
+          onMouseEnter={() => setTro(i)}
           onClick={() => onChon(k)}
         >
           <span>
@@ -67,10 +107,11 @@ export function DsTimKhach({
           <Check size={14} className="dkh__ck" aria-hidden="true" />
         </button>
       ))}
+      </div>
       {!dangTim && khachs.length === 0 && (
         <div className="dkh__none">Không tìm thấy khách trong phạm vi bạn được xem.</div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -90,24 +131,33 @@ export function OChonKhach({
 }) {
   const [mo, setMo] = useState(false);
   const goc = useRef<HTMLDivElement>(null);
+  const nut = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!mo) return;
     const dong = (e: MouseEvent) => {
       if (goc.current && !goc.current.contains(e.target as Node)) setMo(false);
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMo(false);
+    // Esc chỉ gập danh sách khách (không đóng cả ngăn chứa nó) và trả con trỏ về ô.
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setMo(false);
+      nut.current?.focus();
+    };
     document.addEventListener("mousedown", dong);
-    document.addEventListener("keydown", esc);
+    document.addEventListener("keydown", esc, true);
     return () => {
       document.removeEventListener("mousedown", dong);
-      document.removeEventListener("keydown", esc);
+      document.removeEventListener("keydown", esc, true);
     };
   }, [mo]);
 
   return (
     <div className="dkh dkh--sua dkh--mot" ref={goc}>
       <button
+        ref={nut}
         type="button"
         className={`dkh__o${mo ? " is-open" : ""}`}
         disabled={khoa}
@@ -137,13 +187,14 @@ export function OChonKhach({
         )}
       </button>
       {mo && (
-        <div className="dkh__pop dkh__pop--kh" role="listbox">
+        <div className="dkh__pop dkh__pop--kh">
           <DsTimKhach
             chonId={value?.id ?? null}
             goiY="Gõ tên, số điện thoại hoặc mã số thuế"
             phu={phuSdt}
             onChon={(k) => {
               setMo(false);
+              nut.current?.focus();
               if (k.id !== value?.id) onChange({ id: k.id, name: k.name, code: k.code, phone: k.phone });
             }}
           />

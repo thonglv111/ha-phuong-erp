@@ -238,6 +238,10 @@
 .dkh__opt:hover {
   background: var(--rule-hair);
 }
+/* Dòng đang tô bằng phím mũi tên (ô tìm khách). */
+.dkh__opt.is-tro {
+  background: var(--rule-hair);
+}
 .dkh__opt.is-sel {
   border-color: var(--ink);
 }
