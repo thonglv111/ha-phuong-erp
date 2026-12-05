@@ -193,6 +193,7 @@ export function MyCheckIn({
         pos.coords.longitude,
         pos.coords.accuracy,
         await vanTayMay(),
+        isOut ? "out" : "in",
       );
       if (res.may_cho_duyet) {
         // Máy này vừa tự gửi yêu cầu duyệt (lượt chấm bị giữ): toast cảnh báo đúng lời máy chủ, dòng máy sang "chờ duyệt".

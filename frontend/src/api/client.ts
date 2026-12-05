@@ -13991,10 +13991,18 @@ export const api = {
       return authed<AttendanceStatus>("/api/attendance/me/status", token);
     },
     /** `accuracy` = `coords.accuracy` (mét): máy chủ từ chối khi cỡ "vị trí gần đúng" và lưu kèm lượt chấm. */
-    check(token: string, latitude: number, longitude: number, accuracy?: number, vanTay: string | null = null): Promise<CheckResult> {
+    /** `luot` = chiều đang hiện trên nút ("in"/"out"): máy chủ chỉ gộp lượt gửi lại cùng chiều, màn cũ thì từ chối. */
+    check(
+      token: string,
+      latitude: number,
+      longitude: number,
+      accuracy?: number,
+      vanTay: string | null = null,
+      luot: "in" | "out" | null = null,
+    ): Promise<CheckResult> {
       return authed<CheckResult>("/api/attendance/check", token, {
         method: "POST",
-        body: JSON.stringify({ latitude, longitude, accuracy, van_tay: vanTay }),
+        body: JSON.stringify({ latitude, longitude, accuracy, van_tay: vanTay, luot }),
       });
     },
     /** Dry-run geofence (không ghi log) cho card chấm "sống". */
