@@ -1,15 +1,17 @@
 # Sao Việt Nhật: sổ tay vận hành app Android và iPhone
 
-App là một vỏ Capacitor nạp thẳng trang ERP thật (`https://svn.superbai.io/`, trang chủ) và thêm hai plugin native: mã điện thoại (`ThietBi`) và vị trí có cờ GPS giả (`ViTriThat`). Không đóng gói giao diện web trong app, nên sửa web xong deploy là app có giao diện mới; chỉ khi đổi phần native (thư mục này) mới phải build lại app. Thiết kế đầy đủ: `docs/superpowers/specs/2026-12-05-app-cham-cong-design.md`.
+App là một vỏ Capacitor nạp thẳng trang chủ ERP (hiện mặc định là STAGING, `https://stgsvn.superbai.io/`) và thêm hai plugin native: mã điện thoại (`ThietBi`) và vị trí có cờ GPS giả (`ViTriThat`). Không đóng gói giao diện web trong app, nên sửa web xong deploy là app có giao diện mới; chỉ khi đổi phần native (thư mục này) mới phải build lại app. Thiết kế đầy đủ: `docs/superpowers/specs/2026-12-05-app-cham-cong-design.md`.
 
 Cấu trúc: `capacitor.config.ts` (địa chỉ ERP, `SVN_URL`), `www/offline.html` (trang báo mất mạng có nút Thử lại), `android/` và `ios/` (dự án native, có sẵn hai plugin), `src/plugins.d.ts` (kiểu TypeScript cho gói web). Plugin Android ở `android/app/src/main/java/vn/saovietnhat/erp/`, plugin iPhone ở `ios/App/App/`.
+
+**Hiện app chỉ trỏ staging** (`https://stgsvn.superbai.io`), production chưa mở phần app. Khi chủ dự án mở cho production thì build lại với `svn_url=https://svn.superbai.io` (hoặc `SVN_URL=https://svn.superbai.io npx cap sync` khi chạy tay); app đã cài là bản cũ trỏ staging nên người dùng phải cài lại bản mới.
 
 Máy dev Windows không build được app (không có JDK 21, Android SDK, Mac). Việc build chạy trên GitHub Actions bằng workflow `.github/workflows/app-build.yml`.
 
 ## Phát một bản mới (làm mỗi lần)
 
 1. Quyết định số phiên bản `x.y.z` (ví dụ `1.0.1`) và số build nguyên dương. Số build PHẢI lớn hơn bản trước, nếu không Android không cho cập nhật đè và Apple từ chối bản tải lên. Nên dùng cùng một số cho cả hai nền tảng.
-2. Trên GitHub: Actions, chọn "Build app Sao Việt Nhật", Run workflow, điền `version_name`, `version_code`, và `svn_url` (để mặc định là production; bản thử thì điền địa chỉ staging, không có dấu `/` ở cuối).
+2. Trên GitHub: Actions, chọn "Build app Sao Việt Nhật", Run workflow, điền `version_name`, `version_code`, và `svn_url` (mặc định là staging; không có dấu `/` ở cuối).
 3. Android: xong thì tải APK ở mục Artifacts của lần chạy (tên `sao-viet-nhat-<phiên bản>.apk`, giữ 30 ngày). Vào ERP, tab Máy chấm công, nút "Cài đặt app", khối "Bản Android", nhập phiên bản rồi bấm "Tải bản mới lên". Người dùng tải ở trang `#tai-app`.
 4. iPhone: job tự ký và đẩy lên TestFlight. Vài phút đến vài chục phút sau Apple xử lý xong, bản hiện trong App Store Connect, mục TestFlight. Người dùng đã vào nhóm thì app tự báo có bản mới.
 5. Chỉ muốn nâng "phiên bản app tối thiểu" để ép người dùng cập nhật thì làm sau khi cả hai bản đã phát, ở hộp Cài đặt app. Nâng trước khi phát bản mới sẽ chặn cả những người chưa kịp cài.
@@ -92,7 +94,7 @@ Trong thư mục `mobile/`:
 ```powershell
 npm install
 npm run typecheck
-$env:SVN_URL = "https://staging.example.com"; npx cap sync
+$env:SVN_URL = "https://svn.superbai.io"; npx cap sync
 ```
 
 `cap sync` tạo lại cấu hình trỏ đúng `SVN_URL` (thư mục `android/app/src/main/assets` và `ios/App/App/capacitor.config.json` là tệp sinh ra, đã nằm trong `.gitignore`). Chạy thử trên máy: Android Studio mở `mobile/android` (JDK 21), Xcode mở `mobile/ios/App/App.xcodeproj`.

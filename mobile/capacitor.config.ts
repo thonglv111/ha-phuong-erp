@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 // Địa chỉ ERP mà app nạp. Đặt biến build SVN_URL để trỏ staging, ví dụ:
 //   SVN_URL=https://staging.example.com npx cap sync
-const svnUrl = (process.env.SVN_URL || 'https://svn.superbai.io').replace(/\/+$/, '');
+const svnUrl = (process.env.SVN_URL || 'https://stgsvn.superbai.io').replace(/\/+$/, '');
 const host = new URL(svnUrl).host;
 
 const config: CapacitorConfig = {
