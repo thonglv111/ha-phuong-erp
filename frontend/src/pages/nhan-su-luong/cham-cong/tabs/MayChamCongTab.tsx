@@ -5,9 +5,11 @@ import { Search } from "lucide-react";
 import { api, type DeviceRow } from "../../../../api/client";
 import { ConfirmDialog } from "../../../../components/ConfirmDialog";
 import { EmptyRow } from "../../../../components/EmptyState";
+import { RowActionButton } from "../../../../components/RowActionButton";
 import { PhanTrangDayDu } from "../../../../components/PhanTrangDayDu";
 import { StatusTabs } from "../../../../components/StatusTabs";
 import { useKhiTickDoi } from "../../../../hooks/useKhiTickDoi";
+import { useHep } from "../../../../lib/useHep";
 import { phatToast } from "../../../../lib/toastNoi";
 import { fmtDateTimePhut } from "../../../../utils/format";
 import { getInitials } from "../shared/helpers";
@@ -44,6 +46,7 @@ export function MayChamCongTab({
   onDoi?: () => void;
 }) {
   const [tt, setTt] = useState("cho_duyet");
+  const hep = useHep();
   const [items, setItems] = useState<DeviceRow[] | null>(null);
   const [total, setTotal] = useState(0);
   const [dem, setDem] = useState<Record<string, number> | null>(null);
@@ -227,7 +230,34 @@ export function MayChamCongTab({
     return () => ro.disconnect();
   }, [tt, items]);
   const soCot = tt === "cho_duyet" ? 7 : tt === "dang_dung" ? 6 : 7;
-  const nutXuLy = (r: DeviceRow) =>
+  const nutXuLy = (r: DeviceRow) => {
+    const moHop = (dat: (r: DeviceRow) => void) => () => {
+      setLyDo("");
+      dat(r);
+    };
+    if (!hep) {
+      // Bảng desktop/tablet: chỉ biểu tượng nhỏ + tooltip.
+      if (r.trang_thai === "cho_duyet") {
+        return (
+          <div className="cc-may-xuly cc-may-xuly--icon">
+            <RowActionButton dense ok label="Duyệt" icon="check" disabled={busy} onClick={() => duyet(r)} />
+            <RowActionButton dense danger label="Từ chối" icon="x" disabled={busy} onClick={moHop(setTuChoi)} />
+          </div>
+        );
+      }
+      if (r.trang_thai === "dang_dung") {
+        return (
+          <div className="cc-may-xuly cc-may-xuly--icon">
+            <RowActionButton dense danger label="Thu hồi" icon="rotateCcw" disabled={busy} onClick={moHop(setThuHoi)} />
+          </div>
+        );
+      }
+      return null;
+    }
+    // Thẻ điện thoại: giữ nút chữ, vùng chạm 44px.
+    return nutChu(r);
+  };
+  const nutChu = (r: DeviceRow) =>
     r.trang_thai === "cho_duyet" ? (
       <div className="cc-adjust-actions-group cc-may-xuly">
         <button className="btn btn--primary cc-btn-approve" onClick={() => duyet(r)} disabled={busy}>

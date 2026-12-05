@@ -8539,6 +8539,8 @@
 .cc-may-table .cc-may-th-xuly,
 .cc-may-table .cc-may-td-xuly { text-align: right; }
 .cc-may-table .cc-may-xuly { justify-content: flex-end; }
+.cc-may-xuly--icon { display: inline-flex; gap: 4px; align-items: center; justify-content: flex-end; }
+.cc-may-xuly--icon .btn.rowact__icon-btn { width: 28px; height: 28px; flex: 0 0 28px; }
 .cc-may-table .cc-may-cot-chon { width: 40px; min-width: 40px; padding-left: 14px; padding-right: 0; text-align: left; }
 .cc-may-table .cc-may-cat {
   max-width: 150px;
