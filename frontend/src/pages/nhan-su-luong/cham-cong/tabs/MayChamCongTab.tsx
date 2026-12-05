@@ -496,7 +496,7 @@ export function MayChamCongTab({
       <ConfirmDialog
         open={thuHoi != null}
         title="Thu hồi máy chấm công"
-        message={thuHoi ? `${thuHoi.ten_nhan_vien ?? `NV#${thuHoi.employee_id}`} sẽ không chấm công được trên máy ${thuHoi.ten_may} nữa. Muốn chấm lại, họ phải đăng ký máy và chờ duyệt.` : undefined}
+        message={thuHoi ? `${thuHoi.ten_nhan_vien ?? `NV#${thuHoi.employee_id}`} sẽ không chấm công được trên máy ${thuHoi.ten_may} nữa. Lần chấm sau, máy họ dùng sẽ tự gửi yêu cầu, chờ duyệt xong mới chấm được.` : undefined}
         confirmLabel="Thu hồi"
         cancelLabel="Thôi"
         danger
