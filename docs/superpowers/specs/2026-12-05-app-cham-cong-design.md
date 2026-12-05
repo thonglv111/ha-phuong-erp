@@ -1,5 +1,7 @@
 # App Sao Việt Nhật (Android + iPhone) chạy song song web: phần chấm công (05/12/2026)
 
+> **Sửa 06/12/2026 (lần 2):** deploy staging tự build APK, phiên bản tự tăng theo lịch sử `mobile/`, hộp trên tab Máy chấm công chỉ đọc, không còn ô nhập nào. Xem mục "Phát bản tự động, không ô nhập".
+>
 > **Sửa 06/12/2026:** app là app của cả phần mềm ERP, chấm công chỉ là một phần, không có "app chấm công" riêng. Chữ trên UI chỉ ghi "app" / "Tải app", không ghi tên app. Bỏ công tắc "Điện thoại phải chấm bằng app": chủ dự án chốt app VÀ web đều dùng được, kể cả web trên điện thoại. Luật K nay là chặn web khi trình duyệt trùng vân tay với điện thoại đã cài app của người khác.
 
 Nối tiếp [2026-12-04-may-cham-cong-design.md](2026-12-04-may-cham-cong-design.md) (luật A–G của đợt 1 và đợt 2 giữ nguyên, file này đánh tiếp từ H).
@@ -34,6 +36,51 @@ Mọi thứ liên quan đến app chỉ bật trên staging, production mặc đ
   - Web ẩn nút Cài đặt app, trang `#tai-app` và các nút Tải app, không gọi plugin.
 - In Hà Phương ẩn app hoàn toàn, cả staging lẫn production. Dòng export trong `deploy.yml` chỉ chạy khi `github.repository` là repo Sao Việt Nhật. Khi đồng bộ sang HP, thêm `app_dien_thoai` vào `PHAN_HE_TAT` mặc định trong `docker-compose.yml` của HP.
 - App mặc định nạp `https://stgsvn.superbai.io`. Khi mở cho production thì build lại với `svn_url=https://svn.superbai.io` và đặt `APP_DIEN_THOAI=true` cho production.
+
+## Phát bản tự động, không ô nhập (chủ dự án chốt 06/12/2026)
+
+Chủ dự án: deploy phải tự build bản app tương ứng, phiên bản tự tăng, không nhập liệu gì. Mục này thay mọi chỗ khác trong file nói về tải APK lên tay, ô phiên bản tối thiểu và ô link TestFlight.
+
+Android, mỗi lần push `dev` của repo Sao Việt Nhật:
+- `deploy.yml` thêm job `app-android`, chạy song song với `build-test` và chỉ chạy khi nhánh `dev` và repo `thonglv111/sao-viet-erp` (In Hà Phương không bao giờ chạy).
+- Số bản tính từ lịch sử git, không lưu trạng thái ở đâu: `N = git rev-list --count HEAD -- mobile/` (checkout `fetch-depth: 0`). `versionName` = `1.0.N`, `versionCode` = `N`. Bản chỉ tăng khi thư mục `mobile/` đổi. Sửa web thì app không cần bản mới, vì app nạp thẳng trang thật.
+- Job đọc `https://stgsvn.superbai.io/api/attendance/app-info`. Nếu `apk_phien_ban` đã là `1.0.N` thì bỏ qua build, job vẫn xanh và ghi rõ trong summary. Nếu khác hoặc chưa có thì build APK ký và tải lên artifact.
+- Các bước build dùng chung với `app-build.yml`: đổi file này thành reusable (`workflow_call`) nhận `svn_url`, `version_name`, `version_code`, và vẫn chạy tay được.
+- Job `deploy` cần cả hai job trên. Nó chạy khi cổng `build-test` qua (hoặc bị bỏ tay như cũ); kết quả `app-android` không chặn deploy web. Nếu `app-android` có ra APK:
+  1. Tải artifact về.
+  2. `scp` lên VPS vào `<APP_DIR_STG>/.apk-moi/`.
+  3. Trong script SSH, sau bước kiểm `/api/health` qua nginx: `docker compose cp` tệp vào container backend, chạy `docker compose exec -T backend python -m app.nap_apk <tệp> 1.0.N`, rồi xoá tệp tạm.
+  4. Nạp lỗi thì in lỗi và `exit 1` ở cuối script, sau khi web đã lên. Lượt chạy đỏ để thấy, web vẫn chạy bản mới.
+- `python -m app.nap_apk <tệp> <phiên bản>`:
+  - Kiểm phiên bản đúng dạng x.y.z, kiểm tệp là zip có `AndroidManifest.xml`, tối đa 100 MB.
+  - Lưu qua `storage.save`, cập nhật `apk_key`, `apk_phien_ban`, `apk_ten_tep` = `sao-viet-nhat-<phiên bản>.apk`, `apk_kich_thuoc`, `updated_at`.
+  - Đặt `phien_ban_toi_thieu` = chính phiên bản đó. Bản mới chỉ ra khi phần native đổi, nên buộc mọi máy cập nhật là đúng (luật M).
+  - Xoá tệp cũ sau khi lưu xong tệp mới.
+  - Ghi nhật ký `nap_ban_app` "Tự nạp bản app mới khi deploy", người làm là hệ thống.
+  - Phân hệ tắt thì in một dòng rồi thoát 0, không ghi gì.
+  - Không cần migration mới.
+- Ký APK cần keystore cố định: APK ký khác thì không cài đè được lên bản cũ. Keystore tạo một lần, cất trong 4 secret `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` của repo. Chưa có secret thì `app-android` đỏ với lời chỉ dẫn, deploy web không bị ảnh hưởng.
+
+iPhone:
+- Đưa app lên TestFlight bắt buộc có tài khoản Apple Developer của công ty (99 USD/năm). Chưa có tài khoản thì không thể có link, vì link TestFlight do Apple cấp.
+- Khi có tài khoản: reusable workflow có thêm job iPhone, tự đẩy lên TestFlight trong cùng chuỗi deploy. Thiếu secret Apple thì bỏ qua, không làm đỏ.
+- Link công khai TestFlight tạo một lần trên App Store Connect và cất vào biến repo `IOS_TESTFLIGHT_LINK`. Deploy staging truyền nó thành env `IOS_TESTFLIGHT_LINK` cho backend (thêm vào `docker-compose.yml` và `config.py`). `app-info.link_ios` đọc từ env.
+- Cột `link_ios` không dùng nữa: giữ cột, ghi rõ trong `DB_SCHEMA.md`.
+
+API:
+- Bỏ `PUT /app-config` và `POST /app-config/apk`.
+- `GET /app-config` chỉ đọc, ô quyền như cũ. Trả `apk_ten_tep`, `apk_phien_ban`, `apk_kich_thuoc`, `apk_luc` (lúc nạp), `link_ios`.
+- `GET /app-info` giữ nguyên dạng.
+
+Hộp trên tab Máy chấm công:
+- Đổi tên nút và hộp thành "Bản app", vì không còn gì để cài. Hộp chỉ đọc, một nút "Đóng" ở chân, không ô nhập nào.
+- Khối Bản Android:
+  - Thẻ tệp gồm tên tệp, thẻ "Bản 1.0.N", dung lượng và dòng nhỏ "Tự build lúc 14:20 06/12/2026".
+  - Chưa có bản thì ghi "Chưa có bản Android. Bản đầu tiên tự build ở lần deploy staging tới."
+- Khối Bản iPhone:
+  - Có link thì hiện link kèm nút Sao chép.
+  - Chưa có link thì ghi "Chưa có bản iPhone. Cần tài khoản Apple Developer của công ty để đưa app lên TestFlight."
+- Khối Link gửi nhân viên giữ như cũ.
 
 ## Quyết định kiến trúc
 
@@ -137,8 +184,7 @@ Migration mới trong `backend/app/db_migrations.py` (có guard, chạy lại kh
 - `DeviceOut` thêm `loai`, `he_dieu_hanh`, `phien_ban_app`, `tu_chuyen: bool` (máy được tạo theo luật J). `trung_voi` tính theo luật N.
 - `GET /app-info`: CÔNG KHAI, không cần đăng nhập. Trả `{ phien_ban_toi_thieu, apk_phien_ban, apk_kich_thuoc, co_apk, link_ios }`.
 - `GET /app/android.apk`: CÔNG KHAI. Đọc luồng tệp APK từ `storage` với `Content-Type: application/vnd.android.package-archive` và `Content-Disposition: attachment; filename="sao-viet-nhat-<phien_ban>.apk"`. Chưa có tệp thì 404.
-- `GET /app-config` và `PUT /app-config` (ô quyền `cham_cong:approve_devices`): đọc và sửa `phien_ban_toi_thieu`, `link_ios`.
-- `POST /app-config/apk` (cùng ô quyền): multipart, gồm tệp `.apk` tối đa 100 MB và `phien_ban`. Lưu qua `storage.save`, tệp cũ xoá sau khi lưu xong tệp mới.
+- `GET /app-config` (ô quyền `cham_cong:approve_devices`): chỉ đọc. `PUT /app-config` và `POST /app-config/apk` đã bỏ ngày 06/12/2026; xem mục "Phát bản tự động, không ô nhập".
 
 Kiểm phiên bản bằng so sánh số theo từng phần x.y.z, không so chuỗi.
 
@@ -164,7 +210,7 @@ Kiểm phiên bản bằng so sánh số theo từng phần x.y.z, không so chu
   - Thêm cột "Loại", ghi "Web" hoặc "App Android 1.0.2" / "App iPhone 1.0.2".
   - Cảnh báo cam `trung_voi` ở cả chip Đang dùng.
   - Cột duyệt của máy `tu_chuyen` ghi "Tự chuyển sang app".
-  - Nút "Cài đặt app" ở thanh công cụ của tab mở ngăn hoặc hộp gồm: ô phiên bản tối thiểu, ô link iPhone, khối "Bản Android" (tên tệp, phiên bản, ngày tải lên, nút "Tải bản mới lên"), và link sao chép trang `#tai-app`.
+  - Nút "Bản app" ở thanh công cụ của tab mở hộp chỉ đọc. Nội dung theo mục "Phát bản tự động, không ô nhập".
   - Nút chỉ hiện với ô `cham_cong:approve_devices`.
 - Tài liệu: `docs/huong-dan-cau-hinh/cau-hinh-he-thong.tex` mục 4.3 "Máy chấm công" thêm các luật H–N bằng lời dễ hiểu, hộp Cài đặt app, trang Tải app, và chụp lại hình. Cuốn hướng dẫn nhân viên có phần chấm công thì thêm "Cài app" (đọc `.agents/rules/pdf-docs.md` để biết cuốn nào).
 
