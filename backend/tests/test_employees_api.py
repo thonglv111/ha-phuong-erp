@@ -944,6 +944,25 @@ def test_edit_salary_gate_blocks_sensitive_write(client):
     assert seen2["bank_account"] == "111"   # nhạy cảm: KHÔNG đổi
 
 
+def test_update_with_masked_pit_mode_null_is_accepted(client):
+    """Người thiếu view_salary đọc hồ sơ thấy `pit_mode: null`, form gửi nguyên lên → không 422,
+    và null không ghi đè cách tính thuế của người đó (cả khi người sửa CÓ quyền lương)."""
+    admin = _admin_token(client)
+    tok = _ns_no_salary_token()
+    eid = _create(client, admin, full_name="NV Pit Null", pit_mode="khau_tru_10",
+                  probation_end_date="2025-12-31").json()["employee"]["id"]
+
+    for who in (tok, admin):
+        r = client.put(f"/api/employees/{eid}",
+                       json={"full_name": "NV Pit Null", "pit_mode": None, "phone": "0922",
+                             "probation_end_date": "2025-12-31"}, headers=_h(who))
+        assert r.status_code == 200, r.text
+
+    seen = client.get(f"/api/employees/{eid}", headers=_h(admin)).json()
+    assert seen["phone"] == "0922"
+    assert seen["pit_mode"] == "khau_tru_10"
+
+
 # --- Đ1: hồ sơ là GỐC — đồng bộ danh tính xuống tài khoản gắn kèm ------------
 
 
