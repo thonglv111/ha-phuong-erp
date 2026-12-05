@@ -1,17 +1,33 @@
-// Tab Máy chấm công (người duyệt): duyệt / từ chối / thu hồi máy chấm công của nhân viên và công tắc
-// toàn công ty "Chỉ chấm trên máy đã duyệt". Dựng theo khuôn tab Yêu cầu chỉnh công (AdjustRequestsTab).
+// Tab Máy chấm công (người duyệt): duyệt / từ chối / thu hồi máy chấm công của nhân viên. Đợt 2 (05/12/2026):
+// luật luôn bắt buộc nên không còn công tắc. Dựng theo khuôn tab Yêu cầu chỉnh công (AdjustRequestsTab).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { api, type DeviceRow } from "../../../../api/client";
 import { ConfirmDialog } from "../../../../components/ConfirmDialog";
 import { EmptyRow } from "../../../../components/EmptyState";
+import { RowActionButton } from "../../../../components/RowActionButton";
 import { PhanTrangDayDu } from "../../../../components/PhanTrangDayDu";
 import { StatusTabs } from "../../../../components/StatusTabs";
 import { useKhiTickDoi } from "../../../../hooks/useKhiTickDoi";
+import { useHep } from "../../../../lib/useHep";
 import { phatToast } from "../../../../lib/toastNoi";
 import { fmtDateTimePhut } from "../../../../utils/format";
 import { getInitials } from "../shared/helpers";
 import { NHAN_MAY } from "../shared/mayCham";
+
+/** Mốc thời gian hai dòng: giờ trên, ngày dưới (cùng khuôn cột Duyệt lúc), để cột hẹp lại. */
+function gioTrenNgayDuoi(v: string | null | undefined) {
+  if (!v) return "—";
+  const t = fmtDateTimePhut(v);
+  const i = t.indexOf(" ");
+  if (i < 0) return t;
+  return (
+    <div className="cc-may-nguoi">
+      <span>{t.slice(0, i)}</span>
+      <span className="cc-may-nguoi__ma">{t.slice(i + 1)}</span>
+    </div>
+  );
+}
 
 const TAB_MAY: { key: string; label: string; demKey: string }[] = [
   { key: "cho_duyet", label: "Chờ duyệt", demKey: "cho_duyet" },
@@ -21,19 +37,17 @@ const TAB_MAY: { key: string; label: string; demKey: string }[] = [
 
 export function MayChamCongTab({
   token,
-  canToggle,
   eventTick = 0,
   onDoi,
 }: {
   token: string;
-  /** Ô Điểm chấm công (`manage_locations`) phạm vi cả công ty — có thì có công tắc, không thì chỉ thấy chữ. */
-  canToggle: boolean;
   /** Tăng theo sự kiện SSE nhóm nhân sự (`device_pending_changed`…) → tải lại, khỏi F5. */
   eventTick?: number;
   /** Báo trang cha tải lại số chờ duyệt trên nút tab. */
   onDoi?: () => void;
 }) {
   const [tt, setTt] = useState("cho_duyet");
+  const hep = useHep();
   const [items, setItems] = useState<DeviceRow[] | null>(null);
   const [total, setTotal] = useState(0);
   const [dem, setDem] = useState<Record<string, number> | null>(null);
@@ -47,8 +61,6 @@ export function MayChamCongTab({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const [batBuoc, setBatBuoc] = useState<boolean | null>(null);
-  const [hoiBat, setHoiBat] = useState(false);
   const [tuChoi, setTuChoi] = useState<DeviceRow | null>(null);
   const [thuHoi, setThuHoi] = useState<DeviceRow | null>(null);
   const [lyDo, setLyDo] = useState("");
@@ -133,16 +145,6 @@ export function MayChamCongTab({
   }, [load]);
   useKhiTickDoi(eventTick, load);
 
-  const taiCongTac = useCallback(() => {
-    api.attendance
-      .deviceSettings(token)
-      .then((r) => setBatBuoc(r.bat_buoc))
-      .catch(() => setBatBuoc(null));
-  }, [token]);
-  useEffect(() => {
-    taiCongTac();
-  }, [taiCongTac]);
-
   function doiTab(k: string) {
     setTt(k);
     setPage(1);
@@ -207,16 +209,6 @@ export function MayChamCongTab({
     setLyDo("");
   }
 
-  async function datCongTac(bat: boolean) {
-    setHoiBat(false);
-    const ok = await chay(
-      () => api.attendance.setDeviceSettings(token, bat).then((r) => setBatBuoc(r.bat_buoc)),
-      bat ? "Đã bật chỉ chấm trên máy đã duyệt" : "Đã tắt chỉ chấm trên máy đã duyệt",
-    );
-    if (!ok) taiCongTac();
-  }
-
-  const choDuyetDem = dem?.cho_duyet ?? 0;
   const tabs = TAB_MAY.map((t) => ({
     key: t.key,
     label: t.label,
@@ -239,7 +231,34 @@ export function MayChamCongTab({
     return () => ro.disconnect();
   }, [tt, items]);
   const soCot = tt === "cho_duyet" ? 7 : tt === "dang_dung" ? 6 : 7;
-  const nutXuLy = (r: DeviceRow) =>
+  const nutXuLy = (r: DeviceRow) => {
+    const moHop = (dat: (r: DeviceRow) => void) => () => {
+      setLyDo("");
+      dat(r);
+    };
+    if (!hep) {
+      // Bảng desktop/tablet: chỉ biểu tượng nhỏ + tooltip.
+      if (r.trang_thai === "cho_duyet") {
+        return (
+          <div className="cc-may-xuly cc-may-xuly--icon">
+            <RowActionButton dense ok label="Duyệt" icon="check" disabled={busy} onClick={() => duyet(r)} />
+            <RowActionButton dense danger label="Từ chối" icon="x" disabled={busy} onClick={moHop(setTuChoi)} />
+          </div>
+        );
+      }
+      if (r.trang_thai === "dang_dung") {
+        return (
+          <div className="cc-may-xuly cc-may-xuly--icon">
+            <RowActionButton dense danger label="Thu hồi" icon="rotateCcw" disabled={busy} onClick={moHop(setThuHoi)} />
+          </div>
+        );
+      }
+      return null;
+    }
+    // Thẻ điện thoại: giữ nút chữ, vùng chạm 44px.
+    return nutChu(r);
+  };
+  const nutChu = (r: DeviceRow) =>
     r.trang_thai === "cho_duyet" ? (
       <div className="cc-adjust-actions-group cc-may-xuly">
         <button className="btn btn--primary cc-btn-approve" onClick={() => duyet(r)} disabled={busy}>
@@ -273,41 +292,6 @@ export function MayChamCongTab({
 
   return (
     <div>
-      {batBuoc !== null && (
-        <div className="cc-may-bar">
-          <span
-            className={`cc-may-bar__chu${canToggle && !busy ? " cc-may-bar__chu--bam" : ""}`}
-            onClick={() => {
-              if (!canToggle || busy) return;
-              if (batBuoc) void datCongTac(false);
-              else setHoiBat(true);
-            }}
-          >
-            Chỉ chấm trên máy đã duyệt: <span className="cc-may-bar__tt">{batBuoc ? "Đang bật" : "Đang tắt"}</span>
-          </span>
-          {canToggle && (
-            <label className="shift-switch cc-may-bar__cong-tac" title="Bật hoặc tắt">
-              <input
-                type="checkbox"
-                role="switch"
-                aria-checked={batBuoc}
-                aria-label="Chỉ chấm trên máy đã duyệt"
-                checked={batBuoc}
-                disabled={busy}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    e.currentTarget.click();
-                  }
-                }}
-                onChange={(e) => (e.target.checked ? setHoiBat(true) : void datCongTac(false))}
-              />
-              <span className="shift-switch__slider" />
-            </label>
-          )}
-        </div>
-      )}
-
       <div className="cc-may-loc">
         <label className="cc-sp-search cc-may-tim">
           <Search size={14} />
@@ -402,7 +386,16 @@ export function MayChamCongTab({
                         </div>
                       </td>
                       <td className="cc-may-cat" title={r.phong_ban ?? undefined}>{r.phong_ban ?? "—"}</td>
-                      <td className="cc-may-cat" title={r.ten_may}>{r.ten_may}</td>
+                      <td className={r.trung_voi ? "cc-may-td-may" : "cc-may-cat"} title={r.ten_may}>
+                        {r.trung_voi ? (
+                          <div className="cc-may-nguoi">
+                            <span className="cc-may-cat-ten">{r.ten_may}</span>
+                            <span className="cc-may-canh-bao">Có thể cùng một điện thoại với máy chấm công của {r.trung_voi}.</span>
+                          </div>
+                        ) : (
+                          r.ten_may
+                        )}
+                      </td>
                       {tt === "all" && (
                         <td>
                           <span className={`cc-badge-status ${cls}`}>{nhan}</span>
@@ -413,19 +406,23 @@ export function MayChamCongTab({
                           {r.decided_at ? (
                             <div className="cc-may-nguoi">
                               <span>{fmtDateTimePhut(r.decided_at)}</span>
-                              {r.decided_by_name && <span className="cc-may-nguoi__ma">{r.decided_by_name}</span>}
+                              {r.tu_nhan ? (
+                                <span className="cc-may-nguoi__ma">Tự nhận ở lần chấm đầu</span>
+                              ) : (
+                                r.decided_by_name && <span className="cc-may-nguoi__ma">{r.decided_by_name}</span>
+                              )}
                             </div>
                           ) : (
                             "—"
                           )}
                         </td>
                       ) : (
-                        <td title={fmtDateTimePhut(r.requested_at)}>{fmtDateTimePhut(r.requested_at)}</td>
+                        <td title={fmtDateTimePhut(r.requested_at)}>{gioTrenNgayDuoi(r.requested_at)}</td>
                       )}
                       {tt === "cho_duyet" && (
                         <td className="cc-may-cat" title={r.may_dang_dung_cu ?? undefined}>{r.may_dang_dung_cu ?? "—"}</td>
                       )}
-                      {tt === "dang_dung" && <td>{r.last_used_at ? fmtDateTimePhut(r.last_used_at) : "—"}</td>}
+                      {tt === "dang_dung" && <td>{r.last_used_at ? gioTrenNgayDuoi(r.last_used_at) : "—"}</td>}
                       {tt === "all" && (
                         <td className="cc-may-ghichu">
                           {r.decision_note ? <span title={r.decision_note}>{r.decision_note}</span> : "—"}
@@ -473,16 +470,6 @@ export function MayChamCongTab({
       </div>
 
       <ConfirmDialog
-        open={hoiBat}
-        title="Bật chỉ chấm trên máy đã duyệt?"
-        message={`Từ lúc bật, người chưa có máy được duyệt sẽ không chấm được. Còn ${choDuyetDem} máy đang chờ duyệt.`}
-        confirmLabel="Bật"
-        cancelLabel="Thôi"
-        busy={busy}
-        onConfirm={() => void datCongTac(true)}
-        onCancel={() => setHoiBat(false)}
-      />
-      <ConfirmDialog
         open={tuChoi != null}
         title="Từ chối máy chấm công"
         message={tuChoi ? `Máy ${tuChoi.ten_may} của ${tuChoi.ten_nhan_vien ?? `NV#${tuChoi.employee_id}`} sẽ không được duyệt. Lý do này hiện cho nhân viên.` : undefined}
@@ -510,7 +497,7 @@ export function MayChamCongTab({
       <ConfirmDialog
         open={thuHoi != null}
         title="Thu hồi máy chấm công"
-        message={thuHoi ? `${thuHoi.ten_nhan_vien ?? `NV#${thuHoi.employee_id}`} sẽ không chấm công được trên máy ${thuHoi.ten_may} nữa. Muốn chấm lại, họ phải đăng ký máy và chờ duyệt.` : undefined}
+        message={thuHoi ? `${thuHoi.ten_nhan_vien ?? `NV#${thuHoi.employee_id}`} sẽ không chấm công được trên máy ${thuHoi.ten_may} nữa. Lần chấm sau, máy họ dùng sẽ tự gửi yêu cầu, chờ duyệt xong mới chấm được.` : undefined}
         confirmLabel="Thu hồi"
         cancelLabel="Thôi"
         danger

@@ -506,6 +506,9 @@ class EmployeeService:
                 "Hồ sơ đã nghỉ việc (khóa sửa). Dùng 'Tuyển lại' nếu cần mở lại."
             )
         clean = {k: v for k, v in fields.items() if k in EDITABLE_FIELDS}
+        # Cột `pit_mode` NOT NULL: null nghĩa là "ô bị che, không đổi" chứ không phải xoá.
+        if clean.get("pit_mode") is None:
+            clean.pop("pit_mode", None)
         # N5: thiếu quyền edit_salary → bỏ field lương/BHXH khỏi bản ghi (không chặn cả request).
         if not can_edit_salary:
             clean = {k: v for k, v in clean.items() if k not in SENSITIVE_FIELDS}

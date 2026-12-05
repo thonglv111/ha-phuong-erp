@@ -1143,7 +1143,7 @@ class AttendanceService:
             next_action, block_reason, ot_mode = self._check_timing(emp.id, shift, work_day, now_local)
         may = self.may.trang_thai_cho_man(emp, may_token)
         if may["ly_do_chan"] is not None:
-            # Công tắc bật mà máy này chưa hợp lệ: lý do về máy đi trước (khớp thứ tự chặn ở `check`).
+            # Máy đang chờ duyệt / là của người khác: lý do về máy đi trước (khớp luật chặn sớm ở `check`).
             block_reason = may["ly_do_chan"]
         return {
             "has_employee": True,
@@ -1167,8 +1167,8 @@ class AttendanceService:
         còn cách bao nhiêu — KHÔNG ghi log. Dùng để vẽ vòng geofence realtime cho NV."""
         sai_so = _sai_so(accuracy)
         emp = self._employee_for_user(user)  # chỉ NV có hồ sơ mới preview (self-service)
-        # Không áp luật máy chấm công ở đây: preview chỉ vẽ vòng địa lý. Máy chưa duyệt mà vẫn đứng
-        # trong xưởng thì radar phải nói "trong vùng"; chặn thật nằm ở `check` (lý do qua /me/status).
+        # Không áp luật máy chấm công ở đây: preview chỉ vẽ vòng địa lý. Máy chưa được nhận mà vẫn đứng
+        # trong xưởng thì radar phải nói "trong vùng"; luật máy nằm ở `check` (lý do qua /me/status).
         now_local = datetime.now(timezone.utc).astimezone(VN_TZ)
         shift, work_day = self._shift_for_check(emp, now_local)
         check_type, block_reason, ot_mode = self._check_timing(emp.id, shift, work_day, now_local)
@@ -1208,26 +1208,41 @@ class AttendanceService:
                         else f"Ngoài phạm vi '{nearest.name}' — còn cách {meters_out:.0f} m."),
         }
 
-    def check(self, *, user, latitude, longitude, accuracy=None,
-              may_token: str | None = None) -> dict:
+    def check(self, *, user, latitude, longitude, accuracy=None, luot: str | None = None,
+              may_token: str | None = None, van_tay: str | None = None,
+              user_agent: str | None = None) -> dict:
         """Attempt a GPS check-in/out. Returns a result dict; a log is created ONLY when
-        the point is inside some active location's radius (chặn cứng) and the browser did not
-        report an approximate-location accuracy (`SAI_SO_GAN_DUNG_M`)."""
+        the point is inside some active location's radius (chặn cứng), the browser did not
+        report an approximate-location accuracy (`SAI_SO_GAN_DUNG_M`) and the browser is (or just
+        became, luật B) the employee's máy chấm công.
+
+        Lượt bị giữ vì máy (đổi máy / trùng vân tay) trả dict `success=False, may_cho_duyet=True`
+        chứ KHÔNG ném lỗi — HTTPException làm mất Set-Cookie của mã máy mới. Khoá `cookie_token` là mã
+        thô router phải đặt vào cookie; `bao_nguoi_duyet` = người này mới vào hàng chờ duyệt."""
         sai_so = _sai_so(accuracy)
         emp = self._employee_for_user(user)
-        # Luật 6 máy chấm công: công tắc bật mà trình duyệt không phải máy đã duyệt của chính người
-        # này ⇒ chặn TRƯỚC mọi thứ khác (kể cả trả lại lượt vừa chấm), không ghi gì.
+        # Chặn sớm (400, không tạo gì): cookie là máy của người khác hoặc yêu cầu đang chờ của chính mình.
         may = self.may.kiem_cho_cham(emp, may_token)
         # Hai lượt bấm của cùng một người (bấm đúp, mạng chậm bấm lại, hai máy) xếp hàng ở đây.
         self.employees.khoa_de_cham(emp.id)
         now_local = datetime.now(timezone.utc).astimezone(VN_TZ)
-        vua_cham = self._luot_vua_cham(emp.id, now_local)
+        luot = luot if luot in (CHECK_IN, CHECK_OUT) else None
+        # Chỉ máy hợp lệ mới được nhận lại "lượt vừa chấm": trình duyệt khác (kể cả chấm RA) đi tiếp xuống
+        # kiểm tra giờ/vùng rồi bị giữ chờ duyệt, không có ngoại lệ cho lượt ra.
+        vua_cham = self._luot_vua_cham(emp.id, now_local, luot) if may is not None else None
         if vua_cham is not None:
             return vua_cham
         shift, work_day = self._shift_for_check(emp, now_local)
         check_type, block_reason, ot_mode = self._check_timing(emp.id, shift, work_day, now_local)
         if block_reason is not None:
             raise AttendanceValidationError(block_reason)
+        if luot is not None and luot != check_type:
+            # Màn đã cũ (mở trên hai máy, vừa chấm ở máy kia): nút đang hiện một chiều mà lượt kế tiếp
+            # là chiều kia. Ghi theo máy chủ thì sai ý người bấm ⇒ không ghi, bảo tải lại.
+            dung = "VÀO" if check_type == CHECK_IN else "RA"
+            raise AttendanceValidationError(
+                f"Màn hình chấm công chưa cập nhật: lượt kế tiếp của bạn là chấm {dung}. "
+                "Tải lại trang rồi chấm lại.")
         try:
             lat, lon = float(latitude), float(longitude)
         except (TypeError, ValueError):
@@ -1266,33 +1281,49 @@ class AttendanceService:
                 "log": None,
             }
 
+        # Tự nhận máy / gửi yêu cầu đổi máy chỉ xảy ra ở đúng chỗ lượt chấm sắp được ghi: ngoài giờ,
+        # ngoài vùng, sai số lớn đã trả lỗi ở trên và không tạo gì.
+        chon = self.may.chon_may_de_ghi(user=user, emp=emp, may=may, van_tay=van_tay,
+                                        user_agent=user_agent)
+        giu = chon.get("giu")
+        if giu is not None:
+            return {
+                "success": False, "within_range": True, "check_type": None,
+                "distance_m": distance, "nearest_location": nearest,
+                "message": giu["message"], "log": None, "may_cho_duyet": True,
+                "cookie_token": giu["cookie_token"], "bao_nguoi_duyet": giu["bao_nguoi_duyet"],
+            }
+        may = chon["may"]
         log = self.attendance.create_log(
             employee_id=emp.id, work_location_id=nearest.id, check_type=check_type,
             latitude=lat, longitude=lon, distance_m=distance, accuracy_m=sai_so, within_range=True,
-            device_id=may.id if may is not None else None,
+            device_id=may.id,
         )
-        if may is not None:
-            self.may.ghi_nhan_dung(may)
+        self.may.ghi_nhan_dung(may, van_tay)
         suffix = " TĂNG CA" if ot_mode else ""
         verb = ("VÀO" if check_type == CHECK_IN else "RA") + suffix
         return {
             "success": True, "within_range": True, "check_type": check_type, "ot_mode": ot_mode,
             "distance_m": distance, "nearest_location": nearest,
             "message": f"Đã chấm {verb} tại '{nearest.name}' (cách {distance:.0f} m).",
-            "log": log, "device_id": may.id if may is not None else None,
+            "log": log, "device_id": may.id, "cookie_token": chon["cookie_token"],
         }
 
     # Hai lượt chấm của cùng một người cách nhau dưới bấy nhiêu giây = một lần bấm bị gửi lại (bấm
     # đúp, mạng chập chờn tự thử lại, giờ cao điểm máy chủ chậm nên bấm thêm). Không chặn thì lượt
-    # sau thành "RA" ngay sau "VÀO" — cả ngày công bị ghi sai. Không ai vào rồi ra thật trong 90 giây.
+    # sau thành "RA" ngay sau "VÀO" — cả ngày công bị ghi sai. Client gửi `luot` (chiều trên nút) thì
+    # chỉ gộp khi CÙNG chiều: vào xong bấm "Chấm ra" ngay là lượt RA thật (05/12/2026, ca 14:18→14:20).
     CHONG_BAM_LAI_GIAY = 90
 
-    def _luot_vua_cham(self, employee_id: int, now_local: datetime) -> dict | None:
+    def _luot_vua_cham(self, employee_id: int, now_local: datetime,
+                       luot: str | None = None) -> dict | None:
         """Lượt hợp lệ vừa ghi trong `CHONG_BAM_LAI_GIAY` giây ⇒ trả lại ĐÚNG kết quả đó (không ghi
         thêm), để người bấm lại vẫn thấy "đã chấm" chứ không thấy lỗi."""
         last = self.attendance.last_log(employee_id)
         if last is None or not last.within_range:
             return None
+        if luot is not None and last.check_type != luot:
+            return None          # người bấm chiều kia: lượt mới thật, không phải gửi lại
         luc = _as_utc(last.checked_at).astimezone(VN_TZ)
         if not (0 <= (now_local - luc).total_seconds() < self.CHONG_BAM_LAI_GIAY):
             return None
