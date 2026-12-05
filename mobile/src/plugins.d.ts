@@ -1,5 +1,5 @@
 /**
- * Kiểu TypeScript của hai plugin native trong vỏ app SVN Chấm công.
+ * Kiểu TypeScript của hai plugin native trong vỏ app Sao Việt Nhật.
  * Gói web dùng lại bằng cách chép file này hoặc import kiểu, rồi đăng ký:
  *
  *   import { registerPlugin } from '@capacitor/core';

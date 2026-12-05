@@ -1,4 +1,4 @@
-package vn.saovietnhat.chamcong
+package vn.saovietnhat.erp
 
 import android.content.pm.PackageManager
 import android.os.Build

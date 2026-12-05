@@ -1,6 +1,6 @@
-name: Build app chấm công
+name: Build app Sao Việt Nhật
 
-# Chỉ chạy tay (Actions > Build app chấm công > Run workflow). Không đụng ci.yml, deploy.yml,
+# Chỉ chạy tay (Actions > Build app Sao Việt Nhật > Run workflow). Không đụng ci.yml, deploy.yml,
 # build-test.yml. Cách chuẩn bị secret và cách phát bản mới: mobile/README.md.
 #
 #   · Job Android: ra APK đã ký, tải ở mục Artifacts của lần chạy. Thiếu secret ký thì job ĐỎ
@@ -90,8 +90,8 @@ jobs:
 
       - name: Giải mã keystore
         run: |
-          echo "$ANDROID_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/svn-cham-cong.keystore"
-          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/svn-cham-cong.keystore" >> "$GITHUB_ENV"
+          echo "$ANDROID_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/sao-viet-nhat.keystore"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/sao-viet-nhat.keystore" >> "$GITHUB_ENV"
 
       - name: Build APK release
         working-directory: mobile/android
@@ -104,17 +104,17 @@ jobs:
         run: |
           mkdir -p dist
           apk=$(ls mobile/android/app/build/outputs/apk/release/*.apk | head -n 1)
-          cp "$apk" "dist/svn-cham-cong-$VERSION_NAME.apk"
+          cp "$apk" "dist/sao-viet-nhat-$VERSION_NAME.apk"
           ls -l dist
 
       - name: Xoá keystore tạm
         if: always()
-        run: rm -f "$RUNNER_TEMP/svn-cham-cong.keystore"
+        run: rm -f "$RUNNER_TEMP/sao-viet-nhat.keystore"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: svn-cham-cong-android-${{ inputs.version_name }}
-          path: dist/svn-cham-cong-*.apk
+          name: sao-viet-nhat-android-${{ inputs.version_name }}
+          path: dist/sao-viet-nhat-*.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -237,7 +237,7 @@ jobs:
             <key>teamID</key><string>${TEAM_ID}</string>
             <key>provisioningProfiles</key>
             <dict>
-              <key>vn.saovietnhat.chamcong</key><string>${PROFILE_NAME}</string>
+              <key>vn.saovietnhat.erp</key><string>${PROFILE_NAME}</string>
             </dict>
             <key>uploadSymbols</key><true/>
           </dict>

@@ -13,10 +13,10 @@ def appVersionName = project.findProperty('versionName') ?: '1.0.0'
 def appVersionCode = (project.findProperty('versionCode') ?: '1').toInteger()
 
 android {
-    namespace = "vn.saovietnhat.chamcong"
+    namespace = "vn.saovietnhat.erp"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "vn.saovietnhat.chamcong"
+        applicationId "vn.saovietnhat.erp"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode appVersionCode
         versionName appVersionName

@@ -15,7 +15,7 @@ public class ThietBiPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "layThongTin", returnType: CAPPluginReturnPromise)
     ]
 
-    private let dichVu = "vn.saovietnhat.chamcong.thietbi"
+    private let dichVu = "vn.saovietnhat.erp.thietbi"
     private let taiKhoan = "ma-thiet-bi"
 
     @objc func layThongTin(_ call: CAPPluginCall) {

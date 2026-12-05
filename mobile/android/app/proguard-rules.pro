@@ -21,5 +21,5 @@
 #-renamesourcefileattribute SourceFile
 
 # Plugin native viet tai cho: Capacitor doc annotation bang reflection
--keep class vn.saovietnhat.chamcong.** { *; }
+-keep class vn.saovietnhat.erp.** { *; }
 -keepattributes *Annotation*

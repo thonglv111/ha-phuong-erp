@@ -1,8 +1,8 @@
 {
-  "name": "svn-cham-cong-app",
+  "name": "sao-viet-nhat-app",
   "version": "1.0.0",
   "private": true,
-  "description": "Vỏ app SVN Chấm công (Capacitor nạp trang web thật qua server.url)",
+  "description": "Vỏ app Sao Việt Nhật (Capacitor nạp trang web thật qua server.url)",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "sync": "cap sync",

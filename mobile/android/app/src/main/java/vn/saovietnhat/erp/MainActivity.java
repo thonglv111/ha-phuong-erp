@@ -1,4 +1,4 @@
-package vn.saovietnhat.chamcong;
+package vn.saovietnhat.erp;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

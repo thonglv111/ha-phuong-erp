@@ -1,16 +1,16 @@
-# SVN Chấm công: sổ tay vận hành app Android và iPhone
+# Sao Việt Nhật: sổ tay vận hành app Android và iPhone
 
-App là một vỏ Capacitor nạp thẳng trang ERP thật (`https://svn.superbai.io/?man=cham-cong`) và thêm hai plugin native: mã điện thoại (`ThietBi`) và vị trí có cờ GPS giả (`ViTriThat`). Không đóng gói giao diện web trong app, nên sửa web xong deploy là app có giao diện mới; chỉ khi đổi phần native (thư mục này) mới phải build lại app. Thiết kế đầy đủ: `docs/superpowers/specs/2026-12-05-app-cham-cong-design.md`.
+App là một vỏ Capacitor nạp thẳng trang ERP thật (`https://svn.superbai.io/`, trang chủ) và thêm hai plugin native: mã điện thoại (`ThietBi`) và vị trí có cờ GPS giả (`ViTriThat`). Không đóng gói giao diện web trong app, nên sửa web xong deploy là app có giao diện mới; chỉ khi đổi phần native (thư mục này) mới phải build lại app. Thiết kế đầy đủ: `docs/superpowers/specs/2026-12-05-app-cham-cong-design.md`.
 
-Cấu trúc: `capacitor.config.ts` (địa chỉ ERP, `SVN_URL`), `www/offline.html` (trang báo mất mạng có nút Thử lại), `android/` và `ios/` (dự án native, có sẵn hai plugin), `src/plugins.d.ts` (kiểu TypeScript cho gói web). Plugin Android ở `android/app/src/main/java/vn/saovietnhat/chamcong/`, plugin iPhone ở `ios/App/App/`.
+Cấu trúc: `capacitor.config.ts` (địa chỉ ERP, `SVN_URL`), `www/offline.html` (trang báo mất mạng có nút Thử lại), `android/` và `ios/` (dự án native, có sẵn hai plugin), `src/plugins.d.ts` (kiểu TypeScript cho gói web). Plugin Android ở `android/app/src/main/java/vn/saovietnhat/erp/`, plugin iPhone ở `ios/App/App/`.
 
 Máy dev Windows không build được app (không có JDK 21, Android SDK, Mac). Việc build chạy trên GitHub Actions bằng workflow `.github/workflows/app-build.yml`.
 
 ## Phát một bản mới (làm mỗi lần)
 
 1. Quyết định số phiên bản `x.y.z` (ví dụ `1.0.1`) và số build nguyên dương. Số build PHẢI lớn hơn bản trước, nếu không Android không cho cập nhật đè và Apple từ chối bản tải lên. Nên dùng cùng một số cho cả hai nền tảng.
-2. Trên GitHub: Actions, chọn "Build app chấm công", Run workflow, điền `version_name`, `version_code`, và `svn_url` (để mặc định là production; bản thử thì điền địa chỉ staging, không có dấu `/` ở cuối).
-3. Android: xong thì tải APK ở mục Artifacts của lần chạy (tên `svn-cham-cong-<phiên bản>.apk`, giữ 30 ngày). Vào ERP, tab Máy chấm công, nút "Cài đặt app", khối "Bản Android", nhập phiên bản rồi bấm "Tải bản mới lên". Người dùng tải ở trang `#tai-app`.
+2. Trên GitHub: Actions, chọn "Build app Sao Việt Nhật", Run workflow, điền `version_name`, `version_code`, và `svn_url` (để mặc định là production; bản thử thì điền địa chỉ staging, không có dấu `/` ở cuối).
+3. Android: xong thì tải APK ở mục Artifacts của lần chạy (tên `sao-viet-nhat-<phiên bản>.apk`, giữ 30 ngày). Vào ERP, tab Máy chấm công, nút "Cài đặt app", khối "Bản Android", nhập phiên bản rồi bấm "Tải bản mới lên". Người dùng tải ở trang `#tai-app`.
 4. iPhone: job tự ký và đẩy lên TestFlight. Vài phút đến vài chục phút sau Apple xử lý xong, bản hiện trong App Store Connect, mục TestFlight. Người dùng đã vào nhóm thì app tự báo có bản mới.
 5. Chỉ muốn nâng "phiên bản app tối thiểu" để ép người dùng cập nhật thì làm sau khi cả hai bản đã phát, ở hộp Cài đặt app. Nâng trước khi phát bản mới sẽ chặn cả những người chưa kịp cài.
 
@@ -20,17 +20,17 @@ Nếu phiên bản app thay đổi ở file nào khác với những gì workflo
 
 ### Tạo keystore (một lần duy nhất)
 
-Chạy ở máy nào có JDK, ghi ra NGOÀI repo (ví dụ `D:\bi-mat\svn-cham-cong.keystore`):
+Chạy ở máy nào có JDK, ghi ra NGOÀI repo (ví dụ `D:\bi-mat\sao-viet-nhat.keystore`):
 
 ```powershell
-keytool -genkeypair -v -keystore svn-cham-cong.keystore -alias svn -keyalg RSA -keysize 2048 -validity 10000
+keytool -genkeypair -v -keystore sao-viet-nhat.keystore -alias svn -keyalg RSA -keysize 2048 -validity 10000
 ```
 
 Nhập một mật khẩu mạnh cho keystore và cho khoá (có thể dùng chung). Ghi lại bốn thứ: tệp, mật khẩu keystore, bí danh (`svn`), mật khẩu khoá. Sao lưu ít nhất hai nơi tách biệt (ví dụ ổ đĩa ngoài và kho mật khẩu của công ty).
 
 Đưa vào GitHub, Settings, Secrets and variables, Actions, bốn secret:
 
-- `ANDROID_KEYSTORE_B64`: nội dung tệp keystore mã hoá base64. Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("svn-cham-cong.keystore")) | Set-Clipboard`, rồi dán.
+- `ANDROID_KEYSTORE_B64`: nội dung tệp keystore mã hoá base64. Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("sao-viet-nhat.keystore")) | Set-Clipboard`, rồi dán.
 - `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 
 Không commit keystore. `.gitignore` đã chặn `*.jks`, `*.keystore`, nhưng đừng để sát repo cho chắc.
@@ -48,7 +48,7 @@ APK không qua Google Play nên người dùng phải bật "Cho phép cài ứn
 ### Tài khoản và ứng dụng
 
 1. Đăng ký Apple Developer Program (99 USD/năm, tài khoản tổ chức cần mã D-U-N-S). Hết hạn thì không đẩy được bản mới và các bản TestFlight đang có ngừng chạy.
-2. Trên App Store Connect, My Apps, tạo app mới: Bundle ID `vn.saovietnhat.chamcong` (đăng ký Bundle ID này ở Certificates, Identifiers & Profiles trước), tên "SVN Chấm công", ngôn ngữ chính Tiếng Việt.
+2. Trên App Store Connect, My Apps, tạo app mới: Bundle ID `vn.saovietnhat.erp` (đăng ký Bundle ID này ở Certificates, Identifiers & Profiles trước), tên "Sao Việt Nhật", ngôn ngữ chính Tiếng Việt.
 3. Ở Certificates, Identifiers & Profiles:
    - Tạo chứng chỉ phân phối "Apple Distribution", xuất ra tệp `.p12` kèm mật khẩu (Keychain Access trên một máy Mac, hoặc tạo CSR bằng `openssl` rồi ghép p12).
    - Tạo hồ sơ cấp phép (Profile) loại "App Store Connect" cho Bundle ID trên, dùng đúng chứng chỉ vừa tạo, tải về tệp `.mobileprovision`.
