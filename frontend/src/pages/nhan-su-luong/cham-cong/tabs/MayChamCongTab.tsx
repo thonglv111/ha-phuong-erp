@@ -323,7 +323,7 @@ export function MayChamCongTab({
         <StatusTabs tabs={tabs} active={tt} onChange={doiTab} />
         {!tat("app_dien_thoai") && (
           <button type="button" className="btn btn--ghost cc-may-cai-dat" onClick={() => setMoCaiDat(true)}>
-            <Smartphone size={14} /> Cài đặt app
+            <Smartphone size={14} /> Bản app
           </button>
         )}
         {chon.size > 0 && (
