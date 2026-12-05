@@ -3,7 +3,7 @@
 // (phiên bản, dung lượng, link iPhone), không lộ dữ liệu nội bộ nào. Khổ điện thoại 375 px làm trước.
 import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, api, assetUrl, type AppInfo } from "../api/client";
-import logoUrl from "../assets/sao-viet-nhat-logo-mark.png";
+import logoUrl from "../assets/ha-phuong-logo-mark.png";
 import "./tai-app.css";
 
 const URL_TESTFLIGHT = "https://apps.apple.com/app/testflight/id899247664";
@@ -124,7 +124,7 @@ export function TaiAppPage({ onTat }: { onTat?: () => void } = {}) {
     <div className="taiapp">
       <header className="taiapp__brand">
         <img className="taiapp__logo" src={logoUrl} alt="" width={30} height={30} />
-        <span className="taiapp__brand-text">Sao Việt Nhật</span>
+        <span className="taiapp__brand-text">Hà Phương</span>
       </header>
       <main className="taiapp__main">
         <div className="taiapp__head">
