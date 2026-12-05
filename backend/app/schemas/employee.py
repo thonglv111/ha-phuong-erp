@@ -95,6 +95,11 @@ class EmployeeUpdate(EmployeeBase):
     """Edit hồ sơ. status / department reassignment are NOT here — they are
     stage changes done via the transitions endpoint."""
 
+    # `GET /employees/{id}` che `pit_mode` thành null khi người xem thiếu `view_salary`; form sửa gửi
+    # nguyên bản đã che đó lên. Nhận null ở đây (service bỏ nó, xem `update_employee`) thay vì 422,
+    # để người thiếu quyền lương vẫn lưu được các ô thường của hồ sơ.
+    pit_mode: str | None = Field(default=None, pattern="^(luy_tien|khau_tru_10|cam_ket_08)$")
+
 
 # --- transitions / account --------------------------------------------------
 
