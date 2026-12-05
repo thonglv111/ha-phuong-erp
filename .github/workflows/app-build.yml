@@ -97,7 +97,11 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # Mặc định action cài gói "tools" mà SDK đã gỡ ⇒ sdkmanager thoát 1. Chỉ xin platform-tools; nền tảng
+      # và build-tools còn thiếu thì Gradle tự tải (máy runner đã chấp nhận giấy phép SDK).
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Cài phụ thuộc và đồng bộ
         working-directory: mobile
