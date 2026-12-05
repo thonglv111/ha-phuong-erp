@@ -23,6 +23,17 @@ Ngoài phạm vi (chủ dự án đã chốt hoặc tự chốt, ghi để khỏ
 - Máy đã root hoặc jailbreak có mô-đun giấu vị trí giả, và APK bị sửa rồi ký lại: không chặn. Tác dụng phụ có lợi là APK ký khác thì `ANDROID_ID` khác, nên không mượn được máy đã duyệt.
 - App chỉ là vỏ: không chấm offline, không thông báo đẩy.
 
+## Chỉ bật ở staging (chủ dự án chốt 06/12/2026)
+
+Mọi thứ liên quan đến app chỉ bật trên staging, production mặc định ẩn.
+- Phân hệ `app_dien_thoai` trong `phan_he.py`, thuộc nhóm `CHI_BAT_KHI_KHAI`, nên mặc định tắt. Phân hệ bật khi env `APP_DIEN_THOAI=true` hoặc khi `PHAN_HE_BAT` có `app_dien_thoai`.
+- Bật ở staging: `deploy.yml` chỉ `export APP_DIEN_THOAI=true` khi deploy nhánh `dev`, và `docker-compose.yml` truyền biến này vào backend. Production không đặt biến nên cờ tắt.
+- Khi tắt:
+  - Máy chủ trả 404 cho các endpoint app.
+  - Máy chủ bỏ qua header app, `gps_gia` và `X-Van-Tay`, nên luật H, I, J, K, L, M không áp; hành vi y hệt đợt 2.
+  - Web ẩn nút Cài đặt app, trang `#tai-app` và các nút Tải app, không gọi plugin.
+- App mặc định nạp `https://stgsvn.superbai.io`. Khi mở cho production thì build lại với `svn_url=https://svn.superbai.io` và đặt `APP_DIEN_THOAI=true` cho production.
+
 ## Quyết định kiến trúc
 
 Chọn vỏ Capacitor nạp thẳng trang web thật (`server.url` = `https://svn.superbai.io`, bản thử trỏ staging), KHÔNG đóng gói bản build frontend vào app. Lý do:
