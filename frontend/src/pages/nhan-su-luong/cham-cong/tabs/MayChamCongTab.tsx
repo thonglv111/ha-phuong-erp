@@ -13,6 +13,19 @@ import { fmtDateTimePhut } from "../../../../utils/format";
 import { getInitials } from "../shared/helpers";
 import { NHAN_MAY } from "../shared/mayCham";
 
+/** Mốc thời gian hai dòng: giờ trên, ngày dưới (cùng khuôn cột Duyệt lúc), để cột hẹp lại. */
+function gioTrenNgayDuoi(v: string) {
+  const t = fmtDateTimePhut(v);
+  const i = t.indexOf(" ");
+  if (i < 0) return t;
+  return (
+    <div className="cc-may-nguoi">
+      <span>{t.slice(0, i)}</span>
+      <span className="cc-may-nguoi__ma">{t.slice(i + 1)}</span>
+    </div>
+  );
+}
+
 const TAB_MAY: { key: string; label: string; demKey: string }[] = [
   { key: "cho_duyet", label: "Chờ duyệt", demKey: "cho_duyet" },
   { key: "dang_dung", label: "Đang dùng", demKey: "dang_dung" },
@@ -373,12 +386,12 @@ export function MayChamCongTab({
                           )}
                         </td>
                       ) : (
-                        <td title={fmtDateTimePhut(r.requested_at)}>{fmtDateTimePhut(r.requested_at)}</td>
+                        <td title={fmtDateTimePhut(r.requested_at)}>{gioTrenNgayDuoi(r.requested_at)}</td>
                       )}
                       {tt === "cho_duyet" && (
                         <td className="cc-may-cat" title={r.may_dang_dung_cu ?? undefined}>{r.may_dang_dung_cu ?? "—"}</td>
                       )}
-                      {tt === "dang_dung" && <td>{r.last_used_at ? fmtDateTimePhut(r.last_used_at) : "—"}</td>}
+                      {tt === "dang_dung" && <td>{r.last_used_at ? gioTrenNgayDuoi(r.last_used_at) : "—"}</td>}
                       {tt === "all" && (
                         <td className="cc-may-ghichu">
                           {r.decision_note ? <span title={r.decision_note}>{r.decision_note}</span> : "—"}
