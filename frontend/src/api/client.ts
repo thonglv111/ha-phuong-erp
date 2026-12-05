@@ -5838,15 +5838,14 @@ export interface AppInfo {
   link_ios: string | null;
 }
 
-/** `GET/PUT /api/attendance/app-config` (ô `cham_cong:approve_devices`). */
+/** `GET /api/attendance/app-config` (ô `cham_cong:approve_devices`), chỉ đọc: bản Android do deploy staging tự nạp. */
 export interface AppConfig {
-  phien_ban_toi_thieu: string;
   link_ios: string | null;
-  co_apk: boolean;
   apk_phien_ban: string | null;
   apk_ten_tep: string | null;
   apk_kich_thuoc: number | null;
-  updated_at: string | null;
+  /** Lúc nạp bản Android hiện tại (ISO). */
+  apk_luc: string | null;
 }
 
 export interface AttendanceStatus {
@@ -14061,18 +14060,6 @@ export const api = {
     },
     getAppConfig(token: string): Promise<AppConfig> {
       return authed<AppConfig>("/api/attendance/app-config", token);
-    },
-    putAppConfig(
-      token: string,
-      body: { phien_ban_toi_thieu?: string; link_ios?: string },
-    ): Promise<AppConfig> {
-      return authed<AppConfig>("/api/attendance/app-config", token, { method: "PUT", body: JSON.stringify(body) });
-    },
-    taiApk(token: string, file: File, phienBan: string): Promise<AppConfig> {
-      const fd = new FormData();
-      fd.append("phien_ban", phienBan);
-      fd.append("file", file, file.name);
-      return authed<AppConfig>("/api/attendance/app-config/apk", token, { method: "POST", body: fd, giuNguyenAnh: true });
     },
     /** Dry-run geofence (không ghi log) cho card chấm "sống". */
     preview(token: string, latitude: number, longitude: number, accuracy?: number): Promise<AttendancePreview> {

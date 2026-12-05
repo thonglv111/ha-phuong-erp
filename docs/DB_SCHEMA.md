@@ -2025,7 +2025,7 @@ Cài đặt app (05/12/2026): MỘT dòng, tạo lần đầu khi chủ dự án
 | `apk_phien_ban` | `String(20)` → `VARCHAR(20)` | — | yes | — | Phiên bản của tệp APK đang phát. |
 | `apk_ten_tep` | `String(200)` → `VARCHAR(200)` | — | yes | — | Tên tệp APK lúc tải lên. |
 | `apk_kich_thuoc` | `Integer` → `INTEGER` | — | yes | — | Kích thước tệp APK (byte). |
-| `link_ios` | `String(500)` → `VARCHAR(500)` | — | yes | — | Link TestFlight công khai. |
+| `link_ios` | `String(500)` → `VARCHAR(500)` | — | yes | — | KHÔNG CÒN DÙNG từ 06/12/2026: link TestFlight đọc từ env `IOS_TESTFLIGHT_LINK`. Giữ cột, không ghi, không đọc. |
 | `updated_by` | `Integer` → `INTEGER` | — | yes | — | User id người sửa gần nhất. |
 | `updated_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | now (UTC) | Lần sửa gần nhất. |
 

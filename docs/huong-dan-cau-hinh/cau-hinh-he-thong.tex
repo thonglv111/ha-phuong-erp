@@ -459,7 +459,7 @@ trùng nhau, không ai khác có máy trùng vân tay đó, và lượt chấm �
 thì đi theo đường gửi yêu cầu đổi máy như trên. Máy tự chuyển ghi \oo{Tự chuyển sang app} ở cột người duyệt.
 \item Vị trí giả bị từ chối: app báo \q{Điện thoại đang dùng vị trí giả}, lượt chấm không được ghi và hệ thống ghi một
 dòng vào nhật ký.
-\item Bản app cũ hơn \oo{Phiên bản app tối thiểu} bị chặn, báo tải bản mới.
+\item Bản app cũ hơn bản mới nhất bị chặn, báo tải bản mới.
 \end{itemize}
 
 \paragraph{Chấm công trên web khi điện thoại đã cài app của người khác.} Nếu trình duyệt đang bấm có vân tay trùng
@@ -469,27 +469,26 @@ Phần mềm không nêu tên người kia. Trường hợp báo oan, ví dụ n
 thoại của đồng nghiệp nên trùng vân tay, thì chỉ cần cài app và chấm trong app: app nhận theo mã điện thoại riêng của
 máy đó nên chấm được.
 
-\paragraph{Cài đặt app.} Người có quyền \oo{Duyệt máy chấm công} thấy nút \oo{Cài đặt app} ở thanh công cụ của tab
-\oo{Máy chấm công}. Bấm vào để mở hộp dưới đây. Hộp có một nút lưu duy nhất: chưa sửa gì thì chân hộp chỉ có
-\oo{Đóng}; sửa rồi thì chân hộp hiện \oo{Huỷ} và \oo{Lưu thay đổi}. Đóng hộp khi còn sửa dở thì phần mềm hỏi có bỏ
-thay đổi không.
+\paragraph{Bản app.} Người có quyền \oo{Duyệt máy chấm công} thấy nút \oo{Bản app} ở thanh công cụ của tab
+\oo{Máy chấm công}. Hộp này chỉ để xem, không có ô nào để nhập và chân hộp chỉ có nút \oo{Đóng}. Bản Android do hệ
+thống tự làm: mỗi lần triển khai lên bản thử (staging) mà phần app có đổi thì tự ra bản mới (số phiên bản tự tăng) và
+tự nạp vào hộp này, không ai phải tải tệp hay gõ số phiên bản. Phần app không đổi thì giữ nguyên bản cũ. App cài từ bản
+trước tự được nhắc tải bản mới ở lần chấm sau.
 
-
-\rong[0.62\linewidth]{3d-cai-dat-app.png}
+\rong[0.62\linewidth]{3d-ban-app.png}
 
 \begin{itemize}
-\item \oo{Phiên bản app tối thiểu}: viết dạng số như 1.0.2. App cũ hơn bản này phải cập nhật mới chấm công được. Nếu
-số này cao hơn bản Android đang có, dưới ô hiện dòng cam báo người dùng Android sẽ không chấm được cho tới khi có bản
-mới; viết sai dạng thì ô báo đỏ và nút lưu bị khoá.
-\item \oo{Bản Android}: chưa có bản nào thì có vùng \oo{Chọn hoặc kéo tệp .apk vào đây} (tối đa 100 MB). Chọn tệp
-xong, điền phiên bản (tên tệp có dạng 1.0.2 thì tự điền) rồi bấm \oo{Tải lên}. Tải lên là việc riêng, không cần bấm
-\oo{Lưu thay đổi}. Đã có bản thì hộp hiện tên tệp, phiên bản, dung lượng và nút \oo{Thay bản mới}; bản mới thay bản
-cũ, không cần làm gì trên máy chủ.
-\item \oo{Bản iPhone}: dán link mời công khai của nhóm TestFlight. Để trống thì trang tải app ghi \q{Chưa có bản
-iPhone}.
+\item \oo{Bản Android}: hiện tên tệp, phiên bản, dung lượng và dòng \q{Tự build lúc} kèm giờ làm ra bản đó. Lần triển
+khai đầu tiên chưa có bản thì hộp ghi \q{Chưa có bản Android}.
+\item \oo{Bản iPhone}: có link TestFlight thì hiện link kèm nút \oo{Sao chép}. Chưa có thì hộp ghi \q{Chưa có bản
+iPhone}: đưa app lên TestFlight bắt buộc phải có tài khoản Apple Developer của công ty.
 \item \oo{Link gửi nhân viên}: bấm \oo{Sao chép} (nút đổi thành \oo{Đã chép}) rồi gửi cho nhân viên, mở được khi chưa
 đăng nhập.
 \end{itemize}
+
+Khi chưa có bản nào, hộp trông như sau.
+
+\rong[0.62\linewidth]{3d-ban-app-chua-co.png}
 
 \paragraph{Trang Tải app.} Trang công khai, mở bằng link \texttt{/\#tai-app}, không cần đăng nhập và không lộ dữ liệu
 nội bộ. Trang tự nhận Android hay iPhone: phần của máy đang mở đứng đầu và đầy đủ, phần của hệ kia thu thành một dòng

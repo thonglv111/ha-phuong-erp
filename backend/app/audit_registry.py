@@ -454,7 +454,7 @@ _HD += _dong("nhan_su", "cham_cong", {
     "rebind_attendance_device": "Nhận lại máy chấm công sau khi cài lại app",
     "auto_switch_attendance_device": "Tự chuyển máy chấm công sang app",
     "fake_gps_attempt": "Chấm công bằng vị trí giả",
-    "update_attendance_app_config": "Sửa cài đặt app",
+    "nap_ban_app": "Tự nạp bản app mới khi deploy",
 })
 _HD += _dong("nhan_su", "yeu_cau_chinh_cong", {
     "cancel_attendance_adjust_request": "Huỷ yêu cầu chỉnh công",

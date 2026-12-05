@@ -108,10 +108,35 @@ def _nhat_ky(action: str) -> list[AuditLog]:
         db.close()
 
 
-def _dat_cau_hinh(client, admin, **body):
-    r = client.put("/api/attendance/app-config", headers=_h(admin), json=body)
-    assert r.status_code == 200, r.text
-    return r.json()
+def _dat_toi_thieu(pb: str) -> None:
+    """Đặt phiên bản app tối thiểu thẳng vào DB (không còn API sửa: bản app do deploy tự nạp)."""
+    db = SessionLocal()
+    try:
+        row = db.query(AttendanceAppConfig).first()
+        if row is None:
+            row = AttendanceAppConfig()
+            db.add(row)
+        row.phien_ban_toi_thieu = pb
+        db.commit()
+    finally:
+        db.close()
+
+
+def _apk_gia(*, manifest: bool = True, noi_dung: bytes = b"dex") -> bytes:
+    import io, zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        if manifest:
+            z.writestr("AndroidManifest.xml", "<manifest/>")
+        z.writestr("classes.dex", noi_dung)
+    return buf.getvalue()
+
+
+def _nap(tmp_path, data: bytes, pb: str, ten: str = "app-release.apk") -> int:
+    from app import nap_apk
+    f = tmp_path / ten
+    f.write_bytes(data)
+    return nap_apk.main([str(f), pb])
 
 
 # --- tiện ích so phiên bản ----------------------------------------------------------------------
@@ -431,11 +456,11 @@ def test_l_co_gps_gia_tu_web_bi_bo_qua(client):
 
 def test_m_so_phien_ban_theo_tung_phan(client):
     admin = _setup_cham(client)
-    _dat_cau_hinh(client, admin, phien_ban_toi_thieu="1.9.0")
+    _dat_toi_thieu("1.9.0")
     _, tok = _nv(client, admin, "m-a", "NV M A")
     ok = _cham_app(client, tok, hd=_hd(MA_1, "1.10.0"))  # 1.10.0 > 1.9.0 (so chuỗi sẽ sai)
     assert ok.status_code == 200 and ok.json()["success"] is True
-    _dat_cau_hinh(client, admin, phien_ban_toi_thieu="1.10.0")
+    _dat_toi_thieu("1.10.0")
     r = _cham_app(client, tok, cookie=ok.cookies.get(CK), hd=_hd(MA_1, "1.9.0"))
     assert r.status_code == 400
     assert r.json()["detail"] == "Bản app đã cũ. Hãy tải bản mới."
@@ -496,49 +521,95 @@ def test_app_info_va_apk_cong_khai_khong_can_dang_nhap(client):
     assert client.get("/api/attendance/app/android.apk").status_code == 404
 
 
-def test_tai_apk_len_roi_tai_ve_khong_dang_nhap_va_xoa_tep_cu(client):
+def test_nap_apk_hop_le_cap_nhat_du_truong_va_dat_phien_ban_toi_thieu(client, tmp_path, capsys):
     admin = _setup_cham(client)
-    r = client.post("/api/attendance/app-config/apk", headers=_h(admin), data={"phien_ban": "1.0.2"},
-                    files={"file": ("svn.apk", b"PK\x03\x04-apk-1", "application/octet-stream")})
-    assert r.status_code == 200, r.text
-    assert r.json()["co_apk"] is True and r.json()["apk_phien_ban"] == "1.0.2"
-    assert r.json()["apk_kich_thuoc"] == len(b"PK\x03\x04-apk-1")
+    data = _apk_gia(noi_dung=b"ban-1")
+    assert _nap(tmp_path, data, "1.0.4") == 0
+    assert "1.0.4" in capsys.readouterr().out
     db = SessionLocal()
     try:
-        key_cu = db.query(AttendanceAppConfig).one().apk_key
+        c = db.query(AttendanceAppConfig).one()
+        key_cu = c.apk_key
+        assert (c.apk_phien_ban, c.apk_ten_tep, c.apk_kich_thuoc, c.phien_ban_toi_thieu) == (
+            "1.0.4", "sao-viet-nhat-1.0.4.apk", len(data), "1.0.4")
+        assert c.updated_at is not None and c.updated_by is None
     finally:
         db.close()
     assert kho.get_storage().ton_tai(key_cu)
+    nk = _nhat_ky("nap_ban_app")
+    assert len(nk) == 1 and nk[0].actor_user_id is None and "1.0.4" in nk[0].detail
 
     client.cookies.clear()
     pub = client.get("/api/attendance/app-info").json()
-    assert pub["co_apk"] is True and pub["apk_phien_ban"] == "1.0.2" and pub["apk_kich_thuoc"] == len(b"PK-apk-1")
+    assert pub == {"phien_ban_toi_thieu": "1.0.4", "apk_phien_ban": "1.0.4", "apk_kich_thuoc": len(data),
+                   "co_apk": True, "link_ios": None}
     d = client.get("/api/attendance/app/android.apk")
-    assert d.status_code == 200 and d.content == b"PK\x03\x04-apk-1"
+    assert d.status_code == 200 and d.content == data
     assert d.headers["content-type"] == "application/vnd.android.package-archive"
-    assert d.headers["content-disposition"] == 'attachment; filename="sao-viet-nhat-1.0.2.apk"'
+    assert d.headers["content-disposition"] == 'attachment; filename="sao-viet-nhat-1.0.4.apk"'
+    cfg = client.get("/api/attendance/app-config", headers=_h(admin)).json()
+    assert cfg["apk_ten_tep"] == "sao-viet-nhat-1.0.4.apk" and cfg["apk_phien_ban"] == "1.0.4"
+    assert cfg["apk_kich_thuoc"] == len(data) and cfg["apk_luc"].endswith("Z") and cfg["link_ios"] is None
 
-    r2 = client.post("/api/attendance/app-config/apk", headers=_h(admin), data={"phien_ban": "1.0.3"},
-                     files={"file": ("svn2.apk", b"PK-moi", "application/octet-stream")})
-    assert r2.status_code == 200 and r2.json()["apk_phien_ban"] == "1.0.3"
-    assert not kho.get_storage().ton_tai(key_cu)  # tệp cũ xoá sau khi lưu tệp mới
-    assert client.get("/api/attendance/app/android.apk").content == b"PK-moi"
-    assert len(_nhat_ky("update_attendance_app_config")) == 2
+    # Nạp bản mới: xoá tệp cũ sau khi lưu xong tệp mới.
+    assert _nap(tmp_path, _apk_gia(noi_dung=b"ban-2"), "1.0.5") == 0
+    assert not kho.get_storage().ton_tai(key_cu)
+    assert client.get("/api/attendance/app-info").json()["apk_phien_ban"] == "1.0.5"
+    assert len(_nhat_ky("nap_ban_app")) == 2
 
 
-def test_tai_apk_sai_dau_tep_phien_ban_rong_hoac_qua_lon(client, monkeypatch):
+@pytest.mark.parametrize("ten,data,pb", [
+    ("sai-dang", _apk_gia(), "1.0"),
+    ("chu", _apk_gia(), "abc"),
+    ("khong-zip", b"khong phai zip", "1.0.1"),
+    ("thieu-manifest", _apk_gia(manifest=False), "1.0.1"),
+    ("rong", b"", "1.0.1"),
+])
+def test_nap_apk_tu_choi_va_khong_ghi_gi(client, tmp_path, capsys, ten, data, pb):
+    assert _nap(tmp_path, data, pb) == 1
+    assert "LỖI" in capsys.readouterr().out
+    db = SessionLocal()
+    try:
+        assert db.query(AttendanceAppConfig).count() == 0
+    finally:
+        db.close()
+    assert not _nhat_ky("nap_ban_app")
+
+
+def test_nap_apk_tep_khong_co_hoac_qua_lon_hoac_thieu_doi_so(client, tmp_path, monkeypatch, capsys):
+    from app import nap_apk
+    assert nap_apk.main([str(tmp_path / "khong-co.apk"), "1.0.1"]) == 1
+    assert nap_apk.main(["chi-mot-doi-so"]) == 2
+    monkeypatch.setattr("app.nap_apk.MAX_APK_BYTES", 8)
+    assert _nap(tmp_path, _apk_gia(), "1.0.1") == 1
+    assert "quá lớn" in capsys.readouterr().out
+    monkeypatch.setattr("app.nap_apk.MAX_APK_BYTES", 100 * 1024 * 1024)
+    monkeypatch.setattr("app.services.app_cham_cong.MAX_APK_BYTES", 8)
+    assert _nap(tmp_path, _apk_gia(), "1.0.1") == 1
+
+
+def test_nap_apk_phan_he_tat_thi_thoat_0_khong_ghi_gi(client, tmp_path, monkeypatch, capsys):
+    from app.config import settings
+    monkeypatch.setattr(settings, "app_dien_thoai", False)
+    monkeypatch.setattr(settings, "phan_he_bat", "")
+    assert _nap(tmp_path, _apk_gia(), "1.0.4") == 0
+    assert "tắt" in capsys.readouterr().out
+    db = SessionLocal()
+    try:
+        assert db.query(AttendanceAppConfig).count() == 0
+    finally:
+        db.close()
+    assert not _nhat_ky("nap_ban_app")
+
+
+def test_app_config_chi_doc_put_va_post_cu_khong_con(client):
     admin = _setup_cham(client)
-    url = "/api/attendance/app-config/apk"
-    assert client.post(url, headers=_h(admin), data={"phien_ban": "1.0.2"},
-                       files={"file": ("a.txt", b"x", "text/plain")}).status_code == 400
-    assert client.post(url, headers=_h(admin), data={"phien_ban": "moi"},
-                       files={"file": ("a.apk", b"x", "application/octet-stream")}).status_code == 400
-    assert client.post(url, headers=_h(admin), data={"phien_ban": "1.0.2"},
-                       files={"file": ("a.apk", b"", "application/octet-stream")}).status_code == 400
-    monkeypatch.setattr("app.routers.attendance.MAX_APK_BYTES", 8)
-    assert client.post(url, headers=_h(admin), data={"phien_ban": "1.0.2"},
-                       files={"file": ("a.apk", b"x" * 9, "application/octet-stream")}).status_code == 413
-    assert client.get("/api/attendance/app-info").json()["co_apk"] is False
+    url = "/api/attendance/app-config"
+    assert client.put(url, headers=_h(admin), json={"phien_ban_toi_thieu": "1.0.1"}).status_code == 405
+    assert client.post(url + "/apk", headers=_h(admin), data={"phien_ban": "1.0.1"},
+                       files={"file": ("a.apk", _apk_gia(), "application/octet-stream")}
+                       ).status_code in (404, 405)
+    assert client.get(url, headers=_h(admin)).status_code == 200
 
 
 def test_app_config_can_o_quyen_duyet_may(client):
@@ -548,27 +619,27 @@ def test_app_config_can_o_quyen_duyet_may(client):
     client.cookies.clear()
     assert client.get(url).status_code == 401
     assert client.get(url, headers=_h(tok)).status_code == 403
-    assert client.put(url, headers=_h(tok), json={"phien_ban_toi_thieu": "1.0.1"}).status_code == 403
-    assert client.post(url + "/apk", headers=_h(tok), data={"phien_ban": "1.0.0"},
-                       files={"file": ("a.apk", b"x", "application/octet-stream")}).status_code == 403
     assert client.get(url, headers=_h(admin)).status_code == 200
 
 
-def test_app_config_sua_va_kiem_dang_nhap_lieu(client):
+def test_link_ios_lay_tu_setting_o_ca_app_info_va_app_config(client, monkeypatch):
+    from app.config import settings
     admin = _setup_cham(client)
-    cfg = _dat_cau_hinh(client, admin, phien_ban_toi_thieu="1.2.0",
-                        link_ios="https://testflight.apple.com/join/abc")
-    assert cfg["phien_ban_toi_thieu"] == "1.2.0" and cfg["link_ios"].endswith("/abc")
-    assert "dien_thoai_phai_dung_app" not in cfg
-    # Trường bỏ trống giữ nguyên; link rỗng thì xoá.
-    cfg = _dat_cau_hinh(client, admin, link_ios="")
-    assert cfg["phien_ban_toi_thieu"] == "1.2.0" and cfg["link_ios"] is None
-    assert client.put("/api/attendance/app-config", headers=_h(admin),
-                      json={"phien_ban_toi_thieu": "abc"}).status_code == 400
-    assert client.put("/api/attendance/app-config", headers=_h(admin),
-                      json={"link_ios": "javascript:alert(1)"}).status_code == 400
-    nk = _nhat_ky("update_attendance_app_config")
-    assert len(nk) == 2
+    link = "https://testflight.apple.com/join/abc"
+    monkeypatch.setattr(settings, "ios_testflight_link", f"  {link}  ")
+    client.cookies.clear()
+    assert client.get("/api/attendance/app-info").json()["link_ios"] == link
+    assert client.get("/api/attendance/app-config", headers=_h(admin)).json()["link_ios"] == link
+    monkeypatch.setattr(settings, "ios_testflight_link", "")
+    assert client.get("/api/attendance/app-info").json()["link_ios"] is None
+    # Cột link_ios cũ không còn được đọc.
+    db = SessionLocal()
+    try:
+        db.add(AttendanceAppConfig(link_ios="https://cu.example/x"))
+        db.commit()
+    finally:
+        db.close()
+    assert client.get("/api/attendance/app-info").json()["link_ios"] is None
 
 
 def test_nhan_nhat_ky_moi_co_trong_registry():
@@ -578,7 +649,7 @@ def test_nhan_nhat_ky_moi_co_trong_registry():
         "rebind_attendance_device": "Nhận lại máy chấm công sau khi cài lại app",
         "auto_switch_attendance_device": "Tự chuyển máy chấm công sang app",
         "fake_gps_attempt": "Chấm công bằng vị trí giả",
-        "update_attendance_app_config": "Sửa cài đặt app",
+        "nap_ban_app": "Tự nạp bản app mới khi deploy",
     }.items():
         assert f'"{khoa}": "{nhan}"' in ma_nguon
 
