@@ -5551,6 +5551,14 @@ export interface EmployeeInitialSalaryInput {
   note?: string | null;
 }
 
+/** Ô ngày xoá trống (`ChonNgay` trả "") thì backend (`date | None`) trả 422 — gửi null thay vì "". */
+const NGAY_HO_SO = ["hire_date", "probation_end_date", "date_of_birth", "national_id_date"] as const;
+function ngayRongThanhNull<T extends object>(input: T, keys: readonly string[]): T {
+  const out = { ...input } as Record<string, unknown>;
+  for (const k of keys) if (out[k] === "") out[k] = null;
+  return out as T;
+}
+
 export interface EmployeeInput {
   full_name: string;
   department_id: number | null;
@@ -5573,7 +5581,7 @@ export interface EmployeeInput {
   pit_tax_code?: string | null;
   dependents_count?: number;
   /** Cách tính thuế TNCN — chỉ ghi được khi actor có `nhan_su:edit_salary`; thiếu quyền thì
-   *  backend BỎ QUA field này (không 403). Gửi null = 422 (schema có pattern). */
+   *  backend BỎ QUA field này (không 403). null (ô bị che) được nhận và bỏ qua; `update` cũng không gửi. */
   pit_mode?: PitMode;
   bank_account?: string | null;
   bank_name?: string | null;
@@ -13836,7 +13844,7 @@ export const api = {
     create(token: string, input: EmployeeInput): Promise<EmployeeCreateOut> {
       return authed<EmployeeCreateOut>("/api/employees", token, {
         method: "POST",
-        body: JSON.stringify(input),
+        body: JSON.stringify(ngayRongThanhNull(input, NGAY_HO_SO)),
       });
     },
     update(token: string, id: number, input: EmployeeInput): Promise<EmployeeUpdateOut> {
@@ -13845,7 +13853,7 @@ export const api = {
       const { pit_mode, ...rest } = input;
       return authed<EmployeeUpdateOut>(`/api/employees/${id}`, token, {
         method: "PUT",
-        body: JSON.stringify(pit_mode ? input : rest),
+        body: JSON.stringify(ngayRongThanhNull(pit_mode ? input : rest, NGAY_HO_SO)),
       });
     },
     /** Gán ca mặc định (an toàn — chỉ đụng default_shift_id). Dùng cho panel Gán ca ở Chấm công. */
@@ -13875,7 +13883,7 @@ export const api = {
     transition(token: string, id: number, input: EmployeeTransitionInput): Promise<EmployeeDetail> {
       return authed<EmployeeDetail>(`/api/employees/${id}/transitions`, token, {
         method: "POST",
-        body: JSON.stringify(input),
+        body: JSON.stringify(ngayRongThanhNull(input, ["effective_date", "probation_end_date"])),
       });
     },
     events(token: string, id: number): Promise<{ items: EmployeeEvent[] }> {
