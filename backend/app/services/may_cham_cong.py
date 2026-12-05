@@ -21,7 +21,7 @@ from ..models.attendance import (
     LOAI_APP,
     LOAI_WEB,
 )
-from .app_cham_cong import TRANG_TAI_APP, ThongTinApp, la_ua_dien_thoai, phien_ban_nho_hon
+from .app_cham_cong import ThongTinApp, la_ua_dien_thoai, phien_ban_nho_hon
 
 COOKIE_MAY = "cham_cong_may"
 COOKIE_PATH = "/api/attendance"
@@ -33,11 +33,11 @@ TRANG_THAI_LOC = ("cho_duyet", "dang_dung", "all")
 GHI_CHU_TU_CHUYEN = "Tự chuyển sang app"
 GHI_CHU_MAY_WEB_CU = "Chuyển sang app"
 
-LOI_APP_CU = f"Bản app đã cũ. Tải bản mới ở trang {TRANG_TAI_APP}."
+LOI_APP_CU = "Bản app đã cũ. Hãy tải bản mới."
 LOI_THIEU_MA = "App không đọc được mã điện thoại. Cài lại app."
 LOI_GPS_GIA = "Điện thoại đang dùng vị trí giả. Tắt ứng dụng giả vị trí rồi chấm lại."
-LOI_PHAI_DUNG_APP = (f"Trên điện thoại phải chấm công bằng app SVN Chấm công. "
-                     f"Tải app ở trang {TRANG_TAI_APP}.")
+LOI_WEB_TRUNG_MAY_APP = ("Điện thoại này đã cài app cho tài khoản khác. "
+                         "Hãy chấm công bằng app trên điện thoại của bạn.")
 LOI_DIEN_THOAI_CUA_NGUOI_KHAC = ("Điện thoại này đang là máy chấm công của người khác. "
                                  "Hãy chấm công trên điện thoại của bạn.")
 
@@ -93,8 +93,8 @@ def ten_may_tu_ua(ua: str | None) -> str:
 
 
 def ten_may_app(he_dieu_hanh: str | None) -> str:
-    return {"android": "App SVN trên Android", "ios": "App SVN trên iPhone"}.get(
-        he_dieu_hanh or "", "App SVN")
+    return {"android": "App trên Android", "ios": "App trên iPhone"}.get(
+        he_dieu_hanh or "", "App")
 
 
 def _now() -> datetime:
@@ -165,18 +165,26 @@ class MayChamCong:
                     "Máy này đang là máy chấm công của người khác. Hãy chấm công trên máy của bạn.")
         return None
 
-    def ly_do_chan_dau(self, app: ThongTinApp | None, user_agent: str | None,
-                       la_dien_thoai: bool = False) -> str | None:
-        """Luật M rồi K — hai kiểm tra đứng đầu `POST /check` và cũng khoá nút ở `GET /me/status`."""
-        if app is not None:
-            if phien_ban_nho_hon(app.phien_ban, self.svc.app_cfg.hien_tai().phien_ban_toi_thieu):
-                return LOI_APP_CU
-            if not app.ma:
-                return LOI_THIEU_MA
+    def ly_do_chan_dau(self, app: ThongTinApp | None) -> str | None:
+        """Luật M (app quá cũ, thiếu mã điện thoại) — kiểm tra đứng đầu `POST /check`, cũng khoá nút ở
+        `GET /me/status`."""
+        if app is None:
             return None
-        if (self.svc.app_cfg.hien_tai().dien_thoai_phai_dung_app
-                and (la_dien_thoai or la_ua_dien_thoai(user_agent))):
-            return LOI_PHAI_DUNG_APP
+        if phien_ban_nho_hon(app.phien_ban, self.svc.app_cfg.hien_tai().phien_ban_toi_thieu):
+            return LOI_APP_CU
+        if not app.ma:
+            return LOI_THIEU_MA
+        return None
+
+    def ly_do_web_trung_may_app(self, emp, app: ThongTinApp | None, van_tay: str | None) -> str | None:
+        """Luật K: lượt WEB (không header app) mà vân tay trùng máy loại `app` `dang_dung`/`cho_duyet` của
+        NGƯỜI KHÁC ⇒ chặn sớm. Xét mọi lượt web, kể cả máy web đã duyệt. Trùng máy app của chính mình hay
+        máy web của người khác thì không chặn (máy web trùng web vẫn theo luật D)."""
+        if app is not None or not van_tay:
+            return None
+        if any(d.loai == LOAI_APP
+               for d, _ in self.repo.may_trung_van_tay(van_tay, tru_employee_id=emp.id)):
+            return LOI_WEB_TRUNG_MAY_APP
         return None
 
     def kiem_gps_gia(self, *, user, emp, app: ThongTinApp | None, gps_gia: bool,
@@ -333,7 +341,7 @@ class MayChamCong:
         return {"may": moi, "cookie_token": ma}
 
     def trang_thai_cho_man(self, emp, token: str | None, app: ThongTinApp | None = None,
-                           user_agent: str | None = None) -> dict:
+                           van_tay: str | None = None) -> dict:
         """Khối `may_cham` của GET /me/status + lý do chặn (None nếu không chặn). Áp M, K rồi H/E như
         `POST /check` để khoá nút sẵn."""
         dev, _ = self._may_hien_tai(emp, token, app)
@@ -344,9 +352,9 @@ class MayChamCong:
             "trang_thai_may_nay": tt,
             "may_nay": self.out(cua_minh, emp) if cua_minh is not None else None,
             "may_dang_dung": self.out(dang[0], emp) if dang else None,
-            "phai_dung_app": bool(self.svc.app_cfg.hien_tai().dien_thoai_phai_dung_app),
         }
-        ly_do = self.ly_do_chan_dau(app, user_agent) or self.ly_do_chan(tt, app=app is not None)
+        ly_do = (self.ly_do_chan_dau(app) or self.ly_do_web_trung_may_app(emp, app, van_tay)
+                 or self.ly_do_chan(tt, app=app is not None))
         return {"may_cham": out, "ly_do_chan": ly_do}
 
     # --- huỷ yêu cầu (nhân viên) -------------------------------------------------
@@ -430,7 +438,7 @@ class MayChamCong:
             employee_ids=allowed, q=q, limit=size, offset=max(0, (page - 1) * size))
         nguoi = self.employees.map_by_user_ids({d.decided_by for d, _, _ in rows if d.decided_by})
         dang_theo_nv: dict[int, str | None] = {}
-        trung_theo: dict[tuple[str, int], str | None] = {}
+        trung_theo: dict[tuple, str | None] = {}
         items = []
         for d, e, phong in rows:
             if e.id not in dang_theo_nv:
@@ -441,9 +449,12 @@ class MayChamCong:
             # Chỉ có nghĩa ở dòng chờ duyệt: "đổi máy" khi người đó đang có máy khác.
             o["may_dang_dung_cu"] = dang_theo_nv[e.id] if d.trang_thai == DEV_CHO_DUYET else None
             if d.trang_thai in (DEV_CHO_DUYET, DEV_DANG_DUNG) and d.van_tay:  # luật N
-                khoa = (d.van_tay, e.id)
+                khoa = (d.van_tay, e.id, d.loai, d.ma_thiet_bi if d.loai == LOAI_APP else None)
                 if khoa not in trung_theo:
-                    kia = self.repo.may_trung_van_tay(d.van_tay, tru_employee_id=e.id)
+                    # Hai máy app khác mã điện thoại chắc chắn là hai điện thoại: không báo trùng.
+                    kia = [(m, n) for m, n in self.repo.may_trung_van_tay(d.van_tay, tru_employee_id=e.id)
+                           if not (d.loai == LOAI_APP and m.loai == LOAI_APP
+                                   and m.ma_thiet_bi != d.ma_thiet_bi)]
                     trung_theo[khoa] = kia[0][1].full_name if kia else None
                 o["trung_voi"] = trung_theo[khoa]
             items.append(o)

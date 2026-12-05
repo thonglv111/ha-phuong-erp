@@ -90,7 +90,7 @@ from ..schemas.attendance import (
 )
 from ..services.bang_cong_excel import MEDIA_XLSX, loc_nhan_vien, xuat_bang_cong
 from ..services.rbac_service import AuthorizationService
-from ..services.app_cham_cong import MAX_APK_BYTES, MIME_APK, doc_thong_tin_app
+from ..services.app_cham_cong import MAX_APK_BYTES, MIME_APK, doc_thong_tin_app, doc_van_tay_header
 from ..services.may_cham_cong import COOKIE_MAX_AGE, COOKIE_MAY, COOKIE_PATH
 from ..storage import LuongTep
 from ..tai_len import doc_gioi_han
@@ -506,7 +506,7 @@ def delete_location(
 def my_status(request: Request, svc: Service, user: SelfUser) -> MyStatusOut:
     st = svc.my_status(user=user, may_token=request.cookies.get(COOKIE_MAY),
                        app=doc_thong_tin_app(request.headers),
-                       user_agent=request.headers.get("user-agent"))
+                       van_tay=doc_van_tay_header(request.headers))
     last = st.get("last_check")
     shift = st.get("shift")
     today = st.get("today")
@@ -548,8 +548,7 @@ def check(body: CheckIn, request: Request, response: Response, svc: Service,
         res = svc.check(user=user, luot=body.luot, latitude=body.latitude, longitude=body.longitude,
                         accuracy=body.accuracy, may_token=token, van_tay=body.van_tay,
                         user_agent=request.headers.get("user-agent"),
-                        app=doc_thong_tin_app(request.headers), gps_gia=body.gps_gia,
-                        la_dien_thoai=body.la_dien_thoai)
+                        app=doc_thong_tin_app(request.headers), gps_gia=body.gps_gia)
     except AttendanceError as exc:
         _raise(exc)
     # Mã mới (tự nhận / yêu cầu đổi máy) hoặc chấm thành công bằng máy cũ (gia hạn thêm 400 ngày).
@@ -1180,8 +1179,7 @@ def put_app_config(
     user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
 ) -> AppConfigOut:
     try:
-        res = svc.app_cfg.sua(actor=user, dien_thoai_phai_dung_app=body.dien_thoai_phai_dung_app,
-                              phien_ban_toi_thieu=body.phien_ban_toi_thieu, link_ios=body.link_ios)
+        res = svc.app_cfg.sua(actor=user, phien_ban_toi_thieu=body.phien_ban_toi_thieu, link_ios=body.link_ios)
     except AttendanceError as exc:
         _raise(exc)
     return AppConfigOut(**res)

@@ -354,8 +354,6 @@ class AttendanceAppConfig(Base):
     __tablename__ = "attendance_app_config"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    dien_thoai_phai_dung_app: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False,
-                                                           server_default="false")
     phien_ban_toi_thieu: Mapped[str] = mapped_column(String(20), nullable=False, default="1.0.0",
                                                      server_default="1.0.0")
     apk_key: Mapped[str | None] = mapped_column(String(300), nullable=True)

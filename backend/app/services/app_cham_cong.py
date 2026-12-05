@@ -52,6 +52,12 @@ def doc_thong_tin_app(headers) -> ThongTinApp | None:
     return ThongTinApp(ma=ma, he_dieu_hanh=he if he in ("android", "ios") else None, phien_ban=pb[:20])
 
 
+def doc_van_tay_header(headers) -> str | None:
+    """`X-Van-Tay` của web ở GET /me/status (luật K): đúng 64 hex mới nhận, sai dạng coi như không có."""
+    raw = (headers.get("x-van-tay") or "").strip()
+    return raw.lower() if _RE_MA_THIET_BI.match(raw) else None
+
+
 def phien_ban_hop_le(s: str | None) -> bool:
     return bool(s) and bool(_RE_PHIEN_BAN_HOP_LE.match(s.strip()))
 
@@ -90,7 +96,7 @@ class CauHinhApp:
         if row is not None:
             return row
         return SimpleNamespace(
-            dien_thoai_phai_dung_app=False, phien_ban_toi_thieu=PHIEN_BAN_MAC_DINH, apk_key=None,
+            phien_ban_toi_thieu=PHIEN_BAN_MAC_DINH, apk_key=None,
             apk_phien_ban=None, apk_ten_tep=None, apk_kich_thuoc=None, link_ios=None,
             updated_by=None, updated_at=None)
 
@@ -108,7 +114,6 @@ class CauHinhApp:
     def doc(self) -> dict:
         c = self.hien_tai()
         return {
-            "dien_thoai_phai_dung_app": bool(c.dien_thoai_phai_dung_app),
             "phien_ban_toi_thieu": c.phien_ban_toi_thieu,
             "link_ios": c.link_ios,
             "co_apk": bool(c.apk_key),
@@ -118,16 +123,12 @@ class CauHinhApp:
             "updated_at": c.updated_at,
         }
 
-    def sua(self, *, actor, dien_thoai_phai_dung_app: bool | None = None,
-            phien_ban_toi_thieu: str | None = None, link_ios: str | None = None) -> dict:
+    def sua(self, *, actor, phien_ban_toi_thieu: str | None = None, link_ios: str | None = None) -> dict:
         """Trường nào None thì giữ nguyên; `link_ios` rỗng ("") thì xoá link."""
         from .attendance_service import AttendanceValidationError
         cu = self.hien_tai()
         fields: dict = {}
         ghi: list[str] = []
-        if dien_thoai_phai_dung_app is not None and bool(cu.dien_thoai_phai_dung_app) != dien_thoai_phai_dung_app:
-            fields["dien_thoai_phai_dung_app"] = dien_thoai_phai_dung_app
-            ghi.append("Điện thoại phải dùng app: " + ("bật" if dien_thoai_phai_dung_app else "tắt"))
         if phien_ban_toi_thieu is not None:
             pb = phien_ban_toi_thieu.strip()
             if not phien_ban_hop_le(pb):
@@ -189,4 +190,4 @@ class CauHinhApp:
             stream, size, _ = get_storage().open_stream(c.apk_key)
         except StorageFileNotFound:
             raise AttendanceNotFound("Chưa có bản app Android.") from None
-        return stream, size, f"svn-cham-cong-{c.apk_phien_ban}.apk"
+        return stream, size, f"sao-viet-nhat-{c.apk_phien_ban}.apk"

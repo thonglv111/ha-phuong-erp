@@ -143,10 +143,8 @@ class CheckIn(BaseModel):
     # SHA-256 hex (64 ký tự) vân tay phần cứng do FE tính. Sai dạng / quá dài / không phải chuỗi ⇒ coi như
     # không gửi (None), KHÔNG 422: vân tay chỉ để giữ lại chờ duyệt, thiếu nó thì chấm vẫn chạy.
     van_tay: str | None = None
-    # App chấm công (05/12/2026). `gps_gia` chỉ có nghĩa khi request có header `X-App-Phien-Ban` (từ web
-    # bị bỏ qua). `la_dien_thoai` do trình duyệt tính (luật K), máy chủ còn tự xét User-Agent.
+    # App (05/12/2026). `gps_gia` chỉ có nghĩa khi request có header `X-App-Phien-Ban` (từ web bị bỏ qua).
     gps_gia: bool = False
-    la_dien_thoai: bool = False
 
     @field_validator("van_tay", mode="before")
     @classmethod
@@ -255,8 +253,6 @@ class MayChamOut(BaseModel):
     trang_thai_may_nay: str
     may_nay: DeviceOut | None = None
     may_dang_dung: DeviceOut | None = None
-    # Công tắc luật K đang bật (điện thoại phải chấm bằng app): web dùng để hiện băng "Tải app".
-    phai_dung_app: bool = False
 
 
 class DevicesOut(BaseModel):
@@ -743,7 +739,6 @@ class AppInfoOut(BaseModel):
 
 
 class AppConfigOut(BaseModel):
-    dien_thoai_phai_dung_app: bool
     phien_ban_toi_thieu: str
     link_ios: str | None = None
     co_apk: bool = False
@@ -760,6 +755,5 @@ class AppConfigOut(BaseModel):
 class AppConfigIn(BaseModel):
     """Trường nào bỏ trống (null) thì giữ nguyên; `link_ios` = "" thì xoá link."""
 
-    dien_thoai_phai_dung_app: bool | None = None
     phien_ban_toi_thieu: str | None = Field(default=None, max_length=20)
     link_ios: str | None = Field(default=None, max_length=500)

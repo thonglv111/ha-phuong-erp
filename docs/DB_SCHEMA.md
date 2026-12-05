@@ -2020,7 +2020,6 @@ Cài đặt app chấm công (05/12/2026): MỘT dòng, tạo lần đầu khi c
 | Column | Type (Py → SQL) | Key | Null | Default | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `Integer` → `INTEGER` | **PK** | no | auto | Khóa chính. |
-| `dien_thoai_phai_dung_app` | `Boolean` → `BOOLEAN` | — | no | `false` | Công tắc luật K: bật thì điện thoại / máy tính bảng không chấm công bằng web được. |
 | `phien_ban_toi_thieu` | `String(20)` → `VARCHAR(20)` | — | no | `1.0.0` | Luật M: `X-App-Phien-Ban` nhỏ hơn (so từng phần x.y.z) thì `POST /check` trả 400. |
 | `apk_key` | `String(300)` → `VARCHAR(300)` | — | yes | — | Khoá tệp APK trong `storage.py`. |
 | `apk_phien_ban` | `String(20)` → `VARCHAR(20)` | — | yes | — | Phiên bản của tệp APK đang phát. |

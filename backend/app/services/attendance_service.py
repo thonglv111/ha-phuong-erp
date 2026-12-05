@@ -1126,7 +1126,7 @@ class AttendanceService:
         return out
 
     def my_status(self, *, user, may_token: str | None = None, app=None,
-                  user_agent: str | None = None) -> dict:
+                  van_tay: str | None = None) -> dict:
         """What the self-check-in card needs: linked employee, next action, last check,
         whether any location is configured, ca hôm nay + tóm tắt công hôm nay."""
         emp = self.employees.get_by_user_id(user.id)
@@ -1151,7 +1151,7 @@ class AttendanceService:
             ot_mode = False
         else:
             next_action, block_reason, ot_mode = self._check_timing(emp.id, shift, work_day, now_local)
-        may = self.may.trang_thai_cho_man(emp, may_token, app=app, user_agent=user_agent)
+        may = self.may.trang_thai_cho_man(emp, may_token, app=app, van_tay=van_tay)
         if may["ly_do_chan"] is not None:
             # Máy đang chờ duyệt / là của người khác: lý do về máy đi trước (khớp luật chặn sớm ở `check`).
             block_reason = may["ly_do_chan"]
@@ -1220,8 +1220,7 @@ class AttendanceService:
 
     def check(self, *, user, latitude, longitude, accuracy=None, luot: str | None = None,
               may_token: str | None = None, van_tay: str | None = None,
-              user_agent: str | None = None, app=None, gps_gia: bool = False,
-              la_dien_thoai: bool = False) -> dict:
+              user_agent: str | None = None, app=None, gps_gia: bool = False) -> dict:
         """Attempt a GPS check-in/out. Returns a result dict; a log is created ONLY when
         the point is inside some active location's radius (chặn cứng), the browser did not
         report an approximate-location accuracy (`SAI_SO_GAN_DUNG_M`) and the browser is (or just
@@ -1235,15 +1234,14 @@ class AttendanceService:
         # Thứ tự kiểm (spec app chấm công 05/12/2026): M app cũ / thiếu mã máy, L GPS giả, K điện thoại
         # chấm web khi công tắc bật, rồi E+H chặn sớm theo cookie và mã điện thoại. Tất cả 400, không tạo gì
         # (riêng L ghi nhật ký).
-        ly_do = self.may.ly_do_chan_dau(app, user_agent, la_dien_thoai) if app is not None else None
+        ly_do = self.may.ly_do_chan_dau(app)
         if ly_do is not None:
             raise AttendanceValidationError(ly_do)
         self.may.kiem_gps_gia(user=user, emp=emp, app=app, gps_gia=gps_gia,
                               latitude=latitude, longitude=longitude)
-        if app is None:
-            ly_do = self.may.ly_do_chan_dau(None, user_agent, la_dien_thoai)
-            if ly_do is not None:
-                raise AttendanceValidationError(ly_do)
+        ly_do = self.may.ly_do_web_trung_may_app(emp, app, van_tay)
+        if ly_do is not None:
+            raise AttendanceValidationError(ly_do)
         may, cai_lai = self.may.kiem_cho_cham(emp, may_token, app)
         # Hai lượt bấm của cùng một người (bấm đúp, mạng chậm bấm lại, hai máy) xếp hàng ở đây.
         self.employees.khoa_de_cham(emp.id)

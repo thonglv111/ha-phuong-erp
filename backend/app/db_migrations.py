@@ -21213,7 +21213,6 @@ def _migrate_app_cham_cong(db: Session) -> None:
     if "attendance_app_config" not in bang:
         db.execute(text(
             f"CREATE TABLE attendance_app_config (id {khoa}, "
-            "dien_thoai_phai_dung_app BOOLEAN NOT NULL DEFAULT false, "
             "phien_ban_toi_thieu VARCHAR(20) NOT NULL DEFAULT '1.0.0', "
             "apk_key VARCHAR(300), apk_phien_ban VARCHAR(20), apk_ten_tep VARCHAR(200), "
             "apk_kich_thuoc INTEGER, link_ios VARCHAR(500), updated_by INTEGER, "

@@ -70,7 +70,7 @@ def _db_may_app(emp_id: int, ma_cookie: str, ma_thiet_bi: str, *, trang_thai="da
     db = SessionLocal()
     try:
         dev = AttendanceDevice(
-            employee_id=emp_id, token_hash=_bam(ma_cookie), ten_may="App SVN trên Android",
+            employee_id=emp_id, token_hash=_bam(ma_cookie), ten_may="App trên Android",
             trang_thai=trang_thai, van_tay=van_tay, loai="app", he_dieu_hanh="android",
             ma_thiet_bi=_bam(ma_thiet_bi), phien_ban_app="1.0.0",
             decided_by=None if trang_thai == "cho_duyet" else 1,
@@ -133,7 +133,7 @@ def test_app_lan_dau_tu_nhan_ghi_loai_ma_may_he_dieu_hanh_phien_ban(client):
         assert (d.loai, d.he_dieu_hanh, d.phien_ban_app) == ("app", "ios", "1.2.3")
         assert d.ma_thiet_bi == _bam(MA_1)  # băm, và chữ hoa được chuẩn hoá
         assert d.trang_thai == "dang_dung" and d.decided_by is None
-        assert d.ten_may == "App SVN trên iPhone"
+        assert d.ten_may == "App trên iPhone"
     finally:
         db.close()
     # Lượt sau bằng cookie: nâng phiên bản app lên bản đang dùng (xoá lượt cũ để khỏi vướng chống bấm lại).
@@ -316,44 +316,74 @@ def test_j_luot_chua_qua_kiem_tra_vung_thi_khong_tu_chuyen(client):
     assert _dem_may(emp) == 1 and not _nhat_ky("auto_switch_attendance_device")
 
 
-# --- K: công tắc điện thoại phải dùng app -------------------------------------------------------
+# --- K: web trùng vân tay điện thoại đã cài app của người khác ---------------------------------
+
+LOI_K = "Điện thoại này đã cài app cho tài khoản khác. Hãy chấm công bằng app trên điện thoại của bạn."
 
 
-def test_k_cong_tat_tat_thi_khong_chan_web_dien_thoai(client):
+def test_k_web_trung_van_tay_may_app_nguoi_khac_bi_chan_o_check_va_status(client):
     admin = _setup_cham(client)
-    _, tok = _nv(client, admin, "k-tat", "NV K Tat")
-    r = _cham(client, tok, ua=UA_ANDROID)
+    a, _ = _nv(client, admin, "k-a", "NV K A")
+    _db_may_app(a, "ck-k-a", MA_1, van_tay=VT_A)
+    b, tok_b = _nv(client, admin, "k-b", "NV K B")
+    dem_may, dem_log = _dem_may(), _dem_log(b)
+    r = _cham(client, tok_b, van_tay=VT_A)
+    assert r.status_code == 400 and r.json()["detail"] == LOI_K
+    assert _dem_may() == dem_may and _dem_log(b) == dem_log
+    client.cookies.clear()
+    st = client.get("/api/attendance/me/status", headers={**_h(tok_b), "X-Van-Tay": VT_A}).json()
+    assert st["can_check"] is False and st["check_block_reason"] == LOI_K
+    assert "phai_dung_app" not in st["may_cham"]
+    # Không gửi vân tay, hoặc gửi sai dạng: K không có gì để so, status không khoá.
+    for hd in ({}, {"X-Van-Tay": "xyz"}):
+        client.cookies.clear()
+        st = client.get("/api/attendance/me/status", headers={**_h(tok_b), **hd}).json()
+        assert st["check_block_reason"] != LOI_K
+
+
+def test_k_xet_ca_may_web_da_duyet(client):
+    admin = _setup_cham(client)
+    a, _ = _nv(client, admin, "k2-a", "NV K2 A")
+    _db_may_app(a, "ck-k2-a", MA_1, trang_thai="cho_duyet", van_tay=VT_A)
+    b, tok_b = _nv(client, admin, "k2-b", "NV K2 B")
+    _db_may(b, "ck-k2-b")  # máy web đã duyệt của B
+    r = _cham(client, tok_b, cookie="ck-k2-b", van_tay=VT_A)
+    assert r.status_code == 400 and r.json()["detail"] == LOI_K
+    assert _dem_log(b) == 0
+
+
+def test_k_khong_chan_khi_trung_may_app_cua_chinh_minh_may_web_nguoi_khac_hay_khong_gui_van_tay(client):
+    admin = _setup_cham(client)
+    # Trùng máy app của CHÍNH MÌNH (web của chủ app): không chặn.
+    a, tok_a = _nv(client, admin, "k3-a", "NV K3 A")
+    _db_may_app(a, "ck-k3-a", MA_1, van_tay=VT_A)
+    r = _cham(client, tok_a, cookie="ck-k3-a", van_tay=VT_A)
+    assert r.status_code == 200 and r.json()["success"] is True
+    # Trùng máy WEB của người khác: K không chặn (luật D giữ chờ duyệt).
+    c, _ = _nv(client, admin, "k3-c", "NV K3 C")
+    _db_may(c, "ck-k3-c", van_tay=VT_B)
+    d, tok_d = _nv(client, admin, "k3-d", "NV K3 D")
+    r = _cham(client, tok_d, van_tay=VT_B)
+    assert r.status_code == 200 and r.json()["may_cho_duyet"] is True
+    # Không gửi vân tay: không có gì để so.
+    e, tok_e = _nv(client, admin, "k3-e", "NV K3 E")
+    r = _cham(client, tok_e)
     assert r.status_code == 200 and r.json()["success"] is True
 
 
-def test_k_bat_cong_tat_chan_theo_ua_hoac_la_dien_thoai_may_tinh_van_qua(client):
+def test_k_khong_ap_len_request_cua_app(client):
     admin = _setup_cham(client)
-    cfg = _dat_cau_hinh(client, admin, dien_thoai_phai_dung_app=True)
-    assert cfg["dien_thoai_phai_dung_app"] is True
-    loi = ("Trên điện thoại phải chấm công bằng app SVN Chấm công. Tải app ở trang #tai-app.")
-    _, tok = _nv(client, admin, "k-bat", "NV K Bat")
-    for ua in (UA_ANDROID, UA_IPHONE, "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)"):
-        r = _cham(client, tok, ua=ua)
-        assert r.status_code == 400 and r.json()["detail"] == loi, ua
-    # Trình duyệt tự báo là điện thoại (bật "Trang cho máy tính" nên UA giả máy tính).
-    r = _goi(client, "POST", "/api/attendance/check", tok, ua=UA_MAY_TINH,
-             json={**TAI_XUONG, "la_dien_thoai": True})
-    assert r.status_code == 400 and r.json()["detail"] == loi
-    assert _dem_may() == 0
-    # Máy tính qua như cũ.
-    r = _cham(client, tok, ua=UA_MAY_TINH)
-    assert r.status_code == 200 and r.json()["success"] is True
-    # Status: băng "Tải app" của web + lý do khoá nút theo UA điện thoại.
-    st = _goi(client, "GET", "/api/attendance/me/status", tok, ua=UA_ANDROID).json()
-    assert st["may_cham"]["phai_dung_app"] is True
-    assert st["can_check"] is False and st["check_block_reason"] == loi
+    a, _ = _nv(client, admin, "k4-a", "NV K4 A")
+    _db_may_app(a, "ck-k4-a", MA_1, van_tay=VT_A)
+    b, tok_b = _nv(client, admin, "k4-b", "NV K4 B")
+    r = _cham_app(client, tok_b, hd=_hd(MA_2), van_tay=VT_A)  # app khác điện thoại: theo luật D
+    assert r.status_code == 200 and r.json()["may_cho_duyet"] is True
 
 
-def test_k_app_khong_bi_chan_boi_cong_tat(client):
+def test_web_tren_dien_thoai_van_cham_duoc_khi_khong_trung_may_app(client):
     admin = _setup_cham(client)
-    _dat_cau_hinh(client, admin, dien_thoai_phai_dung_app=True)
-    _, tok = _nv(client, admin, "k-app", "NV K App")
-    r = _cham_app(client, tok, hd=_hd(MA_1))
+    _, tok = _nv(client, admin, "k5-a", "NV K5 A")
+    r = _cham(client, tok, ua=UA_ANDROID, van_tay=VT_A)
     assert r.status_code == 200 and r.json()["success"] is True
 
 
@@ -400,7 +430,7 @@ def test_m_so_phien_ban_theo_tung_phan(client):
     _dat_cau_hinh(client, admin, phien_ban_toi_thieu="1.10.0")
     r = _cham_app(client, tok, cookie=ok.cookies.get(CK), hd=_hd(MA_1, "1.9.0"))
     assert r.status_code == 400
-    assert r.json()["detail"] == "Bản app đã cũ. Tải bản mới ở trang #tai-app."
+    assert r.json()["detail"] == "Bản app đã cũ. Hãy tải bản mới."
     st = _goi_app(client, "GET", "/api/attendance/me/status", tok, hd=_hd(MA_1, "1.9.0")).json()
     assert st["can_check"] is False and st["check_block_reason"].startswith("Bản app đã cũ")
 
@@ -430,6 +460,20 @@ def test_n_trung_voi_tinh_ca_dong_dang_dung_va_cho_duyet(client):
     theo = {x["employee_id"]: x for x in items}
     assert theo[a]["trung_voi"] == "NV Trung B" and theo[b]["trung_voi"] == "NV Trung A"
     assert theo[c]["trung_voi"] is None
+
+
+def test_n_hai_may_app_khac_ma_thiet_bi_khong_bao_trung_nhau(client):
+    admin = _setup_cham(client)
+    a, _ = _nv(client, admin, "n2-a", "NV N2 A")
+    b, _ = _nv(client, admin, "n2-b", "NV N2 B")
+    c, _ = _nv(client, admin, "n2-c", "NV N2 C")
+    _db_may_app(a, "ck-n2-a", MA_1, van_tay=VT_A)
+    _db_may_app(b, "ck-n2-b", MA_2, van_tay=VT_A)  # app khác điện thoại: không cảnh báo
+    _db_may(c, "ck-n2-c", van_tay=VT_A)            # máy web cùng vân tay: vẫn cảnh báo
+    items = client.get("/api/attendance/devices?trang_thai=dang_dung", headers=_h(admin)).json()["items"]
+    theo = {x["employee_id"]: x for x in items}
+    assert theo[a]["trung_voi"] == "NV N2 C" and theo[b]["trung_voi"] == "NV N2 C"
+    assert theo[c]["trung_voi"] in ("NV N2 A", "NV N2 B")
 
 
 # --- công khai / quyền --------------------------------------------------------------------------
@@ -464,7 +508,7 @@ def test_tai_apk_len_roi_tai_ve_khong_dang_nhap_va_xoa_tep_cu(client):
     d = client.get("/api/attendance/app/android.apk")
     assert d.status_code == 200 and d.content == b"PK\x03\x04-apk-1"
     assert d.headers["content-type"] == "application/vnd.android.package-archive"
-    assert d.headers["content-disposition"] == 'attachment; filename="svn-cham-cong-1.0.2.apk"'
+    assert d.headers["content-disposition"] == 'attachment; filename="sao-viet-nhat-1.0.2.apk"'
 
     r2 = client.post("/api/attendance/app-config/apk", headers=_h(admin), data={"phien_ban": "1.0.3"},
                      files={"file": ("svn2.apk", b"PK-moi", "application/octet-stream")})
@@ -496,7 +540,7 @@ def test_app_config_can_o_quyen_duyet_may(client):
     client.cookies.clear()
     assert client.get(url).status_code == 401
     assert client.get(url, headers=_h(tok)).status_code == 403
-    assert client.put(url, headers=_h(tok), json={"dien_thoai_phai_dung_app": True}).status_code == 403
+    assert client.put(url, headers=_h(tok), json={"phien_ban_toi_thieu": "1.0.1"}).status_code == 403
     assert client.post(url + "/apk", headers=_h(tok), data={"phien_ban": "1.0.0"},
                        files={"file": ("a.apk", b"x", "application/octet-stream")}).status_code == 403
     assert client.get(url, headers=_h(admin)).status_code == 200
@@ -507,9 +551,9 @@ def test_app_config_sua_va_kiem_dang_nhap_lieu(client):
     cfg = _dat_cau_hinh(client, admin, phien_ban_toi_thieu="1.2.0",
                         link_ios="https://testflight.apple.com/join/abc")
     assert cfg["phien_ban_toi_thieu"] == "1.2.0" and cfg["link_ios"].endswith("/abc")
-    assert cfg["dien_thoai_phai_dung_app"] is False
+    assert "dien_thoai_phai_dung_app" not in cfg
     # Trường bỏ trống giữ nguyên; link rỗng thì xoá.
-    cfg = _dat_cau_hinh(client, admin, dien_thoai_phai_dung_app=True, link_ios="")
+    cfg = _dat_cau_hinh(client, admin, link_ios="")
     assert cfg["phien_ban_toi_thieu"] == "1.2.0" and cfg["link_ios"] is None
     assert client.put("/api/attendance/app-config", headers=_h(admin),
                       json={"phien_ban_toi_thieu": "abc"}).status_code == 400
@@ -573,8 +617,8 @@ def test_migration_app_cham_cong_chay_hai_lan_khong_loi():
                           ).one() == ("web", None, None, None)
         db.execute(text("INSERT INTO attendance_app_config (id) VALUES (1)"))
         db.commit()
-        assert db.execute(text("SELECT dien_thoai_phai_dung_app, phien_ban_toi_thieu FROM attendance_app_config")
-                          ).one() == (0, "1.0.0")
+        assert db.execute(text("SELECT phien_ban_toi_thieu FROM attendance_app_config")
+                          ).one() == ("1.0.0",)
     # DB chưa có bảng máy: chỉ dựng bảng cài đặt, không lỗi.
     engine2 = create_engine("sqlite+pysqlite:///:memory:")
     with Session(engine2) as db:
