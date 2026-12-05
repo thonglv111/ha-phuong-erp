@@ -224,6 +224,25 @@ def test_cham_tu_trinh_duyet_khac_tao_dung_mot_yeu_cau_roi_huy_cai_cu(client, mo
     assert ok.json()["success"] is True and ok.json()["log"]["device_id"] == id_cu
 
 
+def test_cham_ra_tu_trinh_duyet_khac_cung_bi_giu_cham_ra_bang_may_minh_thanh_cong(client, monkeypatch):
+    from app.services.attendance_service import AttendanceService
+    admin = _setup_cham(client)
+    emp_id, tok, ck, dev_id = _chu_hop_le(client, admin, "nv-ra", "NV Cham Ra")
+    vao = _cham(client, tok, cookie=ck)
+    assert vao.json()["success"] is True and vao.json()["check_type"] == "in"
+    # Ngay sau lượt vào (trong 90 giây, KHÔNG tắt chống bấm lại): trình duyệt khác chấm RA vẫn bị giữ.
+    r = _cham(client, tok, ua=UA_IPHONE)
+    b = r.json()
+    assert r.status_code == 200 and b["success"] is False and b["may_cho_duyet"] is True
+    assert b["log"] is None and CK in r.cookies
+    assert _dem_log(emp_id) == 1 and _dem_may(emp_id, "cho_duyet") == 1
+    # Chấm RA bằng máy mình (tắt chống bấm lại để lượt ra không bị coi là bấm lại) ⇒ thành công.
+    monkeypatch.setattr(AttendanceService, "CHONG_BAM_LAI_GIAY", 0)
+    ra = _cham(client, tok, cookie=ck)
+    assert ra.json()["success"] is True and ra.json()["check_type"] == "out"
+    assert ra.json()["log"]["device_id"] == dev_id and _dem_log(emp_id) == 2
+
+
 def test_may_bi_thu_hoi_thi_lan_sau_gui_yeu_cau_khong_tu_nhan(client):
     admin = _setup_cham(client)
     emp_id, tok = _nv(client, admin, "nv-thu-hoi", "NV Thu Hoi")

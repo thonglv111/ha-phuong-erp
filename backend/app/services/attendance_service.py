@@ -1227,7 +1227,9 @@ class AttendanceService:
         self.employees.khoa_de_cham(emp.id)
         now_local = datetime.now(timezone.utc).astimezone(VN_TZ)
         luot = luot if luot in (CHECK_IN, CHECK_OUT) else None
-        vua_cham = self._luot_vua_cham(emp.id, now_local, luot)
+        # Chỉ máy hợp lệ mới được nhận lại "lượt vừa chấm": trình duyệt khác (kể cả chấm RA) đi tiếp xuống
+        # kiểm tra giờ/vùng rồi bị giữ chờ duyệt, không có ngoại lệ cho lượt ra.
+        vua_cham = self._luot_vua_cham(emp.id, now_local, luot) if may is not None else None
         if vua_cham is not None:
             return vua_cham
         shift, work_day = self._shift_for_check(emp, now_local)
