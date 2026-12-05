@@ -463,11 +463,6 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
       hint: "Cho phép duyệt, từ chối phiếu đi muộn / về sớm của người khác và khai hộ. Tự xin cho mình thì không cần.",
     },
     {
-      key: "can_approve_devices",
-      label: "Duyệt máy chấm công",
-      hint: "Mở tab Máy chấm công: duyệt, từ chối, thu hồi máy chấm công của nhân viên.",
-    },
-    {
       key: "can_manage_locations",
       label: "Điểm chấm công",
       hint: "Cho phép mở tab Điểm chấm công (vị trí, bán kính). Lưu ý: muốn thêm, sửa phải chọn phạm vi “Tất cả”.",
@@ -488,6 +483,11 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
       key: "can_approve",
       label: "Duyệt yêu cầu chỉnh công",
       hint: "Cho phép: mở tab Yêu cầu chỉnh công; duyệt, từ chối yêu cầu sửa giờ chấm của người khác trong phạm vi. Lưu ý: tự gửi yêu cầu cho mình chỉ cần Thao tác.",
+    },
+    {
+      key: "can_approve_devices",
+      label: "Duyệt máy chấm công",
+      hint: "Mở tab Máy chấm công: duyệt, từ chối, thu hồi máy chấm công của nhân viên.",
     },
     {
       key: "can_adjust",
