@@ -482,6 +482,25 @@ export function MyCheckIn({
 
             {status.may_cham && <DongMayCham token={token} may={status.may_cham} onDoi={load} />}
 
+            {/* Lỗi định vị và kết quả lượt chấm đứng NGAY TRÊN nút chấm: người dùng đang nhìn nút, không phải
+                cuộn xuống đáy thẻ mới thấy (chủ dự án góp ý 06/12/2026 trên điện thoại). */}
+            {geoErr && (
+              <div className="banner banner--error cc-tb-cham" role="alert">
+                <span className="cc-tb-cham__chu">{geoErr}</span>
+                <span className="cc-tb-cham__nut">
+                  {loiCanTaiApp(geoErr) && <NutTaiApp />}
+                  <button type="button" className="btn btn--ghost" onClick={refreshPreview} disabled={locating}>
+                    <RefreshCw size={12} className={locating ? "cc-animate-spin" : ""} /> Thử lại
+                  </button>
+                </span>
+              </div>
+            )}
+            {result && (
+              <div className={`banner ${result.success ? "banner--success" : "banner--warn"} cc-tb-cham`} role="status">
+                <span className="cc-tb-cham__chu">{result.message}</span>
+              </div>
+            )}
+
             {/* Glow Pulsing Radar Button */}
             <div className="cc-radar-container" style={{ margin: "24px 0" }}>
               {!btnDisabled && (
@@ -608,32 +627,6 @@ export function MyCheckIn({
                 </button>
               )}
             </div>
-
-            {geoErr && (
-              <div
-                className="banner banner--error"
-                style={{ marginTop: 12, width: "100%" }}
-              >
-                {geoErr}{" "}
-                {loiCanTaiApp(geoErr) && <NutTaiApp />}
-                <button
-                  className="btn btn--ghost"
-                  style={{ marginLeft: 8, display: "inline-flex", alignItems: "center", gap: 4 }}
-                  onClick={refreshPreview}
-                  disabled={locating}
-                >
-                  <RefreshCw size={12} className={locating ? "cc-animate-spin" : ""} /> Thử lại
-                </button>
-              </div>
-            )}
-            {result && (
-              <div
-                className={`banner ${result.success ? "banner--ok" : "banner--warn"}`}
-                style={{ marginTop: 12, width: "100%" }}
-              >
-                {result.message}
-              </div>
-            )}
 
             {canDatDiem &&
               (!status.locations_configured ||
