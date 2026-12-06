@@ -145,14 +145,15 @@ class MayChamCong:
         """`trang_thai_may_nay` của trình duyệt này đối với `emp`:
         `dang_dung` | `chua_co_may` (chấm sẽ tự nhận) | `can_duyet` (chấm sẽ gửi yêu cầu đổi máy) |
         `cho_duyet` | `cua_nguoi_khac`. Cookie là máy đã `tu_choi`/`huy`/`thu_hoi` (của mình hay của
-        ai) hay không khớp máy nào thì không nói lên điều gì, xét theo việc người đó từng có máy chưa."""
+        ai) hay không khớp máy nào thì không nói lên điều gì, xét theo việc người đó ĐANG có máy dùng không
+        (máy bị thu hồi thì như chưa có máy, chủ dự án chốt 06/12/2026)."""
         if dev is not None:
             if dev.employee_id != emp.id:
                 if dev.trang_thai in (DEV_CHO_DUYET, DEV_DANG_DUNG):
                     return "cua_nguoi_khac"
             elif dev.trang_thai in (DEV_DANG_DUNG, DEV_CHO_DUYET):
                 return dev.trang_thai
-        return "can_duyet" if self.repo.da_tung_co_may(emp.id) else "chua_co_may"
+        return "can_duyet" if self.repo.devices_of_employee(emp.id, DEV_DANG_DUNG) else "chua_co_may"
 
     @staticmethod
     def ly_do_chan(trang_thai: str, *, app: bool = False) -> str | None:
@@ -258,21 +259,17 @@ class MayChamCong:
             chuyen = self._thu_chuyen_sang_app(user=user, emp=emp, app=app, van_tay=van_tay, now=now)
             if chuyen is not None:
                 return chuyen
-        chua_tung = not self.repo.da_tung_co_may(emp.id)
-        if chua_tung:
+        # Không có máy đang dùng (chưa từng có, hoặc máy cũ đã bị thu hồi) ⇒ tự nhận như lần đầu (luật B).
+        dang = self.repo.devices_of_employee(emp.id, DEV_DANG_DUNG)
+        if not dang:
             trung = self.repo.may_trung_van_tay(van_tay, tru_employee_id=emp.id) if van_tay else []
             if not trung:
                 return self._tu_nhan(user=user, emp=emp, ua=ua, van_tay=van_tay, now=now, app=app)
             thong_bao = "Máy này cần người duyệt xác nhận trước khi chấm. Đã gửi yêu cầu, chờ duyệt."
             ghi_chu = "trùng vân tay"
         else:
-            dang = self.repo.devices_of_employee(emp.id, DEV_DANG_DUNG)
-            if dang:
-                thong_bao = (f"Máy chấm công của bạn là \"{dang[0].ten_may}\". "
-                             "Đã gửi yêu cầu đổi sang máy này, chờ duyệt.")
-            else:
-                thong_bao = ("Máy chấm công cũ của bạn đã bị thu hồi. "
-                             "Đã gửi yêu cầu dùng máy này, chờ duyệt.")
+            thong_bao = (f"Máy chấm công của bạn là \"{dang[0].ten_may}\". "
+                         "Đã gửi yêu cầu đổi sang máy này, chờ duyệt.")
             ghi_chu = ""
         # Mỗi người tối đa MỘT yêu cầu chờ: yêu cầu cũ (ở trình duyệt khác) chuyển `huy`.
         cu = self.repo.devices_of_employee(emp.id, DEV_CHO_DUYET)
@@ -326,7 +323,8 @@ class MayChamCong:
 
     def _tu_nhan(self, *, user, emp, ua: str, van_tay: str | None, now,
                  app: ThongTinApp | None = None) -> dict:
-        """Luật B: người chưa từng có máy mà chấm hợp lệ ⇒ máy này thành máy `dang_dung` ngay."""
+        """Luật B: người không có máy đang dùng (chưa từng có, hoặc đã bị thu hồi) mà chấm hợp lệ ⇒ máy này
+        thành máy `dang_dung` ngay."""
         for c in self.repo.devices_of_employee(emp.id, DEV_CHO_DUYET):
             self.repo.update_device(c, trang_thai=DEV_HUY)
         ma = sinh_ma()
