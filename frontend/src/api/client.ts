@@ -4007,6 +4007,8 @@ export interface ModuleCapability {
   can_view_timesheet?: boolean;
   can_approve_late_early?: boolean;
   can_approve_devices?: boolean;
+  /** Xem ảnh chấm công, bỏ lượt chấm (mg 0506). */
+  can_view_face?: boolean;
   can_manage_locations?: boolean;
   can_manage_shifts?: boolean;
   can_manage_calendar?: boolean;
@@ -4089,6 +4091,8 @@ export interface PermissionRow {
   can_view_timesheet?: boolean;
   can_approve_late_early?: boolean;
   can_approve_devices?: boolean;
+  /** Xem ảnh chấm công, bỏ lượt chấm (mg 0506). */
+  can_view_face?: boolean;
   can_manage_locations?: boolean;
   can_manage_shifts?: boolean;
   can_manage_calendar?: boolean;

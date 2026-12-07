@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Res
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
+from .. import phan_he
 from ..config import settings
 from ..phan_he import APP_DIEN_THOAI, CHAM_CONG, chan_khi_tat
 from ..deps import (
@@ -234,8 +235,25 @@ def _raise(exc: Exception) -> None:
     raise exc
 
 
-def _log_out(log, emp_names: dict[int, str], loc_names: dict[int, str]) -> AttendanceLogOut:
+def _an_mat(log, *, anh: bool = True, ket_qua: bool = False) -> AttendanceLogOut:
+    """Bản trả ra của một lượt. Mặc định là bản CỦA CHÍNH NGƯỜI CHẤM: thấy ảnh mình, KHÔNG thấy kết
+    quả so mặt. Cờ `khuon_mat` tắt thì không trả gì về ảnh. Gác ở đây vì ẩn trên màn mà số còn trong
+    JSON là lộ."""
     out = AttendanceLogOut.model_validate(log)
+    bat = not phan_he.tat(phan_he.KHUON_MAT)
+    if not (bat and anh):
+        out.anh_url = None
+    if not (bat and ket_qua):
+        out.mat_ket_qua = None
+        out.mat_giong_ten = None
+    return out
+
+
+def _log_out(log, emp_names: dict[int, str], loc_names: dict[int, str], *,
+             anh: bool = True, ket_qua: bool = False) -> AttendanceLogOut:
+    out = _an_mat(log, anh=anh, ket_qua=ket_qua)
+    if ket_qua and not phan_he.tat(phan_he.KHUON_MAT) and log.mat_giong_employee_id is not None:
+        out.mat_giong_ten = emp_names.get(log.mat_giong_employee_id)
     out.employee_name = emp_names.get(log.employee_id)
     if log.work_location_id is not None:
         out.location_name = loc_names.get(log.work_location_id)
@@ -514,7 +532,7 @@ def my_status(request: Request, svc: Service, user: SelfUser) -> MyStatusOut:
         can_check=st.get("can_check", False),
         check_block_reason=st.get("check_block_reason"),
         may_cham=MayChamOut(**st["may_cham"]) if st.get("may_cham") is not None else None,
-        last_check=AttendanceLogOut.model_validate(last) if last is not None else None,
+        last_check=_an_mat(last) if last is not None else None,
         locations_configured=st["locations_configured"],
         shift=(MyShiftOut(id=shift.id, name=shift.name,
                           start_time=min_to_hhmm(shift.start_minute),
@@ -544,7 +562,7 @@ def check(body: CheckIn, request: Request, response: Response, svc: Service,
         res = svc.check(user=user, luot=body.luot, latitude=body.latitude, longitude=body.longitude,
                         accuracy=body.accuracy, may_token=token, van_tay=body.van_tay,
                         user_agent=request.headers.get("user-agent"),
-                        app=doc_thong_tin_app(request.headers), gps_gia=body.gps_gia)
+                        app=doc_thong_tin_app(request.headers), gps_gia=body.gps_gia, anh=body.anh)
     except AttendanceError as exc:
         _raise(exc)
     # Mã mới (tự nhận / yêu cầu đổi máy) hoặc chấm thành công bằng máy cũ (gia hạn thêm 400 ngày).
@@ -565,7 +583,7 @@ def check(body: CheckIn, request: Request, response: Response, svc: Service,
                           if nearest is not None else None),
         vi_tri_gan_dung=res.get("vi_tri_gan_dung", False),
         message=res["message"],
-        log=AttendanceLogOut.model_validate(res["log"]) if res["log"] is not None else None,
+        log=_an_mat(res["log"]) if res["log"] is not None else None,
         may_cho_duyet=bool(res.get("may_cho_duyet", False)),
     )
 
@@ -636,8 +654,13 @@ def list_logs(
                                 page=page, size=size)
     loc_names = {l.id: l.name for l in svc.list_locations()}
     # Tên nhân viên cả trang MỘT truy vấn (trước 26/10/2026 mỗi người một câu).
-    emp_names = {eid: e.full_name for eid, e in employees.map_by_ids({l.employee_id for l in logs}).items()}
-    return AttendanceLogsOut(items=[_log_out(l, emp_names, loc_names) for l in logs],
+    xem_mat = authz.can(user, MODULE, "view_face")
+    can_ten = {l.employee_id for l in logs}
+    if xem_mat:
+        can_ten |= {l.mat_giong_employee_id for l in logs if l.mat_giong_employee_id is not None}
+    emp_names = {eid: e.full_name for eid, e in employees.map_by_ids(can_ten).items()}
+    return AttendanceLogsOut(items=[_log_out(l, emp_names, loc_names, anh=xem_mat, ket_qua=xem_mat)
+                                    for l in logs],
                              total=total, page=page, size=size)
 
 

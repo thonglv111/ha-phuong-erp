@@ -16,10 +16,14 @@ import json
 import math
 from datetime import date, datetime, time as dtime, timedelta, timezone
 
+from .. import phan_he
+from . import anh_cham_cong
 from ..models.attendance import (
     APERIOD_DRAFT,
     APERIOD_LOCKED,
     CHECK_IN,
+    MAT_CHO,
+    MAT_KHONG_ANH,
     CHECK_OUT,
     CHECK_TYPES,
     FAULT_DUYET,
@@ -1220,7 +1224,8 @@ class AttendanceService:
 
     def check(self, *, user, latitude, longitude, accuracy=None, luot: str | None = None,
               may_token: str | None = None, van_tay: str | None = None,
-              user_agent: str | None = None, app=None, gps_gia: bool = False) -> dict:
+              user_agent: str | None = None, app=None, gps_gia: bool = False,
+              anh: str | None = None) -> dict:
         """Attempt a GPS check-in/out. Returns a result dict; a log is created ONLY when
         the point is inside some active location's radius (chặn cứng), the browser did not
         report an approximate-location accuracy (`SAI_SO_GAN_DUNG_M`) and the browser is (or just
@@ -1313,10 +1318,20 @@ class AttendanceService:
                 "cookie_token": giu["cookie_token"], "bao_nguoi_duyet": giu["bao_nguoi_duyet"],
             }
         may = chon["may"]
+        # Ảnh khuôn mặt (spec 08/12/2026): chỉ lưu ở đúng đây, khi lượt chắc chắn được ghi. Không lưu
+        # được ảnh thì vẫn ghi lượt, mang `khong_anh`. Cờ tắt: bỏ qua ảnh gửi lên.
+        anh_url, mat_ket_qua, so_mat = None, None, None
+        if not phan_he.tat(phan_he.KHUON_MAT):
+            du_lieu = anh_cham_cong.giai_ma(anh)
+            if du_lieu is not None:
+                anh_url = anh_cham_cong.luu_anh(emp.id, du_lieu)
+            mat_ket_qua = MAT_CHO if anh_url else MAT_KHONG_ANH
+            if anh_url:
+                so_mat = lambda moi: anh_cham_cong.gui_so_mat(self.attendance.db, moi.id)  # noqa: E731
         log = self.attendance.create_log(
             employee_id=emp.id, work_location_id=nearest.id, check_type=check_type,
             latitude=lat, longitude=lon, distance_m=distance, accuracy_m=sai_so, within_range=True,
-            device_id=may.id,
+            device_id=may.id, anh_url=anh_url, mat_ket_qua=mat_ket_qua, truoc_commit=so_mat,
         )
         self.may.ghi_nhan_dung(may, van_tay, app)
         suffix = " TĂNG CA" if ot_mode else ""

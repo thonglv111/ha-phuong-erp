@@ -111,6 +111,16 @@ class AttendanceLogOut(BaseModel):
     within_range: bool = True
     note: str | None = None
     device_id: int | None = None  # máy chấm công đã dùng (04/12/2026)
+    # Ảnh khuôn mặt (08/12/2026). Router xoá `anh_url`, `mat_*` tuỳ người gọi (xem `_an_mat`).
+    anh_url: str | None = None
+    mat_ket_qua: str | None = None
+    mat_giong_ten: str | None = None        # filled by the router
+    bo_luc: datetime | None = None
+    bo_ly_do: str | None = None
+
+    @field_serializer("bo_luc")
+    def _utc_bo_luc(self, dt: datetime | None) -> str | None:
+        return None if dt is None else self._utc_checked_at(dt)
 
     @field_serializer("checked_at")
     def _utc_checked_at(self, dt: datetime) -> str:
@@ -145,6 +155,14 @@ class CheckIn(BaseModel):
     van_tay: str | None = None
     # App (05/12/2026). `gps_gia` chỉ có nghĩa khi request có header `X-App-Phien-Ban` (từ web bị bỏ qua).
     gps_gia: bool = False
+    # Ảnh khuôn mặt: JPEG base64, không tiền tố `data:`. Hỏng kiểu gì cũng KHÔNG 422 — coi như không
+    # gửi (`anh_cham_cong.giai_ma` kiểm nội dung).
+    anh: str | None = None
+
+    @field_validator("anh", mode="before")
+    @classmethod
+    def _anh_la_chuoi(cls, v):
+        return v if isinstance(v, str) else None
 
     @field_validator("van_tay", mode="before")
     @classmethod

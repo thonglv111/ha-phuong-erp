@@ -173,10 +173,12 @@ jobs:
               exit 1
             fi
 
-            # App điện thoại chỉ bật ở staging (nhánh dev); production không đặt ⇒ false trong docker-compose.yml.
+            # App điện thoại và ảnh khuôn mặt chỉ bật ở staging (nhánh dev); production không đặt ⇒ false trong docker-compose.yml.
             # Chỉ repo Sao Việt Nhật: In Hà Phương nhận file này qua merge nhưng ẩn app ở cả staging lẫn prod.
             if [ "${{ github.ref_name }}" = "dev" ] && [ "${{ github.repository }}" = "thonglv111/sao-viet-erp" ]; then
               export APP_DIEN_THOAI=true
+              # Chấm công ảnh khuôn mặt: cùng luật, chỉ staging của Sao Việt Nhật.
+              export KHUON_MAT=true
               export IOS_TESTFLIGHT_LINK="${{ vars.IOS_TESTFLIGHT_LINK }}"
             fi
 

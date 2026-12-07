@@ -198,6 +198,7 @@ gets on that module.
 | `can_view_timesheet` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0194) — tab **Bảng công tháng**: lưới người × ngày của cả phạm vi, chứa nút Chốt kỳ công. Công cụ QUẢN LÝ, cùng hạng với Bảng lương — thợ mở màn Chấm công để bấm giờ nhưng không được thấy công cả xưởng. Tách khỏi `can_read` (nay = mở màn + ba tab của chính mình). |
 | `can_approve_late_early` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0194) — tab con **Duyệt phiếu đi muộn / về sớm / nghỉ nửa buổi** của người khác (khai hộ = duyệt luôn). Gộp từ khoá `di_muon` cũ: nó vốn là một tab của màn này, không phải một màn riêng. |
 | `can_approve_devices` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0499) — tab **Máy chấm công**: duyệt, từ chối, thu hồi máy chấm công của nhân viên. Tách khỏi `can_approve` (Duyệt yêu cầu chỉnh công); mg 0499 bật cho mọi vai đang có `can_approve` ở dòng Chấm công. |
+| `can_view_face` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0506) — **Xem ảnh chấm công, bỏ lượt chấm**. Mọi vai mặc định tắt, không rót từ ô nào; phạm vi theo dòng Chấm công. |
 | `can_manage_locations` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0194) — tab **Điểm chấm công**. Tách từ `can_update` ("Cấu hình chấm công") vốn mở một lúc ba tab. |
 | `can_manage_shifts` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0194) — tab **Khai ca**. Tách từ `can_update`. |
 | `can_manage_calendar` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0194) — tab **Lịch & Ngày lễ**. Tách từ `can_update`. |
@@ -1845,16 +1846,45 @@ mét quanh BẤT KỲ điểm `is_active` nào (kiểm khoảng cách Haversine 
 | `created_by_user_id` | `Integer` → `INTEGER`                                  | —                                | yes  | —              | User (HCNS) thực hiện điều chỉnh. Migration 0016.                                                                       |
 | `created_at`         | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | —                                | no   | now (UTC)      | Khi ghi máy.                                                                                                            |
 | `device_id`          | `Integer` → `INTEGER`                                  | **FK→attendance_devices.id**     | yes  | —              | Máy chấm công đã dùng cho lượt này (ON DELETE SET NULL). NULL = lượt cũ (trước khi luôn bắt buộc máy) / chấm tay. Migration 0498. |
+| `anh_url` | `String(300)` → `VARCHAR(300)` | — | yes | — | Ảnh mặt gửi kèm lượt chấm, dạng `/api/files/cham-cong-anh/<employee_id>/<tên>.jpg`. NULL = không có ảnh / đã xoá theo hạn. Migration 0505. |
+| `mat_ket_qua` | `String(20)` → `VARCHAR(20)` | **IX** (cùng `checked_at`) | yes | — | Kết quả so mặt: `cho`, `dung`, `khong_dung`, `khong_ro`, `khong_anh`, `khong_chac`, `loi`; NULL = không áp dụng (cờ tắt, lượt cũ, chấm tay). Chỉ `khong_dung`, `khong_ro`, `khong_anh` ra nhãn. Migration 0505. |
+| `mat_diem` | `Float` → `FLOAT` | — | yes | — | Độ giống với ảnh mẫu. Migration 0505. |
+| `mat_giong_employee_id` | `Integer` → `INTEGER` | — | yes | — | Nhân viên mà mặt trong ảnh giống (khoá mềm, không FK). Migration 0505. |
+| `bo_luc` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Lúc lượt bị bỏ; NULL = lượt còn tính. Migration 0505. |
+| `bo_boi_user_id` | `Integer` → `INTEGER` | — | yes | — | User bỏ lượt (khoá mềm, không FK). Migration 0505. |
+| `bo_ly_do` | `String(300)` → `VARCHAR(300)` | — | yes | — | Lý do bỏ lượt. Migration 0505. |
 
 **Keys & indexes**
 
 - Primary key: `id`.
-- Indexes: `ix_attendance_logs_employee_id`, `ix_attendance_logs_work_location_id`, `ix_attendance_logs_checked_at`.
+- Indexes: `ix_attendance_logs_employee_id`, `ix_attendance_logs_work_location_id`, `ix_attendance_logs_checked_at`, `ix_attendance_logs_emp_checked` (`employee_id`, `checked_at`), `ix_attendance_logs_mat_checked` (`mat_ket_qua`, `checked_at`).
 - Foreign keys: `employee_id FK→employees.id` (CASCADE), `work_location_id FK→work_locations.id` (SET NULL).
 
 **Relationships**
 
 - Many logs belong to one `employees` (cascade delete) and reference one `work_locations`.
+
+---
+
+### `employee_khuon_mat`
+
+**Purpose:** ảnh mẫu khuôn mặt để so với ảnh chấm công, một dòng một nhân viên (spec 08/12/2026, migration 0505). Hàng đợi so mặt nằm trong schema `pgmq` (hàng `cham_cong_mat`, cài bằng `backend/app/sql/pgmq.sql`), không phải bảng của model.
+
+| Column | Type (Py → SQL) | Key | Null | Default | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` / `SERIAL` | **PK** | no | auto | Khóa chính. |
+| `employee_id` | `Integer` → `INTEGER` | **FK→employees.id**, **UQ** | no | — | Chủ ảnh mẫu; `ON DELETE CASCADE`. |
+| `anh_url` | `String(300)` → `VARCHAR(300)` | — | no | — | `/api/files/cham-cong-mau/<employee_id>/<tên>.jpg`, bản chép riêng của ảnh lượt. |
+| `vector` | `LargeBinary` → `BLOB` / `BYTEA` | — | yes | — | 128 số float32; NULL khi nhân sự vừa đổi ảnh mẫu và chưa tính. |
+| `nguon` | `String(10)` → `VARCHAR(10)` | — | no | — | `tu_dong` (ảnh rõ mặt đầu tiên) / `nhan_su` (nhân sự đổi). |
+| `log_id` | `Integer` → `INTEGER` | — | yes | — | Lượt chấm cho ra ảnh mẫu (khoá mềm). |
+| `cap_nhat_boi_user_id` | `Integer` → `INTEGER` | — | yes | — | User đổi ảnh mẫu; NULL khi tự động. |
+| `updated_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Lần đổi gần nhất. |
+
+**Keys & indexes**
+
+- Primary key: `id`.
+- Unique: `employee_id`.
 
 ---
 

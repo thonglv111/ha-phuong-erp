@@ -188,9 +188,14 @@ class AttendanceRepository:
 
     # --- attendance_logs ----------------------------------------------------
 
-    def create_log(self, **fields) -> AttendanceLog:
+    def create_log(self, *, truoc_commit=None, **fields) -> AttendanceLog:
+        """`truoc_commit(log)` chạy khi lượt đã có id mà CHƯA commit — để việc đi kèm (gửi so mặt)
+        nằm chung một commit với lượt."""
         log = AttendanceLog(**fields)
         self.db.add(log)
+        if truoc_commit is not None:
+            self.db.flush()
+            truoc_commit(log)
         self.db.commit()
         self.db.refresh(log)
         return log
