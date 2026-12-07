@@ -39,10 +39,10 @@ import { MyHistoryModal } from "../modals/MyHistoryModal";
 import {
   fmtDateTime,
   fmtElapsed,
-  getPosition,
   geoErrText,
   kiemSaiSoDatDiem,
 } from "../shared/helpers";
+import { layMauTrinhDuyet, taoBoDoViTri, type LayMau } from "../shared/doViTri";
 
 // --- Tab: Chấm công của tôi -------------------------------------------------
 
@@ -51,17 +51,22 @@ function tenCa(ten: string): string {
   return /^ca(\s|$)/i.test(ten.trim()) ? ten : `Ca ${ten}`;
 }
 
+const dungPlugin = () => trongApp() && appDangBat();
+
 /** Trong app vị trí PHẢI lấy bằng plugin native (có cờ vị trí giả), không dùng
  *  `navigator.geolocation`; ngoài app giữ cách cũ. */
-async function layViTriCham(): Promise<{ pos: GeolocationPosition; gpsGia: boolean }> {
-  if (!trongApp() || !appDangBat()) return { pos: await getPosition(), gpsGia: false };
+const layViTriCham: LayMau = async (tuyChon) => {
+  if (!dungPlugin()) return layMauTrinhDuyet(tuyChon);
   const v = await viTriApp();
   const pos = {
     coords: { latitude: v.latitude, longitude: v.longitude, accuracy: v.accuracy },
     timestamp: Date.now(),
   } as unknown as GeolocationPosition;
   return { pos, gpsGia: v.gpsGia };
-}
+};
+
+// Đặt ngoài component: rời màn rồi vào lại lúc plugin còn đang lấy vị trí thì chờ đúng lượt đó.
+const boDo = taoBoDoViTri(layViTriCham, () => !dungPlugin());
 
 /** Link nhỏ "Tải app" dưới lời báo luật M: mở trang công khai ở tab mới để khỏi mất màn đang xem. */
 function NutTaiApp() {
@@ -157,32 +162,40 @@ export function MyCheckIn({
   }, []);
 
   // Vòng geofence "sống": lấy GPS + dry-run tới server (không ghi log) để biết trong/ngoài vùng.
+  const xemTruoc = useCallback(
+    (pos: GeolocationPosition) =>
+      api.attendance.preview(token, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+    [token],
+  );
   const refreshPreview = useCallback(async () => {
     setLocating(true);
     setGeoErr(null);
     try {
-      const { pos, gpsGia } = await layViTriCham();
-      if (gpsGia) throw new Error(LOI_GPS_GIA);
-      const p = await api.attendance.preview(
-        token,
-        pos.coords.latitude,
-        pos.coords.longitude,
-        pos.coords.accuracy,
-      );
+      const mau = await boDo.lay(xemTruoc);
+      if (mau.gpsGia) throw new Error(LOI_GPS_GIA);
+      const p = mau.preview ?? (await xemTruoc(mau.pos));
       if (mounted.current) setPreview(p);
     } catch (e) {
-      if (mounted.current) setGeoErr(geoErrText(e));
+      // Lượt dò bị tắt do rời màn / ẩn trang không phải lỗi định vị.
+      const daDung = (e as { code?: string } | null)?.code === "DA_DUNG";
+      if (mounted.current && !daDung) setGeoErr(geoErrText(e));
     } finally {
       if (mounted.current) setLocating(false);
     }
-  }, [token]);
+  }, [xemTruoc]);
+  // Người dùng tự bấm cập nhật / thử lại: bỏ mẫu nhớ, dò mới.
+  const doLai = useCallback(() => {
+    boDo.quen();
+    void refreshPreview();
+  }, [refreshPreview]);
   const chanBoiMay = !!status && !status.can_check && !!status.may_cham && chanVayMay(status.may_cham);
   // Dò lại cả khi lượt kế tiếp đổi (vừa chấm xong). Lượt kế tiếp bị chặn (vd đã ra ca, không phiếu
   // tăng ca) thì KHÔNG dò: máy chủ từ chối preview ⇒ hộp lỗi đỏ lặp lại đúng lý do ở băng vàng.
+  const canDo = !!(status?.has_employee && (status.can_check || chanBoiMay) && status.locations_configured);
   useEffect(() => {
     // Chặn chỉ vì máy chưa duyệt: máy chủ vẫn trả preview, nên vẫn dò để radar nói đúng trong/ngoài vùng.
-    if (status?.has_employee && (status.can_check || chanBoiMay) && status.locations_configured)
-      refreshPreview();
+    // Vừa chấm xong thì mẫu còn mới ⇒ chỉ hỏi lại máy chủ, không bật GPS lần nữa.
+    if (canDo) refreshPreview();
   }, [
     status?.has_employee,
     status?.can_check,
@@ -191,6 +204,31 @@ export function MyCheckIn({
     status?.next_action,
     refreshPreview,
   ]);
+
+  // Rời màn hay ẩn trang thì tắt GPS; mở lại thì dò mới. Đang chờ vị trí để chấm thì để nó chạy nốt
+  // (tự dừng sau tối đa 20 giây) — người ta đã bấm rồi.
+  useEffect(() => {
+    let daAn = false;
+    const doiHien = () => {
+      if (dangCham.current) return;
+      if (document.visibilityState === "hidden") {
+        daAn = true;
+        boDo.dung();
+      } else if (daAn) {
+        daAn = false;
+        boDo.quen();
+        if (canDo) void refreshPreview();
+      }
+    };
+    document.addEventListener("visibilitychange", doiHien);
+    return () => document.removeEventListener("visibilitychange", doiHien);
+  }, [canDo, refreshPreview]);
+  useEffect(
+    () => () => {
+      if (!dangCham.current) boDo.dung();
+    },
+    [],
+  );
 
   // Đồng hồ LIVE khi đang trong ca (lần chấm gần nhất là VÀO → next_action = "out").
   useEffect(() => {
@@ -207,6 +245,8 @@ export function MyCheckIn({
     const isOut = status?.next_action === "out";
     if (isOut && !bypassConfirm) {
       setShowConfirmOut(true);
+      // Mẫu đã cũ thì dò ngay lúc hộp mở, bấm đồng ý là có sẵn vị trí.
+      if (!boDo.conMoi()) void refreshPreview();
       return;
     }
     setShowConfirmOut(false);
@@ -216,7 +256,7 @@ export function MyCheckIn({
     setResult(null);
     setGeoErr(null);
     try {
-      const { pos, gpsGia } = await layViTriCham();
+      const { pos, gpsGia } = await boDo.lay(xemTruoc);
       const res = await api.attendance.check(
         token,
         pos.coords.latitude,
@@ -234,8 +274,9 @@ export function MyCheckIn({
       }
       setResult(res);
       load();
-      if (!res.success) refreshPreview(); // chấm hụt (ngoài vùng) → vẽ lại vòng geofence
+      if (!res.success) doLai(); // chấm hụt (ngoài vùng) → dò mới, vẽ lại vòng geofence
     } catch (e) {
+      boDo.quen(); // lượt hỏng (vd vị trí giả) thì lần bấm sau lấy mẫu mới
       setGeoErr(geoErrText(e));
       // Lỗi từ MÁY CHỦ / mạng (không phải lỗi GPS): lượt chấm có thể ĐÃ GHI mà phản hồi rớt. Nạp
       // lại trạng thái để nút đổi đúng VÀO/RA — không thì người ta bấm lại "CHẤM VÀO" trong khi
@@ -254,7 +295,7 @@ export function MyCheckIn({
     setResult(null);
     setGeoErr(null);
     try {
-      const vt = await layViTriCham();
+      const vt = await boDo.doMoi(); // đặt tâm: luôn dò mới, không dùng mẫu nhớ
       const gpsGia = vt.gpsGia;
       const pos = kiemSaiSoDatDiem(
         vt.pos,
@@ -267,6 +308,7 @@ export function MyCheckIn({
         radius_m: 150,
         is_active: true,
       });
+      boDo.quen(); // vùng vừa đổi, bỏ kết quả trong/ngoài của mẫu cũ
       const res = await api.attendance.check(
         token,
         pos.coords.latitude,
@@ -319,11 +361,11 @@ export function MyCheckIn({
   const outside = preview != null && !preview.within_range;
   const showTimer =
     status.next_action === "out" && status.last_check?.check_type === "in";
+  // KHÔNG khoá vì đang dò: bấm lúc đó thì chờ chính lượt dò rồi chấm luôn.
   const btnDisabled =
     // Chưa được cấp ô Thao tác thì nút khoá luôn — máy chủ cũng chặn, đừng để bấm rồi ăn 403.
     !coQuyenGhi ||
     checking ||
-    locating ||
     !status.can_check ||
     !status.locations_configured ||
     outside;
@@ -442,7 +484,7 @@ export function MyCheckIn({
               metersOut={preview?.meters_out ?? null}
               withinRange={!!preview?.within_range}
               locating={locating}
-              onRefresh={refreshPreview}
+              onRefresh={doLai}
             />
           ) : (
             <div className="cc-radar-map-2d-card" style={{ padding: 40, textAlign: "center" }}>
@@ -489,7 +531,7 @@ export function MyCheckIn({
                 <span className="cc-tb-cham__chu">{geoErr}</span>
                 <span className="cc-tb-cham__nut">
                   {loiCanTaiApp(geoErr) && <NutTaiApp />}
-                  <button type="button" className="btn btn--ghost" onClick={refreshPreview} disabled={locating}>
+                  <button type="button" className="btn btn--ghost" onClick={doLai} disabled={locating}>
                     <RefreshCw size={12} className={locating ? "cc-animate-spin" : ""} /> Thử lại
                   </button>
                 </span>
@@ -515,7 +557,7 @@ export function MyCheckIn({
                 disabled={btnDisabled}
               >
                 <span className="cc-radar-btn-icon">
-                  {locating ? (
+                  {checking || locating ? (
                     <RefreshCw className="cc-animate-spin" size={24} />
                   ) : !status.can_check || outside ? (
                     <Lock size={24} />
@@ -526,8 +568,6 @@ export function MyCheckIn({
                 <span style={{ fontSize: "14px", marginTop: "2px", fontWeight: "var(--fw-bold)" }}>
                   {checking
                     ? "Đang chấm…"
-                    : locating
-                    ? "Đang dò GPS…"
                     : !status.can_check
                     ? chanBoiMay
                       ? "MÁY CHƯA ĐƯỢC DUYỆT"
