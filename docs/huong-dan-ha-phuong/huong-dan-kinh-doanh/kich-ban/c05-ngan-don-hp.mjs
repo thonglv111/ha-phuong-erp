@@ -1,5 +1,5 @@
 // Tài liệu Kinh doanh In Hà Phương: bốn ảnh ngăn đơn hàng sản xuất kd-30-dh-nhap, kd-32-dh-coc, kd-33-dh-sx, kd-50-xuat.
-// Chụp lại 05/12/2026 khi chặng Hóa đơn ra khỏi thanh chặng (còn Chốt, Cọc, Sản xuất, Giao).
+// Chụp lại 07/12/2026: dải tiến độ theo đúng số chặng, Cách giao thành cột của bảng lần xuất.
 // Cần bốn đơn: DH002 nháp đủ điều kiện chốt, DH003 chờ cọc, DH004 đang sản xuất, DH001 có lần xuất.
 // Chạy: CHUP_BASE=http://localhost:5193 CHUP_USER=admin CHUP_MK=... node ../../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs c05-ngan-don-hp.mjs ../hinh
 // Chỉ MỞ và XEM.
@@ -7,7 +7,7 @@ export default async ({ page, chup, khoanh, mo }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const moDon = async (ma) => {
     await mo("don-hang-ban");
-    await page.addStyleTag({ content: "[data-sonner-toaster]{display:none!important}" }).catch(() => {});
+    await page.addStyleTag({ content: "[data-sonner-toaster],.hover-tip{display:none!important}" }).catch(() => {});
     await page.locator("tbody tr").filter({ hasText: ma }).first().locator("td").first().click();
     await page.getByText("Hủy đơn", { exact: true }).first().waitFor({ timeout: 20000 });
     await page.waitForTimeout(1800);
@@ -44,7 +44,7 @@ export default async ({ page, chup, khoanh, mo }) => {
   await khoanh([
     { loc: page.getByRole("button", { name: "Sửa", exact: true }), so: 1 },
     { loc: await dai(), so: 2 },
-    { loc: page.getByText("Đủ điều kiện chốt").first(), so: 3 },
+    { loc: page.getByText("Đủ điều kiện chốt").first(), so: 3, pad: 6 },
     { loc: page.getByRole("button", { name: /Chốt đơn/ }).last(), so: 4 },
   ]);
   await chup("kd-30-dh-nhap", "ngan");
@@ -52,9 +52,9 @@ export default async ({ page, chup, khoanh, mo }) => {
   // kd-32: chờ cọc
   await moDon("DH003");
   await khoanh([
-    { loc: await changLoc("Cọc"), so: 1, pad: 10 },
-    { loc: page.getByText(/Chờ kế toán thu cọc/).first(), so: 2 },
-    { loc: page.getByText(/Thiếu cọc thì đơn chưa xuống sản xuất/).first(), so: 3 },
+    { loc: (await changLoc("Cọc")).locator("xpath=.."), so: 1 },
+    { loc: page.getByText(/Chờ kế toán thu cọc/).first(), so: 2, pad: 12 },
+    { loc: page.getByText(/Thiếu cọc thì đơn chưa xuống sản xuất/).first(), so: 3, pad: 12 },
   ]);
   await chup("kd-32-dh-coc", "ngan");
 
@@ -62,7 +62,7 @@ export default async ({ page, chup, khoanh, mo }) => {
   await moDon("DH004");
   await khoanh([
     { loc: page.getByText(/LSX26-0005/).first(), so: 1 },
-    { loc: page.getByText(/Xưởng đang chạy|Đang chuyển xuống|Chờ Kế hoạch/).first(), so: 2 },
+    { loc: page.getByText(/Xưởng đang chạy|Đang chuyển xuống|Chờ Kế hoạch/).first(), so: 2, pad: 7 },
   ]);
   await chup("kd-33-dh-sx", "ngan");
 
@@ -71,9 +71,9 @@ export default async ({ page, chup, khoanh, mo }) => {
   await (await changLoc("Giao")).click();
   await page.waitForTimeout(1200);
   await khoanh([
-    { loc: await changLoc("Giao"), so: 1, pad: 14 },
-    { loc: page.getByText("Khách đặt", { exact: true }).first(), so: 2, pad: 12 },
-    { loc: page.getByText(/Xuất được tối đa/).first(), so: 3 },
+    { loc: (await changLoc("Giao")).locator("xpath=.."), so: 1 },
+    { loc: page.locator("table.dhb__g").first(), so: 2, pad: 6 },
+    { loc: page.getByText(/Xuất được tối đa/).first(), so: 3, pad: 8 },
     { loc: page.getByRole("button", { name: "Xuất hàng" }).last(), so: 4 },
   ]);
   await chup("kd-50-xuat", "ngan");

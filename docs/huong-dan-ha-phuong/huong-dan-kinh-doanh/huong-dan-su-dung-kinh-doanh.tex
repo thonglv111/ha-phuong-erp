@@ -744,7 +744,8 @@ thiếu để chốt, mỗi dòng một chữ đỏ; đủ thì hiện \oo{Đủ
 Địa chỉ giao và người nhận lấy từ báo giá. Muốn đổi thì sửa ở báo giá hoặc hồ sơ khách trước khi lên đơn.}
 
 Lưu xong, ô \oo{Chốt đơn} báo \oo{Đủ điều kiện chốt}. Bấm \oo{Chốt đơn}. Đơn sang \oo{Đã chốt}. Đơn đã chốt không
-sửa được nữa, chỉ huỷ được bằng nút \oo{Hủy đơn} kèm lý do.
+sửa được nữa, muốn bỏ thì bấm \oo{Hủy đơn} kèm lý do. Đơn đã giao hàng cho khách thì không huỷ được; khách trả hàng
+thì Kế toán ghi chứng từ bán rồi lập chứng từ điều chỉnh.
 
 \Needspace*{14\baselineskip}
 \subsection{Chờ cọc}\label{don-coc}
@@ -821,9 +822,10 @@ và ghi sổ. Ghi sổ xong thì phần đó tính là đã giao.
 
 \so{1} Bấm chặng \oo{Giao} trên thanh chặng của đơn. Khung bên dưới tên là \oo{Xuất hàng}.
 
-\so{2} Bảng từng mặt hàng: khách đặt, đã giao, chờ kho xuất, còn phải giao, \oo{Đang có ở kho} (số đang nằm ở
-Kho thành phẩm, kể cả phần đã giữ cho lần xuất đang chờ) và \oo{Xuất được ngay}. Xuất được ngay là số nhỏ hơn giữa
-còn phải giao và phần ở kho chưa ai giữ, nên có thể bằng 0 dù kho vẫn có hàng.
+\so{2} Số của mặt hàng: khách đặt, đã giao, chờ kho xuất (khi có lần đang chờ), còn phải giao, \oo{Đang có ở kho}
+(số đang nằm ở Kho thành phẩm, kể cả phần đã giữ cho lần xuất đang chờ) và \oo{Xuất được ngay}. Đơn nhiều mặt hàng thì
+các số này thành bảng, mỗi mặt hàng một dòng. Xuất được ngay là số nhỏ hơn giữa còn phải giao và phần ở kho chưa ai
+giữ, nên có thể bằng 0 dù kho vẫn có hàng.
 
 \so{3} Dòng nhắc: xuất được tối đa bao nhiêu. Chưa xuất được gì thì nút bị mờ và dòng nhắc nói rõ từng trường hợp:
 kho chưa có mặt hàng nào và đang chờ lệnh nào, hoặc mặt hàng nào có ở kho nhưng đã giữ hết cho lần xuất đang chờ
@@ -832,10 +834,15 @@ hay cho đơn khác của khách.
 \so{4} \oo{Xuất hàng}: mở form gồm \oo{Hàng xuất đợt này} (số lượng từng mặt hàng, không quá số giao được),
 \oo{Ngày cần giao}, \oo{Giao tới}, \oo{Người nhận}, \oo{Cách giao} (mục \ref{giao-cach}). Bấm \oo{Gửi kho xuất}.
 
-Sau khi gửi, lần xuất hiện trong bảng của chặng Giao, cột \oo{Kho} ghi \oo{Chờ kho xuất}. Thủ kho thấy đề nghị ở
-\duong{Kho > Yêu cầu nhập xuất}, lập phiếu xuất rồi ghi sổ. Ghi sổ xong cột \oo{Kho} đổi thành \oo{Đã xuất}, số
-\oo{Đã giao} tăng đúng số kho xuất. Kho huỷ phiếu trước khi ghi sổ thì lần xuất huỷ theo, hàng lại hiện ở cột
-\oo{Còn phải giao}. Nút \oo{In phiếu giao} ở dòng lần xuất in phiếu xuất bán hàng kèm theo hàng.
+Sau khi gửi, lần xuất hiện trong bảng lần xuất của chặng Giao: \oo{Lần xuất} (số phiếu xuất kho, kho chưa lập thì
+ghi \q{chờ kho lập phiếu}), \oo{Ngày cần giao}, \oo{Mặt hàng} (đơn nhiều mặt hàng), \oo{Số lượng}, \oo{Cách giao} và
+\oo{Kho} đang ghi \oo{Chờ kho xuất}. Thủ kho thấy đề nghị ở \duong{Kho > Yêu cầu nhập xuất}, lập phiếu xuất rồi ghi sổ.
+Ghi sổ xong cột \oo{Kho} đổi thành \oo{Đã xuất} kèm giờ, cột \oo{Số lượng} ghi số thực xuất, số \oo{Đã giao} tăng đúng
+bằng số đó và dòng có nút \oo{In phiếu xuất} để in phiếu kèm theo hàng. Kho huỷ phiếu trước khi ghi sổ thì lần xuất
+huỷ theo, hàng lại tính vào \oo{Còn phải giao}.
+
+Kho xuất nhầm số rồi sửa giảm phiếu đã ghi sổ thì \oo{Số lượng} của lần xuất và \oo{Đã giao} giảm theo. Lần xuất đã
+ghi hóa đơn nhiều hơn số mới thì kho không sửa được: Kế toán sửa, thay thế hoặc huỷ chứng từ bán trước.
 
 \Needspace*{14\baselineskip}
 \subsection{Chọn cách giao}\label{giao-cach}
@@ -860,8 +867,8 @@ khỏi danh sách, đơn cũ vẫn giữ tên. Ai được xuất hàng thì đ�
 Danh sách người giao và xe do người quản trị khai (cuốn Cấu hình, mục Khai cho giao hàng). Ô
 nào trống thì form nói rõ phải khai ở đâu.
 
-Sau khi gửi, chặng Giao của đơn có thêm bảng \oo{Cách giao}: mỗi lần xuất một dòng gồm cách giao, người giao hoặc
-đơn vị vận chuyển, biển số xe hoặc mã vận đơn. Cột \oo{Tiền cước} chỉ hiện với người có quyền xem Phiếu chi. Ở danh
+Sau khi gửi, cột \oo{Cách giao} của bảng lần xuất ghi cách đã chọn, bên dưới là người giao và biển số xe, hoặc đơn vị
+vận chuyển, mã vận đơn và tiền cước. Tiền cước chỉ hiện với người có quyền xem Phiếu chi. Ở danh
 sách \duong{Kinh doanh > Đơn hàng sản xuất} và \duong{Đơn hàng thương mại}, cột \oo{Giao hàng} ghi cách giao của lần xuất gần nhất kèm tên người giao
 hoặc đơn vị vận chuyển.
 
@@ -876,7 +883,7 @@ riêng \duong{Kinh doanh > Đơn hàng thương mại}. Có hai đường lên �
 Mặt hàng lấy từ danh mục Hàng thương mại (cuốn Cấu hình). Mã đơn bắt đầu bằng \oo{TM} (TM001, TM002\ldots), nhìn
 mã là biết đơn thương mại; đơn sản xuất vẫn là \oo{DH}. Ô tìm của danh sách đơn thương mại cũng tìm theo tên hoặc mã người
 liên hệ và số điện thoại, giống danh sách đơn sản xuất (mục 
-ef{don}).
+\ref{don}).
 \end{boicanh}
 
 Cả đường đi của hàng thương mại xem ở \duong{Kinh doanh > Quy trình kinh doanh}, bấm \oo{Hàng thương mại} ở đầu
@@ -1009,9 +1016,9 @@ Thanh chặng của đơn thương mại có \oo{Chốt}, \oo{Cọc}, \oo{Xuất
 đơn không đòi báo giá, số PO hay ngày giao, chỉ cần có khách, có mặt hàng và dòng nào cũng có giá. Đơn thương mại không xuống Kế hoạch sản xuất. Thu đủ cọc không kích hoạt
 gì thêm. Hàng chưa đủ tồn vẫn chốt và thu cọc được, ví dụ khách đặt trước rồi hàng về sau.
 
-Chặng \oo{Xuất hàng} liệt kê các lần xuất: \oo{Lần xuất} (mã kiểu TM001-X1), \oo{Kho}, \oo{Mặt hàng},
-\oo{Số lượng}, \oo{Trạng thái} (\oo{Chờ kho xuất}, \oo{Đã xuất}, \oo{Đã huỷ}). Dòng nhắc dưới bảng ghi còn bao
-nhiêu chưa xuất. Bấm \oo{Xuất hàng}:
+Chặng \oo{Xuất hàng} liệt kê các lần xuất: \oo{Lần xuất} (mã kiểu TM001-X1, bên dưới là ngày giờ), \oo{Kho},
+\oo{Mặt hàng}, \oo{Số lượng}, \oo{Trạng thái} (\oo{Chờ kho xuất}, \oo{Đã xuất}, \oo{Đã huỷ}) và \oo{Cách giao}. Lần
+\oo{Đã xuất} ghi số kho thực xuất. Dòng nhắc dưới bảng ghi còn bao nhiêu chưa xuất. Bấm \oo{Xuất hàng}:
 
 \begin{itemize}
 \item \oo{Kho xuất}: chỉ liệt kê kho được đánh dấu \oo{Kho hàng thương mại} ở danh mục Khai báo kho, thường là
@@ -1024,7 +1031,11 @@ kho}; kho ghi sổ xong thì lần xuất tự chuyển \oo{Đã xuất}.
 \item \oo{Cách giao}: như đơn sản xuất (mục \ref{giao-cach}).
 \end{itemize}
 
-Phiếu xuất vượt tồn bị kho chặn như mọi phiếu xuất. Kho huỷ yêu cầu thì lần xuất chuyển \oo{Đã huỷ}.
+Phiếu xuất vượt tồn bị kho chặn như mọi phiếu xuất. Kho huỷ yêu cầu thì lần xuất chuyển \oo{Đã huỷ}. Kho sửa giảm
+phiếu đã ghi sổ thì số đã xuất giảm theo, chặn khi đã ghi hóa đơn nhiều hơn như đơn sản xuất (mục \ref{giao}).
+
+Đơn đã xuất hàng thì không huỷ được. Đơn còn lần xuất \oo{Chờ kho xuất} thì huỷ yêu cầu xuất ở kho trước rồi mới huỷ
+đơn.
 
 \subsection{Hoá đơn và báo cáo}\label{thuong-mai-hoa-don}
 
@@ -1051,10 +1062,14 @@ còn hiệu lực theo bộ lọc đang chọn. Một chứng từ gộp đượ
 lượt giao, ngày nhận sớm nhất và giá trị chưa ghi. Lượt ghi đủ thì rụng khỏi hàng chờ. Đơn thương mại vào hàng chờ khi
 kho ghi sổ xuất. Đơn sản xuất giao theo cách Hà Phương cũng vậy.
 
-Bấm \oo{Ghi} ở một khách thì ngăn ghi mở ở Bước 1: bảng các lượt chưa ghi gom theo đơn, mỗi lượt một dòng, lượt
-nào cũng tích sẵn. Bước 2 hiện số lượng, đơn giá từng dòng và các ô ký hiệu, số, ngày hóa đơn; chân ngăn luôn có
-\oo{Tổng thanh toán} để đối chiếu với tờ hóa đơn thật. Bán không xuất hóa đơn thì để trống ký hiệu, số và ngày hóa
-đơn; chứng từ vẫn sinh công nợ phải thu.
+Bấm \oo{Ghi} ở một khách thì ngăn \oo{Ghi chứng từ bán} mở, mọi thứ trên một màn. Bảng hàng gom theo lượt xuất (mã và
+ngày khách nhận), lượt nào cũng tích sẵn, gồm số lượng, đơn giá, VAT và thành tiền. Cột phải là tổng tiền, ngày chứng
+từ, ký hiệu, số và ngày hóa đơn. Đối chiếu \oo{Tổng thanh toán} với tờ hóa đơn thật rồi bấm \oo{Ghi chứng từ}. Bán
+không xuất hóa đơn thì để trống ký hiệu, số và ngày hóa đơn; chứng từ vẫn sinh công nợ phải thu.
+
+Bấm một dòng chứng từ thì mở ngăn chi tiết, hai tab \oo{Chứng từ} và \oo{Lịch sử}. Trên cùng là \oo{Tổng thanh toán},
+\oo{Đã thu}, \oo{Còn nợ}; dưới là bảng hàng ghi rõ từng lượt xuất; chứng từ gộp nhiều đơn thì có thêm \oo{Công nợ theo
+đơn}. Cột phải ghi ngày chứng từ, số hóa đơn, người lập và chứng từ liên quan.
 
 Công nợ của khách đúng bằng tổng các chứng từ còn hiệu lực trừ phần đã thu. Thu tiền ở \duong{Kế toán > Công nợ phải
 thu}: mở khách, bấm \oo{Thu} ở dòng hóa đơn, có thể thu một phần.
