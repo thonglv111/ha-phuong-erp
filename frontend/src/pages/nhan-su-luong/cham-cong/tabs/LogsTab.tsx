@@ -86,13 +86,15 @@ export function LogsTab({
   // Ô tìm: gõ tới đâu gọi API tới đó thì mỗi phím một request. Chờ 300ms im tay rồi mới gọi.
   const [q, setQ] = useState("");
   const [qGui, setQGui] = useState("");
+  // Chữ chưa đổi (lúc vừa mở màn) thì thôi: đừng kéo người đang lật trang về trang 1.
   useEffect(() => {
+    if (q.trim() === qGui) return;
     const t = setTimeout(() => {
       setQGui(q.trim());
       setPage(1);
     }, 300);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, qGui]);
 
   const loc = xemAnh ? locTab.loc : { ...locTab.loc, nhan: undefined };
   const khoaLoc = JSON.stringify({ ...thamSoKy(locTab.ky), ...thamSoLocNhatKy(loc) });

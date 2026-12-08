@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const gia = vi.hoisted(() => ({
   logs: vi.fn(),
@@ -185,6 +185,25 @@ describe("khung xem lớn", () => {
     await within(hop()).findByText("Chưa có ảnh mẫu");
     expect(within(hop()).queryByText("Không có ảnh")).toBeNull();
     expect(within(hop()).queryByRole("img")).toBeNull();
+  });
+
+  it("vừa mở màn đã sang trang 2 thì nhịp chờ của ô tìm không kéo về trang 1", async () => {
+    mayChu(Array.from({ length: 52 }, (_, i) => luot(i + 1)));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const xong = () => act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); });
+      render(<LogsTab token="t" />);
+      await xong();
+      moAnh("Người 50");
+      fireEvent.click(within(hop()).getByRole("button", { name: "Lượt sau" }));
+      await xong();
+      act(() => { vi.advanceTimersByTime(400); });
+      await xong();
+      expect(gia.logs.mock.calls.at(-1)![1].page).toBe(2);
+      expect(within(hop()).getByRole("heading")).toHaveTextContent("Người 51");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("mũi tên hết trang thì nạp trang kế, quay lại thì về trang trước", async () => {
