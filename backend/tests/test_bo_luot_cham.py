@@ -1,7 +1,7 @@
-"""Bỏ lượt chấm và đổi ảnh mẫu khuôn mặt (spec 2026-12-08-cham-cong-khuon-mat-design, Việc 4).
+"""Thu hồi cả ngày công và đổi ảnh mẫu khuôn mặt (kế hoạch 2026-12-08-nhat-ky-theo-ngay-thu-hoi).
 
-Lượt bị bỏ KHÔNG bị xoá: bảng công, tăng ca, nghỉ phép, lương coi như không có nó; nút VÀO/RA vẫn
-tính nó; ghép lượt về ngày công vẫn dựa trên đủ các lượt; ngày có lượt bị bỏ không chặn chốt công.
+Ngày bị thu hồi hết phải giống hệt ngày không chấm; lượt chấm SAU lúc thu hồi tính bình thường;
+Khôi phục trả lại đúng như cũ.
 """
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from sqlalchemy import text
 from app.config import settings
 from app.db import SessionLocal
 from app.models.attendance import AttendanceLog, EmployeeKhuonMat
+from app.models.overtime import OvertimeRequest
 from app.repositories.attendance_repo import AttendanceRepository
 from app.repositories.audit_repo import AuditLogRepository
 from app.repositories.employee_repo import EmployeeRepository
@@ -97,14 +98,40 @@ def _log(log_id: int) -> AttendanceLog:
         db.close()
 
 
-def _bo(client, tok, log_id: int, ly_do: str = "Chấm hộ"):
-    return client.post(f"/api/attendance/logs/{log_id}/bo", json={"ly_do": ly_do}, headers=_h(tok))
+def _ngay(ngay: int, thang: int = THANG) -> str:
+    return f"{NAM}-{thang:02d}-{ngay:02d}"
 
 
-def _bo_duoc(client, d, log_id: int, ly_do: str = "Chấm hộ") -> dict:
-    r = _bo(client, d.bo, log_id, ly_do)
+def _thu_hoi(client, tok, eid: int, ngay: str, ly_do: str = "Chấm hộ"):
+    return client.post("/api/attendance/ngay-cong/thu-hoi",
+                       json={"employee_id": eid, "ngay": ngay, "ly_do": ly_do}, headers=_h(tok))
+
+
+def _khoi_phuc(client, tok, eid: int, ngay: str):
+    return client.post("/api/attendance/ngay-cong/khoi-phuc",
+                       json={"employee_id": eid, "ngay": ngay}, headers=_h(tok))
+
+
+def _thu_duoc(client, d, ngay: int | str, ly_do: str = "Chấm hộ") -> dict:
+    r = _thu_hoi(client, d.bo, d.eid, ngay if isinstance(ngay, str) else _ngay(ngay), ly_do)
     assert r.status_code == 200, r.text
     return r.json()
+
+
+def _phuc_duoc(client, d, ngay: int | str) -> dict:
+    r = _khoi_phuc(client, d.bo, d.eid, ngay if isinstance(ngay, str) else _ngay(ngay))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _danh_dau_bo(log_id: int) -> None:
+    """Đánh dấu thẳng một lượt là đã thu hồi (cho test lọc và đếm)."""
+    db = SessionLocal()
+    try:
+        db.get(AttendanceLog, log_id).bo_luc = datetime.now(timezone.utc)
+        db.commit()
+    finally:
+        db.close()
 
 
 def _o(client, d, ngay: int) -> dict:
@@ -149,93 +176,141 @@ def _cham_bu(client, d, ngay: int, loai: str, gio: str, *, hom_sau: bool = False
     return r.json()
 
 
-# --- ảnh hưởng tới công ----------------------------------------------------------------------
+# --- thu hồi: ngày đó thành không chấm công ---------------------------------------------------
 
 
-def test_bo_luot_vao_cong_ve_0(client):
-    d = _dung(client)
-    vao = _them(d.eid, 12, "08:00", "in")
-    _them(d.eid, 12, "17:00", "out")
-    assert _o(client, d, 12)["cong"] == 1.0
+def _phieu_tc(eid: int, ngay: int, tu: int, den: int) -> None:
+    db = SessionLocal()
+    try:
+        db.add(OvertimeRequest(employee_id=eid, work_date=date(NAM, THANG, ngay), from_minute=tu,
+                               to_minute=den, status="approved"))
+        db.commit()
+    finally:
+        db.close()
 
-    ra = _bo_duoc(client, d, vao, "  Người khác chấm hộ  ")
-    assert ra["bo_ly_do"] == "Người khác chấm hộ" and ra["bo_luc"]
-    o = _o(client, d, 12)
-    # Không còn lượt vào thì không được lấy giờ RA làm giờ vào rồi phạt đi muộn 9 tiếng.
-    assert o["cong"] == 0 and o["first_in"] is None and o["last_out"] == "17:00"
-    assert o["late"] is False
+
+def _nhu_khong_cham(client, d, ngay: int) -> None:
+    o = _o(client, d, ngay)
+    assert o["cong"] is None and o["first_in"] is None and o["last_out"] is None
+    assert o["khong_cham"] is True and not o["late"] and not o.get("ot_minutes")
     hang = _hang_cong(d)
     assert hang["late_off_days"] == [] and hang["hanging_days"] == 0
 
-    log = _log(vao)
-    assert log is not None and log.bo_boi_user_id == d.bo_uid       # đánh dấu, không xoá
 
-    chi_tiet = _chi_tiet(client, d, 12)
-    assert chi_tiet["cong"] == 0 and chi_tiet["reason"]
-    bi_bo = next(p for p in chi_tiet["punches"] if p["id"] == vao)
-    assert bi_bo["bo_ly_do"] == "Người khác chấm hộ" and bi_bo["bo_luc"].endswith("Z")
-    assert next(p for p in chi_tiet["punches"] if p["id"] != vao)["bo_luc"] is None
-
-
-def test_bo_ca_hai_luot_thi_ngay_nhu_khong_cham(client):
+def test_ca_ngay_thu_hoi_thi_nhu_khong_cham(client):
     d = _dung(client)
-    for log_id in (_them(d.eid, 12, "08:30", "in"), _them(d.eid, 12, "17:00", "out")):
-        _bo_duoc(client, d, log_id)
-    o = _o(client, d, 12)
-    assert o["cong"] is None and o["first_in"] is None and o["khong_cham"] is True
-    hang = _hang_cong(d)
-    assert hang["late_off_days"] == [] and hang["total_days"] == 0
+    ids = [_them(d.eid, 12, "08:30", "in"), _them(d.eid, 12, "17:00", "out")]
+    truoc = _o(client, d, 12)
+    assert truoc["late"] is True and truoc["cong"] > 0
+
+    hang = _thu_duoc(client, d, 12, "  Người khác chấm hộ  ")
+    assert hang["employee_id"] == d.eid and hang["ngay"] == _ngay(12)
+    assert [x["id"] for x in hang["luot"]] == ids
+    assert all(x["bo_ly_do"] == "Người khác chấm hộ" and x["bo_luc"].endswith("Z")
+               for x in hang["luot"])
+    assert hang["thu_hoi"]["ly_do"] == "Người khác chấm hộ" and hang["thu_hoi"]["nguoi"] == "nguoi-bo"
+    assert hang["thu_hoi"]["luc"].endswith("Z")
+
+    _nhu_khong_cham(client, d, 12)
+    assert _hang_cong(d)["total_days"] == 0
     chi_tiet = _chi_tiet(client, d, 12)
-    assert chi_tiet["cong"] == 0 and len(chi_tiet["punches"]) == 2
+    assert chi_tiet["cong"] == 0 and chi_tiet["reason"] == "Ngày công đã bị thu hồi"
+    assert len(chi_tiet["punches"]) == 2
+    assert all(_log(i).bo_boi_user_id == d.bo_uid for i in ids)       # đánh dấu, không xoá
 
 
-def test_bo_luot_ra_khong_thanh_ngay_treo(client):
-    d = _dung(client)
-    _them(d.eid, 12, "08:00", "in")
-    ra = _them(d.eid, 12, "17:00", "out")
-    _bo_duoc(client, d, ra)
-    o = _o(client, d, 12)
-    assert o["cong"] == 0 and o["first_in"] == "08:00" and o["last_out"] is None
-    assert _ky(client, d)["hanging_days"] == 0
-    r = _chot(client, d)
-    assert r.status_code == 200 and r.json()["status"] == "locked", r.text
-
-
-def test_ngay_treo_that_van_chan_chot(client):
-    """Đối chứng cho test trên: không bỏ lượt nào thì thiếu RA vẫn chặn."""
+def test_thu_hoi_ngay_treo_thi_chot_duoc(client):
     d = _dung(client)
     _them(d.eid, 12, "08:00", "in")
     assert _ky(client, d)["hanging_days"] == 1
     assert _chot(client, d).status_code == 400
+    _thu_duoc(client, d, 12)
+    _nhu_khong_cham(client, d, 12)
+    r = _chot(client, d)
+    assert r.status_code == 200 and r.json()["status"] == "locked", r.text
 
 
-def test_ngay_co_luot_bi_bo_khong_bao_gio_chan_chot(client):
+def test_cham_lai_sau_thu_hoi_ma_thieu_ra_van_la_ngay_treo(client):
+    """Lượt chấm sau khi thu hồi tính BÌNH THƯỜNG, kể cả chặn chốt công."""
     d = _dung(client)
-    sai = _them(d.eid, 12, "07:50", "in")
-    _them(d.eid, 12, "08:00", "in")          # lượt vào mới, thiếu RA thật
-    _bo_duoc(client, d, sai)
-    assert _ky(client, d)["hanging_days"] == 0
-    assert _chot(client, d).status_code == 200
+    _them(d.eid, 12, "07:50", "in")
+    _thu_duoc(client, d, 12)
+    _them(d.eid, 12, "08:00", "in")
+    assert _o(client, d, 12)["first_in"] == "08:00"
+    assert _ky(client, d)["hanging_days"] == 1
+    assert _chot(client, d).status_code == 400
 
 
-def test_ca_dem_bo_luot_vao_luot_ra_khong_nhay_ngay(client):
+def test_ca_dem_thu_hoi_ca_luot_ra_sang_hom_sau(client):
     d = _dung(client, ("22:00", "06:00"), qua_dem=True)
-    vao = _them(d.eid, 12, "22:00", "in")
-    ra = _them(d.eid, 13, "06:00", "out")
-    _them(d.eid, 13, "22:00", "in")
-    _them(d.eid, 14, "06:00", "out")
+    dem_12 = [_them(d.eid, 12, "22:00", "in"), _them(d.eid, 13, "06:00", "out")]
+    dem_13 = [_them(d.eid, 13, "22:00", "in"), _them(d.eid, 14, "06:00", "out")]
     hom_sau = _o(client, d, 13)
     assert hom_sau["cong"] == 1.0
 
-    _bo_duoc(client, d, vao)
-    o = _o(client, d, 12)
-    assert o["cong"] == 0 and o["first_in"] is None and o["last_out"] == "06:00"
+    hang = _thu_duoc(client, d, 12)
+    assert [x["id"] for x in hang["luot"]] == dem_12
+    assert all(_log(i).bo_luc is not None for i in dem_12)
+    assert all(_log(i).bo_luc is None for i in dem_13)
+    _nhu_khong_cham(client, d, 12)
     assert _o(client, d, 13) == hom_sau
-    assert {p["id"] for p in _chi_tiet(client, d, 12)["punches"]} == {vao, ra}
-    assert _hang_cong(d)["hanging_days"] == 0
 
 
-def test_co_nhan_ma_khong_bo_thi_chot_binh_thuong(client):
+def test_tang_ca_mat_theo_ngay_thu_hoi_va_khoi_phuc_tra_lai(client):
+    d = _dung(client)
+    _phieu_tc(d.eid, 12, 17 * 60 + 30, 19 * 60 + 30)
+    ids = [_them(d.eid, 12, g, l) for g, l in
+           (("08:00", "in"), ("17:00", "out"), ("17:30", "in"), ("19:30", "out"))]
+    truoc, hang_truoc = _o(client, d, 12), _hang_cong(d)
+    assert truoc["cong"] == 1.0 and truoc["ot_minutes"] == 120
+
+    _thu_duoc(client, d, 12)
+    assert all(_log(i).bo_luc is not None for i in ids)
+    o = _o(client, d, 12)
+    assert o["cong"] is None and not o.get("ot_minutes") and o["khong_cham"] is True
+
+    hang = _phuc_duoc(client, d, 12)
+    assert hang["thu_hoi"] is None and all(x["bo_luc"] is None for x in hang["luot"])
+    assert _o(client, d, 12) == truoc and _hang_cong(d) == hang_truoc
+
+
+@pytest.mark.parametrize("them_lai", [False, True])
+def test_cham_bu_sau_thu_hoi_tinh_theo_luot_moi_va_khoi_phuc(client, them_lai):
+    d = _dung(client)
+    cu = [_them(d.eid, 12, "09:00", "in"), _them(d.eid, 12, "16:00", "out")]
+    goc = [_log(i).checked_at for i in cu]
+    _thu_duoc(client, d, 12)
+    _cham_bu(client, d, 12, "in", "07:55")
+    chi_tiet = _cham_bu(client, d, 12, "out", "17:05")
+    assert chi_tiet["cong"] == 1.0 and len(chi_tiet["punches"]) == 4
+    o = _o(client, d, 12)
+    assert o["cong"] == 1.0 and o["first_in"] == "07:55" and o["last_out"] == "17:05"
+    # Chấm bù KHÔNG đè lên lượt đã thu hồi.
+    assert [_log(i).checked_at for i in cu] == goc and not any(_log(i).is_manual for i in cu)
+    if them_lai:
+        hang = _phuc_duoc(client, d, 12)
+        assert len(hang["luot"]) == 4 and hang["thu_hoi"] is None
+        # Bốn lượt cùng hiệu lực thì ghép phiên như mọi ngày: 07:55 vào, 09:00 vào, 16:00 ra, 17:05 ra
+        # ⇒ phiên ca chính là 09:00–16:00. Muốn tính theo lượt bù thì nhân sự xoá lượt bù hoặc lượt cũ.
+        o = _o(client, d, 12)
+        assert o["cong"] == 0.89 and o["first_in"] == "07:55" and o["last_out"] == "17:05"
+        assert _ky(client, d)["hanging_days"] == 0
+
+
+def test_thu_hoi_lan_hai_chi_dong_luot_con_hieu_luc(client):
+    d = _dung(client)
+    cu = _them(d.eid, 12, "08:00", "in")
+    _thu_duoc(client, d, 12, "lần một")
+    moi = _them(d.eid, 12, "08:10", "in")
+    hang = _thu_duoc(client, d, 12, "lần hai")
+    assert (_log(cu).bo_ly_do, _log(moi).bo_ly_do) == ("lần một", "lần hai")
+    assert hang["thu_hoi"]["ly_do"] == "lần hai"
+    _phuc_duoc(client, d, 12)
+    assert _log(cu).bo_luc is None and _log(moi).bo_luc is None
+    assert _log(cu).bo_ly_do is None and _log(cu).bo_boi_user_id is None
+
+
+def test_co_nhan_ma_khong_thu_hoi_thi_chot_binh_thuong(client):
     d = _dung(client)
     _them(d.eid, 12, "08:00", "in", mat_ket_qua="khong_dung")
     _them(d.eid, 12, "17:00", "out", mat_ket_qua="khong_anh")
@@ -243,34 +318,10 @@ def test_co_nhan_ma_khong_bo_thi_chot_binh_thuong(client):
     assert _chot(client, d).status_code == 200
 
 
-@pytest.mark.parametrize("loai,gio_sai,gio_bu", [("in", "08:00", "07:55"), ("out", "17:00", "17:05")])
-def test_bo_roi_cham_bu_tinh_theo_luot_bu(client, loai, gio_sai, gio_bu):
-    d = _dung(client)
-    ids = {"in": _them(d.eid, 12, "08:00", "in"), "out": _them(d.eid, 12, "17:00", "out")}
-    goc = _log(ids[loai]).checked_at
-    _bo_duoc(client, d, ids[loai])
-    chi_tiet = _cham_bu(client, d, 12, loai, gio_bu)
-    assert chi_tiet["cong"] == 1.0 and len(chi_tiet["punches"]) == 3
-    assert _o(client, d, 12)["cong"] == 1.0
-    # Chấm bù KHÔNG đè lên lượt đã bỏ.
-    cu = _log(ids[loai])
-    assert cu.bo_luc is not None and cu.checked_at == goc and not cu.is_manual
-
-
-def test_luot_ra_bi_bo_khong_cuop_luot_ra_sau_nua_dem(client):
-    """RA 17:00 bị bỏ, chấm bù RA 00:30 hôm sau: lượt bù vẫn thuộc ngày công 12."""
-    d = _dung(client)
-    _them(d.eid, 12, "08:00", "in")
-    _bo_duoc(client, d, _them(d.eid, 12, "17:00", "out"))
-    _cham_bu(client, d, 12, "out", "00:30", hom_sau=True)
-    assert _o(client, d, 12)["last_out"] == "00:30" and _o(client, d, 12)["cong"] == 1.0
-    assert not _o(client, d, 13).get("first_in") and not _o(client, d, 13).get("last_out")
-
-
 # --- nghỉ phép, tăng ca, đếm sau chốt, đi muộn hôm nay ----------------------------------------
 
 
-def test_bo_het_luot_thi_duyet_duoc_don_nghi(client):
+def test_thu_hoi_xong_thi_duyet_duoc_don_nghi(client):
     d = _dung(client)
     db = SessionLocal()
     try:
@@ -281,24 +332,24 @@ def test_bo_het_luot_thi_duyet_duoc_don_nghi(client):
         db.commit()
     finally:
         db.close()
-    loai = client.post("/api/leaves/types", json={"name": "Phép bỏ lượt", "is_paid": True,
+    loai = client.post("/api/leaves/types", json={"name": "Phép thu hồi", "is_paid": True,
                                                   "annual_quota": 12}, headers=_h(d.admin)).json()["id"]
-    ids = [_them(d.eid, 12, "08:00", "in"), _them(d.eid, 12, "17:00", "out")]
-    don = client.post("/api/leaves", json={"leave_type_id": loai, "start_date": f"{NAM}-05-12",
-                                           "end_date": f"{NAM}-05-12"}, headers=_h(d.tok))
+    _them(d.eid, 12, "08:00", "in")
+    _them(d.eid, 12, "17:00", "out")
+    don = client.post("/api/leaves", json={"leave_type_id": loai, "start_date": _ngay(12),
+                                           "end_date": _ngay(12)}, headers=_h(d.tok))
     assert don.status_code == 201, don.text
     duyet = f"/api/leaves/{don.json()['id']}/approve"
     truoc = client.post(duyet, json={}, headers=_h(d.admin))
     assert truoc.status_code == 400 and "đã chấm công" in truoc.json()["detail"]
-    for log_id in ids:
-        _bo_duoc(client, d, log_id)
+    _thu_duoc(client, d, 12)
     sau = client.post(duyet, json={}, headers=_h(d.admin))
     assert sau.status_code == 200, sau.text
 
 
-def test_luot_bi_bo_khong_tinh_la_da_vao_tang_ca(client):
+def test_luot_thu_hoi_khong_tinh_la_da_vao_tang_ca(client):
     d = _dung(client)
-    log_id = _them(d.eid, 12, "17:00", "in")
+    _them(d.eid, 12, "17:00", "in")
     phieu = SimpleNamespace(employee_id=d.eid, work_date=date(NAM, 5, 12),
                             from_minute=17 * 60, to_minute=19 * 60)
 
@@ -311,13 +362,13 @@ def test_luot_bi_bo_khong_tinh_la_da_vao_tang_ca(client):
             db.close()
 
     assert da_vao()
-    _bo_duoc(client, d, log_id)
+    _thu_duoc(client, d, 12)
     assert not da_vao()
 
 
-def test_luot_bi_bo_khong_tinh_phat_sinh_sau_chot(client):
+def test_luot_thu_hoi_khong_tinh_phat_sinh_sau_chot(client):
     d = _dung(client)
-    log_id = _them(d.eid, 12, "08:00", "in")
+    _them(d.eid, 12, "08:00", "in")
 
     def dem() -> int:
         db = SessionLocal()
@@ -329,21 +380,19 @@ def test_luot_bi_bo_khong_tinh_phat_sinh_sau_chot(client):
             db.close()
 
     assert dem() == 1
-    _bo_duoc(client, d, log_id)
+    _thu_duoc(client, d, 12)
     assert dem() == 0
 
 
-def test_luot_bi_bo_khong_tinh_di_muon_va_co_mat_hom_nay(client):
+def test_hom_nay_thu_hoi_thi_khong_con_di_muon_va_co_mat(client):
     d = _dung(client)
     hom_nay = datetime.now(VN).date()
     db = SessionLocal()
     try:
-        log = AttendanceLog(employee_id=d.eid, check_type="in",
-                            checked_at=datetime(hom_nay.year, hom_nay.month, hom_nay.day, 11, 0,
-                                                tzinfo=VN).astimezone(timezone.utc))
-        db.add(log)
+        db.add(AttendanceLog(employee_id=d.eid, check_type="in",
+                             checked_at=datetime(hom_nay.year, hom_nay.month, hom_nay.day, 11, 0,
+                                                 tzinfo=VN).astimezone(timezone.utc)))
         db.commit()
-        log_id = log.id
     finally:
         db.close()
 
@@ -351,86 +400,106 @@ def test_luot_bi_bo_khong_tinh_di_muon_va_co_mat_hom_nay(client):
         return client.get("/api/attendance/kpi", headers=_h(d.admin)).json()
 
     assert kpi()["late_today"] == 1 and kpi()["present_now"] == 1
-    db = SessionLocal()
-    try:
-        ky = AttendanceRepository(db).get_period_by_ym(hom_nay.year, hom_nay.month)
-        assert ky is None or ky.status != "locked"
-    finally:
-        db.close()
-    _bo_duoc(client, d, log_id)
+    _thu_duoc(client, d, hom_nay.isoformat())
     sau = kpi()
     assert sau["late_today"] == 0 and sau["present_now"] == 0 and sau["missing_out"] == 0
 
 
-def test_nut_ke_tiep_va_lich_su_cua_nhan_vien(client, tin):
+def test_cham_lai_sau_thu_hoi_bat_dau_bang_vao(client, tin):
     d = _dung(client, ("00:00", "23:59"))
-    log_id = _cham(client, d.tok)["log"]["id"]
+    cu = _cham(client, d.tok)["log"]["id"]
 
     def trang_thai() -> dict:
         return client.get("/api/attendance/me/status", headers=_h(d.tok)).json()
 
     truoc = trang_thai()
     assert truoc["next_action"] == "out" and truoc["today"]["first_in"]
-    _bo_duoc(client, d, log_id, "Không đúng người")
+    hom_nay = datetime.now(VN).date()
+    _thu_duoc(client, d, hom_nay.isoformat(), "Không đúng người")
     sau = trang_thai()
-    assert sau["next_action"] == "out"           # nút không nhảy ngược
-    assert sau["today"] is None                  # công hôm nay coi như không có lượt đó
+    assert sau["next_action"] == "in" and sau["today"] is None and not sau["last_check"]
     [cua_toi] = client.get("/api/attendance/me/logs", headers=_h(d.tok)).json()["items"]
     assert cua_toi["bo_ly_do"] == "Không đúng người" and cua_toi["bo_luc"].endswith("Z")
 
-    # Báo ngay đúng người bị bỏ lượt.
-    [(uid, su_kien)] = [x for x in tin if x[1]["type"] == "attendance_log_voided"]
-    assert uid == d.uid and su_kien["note"] == "Không đúng người" and su_kien["check_type"] == "in"
-    assert su_kien["code"] == datetime.now(VN).strftime("%d/%m/%Y")
+    # Bấm lại ngay (dưới 90 giây): là lượt VÀO MỚI, không trả lại lượt đã thu hồi.
+    moi = _cham(client, d.tok)
+    assert moi["check_type"] == "in" and moi["log"]["id"] != cu
+    assert trang_thai()["next_action"] == "out" and trang_thai()["today"]["first_in"]
+
+    [(uid, su_kien)] = [x for x in tin if x[1]["type"].startswith("attendance_day_")]
+    assert uid == d.uid
+    assert su_kien == {"type": "attendance_day_revoked", "code": f"{hom_nay:%d/%m/%Y}",
+                       "note": "Không đúng người"}
+    tin.clear()
+    _phuc_duoc(client, d, hom_nay.isoformat())
+    assert [x for x in tin if x[1]["type"].startswith("attendance_day_")] == [
+        (d.uid, {"type": "attendance_day_restored", "code": f"{hom_nay:%d/%m/%Y}"})]
 
 
 # --- cổng: kỳ chốt, quyền, phạm vi, lý do ------------------------------------------------------
 
 
-def test_ky_da_chot_thi_mo_lai_moi_bo_duoc(client):
+def test_ky_da_chot_thi_mo_lai_moi_thu_hoi_va_khoi_phuc_duoc(client):
     d = _dung(client, ("22:00", "06:00"), qua_dem=True)
     _them(d.eid, 31, "22:00", "in")
-    # Lượt RA rạng sáng 01/06 thuộc ngày công 31/05 ⇒ chốt tháng 5 là khoá nó.
-    ra = _them(d.eid, 1, "06:00", "out", thang=6)
+    ra = _them(d.eid, 1, "06:00", "out", thang=6)     # thuộc ngày công 31/05
+    mo = lambda: client.post("/api/attendance/period/reopen",  # noqa: E731
+                             json={"year": NAM, "month": THANG}, headers=_h(d.admin))
     assert _chot(client, d).status_code == 200
-    r = _bo(client, d.bo, ra)
+    r = _thu_hoi(client, d.bo, d.eid, _ngay(31))
     assert r.status_code == 400 and "đã chốt" in r.json()["detail"]
     assert _log(ra).bo_luc is None
-    assert client.post("/api/attendance/period/reopen", json={"year": NAM, "month": THANG},
-                       headers=_h(d.admin)).status_code == 200
-    assert _bo(client, d.bo, ra).status_code == 200
+    assert mo().status_code == 200
+    _thu_duoc(client, d, 31)
+    assert _log(ra).bo_luc is not None
+    assert _chot(client, d).status_code == 200
+    r = _khoi_phuc(client, d.bo, d.eid, _ngay(31))
+    assert r.status_code == 400 and "đã chốt" in r.json()["detail"]
+    assert mo().status_code == 200
+    _phuc_duoc(client, d, 31)
+    assert _log(ra).bo_luc is None
 
 
-def test_quyen_pham_vi_ly_do_va_bo_hai_lan(client):
+def test_quyen_pham_vi_ly_do_va_lam_hai_lan(client):
     d = _dung(client)
     log_id = _them(d.eid, 12, "08:00", "in")
     khong_quyen = create_access_token(str(_nguoi_xem(
         "chi-cham-bu", "all", KINH_DOANH, can_view_log=True, can_adjust=True)))
     phong_khac = create_access_token(str(_nguoi_xem(
         "bo-phong-khac", "department", KINH_DOANH, can_view_face=True)))
-    assert _bo(client, khong_quyen, log_id).status_code == 403
-    assert _bo(client, d.admin, log_id).status_code == 403      # không vai nào được tích sẵn
-    assert _bo(client, phong_khac, log_id).status_code == 404
+    for tok, ma in ((khong_quyen, 403), (d.admin, 403), (phong_khac, 404)):
+        assert _thu_hoi(client, tok, d.eid, _ngay(12)).status_code == ma
+        assert _khoi_phuc(client, tok, d.eid, _ngay(12)).status_code == ma
     for rong in ("", "   ", "x" * 301):
-        assert _bo(client, d.bo, log_id, rong).status_code == 422
-    assert client.post(f"/api/attendance/logs/{log_id}/bo", json={},
+        assert _thu_hoi(client, d.bo, d.eid, _ngay(12), rong).status_code == 422
+    assert client.post("/api/attendance/ngay-cong/thu-hoi",
+                       json={"employee_id": d.eid, "ngay": _ngay(12)},
                        headers=_h(d.bo)).status_code == 422
-    assert _bo(client, d.bo, 999999).status_code == 404
+    assert _thu_hoi(client, d.bo, 999999, _ngay(12)).status_code == 404
+    r = _thu_hoi(client, d.bo, d.eid, _ngay(20))
+    assert r.status_code == 400 and "không còn lượt" in r.json()["detail"]
+    r = _khoi_phuc(client, d.bo, d.eid, _ngay(12))
+    assert r.status_code == 400 and "không có lượt" in r.json()["detail"]
     assert _log(log_id).bo_luc is None
+    # Đường bỏ từng lượt đã gỡ.
+    assert client.post(f"/api/attendance/logs/{log_id}/bo", json={"ly_do": "x"},
+                       headers=_h(d.bo)).status_code in (404, 405)
 
-    _bo_duoc(client, d, log_id, "lần một")
-    r = _bo(client, d.bo, log_id, "lần hai")
-    assert r.status_code == 400 and "đã bị bỏ" in r.json()["detail"]
-    assert _log(log_id).bo_ly_do == "lần một"
+    _thu_duoc(client, d, 12, "lần một")
+    r = _thu_hoi(client, d.bo, d.eid, _ngay(12), "lần hai")
+    assert r.status_code == 400 and _log(log_id).bo_ly_do == "lần một"
+    _phuc_duoc(client, d, 12)
 
     db = SessionLocal()
     try:
-        dong = db.execute(text("SELECT actor_user_id, target, detail FROM audit_logs "
-                               "WHERE action = 'bo_luot_cham'")).all()
+        dong = db.execute(text(
+            "SELECT action, actor_user_id, target, detail FROM audit_logs "
+            "WHERE action IN ('thu_hoi_ngay_cong', 'khoi_phuc_ngay_cong') ORDER BY id")).all()
     finally:
         db.close()
-    [(ai, dich, chi_tiet)] = dong
-    assert ai == d.bo_uid and dich == f"attendance_log:{log_id}" and "lần một" in chi_tiet
+    assert [x[0] for x in dong] == ["thu_hoi_ngay_cong", "khoi_phuc_ngay_cong"]
+    assert all(x[1] == d.bo_uid and x[2] == f"attendance_day:{_ngay(12)}" for x in dong)
+    assert "lần một" in dong[0][3] and "NV tho-bo" in dong[0][3]
 
 
 # --- lọc nhãn ---------------------------------------------------------------------------------
@@ -442,7 +511,7 @@ def test_loc_nhan(client, monkeypatch):
     mo = _them(d.eid, 12, "17:00", "out", mat_ket_qua="khong_ro")
     thieu = _them(d.eid, 13, "08:00", "in", mat_ket_qua="khong_anh")
     dung = _them(d.eid, 13, "17:00", "out", mat_ket_qua="dung")
-    _bo_duoc(client, d, dung)
+    _danh_dau_bo(dung)
     tat_ca = {sai, mo, thieu, dung}
 
     def loc(tok, *nhan) -> set[int]:
@@ -578,7 +647,9 @@ def test_quyen_anh_mau_va_co_tat(client, kho, monkeypatch):
 
     monkeypatch.setattr(settings, "khuon_mat", False)
     monkeypatch.setattr(settings, "phan_he_bat", "")
-    assert _bo(client, d.bo, log_id).status_code == 404
+    hom_nay = datetime.now(VN).date().isoformat()
+    assert _thu_hoi(client, d.bo, d.eid, hom_nay).status_code == 404
+    assert _khoi_phuc(client, d.bo, d.eid, hom_nay).status_code == 404
     assert _lam_mau(client, d.bo, log_id).status_code == 404
     assert _xem_mau(client, d.bo, d.eid).status_code == 404
     assert _log(log_id).bo_luc is None

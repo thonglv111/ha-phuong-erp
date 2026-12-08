@@ -541,8 +541,10 @@ export type QuoteEvent =
   | { type: "adjust_decision"; code?: string; decision: "approved" | "rejected" }
   // Máy chấm công (04/12/2026): gửi/huỷ yêu cầu → người duyệt tải lại; duyệt/từ chối/thu hồi → đẩy đúng NV.
   | { type: "device_pending_changed" }
-  // Một lượt chấm của CHÍNH người nhận bị bỏ (08/12/2026). `code` = ngày công dd/mm/yyyy, `note` = lý do.
-  | { type: "attendance_log_voided"; code: string; check_type: string; note?: string | null }
+  // Ngày công của CHÍNH người nhận bị thu hồi / được khôi phục (08/12/2026).
+  /** `code` = ngày công dd/mm/yyyy; `note` = lý do thu hồi. */
+  | { type: "attendance_day_revoked"; code: string; note?: string | null }
+  | { type: "attendance_day_restored"; code: string }
   | { type: "device_decision"; decision: "approved" | "rejected" | "revoked"; note?: string | null }
   | { type: "el_decision"; code?: string; decision: "approved" | "rejected" }
   // Quản lý đổi ca của một người → đẩy RIÊNG cho chính người đó (5 đường: lưới phân ca, panel
@@ -5727,9 +5729,26 @@ export interface AttendanceLog {
    *  `khong_anh` ra nhãn. */
   mat_ket_qua?: string | null;
   mat_giong_ten?: string | null;
-  /** Lượt đã bị bỏ (không xoá): lúc bỏ và lý do. */
+  /** Lượt đã bị thu hồi (không xoá): lúc thu hồi và lý do. */
   bo_luc?: string | null;
   bo_ly_do?: string | null;
+  /** "YYYY-MM-DD": lượt này thuộc ngày công nào (RA rạng sáng của ca đêm thuộc ngày vào ca). */
+  ngay_cong?: string | null;
+  /** Lượt nhân sự chấm bù, không có ảnh. */
+  is_manual?: boolean;
+}
+
+/** Nhật ký chấm công: một người trong một ngày công. */
+export interface NgayChamCong {
+  employee_id: number;
+  employee_code: string | null;
+  employee_name: string | null;
+  /** "YYYY-MM-DD". */
+  ngay: string;
+  /** MỌI lượt của ngày, cũ trước mới sau, kể cả lượt đã thu hồi (`bo_luc`). */
+  luot: AttendanceLog[];
+  /** Lần thu hồi gần nhất còn hiệu lực; rỗng = không có lượt nào đang bị thu hồi. */
+  thu_hoi: { luc: string; ly_do: string; nguoi: string | null } | null;
 }
 
 /** Ảnh mẫu khuôn mặt của một nhân viên; `anh_url` rỗng = chưa có. */
@@ -14192,10 +14211,22 @@ export const api = {
         method: "POST", body: JSON.stringify({ note }),
       });
     },
-    /** Bỏ một lượt chấm (cần `cham_cong:view_face`). Kỳ công đã chốt hoặc lượt đã bỏ ⇒ 400. */
-    boLuot(token: string, logId: number, lyDo: string): Promise<AttendanceLog> {
-      return authed<AttendanceLog>(`/api/attendance/logs/${logId}/bo`, token, {
-        method: "POST", body: JSON.stringify({ ly_do: lyDo }),
+    /** Nhật ký gộp theo người và ngày công. Tham số như `logs`; dòng hiện ra khi có ÍT NHẤT một lượt khớp,
+     *  và luôn kèm đủ lượt của ngày. `total` và `facets` đếm theo dòng (người × ngày). */
+    nhatKyNgay(token: string, loc: ThamSoLoc): Promise<Paged<NgayChamCong> & { facets?: Record<string, number> | null }> {
+      return authed<Paged<NgayChamCong> & { facets?: Record<string, number> | null }>(
+        `/api/attendance/nhat-ky-ngay${qsLoc(loc)}`, token);
+    },
+    /** Thu hồi cả ngày công: mọi lượt của ngày hết hiệu lực, ngày đó thành không chấm công. */
+    thuHoiNgay(token: string, employeeId: number, ngay: string, lyDo: string): Promise<NgayChamCong> {
+      return authed<NgayChamCong>("/api/attendance/ngay-cong/thu-hoi", token, {
+        method: "POST", body: JSON.stringify({ employee_id: employeeId, ngay, ly_do: lyDo }),
+      });
+    },
+    /** Bấm thu hồi nhầm: mọi lượt đã thu hồi của ngày có hiệu lực lại. */
+    khoiPhucNgay(token: string, employeeId: number, ngay: string): Promise<NgayChamCong> {
+      return authed<NgayChamCong>("/api/attendance/ngay-cong/khoi-phuc", token, {
+        method: "POST", body: JSON.stringify({ employee_id: employeeId, ngay }),
       });
     },
     /** Dùng ảnh của lượt này làm ảnh mẫu; các lượt còn ảnh của người đó được so lại. */

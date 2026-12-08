@@ -27,7 +27,7 @@ export const NHAN_LOC: { value: NhanLoc; nhan: string }[] = [
   { value: "khong_dung", nhan: "Không đúng mặt" },
   { value: "khong_ro", nhan: "Không rõ mặt" },
   { value: "khong_anh", nhan: "Không có ảnh" },
-  { value: "da_bo", nhan: "Đã bỏ" },
+  { value: "da_bo", nhan: "Đã thu hồi" },
 ];
 const laNhan = (v: string): v is NhanLoc => NHAN_LOC.some((n) => n.value === v);
 

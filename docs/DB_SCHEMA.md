@@ -198,7 +198,7 @@ gets on that module.
 | `can_view_timesheet` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0194) — tab **Bảng công tháng**: lưới người × ngày của cả phạm vi, chứa nút Chốt kỳ công. Công cụ QUẢN LÝ, cùng hạng với Bảng lương — thợ mở màn Chấm công để bấm giờ nhưng không được thấy công cả xưởng. Tách khỏi `can_read` (nay = mở màn + ba tab của chính mình). |
 | `can_approve_late_early` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0194) — tab con **Duyệt phiếu đi muộn / về sớm / nghỉ nửa buổi** của người khác (khai hộ = duyệt luôn). Gộp từ khoá `di_muon` cũ: nó vốn là một tab của màn này, không phải một màn riêng. |
 | `can_approve_devices` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0499) — tab **Máy chấm công**: duyệt, từ chối, thu hồi máy chấm công của nhân viên. Tách khỏi `can_approve` (Duyệt yêu cầu chỉnh công); mg 0499 bật cho mọi vai đang có `can_approve` ở dòng Chấm công. |
-| `can_view_face` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0506) — **Xem ảnh chấm công, bỏ lượt chấm**. Mọi vai mặc định tắt, không rót từ ô nào; phạm vi theo dòng Chấm công. |
+| `can_view_face` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0506) — **Xem ảnh chấm công, thu hồi ngày công**. Mọi vai mặc định tắt, không rót từ ô nào; phạm vi theo dòng Chấm công. |
 | `can_manage_locations` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0194) — tab **Điểm chấm công**. Tách từ `can_update` ("Cấu hình chấm công") vốn mở một lúc ba tab. |
 | `can_manage_shifts` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0194) — tab **Khai ca**. Tách từ `can_update`. |
 | `can_manage_calendar` | `Boolean` → `BOOLEAN` | — | no | `false` | Quyền chi tiết (cham_cong, mg 0194) — tab **Lịch & Ngày lễ**. Tách từ `can_update`. |
@@ -1833,6 +1833,7 @@ mét quanh BẤT KỲ điểm `is_active` nào (kiểm khoảng cách Haversine 
 | `employee_id`        | `Integer` → `INTEGER`                                  | **FK→employees.id**, **IX**      | no   | —              | Nhân viên chấm; `ON DELETE CASCADE`.                                                                                    |
 | `work_location_id`   | `Integer` → `INTEGER`                                  | **FK→work_locations.id**, **IX** | yes  | —              | Điểm khớp gần nhất lúc chấm; `ON DELETE SET NULL`.                                                                      |
 | `check_type`         | `String(8)` → `VARCHAR(8)`                             | —                                | no   | —              | `in` (vào) / `out` (ra).                                                                                                |
+| `ngay_cong`          | `Date` → `DATE`                                        | **IX** (`ngay_cong`, `employee_id`) | no | ngày VN của `checked_at` | Ngày công của lượt: lượt RA rạng sáng của ca đêm thuộc ngày vào ca. Chỉ dùng để Nhật ký gom một người một ngày thành một dòng; Bảng công và lương ghép lại từ giờ bấm. Postgres có DEFAULT ngày VN hôm nay cho bản cũ còn ghi lúc deploy. Migration 0507. |
 | `checked_at`         | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | **IX**                           | no   | now (UTC)      | Thời điểm chấm.                                                                                                         |
 | `latitude`           | `Numeric(10,7)` → `NUMERIC(10,7)`                      | —                                | yes  | —              | Vĩ độ trình duyệt gửi lúc chấm.                                                                                         |
 | `longitude`          | `Numeric(10,7)` → `NUMERIC(10,7)`                      | —                                | yes  | —              | Kinh độ lúc chấm.                                                                                                       |
@@ -1850,9 +1851,9 @@ mét quanh BẤT KỲ điểm `is_active` nào (kiểm khoảng cách Haversine 
 | `mat_ket_qua` | `String(20)` → `VARCHAR(20)` | **IX** (cùng `checked_at`) | yes | — | Kết quả so mặt: `cho`, `dung`, `khong_dung`, `khong_ro`, `khong_anh`, `khong_chac`, `loi`; NULL = không áp dụng (cờ tắt, lượt cũ, chấm tay). Chỉ `khong_dung`, `khong_ro`, `khong_anh` ra nhãn. Migration 0505. |
 | `mat_diem` | `Float` → `FLOAT` | — | yes | — | Độ giống với ảnh mẫu. Migration 0505. |
 | `mat_giong_employee_id` | `Integer` → `INTEGER` | — | yes | — | Nhân viên mà mặt trong ảnh giống (khoá mềm, không FK). Migration 0505. |
-| `bo_luc` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Lúc lượt bị bỏ; NULL = lượt còn tính. Migration 0505. |
-| `bo_boi_user_id` | `Integer` → `INTEGER` | — | yes | — | User bỏ lượt (khoá mềm, không FK). Migration 0505. |
-| `bo_ly_do` | `String(300)` → `VARCHAR(300)` | — | yes | — | Lý do bỏ lượt. Migration 0505. |
+| `bo_luc` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Lúc lượt bị thu hồi; NULL = lượt còn tính (Khôi phục đưa về NULL). Migration 0505. |
+| `bo_boi_user_id` | `Integer` → `INTEGER` | — | yes | — | User thu hồi lượt (khoá mềm, không FK). Migration 0505. |
+| `bo_ly_do` | `String(300)` → `VARCHAR(300)` | — | yes | — | Lý do thu hồi. Migration 0505. |
 
 **Keys & indexes**
 

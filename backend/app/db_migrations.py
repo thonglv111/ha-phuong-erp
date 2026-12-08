@@ -21292,3 +21292,51 @@ def _migrate_quyen_xem_anh_cham_cong(db: Session) -> None:
 
 
 MIGRATIONS.append(("0506_quyen_xem_anh_cham_cong", _migrate_quyen_xem_anh_cham_cong))
+
+
+def _migrate_ngay_cong_luot_cham(db: Session) -> None:
+    """0507 (08/12/2026) — cột `attendance_logs.ngay_cong` cho Nhật ký theo ngày, index
+    `(ngay_cong, employee_id)`.
+
+    Lấp dữ liệu cũ bằng SQL thuần: ngày VN của `checked_at`; lượt RA mà lượt liền trước của cùng
+    người là VÀO cách không quá 16 giờ thì lấy ngày của lượt VÀO đó. Chỉ lấp dòng còn rỗng.
+
+    Postgres đặt thêm DEFAULT ngày VN hôm nay: deploy chạy migrate trong lúc bản cũ còn nhận chấm
+    công, bản cũ không biết cột này nên không có DEFAULT là mọi lượt chấm lúc đó hỏng.
+
+    Đọc inspector TRƯỚC lệnh ghi đầu tiên."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    if "attendance_logs" not in insp.get_table_names():
+        return
+    cot = _existing_columns(insp, "attendance_logs")
+    pg = bind.dialect.name == "postgresql"
+    if "ngay_cong" not in cot:
+        db.execute(text("ALTER TABLE attendance_logs ADD COLUMN ngay_cong DATE"))
+    if pg:
+        def ngay(c: str) -> str:
+            return f"(({c} AT TIME ZONE 'UTC') + INTERVAL '7 hours')::date"
+        trong_16_gio = "t.checked_at - t.truoc_luc <= INTERVAL '16 hours'"
+    else:
+        def ngay(c: str) -> str:
+            return f"date({c}, '+7 hours')"
+        trong_16_gio = "julianday(t.checked_at) - julianday(t.truoc_luc) <= 16.0 / 24 + 0.000001"
+    cua_nguoi = "OVER (PARTITION BY employee_id ORDER BY checked_at, id)"
+    db.execute(text(
+        "UPDATE attendance_logs SET ngay_cong = CASE "
+        f"WHEN t.check_type = 'out' AND t.truoc_loai = 'in' AND {trong_16_gio} "
+        f"THEN {ngay('t.truoc_luc')} ELSE {ngay('t.checked_at')} END "
+        "FROM (SELECT id, check_type, checked_at, "
+        f"LAG(check_type) {cua_nguoi} AS truoc_loai, LAG(checked_at) {cua_nguoi} AS truoc_luc "
+        "FROM attendance_logs) AS t "
+        "WHERE attendance_logs.id = t.id AND attendance_logs.ngay_cong IS NULL"))
+    if pg:
+        db.execute(text("ALTER TABLE attendance_logs ALTER COLUMN ngay_cong SET DEFAULT "
+                        "(((now() AT TIME ZONE 'UTC') + INTERVAL '7 hours')::date)"))
+        db.execute(text("ALTER TABLE attendance_logs ALTER COLUMN ngay_cong SET NOT NULL"))
+    db.execute(text("CREATE INDEX IF NOT EXISTS ix_attendance_logs_ngay_emp "
+                    "ON attendance_logs (ngay_cong, employee_id)"))
+    db.commit()
+
+
+MIGRATIONS.append(("0507_ngay_cong_luot_cham", _migrate_ngay_cong_luot_cham))

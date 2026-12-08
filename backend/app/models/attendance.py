@@ -11,7 +11,7 @@ Portable across SQLite/Postgres (Numeric cho toạ độ; timestamp DB-agnostic)
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import (
     Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text,
@@ -153,6 +153,14 @@ class WorkShift(Base):
     )
 
 
+def _ngay_vn_cua_luot(context) -> date:
+    """Mặc định của `ngay_cong`: ngày VN của `checked_at`, để không đường ghi nào để rỗng."""
+    luc = context.get_current_parameters().get("checked_at") or _utcnow()
+    if luc.tzinfo is None:
+        luc = luc.replace(tzinfo=timezone.utc)
+    return luc.astimezone(timezone(timedelta(hours=7))).date()
+
+
 class AttendanceLog(Base):
     __tablename__ = "attendance_logs"
     # "Lượt cuối của người này" — hỏi nhiều lần trong MỖI lượt chấm (lượt kế là VÀO hay RA, đếm lượt
@@ -160,7 +168,8 @@ class AttendanceLog(Base):
     # gom mọi lượt từ trước tới nay của họ rồi sắp xếp. Tạo cho DB cũ ở migration 0345.
     # `(mat_ket_qua, checked_at)` (mg 0505): lọc nhãn khuôn mặt ở Nhật ký và dọn ảnh theo tuổi.
     __table_args__ = (Index("ix_attendance_logs_emp_checked", "employee_id", "checked_at"),
-                      Index("ix_attendance_logs_mat_checked", "mat_ket_qua", "checked_at"))
+                      Index("ix_attendance_logs_mat_checked", "mat_ket_qua", "checked_at"),
+                      Index("ix_attendance_logs_ngay_emp", "ngay_cong", "employee_id"))
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     employee_id: Mapped[int] = mapped_column(
@@ -174,6 +183,9 @@ class AttendanceLog(Base):
     checked_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, index=True, nullable=False
     )
+    # NGÀY CÔNG của lượt (mg 0507): RA rạng sáng của ca đêm thuộc ngày vào ca. CHỈ để Nhật ký gom
+    # dòng và phân trang ở SQL; Bảng công và lương vẫn ghép lại từ giờ bấm.
+    ngay_cong: Mapped[date] = mapped_column(Date, default=_ngay_vn_cua_luot, nullable=False)
     # Toạ độ trình duyệt gửi lúc chấm (lưu để đối soát/audit).
     latitude: Mapped[float | None] = mapped_column(Numeric(10, 7), nullable=True)
     longitude: Mapped[float | None] = mapped_column(Numeric(10, 7), nullable=True)
@@ -210,7 +222,7 @@ class AttendanceLog(Base):
     mat_diem: Mapped[float | None] = mapped_column(Float, nullable=True)
     # Người mà khuôn mặt trong ảnh giống. Khoá mềm: hồ sơ bị xoá thì chỉ mất tên trên nhãn.
     mat_giong_employee_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # Lượt bị BỎ (không xoá): ai, lúc nào, vì sao. `bo_boi_user_id` khoá mềm như `created_by_user_id`
+    # Lượt bị THU HỒI (không xoá): ai, lúc nào, vì sao. `bo_boi_user_id` khoá mềm như `created_by_user_id`
     # (FK tới users ở dự án này đều CASCADE, cascade ở đây là mất lượt chấm).
     bo_luc: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     bo_boi_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
