@@ -86,13 +86,15 @@ export function LogsTab({
   // Ô tìm: gõ tới đâu gọi API tới đó thì mỗi phím một request. Chờ 300ms im tay rồi mới gọi.
   const [q, setQ] = useState("");
   const [qGui, setQGui] = useState("");
+  // Chữ chưa đổi (lúc vừa mở màn) thì thôi: đừng kéo người đang lật trang về trang 1.
   useEffect(() => {
+    if (q.trim() === qGui) return;
     const t = setTimeout(() => {
       setQGui(q.trim());
       setPage(1);
     }, 300);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, qGui]);
 
   const loc = xemAnh ? locTab.loc : { ...locTab.loc, nhan: undefined };
   const khoaLoc = JSON.stringify({ ...thamSoKy(locTab.ky), ...thamSoLocNhatKy(loc) });
@@ -110,6 +112,8 @@ export function LogsTab({
         setTotal(r.total);
         setTrangCo(page);
         setDem(r.facets ?? null);
+        // Cùng một lần vẽ với dữ liệu: trang mới hiện ra là mũi tên bấm được ngay.
+        setDangTai(false);
         if (choMo.current) {
           const mo = choMo.current === "dau" ? r.items[0] : r.items[r.items.length - 1];
           choMo.current = null;
@@ -123,9 +127,7 @@ export function LogsTab({
         setTotal(0);
         setDem(null);
         setLoiTai(true);
-      })
-      .finally(() => {
-        if (luot === luotTai.current) setDangTai(false);
+        setDangTai(false);
       });
   }, [token, qGui, page, size, khoaLoc, lanTai]);
 

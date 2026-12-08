@@ -26,6 +26,7 @@ const luot = (id: number, them: Partial<AttendanceLog> = {}): AttendanceLog => (
 // jsdom không có IntersectionObserver: bản giả giữ lại hàm gọi để test tự "cuộn tới đáy".
 let cuonToiDay: () => void = () => undefined;
 beforeEach(() => {
+  cuonToiDay = () => undefined;
   vi.stubGlobal(
     "IntersectionObserver",
     class {
@@ -58,16 +59,20 @@ const dung = () =>
   render(<AnhTheoNguoi token="t" employeeId={7} tenNguoi="Nam" thang="2026-12" onQuayLai={() => undefined} />);
 // Tìm theo lớp: dò theo vai trên hơn trăm nút trong jsdom mất cả chục giây, dễ quá giờ trên CI.
 const oAnh = () => document.querySelectorAll('.cc-luoi-anh__o[aria-label^="Xem ảnh"]');
+/** Cuộn cho tới khi đủ `n` ô: máy chậm thì lần cuộn đầu có thể tới trước lúc màn gắn xong bộ dò đáy. */
+const cuonDen = (n: number) =>
+  waitFor(() => {
+    if (oAnh().length < n) cuonToiDay();
+    expect(oAnh()).toHaveLength(n);
+  }, { timeout: 5000 });
 
 describe("lưới ảnh một tháng của một người", () => {
   it("nạp thêm theo trang khi cuộn tới đáy, tới hết thì thôi", async () => {
     dung();
     await waitFor(() => expect(oAnh()).toHaveLength(60));
     expect(gia.logs.mock.calls[0][1]).toMatchObject({ employee_id: 7, page: 1, size: 60 });
-    act(() => cuonToiDay());
-    await waitFor(() => expect(oAnh()).toHaveLength(120));
-    act(() => cuonToiDay());
-    await waitFor(() => expect(oAnh()).toHaveLength(130));
+    await cuonDen(130);
+    expect(gia.logs.mock.calls.map((c) => c[1].page)).toEqual([1, 2, 3]);
     const soLan = gia.logs.mock.calls.length;
     act(() => cuonToiDay());
     expect(gia.logs.mock.calls.length).toBe(soLan);
