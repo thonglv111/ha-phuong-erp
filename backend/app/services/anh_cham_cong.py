@@ -19,8 +19,8 @@ from .rbac_service import ACTION_VIEW_FACE, AuthorizationService
 
 log = logging.getLogger(__name__)
 
-#: Điện thoại gửi ảnh 320×320 khoảng 20 KB; quá mức này coi như không gửi.
-KICH_THUOC_TOI_DA = 120 * 1024
+#: Điện thoại gửi ảnh tối đa 640×640, ước 60 KB; quá mức này coi như không gửi.
+KICH_THUOC_TOI_DA = 300 * 1024
 #: Chờ kho tệp tối đa bấy nhiêu giây rồi bỏ ảnh, ghi lượt.
 CHO_KHO_GIAY = 2.0
 THU_MUC_ANH = "cham-cong-anh"
@@ -32,7 +32,7 @@ _luong = ThreadPoolExecutor(max_workers=16, thread_name_prefix="anh-cham-cong")
 
 
 def giai_ma(chuoi: str | None) -> bytes | None:
-    """Base64 (không tiền tố `data:`) → byte JPEG. Sai base64, quá 120 KB hoặc không phải JPEG ⇒ None."""
+    """Base64 (không tiền tố `data:`) → byte JPEG. Sai base64, quá `KICH_THUOC_TOI_DA` hoặc không phải JPEG ⇒ None."""
     if not chuoi or len(chuoi) > (KICH_THUOC_TOI_DA + 2) // 3 * 4:
         return None
     try:

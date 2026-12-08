@@ -1,8 +1,8 @@
 // Camera cho lượt chấm công có ảnh mặt. Không có gì tự chụp: `chupKhungHinh` chỉ được gọi khi người
 // dùng bấm nút Chụp.
 
-/** Cạnh ảnh gửi đi (px) và chất lượng JPEG — khoảng 20 KB một ảnh. */
-const CANH = 320;
+/** Cạnh tối đa của ảnh gửi đi (px) và chất lượng JPEG — ước khoảng 60 KB một ảnh. */
+const CANH = 640;
 const CHAT_LUONG = 0.8;
 const TIEN_TO = "data:image/jpeg;base64,";
 
@@ -16,7 +16,7 @@ export function moCamera(): Promise<MediaStream> {
   try {
     const md = navigator.mediaDevices;
     hua = md?.getUserMedia
-      ? md.getUserMedia({ audio: false, video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 640 } } })
+      ? md.getUserMedia({ audio: false, video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 } } })
       : Promise.reject(new Error("Thiết bị này không mở được camera."));
   } catch (e) {
     hua = Promise.reject(e);
@@ -30,7 +30,8 @@ export function tatCamera(luong: MediaStream | null): void {
   luong?.getTracks().forEach((t) => t.stop());
 }
 
-/** Khung hình đang chiếu, cắt vuông giữa, thu về 320×320. Trả base64 JPEG không kèm tiền tố `data:`,
+/** Khung hình đang chiếu, cắt vuông giữa, tối đa 640×640 (camera nhỏ hơn thì giữ cỡ
+ *  camera, không phóng to). Trả base64 JPEG không kèm tiền tố `data:`,
  *  không lật gương. Chưa có hình thì trả chuỗi rỗng. */
 export function chupKhungHinh(video: HTMLVideoElement): string {
   const rong = video.videoWidth;
@@ -38,11 +39,12 @@ export function chupKhungHinh(video: HTMLVideoElement): string {
   const canh = Math.min(rong, cao);
   if (!canh) return "";
   const khung = document.createElement("canvas");
-  khung.width = CANH;
-  khung.height = CANH;
+  const ra = Math.min(CANH, canh);
+  khung.width = ra;
+  khung.height = ra;
   const ve = khung.getContext("2d");
   if (!ve) return "";
-  ve.drawImage(video, (rong - canh) / 2, (cao - canh) / 2, canh, canh, 0, 0, CANH, CANH);
+  ve.drawImage(video, (rong - canh) / 2, (cao - canh) / 2, canh, canh, 0, 0, ra, ra);
   const url = khung.toDataURL("image/jpeg", CHAT_LUONG);
   return url.startsWith(TIEN_TO) ? url.slice(TIEN_TO.length) : "";
 }

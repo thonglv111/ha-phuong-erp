@@ -43,7 +43,7 @@ Nhật ký chấm công có thêm cột ảnh nhỏ và điều kiện lọc the
 ## Cách chạy
 
 ```
-Điện thoại ── ảnh ~20 KB nằm trong yêu cầu chấm công ──► máy chủ ghi lượt + gửi việc vào PGMQ (cùng một lần ghi)
+Điện thoại ── ảnh ~60 KB nằm trong yêu cầu chấm công ──► máy chủ ghi lượt + gửi việc vào PGMQ (cùng một lần ghi)
                                                          trả "Đã chấm" ngay
 Tiến trình khuôn mặt (riêng, giới hạn CPU) ── lấy từng việc ──► so ảnh ──► ghi kết quả vào lượt ──► xoá việc
 ```
@@ -54,7 +54,7 @@ Mô hình: YuNet tìm mặt, SFace đổi mặt thành 128 số (OpenCV Zoo, đ�
 
 ## Lưu và xoá ảnh
 
-Điện thoại cắt quanh khung mặt, thu về 320×320, JPEG khoảng 20 KB. So một lần, lưu kết quả. Mỗi đêm tự xoá: ảnh đúng mặt sau 45 ngày; ảnh sai hoặc không rõ và ảnh của lượt bị bỏ sau 12 tháng; ảnh mẫu khi nhân viên nghỉ việc. Xoá ảnh không đụng công và kết quả đã ghi. 200 người khoảng 400 MB trở xuống.
+Điện thoại cắt quanh khung mặt, thu về 640×640, JPEG ước 60 KB (chủ dự án tăng từ 320 ngày 08/12/2026 cho nét). So trên bản thu 320×320, một lần, lưu kết quả. Mỗi đêm tự xoá: ảnh đúng mặt sau 45 ngày; ảnh sai hoặc không rõ và ảnh của lượt bị bỏ sau 12 tháng; ảnh mẫu khi nhân viên nghỉ việc. Xoá ảnh không đụng công và kết quả đã ghi. 200 người ước khoảng 1 GB.
 
 ## Lượt bị bỏ ảnh hưởng gì
 

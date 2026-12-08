@@ -25,21 +25,21 @@ function giaCanvas(url = "data:image/jpeg;base64,/9j/abc") {
 const video = (w: number, h: number) => ({ videoWidth: w, videoHeight: h }) as HTMLVideoElement;
 
 describe("chupKhungHinh", () => {
-  it("cắt vuông giữa hình ngang, ra 320×320 JPEG 0,8, bỏ tiền tố data:", () => {
+  it("cắt vuông giữa hình ngang, ra 640×640 JPEG 0,8, bỏ tiền tố data:", () => {
     const g = giaCanvas();
-    const v = video(640, 480);
+    const v = video(960, 720);
     expect(chupKhungHinh(v)).toBe("/9j/abc");
-    expect(g.drawImage).toHaveBeenCalledWith(v, 80, 0, 480, 480, 0, 0, 320, 320);
+    expect(g.drawImage).toHaveBeenCalledWith(v, 120, 0, 720, 720, 0, 0, 640, 640);
     expect(g.toDataURL).toHaveBeenCalledWith("image/jpeg", 0.8);
-    expect(g.kich).toEqual([[320, 320]]);
+    expect(g.kich).toEqual([[640, 640]]);
     expect(g.scale).not.toHaveBeenCalled(); // ảnh gửi đi không lật
   });
 
-  it("hình dọc (điện thoại) cắt giữa theo chiều cao", () => {
+  it("hình dọc (điện thoại) cắt giữa theo chiều cao; camera nhỏ thì không phóng to", () => {
     const g = giaCanvas();
     const v = video(480, 640);
     chupKhungHinh(v);
-    expect(g.drawImage).toHaveBeenCalledWith(v, 0, 80, 480, 480, 0, 0, 320, 320);
+    expect(g.drawImage).toHaveBeenCalledWith(v, 0, 80, 480, 480, 0, 0, 480, 480);
   });
 
   it("chưa có khung hình thì trả chuỗi rỗng", () => {

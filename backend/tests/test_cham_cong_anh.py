@@ -226,7 +226,7 @@ PNG = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 100).decode()
     "data:image/jpeg;base64,/9j/4AAQ",
     "tiếng Việt có dấu",
     PNG,
-    base64.b64encode(b"\xff\xd8\xff" + b"0" * (120 * 1024)).decode(),
+    base64.b64encode(b"\xff\xd8\xff" + b"0" * anh_cham_cong.KICH_THUOC_TOI_DA).decode(),
     "",
     12345,
     {"a": 1},
@@ -240,7 +240,7 @@ def test_anh_rac_khong_422(client, kho, rac):
 
 
 def test_giai_ma_dung_nguong():
-    vua = b"\xff\xd8\xff" + b"0" * (120 * 1024 - 3)
+    vua = b"\xff\xd8\xff" + b"0" * (anh_cham_cong.KICH_THUOC_TOI_DA - 3)
     assert anh_cham_cong.giai_ma(_b64(vua)) == vua
     assert anh_cham_cong.giai_ma(_b64(vua + b"0")) is None
 
