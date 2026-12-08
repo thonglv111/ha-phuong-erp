@@ -15,6 +15,7 @@ vi.mock("../../../auth/permissions", () => ({
   useCan: () => (m: string, a: string) => !!quyen[`${m}.${a}`],
   useSelfService: () => true,
   useScopeOf: () => () => phamVi,
+  useTat: () => () => true,
 }));
 
 const trangThai: AttendanceStatus = {

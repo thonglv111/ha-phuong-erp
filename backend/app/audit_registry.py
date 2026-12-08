@@ -437,6 +437,8 @@ _HD += _dong("nhan_su", "cham_cong", {
     "set_shift_plan": "Đặt kế hoạch ca",
     "adjust_attendance": "Chỉnh công",
     "delete_manual_attendance": "Xoá chấm công nhập tay",
+    "bo_luot_cham": "Bỏ lượt chấm công",
+    "doi_anh_mau": "Đổi ảnh mẫu khuôn mặt",
     "lock_attendance_period": "Khoá kỳ công",
     "reopen_attendance_period": "Mở lại kỳ công",
 })

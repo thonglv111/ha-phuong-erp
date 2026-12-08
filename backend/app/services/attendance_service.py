@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 import calendar
 import json
+import logging
 import math
 from datetime import date, datetime, time as dtime, timedelta, timezone
 
@@ -24,6 +25,7 @@ from ..models.attendance import (
     CHECK_IN,
     MAT_CHO,
     MAT_KHONG_ANH,
+    MAU_NHAN_SU,
     CHECK_OUT,
     CHECK_TYPES,
     FAULT_DUYET,
@@ -61,6 +63,7 @@ from ..repositories.attendance_repo import AttendanceRepository
 from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.employee_repo import EmployeeRepository
 from ..shift_notify import push_shift_changes as _push_shift_changes
+from ..storage import key_from_url, make_key, url_from_key
 
 # Giờ Việt Nam (UTC+7, không DST) — dùng để gom "ngày công" theo lịch địa phương.
 VN_TZ = timezone(timedelta(hours=7))
@@ -78,6 +81,9 @@ _LY_DO_TINH_TRANG = {
     "treo": "thiếu bấm RA ca chính (ngày treo) — chấm bù RA ca chính trước",
     "da_co": "đã có cặp bấm tăng ca",
 }
+
+
+log_kho = logging.getLogger(__name__)
 
 
 def _chuan_ot_days(v) -> dict[str, dict[int, int]]:
@@ -447,6 +453,36 @@ def _gop_khoang(
     return [(a, b) for a, b in ra]
 
 
+def _kho():
+    return anh_cham_cong.get_storage()      # cùng một kho (và cùng một chỗ thay trong test) với ảnh lượt
+
+
+def _doc_anh(url: str | None) -> bytes | None:
+    """Byte của ảnh một lượt; None khi lượt không có ảnh, tệp đã bị xoá hoặc kho đang lỗi."""
+    khoa = key_from_url(url)
+    if khoa is None:
+        return None
+    try:
+        luong, _, _ = _kho().open_stream(khoa)
+        try:
+            return b"".join(luong)
+        finally:
+            luong.close()
+    except Exception:  # noqa: BLE001
+        log_kho.warning("Không đọc được ảnh chấm công %s", khoa, exc_info=True)
+        return None
+
+
+def _luu_anh_mau(employee_id: int, du_lieu: bytes) -> str | None:
+    try:
+        khoa, _ = make_key(anh_cham_cong.THU_MUC_MAU, employee_id, "mau.jpg")
+        _kho().save(khoa, du_lieu, "image/jpeg")
+    except Exception:  # noqa: BLE001
+        log_kho.warning("Không lưu được ảnh mẫu của nhân viên %s", employee_id, exc_info=True)
+        return None
+    return url_from_key(khoa)
+
+
 class AttendanceError(Exception):
     """Base for attendance domain errors."""
 
@@ -668,7 +704,11 @@ class AttendanceService:
         02:00 của ca ngày có phiếu TC vắt đêm không hiện ở ngày vào ca.
 
         `ot_theo_ngay` {(emp_id, ngày) → (từ, đến)}: phiếu TC đã duyệt caller nạp sẵn (Bảng công);
-        None ⇒ tra từng ngày (đường lẻ)."""
+        None ⇒ tra từng ngày (đường lẻ).
+
+        Nhận ĐỦ lượt, KỂ CẢ lượt đã bỏ; caller loại lượt bỏ SAU khi đã có ngày công (bỏ lượt VÀO của
+        ca đêm không được đẩy lượt RA sang ngày khác). Riêng lượt RA đã bỏ không đóng ca đang mở:
+        lượt RA chấm bù sau nó vẫn về đúng ca."""
         out = []
         open_wd = None        # ngày công của ca đang mở (đã VÀO, chưa RA)
         open_until = None     # hạn chót còn được ghép làm RA của ca đó
@@ -676,7 +716,8 @@ class AttendanceService:
             local = _as_utc(lg.checked_at).astimezone(VN_TZ)
             if lg.check_type == CHECK_OUT and open_wd is not None and local <= open_until:
                 wd = open_wd                       # ghép RA về đúng ca đang mở
-                open_wd = open_until = None
+                if lg.bo_luc is None:
+                    open_wd = open_until = None
             else:
                 _, wd = self._shift_and_work_day_for_local(emp, local, shifts)
                 if lg.check_type == CHECK_IN:
@@ -1083,15 +1124,25 @@ class AttendanceService:
         công dự kiến, và LÝ DO khi công < đủ (thiếu chấm RA / vào trễ / về sớm / chưa gán ca)."""
         today = datetime.now(timezone.utc).astimezone(VN_TZ).date()
         entries = []
+        co_bo = False
         for lg in self.attendance.list_by_employee(emp.id, limit=20):
             local = _as_utc(lg.checked_at).astimezone(VN_TZ)
-            if work_day_of(local, shift) == today:
-                entries.append((local, lg.check_type))
+            if work_day_of(local, shift) != today:
+                continue
+            if lg.bo_luc is not None:
+                co_bo = True
+                continue
+            entries.append((local, lg.check_type))
         if not entries:
             return None
         entries.sort(key=lambda x: x[0])
         ins = [t for t, ct in entries if ct == CHECK_IN]
         outs = [t for t, ct in entries if ct == CHECK_OUT]
+        if co_bo and not ins:
+            # Lượt VÀO đã bị bỏ: không lấy giờ RA làm giờ vào rồi báo đi muộn.
+            return {"first_in": None, "last_out": outs[-1].strftime("%H:%M"), "cong": 0.0,
+                    "late": False, "early": False, "ot_minutes": 0,
+                    "reason": "Lượt chấm vào đã bị bỏ"}
         first_in = ins[0] if ins else entries[0][0]
         last_out = outs[-1] if outs else None
         sessions = pair_sessions(entries)
@@ -1388,7 +1439,7 @@ class AttendanceService:
         return {e.id for e in self.employees.list_scoped_all(scope=scope, actor=actor)}
 
     def list_logs(self, *, scope=None, actor=None, loc, q: str | None = None,
-                  page: int = 1, size: int = 50):
+                  page: int = 1, size: int = 50, nhan: list[str] | None = None):
         """Nhật ký chấm công LỌC THEO SCOPE người gọi (own/department/all), phân trang ở máy chủ —
         trả `(trang, tổng)`. Trước 06/10/2026 chỉ trả 100 lượt gần nhất (1000 khi lọc ngày): lọc
         xong vẫn mất dữ liệu trong im lặng.
@@ -1396,7 +1447,7 @@ class AttendanceService:
         Mọi điều kiện (`q`, nhân viên, phòng, điểm chấm) THU HẸP bên trong tập `allowed` — không
         bao giờ thay lớp scope. Gõ tên / chọn id người ngoài phạm vi thì kết quả rỗng."""
         allowed = self._allowed_employee_ids(scope, actor)
-        return self.attendance.loc_logs(employee_ids=allowed, loc=loc, q=q, limit=size,
+        return self.attendance.loc_logs(employee_ids=allowed, loc=loc, q=q, nhan=nhan, limit=size,
                                         offset=max(0, (page - 1) * size))
 
     def lua_chon_logs(self, truong: str, *, scope=None, actor=None) -> list[dict]:
@@ -1695,6 +1746,8 @@ class AttendanceService:
         # luật kẹp giờ ra theo phiếu về sớm: chấm bù là hành động có chủ ý, có lý do, có tên người sửa
         # ⇒ THẮNG phiếu. Thợ quên bấm thì không.
         ra_cham_bu: dict[int, dict[int, set]] = {}
+        # {emp → ngày công có lượt bị BỎ}: ngày đó không chặn chốt, và mất lượt VÀO thì không phạt muộn.
+        ngay_co_bo: dict[int, set[int]] = {}
         for emp_id, logs_emp in logs_by_emp.items():
             # Chỉ id đến từ nhánh "có dấu vết" (không còn biên chế trong tháng) mới phải hỏi DB.
             emp0 = emp_cache.get(emp_id) or self.employees.get_by_id(emp_id)
@@ -1705,6 +1758,9 @@ class AttendanceService:
             for local, lg, wd in self._gan_ngay_cong(emp0, logs_emp, shifts, ot_theo_ngay):
                 if wd.year != year or wd.month != month:
                     continue  # lượt thuộc tháng khác (vd RA rạng sáng ngày 1 → thuộc tháng trước)
+                if lg.bo_luc is not None:
+                    ngay_co_bo.setdefault(emp_id, set()).add(wd.day)
+                    continue  # loại SAU khi đã gán ngày công
                 by_emp.setdefault(emp_id, {}).setdefault(wd.day, []).append((local, lg.check_type))
                 if lg.check_type == CHECK_OUT and bool(lg.is_manual):
                     ra_cham_bu.setdefault(emp_id, {}).setdefault(wd.day, set()).add(local)
@@ -1820,6 +1876,7 @@ class AttendanceService:
             hl_leave = hourly_leave.get(emp_id, {})       # {day → ngày phép bị trừ}
             hl_khung = hourly_windows.get(emp_id, {})     # {day → [(từ phút, đến phút)]}
             ra_bu_ngay = ra_cham_bu.get(emp_id, {})       # {day → set(thời điểm RA do chấm bù)}
+            bo_ngay = ngay_co_bo.get(emp_id, set())       # ngày có lượt bị bỏ
             # Ngày lễ NV hưởng công lễ: không chấm công + đang trong biên chế ngày đó. CÓ đơn phép
             # phủ ngày lễ VẪN vào đây (lễ thắng phép: không tiêu ngày phép); công lễ tính theo
             # is_paid của đơn nền ở nhánh dưới (nghỉ không lương phủ lễ → 0 công, đúng luật).
@@ -1958,12 +2015,13 @@ class AttendanceService:
                         hours = self._gio_lam(first_in, last_out, shift, date(year, month, d))
                         total_hours += hours
                     total_days += 1
-                    if main_out is None and not chi_tc:
+                    mat_vao = d in bo_ngay and not ins     # lượt VÀO đã bị bỏ, chỉ còn lượt RA
+                    if main_out is None and not chi_tc and d not in bo_ngay:
                         # NGÀY TREO = có bấm VÀO ca chính mà thiếu bấm RA. Ngày CHỈ CÓ TĂNG CA (thợ
                         # được gọi riêng buổi tối) không có ca chính để mà treo — đếm nó là treo thì
                         # kỳ công bị CHẶN CHỐT vì một ngày hoàn toàn bình thường (chủ 10/09/2026).
                         hanging += 1
-                    cell.update(first_in=first_in.strftime("%H:%M"),
+                    cell.update(first_in=None if mat_vao else first_in.strftime("%H:%M"),
                                 last_out=last_out.strftime("%H:%M") if last_out else None,
                                 hours=hours, present=True)
                     if shift is not None:
@@ -2018,6 +2076,9 @@ class AttendanceService:
                             break_start_min=getattr(shift, "break_start_minute", None),
                             break_end_min=getattr(shift, "break_end_minute", None),
                         )
+                        if mat_vao:
+                            # `first_in` ở trên chỉ là chỗ giữ (giờ RA) — không được thành "đi muộn".
+                            info.update(late=False, early=False, late_minutes=0, early_minutes=0)
                         cell.update(cong=info["cong"], late=info["late"], early=info["early"],
                                     ot_minutes=info["ot_minutes"], night=False)
                         total_cong += info["cong"]
@@ -2854,16 +2915,18 @@ class AttendanceService:
         except (ValueError, AttributeError):
             raise AttendanceValidationError("Ngày phải dạng YYYY-MM-DD.")
 
-    def _day_punches(self, emp, shift, the_day: date) -> list:
+    def _day_punches(self, emp, shift, the_day: date, *, gom_ca_bo: bool = False) -> list:
         """Các punch thuộc NGÀY CÔNG `the_day` (giờ VN), cũ→mới — ghép theo "ca đang mở" y như Bảng
         công (`_gan_ngay_cong`): lượt RA rạng sáng hôm sau của ca ngày có phiếu TC vắt đêm về đúng
         ngày vào ca. Nạp rộng [hôm trước 00:00, hôm sau 12:00) rồi giữ đúng ngày công. `shift` giữ
-        cho chữ ký cũ (ngày công nay do `_gan_ngay_cong` quyết)."""
+        cho chữ ký cũ (ngày công nay do `_gan_ngay_cong` quyết). Lượt đã bỏ chỉ trả khi `gom_ca_bo`
+        (màn chi tiết ngày); mọi nơi tính toán dùng mặc định."""
         nua_dem = datetime(the_day.year, the_day.month, the_day.day, tzinfo=VN_TZ)
         start = (nua_dem - timedelta(days=1)).astimezone(timezone.utc)
         end = (nua_dem + timedelta(days=1, hours=12)).astimezone(timezone.utc)
         logs = self.attendance.list_by_employee_in_range(emp.id, start, end)
-        return [(local, lg) for local, lg, wd in self._gan_ngay_cong(emp, logs) if wd == the_day]
+        return [(local, lg) for local, lg, wd in self._gan_ngay_cong(emp, logs)
+                if wd == the_day and (gom_ca_bo or lg.bo_luc is None)]
 
     def _khung_tra_cong_utc(self, employee, shift, work_day: date) -> list[tuple[datetime, datetime]]:
         """Khung 'được trả công' của NGÀY CÔNG (mốc UTC): cửa sổ CA THƯỜNG + cửa sổ PHIẾU TĂNG CA
@@ -3106,10 +3169,12 @@ class AttendanceService:
         emp = self._employee_in_scope(employee_id, scope, actor)
         the_day = self._parse_ymd(date_str)
         shift = self._shift_for_day(emp, the_day)
-        punches = self._day_punches(emp, shift, the_day)
+        tat_ca = self._day_punches(emp, shift, the_day, gom_ca_bo=True)   # để HIỆN, kể cả lượt bỏ
+        punches = [(lc, lg) for lc, lg in tat_ca if lg.bo_luc is None]    # để TÍNH
         ins = [lc for lc, lg in punches if lg.check_type == CHECK_IN]
         outs = [lc for lc, lg in punches if lg.check_type == CHECK_OUT]
-        first_in = ins[0] if ins else (punches[0][0] if punches else None)
+        mat_vao = len(punches) < len(tat_ca) and not ins
+        first_in = None if mat_vao else (ins[0] if ins else (punches[0][0] if punches else None))
         last_out = outs[-1] if outs else None
         # Ghép phiên: phiên 0 = ca chính (tính công), phiên 1.. = tăng ca (cặp chấm riêng).
         # TRỪ ngày CHỈ CÓ TĂNG CA (thợ được gọi riêng buổi tối): phiên đầu chính là tăng ca, không có
@@ -3121,7 +3186,11 @@ class AttendanceService:
         phien_tc = sessions if chi_tc else sessions[1:]
         main_out = None if chi_tc else (sessions[0][1] if sessions else None)
         cong = reason = None
-        if shift is not None and first_in is not None:
+        if shift is not None and mat_vao:
+            cong = 0.0
+            reason = ("Lượt chấm vào đã bị bỏ" if punches
+                      else "Các lượt chấm trong ngày đã bị bỏ")
+        elif shift is not None and first_in is not None:
             info = compute_day_cong(
                 start_min=shift.start_minute, end_min=shift.end_minute,
                 is_overnight=shift.is_overnight, grace_min=shift.grace_minutes,
@@ -3166,7 +3235,9 @@ class AttendanceService:
                 "id": lg.id, "time": lc.strftime("%H:%M"), "check_type": lg.check_type,
                 "is_manual": lg.is_manual, "adjust_reason": lg.adjust_reason,
                 "fault_party": lg.fault_party, "distance_m": float(lg.distance_m) if lg.distance_m is not None else None,
-            } for lc, lg in punches],
+                "bo_luc": _as_utc(lg.bo_luc) if lg.bo_luc is not None else None,
+                "bo_ly_do": lg.bo_ly_do,
+            } for lc, lg in tat_ca],
         }
 
     def _create_manual_punch(self, *, actor, emp, the_day: date, check_type: str,
@@ -3292,6 +3363,86 @@ class AttendanceService:
             target=f"attendance_log:{log_id}", detail=f"xóa punch bù #{log_id}",
         )
         return self.day_detail(scope=scope, actor=actor, employee_id=employee_id, date_str=date_str)
+
+    # --- bỏ lượt chấm + ảnh mẫu khuôn mặt (spec 08/12/2026) -----------------
+
+    def _luot_trong_pham_vi(self, log_id: int, scope, actor):
+        log = self.attendance.get_log(log_id)
+        if log is None:
+            raise AttendanceNotFound("Không tìm thấy lượt chấm công.")
+        return log, self._employee_in_scope(log.employee_id, scope, actor)
+
+    def _ngay_cong_cua_luot(self, emp, log) -> date:
+        """NGÀY CÔNG của một lượt — ghép y như Bảng công, nên lượt RA sau nửa đêm của ca ngày có tăng
+        ca cũng về đúng ngày vào ca."""
+        local = _as_utc(log.checked_at).astimezone(VN_TZ)
+        nua_dem = datetime(local.year, local.month, local.day, tzinfo=VN_TZ)
+        logs = self.attendance.list_by_employee_in_range(
+            emp.id, (nua_dem - timedelta(days=1)).astimezone(timezone.utc),
+            (nua_dem + timedelta(days=1, hours=12)).astimezone(timezone.utc))
+        return next((wd for _, lg, wd in self._gan_ngay_cong(emp, logs) if lg.id == log.id),
+                    local.date())
+
+    def bo_luot(self, *, actor, scope, log_id: int, ly_do: str):
+        """BỎ một lượt chấm: đánh dấu (không xoá), người bỏ lấy từ tài khoản. Trả `(log, nhân viên,
+        ngày công)`."""
+        log, emp = self._luot_trong_pham_vi(log_id, scope, actor)
+        ly_do = (ly_do or "").strip()
+        if not ly_do:
+            raise AttendanceValidationError("Phải ghi lý do bỏ lượt chấm.")
+        da_bo = AttendanceValidationError("Lượt chấm này đã bị bỏ trước đó.")
+        if log.bo_luc is not None:
+            raise da_bo
+        ngay_cong = self._ngay_cong_cua_luot(emp, log)
+        self._require_period_open(ngay_cong, "bỏ lượt chấm")
+        luc_cham = _as_utc(log.checked_at).astimezone(VN_TZ)
+        loai = "VÀO" if log.check_type == CHECK_IN else "RA"
+        if not self.attendance.bo_log(log.id, luc=datetime.now(timezone.utc), user_id=actor.id,
+                                      ly_do=ly_do):
+            raise da_bo
+        self.audit.create(
+            actor_user_id=actor.id, action="bo_luot_cham", target=f"attendance_log:{log.id}",
+            detail=f"{emp.code} {ngay_cong.isoformat()} {loai} {luc_cham:%H:%M}: {ly_do}",
+        )
+        return self.attendance.get_log(log.id), emp, ngay_cong
+
+    def anh_mau(self, *, actor, scope, employee_id: int) -> dict:
+        emp = self._employee_in_scope(employee_id, scope, actor)
+        mau = self.attendance.khuon_mat_cua(emp.id)
+        return {"anh_url": mau.anh_url if mau else None, "updated_at": mau.updated_at if mau else None}
+
+    def lam_anh_mau(self, *, actor, scope, log_id: int) -> dict:
+        """Lấy ảnh của một lượt làm ảnh mẫu: chép sang thư mục mẫu (bản riêng, xoá ảnh lượt không mất
+        mẫu), để vector rỗng cho tiến trình so mặt tính, rồi gửi so lại mọi lượt còn ảnh của người đó."""
+        log, emp = self._luot_trong_pham_vi(log_id, scope, actor)
+        du_lieu = _doc_anh(log.anh_url)
+        if du_lieu is None:
+            raise AttendanceValidationError(
+                "Lượt này không còn ảnh nên không dùng làm ảnh mẫu được. Chọn lượt khác có ảnh.")
+        giong = log.mat_giong_employee_id
+        nguoi_giong = self.employees.get_by_id(giong) if giong is not None else None
+        url = _luu_anh_mau(emp.id, du_lieu)
+        if url is None:
+            raise AttendanceValidationError("Chưa lưu được ảnh mẫu. Thử lại sau ít phút.")
+        cu = self.attendance.khuon_mat_cua(emp.id)
+        url_cu = cu.anh_url if cu else None
+        bay_gio = datetime.now(timezone.utc)
+        mau = self.attendance.dat_anh_mau(
+            emp.id, anh_url=url, vector=None, nguon=MAU_NHAN_SU, log_id=log.id,
+            cap_nhat_boi_user_id=actor.id, updated_at=bay_gio,
+        )
+        for i in self.attendance.dua_ve_cho_so(emp.id):
+            anh_cham_cong.gui_so_mat(self.attendance.db, i)
+        # Một lần commit cho cả mẫu mới, nhãn đã xoá, việc so lại và dòng nhật ký.
+        self.audit.create(
+            actor_user_id=actor.id, action="doi_anh_mau", target=f"attendance_log:{log.id}",
+            detail=f"{emp.code} đổi ảnh mẫu khuôn mặt",
+        )
+        if url_cu and url_cu != url:
+            _kho().delete(key_from_url(url_cu))   # xoá SAU commit; kho không raise
+        canh_bao = (f"Máy từng nhận ảnh này giống {nguoi_giong.full_name}. Kiểm lại đúng người "
+                    "trước khi để làm ảnh mẫu." if nguoi_giong is not None else None)
+        return {"anh_url": mau.anh_url, "updated_at": bay_gio, "canh_bao": canh_bao}
 
     # --- yêu cầu chỉnh công (NV gửi → HCNS duyệt) --------------------------
 
@@ -3479,8 +3630,9 @@ class AttendanceService:
             local = _as_utc(lg.checked_at).astimezone(VN_TZ)
             prev = last.get(lg.employee_id)
             if prev is None or local >= prev[0]:
-                last[lg.employee_id] = (local, lg.check_type)
-            if local.date() == today and lg.check_type == CHECK_IN:
+                # Lượt mới nhất đã bị bỏ ⇒ không đếm "đang có mặt" lẫn "quên chấm RA".
+                last[lg.employee_id] = (local, lg.check_type if lg.bo_luc is None else None)
+            if local.date() == today and lg.check_type == CHECK_IN and lg.bo_luc is None:
                 cur = first_in_today.get(lg.employee_id)
                 if cur is None or local < cur:
                     first_in_today[lg.employee_id] = local

@@ -222,6 +222,38 @@ services:
       - "8000"                           # chỉ nội bộ; nginx proxy vào
     # KHÔNG còn volume cho /app/static: file người dùng nằm ở MinIO, không nằm trên đĩa container.
 
+  # Tiến trình so mặt chấm công (backend/app/khuon_mat/): lấy từng việc trong PGMQ, so ảnh, ghi vào
+  # lượt chấm. Profile `backend` nên máy chủ không phải sửa `.env`. KHÔNG chạy migration. Cờ
+  # KHUON_MAT tắt thì nằm chờ, không nạp mô hình. Chết cả ngày cũng không ảnh hưởng chấm công, bật
+  # lại là so bù.
+  khuon-mat:
+    profiles: ["backend"]
+    build:
+      context: ./backend
+      target: khuon-mat
+    restart: unless-stopped
+    logging: *logging
+    # So mặt không được tranh CPU với web lúc đầu ca.
+    cpus: 0.5
+    mem_limit: 512m
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # Một vòng lặp duy nhất: giữ ít kết nối, phần còn lại của max_connections là của web.
+      DB_POOL_SIZE: 2
+      DB_MAX_OVERFLOW: 1
+      PHAN_HE_TAT: ${PHAN_HE_TAT:-giao_hang,tai_san}
+      KHUON_MAT: ${KHUON_MAT:-false}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: ${MINIO_BUCKET:-svn-files}
+
   web:
     profiles: ["web"]
     build:

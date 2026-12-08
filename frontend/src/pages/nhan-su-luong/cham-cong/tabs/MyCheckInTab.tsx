@@ -36,6 +36,8 @@ import { DongMayCham } from "../components/DongMayCham";
 import { chanVayMay, loiCanTaiApp } from "../shared/mayCham";
 import { GpsRadarMap2D } from "../components/GpsRadarMap2D";
 import { MyHistoryModal } from "../modals/MyHistoryModal";
+import { ChupMatModal } from "../modals/ChupMatModal";
+import { moCamera } from "../shared/chupMat";
 import {
   fmtDateTime,
   fmtElapsed,
@@ -109,6 +111,14 @@ export function MyCheckIn({
   const [clockTime, setClockTime] = useState("");
   const [showHistory, setShowHistory] = useState(false);
   const [showConfirmOut, setShowConfirmOut] = useState(false);
+  // Cờ `khuon_mat` bật: chấm công kèm một ảnh người dùng tự chụp.
+  const coAnh = !useTat()("khuon_mat");
+  // Màn chụp đang mở. `luot` chốt lúc mở: gửi lại sau lỗi mạng vẫn đúng chiều người ta đã bấm.
+  const [manChup, setManChup] = useState<{
+    camera: Promise<MediaStream>;
+    luot: "in" | "out";
+    tieuDe: string;
+  } | null>(null);
   const mounted = useRef(true);
   // Lỗi đọc trạng thái (mạng / máy chủ). Trước đây lỗi gán `status = null` ⇒ màn đứng "Đang tải…"
   // VĨNH VIỄN đúng lúc đầu ca, không nút thử lại — công nhân chỉ biết tắt app mở lại.
@@ -243,6 +253,21 @@ export function MyCheckIn({
       return;
     }
     const isOut = status?.next_action === "out";
+    if (coAnh) {
+      // Bước xem ảnh đã là bước xác nhận ⇒ không hỏi "kết thúc ca" nữa.
+      if (dangCham.current) return;
+      setResult(null);
+      setGeoErr(null);
+      const chieu = isOut ? "ra" : "vào";
+      setManChup({
+        camera: moCamera(), // phải gọi ngay trong lần bấm này (iPhone)
+        luot: isOut ? "out" : "in",
+        tieuDe: status.ot_mode ? `Chấm ${chieu} tăng ca` : `Chấm ${chieu}`,
+      });
+      // Mẫu đã cũ thì dò ngay trong lúc người ta chụp.
+      if (!boDo.conMoi()) void refreshPreview();
+      return;
+    }
     if (isOut && !bypassConfirm) {
       setShowConfirmOut(true);
       // Mẫu đã cũ thì dò ngay lúc hộp mở, bấm đồng ý là có sẵn vị trí.
@@ -250,12 +275,19 @@ export function MyCheckIn({
       return;
     }
     setShowConfirmOut(false);
+    await guiLuot(isOut ? "out" : "in");
+  }
+
+  /** Gửi một lượt chấm. Đang mở màn chụp (`coMan`) mà không tới được máy chủ thì NÉM lỗi để màn giữ ảnh;
+   *  còn lại đóng màn và báo ngay trên màn chấm công. */
+  async function guiLuot(luot: "in" | "out", coMan = false, anh: string | null = null) {
     if (dangCham.current) return;
     dangCham.current = true;
     setChecking(true);
     setResult(null);
     setGeoErr(null);
     try {
+      // Mẫu còn mới (30 giây) thì dùng lại, đứng ở màn chụp lâu hơn thì dò mới.
       const { pos, gpsGia } = await boDo.lay(xemTruoc);
       const res = await api.attendance.check(
         token,
@@ -263,9 +295,10 @@ export function MyCheckIn({
         pos.coords.longitude,
         pos.coords.accuracy,
         await vanTayMay(),
-        isOut ? "out" : "in",
-        { gpsGia },
+        luot,
+        anh ? { gpsGia, anh } : { gpsGia },
       );
+      setManChup(null);
       if (res.may_cho_duyet) {
         // Máy này vừa tự gửi yêu cầu duyệt (lượt chấm bị giữ): toast cảnh báo đúng lời máy chủ, dòng máy sang "chờ duyệt".
         phatToast(res.message, "warn");
@@ -277,11 +310,13 @@ export function MyCheckIn({
       if (!res.success) doLai(); // chấm hụt (ngoài vùng) → dò mới, vẽ lại vòng geofence
     } catch (e) {
       boDo.quen(); // lượt hỏng (vd vị trí giả) thì lần bấm sau lấy mẫu mới
-      setGeoErr(geoErrText(e));
       // Lỗi từ MÁY CHỦ / mạng (không phải lỗi GPS): lượt chấm có thể ĐÃ GHI mà phản hồi rớt. Nạp
       // lại trạng thái để nút đổi đúng VÀO/RA — không thì người ta bấm lại "CHẤM VÀO" trong khi
       // máy chủ đã ghi VÀO (máy chủ chống trùng 90 giây, nhưng nút vẫn phải nói thật).
       if (e instanceof ApiError) load();
+      if (coMan && e instanceof ApiError && (e.isNetwork || e.status >= 500)) throw e;
+      setManChup(null);
+      setGeoErr(geoErrText(e));
     } finally {
       dangCham.current = false;
       setChecking(false);
@@ -689,6 +724,15 @@ export function MyCheckIn({
           </div>
         </div>
       </div>
+
+      {manChup && (
+        <ChupMatModal
+          tieuDe={manChup.tieuDe}
+          camera={manChup.camera}
+          onChamCong={(anh) => guiLuot(manChup.luot, true, anh)}
+          onDong={() => setManChup(null)}
+        />
+      )}
 
       {showHistory && (
         <MyHistoryModal logs={logs} onClose={() => setShowHistory(false)} />

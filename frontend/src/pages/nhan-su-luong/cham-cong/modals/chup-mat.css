@@ -1,0 +1,123 @@
+/* Màn chụp ảnh khi chấm công (tiền tố cm). Điện thoại: phủ kín màn, nút to ở đáy, không cuộn. */
+.cm {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.6);
+}
+
+.cm__hop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  height: min(640px, 100%);
+  height: min(640px, 100dvh);
+  padding: var(--sp-4);
+  padding-top: calc(var(--sp-4) + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+  border-radius: var(--r-6);
+  background: var(--canvas);
+  box-shadow: var(--shadow-lg);
+}
+
+.cm .cm__tieude {
+  margin: 0;
+  text-align: center;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-medium);
+  color: var(--ink);
+}
+
+.cm__than {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-4);
+}
+
+.cm__khung {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: min(100%, 340px, 52vh);
+  width: min(100%, 340px, 52dvh);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--rule-hair);
+}
+
+.cm__khung--da-chup {
+  border-color: var(--rust);
+}
+
+/* Lật gương cho người chụp dễ canh; ảnh gửi đi lấy thẳng từ khung hình nên không bị lật. */
+.cm__hinh {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.cm__cho {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-md);
+  color: var(--ash);
+}
+
+.cm__loi-camera {
+  margin: 0;
+  max-width: 300px;
+  text-align: center;
+  font-size: var(--fs-lg);
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.cm__loi-gui {
+  align-self: stretch;
+  justify-content: center;
+  text-align: center;
+}
+
+.cm__chan {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--sp-3);
+}
+
+/* Ba lớp class để thắng luật "nút trong hộp thoại cao 44px" của responsive.css. */
+.cm .cm__chan .cm__nut {
+  min-height: 56px;
+  font-size: var(--fs-lg);
+  border-radius: var(--r-5);
+}
+
+.cm .cm__nut--chinh:first-child,
+.cm .cm__nut--dong {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 639px) {
+  .cm__hop {
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    border-radius: 0;
+  }
+}

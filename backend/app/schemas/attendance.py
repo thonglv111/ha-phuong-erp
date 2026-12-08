@@ -139,6 +139,34 @@ class AttendanceLogsOut(BaseModel):
     size: int | None = None
 
 
+# --- bỏ lượt chấm + ảnh mẫu khuôn mặt (08/12/2026) -------------------------
+
+
+class BoLuotIn(BaseModel):
+    ly_do: str = Field(max_length=300)
+
+    @field_validator("ly_do")
+    @classmethod
+    def _co_ly_do(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Phải ghi lý do bỏ lượt chấm.")
+        return v
+
+
+class AnhMauOut(BaseModel):
+    anh_url: str | None = None          # None = người này chưa có ảnh mẫu
+    updated_at: datetime | None = None
+
+    @field_serializer("updated_at")
+    def _utc_updated_at(self, dt: datetime | None) -> str | None:
+        return _utc_z(dt)
+
+
+class LamAnhMauOut(AnhMauOut):
+    canh_bao: str | None = None         # lượt đó từng mang nhãn giống người khác
+
+
 # --- self check-in ----------------------------------------------------------
 
 
@@ -575,6 +603,13 @@ class DayPunchOut(BaseModel):
     adjust_reason: str | None = None
     fault_party: str | None = None
     distance_m: float | None = None
+    # Lượt đã bị bỏ (08/12/2026): vẫn hiện ở chi tiết ngày kèm lý do, không cộng vào công.
+    bo_luc: datetime | None = None
+    bo_ly_do: str | None = None
+
+    @field_serializer("bo_luc")
+    def _utc_bo_luc(self, dt: datetime | None) -> str | None:
+        return _utc_z(dt)
 
 
 class OtSuggestionOut(BaseModel):
