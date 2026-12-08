@@ -211,6 +211,8 @@ Nhật ký thêm cột Ảnh (ô 40px, `?w=160`, `loading="lazy"`) và cột Nh�
 
 ### Việc 9: App điện thoại và tài liệu
 
+> 08/12/2026, chủ dự án: chưa cần tài liệu hướng dẫn. Chỉ làm phần app, bỏ qua các bước tài liệu bên dưới.
+
 **Files**
 - Sửa: `mobile/android/app/src/main/AndroidManifest.xml` (`CAMERA`, camera không bắt buộc), `mobile/ios/App/App/Info.plist` (`NSCameraUsageDescription`: "App dùng camera để chụp ảnh khi chấm công."), `docs/huong-dan-cau-hinh/cau-hinh-he-thong.tex` cùng PDF và ảnh, `docs/huong-dan-cau-hinh` phần ma trận quyền
 
