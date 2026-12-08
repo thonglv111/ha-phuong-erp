@@ -46,3 +46,46 @@ export function chupKhungHinh(video: HTMLVideoElement): string {
   const url = khung.toDataURL("image/jpeg", CHAT_LUONG);
   return url.startsWith(TIEN_TO) ? url.slice(TIEN_TO.length) : "";
 }
+
+/** Cạnh khung đo sáng và mức tối (0–255). */
+const CANH_DO = 32;
+const MUC_TOI = 40;
+
+/** Vùng giữa khung hình có tối quá không (độ sáng trung bình dưới 40/255). Chỉ để NHẮC, không chặn. */
+export function khungHinhToi(video: HTMLVideoElement): boolean {
+  const canh = Math.min(video.videoWidth, video.videoHeight) / 2;
+  if (!canh) return false;
+  const khung = document.createElement("canvas");
+  khung.width = CANH_DO;
+  khung.height = CANH_DO;
+  const ve = khung.getContext("2d", { willReadFrequently: true });
+  if (!ve) return false;
+  ve.drawImage(video, (video.videoWidth - canh) / 2, (video.videoHeight - canh) / 2, canh, canh, 0, 0, CANH_DO, CANH_DO);
+  const { data } = ve.getImageData(0, 0, CANH_DO, CANH_DO);
+  let tong = 0;
+  for (let i = 0; i < data.length; i += 4) tong += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+  // Làm tròn để ảnh xám đúng bằng mức ngưỡng không bị lệch vì số lẻ.
+  return Math.round(tong / (data.length / 4)) < MUC_TOI;
+}
+
+/** Vì sao không mở được camera và sửa thế nào. */
+export function loiCamera(e: unknown, trongApp: boolean): { ly: string; cach: string } {
+  switch ((e as { name?: string } | null | undefined)?.name) {
+    case "NotAllowedError":
+    case "SecurityError":
+      return {
+        ly: "Bạn chưa cho phép dùng camera",
+        cach: trongApp
+          ? "Vào Cài đặt của điện thoại, bật quyền Camera cho app, rồi bấm Thử lại camera."
+          : "Bấm biểu tượng cạnh địa chỉ web, cho phép Camera, rồi bấm Thử lại camera.",
+      };
+    case "NotFoundError":
+    case "OverconstrainedError":
+      return { ly: "Máy này không có camera", cach: "Bấm nút chấm không ảnh bên dưới." };
+    case "NotReadableError":
+    case "AbortError":
+      return { ly: "Camera đang được ứng dụng khác dùng", cach: "Tắt ứng dụng đó rồi bấm Thử lại camera." };
+    default:
+      return { ly: "Không mở được camera", cach: "Bấm Thử lại camera." };
+  }
+}

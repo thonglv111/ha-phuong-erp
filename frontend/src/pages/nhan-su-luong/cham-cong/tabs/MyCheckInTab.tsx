@@ -33,10 +33,10 @@ import { appDangBat, trongApp, viTriApp } from "../../../../lib/appVo";
 import { useTat } from "../../../../auth/permissions";
 import { useKhiTickDoi } from "../../../../hooks/useKhiTickDoi";
 import { DongMayCham } from "../components/DongMayCham";
-import { chanVayMay, loiCanTaiApp } from "../shared/mayCham";
+import { chanVayMay, gioPhut, loiCanTaiApp } from "../shared/mayCham";
 import { GpsRadarMap2D } from "../components/GpsRadarMap2D";
 import { MyHistoryModal } from "../modals/MyHistoryModal";
-import { ChupMatModal } from "../modals/ChupMatModal";
+import { ChupMatModal, type ChamXong, type ViTriTrenMan } from "../modals/ChupMatModal";
 import { moCamera } from "../shared/chupMat";
 import {
   fmtDateTime,
@@ -51,6 +51,20 @@ import { layMauTrinhDuyet, taoBoDoViTri, type LayMau } from "../shared/doViTri";
 /** Tên ca đã mở đầu bằng "Ca" (vd "Ca Hành Chính") thì không ghép thêm chữ "Ca" — tránh "Ca Ca Hành Chính". */
 function tenCa(ten: string): string {
   return /^ca(\s|$)/i.test(ten.trim()) ? ten : `Ca ${ten}`;
+}
+
+/** "35 m", "1,2 km". */
+function khoangCach(m: number): string {
+  return m > 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${Math.round(m)} m`;
+}
+
+/** Lượt gần nhất đã nằm ở ô Vào đầu / Ra cuối của hôm nay thì khỏi ghi lại lần nữa. */
+function daCoTrongHomNay(st: AttendanceStatus): boolean {
+  const l = st.last_check;
+  if (!l) return false;
+  const luc = /[zZ]|[+-]\d{2}:?\d{2}$/.test(l.checked_at) ? l.checked_at : `${l.checked_at}Z`;
+  const o = l.check_type === "in" ? st.today?.first_in : st.today?.last_out;
+  return gioPhut(l.checked_at) === o && Date.now() - new Date(luc).getTime() < 24 * 3_600_000;
 }
 
 const dungPlugin = () => trongApp() && appDangBat();
@@ -278,9 +292,10 @@ export function MyCheckIn({
     await guiLuot(isOut ? "out" : "in");
   }
 
-  /** Gửi một lượt chấm. Đang mở màn chụp (`coMan`) mà không tới được máy chủ thì NÉM lỗi để màn giữ ảnh;
-   *  còn lại đóng màn và báo ngay trên màn chấm công. */
-  async function guiLuot(luot: "in" | "out", coMan = false, anh: string | null = null) {
+  /** Gửi một lượt chấm. Đang mở màn chụp (`coMan`): ghi được thì trả `ChamXong` để chính màn đó hiện
+   *  tick và giờ; không tới được máy chủ thì NÉM lỗi để màn giữ ảnh; còn lại đóng màn và báo ngay trên
+   *  màn chấm công. */
+  async function guiLuot(luot: "in" | "out", coMan = false, anh: string | null = null): Promise<ChamXong | void> {
     if (dangCham.current) return;
     dangCham.current = true;
     setChecking(true);
@@ -298,13 +313,22 @@ export function MyCheckIn({
         luot,
         anh ? { gpsGia, anh } : { gpsGia },
       );
-      setManChup(null);
       if (res.may_cho_duyet) {
         // Máy này vừa tự gửi yêu cầu duyệt (lượt chấm bị giữ): toast cảnh báo đúng lời máy chủ, dòng máy sang "chờ duyệt".
+        setManChup(null);
         phatToast(res.message, "warn");
         load();
         return;
       }
+      if (coMan && res.success && res.log) {
+        load();
+        return {
+          chu: `Đã chấm ${res.check_type === "in" ? "vào" : "ra"}${res.ot_mode ? " tăng ca" : ""}`,
+          gio: gioPhut(res.log.checked_at),
+          noi: res.nearest_location?.name ?? null,
+        };
+      }
+      setManChup(null);
       setResult(res);
       load();
       if (!res.success) doLai(); // chấm hụt (ngoài vùng) → dò mới, vẽ lại vòng geofence
@@ -405,6 +429,23 @@ export function MyCheckIn({
     !status.locations_configured ||
     outside;
 
+  // Dòng vị trí trên màn chụp: lấy từ lượt dò đang có, không dò thêm.
+  const viTriMan: ViTriTrenMan = locating
+    ? { chu: "Đang tìm vị trí…", sac: "cho" }
+    : geoErr
+      ? { chu: "Chưa lấy được vị trí", sac: "ngoai" }
+      : !preview
+        ? { chu: "Đang tìm vị trí…", sac: "cho" }
+        : preview.within_range
+          ? { chu: preview.nearest_name ? `Trong vùng ${preview.nearest_name}` : "Trong vùng chấm công", sac: "trong" }
+          : preview.vi_tri_gan_dung
+            ? { chu: "Vị trí chưa đủ chính xác", sac: "ngoai" }
+            : {
+                chu: preview.meters_out != null ? `Ngoài vùng, còn cách ${khoangCach(preview.meters_out)}` : "Ngoài vùng",
+                sac: "ngoai",
+              };
+  const lanGanNhat = status.last_check && !daCoTrongHomNay(status) ? status.last_check : null;
+
   function getShiftProgress(start: string, end: string, now: number): number {
     try {
       const todayStr = homNayVN();
@@ -459,14 +500,14 @@ export function MyCheckIn({
                 {status.next_action === "out" ? "Đang trong ca" : "Chưa vào ca"}
               </span>
             </div>
-            <div className="cc-employee-sub-chip">
-              <Clock size={12} style={{ flexShrink: 0 }} />
-              <span>
-                {status.last_check
-                  ? `Lần gần nhất: Chấm ${status.last_check.check_type === "in" ? "VÀO" : "RA"} lúc ${fmtDateTime(status.last_check.checked_at)}`
-                  : "Chưa có lượt chấm công nào hôm nay."}
-              </span>
-            </div>
+            {lanGanNhat && (
+              <div className="cc-employee-sub-chip">
+                <Clock size={12} style={{ flexShrink: 0 }} />
+                <span>
+                  {`Lần gần nhất: Chấm ${lanGanNhat.check_type === "in" ? "VÀO" : "RA"} lúc ${fmtDateTime(lanGanNhat.checked_at)}`}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -489,7 +530,7 @@ export function MyCheckIn({
               {showTimer && (
                 <div className="cc-shift-elapsed-time">
                   <span>Thời gian làm:</span>
-                  <b style={{ fontFamily: "var(--ff-sans)" }}>{fmtElapsed(status.last_check?.checked_at, nowTick)}</b>
+                  <span className="cc-shift-elapsed-so">{fmtElapsed(status.last_check?.checked_at, nowTick)}</span>
                 </div>
               )}
               {showTimer && (
@@ -522,8 +563,8 @@ export function MyCheckIn({
               onRefresh={doLai}
             />
           ) : (
-            <div className="cc-radar-map-2d-card" style={{ padding: 40, textAlign: "center" }}>
-              <p className="cc-note">Chưa cấu hình điểm chấm công nào. Hãy liên hệ HCNS.</p>
+            <div className="cc-radar-map-2d-card cc-radar-map-2d-card--trong" style={{ padding: 40, textAlign: "center" }}>
+              <p className="cc-note">Bản đồ hiện khi đã có điểm chấm công.</p>
             </div>
           )}
         </div>
@@ -548,17 +589,6 @@ export function MyCheckIn({
               </span>
             </div>
 
-            {status.check_block_reason && (
-              <div className="banner banner--warn" style={{ width: "100%", marginTop: 10 }}>
-                <div className="cc-loi-cot">
-                  <span>{status.check_block_reason}</span>
-                  {loiCanTaiApp(status.check_block_reason) && <NutTaiApp />}
-                </div>
-              </div>
-            )}
-
-            {status.may_cham && <DongMayCham token={token} may={status.may_cham} onDoi={load} />}
-
             {/* Lỗi định vị và kết quả lượt chấm đứng NGAY TRÊN nút chấm: người dùng đang nhìn nút, không phải
                 cuộn xuống đáy thẻ mới thấy (chủ dự án góp ý 06/12/2026 trên điện thoại). */}
             {geoErr && (
@@ -579,7 +609,7 @@ export function MyCheckIn({
             )}
 
             {/* Glow Pulsing Radar Button */}
-            <div className="cc-radar-container" style={{ margin: "24px 0" }}>
+            <div className="cc-radar-container">
               {!btnDisabled && (
                 <div className={`cc-radar-wave ${isIn ? "cc-radar-wave--in" : "cc-radar-wave--out"}`} />
               )}
@@ -600,7 +630,7 @@ export function MyCheckIn({
                     <UserCheck size={24} />
                   )}
                 </span>
-                <span style={{ fontSize: "14px", marginTop: "2px", fontWeight: "var(--fw-bold)" }}>
+                <span className="cc-radar-btn-chu">
                   {checking
                     ? "Đang chấm…"
                     : !status.can_check
@@ -614,30 +644,41 @@ export function MyCheckIn({
               </button>
             </div>
 
-            {outside && preview?.vi_tri_gan_dung && (
-              <div className="cc-outside-hint-box">
-                <AlertTriangle size={14} style={{ color: "var(--signal)", flexShrink: 0 }} />
-                <span>{preview.message}</span>
-              </div>
-            )}
-            {outside && preview?.meters_out != null && (
-              <div className="cc-outside-hint-box">
-                <AlertTriangle size={14} style={{ color: "var(--signal)", flexShrink: 0 }} />
-                <span>
-                  Hãy di chuyển lại gần xưởng thêm <b>{preview.meters_out > 1000 ? `${(preview.meters_out / 1000).toFixed(1)}km` : `${Math.round(preview.meters_out)}m`}</b> để mở khóa nút chấm công.
-                </span>
-              </div>
-            )}
+            {/* Vì sao nút đang khoá: đứng sát ngay dưới nút. */}
+            <div className="cc-duoi-nut">
+              {status.check_block_reason && (
+                <div className="banner banner--warn cc-duoi-nut__chan">
+                  <div className="cc-loi-cot">
+                    <span>{status.check_block_reason}</span>
+                    {loiCanTaiApp(status.check_block_reason) && <NutTaiApp />}
+                  </div>
+                </div>
+              )}
+              {!coQuyenGhi && (
+                <div className="banner banner--warn cc-duoi-nut__chan">Tài khoản của bạn chưa được cấp quyền chấm công.</div>
+              )}
+              {!status.locations_configured && (
+                <div className="banner banner--warn cc-duoi-nut__chan">Chưa có điểm chấm công, hãy liên hệ HCNS.</div>
+              )}
+              {outside && preview?.vi_tri_gan_dung && (
+                <div className="cc-outside-hint-box">
+                  <AlertTriangle size={14} style={{ color: "var(--signal)", flexShrink: 0 }} />
+                  <span>{preview.message}</span>
+                </div>
+              )}
+              {outside && preview?.meters_out != null && (
+                <div className="cc-outside-hint-box">
+                  <AlertTriangle size={14} style={{ color: "var(--signal)", flexShrink: 0 }} />
+                  <span>Hãy di chuyển lại gần xưởng thêm {khoangCach(preview.meters_out)} để mở khóa nút chấm công.</span>
+                </div>
+              )}
+              {status.may_cham && <DongMayCham token={token} may={status.may_cham} onDoi={load} />}
+            </div>
 
             {/* Tóm tắt Công & Giờ làm Hôm nay */}
             <div className="cc-today-summary-card">
               <div className="cc-today-summary-header">
                 <span className="cc-today-summary-title">Tóm tắt công hôm nay</span>
-                {status.shift && (
-                  <span className="cc-today-shift-tag">
-                    {tenCa(status.shift.name)} ({status.shift.start_time} - {status.shift.end_time})
-                  </span>
-                )}
               </div>
               <div className="cc-today-metrics-grid">
                 <div className="cc-today-metric-item">
@@ -728,6 +769,7 @@ export function MyCheckIn({
       {manChup && (
         <ChupMatModal
           tieuDe={manChup.tieuDe}
+          viTri={viTriMan}
           camera={manChup.camera}
           onChamCong={(anh) => guiLuot(manChup.luot, true, anh)}
           onDong={() => setManChup(null)}

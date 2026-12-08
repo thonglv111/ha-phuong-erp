@@ -33,8 +33,9 @@ vi.mock("../../../../lib/vanTayMay", () => ({ vanTayMay: vi.fn(async () => null)
 vi.mock("../../../../auth/permissions", () => ({
   useTat: () => (ten: string) => (ten === "khuon_mat" ? !gia.batAnh : true),
 }));
-vi.mock("../shared/chupMat", () => ({
-  CHO_CAMERA_MS: 10_000,
+vi.mock("../shared/chupMat", async (goc) => ({
+  ...(await goc<typeof import("../shared/chupMat")>()),
+  khungHinhToi: () => false,
   moCamera: gia.moCamera,
   chupKhungHinh: gia.chup,
   tatCamera: gia.tatCamera,
@@ -98,12 +99,21 @@ describe("chấm công trong app: một lượt dò", () => {
 });
 
 const viTri = (latitude = 10.7769) => ({ latitude, longitude: 106.7009, accuracy: 30, gpsGia: false });
-const THANH_CONG = { success: true, within_range: true, message: "Đã chấm vào lúc 07:58", log: null };
+// 00:58 giờ quốc tế = 07:58 giờ Việt Nam.
+const THANH_CONG = {
+  success: true,
+  within_range: true,
+  check_type: "in",
+  ot_mode: false,
+  message: "Chấm vào thành công tại Xưởng thử.",
+  nearest_location: { name: "Xưởng thử" },
+  log: { checked_at: "2026-12-08T00:58:00" },
+};
 
 /** Dựng màn, đợi lượt dò đầu xong. */
 async function moMan() {
   gia.viTriApp.mockImplementation(async () => viTri());
-  gia.preview.mockResolvedValue({ within_range: true, radius_m: 150, distance_m: 10, meters_out: 0 });
+  gia.preview.mockResolvedValue({ within_range: true, nearest_name: "Xưởng thử", radius_m: 150, distance_m: 10, meters_out: 0 });
   render(<MyCheckIn token="t" canDatDiem={false} coQuyenGhi />);
   await screen.findByText("Trong vùng");
 }
@@ -159,7 +169,7 @@ describe("cờ khuon_mat bật: chấm công kèm ảnh", () => {
     expect(gia.check).not.toHaveBeenCalled();
   });
 
-  it("Chụp, Chụp lại, Chụp, Chấm công: một lượt kèm ảnh cuối, đóng màn và báo kết quả", async () => {
+  it("Chụp, Chụp lại, Chụp, Chấm công: một lượt kèm ảnh cuối, màn chụp hiện giờ máy chủ", async () => {
     gia.check.mockResolvedValue(THANH_CONG);
     await moMan();
     bam(/CHẤM VÀO/);
@@ -167,12 +177,18 @@ describe("cờ khuon_mat bật: chấm công kèm ảnh", () => {
     bam("Chụp lại");
     bam("Chụp");
     bam("Chấm công");
-    expect(await screen.findByText("Đã chấm vào lúc 07:58")).toBeInTheDocument();
+    const xong = await screen.findByRole("status", { name: "Kết quả chấm công" });
+    expect(xong).toHaveTextContent("07:58");
+    expect(xong).toHaveTextContent("Đã chấm vào");
+    expect(xong).toHaveTextContent("Xưởng thử");
     expect(gia.check).toHaveBeenCalledTimes(1);
     expect(gia.check.mock.calls[0][5]).toBe("in");
     expect(gia.check.mock.calls[0][6]).toStrictEqual({ gpsGia: false, anh: "ANH2" });
-    expect(manChup()).toBeNull();
     expect(gia.viTriApp).toHaveBeenCalledTimes(1); // mẫu còn mới thì dùng lại
+    bam("Xong");
+    expect(manChup()).toBeNull();
+    // Màn chấm công không lặp lại bằng một băng khác.
+    expect(screen.queryByText(THANH_CONG.message)).toBeNull();
   });
 
   it("CHẤM RA bỏ hộp xác nhận, mở thẳng camera, gửi chiều ra", async () => {
@@ -210,7 +226,8 @@ describe("cờ khuon_mat bật: chấm công kèm ảnh", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Chấm công không ảnh" }));
     await waitFor(() => expect(gia.check).toHaveBeenCalledTimes(1));
     expect(gia.check.mock.calls[0][6]).toStrictEqual({ gpsGia: false });
-    await waitFor(() => expect(manChup()).toBeNull());
+    fireEvent.click(await screen.findByRole("button", { name: "Xong" }));
+    expect(manChup()).toBeNull();
   });
 
   it("lỗi mạng giữ ảnh; bấm lại gửi đúng chiều lúc mở camera", async () => {
@@ -231,7 +248,7 @@ describe("cờ khuon_mat bật: chấm công kèm ảnh", () => {
     await waitFor(() => expect(gia.check).toHaveBeenCalledTimes(2));
     expect(gia.check.mock.calls[1][5]).toBe("in");
     expect(gia.check.mock.calls[1][6]).toStrictEqual({ gpsGia: false, anh: "ANH1" });
-    await waitFor(() => expect(manChup()).toBeNull());
+    expect(await screen.findByRole("status", { name: "Kết quả chấm công" })).toBeInTheDocument();
   });
 
   it("máy chủ từ chối (sai giờ…): đóng camera, báo như màn hiện nay", async () => {
@@ -253,13 +270,34 @@ describe("cờ khuon_mat bật: chấm công kèm ảnh", () => {
     expect(await screen.findByText("Ngoài phạm vi.")).toBeInTheDocument();
     expect(manChup()).toBeNull();
 
-    gia.check.mockResolvedValue({ success: false, may_cho_duyet: true, message: "Máy đang chờ duyệt.", log: null });
+    gia.check.mockResolvedValue({ ...THANH_CONG, success: false, may_cho_duyet: true, message: "Máy đang chờ duyệt." });
     await waitFor(() => expect(screen.getByRole("button", { name: /CHẤM VÀO/ })).toBeEnabled());
     bam(/CHẤM VÀO/);
     await chupAnh();
     bam("Chấm công");
     await waitFor(() => expect(gia.check).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(manChup()).toBeNull());
+    expect(screen.queryByRole("status", { name: "Kết quả chấm công" })).toBeNull(); // bị giữ thì không có tick
+  });
+
+  it("màn chụp nói trước đang ở trong vùng nào, không dò thêm", async () => {
+    await moMan();
+    bam(/CHẤM VÀO/);
+    expect(manChup()).toHaveTextContent("Trong vùng Xưởng thử");
+    expect(gia.viTriApp).toHaveBeenCalledTimes(1);
+  });
+
+  it("mẫu đã cũ: ghi đang tìm vị trí rồi đổi sang còn cách bao xa", async () => {
+    await moMan();
+    let tra: (v: unknown) => void = () => undefined;
+    gia.viTriApp.mockImplementation(() => new Promise((xong) => (tra = xong)));
+    gia.preview.mockResolvedValue({ within_range: false, radius_m: 150, distance_m: 185, meters_out: 35 });
+    lechGio = 31_000;
+    bam(/CHẤM VÀO/);
+    expect(manChup()).toHaveTextContent("Đang tìm vị trí…");
+    tra(viTri(10.5));
+    await waitFor(() => expect(manChup()).toHaveTextContent("Ngoài vùng, còn cách 35 m"));
+    expect(gia.viTriApp).toHaveBeenCalledTimes(2);
   });
 
   it("đứng ở màn camera quá 30 giây thì dò lại, không gửi vị trí cũ", async () => {
@@ -282,5 +320,49 @@ describe("cờ khuon_mat bật: chấm công kèm ảnh", () => {
     bam(/CHẤM VÀO/);
     expect(gia.moCamera).not.toHaveBeenCalled();
     expect(manChup()).toBeNull();
+  });
+});
+
+describe("màn Chấm công của tôi: mỗi thông tin một lần", () => {
+  const ca = { name: "Ca Hành Chính", start_time: "07:30", end_time: "16:30" };
+  const homNay = (them: object) => ({ first_in: null, last_out: null, cong: 0, reason: null, ...them });
+  const luot = (checked_at: string) => ({ check_type: "in", checked_at });
+
+  it("ca làm chỉ ghi một chỗ", async () => {
+    gia.myStatus.mockImplementation(async () => ({ ...trangThai("in"), shift: ca }));
+    await moMan();
+    expect(screen.getAllByText(/07:30/)).toHaveLength(1);
+  });
+
+  it("lượt gần nhất đã nằm ở ô Vào đầu thì không nhắc lại", async () => {
+    const iso = new Date(gio - 60_000).toISOString();
+    const hhmm = new Date(iso).toLocaleTimeString("vi-VN", {
+      timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false,
+    });
+    gia.myStatus.mockImplementation(async () => ({
+      ...trangThai("out"), last_check: luot(iso), today: homNay({ first_in: hhmm }),
+    }));
+    await moMan();
+    expect(screen.queryByText(/Lần gần nhất/)).toBeNull();
+  });
+
+  it("lượt gần nhất là của hôm trước thì vẫn nói", async () => {
+    gia.myStatus.mockImplementation(async () => ({
+      ...trangThai("in"), last_check: luot(new Date(gio - 40 * 3_600_000).toISOString()), today: homNay({}),
+    }));
+    await moMan();
+    expect(screen.getByText(/Lần gần nhất/)).toBeInTheDocument();
+  });
+
+  it("nút bị khoá thì lý do nằm ngay dưới nút", async () => {
+    gia.myStatus.mockImplementation(async () => ({
+      ...trangThai("in"), can_check: false, check_block_reason: "Chưa đến giờ chấm vào.",
+    }));
+    gia.viTriApp.mockImplementation(async () => viTri());
+    render(<MyCheckIn token="t" canDatDiem={false} coQuyenGhi />);
+    const lyDo = await screen.findByText("Chưa đến giờ chấm vào.");
+    const nut = screen.getByRole("button", { name: /CHƯA ĐẾN GIỜ CHẤM/ });
+    const khoi = nut.parentElement!;
+    expect(khoi.nextElementSibling).toContainElement(lyDo);
   });
 });
