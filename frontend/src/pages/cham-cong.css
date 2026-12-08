@@ -171,7 +171,7 @@
   border: none;
   font-family: var(--ff-sans);
   font-size: 15px;
-  font-weight: var(--fw-bold);
+  font-weight: var(--fw-medium);
   color: #fff;
   cursor: pointer;
   display: flex;
@@ -211,6 +211,13 @@
   background: var(--rule-soft);
 }
 
+.cc-radar-btn-chu {
+  padding: 0 12px;
+  text-align: center;
+  line-height: 1.25;
+  font-size: 15px;
+}
+
 .cc-radar-btn-icon {
   font-size: 26px;
   display: flex;
@@ -221,8 +228,9 @@
 /* Hiệu ứng sóng Radar tỏa ra */
 .cc-radar-wave {
   position: absolute;
-  width: 100%;
-  height: 100%;
+  /* Bằng nút, phóng tối đa 1,2 lần (173px) nên nằm trọn trong khung 176px, không đè chữ nào. */
+  width: 144px;
+  height: 144px;
   border-radius: 50%;
   z-index: 1;
   opacity: 0;
@@ -245,22 +253,27 @@
 
 @keyframes radar-pulse-in {
   0% {
-    transform: scale(0.9);
+    transform: scale(1);
     opacity: 0.8;
   }
   100% {
-    transform: scale(1.6);
+    transform: scale(1.2);
     opacity: 0;
   }
 }
 @keyframes radar-pulse-out {
   0% {
-    transform: scale(0.9);
+    transform: scale(1);
     opacity: 0.8;
   }
   100% {
-    transform: scale(1.6);
+    transform: scale(1.2);
     opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-radar-wave {
+    animation: none !important;
   }
 }
 
@@ -2051,75 +2064,6 @@
   font-size: 12px;
 }
 
-/* 8. KPI Dashboards cao cấp */
-.cc-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--sp-4);
-  margin-bottom: var(--sp-5);
-}
-
-.cc-kpi-card {
-  background: var(--canvas);
-  border: 1px solid var(--rule-soft);
-  border-radius: var(--r-5);
-  padding: var(--sp-4) var(--sp-5);
-  display: flex;
-  align-items: center;
-  gap: var(--sp-4);
-  box-shadow: var(--shadow-1);
-  position: relative;
-  overflow: hidden;
-  transition: all var(--duration-base);
-}
-.cc-kpi-card:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-4);
-}
-.cc-kpi-card::after {
-  content: "";
-  position: absolute;
-  right: -20px;
-  bottom: -20px;
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  opacity: 0.05;
-  background: currentColor;
-}
-.cc-kpi-icon-wrapper {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--r-5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-}
-.cc-kpi-card--in { color: var(--moss); }
-.cc-kpi-card--in .cc-kpi-icon-wrapper { background: var(--moss-soft); color: var(--moss-deep); }
-.cc-kpi-card--out { color: var(--signal); }
-.cc-kpi-card--out .cc-kpi-icon-wrapper { background: var(--signal-soft); color: var(--signal); }
-.cc-kpi-card--late { color: var(--amber); }
-.cc-kpi-card--late .cc-kpi-icon-wrapper { background: var(--amber-soft); color: var(--amber-deep); }
-.cc-kpi-card--pending { color: var(--plum); }
-.cc-kpi-card--pending .cc-kpi-icon-wrapper { background: var(--plum-soft); color: var(--plum-deep); }
-
-.cc-kpi-info {
-  display: flex;
-  flex-direction: column;
-}
-.cc-kpi-num {
-  font-size: 28px;
-  font-weight: var(--fw-bold);
-  line-height: 1.1;
-  color: var(--ink);
-}
-.cc-kpi-title {
-  font-size: 13px;
-  color: var(--ash-2);
-  font-weight: var(--fw-medium);
-}
 
 /* 9. Bảng Công Tháng Excel nâng cao (Sticky Columns) */
 .cc-timesheet-scroll-container {
@@ -2424,47 +2368,6 @@
   font-size: 9px;
   vertical-align: super;
   margin-left: 1px;
-}
-
-/* 10. Phần Biểu Đồ Analytics */
-.cc-analytics-section {
-  background: var(--canvas);
-  border: 1px solid var(--rule-soft);
-  border-radius: var(--r-6);
-  padding: var(--sp-5);
-  margin-bottom: var(--sp-6);
-  box-shadow: var(--shadow-1);
-}
-
-.cc-analytics-grid {
-  display: grid;
-  grid-template-columns: 1fr 1.5fr;
-  gap: var(--sp-6);
-  align-items: center;
-}
-
-@media (max-width: 900px) {
-  .cc-analytics-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.cc-chart-title {
-  font-size: 15px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-  margin-bottom: var(--sp-3);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.cc-chart-container {
-  height: 250px;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 /* Lưới Lịch xem trước */
@@ -2902,31 +2805,6 @@
    13. PHẦN BẢNG CHẤM CÔNG CẢI TIẾN (ATTENDANCE LOG TABLE REDESIGN)
    ========================================================================== */
 
-/* Trục màu sắc rìa trái từng dòng */
-.cc-log-row td:first-child {
-  position: relative;
-  padding-left: var(--sp-4) !important;
-}
-
-.cc-log-row td:first-child::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: transparent;
-  transition: background var(--duration-fast);
-}
-
-.cc-log-row--in td:first-child::before {
-  background: var(--moss);
-}
-
-.cc-log-row--out td:first-child::before {
-  background: var(--signal);
-}
-
 /* Avatar viết tắt mini */
 .cc-avatar-mini {
   width: 28px;
@@ -2972,7 +2850,7 @@
 .cc-log-time {
   font-family: var(--ff-sans);
   font-size: 13.5px;
-  font-weight: var(--fw-bold);
+  font-weight: var(--fw-regular, 400);
   color: var(--ink);
 }
 
@@ -6568,7 +6446,7 @@
   background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
   color: #ffffff;
   font-family: var(--ff-sans);
-  font-weight: var(--fw-bold, 700);
+  font-weight: var(--fw-medium);
   font-size: 17px;
   display: flex;
   align-items: center;
@@ -6598,7 +6476,7 @@
 .cc-checkin-user-name h3 {
   margin: 0;
   font-size: 19px;
-  font-weight: var(--fw-bold, 700);
+  font-weight: var(--fw-medium);
   color: var(--ink, #0f172a);
   letter-spacing: -0.02em;
 }
@@ -6610,7 +6488,7 @@
   padding: 3px 10px;
   border-radius: 20px;
   font-size: 12px;
-  font-weight: var(--fw-bold, 600);
+  font-weight: var(--fw-medium);
 }
 
 .cc-status-dot-pill.is-working {
@@ -6666,7 +6544,7 @@
 .cc-live-clock-compact {
   font-family: var(--ff-sans) !important;
   font-size: 26px !important;
-  font-weight: 700 !important;
+  font-weight: var(--fw-medium) !important;
   color: #f8fafc !important;
   background: #0f172a !important;
   padding: 8px 16px !important;
@@ -6699,7 +6577,7 @@
   align-items: center;
   gap: 6px;
   font-size: 12.5px;
-  font-weight: var(--fw-bold, 600);
+  font-weight: var(--fw-medium);
   color: var(--ink, #0f172a);
 }
 
@@ -6795,7 +6673,7 @@
 
 .cc-radar-metric-label {
   font-size: 11px;
-  font-weight: var(--fw-bold, 600);
+  font-weight: var(--fw-medium);
   color: var(--ash-2, var(--ash-2));
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -6804,7 +6682,7 @@
 .cc-radar-metric-val {
   font-family: var(--ff-sans);
   font-size: 14px;
-  font-weight: var(--fw-bold, 700);
+  font-weight: var(--fw-medium);
   color: var(--ink, #0f172a);
   font-variant-numeric: tabular-nums;
 }
@@ -6822,7 +6700,7 @@
   box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.05);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
   box-sizing: border-box !important;
 }
@@ -6838,7 +6716,7 @@
 
 .cc-punch-card-title {
   font-size: 16px;
-  font-weight: var(--fw-bold, 700);
+  font-weight: var(--fw-medium);
   color: var(--ink, #0f172a);
   letter-spacing: -0.01em;
 }
@@ -6850,7 +6728,8 @@
   border: 1px solid var(--rule-soft, #e2e8f0);
   border-radius: 12px;
   padding: 12px 16px;
-  margin: 16px 0;
+  /* Đẩy xuống đáy thẻ khi thẻ cao hơn nội dung (bản máy tính hai cột). */
+  margin: auto 0 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -6864,21 +6743,11 @@
 }
 
 .cc-today-summary-title {
-  font-weight: var(--fw-bold, 700);
+  font-weight: var(--fw-medium);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-size: 10.5px;
   color: var(--ash-2, var(--ash-2));
-}
-
-.cc-today-shift-tag {
-  font-size: 11px;
-  color: var(--ash, #475569);
-  background: var(--canvas, #ffffff);
-  border: 1px solid var(--rule-soft, #e2e8f0);
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-weight: var(--fw-medium, 500);
 }
 
 .cc-today-metrics-grid {
@@ -6900,7 +6769,7 @@
 
 .cc-today-metric-label {
   font-size: 10px;
-  font-weight: var(--fw-bold, 600);
+  font-weight: var(--fw-medium);
   color: var(--ash-2, var(--ash-2));
   letter-spacing: 0.06em;
 }
@@ -6908,7 +6777,7 @@
 .cc-today-metric-val {
   font-family: var(--ff-sans);
   font-size: 13px;
-  font-weight: var(--fw-bold, 700);
+  font-weight: var(--fw-medium);
   font-variant-numeric: tabular-nums;
 }
 
@@ -6945,7 +6814,7 @@
   color: var(--ink, #0f172a);
   font-family: var(--ff-sans);
   font-size: 13px;
-  font-weight: var(--fw-bold, 600);
+  font-weight: var(--fw-medium);
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -6969,7 +6838,29 @@
   color: var(--signal-deep, #6b1717);
   font-size: 12.5px;
   width: 100%;
-  margin: 10px 0;
+}
+
+/* Nút chấm và phần giải thích ngay dưới nó. */
+.cc-punch-card .cc-radar-container {
+  flex: none;
+  margin: 18px auto 10px;
+}
+
+.cc-duoi-nut {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.cc-duoi-nut__chan {
+  width: 100%;
+  margin: 0;
+}
+
+.cc-duoi-nut .cc-may-cham {
+  margin: 0;
 }
 
 /* My History Modal Styles */
@@ -8482,9 +8373,6 @@
 /* Dòng thấp cùng ngôn ngữ với .cc-employee-sub-chip: biểu tượng nhỏ, một câu ngắn căn trái, tối đa một nút.
    Desktop gọn một dòng (câu dài tối đa hai dòng, đủ chữ ở title); điện thoại mới xuống hàng. */
 .cc-may-cham {
-  /* Nổi trên vòng sóng của nút chấm (sóng phóng 1,6 lần, loang lên tới dòng này). */
-  position: relative;
-  z-index: 2;
   display: flex;
   align-items: center;
   gap: 8px 10px;

@@ -94,6 +94,9 @@ class Settings(BaseSettings):
     # App điện thoại (06/12/2026): chỉ bật ở STAGING, production mặc định ẩn. Env riêng `APP_DIEN_THOAI=true`
     # (không đè `PHAN_HE_BAT` của In Hà Phương); bật phân hệ `app_dien_thoai` (app/phan_he.py).
     app_dien_thoai: bool = False
+    # Chấm công có ảnh khuôn mặt (08/12/2026): bật ở STAGING trước, production mặc định tắt. Env riêng
+    # `KHUON_MAT=true`, bật phân hệ `khuon_mat` (app/phan_he.py).
+    khuon_mat: bool = False
     # Link TestFlight công khai của app iPhone (tạo một lần trên App Store Connect). Rỗng = chưa có bản iPhone.
     ios_testflight_link: str = ""
 

@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Res
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
+from .. import phan_he
 from ..config import settings
 from ..phan_he import APP_DIEN_THOAI, CHAM_CONG, chan_khi_tat
 from ..deps import (
@@ -39,6 +40,9 @@ from ..schemas.attendance import (
     AppConfigOut,
     AppInfoOut,
     AdjustIn,
+    AnhMauOut,
+    BoLuotIn,
+    LamAnhMauOut,
     AdjustQuotaOut,
     AdjustRequestOut,
     AdjustRequestsOut,
@@ -234,8 +238,25 @@ def _raise(exc: Exception) -> None:
     raise exc
 
 
-def _log_out(log, emp_names: dict[int, str], loc_names: dict[int, str]) -> AttendanceLogOut:
+def _an_mat(log, *, anh: bool = True, ket_qua: bool = False) -> AttendanceLogOut:
+    """Bản trả ra của một lượt. Mặc định là bản CỦA CHÍNH NGƯỜI CHẤM: thấy ảnh mình, KHÔNG thấy kết
+    quả so mặt. Cờ `khuon_mat` tắt thì không trả gì về ảnh. Gác ở đây vì ẩn trên màn mà số còn trong
+    JSON là lộ."""
     out = AttendanceLogOut.model_validate(log)
+    bat = not phan_he.tat(phan_he.KHUON_MAT)
+    if not (bat and anh):
+        out.anh_url = None
+    if not (bat and ket_qua):
+        out.mat_ket_qua = None
+        out.mat_giong_ten = None
+    return out
+
+
+def _log_out(log, emp_names: dict[int, str], loc_names: dict[int, str], *,
+             anh: bool = True, ket_qua: bool = False) -> AttendanceLogOut:
+    out = _an_mat(log, anh=anh, ket_qua=ket_qua)
+    if ket_qua and not phan_he.tat(phan_he.KHUON_MAT) and log.mat_giong_employee_id is not None:
+        out.mat_giong_ten = emp_names.get(log.mat_giong_employee_id)
     out.employee_name = emp_names.get(log.employee_id)
     if log.work_location_id is not None:
         out.location_name = loc_names.get(log.work_location_id)
@@ -514,7 +535,7 @@ def my_status(request: Request, svc: Service, user: SelfUser) -> MyStatusOut:
         can_check=st.get("can_check", False),
         check_block_reason=st.get("check_block_reason"),
         may_cham=MayChamOut(**st["may_cham"]) if st.get("may_cham") is not None else None,
-        last_check=AttendanceLogOut.model_validate(last) if last is not None else None,
+        last_check=_an_mat(last) if last is not None else None,
         locations_configured=st["locations_configured"],
         shift=(MyShiftOut(id=shift.id, name=shift.name,
                           start_time=min_to_hhmm(shift.start_minute),
@@ -544,7 +565,7 @@ def check(body: CheckIn, request: Request, response: Response, svc: Service,
         res = svc.check(user=user, luot=body.luot, latitude=body.latitude, longitude=body.longitude,
                         accuracy=body.accuracy, may_token=token, van_tay=body.van_tay,
                         user_agent=request.headers.get("user-agent"),
-                        app=doc_thong_tin_app(request.headers), gps_gia=body.gps_gia)
+                        app=doc_thong_tin_app(request.headers), gps_gia=body.gps_gia, anh=body.anh)
     except AttendanceError as exc:
         _raise(exc)
     # Mã mới (tự nhận / yêu cầu đổi máy) hoặc chấm thành công bằng máy cũ (gia hạn thêm 400 ngày).
@@ -565,7 +586,7 @@ def check(body: CheckIn, request: Request, response: Response, svc: Service,
                           if nearest is not None else None),
         vi_tri_gan_dung=res.get("vi_tri_gan_dung", False),
         message=res["message"],
-        log=AttendanceLogOut.model_validate(res["log"]) if res["log"] is not None else None,
+        log=_an_mat(res["log"]) if res["log"] is not None else None,
         may_cho_duyet=bool(res.get("may_cho_duyet", False)),
     )
 
@@ -629,16 +650,27 @@ def list_logs(
     # Phân trang ở máy chủ (06/10/2026) — thay trần 100 lượt gần nhất.
     page: int = Query(default=1, ge=1),
     size: int = Query(default=50, ge=1, le=200),
+    # Lọc nhãn khuôn mặt, chọn nhiều: khong_dung | khong_ro | khong_anh | da_bo. Chỉ người xem được
+    # ảnh mới lọc được (lọc mà không thấy nhãn thì kết quả tự nói ra nhãn).
+    nhan: list[str] | None = Query(default=None),
 ) -> AttendanceLogsOut:
     loc = LocDon(tu_ngay=tu_ngay, den_ngay=den_ngay, moc=moc, employee_id=employee_id,
                  phong=phong, diem=diem)
-    logs, total = svc.list_logs(scope=_scope_for(authz, user), actor=user, loc=loc, q=q,
-                                page=page, size=size)
+    xem_mat = authz.can(user, MODULE, "view_face")
+    co_nhan = xem_mat and not phan_he.tat(phan_he.KHUON_MAT)
+    pham_vi = _scope_for(authz, user)
+    logs, total = svc.list_logs(scope=pham_vi, actor=user, loc=loc, q=q,
+                                page=page, size=size, nhan=nhan if co_nhan else None)
+    facets = svc.dem_nhan_logs(scope=pham_vi, actor=user, loc=loc, q=q) if co_nhan else None
     loc_names = {l.id: l.name for l in svc.list_locations()}
     # Tên nhân viên cả trang MỘT truy vấn (trước 26/10/2026 mỗi người một câu).
-    emp_names = {eid: e.full_name for eid, e in employees.map_by_ids({l.employee_id for l in logs}).items()}
-    return AttendanceLogsOut(items=[_log_out(l, emp_names, loc_names) for l in logs],
-                             total=total, page=page, size=size)
+    can_ten = {l.employee_id for l in logs}
+    if xem_mat:
+        can_ten |= {l.mat_giong_employee_id for l in logs if l.mat_giong_employee_id is not None}
+    emp_names = {eid: e.full_name for eid, e in employees.map_by_ids(can_ten).items()}
+    return AttendanceLogsOut(items=[_log_out(l, emp_names, loc_names, anh=xem_mat, ket_qua=xem_mat)
+                                    for l in logs],
+                             total=total, page=page, size=size, facets=facets)
 
 
 @router.get("/logs/loc/{truong}", response_model=list[LuaChonLoc])
@@ -651,6 +683,51 @@ def loc_logs(
     """Giá trị của điều kiện lọc Nhân viên / Phòng ban / Điểm chấm công — chỉ cái có lượt bấm
     trong phạm vi xem, kèm số lượt."""
     return [LuaChonLoc(**x) for x in svc.lua_chon_logs(truong, scope=_scope_for(authz, user), actor=user)]
+
+
+# --- bỏ lượt chấm + ảnh mẫu khuôn mặt (spec 08/12/2026) ----------------------
+# Một ô quyền cho cả ba đường (`cham_cong:view_face`, phạm vi theo dòng Chấm công). Cờ `khuon_mat`
+# tắt thì cả ba trả 404.
+
+_CO_KHUON_MAT = [Depends(chan_khi_tat(phan_he.KHUON_MAT))]
+XemMat = Annotated[User, Depends(require_permission(MODULE, "view_face"))]
+
+
+@router.post("/logs/{log_id}/bo", response_model=AttendanceLogOut, dependencies=_CO_KHUON_MAT)
+def bo_luot_cham(log_id: int, body: BoLuotIn, svc: Service, authz: Authz, employees: Employees,
+                 user: XemMat) -> AttendanceLogOut:
+    try:
+        log, emp, ngay_cong = svc.bo_luot(actor=user, scope=_scope_for(authz, user), log_id=log_id,
+                                          ly_do=body.ly_do)
+    except AttendanceError as exc:
+        _raise(exc)
+    if emp.user_id is not None:
+        # Người bị bỏ lượt biết ngay (còn gửi yêu cầu chỉnh công nếu không đúng).
+        hub.publish(emp.user_id, {"type": "attendance_log_voided", "code": f"{ngay_cong:%d/%m/%Y}",
+                                  "check_type": log.check_type, "note": log.bo_ly_do})
+    ten = {emp.id: emp.full_name}
+    if log.mat_giong_employee_id is not None:
+        ten.update({i: e.full_name
+                    for i, e in employees.map_by_ids({log.mat_giong_employee_id}).items()})
+    return _log_out(log, ten, {l.id: l.name for l in svc.list_locations()}, ket_qua=True)
+
+
+@router.post("/logs/{log_id}/lam-mau", response_model=LamAnhMauOut, dependencies=_CO_KHUON_MAT)
+def lam_anh_mau(log_id: int, svc: Service, authz: Authz, user: XemMat) -> LamAnhMauOut:
+    try:
+        data = svc.lam_anh_mau(actor=user, scope=_scope_for(authz, user), log_id=log_id)
+    except AttendanceError as exc:
+        _raise(exc)
+    return LamAnhMauOut(**data)
+
+
+@router.get("/khuon-mat/{employee_id}", response_model=AnhMauOut, dependencies=_CO_KHUON_MAT)
+def anh_mau(employee_id: int, svc: Service, authz: Authz, user: XemMat) -> AnhMauOut:
+    try:
+        data = svc.anh_mau(actor=user, scope=_scope_for(authz, user), employee_id=employee_id)
+    except AttendanceError as exc:
+        _raise(exc)
+    return AnhMauOut(**data)
 
 
 # --- bảng công tháng (HR) ---------------------------------------------------

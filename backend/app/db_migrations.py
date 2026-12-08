@@ -21,6 +21,7 @@ import json
 import os
 import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from uuid import uuid4
 
 from sqlalchemy import inspect, text
@@ -21221,3 +21222,73 @@ def _migrate_app_cham_cong(db: Session) -> None:
 
 
 MIGRATIONS.append(("0504_app_cham_cong", _migrate_app_cham_cong))
+
+
+def _migrate_khuon_mat_nen(db: Session) -> None:
+    """0505 (08/12/2026) — Chấm công có ảnh khuôn mặt: bảy cột `attendance_logs`, index
+    `(mat_ket_qua, checked_at)`, bảng `employee_khuon_mat`; Postgres thì cài PGMQ bằng
+    `app/sql/pgmq.sql` và tạo hàng `cham_cong_mat`. SQLite bỏ qua phần PGMQ.
+
+    Đọc inspector TRƯỚC lệnh ghi đầu tiên. Raw SQL đích danh cột, chạy lại vô hại. Toàn bộ nằm trong
+    một giao dịch: cài PGMQ lỗi thì không còn gì dở dang."""
+    bind = db.get_bind()
+    insp = inspect(bind)
+    bang = set(insp.get_table_names())
+    cot = _existing_columns(insp, "attendance_logs") if "attendance_logs" in bang else None
+    pg = bind.dialect.name == "postgresql"
+    khoa = "SERIAL PRIMARY KEY" if pg else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    tz = "TIMESTAMP WITH TIME ZONE" if pg else "DATETIME"
+    nhi_phan = "BYTEA" if pg else "BLOB"
+    if cot is not None:
+        for ten, kieu in (
+            ("anh_url", "VARCHAR(300)"), ("mat_ket_qua", "VARCHAR(20)"), ("mat_diem", "FLOAT"),
+            ("mat_giong_employee_id", "INTEGER"), ("bo_luc", tz), ("bo_boi_user_id", "INTEGER"),
+            ("bo_ly_do", "VARCHAR(300)"),
+        ):
+            if ten not in cot:
+                db.execute(text(f"ALTER TABLE attendance_logs ADD COLUMN {ten} {kieu}"))
+        db.execute(text("CREATE INDEX IF NOT EXISTS ix_attendance_logs_mat_checked "
+                        "ON attendance_logs (mat_ket_qua, checked_at)"))
+    if "employee_khuon_mat" not in bang:
+        db.execute(text(
+            f"CREATE TABLE employee_khuon_mat (id {khoa}, "
+            "employee_id INTEGER NOT NULL UNIQUE REFERENCES employees(id) ON DELETE CASCADE, "
+            f"anh_url VARCHAR(300) NOT NULL, vector {nhi_phan}, nguon VARCHAR(10) NOT NULL, "
+            f"log_id INTEGER, cap_nhat_boi_user_id INTEGER, updated_at {tz} NOT NULL)"))
+    if pg:
+        _cai_pgmq(db)
+    db.commit()
+
+
+def _cai_pgmq(db: Session) -> None:
+    """Cài PGMQ bằng SQL (không cần extension, không đổi image Postgres) rồi tạo hàng đợi.
+
+    File đặt search_path cục bộ tới hết giao dịch, nên người gọi commit ngay sau hàm này."""
+    if db.execute(text("SELECT 1 FROM pg_namespace WHERE nspname = 'pgmq'")).first() is None:
+        # Con trỏ psycopg2 thô, KHÔNG tham số: file đầy dấu hai chấm và dấu phần trăm, `text()` sẽ
+        # hiểu nhầm thành tham số.
+        con_tro = db.connection().connection.cursor()
+        try:
+            con_tro.execute((Path(__file__).parent / "sql" / "pgmq.sql").read_text(encoding="utf-8"))
+        finally:
+            con_tro.close()
+    db.execute(text("SELECT pgmq.create('cham_cong_mat')"))
+
+
+MIGRATIONS.append(("0505_khuon_mat_nen", _migrate_khuon_mat_nen))
+
+
+def _migrate_quyen_xem_anh_cham_cong(db: Session) -> None:
+    """0506 (08/12/2026) — ô quyền "Xem ảnh chấm công, bỏ lượt chấm" (`role_permissions.can_view_face`).
+
+    MỌI vai mặc định TẮT, không rót từ ô nào: chủ dự án tự tích."""
+    insp = inspect(db.get_bind())
+    if "role_permissions" not in insp.get_table_names():
+        return
+    if "can_view_face" not in _existing_columns(insp, "role_permissions"):
+        db.execute(text("ALTER TABLE role_permissions ADD COLUMN can_view_face "
+                        "BOOLEAN NOT NULL DEFAULT false"))
+    db.commit()
+
+
+MIGRATIONS.append(("0506_quyen_xem_anh_cham_cong", _migrate_quyen_xem_anh_cham_cong))

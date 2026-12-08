@@ -24,6 +24,8 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>App dùng camera để chụp ảnh khi chấm công.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>App dùng vị trí để xác nhận bạn đang ở điểm chấm công.</string>
 	<key>UIApplicationSceneManifest</key>
