@@ -177,6 +177,8 @@ services:
       APP_DIEN_THOAI: ${APP_DIEN_THOAI:-false}
       # Chấm công ảnh khuôn mặt (08/12/2026): chỉ STAGING bật (deploy.yml), production false = tắt.
       KHUON_MAT: ${KHUON_MAT:-false}
+      # So ngay lúc chụp: gọi tiến trình so mặt. Nó tắt hay bận thì màn chụp chỉ không báo gì.
+      KHUON_MAT_URL: http://khuon-mat:8001
       IOS_TESTFLIGHT_LINK: ${IOS_TESTFLIGHT_LINK:-}
       CORS_ORIGINS: ${CORS_ORIGINS}
       # Gốc URL của frontend cho QR trên phiếu công nghệ. RỖNG = rơi về origin ĐẦU của
@@ -233,9 +235,11 @@ services:
       target: khuon-mat
     restart: unless-stopped
     logging: *logging
-    # So mặt không được tranh CPU với web lúc đầu ca.
-    cpus: 0.5
+    # Một CPU: đủ cho so ngay lúc chụp lẫn hàng đợi, vẫn không tranh hết CPU của web lúc đầu ca.
+    cpus: 1.0
     mem_limit: 512m
+    expose:
+      - "8001"                           # so ngay lúc chụp, chỉ `backend` gọi
     depends_on:
       db:
         condition: service_healthy

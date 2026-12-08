@@ -513,7 +513,8 @@ def test_lam_mau(client, kho):
     _viec_trong_hang()
     hang_doi.xoa_het()
 
-    assert _xem_mau(client, d.bo, d.eid).json() == {"anh_url": None, "updated_at": None}
+    assert _xem_mau(client, d.bo, d.eid).json() == {"anh_url": None, "updated_at": None,
+                                                    "nguon": None, "nguoi_doi": None}
     r = _lam_mau(client, d.bo, mot["id"])
     assert r.status_code == 200, r.text
     kq = r.json()

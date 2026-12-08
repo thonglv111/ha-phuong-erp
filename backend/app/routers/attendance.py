@@ -57,6 +57,8 @@ from ..schemas.attendance import (
     DevicesOut,
     RejectDeviceIn,
     RevokeDeviceIn,
+    SoMatIn,
+    SoMatOut,
     OtConfirmCandidatesOut,
     OtConfirmIn,
     OtConfirmResultOut,
@@ -693,6 +695,12 @@ _CO_KHUON_MAT = [Depends(chan_khi_tat(phan_he.KHUON_MAT))]
 XemMat = Annotated[User, Depends(require_permission(MODULE, "view_face"))]
 
 
+@router.post("/me/so-mat", response_model=SoMatOut, dependencies=_CO_KHUON_MAT)
+def so_mat(body: SoMatIn, svc: Service, user: SelfWriter) -> SoMatOut:
+    """So ngay lúc chụp, cùng quyền với `/check`. Luôn 200; `ket_qua` rỗng = không nói gì."""
+    return SoMatOut(ket_qua=svc.so_mat(user=user, anh=body.anh))
+
+
 @router.post("/logs/{log_id}/bo", response_model=AttendanceLogOut, dependencies=_CO_KHUON_MAT)
 def bo_luot_cham(log_id: int, body: BoLuotIn, svc: Service, authz: Authz, employees: Employees,
                  user: XemMat) -> AttendanceLogOut:
@@ -728,6 +736,14 @@ def anh_mau(employee_id: int, svc: Service, authz: Authz, user: XemMat) -> AnhMa
     except AttendanceError as exc:
         _raise(exc)
     return AnhMauOut(**data)
+
+
+@router.delete("/khuon-mat/{employee_id}", status_code=204, dependencies=_CO_KHUON_MAT)
+def go_anh_mau(employee_id: int, svc: Service, authz: Authz, user: XemMat):
+    try:
+        svc.go_anh_mau(actor=user, scope=_scope_for(authz, user), employee_id=employee_id)
+    except AttendanceError as exc:
+        _raise(exc)
 
 
 # --- bảng công tháng (HR) ---------------------------------------------------

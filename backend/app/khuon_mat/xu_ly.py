@@ -8,6 +8,7 @@ Ba loại trục trặc, ba cách xử:
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select, update
@@ -83,25 +84,43 @@ def _so_mot_luot(db: Session, log_id: int, doc_mat) -> None:
     if jpeg is None:
         _ghi(db, *con_nguyen, mat_ket_qua=MAT_LOI)
         return
-    vector = doc_mat(jpeg).vector
-    if vector is None:
+    so = so_anh(db, emp, jpeg, doc_mat)
+    kl = so.ket_luan
+    if kl is None:
         _ghi(db, *con_nguyen, mat_ket_qua=MAT_KHONG_RO, mat_diem=None, mat_giong_employee_id=None)
         return
+    so_dong = _ghi(db, *con_nguyen, mat_ket_qua=kl.ket_qua, mat_diem=kl.diem, mat_giong_employee_id=kl.giong)
+    # Đã có dòng mẫu (kể cả mẫu nhân sự chọn mà không thấy mặt) thì không bao giờ ghi đè.
+    if so_dong and kl.lam_mau and not so.co_dong_mau and not da_bo:
+        _tao_mau(db, emp, log_id, jpeg, so.vector)
+
+
+@dataclass
+class KetQuaSo:
+    ket_luan: so_khop.KetLuan | None = None   # None = ảnh không dùng được
+    vector: list[float] | None = None
+    co_dong_mau: bool = False                 # người này đã có dòng ảnh mẫu
+    co_vector_mau: bool = False               # và đọc được mặt trong ảnh mẫu đó
+
+
+def so_anh(db: Session, employee_id: int, jpeg: bytes, doc_mat) -> KetQuaSo:
+    """So một ảnh của `employee_id` với mẫu của họ và của người khác. Luật chung cho vòng hàng đợi và
+    lời so ngay lúc chụp. Chỉ ghi một thứ: vector còn thiếu của ảnh mẫu (người gọi commit)."""
+    vector = doc_mat(jpeg).vector
+    if vector is None:
+        return KetQuaSo()
     vector = [float(x) for x in vector]
 
-    mau = _mau_cua(db, emp)
+    mau = _mau_cua(db, employee_id)
     vector_mau = None if mau is None else _vector_cua_mau(db, mau, doc_mat)
     nguoi_khac = {
         employee_id: so_khop.mo_goi(du_lieu)
         for employee_id, du_lieu in db.execute(
             select(EmployeeKhuonMat.employee_id, EmployeeKhuonMat.vector)
-            .where(EmployeeKhuonMat.employee_id != emp, EmployeeKhuonMat.vector.is_not(None)))
+            .where(EmployeeKhuonMat.employee_id != employee_id, EmployeeKhuonMat.vector.is_not(None)))
     }
-    kl = so_khop.ket_luan(vector, vector_mau, nguoi_khac)
-    so_dong = _ghi(db, *con_nguyen, mat_ket_qua=kl.ket_qua, mat_diem=kl.diem, mat_giong_employee_id=kl.giong)
-    # Đã có dòng mẫu (kể cả mẫu nhân sự chọn mà không thấy mặt) thì không bao giờ ghi đè.
-    if so_dong and kl.lam_mau and mau is None and not da_bo:
-        _tao_mau(db, emp, log_id, jpeg, vector)
+    return KetQuaSo(so_khop.ket_luan(vector, vector_mau, nguoi_khac), vector,
+                    co_dong_mau=mau is not None, co_vector_mau=vector_mau is not None)
 
 
 def _mau_cua(db: Session, employee_id: int) -> EmployeeKhuonMat | None:

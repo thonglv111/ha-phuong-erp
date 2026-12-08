@@ -1,4 +1,4 @@
-"""`python -m app.khuon_mat.chay`: vòng lặp so mặt, một ảnh một lúc.
+"""`python -m app.khuon_mat.chay`: vòng lặp so mặt, một ảnh một lúc, kèm máy chủ so ngay ở luồng phụ.
 
 Không chạy migration (backend lo). Database hay kho tệp chưa sẵn thì chờ rồi thử lại.
 Cờ `khuon_mat` tắt thì nằm chờ, không nạp mô hình; đổi cờ là đổi biến môi trường nên container được
@@ -12,7 +12,7 @@ import threading
 
 from .. import phan_he
 from ..db import SessionLocal
-from . import mo_hinh, xu_ly
+from . import may_chu, mo_hinh, xu_ly
 
 log = logging.getLogger("khuon_mat")
 
@@ -29,6 +29,34 @@ def chay(dung: threading.Event) -> None:
 
     mo_hinh.nap()
     log.info("Đã nạp mô hình, bắt đầu so mặt.")
+    bo_doc = may_chu.BoDoc(mo_hinh.doc_mat)
+    may = _mo_may_chu(bo_doc)
+    try:
+        _vong_hang_doi(dung, bo_doc)
+    finally:
+        if may is not None:
+            may.tat()
+    log.info("Dừng.")
+
+
+def _mo_may_chu(bo_doc: may_chu.BoDoc):
+    """Máy chủ so ngay. Không mở được cổng thì thôi, vòng hàng đợi vẫn chạy."""
+
+    def so(employee_id: int, jpeg: bytes) -> str | None:
+        bo_doc.truc_tiep(jpeg)  # chạy mô hình trước, chưa giữ kết nối database (bể chỉ 2+1)
+        with SessionLocal() as db:
+            return may_chu.so_ngay(db, employee_id, jpeg, bo_doc.truc_tiep)
+
+    try:
+        may = may_chu.MayChu(so, may_chu.DIA_CHI)
+        may.bat()
+    except Exception:  # noqa: BLE001
+        log.exception("Không mở được máy chủ so ngay ở cổng %s", may_chu.DIA_CHI[1])
+        return None
+    return may
+
+
+def _vong_hang_doi(dung: threading.Event, bo_doc: may_chu.BoDoc) -> None:
     da_gui_lai = False
     while not dung.is_set():
         try:
@@ -36,14 +64,13 @@ def chay(dung: threading.Event) -> None:
                 if not da_gui_lai:
                     log.info("Gửi lại %s lượt chờ quá 1 giờ.", xu_ly.gui_lai_luot_ket(db))
                     da_gui_lai = True
-                lam = xu_ly.xu_ly_mot_viec(db, mo_hinh.doc_mat)
+                lam = xu_ly.xu_ly_mot_viec(db, bo_doc)
         except Exception:  # noqa: BLE001 — database khởi động lại, chưa migrate…
             log.exception("Vòng so mặt lỗi, thử lại sau %s giây", NGHI_KHI_LOI)
             dung.wait(NGHI_KHI_LOI)
             continue
         if not lam:
             dung.wait(NGHI_KHI_TRONG)
-    log.info("Dừng.")
 
 
 def main() -> None:

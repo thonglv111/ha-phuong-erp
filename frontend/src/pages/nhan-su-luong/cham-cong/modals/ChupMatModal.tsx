@@ -1,10 +1,13 @@
 // Màn chụp ảnh khi chấm công, theo lối camera điện thoại: người dùng TỰ bấm Chụp, xem ảnh, rồi bấm Chấm
 // công; xong hiện giờ thật to. Không có gì tự chụp. Camera không mở được vẫn chấm được.
+// Dò mặt trên máy và so với khuôn mặt đã đăng ký CHỈ để nhắc: không nút nào chờ kết quả.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
+import type { KetQuaSoMat } from "../../../../api/client";
 import { trongApp } from "../../../../lib/appVo";
 import { CHO_CAMERA_MS, chupKhungHinh, khungHinhToi, loiCamera, moCamera, tatCamera } from "../shared/chupMat";
+import { napDoMat, taoChongNhay, type TrangThaiMat } from "../shared/napDoMat";
 import "./chup-mat.css";
 
 /** Chờ người dùng trả lời hộp xin quyền (hoặc không biết máy có đang hỏi). */
@@ -14,6 +17,25 @@ const NHAC_QUYEN_MS = 1_500;
 const NHAY_MS = 120;
 const MANG_CHAM_MS = 4_000;
 const TU_DONG_DONG_MS = 2_500;
+/** Khoảng 4 lượt dò một giây. */
+const NHIP_DO_MS = 250;
+/** So mặt quá mức này thì bỏ, không hiện gì. */
+const CHO_SO_MAT_MS = 1_500;
+
+const CHU_MAT: Record<TrangThaiMat, string> = {
+  khong_thay: "Đưa mặt vào giữa khung",
+  nho: "Lại gần hơn",
+  toi: "Tối quá, ra chỗ sáng hơn",
+  mo: "Giữ yên máy",
+  dat: "Đã rõ mặt",
+};
+
+const KET_QUA: Record<NonNullable<KetQuaSoMat>, { chu: string; tot: boolean }> = {
+  dung: { chu: "Đúng là bạn", tot: true },
+  chua_khop: { chu: "Chưa khớp khuôn mặt đã đăng ký", tot: false },
+  khong_ro: { chu: "Chưa thấy rõ mặt, nên chụp lại", tot: false },
+  chua_co_mau: { chu: "Ảnh này sẽ là khuôn mặt đăng ký của bạn", tot: true },
+};
 
 export interface ViTriTrenMan {
   chu: string;
@@ -49,6 +71,7 @@ export function ChupMatModal({
   camera,
   onChamCong,
   onDong,
+  onSoMat,
 }: {
   /** Chiều của lượt đang chấm ("Chấm vào", "Chấm ra"…). */
   tieuDe: string;
@@ -58,6 +81,8 @@ export function ChupMatModal({
   /** Ném lỗi = chưa gửi được: giữ ảnh để bấm lại. Trả `ChamXong` = hiện tick; `null` = nơi gọi tự đóng màn. */
   onChamCong: (anh: string | null) => Promise<ChamXong | null | void>;
   onDong: () => void;
+  /** So ảnh vừa chụp với khuôn mặt của chính người đăng nhập. `null` = chưa kết luận được. */
+  onSoMat?: (anh: string, tinHieu: AbortSignal) => Promise<KetQuaSoMat>;
 }) {
   const [phien, setPhien] = useState(() => taoPhien(camera));
   const [coLuong, setCoLuong] = useState(false);
@@ -73,6 +98,10 @@ export function ChupMatModal({
   const [mangCham, setMangCham] = useState(false);
   const [loiGui, setLoiGui] = useState<string | null>(null);
   const [xong, setXong] = useState<ChamXong | null>(null);
+  // `null` = không dò được trên máy này.
+  const [mat, setMat] = useState<TrangThaiMat | null>(null);
+  const [so, setSo] = useState<{ dang: boolean; kq: KetQuaSoMat }>({ dang: false, kq: null });
+  const huySo = useRef<AbortController | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const conMo = useRef(true);
   // Chặn bấm đúp ngay trong cùng nhịp.
@@ -181,6 +210,54 @@ export function ChupMatModal({
     return () => clearTimeout(hen);
   }, [xong]);
 
+  // Dò mặt trong lúc canh: không chồng lượt, chụp rồi hay đóng màn thì dừng. Chụp xong giữ câu cuối.
+  const dangCanh = sanSang && !anh && !hong && !xong;
+  useEffect(() => {
+    if (!dangCanh) return;
+    let thoi = false;
+    let hen: ReturnType<typeof setTimeout> | undefined;
+    const loc = taoChongNhay();
+    void napDoMat().then((bo) => {
+      if (!bo || thoi) return;
+      const vong = async () => {
+        const batDau = Date.now();
+        const v = video.current;
+        const kq = v && document.visibilityState !== "hidden" ? await bo.do(v) : "khong_thay";
+        if (thoi) return;
+        if (kq === null) return setMat(null); // máy yếu hay bộ dò hỏng
+        setMat(loc(kq));
+        hen = setTimeout(vong, Math.max(0, NHIP_DO_MS - (Date.now() - batDau)));
+      };
+      void vong();
+    });
+    return () => {
+      thoi = true;
+      clearTimeout(hen);
+    };
+  }, [dangCanh]);
+
+  const huySoMat = () => huySo.current?.abort();
+  useEffect(() => () => huySo.current?.abort(), []);
+
+  function soAnh(du: string) {
+    if (!onSoMat) return;
+    huySoMat();
+    const bo = new AbortController();
+    huySo.current = bo;
+    setSo({ dang: true, kq: null });
+    const xongSo = (kq: KetQuaSoMat) => {
+      if (bo.signal.aborted) return;
+      clearTimeout(hen);
+      setSo({ dang: false, kq });
+    };
+    const hen = setTimeout(() => {
+      xongSo(null);
+      bo.abort();
+    }, CHO_SO_MAT_MS);
+    bo.signal.addEventListener("abort", () => clearTimeout(hen));
+    onSoMat(du, bo.signal).then(xongSo, () => xongSo(null));
+  }
+
   function coHinh() {
     if (!phien.daTat && video.current?.videoWidth) setSanSang(true);
   }
@@ -191,6 +268,7 @@ export function ChupMatModal({
     if (!v || !moi) return;
     setAnh(moi);
     setToi(khungHinhToi(v));
+    soAnh(moi);
     if (!itChuyenDong()) {
       setNhay(true);
       navigator.vibrate?.(30);
@@ -210,10 +288,14 @@ export function ChupMatModal({
     setLoiGui(null);
     setAnh(null);
     setToi(false);
+    huySoMat();
+    setSo({ dang: false, kq: null });
+    setMat(null);
     if (phien.daTat) moLai(); // camera đã tắt do ẩn trang
   }
 
   function dong() {
+    huySoMat();
     tatPhien(phien);
     onDong();
   }
@@ -239,6 +321,9 @@ export function ChupMatModal({
 
   const chuCho = quyen === "hoi" || nhacQuyen ? "Bấm Cho phép để mở camera" : "Đang mở camera…";
   const quay = <span className="cm__quay" aria-hidden="true" />;
+  const ketQua = anh && so.kq ? KET_QUA[so.kq] : null;
+  // Viền: có kết quả so thì theo kết quả; chưa có thì theo lượt dò. Không dò được: chụp xong viền xanh.
+  const vien = ketQua ? (ketQua.tot ? "tot" : "canh") : mat === "dat" || (anh && mat === null) ? "tot" : null;
 
   return createPortal(
     <div className="cm" role="dialog" aria-modal="true" aria-label={tieuDe}>
@@ -277,8 +362,10 @@ export function ChupMatModal({
                 </div>
               ) : (
                 <>
-                  <p className="cm__nhac">Đưa mặt vào giữa khung</p>
-                  <div className={`cm__khung${anh ? " cm__khung--da-chup" : ""}`}>
+                  <p className={`cm__nhac${ketQua ? ` cm__nhac--${vien}` : ""}`} aria-live="polite">
+                    {ketQua?.chu ?? CHU_MAT[mat ?? "khong_thay"]}
+                  </p>
+                  <div className={`cm__khung${vien ? ` cm__khung--${vien}` : ""}`}>
                     <video
                       ref={video}
                       className="cm__hinh"
@@ -304,7 +391,8 @@ export function ChupMatModal({
                 ) : mangCham ? (
                   <p className="cm__bao-nhac">Mạng chậm, chờ chút</p>
                 ) : (
-                  toi && anh && <p className="cm__bao-nhac">Ảnh hơi tối, nên chụp lại</p>
+                  // Đang so hay đã có kết quả, hoặc câu trên đã nói tối, thì không nhắc thêm.
+                  toi && anh && !so.dang && !so.kq && mat !== "toi" && <p className="cm__bao-nhac">Ảnh hơi tối, nên chụp lại</p>
                 )}
                 <p className={`cm__vitri cm__vitri--${viTri.sac}`} aria-live="polite">
                   {viTri.chu}

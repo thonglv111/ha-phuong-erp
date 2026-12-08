@@ -15,9 +15,14 @@ import calendar
 import json
 import logging
 import math
+import threading
 from datetime import date, datetime, time as dtime, timedelta, timezone
+from functools import lru_cache
+
+import httpx
 
 from .. import phan_he
+from ..config import get_settings
 from . import anh_cham_cong
 from ..models.attendance import (
     APERIOD_DRAFT,
@@ -481,6 +486,33 @@ def _luu_anh_mau(employee_id: int, du_lieu: bytes) -> str | None:
         log_kho.warning("Không lưu được ảnh mẫu của nhân viên %s", employee_id, exc_info=True)
         return None
     return url_from_key(khoa)
+
+
+#: So ngay lúc chụp: chờ tiến trình so mặt tối đa bấy nhiêu giây, và tối đa 4 lời gọi cùng lúc mỗi
+#: worker. Hết chỗ, quá hạn hay lỗi đều là "không nói gì"; mặt không bao giờ chặn chấm công.
+HAN_SO_MAT_GIAY = 1.2
+_cho_so_mat = threading.BoundedSemaphore(4)
+KET_QUA_SO_MAT = ("dung", "chua_khop", "khong_ro", "chua_co_mau")
+
+
+@lru_cache
+def _may_goi() -> httpx.Client:
+    """MỘT máy khách cho cả worker: dựng mới mỗi lần phải nạp lại chứng chỉ, đo trên máy dev mất
+    khoảng 0,7 giây, ăn quá nửa hạn chờ. `trust_env=False`: địa chỉ nội bộ, không đi qua proxy."""
+    return httpx.Client(trust_env=False)
+
+
+def _hoi_so_mat(goc: str, employee_id: int, du_lieu: bytes) -> str | None:
+    if not _cho_so_mat.acquire(blocking=False):
+        return None
+    try:
+        tra = _may_goi().post(f"{goc.rstrip('/')}/so", params={"employee_id": employee_id}, content=du_lieu,
+                              headers={"Content-Type": "image/jpeg"}, timeout=HAN_SO_MAT_GIAY)
+        ket_qua = tra.json()["ket_qua"] if tra.status_code == 200 else None
+    finally:
+        _cho_so_mat.release()
+    # Chỉ chuyển tiếp đúng bốn giá trị đã biết: không gì khác lọt ra màn của nhân viên.
+    return ket_qua if ket_qua in KET_QUA_SO_MAT else None
 
 
 class AttendanceError(Exception):
@@ -3411,10 +3443,47 @@ class AttendanceService:
         )
         return self.attendance.get_log(log.id), emp, ngay_cong
 
+    def so_mat(self, *, user, anh: str | None) -> str | None:
+        """Ảnh vừa chụp so với khuôn mặt đã đăng ký của CHÍNH người đang đăng nhập. Không lưu ảnh,
+        không ghi gì. Trục trặc kiểu gì cũng trả None."""
+        try:
+            emp = self.employees.get_by_user_id(user.id)
+            employee_id = None if emp is None else emp.id
+            self.attendance.tra_ket_noi()  # không giữ kết nối database trong lúc chờ
+            du_lieu = anh_cham_cong.giai_ma(anh)
+            goc = get_settings().khuon_mat_url
+            if employee_id is None or du_lieu is None or not goc:
+                return None
+            return _hoi_so_mat(goc, employee_id, du_lieu)
+        except Exception as exc:  # noqa: BLE001
+            log_kho.warning("Không so ngay được khuôn mặt: %r", exc)
+            return None
+
     def anh_mau(self, *, actor, scope, employee_id: int) -> dict:
         emp = self._employee_in_scope(employee_id, scope, actor)
         mau = self.attendance.khuon_mat_cua(emp.id)
-        return {"anh_url": mau.anh_url if mau else None, "updated_at": mau.updated_at if mau else None}
+        if mau is None:
+            return {"anh_url": None, "updated_at": None, "nguon": None, "nguoi_doi": None}
+        nguoi_doi = (self.attendance.ten_tai_khoan(mau.cap_nhat_boi_user_id)
+                     if mau.nguon == MAU_NHAN_SU else None)
+        return {"anh_url": mau.anh_url, "updated_at": mau.updated_at, "nguon": mau.nguon,
+                "nguoi_doi": nguoi_doi}
+
+    def go_anh_mau(self, *, actor, scope, employee_id: int) -> None:
+        """Gỡ khuôn mặt đã đăng ký. Ảnh các lượt chấm giữ nguyên; lượt rõ mặt kế tiếp tự đăng ký lại."""
+        emp = self._employee_in_scope(employee_id, scope, actor)
+        mau = self.attendance.khuon_mat_cua(emp.id)
+        if mau is None:
+            raise AttendanceNotFound("Nhân viên này chưa đăng ký khuôn mặt.")
+        khoa = key_from_url(mau.anh_url)
+        self.attendance.xoa_anh_mau(mau)
+        # Một lần commit cho việc xoá dòng và dòng nhật ký.
+        self.audit.create(
+            actor_user_id=actor.id, action="go_anh_mau", target=f"employee:{emp.id}",
+            detail=f"{emp.code} gỡ khuôn mặt đã đăng ký",
+        )
+        if khoa is not None:
+            _kho().delete(khoa)   # xoá tệp SAU commit; kho không raise
 
     def lam_anh_mau(self, *, actor, scope, log_id: int) -> dict:
         """Lấy ảnh của một lượt làm ảnh mẫu: chép sang thư mục mẫu (bản riêng, xoá ảnh lượt không mất
@@ -3447,7 +3516,8 @@ class AttendanceService:
             _kho().delete(key_from_url(url_cu))   # xoá SAU commit; kho không raise
         canh_bao = (f"Máy từng nhận ảnh này giống {nguoi_giong.full_name}. Kiểm lại đúng người "
                     "trước khi để làm ảnh mẫu." if nguoi_giong is not None else None)
-        return {"anh_url": mau.anh_url, "updated_at": bay_gio, "canh_bao": canh_bao}
+        return {"anh_url": mau.anh_url, "updated_at": bay_gio, "canh_bao": canh_bao,
+                "nguon": MAU_NHAN_SU, "nguoi_doi": self.attendance.ten_tai_khoan(actor.id)}
 
     # --- yêu cầu chỉnh công (NV gửi → HCNS duyệt) --------------------------
 

@@ -5736,7 +5736,15 @@ export interface AttendanceLog {
 export interface AnhMauKhuonMat {
   anh_url: string | null;
   updated_at: string | null;
+  /** `tu_dong` = lấy từ lượt chấm đầu tiên rõ mặt; `nhan_su` = nhân sự chọn. */
+  nguon?: "tu_dong" | "nhan_su" | null;
+  /** Người đổi, khi `nguon` là `nhan_su`. */
+  nguoi_doi?: string | null;
 }
+
+/** Ảnh vừa chụp so với khuôn mặt đã đăng ký của CHÍNH người đang đăng nhập. `null` = chưa kết luận được
+ *  (máy chủ bận, không chắc): màn chụp im lặng. */
+export type KetQuaSoMat = "dung" | "chua_khop" | "khong_ro" | "chua_co_mau" | null;
 
 export interface NearestLocation {
   id: number;
@@ -14197,6 +14205,16 @@ export const api = {
     },
     anhMau(token: string, employeeId: number): Promise<AnhMauKhuonMat> {
       return authed<AnhMauKhuonMat>(`/api/attendance/khuon-mat/${employeeId}`, token);
+    },
+    /** Gỡ khuôn mặt đã đăng ký; lượt chấm rõ mặt kế tiếp tự đăng ký lại. */
+    goKhuonMat(token: string, employeeId: number): Promise<void> {
+      return authed<void>(`/api/attendance/khuon-mat/${employeeId}`, token, { method: "DELETE" });
+    },
+    /** So ảnh vừa chụp (base64 JPEG không tiền tố) với khuôn mặt của chính mình. Máy chủ không lưu ảnh. */
+    soMat(token: string, anh: string, signal?: AbortSignal): Promise<{ ket_qua: KetQuaSoMat }> {
+      return authed<{ ket_qua: KetQuaSoMat }>("/api/attendance/me/so-mat", token, {
+        method: "POST", body: JSON.stringify({ anh }), signal,
+      });
     },
     /** Nhật ký chấm công — lọc + phân trang ở MÁY CHỦ (06/10/2026, bỏ trần 100 lượt): `q` tìm
      *  tên / mã NV, kỳ `tu_ngay/den_ngay/moc` (cham|tao), `employee_id`, `phong`, `diem`, `page`, `size`; `nhan` (mảng: khong_dung | khong_ro | khong_anh |

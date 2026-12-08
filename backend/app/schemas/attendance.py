@@ -160,6 +160,8 @@ class BoLuotIn(BaseModel):
 class AnhMauOut(BaseModel):
     anh_url: str | None = None          # None = người này chưa có ảnh mẫu
     updated_at: datetime | None = None
+    nguon: str | None = None            # tu_dong / nhan_su
+    nguoi_doi: str | None = None        # tên tài khoản đổi, chỉ khi nguon = nhan_su
 
     @field_serializer("updated_at")
     def _utc_updated_at(self, dt: datetime | None) -> str | None:
@@ -168,6 +170,16 @@ class AnhMauOut(BaseModel):
 
 class LamAnhMauOut(AnhMauOut):
     canh_bao: str | None = None         # lượt đó từng mang nhãn giống người khác
+
+
+class SoMatIn(BaseModel):
+    # JPEG base64 không tiền tố `data:`. 409.600 ký tự = 300 KB ảnh: to hơn thì chặn ngay ở đây.
+    anh: str = Field(max_length=409_600)
+
+
+class SoMatOut(BaseModel):
+    # dung / chua_khop / khong_ro / chua_co_mau; None = chưa kết luận được. Không mang tên hay id ai.
+    ket_qua: str | None = None
 
 
 # --- self check-in ----------------------------------------------------------
