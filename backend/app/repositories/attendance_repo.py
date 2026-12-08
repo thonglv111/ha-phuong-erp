@@ -6,7 +6,7 @@ import calendar
 import json
 from datetime import date
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from ..models.department import Department
@@ -414,6 +414,21 @@ class AttendanceRepository:
             base.order_by(M.checked_at.desc(), M.id.desc()).limit(limit).offset(offset)
         ).scalars())
         return rows, total
+
+    def dem_nhan_logs(self, *, employee_ids: set[int] | None, loc: LocDon,
+                      q: str | None) -> dict[str, int]:
+        """Số lượt của từng nhãn khuôn mặt trong cùng kỳ và bộ lọc (KHÔNG tính nhãn đang chọn),
+        một truy vấn. Lượt đã bỏ vẫn đếm ở nhãn khuôn mặt của nó, đúng như khi lọc."""
+        M = AttendanceLog
+        dieu_kien = [M.mat_ket_qua == n for n in MAT_CO_NHAN] + [M.bo_luc.is_not(None)]
+        hang = self.db.execute(
+            select(func.count(M.id), *[func.coalesce(func.sum(case((c, 1), else_=0)), 0)
+                                       for c in dieu_kien])
+            .select_from(M)
+            .join(Employee, M.employee_id == Employee.id)
+            .where(*self._dk_log(employee_ids=employee_ids, loc=loc, q=q))
+        ).one()
+        return {k: int(v) for k, v in zip(("tat_ca", *MAT_CO_NHAN, NHAN_DA_BO), hang)}
 
     def lua_chon_logs(self, truong: str, *, employee_ids: set[int] | None) -> list[dict]:
         M = AttendanceLog

@@ -657,9 +657,11 @@ def list_logs(
     loc = LocDon(tu_ngay=tu_ngay, den_ngay=den_ngay, moc=moc, employee_id=employee_id,
                  phong=phong, diem=diem)
     xem_mat = authz.can(user, MODULE, "view_face")
-    loc_nhan = nhan if xem_mat and not phan_he.tat(phan_he.KHUON_MAT) else None
-    logs, total = svc.list_logs(scope=_scope_for(authz, user), actor=user, loc=loc, q=q,
-                                page=page, size=size, nhan=loc_nhan)
+    co_nhan = xem_mat and not phan_he.tat(phan_he.KHUON_MAT)
+    pham_vi = _scope_for(authz, user)
+    logs, total = svc.list_logs(scope=pham_vi, actor=user, loc=loc, q=q,
+                                page=page, size=size, nhan=nhan if co_nhan else None)
+    facets = svc.dem_nhan_logs(scope=pham_vi, actor=user, loc=loc, q=q) if co_nhan else None
     loc_names = {l.id: l.name for l in svc.list_locations()}
     # Tên nhân viên cả trang MỘT truy vấn (trước 26/10/2026 mỗi người một câu).
     can_ten = {l.employee_id for l in logs}
@@ -668,7 +670,7 @@ def list_logs(
     emp_names = {eid: e.full_name for eid, e in employees.map_by_ids(can_ten).items()}
     return AttendanceLogsOut(items=[_log_out(l, emp_names, loc_names, anh=xem_mat, ket_qua=xem_mat)
                                     for l in logs],
-                             total=total, page=page, size=size)
+                             total=total, page=page, size=size, facets=facets)
 
 
 @router.get("/logs/loc/{truong}", response_model=list[LuaChonLoc])

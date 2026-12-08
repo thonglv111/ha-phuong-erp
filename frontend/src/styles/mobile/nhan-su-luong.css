@@ -626,26 +626,6 @@
     border-radius: 14px !important;
   }
 
-  /* KPI Nhật ký chấm công: 2×2 gọn thay vì 4 ô cao xếp dọc. */
-  .cc-kpi-grid.cc-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 8px !important;
-  }
-  .cc-kpi-grid .cc-kpi-card {
-    padding: 10px 12px !important;
-    gap: 10px !important;
-    min-width: 0;
-    overflow: hidden;
-  }
-  .cc-kpi-grid .cc-kpi-card::before,
-  .cc-kpi-grid .cc-kpi-card::after {
-    display: none !important;
-  }
-  .cc-kpi-grid .cc-kpi-title {
-    font-size: 12px !important;
-    line-height: 1.25;
-  }
-
   /* ---- Bảng công tháng → thẻ mỗi người --------------------------------------
      31 ô ngày ẩn; còn Mã · Họ tên · Ca · Công thường · CN/Lễ · Tăng ca · Tổng công · Giờ. Tên người
      (vốn là chỗ bấm "Xem lịch công tháng") giãn phủ cả thẻ ⇒ chạm đâu trên thẻ cũng mở lịch. */

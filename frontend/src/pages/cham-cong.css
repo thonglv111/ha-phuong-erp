@@ -2064,75 +2064,6 @@
   font-size: 12px;
 }
 
-/* 8. KPI Dashboards cao cấp */
-.cc-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--sp-4);
-  margin-bottom: var(--sp-5);
-}
-
-.cc-kpi-card {
-  background: var(--canvas);
-  border: 1px solid var(--rule-soft);
-  border-radius: var(--r-5);
-  padding: var(--sp-4) var(--sp-5);
-  display: flex;
-  align-items: center;
-  gap: var(--sp-4);
-  box-shadow: var(--shadow-1);
-  position: relative;
-  overflow: hidden;
-  transition: all var(--duration-base);
-}
-.cc-kpi-card:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-4);
-}
-.cc-kpi-card::after {
-  content: "";
-  position: absolute;
-  right: -20px;
-  bottom: -20px;
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  opacity: 0.05;
-  background: currentColor;
-}
-.cc-kpi-icon-wrapper {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--r-5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-}
-.cc-kpi-card--in { color: var(--moss); }
-.cc-kpi-card--in .cc-kpi-icon-wrapper { background: var(--moss-soft); color: var(--moss-deep); }
-.cc-kpi-card--out { color: var(--signal); }
-.cc-kpi-card--out .cc-kpi-icon-wrapper { background: var(--signal-soft); color: var(--signal); }
-.cc-kpi-card--late { color: var(--amber); }
-.cc-kpi-card--late .cc-kpi-icon-wrapper { background: var(--amber-soft); color: var(--amber-deep); }
-.cc-kpi-card--pending { color: var(--plum); }
-.cc-kpi-card--pending .cc-kpi-icon-wrapper { background: var(--plum-soft); color: var(--plum-deep); }
-
-.cc-kpi-info {
-  display: flex;
-  flex-direction: column;
-}
-.cc-kpi-num {
-  font-size: 28px;
-  font-weight: var(--fw-bold);
-  line-height: 1.1;
-  color: var(--ink);
-}
-.cc-kpi-title {
-  font-size: 13px;
-  color: var(--ash-2);
-  font-weight: var(--fw-medium);
-}
 
 /* 9. Bảng Công Tháng Excel nâng cao (Sticky Columns) */
 .cc-timesheet-scroll-container {
@@ -2437,47 +2368,6 @@
   font-size: 9px;
   vertical-align: super;
   margin-left: 1px;
-}
-
-/* 10. Phần Biểu Đồ Analytics */
-.cc-analytics-section {
-  background: var(--canvas);
-  border: 1px solid var(--rule-soft);
-  border-radius: var(--r-6);
-  padding: var(--sp-5);
-  margin-bottom: var(--sp-6);
-  box-shadow: var(--shadow-1);
-}
-
-.cc-analytics-grid {
-  display: grid;
-  grid-template-columns: 1fr 1.5fr;
-  gap: var(--sp-6);
-  align-items: center;
-}
-
-@media (max-width: 900px) {
-  .cc-analytics-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.cc-chart-title {
-  font-size: 15px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-  margin-bottom: var(--sp-3);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.cc-chart-container {
-  height: 250px;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 /* Lưới Lịch xem trước */
@@ -2915,31 +2805,6 @@
    13. PHẦN BẢNG CHẤM CÔNG CẢI TIẾN (ATTENDANCE LOG TABLE REDESIGN)
    ========================================================================== */
 
-/* Trục màu sắc rìa trái từng dòng */
-.cc-log-row td:first-child {
-  position: relative;
-  padding-left: var(--sp-4) !important;
-}
-
-.cc-log-row td:first-child::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: transparent;
-  transition: background var(--duration-fast);
-}
-
-.cc-log-row--in td:first-child::before {
-  background: var(--moss);
-}
-
-.cc-log-row--out td:first-child::before {
-  background: var(--signal);
-}
-
 /* Avatar viết tắt mini */
 .cc-avatar-mini {
   width: 28px;
@@ -2985,7 +2850,7 @@
 .cc-log-time {
   font-family: var(--ff-sans);
   font-size: 13.5px;
-  font-weight: var(--fw-bold);
+  font-weight: var(--fw-regular, 400);
   color: var(--ink);
 }
 

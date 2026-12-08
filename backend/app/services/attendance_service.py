@@ -1450,6 +1450,11 @@ class AttendanceService:
         return self.attendance.loc_logs(employee_ids=allowed, loc=loc, q=q, nhan=nhan, limit=size,
                                         offset=max(0, (page - 1) * size))
 
+    def dem_nhan_logs(self, *, scope=None, actor=None, loc, q: str | None = None) -> dict[str, int]:
+        """Số lượt theo nhãn, cùng phạm vi xem và bộ lọc với `list_logs`."""
+        return self.attendance.dem_nhan_logs(
+            employee_ids=self._allowed_employee_ids(scope, actor), loc=loc, q=q)
+
     def lua_chon_logs(self, truong: str, *, scope=None, actor=None) -> list[dict]:
         return self.attendance.lua_chon_logs(truong, employee_ids=self._allowed_employee_ids(scope, actor))
 

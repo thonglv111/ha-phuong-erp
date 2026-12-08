@@ -137,6 +137,9 @@ class AttendanceLogsOut(BaseModel):
     total: int | None = None
     page: int | None = None
     size: int | None = None
+    # Số lượt theo nhãn (tat_ca, khong_dung, khong_ro, khong_anh, da_bo), cùng kỳ và bộ lọc, không
+    # tính nhãn đang chọn. Chỉ người xem được ảnh và cờ bật, còn lại None.
+    facets: dict[str, int] | None = None
 
 
 # --- bỏ lượt chấm + ảnh mẫu khuôn mặt (08/12/2026) -------------------------

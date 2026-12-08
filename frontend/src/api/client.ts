@@ -14201,8 +14201,9 @@ export const api = {
     /** Nhật ký chấm công — lọc + phân trang ở MÁY CHỦ (06/10/2026, bỏ trần 100 lượt): `q` tìm
      *  tên / mã NV, kỳ `tu_ngay/den_ngay/moc` (cham|tao), `employee_id`, `phong`, `diem`, `page`, `size`; `nhan` (mảng: khong_dung | khong_ro | khong_anh |
      *  da_bo — máy chủ bỏ qua nếu không có `view_face`). */
-    logs(token: string, loc: ThamSoLoc): Promise<Paged<AttendanceLog>> {
-      return authed<Paged<AttendanceLog>>(`/api/attendance/logs${qsLoc(loc)}`, token);
+    logs(token: string, loc: ThamSoLoc): Promise<Paged<AttendanceLog> & { facets?: Record<string, number> | null }> {
+      return authed<Paged<AttendanceLog> & { facets?: Record<string, number> | null }>(
+        `/api/attendance/logs${qsLoc(loc)}`, token);
     },
     locLogs(token: string, truong: "nhan_vien" | "phong" | "diem"): Promise<LuaChonLoc[]> {
       return authed<LuaChonLoc[]>(`/api/attendance/logs/loc/${truong}`, token);
