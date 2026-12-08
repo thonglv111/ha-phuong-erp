@@ -206,6 +206,24 @@ describe("khung xem lớn", () => {
     }
   });
 
+  it("trang kế vừa hiện là bấm được mũi tên ngay", async () => {
+    mayChu(Array.from({ length: 52 }, (_, i) => luot(i + 1)));
+    render(<LogsTab token="t" />);
+    await screen.findByText("Người 50");
+    moAnh("Người 50");
+    let daBam = false;
+    const xem = new MutationObserver(() => {
+      if (daBam || hop().querySelector("h2")?.textContent !== "Người 51") return;
+      daBam = true;
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
+    });
+    xem.observe(document.body, { subtree: true, childList: true, characterData: true });
+    fireEvent.click(within(hop()).getByRole("button", { name: "Lượt sau" }));
+    await waitFor(() => expect(daBam).toBe(true));
+    await waitFor(() => expect(within(hop()).getByRole("heading")).toHaveTextContent("Người 50"));
+    xem.disconnect();
+  });
+
   it("mũi tên hết trang thì nạp trang kế, quay lại thì về trang trước", async () => {
     const ds = Array.from({ length: 52 }, (_, i) => luot(i + 1));
     mayChu(ds);

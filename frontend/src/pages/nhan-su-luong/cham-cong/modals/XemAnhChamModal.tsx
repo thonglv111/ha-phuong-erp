@@ -1,6 +1,6 @@
 // Khung xem lớn một lượt chấm: ảnh mẫu cạnh ảnh lượt chấm, bỏ lượt, đổi ảnh mẫu, sang lượt trước/sau.
 // Danh sách và việc "sang lượt" do nơi mở quyết (bảng Nhật ký hoặc lưới theo người).
-import { useEffect, useRef, useState, type TouchEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { api, assetUrl, type AnhMauKhuonMat, type AttendanceLog } from "../../../../api/client";
 import { AnhCham, ChipNhan } from "../components/AnhChamCong";
@@ -97,7 +97,8 @@ export function XemAnhChamModal({
   const khoaTruoc = !coTruoc || dangChuyen || gui;
   const khoaSau = !coSau || dangChuyen || gui;
 
-  useEffect(() => {
+  // Gắn ngay lúc vẽ xong (không đợi effect thường) để phím luôn theo đúng lượt đang hiện.
+  useLayoutEffect(() => {
     function phim(e: KeyboardEvent) {
       if (e.key === "Escape") {
         if (gui) return;

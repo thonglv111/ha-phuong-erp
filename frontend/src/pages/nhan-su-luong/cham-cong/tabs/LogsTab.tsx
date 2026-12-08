@@ -112,6 +112,8 @@ export function LogsTab({
         setTotal(r.total);
         setTrangCo(page);
         setDem(r.facets ?? null);
+        // Cùng một lần vẽ với dữ liệu: trang mới hiện ra là mũi tên bấm được ngay.
+        setDangTai(false);
         if (choMo.current) {
           const mo = choMo.current === "dau" ? r.items[0] : r.items[r.items.length - 1];
           choMo.current = null;
@@ -125,9 +127,7 @@ export function LogsTab({
         setTotal(0);
         setDem(null);
         setLoiTai(true);
-      })
-      .finally(() => {
-        if (luot === luotTai.current) setDangTai(false);
+        setDangTai(false);
       });
   }, [token, qGui, page, size, khoaLoc, lanTai]);
 
