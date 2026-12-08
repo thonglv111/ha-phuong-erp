@@ -20,15 +20,16 @@ MAT_NHO = "mat_nho"
 MO = "mo"
 TOI = "toi"
 
-# Ngưỡng chất lượng, tính trên ảnh 320×320 điện thoại gửi lên. CHƯA đo trên ảnh mặt thật: chỉnh ở đây.
+# Ngưỡng chất lượng, tính trên ảnh đã thu về `CANH_ANH_TOI_DA`. CHƯA đo trên ảnh mặt thật: chỉnh ở đây.
 DIEM_TIM_MAT = 0.8   # độ chắc "đây là khuôn mặt" của YuNet
 CANH_MAT_TOI_THIEU = 80  # cạnh ngắn của khung mặt, điểm ảnh
 SANG_TOI_THIEU = 40      # độ sáng trung bình vùng mặt, thang 0–255
 NET_TOI_THIEU = 20       # phương sai Laplacian của vùng mặt thu về 112×112
 
-#: Ảnh khai kích thước quá mức này thì không giải nén: 120 KB JPEG có thể bung thành hàng trăm MB.
+#: Ảnh khai kích thước quá mức này thì không giải nén: vài trăm KB JPEG có thể bung thành hàng trăm MB.
 SO_DIEM_ANH_TOI_DA = 4_000_000
-CANH_ANH_TOI_DA = 640
+#: Ảnh gửi lên 640×640 cho người xem; so mặt chạy trên bản 320 để nhanh và ngưỡng trên giữ nguyên nghĩa.
+CANH_ANH_TOI_DA = 320
 
 
 @dataclass
