@@ -97,6 +97,9 @@ class Settings(BaseSettings):
     # Chấm công có ảnh khuôn mặt (08/12/2026): bật ở STAGING trước, production mặc định tắt. Env riêng
     # `KHUON_MAT=true`, bật phân hệ `khuon_mat` (app/phan_he.py).
     khuon_mat: bool = False
+    # Địa chỉ NỘI BỘ của tiến trình so mặt, để so ngay lúc chụp (compose: http://khuon-mat:8001).
+    # Rỗng = không so ngay, màn chụp im lặng.
+    khuon_mat_url: str = ""
     # Link TestFlight công khai của app iPhone (tạo một lần trên App Store Connect). Rỗng = chưa có bản iPhone.
     ios_testflight_link: str = ""
 

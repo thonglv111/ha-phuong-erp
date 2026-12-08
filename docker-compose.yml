@@ -237,9 +237,11 @@ services:
       target: khuon-mat
     restart: unless-stopped
     logging: *logging
-    # So mặt không được tranh CPU với web lúc đầu ca.
-    cpus: 0.5
+    # Một CPU: đủ cho so ngay lúc chụp lẫn hàng đợi, vẫn không tranh hết CPU của web lúc đầu ca.
+    cpus: 1.0
     mem_limit: 512m
+    expose:
+      - "8001"                           # so ngay lúc chụp, chỉ `backend` gọi
     depends_on:
       db:
         condition: service_healthy

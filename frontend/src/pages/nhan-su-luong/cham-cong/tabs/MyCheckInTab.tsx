@@ -38,6 +38,7 @@ import { GpsRadarMap2D } from "../components/GpsRadarMap2D";
 import { MyHistoryModal } from "../modals/MyHistoryModal";
 import { ChupMatModal, type ChamXong, type ViTriTrenMan } from "../modals/ChupMatModal";
 import { moCamera } from "../shared/chupMat";
+import { napDoMat } from "../shared/napDoMat";
 import {
   fmtDateTime,
   fmtElapsed,
@@ -253,6 +254,14 @@ export function MyCheckIn({
     },
     [],
   );
+
+  // Màn đã yên mới nạp bộ dò mặt (wasm vài MB), để lúc bấm chấm là có sẵn.
+  const canDoMat = coAnh && coQuyenGhi && !!status?.has_employee;
+  useEffect(() => {
+    if (!canDoMat) return;
+    const hen = setTimeout(() => void napDoMat(), 1500);
+    return () => clearTimeout(hen);
+  }, [canDoMat]);
 
   // Đồng hồ LIVE khi đang trong ca (lần chấm gần nhất là VÀO → next_action = "out").
   useEffect(() => {
@@ -772,6 +781,7 @@ export function MyCheckIn({
           viTri={viTriMan}
           camera={manChup.camera}
           onChamCong={(anh) => guiLuot(manChup.luot, true, anh)}
+          onSoMat={(anh, tinHieu) => api.attendance.soMat(token, anh, tinHieu).then((r) => r.ket_qua)}
           onDong={() => setManChup(null)}
         />
       )}

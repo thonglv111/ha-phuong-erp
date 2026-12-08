@@ -10,6 +10,12 @@ const gia = vi.hoisted(() => ({
   chup: vi.fn(),
   tatCamera: vi.fn(),
   batAnh: false,
+  napDoMat: vi.fn(),
+  soMat: vi.fn(),
+}));
+vi.mock("../shared/napDoMat", async (goc) => ({
+  ...(await goc<typeof import("../shared/napDoMat")>()),
+  napDoMat: gia.napDoMat,
 }));
 
 vi.mock("../../../../api/client", async (goc) => ({
@@ -20,6 +26,7 @@ vi.mock("../../../../api/client", async (goc) => ({
       myLogs: vi.fn(async () => ({ items: [] })),
       preview: gia.preview,
       check: gia.check,
+      soMat: gia.soMat,
     },
   },
 }));
@@ -66,6 +73,8 @@ beforeEach(() => {
   vi.spyOn(Date, "now").mockImplementation(() => gio + lechGio);
   vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async () => undefined);
   gia.batAnh = false;
+  gia.napDoMat.mockResolvedValue(null);
+  gia.soMat.mockResolvedValue({ ket_qua: null });
   gia.myStatus.mockImplementation(async () => trangThai("in"));
 });
 
@@ -141,6 +150,13 @@ describe("cờ khuon_mat tắt: y như cũ", () => {
     await waitFor(() => expect(gia.check).toHaveBeenCalledTimes(1));
     expect(gia.check.mock.calls[0][6]).toStrictEqual({ gpsGia: false });
     expect(gia.moCamera).not.toHaveBeenCalled();
+  });
+
+  it("không nạp bộ dò mặt, không so mặt", async () => {
+    await moMan();
+    await new Promise((xong) => setTimeout(xong, 1800));
+    expect(gia.napDoMat).not.toHaveBeenCalled();
+    expect(gia.soMat).not.toHaveBeenCalled();
   });
 
   it("CHẤM RA vẫn hỏi Xác nhận kết thúc ca", async () => {
@@ -278,6 +294,21 @@ describe("cờ khuon_mat bật: chấm công kèm ảnh", () => {
     await waitFor(() => expect(gia.check).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(manChup()).toBeNull());
     expect(screen.queryByRole("status", { name: "Kết quả chấm công" })).toBeNull(); // bị giữ thì không có tick
+  });
+
+  it("màn đã yên thì nạp sẵn bộ dò mặt", async () => {
+    await moMan();
+    await waitFor(() => expect(gia.napDoMat).toHaveBeenCalled(), { timeout: 4000 });
+  });
+
+  it("chụp xong thì so với khuôn mặt của chính mình", async () => {
+    gia.soMat.mockResolvedValue({ ket_qua: "dung" });
+    await moMan();
+    bam(/CHẤM VÀO/);
+    await chupAnh();
+    expect(await screen.findByText("Đúng là bạn")).toBeInTheDocument();
+    expect(gia.soMat).toHaveBeenCalledWith("t", "ANH1", expect.any(AbortSignal));
+    expect(gia.check).not.toHaveBeenCalled();
   });
 
   it("màn chụp nói trước đang ở trong vùng nào, không dò thêm", async () => {

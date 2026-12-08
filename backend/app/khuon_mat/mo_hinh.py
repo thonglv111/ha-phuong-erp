@@ -43,7 +43,7 @@ def nap():
     """Nạp hai mô hình một lần cho cả tiến trình."""
     import cv2
 
-    cv2.setNumThreads(1)  # container chỉ được nửa CPU, nhiều luồng chỉ tranh nhau
+    cv2.setNumThreads(1)  # container chỉ được một CPU, nhiều luồng chỉ tranh nhau
     tim = cv2.FaceDetectorYN.create(str(TEP_TIM_MAT), "", (320, 320), DIEM_TIM_MAT, 0.3, 50)
     nhan = cv2.FaceRecognizerSF.create(str(TEP_NHAN_MAT), "")
     return tim, nhan

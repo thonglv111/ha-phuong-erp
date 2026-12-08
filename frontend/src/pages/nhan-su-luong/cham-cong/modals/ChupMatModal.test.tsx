@@ -2,7 +2,11 @@ import { StrictMode, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
-const gia = vi.hoisted(() => ({ chup: vi.fn(), toi: vi.fn(), trongApp: false }));
+const gia = vi.hoisted(() => ({ chup: vi.fn(), toi: vi.fn(), trongApp: false, napDoMat: vi.fn() }));
+vi.mock("../shared/napDoMat", async (goc) => ({
+  ...(await goc<typeof import("../shared/napDoMat")>()),
+  napDoMat: gia.napDoMat,
+}));
 vi.mock("../shared/chupMat", async (goc) => ({
   ...(await goc<typeof import("../shared/chupMat")>()),
   chupKhungHinh: gia.chup,
@@ -86,6 +90,7 @@ beforeEach(() => {
   gia.chup.mockImplementation(() => `ANH${++lan}`);
   gia.toi.mockReturnValue(false);
   gia.trongApp = false;
+  gia.napDoMat.mockResolvedValue(null); // mặc định: máy không dò được
   datQuyen("granted");
 });
 
@@ -423,5 +428,212 @@ describe("không mở được camera", () => {
     await troi(10_000);
     expect(coChu("Không mở được camera")).toBe(true);
     expect(stop).toHaveBeenCalled();
+  });
+});
+
+/** Bộ dò giả: trả lần lượt các trạng thái, hết thì lặp cái cuối. */
+function doGia(...ket: Array<string | null>) {
+  let i = 0;
+  const do_ = vi.fn(async () => ket[Math.min(i++, ket.length - 1)]);
+  gia.napDoMat.mockResolvedValue({ do: do_, daTat: false });
+  return do_;
+}
+
+const khung = () => document.querySelector(".cm__khung")!;
+
+async function moVaRaHinh(opts: Partial<Props> = {}) {
+  const man = await moMan(opts);
+  raHinh();
+  await xaHet();
+  return man;
+}
+
+async function bamChup() {
+  fireEvent.click(nut("Chụp"));
+  await xaHet();
+}
+
+describe("dò mặt trên máy: chỉ nhắc", () => {
+  it.each([
+    ["nho", "Lại gần hơn"],
+    ["toi", "Tối quá, ra chỗ sáng hơn"],
+    ["mo", "Giữ yên máy"],
+    ["dat", "Đã rõ mặt"],
+    ["khong_thay", "Đưa mặt vào giữa khung"],
+  ])("%s thì ghi %s", async (trangThai, chu) => {
+    doGia(trangThai);
+    await moVaRaHinh();
+    await troi(600);
+    expect(coChu(chu)).toBe(true);
+    expect(khung().classList.contains("cm__khung--tot")).toBe(trangThai === "dat");
+  });
+
+  it("một lượt lẻ không làm chữ nháy", async () => {
+    doGia("dat", "dat", "mo", "dat");
+    await moVaRaHinh();
+    await troi(260);
+    expect(coChu("Đã rõ mặt")).toBe(true);
+    await troi(250);
+    expect(coChu("Đã rõ mặt")).toBe(true);
+    expect(coChu("Giữ yên máy")).toBe(false);
+  });
+
+  it("khoảng 4 lượt một giây, chụp rồi thì dừng; Chụp lại thì dò tiếp", async () => {
+    const do_ = doGia("dat");
+    await moVaRaHinh();
+    await troi(1000);
+    expect(do_.mock.calls.length).toBeGreaterThanOrEqual(4);
+    expect(do_.mock.calls.length).toBeLessThanOrEqual(5);
+    await bamChup();
+    const truoc = do_.mock.calls.length;
+    await troi(2000);
+    expect(do_.mock.calls.length).toBe(truoc);
+    fireEvent.click(nut("Chụp lại"));
+    await troi(500);
+    expect(do_.mock.calls.length).toBeGreaterThan(truoc);
+  });
+
+  it("lượt trước chưa xong thì không gọi chồng", async () => {
+    const do_ = vi.fn(() => new Promise<string>(() => undefined));
+    gia.napDoMat.mockResolvedValue({ do: do_, daTat: false });
+    await moVaRaHinh();
+    await troi(3000);
+    expect(do_).toHaveBeenCalledTimes(1);
+  });
+
+  it("đóng màn thì dừng dò", async () => {
+    const do_ = doGia("dat");
+    const { man } = await moVaRaHinh();
+    man.unmount();
+    const truoc = do_.mock.calls.length;
+    await troi(2000);
+    expect(do_.mock.calls.length).toBe(truoc);
+  });
+
+  it("nạp lỗi thì màn chụp như cũ, vẫn chụp được", async () => {
+    gia.napDoMat.mockResolvedValue(null);
+    await moVaRaHinh();
+    await troi(1000);
+    expect(coChu("Đưa mặt vào giữa khung")).toBe(true);
+    await bamChup();
+    expect(khung().classList.contains("cm__khung--tot")).toBe(true);
+  });
+
+  it("bộ dò tự tắt giữa chừng thì về câu mặc định và không gọi nữa", async () => {
+    const do_ = doGia("dat", "dat", null);
+    await moVaRaHinh();
+    await troi(2000);
+    expect(coChu("Đưa mặt vào giữa khung")).toBe(true);
+    expect(do_).toHaveBeenCalledTimes(3);
+  });
+
+  it("nút Chụp không chờ bộ dò", async () => {
+    gia.napDoMat.mockReturnValue(new Promise(() => undefined));
+    await moVaRaHinh();
+    expect(nut("Chụp")).toBeEnabled();
+  });
+});
+
+describe("so ảnh vừa chụp với khuôn mặt đã đăng ký", () => {
+  const tra = (kq: unknown) => vi.fn(async () => kq) as unknown as NonNullable<Props["onSoMat"]>;
+
+  it.each([
+    ["dung", "Đúng là bạn", "tot"],
+    ["chua_khop", "Chưa khớp khuôn mặt đã đăng ký", "canh"],
+    ["khong_ro", "Chưa thấy rõ mặt, nên chụp lại", "canh"],
+    ["chua_co_mau", "Ảnh này sẽ là khuôn mặt đăng ký của bạn", "tot"],
+  ])("%s", async (kq, chu, sac) => {
+    gia.toi.mockReturnValue(true);
+    const onSoMat = tra(kq);
+    await moVaRaHinh({ onSoMat });
+    await bamChup();
+    expect(onSoMat).toHaveBeenCalledWith("ANH1", expect.any(AbortSignal));
+    expect(coChu(chu)).toBe(true);
+    expect(khung().classList.contains(`cm__khung--${sac}`)).toBe(true);
+    expect(coChu("Ảnh hơi tối, nên chụp lại")).toBe(false);
+  });
+
+  it("nút Chấm công bấm được ngay khi chưa có kết quả", async () => {
+    const onSoMat = vi.fn(() => new Promise<never>(() => undefined));
+    const { onChamCong } = await moVaRaHinh({ onSoMat });
+    await bamChup();
+    expect(nut("Chấm công")).toBeEnabled();
+    fireEvent.click(nut("Chấm công"));
+    await xaHet();
+    expect(onChamCong).toHaveBeenCalledWith("ANH1");
+  });
+
+  it("null: không hiện gì thêm, ảnh tối thì mới nhắc", async () => {
+    gia.toi.mockReturnValue(true);
+    await moVaRaHinh({ onSoMat: tra(null) });
+    await bamChup();
+    expect(coChu("Đưa mặt vào giữa khung")).toBe(true);
+    expect(coChu("Ảnh hơi tối, nên chụp lại")).toBe(true);
+  });
+
+  it("quá 1,5 giây thì huỷ; kết quả tới muộn bị bỏ", async () => {
+    let tinHieu: AbortSignal | undefined;
+    let traMuon: (v: "dung") => void = () => undefined;
+    const onSoMat = vi.fn((_a: string, s: AbortSignal) => {
+      tinHieu = s;
+      return new Promise<"dung">((ok) => (traMuon = ok));
+    });
+    gia.toi.mockReturnValue(true);
+    await moVaRaHinh({ onSoMat });
+    await bamChup();
+    // Đang so thì chưa nhắc tối, khỏi hiện rồi mất.
+    expect(coChu("Ảnh hơi tối, nên chụp lại")).toBe(false);
+    await troi(1500);
+    expect(tinHieu!.aborted).toBe(true);
+    expect(coChu("Ảnh hơi tối, nên chụp lại")).toBe(true);
+    traMuon("dung");
+    await xaHet();
+    expect(coChu("Đúng là bạn")).toBe(false);
+  });
+
+  it("lỗi gọi máy chủ thì im lặng", async () => {
+    const onSoMat = vi.fn(async () => {
+      throw new Error("500");
+    });
+    await moVaRaHinh({ onSoMat });
+    await bamChup();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(coChu("Đưa mặt vào giữa khung")).toBe(true);
+  });
+
+  it.each(["Chụp lại", "Đóng"])("%s thì huỷ lời gọi đang chờ", async (ten) => {
+    let tinHieu: AbortSignal | undefined;
+    const onSoMat = vi.fn((_a: string, s: AbortSignal) => {
+      tinHieu = s;
+      return new Promise<never>(() => undefined);
+    });
+    await moVaRaHinh({ onSoMat });
+    await bamChup();
+    fireEvent.click(nut(ten));
+    expect(tinHieu!.aborted).toBe(true);
+  });
+
+  it("chụp lại thì kết quả cũ biến mất, ảnh mới được so lại", async () => {
+    const onSoMat = vi.fn().mockResolvedValueOnce("chua_khop").mockResolvedValue("dung");
+    await moVaRaHinh({ onSoMat });
+    await bamChup();
+    fireEvent.click(nut("Chụp lại"));
+    expect(coChu("Chưa khớp khuôn mặt đã đăng ký")).toBe(false);
+    await bamChup();
+    expect(onSoMat.mock.calls[1][0]).toBe("ANH2");
+    expect(coChu("Đúng là bạn")).toBe(true);
+  });
+
+  it("tháo màn thì huỷ lời gọi", async () => {
+    let tinHieu: AbortSignal | undefined;
+    const onSoMat = vi.fn((_a: string, s: AbortSignal) => {
+      tinHieu = s;
+      return new Promise<never>(() => undefined);
+    });
+    const { man } = await moVaRaHinh({ onSoMat });
+    await bamChup();
+    man.unmount();
+    await xaHet();
+    expect(tinHieu!.aborted).toBe(true);
   });
 });

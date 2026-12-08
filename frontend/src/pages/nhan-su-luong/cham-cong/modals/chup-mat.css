@@ -72,10 +72,23 @@
   gap: var(--sp-3);
 }
 
+/* Một dòng, cao cố định: đổi chữ không làm khung hình nhảy. */
 .cm__nhac {
   margin: 0;
+  min-height: 24px;
+  line-height: 24px;
+  text-align: center;
+  white-space: nowrap;
   font-size: var(--fs-lg);
   color: var(--on-charcoal);
+}
+
+.cm__nhac--tot {
+  color: var(--tt-la-dot);
+}
+
+.cm__nhac--canh {
+  color: var(--tt-vang-dot);
 }
 
 .cm__khung {
@@ -92,8 +105,12 @@
   box-shadow: 0 0 0 3px var(--on-charcoal-muted);
 }
 
-.cm__khung--da-chup {
+.cm__khung--tot {
   box-shadow: 0 0 0 3px var(--tt-la-dot);
+}
+
+.cm__khung--canh {
+  box-shadow: 0 0 0 3px var(--tt-vang-dot);
 }
 
 /* Lật gương cho người chụp dễ canh; ảnh gửi đi lấy thẳng từ khung hình nên không bị lật. */

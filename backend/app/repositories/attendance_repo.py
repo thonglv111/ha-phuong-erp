@@ -28,6 +28,7 @@ from ..models.attendance import (
     WorkLocation,
     WorkShift,
 )
+from ..models.user import User
 from .loc_don_nhan_su import (
     LocDon,
     dem_theo_trang_thai,
@@ -265,6 +266,19 @@ class AttendanceRepository:
         for k, v in cot.items():
             setattr(dong, k, v)
         return dong
+
+    def xoa_anh_mau(self, mau: EmployeeKhuonMat) -> None:
+        """KHÔNG commit."""
+        self.db.delete(mau)
+
+    def ten_tai_khoan(self, user_id: int | None) -> str | None:
+        user = self.db.get(User, user_id) if user_id is not None else None
+        return (user.name or user.username) if user is not None else None
+
+    def tra_ket_noi(self) -> None:
+        """Trả kết nối của phiên về bể trước khi chờ một dịch vụ khác. Phiên dùng tiếp được, nhưng
+        đối tượng đã đọc thì rời phiên."""
+        self.db.close()
 
     def dua_ve_cho_so(self, employee_id: int) -> list[int]:
         """Mọi lượt CÒN ẢNH của một người về `cho` (xoá kết quả cũ), trả id để gửi so lại. KHÔNG commit."""
