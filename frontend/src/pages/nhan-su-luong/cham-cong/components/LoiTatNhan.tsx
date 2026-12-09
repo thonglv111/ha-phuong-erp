@@ -3,7 +3,7 @@
 import { NHAN_LOC, type NhanLoc } from "../dieu-kien-cham-cong";
 import "../anh-cham-cong.css";
 
-const SAC: Record<NhanLoc, string> = { khong_dung: "cam", khong_ro: "vang", khong_anh: "tim", da_bo: "xam" };
+const SAC: Record<NhanLoc, string> = { khong_dung: "cam", nghi_gia: "do", khong_ro: "vang", khong_anh: "tim", da_bo: "xam" };
 
 export function LoiTatNhan({
   dem,

@@ -85,11 +85,14 @@ def _so_mot_luot(db: Session, log_id: int, doc_mat) -> None:
         _ghi(db, *con_nguyen, mat_ket_qua=MAT_LOI)
         return
     so = so_anh(db, emp, jpeg, doc_mat)
-    kl = so.ket_luan
-    if kl is None:
-        _ghi(db, *con_nguyen, mat_ket_qua=MAT_KHONG_RO, mat_diem=None, mat_giong_employee_id=None)
+    if so.ket_luan is None:
+        _ghi(db, *con_nguyen, mat_ket_qua=MAT_KHONG_RO, mat_diem=None, mat_giong_employee_id=None,
+             mat_that_diem=None)
         return
-    so_dong = _ghi(db, *con_nguyen, mat_ket_qua=kl.ket_qua, mat_diem=kl.diem, mat_giong_employee_id=kl.giong)
+    # Lời báo lúc chụp chỉ dùng `so.ket_luan` (giống mẫu hay không); điểm mặt thật chỉ vào nhãn cho nhân sự.
+    kl = so_khop.xet_mat_that(so.ket_luan, so.mat_that)
+    so_dong = _ghi(db, *con_nguyen, mat_ket_qua=kl.ket_qua, mat_diem=kl.diem, mat_giong_employee_id=kl.giong,
+                   mat_that_diem=so.mat_that)
     # Đã có dòng mẫu (kể cả mẫu nhân sự chọn mà không thấy mặt) thì không bao giờ ghi đè.
     if so_dong and kl.lam_mau and not so.co_dong_mau and not da_bo:
         _tao_mau(db, emp, log_id, jpeg, so.vector)
@@ -101,12 +104,14 @@ class KetQuaSo:
     vector: list[float] | None = None
     co_dong_mau: bool = False                 # người này đã có dòng ảnh mẫu
     co_vector_mau: bool = False               # và đọc được mặt trong ảnh mẫu đó
+    mat_that: float | None = None             # điểm mặt thật 0–1; None khi không chấm được
 
 
 def so_anh(db: Session, employee_id: int, jpeg: bytes, doc_mat) -> KetQuaSo:
     """So một ảnh của `employee_id` với mẫu của họ và của người khác. Luật chung cho vòng hàng đợi và
     lời so ngay lúc chụp. Chỉ ghi một thứ: vector còn thiếu của ảnh mẫu (người gọi commit)."""
-    vector = doc_mat(jpeg).vector
+    doc = doc_mat(jpeg)
+    vector = doc.vector
     if vector is None:
         return KetQuaSo()
     vector = [float(x) for x in vector]
@@ -120,7 +125,8 @@ def so_anh(db: Session, employee_id: int, jpeg: bytes, doc_mat) -> KetQuaSo:
             .where(EmployeeKhuonMat.employee_id != employee_id, EmployeeKhuonMat.vector.is_not(None)))
     }
     return KetQuaSo(so_khop.ket_luan(vector, vector_mau, nguoi_khac), vector,
-                    co_dong_mau=mau is not None, co_vector_mau=vector_mau is not None)
+                    co_dong_mau=mau is not None, co_vector_mau=vector_mau is not None,
+                    mat_that=getattr(doc, "mat_that", None))
 
 
 def _mau_cua(db: Session, employee_id: int) -> EmployeeKhuonMat | None:

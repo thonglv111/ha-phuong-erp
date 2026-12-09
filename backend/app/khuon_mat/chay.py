@@ -28,7 +28,8 @@ def chay(dung: threading.Event) -> None:
         return
 
     mo_hinh.nap()
-    log.info("Đã nạp mô hình, bắt đầu so mặt.")
+    co_mat_that = bool(mo_hinh.nap_mat_that())
+    log.info("Đã nạp mô hình%s, bắt đầu so mặt.", "" if co_mat_that else " (thiếu mô hình chống giả)")
     bo_doc = may_chu.BoDoc(mo_hinh.doc_mat)
     may = _mo_may_chu(bo_doc)
     try:

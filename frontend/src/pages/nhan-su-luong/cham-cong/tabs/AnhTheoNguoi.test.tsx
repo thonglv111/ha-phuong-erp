@@ -97,7 +97,7 @@ describe("ảnh một tháng của một người", () => {
     expect(thamSoCuoi().nhan).toBeUndefined();
     gia.nhatKyNgay.mockResolvedValue(traVe([]));
     fireEvent.click(screen.getByRole("checkbox", { name: "Chỉ ngày có nhãn" }));
-    await waitFor(() => expect(thamSoCuoi().nhan).toEqual(["khong_dung", "khong_ro", "khong_anh", "da_bo"]));
+    await waitFor(() => expect(thamSoCuoi().nhan).toEqual(["khong_dung", "nghi_gia", "khong_ro", "khong_anh", "da_bo"]));
     expect(await screen.findByText("Tháng này không có ngày nào mang nhãn.")).toBeInTheDocument();
   });
 

@@ -22,9 +22,10 @@ export const MAN_CHAM_CONG = "cham-cong";
 // --- Nhật ký chấm công --------------------------------------------------------
 
 /** Nhãn ảnh khuôn mặt — chỉ người có ô "Xem ảnh chấm công" mới thấy điều kiện này. */
-export type NhanLoc = "khong_dung" | "khong_ro" | "khong_anh" | "da_bo";
+export type NhanLoc = "khong_dung" | "nghi_gia" | "khong_ro" | "khong_anh" | "da_bo";
 export const NHAN_LOC: { value: NhanLoc; nhan: string }[] = [
   { value: "khong_dung", nhan: "Không đúng mặt" },
+  { value: "nghi_gia", nhan: "Nghi mặt giả" },
   { value: "khong_ro", nhan: "Không rõ mặt" },
   { value: "khong_anh", nhan: "Không có ảnh" },
   { value: "da_bo", nhan: "Đã thu hồi" },

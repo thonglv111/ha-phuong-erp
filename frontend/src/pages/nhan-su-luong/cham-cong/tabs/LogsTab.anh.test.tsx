@@ -505,7 +505,7 @@ describe("xem cả tháng", () => {
   });
 });
 
-const DEM = { tat_ca: 12, khong_dung: 2, khong_ro: 1, khong_anh: 3, da_bo: 0 };
+const DEM = { tat_ca: 12, khong_dung: 2, nghi_gia: 4, khong_ro: 1, khong_anh: 3, da_bo: 0 };
 const loiTat = () => screen.getByRole("group", { name: "Lối tắt theo nhãn" });
 const oTat = (ten: RegExp) => within(loiTat()).getByRole("button", { name: ten });
 
@@ -515,7 +515,7 @@ describe("lọc nhãn và lối tắt", () => {
     render(<LogsTab token="t" />);
     await screen.findByText("Người 1");
     expect(Array.from(loiTat().querySelectorAll("button")).map((b) => b.textContent)).toEqual([
-      "Hôm nay", "Tất cả12", "Không đúng mặt2", "Không rõ mặt1", "Không có ảnh3", "Đã thu hồi0",
+      "Hôm nay", "Tất cả12", "Không đúng mặt2", "Nghi mặt giả4", "Không rõ mặt1", "Không có ảnh3", "Đã thu hồi0",
     ]);
     expect(oTat(/Đã thu hồi/)).toBeDisabled();
     fireEvent.click(oTat(/Không đúng mặt/));

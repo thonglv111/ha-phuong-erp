@@ -1,19 +1,28 @@
-"""Đọc khuôn mặt trong một ảnh JPEG: YuNet tìm mặt, SFace đổi mặt thành 128 số.
+"""Đọc khuôn mặt trong một ảnh JPEG: YuNet tìm mặt, SFace đổi mặt thành 128 số, MiniFASNet chấm điểm
+mặt thật (ảnh in, màn hình thì điểm thấp).
 
-Chỉ chỗ này dùng OpenCV và numpy, và import BÊN TRONG hàm (web và CI không cài). Mô hình lấy từ
-OpenCV Zoo, xem `mo_hinh_onnx/NGUON.md`.
+Chỉ chỗ này dùng OpenCV và numpy, và import BÊN TRONG hàm (web và CI không cài). Nguồn mô hình xem
+`mo_hinh_onnx/NGUON.md`.
 """
 from __future__ import annotations
 
 import io
+import logging
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+log = logging.getLogger(__name__)
+
 THU_MUC = Path(__file__).resolve().parent / "mo_hinh_onnx"
 TEP_TIM_MAT = THU_MUC / "face_detection_yunet_2023mar_int8.onnx"
 TEP_NHAN_MAT = THU_MUC / "face_recognition_sface_2021dec_int8.onnx"
+#: Hai mô hình chống giả và độ rộng vùng cắt quanh khung mặt mỗi mô hình được huấn luyện với nó.
+MO_HINH_MAT_THAT = ((THU_MUC / "MiniFASNetV2.onnx", 2.7), (THU_MUC / "MiniFASNetV1SE.onnx", 4.0))
+CANH_VAO_MAT_THAT = 80
+#: Lớp "mặt thật" trong ba lớp đầu ra của MiniFASNet; hai lớp kia là hai kiểu giả.
+LOP_MAT_THAT = 1
 
 KHONG_THAY_MAT = "khong_thay_mat"
 MAT_NHO = "mat_nho"
@@ -36,6 +45,7 @@ CANH_ANH_TOI_DA = 320
 class KetQuaDoc:
     vector: Any = None          # np.ndarray 128 số float32; None khi không dùng được ảnh
     ly_do: str | None = None    # vì sao không dùng được
+    mat_that: float | None = None  # xác suất mặt thật 0–1; None khi không chấm được
 
 
 @lru_cache
@@ -47,6 +57,57 @@ def nap():
     tim = cv2.FaceDetectorYN.create(str(TEP_TIM_MAT), "", (320, 320), DIEM_TIM_MAT, 0.3, 50)
     nhan = cv2.FaceRecognizerSF.create(str(TEP_NHAN_MAT), "")
     return tim, nhan
+
+
+@lru_cache
+def nap_mat_that():
+    """Hai mô hình chống giả kèm độ rộng vùng cắt. Nạp hỏng (thiếu tệp…) thì trả rỗng: so mặt vẫn chạy."""
+    import cv2
+
+    try:
+        return tuple((cv2.dnn.readNetFromONNX(str(tep)), rong) for tep, rong in MO_HINH_MAT_THAT)
+    except Exception:  # noqa: BLE001
+        log.exception("Không nạp được mô hình chống giả, bỏ qua chấm điểm mặt thật")
+        return ()
+
+
+def cat_vung(cao: int, rong: int, khung: tuple[int, int, int, int], gap: float) -> tuple[int, int, int, int]:
+    """Vùng cắt (x1, y1, x2, y2, kể cả hai mép) quanh khung mặt rộng `gap` lần, không quá ảnh. Đúng cách cắt
+    của Silent-Face-Anti-Spoofing: ảnh nhỏ hơn thì bớt `gap` cho vừa, tâm giữ ở tâm khung mặt."""
+    x, y, w, h = khung
+    gap = min((cao - 1) / h, (rong - 1) / w, gap)
+    tam_x, tam_y = x + w / 2, y + h / 2
+    x1 = max(0, int(tam_x - w * gap / 2))
+    y1 = max(0, int(tam_y - h * gap / 2))
+    x2 = min(rong - 1, int(tam_x + w * gap / 2))
+    y2 = min(cao - 1, int(tam_y + h * gap / 2))
+    return x1, y1, x2, y2
+
+
+def diem_mat_that(anh, khung: tuple[int, int, int, int]) -> float | None:
+    """Xác suất lớp "mặt thật", trung bình hai mô hình. Lỗi thì None, không làm hỏng lượt so."""
+    import cv2
+    import numpy as np
+
+    cac_mo_hinh = nap_mat_that()
+    if not cac_mo_hinh:
+        return None
+    try:
+        cao, rong = anh.shape[:2]
+        tong = None
+        for mang, gap in cac_mo_hinh:
+            x1, y1, x2, y2 = cat_vung(cao, rong, khung, gap)
+            vung = cv2.resize(anh[y1:y2 + 1, x1:x2 + 1], (CANH_VAO_MAT_THAT, CANH_VAO_MAT_THAT))
+            # BGR 0–255, không chuẩn hoá: đúng đầu vào lúc huấn luyện.
+            mang.setInput(np.transpose(vung.astype(np.float32), (2, 0, 1))[np.newaxis])
+            dau_ra = mang.forward()[0].astype(np.float64)
+            mu = np.exp(dau_ra - dau_ra.max())
+            xac_suat = mu / mu.sum()
+            tong = xac_suat if tong is None else tong + xac_suat
+        return float(tong[LOP_MAT_THAT] / len(cac_mo_hinh))
+    except Exception:  # noqa: BLE001
+        log.exception("Chấm điểm mặt thật lỗi")
+        return None
 
 
 def doc_mat(jpeg: bytes) -> KetQuaDoc:
@@ -90,4 +151,4 @@ def doc_mat(jpeg: bytes) -> KetQuaDoc:
 
     vector = nhan.feature(nhan.alignCrop(anh, mat)).flatten().astype(np.float32)
     dai = float(np.linalg.norm(vector))
-    return KetQuaDoc(vector=vector / dai if dai else vector)
+    return KetQuaDoc(vector=vector / dai if dai else vector, mat_that=diem_mat_that(anh, (x, y, w, h)))
