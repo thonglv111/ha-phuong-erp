@@ -1,5 +1,5 @@
-"""Đọc khuôn mặt trong một ảnh JPEG: YuNet tìm mặt, SFace đổi mặt thành 128 số, MiniFASNet chấm điểm
-mặt thật (ảnh in, màn hình thì điểm thấp).
+"""Đọc khuôn mặt trong một ảnh JPEG: YuNet tìm mặt, SFace đổi mặt thành 128 số. Riêng điểm mặt thật
+(ảnh in, màn hình thì điểm thấp) do ResNet-50 chấm, gọi tách bằng `diem_mat_that_jpeg`.
 
 Chỉ chỗ này dùng OpenCV và numpy, và import BÊN TRONG hàm (web và CI không cài). Nguồn mô hình xem
 `mo_hinh_onnx/NGUON.md`.
@@ -18,11 +18,13 @@ log = logging.getLogger(__name__)
 THU_MUC = Path(__file__).resolve().parent / "mo_hinh_onnx"
 TEP_TIM_MAT = THU_MUC / "face_detection_yunet_2023mar_int8.onnx"
 TEP_NHAN_MAT = THU_MUC / "face_recognition_sface_2021dec_int8.onnx"
-#: Hai mô hình chống giả và độ rộng vùng cắt quanh khung mặt mỗi mô hình được huấn luyện với nó.
-MO_HINH_MAT_THAT = ((THU_MUC / "MiniFASNetV2.onnx", 2.7), (THU_MUC / "MiniFASNetV1SE.onnx", 4.0))
-CANH_VAO_MAT_THAT = 80
-#: Lớp "mặt thật" trong ba lớp đầu ra của MiniFASNet; hai lớp kia là hai kiểu giả.
-LOP_MAT_THAT = 1
+TEP_CHONG_GIA = THU_MUC / "chong_gia_resnet50.onnx"
+CANH_VAO_CHONG_GIA = 224
+#: Lớp "mặt thật" trong hai lớp đầu ra; lớp 1 là giả.
+LOP_MAT_THAT = 0
+#: Chuẩn hoá ImageNet theo thứ tự R, G, B: đúng đầu vào lúc huấn luyện.
+TRUNG_BINH_RGB = (0.485, 0.456, 0.406)
+DO_LECH_RGB = (0.229, 0.224, 0.225)
 
 KHONG_THAY_MAT = "khong_thay_mat"
 MAT_NHO = "mat_nho"
@@ -45,7 +47,6 @@ CANH_ANH_TOI_DA = 320
 class KetQuaDoc:
     vector: Any = None          # np.ndarray 128 số float32; None khi không dùng được ảnh
     ly_do: str | None = None    # vì sao không dùng được
-    mat_that: float | None = None  # xác suất mặt thật 0–1; None khi không chấm được
 
 
 @lru_cache
@@ -61,50 +62,43 @@ def nap():
 
 @lru_cache
 def nap_mat_that():
-    """Hai mô hình chống giả kèm độ rộng vùng cắt. Nạp hỏng (thiếu tệp…) thì trả rỗng: so mặt vẫn chạy."""
+    """`(mô hình chống giả,)`. Nạp hỏng (thiếu tệp…) thì trả rỗng: so mặt vẫn chạy."""
     try:
         import cv2
 
-        return tuple((cv2.dnn.readNetFromONNX(str(tep)), rong) for tep, rong in MO_HINH_MAT_THAT)
+        return (cv2.dnn.readNetFromONNX(str(TEP_CHONG_GIA)),)
     except Exception:  # noqa: BLE001
         log.exception("Không nạp được mô hình chống giả, bỏ qua chấm điểm mặt thật")
         return ()
 
 
-def cat_vung(cao: int, rong: int, khung: tuple[int, int, int, int], gap: float) -> tuple[int, int, int, int]:
-    """Vùng cắt (x1, y1, x2, y2, kể cả hai mép) quanh khung mặt rộng `gap` lần, không quá ảnh. Đúng cách cắt
-    của Silent-Face-Anti-Spoofing: ảnh nhỏ hơn thì bớt `gap` cho vừa, tâm giữ ở tâm khung mặt."""
-    x, y, w, h = khung
-    gap = min((cao - 1) / h, (rong - 1) / w, gap)
-    tam_x, tam_y = x + w / 2, y + h / 2
-    x1 = max(0, int(tam_x - w * gap / 2))
-    y1 = max(0, int(tam_y - h * gap / 2))
-    x2 = min(rong - 1, int(tam_x + w * gap / 2))
-    y2 = min(cao - 1, int(tam_y + h * gap / 2))
-    return x1, y1, x2, y2
+def diem_mat_that_jpeg(jpeg: bytes) -> float | None:
+    """Xác suất mặt thật 0–1 của một ảnh JPEG; None khi không chấm được, không bao giờ ném lỗi.
 
-
-def diem_mat_that(anh, khung: tuple[int, int, int, int]) -> float | None:
-    """Xác suất lớp "mặt thật", trung bình hai mô hình. Lỗi thì None, không làm hỏng lượt so."""
-    import cv2
-    import numpy as np
-
-    cac_mo_hinh = nap_mat_that()
-    if not cac_mo_hinh:
+    Đưa vào CẢ KHUNG ảnh gốc (ảnh chụp 640×640), không thu về `CANH_ANH_TOI_DA` và không cắt mặt, thu
+    thẳng về 224×224: đúng cách đã đo (10/12/2026, không nghi oan ảnh nào trong 5 selfie của công ty;
+    cắt sát mặt thì điểm tụt). Mất chừng 0,25 giây một ảnh trên một CPU nên chỉ vòng hàng đợi gọi.
+    """
+    mang = nap_mat_that()
+    if not mang:
         return None
     try:
-        cao, rong = anh.shape[:2]
-        tong = None
-        for mang, gap in cac_mo_hinh:
-            x1, y1, x2, y2 = cat_vung(cao, rong, khung, gap)
-            vung = cv2.resize(anh[y1:y2 + 1, x1:x2 + 1], (CANH_VAO_MAT_THAT, CANH_VAO_MAT_THAT))
-            # BGR 0–255, không chuẩn hoá: đúng đầu vào lúc huấn luyện.
-            mang.setInput(np.transpose(vung.astype(np.float32), (2, 0, 1))[np.newaxis])
-            dau_ra = mang.forward()[0].astype(np.float64)
-            mu = np.exp(dau_ra - dau_ra.max())
-            xac_suat = mu / mu.sum()
-            tong = xac_suat if tong is None else tong + xac_suat
-        return float(tong[LOP_MAT_THAT] / len(cac_mo_hinh))
+        import cv2
+        import numpy as np
+        from PIL import Image
+
+        rong, cao = Image.open(io.BytesIO(jpeg)).size
+        if rong * cao > SO_DIEM_ANH_TOI_DA:
+            return None
+        anh = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+        if anh is None:
+            return None
+        anh = cv2.cvtColor(cv2.resize(anh, (CANH_VAO_CHONG_GIA, CANH_VAO_CHONG_GIA)), cv2.COLOR_BGR2RGB)
+        vao = (anh.astype(np.float32) / 255 - np.float32(TRUNG_BINH_RGB)) / np.float32(DO_LECH_RGB)
+        mang[0].setInput(np.transpose(vao, (2, 0, 1))[np.newaxis].copy())
+        dau_ra = mang[0].forward()[0].astype(np.float64)
+        mu = np.exp(dau_ra - dau_ra.max())
+        return float(mu[LOP_MAT_THAT] / mu.sum())
     except Exception:  # noqa: BLE001
         log.exception("Chấm điểm mặt thật lỗi")
         return None
@@ -151,4 +145,4 @@ def doc_mat(jpeg: bytes) -> KetQuaDoc:
 
     vector = nhan.feature(nhan.alignCrop(anh, mat)).flatten().astype(np.float32)
     dai = float(np.linalg.norm(vector))
-    return KetQuaDoc(vector=vector / dai if dai else vector, mat_that=diem_mat_that(anh, (x, y, w, h)))
+    return KetQuaDoc(vector=vector / dai if dai else vector)

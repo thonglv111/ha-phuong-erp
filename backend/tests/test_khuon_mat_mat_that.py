@@ -1,6 +1,6 @@
 """Nghi mặt giả (spec 2026-12-09-cham-cong-nghi-mat-gia-design.md).
 
-Luật nhãn chạy ở CI (không OpenCV). Phần chạy mô hình MiniFASNet thật chỉ chạy khi máy có OpenCV.
+Luật nhãn chạy ở CI (không OpenCV). Phần chạy mô hình ResNet-50 thật chỉ chạy khi máy có OpenCV.
 """
 from __future__ import annotations
 
@@ -8,8 +8,9 @@ import importlib.util
 
 import pytest
 
-from app.khuon_mat import may_chu, so_khop, xu_ly
-from app.khuon_mat.mo_hinh import KetQuaDoc, cat_vung
+from app import phan_he
+from app.config import get_settings
+from app.khuon_mat import chay, may_chu, mo_hinh, so_khop, xu_ly
 from app.models.attendance import (
     MAT_DUNG, MAT_KHONG_CHAC, MAT_KHONG_DUNG, MAT_KHONG_RO, MAT_NGHI_GIA, AttendanceLog,
 )
@@ -21,27 +22,26 @@ from tests.test_khuon_mat_so_khop import (  # noqa: F401
 )
 from tests.test_khuon_mat_so_khop import db, kho  # noqa: F401
 
-GIA = 0.05
+GIA = 0.01
 THAT = 0.95
 
 
 @pytest.fixture(autouse=True)
 def _bat_nhan(monkeypatch):
-    """Nhãn đang tạm tắt ở máy chủ thật; test luật nhãn thì bật lên."""
-    monkeypatch.setattr(so_khop, "GAN_NHAN_MAT_GIA", True)
+    """Nhãn mặc định tắt (chỉ staging bật); test luật nhãn thì bật lên."""
+    monkeypatch.setattr(get_settings(), "khuon_mat_nhan_gia", True)
 
 
-class DocCoDiem(Doc):
-    """`doc_mat` giả có thêm điểm mặt thật theo byte của ảnh."""
+class Cham:
+    """Bộ chấm mặt thật giả: điểm theo byte của ảnh, ghi lại đã được gọi cho ảnh nào."""
 
-    def __init__(self, bang, diem: dict[bytes, float | None]):
-        super().__init__(bang)
+    def __init__(self, diem: dict[bytes, float | None]):
         self.diem = diem
+        self.da_cham: list[bytes] = []
 
-    def __call__(self, jpeg: bytes) -> KetQuaDoc:
-        kq = super().__call__(jpeg)
-        kq.mat_that = self.diem.get(jpeg)
-        return kq
+    def __call__(self, jpeg: bytes) -> float | None:
+        self.da_cham.append(jpeg)
+        return self.diem.get(jpeg)
 
 
 # --- luật nhãn ---------------------------------------------------------------------------------
@@ -71,50 +71,97 @@ def test_giong_mau_nhung_mat_gia_thi_gan_nhan_va_luu_diem(db, kho):
     a = _nv(db)
     _mau(db, kho, a, b"ma", GOC)
     luot = _luot(db, kho, a, b"x")
-    xu_ly.xu_ly_mot_viec(db, DocCoDiem({b"x": GOC}, {b"x": GIA}))
+    cham = Cham({b"x": GIA})
+    xu_ly.xu_ly_mot_viec(db, Doc({b"x": GOC}), cham)
     dong = _xem(db, luot)
     assert (dong.mat_ket_qua, dong.mat_that_diem) == (MAT_NGHI_GIA, pytest.approx(GIA))
     assert dong.mat_diem == pytest.approx(1.0)
+    assert cham.da_cham == [b"x"]
 
 
 def test_mat_that_thi_van_dung_va_van_luu_diem(db, kho):
     a = _nv(db)
     _mau(db, kho, a, b"ma", GOC)
     luot = _luot(db, kho, a, b"x")
-    xu_ly.xu_ly_mot_viec(db, DocCoDiem({b"x": GOC}, {b"x": THAT}))
+    xu_ly.xu_ly_mot_viec(db, Doc({b"x": GOC}), Cham({b"x": THAT}))
     dong = _xem(db, luot)
     assert (dong.mat_ket_qua, dong.mat_that_diem) == (MAT_DUNG, pytest.approx(THAT))
 
 
 def test_luot_dau_mat_gia_khong_thanh_anh_mau(db, kho):
     luot = _luot(db, kho, _nv(db), b"x")
-    xu_ly.xu_ly_mot_viec(db, DocCoDiem({b"x": GOC}, {b"x": GIA}))
+    xu_ly.xu_ly_mot_viec(db, Doc({b"x": GOC}), Cham({b"x": GIA}))
     assert _xem(db, luot).mat_ket_qua == MAT_NGHI_GIA
     assert _cac_mau(db) == []
 
 
-def test_khong_ro_mat_thi_khong_co_diem(db, kho):
+def test_khong_ro_mat_thi_khong_cham(db, kho):
     luot = _luot(db, kho, _nv(db), b"x")
-    xu_ly.xu_ly_mot_viec(db, DocCoDiem({b"x": None}, {b"x": GIA}))
+    cham = Cham({b"x": GIA})
+    xu_ly.xu_ly_mot_viec(db, Doc({b"x": None}), cham)
     dong = _xem(db, luot)
     assert (dong.mat_ket_qua, dong.mat_that_diem) == (MAT_KHONG_RO, None)
+    assert cham.da_cham == []
 
 
 def test_mo_hinh_chong_gia_hong_thi_so_nhu_cu(db, kho):
     a = _nv(db)
     _mau(db, kho, a, b"ma", GOC)
     luot = _luot(db, kho, a, b"x")
-    xu_ly.xu_ly_mot_viec(db, DocCoDiem({b"x": GOC}, {}))
+    xu_ly.xu_ly_mot_viec(db, Doc({b"x": GOC}), Cham({}))
     dong = _xem(db, luot)
     assert (dong.mat_ket_qua, dong.mat_that_diem) == (MAT_DUNG, None)
 
 
-def test_loi_bao_luc_chup_khong_noi_ve_mat_that(db, kho):
-    """Người chụp không được biết máy nghi mặt giả, kẻo chỉnh tới khi lọt."""
+def test_phan_he_tat_thi_chi_ghi_diem(db, kho, monkeypatch):
+    monkeypatch.setattr(get_settings(), "khuon_mat_nhan_gia", False)
+    monkeypatch.setattr(get_settings(), "phan_he_bat", "")
     a = _nv(db)
-    assert may_chu.so_ngay(db, a, b"x", DocCoDiem({b"x": GOC}, {b"x": GIA})) == "chua_co_mau"
     _mau(db, kho, a, b"ma", GOC)
-    assert may_chu.so_ngay(db, a, b"y", DocCoDiem({b"y": GOC}, {b"y": GIA})) == "dung"
+    luot = _luot(db, kho, a, b"x")
+    xu_ly.xu_ly_mot_viec(db, Doc({b"x": GOC}), Cham({b"x": GIA}))
+    dong = _xem(db, luot)
+    assert (dong.mat_ket_qua, dong.mat_that_diem) == (MAT_DUNG, pytest.approx(GIA))
+
+
+@pytest.mark.parametrize("co_rieng, phan_he_bat, tat", [
+    (False, "", True),
+    (True, "", False),
+    (False, "nhan_mat_gia", False),
+])
+def test_nhan_mat_dinh_tat_bat_bang_env_rieng_hoac_phan_he_bat(monkeypatch, co_rieng, phan_he_bat, tat):
+    monkeypatch.setattr(get_settings(), "khuon_mat_nhan_gia", co_rieng)
+    monkeypatch.setattr(get_settings(), "phan_he_bat", phan_he_bat)
+    assert phan_he.tat(phan_he.NHAN_MAT_GIA) is tat
+
+
+def test_loi_so_luc_chup_khong_cham_mat_that(db, kho, monkeypatch):
+    """Người chụp không phải đợi, cũng không được biết máy nghi mặt giả kẻo chỉnh tới khi lọt."""
+
+    def khong_duoc_goi(jpeg):
+        raise AssertionError("lời so lúc chụp không được chấm mặt thật")
+
+    monkeypatch.setattr(mo_hinh, "diem_mat_that_jpeg", khong_duoc_goi)
+    a = _nv(db)
+    assert may_chu.so_ngay(db, a, b"x", Doc({b"x": GOC})) == "chua_co_mau"
+    _mau(db, kho, a, b"ma", GOC)
+    assert may_chu.so_ngay(db, a, b"y", Doc({b"y": GOC})) == "dung"
+
+
+def test_vong_hang_doi_dua_bo_cham_that_vao(monkeypatch):
+    nhan = []
+
+    class Dung:
+        def is_set(self):
+            return bool(nhan)
+
+        def wait(self, giay=None):
+            pass
+
+    monkeypatch.setattr(chay.xu_ly, "gui_lai_luot_ket", lambda db: 0)
+    monkeypatch.setattr(chay.xu_ly, "xu_ly_mot_viec", lambda db, doc, cham: nhan.append(cham) or True)
+    chay._vong_hang_doi(Dung(), may_chu.BoDoc(lambda jpeg: None))
+    assert nhan == [mo_hinh.diem_mat_that_jpeg]
 
 
 # --- nhân sự lọc, đếm, giữ ảnh ------------------------------------------------------------------
@@ -137,16 +184,7 @@ def test_anh_nghi_mat_gia_giu_dai():
     assert MAT_NGHI_GIA in don_anh_cham_cong.KET_QUA_GIU_DAI
 
 
-# --- cắt vùng và mô hình thật -------------------------------------------------------------------
-
-
-def test_cat_vung_rong_quanh_khung_mat():
-    assert cat_vung(320, 320, (120, 120, 80, 80), 2.7) == (52, 52, 268, 268)
-
-
-def test_cat_vung_anh_nho_thi_bot_do_rong_va_khong_ra_ngoai_anh():
-    x1, y1, x2, y2 = cat_vung(320, 320, (0, 10, 100, 100), 4.0)
-    assert (x1, y1) == (0, 0) and x2 <= 319 and y2 <= 319
+# --- mô hình thật -------------------------------------------------------------------------------
 
 
 @pytest.mark.skipif(importlib.util.find_spec("cv2") is None, reason="máy không có OpenCV")
@@ -157,23 +195,14 @@ def test_mo_hinh_that_cho_xac_suat():
     from pathlib import Path
 
     ma = "\n".join([
-        "import numpy as np",
+        "import cv2, numpy as np",
         "from app.khuon_mat import mo_hinh",
-        "assert len(mo_hinh.nap_mat_that()) == 2",
-        "anh = np.random.default_rng(0).integers(0, 255, (320, 320, 3), dtype=np.uint8)",
-        "d = mo_hinh.diem_mat_that(anh, (110, 100, 100, 120))",
+        "assert len(mo_hinh.nap_mat_that()) == 1",
+        "anh = np.random.default_rng(0).integers(0, 255, (640, 640, 3), dtype=np.uint8)",
+        "d = mo_hinh.diem_mat_that_jpeg(cv2.imencode('.jpg', anh)[1].tobytes())",
         "assert d is not None and 0.0 <= d <= 1.0, d",
+        "assert mo_hinh.diem_mat_that_jpeg(b'khong phai anh') is None",
     ])
     kq = subprocess.run([sys.executable, "-c", ma], cwd=Path(__file__).resolve().parents[1],
                         capture_output=True, text=True, timeout=120)
     assert kq.returncode == 0, kq.stderr
-
-
-def test_nhan_tam_tat_thi_chi_ghi_diem(db, kho, monkeypatch):
-    monkeypatch.setattr(so_khop, "GAN_NHAN_MAT_GIA", False)
-    a = _nv(db)
-    _mau(db, kho, a, b"ma", GOC)
-    luot = _luot(db, kho, a, b"x")
-    xu_ly.xu_ly_mot_viec(db, DocCoDiem({b"x": GOC}, {b"x": GIA}))
-    dong = _xem(db, luot)
-    assert (dong.mat_ket_qua, dong.mat_that_diem) == (MAT_DUNG, pytest.approx(GIA))

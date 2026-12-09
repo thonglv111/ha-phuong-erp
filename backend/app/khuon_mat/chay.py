@@ -65,7 +65,7 @@ def _vong_hang_doi(dung: threading.Event, bo_doc: may_chu.BoDoc) -> None:
                 if not da_gui_lai:
                     log.info("Gửi lại %s lượt chờ quá 1 giờ.", xu_ly.gui_lai_luot_ket(db))
                     da_gui_lai = True
-                lam = xu_ly.xu_ly_mot_viec(db, bo_doc)
+                lam = xu_ly.xu_ly_mot_viec(db, bo_doc, mo_hinh.diem_mat_that_jpeg)
         except Exception:  # noqa: BLE001 — database khởi động lại, chưa migrate…
             log.exception("Vòng so mặt lỗi, thử lại sau %s giây", NGHI_KHI_LOI)
             dung.wait(NGHI_KHI_LOI)
