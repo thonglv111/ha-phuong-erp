@@ -41,7 +41,10 @@ from ..schemas.attendance import (
     AppInfoOut,
     AdjustIn,
     AnhMauOut,
-    BoLuotIn,
+    NgayChamCongOut,
+    NgayCongIn,
+    NhatKyNgayOut,
+    ThuHoiNgayIn,
     LamAnhMauOut,
     AdjustQuotaOut,
     AdjustRequestOut,
@@ -687,9 +690,9 @@ def loc_logs(
     return [LuaChonLoc(**x) for x in svc.lua_chon_logs(truong, scope=_scope_for(authz, user), actor=user)]
 
 
-# --- bỏ lượt chấm + ảnh mẫu khuôn mặt (spec 08/12/2026) ----------------------
-# Một ô quyền cho cả ba đường (`cham_cong:view_face`, phạm vi theo dòng Chấm công). Cờ `khuon_mat`
-# tắt thì cả ba trả 404.
+# --- thu hồi ngày công + ảnh mẫu khuôn mặt (08/12/2026) ----------------------
+# Một ô quyền cho mọi đường (`cham_cong:view_face`, phạm vi theo dòng Chấm công). Cờ `khuon_mat`
+# tắt thì đều trả 404.
 
 _CO_KHUON_MAT = [Depends(chan_khi_tat(phan_he.KHUON_MAT))]
 XemMat = Annotated[User, Depends(require_permission(MODULE, "view_face"))]
@@ -701,23 +704,85 @@ def so_mat(body: SoMatIn, svc: Service, user: SelfWriter) -> SoMatOut:
     return SoMatOut(ket_qua=svc.so_mat(user=user, anh=body.anh))
 
 
-@router.post("/logs/{log_id}/bo", response_model=AttendanceLogOut, dependencies=_CO_KHUON_MAT)
-def bo_luot_cham(log_id: int, body: BoLuotIn, svc: Service, authz: Authz, employees: Employees,
-                 user: XemMat) -> AttendanceLogOut:
+def _dong_ra(dong: list[dict], svc: AttendanceService, employees: EmployeeRepository,
+             *, xem_mat: bool) -> list[NgayChamCongOut]:
+    """Dòng Nhật ký ra JSON; ảnh và kết quả so mặt gác y `_log_out`. Tên cả trang một truy vấn."""
+    can = {d["employee_id"] for d in dong}
+    if xem_mat:
+        can |= {x.mat_giong_employee_id for d in dong for x in d["luot"]
+                if x.mat_giong_employee_id is not None}
+    nguoi = employees.map_by_ids(can)
+    ten = {eid: e.full_name for eid, e in nguoi.items()}
+    diem = {l.id: l.name for l in svc.list_locations()}
+    ra = []
+    for d in dong:
+        e = nguoi.get(d["employee_id"])
+        ra.append(NgayChamCongOut(
+            employee_id=d["employee_id"], employee_code=e.code if e else None,
+            employee_name=e.full_name if e else None, ngay=d["ngay"], thu_hoi=d["thu_hoi"],
+            luot=[_log_out(x, ten, diem, anh=xem_mat, ket_qua=xem_mat) for x in d["luot"]]))
+    return ra
+
+
+@router.get("/nhat-ky-ngay", response_model=NhatKyNgayOut)
+def nhat_ky_ngay(
+    svc: Service,
+    employees: Employees,
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "view_log"))],
+    employee_id: int | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=100),
+    tu_ngay: date | None = Query(default=None),
+    den_ngay: date | None = Query(default=None),
+    # `cham` = so kỳ với NGÀY CÔNG; `tao` = lúc ghi bản ghi.
+    moc: str = Query(default="cham", pattern="^(cham|tao)$"),
+    phong: int | None = Query(default=None),
+    diem: int | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=50, ge=1, le=200),
+    nhan: list[str] | None = Query(default=None),
+) -> NhatKyNgayOut:
+    """Nhật ký chấm công: một người một ngày công là một dòng. Quyền và tham số như `/logs`."""
+    loc = LocDon(tu_ngay=tu_ngay, den_ngay=den_ngay, moc=moc, employee_id=employee_id,
+                 phong=phong, diem=diem)
+    xem_mat = authz.can(user, MODULE, "view_face")
+    co_nhan = xem_mat and not phan_he.tat(phan_he.KHUON_MAT)
+    pham_vi = _scope_for(authz, user)
+    dong, total = svc.nhat_ky_ngay(scope=pham_vi, actor=user, loc=loc, q=q, page=page, size=size,
+                                   nhan=nhan if co_nhan else None)
+    facets = svc.dem_nhan_ngay_cong(scope=pham_vi, actor=user, loc=loc, q=q) if co_nhan else None
+    return NhatKyNgayOut(items=_dong_ra(dong, svc, employees, xem_mat=xem_mat),
+                         total=total, page=page, size=size, facets=facets)
+
+
+def _bao_ngay_cong(emp, loai: str, ngay: date, **them) -> None:
+    """Người có ngày công bị đổi biết ngay (còn gửi yêu cầu chỉnh công nếu không đúng)."""
+    if emp.user_id is not None:
+        hub.publish(emp.user_id, {"type": loai, "code": f"{ngay:%d/%m/%Y}", **them})
+
+
+@router.post("/ngay-cong/thu-hoi", response_model=NgayChamCongOut, dependencies=_CO_KHUON_MAT)
+def thu_hoi_ngay_cong(body: ThuHoiNgayIn, svc: Service, authz: Authz, employees: Employees,
+                      user: XemMat) -> NgayChamCongOut:
     try:
-        log, emp, ngay_cong = svc.bo_luot(actor=user, scope=_scope_for(authz, user), log_id=log_id,
-                                          ly_do=body.ly_do)
+        emp = svc.thu_hoi_ngay(actor=user, scope=_scope_for(authz, user),
+                               employee_id=body.employee_id, ngay=body.ngay, ly_do=body.ly_do)
     except AttendanceError as exc:
         _raise(exc)
-    if emp.user_id is not None:
-        # Người bị bỏ lượt biết ngay (còn gửi yêu cầu chỉnh công nếu không đúng).
-        hub.publish(emp.user_id, {"type": "attendance_log_voided", "code": f"{ngay_cong:%d/%m/%Y}",
-                                  "check_type": log.check_type, "note": log.bo_ly_do})
-    ten = {emp.id: emp.full_name}
-    if log.mat_giong_employee_id is not None:
-        ten.update({i: e.full_name
-                    for i, e in employees.map_by_ids({log.mat_giong_employee_id}).items()})
-    return _log_out(log, ten, {l.id: l.name for l in svc.list_locations()}, ket_qua=True)
+    _bao_ngay_cong(emp, "attendance_day_revoked", body.ngay, note=body.ly_do)
+    return _dong_ra(svc.dong_ngay_cong([(emp.id, body.ngay)]), svc, employees, xem_mat=True)[0]
+
+
+@router.post("/ngay-cong/khoi-phuc", response_model=NgayChamCongOut, dependencies=_CO_KHUON_MAT)
+def khoi_phuc_ngay_cong(body: NgayCongIn, svc: Service, authz: Authz, employees: Employees,
+                        user: XemMat) -> NgayChamCongOut:
+    try:
+        emp = svc.khoi_phuc_ngay(actor=user, scope=_scope_for(authz, user),
+                                 employee_id=body.employee_id, ngay=body.ngay)
+    except AttendanceError as exc:
+        _raise(exc)
+    _bao_ngay_cong(emp, "attendance_day_restored", body.ngay)
+    return _dong_ra(svc.dong_ngay_cong([(emp.id, body.ngay)]), svc, employees, xem_mat=True)[0]
 
 
 @router.post("/logs/{log_id}/lam-mau", response_model=LamAnhMauOut, dependencies=_CO_KHUON_MAT)

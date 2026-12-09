@@ -117,6 +117,8 @@ class AttendanceLogOut(BaseModel):
     mat_giong_ten: str | None = None        # filled by the router
     bo_luc: datetime | None = None
     bo_ly_do: str | None = None
+    ngay_cong: date | None = None           # ngày công của lượt (RA rạng sáng ca đêm = ngày vào ca)
+    is_manual: bool = False                  # lượt nhân sự chấm bù
 
     @field_serializer("bo_luc")
     def _utc_bo_luc(self, dt: datetime | None) -> str | None:
@@ -142,10 +144,42 @@ class AttendanceLogsOut(BaseModel):
     facets: dict[str, int] | None = None
 
 
-# --- bỏ lượt chấm + ảnh mẫu khuôn mặt (08/12/2026) -------------------------
+# --- nhật ký theo ngày + thu hồi ngày công (08/12/2026) --------------------
 
 
-class BoLuotIn(BaseModel):
+class ThuHoiOut(BaseModel):
+    luc: datetime
+    ly_do: str
+    nguoi: str | None = None            # tên tài khoản thu hồi
+
+    @field_serializer("luc")
+    def _utc_luc(self, dt: datetime) -> str:
+        return _utc_z(dt)
+
+
+class NgayChamCongOut(BaseModel):
+    employee_id: int
+    employee_code: str | None = None
+    employee_name: str | None = None
+    ngay: date
+    luot: list[AttendanceLogOut]        # MỌI lượt của ngày, cũ trước, kể cả đã thu hồi
+    thu_hoi: ThuHoiOut | None = None    # lần thu hồi gần nhất còn hiệu lực
+
+
+class NhatKyNgayOut(BaseModel):
+    items: list[NgayChamCongOut]
+    total: int
+    page: int
+    size: int
+    facets: dict[str, int] | None = None   # đếm theo DÒNG
+
+
+class NgayCongIn(BaseModel):
+    employee_id: int
+    ngay: date
+
+
+class ThuHoiNgayIn(NgayCongIn):
     ly_do: str = Field(max_length=300)
 
     @field_validator("ly_do")
@@ -153,7 +187,7 @@ class BoLuotIn(BaseModel):
     def _co_ly_do(cls, v: str) -> str:
         v = v.strip()
         if not v:
-            raise ValueError("Phải ghi lý do bỏ lượt chấm.")
+            raise ValueError("Phải ghi lý do thu hồi.")
         return v
 
 

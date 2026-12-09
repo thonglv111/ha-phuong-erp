@@ -120,7 +120,7 @@ export function MyHistoryModal({
                               </div>
                               {l.bo_luc && (
                                 <div className="cc-luot-bo">
-                                  <span className="cc-nhan cc-nhan--xam">Đã bỏ</span>
+                                  <span className="cc-nhan cc-nhan--xam">Đã thu hồi</span>
                                   {l.bo_ly_do && <span>{l.bo_ly_do}</span>}
                                 </div>
                               )}

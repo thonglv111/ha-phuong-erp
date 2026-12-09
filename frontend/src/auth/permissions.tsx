@@ -51,7 +51,7 @@ export type PermAction =
   | "view_timesheet"        // tab Bảng công tháng (lưới cả xưởng + nút Chốt kỳ)
   | "approve_late_early"    // tab con Duyệt phiếu đi muộn / về sớm / nghỉ nửa buổi
   | "approve_devices"       // tab Máy chấm công: duyệt, từ chối, thu hồi máy
-  | "view_face"             // xem ảnh chấm công, bỏ lượt chấm
+  | "view_face"             // xem ảnh chấm công, thu hồi ngày công
   | "manage_locations"      // tab Điểm chấm công
   | "manage_shifts"         // tab Khai ca
   | "manage_calendar"       // tab Lịch & Ngày lễ

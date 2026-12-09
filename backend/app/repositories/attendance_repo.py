@@ -6,8 +6,8 @@ import calendar
 import json
 from datetime import date
 
-from sqlalchemy import case, func, or_, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, case, func, or_, select, update
+from sqlalchemy.orm import Session, aliased
 
 from ..models.department import Department
 from ..models.employee import Employee
@@ -38,11 +38,13 @@ from .loc_don_nhan_su import (
     lua_chon_phong,
 )
 
-# Giá trị lọc "lượt đã bị bỏ" của Nhật ký, đứng cạnh các nhãn khuôn mặt (`MAT_CO_NHAN`).
+# Giá trị lọc "đã thu hồi" của Nhật ký, đứng cạnh các nhãn khuôn mặt (`MAT_CO_NHAN`).
 NHAN_DA_BO = "da_bo"
 
 # Mốc kỳ của hai danh sách HCNS (06/10/2026): (cột, là cột Date).
 COT_MOC_LOG = {"cham": (AttendanceLog.checked_at, False), "tao": (AttendanceLog.created_at, False)}
+# Nhật ký theo ngày: kỳ mốc "chấm" so với NGÀY CÔNG chứ không với giờ bấm.
+COT_MOC_NGAY = {**COT_MOC_LOG, "cham": (AttendanceLog.ngay_cong, True)}
 COT_MOC_YC = {"tao": (AttendanceAdjustRequest.created_at, False),
               "ngay_cong": (AttendanceAdjustRequest.work_date, True)}
 
@@ -208,10 +210,11 @@ class AttendanceRepository:
         return log
 
     def last_log(self, employee_id: int) -> AttendanceLog | None:
-        """Most recent log for the employee (drives auto VÀO/RA toggling)."""
+        """Lượt CÒN HIỆU LỰC gần nhất (quyết lượt kế là VÀO hay RA). Lượt đã thu hồi coi như chưa
+        chấm, nên chấm lại sau thu hồi bắt đầu bằng VÀO."""
         return self.db.execute(
             select(AttendanceLog)
-            .where(AttendanceLog.employee_id == employee_id)
+            .where(AttendanceLog.employee_id == employee_id, AttendanceLog.bo_luc.is_(None))
             .order_by(AttendanceLog.checked_at.desc(), AttendanceLog.id.desc())
         ).scalars().first()
 
@@ -239,16 +242,94 @@ class AttendanceRepository:
         self.db.delete(log)
         self.db.commit()
 
-    def bo_log(self, log_id: int, *, luc, user_id: int, ly_do: str) -> bool:
-        """Đánh dấu BỎ một lượt (không xoá). Điều kiện `bo_luc IS NULL` nằm ngay trong câu ghi nên hai
-        người bấm cùng lúc chỉ một người được; trả False cho người sau."""
+    def thu_hoi_logs(self, ids: list[int], *, luc, user_id: int, ly_do: str) -> int:
+        """Đánh dấu THU HỒI (không xoá) bằng MỘT câu ghi. Điều kiện `bo_luc IS NULL` nằm ngay trong
+        câu đó nên hai người bấm cùng lúc chỉ một người được; trả số lượt vừa đổi."""
         kq = self.db.execute(
             update(AttendanceLog)
-            .where(AttendanceLog.id == log_id, AttendanceLog.bo_luc.is_(None))
+            .where(AttendanceLog.id.in_(ids), AttendanceLog.bo_luc.is_(None))
             .values(bo_luc=luc, bo_boi_user_id=user_id, bo_ly_do=ly_do)
         )
         self.db.commit()
-        return kq.rowcount == 1
+        return kq.rowcount
+
+    def khoi_phuc_logs(self, ids: list[int]) -> int:
+        kq = self.db.execute(
+            update(AttendanceLog)
+            .where(AttendanceLog.id.in_(ids), AttendanceLog.bo_luc.is_not(None))
+            .values(bo_luc=None, bo_boi_user_id=None, bo_ly_do=None)
+        )
+        self.db.commit()
+        return kq.rowcount
+
+    def ghi_ngay_cong(self, lech: list[tuple[AttendanceLog, date]]) -> None:
+        for log, ngay in lech:
+            log.ngay_cong = ngay
+        self.db.commit()
+
+    # --- nhật ký theo ngày: một dòng = (nhân viên, ngày công) ----------------
+
+    def loc_ngay_cong(self, *, employee_ids: set[int] | None, loc: LocDon, q: str | None,
+                      limit: int, offset: int, nhan: list[str] | None = None
+                      ) -> tuple[list[tuple[int, date]], int]:
+        """(trang các cặp (nhân viên, ngày công), tổng số dòng). Một dòng khi có ít nhất một lượt
+        khớp. Sắp ngày giảm, rồi lượt mới nhất của cả ngày giảm, rồi nhân viên."""
+        M = AttendanceLog
+        dk = self._dk_log(employee_ids=employee_ids, loc=loc, q=q, nhan=nhan, cot_moc=COT_MOC_NGAY)
+        khop = (select(M.employee_id, M.ngay_cong)
+                .join(Employee, M.employee_id == Employee.id)
+                .where(*dk)
+                .group_by(M.employee_id, M.ngay_cong)
+                .subquery())
+        total = int(self.db.execute(select(func.count()).select_from(khop)).scalar_one())
+        ca_ngay = aliased(M)
+        rows = self.db.execute(
+            select(khop.c.employee_id, khop.c.ngay_cong)
+            .join(ca_ngay, and_(ca_ngay.employee_id == khop.c.employee_id,
+                                ca_ngay.ngay_cong == khop.c.ngay_cong))
+            .group_by(khop.c.employee_id, khop.c.ngay_cong)
+            .order_by(khop.c.ngay_cong.desc(), func.max(ca_ngay.checked_at).desc(),
+                      khop.c.employee_id)
+            .limit(limit).offset(offset)
+        ).all()
+        return [(e, n) for e, n in rows], total
+
+    def dem_nhan_ngay_cong(self, *, employee_ids: set[int] | None, loc: LocDon,
+                           q: str | None) -> dict[str, int]:
+        """Số DÒNG của từng nhãn trong cùng kỳ và bộ lọc (không tính nhãn đang chọn), một truy vấn."""
+        M = AttendanceLog
+        khoa = (*MAT_CO_NHAN, NHAN_DA_BO)
+        dieu_kien = [M.mat_ket_qua == n for n in MAT_CO_NHAN] + [M.bo_luc.is_not(None)]
+        dong = (select(M.employee_id,
+                       *[func.max(case((c, 1), else_=0)).label(k) for k, c in zip(khoa, dieu_kien)])
+                .join(Employee, M.employee_id == Employee.id)
+                .where(*self._dk_log(employee_ids=employee_ids, loc=loc, q=q, cot_moc=COT_MOC_NGAY))
+                .group_by(M.employee_id, M.ngay_cong)
+                .subquery())
+        hang = self.db.execute(
+            select(func.count(), *[func.coalesce(func.sum(dong.c[k]), 0) for k in khoa])
+            .select_from(dong)
+        ).one()
+        return {k: int(v) for k, v in zip(("tat_ca", *khoa), hang)}
+
+    def logs_cua_ngay_cong(self, cap: list[tuple[int, date]]) -> list[AttendanceLog]:
+        """MỌI lượt của các cặp (nhân viên, ngày công), cũ → mới, một truy vấn."""
+        if not cap:
+            return []
+        M = AttendanceLog
+        can = set(cap)
+        rows = self.db.execute(
+            select(M)
+            .where(M.employee_id.in_({e for e, _ in can}), M.ngay_cong.in_({n for _, n in can}))
+            .order_by(M.checked_at.asc(), M.id.asc())
+        ).scalars()
+        return [x for x in rows if (x.employee_id, x.ngay_cong) in can]
+
+    def ten_cac_tai_khoan(self, user_ids: set[int]) -> dict[int, str]:
+        if not user_ids:
+            return {}
+        rows = self.db.execute(select(User).where(User.id.in_(user_ids))).scalars()
+        return {u.id: u.name or u.username for u in rows}
 
     # --- ảnh mẫu khuôn mặt (employee_khuon_mat) -----------------------------
 
@@ -398,9 +479,9 @@ class AttendanceRepository:
         return lua_chon_nhan_vien(self.db, AttendanceAdjustRequest, dk)
 
     def _dk_log(self, *, employee_ids, loc: LocDon, q: str | None,
-                nhan: list[str] | None = None) -> list:
+                nhan: list[str] | None = None, cot_moc: dict = COT_MOC_LOG) -> list:
         M = AttendanceLog
-        dk = [*self._dk_pham_vi(M, employee_ids), *dk_ky(COT_MOC_LOG, loc), *dk_nguoi(M, loc)]
+        dk = [*self._dk_pham_vi(M, employee_ids), *dk_ky(cot_moc, loc), *dk_nguoi(M, loc)]
         if loc.diem is not None:
             dk.append(M.work_location_id == loc.diem)
         kw = (q or "").strip()

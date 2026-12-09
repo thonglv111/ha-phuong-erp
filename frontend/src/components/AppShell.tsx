@@ -1004,12 +1004,13 @@ export function AppShell() {
         e.decision === "approved" ? "ok" : "warn",
       );
       napBadge("tat_ca", reloadBadges);
-    } else if (e.type === "attendance_log_voided") {
-      // Một lượt chấm của chính mình bị bỏ (08/12/2026): màn Chấm công tự nạp lại theo eventTick.
-      pushToast(
-        `✕ Lượt chấm ${e.check_type === "in" ? "vào" : "ra"} ngày ${e.code} đã bị bỏ${e.note ? `: ${e.note}` : ""}`,
-        "warn",
-      );
+    } else if (e.type === "attendance_day_revoked" || e.type === "attendance_day_restored") {
+      // Ngày công của chính mình bị thu hồi / được khôi phục (08/12/2026): màn Chấm công tự nạp lại theo eventTick.
+      if (e.type === "attendance_day_revoked") {
+        pushToast(`✕ Công ngày ${e.code} đã bị thu hồi${e.note ? `: ${e.note}` : ""}`, "warn");
+      } else {
+        pushToast(`✓ Công ngày ${e.code} đã được khôi phục`, "ok");
+      }
       napBadge("tat_ca", reloadBadges);
     } else if (readable.has("cham_cong") && e.type === "device_pending_changed") {
       // Có yêu cầu máy chấm công mới/huỷ → người duyệt refetch (tab Máy chấm công tự tải lại theo eventTick).

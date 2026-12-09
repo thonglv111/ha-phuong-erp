@@ -1420,7 +1420,7 @@ function DayDetailModal({
                             >
                               {p.is_manual ? "Chấm bù" : "GPS"}
                             </span>
-                            {p.bo_luc && <span className="cc-nhan cc-nhan--xam">Đã bỏ</span>}
+                            {p.bo_luc && <span className="cc-nhan cc-nhan--xam">Đã thu hồi</span>}
                           </div>
                           {p.bo_luc && p.bo_ly_do && (
                             <div className="cc-luot-bo">

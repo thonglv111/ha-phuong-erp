@@ -10,7 +10,7 @@ from app.repositories.loc_don_nhan_su import LocDon
 from app.security import create_access_token
 from tests.test_attendance_api import _h
 from tests.test_bo_luot_cham import (  # noqa: F401
-    KINH_DOANH, THANG, _bat_khuon_mat, _bo_duoc, _dung, _nguoi_xem, _them,
+    KINH_DOANH, THANG, _bat_khuon_mat, _danh_dau_bo, _dung, _nguoi_xem, _them,
 )
 
 
@@ -27,8 +27,8 @@ def _du_lieu(client):
     _them(d.eid, 13, "08:00", "in", mat_ket_qua="khong_anh")
     dung = _them(d.eid, 13, "17:00", "out", mat_ket_qua="dung")
     sai_2 = _them(d.eid, 14, "08:00", "in", mat_ket_qua="khong_dung")
-    _bo_duoc(client, d, dung)
-    _bo_duoc(client, d, sai_2)          # vừa không đúng mặt vừa đã bỏ: đếm ở cả hai ô
+    _danh_dau_bo(dung)
+    _danh_dau_bo(sai_2)                 # vừa không đúng mặt vừa đã thu hồi: đếm ở cả hai ô
     return d
 
 

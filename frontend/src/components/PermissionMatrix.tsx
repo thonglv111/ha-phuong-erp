@@ -492,8 +492,8 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
     },
     {
       key: "can_view_face",
-      label: "Xem ảnh chấm công, bỏ lượt chấm",
-      hint: "Cho phép xem ảnh khuôn mặt lúc chấm công của người khác trong phạm vi và bỏ lượt chấm sai. Không bật thì mỗi người chỉ xem được ảnh của mình.",
+      label: "Xem ảnh chấm công, thu hồi ngày công",
+      hint: "Cho phép xem ảnh khuôn mặt lúc chấm công của người khác trong phạm vi và thu hồi ngày công chấm sai. Không bật thì mỗi người chỉ xem được ảnh của mình.",
       phanHe: "khuon_mat",
     },
     {

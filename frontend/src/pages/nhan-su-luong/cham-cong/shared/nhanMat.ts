@@ -20,7 +20,7 @@ export function cacNhan(l: AttendanceLog): NhanMat[] {
   } else if (l.mat_ket_qua === "khong_anh") {
     ds.push({ chu: CHU_KHONG_ANH, sac: "tim" });
   }
-  if (l.bo_luc) ds.push({ chu: "Đã bỏ", sac: "xam" });
+  if (l.bo_luc) ds.push({ chu: "Đã thu hồi", sac: "xam" });
   return ds;
 }
 
