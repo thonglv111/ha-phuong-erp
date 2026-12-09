@@ -181,6 +181,7 @@ services:
       APP_DIEN_THOAI: "false"
       # Chấm công ảnh khuôn mặt: chỉ Sao Việt Nhật, In Hà Phương tắt.
       KHUON_MAT: "false"
+      KHUON_MAT_NHAN_GIA: "false"
       CORS_ORIGINS: ${CORS_ORIGINS}
       # Gốc URL của frontend cho QR trên phiếu công nghệ. RỖNG = rơi về origin ĐẦU của
       # CORS_ORIGINS (`config.frontend_origin`) = đúng hành vi hôm nay, deploy hiện tại không đổi
@@ -239,7 +240,8 @@ services:
     logging: *logging
     # Một CPU: đủ cho so ngay lúc chụp lẫn hàng đợi, vẫn không tranh hết CPU của web lúc đầu ca.
     cpus: 1.0
-    mem_limit: 512m
+    # 1 GB: mô hình chống giả ResNet-50 (10/12/2026) đưa bộ nhớ của riêng ba mô hình lên chừng 350 MB.
+    mem_limit: 1g
     expose:
       - "8001"                           # so ngay lúc chụp, chỉ `backend` gọi
     depends_on:
@@ -255,6 +257,7 @@ services:
       DB_MAX_OVERFLOW: 1
       PHAN_HE_TAT: ${PHAN_HE_TAT:-luong,khoan,hoa_hong,giao_hang,tai_san,cham_cong,sua_chua,ke_gia,duyet_don_mua,thue_gia_cong,misa,app_dien_thoai}
       KHUON_MAT: "false"
+      KHUON_MAT_NHAN_GIA: "false"
       MINIO_ENDPOINT: http://minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
