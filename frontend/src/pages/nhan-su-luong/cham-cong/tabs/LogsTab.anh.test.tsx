@@ -515,7 +515,7 @@ describe("lọc nhãn và lối tắt", () => {
     render(<LogsTab token="t" />);
     await screen.findByText("Người 1");
     expect(Array.from(loiTat().querySelectorAll("button")).map((b) => b.textContent)).toEqual([
-      "Hôm nay", "Tất cả12", "Không đúng mặt2", "Nghi mặt giả4", "Không rõ mặt1", "Không có ảnh3", "Đã thu hồi0",
+      "Hôm nay", "Tất cả12", "Không đúng mặt2", "Không rõ mặt1", "Không có ảnh3", "Đã thu hồi0",
     ]);
     expect(oTat(/Đã thu hồi/)).toBeDisabled();
     fireEvent.click(oTat(/Không đúng mặt/));

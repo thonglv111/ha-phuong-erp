@@ -25,7 +25,7 @@ export const MAN_CHAM_CONG = "cham-cong";
 export type NhanLoc = "khong_dung" | "nghi_gia" | "khong_ro" | "khong_anh" | "da_bo";
 export const NHAN_LOC: { value: NhanLoc; nhan: string }[] = [
   { value: "khong_dung", nhan: "Không đúng mặt" },
-  { value: "nghi_gia", nhan: "Nghi mặt giả" },
+  // "nghi_gia" (Nghi mặt giả): máy chủ đang tạm tắt nhãn này (so_khop.GAN_NHAN_MAT_GIA), bật lại thì thêm dòng ở đây.
   { value: "khong_ro", nhan: "Không rõ mặt" },
   { value: "khong_anh", nhan: "Không có ảnh" },
   { value: "da_bo", nhan: "Đã thu hồi" },

@@ -21,6 +21,10 @@ CACH_BIET = 0.10
 #: Điểm mặt thật (MiniFASNet, 0–1) dưới mức này là nghi ảnh in, màn hình. CHƯA đo trên ảnh thật của công ty:
 #: xem phân bố `attendance_logs.mat_that_diem` trên staging rồi chỉnh ở đây.
 NGUONG_MAT_GIA = 0.30
+#: TẠM TẮT nhãn (10/12/2026): trên staging hai selfie người thật thiếu sáng, nhiễu hạt bị chấm 0,044 và 0,0003
+#: (cả hai mô hình nói "ảnh in" chắc 92–100%). Điểm vẫn ghi vào `mat_that_diem` để đo; chỉ bật lại khi có cách
+#: tách được người thật khỏi ảnh giả trên ảnh của công ty.
+GAN_NHAN_MAT_GIA = False
 
 SO_CHIEU = 128
 _DINH_DANG = f"<{SO_CHIEU}f"
@@ -80,6 +84,6 @@ def ket_luan(vector: list[float], mau_cua_minh: list[float] | None,
 def xet_mat_that(kl: KetLuan, mat_that: float | None) -> KetLuan:
     """Nhãn cuối của lượt: "không đúng mặt" giữ nguyên; còn lại mà điểm mặt thật thấp thì là nghi mặt giả,
     và không bao giờ được lấy làm ảnh mẫu."""
-    if mat_that is None or kl.ket_qua == MAT_KHONG_DUNG or mat_that >= NGUONG_MAT_GIA:
+    if not GAN_NHAN_MAT_GIA or mat_that is None or kl.ket_qua == MAT_KHONG_DUNG or mat_that >= NGUONG_MAT_GIA:
         return kl
     return KetLuan(MAT_NGHI_GIA, kl.diem)

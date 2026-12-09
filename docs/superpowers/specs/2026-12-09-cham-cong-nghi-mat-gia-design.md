@@ -33,3 +33,9 @@ Một tấm ảnh từ trình duyệt điện thoại không chống giả chắ
 ## Không làm
 
 Chớp mắt, quay đầu, nháy màu màn hình, quay video, dịch vụ thương mại.
+
+## Kết quả đo 10/12/2026: tạm tắt nhãn
+
+Chấm thử 5 ảnh chấm công thật trên staging: ba ảnh đủ sáng ra trên 0,99, nhưng hai selfie người thật trong phòng thiếu sáng, ảnh nhiễu hạt và ám xanh ra 0,044 và 0,0003. Cả hai mô hình đều nói "ảnh in" với độ chắc 92–100%, chụp ở cỡ 640 cũng vậy, nên không ngưỡng nào tách được. Gắn nhãn lúc này là nghi oan gần nửa số người.
+
+Đã tắt nhãn (`so_khop.GAN_NHAN_MAT_GIA = False`). Máy vẫn chấm và ghi `mat_that_diem` cho mỗi lượt để đo tiếp; nhân sự không thấy gì mới. Muốn chống ảnh giả thật sự trên điện thoại thì cần bước chủ động lúc chụp (chớp mắt hoặc quay đầu), việc chủ dự án đã gạt ở phiên bản 1.

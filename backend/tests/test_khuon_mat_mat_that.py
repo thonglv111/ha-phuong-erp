@@ -25,6 +25,12 @@ GIA = 0.05
 THAT = 0.95
 
 
+@pytest.fixture(autouse=True)
+def _bat_nhan(monkeypatch):
+    """Nhãn đang tạm tắt ở máy chủ thật; test luật nhãn thì bật lên."""
+    monkeypatch.setattr(so_khop, "GAN_NHAN_MAT_GIA", True)
+
+
 class DocCoDiem(Doc):
     """`doc_mat` giả có thêm điểm mặt thật theo byte của ảnh."""
 
@@ -145,11 +151,29 @@ def test_cat_vung_anh_nho_thi_bot_do_rong_va_khong_ra_ngoai_anh():
 
 @pytest.mark.skipif(importlib.util.find_spec("cv2") is None, reason="máy không có OpenCV")
 def test_mo_hinh_that_cho_xac_suat():
-    import numpy as np
+    """Chạy ở tiến trình riêng: nạp OpenCV vào tiến trình pytest làm hỏng bài kiểm "web không cần OpenCV"."""
+    import subprocess
+    import sys
+    from pathlib import Path
 
-    from app.khuon_mat import mo_hinh
+    ma = "\n".join([
+        "import numpy as np",
+        "from app.khuon_mat import mo_hinh",
+        "assert len(mo_hinh.nap_mat_that()) == 2",
+        "anh = np.random.default_rng(0).integers(0, 255, (320, 320, 3), dtype=np.uint8)",
+        "d = mo_hinh.diem_mat_that(anh, (110, 100, 100, 120))",
+        "assert d is not None and 0.0 <= d <= 1.0, d",
+    ])
+    kq = subprocess.run([sys.executable, "-c", ma], cwd=Path(__file__).resolve().parents[1],
+                        capture_output=True, text=True, timeout=120)
+    assert kq.returncode == 0, kq.stderr
 
-    assert len(mo_hinh.nap_mat_that()) == 2
-    anh = np.random.default_rng(0).integers(0, 255, (320, 320, 3), dtype=np.uint8)
-    diem = mo_hinh.diem_mat_that(anh, (110, 100, 100, 120))
-    assert diem is not None and 0.0 <= diem <= 1.0
+
+def test_nhan_tam_tat_thi_chi_ghi_diem(db, kho, monkeypatch):
+    monkeypatch.setattr(so_khop, "GAN_NHAN_MAT_GIA", False)
+    a = _nv(db)
+    _mau(db, kho, a, b"ma", GOC)
+    luot = _luot(db, kho, a, b"x")
+    xu_ly.xu_ly_mot_viec(db, DocCoDiem({b"x": GOC}, {b"x": GIA}))
+    dong = _xem(db, luot)
+    assert (dong.mat_ket_qua, dong.mat_that_diem) == (MAT_DUNG, pytest.approx(GIA))
