@@ -62,9 +62,9 @@ def nap():
 @lru_cache
 def nap_mat_that():
     """Hai mô hình chống giả kèm độ rộng vùng cắt. Nạp hỏng (thiếu tệp…) thì trả rỗng: so mặt vẫn chạy."""
-    import cv2
-
     try:
+        import cv2
+
         return tuple((cv2.dnn.readNetFromONNX(str(tep)), rong) for tep, rong in MO_HINH_MAT_THAT)
     except Exception:  # noqa: BLE001
         log.exception("Không nạp được mô hình chống giả, bỏ qua chấm điểm mặt thật")
