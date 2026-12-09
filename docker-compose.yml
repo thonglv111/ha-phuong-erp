@@ -173,10 +173,14 @@ services:
       # Hà Phương không dùng lương, khoán, hoa hồng, giao hàng, tài sản & CCDC, chấm công, sửa chữa & bảo dưỡng,
       # kê giá, thuê gia công, và không duyệt đơn mua ở Kế toán: Mua hàng chốt đơn luôn
       # (docs/prd-tat-phan-he-theo-ban-cai.md).
-      PHAN_HE_TAT: ${PHAN_HE_TAT:-luong,khoan,hoa_hong,giao_hang,tai_san,cham_cong,sua_chua,ke_gia,duyet_don_mua,thue_gia_cong,misa}
+      # App điện thoại (06/12/2026): In Hà Phương ẩn hẳn ở cả staging lẫn production (chủ dự án chốt).
+      PHAN_HE_TAT: ${PHAN_HE_TAT:-luong,khoan,hoa_hong,giao_hang,tai_san,cham_cong,sua_chua,ke_gia,duyet_don_mua,thue_gia_cong,misa,app_dien_thoai}
       # Hàng thương mại, giao hàng kiểu Hà Phương, sắp xếp theo giấy ở Kế hoạch tổ, chuyển kho thành phẩm và
       # sản lượng từng người chỉ chạy khi khai ở đây (docs/design-hang-thuong-mai-ha-phuong.md).
       PHAN_HE_BAT: ${PHAN_HE_BAT:-thuong_mai,giao_hang_hp,sap_xep_giay,chuyen_kho_tp,san_luong_tung_nguoi,chep_hang_khach_khac,loc_theo_lien_he,dieu_chuyen_hai_buoc}
+      APP_DIEN_THOAI: "false"
+      # Chấm công ảnh khuôn mặt: chỉ Sao Việt Nhật, In Hà Phương tắt.
+      KHUON_MAT: "false"
       CORS_ORIGINS: ${CORS_ORIGINS}
       # Gốc URL của frontend cho QR trên phiếu công nghệ. RỖNG = rơi về origin ĐẦU của
       # CORS_ORIGINS (`config.frontend_origin`) = đúng hành vi hôm nay, deploy hiện tại không đổi
@@ -220,6 +224,41 @@ services:
     expose:
       - "8000"                           # chỉ nội bộ; nginx proxy vào
     # KHÔNG còn volume cho /app/static: file người dùng nằm ở MinIO, không nằm trên đĩa container.
+
+  # Tiến trình so mặt chấm công (backend/app/khuon_mat/): lấy từng việc trong PGMQ, so ảnh, ghi vào
+  # lượt chấm. Profile `backend` nên máy chủ không phải sửa `.env`. KHÔNG chạy migration. Cờ
+  # KHUON_MAT tắt thì nằm chờ, không nạp mô hình. Chết cả ngày cũng không ảnh hưởng chấm công, bật
+  # lại là so bù.
+  khuon-mat:
+    # In Hà Phương không dùng: profile riêng không bật ở đâu nên không build, không chạy.
+    profiles: ["khuon-mat"]
+    build:
+      context: ./backend
+      target: khuon-mat
+    restart: unless-stopped
+    logging: *logging
+    # Một CPU: đủ cho so ngay lúc chụp lẫn hàng đợi, vẫn không tranh hết CPU của web lúc đầu ca.
+    cpus: 1.0
+    mem_limit: 512m
+    expose:
+      - "8001"                           # so ngay lúc chụp, chỉ `backend` gọi
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # Một vòng lặp duy nhất: giữ ít kết nối, phần còn lại của max_connections là của web.
+      DB_POOL_SIZE: 2
+      DB_MAX_OVERFLOW: 1
+      PHAN_HE_TAT: ${PHAN_HE_TAT:-luong,khoan,hoa_hong,giao_hang,tai_san,cham_cong,sua_chua,ke_gia,duyet_don_mua,thue_gia_cong,misa,app_dien_thoai}
+      KHUON_MAT: "false"
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: ${MINIO_BUCKET:-hp-files}
 
   web:
     profiles: ["web"]
