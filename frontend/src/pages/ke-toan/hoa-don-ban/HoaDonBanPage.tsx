@@ -43,6 +43,7 @@ export function HoaDonBanPage({
   eventTick = 0,
   locDon = null,
   ghiKhach = null,
+  moMa = null,
 }: {
   navigate?: NavigateFn;
   eventTick?: number;
@@ -50,6 +51,8 @@ export function HoaDonBanPage({
   locDon?: { id: number; ma: string | null } | null;
   /** Liên thông: mở ngăn ghi với khách này chọn sẵn (khách phải có trong hàng chờ). */
   ghiKhach?: number | null;
+  /** Liên thông: mở ngăn chi tiết của hoá đơn có mã này. */
+  moMa?: string | null;
 }) {
   const { token } = useAuth();
   const can = useCan();
@@ -104,6 +107,22 @@ export function HoaDonBanPage({
       conHieuLuc = false;
     };
   }, [token, loc.don, donMa]);
+
+  // Liên thông: bấm mã hoá đơn ở Công nợ / Phiếu thu, chi ⇒ mở thẳng ngăn của hoá đơn đó, không phụ
+  // thuộc kỳ và bộ lọc đang đặt.
+  useEffect(() => {
+    if (!token || !moMa) return;
+    let conHieuLuc = true;
+    api.hoaDonBan.danhSach(token, { q: moMa, page: 1, size: 25 })
+      .then((r) => {
+        const hd = r.items.find((x) => x.ma === moMa);
+        if (conHieuLuc && hd) setMo(hd);
+      })
+      .catch((e) => conHieuLuc && setLoi(e instanceof ApiError ? e.message : "Không mở được hóa đơn bán."));
+    return () => {
+      conHieuLuc = false;
+    };
+  }, [token, moMa]);
 
   const lanTai = useRef(0);
   const load = useCallback(() => {
@@ -215,7 +234,7 @@ export function HoaDonBanPage({
         <LocNhanhTrangThai muc={muc} dang={loc.trang_thai ?? "tat_ca"}
           onChon={(k) => setLoc((l) => ({ ...l, trang_thai: k === "tat_ca" ? undefined : (k as LocHDB["trang_thai"]) }))} />
         <div className="lds-loc__thanh tl-thanh" role="search">
-          <OTim value={tim} onChange={setTim} placeholder="Tìm khách, số hóa đơn, đơn…" ariaLabel="Tìm hóa đơn bán" />
+          <OTim value={tim} onChange={setTim} placeholder="Tìm mã, khách, số hóa đơn, đơn…" ariaLabel="Tìm hóa đơn bán" />
           <ThanhLoc ky={ky} moc={MOC_HDB} onKy={setKy} dieuKien={dieuKien} loc={loc} onLoc={setLoc} />
           <ChonCot cot={COT_HDB} {...luoi.chonCot} />
         </div>

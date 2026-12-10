@@ -32,7 +32,12 @@ import "./hoa-don-mua.css";
 
 const PAGE_SIZE = 25;
 
-export function HoaDonMuaPage({ eventTick = 0 }: { navigate?: NavigateFn; eventTick?: number }) {
+export function HoaDonMuaPage({ eventTick = 0, moMa = null }: {
+  navigate?: NavigateFn;
+  eventTick?: number;
+  /** Liên thông: mở ngăn chi tiết của hoá đơn có mã này. */
+  moMa?: string | null;
+}) {
   const { token } = useAuth();
   const can = useCan();
   const coGhi = can("hoa_don_mua", "create");
@@ -60,6 +65,22 @@ export function HoaDonMuaPage({ eventTick = 0 }: { navigate?: NavigateFn; eventT
   const [moHangCho, setMoHangCho] = useState(false);
   const [hangCho, setHangCho] = useState<HoaDonMuaHangCho[] | null>(null);
   const [loiHangCho, setLoiHangCho] = useState<string | null>(null);
+
+  // Liên thông: bấm mã hoá đơn ở Công nợ / Phiếu thu, chi ⇒ mở thẳng ngăn của hoá đơn đó, không phụ
+  // thuộc kỳ và bộ lọc đang đặt.
+  useEffect(() => {
+    if (!token || !moMa) return;
+    let conHieuLuc = true;
+    api.hoaDonMua.danhSach(token, { q: moMa, page: 1, size: 25 })
+      .then((r) => {
+        const hd = r.items.find((x) => x.ma === moMa);
+        if (conHieuLuc && hd) setMo(hd);
+      })
+      .catch((e) => conHieuLuc && setLoi(e instanceof ApiError ? e.message : "Không mở được hóa đơn mua."));
+    return () => {
+      conHieuLuc = false;
+    };
+  }, [token, moMa]);
 
   const lanTai = useRef(0);
   const load = useCallback(() => {
@@ -158,7 +179,7 @@ export function HoaDonMuaPage({ eventTick = 0 }: { navigate?: NavigateFn; eventT
         <LocNhanhTrangThai muc={muc} dang={loc.trang_thai ?? "tat_ca"}
           onChon={(k) => setLoc((l) => ({ ...l, trang_thai: k === "tat_ca" ? undefined : (k as LocHDM["trang_thai"]) }))} />
         <div className="lds-loc__thanh tl-thanh" role="search">
-          <OTim value={tim} onChange={setTim} placeholder="Tìm nhà cung cấp, số hóa đơn, phiếu mua…" ariaLabel="Tìm hóa đơn mua" />
+          <OTim value={tim} onChange={setTim} placeholder="Tìm mã, nhà cung cấp, số hóa đơn…" ariaLabel="Tìm hóa đơn mua" />
           <ThanhLoc ky={ky} moc={MOC_HDM} onKy={setKy} dieuKien={dieuKien} loc={loc} onLoc={setLoc} />
           <ChonCot cot={COT_HDM} {...luoi.chonCot} />
         </div>

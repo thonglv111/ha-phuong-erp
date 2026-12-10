@@ -91,6 +91,7 @@ export function PaymentVouchersPage({
   const coIn = can("phieu_chi", "export");
   // Mở đơn mua / đọc số đợt giao cần ô Xem của màn Đơn mua hàng (Kế toán) — không mượn khoá khác.
   const coXemDonMua = can("ke_toan", "read");
+  const coXemHoaDon = can("hoa_don_mua", "read");
   const coXemTaiKhoan = can("tk_ngan_hang", "read");
   // Link mã yêu cầu mua nguồn trong ngăn — theo ô Xem của CHÍNH màn Yêu cầu mua hàng.
   const coXemYeuCau = can("yeu_cau_mua_hang", "read");
@@ -229,6 +230,7 @@ export function PaymentVouchersPage({
   };
   const sp = useTrangPhieu(cauHinh, token, eventTick, focusQuery);
   const moDonMua = coXemDonMua ? (code: string) => navigate("ke-toan-don-mua-hang", { focusRequestCode: code }) : undefined;
+  const moHoaDon = coXemHoaDon ? (ma: string) => navigate("ke-toan-hoa-don-mua", { moHoaDonMuaMa: ma }) : undefined;
   const { the, setThe, loc, rows, mo, setMo, load } = sp;
   // Link "Chi tiền ở Phiếu chi" từ ngăn Đơn mua hàng ⇒ đứng ngay ở tab Mua hàng chờ chi, ô tìm điền sẵn
   // mã đơn ⇒ chỉ còn các khoản của đơn đó (xoá ô tìm là thấy lại cả hàng).
@@ -355,7 +357,7 @@ export function PaymentVouchersPage({
           onLapDichVu={coLap ? (d) => setLapGop({
             ncc: { id: d.supplier_id, ten: d.supplier_name },
             khoan: [{
-              purchase_request_id: null, purchase_invoice_id: d.purchase_invoice_id, ma_don: d.so_hoa_don,
+              purchase_request_id: null, purchase_invoice_id: d.purchase_invoice_id, ma_don: d.hoa_don_ma ?? d.so_hoa_don,
               delivery_id: null, nhan: "Dịch vụ", dien_giai: d.dien_giai, han: d.han, con: d.con_no,
             }],
           }) : undefined}
@@ -378,6 +380,7 @@ export function PaymentVouchersPage({
             onBoLoc={sp.boLoc}
             onLap={coLap ? () => setLapRoi(true) : undefined}
             onMoDonMua={moDonMua}
+            onMoHoaDon={moHoaDon}
             trang={sp.page}
             size={sp.size}
             tong={sp.tong}
@@ -400,6 +403,7 @@ export function PaymentVouchersPage({
           onDong={() => setMo(null)}
           onDoi={load}
           onMoDonMua={moDonMua}
+          onMoHoaDon={moHoaDon}
           onMoPhieuThu={(code) => navigate("ke-toan-phieu-thu", { focusReceiptQuery: code })}
           onMoYeuCau={coXemYeuCau ? (code) => navigate("yeu-cau-mua-hang", { focusRequestCode: code }) : undefined}
         />

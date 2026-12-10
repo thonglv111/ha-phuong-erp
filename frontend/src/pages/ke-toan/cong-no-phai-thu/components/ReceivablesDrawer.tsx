@@ -31,7 +31,7 @@ import { useChiTietCongNo } from "../../shared/chiTietCongNo";
 import { tien, vietSo } from "../../shared/dinhDang";
 import { LichSuCongNo, type KhoanTre } from "../../shared/LichSuCongNo";
 import { nhanLocNo, TheLocNo } from "../../shared/locNoNgan";
-import { khoaPhan, ngayChungTu, soHoaDonHien } from "../../shared/phanHoaDon";
+import { khoaPhan, ngayChungTu, nhanHoaDon, soHoaDonHien } from "../../shared/phanHoaDon";
 import { RayThuocTinh } from "../../shared/LuoiGon";
 import { NganCongNo, oRayCongNo } from "../../shared/NganCongNo";
 import { useTabNho } from "../../shared/NganPhieu";
@@ -164,7 +164,7 @@ export function ReceivablesDrawer({
         .filter((x) => x.overdue_days > 0 && x.due_date)
         .map((x) => ({
           khoa: khoaPhan(x),
-          ten: `Hoá đơn số ${soHoaDonHien(x.invoice_number)}`,
+          ten: `Hoá đơn ${soHoaDonHien(x.invoice_number, x.hoa_don_ma)}`,
           han: x.due_date as string,
           conNo: x.remaining_amount,
           soNgayTre: x.overdue_days,
@@ -212,6 +212,12 @@ export function ReceivablesDrawer({
         onClose();
         // Từ công nợ thì cái cần xem là hoá đơn của đơn ⇒ mở module Hóa đơn bán lọc theo đơn.
         navigate("ke-toan-hoa-don-ban", { locHoaDonBanDon: { id: orderId, ma: null } });
+      }
+    : undefined;
+  const moHoaDon = quyen.xemHoaDonBan
+    ? (ma: string) => {
+        onClose();
+        navigate("ke-toan-hoa-don-ban", { moHoaDonBanMa: ma });
       }
     : undefined;
   const moPhieu = quyen.xemPhieuThu
@@ -340,7 +346,7 @@ export function ReceivablesDrawer({
                   : undefined} />
             )}
             <HoaDonConNoBlock items={dangHien} homNay={detail!.as_of} khachChuaDatHan={detail!.payment_term_days == null}
-              dangLoc={loc != null} coThu={quyen.thu} onThu={setDangThu} onMoDon={moDon}
+              dangLoc={loc != null} coThu={quyen.thu} onThu={setDangThu} onMoDon={moDon} onMoHoaDon={moHoaDon}
               chon={chon} onChon={quyen.thu ? setChon : undefined}
               hienLienHe={lienHe == null && (detail!.theo_lien_he?.length ?? 0) > 1} />
           </>
@@ -404,7 +410,7 @@ export function ReceivablesDrawer({
             sales_invoice_id: x.invoice_id,
             order_id: x.order_id,
             ma_don: x.order_code,
-            nhan: x.invoice_number ? `HĐ ${x.invoice_number}` : soHoaDonHien(null),
+            nhan: nhanHoaDon(x.invoice_number, x.hoa_don_ma),
             han: x.due_date,
             con: x.remaining_amount,
             ngay_hd: ngayChungTu(x),
