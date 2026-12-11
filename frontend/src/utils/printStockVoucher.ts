@@ -119,6 +119,8 @@ export function printStockVoucher(data: StockVoucherPrintData): boolean {
   // Còn dòng chưa có giá gốc ⇒ tổng chưa trọn: để TRỐNG ô Cộng + dòng chữ (như phiếu giấy chưa điền
   // giá) thay vì in "0" / "Không đồng" — kế toán gõ giá gốc xong in lại là đủ.
   const thieuGia = showMoney && data.lines.some((l) => l.chuaGiaGoc);
+  // "Giá gốc" là chữ của thành phẩm; thiếu giá chỉ vì xuất quá tồn thì nói "chưa có giá".
+  const chuThieuGia = data.lines.some((l) => l.chuaGiaGoc && !l.xuatAm) ? "còn hàng chưa có giá gốc" : "còn hàng chưa có giá";
   const words = showMoney && !thieuGia && data.tongTien !== null ? amountInWords(data.tongTien) : "";
 
   const body = data.lines
@@ -244,7 +246,7 @@ ${data.cancelled ? '<div class="stamp">ĐÃ HỦY</div>' : ""}
     ${totalRow}
   </tbody>
 </table>
-${showMoney ? `<div class="words">Tổng số tiền (viết bằng chữ): ${thieuGia ? `${DOTS} <span class="chua-gia">(còn hàng chưa có giá gốc)</span>` : escapeHtml(words)}</div>` : ""}
+${showMoney ? `<div class="words">Tổng số tiền (viết bằng chữ): ${thieuGia ? `${DOTS} <span class="chua-gia">(${chuThieuGia})</span>` : escapeHtml(words)}</div>` : ""}
 <div class="words">Số chứng từ gốc kèm theo: ................................</div>
 <div class="sign-date">Ngày......tháng.......năm...............</div>
 <div class="signs">${signers}</div>

@@ -3228,6 +3228,10 @@ export function VoucherDrawer({
   const thieuGiaGoc = !!v?.lines.some((l) => l.chua_gia_goc && !l.xuat_am);
   // Còn phần xuất quá tồn chưa gắn lô ⇒ tổng giá vốn cũng chưa trọn.
   const coXuatAm = !!v?.lines.some((l) => l.xuat_am);
+  // Dòng âm một phần có chữ dài hơn ("Xuất quá tồn 6 tờ", "chưa gồm 6 tờ chưa có giá"): nới hai cột đó.
+  const coAmMotPhan = !!v?.lines.some(amMotPhan);
+  const rongLo = coAmMotPhan ? 164 : 130;
+  const rongGiaVon = coAmMotPhan ? 184 : 110;
   const nhap = v?.loai === "NHAP";
   // Phiếu nhập thành phẩm KCS: đơn, lệnh, khách đã ở thẻ Nguồn hàng ⇒ ô Vật tư khỏi lặp lại (chỉ khi
   // cả phiếu chung MỘT đơn / lệnh / khách — trộn nhiều nguồn thì dòng nào ghi nguồn dòng đó).
@@ -3484,15 +3488,15 @@ export function VoucherDrawer({
                   )}
                   <div className="lds-bang">
                     {/* Cột cố định cộng lại + 160 cho cột Vật tư: chật hơn bề ngang ngăn thì khung tự cuộn ngang. */}
-                    <table className="lds-g" style={{ minWidth: 160 + (adjusting ? 190 : 96) + (cotLo ? 130 : 0) + (hienCat ? 100 : 0) + (hienGia ? (coXuatAm ? 226 : 206) : 0) + (hienGiaBan ? 124 : 0) }}>
+                    <table className="lds-g" style={{ minWidth: 160 + (adjusting ? 190 : 96) + (cotLo ? rongLo : 0) + (hienCat ? 100 : 0) + (hienGia ? (coXuatAm ? 116 : 96) + rongGiaVon : 0) + (hienGiaBan ? 124 : 0) }}>
                       <colgroup>
                         <col />
-                        {cotLo && <col style={{ width: 130 }} />}
+                        {cotLo && <col style={{ width: rongLo }} />}
                         {hienCat && <col style={{ width: 100 }} />}
                         <col style={{ width: adjusting ? 190 : 96 }} />
                         {/* Rộng thêm khi có chữ "Chưa có giá" của dòng xuất quá tồn, khỏi bị cắt. */}
                         {hienGia && <col style={{ width: coXuatAm ? 116 : 96 }} />}
-                        {hienGia && <col style={{ width: 110 }} />}
+                        {hienGia && <col style={{ width: rongGiaVon }} />}
                         {hienGiaBan && <col style={{ width: 124 }} />}
                       </colgroup>
                       <thead>
