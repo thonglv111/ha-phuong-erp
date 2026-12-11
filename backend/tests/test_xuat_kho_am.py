@@ -561,6 +561,8 @@ def test_lich_su_mat_hang_ton_sau_ra_so_am(client, bat_am):
     assert dong[0]["ton_sau"] == -70
     am = [d for d in dong if d["chua_gia_goc"]]
     assert [(d["viec"], d["so_luong"], d["gia_tri"]) for d in am] == [("xuat", 70, None)]
+    # Màn ghi "Chưa có giá" cho dòng này, khác "Chưa có giá gốc" của thành phẩm.
+    assert [d["so_luong"] for d in dong if d["xuat_am"]] == [70]
     # Hết lịch sử, tồn lùi về 0.
     assert sorted(d["ton_sau"] for d in dong)[-1] == 30
 
@@ -582,6 +584,33 @@ def test_phieu_xuat_am_ghi_ro_chua_co_gia_cho_toi_khi_bu(client, bat_am):
     (dong,) = client.get(f"/api/kho/phieu/{vid}", headers=h).json()["lines"]
     assert dong["xuat_am"] is False and dong["chua_gia_goc"] is False
     assert dong["thanh_tien"] == 1_000_000
+
+
+def test_dong_am_mot_phan_ghi_so_am_va_gia_chi_tinh_phan_co_lo(client, bat_am):
+    """Kho 4, xuất 10: phiếu nói âm 6, đơn giá là giá lô (không chia cho cả 10)."""
+    kho_id, mat = _setup(client)
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=4, gia=2_000)
+    ((lot_id, _),) = _lo_cua(mat)
+    v = _lap(client, kho_id, _yc(client, kho_id, mat, 10), [{"so_luong": 10, "lot_id": lot_id}])
+    assert _ghi_so(client, v["id"], cho_am=True).status_code == 200
+    h = _login(client, "t_ketoan")
+    phieu = client.get(f"/api/kho/phieu/{v['id']}", headers=h).json()
+    (dong,) = phieu["lines"]
+    assert (dong["so_luong"], dong["sl_xuat_am"]) == (10, 6)
+    assert (dong["don_gia"], dong["thanh_tien"], phieu["gia_von"]) == (2_000, 8_000, 8_000)
+
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=6, gia=3_000)
+    (dong,) = client.get(f"/api/kho/phieu/{v['id']}", headers=h).json()["lines"]
+    assert (dong["sl_xuat_am"], dong["xuat_am"]) == (0, False)
+    assert dong["thanh_tien"] == 26_000
+
+
+def test_dong_am_ca_dong_thi_so_am_bang_so_luong(client, bat_am):
+    kho_id, mat = _setup(client)
+    vid = _xuat_am(client, kho_id, mat, 40)
+    h = _login(client, "t_ketoan")
+    (dong,) = client.get(f"/api/kho/phieu/{vid}", headers=h).json()["lines"]
+    assert (dong["so_luong"], dong["sl_xuat_am"], dong["don_gia"], dong["thanh_tien"]) == (40, 40, 0, 0)
 
 
 def test_ma_con_xuat_am_khong_xoa_duoc_khoi_danh_muc(client, bat_am):

@@ -647,6 +647,9 @@ class StockVoucherLineOut(BaseModel):
     chua_gia_goc: bool = False
     # Phiếu XUẤT đã ghi sổ mà dòng còn phần xuất quá tồn chưa gắn lô (chờ hàng về bù).
     xuat_am: bool = False
+    # Số còn quá tồn, theo đơn vị của dòng (`so_luong`). Nhỏ hơn `so_luong` = âm một phần: `don_gia` và
+    # `thanh_tien` chỉ tính trên phần đã có lô.
+    sl_xuat_am: float = 0
     # Nguồn của hàng (lệnh / đơn / khách, đọc ở LÔ GỐC như StockLotOut) — để phiếu nói hàng này của ai.
     # Dòng xuất gộp nhiều lô khác đơn thì nối các mã bằng ", ". Không phải tiền nên không ẩn.
     lsx_ma: str | None = None
@@ -1021,6 +1024,8 @@ class NhapXuatRow(BaseModel):
     don_gia: float | None = None
     gia_tri: float | None = None
     chua_gia_goc: bool = False
+    #: Phần xuất quá tồn chưa gắn lô: chưa có giá cho tới khi hàng về bù.
+    xuat_am: bool = False
     nguoi: str | None = None
 
 

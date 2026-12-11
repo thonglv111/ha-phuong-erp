@@ -354,12 +354,15 @@ def _serialize(v, *, svc: StockVoucherService, db: Session, can_view_cost: bool,
                 ))
                 for ln in grp
             )
-            blended = int(round(raw_cost / qty_goc)) if qty_goc > 0 else 0
-            thanh_tien = int(round(blended * qty_goc))  # tổng thành tiền QUA đơn giá bình quân
+            # Còn phần xuất quá tồn chưa gắn lô ⇒ giá vốn của dòng chưa đủ.
+            am = [ln for ln in grp if ln.lot_id is None] if v.trang_thai == "posted" else []
+            xuat_am = bool(am)
+            # Phần quá tồn chưa có giá: đơn giá chỉ chia trên phần đã có lô.
+            goc_co_gia = qty_goc - sum(float(ln.sl_goc) for ln in am)
+            blended = int(round(raw_cost / goc_co_gia)) if goc_co_gia > 1e-9 else 0
+            thanh_tien = int(round(blended * goc_co_gia)) if blended else 0  # QUA đơn giá bình quân
             gia_von_total += thanh_tien
             ghi_chu = next((ln.ghi_chu for ln in grp if (ln.ghi_chu or "").strip()), None)
-            # Còn phần xuất quá tồn chưa gắn lô ⇒ giá vốn của dòng chưa đủ.
-            xuat_am = v.trang_thai == "posted" and any(ln.lot_id is None for ln in grp)
             lines.append(StockVoucherLineOut(
                 id=first.id,
                 request_line_id=k,
@@ -380,6 +383,7 @@ def _serialize(v, *, svc: StockVoucherService, db: Session, can_view_cost: bool,
                 thanh_tien=thanh_tien if can_view_cost else None,
                 chua_gia_goc=can_view_cost and (xuat_am or any(_lo_chua_gia(ln.lot_id) for ln in grp)),
                 xuat_am=xuat_am,
+                sl_xuat_am=sum(float(ln.so_luong) for ln in am),
                 **_nguon_dong([nguon_map.get(ln.lot_id) or {} for ln in grp], can_view_cost),
             ))
     kho = kho_map.get(v.kho_id) if kho_map is not None else khos.get(v.kho_id)

@@ -12249,6 +12249,8 @@ export interface StockVoucherLine {
   chua_gia_goc?: boolean;
   /** Phiếu xuất đã ghi sổ mà dòng còn phần xuất quá tồn chưa gắn lô. */
   xuat_am?: boolean;
+  /** Số còn quá tồn (đơn vị của dòng). Nhỏ hơn `so_luong` thì giá chỉ tính phần đã có lô. */
+  sl_xuat_am?: number;
   /** Nguồn hàng (lệnh / đơn / khách, đọc ở lô gốc) — dòng xuất gộp lô nhiều đơn thì nối ", ". */
   lsx_ma?: string | null;
   order_ma?: string | null;
@@ -12684,6 +12686,8 @@ export interface NhapXuatRow {
   don_gia: number | null;
   gia_tri: number | null;
   chua_gia_goc: boolean;
+  /** Phần xuất quá tồn chưa gắn lô. */
+  xuat_am?: boolean;
   nguoi: string | null;
 }
 

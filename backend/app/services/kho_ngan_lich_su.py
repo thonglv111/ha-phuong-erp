@@ -116,7 +116,7 @@ def nhap_xuat(svc, db, hang, kho_id: int, loc_kho: dict, loc: LocNgan,
             "voucher_id": x["voucher_id"],
             "voucher_ma": x["voucher_ma"], "vi_tri": x["vi_tri"], "hsd": x["hsd"], "don_gia": x["don_gia"],
             "chua_gia_goc": am or (bool((nguon.get(x["lot_id"]) or {}).get("tu_kcs")) and not x["don_gia"]),
-            "nguoi_id": nguoi,
+            "xuat_am": am, "nguoi_id": nguoi,
         })
     # Mới nhất trước; cùng lúc thì nhập trước xuất trong cùng phiếu không quan trọng — giữ thứ tự ổn định.
     su_kien.sort(key=lambda e: (e["luc"], e["key"]), reverse=True)
@@ -147,6 +147,7 @@ def nhap_xuat(svc, db, hang, kho_id: int, loc_kho: dict, loc: LocNgan,
             "don_gia": e["don_gia"] if can_view_cost else None,
             "gia_tri": round(sl * (e["don_gia"] or 0)) if can_view_cost and not e["chua_gia_goc"] else None,
             "chua_gia_goc": can_view_cost and e["chua_gia_goc"],
+            "xuat_am": e.get("xuat_am", False),
             "nguoi": ten.get(str(e["nguoi_id"])) if e["nguoi_id"] else None,
         })
     return out, {

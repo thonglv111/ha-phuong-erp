@@ -1737,6 +1737,11 @@ function toLotPick(a: StockAllocationLine, catalog: StockLot[]): LotPick {
   };
 }
 
+/** Dòng phiếu xuất có phần lấy từ lô VÀ phần quá tồn: phần có lô có giá, phần kia chưa. */
+function amMotPhan(l: StockVoucherLine): boolean {
+  return !!l.xuat_am && (l.sl_xuat_am ?? 0) > 0 && (l.sl_xuat_am ?? 0) < l.so_luong - 1e-9;
+}
+
 /** XUẤT: số cấp lần này theo ĐƠN VỊ GỐC = lấy từ lô + phần xuất quá tồn. */
 function tongLay(b: AllocBlock): number {
   return b.lots.reduce((s, x) => s + x.so_luong, 0) + b.am;
@@ -3207,6 +3212,7 @@ export function VoucherDrawer({
         thanhTien: canViewCost ? l.thanh_tien : null,
         chuaGiaGoc: canViewCost && !!l.chua_gia_goc,
         xuatAm: !!l.xuat_am,
+        slAmMotPhan: amMotPhan(l) ? l.sl_xuat_am : null,
         nguon: nguonDong(l),
       })),
     };
@@ -3516,7 +3522,9 @@ export function VoucherDrawer({
                             {cotLo && (
                               <td className="kna-o-lo">
                                 {l.xuat_am ? (
-                                  <span className="kna-tag kna-tag--canh">Xuất quá tồn</span>
+                                  <span className="kna-tag kna-tag--canh">
+                                    {amMotPhan(l) ? `Xuất quá tồn ${fmtQty(l.sl_xuat_am)} ${tenDv(l.dvt)}` : "Xuất quá tồn"}
+                                  </span>
                                 ) : l.ma_lo ? (
                                   <span className="kna-tag kna-tag--ma">{l.ma_lo}</span>
                                 ) : (
@@ -3545,13 +3553,18 @@ export function VoucherDrawer({
                             </td>
                             {hienGia && (
                               <td className="n kna-so">
-                                {l.xuat_am ? <span className="kna-mo">Chưa có giá</span>
-                                  : l.chua_gia_goc ? <GiaGocKcs gia={null} /> : l.don_gia != null ? money(l.don_gia) : ""}
+                                {l.xuat_am && !amMotPhan(l) ? <span className="kna-mo">Chưa có giá</span>
+                                  : l.chua_gia_goc && !l.xuat_am ? <GiaGocKcs gia={null} /> : l.don_gia != null ? money(l.don_gia) : ""}
                               </td>
                             )}
                             {hienGia && (
                               <td className="n kna-so">
-                                {l.chua_gia_goc ? <span className="kna-mo">Chưa tính</span> : l.thanh_tien != null ? money(l.thanh_tien) : ""}
+                                {amMotPhan(l) && l.thanh_tien != null ? (
+                                  <>
+                                    {money(l.thanh_tien)}
+                                    <span className="kna-dv kna-dv--duoi">chưa gồm {fmtQty(l.sl_xuat_am)} {tenDv(l.dvt)} chưa có giá</span>
+                                  </>
+                                ) : l.chua_gia_goc ? <span className="kna-mo">Chưa tính</span> : l.thanh_tien != null ? money(l.thanh_tien) : ""}
                               </td>
                             )}
                             {hienGiaBan && (

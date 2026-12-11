@@ -1548,8 +1548,10 @@ function OPhieu({ cot, v, tab, onMoYeuCau }: {
     case "giavon":
       return (
         <td className="n">
-          {v.gia_von === 0 && v.lines.some((l) => l.chua_gia_goc) ? (
+          {v.gia_von === 0 && v.lines.some((l) => l.chua_gia_goc && !l.xuat_am) ? (
             <NhanChuaGiaGoc />
+          ) : v.gia_von === 0 && v.lines.some((l) => l.xuat_am) ? (
+            <span className="lds-mu3">Chưa có giá</span>
           ) : v.gia_von != null ? (
             soVN(v.gia_von)
           ) : (
