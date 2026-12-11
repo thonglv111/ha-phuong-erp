@@ -1072,10 +1072,10 @@ export const CFG_KHUON_BE: CatalogConfig = {
   fields: [
     // Hai ô này là HAI CHIỀU LỌC của ô chọn dao ở bước lệnh sản xuất. Khai đủ thì người cấu hình
     // lệnh mở ra chỉ thấy vài con dao đúng khách, đúng loại; bỏ trống thì họ phải lội cả kho.
-    // `size: 200` = trần của nền danh mục. Mặc định chỉ lấy trang đầu, mà ô chọn khách thiếu dòng
-    // thì người ta tưởng chưa có khách đó rồi bỏ trống — đúng thứ làm chiều lọc này vô dụng.
-    { key: "khach_hang_id", label: "Khách hàng", type: "ref", refPrefix: "/api/customers",
-      refParams: { size: 200 }, group: "Nhận diện" },
+    // Ô khách gõ tìm ở máy chủ: danh bạ hơn nghìn khách, nạp trước một trang thì phần còn lại
+    // không chọn được, người ta tưởng chưa có khách đó rồi bỏ trống, làm chiều lọc này vô dụng.
+    { key: "khach_hang_id", label: "Khách hàng", type: "khach-hang", tenKey: "khach_hang_ten",
+      group: "Nhận diện" },
     { key: "loai", label: "Loại", type: "select", group: "Nhận diện",
       options: mapOpt(TOOLING_TYPE), nhanCu: TOOLING_TYPE_CU },
     { key: "so_ke", label: "Số kệ / vị trí lưu", type: "text", group: "Lưu trữ" },

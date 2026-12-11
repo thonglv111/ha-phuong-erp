@@ -13,9 +13,11 @@ export interface FieldDef {
   label: string;
   // `ref-search-ma` = như `ref-search` nhưng lưu MÃ (chuỗi) thay vì id — cho cột trỏ danh mục bằng
   // mã như `don_vi_gia` (quy đổi làm việc trên mã `kg`/`to`, không trên id).
+  // `khach-hang` = ô gõ tìm khách ở máy chủ, lưu id (`ChonKhachHang`), để trống được. KHÔNG khai
+  // `refPrefix`: danh bạ khách quá một trang nên không nạp trước. Tên khách đang chọn đọc ở `tenKey`.
   // `don-vi-them` = mảng MÃ đơn vị khai thêm cạnh ĐVT chính (Giấy · Vật tư khác, `ODonViNhieu`):
   // `refPrefix` trỏ danh mục Đơn vị, `donViChinh` là ô ĐVT chính cùng form.
-  type?: "text" | "number" | "date" | "select" | "checkbox" | "ref" | "ref-multi" | "ref-search" | "ref-search-ma" | "bands" | "nhom_may" | "nhom_may-multi" | "formula" | "vat-tu-cong-doan" | "vat-tu-chip" | "chuan_bi_khoan" | "lich_bao_tri" | "don_vi_toc_do" | "may-cua-cong-doan" | "viec-phat-sinh" | "khoan-cong-doan" | "to-multi" | "don-vi-them" | "gia-ban-dvt" | "don-vi-ban-gia";
+  type?: "text" | "number" | "date" | "select" | "checkbox" | "ref" | "ref-multi" | "ref-search" | "ref-search-ma" | "bands" | "nhom_may" | "nhom_may-multi" | "formula" | "vat-tu-cong-doan" | "vat-tu-chip" | "chuan_bi_khoan" | "lich_bao_tri" | "don_vi_toc_do" | "may-cua-cong-doan" | "viec-phat-sinh" | "khoan-cong-doan" | "to-multi" | "don-vi-them" | "gia-ban-dvt" | "don-vi-ban-gia" | "khach-hang";
   /** Ô `select`: danh sách chọn. Nhận cả HÀM (như `hint`/`an`) cho menu mà nhãn đến MUỘN hơn
    *  lúc khai config — 5 chặng dòng giấy nạp từ `/api/don-vi/tram`, mảng dựng sẵn ở tầm module sẽ
    *  đóng băng lúc bảng còn rỗng. Hàm được gọi MỖI lần vẽ, nên vẽ lại là menu tự đầy. */
@@ -48,6 +50,8 @@ export interface FieldDef {
   /** Ô `don-vi-them`: key của ô ĐVT chính cùng form (mặc định `don_vi_gia`) — nhóm quy đổi của nó
    *  bị ẩn khỏi danh sách thêm. */
   donViChinh?: string;
+  /** Ô `khach-hang`: cột máy chủ ghép sẵn tên khách trên dòng danh sách (vd `khach_hang_ten`). */
+  tenKey?: string;
   refPrefix?: string;           // ref / ref-multi / ref-search: endpoint danh mục nguồn (đổ theo TÊN/MÃ)
   /** `don-vi-them`: mã đơn vị không bỏ được (Giấy: tờ + kg, 18/10/2026). */
   donViBatBuoc?: string[];
