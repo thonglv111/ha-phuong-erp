@@ -4812,6 +4812,8 @@ export interface ThanhPhamOut {
   /** Khuôn có sẵn hay làm mới — sale trả lời ở phiếu tính giá (chốt 04/09/2026). `null` = chưa
    *  chọn (phiếu cũ), engine giữ nguyên lời nhắc. Kế hoạch đọc lại để biết ý định của sale. */
   khuon_nguon: "co_san" | "lam_moi" | null;
+  /** Các khuôn của bước (12/12/2026). `phi_khuon` = tổng tiền các dòng làm mới. */
+  khuons?: (KhuonDongIn & { id: number })[];
   /** Vật tư của BƯỚC này (01/10/2026) — số đã nhập cho chip riêng của từng vật tư. */
   vat_tus: BuocVatTuOut[];
 }
@@ -4966,7 +4968,25 @@ export interface ThanhPhamIn {
   ghi_chu?: string | null;
   phi_khuon?: number;
   khuon_nguon?: "co_san" | "lam_moi" | null;
+  khuons?: KhuonDongIn[] | null;
   vat_tus?: BuocVatTuIn[];
+}
+/** Một khuôn của bước: có sẵn thì chỉ đích danh `khuon_be_id`, làm mới thì gõ kích thước và tiền. */
+export interface KhuonDongIn {
+  nguon: "co_san" | "lam_moi";
+  khuon_be_id?: number | null;
+  loai?: string | null;
+  dai_cm?: number | null;
+  rong_cm?: number | null;
+  chi_phi?: number;
+}
+export interface KhuonCuaKhach {
+  id: number;
+  ma: string;
+  ten: string;
+  loai: string;
+  dai_cm: number | null;
+  rong_cm: number | null;
 }
 /** Input 1 thành phần — mọi field optional + list gia công. */
 export interface ThanhPhanIn {
@@ -15281,6 +15301,10 @@ export const api = {
       const qs = new URLSearchParams({ customer_id: String(customerId), q, size: String(size) });
       if (khachKhac) qs.set("khach_khac", "true");
       return authed<SanPhamTaiBanGoiY[]>(`/api/phieu-tinh-gia/san-pham-tai-ban?${qs.toString()}`, token);
+    },
+    /** Khuôn đang dùng của khách — ô "Có sẵn" ở mục Phí khuôn. */
+    khuonCuaKhach(token: string, customerId: number): Promise<KhuonCuaKhach[]> {
+      return authed<KhuonCuaKhach[]>(`/api/phieu-tinh-gia/khuon-cua-khach?customer_id=${customerId}`, token);
     },
     /** Mã tái bản + cấu hình từng thành phần để nạp vào phiếu. */
     chiTietSanPhamTaiBan(token: string, customerId: number, id: number, khachKhac = false): Promise<SanPhamTaiBanChiTiet> {

@@ -125,7 +125,7 @@ Mũi tên trong sơ đồ nghĩa là ô đầu phải có trước thì ô sau m
 công đoạn nên cần Công đoạn trước.
 
 Bốn danh mục không nằm trong sơ đồ vì không chặn bước nào. Thành phẩm tự sinh khi chốt đơn hàng bán. Khuôn: phiếu
-tính giá chỉ hỏi có sẵn hay làm mới, khuôn bế chọn ở bước lệnh sản xuất. Khai báo kho: kho thành phẩm có sẵn, các
+tính giá cho chọn khuôn có sẵn của khách và gõ phí các khuôn làm mới, bước lệnh sản xuất lấy lại danh sách đó. Khai báo kho: kho thành phẩm có sẵn, các
 kho khác khai trước khi nhập kho lần đầu. Mục thu chi: mục của phần mềm có sẵn, mục riêng thêm khi cần.
 
 % ============================================================
@@ -996,7 +996,8 @@ Kéo xuống:
 
 \so{1} \oo{Bước này cần khuôn}: bật nếu bước này dùng khuôn.
 
-\so{2} \oo{Loại khuôn}, ví dụ khuôn bế.
+\so{2} \oo{Loại khuôn}: tick một hay nhiều loại trong bốn loại Khuôn bế đứt, Khuôn bế nổi, Khuôn ép kim, FIM.
+Bước ép kim kèm bế nổi thì tick cả hai.
 
 \so{3} \oo{Máy chạy được công đoạn này}: máy hiện theo tổ đã tick ở trên. Tốc độ chỉ đọc, muốn sửa thì sửa ở
 danh mục máy (mục \ref{danh-muc-may}). Bấm \oo{Đặt mặc định} dưới máy hay dùng nhất.}
@@ -1072,9 +1073,10 @@ sản lượng. Công thức dùng được biến khoán (mục \ref{phu-luc-ch
 \subsection{Khuôn}\label{danh-muc-khuon}
 
 \begin{boicanh}
-Kho khuôn bế của xưởng. Mỗi khuôn làm riêng cho hình của một sản phẩm, đơn lặp lại thì lấy khuôn cũ ra dùng. Khai
-để tìm lại được khuôn nào của khách nào. Phiếu tính giá không đọc danh mục này, chỉ hỏi khuôn có sẵn hay làm
-mới.
+Kho khuôn của xưởng, gồm bốn loại: Khuôn bế đứt, Khuôn bế nổi, Khuôn ép kim và FIM. Mỗi khuôn làm riêng cho hình
+của một sản phẩm, đơn lặp lại thì lấy khuôn cũ ra dùng. Khai để tìm lại được khuôn nào của khách nào. Phiếu tính
+giá đọc danh mục này: bước cần khuôn liệt kê khuôn của khách đúng loại để tick \oo{Có sẵn}, khuôn chưa có thì
+tick \oo{Làm mới} và gõ phí.
 \end{boicanh}
 
 \canh{0.45}{57-khuon.png}{%
@@ -1085,10 +1087,14 @@ mới.
 \so{2} \oo{Khách hàng}: khuôn của khách nào. Bấm ô rồi gõ tên, số điện thoại hoặc mã số thuế để tìm. Khuôn không của
 riêng khách nào thì để trống, đã chọn thì bấm dấu × để bỏ.
 
-\so{3} \oo{Loại}: hiện chỉ có \oo{Khuôn bế}.
+\so{3} \oo{Loại}: Khuôn bế đứt, Khuôn bế nổi, Khuôn ép kim hoặc FIM.
 
-Ở lệnh sản xuất, bước có bật \oo{Bước này cần khuôn} (mục \ref{danh-muc-cong-doan}) chọn khuôn từ đây, lọc theo
-khách và loại. Chọn làm khuôn mới thì phần mềm tự thêm một dòng ở đây.}
+\so{4} \oo{Dài}, \oo{Rộng} (cm): không bắt buộc, có thì hiện dạng 5,1 × 9,3 cm ở phiếu tính giá.
+
+\so{5} \oo{Phụ trách}: người giữ khuôn, chọn từ danh sách tài khoản.
+
+Phiếu tính giá và lệnh sản xuất, bước có bật \oo{Bước này cần khuôn} (mục \ref{danh-muc-cong-doan}) chọn khuôn
+từ đây, lọc theo khách và theo loại khuôn của bước.}
 
 \Needspace*{16\baselineskip}
 \subsection{Thành phẩm}\label{danh-muc-thanh-pham}
