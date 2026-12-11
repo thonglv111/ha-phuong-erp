@@ -21496,6 +21496,32 @@ def _migrate_ptg_dong_khuon(db: Session) -> None:
 MIGRATIONS.append(("0514_ptg_dong_khuon", _migrate_ptg_dong_khuon))
 
 
+def _migrate_lsx_nhieu_khuon(db: Session) -> None:
+    """0515 (12/12/2026) — bảng `lsx_cong_doan_khuon` (một bước lệnh nhiều khuôn) và cột
+    `lsx_cong_doan.khuon_du_kien` (JSON: khuôn sale định làm mới, không có tiền). Bước cũ có
+    `khuon_be_id` được chép thành MỘT dòng ở bảng mới; cột cũ GIỮ NGUYÊN làm bản phản chiếu khuôn
+    đầu. Idempotent: chỉ chép bước chưa có dòng nào."""
+    from .models.lsx import LsxCongDoanKhuon
+
+    bind = db.connection()
+    insp = inspect(bind)
+    if "lsx_cong_doan" not in set(insp.get_table_names()):
+        return
+    if "khuon_du_kien" not in _existing_columns(insp, "lsx_cong_doan"):
+        db.execute(text("ALTER TABLE lsx_cong_doan ADD COLUMN khuon_du_kien JSON"))
+    LsxCongDoanKhuon.__table__.create(bind=bind, checkfirst=True)
+    db.execute(text(
+        "INSERT INTO lsx_cong_doan_khuon (buoc_id, khuon_be_id, thu_tu) "
+        "SELECT c.id, c.khuon_be_id, 0 FROM lsx_cong_doan c "
+        "WHERE c.khuon_be_id IS NOT NULL AND NOT EXISTS "
+        "(SELECT 1 FROM lsx_cong_doan_khuon k WHERE k.buoc_id = c.id)"
+    ))
+    db.commit()
+
+
+MIGRATIONS.append(("0515_lsx_nhieu_khuon", _migrate_lsx_nhieu_khuon))
+
+
 def _migrate_dong_mua_quy_doi(db: Session) -> None:
     """0521 (12/12/2026) — hai cột NULL trên `purchase_request_lines`: `quy_doi` (1 ĐVT dòng = bao nhiêu
     ĐVT chính của vật tư khác) và `gia_theo` (NULL = giá theo ĐVT dòng, "m2" = giá một mét vuông của sóng).

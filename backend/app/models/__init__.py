@@ -133,7 +133,7 @@ from .phieu_tinh_gia import (
     PhieuTinhGia, PhieuThanhPhan, PhieuThanhPham, PhieuThanhPhamKhuon, SanPhamTaiBan,
 )
 from .nhom_dung_chung import NhomDungChung, NhomDungChungThanhVien
-from .lsx import Lsx, LsxCongDoan, LsxCongDoanVatTu, LsxCongDoanPhuThuoc, LsxDinhKem
+from .lsx import Lsx, LsxCongDoan, LsxCongDoanKhuon, LsxCongDoanVatTu, LsxCongDoanPhuThuoc, LsxDinhKem
 from .bai_ghep import BaiGhep, BaiGhepThanhVien
 from .bai_ghep_cong_doan import BaiGhepCongDoan, BaiGhepCongDoanMap, BaiGhepCongDoanVatTu
 from .xep_lich import XepLichCongDoan
@@ -323,6 +323,7 @@ __all__ = [
     "KhuonBe",
     "Lsx",
     "LsxCongDoan",
+    "LsxCongDoanKhuon",
     "LsxCongDoanVatTu",
     "LsxCongDoanPhuThuoc",
     "LsxDinhKem",

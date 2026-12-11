@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ChipKhuon, ChipLoaiBuoc } from "./ChipBuoc";
+import { ChipKhuon, ChipLoaiBuoc, chipKhuonTuDs } from "./ChipBuoc";
 
 describe("ChipLoaiBuoc", () => {
   it("thuê ngoài → chỉ nói LOẠI bước, KHÔNG đòi nơi làm", () => {
@@ -37,6 +37,16 @@ describe("ChipKhuon", () => {
   it("đã chốt dao → chỉ bày mã", () => {
     render(<ChipKhuon can_khuon khuon={{ ma: "KB-0123" }} />);
     expect(screen.getByText("KB-0123")).toBeTruthy();
+  });
+
+  it("bước nhiều khuôn → mã khuôn đầu kèm +N", () => {
+    render(<ChipKhuon can_khuon khuon={chipKhuonTuDs([{ ma: "KB-1" }, { ma: "KB-2" }, { ma: "KB-3" }])} />);
+    expect(screen.getByText("KB-1 +2")).toBeTruthy();
+  });
+
+  it("bước một khuôn → không có +N", () => {
+    render(<ChipKhuon can_khuon khuon={chipKhuonTuDs([{ ma: "KB-1" }])} />);
+    expect(screen.getByText("KB-1")).toBeTruthy();
   });
 
   it("tổ đã tích nhận → nói 'đã nhận'", () => {

@@ -4732,6 +4732,7 @@ Trả về BA số bằng cách thay `toc_do` bằng `toc_do_max` / `toc_do` / `
 | `loai_buoc` | `String(12)` | — | no | `may` | Snapshot `may|to|thue_ngoai`. |
 | `khuon_nguon` | `String(10)` → `VARCHAR(10)` | — | yes | — | Ý ĐỊNH CỦA SALE về khuôn (`co_san`/`lam_moi`), chép từ `phieu_thanh_pham.khuon_nguon` lúc dựng lệnh (mg `0258`, chốt 04/09/2026). KHÔNG phải quyết định cuối — quyết định cuối là `khuon_be_id`, do kế hoạch chốt. Màn lệnh bày nó ("Sale báo: …") cạnh ô chọn dao để người chốt biết. Câu nhắc lệch (`khuon_lech`) đã gỡ cùng `khuon_be.tinh_trang` (mg `0511`). NULL = phiếu nguồn chưa chọn. **Không backfill**: lệnh đã dựng là ảnh chụp của thời điểm dựng, tra ngược phiếu bây giờ có thể lấy nhầm phiên bản phiếu đã sửa sau đó. |
 | `khuon_phi` | `Numeric(18,2)` | — | no | `0` | Tiền làm khuôn sale đã tính ở phiếu (`phieu_thanh_pham.phi_khuon`), mg `0258`. Chỉ để ĐỐI CHIẾU và bày ở drawer bước — KHÔNG cộng vào tiền của lệnh (giá vốn đã chốt ở phiếu tính giá). 0 = dùng dao cũ hoặc phiếu cũ. |
+| `khuon_du_kien` | `JSON` | — | yes | — | Khuôn sale định LÀM MỚI, chép từ `phieu_thanh_pham_khuon` (dòng `lam_moi`) lúc dựng lệnh (mg `0515`): list `{nguon, khuon_be_id:null, loai, dai_cm, rong_cm}`, KHÔNG có tiền. Chỉ để đối chiếu với khuôn kế hoạch đã gán; khuôn có sẵn đi thẳng vào `lsx_cong_doan_khuon`. |
 | `bat_buoc` | `Boolean` → `BOOLEAN` | — | no | `true` | LUÔN `true` từ 07/09/2026 (mg 0275): bước đã khai trong routing thì phải làm. Drawer không còn ô tick, `LsxCongDoanIn` không còn nhận field. |
 | `so_luong_vao` | `Numeric(14,2)` | — | no | `0` | SL đầu vào bước. |
 | `so_luong_ra` | `Numeric(14,2)` | — | no | `0` | SL đầu ra bước. |
@@ -4921,6 +4922,21 @@ Trả về BA số bằng cách thay `toc_do` bằng `toc_do_max` / `toc_do` / `
 | `payment_voucher_id` | `Integer` | FK `payment_vouchers` CASCADE, idx | no | — | |
 | `phieu_nhan_id` | `Integer` | FK `tgc_phieu_nhan` RESTRICT, idx | no | — | |
 | `amount_vnd` | `BigInteger` | — | no | — | Phần tiền của phiếu chi chia cho phiếu nhận này. |
+
+### `lsx_cong_doan_khuon`
+
+**Purpose:** các khuôn gán cho MỘT bước lệnh (mg `0515`, 12/12/2026) — bước có thể dùng nhiều khuôn, thứ tự là thứ tự kế hoạch chọn. Là nguồn chính; cột cũ `lsx_cong_doan.khuon_be_id` giữ làm bản phản chiếu khuôn đầu để khoán, bàn tổ và snapshot chưa đổi vẫn đọc được. Migration chép `khuon_be_id` cũ thành một dòng cho bước chưa có dòng.
+
+| Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` | **PK** | no | auto | |
+| `buoc_id` | `Integer` | FK→`lsx_cong_doan.id` (CASCADE), IX | no | — | Bước chứa khuôn. |
+| `khuon_be_id` | `Integer` | IX | no | — | Soft → `khuon_be.id`. Chặn xoá khuôn đang dùng ở lệnh (`danh_muc_tham_chieu`). |
+| `thu_tu` | `Integer` | — | no | `0` | Thứ tự trong bước. |
+
+Ràng buộc `uq_lsx_buoc_khuon` (`buoc_id`, `khuon_be_id`): một khuôn chỉ gán một lần cho một bước.
+
+**Tất cả cột:** `id`, `buoc_id`, `khuon_be_id`, `thu_tu`.
 
 ### `lsx_cong_doan_vat_tu`
 

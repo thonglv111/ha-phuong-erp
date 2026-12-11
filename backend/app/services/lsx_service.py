@@ -1279,7 +1279,8 @@ class LsxService:
         ).all()
         return {i: n for i, n in rows}
 
-    def khuon_chon_duoc(self, lsx: Lsx, *, loai: str | None, dang_chon: int | None) -> list[dict]:
+    def khuon_chon_duoc(self, lsx: Lsx, *, loai: str | list[str] | None,
+                        dang_chon: int | list[int] | None) -> list[dict]:
         """Dao mà bước của lệnh này CHỌN ĐƯỢC — đã lọc sẵn hai chiều: khách của lệnh + loại của bước.
 
         Vì sao có endpoint riêng thay vì gọi danh mục Khuôn rồi lọc: (1) lọc ở client là điều chủ
@@ -1301,22 +1302,31 @@ class LsxService:
         dk = [KhuonBe.active.is_(True)]
         if khach_id:
             dk.append(KhuonBe.khach_hang_id == khach_id)
-        if loai:
-            dk.append(KhuonBe.loai == loai)
+        loais = [loai] if isinstance(loai, str) else list(loai or [])
+        if loais:
+            dk.append(KhuonBe.loai.in_(loais))
         rows = list(self.db.execute(
             select(KhuonBe).where(*dk).order_by(KhuonBe.ma)
         ).scalars())
-        if dang_chon and not any(k.id == dang_chon for k in rows):
-            if (cu := self.db.get(KhuonBe, dang_chon)) is not None:
-                rows.insert(0, cu)
+        co = {k.id for k in rows}
+        chon = [dang_chon] if isinstance(dang_chon, int) else list(dang_chon or [])
+        # Khuôn đang chọn LUÔN ở lại, theo đúng thứ tự đã chọn, đứng đầu danh sách.
+        giu = []
+        for kid in chon:
+            if kid and kid not in co and (cu := self.db.get(KhuonBe, kid)) is not None:
+                giu.append(cu)
+                co.add(kid)
+        rows = giu + rows
         return [
-            # `loai` phải trả về: màn lọc tiếp theo loại của TỪNG BƯỚC trên danh sách đã rút gọn
-            # này (nay chỉ còn khuôn bế, nhưng dòng ép kim cũ vẫn mang loại riêng), nạp một lần dùng chung.
-            {"id": k.id, "ma": k.ma, "ten": k.ten, "loai": k.loai}
+            # `loai` + kích thước phải trả về: ô chọn nhóm theo loại và hiện `5,1 × 9,3 cm`.
+            {"id": k.id, "ma": k.ma, "ten": k.ten, "loai": k.loai,
+             "dai_cm": None if k.dai_cm is None else float(k.dai_cm),
+             "rong_cm": None if k.rong_cm is None else float(k.rong_cm)}
             for k in rows
         ]
 
-    def tao_khuon_cho_lenh(self, lsx: Lsx, *, ten: str, loai: str | None, actor) -> dict:
+    def tao_khuon_cho_lenh(self, lsx: Lsx, *, ten: str, loai: str | None, actor,
+                           dai_cm: float | None = None, rong_cm: float | None = None) -> dict:
         """Nhánh "làm dao mới": đẻ một dòng trong danh mục Khuôn.
 
         KHÁCH lấy từ chính lệnh, LOẠI lấy từ cờ của bước — không hỏi lại người dùng thứ hệ thống
@@ -1335,6 +1345,8 @@ class LsxService:
             {
                 "ten": ten,
                 "loai": loai,
+                "dai_cm": dai_cm,
+                "rong_cm": rong_cm,
                 "khach_hang_id": getattr(order, "customer_id", None) if order else None,
                 # Ai phụ trách LỆNH thì phụ trách khuôn, không lấy người bấm (có tạo hộ).
                 "nguoi_phu_trach_id": lsx.nguoi_phu_trach_id,
@@ -1342,7 +1354,9 @@ class LsxService:
             },
             getattr(actor, "id", None),
         )
-        return {"id": k.id, "ma": k.ma, "ten": k.ten, "loai": k.loai}
+        return {"id": k.id, "ma": k.ma, "ten": k.ten, "loai": k.loai,
+                "dai_cm": None if k.dai_cm is None else float(k.dai_cm),
+                "rong_cm": None if k.rong_cm is None else float(k.rong_cm)}
 
     def _khuon_map(self, ids: set[int]) -> dict[int, dict]:
         """Dao của các bước (mã · tên ấn phẩm) — nạp LÔ, không tra từng bước (routing 10 bước =
@@ -1355,8 +1369,9 @@ class LsxService:
         rows = self.db.execute(select(KhuonBe).where(KhuonBe.id.in_(ids))).scalars()
         return {
             k.id: {
-                "khuon_be_ma": k.ma,
-                "khuon_be_ten": k.ten,
+                "id": k.id, "ma": k.ma, "ten": k.ten, "loai": k.loai,
+                "dai_cm": None if k.dai_cm is None else float(k.dai_cm),
+                "rong_cm": None if k.rong_cm is None else float(k.rong_cm),
             }
             for k in rows
         }
@@ -1594,6 +1609,16 @@ class LsxService:
                 # con dao (`khuon_be_id`); hai thứ đứng cạnh nhau để so ra chỗ lệch.
                 "khuon_nguon": row.get("khuon_nguon"),
                 "khuon_phi": float(row.get("phi_khuon") or 0),
+                # Khuôn CÓ SẴN sale đã tick vào thẳng bước; khuôn LÀM MỚI chỉ thành ý định (không tiền).
+                "khuon_co_san_ids": [
+                    k["khuon_be_id"] for k in (row.get("khuons") or [])
+                    if k.get("nguon") == "co_san" and k.get("khuon_be_id")
+                ],
+                "khuon_du_kien": [
+                    {"nguon": "lam_moi", "khuon_be_id": None, "loai": k.get("loai"),
+                     "dai_cm": k.get("dai_cm"), "rong_cm": k.get("rong_cm")}
+                    for k in (row.get("khuons") or []) if k.get("nguon") == "lam_moi"
+                ],
                 # Đơn vị KHAI ở danh mục — bảng "lệnh dự kiến" cần chúng để nói số tờ bằng đúng
                 # tên xưởng đặt. Chỉ là NHÃN ở đây; hệ số quy đổi vẫn do `_don_vi_theo_buoc` lo.
                 "don_vi_vao": cd.get("don_vi_vao"),
@@ -1940,10 +1965,13 @@ class LsxService:
                     nhom=r.get("nhom"),
                     khuon_nguon=r.get("khuon_nguon"),
                     khuon_phi=r.get("khuon_phi") or 0,
+                    khuon_du_kien=r.get("khuon_du_kien") or None,
                     # Khởi tạo rỗng: không thì `cur.phu_thuoc.append` ở dưới lazy-load từng bước (1 câu/bước).
                     phu_thuoc=[],
                     **d,
                 ))
+                if r.get("khuon_co_san_ids"):
+                    lsx.cong_doans[-1].dat_khuons(list(r["khuon_co_san_ids"]))
             # Số lượng từng bước là DẪN XUẤT — chạy chuỗi ngược ngay sau khi dựng đủ routing.
             self._ap_chuoi_nguoc(lsx)
             # ...rồi mới bung VẬT TƯ của công đoạn: `_vat_tu_bung` cần `so_luong_vao` của bước để
@@ -2086,7 +2114,7 @@ class LsxService:
             # cho MỌI bước — cùng lẽ với bước thuê ngoài lẻ ở trên.
             can_dc, loai_dc = co_dung_cu.get(cd.cong_doan_id, (False, None))
             if (cd.loai_buoc != LB_THUE_NGOAI and not tron_goi and can_chot_khuon(can_dc, loai_dc)
-                    and cd.khuon_be_id is None):
+                    and not cd.khuon_ids):
                 buoc.setdefault("thieu_khuon", []).append(cd.id)
         # Thứ tự mã giữ như trước: nhà gia công → tổ/máy → khuôn, theo bước đầu tiên dính.
         thieu.extend(buoc)
@@ -3233,7 +3261,7 @@ class LsxService:
             may_ids.add(lsx.may_id)
         dept_names = self._dept_names(dept_ids)
         may_names = self._may_names(may_ids)
-        khuon_map = self._khuon_map({cd.khuon_be_id for cd in lsx.cong_doans})
+        khuon_map = self._khuon_map({i for cd in lsx.cong_doans for i in cd.khuon_ids})
         thieu, thieu_buoc = self._kiem_thieu_lan_nay(lsx)
         ptg_id = ptg_ma = None
         tp = self._thanh_phan(lsx.phieu_thanh_phan_id)
@@ -3393,8 +3421,8 @@ class LsxService:
                                                getattr(cd_obj, "tooling_types", None)),
             "tooling_types": list(getattr(cd_obj, "tooling_types", None) or []),
             # Con dao của bước + thông tin bày cho thợ. Nạp theo LÔ ở `_khuon_map`, không tra ở đây.
-            "khuon_be_id": cd.khuon_be_id,
-            **(khuon_map or {}).get(cd.khuon_be_id, {}),
+            "khuons": [(khuon_map or {})[i] for i in cd.khuon_ids if i in (khuon_map or {})],
+            "khuon_du_kien": list(cd.khuon_du_kien or []),
             # Ý định của sale chép từ phiếu tính giá.
             "khuon_nguon": cd.khuon_nguon,
             "khuon_phi": _f(cd.khuon_phi),
@@ -3809,7 +3837,7 @@ class LsxService:
     # còn cột trong DB nhưng không nhận từ client và engine không đọc.
     # `bat_buoc` rời bộ này 07/09/2026: mọi bước trong routing đều bắt buộc, cột do server giữ TRUE.
     _ROUTING_FIELD_THUAN = (
-        "may_id", "khuon_be_id", "so_luot_chay",
+        "may_id", "so_luot_chay",
         # SỐ GIỜ KẾ HOẠCH của bước TỔ (mg `0319`) — số gõ tay, KHÔNG kế thừa từ đâu cả, nên nó
         # thuộc bộ "nhận thẳng" này. Thay chỗ `so_nhan_cong_tieu_chuan` (kíp chuẩn) đã gỡ.
         "so_gio_ke_hoach", "phat_sinh_phut",
@@ -3819,9 +3847,41 @@ class LsxService:
         # Nhà gia công không thuộc bước (gỡ mg 0483) — chọn lúc lập đơn ở màn Thuê gia công.
     )
     _ROUTING_FIELD_NULLABLE = {
-        "may_id", "khuon_be_id", "chay_phut",
+        "may_id", "chay_phut",
         "ghi_chu",
     }
+
+    def _ap_khuons(self, row: LsxCongDoan, d: dict, cd_obj, *, doi_cong_doan: bool) -> None:
+        """Ghi các khuôn của bước từ `khuon_be_ids` client gửi; đổi công đoạn thì gỡ khuôn sai loại.
+
+        Không gửi `khuon_be_ids` = giữ nguyên danh sách hiện có (bước lưu lại các ô khác không
+        được mất khuôn). Gửi `[]` = bỏ hết. Loại khuôn đúng là loại công đoạn của bước khai: đổi
+        công đoạn sang cái khác thì khuôn không còn hợp loại bị gỡ, khuôn hợp loại ở lại.
+        """
+        from ..models.khuon_be import KhuonBe
+
+        if "khuon_be_ids" in d and d["khuon_be_ids"] is not None:
+            ids = [int(i) for i in d["khuon_be_ids"]]
+            if len(ids) != len(set(ids)):
+                raise LsxValidationError("Một khuôn không được chọn trùng trong cùng một bước")
+            co = {k for (k,) in self.db.execute(
+                select(KhuonBe.id).where(KhuonBe.id.in_(ids))).all()} if ids else set()
+            if (thieu := [i for i in ids if i not in co]):
+                raise LsxValidationError(
+                    f"Khuôn #{thieu[0]} không tồn tại — chọn lại khuôn trong danh sách.")
+            row.dat_khuons(ids)
+            return
+        if doi_cong_doan and row.khuon_ids:
+            loais = ({t for t in (cd_obj.tooling_types or []) if t in TOOLING_CO_KHO}
+                     if cd_obj is not None and cd_obj.requires_tooling else set())
+            if not loais:
+                row.dat_khuons([])
+                return
+            loai_cua = {i: l for i, l in self.db.execute(
+                select(KhuonBe.id, KhuonBe.loai).where(KhuonBe.id.in_(row.khuon_ids))).all()}
+            giu = [i for i in row.khuon_ids if loai_cua.get(i) in loais]
+            if giu != row.khuon_ids:
+                row.dat_khuons(giu)
 
     def _roi_khay_xep_lich(self, lsx: Lsx) -> None:
         """Lệnh rời khay Chờ xếp lịch (về Nháp / Chờ bổ sung) thì bỏ luôn mốc giờ đã đặt.
@@ -4117,6 +4177,7 @@ class LsxService:
             for f in self._ROUTING_FIELD_THUAN:
                 if f in d and (d.get(f) is not None or f in self._ROUTING_FIELD_NULLABLE):
                     setattr(row, f, d[f])
+            self._ap_khuons(row, d, cd_obj, doi_cong_doan=(not buoc_moi and old_cd_id != cd_id))
             # ĐƠN VỊ + SỐ LƯỢNG (10/09/2026): nhận từ client cho bước NGOÀI dòng giấy — ghi kẽm đếm
             # bản kẽm theo số màu của TỪNG đơn, không có công thức chung nào ở danh mục nói hộ.
             # Bước TRÊN dòng giấy gửi lên cũng vô hại: `_ap_chuoi_nguoc` ở cuối hàm ghi đè cả bốn ô

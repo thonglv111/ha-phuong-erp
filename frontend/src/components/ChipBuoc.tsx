@@ -62,6 +62,14 @@ export interface KhuonChip {
   ten?: string | null;
   /** Tổ đã tích "đã nhận khuôn" — chỉ có nghĩa ở các màn xưởng. */
   da_nhan?: boolean;
+  /** Số khuôn còn lại ngoài khuôn đầu: bước nhiều khuôn hiện mã đầu kèm `+2`. */
+  them?: number;
+}
+
+/** Các khuôn của bước → chip: mã khuôn đầu, phần còn lại gộp thành số `+N`. */
+export function chipKhuonTuDs(ds?: { ma?: string | null }[] | null, da_nhan = false): KhuonChip {
+  const co = (ds ?? []).filter((k) => k.ma);
+  return { ma: co[0]?.ma ?? null, them: Math.max(0, co.length - 1), da_nhan };
 }
 
 export function ChipKhuon({
@@ -83,9 +91,9 @@ export function ChipKhuon({
     chu = "chưa chốt khuôn";
   } else if (khuon.da_nhan) {
     cls = "nhan";
-    chu = `${khuon.ma} đã nhận`;
+    chu = `${khuon.ma}${khuon.them ? ` +${khuon.them}` : ""} đã nhận`;
   } else {
-    chu = String(khuon.ma);
+    chu = `${khuon.ma}${khuon.them ? ` +${khuon.them}` : ""}`;
   }
   return (
     <span className={`chip-khuon chip-khuon--${cls}`}>
@@ -100,6 +108,8 @@ export interface NhanBuoc {
   loai_buoc?: string | null;
   nha_cung_cap?: string | null;
   khuon_ma?: string | null;
+  /** Mã mọi khuôn của bước (bước nhiều khuôn). Vắng thì chỉ có `khuon_ma`. */
+  khuon_mas?: string[] | null;
   khuon_da_nhan?: boolean;
 }
 
@@ -109,6 +119,7 @@ export function nhanKhuon(n?: NhanBuoc | null): KhuonChip {
   return {
     ma: n?.khuon_ma ?? null,
     da_nhan: n?.khuon_da_nhan ?? false,
+    them: Math.max(0, (n?.khuon_mas?.length ?? 0) - 1),
   };
 }
 

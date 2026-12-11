@@ -9,6 +9,8 @@ import type {
   LsxCongDoan,
   LsxCongDoanBody,
   LsxLoaiBuoc,
+  KhuonCuaBuoc,
+  KhuonDuKien,
 } from "../api/client";
 
 /** DANH MỤC chứa món của một dòng vật tư ở bước: `"giay"` = NVL chính (người lập lệnh tự chọn từ
@@ -51,13 +53,13 @@ export interface EditRow {
    *  `khuon_be_id` là thứ người cấu hình lệnh chọn; bốn field còn lại là ảnh chụp để bày cho thợ. */
   requires_tooling: boolean;
   tooling_types: string[];
-  khuon_be_id: number | null;
-  khuon_be_ma: string | null;
-  khuon_be_ten: string | null;
+  /** Các khuôn đã gán cho bước, theo thứ tự chọn — thứ người cấu hình lệnh chọn và gửi lên. */
+  khuons: KhuonCuaBuoc[];
   /** Ý ĐỊNH của sale về khuôn, chép từ phiếu tính giá lúc dựng lệnh — CHỈ ĐỌC. Không phải quyết
-   *  định cuối (quyết định cuối là `khuon_be_id` do kế hoạch chốt); đứng cạnh nhau để so được. */
+   *  định cuối (quyết định cuối là `khuons` do kế hoạch chốt); đứng cạnh nhau để so được. */
   khuon_nguon: "co_san" | "lam_moi" | null;
   khuon_phi: number;
+  khuon_du_kien: KhuonDuKien[];
   // số lượng & hao hụt
   so_luong_vao: string;
   so_luong_ra: string;
@@ -180,11 +182,10 @@ export function toEdit(cd: LsxCongDoan): EditRow {
     da_bat_dau: !!cd.da_bat_dau,
     requires_tooling: !!cd.requires_tooling,
     tooling_types: cd.tooling_types ?? [],
-    khuon_be_id: cd.khuon_be_id ?? null,
-    khuon_be_ma: cd.khuon_be_ma ?? null,
-    khuon_be_ten: cd.khuon_be_ten ?? null,
+    khuons: cd.khuons ?? [],
     khuon_nguon: cd.khuon_nguon ?? null,
     khuon_phi: Number(cd.khuon_phi) || 0,
+    khuon_du_kien: cd.khuon_du_kien ?? [],
     so_luong_vao: s(cd.so_luong_vao),
     so_luong_ra: s(cd.so_luong_ra),
     // ĐỂ TRỐNG là một CÂU TRẢ LỜI ("bước ngoài dòng giấy" — ghi kẽm, đóng thùng), không phải
@@ -362,9 +363,8 @@ export function emptyRow(): EditRow {
   return {
     key: newKey(), id: null, cong_doan_id: null, ten: "", nhom: null, loai_buoc: "may",
     department_id: null, department_ten: null, bo_phan_chon: [], may_id: null, da_bat_dau: false,
-    requires_tooling: false, tooling_types: [], khuon_be_id: null, khuon_be_ma: null,
-    khuon_be_ten: null,
-    khuon_nguon: null, khuon_phi: 0,
+    requires_tooling: false, tooling_types: [], khuons: [],
+    khuon_nguon: null, khuon_phi: 0, khuon_du_kien: [],
     so_luong_vao: "", so_luong_ra: "", don_vi_vao: "to", don_vi_ra: "to",
     tren_dong_giay: true, he_so_quy_doi: "",
     hao_hut: "", hao_hut_pct: "", so_luot_chay: "",
@@ -502,7 +502,7 @@ export function toBody(rows: EditRow[]): LsxCongDoanBody[] {
       // Thuê ngoài không tổ, không máy, không vật tư — gửi rỗng để khỏi lệch với server.
       department_id: ngoai ? null : r.department_id,
       may_id: ngoai ? null : r.may_id,
-      khuon_be_id: r.khuon_be_id,
+      khuon_be_ids: r.khuons.map((k) => k.id),
       so_luong_vao: n(r.so_luong_vao),
       so_luong_ra: n(r.so_luong_ra),
       don_vi_vao: r.don_vi_vao,

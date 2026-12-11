@@ -400,17 +400,17 @@ export function LsxDetailView({
    *  Khách + loại lấy từ chính lệnh và bước, không hỏi lại: người cấu hình lệnh không nên phải gõ
    *  lại thứ hệ thống đã biết. Nạp lại danh sách ngay để dao vừa tạo có mặt cho các bước khác. */
   const taoKhuon = useCallback(
-    async (input: { ten: string; loai: string | null }) => {
+    async (input: { ten: string; loai: string | null; dai_cm?: number | null; rong_cm?: number | null }) => {
       if (!token) throw new Error("Chưa đăng nhập.");
       const row = await api.lsx.taoKhuonChoLenh(token, lsxId, {
-        ten: input.ten, loai: input.loai,
+        ten: input.ten, loai: input.loai, dai_cm: input.dai_cm ?? null, rong_cm: input.rong_cm ?? null,
       });
       // Nhét NGAY dòng vừa tạo vào danh sách, ĐỪNG chỉ đợi `napKhuon()`: nó không await được (chỗ
       // gọi cần `id` trả về ngay để gán vào bước), nên có một khe mà bước đã trỏ vào dao mới trong
       // khi danh sách chưa có nó — chip in ra "#7" trống trơn đúng như lỗi vừa gặp.
       setKhuonRefs((prev) => [...(prev ?? []), row]);
       napKhuon();
-      return row.id;
+      return row;
     },
     [token, lsxId, napKhuon],
   );

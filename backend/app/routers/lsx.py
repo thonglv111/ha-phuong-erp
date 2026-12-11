@@ -510,9 +510,12 @@ def khuon_chon_duoc(
     authz: Authz,
     user: Annotated[User, Depends(require_permission(MODULE, "read"))],
     loai: str | None = None,
-    dang_chon: int | None = None,
+    dang_chon: str | None = None,
 ) -> list[dict]:
-    """Dao chọn được cho một bước — đã lọc theo KHÁCH của lệnh + LOẠI của bước (xem service).
+    """Khuôn chọn được cho một bước — đã lọc theo KHÁCH của lệnh + LOẠI của bước (xem service).
+
+    `loai` và `dang_chon` nhận nhiều giá trị cách nhau dấu phẩy (bước có nhiều loại khuôn, nhiều
+    khuôn đang chọn).
 
     Gác bằng quyền `lenh_san_xuat.read` chứ không phải quyền màn Khuôn: người cấu hình lệnh phải
     chọn được dao mà không cần cấp thêm quyền vào danh mục — đây là danh sách rút gọn của đúng
@@ -524,7 +527,12 @@ def khuon_chon_duoc(
     except Exception as exc:
         raise _map(exc)
     _guard_scope(db, lsx, user, authz)
-    return svc.khuon_chon_duoc(lsx, loai=loai, dang_chon=dang_chon)
+    loais = [x for x in (loai or "").split(",") if x.strip()]
+    try:
+        chon = [int(x) for x in (dang_chon or "").split(",") if x.strip()]
+    except ValueError:
+        raise HTTPException(status_code=400, detail="dang_chon chỉ nhận danh sách số, cách nhau dấu phẩy")
+    return svc.khuon_chon_duoc(lsx, loai=loais, dang_chon=chon)
 
 
 @router.post("/{lsx_id}/khuon-moi", status_code=201)
@@ -550,6 +558,7 @@ def tao_khuon_cho_lenh(
     try:
         return svc.tao_khuon_cho_lenh(
             lsx, ten=payload.ten, loai=payload.loai, actor=user,
+            dai_cm=payload.dai_cm, rong_cm=payload.rong_cm,
         )
     except Exception as exc:
         raise _map(exc)

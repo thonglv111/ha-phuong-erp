@@ -542,9 +542,13 @@ def render_pdf(
             o_phu.append(Paragraph(
                 f'<font color="#777777">Lấy</font>&nbsp;{_xml_escape(f"{ten} {_so(sl)} {dv(ma_dv)}".strip())}',
                 s_vt))
-        k_ma = (node.get("khuon_be_ma") or "").strip()
-        if k_ma:
-            o_phu.append(p(f"Khuôn {k_ma}", s_phu))
+        # Mỗi khuôn một dòng: thợ cầm tờ giấy đi lấy đủ khuôn, kèm kích thước nếu có.
+        for k in node.get("khuons") or []:
+            k_ma = (k.get("ma") or "").strip()
+            if k_ma:
+                cm = (f" {_so(k['dai_cm'])} × {_so(k['rong_cm'])} cm"
+                      if k.get("dai_cm") and k.get("rong_cm") else "")
+                o_phu.append(p(f"Khuôn {k_ma}{cm}", s_phu))
         if node["id"] in cho:
             o_phu.append(p(cho[node["id"]], s_phu))
 

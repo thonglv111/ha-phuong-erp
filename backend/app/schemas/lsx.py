@@ -221,6 +221,9 @@ class KhuonMoiIn(BaseModel):
 
     ten: str = Field(min_length=1, max_length=200)
     loai: str | None = None
+    #: Kích thước (cm), không bắt buộc.
+    dai_cm: float | None = Field(default=None, gt=0)
+    rong_cm: float | None = Field(default=None, gt=0)
     # 🔴 `ngay_ve_du_kien` ĐÃ GỠ (mg `0293`) — dao mới không kèm ngày nào.
 
 
@@ -249,8 +252,9 @@ class LsxCongDoanIn(BaseModel):
     # danh mục Tiêu chí KCS gắn theo công đoạn — xem `docs/design-kcs-theo-cong-doan.md` mục 5.
     department_id: int | None = None
     may_id: int | None = None
-    #: Con dao của bước (`khuon_be.id`). Gửi null = bỏ gán.
-    khuon_be_id: int | None = None
+    #: Các khuôn của bước (`khuon_be.id`), đúng thứ tự kế hoạch chọn. Gửi `[]` = bỏ hết, KHÔNG gửi
+    #: = giữ nguyên.
+    khuon_be_ids: list[int] | None = None
 
     # ⚠️ `piece_rate_id` GỠ 18/09/2026 (mg `0320`): bước lệnh thôi chọn đầu việc khoán. Việc khoán
     #    chọn LÚC GHI MẺ ở bàn tổ, nơi thợ biết mình vừa làm gì.
@@ -301,12 +305,13 @@ class LsxCongDoanOut(BaseModel):
     # thợ, server ghép sẵn nên màn khỏi tra danh mục Khuôn.
     requires_tooling: bool = False
     tooling_types: list[str] = []
-    khuon_be_id: int | None = None
-    khuon_be_ma: str | None = None
-    khuon_be_ten: str | None = None
+    #: Các khuôn đã gán: `[{id, ma, ten, loai, dai_cm, rong_cm}]`, theo thứ tự chọn.
+    khuons: list[dict] = Field(default_factory=list)
     # Ý ĐỊNH của sale chép từ phiếu tính giá.
     khuon_nguon: str | None = None
     khuon_phi: float = 0
+    #: Khuôn sale định làm mới: `[{nguon, khuon_be_id, loai, dai_cm, rong_cm}]`, không có tiền.
+    khuon_du_kien: list[dict] = Field(default_factory=list)
 
     so_luong_vao: float
     so_luong_ra: float
