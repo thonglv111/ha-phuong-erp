@@ -102,6 +102,8 @@ export function fromRequest(row: PurchaseRequestRow): FormState {
       expected_unit_price: line.expected_unit_price,
       discount_percent: line.discount_percent,
       vat_percent: line.vat_percent,
+      quy_doi: line.quy_doi ?? null,
+      gia_theo: line.gia_theo ?? null,
       note: line.note ?? "",
       // Phiếu đã tồn tại thì mọi dòng đều thuộc NCC của phiếu — không tách nữa.
       supplier_id: row.supplier_id,
@@ -120,23 +122,28 @@ export function fromRequest(row: PurchaseRequestRow): FormState {
   };
 }
 
+/** Đơn giá để nhân số lượng: sóng đếm tờ giá theo m² thì giá m² × rộng × dài (mm) ÷ 1.000.000,
+ *  chưa làm tròn — cùng công thức `don_gia_theo_dvt` ở máy chủ (số tiền cuối do máy chủ chốt). */
+export function donGiaDvt(line: Pick<PurchaseRequestLineInput, "expected_unit_price" | "gia_theo" | "kho_rong" | "kho_dai">): number {
+  const gia = Number(line.expected_unit_price) || 0;
+  if (line.gia_theo !== "m2") return gia;
+  return (gia * (Number(line.kho_rong) || 0) * (Number(line.kho_dai) || 0)) / 1_000_000;
+}
+
 export function lineTotal(line: PurchaseRequestLineInput): number {
-  const base =
-    (Number(line.quantity) || 0) * (Number(line.expected_unit_price) || 0);
+  const base = (Number(line.quantity) || 0) * donGiaDvt(line);
   const discount = lineDiscountAmount(line);
   const taxable = Math.max(0, base - discount);
   return Math.round(taxable + lineVatAmount(line));
 }
 
 export function lineDiscountAmount(line: PurchaseRequestLineInput): number {
-  const base =
-    (Number(line.quantity) || 0) * (Number(line.expected_unit_price) || 0);
+  const base = (Number(line.quantity) || 0) * donGiaDvt(line);
   return Math.round((base * (Number(line.discount_percent) || 0)) / 100);
 }
 
 export function lineVatAmount(line: PurchaseRequestLineInput): number {
-  const base =
-    (Number(line.quantity) || 0) * (Number(line.expected_unit_price) || 0);
+  const base = (Number(line.quantity) || 0) * donGiaDvt(line);
   const taxable = Math.max(0, base - lineDiscountAmount(line));
   return Math.round((taxable * (Number(line.vat_percent) || 0)) / 100);
 }
@@ -446,6 +453,9 @@ export function tienTheoSoLuong(
     unit: line.unit,
     quantity: qty,
     expected_unit_price: line.expected_unit_price,
+    gia_theo: line.gia_theo ?? null,
+    kho_rong: line.kho_rong,
+    kho_dai: line.kho_dai,
     discount_percent: line.discount_percent,
     vat_percent: line.vat_percent,
   });

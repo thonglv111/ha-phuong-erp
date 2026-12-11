@@ -362,9 +362,10 @@ function CotPhai({
   onLoi: (msg: string | null) => void;
 }) {
   const khongDuyet = useTat()("duyet_don_mua");
-  const tienHang = row.lines.reduce((t, l) => t + l.quantity * l.expected_unit_price, 0);
+  const gia = (l: (typeof row.lines)[number]) => l.don_gia_dvt ?? l.expected_unit_price;
+  const tienHang = row.lines.reduce((t, l) => t + l.quantity * gia(l), 0);
   const tienGiam = row.lines.reduce(
-    (t, l) => t + Math.round((l.quantity * l.expected_unit_price * (l.discount_percent || 0)) / 100),
+    (t, l) => t + Math.round((l.quantity * gia(l) * (l.discount_percent || 0)) / 100),
     0,
   );
   const tienVat = Math.max(0, row.total_estimate - (tienHang - tienGiam));
@@ -654,6 +655,7 @@ function TabMatHang({ row, coHangVe, onMoLenh }: { row: PurchaseRequestRow; coHa
                     )}
                     <td className="n">
                       {so(l.expected_unit_price)}
+                      {l.gia_theo === "m2" && <span className="mh-tag">đ/m²</span>}
                       {l.discount_percent > 0 && <span className="mh-tag">CK {l.discount_percent}%</span>}
                     </td>
                     <td className="n">{l.vat_percent}%</td>

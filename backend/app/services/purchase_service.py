@@ -279,10 +279,21 @@ def _doc_kho(get, hang_loai: str | None, *, de_trong: bool = False) -> tuple[int
     return chuan_kho(r, d)
 
 
+def don_gia_theo_dvt(line) -> Decimal:
+    """Đơn giá để NHÂN VỚI SỐ LƯỢNG của dòng mua, chưa làm tròn (mg 0521): dòng sóng đếm tờ giá theo m²
+    thì `giá m² × rộng × dài (mm) / 1.000.000`, còn lại chính đơn giá. NƠI DUY NHẤT đổi đơn giá dòng ra
+    đơn giá theo đơn vị đếm: mọi nơi tính tiền dòng mua đi qua đây, chỉ làm tròn MỘT lần ở tiền hàng của
+    dòng (`_purchase_line_amounts`)."""
+    gia = Decimal(int(line.expected_unit_price or 0))
+    if getattr(line, "gia_theo", None) == GIA_THEO_M2:
+        return gia * Decimal(int(line.kho_rong or 0)) * Decimal(int(line.kho_dai or 0)) / Decimal(1_000_000)
+    return gia
+
+
 def _purchase_line_amounts(
     *,
     quantity: float,
-    unit_price: int,
+    unit_price: "Decimal | int",
     discount_percent: float,
     vat_percent: float,
 ) -> tuple[int, int, int, int]:
@@ -386,7 +397,7 @@ def phan_bo_du_dot(row) -> dict[int, dict]:
     dong_dat = {
         line.id: (
             float(line.quantity),
-            int(line.expected_unit_price),
+            don_gia_theo_dvt(line),
             float(line.discount_percent or 0),
             float(line.vat_percent or 0),
         )
@@ -671,7 +682,7 @@ def purchase_money(row) -> dict:
     total = 0
     received_total = 0
     for line in row.lines:
-        unit_price = int(line.expected_unit_price)
+        unit_price = don_gia_theo_dvt(line)
         discount_percent = float(line.discount_percent or 0)
         vat_percent = float(line.vat_percent or 0)
         _, _, _, line_total = _purchase_line_amounts(
@@ -3182,7 +3193,7 @@ class PurchaseService:
         tong_moi = sum(
             _purchase_line_amounts(
                 quantity=float(ln.quantity),
-                unit_price=int(ln.expected_unit_price),
+                unit_price=don_gia_theo_dvt(ln),
                 discount_percent=float(ln.discount_percent or 0),
                 vat_percent=float(ln.vat_percent or 0),
             )[3]
@@ -3819,7 +3830,7 @@ class PurchaseService:
                 "bai_ghep_id": mot["id"] if mot and mot["loai"] == "bai" else None,
                 "dvt": pl.unit,
                 "sl_de_nghi": float(dl.quantity),
-                "don_gia": int(pl.expected_unit_price or 0),
+                "don_gia": int(round(don_gia_theo_dvt(pl))),
                 "ghi_chu": ghi_chu[:500] or None,
                 "kho_rong": kho["kho_rong"],
                 "kho_dai": kho["kho_dai"],
@@ -4487,11 +4498,12 @@ class PurchaseService:
             sk = so_kho.get(line.id) or {}
             qty = float(line.quantity)
             unit_price = int(line.expected_unit_price)
+            don_gia_dvt = don_gia_theo_dvt(line)
             discount_percent = float(line.discount_percent or 0)
             vat_percent = float(line.vat_percent or 0)
             _, discount_amount, vat_amount, line_total = _purchase_line_amounts(
                 quantity=qty,
-                unit_price=unit_price,
+                unit_price=don_gia_dvt,
                 discount_percent=discount_percent,
                 vat_percent=vat_percent,
             )
@@ -4505,6 +4517,7 @@ class PurchaseService:
                         None if line.received_quantity is None else float(line.received_quantity)
                     ),
                     "expected_unit_price": unit_price,
+                    "don_gia_dvt": float(don_gia_dvt),
                     "discount_percent": discount_percent,
                     "discount_amount": discount_amount,
                     "vat_percent": vat_percent,
@@ -4661,6 +4674,16 @@ class PurchaseService:
                             int(line_by_id[dl.purchase_request_line_id].expected_unit_price or 0)
                             if dl.purchase_request_line_id in line_by_id
                             else 0
+                        ),
+                        "gia_theo": (
+                            line_by_id[dl.purchase_request_line_id].gia_theo
+                            if dl.purchase_request_line_id in line_by_id
+                            else None
+                        ),
+                        "don_gia_dvt": (
+                            float(don_gia_theo_dvt(line_by_id[dl.purchase_request_line_id]))
+                            if dl.purchase_request_line_id in line_by_id
+                            else 0.0
                         ),
                         "thanh_tien": int(
                             chia_dot.get(d.id, {}).get("lines", {}).get(dl.id, {}).get("thanh_tien", 0)

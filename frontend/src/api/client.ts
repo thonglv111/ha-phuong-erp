@@ -7984,6 +7984,10 @@ export interface PurchaseRequestLineInput {
   discount_percent: number;
   vat_percent: number;
   note?: string | null;
+  /** Dòng vật tư khác mua theo đơn vị của NCC (thùng…): "1 thùng = [quy_doi] kg". Chỉ gửi khi cần. */
+  quy_doi?: number | null;
+  /** "m2" = `expected_unit_price` là giá MỘT m² (sóng đếm tờ); null = giá một đơn vị đếm. */
+  gia_theo?: "m2" | null;
   /** Dòng YCMH đẻ ra dòng này — nền cho "tình trạng từng sản phẩm" ở chi tiết yêu cầu. */
   department_request_line_id?: number | null;
   /** Khổ MUA (mm) của giấy — hai cạnh hoặc chỉ rộng. Không gửi ⇒ server chép khổ cần của dòng
@@ -8284,6 +8288,8 @@ export interface PayableDeliveryLineRow {
   quantity: number;
   /** Đơn giá đã chốt trên phiếu mua (04/09/2026). */
   unit_price: number;
+  /** "m2" ⇒ `unit_price` là giá một m² của sóng đếm tờ. */
+  gia_theo?: "m2" | null;
   /** Thành tiền THẬT của dòng trong đợt này — sau chiết khấu/VAT, và KHÔNG tính phần rơi vào
    *  `du`. Không phải `quantity × unit_price`. */
   thanh_tien: number;
@@ -8921,6 +8927,10 @@ export interface PurchaseRequestLineOut {
   /** `null` = chưa khai lúc nhận hàng ⇒ hiểu là nhận đủ `quantity`. */
   received_quantity: number | null;
   expected_unit_price: number;
+  /** Đơn giá theo đơn vị đếm, chưa làm tròn (sóng giá m² ⇒ giá m² × rộng × dài). Nhân số lượng bằng số này. */
+  don_gia_dvt?: number | null;
+  quy_doi?: number | null;
+  gia_theo?: "m2" | null;
   discount_percent: number;
   discount_amount: number;
   vat_percent: number;

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { DonViDungDuoc, SupplierItemRow, SupplierRow } from "../../../../api/client";
 import {
-  chaoGiaChoMatHang, doiDonViDong, donViDoiDuoc, khoNhanThieuCanh, khoNhapTuDongMua, nhanKhoMua, supplierItemForLine,
+  chaoGiaChoMatHang, doiDonViDong, donViDoiDuoc, khoNhanThieuCanh, khoNhapTuDongMua,
+  lineTotal, nhanKhoMua, supplierItemForLine,
 } from "./helpers";
 
 describe("nhanKhoMua", () => {
@@ -171,5 +172,16 @@ describe("doiDonViDong", () => {
   });
   it("khác họ ⇒ null", () => {
     expect(doiDonViDong({ unit: "kg", quantity: 30, expected_unit_price: 68_000 }, ds, "to")).toBeNull();
+  });
+});
+
+describe("tiền dòng sóng giá theo m²", () => {
+  it("2.100 tờ 520×1015 giá 4.820 đ/m² ra 5.342.392", () => {
+    const dong = {
+      item_name: "Sóng B", unit: "to", quantity: 2100, expected_unit_price: 4820,
+      discount_percent: 0, vat_percent: 0, gia_theo: "m2" as const, kho_rong: 520, kho_dai: 1015,
+    };
+    expect(lineTotal(dong)).toBe(5342392);
+    expect(lineTotal({ ...dong, gia_theo: null })).toBe(2100 * 4820);
   });
 });

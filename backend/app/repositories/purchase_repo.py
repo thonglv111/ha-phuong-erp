@@ -1552,7 +1552,13 @@ class PurchaseRequestRepository:
                     func.coalesce(
                         func.sum(
                             PurchaseRequestLine.quantity
-                            * PurchaseRequestLine.expected_unit_price
+                            * case(
+                                (PurchaseRequestLine.gia_theo == "m2",
+                                 PurchaseRequestLine.expected_unit_price
+                                 * PurchaseRequestLine.kho_rong * PurchaseRequestLine.kho_dai
+                                 / 1_000_000.0),
+                                else_=PurchaseRequestLine.expected_unit_price,
+                            )
                             * (100 - func.coalesce(PurchaseRequestLine.discount_percent, 0))
                             * (100 + func.coalesce(PurchaseRequestLine.vat_percent, 0))
                             / 10000

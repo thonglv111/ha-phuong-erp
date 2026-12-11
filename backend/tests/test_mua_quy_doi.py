@@ -36,7 +36,7 @@ def _giay(gsm=150, loai="giay", dvg="kg") -> int:
     db = SessionLocal()
     try:
         g = GiayNguyen(ma=f"ZZG-{loai}-{gsm}", ten=f"Giấy {loai}", gsm=gsm, loai=loai, don_vi_gia=dvg,
-                       don_vi_them=["to"] if dvg == "kg" else ["m2"])
+                       don_vi_them=["to"])
         db.add(g)
         db.commit()
         return g.id

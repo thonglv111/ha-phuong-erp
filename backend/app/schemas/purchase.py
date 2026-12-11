@@ -422,6 +422,9 @@ class PurchaseRequestLineOut(BaseModel):
     # None = chưa khai lúc nhận hàng ⇒ hiểu là nhận đủ `quantity`.
     received_quantity: float | None = None
     expected_unit_price: int
+    #: Đơn giá theo ĐVT đếm của dòng, CHƯA làm tròn (sóng giá m² thì giá m² × rộng × dài): nơi nào tự nhân
+    #: số lượng thì dùng số này, đừng nhân `expected_unit_price`.
+    don_gia_dvt: float | None = None
     discount_percent: float
     discount_amount: int
     vat_percent: float
@@ -649,6 +652,9 @@ class PurchaseDeliveryLineOut(BaseModel):
     #: Đơn giá chốt trên dòng đơn (chưa CK/VAT) và thành tiền phần tính tiền của dòng (đã CK/VAT) —
     #: đúng số `phan_bo_du_dot` cộng vào giá trị đợt.
     don_gia: int = 0
+    #: "m2" = `don_gia` là giá MỘT mét vuông (sóng đếm tờ); `don_gia_dvt` = đơn giá theo tờ chưa làm tròn.
+    gia_theo: str | None = None
+    don_gia_dvt: float | None = None
     thanh_tien: int = 0
     #: KHỔ THỰC NHẬN (giấy tờ): khổ lưu ở đợt, hoặc khổ đặt khi đợt không ghi. 0 · 0 với hàng khác.
     kho_rong: int = 0
