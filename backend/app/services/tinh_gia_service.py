@@ -301,6 +301,12 @@ def _resolve_thanh_phan(db: Session, tp, nap: DanhMucNapSan | None = None) -> di
                     cd, tram,
                     ct_gia_may=ct_gia_theo_cd.get(cd.id) if cd.nhom == "print" else None)
         rd["vat_tus"] = _vat_tus_cua_buoc(db, row, nap)
+        rd["khuons"] = [
+            {"nguon": k.nguon, "khuon_be_id": k.khuon_be_id, "loai": k.loai,
+             "dai_cm": None if k.dai_cm is None else _f(k.dai_cm),
+             "rong_cm": None if k.rong_cm is None else _f(k.rong_cm), "chi_phi": _f(k.chi_phi)}
+            for k in row.khuons
+        ]
         rows.append(rd)
     d["thanh_phams"] = rows
 

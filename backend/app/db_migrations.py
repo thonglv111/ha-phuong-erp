@@ -21472,3 +21472,25 @@ def _migrate_cong_doan_nhieu_loai_khuon(db: Session) -> None:
 
 
 MIGRATIONS.append(("0513_cong_doan_nhieu_loai_khuon", _migrate_cong_doan_nhieu_loai_khuon))
+
+
+def _migrate_ptg_dong_khuon(db: Session) -> None:
+    """0514 (12/12/2026) — bảng `phieu_thanh_pham_khuon`: một bước phiếu tính giá nhiều khuôn.
+    Bước cũ có `phi_khuon > 0` thành MỘT dòng làm mới đúng số đó (chưa có loại, kích thước), để mở
+    ra lưu lại tiền không đổi. Bước chỉ ghi "có sẵn" không tạo dòng. Idempotent."""
+    from .models.phieu_tinh_gia import PhieuThanhPhamKhuon
+
+    bind = db.connection()
+    if "phieu_thanh_pham" not in set(inspect(bind).get_table_names()):
+        return
+    PhieuThanhPhamKhuon.__table__.create(bind=bind, checkfirst=True)
+    db.execute(text(
+        "INSERT INTO phieu_thanh_pham_khuon (phieu_thanh_pham_id, thu_tu, nguon, chi_phi) "
+        "SELECT p.id, 0, 'lam_moi', p.phi_khuon FROM phieu_thanh_pham p "
+        "WHERE p.phi_khuon > 0 AND NOT EXISTS "
+        "(SELECT 1 FROM phieu_thanh_pham_khuon k WHERE k.phieu_thanh_pham_id = p.id)"
+    ))
+    db.commit()
+
+
+MIGRATIONS.append(("0514_ptg_dong_khuon", _migrate_ptg_dong_khuon))

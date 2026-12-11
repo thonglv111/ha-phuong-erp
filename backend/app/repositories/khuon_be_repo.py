@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import func, or_, select
 
 from ..models.customer import Customer
-from ..models.khuon_be import KhuonBe
+from ..models.khuon_be import LOAI_KHUON, KhuonBe
 from ..models.user import User
 from .catalog_base import CatalogRepo
 
@@ -57,6 +57,20 @@ class KhuonBeRepository(CatalogRepo):
             stmt = stmt.where(c)
         return {(str(v).strip() if v is not None else ""): int(n)
                 for v, n in self.db.execute(stmt)}
+
+    def cua_khach(self, khach_hang_id: int) -> list[KhuonBe]:
+        """Khuôn đang dùng của một khách — ô chọn khuôn có sẵn ở phiếu tính giá."""
+        return list(self.db.scalars(
+            select(KhuonBe)
+            .where(KhuonBe.khach_hang_id == khach_hang_id, KhuonBe.active.is_(True),
+                   KhuonBe.loai.in_(LOAI_KHUON))
+            .order_by(KhuonBe.loai, KhuonBe.ma)
+        ))
+
+    def theo_ids(self, ids: set[int]) -> dict[int, KhuonBe]:
+        if not ids:
+            return {}
+        return {k.id: k for k in self.db.scalars(select(KhuonBe).where(KhuonBe.id.in_(ids)))}
 
     def nguoi_dang_hoat_dong(self) -> list[tuple[int, str]]:
         """`(id, tên)` tài khoản đang hoạt động — ô chọn Phụ trách."""

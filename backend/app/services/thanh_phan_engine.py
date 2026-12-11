@@ -746,6 +746,16 @@ def loai_khuon_cua_buoc(cd: dict) -> list[str]:
     return [t for t in cd.get("tooling_types") or [] if t in TOOLING_CO_PHI]
 
 
+def _loai_cua_phi_khuon(row: dict, loai_buoc: list[str]) -> str | None:
+    """MỘT loại để gọi tên dòng tiền khuôn, hoặc None nếu nhiều loại. Đọc các dòng làm mới; dòng
+    chưa ghi loại (phiếu cũ) thì theo loại của công đoạn."""
+    loais = {k.get("loai") for k in row.get("khuons") or [] if k.get("nguon") == "lam_moi"}
+    if not loais or loais == {None}:
+        loais = set(loai_buoc)
+    loai = next(iter(loais)) if len(loais) == 1 else None
+    return loai if loai in TOOLING_CO_PHI else None
+
+
 def _canh_bao_khuon(chain: list[dict]) -> list[str]:
     """Lời nhắc về phí khuôn, đọc theo NGUỒN KHUÔN sale đã chọn (chốt 04/09/2026).
 
@@ -762,9 +772,13 @@ def _canh_bao_khuon(chain: list[dict]) -> list[str]:
         cd = row.get("cong_doan") or {}
         if not loai_khuon_cua_buoc(cd):
             continue
+        ten_b = row.get("ten") or cd.get("ten") or "Công đoạn"
+        if any(k.get("nguon") == "lam_moi" and _f(k.get("chi_phi")) <= 0
+               for k in row.get("khuons") or []):
+            thieu_moi.append(ten_b)
+            continue
         if _f(row.get("phi_khuon")) > 0:
             continue
-        ten_b = row.get("ten") or cd.get("ten") or "Công đoạn"
         nguon = row.get("khuon_nguon")
         if nguon == "co_san":
             continue
@@ -1549,7 +1563,7 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
         ten_b = row.get("ten") or cd.get("ten") or "Công đoạn"
         tien = _f(row.get("phi_khuon"))
         if tien > 0:
-            loai = loais[0] if len(loais) == 1 else None
+            loai = _loai_cua_phi_khuon(row, loais)
             nhan_dao = TOOLING_NHAN.get(loai or "", "khuôn")
             khuon_dong.append({"ten": ten_b, "loai": loai, "thanh_tien": _r(tien)})
             # Thành DÒNG TIỀN THẬT trong nhóm Công đoạn ⇒ `total` cộng nó vào, kéo theo `gia_von_tp`

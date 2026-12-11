@@ -4408,11 +4408,30 @@ khoá: `bao_tri` → `phieu_bao_tri`, `yeu_cau` → `yeu_cau_sua_chua` **hoặc*
 
 **Tất cả cột:** `id`, `thanh_phan_id`, `thu_tu`, `cong_doan_id`, `ten`, `don_gia`, `so_luong`, `bu_hao`, `so_mat`, `so_vi_tri`, `dien_tich`, `nha_cung_cap`, `ghi_chu`, `phi_khuon`, `khuon_nguon`, `dai_khuon`, `rong_khuon`, `so_khuon`, `created_at`, `updated_at`.
 
+Từ mg `0514` (12/12/2026) một bước có nhiều khuôn ở bảng `phieu_thanh_pham_khuon`: `phi_khuon` là TỔNG `chi_phi` các dòng làm mới và `khuon_nguon` suy từ các dòng, cả hai do máy chủ chốt lúc lưu (client không gửi `khuons` thì giữ hai ô như gửi lên).
+
 `phi_khuon` (NUMERIC(18,2) NOT NULL DEFAULT 0, migration `0202`) = phí làm khuôn của CHÍNH bước đó — khoản **MỘT LẦN**. Chỉ có nghĩa khi công đoạn nguồn bật `requires_tooling` với `tooling_type` là dao/dụng cụ lưu kho (`khuon_be` · `khuon_ep` · `khung_lua`, migration `0240`); `kem` KHÔNG nhận (bản kẽm là vật tư tiêu hao, tiền đã nằm trong công thức chế bản `so_kem × đơn giá` — lấy thêm là tính hai lần). 0 = **dùng lại dao cũ**, không tính tiền: thông lệ ngành in là thu phí dao ở đơn ĐẦU, dao giữ lại kho, đơn tái đặt không thu lại. ⚠️ **CÓ cộng vào `gia_von_tp`** (chốt 15/08/2026 — gộp để báo giá chỉ còn MỘT dòng), nghĩa là tiền dao BỊ CHIA theo sản lượng: cùng con dao 2 triệu, đơn 100 cái đội 20.000 đ/cái còn đơn 5.000 cái chỉ 400 đ/cái — đây là đánh đổi đã biết và đã chọn.
 
 `khuon_nguon` (VARCHAR(10) NULL), migration `0257` (chốt 04/09/2026) = sale trả lời ĐÚNG MỘT CÂU cho bước cần dao: `co_san` (dùng khuôn có sẵn) hay `lam_moi` (làm khuôn mới). Trước đây chỉ có ô `phi_khuon` với quy ước NGẦM "để trống = dùng dao cũ", nên hệ thống không phân biệt được "đã cân nhắc và dùng dao cũ" với "quên nhập" — kế hoạch đọc phiếu không biết sale định thế nào, tới lúc lập lệnh mới lòi ra phải đặt dao mới: mất tiền và mất luôn thời gian chờ dao. **NULL = chưa chọn** (phiếu cũ, hoặc người lập bỏ qua) ⇒ engine giữ nguyên lời nhắc như trước; chọn `co_san` thì engine IM (đó là câu trả lời đúng, không phải chỗ trống bị bỏ quên); chọn `lam_moi` mà `phi_khuon = 0` thì engine nhắc "báo giá đang thiếu khoản này" (`thanh_phan_engine._canh_bao_khuon`). **KHÔNG backfill** ở migration: `phi_khuon = 0` của phiếu cũ là một chỗ trống MƠ HỒ, đoán hộ là ghi một câu trả lời mà không ai từng nói. Ô ngày đi kèm `khuon_ngay_du_kien` (DATE NULL) **ĐÃ GỠ 06/09/2026, migration `0269`**: nó chỉ là DỰ TRÙ, không nơi nào đọc. Ngày dự kiến bên kho khuôn (`khuon_be.ngay_ve_du_kien`) sau đó cũng gỡ nốt (mg `0293`, 10/09/2026) — nay KHÔNG còn mốc "bao giờ có dao" ở đâu trong hệ (`khuon_be.tinh_trang` cũng gỡ ở mg `0511`). Migration `0257` GIỮ NGUYÊN phần thêm cột — id đã phát hành thì không sửa, DB trung gian chạy 0257 rồi 0269 là thêm xong xoá, kết quả bằng DB fresh.
 
 🔴 **NGƯNG 01/10/2026 (mg `0359`)** — khuôn ép kim đã gỡ: API không còn nhận/trả ba cột này, engine không còn bơm, ba chip công thức `dai_khuon`/`rong_khuon`/`so_khuon` đã bỏ. Cột GIỮ (không drop; có `server_default 0` và mg `0359` đặt `SET DEFAULT 0` trên Postgres) để tra dữ liệu cũ. Mô tả cũ: `dai_khuon`/`rong_khuon` (NUMERIC(10,2) NOT NULL DEFAULT 0) + `so_khuon` (INTEGER NOT NULL DEFAULT 0), migration `0240` = kích thước (mm) và số khuôn dùng ở CHÍNH bước đó. Chỉ có nghĩa khi bước dùng công đoạn `tooling_type = "khuon_ep"` (nhãn màn hình: **Khuôn ép kim**, đổi tên 06/09/2026 — trước là "Khuôn ép nhũ / dập nổi"). TÁCH BIỆT với `phi_khuon`: ba ô này không tự tính phí, chỉ bơm vào công thức của công đoạn (chip `dai_khuon`/`rong_khuon`/`so_khuon`, xem `bien_cong_thuc.py`) để người khai công thức tự quy ra tiền (vd đơn giá/cm² × dài × rộng × số khuôn). **Migration `0268` (06/09/2026)** đổi chủ ba ô này từ bước `khung_lua` sang bước `khuon_ep` và đổi tên cột (`dai_khung_lua`/`rong_khung_lua`/`so_khung_lua` → tên hiện tại), kèm viết lại chuỗi công thức đã lưu ở 8 ô công thức của 5 danh mục. Lý do: khung lụa xưởng trả một cục theo cái khung nên `phi_khuon` là đủ, còn khuôn ép nhũ mới báo giá theo diện tích khắc. Bảng nhật ký `cong_thuc_lich_su` KHÔNG bị viết lại (giữ nguyên chuỗi người dùng đã gõ).
+
+---
+
+### `phieu_thanh_pham_khuon`
+
+**Purpose:** một khuôn của một BƯỚC trong phiếu tính giá (mg `0514`, 12/12/2026) — con của `phieu_thanh_pham`, cascade xoá. Một bước có nhiều dòng, vừa dùng khuôn có sẵn vừa làm khuôn mới được. Migration `0514` đổi mỗi bước cũ có `phi_khuon > 0` thành một dòng làm mới đúng số đó, chưa có loại và kích thước.
+
+| Cột | Kiểu | Ý nghĩa |
+|---|---|---|
+| `id` | INTEGER PK | |
+| `phieu_thanh_pham_id` | INTEGER NOT NULL, FK `phieu_thanh_pham.id` CASCADE, index | Bước chứa khuôn. |
+| `thu_tu` | INTEGER NOT NULL | Thứ tự trên màn. |
+| `nguon` | VARCHAR(10) NOT NULL | `co_san` (dùng khuôn đã có, không tính tiền) \| `lam_moi`. |
+| `khuon_be_id` | INTEGER NULL | Soft → `khuon_be.id`, chỉ dòng có sẵn; phải là khuôn của khách trên phiếu. |
+| `loai` | VARCHAR(16) NULL | Loại khuôn (cùng bộ mã `khuon_be.loai`); dòng có sẵn chụp từ danh mục. |
+| `dai_cm`, `rong_cm` | NUMERIC(8,2) NULL | Kích thước, cm. |
+| `chi_phi` | NUMERIC(18,2) NOT NULL | Tiền làm khuôn; dòng có sẵn luôn 0. |
 
 ---
 
