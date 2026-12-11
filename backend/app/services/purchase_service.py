@@ -279,6 +279,33 @@ def _doc_kho(get, hang_loai: str | None, *, de_trong: bool = False) -> tuple[int
     return chuan_kho(r, d)
 
 
+def quy_dong_mua_ve_kho(hang, line, so_luong=None, *, obj, info=None, gm=None, ten_dv=None):
+    """`(số, mã đơn vị kho, tên)` mà kho sẽ nhận cho dòng mua `line` (xem `PurchaseService.so_luong_kho`); None
+    khi dòng đã đúng đơn vị kho, thiếu dữ kiện hay chưa có tỷ lệ. Dùng chung với bảng cân đối vật tư để hàng
+    đang mua bù đúng ô."""
+    from .vat_lieu_kho_service import VatLieuKhoError
+
+    loai, hid = line.hang_loai, line.hang_id
+    qty = float(line.quantity if so_luong is None else so_luong)
+    if hang is None or not loai or not hid or qty <= 0 or obj is None:
+        return None
+    ten = ten_dv or (lambda m: m)
+    unit = (line.unit or "").strip().lower()
+    try:
+        if loai == "vat_tu" and hang.can_ty_le(obj, unit, gm):
+            qd = float(line.quy_doi or 0)
+            chinh = (don_vi_khai(obj) or [""])[0]
+            return None if qd <= 0 or not chinh else (qty * qd, chinh, ten(chinh))
+        ra = hang.quy_ve_goc(
+            loai, hid, unit, qty, kho_rong=int(line.kho_rong or 0), kho_dai=int(line.kho_dai or 0),
+            info=info, obj=obj)
+    except VatLieuKhoError:
+        return None
+    if abs(float(ra.get("he_so_ve_goc") or 0) - 1) < 1e-9:
+        return None
+    return float(ra["sl_goc"]), ra["don_vi_goc"], ra.get("don_vi_goc_ten") or ten(ra["don_vi_goc"])
+
+
 def don_gia_theo_dvt(line) -> Decimal:
     """Đơn giá để NHÂN VỚI SỐ LƯỢNG của dòng mua, chưa làm tròn (mg 0521): dòng sóng đếm tờ giá theo m²
     thì `giá m² × rộng × dài (mm) / 1.000.000`, còn lại chính đơn giá. NƠI DUY NHẤT đổi đơn giá dòng ra
@@ -2142,6 +2169,7 @@ class PurchaseService:
         đối. Không có dịch vụ mặt hàng (test cũ) ⇒ None — `dung_mach` dùng khoá mặc định."""
         if self.hang is None:
             return None
+        from ..models.purchase import DepartmentPurchaseRequestLine
         from .kho_giay import khoa_ton
 
         caps = {(ln.hang_loai, int(ln.hang_id)) for ln in lines
@@ -2149,7 +2177,7 @@ class PurchaseService:
         objs = self.hang.map_theo_cap(caps) if caps else {}
         gg = self.hang.goc_mat_hang() if caps else None
 
-        def khoa(ln) -> tuple:
+        def rieng(ln) -> tuple:
             loai, hid = ln.hang_loai, int(ln.hang_id)
             goc = ""
             if co_don_vi_goc(loai) and gg is not None:
@@ -2158,6 +2186,23 @@ class PurchaseService:
                 goc = gg.goc(unit, don_vi_khai(obj) if obj is not None else []) or (unit or "").strip().lower()
             return khoa_ton(loai, hid, goc=goc, kho_rong=getattr(ln, "kho_rong", 0) or 0,
                             kho_dai=getattr(ln, "kho_dai", 0) or 0)
+
+        def khoa(ln) -> tuple:
+            # Dòng đơn mua kho nhận theo đơn vị khác bù ô theo đơn vị kho — CÙNG luật `KeHoachVatTuService._khoa_mua`.
+            k = rieng(ln)
+            if not hasattr(ln, "gia_theo") or not co_don_vi_goc(ln.hang_loai):
+                return k
+            ra = quy_dong_mua_ve_kho(self.hang, ln, None, obj=objs.get((ln.hang_loai, int(ln.hang_id))), gm=gg)
+            if ra is None:
+                return k
+            doi = khoa_ton(ln.hang_loai, int(ln.hang_id), goc=ra[1], kho_rong=getattr(ln, "kho_rong", 0) or 0,
+                           kho_dai=getattr(ln, "kho_dai", 0) or 0)
+            nguon = getattr(ln, "department_request_line_id", None)
+            if nguon:
+                src = self.requests.db.get(DepartmentPurchaseRequestLine, nguon)
+                if src is not None and src.hang_loai and src.hang_id and rieng(src) != doi:
+                    return k
+            return doi
 
         return khoa
 
@@ -2913,32 +2958,14 @@ class PurchaseService:
         return None if ra is None else (ra[0], ra[1])
 
     def _so_kho_chi_tiet(self, line, so_luong=None, *, hmap=None, info_map=None, gm=None):
-        from .vat_lieu_kho_service import VatLieuKhoError
-
         loai, hid = line.hang_loai, line.hang_id
         if self.hang is None or not loai or not hid:
-            return None
-        qty = float(line.quantity if so_luong is None else so_luong)
-        if qty <= 0:
             return None
         obj = (hmap or {}).get((loai, hid)) if hmap is not None else self._hang_cua_dong(line)
         if obj is None:
             return None
-        unit = (line.unit or "").strip().lower()
-        try:
-            if loai == "vat_tu" and self.hang.can_ty_le(obj, unit, gm):
-                qd = float(line.quy_doi or 0)
-                chinh = (don_vi_khai(obj) or [""])[0]
-                return None if qd <= 0 or not chinh else (qty * qd, chinh, self._ten_don_vi(chinh))
-            info = (info_map or {}).get((loai, hid))
-            ra = self.hang.quy_ve_goc(
-                loai, hid, unit, qty, kho_rong=int(line.kho_rong or 0), kho_dai=int(line.kho_dai or 0),
-                info=info, obj=obj)
-        except VatLieuKhoError:
-            return None
-        if abs(float(ra.get("he_so_ve_goc") or 0) - 1) < 1e-9:
-            return None
-        return float(ra["sl_goc"]), ra["don_vi_goc"], ra.get("don_vi_goc_ten") or self._ten_don_vi(ra["don_vi_goc"])
+        return quy_dong_mua_ve_kho(self.hang, line, so_luong, obj=obj,
+                                   info=(info_map or {}).get((loai, hid)), gm=gm, ten_dv=self._ten_don_vi)
 
     def _ten_don_vi(self, ma: str) -> str:
         if not hasattr(self, "_ten_dv_nap"):
