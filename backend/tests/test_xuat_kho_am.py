@@ -19,7 +19,8 @@ from app.models.vat_tu_giu_cho import VatTuGiuCho
 from app.phan_he import tat
 from app.repositories.stock_voucher_repo import StockVoucherRepository
 from app.services.danh_muc_tham_chieu import tham_chieu
-from tests.test_kho_de_nghi import _admin, _approved_request, _login, _nhap, _setup
+from tests.test_kho_de_nghi import _admin, _approved_request, _login, _mk_material, _nhap, _setup
+from tests.test_kho_khong_n_cong_1 import _so_cau
 from tests.test_kho_lo_giay import _de_nghi, _don_vi, _dong, _giay
 from tests.test_kho_lo_giay import _nhap as _nhap_giay
 from tests.test_kho_nhap_tay import _nguoi, _them
@@ -589,3 +590,66 @@ def test_ma_con_xuat_am_khong_xoa_duoc_khoi_danh_muc(client, bat_am):
     with SessionLocal() as db:
         chan = tham_chieu(db, "vat_tu", db.get(VatTuInAn, mat[1])).chan
     assert any("dòng phiếu kho" in c for c in chan), chan
+
+
+# --- Màn Tồn kho --------------------------------------------------------------
+
+def _ton_nhom(client, kho_id, **them):
+    r = client.get("/api/kho/phieu/lo/ton-nhom", headers=_admin(client),
+                   params={"kho_id": kho_id, "size": 50, **them})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_ma_chua_tung_co_lo_van_hien_o_man_ton_kho(client, bat_am):
+    kho_id, mat = _setup(client)
+    _xuat_am(client, kho_id, mat, 40)
+
+    trang = _ton_nhom(client, kho_id)
+    assert trang["total"] == 1 and trang["items"] == []
+    (n,) = trang["nhom"]
+    assert (n["ton"], n["xuat_am"], n["tinh_trang"]) == (-40, 40, "am")
+    assert (n["hang_ma"], n["hang_ten"], n["dvt"]) == ("GY-KHO-1", "Vật tư GY-KHO-1", "tờ")
+    # Chưa khai ngưỡng: âm là nợ phiếu nhập, không phải cớ để mua thêm.
+    assert n["can_mua"] is False
+    assert trang["dem"]["am"] == 1 and trang["dem"]["can_mua"] == 0
+
+
+def test_loc_ton_am(client, bat_am):
+    kho_id, mat = _setup(client)
+    _nhap(client, kho_id=kho_id, mat_id=_mk_material("CON-HANG"), qty=10, gia=1000)
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=30, gia=10_000)
+    ((lot_id, _),) = _lo_cua(mat)
+    v = _lap(client, kho_id, _yc(client, kho_id, mat, 100), [{"so_luong": 100, "lot_id": lot_id}])
+    assert _ghi_so(client, v["id"], cho_am=True).status_code == 200
+
+    assert _ton_nhom(client, kho_id)["total"] == 2
+    am = _ton_nhom(client, kho_id, nhom="am")
+    assert am["total"] == 1 and am["dem"]["am"] == 1 and am["dem"]["all"] == 2
+    (n,) = am["nhom"]
+    assert (n["hang_ma"], n["ton"], n["xuat_am"]) == ("GY-KHO-1", -70, 70)
+    con = next(x for x in _ton_nhom(client, kho_id)["nhom"] if x["hang_ma"] == "CON-HANG")
+    assert (con["ton"], con["xuat_am"]) == (10, 0)
+
+
+def test_co_tat_man_ton_kho_khong_thay_phan_am(client, bat_am, monkeypatch):
+    kho_id, mat = _setup(client)
+    _xuat_am(client, kho_id, mat, 40)
+    monkeypatch.setattr(get_settings(), "xuat_kho_am", False)
+
+    trang = _ton_nhom(client, kho_id)
+    assert trang["total"] == 0 and trang["dem"]["am"] == 0
+
+
+def test_man_ton_kho_khong_hoi_db_tung_dong_am(client, bat_am):
+    kho_id, _ = _setup(client)
+    h = _admin(client)
+    url = f"/api/kho/phieu/lo/ton-nhom?kho_id={kho_id}&size=50"
+
+    for i in range(2):
+        _xuat_am(client, kho_id, _mk_material(f"AM-A-{i}"), 5)
+    it = _so_cau(client, h, url)
+    for i in range(6):
+        _xuat_am(client, kho_id, _mk_material(f"AM-B-{i}"), 5)
+    nhieu = _so_cau(client, h, url)
+    assert nhieu <= it + 2, (it, nhieu)

@@ -1133,7 +1133,7 @@ def ton_nhom_trang(
     page: int = Query(default=1, ge=1),
     size: int = Query(default=25, ge=1, le=200),
     q: str | None = Query(default=None, max_length=200, description="Tìm mã / tên vật tư (không phân biệt dấu)"),
-    nhom: str = Query(default="all", pattern="^(all|can_mua|du_ton|chuakhai|sap_het_han)$"),
+    nhom: str = Query(default="all", pattern="^(all|can_mua|du_ton|chuakhai|sap_het_han|am)$"),
     ngay_tu: date | None = Query(default=None, description="Có lô còn hàng nhập từ ngày này"),
     ngay_den: date | None = Query(default=None, description="…đến ngày này"),
     ton_tu: float | None = Query(default=None), ton_den: float | None = Query(default=None),
@@ -1157,6 +1157,7 @@ def ton_nhom_trang(
     du_bao_svc = DuBaoTonService(giu.kh, giu)
     ket_qua = TonKhoNhomService(
         svc.lots, StockThresholdRepository(db), svc.hang, du_bao_svc.du_bao, du_bao_svc.cho_xuat,
+        xuat_am=svc.vouchers.xuat_am_theo_khoa,
     ).trang(
         kho_id,
         LocTon(

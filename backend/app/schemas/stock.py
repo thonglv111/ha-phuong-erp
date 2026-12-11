@@ -883,13 +883,15 @@ class StockLotOut(BaseModel):
 
 
 class TonNhomDem(BaseModel):
-    """Số MẶT HÀNG (nhóm tồn) theo 5 nhóm lọc của màn Tồn kho — đếm trên tập đã lọc bởi ô tìm, kỳ Nhập và các khoảng; bỏ riêng bộ lọc nhóm."""
+    """Số MẶT HÀNG (nhóm tồn) theo các nhóm lọc của màn Tồn kho — đếm trên tập đã lọc bởi ô tìm, kỳ Nhập và các khoảng; bỏ riêng bộ lọc nhóm."""
 
     all: int = 0
     can_mua: int = 0
     du_ton: int = 0
     chuakhai: int = 0
     sap_het_han: int = 0
+    #: Đang âm (xuất kho âm). Cờ tắt luôn 0.
+    am: int = 0
 
 
 class AllocationLineOut(BaseModel):
@@ -1249,13 +1251,21 @@ class TonNhomMuc(BaseModel):
     kho_rong: int = 0
     kho_dai: int = 0
     don_vi_goc: str = ""
+    #: Mã, tên, đơn vị hiển thị + số tồn của dòng — dòng xuất âm chưa từng có lô thì màn chỉ có ở đây.
+    hang_ma: str | None = None
+    hang_ten: str | None = None
+    dvt: str | None = None
+    #: Tồn khả dụng trừ phần xuất âm; âm được.
+    ton: float = 0
+    #: Phần đã xuất quá tồn, chờ hàng về bù. 0 = không âm.
+    xuat_am: float = 0
     can_mua: bool = False
     #: Đã khai ngưỡng cho dòng này ở kho này (cùng khổ + đơn vị gốc; lô giấy chưa có khổ khớp ngưỡng 0 × 0).
     co_nguong: bool = False
     #: Mặt hàng là THÀNH PHẨM (`vat_tu_in_an.la_thanh_pham`) — thiếu thì phải sản xuất chứ không mua, màn
     #: đổi chữ "Cần mua" thành "Cần sản xuất" (12/10/2026). Luật tính không đổi.
     la_thanh_pham: bool = False
-    #: `het` · `can_mua` · `vuot` (đang vượt tối đa) · `se_vuot` · `chua` (chưa đặt mức) · None (trong mức).
+    #: `am` · `het` · `can_mua` · `vuot` (đang vượt tối đa) · `se_vuot` · `chua` (chưa đặt mức) · None (trong mức).
     tinh_trang: str | None = None
     #: Sắp xuất / Sắp về / Dự kiến còn của dòng; None khi dự báo không dùng được lúc này.
     can_lenh: float | None = None
