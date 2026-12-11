@@ -90,6 +90,17 @@ class StockRequestReject(BaseModel):
     ly_do: str = Field(min_length=1, max_length=500)
 
 
+class SoNhapKhoOut(BaseModel):
+    """Ô "Số nhập kho" của form phiếu nhập: `so` điền sẵn (None khi chưa có tỷ lệ), `don_vi`/`ten` là ĐVT chính
+    của kho, `bat_buoc` khi thủ kho phải tự gõ."""
+
+    so: float | None = None
+    ty_le: float | None = None
+    don_vi: str
+    ten: str
+    bat_buoc: bool
+
+
 class StockRequestLineOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -119,6 +130,10 @@ class StockRequestLineOut(BaseModel):
     don_vi_goc_ten: str | None = None
     sl_quy_doi: float | None = None
     quy_doi_dien_giai: str | None = None
+    # Dòng nhập từ đợt giao mua theo đơn vị không đổi được về ĐVT chính (mg 0522): tỷ lệ khai lúc mua và ô
+    # "Số nhập kho" mà form phiếu dựng. None = dòng thường, không có ô đó.
+    quy_doi: float | None = None
+    so_nhap_kho: "SoNhapKhoOut | None" = None
     # Giấy khổ hai cạnh khai kg (gốc tờ): kg của MỘT ĐVT + gsm, để phiếu nhập tính lại số tờ làm
     # tròn xuống khi kho gõ số khác hoặc sửa khổ thực nhận. Dòng khác: None.
     kg_moi_dvt: float | None = None
@@ -581,6 +596,9 @@ class StockVoucherLineIn(BaseModel):
     # Lý do cấp/nhập THIẾU (khi SL < còn phải cấp) — bắt buộc nếu thiếu; ghi vào yêu cầu (kho phản hồi).
     ly_do: str | None = Field(default=None, max_length=500)
     ghi_chu: str | None = Field(default=None, max_length=500)
+    # Phiếu NHẬP của dòng mua theo đơn vị không đổi được về ĐVT chính (thùng của keo tính kg): số thủ kho
+    # gõ ở ô "Số nhập kho", theo ĐVT chính. Dòng không có ô đó thì bỏ qua.
+    sl_goc: float | None = None
     # Phiếu NHẬP: vị trí cất lô trong kho (kệ/ô) — thủ kho khai; ghi sổ chép sang lô.
     vi_tri: str | None = Field(default=None, max_length=100)
     # Phiếu NHẬP: hạn sử dụng của lô sắp tạo (tuỳ chọn). Tách hạn = nhiều dòng (mỗi hạn 1 dòng),

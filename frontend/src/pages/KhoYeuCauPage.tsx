@@ -1676,6 +1676,8 @@ interface AllocBlock {
   anhFile: File | null;
   /** Đánh dấu GỠ ảnh cũ khi lập phiếu (chỉ có tác dụng khi không kèm `anhFile`). */
   anhRemove: boolean;
+  /** Phiếu NHẬP dòng có ô "Số nhập kho": số thủ kho đã gõ; null = theo số tự tính từ ô Nhập. */
+  soKho: number | null;
   /** Hệ số về đơn vị gốc — để đổi số kho gõ (theo `line.dvt`) sang số tra lô/gợi ý phân bổ. */
   heSoVeGoc: number;
   cap: number;
@@ -1743,6 +1745,17 @@ function amMotPhan(l: StockVoucherLine): boolean {
 }
 
 /** XUẤT: số cấp lần này theo ĐƠN VỊ GỐC = lấy từ lô + phần xuất quá tồn. */
+/** Số nhập kho đang hiện của dòng có ô "Số nhập kho": số thủ kho gõ, không thì số tự tính theo ô Nhập
+ *  (tỷ lệ khai lúc mua, hay số tờ máy quy cho giấy). null = chưa có số, thủ kho phải gõ. */
+function soNhapKho(b: AllocBlock): number | null {
+  const s = b.line.so_nhap_kho;
+  if (!s) return null;
+  if (b.soKho != null) return b.soKho;
+  if (s.ty_le != null) return Math.round(b.cap * s.ty_le * 1e4) / 1e4;
+  if (s.so != null && b.line.sl_de_nghi > 0) return Math.round((s.so * b.cap / b.line.sl_de_nghi) * 1e4) / 1e4;
+  return null;
+}
+
 function tongLay(b: AllocBlock): number {
   return b.lots.reduce((s, x) => s + x.so_luong, 0) + b.am;
 }
@@ -1867,6 +1880,7 @@ function VoucherCreateDrawer({
       anhRemove: false,
       // Server đã quy sẵn cho SL yêu cầu — suy ngược ra hệ số, khỏi gọi thêm API.
       heSoVeGoc: l.sl_quy_doi && l.sl_de_nghi ? l.sl_quy_doi / l.sl_de_nghi : 1,
+      soKho: null,
       cap: l.sl_con_lai,
       lots: [],
       thieu: 0,
@@ -2025,6 +2039,7 @@ function VoucherCreateDrawer({
           don_gia: canViewCost ? Math.round(Number(b.donGia) || 0) : undefined,
           vi_tri: b.viTri.trim() || undefined,
           hsd: b.hsd || undefined,
+          ...(b.line.so_nhap_kho ? { sl_goc: soNhapKho(b) } : {}),
           ...(coKho(b.line.hang_loai) && b.khoRong
             ? {
                 kho_rong: chuanKho(b.khoRong, b.khoDai)[0],
@@ -2103,6 +2118,8 @@ function VoucherCreateDrawer({
       const capped = isNhap ? b.cap : tongLay(b) / (b.heSoVeGoc || 1);
       if (!isNhap && b.am > 1e-9 && b.line.hang_loai === "giay" && !b.line.kho_rong && !b.khoRong)
         return `"${b.matLabel}" chưa có khổ, ghi khổ rồi mới xuất quá tồn được.`;
+      if (isNhap && b.cap > 0 && b.line.so_nhap_kho && !(soNhapKho(b) ?? 0))
+        return `"${b.matLabel}": nhập số ${b.line.so_nhap_kho.ten} vào kho.`;
       if (capped > b.line.sl_con_lai + 1e-9)
         return "Ứng vượt số đã duyệt. Muốn cấp thêm thì phải tạo yêu cầu mới.";
       // Cấp/nhập ÍT HƠN còn phải cấp → bắt buộc LÝ DO (kho phản hồi).
@@ -2356,6 +2373,7 @@ function VoucherCreateDrawer({
                               isNhap ? patch(b.line.id, (cur) => ({ ...cur, touched: true, cap: v })) : capXuat(b.line.id, v)
                             }
                             onLyDo={(v) => patch(b.line.id, (cur) => ({ ...cur, lyDo: v }))}
+                            onSoKho={(v) => patch(b.line.id, (cur) => ({ ...cur, touched: true, soKho: v }))}
                             onLotQty={(lotId, v) => setLotQty(b.line.id, lotId, v)}
                             onAm={(v) => setAm(b.line.id, v)}
                             onViTri={(v) => patch(b.line.id, (cur) => ({ ...cur, touched: true, viTri: v }))}
@@ -2569,6 +2587,7 @@ function AllocRow({
   viTriListId,
   onCap,
   onLyDo,
+  onSoKho,
   onLotQty,
   onAm,
   onViTri,
@@ -2592,6 +2611,8 @@ function AllocRow({
   viTriListId?: string;
   onCap: (v: number) => void;
   onLyDo: (v: string) => void;
+  /** Phiếu NHẬP: thủ kho gõ "Số nhập kho" (null = quay về số tự tính). */
+  onSoKho: (v: number | null) => void;
   onLotQty: (lotId: number, v: number) => void;
   /** Phiếu XUẤT: sửa số xuất quá tồn (đơn vị gốc). */
   onAm: (v: number) => void;
@@ -2684,7 +2705,7 @@ function AllocRow({
     ? toTuKg(block.cap * l.kg_moi_dvt, rNhan, dNhan, l.gsm)
     : l.m2_moi_dvt != null && rNhan && dNhan ? toTuM2(block.cap * l.m2_moi_dvt, rNhan, dNhan) : undefined;
   const quyDoiHint =
-    isNhap && block.heSoVeGoc !== 1 && block.cap > 0 && l.don_vi_goc && toNhan !== null ? (
+    isNhap && !l.so_nhap_kho && block.heSoVeGoc !== 1 && block.cap > 0 && l.don_vi_goc && toNhan !== null ? (
       <div className="kna-phu__goi">
         {toNhan === undefined ? (
           <>
@@ -2696,6 +2717,22 @@ function AllocRow({
         )}
       </div>
     ) : null;
+  // Dòng nhập từ đợt giao mua theo đơn vị không đổi được về ĐVT chính (thùng của keo tính kg), hay giấy mua
+  // kg ra tờ: kho đếm theo `so_nhap_kho.ten`, thủ kho gõ số thực nhận. Đổi ô Nhập mà chưa gõ tay thì số này
+  // nhảy theo tỷ lệ; gõ rồi thì giữ số gõ, xoá ô để quay về số tự tính.
+  const soKhoHien = isNhap ? soNhapKho(block) : null;
+  const soKhoBox = isNhap && l.so_nhap_kho && block.cap > 0 ? (
+    <label className="kna-o-truong">
+      <span>Số nhập kho{l.so_nhap_kho.bat_buoc && block.soKho == null ? <> <em>*</em></> : null}</span>
+      <DecimalInput
+        className={`kna-o kna-o--nho kna-o--so${soKhoHien == null ? " kna-o--loi" : ""}`}
+        value={soKhoHien}
+        onChange={(n) => onSoKho(n)}
+        aria-label={`Số nhập kho ${block.matLabel}, tính bằng ${l.so_nhap_kho.ten}`}
+      />
+      <span className="kna-dv"> {l.so_nhap_kho.ten}</span>
+    </label>
+  ) : null;
   // Cấp/nhập ÍT HƠN còn phải cấp → BẮT BUỘC nhập lý do; hiện ở ngăn yêu cầu.
   const lyDoBox = isShort ? (
     <label className="kna-o-truong">
@@ -2906,13 +2943,14 @@ function AllocRow({
         )}
       </tr>
 
-      {!settled && (isNhap ? quyDoiHint || lyDoBox : moThat) && (
+      {!settled && (isNhap ? quyDoiHint || lyDoBox || soKhoBox : moThat) && (
         <tr className="kna-bang__phu">
           <td colSpan={soCot}>
             <div className={`kna-phu${isNhap ? "" : " kna-phu--lui"}`}>
               {isNhap ? (
                 <>
                   {quyDoiHint}
+                  {soKhoBox}
                   {lyDoBox}
                 </>
               ) : (

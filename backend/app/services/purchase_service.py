@@ -3823,6 +3823,8 @@ class PurchaseService:
             mot = lenh[0] if len(lenh) == 1 else None
             kho = self._kho_nhan_ra(dl, pl)
             ghi_chu = " — ".join(s for s in (pl.item_name, dl.note) if s)
+            dvk = (self.hang.don_vi_kho_cho_mua(pl.hang_loai, int(pl.hang_id), pl.unit)
+                   if self.hang is not None else None)
             out.append({
                 "hang_loai": pl.hang_loai,
                 "hang_id": int(pl.hang_id),
@@ -3834,6 +3836,8 @@ class PurchaseService:
                 "ghi_chu": ghi_chu[:500] or None,
                 "kho_rong": kho["kho_rong"],
                 "kho_dai": kho["kho_dai"],
+                # Mua theo đơn vị không đổi được về ĐVT chính: kho đếm theo ĐVT chính, tỷ lệ chép từ dòng mua.
+                **({"don_vi_kho": dvk, "quy_doi": float(pl.quy_doi) if pl.quy_doi else None} if dvk else {}),
             })
         return out
 

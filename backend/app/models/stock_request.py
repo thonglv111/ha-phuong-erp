@@ -260,5 +260,9 @@ class StockRequestLine(Base):
     # lô gốc đã xuất ra hàng đó; ghi sổ chép sang lô mới ⇒ lô trả về thuộc họ lô gốc, nhận giá gốc kế
     # toán gõ sau và vẫn thuộc đơn / khách cũ. Soft ref `stock_lots.id`. NULL với mọi yêu cầu khác.
     lo_goc_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # TỶ LỆ QUY ĐỔI khai lúc mua (mg 0522): 1 `dvt` (thùng) = `quy_doi` đơn vị gốc (kg). Chỉ dòng yêu cầu NHẬP
+    # sinh từ đợt giao của vật tư khác mua theo đơn vị không đổi được về ĐVT chính; NULL = chưa khai, thủ kho
+    # gõ số nhập kho khi lập phiếu.
+    quy_doi: Mapped[float | None] = mapped_column(Numeric(16, 6), nullable=True)
 
     request: Mapped[StockRequest] = relationship("StockRequest", back_populates="lines")

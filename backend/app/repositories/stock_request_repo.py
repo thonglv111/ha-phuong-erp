@@ -121,6 +121,7 @@ def _build_line(ln: dict, loai: str) -> StockRequestLine:
         don_gia_ban=ln.get("don_gia_ban") if loai == "NHAP" else None,
         ghi_chu=ln.get("ghi_chu"),
         lo_goc_id=ln.get("lo_goc_id") if loai == "NHAP" else None,
+        quy_doi=ln.get("quy_doi") if loai == "NHAP" else None,
     )
 
 

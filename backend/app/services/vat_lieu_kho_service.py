@@ -285,6 +285,17 @@ class VatLieuKhoService:
             return False
         return (gm or self.goc_mat_hang()).goc(m, khai[:1]) is None
 
+    def don_vi_kho_cho_mua(self, hang_loai: str, hang_id: int, dvt, *, obj=None, gm=None) -> str | None:
+        """ĐVT chính (nơi kho ghi số) khi dòng mua `dvt` cần tỷ lệ về nó (thùng của keo tính kg), ngược lại None:
+        dòng đó nhập kho theo số thủ kho gõ hay tỷ lệ khai lúc mua, không theo đơn vị mua."""
+        if hang_loai != "vat_tu":
+            return None
+        obj = obj if obj is not None else self.get(hang_loai, hang_id)
+        if not self.can_ty_le(obj, dvt, gm):
+            return None
+        khai = don_vi_khai(obj)
+        return khai[0] if khai else None
+
     def them_don_vi_them(self, vat_tu_id: int, ma, *, actor=None, commit: bool = False) -> bool:
         """Gom đơn vị `ma` vào `don_vi_them` của vật tư khác (lưu đơn mua chọn đơn vị chưa khai), ghi nhật
         ký danh mục. True khi có thêm mới. Đã khai, đổi được sang ĐVT chính theo bảng quy đổi, hay không

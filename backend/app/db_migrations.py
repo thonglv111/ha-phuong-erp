@@ -21538,3 +21538,23 @@ def _migrate_dong_mua_quy_doi(db: Session) -> None:
 
 
 MIGRATIONS.append(("0521_dong_mua_quy_doi", _migrate_dong_mua_quy_doi))
+
+
+def _migrate_nhap_kho_quy_doi(db: Session) -> None:
+    """0522 (12/12/2026) — nhập kho theo số thủ kho gõ: `stock_request_lines.quy_doi` (tỷ lệ khai lúc mua,
+    1 ĐVT dòng = bao nhiêu ĐVT chính), `stock_lots.don_vi_mua` + `quy_doi_mua` (lô nhập theo đơn vị mua nhớ
+    đơn vị và tỷ lệ để màn Tồn kho quy ngược ra thùng). Ba cột NULL, lô và yêu cầu cũ không đổi. Idempotent."""
+    insp = inspect(db.get_bind())
+    bang = set(insp.get_table_names())
+    if "stock_request_lines" in bang and "quy_doi" not in _existing_columns(insp, "stock_request_lines"):
+        db.execute(text("ALTER TABLE stock_request_lines ADD COLUMN quy_doi NUMERIC(16, 6)"))
+    if "stock_lots" in bang:
+        cot = _existing_columns(insp, "stock_lots")
+        if "don_vi_mua" not in cot:
+            db.execute(text("ALTER TABLE stock_lots ADD COLUMN don_vi_mua VARCHAR(16)"))
+        if "quy_doi_mua" not in cot:
+            db.execute(text("ALTER TABLE stock_lots ADD COLUMN quy_doi_mua NUMERIC(18, 6)"))
+    db.commit()
+
+
+MIGRATIONS.append(("0522_nhap_kho_quy_doi", _migrate_nhap_kho_quy_doi))

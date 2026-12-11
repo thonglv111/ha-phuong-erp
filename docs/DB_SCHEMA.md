@@ -6715,6 +6715,7 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 | `kho_rong` | `Integer` → `INTEGER` | — | no | `0` | **Khổ** mm (mg 0349): cạnh NGẮN của tờ, hoặc khổ rộng của cuộn. Chuẩn hoá lúc ghi (`services/kho_giay.chuan_kho`: 780×905 và 905×780 là một khổ). 0 = không có. |
 | `kho_dai` | `Integer` → `INTEGER` | — | no | `0` | **Khổ** mm (mg 0349): cạnh DÀI của tờ; cuộn luôn 0. 0 = không có. |
 | `lo_goc_id` | `Integer` → `INTEGER` | — | yes | — | **Lô gốc của hàng khách trả về** (mg 0401): yêu cầu nhập trả của Giao hàng tách dòng theo lô gốc đã xuất; ghi sổ chép sang `stock_lots.lo_goc_id` ⇒ lô trả về thuộc họ lô gốc, nhận giá gốc kế toán gõ sau. Soft ref `stock_lots.id`. NULL với mọi yêu cầu khác. |
+| `quy_doi` | `Numeric(16,6)` → `NUMERIC(16, 6)` | — | yes | — | **Tỷ lệ quy đổi khai lúc mua** (mg 0522): 1 `dvt` (thùng) = `quy_doi` đơn vị gốc (kg). Chỉ dòng yêu cầu NHẬP sinh từ đợt giao của vật tư khác mua theo đơn vị không đổi được về ĐVT chính; chép từ `purchase_request_lines.quy_doi`. NULL = chưa khai, thủ kho gõ số nhập kho lúc lập phiếu. |
 
 **Keys & indexes**
 
@@ -6726,7 +6727,7 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 
 - Nhiều dòng thuộc một `stock_requests`; được `stock_voucher_lines.request_line_id` trỏ vào để chặn ứng vượt.
 
-**Tất cả cột:** `id`, `request_id`, `material_id`, `ten_tu_do`, `dvt`, `sl_de_nghi`, `sl_duyet`, `sl_da_ung`, `don_gia`, `don_vi_phu`, `he_so_quy_doi`, `ly_do_thieu`, `ghi_chu`, `don_vi_goc`, `kho_rong`, `kho_dai`, `lo_goc_id`.
+**Tất cả cột:** `id`, `request_id`, `material_id`, `ten_tu_do`, `dvt`, `sl_de_nghi`, `sl_duyet`, `sl_da_ung`, `don_gia`, `don_vi_phu`, `he_so_quy_doi`, `ly_do_thieu`, `ghi_chu`, `don_vi_goc`, `kho_rong`, `kho_dai`, `lo_goc_id`, `quy_doi`.
 
 ---
 
@@ -6869,6 +6870,8 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 | `sl_ban_dau` | `Numeric(14,4)` → `NUMERIC(14,4)` | — | no | — | Số lượng lúc nhập, theo đơn vị gốc. CHECK `> 0`. Scale 4dp KHỚP `stock_voucher_lines.sl_goc` (migration 0238) — tránh làm tròn khi ghi sổ NHẬP. |
 | `sl_con_lai` | `Numeric(14,4)` → `NUMERIC(14,4)` | — | no | — | Số còn lại của lô, đơn vị gốc. CHECK `>= 0` và `<= sl_ban_dau`. **Tồn của một mã hàng = tổng cột này qua các lô.** Scale 4dp khớp `sl_goc` (migration 0238). |
 | `hsd` | `Date` → `DATE` | — | yes | — | Hạn sử dụng / date in bao bì — nền cho gợi ý FEFO khi xuất. |
+| `don_vi_mua` | `String(16)` → `VARCHAR(16)` | — | yes | — | **Đơn vị mua của lô** (mg 0522): lô nhập theo đơn vị không đổi được về ĐVT chính (thùng của keo tính kg). Tồn vẫn đếm theo `don_vi_goc`; cột này chỉ để màn Tồn kho quy ngược ra thùng. NULL = lô thường. Điều chuyển giữ nguyên của lô nguồn. |
+| `quy_doi_mua` | `Numeric(18,6)` → `NUMERIC(18, 6)` | — | yes | — | **Số đơn vị gốc của MỘT đơn vị mua** lúc nhập (mg 0522) = số nhập kho ÷ số thùng, ví dụ 148 kg ÷ 10 thùng = 14,8. NULL cùng lúc với `don_vi_mua`. |
 | `lo_goc_id` | `Integer` → `INTEGER` | **IX** | yes | — | **LÔ GỐC** (mg 0309): lô sinh ra từ điều chuyển nhớ lô đầu chuỗi (A → B → C đều trỏ A). NULL = chính nó là lô gốc. Nguồn hàng (lệnh / đơn / khách / giá bán) và sửa giá gốc đi theo lô gốc — kho là danh mục động nên không đoán nguồn theo kho. Soft ref. |
 | `don_vi_goc` | `String(16)` → `VARCHAR(16)` | **IX**¹ | no | `''` | **Đơn vị gốc** của lô giấy (mg 0388, thay `dang_giay`): `to` (họ tờ) \| `don_vi_gia` của mã (kg…). Tồn giấy tách theo mã + khổ + đơn vị gốc; tờ và kg không quy đổi. Vật tư khác ''. |
 | `kho_rong` | `Integer` → `INTEGER` | **IX**¹ | no | `0` | **Khổ** mm (mg 0349): cạnh NGẮN của lô tờ, hoặc khổ rộng của cuộn (chỉ để xem — cuộn gom theo mã). 0 = không có. |
@@ -6887,7 +6890,7 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 
 - Nhiều lô thuộc một `materials` và một `kho_hang`. Sinh ra từ `stock_vouchers` (phiếu nhập); bị `stock_voucher_lines.lot_id` trỏ vào khi xuất.
 
-**Tất cả cột:** `id`, `ma_lo`, `material_id`, `voucher_id`, `kho_id`, `vi_tri`, `ngay_nhap`, `ncc`, `don_gia_nhap`, `sl_ban_dau`, `sl_con_lai`, `hsd`, `lo_goc_id`, `don_vi_goc`, `kho_rong`, `kho_dai`, `trang_thai`, `created_at`, `updated_at`.
+**Tất cả cột:** `id`, `ma_lo`, `material_id`, `voucher_id`, `kho_id`, `vi_tri`, `ngay_nhap`, `ncc`, `don_gia_nhap`, `sl_ban_dau`, `sl_con_lai`, `hsd`, `lo_goc_id`, `don_vi_mua`, `quy_doi_mua`, `don_vi_goc`, `kho_rong`, `kho_dai`, `trang_thai`, `created_at`, `updated_at`.
 
 ---
 

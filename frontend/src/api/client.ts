@@ -10544,6 +10544,10 @@ export interface StockRequestLine {
   gsm?: number | null;
   /** Sóng khổ hai cạnh khai m² (gốc tờ): m² của một ĐVT — phiếu nhập tự tính lại số tờ theo khổ. */
   m2_moi_dvt?: number | null;
+  /** Tỷ lệ khai lúc mua (1 `dvt` = bao nhiêu `don_vi_goc`) và ô "Số nhập kho" của dòng nhập từ đợt giao mua
+   *  theo đơn vị không đổi được về ĐVT chính, hay giấy mua kg ra tờ. null = dòng thường, không có ô. */
+  quy_doi?: number | null;
+  so_nhap_kho?: SoNhapKho | null;
   canh_bao_dv: string | null;
   sl_de_nghi: number;
   sl_duyet: number;
@@ -12363,10 +12367,23 @@ export interface StockVoucherListParams {
   size?: number;
 }
 
+export interface SoNhapKho {
+  /** Số điền sẵn theo số đề nghị (null khi chưa có tỷ lệ). */
+  so: number | null;
+  ty_le: number | null;
+  /** Mã và tên đơn vị kho đếm (ĐVT chính; giấy là tờ). */
+  don_vi: string;
+  ten: string;
+  /** true = thủ kho phải tự gõ số này. */
+  bat_buoc: boolean;
+}
+
 export interface StockVoucherLineInput {
   /** Mặt hàng KẾ THỪA từ dòng đề nghị (kho không đổi được) nên phiếu chỉ gửi `request_line_id`. */
   request_line_id: number;
   so_luong: number;
+  /** Phiếu NHẬP của dòng có ô "Số nhập kho": số thủ kho gõ, theo đơn vị kho đếm. Dòng khác bỏ qua. */
+  sl_goc?: number | null;
   /** Phiếu NHẬP: giá của lô sắp tạo. Phiếu XUẤT: bỏ qua (giá lấy đích danh từ lô). */
   don_gia?: number | null;
   /** Phiếu XUẤT: bắt buộc. Phiếu NHẬP: bỏ qua (lô sinh ra lúc ghi sổ). */

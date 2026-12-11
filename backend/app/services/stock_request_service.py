@@ -353,9 +353,16 @@ class StockRequestService:
             # Khoá trùng gồm CẢ lệnh/bài (mg 0175): cùng một loại giấy xin cho HAI lệnh khác nhau
             # là hai dòng hợp lệ — gộp lại thì mất luôn thông tin "phần nào cho lệnh nào", mà đó
             # đúng là thứ bảng cân đối cần để trừ đã-cấp vào đúng chỗ.
-            goc = self._kiem_hang_va_don_vi(loai, int(hid), ln.get("dvt"), ln["sl_de_nghi"],
-                                            giu_duoc=(loai, int(hid)) in (dang_co or set()),
-                                            kho_rong=ln.get("kho_rong"), kho_dai=ln.get("kho_dai"))
+            dvk = (ln.get("don_vi_kho") or "").strip().lower()
+            if dvk and loai == "vat_tu":
+                # Dòng nhập từ đợt giao mua theo đơn vị không đổi được về ĐVT chính (thùng của keo tính kg): kho
+                # đếm theo ĐVT chính, số vào kho do tỷ lệ hay thủ kho gõ khi lập phiếu (mg 0522).
+                self._kiem_hang_dung_duoc(loai, int(hid), giu_duoc=(loai, int(hid)) in (dang_co or set()))
+                goc = dvk
+            else:
+                goc = self._kiem_hang_va_don_vi(loai, int(hid), ln.get("dvt"), ln["sl_de_nghi"],
+                                                giu_duoc=(loai, int(hid)) in (dang_co or set()),
+                                                kho_rong=ln.get("kho_rong"), kho_dai=ln.get("kho_dai"))
             ln["don_vi_goc"] = goc if co_don_vi_goc(loai) else ""
             if kho_to_bat_buoc and loai == "giay" and goc == DON_VI_TO_KHO:
                 kr, kd = chuan_kho(ln.get("kho_rong"), ln.get("kho_dai"))
@@ -386,6 +393,18 @@ class StockRequestService:
             raise StockRequestError(f"Lệnh sản xuất #{lsx_id} không tồn tại — chọn lại.")
         if not co_bg:
             raise StockRequestError(f"Bài ghép #{bai_ghep_id} không tồn tại — chọn lại.")
+
+    def _kiem_hang_dung_duoc(self, hang_loai: str, hang_id: int, *, giu_duoc: bool = False) -> None:
+        if self.hang is None:
+            raise StockRequestError("Thiếu danh mục mặt hàng — không kiểm được dòng đề nghị.")
+        from .vat_lieu_kho_service import VatLieuKhoError
+
+        try:
+            obj = self.hang.get(hang_loai, hang_id)
+        except VatLieuKhoError as e:
+            raise StockRequestError(str(e)) from None
+        if not getattr(obj, "active", True) and not giu_duoc:
+            raise StockRequestError(f"“{obj.ten}” đã ngừng dùng — chọn mặt hàng khác.")
 
     def _kiem_hang_va_don_vi(self, hang_loai: str, hang_id: int, dvt, so_luong,
                              *, giu_duoc: bool = False, kho_rong=0, kho_dai=0) -> str:
