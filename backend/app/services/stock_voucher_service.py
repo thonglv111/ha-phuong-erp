@@ -140,13 +140,14 @@ class StockVoucherService:
                 f"số đã tính, xong thì tính giá lại.{them}"
             )
 
-    def _quy_doi(self, rl, qty: float, kho_rong=0, kho_dai=0) -> dict:
+    def _quy_doi(self, rl, qty: float, kho_rong=0, kho_dai=0, *, theo_kho: bool = False) -> dict:
         """Số trên phiếu (theo `dvt` của dòng đề nghị) → số theo ĐƠN VỊ GỐC để ghi vào lô.
         Giấy + vật tư: gốc của CHÍNH dòng đề nghị (`rl.don_vi_goc` — một đơn vị đã khai ở danh mục);
-        dòng cũ chưa có thì suy từ ĐVT (`don_vi_goc` trong kết quả nói gốc nào)."""
+        dòng cũ chưa có thì suy từ ĐVT (`don_vi_goc` trong kết quả nói gốc nào).
+        `theo_kho`: bỏ gốc của dòng đề nghị, suy lại theo khổ vừa ghi trên phiếu."""
         from .vat_lieu_kho_service import VatLieuKhoError
 
-        goc = (rl.don_vi_goc or None) if co_don_vi_goc(rl.hang_loai) else None
+        goc = (rl.don_vi_goc or None) if co_don_vi_goc(rl.hang_loai) and not theo_kho else None
         try:
             return self.hang.quy_ve_goc(rl.hang_loai, rl.hang_id, rl.dvt, qty, goc=goc,
                                         kho_rong=kho_rong, kho_dai=kho_dai)
@@ -236,6 +237,7 @@ class StockVoucherService:
         wanted: dict[int, float] = {}
         # Lý do CẤP/NHẬP THIẾU theo từng dòng yêu cầu (kho phản hồi). Lấy từ dòng phiếu đầu có lý do.
         ly_do_by_rl: dict[int, str] = {}
+        co_chon_lo = {ln.get("request_line_id") for ln in lines if ln.get("lot_id")}
 
         for ln in lines:
             rl = lines_by_id.get(ln.get("request_line_id"))
@@ -253,20 +255,23 @@ class StockVoucherService:
             # mặt hàng ở phiếu tức là cấp thứ khác với thứ người ta duyệt.
             hang = (rl.hang_loai, rl.hang_id)
             # GIẤY: khổ của dòng phiếu — NHẬP được khai lại, mặc định kế thừa dòng yêu cầu; XUẤT luôn
-            # theo dòng yêu cầu (lô chọn phải khớp, xem `_require_lot`). Đơn vị gốc LUÔN theo dòng yêu
-            # cầu (ĐVT dòng đã chốt ở yêu cầu — phiếu không đổi được đơn vị).
+            # theo dòng yêu cầu (lô chọn phải khớp, xem `_require_lot`). Đơn vị gốc theo dòng yêu cầu
+            # (ĐVT đã chốt ở yêu cầu), trừ dòng xuất quá tồn ghi khổ ngay trên phiếu ở dưới.
             kr, kd = self._kho_cua_dong(rl, ln, loai)
             # XUẤT QUÁ TỒN: dòng không chọn lô (cờ `xuat_kho_am`). Giấy mà dòng yêu cầu chưa có khổ thì
             # người kho ghi khổ ngay trên dòng phiếu — hàng nhập sau bù theo đúng khổ đó.
             khong_lo = loai == VOUCHER_XUAT and not ln.get("lot_id") and self._duoc_xuat_am(req, rl)
-            if khong_lo and rl.hang_loai == "giay" and not kr:
+            ghi_kho_o_phieu = khong_lo and rl.hang_loai == "giay" and not kr
+            if ghi_kho_o_phieu:
                 kr, kd = chuan_kho(ln.get("kho_rong"), ln.get("kho_dai"))
                 if not kr:
                     raise StockVoucherError(
                         f"{self._ten_hang(rl.hang_loai, rl.hang_id)} chưa có khổ, ghi khổ rồi mới xuất "
                         "quá tồn được.")
             # Chốt hệ số quy đổi NGAY LÚC NÀY (xem `StockVoucherLine.sl_goc`).
-            qd = self._quy_doi(rl, qty, kr, kd)
+            # Khổ vừa ghi trên phiếu ⇒ gốc suy lại như lúc nhập (hai cạnh thì đếm tờ), không thì hàng
+            # về sau không khớp để bù. Dòng đề nghị đã lấy lô thì giữ gốc cũ, tránh trộn tờ với kg.
+            qd = self._quy_doi(rl, qty, kr, kd, theo_kho=ghi_kho_o_phieu and rl.id not in co_chon_lo)
             dv_goc = (qd.get("don_vi_goc") or "").lower() if co_don_vi_goc(rl.hang_loai) else ""
 
             item = {
