@@ -3478,13 +3478,14 @@ export function VoucherDrawer({
                   )}
                   <div className="lds-bang">
                     {/* Cột cố định cộng lại + 160 cho cột Vật tư: chật hơn bề ngang ngăn thì khung tự cuộn ngang. */}
-                    <table className="lds-g" style={{ minWidth: 160 + (adjusting ? 190 : 96) + (cotLo ? 130 : 0) + (hienCat ? 100 : 0) + (hienGia ? 206 : 0) + (hienGiaBan ? 124 : 0) }}>
+                    <table className="lds-g" style={{ minWidth: 160 + (adjusting ? 190 : 96) + (cotLo ? 130 : 0) + (hienCat ? 100 : 0) + (hienGia ? (coXuatAm ? 226 : 206) : 0) + (hienGiaBan ? 124 : 0) }}>
                       <colgroup>
                         <col />
                         {cotLo && <col style={{ width: 130 }} />}
                         {hienCat && <col style={{ width: 100 }} />}
                         <col style={{ width: adjusting ? 190 : 96 }} />
-                        {hienGia && <col style={{ width: 96 }} />}
+                        {/* Rộng thêm khi có chữ "Chưa có giá" của dòng xuất quá tồn, khỏi bị cắt. */}
+                        {hienGia && <col style={{ width: coXuatAm ? 116 : 96 }} />}
                         {hienGia && <col style={{ width: 110 }} />}
                         {hienGiaBan && <col style={{ width: 124 }} />}
                       </colgroup>
