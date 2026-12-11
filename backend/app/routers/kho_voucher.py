@@ -742,6 +742,7 @@ def suggest_allocation(
             for r in rows
         ],
         thieu=thieu,
+        duoc_xuat_am=svc.duoc_xuat_am(request_id, (hang_loai, hang_id)),
     )
 
 # --- Điều chuyển kho -----------------------------------------------------------

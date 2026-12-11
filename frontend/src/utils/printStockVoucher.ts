@@ -31,6 +31,8 @@ export interface StockVoucherPrintLine {
   thanhTien: number | null;
   /** Thành phẩm KCS chưa có giá gốc — ô Đơn giá ghi "Chưa có giá gốc", Thành tiền để trống. */
   chuaGiaGoc?: boolean;
+  /** Dòng xuất còn phần quá tồn chưa gắn lô. */
+  xuatAm?: boolean;
   /** "DH003 · LSX26-0006 · khách" — hàng của ai, in nhỏ dưới tên. Không in giá bán: không vào sổ kho. */
   nguon?: string | null;
 }
@@ -122,11 +124,11 @@ export function printStockVoucher(data: StockVoucherPrintData): boolean {
       (l, i) => `<tr>
         <td class="c">${i + 1}</td>
         <td class="c">${escapeHtml(l.materialCode ?? "")}</td>
-        <td>${escapeHtml(l.materialName ?? "")}${l.nguon ? `<div class="nguon">${escapeHtml(l.nguon)}</div>` : ""}</td>
+        <td>${escapeHtml(l.materialName ?? "")}${l.nguon ? `<div class="nguon">${escapeHtml(l.nguon)}</div>` : ""}${l.xuatAm ? '<div class="nguon">Xuất quá tồn</div>' : ""}</td>
         <td class="c">${escapeHtml(l.dvt ?? "")}</td>
         <td class="r">${qty(l.soLuongChungTu)}</td>
         <td class="r">${qty(l.soLuong)}</td>
-        <td class="r">${!showMoney ? "" : l.chuaGiaGoc ? '<i class="chua-gia">Chưa có giá gốc</i>' : money(l.donGia ?? 0)}</td>
+        <td class="r">${!showMoney ? "" : l.chuaGiaGoc ? `<i class="chua-gia">${l.xuatAm ? "Chưa có giá" : "Chưa có giá gốc"}</i>` : money(l.donGia ?? 0)}</td>
         <td class="r">${showMoney && !l.chuaGiaGoc ? money(l.thanhTien ?? 0) : ""}</td>
       </tr>`,
     )

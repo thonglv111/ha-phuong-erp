@@ -653,3 +653,21 @@ def test_man_ton_kho_khong_hoi_db_tung_dong_am(client, bat_am):
         _xuat_am(client, kho_id, _mk_material(f"AM-B-{i}"), 5)
     nhieu = _so_cau(client, h, url)
     assert nhieu <= it + 2, (it, nhieu)
+
+
+# --- Form lập phiếu: máy chủ nói dòng nào được xuất quá tồn -------------------
+
+def _goi_y(client, kho_id, mat, req_id):
+    r = client.get("/api/kho/phieu/lo/goi-y", headers=_login(client, "t_thukho"), params={
+        "hang_loai": mat[0], "hang_id": mat[1], "kho_id": kho_id, "so_luong": 40,
+        "goc": "to", "request_id": req_id})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_goi_y_lo_noi_dong_duoc_xuat_qua_ton(client, bat_am, monkeypatch):
+    kho_id, mat = _setup(client)
+    req = _yc(client, kho_id, mat, 40)
+    assert _goi_y(client, kho_id, mat, req["id"]) == {"lines": [], "thieu": 40, "duoc_xuat_am": True}
+    monkeypatch.setattr(get_settings(), "xuat_kho_am", False)
+    assert _goi_y(client, kho_id, mat, req["id"])["duoc_xuat_am"] is False

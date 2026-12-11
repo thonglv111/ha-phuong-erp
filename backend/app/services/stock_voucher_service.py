@@ -15,6 +15,7 @@ import re
 import secrets
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 from ..models.document_sequence import (
     SEQ_DOC_TYPE_STOCK_TRANSFER,
@@ -466,6 +467,11 @@ class StockVoucherService:
         return getattr(m, "ten", None) or f"{hang_loai}#{hang_id}"
 
     # --- Xuất quá tồn (cờ `xuat_kho_am`) -------------------------------------
+
+    def duoc_xuat_am(self, request_id: int | None, hang: tuple[str, int]) -> bool:
+        """Cho form lập phiếu: mặt hàng này của yêu cầu này có được xuất quá tồn không."""
+        req = self.requests.get_with_lines(request_id) if request_id else None
+        return self._duoc_xuat_am(req, SimpleNamespace(hang_loai=hang[0], hang_id=hang[1]))
 
     def _duoc_xuat_am(self, req, dong) -> bool:
         """Dòng này có được xuất quá tồn không: cờ bật, không phải điều chuyển, giấy hoặc vật tư, không

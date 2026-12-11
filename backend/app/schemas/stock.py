@@ -919,6 +919,9 @@ class AllocationOut(BaseModel):
 
     lines: list[AllocationLineOut]
     thieu: float
+    #: Phần thiếu được ghi thành dòng xuất quá tồn (cờ `xuat_kho_am`, giấy / vật tư, không phải
+    #: thành phẩm hay điều chuyển).
+    duoc_xuat_am: bool = False
 
 
 # --- Lịch sử Nhập/Xuất theo vật tư (popup màn Tồn kho) -----------------------
