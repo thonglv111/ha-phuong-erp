@@ -1553,7 +1553,11 @@ function OPhieu({ cot, v, tab, onMoYeuCau }: {
           ) : v.gia_von === 0 && v.lines.some((l) => l.xuat_am) ? (
             <span className="lds-mu3">Chưa có giá</span>
           ) : v.gia_von != null ? (
-            soVN(v.gia_von)
+            <>
+              {/* Còn phần xuất quá tồn chưa gắn lô: số này chưa phải cả phiếu. */}
+              {v.lines.some((l) => l.xuat_am) && <span className="lds-mu3">chưa đủ </span>}
+              {soVN(v.gia_von)}
+            </>
           ) : (
             ""
           )}
