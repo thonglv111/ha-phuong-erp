@@ -2535,6 +2535,8 @@ cần mua trong phiếu.
 | `discount_percent`    | `Numeric(6,2)` → `NUMERIC(6,2)`       | —                                   | no   | `0`            | Giảm giá theo % trên tiền trước giảm của dòng mua. |
 | `vat_percent`         | `Numeric(6,2)` → `NUMERIC(6,2)`       | —                                   | no   | `0`            | Thuế GTGT theo % trên tiền sau giảm giá.           |
 | `note`                | `Text` → `TEXT`                       | —                                   | yes  | —              | Ghi chú dòng hàng.                                 |
+| `quy_doi` | `Numeric(16,6)` → `NUMERIC(16,6)` | — | yes | — | Quy đổi (mg 0521, 12/12/2026): 1 ĐVT của dòng = bao nhiêu ĐVT CHÍNH của vật tư khác (1 thùng = 15 kg). `NULL` = không cần hoặc chưa biết, thủ kho gõ số nhập kho. |
+| `gia_theo` | `String(8)` → `VARCHAR(8)` | — | yes | — | Cách tính giá (mg 0521): `NULL` = đơn giá theo ĐVT của dòng; `"m2"` = đơn giá là giá MỘT mét vuông của sóng đếm tờ có khổ hai cạnh (tiền = số tờ × rộng × dài × giá m²). |
 
 **Keys & indexes**
 
@@ -4507,7 +4509,7 @@ Từ mg `0514` (12/12/2026) một bước có nhiều khuôn ở bảng `phieu_t
 
 **Purpose:** Thu mua — dòng hàng của PMH (mặt hàng, SL đặt, SL thực nhận, đơn giá, giảm giá %, VAT %). Tiền tính động.
 
-**Tất cả cột:** `id`, `purchase_request_id`, `department_request_line_id`, `kho_rong`, `kho_dai`, `item_name`, `unit`, `quantity`, `received_quantity`, `expected_unit_price`, `discount_percent`, `vat_percent`, `note`.
+**Tất cả cột:** `id`, `purchase_request_id`, `department_request_line_id`, `kho_rong`, `kho_dai`, `item_name`, `unit`, `quantity`, `received_quantity`, `expected_unit_price`, `discount_percent`, `vat_percent`, `note`, `quy_doi`, `gia_theo`.
 
 ---
 

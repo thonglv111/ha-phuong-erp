@@ -700,6 +700,8 @@ class PurchaseRequestLineInput:
         hang_id: int | None = None,
         kho_rong: int = 0,
         kho_dai: int = 0,
+        quy_doi: float | None = None,
+        gia_theo: str | None = None,
     ) -> None:
         self.item_name = item_name
         self.unit = unit
@@ -708,6 +710,8 @@ class PurchaseRequestLineInput:
         self.discount_percent = discount_percent
         self.vat_percent = vat_percent
         self.note = note
+        self.quy_doi = quy_doi
+        self.gia_theo = gia_theo
         self.department_request_line_id = department_request_line_id
         # Mặt hàng gốc (mg 0174) — KẾ THỪA từ dòng YCMH, không đoán từ `item_name`.
         self.hang_loai = hang_loai
@@ -1284,6 +1288,22 @@ class PurchaseRequestRepository:
             .where(PurchaseRequest.id == request_id)
         ).scalars().first()
 
+    def ty_le_cac_dong_cu(self, cap: Sequence[tuple[str, int]]) -> list[tuple[int, str, int, str, float]]:
+        """Các dòng mua đã khai tỷ lệ của những mặt hàng `cap`, mới trước cũ sau — MỘT câu hỏi cho cả trang.
+        Trả `(line_id, hang_loai, hang_id, unit_thuong, quy_doi)`."""
+        cap = {(l, int(i)) for l, i in cap if l and i}
+        if not cap:
+            return []
+        rows = self.db.execute(
+            select(PurchaseRequestLine.id, PurchaseRequestLine.hang_loai, PurchaseRequestLine.hang_id,
+                   PurchaseRequestLine.unit, PurchaseRequestLine.quy_doi)
+            .where(PurchaseRequestLine.quy_doi.is_not(None),
+                   PurchaseRequestLine.hang_id.in_({i for _, i in cap}))
+            .order_by(PurchaseRequestLine.id.desc())
+        ).all()
+        return [(r[0], r[1], int(r[2]), (r[3] or "").strip().lower(), float(r[4]))
+                for r in rows if (r[1], int(r[2])) in cap]
+
     def get_by_code(self, code: str) -> PurchaseRequest | None:
         return self.db.execute(
             select(PurchaseRequest).where(PurchaseRequest.code == code)
@@ -1824,6 +1844,8 @@ class PurchaseRequestRepository:
                 hang_id=getattr(line, "hang_id", None),
                 kho_rong=int(getattr(line, "kho_rong", 0) or 0),
                 kho_dai=int(getattr(line, "kho_dai", 0) or 0),
+                quy_doi=getattr(line, "quy_doi", None),
+                gia_theo=getattr(line, "gia_theo", None),
             )
             for line in lines
         ]
@@ -1905,6 +1927,8 @@ class PurchaseRequestRepository:
                 hang_id=getattr(line, "hang_id", None),
                 kho_rong=int(getattr(line, "kho_rong", 0) or 0),
                 kho_dai=int(getattr(line, "kho_dai", 0) or 0),
+                quy_doi=getattr(line, "quy_doi", None),
+                gia_theo=getattr(line, "gia_theo", None),
             )
             for line in lines
         ]

@@ -365,6 +365,12 @@ class PurchaseRequestLine(Base):
     discount_percent: Mapped[float] = mapped_column(Numeric(6, 2), nullable=False, default=0)
     vat_percent: Mapped[float] = mapped_column(Numeric(6, 2), nullable=False, default=0)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # QUY ĐỔI (mg 0521, spec 2026-12-12-quy-doi-don-vi-mua-hang): 1 ĐVT của dòng = bao nhiêu ĐVT CHÍNH của
+    # vật tư khác (1 thùng = 15 kg). NULL = không cần hoặc chưa biết (thủ kho gõ số kg lúc nhập).
+    quy_doi: Mapped[float | None] = mapped_column(Numeric(16, 6), nullable=True)
+    # CÁCH TÍNH GIÁ: NULL = đơn giá theo ĐVT của dòng; "m2" = đơn giá là giá MỘT mét vuông của sóng đếm tờ
+    # (tiền = số tờ × rộng × dài × giá m²). Chỉ sóng ĐVT tờ đủ khổ hai cạnh.
+    gia_theo: Mapped[str | None] = mapped_column(String(8), nullable=True)
 
     request: Mapped[PurchaseRequest] = relationship("PurchaseRequest", back_populates="lines")
 

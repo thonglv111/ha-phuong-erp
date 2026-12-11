@@ -274,7 +274,7 @@ class VatLieuKhoService:
         return (isinstance(obj, VatTuInAn) and not getattr(obj, "la_thanh_pham", False)
                 and not getattr(obj, "la_hang_thuong_mai", False))
 
-    def can_ty_le(self, obj, dvt) -> bool:
+    def can_ty_le(self, obj, dvt, gm=None) -> bool:
         """Dòng mua `dvt` của `obj` cần tỷ lệ về ĐVT chính: `obj` là vật tư khác và `dvt` không đổi được
         về ĐVT chính (kg, tấn: không cần; thùng: cần). Đơn vị trống, chưa khai gì: không cần."""
         if not self._la_vat_tu_khac(obj):
@@ -283,7 +283,7 @@ class VatLieuKhoService:
         khai = don_vi_khai(obj)
         if not m or not khai:
             return False
-        return self.goc_mat_hang().goc(m, khai[:1]) is None
+        return (gm or self.goc_mat_hang()).goc(m, khai[:1]) is None
 
     def them_don_vi_them(self, vat_tu_id: int, ma, *, actor=None, commit: bool = False) -> bool:
         """Gom đơn vị `ma` vào `don_vi_them` của vật tư khác (lưu đơn mua chọn đơn vị chưa khai), ghi nhật
@@ -696,7 +696,8 @@ class VatLieuKhoService:
         return None, []
 
     def quy_ve_goc(self, hang_loai: str, hang_id: int, dvt: str, so_luong: float,
-                   *, goc: str | None = None, kho_rong=0, kho_dai=0) -> dict:
+                   *, goc: str | None = None, kho_rong=0, kho_dai=0, info: dict | None = None,
+                   obj=None) -> dict:
         """Quy `so_luong` từ đơn vị `dvt` về ĐƠN VỊ GỐC của mặt hàng.
 
         MỘT cửa duy nhất cho cả đề nghị (kiểm lúc khai) lẫn phiếu (chốt lúc ghi sổ) — hai nơi tự
@@ -709,24 +710,30 @@ class VatLieuKhoService:
         `goc`: ép đơn vị gốc của dòng (một đơn vị đã khai, vd. đơn vị gốc của lô); bỏ trống ⇒ suy từ
         `dvt` theo các nhóm đơn vị đã khai (`don_vi_goc` trong kết quả nói gốc nào). Xem
         `don_vi_cua_mat_hang`.
+
+        `info` (kết quả `don_vi_cua_mat_hang` gộp, không `goc`) và `obj` do nơi quy đổi NHIỀU dòng một lượt nạp
+        sẵn, khỏi đọc lại bảng đơn vị và danh mục cho từng dòng.
         """
         if hang_loai == "giay" and la_kho_to(kho_rong, kho_dai) and (goc or DON_VI_TO_KHO) == DON_VI_TO_KHO:
-            ra = self._quy_kg_ra_to(hang_id, dvt, so_luong, kho_rong, kho_dai)
+            ra = self._quy_kg_ra_to(hang_id, dvt, so_luong, kho_rong, kho_dai, info=info, obj=obj)
             if ra is not None:
                 return ra
         return self.quy_tu_don_vi(
-            self.don_vi_cua_mat_hang(hang_loai, hang_id, goc=goc), dvt, so_luong)
+            info if (info is not None and not goc) else self.don_vi_cua_mat_hang(hang_loai, hang_id, goc=goc),
+            dvt, so_luong)
 
-    def _quy_kg_ra_to(self, giay_id: int, dvt: str, so_luong: float, kho_rong, kho_dai) -> dict | None:
+    def _quy_kg_ra_to(self, giay_id: int, dvt: str, so_luong: float, kho_rong, kho_dai,
+                      *, info: dict | None = None, obj=None) -> dict | None:
         """Giấy KHỔ HAI CẠNH khai theo họ kg (kg, tấn…) ⇒ quy ra TỜ: số tờ là gốc của giấy tờ (spec
         2026-10-24-chuan-bi-giay §5), gsm của danh mục, giữ tờ lẻ (4 số lẻ). Sóng khai theo họ m² (m², cm²)
         ⇒ quy ra tờ theo khổ, không cần định lượng (12/11/2026). ĐVT thuộc họ khác (tờ, ram) ⇒ None,
         để đường chung xử lý. Ra 0 tờ ⇒ lỗi — lô 0 tờ không có nghĩa."""
-        ra = self.quy_tu_don_vi(self.don_vi_cua_mat_hang("giay", giay_id), dvt, so_luong)
+        ra = self.quy_tu_don_vi(info if info is not None else self.don_vi_cua_mat_hang("giay", giay_id),
+                                dvt, so_luong)
         ho = (ra["don_vi_goc"] or "").lower()
         if ho not in ("kg", DON_VI_M2):
             return None
-        obj = self.get("giay", giay_id)
+        obj = obj if obj is not None else self.get("giay", giay_id)
         if ho == DON_VI_M2:
             so_to = to_tu_m2(ra["sl_goc"], kho_rong, kho_dai)
         else:

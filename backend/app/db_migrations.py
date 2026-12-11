@@ -21494,3 +21494,21 @@ def _migrate_ptg_dong_khuon(db: Session) -> None:
 
 
 MIGRATIONS.append(("0514_ptg_dong_khuon", _migrate_ptg_dong_khuon))
+
+
+def _migrate_dong_mua_quy_doi(db: Session) -> None:
+    """0521 (12/12/2026) — hai cột NULL trên `purchase_request_lines`: `quy_doi` (1 ĐVT dòng = bao nhiêu
+    ĐVT chính của vật tư khác) và `gia_theo` (NULL = giá theo ĐVT dòng, "m2" = giá một mét vuông của sóng).
+    Dòng cũ để NULL: số tiền và số tồn không đổi. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "purchase_request_lines" not in set(insp.get_table_names()):
+        return
+    cot = _existing_columns(insp, "purchase_request_lines")
+    if "quy_doi" not in cot:
+        db.execute(text("ALTER TABLE purchase_request_lines ADD COLUMN quy_doi NUMERIC(16, 6)"))
+    if "gia_theo" not in cot:
+        db.execute(text("ALTER TABLE purchase_request_lines ADD COLUMN gia_theo VARCHAR(8)"))
+    db.commit()
+
+
+MIGRATIONS.append(("0521_dong_mua_quy_doi", _migrate_dong_mua_quy_doi))

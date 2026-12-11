@@ -264,6 +264,10 @@ class PurchaseRequestLineIn(BaseModel):
     #: Khổ MUA (mm) của giấy tờ. KHÔNG gửi ⇒ server chép khổ cần của dòng YCMH nguồn.
     kho_rong: int | None = Field(default=None, ge=0)
     kho_dai: int | None = Field(default=None, ge=0)
+    #: 1 ĐVT dòng = bao nhiêu ĐVT chính (vật tư khác mua theo đơn vị thêm). Dương; sai thì máy chủ báo lỗi.
+    quy_doi: float | None = None
+    #: None = giá theo ĐVT dòng; "m2" = giá một mét vuông (sóng đếm tờ). Giá trị khác máy chủ báo lỗi.
+    gia_theo: str | None = Field(default=None, max_length=8)
 
     @model_validator(mode="after")
     def _kho(self):
@@ -444,6 +448,15 @@ class PurchaseRequestLineOut(BaseModel):
     loai_mua: str | None = None
     yeu_cau_ma: str | None = None
     mua_cho: list[MuaChoLenhOut] = Field(default_factory=list)
+    #: Quy đổi (mg 0521): 1 ĐVT dòng = bao nhiêu ĐVT chính; cách tính giá (None | "m2").
+    quy_doi: float | None = None
+    gia_theo: str | None = None
+    #: Số và đơn vị KHO sẽ nhận (giấy kg ra tờ, sóng m² ra tờ, vật tư × tỷ lệ). None khi không đổi hay chưa biết.
+    so_luong_kho: float | None = None
+    don_vi_kho: str | None = None
+    don_vi_kho_ten: str | None = None
+    #: Tỷ lệ của dòng mua gần nhất cùng vật tư cùng đơn vị — chỉ gợi ý, không tự điền.
+    ty_le_goi_y: float | None = None
 
 
 class LineFulfilmentOut(BaseModel):
