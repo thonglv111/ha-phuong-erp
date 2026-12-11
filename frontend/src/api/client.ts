@@ -8935,6 +8935,12 @@ export interface PurchaseRequestLineOut {
   don_gia_dvt?: number | null;
   quy_doi?: number | null;
   gia_theo?: "m2" | null;
+  /** Số kho sẽ nhận (giấy kg ra tờ, sóng m² ra tờ, thùng ra kg theo tỷ lệ) + đơn vị; null khi đã đúng đơn vị kho. */
+  so_luong_kho?: number | null;
+  don_vi_kho?: string | null;
+  don_vi_kho_ten?: string | null;
+  /** Tỷ lệ của dòng cũ cùng mặt hàng và đơn vị, gợi ý cho dòng mới. */
+  ty_le_goi_y?: number | null;
   discount_percent: number;
   discount_amount: number;
   vat_percent: number;
@@ -12527,7 +12533,7 @@ export interface StockLot {
   quy_kg?: number | null;
   /** Đơn vị xem được của DÒNG tồn chứa lô (gốc đứng đầu): `he_so` = số đơn vị gốc trong 1 đơn vị
    *  này (1 ram = 500 tờ ⇒ 500). Chỉ đổi cách hiển thị — số lưu vẫn theo gốc. */
-  don_vi_xem?: { ma: string; ten: string; he_so: number }[] | null;
+  don_vi_xem?: { ma: string; ten: string; he_so: number; ty_le?: number }[] | null;
   hsd: string | null;
   trang_thai: string;
   /** Phiếu NHẬP đã tạo ra lô — hiển thị lô THEO MÃ PHIẾU (link mở phiếu). Null với tồn đầu kỳ. */
@@ -12705,7 +12711,7 @@ export interface ChuyenKhoRow {
   gia_tri: number | null;
   nguoi: string | null;
   /** Đơn vị xem được của dòng (gốc đứng đầu, `he_so` = số đơn vị gốc trong 1 đơn vị) — cột ĐVT. */
-  don_vi_xem?: { ma: string; ten: string; he_so: number }[] | null;
+  don_vi_xem?: { ma: string; ten: string; he_so: number; ty_le?: number }[] | null;
   /** Số kho nhận đã nhập; null = còn chờ nhận (điều chuyển hai bước, In Hà Phương). */
   da_nhan?: number | null;
 }

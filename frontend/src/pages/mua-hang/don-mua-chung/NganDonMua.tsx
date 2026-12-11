@@ -644,7 +644,12 @@ function TabMatHang({ row, coHangVe, onMoLenh }: { row: PurchaseRequestRow; coHa
                     </td>
                     {coGiay && <td className="n">{l.hang_loai === "giay" ? (l.dinh_luong ?? "–") : ""}</td>}
                     <td>{dv(l.unit)}</td>
-                    <td className="n">{so(l.quantity)}</td>
+                    <td className="n">
+                      {so(l.quantity)}
+                      {l.so_luong_kho != null && (
+                        <div className="mh-mo3" title="Số kho sẽ nhận">= {so(l.so_luong_kho)} {l.don_vi_kho_ten ?? l.don_vi_kho}</div>
+                      )}
+                    </td>
                     {coHangVe && <td className="n">{ve > 0 ? so(ve) : <span className="mh-mo3">0</span>}</td>}
                     {coHangVe && (
                       <td className="n">

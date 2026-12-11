@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DonViDungDuoc, SupplierItemRow, SupplierRow } from "../../../../api/client";
 import {
   chaoGiaChoMatHang, doiDonViDong, donViDoiDuoc, khoNhanThieuCanh, khoNhapTuDongMua,
-  lineTotal, nhanKhoMua, supplierItemForLine,
+  canTyLe, giaTheoM2DuocChon, lineTotal, nhanKhoMua, soKhoUoc, supplierItemForLine,
 } from "./helpers";
 
 describe("nhanKhoMua", () => {
@@ -183,5 +183,35 @@ describe("tiền dòng sóng giá theo m²", () => {
     };
     expect(lineTotal(dong)).toBe(5342392);
     expect(lineTotal({ ...dong, gia_theo: null })).toBe(2100 * 4820);
+  });
+});
+
+describe("quy đổi hiện ngay ở form mua", () => {
+  const dv = (ma: string, goc: string, he: number, la = false): DonViDungDuoc =>
+    ({ ma, ten: ma, he_so: he, he_so_ve_goc: he, la_goc: la, dien_giai: "", goc, goc_ten: goc });
+  const kg = [dv("kg", "kg", 1, true), dv("tan", "kg", 1000), dv("thung", "thung", 1, true)];
+
+  it("keo mua thùng cần tỷ lệ, kg thì không; có tỷ lệ ra 150 kg", () => {
+    expect(canTyLe({ hang_loai: "vat_tu", unit: "thung" }, kg, "kg")).toBe(true);
+    expect(canTyLe({ hang_loai: "vat_tu", unit: "tan" }, kg, "kg")).toBe(false);
+    expect(canTyLe({ hang_loai: "giay", unit: "thung" }, kg, "kg")).toBe(false);
+    const d = { hang_loai: "vat_tu" as const, unit: "thung", quantity: 10, quy_doi: 15 };
+    expect(soKhoUoc(d, kg, { ma: "kg", ten: "kg" })?.so).toBe(150);
+    expect(soKhoUoc({ ...d, quy_doi: null }, kg, { ma: "kg", ten: "kg" })).toBeNull();
+  });
+
+  it("giấy 1.000 kg khổ 650 × 860 gsm 150 ra gần 11.926 tờ", () => {
+    const ds = [dv("to", "to", 1, true), dv("kg", "kg", 1)];
+    const r = soKhoUoc({ hang_loai: "giay", unit: "kg", quantity: 1000, kho_rong: 650, kho_dai: 860, dinh_luong: 150 }, ds, null);
+    expect(Math.round(r!.so)).toBe(11926);
+    expect(r!.ten).toBe("tờ");
+  });
+
+  it("sóng đếm tờ ra m² và được chọn giá theo m²; giấy thường thì không", () => {
+    const ds = [dv("to", "to", 1, true)];
+    const song = { hang_loai: "giay" as const, unit: "to", quantity: 2100, kho_rong: 650, kho_dai: 1015, dinh_luong: null };
+    expect(soKhoUoc(song, ds, null)?.so).toBeCloseTo(1385.475, 3);
+    expect(giaTheoM2DuocChon(song, ds)).toBe(true);
+    expect(giaTheoM2DuocChon({ ...song, dinh_luong: 150 }, ds)).toBe(false);
   });
 });

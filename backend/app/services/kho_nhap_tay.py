@@ -1193,7 +1193,37 @@ class KhoNhapTayService:
                     if hs > 0 and d["ma"] not in co:
                         co.add(d["ma"])
                         ds.append({"ma": d["ma"], "ten": d.get("ten") or d["ma"], "he_so": hs})
-            ra[k] = ds
+            ra[k] = ds + self._don_vi_mua_xem(k, lots, {x["ma"] for x in ds})
+        return ra
+
+    def _don_vi_mua_xem(self, k: tuple, lots, da_co: set) -> list[dict]:
+        """Đơn vị MUA của lô (thùng của keo tính kg) làm đơn vị xem: `he_so` = số đơn vị gốc trong 1 đơn vị mua.
+        Mỗi lô giữ tỷ lệ của nó nên nhiều tỷ lệ thì `he_so` là trung bình điều hoà theo số còn lại (14,73 thùng =
+        146 ÷ 15 + 100 ÷ 20); lô chưa có tỷ lệ tính theo tỷ lệ đó. `ty_le` chỉ có khi mọi lô cùng một tỷ lệ, để
+        máy khách hiện "9 thùng và 11 kg lẻ". Không lô nào mang tỷ lệ thì không có đơn vị này."""
+        if k[0] != "vat_tu":
+            return []
+        theo_dv: dict[str, list[tuple[float, float]]] = {}
+        for x in lots:
+            if (x.hang_loai, x.hang_id, int(x.kho_rong or 0), int(x.kho_dai or 0),
+                    (x.don_vi_goc or "").lower()) != k:
+                continue
+            dm = (getattr(x, "don_vi_mua", None) or "").strip().lower()
+            qd = float(getattr(x, "quy_doi_mua", None) or 0)
+            if dm and qd > 0 and dm != k[4]:
+                theo_dv.setdefault(dm, []).append((max(float(getattr(x, "sl_con_lai", 0) or 0), 0.0), qd))
+        ra = []
+        for dm, ds in theo_dv.items():
+            if dm in da_co:
+                continue
+            cong = sum(sl for sl, _ in ds)
+            thung = sum(sl / qd for sl, qd in ds)
+            don = len({round(qd, 6) for _, qd in ds}) == 1
+            he_so = ds[0][1] if don or not (cong > 0 and thung > 0) else cong / thung
+            muc = {"ma": dm, "ten": self.ten_dv(dm) or dm, "he_so": he_so}
+            if don:
+                muc["ty_le"] = ds[0][1]
+            ra.append(muc)
         return ra
 
     def _dv_lan(self, ma: str) -> list[dict]:

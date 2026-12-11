@@ -144,7 +144,7 @@ interface MaterialGroup {
   // Số lô khả dụng là thành phẩm KCS CHƯA CÓ giá gốc — `value` đang cộng 0 cho các lô này.
   chuaGiaGoc: number;
   /** Đơn vị xem được của dòng (gốc đứng đầu) + hệ số so với gốc — máy chủ trả, màn chỉ chia. */
-  donViXem: { ma: string; ten: string; he_so: number }[];
+  donViXem: { ma: string; ten: string; he_so: number; ty_le?: number }[];
 }
 
 type TonTab = "ton" | "nhap" | "xuat" | "dc";
@@ -1447,6 +1447,12 @@ export function MaterialRow({
         return (
           <td key={c.key} className="n">
             {g.total < 0 ? <span className="tkh-do">{fmtQty(quy(g.total))}</span> : fmtQty(quy(g.total))}
+            {dvChon?.ty_le && g.total > 0 && Math.floor(g.total / dvChon.ty_le) > 0 && g.total % dvChon.ty_le > 1e-9 && (
+              <div className="lds-mu3" title="Đơn vị mua của lô, kho vẫn đếm theo đơn vị chính">
+                {Math.floor(g.total / dvChon.ty_le).toLocaleString("vi-VN")} {dvChon.ten} và{" "}
+                {(Math.round((g.total % dvChon.ty_le) * 1000) / 1000).toLocaleString("vi-VN")} {g.donViXem[0]?.ten} lẻ
+              </div>
+            )}
           </td>
         );
       // Phép tính: Đang có − Sắp xuất + Sắp về = Dự kiến còn.

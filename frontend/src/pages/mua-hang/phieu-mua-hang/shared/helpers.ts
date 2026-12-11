@@ -130,6 +130,54 @@ export function donGiaDvt(line: Pick<PurchaseRequestLineInput, "expected_unit_pr
   return (gia * (Number(line.kho_rong) || 0) * (Number(line.kho_dai) || 0)) / 1_000_000;
 }
 
+/** Dòng cần tỷ lệ "1 <đơn vị mua> = ? <đơn vị chính>": vật tư khác, đơn vị mua không cùng họ với ĐVT chính. */
+export function canTyLe(
+  line: Pick<FormLine, "hang_loai" | "unit">,
+  ds: DonViDungDuoc[] | undefined,
+  chinh: string | null | undefined,
+): boolean {
+  const u = maDv(line.unit);
+  const c = maDv(chinh);
+  if (line.hang_loai !== "vat_tu" || !u || !c || !ds) return false;
+  return u !== c && traDonVi(ds, u)?.goc !== c;
+}
+
+/** Số kho sẽ nhận của dòng đang gõ, để HIỆN ngay ("= 150 kg", "= 11.926 tờ", "= 1.108,38 m²"); tiền và số ghi sổ do
+ *  máy chủ chốt. null khi chưa đủ dữ kiện hoặc dòng đã đúng đơn vị kho. `tenChinh`: tên ĐVT chính của vật tư. */
+export function soKhoUoc(
+  line: Pick<FormLine, "hang_loai" | "unit" | "quantity" | "quy_doi" | "kho_rong" | "kho_dai" | "dinh_luong">,
+  ds: DonViDungDuoc[] | undefined,
+  chinh: { ma: string; ten: string } | null | undefined,
+): { so: number; ten: string; chu_so: number } | null {
+  const qty = Number(line.quantity) || 0;
+  if (!(qty > 0)) return null;
+  if (line.hang_loai === "vat_tu") {
+    const qd = Number(line.quy_doi) || 0;
+    if (!chinh || !(qd > 0) || !canTyLe(line, ds, chinh.ma)) return null;
+    return { so: qty * qd, ten: chinh.ten, chu_so: 3 };
+  }
+  const kr = Number(line.kho_rong) || 0;
+  const kd = Number(line.kho_dai) || 0;
+  const tra = traDonVi(ds, line.unit);
+  if (line.hang_loai !== "giay" || !kr || !kd || !tra) return null;
+  const tenTo = "tờ";
+  if (tra.goc === "kg" && (Number(line.dinh_luong) || 0) > 0) {       // giấy mua kg ra tờ theo khổ + gsm
+    const gamMotTo = (Number(line.dinh_luong) * kr * kd) / 1_000_000;
+    return { so: (qty * tra.heSo * 1000) / gamMotTo, ten: tenTo, chu_so: 0 };
+  }
+  if (tra.goc === "to" && !(Number(line.dinh_luong) > 0)) {            // sóng đếm tờ ra m²
+    return { so: (qty * kr * kd) / 1_000_000, ten: "m²", chu_so: 2 };
+  }
+  return null;
+}
+
+/** Dòng sóng mua theo tờ có khổ hai cạnh — được chọn giá theo m². */
+export function giaTheoM2DuocChon(line: Pick<FormLine, "hang_loai" | "unit" | "kho_rong" | "kho_dai" | "dinh_luong">,
+                                  ds: DonViDungDuoc[] | undefined): boolean {
+  return line.hang_loai === "giay" && !(Number(line.dinh_luong) > 0) && !!line.kho_rong && !!line.kho_dai
+    && traDonVi(ds, line.unit)?.goc === "to";
+}
+
 export function lineTotal(line: PurchaseRequestLineInput): number {
   const base = (Number(line.quantity) || 0) * donGiaDvt(line);
   const discount = lineDiscountAmount(line);
