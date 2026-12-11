@@ -182,6 +182,8 @@ services:
       # Chấm công ảnh khuôn mặt: chỉ Sao Việt Nhật, In Hà Phương tắt.
       KHUON_MAT: "false"
       KHUON_MAT_NHAN_GIA: "false"
+      # Xuất kho âm: chỉ Sao Việt Nhật, In Hà Phương tắt.
+      XUAT_KHO_AM: "false"
       CORS_ORIGINS: ${CORS_ORIGINS}
       # Gốc URL của frontend cho QR trên phiếu công nghệ. RỖNG = rơi về origin ĐẦU của
       # CORS_ORIGINS (`config.frontend_origin`) = đúng hành vi hôm nay, deploy hiện tại không đổi
