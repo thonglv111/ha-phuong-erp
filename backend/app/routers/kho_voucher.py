@@ -358,6 +358,8 @@ def _serialize(v, *, svc: StockVoucherService, db: Session, can_view_cost: bool,
             thanh_tien = int(round(blended * qty_goc))  # tổng thành tiền QUA đơn giá bình quân
             gia_von_total += thanh_tien
             ghi_chu = next((ln.ghi_chu for ln in grp if (ln.ghi_chu or "").strip()), None)
+            # Còn phần xuất quá tồn chưa gắn lô ⇒ giá vốn của dòng chưa đủ.
+            xuat_am = v.trang_thai == "posted" and any(ln.lot_id is None for ln in grp)
             lines.append(StockVoucherLineOut(
                 id=first.id,
                 request_line_id=k,
@@ -376,7 +378,8 @@ def _serialize(v, *, svc: StockVoucherService, db: Session, can_view_cost: bool,
                 ghi_chu=ghi_chu,
                 don_gia=blended if can_view_cost else None,
                 thanh_tien=thanh_tien if can_view_cost else None,
-                chua_gia_goc=can_view_cost and any(_lo_chua_gia(ln.lot_id) for ln in grp),
+                chua_gia_goc=can_view_cost and (xuat_am or any(_lo_chua_gia(ln.lot_id) for ln in grp)),
+                xuat_am=xuat_am,
                 **_nguon_dong([nguon_map.get(ln.lot_id) or {} for ln in grp], can_view_cost),
             ))
     kho = kho_map.get(v.kho_id) if kho_map is not None else khos.get(v.kho_id)
@@ -1279,9 +1282,10 @@ def _dong_xuat_lich_su(svc, rows: list[dict], can_view_cost: bool) -> list[Mater
             ngay=r["ngay"], voucher_id=r["voucher_id"], voucher_ma=r["voucher_ma"],
             lot_id=r["lot_id"], ma_lo=r["ma_lo"], so_luong=r["so_luong"],
             sl_de_nghi=r["sl_de_nghi"], dvt_yeu_cau=r["dvt_yeu_cau"],
-            don_gia=r["don_gia"] if can_view_cost else None,
+            don_gia=r["don_gia"] if can_view_cost and r["lot_id"] else None,
             dieu_chuyen=r["dieu_chuyen"], vi_tri=r["vi_tri"], hsd=r["hsd"],
-            chua_gia_goc=bool((nguon.get(r["lot_id"]) or {}).get("tu_kcs")) and not r["don_gia"],
+            chua_gia_goc=r["lot_id"] is None
+            or (bool((nguon.get(r["lot_id"]) or {}).get("tu_kcs")) and not r["don_gia"]),
         )
         for r in rows
     ]
@@ -1359,7 +1363,7 @@ def material_history(
         hang_ma=getattr(m, "ma", None),
         hang_ten=getattr(m, "ten", None),
         dvt=goc or dvt,
-        on_hand=svc.lots.on_hand(khoa, kho_id),
+        on_hand=svc.lots.on_hand(khoa, kho_id) - svc.vouchers.tong_xuat_am(hang, kho_id, **loc),
         nhap=nhap, xuat=xuat,
     )
 
@@ -1443,7 +1447,8 @@ def material_history_page(
     out = MaterialHistoryPage(
         hang_loai=hang_loai, hang_id=hang_id, hang_ma=getattr(m, "ma", None),
         hang_ten=getattr(m, "ten", None), dvt=goc or dvt,
-        on_hand=svc.lots.on_hand(khoa, kho_id), tab=tab, page=page, size=size,
+        on_hand=svc.lots.on_hand(khoa, kho_id) - svc.vouchers.tong_xuat_am(hang, kho_id, **loc_kho),
+        tab=tab, page=page, size=size,
         dem={"lo_ton": dem_lo["lo_ton"], "nhap_xuat": dem_lo["nhap"] + dem_xuat[False],
              "chuyen": dem_dc, "sua": dem_sua},
     )

@@ -108,16 +108,20 @@ def nhap_xuat(svc, db, hang, kho_id: int, loc_kho: dict, loc: LocNgan,
         })
     for i, x in enumerate(xuat):
         luc, nguoi = luc_nguoi(x["voucher_id"], x["ngay"])
+        # Dòng xuất âm (chưa có lô): tồn tính theo đơn vị gốc, giá chưa biết.
+        am = x["lot_id"] is None
         su_kien.append({
             "key": f"x{x['voucher_id']}-{x['lot_id']}-{i}", "luc": luc, "ngay": x["ngay"], "viec": "xuat",
-            "hien": not x["dieu_chuyen"], "delta": -float(x["so_luong"]), "voucher_id": x["voucher_id"],
+            "hien": not x["dieu_chuyen"], "delta": -float(x["sl_goc" if am else "so_luong"]),
+            "voucher_id": x["voucher_id"],
             "voucher_ma": x["voucher_ma"], "vi_tri": x["vi_tri"], "hsd": x["hsd"], "don_gia": x["don_gia"],
-            "chua_gia_goc": bool((nguon.get(x["lot_id"]) or {}).get("tu_kcs")) and not x["don_gia"],
+            "chua_gia_goc": am or (bool((nguon.get(x["lot_id"]) or {}).get("tu_kcs")) and not x["don_gia"]),
             "nguoi_id": nguoi,
         })
     # Mới nhất trước; cùng lúc thì nhập trước xuất trong cùng phiếu không quan trọng — giữ thứ tự ổn định.
     su_kien.sort(key=lambda e: (e["luc"], e["key"]), reverse=True)
     ton = float(sum(float(lo.sl_con_lai or 0) for lo in (*nhap, *nhan_ve)))
+    ton -= svc.vouchers.tong_xuat_am(hang, kho_id, **loc_kho)
     for e in su_kien:
         e["ton_sau"] = ton
         ton -= e["delta"]

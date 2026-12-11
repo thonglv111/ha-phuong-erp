@@ -645,6 +645,8 @@ class StockVoucherLineOut(BaseModel):
     # trường trên là "chưa biết", không phải miễn phí — màn và bản in ghi "Chưa có giá gốc". Luôn
     # False khi thiếu `can_view_cost` (biết "giá đang 0" cũng là biết giá).
     chua_gia_goc: bool = False
+    # Phiếu XUẤT đã ghi sổ mà dòng còn phần xuất quá tồn chưa gắn lô (chờ hàng về bù).
+    xuat_am: bool = False
     # Nguồn của hàng (lệnh / đơn / khách, đọc ở LÔ GỐC như StockLotOut) — để phiếu nói hàng này của ai.
     # Dòng xuất gộp nhiều lô khác đơn thì nối các mã bằng ", ". Không phải tiền nên không ẩn.
     lsx_ma: str | None = None

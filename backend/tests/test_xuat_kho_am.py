@@ -5,6 +5,8 @@ Kho chưa nhập tồn vẫn xuất được giấy và vật tư. Phần xuất
 """
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
 from app.config import get_settings
@@ -16,9 +18,11 @@ from app.models.vat_lieu_kho import VatTuInAn
 from app.models.vat_tu_giu_cho import VatTuGiuCho
 from app.phan_he import tat
 from app.repositories.stock_voucher_repo import StockVoucherRepository
-from tests.test_kho_de_nghi import _approved_request, _login, _nhap, _setup
+from app.services.danh_muc_tham_chieu import tham_chieu
+from tests.test_kho_de_nghi import _admin, _approved_request, _login, _nhap, _setup
 from tests.test_kho_lo_giay import _de_nghi, _don_vi, _dong, _giay
 from tests.test_kho_lo_giay import _nhap as _nhap_giay
+from tests.test_kho_nhap_tay import _nguoi, _them
 
 
 # --- Cờ bật ------------------------------------------------------------------
@@ -406,3 +410,182 @@ def test_tra_vat_tu_thua_cua_phan_chua_co_gia(monkeypatch, co_bat, gia):
     d = _chuan_dong(kh, hang, {"hang_loai": "vat_tu", "hang_id": 7, "dvt": "kg", "so_luong": 3}, {},
                     kho_gia=kho_gia)
     assert d["don_gia"] == gia
+
+
+# --- Đếm kho, khoá sổ, báo cáo, lịch sử ---------------------------------------
+
+def _kiem_kho(client, kho_id):
+    """Người đếm kho trên màn Tồn kho."""
+    _nguoi("kiemkho", kho_id)
+    return _login(client, "kiemkho")
+
+
+def _tong_lo(mat) -> float:
+    return sum(con for _, con in _lo_cua(mat))
+
+
+def _con_am(kho_id) -> float:
+    with SessionLocal() as db:
+        return sum(float(ln.sl_goc) for ln in StockVoucherRepository(db).dong_xuat_am(kho_id=kho_id))
+
+
+def _doi_ngay(vid, ngay: date) -> None:
+    with SessionLocal() as db:
+        db.get(StockVoucher, vid).ngay = ngay
+        db.commit()
+
+
+def _phieu_nhap_cuoi() -> int:
+    with SessionLocal() as db:
+        return db.query(StockVoucher.id).filter(StockVoucher.loai == "NHAP").order_by(
+            StockVoucher.id.desc()).first()[0]
+
+
+def test_dem_kho_500_khi_dang_am_100_thi_ton_dung_500(client, bat_am):
+    kho_id, mat = _setup(client)
+    _xuat_am(client, kho_id, mat, 100)
+    h = _kiem_kho(client, kho_id)
+
+    r = _them(client, kho_id, h, ma="GY-KHO-1", dvt="tờ", so_luong=500, don_gia=12_000)
+    assert r.status_code == 200 and r.json()["da_ghi"], r.text
+    assert _tong_lo(mat) == 500
+    assert _con_am(kho_id) == 0
+
+
+def test_dem_ra_0_khi_dang_am_phai_ghi_don_gia(client, bat_am):
+    kho_id, mat = _setup(client)
+    vid = _xuat_am(client, kho_id, mat, 100)
+    h = _kiem_kho(client, kho_id)
+
+    r = _them(client, kho_id, h, ma="GY-KHO-1", dvt="tờ", so_luong=0)
+    assert not r.json()["da_ghi"], r.text
+    assert r.json()["loi"][0]["ly_do"] == "Mã chưa nhập lần nào nên phải ghi đơn giá."
+
+    r = _them(client, kho_id, h, ma="GY-KHO-1", dvt="tờ", so_luong=0, don_gia=12_000)
+    assert r.json()["da_ghi"], r.text
+    assert _tong_lo(mat) == 0 and _con_am(kho_id) == 0
+    ((lot_id, _),) = _lo_cua(mat)
+    assert _dong_phieu(vid) == [(lot_id, 100.0, 100.0)]
+
+
+def test_dong_dang_am_khong_xoa_duoc(client, bat_am):
+    kho_id, mat = _setup(client)
+    _xuat_am(client, kho_id, mat, 100)
+    h = _kiem_kho(client, kho_id)
+
+    r = client.post(f"/api/kho/ton/{kho_id}/hang/xoa", headers=h, json={"dong": [
+        {"hang_loai": mat[0], "hang_id": mat[1], "don_vi_goc": "to"}]})
+    assert r.status_code == 400, r.text
+    assert r.json()["detail"] == "GY-KHO-1 đang xuất âm, nhập tồn đúng số rồi mới xoá được."
+    assert _con_am(kho_id) == 100
+
+
+def test_con_am_thi_khong_khoa_so_nhap_bu_roi_khoa_duoc(client, bat_am):
+    kho_id, mat = _setup(client)
+    vid = _xuat_am(client, kho_id, mat, 100)
+    _doi_ngay(vid, date(2026, 11, 10))
+    admin = _admin(client)
+    ky = {"kho_id": kho_id, "tu_ngay": "2026-11-01", "den_ngay": "2026-11-30", "hanh_dong": "khoa"}
+
+    r = client.post("/api/kho/khoa-so", headers=admin, json=ky)
+    assert r.status_code == 400, r.text
+    assert r.json()["detail"] == "Còn 1 mã đang xuất âm: GY-KHO-1. Nhập bù hoặc đếm kho rồi khoá sổ."
+    r = client.post("/api/kho/bao-cao/tinh-gia-ky", headers=admin,
+                    json={"kho_id": kho_id, "tu": "2026-11-01", "den": "2026-11-30"})
+    assert r.status_code == 400 and "đang xuất âm" in r.json()["detail"], r.text
+
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=100, gia=10_000)
+    r = client.post("/api/kho/khoa-so", headers=admin, json=ky)
+    assert r.status_code == 201, r.text
+
+
+def _nxt(client, kho_id, tu, den):
+    r = client.get("/api/kho/bao-cao/nxt", headers=_admin(client),
+                   params={"kho_id": kho_id, "tu": tu, "den": den})
+    assert r.status_code == 200, r.text
+    (dong,) = r.json()["items"]
+    return dong
+
+
+def test_am_keo_qua_thang_don_gia_binh_quan_khong_phinh(client, bat_am):
+    kho_id, mat = _setup(client)
+    vid = _xuat_am(client, kho_id, mat, 100)
+    _doi_ngay(vid, date(2026, 11, 10))
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=150, gia=10_000)
+    _doi_ngay(_phieu_nhap_cuoi(), date(2026, 12, 5))
+
+    t11 = _nxt(client, kho_id, "2026-11-01", "2026-11-30")
+    assert (t11["cuoi_sl"], t11["cuoi_gt"], t11["xuat_gt"], t11["don_gia_bq"]) == (-100, 0, 0, None)
+    t12 = _nxt(client, kho_id, "2026-12-01", "2026-12-31")
+    assert t12["dau_sl"] == -100 and t12["dau_gt"] == 0
+    assert (t12["don_gia_bq"], t12["cuoi_sl"], t12["cuoi_gt"]) == (10_000, 50, 500_000)
+    assert t12["xuat_gt"] == 1_000_000
+    # Đoạn "kẽ hở" trước kỳ cũng theo cùng luật.
+    t1 = _nxt(client, kho_id, "2027-01-01", "2027-01-31")
+    assert (t1["dau_sl"], t1["dau_gt"], t1["don_gia_bq"]) == (50, 500_000, 10_000)
+
+
+def test_nxt_con_am_cuoi_ky_gia_tri_cuoi_bang_0(client, bat_am, monkeypatch):
+    kho_id, mat = _setup(client)
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=30, gia=10_000)
+    _doi_ngay(_phieu_nhap_cuoi(), date(2026, 11, 5))
+    ((lot_id, _),) = _lo_cua(mat)
+    v = _lap(client, kho_id, _yc(client, kho_id, mat, 100), [{"so_luong": 100, "lot_id": lot_id}])
+    assert _ghi_so(client, v["id"], cho_am=True).status_code == 200
+    _doi_ngay(v["id"], date(2026, 11, 10))
+
+    d = _nxt(client, kho_id, "2026-11-01", "2026-11-30")
+    assert (d["cuoi_sl"], d["cuoi_gt"], d["xuat_gt"], d["don_gia_bq"]) == (-70, 0, 300_000, 10_000)
+    # Cờ tắt: đúng phép tính cũ.
+    monkeypatch.setattr(get_settings(), "xuat_kho_am", False)
+    d = _nxt(client, kho_id, "2026-11-01", "2026-11-30")
+    assert (d["cuoi_sl"], d["cuoi_gt"], d["xuat_gt"], d["don_gia_bq"]) == (-70, -700_000, 1_000_000, 10_000)
+
+
+def test_lich_su_mat_hang_ton_sau_ra_so_am(client, bat_am):
+    kho_id, mat = _setup(client)
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=30, gia=10_000)
+    ((lot_id, _),) = _lo_cua(mat)
+    v = _lap(client, kho_id, _yc(client, kho_id, mat, 100), [{"so_luong": 100, "lot_id": lot_id}])
+    assert _ghi_so(client, v["id"], cho_am=True).status_code == 200
+    h = _login(client, "t_ketoan")
+    url = f"/api/kho/phieu/mat-hang/{mat[0]}/{mat[1]}/lich-su-trang"
+
+    r = client.get(url, headers=h, params={"kho_id": kho_id, "tab": "nhap_xuat", "goc": "to"})
+    assert r.status_code == 200, r.text
+    trang = r.json()
+    assert trang["on_hand"] == -70
+    assert trang["dem"]["nhap_xuat"] == 3
+    dong = trang["nhap_xuat"]
+    assert dong[0]["ton_sau"] == -70
+    am = [d for d in dong if d["chua_gia_goc"]]
+    assert [(d["viec"], d["so_luong"], d["gia_tri"]) for d in am] == [("xuat", 70, None)]
+    # Hết lịch sử, tồn lùi về 0.
+    assert sorted(d["ton_sau"] for d in dong)[-1] == 30
+
+    r = client.get(f"/api/kho/phieu/mat-hang/{mat[0]}/{mat[1]}/lich-su", headers=h,
+                   params={"kho_id": kho_id, "goc": "to"})
+    assert r.json()["on_hand"] == -70
+    assert sorted((x["lot_id"] is None, x["so_luong"], x["chua_gia_goc"]) for x in r.json()["xuat"]) == [
+        (False, 30, False), (True, 70, True)]
+
+
+def test_phieu_xuat_am_ghi_ro_chua_co_gia_cho_toi_khi_bu(client, bat_am):
+    kho_id, mat = _setup(client)
+    vid = _xuat_am(client, kho_id, mat, 100)
+    h = _login(client, "t_ketoan")
+    (dong,) = client.get(f"/api/kho/phieu/{vid}", headers=h).json()["lines"]
+    assert dong["xuat_am"] is True and dong["chua_gia_goc"] is True
+
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=100, gia=10_000)
+    (dong,) = client.get(f"/api/kho/phieu/{vid}", headers=h).json()["lines"]
+    assert dong["xuat_am"] is False and dong["chua_gia_goc"] is False
+    assert dong["thanh_tien"] == 1_000_000
+
+
+def test_ma_con_xuat_am_khong_xoa_duoc_khoi_danh_muc(client, bat_am):
+    kho_id, mat = _setup(client)
+    _xuat_am(client, kho_id, mat, 100)
+    with SessionLocal() as db:
+        chan = tham_chieu(db, "vat_tu", db.get(VatTuInAn, mat[1])).chan
+    assert any("dòng phiếu kho" in c for c in chan), chan
