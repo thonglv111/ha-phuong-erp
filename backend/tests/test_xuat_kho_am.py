@@ -15,8 +15,10 @@ from app.models.stock_voucher import StockVoucher, StockVoucherLine
 from app.models.vat_lieu_kho import VatTuInAn
 from app.models.vat_tu_giu_cho import VatTuGiuCho
 from app.phan_he import tat
+from app.repositories.stock_voucher_repo import StockVoucherRepository
 from tests.test_kho_de_nghi import _approved_request, _login, _nhap, _setup
 from tests.test_kho_lo_giay import _de_nghi, _don_vi, _dong, _giay
+from tests.test_kho_lo_giay import _nhap as _nhap_giay
 
 
 # --- Cờ bật ------------------------------------------------------------------
@@ -249,3 +251,158 @@ def test_tach_dong_khong_lam_doi_tong_so_luong():
     assert chia_so_luong(0.5, 250, 0.1) == (0.01, 0.49)
     assert chia_so_luong(0.5, 250, 249.9) == (0.49, 0.01)
     assert chia_so_luong(0.01, 5, 2) is None        # dòng gốc ≤ 0,01 thì không tách
+
+
+# --- Hàng về tự bù, điều chỉnh xuất, trả vật tư thừa -------------------------
+
+def _dieu_chinh(client, vid, so_moi):
+    dong_dau = client.get(f"/api/kho/phieu/{vid}", headers=_login(client, "t_thukho")).json()["lines"][0]
+    r = client.post(f"/api/kho/phieu/{vid}/dieu-chinh-xuat", headers=_login(client, "t_thukho"),
+                    json={"lines": [{"line_id": dong_dau["id"], "so_luong_moi": so_moi}], "ly_do": "xuất nhầm"})
+    assert r.status_code == 200, r.text
+
+
+def test_nhap_60_roi_80_bu_dong_am_100(client, bat_am):
+    """Điều dễ sai 2: tách 60 + 40, lô sau còn 40, Σ số lượng của phiếu không đổi."""
+    kho_id, mat = _setup(client)
+    vid = _xuat_am(client, kho_id, mat, 100)
+
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=60, gia=10_000)
+    ((lo1, con1),) = _lo_cua(mat)
+    assert con1 == 0
+    assert _dong_phieu(vid) == [(lo1, 60.0, 60.0), (None, 40.0, 40.0)]
+
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=80, gia=12_000)
+    (_, (lo2, con2)) = _lo_cua(mat)
+    assert con2 == 40
+    assert _dong_phieu(vid) == [(lo1, 60.0, 60.0), (lo2, 40.0, 40.0)]
+    assert sum(d[1] for d in _dong_phieu(vid)) == 100
+
+
+def test_bu_don_vi_khac_khong_lech_tong_so_luong(client, bat_am):
+    """Dòng khai 1 ram (= 500 tờ), hàng về 333 tờ: hai phần cộng lại vẫn đúng 1 ram, 500 tờ."""
+    kho_id, mat = _setup(client)
+    r = client.post("/api/kho/de-nghi", headers=_login(client, "t_denghi"), json={
+        "loai": "XUAT", "kho_id": kho_id,
+        "lines": [{"hang_loai": mat[0], "hang_id": mat[1], "dvt": "ram", "sl_de_nghi": 1}]})
+    v = _lap(client, kho_id, r.json(), [{"so_luong": 1}])
+    assert _ghi_so(client, v["id"], cho_am=True).status_code == 200
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=333, gia=10_000)
+    d = _dong_phieu(v["id"])
+    assert [x[1] for x in d] == [0.67, 0.33]
+    assert [x[2] for x in d] == [333.0, 167.0]
+
+
+def test_bu_phieu_cu_truoc(client, bat_am):
+    kho_id, mat = _setup(client)
+    dau = _xuat_am(client, kho_id, mat, 30)
+    sau = _xuat_am(client, kho_id, mat, 50)
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=40, gia=10_000)
+    ((lo, con),) = _lo_cua(mat)
+    assert con == 0
+    assert _dong_phieu(dau) == [(lo, 30.0, 30.0)]
+    assert _dong_phieu(sau) == [(lo, 10.0, 10.0), (None, 40.0, 40.0)]
+
+
+def test_khac_kho_giay_thi_khong_bu(client, bat_am):
+    kho_id, _ = _setup(client)
+    _don_vi()
+    g = _giay()
+    req = _de_nghi(client, kho_id, "XUAT", [_dong(g, dvt="kg", sl=50, kr=1000)]).json()
+    v = _lap(client, kho_id, req, [{"so_luong": 50}])
+    assert _ghi_so(client, v["id"], cho_am=True).status_code == 200
+
+    _nhap_giay(client, kho_id, _dong(g, dvt="kg", sl=80, kr=900, gia=20_000))
+    assert [d[0] for d in _dong_phieu(v["id"])] == [None]
+    _nhap_giay(client, kho_id, _dong(g, dvt="kg", sl=80, kr=1000, gia=20_000))
+    (khac, dung) = _lo_cua(("giay", g))
+    assert khac[1] == 80 and dung[1] == 30
+    assert _dong_phieu(v["id"]) == [(dung[0], 50.0, 50.0)]
+
+
+def test_ghi_so_hai_lan_khong_bu_hai_lan_va_khoa_dong_khi_bu(client, bat_am, monkeypatch):
+    """Điều dễ sai 5. SQLite không khoá dòng được nên kiểm đúng lời gọi `khoa_dong=True` (FOR UPDATE)."""
+    goi: list[bool] = []
+    that = StockVoucherRepository.dong_xuat_am
+
+    def do(self, **kw):
+        goi.append(kw.get("khoa_dong", False))
+        return that(self, **kw)
+
+    monkeypatch.setattr(StockVoucherRepository, "dong_xuat_am", do)
+    kho_id, mat = _setup(client)
+    vid = _xuat_am(client, kho_id, mat, 100)
+    nhap = _nhap(client, kho_id=kho_id, mat_id=mat, qty=60, gia=10_000)
+    assert goi == [True]
+    assert _ghi_so(client, nhap["id"]).status_code == 400
+    assert _ghi_so(client, vid, cho_am=True).status_code == 400
+    ((lo, con),) = _lo_cua(mat)
+    assert con == 0
+    assert _dong_phieu(vid) == [(lo, 60.0, 60.0), (None, 40.0, 40.0)]
+
+
+def test_hang_da_bu_thi_khong_giu_cho_lenh_dang_cho(client, bat_am):
+    """Nhập 150 khi âm 100, lệnh đang chờ 150: chỉ 50 thành giữ thật."""
+    kho_id, mat = _setup(client)
+    _xuat_am(client, kho_id, mat, 100)
+    with SessionLocal() as db:
+        db.add(VatTuGiuCho(hang_loai=mat[0], hang_id=mat[1], don_vi_goc="to", lsx_id=999,
+                           so_luong=150, nguon="dang_ve"))
+        db.commit()
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=150, gia=10_000)
+    with SessionLocal() as db:
+        theo = {}
+        for r in db.query(VatTuGiuCho).filter(VatTuGiuCho.hang_id == mat[1]):
+            theo[r.nguon] = theo.get(r.nguon, 0) + float(r.so_luong)
+    assert theo == {"kho": 50.0, "dang_ve": 100.0}
+
+
+def test_dieu_chinh_giam_phan_am_truoc(client, bat_am):
+    kho_id, mat = _setup(client)
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=30, gia=10_000)
+    ((lo, _),) = _lo_cua(mat)
+    vid = _xuat_am(client, kho_id, mat, 100)
+    assert _dong_phieu(vid) == [(lo, 30.0, 30.0), (None, 70.0, 70.0)]
+    _dieu_chinh(client, vid, 50)
+    assert _dong_phieu(vid) == [(lo, 30.0, 30.0), (None, 20.0, 20.0)]
+    assert _lo_cua(mat) == [(lo, 0.0)]
+
+
+def test_dieu_chinh_tra_lo_thi_phieu_khac_dang_am_duoc_bu(client, bat_am):
+    kho_id, mat = _setup(client)
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=30, gia=10_000)
+    ((lo, _),) = _lo_cua(mat)
+    a = _lap(client, kho_id, _yc(client, kho_id, mat, 30), [{"so_luong": 30, "lot_id": lo}])
+    assert _ghi_so(client, a["id"]).status_code == 200
+    b = _xuat_am(client, kho_id, mat, 20)
+    _dieu_chinh(client, a["id"], 5)
+    assert _dong_phieu(b) == [(lo, 20.0, 20.0)]
+    assert _dong_phieu(a["id"]) == [(lo, 5.0, 5.0)]
+    assert _lo_cua(mat) == [(lo, 5.0)]
+
+
+def test_bu_xong_phieu_xuat_co_dung_gia_lo(client, bat_am):
+    kho_id, mat = _setup(client)
+    vid = _xuat_am(client, kho_id, mat, 100)
+    kt = _login(client, "t_ketoan")
+    assert client.get(f"/api/kho/phieu/{vid}", headers=kt).json()["gia_von"] == 0
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=60, gia=10_000)
+    _nhap(client, kho_id=kho_id, mat_id=mat, qty=40, gia=12_000)
+    assert client.get(f"/api/kho/phieu/{vid}", headers=kt).json()["gia_von"] == 1_080_000
+
+
+@pytest.mark.parametrize("co_bat,gia", [(True, 5000), (False, 0)])
+def test_tra_vat_tu_thua_cua_phan_chua_co_gia(monkeypatch, co_bat, gia):
+    """Phần xuất âm chưa có giá ⇒ cờ bật thì lấy giá lô nhập gần nhất; tắt thì 0 như cũ."""
+    from types import SimpleNamespace
+
+    from app.services.san_xuat.vat_tu_nhap_lai import _chuan_dong
+
+    monkeypatch.setattr(get_settings(), "phan_he_bat", "")
+    monkeypatch.setattr(get_settings(), "xuat_kho_am", co_bat)
+    hang = SimpleNamespace(get=lambda loai, hid: SimpleNamespace(ten="Keo"))
+    kh = SimpleNamespace(goc_cua_dvt=lambda *a: "kg", ve_don_vi_goc=lambda l, h, dvt, so, goc=None: (so, None))
+    kho_gia = SimpleNamespace(gia_nhap_cuoi_nhieu=lambda loai, ids: {7: {"kg": (None, 1, 5000.0)}})
+    d = _chuan_dong(kh, hang, {"hang_loai": "vat_tu", "hang_id": 7, "dvt": "kg", "so_luong": 3}, {},
+                    kho_gia=kho_gia)
+    assert d["don_gia"] == gia

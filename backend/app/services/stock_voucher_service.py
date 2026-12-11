@@ -601,6 +601,44 @@ class StockVoucherService:
             if lot_id is None:
                 hien.don_vi_goc, hien.kho_rong, hien.kho_dai = goc, kr, kd
 
+    def _bu_xuat_am(self, kho_id: int, khoas: set[tuple]) -> dict[tuple, float]:
+        """Hàng vừa có trong kho (lô mới, lô được trả lại) ⇒ gắn lô cho các dòng xuất còn âm CÙNG
+        khoá, phiếu cũ trước; lô không đủ thì tách dòng. Gắn lô xong là giá vốn tự có.
+
+        `khoas`: `(kho_id, loai, id, rộng, dài, đơn vị gốc)`. Trả số đã bù theo khoá. KHÔNG commit."""
+        if tat(XUAT_KHO_AM) or not khoas:
+            return {}
+        self.vouchers.db.flush()   # session không autoflush: lô vừa tạo / vừa trả phải xuống DB trước
+        da_bu: dict[tuple, float] = {}
+        for khoa in sorted(khoas):
+            _kho, loai, hang_id, kr, kd, goc = khoa
+            # KHOÁ dòng âm: hai phiếu nhập ghi sổ cùng lúc thì lượt sau chờ, không bù một dòng hai lần.
+            dong = self.vouchers.dong_xuat_am(khoa=khoa, khoa_dong=True)
+            if not dong:
+                continue
+            lots = self._lo_cung_khoa(kho_id, (loai, hang_id), goc, kr, kd)
+            for ln in dong:
+                while ln is not None and lots:
+                    lot = lots[0]
+                    co = float(lot.sl_con_lai)
+                    if co <= 1e-9:
+                        lots.pop(0)
+                        continue
+                    can, sau = float(ln.sl_goc), None
+                    if co < can - 1e-9:
+                        sau = self._tach_dong(ln, co)
+                        if sau is None:
+                            break      # dòng 0,01 không tách được ⇒ chờ lô đủ
+                        can = co
+                    ln.lot_id = lot.id
+                    self.lots.consume(lot, can)
+                    da_bu[khoa] = da_bu.get(khoa, 0.0) + can
+                    ln = sau
+                if not lots:
+                    break
+            self.vouchers.db.flush()
+        return da_bu
+
     def _tach_dong(self, ln, goc_truoc: float):
         """Để lại `goc_truoc` (số gốc) ở `ln`, đẩy phần còn lại sang dòng mới. None = không tách được."""
         chia = chia_so_luong(float(ln.so_luong), float(ln.sl_goc), goc_truoc)
@@ -705,7 +743,9 @@ class StockVoucherService:
                         raise StockVoucherError(loi)
 
         # --- Pha 2: ghi ---
+        da_bu: dict[tuple, float] = {}
         if v.loai == VOUCHER_NHAP:
+            lo_moi: set[tuple] = set()
             for ln in v.lines:
                 mh = self.hang.get(ln.hang_loai, ln.hang_id)
                 sl_goc = float(ln.sl_goc)
@@ -737,6 +777,10 @@ class StockVoucherService:
                     kho_dai=int(ln.kho_dai or 0),
                 )
                 ln.lot_id = lot.id
+                lo_moi.add((v.kho_id, lot.hang_loai, lot.hang_id, int(lot.kho_rong or 0),
+                            int(lot.kho_dai or 0), lot.don_vi_goc or ""))
+            # Kho đang âm món nào thì hàng vừa về trả nợ trước (kể cả hàng điều chuyển tới).
+            da_bu = self._bu_xuat_am(v.kho_id, lo_moi)
         else:
             if ke_hoach_am is not None:
                 self._ap_ke_hoach_xuat_am(ke_hoach_am)
@@ -771,7 +815,9 @@ class StockVoucherService:
                 # Hàng vừa vào kho: TRƯỚC hết, phần đang giữ HỨA của đúng mặt hàng này (nếu có)
                 # phải chuyển thành giữ THẬT — không thì lệnh bị khoá lịch theo một ngày về đã
                 # thành quá khứ dù hàng đã nằm trong kho (xem `chuyen_dang_ve_sang_kho`).
+                # Phần vừa bù cho dòng xuất âm đã dùng rồi, không giữ cho lệnh nào nữa.
                 for hang, sl in self._gom_theo_hang_nhap(v).items():
+                    sl -= da_bu.get((v.kho_id, *hang), 0.0)
                     self.giu_cho.chuyen_dang_ve_sang_kho(hang, sl, commit=False)
 
         v.trang_thai = VOUCHER_POSTED
@@ -923,6 +969,7 @@ class StockVoucherService:
 
         # --- Pha 2: ghi + gom tóm tắt thay đổi (nhật ký đọc được: "tên: tổng cũ → tổng mới") ---
         changes: list[str] = []
+        lo_tra: set[tuple] = set()
         for grp, rl, tong_cu, moi in ke_hoach:
             con_bo = tong_cu - moi          # tổng cần BỎ (đơn vị người khai)
             if con_bo <= 1e-9:
@@ -931,8 +978,9 @@ class StockVoucherService:
             ten = getattr(mh, "ten", None) or f"#{rl.hang_id}"
             changes.append(f"{ten}: {tong_cu:g} → {moi:g}")
             # Phân bổ phần giảm: trừ từ dòng lô CUỐI về đầu, trả `sl_goc` dư về đúng lô của dòng đó.
+            # Phần XUẤT ÂM (chưa có lô) bỏ TRƯỚC — hàng chưa từng rời lô nào, không có gì phải trả.
             remaining = con_bo
-            for ln in reversed(grp):
+            for ln in sorted(reversed(grp), key=lambda x: x.lot_id is not None):
                 if remaining <= 1e-9:
                     break
                 cur_ln = float(ln.so_luong)
@@ -944,6 +992,8 @@ class StockVoucherService:
                 lot = self.lots.get(ln.lot_id) if ln.lot_id else None
                 if lot is not None:
                     self.lots.restore(lot, float(ln.sl_goc) - new_goc)
+                    lo_tra.add((v.kho_id, lot.hang_loai, lot.hang_id, int(lot.kho_rong or 0),
+                                int(lot.kho_dai or 0), lot.don_vi_goc or ""))
                 if new_ln <= 1e-9:
                     # Dòng lô này trả HẾT → xoá dòng (constraint so_luong/sl_goc > 0, không để 0).
                     self.vouchers.db.delete(ln)
@@ -964,6 +1014,11 @@ class StockVoucherService:
                 # phân biệt được (spec §2.3).
                 rl.sl_chot_thuc_xuat = float(rl.sl_da_ung)
 
+        # Hàng vừa trả về lô mà kho còn phiếu khác đang âm món đó ⇒ bù luôn.
+        if lo_tra and not tat(XUAT_KHO_AM):
+            self.vouchers.db.flush()
+            self.vouchers.db.expire(v, ["lines"])
+            self._bu_xuat_am(v.kho_id, lo_tra)
         # Cùng giao dịch với phiếu kho, không nuốt lỗi: lệch hai bên là công nợ sai.
         don_doi = [ap() for ap in ap_khach_nhan]
         self.vouchers.db.commit()
