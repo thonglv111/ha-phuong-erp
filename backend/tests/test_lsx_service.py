@@ -3045,11 +3045,12 @@ def test_tao_khuon_moi_lay_khach_TU_LENH_va_vao_kho(
     KHÔNG hỏi ngày dự kiến nữa (mg `0293`) — nhánh này chỉ còn TÊN là thứ người dùng phải gõ.
     """
     from app.models.khuon_be import KhuonBe
+    from app.services import khuon_mua
 
     lsx = _lenh_don_gian(db, orders, lsx_svc, admin, customer)
-    ra = lsx_svc.tao_khuon_cho_lenh(
-        lsx, ten="Hộp bánh trung thu 20×20", loai="khuon_be", actor=admin,
-    )
+    k = khuon_mua.tao_khuon(db, lsx, ten="Hộp bánh trung thu 20×20", loai="khuon_be", actor=admin)
+    db.commit()
+    ra = {"id": k.id, "ma": k.ma}
     assert ra["ma"].startswith("KB-")          # mã do danh mục sinh, không phải tự đặt
 
     k = db.get(KhuonBe, ra["id"])
@@ -3063,12 +3064,14 @@ def test_khuon_moi_nhan_nguoi_phu_trach_va_lenh_lam_ra_no(db, orders, lsx_svc, a
     """Ai phụ trách LỆNH thì phụ trách khuôn (không lấy người bấm tạo, vì có tạo hộ). Dùng lại
     khuôn đó ở lệnh người khác không đổi gì."""
     from app.models.khuon_be import KhuonBe
+    from app.services import khuon_mua
 
     lsx = _lenh_don_gian(db, orders, lsx_svc, admin, customer)
     lsx.nguoi_phu_trach_id = admin.id + 100
     db.commit()
-    ra = lsx_svc.tao_khuon_cho_lenh(lsx, ten="Ép logo", loai="khuon_ep", actor=admin)
-    k = db.get(KhuonBe, ra["id"])
+    k = khuon_mua.tao_khuon(db, lsx, ten="Ép logo", loai="khuon_ep", actor=admin)
+    db.commit()
+    k = db.get(KhuonBe, k.id)
     assert k.nguoi_phu_trach_id == admin.id + 100
     assert k.lam_moi_lsx_id == lsx.id
 

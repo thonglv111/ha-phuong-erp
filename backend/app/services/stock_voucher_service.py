@@ -989,6 +989,12 @@ class StockVoucherService:
         if src_req is not None:
             self.request_service.refresh_fulfillment(src_req)
         self.request_service.refresh_fulfillment(req)
+        if v.loai == VOUCHER_NHAP:
+            khuon_ids = [ln.hang_id for ln in v.lines if ln.hang_loai == "khuon"]
+            if khuon_ids:
+                from . import khuon_mua
+
+                khuon_mua.sau_nhap_kho(self.vouchers.db, khuon_ids)
         return v
 
     def dieu_chinh_xuat(self, voucher_id: int, so_luong_moi: dict[int, float], user=None):

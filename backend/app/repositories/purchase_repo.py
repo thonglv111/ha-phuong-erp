@@ -332,6 +332,8 @@ class SupplierRepository:
         # Thanh lọc chung (06/10/2026): kỳ theo Ngày tạo.
         tu_ngay: date | None = None,
         den_ngay: date | None = None,
+        # Chỉ nhà làm khuôn (True) / chỉ nhà không làm khuôn (False) / tất cả (None).
+        lam_khuon: bool | None = None,
         # MỚI NHẤT TRƯỚC (chủ chốt 12/08/2026). Trước đây xếp theo TÊN — NCC vừa khai xong nằm
         # tận trang 3, người khai phải đi tìm chính thứ mình vừa tạo.
         sort: str = "-created_at",
@@ -354,6 +356,8 @@ class SupplierRepository:
             conditions.append(Supplier.status == status)
         if supplier_group:
             conditions.append(Supplier.supplier_group == supplier_group)
+        if lam_khuon is not None:
+            conditions.append(Supplier.lam_khuon.is_(bool(lam_khuon)))
         if rating_min is not None:
             conditions.append(danh_gia.c.sao_tb >= rating_min)
 
@@ -426,6 +430,7 @@ class SupplierRepository:
         credit_days: int | None = None,
         debt_cutoff_day: int | None = None,
         status: str = SUPPLIER_ACTIVE,
+        lam_khuon: bool = False,
         note: str | None = None,
         items: Sequence["SupplierItemInput"] | None = None,
     ) -> Supplier:
@@ -443,6 +448,7 @@ class SupplierRepository:
             credit_days=credit_days,
             debt_cutoff_day=debt_cutoff_day,
             status=status,
+            lam_khuon=bool(lam_khuon),
             note=note,
         )
         row.items = [
@@ -584,7 +590,13 @@ class SupplierRepository:
         )
 
     def has_active_item_for_hang(self, hang_loai: str, hang_id: int) -> bool:
-        """Có NCC đang hoạt động khai bán đúng mặt hàng gốc này không."""
+        """Có NCC đang hoạt động khai bán đúng mặt hàng gốc này không.
+
+        Khuôn không đòi bảng giá: chỉ cần có ít nhất một nhà làm khuôn đang hoạt động."""
+        if hang_loai == "khuon":
+            return self.db.execute(
+                select(Supplier.id).where(Supplier.status == SUPPLIER_ACTIVE, Supplier.lam_khuon.is_(True)).limit(1)
+            ).scalar_one_or_none() is not None
         return (
             self.db.execute(
                 select(SupplierItem.id)
@@ -635,6 +647,11 @@ class SupplierRepository:
         """
         if not supplier_id:
             return False
+        if hang_loai == "khuon":
+            # Khuôn không có bảng giá: nhà có tick "Nhà làm khuôn" là đủ.
+            return self.db.execute(
+                select(Supplier.id).where(Supplier.id == int(supplier_id), Supplier.lam_khuon.is_(True))
+            ).scalar_one_or_none() is not None
         clean_name = (item_name or "").strip().lower()
         khop = func.lower(SupplierItem.item_name) == clean_name if clean_name else None
         if hang_loai and hang_id:

@@ -986,6 +986,7 @@ class PurchaseService:
         rating_min: float | None = None,
         tu_ngay: date | None = None,
         den_ngay: date | None = None,
+        lam_khuon: bool | None = None,
         sort: str = "name",
         page: int = 1,
         size: int = 20,
@@ -1002,6 +1003,7 @@ class PurchaseService:
             rating_min=rating_min,
             tu_ngay=tu_ngay,
             den_ngay=den_ngay,
+            lam_khuon=lam_khuon,
             sort=sort,
             page=page,
             size=size,
@@ -1164,6 +1166,7 @@ class PurchaseService:
             "credit_days": so_ngay,
             "debt_cutoff_day": ngay_chot,
             "status": status,
+            "lam_khuon": bool(values.get("lam_khuon")),
             "note": (values.get("note") or "").strip() or None,
             "items": items,
         }
@@ -2009,7 +2012,10 @@ class PurchaseService:
             # đường lùi cho DỮ LIỆU CŨ (phiếu lập trước khi ô chọn danh mục ra đời) và cho client
             # cũ. Giao diện hiện tại luôn gửi kèm cặp `(hang_loai, hang_id)`: ô Vật tư ở màn Yêu
             # cầu mua hàng là combobox tra thẳng danh mục Giấy + Vật tư khác, không gõ tự do.
-            if hang_loai is not None:
+            if hang_loai == "khuon":
+                if not self.suppliers.has_active_item_for_hang(hang_loai, hang_id):
+                    raise PurchaseValidationError("Chưa có nhà cung cấp nào tick Nhà làm khuôn.")
+            elif hang_loai is not None:
                 if not self.suppliers.has_active_item_for_hang(hang_loai, hang_id):
                     raise PurchaseValidationError(
                         "Vật tư chưa được nhà cung cấp nào khai bán. Vui lòng khai mặt hàng "
@@ -2343,7 +2349,18 @@ class PurchaseService:
             target=f"department_purchase_request:{row.id}",
             detail=row.code,
         )
+        self._khuon_sau_huy(saved.lines)
         return self._to_department_request_out(saved)
+
+    def _khuon_sau_huy(self, lines) -> None:
+        """Huỷ yêu cầu mua / một dòng có khuôn: khuôn chưa về kho thì ngừng dùng và rời bước lệnh, lệnh
+        không kẹt "Chờ khuôn" (điều dễ sai 5, kế hoạch bốn loại khuôn)."""
+        ids = [ln.hang_id for ln in lines if getattr(ln, "hang_loai", None) == "khuon" and ln.hang_id]
+        if not ids:
+            return
+        from . import khuon_mua
+
+        khuon_mua.sau_huy(self.department_requests.db, ids)
 
     def _chan_khi_co_mon_trong_don(self, row, viec: str) -> None:
         """Yêu cầu còn "Chờ lập đơn" vẫn có thể đã có MỘT PHẦN món nằm trong đơn mua (lập đơn từng
@@ -2450,6 +2467,7 @@ class PurchaseService:
             target=f"department_purchase_request_line:{line.id}",
             detail=f"{row.code} · {line.item_name} · {ly_do}",
         )
+        self._khuon_sau_huy([line])
         return self._to_department_request_out(saved)
 
     # --- purchase requests -------------------------------------------------
@@ -2858,6 +2876,8 @@ class PurchaseService:
             if supplier_id is not None and not self.suppliers.supplier_sells(
                 supplier_id, item_name, hang_loai=hang_loai, hang_id=hang_id
             ):
+                if hang_loai == "khuon":
+                    raise PurchaseValidationError("Nhà cung cấp này không làm khuôn.")
                 raise PurchaseValidationError(
                     f'Nhà cung cấp này không bán "{item_name}". '
                     "Chọn nhà cung cấp khác cho dòng này, hoặc khai mặt hàng đó cho họ trước."

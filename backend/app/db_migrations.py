@@ -21590,3 +21590,17 @@ def _migrate_nhap_kho_quy_doi(db: Session) -> None:
 
 
 MIGRATIONS.append(("0522_nhap_kho_quy_doi", _migrate_nhap_kho_quy_doi))
+
+
+def _migrate_ncc_lam_khuon(db: Session) -> None:
+    """0517 (12/12/2026) — `suppliers.lam_khuon` (tick "Nhà làm khuôn"): khuôn chỉ mua của nhà có cờ này,
+    giấy và vật tư chỉ mua của nhà không tick. Mặc định False, nhà cũ không đổi. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "suppliers" not in set(insp.get_table_names()):
+        return
+    if "lam_khuon" not in _existing_columns(insp, "suppliers"):
+        db.execute(text("ALTER TABLE suppliers ADD COLUMN lam_khuon BOOLEAN NOT NULL DEFAULT FALSE"))
+    db.commit()
+
+
+MIGRATIONS.append(("0517_ncc_lam_khuon", _migrate_ncc_lam_khuon))
