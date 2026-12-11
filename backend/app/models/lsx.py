@@ -252,7 +252,7 @@ class LsxCongDoan(Base):
     # một select trống, mở ra thấy danh sách rỗng (dao chưa ai khai), KHÔNG có đường tạo dao mới,
     # nên ai cũng đóng lại và bỏ qua. Dựng lại chiều tối cùng ngày (mg `0205`) với hình dạng khác:
     # HAI NHÁNH — "dùng dao có sẵn" (ô chọn đã lọc sẵn theo khách của lệnh + loại dao của bước) và
-    # "làm dao mới" (tạo thẳng một dòng trong danh mục Khuôn, tình trạng `dang_dat_lam`).
+    # "làm dao mới" (tạo thẳng một dòng trong danh mục Khuôn).
     #
     # Để trống là hợp lệ, KHÔNG chặn phát hành lệnh — chủ dự án chốt 16/08.
     khuon_be_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)

@@ -831,8 +831,7 @@ def _gan_dao_cho_buoc_can(db, lsx):
     }
     if not any(cd.cong_doan_id in can for cd in lsx.cong_doans):
         return
-    dao = KhuonBe(ma=f"KB-TEST-{lsx.id}", ten="Dao test", loai="khuon_be",
-                  tinh_trang="dang_dung")
+    dao = KhuonBe(ma=f"KB-TEST-{lsx.id}", ten="Dao test", loai="khuon_be")
     db.add(dao)
     db.flush()
     for cd in lsx.cong_doans:
@@ -3038,7 +3037,7 @@ def test_khuon_dang_chon_LUON_con_trong_danh_sach(db, orders, lsx_svc, admin, cu
     assert [k["ma"] for k in ds] == ["KB-CU"]
 
 
-def test_tao_khuon_moi_lay_khach_TU_LENH_va_vao_kho_o_trang_thai_dang_dat(
+def test_tao_khuon_moi_lay_khach_TU_LENH_va_vao_kho(
     db, orders, lsx_svc, admin, customer,
 ):
     """Nhánh "làm dao mới": khách + loại KHÔNG hỏi lại người dùng, lấy từ lệnh và từ bước.
@@ -3052,7 +3051,6 @@ def test_tao_khuon_moi_lay_khach_TU_LENH_va_vao_kho_o_trang_thai_dang_dat(
         lsx, ten="Hộp bánh trung thu 20×20", loai="khuon_be", actor=admin,
     )
     assert ra["ma"].startswith("KB-")          # mã do danh mục sinh, không phải tự đặt
-    assert ra["tinh_trang"] == "dang_dat_lam"
 
     k = db.get(KhuonBe, ra["id"])
     assert k.khach_hang_id == customer.id      # lấy từ lệnh
@@ -3133,27 +3131,6 @@ def test_hang_cho_cat_trang(db, orders, lsx_svc, admin, customer):
     assert {d1.id, d2.id} <= thay
 
 
-# --- Lệch ý định khuôn: sale định một đằng, kế hoạch chốt một nẻo (chốt 04/09/2026) -------------
-def test_khuon_lech_sale_bao_co_san_ma_dao_dang_dat_lam():
-    """Máy chỉ NHẮC, không chặn: tiền đã trót báo cho khách nên người phải biết mà quyết."""
-    from app.services.lsx_service import canh_bao_lech_khuon
-    msg = canh_bao_lech_khuon("co_san", 0, "dang_dat_lam")
-    assert msg is not None and "có sẵn" in msg
-
-
-def test_khuon_lech_sale_tinh_tien_ma_dung_dao_cu():
-    from app.services.lsx_service import canh_bao_lech_khuon
-    msg = canh_bao_lech_khuon("lam_moi", 1_200_000, "dang_dung")
-    assert msg is not None and "1.200.000" in msg
-
-
-def test_khuon_khong_lech_thi_im_lang():
-    from app.services.lsx_service import canh_bao_lech_khuon
-    assert canh_bao_lech_khuon("lam_moi", 1_200_000, "dang_dat_lam") is None
-    assert canh_bao_lech_khuon("co_san", 0, "dang_dung") is None
-    assert canh_bao_lech_khuon(None, 0, "dang_dung") is None
-
-
 # --- Cửa "Sẵn sàng lập kế hoạch" đòi đủ khuôn (chốt 04/09/2026) ---------------------------------
 def _buoc_can_dao(db, hop):
     """Biến bước đầu của lệnh thành bước CẦN DAO — bật cờ ở DANH MỤC, không ghi cứng tên bước."""
@@ -3201,7 +3178,7 @@ def test_tro_dao_roi_thi_het_thieu_khuon(db, orders, lsx_svc, admin, customer):
     ids = [l["order_line_id"] for l in lsx_svc.preview(d.id)["lines"]]
     [hop, _tem] = lsx_svc.tao(order_id=d.id, order_line_ids=ids, actor=admin)
     buoc = _buoc_can_dao(db, hop)
-    dao = KhuonBe(ma="KB-9001", ten="Dao bế hộp", loai="khuon_be", tinh_trang="dang_dung")
+    dao = KhuonBe(ma="KB-9001", ten="Dao bế hộp", loai="khuon_be")
     db.add(dao)
     db.flush()
     # Trỏ dao cho MỌI bước của lệnh, không chỉ bước vừa bật cờ: danh mục seed sẵn có công đoạn

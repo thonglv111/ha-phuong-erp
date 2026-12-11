@@ -485,22 +485,6 @@ class LsxConflict(LsxError):
     pass
 
 
-def canh_bao_lech_khuon(nguon: str | None, phi: float | None, tinh_trang: str | None) -> str | None:
-    """Sale định một đằng, kế hoạch chốt một nẻo → MỘT câu nhắc. KHÔNG chặn.
-
-    Máy chỉ ghi nhận: nó không biết xưởng sẽ báo lại khách hay tự nuốt chi phí, nên nó nói ra chỗ
-    lệch rồi để người quyết. Chưa chọn nguồn (phiếu cũ) hoặc chưa trỏ dao → không có gì để so, im.
-    """
-    if not nguon or not tinh_trang:
-        return None
-    if nguon == "co_san" and tinh_trang == "dang_dat_lam":
-        return "Sale báo dùng khuôn có sẵn, nhưng khuôn của bước này đang đặt làm."
-    if nguon == "lam_moi" and tinh_trang == "dang_dung" and float(phi or 0) > 0:
-        tien = f"{float(phi or 0):,.0f}".replace(",", ".")
-        return f"Sale đã tính {tien} đồng tiền làm khuôn, nhưng bước này dùng khuôn có sẵn."
-    return None
-
-
 class LsxService:
     def __init__(self, db: Session, repo, audit, sequence) -> None:
         self.db = db
@@ -1327,13 +1311,12 @@ class LsxService:
         return [
             # `loai` phải trả về: màn lọc tiếp theo loại của TỪNG BƯỚC trên danh sách đã rút gọn
             # này (nay chỉ còn khuôn bế, nhưng dòng ép kim cũ vẫn mang loại riêng), nạp một lần dùng chung.
-            {"id": k.id, "ma": k.ma, "ten": k.ten, "loai": k.loai, "so_ke": k.so_ke,
-             "tinh_trang": k.tinh_trang}
+            {"id": k.id, "ma": k.ma, "ten": k.ten, "loai": k.loai}
             for k in rows
         ]
 
     def tao_khuon_cho_lenh(self, lsx: Lsx, *, ten: str, loai: str | None, actor) -> dict:
-        """Nhánh "làm dao mới": đẻ một dòng trong danh mục Khuôn ở tình trạng `dang_dat_lam`.
+        """Nhánh "làm dao mới": đẻ một dòng trong danh mục Khuôn.
 
         KHÁCH lấy từ chính lệnh, LOẠI lấy từ cờ của bước — không hỏi lại người dùng thứ hệ thống
         đã biết. Đó là toàn bộ lý do nhánh này nằm ở đây chứ không bắt họ mở màn Khuôn khai tay
@@ -1341,9 +1324,6 @@ class LsxService:
 
         Dựng qua `KhuonBeService` chứ không `db.add` thẳng: service giữ luật riêng của danh mục
         (sinh mã KB-####) và ghi nhật ký — bỏ qua nó là dao mới lọt vào kho không mã, không vết.
-
-        KHÔNG hỏi ngày dự kiến có dao (mg `0293` gỡ `ngay_ve_du_kien`): ô đó chỉ bắt người lập lệnh
-        đoán một ngày mà không phép tính nào đọc. `dang_dat_lam` đã chặn bước.
         """
         from ..repositories.khuon_be_repo import KhuonBeRepository
         from ..services.khuon_be_service import KhuonBeService
@@ -1355,19 +1335,14 @@ class LsxService:
                 "ten": ten,
                 "loai": loai,
                 "khach_hang_id": getattr(order, "customer_id", None) if order else None,
-                "tinh_trang": "dang_dat_lam",
             },
             getattr(actor, "id", None),
         )
-        return {"id": k.id, "ma": k.ma, "ten": k.ten, "loai": k.loai, "so_ke": k.so_ke,
-                "tinh_trang": k.tinh_trang}
+        return {"id": k.id, "ma": k.ma, "ten": k.ten, "loai": k.loai}
 
     def _khuon_map(self, ids: set[int]) -> dict[int, dict]:
-        """Dao của các bước — nạp LÔ, không tra từng bước (routing 10 bước = 10 query thừa).
-
-        Trả đủ thứ bước cần bày cho thợ: mã · tên ấn phẩm · SỐ KỆ (thứ thợ thật sự cần để đi lấy)
-        · tình trạng.
-        """
+        """Dao của các bước (mã · tên ấn phẩm) — nạp LÔ, không tra từng bước (routing 10 bước =
+        10 query thừa)."""
         from ..models.khuon_be import KhuonBe
 
         ids = {int(i) for i in ids if i}
@@ -1378,8 +1353,6 @@ class LsxService:
             k.id: {
                 "khuon_be_ma": k.ma,
                 "khuon_be_ten": k.ten,
-                "khuon_be_so_ke": k.so_ke,
-                "khuon_be_tinh_trang": k.tinh_trang,
             }
             for k in rows
         }
@@ -3418,14 +3391,9 @@ class LsxService:
             # Con dao của bước + thông tin bày cho thợ. Nạp theo LÔ ở `_khuon_map`, không tra ở đây.
             "khuon_be_id": cd.khuon_be_id,
             **(khuon_map or {}).get(cd.khuon_be_id, {}),
-            # Ý định của sale + chỗ lệch với con dao kế hoạch đã chốt. `khuon_lech` là câu tiếng
-            # Việt hoặc None — dựng ở server để mọi màn nói cùng một câu, FE không tự suy lại.
+            # Ý định của sale chép từ phiếu tính giá.
             "khuon_nguon": cd.khuon_nguon,
             "khuon_phi": _f(cd.khuon_phi),
-            "khuon_lech": canh_bao_lech_khuon(
-                cd.khuon_nguon, cd.khuon_phi,
-                (khuon_map or {}).get(cd.khuon_be_id, {}).get("khuon_be_tinh_trang"),
-            ),
             "so_luong_vao": vao, "so_luong_ra": _f(cd.so_luong_ra),
             # Số ĐÚNG RA phải là, tính lại theo danh mục HIỆN TẠI. Chỉ có mặt khi KHÁC số đã lưu —
             # bằng nhau thì để None cho màn khỏi phải so lại lần nữa. Xem `detail_dict`.

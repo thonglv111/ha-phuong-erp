@@ -334,7 +334,7 @@ class SanXuatCongViec(Base):
     )
     # KHUÔN/KHUNG của bước — ảnh chụp cùng kiểu với `vat_tu_json`. CHỤP chứ không tra sống: tổ phải
     # thấy đúng con dao đã chốt lúc phát hành, kể cả khi kế hoạch đổi dao sau đó.
-    # {"id","ma","ten","loai","so_ke","tinh_trang"} · NULL = bước không trỏ dao. (`ngay_ve_du_kien`
+    # {"id","ma","ten","loai"} · NULL = bước không trỏ dao. (`ngay_ve_du_kien`
     # đã gỡ ở mg `0293`; ảnh chụp CŨ còn khoá đó, không ai đọc nữa.)
     khuon_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # Tổ tích "đã nhận khuôn" — ĐIỂM CHẶN DUY NHẤT của luật "bế phải có khuôn mới làm được". Không

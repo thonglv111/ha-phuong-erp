@@ -305,8 +305,7 @@ def _khuon(db, cd) -> dict | None:
     if k is None:
         return None
     return {
-        "id": k.id, "ma": k.ma, "ten": k.ten, "loai": k.loai, "so_ke": k.so_ke,
-        "tinh_trang": k.tinh_trang,
+        "id": k.id, "ma": k.ma, "ten": k.ten, "loai": k.loai,
     }
 
 

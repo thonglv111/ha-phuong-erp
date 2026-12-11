@@ -160,7 +160,7 @@ export interface CatalogConfig {
   /** Mã màn trên URL (`?man=`) — trùng id mục thanh bên (`REBUILD_CONFIGS`) để mở link là vào
    *  thẳng màn với đúng bộ lọc. Vắng thì suy từ `prefix`. */
   man?: string;
-  /** Chữ mờ trong ô tìm khi màn tìm được NHIỀU hơn mã/tên (vd Khuôn tìm cả tên khách, số kệ).
+  /** Chữ mờ trong ô tìm khi màn tìm được NHIỀU hơn mã/tên (vd Khuôn tìm cả tên khách).
    *  Vắng ⇒ "Tìm mã / tên…". Nói đúng ô tìm quét những gì, không thì chẳng ai thử gõ tên khách. */
   timGoiY?: string;
   /** Dữ liệu PHỤ nạp SONG SONG danh sách, khoá theo id bản ghi — cột nào cần thì đọc ở tham số

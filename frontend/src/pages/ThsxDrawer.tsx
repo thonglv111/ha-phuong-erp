@@ -60,7 +60,7 @@ interface Props {
   onBatDau: () => void;
   /** Tổ tích "đã nhận khuôn/khung" — cổng DUY NHẤT mở nút Bắt đầu cho bước cần dụng cụ. */
   onNhanKhuon: () => void;
-  /** Tích trả khuôn về kệ sau khi làm xong (không bắt buộc, chỉ để kho biết dao đang ở đâu). */
+  /** Tích trả khuôn sau khi làm xong (không bắt buộc, chỉ để biết tổ còn giữ dao hay không). */
   onTraKhuon: () => void;
   onTamDung: () => void;
   onKetThuc: () => void;

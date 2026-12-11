@@ -61,8 +61,6 @@ class KhuonChipOut(BaseModel):
     """
     ma: str | None = None
     ten: str | None = None
-    so_ke: str | None = None
-    tinh_trang: str | None = None
 
 
 class MonVatTuOut(BaseModel):

@@ -60,8 +60,6 @@ export function ChipLoaiBuoc({
 export interface KhuonChip {
   ma?: string | null;
   ten?: string | null;
-  so_ke?: string | null;
-  tinh_trang?: string | null;
   /** Tổ đã tích "đã nhận khuôn" — chỉ có nghĩa ở các màn xưởng. */
   da_nhan?: boolean;
 }
@@ -75,8 +73,7 @@ export function ChipKhuon({
 }) {
   if (!can_khuon) return null;
   // Nhãn dựng thành MỘT chuỗi rồi mới render: ghép nhiều mảnh trong JSX đẻ ra nhiều text node, chuỗi
-  // hiện đúng nhưng máy đọc màn hình (và cả test) thấy mảnh rời. Mã và tình trạng nối bằng chữ như
-  // câu nói ("KB-0123 ở Kệ A3"), không nối bằng dấu chấm giữa (05/11/2026).
+  // hiện đúng nhưng máy đọc màn hình (và cả test) thấy mảnh rời.
   let cls = "co";
   let chu: string;
   if (!khuon || !khuon.ma) {
@@ -87,13 +84,8 @@ export function ChipKhuon({
   } else if (khuon.da_nhan) {
     cls = "nhan";
     chu = `${khuon.ma} đã nhận`;
-  } else if (khuon.tinh_trang === "dang_dat_lam") {
-    // Không còn ngày dự kiến (mg `0293` gỡ cột): chip nói ĐÚNG cái hệ biết — dao chưa trong tay.
-    cls = "cho";
-    chu = `${khuon.ma} đang đặt làm`;
   } else {
-    const ke = (khuon.so_ke ?? "").trim();
-    chu = ke ? `${khuon.ma} ở ${ke}` : String(khuon.ma);
+    chu = String(khuon.ma);
   }
   return (
     <span className={`chip-khuon chip-khuon--${cls}`}>
@@ -108,8 +100,6 @@ export interface NhanBuoc {
   loai_buoc?: string | null;
   nha_cung_cap?: string | null;
   khuon_ma?: string | null;
-  khuon_so_ke?: string | null;
-  khuon_tinh_trang?: string | null;
   khuon_da_nhan?: boolean;
 }
 
@@ -118,8 +108,6 @@ export interface NhanBuoc {
 export function nhanKhuon(n?: NhanBuoc | null): KhuonChip {
   return {
     ma: n?.khuon_ma ?? null,
-    so_ke: n?.khuon_so_ke ?? null,
-    tinh_trang: n?.khuon_tinh_trang ?? null,
     da_nhan: n?.khuon_da_nhan ?? false,
   };
 }
@@ -133,13 +121,7 @@ export function nhanTomTat(n?: NhanBuoc | null): string {
     ra.push(cu ? `Thuê ngoài ${cu}` : "Thuê ngoài");
   }
   if (n?.khuon_ma) {
-    ra.push(
-      n.khuon_da_nhan
-        ? `${n.khuon_ma} đã nhận`
-        : n.khuon_tinh_trang === "dang_dat_lam"
-          ? `${n.khuon_ma} đang đặt làm`
-          : `${n.khuon_ma}${(n.khuon_so_ke ?? "").trim() ? ` ở ${n.khuon_so_ke}` : ""}`,
-    );
+    ra.push(n.khuon_da_nhan ? `${n.khuon_ma} đã nhận` : n.khuon_ma);
   }
   return ra.join("\n");
 }

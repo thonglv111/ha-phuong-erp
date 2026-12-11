@@ -617,7 +617,7 @@ describe("NganHangThuongMai — ngăn hai cột của Hàng thương mại", () 
 // Khuôn trỏ tới Khách hàng (hơn 1.000 khách) nên không nạp trước được: ô gõ tìm ở máy chủ.
 describe("CatalogDrawer — ô chọn khách hàng của Khuôn", () => {
   const CU: Row = { id: 7, ma: "KB-0007", ten: "Khuôn hộp trà", khach_hang_id: 1500,
-    khach_hang_ten: "Công ty Trà Xanh", loai: "khuon_be", tinh_trang: "dang_dung", active: true };
+    khach_hang_ten: "Công ty Trà Xanh", loai: "khuon_be", active: true };
   const KHACH = [
     { id: 41, code: "KH-0041", name: "Công ty Minh Long", phone: "0901000041" },
     { id: 1201, code: "KH-1201", name: "Công ty Phương Nam", phone: "0901001201" },

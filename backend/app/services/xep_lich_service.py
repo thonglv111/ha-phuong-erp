@@ -80,8 +80,7 @@ CB_KHO_MAY = "kho_may"          # khổ / số màu / định lượng vượt k
 # Dòng KHÔNG dùng khuôn (và mọi lượt chạy chung của bài ghép, vốn không trỏ bước lệnh nào) vẫn
 # phải có đủ 4 khoá: FE đọc `dong.khuon_ma` thẳng, thiếu khoá là `undefined` lẫn với "chưa chốt".
 _KHUON_TRONG = {
-    "requires_tooling": False, "khuon_ma": None, "khuon_so_ke": None,
-    "khuon_tinh_trang": None,
+    "requires_tooling": False, "khuon_ma": None,
 }
 
 
@@ -978,7 +977,7 @@ class XepLichService:
         return self.db.get(LsxCongDoan, lcd_id) if lcd_id else None
 
     def _khuon_theo_buoc(self, lcd_ids: set[int | None]) -> dict[int, dict]:
-        """`{lsx_cong_doan_id: {requires_tooling · khuon_ma · so_ke · tinh_trang · ngay_ve}}`.
+        """`{lsx_cong_doan_id: {requires_tooling · khuon_ma}}`.
 
         Ba query cho CẢ danh sách (bước → công đoạn → khuôn), không tra lẻ từng dòng: đây là màn
         trả hàng trăm dòng và là đường nóng nhất của điều độ.
@@ -1012,8 +1011,6 @@ class XepLichService:
             ra[int(bid)] = {
                 "requires_tooling": bool(can_dc.get(cd_id, False)),
                 "khuon_ma": k.ma if k else None,
-                "khuon_so_ke": k.so_ke if k else None,
-                "khuon_tinh_trang": k.tinh_trang if k else None,
             }
         return ra
 

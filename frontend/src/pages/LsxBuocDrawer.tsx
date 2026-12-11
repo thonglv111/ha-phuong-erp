@@ -798,7 +798,7 @@ export function LsxBuocDrawer({
                   canUpdate={canUpdate}
                   onChon={(id) => {
                     // Gán ĐỦ bộ trường của dao, không chỉ id: thẻ DAG / bảng công đoạn đọc
-                    // `khuon_be_ma` + tình trạng, mà mấy trường đó trước chỉ có sau khi Lưu ⇒
+                    // `khuon_be_ma`, mà mấy trường đó trước chỉ có sau khi Lưu ⇒
                     // chọn xong thẻ vẫn kêu "chưa chốt khuôn". Bỏ chọn thì xoá sạch, kẻo thẻ
                     // còn giữ mã cũ. Dao vừa tạo chưa kịp vào danh sách ⇒ chỉ có id, Lưu xong
                     // máy chủ trả đủ.
@@ -807,8 +807,6 @@ export function LsxBuocDrawer({
                       khuon_be_id: id,
                       khuon_be_ma: dao?.ma ?? null,
                       khuon_be_ten: dao?.ten ?? null,
-                      khuon_be_so_ke: dao?.so_ke ?? null,
-                      khuon_be_tinh_trang: dao?.tinh_trang ?? null,
                     });
                   }}
                   onTaoMoi={onTaoKhuon}
@@ -1184,42 +1182,6 @@ const NHAN_TOOLING: Record<string, string> = {
   khuon_be: "khuôn bế",
 };
 
-/** Tình trạng khuôn rút thành CHỮ NGẮN đứng cạnh tên trong ô chọn — chỉ hiện khi KHÔNG bình
- *  thường. Dao sẵn sàng thì để trống cho danh sách đỡ rối; đã chọn rồi mới xem câu đầy đủ ở
- *  `moTaTinhTrang`. */
-function nhanTinhTrangNgan(tt: string | null | undefined): string | undefined {
-  switch (tt) {
-    case "dang_dat_lam": return "ĐANG LÀM";
-    case "hong": return "HỎNG";
-    case "thanh_ly": return "ĐÃ THANH LÝ";
-    default: return undefined;
-  }
-}
-
-/** Ba MỨC của tình trạng dao */
-function nhomTinhTrang(tt: string | null | undefined): "san" | "cho" | "hong" {
-  if (tt === "hong" || tt === "thanh_ly") return "hong";
-  if (tt === "dang_dat_lam") return "cho";
-  return "san";
-}
-
-/** Một câu trả lời trọn vẹn cho "dao này dùng được chưa, lấy ở đâu". */
-function moTaTinhTrang(dao: { so_ke?: string | null; tinh_trang?: string } | null): string {
-  if (!dao) return "Chưa nạp được thông tin khuôn — bấm Làm mới ở đầu màn.";
-  switch (dao.tinh_trang) {
-    case "dang_dat_lam":
-      // Không kèm ngày dự kiến nữa (mg `0293` gỡ cột): mốc đó chưa ai cập nhật bao giờ. Người theo
-      // dõi dao đổi tình trạng khi cầm được nó — đó mới là tin nói ra được.
-      return "Đang đặt làm — chưa có trong tay. Bước này chưa chạy được.";
-    case "hong":
-      return "Khuôn HỎNG — không dùng được. Chọn con khác hoặc làm khuôn mới.";
-    case "thanh_ly":
-      return "Khuôn ĐÃ THANH LÝ — không còn trong kho. Chọn con khác hoặc làm khuôn mới.";
-    default:
-      return dao.so_ke ? `Có sẵn — lấy tại ${dao.so_ke}` : "Có sẵn — chưa khai số kệ";
-  }
-}
-
 /** Khối KHUÔN của một bước */
 function KhuonCuaBuoc({
   row,
@@ -1254,16 +1216,14 @@ function KhuonCuaBuoc({
 
   // Ô chọn là `<Select>` gõ-lọc (bỏ dấu), không phải `<select>` gốc: kho dao của một khách lặp
   // lại vẫn tới vài chục con và tên chúng na ná nhau ("hộp bánh 20×20", "hộp bánh 20×25"), cuộn
-  // tay để tìm là chỗ người ta bỏ cuộc rồi bấm "Làm khuôn mới" — đặt lại con dao đang nằm trên kệ.
-  // MÃ + SỐ KỆ xuống dòng phụ chứ không bỏ đi như ô vật tư/máy: ở đây mã là thứ dán trên con dao
-  // và số kệ là chỗ đi lấy nó, hai thứ đều phải đọc được lúc chọn. `khopGanDung` quét cả dòng phụ
-  // nên gõ "kb-0002" hay "b1" vẫn ra.
+  // tay để tìm là chỗ người ta bỏ cuộc rồi bấm "Làm khuôn mới" — đặt làm lại con dao đã có.
+  // MÃ xuống dòng phụ chứ không bỏ đi như ô vật tư/máy: ở đây mã là thứ dán trên con dao, phải
+  // đọc được lúc chọn. `khopGanDung` quét cả dòng phụ nên gõ "kb-0002" vẫn ra.
   const khuonOpts = useMemo<SelectOption<string>[]>(
     () => chonDuoc.map((k) => ({
       value: String(k.id),
       label: k.ten || k.ma,
-      sub: k.so_ke ? `${k.ma} (${k.so_ke})` : k.ma,
-      hint: nhanTinhTrangNgan(k.tinh_trang),
+      sub: k.ma,
     })),
     [chonDuoc],
   );
@@ -1278,8 +1238,6 @@ function KhuonCuaBuoc({
       ma: row.khuon_be_ma ?? `#${row.khuon_be_id}`,
       ten: row.khuon_be_ten ?? "",
       loai: row.tooling_type,
-      so_ke: row.khuon_be_so_ke,
-      tinh_trang: row.khuon_be_tinh_trang ?? "",
     };
   }, [row, khuonRefs]);
 
@@ -1321,8 +1279,6 @@ function KhuonCuaBuoc({
             : "dùng khuôn có sẵn"}
         </p>
       )}
-      {/* NHẮC chứ không chặn: máy không biết xưởng sẽ báo lại khách hay tự nuốt chi phí. */}
-      {row.khuon_lech && <p className="khsx-khuon__lech">{row.khuon_lech}</p>}
 
       {daChon ? (
         <div className="khsx-khuon__da-chon">
@@ -1335,9 +1291,6 @@ function KhuonCuaBuoc({
               </button>
             )}
           </div>
-          <span className={`khsx-khuon__tt khsx-khuon__tt--${nhomTinhTrang(dao?.tinh_trang)}`}>
-            {moTaTinhTrang(dao)}
-          </span>
         </div>
       ) : !canUpdate ? (
         <span className="khsx-val-text">Chưa gán khuôn</span>
@@ -1358,10 +1311,6 @@ function KhuonCuaBuoc({
             <Button variant="ghost" onClick={() => { setMoTaoMoi(false); setLoi(null); }}>Huỷ</Button>
           </div>
           {loi && <div className="khsx-alert" role="alert">{loi}</div>}
-          <span className="khsx-field__hint">
-            Khuôn mới vào kho ở tình trạng <b>đang đặt làm</b>. Có dao trong tay thì vào màn Khuôn
-            đổi tình trạng — mọi lệnh đang chờ nó tự cập nhật.
-          </span>
         </div>
       ) : (
         <>
@@ -1375,7 +1324,7 @@ function KhuonCuaBuoc({
               ariaLabel={`Chọn ${nhanLoai} có sẵn`}
               disabled={chonDuoc.length === 0}
               searchable
-              searchPlaceholder="Gõ tên, mã hoặc số kệ…"
+              searchPlaceholder="Gõ tên hoặc mã…"
               portal
               onChange={(v) => v && onChon(Number(v))}
             />

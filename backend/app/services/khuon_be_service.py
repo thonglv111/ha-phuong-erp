@@ -4,7 +4,7 @@ Thân CRUD dùng chung ở `services/catalog_base.CatalogService`; ở đây ch�
 """
 from __future__ import annotations
 
-from ..models.khuon_be import LOAI_KHUON, TINH_TRANG
+from ..models.khuon_be import LOAI_KHUON
 from ..repositories.khuon_be_repo import KhuonBeRepository
 from .catalog_base import (
     CatalogDuplicate, CatalogError, CatalogNotFound, CatalogService, CatalogValidationError,
@@ -42,20 +42,10 @@ class KhuonBeService(CatalogService):
     def _validate(self, data: dict, obj=None) -> None:
         if not (data.get("ten") or "").strip():
             raise KhuonBeValidationError("Tên khuôn không được trống.")
-        tt = data.get("tinh_trang")
-        if tt is not None and tt not in TINH_TRANG:
-            raise KhuonBeValidationError("Tình trạng khuôn không hợp lệ.")
         loai = data.get("loai")
         # Chỉ chặn GÁN MỚI: dòng cũ mang `khuon_ep`/`khung_lua` (đã gỡ 01/10/2026) vẫn sửa được.
         if loai and loai not in LOAI_KHUON and loai != getattr(obj, "loai", None):
             raise KhuonBeValidationError("Loại khuôn không hợp lệ.")
-        # 🔴 KHÔNG còn ràng buộc "đặt làm phải khai ngày" — mg `0293` gỡ hẳn `ngay_ve_du_kien`
-        # (10/09/2026). `dang_dat_lam` một mình đã đủ chặn bước ở lệnh; ngày dự kiến chỉ là con số
-        # người khai gõ một lần rồi không ai cập nhật, mà không phép tính nào đọc tới.
-
-    def dem_theo_tinh_trang(self, **kw) -> dict[str, int]:
-        """Số khuôn theo tình trạng (xem repo)."""
-        return self.repo.dem_theo_tinh_trang(**kw)
 
     def dem_theo_loai(self, **kw) -> dict[str, int]:
         """Số khuôn theo loại — số trên chip lọc của màn Khuôn (xem repo)."""

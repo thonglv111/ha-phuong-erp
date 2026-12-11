@@ -1694,8 +1694,6 @@ export interface SxQuyCachThe {
 export interface SxKhuonChip {
   ma: string | null;
   ten: string | null;
-  so_ke: string | null;
-  tinh_trang: string | null;
 }
 /** Một dòng định mức vật tư của bước (đóng băng lúc phát hành). */
 export interface SxVatTuDinhMuc {
@@ -3094,19 +3092,15 @@ export interface LsxCongDoan {
   /** Bước đã có việc chạy ở bàn tổ ⇒ không đổi tổ/máy ở lệnh nữa (đổi máy ở bàn tổ). */
   da_bat_dau?: boolean;
   /** Hai CỜ đọc từ danh mục Công đoạn — quyết định bước có hỏi khuôn không; `tooling_type` còn là
-   *  chiều lọc thứ hai của ô chọn dao. Năm field `khuon_be_*` là ẢNH CHỤP server ghép sẵn để bày
-   *  cho thợ (mã · tên · SỐ KỆ · tình trạng · ngày về) — màn khỏi phải tra danh mục Khuôn. */
+   *  chiều lọc thứ hai của ô chọn dao. Ba field `khuon_be_*` server ghép sẵn (id · mã · tên) —
+   *  màn khỏi phải tra danh mục Khuôn. */
   requires_tooling: boolean; tooling_type: string | null;
   khuon_be_id: number | null;
   khuon_be_ma: string | null;
   khuon_be_ten: string | null;
-  khuon_be_so_ke: string | null;
-  khuon_be_tinh_trang: string | null;
-  /** Ý ĐỊNH của sale về khuôn, chép từ phiếu tính giá lúc dựng lệnh + câu nhắc khi nó LỆCH với con
-   *  dao kế hoạch đã chốt (`khuon_lech = null` là không lệch). Nhắc chứ không chặn. */
+  /** Ý ĐỊNH của sale về khuôn, chép từ phiếu tính giá lúc dựng lệnh. */
   khuon_nguon: "co_san" | "lam_moi" | null;
   khuon_phi: number;
-  khuon_lech: string | null;
   // Đơn vị VÀO ≠ RA là chuyện thường ở bế/xén — hệ số quy đổi nối hai đầu.
   so_luong_vao: number; so_luong_ra: number;
   don_vi_vao: string; don_vi_ra: string; he_so_quy_doi: number;
@@ -10321,8 +10315,6 @@ export interface KhuonBeRow {
   /** `khuon_be` | `khuon_ep` | `khung_lua` — CÙNG bộ mã với `cong_doan.tooling_type` để lọc bằng
    *  phép so thẳng. */
   loai: string | null;
-  so_ke: string | null;
-  tinh_trang: string;
   active: boolean;
 }
 
@@ -10335,8 +10327,6 @@ export interface KhuonChonDuoc {
    *  null = dao khai trước mg 0205, chưa ai phân loại — VẪN hiện ở mọi bước, giấu đi là bắt
    *  người ta đi làm lại con dao đang nằm trên kệ. */
   loai: string | null;
-  so_ke: string | null;
-  tinh_trang: string;
 }
 
 // (`LichChayRow` — 1 lệnh trong bảng lịch chạy Máy × Ngày — đã gỡ 16/08/2026: tàn dư của lớp
@@ -11206,7 +11196,6 @@ export interface CanDoiNhom {
   so_dong_do: number;
   /** Số dòng KHÔNG đánh giá được. Bộ lọc "chỉ mặt hàng đang thiếu" GIỮ LẠI nhóm có số này > 0. */
   so_dong_khong_ro: number;
-  khuon_tinh_trang: string | null;
   /** Phiếu đang chạy của mặt hàng, xếp CHẮC → LỎNG (đã duyệt có ngày về đứng đầu). Treo ở NHÓM
    *  chứ không ở dòng: phiếu mua không biết lệnh nào, nó chỉ biết mua món gì. */
   phieu_mua: PhieuMuaTom[];
@@ -11753,8 +11742,6 @@ export interface LenhSxRoutingNode {
   khuon_da_nhan: boolean;
   khuon_be_ma: string | null;
   khuon_be_ten: string | null;
-  khuon_be_so_ke: string | null;
-  khuon_be_tinh_trang: string | null;
   /** Số không đạt KCS ghi trên chính bước này (12/10/2026). */
   kcs_khong_dat?: number;
   /** Số tốt tổ đã ghi ở bước (13/10/2026) — so với `so_luong_ra`. Bước ghép: số cả ca. */
@@ -16139,7 +16126,7 @@ export const api = {
         method: "POST",
       });
     },
-    /** Trả dao về kệ — KHÔNG chặn gì, chỉ để hệ thống khỏi mất dấu con dao sau khi nó rời kệ. */
+    /** Trả dao — KHÔNG chặn gì, chỉ để hệ thống khỏi mất dấu con dao tổ đã nhận. */
     traKhuon(token: string, congViecId: number): Promise<SxLenhKetQua> {
       return authed<SxLenhKetQua>(`/api/san-xuat/work-items/${congViecId}/tra-khuon`, token, {
         method: "POST",

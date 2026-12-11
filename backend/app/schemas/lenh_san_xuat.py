@@ -214,8 +214,6 @@ class RoutingNodeOut(BaseModel):
     khuon_da_nhan: bool = False
     khuon_be_ma: str | None = None
     khuon_be_ten: str | None = None
-    khuon_be_so_ke: str | None = None
-    khuon_be_tinh_trang: str | None = None
     # Số không đạt KCS ghi trên chính bước này (12/10/2026).
     kcs_khong_dat: float = 0.0
     # Số tốt tổ đã ghi ở bước (13/10/2026) — so với `so_luong_ra` kế hoạch. Bước ghép: số cả ca.

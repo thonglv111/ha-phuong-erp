@@ -158,11 +158,7 @@ export function DagNodeCard({
             thấy ngay ở đây chứ không phải mở từng drawer. */}
         <ChipKhuon
           can_khuon={row.requires_tooling}
-          khuon={{
-            ma: row.khuon_be_ma,
-            so_ke: row.khuon_be_so_ke,
-            tinh_trang: row.khuon_be_tinh_trang,
-          }}
+          khuon={{ ma: row.khuon_be_ma }}
         />
 
         {canUpdate && (

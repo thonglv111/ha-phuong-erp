@@ -429,8 +429,7 @@ def test_phat_hanh_chup_khuon_va_nha_gia_cong(db, orders, lsx_svc, admin, custom
     from app.models.khuon_be import KhuonBe
 
     a, _b = _hai_lsx_san_sang(db, orders, lsx_svc, admin, customer)
-    dao = KhuonBe(ma="KB-0001", ten="Dao bế hộp A", loai="khuon_be", so_ke="Kệ A3",
-                  tinh_trang="dang_dung")
+    dao = KhuonBe(ma="KB-0001", ten="Dao bế hộp A", loai="khuon_be")
     db.add(dao)
     db.flush()
     steps = _steps(db, a.id)
@@ -448,7 +447,7 @@ def test_phat_hanh_chup_khuon_va_nha_gia_cong(db, orders, lsx_svc, admin, custom
 
     cv_dao = cvs[steps[0].step_key]
     assert cv_dao.khuon_json and cv_dao.khuon_json["ma"] == "KB-0001"
-    assert cv_dao.khuon_json["so_ke"] == "Kệ A3"
+    assert set(cv_dao.khuon_json) == {"id", "ma", "ten", "loai"}
     # Chưa ai tích nhận — cột phải TRỐNG, không phải "đã nhận sẵn": đúng cái sẽ chặn nút Bắt đầu.
     assert cv_dao.khuon_nhan_luc is None and cv_dao.khuon_tra_luc is None
     # Bước không trỏ dao → None, không phải dict rỗng (rỗng đọc như "có khuôn mà mất thông tin").

@@ -221,7 +221,7 @@ class KhuonMoiIn(BaseModel):
 
     ten: str = Field(min_length=1, max_length=200)
     loai: str | None = None
-    # 🔴 `ngay_ve_du_kien` ĐÃ GỠ (mg `0293`) — dao mới vào kho ở `dang_dat_lam`, không kèm ngày.
+    # 🔴 `ngay_ve_du_kien` ĐÃ GỠ (mg `0293`) — dao mới không kèm ngày nào.
 
 
 class PhuThuocOption(BaseModel):
@@ -297,20 +297,16 @@ class LsxCongDoanOut(BaseModel):
     #: Bước đã có việc chạy ở bàn tổ ⇒ ngăn bước khoá ô tổ/máy (đổi máy ở bàn tổ).
     da_bat_dau: bool = False
     # Hai CỜ đọc từ danh mục Công đoạn — quyết định bước có hỏi khuôn không, và `tooling_type` là
-    # chiều lọc thứ hai của ô chọn dao. Bốn field `khuon_be_*` là ẢNH CHỤP để bày cho thợ (mã · tên
-    # · SỐ KỆ · tình trạng · ngày về), server ghép sẵn nên màn khỏi tra danh mục Khuôn.
+    # chiều lọc thứ hai của ô chọn dao. Các field `khuon_be_*` là ẢNH CHỤP mã và tên để bày cho
+    # thợ, server ghép sẵn nên màn khỏi tra danh mục Khuôn.
     requires_tooling: bool = False
     tooling_type: str | None = None
     khuon_be_id: int | None = None
     khuon_be_ma: str | None = None
     khuon_be_ten: str | None = None
-    khuon_be_so_ke: str | None = None
-    khuon_be_tinh_trang: str | None = None
-    # Ý ĐỊNH của sale chép từ phiếu tính giá + chỗ lệch với con dao kế hoạch đã chốt. `khuon_lech`
-    # là câu tiếng Việt server dựng sẵn (hoặc None) — mọi màn nói cùng một câu, FE không suy lại.
+    # Ý ĐỊNH của sale chép từ phiếu tính giá.
     khuon_nguon: str | None = None
     khuon_phi: float = 0
-    khuon_lech: str | None = None
 
     so_luong_vao: float
     so_luong_ra: float

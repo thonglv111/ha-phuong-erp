@@ -115,10 +115,8 @@ NHAN: dict[str, str] = {
     "ty_le": "Tỷ lệ",
     "so_to": "Số tờ",
     # Khuôn bế · kho
-    "so_ke": "Số kệ",
     "vi_tri": "Vị trí",
     "la_kho_thuong_mai": "Kho hàng thương mại",
-    "tinh_trang": "Tình trạng",
     "ngay_lam": "Ngày làm",
     "khach_hang_id": "Khách hàng",
     # ── Bổ sung 15/08/2026: 59 cột danh mục trước đó KHÔNG có nhãn nên nhật ký in ra TÊN CỘT
@@ -286,13 +284,11 @@ DON_VI_MA = frozenset({"unit", "don_vi_gia", "don_vi_vao", "don_vi_ra", "don_vi_
                        "don_vi_toc_do", "don_vi_them"})
 
 # Ô CHỌN lưu MÃ → chữ đang hiện trong ô chọn trên màn (`rebuildCatalogConfigs.tsx`). Không có bảng
-# này thì tổ bế tích nhận khuôn xong, Nhật ký ra "Tình trạng dang_dat_lam → dang_dung". Khoá theo
+# này thì Nhật ký in thẳng mã ("Loại khuon_ep → khuon_be"). Khoá theo
 # tên trường như `NHAN`: mấy tên này chỉ có ở MỘT danh mục mỗi cái (khuôn · công đoạn). Mã lạ thì
 # giữ nguyên mã. Thêm mã vào bộ hằng của model mà quên ở đây ⇒ `test_nhat_ky_nhan_du` đỏ.
 _DUNG_CU = {"khuon_be": "Khuôn bế", "khuon_ep": "Khuôn ép kim", "khung_lua": "Khung lụa"}
 GIA_TRI_NHAN: dict[str, dict[str, str]] = {
-    "tinh_trang": {"dang_dung": "Đang dùng", "dang_dat_lam": "Đang đặt làm", "hong": "Hỏng",
-                   "thanh_ly": "Thanh lý"},
     # `loai` của Mục thu chi là thu/chi; của khuôn là loại dụng cụ — hai bộ mã không đụng nhau.
     "loai": {**_DUNG_CU, "thu": "Thu", "chi": "Chi"},
     "tooling_type": _DUNG_CU,

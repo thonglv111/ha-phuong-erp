@@ -1,5 +1,5 @@
-// Chương 3: trả khuôn về kệ ở việc Khuôn hộp của LSX26-0007 (Bế TD - Kiệt, tổ 21, việc thứ 2).
-// Nút Trả khuôn về kệ chỉ hiện khi việc đã xong: bấm Kết thúc, chụp nút, bấm nó (GHI dữ liệu).
+// Chương 3: trả khuôn ở việc Khuôn hộp của LSX26-0007 (Bế TD - Kiệt, tổ 21, việc thứ 2).
+// Nút Trả khuôn chỉ hiện khi việc đã xong: bấm Kết thúc, chụp nút, bấm nó (GHI dữ liệu).
 import { moViec, clipNgan } from "./chung.mjs";
 
 export default async ({ page, chup, khoanh }) => {

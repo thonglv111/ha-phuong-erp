@@ -535,7 +535,7 @@ def tao_khuon_cho_lenh(
     authz: Authz,
     user: Annotated[User, Depends(require_permission(MODULE, "update"))],
 ) -> dict:
-    """Nhánh "làm dao mới" ở bước — tạo dòng trong danh mục Khuôn, tình trạng `dang_dat_lam`.
+    """Nhánh "làm dao mới" ở bước — tạo dòng trong danh mục Khuôn.
 
     Gác bằng `lenh_san_xuat.update` chứ không phải quyền ghi danh mục Khuôn: người cấu hình lệnh
     phải đi tiếp được ngay tại chỗ. Bắt họ có thêm quyền vào danh mục là dựng lại đúng ngõ cụt

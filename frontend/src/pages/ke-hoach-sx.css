@@ -4856,13 +4856,6 @@ button.khsx-thieu__buoc:hover {
   padding: 2px 6px;
 }
 .khsx-khuon__bo:hover { text-decoration: underline; }
-.khsx-khuon__tt {
-  font-size: 12px;
-  line-height: 1.4;
-}
-.khsx-khuon__tt--san { color: #166534; font-weight: 500; }
-.khsx-khuon__tt--cho { color: #b45309; font-weight: 600; }
-.khsx-khuon__tt--hong { color: #b91c1c; font-weight: 600; }
 
 .khsx-khuon__form {
   display: flex;
@@ -6891,12 +6884,6 @@ button.khsx-thieu__buoc:hover {
   color: var(--ink);
 }
 .khsx-khuon__ten { font-size: var(--fs-sm); color: var(--ink); }
-/* Dòng trạng thái — câu trả lời cho "dao này dùng được chưa". Ba mức, ba màu:
-   san (có sẵn) · cho (đang làm) · hong (hỏng / thanh lý → phải đổi dao). */
-.khsx-khuon__tt { font-size: var(--fs-xs); line-height: 1.45; }
-.khsx-khuon__tt--san { color: var(--moss-deep); }
-.khsx-khuon__tt--cho { color: var(--amber-deep); font-weight: var(--fw-bold); }
-.khsx-khuon__tt--hong { color: var(--rust-deep); font-weight: var(--fw-bold); }
 .khsx-khuon__bo {
   margin-left: auto;
   background: none;
@@ -8102,21 +8089,11 @@ td.khsx-vtbang__buoc {
 .khsx .khvt-badge--du > svg { color: var(--moss); }
 
 /* Ý ĐỊNH CỦA SALE về khuôn + chỗ lệch với con dao kế hoạch đã chốt (chốt 04/09/2026).
-   Dòng ý định để trung tính: nó là THÔNG TIN, tô màu thì đọc như một lỗi. Băng lệch dùng tone
-   amber — cùng sắc "cần người quyết" với các cảnh báo khác của màn, không phải đỏ chặn. */
+   Dòng ý định để trung tính: nó là THÔNG TIN, tô màu thì đọc như một lỗi. */
 .khsx-khuon__y-dinh {
   margin: 0 0 var(--sp-1);
   font-size: 12px;
   color: var(--ash);
-}
-.khsx-khuon__lech {
-  margin: 0 0 var(--sp-2);
-  padding: 4px 8px;
-  border-radius: var(--r-2);
-  background: var(--amber-soft);
-  color: var(--amber-deep);
-  font-size: 12px;
-  line-height: 1.4;
 }
 
 /* ===== COMPACT SINGLE-ROW LEAD TIME & SCHEDULE BAR (.khsx-lead) ===== */

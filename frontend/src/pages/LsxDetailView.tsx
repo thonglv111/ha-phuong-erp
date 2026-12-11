@@ -395,7 +395,7 @@ export function LsxDetailView({
     onChanged();
   }, [onChanged]);
 
-  /** Tạo dao mới cho một bước → dòng mới trong danh mục Khuôn ở tình trạng "đang đặt làm".
+  /** Tạo dao mới cho một bước → dòng mới trong danh mục Khuôn.
    *
    *  Khách + loại lấy từ chính lệnh và bước, không hỏi lại: người cấu hình lệnh không nên phải gõ
    *  lại thứ hệ thống đã biết. Nạp lại danh sách ngay để dao vừa tạo có mặt cho các bước khác. */

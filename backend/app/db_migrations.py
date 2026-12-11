@@ -21406,3 +21406,26 @@ def _migrate_ma_hoa_don(db: Session) -> None:
 
 
 MIGRATIONS.append(("0510_ma_hoa_don", _migrate_ma_hoa_don))
+
+
+def _migrate_go_so_ke_tinh_trang_khuon(db: Session) -> None:
+    """Gỡ `khuon_be.so_ke` và `khuon_be.tinh_trang` — chủ dự án yêu cầu 11/12/2026.
+
+    ⚠️ MẤT DỮ LIỆU, KHÔNG ĐẢO LẠI: chữ đã khai ở hai ô này mất theo cột. Mọi logic đọc chúng đã gỡ
+    (lọc, chip bước, cảnh báo lệch khuôn, tự đổi "Đang đặt làm" sang "Đang dùng" khi tổ nhận khuôn).
+    Ảnh chụp cũ trong `san_xuat_cong_viec.khuon_json` còn hai khoá này: JSON đóng băng, không ai đọc.
+
+    `tinh_trang` là NOT NULL nhưng có DEFAULT, nên bản code cũ còn chạy chen lúc deploy vẫn ghi được
+    cho tới khi cột mất.
+    """
+    insp = inspect(db.get_bind())
+    if "khuon_be" not in set(insp.get_table_names()):
+        return
+    cot = _existing_columns(insp, "khuon_be")
+    for ten in ("so_ke", "tinh_trang"):
+        if ten in cot:
+            db.execute(text(f"ALTER TABLE khuon_be DROP COLUMN {ten}"))
+    db.commit()
+
+
+MIGRATIONS.append(("0511_go_so_ke_tinh_trang_khuon", _migrate_go_so_ke_tinh_trang_khuon))

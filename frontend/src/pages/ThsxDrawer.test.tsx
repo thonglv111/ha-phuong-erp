@@ -18,7 +18,7 @@ function chiTiet(runOrder: boolean, daNhan = false, muc?: "all" | "own"): SxWork
       id: 1, department_id: 7, nguon_ma: "LSX26-0001", nguon_ten: "Hộp bánh", ten_cong_doan: "Bế",
       loai_buoc: "may", nha_cung_cap: null, may_id: null, may: null,
       quy_cach: null, ghi_chu: null, trang_thai: "released",
-      khuon: { ma: "KB-0004", ten: "Hộp bánh mang đi 4 ngăn", so_ke: "Kệ B2", tinh_trang: "dang_dat_lam" },
+      khuon: { ma: "KB-0004", ten: "Hộp bánh mang đi 4 ngăn" },
       khuon_da_nhan: daNhan, khuon_da_tra: false,
     },
     trang_thai: "released",

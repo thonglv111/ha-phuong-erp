@@ -275,7 +275,7 @@ def _lop_topo(ids: list[int], canh: list[tuple[int, int]]) -> dict[int, int]:
 
 
 def _khuon_buoc(db: Session, buocs: list[LsxCongDoan]) -> dict[int, dict]:
-    """`{khuon_be_id: {mã · tên · số kệ · tình trạng · ngày về}}` — nạp MỘT lô cho cả routing.
+    """`{khuon_be_id: {mã · tên}}` — nạp MỘT lô cho cả routing.
 
     Cùng hình dạng khoá với `lsx_service._khuon_map` (tiền tố `khuon_be_`) để hai đường đọc bày ra
     cùng một bộ tên; đổi một bên là FE/phiếu giấy bên kia mất chữ mà không ai báo.
@@ -288,8 +288,6 @@ def _khuon_buoc(db: Session, buocs: list[LsxCongDoan]) -> dict[int, dict]:
         k.id: {
             "khuon_be_ma": k.ma,
             "khuon_be_ten": k.ten,
-            "khuon_be_so_ke": k.so_ke,
-            "khuon_be_tinh_trang": k.tinh_trang,
         }
         for k in rows
     }
@@ -398,7 +396,7 @@ def _routing(bc: BoiCanh, lsx_id: int, buocs: list[LsxCongDoan], ten_to: dict[in
             "so_luong_ra": _f(b.so_luong_ra),
             "don_vi_vao": b.don_vi_vao,
             "don_vi_ra": b.don_vi_ra,
-            # Khuôn/khung của bước — mã · số kệ · tình trạng · ngày về. Ra tới đây vì cả màn hồ sơ
+            # Khuôn/khung của bước — mã · tên. Ra tới đây vì cả màn hồ sơ
             # LẪN phiếu công nghệ giấy đều cần: thợ cầm tờ giấy đi lấy dao chứ không mở màn hình.
             "can_khuon": b.id in can_khuon,
             # Tổ đã tích "đã nhận khuôn" chưa — chip đổi màu theo, hồ sơ nói được dao đang ở đâu

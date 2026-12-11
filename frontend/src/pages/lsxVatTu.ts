@@ -131,7 +131,7 @@ export function bangKeVatTu(args: {
         ten: c.khuon_be_ten ?? `Khuôn #${c.khuon_be_id}`,
         so_luong: null,
         don_vi: null,
-        chu_thich: c.khuon_be_tinh_trang ?? null,
+        chu_thich: null,
       });
     }
 

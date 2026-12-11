@@ -2,7 +2,7 @@
 
 Thân CRUD sinh từ `routers/catalog_base.make_catalog_router`. Dependency INLINE.
 MODULE quyền RIÊNG = "khuon_be" (tích quyền độc lập trong ma trận).
-Chỉ khai báo (mã / tên / khách / số kệ / ngày làm / tình trạng / ghi chú).
+Chỉ khai báo (mã / tên / khách / loại / ghi chú).
 """
 from __future__ import annotations
 
@@ -33,14 +33,14 @@ make_catalog_router(
     router, ten="khuon_be", ServiceDep=Service, module=MODULE,
     InModel=KhuonBeIn, RowModel=KhuonBeRow, ListModel=KhuonBeListOut,
     excel_spec=KHUON_BE,
-    # Chip lọc của màn Khuôn theo LOẠI từ 18/09/2026 (nay chỉ còn khuôn bế để khai mới; chip loại
-    # cũ chỉ còn ý nghĩa với dòng ép kim / khung lụa từ trước 01/10/2026) — trước đó chip theo tình trạng. Tình trạng + khách + số kệ nằm ở bảng "Lọc nâng cao"
-    # (`loc_them`), ghép VÀ với chip và ô tìm. Mọi việc lọc đều ở máy chủ: bảng chỉ cầm 20 dòng.
+    # Chip lọc của màn Khuôn theo LOẠI (nay chỉ còn khuôn bế để khai mới; chip loại cũ chỉ còn ý
+    # nghĩa với dòng ép kim / khung lụa từ trước 01/10/2026). Khách là điều kiện lọc (`loc_them`),
+    # ghép VÀ với chip và ô tìm. Mọi việc lọc đều ở máy chủ: bảng chỉ cầm 20 dòng.
     loc="loai",
-    loc_them={"tinh_trang": str, "khach_hang_id": int, "so_ke": str},
+    loc_them={"khach_hang_id": int},
     facets=lambda svc, kw: svc.dem_theo_loai(**kw),
-    # Thanh lọc chung (06/10/2026): kỳ Ngày tạo; bảng "Lọc nâng cao" cũ thành điều kiện có số đếm.
+    # Thanh lọc chung (06/10/2026): kỳ Ngày tạo; điều kiện lọc có số đếm.
     co_ky=True,
-    dem_them={"tinh_trang": "tinh_trang", "khach_hang_id": "khach_hang_id", "so_ke": "so_ke"},
+    dem_them={"khach_hang_id": "khach_hang_id"},
     ma_goi_y=True,      # repo khai `ma_prefix = "KB-"`
 )

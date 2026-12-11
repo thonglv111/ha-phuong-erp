@@ -226,8 +226,6 @@ _NHAN_NHOM = {"prepress": "Trước In", "print": "In", "finishing": "Gia công 
 _NHAN_BU_HAO = {"khong": "Không bù hao", "theo_bac": "Theo bậc số lượng",
                 "co_dinh": "Cộng cố định (số tờ)"}
 _NHAN_LOAI_KHUON = {"khuon_be": "Khuôn bế", "khuon_ep": "Khuôn ép kim", "khung_lua": "Khung lụa"}
-_NHAN_TINH_TRANG = {"dang_dung": "Đang dùng", "dang_dat_lam": "Đang đặt làm", "hong": "Hỏng",
-                    "thanh_ly": "Thanh lý"}
 
 # Chặng dòng giấy: nhãn xuất = TRAM_NHAN; nhập nhận thêm dạng ngắn ("Tờ in", "tờ nguyên").
 _DOC_TRAM, _GHI_TRAM = _enum_viet(
@@ -236,7 +234,6 @@ _DOC_NHOM, _GHI_NHOM = _enum_viet(_NHAN_NHOM, "Nhóm", bi_danh={"che ban": "prep
 _DOC_BU_HAO, _GHI_BU_HAO = _enum_viet(_NHAN_BU_HAO, "Kiểu bù hao")
 _DOC_DUNG_CU, _GHI_DUNG_CU = _enum_viet(_NHAN_LOAI_KHUON, "Loại dụng cụ")
 _DOC_LOAI_DAO, _GHI_LOAI_DAO = _enum_viet(_NHAN_LOAI_KHUON, "Loại dao")
-_DOC_TINH_TRANG, _GHI_TINH_TRANG = _enum_viet(_NHAN_TINH_TRANG, "Tình trạng")
 
 
 CO_ACTIVE = Cot(NHAN_TRANG_THAI, "active", kieu="bool", rong=12)
@@ -275,8 +272,6 @@ KHUON_BE = CatalogExcelSpec(
         Cot("Mã khách hàng", "khach_hang_id", doc=TRA_KHACH.doc, ghi=TRA_KHACH.ghi),
         Cot("Tên khách hàng", "khach_hang_id", ghi=TRA_KHACH.ghi_ten, chi_doc=True, rong=30),
         Cot("Loại dao", "loai", doc=_DOC_LOAI_DAO, ghi=_GHI_LOAI_DAO),
-        Cot("Số kệ", "so_ke", rong=14),
-        Cot("Tình trạng", "tinh_trang", doc=_DOC_TINH_TRANG, ghi=_GHI_TINH_TRANG, rong=16),
         Cot("Ghi chú", "ghi_chu", rong=32),
         CO_ACTIVE,
     ),

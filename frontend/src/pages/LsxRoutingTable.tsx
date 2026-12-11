@@ -395,7 +395,6 @@ export function LsxRoutingTable({
           tooling_type: m.tooling_type ?? null,
           ...((m.tooling_type ?? null) === loaiCu ? {} : {
             khuon_be_id: null, khuon_be_ma: null, khuon_be_ten: null,
-            khuon_be_so_ke: null, khuon_be_tinh_trang: null,
           }),
           he_so_quy_doi: m.he_so_quy_doi > 1 ? String(m.he_so_quy_doi) : "",
           // VẬT TƯ đi theo công đoạn (tab Vật tư, mg `0316`): dòng MÁY bung của công đoạn CŨ bỏ
@@ -884,11 +883,7 @@ export function LsxRoutingTable({
                       {/* Con dao của bước hiện ngay trên bảng: bước nào chưa chốt khuôn thấy liền. */}
                       <ChipKhuon
                         can_khuon={r.requires_tooling}
-                        khuon={{
-                          ma: r.khuon_be_ma,
-                          so_ke: r.khuon_be_so_ke,
-                          tinh_trang: r.khuon_be_tinh_trang,
-                        }}
+                        khuon={{ ma: r.khuon_be_ma }}
                       />
                     </button>
                     {r.vat_tus.length > 0 && (

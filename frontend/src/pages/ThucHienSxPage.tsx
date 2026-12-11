@@ -662,7 +662,7 @@ export function ThucHienSxPage({
 
   const onTraKhuon = useCallback(() => {
     if (selectedId != null) {
-      void mutate(() => api.sanXuat.traKhuon(token!, selectedId), "Đã trả khuôn về kệ.");
+      void mutate(() => api.sanXuat.traKhuon(token!, selectedId), "Đã trả khuôn.");
     }
   }, [mutate, token, selectedId]);
 

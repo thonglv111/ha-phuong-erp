@@ -392,36 +392,36 @@ def _import_khoan(db: Session) -> int:
 
 
 # ---------------------------------------------------------------------------------------------
-# 7) Khuôn (thêm 20). loai khuon_be/khuon_ep · tình trạng · số kệ.
+# 7) Khuôn (thêm 20). loai khuon_be/khuon_ep.
 # ---------------------------------------------------------------------------------------------
-def _kb(ma, ten, loai, so_ke, tinh_trang, ghi_chu=None):
-    return dict(ma=ma, ten=ten, loai=loai, so_ke=so_ke, tinh_trang=tinh_trang, ghi_chu=ghi_chu)
+def _kb(ma, ten, loai, ghi_chu=None):
+    return dict(ma=ma, ten=ten, loai=loai, ghi_chu=ghi_chu)
 
 
 _KHUON = [
-    _kb("KB-1001", "Khuôn bế hộp mỹ phẩm 8×8×12", "khuon_be", "Kệ A3 — xưởng sau in", "dang_dung"),
-    _kb("KB-1002", "Khuôn bế hộp bánh trung thu 4 trứng", "khuon_be", "Kệ A4 — xưởng sau in", "dang_dung"),
-    _kb("KB-1003", "Khuôn bế hộp giày 30×20×12", "khuon_be", "Kệ A5 — xưởng sau in", "dang_dung"),
-    _kb("KB-1004", "Khuôn bế tem tròn Ø30", "khuon_be", "Kệ B2 — kho khuôn", "dang_dung"),
-    _kb("KB-1005", "Khuôn bế tem chữ nhật 40×25", "khuon_be", "Kệ B3 — kho khuôn", "dang_dung"),
-    _kb("KB-1006", "Khuôn bế nhãn treo (hang tag)", "khuon_be", "Kệ B5 — kho khuôn", "dang_dung"),
-    _kb("KB-1007", "Khuôn bế túi giấy đáy vuông", "khuon_be", "Kệ C1 — kho khuôn", "dang_dung"),
-    _kb("KB-1008", "Khuôn bế túi giấy quai lụa", "khuon_be", "Kệ C2 — kho khuôn", "dang_dung"),
-    _kb("KB-1009", "Khuôn bế thùng carton A3 sóng B", "khuon_be", "Kệ C4 — kho khuôn", "dang_dung"),
-    _kb("KB-1010", "Khuôn bế folder kẹp tài liệu", "khuon_be", "Kệ D1 — kho khuôn", "dang_dung"),
-    _kb("KB-1011", "Khuôn bế thiệp cưới bế biên", "khuon_be", "Kệ D2 — kho khuôn", "dang_dung"),
-    _kb("KB-1012", "Khuôn bế lịch để bàn chân gấp", "khuon_be", "Kệ D3 — kho khuôn", "dang_dung"),
-    _kb("KB-1013", "Khuôn bế hộp pizza 30cm", "khuon_be", "Kệ C5 — kho khuôn", "dang_dat_lam",
+    _kb("KB-1001", "Khuôn bế hộp mỹ phẩm 8×8×12", "khuon_be"),
+    _kb("KB-1002", "Khuôn bế hộp bánh trung thu 4 trứng", "khuon_be"),
+    _kb("KB-1003", "Khuôn bế hộp giày 30×20×12", "khuon_be"),
+    _kb("KB-1004", "Khuôn bế tem tròn Ø30", "khuon_be"),
+    _kb("KB-1005", "Khuôn bế tem chữ nhật 40×25", "khuon_be"),
+    _kb("KB-1006", "Khuôn bế nhãn treo (hang tag)", "khuon_be"),
+    _kb("KB-1007", "Khuôn bế túi giấy đáy vuông", "khuon_be"),
+    _kb("KB-1008", "Khuôn bế túi giấy quai lụa", "khuon_be"),
+    _kb("KB-1009", "Khuôn bế thùng carton A3 sóng B", "khuon_be"),
+    _kb("KB-1010", "Khuôn bế folder kẹp tài liệu", "khuon_be"),
+    _kb("KB-1011", "Khuôn bế thiệp cưới bế biên", "khuon_be"),
+    _kb("KB-1012", "Khuôn bế lịch để bàn chân gấp", "khuon_be"),
+    _kb("KB-1013", "Khuôn bế hộp pizza 30cm", "khuon_be",
         ghi_chu="Đặt thợ ngoài làm dao."),
-    _kb("KB-1014", "Khuôn bế hộp cơm giấy", "khuon_be", "Kệ C6 — kho khuôn", "dang_dat_lam",
+    _kb("KB-1014", "Khuôn bế hộp cơm giấy", "khuon_be",
         ghi_chu="Chờ dao mới cho đơn hàng chuỗi F&B."),
-    _kb("KB-1015", "Khuôn ép nhũ logo thương hiệu A", "khuon_ep", "Kệ E1 — kho khuôn", "dang_dung"),
-    _kb("KB-1016", "Khuôn ép nhũ tiêu đề thiệp", "khuon_ep", "Kệ E2 — kho khuôn", "dang_dung"),
-    _kb("KB-1017", "Khuôn ép chìm (deboss) hộp quà", "khuon_ep", "Kệ E3 — kho khuôn", "dang_dung"),
-    _kb("KB-1018", "Khuôn ép nổi (emboss) bìa sách", "khuon_ep", "Kệ E4 — kho khuôn", "dang_dung"),
-    _kb("KB-1019", "Khuôn ép nhũ khung viền name card", "khuon_ep", "Kệ E5 — kho khuôn", "hong",
+    _kb("KB-1015", "Khuôn ép nhũ logo thương hiệu A", "khuon_ep"),
+    _kb("KB-1016", "Khuôn ép nhũ tiêu đề thiệp", "khuon_ep"),
+    _kb("KB-1017", "Khuôn ép chìm (deboss) hộp quà", "khuon_ep"),
+    _kb("KB-1018", "Khuôn ép nổi (emboss) bìa sách", "khuon_ep"),
+    _kb("KB-1019", "Khuôn ép nhũ khung viền name card", "khuon_ep",
         ghi_chu="Khuôn mòn, cần thay trước khi dùng lại."),
-    _kb("KB-1020", "Khuôn bế hộp mẫu cũ (khách đổi thiết kế)", "khuon_be", "Kệ F1 — kho khuôn", "thanh_ly",
+    _kb("KB-1020", "Khuôn bế hộp mẫu cũ (khách đổi thiết kế)", "khuon_be",
         ghi_chu="Giữ tra cứu, không còn dùng."),
 ]
 

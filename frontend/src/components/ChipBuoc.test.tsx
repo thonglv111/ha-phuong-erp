@@ -34,25 +34,13 @@ describe("ChipKhuon", () => {
     expect(container.querySelector(".chip-khuon--thieu")).toBeTruthy();
   });
 
-  it("dao đang dùng → mã + số kệ", () => {
-    render(
-      <ChipKhuon can_khuon khuon={{ ma: "KB-0123", so_ke: "Kệ A3", tinh_trang: "dang_dung" }} />,
-    );
-    expect(screen.getByText("KB-0123 ở Kệ A3")).toBeTruthy();
-  });
-
-  it("dao đang đặt làm → mã + 'đang đặt làm', tone vàng", () => {
-    // Không còn ngày dự kiến (mg `0293` gỡ cột `khuon_be.ngay_ve_du_kien`) — chip chỉ nói tình
-    // trạng, thứ duy nhất có người cập nhật.
-    const { container } = render(
-      <ChipKhuon can_khuon khuon={{ ma: "KB-0130", tinh_trang: "dang_dat_lam" }} />,
-    );
-    expect(screen.getByText("KB-0130 đang đặt làm")).toBeTruthy();
-    expect(container.querySelector(".chip-khuon--cho")).toBeTruthy();
+  it("đã chốt dao → chỉ bày mã", () => {
+    render(<ChipKhuon can_khuon khuon={{ ma: "KB-0123" }} />);
+    expect(screen.getByText("KB-0123")).toBeTruthy();
   });
 
   it("tổ đã tích nhận → nói 'đã nhận'", () => {
-    render(<ChipKhuon can_khuon khuon={{ ma: "KB-0123", so_ke: "Kệ A3", da_nhan: true }} />);
+    render(<ChipKhuon can_khuon khuon={{ ma: "KB-0123", da_nhan: true }} />);
     expect(screen.getByText("KB-0123 đã nhận")).toBeTruthy();
   });
 

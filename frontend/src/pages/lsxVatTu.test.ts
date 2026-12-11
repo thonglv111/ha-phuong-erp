@@ -111,7 +111,7 @@ describe("bangKeVatTu", () => {
   it("khuôn dùng ở hai bước vẫn là MỘT con dao — không cộng thành 2", () => {
     seq = 0;
     const dao = { khuon_be_id: 5, khuon_be_ma: "KB-0005", khuon_be_ten: "Dao bế hộp",
-                  khuon_be_tinh_trang: "dang_dung", requires_tooling: true };
+                  requires_tooling: true };
     const r = ke([buoc(dao), buoc(dao)]);
     const dc = r.tong.filter((x) => x.nhom === "dung_cu");
     expect(dc).toHaveLength(1);
