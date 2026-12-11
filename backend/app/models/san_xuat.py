@@ -336,7 +336,7 @@ class SanXuatCongViec(Base):
     # thấy đúng con dao đã chốt lúc phát hành, kể cả khi kế hoạch đổi dao sau đó.
     # {"id","ma","ten","loai"} · NULL = bước không trỏ dao. (`ngay_ve_du_kien`
     # đã gỡ ở mg `0293`; ảnh chụp CŨ còn khoá đó, không ai đọc nữa.)
-    khuon_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    khuon_json: Mapped[list | dict | None] = mapped_column(JSON, nullable=True)
     # Tổ tích "đã nhận khuôn" — ĐIỂM CHẶN DUY NHẤT của luật "bế phải có khuôn mới làm được". Không
     # chặn ở xếp lịch: không mốc nào ở kho khuôn đủ tin để chặn ai (chốt 04/09/2026 — và tới
     # 10/09/2026 thì ngày dự kiến bị gỡ hẳn), còn ở đây thì người đứng máy đang cầm con dao trong

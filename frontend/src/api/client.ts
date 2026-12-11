@@ -1638,7 +1638,7 @@ export interface SxWorkItem {
   nha_cung_cap: string | null;
   /** Con dao/khung của bước — ảnh chụp lúc phát hành. `null` = bước không dùng dụng cụ.
    *  Có khuôn mà `khuon_da_nhan = false` ⇒ nút Bắt đầu bị BE chặn (cổng khuôn, 04/09/2026). */
-  khuon: SxKhuonChip | null;
+  khuons: SxKhuonChip[];
   khuon_da_nhan: boolean;
   khuon_da_tra: boolean;
   /** Người xem giữ Thực hiện lệnh trên việc này (máy chủ tính theo dòng quyền tổ, mức "Của tôi" chỉ
@@ -1694,6 +1694,9 @@ export interface SxQuyCachThe {
 export interface SxKhuonChip {
   ma: string | null;
   ten: string | null;
+  loai?: string | null;
+  dai_cm?: number | null;
+  rong_cm?: number | null;
 }
 /** Một dòng định mức vật tư của bước (đóng băng lúc phát hành). */
 export interface SxVatTuDinhMuc {

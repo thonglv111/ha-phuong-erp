@@ -446,8 +446,8 @@ def test_phat_hanh_chup_khuon_va_nha_gia_cong(db, orders, lsx_svc, admin, custom
            db.query(SanXuatCongViec).filter_by(goi_id=goi.id, lsx_id=a.id).all()}
 
     cv_dao = cvs[steps[0].step_key]
-    assert cv_dao.khuon_json and cv_dao.khuon_json["ma"] == "KB-0001"
-    assert set(cv_dao.khuon_json) == {"id", "ma", "ten", "loai"}
+    assert cv_dao.khuon_json and cv_dao.khuon_json[0]["ma"] == "KB-0001"
+    assert set(cv_dao.khuon_json[0]) == {"id", "ma", "ten", "loai", "dai_cm", "rong_cm"}
     # Chưa ai tích nhận — cột phải TRỐNG, không phải "đã nhận sẵn": đúng cái sẽ chặn nút Bắt đầu.
     assert cv_dao.khuon_nhan_luc is None and cv_dao.khuon_tra_luc is None
     # Bước không trỏ dao → None, không phải dict rỗng (rỗng đọc như "có khuôn mà mất thông tin").

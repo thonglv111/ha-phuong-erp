@@ -49,6 +49,7 @@ from ..may_trang_thai import NHAN as NHAN_TT_MAY
 from ..may_trang_thai import TT_RANH, trang_thai_may
 from ..quyen_to import VIEC_THUC_HIEN, gate_to
 from .dau_vao import bang_dv_viec, kiem_bat_dau
+from .khuon import ds_khuon, ma_khuon
 from .tinh_trang_nguoi import di_lam_nhieu, hom_nay, kiem_di_lam
 
 # Sai số làm tròn cột Numeric(18,3) — dưới ngưỡng này coi như đã giao hết.
@@ -308,10 +309,10 @@ def bat_dau(
     # Đây là ĐIỂM CHẶN DUY NHẤT của luật "bế phải có khuôn mới làm được" — ngày dự kiến có khuôn
     # KHÔNG chặn xếp lịch (chốt 04/09/2026), vì ngày đó thợ tự sửa trong danh mục nên không đủ tin
     # để chặn ai. Ở đây thì khác: người tích là người đang cầm con dao trong tay.
-    if cv.khuon_json and cv.khuon_nhan_luc is None:
-        ma_dao = (cv.khuon_json or {}).get("ma") or "khuôn"
+    if ds_khuon(cv) and cv.khuon_nhan_luc is None:
+        ma_dao = ma_khuon(cv) or "khuôn"
         raise ValueError(
-            f"Chưa nhận khuôn/khung ({ma_dao}) — tích “Đã nhận” trước khi bắt đầu."
+            f"Chưa nhận khuôn ({ma_dao}) — tích “Đã nhận” trước khi bắt đầu."
         )
 
     now = _moc()
@@ -614,15 +615,14 @@ def nhan_khuon(db: Session, *, user, cong_viec_id: int) -> dict:
 
     chan_neu_da_dong(db, cv)
     _gate(db, user, cv)
-    if not cv.khuon_json:
-        raise ValueError("Bước này không dùng khuôn/khung.")
+    if not ds_khuon(cv):
+        raise ValueError("Bước này không dùng khuôn.")
     if cv.khuon_nhan_luc is not None:
         raise ValueError("Khuôn của bước này đã được xác nhận nhận.")
     cv.khuon_nhan_luc = _moc()
     cv.khuon_nhan_by_id = getattr(user, "id", None)
     cv.version += 1
-    _audit(db, user, "san_xuat_nhan_khuon", cv, detail=(cv.khuon_json or {}).get("ma") or "",
-           commit=False)
+    _audit(db, user, "san_xuat_nhan_khuon", cv, detail=ma_khuon(cv), commit=False)
     db.commit()
     return _ket_qua(cv)
 
@@ -633,11 +633,11 @@ def tra_khuon(db: Session, *, user, cong_viec_id: int) -> dict:
     repo = SanXuatThucThiRepository(db)
     cv = _lay_cong_viec(repo, cong_viec_id)
     _gate(db, user, cv)
-    if not cv.khuon_json:
-        raise ValueError("Bước này không dùng khuôn/khung.")
+    if not ds_khuon(cv):
+        raise ValueError("Bước này không dùng khuôn.")
     cv.khuon_tra_luc = _moc()
     cv.version += 1
-    _audit(db, user, "san_xuat_tra_khuon", cv, detail=(cv.khuon_json or {}).get("ma") or "")
+    _audit(db, user, "san_xuat_tra_khuon", cv, detail=ma_khuon(cv))
     db.commit()
     return _ket_qua(cv)
 

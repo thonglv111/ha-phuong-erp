@@ -234,7 +234,7 @@ export function ThsxDrawer({
   // ≥1 người đang giao — công nhật hay khoán đều được (09/10/2026 gỡ luật "≥1 thợ khoán").
   const coNguoi = rosterActive.length > 0;
   const done = tt === "completed";
-  const khuonChoNhan = !!cv?.khuon && !cv?.khuon_da_nhan;
+  const khuonChoNhan = (cv?.khuons?.length ?? 0) > 0 && !cv?.khuon_da_nhan;
   // Cổng routing (`dau_vao.kiem_bat_dau`): công đoạn trước chưa giao sang + mình chưa xác nhận nhận.
   const thieuDauVao = chiTiet?.thieu_dau_vao ?? [];
   // Cổng vật tư (`dau_vao.kiem_bat_dau`): chỉ chặn lần bắt đầu đầu, máy chủ đã tính sẵn câu.

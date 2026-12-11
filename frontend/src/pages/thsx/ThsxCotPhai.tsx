@@ -11,6 +11,7 @@ import type { SxNhanVienChon, SxTepLenhNhom, SxWorkItemChiTiet } from "../../api
 import { NHAN_TT_SUA_CHUA, NHAN_TT_YEU_CAU } from "../../api/kyThuatMay";
 import { Button } from "../../components/Button";
 import { ChipKhuon } from "../../components/ChipBuoc";
+import { chuKichThuoc } from "../../lib/loaiKhuon";
 import { ChipTT } from "../../components/LuoiDs";
 import { Icon } from "../../components/Icons";
 import { gioNgan, num } from "../keHoachSxShared";
@@ -119,6 +120,7 @@ export function ThsxCotPhai({
   // 1 · Vướng mắc — chỉ khi việc chưa chạy (chờ làm / tạm dừng), như chân ngăn cũ.
   const choLam = !done && tt !== "running";
   const cauVuong: { key: string; noi: ReactNode }[] = [];
+  const maKhuon = cv.khuons.map((k) => k.ma).filter(Boolean).join(" ");
   if (choLam) {
     if (!vuong.coNguoi) {
       cauVuong.push({
@@ -133,7 +135,7 @@ export function ThsxCotPhai({
       cauVuong.push({
         key: "khuon",
         // Gọi đúng tên nút + dòng có nút. Thiếu quyền thì nút không có — nói lý do thay vì bảo đi tìm.
-        noi: <>Chưa nhận khuôn/khung{cv.khuon?.ma ? ` ${cv.khuon.ma}` : ""} —{" "}
+        noi: <>Chưa nhận khuôn{maKhuon ? ` ${maKhuon}` : ""} —{" "}
           {canAssign
             ? "bấm “Đã nhận khuôn” ở dòng Khuôn bên dưới rồi mới Bắt đầu."
             : chuaGiaoChoToi
@@ -331,17 +333,22 @@ export function ThsxCotPhai({
             </div>
           </div>
 
-          {cv.khuon && (
+          {cv.khuons.length > 0 && (
             <div className="thsx-b-viec__d">
-              <span className="thsx-b-viec__nh">Khuôn</span>
+              <span className="thsx-b-viec__nh">{cv.khuons.length > 1 ? "Các khuôn" : "Khuôn"}</span>
               <div>
-                <span className="thsx-b-khuon">
-                  <ChipKhuon can_khuon khuon={{ ...cv.khuon, da_nhan: cv.khuon_da_nhan }} />
-                  {cv.khuon.ten && <span>{cv.khuon.ten}</span>}
-                </span>
+                {cv.khuons.map((k, i) => (
+                  <span key={k.ma ?? i} className="thsx-b-khuon">
+                    <ChipKhuon can_khuon khuon={{ ma: k.ma, da_nhan: cv.khuon_da_nhan }} />
+                    {k.ten && <span>{k.ten}</span>}
+                    {chuKichThuoc(k.dai_cm, k.rong_cm) && <small>{chuKichThuoc(k.dai_cm, k.rong_cm)}</small>}
+                  </span>
+                ))}
                 {!cv.khuon_da_nhan && canAssign && (
                   <div className="thsx-b-dd-nut">
-                    <Button variant="secondary" onClick={onNhanKhuon} disabled={busy}>Đã nhận khuôn</Button>
+                    <Button variant="secondary" onClick={onNhanKhuon} disabled={busy}>
+                      {cv.khuons.length > 1 ? "Đã nhận đủ khuôn" : "Đã nhận khuôn"}
+                    </Button>
                   </div>
                 )}
                 {/* Thiếu quyền thì nói ra, đừng để dòng trống trơn: người xem tưởng hệ thống không có

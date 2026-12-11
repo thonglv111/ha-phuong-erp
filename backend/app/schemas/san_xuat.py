@@ -61,6 +61,9 @@ class KhuonChipOut(BaseModel):
     """
     ma: str | None = None
     ten: str | None = None
+    loai: str | None = None
+    dai_cm: float | None = None
+    rong_cm: float | None = None
 
 
 class MonVatTuOut(BaseModel):
@@ -142,10 +145,10 @@ class WorkItemOut(BaseModel):
     nhan: float | None = None
     nhan_ra: float | None = None
     loi: float | None = None
-    # Nhà gia công + khuôn: ảnh chụp lúc phát hành. `khuon = None` ⇒ bước không dùng dụng cụ, thẻ
-    # việc không vẽ gì; có `khuon` mà `khuon_da_nhan = false` ⇒ nút Bắt đầu bị chặn (§ cổng khuôn).
+    # Nhà gia công + khuôn: ảnh chụp lúc phát hành. `khuons` rỗng ⇒ bước không dùng khuôn, thẻ
+    # việc không vẽ gì; có khuôn mà `khuon_da_nhan = false` ⇒ nút Bắt đầu bị chặn (§ cổng khuôn).
     nha_cung_cap: str | None = None
-    khuon: KhuonChipOut | None = None
+    khuons: list[KhuonChipOut] = Field(default_factory=list)
     khuon_da_nhan: bool = False
     khuon_da_tra: bool = False
     # Người xem giữ Thực hiện lệnh trên việc này (máy chủ tính theo dòng quyền tổ) — nút chạy nhanh

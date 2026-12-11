@@ -46,6 +46,7 @@ from ..gio_xuong import lich_hien_thi, thuc_te_hien_thi, ve_utc_that
 from ..kho_giay import DON_VI_TO_KHO, co_don_vi_goc, khoa_dong, nhan_kho
 from ..may_trang_thai import bao_hong_dang_mo
 from . import dau_vao, loc_ban_to, routing_dai, viec_khoan
+from .khuon import ds_khuon
 from .nguoi_ghi import ung_vien_ghi
 from .nguoi_trong_me import nguoi_theo_me
 from .thuc_thi import _aware
@@ -336,7 +337,7 @@ def _item_dict(cv, lsx_map, bg_map, may_map, nhom_map, phien_map=None, so_map=No
         # Khuôn — ảnh chụp lúc phát hành. Việc của tổ không bao giờ là việc gia công (công việc gia
         # công không có tổ), nên thẻ việc không có nhà gia công.
         "nha_cung_cap": None,
-        "khuon": cv.khuon_json or None,
+        "khuons": ds_khuon(cv),
         "khuon_da_nhan": cv.khuon_nhan_luc is not None,
         "khuon_da_tra": cv.khuon_tra_luc is not None,
         # Lớp thực-tế (§5.1): các phiên chạy đã ghi; phiên còn mở giữ ket_thuc=None (FE kéo tới "bây giờ").

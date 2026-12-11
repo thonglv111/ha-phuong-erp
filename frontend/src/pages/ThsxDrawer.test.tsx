@@ -18,7 +18,7 @@ function chiTiet(runOrder: boolean, daNhan = false, muc?: "all" | "own"): SxWork
       id: 1, department_id: 7, nguon_ma: "LSX26-0001", nguon_ten: "Hộp bánh", ten_cong_doan: "Bế",
       loai_buoc: "may", nha_cung_cap: null, may_id: null, may: null,
       quy_cach: null, ghi_chu: null, trang_thai: "released",
-      khuon: { ma: "KB-0004", ten: "Hộp bánh mang đi 4 ngăn" },
+      khuons: [{ ma: "KB-0004", ten: "Hộp bánh mang đi 4 ngăn" }],
       khuon_da_nhan: daNhan, khuon_da_tra: false,
     },
     trang_thai: "released",
@@ -51,7 +51,7 @@ describe("ThsxDrawer · khuôn chưa nhận", () => {
     expect(onNhanKhuon).toHaveBeenCalledTimes(1);
     // Câu vướng nằm ở cột phải (ngăn B), gọi đúng tên nút và đúng dòng có nút.
     expect(cotPhai().textContent).toContain(
-      "Chưa nhận khuôn/khung KB-0004 — bấm “Đã nhận khuôn” ở dòng Khuôn bên dưới rồi mới Bắt đầu.",
+      "Chưa nhận khuôn KB-0004 — bấm “Đã nhận khuôn” ở dòng Khuôn bên dưới rồi mới Bắt đầu.",
     );
     expect(document.body.textContent).not.toContain("khối trên");
     expect(document.body.textContent).not.toContain("Cần quyền Thực hiện lệnh");
@@ -62,7 +62,7 @@ describe("ThsxDrawer · khuôn chưa nhận", () => {
     expect(screen.queryByRole("button", { name: "Đã nhận khuôn" })).toBeNull();
     expect(screen.getByText("Cần quyền Thực hiện lệnh ở tổ này mới xác nhận nhận khuôn được.")).toBeTruthy();
     expect(document.body.textContent).toContain(
-      "Chưa nhận khuôn/khung KB-0004 — cần quyền Thực hiện lệnh ở tổ này mới xác nhận được.",
+      "Chưa nhận khuôn KB-0004 — cần quyền Thực hiện lệnh ở tổ này mới xác nhận được.",
     );
   });
 
@@ -73,7 +73,7 @@ describe("ThsxDrawer · khuôn chưa nhận", () => {
       "Việc này chưa giao cho bạn — quyền Thực hiện lệnh của bạn ở tổ này là “Của tôi”, chỉ áp cho việc được giao.",
     )).toBeTruthy();
     expect(document.body.textContent).toContain(
-      "Chưa nhận khuôn/khung KB-0004 — việc chưa giao cho bạn, mà quyền của bạn ở tổ này là “Của tôi”.",
+      "Chưa nhận khuôn KB-0004 — việc chưa giao cho bạn, mà quyền của bạn ở tổ này là “Của tôi”.",
     );
     expect(document.body.textContent).not.toContain("Cần quyền");
     expect(document.body.textContent).not.toContain("cần quyền");
@@ -81,7 +81,7 @@ describe("ThsxDrawer · khuôn chưa nhận", () => {
 
   it("đã nhận: không còn cảnh báo, không còn dòng thiếu quyền", () => {
     mo(false, true);
-    expect(document.body.textContent).not.toContain("Chưa nhận khuôn/khung");
+    expect(document.body.textContent).not.toContain("Chưa nhận khuôn");
     expect(document.body.textContent).not.toContain("Cần quyền Thực hiện lệnh");
   });
 });
@@ -96,7 +96,7 @@ describe("ThsxDrawer · thợ được giao", () => {
     }));
     const ct = {
       ...base,
-      cong_viec: { ...base.cong_viec, khuon: null, trang_thai: trangThai },
+      cong_viec: { ...base.cong_viec, khuons: [], trang_thai: trangThai },
       trang_thai: trangThai,
       phan_cong: phanCong,
     } as unknown as SxWorkItemChiTiet;
@@ -123,7 +123,7 @@ describe("ThsxDrawer · thợ được giao", () => {
   it("mở từ màn Kế hoạch của bộ phận: không có khối Chưa bắt đầu được vì", () => {
     const base = chiTiet(true, true);
     const ct = {
-      ...base, cong_viec: { ...base.cong_viec, khuon: null, trang_thai: "released" },
+      ...base, cong_viec: { ...base.cong_viec, khuons: [], trang_thai: "released" },
       trang_thai: "released", phan_cong: [],
     } as unknown as SxWorkItemChiTiet;
     render(
@@ -292,7 +292,7 @@ describe("ThsxDrawer · công đoạn trước", () => {
     const base = chiTiet(true, true);
     const ct = {
       ...base,
-      cong_viec: { ...base.cong_viec, khuon: null },
+      cong_viec: { ...base.cong_viec, khuons: [] },
       phan_cong: [{ id: 1, employee_id: 100, ho_ten: "Thợ 1", la_luong_khoan: true, trang_thai: "active" }],
       thieu_dau_vao: thieu,
       cong_doan_truoc: [{
@@ -324,7 +324,7 @@ describe("ThsxDrawer · công đoạn trước", () => {
     const base = chiTiet(true, true);
     const ct = {
       ...base,
-      cong_viec: { ...base.cong_viec, khuon: null },
+      cong_viec: { ...base.cong_viec, khuons: [] },
       thieu_dau_vao: [],
       ban_giao_den: [],
       cong_doan_truoc: [{ cong_viec_id: 9, ten_cong_doan: "Tề giấy", cung_to: true }],
@@ -351,7 +351,7 @@ describe("ThsxDrawer · vật tư chưa sẵn sàng", () => {
     const base = chiTiet(true, true);
     const ct = {
       ...base,
-      cong_viec: { ...base.cong_viec, khuon: null },
+      cong_viec: { ...base.cong_viec, khuons: [] },
       phan_cong: [{ id: 1, employee_id: 100, ho_ten: "Thợ 1", la_luong_khoan: true, trang_thai: "active" }],
       thieu_dau_vao: [],
       vat_tu_chua_san_sang: vatTu,
@@ -477,7 +477,7 @@ describe("ThsxDrawer · khung ngăn B", () => {
     const base = chiTiet(true, true);
     const ct = {
       ...base, ...sua,
-      cong_viec: { ...base.cong_viec, khuon: null, ...cv },
+      cong_viec: { ...base.cong_viec, khuons: [], ...cv },
     } as unknown as SxWorkItemChiTiet;
     render(
       <ThsxDrawer chiTiet={ct} loading={false} candidates={[]} hoTroUngVien={[]}
@@ -598,7 +598,7 @@ describe("ThsxDrawer · nội dung các tab (ngăn B)", () => {
       vat_tu: [],
       vat_tu_cap: { doi_chieu: [], cac_de_nghi: [], de_nghi_co_the_sua_id: null, co_the_tao_bo_sung: false, du_lieu_cu: false },
       ...sua,
-      cong_viec: { ...base.cong_viec, khuon: null, ...cv },
+      cong_viec: { ...base.cong_viec, khuons: [], ...cv },
     } as unknown as SxWorkItemChiTiet;
     render(
       <ThsxDrawer chiTiet={ct} loading={false} candidates={[]} hoTroUngVien={[]}
@@ -642,7 +642,7 @@ describe("ThsxDrawer · nội dung các tab (ngăn B)", () => {
       vat_tu: [], vat_tu_cap: { doi_chieu: [], cac_de_nghi: [], de_nghi_co_the_sua_id: null, co_the_tao_bo_sung: false, du_lieu_cu: false },
       phan_cong: [{ id: 1, employee_id: 5, ho_ten: "Thợ", trang_thai: "active", la_luong_khoan: true }],
       ban_giao_chang_sau: chang, san_luong: { tong_tot: 340, da_giao: giao, batches: [], don_vi: "to" },
-      cong_viec: { ...base.cong_viec, khuon: null, trang_thai: "running", don_vi_ra: "to" },
+      cong_viec: { ...base.cong_viec, khuons: [], trang_thai: "running", don_vi_ra: "to" },
     } as unknown as SxWorkItemChiTiet);
     const props = {
       loading: false, candidates: [], hoTroUngVien: [], mayOptions: [], exec: {} as ThsxExec, busy: false,
