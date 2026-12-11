@@ -285,7 +285,15 @@ export function PurchaseFormDrawer({
                     setLine(index, {
                       supplier_id: chao?.supplier_id ?? null,
                       // Chọn NCC là lấy luôn GIÁ CỦA CHÍNH HỌ.
-                      ...(chao && !chao.cung_ho
+                      ...(chao && !chao.cung_ho && chao.unit === "m2" && giaTheoM2DuocChon(line, ds)
+                        ? {
+                            // Sóng mua theo tờ, NCC báo giá đ/m²: dòng GIỮ tờ và số tờ, chỉ đổi cách tính giá
+                            // sang m²; tiền = số tờ × rộng × dài × giá m² (làm tròn một lần ở tiền hàng).
+                            gia_theo: "m2" as const,
+                            expected_unit_price: chao.unit_price,
+                            vat_percent: chao.vat_percent,
+                          }
+                        : chao && !chao.cung_ho
                         ? {
                             // NCC bán khác họ đơn vị (dòng tính tờ, NCC bán kg — 10/10/2026): dòng
                             // đổi sang đơn vị + giá của NCC; số lượng cũ không còn nghĩa (tờ không
