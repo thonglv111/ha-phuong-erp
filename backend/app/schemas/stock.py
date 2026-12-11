@@ -29,7 +29,7 @@ def _chuan_kho_giay(hang_loai: str | None, kho_rong, kho_dai) -> tuple[int, int]
 class StockRequestLineIn(BaseModel):
     # MẶT HÀNG GỐC — bắt buộc chọn từ danh mục Giấy / Vật tư khác (siết 2026-08-08). Không còn
     # đường gõ tên tự do rồi kho gắn mã sau.
-    hang_loai: str = Field(pattern="^(giay|vat_tu)$")
+    hang_loai: str = Field(pattern="^(giay|vat_tu|khuon)$")
     hang_id: int = Field(gt=0)
     # XIN CHO LỆNH NÀO (mg 0175). Bỏ trống được — xin lặt vặt (băng dính, giẻ lau) không thuộc lệnh
     # nào, bắt buộc gắn là chặn luôn luồng kho đang chạy. Khai rồi thì bảng cân đối vật tư trừ phần
@@ -725,7 +725,7 @@ class StockVoucherPage(BaseModel):
 class DieuChuyenItemIn(BaseModel):
     """1 mặt hàng cần điều chuyển. `so_luong` theo ĐƠN VỊ GỐC của mặt hàng."""
 
-    hang_loai: str = Field(pattern="^(giay|vat_tu)$")
+    hang_loai: str = Field(pattern="^(giay|vat_tu|khuon)$")
     hang_id: int = Field(gt=0)
     so_luong: float = Field(gt=0)
     # Vị trí cất ở KHO ĐÍCH (kệ/ô) — tuỳ chọn, khai ngay lúc ấn điều chuyển; áp cho MỌI lô của mặt

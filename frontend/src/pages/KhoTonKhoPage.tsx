@@ -1654,9 +1654,10 @@ function MaterialHistoryDrawer({
   // Ảnh minh hoạ mặt hàng: thêm/đổi/xoá ngay trong Tổng quan. Cho ai LẬP PHIẾU KHO (`kho.create`)
   // hoặc sửa DANH MỤC (`dm_giay`/`dm_vat_tu` update) — khớp guard ở backend.
   const can = useCan();
-  const canEditAnh =
+  // Khuôn không có ảnh minh hoạ ở danh mục kho: ô ảnh chỉ để xem.
+  const canEditAnh = material.hang_loai !== "khuon" && (
     can("kho", "create") ||
-    can(material.hang_loai === "giay" ? "dm_giay" : "dm_vat_tu", "update");
+    can(material.hang_loai === "giay" ? "dm_giay" : "dm_vat_tu", "update"));
   // Điều chuyển kho: quyền lập phiếu kho + phải có kho đích. Bấm là ghi sổ luôn cả cặp phiếu.
   const canCreate = can("kho", "create");
   const [dcOpen, setDcOpen] = useState(false);

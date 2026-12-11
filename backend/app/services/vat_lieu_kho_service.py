@@ -34,7 +34,7 @@ from .thanh_phan_engine import kiem_cong_thuc
 # Tên khác `HANG_LOAI` (tuple mã hợp lệ, ở models) để không ai nhầm "danh sách mã" với "bảng nhãn".
 # `thanh_pham` là MÀN danh mục thứ ba, KHÔNG phải `hang_loai` thứ ba — nó chung bảng
 # `vat_tu_in_an` và với kho vẫn là "vat_tu" (xem `_mat_hang_row`, docs/prd-thanh-pham.md §3).
-HANG_NHAN = {"giay": "Giấy", "vat_tu": "Vật tư khác", "thanh_pham": "Thành phẩm",
+HANG_NHAN = {"khuon": "Khuôn", "giay": "Giấy", "vat_tu": "Vật tư khác", "thanh_pham": "Thành phẩm",
              "hang_thuong_mai": "Hàng thương mại"}
 
 # Ô công thức của từng màn: (cột, NHÃN đúng như trên màn khai, loại ô để tra tập biến hợp lệ).
@@ -650,7 +650,7 @@ class VatLieuKhoService:
 
     def tim_mat_hang(
         self, q: str | None = None, size: int = 20, *, chi_co_nha_cung_cap: bool = False,
-        gom_san_xuat: bool = True, gom_thuong_mai: bool = True,
+        gom_san_xuat: bool = True, gom_thuong_mai: bool = True, gom_khuon: bool = False,
     ) -> list[dict]:
         """Tìm GỘP Giấy + Vật tư khác — nguồn duy nhất của picker mặt hàng ở Kho và NCC.
 
@@ -676,6 +676,10 @@ class VatLieuKhoService:
         # — router quyết người hỏi thấy nhóm nào (`gom_san_xuat` / `gom_thuong_mai`).
         cac_loai = (("giay", "vat_tu", "thanh_pham") if gom_san_xuat else ()) + (
             ("hang_thuong_mai",) if gom_thuong_mai and not tat(THUONG_MAI) else ())
+        # Khuôn chỉ hiện ở ô chọn hàng của Kho (nhập, xuất, trả khuôn): ô của Yêu cầu mua và Nhà
+        # cung cấp không gọi `gom_khuon`, khuôn mua qua nút "Yêu cầu mua khuôn" ở lệnh sản xuất.
+        if gom_khuon:
+            cac_loai += ("khuon",)
         for loai in cac_loai:
             rows, _t = self.repo.list(loai, q=q, active=True, page=1, size=moi_ben)
             # Hàng thương mại (chỉ In Hà Phương) nằm trong bảng giá NCC với tư cách "vat_tu" (13/11/2026 — so
@@ -869,6 +873,12 @@ class VatLieuKhoService:
         return GocMatHang(don_vi_map(self.don_vi.all_rows()), self.don_vi.cap_rows())
 
     def _don_vi_theo_goc(self, hang_loai: str, obj, goc, dvs: dict, cap_rows: list) -> dict:
+        if hang_loai == "khuon":
+            # Khuôn đếm theo cái, không đọc danh mục đơn vị: một dòng duy nhất, hệ số 1.
+            return {"hang_loai": hang_loai, "hang_id": obj.id, "ma": obj.ma, "ten": obj.ten,
+                    "don_vi_goc": "cai", "don_vi_goc_ten": "cái", "ly_do": None,
+                    "ds": [{"ma": "cai", "ten": "cái", "he_so": 1.0, "he_so_ve_goc": 1.0,
+                            "la_goc": True, "dien_giai": "1 cái"}]}
         g = (goc or "").strip().lower()
         if hang_loai == "giay" and la_ma_to_giay(g):
             g = DON_VI_TO_KHO

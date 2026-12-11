@@ -98,6 +98,13 @@ class KhuonBe(Base):
         return (u.name or u.username) if u is not None else None
 
     @property
+    def don_vi_gia(self) -> str:
+        """Kho đếm khuôn theo "cái": cột chung `don_vi_gia` của mặt hàng kho đọc ra hằng số này."""
+        return "cai"
+
+    don_vi_them = None
+
+    @property
     def khach_hang_ten(self) -> str | None:
         """Tên khách để bày ra màn — `KhuonBeRow` đọc được nhờ `from_attributes=True`."""
         return self.khach_hang.name if self.khach_hang is not None else None

@@ -20,6 +20,8 @@ export function MaterialCombobox({
   placeholder = "Gõ tên vật tư…",
   disabled = false,
   chiCoNhaCungCap = false,
+  /** Ô của Kho: mời cả khuôn (nhập, xuất, trả khuôn). Ô của Yêu cầu mua và NCC không bật. */
+  gomKhuon = false,
   /** Lọc theo tồn: màn đề nghị XUẤT chỉ nên mời mặt hàng đang có hàng. */
   loc,
 }: {
@@ -31,6 +33,7 @@ export function MaterialCombobox({
   disabled?: boolean;
   /** Chỉ mời mặt hàng đã có ít nhất một NCC đang bán. */
   chiCoNhaCungCap?: boolean;
+  gomKhuon?: boolean;
   loc?: (m: MatHangOption) => boolean;
 }) {
   const [text, setText] = useState(hangTen ?? "");
@@ -55,7 +58,7 @@ export function MaterialCombobox({
     setDangTim(true);
     const t = setTimeout(() => {
       api.matHang
-        .tim(token, text.trim() || null, 20, chiCoNhaCungCap)
+        .tim(token, text.trim() || null, 20, chiCoNhaCungCap, gomKhuon)
         .then((r) => {
           if (!cancelled) {
             setOpts(loc ? r.filter(loc) : r);
@@ -71,7 +74,7 @@ export function MaterialCombobox({
       cancelled = true;
       clearTimeout(t);
     };
-  }, [text, open, token, loc, chiCoNhaCungCap]);
+  }, [text, open, token, loc, chiCoNhaCungCap, gomKhuon]);
 
   function reposition() {
     const el = inputRef.current;

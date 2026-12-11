@@ -152,6 +152,12 @@ class StockRequestService:
         if loai not in REQUEST_KINDS:
             raise StockRequestError("Loại yêu cầu không hợp lệ (chỉ NHAP hoặc XUAT).")
         self._validate_lines(lines, kho_to_bat_buoc=kho_to_bat_buoc)
+        if loai == REQ_NHAP:
+            from .khuon_kho import kiem_khuon_chua_o_kho
+
+            for ln in lines:
+                if ln.get("hang_loai") == "khuon":
+                    kiem_khuon_chua_o_kho(self.requests.db, int(ln["hang_id"]))
         if header.get("uu_tien") and header["uu_tien"] not in PRIORITIES:
             raise StockRequestError("Mức ưu tiên không hợp lệ.")
         header.setdefault("uu_tien", PRIORITY_NORMAL)
@@ -350,6 +356,8 @@ class StockRequestService:
                 raise StockRequestError(
                     "Mỗi dòng phải chọn một mặt hàng trong danh mục Giấy / Vật tư khác."
                 )
+            if loai == "khuon" and abs(float(ln["sl_de_nghi"]) - 1.0) > 1e-9:
+                raise StockRequestError("Khuôn đề nghị một cái một dòng, số lượng phải là 1.")
             # Khoá trùng gồm CẢ lệnh/bài (mg 0175): cùng một loại giấy xin cho HAI lệnh khác nhau
             # là hai dòng hợp lệ — gộp lại thì mất luôn thông tin "phần nào cho lệnh nào", mà đó
             # đúng là thứ bảng cân đối cần để trừ đã-cấp vào đúng chỗ.

@@ -11052,7 +11052,7 @@ export interface StockMaterialOption {
 }
 
 /** Loại mặt hàng gốc — hai danh mục, hai dãy id riêng nên luôn đi theo CẶP với `hang_id`. */
-export type HangLoai = "giay" | "vat_tu";
+export type HangLoai = "giay" | "vat_tu" | "khuon";
 
 // --- Kế hoạch vật tư: bảng CÂN ĐỐI -----------------------------------------
 // ⚠️ KHÔNG có trường tiền nào ở đây, và đừng thêm: bảng mở cho vai Kế hoạch SX, còn giá vốn lô
@@ -17917,10 +17917,12 @@ export const api = {
       q?: string | null,
       size = 20,
       chiCoNhaCungCap = false,
+      gomKhuon = false,
     ): Promise<MatHangOption[]> {
       const qs = new URLSearchParams({ size: String(size) });
       if (q) qs.set("q", q);
       if (chiCoNhaCungCap) qs.set("chi_co_nha_cung_cap", "true");
+      if (gomKhuon) qs.set("gom_khuon", "true");
       return authed<MatHangOption[]>(`/api/vat-lieu-kho/mat-hang?${qs.toString()}`, token);
     },
     /** Đơn vị gốc + mọi đơn vị đổi được — danh sách TỰ THÍCH NGHI theo từng mặt hàng. */

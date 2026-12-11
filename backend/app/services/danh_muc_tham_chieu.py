@@ -173,7 +173,20 @@ def _khuon_be(db: Session, obj) -> ThamChieu:
     n = int(db.execute(
         select(func.count()).select_from(qua_bang.union(qua_cot).subquery())
     ).scalar_one() or 0)
-    return ThamChieu(chan=_gom(_cau(n, "lệnh sản xuất")))
+    from ..models.stock_lot import StockLot
+    from ..models.stock_request import StockRequestLine
+    from ..models.stock_voucher import StockVoucherLine
+
+    # Khuôn còn là mặt hàng của kho (`hang_loai="khuon"`): còn tồn hay đã có phiếu thì chỉ ngừng dùng.
+    return ThamChieu(chan=_gom(
+        _cau(n, "lệnh sản xuất"),
+        _cau(_dem(db, StockLot, StockLot.hang_loai == "khuon", StockLot.hang_id == obj.id,
+                  StockLot.sl_con_lai > 0), "lô còn tồn trong kho"),
+        _cau(_dem(db, StockRequestLine, StockRequestLine.hang_loai == "khuon",
+                  StockRequestLine.hang_id == obj.id), "dòng đề nghị kho"),
+        _cau(_dem(db, StockVoucherLine, StockVoucherLine.hang_loai == "khuon",
+                  StockVoucherLine.hang_id == obj.id), "dòng phiếu kho"),
+    ))
 
 
 def _mat_hang(db: Session, obj, hang_loai: str) -> ThamChieu:

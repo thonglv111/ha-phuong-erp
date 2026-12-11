@@ -264,13 +264,14 @@ def tim_mat_hang(
     # Trần 2000: ô chọn vật tư ở Tồn kho nạp cả danh mục một lần để lọc gần đúng (bỏ dấu) tại chỗ.
     size: int = Query(default=20, ge=1, le=2000),
     chi_co_nha_cung_cap: bool = Query(default=False),
+    gom_khuon: bool = Query(default=False, description="Ô chọn hàng của Kho: gộp cả khuôn"),
 ) -> list[MatHangRow]:
     """Tìm gộp Giấy + Vật tư khác. Thay `GET /api/kho/de-nghi/vat-tu` (đọc bảng `materials` cũ)."""
     san_xuat, thuong_mai = _nhom_hang_duoc_xem(db, user)
     return [
         MatHangRow(**r)
         for r in svc.tim_mat_hang(q=q, size=size, chi_co_nha_cung_cap=chi_co_nha_cung_cap,
-                                  gom_san_xuat=san_xuat, gom_thuong_mai=thuong_mai)
+                                  gom_san_xuat=san_xuat, gom_thuong_mai=thuong_mai, gom_khuon=gom_khuon)
     ]
 
 

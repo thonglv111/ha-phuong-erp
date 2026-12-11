@@ -1144,7 +1144,7 @@ def ton_nhom_trang(
     ton_tu: float | None = Query(default=None), ton_den: float | None = Query(default=None),
     gt_tu: float | None = Query(default=None, description="Giá trị tồn từ — chỉ áp khi thấy giá"),
     gt_den: float | None = Query(default=None, description="Giá trị tồn đến — chỉ áp khi thấy giá"),
-    hang_loai: str | None = Query(default=None, pattern="^(giay|vat_tu)$",
+    hang_loai: str | None = Query(default=None, pattern="^(giay|vat_tu|khuon)$",
                                   description="Chỉ các dòng của MỘT mặt hàng (cùng hang_id)"),
     hang_id: int | None = Query(default=None, gt=0),
 ) -> TonNhomPage:
@@ -1192,7 +1192,7 @@ def ton_nhom_trang(
 def ton_theo_khoa(
     svc: Service, db: Db, authz: Authz,
     user: Annotated[User, Depends(require_xem_kho_nao((MODULE, "read")))],
-    hang_loai: str = Query(..., pattern="^(giay|vat_tu)$"),
+    hang_loai: str = Query(..., pattern="^(giay|vat_tu|khuon)$"),
     hang_id: int = Query(..., gt=0),
 ) -> list[TonKhoaRow]:
     """Tồn TOÀN XƯỞNG của một mặt hàng theo từng khoá đơn vị gốc + khổ — cột Tồn và gợi ý khổ ở form

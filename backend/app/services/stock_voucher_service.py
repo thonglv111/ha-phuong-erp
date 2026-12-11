@@ -282,6 +282,10 @@ class StockVoucherService:
             if qty <= 0:
                 raise StockVoucherError("Số lượng trên phiếu phải lớn hơn 0.")
             wanted[rl.id] = wanted.get(rl.id, 0.0) + qty
+            if loai == VOUCHER_NHAP and rl.hang_loai == "khuon":
+                from .khuon_kho import kiem_nhap_khuon
+
+                kiem_nhap_khuon(self.vouchers.db, rl.hang_id, qty, nhap_dieu_chuyen=_dc_dest)
             ld = (ln.get("ly_do") or "").strip()
             if ld and rl.id not in ly_do_by_rl:
                 ly_do_by_rl[rl.id] = ld
@@ -781,6 +785,15 @@ class StockVoucherService:
             con_lai = self.request_service.con_lai(rl)
             if qty > con_lai + 1e-9:
                 raise StockVoucherError("Ứng vượt số đã duyệt — không ghi sổ được.")
+
+        if v.loai == VOUCHER_NHAP and not (v.dieu_chuyen or req.dieu_chuyen):
+            # Khuôn vào kho là MỘT cái và chỉ khi chưa nằm trong kho nào: hai phiếu nháp cùng một khuôn,
+            # phiếu ghi sổ sau bị chặn tại đây.
+            from .khuon_kho import kiem_nhap_khuon
+
+            for ln in v.lines:
+                if ln.hang_loai == "khuon":
+                    kiem_nhap_khuon(self.vouchers.db, ln.hang_id, float(ln.so_luong))
 
         ke_hoach_am = None
         xuat_am = (v.loai == VOUCHER_XUAT and not tat(XUAT_KHO_AM)

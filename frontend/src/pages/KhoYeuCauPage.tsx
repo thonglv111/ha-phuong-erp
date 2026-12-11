@@ -3848,6 +3848,7 @@ export function ThresholdDrawer({
                     kiểu tìm khác nhau cho cùng một danh mục. Ngưỡng khai theo ĐƠN VỊ GỐC. */}
                 <MaterialCombobox
                   token={token}
+                  gomKhuon
                   hangTen={hang?.ten ?? null}
                   onPick={(m) => {
                     setHang({ loai: m.hang_loai, id: m.hang_id, ten: m.ten });
