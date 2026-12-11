@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from ..models.vat_lieu_kho import HANG_LOAI, THO
+from ..models.vat_lieu_kho import HANG_LOAI, THO, VatTuInAn
 from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.don_vi_do_repo import DonViDoRepository, nhan_don_vi
 from ..repositories.purchase_repo import SupplierRepository
@@ -267,6 +267,50 @@ class VatLieuKhoService:
                 ke = con[0] if len(con) == 1 else ", ".join(con[:-1]) + " và " + con[-1]
                 raise VatLieuKhoValidationError(
                     f"Chưa bỏ được đơn vị “{nhan_don_vi(ten, u)}”: {ke}.")
+
+    # -- đơn vị thêm tự có khi MUA (spec 2026-12-12-quy-doi-don-vi-mua-hang §1) ------------------
+    @staticmethod
+    def _la_vat_tu_khac(obj) -> bool:
+        return (isinstance(obj, VatTuInAn) and not getattr(obj, "la_thanh_pham", False)
+                and not getattr(obj, "la_hang_thuong_mai", False))
+
+    def can_ty_le(self, obj, dvt) -> bool:
+        """Dòng mua `dvt` của `obj` cần tỷ lệ về ĐVT chính: `obj` là vật tư khác và `dvt` không đổi được
+        về ĐVT chính (kg, tấn: không cần; thùng: cần). Đơn vị trống, chưa khai gì: không cần."""
+        if not self._la_vat_tu_khac(obj):
+            return False
+        m = (dvt or "").strip().lower()
+        khai = don_vi_khai(obj)
+        if not m or not khai:
+            return False
+        return self.goc_mat_hang().goc(m, khai[:1]) is None
+
+    def them_don_vi_them(self, vat_tu_id: int, ma, *, actor=None, commit: bool = False) -> bool:
+        """Gom đơn vị `ma` vào `don_vi_them` của vật tư khác (lưu đơn mua chọn đơn vị chưa khai), ghi nhật
+        ký danh mục. True khi có thêm mới. Đã khai, đổi được sang ĐVT chính theo bảng quy đổi, hay không
+        phải vật tư khác thì False. Mã không có trong bảng Đơn vị & quy đổi hoặc đã ngừng dùng thì báo
+        lỗi. `commit=False`: nằm trong giao dịch của người gọi, hỏng thì danh mục không đổi."""
+        obj = self.repo.get("vat_tu", vat_tu_id)
+        if obj is None or not self._la_vat_tu_khac(obj):
+            return False
+        m = (ma or "").strip().lower()
+        if not m:
+            return False
+        if m not in {(d.ma or "").strip().lower() for d in self.don_vi.all_rows()}:
+            m = (self.don_vi.ma_theo_ten().get(m) or m).strip().lower()
+        khai = don_vi_khai(obj)
+        if not khai:
+            return False
+        if any(self.goc_mat_hang().cung_nhom(m, k) for k in khai):
+            return False
+        self._kiem_don_vi(m, "Đơn vị thêm")
+        truoc = nk.anh_chup(obj)
+        obj = self.repo.update(obj, "vat_tu", {"don_vi_them": [*khai[1:], m]})
+        actor_id = actor if isinstance(actor, int) or actor is None else getattr(actor, "id", None)
+        nk.ghi_sua(self.audit, actor_id=actor_id, loai="vat_tu", obj=obj, truoc=truoc, commit=commit)
+        if commit:
+            self.repo.chot_giao_dich()
+        return True
 
     def _chot_don_vi_giay(self, data: dict, obj=None) -> None:
         """Giấy có ĐÚNG hai đơn vị kg và tờ (chốt 24/10/2026) — không thêm, không bỏ. Bước nhận tờ xin

@@ -696,11 +696,12 @@ def _bang_don_vi(obj: Any, truoc: dict[str, Any], sau: dict[str, Any]) -> dict[s
 
 
 def _ghi(audit: AuditLogRepository | None, *, actor_id: int | None, action: str,
-         loai: str, obj_id: int, detail: str) -> None:
+         loai: str, obj_id: int, detail: str, commit: bool = True) -> None:
     if audit is None:
         return
     audit.create(
         actor_user_id=actor_id, action=action, target=f"{loai}:{obj_id}", detail=detail,
+        commit=commit,
     )
 
 
@@ -710,7 +711,7 @@ def ghi_tao(audit, *, actor_id: int | None, loai: str, obj: Any) -> None:
 
 
 def ghi_sua(audit, *, actor_id: int | None, loai: str, obj: Any,
-            truoc: dict[str, Any]) -> None:
+            truoc: dict[str, Any], commit: bool = True) -> None:
     """Ghi MỘT dòng cho cả lần lưu — sửa 3 trường vẫn là một lần bấm Lưu, tách ra thì nhật ký
     loãng và mất ngữ cảnh. Không đổi gì thì không ghi (bấm Lưu mà giữ nguyên = không phải sự kiện)."""
     sau = anh_chup(obj)
@@ -718,7 +719,7 @@ def ghi_sua(audit, *, actor_id: int | None, loai: str, obj: Any,
     if not dong:
         return
     _ghi(audit, actor_id=actor_id, action=ACTION_SUA, loai=loai, obj_id=obj.id,
-         detail=_gom_dong(dong))
+         detail=_gom_dong(dong), commit=commit)
 
 
 #: Dấu nối các thay đổi của MỘT lần lưu — `NhatKyTab` cắt đúng chuỗi này để vẽ từng dòng.
