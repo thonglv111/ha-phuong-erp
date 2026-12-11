@@ -2,6 +2,7 @@
 // `showIf` (ẩn/hiện theo kiểu), `ref`/`ref-multi` (chọn theo TÊN thay vì gõ id),
 // `default` (prefill khi tạo), `jsonKey` (lưu lồng vào fields_theo_loai).
 // Enum hiển thị bằng thuật ngữ in ấn thuần Việt — dùng chung 1 bảng nhãn cho cả dropdown lẫn cột.
+import { LOAI_KHUON_CHON, LOAI_KHUON_CU, NHAN_LOAI_KHUON } from "../lib/loaiKhuon";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { CatalogConfig } from "./RebuildCatalogPage";
 import { nhanTramDai, tenDonVi, tramOptions } from "./tenDonVi";
@@ -36,16 +37,8 @@ const NHOM_CD: Lbls = NHOM_CONG_DOAN;
 // (service chặn giá trị ngoài danh sách). "Bản kẽm" đã gỡ 16/08/2026: kẽm là vật tư tiêu hao,
 // không có dòng nào trong kho khuôn để trỏ tới — xem lý do đầy đủ ở `models/cong_doan.TOOLING_TYPE`.
 //
-// 01/10/2026: CHỈ còn khuôn bế để CHỌN. Ép kim / khung lụa gỡ — dữ liệu cũ còn mang hai mã đó vẫn
-// được hiện đúng nhãn (`TOOLING_TYPE_CU`) và lưu lại không vỡ, chỉ không gán mới được nữa.
-const TOOLING_TYPE: Lbls = {
-  khuon_be: "Khuôn bế",
-};
-const TOOLING_TYPE_CU: Lbls = {
-  khuon_ep: "Khuôn ép kim",
-  khung_lua: "Khung lụa",
-};
-const TOOLING_TYPE_NHAN: Lbls = { ...TOOLING_TYPE, ...TOOLING_TYPE_CU };
+// Bốn loại khuôn (12/12/2026) — nhãn ở `lib/loaiKhuon`. Khung lụa đã gỡ: dữ liệu cũ vẫn hiện đúng
+// chữ (`LOAI_KHUON_CU`) và lưu lại không vỡ, chỉ không gán mới được.
 
 // Chặng `cai` (Thành phẩm) từng ẨN khỏi menu Đơn vị đầu vào/ra (03/10/2026), TRẢ LẠI 11/10/2026:
 // thiếu nó thì sách không có chỗ khai "vào keo: tay sách → thành phẩm", cả chuỗi đếm tay tới cuối
@@ -429,7 +422,7 @@ export const CFG_CONG_DOAN: CatalogConfig = {
     { key: "requires_tooling", label: "Bước này cần khuôn", type: "checkbox",
       group: "Khuôn & dụng cụ",},
     { key: "tooling_type", label: "Loại khuôn", type: "select", group: "Khuôn & dụng cụ",
-      options: mapOpt(TOOLING_TYPE), nhanCu: TOOLING_TYPE_CU, showIf: (f) => !!f.requires_tooling },
+      options: mapOpt(LOAI_KHUON_CHON), nhanCu: LOAI_KHUON_CU, showIf: (f) => !!f.requires_tooling },
     // Bảng "Đầu việc và định mức của tổ" GỠ 18/09/2026 (mg `0320`) — công đoạn là CÔNG NGHỆ, việc
     // của tổ khai ở danh mục Công việc khoán. Vật tư (nền BOM) chuyển sang tab "Vật tư" bên dưới.
     { key: "vat_tus", label: "Vật tư công đoạn tiêu thụ", type: "vat-tu-cong-doan", group: "Vật tư" },
@@ -995,18 +988,12 @@ export const CFG_KHO_HANG: CatalogConfig = {
   dongKhoaMoDuoc: true,
 };
 
-// Loại dao — CÙNG bộ mã với `TOOLING_TYPE` của công đoạn (ô chọn dao ở bước lệnh lọc bằng phép so
-// thẳng hai giá trị, lệch bộ mã là lọc ra rỗng). 01/10/2026: chỉ còn khuôn bế để chọn/lọc; nhãn của
-// hai loại đã gỡ giữ ở `TOOLING_TYPE_CU` để dòng cũ trong kho vẫn hiện đúng chữ.
-export const LOAI_KHUON: Lbls = TOOLING_TYPE_NHAN;
-
-// Khai báo KHUÔN BẾ — master data NHẸ, khai TAY. Mỗi khuôn làm riêng cho hình bế của 1
-// ấn phẩm; đơn lặp lại thì lôi khuôn cũ ra dùng. Chỉ đủ để TÌM LẠI: tên + khách + loại.
+// Khai báo KHUÔN (bế đứt, bế nổi, ép kim, FIM) — master data NHẸ. Mỗi khuôn làm riêng cho 1 ấn
+// phẩm; đơn lặp lại thì lôi khuôn cũ ra dùng. Đủ để TÌM LẠI: tên + khách + loại + kích thước.
 // Mã KB-#### tự sinh; xóa mềm giữ dấu vết.
 export const CFG_KHUON_BE: CatalogConfig = {
-  // Nhan đề "Khuôn" (18/09/2026, trước đó "Khuôn & khung" từ 04/09/2026) — màn nay chỉ còn khuôn bế
-  // (ép kim / khung lụa gỡ 01/10/2026; dòng cũ mang hai loại đó vẫn hiện, chỉ không tạo mới được). `prefix`, `nhatKyLoai` và
-  // `moduleQuyen` GIỮ NGUYÊN chuỗi `khuon_be`, xem cảnh báo ngay dưới.
+  // Nhan đề "Khuôn" (18/09/2026). `prefix`, `nhatKyLoai` và `moduleQuyen` GIỮ NGUYÊN chuỗi
+  // `khuon_be`, xem cảnh báo ngay dưới.
   title: "Khuôn",
   // ⚠️ `khuon_be` KHÔNG có tiền tố `dm_` như 9 màn kia — đây là chuỗi ĐANG NẰM TRONG bảng
   // `role_permissions` của DB thật (khớp `components/Sidebar.tsx`). Đổi cho "nhất quán" là mọi vai
@@ -1017,13 +1004,14 @@ export const CFG_KHUON_BE: CatalogConfig = {
   nhatKyLoai: "khuon_be",
   softDelete: true,
   autoCode: true,          // mã KB-#### sinh ngầm ở backend, ẩn ô nhập mã
-  // Thanh lọc (06/10/2026) thay hàng chip LOẠI + bảng "Lọc nâng cao" cũ: Loại · Khách hàng,
+  // Thanh lọc (06/10/2026) thay hàng chip LOẠI + bảng "Lọc nâng cao" cũ: Loại · Khách hàng · Phụ trách,
   // ghép VÀ, đều lọc + đếm ở máy chủ (`routers/khuon_be.py`: `loc` + `loc_them` + `dem_them`).
   // Đổi `key` ở đây là phải đổi cả tên tham số bên đó.
   man: "khuon-be",
   dieuKien: [
-    { key: "loai", nhan: "Loại", icon: "dung-cu", giaTri: mapOpt(TOOLING_TYPE), nhanGiaTri: LOAI_KHUON },
+    { key: "loai", nhan: "Loại", icon: "dung-cu", giaTri: mapOpt(LOAI_KHUON_CHON), nhanGiaTri: NHAN_LOAI_KHUON },
     { key: "khach_hang_id", nhan: "Khách hàng", icon: "nguoi" },
+    { key: "nguoi_phu_trach_id", nhan: "Phụ trách", icon: "nguoi" },
   ],
   // Ô tìm quét cả tên khách (`khuon_be_repo._loc_q`) — nói ra, không thì chẳng ai thử.
   timGoiY: "Tìm mã / tên / khách…",
@@ -1034,7 +1022,13 @@ export const CFG_KHUON_BE: CatalogConfig = {
   columns: [
     { key: "khach_hang_ten", label: "Khách hàng", w: 230,
       render: (r) => (r.khach_hang_ten ? String(r.khach_hang_ten) : "") },
-    { key: "loai", label: "Loại", w: 130, render: (r) => (r.loai ? lbl(LOAI_KHUON)(r.loai) : "") },
+    { key: "loai", label: "Loại", w: 130, render: (r) => (r.loai ? lbl(NHAN_LOAI_KHUON)(r.loai) : "") },
+    { key: "dai_cm", label: "Dài (cm)", w: 90,
+      render: (r) => (r.dai_cm != null ? Number(r.dai_cm).toLocaleString("vi-VN") : "") },
+    { key: "rong_cm", label: "Rộng (cm)", w: 100,
+      render: (r) => (r.rong_cm != null ? Number(r.rong_cm).toLocaleString("vi-VN") : "") },
+    { key: "nguoi_phu_trach_ten", label: "Phụ trách", w: 170,
+      render: (r) => (r.nguoi_phu_trach_ten ? String(r.nguoi_phu_trach_ten) : "") },
     { key: "ghi_chu", label: "Ghi chú", render: (r) => (r.ghi_chu ? String(r.ghi_chu) : "") },
   ],
   fields: [
@@ -1045,7 +1039,11 @@ export const CFG_KHUON_BE: CatalogConfig = {
     { key: "khach_hang_id", label: "Khách hàng", type: "khach-hang", tenKey: "khach_hang_ten",
       group: "Nhận diện" },
     { key: "loai", label: "Loại", type: "select", group: "Nhận diện",
-      options: mapOpt(TOOLING_TYPE), nhanCu: TOOLING_TYPE_CU },
+      options: mapOpt(LOAI_KHUON_CHON), nhanCu: LOAI_KHUON_CU },
+    { key: "dai_cm", label: "Dài (cm)", type: "number", group: "Nhận diện", xoaTrongLaNull: true },
+    { key: "rong_cm", label: "Rộng (cm)", type: "number", group: "Nhận diện", xoaTrongLaNull: true },
+    { key: "nguoi_phu_trach_id", label: "Phụ trách", type: "tai-khoan", tenKey: "nguoi_phu_trach_ten",
+      refPrefix: "/api/khuon-be", group: "Nhận diện" },
     { key: "ghi_chu", label: "Ghi chú", type: "text", group: "Nhận diện" },
   ],
 };

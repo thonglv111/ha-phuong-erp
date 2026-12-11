@@ -3059,6 +3059,25 @@ def test_tao_khuon_moi_lay_khach_TU_LENH_va_vao_kho(
     # Và nó xuất hiện ngay trong danh sách chọn của chính lệnh đó.
     assert ra["id"] in {x["id"] for x in lsx_svc.khuon_chon_duoc(lsx, loai="khuon_be", dang_chon=None)}
 
+def test_khuon_moi_nhan_nguoi_phu_trach_va_lenh_lam_ra_no(db, orders, lsx_svc, admin, customer):
+    """Ai phụ trách LỆNH thì phụ trách khuôn (không lấy người bấm tạo, vì có tạo hộ). Dùng lại
+    khuôn đó ở lệnh người khác không đổi gì."""
+    from app.models.khuon_be import KhuonBe
+
+    lsx = _lenh_don_gian(db, orders, lsx_svc, admin, customer)
+    lsx.nguoi_phu_trach_id = admin.id + 100
+    db.commit()
+    ra = lsx_svc.tao_khuon_cho_lenh(lsx, ten="Ép logo", loai="khuon_ep", actor=admin)
+    k = db.get(KhuonBe, ra["id"])
+    assert k.nguoi_phu_trach_id == admin.id + 100
+    assert k.lam_moi_lsx_id == lsx.id
+
+    lsx.nguoi_phu_trach_id = admin.id
+    db.commit()
+    lsx_svc.khuon_chon_duoc(lsx, loai="khuon_ep", dang_chon=k.id)
+    db.refresh(k)
+    assert k.nguoi_phu_trach_id == admin.id + 100
+
 
 # ============================ Phân trang + đếm ở MÁY CHỦ ============================
 # Cả cụm này chốt hợp đồng của đợt tối ưu 100k lệnh (18/08/2026): danh sách PHẢI cắt trang ở SQL

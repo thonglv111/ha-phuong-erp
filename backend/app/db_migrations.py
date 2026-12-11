@@ -21429,3 +21429,22 @@ def _migrate_go_so_ke_tinh_trang_khuon(db: Session) -> None:
 
 
 MIGRATIONS.append(("0511_go_so_ke_tinh_trang_khuon", _migrate_go_so_ke_tinh_trang_khuon))
+
+
+def _migrate_khuon_kich_thuoc_phu_trach(db: Session) -> None:
+    """0512 (12/12/2026) — bốn cột của danh mục Khuôn: dài, rộng (cm), người phụ trách, và lệnh đã
+    làm mới ra khuôn (trống = khuôn khai tay). Dòng cũ để trống cả bốn. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "khuon_be" not in set(insp.get_table_names()):
+        return
+    cot = _existing_columns(insp, "khuon_be")
+    for ten, kieu in (("dai_cm", "NUMERIC(8, 2)"), ("rong_cm", "NUMERIC(8, 2)"),
+                      ("nguoi_phu_trach_id", "INTEGER"), ("lam_moi_lsx_id", "INTEGER")):
+        if ten not in cot:
+            db.execute(text(f"ALTER TABLE khuon_be ADD COLUMN {ten} {kieu}"))
+    db.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_khuon_be_nguoi_phu_trach_id ON khuon_be (nguoi_phu_trach_id)"))
+    db.commit()
+
+
+MIGRATIONS.append(("0512_khuon_kich_thuoc_phu_trach", _migrate_khuon_kich_thuoc_phu_trach))

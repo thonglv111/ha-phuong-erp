@@ -5,17 +5,20 @@ from sqlalchemy import func, or_, select
 
 from ..models.customer import Customer
 from ..models.khuon_be import KhuonBe
+from ..models.user import User
 from .catalog_base import CatalogRepo
 
 
 class KhuonBeRepository(CatalogRepo):
     model = KhuonBe
-    fields = ("ten", "khach_hang_id", "loai", "ghi_chu", "active")
+    fields = ("ten", "khach_hang_id", "loai", "dai_cm", "rong_cm", "nguoi_phu_trach_id",
+              "lam_moi_lsx_id", "ghi_chu", "active")
     # Tìm theo TÊN ẤN PHẨM: người tìm dao nhớ "dao cái hộp bánh" chứ hiếm khi nhớ mã KB-####. TÊN KHÁCH cũng tìm được (18/09/2026) nhưng đi đường riêng ở `_loc_q` vì
     # nó là FK sang `customers`, không phải chuỗi nằm trên bảng này để `LIKE` thẳng.
     search_fields = ("ma", "ten")
     ma_prefix = "KB-"
-    bang_nhan_cot = {"khach_hang_id": (Customer.id, Customer.name)}
+    bang_nhan_cot = {"khach_hang_id": (Customer.id, Customer.name),
+                     "nguoi_phu_trach_id": (User.id, User.name)}
     commit_on_write = False   # `KhuonBeService` chốt sau khi đã ghi nhật ký — xem `catalog_base`
 
     def _loc_q(self, q: str | None):
@@ -31,14 +34,17 @@ class KhuonBeRepository(CatalogRepo):
         khach = select(Customer.id).where(func.lower(Customer.name).like(like))
         return or_(goc, KhuonBe.khach_hang_id.in_(khach))
 
-    def extra_conds(self, *, khach_hang_id: int | None = None, loai: str | None = None, **_) -> list:
-        """Hai bộ lọc, ghép VÀ với nhau — cũng là hai chiều mà ô chọn khuôn ở bước lệnh dùng: mở
-        ra chỉ thấy dao CỦA KHÁCH NÀY, ĐÚNG LOẠI của bước."""
+    def extra_conds(self, *, khach_hang_id: int | None = None, loai: str | None = None,
+                    nguoi_phu_trach_id: int | None = None, **_) -> list:
+        """Các bộ lọc ghép VÀ với nhau. Khách + loại cũng là hai chiều mà ô chọn khuôn ở bước lệnh
+        dùng: mở ra chỉ thấy dao CỦA KHÁCH NÀY, ĐÚNG LOẠI của bước."""
         conds = []
         if khach_hang_id:
             conds.append(KhuonBe.khach_hang_id == khach_hang_id)
         if loai:
             conds.append(KhuonBe.loai == loai)
+        if nguoi_phu_trach_id:
+            conds.append(KhuonBe.nguoi_phu_trach_id == nguoi_phu_trach_id)
         return conds
 
     def _dem_theo(self, cot, *, q: str | None = None, active: bool | None = None,
@@ -51,6 +57,15 @@ class KhuonBeRepository(CatalogRepo):
             stmt = stmt.where(c)
         return {(str(v).strip() if v is not None else ""): int(n)
                 for v, n in self.db.execute(stmt)}
+
+    def nguoi_dang_hoat_dong(self) -> list[tuple[int, str]]:
+        """`(id, tên)` tài khoản đang hoạt động — ô chọn Phụ trách."""
+        rows = self.db.execute(
+            select(User.id, User.name, User.username)
+            .where(User.is_active.is_(True))
+            .order_by(User.name, User.id)
+        )
+        return [(i, ten or username) for i, ten, username in rows]
 
     def dem_theo_loai(self, **kw) -> dict[str, int]:
         """Số khuôn theo TỪNG loại — số trên chip lọc. Chip đang không được chọn vẫn phải khoe số

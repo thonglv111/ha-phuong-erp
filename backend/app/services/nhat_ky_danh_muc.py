@@ -18,7 +18,9 @@ from typing import Any
 
 from sqlalchemy import inspect as sa_inspect
 
+from ..models.khuon_be import NHAN_LOAI_KHUON
 from ..models.may_thiet_bi import ma_don_vi_goc
+from ..models.user import User
 from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.cong_doan_repo import CongDoanRepository
 from ..repositories.cong_viec_khoan_repo import CongViecKhoanRepository
@@ -119,6 +121,11 @@ NHAN: dict[str, str] = {
     "la_kho_thuong_mai": "Kho hàng thương mại",
     "ngay_lam": "Ngày làm",
     "khach_hang_id": "Khách hàng",
+    "dai_cm": "Dài",
+    "rong_cm": "Rộng",
+    "nguoi_phu_trach": "Phụ trách",
+    "nguoi_phu_trach_id": "Phụ trách",
+    "lam_moi_lsx_id": "Làm mới từ lệnh",
     # ── Bổ sung 15/08/2026: 59 cột danh mục trước đó KHÔNG có nhãn nên nhật ký in ra TÊN CỘT
     # (`he_so_ngoai_dong 1 → 8`). Chữ lấy đúng nhãn đang hiện trên màn (`rebuildCatalogConfigs`),
     # không tự đặt tên mới — đọc nhật ký xong phải tìm ra đúng cái ô đó trên form.
@@ -247,6 +254,8 @@ NHAN: dict[str, str] = {
 HAU_TO: dict[str, str] = {
     "dinh_luong": "g/m²",
     "kho_rong": "cm",
+    "dai_cm": "cm",
+    "rong_cm": "cm",
     "kho_dai": "cm",
     "kho_toi_da": "cm",
     "kho_toi_thieu": "cm",
@@ -287,7 +296,7 @@ DON_VI_MA = frozenset({"unit", "don_vi_gia", "don_vi_vao", "don_vi_ra", "don_vi_
 # này thì Nhật ký in thẳng mã ("Loại khuon_ep → khuon_be"). Khoá theo
 # tên trường như `NHAN`: mấy tên này chỉ có ở MỘT danh mục mỗi cái (khuôn · công đoạn). Mã lạ thì
 # giữ nguyên mã. Thêm mã vào bộ hằng của model mà quên ở đây ⇒ `test_nhat_ky_nhan_du` đỏ.
-_DUNG_CU = {"khuon_be": "Khuôn bế", "khuon_ep": "Khuôn ép kim", "khung_lua": "Khung lụa"}
+_DUNG_CU = NHAN_LOAI_KHUON
 GIA_TRI_NHAN: dict[str, dict[str, str]] = {
     # `loai` của Mục thu chi là thu/chi; của khuôn là loại dụng cụ — hai bộ mã không đụng nhau.
     "loai": {**_DUNG_CU, "thu": "Thu", "chi": "Chi"},
@@ -471,7 +480,18 @@ def anh_chup(obj: Any) -> dict[str, Any]:
     ra.update(_con_cua_may(obj))
     ra.update(_con_cua_vat_tu(obj))
     ra.update(_con_cua_cong_viec_khoan(obj))
+    if getattr(obj, "__tablename__", "") == "khuon_be":
+        _chup_khuon(obj, ra)
     return ra
+
+
+def _chup_khuon(obj: Any, ra: dict[str, Any]) -> None:
+    """Phụ trách in TÊN người, không in số tài khoản. `lam_moi_lsx_id` là cột máy ghi, bỏ qua."""
+    ra.pop("lam_moi_lsx_id", None)
+    uid = ra.pop("nguoi_phu_trach_id", None)
+    s = sa_inspect(obj).session
+    u = s.get(User, uid) if s is not None and uid else None
+    ra["nguoi_phu_trach"] = (u.name or u.username) if u is not None else None
 
 
 def _con_cua_cong_viec_khoan(obj: Any) -> dict[str, Any]:

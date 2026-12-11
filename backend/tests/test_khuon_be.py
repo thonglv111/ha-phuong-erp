@@ -220,3 +220,104 @@ def test_loai_da_go_khong_gan_moi_duoc_nhung_dong_cu_van_sua_duoc(monkeypatch):
     monkeypatch.undo()
     svc.update(k.id, dict(ten="Khung lụa hộp bánh A (đổi tên)", loai="khung_lua"))
     assert svc.get(k.id).loai == "khung_lua"
+
+
+# --- Bốn loại, kích thước, người phụ trách (12/12/2026, mg 0512) -----------------------
+
+
+def test_bon_loai_deu_tao_duoc_va_co_nhan():
+    from app.models.khuon_be import LOAI_KHUON, NHAN_LOAI_KHUON
+
+    assert LOAI_KHUON == ("khuon_be", "khuon_be_noi", "khuon_ep", "fim")
+    assert [NHAN_LOAI_KHUON[m] for m in LOAI_KHUON] == [
+        "Khuôn bế đứt", "Khuôn bế nổi", "Khuôn ép kim", "FIM"]
+    assert NHAN_LOAI_KHUON["khung_lua"] == "Khung lụa"      # dòng cũ vẫn đọc ra chữ
+    db, svc = _svc()
+    for loai in LOAI_KHUON:
+        assert svc.create(dict(ten=f"Khuôn {loai}", loai=loai)).loai == loai
+
+
+def test_kich_thuoc_de_trong_duoc_nhung_phai_lon_hon_0():
+    db, svc = _svc()
+    k = svc.create(dict(ten="Không đo"))
+    assert k.dai_cm is None and k.rong_cm is None
+    k = svc.create(dict(ten="Ép logo", loai="khuon_ep", dai_cm=5.1, rong_cm=9.3))
+    assert float(k.dai_cm) == 5.1 and float(k.rong_cm) == 9.3
+    for sai in (dict(dai_cm=0), dict(dai_cm=-1), dict(rong_cm=0), dict(rong_cm=-2.5)):
+        with pytest.raises(KhuonBeValidationError):
+            svc.create(dict(ten="Sai cỡ", **sai))
+
+
+def test_chu_kich_thuoc():
+    from decimal import Decimal
+
+    from app.models.khuon_be import chu_kich_thuoc
+
+    assert chu_kich_thuoc(Decimal("5.10"), Decimal("9.30")) == "5,1 × 9,3 cm"
+    assert chu_kich_thuoc(20, 12.25) == "20 × 12,25 cm"
+    assert chu_kich_thuoc(5.1, None) == "" and chu_kich_thuoc(None, None) == ""
+
+
+def _tai_khoan(username: str, name: str, *, hoat_dong: bool = True) -> int:
+    from app.db import SessionLocal
+    from app.models.user import User
+
+    db = SessionLocal()
+    try:
+        u = User(username=username, name=name, password_hash="x", is_active=hoat_dong)
+        db.add(u)
+        db.commit()
+        return u.id
+    finally:
+        db.close()
+
+
+def test_api_kich_thuoc_va_nguoi_phu_trach(client):
+    from tests.test_danh_muc_http_contract import _admin
+
+    h = _admin(client)
+    binh = _tai_khoan("zz.binh", "ZZ Bình kỹ thuật")
+    an = _tai_khoan("zz.an", "ZZ An kỹ thuật")
+    _tai_khoan("zz.nghi", "ZZ Đã nghỉ", hoat_dong=False)
+
+    ds = client.get("/api/khuon-be/nguoi-phu-trach", headers=h)
+    assert ds.status_code == 200, ds.text
+    ten = [x["ten"] for x in ds.json()]
+    assert "ZZ Bình kỹ thuật" in ten and "ZZ Đã nghỉ" not in ten
+    assert {"id": binh, "ten": "ZZ Bình kỹ thuật"} in ds.json()
+
+    r = client.post("/api/khuon-be", headers=h, json={
+        "ten": "ZZ Ép tết", "loai": "khuon_ep", "dai_cm": 5.1, "rong_cm": 9.3,
+        "nguoi_phu_trach_id": binh, "lam_moi_lsx_id": 99})
+    assert r.status_code == 201, r.text
+    k = r.json()
+    assert (k["dai_cm"], k["rong_cm"]) == (5.1, 9.3)
+    assert k["nguoi_phu_trach_ten"] == "ZZ Bình kỹ thuật"
+    client.post("/api/khuon-be", headers=h, json={"ten": "ZZ Dao trống"})
+
+    assert client.post("/api/khuon-be", headers=h,
+                       json={"ten": "ZZ Sai", "dai_cm": 0}).status_code == 422
+
+    loc = client.get(f"/api/khuon-be?nguoi_phu_trach_id={binh}&kem_dem=true", headers=h).json()
+    assert loc["total"] == 1 and loc["items"][0]["id"] == k["id"]
+    assert {"value": str(binh), "nhan": "ZZ Bình kỹ thuật", "so": 1} in loc["dem"]["nguoi_phu_trach_id"]
+
+    # `lam_moi_lsx_id` do máy chủ ghi lúc lệnh làm khuôn mới, API danh mục không nhận.
+    from app.db import SessionLocal
+    from app.models.khuon_be import KhuonBe
+
+    db = SessionLocal()
+    try:
+        assert db.get(KhuonBe, k["id"]).lam_moi_lsx_id is None
+    finally:
+        db.close()
+
+    # Đổi phụ trách: nhật ký ghi TÊN người.
+    sua = client.put(f"/api/khuon-be/{k['id']}", headers=h, json={
+        "ten": "ZZ Ép tết", "nguoi_phu_trach_id": an})
+    assert sua.status_code == 200, sua.text
+    assert sua.json()["nguoi_phu_trach_ten"] == "ZZ An kỹ thuật"
+    nk = client.get(f"/api/nhat-ky-danh-muc/khuon_be/{k['id']}", headers=h)
+    assert nk.status_code == 200, nk.text
+    assert "Phụ trách" in nk.text and "ZZ Bình kỹ thuật" in nk.text and "ZZ An kỹ thuật" in nk.text
+    assert "nguoi_phu_trach_id" not in nk.text and "lam_moi_lsx_id" not in nk.text

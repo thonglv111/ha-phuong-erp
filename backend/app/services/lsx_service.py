@@ -1335,6 +1335,9 @@ class LsxService:
                 "ten": ten,
                 "loai": loai,
                 "khach_hang_id": getattr(order, "customer_id", None) if order else None,
+                # Ai phụ trách LỆNH thì phụ trách khuôn, không lấy người bấm (có tạo hộ).
+                "nguoi_phu_trach_id": lsx.nguoi_phu_trach_id,
+                "lam_moi_lsx_id": lsx.id,
             },
             getattr(actor, "id", None),
         )

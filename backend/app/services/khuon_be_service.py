@@ -42,10 +42,17 @@ class KhuonBeService(CatalogService):
     def _validate(self, data: dict, obj=None) -> None:
         if not (data.get("ten") or "").strip():
             raise KhuonBeValidationError("Tên khuôn không được trống.")
+        for cot, nhan in (("dai_cm", "Dài"), ("rong_cm", "Rộng")):
+            v = data.get(cot)
+            if v is not None and not 0 < float(v) < 1_000_000:
+                raise KhuonBeValidationError(f"{nhan} (cm) phải lớn hơn 0.")
         loai = data.get("loai")
-        # Chỉ chặn GÁN MỚI: dòng cũ mang `khuon_ep`/`khung_lua` (đã gỡ 01/10/2026) vẫn sửa được.
+        # Chỉ chặn GÁN MỚI: dòng cũ mang `khung_lua` (đã gỡ 01/10/2026) vẫn sửa được.
         if loai and loai not in LOAI_KHUON and loai != getattr(obj, "loai", None):
             raise KhuonBeValidationError("Loại khuôn không hợp lệ.")
+
+    def nguoi_phu_trach_chon_duoc(self) -> list[dict]:
+        return [{"id": i, "ten": ten} for i, ten in self.repo.nguoi_dang_hoat_dong()]
 
     def dem_theo_loai(self, **kw) -> dict[str, int]:
         """Số khuôn theo loại — số trên chip lọc của màn Khuôn (xem repo)."""

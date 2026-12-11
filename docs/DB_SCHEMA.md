@@ -4176,7 +4176,12 @@ Kho cố định `KHO-TP` "Kho thành phẩm" (mg 0398, 12/10/2026): dòng hệ 
 
 `khach_hang` (chuỗi) đã **DROP** (mg `0202`): khai tay không nối danh mục nên là bản chép tên dễ lệch — thay bằng `khach_hang_id` FK ở mg `0205`.
 
-**Tất cả cột:** `id`, `ma`, `ten`, `khach_hang_id`, `loai`, `ghi_chu`, `active`, `created_at`, `updated_at`.
+**Tất cả cột:** `id`, `ma`, `ten`, `khach_hang_id`, `loai`, `ghi_chu`, `dai_cm`, `rong_cm`, `nguoi_phu_trach_id`, `lam_moi_lsx_id`, `active`, `created_at`, `updated_at`.
+
+- **Bốn loại khuôn (12/12/2026):** `khuon_be` (Khuôn bế đứt) · `khuon_be_noi` (Khuôn bế nổi) · `khuon_ep` (Khuôn ép kim) · `fim` (FIM), chạy giống hệt nhau. `khung_lua` vẫn là loại đã gỡ.
+- `dai_cm`, `rong_cm` (`Numeric(8,2)`, nullable — mg `0512`) — kích thước khuôn tính cm, không bắt buộc, khai thì phải lớn hơn 0.
+- `nguoi_phu_trach_id` (`Integer`, IX, nullable, soft ref `users.id` — mg `0512`) — người phụ trách khuôn. Khuôn làm mới từ lệnh chép `lsx.nguoi_phu_trach_id`; khuôn khai tay để trống, sửa được ở màn Khuôn. Dùng lại khuôn ở lệnh khác không đổi ô này.
+- `lam_moi_lsx_id` (`Integer`, nullable, soft ref `lsx.id` — mg `0512`) — lệnh đã làm mới ra khuôn này; **trống = khuôn khai tay**. Máy chủ ghi, API danh mục không nhận. Lương khoán chỉ tính "Khuôn mới" ở lần chạy đầu cho khuôn có ô này.
 
 - 🔴 `ngay_lam_khuon` ĐÃ GỠ (mg `0207`, 16/08/2026) — gộp vào `ngay_ve_du_kien`. Với một con dao đã có thì "làm xong lúc nào" và "có trong tay lúc nào" là MỘT câu; hai ô sát nhau chỉ mời người khai điền lệch, rồi màn phải đoán hiển thị ô nào. Đo trước khi gộp: 7 dòng — 6 có `ngay_lam_khuon`, 1 có `ngay_ve_du_kien`, **0 dòng có cả hai** ⇒ chép sang không mất và không đè.
 
@@ -4186,7 +4191,7 @@ Kho cố định `KHO-TP` "Kho thành phẩm" (mg 0398, 12/10/2026): dòng hệ 
 - 🔴 `so_ke` (số kệ / vị trí lưu) và `tinh_trang` (Đang dùng / Đang đặt làm / Hỏng / Thanh lý) **ĐÃ GỠ** (mg `0511`, 11/12/2026, chủ dự án yêu cầu) cùng mọi logic đọc chúng: ô tìm và bộ lọc theo kệ, chip tình trạng trên bước, câu nhắc lệch khuôn, tự đổi "Đang đặt làm" sang "Đang dùng" khi tổ tích nhận khuôn. Ảnh chụp cũ trong `san_xuat_cong_viec.khuon_json` còn hai khoá này, không code nào đọc.
 - `khach_hang_id` (`Integer`, **FK→customers.id**, IX, nullable — mg 0205) — khách đặt con dao này. Là chiều lọc CHÍNH của ô chọn dao ở bước lệnh: kho vài trăm dao mà không lọc theo khách thì người ta tìm không ra, bấm "làm dao mới", rồi đặt lại con dao đã có.
   ⚠️ ĐỪNG quay về kiểu chuỗi: cột `khach_hang` gõ tay đã bị xoá 15/08/2026 vì "Cty An Phát" và "Công ty TNHH An Phát" thành hai khách, lọc ra thiếu.
-- `loai` (`String(16)`, IX, nullable — mg 0205; nhận thêm `khung_lua` 04/09/2026, KHÔNG phải DDL — `loai` là VARCHAR tự do, service kiểm theo hằng `LOAI_KHUON`) — từ 01/10/2026 chỉ `khuon_be` để gán mới (hằng `LOAI_KHUON`); dòng cũ mang `khuon_ep` | `khung_lua` vẫn sửa được (service chỉ chặn GÁN MỚI). **Dùng chung bộ mã với `cong_doan.tooling_type`**: ô chọn lọc bằng phép so thẳng hai giá trị, lệch bộ mã là lọc ra rỗng. Nullable vì các dòng khai trước 0205 chưa ai phân loại; migration chỉ backfill khi TÊN nói rõ ("ép" → `khuon_ep`, "bế" → `khuon_be`), còn lại để trống chứ không đoán bừa.
+- `loai` (`String(16)`, IX, nullable — mg 0205) — một trong bốn mã ở trên (hằng `LOAI_KHUON`); dòng cũ mang `khung_lua` vẫn sửa được (service chỉ chặn GÁN MỚI). Công đoạn khai loại cần dùng bằng cùng bộ mã này, ô chọn khuôn so thẳng hai giá trị. Nullable vì các dòng khai trước 0205 chưa ai phân loại.
 - Nhan đề màn là **"Khuôn"** (chứa cả khuôn ép kim và khung lụa, chip loại trên màn tách ra) nhưng **tên bảng và module quyền vẫn là `khuon_be`** — chuỗi đó đang nằm trong `role_permissions` của DB thật, đổi là mọi vai mất sạch quyền màn này.
 
 ### ~~`bao_tri_phieu` · `bao_tri_hen` · `bao_tri_anh`~~ — MODULE ĐÃ GỠ 12/08/2026
