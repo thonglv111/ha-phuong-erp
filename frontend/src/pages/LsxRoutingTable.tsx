@@ -163,7 +163,10 @@ export function LsxRoutingTable({
   tenSanPham: string;
   /** Tên khách của lệnh — khối Khuôn của drawer bày ra để nói rõ đang lọc dao theo ai. */
   tenKhach: string;
-  onTaoKhuon: (input: { ten: string; loai: string | null; dai_cm?: number | null; rong_cm?: number | null }) => Promise<import("../api/client").KhuonChonDuoc>;
+  onTaoKhuon: (input: {
+    buoc_id: number; ngay_can: string; ten: string; loai: string;
+    dai_cm?: number | null; rong_cm?: number | null;
+  }) => Promise<{ khuon: import("../api/client").KhuonChonDuoc; ma: string }>;
   vatTuRefs: RefRow[] | null;
   /** Danh mục GIẤY — NVL chính chọn tay ở bước (08/09/2026). Đi RIÊNG với `vatTuRefs` vì hai
    *  danh mục đánh số độc lập. */

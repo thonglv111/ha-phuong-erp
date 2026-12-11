@@ -122,8 +122,11 @@ export function nhanTrangThaiLsx(tt: LsxTrangThai): string {
   return (PILL[tt] ?? PILL.nhap).label;
 }
 
-export function TrangThaiPill({ tt, lg = false }: { tt: LsxTrangThai; lg?: boolean }) {
-  const meta = PILL[tt] ?? PILL.nhap;
+export function TrangThaiPill({ tt, lg = false, choKhuon = false }: { tt: LsxTrangThai; lg?: boolean; choKhuon?: boolean }) {
+  // Khuôn đã yêu cầu mua mà chưa về kho: lệnh mang nhãn "Chờ khuôn" (12/12/2026).
+  const meta = choKhuon && (tt === "nhap" || tt === "cho_bo_sung")
+    ? { label: "Chờ khuôn", cls: "khsx-pill--nhap" }
+    : (PILL[tt] ?? PILL.nhap);
   return (
     <span className={`khsx-pill ${meta.cls} ${lg ? "khsx-pill--lg" : ""}`}>
       <span className="khsx-pill__dot" aria-hidden="true" />

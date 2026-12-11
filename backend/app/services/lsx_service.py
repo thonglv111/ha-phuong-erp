@@ -1334,12 +1334,17 @@ class LsxService:
         ids = {int(i) for i in ids if i}
         if not ids:
             return {}
+        from . import khuon_mua
+
         rows = self.db.execute(select(KhuonBe).where(KhuonBe.id.in_(ids))).scalars()
+        cho = khuon_mua.dang_cho(self.db, ids)
         return {
             k.id: {
                 "id": k.id, "ma": k.ma, "ten": k.ten, "loai": k.loai,
                 "dai_cm": None if k.dai_cm is None else float(k.dai_cm),
                 "rong_cm": None if k.rong_cm is None else float(k.rong_cm),
+                # Đã yêu cầu mua mà chưa về kho: màn ghi "Chờ về kho" cạnh mã.
+                "cho_ve_kho": k.id in cho,
             }
             for k in rows
         }

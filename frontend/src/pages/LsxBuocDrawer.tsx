@@ -11,6 +11,7 @@
 // Năng suất là snapshot chỉ đọc từ máy hoặc định mức đầu việc; người dùng chỉ nhập đè thời gian.
 import { MA_LOAI_KHUON, chuKichThuoc, chuLoaiKhuon, nhanLoaiKhuon } from "../lib/loaiKhuon";
 import { OSoLe } from "../components/OSoLe";
+import { ChonNgay } from "../components/ChonNgay";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { LSX_LOAI_BUOC_LENH, type LsxLoaiBuoc } from "../api/client";
 import type { TgcTrangThaiViec } from "../api/thueGiaCong";
@@ -139,8 +140,9 @@ export function LsxBuocDrawer({
   tenKhach: string;
   /** Tạo khuôn mới cho bước — trả khuôn vừa tạo để thêm vào danh sách của bước. */
   onTaoKhuon: (input: {
-    ten: string; loai: string | null; dai_cm?: number | null; rong_cm?: number | null;
-  }) => Promise<import("../api/client").KhuonChonDuoc>;
+    buoc_id: number; ngay_can: string; ten: string; loai: string;
+    dai_cm?: number | null; rong_cm?: number | null;
+  }) => Promise<{ khuon: import("../api/client").KhuonChonDuoc; ma: string }>;
   /** Lượng gợi ý từng món cho bước đã lưu (`row.id`) — hỏi khi mở ngăn, không đi kèm chi tiết lệnh. */
   napGoiY?: (buocId: number) => Promise<EditRow["vat_tu_goi_y"]>;
   vatTuRefs: RefRow[] | null;
@@ -1189,8 +1191,9 @@ function KhuonCuaBuoc({
   onThem: (k: import("../api/client").KhuonCuaBuoc) => void;
   onBo: (id: number) => void;
   onTaoMoi: (input: {
-    ten: string; loai: string | null; dai_cm?: number | null; rong_cm?: number | null;
-  }) => Promise<import("../api/client").KhuonChonDuoc>;
+    buoc_id: number; ngay_can: string; ten: string; loai: string;
+    dai_cm?: number | null; rong_cm?: number | null;
+  }) => Promise<{ khuon: import("../api/client").KhuonChonDuoc; ma: string }>;
 }) {
   const [moTaoMoi, setMoTaoMoi] = useState(false);
   const [tenMoi, setTenMoi] = useState("");
@@ -1199,6 +1202,8 @@ function KhuonCuaBuoc({
   const [rongMoi, setRongMoi] = useState(0);
   const [dangTao, setDangTao] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
+  const [ngayCan, setNgayCan] = useState("");
+  const [daGui, setDaGui] = useState<string | null>(null);
 
   const nhanLoai = chuLoaiKhuon(row.tooling_types);
   const nhieuLoai = row.tooling_types.length > 1;
@@ -1246,15 +1251,28 @@ function KhuonCuaBuoc({
       setLoi("Cần tên khuôn.");
       return;
     }
-    const loai = loaiMoi || row.tooling_types[0] || null;
+    const loai = loaiMoi || row.tooling_types[0] || "";
+    if (!ngayCan) {
+      setLoi("Cần ngày cần khuôn.");
+      return;
+    }
+    if (row.id == null) {
+      setLoi("Lưu công đoạn trước rồi mới yêu cầu mua khuôn.");
+      return;
+    }
     setDangTao(true);
     setLoi(null);
     try {
-      const k = await onTaoMoi({ ten, loai, dai_cm: daiMoi || null, rong_cm: rongMoi || null });
+      const { khuon: k, ma } = await onTaoMoi({
+        buoc_id: row.id, ngay_can: ngayCan, ten, loai,
+        dai_cm: daiMoi || null, rong_cm: rongMoi || null,
+      });
       onThem({
         id: k.id, ma: k.ma, ten: k.ten, loai: k.loai,
         dai_cm: k.dai_cm ?? null, rong_cm: k.rong_cm ?? null,
       });
+      setDaGui(`Đã gửi yêu cầu mua khuôn ${ma}. Khuôn về kho thì lệnh tự đủ khuôn.`);
+      setNgayCan("");
       setMoTaoMoi(false);
       setTenMoi("");
       setDaiMoi(0);
@@ -1289,7 +1307,7 @@ function KhuonCuaBuoc({
       )}
       {lechSale && (
         <p className="khsx-field__hint">
-          Bước này chưa có khuôn nào. Khuôn làm xong thì chọn vào đây, hoặc bấm Làm khuôn mới.
+          Bước này chưa có khuôn nào. Chọn khuôn có sẵn của khách, hoặc bấm Yêu cầu mua khuôn.
         </p>
       )}
 
@@ -1299,6 +1317,7 @@ function KhuonCuaBuoc({
             <li key={k.id} className="khsx-khuon__hang1">
               <span className="khsx-khuon__ma">{k.ma}</span>
               <span className="khsx-khuon__ten">{k.ten || "—"}</span>
+              {k.cho_ve_kho && <span className="khsx-khuon__kt">Chờ về kho</span>}
               {nhieuLoai && k.loai && <span className="khsx-khuon__loai">{nhanLoaiKhuon(k.loai)}</span>}
               {chuKichThuoc(k.dai_cm, k.rong_cm) && (
                 <span className="khsx-khuon__kt">{chuKichThuoc(k.dai_cm, k.rong_cm)}</span>
@@ -1321,6 +1340,7 @@ function KhuonCuaBuoc({
         <span className="khsx-val-text">Chưa gán khuôn</span>
       )}
 
+      {daGui && <span className="khsx-field__hint" role="status">{daGui}</span>}
       {canUpdate && (moTaoMoi ? (
         <div className="khsx-khuon__form">
           <label className="khsx-field">
@@ -1347,6 +1367,10 @@ function KhuonCuaBuoc({
               </select>
             </label>
           )}
+          <label className="khsx-field">
+            <span className="khsx-field__label">Ngày cần khuôn</span>
+            <ChonNgay className="khsx-input-std" required value={ngayCan} onChange={setNgayCan} />
+          </label>
           <div className="khsx-khuon__kich-thuoc">
             <label className="khsx-field">
               <span className="khsx-field__label">Dài (cm)</span>
@@ -1358,7 +1382,7 @@ function KhuonCuaBuoc({
             </label>
           </div>
           <div className="khsx-khuon__form-nut">
-            <Button variant="primary" onClick={taoMoi} loading={dangTao}>Tạo khuôn</Button>
+            <Button variant="primary" onClick={taoMoi} loading={dangTao}>Gửi yêu cầu mua</Button>
             <Button variant="ghost" onClick={() => { setMoTaoMoi(false); setLoi(null); }}>Huỷ</Button>
           </div>
           {loi && <div className="khsx-alert" role="alert">{loi}</div>}
@@ -1390,7 +1414,7 @@ function KhuonCuaBuoc({
               }}
             />
             <Button variant="secondary" onClick={() => { setMoTaoMoi(true); setTenMoi(tenSanPham); }}>
-              + Làm khuôn mới
+              Yêu cầu mua khuôn
             </Button>
           </div>
           {/* Nói THÀNH LỜI bộ lọc mà server đã áp (`lsx_service.khuon_chon_duoc`: khách của lệnh +
