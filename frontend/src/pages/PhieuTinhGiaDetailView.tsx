@@ -3175,8 +3175,9 @@ function ComponentModal({
               <div className="rc-sec__title">
                 <span className="tg-step-badge">2</span> Giấy nguyên
               </div>
-              {/* Giấy + Sóng chọn MỘT lần cho sản phẩm (24/10/2026), cùng hàng khổ nguyên. Định lượng
-                  và giá đọc từ danh mục; lệnh sản xuất tự dựng khâu chuẩn bị giấy theo kho. */}
+              {/* Giấy + Sóng chọn MỘT lần cho sản phẩm (24/10/2026). Định lượng và giá đọc từ danh
+                  mục; lệnh sản xuất tự dựng khâu chuẩn bị giấy theo kho. Hai hàng, mỗi hàng hai ô:
+                  bốn ô một hàng thì tên giấy, tên sóng bị cắt. */}
               <div className="tg-grid">
                 <OGiaySong
                   giays={giays}
@@ -3189,7 +3190,7 @@ function ComponentModal({
                     Công ty luôn cấp giấy, và engine đã thôi đọc cờ đó. Để lại ô mà engine không
                     nghe là tệ hơn không có ô: người tính giá tick "Khách cấp", nhìn thấy nó lưu
                     được, rồi phiếu vẫn tính đủ tiền giấy. */}
-                <div className="tg-span-3">
+                <div className="tg-span-6">
                   <NumField
                     label="Dài nguyên"
                     value={c.kho_nguyen_dai}
@@ -3198,7 +3199,7 @@ function ComponentModal({
                     suffix="mm"
                   />
                 </div>
-                <div className="tg-span-3">
+                <div className="tg-span-6">
                   <NumField
                     label="Rộng nguyên"
                     value={c.kho_nguyen_rong}
