@@ -1740,6 +1740,13 @@ function toLotPick(a: StockAllocationLine, catalog: StockLot[]): LotPick {
 }
 
 /** Dòng phiếu xuất có phần lấy từ lô VÀ phần quá tồn: phần có lô có giá, phần kia chưa. */
+/** "= 148 kg": số kho đếm của dòng nhập/xuất theo đơn vị khác đơn vị kho (keo nhập thùng, kho đếm kg). */
+function soKhoDong(l: StockVoucherLine): string | null {
+  if (l.sl_goc == null || !l.don_vi_goc || l.sl_goc <= 0) return null;
+  if (l.don_vi_goc === l.dvt) return null;
+  return `= ${fmtQty(l.sl_goc)} ${tenDv(l.don_vi_goc)}`;
+}
+
 function amMotPhan(l: StockVoucherLine): boolean {
   return !!l.xuat_am && (l.sl_xuat_am ?? 0) > 0 && (l.sl_xuat_am ?? 0) < l.so_luong - 1e-9;
 }
@@ -3246,6 +3253,7 @@ export function VoucherDrawer({
         dvt: tenDonVi(l.dvt) ?? l.dvt,   // TÊN có dấu (tờ/bản kẽm) thay MÃ (to/kem) — khớp bản in điều chuyển
         soLuongChungTu: req?.lines.find((x) => x.id === l.request_line_id)?.sl_duyet ?? null,
         soLuong: l.so_luong,
+        soKho: soKhoDong(l),
         donGia: canViewCost ? l.don_gia : null,
         thanhTien: canViewCost ? l.thanh_tien : null,
         chuaGiaGoc: canViewCost && !!l.chua_gia_goc,
@@ -3590,7 +3598,10 @@ export function VoucherDrawer({
                                   <span className="kna-dv">/ {fmtQty(l.so_luong)}</span>
                                 </span>
                               ) : (
-                                <SoA so={l.so_luong} dv={tenDv(l.dvt)} />
+                                <>
+                                  <SoA so={l.so_luong} dv={tenDv(l.dvt)} />
+                                  {soKhoDong(l) && <span className="kna-dv kna-dv--duoi">{soKhoDong(l)}</span>}
+                                </>
                               )}
                             </td>
                             {hienGia && (

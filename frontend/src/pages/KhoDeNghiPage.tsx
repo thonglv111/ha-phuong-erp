@@ -1282,6 +1282,8 @@ export function TaoYeuCauP2({
         hangLoai={l.hang_loai}
         hangId={l.hang_id}
         gon
+        // Xuất: đơn vị thêm chỉ hiện khi kho còn lô đếm theo nó (kho đếm theo ĐVT chính).
+        nhomDangTon={loai === "XUAT" ? (ton[`${l.hang_loai}:${l.hang_id}`] ?? []).map((x) => x.don_vi_goc).filter((g): g is string => !!g) : undefined}
         value={l.dvt}
         // Ô đang trống mà đổi = ô TỰ ĐIỀN đơn vị gốc, không phải người gõ:
         // không tính là đang nhập dở (đóng ngăn khỏi hỏi "Bỏ nội dung…").
