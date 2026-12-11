@@ -27,3 +27,34 @@ def test_dat_mot_nua_con_thieu_phan_con_lai(db, svc, customer):
     _phieu_mua(db, hang=("giay", g.id), so_luong=500, unit="kg", ngay_ve=MAI)
     thieu = _thieu(svc, g)
     assert 4_200 < thieu < 4_400                          # 9.000 − ~4.722 tờ
+
+
+def _keo_can_100kg(db, customer, ma):
+    from app.models.vat_lieu_kho import VatTuInAn
+    from tests.test_ke_hoach_vat_tu import _buoc_dau, _khai_vat_tu
+
+    g = _giay(db, ma=f"G-{ma}")
+    vt = VatTuInAn(ma=ma, ten=f"Keo {ma}", don_vi_gia="kg", don_vi_them=["thung"])
+    db.add(vt)
+    db.commit()
+    l = _lenh(db, customer, ma=f"LSX-{ma}", giay_id=g.id, so_to_nguyen=100, han=MAI)
+    _khai_vat_tu(db, _buoc_dau(db, l), vt, 100)
+    return vt
+
+
+def _thieu_keo(svc, vt) -> float:
+    n = next(x for x in svc.can_doi()["items"] if (x["hang_loai"], x["hang_id"]) == ("vat_tu", vt.id))
+    return sum(d["thieu"] for d in n["dong"])
+
+
+def test_keo_dat_thung_co_ty_le_thi_du_chua_co_ty_le_van_thieu(db, svc, customer):
+    from app.models.purchase import PurchaseRequestLine
+
+    vt = _keo_can_100kg(db, customer, "KEO-KH1")
+    p = _phieu_mua(db, hang=("vat_tu", vt.id), so_luong=10, unit="thung", ngay_ve=MAI)
+    assert _thieu_keo(svc, vt) == pytest.approx(100)          # chưa có tỷ lệ ⇒ không đoán
+    ln = db.query(PurchaseRequestLine).filter(PurchaseRequestLine.purchase_request_id == p.id).one()
+    ln.quy_doi = 15
+    db.commit()
+    svc.__dict__.pop("_nho_quy_kho", None)
+    assert _thieu_keo(svc, vt) == pytest.approx(0, abs=1e-6)   # 10 thùng × 15 = 150 kg ≥ 100
