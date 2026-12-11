@@ -472,6 +472,8 @@ lệnh, tên món, mã phiếu mua.
 Cột Đã có cộng ba phần: đã cấp cho xưởng, đang giữ trong kho, đang giữ ở hàng sắp về. Các tình trạng khác:
 \q{Đang mua} (đã có phiếu mua chưa về), \q{Chờ hàng về} (đã giữ phần hàng sắp về), \q{Có trong kho} (đã giữ đủ), \q{Đã
 cấp cho xưởng}, \q{Nên nhả hàng} (lệnh hết việc mà còn giữ hàng), \q{Chưa tính được} (thiếu số để tính nhu cầu).
+Hàng đang mua đặt bằng đơn vị khác với kho (keo đặt thùng, giấy đặt kg) được đổi ra đơn vị kho theo tỷ lệ ghi trên đơn
+mua rồi mới trừ vào đúng ô nhu cầu. Đơn chưa ghi tỷ lệ thì chưa trừ được nên dòng vẫn báo thiếu.
 \oo{Xuất Excel} lấy đúng các dòng đang lọc.
 
 \Needspace*{14\baselineskip}
