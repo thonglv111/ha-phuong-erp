@@ -21522,6 +21522,38 @@ def _migrate_lsx_nhieu_khuon(db: Session) -> None:
 MIGRATIONS.append(("0515_lsx_nhieu_khuon", _migrate_lsx_nhieu_khuon))
 
 
+def _migrate_khuon_lam_moi_tu_lan_ghi(db: Session) -> None:
+    """0516 (12/12/2026) — "Khuôn mới" của khoán chỉ tính cho khuôn do một lệnh làm mới
+    (`khuon_be.lam_moi_lsx_id`). Khuôn đã có lần ghi sản lượng TRƯỚC nâng cấp mà chưa có cột này thì
+    gán `lam_moi_lsx_id` = lệnh của lần ghi đầu tiên dùng khuôn đó, để lần ghi đã tính "Khuôn mới"
+    vẫn ra "Khuôn mới" và tổng tiền kỳ không đổi. Khuôn chưa từng chạy để trống (khuôn khai tay: giá
+    khuôn cũ). Không đè khuôn đã có giá trị. Idempotent."""
+    insp = inspect(db.get_bind())
+    tables = set(insp.get_table_names())
+    if not {"khuon_be", "san_xuat_batch", "san_xuat_cong_viec", "lsx_cong_doan"} <= tables:
+        return
+    if "lam_moi_lsx_id" not in _existing_columns(insp, "khuon_be"):
+        return
+    dung = "lc.khuon_be_id = khuon_be.id"
+    if "lsx_cong_doan_khuon" in tables:
+        dung = (f"({dung} OR EXISTS (SELECT 1 FROM lsx_cong_doan_khuon k "
+                "WHERE k.buoc_id = lc.id AND k.khuon_be_id = khuon_be.id))")
+    lan_dau = (
+        "SELECT lc.lsx_id FROM san_xuat_batch b "
+        "JOIN san_xuat_cong_viec cv ON cv.id = b.cong_viec_id "
+        "JOIN lsx_cong_doan lc ON lc.id = cv.lsx_cong_doan_id "
+        f"WHERE {dung} ORDER BY b.bat_dau, b.id LIMIT 1"
+    )
+    db.execute(text(
+        f"UPDATE khuon_be SET lam_moi_lsx_id = ({lan_dau}) "
+        f"WHERE lam_moi_lsx_id IS NULL AND ({lan_dau}) IS NOT NULL"
+    ))
+    db.commit()
+
+
+MIGRATIONS.append(("0516_khuon_lam_moi_tu_lan_ghi", _migrate_khuon_lam_moi_tu_lan_ghi))
+
+
 def _migrate_dong_mua_quy_doi(db: Session) -> None:
     """0521 (12/12/2026) — hai cột NULL trên `purchase_request_lines`: `quy_doi` (1 ĐVT dòng = bao nhiêu
     ĐVT chính của vật tư khác) và `gia_theo` (NULL = giá theo ĐVT dòng, "m2" = giá một mét vuông của sóng).
