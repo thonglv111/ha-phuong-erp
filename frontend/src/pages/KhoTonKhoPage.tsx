@@ -1447,12 +1447,19 @@ export function MaterialRow({
         return (
           <td key={c.key} className="n">
             {g.total < 0 ? <span className="tkh-do">{fmtQty(quy(g.total))}</span> : fmtQty(quy(g.total))}
-            {dvChon?.ty_le && g.total > 0 && Math.floor(g.total / dvChon.ty_le) > 0 && g.total % dvChon.ty_le > 1e-9 && (
-              <div className="lds-mu3" title="Đơn vị mua của lô, kho vẫn đếm theo đơn vị chính">
-                {Math.floor(g.total / dvChon.ty_le).toLocaleString("vi-VN")} {dvChon.ten} và{" "}
-                {(Math.round((g.total % dvChon.ty_le) * 1000) / 1000).toLocaleString("vi-VN")} {g.donViXem[0]?.ten} lẻ
-              </div>
-            )}
+            {(() => {
+              // Chia xong làm tròn trước khi lấy phần lẻ: 148 ÷ 14,8 trong số thực ra 9,9999… nên chia dư trực tiếp sẽ ra "14,8 kg lẻ".
+              const tyLe = dvChon?.ty_le;
+              if (!tyLe || g.total <= 0) return null;
+              const thung = Math.floor(g.total / tyLe + 1e-9);
+              const le = Math.round((g.total - thung * tyLe) * 1000) / 1000;
+              if (thung <= 0 || le <= 0) return null;
+              return (
+                <div className="lds-mu3" title="Đơn vị mua của lô, kho vẫn đếm theo đơn vị chính">
+                  {thung.toLocaleString("vi-VN")} {dvChon?.ten} và {le.toLocaleString("vi-VN")} {g.donViXem[0]?.ten} lẻ
+                </div>
+              );
+            })()}
           </td>
         );
       // Phép tính: Đang có − Sắp xuất + Sắp về = Dự kiến còn.

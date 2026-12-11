@@ -355,8 +355,8 @@ export function PurchaseFormDrawer({
             <span title={line.de_nghi ? "Đơn vị nhà cung cấp bán" : "Đơn vị do bộ phận đề nghị khai"}>{dv}</span>
           )}
           {needTyLe && chinh && (
-            <div className="dfa-duoi dfa-duoi--1" title="Tỷ lệ chỉ ghi lúc mua, kho vẫn đếm theo đơn vị chính">
-              1 {dv} ={" "}
+            <div className="dfa-duoi dfa-tyle" title="Tỷ lệ chỉ ghi lúc mua, kho vẫn đếm theo đơn vị chính">
+              <span>1 {dv} =</span>
               <OGoDinhDang
                 className="dfa-ty-le"
                 inputMode="decimal"
@@ -365,8 +365,8 @@ export function PurchaseFormDrawer({
                 onChange={(e) => setLine(index, {
                   quy_doi: Number(e.target.value.replace(",", ".").replace(/[^\d.]/g, "")) || null,
                 })}
-              />{" "}
-              {chinh.ten}
+              />
+              <span>{chinh.ten}</span>
             </div>
           )}
         </td>
