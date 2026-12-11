@@ -3095,12 +3095,13 @@ export interface LsxCongDoan {
    *  chiều lọc thứ hai của ô chọn dao. Ba field `khuon_be_*` server ghép sẵn (id · mã · tên) —
    *  màn khỏi phải tra danh mục Khuôn. */
   requires_tooling: boolean; tooling_types: string[];
-  khuon_be_id: number | null;
-  khuon_be_ma: string | null;
-  khuon_be_ten: string | null;
+  /** Các khuôn đã gán cho bước (mg 0515), theo thứ tự kế hoạch chọn. */
+  khuons: KhuonCuaBuoc[];
   /** Ý ĐỊNH của sale về khuôn, chép từ phiếu tính giá lúc dựng lệnh. */
   khuon_nguon: "co_san" | "lam_moi" | null;
   khuon_phi: number;
+  /** Khuôn sale định LÀM MỚI (không có tiền) — để so với khuôn kế hoạch đã gán. */
+  khuon_du_kien?: KhuonDuKien[];
   // Đơn vị VÀO ≠ RA là chuyện thường ở bế/xén — hệ số quy đổi nối hai đầu.
   so_luong_vao: number; so_luong_ra: number;
   don_vi_vao: string; don_vi_ra: string; he_so_quy_doi: number;
@@ -3167,8 +3168,8 @@ export interface LsxCongDoanBody {
   /* `bat_buoc` GỠ 07/09/2026 — server không nhận nữa, mọi bước routing đều bắt buộc (mg 0275). */
   loai_buoc?: LsxLoaiBuoc;
   department_id?: number | null; may_id?: number | null;
-  /** Con dao của bước (`khuon_be.id`). null = bỏ gán. */
-  khuon_be_id?: number | null;
+  /** Các khuôn của bước (`khuon_be.id`) theo thứ tự chọn. `[]` = bỏ hết, không gửi = giữ nguyên. */
+  khuon_be_ids?: number[];
   so_luong_vao?: number; so_luong_ra?: number;
   don_vi_vao?: string; don_vi_ra?: string; he_so_quy_doi?: number;
   hao_hut?: number; hao_hut_pct?: number; so_luot_chay?: number;
@@ -10349,10 +10350,31 @@ export interface KhuonBeRow {
 }
 
 /** 1 con dao chọn được cho bước của một lệnh — server đã lọc theo khách của lệnh. */
+/** Một khuôn đã gán cho bước lệnh. */
+export interface KhuonCuaBuoc {
+  id: number;
+  ma: string;
+  ten: string;
+  loai: string | null;
+  dai_cm: number | null;
+  rong_cm: number | null;
+}
+
+/** Khuôn sale định làm mới, chép từ phiếu tính giá (không chứa tiền). */
+export interface KhuonDuKien {
+  nguon: "lam_moi" | "co_san";
+  khuon_be_id: number | null;
+  loai: string | null;
+  dai_cm: number | null;
+  rong_cm: number | null;
+}
+
 export interface KhuonChonDuoc {
   id: number;
   ma: string;
   ten: string;
+  dai_cm?: number | null;
+  rong_cm?: number | null;
   /** `khuon_be` | `khuon_ep` | `khung_lua` — CÙNG bộ mã với `cong_doan.tooling_type`.
    *  null = dao khai trước mg 0205, chưa ai phân loại — VẪN hiện ở mọi bước, giấu đi là bắt
    *  người ta đi làm lại con dao đang nằm trên kệ. */
@@ -11770,8 +11792,7 @@ export interface LenhSxRoutingNode {
    *  chính là thế "cần dao mà chưa chốt", thứ đang chặn ở cửa Sẵn sàng lập kế hoạch. */
   can_khuon: boolean;
   khuon_da_nhan: boolean;
-  khuon_be_ma: string | null;
-  khuon_be_ten: string | null;
+  khuons: KhuonCuaBuoc[];
   /** Số không đạt KCS ghi trên chính bước này (12/10/2026). */
   kcs_khong_dat?: number;
   /** Số tốt tổ đã ghi ở bước (13/10/2026) — so với `so_luong_ra`. Bước ghép: số cả ca. */
@@ -15439,7 +15460,7 @@ export const api = {
     /** Nhánh "làm dao mới" — KHÔNG gửi khách: server lấy từ chính lệnh, khỏi lệch. */
     taoKhuonChoLenh(
       token: string, id: number,
-      body: { ten: string; loai: string | null },
+      body: { ten: string; loai: string | null; dai_cm?: number | null; rong_cm?: number | null },
     ): Promise<KhuonChonDuoc> {
       return authed<KhuonChonDuoc>(`/api/lsx/${id}/khuon-moi`, token, {
         method: "POST",
