@@ -9,6 +9,7 @@
 // công đoạn" duy nhất ở bảng, nên người dùng không phải nhớ mình đang ở tầng lưu nào.
 //
 // Năng suất là snapshot chỉ đọc từ máy hoặc định mức đầu việc; người dùng chỉ nhập đè thời gian.
+import { chuLoaiKhuon } from "../lib/loaiKhuon";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { LSX_LOAI_BUOC_LENH, type LsxLoaiBuoc } from "../api/client";
 import type { TgcTrangThaiViec } from "../api/thueGiaCong";
@@ -1175,13 +1176,6 @@ export function LsxBuocDrawer({
   );
 }
 
-/** Nhãn loại dụng cụ — khớp `khuon_be.LOAI_KHUON`. 01/10/2026: chỉ còn khuôn bế (ép kim / khung
- *  lụa đã gỡ; máy chủ không bật cờ "phải chốt khuôn" cho hai loại đó nên thẻ này không mở ra với
- *  chúng). Dòng chưa phân loại (`loai = null`) rơi về chữ chung. */
-const NHAN_TOOLING: Record<string, string> = {
-  khuon_be: "khuôn bế",
-};
-
 /** Khối KHUÔN của một bước */
 function KhuonCuaBuoc({
   row,
@@ -1207,12 +1201,12 @@ function KhuonCuaBuoc({
   const [dangTao, setDangTao] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
 
-  const nhanLoai = NHAN_TOOLING[row.tooling_type ?? ""] ?? "khuôn / khung";
+  const nhanLoai = chuLoaiKhuon(row.tooling_types);
 
   const chonDuoc = useMemo(() => {
     const ds = khuonRefs ?? [];
-    return ds.filter((k) => !row.tooling_type || !k.loai || k.loai === row.tooling_type);
-  }, [khuonRefs, row.tooling_type]);
+    return ds.filter((k) => !row.tooling_types.length || !k.loai || row.tooling_types.includes(k.loai));
+  }, [khuonRefs, row.tooling_types]);
 
   // Ô chọn là `<Select>` gõ-lọc (bỏ dấu), không phải `<select>` gốc: kho dao của một khách lặp
   // lại vẫn tới vài chục con và tên chúng na ná nhau ("hộp bánh 20×20", "hộp bánh 20×25"), cuộn
@@ -1237,7 +1231,7 @@ function KhuonCuaBuoc({
       id: row.khuon_be_id,
       ma: row.khuon_be_ma ?? `#${row.khuon_be_id}`,
       ten: row.khuon_be_ten ?? "",
-      loai: row.tooling_type,
+      loai: row.tooling_types[0] ?? null,
     };
   }, [row, khuonRefs]);
 
@@ -1252,7 +1246,7 @@ function KhuonCuaBuoc({
     setDangTao(true);
     setLoi(null);
     try {
-      onChon(await onTaoMoi({ ten, loai: row.tooling_type }));
+      onChon(await onTaoMoi({ ten, loai: row.tooling_types[0] ?? null }));
       setMoTaoMoi(false);
       setTenMoi("");
     } catch (e) {

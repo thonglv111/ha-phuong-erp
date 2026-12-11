@@ -165,7 +165,7 @@ def _cong_doan_to_dict(cd: CongDoan, tram: dict[str, str] | None = None,
         # Hai cờ dụng cụ: engine dùng để biết bước nào ĐƯỢC PHÉP mang phí khuôn, và để kêu khi
         # bước cần dao mà chưa khai phí. Trước đây engine hoàn toàn không thấy hai cờ này.
         "requires_tooling": bool(cd.requires_tooling),
-        "tooling_type": cd.tooling_type,
+        "tooling_types": list(cd.tooling_types or []),
         # Đơn vị vào/ra khai ở danh mục — engine cần để tra bù hao ĐÚNG đơn vị và biết bước nào là
         # ranh giới quy đổi. Hệ số thì engine tự có (`con`, `so_manh_xa` của chính phiếu).
         "don_vi_vao": cd.don_vi_vao,

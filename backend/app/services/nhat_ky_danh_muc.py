@@ -163,6 +163,7 @@ NHAN: dict[str, str] = {
     "min_charge": "Giá tối thiểu",
     "requires_tooling": "Cần khuôn / kẽm riêng",
     "tooling_type": "Loại dụng cụ",
+    "tooling_types": "Loại khuôn",
     "spoilage_pct": "Tỷ lệ hao",
     "inline_flag": "Chạy nối tuyến (inline)",
     "cong_thuc_gia": "Công thức tính giá",
@@ -301,6 +302,7 @@ GIA_TRI_NHAN: dict[str, dict[str, str]] = {
     # `loai` của Mục thu chi là thu/chi; của khuôn là loại dụng cụ — hai bộ mã không đụng nhau.
     "loai": {**_DUNG_CU, "thu": "Thu", "chi": "Chi"},
     "tooling_type": _DUNG_CU,
+    "tooling_types": _DUNG_CU,
     "nhom": {"prepress": "Trước In", "print": "In", "finishing": "Gia công sau in",
              "other": "Dịch vụ khác"},
     # `tra_bang` giữ lại để đọc dòng nhật ký CŨ — 22/09/2026 nó đổi thành `theo_bac` và bảng
@@ -482,6 +484,8 @@ def anh_chup(obj: Any) -> dict[str, Any]:
     ra.update(_con_cua_cong_viec_khoan(obj))
     if getattr(obj, "__tablename__", "") == "khuon_be":
         _chup_khuon(obj, ra)
+    if getattr(obj, "__tablename__", "") == "cong_doan":
+        ra.pop("tooling_type", None)
     return ra
 
 
@@ -667,10 +671,19 @@ def mo_ta_thay_doi(truoc: dict[str, Any], sau: dict[str, Any], *,
             cu, moi = _ten_don_vi(truong, cu, bang), _ten_don_vi(truong, moi, bang)
         elif truong in GIA_TRI_NHAN:
             nhan_ma = GIA_TRI_NHAN[truong]
-            cu, moi = (nhan_ma.get(v, v) if isinstance(v, str) else v for v in (cu, moi))
+            cu, moi = (_dich_ma(nhan_ma, v) for v in (cu, moi))
         hau = _hau_to(truong, sau, bang)
         dong.append(f"{nhan} {_chu(cu)} → {_chu(moi)}{(' ' + hau) if hau else ''}")
     return dong
+
+
+def _dich_ma(nhan: dict[str, str], v: Any) -> Any:
+    """Mã → chữ; ô chọn NHIỀU (danh sách mã) nối thành một chuỗi chữ."""
+    if isinstance(v, str):
+        return nhan.get(v, v)
+    if isinstance(v, list):
+        return ", ".join(str(nhan.get(x, x)) for x in v) or None
+    return v
 
 
 def _bang_don_vi(obj: Any, truoc: dict[str, Any], sau: dict[str, Any]) -> dict[str, str]:

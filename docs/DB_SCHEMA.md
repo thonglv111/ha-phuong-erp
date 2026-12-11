@@ -3794,7 +3794,9 @@ dùng cho bình bài.
 
 `spoilage_pct` là cột CŨ, chỉ `routing_engine` của hệ tính giá cũ dùng; không có ô nhập và Lệnh SX KHÔNG đọc — hao hụt đi qua bảng bậc `bac_bu_hao` của chính công đoạn (mỗi bậc tự chọn `to`|`pct`).
 
-**Tất cả cột:** `id`, `ma`, `ten`, `ten_hien_thi`, `don_vi_vao`, `don_vi_ra`, `kieu_bu_hao`, `bac_bu_hao`, `nhom`, `nhom_may_cho_phep`, `khoan_ghi_theo`, `allowed_defect_pct`, `allowed_defect_abs`, `che_do_tinh`, `pricing_basis`, `setup_cost`, `setup_time`, `nang_suat`, `run_rate`, `rate_tiers`, `size_tiers`, `first_unit_floor`, `min_charge`, `requires_tooling`, `tooling_type`, `spoilage_pct`, `so_to_bu_hao`, `tru_le_mm`, `inline_flag`, `cong_thuc_gia`, `ghi_chu`, `active`, `created_at`, `updated_at`.
+**Tất cả cột:** `id`, `ma`, `ten`, `ten_hien_thi`, `don_vi_vao`, `don_vi_ra`, `kieu_bu_hao`, `bac_bu_hao`, `nhom`, `nhom_may_cho_phep`, `khoan_ghi_theo`, `allowed_defect_pct`, `allowed_defect_abs`, `che_do_tinh`, `pricing_basis`, `setup_cost`, `setup_time`, `nang_suat`, `run_rate`, `rate_tiers`, `size_tiers`, `first_unit_floor`, `min_charge`, `requires_tooling`, `tooling_type`, `tooling_types`, `spoilage_pct`, `so_to_bu_hao`, `tru_le_mm`, `inline_flag`, `cong_thuc_gia`, `ghi_chu`, `active`, `created_at`, `updated_at`.
+
+`tooling_types` (JSON `list[str]`, nullable — mg `0513`, 12/12/2026) = các LOẠI KHUÔN bước cần dùng khi `requires_tooling` bật, cùng bộ mã với `khuon_be.loai` (`khuon_be`, `khuon_be_noi`, `khuon_ep`, `fim`). Bật cần khuôn thì phải có ít nhất một loại; tắt thì danh sách rỗng. `tooling_type` (một loại) là cột CŨ: mg `0513` chép sang `tooling_types`, từ đó không code nào đọc hay ghi nó.
 
 `tru_le_mm` (INTEGER nullable, mg `0474`, 12/11/2026) = lề trừ MỖI CHIỀU (mm, 0–50) dùng cho Tề sóng: lệnh mới lấy số này làm lề mặc định, khổ sóng cần = khổ in trừ lề (720 × 1020, lề 5 ⇒ 715 × 1015); lệnh đổi được lề của riêng nó (`lsx.quy_cach_json.song_tru_le_mm`). Migration đặt 5 cho dòng hệ thống `TS` nếu còn trống. NULL = không trừ; công đoạn khác để trống.
 

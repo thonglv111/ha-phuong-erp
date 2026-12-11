@@ -14,6 +14,14 @@ export const nhanLoaiKhuon = (ma: string | null | undefined): string =>
 
 export const MA_LOAI_KHUON = Object.keys(LOAI_KHUON_CHON);
 
+/** Chữ thường đứng giữa câu: một loại thì gọi tên ("khuôn ép kim"), nhiều loại thì "khuôn". */
+export function chuLoaiKhuon(loais: readonly string[] | null | undefined): string {
+  const ds = loais ?? [];
+  if (ds.length !== 1) return "khuôn";
+  const nhan = nhanLoaiKhuon(ds[0]);
+  return ds[0] === "fim" ? nhan : nhan.charAt(0).toLowerCase() + nhan.slice(1);
+}
+
 const soCm = (v: number | string) => Number(v).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 
 /** "5,1 × 9,3 cm". Thiếu một cạnh thì rỗng. */

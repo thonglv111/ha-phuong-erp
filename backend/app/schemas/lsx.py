@@ -296,11 +296,11 @@ class LsxCongDoanOut(BaseModel):
     may_ten: str | None = None
     #: Bước đã có việc chạy ở bàn tổ ⇒ ngăn bước khoá ô tổ/máy (đổi máy ở bàn tổ).
     da_bat_dau: bool = False
-    # Hai CỜ đọc từ danh mục Công đoạn — quyết định bước có hỏi khuôn không, và `tooling_type` là
+    # Hai CỜ đọc từ danh mục Công đoạn — quyết định bước có hỏi khuôn không, và `tooling_types` là
     # chiều lọc thứ hai của ô chọn dao. Các field `khuon_be_*` là ẢNH CHỤP mã và tên để bày cho
     # thợ, server ghép sẵn nên màn khỏi tra danh mục Khuôn.
     requires_tooling: bool = False
-    tooling_type: str | None = None
+    tooling_types: list[str] = []
     khuon_be_id: int | None = None
     khuon_be_ma: str | None = None
     khuon_be_ten: str | None = None
@@ -802,7 +802,7 @@ class BuocMacDinhOut(BaseModel):
     #: khung lụa gỡ 01/10/2026). Đi kèm vì ô chọn dao lọc theo đúng hai cờ này — thiếu chúng thì
     #: bước vừa đổi sang công đoạn không cần khuôn vẫn bày kho dao cho tới lúc lưu và nạp lại.
     requires_tooling: bool = False
-    tooling_type: str | None = None
+    tooling_types: list[str] = []
     setup_phut: float
     #: GỢI Ý máy cho công đoạn mới — chỉ có số khi công đoạn khai ĐÚNG MỘT máy còn dùng. Không mâu
     #: thuẫn với đoạn "KHÔNG có `may_id`" ở trên: chỗ đó cấm GHI ĐÈ máy người ta đã chọn, còn đây

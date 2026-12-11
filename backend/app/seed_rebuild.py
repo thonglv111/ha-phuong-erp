@@ -357,7 +357,7 @@ def seed_rebuild_catalog(db: Session) -> None:
                      cong_thuc_gia="so_luong * 400"),
             CongDoan(ma="CD-0006", ten="Bế nổi", nhom="finishing", che_do_tinh="theo_san_luong",
                      pricing_basis="per_other", run_rate=20, requires_tooling=True,
-                     tooling_type="khuon_be", kieu_bu_hao="co_dinh", so_to_bu_hao=30,
+                     tooling_types=["khuon_be"], kieu_bu_hao="co_dinh", so_to_bu_hao=30,
                      nhom_may_cho_phep=["Bế"],
                      don_vi_vao="to", don_vi_ra="cai",
                      cong_thuc_gia="so_luong * 20"),

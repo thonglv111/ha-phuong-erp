@@ -4,6 +4,7 @@
 // trong drawer có SƠ ĐỒ BÌNH BÀI live. Auto + override giữ nguyên. "Tính giá" = create (lần đầu,
 // khi phiếu còn nháp) hoặc update(pid) — BE replace-all + tính lại + snapshot → refresh từ Out.
 // LƯU = TÍNH, và phiếu KHÔNG vào DB cho tới lần lưu đầu tiên (chống phiếu rỗng bỏ lại).
+import { MA_LOAI_KHUON, chuLoaiKhuon } from "../lib/loaiKhuon";
 import BuocVatTu, {
   chipsCua, khoaVatTu, soOChipTrong, type BuocVatTuDong, type DinhMuc,
 } from "./BuocVatTu";
@@ -560,19 +561,9 @@ function humanizeFormula(s: string, tra: TraBien): string {
   });
 }
 
-/** Loại dụng cụ ĐƯỢC PHÉP mang phí khuôn → nhãn hiện cạnh tên bước.
- *
- *  Phải khớp `thanh_phan_engine.TOOLING_CO_PHI` bên backend — lệch là màn hiện ô mà engine bỏ số,
- *  hoặc ngược lại. `kem` (bản kẽm) CỐ Ý VẮNG: nó là vật tư tiêu hao, mỗi bài phơi mới, và tiền nó
- *  đã nằm trong công thức của bước chế bản (`so_kem × đơn giá`) — cho ô nữa là tính hai lần. */
-const DAO_CO_PHI: Record<string, string> = {
-  // 01/10/2026: chỉ còn khuôn bế — ép kim / khung lụa đã gỡ, bước cũ mang hai mã đó không hỏi phí.
-  khuon_be: "khuôn bế",
-};
-
 /** Bước này có cần dao lưu kho không → trả NHÃN loại dao, hoặc `null` nếu không hỏi phí.
  *
- *  Đọc CỜ từ danh mục Công đoạn (`requires_tooling` + `tooling_type`), KHÔNG đoán theo tên bước —
+ *  Đọc CỜ từ danh mục Công đoạn (`requires_tooling` + `tooling_types`), KHÔNG đoán theo tên bước —
  *  tên là chữ người dùng gõ, đổi lúc nào không ai báo. Dòng tự nhập (không gắn danh mục) thì không
  *  có cờ nào để đọc ⇒ không hỏi phí. */
 /** Tên bước để HIỆN. Dòng có gắn danh mục → gọi theo tên SỐNG trong danh mục, nên xưởng đổi tên
@@ -597,11 +588,20 @@ function tinhTrangBuoc(
   return cd.active === false ? "ngung" : null;
 }
 
+/** Loại khuôn bước này cần (rỗng = không hỏi phí). Khớp `thanh_phan_engine.loai_khuon_cua_buoc`. */
+function loaiKhuonCuaBuoc(f: { cong_doan_id: number | null }, congDoans: Row[]): string[] {
+  const cd = f.cong_doan_id == null ? undefined : congDoans.find((x) => x.id === f.cong_doan_id);
+  if (!cd || !cd.requires_tooling) return [];
+  const loais = Array.isArray(cd.tooling_types) ? (cd.tooling_types as string[]) : [];
+  return loais.filter((t) => MA_LOAI_KHUON.includes(t));
+}
+
 function daoCuaBuoc(f: { cong_doan_id: number | null }, congDoans: Row[]): string | null {
   if (f.cong_doan_id == null) return null;
   const cd = congDoans.find((x) => x.id === f.cong_doan_id);
   if (!cd || !cd.requires_tooling) return null;
-  return DAO_CO_PHI[String(cd.tooling_type ?? "")] ?? null;
+  const loais = loaiKhuonCuaBuoc(f, congDoans);
+  return loais.length ? chuLoaiKhuon(loais) : null;
 }
 
 // ------------------------------- Editable model -------------------------------

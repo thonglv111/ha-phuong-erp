@@ -25,6 +25,7 @@ from ..models.cong_doan import (
     CD_BOI, CD_CAT_CUON, CD_HE_THONG, CD_TE_GIAY_IN, CD_TE_SONG, CongDoan, CongDoanMay,
 )
 from ..models.customer import Customer
+from ..models.khuon_be import LOAI_KHUON
 from ..models.lsx import (
     DV_CAI,
     DV_CON,
@@ -108,19 +109,19 @@ _CO_CAU_TOI_THANH_PHAM = frozenset({TRAM_TO, TRAM_CON, TRAM_TAY, TRAM_CAI})
 # Dụng cụ mà bước ở LỆNH phải chốt MỘT CON cụ thể trong kho (`khuon_be_id`). `kem` KHÔNG có mặt
 # (bản kẽm là vật tư tiêu hao, mỗi bài phơi một bản mới nên không có gì để "đi lấy ở kệ").
 #
-# 01/10/2026: CHỈ còn `khuon_be`. Ép kim / khung lụa đã gỡ — công đoạn cũ còn mang hai mã đó là
-# bước BÌNH THƯỜNG ở lệnh (không thẻ "Khuôn của bước", không chặn "Sẵn sàng").
-TOOLING_CO_KHO = frozenset({"khuon_be"})
+# Bốn loại khuôn (12/12/2026) đều phải chốt. `khung_lua` đã gỡ — công đoạn chỉ còn mã đó là bước
+# BÌNH THƯỜNG ở lệnh (không thẻ "Khuôn của bước", không chặn "Sẵn sàng").
+TOOLING_CO_KHO = frozenset(LOAI_KHUON)
 
 
-def can_chot_khuon(requires_tooling, tooling_type) -> bool:
+def can_chot_khuon(requires_tooling, tooling_types: list[str] | None) -> bool:
     """Bước ở lệnh có phải chốt một con khuôn trong kho không.
 
     MỘT chỗ quyết cho mọi màn của lệnh — drawer bước, cửa "Sẵn sàng lập kế hoạch", hồ sơ lệnh,
     điều độ. Các màn đó đọc cờ `requires_tooling` server trả về chứ không tự suy, nên chỉ cần cờ ấy
     đi qua đây là cả hệ nói cùng một câu.
     """
-    return bool(requires_tooling) and tooling_type in TOOLING_CO_KHO
+    return bool(requires_tooling) and any(t in TOOLING_CO_KHO for t in tooling_types or [])
 
 
 def _don_vi_theo_buoc(cd_obj, *, con: int = 1, xa: int = 1,
@@ -1558,7 +1559,7 @@ class LsxService:
                     cd = {"nhom": obj.nhom, "ten": obj.ten,
                           "department_id": self._to_va_may_mac_dinh(obj, may_phieu, obj.nhom)[0],
                           "requires_tooling": obj.requires_tooling,
-                          "tooling_type": obj.tooling_type,
+                          "tooling_types": obj.tooling_types,
                           "don_vi_vao": obj.don_vi_vao, "don_vi_ra": obj.don_vi_ra}
             else:
                 # `_cong_doan_to_dict` không bơm department_id + cờ dụng cụ → lấy thêm.
@@ -1568,7 +1569,7 @@ class LsxService:
                         cd = {**cd,
                               "department_id": self._to_va_may_mac_dinh(obj, may_phieu, obj.nhom)[0],
                               "requires_tooling": obj.requires_tooling,
-                              "tooling_type": obj.tooling_type,
+                              "tooling_types": obj.tooling_types,
                               "don_vi_vao": obj.don_vi_vao, "don_vi_ra": obj.don_vi_ra}
             ten = row.get("ten") or cd.get("ten") or "Công đoạn"
             nhom = cd.get("nhom")
@@ -1579,8 +1580,8 @@ class LsxService:
                 "nhom": nhom,
                 "department_id": cd.get("department_id"),
                 # Cờ dụng cụ của DANH MỤC — nguồn duy nhất cho checklist "thiếu khuôn".
-                "requires_tooling": can_chot_khuon(cd.get("requires_tooling"), cd.get("tooling_type")),
-                "tooling_type": cd.get("tooling_type"),
+                "requires_tooling": can_chot_khuon(cd.get("requires_tooling"), cd.get("tooling_types")),
+                "tooling_types": list(cd.get("tooling_types") or []),
                 # Đặt loại bước NGAY TỪ ĐÂY để màn "lệnh dự kiến" và màn lệnh đã tạo nói cùng một
                 # thứ tiếng — trước đó preview chỉ có cờ thuê-ngoài nên hai màn hiển thị lệch nhau.
                 # Công đoạn mà mọi tổ đã tick đều chưa có máy chạy nó ⇒ bước loại TỔ (23/10/2026).
@@ -2019,10 +2020,10 @@ class LsxService:
         # Nạp cờ dụng cụ theo LÔ (1 query) — bước của lệnh chỉ giữ `cong_doan_id`, mà hỏi lẻ từng
         # bước là N+1 trên màn danh sách lệnh.
         cd_ids = [cd.cong_doan_id for cd in lsx.cong_doans if cd.cong_doan_id]
-        co_dung_cu: dict[int, tuple[bool, str | None]] = {}
+        co_dung_cu: dict[int, tuple[bool, list]] = {}
         if cd_ids:
             co_dung_cu = {
-                r.id: (bool(r.requires_tooling), r.tooling_type)
+                r.id: (bool(r.requires_tooling), list(r.tooling_types or []))
                 for r in self.db.query(CongDoan)
                 .filter(CongDoan.id.in_(set(cd_ids)))
                 .all()
@@ -2031,8 +2032,8 @@ class LsxService:
             {
                 "ten": cd.ten,
                 "nhom": cd.nhom,
-                "requires_tooling": can_chot_khuon(*co_dung_cu.get(cd.cong_doan_id, (False, None))),
-                "tooling_type": co_dung_cu.get(cd.cong_doan_id, (False, None))[1],
+                "requires_tooling": can_chot_khuon(*co_dung_cu.get(cd.cong_doan_id, (False, []))),
+                "tooling_types": co_dung_cu.get(cd.cong_doan_id, (False, []))[1],
             }
             for cd in lsx.cong_doans
         ]
@@ -2156,11 +2157,11 @@ class LsxService:
             # giấy" cho tới lúc lưu.
             "tren_dong_giay": tren_dong_giay(dv_vao, dv_ra, self._tram()),
             # Cờ DỤNG CỤ cũng phải đi kèm, cùng một lẽ với cờ dòng giấy: ô chọn khuôn của bước lọc
-            # kho theo `tooling_type`, mà FE không suy ra được nó từ tên công đoạn. Không trả kèm
+            # kho theo `tooling_types`, mà FE không suy ra được nó từ tên công đoạn. Không trả kèm
             # thì đổi bước Bế sang một công đoạn cần KHUÔN ÉP KIM vẫn thấy thẻ "Khuôn của bước (khuôn
             # bế)" và ô chọn vẫn bày dao bế — sai loại, im lặng, cho tới lúc lưu rồi nạp lại màn.
-            "requires_tooling": can_chot_khuon(cd.requires_tooling, cd.tooling_type),
-            "tooling_type": cd.tooling_type,
+            "requires_tooling": can_chot_khuon(cd.requires_tooling, cd.tooling_types),
+            "tooling_types": list(cd.tooling_types or []),
             "setup_phut": _f(cd.setup_time),
             # GỢI Ý máy, không phải lệnh gán (09/09/2026): máy mặc định của công đoạn (máy còn dùng
             # đứng đầu danh sách, 12/10/2026), và client chỉ áp khi dòng đang TRỐNG máy. Máy người
@@ -3387,10 +3388,10 @@ class LsxService:
             "may_id": cd.may_id, "may_ten": may_names.get(cd.may_id),
             # Hai cờ dụng cụ đọc từ danh mục Công đoạn (KHÔNG suy từ tên bước — tên là chữ người
             # dùng gõ, đặt "Die-cut" hay "Ép kim" đều được). Chúng quyết định bước này có hỏi khuôn
-            # hay không, và `tooling_type` còn là chiều lọc thứ hai của ô chọn dao.
+            # hay không, và `tooling_types` còn là chiều lọc thứ hai của ô chọn dao.
             "requires_tooling": can_chot_khuon(getattr(cd_obj, "requires_tooling", False),
-                                               getattr(cd_obj, "tooling_type", None)),
-            "tooling_type": getattr(cd_obj, "tooling_type", None),
+                                               getattr(cd_obj, "tooling_types", None)),
+            "tooling_types": list(getattr(cd_obj, "tooling_types", None) or []),
             # Con dao của bước + thông tin bày cho thợ. Nạp theo LÔ ở `_khuon_map`, không tra ở đây.
             "khuon_be_id": cd.khuon_be_id,
             **(khuon_map or {}).get(cd.khuon_be_id, {}),

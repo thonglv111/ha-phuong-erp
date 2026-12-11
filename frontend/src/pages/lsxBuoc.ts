@@ -47,10 +47,10 @@ export interface EditRow {
    *  sẵn hai ô đó (23/10/2026). */
   da_bat_dau: boolean;
   /** Hai cờ dụng cụ đọc từ danh mục Công đoạn — CHỈ ĐỌC, không gửi lên. Chúng quyết định bước có
-   *  hỏi khuôn không, và `tooling_type` là chiều lọc thứ hai của ô chọn dao.
+   *  hỏi khuôn không, và `tooling_types` là chiều lọc thứ hai của ô chọn dao.
    *  `khuon_be_id` là thứ người cấu hình lệnh chọn; bốn field còn lại là ảnh chụp để bày cho thợ. */
   requires_tooling: boolean;
-  tooling_type: string | null;
+  tooling_types: string[];
   khuon_be_id: number | null;
   khuon_be_ma: string | null;
   khuon_be_ten: string | null;
@@ -179,7 +179,7 @@ export function toEdit(cd: LsxCongDoan): EditRow {
     may_id: cd.may_id,
     da_bat_dau: !!cd.da_bat_dau,
     requires_tooling: !!cd.requires_tooling,
-    tooling_type: cd.tooling_type ?? null,
+    tooling_types: cd.tooling_types ?? [],
     khuon_be_id: cd.khuon_be_id ?? null,
     khuon_be_ma: cd.khuon_be_ma ?? null,
     khuon_be_ten: cd.khuon_be_ten ?? null,
@@ -362,7 +362,7 @@ export function emptyRow(): EditRow {
   return {
     key: newKey(), id: null, cong_doan_id: null, ten: "", nhom: null, loai_buoc: "may",
     department_id: null, department_ten: null, bo_phan_chon: [], may_id: null, da_bat_dau: false,
-    requires_tooling: false, tooling_type: null, khuon_be_id: null, khuon_be_ma: null,
+    requires_tooling: false, tooling_types: [], khuon_be_id: null, khuon_be_ma: null,
     khuon_be_ten: null,
     khuon_nguon: null, khuon_phi: 0,
     so_luong_vao: "", so_luong_ra: "", don_vi_vao: "to", don_vi_ra: "to",

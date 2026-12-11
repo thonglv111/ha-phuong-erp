@@ -3091,10 +3091,10 @@ export interface LsxCongDoan {
   may_id: number | null; may_ten: string | null;
   /** Bước đã có việc chạy ở bàn tổ ⇒ không đổi tổ/máy ở lệnh nữa (đổi máy ở bàn tổ). */
   da_bat_dau?: boolean;
-  /** Hai CỜ đọc từ danh mục Công đoạn — quyết định bước có hỏi khuôn không; `tooling_type` còn là
+  /** Hai CỜ đọc từ danh mục Công đoạn — quyết định bước có hỏi khuôn không; `tooling_types` còn là
    *  chiều lọc thứ hai của ô chọn dao. Ba field `khuon_be_*` server ghép sẵn (id · mã · tên) —
    *  màn khỏi phải tra danh mục Khuôn. */
-  requires_tooling: boolean; tooling_type: string | null;
+  requires_tooling: boolean; tooling_types: string[];
   khuon_be_id: number | null;
   khuon_be_ma: string | null;
   khuon_be_ten: string | null;
@@ -3214,11 +3214,11 @@ export interface LsxBuocMacDinh {
   /** Cặp đơn vị trên có nằm trên DÒNG GIẤY không — server quyết theo cờ trạm của danh mục Đơn vị.
    *  Phải áp CÙNG LÚC với hai ô đơn vị: cờ là thuộc tính của cặp đơn vị, không phải của dòng. */
   tren_dong_giay: boolean;
-  /** Cờ DỤNG CỤ của công đoạn mới — ô chọn khuôn của bước lọc kho theo `tooling_type`, mà client
+  /** Cờ DỤNG CỤ của công đoạn mới — ô chọn khuôn của bước lọc kho theo `tooling_types`, mà client
    *  không suy ra được nó từ tên. Áp cùng lúc, nếu không thì bước vừa đổi sang công đoạn không cần
    *  khuôn vẫn bày kho dao (nay chỉ còn khuôn bế; ép kim / khung lụa gỡ 01/10/2026). */
   requires_tooling: boolean;
-  tooling_type: string | null;
+  tooling_types: string[];
   setup_phut: number;
   /** GỢI Ý máy của công đoạn mới — chỉ có số khi công đoạn khai ĐÚNG MỘT máy còn dùng. Client chỉ
    *  áp khi dòng đang TRỐNG máy: máy người dùng đã chọn không bị đổi. */

@@ -996,7 +996,7 @@ class XepLichService:
         can_dc = {
             int(r[0]): can_chot_khuon(r[1], r[2])
             for r in self.db.execute(
-                select(CongDoan.id, CongDoan.requires_tooling, CongDoan.tooling_type)
+                select(CongDoan.id, CongDoan.requires_tooling, CongDoan.tooling_types)
                 .where(CongDoan.id.in_(cd_ids))
             ).all()
         } if cd_ids else {}

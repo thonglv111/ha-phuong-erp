@@ -390,7 +390,7 @@ export const CFG_CONG_DOAN: CatalogConfig = {
         const may = Array.isArray(r.may_lam_duoc) ? r.may_lam_duoc.length : 0;
         return doc([
           <span key="m" className={may ? undefined : "lds-mu"}>{may ? `${may} máy` : "Chưa gán máy"}</span>,
-          r.requires_tooling ? <span key="k" className="lds-tag">Cần khuôn bế</span> : null,
+          r.requires_tooling ? <span key="k" className="lds-tag">Cần khuôn</span> : null,
         ]);
       } },
     { key: "vat_tus", label: "Vật tư", w: 120, render: (r) => <VatTuCongDoanO ds={r.vat_tus} /> },
@@ -421,8 +421,9 @@ export const CFG_CONG_DOAN: CatalogConfig = {
     // ── Nguồn nuôi thẳng thời lượng bước ở Lệnh sản xuất ──────────────────────────────────────
     { key: "requires_tooling", label: "Bước này cần khuôn", type: "checkbox",
       group: "Khuôn & dụng cụ",},
-    { key: "tooling_type", label: "Loại khuôn", type: "select", group: "Khuôn & dụng cụ",
-      options: mapOpt(LOAI_KHUON_CHON), nhanCu: LOAI_KHUON_CU, showIf: (f) => !!f.requires_tooling },
+    { key: "tooling_types", label: "Loại khuôn", type: "tick-nhieu", group: "Khuôn & dụng cụ",
+      options: mapOpt(LOAI_KHUON_CHON), nhanCu: LOAI_KHUON_CU, showIf: (f) => !!f.requires_tooling,
+      hint: "Tick mọi loại khuôn bước này dùng, vd bế đứt kèm bế nổi." },
     // Bảng "Đầu việc và định mức của tổ" GỠ 18/09/2026 (mg `0320`) — công đoạn là CÔNG NGHỆ, việc
     // của tổ khai ở danh mục Công việc khoán. Vật tư (nền BOM) chuyển sang tab "Vật tư" bên dưới.
     { key: "vat_tus", label: "Vật tư công đoạn tiêu thụ", type: "vat-tu-cong-doan", group: "Vật tư" },
@@ -488,13 +489,10 @@ export const CFG_CONG_DOAN: CatalogConfig = {
       || (Array.isArray(khoan.gia_theo_to) && khoan.gia_theo_to.length > 0)
       || phatSinh.length > 0;
     body.khoan = coCauHinh ? { ...khoan, viec_phat_sinh: phatSinh } : null;
-    // Bỏ tick "cần khuôn" thì ô Loại dụng cụ bị `showIf` ẩn ⇒ không nằm trong body ⇒ backend giữ
-    // giá trị cũ. Xoá thẳng ở đây, không thì công đoạn hiện "không cần khuôn" mà vẫn đeo nhãn
-    // "Khuôn bế" trong dữ liệu.
+    // Bỏ tick "cần khuôn" thì ô Loại khuôn bị `showIf` ẩn ⇒ không nằm trong body ⇒ backend giữ
+    // giá trị cũ. Gửi thẳng danh sách rỗng.
     body.requires_tooling = !!body.requires_tooling;
-    if (!body.requires_tooling) body.tooling_type = null;
-    // Chỉ còn một loại để chọn (khuôn bế) nên tick "cần khuôn" mà để trống ô loại thì hiểu là bế.
-    else if (!body.tooling_type) body.tooling_type = "khuon_be";
+    if (!body.requires_tooling) body.tooling_types = [];
     body.che_do_tinh = "theo_san_luong";
     body.pricing_basis = "per_other";
     body.run_rate = null;

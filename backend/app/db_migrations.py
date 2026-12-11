@@ -21448,3 +21448,27 @@ def _migrate_khuon_kich_thuoc_phu_trach(db: Session) -> None:
 
 
 MIGRATIONS.append(("0512_khuon_kich_thuoc_phu_trach", _migrate_khuon_kich_thuoc_phu_trach))
+
+
+def _migrate_cong_doan_nhieu_loai_khuon(db: Session) -> None:
+    """0513 (12/12/2026) — cột `cong_doan.tooling_types` (JSON `list[str]`): một công đoạn dùng được
+    nhiều loại khuôn. Chép loại đang khai ở `tooling_type` thành danh sách một phần tử; cột cũ GIỮ
+    NGUYÊN (bản code cũ còn phục vụ lúc migration chạy). Idempotent: chỉ điền dòng còn trống."""
+    insp = inspect(db.get_bind())
+    if "cong_doan" not in set(insp.get_table_names()):
+        return
+    cot = _existing_columns(insp, "cong_doan")
+    if "tooling_types" not in cot:
+        db.execute(text("ALTER TABLE cong_doan ADD COLUMN tooling_types JSON"))
+    if "tooling_type" in cot:
+        rows = db.execute(text(
+            "SELECT id, tooling_type FROM cong_doan "
+            "WHERE tooling_types IS NULL AND tooling_type IS NOT NULL AND tooling_type <> ''"
+        )).all()
+        for cd_id, loai in rows:
+            db.execute(text("UPDATE cong_doan SET tooling_types = :v WHERE id = :id"),
+                       {"v": json.dumps([loai]), "id": cd_id})
+    db.commit()
+
+
+MIGRATIONS.append(("0513_cong_doan_nhieu_loai_khuon", _migrate_cong_doan_nhieu_loai_khuon))

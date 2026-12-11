@@ -237,8 +237,17 @@ _DOC_NHOM, _GHI_NHOM = _enum_viet(_NHAN_NHOM, "Nhóm", bi_danh={"che ban": "prep
 _DOC_BU_HAO, _GHI_BU_HAO = _enum_viet(_NHAN_BU_HAO, "Kiểu bù hao")
 # "Khuôn bế" là chữ cũ của "Khuôn bế đứt": file xuất trước 12/12/2026 vẫn nhập được.
 _BI_DANH_KHUON = {"Khuôn bế": "khuon_be"}
-_DOC_DUNG_CU, _GHI_DUNG_CU = _enum_viet(NHAN_LOAI_KHUON, "Loại dụng cụ", bi_danh=_BI_DANH_KHUON)
 _DOC_LOAI_KHUON, _GHI_LOAI_KHUON = _enum_viet(NHAN_LOAI_KHUON, "Loại khuôn", bi_danh=_BI_DANH_KHUON)
+
+
+def _doc_nhieu_loai_khuon(gt: Any, ctx: NguCanh) -> list[str] | None:
+    """Ô "Khuôn bế đứt, Khuôn bế nổi" → danh sách mã. Trống ⇒ None (giữ nguyên khi cập nhật)."""
+    manh = [m.strip() for m in str(gt or "").split(",") if m.strip()]
+    return [_DOC_LOAI_KHUON(m, ctx) for m in manh] or None
+
+
+def _ghi_nhieu_loai_khuon(gt: Any, ctx: NguCanh) -> str | None:
+    return ", ".join(_GHI_LOAI_KHUON(m, ctx) for m in gt or []) or None
 
 
 CO_ACTIVE = Cot(NHAN_TRANG_THAI, "active", kieu="bool", rong=12)
@@ -619,7 +628,8 @@ CONG_DOAN = CatalogExcelSpec(
         *_cot_nhieu_to(nhan="Mã tổ phụ trách", nhan_ten="Tên tổ phụ trách",
                        nhan_cu=("Tổ phụ trách",)),
         Cot("Cần dụng cụ", "requires_tooling", kieu="bool", rong=14),
-        Cot("Loại dụng cụ", "tooling_type", doc=_DOC_DUNG_CU, ghi=_GHI_DUNG_CU, rong=16),
+        Cot("Loại khuôn", "tooling_types", doc=_doc_nhieu_loai_khuon, ghi=_ghi_nhieu_loai_khuon,
+            rong=30, nhan_cu=("Loại dụng cụ",)),
         Cot("Ghi chú", "ghi_chu", rong=32),
         CO_ACTIVE,
     ),

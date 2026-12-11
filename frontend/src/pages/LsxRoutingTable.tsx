@@ -359,7 +359,7 @@ export function LsxRoutingTable({
       try {
         const m = await onMacDinhBuoc(id);
         const rowCu = rowsRef.current.find((r) => r.key === key);
-        const loaiCu = rowCu?.tooling_type ?? null;
+        const loaiCu = rowCu?.tooling_types ?? [];
         // Máy GỢI Ý: chỉ điền khi dòng đang TRỐNG máy và không phải bước tổ. Cách đo giờ chạy và
         // tốc độ đều treo ở cặp (công đoạn × máy), nên bước trống máy thì bảng bóc tách thời gian
         // ra "—" mãi. Máy gợi ý là máy mặc định của công đoạn (máy còn dùng đứng đầu danh sách) —
@@ -392,8 +392,8 @@ export function LsxRoutingTable({
           // chỉ thấy dao của bước cũ. `khuon_be_id` PHẢI reset theo: con dao đang gán là của công đoạn cũ,
           // giữ lại là bước mang dao sai loại xuống xưởng.
           requires_tooling: !!m.requires_tooling,
-          tooling_type: m.tooling_type ?? null,
-          ...((m.tooling_type ?? null) === loaiCu ? {} : {
+          tooling_types: m.tooling_types ?? [],
+          ...((m.tooling_types ?? []).some((t) => loaiCu.includes(t)) ? {} : {
             khuon_be_id: null, khuon_be_ma: null, khuon_be_ten: null,
           }),
           he_so_quy_doi: m.he_so_quy_doi > 1 ? String(m.he_so_quy_doi) : "",

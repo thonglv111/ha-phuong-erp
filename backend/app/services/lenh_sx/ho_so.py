@@ -309,7 +309,7 @@ def _buoc_can_khuon(db: Session, buocs: list[LsxCongDoan]) -> set[int]:
     can = {
         cd_id
         for cd_id, co, loai in db.execute(
-            select(CongDoan.id, CongDoan.requires_tooling, CongDoan.tooling_type)
+            select(CongDoan.id, CongDoan.requires_tooling, CongDoan.tooling_types)
             .where(CongDoan.id.in_(ids))
         )
         if can_chot_khuon(co, loai)
