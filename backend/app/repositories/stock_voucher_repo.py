@@ -11,11 +11,13 @@ from ..models.stock_request import StockRequest
 from ..models.stock_voucher import (
     VOUCHER_DRAFT,
     VOUCHER_NHAP,
+    VOUCHER_POSTED,
     VOUCHER_XUAT,
     StockVoucher,
     StockVoucherAttachment,
     StockVoucherLine,
 )
+from ..phan_he import XUAT_KHO_AM, tat
 from ..services.kho_giay import co_don_vi_goc
 from .loc_danh_sach import dk_khoang_ngay
 
@@ -234,6 +236,65 @@ class StockVoucherRepository:
         for req_id, vid in rows:
             out.setdefault(req_id, vid)  # đã sắp desc → phần tử đầu mỗi req là mới nhất
         return out
+
+    # --- Xuất quá tồn (cờ `xuat_kho_am`) ------------------------------------
+    # DÒNG XUẤT ÂM = dòng của phiếu XUẤT đã ghi sổ mà `lot_id` trống. Khoá một món:
+    # `(kho_id, hang_loai, hang_id, kho_rong, kho_dai, don_vi_goc)`.
+
+    @staticmethod
+    def _dk_xuat_am(kho_id: int | None) -> list:
+        L = StockVoucherLine
+        conds = [L.lot_id.is_(None), StockVoucher.loai == VOUCHER_XUAT,
+                 StockVoucher.trang_thai == VOUCHER_POSTED]
+        if kho_id is not None:
+            conds.append(StockVoucher.kho_id == kho_id)
+        return conds
+
+    def dong_xuat_am(self, *, kho_id: int | None = None, khoa: tuple | None = None,
+                     den_ngay: date | None = None, khoa_dong: bool = False) -> list[StockVoucherLine]:
+        """Các dòng xuất còn âm, cũ trước. `khoa_dong` ⇒ khoá dòng (FOR UPDATE) để hai phiếu nhập
+        cùng lúc không bù một dòng hai lần. Cờ tắt ⇒ rỗng."""
+        if tat(XUAT_KHO_AM):
+            return []
+        L = StockVoucherLine
+        conds = self._dk_xuat_am(kho_id)
+        if khoa is not None:
+            k_kho, loai, hid, kr, kd, goc = khoa
+            conds += [StockVoucher.kho_id == k_kho, L.hang_loai == loai, L.hang_id == hid,
+                      L.kho_rong == kr, L.kho_dai == kd, L.don_vi_goc == goc]
+        if den_ngay is not None:
+            conds.append(StockVoucher.ngay <= den_ngay)
+        stmt = (select(L).join(StockVoucher, StockVoucher.id == L.voucher_id).where(*conds)
+                .order_by(StockVoucher.ngay, StockVoucher.id, L.id))
+        if khoa_dong:
+            stmt = stmt.with_for_update(of=L).execution_options(populate_existing=True)
+        return list(self.db.execute(stmt).scalars())
+
+    def xuat_am_theo_khoa(self, kho_id: int | None = None) -> dict[tuple, float]:
+        """`{(kho_id, loai, id, rộng, dài, đơn vị gốc): Σ sl_goc còn âm}` — một câu. Cờ tắt ⇒ rỗng."""
+        if tat(XUAT_KHO_AM):
+            return {}
+        L = StockVoucherLine
+        cot = (StockVoucher.kho_id, L.hang_loai, L.hang_id, L.kho_rong, L.kho_dai, L.don_vi_goc)
+        rows = self.db.execute(
+            select(*cot, func.sum(L.sl_goc))
+            .join(StockVoucher, StockVoucher.id == L.voucher_id)
+            .where(*self._dk_xuat_am(kho_id))
+            .group_by(*cot)
+        ).all()
+        return {(r[0], r[1], int(r[2]), int(r[3] or 0), int(r[4] or 0), r[5] or ""): float(r[6] or 0)
+                for r in rows}
+
+    def them_dong_tach(self, ln: StockVoucherLine, *, so_luong: float, sl_goc: float) -> StockVoucherLine:
+        """Dòng mới tách ra từ `ln` (chép mọi thứ trừ lô và số lượng). KHÔNG commit."""
+        moi = StockVoucherLine(
+            request_line_id=ln.request_line_id, hang_loai=ln.hang_loai, hang_id=ln.hang_id,
+            so_luong=so_luong, sl_goc=sl_goc, don_gia=ln.don_gia, ghi_chu=ln.ghi_chu, vi_tri=ln.vi_tri,
+            hsd=ln.hsd, lo_goc_id=ln.lo_goc_id, don_vi_goc=ln.don_vi_goc, kho_rong=ln.kho_rong,
+            kho_dai=ln.kho_dai,
+        )
+        ln.voucher.lines.append(moi)
+        return moi
 
     def sum_issued_for_line(self, request_line_id: int, *, exclude_voucher_id: int | None = None) -> float:
         """Tổng số lượng đã ứng vào 1 dòng yêu cầu qua các phiếu ĐÃ GHI SỔ.

@@ -100,6 +100,7 @@ from ..services.stock_voucher_service import (
     MAX_ATTACHMENT_BYTES,
     KhongQuanLyKho,
     StockVoucherError,
+    XuatAmCanXacNhan,
     StockVoucherService,
 )
 from ..tai_len import doc_gioi_han
@@ -206,6 +207,9 @@ def _err(e: StockVoucherError) -> HTTPException:
     # Người không quản lý kho làm phiếu của kho đó (In Hà Phương) là chuyện quyền, không phải dữ liệu sai.
     if isinstance(e, KhongQuanLyKho):
         return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+    # Xuất quá tồn: câu lỗi là câu hỏi, giao diện hỏi lại rồi gọi tiếp với `cho_am=true`.
+    if isinstance(e, XuatAmCanXacNhan):
+        return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
@@ -550,10 +554,11 @@ def post_voucher(
     # ĐÃ GỘP quyền (bỏ SoD): người có quyền lập phiếu (create) tự ghi sổ luôn — không tách "thủ kho
     # lập" & "QL/kế toán chốt sổ" nữa (yêu cầu vận hành: tạo phiếu + ghi sổ cùng 1 quyền).
     user: Annotated[User, Depends(require_permission(MODULE, "create"))],
+    cho_am: bool = Query(default=False, description="Đồng ý xuất quá tồn / lấn phần lệnh khác đang giữ"),
 ) -> StockVoucherOut:
     """Ghi sổ — điểm DUY NHẤT tồn kho thay đổi."""
     try:
-        v = svc.post(voucher_id, user)
+        v = svc.post(voucher_id, user, cho_am=cho_am)
     except StockVoucherError as e:
         raise _err(e) from None
     _bao_san_xuat(db, v)
