@@ -1557,7 +1557,7 @@ function OPhieu({ cot, v, tab, onMoYeuCau }: {
     case "mathang":
       return <td className="n">{v.lines.length}</td>;
     case "tongsl":
-      return <td className="n">{fmtQty(v.lines.reduce((s, l) => s + l.so_luong, 0))}</td>;
+      return <td className="n">{tongSlPhieu(v.lines)}</td>;
     case "giavon":
       return (
         <td className="n">
@@ -2212,3 +2212,18 @@ function GiaTriTon({ value, chuaGiaGoc }: { value: number; chuaGiaGoc: number })
   );
 }
 
+/** Tổng số kho nhận của phiếu, theo ĐƠN VỊ KHO (`sl_goc`): phiếu có thùng và kg không cộng chung một số.
+ *  Nhiều đơn vị thì mỗi đơn vị một dòng. */
+function tongSlPhieu(lines: StockVoucher["lines"]): import("react").ReactNode {
+  const nhom = new Map<string, number>();
+  for (const l of lines) {
+    const dv = l.don_vi_goc || l.dvt || "";
+    nhom.set(dv, (nhom.get(dv) ?? 0) + (l.sl_goc ?? l.so_luong));
+  }
+  const ds = [...nhom.entries()];
+  if (ds.length === 1) {
+    const [dv, so] = ds[0];
+    return <>{fmtQty(so)}{dv ? <> <span className="kna-dv">{tenDonVi(dv) ?? dv}</span></> : null}</>;
+  }
+  return <>{ds.map(([dv, so]) => <div key={dv}>{fmtQty(so)}{dv ? <> <span className="kna-dv">{tenDonVi(dv) ?? dv}</span></> : null}</div>)}</>;
+}

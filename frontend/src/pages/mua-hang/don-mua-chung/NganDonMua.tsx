@@ -660,8 +660,8 @@ function TabMatHang({ row, coHangVe, onMoLenh }: { row: PurchaseRequestRow; coHa
                     )}
                     <td className="n">
                       {so(l.expected_unit_price)}
-                      {l.gia_theo === "m2" && <span className="mh-tag">đ/m²</span>}
-                      {l.discount_percent > 0 && <span className="mh-tag">CK {l.discount_percent}%</span>}
+                      {l.gia_theo === "m2" && <span className="mh-tag mh-tag--duoi">đ/m²</span>}
+                      {l.discount_percent > 0 && <span className="mh-tag mh-tag--duoi">CK {l.discount_percent}%</span>}
                     </td>
                     <td className="n">{l.vat_percent}%</td>
                     <td className="n">{so(l.line_total)}</td>

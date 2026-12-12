@@ -1779,7 +1779,11 @@ class StockVoucherService:
         for ln in voucher.lines:
             if voucher.loai == VOUCHER_NHAP:
                 # NHẬP: đơn giá và số lượng CÙNG ở đơn vị người khai — nhân thẳng, khỏi quy đổi.
-                total += int(round(int(ln.don_gia or 0) * float(ln.so_luong)))
+                lo = self.lots.get(ln.lot_id) if ln.lot_id else None
+                if lo is not None and lo.don_gia_nhap is not None and ln.sl_goc:
+                    total += int(round(float(lo.don_gia_nhap) * float(ln.sl_goc)))   # giá lô giữ đủ lẻ
+                else:
+                    total += int(round(int(ln.don_gia or 0) * float(ln.so_luong)))
             else:
                 # XUẤT: giá của lô theo ĐƠN VỊ GỐC nên phải nhân với `sl_goc`, không phải
                 # `so_luong` — nhân nhầm là giá vốn lệch đúng bằng hệ số quy đổi.

@@ -299,6 +299,9 @@ def _serialize(v, *, svc: StockVoucherService, db: Session, can_view_cost: bool,
             lot = lot_map.get(ln.lot_id) if ln.lot_id else None
             unit = int(ln.don_gia or 0)
             thanh_tien = int(round(unit * float(ln.so_luong)))
+            # Đã ghi sổ: tiền thật = giá lô (giữ đủ lẻ, sóng giá m²) × số gốc — đơn giá dòng chỉ là số nguyên làm tròn.
+            if lot is not None and lot.don_gia_nhap is not None and ln.sl_goc:
+                thanh_tien = int(round(float(lot.don_gia_nhap) * float(ln.sl_goc)))
             gia_von_total += thanh_tien
             lines.append(StockVoucherLineOut(
                 id=ln.id,

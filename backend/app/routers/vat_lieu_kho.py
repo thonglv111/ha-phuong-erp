@@ -282,6 +282,7 @@ def don_vi_cua_mat_hang(
     hang_id: int,
     svc: Service,
     _: Annotated[User, Depends(_doc_mat_hang)],
+    db: Annotated[Session, Depends(get_db)],
     goc: Annotated[str | None, Query(max_length=16, description=(
         "Giấy: đơn vị gốc của dòng (to ⇒ chỉ họ tờ; đơn vị khác ⇒ họ của nó). Bỏ trống ⇒ gộp họ tờ "
         "+ họ đơn vị giá, mỗi dòng `ds` kèm `goc`/`goc_ten`"))] = None,
@@ -293,10 +294,24 @@ def don_vi_cua_mat_hang(
     kèm `ly_do` để UI khoá ô và chỉ đường về danh mục.
     """
     try:
-        return DonViCuaMatHangOut(**svc.don_vi_cua_mat_hang(
+        ra = DonViCuaMatHangOut(**svc.don_vi_cua_mat_hang(
             hang_loai, hang_id, goc=(goc or "").strip().lower() or None))
     except (VatLieuKhoNotFound, VatLieuKhoValidationError) as e:
         raise loi_http(e) from None
+    _gan_ty_le_cu(db, [ra])
+    return ra
+
+
+def _gan_ty_le_cu(db: Session, ds: list[DonViCuaMatHangOut]) -> None:
+    """Gợi ý tỷ lệ lần mua gần nhất của vật tư khác, MỘT câu hỏi cho cả danh sách."""
+    cap = [(r.hang_loai, r.hang_id) for r in ds if r.hang_loai == "vat_tu"]
+    if not cap:
+        return
+    from ..repositories.purchase_repo import PurchaseRequestRepository
+
+    theo = {(r.hang_loai, r.hang_id): r for r in ds}
+    for _lid, lo, hi, un, q in PurchaseRequestRepository(db).ty_le_cac_dong_cu(cap):   # mới trước cũ sau
+        theo[(lo, hi)].ty_le_cu.setdefault(un, q)
 
 
 @router.get("/mat-hang/don-vi-lo", response_model=DonViNhieuMatHangOut,
@@ -304,6 +319,7 @@ def don_vi_cua_mat_hang(
 def don_vi_nhieu_mat_hang(
     svc: Service,
     _: Annotated[User, Depends(_doc_mat_hang)],
+    db: Annotated[Session, Depends(get_db)],
     cap: str = Query(default="", max_length=8000,
                      description="Các cặp `hang_loai:hang_id` cách nhau dấu phẩy"),
 ) -> DonViNhieuMatHangOut:
@@ -320,9 +336,9 @@ def don_vi_nhieu_mat_hang(
             caps.add((loai, int(so)))
     if len(caps) > 500:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Tối đa 500 mặt hàng một lượt.")
-    return DonViNhieuMatHangOut(
-        items=[DonViCuaMatHangOut(**r) for r in svc.don_vi_nhieu_mat_hang(caps).values()]
-    )
+    items = [DonViCuaMatHangOut(**r) for r in svc.don_vi_nhieu_mat_hang(caps).values()]
+    _gan_ty_le_cu(db, items)
+    return DonViNhieuMatHangOut(items=items)
 
 
 # -- Phiên bản giá giấy (lịch sử) — route custom, KHÔNG theo khuôn danh mục --

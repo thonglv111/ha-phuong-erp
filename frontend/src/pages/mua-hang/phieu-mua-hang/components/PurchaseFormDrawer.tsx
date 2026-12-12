@@ -136,6 +136,8 @@ export function PurchaseFormDrawer({
   const [dsDonVi, setDsDonVi] = useState<Record<string, DonViDungDuoc[]>>({});
   // Đơn vị CHÍNH (nơi kho ghi số) của từng mã — để biết dòng mua theo thùng cần tỷ lệ về kg.
   const [dvChinh, setDvChinh] = useState<Record<string, { ma: string; ten: string }>>({});
+  // Tỷ lệ lần mua gần nhất của từng mặt hàng theo đơn vị mua — chỉ làm chữ mờ ở ô tỷ lệ, không tự điền.
+  const [tyLeCu, setTyLeCu] = useState<Record<string, Record<string, number>>>({});
   const maHang = [...new Set(form.lines
     .filter((l) => coDonViGoc(l.hang_loai) && l.hang_id)
     .map((l) => `${l.hang_loai}:${l.hang_id}`))]
@@ -152,6 +154,7 @@ export function PurchaseFormDrawer({
         .then((r) => {
           if (huy) return;
           setDsDonVi((cu) => ({ ...cu, [k]: r.ds }));
+          if (r.ty_le_cu) setTyLeCu((cu) => ({ ...cu, [k]: r.ty_le_cu! }));
           if (r.don_vi_goc) setDvChinh((cu) => ({ ...cu, [k]: { ma: r.don_vi_goc!, ten: r.don_vi_goc_ten || r.don_vi_goc! } }));
         })
         .catch(() => { /* Không nạp được: dòng khác ĐVT coi là khác họ — không tự gán sai giá. */ });
@@ -211,6 +214,9 @@ export function PurchaseFormDrawer({
     const dvDoi = donViDoiDuoc(ds, line.unit);
     const chinh = line.hang_loai ? dvChinh[`${line.hang_loai}:${line.hang_id}`] : undefined;
     const needTyLe = chon && canTyLe(line, ds, chinh?.ma);
+    const goiYTyLe = line.hang_loai && line.hang_id
+      ? tyLeCu[`${line.hang_loai}:${line.hang_id}`]?.[(line.unit ?? "").trim().toLowerCase()] ?? null
+      : null;
     const soKho = chon ? soKhoUoc(line, ds, chinh) : null;
     const choGiaM2 = chon && giaTheoM2DuocChon(line, ds);
     // Vật tư khác: chọn thêm đơn vị khác nhóm (thùng) hoặc đơn vị chưa khai — server gom vào Đơn vị thêm lúc lưu.
@@ -393,6 +399,8 @@ export function PurchaseFormDrawer({
                 inputMode="decimal"
                 aria-label={`Tỷ lệ 1 ${dv} bằng bao nhiêu ${chinh.ten}`}
                 value={(Number(line.quy_doi) || 0) > 0 ? String(line.quy_doi) : ""}
+                placeholder={goiYTyLe ? String(goiYTyLe) : undefined}
+                title={goiYTyLe ? `Lần mua gần nhất: 1 ${dv} = ${goiYTyLe} ${chinh?.ten ?? ""}` : undefined}
                 onChange={(e) => setLine(index, datTyLe(
                   line, ds, chinh,
                   Number(e.target.value.replace(",", ".").replace(/[^\d.]/g, "")) || null,

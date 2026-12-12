@@ -1758,8 +1758,10 @@ function soNhapKho(b: AllocBlock): number | null {
   const s = b.line.so_nhap_kho;
   if (!s) return null;
   if (b.soKho != null) return b.soKho;
-  if (s.ty_le != null) return Math.round(b.cap * s.ty_le * 1e4) / 1e4;
-  if (s.so != null && b.line.sl_de_nghi > 0) return Math.round((s.so * b.cap / b.line.sl_de_nghi) * 1e4) / 1e4;
+  // Tờ là đếm nguyên (11.926, không phải 11.926,0584); kg và đơn vị khác giữ 4 số lẻ.
+  const le = ["to", "tờ"].includes((s.don_vi ?? "").trim().toLowerCase()) ? 1 : 1e4;
+  if (s.ty_le != null) return Math.round(b.cap * s.ty_le * le) / le;
+  if (s.so != null && b.line.sl_de_nghi > 0) return Math.round((s.so * b.cap / b.line.sl_de_nghi) * le) / le;
   return null;
 }
 
@@ -2729,15 +2731,17 @@ function AllocRow({
   // nhảy theo tỷ lệ; gõ rồi thì giữ số gõ, xoá ô để quay về số tự tính.
   const soKhoHien = isNhap ? soNhapKho(block) : null;
   const soKhoBox = isNhap && l.so_nhap_kho && block.cap > 0 ? (
-    <label className="kna-o-truong">
+    <label className="kna-o-truong kna-o-truong--so">
       <span>Số nhập kho{l.so_nhap_kho.bat_buoc && block.soKho == null ? <> <em>*</em></> : null}</span>
-      <DecimalInput
-        className={`kna-o kna-o--nho kna-o--so${soKhoHien == null ? " kna-o--loi" : ""}`}
-        value={soKhoHien}
-        onChange={(n) => onSoKho(n)}
-        aria-label={`Số nhập kho ${block.matLabel}, tính bằng ${l.so_nhap_kho.ten}`}
-      />
-      <span className="kna-dv"> {l.so_nhap_kho.ten}</span>
+      <div className="kna-o-truong__hang">
+        <DecimalInput
+          className={`kna-o kna-o--nho kna-o--so${soKhoHien == null ? " kna-o--loi" : ""}`}
+          value={soKhoHien}
+          onChange={(n) => onSoKho(n)}
+          aria-label={`Số nhập kho ${block.matLabel}, tính bằng ${l.so_nhap_kho.ten}`}
+        />
+        <span className="kna-dv">{l.so_nhap_kho.ten}</span>
+      </div>
     </label>
   ) : null;
   // Cấp/nhập ÍT HƠN còn phải cấp → BẮT BUỘC nhập lý do; hiện ở ngăn yêu cầu.

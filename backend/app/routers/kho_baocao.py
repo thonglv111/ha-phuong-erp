@@ -200,6 +200,9 @@ def _report_rows(
             # Tiền NHẬP là tiền thật của dòng (khớp NXT + hoá đơn), không phải đơn giá/ĐV gốc đã làm
             # tròn nhân lại: 500 kg quy ra 1.033 tờ thì 5.174 × 1.033 lệch vài trăm đồng.
             tien = round(float(ln.don_gia) * so) if ln.don_gia is not None else None
+            # Giá lô giữ đủ lẻ (sóng giá m²): tiền thật = giá lô × số gốc, không phải đơn giá tờ đã tròn × số tờ.
+            if lot is not None and lot.don_gia_nhap is not None and qty:
+                tien = round(float(lot.don_gia_nhap) * qty)
         else:
             gia_lo = float(lot.don_gia_nhap) if (lot is not None and lot.don_gia_nhap is not None) else None
             price = round(gia_lo) if gia_lo is not None else None

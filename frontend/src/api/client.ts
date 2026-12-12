@@ -12289,6 +12289,8 @@ export interface DonViCuaMatHang {
   ds: DonViDungDuoc[];
   /** Vì sao `ds` rỗng — UI hiện nguyên câu này thay vì im lặng khoá ô. */
   ly_do: string | null;
+  /** Vật tư khác: tỷ lệ của lần mua gần nhất theo từng đơn vị mua (mã thường), chữ mờ gợi ý ô tỷ lệ. */
+  ty_le_cu?: Record<string, number>;
 }
 
 export interface StockVoucherLine {
