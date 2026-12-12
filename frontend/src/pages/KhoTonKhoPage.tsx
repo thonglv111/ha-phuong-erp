@@ -144,7 +144,7 @@ interface MaterialGroup {
   // Số lô khả dụng là thành phẩm KCS CHƯA CÓ giá gốc — `value` đang cộng 0 cho các lô này.
   chuaGiaGoc: number;
   /** Đơn vị xem được của dòng (gốc đứng đầu) + hệ số so với gốc — máy chủ trả, màn chỉ chia. */
-  donViXem: { ma: string; ten: string; he_so: number }[];
+  donViXem: { ma: string; ten: string; he_so: number; ty_le?: number }[];
 }
 
 type TonTab = "ton" | "nhap" | "xuat" | "dc";
@@ -161,7 +161,7 @@ const docLocManPK = (p: URLSearchParams): LocManPK => ({
 });
 const ghiLocManPK = (t: LocManPK) => ({ ...kyLenUrl(t.ky, "tao"), ...locPKLenUrl(t.loc), ...locTonLenUrl(t.ton) });
 
-const NHOM_TON_TRONG: Record<NhomTon, number> = { all: 0, can_mua: 0, du_ton: 0, chuakhai: 0, sap_het_han: 0 };
+const NHOM_TON_TRONG: Record<NhomTon, number> = { all: 0, can_mua: 0, du_ton: 0, chuakhai: 0, sap_het_han: 0, am: 0 };
 
 // Đơn vị xem từng dòng tồn (spec 2026-10-28 §7b) — chỉ ở máy người xem, như độ rộng cột.
 const KHOA_DV_XEM = "kho-ton-dv-xem";
@@ -223,6 +223,7 @@ const COT_PHIEU: CotKho[] = [
 
 /** Chip Tình trạng: máy chủ trả MÃ tình trạng, ở đây chỉ đổi sang chữ + lớp màu. */
 const CHIP_TINH_TRANG: Record<TinhTrangTon, { nhan: string; lop: "mua" | "thua" | "se-vuot" | "chua" }> = {
+  am: { nhan: "Tồn âm", lop: "mua" },
   het: { nhan: "Hết", lop: "mua" },
   can_mua: { nhan: "Cần mua", lop: "mua" },
   vuot: { nhan: "Vượt tối đa", lop: "thua" },
@@ -248,7 +249,7 @@ const NHAN_NGAY_PHIEU: Record<string, string> = { nhap: "Ngày nhập", xuat: "N
 
 /** Gom lô của các mặt hàng (một trang do máy chủ cắt) thành dòng tồn — mỗi khoá tồn một nhóm. Thứ tự nhóm =
  *  thứ tự lô máy chủ trả (đã xếp theo tên mặt hàng rồi khổ), nên không sắp lại ở đây. */
-function gomNhomTon(lots: StockLot[], mucs: Record<string, TonNhomMuc>): MaterialGroup[] {
+export function gomNhomTon(lots: StockLot[], mucs: Record<string, TonNhomMuc>): MaterialGroup[] {
   const m = new Map<string, MaterialGroup>();
     for (const lot of lots) {
       // Giấy: một dòng mỗi (mã, khổ, đơn vị gốc); vật tư khác: một dòng mỗi (mã, đơn vị gốc) — khoá
@@ -318,8 +319,39 @@ function gomNhomTon(lots: StockLot[], mucs: Record<string, TonNhomMuc>): Materia
       g.hsdSoonest = hsds[0] ?? null;
       g.hsdOthers = Math.max(0, hsds.length - 1);
       g.muc = mucs[g.key] ?? null;
+      // Đã xuất quá tồn: số của dòng là số máy chủ (lô trừ phần âm).
+      if (g.muc?.xuat_am) g.total = g.muc.ton ?? g.total;
     }
-    return arr;
+    // Dòng âm chưa từng có lô nào: dựng từ phán quyết của máy chủ rồi xếp đúng thứ tự nó trả.
+    const thieu = Object.values(mucs).filter((x) => x.xuat_am && !m.has(x.khoa));
+    if (thieu.length === 0) return arr;
+    for (const x of thieu) {
+      const laGiay = coKho(x.hang_loai);
+      arr.push({
+        hang_loai: x.hang_loai,
+        hang_id: x.hang_id,
+        key: x.khoa,
+        goc: coDonViGoc(x.hang_loai) ? x.don_vi_goc ?? "" : "",
+        khoRong: laGiay ? x.kho_rong : 0,
+        khoDai: laGiay ? x.kho_dai : 0,
+        code: x.hang_ma ?? null,
+        name: x.hang_ten ?? null,
+        dvt: x.dvt ?? null,
+        dvtCode: x.don_vi_goc || null,
+        anh: null,
+        total: x.ton ?? 0,
+        value: 0,
+        lots: [],
+        viTris: [],
+        hsdSoonest: null,
+        hsdOthers: 0,
+        muc: x,
+        chuaGiaGoc: 0,
+        donViXem: [],
+      });
+    }
+    const thuTu = Object.keys(mucs);
+    return arr.sort((a, b) => thuTu.indexOf(a.key) - thuTu.indexOf(b.key));
 }
 
 export function KhoTonKhoPage({
@@ -696,6 +728,9 @@ export function KhoTonKhoPage({
   // Hàng lọc nhanh của bảng tồn — số do máy chủ đếm trên tập đã lọc bởi ô tìm, kỳ Nhập và các khoảng; bỏ riêng bộ lọc nhóm (không theo trang).
   const mucTon: { key: NhomTon; label: string; count: number; mau?: MauTT }[] = [
     { key: "all", label: "Tất cả", count: demNhom.all },
+    ...(demNhom.am > 0 || nhom === "am"
+      ? [{ key: "am" as const, label: "Tồn âm", count: demNhom.am ?? 0, mau: "do" as const }]
+      : []),
     { key: "can_mua", label: chiThanhPham ? "Cần sản xuất" : "Cần mua", count: demNhom.can_mua, mau: "cam" },
     { key: "du_ton", label: "Vượt tối đa", count: demNhom.du_ton, mau: "xanh" },
     { key: "chuakhai", label: "Chưa đặt mức", count: demNhom.chuakhai, mau: "xam" },
@@ -725,7 +760,7 @@ export function KhoTonKhoPage({
   };
   const dongSua = (g: MaterialGroup): DongSuaTon => ({
     ma: g.code ?? "", ten: g.name ?? g.code ?? "", khoRong: g.khoRong, khoDai: g.khoDai,
-    dvt: g.dvtCode ?? g.goc, soLuong: g.total, viTri: g.viTris[0] ?? "",
+    dvt: g.dvtCode ?? g.goc, soLuong: Math.max(0, g.total), viTri: g.viTris[0] ?? "",
   });
   async function taiFileKho(loai: "mau-excel" | "xuat-excel") {
     try {
@@ -1411,7 +1446,20 @@ export function MaterialRow({
       case "co":
         return (
           <td key={c.key} className="n">
-            {fmtQty(quy(g.total))}
+            {g.total < 0 ? <span className="tkh-do">{fmtQty(quy(g.total))}</span> : fmtQty(quy(g.total))}
+            {(() => {
+              // Chia xong làm tròn trước khi lấy phần lẻ: 148 ÷ 14,8 trong số thực ra 9,9999… nên chia dư trực tiếp sẽ ra "14,8 kg lẻ".
+              const tyLe = dvChon?.ty_le;
+              if (!tyLe || g.total <= 0) return null;
+              const thung = Math.floor(g.total / tyLe + 1e-9);
+              const le = Math.round((g.total - thung * tyLe) * 1000) / 1000;
+              if (thung <= 0 || le <= 0) return null;
+              return (
+                <div className="lds-mu3" title="Đơn vị mua của lô, kho vẫn đếm theo đơn vị chính">
+                  {thung.toLocaleString("vi-VN")} {dvChon?.ten} và {le.toLocaleString("vi-VN")} {g.donViXem[0]?.ten} lẻ
+                </div>
+              );
+            })()}
           </td>
         );
       // Phép tính: Đang có − Sắp xuất + Sắp về = Dự kiến còn.
@@ -1509,14 +1557,20 @@ function OPhieu({ cot, v, tab, onMoYeuCau }: {
     case "mathang":
       return <td className="n">{v.lines.length}</td>;
     case "tongsl":
-      return <td className="n">{fmtQty(v.lines.reduce((s, l) => s + l.so_luong, 0))}</td>;
+      return <td className="n">{tongSlPhieu(v.lines)}</td>;
     case "giavon":
       return (
         <td className="n">
-          {v.gia_von === 0 && v.lines.some((l) => l.chua_gia_goc) ? (
+          {v.gia_von === 0 && v.lines.some((l) => l.chua_gia_goc && !l.xuat_am) ? (
             <NhanChuaGiaGoc />
+          ) : v.gia_von === 0 && v.lines.some((l) => l.xuat_am) ? (
+            <span className="lds-mu3">Chưa có giá</span>
           ) : v.gia_von != null ? (
-            soVN(v.gia_von)
+            <>
+              {/* Còn phần xuất quá tồn chưa gắn lô: số này chưa phải cả phiếu. */}
+              {v.lines.some((l) => l.xuat_am) && <span className="lds-mu3">chưa đủ </span>}
+              {soVN(v.gia_von)}
+            </>
           ) : (
             ""
           )}
@@ -1600,15 +1654,18 @@ function MaterialHistoryDrawer({
   // Ảnh minh hoạ mặt hàng: thêm/đổi/xoá ngay trong Tổng quan. Cho ai LẬP PHIẾU KHO (`kho.create`)
   // hoặc sửa DANH MỤC (`dm_giay`/`dm_vat_tu` update) — khớp guard ở backend.
   const can = useCan();
-  const canEditAnh =
+  // Khuôn không có ảnh minh hoạ ở danh mục kho: ô ảnh chỉ để xem.
+  const canEditAnh = material.hang_loai !== "khuon" && (
     can("kho", "create") ||
-    can(material.hang_loai === "giay" ? "dm_giay" : "dm_vat_tu", "update");
+    can(material.hang_loai === "giay" ? "dm_giay" : "dm_vat_tu", "update"));
   // Điều chuyển kho: quyền lập phiếu kho + phải có kho đích. Bấm là ghi sổ luôn cả cặp phiếu.
   const canCreate = can("kho", "create");
   const [dcOpen, setDcOpen] = useState(false);
   // Lô giấy CŨ chưa có dạng/khổ: kho bổ sung ngay tại tab "Lô tồn".
   const [bsLot, setBsLot] = useState<StockLot | null>(null);
-  const [tab, setTab] = useState<"tong_quan" | TabLichSuMatHang>("tong_quan");
+  // Dòng âm chưa có lô nào thì Tổng quan trống — mở thẳng lịch sử để thấy phiếu nào làm âm.
+  const [tab, setTab] = useState<"tong_quan" | TabLichSuMatHang>(
+    material.total < 0 && material.lots.length === 0 ? "nhap_xuat" : "tong_quan");
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(DRAWER_PAGE);
   // Ô tìm, kỳ, điều kiện lọc của từng tab — giữ khi bấm qua lại giữa các tab.
@@ -2155,3 +2212,18 @@ function GiaTriTon({ value, chuaGiaGoc }: { value: number; chuaGiaGoc: number })
   );
 }
 
+/** Tổng số kho nhận của phiếu, theo ĐƠN VỊ KHO (`sl_goc`): phiếu có thùng và kg không cộng chung một số.
+ *  Nhiều đơn vị thì mỗi đơn vị một dòng. */
+function tongSlPhieu(lines: StockVoucher["lines"]): import("react").ReactNode {
+  const nhom = new Map<string, number>();
+  for (const l of lines) {
+    const dv = l.don_vi_goc || l.dvt || "";
+    nhom.set(dv, (nhom.get(dv) ?? 0) + (l.sl_goc ?? l.so_luong));
+  }
+  const ds = [...nhom.entries()];
+  if (ds.length === 1) {
+    const [dv, so] = ds[0];
+    return <>{fmtQty(so)}{dv ? <> <span className="kna-dv">{tenDonVi(dv) ?? dv}</span></> : null}</>;
+  }
+  return <>{ds.map(([dv, so]) => <div key={dv}>{fmtQty(so)}{dv ? <> <span className="kna-dv">{tenDonVi(dv) ?? dv}</span></> : null}</div>)}</>;
+}

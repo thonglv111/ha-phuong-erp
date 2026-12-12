@@ -29,7 +29,7 @@ def _chuan_kho_giay(hang_loai: str | None, kho_rong, kho_dai) -> tuple[int, int]
 class StockRequestLineIn(BaseModel):
     # MẶT HÀNG GỐC — bắt buộc chọn từ danh mục Giấy / Vật tư khác (siết 2026-08-08). Không còn
     # đường gõ tên tự do rồi kho gắn mã sau.
-    hang_loai: str = Field(pattern="^(giay|vat_tu)$")
+    hang_loai: str = Field(pattern="^(giay|vat_tu|khuon)$")
     hang_id: int = Field(gt=0)
     # XIN CHO LỆNH NÀO (mg 0175). Bỏ trống được — xin lặt vặt (băng dính, giẻ lau) không thuộc lệnh
     # nào, bắt buộc gắn là chặn luôn luồng kho đang chạy. Khai rồi thì bảng cân đối vật tư trừ phần
@@ -90,6 +90,17 @@ class StockRequestReject(BaseModel):
     ly_do: str = Field(min_length=1, max_length=500)
 
 
+class SoNhapKhoOut(BaseModel):
+    """Ô "Số nhập kho" của form phiếu nhập: `so` điền sẵn (None khi chưa có tỷ lệ), `don_vi`/`ten` là ĐVT chính
+    của kho, `bat_buoc` khi thủ kho phải tự gõ."""
+
+    so: float | None = None
+    ty_le: float | None = None
+    don_vi: str
+    ten: str
+    bat_buoc: bool
+
+
 class StockRequestLineOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -119,6 +130,10 @@ class StockRequestLineOut(BaseModel):
     don_vi_goc_ten: str | None = None
     sl_quy_doi: float | None = None
     quy_doi_dien_giai: str | None = None
+    # Dòng nhập từ đợt giao mua theo đơn vị không đổi được về ĐVT chính (mg 0522): tỷ lệ khai lúc mua và ô
+    # "Số nhập kho" mà form phiếu dựng. None = dòng thường, không có ô đó.
+    quy_doi: float | None = None
+    so_nhap_kho: "SoNhapKhoOut | None" = None
     # Giấy khổ hai cạnh khai kg (gốc tờ): kg của MỘT ĐVT + gsm, để phiếu nhập tính lại số tờ làm
     # tròn xuống khi kho gõ số khác hoặc sửa khổ thực nhận. Dòng khác: None.
     kg_moi_dvt: float | None = None
@@ -581,6 +596,9 @@ class StockVoucherLineIn(BaseModel):
     # Lý do cấp/nhập THIẾU (khi SL < còn phải cấp) — bắt buộc nếu thiếu; ghi vào yêu cầu (kho phản hồi).
     ly_do: str | None = Field(default=None, max_length=500)
     ghi_chu: str | None = Field(default=None, max_length=500)
+    # Phiếu NHẬP của dòng mua theo đơn vị không đổi được về ĐVT chính (thùng của keo tính kg): số thủ kho
+    # gõ ở ô "Số nhập kho", theo ĐVT chính. Dòng không có ô đó thì bỏ qua.
+    sl_goc: float | None = None
     # Phiếu NHẬP: vị trí cất lô trong kho (kệ/ô) — thủ kho khai; ghi sổ chép sang lô.
     vi_tri: str | None = Field(default=None, max_length=100)
     # Phiếu NHẬP: hạn sử dụng của lô sắp tạo (tuỳ chọn). Tách hạn = nhiều dòng (mỗi hạn 1 dòng),
@@ -645,6 +663,11 @@ class StockVoucherLineOut(BaseModel):
     # trường trên là "chưa biết", không phải miễn phí — màn và bản in ghi "Chưa có giá gốc". Luôn
     # False khi thiếu `can_view_cost` (biết "giá đang 0" cũng là biết giá).
     chua_gia_goc: bool = False
+    # Phiếu XUẤT đã ghi sổ mà dòng còn phần xuất quá tồn chưa gắn lô (chờ hàng về bù).
+    xuat_am: bool = False
+    # Số còn quá tồn, theo đơn vị của dòng (`so_luong`). Nhỏ hơn `so_luong` = âm một phần: `don_gia` và
+    # `thanh_tien` chỉ tính trên phần đã có lô.
+    sl_xuat_am: float = 0
     # Nguồn của hàng (lệnh / đơn / khách, đọc ở LÔ GỐC như StockLotOut) — để phiếu nói hàng này của ai.
     # Dòng xuất gộp nhiều lô khác đơn thì nối các mã bằng ", ". Không phải tiền nên không ẩn.
     lsx_ma: str | None = None
@@ -702,7 +725,7 @@ class StockVoucherPage(BaseModel):
 class DieuChuyenItemIn(BaseModel):
     """1 mặt hàng cần điều chuyển. `so_luong` theo ĐƠN VỊ GỐC của mặt hàng."""
 
-    hang_loai: str = Field(pattern="^(giay|vat_tu)$")
+    hang_loai: str = Field(pattern="^(giay|vat_tu|khuon)$")
     hang_id: int = Field(gt=0)
     so_luong: float = Field(gt=0)
     # Vị trí cất ở KHO ĐÍCH (kệ/ô) — tuỳ chọn, khai ngay lúc ấn điều chuyển; áp cho MỌI lô của mặt
@@ -881,13 +904,15 @@ class StockLotOut(BaseModel):
 
 
 class TonNhomDem(BaseModel):
-    """Số MẶT HÀNG (nhóm tồn) theo 5 nhóm lọc của màn Tồn kho — đếm trên tập đã lọc bởi ô tìm, kỳ Nhập và các khoảng; bỏ riêng bộ lọc nhóm."""
+    """Số MẶT HÀNG (nhóm tồn) theo các nhóm lọc của màn Tồn kho — đếm trên tập đã lọc bởi ô tìm, kỳ Nhập và các khoảng; bỏ riêng bộ lọc nhóm."""
 
     all: int = 0
     can_mua: int = 0
     du_ton: int = 0
     chuakhai: int = 0
     sap_het_han: int = 0
+    #: Đang âm (xuất kho âm). Cờ tắt luôn 0.
+    am: int = 0
 
 
 class AllocationLineOut(BaseModel):
@@ -915,6 +940,9 @@ class AllocationOut(BaseModel):
 
     lines: list[AllocationLineOut]
     thieu: float
+    #: Phần thiếu được ghi thành dòng xuất quá tồn (cờ `xuat_kho_am`, giấy / vật tư, không phải
+    #: thành phẩm hay điều chuyển).
+    duoc_xuat_am: bool = False
 
 
 # --- Lịch sử Nhập/Xuất theo vật tư (popup màn Tồn kho) -----------------------
@@ -1014,6 +1042,8 @@ class NhapXuatRow(BaseModel):
     don_gia: float | None = None
     gia_tri: float | None = None
     chua_gia_goc: bool = False
+    #: Phần xuất quá tồn chưa gắn lô: chưa có giá cho tới khi hàng về bù.
+    xuat_am: bool = False
     nguoi: str | None = None
 
 
@@ -1247,13 +1277,21 @@ class TonNhomMuc(BaseModel):
     kho_rong: int = 0
     kho_dai: int = 0
     don_vi_goc: str = ""
+    #: Mã, tên, đơn vị hiển thị + số tồn của dòng — dòng xuất âm chưa từng có lô thì màn chỉ có ở đây.
+    hang_ma: str | None = None
+    hang_ten: str | None = None
+    dvt: str | None = None
+    #: Tồn khả dụng trừ phần xuất âm; âm được.
+    ton: float = 0
+    #: Phần đã xuất quá tồn, chờ hàng về bù. 0 = không âm.
+    xuat_am: float = 0
     can_mua: bool = False
     #: Đã khai ngưỡng cho dòng này ở kho này (cùng khổ + đơn vị gốc; lô giấy chưa có khổ khớp ngưỡng 0 × 0).
     co_nguong: bool = False
     #: Mặt hàng là THÀNH PHẨM (`vat_tu_in_an.la_thanh_pham`) — thiếu thì phải sản xuất chứ không mua, màn
     #: đổi chữ "Cần mua" thành "Cần sản xuất" (12/10/2026). Luật tính không đổi.
     la_thanh_pham: bool = False
-    #: `het` · `can_mua` · `vuot` (đang vượt tối đa) · `se_vuot` · `chua` (chưa đặt mức) · None (trong mức).
+    #: `am` · `het` · `can_mua` · `vuot` (đang vượt tối đa) · `se_vuot` · `chua` (chưa đặt mức) · None (trong mức).
     tinh_trang: str | None = None
     #: Sắp xuất / Sắp về / Dự kiến còn của dòng; None khi dự báo không dùng được lúc này.
     can_lenh: float | None = None
