@@ -118,7 +118,8 @@ const PILL: Record<LsxTrangThai, { label: string; cls: string }> = {
 };
 
 /** Nhãn chữ của trạng thái lệnh — lưới danh sách (ChipTT) dùng chung bộ nhãn với pill, không chép lại. */
-export function nhanTrangThaiLsx(tt: LsxTrangThai): string {
+export function nhanTrangThaiLsx(tt: LsxTrangThai, choKhuon = false): string {
+  if (choKhuon && (tt === "nhap" || tt === "cho_bo_sung")) return "Chờ khuôn";
   return (PILL[tt] ?? PILL.nhap).label;
 }
 

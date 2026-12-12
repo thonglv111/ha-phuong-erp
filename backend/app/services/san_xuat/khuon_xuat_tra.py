@@ -278,7 +278,9 @@ def _da_xuat_tu_kho(db: Session, cv_id: int, khuon_ids: list[int]) -> dict[int, 
     ra: dict[int, dict] = {}
     for hid, kho_id, don_gia, lot_id in rows:
         lot = db.get(StockLot, lot_id) if lot_id else None
-        ra[int(hid)] = {"kho_id": int(kho_id), "don_gia": don_gia or 0,
+        # Dòng phiếu xuất không ghi giá; giá vốn của khuôn nằm ở lô đã xuất.
+        gia = don_gia or (lot.don_gia_nhap if lot is not None else 0) or 0
+        ra[int(hid)] = {"kho_id": int(kho_id), "don_gia": gia,
                         "vi_tri": (lot.vi_tri if lot is not None else None)}
     return ra
 

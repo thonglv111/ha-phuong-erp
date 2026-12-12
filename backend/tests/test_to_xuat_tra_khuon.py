@@ -261,3 +261,29 @@ def test_tra_khuon_nguoi_chi_co_quyen_kho_tra_duoc_nguoi_khong_co_gi_bi_chan(
     r = client.post(url, headers=_login(client, "chi-kho"))
     assert r.status_code == 200, r.text
     assert len(_req_cua(cv.id, "NHAP")) == 1
+
+
+def test_tra_khuon_nhap_lai_mang_gia_von_cua_lo_da_xuat(client, db, orders, lsx_svc, admin, customer):
+    """Phiếu xuất không ghi giá trên dòng, giá vốn nằm ở lô: yêu cầu NHẬP trả khuôn phải lấy từ lô,
+    và lô mới sau khi nhập lại cũng mang đúng giá (tồn Kho khuôn không tụt về 0 đ)."""
+    kho, _ = _setup(client)
+    k = _khuon_moi("KB-G001")
+    lo = _lo_khuon(k, kho, "Kệ A1")
+    with SessionLocal() as s:
+        s.get(StockLot, lo).don_gia_nhap = 1_500_000
+        s.commit()
+    cv = _viec(db, orders, lsx_svc, admin, customer, "TO-GV-1", [_anh(k, "KB-G001")])
+    _xin_xuat(client, cv.id)
+    r_xuat = _req_cua(cv.id, "XUAT")[0]
+    _ghi_so(client, _phieu(client, kho, r_xuat.id, lot_id=lo)["id"])
+    db.expire_all()
+    cv = db.get(type(cv), cv.id)
+    thuc_thi.bat_dau(db, user=admin, cong_viec_id=cv.id)
+    thuc_thi.tra_khuon(db, user=admin, cong_viec_id=cv.id)
+    r_nhap = _req_cua(cv.id, "NHAP")[0]
+    assert r_nhap.lines[0].don_gia == 1_500_000
+    _ghi_so(client, _phieu(client, kho, r_nhap.id, vi_tri="Kệ A1")["id"])
+    with SessionLocal() as s:
+        moi = (s.query(StockLot).filter(StockLot.hang_loai == "khuon", StockLot.hang_id == k,
+                                        StockLot.sl_con_lai > 0).one())
+        assert moi.don_gia_nhap == 1_500_000

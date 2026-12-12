@@ -362,3 +362,14 @@ def test_route_khuon_moi_da_go(client, db, orders, lsx_svc, admin, customer, duo
     lsx, _ = _lenh_hai_buoc(db, orders, lsx_svc, admin, customer)
     r = client.post(duong.format(id=lsx.id), json={"ten": "x", "loai": "khuon_be"}, headers=_h())
     assert r.status_code in (404, 405)
+
+
+def test_muc_dich_mac_dinh_la_mua_khuon_cho_lenh(client, db, orders, lsx_svc, admin, customer):
+    lsx, buocs = _lenh_hai_buoc(db, orders, lsx_svc, admin, customer)
+    _ncc_khuon()
+    body = _body(buocs)
+    body.pop("ghi_chu", None)
+    ra = _yeu_cau(client, lsx.id, body)
+    with SessionLocal() as s:
+        yc = s.query(DepartmentPurchaseRequest).filter_by(code=ra["ma"]).one()
+        assert yc.content == f"Mua khuôn cho lệnh {lsx.ma}"

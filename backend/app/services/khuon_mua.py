@@ -231,7 +231,7 @@ def tao_yeu_cau(svc, lsx: Lsx, data: dict, actor, thu_mua) -> dict:
         yc = thu_mua.create_department_request(
             source_type="san_xuat", related_document_type="lsx", related_document_code=lsx.ma,
             content=((data.get("ghi_chu") or "").strip()
-                     or f"Làm khuôn mới cho lệnh {lsx.ma}"),
+                     or f"Mua khuôn cho lệnh {lsx.ma}"),
             needed_date=data["ngay_can"], lines=lines, nguon_lenh=nguon, actor=actor,
         )
     except Exception:
