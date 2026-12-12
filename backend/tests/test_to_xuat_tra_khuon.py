@@ -227,3 +227,37 @@ def test_api_viec_tra_dang_o_va_yeu_cau_dang_mo(client, db, orders, lsx_svc, adm
     db.expire_all()
     item = lam_giau(db, cv, board._item_dict(cv, {}, {}, {}, {}))
     assert item["khuon_yeu_cau"]["loai"] == "XUAT"
+
+
+def _nguoi_dang_nhap(db, username: str, dept=None, viec=()):
+    """Tài khoản đăng nhập được; có `dept` thì bật `viec` trên dòng tổ đó cho vai của họ."""
+    from app.repositories.user_repo import UserRepository
+    from app.security import hash_password
+    from tests.quyen_to_fixtures import cap_quyen_to
+    from tests.test_kho_de_nghi import PW
+
+    u = UserRepository(db).create(username=username, name=username, password_hash=hash_password(PW))
+    if dept is not None:
+        cap_quyen_to(db, u, dept, viec=viec)
+    db.commit()
+    return u
+
+
+def test_tra_khuon_nguoi_chi_co_quyen_kho_tra_duoc_nguoi_khong_co_gi_bi_chan(
+        client, db, orders, lsx_svc, admin, customer):
+    from app.models.department import Department
+
+    kho, _ = _setup(client)
+    k = _khuon_moi("KB-X071")
+    _lo_khuon(k, kho, "Kệ B2")
+    cv = _viec(db, orders, lsx_svc, admin, customer, "TO-XT-9", [_anh(k, "KB-X071")])
+    to = db.get(Department, cv.department_id)
+    _nguoi_dang_nhap(db, "chi-kho", to, viec=("warehouse",))
+    _nguoi_dang_nhap(db, "khong-co-gi")
+    _ghi_so(client, _phieu(client, kho, _xin_xuat(client, cv.id)["yeu_cau"][0]["id"], lot_id=_lot_id(k))["id"])
+
+    url = f"/api/san-xuat/work-items/{cv.id}/tra-khuon"
+    assert client.post(url, headers=_login(client, "khong-co-gi")).status_code == 403
+    r = client.post(url, headers=_login(client, "chi-kho"))
+    assert r.status_code == 200, r.text
+    assert len(_req_cua(cv.id, "NHAP")) == 1
