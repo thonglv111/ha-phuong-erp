@@ -39,6 +39,19 @@ class DongNhe:
     da_day_luc: datetime | None
 
 
+@dataclass
+class DongBan:
+    """Một lệnh trên bàn Xếp lịch mới (12/12/2026): đủ để xếp, lọc và đếm."""
+
+    id: int
+    ma: str
+    ten: str
+    is_rush: bool
+    han_giao_khach: date | None
+    trang_thai: str
+    da_day_luc: datetime | None = None
+
+
 def _cot_da_day():
     return (
         select(func.min(SanXuatGoiPhatHanh.created_at))
@@ -88,6 +101,41 @@ class XepLichHenRepository:
         ).all()
         ra += [DongNhe(int(r[0]), r[1], bool(r[2]), r[3], r[4], r[5], None, None, None, r[6])
                for r in rows]
+        return ra
+
+    # ---- bàn Xếp lịch mới (Chờ đẩy / Đã đẩy) ----
+    def dong_cho_day(self, *, cho_day: tuple[str, ...], tim: str | None = None,
+                     han_tu: date | None = None, han_den: date | None = None) -> list[DongBan]:
+        """Lệnh còn chờ đẩy, lọc ô tìm và HẠN GIAO trong `[han_tu, han_den]` (bỏ trống = mọi hạn).
+        Đã khoanh hạn thì lệnh không có hạn giao rớt khỏi tập."""
+        q = select(Lsx.id, Lsx.ma, Lsx.ten, Lsx.is_rush, Lsx.han_giao_khach, Lsx.trang_thai).where(
+            Lsx.trang_thai.in_(cho_day), *_dk_tim(tim))
+        if han_tu is not None:
+            q = q.where(Lsx.han_giao_khach >= han_tu)
+        if han_den is not None:
+            q = q.where(Lsx.han_giao_khach <= han_den)
+        return [DongBan(int(r[0]), r[1], r[2] or "", bool(r[3]), r[4], r[5])
+                for r in self.db.execute(q).all()]
+
+    def dong_da_day(self, *, tim: str | None, day_tu: datetime, day_den: datetime) -> list[DongBan]:
+        """Lệnh đã đẩy có lúc đẩy trong `[day_tu, day_den)` (UTC thật), kèm lúc đẩy."""
+        cot_day = _cot_da_day()
+        rows = self.db.execute(
+            select(Lsx.id, Lsx.ma, Lsx.ten, Lsx.is_rush, Lsx.han_giao_khach, Lsx.trang_thai, cot_day)
+            .where(Lsx.trang_thai.in_((TT_DA_PHAT_HANH, TT_DA_DONG)),
+                   cot_day >= day_tu, cot_day < day_den, *_dk_tim(tim))
+        ).all()
+        return [DongBan(int(r[0]), r[1], r[2] or "", bool(r[3]), r[4], r[5], r[6]) for r in rows]
+
+    def cong_doan_nhieu(self, lsx_ids: list[int]) -> dict[int, list[LsxCongDoan]]:
+        """Routing của cả lô lệnh trong MỘT câu, theo `thu_tu`."""
+        ra: dict[int, list[LsxCongDoan]] = {}
+        if not lsx_ids:
+            return ra
+        for c in self.db.execute(
+                select(LsxCongDoan).where(LsxCongDoan.lsx_id.in_(lsx_ids))
+                .order_by(LsxCongDoan.lsx_id, LsxCongDoan.thu_tu, LsxCongDoan.id)).scalars():
+            ra.setdefault(c.lsx_id, []).append(c)
         return ra
 
     def da_day_luc(self, lsx_id: int) -> datetime | None:

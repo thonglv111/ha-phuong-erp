@@ -89,6 +89,9 @@ def danh_gia(db: Session, lsx_ids, *, bang: dict | None = None,
     from ...repositories.xep_lich_lenh_repo import XepLichLenhRepository
     ten_dv = XepLichLenhRepository(db).ten_don_vi(sorted(don_vi)) if don_vi else {}
 
+    from ..giu_cho_service import _k_nhom
+    phieu = {_k_nhom(g): g.get("phieu_mua") or [] for g in bang.get("items", [])
+             if g.get("loai_nhom") == "vat_tu"}
     ra: dict[int, dict] = {}
     for i in ids:
         cac = [kq[(i, None)]] + ([kq[(None, bai[i])]] if i in bai else [])
@@ -102,8 +105,27 @@ def danh_gia(db: Session, lsx_ids, *, bang: dict | None = None,
             for h, so in k["can"].items():
                 can[h] = can.get(h, 0.0) + so
         ra[i] = {"tinh_trang_day": tt, "thieu": _mon(gc, thieu, ten_dv),
-                 "can": _mon(gc, {h: s for h, s in can.items() if s > 0}, ten_dv)}
+                 "can": _mon(gc, {h: s for h, s in can.items() if s > 0}, ten_dv),
+                 "ve": _ngay_ve(phieu, thieu) if tt == "thieu" else None}
     return ra
+
+
+def _ngay_ve(phieu_theo_hang: dict, thieu: dict) -> dict | None:
+    """Ngày hàng về của lệnh: mỗi món lấy phiếu mua về SỚM nhất, cả lệnh lấy món về MUỘN nhất (lệnh
+    chỉ đủ khi món cuối về) — cùng luật `den_vat_tu` cũ. Có món thiếu mà không phiếu nào ghi ngày
+    về thì không đoán: `None`."""
+    ra: tuple | None = None
+    for h in thieu:
+        co = [p for p in phieu_theo_hang.get(h, []) if p.get("ngay_ve")]
+        if not co:
+            return None
+        som = min(co, key=lambda p: p["ngay_ve"])
+        if ra is None or som["ngay_ve"] > ra[0]:
+            ra = (som["ngay_ve"], som.get("ma"))
+    if ra is None:
+        return None
+    ngay = ra[0].isoformat() if hasattr(ra[0], "isoformat") else str(ra[0])
+    return {"ngay": ngay, "ma_mua": ra[1]}
 
 
 def _chu_mon(m: dict) -> str:
@@ -113,12 +135,61 @@ def _chu_mon(m: dict) -> str:
     return f"{m['ten']}{kho} {so}{(' ' + m['don_vi']) if m.get('don_vi') else ''}"
 
 
-def ly_do_chua_day(tt: str, ma: str, d: dict) -> str | None:
-    """Một câu cho một lệnh KHÔNG đẩy được; `None` nếu lệnh đẩy được."""
+def ly_do_ngan(tt: str, d: dict) -> str | None:
+    """Vì sao lệnh KHÔNG đẩy được, không kèm mã lệnh ("còn thiếu Keo 3 kg"); `None` nếu đẩy được."""
     if tt in DAY_DUOC:
         return None
     if tt == "thieu":
-        return f"{ma} còn thiếu {', '.join(_chu_mon(m) for m in d['thieu'])}"
+        return f"còn thiếu {', '.join(_chu_mon(m) for m in d['thieu'])}"
     if tt == "chua_giu":
-        return f"{ma} chưa giữ chỗ vật tư"
-    return f"{ma} có vật tư chưa quy đổi được đơn vị"
+        return "chưa giữ chỗ vật tư"
+    return "có vật tư chưa quy đổi được đơn vị"
+
+
+def ly_do_chua_day(tt: str, ma: str, d: dict) -> str | None:
+    """Một câu cho một lệnh KHÔNG đẩy được; `None` nếu lệnh đẩy được."""
+    ngan = ly_do_ngan(tt, d)
+    return None if ngan is None else f"{ma} {ngan}"
+
+
+def mon_cua_lenh(db: Session, lsx_id: int, *, gc: GiuChoService | None = None) -> list[dict]:
+    """Bảng vật tư của MỘT lệnh cho ngăn chi tiết: mỗi món một dòng, số Cần là `con_phai_co`,
+    Đã giữ trong kho và Đã giữ hàng đang về TÁCH ra (spec 6.2 cuối). Gộp lệnh lẻ + bài ghép của nó."""
+    gc = gc or dung_giu_cho(db)
+    bai = bai_cua_lenh(db, [lsx_id])
+    chu = [(lsx_id, None)] + ([(None, bai[lsx_id])] if lsx_id in bai else [])
+    bang = gc.kh.can_doi(chi_lsx_ids={lsx_id})
+    kq = gc.tinh_trang_day_nhieu(chu, bang=bang)
+    can: dict = {}
+    kho: dict = {}
+    ve: dict = {}
+    bat = False
+    for k in kq.values():
+        bat = bat or k["bat"]
+        for h, so in k["can"].items():
+            can[h] = can.get(h, 0.0) + so
+        for h, so in k["da_giu_kho"].items():
+            kho[h] = kho.get(h, 0.0) + so
+        for h, so in k["da_giu_dang_ve"].items():
+            ve[h] = ve.get(h, 0.0) + so
+    from ..giu_cho_service import EPS_GIU, _k_nhom
+    phieu = {_k_nhom(g): g.get("phieu_mua") or [] for g in bang.get("items", [])
+             if g.get("loai_nhom") == "vat_tu"}
+    don_vi = {h[4] for h in {*can, *kho, *ve} if h[4]}
+    from ...repositories.xep_lich_lenh_repo import XepLichLenhRepository
+    ten_dv = XepLichLenhRepository(db).ten_don_vi(sorted(don_vi)) if don_vi else {}
+    ra = []
+    for h in sorted({*can, *kho, *ve}, key=lambda h: (h[0], h[1], h[2], h[3], h[4])):
+        c, k, v = round(can.get(h, 0.0), 4), round(kho.get(h, 0.0), 4), round(ve.get(h, 0.0), 4)
+        m = _mon(gc, {h: 0.0}, ten_dv)[0]
+        if c <= EPS_GIU:
+            tt = "khong_can"
+        elif c - k <= EPS_GIU:
+            tt = "du"
+        else:
+            tt = "thieu" if bat else "chua_giu"
+        ra.append({"ten": m["ten"], "kho_rong": m["kho_rong"], "kho_dai": m["kho_dai"],
+                   "don_vi": m["don_vi"], "can": c, "da_giu_kho": k, "da_giu_dang_ve": v,
+                   "tinh_trang": tt, "chu": NHAN[tt],
+                   "ve": _ngay_ve(phieu, {h: c - k}) if tt == "thieu" else None})
+    return ra
