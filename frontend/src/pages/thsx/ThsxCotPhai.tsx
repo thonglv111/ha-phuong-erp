@@ -123,6 +123,10 @@ export function ThsxCotPhai({
   const choLam = !done && tt !== "running";
   const cauVuong: { key: string; noi: ReactNode }[] = [];
   const maKhuon = cv.khuons.map((k) => k.ma).filter(Boolean).join(" ");
+  // Cùng điều kiện với nút ở dòng Khuôn: khuôn còn trong kho thì phải xin xuất, không có thì tích nhận.
+  const tenNutKhuon = cv.khuons.some((k) => k.trong_kho) && onYeuCauXuatKhuon
+    ? "Yêu cầu xuất khuôn"
+    : cv.khuons.length > 1 ? "Đã nhận đủ khuôn" : "Đã nhận khuôn";
   if (choLam) {
     if (!vuong.coNguoi) {
       cauVuong.push({
@@ -139,7 +143,7 @@ export function ThsxCotPhai({
         // Gọi đúng tên nút + dòng có nút. Thiếu quyền thì nút không có — nói lý do thay vì bảo đi tìm.
         noi: <>Chưa nhận khuôn{maKhuon ? ` ${maKhuon}` : ""} —{" "}
           {canAssign
-            ? "bấm “Đã nhận khuôn” ở dòng Khuôn bên dưới rồi mới Bắt đầu."
+            ? `bấm “${tenNutKhuon}” ở dòng Khuôn bên dưới rồi mới Bắt đầu.`
             : chuaGiaoChoToi
               ? "việc chưa giao cho bạn, mà quyền của bạn ở tổ này là “Của tôi”."
               : "cần quyền Thực hiện lệnh ở tổ này mới xác nhận được."}</>,

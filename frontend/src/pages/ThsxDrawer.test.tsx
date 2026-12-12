@@ -79,6 +79,21 @@ describe("ThsxDrawer · khuôn chưa nhận", () => {
     expect(document.body.textContent).not.toContain("cần quyền");
   });
 
+  it("khuôn còn trong kho: cảnh báo gọi đúng tên nút Yêu cầu xuất khuôn", () => {
+    const ct = chiTiet(true);
+    (ct.cong_viec.khuons as { trong_kho?: boolean }[])[0].trong_kho = true;
+    render(
+      <ThsxDrawer chiTiet={ct} loading={false} candidates={[]} hoTroUngVien={[]}
+        mayOptions={[]} exec={{} as ThsxExec} busy={false} onGiao={vi.fn()} onRut={vi.fn()}
+        onBatDau={vi.fn()} onNhanKhuon={vi.fn()} onYeuCauXuatKhuon={vi.fn()} onTraKhuon={vi.fn()}
+        onTamDung={vi.fn()} onKetThuc={vi.fn()} onClose={vi.fn()} />,
+    );
+    expect(screen.getByRole("button", { name: "Yêu cầu xuất khuôn" })).toBeTruthy();
+    expect(cotPhai().textContent).toContain(
+      "Chưa nhận khuôn KB-0004 — bấm “Yêu cầu xuất khuôn” ở dòng Khuôn bên dưới rồi mới Bắt đầu.",
+    );
+  });
+
   it("đã nhận: không còn cảnh báo, không còn dòng thiếu quyền", () => {
     mo(false, true);
     expect(document.body.textContent).not.toContain("Chưa nhận khuôn");
