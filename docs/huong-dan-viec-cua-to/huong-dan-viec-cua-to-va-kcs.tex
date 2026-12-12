@@ -268,7 +268,7 @@ Khuôn đang ở tổ khác thì phần mềm báo tên tổ đó. Chip khuôn �
 
 \rong[0.85\linewidth]{vtt-26-tra-khuon.png}
 
-Làm xong việc, nút \so{1} \oo{Trả khuôn} mới hiện, bấm một lần. Khuôn từng xuất từ kho thì phần mềm gửi kho một yêu cầu nhập về đúng kho đã xuất, ghi vị trí cũ để thủ kho đặt lại. Khuôn chưa từng nhập kho thì chỉ ghi là tổ đã trả.
+Làm xong việc, nút \so{1} \oo{Trả khuôn} mới hiện, bấm một lần. Khuôn từng xuất từ kho thì phần mềm gửi kho một yêu cầu nhập về đúng kho đã xuất, ghi vị trí cũ để thủ kho đặt lại. Phiếu nhập mang đúng giá vốn của lô đã xuất nên giá trị tồn Kho khuôn không đổi sau một vòng xuất, trả. Khuôn chưa từng nhập kho thì chỉ ghi là tổ đã trả.
 Lệnh đã đóng vẫn trả khuôn được. Quyền yêu cầu xuất và trả theo quyền Kho của tổ, giống xin vật tư.
 
 \Needspace*{14\baselineskip}
@@ -641,7 +641,8 @@ xuất đúng phần đang lọc.
 \item[Tổ trước nói đã giao mà không thấy hàng?]
 Mở tab Giao và nhận. Dòng Nhận vào còn \q{chờ xác nhận} thì tổ
 trưởng bấm Xác nhận. Không có dòng nào là tổ trước chưa ghi sản lượng hoặc chưa đề xuất giao, hỏi tổ trước. Hàng
-thuê ngoài thì xem dòng hẹn về ở đầu Nhận vào: hàng về rồi thì bấm Nhận hàng gia công (mục ef{nhan-gia-cong}).
+thuê ngoài thì xem dòng hẹn về ở đầu Nhận vào: hàng về rồi thì bấm Nhận hàng gia công (mục 
+ef{nhan-gia-cong}).
 
 \item[Ghi nhầm số?]
 Tổ trưởng mở dòng Lần N ở tab Sản lượng, bấm Sửa số, ghi lý do (mục \ref{sua-so}).
