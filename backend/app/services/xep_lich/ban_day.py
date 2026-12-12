@@ -146,7 +146,7 @@ class BanDayService:
     def ban(self, *, tab: str, tim: str | None = None, han_tu: date | None = None,
             han_den: date | None = None, day_tu: date | None = None, day_den: date | None = None,
             loc: str | None = None, trang: int = 1, moi_trang: int = 25,
-            hom_nay: date | None = None) -> dict:
+            khach_id: int | None = None, gap: bool = False, hom_nay: date | None = None) -> dict:
         if tab not in TAB:
             raise BanDayError("Tab không hợp lệ.")
         if loc and loc not in LOC:
@@ -154,11 +154,18 @@ class BanDayService:
         kiem_khoang(han_tu, han_den)
         hom_nay = hom_nay or gio_xuong().date()
         day_a, day_b = self._khoang_day(day_tu, day_den, hom_nay)
-        da_day = self.repo.dong_da_day(tim=tim, day_tu=day_a, day_den=day_b)
+        da_day = self.repo.dong_da_day(tim=tim, day_tu=day_a, day_den=day_b,
+                                       khach_id=khach_id, gap=gap)
         tat_ca = {d.id: d for d in self.repo.dong_cho_day(cho_day=TT_XEP_DUOC)}
         chon = {d.id for d in self.repo.dong_cho_day(
-            cho_day=TT_XEP_DUOC, tim=tim, han_tu=han_tu, han_den=han_den)}
+            cho_day=TT_XEP_DUOC, tim=tim, han_tu=han_tu, han_den=han_den,
+            khach_id=khach_id, gap=gap)}
         dem_tab = {"cho_day": len(chon), "da_day": len(da_day)}
+        # Ô lọc Khách hàng: các khách có lệnh trong tab đang xem (không áp chính bộ lọc khách).
+        khach_loc = [{"id": i, "ten": t} for i, t in self.repo.khach_cua_lenh(
+            sorted(d.id for d in (da_day if tab == "da_day" else
+                                  self.repo.dong_cho_day(cho_day=TT_XEP_DUOC, tim=tim, han_tu=han_tu,
+                                                         han_den=han_den))))]
         trang = max(1, trang)
         cat = slice((trang - 1) * moi_trang, trang * moi_trang)
 
@@ -167,7 +174,7 @@ class BanDayService:
                         key=lambda d: ve_gio_xuong(d.da_day_luc) or datetime.min.replace(
                             tzinfo=timezone.utc), reverse=True)
             return {"dong": self._dong_da_day(ds[cat]), "tong": len(ds), "dem_tab": dem_tab,
-                    "dem_loc": {k: 0 for k in LOC}}
+                    "dem_loc": {k: 0 for k in LOC}, "khach_loc": khach_loc}
 
         vt = _vat_tu_dem(self.db, list(tat_ca))
         cum = self._cum(tat_ca, vt)
@@ -203,7 +210,8 @@ class BanDayService:
                                    d.han_giao_khach or date.max, d.id))
         trang_nay = ds[cat]
         return {"dong": self._dong_cho_day(trang_nay, vt, cum, thong, hom_nay),
-                "tong": len(ds), "dem_tab": dem_tab, "dem_loc": dem_loc}
+                "tong": len(ds), "dem_tab": dem_tab, "dem_loc": dem_loc,
+                "khach_loc": khach_loc}
 
     def _bo_phan(self, lsx_ids: list[int]) -> dict[int, list[str]]:
         """Bộ phận sẽ nhận từng lệnh (từ routing); bước thuê ngoài ghi "Thuê ngoài"."""

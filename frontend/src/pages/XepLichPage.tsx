@@ -3,7 +3,7 @@
 // trong kho mới tick và đẩy được; máy chủ chặn cứng, màn chỉ đọc. Tick một lệnh trong cụm là tick cả
 // cụm. Không còn hẹn giờ tự đẩy. Tìm, lọc, xếp, cắt trang, đếm chip đều ở máy chủ.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronDown, RotateCcw, Search, Send, X } from "lucide-react";
+import { CalendarDays, ChevronDown, RotateCcw, Search, Send, SlidersHorizontal, X } from "lucide-react";
 
 import {
   ApiError, api,
@@ -12,9 +12,10 @@ import {
 import { useAuth } from "../auth/useAuth";
 import { useCan } from "../auth/permissions";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { ChonCot, useCauHinhLuoi } from "../components/LuoiDs";
 import { PhanTrangDayDu } from "../components/PhanTrangDayDu";
 import { useDebounced } from "../utils/useDebounced";
-import { XlBan } from "./XlBan";
+import { COT_CHO_DAY, COT_DA_DAY, XlBan } from "./XlBan";
 import { XlKhoangNgay } from "./XlKhoangNgay";
 import { XlNganHen } from "./XlNganHen";
 import { cauBaoPhatHanh } from "./cauBaoPhatHanh";
@@ -71,6 +72,9 @@ export function XepLichPage({
   const [tim, setTim] = useState("");
   const timCho = useDebounced(tim, 300);
   const [loc, setLoc] = useState<XlLoc | null>(null);
+  const [khachId, setKhachId] = useState<number | null>(null);
+  const [chiGap, setChiGap] = useState(false);
+  const [moLoc, setMoLoc] = useState(false);
   const [trang, setTrang] = useState(1);
   const [moiTrang, setMoiTrang] = useState(25);
   const choDay = tab === "cho_day";
@@ -78,7 +82,8 @@ export function XepLichPage({
   const khoaLoc = useMemo(() => JSON.stringify({
     tab, tim: timCho || undefined, loc: choDay ? loc ?? undefined : undefined,
     han_tu: han?.[0], han_den: han?.[1], day_tu: day[0], day_den: day[1],
-  }), [tab, timCho, loc, han, day, choDay]);
+    khach_id: khachId ?? undefined, gap: chiGap || undefined,
+  }), [tab, timCho, loc, han, day, choDay, khachId, chiGap]);
   useEffect(() => setTrang(1), [khoaLoc]);
 
   // ---------------------------------------------------------------- dữ liệu
@@ -115,7 +120,14 @@ export function XepLichPage({
     // SSE `xep_lich_changed` / `ke_hoach_vat_tu_thay_doi` tăng eventTick ⇒ nạp lại đúng trang + bộ lọc đang xem.
   }, [token, khoaLoc, trang, moiTrang, eventTick, nhip]);
 
-  const setTab = (t: XlTab) => { setTabGoc(t); setChon(new Set()); setLoc(null); setMoKhoang(false); };
+  const setTab = (t: XlTab) => { setTabGoc(t); setChon(new Set()); setLoc(null); setMoKhoang(false); setMoLoc(false); setKhachId(null); };
+  // Cột: ẩn/hiện, thứ tự, bề rộng nhớ theo từng tab (mỗi người một cấu hình).
+  const luoiCho = useCauHinhLuoi("xep-lich-cho-day");
+  const luoiDa = useCauHinhLuoi("xep-lich-da-day");
+  const luoi = choDay ? luoiCho : luoiDa;
+  const cotGoc = choDay ? COT_CHO_DAY : COT_DA_DAY;
+  const cotHien = luoi.rongHien(luoi.xep(cotGoc).filter((c) => !luoi.an.has(c.key)));
+  const soLoc = (khachId !== null ? 1 : 0) + (chiGap ? 1 : 0);
   const coChon = duyetDuoc && choDay;
   const doiChon = (d: XlDongBan) => {
     const ids = idCuaCum(d);
@@ -215,6 +227,7 @@ export function XepLichPage({
         const r = await api.xepLich.thuHoi(token, chonId, ld);
         const n = r.cum_lsx?.length ?? 1;
         setBao({ chu: n > 1 ? `Đã thu hồi ${n} lệnh, các lệnh về tab Chờ đẩy.` : "Đã thu hồi, lệnh về tab Chờ đẩy." });
+        setChonId(null);   // lệnh đã rời tab Đã đẩy: đóng ngăn thay vì để ngăn trống nút
       } else {
         const r = await api.xepLich.phatHanhCapNhat(token, chonId, ld);
         setBao({ chu: `Đã đẩy cập nhật: ${r.so_cong_viec_cap_nhat} việc cập nhật, ${r.so_giu_nguyen} việc đã bắt đầu giữ nguyên.` });
@@ -272,6 +285,35 @@ export function XepLichPage({
               onApDung={(a, b) => { if (choDay) setHan([a, b]); else setDay([a, b]); setMoKhoang(false); }} />
           )}
         </span>
+        <span className="xh-ky">
+          <button type="button" className={`xa-btn${moLoc || soLoc > 0 ? " xa-btn--bat" : ""}`} aria-haspopup="dialog" aria-expanded={moLoc}
+            onClick={() => setMoLoc((m) => !m)}>
+            <SlidersHorizontal size={15} />
+            Lọc{soLoc > 0 && <span className="xh-n">{soLoc}</span>}
+          </button>
+          {moLoc && (
+            <div className="xh-loc-hop" role="dialog" aria-label="Lọc lệnh">
+              <label className="xh-loc-dong">
+                <span>Khách hàng</span>
+                <select value={khachId ?? ""} onChange={(e) => setKhachId(e.target.value ? Number(e.target.value) : null)}>
+                  <option value="">Tất cả khách</option>
+                  {khachId !== null && !(ban?.khach_loc ?? []).some((k) => k.id === khachId) && <option value={khachId}>Khách đang lọc</option>}
+                  {(ban?.khach_loc ?? []).map((k) => <option key={k.id} value={k.id}>{k.ten}</option>)}
+                </select>
+              </label>
+              <label className="xh-loc-dong xh-loc-dong--hang">
+                <input type="checkbox" checked={chiGap} onChange={(e) => setChiGap(e.target.checked)} />
+                <span>Chỉ lệnh gấp</span>
+              </label>
+              <div className="xh-loc-chan">
+                <button type="button" className="xa-btn" disabled={soLoc === 0} onClick={() => { setKhachId(null); setChiGap(false); }}>Bỏ lọc</button>
+                <button type="button" className="xa-btn xa-btn--den" onClick={() => setMoLoc(false)}>Xong</button>
+              </div>
+            </div>
+          )}
+        </span>
+        <span className="xa-gian" />
+        <ChonCot cot={cotGoc} {...luoi.chonCot} />
       </div>
 
       {choDay && (
@@ -289,11 +331,11 @@ export function XepLichPage({
 
       {dong.length === 0 ? (
         <p className="xh-trong">
-          {dangTai ? "Đang tải" : tim || loc || khoang ? "Không có lệnh nào khớp bộ lọc."
+          {dangTai ? "Đang tải" : tim || loc || khoang || soLoc > 0 ? "Không có lệnh nào khớp bộ lọc."
             : choDay ? "Không còn lệnh nào chờ đẩy." : "Chưa có lệnh nào đẩy trong khoảng này."}
         </p>
       ) : (
-        <XlBan dong={dong} tab={tab} coChon={coChon} chon={chon} chonId={chonId}
+        <XlBan dong={dong} tab={tab} cot={cotHien} keo={luoi.keo} coChon={coChon} chon={chon} chonId={chonId}
           onChon={doiChon} onChonTrang={chonTrang} onMo={setChonId} />
       )}
 

@@ -328,6 +328,8 @@ class BanOut(BaseModel):
     dem_tab: DemTabOut
     # Đếm cho từng chip lọc, trên tập đã qua ô tìm và kỳ, CHƯA qua chip.
     dem_loc: DemLocOut
+    # Khách có lệnh trong tab đang xem, cho ô lọc Khách hàng.
+    khach_loc: list[dict] = []
 
 
 class DayNgayIn(BaseModel):

@@ -16,6 +16,8 @@ export default async ({ page, chup, khoanh, mo }) => {
     { loc: page.getByRole("columnheader", { name: "Vật tư" }).first() },
     { loc: page.getByRole("columnheader", { name: "Còn thiếu" }).first() },
     { loc: page.getByRole("button", { name: /Hạn giao:/ }) },
+    { loc: page.getByRole("button", { name: "Lọc", exact: true }) },
+    { loc: page.getByRole("button", { name: "Cột", exact: true }) },
   ]);
   await chup("khsx-40-luoi", { x: 244, y: 40, width: 1440 - 244, height: 600 });
 

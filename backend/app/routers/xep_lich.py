@@ -122,6 +122,8 @@ def ban(
     day_tu: date | None = Query(None),
     day_den: date | None = Query(None),
     loc: str | None = Query(None, pattern="^(day_duoc|thieu|chua_giu|cho_cum|qua_han)$"),
+    khach_id: int | None = Query(None, ge=1),
+    gap: bool = Query(False),
     trang: int = Query(1, ge=1),
     moi_trang: int = Query(25, ge=1, le=100),
 ) -> dict:
@@ -130,7 +132,8 @@ def ban(
     đếm chip đều ở máy chủ."""
     try:
         return _ban_svc(db).ban(tab=tab, tim=tim, han_tu=han_tu, han_den=han_den, day_tu=day_tu,
-                                day_den=day_den, loc=loc, trang=trang, moi_trang=moi_trang)
+                                day_den=day_den, loc=loc, trang=trang, moi_trang=moi_trang,
+                                khach_id=khach_id, gap=gap)
     except Exception as exc:
         raise _map_ban(exc)
 

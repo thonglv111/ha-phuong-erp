@@ -7,7 +7,7 @@
 .xh-n { color: var(--xa-chu-4); font-weight: 400; margin-left: 2px; }
 .xh-mo { color: var(--xa-chu-3); font-size: 12.5px; }
 .xh-do { color: var(--tt-do-fg); }
-.xh-o-tim { width: 260px; }
+.xh-o-tim { flex: 0 0 320px; width: 320px; }
 .xh-dieu-huong { display: inline-flex; gap: 6px; flex: none; }
 .xh-sap { display: inline-flex; align-items: center; height: 28px; padding: 0 11px; border: 1px solid var(--xa-vien); border-radius: 999px;
   font-size: 12.5px; color: var(--xa-chu-2); background: #fff; white-space: nowrap; }
@@ -57,12 +57,24 @@
 .xh-phu-han { margin-left: 6px; font-size: 12px; }
 .xh-han-qua, .xh-han-qua .xh-phu-han { color: var(--tt-do-fg); }
 .xh-han-gan .xh-phu-han { color: var(--tt-cam-fg); }
-.xh-thieu { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
-.xh-the { display: inline-block; max-width: 260px; padding: 1px 7px; border-radius: 6px; background: var(--tt-xam-bg); color: var(--tt-xam-fg);
-  font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 4px; }
+/* Một dòng: chip cụm, các món (thẻ tên, thẻ khổ, số thiếu đỏ), ngày hàng về. Dài thì cắt "…". */
+.xh-thieu { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xh-thieu > * { margin-right: 8px; vertical-align: middle; }
+.xh-mon { display: inline-flex; align-items: center; gap: 4px; }
+.xh-the { display: inline-block; padding: 1px 7px; border-radius: 6px; background: var(--tt-xam-bg); color: var(--tt-xam-fg);
+  font-size: 12px; white-space: nowrap; }
+.xh-so-thieu { color: var(--tt-do-fg); font-size: 12.5px; white-space: nowrap; }
 .xh-xn { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
 .xh-xn td { padding: 6px 8px; border-bottom: 1px solid var(--xa-vien-2); vertical-align: top; }
 .xh-ky { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+.xh-loc-hop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 280px; padding: 12px; display: grid; gap: 10px;
+  background: #fff; border: 1px solid var(--xa-vien); border-radius: 10px; box-shadow: 0 8px 24px rgba(15, 23, 42, .12); font-size: 13px; }
+.xh-loc-dong { display: grid; gap: 4px; }
+.xh-loc-dong > span { color: var(--xa-chu-3); font-size: 12px; }
+.xh-loc-dong select { height: 32px; border: 1px solid var(--xa-vien); border-radius: 8px; padding: 0 8px; font: inherit; font-size: 13px; background: #fff; }
+.xh-loc-dong--hang { display: flex; align-items: center; gap: 8px; }
+.xh-loc-dong--hang > span { color: var(--xa-chu); font-size: 13px; }
+.xh-loc-chan { display: flex; justify-content: flex-end; gap: 8px; }
 .xh-cong-cu { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 20px 0 24px; }
 
 /* ---------- thanh chọn, chú giải ---------- */

@@ -55,17 +55,28 @@ def _dk_tim(tim: str | None) -> list:
     return [or_(Lsx.ma.ilike(mau), Lsx.ten.ilike(mau), khach)]
 
 
+def _dk_loc(khach_id: int | None, gap: bool) -> list:
+    """Lọc theo khách (qua đơn hàng) và cờ Gấp."""
+    ra: list = []
+    if khach_id is not None:
+        ra.append(select(Order.id).where(Order.id == Lsx.order_id, Order.customer_id == khach_id).exists())
+    if gap:
+        ra.append(Lsx.is_rush.is_(True))
+    return ra
+
+
 class XepLichHenRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
     # ---- bàn Xếp lịch mới (Chờ đẩy / Đã đẩy) ----
     def dong_cho_day(self, *, cho_day: tuple[str, ...], tim: str | None = None,
-                     han_tu: date | None = None, han_den: date | None = None) -> list[DongBan]:
+                     han_tu: date | None = None, han_den: date | None = None,
+                     khach_id: int | None = None, gap: bool = False) -> list[DongBan]:
         """Lệnh còn chờ đẩy, lọc ô tìm và HẠN GIAO trong `[han_tu, han_den]` (bỏ trống = mọi hạn).
         Đã khoanh hạn thì lệnh không có hạn giao rớt khỏi tập."""
         q = select(Lsx.id, Lsx.ma, Lsx.ten, Lsx.is_rush, Lsx.han_giao_khach, Lsx.trang_thai).where(
-            Lsx.trang_thai.in_(cho_day), *_dk_tim(tim))
+            Lsx.trang_thai.in_(cho_day), *_dk_tim(tim), *_dk_loc(khach_id, gap))
         if han_tu is not None:
             q = q.where(Lsx.han_giao_khach >= han_tu)
         if han_den is not None:
@@ -73,13 +84,14 @@ class XepLichHenRepository:
         return [DongBan(int(r[0]), r[1], r[2] or "", bool(r[3]), r[4], r[5])
                 for r in self.db.execute(q).all()]
 
-    def dong_da_day(self, *, tim: str | None, day_tu: datetime, day_den: datetime) -> list[DongBan]:
+    def dong_da_day(self, *, tim: str | None, day_tu: datetime, day_den: datetime,
+                    khach_id: int | None = None, gap: bool = False) -> list[DongBan]:
         """Lệnh đã đẩy có lúc đẩy trong `[day_tu, day_den)` (UTC thật), kèm lúc đẩy."""
         cot_day = _cot_da_day()
         rows = self.db.execute(
             select(Lsx.id, Lsx.ma, Lsx.ten, Lsx.is_rush, Lsx.han_giao_khach, Lsx.trang_thai, cot_day)
             .where(Lsx.trang_thai.in_((TT_DA_PHAT_HANH, TT_DA_DONG)),
-                   cot_day >= day_tu, cot_day < day_den, *_dk_tim(tim))
+                   cot_day >= day_tu, cot_day < day_den, *_dk_tim(tim), *_dk_loc(khach_id, gap))
         ).all()
         return [DongBan(int(r[0]), r[1], r[2] or "", bool(r[3]), r[4], r[5], r[6]) for r in rows]
 
@@ -96,6 +108,16 @@ class XepLichHenRepository:
 
     def da_day_luc(self, lsx_id: int) -> datetime | None:
         return self.db.execute(select(_cot_da_day()).select_from(Lsx).where(Lsx.id == lsx_id)).scalar()
+
+    def khach_cua_lenh(self, lsx_ids: list[int]) -> list[tuple[int, str]]:
+        """Các khách có lệnh trong tập (id, tên), xếp theo tên, cho ô lọc Khách hàng."""
+        if not lsx_ids:
+            return []
+        rows = self.db.execute(
+            select(Customer.id, Customer.name).distinct()
+            .join(Order, Order.customer_id == Customer.id).join(Lsx, Lsx.order_id == Order.id)
+            .where(Lsx.id.in_(lsx_ids)).order_by(Customer.name)).all()
+        return [(int(r[0]), r[1]) for r in rows]
 
     def lenh_va_khach(self, lsx_ids: list[int]) -> dict[int, tuple[Lsx, str | None]]:
         if not lsx_ids:

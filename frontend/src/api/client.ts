@@ -1308,9 +1308,13 @@ export interface XlBan {
   tong: number;
   dem_tab: Record<XlTab, number>;
   dem_loc: Record<XlLoc, number>;
+  /** Khách có lệnh trong tab đang xem, cho ô lọc Khách hàng. */
+  khach_loc?: { id: number; ten: string }[];
 }
 
 export interface XlLocBan {
+  khach_id?: number;
+  gap?: boolean;
   tab: XlTab;
   tim?: string;
   han_tu?: string;
@@ -16025,6 +16029,7 @@ export const api = {
       return authed<XlBan>(`/api/xep-lich/ban${qs({
         tab: loc.tab, tim: loc.tim?.trim() || undefined, han_tu: loc.han_tu, han_den: loc.han_den,
         day_tu: loc.day_tu, day_den: loc.day_den, loc: loc.loc, trang: loc.trang, moi_trang: loc.moi_trang,
+        khach_id: loc.khach_id, gap: loc.gap ? true : undefined,
       })}`, token);
     },
     /** Đẩy nhiều lệnh theo cụm. Cụm bị chặn nằm lại: `loi` kể từng lệnh kèm lý do. */

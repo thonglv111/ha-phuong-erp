@@ -161,6 +161,22 @@ def test_tim_theo_khach(mt):
     assert _ma(_ban(client, h, tab="cho_day", tim="Khách bàn")) == ["BD-T-1"]
 
 
+def test_loc_theo_khach_va_gap_o_may_chu(mt):
+    client, h, s, c = mt
+    l1 = _lenh(s, "BD-K-1", gap=True)
+    l2 = _lenh(s, "BD-K-2")
+    _lenh(s, "BD-K-3", gap=True)
+    for l in (l1, l2):
+        s.get(Order, l.order_id).customer_id = c.id
+    s.commit()
+    assert sorted(_ma(_ban(client, h, tab="cho_day", khach_id=c.id))) == ["BD-K-1", "BD-K-2"]
+    assert sorted(_ma(_ban(client, h, tab="cho_day", gap="true"))) == ["BD-K-1", "BD-K-3"]
+    b = _ban(client, h, tab="cho_day", khach_id=c.id, gap="true")
+    assert _ma(b) == ["BD-K-1"] and b["tong"] == 1
+    # Ô lọc Khách hàng liệt kê khách có lệnh trong tab, không bị thu hẹp bởi chính bộ lọc khách.
+    assert {"id": c.id, "ten": c.name} in _ban(client, h, tab="cho_day", khach_id=c.id)["khach_loc"]
+
+
 def test_tab_da_day_xep_moi_nhat_truoc_va_ky_theo_luc_day(mt):
     client, h, s, _c = mt
     a = _lenh(s, "BD-D-CU")

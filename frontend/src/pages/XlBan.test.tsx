@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { XlDongBan } from "../api/client";
-import { XlBan, chipVatTu } from "./XlBan";
+import { COT_CHO_DAY, XlBan, chipVatTu } from "./XlBan";
 import { idCuaCum } from "./XepLichPage";
 
 function dong(p: Partial<XlDongBan> = {}): XlDongBan {
@@ -16,7 +16,7 @@ function dong(p: Partial<XlDongBan> = {}): XlDongBan {
 
 function ve(ds: XlDongBan[], onChon = vi.fn(), coChon = true) {
   return render(
-    <XlBan dong={ds} tab="cho_day" coChon={coChon} chon={new Set()} chonId={null}
+    <XlBan dong={ds} tab="cho_day" cot={COT_CHO_DAY} coChon={coChon} chon={new Set()} chonId={null}
       onChon={onChon} onChonTrang={vi.fn()} onMo={vi.fn()} />,
   );
 }
@@ -58,6 +58,17 @@ describe("lưới Xếp lịch", () => {
     ve([dong({ qua_han_ngay: 2 }), dong({ lsx_id: 2, ma: "LSX-002", con_ngay: 1 })]);
     expect(screen.getByText("quá 2 ngày")).toBeInTheDocument();
     expect(screen.getByText("còn 1 ngày")).toBeInTheDocument();
+  });
+
+  it("ô Còn thiếu: tên một thẻ, khổ một thẻ, số thiếu chữ đỏ, ngày về; một dòng có gợi ý đủ chữ", () => {
+    const t = { ten: "Couche 200", kho_rong: 780, kho_dai: 905, so: 300, don_vi: "tờ" };
+    ve([dong({ can_tick: false, tinh_trang_day: "thieu", thieu: [t], ve: { ngay: "2026-12-18", ma_mua: "MH0042" },
+      cum_lsx: [{ id: 1, ma: "A", trang_thai: "san_sang" }, { id: 2, ma: "B", trang_thai: "san_sang" }] })]);
+    expect(screen.getByText("Couche 200")).toHaveClass("xh-the");
+    expect(screen.getByText("780 × 905")).toHaveClass("xh-the");
+    expect(screen.getByText("thiếu 300 tờ")).toHaveClass("xh-so-thieu");
+    const o = screen.getByText("về 18/12 theo MH0042").closest(".xh-thieu");
+    expect(o).toHaveAttribute("title", expect.stringContaining("Cụm 2 lệnh; Couche 200 780 × 905 thiếu 300 tờ; về 18/12 theo MH0042"));
   });
 
   it("tick cụm lấy cả thành viên ở trang khác", () => {
