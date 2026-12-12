@@ -201,3 +201,132 @@ def test_nhieu_chu_the_mot_lan_khop_tung_chu_the(db, svc, customer):
     assert ket[(b.id, None)]["can"][_giay_hang(g)] == pytest.approx(16.77, abs=0.05)
     for chu, k in ket.items():
         assert k["tinh_trang_day"] == _tt(svc, *chu)["tinh_trang_day"]
+
+
+# ================== TASK 2: cửa chặn ở máy chủ ==================
+
+ADMIN = {"username": "admin", "password": "admin123"}
+GOC = "/api/xep-lich"
+
+
+def _hd(client) -> dict[str, str]:
+    tok = client.post("/api/auth/login", json=ADMIN).json()["access_token"]
+    return {"Authorization": f"Bearer {tok}"}
+
+
+@pytest.fixture
+def mt(client):
+    """Client + phiên + khách trên cùng DB test (client dán lại ảnh seed trước)."""
+    from app.db import SessionLocal
+
+    s = SessionLocal()
+    c = Customer(code="KH-9", name="Khách cửa chặn")
+    s.add(c)
+    s.commit()
+    try:
+        yield client, _hd(client), s, c
+    finally:
+        s.close()
+
+
+def _dung_giu_cho(s) -> GiuChoService:
+    return GiuChoService(s, KeHoachVatTuService(
+        s, lsx_repo=LsxRepository(s), bai_ghep_repo=BaiGhepRepository(s),
+        hang=VatLieuKhoService(VatLieuKhoRepository(s), DonViDoRepository(s)),
+        lots=StockLotRepository(s), requests=StockRequestRepository(s),
+        purchases=PurchaseRequestRepository(s), suppliers=SupplierRepository(s),
+        don_vi=DonViDoRepository(s)))
+
+
+def _trang_thai_lenh(s, lsx_id: int) -> str:
+    from app.models.lsx import Lsx
+
+    s.expire_all()
+    return s.get(Lsx, lsx_id).trang_thai
+
+
+def test_phat_hanh_lenh_thieu_bi_chan_va_trang_thai_khong_doi(mt):
+    client, h, s, c = mt
+    g = _giay(s)
+    a = _lenh(s, c, ma="LSX-THIEU", giay_id=g.id, so_to_nguyen=200)   # kho trống
+    _dung_giu_cho(s).bat(lsx_id=a.id)
+    r = client.post(f"{GOC}/phat-hanh/{a.id}", headers=h)
+    assert r.status_code == 409, r.text
+    assert "Chưa đẩy được cụm" in r.json()["detail"]
+    assert "LSX-THIEU" in r.json()["detail"] and g.ten in r.json()["detail"]
+    assert _trang_thai_lenh(s, a.id) == "san_sang"
+
+
+def test_chua_bat_giu_cho_cung_bi_chan(mt):
+    client, h, s, c = mt
+    g = _giay(s)
+    _ton(s, _giay_hang(g), 100)
+    a = _lenh(s, c, ma="LSX-CHUA", giay_id=g.id, so_to_nguyen=200)
+    r = client.post(f"{GOC}/phat-hanh/{a.id}", headers=h)
+    assert r.status_code == 409 and "chưa giữ chỗ" in r.json()["detail"]
+    assert _trang_thai_lenh(s, a.id) == "san_sang"
+
+
+def test_day_ngay_lenh_thieu_nam_lai_kem_ly_do(mt):
+    client, h, s, c = mt
+    g = _giay(s)
+    a = _lenh(s, c, ma="LSX-THIEU", giay_id=g.id, so_to_nguyen=200)
+    _dung_giu_cho(s).bat(lsx_id=a.id)
+    r = client.post(f"{GOC}/day-ngay", json={"lsx_ids": [a.id]}, headers=h)
+    assert r.status_code == 200, r.text
+    kq = r.json()
+    assert kq["da_day"] == []
+    assert kq["loi"][0]["ma"] == "LSX-THIEU" and "Chưa đẩy được" in kq["loi"][0]["ly_do"]
+    assert _trang_thai_lenh(s, a.id) == "san_sang"
+
+
+def test_lenh_du_thi_day_duoc(mt):
+    client, h, s, c = mt
+    g = _giay(s)
+    _ton(s, _giay_hang(g), 100)
+    a = _lenh(s, c, ma="LSX-DU", giay_id=g.id, so_to_nguyen=200)
+    _dung_giu_cho(s).bat(lsx_id=a.id)
+    assert client.post(f"{GOC}/phat-hanh/{a.id}", headers=h).status_code == 200
+    assert _trang_thai_lenh(s, a.id) == "da_phat_hanh"
+
+
+def test_lenh_khong_can_vat_tu_day_duoc(mt):
+    client, h, s, c = mt
+    g = _giay(s)
+    a = _lenh(s, c, ma="LSX-KC", giay_id=g.id, so_to_nguyen=200, giay_o_buoc=False)
+    assert client.post(f"{GOC}/phat-hanh/{a.id}", headers=h).status_code == 200
+
+
+def test_nha_cho_sau_khi_man_da_tai_cua_van_chan_khong_doc_dem(mt, monkeypatch):
+    """Review Focus 1: đệm còn số cũ (đủ) nhưng chỗ giữ đã bị nhả — cửa phải tính số MỚI."""
+    from app.models.vat_tu_giu_cho import VatTuGiuCho
+    from app.services import can_doi_cache
+
+    client, h, s, c = mt
+    g = _giay(s)
+    _ton(s, _giay_hang(g), 100)
+    a = _lenh(s, c, ma="LSX-NHA", giay_id=g.id, so_to_nguyen=200)
+    gc = _dung_giu_cho(s)
+    gc.bat(lsx_id=a.id)
+    assert gc.trang_thai(lsx_id=a.id)["tinh_trang_day"] == "du"
+    # Nhả thẳng vào DB, KHÔNG qua GiuChoService.tat nên đệm không bị xoá.
+    s.query(VatTuGiuCho).filter(VatTuGiuCho.lsx_id == a.id).delete()
+    from app.models.lsx import Lsx
+    s.get(Lsx, a.id).giu_cho_bat = False
+    s.commit()
+
+    def cam_doc_dem(*_a, **_k):
+        raise AssertionError("cửa chặn không được đọc đệm can_doi")
+
+    monkeypatch.setattr(can_doi_cache, "lay_hoac_tinh", cam_doc_dem)
+    r = client.post(f"{GOC}/phat-hanh/{a.id}", headers=h)
+    assert r.status_code == 409, r.text
+    assert _trang_thai_lenh(s, a.id) == "san_sang"
+
+
+def test_phat_hanh_cap_nhat_khong_co_cua_nay():
+    import inspect
+
+    from app.services.xep_lich.service import XepLichLenhService
+
+    assert "tinh_trang_day" not in inspect.getsource(XepLichLenhService.phat_hanh_cap_nhat)
