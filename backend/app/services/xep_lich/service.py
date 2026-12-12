@@ -953,11 +953,6 @@ class XepLichLenhService:
             self.db.rollback()
             self.db.info.pop(KHOA_YC_HUY, None)
             raise
-        # Bàn hẹn đẩy (08/11/2026): lệnh về chờ đẩy thì bỏ giờ hẹn cũ. Giờ đó đã qua, để lại thì
-        # vòng tự đẩy thả lệnh xuống xưởng lại ngay phút sau — ngược hẳn ý người vừa thu hồi.
-        from ...repositories.xep_lich_hen_repo import XepLichHenRepository
-
-        XepLichHenRepository(self.db).xoa_hen([l.id, *(x.id for x in khac)])
         # Lệnh được bấm mà vốn không ở `da_phat_hanh` thì đường chung không commit gì — chốt nốt.
         self.db.commit()
         yc_huy = self.db.info.pop(KHOA_YC_HUY, [])
