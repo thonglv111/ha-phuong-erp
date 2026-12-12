@@ -293,6 +293,61 @@ export function doiDonViDong(
   };
 }
 
+/** Đổi ĐVT trên form mua (mọi trường hợp). Cùng nhóm ⇒ quy số lượng và giá như `doiDonViDong`. Khác nhóm
+ *  (kg → thùng): giữ số đề nghị gốc ở `de_nghi`, xoá ô số lượng, ghi giá theo đơn vị chính vào `gia_chinh` và
+ *  để trống ô giá (chưa có tỷ lệ) nếu người lập chưa tự sửa. Về lại nhóm của số đề nghị ⇒ trả số gốc và giá. */
+export function doiDonViForm(
+  line: FormLine,
+  ds: DonViDungDuoc[] | undefined,
+  ma: string,
+): Partial<FormLine> {
+  const maTrue = ds?.find((x) => maDv(x.ma) === maDv(ma))?.ma ?? ma;
+  const goc = line.de_nghi;
+  const nhomMoi = traDonVi(ds, ma)?.goc;
+  const tGoc = goc ? traDonVi(ds, goc.unit) : null;
+  if (goc && tGoc && nhomMoi && nhomMoi === tGoc.goc) {                       // về lại nhóm số đề nghị
+    const heMoi = traDonVi(ds, ma)!.heSo;
+    const lai: Partial<FormLine> = {
+      unit: maTrue, quy_doi: null, so_tu_dien: false, de_nghi: null,
+      quantity: Math.round((goc.so * tGoc.heSo / heMoi) * 1000) / 1000,
+    };
+    if (!line.gia_tu_sua && (Number(line.gia_chinh) || 0) > 0) lai.expected_unit_price = Math.round(line.gia_chinh! * heMoi);
+    return lai;
+  }
+  const cung = doiDonViDong(line, ds, ma);
+  if (cung) return { ...cung, quy_doi: null };
+  const cu = traDonVi(ds, line.unit);
+  const gia = Number(line.expected_unit_price) || 0;
+  return {
+    unit: maTrue,
+    quy_doi: null,
+    so_tu_dien: false,
+    de_nghi: goc ?? { so: Number(line.quantity) || 0, unit: line.unit },
+    gia_chinh: goc ? line.gia_chinh ?? null : cu && cu.heSo > 0 && gia > 0 ? gia / cu.heSo : null,
+    quantity: 0,
+    expected_unit_price: line.gia_tu_sua ? line.expected_unit_price : 0,
+  };
+}
+
+/** Gõ tỷ lệ "1 <đơn vị mua> = ? <đơn vị chính>": điền sẵn số lượng = số đề nghị ÷ tỷ lệ làm tròn lên (khi ô số
+ *  chưa do người lập gõ) và đơn giá = giá theo đơn vị chính × tỷ lệ (khi người lập chưa tự sửa giá). */
+export function datTyLe(
+  line: FormLine,
+  ds: DonViDungDuoc[] | undefined,
+  chinh: { ma: string } | null | undefined,
+  tyLe: number | null,
+): Partial<FormLine> {
+  const qd = tyLe && tyLe > 0 ? tyLe : null;
+  const out: Partial<FormLine> = { quy_doi: qd };
+  const t = line.de_nghi ? traDonVi(ds, line.de_nghi.unit) : null;
+  if (line.de_nghi && t && chinh && t.goc === maDv(chinh.ma) && (!(Number(line.quantity) > 0) || line.so_tu_dien)) {
+    if (qd) { out.quantity = Math.ceil((line.de_nghi.so * t.heSo) / qd - 1e-9); out.so_tu_dien = true; }
+    else { out.quantity = 0; out.so_tu_dien = false; }
+  }
+  if (!line.gia_tu_sua && (Number(line.gia_chinh) || 0) > 0) out.expected_unit_price = qd ? Math.round(line.gia_chinh! * qd) : 0;
+  return out;
+}
+
 type DongGia = SupplierRow["items"][number];
 
 /** Giá của dòng bảng giá quy về ĐVT `unit` của dòng đơn (cùng họ). Cùng mã ĐVT ⇒ giá NCC báo; khác

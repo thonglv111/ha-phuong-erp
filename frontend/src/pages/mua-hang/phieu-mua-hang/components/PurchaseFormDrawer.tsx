@@ -21,7 +21,8 @@ import {
   bestSupplierIdForLines,
   canTyLe,
   chaoGiaChoMatHang,
-  doiDonViDong,
+  datTyLe,
+  doiDonViForm,
   donGiaDvt,
   donViDoiDuoc,
   giaTheoM2DuocChon,
@@ -43,6 +44,7 @@ import "./don-form-a.css";
 
 const so = (n: number) => Math.round(n).toLocaleString("vi-VN");
 const MUC_VAT = [0, 5, 8, 10];
+const MA_THEM_DON_VI = "__them_don_vi__";
 const ngayVN = (d: string) => d.split("-").reverse().join("/");
 
 type Nguon = { code: string; bo_phan: string | null; needed_date: string };
@@ -121,6 +123,8 @@ export function PurchaseFormDrawer({
   const [moTuyChon, setMoTuyChon] = useState<Set<number>>(new Set());
   // Ô thiếu chỉ tô đỏ SAU lần bấm Lưu đầu tiên — mở ngăn ra mà cả cột đã đỏ thì trông như màn đang lỗi.
   const [daBamLuu, setDaBamLuu] = useState(false);
+  // Dòng đang mở ô gõ tìm "Thêm đơn vị…" (chỉ một dòng một lúc).
+  const [themDv, setThemDv] = useState<number | null>(null);
   const taoMoi = mode !== "edit";
   const nccCua = (id: number | null | undefined) => suppliers.find((s) => s.id === id) ?? null;
   const { token } = useAuth();
@@ -339,9 +343,10 @@ export function PurchaseFormDrawer({
                 : ""}
               onChange={(e) => {
                 const ma = e.target.value;
-                const moi = doiDonViDong(line, ds, ma);
-                if (moi) setLine(index, { ...moi, quy_doi: null });
-                else setLine(index, { unit: ma, quy_doi: null });     // khác nhóm: số lượng và giá gõ lại theo đơn vị mới
+                if (ma === MA_THEM_DON_VI) { setThemDv(index); return; }
+                // Cùng nhóm: quy số và giá. Khác nhóm (kg → thùng): giữ số đề nghị gốc, xoá ô số lượng, ô giá
+                // chờ tỷ lệ. Về lại nhóm đề nghị: trả số và giá gốc.
+                setLine(index, doiDonViForm(line, ds, ma));
               }}
             >
               {!(line.unit ?? "") && <option value="" />}
@@ -353,14 +358,32 @@ export function PurchaseFormDrawer({
                   {dvKhacNhom.map((d) => <option key={d.ma} value={d.ma}>{d.ten}</option>)}
                 </optgroup>
               )}
-              {dvKhac.length > 0 && (
-                <optgroup label="Thêm đơn vị…">
-                  {dvKhac.map((d) => <option key={d.ma} value={d.ma}>{d.ten}</option>)}
-                </optgroup>
-              )}
+              {dvKhac.length > 0 && <option value={MA_THEM_DON_VI}>Thêm đơn vị…</option>}
             </select>
           ) : (
             <span title={line.de_nghi ? "Đơn vị nhà cung cấp bán" : "Đơn vị do bộ phận đề nghị khai"}>{dv}</span>
+          )}
+          {chon && themDv === index && dvKhac.length > 0 && (
+            <div className="dfa-duoi">
+              <input
+                className="kna-o dfa-vat"
+                autoFocus
+                list={`dfa-dv-${index}`}
+                aria-label="Gõ tên đơn vị trong bảng Đơn vị và quy đổi"
+                placeholder="Gõ tên đơn vị"
+                onChange={(e) => {
+                  const k = e.target.value.trim().toLowerCase();
+                  const d = dvKhac.find((x) => x.ten.toLowerCase() === k || x.ma.toLowerCase() === k);
+                  if (!d) return;
+                  setLine(index, doiDonViForm(line, ds, d.ma));
+                  setThemDv(null);
+                }}
+                onBlur={() => setThemDv(null)}
+              />
+              <datalist id={`dfa-dv-${index}`}>
+                {dvKhac.map((d) => <option key={d.ma} value={d.ten} />)}
+              </datalist>
+            </div>
           )}
           {needTyLe && chinh && (
             <div className="dfa-duoi dfa-tyle" title="Tỷ lệ chỉ ghi lúc mua, kho vẫn đếm theo đơn vị chính">
@@ -370,9 +393,10 @@ export function PurchaseFormDrawer({
                 inputMode="decimal"
                 aria-label={`Tỷ lệ 1 ${dv} bằng bao nhiêu ${chinh.ten}`}
                 value={(Number(line.quy_doi) || 0) > 0 ? String(line.quy_doi) : ""}
-                onChange={(e) => setLine(index, {
-                  quy_doi: Number(e.target.value.replace(",", ".").replace(/[^\d.]/g, "")) || null,
-                })}
+                onChange={(e) => setLine(index, datTyLe(
+                  line, ds, chinh,
+                  Number(e.target.value.replace(",", ".").replace(/[^\d.]/g, "")) || null,
+                ))}
               />
               <span>{chinh.ten}</span>
             </div>
@@ -394,6 +418,7 @@ export function PurchaseFormDrawer({
               value={line.quantity > 0 ? String(line.quantity) : ""}
               onChange={(e) => setLine(index, {
                 quantity: Number(e.target.value.replace(",", ".").replace(/[^\d.]/g, "")) || 0,
+                so_tu_dien: false,
               })}
             />
           </label>
@@ -415,7 +440,7 @@ export function PurchaseFormDrawer({
               disabled={!chon}
               aria-label="Đơn giá dự kiến"
               value={line.expected_unit_price > 0 ? line.expected_unit_price.toLocaleString("vi-VN") : ""}
-              onChange={(e) => setLine(index, { expected_unit_price: Number(e.target.value.replace(/\D/g, "")) || 0 })}
+              onChange={(e) => setLine(index, { expected_unit_price: Number(e.target.value.replace(/\D/g, "")) || 0, gia_tu_sua: true })}
             />
           </label>
           {choGiaM2 && (
