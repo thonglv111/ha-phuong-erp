@@ -219,6 +219,8 @@ def cac_dong(db: Session, cv, *, gio=thuc_te_hien_thi) -> list[dict]:
             return d("nguoi_khuon", f"{dong_tu} {ten}" if ten else dong_tu, [nguoi])
         if a == "san_xuat_nhan_khuon":
             return d("nguoi_khuon", f"Nhận khuôn {l.detail}".strip(), [nguoi])
+        if a == "san_xuat_xuat_khuon":
+            return d("nguoi_khuon", f"Yêu cầu kho xuất khuôn {l.detail}".strip(), [nguoi])
         if a == "san_xuat_tra_khuon":
             return d("nguoi_khuon", f"Trả khuôn {l.detail}".strip(), [nguoi])
         # Sản lượng

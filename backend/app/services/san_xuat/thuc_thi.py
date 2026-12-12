@@ -619,6 +619,10 @@ def nhan_khuon(db: Session, *, user, cong_viec_id: int) -> dict:
         raise ValueError("Bước này không dùng khuôn.")
     if cv.khuon_nhan_luc is not None:
         raise ValueError("Khuôn của bước này đã được xác nhận nhận.")
+    # Khuôn còn nằm trong kho thì chưa có trên bàn: phải xin kho xuất (12/12/2026).
+    from .khuon_xuat_tra import chan_nhan_khi_con_trong_kho
+
+    chan_nhan_khi_con_trong_kho(db, cv)
     cv.khuon_nhan_luc = _moc()
     cv.khuon_nhan_by_id = getattr(user, "id", None)
     cv.version += 1
@@ -628,17 +632,18 @@ def nhan_khuon(db: Session, *, user, cong_viec_id: int) -> dict:
 
 
 def tra_khuon(db: Session, *, user, cong_viec_id: int) -> dict:
-    """Trả dao. KHÔNG chặn gì — chỉ để hệ thống khỏi mất dấu con dao tổ đã nhận, đúng việc mà
-    kho dao sinh ra để khỏi phải đi hỏi từng tổ."""
+    """Trả dao, trả MỘT lần. Khuôn từng xuất từ kho thì sinh yêu cầu NHẬP về đúng kho đã xuất; khuôn
+    chưa từng nhập kho chỉ ghi đã trả (đúng việc mà kho dao sinh ra: khỏi phải đi hỏi từng tổ).
+    Lệnh đã đóng vẫn trả được."""
     repo = SanXuatThucThiRepository(db)
     cv = _lay_cong_viec(repo, cong_viec_id)
-    _gate(db, user, cv)
-    if not ds_khuon(cv):
-        raise ValueError("Bước này không dùng khuôn.")
-    cv.khuon_tra_luc = _moc()
-    cv.version += 1
-    _audit(db, user, "san_xuat_tra_khuon", cv, detail=ma_khuon(cv))
-    db.commit()
+    from .khuon_xuat_tra import KhuonXuatTraError, tra
+
+    try:
+        tra(db, user=user, cong_viec_id=cv.id)
+    except KhuonXuatTraError as e:
+        raise ValueError(str(e)) from None
+    db.refresh(cv)
     return _ket_qua(cv)
 
 

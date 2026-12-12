@@ -978,9 +978,21 @@ class StockVoucherService:
             self._nhat_ky(user, "kho_phieu_ghi_so", src_v, them=f"cùng phiếu điều chuyển {v.ma}",
                           commit=False)
         self._nhat_ky(user, "kho_phieu_ghi_so", v, commit=False)
+        # Yêu cầu khuôn của tổ (mg 0518): kho xuất đủ khuôn của việc thì việc TỰ ghi đã nhận khuôn,
+        # cùng giao dịch với sổ kho — không có nhịp nào kho đã xuất mà tổ vẫn bị chặn Bắt đầu.
+        cv_khuon = getattr(req, "khuon_cong_viec_id", None)
+        if cv_khuon and v.loai == VOUCHER_XUAT:
+            from .san_xuat import khuon_xuat_tra
+
+            self.vouchers.db.flush()
+            khuon_xuat_tra.sau_ghi_so_xuat(self.vouchers.db, req, getattr(user, "id", None))
         self.vouchers.db.commit()  # MỘT commit → trừ nguồn + cộng đích cùng nhịp (atomic)
         AuditLogRepository.bao_co_dong_moi()   # `commit=False` ở trên không tự báo màn Nhật ký
         self.vouchers.db.refresh(v)
+        if cv_khuon:
+            from .san_xuat import khuon_xuat_tra
+
+            khuon_xuat_tra.bao_sau_commit(self.vouchers.db, cv_khuon)
         if self.giu_cho is not None:
             self.giu_cho.sau_ghi_so()
             if v.loai == VOUCHER_NHAP:

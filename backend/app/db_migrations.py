@@ -21604,3 +21604,19 @@ def _migrate_ncc_lam_khuon(db: Session) -> None:
 
 
 MIGRATIONS.append(("0517_ncc_lam_khuon", _migrate_ncc_lam_khuon))
+
+
+def _migrate_stock_request_khuon_cong_viec(db: Session) -> None:
+    """0518 (12/12/2026) — `stock_requests.khuon_cong_viec_id` (tổ yêu cầu xuất / trả khuôn) + index.
+    Soft ref, không backfill: trước đó khuôn chưa vào kho nên chưa có yêu cầu nào như vậy. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "stock_requests" not in set(insp.get_table_names()):
+        return
+    if "khuon_cong_viec_id" not in _existing_columns(insp, "stock_requests"):
+        db.execute(text("ALTER TABLE stock_requests ADD COLUMN khuon_cong_viec_id INTEGER"))
+    db.execute(text("CREATE INDEX IF NOT EXISTS ix_stock_requests_khuon_cong_viec_id "
+                    "ON stock_requests (khuon_cong_viec_id)"))
+    db.commit()
+
+
+MIGRATIONS.append(("0518_stock_request_khuon_cong_viec", _migrate_stock_request_khuon_cong_viec))

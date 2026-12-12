@@ -33,9 +33,31 @@ def dang_o_kho(db: Session, khuon_ids) -> dict[int, dict]:
 
 
 def dang_o_to(db: Session, khuon_ids) -> dict[int, str]:
-    """`{khuon_id: tên tổ}` của lần xuất khuôn gần nhất mà chưa trả. Điền ở bước xuất và trả khuôn."""
-    del db, khuon_ids
-    return {}
+    """`{khuon_id: tên tổ}` của lần xuất khuôn gần nhất cho một việc của tổ (phiếu XUẤT đã ghi sổ của
+    yêu cầu có `khuon_cong_viec_id`). Khuôn đang nằm trong kho thì không ở tổ nào nên vắng mặt."""
+    from ..models.department import Department
+    from ..models.san_xuat import SanXuatCongViec
+    from ..models.stock_request import StockRequest
+    from ..models.stock_voucher import VOUCHER_POSTED, VOUCHER_XUAT, StockVoucher, StockVoucherLine
+
+    ids = sorted({int(i) for i in khuon_ids or [] if i})
+    if not ids:
+        return {}
+    trong_kho = dang_o_kho(db, ids)
+    rows = db.execute(
+        select(StockVoucherLine.hang_id, Department.name)
+        .join(StockVoucher, StockVoucher.id == StockVoucherLine.voucher_id)
+        .join(StockRequest, StockRequest.id == StockVoucher.request_id)
+        .join(SanXuatCongViec, SanXuatCongViec.id == StockRequest.khuon_cong_viec_id)
+        .join(Department, Department.id == SanXuatCongViec.department_id)
+        .where(StockVoucherLine.hang_loai == HANG_KHUON, StockVoucherLine.hang_id.in_(ids),
+               StockVoucher.trang_thai == VOUCHER_POSTED, StockVoucher.loai == VOUCHER_XUAT)
+        .order_by(StockVoucher.id))
+    ra: dict[int, str] = {}
+    for hid, ten in rows:
+        if int(hid) not in trong_kho:
+            ra[int(hid)] = ten
+    return ra
 
 
 def kiem_khuon_chua_o_kho(db: Session, khuon_id: int) -> None:

@@ -692,6 +692,27 @@ def nhan_khuon(
     return res
 
 
+@router.post("/work-items/{cong_viec_id}/khuon/yeu-cau-xuat", status_code=status.HTTP_201_CREATED,
+             response_model=None)
+def yeu_cau_xuat_khuon(
+    cong_viec_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(require_quyen_to("warehouse"))],
+) -> dict:
+    """Tổ yêu cầu kho xuất khuôn của việc ra bàn (12/12/2026). Cùng cổng Kho theo tổ với xin vật tư;
+    khuôn nằm hai kho thì hai yêu cầu. Kho ghi sổ đủ thì việc tự ghi đã nhận khuôn."""
+    from ..services.san_xuat import khuon_xuat_tra
+
+    try:
+        return {"yeu_cau": khuon_xuat_tra.yeu_cau_xuat(db, user=user, cong_viec_id=cong_viec_id)}
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+    except khuon_xuat_tra.KhuonXuatTraError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+
 @router.post("/work-items/{cong_viec_id}/tra-khuon", response_model=LenhKetQuaOut)
 def tra_khuon(
     cong_viec_id: int,

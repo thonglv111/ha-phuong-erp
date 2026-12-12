@@ -1643,6 +1643,8 @@ export interface SxWorkItem {
   khuons: SxKhuonChip[];
   khuon_da_nhan: boolean;
   khuon_da_tra: boolean;
+  /** Yêu cầu xuất / trả khuôn đang mở của việc, hoặc null. */
+  khuon_yeu_cau?: { ma: string; loai: "XUAT" | "NHAP"; trang_thai: string } | null;
   /** Người xem giữ Thực hiện lệnh trên việc này (máy chủ tính theo dòng quyền tổ, mức "Của tôi" chỉ
    *  bật trên việc đang giao cho mình) — nút chạy nhanh trên dòng bảng hiện theo cờ này. */
   chay_duoc: boolean;
@@ -1694,6 +1696,11 @@ export interface SxQuyCachThe {
 }
 /** Ảnh chụp khuôn đủ để vẽ chip — KHÔNG phải bản sao của danh mục Khuôn & khung. */
 export interface SxKhuonChip {
+  id?: number | null;
+  /** Khuôn đang ở đâu: "Kho khuôn A1" / tên tổ / trống (chưa từng nhập kho). */
+  dang_o?: string;
+  /** Khuôn còn nằm trong một kho — phải yêu cầu xuất mới nhận được (12/12/2026). */
+  trong_kho?: boolean;
   ma: string | null;
   ten: string | null;
   loai?: string | null;
@@ -16221,7 +16228,12 @@ export const api = {
         method: "POST",
       });
     },
-    /** Trả dao — KHÔNG chặn gì, chỉ để hệ thống khỏi mất dấu con dao tổ đã nhận. */
+    /** Tổ yêu cầu kho xuất khuôn của việc ra bàn (12/12/2026). Kho ghi sổ đủ thì việc tự ghi đã nhận. */
+    yeuCauXuatKhuon(token: string, congViecId: number): Promise<{ yeu_cau: { id: number; ma: string; trang_thai: string }[] }> {
+      return authed<{ yeu_cau: { id: number; ma: string; trang_thai: string }[] }>(
+        `/api/san-xuat/work-items/${congViecId}/khuon/yeu-cau-xuat`, token, { method: "POST" });
+    },
+    /** Trả khuôn: khuôn từng xuất từ kho thì sinh yêu cầu nhập về đúng kho; trả một lần. */
     traKhuon(token: string, congViecId: number): Promise<SxLenhKetQua> {
       return authed<SxLenhKetQua>(`/api/san-xuat/work-items/${congViecId}/tra-khuon`, token, {
         method: "POST",

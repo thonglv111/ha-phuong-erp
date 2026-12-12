@@ -246,6 +246,7 @@ _HD += _dong("san_xuat", None, {
     "san_xuat_doi_may": "Đổi máy đang chạy",
     "san_xuat_nhan_khuon": "Nhận khuôn",
     "san_xuat_tra_khuon": "Trả khuôn",
+    "san_xuat_xuat_khuon": "Yêu cầu kho xuất khuôn",
     # Đề xuất hỗ trợ giữa các tổ.
     "san_xuat.ho_tro.de_xuat": "Đề xuất hỗ trợ",
     "san_xuat.ho_tro.xac_nhan": "Xác nhận hỗ trợ",

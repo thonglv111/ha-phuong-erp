@@ -148,6 +148,10 @@ class StockRequest(Base):
     vat_tu_tra_cong_viec_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("san_xuat_cong_viec.id", ondelete="SET NULL"), index=True, nullable=True
     )
+    # NGUỒN KHUÔN CỦA TỔ (mg 0518): công việc (`san_xuat_cong_viec.id`) của tổ yêu cầu XUẤT khuôn ra
+    # bàn hoặc NHẬP khuôn trả về kho. Soft ref, cột RIÊNG: hai cột trên đang đếm vật tư và thành phẩm
+    # nên khuôn mà dùng chung là sai số ở bảng đối chiếu vật tư và số thành phẩm đã gửi kho.
+    khuon_cong_viec_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
 
     trang_thai: Mapped[str] = mapped_column(
         String(16), index=True, nullable=False, server_default=REQ_DRAFT, default=REQ_DRAFT

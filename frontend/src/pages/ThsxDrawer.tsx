@@ -60,6 +60,7 @@ interface Props {
   onBatDau: () => void;
   /** Tổ tích "đã nhận khuôn/khung" — cổng DUY NHẤT mở nút Bắt đầu cho bước cần dụng cụ. */
   onNhanKhuon: () => void;
+  onYeuCauXuatKhuon?: () => void;
   /** Tích trả khuôn sau khi làm xong (không bắt buộc, chỉ để biết tổ còn giữ dao hay không). */
   onTraKhuon: () => void;
   onTamDung: () => void;
@@ -170,7 +171,7 @@ function ThanhKeoNgan() {
 
 export function ThsxDrawer({
   chiTiet, loi = false, candidates, hoTroUngVien, ungVienHomNay = null, onMoChonNguoi, mayOptions, exec, busy,
-  onGiao, onRut, onBatDau, onNhanKhuon, onTraKhuon, onTamDung, onKetThuc, onClose, tabDau, dinhKemDem,
+  onGiao, onRut, onBatDau, onNhanKhuon, onYeuCauXuatKhuon, onTraKhuon, onTamDung, onKetThuc, onClose, tabDau, dinhKemDem,
   kcsTick, kcsLoiChoXem, cho, onXemKcs, tenTo, boPhan,
 }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -315,7 +316,7 @@ export function ThsxDrawer({
     <ThsxCotPhai chiTiet={chiTiet} candidates={candidates} ungVienHomNay={ungVienHomNay}
       onMoChonNguoi={onMoChonNguoi} busy={busy} canAssign={canAssign} chuaGiaoChoToi={chuaGiaoChoToi}
       vuong={{ coNguoi, khuonChoNhan, thieuDauVao, vatTu, mayDung }}
-      onGiao={onGiao} onRut={onRut} onNhanKhuon={onNhanKhuon} onTraKhuon={onTraKhuon} dinhKemDem={dinhKemDem} hep={hep}
+      onGiao={onGiao} onRut={onRut} onNhanKhuon={onNhanKhuon} onYeuCauXuatKhuon={onYeuCauXuatKhuon} onTraKhuon={onTraKhuon} dinhKemDem={dinhKemDem} hep={hep}
       napTep={boPhan?.napTep} anVuong={!!boPhan} />
   );
 

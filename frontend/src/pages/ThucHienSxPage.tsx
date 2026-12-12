@@ -660,6 +660,14 @@ export function ThucHienSxPage({
     }
   }, [mutate, token, selectedId]);
 
+  // Khuôn còn trong kho: tổ yêu cầu kho xuất (12/12/2026). Kho ghi sổ đủ thì việc tự ghi đã nhận.
+  const onYeuCauXuatKhuon = useCallback(() => {
+    if (selectedId != null) {
+      void mutate(() => api.sanXuat.yeuCauXuatKhuon(token!, selectedId),
+        "Đã gửi yêu cầu xuất khuôn cho kho.");
+    }
+  }, [mutate, token, selectedId]);
+
   const onTraKhuon = useCallback(() => {
     if (selectedId != null) {
       void mutate(() => api.sanXuat.traKhuon(token!, selectedId), "Đã trả khuôn.");
@@ -1015,6 +1023,7 @@ export function ThucHienSxPage({
               onRut={onRut}
               onBatDau={onBatDau}
               onNhanKhuon={onNhanKhuon}
+              onYeuCauXuatKhuon={onYeuCauXuatKhuon}
               onTraKhuon={onTraKhuon}
               onTamDung={onTamDung}
               onKetThuc={onKetThuc}

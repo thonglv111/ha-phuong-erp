@@ -47,6 +47,7 @@ from ..kho_giay import DON_VI_TO_KHO, co_don_vi_goc, khoa_dong, nhan_kho
 from ..may_trang_thai import bao_hong_dang_mo
 from . import dau_vao, loc_ban_to, routing_dai, viec_khoan
 from .khuon import ds_khuon
+from .khuon_xuat_tra import lam_giau as lam_giau_khuon
 from .nguoi_ghi import ung_vien_ghi
 from .nguoi_trong_me import nguoi_theo_me
 from .thuc_thi import _aware
@@ -403,9 +404,10 @@ def _dung_items(db: Session, repo: SanXuatRepository, rows: list,
     # Cột Vật tư — một lượt cho cả trang, cùng hàm với cổng Bắt đầu (spec 2026-10-18 §5.1).
     vt_map = trang_thai_vat_tu(db, rows)
     return [
-        {**_item_dict(cv, lsx_map, bg_map, may_map, nhom_map, phien_map, so_map, chay_ids, kcs_map,
-                      khach_map, dvt_map), "nguoi_lam": ten_map.get(cv.id, []),
-         "trang_thai_vat_tu": vt_map.get(cv.id)}
+        lam_giau_khuon(db, cv, {
+            **_item_dict(cv, lsx_map, bg_map, may_map, nhom_map, phien_map, so_map, chay_ids, kcs_map,
+                         khach_map, dvt_map), "nguoi_lam": ten_map.get(cv.id, []),
+            "trang_thai_vat_tu": vt_map.get(cv.id)})
         for cv in rows
     ]
 
@@ -1471,7 +1473,7 @@ def chi_tiet_cong_viec(
         # Vòng sửa 1, mục 2: truyền đúng bộ số đã tính ở trên — nếu không, "cong_viec.con_thieu"
         # trả null trong khi "san_luong.con_thieu" ngay bên dưới có số, hai giá trị khác nhau cho
         # CÙNG một khái niệm trong CÙNG một response là nói dối.
-        "cong_viec": _item_dict(
+        "cong_viec": lam_giau_khuon(db, cv, _item_dict(
             cv, lsx_map, bg_map, may_map, nhom_map,
             dvt_map=repo.lsx_dvt({cv.lsx_id} if cv.lsx_id else set()),
             khach_map=repo.khach_nhan({cv.lsx_id} if cv.lsx_id else set(),
@@ -1480,7 +1482,7 @@ def chi_tiet_cong_viec(
                 "thuc_nhan": _thuc_nhan_cv, "da_lam": _tong_tot_cv,
                 "muc_tieu": _muc_tieu_cv, "con_thieu": _con_thieu_cv, **_nhan_loi_cv,
             }},
-        ),
+        )),
         "trang_thai": cv.trang_thai,
         "version": cv.version,
         # Bốn quyền chi tiết của người đang xem trên CHÍNH việc này — drawer bật/tắt nút theo đây.
