@@ -261,12 +261,15 @@ Bộ lọc \oo{Chưa bắt đầu được vì} ở đầu màn lọc đúng the
 
 Bước cần khuôn có dòng \oo{Khuôn} ở cột phải: mỗi khuôn một dòng gồm mã, tên và kích thước. Bước
 dùng nhiều khuôn thì dòng đổi tên thành \oo{Các khuôn}, chip ở danh sách ghi mã khuôn đầu kèm số khuôn còn lại
-(ví dụ \q{KB-0001 +2}). Lấy đủ khuôn ra máy rồi bấm \so{1} \oo{Đã nhận khuôn}. Một lần bấm là nhận cả bộ.
-Chip khuôn đổi thành \q{đã nhận}, Bắt đầu hết bị chặn vì khuôn.
+(ví dụ \q{KB-0001 +2}). Mỗi khuôn ghi đang ở đâu: ở kho nào, vị trí nào, hay ở tổ nào. Khuôn còn nằm trong Kho khuôn thì bấm
+\so{1} \oo{Yêu cầu xuất khuôn}: kho nhận yêu cầu, xuất đủ khuôn của việc thì việc tự ghi đã nhận, tổ được báo ngay. Khuôn nằm hai kho
+thì ra hai yêu cầu. Khuôn chưa từng nhập kho thì lấy ra máy rồi bấm \oo{Đã nhận khuôn}, một lần bấm là nhận cả bộ.
+Khuôn đang ở tổ khác thì phần mềm báo tên tổ đó. Chip khuôn đổi thành \q{đã nhận}, Bắt đầu hết bị chặn vì khuôn.
 
 \rong[0.85\linewidth]{vtt-26-tra-khuon.png}
 
-Làm xong việc, nút \so{1} \oo{Trả khuôn} mới hiện. Cất cả bộ khuôn xong thì bấm để ghi là tổ đã trả.
+Làm xong việc, nút \so{1} \oo{Trả khuôn} mới hiện, bấm một lần. Khuôn từng xuất từ kho thì phần mềm gửi kho một yêu cầu nhập về đúng kho đã xuất, ghi vị trí cũ để thủ kho đặt lại. Khuôn chưa từng nhập kho thì chỉ ghi là tổ đã trả.
+Lệnh đã đóng vẫn trả khuôn được. Quyền yêu cầu xuất và trả theo quyền Kho của tổ, giống xin vật tư.
 
 \Needspace*{14\baselineskip}
 \subsection{Đang chạy}\label{dang-chay}

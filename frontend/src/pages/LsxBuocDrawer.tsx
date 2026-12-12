@@ -1269,7 +1269,7 @@ function KhuonCuaBuoc({
       });
       onThem({
         id: k.id, ma: k.ma, ten: k.ten, loai: k.loai,
-        dai_cm: k.dai_cm ?? null, rong_cm: k.rong_cm ?? null,
+        dai_cm: k.dai_cm ?? null, rong_cm: k.rong_cm ?? null, cho_ve_kho: true,
       });
       setDaGui(`Đã gửi yêu cầu mua khuôn ${ma}. Khuôn về kho thì lệnh tự đủ khuôn.`);
       setNgayCan("");
