@@ -693,8 +693,9 @@ def _nxt_compute(
     snap_map = KhoKyTonRepository(db).latest_before_map(tu, kho_ids)
 
     stmt = (
-        select(StockVoucher, StockVoucherLine)
+        select(StockVoucher, StockVoucherLine, StockLot.don_gia_nhap)
         .join(StockVoucherLine, StockVoucherLine.voucher_id == StockVoucher.id)
+        .outerjoin(StockLot, StockLot.id == StockVoucherLine.lot_id)
         .where(StockVoucher.trang_thai == VOUCHER_POSTED)
     )
     if kho_ids:
@@ -711,7 +712,7 @@ def _nxt_compute(
 
     # Mọi key cần xét = key có snapshot ĐẦU KỲ ∪ key có chuyển động.
     acc: dict[tuple, _Acc] = {k: _Acc() for k in snap_map}
-    for v, ln in results:
+    for v, ln, gia_lo in results:
         d = v.ngay        # NGÀY HẠCH TOÁN (ngày nhập/xuất kho) — cùng mốc với khóa kỳ
         if d is None or d > den:
             continue
@@ -725,6 +726,8 @@ def _nxt_compute(
             a = acc[key] = _Acc()
         sl = float(ln.sl_goc or 0)
         gt = round(float(ln.don_gia or 0) * float(ln.so_luong or 0)) if v.loai == VOUCHER_NHAP else 0
+        if v.loai == VOUCHER_NHAP and gia_lo is not None and sl:
+            gt = round(float(gia_lo) * sl)    # giá lô giữ đủ lẻ (sóng giá m²), không phải đơn giá tròn × số tờ
         trong_ky = d >= tu   # d ≤ den đã lọc ở trên; d < tu → "kẽ hở" trước kỳ
         if v.loai == VOUCHER_NHAP:
             if trong_ky:

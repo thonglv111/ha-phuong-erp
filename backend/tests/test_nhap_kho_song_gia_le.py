@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+from datetime import date
+
 from tests.test_kho_de_nghi import _login, _setup
 from tests.test_mua_gia_m2 import TIEN, _don_song
 from tests.test_nhap_kho_quy_doi import BASE, _ghi_so, _lap_phieu, _yeu_cau_cua_dot
@@ -33,3 +35,11 @@ def test_ghi_so_phieu_nhap_song_gia_von_va_bao_cao_khop_tien_don(client):
     if rep.status_code == 200:
         dong = [x for x in rep.json().get("items", []) if x.get("so_ct") == ph["ma"]]
         assert dong and dong[0]["thanh_tien"] == TIEN, dong
+
+    # Tab Tổng hợp (N-X-T) và Excel của nó đi đường khác `/bao-cao/dong`: cũng phải ra tiền thật.
+    hom_nay = date.today().isoformat()
+    nxt = client.get(f"{BASE}/bao-cao/nxt", headers=h, params={"tu": hom_nay, "den": hom_nay})
+    assert nxt.status_code == 200, nxt.text
+    song = [x for x in nxt.json()["items"] if x["nhap_sl"] == 2100]
+    assert song and song[0]["nhap_gt"] == TIEN, song
+    assert round(song[0]["don_gia_bq"]) == round(TIEN / 2100)
