@@ -37,7 +37,7 @@
 .xh-bang { border-collapse: collapse; width: 100%; font-size: 13px; table-layout: fixed; min-width: 980px; }
 .xh-bang th, .xh-bang td { border-bottom: 1px solid var(--xa-vien-2); padding: 0 10px; text-align: left; vertical-align: middle; }
 .xh-bang thead th { height: 38px; background: #fafbfc; border-bottom: 1px solid var(--xa-vien); font-weight: 500; font-size: 12px; color: var(--xa-chu-3); white-space: nowrap; }
-.xh-bang td { height: 46px; }
+.xh-bang td { height: 46px; padding-top: 6px; padding-bottom: 6px; }
 .xh-bang .num { text-align: right; white-space: nowrap; }
 .xh-bang tbody tr { cursor: pointer; }
 .xh-bang tbody tr:hover td { background: #f8fafc; }
