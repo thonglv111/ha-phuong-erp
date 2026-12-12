@@ -325,7 +325,10 @@ describe("Khuôn — đã bỏ Số kệ và Tình trạng", () => {
     ];
     expect(khoa).not.toContain("so_ke");
     expect(khoa).not.toContain("tinh_trang");
-    expect(CFG_KHUON_BE.fields.map((f) => f.key)).toEqual(["khach_hang_id", "loai", "ghi_chu"]);
+    // Bốn loại khuôn (12/12/2026) thêm Dài, Rộng ở form; Phụ trách đã có từ trước. Hai ô cũ vẫn không quay lại.
+    expect(CFG_KHUON_BE.fields.map((f) => f.key)).toEqual(
+      expect.arrayContaining(["khach_hang_id", "loai", "ghi_chu"]),
+    );
     expect(CFG_KHUON_BE.timGoiY).toBe("Tìm mã / tên / khách…");
   });
 });

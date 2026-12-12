@@ -114,6 +114,7 @@ _HD += _dong("kinh_doanh", "tinh_gia_thanh", {
 # --- Sản xuất -------------------------------------------------------------------------------
 _HD += _dong("san_xuat", "san_xuat", {
     "create_lsx": "Tạo lệnh sản xuất",
+    "create_khuon_be": "Tạo khuôn mới cho lệnh",
     # Giao đơn cho người phụ trách (08/11/2026, docs/design-giao-don-lam-lenh.md).
     "giao_don_lam_lenh": "Giao đơn cho người phụ trách",
     "giao_lai_don_lam_lenh": "Giao lại đơn cho người phụ trách khác",
