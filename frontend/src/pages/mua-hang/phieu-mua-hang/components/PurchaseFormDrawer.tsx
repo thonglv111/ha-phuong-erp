@@ -339,7 +339,7 @@ export function PurchaseFormDrawer({
               className="kna-o dfa-vat"
               aria-label={`Đơn vị tính ${line.item_name}`}
               value={(line.unit ?? "").toLowerCase()
-                ? [...dvDoi, ...dvKhacNhom, ...dvKhac].find((d) => d.ma.toLowerCase() === (line.unit ?? "").toLowerCase())?.ma ?? line.unit ?? ""
+                ? [...dvDoi, ...dvKhacNhom].find((d) => d.ma.toLowerCase() === (line.unit ?? "").toLowerCase())?.ma ?? line.unit ?? ""
                 : ""}
               onChange={(e) => {
                 const ma = e.target.value;
@@ -350,7 +350,7 @@ export function PurchaseFormDrawer({
               }}
             >
               {!(line.unit ?? "") && <option value="" />}
-              {line.unit && ![...dvDoi, ...dvKhacNhom, ...dvKhac].some((d) => d.ma.toLowerCase() === line.unit.toLowerCase())
+              {line.unit && ![...dvDoi, ...dvKhacNhom].some((d) => d.ma.toLowerCase() === line.unit.toLowerCase())
                 && <option value={line.unit}>{dv}</option>}
               {dvDoi.map((d) => <option key={d.ma} value={d.ma}>{d.ten}</option>)}
               {dvKhacNhom.length > 0 && (
