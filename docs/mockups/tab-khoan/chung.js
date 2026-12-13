@@ -86,6 +86,7 @@ const CONG_DOAN = {
 /* ---------------- định dạng ---------------- */
 const dinhDang = (n) => (n == null || n === "" ? "" : Math.round(n * 100) / 100).toString().replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const tien = (n) => `${dinhDang(Math.round(n))} đ`;
+const ha = (s) => s.toLowerCase().replace(/\buv\b/g, "UV");
 const doiSo = (s) => { const t = String(s).replace(/\./g, "").replace(",", ".").replace(/[^\d.]/g, ""); return t === "" ? null : Number(t); };
 
 /* ---------------- máy tính tiền thử ---------------- */
@@ -128,8 +129,8 @@ function tinhTien(cd, thu) {
   const nhan = cd.heSo.filter((h) => h.nhan === "dong" && v[h.tc]);
   let he = 1;
   for (const h of nhan) {
-    if (h.boNeuGomUv && bac.gomUv) { buoc.push({ nhan: `Hệ số ${h.ten.toLowerCase()}`, ct: "Giá bậc đã gồm UV nên không nhân thêm", tien: null, mo: true }); continue; }
-    he *= h.he; buoc.push({ nhan: `Hệ số ${h.ten.toLowerCase()}`, ct: `nhân ${h.he} cả dòng`, tien: null, kq: `× ${h.he}` });
+    if (h.boNeuGomUv && bac.gomUv) { buoc.push({ nhan: `Hệ số ${ha(h.ten)}`, ct: "Giá bậc đã gồm UV nên không nhân thêm", tien: null, mo: true }); continue; }
+    he *= h.he; buoc.push({ nhan: `Hệ số ${ha(h.ten)}`, ct: `nhân ${h.he} cả dòng`, tien: null, kq: `× ${h.he}` });
   }
   tong *= he;
   if (cd.canh) {
@@ -204,7 +205,7 @@ function oChon(obj, khoa, lua, onDoi) {
   s.addEventListener("change", () => { obj[khoa] = s.value; if (onDoi) onDoi(); baoDoi(); });
   return s;
 }
-const nhanDK = (b, cd) => cd.bacTheo.kieu === "tick" ? cd.bacTheo.cot.map((c) => ({ co: "có ", khong: "không " }[b.dk[c]] + cd.tuyChon.find((t) => t.ma === c).ten.toLowerCase().replace("in mực ", "").replace("chạy mực ", ""))) : [];
+const nhanDK = (b, cd) => cd.bacTheo.kieu === "tick" ? cd.bacTheo.cot.map((c) => ({ co: "có ", khong: "không " }[b.dk[c]] + cd.tuyChon.find((t) => t.ma === c).ten.toLowerCase().replace("in mực ", "").replace("chạy mực ", "").replace("uv","UV"))) : [];
 
 /** Khối "Thử với số liệu mẫu": ô nhập + bảng bước ra tiền. Dùng chung, bố cục ngoài do từng phương án quyết. */
 function veThu(cd, { gon = false } = {}) {

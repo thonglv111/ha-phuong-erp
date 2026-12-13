@@ -11,7 +11,7 @@ const oChu = (obj, khoa, nhan) => { const i = h("input", { class: "tk-o tk-o--ch
 
 /** Khối 1: cách đo và giá gốc. */
 function khoiCachDo(cd) {
-  const cach = ["Theo lần ghi", `Theo số lượng ${cd.donVi}`, "Theo diện tích tờ", "Theo ký", "Theo giờ"];
+  const cach = ["Theo lần ghi", `Theo số lượng ${cd.donVi}`, "Theo diện tích tờ", "Theo kg", "Theo giờ"];
   const seg = h("div", { class: "tk-seg", role: "radiogroup", "aria-label": "Cách đo" }, cach.map((c, i) => h("button", { type: "button", role: "radio", class: i === 1 ? "is-on" : "", onclick: (e) => { seg.querySelectorAll("button").forEach((b) => b.classList.remove("is-on")); e.currentTarget.classList.add("is-on"); } }, c)));
   const oNg = h("input", { class: "tk-o", type: "text", "aria-label": "Ngưỡng số lượng", value: dinhDang(cd.nguong) });
   oNg.addEventListener("input", () => { cd.nguong = doiSo(oNg.value) || 0; baoDoi(); });

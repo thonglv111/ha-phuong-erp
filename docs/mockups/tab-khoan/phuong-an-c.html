@@ -71,7 +71,7 @@
     cd.canh ? h("th", { rowspan: 2 }, "đ mỗi lệnh", h("div", { class: "tk-phu" }, "chia số lần chạy")) : null,
     cd.phatSinh.map((p) => h("th", { rowspan: 2 }, p.ten)));
   const hangDK = h("tr", null, cd.bac.map((b) => h("th", { class: "dk", colspan: cotBac },
-    t.kieu === "tick" ? h("div", { class: "c-chu-gt" }, t.cot.map((c) => h("span", { class: "tk-the" }, `${b.dk[c] === "co" ? "có" : "không"} ${cd.tuyChon.find((q) => q.ma === c).ten.toLowerCase().replace("in mực ", "").replace("chạy mực ", "")}`)))
+    t.kieu === "tick" ? h("div", { class: "c-chu-gt" }, t.cot.map((c) => h("span", { class: "tk-the" }, `${b.dk[c] === "co" ? "có" : "không"} ${cd.tuyChon.find((q) => q.ma === c).ten.toLowerCase().replace("in mực ", "").replace("chạy mực ", "").replace("uv", "UV")}`)))
       : t.kieu === "so" ? h("span", { class: "tk-phu" }, `${t.ten} ${b.tu}`) : coCD ? "" : h("span", { class: "tk-phu" }, nhanDG.toLowerCase()))));
   // dòng nhãn con (giá cố định / tờ rớt) chỉ khi có 2 cột mỗi bậc
   const hangCon = coCD ? h("tr", null, cd.bac.map(() => [h("th", null, "Giá cố định"), h("th", null, nhanDG)]), h("th", { style: "display:none" })) : null;
@@ -92,7 +92,7 @@
     const coDK = t.kieu === "tick";   // bậc theo số đã nói rõ ở tên bậc nên không thêm hàng điều kiện
     if (coDK) {
       const dk = h("tr", null, cd.bac.map((b) => h("th", { class: "dk", colspan: cotBac },
-        h("div", { class: "c-chu-gt" }, t.cot.map((c) => h("span", { class: "tk-the" }, `${b.dk[c] === "co" ? "có" : "không"} ${cd.tuyChon.find((q) => q.ma === c).ten.toLowerCase().replace("in mực ", "").replace("chạy mực ", "")}`))))));
+        h("div", { class: "c-chu-gt" }, t.cot.map((c) => h("span", { class: "tk-the" }, `${b.dk[c] === "co" ? "có" : "không"} ${cd.tuyChon.find((q) => q.ma === c).ten.toLowerCase().replace("in mực ", "").replace("chạy mực ", "").replace("uv", "UV")}`))))));
       bangEl.tHead.insertBefore(dk, bangEl.tHead.rows[2]);
     }
     const so = coDK ? 3 : 2;
