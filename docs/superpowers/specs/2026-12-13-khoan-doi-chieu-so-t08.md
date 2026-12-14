@@ -137,8 +137,8 @@ Cột "Nhóm": 1 = tab khai gọn; 2 = khai được nhưng vất vả; 3 = khô
 
 | Luật sổ | Nhóm | Cách khai |
 | --- | --- | --- |
-| Mỗi chặng giữa hai điểm tính riêng: km = hiệu số đồng hồ × một đơn giá theo bậc km của chính chặng (không lũy tiến) | ngoài tab | Lượt xe có sẵn; xe 5 tấn: 19.800 (≤5) → 4.950 (>150), xe 3,5 tấn: 18.000 → 3.600, xe 2,5 tấn riêng |
-| Chia tài xế 60% / phụ xe 40% theo vai; tài xế Việt đi một mình ăn 80% (`K97*0.6 + K98*0.8`) | 3 | Tỷ lệ cố định theo vai và theo đi một mình |
+| Mỗi chặng giữa hai điểm tính riêng: km = hiệu số đồng hồ × một đơn giá theo bậc km của chính chặng (không lũy tiến) | ngoài tab | Lượt xe có sẵn; xe 5 tấn: 19.800 (≤5), 12.320 (≤20), 9.020 (≤40), 7.920 (≤60), 6.930 (≤80), 5.940 (≤100), 4.950 (≤150), 3.960 (>150); xe 3,5 tấn: 18.000 → 3.600, xe 2,5 tấn riêng. Tái lập chuyến 01/08: 113 km × 4.950 + 46 × 7.920 + 74 × 6.930 = 1.436.490 (khớp sổ). Đường cũ không dùng lượt xe tra theo km cả chuyến (233 × 3.960 = 922.680), nên phải ghi bằng lượt xe |
+| Chia tài xế 60% / phụ xe 40% theo vai; tài xế Việt đi một mình ăn 80% (`K97*0.6 + K98*0.8`) | 3 | Chia 60/40 đã có ở phòng ban; đi một mình code cho 100% (đã quyết 24/08/2026) nên phiếu Việt cao hơn sổ 302.764 đ (17.937.590 so 17.634.826) |
 | Bù lỗ xe = 12.500.000 ÷ 26 × công + 7.500.000 ÷ 26 ÷ 8 × TC × 1,5 + CN × 2 | 1 | Vế lương thời gian (đã có) |
 | Định mức xăng dầu: chênh lít × đơn giá trung bình (Việt 2,70 triệu, Tùng 1,54 triệu, Giang 0,58 triệu) | 3 | Có ô tính, không ô lương nào đọc; mục 5 |
 
@@ -178,7 +178,7 @@ Hệ quả cho tab: nhóm 1, 2, 3, 4 và 8 gần như là điền số; nhóm 5,
 | Tỷ lệ cố định theo tập người (60/40, 65/35, 80/20, 65/25/10, 75/15/10; máy 7: 0,5/0,29/0,21) | Bế 6 kíp, In máy 7 | Không; từng người lệch sổ |
 | Theo giờ thuần `(NC + CN) × 8 + TC` | Gỡ phôi (DUYÊN, DUY+THÔNG), Dán, Thành phẩm, Cột dây | Không; chủ chốt 21/10 chia theo lương ca máy, lệch sổ là đúng thiết kế |
 | Theo giờ × hệ số gõ tay | Cán màng, Bồi | Không, như trên |
-| Theo vai 60/40; đi một mình 80% | Xe tải | Có ở lượt xe |
+| Theo vai 60/40; đi một mình 80% | Xe tải | Chia 60/40 và bậc theo chặng đã có; đi một mình code 100%, lệch sổ 80% |
 | Một người, `IF(SP > bù lỗ cố định, SP, bù lỗ cố định)` | Bế Cường, Hòa, Bằng | Phần mềm so theo công, không theo mức cố định 12 triệu |
 | Trích tổ trưởng / trưởng máy 5% quỹ nhóm rồi chia | Cán màng (Phú), Dán (Khánh, Quí, Hữu Nghĩa) | Có (Tổ trưởng ăn chia) |
 | Hệ số nhân riêng cho một người (Than ×0,7) | Cắt | Không, chủ 21/10 không làm |

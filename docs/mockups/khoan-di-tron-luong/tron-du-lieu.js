@@ -15,7 +15,7 @@ const CA = {};
     mota: "Giá bài theo bậc, tờ rớt khi quá 3.000 tờ, chia hai thợ theo lương ca máy, tăng ca khoán theo ngày.",
     excel: [
       { anh: "a2", nhan: "Bảng giá bài in (D2:J9)" },
-      { anh: "a1", nhan: "Ngày 10/08, dòng 61 là lệnh 365 EISHIN, dòng 63 là tổng ngày và tăng ca" },
+      { anh: "a1g", nhom: 3, nhan: "Ngày 10/08, dòng 61 là lệnh 365 EISHIN, dòng 63 là tổng ngày và tăng ca" },
       { anh: "a3", nhan: "Chia kíp theo lương ca máy" },
     ],
     nguon: 'Sheet "2", dòng 61 (lệnh 365, bài C, 7.500 tờ), tổng ngày dòng 63, chia kíp dòng 145 đến 149',
@@ -217,7 +217,7 @@ CA.e = {
 CA.f = {
   ten: "Bồi theo diện tích, tick bồi tay cộng 30 đ mỗi m2",
   mota: "Tiền bằng diện tích tờ nhân đơn giá nhân số lượng; bồi tay đổi đơn giá từ 140 lên 170.",
-  excel: [{ anh: "f1", nhan: "Dòng 11, lệnh 349 VIỆT ANH, bồi tay đơn giá 170" }, { anh: "f2", nhan: "Chia lương kíp Giang, Quý, Hiền, Tâm", chi: "v" }],
+  excel: [{ anh: "f1", nhan: "Dòng 11, lệnh 349 VIỆT ANH, bồi tay đơn giá 170" }, { anh: "f2g", nhom: 2, nhan: "Chia lương kíp Giang, Quý, Hiền, Tâm" }],
   nguon: 'Sheet "Bồi- Giang", dòng 11 (BCT3LEB, 65 nhân 44 cm, 3.540 tờ) và bảng chia ở dòng 108 đến 121',
   cauHinh: {
     congDoan: "Bồi",
@@ -233,7 +233,7 @@ CA.f = {
     ngay: [{ nhan: "01/08/2026" }],
     rows: [["317", "HOÀNG LONG", "Bồi", "BCT3LEB, 0,47 m2", "10.110", 661098, "Quý, Tâm, Hiền, Giang"], ["349", "VIỆT ANH", "Bồi", "BCT3LEB, bồi tay, 0,286 m2", "3.540", 172115, "Quý, Tâm, Hiền, Giang", true]] },
   luong: { ten: "Trịnh Bạch Giang", chuc: "Thợ bồi", ngayCong: "23 và 2 chủ nhật", ghi: "Dòng lệnh 349 góp 172.115 đ vào quỹ bồi 43.963.981 của cả kíp, tỷ lệ chia Giang 30%.",
-    rows: [["Giờ công 210 nhân 63.600,70 đ một giờ", 13356147, "quỹ 53.001 đ một giờ nhân 4 chia theo tỷ lệ 30%"], ["Khấu trừ trong sổ", -10494, "cột P của sổ"]],
+    rows: [["Giờ công 210 nhân 63.600,70 đ một giờ", 13356147, "quỹ 53.001 đ một giờ nhân 4 chia theo tỷ lệ 30%"], ["Khấu trừ trong sổ", -10494, "cột P của sổ; sổ cắt phần lẻ nên hiển thị 13.345.652, lệch 1 đ"]],
     tong: ["Phần khoán trên phiếu", 13345653] },
   lech: "Sổ ghi diện tích 0,29 hiển thị làm tròn; số tiền 172.115 tính từ 0,286. Sổ hiển thị 13.345.652 vì cắt phần lẻ của 10.494,11; khoản trừ này trong sổ không có tên, tạm gọi là khấu trừ trong sổ.",
 };
@@ -248,14 +248,14 @@ CA.g = {
     congDoan: "Cắt",
     congThuc: "kg * don_gia_kg",
     chips: [["Quy cách", "kg", "dài nhân rộng nhân định lượng nhân số tờ chia 1.000.000", "tự tính"], ["Bảng giá Cắt", "don_gia_kg", "theo việc", "Cắt xả cuộn 110, Cắt tờ 130"]],
-    khoi: [{ ten: "Việc ngoài lệnh", head: ["Khoản", "Giá trị"], rows: [["Khách", "chọn trong danh mục hoặc gõ tên tự do"], ["Công đoạn", "chọn Cắt, giữ đơn giá theo kg"]] }, { ten: "Tỷ lệ hưởng", head: ["Thợ", "Tỷ lệ"], rows: [["Duy", "70% sản lượng cắt, 100% gỡ phôi và việc khác"]] }],
+    khoi: [{ ten: "Việc ngoài lệnh", head: ["Khoản", "Giá trị"], rows: [["Khách", "chọn trong danh mục hoặc gõ tên tự do"], ["Công đoạn", "chọn Cắt, giữ đơn giá theo kg"]] }, { ten: "Tỷ lệ hưởng", head: ["Thợ", "Tỷ lệ", "Phần hưởng"], rows: [["Duy", "70%", "sản lượng cắt, gồm giấy cắt MĐ"], ["Duy", "100%", "gỡ phôi và việc khác"]] }],
   },
   nhap: [{ tieuDe: "Ghi sản lượng, việc ngoài lệnh", phuDe: "Cắt xả cuộn cho khách DANH TIÊNG PHÁT, không gắn lệnh", so: "8.740", soNhan: "Số tờ cắt",
     ticks: [["Khổ cắt", "89 nhân 98 cm", "định lượng 28"], ["Việc", "Cắt xả cuộn", "110 đ mỗi kg"], ["Khối lượng tự tính", "2.134,4 kg", ""]],
     nguoi: [["Duy", 1]], ra: [["2.134,4 kg nhân 110", "234.789 đ"]], tien: 234789, chia: [["Duy", 234789]] }],
   so: { cot: ["Lệnh sản xuất", "Khách hàng", "Công đoạn", "Tuỳ chọn", "Số lượng", "Tiền", "Người tham gia"],
-    ngay: [{ nhan: "03/08/2026" }],
-    rows: [["390", "Á CHÂU", "Cắt", "108 nhân 89, 29 g, 3.707 kg", "13.300", 407808, "Duy"], ["Ngoài lệnh", "DANH TIÊNG PHÁT", "Cắt", "Cắt xả cuộn, 2.134,4 kg", "8.740", 234789, "Duy", true]] },
+    ngay: [{ nhan: "01/08/2026" }],
+    rows: [["390", "Á CHÂU", "Cắt", "108 nhân 89, 29 g, 3.707 kg", "13.300", 407808, "Duy"]], ngay2: [{ nhan: "03/08/2026" }], rows2: [["Ngoài lệnh", "DANH TIÊNG PHÁT", "Cắt", "Cắt xả cuộn, 2.134,4 kg", "8.740", 234789, "Duy", true]] },
   luong: { ten: "Trần Trường Duy", chuc: "Thợ cắt", ngayCong: "25", ghi: "Dòng cắt xả cuộn ngoài lệnh góp 234.789 đ vào 4.314.566 đ cắt giấy MĐ của Duy.",
     rows: [["Sản lượng cắt", 17008612, "trên lệnh"], ["Cắt giấy MĐ", 4314566, "ngoài lệnh"], ["Hưởng 70% của hai khoản trên", 14926225, "21.323.178 nhân 70%"], ["Gỡ phôi và việc khác", 165865, "hưởng nguyên"]],
     tong: ["Phần khoán trên phiếu", 15092090] },
@@ -266,7 +266,7 @@ CA.g = {
 CA.h = {
   ten: "Gỡ phôi theo số con mỗi tờ",
   mota: "Đơn giá đổi theo số con: từ 5 con mỗi tờ trở lên 5 đ, từ 1 đến 4 con 10 đ.",
-  excel: [{ anh: "h1", nhan: "Dòng 19 gỡ hộp từ 5 con mỗi tờ trở lên, dòng 20 gỡ phôi hộp mềm" }],
+  excel: [{ anh: "h1g", nhom: 2, nhan: "Dòng 19 gỡ hộp từ 5 con mỗi tờ trở lên, dòng 20 gỡ phôi hộp mềm" }],
   nguon: 'Sheet "Bồi- Giang", dòng 19 (lệnh 331 HƯNG THỊNH, 13.560) và dòng 20 (lệnh 325, 7.260)',
   cauHinh: {
     congDoan: "Gỡ phôi",
@@ -291,7 +291,7 @@ CA.h = {
   CA.i = {
     ten: "Dòng không trả: dư 110 tờ so với lệnh",
     mota: "Tổ làm 6.960 tờ nhưng lệnh chỉ cần 6.850; 110 tờ dư không trả tiền, ghi rõ lý do.",
-    excel: [{ anh: "i1", nhan: "Dòng 97: số lượng gõ 6.960 trừ 110, ghi chú Dư 110" }],
+    excel: [{ anh: "i1g", nhom: 2, nhan: "Dòng 97: số lượng gõ 6.960 trừ 110, ghi chú Dư 110" }],
     nguon: 'Sheet "Bế- Kiệt+Tâm", dòng 97 (lệnh 238 LI DI JIA, KDCC, ô L97 là 6960 trừ 110)',
     cauHinh: {
       congDoan: "Bế",

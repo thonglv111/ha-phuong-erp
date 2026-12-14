@@ -25,16 +25,24 @@ const BUOC = [
 function tienCot(n) { return typeof n === "number" ? `${fmt(n)} đ` : n; }
 
 function veBuoc1() {
-  const khung = h("div", { class: "tr-anh-khung", style: "gap:var(--sp-3)" });
+  const khung = h("div", { class: "tr-anh-khung", style: "gap:var(--sp-2)" });
+  const anhTo = (src, alt) => h("img", { class: "tr-anh", src, alt, style: "display:block;max-width:100%" });
   for (const e of ca.excel) {
     const loai = e.chi ? [e.chi] : ["f", "v"];
-    const hang = h("div", { style: "display:flex;gap:var(--sp-3);align-items:flex-end" });
-    for (const m of loai) {
-      const img = h("img", { class: "tr-anh", src: `anh-excel/${e.anh}${m}.png`, alt: e.nhan, style: "width:100%" });
-      img.onload = () => { img.style.maxWidth = img.naturalWidth + "px"; img.parentNode.style.flex = `${img.naturalWidth} 1 0`; };
-      hang.append(h("div", { style: "min-width:0;flex:1 1 0" }, h("div", { class: "tr-anh-nhan", style: "margin:0" }, m === "f" ? "Ô công thức đang hiện" : "Giá trị ra tiền"), img));
+    const blk = h("div", {}, h("div", { class: "tr-anh-nhan" }, e.nhan));
+    if (e.nhom) {
+      for (let g = 1; g <= e.nhom; g++) for (const m of loai)
+        blk.append(h("div", { class: "tr-anh-nhan", style: "margin:2px 0" }, (m === "f" ? "Ô công thức đang hiện" : "Giá trị ra tiền") + (e.nhom > 1 ? `, phần ${g} trên ${e.nhom}` : "")), anhTo(`anh-excel/${e.anh}_${g}${m}.png`, e.nhan));
+    } else {
+      const hang = h("div", { style: "display:flex;gap:var(--sp-3);align-items:flex-end" });
+      for (const m of loai) {
+        const img = h("img", { class: "tr-anh", src: `anh-excel/${e.anh}${m}.png`, alt: e.nhan, style: "width:100%" });
+        img.onload = () => { img.style.maxWidth = img.naturalWidth + "px"; img.parentNode.style.flex = `${img.naturalWidth} 1 0`; };
+        hang.append(h("div", { style: "min-width:0;flex:1 1 0" }, h("div", { class: "tr-anh-nhan", style: "margin:0" }, m === "f" ? "Ô công thức đang hiện" : "Giá trị ra tiền"), img));
+      }
+      blk.append(hang);
     }
-    khung.append(h("div", {}, h("div", { class: "tr-anh-nhan" }, e.nhan), hang));
+    khung.append(blk);
   }
   return khung;
 }
@@ -71,12 +79,12 @@ function veHop(n) {
       h("div", {}, h("div", { class: "tr-nhan" }, "Người làm lần này"), nguoi),
       h("div", {}, n.ra.map(([a, b]) => h("div", { class: "tr-ra", style: "padding:2px 0;border:0" }, h("span", { class: "tr-phu" }, a), h("span", {}, b)))),
       h("div", { class: "tr-ra" }, h("span", {}, "Tiền ước tính"), h("span", { class: "tr-ra__so" }, tienCot(n.tien))),
-      n.chia.length > 1 ? h("div", { class: "tr-phu" }, "Chia: " + n.chia.map(([a, b]) => `${a} ${fmt(b)} đ`).join(", ")) : null,
-      h("div", { class: "tr-nut" }, h("button", { class: "tk-btn" }, "Huỷ"), h("button", { class: "tk-btn tk-btn--chinh" }, "Ghi sản lượng"))));
+      n.chia.length ? h("div", { class: "tr-phu" }, "Chia: " + n.chia.map(([a, b]) => `${a} ${fmt(b)} đ`).join(", ")) : null,
+      n.vd ? h("div", { class: "tr-phu" }, "Ví dụ để so sánh, không ghi vào sổ") : h("div", { class: "tr-nut" }, h("button", { class: "tk-btn" }, "Huỷ"), h("button", { class: "tk-btn tk-btn--chinh" }, "Ghi sản lượng"))));
 }
 
 function veBuoc3() {
-  return h("div", { class: ca.nhap.length > 1 ? "tr-luoi2" : "", style: ca.nhap.length > 2 ? "grid-template-columns:repeat(3,minmax(0,1fr))" : "" }, ca.nhap.map(veHop));
+  return h("div", { class: ca.nhap.length > 1 ? "tr-luoi2" : "", style: ca.nhap.length > 2 ? `grid-template-columns:repeat(${ca.nhap.length > 3 ? 4 : 3},minmax(0,1fr))` : "" }, ca.nhap.map(veHop));
 }
 
 function veBuoc4() {
@@ -95,7 +103,7 @@ function veBuoc4() {
     h("tr", { class: "ngay" }, h("td", { colspan: 7 }, ngay[0].nhan + (ngay[0].tong ? `    Tổng ngày ${fmt(ngay[0].tong)} đ` : ""))),
     ...hang(rows),
   ];
-  const body = [...phan(s.ngay, s.rows)];
+  const body = s.nhom ? s.nhom.flatMap((g) => phan([{ nhan: g.nhan, tong: g.tong }], g.rows)) : [...phan(s.ngay, s.rows)];
   if (s.ngay2) body.push(...phan(s.ngay2, s.rows2));
   if (s.chanTong) body.push(h("tr", { class: "tong" }, h("td", { colspan: 5 }, s.chanTong[0]), h("td", { class: "r" }, tienCot(s.chanTong[1])), h("td", {}, "")));
   return h("div", { class: "tr-khung" },
