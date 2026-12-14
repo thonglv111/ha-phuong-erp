@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Khoán đi trọn đường: từ sổ Excel đến phiếu lương</title>
+<link rel="stylesheet" href="tron.css">
+</head>
+<body>
+<div class="mu-trang" id="goc"></div>
+<script src="tron-du-lieu.js"></script>
+<script>
+const CAU = [
+  "Sổ Excel T08, ảnh chụp thật có ô công thức và giá trị ra tiền.",
+  "Cấu hình ở tab Khoán của công đoạn (mockup, sau khi làm).",
+  "Tổ ghi sản lượng ở Việc của tổ: tick, gõ số, tiền ra ngay.",
+  "Dòng đó trong Sổ sản lượng của màn Khoán theo tổ.",
+  "Phần khoán trên phiếu lương cuối tháng.",
+];
+function h(tag, a, ...c) { const e = document.createElement(tag); for (const [k, v] of Object.entries(a || {})) e.setAttribute(k, v); for (const x of c.flat()) e.append(x.nodeType ? x : document.createTextNode(x)); return e; }
+const goc = document.getElementById("goc");
+goc.append(h("h1", {}, "Khoán đi trọn đường, từ sổ Excel T08 đến phiếu lương"),
+  h("div", { class: "tr-ghichu" }, "Chín trường hợp thật trong sổ, mỗi trường hợp năm hình cùng một bộ số. Hình 1 là sổ thật; hình 2 đến 5 là mockup của tính năng sẽ làm, riêng khung màn đã có thì bám bố cục màn hiện nay. Bấm vào hình để mở đúng trang dựng ra nó."));
+const mu = h("div", { class: "mu-mucluc" });
+for (const c of THU_TU) mu.append(h("a", { href: "#ca-" + c }, `${c.toUpperCase()}: ${CA[c].ten}`));
+goc.append(mu);
+for (const c of THU_TU) {
+  const d = CA[c];
+  const sec = h("div", { class: "mu-ca", id: "ca-" + c }, h("h2", {}, `Trường hợp ${c.toUpperCase()}: ${d.ten}`), h("div", { class: "tr-ghichu" }, d.mota), h("div", { class: "tr-ghichu" }, "Nguồn: " + d.nguon));
+  const luoi = h("div", { class: "mu-luoi" });
+  for (let b = 1; b <= 5; b++) luoi.append(h("a", { class: "mu-hinh", href: `buoc.html?c=${c}&b=${b}`, style: "text-decoration:none;color:inherit" }, h("img", { src: `anh/${c}-${b}.png`, loading: "lazy" }), h("p", {}, `${b}. ${CAU[b - 1]}`)));
+  sec.append(luoi);
+  if (d.lech) sec.append(h("div", { class: "tr-ghichu", style: "margin-top:6px" }, "Chỗ lệch với sổ: " + d.lech));
+  goc.append(sec);
+}
+</script>
+</body>
+</html>
