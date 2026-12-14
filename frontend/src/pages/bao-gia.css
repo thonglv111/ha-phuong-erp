@@ -2208,3 +2208,16 @@ select.input {
 /* Ô số chỉ xem hai tầng (Chiết khấu / Markup / Kê): % trên, số tiền dưới, không gãy dòng. */
 .rdx-quote .so2 { display: inline-flex; flex-direction: column; align-items: flex-end; white-space: nowrap; line-height: 1.35; }
 .rdx-quote .so2__phu { font-size: 11px; color: var(--ash-2); }
+
+/* Khối duyệt báo giá ở đầu trang chi tiết (15/12/2026). Chữ thường, chip theo bộ --tt-*, không viền một cạnh. */
+.bgv .duyet-khoi { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; padding: 12px 14px; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r-2); font-size: 13px; color: var(--ink); }
+.bgv .duyet-khoi__dong { line-height: 1.5; }
+.bgv .duyet-khoi__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bgv .duyet-chip { display: inline-block; font-size: 12px; font-weight: 400; padding: 2px 8px; border-radius: 6px; }
+.bgv .duyet-chip--vang { background: var(--tt-vang-bg); color: var(--tt-vang-fg); }
+.bgv .duyet-chip--la { background: var(--tt-la-bg); color: var(--tt-la-fg); }
+.bgv .duyet-chip--do { background: var(--tt-do-bg); color: var(--tt-do-fg); }
+.bgv .duyet-chip--xam { background: var(--tt-xam-bg); color: var(--tt-xam-fg); }
+.bgv .duyet-khoi__nhap { display: flex; flex-direction: column; gap: 8px; }
+.bgv .duyet-khoi__o { width: 100%; resize: vertical; font: inherit; font-size: 13px; padding: 7px 9px; border-radius: 6px; border: 1px solid var(--rule); background: #fff; color: var(--ink); }
+.bgv .duyet-khoi__nut { display: flex; gap: 8px; }
