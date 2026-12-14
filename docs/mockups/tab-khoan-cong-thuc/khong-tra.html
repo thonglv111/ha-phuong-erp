@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cờ không trả ở màn Khoán theo tổ</title>
+<link rel="stylesheet" href="../tab-khoan/chung.css">
+<link rel="stylesheet" href="ct.css">
+</head>
+<body>
+<div id="goc"></div>
+<script src="ct.js"></script>
+<script>
+  const LY_DO = [["khong_thay_lenh", "Không thấy lệnh"], ["du_so_luong", "Dư số lượng"], ["thieu_npl", "Thiếu NPL"], ["khac", "Khác"]];
+  const rows = [
+    { ngay: "03/12", cd: "Bài in", lenh: "LSX-2412-014", sl: 4000, may: 490000, kt: null },
+    { ngay: "03/12", cd: "Bài in", lenh: "LSX-2412-015", sl: 3200, may: 360000, kt: null },
+    { ngay: "05/12", cd: "Bế", lenh: "LSX-2412-021", sl: 5000, may: 480000, kt: { ly: "du_so_luong", gc: "", boi: "Kế toán Thu Hà", luc: "10/12 09:14" } },
+    { ngay: "08/12", cd: "Bế", lenh: "LSX-2412-024", sl: 2500, may: 255000, kt: null },
+    { ngay: "09/12", cd: "Dán", lenh: "LSX-2412-030", sl: 12000, may: 385000, kt: null },
+  ];
+  let mo = 2;
+  const goc = document.getElementById("goc");
+  function ve() {
+    const tong = rows.reduce((t, r) => t + (r.kt ? 0 : r.may), 0);
+    const khong = rows.filter((r) => r.kt).reduce((t, r) => t + r.may, 0);
+    const nhan = (k) => (LY_DO.find((x) => x[0] === k) || [])[1];
+    goc.replaceChildren(h("div", { class: "ct-trang" }, h("div", { class: "ct-drawer" },
+      h("div", { class: "ct-drawer__dau" }, h("div", null, h("div", { class: "ct-drawer__nho" }, "Nhân sự và Lương, Khoán theo tổ"), h("div", { class: "ct-drawer__ten" }, "Tổ Bế A, tháng 12/2026")), h("span", { class: "tk-phu" }, "Kỳ đang mở")),
+      h("div", { class: "ct-drawer__than" },
+        h("div", { class: "ct-thu__luoi", style: "grid-template-columns:repeat(3,minmax(0,1fr))" },
+          h("div", { class: "ct-thu__tien" }, h("span", { class: "tk-phu" }, "Tiền khoán của tổ"), h("span", { class: "ct-thu__so" }, tien(tong))),
+          h("div", { class: "ct-thu__tien" }, h("span", { class: "tk-phu" }, "Số lần ghi không trả"), h("span", { class: "ct-thu__so" }, String(rows.filter((r) => r.kt).length))),
+          h("div", { class: "ct-thu__tien" }, h("span", { class: "tk-phu" }, "Tiền máy tính mà không trả"), h("span", { class: "ct-thu__so" }, tien(khong)))),
+        h("div", { class: "tk-bang__khung" }, h("table", { class: "tk-bang" },
+          h("thead", null, h("tr", null, ["Ngày", "Công đoạn", "Lệnh", "Số lượng", "Tiền máy tính", "Tiền được trả", "Không trả"].map((c, i) => h("th", { class: i >= 3 && i <= 5 ? "so" : "" }, c)))),
+          h("tbody", null, ...rows.flatMap((r, i) => {
+            const dong = h("tr", { class: i === mo ? "mo" : "" },
+              h("td", null, r.ngay), h("td", null, r.cd), h("td", null, r.lenh), h("td", { class: "so" }, dinhDang(r.sl)),
+              h("td", { class: "so", style: r.kt ? "color:var(--ash-2);text-decoration:line-through" : "" }, tien(r.may)),
+              h("td", { class: "so" }, tien(r.kt ? 0 : r.may)),
+              h("td", null, r.kt
+                ? h("button", { type: "button", class: "tk-the tk-the--vang", style: "border:0;cursor:pointer", onclick: () => { mo = mo === i ? -1 : i; ve(); } }, `Không trả: ${nhan(r.kt.ly)}`)
+                : h("button", { type: "button", class: "tk-btn tk-btn--nho", onclick: () => { r.kt = { ly: "khong_thay_lenh", gc: "", boi: "Kế toán Thu Hà", luc: "14/12 10:02" }; mo = i; ve(); } }, "Đánh dấu không trả")));
+            if (i !== mo || !r.kt) return [dong];
+            const sel = h("select", { class: "tk-o tk-o--chu", style: "max-width:220px", "aria-label": "Lý do không trả" }, LY_DO.map((x) => h("option", { value: x[0], selected: x[0] === r.kt.ly }, x[1])));
+            const gc = h("input", { class: "tk-o tk-o--chu", placeholder: r.kt.ly === "khac" ? "Ghi lý do khác, bắt buộc" : "Ghi chú, không bắt buộc", value: r.kt.gc, style: "min-width:280px", "aria-label": "Ghi chú" });
+            sel.addEventListener("change", () => { r.kt.ly = sel.value; ve(); });
+            gc.addEventListener("input", () => { r.kt.gc = gc.value; });
+            return [dong, h("tr", null, h("td", { colspan: 7, style: "background:var(--paper)" },
+              h("div", { style: "display:flex;gap:var(--sp-4);align-items:center;flex-wrap:wrap;padding:var(--sp-2) 0" },
+                h("span", { class: "tk-phu" }, "Lý do"), sel, gc,
+                h("button", { type: "button", class: "tk-btn tk-btn--nho", onclick: () => { r.kt = null; mo = -1; ve(); } }, "Bỏ đánh dấu, trả lại số máy tính"),
+                h("span", { class: "tk-phu" }, `Bật bởi ${r.kt.boi} lúc ${r.kt.luc}. Sản lượng vẫn tính cho lệnh, chỉ tiền ra 0 đ.`))))];
+          }))))
+        ,
+        h("div", { class: "ct-doc" }, "Chỉ người có quyền sửa khoán thấy cột này. Tên người bật và thời điểm do máy chủ ghi theo tài khoản, và có trong Nhật ký. Lần ghi không trả không vào quỹ tổ và không chia cho người làm.")),
+      h("div", { class: "ct-drawer__chan" }, h("button", { type: "button", class: "tk-btn tk-btn--chinh" }, "Lưu thay đổi")))));
+  }
+  ve();
+</script>
+</body>
+</html>
