@@ -69,7 +69,9 @@ for (const k of KHONG_PHU) {
 
 /* màn so sánh toàn khung */
 (function () {
-  let ca = null, hinhId = "2a", zoom = 100, tyLe = 50, mo = null;
+  let ca = null, hinhId = "2a", zT = 100, zP = 100, tyLe = 50, mo = null;
+  const anh = (src, z) => { const im = h("img", { src, style: "max-width:none" }); const ap = () => { im.style.width = z === "vua" ? "100%" : Math.round(im.naturalWidth * z / 100) + "px"; }; im.onload = ap; if (im.complete) ap(); return im; };
+  const bo = (z, dat) => { const nut2 = (t, f) => { const b = h("button", { class: "ss-btn", type: "button" }, t); b.onclick = f; return b; }; const so = z === "vua" ? 100 : z; return [nut2("−", () => dat(Math.max(25, so - 25))), h("span", {}, z === "vua" ? "vừa cột" : z + "%"), nut2("+", () => dat(Math.min(400, so + 25))), nut2("Vừa cột", () => dat("vua")), nut2("100%", () => dat(100))]; };
   const hinhCua = (c) => { const d = CA[c]; const r = [["1", `anh/${c}-1.png`, CAU[0]], ["2a", `anh/${c}-2.png`, CAU[1]]]; if (H2B[c]) r.push(["2b", `anh/${c}-2b.png`, "Cấu hình ở màn khác, đặt đúng màn của tổ hoặc hồ sơ lương."]); r.push(["3", `anh/${c}-3.png`, CAU[2]], ["4", `anh/${c}-4.png`, CAU[3]], ["5", `anh/${c}-5.png`, CAU[4]]); return r; };
   const dong = () => { if (mo) { mo.remove(); mo = null; document.body.style.overflow = ""; } };
   function ve() {
@@ -79,13 +81,14 @@ for (const k of KHONG_PHU) {
     const nut = (t, f, on) => { const b = h("button", { class: "ss-btn" + (on ? " on" : ""), type: "button" }, t); b.onclick = f; return b; };
     const sp = h("span", { style: "flex:1" });
     dau.append(sp, nut("‹ Trường hợp trước", () => { ca = THU_TU[(i + THU_TU.length - 1) % THU_TU.length]; ve(); }), nut("Trường hợp sau ›", () => { ca = THU_TU[(i + 1) % THU_TU.length]; ve(); }), nut("Đóng (Esc)", dong));
-    const anhT = h("img", { src: `anh/${ca}-1.png`, style: `width:${zoom}%;max-width:none` });
+    const anhT = anh(`anh/${ca}-1.png`, zT);
     const trai = h("div", { class: "ss-cot", style: `flex:0 0 ${tyLe}%` },
-      h("div", { class: "ss-ct" }, h("b", { style: "font-weight:500;color:var(--ink,#222)" }, "Hình 1, sổ Excel"), h("span", { style: "flex:1" }), nut("−", () => { zoom = Math.max(50, zoom - 25); ve(); }), h("span", {}, zoom + "%"), nut("+", () => { zoom = Math.min(400, zoom + 25); ve(); }), nut("Vừa cột", () => { zoom = 100; ve(); })),
+      h("div", { class: "ss-ct" }, h("b", { style: "font-weight:500;color:var(--ink,#222)" }, "Hình 1, sổ Excel"), h("span", { style: "flex:1" }), ...bo(zT, (v) => { zT = v; ve(); })),
       h("div", { class: "ss-cuon" }, anhT), h("div", { class: "ss-cn" }, "Nguồn: " + d.nguon + ". " + CAU[0]));
-    const bar = h("div", { class: "ss-ct" }, h("b", { style: "font-weight:500;color:var(--ink,#222)" }, "Đặt cạnh Excel:"));
+    const bar = h("div", { class: "ss-ct", style: "flex-wrap:wrap" }, h("b", { style: "font-weight:500;color:var(--ink,#222)" }, "Đặt cạnh Excel:"));
     for (const [id] of ds) if (id !== "1") bar.append(nut("Hình " + id, () => { hinhId = id; ve(); }, id === cur[0]));
-    const phai = h("div", { class: "ss-cot", style: "flex:1" }, bar, h("div", { class: "ss-cuon" }, h("img", { src: cur[1], style: "width:100%" })), h("div", { class: "ss-cn" }, `${cur[0]}. ${cur[2]}`));
+    bar.append(h("span", { style: "flex:1" }), ...bo(zP, (v) => { zP = v; ve(); }));
+    const phai = h("div", { class: "ss-cot", style: "flex:1" }, bar, h("div", { class: "ss-cuon" }, anh(cur[1], zP)), h("div", { class: "ss-cn" }, `${cur[0]}. ${cur[2]}`));
     const vach = h("div", { class: "ss-vach", title: "Kéo để đổi tỷ lệ hai cột" });
     vach.onmousedown = (e) => { e.preventDefault(); const th = mo.querySelector(".ss-than"); const mv = (ev) => { const r = th.getBoundingClientRect(); tyLe = Math.min(80, Math.max(20, ((ev.clientX - r.left) / r.width) * 100)); trai.style.flex = `0 0 ${tyLe}%`; }; const up = () => { document.removeEventListener("mousemove", mv); document.removeEventListener("mouseup", up); }; document.addEventListener("mousemove", mv); document.addEventListener("mouseup", up); };
     const m = h("div", { class: "ss-mo" }, dau, h("div", { class: "ss-than" }, trai, vach, phai));
@@ -96,7 +99,7 @@ for (const k of KHONG_PHU) {
     const a = e.target.closest && e.target.closest("a.mu-hinh"); if (!a) return;
     e.preventDefault();
     ca = a.closest(".mu-ca").id.slice(3); const t = (a.querySelector("p") || {}).textContent || ""; const so = t.split(".")[0];
-    hinhId = so === "1" ? "2a" : so; zoom = 100; ve();
+    hinhId = so === "1" ? "2a" : so; ve();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") dong(); });
 })();
