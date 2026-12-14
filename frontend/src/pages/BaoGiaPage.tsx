@@ -815,8 +815,7 @@ function KhoiDuyetBaoGia({ d, acts, coQuyenDuyet, coTheTaoBanMoi, ghiChu, doiGhi
     return (
       <div className="duyet-khoi" role="region" aria-label="Duyệt báo giá">
         <div className="duyet-khoi__dong">
-          <span className="duyet-chip duyet-chip--la">Đã duyệt</span>
-          {quyet ? ` Duyệt bởi ${quyet}.` : ""}{d.exception_note ? ` Ý kiến: “${d.exception_note}”` : ""}
+          {quyet ? `Duyệt bởi ${quyet}.` : "Đã duyệt."}{d.exception_note ? ` Ý kiến: “${d.exception_note}”` : ""}
         </div>
       </div>
     );
@@ -826,10 +825,9 @@ function KhoiDuyetBaoGia({ d, acts, coQuyenDuyet, coTheTaoBanMoi, ghiChu, doiGhi
     return (
       <div className="duyet-khoi" role="alert">
         <div className="duyet-khoi__dong">
-          <span className="duyet-chip duyet-chip--do">Bị từ chối</span>
           {giamDoc
-            ? `${quyet ? ` Từ chối bởi ${quyet}.` : ""}${d.exception_note ? ` Lý do: “${d.exception_note}”` : ""}`
-            : ` Khách hàng từ chối${d.cancel_reason ? `: ${d.cancel_reason}` : ""}.`}
+            ? `${quyet ? `Từ chối bởi ${quyet}.` : "Bị từ chối."}${d.exception_note ? ` Lý do: “${d.exception_note}”` : ""}`
+            : `Khách hàng từ chối${d.cancel_reason ? `: ${d.cancel_reason}` : ""}.`}
         </div>
         {coTheTaoBanMoi && (
           <div className="duyet-khoi__nut">
