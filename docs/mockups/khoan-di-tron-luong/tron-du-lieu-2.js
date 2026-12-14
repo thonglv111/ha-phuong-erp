@@ -96,7 +96,7 @@ CA.m = {
 CA.n = {
   ten: "In: chia kíp theo lương ca máy, máy 7 chia cố định 0,5 / 0,29 / 0,21",
   mota: "Phần mềm chia theo lương ca máy của những người được tick; sổ máy 7 chia cố định ba người kể cả ngày một người vắng, nên ngày vắng sẽ khác sổ.",
-  excel: [{ anh: "n1g", nhom: 2, nhan: "Sheet 5: công thức chia theo tập người đi cùng nhau (P, Q, R, hàng 213 đến 216)" }, { anh: "l5g", nhom: 1, nhan: "Sheet 7: kíp ba người, Sơn 0,50, Y Ra 0,29, Tâm 0,21" }],
+  excel: [{ anh: "l5g", nhom: 1, nhan: "Sheet 7: kíp ba người Sơn, Y Ra, Tâm, tỷ lệ 0,50, 0,29, 0,21" }],
   nguon: 'Sheet "7" dòng 161 đến 170 (G168 là M161 nhân I168); sheet "5" dòng 205 đến 217 (ô F213 và các cột tỷ lệ P, Q, R)',
   cauHinh: {
     congDoan: "In",
@@ -137,7 +137,7 @@ CA.o = {
 CA.p = {
   ten: "Bế: ép kim giá theo tổ, bế nổi cộng bế đứt, nhịp theo 2 tờ",
   mota: "Tờ rớt ép kim mới là 60 ở tổ Nhất và 100 ở tổ Cường; bế nổi chung bế đứt tính hai giá cộng lại; bế sô Tùng đếm theo nhịp mỗi nhịp hai tờ.",
-  excel: [{ anh: "m2", nhan: "Tổ Nhất: dòng 3, ép kim mới EKM, lệnh 394 BEST BASE, 4.300 tờ, 338.000" }, { anh: "m3g", nhom: 1, nhan: "Bảng mã tổ Cường: EKM tờ rớt 100" }, { anh: "n1", nhan: "Bế sô Tùng: ghi chú bế nổi chung bế đứt, cột nhịp" }, { anh: "n2", nhan: "Bế sô Tùng: KDCM 1.773 nhịp, 150.920, tính theo giờ" }],
+  excel: [{ anh: "p1x", nhom: 2, nhan: "Tổ Nhất: ba dòng ngày 29/07, bế nổi cũ BNC lệnh 403 (650 tờ, 76.000), ép kim cũ EKC lệnh 403 (660 tờ, 89.600), ép kim mới EKM lệnh 394 (4.300 tờ, 338.000)" }, { anh: "m3g", nhom: 1, nhan: "Bảng mã tổ Cường: EKM tờ rớt 100" }, { anh: "n1x", nhom: 1, nhan: "Bế sô Tùng: bảng mã khuôn, cột nhịp mỗi nhịp hai tờ" }, { anh: "n2", nhan: "Bế sô Tùng: KDCM 1.773 nhịp, 150.920, tính theo giờ" }],
   nguon: 'Sheet "Bế- NHẤT" dòng 19 (BẾ NHAT3); sheet "Bế- Cường" bảng E1:I14; sheet "bế sô Tùng" ô J2 và dòng 17 (BẾ-TÙNG1)',
   cauHinh: {
     congDoan: "Bế",
@@ -196,15 +196,16 @@ CA.r = {
     { vd: true, ...hop("Ví dụ tick Wipro 200", "Wipro, thêm bỏ 3 túi dầu gội và cột", "1.000", "Số lượng làm được", [["Việc", "KHM kiểm phẩm hộp mềm, đóng gói", "50 đ"], ["Wipro", "thêm bỏ 3 túi dầu gội và cột", "đổi 50 thành 200"]], [["Linh", 1], ["Trinh", 1], ["Trinh (người thứ hai cùng tên)", 1], ["Dô", 1]], [["Không tick: 1.000 nhân 50", "50.000 đ"], ["Có tick: 1.000 nhân 200", "200.000 đ"]], 200000, [["Cả nhóm bốn người", 200000]]) },
   ],
   so: { cot: COT, ngay: [{ nhan: "21/08/2026" }], rows: [["342", "NAM HOA", "Thành phẩm", "KCT3L", "3.200", 160000, "Linh, Trinh, Trinh, Dô"], ["101", "WIPRO", "Thành phẩm", "KHM, Wipro dán băng keo", "12.300", 615000, "Linh, Trinh, Trinh, Dô", true]] },
-  luong: { ten: "Nhóm Thành phẩm bốn người", chuc: "Thợ thành phẩm", ngayCong: "", ghi: "Hai dòng thật cộng 775.000 đ vào quỹ nhóm. Sổ chia quỹ theo giờ công, bằng (ngày công thường cộng chủ nhật) nhân 8 cộng giờ tăng ca; phần mềm chia theo lương ca máy nên tiền từng người không dựng ở đây.",
-    rows: [["Dòng lệnh 342, KCT3L", 160000, "góp vào quỹ nhóm"], ["Dòng lệnh 101, hàng Wipro", 615000, "góp vào quỹ nhóm"]], tong: ["Cộng vào quỹ nhóm", 775000] },
+  luong: { ten: "Linh", chuc: "Thợ thành phẩm", ngayCong: "", ghi: "Ví dụ chia đều: lương ca máy của bốn người trong nhóm không có trong sổ nên chia bằng nhau để thấy phiếu một người. Sổ chia quỹ theo giờ công, phần mềm chia theo lương ca máy nên số thật khác.",
+    rows: [["Dòng lệnh 342, KCT3L", 160000, "góp vào quỹ nhóm bốn người"], ["Dòng lệnh 101, hàng Wipro", 615000, "góp vào quỹ nhóm bốn người"], ["Quỹ nhóm từ hai dòng", 775000, "160.000 cộng 615.000"], ["Phần của Linh, ví dụ chia đều bốn người", 193750, "775.000 chia 4, mỗi người trong nhóm cùng 193.750"]],
+    tong: ["Phần khoán của Linh từ hai dòng thật, ví dụ chia đều", 193750] },
   lech: "Sổ không có dòng nào ăn giá Wipro 200 (chỉ ghi chú ở bảng), nên tick đổi giá chỉ có trong ví dụ; dòng Wipro thật 50 trùng giá KHM nên tick không đổi tiền. Đan khay Wipro (dòng 308) là mã khác, 150 đ mỗi nhịp.",
 };
 
 /* ---------- s. Cột dây: 2 dây, 5 lớp ---------- */
 CA.s = {
-  ten: "Cột dây: tick 2 dây và carton 5 lớp",
-  mota: "Cột một dây 30 đ, hai dây 35 đ; cột carton sóng 5 lớp 50 đ; chọn bằng tick trên cùng một công đoạn.",
+  ten: "Cột dây: một dây, hai dây và carton 5 lớp",
+  mota: "Cột một dây 30 đ, hai dây 35 đ; cột carton sóng 5 lớp 50 đ; chọn theo mã việc trên cùng một công đoạn.",
   excel: [{ anh: "r1", nhan: "Bảng giá bộ phận cột hàng: C5L 50, D2MEB 350, ĐK2M5 500" }, { anh: "r2", nhan: "Nhóm Khôm và Đến: dòng cột 2 dây 179.900 và dòng 5 lớp 108.000" }],
   nguon: 'Sheet "cột dây" bảng G2:J12, dòng CD-KHOM7 (CEB2, 5.140 nhân 35) và dòng CD-KHOM13 (C5L1, 2.160 nhân 50)',
   cauHinh: {
@@ -220,14 +221,14 @@ CA.s = {
   so: { cot: COT, ngay: [{ nhan: "01/08/2026" }], rows: [["317 và 318", "HOÀNG LONG", "Cột dây", "hai dây", "5.140", 179900, "Khôm, Đến", true]], ngay2: [{ nhan: "02/08/2026" }], rows2: [["253", "POWERTECH", "Cột dây", "5 lớp", "2.160", 108000, "Khôm, Đến", true]] },
   luong: { ten: "Danh Khôm", chuc: "Thợ cột dây", ngayCong: "23,5 và 2,5 chủ nhật", ghi: "Hai dòng cộng 287.900 đ vào quỹ nhóm Khôm và Đến 20.545.110 đ, chia theo giờ 234,5 trên 497,5.",
     rows: [["Hai dòng ví dụ, 287.900 đ", Math.round(287900 * 234.5 / 497.5), "234,5 trên 497,5 giờ"]], tong: ["Phần khoán từ hai dòng ví dụ", Math.round(287900 * 234.5 / 497.5)] },
-  lech: "Sổ có mã riêng CEB2 và C5L1; phần mềm gộp về một công đoạn với tick như tài liệu đối chiếu đề xuất. Sổ chia theo giờ công, phần mềm chia theo lương ca máy nên tiền từng người lệch.",
+  lech: "Sổ có mã riêng CEB2 và C5L1; phần mềm gộp về một công đoạn Cột dây, mỗi mã là một bậc giá. Sổ chia theo giờ công, phần mềm chia theo lương ca máy nên tiền từng người lệch.",
 };
 
 /* ---------- t. Cắt: cuốn, đóng gói, cắt rơm kèm rũ rơm ---------- */
 CA.t = {
   ten: "Cắt: theo cuốn, đóng gói, cắt rơm và rũ rơm",
-  mota: "Cắt thành phẩm tính theo cuốn, đóng gói tính theo số, cắt rơm 150 đ mỗi kg và rũ rơm 150 đ mỗi kg; một người làm cả hai thì tick rũ rơm, thành 300 đ.",
-  excel: [{ anh: "s1", nhan: "Bảng giá cắt: C2L 400, C3L 600, B2L 450, B3L 600 đ mỗi cuốn" }, { anh: "t1g", nhom: 2, nhan: "Ba dòng thật: PHUONG1 đóng gói thẻ (01/08), cắt rơm của Phương (19/08), rũ rơm của Đạt thử việc (10/08)" }, { anh: "s4", nhan: "Ghi chú: cắt rơm 150 đ mỗi kg, rũ rơm 150, cắt và rũ 300" }],
+  mota: "Cắt thành phẩm tính theo cuốn, đóng gói tính theo số, cắt rơm 150 đ mỗi kg và rũ rơm 150 đ mỗi kg; mỗi việc là một bậc riêng, người làm cả hai thì ghi hai lần ghi.",
+  excel: [{ anh: "s1", nhan: "Bảng giá cắt: C2L 400, C3L 600, B2L 450, B3L 600 đ mỗi cuốn" }, { anh: "t1x", nhom: 2, nhan: "Ba dòng thật: PHUONG1 đóng gói thẻ (01/08), cắt rơm của Phương (19/08), rũ rơm của Đạt thử việc (10/08)" }, { anh: "s4", nhan: "Ghi chú: cắt rơm 150 đ mỗi kg, rũ rơm 150, cắt và rũ 300" }],
   nguon: 'Sheet "a Phương ct" bảng F1:J10, dòng 41 (PHUONG1, DGC), dòng 279 (CẮT RƠM), dòng 481 (Rũ rơm), ô K29; không có dòng cuốn nào trong tháng 08 ở sheet này',
   cauHinh: {
     congDoan: "Cắt",
@@ -244,7 +245,7 @@ CA.t = {
   so: { cot: COT, nhom: [{ nhan: "01/08/2026", rows: [["81", "LOCK", "Cắt", "DGC, đóng gói thẻ", "120.200", 240400, "Phương"]] }, { nhan: "10/08/2026", rows: [["114", "NAM HOA", "Cắt", "rũ rơm", "500", 75000, "Đạt, thử việc", true]] }, { nhan: "19/08/2026", rows: [["114", "CẮT RƠM", "Cắt", "cắt rơm", "500", 75000, "Phương", true]] }] },
   luong: { ten: "Phương", chuc: "Thợ cắt", ngayCong: "", ghi: "Hai dòng thật của Phương cộng 315.400 đ. Dòng cuốn là ví dụ nên không cộng; dòng rũ rơm là của Đạt thử việc, đi theo phần thử việc.",
     rows: [["Đóng gói thẻ, lệnh 81", 240400, "120.200 nhân 2"], ["Cắt rơm, lệnh 114", 75000, "500 kg nhân 150"]], tong: ["Phần khoán từ hai dòng thật", 315400] },
-  lech: "Sổ ghi hai dòng riêng: cắt rơm của Phương và rũ rơm của Đạt thử việc, 75.000 đ mỗi dòng; phần mềm ghi đúng như vậy, và nếu một người làm cả hai thì tick rũ rơm cộng 150 thành 300 đ mỗi kg. Sổ T08 chỉ có bảng giá cuốn, không có dòng nào dùng.",
+  lech: "Sổ ghi hai dòng riêng: cắt rơm của Phương và rũ rơm của Đạt thử việc, 75.000 đ mỗi dòng; phần mềm ghi đúng như vậy, và nếu một người làm cả hai thì ghi thành hai lần ghi, 150 đ mỗi kg ở mỗi lần. Sổ T08 chỉ có bảng giá cuốn, không có dòng nào dùng.",
 };
 
 /* ---------- u. Xe tải: lượt xe bậc km, chia 60/40, đi một mình ---------- */

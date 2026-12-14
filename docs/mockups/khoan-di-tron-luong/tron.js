@@ -34,13 +34,11 @@ function veBuoc1() {
       for (let g = 1; g <= e.nhom; g++) for (const m of loai)
         blk.append(h("div", { class: "tr-anh-nhan", style: "margin:2px 0" }, (m === "f" ? "Ô công thức đang hiện" : "Giá trị ra tiền") + (e.nhom > 1 ? `, phần ${g} trên ${e.nhom}` : "")), anhTo(`anh-excel/${e.anh}_${g}${m}.png`, e.nhan));
     } else {
-      const hang = h("div", { style: "display:flex;gap:var(--sp-3);align-items:flex-end" });
       for (const m of loai) {
         const img = h("img", { class: "tr-anh", src: `anh-excel/${e.anh}${m}.png`, alt: e.nhan, style: "width:100%" });
-        img.onload = () => { img.style.maxWidth = img.naturalWidth + "px"; img.parentNode.style.flex = `${img.naturalWidth} 1 0`; };
-        hang.append(h("div", { style: "min-width:0;flex:1 1 0" }, h("div", { class: "tr-anh-nhan", style: "margin:0" }, m === "f" ? "Ô công thức đang hiện" : "Giá trị ra tiền"), img));
+        img.onload = () => { img.style.maxWidth = Math.max(img.naturalWidth, 900) + "px"; img.style.width = "100%"; };
+        blk.append(h("div", { class: "tr-anh-nhan", style: "margin:2px 0" }, m === "f" ? "Ô công thức đang hiện" : "Giá trị ra tiền"), img);
       }
-      blk.append(hang);
     }
     khung.append(blk);
   }
@@ -95,16 +93,16 @@ function veBuoc4() {
   const chip = (t, mau) => h("span", { class: `tr-chipt tr-chipt--${mau}` }, t);
   const hang = (rows) => rows.map((x) => {
     const parts = String(x[3] ?? "").split(", ").filter(Boolean);
-    const tcs = parts.filter((p) => tuyChonTu.some((k) => p.toLowerCase().includes(k)));
+    const tcs = x[10] || parts.filter((p) => tuyChonTu.some((k) => p.toLowerCase().includes(k)));
     const phuCD = parts.filter((p) => !tcs.includes(p)).join(" ");
-    const khongTra = x[9];
-    return h("tr", { class: x[7] === true ? "hl" : "" },
+    const kt = x[9];
+        return h("tr", { class: x[7] === true ? "hl" : "" },
       h("td", {}, x[0]), h("td", {}, x[1]), h("td", { class: "tr-trong" }, "—"),
-      h("td", {}, x[2], phuCD ? h("div", { class: "tr-phu" }, phuCD) : null),
+      h("td", {}, x[2], phuCD ? h("div", { class: "tr-phu" }, phuCD) : null, kt ? h("div", {}, chip(`Không trả: ${kt.ly}`, "cam"), " ", h("span", { class: "tr-moi" }, "Mới")) : null),
       h("td", {}, tcs.length ? h("div", { class: "tr-chips" }, tcs.map((c) => chip(c, "cyan"))) : null),
       h("td", {}, x[8] ? h("div", {}, x[8]) : h("span", { class: "tr-trong" }, "—")),
       h("td", { class: "r" }, x[4] && typeof x[4] === "object" ? x[4].ra : x[4]),
-      h("td", { class: "r" }, tienCot(x[5]), khongTra ? h("div", {}, chip(khongTra, "cam"), " ", h("span", { class: "tr-moi" }, "Mới")) : null),
+      h("td", { class: "r" }, tienCot(x[5]), kt ? h("div", { class: "tr-phu tr-gach" }, tienCot(kt.may)) : null),
       h("td", {}, x[6]), h("td", {}, ""));
   });
   const phan = (ngay, rows) => [
@@ -115,9 +113,11 @@ function veBuoc4() {
   if (s.ngay2) body.push(...phan(s.ngay2, s.rows2));
   if (s.chanTong) body.push(h("tr", { class: "tong" }, h("td", { colspan: 7 }, s.chanTong[0]), h("td", { class: "r" }, tienCot(s.chanTong[1])), h("td", {}, ""), h("td", {}, "")));
   const cot = ["Lệnh sản xuất", "Khách hàng", "Giấy và quy cách (cm)", "Công đoạn", "Tuỳ chọn", "Việc phát sinh", "Số lượng", "Tiền", "Người tham gia", "Ghi chú"];
+  const co = [...(s.rows || []), ...(s.rows2 || [])].find((x) => x[9]);
+  const pop = co ? h("div", { class: "tr-pop" }, h("div", { class: "tr-phu" }, "Bấm vào dòng có cờ thì mở ô Tiền của lần ghi, chọn lý do ngay trong ô, không thêm nút lên từng dòng. Chỉ người có quyền sửa khoán thấy lựa chọn này (màn Khoán theo tổ, mockup khong-tra đã chốt)."), h("div", { class: "tr-pop__o" }, h("span", { class: "tr-phu" }, "Tiền của lần ghi này"), h("span", { class: "tr-chipt tr-chipt--cam" }, `Lý do: ${co[9].ly}`), h("span", { class: "tr-phu" }, `Bật bởi ${co[9].boi}, ${co[9].luc}. Sản lượng vẫn tính cho lệnh, tiền ra 0 đ.`))) : null;
   return h("div", { class: "tr-khung" },
     h("div", { class: "tr-khung__dau" }, h("span", { class: "tr-khung__ten" }, "Sổ sản lượng"), h("span", { class: "tr-khung__phu" }, maCa === "u" ? "Khoán km theo lượt xe, tháng 08/2026" : "Khoán theo tổ, tháng 08/2026")),
-    h("table", { class: "tr-bang" }, h("thead", {}, h("tr", {}, cot.map((x, i) => h("th", { class: i === 6 || i === 7 ? "r" : "" }, x)))), h("tbody", {}, body)));
+    h("table", { class: "tr-bang" }, h("thead", {}, h("tr", {}, cot.map((x, i) => h("th", { class: i === 6 || i === 7 ? "r" : "" }, x)))), h("tbody", {}, body)), pop);
 }
 
 /* Hình 5: PayslipCard.tsx, hai bảng Các khoản THU và Các khoản TRỪ. Chỉ vẽ dòng khoán, các dòng khác của phiếu không đổi. */
@@ -129,13 +129,13 @@ function veBuoc5() {
   const khoan = l.tong[1] - (tc ? tc[1] : 0);
   const thu = [[xe ? "Khoán km giao hàng" : "Lương khoán / sản lượng", khoan, buLo ? [xe ? "Đem so: lương thời gian (theo công gồm phụ cấp + tăng ca theo giờ) — thấp hơn → ăn khoán" : "Đem so: lương bù lỗ theo công (gồm phụ cấp) — thấp hơn → ăn khoán", buLo[1]] : null]];
   if (tc) thu.push(["Tăng ca khoán", tc[1], null]);
-  const bang = (ten, ds, tong) => h("table", { class: "tr-bang" }, h("thead", {}, h("tr", {}, h("th", {}, ten), h("th", { class: "r" }, "Số tiền"))),
+  const bang = (ten, ds) => h("table", { class: "tr-bang" }, h("thead", {}, h("tr", {}, h("th", {}, ten), h("th", { class: "r" }, "Số tiền"))),
     h("tbody", {}, ds.flatMap(([a, v, sub]) => [h("tr", {}, h("td", {}, a), h("td", { class: "r" }, v ? tienCot(v) : "—")), sub ? h("tr", { class: "tr-sub" }, h("td", {}, sub[0]), h("td", { class: "r" }, tienCot(sub[1]))) : null]),
-      h("tr", { class: "tong" }, h("td", {}, tong[0]), h("td", { class: "r" }, tong[1]))));
+      ));
   return h("div", { class: "tr-khung tr-hop--rong" },
     h("div", { class: "tr-khung__dau" }, h("span", { class: "tr-khung__ten" }, "PHIẾU LƯƠNG"), h("span", { class: "tr-khung__phu" }, `${l.ten}, ${l.chuc}, tháng 08/2026${l.ngayCong ? `, ngày công ${l.ngayCong}` : ""}`), h("span", { class: "tr-khung__phu" }, "Tạm tính")),
     h("div", { class: "tr-khung__than" },
-      h("div", { class: "tr-hai" }, bang("Các khoản THU", thu, ["TỔNG THU, gồm cả các khoản khác của phiếu", "…"]), bang("Các khoản TRỪ", [["Các khoản trừ của phiếu", 0, null]], ["TỔNG TRỪ", "…"])),
+      h("div", { class: "tr-hai" }, bang("Các khoản THU", thu), bang("Các khoản TRỪ", [["Khoán không có khoản trừ riêng", 0, null]])),
       h("div", { class: "tr-ghichu" }, "Phiếu chỉ in dòng khoán ở trên, các dòng lương theo công, cơm ca, bảo hiểm giữ nguyên như hiện nay."),
       h("div", { class: "tr-khung__phu", style: "margin-top:var(--sp-2)" }, "Cách máy ra số khoán, không in trên phiếu"),
       h("table", { class: "tr-bang" }, h("tbody", {}, rows.map(([a, b, c]) => h("tr", {}, h("td", {}, a), h("td", { class: "tr-phu" }, c), h("td", { class: "r" }, tienCot(b)))), h("tr", { class: "tong" }, h("td", { colspan: 2 }, l.tong[0]), h("td", { class: "r" }, tienCot(l.tong[1]))))),

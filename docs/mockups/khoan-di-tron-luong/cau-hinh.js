@@ -42,8 +42,8 @@ const dongCT = (ma) => { const c = chipTheoMa(ma); return h("span", { class: "ct
 
 function bangBac(cd) {
   return h("div", { class: "tk-bang__khung" }, h("table", { class: "tk-bang" },
-    h("thead", null, h("tr", null, h("th", null, cd.bacTen), h("th", { class: "so" }, "Giá cố định"), h("th", { class: "so" }, `Đơn giá mỗi ${cd.donVi}`))),
-    h("tbody", null, cd.bac.map((b) => h("tr", null, h("td", null, b.ten), h("td", { class: "so" }, b.gcd ? tien(b.gcd) : "—"), h("td", { class: "so" }, b.dg ? `${dinhDang(b.dg)} đ` : "—"))))));
+    h("thead", null, h("tr", null, h("th", null, cd.bacTen), h("th", { class: "so" }, "Giá cố định"), h("th", { class: "so" }, cd.bac.some((b) => b.dv) ? "Đơn giá" : `Đơn giá mỗi ${cd.donVi}`))),
+    h("tbody", null, cd.bac.map((b) => h("tr", null, h("td", null, b.ten), h("td", { class: "so" }, b.gcd ? tien(b.gcd) : "—"), h("td", { class: "so" }, b.dg ? `${dinhDang(b.dg)} đ${b.dv ? ` mỗi ${b.dv}` : ""}` : "—"))))));
 }
 function bangTuyChon(cd) {
   const hang = [];
@@ -69,9 +69,10 @@ function veThuMoi(cd, st) {
   const o = (nhan, el) => h("div", { class: "ct-thu__o" }, h("label", null, nhan), el);
   const chon = h("select", { class: "tk-o tk-o--chu" }, cd.bac.map((b, i) => h("option", { value: i, selected: i === t.bac }, b.ten)));
   chon.addEventListener("change", () => { t.bac = Number(chon.value); baoDoi(); });
+  const dvBac = (i) => cd.bac[i].dv || cd.donVi;
   luoi.append(o(`${cd.bacTen} của lệnh`, chon));
   const so = (obj, k, hau) => { const i = h("input", { class: "tk-o", type: "text", inputmode: "decimal", value: dinhDang(obj[k]) }); i.addEventListener("input", () => { obj[k] = doiSo(i.value); baoDoi(); }); i.addEventListener("blur", () => { i.value = dinhDang(obj[k]); }); return h("span", { class: "tk-tien", "data-hau": hau || "" }, i); };
-  luoi.append(o(`Số lượng ghi (${cd.donVi})`, so(t, "sl", cd.donVi === "tờ" ? "tờ" : "")));
+  const oSl = so(t, "sl", dvBac(t.bac)); luoi.append(o("Số lượng ghi", oSl)); chon.addEventListener("change", () => oSl.setAttribute("data-hau", dvBac(t.bac)));
   const ve = () => {
     for (const m of maTrongCT(st.f).filter((x) => !SYS_MA.includes(x))) {
       const c = chipTheoMa(m); if (!c || luoi.querySelector(`[data-ma="${m}"]`)) continue;
@@ -94,7 +95,7 @@ function bangDoiChieu(cd, st) {
     h("thead", null, h("tr", null, h("th", null, "Lần ghi của trường hợp này"), h("th", { class: "so" }, "Công thức ra"), h("th", { class: "so" }, "Tiền ở hình 4"), h("th", null, ""))),
     h("tbody", null, ch.kiem.map((k) => {
       const r = chay(st.f, cd, k), dung = r != null && Math.round(r) === (k.raCT ?? k.ra);
-      const mt = [`${dinhDang(k.sl)} ${cd.donVi}`, cd.bac[k.bac].ten, ...Object.entries(k.v).map(([m, x]) => { const c = chipTheoMa(m); return x === 1 ? (c ? c.ten : m) : `${c ? c.ten : m} ${x}`; })];
+      const mt = [`${dinhDang(k.sl)} ${cd.bac[k.bac].dv || cd.donVi}`, cd.bac[k.bac].ten, ...Object.entries(k.v).map(([m, x]) => { const c = chipTheoMa(m); return x === 1 ? (c ? c.ten : m) : `${c ? c.ten : m} ${x}`; })];
       return h("tr", null, h("td", null, mt.join(", ")), h("td", { class: "so" }, r == null ? "—" : tien(r)), h("td", { class: "so" }, tien(k.ra)), h("td", null, h("span", { class: "tk-the " + (dung ? "tk-the--la" : "tk-the--vang") }, dung ? (k.khongTra ? "Khớp, cờ không trả đưa về 0" : "Khớp") : "Lệch")));
     }))));
   const ho = h("div"); const cap = () => ho.replaceChildren(ve()); nghe.push(cap); cap(); return ho;

@@ -111,10 +111,10 @@ const CA = {};
       ngay: [{ nhan: "27/08/2026" }],
       rows: [["301", "PINACO", "Bế", "BCTC, trùng khuôn", "1.530", t2, "Kiệt, Tâm", true]],
       ngay2: [{ nhan: "28/08/2026" }],
-      rows2: [["324", "C.P", "Bế", "KDCM, chọc 1 đến 6 lỗ", "15.750", t1, "Kiệt, Tâm", true]],
+      rows2: [["324", "C.P", "Bế", "KDCM, khuôn đứt cấn mới", "15.750", t1, "Kiệt, Tâm", true, null, null, ["3 số lỗ chọc"]]],
     },
     luong: {
-      ten: "Nguyễn Tuấn Kiệt", chuc: "Thợ bế", ngayCong: "23", ghi: "Hai dòng ví dụ góp 679.860 đ vào phần khoán 19.682.760 của Kiệt (60% của 32.804.600 tổng sản lượng kíp).",
+      ten: "Nguyễn Tuấn Kiệt", chuc: "Thợ bế", ngayCong: "23", ghi: "Hai dòng ví dụ góp 679.260 đ vào phần khoán 19.682.760 của Kiệt (60% của 32.804.600 tổng sản lượng kíp).",
       rows: [
         ["Tiền khoán chia theo tỷ lệ 60%", 19682760, "60% của 32.804.600"],
         ["Bù lỗ theo công", 10615385, "12.000.000 chia 26 nhân 23 công"],
@@ -207,9 +207,9 @@ CA.e = {
   so: { cot: ["Lệnh sản xuất", "Khách hàng", "Công đoạn", "Tuỳ chọn", "Số lượng", "Tiền", "Người tham gia"],
     ngay: [{ nhan: "01/08/2026" }],
     rows: [["349", "VIỆT ANH", "Dán", "MDT1EB, canh chia 3 lần", "1.400", 142667, "Khánh, Thanh, Thắng", true], ["361", "LOCK", "Dán", "GTX", "6.100", 152500, "Khánh, Thanh, Thắng"], ["324", "HƯNG THỊNH", "Dán", "ĐTL, canh 1 lần", "24.474", 417110, "Khánh, Thanh, Thắng"], ["344", "WELLHOME", "Dán", "SPN, chạy 2 lần", "6.881", 309645, "Khánh, Thanh, Thắng"]] },
-  luong: { ten: "Lê Duy Khánh", chuc: "Thợ dán, trưởng máy", ngayCong: "26,5 và 3 chủ nhật", ghi: "Dòng lệnh 349 góp 142.667 đ vào quỹ tổ 38.552.932 của Khánh, Thanh, Thắng.",
-    rows: [["Trích trưởng máy 5%", 1927647, "5% của 38.552.932"], ["Chia theo giờ công 255 trên 768 giờ", 12168661, "(38.552.932 trừ 1.927.647) chia 768 nhân 255"], ["Tiền canh máy bổ sung", 3802, "cộng thêm cuối kỳ"]],
-    tong: ["Phần khoán trên phiếu", 14100110] },
+  luong: { ten: "Lê Duy Khánh", chuc: "Thợ dán, trưởng máy", ngayCong: "26,5 và 3 chủ nhật", ghi: "Dòng lệnh 349 góp 142.667 đ vào quỹ tổ 38.552.932 của Khánh, Thanh, Thắng. Số máy tính cho phần chia theo giờ công là 12.160.739 đ, số trong sổ là 12.168.661 đ; chưa rõ vì sao sổ lệch 7.922 đ.",
+    rows: [["Trích trưởng máy 5%", 1927647, "5% của 38.552.932"], ["Chia theo giờ công 255 trên 768 giờ, số máy tính", 12160739, "(38.552.932 trừ 1.927.647) chia 768 nhân 255; sổ ghi 12.168.661, chưa rõ vì sao sổ lệch 7.922 đ"], ["Tiền canh máy bổ sung", 3802, "cộng thêm cuối kỳ"]],
+    tong: ["Phần khoán trên phiếu, số máy tính", 14092188] },
   lech: "Trong sổ chỉ có hai dòng có số lần chạy; ở dòng 201 sổ ghi canh chia 3 lần ra 16.667, dòng 203 chia 1 lần ra 50.000.",
 };
 
@@ -279,7 +279,7 @@ CA.h = {
     ra: [["13.560 nhân 5", "67.800 đ"]], tien: 67800, chia: [["Cả kíp bốn người", 67800]] }],
   so: { cot: ["Lệnh sản xuất", "Khách hàng", "Công đoạn", "Tuỳ chọn", "Số lượng", "Tiền", "Người tham gia"],
     ngay: [{ nhan: "05/08/2026" }],
-    rows: [["331", "HƯNG THỊNH", "Gỡ phôi", "từ 5 con mỗi tờ", "13.560", 67800, "Quý, Tâm, Hiền, Giang", true], ["325", "HƯNG THỊNH", "Gỡ phôi", "hộp mềm, 5 đ", "7.260", 36300, "Quý, Tâm, Hiền, Giang"]] },
+    rows: [["331", "HƯNG THỊNH", "Gỡ phôi", "từ 5 con mỗi tờ", "13.560", 67800, "Quý, Tâm, Hiền, Giang", true], ["325", "HƯNG THỊNH", "Gỡ phôi", "hộp mềm", "7.260", 36300, "Quý, Tâm, Hiền, Giang"]] },
   luong: { ten: "Trịnh Bạch Giang", chuc: "Thợ bồi, gỡ phôi", ngayCong: "23 và 2 chủ nhật", ghi: "Hai dòng gỡ phôi cộng 104.100 đ, Giang hưởng 30% theo tỷ lệ kíp.",
     rows: [["Hai dòng gỡ phôi 104.100 đ", 31230, "30% theo tỷ lệ kíp"]], tong: ["Phần khoán từ hai dòng ví dụ", 31230] },
   lech: "Sổ ghi mã GID1 nhưng diễn giải là từ 5 con và lấy 5 đ; phần mềm chọn mã theo số con nên dòng này vào mã từ 5 con.",
@@ -305,7 +305,7 @@ CA.h = {
       tien, chia: [["Kiệt", Math.round(tien * 0.6)], ["Tâm", Math.round(tien * 0.4)]] }],
     so: { cot: ["Lệnh sản xuất", "Khách hàng", "Công đoạn", "Tuỳ chọn", "Số lượng", "Tiền", "Người tham gia"],
       ngay: [{ nhan: "25/08/2026" }],
-      rows: [["238", "LI DI JIA", "Bế", "KDCC, khuôn đứt cấn cũ", "6.850", tien, "Kiệt, Tâm", true], ["238", "LI DI JIA", "Bế", "KDCC, cùng khuôn lần trước", "110", 0, "Kiệt, Tâm", true, null, "Không trả: Dư số lượng"]] },
+      rows: [["238", "LI DI JIA", "Bế", "KDCC, khuôn đứt cấn cũ", "6.850", tien, "Kiệt, Tâm", true], ["238", "LI DI JIA", "Bế", "KDCC, cùng khuôn lần trước", "110", 0, "Kiệt, Tâm", true, null, { ly: "Dư số lượng", may: 4400, boi: "kế toán Hoa", luc: "03/09/2026 09:15" }]] },
     luong: { ten: "Nguyễn Tuấn Kiệt", chuc: "Thợ bế", ngayCong: "23", ghi: "Dòng lệnh 238 góp 194.400 đ (60% của 324.000) vào 19.682.760 đ khoán của Kiệt.",
       rows: [["Tiền khoán chia theo tỷ lệ 60%", 19682760, "dòng lệnh 238 đã trừ 110 tờ không trả"], ["Bù lỗ theo công", 10615385, "12.000.000 chia 26 nhân 23 công"], ["Lấy số cao hơn", 19682760, "tiền khoán lớn hơn bù lỗ"]],
       tong: ["Phần khoán trên phiếu", 19682760] },

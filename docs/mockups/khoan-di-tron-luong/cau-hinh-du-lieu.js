@@ -44,9 +44,9 @@ CH.b = {
   lenh: ["Trùng khuôn"],
 };
 CH.c = {
-  cd: { ten: "Bế", donVi: "tờ", to: "Tổ bế Hòa", bacTen: "Loại khuôn", bac: [{ ten: "BCTC, bế carton cũ", gcd: 60000, dg: 100 }],
+  cd: { ten: "Bế", donVi: "tờ", to: "Tổ bế Hòa", bacTen: "Loại khuôn", bac: [{ ten: "BCTC, bế carton cũ", gcd: 60000, dg: 100 }, { ten: "KN21M, giấy nhãn C210 trở lên, khuôn mới", gcd: 80000, dg: 60 }, { ten: "BCT5LM, bế carton mới 5 lớp", gcd: 80000, dg: 150 }],
     tc: [], he: [], sau: "gia_co_dinh * (1 - trung_khuon) + sl_ghi * don_gia_khoan", thu: { sl: 905, bac: 0, v: {} } },
-  kiem: [{ sl: 905, bac: 0, v: {}, ra: 150500 }],
+  kiem: [{ sl: 905, bac: 0, v: {}, ra: 150500 }, { sl: 53, bac: 0, v: {}, ra: 65300, chiDoi: true }, { sl: 6020, bac: 1, v: {}, ra: 441200, chiDoi: true }, { sl: 2018, bac: 2, v: {}, ra: 382700, chiDoi: true }],
   lenh: ["Trùng khuôn"],
 };
 CH.d = {
@@ -57,9 +57,9 @@ CH.d = {
   lenh: ["Trùng khuôn", "Khách của lệnh"],
 };
 CH.e = {
-  cd: { ten: "Dán", donVi: "sản phẩm", to: "Tổ dán", bacTen: "Mã hàng dán", bac: [{ ten: "MDT1EB", gcd: 50000, dg: 90 }],
+  cd: { ten: "Dán", donVi: "sản phẩm", to: "Tổ dán", bacTen: "Mã hàng dán", bac: [{ ten: "MDT1EB, dán tự động 1 mảnh sóng EB, đóng thùng", gcd: 50000, dg: 90 }, { ten: "GTX, gấp tờ xả hàng", gcd: 0, dg: 25 }, { ten: "ĐTL, dán tự động bỏ palet hoặc thùng", gcd: 50000, dg: 15 }, { ten: "SPN, dán tự động suppor dưới 60 cm", gcd: 0, dg: 45 }],
     tc: [], he: [], sau: "sl_ghi * don_gia_khoan + gia_co_dinh / max(1, so_lan_chay)", thu: { sl: 1400, bac: 0, v: { so_lan_chay: 3 } } },
-  kiem: [{ sl: 1400, bac: 0, v: { so_lan_chay: 3 }, ra: 142667 }],
+  kiem: [{ sl: 1400, bac: 0, v: { so_lan_chay: 3 }, ra: 142667 }, { sl: 6100, bac: 1, v: {}, ra: 152500, chiDoi: true }, { sl: 24474, bac: 2, v: { so_lan_chay: 1 }, ra: 417110, chiDoi: true }, { sl: 6881, bac: 3, v: {}, ra: 309645, chiDoi: true }],
   lenh: ["Số lần ghi sản lượng"],
 };
 CH.f = {
@@ -129,9 +129,9 @@ CH.o = {
 CH.p = {
   cd: { ten: "Bế", donVi: "tờ", to: "Tổ bế Nhất, Cường, Tùng", bacTen: "Loại khuôn", bac: [
     { ten: "EKM tổ Nhất, ép kim mới", gcd: 80000, dg: 60 }, { ten: "EKM tổ Cường, ép kim mới", gcd: 80000, dg: 100 },
-    { ten: "KDCM, khuôn đứt cấn mới", gcd: 80000, dg: 40 }, { ten: "BNM, bế nổi mới", gcd: 80000, dg: 80 }],
+    { ten: "KDCM, khuôn đứt cấn mới", gcd: 80000, dg: 40 }, { ten: "BNM, bế nổi mới", gcd: 80000, dg: 80 }, { ten: "BNC tổ Nhất, bế nổi cũ", gcd: 50000, dg: 40 }, { ten: "EKC tổ Nhất, ép kim cũ", gcd: 50000, dg: 60 }],
     tc: [], he: [], sau: "gia_co_dinh * (1 - trung_khuon) + sl_ghi * don_gia_khoan", thu: { sl: 4300, bac: 0, v: {} } },
-  kiem: [{ sl: 4300, bac: 0, v: {}, ra: 338000 }, { sl: 1000, bac: 2, v: {}, ra: 120000 }, { sl: 1000, bac: 3, v: {}, ra: 160000 }, { sl: 1773, bac: 2, v: {}, ra: 150920 }],
+  kiem: [{ sl: 4300, bac: 0, v: {}, ra: 338000 }, { sl: 1000, bac: 2, v: {}, ra: 120000 }, { sl: 1000, bac: 3, v: {}, ra: 160000 }, { sl: 1773, bac: 2, v: {}, ra: 150920 }, { sl: 650, bac: 4, v: {}, ra: 76000 }, { sl: 660, bac: 5, v: {}, ra: 89600 }],
   lenh: ["Trùng khuôn"],
 };
 CH.q = {
@@ -155,7 +155,7 @@ CH.s = {
   lenh: [],
 };
 CH.t = {
-  cd: { ten: "Cắt", donVi: "cái", to: "Tổ cắt Phương", bacTen: "Mã việc", bac: [{ ten: "DGC, cân đóng nhãn thẻ", gcd: 0, dg: 2 }, { ten: "CR, cắt rơm", gcd: 0, dg: 150 }, { ten: "RR, rũ rơm", gcd: 0, dg: 150 }, { ten: "C2L, cắt thành phẩm 2 liên", gcd: 0, dg: 400 }],
+  cd: { ten: "Cắt", donVi: "cái", to: "Tổ cắt Phương", bacTen: "Mã việc", bac: [{ ten: "DGC, cân đóng nhãn thẻ", gcd: 0, dg: 2, dv: "cái" }, { ten: "CR, cắt rơm", gcd: 0, dg: 150, dv: "kg" }, { ten: "RR, rũ rơm", gcd: 0, dg: 150, dv: "kg" }, { ten: "C2L, cắt thành phẩm 2 liên", gcd: 0, dg: 400, dv: "cuốn" }],
     tc: [], he: [], sau: "sl_ghi * don_gia_khoan", thu: { sl: 120200, bac: 0, v: {} } },
   kiem: [{ sl: 120200, bac: 0, v: {}, ra: 240400 }, { sl: 500, bac: 1, v: {}, ra: 75000 }, { sl: 500, bac: 2, v: {}, ra: 75000 }, { sl: 1200, bac: 3, v: {}, ra: 480000 }],
   lenh: [],
@@ -185,6 +185,11 @@ const H2B = {
   c: [KHAC.buLoCoDinh([["Hòa", "12.000.000", "cố định cả tháng"]])],
   e: [KHAC.toTruong([["Trưởng máy", "5% quỹ tổ"], ["Phần còn lại", "chia theo giờ công và tăng ca"]])],
   f: [KHAC.toTruong([["Tổ trưởng Giang", "5% quỹ tổ"], ["Phần còn lại", "chia theo giờ công và tăng ca"]])],
+  h: [KHAC.toTruong([["Tổ trưởng Giang", "5% quỹ tổ"], ["Phần còn lại chia cho Quý, Tâm, Hiền, Giang", "theo giờ công của kỳ và tỷ lệ kíp, Giang 30%"]])],
+  i: [KHAC.kip([["Kiệt", "60%"], ["Tâm", "40%"]], "Kíp bế Kiệt và Tâm")],
+  j: [KHAC.luongca([["Huy", "22.000.000", "22 trên 36,5"], ["Đan", "14.500.000", "14,5 trên 36,5"]])],
+  k: [KHAC.luongca([["Sơn", "25.000.000", "0,50"], ["Y Ra", "14.500.000", "0,29"], ["Tâm", "10.500.000", "0,21"]])],
+  l: [KHAC.luongca([["Tuấn", "16.500.000", "16,5 trên 25,5"], ["Linh", "9.000.000", "9 trên 25,5"]])],
   m: [KHAC.chiTieu([["Chỉ tiêu một ngày máy 2 màu", "1.250.000"], ["Máy 4 và 5", "1.403.846"], ["Máy 6 Mitsu", "1.800.000"], ["Máy 7", "1.923.077"], ["Hệ số tăng ca khoán", "50% phần vượt"]])],
   n: [KHAC.luongca([["Sơn", "25.000.000", "0,50"], ["Y Ra", "14.500.000", "0,29"], ["Tâm", "10.500.000", "0,21"]])],
   o: [KHAC.buLoCoDinh([["Cường", "12.000.000", "lấy số cao hơn"], ["Bằng", "9.000.000", "lấy số cao hơn"]])],
