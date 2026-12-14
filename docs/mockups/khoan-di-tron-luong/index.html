@@ -4,6 +4,23 @@
 <meta charset="utf-8">
 <title>Khoán đi trọn đường: từ sổ Excel đến phiếu lương</title>
 <link rel="stylesheet" href="tron.css?v=2">
+<style>
+.ss-mo{position:fixed;inset:0;z-index:50;background:var(--canvas,#fff);display:flex;flex-direction:column}
+.ss-dau{display:flex;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid var(--rule,#ddd);font-size:var(--fs-sm,13px)}
+.ss-dau b{font-weight:500}
+.ss-btn{border:1px solid var(--rule,#ccc);background:#fff;border-radius:6px;padding:3px 10px;cursor:pointer;font:inherit}
+.ss-btn:hover{background:var(--rule-hair,#f1f1f1)}
+.ss-btn.on{border-color:var(--ink,#222);background:var(--rule-hair,#f1f1f1)}
+.ss-than{flex:1;display:flex;min-height:0}
+.ss-cot{display:flex;flex-direction:column;min-width:0;min-height:0}
+.ss-ct{display:flex;align-items:center;gap:6px;padding:6px 12px;border-bottom:1px solid var(--rule-hair,#eee);font-size:var(--fs-xs,12px);color:var(--ash,#666)}
+.ss-cuon{flex:1;overflow:auto;padding:8px 12px}
+.ss-cuon img{display:block;border:1px solid var(--rule,#ddd)}
+.ss-cn{padding:6px 12px;border-top:1px solid var(--rule-hair,#eee);font-size:var(--fs-xs,12px);color:var(--ash,#666);max-height:64px;overflow:auto}
+.ss-vach{width:7px;cursor:col-resize;background:var(--rule-hair,#eee);flex:none}
+.ss-vach:hover{background:var(--rule,#ccc)}
+.mu-hinh{cursor:zoom-in}
+</style>
 </head>
 <body>
 <div class="mu-trang" id="goc"></div>
@@ -49,6 +66,40 @@ for (const k of KHONG_PHU) {
   sec.append(h("div", { class: "tr-ghichu" }, "Lý do: " + k.lyDo), h("div", { class: "tr-ghichu" }, "Quyết định: " + k.quyet));
   goc.append(sec);
 }
+
+/* màn so sánh toàn khung */
+(function () {
+  let ca = null, hinhId = "2a", zoom = 100, tyLe = 50, mo = null;
+  const hinhCua = (c) => { const d = CA[c]; const r = [["1", `anh/${c}-1.png`, CAU[0]], ["2a", `anh/${c}-2.png`, CAU[1]]]; if (H2B[c]) r.push(["2b", `anh/${c}-2b.png`, "Cấu hình ở màn khác, đặt đúng màn của tổ hoặc hồ sơ lương."]); r.push(["3", `anh/${c}-3.png`, CAU[2]], ["4", `anh/${c}-4.png`, CAU[3]], ["5", `anh/${c}-5.png`, CAU[4]]); return r; };
+  const dong = () => { if (mo) { mo.remove(); mo = null; document.body.style.overflow = ""; } };
+  function ve() {
+    const d = CA[ca], ds = hinhCua(ca), cur = ds.find((x) => x[0] === hinhId) || ds[1];
+    const i = THU_TU.indexOf(ca);
+    const dau = h("div", { class: "ss-dau" }, h("b", {}, `Trường hợp ${ca.toUpperCase()}: ${d.ten}`));
+    const nut = (t, f, on) => { const b = h("button", { class: "ss-btn" + (on ? " on" : ""), type: "button" }, t); b.onclick = f; return b; };
+    const sp = h("span", { style: "flex:1" });
+    dau.append(sp, nut("‹ Trường hợp trước", () => { ca = THU_TU[(i + THU_TU.length - 1) % THU_TU.length]; ve(); }), nut("Trường hợp sau ›", () => { ca = THU_TU[(i + 1) % THU_TU.length]; ve(); }), nut("Đóng (Esc)", dong));
+    const anhT = h("img", { src: `anh/${ca}-1.png`, style: `width:${zoom}%;max-width:none` });
+    const trai = h("div", { class: "ss-cot", style: `flex:0 0 ${tyLe}%` },
+      h("div", { class: "ss-ct" }, h("b", { style: "font-weight:500;color:var(--ink,#222)" }, "Hình 1, sổ Excel"), h("span", { style: "flex:1" }), nut("−", () => { zoom = Math.max(50, zoom - 25); ve(); }), h("span", {}, zoom + "%"), nut("+", () => { zoom = Math.min(400, zoom + 25); ve(); }), nut("Vừa cột", () => { zoom = 100; ve(); })),
+      h("div", { class: "ss-cuon" }, anhT), h("div", { class: "ss-cn" }, "Nguồn: " + d.nguon + ". " + CAU[0]));
+    const bar = h("div", { class: "ss-ct" }, h("b", { style: "font-weight:500;color:var(--ink,#222)" }, "Đặt cạnh Excel:"));
+    for (const [id] of ds) if (id !== "1") bar.append(nut("Hình " + id, () => { hinhId = id; ve(); }, id === cur[0]));
+    const phai = h("div", { class: "ss-cot", style: "flex:1" }, bar, h("div", { class: "ss-cuon" }, h("img", { src: cur[1], style: "width:100%" })), h("div", { class: "ss-cn" }, `${cur[0]}. ${cur[2]}`));
+    const vach = h("div", { class: "ss-vach", title: "Kéo để đổi tỷ lệ hai cột" });
+    vach.onmousedown = (e) => { e.preventDefault(); const th = mo.querySelector(".ss-than"); const mv = (ev) => { const r = th.getBoundingClientRect(); tyLe = Math.min(80, Math.max(20, ((ev.clientX - r.left) / r.width) * 100)); trai.style.flex = `0 0 ${tyLe}%`; }; const up = () => { document.removeEventListener("mousemove", mv); document.removeEventListener("mouseup", up); }; document.addEventListener("mousemove", mv); document.addEventListener("mouseup", up); };
+    const m = h("div", { class: "ss-mo" }, dau, h("div", { class: "ss-than" }, trai, vach, phai));
+    if (mo) mo.replaceWith(m); else document.body.append(m);
+    mo = m; document.body.style.overflow = "hidden";
+  }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("a.mu-hinh"); if (!a) return;
+    e.preventDefault();
+    ca = a.closest(".mu-ca").id.slice(3); const t = (a.querySelector("p") || {}).textContent || ""; const so = t.split(".")[0];
+    hinhId = so === "1" ? "2a" : so; zoom = 100; ve();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") dong(); });
+})();
 </script>
 </body>
 </html>
