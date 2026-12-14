@@ -222,7 +222,7 @@ function veBangChip(st, cd, { nhomLai = true } = {}) {
       return h("div", { class: "ct-bc__nhom" }, h("div", { class: "ct-bc__ten" }, n.ten),
         ds.map((c) => h("button", { type: "button", class: "ct-bc__dong", onclick: () => st.chen(c.ma) },
           h("span", { class: "ct-chip ct-chip--" + n.cls }, c.ten), h("span", { class: "ct-bc__goi" }, c.goi), dung.has(c.ma) ? h("span", { class: "tk-the tk-the--la" }, "đang dùng") : null)));
-    }));
+    }).filter(Boolean));
   };
   tim.addEventListener("input", ve);
   nghe.push(ve); ve();

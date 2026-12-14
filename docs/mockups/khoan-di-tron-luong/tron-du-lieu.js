@@ -163,7 +163,7 @@ const CA = {};
   CA.d = {
     ten: "Lô thùng 4 mảnh Đại Thắng Lợi, giá gấp đôi 300 đ mỗi nhịp",
     mota: "Cùng một loại khuôn nhưng giá nhịp bế đổi theo khách, chọn khách trong danh mục, không dò tên.",
-    excel: [{ anh: "d2", nhan: "Ghi chú trong sổ tổ Hồng Châu (ô N8)" }, { anh: "d1", nhan: "Dòng 31 của sổ Cường: bế carton 5 lớp, giá 150 đ mỗi nhịp (số làm mẫu)" }],
+    excel: [{ anh: "d2", nhan: "Ghi chú trong sổ tổ Hồng Châu (ô N8)" }, { anh: "d1", nhom: 2, nhan: "Dòng 31 của sổ Cường: bế carton 5 lớp, giá 150 đ mỗi nhịp (số làm mẫu)" }],
     nguon: 'Sheet "Bế-Hồng Châu" ô N8 (ghi chú giá gấp đôi) và "Bế- Cường" dòng 31. Sổ T08 chưa có dòng Đại Thắng Lợi nên số tiền ở các bước sau là ví dụ trên cùng 1.110 tờ',
     cauHinh: {
       congDoan: "Bế",
@@ -305,11 +305,11 @@ CA.h = {
       tien, chia: [["Kiệt", Math.round(tien * 0.6)], ["Tâm", Math.round(tien * 0.4)]] }],
     so: { cot: ["Lệnh sản xuất", "Khách hàng", "Công đoạn", "Tuỳ chọn", "Số lượng", "Tiền", "Người tham gia"],
       ngay: [{ nhan: "25/08/2026" }],
-      rows: [["238", "LI DI JIA", "Bế", "KDCC", { gach: "6.960", ra: "6.850", ghi: "110 không trả, dư số lượng" }, tien, "Kiệt, Tâm", true]] },
+      rows: [["238", "LI DI JIA", "Bế", "KDCC, khuôn đứt cấn cũ", "6.850", tien, "Kiệt, Tâm", true], ["238", "LI DI JIA", "Bế", "KDCC, cùng khuôn lần trước", "110", 0, "Kiệt, Tâm", true, null, "Không trả: Dư số lượng"]] },
     luong: { ten: "Nguyễn Tuấn Kiệt", chuc: "Thợ bế", ngayCong: "23", ghi: "Dòng lệnh 238 góp 194.400 đ (60% của 324.000) vào 19.682.760 đ khoán của Kiệt.",
       rows: [["Tiền khoán chia theo tỷ lệ 60%", 19682760, "dòng lệnh 238 đã trừ 110 tờ không trả"], ["Bù lỗ theo công", 10615385, "12.000.000 chia 26 nhân 23 công"], ["Lấy số cao hơn", 19682760, "tiền khoán lớn hơn bù lỗ"]],
       tong: ["Phần khoán trên phiếu", 19682760] },
-    lech: "Sổ chỉ trừ thẳng 110 vào ô số lượng, không lưu lý do riêng; phần mềm giữ cả số đã làm và số không trả.",
+    lech: "Sổ chỉ trừ thẳng 110 vào ô số lượng, không lưu lý do riêng. Phần mềm ghi hai lần ghi: 6.850 tờ trả đủ, 110 tờ kế toán bật cờ không trả (lý do Dư số lượng) ở Sổ sản lượng nên tiền về 0 nhưng số đã làm vẫn lưu.",
   };
 }
 

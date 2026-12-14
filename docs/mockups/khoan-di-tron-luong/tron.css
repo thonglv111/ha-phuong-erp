@@ -63,3 +63,12 @@ body { background: var(--paper); }
 .mu-mucluc { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-3) 0; }
 .mu-mucluc a { padding: 3px var(--sp-3); border: 1px solid var(--rule); border-radius: 999px; color: var(--ink); text-decoration: none; font-size: var(--fs-sm); }
 .mu-mucluc a:hover { background: var(--rule-hair); }
+
+.tr-chipt { display: inline-block; padding: 1px 8px; border-radius: var(--r-3); font-size: var(--fs-2xs); }
+.tr-chipt--cyan { background: var(--tt-xanh-bg); color: var(--tt-xanh-fg); }
+.tr-chipt--cam { background: var(--tt-vang-bg); color: var(--tt-vang-fg); }
+.tr-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.tr-trong { color: var(--ash-2); }
+.tr-moi { display: inline-block; padding: 0 6px; border-radius: var(--r-3); background: var(--tt-xanh-bg); color: var(--tt-xanh-fg); font-size: var(--fs-2xs); }
+.tr-hai { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-5); }
+.tr-bang tr.tr-sub td { color: var(--ash); font-size: var(--fs-xs); padding-left: var(--sp-6); }

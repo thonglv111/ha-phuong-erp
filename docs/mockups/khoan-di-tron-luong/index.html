@@ -3,18 +3,19 @@
 <head>
 <meta charset="utf-8">
 <title>Khoán đi trọn đường: từ sổ Excel đến phiếu lương</title>
-<link rel="stylesheet" href="tron.css">
+<link rel="stylesheet" href="tron.css?v=2">
 </head>
 <body>
 <div class="mu-trang" id="goc"></div>
 <script src="tron-du-lieu.js"></script>
 <script src="tron-du-lieu-2.js"></script>
+<script src="cau-hinh-du-lieu.js?v=1"></script>
 <script src="bang-phu.js"></script>
 <script>
 const CAU = [
   "Sổ Excel T08, ảnh chụp thật có ô công thức và giá trị ra tiền.",
-  "Cấu hình ở tab Khoán của công đoạn (mockup, sau khi làm).",
-  "Tổ ghi sản lượng ở Việc của tổ: tick, gõ số, tiền ra ngay.",
+  "Cấu hình ở tab Khoán của công đoạn: công thức có chip, tuỳ chọn có giá trị khai sẵn, ô thử (mockup, sau khi làm).",
+  "Hộp Ghi sản lượng ở Việc của tổ, dựng lại từ app thật: thợ gõ số và tick, không thấy tiền.",
   "Dòng đó trong Sổ sản lượng của màn Khoán theo tổ.",
   "Phần khoán trên phiếu lương cuối tháng.",
 ];
@@ -32,7 +33,10 @@ for (const c of THU_TU) {
   const d = CA[c];
   const sec = h("div", { class: "mu-ca", id: "ca-" + c }, h("h2", {}, `Trường hợp ${c.toUpperCase()}: ${d.ten}`), h("div", { class: "tr-ghichu" }, d.mota), h("div", { class: "tr-ghichu" }, "Nguồn: " + d.nguon));
   const luoi = h("div", { class: "mu-luoi" });
-  for (let b = 1; b <= 5; b++) luoi.append(h("a", { class: "mu-hinh", href: `buoc.html?c=${c}&b=${b}`, style: "text-decoration:none;color:inherit" }, h("img", { src: `anh/${c}-${b}.png`, loading: "lazy" }), h("p", {}, `${b}. ${CAU[b - 1]}`)));
+  const hinh = [[1, `buoc.html?c=${c}&b=1`, `anh/${c}-1.png`, CAU[0], "1"], [2, `cau-hinh.html?c=${c}`, `anh/${c}-2.png`, CAU[1], "2a"]];
+  if (H2B[c]) hinh.push([2, `cau-hinh.html?c=${c}&k=b`, `anh/${c}-2b.png`, "Cấu hình ở màn khác, đặt đúng màn của tổ hoặc hồ sơ lương.", "2b"]);
+  hinh.push([3, `ghi.html?c=${c}`, `anh/${c}-3.png`, CAU[2], "3"], [4, `buoc.html?c=${c}&b=4`, `anh/${c}-4.png`, CAU[3], "4"], [5, `buoc.html?c=${c}&b=5`, `anh/${c}-5.png`, CAU[4], "5"]);
+  for (const [, href, src, cau, so] of hinh) luoi.append(h("a", { class: "mu-hinh", href, style: "text-decoration:none;color:inherit" }, h("img", { src, loading: "lazy" }), h("p", {}, `${so}. ${cau}`)));
   sec.append(luoi);
   if (d.lech) sec.append(h("div", { class: "tr-ghichu", style: "margin-top:6px" }, "Chỗ lệch với sổ: " + d.lech));
   goc.append(sec);
