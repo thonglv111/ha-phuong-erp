@@ -46,6 +46,8 @@ goc.append(h("h2", {}, "Bảng phủ"), h("div", { class: "tr-ghichu", id: "kiem
 const mu = h("div", { class: "mu-mucluc" });
 for (const c of THU_TU) mu.append(h("a", { href: "#ca-" + c }, `${c.toUpperCase()}: ${CA[c].ten}`));
 goc.append(mu);
+const nKP = (n) => KHONG_PHU.filter((k) => k.nhom === n).length;
+goc.append(h("div", { class: "tr-ghichu" }, "Mục Không phủ gồm hai nhóm: ", h("a", { href: "#kp-nhom-da" }, `Đã quyết, kế toán sửa tay hoặc chấp nhận lệch (${nKP("da")})`), " và ", h("a", { href: "#kp-nhom-cho" }, `Còn chờ chủ trả lời (${nKP("cho")})`), "."));
 for (const c of THU_TU) {
   const d = CA[c];
   const sec = h("div", { class: "mu-ca", id: "ca-" + c }, h("h2", {}, `Trường hợp ${c.toUpperCase()}: ${d.ten}`), h("div", { class: "tr-ghichu" }, d.mota), h("div", { class: "tr-ghichu" }, "Nguồn: " + d.nguon));
@@ -59,12 +61,20 @@ for (const c of THU_TU) {
   goc.append(sec);
 }
 goc.append(h("h2", { id: "khong-phu" }, "Không phủ: kế toán sửa tay hoặc chủ đã bỏ"), h("div", { class: "tr-ghichu" }, "Mỗi dòng có ảnh Excel (công thức và giá trị), lý do không đưa vào tab Khoán, và quyết định của chủ kèm ngày chốt nếu có."));
-for (const k of KHONG_PHU) {
+const TIEU_NHOM = { da: "Đã quyết, kế toán sửa tay hoặc chấp nhận lệch", cho: "Còn chờ chủ trả lời" };
+const dongTay = () => h("table", { class: "tr-bang" }, h("thead", {}, h("tr", {}, ["Lệnh sản xuất", "Khách hàng", "Công đoạn", "Số lượng", "Tiền", "Người tham gia", "Ghi chú"].map((x) => h("th", {}, x)))),
+  h("tbody", {}, h("tr", {}, ["122", "CP HUẾ", "Thành phẩm, kiểm phẩm hộp mềm", "32.200", "1.610.000 đ", "Thuận, Vi, Thúy", ""].map((x, i) => h("td", { class: i === 3 || i === 4 ? "r" : "" }, x))),
+    h("tr", { style: "background:var(--rule-hair,#f1f1f1)" }, h("td", {}, "12/08", h("div", { class: "tr-phu" }, "dòng tay")), h("td", { colspan: 3 }, "Lao bột và đóng thùng 3 người, 13h đến 21h, trả theo giờ"), h("td", { class: "r" }, "892.046 đ"), h("td", {}, "Thuận, Vi, Thúy"), h("td", {}, "Kế toán tính tay, 3,5 giờ tăng ca nhân 1,5"))));
+for (const nh of ["da", "cho"]) {
+ goc.append(h("h3", { id: "kp-nhom-" + nh }, `${TIEU_NHOM[nh]} (${KHONG_PHU.filter((k) => k.nhom === nh).length})`));
+ for (const k of KHONG_PHU.filter((x) => x.nhom === nh)) {
   const sec = h("div", { class: "mu-ca", id: "kp-" + k.ma }, h("h2", {}, `Không phủ ${k.ma.slice(1)}: ${k.ten}`));
   for (const [a, nhan] of k.anh) sec.append(h("div", { class: "tr-anh-nhan" }, nhan), h("div", { style: "display:flex;gap:12px;align-items:flex-start" }, h("img", { src: `anh-excel/${a}f.png`, style: "max-width:49%" }), h("img", { src: `anh-excel/${a}v.png`, style: "max-width:49%" })));
   if (!k.anh.length) sec.append(h("div", { class: "tr-ghichu" }, "Không có ảnh."));
+  if (k.tay) sec.append(h("div", { class: "tr-anh-nhan" }, "Dòng tay ở cuối Sổ sản lượng, màn Khoán theo tổ (minh hoạ)"), dongTay());
   sec.append(h("div", { class: "tr-ghichu" }, "Lý do: " + k.lyDo), h("div", { class: "tr-ghichu" }, "Quyết định: " + k.quyet));
   goc.append(sec);
+ }
 }
 
 /* màn so sánh toàn khung */
