@@ -31,7 +31,7 @@ function veBuoc1() {
     const hang = h("div", { style: "display:flex;gap:var(--sp-3);align-items:flex-end" });
     for (const m of loai) {
       const img = h("img", { class: "tr-anh", src: `anh-excel/${e.anh}${m}.png`, alt: e.nhan, style: "width:100%" });
-      img.onload = () => { img.parentNode.style.flex = `${img.naturalWidth} 1 0`; };
+      img.onload = () => { img.style.maxWidth = img.naturalWidth + "px"; img.parentNode.style.flex = `${img.naturalWidth} 1 0`; };
       hang.append(h("div", { style: "min-width:0;flex:1 1 0" }, h("div", { class: "tr-anh-nhan", style: "margin:0" }, m === "f" ? "Ô công thức đang hiện" : "Giá trị ra tiền"), img));
     }
     khung.append(h("div", {}, h("div", { class: "tr-anh-nhan" }, e.nhan), hang));
@@ -76,7 +76,7 @@ function veHop(n) {
 }
 
 function veBuoc3() {
-  return h("div", { class: ca.nhap.length > 1 ? "tr-luoi2" : "" }, ca.nhap.map(veHop));
+  return h("div", { class: ca.nhap.length > 1 ? "tr-luoi2" : "", style: ca.nhap.length > 2 ? "grid-template-columns:repeat(3,minmax(0,1fr))" : "" }, ca.nhap.map(veHop));
 }
 
 function veBuoc4() {

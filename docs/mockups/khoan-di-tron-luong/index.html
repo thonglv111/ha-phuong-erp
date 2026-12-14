@@ -8,6 +8,8 @@
 <body>
 <div class="mu-trang" id="goc"></div>
 <script src="tron-du-lieu.js"></script>
+<script src="tron-du-lieu-2.js"></script>
+<script src="bang-phu.js"></script>
 <script>
 const CAU = [
   "Sổ Excel T08, ảnh chụp thật có ô công thức và giá trị ra tiền.",
@@ -19,7 +21,10 @@ const CAU = [
 function h(tag, a, ...c) { const e = document.createElement(tag); for (const [k, v] of Object.entries(a || {})) e.setAttribute(k, v); for (const x of c.flat()) e.append(x.nodeType ? x : document.createTextNode(x)); return e; }
 const goc = document.getElementById("goc");
 goc.append(h("h1", {}, "Khoán đi trọn đường, từ sổ Excel T08 đến phiếu lương"),
-  h("div", { class: "tr-ghichu" }, "Chín trường hợp thật trong sổ, mỗi trường hợp năm hình cùng một bộ số. Hình 1 là sổ thật; hình 2 đến 5 là mockup của tính năng sẽ làm, riêng khung màn đã có thì bám bố cục màn hiện nay. Bấm vào hình để mở đúng trang dựng ra nó."));
+  h("div", { class: "tr-ghichu" }, `${THU_TU.length} trường hợp trong sổ, mỗi trường hợp năm hình cùng một bộ số. Hình 1 là sổ thật; hình 2 đến 5 là mockup của tính năng sẽ làm, riêng khung màn đã có thì bám bố cục màn hiện nay. Bấm vào hình để mở đúng trang dựng ra nó. Cuối trang có mục Không phủ.`));
+const nhanCa = (m) => /^v/.test(m) ? "Không phủ " + m.slice(1) : m.toUpperCase();
+const bang = h("table", { class: "tr-bang" }, h("thead", {}, h("tr", {}, ["Số", "Tổ", "Luật trong sổ (mục 2 tài liệu đối chiếu)", "Trường hợp minh hoạ"].map((x) => h("th", {}, x)))), h("tbody", {}, PHU.map((r, k) => h("tr", {}, h("td", { class: "r" }, String(k + 1)), h("td", {}, r[0]), h("td", {}, r[1]), h("td", {}, ...r[2].split(" ").map((m, j) => [j ? ", " : "", h("a", { href: "#" + (/^v/.test(m) ? "kp-" + m : "ca-" + m) }, nhanCa(m))]).flat())))));
+goc.append(h("h2", {}, "Bảng phủ"), h("div", { class: "tr-ghichu", id: "kiem" }, `Mỗi luật ở mục 2 của tài liệu đối chiếu một dòng, ${PHU.length} dòng. Kiểm đếm: tài liệu có 71 luật.`), bang);
 const mu = h("div", { class: "mu-mucluc" });
 for (const c of THU_TU) mu.append(h("a", { href: "#ca-" + c }, `${c.toUpperCase()}: ${CA[c].ten}`));
 goc.append(mu);
@@ -30,6 +35,14 @@ for (const c of THU_TU) {
   for (let b = 1; b <= 5; b++) luoi.append(h("a", { class: "mu-hinh", href: `buoc.html?c=${c}&b=${b}`, style: "text-decoration:none;color:inherit" }, h("img", { src: `anh/${c}-${b}.png`, loading: "lazy" }), h("p", {}, `${b}. ${CAU[b - 1]}`)));
   sec.append(luoi);
   if (d.lech) sec.append(h("div", { class: "tr-ghichu", style: "margin-top:6px" }, "Chỗ lệch với sổ: " + d.lech));
+  goc.append(sec);
+}
+goc.append(h("h2", { id: "khong-phu" }, "Không phủ: kế toán sửa tay hoặc chủ đã bỏ"), h("div", { class: "tr-ghichu" }, "Mỗi dòng có ảnh Excel (công thức và giá trị), lý do không đưa vào tab Khoán, và quyết định của chủ kèm ngày chốt nếu có."));
+for (const k of KHONG_PHU) {
+  const sec = h("div", { class: "mu-ca", id: "kp-" + k.ma }, h("h2", {}, `Không phủ ${k.ma.slice(1)}: ${k.ten}`));
+  for (const [a, nhan] of k.anh) sec.append(h("div", { class: "tr-anh-nhan" }, nhan), h("div", { style: "display:flex;gap:12px;align-items:flex-start" }, h("img", { src: `anh-excel/${a}f.png`, style: "max-width:49%" }), h("img", { src: `anh-excel/${a}v.png`, style: "max-width:49%" })));
+  if (!k.anh.length) sec.append(h("div", { class: "tr-ghichu" }, "Không có ảnh."));
+  sec.append(h("div", { class: "tr-ghichu" }, "Lý do: " + k.lyDo), h("div", { class: "tr-ghichu" }, "Quyết định: " + k.quyet));
   goc.append(sec);
 }
 </script>
