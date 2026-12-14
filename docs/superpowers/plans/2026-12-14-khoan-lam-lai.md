@@ -127,7 +127,7 @@
 
 - [ ] **Step 1: Write the failing tests.** `test_khong_tra_tien_ra_0_san_luong_con`: lần ghi có tiền 490000, bật không trả: `tien == 0`, `so_luong` của lần ghi vẫn tính cho lệnh, lần ghi không vào quỹ tổ/chia người. `test_bo_co_tien_ve_so_may`. `test_ly_do_khac_bat_buoc_ghi_chu`. `test_ly_do_ngoai_danh_sach_bi_tu_choi`. `test_ky_da_chot_khong_bat_duoc`. `test_ten_nguoi_bat_do_may_chu_gan`: `khong_tra_boi_id == actor.id`, body có `boi` thì bị bỏ qua. `test_nhat_ky_khong_tra`: có một dòng audit `payroll_khoan_khong_tra`.
 - [ ] **Step 2: Run** `python -m pytest tests/test_khoan_khong_tra.py -q`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Engine đặt `tien = 0` sau khi tính số máy, giữ số máy trong `chua_tinh`/ngăn soi để hiện "Không trả: lý do"; khối quỹ ngày/tổ trưởng bỏ qua lần ghi `khong_tra`. Router gọi service rồi `_bao_khoan_doi()` như các PUT cùng nhóm. FE: cột "Không trả" ở bảng lần ghi của KhoanTheoToTab, bấm mở chọn lý do (danh sách), chip trạng thái `--tt-*`.
+- [ ] **Step 3: Implement.** Engine đặt `tien = 0` sau khi tính số máy, giữ số máy trong `chua_tinh`/ngăn soi để hiện "Không trả: lý do"; khối quỹ ngày/tổ trưởng bỏ qua lần ghi `khong_tra`. Router gọi service rồi `_bao_khoan_doi()` như các PUT cùng nhóm. FE: lồng vào `BangSo` của KhoanTheoToTab, không thêm nút lên dòng: bấm dòng mở ô Tiền (`OTienLan`/`OGo`) có thêm lựa chọn lý do; lần ghi không trả hiện chip "Không trả: lý do" ở ô Công đoạn cạnh chip `chua_tinh`, ô Tiền ra 0 đ kèm số máy gạch ngang. Theo mockup `khong-tra.html`.
 - [ ] **Step 4: Run** test trên và `python -m pytest tests/test_khoan_sua_tay.py -q` (nếu có), `npx tsc --noEmit`. Expected: PASS. Bấm thử: Lương > Khoán theo tổ, bật không trả một lần ghi, số tiền lần đó về 0, tổng người giảm đúng, bỏ cờ trở lại.
 - [ ] **Step 5: Commit** `feat(khoan): cờ không trả cho lần ghi, kèm lý do và nhật ký`.
 
@@ -139,11 +139,11 @@
 
 **Interfaces:**
 - Consumes: `giai_tuy_chon(t, chon, khach)` (Task 2).
-- Produces: `khach_cua_lenh(db, lsx_id: int | None) -> tuple[int | None, str | None]` (id và tên khách qua `order.customer_id`).
+- Produces: `khach_cua_lenh(db, lsx_id: int | None) -> int | None` (`customer_id` qua `order.customer_id`); `giai_tuy_chon` nhận `customer_id: int | None` thay cho tên.
 
-- [ ] **Step 1: Write the failing tests.** `test_khach_trong_bang_ra_gia_rieng`: Đại Thắng Lợi ra 300. `test_khach_ngoai_bang_ra_mac_dinh`: ra 150. `test_lenh_khong_co_don_ra_mac_dinh`. `test_ten_khach_go_tay_khop_chinh_xac`. `test_doi_bang_khach_sau_khi_ghi_khong_doi_lan_cu`: giá chụp ở `gia_tri`.
+- [ ] **Step 1: Write the failing tests.** `test_khach_trong_bang_ra_gia_rieng`: bảng lưu theo `customer_id`, khách Đại Thắng Lợi ra 300. `test_khach_ngoai_bang_ra_mac_dinh`: ra 150. `test_lenh_khong_co_don_ra_mac_dinh`. `test_ten_tu_do_khong_bao_gio_so_chuoi`: lần ghi ngoài lệnh chỉ có `khach_ten` trùng chữ với khách trong danh mục vẫn ra giá trị mặc định. `test_doi_bang_khach_sau_khi_ghi_khong_doi_lan_cu`: giá chụp ở `gia_tri`.
 - [ ] **Step 2: Run** `python -m pytest tests/test_khoan_gia_theo_khach.py -q`. Expected: FAIL.
-- [ ] **Step 3: Implement** `khach_cua_lenh` và nhánh `theo_khach`; kiểu này không hiện ô cho thợ nhập, chỉ chụp. FE: dòng "Theo khách của lệnh" có bảng chọn khách (ô chọn dùng danh mục khách hàng) và ô "Khách khác bằng".
+- [ ] **Step 3: Implement** `khach_cua_lenh` và nhánh `theo_khach`; kiểu này không hiện ô cho thợ nhập, chỉ chụp. FE: dòng "Theo khách của lệnh" có bảng chọn khách (ô chọn dùng danh mục khách hàng, lưu `customer_id`) và ô "Khách khác bằng".
 - [ ] **Step 4: Run** test trên, `npx tsc --noEmit`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(khoan): tuỳ chọn giá theo khách của lệnh`.
 
@@ -218,11 +218,11 @@
 
 **Interfaces:**
 - Consumes: Task 11, `giai_tuy_chon` (Task 2, 7).
-- Produces: `ghi_viec_ngoai(db, *, department_id: int, cong_doan_id: int, tot: float, don_vi: str, khach_ten: str | None, chip_lenh: dict[str, float], tuy_chon: dict, nguoi_ids: list[int], actor) -> SanXuatBatch`; `POST /api/san-xuat/to/{department_id}/viec-ngoai`.
+- Produces: `ghi_viec_ngoai(db, *, department_id: int, cong_doan_id: int, tot: float, don_vi: str, customer_id: int | None, khach_ten: str | None, chip_lenh: dict[str, float], tuy_chon: dict, nguoi_ids: list[int], actor) -> SanXuatBatch`; `POST /api/san-xuat/to/{department_id}/viec-ngoai`.
 
-- [ ] **Step 1: Write the failing tests.** `test_giay_cat_md_tien_theo_cong_thuc`: công đoạn Cắt có công thức `sl_ghi * dai_in * rong_in / 1000000 * don_gia_khoan`, ghi 1000 tờ dài 790 rộng 1090 ra tiền đúng; `test_khong_tao_ban_giao_khong_tru_kho_khong_dich_tien_do_lenh`; `test_vao_khoan_ky_nhu_lan_ghi_thuong`; `test_thieu_chip_lenh_ma_cong_thuc_can_bi_chan_ro_rang`: báo chip nào thiếu; `test_chi_nguoi_co_quyen_ghi_o_to_do`; `test_khach_ten_vao_gia_theo_khach`.
+- [ ] **Step 1: Write the failing tests.** `test_giay_cat_md_tien_theo_cong_thuc`: công đoạn Cắt có công thức `sl_ghi * dai_in * rong_in / 1000000 * don_gia_khoan`, ghi 1000 tờ dài 790 rộng 1090 ra tiền đúng; `test_khong_tao_ban_giao_khong_tru_kho_khong_dich_tien_do_lenh`; `test_vao_khoan_ky_nhu_lan_ghi_thuong`; `test_thieu_chip_lenh_ma_cong_thuc_can_bi_chan_ro_rang`: báo chip nào thiếu; `test_chi_nguoi_co_quyen_ghi_o_to_do`; `test_chon_khach_danh_muc_vao_gia_theo_khach`: chọn khách trong danh mục thì chip theo khách tra bảng; `test_go_ten_tu_do_ra_gia_tri_mac_dinh`.
 - [ ] **Step 2: Run** `python -m pytest tests/test_ghi_viec_ngoai_lenh.py -q`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Quy cách chip lệnh dựng từ `viec_ngoai` thay vì lệnh; kiểm công thức dùng chip nào để báo thiếu; chụp công thức/giá/tuỳ chọn như lần ghi thường (tái dùng `chuan_hoa_khi_ghi`). FE: nút ở bàn tổ mở form chọn công đoạn, tên khách ngoài, ô số theo chip cần, người làm, theo mockup `ghi-khong-gan-lenh.html`.
+- [ ] **Step 3: Implement.** Quy cách chip lệnh dựng từ `viec_ngoai` thay vì lệnh; kiểm công thức dùng chip nào để báo thiếu; chụp công thức/giá/tuỳ chọn như lần ghi thường (tái dùng `chuan_hoa_khi_ghi`). FE: nút ở bàn tổ mở form chọn công đoạn, chọn khách trong danh mục hoặc gõ tên tự do, ô số theo chip cần, người làm, theo mockup `ghi-khong-gan-lenh.html`.
 - [ ] **Step 4: Run** test trên, `npx tsc --noEmit`. Expected: PASS. Bấm thử trọn luồng trên dev-browser (tổ Cắt ghi giấy cắt MĐ, Khoán theo tổ thấy dòng và tiền).
 - [ ] **Step 5: Commit** `feat(khoan): ghi sản lượng việc ngoài lệnh, tiền theo công thức khoán`.
 
@@ -255,4 +255,4 @@ Cấu hình mục 4.6 (và nơi khai kíp, bù lỗ cố định), Việc của 
 
 ## Self-review
 
-Phủ spec: A ở Task 1 đến 5; chỗ hở 5 ở Task 6; 4 ở Task 7; 1 ở Task 8 và 9; 2 ở Task 10; 3 ở Task 11 và 12; tài liệu ở Task 13. Tên dùng nhất quán: `giai_tuy_chon`, `chip_he_thong_snapshot`, `ty_le`, `khong_tra`, `viec_ngoai`. Giả định đã nêu để chủ xác nhận trước khi làm: mức bù lỗ cố định không nhân theo công; `cong_viec_id` NULL thay vì công việc giả; lý do không trả là hằng số hệ thống; tên khách gõ tay tra bảng bằng khớp chính xác.
+Phủ spec: A ở Task 1 đến 5; chỗ hở 5 ở Task 6; 4 ở Task 7; 1 ở Task 8 và 9; 2 ở Task 10; 3 ở Task 11 và 12; tài liệu ở Task 13. Tên dùng nhất quán: `giai_tuy_chon`, `chip_he_thong_snapshot`, `ty_le`, `khong_tra`, `viec_ngoai`. Giả định đã nêu để chủ xác nhận trước khi làm: mức bù lỗ cố định không nhân theo công; `cong_viec_id` NULL thay vì công việc giả; lý do không trả là hằng số hệ thống; khách tra theo `customer_id`, tên gõ tự do không bao giờ so chuỗi (chủ chốt 14/12).

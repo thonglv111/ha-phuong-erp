@@ -40,8 +40,8 @@
   const khach = { mac_dinh: 150, bang: [{ ten: "Đại Thắng Lợi", ra: 300 }, { ten: "Hải Phát", ra: 220 }] };
   const hangKhach = () => {
     const ve = () => {
-      gt.replaceChildren(h("table", { class: "ct-bang-nho" }, h("thead", null, h("tr", null, h("th", null, "Khách của lệnh"), h("th", null, "Chip bằng"))),
-        h("tbody", null, khach.bang.map((r) => h("tr", null, h("td", null, (() => { const i = h("input", { class: "tk-o tk-o--chu", value: r.ten, "aria-label": "Khách" }); i.addEventListener("input", () => { r.ten = i.value; }); return i; })()), h("td", null, oSo(r, "ra", "đ")))),
+      gt.replaceChildren(h("table", { class: "ct-bang-nho" }, h("thead", null, h("tr", null, h("th", null, "Khách trong danh mục"), h("th", null, "Chip bằng"))),
+        h("tbody", null, khach.bang.map((r) => h("tr", null, h("td", null, (() => { const i = h("select", { class: "tk-o tk-o--chu", "aria-label": "Khách trong danh mục" }, ["Đại Thắng Lợi", "Hải Phát", "An Phú", "Minh Long", ""].map((k) => h("option", { value: k, selected: k === r.ten }, k || "Chọn khách trong danh mục"))); i.addEventListener("change", () => { r.ten = i.value; }); return i; })()), h("td", null, oSo(r, "ra", "đ")))),
           h("tr", null, h("td", null, h("span", { class: "tk-phu" }, "Khách khác bằng")), h("td", null, oSo(khach, "mac_dinh", "đ"))))),
         h("button", { type: "button", class: "tk-btn tk-btn--nho", style: "margin-top:var(--sp-2)", onclick: () => { khach.bang.push({ ten: "", ra: null }); ve(); } }, "＋ Thêm khách"));
     };

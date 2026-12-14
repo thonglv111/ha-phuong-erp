@@ -34,7 +34,7 @@ Vướng, thiết kế cần chỉnh nhẹ hoặc cần chủ xác nhận:
 5. **Việc không gắn lệnh chạm ràng buộc `san_xuat_batch.cong_viec_id` NOT NULL.** Mọi chỗ đọc lần ghi (tính kỳ, Sản lượng, Khoán theo tổ, KCS, kho) join qua công việc để lấy tổ, lệnh, bài. Quyết định: thêm `department_id`, `cong_doan_id`, `viec_ngoai` (JSON) trên lần ghi và cho `cong_viec_id` NULL, kèm bước rà mọi truy vấn join trước khi đổi (Task 11 của plan). Phương án thay thế nhẹ hơn nhưng bẩn hơn: sinh một công việc giả "ngoài lệnh" cho mỗi (tổ, công đoạn); không chọn vì công việc giả lọt vào bảng việc của tổ. Cần chủ xác nhận hướng cho `cong_viec_id` NULL.
 6. **Dòng tay của kế toán đã có** (`khoan_dong_tay`, không gắn lệnh, kế toán gõ tiền, chia theo lương ca máy). Chỗ hở 3 khác: tổ tự ghi và tiền ra bằng công thức. Hai chức năng giữ riêng, không gộp.
 7. **Danh sách lý do "không trả" cố định.** Ghi nhớ của dự án thiên về danh mục động, nhưng DB trắng không seed (`SEED_DEMO=false`) nên danh mục động rỗng thì không dùng được. Quyết định: bốn lý do là hằng số hệ thống (`khong_tra.LY_DO`), ô "Khác" bắt buộc ghi chú; nếu chủ muốn thêm lý do thì làm danh mục sau.
-8. **Khách của lệnh** lấy qua `lsx.order_id` rồi `orders.customer_id`; lệnh không có đơn thì chip theo khách ra giá trị mặc định. Việc không gắn lệnh (chỗ hở 3) gõ tên khách ngoài nên chip theo khách tra bảng bằng tên khớp chính xác, không khớp thì giá trị mặc định (giả định, cần chủ xác nhận).
+8. **Khách của lệnh** lấy qua `lsx.order_id` rồi `orders.customer_id`; lệnh không có đơn thì chip theo khách ra giá trị mặc định. Chủ chốt 14/12: KHÔNG dò theo tên. Bảng giá theo khách khai bằng cách chọn khách trong danh mục và lưu theo `customer_id`. Việc không gắn lệnh (chỗ hở 3) cho chọn khách trong danh mục (lưu `customer_id`, chip tra bảng bình thường) hoặc gõ tên tự do khi khách chưa có (lưu `khach_ten`, chip ra giá trị mặc định, không so chuỗi).
 9. **Mockup đợt trước đã giả định** tên bậc Bế, Dán là tên tạm và chip hệ thống khai giá trị theo công đoạn (nay đã chốt ở A).
 
 ## Thiết kế từng phần
@@ -42,7 +42,7 @@ Vướng, thiết kế cần chỉnh nhẹ hoặc cần chủ xác nhận:
 ### A. Tab Khoán
 
 Cấu trúc `cong_doan_khoan.tuy_chon` giữ là JSON, mỗi phần tử mở rộng (khoá cũ giữ nguyên):
-`{ma, ten, kieu: "co_khong"|"so"|"theo_khach", goi_y, gia_co?: number (mặc định 1), gia_khong?: number (mặc định 0), bang?: [{tu, den, ra}], theo_khach?: {bang: [{khach_id, khach_ten, ra}], mac_dinh}}`.
+`{ma, ten, kieu: "co_khong"|"so"|"theo_khach", goi_y, gia_co?: number (mặc định 1), gia_khong?: number (mặc định 0), bang?: [{tu, den, ra}], theo_khach?: {bang: [{customer_id, ra}], mac_dinh}}`.
 
 - `co_khong`: thợ tick, chip = `gia_co` hoặc `gia_khong`.
 - `so`: thợ gõ số. Có `bang` thì chip = `ra` của dòng có `tu <= số <= den` (`den` trống = không chặn trên); số không rơi dòng nào = 0. Không có `bang` thì chip = số gõ.
@@ -59,12 +59,13 @@ Bảng `to_kip` (`id`, `department_id`, `ten`, `thu_tu`), bảng `to_kip_nguoi` 
 `employee_salaries.bu_lo_co_dinh` `_MONEY` NULL (NULL = theo công). `payroll_lines.bu_lo_co_dinh` Boolean chụp vào dòng lương. Quyền: ô tiền chỉ trả ra JSON khi người xem có `view_cost` của ô lương (đúng luật `permissions-and-money.md`).
 
 ### B3. Không gắn lệnh
-Xem vướng 5. `viec_ngoai = {khach_ten, ...chip lệnh gõ tay}`; chip lệnh nhận từ đây qua `ngu_canh_lenh`. Không tạo `SanXuatBanGiao`, không trừ kho, không đẩy tiến độ lệnh.
+Xem vướng 5. `viec_ngoai = {customer_id?, khach_ten?, ...chip lệnh gõ tay}`: chọn khách trong danh mục thì có `customer_id`; gõ tự do thì chỉ có `khach_ten`, không có `customer_id`; chip lệnh nhận từ đây qua `ngu_canh_lenh`. Không tạo `SanXuatBanGiao`, không trừ kho, không đẩy tiến độ lệnh.
 
 ### B4. Giá theo khách
 Là loại `theo_khach` của tuỳ chọn ở A; chung migration, chung giao diện.
 
 ### B5. Không trả
+Giao diện lồng vào Sổ sản lượng của màn Khoán theo tổ hiện có (`KhoanTheoToTab.tsx`, bảng `BangSo`): không thêm nút lên từng dòng, không thẻ số to. Bấm dòng mở ô Tiền (đã sửa tay được qua `OGo`), trong ô có lựa chọn lý do (Trả bình thường, Không thấy lệnh, Dư số lượng, Thiếu NPL, Khác); lần ghi không trả hiện chip "Không trả: lý do" ở ô Công đoạn (cùng chỗ chip `chua_tinh`) và ô Tiền ra 0 đ kèm số máy gạch ngang.
 `san_xuat_batch.khong_tra` Boolean, `khong_tra_ly_do` String(24) (khoá hằng số), `khong_tra_ghi_chu` String(200), `khong_tra_boi_id` Integer, `khong_tra_luc` DateTime. Máy chủ gán người bật từ tài khoản. `KhoanKyService.tinh`: `khong_tra` thì `tien = 0` sau khi tính (để ngăn soi vẫn hiện số máy tính và câu "không trả"), lần ghi không vào quỹ tổ, không chia người, không tính tổ trưởng. Nhật ký `payroll_khoan_khong_tra`.
 
 ## Migration và schema (số tiếp theo sau `0523_xep_lich_bo_hen`)
