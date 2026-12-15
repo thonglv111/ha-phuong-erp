@@ -688,7 +688,7 @@ export function PurchaseFormDrawer({
               {coCotKho && <col style={{ width: 124 }} />}
               {coGiay && <col style={{ width: 96 }} />}
               {taoMoi && <col style={{ width: 230 }} />}
-              <col style={{ width: 92 }} />
+              <col style={{ width: 150 }} />
               <col style={{ width: 112 }} />
               <col style={{ width: 132 }} />
               <col style={{ width: 80 }} />
@@ -701,7 +701,7 @@ export function PurchaseFormDrawer({
                 {coCotKho && <th>Khổ</th>}
                 {coGiay && <th className="n">Định lượng</th>}
                 {taoMoi && <th>Nhà cung cấp</th>}
-                <th>ĐVT</th>
+                <th className="dfa-th-dvt">ĐVT</th>
                 <th className="n">Số lượng</th>
                 <th className="n">Đơn giá</th>
                 <th className="n">VAT</th>

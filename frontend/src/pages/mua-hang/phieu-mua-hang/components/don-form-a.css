@@ -222,3 +222,6 @@
 .dvt-dm__loi { margin-top: 4px; font-size: var(--fs-xs); color: var(--tt-do-fg, #b91c1c); }
 .dfa-cong-kho td { padding: 8px 10px; border-top: 1px solid var(--rule-soft, #e2e8f0); color: var(--ash-2, #5c584d); font-size: 13px; }
 .dfa-cong-kho td.n { text-align: right; color: var(--ink, #14130f); }
+
+.dfa-th-dvt { min-width: 168px; }
+.dvt-dm__chip { max-width: 100%; height: auto; min-height: 22px; flex-wrap: wrap; white-space: normal; }
