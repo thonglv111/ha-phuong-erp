@@ -1966,9 +1966,13 @@ export interface SxBatch {
   id: number;
   bat_dau: string;
   ket_thuc: string;
+  /** Ngày làm ghi tay (Sản xuất tại xưởng); null = lần ghi thường. Giờ bắt đầu/kết thúc chỉ là giờ nhập thật. */
+  ngay_lam?: string | null;
   tong: number;
   tot: number;
   hong: number;
+  /** Tên tài khoản đã ghi mẻ (máy chủ gán). */
+  nguoi_nhap?: string | null;
   don_vi: string | null;
   mo_ta_loi: string | null;
   ghi_chu: string | null;
@@ -2515,6 +2519,8 @@ export interface SxBatchIn {
   tuy_chon?: Record<string, number>;
   /** Lệnh in AB: mặt máy chạy lần này — bậc giá theo số màu mặt đó. */
   mat_in?: "a" | "b" | null;
+  /** Ngày làm thực tế `YYYY-MM-DD` (Sản xuất tại xưởng): trống = hôm nay; máy chủ chặn ngày sau hôm nay. */
+  ngay_lam?: string | null;
 }
 export interface SxBanGiaoDeXuatIn {
   dich_cong_viec_id: number;           // một trong các chặng sau theo routing

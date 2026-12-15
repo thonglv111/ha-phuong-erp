@@ -21702,6 +21702,38 @@ MIGRATIONS.append(("0524_ma_giay_vat_tu_khong_phan_biet_hoa_thuong",
                    _migrate_ma_giay_vat_tu_khong_phan_biet_hoa_thuong))
 
 
+def _migrate_san_xuat_xuong_module(db: Session) -> None:
+    """0525 (15/12/2026) — module `san_xuat_xuong` (Sản xuất tại xưởng, chỉ In Hà Phương) vào bảng `modules`.
+
+    Không chép quyền cho vai nào: quản đốc và kế toán do người quản trị tick ở ma trận. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "modules" not in set(insp.get_table_names()):
+        return
+    db.execute(text(
+        "INSERT INTO modules (key, label, created_at) "
+        "SELECT 'san_xuat_xuong', 'Sản xuất tại xưởng', CURRENT_TIMESTAMP "
+        "WHERE NOT EXISTS (SELECT 1 FROM modules WHERE key = 'san_xuat_xuong')"))
+    db.commit()
+
+
+MIGRATIONS.append(("0525_san_xuat_xuong_module", _migrate_san_xuat_xuong_module))
+
+
+def _migrate_san_xuat_batch_ngay_lam(db: Session) -> None:
+    """0526 (15/12/2026) — cột `san_xuat_batch.ngay_lam` (DATE): ngày làm theo tờ giấy kế toán nhập hộ.
+    Chỉ có giá trị khi bật phân hệ `san_xuat_tai_xuong`; lần ghi cũ để NULL. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "san_xuat_batch" not in set(insp.get_table_names()):
+        return
+    if "ngay_lam" in _existing_columns(insp, "san_xuat_batch"):
+        return
+    db.execute(text("ALTER TABLE san_xuat_batch ADD COLUMN ngay_lam DATE"))
+    db.commit()
+
+
+MIGRATIONS.append(("0526_san_xuat_batch_ngay_lam", _migrate_san_xuat_batch_ngay_lam))
+
+
 def _migrate_vat_tu_ma_snapshot_rong_50(db: Session) -> None:
     """0527 (15/12/2026) — nới `vat_tu_ma_snapshot` từ 30 lên 50 ký tự ở `lsx_cong_doan_vat_tu` và
     `bai_ghep_cong_doan_vat_tu`.
