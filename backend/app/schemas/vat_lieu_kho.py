@@ -284,6 +284,10 @@ class DonViDungDuocRow(BaseModel):
     # Hàng khác / giấy đã chọn một họ: None.
     goc: str | None = None
     goc_ten: str | None = None
+    # Hệ số này đến từ đâu (spec 2026-12-15 §4): "goc" · "cap_chung" (module Đơn vị và quy đổi) · "mat_hang"
+    # (bảng Đơn vị chuyển đổi của mặt hàng). `ty_le_danh_muc`: tỷ lệ khai ở danh mục, chỉ dòng "mat_hang".
+    nguon: str | None = None
+    ty_le_danh_muc: float | None = None
 
 
 class DonViCuaMatHangOut(BaseModel):
