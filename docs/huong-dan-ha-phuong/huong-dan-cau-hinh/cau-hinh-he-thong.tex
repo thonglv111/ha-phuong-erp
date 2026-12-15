@@ -84,7 +84,7 @@
 {\tieude\small\color{xamchu} ERP Hà Phương}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn cấu hình hệ thống}\par\vspace{4pt}
 {\small Phòng ban, phân quyền, tài khoản, danh mục dùng chung và danh mục của từng phòng}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 03/11/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 15/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu này gom mọi việc khai báo ban đầu của phần mềm vào một chỗ. Người làm là quản trị phần mềm và người
@@ -526,7 +526,7 @@ và phần mềm tự cộng.
 \subsection{Giấy}\label{danh-muc-giay}
 
 \begin{boicanh}
-Mỗi dòng là một loại giấy theo định lượng. Đơn giá và công thức ở đây là chỗ phiếu tính giá lấy ra tiền giấy.
+Mỗi dòng là một loại giấy theo định lượng. Đơn giá và công thức ở đây là chỗ phiếu tính giá lấy ra tiền giấy. Mã không được trùng với mã nào khác của Giấy hay Vật tư khác, kể cả khác chữ hoa chữ thường; trùng thì phần mềm báo mã đang thuộc mặt hàng nào. Mở dòng có sẵn vẫn đổi được mã, lệnh sản xuất và bài ghép đã lập giữ mã cũ.
 \end{boicanh}
 
 \canh{0.5}{45-giay.png}{%
@@ -555,7 +555,7 @@ tờ nguyên × số tờ × đơn giá.}
 
 \begin{boicanh}
 Mọi vật tư không phải giấy: mực, keo, màng, kẽm, dụng cụ. Mỗi vật tư có hai công thức: một công thức ra tiền ở
-phiếu tính giá, một công thức ra lượng tiêu hao để lệnh sản xuất xin vật tư.
+phiếu tính giá, một công thức ra lượng tiêu hao để lệnh sản xuất xin vật tư. Mã không được trùng với mã nào khác của Giấy hay Vật tư khác, kể cả khác chữ hoa chữ thường; trùng thì phần mềm báo mã đang thuộc mặt hàng nào. Mở dòng có sẵn vẫn đổi được mã, lệnh sản xuất và bài ghép đã lập giữ mã cũ.
 \end{boicanh}
 
 \canh{0.5}{47-vat-tu.png}{%
@@ -1085,6 +1085,33 @@ Phạm vi luôn là Tất cả: người KCS kiểm hàng của mọi tổ.}
 Không vai nào tự có quyền này, phải bật cho vai của người làm KCS. Chưa ai có \oo{Thao tác} thì không ai gửi được
 thành phẩm sang kho: đơn bán đứng mãi ở dòng \q{Chờ KCS gửi thành phẩm sang kho}, kho không có hàng để xuất cho
 khách.
+
+\Needspace*{16\baselineskip}
+\subsection{Ai làm việc ở màn Sản xuất tại xưởng}\label{danh-muc-san-xuat-xuong-quyen}
+
+\begin{boicanh}
+Khi phân hệ \oo{Sản xuất tại xưởng} được bật, xưởng làm việc ở một màn riêng và phần mềm ẩn hai màn \duong{Kế hoạch} và
+\duong{Việc của tổ} trên thanh bên. Ai được làm gì ở màn này do ma trận quyền quyết định, không có vai nào tự có.
+\end{boicanh}
+
+Màn \duong{Sản xuất > Sản xuất tại xưởng} có dòng \oo{Sản xuất tại xưởng} ở nhóm Sản xuất của ma trận quyền (mở như mục
+\ref{phan-quyen-ma-tran}). Bốn ô chi tiết của dòng này đổi tên theo màn:
+
+\so{1} \oo{Xem}: mở màn, xem danh sách lệnh và chi tiết từng lệnh. Không bật ô này thì mục không hiện trên thanh bên.
+
+\so{2} \oo{Điều hành}: Bắt đầu, Tạm dừng, Kết thúc một công đoạn, nhận và trả khuôn, đổi máy. Gán cho quản đốc.
+
+\so{3} \oo{Ghi sản lượng}: nhập số làm được theo từng ngày từ phiếu giấy của xưởng và chuyển sang bước sau. Gán cho kế toán
+nhập liệu.
+
+\so{4} \oo{Xin vật tư}: xin cấp, xin bổ sung, nhập lại, trả kho cho một công đoạn. Gán cho quản đốc.
+
+\so{5} \oo{Đã xem lỗi KCS}: đánh dấu đã xem lỗi KCS báo về công đoạn. Người này chỉ xem lỗi, việc ghi lỗi vẫn ở màn
+KCS (mục \ref{danh-muc-kcs-quyen}).
+
+Quản đốc và kế toán nhập liệu cùng dùng một màn nhưng chỉ thấy các nút của ô mình có: quản đốc thấy Bắt đầu, Tạm dừng,
+Kết thúc, Yêu cầu cấp vật tư; kế toán thấy Ghi sản lượng. Người nhận thông báo bàn giao giữa hai công đoạn là mọi tài khoản
+đang có ô \oo{Ghi sản lượng}. Phần mềm không tính khoán ở màn này.
 
 \Needspace*{20\baselineskip}
 \subsection{Mục thu chi}\label{danh-muc-muc-thu-chi}
