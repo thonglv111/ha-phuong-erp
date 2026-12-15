@@ -342,6 +342,10 @@ export function BaoGiaPage({
   const cotHien = luoi.rongHien(luoi.xep(COT_BG).filter((c) => hien(c.key)).map((c) => (c.key === "ngay" ? { ...c, label: nhanNgay } : c)));
   const viTriGia = cotHien.findIndex((c) => c.key === "gia");
   const muc = tabTrangThai.map((t) => ({ ...t, mau: t.key ? MAU_TRANG_THAI[t.key] : undefined }));
+  // Sao Việt Nhật (mọi báo giá phải duyệt): thanh chip chỉ còn "Chờ duyệt", bấm lần nữa thì bỏ lọc. Các
+  // trạng thái khác vẫn chọn được trong ô Trạng thái của nút Lọc (dùng nguyên `tabTrangThai`).
+  const chiChoDuyet = tatPhanHe("thuong_mai");
+  const mucChip = chiChoDuyet ? muc.filter((m) => m.key === "pending_approval") : muc;
 
   return (
     <main className="rdx-quote lds">
@@ -365,7 +369,10 @@ export function BaoGiaPage({
       </header>
 
       <section className="lds-loc">
-        <LocNhanhTrangThai muc={muc} dang={statusFilter} onChon={datTrangThai} />
+        {mucChip.length > 0 && (
+          <LocNhanhTrangThai muc={mucChip} dang={statusFilter}
+            onChon={(k) => datTrangThai(chiChoDuyet && k === statusFilter ? "" : k)} />
+        )}
         <div className="lds-loc__thanh tl-thanh" role="search">
           <OTim
             value={q}

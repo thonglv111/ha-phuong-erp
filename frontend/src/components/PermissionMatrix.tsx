@@ -150,7 +150,7 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
     {
       key: "can_set_credit_terms",
       label: "Thiết lập chính sách tài chính",
-      hint: "Cho phép sửa: hạn mức công nợ; số ngày nợ tối đa; mức chiết khấu / markup của khách. Lưu ý: không bật thì chỉ xem.",
+      hint: "Cho phép sửa: hạn mức công nợ; số ngày nợ tối đa; mức chiết khấu / biên lợi nhuận (trên giá vốn) của khách. Lưu ý: không bật thì chỉ xem.",
     },
   ],
   // Tính giá: ô DUY NHẤT gác "ruột giá" — bảng Chi tiết dòng giá vốn + thẻ sản phẩm (chỗ khai
@@ -173,7 +173,7 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
     {
       key: "can_approve_exception",
       label: "Duyệt báo giá đặc thù",
-      hint: "Cho phép duyệt, từ chối báo giá đặc thù: từ 1 tỷ trở lên (trước VAT); bán dưới giá vốn; chiết khấu / markup ngoài mức của khách. Lưu ý: không bật thì không duyệt được các báo giá này.",
+      hint: "Cho phép duyệt, từ chối báo giá đặc thù: từ 1 tỷ trở lên (trước VAT); bán dưới giá vốn; chiết khấu / biên lợi nhuận (trên giá vốn) ngoài mức của khách. Lưu ý: không bật thì không duyệt được các báo giá này.",
       // Sao Việt Nhật (phân hệ thương mại tắt): MỌI báo giá phải duyệt mới in và gửi khách được.
       khiTat: {
         phanHe: "thuong_mai",
