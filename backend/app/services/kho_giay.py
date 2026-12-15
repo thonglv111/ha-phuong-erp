@@ -111,6 +111,18 @@ def khoa_dong(hang_loai: str, hang_id: int, goc: str | None, kho_rong=0, kho_dai
     return ("giay", int(hang_id), _goc(goc), kr, kd)
 
 
+def don_vi_khai_day_du(obj) -> list[str]:
+    """MỌI đơn vị khai ở danh mục của một mã: ĐVT chính rồi `don_vi_them`, chữ thường, bỏ rỗng / trùng —
+    kể cả đơn vị đã có tỷ lệ. Dùng khi kiểm và liệt kê dòng của bảng Đơn vị chuyển đổi; còn nhóm tồn
+    thì dùng `don_vi_khai`."""
+    ra: list[str] = []
+    for u in [getattr(obj, "don_vi_gia", None), *(getattr(obj, "don_vi_them", None) or [])]:
+        g = _goc(u)
+        if g and g not in ra:
+            ra.append(g)
+    return ra
+
+
 def don_vi_khai(obj) -> list[str]:
     """Danh sách đơn vị KHAI ở danh mục của một mã: ĐVT chính (`don_vi_gia`) rồi `don_vi_them`, chữ
     thường, bỏ rỗng / trùng. Mỗi đơn vị là gốc của một nhóm quy đổi (spec 2026-10-10 nhiều ĐVT)."""

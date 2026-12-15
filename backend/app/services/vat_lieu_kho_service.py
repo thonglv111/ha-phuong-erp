@@ -21,7 +21,7 @@ from ..repositories.vat_lieu_kho_repo import VERSION_SNAPSHOT, VatLieuKhoReposit
 from . import nhat_ky_danh_muc as nk
 from .kho_giay import (
     DON_VI_M2, DON_VI_TO_KHO, GIAY_DON_VI_BAT_BUOC, SONG_DON_VI_BAT_BUOC, GocMatHang, don_vi_khai,
-    la_kho_to, la_ma_to_giay, to_tu_kg, to_tu_m2,
+    don_vi_khai_day_du, la_kho_to, la_ma_to_giay, to_tu_kg, to_tu_m2,
 )
 from .bien_cong_thuc import LOAI_GIAY, LOAI_QUY_DOI, LOAI_VAT_TU, ma_chip_hop_le, ma_tu_ten_chip
 from .catalog_base import (
@@ -187,6 +187,7 @@ class VatLieuKhoService:
             self._kiem_don_vi_them(kind, data, obj)
         else:
             data.pop("don_vi_them", None)   # Thành phẩm một đơn vị (spec 2026-10-10 §4)
+            data.pop("ty_le_them", None)
         if kind == "hang_thuong_mai":
             self._kiem_gia_ban_theo_dvt(data, obj)
         else:
@@ -218,21 +219,23 @@ class VatLieuKhoService:
         data["gia_ban_theo_dvt"] = ra or None
 
     def _kiem_don_vi_them(self, kind: str, data: dict, obj=None) -> None:
-        """Danh sách đơn vị khai (spec 2026-10-10-mat-hang-nhieu-don-vi-tinh §2): chuẩn hoá `don_vi_them`
-        về MÃ, bỏ trùng với ĐVT chính; chặn hai đơn vị CÙNG nhóm quy đổi (thừa — nhóm đã có); chặn BỎ
-        đơn vị (kể cả đổi ĐVT chính) còn tồn kho / chứng từ chưa xong / dòng bảng giá NCC."""
+        """Danh sách đơn vị khai (spec 2026-10-10-mat-hang-nhieu-don-vi-tinh §2 và 2026-12-15-quy-doi-don-vi-
+        kieu-misa §2): chuẩn hoá `don_vi_them` về MÃ, bỏ trùng với ĐVT chính; chặn đơn vị đã đổi được qua cặp
+        chung (một cặp đơn vị chỉ có một con số); kiểm `ty_le_them`; chặn BỎ đơn vị (kể cả đổi ĐVT chính) còn
+        tồn kho / chứng từ chưa xong / dòng bảng giá NCC."""
+        co = {(d.ma or "").strip().lower() for d in self.don_vi.all_rows()}
+        theo_ten: dict | None = None
+
+        def ma_cua(u) -> str:
+            nonlocal theo_ten
+            m = (u or "").strip().lower()
+            if m and m not in co:
+                theo_ten = theo_ten if theo_ten is not None else self.don_vi.ma_theo_ten()
+                m = (theo_ten.get(m) or m).strip().lower()
+            return m
+
         if "don_vi_them" in data:
-            co = {(d.ma or "").strip().lower() for d in self.don_vi.all_rows()}
-            theo_ten = None
-            them: list[str] = []
-            for u in data["don_vi_them"] or []:
-                m = (u or "").strip().lower()
-                if not m:
-                    continue
-                if m not in co:
-                    theo_ten = theo_ten if theo_ten is not None else self.don_vi.ma_theo_ten()
-                    m = (theo_ten.get(m) or m).strip().lower()
-                them.append(m)
+            them = [m for m in (ma_cua(u) for u in data["don_vi_them"] or []) if m]
             cu = {(x or "").strip().lower() for x in (getattr(obj, "don_vi_them", None) or [])}
             for m in them:
                 self._kiem_don_vi(m, "Đơn vị thêm", dang_co=m if m in cu else None)
@@ -241,7 +244,7 @@ class VatLieuKhoService:
         them = data["don_vi_them"] if "don_vi_them" in data else getattr(obj, "don_vi_them", None)
         if them and not (chinh or "").strip():
             raise VatLieuKhoValidationError("Chọn ĐVT chính trước khi thêm đơn vị.")
-        khai = don_vi_khai(_Khai(chinh, them))
+        khai = don_vi_khai_day_du(_Khai(chinh, them))
         if "don_vi_them" in data:
             data["don_vi_them"] = khai[1:]
         gm = self.goc_mat_hang()
@@ -250,32 +253,95 @@ class VatLieuKhoService:
             for a in khai[:i]:
                 if gm.cung_nhom(a, b):
                     raise VatLieuKhoValidationError(
-                        f"“{nhan_don_vi(ten, b)}” đã nằm trong nhóm của “{nhan_don_vi(ten, a)}” — "
-                        "không cần khai thêm.")
+                        f"“{nhan_don_vi(ten, b)}” đã đổi được sang “{nhan_don_vi(ten, a)}” ở danh mục "
+                        "Đơn vị và quy đổi, không khai ở đây.")
+        ty_cu = self._ty_le_cua(obj)
+        if kind == "vat_tu":
+            ty_moi = self._chuan_ty_le(data, khai[1:], ma_cua, ten, ty_cu)
+        else:
+            # Giấy: tờ và kg đổi theo khổ + định lượng (luật 24/10), không có tỷ lệ. Hàng thương mại chưa dùng.
+            data.pop("ty_le_them", None)
+            ty_moi = {}
         if obj is None:
             return
-        cu_khai = don_vi_khai(obj)
+        cu_khai = don_vi_khai_day_du(obj)
+        dung = None
+        if kind == "vat_tu":
+            for u in ty_moi:
+                if u in ty_cu:
+                    continue
+                dung = dung or self.repo.noi_dung_don_vi("vat_tu", obj.id)
+                if dung["ton"].get(u, 0) > 0:
+                    n = nhan_don_vi(ten, u)
+                    raise VatLieuKhoValidationError(
+                        f"Còn {_so(dung['ton'][u])} {n} tồn đếm riêng theo {n}, xuất hết trước khi khai tỷ lệ.")
         bo = [u for u in cu_khai if u not in khai]
-        if not bo:
-            return
-        # Hàng thương mại nằm chung bảng Vật tư khác, kho ghi lô của nó dưới `hang_loai="vat_tu"`.
-        dung = self.repo.noi_dung_don_vi("vat_tu" if kind == "hang_thuong_mai" else kind, obj.id)
-        for u in bo:
-            con: list[str] = []
-            if dung["ton"].get(u, 0) > 0:
-                con.append(f"còn {_so(dung['ton'][u])} {nhan_don_vi(ten, u)} tồn kho")
-            if dung["yeu_cau_kho"].get(u):
-                con.append(f"{dung['yeu_cau_kho'][u]} yêu cầu kho chưa xong")
-            for khoa, nhan in (("don_mua", "dòng đơn mua chưa về hết"),
-                               ("yeu_cau_mua", "dòng yêu cầu mua chưa xong"),
-                               ("bang_gia", "dòng bảng giá nhà cung cấp")):
-                n = sum(1 for x in dung[khoa] if gm.goc(x, cu_khai) == u)
-                if n:
-                    con.append(f"{n} {nhan}")
-            if con:
-                ke = con[0] if len(con) == 1 else ", ".join(con[:-1]) + " và " + con[-1]
-                raise VatLieuKhoValidationError(
-                    f"Chưa bỏ được đơn vị “{nhan_don_vi(ten, u)}”: {ke}.")
+        if bo:
+            # Hàng thương mại nằm chung bảng Vật tư khác, kho ghi lô của nó dưới `hang_loai="vat_tu"`.
+            dung = dung or self.repo.noi_dung_don_vi("vat_tu" if kind == "hang_thuong_mai" else kind, obj.id)
+            for u in bo:
+                con: list[str] = []
+                if dung["ton"].get(u, 0) > 0:
+                    con.append(f"còn {_so(dung['ton'][u])} {nhan_don_vi(ten, u)} tồn kho")
+                if dung["yeu_cau_kho"].get(u):
+                    con.append(f"{dung['yeu_cau_kho'][u]} yêu cầu kho chưa xong")
+                for khoa, nhan in (("don_mua", "dòng đơn mua chưa về hết"),
+                                   ("yeu_cau_mua", "dòng yêu cầu mua chưa xong"),
+                                   ("bang_gia", "dòng bảng giá nhà cung cấp")):
+                    n = sum(1 for x in dung[khoa] if gm.goc(x, cu_khai) == u)
+                    if n:
+                        con.append(f"{n} {nhan}")
+                if con:
+                    ke = con[0] if len(con) == 1 else ", ".join(con[:-1]) + " và " + con[-1]
+                    raise VatLieuKhoValidationError(
+                        f"Chưa bỏ được đơn vị “{nhan_don_vi(ten, u)}”: {ke}.")
+        # Luật 15: đổi ĐVT chính khi bảng còn tỷ lệ. Máy không tự quy tỷ lệ sang ĐVT mới.
+        chinh_cu = (getattr(obj, "don_vi_gia", None) or "").strip().lower()
+        if (kind == "vat_tu" and chinh_cu and (chinh or "").strip().lower() != chinh_cu
+                and ty_cu and ty_moi == ty_cu):
+            raise VatLieuKhoValidationError(
+                f"Tỷ lệ đang tính theo {nhan_don_vi(ten, chinh_cu)}, xoá hoặc khai lại các dòng Đơn vị "
+                "chuyển đổi trước khi đổi ĐVT chính.")
+
+    @staticmethod
+    def _ty_le_cua(obj) -> dict[str, float]:
+        """Tỷ lệ đang lưu của mặt hàng `{mã: số}`, rỗng khi chưa khai."""
+        return {str(k).strip().lower(): float(v) for k, v in (getattr(obj, "ty_le_them", None) or {}).items()
+                if v not in (None, "")}
+
+    @staticmethod
+    def _chuan_ty_le(data: dict, them: list[str], ma_cua, ten: dict, cu: dict[str, float]) -> dict[str, float]:
+        """Chuẩn hoá `ty_le_them` của Vật tư khác (spec 2026-12-15 §2 luật 1): khoá về MÃ, số > 0 làm tròn
+        6 chữ số, khoá phải có trong `don_vi_them`. Gửi `ty_le_them` thì thay trọn bảng; không gửi mà
+        `don_vi_them` đổi thì chỉ bỏ khoá của đơn vị vừa bị bỏ. Ghi kết quả (hay None khi rỗng) vào `data`
+        khi có gì để ghi; trả bảng hiệu lực."""
+        if "ty_le_them" in data:
+            ra: dict[str, float] = {}
+            for k, v in (data["ty_le_them"] or {}).items():
+                m = ma_cua(k)
+                if not m:
+                    continue
+                if v in (None, ""):
+                    continue
+                try:
+                    so = float(str(v).strip().replace(",", ".")) if isinstance(v, str) else float(v)
+                except (TypeError, ValueError):
+                    so = 0.0
+                if not (so > 0) or so == float("inf"):
+                    raise VatLieuKhoValidationError(
+                        f"Tỷ lệ của “{nhan_don_vi(ten, m)}” phải là số lớn hơn 0.")
+                if m not in them:
+                    raise VatLieuKhoValidationError(
+                        f"“{nhan_don_vi(ten, m)}” chưa có trong bảng Đơn vị chuyển đổi, thêm dòng đơn vị trước.")
+                ra[m] = round(so, 6)
+            data["ty_le_them"] = ra or None
+            return ra
+        if "don_vi_them" in data:
+            ra = {k: v for k, v in cu.items() if k in them}
+            if ra != cu:
+                data["ty_le_them"] = ra or None
+            return ra
+        return dict(cu)
 
     # -- đơn vị thêm tự có khi MUA (spec 2026-12-12-quy-doi-don-vi-mua-hang §1) ------------------
     @staticmethod
@@ -339,6 +405,9 @@ class VatLieuKhoService:
         (đơn giá tính theo kg hay theo tờ, mặc định kg); đơn vị còn lại máy chủ tự điền vào
         `don_vi_them`. Gửi đơn vị nào khác ⇒ báo lỗi, không lặng lẽ đổi: đơn giá gõ theo ram mà bị đổi
         sang kg là sai tiền. Danh mục Đơn vị chưa có kg / tờ (DB trắng) thì bỏ qua, không tự tạo."""
+        if data.get("ty_le_them"):
+            raise VatLieuKhoValidationError(
+                "Giấy chỉ có hai đơn vị tờ và kg, đổi theo khổ và định lượng của từng dòng, không khai tỷ lệ.")
         # Sóng (12/11/2026) dùng m² + tờ, ĐVT chính m²: đơn giá sóng là giá một mét vuông.
         song = (data.get("loai") or getattr(obj, "loai", None)) == "song"
         bo, mac_dinh, nhan = ((SONG_DON_VI_BAT_BUOC, DON_VI_M2, "Sóng") if song
