@@ -130,3 +130,39 @@ def test_nhat_ky_ghi_ty_le(client):
     nk = client.get(f"/api/nhat-ky-danh-muc/vat_tu/{vt['id']}", headers=h)
     assert nk.status_code == 200, nk.text
     assert "Tỷ lệ đơn vị chuyển đổi" in nk.text and "1 thùng = 20 kg" in nk.text, nk.text
+
+
+def _dv_id(ma: str) -> int:
+    from app.models.don_vi_do import DonViDo
+
+    db = SessionLocal()
+    try:
+        d = db.query(DonViDo).filter(DonViDo.ma == ma).first()
+        if d is None:
+            d = DonViDo(ma=ma, ten=ma, ho="dem")
+            db.add(d)
+            db.commit()
+        return d.id
+    finally:
+        db.close()
+
+
+def test_cap_chung_noi_hai_don_vi_cua_mot_mat_hang_bi_chan(client):
+    h = _admin(client)
+    _don_vi()
+    _dv_id("hop")
+    _tao_vt(client, h, ma="ZZKEO", don_vi_them=["thung", "hop"], ty_le_them={"thung": 15, "hop": 2})
+    r = client.post("/api/don-vi/quy-doi", json={"tu_id": _dv_id("thung"), "den_id": _dv_id("hop"),
+                                                 "he_so": 12}, headers=h)
+    assert r.status_code == 422, r.text
+    assert "Keo ZZKEO" in r.text and "hai cách đổi" in r.text, r.text
+
+
+def test_cap_chung_khong_mat_hang_nao_khai_ca_hai_van_luu(client):
+    h = _admin(client)
+    _don_vi()
+    _dv_id("hop")
+    _tao_vt(client, h, ma="ZZKEO", don_vi_them=["thung"], ty_le_them={"thung": 15})
+    r = client.post("/api/don-vi/quy-doi", json={"tu_id": _dv_id("thung"), "den_id": _dv_id("hop"),
+                                                 "he_so": 12}, headers=h)
+    assert r.status_code == 201, r.text
