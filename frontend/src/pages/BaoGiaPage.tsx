@@ -350,7 +350,7 @@ export function BaoGiaPage({
   return (
     <main className="rdx-quote lds">
       <header className="lds-dau">
-        <h1 className="lds-dau__ten">{loaiMan === "in_an" ? "Báo giá in ấn" : "Báo giá thương mại"}</h1>
+        <h1 className="lds-dau__ten">{laTM ? "Báo giá thương mại" : "Báo giá in ấn"}</h1>
         {/* Báo giá in ấn LUÔN khởi từ 1 Phiếu tính giá (1 PTG → 1 BG): nút này sang màn Tính giá, ở đó
             bấm "Báo giá →" để tạo/mở báo giá. Báo giá thương mại soạn thẳng ở trang Soạn báo giá. */}
         <div className="lds-dau__nut">

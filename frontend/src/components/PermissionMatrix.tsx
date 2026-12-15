@@ -1399,7 +1399,7 @@ export function PermissionMatrix({
     ...(tat("tai_san") ? ["tai_san"] : []),
     ...(tat("cham_cong") ? ["cham_cong", "yeu_cau_chinh_cong", "nghi_phep", "tang_ca", "di_muon"] : []),
     ...(tat("sua_chua") ? ["ky_thuat_may", "phieu_bao_tri"] : []),
-    ...(tat("thuong_mai") ? ["hang_thuong_mai"] : []),
+    ...(tat("thuong_mai") ? ["hang_thuong_mai", "bao_gia_thuong_mai", "don_ban_thuong_mai"] : []),
     ...(tat("giao_hang_hp") ? ["xe_giao_hang"] : []),
     ...(tat("thue_gia_cong") ? ["thue_gia_cong"] : []),
   ]);
