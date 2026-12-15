@@ -129,7 +129,7 @@ cuối cùng là Công đoạn.
 Mũi tên trong sơ đồ nghĩa là ô đầu phải có trước thì ô sau mới chọn được. Ví dụ Tiêu chí KCS khai theo từng
 công đoạn nên cần Công đoạn trước.
 
-Bốn danh mục không nằm trong sơ đồ vì không chặn bước nào. Thành phẩm tự sinh khi chốt đơn hàng bán. Khuôn: phiếu
+Bốn danh mục không nằm trong sơ đồ vì không chặn bước nào. Thành phẩm tự sinh khi chốt đơn hàng bán. Khuôn \& phim: phiếu
 tính giá cho chọn khuôn có sẵn của khách và gõ phí các khuôn làm mới, bước lệnh sản xuất lấy lại danh sách đó. Khai báo kho: kho thành phẩm có sẵn, các
 kho khác khai trước khi nhập kho lần đầu. Mục thu chi: mục của phần mềm có sẵn, mục riêng thêm khi cần.
 
@@ -859,7 +859,7 @@ TNCN} khi \oo{Nhập Excel} hồ sơ cũng đổi được ô này cho nhiều n
 \begin{boicanh}
 Năm danh mục đầu (mục \ref{danh-muc-don-vi} đến \ref{danh-muc-cong-doan}) là nguyên liệu của tính giá và lệnh
 sản xuất: phiếu tính giá lấy giá giấy, vật tư, công đoạn từ đây; lệnh sản xuất lấy máy, tốc độ, định mức vật tư từ
-đây. Khai theo đúng thứ tự: Đơn vị trước, Công đoạn sau cùng, vì công đoạn trỏ tới máy và tổ. Khuôn và
+đây. Khai theo đúng thứ tự: Đơn vị trước, Công đoạn sau cùng, vì công đoạn trỏ tới máy và tổ. Khuôn \& phim và
 Thành phẩm không cần khai trước. Danh mục của kho, KCS, thu chi ở chương \ref{danh-muc-phong}.
 \end{boicanh}
 
@@ -914,7 +914,7 @@ Tính giá (mục \ref{kinh-doanh-quyen}) vẫn thấy cột \oo{Đơn giá}, v�
 giấy. Lịch sử giá thì chỉ \oo{Xem giá} của Giấy mới mở được.
 \end{itemize}
 
-Năm màn ở cuối nhóm (\oo{Thành phẩm}, \oo{Khuôn}, \oo{Khai báo kho}, \oo{Tiêu chí KCS},
+Năm màn ở cuối nhóm (\oo{Thành phẩm}, \oo{Khuôn \& phim}, \oo{Khai báo kho}, \oo{Tiêu chí KCS},
 \oo{Mục thu chi}) chỉ có \oo{Xem} và \oo{Thao tác}, không có quyền chi tiết.
 
 \Needspace*{12\baselineskip}
@@ -1093,9 +1093,9 @@ phận nhận việc rồi chọn một trong các tổ được tick của mìn
 \canh{0.5}{50-cong-doan-may.png}{%
 Kéo xuống:
 
-\so{1} \oo{Bước này cần khuôn}: bật nếu bước này dùng khuôn.
+\so{1} Nhóm \oo{Khuôn \& phim}, ô \oo{Bước này cần khuôn}: bật nếu bước này dùng khuôn hoặc phim.
 
-\so{2} \oo{Loại khuôn}: tick một hay nhiều loại trong bốn loại Khuôn bế đứt, Khuôn bế nổi, Khuôn ép kim, FIM.
+\so{2} \oo{Loại khuôn}: bấm chọn một hay nhiều loại trong bốn loại Khuôn bế đứt, Khuôn bế nổi, Khuôn ép kim, FIM.
 Bước ép kim kèm bế nổi thì tick cả hai.
 
 \so{3} \oo{Máy chạy được công đoạn này}: máy hiện theo tổ đã tick ở trên. Tốc độ chỉ đọc, muốn sửa thì sửa ở
@@ -1169,7 +1169,7 @@ sản lượng. Công thức dùng được biến khoán (mục \ref{phu-luc-ch
 đứt có thể viết \texttt{sl\_ghi / max(1, so\_con) * don\_gia\_khoan}: số tờ bế nhân đơn giá khoán.
 
 \Needspace*{20\baselineskip}
-\subsection{Khuôn}\label{danh-muc-khuon}
+\subsection{Khuôn \& phim}\label{danh-muc-khuon}
 
 \begin{boicanh}
 Kho khuôn của xưởng, gồm bốn loại: Khuôn bế đứt, Khuôn bế nổi, Khuôn ép kim và FIM. Mỗi khuôn làm riêng cho hình
@@ -1181,7 +1181,7 @@ không tick thì chỉ nhận mua giấy và vật tư. Khuôn mới mua qua nú
 \end{boicanh}
 
 \canh{0.45}{57-khuon.png}{%
-\duong{Cấu hình danh mục > Khuôn}, bấm \oo{Thêm khuôn}.
+\duong{Cấu hình danh mục > Khuôn \& phim}, bấm \oo{Thêm khuôn \& phim}.
 
 \so{1} \oo{Tên}: tên sản phẩm của khuôn, ví dụ Khuôn bế hộp mỹ phẩm 8×8×12.
 
