@@ -162,3 +162,63 @@
 .dgd-han { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule-soft); }
 .dgd-han__dong { display: flex; justify-content: space-between; gap: 12px; }
 .dgd-han .mh-canh { align-items: flex-start; font-size: 12.5px; }
+
+/* Ô ĐVT đơn mua: chip tỷ lệ dưới ô, khối thêm đơn vị tại chỗ, dòng cộng theo đơn vị kho (spec 2026-12-15). */
+.dvt-dm { min-width: 0; }
+.dvt-dm__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 4px 0 8px;
+  border-radius: 6px;
+  background: var(--rule-hair, #f1f5f9);
+  color: var(--ash-2, #5c584d);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.dvt-dm__chip--vang {
+  padding: 0 8px;
+  background: var(--tt-vang-bg, #fef3c7);
+  color: var(--tt-vang-fg, #b45309);
+}
+.dvt-dm__but {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ash-2, #5c584d);
+  cursor: pointer;
+}
+.dvt-dm__but:hover { background: var(--rule-soft, #e2e8f0); color: var(--ink, #14130f); }
+.dvt-dm__them {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule, #d8d2c0);
+  border-radius: 8px;
+  background: #fff;
+  outline: none;
+}
+.dvt-dm__tieu { margin-bottom: 4px; font-size: 11px; color: var(--ash-2, #5c584d); }
+.dvt-dm__ghi { font-size: var(--fs-xs); color: var(--ash-2, #5c584d); }
+.dvt-dm__hang { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 13px; }
+.dvt-dm__phim { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; font-size: 11px; color: var(--ash-2, #5c584d); }
+.dvt-dm__phim kbd {
+  padding: 0 5px;
+  border: 1px solid var(--rule, #d8d2c0);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+  font-size: 11px;
+  color: var(--ash, #6b665b);
+}
+.dvt-dm__ds { margin: 0; padding: 0; list-style: none; }
+.dvt-dm__ds li { padding: 5px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+.dvt-dm__ds li.is-on { background: #f1f5f9; }
+.dvt-dm__loi { margin-top: 4px; font-size: var(--fs-xs); color: var(--tt-do-fg, #b91c1c); }
+.dfa-cong-kho td { padding: 8px 10px; border-top: 1px solid var(--rule-soft, #e2e8f0); color: var(--ash-2, #5c584d); font-size: 13px; }
+.dfa-cong-kho td.n { text-align: right; color: var(--ink, #14130f); }

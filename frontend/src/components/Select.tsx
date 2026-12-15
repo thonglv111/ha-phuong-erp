@@ -62,7 +62,12 @@ interface SelectProps<T extends SelectValue> {
   listClassName?: string;
   /** Một dòng hành động ghim ở đáy danh sách (vd "Tạo mã mới" khi tìm không ra). `nhan` nhận chuỗi đang
    *  gõ để đổi chữ theo; `chon` nhận chuỗi đó rồi danh sách đóng. Phím ↓ đi tới dòng này sau dòng cuối. */
-  hanhDong?: { nhan: (query: string) => string; chon: (query: string) => void };
+  hanhDong?: {
+    nhan: (query: string) => string;
+    chon: (query: string) => void;
+    /** Chỉ hiện dòng khi hàm này trả true cho chuỗi đang gõ (vd chỉ khi chữ gõ không khớp lựa chọn nào). Bỏ trống: luôn hiện. */
+    hien?: (query: string) => boolean;
+  };
 }
 
 export function Select<T extends SelectValue>({
@@ -179,7 +184,8 @@ export function Select<T extends SelectValue>({
   }, [open]);
 
   // Dòng hành động đứng sau dòng cuối: chỉ số `shown.length`.
-  const iHanhDong = hanhDong ? shown.length : -1;
+  const coHanhDong = !!hanhDong && (hanhDong.hien ? hanhDong.hien(query) : true);
+  const iHanhDong = coHanhDong ? shown.length : -1;
   function choose(i: number) {
     if (i === iHanhDong && hanhDong) {
       setOpen(false);
@@ -209,7 +215,7 @@ export function Select<T extends SelectValue>({
       setOpen(false);
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((a) => Math.min(a + 1, shown.length - (hanhDong ? 0 : 1)));
+      setActive((a) => Math.min(a + 1, shown.length - (coHanhDong ? 0 : 1)));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((a) => Math.max(a - 1, 0));
@@ -323,7 +329,7 @@ export function Select<T extends SelectValue>({
         </li>
         </Fragment>
       ))}
-      {hanhDong && (
+      {hanhDong && coHanhDong && (
         <li
           id={`${listId}-${iHanhDong}`}
           role="option"
