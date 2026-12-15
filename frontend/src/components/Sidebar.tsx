@@ -335,7 +335,7 @@ export const NAV: NavSection[] = [
       // Khuôn: kho khuôn bế của xưởng — tên · khách · loại.
       // Bước cần dụng cụ ở Lệnh sản xuất chọn từ đây. Nhan đề đổi 18/09/2026;
       // `module` GIỮ chuỗi `khuon_be` vì nó nằm trong bảng phân quyền của DB thật.
-      { id: "khuon-be", label: "Khuôn", icon: "dieCut", module: "khuon_be" },
+      { id: "khuon-be", label: "Khuôn & phim", icon: "dieCut", module: "khuon_be" },
       // Khai báo kho: màn CRUD tạo/sửa kho. Kho tạo ở đây tự hiện thành mục dưới SECTION "Kho hàng".
       { id: "khai-bao-kho", label: "Khai báo kho", icon: "shelves", module: "dm_kho_hang" },
       // Tiêu chí KCS (module KCS kiêm nhiệm, mg 0250): checklist chuẩn hoá + công đoạn nào áp
