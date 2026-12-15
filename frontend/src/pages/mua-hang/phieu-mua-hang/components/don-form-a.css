@@ -79,8 +79,8 @@
 .dfa-chung--sua { grid-template-columns: minmax(0, 1.2fr) 180px 180px minmax(0, 1.4fr); }
 @container (max-width: 760px) { .dfa-chung, .dfa-chung--sua { grid-template-columns: minmax(0, 1fr); } }
 .dfa-chung small { font-size: var(--fs-xs); }
-.lds-bang.dfa-bang .lds-g.dfa-g tbody td { vertical-align: middle; padding-top: 6px; padding-bottom: 6px; }
-.dfa-g .dfa-ten { align-items: center; }
+.lds-bang.dfa-bang .lds-g.dfa-g tbody td { vertical-align: top; padding-top: 8px; padding-bottom: 8px; }
+.dfa-g .dfa-ten { align-items: flex-start; }
 .dfa-ten__than { min-width: 0; flex: 1; }
 .dfa-ten__chu { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dfa-phu { display: flex; align-items: center; gap: 6px; margin-top: 2px; min-width: 0; overflow: hidden;
@@ -230,3 +230,14 @@
 .dfa-vat--dvt.sel__trigger { width: 100%; }
 .dvt-dm__hang .dfa-ty-le { width: 56px; height: 26px; padding: 0 6px; text-align: right; border: 1px solid var(--rule); border-radius: 6px; font: inherit; font-size: 13px; }
 .dvt-dm__hang .dfa-ty-le:focus { outline: 2px solid var(--tt-cam-dot, #c2410c); outline-offset: -1px; }
+
+/* Luật căn hàng của dòng đơn mua: MỌI ô bám mép trên, ô nhập và ô chọn cùng cao 30px, chữ trần (tên, Không khổ,
+   Thành tiền, nút +) canh vào đúng dải 30px đầu của dòng để cùng một đường kẻ với ô ĐVT. */
+.dfa-g .dfa-ten > input[type="checkbox"] { margin-top: 8px; }
+.dfa-g .dfa-ten__chu { line-height: 30px; }
+.dfa-g td > .dfa-the-nho { margin-top: 6px; }
+.dfa-g td.n > span { display: block; line-height: 30px; }
+.dfa-g .dfa-nut-tuy { margin-top: 1px; }
+.dfa-duoi { line-height: 18px; margin-top: 3px; }
+.dfa-tyle { min-height: 18px; }
+.dfa-g td .dfa-vat--dvt + .dfa-tyle, .dfa-g td .dfa-duoi { text-align: inherit; }
