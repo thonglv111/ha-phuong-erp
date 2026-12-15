@@ -255,7 +255,7 @@ class VatLieuKhoService:
                     raise VatLieuKhoValidationError(
                         f"“{nhan_don_vi(ten, b)}” đã đổi được sang “{nhan_don_vi(ten, a)}” ở danh mục "
                         "Đơn vị và quy đổi, không khai ở đây.")
-        ty_cu = self._ty_le_cua(obj)
+        ty_cu = ty_le_cua(obj)
         if kind == "vat_tu":
             ty_moi = self._chuan_ty_le(data, khai[1:], ma_cua, ten, ty_cu)
         else:
@@ -304,12 +304,6 @@ class VatLieuKhoService:
                 "chuyển đổi trước khi đổi ĐVT chính.")
 
     @staticmethod
-    def _ty_le_cua(obj) -> dict[str, float]:
-        """Tỷ lệ đang lưu của mặt hàng `{mã: số}`, rỗng khi chưa khai."""
-        return {str(k).strip().lower(): float(v) for k, v in (getattr(obj, "ty_le_them", None) or {}).items()
-                if v not in (None, "")}
-
-    @staticmethod
     def _chuan_ty_le(data: dict, them: list[str], ma_cua, ten: dict, cu: dict[str, float]) -> dict[str, float]:
         """Chuẩn hoá `ty_le_them` của Vật tư khác (spec 2026-12-15 §2 luật 1): khoá về MÃ, số > 0 làm tròn
         6 chữ số, khoá phải có trong `don_vi_them`. Gửi `ty_le_them` thì thay trọn bảng; không gửi mà
@@ -349,7 +343,7 @@ class VatLieuKhoService:
         return (isinstance(obj, VatTuInAn) and not getattr(obj, "la_thanh_pham", False)
                 and not getattr(obj, "la_hang_thuong_mai", False))
 
-    def _dong_bang(self, obj, dvt, gm=None) -> str | None:
+    def dong_bang(self, obj, dvt, gm=None) -> str | None:
         """Mã dòng của bảng Đơn vị chuyển đổi mà `dvt` (mã hay tên, hay đơn vị đổi được sang nó qua cặp
         chung) thuộc về; không phải dòng bảng ⇒ None. Dòng không bao giờ cùng nhóm với ĐVT chính."""
         if not self._la_vat_tu_khac(obj):
@@ -368,13 +362,13 @@ class VatLieuKhoService:
     def la_don_vi_mat_hang(self, obj, dvt, gm=None) -> bool:
         """`dvt` là dòng của bảng Đơn vị chuyển đổi của vật tư khác (có hay chưa có tỷ lệ), không cùng nhóm
         quy đổi chung với ĐVT chính."""
-        return self._dong_bang(obj, dvt, gm) is not None
+        return self.dong_bang(obj, dvt, gm) is not None
 
     def can_ty_le(self, obj, dvt, gm=None) -> bool:
         """Dòng mua `dvt` của `obj` cần tỷ lệ gõ trên dòng đơn: nó là dòng của bảng mặt hàng mà danh mục CHƯA
         khai tỷ lệ (thùng chưa biết bao nhiêu cuộn). Đơn vị đã có tỷ lệ, đơn vị đổi được qua cặp chung
         (kg, tấn), đơn vị chưa khai: không (hai loại cuối do nơi gọi chặn hay quy qua cặp chung)."""
-        u = self._dong_bang(obj, dvt, gm)
+        u = self.dong_bang(obj, dvt, gm)
         return u is not None and u not in ty_le_cua(obj)
 
     def don_vi_kho_cho_mua(self, hang_loai: str, hang_id: int, dvt, *, obj=None, gm=None) -> str | None:
@@ -388,32 +382,56 @@ class VatLieuKhoService:
         khai = don_vi_khai(obj)
         return khai[0] if khai else None
 
-    def them_don_vi_them(self, vat_tu_id: int, ma, *, actor=None, commit: bool = False) -> bool:
-        """Gom đơn vị `ma` vào `don_vi_them` của vật tư khác (lưu đơn mua chọn đơn vị chưa khai), ghi nhật
-        ký danh mục. True khi có thêm mới. Đã khai, đổi được sang ĐVT chính theo bảng quy đổi, hay không
-        phải vật tư khác thì False. Mã không có trong bảng Đơn vị & quy đổi hoặc đã ngừng dùng thì báo
-        lỗi. `commit=False`: nằm trong giao dịch của người gọi, hỏng thì danh mục không đổi."""
-        obj = self.repo.get("vat_tu", vat_tu_id)
+    def don_vi_la_chua_khai(self, obj, dvt, gm=None) -> bool:
+        """Dòng đơn vị `dvt` của vật tư khác KHÔNG nằm trong nhóm nào đã khai (không phải ĐVT chính, đơn vị cùng
+        nhóm qua cặp chung, hay dòng của bảng Đơn vị chuyển đổi)."""
+        if not self._la_vat_tu_khac(obj):
+            return False
+        m = (dvt or "").strip().lower()
+        khai = don_vi_khai(obj)
+        if not m or not khai:
+            return False
+        gm = gm or self.goc_mat_hang()
+        return gm.goc(m, khai) is None and self.dong_bang(obj, m, gm) is None
+
+    def ty_le_danh_muc(self, obj, dvt, gm=None) -> float | None:
+        """Tỷ lệ danh mục của dòng bảng mà `dvt` thuộc về (1 thùng = ? ĐVT chính); chưa khai hay không phải dòng
+        bảng thì None."""
+        u = self.dong_bang(obj, dvt, gm)
+        return None if u is None else ty_le_cua(obj).get(u)
+
+    def them_don_vi_chuyen_doi(self, hang_loai: str, hang_id: int, don_vi, ty_le, *, actor=None) -> dict:
+        """Thêm (hay điền tỷ lệ cho) một dòng của bảng Đơn vị chuyển đổi NGAY TỪ ĐƠN MUA (spec 2026-12-15 §2 luật
+        5, §6): ghi thẳng danh mục Vật tư khác, qua đúng `_kiem_don_vi_them` như sửa ở danh mục, ghi nhật ký
+        danh mục, chốt riêng. Đơn vị đã có tỷ lệ ⇒ 409, sửa ở danh mục. Trả `don_vi_cua_mat_hang` để ô ĐVT nạp
+        lại danh sách. Chỉ Vật tư khác; Giấy chờ chủ dự án chốt (spec §11)."""
+        if hang_loai != "vat_tu":
+            raise VatLieuKhoValidationError(
+                "Thêm đơn vị chuyển đổi ở đơn mua chỉ dùng cho Vật tư khác. Giấy chỉ có tờ và kg.")
+        obj = self.repo.get("vat_tu", hang_id)
         if obj is None or not self._la_vat_tu_khac(obj):
-            return False
-        m = (ma or "").strip().lower()
+            raise VatLieuKhoNotFound("Không tìm thấy vật tư.")
+        m = (don_vi or "").strip().lower()
         if not m:
-            return False
+            raise VatLieuKhoValidationError("Chọn đơn vị cần thêm.")
         if m not in {(d.ma or "").strip().lower() for d in self.don_vi.all_rows()}:
             m = (self.don_vi.ma_theo_ten().get(m) or m).strip().lower()
-        khai = don_vi_khai_day_du(obj)
-        if not khai:
-            return False
-        if any(self.goc_mat_hang().cung_nhom(m, k) for k in khai):
-            return False
-        self._kiem_don_vi(m, "Đơn vị thêm")
+        ten = self.don_vi.ten_theo_ma()
+        cu = ty_le_cua(obj)
+        if m in cu:
+            raise VatLieuKhoDuplicate(
+                f"“{nhan_don_vi(ten, m)}” đã có tỷ lệ {_so(cu[m])}, sửa ở danh mục Vật tư khác.")
+        them = list(obj.don_vi_them or [])
+        if m not in [(u or "").strip().lower() for u in them]:
+            them.append(m)
+        data = {"don_vi_them": them, "ty_le_them": {**cu, m: ty_le}}
+        self._kiem_don_vi_them("vat_tu", data, obj)
         truoc = nk.anh_chup(obj)
-        obj = self.repo.update(obj, "vat_tu", {"don_vi_them": [*khai[1:], m]})
+        obj = self.repo.update(obj, "vat_tu", data)
         actor_id = actor if isinstance(actor, int) or actor is None else getattr(actor, "id", None)
-        nk.ghi_sua(self.audit, actor_id=actor_id, loai="vat_tu", obj=obj, truoc=truoc, commit=commit)
-        if commit:
-            self.repo.chot_giao_dich()
-        return True
+        nk.ghi_sua(self.audit, actor_id=actor_id, loai="vat_tu", obj=obj, truoc=truoc, commit=False)
+        self.repo.chot_giao_dich()
+        return self.don_vi_cua_mat_hang("vat_tu", hang_id)
 
     def _chot_don_vi_giay(self, data: dict, obj=None) -> None:
         """Giấy có ĐÚNG hai đơn vị kg và tờ (chốt 24/10/2026) — không thêm, không bỏ. Bước nhận tờ xin
@@ -848,7 +866,7 @@ class VatLieuKhoService:
         """
         if ty_le_dong and float(ty_le_dong) > 0 and hang_loai == "vat_tu":
             obj = obj if obj is not None else self.get(hang_loai, hang_id)
-            u = self._dong_bang(obj, dvt)
+            u = self.dong_bang(obj, dvt)
             if u is not None:
                 ten = self.don_vi.ten_theo_ma()
                 chinh = (obj.don_vi_gia or "").strip().lower()
