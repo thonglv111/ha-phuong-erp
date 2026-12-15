@@ -1,0 +1,203 @@
+% Hướng dẫn Sản xuất tại xưởng, ERP Hà Phương.
+% Biên dịch: xelatex huong-dan-san-xuat-tai-xuong.tex (chạy hai lần cho mục lục).
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage[vietnamese]{babel}
+\setmainfont{Times New Roman}
+\newfontfamily\tieude{Arial}
+\usepackage[a4paper,margin=1.9cm,top=1.7cm]{geometry}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{needspace}
+\usepackage{fancyhdr}
+\usepackage[hidelinks,destlabel=true]{hyperref}
+\usepackage[most]{tcolorbox}
+\graphicspath{{hinh/}}
+\newcommand{\cauhinh}{../huong-dan-cau-hinh/cau-hinh-he-thong.pdf}
+\newcommand{\kbn}[2]{\href{\cauhinh\##1}{#2}}
+
+\definecolor{gach}{HTML}{C2410C}
+\definecolor{xamnen}{HTML}{F4F4F5}
+\definecolor{xamchu}{HTML}{52525B}
+
+\setlist{nosep,leftmargin=1.5em}
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{2em}
+
+\titleformat{\section}{\tieude\Large}{Chương \thesection.}{0.4em}{}[{\color{black!25}\titlerule[0.4pt]}]
+\titlespacing*{\section}{0pt}{1.2em}{0.6em}
+\titleformat{\subsection}{\tieude\large}{\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{1.1em}{0.3em}
+\renewcommand{\cftsecpresnum}{Chương }
+\setlength{\cftsecnumwidth}{5.2em}
+\renewcommand{\cftsecfont}{\tieude}
+\renewcommand{\cftsecpagefont}{\tieude}
+\setlength{\cftbeforesecskip}{0.5em}
+\addto\captionsvietnamese{\renewcommand{\contentsname}{Mục lục}}
+\renewcommand{\cfttoctitlefont}{\tieude\large}
+\setlength{\cftbeforetoctitleskip}{0pt}
+\setlength{\cftaftertoctitleskip}{0pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\tieude\footnotesize\color{xamchu}Hướng dẫn Sản xuất tại xưởng}
+\fancyhead[R]{\tieude\footnotesize\color{xamchu}ERP Hà Phương}
+\fancyfoot[C]{\tieude\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{boicanh}{colback=xamnen,colframe=xamnen,boxrule=0pt,arc=3pt,
+  left=9pt,right=9pt,top=6pt,bottom=6pt,before skip=4pt,after skip=8pt}
+\definecolor{vang}{HTML}{FEF08A}
+\newcommand{\oo}[1]{{\setlength{\fboxsep}{1.2pt}\colorbox{vang}{\strut #1}}}
+\newcommand{\duong}[1]{{\tieude\small #1}}
+\newcommand{\so}[1]{{\tieude\bfseries\small\textcolor{white}{\colorbox{red!80!black}{\kern-2pt#1\kern-2pt}}}}
+\newcommand{\khung}[2]{{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.5pt}%
+  \fcolorbox{black!20}{white}{\includegraphics[width=\dimexpr#1-1pt\relax]{#2}}}}
+\newcommand{\q}[1]{\textquotedbl#1\textquotedbl{}}
+\newcommand{\rong}[2][\linewidth]{\par\noindent\begin{center}\khung{#1}{#2}\end{center}\vspace{-0.6em}}
+
+\begin{document}
+
+\thispagestyle{empty}
+{\tieude\small\color{xamchu} ERP Hà Phương}\par\vspace{3pt}
+{\tieude\fontsize{22}{26}\selectfont Hướng dẫn Sản xuất tại xưởng}\par\vspace{4pt}
+{\small Dành cho quản đốc và kế toán nhập liệu ở xưởng}\par\vspace{2pt}
+{\small\color{xamchu} Cập nhật 15/12/2026}\par\vspace{6pt}
+\noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
+
+Màn \duong{Sản xuất > Sản xuất tại xưởng} dành cho xưởng làm việc ngay trên một lệnh sản xuất: quản đốc bắt đầu và
+kết thúc công đoạn và xin vật tư; kế toán nhập liệu nhập sản lượng từ phiếu giấy của xưởng. Màn này chỉ có khi phân hệ
+\oo{Sản xuất tại xưởng} được bật; khi đó hai màn \duong{Kế hoạch} và \duong{Việc của tổ} không còn trên thanh bên. Ai thấy
+nút nào do ma trận quyền quyết định (xem \kbn{danh-muc-san-xuat-xuong-quyen}{tài liệu cấu hình, mục Ai làm việc ở màn Sản xuất tại xưởng}).
+
+Ảnh trong tài liệu chụp từ phần mềm với dữ liệu mẫu.
+
+\bigskip
+\tableofcontents
+
+\section{Danh sách lệnh}\label{danh-sach}
+
+\begin{boicanh}
+Mở màn là thấy ngay các lệnh sản xuất cần làm. Mỗi dòng một lệnh, bấm vào dòng để mở chi tiết.
+\end{boicanh}
+
+\rong{01-danh-sach.png}
+
+\so{1} Hàng chip trạng thái: \oo{Tất cả}, \oo{Chưa bắt đầu}, \oo{Đang làm}, \oo{Tạm dừng}, \oo{Hoàn thành}, kèm số lệnh.
+
+\so{2} Ba chip lọc nhanh: \oo{Có việc cần ghi} (công đoạn đang làm còn chỗ ghi sản lượng), \oo{Chờ vật tư} (có đề nghị
+vật tư chưa xong), \oo{Lỗi KCS chờ xem} (KCS báo lỗi mà quản đốc chưa bấm đã xem). Bấm lần nữa để bỏ lọc.
+
+\so{3} Ô tìm theo mã lệnh, sản phẩm, khách hàng, mã đơn. Cạnh ô tìm là nút kỳ (mặc định \oo{Mọi thời gian}): chọn tháng, quý,
+năm hoặc khoảng ngày, tính theo \oo{Hạn giao khách} hoặc \oo{Ngày tạo lệnh}. Chân bảng có phân trang và tổng số lệnh.
+
+Cột \oo{Bước đang làm} cho biết công đoạn hiện tại và số đã xong trên tổng số bước. Cột \oo{Vật tư} hiện \oo{Chờ kho}
+khi còn đề nghị chưa cấp đủ. Lệnh đã xong hết hiện \q{xong 5/5}. Cột \oo{Ghi chú} là dặn dò của công đoạn đang làm. Chip \oo{Lỗi KCS chờ xem} đếm cả lệnh đã hoàn thành
+miễn là còn lỗi chưa ai xem.
+
+\section{Chi tiết một lệnh}\label{chi-tiet}
+
+\begin{boicanh}
+Chi tiết một lệnh gom mọi việc của xưởng về một trang. Cột trái: các công đoạn kèm phần của công đoạn đang chọn, rồi vật
+tư. Cột phải: khung \oo{Thao tác}. Dưới cùng là quy cách in.
+\end{boicanh}
+
+\rong{02-chi-tiet.png}
+
+\so{1} Hàng đầu: \oo{Quay lại danh sách}, \oo{Lệnh trước}, \oo{Lệnh sau}. Hai nút sau chuyển sang lệnh kề theo danh sách
+đang lọc, kể cả qua trang khác.
+
+\so{2} Đầu lệnh khối tối: trạng thái của cả lệnh, tên sản phẩm, mã lệnh, đơn hàng, khách hàng; bên phải là \oo{Số lượng}
+và \oo{Hạn giao} kèm \q{còn N ngày} (hoặc \q{quá N ngày}).
+
+\so{3} Dải các công đoạn. Mỗi thẻ có số thứ tự, trạng thái bằng chữ (\oo{Xong}, \oo{Đang làm}, \oo{Chưa làm}), tên công
+đoạn, tổ làm công đoạn theo quy trình, và một mốc: \oo{Kết thúc} lúc nào, \oo{Bắt đầu} lúc nào, hoặc \oo{Chờ hàng từ} công
+đoạn trước. Thẻ xong nền xanh, thẻ đang xem viền cam, thẻ chưa làm nhạt. Công đoạn bị KCS ghi lỗi có thêm dòng
+\oo{KCS: N lỗi}, đỏ khi còn lỗi chưa xem, cam khi đã xem. Bấm một thẻ để xem và thao tác công đoạn đó.
+
+\so{4} Ngay dưới dải thẻ là phần của công đoạn đang chọn: \oo{Đã nhận} (đúng đơn vị đầu vào của công đoạn), \oo{Đã làm},
+\oo{Hỏng}; ô lưu ý của công đoạn (ghi chú kỹ thuật, ghi chú kế hoạch có người ghi và lúc ghi, dặn dò); lỗi KCS do công
+đoạn này gây ra; các lần ghi (ngày làm, số tốt, hỏng, ghi chú, người nhập). Mục nào trống thì không hiện. Công đoạn
+đầu chuỗi không có ai giao hàng sang nên ô đầu ghi \oo{Kế hoạch nhận}: đó là số theo lệnh, chưa phải số đã nhận thật.
+
+\so{5} Khung \oo{Thao tác}: \oo{In phiếu công nghệ} (nút cam), \oo{Bắt đầu} hoặc \oo{Kết thúc} công đoạn đang chọn (nút
+tối, của quản đốc), \oo{Ghi sản lượng} (nút viền, của kế toán). Nút bị chặn mờ đi và có một dòng lý do ngay dưới:
+\oo{Bắt đầu} mờ khi vật tư chưa sẵn sàng hoặc chưa nhận hàng từ công đoạn trước; \oo{Ghi sản lượng} mờ khi công đoạn chưa
+bắt đầu.
+
+Lỗi KCS ghi cho công đoạn nào thì hiện ở công đoạn đó dù KCS kiểm ở bước cuối. Quản đốc có ô \oo{Đã xem lỗi KCS} mở
+công đoạn là lỗi được đánh dấu đã xem, và chip \oo{Lỗi KCS chờ xem} ở danh sách giảm theo.
+
+Phía dưới là khối \oo{Vật tư} và \oo{Quy cách in}, mô tả ở mục \ref{vat-tu}. Nếu lệnh có tệp đính kèm thì cuối trang có
+khối \oo{Tệp của lệnh} (chỉ xem và tải); lệnh không có tệp thì không hiện khối này.
+
+\section{Ghi sản lượng}\label{ghi}
+
+\begin{boicanh}
+Việc của kế toán nhập liệu: đọc phiếu giấy của xưởng, nhập số làm được của từng ngày vào đúng công đoạn.
+\end{boicanh}
+
+\rong[0.85\linewidth]{03-hop-ghi.png}
+
+\so{1} Chọn công đoạn (bấm thẻ) rồi bấm \oo{Ghi sản lượng} ở khung \oo{Thao tác}. Hộp ghi hiện tên công đoạn.
+
+\so{2} \oo{Ngày làm}: ngày xưởng làm số này, mặc định hôm nay, không chọn được ngày sau hôm nay. Ngày làm chỉ để lưu và
+hiển thị; giờ nhập tự ghi lúc bấm lưu.
+
+\so{3} \oo{Số tốt} và \oo{Số hỏng} nằm cạnh nhau, đơn vị hiện ngay trong ô. Dòng bên dưới nói còn ghi được bao nhiêu. Ghi
+vượt số nhận từ công đoạn trước thì máy chủ báo lỗi và nói rõ lần này ghi tối đa được bao nhiêu. Số hỏng không bắt buộc
+và không tính vào số còn ghi được.
+
+\so{4} \oo{Ghi chú} không bắt buộc. Bấm \oo{Ghi} hoặc \oo{Ctrl + Enter}.
+
+Ghi xong trang vẫn ở lại công đoạn đó, có thông báo \q{Đã ghi sản lượng}, các lần ghi thêm một dòng và số liệu cùng thẻ
+công đoạn cập nhật ngay.
+
+\section{Vật tư và quy cách in}\label{vat-tu}
+
+\begin{boicanh}
+Quản đốc xin vật tư ngay trong công đoạn, không phải sang màn kho.
+\end{boicanh}
+
+Khối \oo{Vật tư} là một danh sách tích gom vật tư của mọi công đoạn trong lệnh. Mỗi dòng có ô tích (xanh khi kho đã cấp
+đủ), tên vật tư kèm thẻ nhỏ về khổ và công đoạn dùng, một câu nói tình trạng (ví dụ \q{Đã xuất 230 tờ}) và chip bên phải:
+\oo{Đủ}, \oo{Chờ kho} hoặc tình trạng khác như \oo{Chưa xin}. Cạnh tiêu đề có số món đã đủ, ví dụ \q{2/4 đủ}. Số liệu
+khớp từng con số với tab Vật tư cũ.
+
+\so{1} \oo{Xin vật tư} mở phiếu \oo{Yêu cầu xuất kho} cho công đoạn đang chọn: chọn vật tư, gõ số, bấm gửi. Kho nhận đề
+nghị ngay. Công đoạn đã có đề nghị chưa xử lý thì cùng nút này mở lại đề nghị để sửa; đã xử lý thì mở phiếu bổ sung.
+
+\so{2} \oo{Trả vật tư thừa} mở phiếu \oo{Yêu cầu nhập kho} để trả vật tư thừa về kho; kho lập phiếu nhập.
+
+Phiếu có đường dẫn \q{Sản xuất tại xưởng > mã lệnh > công đoạn} và dòng \oo{Tổ} lấy theo tổ khai ở công đoạn (công đoạn
+không khai tổ thì không hiện dòng này). Cột \oo{Tồn} cho quản đốc xem số lượng tồn của món đang xin, không có tiền, dù
+tài khoản không có quyền kho.
+
+Dưới cùng, toàn chiều rộng, là khối \oo{Quy cách in}: giấy, định lượng, các khổ, cách in, số màu, số kẽm, con trên tờ,
+số lượng đặt, và hàng \oo{Mực in} với chip màu từng mặt. Đây là quy cách chụp lúc phát hành lệnh, chỉ để xem.
+
+\section{Dùng trên điện thoại}\label{dien-thoai}
+
+Trên điện thoại đầu lệnh xếp dọc, dải công đoạn cuộn ngang và tự trượt tới thẻ đang chọn. Ba nút \oo{In phiếu công nghệ}
+(chỉ có biểu tượng máy in), \oo{Bắt đầu} hoặc \oo{Kết thúc}, và \oo{Ghi sản lượng} dính
+cố định ở đáy màn hình, xếp trên một hàng, to đủ bấm bằng ngón tay; nút bị chặn có dòng lý do ngay phía trên.
+
+\noindent
+\khung{0.28\linewidth}{04-dien-thoai-danh-sach.png}\hfill
+\khung{0.28\linewidth}{05-dien-thoai-lenh.png}\hfill
+\khung{0.28\linewidth}{06-dien-thoai-vat-tu.png}
+
+\section{Những điều cần nhớ}\label{luu-y}
+
+\begin{itemize}
+\item Phần mềm không tính khoán ở màn này; màn chỉ ghi số lượng.
+\item Lỗi KCS do người KCS ghi ở màn KCS. Quản đốc chỉ bấm \oo{Đã xem} khi có ô \oo{Đã xem lỗi KCS}.
+\item Lệnh dùng bài ghép chung nhiều lệnh chưa nằm trong màn này; thuê ngoài chỉ xem.
+\item Không thấy nút nào đó nghĩa là tài khoản chưa có ô quyền tương ứng; báo người quản trị mở ma trận quyền.
+\end{itemize}
+
+\end{document}
