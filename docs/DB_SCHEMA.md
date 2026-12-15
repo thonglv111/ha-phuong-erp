@@ -5605,6 +5605,7 @@ hoạt động trên một công việc; cho phép nhiều dòng `removed` để
 | `tot` | `Numeric(18,3)` | — | no | — | Sản lượng tốt (nền cho trần bàn giao). |
 | `hong` | `Numeric(18,3)` | — | no | `0` | Sản lượng hỏng. |
 | `don_vi` | `String(24)` | — | no | — | Đơn vị (mặc định đơn vị ra của công việc). |
+| `ngay_lam` | `Date` | — | yes | — | Ngày làm thực tế của lần ghi (mg `0526`, cờ `san_xuat_tai_xuong` của In Hà Phương): người nhập từ sổ giấy chọn ngày, trống = hôm nay, không được sau hôm nay. Chỉ lưu và hiển thị, báo cáo vẫn theo `bat_dau`. NULL = lần ghi ngoài chế độ này. |
 | `piece_rate_id` | `Integer` | IX | yes | — | **CÔNG VIỆC KHOÁN của mẻ** (18/09/2026, mg `0318`) — soft-ref `piece_rates.id`. Chủ xưởng: *"ghi mẻ đó nhưng cho công việc chứ không phải công đoạn nữa"*. Thợ chọn ĐÚNG MỘT trong các công việc khoán của tổ sở hữu bước (`san_xuat_cong_viec.department_id`). Nullable vì mẻ ghi trước bản này không suy ngược được; mẻ MỚI thì service BẮT BUỘC (`viec_khoan.chuan_hoa_khi_ghi`), và cổng "Sẵn sàng lập kế hoạch" đã chặn bước giao cho tổ chưa có việc khoán nào (`thieu_viec_khoan_to`). |
 | `khoan_cong_doan_id` | `Integer` | IX | yes | — | Soft-ref `cong_doan_khoan.id` của mẻ theo mô hình mới (mg `0326`). Mẻ mới tự lấy từ Công đoạn; mẻ legacy tiếp tục dùng `piece_rate_id`. Nullable để cấu hình có thể bị gỡ mà ảnh chụp lịch sử vẫn còn. |
 | `ten_khoan_snapshot` | `String(150)` | — | yes | — | Ảnh chụp tên công việc khoán lúc ghi mẻ. |
@@ -5621,7 +5622,7 @@ hoạt động trên một công việc; cho phép nhiều dòng `removed` để
 | `created_at` | `DateTime(timezone=True)` | — | no | now (UTC) | |
 | `updated_at` | `DateTime(timezone=True)` | — | no | now (UTC) | onupdate = now. |
 
-**Tất cả cột:** `id`, `cong_viec_id`, `bat_dau`, `ket_thuc`, `tong`, `tot`, `hong`, `don_vi`, `piece_rate_id`, `khoan_cong_doan_id`, `ten_khoan_snapshot`, `don_vi_khoan_snapshot`, `don_gia_khoan_snapshot`, `gia_co_dinh_khoan_snapshot`, `tuy_chon_khoan`, `cong_thuc_khoan_snapshot`, `bac_khoan_snapshot`, `mo_ta_loi`, `ghi_chu`, `version`, `created_by`, `created_at`, `updated_at`.
+**Tất cả cột:** `id`, `cong_viec_id`, `bat_dau`, `ket_thuc`, `tong`, `tot`, `hong`, `don_vi`, `ngay_lam`, `piece_rate_id`, `khoan_cong_doan_id`, `ten_khoan_snapshot`, `don_vi_khoan_snapshot`, `don_gia_khoan_snapshot`, `gia_co_dinh_khoan_snapshot`, `tuy_chon_khoan`, `cong_thuc_khoan_snapshot`, `bac_khoan_snapshot`, `mo_ta_loi`, `ghi_chu`, `version`, `created_by`, `created_at`, `updated_at`.
 
 **MỘT CHỦ** — tổ của bước. Mẻ hiện ở tab Sản lượng của MỌI tổ có người trong mẻ, CÙNG MỘT CON SỐ, chia hai mục: "Mẻ của tổ" (cộng vào tổng) và "Người của tổ đi làm ở tổ khác" (không cộng). Tầng chia sản lượng cho từng người (`san_xuat_phan_bo*`) ĐÃ DROP (mg `0322`).
 
