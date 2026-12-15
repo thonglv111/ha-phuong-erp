@@ -417,6 +417,23 @@
 .rc-nhom-may .seg.is-active input {
   accent-color: var(--on-charcoal);
 }
+/* Chip chọn nhiều kiểu nhẹ (Loại khuôn): chọn rồi chỉ đổi viền sang ink, nền trắng, chữ vẫn thường. */
+.rc-nhom-may--nhe .seg {
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--paper);
+}
+.rc-nhom-may--nhe .seg:hover {
+  background: var(--rule-hair);
+}
+.rc-nhom-may--nhe .seg.is-active {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.rc-nhom-may--nhe .seg.is-active input {
+  accent-color: var(--rust);
+}
 .rc-nhom-may__hint {
   flex-basis: 100%;
   margin: 0;

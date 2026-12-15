@@ -12,7 +12,7 @@ export function ChonNhieuTick({ value, options, nhanCu, khoa, onChange }: {
     .filter((v) => !options.some((o) => o.value === v))
     .map((v) => ({ value: v, label: `${nhanCu?.[v] ?? v} (đã gỡ)` }));
   return (
-    <div className="rc-nhom-may">
+    <div className="rc-nhom-may rc-nhom-may--nhe">
       {[...options, ...cu].map((o) => {
         const on = value.includes(o.value);
         return (
