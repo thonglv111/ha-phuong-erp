@@ -1520,7 +1520,7 @@ export function QuotationDetailView({
             <Button
               variant="accent"
               disabled={busy || !d.customer_id}
-              title={!d.customer_id ? "Vui lòng chọn khách hàng trước" : (d.status === "approved" ? "Giám đốc đã duyệt — gửi báo giá cho khách" : undefined)}
+              title={!d.customer_id ? "Vui lòng chọn khách hàng trước" : (d.status === "approved" ? "Đã duyệt — gửi báo giá cho khách" : undefined)}
               onClick={() => doTransition("sent")}
             ><Send size={15} /> Gửi khách</Button>
           )}

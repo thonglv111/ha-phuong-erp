@@ -113,6 +113,8 @@ type FineAction = {
   phanHe?: PhanHe;
   /** Hint thay cho `hint` khi phân hệ này bật — ô dùng chung cho đơn sản xuất và đơn thương mại. */
   hintKhiBat?: { phanHe: PhanHe; hint: string };
+  /** Nhãn + hint thay thế khi phân hệ này TẮT (vd. Sao Việt Nhật: báo giá nào cũng phải duyệt). */
+  khiTat?: { phanHe: PhanHe; label: string; hint: string };
   /** Tắt công tắc gộp chỉ tắt các cột này (vd. giữ Xem của dòng nguồn khi dòng đó còn quyền ghi). */
   tatChi?: ActionKey[];
 };
@@ -172,6 +174,12 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
       key: "can_approve_exception",
       label: "Duyệt báo giá đặc thù",
       hint: "Cho phép duyệt, từ chối báo giá đặc thù: từ 1 tỷ trở lên (trước VAT); bán dưới giá vốn; chiết khấu / markup ngoài mức của khách. Lưu ý: không bật thì không duyệt được các báo giá này.",
+      // Sao Việt Nhật (phân hệ thương mại tắt): MỌI báo giá phải duyệt mới in và gửi khách được.
+      khiTat: {
+        phanHe: "thuong_mai",
+        label: "Duyệt báo giá",
+        hint: "Cho phép duyệt hoặc từ chối báo giá Sale trình lên. Báo giá nào cũng phải được duyệt thì mới in và gửi khách được. Chỉ duyệt được báo giá của Sale nằm trong phạm vi xem của vai.",
+      },
     },
     // Ô SOI (13/10/2026): nút "Tạo đơn hàng" trên báo giá khách đã đồng ý hỏi Đơn hàng bán → Thêm —
     // bày ngay ở đây để người cấp quyền báo giá thấy, không phải đoán sang dòng khác.
@@ -1651,7 +1659,9 @@ export function PermissionMatrix({
                     && (!a.phanHe || !tat(a.phanHe))
                     && !oChiTietTat(row.module_key, a.key));
                   const hintCua = (a: FineAction) =>
-                    (a.hintKhiBat && !tat(a.hintKhiBat.phanHe) ? a.hintKhiBat.hint : a.hint);
+                    (a.khiTat && tat(a.khiTat.phanHe) ? a.khiTat.hint
+                      : a.hintKhiBat && !tat(a.hintKhiBat.phanHe) ? a.hintKhiBat.hint : a.hint);
+                  const nhanCua = (a: FineAction) => (a.khiTat && tat(a.khiTat.phanHe) ? a.khiTat.label : a.label);
                   /** Dòng mà ô đọc / ghi: dòng đang đứng, hoặc dòng nguồn của ô soi. */
                   const dongCua = (a: FineAction): PermissionRow => (a.mod ? byKey.get(a.mod)! : row);
                   const khoaCua = (a: FineAction) => a.mod ?? row.module_key;
@@ -1837,7 +1847,7 @@ export function PermissionMatrix({
                                         ? hintCua(a)
                                         : CANH_BAO_O_CHET
                                 }
-                                aria-label={`${a.label} — ${label}`}
+                                aria-label={`${nhanCua(a)} — ${label}`}
                                 onChange={(e) => {
                                   // Ô kèm phạm vi: tắt = hạ phạm vi dòng nguồn về "Của tôi", giữ Xem.
                                   if (a.phamVi && !e.target.checked) {
@@ -1856,7 +1866,7 @@ export function PermissionMatrix({
                                 }}
                               />
                               <span className="rdx-perm__fine-text">
-                                {a.label}
+                                {nhanCua(a)}
                                 {a.chung && <span className="rdx-perm__fine-chung">{a.chung}</span>}
                                 {/* Nói RA MẶT lý do không bật được — nằm trong tooltip thì người
                                     cấp quyền phải rê chuột mới biết, mà họ có biết đâu mà rê. */}
@@ -1867,7 +1877,7 @@ export function PermissionMatrix({
                                   </span>
                                 )}
                                 {hintCua(a) && (
-                                  <HoverTip tieuDe={a.label} text={hintCua(a)!} />
+                                  <HoverTip tieuDe={nhanCua(a)} text={hintCua(a)!} />
                                 )}
                               </span>
                             </label>
