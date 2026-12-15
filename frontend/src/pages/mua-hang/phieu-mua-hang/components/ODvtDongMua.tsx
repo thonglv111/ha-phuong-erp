@@ -42,7 +42,8 @@ type Props = {
 export function ODvtDongMua({
   value, opts, chinh, tenMatHang, coQuyenThem, danhMucDonVi, ariaLabel, onChon, onThem, onNapLai,
 }: Props) {
-  const [dangThem, setDangThem] = useState<string | null>(null);     // chữ đã gõ khi mở khối thêm tại chỗ
+  // Chân danh sách báo cho ô tìm biết cách "vào" chân khi bấm Enter (focus ô tỷ lệ hoặc chọn đơn vị đầu).
+  const vao = useRef<(() => void) | null>(null);
 
   const options = useMemo<SelectOption<string>[]>(() => {
     const ra: SelectOption<string>[] = opts.map((d) => ({
@@ -70,39 +71,45 @@ export function ODvtDongMua({
       <Select<string>
         portal
         searchable
-        className="kna-o dfa-vat"
+        className="kna-o dfa-vat dfa-vat--dvt"
+        listClassName="dvt-dm__list"
         ariaLabel={ariaLabel}
         searchPlaceholder={duocThem ? "Gõ tìm hoặc thêm đơn vị" : "Gõ tìm đơn vị"}
         options={options}
         value={options.find((o) => chuan(o.value) === chuan(value))?.value ?? value}
         onChange={(ma) => onChon(ma)}
-        hanhDong={duocThem ? {
-          hien: (q) => q.trim() !== "" && !khop(q),
-          nhan: (q) => (coQuyenThem
-            ? `Thêm “${q.trim()}” vào danh mục ${tenMatHang}`
-            : `${tenMatHang} chưa có đơn vị này, nhờ người quản lý danh mục khai.`),
-          chon: (q) => { if (coQuyenThem) setDangThem(q.trim()); },
+        chan={duocThem && chinh ? {
+          onEnter: () => vao.current?.(),
+          render: (q, dong) => {
+            if (!q.trim() || khop(q)) return null;
+            if (!coQuyenThem) {
+              return <div className="dvt-dm__ghi">{tenMatHang} chưa có đơn vị này, nhờ người quản lý danh mục khai.</div>;
+            }
+            return (
+              <KhoiThemTaiCho
+                key={q.trim()}
+                chu={q.trim()} chinh={chinh} tenMatHang={tenMatHang}
+                co={danhMucDonVi.filter((d) => !options.some((o) => chuan(o.value) === chuan(d.ma)))}
+                vao={vao}
+                onDong={dong}
+                onThem={onThem} onNapLai={onNapLai}
+                onXong={(ma, dsMoi) => { dong(); onChon(ma, dsMoi); }}
+              />
+            );
+          },
         } : undefined}
       />
-      {dangThem !== null && chinh && (
-        <KhoiThemTaiCho
-          chu={dangThem} chinh={chinh} tenMatHang={tenMatHang}
-          co={danhMucDonVi.filter((d) => !options.some((o) => chuan(o.value) === chuan(d.ma)))}
-          onDong={() => setDangThem(null)}
-          onThem={onThem} onNapLai={onNapLai}
-          onXong={(ma, dsMoi) => { setDangThem(null); onChon(ma, dsMoi); }}
-        />
-      )}
     </div>
   );
 }
 
-function KhoiThemTaiCho({ chu, chinh, tenMatHang, co, onDong, onThem, onNapLai, onXong }: {
+function KhoiThemTaiCho({ chu, chinh, tenMatHang, co, vao, onDong, onThem, onNapLai, onXong }: {
   chu: string;
   chinh: { ma: string; ten: string };
   tenMatHang: string;
   /** Đơn vị của danh mục Đơn vị mà mặt hàng chưa có. */
   co: DonViDanhMuc[];
+  vao: { current: (() => void) | null };
   onDong: () => void;
   onThem: Props["onThem"];
   onNapLai?: Props["onNapLai"];
@@ -110,15 +117,23 @@ function KhoiThemTaiCho({ chu, chinh, tenMatHang, co, onDong, onThem, onNapLai, 
 }) {
   const k = boDau(chu);
   const ung = useMemo(() => co.filter((d) => boDau(d.ten).includes(k) || boDau(d.ma).includes(k)), [co, k]);
-  const [chon, setChon] = useState(0);
   const [daChon, setDaChon] = useState<DonViDanhMuc | null>(ung.length === 1 ? ung[0] : null);
   const [so, setSo] = useState("");
   const [loi, setLoi] = useState<string | null>(null);
   const [dangLuu, setDangLuu] = useState(false);
   const oSo = useRef<HTMLInputElement>(null);
-  const goc = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { (daChon ? oSo.current : goc.current)?.focus(); }, [daChon]);
+  // Enter ở ô tìm: đã rõ đơn vị thì nhảy sang ô tỷ lệ, còn nhiều đơn vị khớp thì lấy đơn vị đầu.
+  useEffect(() => {
+    vao.current = () => {
+      if (daChon) { oSo.current?.focus(); return; }
+      if (ung[0]) { doiFocus.current = true; setDaChon(ung[0]); }
+    };
+    return () => { vao.current = null; };
+  }, [vao, daChon, ung]);
+  // Chỉ nhảy sang ô tỷ lệ khi người dùng bấm Enter / chọn đơn vị; tự khớp một đơn vị lúc đang gõ thì KHÔNG cướp focus.
+  const doiFocus = useRef(false);
+  useEffect(() => { if (daChon && doiFocus.current) { doiFocus.current = false; oSo.current?.focus(); } }, [daChon]);
 
   const luu = async () => {
     if (!daChon || dangLuu) return;
@@ -143,26 +158,23 @@ function KhoiThemTaiCho({ chu, chinh, tenMatHang, co, onDong, onThem, onNapLai, 
   };
 
   const phim = (e: KeyboardEvent) => {
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onDong(); return; }
-    if (daChon) { if (e.key === "Enter") { e.preventDefault(); void luu(); } return; }
-    if (e.key === "ArrowDown") { e.preventDefault(); setChon((c) => Math.min(c + 1, ung.length - 1)); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setChon((c) => Math.max(c - 1, 0)); }
-    else if (e.key === "Enter" && ung[chon]) { e.preventDefault(); setDaChon(ung[chon]); }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onDong(); }
+    else if (e.key === "Enter" && daChon) { e.preventDefault(); e.stopPropagation(); void luu(); }
   };
 
   return (
-    <div className="dvt-dm__them" ref={goc} tabIndex={-1} onKeyDown={phim} role="group"
+    <div className="dvt-dm__them" onKeyDown={phim} role="group"
       aria-label={`Thêm đơn vị vào danh mục ${tenMatHang}`}>
       <div className="dvt-dm__tieu">Thêm vào danh mục {tenMatHang}</div>
       {ung.length === 0 ? (
         <div className="dvt-dm__ghi">Chưa có đơn vị này trong danh mục Đơn vị.</div>
       ) : !daChon ? (
-        <ul className="dvt-dm__ds" role="listbox">
-          {ung.map((d, i) => (
-            <li key={d.ma} role="option" aria-selected={i === chon} className={i === chon ? "is-on" : ""}
-              onMouseDown={(e) => { e.preventDefault(); setDaChon(d); }}>{d.ten}</li>
+        <div className="dvt-dm__goiy">
+          {ung.map((d) => (
+            <button type="button" key={d.ma} className="dvt-dm__goiy-nut" onClick={() => { doiFocus.current = true; setDaChon(d); }}>{d.ten}</button>
           ))}
-        </ul>
+          <span className="dvt-dm__phim"><kbd>Enter</kbd>chọn {ung[0].ten}</span>
+        </div>
       ) : (
         <div className="dvt-dm__hang">
           <span>1 {daChon.ten} =</span>
@@ -200,22 +212,24 @@ export function ChipTyLeDong({ ten, chinhTen, quyDoi, tyLeDanhMuc, onDat }: {
   if (sua) {
     return (
       <div className="dfa-duoi dfa-tyle">
-        <span>1 {ten} =</span>
-        <OGoDinhDang className="dfa-ty-le" inputMode="decimal" autoFocus
-          aria-label={`Tỷ lệ 1 ${ten} bằng bao nhiêu ${chinhTen}`}
-          value={chu}
-          onChange={(e) => { setChu(e.target.value); onDat(docTyLe(e.target.value)); }}
-          onBlur={() => setSua(false)}
-          onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setSua(false); } }} />
-        <span>{chinhTen}</span>
+        <span className="dvt-dm__dong">
+          <span>1 {ten} =</span>
+          <OGoDinhDang className="dfa-ty-le" inputMode="decimal" autoFocus
+            aria-label={`Tỷ lệ 1 ${ten} bằng bao nhiêu ${chinhTen}`}
+            value={chu}
+            onChange={(e) => { setChu(e.target.value); onDat(docTyLe(e.target.value)); }}
+            onBlur={() => setSua(false)}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setSua(false); } }} />
+          <span>{chinhTen}</span>
+        </span>
         {chipKhac}
       </div>
     );
   }
   return (
     <div className="dfa-duoi dfa-tyle">
-      <span className="dvt-dm__chip">
-        1 {ten} = {soViet(dang)} {chinhTen}
+      <span className="dvt-dm__dong">
+        <span>1 {ten} = {soViet(dang)} {chinhTen}</span>
         <button type="button" className="dvt-dm__but" aria-label={`Sửa tỷ lệ 1 ${ten}`}
           onClick={() => { setChu(soViet(dang)); setSua(true); }}>
           <Pencil size={11} aria-hidden="true" />

@@ -6,7 +6,7 @@
 // `portal`: render the popover in a portal at document.body (position: fixed at the trigger)
 // so it is NOT clipped by a scrolling parent — use it inside modals. Inline (default) keeps
 // the simpler absolute popover and does not close on page scroll.
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { khopGanDung } from "../utils/timGanDung";
 import "./select.css";
@@ -68,6 +68,14 @@ interface SelectProps<T extends SelectValue> {
     /** Chỉ hiện dòng khi hàm này trả true cho chuỗi đang gõ (vd chỉ khi chữ gõ không khớp lựa chọn nào). Bỏ trống: luôn hiện. */
     hien?: (query: string) => boolean;
   };
+  /** Chân TUỲ BIẾN nổi ở đáy danh sách (khối thêm đơn vị tại chỗ của ô ĐVT đơn mua). `render` nhận chuỗi đang gõ
+   *  và hàm `dong` để đóng danh sách; trả null thì không có chân. Phím Enter ở ô tìm mà không còn lựa chọn
+   *  nào thì gọi `onEnter` (không đóng danh sách) để chân nhận focus. Chân nằm TRONG popover nên bấm vào đó
+   *  không bị coi là bấm ra ngoài. */
+  chan?: {
+    render: (query: string, dong: () => void) => ReactNode;
+    onEnter?: (query: string) => void;
+  };
 }
 
 export function Select<T extends SelectValue>({
@@ -87,6 +95,7 @@ export function Select<T extends SelectValue>({
   className,
   listClassName,
   hanhDong,
+  chan,
 }: SelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -186,6 +195,7 @@ export function Select<T extends SelectValue>({
   // Dòng hành động đứng sau dòng cuối: chỉ số `shown.length`.
   const coHanhDong = !!hanhDong && (hanhDong.hien ? hanhDong.hien(query) : true);
   const iHanhDong = coHanhDong ? shown.length : -1;
+  const chanNode = chan ? chan.render(query, () => setOpen(false)) : null;
   function choose(i: number) {
     if (i === iHanhDong && hanhDong) {
       setOpen(false);
@@ -221,6 +231,7 @@ export function Select<T extends SelectValue>({
       setActive((a) => Math.max(a - 1, 0));
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
+      if (chanNode && chan?.onEnter && shown.length === 0 && !coHanhDong) { chan.onEnter(query); return; }
       choose(active);
     } else if (e.key === "Tab") {
       setOpen(false);
@@ -329,6 +340,9 @@ export function Select<T extends SelectValue>({
         </li>
         </Fragment>
       ))}
+      {chanNode && (
+        <li className="sel__chan" role="presentation" onMouseDown={(e) => e.stopPropagation()}>{chanNode}</li>
+      )}
       {hanhDong && coHanhDong && (
         <li
           id={`${listId}-${iHanhDong}`}

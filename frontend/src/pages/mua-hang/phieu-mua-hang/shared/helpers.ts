@@ -147,9 +147,12 @@ export function canTyLe(
   ds: DonViDungDuoc[] | undefined,
   chinh: string | null | undefined,
 ): boolean {
-  const u = maDv(line.unit);
   const c = maDv(chinh);
-  if (line.hang_loai !== "vat_tu" || !u || !c || !ds) return false;
+  if (line.hang_loai !== "vat_tu" || !maDv(line.unit) || !c || !ds) return false;
+  // Dòng yêu cầu có thể ghi đơn vị bằng TÊN ("cuộn") còn danh mục ghi bằng mã ("cuon"): quy về mã trước khi so,
+  // không thì dòng đã đúng đơn vị kho vẫn hiện ô "1 cuộn = [ ]" cho tới khi chọn nhà cung cấp.
+  const t = maDv(line.unit);
+  const u = maDv(ds.find((d) => maDv(d.ma) === t || maDv(d.ten) === t)?.ma) || t;
   return u !== c && traDonVi(ds, u)?.goc !== c;
 }
 

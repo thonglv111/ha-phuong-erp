@@ -12,6 +12,7 @@ import { useCan } from "../../../../auth/permissions";
 import { Button } from "../../../../components/Button";
 import { ChonNgay } from "../../../../components/ChonNgay";
 import { OGoDinhDang } from "../../../../components/OGoDinhDang";
+import { Select } from "../../../../components/Select";
 import { Icon } from "../../../../components/Icons";
 import { KhungKho } from "../../../../components/kho-giay/KhungKho";
 import { NganPhai } from "../../../ke-toan/shared/NganPhai";
@@ -424,12 +425,12 @@ export function PurchaseFormDrawer({
             />
           </label>
           {soKho && (
-            <div className="dfa-duoi dfa-duoi--1" title="Số kho sẽ nhận, thủ kho chốt lại lúc nhập kho">
+            <div className="dfa-duoi dfa-duoi--1">
               = {soKho.so.toLocaleString("vi-VN", { maximumFractionDigits: soKho.chu_so })} {soKho.ten}
             </div>
           )}
           {chon && line.de_nghi && (
-            <div className="dfa-duoi dfa-duoi--1" title="Số lượng bộ phận đề nghị, trước khi đổi đơn vị theo nhà cung cấp">
+            <div className="dfa-duoi dfa-duoi--1">
               Đề nghị {line.de_nghi.so > 0 ? so(line.de_nghi.so) : "?"} {tenDonVi(line.de_nghi.unit) ?? line.de_nghi.unit}
             </div>
           )}
@@ -450,15 +451,14 @@ export function PurchaseFormDrawer({
             </div>
           )}
           {choGiaM2 && (
-            <select
+            <Select<string>
+              portal
               className="kna-o dfa-vat"
-              aria-label={`Tính giá theo ${line.item_name}`}
+              ariaLabel={`Tính giá theo ${line.item_name}`}
               value={line.gia_theo === "m2" ? "m2" : "to"}
-              onChange={(e) => setLine(index, { gia_theo: e.target.value === "m2" ? "m2" : null })}
-            >
-              <option value="to">đ/tờ</option>
-              <option value="m2">đ/m²</option>
-            </select>
+              onChange={(v) => setLine(index, { gia_theo: v === "m2" ? "m2" : null })}
+              options={[{ value: "to", label: "đ/tờ" }, { value: "m2", label: "đ/m²" }]}
+            />
           )}
           {chon && line.gia_theo === "m2" && line.expected_unit_price > 0 && (
             <div className="dfa-duoi" title="Giá một tờ theo khổ mua">= {so(donGiaDvt(line))} đ/tờ</div>
@@ -470,17 +470,16 @@ export function PurchaseFormDrawer({
           )}
         </td>
         <td className="n">
-          <select
+          <Select<number>
+            portal
             className="kna-o dfa-vat"
-            aria-label="Thuế GTGT phần trăm"
+            ariaLabel="Thuế GTGT phần trăm"
             disabled={!chon}
-            value={line.vat_percent ?? 0}
-            onChange={(e) => setLine(index, { vat_percent: Number(e.target.value) })}
-          >
-            {[...new Set([...MUC_VAT, Number(line.vat_percent) || 0])].sort((a, b) => a - b).map((v) => (
-              <option key={v} value={v}>{v} %</option>
-            ))}
-          </select>
+            value={Number(line.vat_percent) || 0}
+            onChange={(v) => setLine(index, { vat_percent: v })}
+            options={[...new Set([...MUC_VAT, Number(line.vat_percent) || 0])].sort((a, b) => a - b)
+              .map((v) => ({ value: v, label: `${v} %` }))}
+          />
         </td>
         <td className="n">
           {thanhTien != null && chon ? (

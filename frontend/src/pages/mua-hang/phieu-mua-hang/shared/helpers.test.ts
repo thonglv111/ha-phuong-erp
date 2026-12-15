@@ -266,6 +266,8 @@ describe("dòng bảng Đơn vị chuyển đổi có tỷ lệ danh mục (ch�
   it("canTyLe false khi danh mục đã khai tỷ lệ, true khi chưa khai", () => {
     expect(canTyLe({ hang_loai: "vat_tu", unit: "thung" }, ds, "cuon")).toBe(false);
     expect(canTyLe({ hang_loai: "vat_tu", unit: "kien" }, ds, "cuon")).toBe(true);
+    // Dòng yêu cầu ghi đơn vị bằng TÊN: đã đúng đơn vị kho thì không đòi tỷ lệ.
+    expect(canTyLe({ hang_loai: "vat_tu", unit: "cuộn" }, [{ ...ds[0], ten: "cuộn" }, ...ds.slice(1)], "cuon")).toBe(false);
   });
 
   it("đổi cuộn sang thùng: chép tỷ lệ 50, số 70, giá 450.000", () => {
