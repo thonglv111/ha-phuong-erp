@@ -163,3 +163,18 @@ def test_kiem_ma_hoi_truoc_bo_qua_chinh_dong_dang_sua(client):
     assert hoi("giay", "km-1", id=g["id"]).json() == {"trung": False, "thong_bao": None}   # chính nó
     assert hoi("giay", "km-2", id=g["id"]).json()["trung"] is True                          # của Vật tư khác
     assert hoi("giay", "km-3").json()["trung"] is False
+
+
+def test_cot_chup_ma_vat_tu_o_lenh_va_bai_ghep_chua_du_ma_45_ky_tu():
+    """Mã danh mục rộng 50 (mã MISA); cột chụp mã lúc lập lệnh / bài ghép không được hẹp hơn, nếu không
+    Postgres từ chối mã 31 đến 50 ký tự (SQLite không giữ độ dài nên test này khoá ở mô hình)."""
+    from app.models.bai_ghep_cong_doan import BaiGhepCongDoanVatTu
+    from app.models.lsx import LsxCongDoanVatTu
+    from app.models.vat_lieu_kho import GiayNguyen, VatTuInAn
+
+    ma_45 = "M" * 45
+    for model in (LsxCongDoanVatTu, BaiGhepCongDoanVatTu):
+        rong = model.__table__.c.vat_tu_ma_snapshot.type.length
+        assert rong >= len(ma_45), (model.__name__, rong)
+        for goc in (GiayNguyen, VatTuInAn):
+            assert rong >= goc.__table__.c.ma.type.length, (model.__name__, goc.__name__)
