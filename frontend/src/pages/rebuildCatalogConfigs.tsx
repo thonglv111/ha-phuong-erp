@@ -402,10 +402,10 @@ export const CFG_CONG_DOAN: CatalogConfig = {
 
     // ── Nguồn nuôi thẳng thời lượng bước ở Lệnh sản xuất ──────────────────────────────────────
     { key: "requires_tooling", label: "Bước này cần khuôn", type: "checkbox",
-      group: "Khuôn & dụng cụ",},
-    { key: "tooling_types", label: "Loại khuôn", type: "tick-nhieu", group: "Khuôn & dụng cụ",
+      group: "Khuôn & phim", satNhan: true },
+    { key: "tooling_types", label: "Loại khuôn", type: "tick-nhieu", group: "Khuôn & phim",
       options: mapOpt(LOAI_KHUON_CHON), nhanCu: LOAI_KHUON_CU, showIf: (f) => !!f.requires_tooling,
-      hint: "Tick mọi loại khuôn bước này dùng, vd bế đứt kèm bế nổi." },
+      hint: "Chọn tất cả loại bước này dùng, ví dụ bế đứt cùng bế nổi." },
     // Bảng "Đầu việc và định mức của tổ" GỠ 18/09/2026 (mg `0320`) — công đoạn là CÔNG NGHỆ, việc
     // của tổ khai ở danh mục Công việc khoán. Tab "Vật tư" (nền BOM) cũng GỠ 12/12/2026.
     // Ô "Máy làm được công đoạn này" (nhóm máy) GỠ 22/10/2026: máy đi theo TỔ đã tick (mg `0435`).
@@ -976,9 +976,9 @@ export const CFG_KHO_HANG: CatalogConfig = {
 // phẩm; đơn lặp lại thì lôi khuôn cũ ra dùng. Đủ để TÌM LẠI: tên + khách + loại + kích thước.
 // Mã KB-#### tự sinh; xóa mềm giữ dấu vết.
 export const CFG_KHUON_BE: CatalogConfig = {
-  // Nhan đề "Khuôn" (18/09/2026). `prefix`, `nhatKyLoai` và `moduleQuyen` GIỮ NGUYÊN chuỗi
+  // Nhan đề "Khuôn & phim" (15/12/2026, trước là "Khuôn"): danh mục có cả FIM. `prefix`, `nhatKyLoai` và `moduleQuyen` GIỮ NGUYÊN chuỗi
   // `khuon_be`, xem cảnh báo ngay dưới.
-  title: "Khuôn",
+  title: "Khuôn & phim",
   // ⚠️ `khuon_be` KHÔNG có tiền tố `dm_` như 9 màn kia — đây là chuỗi ĐANG NẰM TRONG bảng
   // `role_permissions` của DB thật (khớp `components/Sidebar.tsx`). Đổi cho "nhất quán" là mọi vai
   // mất sạch quyền màn này.

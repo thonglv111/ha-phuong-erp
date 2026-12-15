@@ -370,7 +370,7 @@ KHO_HANG = CatalogExcelSpec(
 # ======================================================================================
 
 KHUON_BE = CatalogExcelSpec(
-    loai="khuon_be", tieu_de="Khuôn bế", repo_cls=KhuonBeRepository,
+    loai="khuon_be", tieu_de="Khuôn & phim", repo_cls=KhuonBeRepository,
     cot=(
         Cot("Mã", "ma"),
         Cot("Tên", "ten", rong=32),

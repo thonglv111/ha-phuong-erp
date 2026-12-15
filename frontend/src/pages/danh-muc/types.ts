@@ -72,6 +72,8 @@ export interface FieldDef {
   hint?: string | ((form: Record<string, unknown>) => string);
   group?: string;               // nhóm section trong drawer
   showIf?: (form: Record<string, unknown>) => boolean;  // ẩn/hiện field theo giá trị khác
+  /** Ô bật/tắt (`checkbox`): công tắc đứng SÁT nhãn bên trái thay vì đẩy ra mép phải. */
+  satNhan?: boolean;
   default?: unknown;            // prefill khi TẠO MỚI (giá trị thật, không phải placeholder "0")
   /** Prefill khi TẠO MỚI, TÍNH TỪ form đang gõ — và tính LẠI mỗi khi form đổi, CHỪNG NÀO người
    *  khai chưa tự sửa ô này (sửa rồi, kể cả xoá trắng, thì máy thôi đụng vào).

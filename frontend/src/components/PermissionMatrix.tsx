@@ -796,7 +796,7 @@ const MODULE_HINTS: Record<string, string> = {
   hang_thuong_mai:
     "Xem: danh sách hàng mua về bán lại (không qua sản xuất); tìm được hàng khi tạo đơn thương mại. Thao tác: thêm, sửa, xoá, ngừng / dùng lại mặt hàng.",
   khuon_be:
-    "Xem: danh mục khuôn, xuất Excel. Thao tác: thêm, sửa, xoá, ngừng / dùng lại, nhập Excel.",
+    "Xem: danh mục khuôn và phim, xuất Excel. Thao tác: thêm, sửa, xoá, ngừng / dùng lại, nhập Excel.",
   dm_kho_hang:
     "Xem: các kho đã khai báo, xuất Excel. Thao tác: thêm, sửa, xoá, ngừng / dùng lại kho, nhập Excel.",
   dm_kcs_tieu_chi:

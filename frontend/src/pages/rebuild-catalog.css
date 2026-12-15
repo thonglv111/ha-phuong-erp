@@ -1587,20 +1587,6 @@
   grid-column: span 2;
 }
 
-/* Chọn nhiều từ danh sách ngắn (Loại khuôn của công đoạn). */
-.rc-tick-nhieu {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-}
-
-.rc-tick-nhieu__muc {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-}
-
 @media (max-width: 640px) {
   .rc-field--full {
     grid-column: span 1;
@@ -1620,6 +1606,11 @@
 }
 .rc-field--check > .rc-field__hint {
   flex-basis: 100%;
+}
+/* Công tắc đứng SÁT nhãn (cờ `satNhan` của ô): nhãn và công tắc là một cặp, không đẩy hai đầu hàng. */
+.rc-field--sat {
+  justify-content: flex-start;
+  column-gap: 16px;
 }
 
 .rc-field__label {

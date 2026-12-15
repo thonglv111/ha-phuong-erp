@@ -328,7 +328,7 @@ export function CatalogDrawer({ config, existing, onClose, onSaved }: {
     // focus vào ô đầu tiên.
     const Tag = f.type === "formula" || f.type === "bands" || f.type === "chuan_bi_khoan" || f.type === "lich_bao_tri" || f.type === "viec-phat-sinh" || f.type === "khoan-cong-doan" || f.type === "don-vi-them" || f.type === "don-vi-chuyen-doi" || f.type === "gia-ban-dvt" || f.type === "don-vi-ban-gia" || f.type === "khach-hang" || f.type === "tai-khoan" || f.type === "tick-nhieu" ? "div" : "label";
     return (
-      <Tag className={`rc-field${f.type === "checkbox" ? " rc-field--check" : ""}${isFullWidth ? " rc-field--full" : ""}${f.type === "don-vi-them" ? " rc-field--dvn" : ""}`} key={f.key}>
+      <Tag className={`rc-field${f.type === "checkbox" ? " rc-field--check" : ""}${f.type === "checkbox" && f.satNhan ? " rc-field--sat" : ""}${isFullWidth ? " rc-field--full" : ""}${f.type === "don-vi-them" ? " rc-field--dvn" : ""}`} key={f.key}>
         {cleanLabel && <span className="rc-field__label">{cleanLabel}{f.required ? " *" : ""}</span>}
         {f.type === "lich_bao_tri" ? (
           <LichBaoTriField value={Array.isArray(form[f.key]) ? (form[f.key] as LichBaoTriRow[]) : []}
