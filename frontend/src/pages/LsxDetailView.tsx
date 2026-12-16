@@ -1073,7 +1073,7 @@ export function LsxDetailView({
           <div className="khsx-kpi-tile">
             <span className="khsx-kpi-tile__label">Giấy nguyên</span>
             <span className="khsx-kpi-tile__val">
-              {num(d.so_to_nguyen)} <small>{dvToNguyen}</small>
+              {num(d.bai_ghep?.to_nguyen_can ?? d.so_to_nguyen)} <small>{dvToNguyen}</small>
             </span>
           </div>
           )}
@@ -1513,7 +1513,7 @@ export function LsxDetailView({
                         ra hai dòng "SỐ TỜ CHẠY MÁY KẾ HOẠCH" và "SỐ TỜ CHẠY MÁY" cùng một con số —
                         nhìn như một chỗ bị lặp, trong khi chúng là hai chặng khác nhau. */}
                     <KVSoDv k="Tờ in chạy máy" dv={dvTo} v={d.bai_ghep?.so_to_tot ?? d.so_to_ke_hoach} />
-                    <KVSoDv k="Giấy nguyên lấy kho" dv={dvToNguyen} v={d.so_to_nguyen} />
+                    <KVSoDv k="Giấy nguyên lấy kho" dv={dvToNguyen} v={d.bai_ghep?.to_nguyen_can ?? d.so_to_nguyen} />
                     <KVSoDv
                       k={laSach ? "Số tay mỗi cuốn" : "Số tờ mỗi sản phẩm"}
                       dv={laSach ? dvTay : dvTo}

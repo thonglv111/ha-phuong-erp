@@ -3507,7 +3507,7 @@ export interface LsxBaiGhep {
   giay_id: number | null; kho_in_dai: number | null; kho_in_rong: number | null;
   so_con_tren_to: number;
   /** Số tờ cả bài chạy máy (`so_to_tot`) và số tờ phải cấp gồm hao (`tong_to`). Thiếu ở bản máy chủ cũ. */
-  so_to_tot?: number; tong_to?: number;
+  so_to_tot?: number; tong_to?: number; to_nguyen_can?: number;
   /** `lsx_step_key → bước chung đang ĐÈ lên nó`. Màn lệnh phải nói được CẢ HAI số ("bài cấp
    *  1.480 tờ · phần lệnh này 987 tờ"), không thì người sửa máy ở đây mà không biết máy thật
    *  nằm ở bài. Không còn `buoc_in_step_key`: bài gộp cả CTP/cán/bế, không riêng bước in. */

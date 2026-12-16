@@ -3395,6 +3395,7 @@ class LsxService:
             "kho_in_dai": bg.kho_in_dai, "kho_in_rong": bg.kho_in_rong,
             "so_con_tren_to": tv.so_con_tren_to,
             "so_to_tot": int(so_to["so_to_tot"]), "tong_to": int(so_to["tong_to"]),
+            "to_nguyen_can": int(so_to["to_nguyen_can"]),
             "buoc_bi_de": de_len,
         }
 

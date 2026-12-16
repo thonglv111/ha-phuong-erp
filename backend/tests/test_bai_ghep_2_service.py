@@ -470,6 +470,7 @@ def test_lenh_trong_bai_noi_so_to_va_may_cua_bai_go_ra_ve_so_rieng(
     assert kh["may_ten"] == "Máy của bài" and kh["may_id"] == may.id
     so_to = svc.tinh_so_to(svc._get(bg.id), svc._lsx_map(svc._get(bg.id)))
     assert kh["so_to_tot"] == so_to["so_to_tot"] > 0
+    assert kh["to_nguyen_can"] == so_to["to_nguyen_can"] > 0
     assert kh["so_con_tren_to"] == svc._get(bg.id).thanh_viens[0].so_con_tren_to
     assert (a.so_to_ke_hoach, b.so_to_ke_hoach) == so_to_rieng, "số kế hoạch riêng của lệnh giữ nguyên"
 
