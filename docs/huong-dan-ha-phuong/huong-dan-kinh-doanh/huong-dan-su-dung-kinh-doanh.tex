@@ -79,7 +79,7 @@
 {\tieude\small\color{xamchu} ERP Hà Phương}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn sử dụng phòng Kinh doanh}\par\vspace{4pt}
 {\small Tính giá, báo giá, đơn hàng bán, theo dõi sản xuất, xuất hàng, hoá đơn}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 30/11/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 16/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu cho Trợ lý kinh doanh và Sale, dùng hằng ngày. Đi theo đúng đường một đơn hàng: khách hỏi giá, lập phiếu
@@ -129,9 +129,9 @@ gõ phí khuôn làm mới, Kế hoạch sản xuất lấy lại danh sách đ�
 hàng bán.
 
 Một việc không cần cho tính giá nhưng phải xong trước khi đơn đầu tiên xuống xưởng: có người giữ quyền
-\oo{Thao tác} ở màn KCS, xem \kb{danh-muc-kcs-quyen}{Ai được kiểm KCS}. Thành phẩm chỉ vào kho khi KCS kiểm xong và
-gửi sang. Chưa ai có quyền này thì đơn đứng mãi ở dòng \q{Chờ KCS gửi thành phẩm sang kho} và không xuất hàng
-được. \kbn{danh-muc-kcs}{Tiêu chí KCS} thì không bắt buộc, thiếu tiêu chí KCS vẫn kiểm được.
+\oo{Ghi sản lượng} ở màn Sản xuất tại xưởng, xem \kb{danh-muc-san-xuat-xuong-quyen}{Ai làm việc ở màn Sản xuất tại
+xưởng}. Thành phẩm chỉ vào kho khi xưởng bấm \oo{Gửi nhập kho} ở công đoạn cuối. Chưa ai có quyền này thì đơn đứng
+mãi ở dòng \q{Chờ gửi nhập kho} và không xuất hàng được.
 
 Khai xong thì lập thử một phiếu mẫu và so với giá tính tay, theo \kb{kinh-doanh-kiem}{Kiểm bằng một phiếu tính giá
 mẫu}.
@@ -159,8 +159,8 @@ dõi để trả lời khách:
 
 \begin{itemize}
 \item Kế toán thu cọc (bước 6), ghi hóa đơn bán (15), thu tiền (16).
-\item Kế hoạch sản xuất lên lệnh, lo vật tư, xếp lịch máy (7 đến 9). Tổ sản xuất chạy công đoạn, KCS kiểm hàng,
-kho nhận thành phẩm (10 đến 12).
+\item Kế hoạch sản xuất lên lệnh, lo vật tư, xếp lịch máy (7 đến 9). Tổ sản xuất chạy công đoạn rồi gửi
+nhập kho, kho nhận thành phẩm (10 đến 12).
 \item Kho soạn hàng, lập phiếu xuất và ghi sổ (14).
 \end{itemize}
 
@@ -778,13 +778,15 @@ cho biết lệnh đang ở bước nào, cột \oo{Vướng mắc} báo lệnh 
 \so{2} Dòng tóm tắt, ví dụ \q{Xưởng đang chạy 3 lệnh}: xưởng đang chạy mấy lệnh của đơn, kèm nhãn đơn gấp nếu có.
 \so{3} \oo{Mở Lệnh sản xuất} để xem chi tiết từng công đoạn (cần quyền xem Lệnh sản xuất).
 
-Khi lệnh đã chạy xong các công đoạn, dòng tóm tắt nói hàng đang ở khâu KCS hay kho:
+Khi lệnh đã chạy xong các công đoạn, dòng tóm tắt nói hàng đang ở xưởng hay kho:
 
 \begin{itemize}
-\item \q{Chờ KCS gửi thành phẩm sang kho}: hàng đã làm xong, đang chờ KCS kiểm rồi gửi sang kho. Báo khách hàng
-đang kiểm lần cuối. Dòng này đứng lâu thì hỏi người làm KCS.
-\item \q{Kho chưa nhận \ldots{} KCS đã gửi}, ví dụ \q{Kho chưa nhận 1.000 hộp Hộp thuốc KCS đã gửi}: KCS kiểm xong
-và đã gửi, thủ kho chưa nhận vào kho. Hỏi thủ kho.
+\item \q{Chờ gửi nhập kho}: hàng đã làm xong, xưởng chưa bấm gửi sang kho. Dòng này đứng lâu thì hỏi người nhập
+sản lượng ở xưởng.
+\item \q{Kho chưa nhận \ldots{} xưởng đã gửi}, ví dụ \q{Kho chưa nhận 1.000 hộp Hộp thuốc xưởng đã gửi}: xưởng đã
+gửi, thủ kho chưa nhận vào kho. Hỏi thủ kho.
+\item Cột \oo{Đang ở} ghi \oo{Làm thiếu}, ví dụ \q{xưởng làm xong, thiếu 2.000 cái}: mọi công đoạn đã kết thúc, kho đã
+nhận hết mà chưa đủ số đặt. Hỏi Kế hoạch sản xuất có làm bù không.
 \end{itemize}
 
 Hạn giao cam kết ở bên phải dòng tóm tắt, quá hạn thì có chữ đỏ \q{quá hạn giao}.
@@ -809,8 +811,8 @@ Cột \oo{Đang vướng} ghi lý do, ví dụ \q{Đã quá hạn giao}, \q{Thi�
 \so{2} Bước đang làm của mặt hàng, ví dụ Hộp quà bồi cứng đang Cán màng, bước 3 trên 7.
 
 \so{3} Hạn giao, ngày dự kiến xong và lúc đơn xuống xưởng. Đơn chậm thì có thêm dòng \oo{Đang vướng} nói lý do.
-\q{KCS không đạt} nghĩa là có lần KCS kết luận cả lượt kiểm không đạt. Hàng lỗi bị trừ khỏi số đạt nên đơn có thể
-thiếu, Kế hoạch sản xuất quyết định làm bù hay không. Hỏi Kế hoạch sản xuất trước khi hẹn lại ngày giao với khách.
+Hàng hỏng xưởng ghi riêng, không tính vào số làm được, nên đơn có thể thiếu; Kế hoạch sản xuất quyết định làm bù hay
+không. Hỏi Kế hoạch sản xuất trước khi hẹn lại ngày giao với khách.
 
 \so{4} \oo{Giao hàng}: đã xuất hàng chưa, còn bao nhiêu chưa xuất.
 

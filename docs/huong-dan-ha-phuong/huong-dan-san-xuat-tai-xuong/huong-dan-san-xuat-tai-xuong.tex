@@ -66,11 +66,12 @@
 {\tieude\small\color{xamchu} ERP Hà Phương}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn Sản xuất tại xưởng}\par\vspace{4pt}
 {\small Dành cho quản đốc và kế toán nhập liệu ở xưởng}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 15/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 16/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Màn \duong{Sản xuất > Sản xuất tại xưởng} dành cho xưởng làm việc ngay trên một lệnh sản xuất: quản đốc bắt đầu và
-kết thúc công đoạn và xin vật tư; kế toán nhập liệu nhập sản lượng từ phiếu giấy của xưởng. Màn này chỉ có khi phân hệ
+kết thúc công đoạn, nhận khuôn và xin vật tư; kế toán nhập liệu nhập sản lượng từ phiếu giấy của xưởng và gửi thành
+phẩm sang kho. Màn này chỉ có khi phân hệ
 \oo{Sản xuất tại xưởng} được bật; khi đó hai màn \duong{Kế hoạch} và \duong{Việc của tổ} không còn trên thanh bên. Ai thấy
 nút nào do ma trận quyền quyết định (xem \kbn{danh-muc-san-xuat-xuong-quyen}{tài liệu cấu hình, mục Ai làm việc ở màn Sản xuất tại xưởng}).
 
@@ -96,8 +97,8 @@ này, quý này, năm nay, 12 tháng qua hoặc \oo{Tuỳ chọn} một khoảng
 
 \so{3} Nút \oo{Lọc} mở bốn điều kiện: \oo{Trạng thái}, \oo{Cần lo}, \oo{Khách hàng}, \oo{Công đoạn đang làm}. Chọn một
 điều kiện thì hiện các giá trị kèm số lệnh, bấm là lọc ngay. \oo{Cần lo} có ba giá trị: \oo{Có việc cần ghi} (công đoạn
-đang làm còn chỗ ghi sản lượng), \oo{Chờ vật tư} (có đề nghị vật tư chưa xong), \oo{Lỗi KCS chờ xem} (KCS báo lỗi mà
-chưa ai xem). \oo{Khách hàng} và \oo{Công đoạn đang làm} có ô gõ tìm. Điều kiện đã chọn hiện thành khối dưới thanh lọc,
+đang làm còn chỗ ghi sản lượng), \oo{Chờ vật tư} (có đề nghị vật tư chưa xong), \oo{Chưa gửi kho} (công đoạn cuối
+còn số làm được mà chưa gửi nhập kho). \oo{Khách hàng} và \oo{Công đoạn đang làm} có ô gõ tìm. Điều kiện đã chọn hiện thành khối dưới thanh lọc,
 bấm dấu × để bỏ, hoặc \oo{Xoá bộ lọc} để bỏ hết. Bộ lọc nằm trên đường dẫn: gửi đường dẫn cho người khác là họ thấy đúng
 danh sách đó.
 
@@ -106,8 +107,7 @@ danh sách đó.
 
 Các cột: \oo{Mã lệnh} (kèm thẻ \oo{Gấp}), \oo{Ngày tạo}, \oo{Sản phẩm}, \oo{Khách hàng}, \oo{Số lượng}, \oo{Hạn giao},
 \oo{Bước đang làm}, \oo{Trạng thái}, \oo{Vật tư}, \oo{Ghi chú}. Cột \oo{Bước đang làm} cho biết công đoạn hiện tại và số
-bước đã xong trên tổng số bước, ví dụ \q{xong 2/7}; lệnh xong hết hiện \q{xong 5/5}. Cột \oo{Trạng thái} có thêm thẻ
-\oo{Lỗi KCS} khi còn lỗi chưa ai xem, kể cả lệnh đã hoàn thành. Cột \oo{Vật tư} hiện \oo{Chưa xin vật tư}, \oo{Chờ kho},
+bước đã xong trên tổng số bước, ví dụ \q{xong 2/7}; lệnh xong hết hiện \q{xong 5/5}. Cột \oo{Vật tư} hiện \oo{Chưa xin vật tư}, \oo{Chờ kho},
 \oo{Kho đang soạn} hoặc \oo{Kho cấp thiếu} khi vật tư chưa sẵn sàng. Cột \oo{Ghi chú} là dặn dò của công đoạn đang làm.
 Chân bảng có phân trang, mặc định 25 lệnh một trang, và tổng số lệnh.
 
@@ -130,7 +130,7 @@ công nghệ}.
 \so{2} Tuyến công đoạn: mỗi công đoạn một nút tròn, nối nhau bằng vạch ngắn, dưới nút là tên công đoạn và trạng thái
 bằng chữ. Nút xanh lá có dấu tích là \oo{Xong}; nút xanh lam là \oo{Đang làm}; nút vàng là \oo{Tạm dừng}; nút viền đậm
 là \oo{Có hàng} (đã có hàng, chưa bắt đầu); nút viền đứt là chưa có hàng, chỉ có tên; nút tím là \oo{Gia công ngoài}.
-Vạch nối xanh khi công đoạn trước đã xong. Công đoạn có lỗi KCS chưa xem có chấm đỏ trên nút. Công đoạn đang chọn viền
+Vạch nối xanh khi công đoạn trước đã xong. Công đoạn đang chọn viền
 cam. Bấm một công đoạn để xem và thao tác công đoạn đó.
 
 \so{3} Mở lệnh là phần mềm tự chọn công đoạn cần làm tiếp. Tài khoản có quyền bắt đầu công đoạn thấy ngay công đoạn đã
@@ -140,18 +140,17 @@ có hàng mà chưa bắt đầu, không có thì công đoạn đang làm; tài
 \so{4} Hàng đầu của công đoạn đang chọn: tên công đoạn, tổ làm công đoạn theo quy trình, lúc \oo{Bắt đầu} và lúc
 \oo{Kết thúc}, rồi \oo{Đã nhận} (đúng đơn vị đầu vào của công đoạn), \oo{Đã làm}, \oo{Hỏng} (chỉ hiện khi có hỏng). Cuối
 hàng là nút \oo{Bắt đầu} (\oo{Tiếp tục} khi công đoạn đang tạm dừng) hoặc \oo{Kết thúc}, của quản đốc. Nút \oo{Bắt đầu}
-bị chặn thì mờ đi, lý do đứng ngay cạnh: vật tư chưa sẵn sàng hoặc chưa nhận hàng từ công đoạn trước. Công đoạn đầu
+bị chặn thì mờ đi, lý do đứng ngay cạnh: vật tư chưa sẵn sàng, chưa nhận hàng từ công đoạn trước hoặc chưa nhận khuôn. Công đoạn đầu
 chuỗi không có ai giao hàng sang nên ô đầu ghi \oo{Kế hoạch nhận}: đó là số theo lệnh, chưa phải số đã nhận thật.
 
 Dưới hàng đầu, mục nào trống thì không hiện: lưu ý của công đoạn (ghi chú kỹ thuật, ghi chú kế hoạch có người ghi và
-lúc ghi, dặn dò); dải ghi sản lượng (mục \ref{ghi}); các lần ghi (ngày làm, số tốt, hỏng, ghi chú, người nhập) và kết
-quả KCS. Màn rộng thì các lần ghi và KCS nằm cạnh nhau.
+lúc ghi, dặn dò); khuôn; dải ghi sản lượng (mục \ref{ghi}); ở công đoạn cuối là hàng gửi nhập kho (mục
+\ref{gui-kho}); các lần ghi (ngày làm, số tốt, hỏng, ghi chú, người nhập).
 
-\so{5} Kết quả KCS của công đoạn: một dòng tóm tắt số \oo{Lỗi}, ở công đoạn cuối thêm \oo{Đạt} và \oo{Đã đề nghị nhập
-kho}. Bên dưới mỗi lỗi một dòng: mô tả, số lượng, người kiểm và ngày, ảnh lỗi nhỏ bấm vào để xem lớn. Lỗi KCS ghi cho
-công đoạn nào thì hiện ở công đoạn đó dù KCS kiểm ở bước sau; khi đó dòng ghi rõ \q{Bắt ở} công đoạn nào. Lỗi chưa ai
-xem có chip \oo{chưa xem}. Tài khoản có ô \oo{Đã xem lỗi KCS} mở công đoạn là lỗi được đánh dấu đã xem, và
-\oo{Lỗi KCS chờ xem} ở danh sách giảm theo.
+\so{5} Hàng \oo{Khuôn} chỉ có ở công đoạn dùng khuôn, như Bế: mã, tên, kích thước và nơi đang để khuôn. Quản đốc cầm
+khuôn trong tay thì bấm \oo{Đã nhận khuôn}, sau đó mới bấm \oo{Bắt đầu} được. Khuôn đang nằm trong kho thì nút là
+\oo{Yêu cầu xuất khuôn}; gửi rồi hàng này ghi đang chờ kho xuất theo yêu cầu nào. Công đoạn kết thúc thì có nút
+\oo{Trả khuôn}. Xin kho xuất khuôn và trả khuôn về kho cần thêm quyền \oo{Xin vật tư}.
 
 Công đoạn gia công ngoài chỉ có một dòng nhắc theo dõi ở màn Thuê gia công. Phía dưới là khối \oo{Vật tư} và
 \oo{Quy cách in}, mô tả ở mục \ref{vat-tu}. Nếu lệnh có tệp đính kèm thì cuối trang có khối \oo{Tệp của lệnh} (chỉ xem
@@ -185,6 +184,32 @@ Ghi xong trang vẫn ở lại công đoạn đó, có thông báo \q{Đã ghi s
 \q{còn N} cập nhật ngay. Ô \oo{Tốt}, \oo{Hỏng}, \oo{Ghi chú} trống lại, ngày giữ nguyên, con trỏ quay về ô \oo{Tốt} để
 nhập tờ phiếu tiếp theo.
 
+\needspace{14\baselineskip}
+\section{Gửi thành phẩm nhập kho}\label{gui-kho}
+
+\begin{boicanh}
+Công đoạn cuối làm ra thành phẩm. Hàng chỉ vào kho, và đơn chỉ xuất được cho khách, sau khi xưởng bấm gửi và kho nhận.
+\end{boicanh}
+
+\rong{07-gui-nhap-kho.png}
+
+\so{1} Công đoạn dùng khuôn đã kết thúc thì trả khuôn ở đây.
+
+\so{2} Nút \oo{Gửi nhập kho} kèm số, ví dụ \q{Gửi nhập kho 3.000 cái}, chỉ có ở công đoạn cuối và chỉ hiện khi còn số
+chưa gửi. Phần mềm tự tính số này: tổng \oo{Tốt} đã ghi trừ phần đã gửi. Không phải gõ số, nhiều lần ghi gộp vào một lần
+gửi. Bấm xong có thông báo kèm mã yêu cầu nhập, kho thấy ngay ở \duong{Kho hàng > Yêu cầu nhập xuất}. Ai có quyền
+\oo{Ghi sản lượng} thì bấm được.
+
+Cạnh nút là \oo{Đã gửi kho} và \oo{Kho đã nhận}. Kho lập phiếu nhập và ghi sổ xong thì \oo{Kho đã nhận} tăng ngay trên
+màn, không phải tải lại. Kho huỷ yêu cầu thì số đó quay lại nút để gửi lần nữa.
+
+Không phải chờ làm xong cả lệnh: làm được đến đâu gửi đến đó. Công đoạn đã kết thúc mà còn số chưa gửi thì nút vẫn còn;
+tìm các lệnh này bằng \oo{Lọc}, \oo{Cần lo}, \oo{Chưa gửi kho}. Số đã gửi kho thì không sửa lần ghi xuống thấp hơn được.
+
+Hàng lỗi ghi vào ô \oo{Hỏng} kèm \oo{Ghi chú}, không tính vào số gửi kho. Lệnh không có thao tác đóng: mọi công đoạn đã
+kết thúc, đã gửi hết và kho đã nhận hết thì đơn hàng tự coi lệnh là xong. Thiếu so với số đặt thì đơn ghi
+\oo{Làm thiếu} và thiếu bao nhiêu.
+
 \section{Vật tư và quy cách in}\label{vat-tu}
 
 \begin{boicanh}
@@ -209,6 +234,7 @@ tài khoản không có quyền kho.
 Dưới cùng, toàn chiều rộng, là khối \oo{Quy cách in}: giấy, định lượng, các khổ, cách in, số màu, số kẽm, con trên tờ,
 số lượng đặt, và hàng \oo{Mực in} với chip màu từng mặt. Đây là quy cách chụp lúc phát hành lệnh, chỉ để xem.
 
+\needspace{14\baselineskip}
 \section{Dùng trên điện thoại}\label{dien-thoai}
 
 Trên điện thoại danh sách lệnh thành thẻ, mỗi lệnh một thẻ, các cột thành từng dòng trong thẻ. Hàng trạng thái cuộn
@@ -231,8 +257,7 @@ hàng, rồi nút \oo{Ghi sản lượng}. Không có thanh nút dính đáy mà
 \item Vào màn từ thanh bên luôn ra danh sách lệnh. Muốn mở thẳng một lệnh thì dùng đường dẫn của lệnh đó; tải lại trang
 vẫn ở đúng lệnh.
 \item Phần mềm không tính khoán ở màn này; màn chỉ ghi số lượng.
-\item Lỗi KCS do người KCS ghi ở màn KCS; màn này chỉ xem. Lỗi được tính là đã xem khi người có ô \oo{Đã xem lỗi KCS}
-mở công đoạn.
+\item Kết thúc công đoạn cuối chưa phải là gửi kho. Kết thúc xong, còn nút \oo{Gửi nhập kho} thì phải bấm.
 \item Lệnh dùng bài ghép chung nhiều lệnh chưa nằm trong màn này; thuê ngoài chỉ xem.
 \item Không thấy nút nào đó nghĩa là tài khoản chưa có ô quyền tương ứng; báo người quản trị mở ma trận quyền.
 \end{itemize}
