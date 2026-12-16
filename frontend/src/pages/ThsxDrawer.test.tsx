@@ -361,6 +361,25 @@ describe("ThsxDrawer · công đoạn trước", () => {
   });
 });
 
+describe("ThsxDrawer · thiếu quyền chạy lệnh", () => {
+  it("nút Bắt đầu xám kèm câu nói vì sao, đủ quyền thì không có câu đó", () => {
+    mo(false, true);
+    expect((screen.getByRole("button", { name: "Bắt đầu" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(cotPhai().textContent).toContain("Bạn chưa có quyền chạy việc của tổ này.");
+  });
+
+  it("quyền chỉ ở mức Của tôi: nói việc chưa giao cho bạn", () => {
+    mo(false, true, "own");
+    expect(cotPhai().textContent).toContain("Việc này chưa giao cho bạn");
+    expect(cotPhai().textContent).not.toContain("Bạn chưa có quyền chạy việc của tổ này.");
+  });
+
+  it("đủ quyền: không có câu thiếu quyền", () => {
+    mo(true, true);
+    expect(cotPhai().textContent).not.toContain("chưa có quyền chạy việc");
+  });
+});
+
 describe("ThsxDrawer · vật tư chưa sẵn sàng", () => {
   function mo(vatTu: string | null) {
     const base = chiTiet(true, true);

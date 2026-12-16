@@ -128,6 +128,16 @@ export function ThsxCotPhai({
     ? "Yêu cầu xuất khuôn"
     : cv.khuons.length > 1 ? "Đã nhận đủ khuôn" : "Đã nhận khuôn";
   if (choLam) {
+    // Thiếu quyền chạy lệnh thì nút Bắt đầu xám mà không có câu nào nói vì sao — nói ở đây, trước
+    // các chỗ vướng khác (đủ quyền rồi các chỗ đó mới có nghĩa). Không đổi luật quyền, chỉ nói ra.
+    if (!canAssign) {
+      cauVuong.push({
+        key: "quyen",
+        noi: <>{chuaGiaoChoToi
+          ? "Việc này chưa giao cho bạn, quyền của bạn ở tổ này chỉ chạy việc của mình."
+          : "Bạn chưa có quyền chạy việc của tổ này."}</>,
+      });
+    }
     if (!vuong.coNguoi) {
       cauVuong.push({
         key: "nguoi",

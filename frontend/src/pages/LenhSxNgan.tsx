@@ -127,6 +127,7 @@ export function LenhSxNgan({
   xuong,
   eventTick,
   onMoDon,
+  onMoBaiGhep,
 }: {
   lsxId: number;
   /** Phiên bản in trên tờ giấy đã quét (deep link `#lsx=&pv=`). Nhỏ hơn phiên bản hiện tại ⇒ băng. */
@@ -137,6 +138,8 @@ export function LenhSxNgan({
   /** Nhịp SSE ĐÃ GỘP của màn. */
   eventTick?: number;
   onMoDon?: (orderId: number) => void;
+  /** Mở thẳng một bài ghép. Chỉ có chữ (không liên kết) khi người dùng không có quyền xem Bài ghép. */
+  onMoBaiGhep?: (baiGhepId: number) => void;
 }) {
   const { token } = useAuth();
   const can = useCan();
@@ -273,8 +276,15 @@ export function LenhSxNgan({
         phu: [
           ...(ngoai ? ["Thuê ngoài"] : []),
           ...(ai ? [ai] : []),
-          ...(n.la_buoc_ghep ? [n.bai_ghep_ma ? `in ghép bài ${n.bai_ghep_ma}` : "in ghép"] : []),
+          ...(n.la_buoc_ghep && !n.bai_ghep_ma ? ["in ghép"] : []),
         ],
+        bai: n.la_buoc_ghep && n.bai_ghep_ma
+          ? {
+            ma: n.bai_ghep_ma,
+            mo: onMoBaiGhep && n.bai_ghep_id != null && can("bai_ghep_2", "read")
+              ? () => onMoBaiGhep(n.bai_ghep_id as number) : undefined,
+          }
+          : undefined,
         trangThai: n.trang_thai,
         thueNgoai: ngoai,
       };

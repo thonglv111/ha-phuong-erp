@@ -637,6 +637,9 @@ class LsxBaiGhepOut(BaseModel):
     kho_in_dai: int | None = None
     kho_in_rong: int | None = None
     so_con_tren_to: int = 1
+    # Số tờ cả bài chạy máy (`so_to_tot`) và số tờ phải cấp gồm hao (`tong_to`).
+    so_to_tot: int = 0
+    tong_to: int = 0
     # `lsx_step_key → bước chung đang đè lên nó`. Thay `buoc_in_step_key` (giả định bước in là điểm
     # gộp duy nhất — sai, bài còn gộp CTP/cán/bế). Quên sửa model này một lần rồi: service trả
     # `buoc_bi_de` mà pydantic lọc mất, badge + hai số phía lệnh thành code chết mà không ai báo.

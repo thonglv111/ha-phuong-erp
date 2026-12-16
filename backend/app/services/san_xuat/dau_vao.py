@@ -379,7 +379,26 @@ def thieu_dau_vao(repo: SanXuatSanLuongRepository, cv) -> list[str]:
         b.nguon_cong_viec_id for b in repo.ban_giao_toi_dich(cv.id)
         if b.trang_thai in _DA_CHOT and float(b.so_luong or 0) > _EPS
     }
-    return [g[0].ten_cong_doan for g in nhom if not any(c.id in co_nhan for c in g)]
+    chua = [g[0] for g in nhom if not any(c.id in co_nhan for c in g)]
+    # Cùng một công đoạn ở NHIỀU lệnh (bài ghép: mỗi lệnh thành viên có Ghi kẽm CTP riêng) thì nói
+    # tên công đoạn MỘT lần kèm mã các lệnh còn thiếu, không lặp "Ghi kẽm CTP, Ghi kẽm CTP".
+    theo_ten: dict[str, list] = {}
+    for c in chua:
+        theo_ten.setdefault(c.ten_cong_doan, []).append(c)
+    out: list[str] = []
+    for ten, cs in theo_ten.items():
+        ma = sorted({m for m in (_ma_lenh(repo, c) for c in cs) if m})
+        out.append(f"{ten} của {' và '.join(ma)}" if len(ma) > 1 else ten)
+    return out
+
+
+def _ma_lenh(repo: SanXuatSanLuongRepository, cv) -> str | None:
+    if not getattr(cv, "lsx_id", None):
+        return None
+    from ...models.lsx import Lsx
+
+    lsx = repo.db.get(Lsx, cv.lsx_id)
+    return lsx.ma if lsx is not None else None
 
 
 def kiem_bat_dau(repo: SanXuatSanLuongRepository, cv) -> None:

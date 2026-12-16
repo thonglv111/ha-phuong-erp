@@ -39,7 +39,7 @@ class BaiGhep2Service(BaiGhepService):
                 raise BaiGhepValidationError(f"LSX {lsx.ma} đã lập kế hoạch hoặc phát hành")
             if la_nhieu_to_roi(lsx.quy_cach_json):
                 raise BaiGhepValidationError(
-                    f"LSX {lsx.ma}: sản phẩm nhiều tờ mỗi cuốn không ghép bài được nên không vào Bài ghép 2"
+                    f"LSX {lsx.ma}: sản phẩm nhiều tờ mỗi cuốn không ghép bài được nên không vào Bài ghép"
                 )
             if self._la_sach_khong_ghep_duoc(lsx.quy_cach_json):
                 tay = so_tay_moi_cuon(
@@ -47,7 +47,7 @@ class BaiGhep2Service(BaiGhepService):
                     so_trang=(lsx.quy_cach_json or {}).get("so_trang"),
                 )
                 raise BaiGhepValidationError(
-                    f"LSX {lsx.ma} là sách gấp tay ({tay} tay/cuốn) nên không vào Bài ghép 2"
+                    f"LSX {lsx.ma} là sách gấp tay ({tay} tay/cuốn) nên không vào Bài ghép"
                 )
         if self.repo.lsx_da_ghep(lsx_ids):
             raise BaiGhepConflict("Có LSX đã thuộc bài ghép khác - gỡ khỏi bài đó trước")
@@ -55,7 +55,7 @@ class BaiGhep2Service(BaiGhepService):
     def tao(self, *, lsx_ids: list[int], actor):
         ids = list(dict.fromkeys(int(i) for i in lsx_ids if i))
         if len(ids) < 2:
-            raise BaiGhepValidationError("Chọn ít nhất 2 LSX để tạo Bài ghép 2")
+            raise BaiGhepValidationError("Chọn ít nhất 2 LSX để tạo Bài ghép")
         return super().tao(lsx_ids=ids, actor=actor)
 
     def nguoi_phu_trach_options(self) -> list[dict]:

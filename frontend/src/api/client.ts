@@ -3506,6 +3506,8 @@ export interface LsxBaiGhep {
   may_id: number | null; may_ten: string | null;
   giay_id: number | null; kho_in_dai: number | null; kho_in_rong: number | null;
   so_con_tren_to: number;
+  /** Số tờ cả bài chạy máy (`so_to_tot`) và số tờ phải cấp gồm hao (`tong_to`). Thiếu ở bản máy chủ cũ. */
+  so_to_tot?: number; tong_to?: number;
   /** `lsx_step_key → bước chung đang ĐÈ lên nó`. Màn lệnh phải nói được CẢ HAI số ("bài cấp
    *  1.480 tờ · phần lệnh này 987 tờ"), không thì người sửa máy ở đây mà không biết máy thật
    *  nằm ở bài. Không còn `buoc_in_step_key`: bài gộp cả CTP/cán/bế, không riêng bước in. */
@@ -3618,8 +3620,10 @@ export interface KhbpViec {
   /** Ghi chú kế hoạch đang có (việc vừa rút về thì hộp Giao điền sẵn). */
   ghi_chu_ke_hoach?: string | null;
   may_id: number | null;
-  /** Máy theo báo giá (máy in của bài tính giá) — chạy máy khác phải có lý do. */
+  /** Máy gợi ý của bước (máy bài ghép đã chọn, hoặc máy ghi ở lệnh) — chạy máy khác phải có lý do. */
   may_goi_y_id: number | null;
+  /** Máy gợi ý lấy từ đâu: bước của bài ghép hay bước của lệnh. Thiếu ở bản máy chủ cũ = lệnh. */
+  may_goi_y_nguon?: "bai_ghep" | "lenh";
   /** Nhóm đang làm (chỉ có khi đã giao). */
   department_id: number | null;
   department_ten: string | null;
@@ -11852,6 +11856,7 @@ export interface LenhSxRoutingNode {
   la_buoc_ghep: boolean;
   /** Mã bài ghép đang phủ bước — có thì loại/tổ/nhà gia công là của BƯỚC CHUNG. */
   bai_ghep_ma?: string | null;
+  bai_ghep_id?: number | null;
   la_buoc_hien_tai: boolean;
   /** `released` | `running` | `paused` | `completed`; `null` = bước chưa có công việc. */
   trang_thai: string | null;
