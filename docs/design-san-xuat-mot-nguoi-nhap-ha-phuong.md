@@ -189,4 +189,4 @@ code, không đổi bảng. Sao Việt Nhật không khai nên y nguyên. Dữ l
 ## Còn để ngỏ
 
 - Tên module: tạm "Sản xuất tại xưởng".
-- Bài ghép chung (công việc có `lsx_id` NULL, chạy chung cho nhiều lệnh) nằm NGOÀI phạm vi lần làm này (chủ dự án chốt 15/12/2026): màn nhìn theo lệnh nên không bày công đoạn chung của bài ghép. Bước thuê ngoài của lệnh chỉ hiện để xem, thao tác ở màn Thuê gia công.
+- Bài ghép chung (công việc có `lsx_id` NULL, chạy chung cho nhiều lệnh): 16/12/2026 màn đã bày bước chung. Bước chung đứng đúng vị trí của bước lệnh mà nó phủ (tra bảng phủ, phủ nhiều bước thì lấy vị trí nhỏ nhất). Trên ô ghi có khối báo tên bài, các lệnh in chung, số cả bài đã ghi và số còn lại theo kế hoạch của bài; không chặn ghi nhiều lần, chỉ hỏi xác nhận khi tổng vượt kế hoạch của bài. Con/tờ và số kẽm của khối Quy cách in lấy số của bài. Bước thuê ngoài của lệnh chỉ hiện để xem, thao tác ở màn Thuê gia công.
