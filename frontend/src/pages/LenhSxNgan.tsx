@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 
 import { ApiError, api } from "../api/client";
 import type { LenhSxNganOut, LenhSxRoutingNode, LenhSxSuCo, LenhSxTimeline } from "../api/client";
-import { useCan } from "../auth/permissions";
+import { useCan, useTat } from "../auth/permissions";
 import { useAuth } from "../auth/useAuth";
 import { ngayVN, soVN } from "../components/LuoiDs";
 import { NganPhai } from "./ke-toan/shared/NganPhai";
@@ -140,6 +140,7 @@ export function LenhSxNgan({
 }) {
   const { token } = useAuth();
   const can = useCan();
+  const boKcs = useTat()("kcs");
   const [d, setD] = useState<LenhSxNganOut | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const [tab, setTab] = useState("quy_cach");
@@ -384,7 +385,7 @@ export function LenhSxNgan({
               </>
             )}
           </div>
-          <div>
+          {!boKcs && <div>
             <div className="lsa-so__l">Đạt KCS cuối</div>
             {!kcsCuoi || kcsCuoi.so_lan === 0 ? (
               <div className="lsa-so__v lsa-mu">Chưa kiểm</div>
@@ -394,7 +395,7 @@ export function LenhSxNgan({
                 {kcsCuoi.khong_dat > 0 && <div className="lsa-so__p lsa-do">{so(kcsCuoi.khong_dat)} không đạt</div>}
               </>
             )}
-          </div>
+          </div>}
           <div>
             <div className="lsa-so__l">Nhập kho</div>
             <div className="lsa-so__v">{so(khoNhan)}</div>
@@ -438,7 +439,7 @@ export function LenhSxNgan({
                       <div className="lsn-ai"><ToVaMay n={n} /></div>
                       {b.trang_thai === "chay" && <small className="lsa-phu lsa-la">Đang chạy</small>}
                       {b.trang_thai === "dung" && <small className="lsa-phu lsa-do">Tạm dừng</small>}
-                      {(n.kcs_khong_dat ?? 0) > 0 && <small className="lsa-phu lsa-do">KCS không đạt {so(n.kcs_khong_dat)}</small>}
+                      {!boKcs && (n.kcs_khong_dat ?? 0) > 0 && <small className="lsa-phu lsa-do">KCS không đạt {so(n.kcs_khong_dat)}</small>}
                     </td>
                     <td className="n lsn-so">
                       <span className={thieu ? "lsa-cam" : undefined}>{so(n.lam_ra)}</span>

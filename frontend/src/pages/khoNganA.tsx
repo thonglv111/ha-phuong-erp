@@ -142,6 +142,7 @@ export function nguonSanXuat(r: StockRequest): "gia_cong" | "kcs" | null {
 /** Ô "Nguồn" ở danh sách: đơn mua + đợt, KCS + lệnh, điều chuyển từ kho nào, giao hàng (lượt xe +
  *  đơn), hoặc lệnh SX. */
 export function NguonA({ r }: { r: StockRequest }) {
+  const boKcs = useTat()("kcs");
   const tatGiao = useTat()("giao_hang");
   if (r.don_mua_ma) {
     return (
@@ -184,7 +185,7 @@ export function NguonA({ r }: { r: StockRequest }) {
   if (!lenh.length && !nguon) return <span className="kna-mo">—</span>;
   return (
     <span className="kna-nguon">
-      {nguon === "kcs" && <span className="kna-tag">KCS</span>}
+      {nguon === "kcs" && <span className="kna-tag">{boKcs ? "Xưởng" : "KCS"}</span>}
       {nguon === "gia_cong" && <span className="kna-tag">Gia công</span>}
       {/* Hệ thống tự lập lúc phát hành lệnh (18/10/2026) — không phải tổ bấm xin. */}
       {r.san_xuat_tu_lap && <span className="kna-tag">Tự lập khi phát hành</span>}
@@ -231,6 +232,7 @@ export function TheGiaoHang({ r }: { r: StockRequest }) {
 }
 
 export function TheNguonHang({ r, khach }: { r: StockRequest; khach?: string | null }) {
+  const boKcs = useTat()("kcs");
   if (r.loai !== "NHAP") return null;
   if (r.don_mua_ma) {
     return (
@@ -252,7 +254,7 @@ export function TheNguonHang({ r, khach }: { r: StockRequest; khach?: string | n
     <TheA tieuDe="Nguồn hàng">
       <div className="kna-the__than">
         <KvA dong={[
-          ["Từ", nguon === "gia_cong" ? "Nhà gia công giao thành phẩm" : "KCS gửi thành phẩm"],
+          ["Từ", nguon === "gia_cong" ? "Nhà gia công giao thành phẩm" : boKcs ? "Xưởng gửi thành phẩm" : "KCS gửi thành phẩm"],
           r.san_xuat_cong_doan_ten ? ["Công đoạn", r.san_xuat_cong_doan_ten] : null,
           lenh.length > 0 && ["Lệnh sản xuất", <span className="kna-nguon" style={{ justifyContent: "flex-end" }}>{lenh.map((m) => <span key={m} className="kna-tag kna-tag--ma">{m}</span>)}</span>],
           don.length > 0 && ["Đơn bán", <span className="kna-nguon" style={{ justifyContent: "flex-end" }}>{don.map((m) => <span key={m} className="kna-tag kna-tag--ma">{m}</span>)}</span>],

@@ -118,6 +118,7 @@ from sqlalchemy.orm import Session
 
 from ...config import settings
 from ...models.don_vi_do import TRAM_CAI, TRAM_TO_NGUYEN, nhan_tram
+from ...phan_he import KCS, tat
 from ...repositories.don_vi_do_repo import DonViDoRepository, nhan_don_vi
 from ...repositories.lsx_repo import LsxRepository
 from ..gio_xuong import gio_xuong
@@ -618,7 +619,7 @@ def render_pdf(
 
     # Ô ghi chú xưởng + ô KCS cuối ký: dính liền nhau, sang trang thì sang cả cặp.
     o_cuoi = Table(
-        [[p("Xưởng ghi chú", s_nhan), "", p("KCS cuối ký, ghi ngày", s_nhan)]],
+        [[p("Xưởng ghi chú", s_nhan), "", p("Người kiểm ký, ghi ngày" if tat(KCS) else "KCS cuối ký, ghi ngày", s_nhan)]],
         colWidths=[116 * mm, 4 * mm, 60 * mm],
         rowHeights=[18 * mm],
         hAlign="LEFT",

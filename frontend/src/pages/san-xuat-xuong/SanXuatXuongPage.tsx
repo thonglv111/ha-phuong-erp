@@ -4,10 +4,11 @@
 import { useNapTenDonVi } from "../tenDonVi";
 import { useCallback, useMemo } from "react";
 import type { LocLenhXuong, TrangThaiLenhXuong } from "../../api/sanXuatXuong";
+import { useTat } from "../../auth/permissions";
 import { useLocMan } from "../thanh-loc/useLocMan";
 import { khoangKy, kyLenUrl, kyTuUrl, soLenUrl, soTuUrl, type KyDS } from "../thanh-loc/ky-danh-sach";
 import { ChiTietLenhXuong } from "./ChiTietLenhXuong";
-import { DanhSachLenhXuong, MOC_XUONG } from "./DanhSachLenhXuong";
+import { DanhSachLenhXuong, MOC_XUONG, canLoCua } from "./DanhSachLenhXuong";
 import "../rebuild-catalog.css";
 import "../ke-toan/ke-toan.css";
 import "./san-xuat-xuong.css";
@@ -17,7 +18,8 @@ export interface ManXuong {
   lsx: number | null;
   q: string;
   tt: TrangThaiLenhXuong[];
-  /** Điều kiện "Cần lo" của nút Lọc: có việc cần ghi / chờ vật tư / lỗi KCS chờ xem (một lúc một cái). */
+  /** Điều kiện "Cần lo" của nút Lọc: có việc cần ghi / chờ vật tư / lỗi KCS chờ xem, hoặc chưa gửi
+   *  kho khi bản cài không dùng KCS (một lúc một cái). */
   lo?: CanLo;
   /** Khách hàng của đơn gốc. */
   khach?: number;
@@ -27,8 +29,8 @@ export interface ManXuong {
   ky: KyDS;
 }
 
-export type CanLo = "ghi" | "vt" | "kcs";
-const CAN_LO: CanLo[] = ["ghi", "vt", "kcs"];
+export type CanLo = "ghi" | "vt" | "kcs" | "gui_kho";
+const CAN_LO: CanLo[] = ["ghi", "vt", "kcs", "gui_kho"];
 
 const MOC_MAC_DINH = "tao";
 export const MAN_TRONG: ManXuong = { lsx: null, q: "", tt: [], ky: { loai: "tat_ca", moc: MOC_MAC_DINH } };
@@ -67,6 +69,7 @@ export function locTuMan(m: ManXuong): LocLenhXuong {
     co_viec_can_ghi: m.lo === "ghi" || undefined,
     cho_vat_tu: m.lo === "vt" || undefined,
     loi_kcs_cho_xem: m.lo === "kcs" || undefined,
+    chua_gui_kho: m.lo === "gui_kho" || undefined,
     khach_hang_id: m.khach,
     buoc: m.buoc,
   };
@@ -78,7 +81,13 @@ export function SanXuatXuongPage({ eventTick, onXemCongViec }: { eventTick?: num
   useNapTenDonVi();   // nhãn đơn vị/chặng ("tờ in", "thành phẩm") — không nạp thì hiện mã thô "to", "cai"
   // Bộ nhớ theo màn chỉ giữ bộ lọc, không giữ lệnh đang mở: vào từ thanh bên luôn ra danh sách. Chỉ URL có
   // sẵn `lsx` (dán link, F5, Lệnh trước / sau) mới mở thẳng một lệnh.
-  const [man, setMan] = useLocMan("san-xuat-xuong", MAN_TRONG, docMan, ghiMan, "san-xuat-xuong", boLenhDangMo);
+  const boKcs = useTat()("kcs");
+  const [manLuu, setMan] = useLocMan("san-xuat-xuong", MAN_TRONG, docMan, ghiMan, "san-xuat-xuong", boLenhDangMo);
+  // Bộ lọc nhớ từ trước có thể mang điều kiện bản cài không còn (Lỗi KCS): bỏ, kẻo danh sách trống mà không thấy vì sao.
+  const man = useMemo(
+    () => (manLuu.lo && !canLoCua(boKcs).includes(manLuu.lo) ? { ...manLuu, lo: undefined } : manLuu),
+    [manLuu, boKcs],
+  );
   const loc = useMemo(() => locTuMan(man), [man]);
   const moLenh = useCallback((id: number | null) => setMan({ ...man, lsx: id }), [man, setMan]);
 

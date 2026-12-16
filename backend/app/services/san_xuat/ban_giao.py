@@ -24,6 +24,7 @@ from ...repositories.san_xuat_repo import SanXuatRepository
 from ...repositories.san_xuat_san_luong_repo import SanXuatSanLuongRepository
 from ..quyen_to import VIEC_XAC_NHAN, nguoi_co_quyen
 from .dau_vao import cung_to_cung_lsx
+from ...phan_he import KCS, tat
 from . import quyen_xuong
 from .thuc_thi import _gate, _kiem_version, _moc
 from .san_luong import _EPS
@@ -222,6 +223,8 @@ def de_xuat(
     chang_sau = {c.id: c for c in repo.cong_viec_chang_sau(nguon_cv)}
     if not chang_sau:
         raise ValueError(
+            "Bước cuối của lệnh không bàn giao — thành phẩm vào kho bằng nút Gửi nhập kho ở bước cuối."
+            if tat(KCS) else
             "Bước cuối của lệnh không bàn giao — thành phẩm vào kho qua KCS kiểm và đề nghị nhập kho."
         )
     if not dich_cong_viec_id:

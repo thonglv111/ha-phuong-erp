@@ -54,9 +54,11 @@ MAN_THEO_LENH = (
     "thue_gia_cong",
     # Kế hoạch của từng bộ phận (`ke_hoach_bp_<id>`, 08/11/2026): khoá giả, xem `nap_quyen_nhan`.
     "ke_hoach_bp",
+    # Sản xuất tại xưởng (chỉ In Hà Phương): màn theo lệnh của quản đốc và người nhập sản lượng.
+    "san_xuat_xuong",
 )
-#: nhóm `kho` TRỪ bàn tổ: Yêu cầu nhập xuất · KCS · drawer Đơn hàng bán · Kế hoạch vật tư.
-MAN_KHO = ("kho", KCS, "don_hang_ban", "ke_hoach_vat_tu", "don_ban_thuong_mai")
+#: nhóm `kho` TRỪ bàn tổ: Yêu cầu nhập xuất · KCS · drawer Đơn hàng bán · Kế hoạch vật tư · Sản xuất tại xưởng.
+MAN_KHO = ("kho", KCS, "don_hang_ban", "ke_hoach_vat_tu", "don_ban_thuong_mai", "san_xuat_xuong")
 #: nhóm `giao_hang`: Giao hàng · drawer Đơn hàng bán.
 MAN_GIAO_HANG = ("don_hang_ban", "giao_hang", "don_ban_thuong_mai")
 #: nhóm `khvt`: Kế hoạch SX (đèn vật tư) · Kế hoạch vật tư.

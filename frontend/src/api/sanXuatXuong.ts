@@ -23,6 +23,8 @@ export interface LenhXuongDong {
   vat_tu_muc: string | null;
   co_viec_can_ghi: boolean;
   loi_kcs_cho_xem: boolean;
+  /** Bản cài không dùng KCS: bước cuối còn số đã làm mà chưa bấm Gửi nhập kho. */
+  chua_gui_kho?: boolean;
   ghi_chu: string | null;
 }
 
@@ -44,6 +46,7 @@ export interface LocLenhXuong {
   co_viec_can_ghi?: boolean;
   cho_vat_tu?: boolean;
   loi_kcs_cho_xem?: boolean;
+  chua_gui_kho?: boolean;
   khach_hang_id?: number;
   buoc?: string;
   tu_ngay?: string;
@@ -58,6 +61,13 @@ export interface LuuYBuoc {
   noi_dung: string | null;
   nguoi: string | null;
   luc: string | null;
+}
+
+/** Thành phẩm của bước cuối sang kho, theo đơn vị ra của bước. Máy chủ tính cả ba số. */
+export interface NhapKhoBuoc {
+  con_gui: number;
+  da_gui: number;
+  da_nhan: number;
 }
 
 export interface BuocXuong {
@@ -83,6 +93,8 @@ export interface BuocXuong {
   so_loi_chua_xem: number;
   luu_y: LuuYBuoc[];
   la_thue_ngoai: boolean;
+  /** Chỉ bước cuối, khi bản cài không dùng KCS và bước không thuê ngoài. */
+  nhap_kho?: NhapKhoBuoc | null;
   version: number;
 }
 
@@ -118,6 +130,14 @@ export interface LenhXuongChiTiet {
   quyen: QuyenXuong;
 }
 
+export interface KetQuaGuiKho {
+  request_id: number;
+  ma: string;
+  cong_viec_id: number;
+  so_luong: number;
+  don_vi: string | null;
+}
+
 export interface LanCan {
   vi_tri: number | null;
   tong: number;
@@ -132,6 +152,7 @@ function thamSo(loc: LocLenhXuong, them: Record<string, string | number | undefi
   if (loc.co_viec_can_ghi) s.set("co_viec_can_ghi", "true");
   if (loc.cho_vat_tu) s.set("cho_vat_tu", "true");
   if (loc.loi_kcs_cho_xem) s.set("loi_kcs_cho_xem", "true");
+  if (loc.chua_gui_kho) s.set("chua_gui_kho", "true");
   if (loc.khach_hang_id != null) s.set("khach_hang_id", String(loc.khach_hang_id));
   if (loc.buoc) s.set("buoc", loc.buoc);
   if (loc.tu_ngay) s.set("tu_ngay", loc.tu_ngay);
@@ -152,5 +173,9 @@ export const sxxApi = {
   },
   lanCan(token: string, lsxId: number, loc: LocLenhXuong): Promise<LanCan> {
     return authed<LanCan>(`/api/san-xuat-xuong/lenh/${lsxId}/lan-can${thamSo(loc)}`, token);
+  },
+  /** Gửi mọi số chưa gửi của bước cuối thành một yêu cầu nhập kho thành phẩm. */
+  guiNhapKho(token: string, congViecId: number): Promise<KetQuaGuiKho> {
+    return authed<KetQuaGuiKho>(`/api/san-xuat-xuong/cong-viec/${congViecId}/gui-nhap-kho`, token, { method: "POST" });
   },
 };

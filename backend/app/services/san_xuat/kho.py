@@ -34,7 +34,8 @@ from sqlalchemy import select
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Session
 
-from ...models.san_xuat import SanXuatCongViec
+from ...models.san_xuat import BUOC_THUE_NGOAI, CV_HOAN_THANH, SanXuatCongViec
+from ...phan_he import KCS, tat
 from ...models.san_xuat_vat_tu import SanXuatVatTuDeNghi
 from ...models.don_vi_do import TRAM_CAI
 from ...models.stock_request import REQ_CANCELLED, REQ_NHAP, REQ_REJECTED
@@ -55,6 +56,7 @@ from ..kho_thanh_pham import id_kho_thanh_pham, ton_o_kho_thanh_pham
 from ..stock_request_service import StockRequestError, StockRequestService
 from ..thanh_pham_khai_bao import CumBan, cum_ban, gia_ban_cum, khai_cum, thanh_pham_cua_cum
 from ..vat_lieu_kho_service import VatLieuKhoError
+from . import quyen_xuong
 from .kcs import _EPS, gate_kcs
 from .vat_tu_de_nghi import _hang_service, _req_service
 
@@ -261,6 +263,66 @@ def so_con_gui_kho(db: Session, cv, dong: list[DongNhapKhoTp], *, lan_kiem=None,
     return max(0.0, min(dat, float(tot or 0)) - so_da_de_nghi_kcs(dong))
 
 
+# --- Bỏ KCS (In Hà Phương, phân hệ `kcs` tắt): thành phẩm sang kho bằng nút Gửi nhập kho ----------
+def kcs_dang_tat() -> bool:
+    return tat(KCS)
+
+
+def so_con_gui_kho_xuong(db: Session, cv, dong: list[DongNhapKhoTp], *, tot=None, loi_kcs=None) -> float:
+    """Số còn gửi nhập kho của bước cuối khi KHÔNG có KCS (đơn vị ra của bước), kẹp ≥ 0:
+    Σ Tốt − lỗi KCS cũ đã ghi ở chính bước − Σ đã đề nghị còn hiệu lực.
+
+    Lỗi KCS cũ chỉ có ở dữ liệu trước khi tắt; bản cài chưa từng dùng KCS thì nó là 0. `tot` / `loi_kcs`
+    truyền sẵn khi bên gọi đã nạp (bối cảnh lệnh) để khỏi đọc lại."""
+    if tot is None:
+        tot = SanXuatSanLuongRepository(db).tong_tot(cv.id)
+    if loi_kcs is None:
+        loi_kcs = SanXuatKcsRepository(db).tong_kiem_nhieu([cv.id]).get(cv.id, (0, 0.0, 0.0))[2]
+    return max(0.0, float(tot or 0) - float(loi_kcs or 0) - so_da_de_nghi_kcs(dong))
+
+
+def _la_buoc_cuoi_tu_lam(cv) -> bool:
+    return bool(cv.la_kcs_cuoi) and cv.tgc_viec_id is None and cv.loai_buoc != BUOC_THUE_NGOAI
+
+
+def con_gui_cua_lenh(bc, lsx_id: int) -> float:
+    """Σ số chưa gửi nhập kho ở các bước cuối tự làm của MỘT lệnh, đọc hết từ bối cảnh đã nạp
+    (không SQL thêm, trừ quy đổi đơn vị khi dòng yêu cầu không ở chặng thành phẩm). Chỉ có nghĩa khi `kcs` tắt."""
+    dong_lenh = bc.nhap_kho_tp.get(lsx_id, [])
+    tong = 0.0
+    for cv in bc.cong_viec_du(lsx_id):
+        if not _la_buoc_cuoi_tu_lam(cv):
+            continue
+        tot = sum(float(b.tot or 0) for b in bc.batch.get(cv.id, ()))
+        loi = sum(float(k.so_luong_khong_dat or 0) for k in bc.kcs.get(cv.id, ()))
+        tong += so_con_gui_kho_xuong(None, cv, [d for d in dong_lenh if d.cong_viec_id == cv.id],
+                                     tot=tot, loi_kcs=loi)
+    return tong
+
+
+def lenh_coi_nhu_dong(bc, lenh: dict, lsx_ids) -> set[int]:
+    """Các lệnh (trong `lsx_ids`) mà đơn phải coi như ĐÃ ĐÓNG: lệnh `da_dong`, và — khi `kcs` tắt, không còn
+    thao tác đóng lệnh — lệnh mà mọi bước đã `completed`, bước cuối không còn số chưa gửi kho và kho
+    không còn đề nghị chờ nhận. MỘT hàm cho mọi nơi dùng `TT_DA_DONG` để biết đơn làm thiếu, theo lô,
+    đọc từ bối cảnh đã nạp. `bc` có thể là None (chưa lệnh nào xuống xưởng)."""
+    from ...models.lsx import TT_DA_DONG
+
+    ra = {i for i in lsx_ids if lenh[i].trang_thai == TT_DA_DONG}
+    if not kcs_dang_tat() or bc is None:
+        return ra
+    for i in lsx_ids:
+        if i in ra or i not in bc.lenh:
+            continue
+        cvs = bc.cong_viec_du(i)
+        if not cvs or any(cv.trang_thai != CV_HOAN_THANH for cv in cvs):
+            continue
+        if any(d.cho_kho for d in bc.nhap_kho_tp.get(i, [])):
+            continue
+        if con_gui_cua_lenh(bc, i) <= _EPS:
+            ra.add(i)
+    return ra
+
+
 # --- Nhóm → cụm bán ------------------------------------------------------------------------------
 @dataclass
 class _NguonNhom:
@@ -417,6 +479,44 @@ def tao_yeu_cau_nhap_kho_cong_doan(db: Session, *, user, cong_viec_id: int) -> d
     bao_yeu_cau_nhap_moi(db, req)
     return {"request_id": req.id, "ma": req.ma, "cong_viec_id": cv.id,
             "so_luong": round(con, 3), "don_vi": (cv.don_vi_ra or "").strip() or None, "dong": ra}
+
+
+def tao_yeu_cau_nhap_kho_xuong(db: Session, *, user, cong_viec_id: int) -> dict:
+    """Nút "Gửi nhập kho" ở bước cuối của màn Sản xuất tại xưởng (In Hà Phương, `kcs` tắt). Server tự tính số
+    còn gửi, KHÔNG nhận số từ client; khoá việc TRƯỚC khi đọc số (cùng khoá với sửa lần ghi, nên bấm đúp hay
+    vừa sửa số đều không đẻ hai yêu cầu hay gửi quá). Gác ô Ghi sản lượng. Không trả giá."""
+    if not kcs_dang_tat():
+        raise ValueError("Bản cài này còn dùng KCS: thành phẩm gửi kho từ màn KCS.")
+    if not quyen_xuong.dang_bat():
+        raise ValueError("Bản cài này không dùng Sản xuất tại xưởng.")
+    quyen_xuong.gate(db, user, quyen_xuong.GHI_SAN_LUONG)
+    cv = SanXuatRepository(db).cong_viec(cong_viec_id)
+    if cv is None:
+        raise ValueError("Không tìm thấy công đoạn.")
+    if not cv.la_kcs_cuoi:
+        raise ValueError("Chỉ bước cuối của lệnh mới gửi nhập kho.")
+    if cv.tgc_viec_id is not None or cv.loai_buoc == BUOC_THUE_NGOAI:
+        raise ValueError("Bước thuê gia công — hàng về kho theo Phiếu nhận, không gửi từ đây.")
+    from .dong_lenh import chan_neu_da_dong
+
+    chan_neu_da_dong(db, cv)
+    SanXuatSanLuongRepository(db).khoa_cong_viec(cv.id)   # khoá TRƯỚC khi đọc — chặn bấm đúp
+    dong = dong_nhap_kho_cua_cong_viec(db, [cv.id]).get(cv.id, [])
+    con = so_con_gui_kho_xuong(db, cv, dong)
+    if con <= _EPS:
+        raise KhongConSoDuGuiKho("Không còn số chưa gửi nhập kho ở bước này.")
+    req, _ra = lap_yeu_cau_nhap_tp(db, user=user, cv=cv, so_kcs=con, nguon_ghi="xưởng")
+
+    AuditLogRepository(db).create(
+        actor_user_id=getattr(user, "id", None),
+        action="san_xuat_kho_yeu_cau_nhap",
+        target=f"san_xuat_cong_viec:{cv.id}",
+        detail=f"stock_request={req.id} ma={req.ma} so_luong_kcs={con:g}",
+    )
+    db.commit()
+    bao_yeu_cau_nhap_moi(db, req)
+    return {"request_id": req.id, "ma": req.ma, "cong_viec_id": cv.id,
+            "so_luong": round(con, 3), "don_vi": (cv.don_vi_ra or "").strip() or None}
 
 
 def _bao_ban_to_yeu_cau(req) -> None:

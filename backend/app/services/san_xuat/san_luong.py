@@ -20,6 +20,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
+from ...phan_he import KCS, tat
 from ...models.san_xuat import BUOC_THUE_NGOAI, CV_DANG_CHAY, CV_HOAN_THANH, CV_TAM_DUNG
 from ...models.san_xuat_san_luong import (
     BG_XAC_NHAN,
@@ -542,6 +543,20 @@ def sua_so_me(
     truoc: dict = {}
     if moi > cu:
         kiem_tran_ghi(db, repo, cv, moi, bo_qua=cu)
+    elif tat(KCS) and cv.la_kcs_cuoi:
+        # Bỏ KCS (In Hà Phương): số đã gửi nhập kho thay cho số KCS đã kiểm đạt. Khoá việc ở trên rồi mới đọc,
+        # nên bấm Gửi nhập kho cùng lúc cũng không lọt. Lỗi KCS cũ (nếu có) vẫn trừ khỏi tổng Tốt.
+        from .kho import dong_nhap_kho_cua_cong_viec, so_da_de_nghi_kcs
+
+        da_gui = so_da_de_nghi_kcs(dong_nhap_kho_cua_cong_viec(db, [cv.id]).get(cv.id, []))
+        loi_cu = SanXuatKcsRepository(db).tong_kiem_nhieu([cv.id]).get(cv.id, (0, 0.0, 0.0))[2]
+        con = repo.tong_tot(cv.id) - cu + moi - loi_cu
+        if con < da_gui - _EPS:
+            raise ValueError(
+                f"Đã gửi nhập kho {_so(da_gui)} {dv} ở bước này — tổng sản lượng không xuống dưới số "
+                f"đó được (sửa thế thì còn {_so(con)})."
+            )
+        truoc = tran_buoc_sau(db, repo, cv)
     else:
         da_dat = sum(float(k.so_luong_dat or 0) for k in SanXuatKcsRepository(db).cac_kcs_batch(cv.id))
         con = repo.tong_tot(cv.id) - cu + moi

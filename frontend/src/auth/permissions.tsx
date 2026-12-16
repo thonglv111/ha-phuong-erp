@@ -97,7 +97,10 @@ export type PhanHe = "luong" | "khoan" | "hoa_hong" | "giao_hang" | "tai_san" | 
   // Nhãn "Nghi mặt giả" ở Nhật ký chấm công (10/12/2026): mặc định TẮT, Sao Việt Nhật bật bằng KHUON_MAT_NHAN_GIA.
   | "nhan_mat_gia"
   // Xuất kho âm (11/12/2026): mặc định TẮT, Sao Việt Nhật bật bằng XUAT_KHO_AM.
-  | "xuat_kho_am";
+  | "xuat_kho_am"
+  // KCS và Tiêu chí KCS (16/12/2026): In Hà Phương tắt bằng PHAN_HE_TAT, thành phẩm sang kho bằng nút Gửi nhập kho
+  // ở màn Sản xuất tại xưởng. Sao Việt Nhật bật.
+  | "kcs";
 // Khi chưa có danh sách từ máy chủ (test dựng màn không bọc quyền), mấy phân hệ CHỈ In Hà Phương
 // mới thêm 18/11/2026 coi như tắt — đúng mặc định máy chủ (`phan_he.CHI_BAT_KHI_KHAI`), để màn Sao
 // Việt Nhật không tự đổi dáng. Thực tế danh sách luôn tới từ máy chủ nên dòng này không đổi gì.

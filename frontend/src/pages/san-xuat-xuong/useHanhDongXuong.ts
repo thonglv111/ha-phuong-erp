@@ -6,6 +6,7 @@ import {
   ApiError, api,
   type SxBatchIn, type SxKetQuaNhanh, type SxVatTuDeNghiIn, type SxVatTuNhapLaiIn,
 } from "../../api/client";
+import { sxxApi } from "../../api/sanXuatXuong";
 import { useAuth } from "../../auth/useAuth";
 import type { ThsxExec } from "../ThsxExecPanels";
 
@@ -20,6 +21,13 @@ export interface HanhDongXuong {
   /** Ghi sản lượng: lỗi KHÔNG hiện toast mà trả nguyên văn câu của máy chủ để hộp ghi hiện ngay trong hộp. */
   ghiSanLuong: (cvId: number, body: SxBatchIn) => Promise<{ ketQua: SxKetQuaNhanh[] } | { loi: string }>;
   daXemLoi: (loiIds: number[]) => Promise<void>;
+  /** Bước cuối, bản cài không dùng KCS: gửi mọi số chưa gửi sang kho. Số do máy chủ tính. */
+  guiNhapKho: (cvId: number) => Promise<boolean>;
+  /** Khuôn của bước, cùng ba endpoint với Việc của tổ. Nhận là thứ mở cổng Bắt đầu; khuôn còn trong kho thì phải
+   *  yêu cầu xuất, kho ghi sổ đủ là bước tự ghi đã nhận. */
+  nhanKhuon: (cvId: number) => Promise<boolean>;
+  yeuCauXuatKhuon: (cvId: number) => Promise<boolean>;
+  traKhuon: (cvId: number) => Promise<boolean>;
   /** Cầu nối cho `VatTuSection` dùng lại: xin vật tư, nhập lại vật tư. */
   exec: ThsxExec;
 }
@@ -35,12 +43,12 @@ export function useHanhDongXuong(onXong: () => void): HanhDongXuong {
     hen.current = window.setTimeout(() => setToast(null), 3500);
   }, []);
 
-  const chay = useCallback(async <T,>(run: () => Promise<T>, ok: string): Promise<T | null> => {
+  const chay = useCallback(async <T,>(run: () => Promise<T>, ok: string | ((r: T) => string)): Promise<T | null> => {
     if (!token) return null;
     setBusy(true);
     try {
       const r = await run();
-      bao(ok);
+      bao(typeof ok === "string" ? ok : ok(r));
       onXong();
       return r;
     } catch (e) {
@@ -79,6 +87,12 @@ export function useHanhDongXuong(onXong: () => void): HanhDongXuong {
       ok(chay(() => api.sanXuat.tamDung(token!, cvId, { ly_do: lyDo, expected_version: version }), "Đã tạm dừng.")),
     ketThuc: (cvId, version) =>
       ok(chay(() => api.sanXuat.ketThuc(token!, cvId, { expected_version: version }), "Đã kết thúc.")),
+    guiNhapKho: (cvId) =>
+      ok(chay(() => sxxApi.guiNhapKho(token!, cvId), (r) => `Đã gửi yêu cầu nhập kho ${r.ma}`)),
+    nhanKhuon: (cvId) => ok(chay(() => api.sanXuat.nhanKhuon(token!, cvId), "Đã nhận khuôn.")),
+    yeuCauXuatKhuon: (cvId) =>
+      ok(chay(() => api.sanXuat.yeuCauXuatKhuon(token!, cvId), "Đã gửi yêu cầu xuất khuôn cho kho.")),
+    traKhuon: (cvId) => ok(chay(() => api.sanXuat.traKhuon(token!, cvId), "Đã trả khuôn.")),
     ghiSanLuong: async (cvId, body) => {
       if (!token) return { loi: "Chưa đăng nhập." };
       setBusy(true);
