@@ -245,13 +245,36 @@ function dung(boPhan: { key: BoPhan; nhan: string }[], buoc: Buoc[], noi: Noi[],
   };
 }
 
-export function soDo(tatGiaoHang: boolean) {
-  return tatGiaoHang
-    ? dung(BO_PHAN.filter((b) => b.key !== "gh"), BUOC_XUAT, NOI_XUAT)
-    : dung(BO_PHAN, BUOC, NOI);
+/** Bản cài không dùng KCS (In Hà Phương, 16/12/2026): ô KCS thành bước Gửi nhập kho ở công đoạn cuối của màn Sản
+ *  xuất tại xưởng, nằm ngay dưới ô Chạy công đoạn nên mọi bước từ Nhận thành phẩm trở đi lùi một hàng. */
+function boKcsBuoc(ds: Buoc[]): Buoc[] {
+  return ds.map((b) => {
+    if (b.id === "chay") {
+      return { ...b, man: "san-xuat-xuong", tenMan: "Sản xuất tại xưởng",
+        moTa: "Quản đốc bấm Bắt đầu, Kết thúc từng công đoạn; người nhập liệu ghi sản lượng theo tờ giấy xưởng gửi lên." };
+    }
+    if (b.id === "kcs") {
+      return { ...b, id: "guikho", ten: "Gửi nhập kho", boPhan: "to", hang: 8, man: "san-xuat-xuong", tenMan: "Sản xuất tại xưởng",
+        moTa: "Ở công đoạn cuối của lệnh bấm Gửi nhập kho. Số làm tốt chưa gửi đi hết trong một yêu cầu nhập." };
+    }
+    if (b.id === "nhapkho") {
+      return { ...b, hang: 8, moTa: "Kho đối chiếu rồi nhận phần xưởng gửi. Kho nhận đủ mọi món thì đơn mới tính là xong sản xuất." };
+    }
+    return b.hang >= 8 ? { ...b, hang: b.hang + 1 } : b;
+  });
+}
+const boKcsNoi = (ds: Noi[]): Noi[] => ds.map((n) =>
+  n.toi === "kcs" ? { ...n, toi: "guikho" } : n.tu === "kcs" ? { tu: "guikho", toi: n.toi } : n);
+
+export function soDo(tatGiaoHang: boolean, boKcs = false) {
+  const lan = BO_PHAN.filter((b) => !(tatGiaoHang && b.key === "gh") && !(boKcs && b.key === "kcs"));
+  const [buoc, noi] = tatGiaoHang ? [BUOC_XUAT, NOI_XUAT] : [BUOC, NOI];
+  return boKcs ? dung(lan, boKcsBuoc(buoc), boKcsNoi(noi)) : dung(lan, buoc, noi);
 }
 const SO_DO_DU = soDo(false);
 const SO_DO_XUAT = soDo(true);
+const SO_DO_DU_BO_KCS = soDo(false, true);
+const SO_DO_XUAT_BO_KCS = soDo(true, true);
 export const SO_DO_TM = dung(BO_PHAN_TM, BUOC_TM, NOI_TM, NHOM_TM);
 
 export function QuyTrinhKinhDoanhPage({
@@ -274,7 +297,9 @@ export function QuyTrinhKinhDoanhPage({
   const xemTM = coTM && loaiQT === "tm";
   // Bật thương mại thì thanh bên gọi đơn còn lại là "Đơn hàng sản xuất": nút mở màn gọi theo đúng tên đó.
   const nhanMan = (t?: string) => (coTM && t === "Đơn hàng bán" ? "Đơn hàng sản xuất" : t);
-  const { NHOM, BO_PHAN, BUOC, NOI, theoId, lanCua, SO_HANG } = xemTM ? SO_DO_TM : tat("giao_hang") ? SO_DO_XUAT : SO_DO_DU;
+  const { NHOM, BO_PHAN, BUOC, NOI, theoId, lanCua, SO_HANG } = xemTM ? SO_DO_TM
+    : tat("kcs") ? (tat("giao_hang") ? SO_DO_XUAT_BO_KCS : SO_DO_DU_BO_KCS)
+    : tat("giao_hang") ? SO_DO_XUAT : SO_DO_DU;
   const [locLuu, setLoc] = useState<BoPhan | "all">(docLoc);
   // Lọc bộ phận không có làn trong sơ đồ đang xem (vd Mua hàng khi xem đơn sản xuất) ⇒ coi như xem tất cả.
   const loc = locLuu !== "all" && BO_PHAN.some((b) => b.key === locLuu) ? locLuu : "all";

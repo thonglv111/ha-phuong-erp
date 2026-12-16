@@ -37,6 +37,7 @@ class LenhXuongDongOut(BaseModel):
     vat_tu_muc: str | None = None
     co_viec_can_ghi: bool = False
     loi_kcs_cho_xem: bool = False
+    chua_gui_kho: bool = False
     ghi_chu: str | None = None
 
 
@@ -71,6 +72,14 @@ class LuuYBuocOut(BaseModel):
     luc: datetime | None = None
 
 
+class NhapKhoBuocOut(BaseModel):
+    """Khối Gửi nhập kho của bước cuối (chỉ khi phân hệ `kcs` tắt), theo đơn vị ra của bước: số còn gửi được,
+    số đã gửi còn hiệu lực, số kho đã nhận. Không có số tiền."""
+    con_gui: float = 0
+    da_gui: float = 0
+    da_nhan: float = 0
+
+
 class BuocXuongOut(BaseModel):
     cong_viec_id: int
     ten: str | None = None
@@ -91,6 +100,7 @@ class BuocXuongOut(BaseModel):
     luu_y: list[LuuYBuocOut] = []
     la_thue_ngoai: bool = False
     version: int
+    nhap_kho: NhapKhoBuocOut | None = None
 
 
 class VatTuXuongOut(BaseModel):
@@ -127,3 +137,12 @@ class LenhXuongChiTietOut(BaseModel):
     quy_cach: Any = None
     luu_y: LuuYXuongOut
     quyen: QuyenXuongOut
+
+
+class GuiNhapKhoOut(BaseModel):
+    """Kết quả nút Gửi nhập kho: MỘT yêu cầu NHẬP của kho thật. `so_luong` theo đơn vị ra của bước. Không có giá."""
+    request_id: int
+    ma: str
+    cong_viec_id: int
+    so_luong: float
+    don_vi: str | None = None

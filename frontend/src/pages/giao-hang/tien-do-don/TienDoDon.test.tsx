@@ -492,6 +492,11 @@ describe("Việc tiếp theo của đơn", () => {
     expect(viecTiepTheo({ ...goc, td })!.cau).toBe("Kho chưa nhận 20 cái Hộp kem KCS đã gửi");
   });
 
+  it("bản cài không dùng KCS ⇒ nói xưởng, không nói KCS", () => {
+    const daGui = { ...TD, cum: [cum({ ten: "Hộp kem", don_vi: "cái", lenh: [LENH] })] };
+    expect(viecTiepTheo({ ...goc, td: daGui, boKcs: true })!.cau).toBe("Kho chưa nhận 20 cái Hộp kem xưởng đã gửi");
+  });
+
   it("lệnh đang chạy, kho không vướng ⇒ nói lệnh và công đoạn đang làm", () => {
     const td = { ...TD, cum: [cum({ lenh: [LENH], cho_kho: 0 })] };
     expect(viecTiepTheo({ ...goc, td })!.cau).toBe("Xưởng đang chạy LSX26-0005, đang Bế");

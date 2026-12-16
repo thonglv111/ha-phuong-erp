@@ -201,6 +201,7 @@ export function LsxDetailView({
   const [moTronGoi, setMoTronGoi] = useState(false);
   // Bản cài tắt Thuê gia công (In Hà Phương): không có nút thuê trọn gói.
   const coTgc = !useTat()("thue_gia_cong");
+  const boKcs = useTat()("kcs");
   // Việc thuê gia công của lệnh (trạng thái CHỈ ĐỌC, spec 2026-11-13). Có việc trọn gói thì lệnh
   // không xuống xưởng: băng số liệu bỏ các ô của dây chuyền (vào máy, số công đoạn).
   const [tgcDs, setTgcDs] = useState<TgcTrangThaiViec[]>([]);
@@ -516,7 +517,7 @@ export function LsxDetailView({
   // Danh mục đã đổi sau lúc lệnh chụp ảnh. `null` = còn khớp hết ⇒ KHÔNG băng, không chỗ trống.
   const dmDoi = d?.danh_muc_doi ?? null;
   // Tiêu chí KCS đổi sau lúc phát hành — bấm "Cập nhật tiêu chí" mở bảng cũ → mới, đồng ý mới ghi.
-  const tcDoi = d?.tieu_chi_kcs_doi ?? null;
+  const tcDoi = boKcs ? null : d?.tieu_chi_kcs_doi ?? null;
   // QUY CÁCH Ở LỆNH = CHỈ XEM, không chừa ô nào (07/09/2026). Cụm này là thứ đã chốt với khách ở
   // phiếu tính giá — giấy, khổ, cách in, số trang, bình bài đều là số đã tính ra
   // giá và đã báo. Phiếu tính ra sao thì lệnh chạy y như vậy; gõ lại ở lệnh là lệnh chạy một đằng,

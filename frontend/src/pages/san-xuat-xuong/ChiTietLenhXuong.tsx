@@ -221,7 +221,7 @@ export function ChiTietLenhXuong({
         <ChuoiCongDoan buoc={lenh.buoc} chon={chon} onChon={setChon} />
         {buoc && (
           <PhanCuaBuoc buoc={buoc} ct={ct && ct.cong_viec.id === chon ? ct : null} tick={tick + (eventTick ?? 0)} hd={hd}
-            donViTinhLenh={dvLenh} ngayGhi={ngayGhi} onNgayGhi={setNgayGhi}
+            duocGhi={lenh.quyen.confirm_output} donViTinhLenh={dvLenh} ngayGhi={ngayGhi} onNgayGhi={setNgayGhi}
             onDaKetThuc={() => { chonLai.current = true; }} />
         )}
       </section>

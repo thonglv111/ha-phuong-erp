@@ -302,6 +302,11 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
       key: "can_record_output",
       label: "Ghi sản lượng",
       hint: "Cho phép nhập số làm được, số hỏng của từng công đoạn từ tờ giấy xưởng gửi lên, chọn ngày làm, và thêm lô đầu vào. Lưu ý: số ghi vẫn bị chặn theo số đã nhận từ công đoạn trước.",
+      khiTat: {
+        phanHe: "kcs",
+        label: "Ghi sản lượng",
+        hint: "Cho phép nhập số làm được, số hỏng của từng công đoạn từ tờ giấy xưởng gửi lên, chọn ngày làm, thêm lô đầu vào, và gửi thành phẩm của công đoạn cuối sang kho. Lưu ý: số ghi vẫn bị chặn theo số đã nhận từ công đoạn trước.",
+      },
     },
     {
       key: "can_request",
@@ -685,6 +690,12 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
   hoa_don_mua: [
     { key: "can_cancel", label: "Hủy hóa đơn mua", hint: "Cho phép hủy hóa đơn mua ghi nhầm trong phần mềm." },
   ],
+};
+
+/** Lời thay cho `MODULE_HINTS` khi bản cài không dùng KCS. */
+const MODULE_HINTS_BO_KCS: Record<string, string> = {
+  san_xuat_xuong:
+    "Xem: danh sách lệnh đang làm ở xưởng và chuỗi công đoạn của từng lệnh. Điều hành: bắt đầu, tạm dừng, kết thúc công đoạn. Ghi sản lượng và Xin vật tư là hai ô riêng bên cạnh.",
 };
 
 // Giải thích NGẮN cho từng module: bật "Xem" / "Chỉnh sửa" thì người dùng làm được gì. Hiện qua
@@ -1088,7 +1099,7 @@ const hintDongTo = (ten: string, soLa: number | undefined) =>
     ? `${ten} là nhóm: không nhận việc, không cấp quyền riêng. Bấm tên để gập, mở các tổ bên trong. Ô tích bên trái bật hoặc tắt hết quyền của cả ${soLa} tổ bên trong. Lưu ý: tổ mới thêm vào nhóm sau này chưa có quyền, phải bật ở dòng của tổ đó.`
     : `Xem: mục ${ten} dưới Tổ sản xuất trên thanh bên; mở màn Việc của tổ của tổ này. Phạm vi “Của tôi”: chỉ thấy việc mình được giao. “Cả phòng”: người ngồi ở tổ này hoặc ở nhóm trên nó. Ba quyền chi tiết là việc làm được trên màn này.`;
 
-const FINE_TO: { key: ActionKey; label: string; hint: string }[] = [
+const FINE_TO: FineAction[] = [
   {
     key: "can_run_order",
     label: "Thực hiện lệnh",
@@ -1098,6 +1109,11 @@ const FINE_TO: { key: ActionKey; label: string; hint: string }[] = [
     key: "can_confirm_output",
     label: "Xác nhận sản lượng",
     hint: "Cho phép: sửa số sản lượng đã ghi; đề xuất bàn giao sang tổ sau; xác nhận nhận bàn giao; đánh dấu đã xem lỗi KCS báo về.",
+    khiTat: {
+      phanHe: "kcs",
+      label: "Xác nhận sản lượng",
+      hint: "Cho phép: sửa số sản lượng đã ghi; đề xuất bàn giao sang tổ sau; xác nhận nhận bàn giao.",
+    },
   },
   {
     key: "can_warehouse",
@@ -1431,13 +1447,15 @@ export function PermissionMatrix({
     ...(tat("giao_hang_hp") ? ["xe_giao_hang"] : []),
     ...(tat("thue_gia_cong") ? ["thue_gia_cong"] : []),
     ...(tat("san_xuat_tai_xuong") ? ["san_xuat_xuong"] : []),
+    ...(tat("kcs") ? ["kcs", "dm_kcs_tieu_chi"] : []),
   ]);
   const tenNhomNhanSu = useTenNhomNhanSu();
   /** Ô chi tiết chỉ có nghĩa khi phân hệ của nó bật: lương & BHXH của hồ sơ, "Xem giá" của Công
-   *  đoạn (chỉ gác tiền khoán — `routers/cong_doan.py::_thay_gia`). */
+   *  đoạn (chỉ gác tiền khoán — `routers/cong_doan.py::_thay_gia`), "Đã xem lỗi KCS" của Sản xuất tại xưởng. */
   const oChiTietTat = (moduleKey: string, key: string) =>
     (tat("luong") && moduleKey === "nhan_su" && (key === "can_view_salary" || key === "can_edit_salary"))
-    || (tat("khoan") && moduleKey === "dm_cong_doan" && key === "can_view_cost");
+    || (tat("khoan") && moduleKey === "dm_cong_doan" && key === "can_view_cost")
+    || (tat("kcs") && moduleKey === "san_xuat_xuong" && key === "can_manage_status");
   const matrixHienThi = matrix.filter((r) => !MODULE_DA_NGUNG.has(r.module_key) && !moduleTat.has(r.module_key));
   const byKey = new Map(matrixHienThi.map((r) => [r.module_key, r]));
   // Nhóm mở/đóng: mặc định mở khi nhóm CÓ quyền; override khi người dùng bấm.
@@ -1534,6 +1552,7 @@ export function PermissionMatrix({
       // Ô soi KHÔNG vào "Bật hết" của dòng / nhóm: tích hết Đơn hàng bán mà mở luôn quyền thu chi ở
       // màn kế toán là quá tay. Muốn cấp thì bấm đúng ô đó.
       if (a.mod) continue;
+      if (khoa === "san_xuat_xuong" && oChiTietTat(khoa, a.key)) continue;
       if (!oSong(khoa, a.key.replace("can_", ""))) continue;
       if (doiPhamViToanCty(khoa, a.key) && row.scope !== "all") continue;
       (a.keys ?? [a.key]).forEach((k) => out.push({ khoa, key: k, on: !!row[k] }));
@@ -1723,7 +1742,7 @@ export function PermissionMatrix({
                           {(MODULE_HINTS[row.module_key] || laDongKho(row.module_key) || laDongTo(row.module_key) || laKeHoach) && (
                             <HoverTip
                               tieuDe={nhanGoc}
-                              text={MODULE_HINTS[row.module_key]
+                              text={(tat("kcs") ? MODULE_HINTS_BO_KCS[row.module_key] : undefined) ?? MODULE_HINTS[row.module_key]
                                 ?? (laKeHoach
                                   ? hintDongKeHoach(tenBoPhanCuaDong(nhanGoc))
                                   : laDongTo(row.module_key)

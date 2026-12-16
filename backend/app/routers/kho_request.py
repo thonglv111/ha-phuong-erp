@@ -20,6 +20,7 @@ from ..deps import CurrentUser, get_authorization_service, require_permission
 from ..models.role import SCOPE_ALL, SCOPE_DEPARTMENT, SCOPE_OWN
 from ..models.stock_request import REQ_APPROVED, REQ_NHAP
 from ..models.user import User
+from ..phan_he import KCS, tat as tat_phan_he
 from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.document_sequence_repo import DocumentSequenceRepository
 from ..repositories.kho_gia_goc_repo import KhoGiaGocRepository
@@ -698,7 +699,9 @@ def loc_nguon(
     for n in NGUON_YEU_CAU:
         so = svc.requests.dem(nguon=[n], **nen)
         if so:
-            ra.append({"id": n, "ten": _NHAN_NGUON[n], "so": so})
+            # Bản cài bỏ KCS (In Hà Phương): thành phẩm do xưởng gửi; chữ "Xưởng" để khỏi lẫn với nguồn Lệnh sản xuất.
+            ten = "Xưởng" if n == "kcs" and tat_phan_he(KCS) else _NHAN_NGUON[n]
+            ra.append({"id": n, "ten": ten, "so": so})
     return ra
 
 

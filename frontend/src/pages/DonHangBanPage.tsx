@@ -650,6 +650,7 @@ function OrderDrawer({
   const { token } = useAuth();
   const can = useCan();
   const tatGiao = useTat()("giao_hang");
+  const boKcs = useTat()("kcs");
   const coCachGiao = !useTat()("giao_hang_hp");
   // Đơn thương mại (chỉ In Hà Phương): không sản xuất, không giao hàng — chặng Xuất hàng đọc lượt xuất.
   const laTM = order.source_type === "thuong_mai";
@@ -742,7 +743,7 @@ function OrderDrawer({
     : sxDone ? "xong"
     : baoThieuNguon ? `${thieuNguon} món chưa có nguồn`
     : sxState === "cho_kh" ? "chờ lệnh"
-    : soMonDongThieu > 0 ? `đóng thiếu ${soMonDongThieu} món`
+    : soMonDongThieu > 0 ? `${boKcs ? "làm thiếu" : "đóng thiếu"} ${soMonDongThieu} món`
     : td ? `kho đủ ${tt.soMonDuHang}/${tt.soMon} món` : "…";
   const soMonGiaoDu = (td?.cum ?? []).filter((c) => c.khach_nhan_du ?? c.da_giao >= c.dat).length;
   const ngayNgan = (v: string | null | undefined) => fmtDate(v ?? null).replace(/\/\d{4}$/, "");
@@ -780,6 +781,7 @@ function OrderDrawer({
     hanGiao: order.delivery_committed_date,
     td,
     xuat: tatGiao,
+    boKcs,
   });
   const khungO = (k: typeof activeStep) => `dhb__chang-o${activeStep === k ? " is-mo" : ""}`;
   const CHANG: { k: typeof activeStep; nhan: string; sub: string; xong: boolean; canhBao?: boolean }[] = [
@@ -1080,7 +1082,7 @@ function OrderDrawer({
                               mot
                                 ? mot.o === "dong_thieu"
                                   // Lệnh đã đóng: không ai "còn phải làm" nữa — đó là phần THIẾU.
-                                  ? { nhan: "Thiếu", dien: "lệnh đã đóng", so: `${soVN(dangLam)}${dv}`, tone: "chu" }
+                                  ? { nhan: "Thiếu", dien: boKcs ? "xưởng làm xong" : "lệnh đã đóng", so: `${soVN(dangLam)}${dv}`, tone: "chu" }
                                   : { nhan: "Còn phải làm", so: `${soVN(dangLam)}${dv}` }
                                 : { nhan: "Món đủ hàng", so: `${tt.soMonDuHang} / ${tt.soMon}`, tone: tt.khoXong ? "ok" : undefined },
                             ]} />

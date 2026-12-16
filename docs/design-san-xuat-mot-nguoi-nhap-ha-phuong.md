@@ -10,8 +10,8 @@ hai người dùng màn sản xuất, cộng người KCS riêng:
 
 - Quản đốc xưởng: nhìn thấy mọi lệnh đã đẩy xuống, xin vật tư cho lệnh, bấm Bắt đầu.
 - Kế toán: thỉnh thoảng đi vòng xưởng gom tờ giấy công nhân ghi, rồi nhập sản lượng vào máy.
-- KCS (chủ xác nhận 15/12/2026 là Hà Phương có người KCS riêng): dùng màn KCS theo lệnh đang có, không đổi; ghi lỗi theo
-  công đoạn gây, KCS cuối, đóng lệnh như hiện nay.
+- KCS: 15/12/2026 chốt có người KCS riêng dùng màn KCS đang có; 16/12/2026 chủ dự án ĐẢO, ẩn KCS và Tiêu chí KCS ở Hà
+  Phương. Xem mục "Bỏ KCS ở Hà Phương". Chỗ nào trong doc này còn nói KCS thì hiểu là bản trước khi bỏ.
 
 Không tính khoán. Sao Việt Nhật không đổi gì.
 
@@ -151,6 +151,40 @@ lượng; chữ hoa giãn cách, chữ tiếng Anh; nối thông tin bằng `·`
 
 Cần lưu ý khi code: hộp ghi thật hiện chỉ có một ô số, chưa có Số hỏng; máy chủ đang đòi ít nhất 1 thợ mới cho Bắt đầu
 và câu chặn nhận hàng nhắc "tổ mình xác nhận" — cả hai phải nắn cho Hà Phương.
+
+## Bỏ KCS ở Hà Phương (16/12/2026, đã code)
+
+Chủ dự án đã chốt hai điều: ẩn module KCS và Tiêu chí KCS; thành phẩm sang kho bằng một NÚT gửi, không tự gửi khi ghi
+sản lượng. Các điểm dưới đây chủ dự án duyệt cùng ngày ("Làm đi").
+
+Vì sao không chỉ ẩn hai mục: hiện chỉ người có quyền KCS lập được yêu cầu nhập thành phẩm (`kho.tao_yeu_cau_nhap_kho_cong_doan`)
+và đóng, mở lại lệnh (`dong_lenh.py`). Giao hàng chỉ lấy hàng có trong Kho thành phẩm, nên ẩn không thôi thì đơn kẹt.
+
+Cách tắt: thêm phân hệ `kcs` (hai module quyền `kcs`, `dm_kcs_tieu_chi`), khai trong `PHAN_HE_TAT` của Hà Phương. Không xoá
+code, không đổi bảng. Sao Việt Nhật không khai nên y nguyên. Dữ liệu KCS cũ giữ lại.
+
+1. Nút Gửi nhập kho, ở phần của bước CUỐI trong màn Sản xuất tại xưởng.
+   - Số gửi do máy chủ tính: tổng Tốt của bước cuối, trừ lỗi KCS cũ đã ghi ở bước đó (nếu có), trừ số đã đề nghị còn hiệu
+     lực. Nút ghi sẵn số, ví dụ "Gửi nhập kho 1.000 cuốn". Gom mọi lần ghi chưa gửi vào một yêu cầu. Không gõ số.
+   - Hết số chưa gửi thì không hiện nút. Bước đã Kết thúc mà còn số chưa gửi thì nút vẫn hiện.
+   - Người bấm: ai có quyền Ghi sản lượng (kế toán). Không thêm ô quyền mới.
+   - Yêu cầu vào thẳng Kho thành phẩm, thủ kho đếm và nhận như hiện nay. Kho huỷ yêu cầu thì phần chưa nhận quay về nút gửi.
+   - Dùng lại `lap_yeu_cau_nhap_tp`, lõi mà thuê gia công đang gọi khi không qua KCS. Giữ khoá chống bấm đúp.
+   - Cạnh nút có một dòng: Đã gửi kho bao nhiêu, Kho đã nhận bao nhiêu.
+2. Sửa lần ghi ở bước cuối: tổng Tốt không được xuống dưới số đã gửi kho (thay cho luật "không dưới số KCS đã đạt").
+3. Nhắc quên bấm: danh sách lệnh thêm giá trị "Chưa gửi kho" trong điều kiện Cần lo, thế chỗ "Lỗi KCS chờ xem".
+4. Hàng lỗi: ô Hỏng và Ghi chú của từng lần ghi. Mất ảnh lỗi, quy lỗi về bước gây và báo cáo lỗi của KCS.
+5. Đóng lệnh: bỏ thao tác. Mọi bước đã Kết thúc, không còn số chưa gửi và kho không còn yêu cầu chờ nhận thì đơn coi như
+   lệnh đã xong, kể cả khi làm thiếu số. Phải có luật này vì `don_hang_san_xuat.py` đang dựa vào lệnh đã đóng để biết đơn
+   làm thiếu; bỏ đóng lệnh mà không thay thì đơn làm thiếu báo chờ kho mãi. Lệnh đã đóng từ trước giữ nguyên.
+6. Dấu vết KCS ẩn theo cờ: thẻ Lỗi KCS, chấm đỏ trên tuyến, khối KCS của bước, ô quyền "Đã xem lỗi KCS", tiêu chí KCS ở hồ
+   sơ lệnh, ô KCS ở sơ đồ Quy trình kinh doanh. Hồ sơ lệnh và tiến độ đơn: "Chờ KCS gửi thành phẩm sang kho" thành "Chờ gửi
+   nhập kho", "KCS đã gửi" thành "xưởng đã gửi".
+7. Lệnh cũ đã ghi xong bước cuối mà chưa gửi kho: nút tự hiện vì số tính từ Tốt, không cần chạy bù dữ liệu.
+8. Tài liệu: sửa cả ba cuốn của Hà Phương (Cấu hình, Kinh doanh, Sản xuất tại xưởng), cuốn nào cũng có nhắc KCS.
+9. Hàng Khuôn (thêm lúc bấm thử, không phụ thuộc cờ `kcs`): máy chủ chặn Bắt đầu khi bước có khuôn chưa nhận, mà màn xưởng
+   không có chỗ nhận nên mọi bước có khuôn bị kẹt. Nay bước có khuôn hiện mã, tên, kích thước, nơi để và nút Đã nhận khuôn,
+   Yêu cầu xuất khuôn, Trả khuôn. Nhận khuôn cần ô Điều hành; xin kho xuất và trả về kho cần thêm ô Xin vật tư.
 
 ## Còn để ngỏ
 

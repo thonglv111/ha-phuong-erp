@@ -172,6 +172,8 @@ export function viecTiepTheo(o: {
   homNay?: Date;
   /** Bản cài tắt giao hàng: sale bấm Xuất hàng, kho xuất là xong. */
   xuat?: boolean;
+  /** Bản cài không dùng KCS: xưởng gửi thẳng thành phẩm sang kho, không có thao tác đóng lệnh. */
+  boKcs?: boolean;
 }): ViecTiepTheo | null {
   if (o.trangThai === "cancelled") return null;
   if (o.trangThai === "draft") {
@@ -211,12 +213,13 @@ export function viecTiepTheo(o: {
   const theThua: TheViec[] = thua.length === 0 ? []
     : [{ nhan: `${thua.length === 1 ? thua[0].ma : `${thua.length} lệnh`} ${coLenhChay ? "vẫn chạy" : "chưa đóng"} dù đã đủ hàng`, tone: "warn" }];
 
+  const benGui = o.boKcs ? "xưởng" : "KCS";
   const choKho = tt.khoXong ? [] : cum.filter((c) => c.cho_kho > 0);
   if (choKho.length > 0) {
     const c = choKho[0];
     const cau = choKho.length === 1
-      ? `Kho chưa nhận ${so(c.cho_kho)} ${c.don_vi ?? ""} ${c.ten} KCS đã gửi`.replace(/\s+/g, " ")
-      : `Kho chưa nhận hàng KCS đã gửi ở ${choKho.length} món`;
+      ? `Kho chưa nhận ${so(c.cho_kho)} ${c.don_vi ?? ""} ${c.ten} ${benGui} đã gửi`.replace(/\s+/g, " ")
+      : `Kho chưa nhận hàng ${benGui} đã gửi ở ${choKho.length} món`;
     return { cau, the };
   }
   const chuaXuong = tt.khoXong ? [] : lenh.filter((l) => !l.xong && !l.da_xuong_xuong);
@@ -241,15 +244,16 @@ export function viecTiepTheo(o: {
     const c = dongThieu[0];
     const co = Math.min(c.dat, coHangCum(c));
     const dv = c.don_vi ? ` ${c.don_vi}` : "";
+    const dau = o.boKcs ? "Xưởng làm xong" : "Đã đóng lệnh";
     const cau = dongThieu.length === 1
-      ? `Đã đóng lệnh khi ${c.ten} mới có ${so(co)}/${so(c.dat)}${dv}, thiếu ${so(c.dat - co)}${dv}`
-      : `Đã đóng lệnh khi ${dongThieu.length} món chưa đủ hàng`;
+      ? `${dau} khi ${c.ten} mới có ${so(co)}/${so(c.dat)}${dv}, thiếu ${so(c.dat - co)}${dv}`
+      : `${dau} khi ${dongThieu.length} món chưa đủ hàng`;
     return {
       cau,
       the: [{ nhan: "làm bù hoặc thỏa thuận giao thiếu với khách", tone: "bad" }, ...the],
     };
   }
-  if (!tt.khoXong) return { cau: "Chờ KCS gửi thành phẩm sang kho", the };
+  if (!tt.khoXong) return { cau: o.boKcs ? "Chờ gửi nhập kho" : "Chờ KCS gửi thành phẩm sang kho", the };
   if (!giaoXong) {
     const giaoDuoc = cum.reduce((a, c) => a + c.giao_duoc, 0);
     const cau = o.xuat

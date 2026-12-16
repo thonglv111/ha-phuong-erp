@@ -69,12 +69,15 @@ XUAT_KHO_AM = "xuat_kho_am"
 # bật bằng `PHAN_HE_BAT`. Một mục "Sản xuất tại xưởng" thay Kế hoạch và Việc của tổ: quản đốc xem, xin vật tư,
 # Bắt đầu/Tạm dừng/Kết thúc; kế toán nhập sản lượng từ tờ giấy. Tắt thì Sao Việt Nhật y nguyên.
 SAN_XUAT_TAI_XUONG = "san_xuat_tai_xuong"
+# KCS (16/12/2026, docs/superpowers/plans/2026-12-16-bo-kcs-ha-phuong.md): module KCS và Tiêu chí KCS. In Hà Phương
+# tắt bằng `PHAN_HE_TAT`; thành phẩm sang kho bằng nút Gửi nhập kho ở màn Sản xuất tại xưởng. Sao Việt Nhật y nguyên.
+KCS = "kcs"
 CHI_BAT_KHI_KHAI = frozenset({SAN_XUAT_TAI_XUONG, XUAT_KHO_AM, NHAN_MAT_GIA, KHUON_MAT, APP_DIEN_THOAI, THUONG_MAI, GIAO_HANG_HP, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
                               CHEP_HANG_KHACH_KHAC, LOC_THEO_LIEN_HE, DIEU_CHUYEN_HAI_BUOC})
 CAC_PHAN_HE = (LUONG, KHOAN, HOA_HONG, GIAO_HANG, TAI_SAN, CHAM_CONG, SUA_CHUA, KE_GIA, THUONG_MAI,
                GIAO_HANG_HP, DUYET_DON_MUA, THUE_GIA_CONG, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
                CHEP_HANG_KHACH_KHAC, LOC_THEO_LIEN_HE, DIEU_CHUYEN_HAI_BUOC, MISA, APP_DIEN_THOAI, KHUON_MAT,
-               NHAN_MAT_GIA, XUAT_KHO_AM, SAN_XUAT_TAI_XUONG)
+               NHAN_MAT_GIA, XUAT_KHO_AM, SAN_XUAT_TAI_XUONG, KCS)
 
 # Module quyền mất hẳn khi tắt phân hệ. `khoan` / `hoa_hong` không có module riêng — chúng nằm
 # trong màn khác nên tắt bằng cờ ở service và giao diện.
@@ -92,6 +95,7 @@ MODULE_CUA_PHAN_HE: dict[str, frozenset[str]] = {
     GIAO_HANG_HP: frozenset({"xe_giao_hang"}),
     THUE_GIA_CONG: frozenset({"thue_gia_cong"}),
     SAN_XUAT_TAI_XUONG: frozenset({"san_xuat_xuong"}),
+    KCS: frozenset({"kcs", "dm_kcs_tieu_chi"}),
 }
 
 

@@ -122,8 +122,22 @@
 .sxx-pb__than:empty { display: none; }
 .sxx-pb__than > * { min-width: 0; }
 
+/* Gửi nhập kho ở bước cuối (bản cài không dùng KCS): một hàng, cùng cỡ chữ với các lần ghi */
+.sxx-nk { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 20px; min-width: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.sxx-nk .sxx-nut { width: auto; max-width: 100%; }
+
+/* Khuôn của bước: cùng hàng kiểu Gửi nhập kho, mỗi khuôn một cụm */
+.sxx-khuon { gap: 4px 16px; }
+.sxx-khuon > .sxx-mu { margin-right: -4px; }
+.sxx-khuon__mot { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; min-width: 0; overflow-wrap: anywhere; }
+.sxx-khuon__phu { color: var(--ash); }
+.sxx-khuon__co { color: var(--moss); }
+.sxx-khuon__chua { color: var(--tt-vang-fg); }
+
 /* Các lần ghi: một lưới chung cho mọi dòng, cột co theo nội dung nên người ghi đứng ngay sau ghi chú */
 .sxx-lan { display: grid; grid-template-columns: repeat(3, auto) fit-content(240px) auto; justify-content: start; max-width: 100%; overflow-x: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
+/* Không còn khối KCS bên cạnh: ghi chú giãn cho các lần ghi đủ bề rộng */
+.sxx-lan--rong { grid-template-columns: repeat(3, auto) minmax(80px, 1fr) auto; justify-content: stretch; }
 .sxx-lan h4, .sxx-kq h4 { grid-column: 1 / -1; margin: 0 0 2px; font-size: 12px; font-weight: 500; color: var(--ash); }
 .sxx-lan__dong { display: contents; }
 .sxx-lan__dong > span { padding: 4px 20px 4px 0; border-bottom: 1px solid var(--rule-hair); white-space: nowrap; }
@@ -240,6 +254,7 @@
   .sxx-pb__nut { flex-basis: 100%; margin-left: 0; flex-direction: column; align-items: stretch; }
   .sxx-pb__nut .sxx-nut { width: 100%; min-height: 38px; }
   .sxx-lydo { text-align: left; max-width: none; }
+  .sxx-nk .sxx-nut { flex: 1 0 100%; min-height: 38px; }
   .sxx-ghi__ngay { flex: 1 1 100%; }
   .sxx-ghi__khung--so, .sxx-ghi__khung--so + .sxx-ghi__khung--so { flex: 1 1 calc(50% - 4px); min-width: 0; }
   .sxx-ghi__khung--gc { flex: 1 1 100%; max-width: none; }

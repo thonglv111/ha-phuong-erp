@@ -74,6 +74,19 @@ describe("Quy trình kinh doanh", () => {
     expect(s.BUOC.filter((b) => b.stt).map((b) => b.stt)).toEqual(Array.from({ length: 16 }, (_, i) => i + 1));
   });
 
+  it.each([true, false])("không dùng KCS (tắt giao hàng: %s): ô KCS thành Gửi nhập kho, sơ đồ liền mạch, không chồng ô", (tatGiao) => {
+    const s = soDo(tatGiao, true);
+    expect(JSON.stringify([s.BO_PHAN, s.BUOC, s.NOI])).not.toMatch(/kcs/i);
+    expect(s.BUOC.find((b) => b.id === "guikho")).toMatchObject({ stt: 11, ten: "Gửi nhập kho", boPhan: "to", man: "san-xuat-xuong" });
+    const id = new Set(s.BUOC.map((b) => b.id));
+    expect(s.NOI.every((n) => id.has(n.tu) && id.has(n.toi))).toBe(true);
+    expect(s.BUOC.filter((b) => b.loai !== "dau" && !s.NOI.some((n) => n.toi === b.id))).toEqual([]);
+    expect(s.BUOC.filter((b) => b.loai !== "cuoi" && !s.NOI.some((n) => n.tu === b.id))).toEqual([]);
+    const o = s.BUOC.map((b) => `${b.boPhan}@${b.hang}`);
+    expect(new Set(o).size).toBe(o.length);
+    expect(s.BUOC.map((b) => b.man).filter((m) => m && !MOI_MAN_MENU.has(m))).toEqual([]);
+  });
+
   it("hàng thương mại: mọi mũi tên nối bước có thật, không chồng ô, màn có thật, đánh số liền 1..12", () => {
     const s = SO_DO_TM;
     const id = new Set(s.BUOC.map((b) => b.id));

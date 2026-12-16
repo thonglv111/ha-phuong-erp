@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
-from ..models.lsx import TT_DA_DONG, TT_DA_XUONG_XUONG, Lsx
+from ..models.lsx import TT_DA_XUONG_XUONG, Lsx
 from ..models.san_xuat import CV_HOAN_THANH
 from ..repositories.delivery_repo import DeliveryRepository
 from ..repositories.employee_repo import EmployeeRepository
@@ -35,6 +35,11 @@ def tien_do_don(db: Session, order) -> dict:
     chay = [i for i in lsx_ids if lenh[i].trang_thai in TT_DA_XUONG_XUONG]
     bc, tinh = danh_sach._soi(db, chay, bay_gio) if chay else (None, {})
 
+    from .san_xuat.kho import lenh_coi_nhu_dong
+
+    # Lệnh coi như đã đóng (kể cả khi bỏ KCS: xong hết, không còn số chưa gửi kho) — cùng hàm với cột Sản xuất.
+    dong_hl = lenh_coi_nhu_dong(bc, lenh, chay)
+
     def mot_lenh(i: int) -> dict:
         l = lenh[i]
         if i not in tinh:
@@ -42,7 +47,7 @@ def tien_do_don(db: Session, order) -> dict:
                     "xong": False, "buoc_hien_tai": None,
                     "trang_thai": None, "canh_bao": []}
         pct, uoc = tien_do.phan_tram(bc, i)
-        if l.trang_thai == TT_DA_DONG:
+        if i in dong_hl:
             pct = 100.0
         cvs = bc.cong_viec_du(i)
         cv = danh_sach.buoc_hien_tai(bc, i)
@@ -50,7 +55,7 @@ def tien_do_don(db: Session, order) -> dict:
             "id": i, "ma": l.ma, "da_xuong_xuong": True,
             "pct": round(float(pct), 1), "uoc_tinh": bool(uoc),
             "xong": (bool(cvs) and all(c.trang_thai == CV_HOAN_THANH for c in cvs))
-            or l.trang_thai == TT_DA_DONG,
+            or i in dong_hl,
             "buoc_hien_tai": cv.ten_cong_doan if cv is not None else None,
             "trang_thai": tinh[i]["trang_thai"],
             "canh_bao": list(tinh[i]["canh_bao"]),

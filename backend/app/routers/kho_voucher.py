@@ -36,7 +36,7 @@ from ..deps import (
 from ..services.san_xuat import quyen_xuong
 from ..services.quyen_kho import gia_lo_theo_man, kho_duoc, khoa_kho, xem_ton_kho
 from ..models.stock_voucher import VOUCHER_NHAP
-from ..phan_he import DIEU_CHUYEN_HAI_BUOC, tat
+from ..phan_he import DIEU_CHUYEN_HAI_BUOC, KCS, tat
 from ..models.audit import AuditLog
 from ..models.user import User
 from ..repositories.audit_repo import AuditLogRepository
@@ -937,7 +937,7 @@ def _build_stock_xlsx(rows) -> bytes:
     status_map = {
         "available": "Sẵn sàng",
         "hold": "Giữ chỗ",
-        "qc_wait": "Chờ KCS",
+        "qc_wait": "Chờ gửi nhập kho" if tat(KCS) else "Chờ KCS",
         "defect": "Lỗi",
         "empty": "Hết hàng"
     }
