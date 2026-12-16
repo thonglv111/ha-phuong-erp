@@ -30,6 +30,7 @@ import { EmptyState } from "../components/EmptyState";
 import { Icon } from "../components/Icons";
 import { MucInHang } from "../components/MucIn";
 import { Timeline } from "../components/Timeline";
+import { BAI_GHEP_ENABLED } from "../constants/features";
 import { tgcApi, type TgcTrangThaiViec } from "../api/thueGiaCong";
 import { TronGoiDialog } from "./thue-gia-cong/TronGoiDialog";
 import { KhoiThueGiaCong } from "./thue-gia-cong/TrangThaiBuocNgoai";
@@ -789,7 +790,7 @@ export function LsxDetailView({
                 để người kế hoạch điền xong hộp thoại mới bị trả về. */}
             {coTgc && canUpdate && ["nhap", "cho_bo_sung", "san_sang", "da_lap_ke_hoach"].includes(d.trang_thai) && (
               d.tron_goi_chan ? (
-                d.bai_ghep && navigate && can("bai_ghep_2", "read") ? (
+                BAI_GHEP_ENABLED && d.bai_ghep && navigate && can("bai_ghep_2", "read") ? (
                   <button
                     type="button"
                     className="khsx-khoa-chip khsx-khoa-chip--mo"
@@ -1623,7 +1624,7 @@ export function LsxDetailView({
                     soKemLenh={Number((d.quy_cach_json ?? {}).so_kem) || 0}
                     leadTime={d.lead_time}
                     baiGhep={d.bai_ghep}
-                    onMoBaiGhep={navigate && d.bai_ghep && can("bai_ghep_2", "read")
+                    onMoBaiGhep={BAI_GHEP_ENABLED && navigate && d.bai_ghep && can("bai_ghep_2", "read")
                       ? () => navigate("bai-ghep-2", { openBaiGhepId: d.bai_ghep!.id }) : undefined}
                     congDoanRefs={congDoanRefs}
                     toRefs={toRefs}
