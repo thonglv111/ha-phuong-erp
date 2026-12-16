@@ -70,6 +70,16 @@ export interface NhapKhoBuoc {
   da_nhan: number;
 }
 
+/** Bước chạy CHUNG của bài ghép: số đã ghi và số kế hoạch là của CẢ bài, ghi ở lệnh nào cũng cộng vào đó. */
+export interface InChungBuoc {
+  bai_ghep_id: number | null;
+  bai_ghep_ma: string | null;
+  /** Mã các lệnh còn lại cùng chạy chung bước này. */
+  cung_lenh: string[];
+  da_ghi: number;
+  ke_hoach: number | null;
+}
+
 export interface BuocXuong {
   cong_viec_id: number;
   ten: string | null;
@@ -95,6 +105,8 @@ export interface BuocXuong {
   la_thue_ngoai: boolean;
   /** Chỉ bước cuối, khi bản cài không dùng KCS và bước không thuê ngoài. */
   nhap_kho?: NhapKhoBuoc | null;
+  /** Có khi bước chạy chung với lệnh khác trong một bài ghép. */
+  in_chung?: InChungBuoc | null;
   version: number;
 }
 

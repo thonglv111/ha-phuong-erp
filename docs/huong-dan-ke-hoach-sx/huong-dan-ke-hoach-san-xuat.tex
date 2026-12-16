@@ -656,9 +656,9 @@ lại. Muốn xem việc xong trong khoảng nào thì chọn kỳ ở nút th�
 chạy ghi số đã làm trên số kế hoạch, Tạm dừng ghi lý do tổ nhập, Hoàn thành ghi giờ xong.
 \so{3} Cột \oo{Giấy}: tên giấy của lệnh, dòng dưới là định lượng (gsm); lệnh dùng nhiều mã giấy thì mỗi tên một
 thẻ nhỏ và không ghi định lượng. Cột \oo{SL kế hoạch}: số lượng bước này phải làm, kèm đơn vị (tờ, con, cái).
-\so{4} Cột Máy. Việc chưa giao ghi chữ nhạt tên máy in của phiếu tính giá, dòng dưới \q{theo báo giá}; cột Nhóm
-ghi chữ nhạt nhóm sẽ được chọn sẵn khi giao. Việc đã giao ghi máy đang chạy; chạy khác máy theo báo giá thì có
-thêm dòng \q{Báo giá chạy ...}.
+\so{4} Cột Máy. Việc chưa giao ghi chữ nhạt tên máy ghi ở lệnh, dòng dưới \q{theo lệnh} (việc của bài ghép ghi \q{theo bài ghép}); cột Nhóm
+ghi chữ nhạt nhóm sẽ được chọn sẵn khi giao. Việc đã giao ghi máy đang chạy; chạy khác máy theo lệnh thì có
+thêm dòng \q{Lệnh chạy ...}.
 \so{5} \oo{Giao} ở việc Chưa giao, \oo{Rút lại} ở việc Đã giao.
 
 Ô tìm lọc theo mã lệnh, khách, sản phẩm, công đoạn, máy. \oo{Lọc} chọn theo Máy, Nhóm; nút thời gian lọc theo
@@ -667,15 +667,15 @@ ngày việc tới bộ phận; \oo{Cột} ẩn hiện, đổi thứ tự cột,
 \Needspace*{12\baselineskip}
 \subsection{Giao một việc}\label{khbp-giao}
 
-Bấm \oo{Giao}. Hộp Giao mở giữa màn, chọn sẵn máy theo báo giá và nhóm của máy đó; đúng như vậy thì bấm
+Bấm \oo{Giao}. Hộp Giao mở giữa màn, chọn sẵn máy theo lệnh và nhóm của máy đó; đúng như vậy thì bấm
 \oo{Giao} luôn. Ảnh dưới là lúc đã đổi sang máy khác.
 
 \cat[0.5\linewidth]{0 0 0 0}{khsx-48b-ly-do.png}
 
-\so{1} Máy chạy, mỗi máy một dòng: máy theo báo giá đứng đầu, rồi các máy của bộ phận chạy được công đoạn, cuối
+\so{1} Máy chạy, mỗi máy một dòng: máy theo lệnh đứng đầu, rồi các máy của bộ phận chạy được công đoạn, cuối
 là \oo{Làm tay}. Mỗi máy có chip tình trạng (Xếp được, Đang chạy, Bảo trì, Hỏng, Có phiếu sửa chữa) và số việc
 đã giao đang chờ trên máy.
-\so{2} \oo{Lý do}: chỉ hiện khi chọn máy khác máy theo báo giá, kể cả Làm tay. Chưa ghi lý do thì nút Giao khoá, cạnh nút ghi \q{Nhập lý do đổi máy}.
+\so{2} \oo{Lý do}: chỉ hiện khi chọn máy khác máy theo lệnh, kể cả Làm tay. Chưa ghi lý do thì nút Giao khoá, cạnh nút ghi \q{Nhập lý do đổi máy}.
 Lý do ghi vào nhật ký của lệnh.
 \so{3} Nhóm làm. Máy chỉ thuộc một nhóm thì điền sẵn, máy thuộc nhiều nhóm thì bấm chọn; chưa chọn thì cạnh nút
 Giao ghi \q{Chọn nhóm làm}.
@@ -703,8 +703,8 @@ trang đang xem. Đổi trang, đổi chip hay đổi bộ lọc là bỏ chọn
 \cat[0.5\linewidth]{0 0 0 0}{khsx-48e-giao-nhieu.png}
 
 \so{1} Các việc sẽ giao, mỗi việc một thẻ gồm mã lệnh và công đoạn.
-\so{2} Máy chạy cho cả lượt. Chỉ hiện máy chạy được mọi việc đã chọn; mọi việc cùng một máy theo báo giá thì máy
-đó được chọn sẵn và có thẻ \q{theo báo giá}. Chọn máy khác máy theo báo giá của việc nào thì phải ghi một lý do,
+\so{2} Máy chạy cho cả lượt. Chỉ hiện máy chạy được mọi việc đã chọn; mọi việc cùng một máy theo lệnh thì máy
+đó được chọn sẵn và có thẻ \q{theo lệnh}. Chọn máy khác máy theo lệnh của việc nào thì phải ghi một lý do,
 lý do đó ghi vào nhật ký của từng việc chạy khác máy. Các việc không có máy chung nào thì hộp báo phải bỏ bớt việc
 khác công đoạn hoặc giao từng việc.
 \so{3} Nhóm làm: chỉ hiện nhóm làm được mọi việc với máy đã chọn; còn một nhóm thì điền sẵn.
@@ -722,7 +722,7 @@ Hoàn thành không hiện ở đây, xem ở Bảng việc.
 \rong{khsx-48c-kanban.png}
 
 \so{1} Cột \oo{Chờ giao} đứng yên bên trái: việc chưa giao, hạn gần đứng đầu. Thẻ ghi mã lệnh, hạn, sản phẩm,
-công đoạn, số màu, số lượng, dòng giấy (tên giấy và định lượng) và máy theo báo giá. Một lệnh có hai bước ở cùng
+công đoạn, số màu, số lượng, dòng giấy (tên giấy và định lượng) và máy theo lệnh. Một lệnh có hai bước ở cùng
 bộ phận thì hai thẻ khác nhau ở công đoạn. Thẻ ở các cột máy cũng ghi công đoạn và giấy như vậy. Bấm một thẻ để chọn việc, bấm lại hoặc nhấn Esc để thôi.
 \so{2} Dải \q{Máy chưa có việc}: máy chưa có việc gom thành chip, không đứng thành cột trống. Đang chọn một việc
 thì chip của máy nhận được việc đó có nút \oo{Giao vào đây}, kéo thả việc vào chip cũng được.
@@ -731,21 +731,21 @@ thì chip của máy nhận được việc đó có nút \oo{Giao vào đây}, 
 chữ cam khi máy có phiếu sửa chữa hay đang bảo trì. Dòng cuối đếm việc chờ chạy, đang chạy và tổng số lượng
 chờ chạy. Đang chọn một việc thì dòng cuối thành nút \oo{Giao vào đây}: cột nhận được việc có viền xanh, cột
 không nhận được mờ đi.
-\so{5} Nút ở máy theo báo giá ghi thêm \q{theo báo giá}.
+\so{5} Nút ở máy theo lệnh ghi thêm \q{theo lệnh}.
 
 Thẻ trong cột máy: mã lệnh, hạn, sản phẩm, số màu, số lượng, trạng thái; việc đang chạy có thanh tiến độ, việc
 tạm dừng có lý do. Việc đang chạy đứng đầu, rồi tạm dừng, rồi đã giao. Mỗi cột hiện sáu thẻ đầu, nhiều hơn thì
 có dòng \oo{Còn N việc, xem ở Bảng việc}: bấm vào là sang Bảng việc, chip Tất cả, lọc theo máy đó. Nhiều máy
 quá bề ngang thì các cột máy cuộn ngang, cột Chờ giao vẫn đứng yên.
 
-Bấm \oo{Giao vào đây} ở máy theo báo giá mà máy chỉ có một nhóm thì việc giao luôn, thẻ sang cột máy ngay,
+Bấm \oo{Giao vào đây} ở máy theo lệnh mà máy chỉ có một nhóm thì việc giao luôn, thẻ sang cột máy ngay,
 thông báo hiện kèm nút \oo{Hoàn tác} trong 6 giây. Chọn máy khác, hoặc máy có nhiều nhóm, thì hộp Giao mở ra
 với máy đó chọn sẵn để ghi lý do hoặc chọn nhóm. Trên máy tính còn kéo được: kéo việc từ Chờ giao thả vào cột
 máy là giao, kéo thẻ Đã giao về Chờ giao là rút lại, sang cột máy khác là đổi máy.
 
 Trên điện thoại mỗi máy đang có việc là một khối xếp dọc, bấm đầu khối để gập; mỗi khối hiện sáu việc đầu. Máy
 chưa có việc gom thành dải chip ở cuối. Thanh \q{N việc chờ giao} nằm ở đáy màn: bấm \oo{Xem}, chọn một việc,
-màn tự cuộn tới máy theo báo giá, rồi bấm \oo{Giao vào đây} ở khối máy muốn giao.
+màn tự cuộn tới máy theo lệnh, rồi bấm \oo{Giao vào đây} ở khối máy muốn giao.
 
 Kanban không có giờ dự kiến hay số ước lượng nào.
 

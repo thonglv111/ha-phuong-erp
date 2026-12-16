@@ -4,7 +4,7 @@
 // Máy chủ vẫn quyết định: nút hiện theo `quyen` máy chủ trả, lý do chặn và trần ghi do máy chủ báo.
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, type SxWorkItemChiTiet } from "../../api/client";
-import type { BuocXuong, NhapKhoBuoc } from "../../api/sanXuatXuong";
+import type { BuocXuong, InChungBuoc, NhapKhoBuoc } from "../../api/sanXuatXuong";
 import { useTat } from "../../auth/permissions";
 import { useAuth } from "../../auth/useAuth";
 import { Icon } from "../../components/Icons";
@@ -213,6 +213,22 @@ function HangKhuon({ cv, xong, duocLam, hd }: {
   );
 }
 
+/** Dòng báo ngay trên ô ghi: bước này chạy chung với lệnh khác trong một bài ghép, số ghi là của cả bài. */
+function KhoiInChung({ c, dv }: { c: InChungBuoc; dv: string }) {
+  const con = c.ke_hoach != null ? Math.max(0, c.ke_hoach - c.da_ghi) : null;
+  return (
+    <div className="sxx-chung" role="note">
+      <p className="sxx-chung__tieu"><Icon name="info" size={14} />Bài ghép {c.bai_ghep_ma}</p>
+      {c.cung_lenh.length > 0 && <p>In chung với {c.cung_lenh.join(" và ")}</p>}
+      <p>Ghi ở lệnh nào cũng được, chỉ ghi một lần.</p>
+      <p>
+        Cả bài đã ghi {num(c.da_ghi)} {dv}
+        {con != null ? `. Còn lại theo kế hoạch của bài ${num(con)} ${dv}.` : "."}
+      </p>
+    </div>
+  );
+}
+
 /** Phần của bước đang chọn: tên + tổ + mốc giờ và nút thao tác một hàng, dặn dò, khuôn, số liệu, ô ghi sản lượng tại
  *  chỗ, các lần ghi, lỗi KCS (hoặc hàng Gửi nhập kho khi không dùng KCS). Mục trống không vẽ. */
 export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGhi, onNgayGhi, onDaKetThuc }: {
@@ -331,12 +347,15 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
 
       {ct && <HangKhuon cv={ct.cong_viec} xong={xong} duocLam={!!q.run_order} hd={hd} />}
 
+      {buoc.in_chung && <KhoiInChung c={buoc.in_chung} dv={ra} />}
+
       {hienGhi && ct && (
         <GhiSanLuongTaiCho
           key={buoc.cong_viec_id}
           congViecId={buoc.cong_viec_id}
           donVi={ct.cong_viec.don_vi_ra ?? ct.cong_viec.don_vi_vao ?? null} donViTinhLenh={donViTinhLenh}
-          conGhi={ct.tran_ghi?.con_ghi_duoc ?? null} ngayMacDinh={ngayGhi} hd={hd} onDaGhi={onNgayGhi}
+          conGhi={ct.tran_ghi?.con_ghi_duoc ?? null}
+          chung={buoc.in_chung ? { daGhi: buoc.in_chung.da_ghi, keHoach: buoc.in_chung.ke_hoach } : null} ngayMacDinh={ngayGhi} hd={hd} onDaGhi={onNgayGhi}
         />
       )}
       {choQuanDoc && <p className="sxx-pb__ghi">Chờ quản đốc bấm Bắt đầu rồi mới ghi sản lượng được.</p>}

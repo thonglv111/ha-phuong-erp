@@ -80,6 +80,15 @@ class NhapKhoBuocOut(BaseModel):
     da_nhan: float = 0
 
 
+class InChungOut(BaseModel):
+    """Bước chạy CHUNG của bài ghép: tên bài, các lệnh còn lại cùng chạy, số đã ghi và số kế hoạch của CẢ bài."""
+    bai_ghep_id: int | None = None
+    bai_ghep_ma: str | None = None
+    cung_lenh: list[str] = []
+    da_ghi: float = 0
+    ke_hoach: float | None = None
+
+
 class BuocXuongOut(BaseModel):
     cong_viec_id: int
     ten: str | None = None
@@ -101,6 +110,7 @@ class BuocXuongOut(BaseModel):
     la_thue_ngoai: bool = False
     version: int
     nhap_kho: NhapKhoBuocOut | None = None
+    in_chung: InChungOut | None = None
 
 
 class VatTuXuongOut(BaseModel):

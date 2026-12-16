@@ -326,6 +326,7 @@ td.khsx-num > .khsx-unit {
 .khsx-flow--none { color: var(--signal); font-size: var(--fs-xs); }
 
 /* --- skeleton / rỗng ------------------------------------------------------ */
+.khsx-skel-khoi { display: grid; gap: var(--sp-3); padding: var(--sp-3) 0; }
 .khsx-skel td { padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--rule-hair); }
 .khsx-skel__bar {
   display: block;
@@ -4912,6 +4913,9 @@ button.khsx-thieu__buoc:hover {
   white-space: nowrap;
 }
 .khsx-khoa-chip svg { flex: 0 0 auto; color: #c2871a; }
+button.khsx-khoa-chip--mo { font: inherit; font-size: var(--fs-xs, 12px); cursor: pointer; }
+button.khsx-khoa-chip--mo:hover { background: var(--rule-hair); }
+.khsx-ghep-bang__mo { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 
 /* ---------- Technical Note Callout Banner (Vị trí Đầu Tab Quy Cách) ---------- */
 .khsx-spec__note {

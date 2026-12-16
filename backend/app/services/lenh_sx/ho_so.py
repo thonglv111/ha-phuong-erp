@@ -385,6 +385,7 @@ def _routing(bc: BoiCanh, lsx_id: int, buocs: list[LsxCongDoan], ten_to: dict[in
             "cong_viec_id": cv.id if cv is not None else None,
             "la_buoc_ghep": la_ghep,
             "bai_ghep_ma": bai_ma,
+            "bai_ghep_id": phu.bai_ghep_id if phu is not None else None,
             "la_buoc_hien_tai": cv is not None and hien_tai is not None and cv.id == hien_tai.id,
             "trang_thai": cv.trang_thai if cv is not None else None,
             "may": may.ten if may is not None else None,

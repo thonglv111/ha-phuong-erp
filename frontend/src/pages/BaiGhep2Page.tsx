@@ -34,6 +34,7 @@ import {
   ChipGap,
   EmptyState,
   Skeleton,
+  SkeletonKhoi,
   TrangThaiPill,
   classHan,
   ngay,
@@ -624,6 +625,7 @@ function BaiGhep2Detail({ id, eventTick, onBack, onChanged, navigate }: {
   const [drawer, setDrawer] = useState<BaiGhepSoDoBuocChung | null>(null);
   const [memberPicker, setMemberPicker] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmBo, setConfirmBo] = useState<{ thanhVienId: number; ma: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [stale, setStale] = useState(false);
@@ -737,7 +739,7 @@ function BaiGhep2Detail({ id, eventTick, onBack, onChanged, navigate }: {
   }
 
   if (err && !d) return <BangLoi text={err} onRetry={() => void load()} />;
-  if (!d || !form || !sd) return <Skeleton rows={7} cols={4} />;
+  if (!d || !form || !sd) return <SkeletonKhoi rows={7} />;
   const paperOptions = Array.from(new Map(d.thanh_vien.filter((x) => x.giay_id != null).map((x) => [x.giay_id!, x.giay_ten])));
   // Khổ tờ mua về. `0 × 0` là giấy cuộn / chưa khai khổ — hiện gạch ngang, đừng bày số 0 rồi để
   // người ta tưởng đã khai.
@@ -763,11 +765,11 @@ function BaiGhep2Detail({ id, eventTick, onBack, onChanged, navigate }: {
       <header className="khsx-detail__hero bg2-detail__hero">
         <button type="button" className="khsx-back" onClick={onBack}>‹ Quay lại danh sách</button>
         <div className="bg2-detail__title-row">
-          <div><p className="eyebrow">Sản xuất · Bài ghép 2</p><div className="bg2-detail__identity"><h1 className="khsx-detail__ma">{d.ma}</h1><TrangThaiPill tt={d.trang_thai} lg />{d.is_rush && <ChipGap />}</div><p className="bg2-detail__name">{d.ten || `Bài ghép ${d.ma}`}</p></div>
+          <div><p className="eyebrow">Sản xuất · Bài ghép</p><div className="bg2-detail__identity"><h1 className="khsx-detail__ma">{d.ma}</h1><TrangThaiPill tt={d.trang_thai} lg />{d.is_rush && <ChipGap />}</div><p className="bg2-detail__name">{d.ten || `Bài ghép ${d.ma}`}</p></div>
           <div className="bg2-detail__actions">
             {/* Bài đã lập kế hoạch / đã phát hành: máy chủ chặn xoá và đổi trạng thái (`_chan_da_lap`) —
                 bày hai nút đó ra chỉ để bấm vào ăn lỗi (E2E 27/09/2026). Thu hồi đi qua màn Xếp lịch. */}
-            {daChot ? null : <>
+            {daChot ? <span className="khsx-muted">Bài đã chốt kế hoạch. Muốn sửa hoặc xóa, thu hồi ở màn Xếp lịch trước.</span> : <>
             {canDelete && <Button variant="ghost" onClick={() => setConfirmDelete(true)}><Icon name="trash" size={14} /> Xóa</Button>}
             {d.trang_thai === "san_sang" ? canUpdate ? <Button variant="secondary" onClick={() => token && mutate(() => api.baiGhep2.setTrangThai(token, id, "nhap"))}>Mở lại để sửa</Button> : null
               : <Button variant="accent" disabled={!canUpdate || d.thieu.length > 0} onClick={() => token && mutate(() => api.baiGhep2.setTrangThai(token, id, "san_sang"))}>Sẵn sàng xếp lịch</Button>}
@@ -840,7 +842,7 @@ function BaiGhep2Detail({ id, eventTick, onBack, onChanged, navigate }: {
             <span className={`bg2-date-val ${classHan(tv.han_giao_khach)}`}>hạn giao {ngay(tv.han_giao_khach)}</span>
           </button>
           <span>{num(tv.so_luong_dat)} {tv.don_vi_tinh}</span><span>{tv.so_con_tren_to} con/tờ</span>
-          {suaDuoc && <button type="button" className="bg2-icon-btn" title="Bỏ lệnh khỏi bài" aria-label={`Bỏ ${tv.lsx_ma}`} onClick={() => token && mutate(() => api.baiGhep2.boThanhVien(token, id, tv.thanh_vien_id))}><Icon name="x" size={15} /></button>}
+          {suaDuoc && <button type="button" className="bg2-icon-btn" title="Bỏ lệnh khỏi bài" aria-label={`Bỏ ${tv.lsx_ma}`} onClick={() => setConfirmBo({ thanhVienId: tv.thanh_vien_id, ma: tv.lsx_ma ?? "lệnh này" })}><Icon name="x" size={15} /></button>}
         </div>)}</div>
       </section>}
 
@@ -996,7 +998,7 @@ function BaiGhep2Detail({ id, eventTick, onBack, onChanged, navigate }: {
 
       {tab === "vattu" && <section className="khsx-panel bg2-panel" role="tabpanel" id="bg2-panel-vattu" aria-labelledby="bg2-tab-vattu">
         <PanelHead icon="box" title="Vật tư của bài ghép" />
-        {materials == null || keVatTuBg == null ? <Skeleton rows={4} cols={3} />
+        {materials == null || keVatTuBg == null ? <SkeletonKhoi rows={4} />
           : materials.items.length === 0 ? <EmptyState icon="box" title="Chưa có nhu cầu vật tư" sub="Vật tư của bước chung và bước riêng sẽ xuất hiện tại đây." />
           : <LsxVatTuPanel ke={keVatTuBg} />}
         {/* Băng `materials.bo_qua` ("GB-001: Bài ghép chưa chọn giấy chung.") GỠ 23/09/2026 —
@@ -1031,7 +1033,8 @@ function BaiGhep2Detail({ id, eventTick, onBack, onChanged, navigate }: {
         </aside></div>}
 
       {memberPicker && <MemberPicker dialogRef={dialogRef} exclude={new Set(d.thanh_vien.map((x) => x.lsx_id))} onClose={() => setMemberPicker(false)} onAdd={async (ids) => { if (!token) return; if (await mutate(() => api.baiGhep2.themThanhVien(token, id, ids))) setMemberPicker(false); }} />}
-      <ConfirmDialog open={confirmDelete} title="Xóa bài ghép 2?" message="Các routing LSX gốc vẫn được giữ nguyên. Lớp bước chung của bài sẽ bị xóa." danger busy={saving} confirmLabel="Xóa bài ghép" onCancel={() => setConfirmDelete(false)} onConfirm={async () => { if (!token) return; setSaving(true); try { await api.baiGhep2.remove(token, id); onChanged(); onBack(); } catch (e) { setErr(loi(e)); setConfirmDelete(false); } finally { setSaving(false); } }} />
+      <ConfirmDialog open={confirmBo != null} title={`Bỏ ${confirmBo?.ma ?? "lệnh"} khỏi bài?`} message="Lệnh quay về hàng chờ ghép. Số con trên tờ đã khai cho lệnh này trong bài sẽ mất, lệnh trở lại số kế hoạch riêng của nó." danger busy={saving} confirmLabel="Bỏ khỏi bài" onCancel={() => setConfirmBo(null)} onConfirm={async () => { const c = confirmBo; setConfirmBo(null); if (!token || !c) return; await mutate(() => api.baiGhep2.boThanhVien(token, id, c.thanhVienId)); }} />
+      <ConfirmDialog open={confirmDelete} title="Xóa bài ghép?" message="Các routing LSX gốc vẫn được giữ nguyên. Lớp bước chung của bài sẽ bị xóa." danger busy={saving} confirmLabel="Xóa bài ghép" onCancel={() => setConfirmDelete(false)} onConfirm={async () => { if (!token) return; setSaving(true); try { await api.baiGhep2.remove(token, id); onChanged(); onBack(); } catch (e) { setErr(loi(e)); setConfirmDelete(false); } finally { setSaving(false); } }} />
     </div>
   );
 }
@@ -1089,7 +1092,7 @@ function MemberPicker({ dialogRef, exclude, onClose, onAdd }: { dialogRef: React
   useEffect(() => { if (token) api.baiGhep2.hangCho(token).then((r) => setRows(r.items.filter((x) => !exclude.has(x.lsx_id)))); }, [exclude, token]);
   return <div className="bg2-drawer-scrim" onMouseDown={onClose}><aside ref={dialogRef} className="bg2-drawer bg2-drawer--picker" role="dialog" aria-modal="true" aria-label="Thêm lệnh vào bài" onMouseDown={(e) => e.stopPropagation()}>
     <header className="bg2-drawer__head"><div><span>Thành viên</span><h2>Thêm lệnh vào bài</h2></div><button type="button" className="bg2-icon-btn" aria-label="Đóng" autoFocus onClick={onClose}><Icon name="x" size={18} /></button></header>
-    <div className="bg2-drawer__body bg2-picker">{rows == null ? <Skeleton rows={5} cols={2} /> : rows.length === 0 ? <EmptyState icon="layers" title="Không còn lệnh phù hợp" /> : rows.map((row) => <label key={row.lsx_id} className="bg2-picker__row"><input type="checkbox" checked={picked.has(row.lsx_id)} onChange={() => setPicked((old) => { const next = new Set(old); next.has(row.lsx_id) ? next.delete(row.lsx_id) : next.add(row.lsx_id); return next; })} /><span><strong>{row.ma}</strong><small>{row.ten}</small></span></label>)}</div>
+    <div className="bg2-drawer__body bg2-picker">{rows == null ? <SkeletonKhoi rows={5} /> : rows.length === 0 ? <EmptyState icon="layers" title="Không còn lệnh phù hợp" /> : rows.map((row) => <label key={row.lsx_id} className="bg2-picker__row"><input type="checkbox" checked={picked.has(row.lsx_id)} onChange={() => setPicked((old) => { const next = new Set(old); next.has(row.lsx_id) ? next.delete(row.lsx_id) : next.add(row.lsx_id); return next; })} /><span><strong>{row.ma}</strong><small>{row.ten}</small></span></label>)}</div>
     <footer className="bg2-drawer__foot"><Button variant="ghost" onClick={onClose}>Hủy</Button><Button variant="accent" disabled={!picked.size || busy} loading={busy} onClick={async () => { setBusy(true); try { await onAdd([...picked]); } finally { setBusy(false); } }}>Thêm {picked.size || ""} lệnh</Button></footer>
   </aside></div>;
 }

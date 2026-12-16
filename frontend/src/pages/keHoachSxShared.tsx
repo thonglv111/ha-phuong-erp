@@ -425,6 +425,16 @@ export function Skeleton({ rows = 5, cols = 6 }: { rows?: number; cols?: number 
   );
 }
 
+/** Khung chờ cho chỗ KHÔNG nằm trong bảng. `Skeleton` render `<tbody>`, đặt ngoài `<table>` thì React báo
+ *  `<tbody>` không được nằm trong `<main>`/`<div>`. */
+export function SkeletonKhoi({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="khsx-skel-khoi">
+      {Array.from({ length: rows }).map((_, r) => (<span key={r} className="khsx-skel__bar" />))}
+    </div>
+  );
+}
+
 export function EmptyState({
   icon,
   title,

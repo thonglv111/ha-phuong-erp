@@ -789,9 +789,20 @@ export function LsxDetailView({
                 để người kế hoạch điền xong hộp thoại mới bị trả về. */}
             {coTgc && canUpdate && ["nhap", "cho_bo_sung", "san_sang", "da_lap_ke_hoach"].includes(d.trang_thai) && (
               d.tron_goi_chan ? (
-                <span className="khsx-khoa-chip" title={d.tron_goi_chan}>
-                  <Icon name="lock" size={13} /> {d.tron_goi_chan_ngan ?? "Chưa giao trọn gói được"}
-                </span>
+                d.bai_ghep && navigate && can("bai_ghep_2", "read") ? (
+                  <button
+                    type="button"
+                    className="khsx-khoa-chip khsx-khoa-chip--mo"
+                    title={`${d.tron_goi_chan} Bấm để mở bài ghép ${d.bai_ghep.ma}.`}
+                    onClick={() => navigate("bai-ghep-2", { openBaiGhepId: d.bai_ghep!.id })}
+                  >
+                    <Icon name="lock" size={13} /> {d.tron_goi_chan_ngan ?? "Chưa giao trọn gói được"}
+                  </button>
+                ) : (
+                  <span className="khsx-khoa-chip" title={d.tron_goi_chan}>
+                    <Icon name="lock" size={13} /> {d.tron_goi_chan_ngan ?? "Chưa giao trọn gói được"}
+                  </span>
+                )
               ) : (
                 <Button variant="ghost" onClick={() => setMoTronGoi(true)}>
                   <Icon name="truck" size={14} /> Thuê gia công trọn gói
@@ -1053,7 +1064,7 @@ export function LsxDetailView({
           <div className="khsx-kpi-tile khsx-kpi-tile--hero">
             <span className="khsx-kpi-tile__label">Vào máy</span>
             <span className="khsx-kpi-tile__val">
-              {num(d.so_to_ke_hoach)} <small>{dvTo}</small>
+              {num(d.bai_ghep?.so_to_tot ?? d.so_to_ke_hoach)} <small>{dvTo}</small>
             </span>
           </div>
           )}
@@ -1062,7 +1073,7 @@ export function LsxDetailView({
           <div className="khsx-kpi-tile">
             <span className="khsx-kpi-tile__label">Giấy nguyên</span>
             <span className="khsx-kpi-tile__val">
-              {num(d.so_to_nguyen)} <small>{dvToNguyen}</small>
+              {num(d.bai_ghep?.to_nguyen_can ?? d.so_to_nguyen)} <small>{dvToNguyen}</small>
             </span>
           </div>
           )}
@@ -1077,13 +1088,13 @@ export function LsxDetailView({
           ) : (
             <div
               className="khsx-kpi-tile"
-              title={dvTo ? `${num(d.so_con)} con trên 1 ${dvTo}` : undefined}
+              title={dvTo ? `${num(d.bai_ghep?.so_con_tren_to ?? d.so_con)} con trên 1 ${dvTo}` : undefined}
             >
               {/* Nhãn "Con / tờ in", KHÔNG "Bình bài" (14/09/2026): chữ nghề của bên tính giá đọc như lệnh
                   đã có bài ghép, trong khi đây chỉ là số sản phẩm trên một tờ in chép từ phiếu. */}
               <span className="khsx-kpi-tile__label">Con / tờ in</span>
               <span className="khsx-kpi-tile__val">
-                {num(d.so_con)}
+                {num(d.bai_ghep?.so_con_tren_to ?? d.so_con)}
               </span>
             </div>
           )}
@@ -1488,7 +1499,7 @@ export function LsxDetailView({
                         Sản phẩm trên 1 tờ in
                       </span>
                       <span className="khsx-kv__val khsx-num">
-                        {num(Number(form.so_con) || 0)}
+                        {num(d.bai_ghep?.so_con_tren_to ?? (Number(form.so_con) || 0))}
                       </span>
                     </div>
                     {giaiThichGiay && (
@@ -1501,8 +1512,8 @@ export function LsxDetailView({
                         nhãn lấy thẳng tên đơn vị nên lệnh KHÔNG có bước xả (tờ nguyên = tờ in) đẻ
                         ra hai dòng "SỐ TỜ CHẠY MÁY KẾ HOẠCH" và "SỐ TỜ CHẠY MÁY" cùng một con số —
                         nhìn như một chỗ bị lặp, trong khi chúng là hai chặng khác nhau. */}
-                    <KVSoDv k="Tờ in chạy máy" dv={dvTo} v={d.so_to_ke_hoach} />
-                    <KVSoDv k="Giấy nguyên lấy kho" dv={dvToNguyen} v={d.so_to_nguyen} />
+                    <KVSoDv k="Tờ in chạy máy" dv={dvTo} v={d.bai_ghep?.so_to_tot ?? d.so_to_ke_hoach} />
+                    <KVSoDv k="Giấy nguyên lấy kho" dv={dvToNguyen} v={d.bai_ghep?.to_nguyen_can ?? d.so_to_nguyen} />
                     <KVSoDv
                       k={laSach ? "Số tay mỗi cuốn" : "Số tờ mỗi sản phẩm"}
                       dv={laSach ? dvTay : dvTo}
@@ -1612,6 +1623,8 @@ export function LsxDetailView({
                     soKemLenh={Number((d.quy_cach_json ?? {}).so_kem) || 0}
                     leadTime={d.lead_time}
                     baiGhep={d.bai_ghep}
+                    onMoBaiGhep={navigate && d.bai_ghep && can("bai_ghep_2", "read")
+                      ? () => navigate("bai-ghep-2", { openBaiGhepId: d.bai_ghep!.id }) : undefined}
                     congDoanRefs={congDoanRefs}
                     toRefs={toRefs}
                     mayRefs={mayRefs}

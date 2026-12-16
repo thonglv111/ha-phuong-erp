@@ -424,3 +424,56 @@ def test_gop_dien_may_cho_luot_chung(db, orders, lsx_svc, admin, customer):
     svc.gop(bai_ghep_id=bg.id, step_keys=[sa.step_key, sb.step_key], actor=admin)
     chung = svc._buoc_chungs(svc._get(bg.id))[0]
     assert chung.may_id == m1.id, "các bước cùng một máy ⇒ lượt chung giữ máy đó"
+
+
+@pytest.mark.parametrize("tt", [TT_DA_LAP_KE_HOACH, TT_DA_PHAT_HANH])
+def test_bai_da_chot_may_chu_chan_bo_lenh_va_xoa(db, orders, lsx_svc, admin, customer, tt):
+    """Bài đã lập kế hoạch / đã phát hành: máy chủ chặn Bỏ lệnh và Xóa (UI khoá theo `baiDaChot`)."""
+    lsxs = _hai_lsx_san_sang(db, orders, lsx_svc, admin, customer)
+    svc = _bg2_svc(db)
+    bg = svc.tao(lsx_ids=[l.id for l in lsxs], actor=admin)
+    tv_id = svc._get(bg.id).thanh_viens[0].id
+    bg.trang_thai = tt
+    db.commit()
+
+    with pytest.raises(BaiGhepConflict, match="trước khi sửa"):
+        svc.bo_thanh_vien(bai_ghep_id=bg.id, thanh_vien_id=tv_id, actor=admin)
+    with pytest.raises(BaiGhepConflict, match="trước khi sửa"):
+        svc.xoa(bai_ghep_id=bg.id, actor=admin)
+    assert len(svc._get(bg.id).thanh_viens) == 2
+
+
+def test_lenh_trong_bai_noi_so_to_va_may_cua_bai_go_ra_ve_so_rieng(
+    db, orders, lsx_svc, admin, customer,
+):
+    """Màn lệnh nói số tờ + máy của BÀI (máy nằm ở bước in chung, không ở cột cũ `bai_ghep.may_id`);
+    số kế hoạch riêng của lệnh trong DB không đổi, gỡ khỏi bài thì khối `bai_ghep` biến mất."""
+    from app.models.may_thiet_bi import MayThietBi
+
+    a, b = _hai_lsx_san_sang(db, orders, lsx_svc, admin, customer)
+    so_to_rieng = (a.so_to_ke_hoach, b.so_to_ke_hoach)
+    svc = _bg2_svc(db)
+    bg = svc.tao(lsx_ids=[a.id, b.id], actor=admin)
+    lsx_map = svc._lsx_map(svc._get(bg.id))
+    sa = next(cd for cd in lsx_map[a.id].cong_doans if cd.nhom == "print" and cd.loai_buoc == "may")
+    sb = next(cd for cd in lsx_map[b.id].cong_doans if cd.cong_doan_id == sa.cong_doan_id)
+    svc.gop(bai_ghep_id=bg.id, step_keys=[sa.step_key, sb.step_key], actor=admin)
+    chung = next(c for c in svc._buoc_chungs(svc._get(bg.id)) if c.nhom == "print")
+    may = MayThietBi(ma="T-BG", ten="Máy của bài", loai_may="Máy thử", toc_do=1,
+                     don_vi_toc_do="to_gio", active=True)
+    db.add(may)
+    db.flush()
+    chung.may_id = may.id
+    db.commit()
+
+    kh = lsx_svc._bai_ghep_dict(db.get(type(a), a.id))
+    assert kh["may_ten"] == "Máy của bài" and kh["may_id"] == may.id
+    so_to = svc.tinh_so_to(svc._get(bg.id), svc._lsx_map(svc._get(bg.id)))
+    assert kh["so_to_tot"] == so_to["so_to_tot"] > 0
+    assert kh["to_nguyen_can"] == so_to["to_nguyen_can"] > 0
+    assert kh["so_con_tren_to"] == svc._get(bg.id).thanh_viens[0].so_con_tren_to
+    assert (a.so_to_ke_hoach, b.so_to_ke_hoach) == so_to_rieng, "số kế hoạch riêng của lệnh giữ nguyên"
+
+    tv_a = next(t for t in svc._get(bg.id).thanh_viens if t.lsx_id == a.id)
+    svc.bo_thanh_vien(bai_ghep_id=bg.id, thanh_vien_id=tv_a.id, actor=admin)
+    assert lsx_svc._bai_ghep_dict(db.get(type(a), a.id)) is None

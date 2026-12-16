@@ -391,6 +391,7 @@ export function LenhSanXuatPage({
           len={viTri > 0 ? () => moHoSoTay(rows[viTri - 1].id) : undefined}
           xuong={viTri >= 0 && viTri < rows.length - 1 ? () => moHoSoTay(rows[viTri + 1].id) : undefined}
           onMoDon={navigate ? (orderId) => navigate("don-hang-ban", { openOrderId: orderId }) : undefined}
+          onMoBaiGhep={navigate ? (id) => navigate("bai-ghep-2", { openBaiGhepId: id }) : undefined}
         />
       )}
     </main>

@@ -3373,12 +3373,29 @@ class LsxService:
                 .where(BaiGhepCongDoanMap.lsx_id == lsx.id)
             ).all()
         }
+        # MÁY của bài nằm ở BƯỚC IN CHUNG (`BaiGhepCongDoan.may_id`), không ở cột `bai_ghep.may_id`
+        # (cột cũ, không ai ghi). Đọc cột cũ làm banner phía lệnh báo "chưa chọn máy" dù bài đã chọn.
+        from ..repositories.bai_ghep_repo import BaiGhepRepository
+        from .bai_ghep_service import NHOM_PRINT, BaiGhepService
+
+        in_chung = self.db.execute(
+            select(BaiGhepCongDoan)
+            .where(BaiGhepCongDoan.bai_ghep_id == bg.id, BaiGhepCongDoan.nhom == NHOM_PRINT)
+            .order_by(BaiGhepCongDoan.thu_tu)
+        ).scalars().first()
+        may_id = (in_chung.may_id if in_chung is not None and in_chung.may_id else bg.may_id)
+        # SỐ TỜ của BÀI (cả tờ chung chạy máy, chưa tính hao và cộng hao). Màn lệnh nói số này thay vì
+        # số kế hoạch riêng của lệnh — số riêng vẫn nằm nguyên trong DB để gỡ bài thì lệnh về số cũ.
+        bsvc = BaiGhepService(self.db, BaiGhepRepository(self.db), self.audit, self.sequence)
+        so_to = bsvc.tinh_so_to(bg, bsvc._lsx_map(bg))
         return {
             "id": bg.id, "ma": bg.ma, "trang_thai": bg.trang_thai,
-            "may_id": bg.may_id, "may_ten": self._may_names({bg.may_id}).get(bg.may_id),
+            "may_id": may_id, "may_ten": self._may_names({may_id}).get(may_id) if may_id else None,
             "giay_id": bg.giay_id,
             "kho_in_dai": bg.kho_in_dai, "kho_in_rong": bg.kho_in_rong,
             "so_con_tren_to": tv.so_con_tren_to,
+            "so_to_tot": int(so_to["so_to_tot"]), "tong_to": int(so_to["tong_to"]),
+            "to_nguyen_can": int(so_to["to_nguyen_can"]),
             "buoc_bi_de": de_len,
         }
 

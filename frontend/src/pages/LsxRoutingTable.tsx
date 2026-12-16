@@ -110,6 +110,7 @@ export function LsxRoutingTable({
   soLuongDat,
   soKemLenh,
   baiGhep,
+  onMoBaiGhep,
   congDoanRefs,
   toRefs,
   mayRefs,
@@ -155,6 +156,8 @@ export function LsxRoutingTable({
   leadTime: LsxLeadTime | null;
   /** Lệnh đang ghép chung tờ → thông số tờ do BÀI quyết, bước in khoá lại ở màn này. */
   baiGhep: import("../api/client").LsxBaiGhep | null;
+  /** Mở thẳng bài ghép của lệnh. Vắng = người dùng không có quyền xem Bài ghép, mã chỉ là chữ. */
+  onMoBaiGhep?: () => void;
   congDoanRefs: RefRow[] | null;
   toRefs: RefRow[] | null;
   mayRefs: RefRow[] | null;
@@ -735,13 +738,19 @@ export function LsxRoutingTable({
         <div className="khsx-ghep-bang">
           <Icon name="layers" size={14} />
           <span>
-            Bước in do bài ghép <strong>{baiGhep.ma}</strong> điều phối —{" "}
-            {baiGhep.may_ten ? `chạy máy ${baiGhep.may_ten}` : "chưa chọn máy"} ·{" "}
-            {baiGhep.so_con_tren_to} {dvChuoi.tp}/{dvChuoi.to}
+            Bước in do bài ghép{" "}
+            {onMoBaiGhep ? (
+              <button type="button" className="khsx-ghep-bang__mo" onClick={onMoBaiGhep}>{baiGhep.ma}</button>
+            ) : (
+              baiGhep.ma
+            )}{" "}
+            điều phối. {baiGhep.may_ten ? `Chạy máy ${baiGhep.may_ten}.` : "Bài chưa chọn máy."}{" "}
+            Mỗi {dvChuoi.to} có {baiGhep.so_con_tren_to} {dvChuoi.tp}.
+            {baiGhep.so_to_tot ? ` Bài chạy ${baiGhep.so_to_tot} ${dvChuoi.to}.` : ""}
             {baiGhep.kho_in_dai && baiGhep.kho_in_rong
-              ? ` · khổ ${baiGhep.kho_in_dai}×${baiGhep.kho_in_rong}`
+              ? ` Khổ ${baiGhep.kho_in_dai}×${baiGhep.kho_in_rong}.`
               : ""}
-            . Máy, giấy, khổ {dvChuoi.to} và số {dvChuoi.tp} sửa tại bài.
+            {" "}Máy, giấy, khổ {dvChuoi.to} và số {dvChuoi.tp} sửa tại bài.
           </span>
         </div>
       )}
@@ -856,8 +865,11 @@ export function LsxRoutingTable({
               const chuanBi = r.cong_doan_id != null && MA_CHUAN_BI.has(maCuaCd.get(r.cong_doan_id) ?? "");
               const ngoai = r.loai_buoc === "thue_ngoai";
               const sau = lamSau(rows, i, tenTrongBang);
-              const vao = r.so_luong_vao_moi ?? n(r.so_luong_vao);
-              const ra = r.so_luong_ra_moi ?? n(r.so_luong_ra);
+              // Bước bị bài ghép đè: số thật của lượt chạy chung là số của BÀI. Số kế hoạch riêng của
+              // lệnh vẫn nằm nguyên trong DB (gỡ khỏi bài thì lệnh về số cũ), chỉ không bày ra đây.
+              const deLen = baiGhep?.buoc_bi_de?.[r.key] ?? null;
+              const vao = deLen ? deLen.so_luong_vao : (r.so_luong_vao_moi ?? n(r.so_luong_vao));
+              const ra = deLen ? deLen.so_luong_ra : (r.so_luong_ra_moi ?? n(r.so_luong_ra));
               const motDau = vao === ra && r.don_vi_vao === r.don_vi_ra;
               return (
                 <tr

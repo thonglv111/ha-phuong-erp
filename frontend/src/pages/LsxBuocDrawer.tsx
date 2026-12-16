@@ -679,13 +679,13 @@ export function LsxBuocDrawer({
                         </div>
                       ) : (
                         <>
-                          <span className="khsx-flow-node__val">{num(Number(row.so_luong_vao || 0))}</span>
+                          <span className="khsx-flow-node__val">{num(deLen ? deLen.so_luong_vao : Number(row.so_luong_vao || 0))}</span>
                           <span className="khsx-unit-pill">{dvNhan(row.don_vi_vao)}</span>
                         </>
                       )}
                     </div>
                     <span className="khsx-flow-node__hint">
-                      {khaiTay ? "Bước ngoài dòng giấy — kế hoạch tự khai" : "Đầu vào công đoạn"}
+                      {deLen ? `Số của bài ghép ${baiGhep?.ma}` : khaiTay ? "Bước ngoài dòng giấy — kế hoạch tự khai" : "Đầu vào công đoạn"}
                       {nutTuTinh("so_luong_vao")}
                     </span>
                   </div>
@@ -773,7 +773,7 @@ export function LsxBuocDrawer({
                         </div>
                       ) : (
                         <>
-                          <span className="khsx-flow-node__val">{num(Number(row.so_luong_ra || 0))}</span>
+                          <span className="khsx-flow-node__val">{num(deLen ? deLen.so_luong_ra : Number(row.so_luong_ra || 0))}</span>
                           <span className="khsx-unit-pill">{dvNhan(row.don_vi_ra)}</span>
                         </>
                       )}

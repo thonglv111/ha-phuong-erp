@@ -175,7 +175,7 @@ _HD += _dong("san_xuat", "san_xuat", {
     "kh_bo_phan_xep": "Xếp việc vào máy (cách cũ)",
     "kh_bo_phan_giao": "Giao việc xuống nhóm",
     "kh_bo_phan_rut": "Rút việc đã giao về bộ phận",
-    "kh_bo_phan_doi_may": "Chạy khác máy theo báo giá",
+    "kh_bo_phan_doi_may": "Chạy khác máy gợi ý",
 })
 _HD += _dong("san_xuat", "xep_lich", {
     "xep_lich_dua_vao": "Đưa lệnh vào xếp lịch",
