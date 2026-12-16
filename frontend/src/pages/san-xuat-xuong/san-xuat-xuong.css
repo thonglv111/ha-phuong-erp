@@ -273,3 +273,9 @@
   .sxx-tinh { grid-column: 3; grid-row: 1 / 3; }
   .sxx-qc, .sxx-tep { padding: 10px 12px; }
 }
+
+/* Bước chạy chung của bài ghép: báo ngay trên ô ghi để khỏi ghi hai lần. */
+.sxx-chung { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--rule-hair); border-radius: 6px; background: var(--paper-2, transparent); font-size: 13px; line-height: 1.5; color: var(--ash); }
+.sxx-chung p { margin: 0; }
+.sxx-chung__tieu { color: var(--ink); }
+.sxx-chung__tieu svg { color: var(--ash-2); vertical-align: -2px; margin-right: 6px; }
