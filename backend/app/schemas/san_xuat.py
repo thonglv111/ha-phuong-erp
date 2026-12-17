@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
 
 from .loc_danh_sach import LuaChonLoc
 from .lsx import LsxDinhKemOut
@@ -517,6 +517,18 @@ class NguoiThamGiaBatchOut(BaseModel):
     la_ho_tro: bool = False
     # Số làm được của riêng người này (chỉ In Hà Phương ghi từng người); None = lần ghi theo số tổng.
     so_luong: float | None = None
+    # Số hỏng + mã nhân viên của người đó (17/12/2026, màn xưởng In Hà Phương). None thì KHÔNG in khoá:
+    # Sao Việt Nhật và lần ghi cũ giữ nguyên JSON.
+    hong: float | None = None
+    ma: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _bo_khoa_trong(self, goc: SerializerFunctionWrapHandler):
+        d = goc(self)
+        for k in ("hong", "ma"):
+            if d.get(k) is None:
+                d.pop(k, None)
+        return d
 
 
 class ViecNganOut(BaseModel):
@@ -1125,6 +1137,8 @@ class BatchIn(BaseModel):
     # Số làm được của từng người `{employee_id: số}` (chỉ In Hà Phương, cờ `san_luong_tung_nguoi`):
     # `tot` phải bằng tổng các số, người làm lấy theo khoá. None = ghi theo số tổng.
     so_luong_nguoi: dict[int, float] | None = None
+    # Số hỏng từng người (màn xưởng In Hà Phương): `hong` phải bằng tổng các số.
+    hong_nguoi: dict[int, float] | None = None
     # Giá trị tuỳ chọn khi ghi `{ma: giá trị}` (Đợt 2); thiếu mã ⇒ 0.
     tuy_chon: dict[str, float] = {}
     # Lệnh in AB: mặt máy chạy ở lần ghi này ("a" / "b") — bậc giá theo số màu mặt đó.
@@ -1232,6 +1246,8 @@ class SuaSoMeIn(BaseModel):
     expected_version: int | None = None
     nguoi_ids: list[int] | None = None  # người làm lần đó, kể cả tổ khác; None = không đổi
     so_luong_nguoi: dict[int, float] | None = None  # số từng người (cờ `san_luong_tung_nguoi`); None = không đổi
+    hong: float | None = None           # hỏng mới của lần ghi; None = không đổi
+    hong_nguoi: dict[int, float] | None = None  # số hỏng từng người (màn xưởng)
     tuy_chon: dict[str, float] | None = None  # tuỳ chọn khi ghi (Đợt 2); None = không đổi
 
 

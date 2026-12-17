@@ -776,6 +776,16 @@ class EmployeeRepository:
             ).scalars()
         )
 
+    def cua_phong_hoac_id(self, department_ids: set[int], ids: set[int]) -> list[Employee]:
+        """Hồ sơ thuộc một trong các phòng, cộng các hồ sơ chỉ đích danh — một truy vấn."""
+        if not department_ids and not ids:
+            return []
+        return list(self.db.execute(
+            select(Employee).where(
+                Employee.department_id.in_(department_ids) | Employee.id.in_(ids)
+            )
+        ).scalars())
+
     def events_map(self, employee_ids) -> dict[int, list[EmployeeEvent]]:
         """Sự kiện của NHIỀU NV trong MỘT truy vấn — nuôi hàm biên chế dùng chung (`services/bien_che`)
         khi dựng Bảng công / lưới phân ca / bảng lương, thay vì N truy vấn lẻ."""

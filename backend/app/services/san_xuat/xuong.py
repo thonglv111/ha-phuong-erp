@@ -533,6 +533,11 @@ def chi_tiet(db: Session, user, lsx_id: int) -> dict:
         if cap["doi_chieu"] or cap["cac_de_nghi"]:
             vat_tu.append({"cong_viec_id": cv.id, "buoc": cv.ten_cong_doan, "vat_tu_cap": cap})
 
+    from ...models.san_xuat import SanXuatGoiPhatHanh
+    from ..lenh_sx.ho_so import goi_id_hien_tai
+    goi_id = goi_id_hien_tai(db, bc, lsx_id)
+    goi = db.get(SanXuatGoiPhatHanh, goi_id) if goi_id is not None else None
+
     dau = cvs[0] if cvs else None
     quy_cach = (the_da_chup(dau.quy_cach_json) or None) if dau is not None else None
     if chung:
@@ -553,4 +558,5 @@ def chi_tiet(db: Session, user, lsx_id: int) -> dict:
         "quy_cach": quy_cach,
         "luu_y": {"ghi_chu_lenh": lsx.ghi_chu},
         "quyen": quyen_xuong.quyen_tren_viec(db, user),
+        "phien_ban": goi.version_hien_tai if goi is not None else None,
     }

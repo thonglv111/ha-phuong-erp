@@ -1414,7 +1414,8 @@ def chi_tiet_cong_viec(
                 "la_ho_tro": n["la_ho_tro"],
                 # Chỉ In Hà Phương ghi số từng người; chưa có số thì không gửi khoá — Sao Việt Nhật
                 # giữ nguyên dạng cũ (tên + tổ, không phần chia).
-                **({"so_luong": n["so_luong"]} if n["so_luong"] is not None else {}),
+                **({"so_luong": n["so_luong"], "hong": n["hong"], "ma": n["ma"]}
+                   if n["so_luong"] is not None else {}),
             }
             for n in theo_me.get(batch_id, [])
         ]

@@ -5664,9 +5664,10 @@ hoạt động trên một công việc; cho phép nhiều dòng `removed` để
 | `department_id` | `Integer` | IX | yes | — | Tổ GỐC của người lúc ghi (soft-ref `departments.id`) — tab Sản lượng lọc mục "người của tổ đi làm ở tổ khác" theo cột này. |
 | `la_ho_tro` | `Boolean` | — | no | `false` | Người ngoài danh sách được giao của việc (thường là người tổ khác sang giúp) — tổ thêm lúc ghi hoặc sửa số. |
 | `so_luong` | `Numeric(18,3)` | — | yes | — | Số làm được của riêng người này (18/11/2026, mg `0486`, chỉ In Hà Phương bật `san_luong_tung_nguoi`). Lần ghi có cột này thì tốt của lần ghi = tổng cột của mọi người. Trống = lần ghi theo số tổng (Sao Việt Nhật, lần ghi cũ). |
+| `hong` | `Numeric(18,3)` | — | yes | — | Số HỎNG của riêng người này (17/12/2026, mg `0529`, màn Sản xuất tại xưởng khi bật cả `san_xuat_tai_xuong` lẫn `san_luong_tung_nguoi`). Lần ghi có cột này thì hỏng của lần ghi = tổng cột của mọi người. Trống = lần ghi không có số hỏng từng người (lần cũ). |
 | `created_at` | `DateTime(timezone=True)` | — | no | now (UTC) | |
 
-**Tất cả cột:** `id`, `batch_id`, `employee_id`, `department_id`, `la_ho_tro`, `so_luong`, `created_at`.
+**Tất cả cột:** `id`, `batch_id`, `employee_id`, `department_id`, `la_ho_tro`, `so_luong`, `hong`, `created_at`.
 
 ---
 

@@ -4,7 +4,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ApiError, api,
-  type SxBatchIn, type SxKetQuaNhanh, type SxVatTuDeNghiIn, type SxVatTuNhapLaiIn,
+  type SxBatchIn, type SxKetQuaNhanh, type SxSuaSoMeIn, type SxVatTuDeNghiIn, type SxVatTuNhapLaiIn,
 } from "../../api/client";
 import { sxxApi } from "../../api/sanXuatXuong";
 import { useAuth } from "../../auth/useAuth";
@@ -21,6 +21,8 @@ export interface HanhDongXuong {
   /** Ghi sản lượng: lỗi KHÔNG hiện toast mà trả nguyên văn câu của máy chủ để hộp ghi hiện ngay trong hộp. */
   ghiSanLuong: (cvId: number, body: SxBatchIn) => Promise<{ ketQua: SxKetQuaNhanh[] } | { loi: string }>;
   daXemLoi: (loiIds: number[]) => Promise<void>;
+  /** Sửa số từng người của một lần ghi; lỗi trả nguyên văn để hiện ngay tại chỗ sửa. */
+  suaLanGhi: (batchId: number, body: SxSuaSoMeIn) => Promise<{ ok: true } | { loi: string }>;
   /** Bước cuối, bản cài không dùng KCS: gửi mọi số chưa gửi sang kho. Số do máy chủ tính. */
   guiNhapKho: (cvId: number) => Promise<boolean>;
   /** Khuôn của bước, cùng ba endpoint với Việc của tổ. Nhận là thứ mở cổng Bắt đầu; khuôn còn trong kho thì phải
@@ -103,6 +105,20 @@ export function useHanhDongXuong(onXong: () => void): HanhDongXuong {
         return { ketQua: r.ket_qua_lsx ?? [] };
       } catch (e) {
         return { loi: e instanceof ApiError ? e.message || "Không ghi được." : "Lỗi mạng, thử lại." };
+      } finally {
+        setBusy(false);
+      }
+    },
+    suaLanGhi: async (batchId, body) => {
+      if (!token) return { loi: "Chưa đăng nhập." };
+      setBusy(true);
+      try {
+        await api.sanXuat.suaSoMe(token, batchId, body);
+        bao("Đã sửa lần ghi.");
+        onXong();
+        return { ok: true };
+      } catch (e) {
+        return { loi: e instanceof ApiError ? e.message || "Không lưu được." : "Lỗi mạng, thử lại." };
       } finally {
         setBusy(false);
       }
