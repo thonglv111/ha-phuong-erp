@@ -10,7 +10,7 @@ export default async ({ page, chup }) => {
   const goc = new URL(page.url()).origin;
   await page.goto(`${goc}/#lsx=${LENH}&pv=1`);
   await page.getByText(BUOC, { exact: true }).first().click({ timeout: 30000 });
-  await page.locator(".sxx-tn__luoi").first().waitFor({ timeout: 30000 });
+  await page.locator(".sxx-gn__nhap .sxx-cot").first().waitFor({ timeout: 30000 });
   await page.waitForTimeout(1200);
   await chup("10-quet-ma-dien-thoai");
 };

@@ -18,7 +18,7 @@ export default async ({ page, chup, khoanh, mo }) => {
 
   await mo(`san-xuat-xuong&page=san-xuat-xuong&lsx=${LENH}`);
   await page.waitForTimeout(2500);
-  const khoi = page.locator(".sxx-pb");
+  const khoi = page.locator(".sxx-gn");
   const k = await khoi.boundingBox();
   await khoanh([
     { loc: page.locator(".sxx-khuon button"), so: 1, pad: 5 },
