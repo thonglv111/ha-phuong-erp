@@ -18,6 +18,10 @@ Lệnh có routing: công đoạn sau làm trên đầu ra của công đoạn t
 Chỉ bàn giao ĐÚNG đơn vị đầu vào của công đoạn mới tính vào trần (cùng luật `board._thuc_nhan`):
 Ghi kẽm CTP đứng trước In theo thứ tự bảng thì In nhận "bản kẽm" — đem số bản kẽm làm trần số tờ in
 là vô nghĩa. Nhiều công đoạn trước (bước ghép) ⇒ trần theo nguồn nhận ÍT nhất.
+
+SẢN XUẤT TẠI XƯỞNG (17/12/2026, chỉ In Hà Phương bật `san_xuat_tai_xuong`): số làm được kế toán nhập SAU từ
+tờ giấy, xưởng không có thao tác giao nhận, nên "chưa có số" không có nghĩa là chưa có hàng. Bỏ luật 1; luật 2
+chỉ tính nguồn ĐÃ có số (nguồn chưa ghi gì thì không lấy số 0 làm trần).
 """
 from __future__ import annotations
 
@@ -27,6 +31,7 @@ from sqlalchemy.orm import Session
 
 from ...models.san_xuat import CV_PHAT_HANH
 from ...models.san_xuat_san_luong import BG_DE_XUAT, BG_XAC_NHAN
+from ...phan_he import SAN_XUAT_TAI_XUONG, tat
 from ...repositories.don_vi_do_repo import DonViDoRepository, nhan_don_vi
 from ...repositories.san_xuat_kcs_repo import SanXuatKcsRepository
 from ...repositories.san_xuat_repo import SanXuatRepository
@@ -202,6 +207,7 @@ def tran_nhan(
     noi_bo = [g for g in nhom if cung_to_cung_lsx(g[0], cv)]
     tot = repo.tong_tot_nhieu({c.id for g in noi_bo for c in g}) if noi_bo else {}
     muc: list[tuple[float, list, bool]] = []
+    o_xuong = not tat(SAN_XUAT_TAI_XUONG)
     for g in nhom:
         ids = {c.id for c in g}
         dung_dv = any((c.don_vi_ra or "").strip() == dv_vao for c in g)
@@ -216,6 +222,8 @@ def tran_nhan(
                    if b.nguon_cong_viec_id in ids and (b.don_vi or "").strip() == dv_vao)
         if nhan > _EPS or dung_dv:
             muc.append((nhan, g, False))
+    if o_xuong:
+        muc = [m for m in muc if m[0] > _EPS]
     if not muc:
         return None
     da_nhan, g, cung_to = min(muc, key=lambda t: t[0])
@@ -371,7 +379,11 @@ def thieu_dau_vao(repo: SanXuatSanLuongRepository, cv) -> list[str]:
 
     Bước trước CÙNG TỔ + CÙNG LỆNH không tính vào cổng (23/09/2026): hàng chưa rời tổ, bắt tổ tự
     giao cho chính mình rồi mới được bắt đầu là thao tác rỗng. Trần ghi mẻ vẫn giữ, chỉ đổi sang
-    bám sản lượng bước trước (`tran_ghi`)."""
+    bám sản lượng bước trước (`tran_ghi`).
+
+    Bật Sản xuất tại xưởng: không cổng (xem đầu file)."""
+    if not tat(SAN_XUAT_TAI_XUONG):
+        return []
     nhom = [g for g in _nhom_truoc_truc_tiep(repo, cv) if not cung_to_cung_lsx(g[0], cv)]
     if not nhom:
         return []
