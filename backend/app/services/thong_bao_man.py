@@ -12,6 +12,7 @@ from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from ..models.role import SCOPE_ALL, SCOPE_DEPARTMENT
+from ..phan_he import SAN_XUAT_TAI_XUONG, tat
 from ..realtime import hub
 from ..repositories.module_notification_repo import DieuKienKenh, ModuleNotificationRepository
 from ..repositories.org_scope import dept_subtree_ids
@@ -141,7 +142,8 @@ def dieu_kien_cua(db: Session, authz, user) -> list[DieuKienKenh]:
         for q in (None, *cac_quyen):
             if q is None or authz.can(user, *(q.split(":", 1) if ":" in q else (kenh, q))):
                 dk.append(DieuKienKenh(kenh=kenh, quyen=q, phong_ids=phong))
-    if user.role_id is not None:
+    # Bật Sản xuất tại xưởng thì không còn màn Việc của tổ: chấm ở kênh tổ dẫn tới màn đã ẩn nên không trả.
+    if user.role_id is not None and tat(SAN_XUAT_TAI_XUONG):
         qt = quyen_to_cua(db, user)
         for to_id in sorted(qt.tron[VIEC_XEM] | qt.rieng[VIEC_XEM]):
             dk.append(DieuKienKenh(kenh=kenh_to(to_id), quyen=None, phong_ids=None))

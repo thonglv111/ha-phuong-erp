@@ -97,6 +97,9 @@ MODULE_CUA_PHAN_HE: dict[str, frozenset[str]] = {
     SAN_XUAT_TAI_XUONG: frozenset({"san_xuat_xuong"}),
     KCS: frozenset({"kcs", "dm_kcs_tieu_chi"}),
 }
+# Dòng quyền ĐỘNG theo tổ và theo Kế hoạch bộ phận (17/12/2026): một mục thanh bên = một dòng quyền. Bật Sản xuất
+# tại xưởng thì hai loại mục đó không còn trên thanh bên ⇒ dòng quyền của chúng cũng tắt, như module của phân hệ tắt.
+_DONG_BO_KHI_BAT_XUONG = ("to_sx_", "ke_hoach_bp_")
 
 
 def phan_he_tat() -> frozenset[str]:
@@ -134,6 +137,8 @@ def bao_gia_phai_duyet() -> bool:
 
 def module_bi_tat(module_key: str) -> bool:
     tat_ = phan_he_tat()
+    if module_key.startswith(_DONG_BO_KHI_BAT_XUONG) and SAN_XUAT_TAI_XUONG not in tat_:
+        return True
     return any(module_key in ds for ph, ds in MODULE_CUA_PHAN_HE.items() if ph in tat_)
 
 
