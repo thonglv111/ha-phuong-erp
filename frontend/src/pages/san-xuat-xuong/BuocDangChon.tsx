@@ -297,6 +297,92 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
   if (k === "xong" || k === "dang") so.push({ nhan: "Đã làm", so: buoc.da_lam, dv: ra });
   if (buoc.hong > 0) so.push({ nhan: "Hỏng", so: buoc.hong, dv: ra, hong: true });
 
+  // Bản ghi từng người (17/12/2026, vẽ lại gọn): tuyến ở trên đã nói tên bước nên không lặp lại. Đang ghi thì chỉ có
+  // chỗ gõ, các lần ghi và nút Kết thúc; tổ, số đã nhận, giờ bắt đầu hiện ở các trạng thái còn lại.
+  if (tungNguoi) {
+    const nhan = so[0]?.nhan.endsWith("nhận") ? so[0] : null;
+    const thongTin = (nhan || buoc.to || bd || kt) ? (
+      <dl className="sxx-gn__tt">
+        {buoc.to && <div><dt>Tổ</dt><dd>{buoc.to}</dd></div>}
+        {nhan && <div><dt>{nhan.nhan}</dt><dd>{num(nhan.so)} {nhan.dv}</dd></div>}
+        {bd && <div><dt>Bắt đầu</dt><dd>{bd}</dd></div>}
+        {kt && <div><dt>Kết thúc</dt><dd>{kt}</dd></div>}
+      </dl>
+    ) : null;
+    // Đang gõ thì nút phụ (nền trắng), còn lại là nút chính của trạng thái.
+    const toi = hienGhi ? "" : " sxx-nut--toi";
+    const nut = (hienBatDau || hienKetThuc || choQuanDoc) ? (
+      <div className="sxx-gn__kt">
+        {lyBatDau && <p className="sxx-ly" role="status"><Icon name="lock" size={13} />{lyBatDau}</p>}
+        {choQuanDoc && <p className="sxx-ly">Chờ quản đốc bấm Bắt đầu rồi mới ghi sản lượng được.</p>}
+        {hienBatDau && (
+          <button type="button" className={`sxx-nut${toi}`} disabled={khoaBatDau} onClick={batDau}
+            aria-label={`${tamDung ? "Tiếp tục" : "Bắt đầu"} ${buoc.ten}`}>
+            {!hienGhi && <Icon name="play" size={15} />}<span>{tamDung ? "Tiếp tục" : "Bắt đầu"}</span>
+          </button>
+        )}
+        {hienKetThuc && (
+          <button type="button" className={`sxx-nut${toi}`} disabled={hd.busy} onClick={() => void ketThuc()}
+            aria-label={`Kết thúc ${buoc.ten}`}>
+            <span>Kết thúc</span>
+          </button>
+        )}
+      </div>
+    ) : null;
+    const nhapKho = boKcs && buoc.nhap_kho ? (
+      <HangNhapKho key={`nk-${buoc.cong_viec_id}`} congViecId={buoc.cong_viec_id} nhapKho={buoc.nhap_kho} donVi={ra}
+        duocGui={!!duocGhi} phu={buoc.trang_thai !== "completed"} hd={hd} />
+    ) : null;
+    const lanGhi = lan.length > 0 ? (
+      <CacLanGhi
+        key={`lan-${buoc.cong_viec_id}`} lan={lan} rong={boKcs} congViecId={buoc.cong_viec_id}
+        donVi={ct?.cong_viec.don_vi_ra ?? ct?.cong_viec.don_vi_vao ?? null} donViTinhLenh={donViTinhLenh}
+        conGhi={ct?.tran_ghi?.con_ghi_duoc ?? null} duocSua={!!duocGhi} tungNguoi hd={hd}>
+        {nhapKho}
+      </CacLanGhi>
+    ) : null;
+    return (
+      <div className="sxx-gn">
+        <h3 className="sxx-an">{buoc.ten}</h3>
+        {luuY.map((m) => (
+          <p key={m.loai} className="sxx-luuy">
+            <Icon name="info" size={14} />
+            <span className="sxx-mu">{m.loai}</span>
+            <span className="sxx-luuy__nd">{m.noi_dung}</span>
+            {m.nguoi && <span className="sxx-luuy__ng">{m.nguoi}{m.luc ? ` lúc ${mocNgayGio(m.luc) ?? m.luc}` : ""}</span>}
+          </p>
+        ))}
+        {ct && <HangKhuon cv={ct.cong_viec} xong={xong} duocLam={!!q.run_order} hd={hd} />}
+        {buoc.in_chung && <KhoiInChung c={buoc.in_chung} dv={ra} />}
+        {hienGhi && ct ? (
+          <div className="sxx-gn__khung">
+            {nut}
+            <GhiTungNguoi
+              key={buoc.cong_viec_id}
+              congViecId={buoc.cong_viec_id}
+              donVi={ct.cong_viec.don_vi_ra ?? ct.cong_viec.don_vi_vao ?? null} donViTinhLenh={donViTinhLenh}
+              conGhi={ct.tran_ghi?.con_ghi_duoc ?? null}
+              chung={buoc.in_chung ? { daGhi: buoc.in_chung.da_ghi, keHoach: buoc.in_chung.ke_hoach } : null} ngayMacDinh={ngayGhi} hd={hd} onDaGhi={onNgayGhi}
+              khoNhap={khoNhap}
+            />
+            {lanGhi}
+          </div>
+        ) : lanGhi ? (
+          <div className="sxx-gn__khung sxx-gn__khung--xem">{thongTin}{nut}{lanGhi}</div>
+        ) : (
+          <div className="sxx-gn__mot">{thongTin}{nut}</div>
+        )}
+        {!lanGhi && nhapKho}
+        {!boKcs && (
+          <KcsCuaBuoc
+            congViecId={buoc.cong_viec_id} kcsTick={tick} donViTinh={donViTinhLenh}
+            onXem={q.xem_loi_kcs ? (ids) => void hd.daXemLoi(ids) : undefined}
+          />
+        )}
+      </div>
+    );
+  }
+
   // Một hàng đầu gói tên bước, số liệu và nút (nút không nhắc lại tên bước, tên đã đứng đầu hàng); dưới là dải ghi sản lượng; cuối là các lần ghi và KCS, màn rộng
   // thì hai cột cạnh nhau để không bỏ trống nửa phải.
   return (
@@ -350,17 +436,7 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
 
       {buoc.in_chung && <KhoiInChung c={buoc.in_chung} dv={ra} />}
 
-      {hienGhi && ct && tungNguoi && (
-        <GhiTungNguoi
-          key={buoc.cong_viec_id}
-          congViecId={buoc.cong_viec_id}
-          donVi={ct.cong_viec.don_vi_ra ?? ct.cong_viec.don_vi_vao ?? null} donViTinhLenh={donViTinhLenh}
-          conGhi={ct.tran_ghi?.con_ghi_duoc ?? null}
-          chung={buoc.in_chung ? { daGhi: buoc.in_chung.da_ghi, keHoach: buoc.in_chung.ke_hoach } : null} ngayMacDinh={ngayGhi} hd={hd} onDaGhi={onNgayGhi}
-          khoNhap={khoNhap}
-        />
-      )}
-      {hienGhi && ct && !tungNguoi && (
+      {hienGhi && ct && (
         <GhiSanLuongTaiCho
           key={buoc.cong_viec_id}
           congViecId={buoc.cong_viec_id}
@@ -381,7 +457,7 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
           <CacLanGhi
             key={buoc.cong_viec_id} lan={lan} rong={boKcs} congViecId={buoc.cong_viec_id}
             donVi={ct?.cong_viec.don_vi_ra ?? ct?.cong_viec.don_vi_vao ?? null} donViTinhLenh={donViTinhLenh}
-            conGhi={ct?.tran_ghi?.con_ghi_duoc ?? null} duocSua={!!duocGhi} tungNguoi={tungNguoi} hd={hd}
+            conGhi={ct?.tran_ghi?.con_ghi_duoc ?? null} duocSua={!!duocGhi} tungNguoi={false} hd={hd}
           />
         )}
         {!boKcs && (

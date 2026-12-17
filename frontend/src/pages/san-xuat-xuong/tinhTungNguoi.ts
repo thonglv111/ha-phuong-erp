@@ -29,6 +29,9 @@ export function viTriConTro(cu: string, viTri: number, moi: string): number {
   return i;
 }
 
+/** Số vượt trần: 0 khi chưa vượt hoặc không có trần (`tran` null thì không chặn). */
+export const soVuot = (tran: number | null, tot: number) => (tran != null && tot > tran + 1e-9 ? tron3(tot - tran) : 0);
+
 export const soThanhChu = (n: number) => dinhDangSo(String(tron3(n)).replace(".", ","));
 
 export const daGo = (s: SoGo | undefined) => !!s && (s.tot !== "" || s.hong !== "");

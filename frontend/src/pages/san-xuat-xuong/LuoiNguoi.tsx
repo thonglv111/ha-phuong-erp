@@ -1,12 +1,14 @@
-// Lưới người của dải ghi và của phần sửa một lần ghi: mỗi người một dòng Tốt, Hỏng. Chia cột đổ từ trên
-// xuống nên thứ tự trong trang là thứ tự đọc, cũng là thứ tự Tab.
+// Lưới người của dải ghi và của phần sửa một lần ghi: mỗi người một dòng Sản lượng, Lỗi. Từ 11 người thì chia hai
+// cột (cột chia bằng CSS theo bề rộng khung, hẹp thì xếp một cột), đổ từ trên xuống nên thứ tự trong trang là
+// thứ tự đọc, cũng là thứ tự Tab.
 import {
-  forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState,
-  type ChangeEvent, type KeyboardEvent,
+  forwardRef, useImperativeHandle, useRef,
+  type ChangeEvent, type KeyboardEvent, type ReactNode,
 } from "react";
 import { OGoDinhDang } from "../../components/OGoDinhDang";
 import { Icon } from "../../components/Icons";
-import { dinhDangSo, viTriConTro, type SoGo, type SoNguoiGo } from "./tinhTungNguoi";
+import { num } from "../keHoachSxShared";
+import { dinhDangSo, soVuot, tron3, viTriConTro, type SoGo, type SoNguoiGo } from "./tinhTungNguoi";
 
 export interface DongLuoi {
   id: number;
@@ -20,42 +22,44 @@ export interface DongLuoi {
 }
 
 export interface LuoiNguoiRef {
-  /** Ô Tốt của người đầu tiên có ô. */
-  vaoDau: () => void;
-  /** Ô Tốt của một người; false khi dòng chưa vẽ. */
+  /** Ô Sản lượng của người đầu tiên có ô, chỉ khi máy có chuột (điện thoại thì không bật bàn phím ảo). Trả về
+   *  true khi lưới đã vẽ ô. */
+  vaoDau: () => boolean;
+  /** Ô Sản lượng của một người; false khi dòng chưa vẽ. */
   vaoNguoi: (id: number) => boolean;
 }
 
-/** 1 cột tới 4 người, 2 cột tới 12, đông hơn thì 3 cột nếu khung rộng từ 1080px. */
-export function soCot(soNguoi: number, rong: number): number {
-  if (soNguoi <= 4) return 1;
-  return soNguoi > 12 && rong >= 1080 ? 3 : 2;
-}
+/** Máy có chuột: chỉ ở đó mới tự đưa con trỏ vào ô. */
+export const coChuot = () => typeof matchMedia === "function" && matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+/** Quá chừng này người thì lưới ghi chia hai cột. */
+const NHIEU_NGUOI = 10;
 
 export const LuoiNguoi = forwardRef<LuoiNguoiRef, {
   dong: DongLuoi[];
   so: SoNguoiGo;
   onSo?: (id: number, cot: keyof SoGo, chu: string) => void;
   onBo?: (id: number) => void;
-  /** Enter hoặc mũi tên xuống ở người cuối. */
+  /** Enter hoặc mũi tên xuống ở ô cuối: đi tới nút Ghi (hoặc Lưu). */
   onCuoi?: () => void;
   /** Chỉ xem: số là chữ, không có ô. */
   chiDoc?: boolean;
-}>(function LuoiNguoi({ dong, so, onSo, onBo, onCuoi, chiDoc }, ref) {
+  /** Có thì lưới có hàng tiêu đề Sản lượng, Lỗi và ô này nằm ở đầu cột thứ nhất (ô ngày làm). */
+  ngay?: ReactNode;
+  /** Dòng cuối của cột cuối (dòng Còn ghi được). */
+  chan?: ReactNode;
+  /** Lưới ghi rộng cả khung: đông người thì chia hai cột. Lưới nằm trong cột lần ghi hẹp thì luôn một cột. */
+  chiaHai?: boolean;
+}>(function LuoiNguoi({ dong, so, onSo, onBo, onCuoi, chiDoc, ngay, chan, chiaHai }, ref) {
   const khung = useRef<HTMLDivElement>(null);
-  const [rong, setRong] = useState(0);
-  useLayoutEffect(() => {
-    const el = khung.current;
-    if (!el) return;
-    setRong(el.clientWidth);
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setRong(el.clientWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const oTot = () => khung.current?.querySelector<HTMLInputElement>('input[data-cot="tot"]') ?? null;
 
   useImperativeHandle(ref, () => ({
-    vaoDau: () => khung.current?.querySelector<HTMLInputElement>('input[data-cot="tot"]')?.focus(),
+    vaoDau: () => {
+      const o = oTot();
+      if (o && coChuot()) o.focus({ preventScroll: true });
+      return !!o;
+    },
     vaoNguoi: (id) => {
       const o = khung.current?.querySelector<HTMLInputElement>(`input[data-cot="tot"][data-id="${id}"]`);
       o?.focus();
@@ -68,7 +72,8 @@ export const LuoiNguoi = forwardRef<LuoiNguoiRef, {
     if (e.ctrlKey || e.metaKey) return;
     if (e.key !== "Enter" && e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
-    const ds = [...(khung.current?.querySelectorAll<HTMLInputElement>(`input[data-cot="${cot}"]`) ?? [])];
+    // Enter đi ngang như Tab (Sản lượng, Lỗi, người sau); mũi tên lên xuống giữ nguyên cột.
+    const ds = [...(khung.current?.querySelectorAll<HTMLInputElement>(e.key === "Enter" ? "input[data-cot]" : `input[data-cot="${cot}"]`) ?? [])];
     const ke = ds.indexOf(e.currentTarget) + (e.key === "ArrowUp" ? -1 : 1);
     if (ke >= ds.length) onCuoi?.();
     else ds[ke]?.focus();
@@ -88,40 +93,69 @@ export const LuoiNguoi = forwardRef<LuoiNguoiRef, {
     onSo?.(id, cot, moi);
   }
 
-  const cot = soCot(dong.length, rong);
-  const moiCot = Math.ceil(dong.length / cot);
-  const cacCot = Array.from({ length: cot }, (_, i) => dong.slice(i * moiCot, (i + 1) * moiCot)).filter((c) => c.length > 0);
+  const hai = !!chiaHai && dong.length > NHIEU_NGUOI;
+  const nua = hai ? Math.ceil(dong.length / 2) : dong.length;
+  const cacCot = hai ? [dong.slice(0, nua), dong.slice(nua)] : [dong];
 
   return (
-    <div ref={khung} className="sxx-tn__luoi">
+    <div ref={khung} className={`sxx-cot${hai ? " sxx-cot--hai" : ""}`}>
       {cacCot.map((c, i) => (
-        <div key={i} className="sxx-tn__cot">
-          <div className="sxx-tn__dong sxx-tn__dong--dau" aria-hidden="true">
-            <span>Người</span><span>Tốt</span><span>Hỏng</span><span />
-          </div>
+        <div key={i}>
+          {ngay !== undefined && (
+            <div className="sxx-h sxx-h--dau">
+              {i === 0 ? ngay : <span />}
+              <span className="sxx-h__p" aria-hidden="true">Sản lượng</span>
+              <span className="sxx-h__p" aria-hidden="true">Lỗi</span>
+            </div>
+          )}
           {c.map((d) => (
-            <div key={d.id} className={`sxx-tn__dong${d.nghi && !d.coO ? " nghi" : ""}`}>
-              <span className="sxx-tn__ten" title={[d.ten, ...d.phu].join(" ")}>
-                <span className="sxx-tn__hoten">{d.ten}</span>
-                {d.phu.map((p) => <span key={p} className="sxx-tn__phu">{p}</span>)}
-                {d.nghi && d.coO && <span className="sxx-tn__loi">{d.nghi}</span>}
+            <div key={d.id} className="sxx-h">
+              <span className={`sxx-h__ten${d.nghi && !d.coO ? " mo" : ""}`} title={[d.ten, ...d.phu].join(" ")}>
+                <span>{d.ten}</span>
+                {d.phu.map((p) => <small key={p}>{p}</small>)}
+                {d.nghi && d.coO && <small className="do">{d.nghi}</small>}
+                {d.bo && (
+                  <button type="button" className="sxx-h__bo" tabIndex={-1} aria-label={`Bỏ ${d.ten}`} onClick={() => onBo?.(d.id)}>
+                    <Icon name="x" size={13} />
+                  </button>
+                )}
               </span>
               {chiDoc ? (["tot", "hong"] as const).map((k) => (
-                <span key={k} className="sxx-tn__gt">{so[d.id]?.[k] || "0"}</span>
+                <span key={k} className="sxx-h__p">{so[d.id]?.[k] && so[d.id]?.[k] !== "0" ? so[d.id]?.[k] : ""}</span>
               )) : d.coO ? (["tot", "hong"] as const).map((k) => (
-                <OGoDinhDang key={k} className={`sxx-tn__so sxx-tn__so--${k}`} inputMode="decimal" data-cot={k} data-id={d.id}
-                  aria-label={`${k === "tot" ? "Tốt" : "Hỏng"} của ${d.ten}`} value={so[d.id]?.[k] ?? ""}
+                <OGoDinhDang key={k} className="sxx-h__o" inputMode="decimal" autoComplete="off" data-cot={k} data-id={d.id}
+                  aria-label={`${k === "tot" ? "Sản lượng" : "Lỗi"} của ${d.ten}`} value={so[d.id]?.[k] ?? ""}
                   onChange={(e) => go(e, d.id, k)} onKeyDown={(e) => phim(e, k)} onFocus={(e) => e.currentTarget.select()} />
-              )) : <span className="sxx-tn__lydo">{d.nghi}</span>}
-              {d.bo ? (
-                <button type="button" className="sxx-tn__bo" tabIndex={-1} aria-label={`Bỏ ${d.ten}`} onClick={() => onBo?.(d.id)}>
-                  <Icon name="x" size={14} />
-                </button>
-              ) : <span />}
+              )) : <span className="sxx-h__nghi">{d.nghi}</span>}
             </div>
           ))}
+          {i === cacCot.length - 1 && chan}
         </div>
       ))}
     </div>
   );
 });
+
+/** Dòng cuối của lưới ghi: số còn ghi được tụt dần theo tay gõ, quá thì thành "Vượt N" màu đỏ. Hai số là tổng
+ *  Sản lượng và Lỗi đang gõ, thẳng cột với các ô. `tran` null (không có trần): không hiện số còn ghi được. */
+export function HangTong({ tran, tot, hong, dv, testid }: {
+  tran: number | null;
+  tot: number;
+  hong: number;
+  dv: string;
+  testid?: string;
+}) {
+  const vuot = soVuot(tran, tot);
+  const dd = dv ? ` ${dv}` : "";
+  return (
+    <div className="sxx-h sxx-h--tong" data-testid={testid}>
+      <span className={`sxx-h__ten${vuot > 0 ? " do" : ""}`}>
+        {vuot > 0 ? <span role="alert">{`Vượt ${num(vuot)}${dd}`}</span>
+          : tran != null ? `Còn ghi được ${num(tron3(tran - tot))}${dd}`
+          : tot || hong ? `Tổng${dd}` : ""}
+      </span>
+      <span className={`sxx-h__p${vuot > 0 ? " do" : ""}`}>{tot ? num(tot) : ""}</span>
+      <span className="sxx-h__p">{hong ? num(hong) : ""}</span>
+    </div>
+  );
+}

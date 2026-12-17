@@ -27,9 +27,11 @@ const dung = (over: { ds?: SxBatch[]; duocSua?: boolean; tungNguoi?: boolean; co
   <CacLanGhi lan={over.ds ?? [lan(), CU]} rong congViecId={9} donVi="to" donViTinhLenh="cuốn" hd={hd}
     conGhi={over.conGhi === undefined ? 100 : over.conGhi} duocSua={over.duocSua ?? true} tungNguoi={over.tungNguoi ?? true} />,
 );
-const o = (ten: string, cot: "Tốt" | "Hỏng") => screen.getByRole("textbox", { name: `${cot} của ${ten}` });
+const o = (ten: string, cot: "Sản lượng" | "Lỗi") => screen.getByRole("textbox", { name: `${cot} của ${ten}` });
+const dongLan = () => screen.getByRole("button", { name: /^10\/01/ });
+const cacO = (testid: string) => [...screen.getByTestId(testid).children].map((c) => c.textContent);
 const moSua = async () => {
-  await userEvent.click(screen.getByRole("button", { name: "2 người" }));
+  await userEvent.click(dongLan());
   await userEvent.click(screen.getByRole("button", { name: "Sửa" }));
 };
 
@@ -43,40 +45,65 @@ beforeEach(() => {
 });
 
 describe("Các lần ghi theo từng người", () => {
-  it("lần ghi cũ không có nút bung; '2 người' bung đúng số từng người và tổ khác", async () => {
+  it("lần ghi cũ không có số từng người thì không bấm mở được; bấm dòng bung đúng số từng người và tổ khác", async () => {
     dung();
     expect(screen.getAllByRole("button")).toHaveLength(1);
-    const nut = screen.getByRole("button", { name: "2 người" });
+    const nut = dongLan();
     expect(nut).toHaveAttribute("aria-expanded", "false");
+    expect(within(nut).getByText("tờ 2")).toBeTruthy();
     await userEvent.click(nut);
     expect(nut).toHaveAttribute("aria-expanded", "true");
-    const an = screen.getByText("Nguyễn Văn An").closest(".sxx-tn__dong") as HTMLElement;
+    const an = screen.getByText("Nguyễn Văn An").closest(".sxx-h") as HTMLElement;
     expect(an.textContent).toBe("Nguyễn Văn An4005");
-    const hoa = screen.getByText("Đỗ Thị Hoa").closest(".sxx-tn__dong") as HTMLElement;
+    const hoa = screen.getByText("Đỗ Thị Hoa").closest(".sxx-h") as HTMLElement;
     expect(hoa.textContent).toBe("Đỗ Thị HoaTổ dán35012");
     expect(within(an).queryByRole("textbox")).toBeNull();
+    expect(screen.getByText("Kế toán nhập 10/01 08:00")).toBeTruthy();
+    await userEvent.click(nut);
+    expect(screen.queryByText("Nguyễn Văn An")).toBeNull();
+  });
+
+  it("đầu bảng là Sản lượng, Lỗi; dòng Tổng chỉ có từ lần ghi thứ hai", () => {
+    const r = dung();
+    expect(screen.getByLabelText("Các lần ghi").textContent).toContain("Sản lượng");
+    expect(cacO("sxx-lan-tong")).toEqual(["Tổng", "850", "17"]);
+    r.unmount();
+    dung({ ds: [lan()] });
+    expect(screen.queryByTestId("sxx-lan-tong")).toBeNull();
+  });
+
+  it("Gửi nhập kho (children) nằm dưới dòng Tổng", () => {
+    render(
+      <CacLanGhi lan={[lan(), CU]} rong congViecId={9} donVi="to" hd={hd} conGhi={null} duocSua tungNguoi>
+        <button type="button">Gửi nhập kho 850</button>
+      </CacLanGhi>,
+    );
+    const tong = screen.getByTestId("sxx-lan-tong");
+    expect(tong.nextElementSibling?.textContent).toBe("Gửi nhập kho 850");
   });
 
   it("không có quyền thì không có nút Sửa", async () => {
     dung({ duocSua: false });
-    await userEvent.click(screen.getByRole("button", { name: "2 người" }));
+    await userEvent.click(dongLan());
     expect(screen.queryByRole("button", { name: "Sửa" })).toBeNull();
   });
 
   it("thiếu số hỏng của một người thì không cho Sửa", async () => {
     dung({ ds: [lan({ nguoi_tham_gia: [{ employee_id: 1, ho_ten: "An", so_luong: 1 }] })] });
-    await userEvent.click(screen.getByRole("button", { name: "1 người" }));
+    await userEvent.click(dongLan());
     expect(screen.queryByRole("button", { name: "Sửa" })).toBeNull();
   });
 
   it("Sửa điền sẵn, đổi số thì Tổng đổi, Lưu gửi đúng và quay về xem", async () => {
     dung();
     await moSua();
-    expect(o("Nguyễn Văn An", "Tốt")).toHaveValue("400");
-    expect(o("Đỗ Thị Hoa", "Hỏng")).toHaveValue("12");
-    await userEvent.clear(o("Nguyễn Văn An", "Tốt"));
-    await userEvent.type(o("Nguyễn Văn An", "Tốt"), "410");
-    expect(screen.getByTestId("sxx-tn-tong").textContent).toContain("Tốt 760");
+    expect(o("Nguyễn Văn An", "Sản lượng")).toHaveValue("400");
+    expect(o("Đỗ Thị Hoa", "Lỗi")).toHaveValue("12");
+    await userEvent.clear(o("Nguyễn Văn An", "Sản lượng"));
+    await userEvent.type(o("Nguyễn Văn An", "Sản lượng"), "410");
+    // Dòng của lần ghi và dòng Tổng đổi theo tay gõ.
+    expect(dongLan().children[1].textContent).toBe("760");
+    expect(cacO("sxx-lan-tong")).toEqual(["Tổng", "860", "17"]);
     await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
     expect(suaLanGhi).toHaveBeenCalledWith(5, {
       tot: 760, hong: 17, so_luong_nguoi: { 1: 410, 2: 350 }, hong_nguoi: { 1: 5, 2: 12 }, expected_version: 3,
@@ -105,28 +132,44 @@ describe("Các lần ghi theo từng người", () => {
     expect((await screen.findByRole("option", { name: /Nguyễn Văn An/ })).textContent).toContain("NV8");
   });
 
-  it("vượt trần (còn ghi được cộng Tốt cũ) thì khoá Lưu; không trần thì không chặn", async () => {
+  it("vượt trần (còn ghi được cộng Sản lượng cũ) thì khoá Lưu; không trần thì không chặn", async () => {
     const r = dung({ conGhi: 100 });
     await moSua();
-    await userEvent.clear(o("Nguyễn Văn An", "Tốt"));
-    await userEvent.type(o("Nguyễn Văn An", "Tốt"), "501");
-    expect(screen.getByRole("alert").textContent).toContain("Quá 1 ");
+    await userEvent.clear(o("Nguyễn Văn An", "Sản lượng"));
+    await userEvent.type(o("Nguyễn Văn An", "Sản lượng"), "501");
+    expect(screen.getByRole("alert").textContent).toBe("Vượt 1 to");
+    expect(dongLan().querySelector(".do")?.textContent).toBe("851");
     expect(screen.getByRole("button", { name: "Lưu" })).toBeDisabled();
     r.unmount();
     dung({ conGhi: null });
     await moSua();
-    await userEvent.type(o("Nguyễn Văn An", "Tốt"), "999999");
+    await userEvent.type(o("Nguyễn Văn An", "Sản lượng"), "999999");
     expect(screen.getByRole("button", { name: "Lưu" })).toBeEnabled();
   });
 
   it("Huỷ trả về như cũ", async () => {
     dung();
     await moSua();
-    await userEvent.type(o("Nguyễn Văn An", "Tốt"), "1");
+    await userEvent.type(o("Nguyễn Văn An", "Sản lượng"), "1");
     await userEvent.click(screen.getByRole("button", { name: "Huỷ" }));
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.getByText("Nguyễn Văn An").closest(".sxx-tn__dong")?.textContent).toContain("400");
+    expect(dongLan()).toHaveFocus();
+    expect(screen.getByText("Nguyễn Văn An").closest(".sxx-h")?.textContent).toContain("400");
     expect(suaLanGhi).not.toHaveBeenCalled();
+  });
+
+  it("Enter đi ngang tới nút Lưu, Esc thoát khỏi form sửa", async () => {
+    dung();
+    await moSua();
+    await userEvent.click(o("Nguyễn Văn An", "Sản lượng"));
+    await userEvent.keyboard("{Enter}");
+    expect(o("Nguyễn Văn An", "Lỗi")).toHaveFocus();
+    await userEvent.keyboard("{Enter}{Enter}{Enter}");
+    expect(screen.getByRole("button", { name: "Lưu" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(suaLanGhi).not.toHaveBeenCalled();
+    expect(dongLan()).toHaveFocus();
   });
 
   it("lỗi máy chủ hiện nguyên văn, vẫn đang sửa", async () => {
@@ -135,7 +178,7 @@ describe("Các lần ghi theo từng người", () => {
     await moSua();
     await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Kỳ lương tháng này đã chốt.");
-    expect(o("Nguyễn Văn An", "Tốt")).toHaveValue("400");
+    expect(o("Nguyễn Văn An", "Sản lượng")).toHaveValue("400");
   });
 
   // Người khác sửa cùng lần ghi trong lúc form đang mở: danh sách nạp lại mang version 4. Form mà gửi
@@ -153,14 +196,14 @@ describe("Các lần ghi theo từng người", () => {
     suaLanGhi.mockResolvedValue({ loi: "Lần ghi này vừa được người khác sửa." });
     const r = dung();
     await moSua();
-    await userEvent.clear(o("Nguyễn Văn An", "Tốt"));
-    await userEvent.type(o("Nguyễn Văn An", "Tốt"), "410");
+    await userEvent.clear(o("Nguyễn Văn An", "Sản lượng"));
+    await userEvent.type(o("Nguyễn Văn An", "Sản lượng"), "410");
     napLai(r);
-    expect(o("Đỗ Thị Hoa", "Tốt")).toHaveValue("350");
+    expect(o("Đỗ Thị Hoa", "Sản lượng")).toHaveValue("350");
     await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
     expect(suaLanGhi.mock.calls[0][1].expected_version).toBe(3);
     expect((await screen.findByRole("alert")).textContent).toBe("Lần ghi này vừa được người khác sửa.");
-    expect(o("Nguyễn Văn An", "Tốt")).toHaveValue("410");
+    expect(o("Nguyễn Văn An", "Sản lượng")).toHaveValue("410");
   });
 
   it("Huỷ rồi Sửa lại thì lấy số và version mới", async () => {
@@ -169,7 +212,7 @@ describe("Các lần ghi theo từng người", () => {
     napLai(r);
     await userEvent.click(screen.getByRole("button", { name: "Huỷ" }));
     await userEvent.click(screen.getByRole("button", { name: "Sửa" }));
-    expect(o("Đỗ Thị Hoa", "Tốt")).toHaveValue("41");
+    expect(o("Đỗ Thị Hoa", "Sản lượng")).toHaveValue("41");
     await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
     expect(suaLanGhi.mock.calls[0][1].expected_version).toBe(4);
   });
