@@ -66,7 +66,7 @@
 {\tieude\small\color{xamchu} ERP Hà Phương}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn Sản xuất tại xưởng}\par\vspace{4pt}
 {\small Dành cho quản đốc và kế toán nhập liệu ở xưởng}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 16/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 17/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Màn \duong{Sản xuất > Sản xuất tại xưởng} dành cho xưởng làm việc ngay trên một lệnh sản xuất: quản đốc bắt đầu và
@@ -125,7 +125,7 @@ Chi tiết một lệnh gom mọi việc của xưởng về một trang, từ t
 \q{81/213}), \oo{Lệnh trước} và \oo{Lệnh sau}. Hai nút này chuyển sang lệnh kề theo danh sách đang lọc, kể cả qua trang
 khác. Bên dưới: tên sản phẩm, mã lệnh, thẻ \oo{Gấp} nếu có, đơn hàng, khách hàng; \oo{Số lượng}; \oo{Hạn giao} kèm chip
 \q{quá N ngày} (đỏ), \q{đến hạn hôm nay} hoặc \q{còn N ngày} khi còn 3 ngày trở xuống (vàng); nút cam \oo{In phiếu
-công nghệ}.
+công nghệ} (mục \ref{phieu-giay}).
 
 \so{2} Tuyến công đoạn: mỗi công đoạn một nút tròn, nối nhau bằng vạch ngắn, dưới nút là tên công đoạn và trạng thái
 bằng chữ. Nút xanh lá có dấu tích là \oo{Xong}; nút xanh lam là \oo{Đang làm}; nút vàng là \oo{Tạm dừng}; nút viền đậm
@@ -145,7 +145,8 @@ chuỗi không có ai giao hàng sang nên ô đầu ghi \oo{Kế hoạch nhận
 
 Dưới hàng đầu, mục nào trống thì không hiện: lưu ý của công đoạn (ghi chú kỹ thuật, ghi chú kế hoạch có người ghi và
 lúc ghi, dặn dò); khuôn; dải ghi sản lượng (mục \ref{ghi}); ở công đoạn cuối là hàng gửi nhập kho (mục
-\ref{gui-kho}); các lần ghi (ngày làm, số tốt, hỏng, ghi chú, người nhập).
+\ref{gui-kho}); các lần ghi (ngày làm, số tốt, hỏng, ghi chú, người nhập, và số của từng người, mục
+\ref{xem-lan-ghi}).
 
 \so{5} Hàng \oo{Khuôn} chỉ có ở công đoạn dùng khuôn, như Bế: mã, tên, kích thước và nơi đang để khuôn. Quản đốc cầm
 khuôn trong tay thì bấm \oo{Đã nhận khuôn}, sau đó mới bấm \oo{Bắt đầu} được. Khuôn đang nằm trong kho thì nút là
@@ -159,30 +160,100 @@ và tải); lệnh không có tệp thì không hiện khối này.
 \section{Ghi sản lượng}\label{ghi}
 
 \begin{boicanh}
-Việc của kế toán nhập liệu: đọc phiếu giấy của xưởng, nhập số làm được của từng ngày vào đúng công đoạn. Dải ghi nằm
-ngay trong phần của công đoạn, không mở hộp riêng.
+Việc của kế toán nhập liệu: đọc phiếu giấy của xưởng, nhập số làm được của \textbf{từng người} trong một ngày vào đúng
+công đoạn. Dải ghi nằm ngay trong phần của công đoạn, không mở hộp riêng. Không có ô số chung cho cả tổ và phần mềm
+không chia số: ai làm bao nhiêu thì gõ cạnh tên người đó.
 \end{boicanh}
 
 \rong{03-ghi-tai-cho.png}
 
-\so{1} Chọn công đoạn trên tuyến; thường phần mềm đã chọn sẵn công đoạn đang làm. Dải ghi chỉ có khi công đoạn đang làm
-hoặc tạm dừng. Tài khoản chỉ ghi sản lượng mở công đoạn chưa bắt đầu thì thấy câu \q{Chờ quản đốc bấm Bắt đầu rồi mới
-ghi sản lượng được.}
+\so{1} Chọn công đoạn đang làm trên tuyến. Dải ghi chỉ có khi công đoạn đang làm hoặc tạm dừng. Tài khoản chỉ ghi sản
+lượng mở công đoạn chưa bắt đầu thì thấy câu \q{Chờ quản đốc bấm Bắt đầu rồi mới ghi sản lượng được.}
 
 \so{2} Ô ngày: ngày xưởng làm số này, mặc định hôm nay, không chọn được ngày sau hôm nay. Ngày làm chỉ để lưu và hiển
-thị; giờ nhập tự ghi lúc bấm lưu.
+thị; giờ nhập tự ghi lúc bấm lưu. Đổi ngày thì danh sách người đổi theo ngày đó.
 
-\so{3} Ô \oo{Tốt} và ô \oo{Hỏng}, đơn vị hiện ngay trong ô. Ô \oo{Tốt} còn trống thì có chữ mờ \q{còn N}: số còn ghi
-được. Gõ quá số này thì ô viền đỏ, dưới dải hiện một dòng báo quá bao nhiêu, và nút \oo{Ghi sản lượng} khoá lại. Ô
-\oo{Hỏng} để trống là 0 và không tính vào số còn ghi được. Máy chủ vẫn kiểm lần cuối; nếu máy chủ từ chối thì câu lỗi
-hiện nguyên văn dưới dải.
+\so{3} Danh sách người được bày sẵn: người trong tổ của công đoạn (kể cả tổ con) đứng trước, người tổ khác đã từng ghi ở
+công đoạn này đứng sau, mỗi nhóm xếp theo tên. Mỗi người một ô \oo{Tốt} và một ô \oo{Hỏng}. Người không làm thì để trống
+cả hai ô; để trống một ô là 0. Số tự thêm dấu chấm phần nghìn, số lẻ gõ bằng dấu phẩy. Hai người trùng tên thì có mã
+nhân viên cạnh tên, người tổ khác có tên tổ cạnh tên.
 
-\so{4} Ô \oo{Ghi chú} để trống được. Bấm \oo{Ghi sản lượng}, hoặc phím \oo{Enter} khi đang ở ô \oo{Tốt}, \oo{Hỏng} hay
-\oo{Ghi chú}.
+Người nghỉ phép, nghỉ dài hạn hoặc đang đình chỉ vào ngày đã chọn vẫn đứng đúng chỗ của mình, chữ mờ, ghi lý do và không
+có ô. Người đã nghỉ việc hoặc chưa vào làm vào ngày đó không hiện, số họ đã làm trước đó vẫn xem ở \oo{Các lần ghi}.
+Đã gõ số rồi mới đổi sang ngày người đó không làm thì dòng và số vẫn còn, có lý do màu đỏ (ví dụ \q{Nghỉ phép}, hoặc
+\q{Không có ở ngày này}) và nút ghi bị khoá: xoá số hoặc chọn lại ngày.
 
-Ghi xong trang vẫn ở lại công đoạn đó, có thông báo \q{Đã ghi sản lượng}, các lần ghi thêm một dòng, số liệu và chữ
-\q{còn N} cập nhật ngay. Ô \oo{Tốt}, \oo{Hỏng}, \oo{Ghi chú} trống lại, ngày giữ nguyên, con trỏ quay về ô \oo{Tốt} để
-nhập tờ phiếu tiếp theo.
+\so{4} Nút \oo{Thêm người} cho người làm không nằm sẵn trong danh sách: gõ tên, mã hoặc tổ (không cần dấu) rồi bấm vào
+dòng cần chọn, hoặc dùng mũi tên và phím \oo{Enter}. Người vừa thêm có dấu × để bỏ ra. Công đoạn chưa khai tổ thì danh
+sách lúc đầu trống, bấm \oo{Thêm người}.
+
+\so{5} Dòng \oo{Tổng} tự cộng số của mọi người, kèm \oo{Còn ghi được}. Tổng \oo{Tốt} vượt số này thì chuyển đỏ, hiện
+câu báo quá bao nhiêu và nút ghi khoá lại. Số \oo{Hỏng} không tính vào số còn ghi được.
+
+\so{6} Ô \oo{Ghi chú} để trống được. Bấm \oo{Ghi sản lượng} một lần là lưu hết mọi người có số. Máy chủ kiểm lần cuối;
+nếu từ chối thì câu lỗi hiện nguyên văn dưới dải, số đang gõ vẫn còn.
+
+\textbf{Gõ bằng bàn phím.} \oo{Tab} đi từ \oo{Tốt} sang \oo{Hỏng} rồi tới người kế. \oo{Enter} hoặc mũi tên xuống đi
+tới cùng cột của người kế, mũi tên lên đi ngược lại; ở người cuối thì sang \oo{Ghi chú}. \oo{Enter} ở \oo{Ghi chú}, hoặc
+\oo{Ctrl+Enter} ở bất cứ ô nào, là ghi.
+
+Ghi xong trang vẫn ở lại công đoạn đó, có thông báo \q{Đã ghi sản lượng}, các lần ghi thêm một dòng. Các ô số và ghi
+chú trống lại, ngày và người vừa thêm giữ nguyên, con trỏ về ô \oo{Tốt} của người đầu để nhập tờ phiếu tiếp theo. Đang gõ
+dở mà bấm sang công đoạn khác của cùng lệnh rồi quay lại thì số vẫn còn.
+
+\needspace{12\baselineskip}
+\subsection{Xem lại và sửa một lần ghi}\label{xem-lan-ghi}
+
+\rong{08-xem-lan-ghi.png}
+
+\so{1} Mỗi dòng ở \oo{Các lần ghi} có nút \q{N người} ở cuối dòng. Bấm để xem từng người làm bao nhiêu \oo{Tốt}, bao
+nhiêu \oo{Hỏng}; bấm lần nữa để thu lại. Lần ghi cũ chỉ có số chung thì không có nút này.
+
+\so{2} Nút \oo{Sửa} (cần quyền \oo{Ghi sản lượng}) mở lại đúng những người của lần đó với số đã ghi. Sửa số, thêm người
+bằng \oo{Thêm người}; muốn bỏ một người đã ghi thì xoá trống cả hai ô của người đó. Bấm \oo{Lưu}, hoặc \oo{Huỷ} để giữ
+như cũ. Ngày làm và ghi chú không sửa ở đây. Máy chủ từ chối (ví dụ số sửa thấp hơn số đã gửi kho) thì câu lỗi hiện ngay
+tại chỗ.
+
+\needspace{16\baselineskip}
+\section{Phiếu giấy và quét mã}\label{phieu-giay}
+
+\begin{boicanh}
+Phiếu công nghệ in ra đã có sẵn tên người của tổ dưới từng công đoạn: xưởng viết số cạnh tên, kế toán nhập liệu quét mã
+trên phiếu rồi chép lên phần mềm.
+\end{boicanh}
+
+\textbf{In phiếu.} Mở lệnh rồi bấm \oo{In phiếu công nghệ} ở đầu lệnh (hoặc in ở màn \duong{Sản xuất > Lệnh sản
+xuất}); tài khoản cần quyền \oo{Xem} của \oo{Lệnh sản xuất}. Phiếu in đúng người đang thuộc tổ vào ngày in. Công đoạn
+làm sang ngày khác thì in thêm một phiếu.
+
+\needspace{20\baselineskip}
+\rong[0.78\linewidth]{09-phieu-giay.png}
+
+\so{1} Mã QR và phiên bản của lệnh, có trên mọi trang.
+
+\so{2} Ô \oo{Ngày làm} của công đoạn: thợ hoặc tổ trưởng ghi ngày làm số trong bảng.
+
+\so{3} Mỗi người một dòng: viết số làm được vào \oo{Sản lượng} (đơn vị ghi ở đầu cột), số hỏng vào \oo{Lỗi}. Tên xếp
+hết nửa trái rồi sang nửa phải, đúng thứ tự trên màn ghi.
+
+\so{4} Người tổ khác sang làm thì viết tên vào ô trống. Công đoạn chưa khai tổ chỉ có ô trống.
+
+\so{5} Công đoạn thuê ngoài không có tên, chỉ ghi \oo{Giao đi} và \oo{Nhận về}.
+
+\needspace{22\baselineskip}
+\textbf{Quét mã để nhập.} Quét mã QR bằng điện thoại, đăng nhập nếu được hỏi: phần mềm mở đúng lệnh đó ở màn Sản xuất
+tại xưởng. Chọn công đoạn, chọn đúng \oo{Ngày làm} ghi trên phiếu, rồi chép số từ trên xuống theo cách ở mục
+\ref{ghi}. Người viết tay thêm ở ô trống thì thêm bằng nút \oo{Thêm người}.
+
+\noindent
+\begin{center}\khung{0.32\linewidth}{10-quet-ma-dien-thoai.png}\end{center}
+
+\begin{itemize}
+\item Phiếu in trước khi lệnh được phát hành cập nhật thì đầu trang lệnh báo \q{Phiếu giấy là bản 1, lệnh nay là bản 2.
+In lại phiếu trước khi ghi.} Số người làm trên tờ cũ vẫn chép được; in phiếu mới cho xưởng dùng tiếp.
+\item Quét mã mà ra màn Lệnh sản xuất chứ không phải Sản xuất tại xưởng là tài khoản chưa có quyền \oo{Xem} của
+\oo{Sản xuất tại xưởng}. Muốn nhập số còn cần quyền \oo{Ghi sản lượng}.
+\end{itemize}
 
 \needspace{14\baselineskip}
 \section{Gửi thành phẩm nhập kho}\label{gui-kho}
@@ -242,8 +313,9 @@ ngang; nút kỳ và nút \oo{Lọc} mở thành tấm trượt lên từ đáy 
 
 Trong một lệnh, đầu lệnh xếp dọc, \oo{In phiếu công nghệ} là nút ngang hết bề rộng, \oo{Lệnh trước} và \oo{Lệnh sau} chỉ
 còn mũi tên. Tuyến công đoạn cuộn ngang và tự trượt tới công đoạn đang chọn. Nút \oo{Bắt đầu} hoặc \oo{Kết thúc} và dải
-ghi nằm ngay trong phần của công đoạn, rộng hết màn hình: ô ngày một hàng, \oo{Tốt} và \oo{Hỏng} một hàng, ghi chú một
-hàng, rồi nút \oo{Ghi sản lượng}. Không có thanh nút dính đáy màn hình. Hai nút của khối \oo{Vật tư} xếp chồng ở đầu khối.
+ghi nằm ngay trong phần của công đoạn, rộng hết màn hình: ô ngày và nút \oo{Thêm người} một hàng, dưới là mỗi người
+một dòng với ô \oo{Tốt} và \oo{Hỏng}, rồi dòng \oo{Tổng}, ghi chú và nút \oo{Ghi sản lượng}. Không có thanh nút dính đáy
+màn hình. Hai nút của khối \oo{Vật tư} xếp chồng ở đầu khối.
 
 \noindent
 \khung{0.28\linewidth}{04-dien-thoai-danh-sach.png}\hfill
@@ -260,7 +332,9 @@ vẫn ở đúng lệnh.
 \item Kết thúc công đoạn cuối chưa phải là gửi kho. Kết thúc xong, còn nút \oo{Gửi nhập kho} thì phải bấm.
 \item Lệnh nằm trong bài ghép vẫn mở được ở màn này. Bước in chạy chung đứng đúng chỗ của nó trong dải công đoạn; ngay trên ô ghi
 có dòng báo tên bài ghép, các lệnh in chung, số cả bài đã ghi và số còn lại theo kế hoạch của bài. Ghi ở lệnh nào cũng được, chỉ
-ghi một lần: lệnh kia thấy ngay số đã ghi. Ghi nhiều đợt vẫn được; chỉ khi tổng cả bài vượt kế hoạch thì máy hỏi lại một câu.
+ghi một lần: lệnh kia thấy ngay số đã ghi. Ghi nhiều đợt vẫn được. Tổng \oo{Tốt} quá số \oo{Còn ghi được} thì dòng \oo{Tổng} báo đỏ và nút \oo{Ghi sản lượng}
+khoá lại. Chỉ ở công đoạn không có số \oo{Còn ghi được}, tổng cả bài vượt kế hoạch thì máy hỏi \q{Ghi vượt số kế hoạch của
+bài?}.
 Con trên tờ và số kẽm trong khối Quy cách in là số của bài. Thuê ngoài chỉ xem.
 \item Không thấy nút nào đó nghĩa là tài khoản chưa có ô quyền tương ứng; báo người quản trị mở ma trận quyền.
 \end{itemize}
