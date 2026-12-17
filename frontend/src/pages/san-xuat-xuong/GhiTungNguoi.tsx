@@ -1,6 +1,7 @@
 // Ghi sản lượng TỪNG NGƯỜI tại chỗ (17/12/2026, chỉ In Hà Phương: bật cả `san_xuat_tai_xuong` lẫn
-// `san_luong_tung_nguoi`): chọn ngày làm, máy bày sẵn tên người trong tổ của công đoạn, gõ Tốt và Hỏng cạnh
-// từng tên, bấm Ghi một lần là lưu hết. Không có số chung cho cả nhóm, không chia số.
+// `san_luong_tung_nguoi`; vẽ lại gọn 17/12): chọn ngày làm, máy bày sẵn tên người trong tổ của công đoạn, gõ Sản
+// lượng và Lỗi cạnh từng tên (Enter đi ngang, hết thì tới nút Ghi), bấm Ghi một lần là lưu hết. Không có số chung
+// cho cả nhóm, không chia số. Ghi chú ẩn sau nút cho tới khi cần.
 import {
   useEffect, useRef, useState, type Dispatch, type FormEvent, type KeyboardEvent, type SetStateAction,
 } from "react";
@@ -12,8 +13,8 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Icon } from "../../components/Icons";
 import { num } from "../keHoachSxShared";
 import { nhanChangLenh } from "../lsxBuoc";
-import { daGo, gopSo, trungTen, xepDong, tron3, type NguoiNho, type SoGo, type SoNguoiGo } from "./tinhTungNguoi";
-import { LuoiNguoi, type DongLuoi, type LuoiNguoiRef } from "./LuoiNguoi";
+import { daGo, gopSo, soVuot, trungTen, xepDong, tron3, type NguoiNho, type SoGo, type SoNguoiGo } from "./tinhTungNguoi";
+import { HangTong, LuoiNguoi, type DongLuoi, type LuoiNguoiRef } from "./LuoiNguoi";
 import { ThemNguoi } from "./ThemNguoi";
 import type { HanhDongXuong } from "./useHanhDongXuong";
 
@@ -66,13 +67,27 @@ export function GhiTungNguoi({ congViecId, donVi, donViTinhLenh, conGhi, chung, 
 
   const [loi, setLoi] = useState<string | null>(null);
   const [hoiVuot, setHoiVuot] = useState(false);
+  const [moChu, setMoChu] = useState(false);
   const luoi = useRef<LuoiNguoiRef>(null);
   const oGhiChu = useRef<HTMLInputElement>(null);
-  // Người vừa thêm: chờ dòng vẽ xong rồi mới đưa con trỏ vào ô Tốt của họ.
+  const nutGhi = useRef<HTMLButtonElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  // Người vừa thêm: chờ dòng vẽ xong rồi mới đưa con trỏ vào ô Sản lượng của họ.
   const choVao = useRef<number | null>(null);
   useEffect(() => {
     if (choVao.current != null && luoi.current?.vaoNguoi(choVao.current)) choVao.current = null;
   });
+  // Mở công đoạn thì con trỏ đứng ở ô đầu, đúng một lần sau lần nạp đầu tiên (nạp lại theo sự kiện không kéo con
+  // trỏ về). Người dùng đang gõ ở ô chữ khác của trang thì để yên. Điện thoại không tự bật bàn phím (LuoiNguoi lo).
+  const daVao = useRef(false);
+  useEffect(() => {
+    if (!tai || daVao.current) return;
+    daVao.current = true;
+    const a = document.activeElement;
+    const goODau = a instanceof HTMLElement && !form.current?.contains(a) && a.matches("input, textarea, select, [contenteditable='true']");
+    if (!goODau) luoi.current?.vaoDau();
+  }, [tai]);
+  useEffect(() => { if (moChu) oGhiChu.current?.focus(); }, [moChu]);
 
   const ds = tai?.ds.nguoi ?? [];
   const dong = tai ? xepDong(ds, nhap.them, nhap.so, nhap.nho) : [];
@@ -91,7 +106,7 @@ export function GhiTungNguoi({ congViecId, donVi, donViTinhLenh, conGhi, chung, 
   const trongLuoi = new Set(dong.map((d) => d.nguoi.employee_id));
 
   const g = gopSo(dong.filter((d) => d.coO).map((d) => d.nguoi.employee_id), nhap.so);
-  const vuot = conGhi != null && g.tot > conGhi + 1e-9 ? tron3(g.tot - conGhi) : 0;
+  const vuot = soVuot(conGhi, g.tot);
   const coLoiDong = dong.some((d) => d.nguoi.nghi && d.coO);
   const moiNhat = tai?.ngay === ngay;
   const duocGhi = g.coNguoi && !g.sai && vuot === 0 && !coLoiDong && !!ngay && moiNhat && !hd.busy;
@@ -112,6 +127,7 @@ export function GhiTungNguoi({ congViecId, donVi, donViTinhLenh, conGhi, chung, 
     if ("loi" in r) { setLoi(r.loi); return; }
     // Ngày và người vừa thêm giữ nguyên để chép tờ tiếp theo.
     sua(() => ({ ngay, so: {}, ghiChu: "" }));
+    setMoChu(false);
     onDaGhi(ngay);
     luoi.current?.vaoDau();
   }
@@ -134,52 +150,60 @@ export function GhiTungNguoi({ congViecId, donVi, donViTinhLenh, conGhi, chung, 
   });
 
   function phim(e: KeyboardEvent) {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void luu(); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void luu(); return; }
+    // Enter ở ô Ghi chú không ghi luôn: đưa con trỏ tới nút Ghi, Enter lần nữa mới ghi.
+    if (e.key === "Enter" && e.target === oGhiChu.current) { e.preventDefault(); nutGhi.current?.focus(); }
   }
 
-  return (
-    <form className="sxx-tn" aria-label="Ghi sản lượng" onKeyDown={phim}
-      onSubmit={(e: FormEvent) => { e.preventDefault(); void luu(); }}>
-      <div className="sxx-tn__dau">
-        <span className="sxx-tn__ngay">
-          <ChonNgay value={ngay} onChange={(v) => sua(() => ({ ngay: v }))} max={homNay} required
-            aria-label="Ngày làm" title="Ngày làm" />
-        </span>
-        <ThemNguoi ungVien={ds.filter((n) => !trongLuoi.has(n.employee_id))} dangBay={dong.map((d) => d.nguoi)}
-          onChon={them} disabled={!tai} />
-      </div>
+  const hienChu = moChu || nhap.ghiChu !== "";
+  const oNgay = (
+    <span className="sxx-gn__ngay">
+      <ChonNgay value={ngay} onChange={(v) => sua(() => ({ ngay: v }))} max={homNay} required
+        aria-label="Ngày làm" title="Ngày làm" />
+    </span>
+  );
 
+  return (
+    <form ref={form} className="sxx-gn__nhap" aria-label="Ghi sản lượng" onKeyDown={phim}
+      onSubmit={(e: FormEvent) => { e.preventDefault(); void luu(); }}>
       {loiTai ? (
-        <p className="sxx-tn__bao sai" role="alert">
-          {loiTai}
-          <button type="button" className="sxx-nut" onClick={() => setLanTai((x) => x + 1)}>Tải lại</button>
-        </p>
+        <>
+          <div className="sxx-h sxx-h--dau">{oNgay}</div>
+          <p className="sxx-gn__bao sai" role="alert">
+            {loiTai}
+            <button type="button" className="sxx-nut" onClick={() => setLanTai((x) => x + 1)}>Tải lại</button>
+          </p>
+        </>
       ) : !tai ? (
-        <p className="sxx-tn__bao">Đang tải…</p>
+        <>
+          <div className="sxx-h sxx-h--dau">{oNgay}</div>
+          <p className="sxx-gn__bao">Đang tải…</p>
+        </>
       ) : dong.length === 0 ? (
-        <p className="sxx-tn__bao">{tai.ds.co_to ? "Tổ chưa có người, bấm Thêm người." : "Công đoạn chưa khai tổ, bấm Thêm người."}</p>
+        <>
+          <div className="sxx-h sxx-h--dau">{oNgay}</div>
+          <p className="sxx-gn__bao">{tai.ds.co_to ? "Tổ chưa có người, bấm Thêm người." : "Công đoạn chưa khai tổ, bấm Thêm người."}</p>
+        </>
       ) : (
-        <LuoiNguoi ref={luoi} dong={dongLuoi} so={nhap.so} onSo={go} onBo={bo} onCuoi={() => oGhiChu.current?.focus()} />
+        <LuoiNguoi ref={luoi} dong={dongLuoi} so={nhap.so} onSo={go} onBo={bo} ngay={oNgay} chiaHai
+          onCuoi={() => nutGhi.current?.focus()}
+          chan={<HangTong tran={conGhi} tot={g.tot} hong={g.hong} dv={dv} testid="sxx-tn-tong" />} />
       )}
 
-      <div className="sxx-tn__chan">
-        <div className="sxx-tn__tong" data-testid="sxx-tn-tong">
-          <span>Tổng</span>
-          <span><span className="sxx-mu">Tốt </span><span className={vuot > 0 ? "sxx-do" : undefined}>{num(g.tot)}</span> {dv}</span>
-          <span><span className="sxx-mu">Hỏng </span>{num(g.hong)} {dv}</span>
-          {vuot > 0
-            ? <span className="sxx-do sxx-tn__con" role="alert">Quá {num(vuot)} {dv} so với số còn ghi được ({num(conGhi ?? 0)} {dv}).</span>
-            : conGhi != null && <span className="sxx-tn__con"><span className="sxx-mu">Còn ghi được </span>{num(conGhi)} {dv}</span>}
-        </div>
-        <label className="sxx-ghi__khung sxx-tn__gc">
-          <input ref={oGhiChu} className="sxx-ghi__chu" value={nhap.ghiChu} aria-label="Ghi chú" placeholder="Ghi chú"
+      <div className="sxx-gn__viec">
+        <ThemNguoi ungVien={ds.filter((n) => !trongLuoi.has(n.employee_id))} dangBay={dong.map((d) => d.nguoi)}
+          onChon={them} disabled={!tai} />
+        {hienChu ? (
+          <input ref={oGhiChu} className="sxx-gn__chu" value={nhap.ghiChu} aria-label="Ghi chú" placeholder="Ghi chú" autoComplete="off"
             onChange={(e) => sua(() => ({ ghiChu: e.target.value }))} />
-        </label>
-        <button type="submit" className="sxx-nut sxx-nut--toi sxx-ghi__nut" disabled={!duocGhi}>
-          <Icon name="edit" size={15} /><span>{hd.busy ? "Đang ghi…" : "Ghi sản lượng"}</span>
+        ) : (
+          <button type="button" className="sxx-nhe" onClick={() => setMoChu(true)}><Icon name="plus" size={14} />Ghi chú</button>
+        )}
+        <button ref={nutGhi} type="submit" className="sxx-nut sxx-nut--toi sxx-gn__ghi" disabled={!duocGhi}>
+          {hd.busy ? "Đang ghi…" : "Ghi sản lượng"}
         </button>
       </div>
-      {loi && <p className="sxx-ghi__goi sai" role="alert">{loi}</p>}
+      {loi && <p className="sxx-gn__bao sai" role="alert">{loi}</p>}
       <ConfirmDialog open={hoiVuot} title="Ghi vượt số kế hoạch của bài?" confirmLabel="Vẫn ghi" busy={hd.busy}
         message={chung ? `Cả bài đã ghi ${num(chung.daGhi)} ${dv}. Lần này ghi thêm ${num(g.tot)} ${dv} thành ${num(tongSauGhi)} ${dv}, vượt số kế hoạch của bài là ${num(chung.keHoach ?? 0)} ${dv}.` : ""}
         onCancel={() => setHoiVuot(false)} onConfirm={() => void luu(true)} />

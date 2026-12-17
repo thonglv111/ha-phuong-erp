@@ -42,9 +42,9 @@ export function ThemNguoi({ ungVien, dangBay, onChon, disabled }: {
 
   return (
     <>
-      <button type="button" className="sxx-nut sxx-tn__them" aria-haspopup="dialog" aria-expanded={!!neo}
+      <button type="button" className="sxx-nhe" aria-haspopup="dialog" aria-expanded={!!neo}
         disabled={disabled} onClick={(e) => { setTim(""); setVi(0); setNeo(neo ? null : e.currentTarget); }}>
-        <Icon name="plus" size={15} /><span>Thêm người</span>
+        <Icon name="plus" size={14} /><span>Thêm người</span>
       </button>
       {neo && (
         <PopoverO anchor={neo} label="Thêm người" width={300} onDong={dong}>
