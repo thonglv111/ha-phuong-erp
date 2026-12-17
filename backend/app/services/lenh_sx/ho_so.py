@@ -374,6 +374,8 @@ def _routing(bc: BoiCanh, lsx_id: int, buocs: list[LsxCongDoan], ten_to: dict[in
             to_id = (cv.department_id if cv is not None else None) or b.department_id
         nodes.append({
             "id": b.id,
+            # Tổ của bước (bước chung của bài nếu bị phủ): phiếu giấy in tên người theo tổ này.
+            "to_id": to_id,
             "thu_tu": b.thu_tu,
             "lop": lop[b.id],
             "phu_thuoc": sorted(truoc[b.id]),
@@ -768,7 +770,7 @@ def _giao_hang(db: Session, bc: BoiCanh, lsx_id: int, *, nhom_id: int | None) ->
 
 
 # --- Phiên bản + timeline -------------------------------------------------------------------------
-def _goi_id(db: Session, bc: BoiCanh, lsx_id: int) -> int | None:
+def goi_id_hien_tai(db: Session, bc: BoiCanh, lsx_id: int) -> int | None:
     """Gói phát hành ĐANG HIỆU LỰC của lệnh — đi qua `cong_viec.goi_id`, đường DUY NHẤT.
 
     `san_xuat_goi_phat_hanh` không neo `lsx_id` (một gói ôm nhiều lệnh + nhiều bài trong một lần
@@ -1085,7 +1087,7 @@ def ho_so(
         _nhan_luc(db, bc, lsx_id, cv_ids=cv_ids, ten_to=ten_to)
         if can_nhan_luc else {"hien_tai": [], "lich_su": []}
     )
-    goi_id = _goi_id(db, bc, lsx_id) if can & {"phien_ban", "timeline"} else None
+    goi_id = goi_id_hien_tai(db, bc, lsx_id) if can & {"phien_ban", "timeline"} else None
     goi = db.get(SanXuatGoiPhatHanh, goi_id) if goi_id is not None else None
     giao_hang = None
     if can & {"giao_hang", "kho"}:

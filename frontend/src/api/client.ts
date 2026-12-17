@@ -2084,6 +2084,9 @@ export interface SxNguoiThamGiaBatch {
   la_ho_tro?: boolean;
   /** Số riêng người này (chỉ In Hà Phương ghi từng người); null = lần ghi theo số tổng. */
   so_luong?: number | null;
+  /** Số hỏng riêng và mã nhân viên, chỉ có ở lần ghi theo từng người (màn xưởng In Hà Phương). */
+  hong?: number | null;
+  ma?: string | null;
 }
 /** Mã lệnh + tên công đoạn — ghi chú cạnh tên người trong hộp Ghi sản lượng. */
 export interface SxViecNgan { cong_viec_id: number; ma: string | null; ten_cong_doan: string }
@@ -2515,6 +2518,8 @@ export interface SxBatchIn {
   nguoi_ids?: number[];
   /** Số từng người `{employee_id: số}` (chỉ In Hà Phương) — `tot` phải bằng tổng. */
   so_luong_nguoi?: Record<number, number>;
+  /** Số hỏng từng người (màn xưởng In Hà Phương) — `hong` phải bằng tổng. */
+  hong_nguoi?: Record<number, number>;
   /** Tuỳ chọn khi ghi `{ma: giá trị}` — thiếu mã là 0. */
   tuy_chon?: Record<string, number>;
   /** Lệnh in AB: mặt máy chạy lần này — bậc giá theo số màu mặt đó. */
@@ -2537,6 +2542,9 @@ export interface SxSuaSoMeIn {
   nguoi_ids?: number[];
   /** Số từng người (chỉ In Hà Phương); gửi thì người làm lấy theo khoá. */
   so_luong_nguoi?: Record<number, number>;
+  /** Hỏng mới và số hỏng từng người (màn xưởng In Hà Phương). */
+  hong?: number;
+  hong_nguoi?: Record<number, number>;
   /** Tuỳ chọn khi ghi; bỏ trống = không đổi. */
   tuy_chon?: Record<string, number>;
 }

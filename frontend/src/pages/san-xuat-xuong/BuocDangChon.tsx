@@ -11,7 +11,9 @@ import { Icon } from "../../components/Icons";
 import { chuKichThuoc } from "../../lib/loaiKhuon";
 import { num } from "../keHoachSxShared";
 import { nhanChangLenh } from "../lsxBuoc";
+import { CacLanGhi } from "./CacLanGhi";
 import { GhiSanLuongTaiCho } from "./HopGhiSanLuongXuong";
+import { GhiTungNguoi, type KhoNhap } from "./GhiTungNguoi";
 import { KcsCuaBuoc } from "./KcsCuaBuoc";
 import type { HanhDongXuong } from "./useHanhDongXuong";
 
@@ -54,11 +56,6 @@ export function buocMacDinh(buoc: BuocXuong[], quyen: { run_order?: boolean; con
     ?? trong.find((b) => b.trang_thai !== "completed")
     ?? buoc[buoc.length - 1];
   return dich?.cong_viec_id ?? null;
-}
-
-function ngayNgan(ymd: string | null | undefined): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd ?? "");
-  return m ? `${m[3]}/${m[2]}` : "—";
 }
 
 /** Chi tiết MỘT công đoạn (đã có sẵn ở `/api/san-xuat/work-items/{id}`): quyền, phiên bản, lần ghi, trần. */
@@ -231,7 +228,7 @@ function KhoiInChung({ c, dv }: { c: InChungBuoc; dv: string }) {
 
 /** Phần của bước đang chọn: tên + tổ + mốc giờ và nút thao tác một hàng, dặn dò, khuôn, số liệu, ô ghi sản lượng tại
  *  chỗ, các lần ghi, lỗi KCS (hoặc hàng Gửi nhập kho khi không dùng KCS). Mục trống không vẽ. */
-export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGhi, onNgayGhi, onDaKetThuc }: {
+export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGhi, onNgayGhi, onDaKetThuc, khoNhap }: {
   buoc: BuocXuong;
   ct: SxWorkItemChiTiet | null;
   tick: number;
@@ -244,8 +241,12 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
   onNgayGhi: (ngay: string) => void;
   /** Kết thúc xong: trang chọn sang bước cần làm tiếp. */
   onDaKetThuc: () => void;
+  /** Số đang gõ dở của dải ghi từng người, theo công đoạn. */
+  khoNhap?: KhoNhap;
 }) {
-  const boKcs = useTat()("kcs");
+  const tat = useTat();
+  const boKcs = tat("kcs");
+  const tungNguoi = !tat("san_luong_tung_nguoi");
   const q = (ct?.quyen ?? {}) as Record<string, boolean | undefined>;
   const luuY = buoc.luu_y.filter((m) => m.noi_dung);
   const lan = ct?.san_luong.batches ?? [];
@@ -349,7 +350,17 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
 
       {buoc.in_chung && <KhoiInChung c={buoc.in_chung} dv={ra} />}
 
-      {hienGhi && ct && (
+      {hienGhi && ct && tungNguoi && (
+        <GhiTungNguoi
+          key={buoc.cong_viec_id}
+          congViecId={buoc.cong_viec_id}
+          donVi={ct.cong_viec.don_vi_ra ?? ct.cong_viec.don_vi_vao ?? null} donViTinhLenh={donViTinhLenh}
+          conGhi={ct.tran_ghi?.con_ghi_duoc ?? null}
+          chung={buoc.in_chung ? { daGhi: buoc.in_chung.da_ghi, keHoach: buoc.in_chung.ke_hoach } : null} ngayMacDinh={ngayGhi} hd={hd} onDaGhi={onNgayGhi}
+          khoNhap={khoNhap}
+        />
+      )}
+      {hienGhi && ct && !tungNguoi && (
         <GhiSanLuongTaiCho
           key={buoc.cong_viec_id}
           congViecId={buoc.cong_viec_id}
@@ -367,18 +378,11 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
 
       <div className="sxx-pb__than">
         {lan.length > 0 && (
-          <div className={`sxx-lan${boKcs ? " sxx-lan--rong" : ""}`}>
-            <h4>Các lần ghi</h4>
-            {lan.map((b) => (
-              <div key={b.id} className="sxx-lan__dong">
-                <span className="sxx-lan__ngay">{ngayNgan(b.ngay_lam ?? b.bat_dau)}</span>
-                <span><span className="sxx-mu">Tốt</span>{num(b.tot)}</span>
-                <span>{b.hong > 0 ? <><span className="sxx-mu">Hỏng</span><span className="sxx-do">{num(b.hong)}</span></> : null}</span>
-                <span className="sxx-lan__gc">{b.ghi_chu ?? ""}</span>
-                <span className="sxx-lan__ng">{b.nguoi_nhap ?? ""}</span>
-              </div>
-            ))}
-          </div>
+          <CacLanGhi
+            key={buoc.cong_viec_id} lan={lan} rong={boKcs} congViecId={buoc.cong_viec_id}
+            donVi={ct?.cong_viec.don_vi_ra ?? ct?.cong_viec.don_vi_vao ?? null} donViTinhLenh={donViTinhLenh}
+            conGhi={ct?.tran_ghi?.con_ghi_duoc ?? null} duocSua={!!duocGhi} tungNguoi={tungNguoi} hd={hd}
+          />
         )}
         {!boKcs && (
           <KcsCuaBuoc

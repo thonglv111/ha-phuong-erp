@@ -16,6 +16,23 @@ from pydantic import BaseModel
 from .loc_danh_sach import LuaChonLoc
 
 
+class NguoiGhiXuongOut(BaseModel):
+    """Một người ở dải ghi sản lượng từng người. KHÔNG thêm số tiền hay dữ liệu hồ sơ nào khác."""
+
+    employee_id: int
+    ma: str | None = None
+    ho_ten: str
+    to_ten: str | None = None       # tổ hiện tại của người
+    san: bool                       # bày sẵn trong lưới
+    to_khac: bool                   # không thuộc tổ của công đoạn (kể cả tổ con); không có tổ ⇒ False
+    nghi: str | None = None         # lý do không làm ngày đó
+
+
+class DanhSachNguoiGhiOut(BaseModel):
+    co_to: bool                     # công đoạn có khai tổ
+    nguoi: list[NguoiGhiXuongOut]
+
+
 class BuocDangLamOut(BaseModel):
     ten: str = ""
     vi_tri: str
@@ -147,6 +164,9 @@ class LenhXuongChiTietOut(BaseModel):
     quy_cach: Any = None
     luu_y: LuuYXuongOut
     quyen: QuyenXuongOut
+    #: Phiên bản gói đang phát hành (None = chưa phát hành / đã thu hồi hết). Quét phiếu giấy bản cũ hơn
+    #: thì màn báo in lại.
+    phien_ban: int | None = None
 
 
 class GuiNhapKhoOut(BaseModel):

@@ -136,7 +136,7 @@ import { useTheHoaBang } from "./luoiThe";
 import { GoiYBang } from "./LuoiDs";
 import { coQuyenBanTo, khoaBanTo } from "./appShellRealtime";
 import { khoaTonKho, xemKhoNao } from "../auth/quyenKho";
-import { docDeepLinkLsx } from "./appShellDeepLink";
+import { docDeepLinkLsx, manCuaDeepLink, type LsxDeepLink } from "./appShellDeepLink";
 
 /** Tiền tố dòng quyền mục "Kế hoạch" của từng bộ phận (`services/quyen_ke_hoach.py`). */
 const KHOA_KE_HOACH = "ke_hoach_bp_";
@@ -406,6 +406,17 @@ export function AppShell() {
     setNavOpen(false);
   }, []);
 
+  // Mã QR chờ mở: đích tuỳ quyền và cờ nên chưa nạp xong thì giữ lại (mã quét sau đè mã trước), nạp xong
+  // (kể cả sau khi bấm Thử lại) mới đi. `dichQr` null = chưa nạp.
+  const qrCho = useRef<LsxDeepLink | null>(null);
+  const dichQr = useRef<"san-xuat-xuong" | "lenh-san-xuat" | null>(null);
+  const moQr = useCallback(() => {
+    const dl = qrCho.current;
+    if (!dl || !dichQr.current) return;
+    qrCho.current = null;
+    navigate(dichQr.current, { openHoSoLsxId: dl.lsxId, openHoSoPv: dl.pv });
+  }, [navigate]);
+
   // Deep link QR phiếu công nghệ (Task 14, ruling C105/C108): đọc `#lsx=&pv=` lúc AppShell mount
   // rồi tự nhảy thẳng vào đúng hồ sơ — tổ trưởng quét mã xong không phải tự dò lệnh trong bảng.
   // Chỗ đọc CHỈ ở đây vì AppShell chỉ mount khi ĐÃ có phiên (App.tsx); hash SỐNG SÓT qua lượt đăng
@@ -423,7 +434,8 @@ export function AppShell() {
     const doDeepLink = () => {
       const dl = docDeepLinkLsx(window.location.hash);
       if (!dl) return;
-      navigate("lenh-san-xuat", { openHoSoLsxId: dl.lsxId, openHoSoPv: dl.pv });
+      qrCho.current = dl;
+      moQr();
       // Xoá hash NGAY sau khi dùng: nó chỉ có nghĩa lúc VÀO CỬA. Để nguyên thì F5 giữa lúc điều độ
       // đang xem một lệnh KHÁC lại kéo họ về đúng lệnh cũ trên QR — URL không còn đại diện cho màn
       // đang mở (`AppShell` không đồng bộ URL với `activeId`/`navParams`, xem đầu file).
@@ -432,7 +444,7 @@ export function AppShell() {
     doDeepLink();
     window.addEventListener("hashchange", doDeepLink);
     return () => window.removeEventListener("hashchange", doDeepLink);
-  }, [navigate]);
+  }, [moQr]);
 
   // Esc đóng ngăn kéo (bàn phím + máy đọc màn hình đều cần đường thoát ngoài nút hamburger).
   useEffect(() => {
@@ -486,6 +498,8 @@ export function AppShell() {
         setReadable(new Set(acc.modules));
         setCaps(buildCapabilities(acc.permissions));
         setPhanHeTat(new Set((acc.phan_he_tat ?? []) as PhanHe[]));
+        dichQr.current = manCuaDeepLink(new Set(acc.modules), new Set(acc.phan_he_tat ?? []));
+        moQr();          // cùng lượt vẽ với quyền: màn mặc định không kịp mount trước đích của mã
         if (baoNeuDoi && !lanDau) pushToast("Quyền của bạn vừa được cập nhật.", "info");
       })
       .catch((err: unknown) => {
@@ -497,12 +511,13 @@ export function AppShell() {
           setLoiQuyen(err instanceof ApiError ? err.message : "Không tải được quyền truy cập.");
         }
       });
-  }, [token, pushToast]);
+  }, [token, pushToast, moQr]);
   useEffect(() => {
     reloadAccess();
     return () => {
       luotHoiQuyen.current++;
       quyenDangAp.current = null;
+      dichQr.current = null;
     };
   }, [reloadAccess]);
   // Màn tự gọi tải lại (vừa lưu vai trò của chính mình) đã có toast "Đã lưu" riêng — không báo thêm.
@@ -1583,7 +1598,15 @@ export function AppShell() {
         return <TheoDoiSanXuatPage eventTick={tickCua("san_xuat")} navigate={navigate} />;
       case "san-xuat-xuong":
         // Sản xuất tại xưởng (In Hà Phương): màn theo LỆNH cho người nhập hộ cả xưởng.
-        return <SanXuatXuongPage eventTick={tickCua("san_xuat", "kho")} onXemCongViec={datCvDangMo} />;
+        return (
+          <SanXuatXuongPage
+            eventTick={tickCua("san_xuat", "kho")}
+            onXemCongViec={datCvDangMo}
+            openLsxId={navParams?.openHoSoLsxId ?? null}
+            openPv={navParams?.openHoSoPv ?? null}
+            openSeq={navParams?.navSeq ?? null}
+          />
+        );
       case "thue-gia-cong":
         return (
           <ThueGiaCongPage

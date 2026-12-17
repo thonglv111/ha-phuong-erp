@@ -61,6 +61,18 @@ vi.mock("../api/client", async (importOriginal) => {
   };
 });
 
+// Bản dò màn Sản xuất tại xưởng: chỉ cần thấy lệnh, phiên bản và lượt quét được bơm vào.
+vi.mock("../pages/san-xuat-xuong/SanXuatXuongPage", () => ({
+  SanXuatXuongPage: (props: { openLsxId?: number | null; openPv?: number | null; openSeq?: number | null }) => (
+    <div
+      data-testid="probe-xuong"
+      data-lsx={String(props.openLsxId)}
+      data-pv={String(props.openPv)}
+      data-seq={String(props.openSeq)}
+    />
+  ),
+}));
+
 import { AppShell } from "./AppShell";
 import { AuthContext, type AuthState } from "../auth/AuthContext";
 
@@ -155,6 +167,82 @@ describe("AppShell · deep link QR nối hash → props của LenhSanXuatPage (T
     const probe = await screen.findByTestId("probe-lenh-san-xuat");
     expect(probe.dataset.openHoSoId).toBe("88");
     expect(probe.dataset.openHoSoPv).toBe("5");
+  });
+});
+
+// Quét QR ở bản cài có màn Sản xuất tại xưởng (17/12/2026, In Hà Phương): đích chỉ chọn SAU khi quyền và cờ nạp xong.
+describe("AppShell · deep link QR tới màn Sản xuất tại xưởng", () => {
+  const XUONG = { modules: ["self_service", "lenh_san_xuat", "san_xuat_xuong"] };
+  const quet = (hash: string) => act(() => {
+    window.location.hash = hash;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  beforeEach(() => {
+    window.location.hash = "";
+    window.history.replaceState(null, "", "/");
+  });
+  afterEach(() => {
+    window.location.hash = "";
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("có quyền màn xưởng ⇒ mở thẳng màn xưởng đúng lệnh, không mount màn nào khác trước", async () => {
+    window.location.hash = "#lsx=77&pv=2";
+    stubApi(XUONG);
+    ve();
+    expect(screen.queryByTestId("probe-ho-so-cua-toi")).not.toBeInTheDocument();
+    const probe = await screen.findByTestId("probe-xuong");
+    expect(probe.dataset.lsx).toBe("77");
+    expect(probe.dataset.pv).toBe("2");
+    expect(Number(probe.dataset.seq)).toBeGreaterThan(0);
+    expect(screen.queryByTestId("probe-lenh-san-xuat")).not.toBeInTheDocument();
+  });
+
+  it("chỉ có quyền Lệnh sản xuất ⇒ màn cũ", async () => {
+    window.location.hash = "#lsx=77&pv=2";
+    stubApi({ modules: ["self_service", "lenh_san_xuat"] });
+    ve();
+    expect((await screen.findByTestId("probe-lenh-san-xuat")).dataset.openHoSoId).toBe("77");
+    expect(screen.queryByTestId("probe-xuong")).not.toBeInTheDocument();
+  });
+
+  it("đang ở màn xưởng, quét mã khác rồi quét lại ⇒ lần nào cũng đổi lệnh", async () => {
+    stubApi(XUONG);
+    ve();
+    await screen.findByTestId("probe-ho-so-cua-toi");
+    quet("#lsx=1&pv=1");
+    const dau = Number((await screen.findByTestId("probe-xuong")).dataset.seq);
+    quet("#lsx=2&pv=1");
+    await waitFor(() => expect(screen.getByTestId("probe-xuong").dataset.lsx).toBe("2"));
+    quet("#lsx=1&pv=1");
+    await waitFor(() => expect(screen.getByTestId("probe-xuong").dataset.lsx).toBe("1"));
+    expect(Number(screen.getByTestId("probe-xuong").dataset.seq)).toBeGreaterThan(dau);
+  });
+
+  it("lượt hỏi quyền đầu hỏng rồi Thử lại ⇒ vẫn tới đúng lệnh, lấy mã quét sau cùng", async () => {
+    window.location.hash = "#lsx=77&pv=2";
+    let lan = 0;
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      let status = 200;
+      let data: unknown = { kenh: {} };
+      if (url.includes("/api/auth/permissions")) {
+        lan += 1;
+        status = lan === 1 ? 500 : 200;
+        data = lan === 1 ? { detail: "Lỗi máy chủ thử nghiệm." } : { ...XUONG, permissions: [] };
+      }
+      return Promise.resolve({
+        ok: status === 200, status, headers: new Headers({ "content-type": "application/json" }),
+        json: async () => data, text: async () => JSON.stringify(data),
+      } as Response);
+    }));
+    ve();
+    const thuLai = await screen.findByRole("button", { name: "Thử lại" });
+    quet("#lsx=99&pv=3");
+    act(() => thuLai.click());
+    const probe = await screen.findByTestId("probe-xuong");
+    expect(probe.dataset.lsx).toBe("99");
+    expect(probe.dataset.pv).toBe("3");
   });
 });
 

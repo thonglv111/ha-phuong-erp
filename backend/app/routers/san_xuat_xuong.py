@@ -15,8 +15,14 @@ from ..db import get_db
 from ..deps import require_permission
 from ..models.user import User
 from ..phan_he import KCS, SAN_XUAT_TAI_XUONG, chan_khi_tat, tat
-from ..schemas.san_xuat_xuong import GuiNhapKhoOut, LanCanOut, LenhXuongChiTietOut, LenhXuongListOut
-from ..services.san_xuat import kho, xuong
+from ..schemas.san_xuat_xuong import (
+    DanhSachNguoiGhiOut,
+    GuiNhapKhoOut,
+    LanCanOut,
+    LenhXuongChiTietOut,
+    LenhXuongListOut,
+)
+from ..services.san_xuat import kho, nguoi_xuong, xuong
 
 router = APIRouter(
     prefix="/api/san-xuat-xuong", tags=["san-xuat-xuong"],
@@ -78,6 +84,21 @@ def lan_can(db: Annotated[Session, Depends(get_db)], user: Doc, loc: Loc, lsx_id
 @router.get("/lenh/{lsx_id}", response_model=LenhXuongChiTietOut)
 def chi_tiet(db: Annotated[Session, Depends(get_db)], user: Doc, lsx_id: int):
     return _chay(lambda: xuong.chi_tiet(db, user, lsx_id))
+
+
+@router.get("/cong-viec/{cong_viec_id}/nguoi-ghi", response_model=DanhSachNguoiGhiOut)
+def nguoi_ghi(cong_viec_id: int, db: Annotated[Session, Depends(get_db)], user: Doc,
+              ngay: date) -> dict:
+    """Người bày ở dải ghi sản lượng từng người, xét nghỉ theo `ngay` làm (chỉ khi bật
+    `san_luong_tung_nguoi`, không thì 404). Gác ô Ghi sản lượng."""
+    try:
+        return nguoi_xuong.danh_sach(db, user, cong_viec_id, ngay)
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+    except nguoi_xuong.KhongCo as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
 
 @router.post("/cong-viec/{cong_viec_id}/gui-nhap-kho", response_model=GuiNhapKhoOut,

@@ -72,10 +72,8 @@ Trang một lệnh, từ trên xuống:
      Hỏng (chỉ khi lớn hơn 0), và nút Bắt đầu / Tiếp tục / Kết thúc (nút không nhắc tên bước). Bắt đầu bị chặn thì nút mờ,
      lý do ngắn đứng cạnh nút.
    - Lưu ý của bước (ghi chú kỹ thuật, ghi chú kế hoạch, dặn dò) nếu có.
-   - Dải ghi tại chỗ khi bước đang làm hoặc tạm dừng và người có quyền ghi: ngày làm (không quá hôm nay), ô Tốt có chữ
-     mờ "còn N", ô Hỏng, ô Ghi chú, nút Ghi sản lượng. Nhãn nằm trong ô, không hộp xám. Gõ quá số còn ghi được thì ô
-     viền đỏ, hiện một dòng "Quá … so với số còn ghi được (…)" và khoá nút. Enter là ghi. Ghi xong ô số trống lại,
-     ngày giữ nguyên, con trỏ về ô Tốt. Bước chưa bắt đầu thì người chỉ ghi thấy câu "Chờ quản đốc bấm Bắt đầu…".
+   - Dải ghi tại chỗ khi bước đang làm hoặc tạm dừng và người có quyền ghi: ghi từng người, xem mục "Ghi sản lượng
+     từng người (17/12/2026)". Bước chưa bắt đầu thì người chỉ ghi thấy câu "Chờ quản đốc bấm Bắt đầu…".
    - Các lần ghi (ngày, Tốt, Hỏng, ghi chú, người nhập) và KCS. Màn rộng hai khối này cạnh nhau, hẹp thì xếp dọc. KCS
      một dòng tóm tắt (Lỗi, Đạt, Đã đề nghị nhập kho), mỗi lỗi một dòng (mô tả, số, Bắt ở bước nào nếu bắt ở bước sau,
      người kiểm, ngày, chip "chưa xem" khi chưa xem, ảnh nhỏ bấm ra xem trước). Không lặp "tổ ghi tốt" vì đã có Đã làm.
@@ -89,7 +87,30 @@ Trang một lệnh, từ trên xuống:
 
 Điện thoại: đầu lệnh xếp dọc, In phiếu công nghệ thành nút ngang hết bề rộng; Lệnh trước / sau chỉ còn mũi tên; tuyến
 cuộn ngang tự tới bước đang chọn; nút Bắt đầu / Kết thúc và nút Ghi sản lượng hết bề rộng, nằm ngay trong phần của bước
-(không còn thanh dính đáy); dải ghi xếp hai hàng (ngày; Tốt, Hỏng; ghi chú; nút).
+(không còn thanh dính đáy); dải ghi xếp dọc (ngày và Thêm người một hàng; mỗi người một dòng; Tổng; ghi chú; nút).
+
+## Ghi sản lượng từng người (17/12/2026)
+
+Ý chủ dự án: kế toán chọn ngày, máy bày sẵn tên người trong tổ của công đoạn, gõ Tốt và Hỏng cạnh từng tên, bấm Ghi một
+lần là lưu hết, mở lại thấy từng người. Không có số chung cho cả nhóm, không chia số. Chỉ chạy khi bật cả
+`san_xuat_tai_xuong` lẫn `san_luong_tung_nguoi`; bản tắt cờ giữ dải một ô Tốt, một ô Hỏng.
+
+- Người bày sẵn: tổ của công đoạn và tổ con, cộng người đã từng ghi ở chính công việc đó (`nguoi_xuong.nguoi_bay_san`,
+  không gác quyền, để phiếu giấy dùng lại). Thứ tự cố định: người của tổ trước, người tổ khác sau, trong nhóm theo tên
+  gọi theo bảng chữ cái tiếng Việt (`van_ban.khoa_ten`). Công đoạn không khai tổ thì trống. Người khác trong khối sản
+  xuất thêm bằng nút Thêm người (tìm không dấu theo tên, mã, tổ).
+- Nghỉ xét theo Ngày làm trên tờ giấy, không theo hôm nay: nghỉ phép, nghỉ dài hạn, đình chỉ đứng nguyên chỗ, không có
+  ô; đã nghỉ việc hoặc chưa vào làm thì không trả về, kể cả người từng ghi. Số đang gõ cho người đó vẫn giữ dòng khi đổi
+  ngày và khoá nút. Máy chủ kiểm lại khi ghi.
+- Để trống cả hai ô là người không làm, không gửi đi. Tổng tự cộng; Tốt vượt số còn ghi được thì khoá nút.
+- Phím: Tab đi Tốt, Hỏng, người kế; Enter và mũi tên xuống đi cùng cột; người cuối sang Ghi chú; Enter ở Ghi chú hoặc
+  Ctrl+Enter là ghi.
+- Lưới 1 cột tới 4 người, 2 cột tới 12, 3 cột khi đông hơn và khung rộng từ 1080px; điện thoại 1 cột.
+- Xem lại: mỗi lần ghi có số riêng thì có nút "N người", bấm bung ra từng người. Sửa (quyền Ghi sản lượng) mở lại đúng
+  những người đó, thêm người được, không sửa ngày và ghi chú; trần khi sửa là số còn ghi được cộng Tốt cũ của lần đó.
+  Lần ghi cũ không có số từng người thì chỉ xem.
+- Cửa mới: `GET /api/san-xuat-xuong/cong-viec/{id}/nguoi-ghi?ngay=`. Cột mới `san_xuat_batch_nguoi.hong` (migration
+  0529).
 
 ## Làm gọn lại (15/12/2026, vòng trung gian, đã thay bằng mục trên)
 

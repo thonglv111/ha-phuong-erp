@@ -140,6 +140,8 @@ export interface LenhXuongChiTiet {
   quy_cach: unknown;
   luu_y: { ghi_chu_lenh: string | null };
   quyen: QuyenXuong;
+  /** Phiên bản gói đang phát hành; so với `pv` trên phiếu giấy vừa quét. */
+  phien_ban?: number | null;
 }
 
 export interface KetQuaGuiKho {
@@ -176,7 +178,28 @@ function thamSo(loc: LocLenhXuong, them: Record<string, string | number | undefi
   return t ? `?${t}` : "";
 }
 
+/** Một người ở dải ghi sản lượng từng người (cờ `san_luong_tung_nguoi`). */
+export interface NguoiGhiXuong {
+  employee_id: number;
+  ma: string | null;
+  ho_ten: string;
+  to_ten: string | null;
+  /** Bày sẵn trong lưới. */
+  san: boolean;
+  to_khac: boolean;
+  /** Lý do không làm ngày đang chọn; null = đi làm. */
+  nghi: string | null;
+}
+export interface DanhSachNguoiGhi {
+  /** Công đoạn có khai tổ. */
+  co_to: boolean;
+  nguoi: NguoiGhiXuong[];
+}
+
 export const sxxApi = {
+  nguoiGhi(token: string, congViecId: number, ngay: string): Promise<DanhSachNguoiGhi> {
+    return authed<DanhSachNguoiGhi>(`/api/san-xuat-xuong/cong-viec/${congViecId}/nguoi-ghi?ngay=${ngay}`, token);
+  },
   danhSach(token: string, loc: LocLenhXuong, page: number, size: number): Promise<LenhXuongList> {
     return authed<LenhXuongList>(`/api/san-xuat-xuong/lenh${thamSo(loc, { page, size })}`, token);
   },

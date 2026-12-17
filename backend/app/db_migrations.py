@@ -21813,3 +21813,17 @@ def _migrate_ty_le_don_vi_chuyen_doi(db: Session) -> None:
 
 
 MIGRATIONS.append(("0528_ty_le_don_vi_chuyen_doi", _migrate_ty_le_don_vi_chuyen_doi))
+
+
+def _migrate_batch_nguoi_hong(db: Session) -> None:
+    """0529 (17/12/2026) — `san_xuat_batch_nguoi.hong`: số hỏng của từng người trong lần ghi (màn Sản
+    xuất tại xưởng, chỉ In Hà Phương). Trống = lần ghi không có số hỏng từng người. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "san_xuat_batch_nguoi" not in set(insp.get_table_names()):
+        return
+    if "hong" not in _existing_columns(insp, "san_xuat_batch_nguoi"):
+        db.execute(text("ALTER TABLE san_xuat_batch_nguoi ADD COLUMN hong NUMERIC(18,3)"))
+    db.commit()
+
+
+MIGRATIONS.append(("0529_batch_nguoi_hong", _migrate_batch_nguoi_hong))
