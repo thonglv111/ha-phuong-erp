@@ -21827,3 +21827,18 @@ def _migrate_batch_nguoi_hong(db: Session) -> None:
 
 
 MIGRATIONS.append(("0529_batch_nguoi_hong", _migrate_batch_nguoi_hong))
+
+
+def _migrate_cao_thanh_pham(db: Session) -> None:
+    """0530 (18/12/2026) — `phieu_thanh_phan.cao_thanh_pham`: chiều cao hộp (mm). 0 = không phải hộp,
+    phiếu cũ giữ nguyên số vì bình bài chỉ đổi khi cao > 0. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "phieu_thanh_phan" not in set(insp.get_table_names()):
+        return
+    if "cao_thanh_pham" not in _existing_columns(insp, "phieu_thanh_phan"):
+        db.execute(text(
+            "ALTER TABLE phieu_thanh_phan ADD COLUMN cao_thanh_pham NUMERIC(10,2) NOT NULL DEFAULT 0"))
+    db.commit()
+
+
+MIGRATIONS.append(("0530_cao_thanh_pham", _migrate_cao_thanh_pham))

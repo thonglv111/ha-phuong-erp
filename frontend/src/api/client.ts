@@ -3540,7 +3540,7 @@ export interface LsxQuyCachBody {
   nguon_giay?: string;
   kho_nguyen_dai?: number; kho_nguyen_rong?: number;
   kho_in_dai?: number; kho_in_rong?: number;
-  dai_thanh_pham?: number; rong_thanh_pham?: number;
+  dai_thanh_pham?: number; rong_thanh_pham?: number; cao_thanh_pham?: number;
   quy_cach_in?: string;
   muc_a?: string[]; muc_b?: string[];
   so_trang?: number; trang_moi_tay?: number;
@@ -4757,6 +4757,8 @@ export interface BinhBaiIn {
   kho_in_rong: number;
   dai_thanh_pham: number;
   rong_thanh_pham: number;
+  /** Cao hộp (mm); bỏ trống/0 = bình trên dài × rộng như cũ. */
+  cao_thanh_pham?: number;
   /** Chừa GỘP — trừ đều mỗi chiều. Dùng khi KHÔNG tách chiều (đường cũ). */
   chua_mm?: number;
   /** Chừa TÁCH CHIỀU (ưu tiên hơn `chua_mm`): dài ← nhíp giấy + đuôi; rộng ← lề hông ×2. */
@@ -4783,6 +4785,11 @@ export interface BinhBaiOut {
   /** Kích thước 1 con để bình = đúng thành phẩm (bleed gỡ 07/11/2026). */
   piece_dai: number;
   piece_rong: number;
+  /** Hộp có cao: `piece_*` là kích thước TẤM TRẢI; các con xếp đối đầu lồng nhau `long_mm` dọc trục
+   *  `long_truc` của tờ ("dai" | "rong"). Không lồng thì `long_truc = null`, `long_mm = 0`. */
+  cao_tp?: number;
+  long_mm?: number;
+  long_truc?: "dai" | "rong" | null;
   kho_in_dai: number;
   kho_in_rong: number;
   dai_tp: number;
@@ -4910,6 +4917,7 @@ export interface ThanhPhanOut {
   ten: string;
   dai_thanh_pham: number; // ③ khổ thành phẩm (mm)
   rong_thanh_pham: number; // ③
+  cao_thanh_pham?: number; // cao hộp (mm), 0/trống = không phải hộp
   /** Nhãn gộp dòng khi báo giá (ruột + bìa 1 cuốn gõ giống nhau). Không vào công thức giá. */
   nhom_bao_gia: string | null;
   /** ĐVT của CẢ NHÓM gộp khi in cho khách (chọn từ danh mục Đơn vị & quy đổi, lưu TÊN).
@@ -5060,6 +5068,7 @@ export interface ThanhPhanIn {
   ten?: string;
   dai_thanh_pham?: number;
   rong_thanh_pham?: number;
+  cao_thanh_pham?: number;
   nhom_bao_gia?: string | null;
   dvt_nhom?: string | null; // ĐVT của cả nhóm gộp (null = lấy ĐVT dòng đầu nhóm)
   so_trang?: number; // số trang nội dung (số bài in do server dẫn xuất, không gửi)
@@ -10489,6 +10498,7 @@ export interface AnPhamChiTiet {
   loai_thanh_phan: string;
   dai_thanh_pham: number;
   rong_thanh_pham: number;
+  cao_thanh_pham?: number;
   so_to_per_sp: number;
   so_luong: number;
   don_vi_tinh: string;
@@ -11831,6 +11841,7 @@ export interface LenhSxThongSo {
   kho_in_rong: number | null;
   dai_thanh_pham: number | null;
   rong_thanh_pham: number | null;
+  cao_thanh_pham?: number | null;
   quy_cach_in: string | null;
   so_mau_a: number | null;
   so_mau_b: number | null;
