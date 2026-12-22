@@ -45,6 +45,7 @@ from app.services.bai_ghep_service import (
 from app.services.lsx_service import LsxConflict, LsxService
 from app.services.order_service import OrderService
 from app.services.sequence_service import SequenceService
+from tests.test_lsx_service import _bo_lenh_tu_sinh
 
 
 # --- helper dựng nguồn (copy từ test_lsx_service để test tự-chứa) -------------
@@ -117,7 +118,9 @@ def _don_da_chot(db, orders, admin, customer, ptg):
     orders.update(order_id=d.id, actor=admin, scope="all", payload=OrderUpdate(
         customer_po_no="PO-BG", delivery_committed_date=date.today() + timedelta(days=10),
     ))
-    return orders.confirm(order_id=d.id, actor=admin, scope="all")
+    d = orders.confirm(order_id=d.id, actor=admin, scope="all")
+    _bo_lenh_tu_sinh(db, d.id)
+    return d
 
 
 def _don_da_chuyen_sx(db, orders, admin, customer, ptg):

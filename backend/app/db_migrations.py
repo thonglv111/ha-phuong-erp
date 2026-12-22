@@ -21842,3 +21842,36 @@ def _migrate_cao_thanh_pham(db: Session) -> None:
 
 
 MIGRATIONS.append(("0530_cao_thanh_pham", _migrate_cao_thanh_pham))
+
+
+def _migrate_giao_lenh(db: Session) -> None:
+    """0531 (23/12/2026) — người phụ trách gắn vào LỆNH: `lsx.giao_luc`, `nguoi_giao_id`,
+    `phu_trach_mo_luc`. Từ bản này `nguoi_phu_trach_id` NULL = Chưa giao, nên lệnh cũ đang NULL lấy
+    người tạo (trước đó phạm vi vẫn tính như vậy). `giao_luc` lấy mốc giao đơn, thiếu thì lúc tạo lệnh;
+    `phu_trach_mo_luc` điền luôn để không bật chấm "chưa mở" hàng loạt.
+
+    Chỉ backfill khi LẦN NÀY mới thêm cột: chạy lại không được gán hộ những lệnh Chưa giao sinh sau."""
+    insp = inspect(db.get_bind())
+    if "lsx" not in set(insp.get_table_names()):
+        return
+    co = _existing_columns(insp, "lsx")
+    if "giao_luc" in co:
+        return
+    ts = "TIMESTAMPTZ" if db.get_bind().dialect.name == "postgresql" else "TIMESTAMP"
+    db.execute(text(f"ALTER TABLE lsx ADD COLUMN giao_luc {ts}"))
+    if "nguoi_giao_id" not in co:
+        db.execute(text("ALTER TABLE lsx ADD COLUMN nguoi_giao_id INTEGER"))
+    if "phu_trach_mo_luc" not in co:
+        db.execute(text(f"ALTER TABLE lsx ADD COLUMN phu_trach_mo_luc {ts}"))
+    db.execute(text(
+        "UPDATE lsx SET nguoi_phu_trach_id = created_by WHERE nguoi_phu_trach_id IS NULL"))
+    db.execute(text(
+        "UPDATE lsx SET "
+        "giao_luc = COALESCE((SELECT o.giao_lam_lenh_at FROM orders o WHERE o.id = lsx.order_id), created_at), "
+        "nguoi_giao_id = (SELECT o.nguoi_giao_lam_lenh_id FROM orders o WHERE o.id = lsx.order_id) "
+        "WHERE nguoi_phu_trach_id IS NOT NULL"))
+    db.execute(text("UPDATE lsx SET phu_trach_mo_luc = giao_luc WHERE giao_luc IS NOT NULL"))
+    db.commit()
+
+
+MIGRATIONS.append(("0531_giao_lenh", _migrate_giao_lenh))

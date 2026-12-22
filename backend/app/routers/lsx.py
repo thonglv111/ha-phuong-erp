@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import get_authorization_service, get_purchase_service, require_permission
-from ..models.lsx import Lsx
+from ..models.lsx import TT_DA_XUONG_XUONG, Lsx
 from ..models.order import Order
 from ..models.user import User
 from ..doi_tuong_nhan import BAN_TO, KCS, MAN_THEO_LENH, NGHE_LENH
@@ -31,6 +31,11 @@ from ..repositories.org_scope import chu_cua
 from ..schemas.loc_danh_sach import LuaChonLoc
 from ..schemas.lsx import (
     BuocMacDinhOut,
+    ChuaCoLenhListOut,
+    GiaoLsxIn,
+    LsxDanhSachOut,
+    TaoTuDongDonIn,
+    TaoTuDongDonOut,
     DoiVatLieuIn,
     VatLieuDauVaoOut,
     GiaoDonIn,
@@ -67,6 +72,7 @@ from ..services.lenh_sx import pham_vi
 from ..services.lsx_dinh_kem import MAX_BYTES as DINH_KEM_MAX_BYTES
 from ..tai_len import doc_gioi_han
 from ..services.lsx_dinh_kem import LsxDinhKemService, TepBiChan, TepQuaLon, don_kho
+from ..services.lsx_giao import LsxGiaoService
 from ..services.lsx_service import (
     LsxConflict,
     LsxNotFound,
@@ -127,7 +133,7 @@ def lenh_trong_pham_vi(db: Session, lsx, phu_trach_ids: set[int] | None) -> bool
     """Bản Python của `dk_lenh_trong_pham_vi` cho một lệnh đã nạp."""
     if phu_trach_ids is None:
         return True
-    return (lsx.nguoi_phu_trach_id or lsx.created_by) in phu_trach_ids
+    return lsx.nguoi_phu_trach_id in phu_trach_ids
 
 
 def la_nguoi_giao(user: User, authz: AuthorizationService) -> bool:
@@ -165,8 +171,22 @@ def _guard_don_xem(db: Session, order_id: int, user: User, authz: AuthorizationS
     _guard_don_tao(db, order_id, user, authz)
 
 
+def _nguoi_giao_thay(db: Session, lsx, user: User, authz: AuthorizationService) -> bool:
+    """Người có ô Giao đơn mở được lệnh CHƯA PHÁT HÀNH của đơn trong phạm vi CHỦ ĐƠN — không thì họ
+    không mở nổi lệnh Chưa giao ở Hàng chờ tiếp nhận (spec 2026-12-23 mục 8)."""
+    if lsx.trang_thai in TT_DA_XUONG_XUONG or not la_nguoi_giao(user, authz):
+        return False
+    ids = _owner_ids_for_scope(db, user, authz)
+    if ids is None:
+        return True
+    order = db.get(Order, lsx.order_id)
+    return order is not None and chu_cua(db, order.customer_id, order.sale_user_id) in ids
+
+
 def _guard_scope(db: Session, lsx, user: User, authz: AuthorizationService) -> None:
     if lenh_trong_pham_vi(db, lsx, _phu_trach_ids(db, user, authz)):
+        return
+    if _nguoi_giao_thay(db, lsx, user, authz):
         return
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy lệnh sản xuất")
 
@@ -472,6 +492,160 @@ def tong_quan(
     wanted = [i for i in wanted if i in thay]
     return LsxTongQuanOut(items=[LsxTongQuanItem.model_validate(r)
                                  for r in lsx_tong_quan.tong_quan(db, wanted)])
+
+
+# --- Danh sách trộn bài + lệnh lẻ, giao lệnh (spec 2026-12-23 mục 5.3, 5.4) ------------------
+def _chan_khong_giao_duoc(user: User, authz: AuthorizationService) -> None:
+    if not la_nguoi_giao(user, authz):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Bạn không có quyền Giao đơn ở Lệnh sản xuất")
+
+
+@router.get("/danh-sach", response_model=LsxDanhSachOut)
+def danh_sach(
+    db: Annotated[Session, Depends(get_db)],
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+    tab: str = Query(default="lenh", pattern="^(cho|lenh)$"),
+    trang_thai: str | None = Query(default=None, pattern="^[a-z_,]*$"),
+    q: str | None = Query(default=None, max_length=100),
+    customer_id: int | None = Query(default=None),
+    nguoi_phu_trach_id: int | None = Query(default=None),
+    tu_ngay: date | None = Query(default=None),
+    den_ngay: date | None = Query(default=None),
+    moc: str = Query(default="tao", pattern="^(tao|han_giao|han_sx)$"),
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=50, ge=1, le=SIZE_TRAN),
+) -> LsxDanhSachOut:
+    """Một trang "bài + lệnh lẻ". `tab=cho` = Hàng chờ tiếp nhận (người giao, phạm vi chủ đơn);
+    `tab=lenh` = Lệnh sản xuất (lệnh đã giao, phạm vi người phụ trách)."""
+    svc = _svc(db)
+    if tab == "cho":
+        _chan_khong_giao_duoc(user, authz)
+        pham_vi_ids = _owner_ids_for_scope(db, user, authz)
+    else:
+        pham_vi_ids = _phu_trach_ids(db, user, authz)
+    kq = LsxGiaoService(svc).danh_sach(
+        tab=tab, pham_vi=pham_vi_ids, trang_thai=trang_thai, page=page, size=size,
+        nguoi_xem_id=user.id, q=q, customer_id=customer_id, nguoi_phu_trach_id=nguoi_phu_trach_id,
+        tu_ngay=tu_ngay, den_ngay=den_ngay, moc=moc)
+    if tab == "cho":
+        # Dòng đơn chưa có lệnh thì chưa có người phụ trách: đang lọc theo người ⇒ 0.
+        kq["dem"]["chua_co_lenh"] = 0 if nguoi_phu_trach_id is not None else svc.repo.dem_chua_co_lenh(
+            owner_ids=pham_vi_ids, q=q, customer_id=customer_id, tu_ngay=tu_ngay, den_ngay=den_ngay,
+            moc=moc)
+    return LsxDanhSachOut(**kq, page=page, size=size)
+
+
+@router.get("/chua-co-lenh", response_model=ChuaCoLenhListOut)
+def chua_co_lenh(
+    db: Annotated[Session, Depends(get_db)],
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "reassign"))],
+    q: str | None = Query(default=None, max_length=100),
+    customer_id: int | None = Query(default=None),
+    tu_ngay: date | None = Query(default=None),
+    den_ngay: date | None = Query(default=None),
+    moc: str = Query(default="tao", pattern="^(tao|han_giao|han_sx)$"),
+    page: int = Query(default=1, ge=1),
+    size: int = Query(default=50, ge=1, le=SIZE_TRAN),
+) -> ChuaCoLenhListOut:
+    """Dòng đơn đã xuống sản xuất mà chưa có lệnh (tự sinh hỏng, lệnh bị xoá)."""
+    kq = LsxGiaoService(_svc(db)).chua_co_lenh(
+        page=page, size=size, owner_ids=_owner_ids_for_scope(db, user, authz), q=q,
+        customer_id=customer_id, tu_ngay=tu_ngay, den_ngay=den_ngay, moc=moc)
+    return ChuaCoLenhListOut(**kq, page=page, size=size)
+
+
+@router.post("/tao-tu-dong-don", response_model=TaoTuDongDonOut)
+def tao_tu_dong_don(
+    payload: TaoTuDongDonIn,
+    db: Annotated[Session, Depends(get_db)],
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "reassign"))],
+) -> TaoTuDongDonOut:
+    """Tạo lệnh cho các dòng ở chip "Chưa có lệnh"."""
+    if not authz.can(user, MODULE, "create"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Bạn không có quyền tạo lệnh sản xuất")
+    svc = _svc(db)
+    ids = set(payload.order_line_ids)
+    cap = svc.repo.dong_don_trong_pham_vi(list(ids), owner_ids=_owner_ids_for_scope(db, user, authz))
+    if len(cap) != len(ids):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="Có dòng đã có lệnh hoặc ngoài phạm vi của bạn — tải lại danh sách")
+    kq = svc.sinh_cho_dong(cap, actor=user)
+    if kq["da_tao"]:
+        xoa_cache_can_doi()
+        hub.gui({"type": "lsx_changed"}, quyen=NGHE_LENH)
+    return TaoTuDongDonOut(**kq)
+
+
+@router.get("/nguoi-nhan", response_model=list[NguoiLamLenhOut])
+def nguoi_nhan_lenh(
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(require_permission(MODULE, "reassign"))],
+) -> list[NguoiLamLenhOut]:
+    """Ô chọn người của nút Giao (cùng luật với Giao đơn)."""
+    return [NguoiLamLenhOut(**r) for r in _svc(db).nguoi_lam_lenh_chon_duoc(user)]
+
+
+@router.post("/giao", response_model=GiaoDonOut)
+def giao_lenh(
+    payload: GiaoLsxIn,
+    db: Annotated[Session, Depends(get_db)],
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "reassign"))],
+) -> GiaoDonOut:
+    """Giao (hoặc giao lại) lệnh lẻ và bài cho MỘT người."""
+    try:
+        kq = LsxGiaoService(_svc(db)).giao(
+            lsx_ids=payload.lsx_ids, bai_ghep_ids=payload.bai_ghep_ids,
+            nguoi_nhan_id=payload.nguoi_nhan_id, actor=user,
+            owner_ids=_owner_ids_for_scope(db, user, authz),
+            phu_trach_ids=_phu_trach_ids(db, user, authz))
+    except Exception as exc:
+        raise _map(exc)
+    ma_moi = kq["da_giao"] + kq["giao_lai"]
+    if ma_moi:
+        hub.gui({"type": "lsx_changed"}, quyen=NGHE_LENH)
+        if payload.nguoi_nhan_id != user.id:
+            hub.gui({"type": "lsx_giao", "codes": ma_moi, "nguoi_giao": user.name or user.username},
+                    nguoi=[payload.nguoi_nhan_id])
+            bao(db, kenh=MODULE, loai="giao_lsx", actor_id=user.id,
+                nguoi_nhan=payload.nguoi_nhan_id, ma=ma_moi[0])
+    return GiaoDonOut(**kq)
+
+
+@router.get("/cham", response_model=dict[str, bool])
+def cham_lenh(
+    db: Annotated[Session, Depends(get_db)],
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+) -> dict[str, bool]:
+    """Chấm của hai tab: `cho` = còn đơn vị chưa giao (người giao), `lenh` = có lệnh giao mình chưa mở."""
+    repo = _svc(db).repo
+    cho = la_nguoi_giao(user, authz) and repo.co_cham_cho(
+        pham_vi=_owner_ids_for_scope(db, user, authz))
+    return {"cho": bool(cho), "lenh": repo.co_cham_lenh(user.id)}
+
+
+@router.post("/{lsx_id}/da-mo", status_code=status.HTTP_204_NO_CONTENT)
+def lenh_da_mo(
+    lsx_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+) -> Response:
+    """Người phụ trách mở lệnh ⇒ tắt chấm (lệnh trong bài: cả bài)."""
+    svc = _svc(db)
+    lsx = db.get(Lsx, lsx_id)
+    if lsx is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy lệnh sản xuất")
+    _guard_scope(db, lsx, user, authz)
+    if LsxGiaoService(svc).danh_dau_da_mo(lsx, user.id):
+        hub.gui({"type": "lsx_changed"}, nguoi=[user.id])
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{lsx_id}", response_model=LsxOut)

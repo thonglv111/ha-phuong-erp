@@ -28,6 +28,7 @@ from ..db import get_db
 from ..models.order import SOURCE_THUONG_MAI
 from ..models.user import User
 from ..services import ban_hang_cho_thu_chi
+from ..services.can_doi_cache import xoa_cache_can_doi
 from ..services.thong_bao_man import bao
 from ..schemas.customer import SaleOption
 from ..schemas.loc_danh_sach import LuaChonLoc
@@ -426,6 +427,9 @@ def _bao_xuong_sx(db: Session, d: OrderDetailOut, user: User) -> None:
     lúc chốt / lúc đủ cọc. Hàng chờ Kế hoạch SX (badge + toast người có `san_xuat`) + nhóm
     `ban_hang`/`san_xuat`. Đơn mới vào hàng chờ, chưa có công việc nào ở bàn tổ."""
     hub.gui({"type": "order_ordered", "code": d.order_no, "order_id": d.id}, quyen=NGHE_LENH)
+    # Lệnh tự sinh ngay lúc đơn xuống (23/12/2026) — màn Lệnh sản xuất nạp lại, không cần tải lại trang.
+    xoa_cache_can_doi()
+    hub.gui({"type": "lsx_changed", "order_id": d.id}, quyen=NGHE_LENH)
     # Chấm đỏ Kế hoạch SX — chuyển lại (idempotent) không đẻ thêm dòng. Chỉ NGƯỜI GIAO (ô Giao đơn
     # `san_xuat:reassign`) nhận: đơn mới vào hàng chờ ở trạng thái Chưa giao, người phụ trách chỉ
     # được báo khi có đơn giao cho mình (08/11/2026, docs/design-giao-don-lam-lenh.md).

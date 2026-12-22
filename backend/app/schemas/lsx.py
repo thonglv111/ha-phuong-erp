@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 
 def _gan_utc(dt: datetime | None) -> datetime | None:
@@ -85,6 +85,97 @@ class GiaoDonOut(BaseModel):
     da_giao: list[str] = Field(default_factory=list)
     giao_lai: list[str] = Field(default_factory=list)
     bo_qua: int = 0
+
+
+# ============ Danh sách trộn bài + lệnh lẻ, giao lệnh (23/12/2026) ============
+class LsxDonViOut(BaseModel):
+    """Một dòng của Hàng chờ tiếp nhận / Lệnh sản xuất: một lệnh lẻ, hoặc một bài kèm `con`. Ở dòng bài,
+    ô mà các lệnh con khác nhau thì để trống và tên ô nằm trong `nhieu`. Không mang tiền."""
+
+    loai: str                     # lenh | bai
+    id: int
+    ma: str
+    ten: str | None = None
+    order_id: int | None = None
+    order_no: str | None = None
+    customer_name: str | None = None
+    so_luong_dat: int | None = None
+    don_vi_tinh: str | None = None
+    han_giao_khach: date | None = None
+    is_rush: bool = False
+    giay_ten: str | None = None
+    dinh_luong: float | None = None
+    kho_giay_dai: float | None = None
+    kho_giay_rong: float | None = None
+    so_mau_a: int | None = None
+    so_mau_b: int | None = None
+    quy_cach_in: str | None = None
+    kho_in_dai: float | None = None
+    kho_in_rong: float | None = None
+    nguoi_phu_trach_id: int | None = None
+    nguoi_phu_trach_ten: str | None = None
+    trang_thai: str | None = None
+    created_at: datetime
+    chua_mo: bool = False
+    ton_san: float | None = None   # chỉ Hàng chờ tiếp nhận
+    ton_dvt: str | None = None
+    nhieu: list[str] = Field(default_factory=list)
+    con: list["LsxDonViOut"] = Field(default_factory=list)
+
+
+class LsxDanhSachOut(BaseModel):
+    dong: list[LsxDonViOut] = Field(default_factory=list)
+    tong: int = 0                  # số ĐƠN VỊ khớp bộ lọc + chip
+    page: int = 1
+    size: int = 50
+    dem: dict[str, int] = Field(default_factory=dict)
+
+
+class DongChuaCoLenhOut(BaseModel):
+    order_id: int
+    order_line_id: int
+    order_no: str
+    customer_name: str | None = None
+    ten: str = ""
+    so_luong_dat: int = 0
+    don_vi_tinh: str = ""
+    han_giao_khach: date | None = None
+    is_rush: bool = False
+    ton_san: float | None = None
+    ton_dvt: str | None = None
+
+
+class ChuaCoLenhListOut(BaseModel):
+    dong: list[DongChuaCoLenhOut] = Field(default_factory=list)
+    tong: int = 0
+    page: int = 1
+    size: int = 50
+
+
+class TaoTuDongDonIn(BaseModel):
+    order_line_ids: list[int] = Field(min_length=1, max_length=200)
+
+
+class DongHongOut(BaseModel):
+    order_line_id: int
+    ly_do: str
+
+
+class TaoTuDongDonOut(BaseModel):
+    da_tao: list[str] = Field(default_factory=list)
+    hong: list[DongHongOut] = Field(default_factory=list)
+
+
+class GiaoLsxIn(BaseModel):
+    lsx_ids: list[int] = Field(default_factory=list, max_length=200)
+    bai_ghep_ids: list[int] = Field(default_factory=list, max_length=200)
+    nguoi_nhan_id: int
+
+    @model_validator(mode="after")
+    def _co_gi_de_giao(self) -> "GiaoLsxIn":
+        if not self.lsx_ids and not self.bai_ghep_ids:
+            raise ValueError("Chọn ít nhất một lệnh hoặc một bài để giao")
+        return self
 
 
 # ============================ Preview (lệnh dự kiến) ============================

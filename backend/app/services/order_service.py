@@ -10,6 +10,7 @@ bật bởi đúng đường nhập tay, nên bỏ nhập tay là luồng duyệ
 """
 from __future__ import annotations
 
+import logging
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
@@ -55,6 +56,9 @@ from ..schemas.order import (
 from ..storage import get_storage, key_from_url, make_key, url_from_key
 from .accounting_service import AccountingService, AccountingValidationError
 from .coc import co_coc, coc_phai_thu
+
+
+_log = logging.getLogger(__name__)
 
 
 class OrderError(Exception):
@@ -867,7 +871,25 @@ class OrderService:
             target=f"order:{order.id}", detail=f"Chuyển đơn {order.order_no} xuống sản xuất (đủ cọc)",
         )
         self.vua_chuyen_sx = True
+        self._tu_sinh_lenh(order, actor)
         return True
+
+    def _tu_sinh_lenh(self, order: Order, actor) -> None:
+        """Mỗi dòng đơn một lệnh Nháp, chưa giao (spec 2026-12-23 mục 5.1). Không bao giờ ném: phiếu
+        thu / chốt đơn đã ghi, dòng hỏng nằm lại ở chip "Chưa có lệnh"."""
+        from ..repositories.document_sequence_repo import DocumentSequenceRepository
+        from ..repositories.lsx_repo import LsxRepository
+        from .lsx_service import LsxService
+        from .sequence_service import SequenceService
+
+        order_id = order.id
+        try:
+            LsxService(self.db, LsxRepository(self.db), self.audit,
+                       SequenceService(DocumentSequenceRepository(self.db))
+                       ).tu_sinh_cho_don(order_id, actor=actor)
+        except Exception:
+            _log.exception("Tự sinh lệnh cho đơn %s hỏng", order_id)
+            self.db.rollback()
 
     def extend_source_quote(self, *, order_id: int, actor, scope: str) -> OrderDetailOut:
         """Việc 4 — Gia hạn báo giá NGUỒN ngay từ đơn (gỡ blocker 'báo giá hết hạn' ở cổng chốt).

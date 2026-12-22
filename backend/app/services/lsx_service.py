@@ -12,6 +12,7 @@ Nguyên tắc:
 """
 from __future__ import annotations
 
+import logging
 import re
 from datetime import date, datetime, timedelta, timezone
 from math import ceil, floor
@@ -54,7 +55,7 @@ from ..models.lsx import (
     LsxCongDoanVatTu,
 )
 from ..models.may_thiet_bi import MayThietBi, ma_don_vi_goc
-from ..models.order import STATUS_CANCELLED, STATUS_ORDERED, Order, OrderLine
+from ..models.order import SOURCE_THUONG_MAI, STATUS_CANCELLED, STATUS_ORDERED, Order, OrderLine
 from ..models.phieu_tinh_gia import PhieuThanhPhan, PhieuThanhPham, PhieuTinhGia
 from ..models.quotation import QuoteVersion
 from ..models.user import User
@@ -90,6 +91,8 @@ from ..services.thanh_phan_engine import (
     cau_to_sang_cai, chua_theo_chieu, compute_phieu, san_xuong, tran_len,
 )
 from ..services.tinh_gia_service import _resolve_thanh_phan
+
+_log = logging.getLogger(__name__)
 
 # Công đoạn sau xén → đếm bằng CON (thành phẩm); còn lại đếm bằng TỜ. Heuristic theo tên để điền
 # MẶC ĐỊNH cho kế hoạch, không phải luật — mọi dòng sửa được.
@@ -1675,18 +1678,43 @@ class LsxService:
     def _ton_san_theo_dong(self, order) -> dict[int, dict]:
         """`{order_line_id: {ton_san, ton_dvt}}` — kho đang có bao nhiêu sản phẩm bán của khách để
         KHSX quyết làm đủ hay làm bù (đơn trước làm dư thì đơn này chỉ cần làm phần thiếu)."""
+        return self.ton_san_nhieu_don([order])
+
+    def ton_san_nhieu_don(self, orders) -> dict[int, dict]:
+        """Như `_ton_san_theo_dong` cho NHIỀU đơn, số câu SQL không tăng theo số dòng (danh sách Hàng chờ
+        tiếp nhận). Dòng chưa đóng dấu thành phẩm thì khớp (khách, tên cụm) trên rổ nạp một lượt."""
         from ..repositories.delivery_repo import DeliveryRepository
         from ..repositories.order_repo import OrderRepository
+        from ..repositories.vat_lieu_kho_repo import VatLieuKhoRepository
         from .delivery_service import DeliveryService
-        from .thanh_pham_khai_bao import cum_ban, thanh_pham_cua_cum
+        from .thanh_pham_khai_bao import chuan_ten, cum_ban
 
-        cums = [(c, thanh_pham_cua_cum(self.db, order, c)) for c in cum_ban(order)]
-        kd = DeliveryService(DeliveryRepository(self.db), OrderRepository(self.db), None, None, None)             .kha_dung_theo_ma({tp.id for _c, tp in cums if tp is not None})
+        if not orders:
+            return {}
+        repo_vl = VatLieuKhoRepository(self.db)
+        cums = [(o, c) for o in orders for c in cum_ban(o)]
+        # Giữ tham chiếu `theo_id` để identity map không nhả bản ghi.
+        theo_id = {t.id: t for t in repo_vl.by_ids(
+            "vat_tu", {ln.thanh_pham_id for _o, c in cums for ln in c.dong})}
+
+        def _dau(c):
+            return next((theo_id[ln.thanh_pham_id] for ln in c.dong if ln.thanh_pham_id in theo_id), None)
+
+        ro: dict[tuple[int, str], int] = {}
+        for t in repo_vl.thanh_pham_cua_khach(
+                {o.customer_id for o, c in cums if o.customer_id and _dau(c) is None}):
+            ro.setdefault((t.customer_id, chuan_ten(t.ten)), t.id)
+        cap = []
+        for o, c in cums:
+            tp = _dau(c)
+            tp_id = tp.id if tp else ro.get((o.customer_id, chuan_ten(c.ten)))
+            if tp_id:
+                cap.append((c, tp_id))
+        kd = DeliveryService(DeliveryRepository(self.db), OrderRepository(self.db), None, None, None) \
+            .kha_dung_theo_ma({i for _c, i in cap})
         ra: dict[int, dict] = {}
-        for c, tp in cums:
-            if tp is None:
-                continue
-            v = kd.get(tp.id)
+        for c, tp_id in cap:
+            v = kd.get(tp_id)
             con = max(0.0, v["ton"] - sum(v["giu"].values())) if v else 0.0
             for ln in c.dong:
                 ra[ln.id] = {"ton_san": round(con, 3), "ton_dvt": c.dvt}
@@ -1876,95 +1904,15 @@ class LsxService:
         if trung:
             raise LsxConflict("Dòng đã có lệnh sản xuất — không tạo trùng")
 
-        quote_version_id = order.quotation_id and self._quote_version_id(order.quotation_id)
-        # Người phụ trách lệnh = người phụ trách ĐƠN (08/11/2026), không phải người bấm. Router chỉ cho
-        # tạo lệnh ở đơn đã giao; gọi thẳng service với đơn chưa giao thì người bấm tự nhận đơn.
-        if order.nguoi_lam_lenh_id is None:
-            bay_gio = datetime.now(timezone.utc)
-            order.nguoi_lam_lenh_id = actor.id
-            order.giao_lam_lenh_at = bay_gio
-            order.nguoi_giao_lam_lenh_id = actor.id
-            order.nguoi_lam_lenh_mo_at = bay_gio
+        # Người phụ trách lệnh = người phụ trách của đơn đã giao KIỂU CŨ (cột DEPRECATED), không thì
+        # Chưa giao (23/12/2026). Không tự gán người bấm.
         phu_trach_id = order.nguoi_lam_lenh_id
         created: list[Lsx] = []
         for line in chosen:
-            tp = self._thanh_phan(line.phieu_thanh_phan_id)
-            calc = self._tinh_dong(line, tp)
-            comp = calc["comp"]
-            so_luong_dat = int(line.qty or 0)
-            lsx = Lsx(
-                ma=self.sequence.generate_code("job"),
-                loai=LOAI_MOI,
-                # Nhận diện sản phẩm (tên · ĐVT) lấy từ PHIẾU TÍNH GIÁ — đó là nơi khai quy cách,
-                # nên nó là nguồn. Dòng đơn chỉ là đường lui khi lệnh không gắn phiếu.
-                # SỐ LƯỢNG thì ngược lại: lấy từ ĐƠN (`line.qty`) — đơn đặt đợt nào làm đợt đó,
-                # phiếu báo giá cho cả lô lớn.
-                ten=(tp.ten if tp else "") or line.description or "Sản phẩm",
-                order_id=order.id,
-                order_line_id=line.id,
-                quote_version_id=quote_version_id or None,
-                phieu_thanh_phan_id=line.phieu_thanh_phan_id,
-                so_luong_dat=so_luong_dat,
-                don_vi_tinh=(getattr(tp, "don_vi_tinh", None) or line.don_vi_tinh or "cái"),
-                # Hai mốc số tờ để 0 — `_ap_chuoi_nguoc` ở dưới đọc ra từ chuỗi rồi ghi đè.
-                so_to_ke_hoach=0,
-                so_to_nguyen=0,
-                so_con=int(comp.get("con") or 1),
-                ban_giao_at=order.san_xuat_released_at,
-                han_giao_khach=order.delivery_committed_date,
-                is_rush=bool(order.is_rush),
-                quy_cach_json=calc["quy_cach"],
-                may_id=(calc["quy_cach"] or {}).get("may_id") or (tp.may_id if tp else None),
-                # Lệnh mới LUÔN ở Nháp (07/09/2026): checklist chấm dòng đơn đã gỡ. Thiếu gì thì
-                # `thieu_cua` nói ở màn lệnh, và lệnh tự rơi về Chờ bổ sung khi kế hoạch sửa routing.
-                trang_thai=TT_NHAP,
-                nguoi_phu_trach_id=phu_trach_id,
-                created_by=actor.id,
-            )
-            for r in calc["routing"]:
-                d = self._default_buoc(r, comp=comp, lsx_may_id=lsx.may_id)
-                lsx.cong_doans.append(LsxCongDoan(
-                    thu_tu=r["thu_tu"],
-                    cong_doan_id=r.get("cong_doan_id"),
-                    ten=r.get("ten") or "Công đoạn",
-                    nhom=r.get("nhom"),
-                    khuon_nguon=r.get("khuon_nguon"),
-                    khuon_phi=r.get("khuon_phi") or 0,
-                    khuon_du_kien=r.get("khuon_du_kien") or None,
-                    # Khởi tạo rỗng: không thì `cur.phu_thuoc.append` ở dưới lazy-load từng bước (1 câu/bước).
-                    phu_thuoc=[],
-                    **d,
-                ))
-                if r.get("khuon_co_san_ids"):
-                    lsx.cong_doans[-1].dat_khuons(list(r["khuon_co_san_ids"]))
-            # Số lượng từng bước là DẪN XUẤT — chạy chuỗi ngược ngay sau khi dựng đủ routing.
-            self._ap_chuoi_nguoc(lsx)
-            # ...rồi mới bung VẬT TƯ của công đoạn: `_vat_tu_bung` cần `so_luong_vao` của bước để
-            # quy ra lượng, mà số đó chỉ có sau chuỗi ngược.
-            # `quy_cach_bien` chứ KHÔNG phải `calc["quy_cach"]` thô: năm biến dẫn xuất (SL đặt ·
-            # con/tờ · tờ in · tờ nguyên · tờ sau in) nằm ở CỘT của lệnh. Thiếu chúng thì công thức
-            # nào dùng `so_luong`/`to_dau_vao` cũng ra 0 ⇒ bị coi là thiếu biến và không bung gì.
-            self._bung_vat_tu_cong_doan(
-                lsx, quy_cach_bien(lsx), nguon=(calc["routing"] if tp is not None else None))
-            self.repo.add(lsx)
-            # Giữ hành vi tuyến tính hiện tại làm mặc định; sau đó kế hoạch có thể bỏ/thêm cạnh
-            # để tạo nhánh song song hoặc điểm ghép xuyên LSX.
-            ordered_steps = sorted(lsx.cong_doans, key=lambda x: x.thu_tu)
-            for prev, cur in zip(ordered_steps, ordered_steps[1:]):
-                cur.phu_thuoc.append(LsxCongDoanPhuThuoc(buoc_truoc_id=prev.id))
-            # VẬT LIỆU ĐẦU VÀO (12/11/2026): phương án điểm cao nhất theo tồn, tính trên SL vào In / bồi
-            # vừa có ở chuỗi ngược trên; chèn bước rồi tính ngược lại, vật tư định mức của bước mới bung sau.
-            moi = self._dung_khau_chuan_bi(lsx, self._chon_vat_lieu_tot_nhat(lsx))
-            self._ap_chuoi_nguoc(lsx)
-            self._bung_lai_vat_tu(lsx, moi)
-            lsx.routing_goc_json = _routing_van_tay(lsx.cong_doans)
+            lsx = self._dung_lenh(order, line, nguoi_phu_trach_id=phu_trach_id, actor=actor)
             created.append(lsx)
-            self.audit.create(
-                actor_user_id=actor.id, action="create_lsx", target=f"lsx:{lsx.id}",
-                detail=f"Tạo lệnh {lsx.ma} — {lsx.ten} (đơn {order.order_no}, "
-                       f"{so_luong_dat:,} {lsx.don_vi_tinh})".replace(",", "."),
-            )
-        if phu_trach_id != actor.id:
+            self._ghi_nhat_ky_tao(order, lsx, actor)
+        if phu_trach_id and phu_trach_id != actor.id:
             # Tạo hộ đơn người khác phụ trách — nhật ký nói rõ, router báo người phụ trách.
             self.audit.create(
                 actor_user_id=actor.id, action="tao_lsx_ho", target=f"order:{order.id}",
@@ -1974,6 +1922,146 @@ class LsxService:
             )
         self.repo.commit()
         return created
+
+    def tu_sinh_cho_don(self, order_id: int, *, actor) -> dict:
+        """Đơn vừa xuống sản xuất: mỗi dòng chưa có lệnh sinh một lệnh Nháp, chưa giao (spec
+        2026-12-23 mục 5.1). Mỗi dòng MỘT giao dịch: dòng hỏng thì rollback riêng dòng đó, nằm ở chip
+        "Chưa có lệnh". KHÔNG ném lỗi — phiếu thu / chốt đơn đã ghi xong, không được hỏng theo.
+
+        Khoá dòng đơn (`FOR UPDATE`, SQLite bỏ qua) rồi mới xem đã có lệnh chưa ⇒ gọi lại hay hai
+        phiếu thu cùng lúc vẫn chỉ một lệnh mỗi dòng."""
+        kq: dict = {"da_tao": [], "hong": []}
+        try:
+            line_ids = list(self.db.execute(
+                select(OrderLine.id).where(OrderLine.order_id == order_id).order_by(OrderLine.id)
+            ).scalars())
+        except Exception:
+            _log.exception("Không đọc được dòng đơn %s để sinh lệnh", order_id)
+            self.db.rollback()
+            return kq
+        return self.sinh_cho_dong([(order_id, i) for i in line_ids], actor=actor)
+
+    def sinh_cho_dong(self, cap: list[tuple[int, int]], *, actor) -> dict:
+        """Sinh lệnh cho từng cặp `(order_id, order_line_id)`, mỗi dòng một giao dịch. Dùng chung cho tự
+        sinh và nút "Tạo lệnh" ở chip Chưa có lệnh. Dòng đã có lệnh / đơn không còn đủ điều kiện thì bỏ
+        qua; dòng hỏng thì ghi vào `hong`."""
+        kq: dict = {"da_tao": [], "hong": []}
+        actor_id = actor.id
+        for order_id, line_id in cap:
+            try:
+                line = self.db.execute(
+                    select(OrderLine).where(OrderLine.id == line_id).with_for_update()
+                ).scalar_one_or_none()
+                order = self.db.get(Order, order_id)
+                if (line is None or order is None or order.status != STATUS_ORDERED
+                        or order.san_xuat_released_at is None
+                        or order.source_type == SOURCE_THUONG_MAI
+                        or self.repo.by_order_lines([line_id])):
+                    self.db.rollback()
+                    continue
+                lsx = self._dung_lenh(order, line, nguoi_phu_trach_id=order.nguoi_lam_lenh_id,
+                                      actor=actor)
+                ma = lsx.ma
+                self._ghi_nhat_ky_tao(order, lsx, actor)   # commit cả lệnh lẫn nhật ký
+                kq["da_tao"].append(ma)
+            except Exception as exc:
+                self.db.rollback()
+                _log.exception("Tự sinh lệnh hỏng: đơn %s dòng %s (người %s)", order_id, line_id, actor_id)
+                kq["hong"].append({"order_line_id": line_id, "ly_do": str(exc)})
+        return kq
+
+    def _ghi_nhat_ky_tao(self, order: Order, lsx: Lsx, actor) -> None:
+        self.audit.create(
+            actor_user_id=actor.id, action="create_lsx", target=f"lsx:{lsx.id}",
+            detail=f"Tạo lệnh {lsx.ma} — {lsx.ten} (đơn {order.order_no}, "
+                   f"{lsx.so_luong_dat:,} {lsx.don_vi_tinh})".replace(",", "."),
+        )
+
+    def _dung_lenh(self, order: Order, line: OrderLine, *, nguoi_phu_trach_id: int | None,
+                   actor) -> Lsx:
+        """Dựng MỘT lệnh cho dòng đơn (thông số, routing, vật tư, khâu chuẩn bị giấy), `flush` chứ
+        KHÔNG commit — người gọi quyết ranh giới giao dịch."""
+        quote_version_id = order.quotation_id and self._quote_version_id(order.quotation_id)
+        tp = self._thanh_phan(line.phieu_thanh_phan_id)
+        calc = self._tinh_dong(line, tp)
+        comp = calc["comp"]
+        so_luong_dat = int(line.qty or 0)
+        lsx = Lsx(
+            ma=self.sequence.generate_code("job"),
+            loai=LOAI_MOI,
+            # Nhận diện sản phẩm (tên · ĐVT) lấy từ PHIẾU TÍNH GIÁ — đó là nơi khai quy cách,
+            # nên nó là nguồn. Dòng đơn chỉ là đường lui khi lệnh không gắn phiếu.
+            # SỐ LƯỢNG thì ngược lại: lấy từ ĐƠN (`line.qty`) — đơn đặt đợt nào làm đợt đó,
+            # phiếu báo giá cho cả lô lớn.
+            ten=(tp.ten if tp else "") or line.description or "Sản phẩm",
+            order_id=order.id,
+            order_line_id=line.id,
+            quote_version_id=quote_version_id or None,
+            phieu_thanh_phan_id=line.phieu_thanh_phan_id,
+            so_luong_dat=so_luong_dat,
+            don_vi_tinh=(getattr(tp, "don_vi_tinh", None) or line.don_vi_tinh or "cái"),
+            # Hai mốc số tờ để 0 — `_ap_chuoi_nguoc` ở dưới đọc ra từ chuỗi rồi ghi đè.
+            so_to_ke_hoach=0,
+            so_to_nguyen=0,
+            so_con=int(comp.get("con") or 1),
+            ban_giao_at=order.san_xuat_released_at,
+            han_giao_khach=order.delivery_committed_date,
+            is_rush=bool(order.is_rush),
+            quy_cach_json=calc["quy_cach"],
+            may_id=(calc["quy_cach"] or {}).get("may_id") or (tp.may_id if tp else None),
+            # Lệnh mới LUÔN ở Nháp (07/09/2026): checklist chấm dòng đơn đã gỡ. Thiếu gì thì
+            # `thieu_cua` nói ở màn lệnh, và lệnh tự rơi về Chờ bổ sung khi kế hoạch sửa routing.
+            trang_thai=TT_NHAP,
+            nguoi_phu_trach_id=nguoi_phu_trach_id,
+            **self._moc_giao(order, nguoi_phu_trach_id, actor),
+            created_by=actor.id,
+        )
+        for r in calc["routing"]:
+            d = self._default_buoc(r, comp=comp, lsx_may_id=lsx.may_id)
+            lsx.cong_doans.append(LsxCongDoan(
+                thu_tu=r["thu_tu"],
+                cong_doan_id=r.get("cong_doan_id"),
+                ten=r.get("ten") or "Công đoạn",
+                nhom=r.get("nhom"),
+                khuon_nguon=r.get("khuon_nguon"),
+                khuon_phi=r.get("khuon_phi") or 0,
+                khuon_du_kien=r.get("khuon_du_kien") or None,
+                # Khởi tạo rỗng: không thì `cur.phu_thuoc.append` ở dưới lazy-load từng bước (1 câu/bước).
+                phu_thuoc=[],
+                **d,
+            ))
+            if r.get("khuon_co_san_ids"):
+                lsx.cong_doans[-1].dat_khuons(list(r["khuon_co_san_ids"]))
+        # Số lượng từng bước là DẪN XUẤT — chạy chuỗi ngược ngay sau khi dựng đủ routing.
+        self._ap_chuoi_nguoc(lsx)
+        # ...rồi mới bung VẬT TƯ của công đoạn: `_vat_tu_bung` cần `so_luong_vao` của bước để
+        # quy ra lượng, mà số đó chỉ có sau chuỗi ngược.
+        # `quy_cach_bien` chứ KHÔNG phải `calc["quy_cach"]` thô: năm biến dẫn xuất (SL đặt ·
+        # con/tờ · tờ in · tờ nguyên · tờ sau in) nằm ở CỘT của lệnh. Thiếu chúng thì công thức
+        # nào dùng `so_luong`/`to_dau_vao` cũng ra 0 ⇒ bị coi là thiếu biến và không bung gì.
+        self._bung_vat_tu_cong_doan(
+            lsx, quy_cach_bien(lsx), nguon=(calc["routing"] if tp is not None else None))
+        self.repo.add(lsx)
+        # Giữ hành vi tuyến tính hiện tại làm mặc định; sau đó kế hoạch có thể bỏ/thêm cạnh
+        # để tạo nhánh song song hoặc điểm ghép xuyên LSX.
+        ordered_steps = sorted(lsx.cong_doans, key=lambda x: x.thu_tu)
+        for prev, cur in zip(ordered_steps, ordered_steps[1:]):
+            cur.phu_thuoc.append(LsxCongDoanPhuThuoc(buoc_truoc_id=prev.id))
+        # VẬT LIỆU ĐẦU VÀO (12/11/2026): phương án điểm cao nhất theo tồn, tính trên SL vào In / bồi
+        # vừa có ở chuỗi ngược trên; chèn bước rồi tính ngược lại, vật tư định mức của bước mới bung sau.
+        moi = self._dung_khau_chuan_bi(lsx, self._chon_vat_lieu_tot_nhat(lsx))
+        self._ap_chuoi_nguoc(lsx)
+        self._bung_lai_vat_tu(lsx, moi)
+        lsx.routing_goc_json = _routing_van_tay(lsx.cong_doans)
+        return lsx
+
+    def _moc_giao(self, order: Order, nguoi_phu_trach_id: int | None, actor) -> dict:
+        """Mốc giao của lệnh sinh từ đơn đã giao kiểu cũ; lệnh Chưa giao để trống cả ba."""
+        if nguoi_phu_trach_id is None:
+            return {}
+        luc = order.giao_lam_lenh_at or datetime.now(timezone.utc)
+        return {"giao_luc": luc, "nguoi_giao_id": order.nguoi_giao_lam_lenh_id,
+                "phu_trach_mo_luc": luc if nguoi_phu_trach_id == actor.id else None}
 
     def _quote_version_id(self, quotation_id: int) -> int | None:
         from ..models.quotation import Quote

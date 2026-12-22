@@ -23,6 +23,7 @@ from app.models.lsx import (
     TT_DA_LAP_KE_HOACH,
     TT_NHAP,
     TT_SAN_SANG,
+    Lsx,
     LsxCongDoan,
 )
 from app.models.may_thiet_bi import MayThietBi, MayTo
@@ -559,7 +560,17 @@ def _don_da_chot(db, orders, admin, customer, ptg, *, thu_coc=True):
     orders.update(order_id=d.id, actor=admin, scope="all", payload=OrderUpdate(
         customer_po_no="PO-SX", delivery_committed_date=date.today() + timedelta(days=10),
     ))
-    return orders.confirm(order_id=d.id, actor=admin, scope="all")
+    ra = orders.confirm(order_id=d.id, actor=admin, scope="all")
+    _bo_lenh_tu_sinh(db, d.id)
+    return ra
+
+
+def _bo_lenh_tu_sinh(db, order_id: int) -> None:
+    """23/12/2026: đơn xuống sản xuất là mỗi dòng TỰ có lệnh (`test_lenh_tu_sinh.py`). Bộ test này soi
+    đường dựng lệnh bằng tay — đường của chip "Chưa có lệnh" (đơn cũ, lệnh đã xoá) — nên gỡ trước."""
+    for lsx in db.query(Lsx).filter(Lsx.order_id == order_id).all():
+        db.delete(lsx)
+    db.commit()
 
 
 def _don_da_chuyen_sx(db, orders, admin, customer, ptg):
@@ -576,6 +587,7 @@ def test_hang_cho_chi_hien_don_da_chuyen_va_con_no_lenh(db, orders, lsx_svc, adm
     assert not any(r["order_id"] == d.id for r in lsx_svc.hang_cho()[0])  # chốt rồi nhưng chưa đủ cọc
 
     _thu_du_coc(orders, admin, d)   # đủ cọc → tự xuống hàng chờ
+    _bo_lenh_tu_sinh(db, d.id)     # lệnh tự sinh đã gỡ ⇒ đơn còn nợ lệnh
 
     row = next(r for r in lsx_svc.hang_cho()[0] if r["order_id"] == d.id)
     assert row["so_dong"] == 2 and row["so_dong_co_lsx"] == 0

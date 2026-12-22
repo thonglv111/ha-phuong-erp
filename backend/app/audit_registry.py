@@ -117,6 +117,9 @@ _HD += _dong("san_xuat", "san_xuat", {
     "create_khuon_be": "Tạo khuôn mới cho lệnh",
     # Giao đơn cho người phụ trách (08/11/2026, docs/design-giao-don-lam-lenh.md).
     "giao_don_lam_lenh": "Giao đơn cho người phụ trách",
+    # Giao thẳng lệnh / bài ghép (23/12/2026).
+    "giao_lsx": "Giao lệnh cho người phụ trách",
+    "giao_lai_lsx": "Giao lại lệnh cho người phụ trách khác",
     "giao_lai_don_lam_lenh": "Giao lại đơn cho người phụ trách khác",
     "tao_lsx_ho": "Tạo lệnh hộ người được giao",
     "update_lsx": "Sửa lệnh sản xuất",

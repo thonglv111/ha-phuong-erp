@@ -52,6 +52,7 @@ NHAN_LOAI: dict[str, str] = {
     "lenh_cho_xep": "Lệnh {ma} vào hàng chờ xếp lịch",
     "tu_day_ket": "Lệnh {ma} tới giờ hẹn mà chưa đẩy được",
     "giao_don_lam_lenh": "Đơn hàng {ma} được giao làm lệnh sản xuất",
+    "giao_lsx": "Lệnh sản xuất {ma} được giao cho bạn",
     "tao_lsx_ho": "Có lệnh sản xuất tạo hộ cho đơn {ma}",
     "viec_moi": "Tổ có việc mới",
     "lenh_moi": "Bộ phận có việc mới chờ giao",

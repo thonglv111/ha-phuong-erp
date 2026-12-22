@@ -48,6 +48,7 @@ from app.services.xep_lich_service import (
     LichXuong, XepLichConflict, XepLichService, XepLichValidationError, _cong_gio_lam, _dau_ca,
     _gio_xuong,
 )
+from tests.test_lsx_service import _bo_lenh_tu_sinh
 
 
 # --- helper dựng nguồn (copy để test tự-chứa) --------------------------------
@@ -129,7 +130,9 @@ def _don_da_chuyen_sx(db, orders, admin, customer, ptg):
         customer_po_no="PO-XL", delivery_committed_date=date.today() + timedelta(days=10),
     ))
     d = orders.confirm(order_id=d.id, actor=admin, scope="all")
-    return orders.release_production(order_id=d.id, actor=admin, scope="all")
+    d = orders.release_production(order_id=d.id, actor=admin, scope="all")
+    _bo_lenh_tu_sinh(db, d.id)
+    return d
 
 
 def _ptg_2_in(db, *, sl_a=20_000, sl_b=8_000, kho_nguyen=(650, 900)) -> PhieuTinhGia:
