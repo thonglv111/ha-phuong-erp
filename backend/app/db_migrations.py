@@ -21875,3 +21875,18 @@ def _migrate_giao_lenh(db: Session) -> None:
 
 
 MIGRATIONS.append(("0531_giao_lenh", _migrate_giao_lenh))
+
+
+def _migrate_bai_ghep_tach_sau(db: Session) -> None:
+    """0532 (23/12/2026) — ghép bài trong Lệnh sản xuất: `bai_ghep.tach_sau_cong_doan_id`, công đoạn
+    cuối còn chạy chung của bài. NULL = tách ngay sau In, đúng cho mọi bài cũ."""
+    insp = inspect(db.get_bind())
+    if "bai_ghep" not in set(insp.get_table_names()):
+        return
+    if "tach_sau_cong_doan_id" in _existing_columns(insp, "bai_ghep"):
+        return
+    db.execute(text("ALTER TABLE bai_ghep ADD COLUMN tach_sau_cong_doan_id INTEGER"))
+    db.commit()
+
+
+MIGRATIONS.append(("0532_bai_ghep_tach_sau", _migrate_bai_ghep_tach_sau))

@@ -581,6 +581,15 @@ def tao_tu_dong_don(
     return TaoTuDongDonOut(**kq)
 
 
+def _bao_giao_lenh(db: Session, *, ma: list[str], nguoi_nhan_id: int, actor: User) -> None:
+    """Toast + chuông cho người vừa được giao lệnh. Tự giao cho mình thì không báo. Gọi SAU commit."""
+    if not ma or nguoi_nhan_id == actor.id:
+        return
+    hub.gui({"type": "lsx_giao", "codes": ma, "nguoi_giao": actor.name or actor.username},
+            nguoi=[nguoi_nhan_id])
+    bao(db, kenh=MODULE, loai="giao_lsx", actor_id=actor.id, nguoi_nhan=nguoi_nhan_id, ma=ma[0])
+
+
 @router.get("/nguoi-nhan", response_model=list[NguoiLamLenhOut])
 def nguoi_nhan_lenh(
     db: Annotated[Session, Depends(get_db)],
@@ -609,11 +618,7 @@ def giao_lenh(
     ma_moi = kq["da_giao"] + kq["giao_lai"]
     if ma_moi:
         hub.gui({"type": "lsx_changed"}, quyen=NGHE_LENH)
-        if payload.nguoi_nhan_id != user.id:
-            hub.gui({"type": "lsx_giao", "codes": ma_moi, "nguoi_giao": user.name or user.username},
-                    nguoi=[payload.nguoi_nhan_id])
-            bao(db, kenh=MODULE, loai="giao_lsx", actor_id=user.id,
-                nguoi_nhan=payload.nguoi_nhan_id, ma=ma_moi[0])
+        _bao_giao_lenh(db, ma=ma_moi, nguoi_nhan_id=payload.nguoi_nhan_id, actor=user)
     return GiaoDonOut(**kq)
 
 

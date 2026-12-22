@@ -3530,7 +3530,7 @@ export interface LsxUpdateBody {
   so_to_ke_hoach?: number; so_to_nguyen?: number; so_con?: number;
   is_rush?: boolean;
   may_id?: number | null;
-  nguoi_phu_trach_id?: number | null; ghi_chu?: string | null;
+  ghi_chu?: string | null;
   quy_cach?: LsxQuyCachBody;
 }
 /** THÔNG SỐ (nguyên nhân) kế hoạch sửa được trên lệnh. HỆ QUẢ — số kẽm, số lượt, số mảnh xả,

@@ -1821,6 +1821,7 @@ class BaiGhepService:
                 # cần biến riêng-từng-lệnh (`so_luong`, `dai_tp`…) vẫn báo tịt qua `ly_do` vì các
                 # biến đó = 0 theo `BIEN_KHONG_CO_O_BAI`, không mượn số của một thành viên bất kỳ.
                 "vat_tu_goi_y": self._lsx_svc()._goi_y_luong_vat_tu(c, qc_bien),
+                "khuon_ids": c.khuon_ids,
                 "ghi_chu": c.ghi_chu,
                 "thanh_vien": ds,
                 "ma_bai_ghep": bg.ma,

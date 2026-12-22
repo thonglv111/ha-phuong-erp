@@ -5068,6 +5068,7 @@ Trước đó bảng cân đối **chỉ đọc**, tồn không thuộc về ai:
 | `giay_chot_luc` | `DateTime(timezone=True)` | — | yes | — | **Không còn dùng từ 18/10/2026** (khâu tổ Cắt chốt giấy đã gỡ, giấy nằm ở bước nào thì bước đó lấy; giữ cột, không đọc không ghi). Lúc tổ Cắt chốt (mg 0356). Gỡ chốt ⇒ NULL. |
 | `giay_chot_boi_id` | `Integer` | — | yes | — | **Không còn dùng từ 18/10/2026** (khâu tổ Cắt chốt giấy đã gỡ, giấy nằm ở bước nào thì bước đó lấy; giữ cột, không đọc không ghi). Soft → `users.id` — người chốt (mg 0356). |
 | `nguon_giay` | `String(12)` | — | yes | — | Nguồn giấy của BÀI (mg 0447, spec 2026-10-24-chuan-bi-giay §8), cùng bốn giá trị `lsx.nguon_giay`; chọn theo tồn tự do trên giấy + khổ in + khổ nguyên của bài lúc tạo bài / thêm / bỏ thành viên. Lệnh thành viên dựng Cắt giấy cuộn / Tề giấy in theo nguồn này; bài gộp In thì các bước đó gộp thành bước chung đứng trước In chung. NULL = bài cũ / bài chưa chọn giấy. |
+| `tach_sau_cong_doan_id` | `Integer` | — | yes | — | Công đoạn cuối còn chạy chung (mg `0532`, spec 2026-12-23 mục 6.2). NULL = tách ngay sau In. Soft → `cong_doan.id`. |
 
 > **Derived, KHÔNG lưu cột** (engine `bai_ghep_service` tính lúc đọc): số tờ tốt = `max_i(ceil(lsx.so_luong_dat / so_con_tren_to))` · sản lượng dự kiến/dư mỗi thành viên · tổng tờ cấp = số tờ tốt + hao hụt · hạn in muộn nhất = `min(han_hoan_thanh_sx)` · % tờ dùng (fill).
 
@@ -5079,7 +5080,7 @@ Trước đó bảng cân đối **chỉ đọc**, tồn không thuộc về ai:
 
 - Một `bai_ghep` có nhiều `bai_ghep_thanh_vien` (cascade delete). Các FK danh mục (`giay_id`, `may_id`) là MỀM.
 
-**Tất cả cột:** `id`, `ma`, `ten`, `han_hoan_thanh_sx`, `is_rush`, `nguoi_phu_trach_id`, `trang_thai`, `giu_cho_bat`, `giay_id`, `kho_in_dai`, `kho_in_rong`, `may_id`, `hao_hut_setup`, `hao_hut_chay`, `ghi_chu`, `created_by`, `created_at`, `updated_at`, `giay_chot_cach`, `giay_chot_luc`, `giay_chot_boi_id`, `nguon_giay`.
+**Tất cả cột:** `id`, `ma`, `ten`, `han_hoan_thanh_sx`, `is_rush`, `nguoi_phu_trach_id`, `trang_thai`, `giu_cho_bat`, `giay_id`, `kho_in_dai`, `kho_in_rong`, `may_id`, `hao_hut_setup`, `hao_hut_chay`, `ghi_chu`, `created_by`, `created_at`, `updated_at`, `giay_chot_cach`, `giay_chot_luc`, `giay_chot_boi_id`, `nguon_giay`, `tach_sau_cong_doan_id`.
 
 ---
 
@@ -5211,6 +5212,29 @@ Trước đó bảng cân đối **chỉ đọc**, tồn không thuộc về ai:
 - Nhiều `bai_ghep_cong_doan_vat_tu` thuộc một `bai_ghep_cong_doan` (cascade delete, `order_by` `thu_tu`). FK danh mục `vat_tu_id` là MỀM — snapshot mã/tên/đơn vị chịu trách nhiệm hiển thị.
 
 **Tất cả cột:** `id`, `bai_ghep_cong_doan_id`, `vat_tu_id`, `vat_tu_ma_snapshot`, `vat_tu_ten_snapshot`, `don_vi_snapshot`, `so_luong`, `thu_tu`.
+
+---
+
+### `bai_ghep_cong_doan_khuon`
+
+**Purpose:** Khuôn của bước chung (bế chung, ép kim chung), cùng dạng `lsx_cong_doan_khuon` (spec 2026-12-23 mục 6.4).
+
+| Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` / `SERIAL` | **PK** | no | auto | Surrogate PK. |
+| `buoc_id` | `Integer` | FK→`bai_ghep_cong_doan.id` (CASCADE), IX | no | — | Bước chung dùng khuôn. |
+| `khuon_be_id` | `Integer` | IX | no | — | Soft → `khuon_be.id`. |
+| `thu_tu` | `Integer` | — | no | `0` | Thứ tự người chọn. |
+
+**Keys & indexes**
+
+- Primary key: `id`. Foreign keys: `buoc_id` FK→`bai_ghep_cong_doan.id` (on delete CASCADE). Unique: `(buoc_id, khuon_be_id)` = `uq_bai_ghep_buoc_khuon`. Indexes: `buoc_id`, `khuon_be_id`.
+
+**Relationships**
+
+- Một `bai_ghep_cong_doan` có nhiều `bai_ghep_cong_doan_khuon` (cascade delete, `order_by` `thu_tu`).
+
+**Tất cả cột:** `id`, `buoc_id`, `khuon_be_id`, `thu_tu`.
 
 ---
 

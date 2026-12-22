@@ -135,7 +135,9 @@ from .phieu_tinh_gia import (
 from .nhom_dung_chung import NhomDungChung, NhomDungChungThanhVien
 from .lsx import Lsx, LsxCongDoan, LsxCongDoanKhuon, LsxCongDoanVatTu, LsxCongDoanPhuThuoc, LsxDinhKem
 from .bai_ghep import BaiGhep, BaiGhepThanhVien
-from .bai_ghep_cong_doan import BaiGhepCongDoan, BaiGhepCongDoanMap, BaiGhepCongDoanVatTu
+from .bai_ghep_cong_doan import (
+    BaiGhepCongDoan, BaiGhepCongDoanKhuon, BaiGhepCongDoanMap, BaiGhepCongDoanVatTu,
+)
 from .xep_lich import XepLichCongDoan
 from .xep_lich_lenh import XepLichLenh
 from .xep_lich_van_de import XepLichVanDe
@@ -200,6 +202,7 @@ __all__ = [
     "BaiGhepCongDoan",
     "BaiGhepCongDoanMap",
     "BaiGhepCongDoanVatTu",
+    "BaiGhepCongDoanKhuon",
     "User",
     "Department",
     "Role",

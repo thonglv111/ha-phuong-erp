@@ -372,6 +372,7 @@ class SoDoBuocChung(BaseModel):
     # ⚠️ `khoan_rate_id` · `khoan_ten` · `khoan_chon_duoc` GỠ 18/09/2026 (mg `0320`) cùng bước lệnh:
     #    lượt chung thôi chọn đầu việc — việc khoán chọn LÚC GHI MẺ ở bàn tổ.
     vat_tus: list[dict] = Field(default_factory=list)
+    khuon_ids: list[int] = Field(default_factory=list)
     # Lượng TÍNH SẴN cho mọi vật tư theo lượt chung này — cùng hợp đồng `{vat_tu_id, so_luong,
     # dien_giai, ly_do}` với bước lệnh. Món chưa tính ra được vẫn có mặt với `so_luong=None` kèm
     # lý do, để drawer nói được "vì sao trống" thay vì im lặng.
@@ -428,3 +429,59 @@ class UngVienGopOut(BaseModel):
     """`step_key → gộp thêm vào được không, không thì vì sao`."""
 
     ung_vien: dict = Field(default_factory=dict)
+
+
+# ============================ Ghép bài trong Lệnh sản xuất (/api/lsx/bai-ghep) ============
+class GhepBaiIn(BaseModel):
+    lsx_ids: list[int] = Field(min_length=1)
+    #: Đã tick một bài sẵn có ⇒ thêm lệnh vào bài đó.
+    bai_ghep_id: int | None = None
+    #: Chỉ cần khi các lệnh khác người phụ trách.
+    nguoi_phu_trach_id: int | None = None
+
+
+class SoConBaiIn(BaseModel):
+    lsx_id: int
+    so_con_tren_to: int = Field(ge=0)
+
+
+class LuuBaiIn(BaseModel):
+    """Một nút lưu của trang bài: chỉ trường GỬI LÊN mới đổi. Người phụ trách không đổi ở đây."""
+
+    giay_id: int | None = None
+    kho_in_dai: int | None = Field(default=None, ge=0)
+    kho_in_rong: int | None = Field(default=None, ge=0)
+    #: Một ô bù hao: null = máy tính, 0 = không bù.
+    bu_hao: int | None = Field(default=None, ge=0)
+    tach_sau_cong_doan_id: int | None = None
+    so_con: list[SoConBaiIn] | None = None
+    ghi_chu: str | None = None
+    #: Mốc bài lúc mở trang; khác mốc đang lưu thì người khác vừa sửa.
+    updated_at: datetime | None = None
+
+
+class BaiTrongLenhOut(BaiGhepDetailOut):
+    updated_at: datetime
+    tach_sau_cong_doan_id: int | None = None
+    #: Nguồn ô "Tách sau bước": bước In rồi tới các bước sau In còn khớp ở mọi lệnh.
+    doan_chung: list[dict] = Field(default_factory=list)
+    #: Vì sao các lệnh không in chung được (null = in chung được).
+    loi_in: str | None = None
+    #: Câu thiếu viết sẵn (in không chung được, lệnh chưa có công đoạn sau In).
+    thieu_chu: list[str] = Field(default_factory=list)
+
+
+class BuocChungLuuIn(BaseModel):
+    """Sửa một bước làm chung: chỉ trường GỬI LÊN mới đổi. Không chọn máy."""
+
+    department_id: int | None = None
+    so_gio_ke_hoach: float | None = Field(default=None, ge=0)
+    ghi_chu: str | None = None
+    #: `[{vat_tu_id, so_luong, nguon_so_luong}]` — gửi lên là THAY cả danh sách.
+    vat_tus: list[dict] | None = None
+    khuon_be_ids: list[int] | None = None
+
+
+class RutLenhOut(BaseModel):
+    da_tan: bool
+    ma_bai: str

@@ -975,26 +975,22 @@ def test_tach_tra_lai_so_rieng_cua_tung_lenh(db, orders, lsx_svc, bg_svc, admin,
     assert bg_svc.detail_dict(bg_svc._get(bg.id))["so_to"]["so_to_tot"] == truoc
 
 
-def test_chan_bo_buoc_dang_gop_khi_sua_routing(db, orders, lsx_svc, bg_svc, admin, customer):
-    """Bỏ bước đang chạy chung = bài mất chỗ bám. Chặn, không để lớp đè trỏ vào key đã chết."""
+def test_bo_buoc_dang_gop_khi_sua_routing_thi_bai_tu_gop_lai(
+    db, orders, lsx_svc, bg_svc, admin, customer,
+):
+    """Spec 2026-12-23 mục 6.2: đổi routing không bị chặn nữa; bài tự gộp lại, lớp đè không trỏ
+    vào key đã chết."""
     from app.schemas.lsx import LsxCongDoanIn
-    from app.services.lsx_service import LsxConflict
 
     created = _hai_lsx_san_sang(db, orders, lsx_svc, admin, customer)
     bg = bg_svc.tao(lsx_ids=[l.id for l in created], actor=admin)
-    lsx_a = lsx_svc.get(created[0].id)
-
-    # Chưa gộp thì sửa routing thoải mái — bài chưa bám vào bước nào của lệnh.
-    lsx_svc.replace_routing(lsx_id=lsx_a.id, actor=admin, rows_in=[
-        LsxCongDoanIn(step_key=c.step_key, ten=c.ten, nhom=c.nhom, cong_doan_id=c.cong_doan_id)
-        for c in sorted(lsx_svc.get(lsx_a.id).cong_doans, key=lambda c: c.thu_tu)
-    ])
     _gop_buoc_in(bg_svc, lsx_svc, bg, created, admin)
+    assert bg_svc._buoc_chungs(bg_svc._get(bg.id))
 
-    with pytest.raises(LsxConflict):
-        lsx_svc.replace_routing(lsx_id=lsx_a.id, actor=admin, rows_in=[
-            LsxCongDoanIn(ten="Cán màng", nhom="finishing"),      # bước đang gộp biến mất
-        ])
+    lsx_svc.replace_routing(lsx_id=created[0].id, actor=admin, rows_in=[
+        LsxCongDoanIn(ten="Cán màng", nhom="finishing"),      # bước đang gộp biến mất
+    ])
+    assert bg_svc._buoc_chungs(bg_svc._get(bg.id)) == []
 
 
 def test_sua_so_con_o_bai_thi_lenh_tinh_lai_ngay(db, orders, lsx_svc, bg_svc, admin, customer):
@@ -1391,10 +1387,9 @@ def test_canh_cheo_lenh_lam_vo_phep_gop_o_TANG_SERVICE(
     assert e.value.nhan_chung, "và mang nhân chứng để canvas tô đúng cặp bước chọi nhau"
 
     # Không có cạnh chéo thì chính phép gộp ấy chạy ngon — chứng minh đỏ là DO cạnh, không do
-    # test dựng sai.
+    # test dựng sai. Lưu routing gỡ cạnh là bài tự gộp In (spec 2026-12-23 mục 6.2).
     _cho_buoc_cua(lsx_svc, a.id, admin,
                   step_key=_step_key(lsx_svc, a.id, nhom="print"), cho_key=None)
-    bg_svc.gop(bai_ghep_id=bg.id, step_keys=keys_in, actor=admin)
     assert len(bg_svc.so_do(bg_svc._get(bg.id))["gop"]) == 1
 
 

@@ -822,7 +822,6 @@ class LsxUpdateIn(BaseModel):
     # `han_hoan_thanh_sx` gỡ 08/11/2026: client cũ còn gửi thì bị bỏ qua (không 422).
     is_rush: bool | None = None
     may_id: int | None = None
-    nguoi_phu_trach_id: int | None = None
     ghi_chu: str | None = None
 
 

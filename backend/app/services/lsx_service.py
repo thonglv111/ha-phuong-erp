@@ -3885,14 +3885,14 @@ class LsxService:
         for field in (
             "ten", "so_luong_dat", "don_vi_tinh",
             "so_con", "is_rush", "may_id",   # hạn SX nội bộ gỡ 08/11/2026 — không nhận nữa
-            "nguoi_phu_trach_id", "ghi_chu",
+            "ghi_chu",   # người phụ trách chỉ đổi qua POST /api/lsx/giao
         ):
             if field in data and getattr(lsx, field) != data[field]:
                 setattr(lsx, field, data[field])
                 changed.append(field)
         # Đổi SL đặt / con·tờ / quy cách là đổi luôn số vật tư cần — chặn khi đang giữ chỗ, cùng
-        # luật với routing (`replace_routing`) và xoá lệnh (`xoa`). Field khác (tên, ghi chú, người
-        # phụ trách...) không đụng vật tư nên KHÔNG chặn.
+        # luật với routing (`replace_routing`) và xoá lệnh (`xoa`). Field khác (tên, ghi chú...)
+        #  không đụng vật tư nên KHÔNG chặn.
         # Điều kiện phải TRÙNG KHÍT với điều kiện chạy lại chuỗi ngược ở dưới: cái gì làm
         # `_ap_chuoi_nguoc` viết lại số tờ vào máy thì cái đó đổi lượng giấy cần. `so_con` từng
         # lọt vì đọc như "thông số trình bày", nhưng bình bài lại là số tờ kế hoạch khác đi.
@@ -3913,6 +3913,8 @@ class LsxService:
             passes = 1 if qc.get("quy_cach_in") == "mot_mat" else 2
             qc["so_luot"] = int(round(_f(lsx.so_to_ke_hoach) * passes))
             lsx.quy_cach_json = qc
+        if "quy_cach.quy_cach_in" in changed:
+            self._bai_ghep_xep_lai(lsx, actor)   # kiểu in là điều kiện in chung
         if changed:
             # Sửa xong mà hết thiếu → về NHÁP; còn thiếu → CHỜ BỔ SUNG (giữ nguyên nếu đã SẴN SÀNG
             # và vẫn đủ dữ liệu).
@@ -4334,23 +4336,6 @@ class LsxService:
             if cd_id and old_cd_id != cd_id:
                 doi_cd.append(row)
             rows.append(row)
-        # Bước đang bị một bài ghép ĐÈ mà biến mất khỏi payload → bài mất chỗ bám. Chặn ở đây
-        # thay vì để lớp đè âm thầm trỏ vào một `step_key` không còn tồn tại. Neo nay là
-        # `bai_ghep_cong_doan_map` (mọi bước đã gộp), không riêng bước in.
-        con_lai = {r.step_key for r in rows}
-        mat = self.db.execute(
-            select(BaiGhep.ma, BaiGhepCongDoanMap.lsx_step_key, BaiGhepCongDoan.ten)
-            .join(BaiGhepCongDoan, BaiGhepCongDoan.bai_ghep_id == BaiGhep.id)
-            .join(BaiGhepCongDoanMap,
-                  BaiGhepCongDoanMap.bai_ghep_cong_doan_id == BaiGhepCongDoan.id)
-            .where(BaiGhepCongDoanMap.lsx_id == lsx.id)
-        ).all()
-        hong = next((m for m in mat if m[1] not in con_lai), None)
-        if hong:
-            raise LsxConflict(
-                f'Bước "{hong[2]}" đang chạy chung trong bài ghép {hong[0]} — tách bước khỏi bài '
-                f"trước khi bỏ nó khỏi routing"
-            )
         removed_ids = {r.id for r in lsx.cong_doans if r not in rows and r.id is not None}
         # Cạnh còn sống trỏ VÀO bước sắp xoá. Phân đôi theo chủ sở hữu bước phụ thuộc:
         #  · Bước ở LỆNH KHÁC → chặn: routing của lệnh này không có quyền viết lại cạnh của lệnh kia.
@@ -4533,7 +4518,7 @@ class LsxService:
             # `lsx.cong_doans` nhưng CHƯA ghi DB. Không đụng bài ghép / trạng thái / audit —
             # người gọi (`xem_truoc_routing`) đọc số xong rollback. Trả `lsx` in-session.
             return lsx
-        self._bai_ghep_xep_lai(lsx)   # lệnh đang ghép → thứ tự bước chung của bài phải theo
+        self._bai_ghep_xep_lai(lsx, actor)   # lệnh đang ghép → bước chung của bài phải theo
         kq_thieu = self.kiem_thieu(lsx)
         thieu = kq_thieu[0]
         if thieu and lsx.trang_thai != TT_CHO_BO_SUNG:
@@ -4577,13 +4562,8 @@ class LsxService:
                 self.db.expire(o)
         self.__dict__.pop("_mon_le", None)   # món vật tư vừa hết hạn — nạp lại gộp một câu
 
-    def _bai_ghep_xep_lai(self, lsx: Lsx) -> None:
-        """Routing của lệnh đổi → đánh lại thứ tự bước chung của bài rồi tính lại. KHÔNG commit.
-
-        `_sap_lai_thu_tu` trước đây chỉ chạy khi GỘP / TÁCH. Nhưng sửa routing đổi được cả
-        `thu_tu` lẫn `cong_doan_id` của bước đang bị đè (chỉ XOÁ bước đó mới bị chặn), nên
-        `thu_tu` của bước chung thiu ngay sau lần kéo-thả đầu tiên — mà `_node_chungs` chạy
-        NGƯỢC theo đúng thứ tự đó để chia hao. Sai lặng lẽ, không ai báo.
+    def _bai_ghep_xep_lai(self, lsx: Lsx, actor) -> None:
+        """Routing của lệnh đổi → bài ghép tự gộp lại bước chung rồi tính lại. KHÔNG commit.
 
         Import trễ y như `BaiGhepService._lsx_svc` đi chiều ngược lại: hai service gọi chéo nhau,
         import ở đầu file là vòng.
@@ -4591,13 +4571,16 @@ class LsxService:
         ghep = self._ghep_cua(lsx)
         if ghep is None:
             return
-        from ..repositories.bai_ghep_repo import BaiGhepRepository
-        from .bai_ghep_service import BaiGhepService
+        # Bài đã lập kế hoạch/phát hành: công việc ở xưởng đang trỏ vào bước chung, không dựng lại.
+        if ghep[0].trang_thai in (TT_DA_LAP_KE_HOACH, TT_DA_PHAT_HANH):
+            raise LsxConflict(
+                f"Bài {ghep[0].ma} đã lập kế hoạch hoặc phát hành — gỡ ở Xếp lịch trước khi sửa")
+        from ..repositories.bai_ghep_2_repo import BaiGhep2Repository
+        from .ghep_bai.ghep import GhepBaiService
 
-        svc = BaiGhepService(self.db, BaiGhepRepository(self.db), self.audit, self.sequence)
-        bg = ghep[0]
-        svc._sap_lai_thu_tu(bg)
-        svc._tinh_lai(bg)
+        GhepBaiService(
+            self.db, BaiGhep2Repository(self.db), self.audit, self.sequence
+        ).dong_bo_sau_routing(ghep[0], actor)
 
     def _kiem_tuyen_luu(self, lsx: Lsx, rows: list[LsxCongDoan]) -> None:
         """Từ chối lưu tuyến lệnh mà xưởng chạy sẽ ra số sai hoặc kẹt (18/10/2026):

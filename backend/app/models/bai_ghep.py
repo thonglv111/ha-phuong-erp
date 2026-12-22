@@ -88,6 +88,8 @@ class BaiGhep(Base):
     # Nguồn giấy của BÀI (mg 0447, spec 2026-10-24-chuan-bi-giay §8): cùng bốn giá trị `lsx.nguon_giay`,
     # chọn theo tồn trên giấy + khổ của bài; lệnh thành viên dựng khâu chuẩn bị theo nguồn này.
     nguon_giay: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    # Công đoạn cuối còn chạy chung (spec 2026-12-23 mục 6.2 luật 6). NULL = tách ngay sau In.
+    tach_sau_cong_doan_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)  # → users.id
     created_at: Mapped[datetime] = mapped_column(

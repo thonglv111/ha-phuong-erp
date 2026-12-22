@@ -73,3 +73,19 @@ def test_lenh_chua_giao_khong_thuoc_nguoi_tao(client):
     ht = _login(client, "gl_tat_ca")
     assert client.get(f"/api/lsx/{chua}", headers=ht).status_code == 200
     assert client.get("/api/lsx", headers=ht).json()["total"] == 3
+
+
+def test_sua_lenh_khong_doi_duoc_nguoi_phu_trach(client):
+    """Đổi người phụ trách chỉ có một đường là POST /api/lsx/giao (cần reassign)."""
+    ids = _nen_quyen()
+    db = SessionLocal()
+    try:
+        don, dong = _don(db, "DH-GL-PUT")
+        lsx = _lenh(db, "LSX-GL-PUT", don, dong[0], phu_trach=ids["lam"])
+    finally:
+        db.close()
+    r = client.put(f"/api/lsx/{lsx}", headers=_login(client, "gl_lam"),
+                   json={"ghi_chu": "đã sửa", "nguoi_phu_trach_id": ids["tat_ca"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["ghi_chu"] == "đã sửa"
+    assert r.json()["nguoi_phu_trach_id"] == ids["lam"]
