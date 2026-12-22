@@ -104,6 +104,13 @@ export function dvNhan(dv: string | null | undefined): string {
   return "—";
 }
 
+/** Bản công đoạn đang sửa của một lệnh, gửi lên trang bài. `chan` = vì sao chưa lưu được. */
+export interface NhapCongDoan {
+  body: LsxCongDoanBody[];
+  lyDo: string | undefined;
+  chan: string | null;
+}
+
 /** Lỗi/nghi vấn của RIÊNG 1 dòng — chỉ tô màu, không chặn lưu. */
 export function LsxRoutingTable({
   congDoans,
@@ -139,7 +146,12 @@ export function LsxRoutingTable({
   giayId = null,
   songId = null,
   trangThaiNgoai,
+  trongBai,
 }: {
+  /** Bảng đứng trong trang BÀI GHÉP: chỉ các bước riêng của lệnh, không thanh tiêu đề, không nút lưu.
+   *  Bản đang sửa đẩy lên trang bài qua `onNhap` (null = chưa sửa gì) để một nút lưu gửi cả trang.
+   *  Hàm phải giữ nguyên giữa các lần vẽ. */
+  trongBai?: { onNhap: (nhap: NhapCongDoan | null) => void };
   /** Trạng thái CHỈ ĐỌC của việc thuê gia công theo `step_key` (lệnh đã phát hành). Lệnh không
    *  chọn nhà gia công — đặt, giao, nhận làm ở màn Thuê gia công. */
   trangThaiNgoai?: Record<string, TgcTrangThaiViec>;
@@ -410,7 +422,7 @@ export function LsxRoutingTable({
         };
         patch(key, applied);
         setGoiY(bpChon.length === 0 && rowCu?.loai_buoc !== "thue_ngoai"
-          ? "Công đoạn này chưa tick nhóm nào ở danh mục Công đoạn, chưa có bộ phận nhận." : null);
+          ? "Chưa có bộ phận nào nhận công đoạn này. Khai bộ phận nhận ở danh mục Công đoạn." : null);
         setLive(`Đã đổi sang ${m.ten} và lấy lại đơn vị, bộ phận nhận`);
         // Số vào–ra + đơn vị cả chuỗi phải nhảy NGAY (chủ 20/08/2026). Dựng ảnh chụp từ `rowsRef`
         // (đã cộng patch vừa áp) vì closure `rows` ở nhịp này còn CŨ, chưa thấy bước vừa đổi.
@@ -513,7 +525,8 @@ export function LsxRoutingTable({
   }, [khoaXemTruoc]);
 
   function move(idx: number, delta: number) {
-    doiCho(idx, idx + delta);
+    const j = keHien(idx, delta < 0 ? -1 : 1);
+    if (j >= 0) doiCho(idx, j);
   }
 
   function doiCho(from: number, to: number) {
@@ -565,7 +578,9 @@ export function LsxRoutingTable({
     );
     setTimeout(() => {
       const rowsEl = tbodyRef.current?.querySelectorAll<HTMLElement>("tr");
-      const tr = chen >= 0 ? rowsEl?.[chen] : rowsEl?.[(rowsEl?.length ?? 1) - 1];
+      const tr = chen >= 0
+        ? tbodyRef.current?.querySelector<HTMLElement>(`tr[data-i="${chen}"]`)
+        : rowsEl?.[(rowsEl?.length ?? 1) - 1];
       const btn = tr?.querySelector<HTMLElement>(".khsx-rt__open");
       btn?.focus();
       btn?.scrollIntoView({ block: "nearest" });
@@ -579,7 +594,7 @@ export function LsxRoutingTable({
     setRows((prev) => chenBuoc(prev, idx + 1, emptyRow()));
     setLive(`Đã chèn công đoạn mới sau bước ${idx + 1}`);
     setTimeout(() => {
-      const tr = tbodyRef.current?.querySelectorAll<HTMLElement>("tr")[idx + 1];
+      const tr = tbodyRef.current?.querySelector<HTMLElement>(`tr[data-i="${idx + 1}"]`);
       const btn = tr?.querySelector<HTMLElement>(".khsx-rt__open");
       btn?.focus();
       btn?.scrollIntoView({ block: "nearest" });
@@ -656,6 +671,20 @@ export function LsxRoutingTable({
     return JSON.stringify(congDoans.map(van)) !== JSON.stringify(rows.map(van));
   }, [congDoans, rows]);
   const chanLuu = lyDoChanLuu(doiCauTruc, lyDo);
+  const nutLuu = trongBai ? "Lưu thay đổi" : "Lưu công đoạn";
+  const onNhap = trongBai?.onNhap;
+  useEffect(() => {
+    onNhap?.(dirty ? { body: toBody(rows), lyDo: doiCauTruc ? lyDo : undefined, chan: chanLuu } : null);
+  }, [onNhap, dirty, rows, doiCauTruc, lyDo, chanLuu]);
+  // Bước chạy chung ở bài: sửa tại bài. Trong trang bài thì các bước đó đã nằm ở nhóm "Làm chung".
+  const oBai = useCallback((r: EditRow | undefined) => !!r && !!baiGhep?.buoc_bi_de?.[r.key], [baiGhep]);
+  const anDong = (r: EditRow) => !!trongBai && oBai(r);
+  /** Bước đang hiện gần nhất theo hướng `delta`; -1 = không còn. */
+  const keHien = (idx: number, delta: 1 | -1) => {
+    let j = idx + delta;
+    while (rows[j] && anDong(rows[j])) j += delta;
+    return rows[j] ? j : -1;
+  };
   // Nhánh suy từ đồ thị (bước mang dòng giấy in / sóng), không dò theo tên công đoạn.
   const nhanh = useMemo(() => nhanhCuaBuoc(rows, giayId, songId), [rows, giayId, songId]);
   const coNhanh = !!songId;
@@ -669,14 +698,9 @@ export function LsxRoutingTable({
 
   return (
     <div className="khsx-rt">
-      <div className="khsx-rt__bar">
+      {!trongBai && <div className="khsx-rt__bar">
         <div>
           <h3 className="khsx-rt__title">Chuỗi công đoạn ({rows.length})</h3>
-          {/* Câu này nói QUYỀN SỬA nên phải theo `suaDuoc`, không thì màn tự cãi nhau: băng khoá
-              ngay dưới bảo không sửa được, dòng phụ ngay trên vẫn mời "sửa được tại lệnh này". */}
-          <p className="khsx-rt__origin">
-            kế thừa từ bài tính giá · {suaDuoc ? "sửa được tại lệnh này" : "chỉ xem"}
-          </p>
         </div>
 
         <div className="dag-view-switch">
@@ -685,7 +709,7 @@ export function LsxRoutingTable({
             className={`dag-view-switch__btn ${viewMode === "dag" ? "dag-view-switch__btn--active" : ""}`}
             onClick={() => setViewMode("dag")}
           >
-            <Icon name="workflow" size={14} /> Sơ đồ DAG
+            <Icon name="workflow" size={14} /> Sơ đồ
           </button>
           <button
             type="button"
@@ -713,7 +737,7 @@ export function LsxRoutingTable({
             </Button>
           </div>
         )}
-      </div>
+      </div>}
 
       {dauChuoi}
 
@@ -734,23 +758,17 @@ export function LsxRoutingTable({
 
       {/* Lệnh đang ghép chung tờ: quyền quyết định về TỜ đã chuyển sang bài. Nói ra ở đây, không
           để người kế hoạch sửa máy in rồi tưởng có tác dụng. */}
-      {baiGhep && (
+      {baiGhep && !trongBai && (
         <div className="khsx-ghep-bang">
           <Icon name="layers" size={14} />
           <span>
-            Bước in do bài ghép{" "}
+            Bước in làm chung ở{" "}
             {onMoBaiGhep ? (
               <button type="button" className="khsx-ghep-bang__mo" onClick={onMoBaiGhep}>{baiGhep.ma}</button>
             ) : (
               baiGhep.ma
-            )}{" "}
-            điều phối. {baiGhep.may_ten ? `Chạy máy ${baiGhep.may_ten}.` : "Bài chưa chọn máy."}{" "}
-            Mỗi {dvChuoi.to} có {baiGhep.so_con_tren_to} {dvChuoi.tp}.
-            {baiGhep.so_to_tot ? ` Bài chạy ${baiGhep.so_to_tot} ${dvChuoi.to}.` : ""}
-            {baiGhep.kho_in_dai && baiGhep.kho_in_rong
-              ? ` Khổ ${baiGhep.kho_in_dai}×${baiGhep.kho_in_rong}.`
-              : ""}
-            {" "}Máy, giấy, khổ {dvChuoi.to} và số {dvChuoi.tp} sửa tại bài.
+            )}
+            . Giấy, khổ tờ in và số con sửa tại bài.
           </span>
         </div>
       )}
@@ -758,14 +776,14 @@ export function LsxRoutingTable({
       {/* Lệnh đang giữ chỗ vật tư: routing KHOÁ ở server. Nói ngay đây kèm đường lùi — cùng lẽ với
           băng bài ghép trên. Nguyên văn lý do lấy đúng câu server trả lúc từ chối để hai đầu không
           nói hai kiểu. */}
-      {canUpdate && khoa && (
+      {canUpdate && khoa && !trongBai && (
         <div className="khsx-ghep-bang khsx-ghep-bang--khoa">
           <Icon name="lock" size={14} />
           <span>{khoa}</span>
         </div>
       )}
 
-      {canUpdate && !khoa && giuCho && (
+      {canUpdate && !khoa && giuCho && !trongBai && (
         <div className="khsx-ghep-bang khsx-ghep-bang--khoa">
           <Icon name="lock" size={14} />
           <span>
@@ -790,9 +808,11 @@ export function LsxRoutingTable({
         </div>
       )}
 
-      <div className="khsx-rt__flow">
-        <ChuoiCongDoan steps={flow} />
-      </div>
+      {!trongBai && (
+        <div className="khsx-rt__flow">
+          <ChuoiCongDoan steps={flow} />
+        </div>
+      )}
 
       {viewMode === "dag" ? (
         <DagRoutingCanvas
@@ -860,6 +880,7 @@ export function LsxRoutingTable({
               </tr>
             )}
             {rows.map((r, i) => {
+              if (anDong(r)) return null;
               const tenTo = r.bo_phan_chon?.find((x) => x.id === r.department_id)?.ten ?? r.department_ten;
               const nh = nhanh[r.key];
               const chuanBi = r.cong_doan_id != null && MA_CHUAN_BI.has(maCuaCd.get(r.cong_doan_id) ?? "");
@@ -868,14 +889,19 @@ export function LsxRoutingTable({
               // Bước bị bài ghép đè: số thật của lượt chạy chung là số của BÀI. Số kế hoạch riêng của
               // lệnh vẫn nằm nguyên trong DB (gỡ khỏi bài thì lệnh về số cũ), chỉ không bày ra đây.
               const deLen = baiGhep?.buoc_bi_de?.[r.key] ?? null;
+              const suaHang = suaDuoc && !deLen;
               const vao = deLen ? deLen.so_luong_vao : (r.so_luong_vao_moi ?? n(r.so_luong_vao));
               const ra = deLen ? deLen.so_luong_ra : (r.so_luong_ra_moi ?? n(r.so_luong_ra));
               const motDau = vao === ra && r.don_vi_vao === r.don_vi_ra;
+              // Bước riêng ngay sau đoạn làm chung nhận đủ số tờ của bài, thường nhiều hơn số lệnh cần.
+              const chungTruoc = !deLen && i > 0 ? baiGhep?.buoc_bi_de?.[rows[i - 1].key] : undefined;
+              const nhan = chungTruoc && rows[i - 1].don_vi_ra === r.don_vi_vao ? chungTruoc.so_luong_ra : 0;
               return (
                 <tr
                   key={r.key}
+                  data-i={i}
                   className={`khsx-rt__row${nh ? ` khsx-rt__row--n-${nh}` : ""}${chuanBi ? " is-cb" : ""}${keo === i ? " is-keo" : ""}`}
-                  draggable={suaDuoc}
+                  draggable={suaHang}
                   onDragStart={() => setKeo(i)}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={() => {
@@ -896,11 +922,16 @@ export function LsxRoutingTable({
                       {chuanBi && <span className="khsx-rt__chip khsx-rt__chip--cb">Chuẩn bị</span>}
                       {/* Con dao của bước hiện ngay trên bảng: bước nào chưa chốt khuôn thấy liền. */}
                       <ChipKhuon
-                        can_khuon={r.requires_tooling}
+                        can_khuon={r.requires_tooling && !deLen}
                         khuon={chipKhuonTuDs(r.khuons)}
                       />
                     </button>
-                    {r.vat_tus.length > 0 && (
+                    {deLen && baiGhep && (onMoBaiGhep ? (
+                      <button type="button" className="khsx-ghep-bang__mo gb-lamchung" onClick={onMoBaiGhep}>
+                        Làm chung ở {baiGhep.ma}
+                      </button>
+                    ) : <span className="khsx-muted gb-lamchung">Làm chung ở {baiGhep.ma}</span>)}
+                    {!deLen && r.vat_tus.length > 0 && (
                       <button
                         type="button"
                         className="khsx-rt__vt"
@@ -932,9 +963,9 @@ export function LsxRoutingTable({
                           </span>
                         </>
                       ) : (
-                        <span className={tenTo ? "" : "khsx-muted"}>{tenTo || "chưa có bộ phận"}</span>
+                        <span className={(deLen ? deLen.to_ten : tenTo) ? "" : "khsx-muted"}>{(deLen ? deLen.to_ten : tenTo) || "chưa có bộ phận"}</span>
                       );
-                      return suaDuoc ? (
+                      return suaHang ? (
                         <button
                           type="button"
                           className="khsx-rt__o"
@@ -948,14 +979,12 @@ export function LsxRoutingTable({
                   </td>
                   <td className="khsx-rt__qty">
                     {/* Bước ngoài dòng giấy chỉ có đơn vị khi người lập lệnh tự khai ở ngăn bước. */}
-                    {!r.don_vi_vao && !r.don_vi_ra ? (
-                      <span className="khsx-muted">—</span>
-                    ) : (
+                    {!!(r.don_vi_vao || r.don_vi_ra) && (
                       <>
                         {/* Danh mục đổi sau khi tạo lệnh thì số đã lưu thành cũ: gạch số cũ, hiện số
                             mới. Không tự lưu, bấm "Lưu công đoạn" mới ghi. */}
                         <span className="khsx-rt__vr">
-                          {r.so_luong_vao_moi != null && (
+                          {!deLen && r.so_luong_vao_moi != null && (
                             <s className="khsx-rt__cu">{num(n(r.so_luong_vao))}</s>
                           )}
                           <span className="khsx-num">{num(vao)}</span>
@@ -963,7 +992,7 @@ export function LsxRoutingTable({
                           {!motDau && (
                             <>
                               <span className="khsx-rt__arrow" aria-label="ra">→</span>
-                              {r.so_luong_ra_moi != null && (
+                              {!deLen && r.so_luong_ra_moi != null && (
                                 <s className="khsx-rt__cu">{num(n(r.so_luong_ra))}</s>
                               )}
                               <span className="khsx-num">{num(ra)}</span>
@@ -971,9 +1000,15 @@ export function LsxRoutingTable({
                             </>
                           )}
                         </span>
-                        {(r.so_luong_vao_moi != null || r.so_luong_ra_moi != null) && (
+                        {/* Bước làm chung lấy số của bài, không phải số cũ của lệnh. */}
+                        {!deLen && (r.so_luong_vao_moi != null || r.so_luong_ra_moi != null) && (
                           <span className="khsx-rt__sub2 khsx-rt__lech">
-                            danh mục đã đổi, bấm Lưu công đoạn để chốt số mới
+                            danh mục đã đổi, bấm {nutLuu} để chốt số mới
+                          </span>
+                        )}
+                        {nhan > vao && vao > 0 && (
+                          <span className="khsx-rt__sub2">
+                            Nhận {num(nhan)} {dvNhan(r.don_vi_vao)}, dư {num(nhan - vao)}
                           </span>
                         )}
                         {/* Bước đổi đơn vị: nói luôn hệ số, không thì số ra là số từ trên trời. */}
@@ -995,19 +1030,19 @@ export function LsxRoutingTable({
                       vẫn kéo-thả được, Alt+↑↓ vẫn đổi thứ tự bằng bàn phím. */}
                   <td>
                     <div className="khsx-rt__acts">
-                      {(suaDuoc || r.ghi_chu) && (
+                      {(suaHang || r.ghi_chu) && (
                         <button
                           type="button"
                           className={`khsx-rt__btn khsx-rt__ghi${r.ghi_chu ? " is-co" : ""}`}
                           aria-label={r.ghi_chu ? `Ghi chú của bước ${i + 1}: ${r.ghi_chu}` : `Thêm ghi chú cho bước ${i + 1}`}
                           title={r.ghi_chu || "Thêm ghi chú"}
-                          disabled={!suaDuoc && !r.ghi_chu}
+                          disabled={!suaHang && !r.ghi_chu}
                           onClick={(e) => moO(e, r, "gc")}
                         >
                           <Icon name="edit" size={14} />
                         </button>
                       )}
-                      {suaDuoc && (
+                      {suaHang && (
                         <button
                           type="button"
                           className="khsx-rt__btn"
@@ -1039,7 +1074,7 @@ export function LsxRoutingTable({
         </div>
       )}
 
-      <div className="khsx-rt__foot">
+      {!trongBai && <div className="khsx-rt__foot">
         <p className="khsx-rt__summary">
           {soNgoai > 0 ? `${rows.length} công đoạn, trong đó ${soNgoai} bước gia công` : `${rows.length} công đoạn`}
         </p>
@@ -1058,7 +1093,7 @@ export function LsxRoutingTable({
             Lưu công đoạn
           </Button>
         )}
-      </div>
+      </div>}
 
       <p className="sr-only" aria-live="polite">{live}</p>
 
@@ -1070,11 +1105,11 @@ export function LsxRoutingTable({
           const chon = (f: () => void) => () => { setOMo(null); f(); };
           return (
             <PopoverO anchor={oMo.el} label={`Thao tác với bước ${idx + 1}`} role="menu" width={200} onDong={dongO}>
-              <button type="button" role="menuitem" className="popo__item" disabled={idx === 0}
+              <button type="button" role="menuitem" className="popo__item" disabled={keHien(idx, -1) < 0}
                 onClick={chon(() => move(idx, -1))}>
                 Chuyển lên
               </button>
-              <button type="button" role="menuitem" className="popo__item" disabled={idx === rows.length - 1}
+              <button type="button" role="menuitem" className="popo__item" disabled={keHien(idx, 1) < 0}
                 onClick={chon(() => move(idx, 1))}>
                 Chuyển xuống
               </button>
@@ -1097,7 +1132,7 @@ export function LsxRoutingTable({
                 className="khsx-textarea-std popo__ta"
                 rows={3}
                 value={r.ghi_chu}
-                readOnly={!suaDuoc}
+                readOnly={!suaDuoc || oBai(r)}
                 placeholder="vd: canh màu theo mẫu đã ký, kiểm tra keo..."
                 onChange={(e) => patch(r.key, { ghi_chu: e.target.value })}
               />
@@ -1203,7 +1238,8 @@ export function LsxRoutingTable({
           daiGiaCong={viTriTrongDai(rows, moBuoc)}
           trangThaiNgoai={trangThaiNgoai?.[rows[moBuoc].key] ?? null}
           dvChuoi={dvChuoi}
-          canUpdate={suaDuoc}
+          canUpdate={suaDuoc && !oBai(rows[moBuoc])}
+          nutLuu={nutLuu}
           onPatch={(p) => patch(rows[moBuoc].key, p)}
           onPatchLsx={onPatchLsx}
           onDoiCongDoan={(id) => doiCongDoan(rows[moBuoc].key, id, rows[moBuoc].ten)}
@@ -1211,8 +1247,8 @@ export function LsxRoutingTable({
           onDoiTo={(id) => doiBoPhan(rows[moBuoc].key, id)}
           tabDau={tabDau}
           onClose={dongDrawer}
-          onPrev={() => setMoBuoc(Math.max(moBuoc - 1, 0))}
-          onNext={() => setMoBuoc(Math.min(moBuoc + 1, rows.length - 1))}
+          onPrev={() => setMoBuoc(Math.max(keHien(moBuoc, -1), 0))}
+          onNext={() => setMoBuoc(Math.max(keHien(moBuoc, 1), moBuoc))}
         />
       )}
     </div>

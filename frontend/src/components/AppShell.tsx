@@ -862,6 +862,11 @@ export function AppShell() {
       const ma = e.codes.length === 1 ? `đơn ${e.codes[0]}` : `${e.codes.length} đơn`;
       pushToast(`🔔 ${e.nguoi_giao ?? "Bạn"} vừa giao ${ma} cho bạn phụ trách, xem ở tab Tạo lệnh`, "info");
       napBadge("tat_ca", reloadBadges);
+    } else if (e.type === "lsx_giao") {
+      // Đẩy ĐÍCH DANH tới người phụ trách; dòng mới và chấm tự hiện ở tab Lệnh sản xuất.
+      const ma = e.codes.length === 1 ? `lệnh ${e.codes[0]}` : `${e.codes.length} lệnh`;
+      pushToast(`🔔 ${e.nguoi_giao ?? "Người giao"} vừa giao ${ma} cho bạn phụ trách`, "info");
+      napBadge("tat_ca", reloadBadges);
     } else if (e.type === "lsx_tao_ho") {
       pushToast(`🔔 ${e.nguoi_tao ?? "Người giao"} đã tạo hộ ${e.so_lenh} lệnh của đơn ${e.code} bạn phụ trách`, "info");
       napBadge("tat_ca", reloadBadges);
@@ -1570,8 +1575,8 @@ export function AppShell() {
         return (
           <KeHoachSXPage
             navigate={navigate}
-            openOrderId={navParams?.openSxOrderId ?? null}
             openLsxId={navParams?.openLsxId ?? null}
+            openBaiGhepId={navParams?.openBaiGhepId ?? null}
             eventTick={tickCua("san_xuat", "ban_hang", "khvt")}
             dinhKemDem={lsxDinhKemDem}
             onBadgeStale={reloadBadges}

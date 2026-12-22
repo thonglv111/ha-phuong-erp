@@ -30,7 +30,7 @@ from ..models.lsx import (
 )
 from ..models.may_thiet_bi import MayThietBi
 from ..models.order import STATUS_ORDERED, Order
-from ..models.vat_lieu_kho import GiayNguyen, VatTuInAn
+from ..models.vat_lieu_kho import HANG_VAT_TU, GiayNguyen, VatTuInAn
 from .bai_ghep_graph import (
     Buoc as GBuoc, CanhGoc as GCanh, co_do_thi, kiem_gop,
     ung_vien_gop as _ung_vien_gop,
@@ -40,7 +40,7 @@ from .bien_cong_thuc import quy_cach_bien_bai
 from .chuan_bi_giay import DauVaoGiay, NguonChon
 from ._may_fit import LY_DO_GSM, LY_DO_KHO, LY_DO_SO_MAU, kiem_kha_nang
 from .bu_hao_engine import chuoi_nguoc_dv, hao_buoc
-from ..models.don_vi_do import TRAM_CAI, TRAM_TAY, TRAM_TO, TRAM_TO_NGUYEN
+from ..models.don_vi_do import TRAM_CAI, TRAM_CON, TRAM_TAY, TRAM_TO, TRAM_TO_NGUYEN
 from .dong_giay import ban_do_tram, don_vi_chuoi, tram_cua, tren_dong_giay
 from .thanh_phan_engine import (
     cau_to_sang_cai, dem_mau_cong_thuc, la_gap_tay, la_nhieu_to_roi, so_kem_moi_tay, so_mau_dan_xuat,
@@ -1141,6 +1141,12 @@ class BaiGhepService:
                 nguon_so_luong=nguon_so_luong,
             ))
 
+    def _goi_y_vat_tu(self, chung: BaiGhepCongDoan, qc_bien: dict) -> list[dict]:
+        """Lượng tính sẵn của VẬT TƯ KHÁC cho bước chung. Hàm của lệnh trả lẫn cả giấy, mà giấy và
+        vật tư đánh số riêng: tra theo `vat_tu_id` không lọc là mực số 1 lấy số tờ của giấy số 1."""
+        return [g for g in self._lsx_svc()._goi_y_luong_vat_tu(chung, qc_bien)
+                if g["hang_loai"] == HANG_VAT_TU]
+
     def _ap_dinh_muc_vat_tu(self, chung: BaiGhepCongDoan, qc_bien: dict) -> None:
         """Tính lại SỐ LƯỢNG các dòng vật tư `dinh_muc` của bước chung theo quy cách MỚI NHẤT.
 
@@ -1150,7 +1156,7 @@ class BaiGhepService:
             return
         goi_y = {
             g["vat_tu_id"]: g["so_luong"]
-            for g in self._lsx_svc()._goi_y_luong_vat_tu(chung, qc_bien)
+            for g in self._goi_y_vat_tu(chung, qc_bien)
         }
         for vt in chung.vat_tus:
             if vt.nguon_so_luong != NGUON_SL_DINH_MUC:
@@ -1194,6 +1200,13 @@ class BaiGhepService:
             "kieu_bu_hao": dm.kieu_bu_hao, "bac_bu_hao": dm.bac_bu_hao,
             "so_to_bu_hao": dm.so_to_bu_hao,
         }
+
+    @staticmethod
+    def _hao_go_tay(bg: BaiGhep) -> int | None:
+        """Bù hao người lập lệnh gõ cho cả bài, đếm bằng tờ in. None = để trống, máy tính."""
+        if bg.hao_hut_setup is None and bg.hao_hut_chay is None:
+            return None
+        return int(bg.hao_hut_setup or 0) + int(bg.hao_hut_chay or 0)
 
     def _hao_o_bac(self, cong_doan_id: int | None, sl: float) -> tuple[float, float]:
         """`(cố định, %)` của một công đoạn, tra ở bậc `sl` — ĐÚNG đơn vị của bước.
@@ -1245,10 +1258,14 @@ class BaiGhepService:
                 ).get((TRAM_TO_NGUYEN, TRAM_TO)))
                 break
         to_cai = tong if tong > 0 else 1.0
+        so_con = float(max(sum(int(tv.so_con_tren_to or 0) for tv in bg.thanh_viens), 1))
         # Khoá theo TRẠM (giống `LsxService._he_so_cau`) — nơi tra phải dịch mã qua `tram_cua`.
         return {
             (TRAM_TO, TRAM_CAI): to_cai,
             (TRAM_TO_NGUYEN, TRAM_TO): max(xa, 1.0),
+            # Đường DÀI qua `con` (bế ra mảnh cắt), cùng luật bảo toàn tích với cầu của lệnh.
+            (TRAM_TO, TRAM_CON): so_con,
+            (TRAM_CON, TRAM_CAI): to_cai / so_con,
             # Đường DÀI của sách (gấp → bắt tay + vào keo). Gấp không sinh không mất tờ nên cầu
             # đầu là 1, cầu sau lấy lại nguyên cầu tắt — tích hai cầu luôn bằng `to → cai`.
             (TRAM_TO, TRAM_TAY): 1.0,
@@ -1352,7 +1369,7 @@ class BaiGhepService:
         # Bậc tra theo `ra` của CHÍNH bước đó (đúng đơn vị của nó), không tra mọi bước bằng số tờ:
         # bước bế đếm CON thì bậc của nó là số con, giống hệt engine tính giá.
         cau = self._cau_quy_doi(bg, lsx_map)
-        hang, _cb = self._chuoi_chung(bg, chungs, so_to_tot, cau)
+        hang, _cb = self._chuoi_chung(bg, chungs, so_to_tot, cau, theo_danh_muc=True)
         hao_setup = hao_chay = 0.0
         hao_theo_buoc: list[dict] = []   # T4: breakdown hao đề xuất per bước (In 150 + Cán 50…)
         for c in chungs:
@@ -1368,10 +1385,8 @@ class BaiGhepService:
         # NULL = chưa ai khai → lấy số máy đề xuất. Khai rồi (kể cả khai 0) → tôn trọng đúng số
         # người gõ: "chạy đúng số, không bù" là một quyết định hợp lệ, trước đây `or hao_de_xuat`
         # nuốt mất vì 0 rơi vào nhánh falsy.
-        da_khai = bg.hao_hut_setup is not None or bg.hao_hut_chay is not None
-        hao_ap_dung = (
-            int(bg.hao_hut_setup or 0) + int(bg.hao_hut_chay or 0) if da_khai else int(hao_de_xuat)
-        )
+        go_tay = self._hao_go_tay(bg)
+        hao_ap_dung = int(hao_de_xuat) if go_tay is None else go_tay
         # `tong_to` và `to_nguyen_can` cùng nghĩa "tờ phải cấp", chỉ khác đơn vị (tờ in ↔ tờ
         # nguyên) — nên phải cùng một cơ sở hao. Trước đây `tong_to` chỉ cộng hao khai tay còn
         # `to_nguyen_can` cộng `hao_ap_dung`: bài chưa khai hao thì hai số nói hai chuyện.
@@ -1508,8 +1523,9 @@ class BaiGhepService:
             # Bước BỊ ĐÈ: lấy số của LƯỢT CHUNG, KHÔNG lấy nhu cầu riêng của lệnh. Lệnh nhỏ trong
             # bài cần 4.000 tờ nhưng bài chạy 5.075 tờ thì nó THẬT SỰ nhận 5.075 — để nguyên số
             # 4.000 trên thẻ là thẻ đá nhau với chính chip "dư tờ 1.075" ngay bên cạnh.
-            # Tờ thì dùng chung nguyên vẹn; qua cầu `to → cai` mới nhân `cai_moi_to` của lệnh này.
-            hs_lenh = self._cai_moi_to(l, con)
+            # Tờ thì dùng chung nguyên vẹn; đổi đơn vị thì nhân đúng cầu của lệnh này (xả giấy là
+            # số mảnh xả, bế là số con của lệnh).
+            cau_lenh = svc._he_so_cau(l, so_con=con or None)
             de = {}
             for cd in buoc:
                 g = de_len.get(cd.step_key)
@@ -1519,7 +1535,8 @@ class BaiGhepService:
                 doi = h["dv_vao"] != h["dv_ra"]
                 de[cd.step_key] = {
                     "so_luong_vao": h["vao"],
-                    "so_luong_ra": h["ra_quy"] * hs_lenh if doi else h["ra"],
+                    "so_luong_ra": (h["ra_quy"] * (_f(cau_lenh.get((h.get("tram_vao"), h.get("tram_ra")))) or 1.0)
+                                    if doi else h["ra"]),
                     "hao_hut": h["hao"],
                 }
 
@@ -1597,6 +1614,7 @@ class BaiGhepService:
 
     def _chuoi_chung(
         self, bg: BaiGhep, chungs: list[BaiGhepCongDoan], so_to_tot: int, cau: dict,
+        *, theo_danh_muc: bool = False,
     ) -> tuple[dict[int, dict], list[str]]:
         """`bước chung → {vao, ra, hao, dv_vao, dv_ra}` + cảnh báo, chạy NGƯỢC từ điểm toả.
 
@@ -1608,6 +1626,10 @@ class BaiGhepService:
 
         Một nguồn duy nhất cho cả thẻ sơ đồ, cửa ghi số, và màn lệnh — ba chỗ tự tính riêng là ba
         con số lệch nhau.
+
+        Bù hao GÕ TAY của bài thay toàn bộ hao danh mục của các bước chung và nằm ở bước In, để số
+        kho cấp (`to_nguyen_can`) đúng bằng số vào của bước chung đầu. `theo_danh_muc=True` bỏ qua số
+        gõ tay — chỉ dùng để tính số máy đề xuất.
         """
         if not chungs:
             return {}, []
@@ -1627,11 +1649,22 @@ class BaiGhepService:
         # thì không khớp — ăn hệ số 1 và số tờ của cả bài sai (xem `bu_hao_engine.chuoi_nguoc_dv`).
         dv_to_bai = don_vi_chuoi(tren_giay, tram)["to"]
         dvs = [(c, c.don_vi_vao or dv_to_bai, c.don_vi_ra or dv_to_bai) for c in tren_giay]
+        go_tay = None if theo_danh_muc else self._hao_go_tay(bg)
         buoc = [
-            {"cd": self._quy_tac_hao(c.cong_doan_id), "ten": c.ten, "dv_vao": dv_v, "dv_ra": dv_r,
+            {"cd": self._quy_tac_hao(c.cong_doan_id) if go_tay is None else {},
+             "ten": c.ten, "dv_vao": dv_v, "dv_ra": dv_r,
              "tram_vao": tram_cua(dv_v, tram) or dv_v, "tram_ra": tram_cua(dv_r, tram) or dv_r}
             for (c, dv_v, dv_r) in dvs
         ]
+        if go_tay is not None:
+            neo = max((i for i, c in enumerate(tren_giay) if c.nhom == NHOM_PRINT),
+                      default=len(buoc) - 1)
+            # Ô bù hao đếm TỜ IN, còn hao cố định của bước đếm ở đơn vị VÀO của bước đó.
+            tv = buoc[neo]["tram_vao"]
+            doi = 1.0 if tv == TRAM_TO else (
+                1.0 / (_f(cau.get((TRAM_TO_NGUYEN, TRAM_TO))) or 1.0) if tv == TRAM_TO_NGUYEN
+                else _f(cau.get((TRAM_TO, tv))) or 1.0)
+            buoc[neo]["cd"] = {"kieu_bu_hao": "co_dinh", "so_to_bu_hao": go_tay * doi}
         # Đích của chuỗi chung: điểm toả phải nhận đủ `so_to_tot` TỜ. Bước chung cuối nhả đơn vị
         # gì thì quy đích về đơn vị đó trước — giống `to_can` của engine tính giá.
         tram_cuoi = buoc[-1]["tram_ra"]
@@ -1650,8 +1683,16 @@ class BaiGhepService:
             ket[c.id] = {
                 **h, "vao": float(vao), "ra": float(tran_len(h["ra"])),
                 "he_so": hs, "ra_quy": float(ra_quy), "hao": float(vao - ra_quy),
+                # % hao của bước, tra bậc theo `ra` như `chuoi_nguoc_dv`. Gõ tay là số tờ, không có %.
+                "pct": self._hao_o_bac(c.cong_doan_id, h["ra"])[1] if go_tay is None else 0.0,
                 "canh_bao": [],
             }
+            if go_tay is not None and bg.trang_thai == TT_DA_PHAT_HANH and _f(c.so_luong_vao) > 0:
+                # Bài đã phát hành: xưởng làm theo số đã ghi, không tính lại.
+                hs = _f(c.he_so_quy_doi) or hs
+                ket[c.id].update(vao=_f(c.so_luong_vao), ra=_f(c.so_luong_ra), hao=_f(c.hao_hut),
+                                 he_so=hs, ra_quy=float(tran_len(_f(c.so_luong_ra) / hs)),
+                                 pct=_f(c.hao_hut_pct))
         # Cảnh báo đơn vị gắn ĐÚNG bước liên quan (không dán chung lên mọi thẻ): ranh giới đứt
         # giữa hai bước liền kề → gắn cho cả hai; đổi đơn vị mà thiếu hệ số → gắn cho chính bước đó.
         for (a, _av, a_r), (b, b_v, _br) in zip(dvs, dvs[1:]):
@@ -1691,13 +1732,11 @@ class BaiGhepService:
             h = hang.get(c.id)
             if h is None:
                 continue
-            # Bậc bù hao tra theo `ra` — ĐÚNG đơn vị của bước, giống `chuoi_nguoc_dv` vừa chạy.
-            _fixed, pct = self._hao_o_bac(c.cong_doan_id, h["ra"])
             c.so_luong_vao = h["vao"]
             c.so_luong_ra = h["ra"]
             c.he_so_quy_doi = h["he_so"]
             c.hao_hut = h["hao"]
-            c.hao_hut_pct = pct
+            c.hao_hut_pct = h["pct"]
         # Bước NGOÀI dòng giấy (ghi kẽm, phơi bản…) không có số ở cấp bài: `buoc_ngoai_dong` (tính
         # từ `cong_thuc_san_luong` của công đoạn) GỠ 18/09/2026 (mg `0324`). Ở lệnh, số ấy do người
         # lập lệnh tự khai; bài ghép không có ô khai nên bước đó đứng ở số đang có.
@@ -1757,7 +1796,7 @@ class BaiGhepService:
             tren_giay = hh is not None
             if tren_giay:
                 h = hh
-                _fixed, pct = self._hao_o_bac(c.cong_doan_id, h["ra"])
+                pct = h["pct"]
             else:
                 h = {"vao": 0.0, "ra": 0.0, "hao": 0.0, "he_so": 1.0, "ra_quy": None,
                      "canh_bao": []}
@@ -1826,7 +1865,7 @@ class BaiGhepService:
                 # GHÉP) thay `{}`: công thức ăn `so_kem`/`so_mau`/khổ tờ ghép ra số thật; công thức
                 # cần biến riêng-từng-lệnh (`so_luong`, `dai_tp`…) vẫn báo tịt qua `ly_do` vì các
                 # biến đó = 0 theo `BIEN_KHONG_CO_O_BAI`, không mượn số của một thành viên bất kỳ.
-                "vat_tu_goi_y": self._lsx_svc()._goi_y_luong_vat_tu(c, qc_bien),
+                "vat_tu_goi_y": self._goi_y_vat_tu(c, qc_bien),
                 "khuon_ids": c.khuon_ids,
                 "ghi_chu": c.ghi_chu,
                 "thanh_vien": ds,

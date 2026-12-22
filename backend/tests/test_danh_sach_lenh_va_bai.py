@@ -220,12 +220,20 @@ def test_so_cau_sql_khong_tang_theo_so_dong(client):
 
 
 def test_chua_co_lenh_va_tao(client):
+    from app.models.customer import Customer
+    from app.models.order import Order
+
     ids = _nen()
     du = _du_lieu(ids)
     h = _login(client, "ds_giao")
     db = SessionLocal()
     try:
         don, d = _don(db, "DH-DS-3", so_dong=2, chu=ids["giao_minh"])
+        khach = Customer(code="KH-DS-3", name="Khách chưa có lệnh")
+        db.add(khach)
+        db.flush()
+        db.get(Order, don).customer_id = khach.id
+        db.commit()
     finally:
         db.close()
 
@@ -234,7 +242,14 @@ def test_chua_co_lenh_va_tao(client):
     assert [(x["order_line_id"], x["order_no"], x["so_luong_dat"]) for x in r.json()["dong"]] == [
         (d[0], "DH-DS-3", 10), (d[1], "DH-DS-3", 10)]
     assert r.json()["tong"] == 2
+    assert all(x["created_at"] for x in r.json()["dong"])
     assert _ds(client, h, tab="cho")["dem"]["chua_co_lenh"] == 2
+    # Ô lọc khách của chip này lấy từ chính các dòng đơn chưa có lệnh.
+    k = client.get("/api/lsx/chua-co-lenh/khach-loc", headers=h)
+    assert k.status_code == 200, k.text
+    assert [x["so"] for x in k.json()] == [2]
+    loc = client.get("/api/lsx/chua-co-lenh", headers=h, params={"customer_id": k.json()[0]["id"]})
+    assert loc.json()["tong"] == 2
 
     r = client.post("/api/lsx/tao-tu-dong-don", headers=h, json={"order_line_ids": d})
     assert r.status_code == 200, r.text
@@ -253,3 +268,53 @@ def test_chua_co_lenh_va_tao(client):
     assert client.delete(f"/api/lsx/{moi[0].id}", headers=_login(client, "admin", "admin123")
                          ).status_code in (200, 204)
     assert client.get("/api/lsx/chua-co-lenh", headers=h).json()["tong"] == 1
+
+
+def _loc(client, h, o: str, tab: str) -> dict[str, int]:
+    r = client.get(f"/api/lsx/danh-sach/{o}", headers=h, params={"tab": tab})
+    assert r.status_code == 200, r.text
+    return {x["ten"]: x["so"] for x in r.json()}
+
+
+def test_nguon_o_loc_khach_nguoi_don_theo_dung_tab(client):
+    """Ô lọc đếm ĐƠN VỊ (bài tính một), đúng những dòng tab đó đang bày; bấm chọn ra đúng số ấy."""
+    from app.models.customer import Customer
+    from app.models.order import Order
+
+    ids = _nen()
+    du = _du_lieu(ids)
+    db = SessionLocal()
+    try:
+        k1 = Customer(code="KH-DS-1", name="Khách bài")
+        k2 = Customer(code="KH-DS-2", name="Khách lẻ")
+        db.add_all([k1, k2])
+        db.flush()
+        db.get(Order, du["don"]).customer_id = k1.id
+        don2, d2 = _don(db, "DH-DS-K2", chu=ids["lam"])
+        db.get(Order, don2).customer_id = k2.id
+        # Lệnh khách 2 vào CÙNG bài: bài đếm cho cả hai khách.
+        moi = _lenh(db, "LSX-DS-K2", don2, d2[0], ten="Hộp khách hai")
+        db.add(BaiGhepThanhVien(bai_ghep_id=du["bai"], lsx_id=moi, so_con_tren_to=0))
+        db.commit()
+        k1_id, k2_id = k1.id, k2.id
+    finally:
+        db.close()
+
+    h = _login(client, "ds_giao")
+    assert _loc(client, h, "khach-loc", "cho") == {"Khách bài": 2, "Khách lẻ": 1}
+    assert _ds(client, h, tab="cho", customer_id=k1_id)["tong"] == 2
+    assert _ds(client, h, tab="cho", customer_id=k2_id)["tong"] == 1
+    assert _loc(client, h, "phu-trach-loc", "cho") == {}
+    assert _loc(client, h, "khach-loc", "lenh") == {"Khách bài": 2}
+    assert list(_loc(client, h, "phu-trach-loc", "lenh").values()) == [2]
+    assert _loc(client, h, "don-loc", "lenh") == {"DH-DS-1": 2}
+    assert _ds(client, h, tab="lenh", order_id=du["don"])["tong"] == 2
+    assert _ds(client, h, tab="lenh", order_id=don2)["tong"] == 0
+    assert _ds(client, h, tab="lenh", gia_cong="tron_goi")["tong"] == 0
+
+    # Đúng phạm vi: hàng chờ chỉ cho người giao; người giao phạm vi Của tôi thấy cả bài có đơn mình.
+    hl = _login(client, "ds_lam")
+    for o in ("khach-loc", "phu-trach-loc", "don-loc"):
+        assert client.get(f"/api/lsx/danh-sach/{o}", headers=hl, params={"tab": "cho"}).status_code == 403
+    assert _loc(client, _login(client, "ds_lam2"), "khach-loc", "lenh") == {}
+    assert _loc(client, _login(client, "ds_giao_minh"), "khach-loc", "cho") == {"Khách bài": 2, "Khách lẻ": 1}

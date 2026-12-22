@@ -23,9 +23,11 @@ interface Props {
   /** Đổi giá trị ⇒ tải lại (vd sau khi lưu chuỗi công đoạn, số tờ cần đổi). */
   phienBan: string | number;
   onDoi: (lsx: LsxDetail) => void;
+  /** Lệnh nằm trong bài ghép: giấy do bài lo với số khác, nên không hiện tồn / cần của riêng lệnh. */
+  trongBai?: boolean;
 }
 
-export function KhoiVatLieu({ lsxId, token, khoaNgoai, phienBan, onDoi }: Props) {
+export function KhoiVatLieu({ lsxId, token, khoaNgoai, phienBan, onDoi, trongBai = false }: Props) {
   const [data, setData] = useState<VatLieuDauVao | null>(null);
   const [mo, setMo] = useState<"giay" | "song" | null>(null);
   const [dang, setDang] = useState(false);
@@ -73,7 +75,7 @@ export function KhoiVatLieu({ lsxId, token, khoaNgoai, phienBan, onDoi }: Props)
 
   const dong = (k: "giay" | "song", m: VatLieuDauVaoMon) => {
     const p = m.dang_lay;
-    const tat = !!khoa || dang || m.tu_khai;
+    const tat = trongBai || !!khoa || dang || m.tu_khai;
     return (
       <tr key={k}>
         <td>
@@ -177,7 +179,7 @@ export function KhoiVatLieu({ lsxId, token, khoaNgoai, phienBan, onDoi }: Props)
             </span>
           )}
         </td>
-        <td className="is-phai">
+        {!trongBai && <td className="is-phai">
           {p && (p.ton >= p.can ? (
             <span className="khsx-vl__so">{so(p.ton)} / {so(p.can)} {dv(p.don_vi)}</span>
           ) : (
@@ -186,7 +188,7 @@ export function KhoiVatLieu({ lsxId, token, khoaNgoai, phienBan, onDoi }: Props)
               <span className="khsx-vl__thieu">thiếu {so(p.can - p.ton)}</span>
             </>
           ))}
-        </td>
+        </td>}
       </tr>
     );
   };
@@ -202,7 +204,7 @@ export function KhoiVatLieu({ lsxId, token, khoaNgoai, phienBan, onDoi }: Props)
               <th>Lấy ở kho</th>
               <th>Chuẩn bị</th>
               <th>Vào bước</th>
-              <th className="is-phai">Tồn / cần</th>
+              {!trongBai && <th className="is-phai">Tồn / cần</th>}
             </tr>
           </thead>
           <tbody>
@@ -211,7 +213,7 @@ export function KhoiVatLieu({ lsxId, token, khoaNgoai, phienBan, onDoi }: Props)
           </tbody>
         </table>
       </div>
-      {khoa && <div className="khsx-vl__khoa">{khoa}</div>}
+      {khoa && !trongBai && <div className="khsx-vl__khoa">{khoa}</div>}
       {loi && <div className="khsx-note-banner khsx-note-banner--error" role="alert">{loi}</div>}
     </div>
   );

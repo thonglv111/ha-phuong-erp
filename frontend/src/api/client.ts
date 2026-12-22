@@ -575,6 +575,8 @@ export type QuoteEvent =
   | { type: "don_giao_lam_lenh"; codes: string[]; nguoi_giao?: string }
   // Người giao tạo hộ lệnh của đơn đã giao cho mình — đẩy đích danh tới người được giao.
   | { type: "lsx_tao_ho"; code: string; so_lenh: number; nguoi_tao?: string }
+  // Giao thẳng từng lệnh (12/2026): `codes` là mã lệnh. Đẩy ĐÍCH DANH tới người được giao.
+  | { type: "lsx_giao"; codes: string[]; nguoi_giao?: string }
   // Thêm/xoá tệp đính kèm của một lệnh — chỉ màn chi tiết đúng lệnh đó tải lại danh sách tệp.
   | { type: "lsx_dinh_kem_changed"; lsx_id: number }
   // Bài ghép tạo/sửa/xoá → hàng chờ ghép + danh sách bài ghép cập nhật ngay (không cần refresh).
@@ -985,6 +987,11 @@ export interface BaiGhepSoDoNode {
 }
 /** Một lượt chạy CHUNG — thẻ trải ngang, nhánh tụ vào trái và toả ra phải. */
 export interface BaiGhepSoDoBuocChung {
+  /** Ba nguồn ô chọn, chỉ `/api/lsx/bai-ghep/{id}/so-do` trả. */
+  bo_phan_chon?: { id: number; ten: string; so_nhom: number }[];
+  requires_tooling?: boolean;
+  tooling_types?: string[];
+  khuon_ids?: number[];
   /** `id` của bai_ghep_cong_doan — dùng NEO NHÃN (TagPicker). Ổn định như `step_key`. */
   id: number;
   step_key: string; ten: string; nhom: string | null; cong_doan_id: number | null;
@@ -10273,6 +10280,8 @@ export interface OrderListOut {
   tong_coc?: number;
 }
 export interface OrderDetail extends OrderRow {
+  /** Chỉ có sau lúc huỷ: lệnh nào còn nằm lại xưởng và phải làm gì với nó. */
+  canh_bao_huy?: string[];
   /** Người liên hệ của khách cho đơn (chép từ báo giá; đơn thương mại chọn tay). */
   contact_id?: number | null;
   contact_name?: string | null;

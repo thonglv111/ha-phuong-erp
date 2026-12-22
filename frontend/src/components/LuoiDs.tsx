@@ -682,6 +682,8 @@ export function CuonLuoi({ ghim = 0, children }: { ghim?: number; children: Reac
       raf = 0;
       const bang = k.querySelector("table");
       const dau = k.querySelector("thead");
+      // Còn cột khuất bên phải thì mép phải mờ dần (luoi-ds.css); thẻ điện thoại không cuộn nên không có.
+      k.classList.toggle("is-con-phai", k.scrollWidth - k.clientWidth - k.scrollLeft > 2);
       if (!bang || !dau) return;
       // Không dùng `instanceof Window`: jsdom (vitest) có `Window` khác `window` nên phép thử sai.
       const tren = khung instanceof HTMLElement ? khung.getBoundingClientRect().top : 0;
@@ -695,7 +697,10 @@ export function CuonLuoi({ ghim = 0, children }: { ghim?: number; children: Reac
     const nghe = () => {
       if (!raf) raf = requestAnimationFrame(tinh);
     };
-    const ngang = () => k.classList.toggle("is-cuon-ngang", k.scrollLeft > 0);
+    const ngang = () => {
+      k.classList.toggle("is-cuon-ngang", k.scrollLeft > 0);
+      k.classList.toggle("is-con-phai", k.scrollWidth - k.clientWidth - k.scrollLeft > 2);
+    };
     tinhRef.current = nghe;
     khung.addEventListener("scroll", nghe, { passive: true });
     const doiCo = () => {

@@ -470,7 +470,6 @@
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(8px);
   border: 1px solid #e2e8f0;
-  border-left: 4px solid var(--mau-nhanh, #0284c7);
   box-shadow: 
     0 6px 18px rgba(15, 23, 42, 0.06),
     0 2px 4px rgba(15, 23, 42, 0.03);
@@ -552,7 +551,6 @@
   padding: 8px 12px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-left: 5px solid var(--mau-nhanh, #0284c7);
   border-radius: 14px;
   font-size: 12px;
   cursor: move;
@@ -649,8 +647,6 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  border-left-width: 1px;
-  border-right: 5px solid #059669;
   background: #f0fdf4;
 }
 .bgsd-pill-status {
@@ -1335,13 +1331,19 @@
 /* Thẻ của một lượt chạy CHUNG — trải dọc qua các nhánh nó đè lên, nên nhánh tự tụ vào trái và
    toả ra phải mà không cần vẽ thêm khung gì. */
 .bgsd-gang {
-  border-top-color: var(--rust, #c25e38);
   box-shadow: 0 6px 20px rgba(194, 94, 56, 0.16);
   display: flex;
   flex-direction: column;
   z-index: 6;
 }
 .bgsd-gang .dag-node__body { flex: 1; }
+/* Cả thẻ lệnh đã là vùng bấm chọn: mã lệnh không cần sàn 44px, giữ sàn thì thẻ cao cố định bị cắt chữ. */
+:root .shell__content .bgsd-canvas .bgsd-card-branch .bgsd-node-title-btn { min-height: 0; }
+/* Thẻ viền đều bốn cạnh; màu của lệnh nằm ở ô vuông nhỏ cạnh mã, như bảng công đoạn. */
+.bgsd-canvas .dag-node { border-top: 1px solid rgba(226, 232, 240, 0.95); }
+.bgsd-canvas .dag-node.is-chon-gop { border-color: var(--rust, #c25e38); }
+.bgsd-canvas .bgsd__cham { flex: none; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; }
+.bgsd-canvas .bgsd-gang__chams .bgsd__cham { margin-right: 0; }
 .bgsd-gang__chams { display: inline-flex; gap: 3px; margin-right: 2px; flex: 0 0 auto; }
 
 /* Nút sửa/tách chỉ hiện khi RÊ CHUỘT hoặc khi thẻ đang được chọn/focus — thẻ chung vốn đã chật
@@ -1401,7 +1403,6 @@
 }
 .bgsd-step.is-mo { opacity: 0.32; }
 .bgsd-step.is-mo:hover { opacity: 0.5; }
-.bgsd-step.is-chon-gop { border-top-color: var(--rust, #c25e38); }
 
 /* Thanh nổi đáy khung khi đang chọn — nói rõ đang chọn mấy bước, công đoạn nào. */
 .bgsd-selbar {

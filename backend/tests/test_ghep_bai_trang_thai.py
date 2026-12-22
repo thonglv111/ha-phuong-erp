@@ -11,12 +11,14 @@ from sqlalchemy import delete, select
 
 from app import db_migrations
 from app.db import SessionLocal
+from app.models.audit import AuditLog
 from app.models.bai_ghep import BaiGhep, BaiGhepThanhVien
 from app.models.bai_ghep_cong_doan import BaiGhepCongDoan
 from app.models.cong_doan import CongDoan
+from app.models.department import Department
 from app.models.khuon_be import KhuonBe
 from app.models.lsx import (
-    TT_CHO_BO_SUNG, TT_DA_LAP_KE_HOACH, TT_DA_PHAT_HANH, TT_NHAP, TT_SAN_SANG, Lsx, LsxCongDoan,
+    TT_CHO_BO_SUNG, TT_DA_DONG, TT_DA_LAP_KE_HOACH, TT_DA_PHAT_HANH, TT_NHAP, TT_SAN_SANG, Lsx, LsxCongDoan,
 )
 from app.models.notification import Notification
 from app.models.order import Order
@@ -292,7 +294,9 @@ def test_huy_don_bai_dang_giu_cho_thi_lenh_nam_lai_va_bao_nguoi_phu_trach(client
     r = _huy_don(client, ids["don"])
     assert r.status_code == 200, r.text
     assert _con([a, b]) == [True, True]
-    assert any(f"LSX-GB-1" in c and bai["ma"] in c for c in r.json()["canh_bao_huy"]), r.text
+    assert r.json()["canh_bao_huy"] == [
+        f"{ma} còn trong {bai['ma']}. Bài đang giữ chỗ vật tư, nhả chỗ rồi rút lệnh."
+        for ma in ("LSX-GB-1", "LSX-GB-2")]
     db = SessionLocal()
     try:
         assert db.get(BaiGhep, bai["id"]).giu_cho_bat is True
@@ -319,8 +323,9 @@ def test_huy_don_giu_lenh_da_phat_hanh_va_lenh_khong_go_duoc(client):
     r = _huy_don(client, ids["don"])
     assert r.status_code == 200, r.text
     assert _con([ph, ket, le]) == [True, True, False]
-    cb = r.json()["canh_bao_huy"]
-    assert len(cb) == 1 and "LSX-GB-2" in cb[0] and "DNX-TT-1" in cb[0], cb
+    assert r.json()["canh_bao_huy"] == [
+        "LSX-GB-1 đã phát hành, giữ nguyên.",
+        "LSX-GB-2 đã có yêu cầu xuất kho DNX-TT-1 còn hiệu lực. Huỷ yêu cầu đó rồi xoá lệnh."]
     db = SessionLocal()
     try:
         assert db.get(Order, ids["don"]).status == "cancelled"
@@ -482,7 +487,80 @@ def test_huy_don_khong_xoa_duoc_thi_noi_ly_do_va_noi_da_rut_khoi_bai(client, mon
     r = _huy_don(client, ids["don"])
     assert r.status_code == 200, r.text
     cb = {x.split()[0]: x for x in r.json()["canh_bao_huy"]}
-    assert cb["LSX-GB-3"] == "LSX-GB-3 còn nguyên: Lệnh đã lập kế hoạch — gỡ kế hoạch trước khi xoá", cb
+    assert cb["LSX-GB-3"] == (
+        "LSX-GB-3 chưa xoá được. Lệnh đã lập kế hoạch. Gỡ kế hoạch trước khi xoá."), cb
     da_rut = [x for x in cb.values() if "đã rút khỏi" in x]
-    assert da_rut and all(bai["ma"] in x and "gỡ kế hoạch" in x and "còn nguyên" not in x
+    assert da_rut and all(bai["ma"] in x and "Gỡ kế hoạch" in x and "—" not in x
                           for x in da_rut), cb
+
+
+def test_huy_don_neu_lenh_da_lap_va_da_phat_hanh_khong_neu_lenh_da_dong(client):
+    ids, h, (a, b), bai = _bai_du(client)
+    dong = _du(ids, 3)
+    db = SessionLocal()
+    try:
+        db.get(Lsx, a).trang_thai = TT_DA_LAP_KE_HOACH
+        db.get(Lsx, b).trang_thai = TT_DA_PHAT_HANH
+        db.get(BaiGhep, bai["id"]).trang_thai = TT_DA_LAP_KE_HOACH
+        db.get(Lsx, dong).trang_thai = TT_DA_DONG
+        db.commit()
+    finally:
+        db.close()
+    r = _huy_don(client, ids["don"])
+    assert r.status_code == 200, r.text
+    cau = ["LSX-GB-1 đã lập kế hoạch, giữ nguyên.", "LSX-GB-2 đã phát hành, giữ nguyên."]
+    assert r.json()["canh_bao_huy"] == cau
+    assert _trang_thai(bai["id"], [a, b, dong])[1] == [
+        TT_DA_LAP_KE_HOACH, TT_DA_PHAT_HANH, TT_DA_DONG]
+    db = SessionLocal()
+    try:
+        ghi = db.scalars(select(AuditLog.detail).where(
+            AuditLog.action == "cancel_order", AuditLog.target == f"order:{ids['don']}")).all()
+        assert all(any(c in x for x in ghi) for c in cau), ghi
+    finally:
+        db.close()
+
+# --- Trang bài: số liệu để sửa bước chung -----------------------------------------
+
+def test_so_do_tra_bo_phan_va_loai_khuon_cua_buoc_chung(client):
+    ids, h, _lsx_ids, bai = _bai_du(client)
+    db = SessionLocal()
+    try:
+        khoi = Department(name="Khối sản xuất ghép bài", code="KSX-GB", la_san_xuat=True)
+        db.add(khoi)
+        db.flush()
+        db.get(Department, ids["phong"]).parent_id = khoi.id
+        cd = db.get(CongDoan, ids["GB-IN"])
+        cd.department_ids = [ids["phong"]]
+        cd.requires_tooling, cd.tooling_types = True, ["khuon_be"]
+        db.commit()
+    finally:
+        db.close()
+    sd = _ok(client.get(f"{API}/{bai['id']}/so-do", headers=h))
+    buoc = next(g for g in sd["gop"] if g["cong_doan_id"] == ids["GB-IN"])
+    assert [b["id"] for b in buoc["bo_phan_chon"]] == [ids["phong"]]
+    assert buoc["bo_phan_chon"][0]["ten"] == "Phòng ghép bài"
+    assert buoc["requires_tooling"] is True and buoc["tooling_types"] == ["khuon_be"]
+
+
+def test_chi_tiet_bai_noi_dang_giu_cho(client):
+    _ids, h, _lsx_ids, bai = _bai_du(client)
+    assert bai["giu_cho_bat"] is False
+    db = SessionLocal()
+    try:
+        db.get(BaiGhep, bai["id"]).giu_cho_bat = True
+        db.commit()
+    finally:
+        db.close()
+    assert _ok(client.get(f"{API}/{bai['id']}", headers=h))["giu_cho_bat"] is True
+
+
+def test_sua_buoc_chung_bang_moc_cu_thi_bao_tai_lai(client):
+    ids, h, _lsx_ids, bai = _bai_du(client)
+    sd = _ok(client.get(f"{API}/{bai['id']}/so-do", headers=h))
+    key = next(g["step_key"] for g in sd["gop"] if g["cong_doan_id"] == ids["GB-IN"])
+    url = f"{API}/{bai['id']}/buoc/{key}"
+    moi = _ok(client.put(url, headers=h, json={"ghi_chu": "một", "updated_at": bai["updated_at"]}))
+    r = client.put(url, headers=h, json={"ghi_chu": "hai", "updated_at": bai["updated_at"]})
+    assert r.status_code == 409 and "tải lại" in r.json()["detail"]
+    _ok(client.put(url, headers=h, json={"ghi_chu": "hai", "updated_at": moi["updated_at"]}))

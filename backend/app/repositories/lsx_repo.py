@@ -18,6 +18,7 @@ from ..models.lsx import (
     LOAI_MOI, TRANG_THAI_LSX, TRANG_THAI_SUA_DUOC, TT_CHO_BO_SUNG, TT_NHAP, Lsx, LsxCongDoan,
     LsxCongDoanPhuThuoc, LsxCongDoanVatTu,
 )
+from ..models.user import User
 from ..models.order import SOURCE_THUONG_MAI, STATUS_ORDERED, Order, OrderLine
 from ..models.vat_lieu_kho import LOAI_SONG, GiayNguyen
 from .catalog_base import SIZE_TRAN
@@ -544,7 +545,8 @@ class LsxRepository:
     def dk_loc_danh_sach(
         self, *, q: str | None = None, customer_id: int | None = None,
         nguoi_phu_trach_id: int | None = None, tu_ngay: date | None = None,
-        den_ngay: date | None = None, moc: str = "tao",
+        den_ngay: date | None = None, moc: str = "tao", order_id: int | None = None,
+        gia_cong: str | None = None,
     ) -> list:
         """Thanh lọc — áp ở mức MỘT lệnh (cùng một lệnh phải khớp hết)."""
         conds: list = []
@@ -556,9 +558,43 @@ class LsxRepository:
             conds.append(Order.customer_id == customer_id)
         if nguoi_phu_trach_id is not None:
             conds.append(Lsx.nguoi_phu_trach_id == nguoi_phu_trach_id)
+        if order_id is not None:
+            conds.append(Lsx.order_id == order_id)
+        if gia_cong:
+            from .thue_gia_cong_repo import lsx_ids_loc_thue_gia_cong
+
+            conds.append(Lsx.id.in_(lsx_ids_loc_thue_gia_cong(gia_cong)))
         cot, la_ngay = MOC_LENH.get(moc, MOC_LENH["tao"])
         conds += dk_khoang_ngay(cot, tu_ngay, den_ngay, cot_ngay=la_ngay)
         return conds
+
+    def nguon_loc_danh_sach(self, *, o: str, tab: str,
+                            pham_vi: set[int] | None) -> list[tuple[int, str, int]]:
+        """`(id, tên, số ĐƠN VỊ)` cho ô lọc `khach` | `nguoi` | `don` của danh sách trộn — đúng những
+        đơn vị tab đang bày (bài có hai khách thì đếm cho cả hai)."""
+        dv = self._cau_don_vi(tab=tab, pham_vi=pham_vi, loc=[]).subquery()
+        tv = BaiGhepThanhVien
+        # Bài lấy số âm để không trùng id lệnh lẻ khi đếm chung một cột.
+        so = func.count(func.distinct(func.coalesce(-tv.bai_ghep_id, Lsx.id)))
+        if o == "nguoi":
+            cot_id, cot_ten = User.id, func.coalesce(User.name, User.username)
+        elif o == "don":
+            cot_id, cot_ten = Order.id, Order.order_no
+        else:
+            cot_id, cot_ten = Customer.id, Customer.name
+        stmt = (
+            select(cot_id, cot_ten, so)
+            .select_from(Lsx)
+            .join(Order, Order.id == Lsx.order_id)
+            .outerjoin(tv, tv.lsx_id == Lsx.id)
+            .join(dv, or_(dv.c.bai_id == tv.bai_ghep_id, dv.c.lsx_id == Lsx.id))
+        )
+        if o == "nguoi":
+            stmt = stmt.join(User, User.id == Lsx.nguoi_phu_trach_id)
+        elif o != "don":
+            stmt = stmt.join(Customer, Customer.id == Order.customer_id)
+        stmt = stmt.group_by(cot_id, cot_ten).order_by(cot_ten.desc() if o == "don" else cot_ten)
+        return [(int(i), t, int(n)) for i, t, n in self.db.execute(stmt).all()]
 
     def trang_don_vi(
         self, *, tab: str, pham_vi: set[int] | None, loc: list, trang_thai: str | None,
@@ -688,6 +724,17 @@ class LsxRepository:
             select(func.count(OrderLine.id)).join(Order, Order.id == OrderLine.order_id)
             .where(*self._dk_chua_co_lenh(**loc))
         ).scalar_one()
+
+    def khach_chua_co_lenh(self, *, owner_ids: set[int] | None) -> list[tuple[int, str, int]]:
+        """`(id, tên, số dòng đơn)` — ô Khách hàng khi đang xem chip Chưa có lệnh."""
+        return [(int(i), t, int(n)) for i, t, n in self.db.execute(
+            select(Customer.id, Customer.name, func.count(OrderLine.id))
+            .select_from(OrderLine)
+            .join(Order, Order.id == OrderLine.order_id)
+            .join(Customer, Customer.id == Order.customer_id)
+            .where(*self._dk_chua_co_lenh(owner_ids=owner_ids))
+            .group_by(Customer.id, Customer.name).order_by(Customer.name)
+        ).all()]
 
     def dong_chua_co_lenh(self, *, page: int = 1, size: int = 50, **loc) -> list[tuple[int, int]]:
         """`(order_id, order_line_id)` của một trang, đơn mới xuống trước."""

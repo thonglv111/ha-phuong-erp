@@ -3457,12 +3457,22 @@ class LsxService:
         # Bước nào của lệnh đang bị bài ĐÈ + số của cả lượt chung. Màn lệnh phải nói được CẢ HAI
         # số ("bài cấp 1.480 tờ · phần lệnh này 987 tờ"), không thì người sửa máy in ở đây mà
         # không biết máy thật nằm ở bài.
+        # Bước chung đổi đơn vị (bế ra con): lệnh đọc phần của mình, không đọc tổng của cả bài.
+        tram, cau = self._tram(), self._he_so_cau(lsx)
+
+        def ra_cua_lenh(c: BaiGhepCongDoan) -> float:
+            cap = (tram_cua(c.don_vi_vao, tram), tram_cua(c.don_vi_ra, tram))
+            hs_bai, hs_lenh = _f(c.he_so_quy_doi), _f(cau.get(cap))
+            if cap[0] == cap[1] or hs_bai <= 0 or hs_lenh <= 0:
+                return _f(c.so_luong_ra)
+            return _f(c.so_luong_ra) / hs_bai * hs_lenh
+
         de_len = {
             m.lsx_step_key: {
                 "gop_step_key": c.step_key, "ten": c.ten,
                 "to_ten": self._dept_names({c.department_id}).get(c.department_id),
                 "may_ten": self._may_names({c.may_id}).get(c.may_id),
-                "so_luong_vao": _f(c.so_luong_vao), "so_luong_ra": _f(c.so_luong_ra),
+                "so_luong_vao": _f(c.so_luong_vao), "so_luong_ra": ra_cua_lenh(c),
                 "hao_hut": _f(c.hao_hut),
             }
             for c, m in self.db.execute(

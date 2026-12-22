@@ -9,7 +9,9 @@ import logging
 
 from sqlalchemy import select
 
-from ...models.lsx import TRANG_THAI_SUA_DUOC, TT_NHAP, Lsx
+from ...models.lsx import (
+    TRANG_THAI_SUA_DUOC, TT_DA_LAP_KE_HOACH, TT_DA_PHAT_HANH, TT_NHAP, Lsx,
+)
 from ...realtime import hub
 from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.bai_ghep_2_repo import BaiGhep2Repository
@@ -26,36 +28,53 @@ from .ghep import GhepBaiService
 _log = logging.getLogger(__name__)
 
 
+#: Lệnh đã đi quá khâu lập: giữ nguyên, chỉ báo cho người huỷ biết. Lệnh đã đóng thì thôi.
+_GIU_NGUYEN = {TT_DA_LAP_KE_HOACH: "đã lập kế hoạch", TT_DA_PHAT_HANH: "đã phát hành"}
+
+
 class _GiuLai(Exception):
-    """Lệnh phải nằm lại; chuỗi lỗi là lý do."""
+    """Lệnh phải nằm lại; chuỗi lỗi nối thẳng sau mã lệnh thành câu."""
+
+
+def _cau(loi: str) -> str:
+    """Lỗi của tầng khác viết "lý do — cách xử lý": tách thành hai câu."""
+    return ". ".join(p[:1].upper() + p[1:] for p in loi.rstrip(". ").split(" — ")) + "."
 
 
 def go_lenh_cua_don_huy(db, order, *, actor) -> list[str]:
-    """Gỡ lệnh Nháp / Chờ bổ sung / Sẵn sàng của đơn vừa huỷ. Trả câu cho từng lệnh còn nằm lại."""
+    """Gỡ lệnh Nháp / Chờ bổ sung / Sẵn sàng của đơn vừa huỷ. Lệnh đã lập kế hoạch, đã phát
+    hành giữ nguyên. Trả câu cho từng lệnh còn nằm lại."""
     lenhs = db.execute(
-        select(Lsx.id, Lsx.ma)
-        .where(Lsx.order_id == order.id, Lsx.trang_thai.in_(TRANG_THAI_SUA_DUOC))
+        select(Lsx.id, Lsx.ma, Lsx.trang_thai)
+        .where(Lsx.order_id == order.id,
+               Lsx.trang_thai.in_((*TRANG_THAI_SUA_DUOC, *_GIU_NGUYEN)))
         .order_by(Lsx.id)
     ).all()
     so_don, con_lai = order.order_no, []
-    for lsx_id, ma in lenhs:
+    for lsx_id, ma, trang_thai in lenhs:
         da_rut: list[str] = []      # mã bài đã rút lệnh ra (đã commit, không quay lại được)
         try:
+            if trang_thai in _GIU_NGUYEN:
+                raise _GiuLai(f"{_GIU_NGUYEN[trang_thai]}, giữ nguyên.")
             _go_mot(db, lsx_id, so_don, actor, da_rut)
             continue
-        except (_GiuLai, BaiGhepError, LsxError, GiuChoError) as e:
-            ly_do = str(e)
+        except _GiuLai as e:
+            cau = f"{ma} {e}"
+        except (BaiGhepError, LsxError, GiuChoError) as e:
+            cau = f"{_dau_cau(ma, da_rut)} {_cau(str(e))}"
         except Exception:  # noqa: BLE001 — huỷ đơn đã ghi, không được nổ ngược lên
             _log.exception("Không gỡ được lệnh %s của đơn huỷ %s", ma, so_don)
-            ly_do = "máy không gỡ được, xoá tay ở Lệnh sản xuất"
+            cau = f"{_dau_cau(ma, da_rut)} Xoá tay ở Lệnh sản xuất."
         db.rollback()
-        cau = (f"{ma} đã rút khỏi {da_rut[0]} nhưng chưa xoá được: {ly_do}" if da_rut
-               else f"{ma} còn nguyên: {ly_do}")
         con_lai.append(cau)
         AuditLogRepository(db).create(
             actor_user_id=actor.id, action="cancel_order", target=f"order:{order.id}",
             detail=f"Hủy đơn {so_don}: {cau}")
     return con_lai
+
+
+def _dau_cau(ma: str, da_rut: list[str]) -> str:
+    return f"{ma} đã rút khỏi {da_rut[0]} nhưng chưa xoá được." if da_rut else f"{ma} chưa xoá được."
 
 
 def _go_mot(db, lsx_id: int, so_don: str, actor, da_rut: list[str]) -> None:
@@ -66,18 +85,20 @@ def _go_mot(db, lsx_id: int, so_don: str, actor, da_rut: list[str]) -> None:
     if lsx is None:
         return
     if yc := svc._yeu_cau_xuat_con_hieu_luc(lsx_ids=[lsx_id]):
-        raise _GiuLai(f"đã có yêu cầu xuất kho {yc[0][0]} còn hiệu lực — huỷ yêu cầu đó rồi xoá lệnh")
+        raise _GiuLai(f"đã có yêu cầu xuất kho {yc[0][0]} còn hiệu lực. "
+                      "Huỷ yêu cầu đó rồi xoá lệnh.")
     tgc = ThueGiaCongRepository(db)
     viecs = tgc.viec_cua_lenh(lsx_id)
     if dat := tgc.dong_song_cua_viec([v.id for v in viecs]):
         raise _GiuLai(
-            f"việc thuê ngoài đang nằm trong đơn gia công {', '.join(sorted(set(dat.values())))}")
+            f"có việc thuê ngoài trong đơn gia công {', '.join(sorted(set(dat.values())))}. "
+            "Huỷ dòng đơn gia công rồi xoá lệnh.")
     if (ghep := lsx_svc._ghep_cua(lsx)) is not None:
         bg = ghep[0]
         if bg.giu_cho_bat:
             _bao_nguoi_phu_trach(db, bg, lsx.ma, so_don)
             raise _GiuLai(
-                f"còn trong {bg.ma}, bài đang giữ chỗ vật tư nên máy không tự nhả — nhả rồi rút lệnh")
+                f"còn trong {bg.ma}. Bài đang giữ chỗ vật tư, nhả chỗ rồi rút lệnh.")
         ma_bai = bg.ma
         svc.rut(bai_ghep_id=bg.id, lsx_id=lsx_id, actor=actor)
         da_rut.append(ma_bai)

@@ -9,7 +9,7 @@ Luồng: Sale bấm "Chuyển xuống sản xuất" (đơn hàng) → đơn rơi
 from __future__ import annotations
 
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import select
@@ -501,6 +501,28 @@ def _chan_khong_giao_duoc(user: User, authz: AuthorizationService) -> None:
                             detail="Bạn không có quyền Giao đơn ở Lệnh sản xuất")
 
 
+def _pham_vi_tab(db: Session, user: User, authz: AuthorizationService, tab: str) -> set[int] | None:
+    """`cho` = chủ đơn (chỉ người có ô Giao đơn), `lenh` = người phụ trách."""
+    if tab == "cho":
+        _chan_khong_giao_duoc(user, authz)
+        return _owner_ids_for_scope(db, user, authz)
+    return _phu_trach_ids(db, user, authz)
+
+
+@router.get("/danh-sach/{o}-loc", response_model=list[LuaChonLoc])
+def nguon_loc_danh_sach(
+    o: Literal["khach", "phu-trach", "don"],
+    db: Annotated[Session, Depends(get_db)],
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+    tab: str = Query(default="lenh", pattern="^(cho|lenh)$"),
+) -> list[LuaChonLoc]:
+    """Ô lọc Khách hàng / Người phụ trách / Đơn hàng của danh sách trộn, kèm số dòng của tab."""
+    cap = _svc(db).repo.nguon_loc_danh_sach(
+        o="nguoi" if o == "phu-trach" else o, tab=tab, pham_vi=_pham_vi_tab(db, user, authz, tab))
+    return [LuaChonLoc(id=i, ten=t, so=n) for i, t, n in cap]
+
+
 @router.get("/danh-sach", response_model=LsxDanhSachOut)
 def danh_sach(
     db: Annotated[Session, Depends(get_db)],
@@ -514,27 +536,35 @@ def danh_sach(
     tu_ngay: date | None = Query(default=None),
     den_ngay: date | None = Query(default=None),
     moc: str = Query(default="tao", pattern="^(tao|han_giao|han_sx)$"),
+    order_id: int | None = Query(default=None),
+    gia_cong: str | None = Query(default=None, pattern="^(chua_dat|da_dat|tron_goi)$"),
     page: int = Query(default=1, ge=1),
     size: int = Query(default=50, ge=1, le=SIZE_TRAN),
 ) -> LsxDanhSachOut:
     """Một trang "bài + lệnh lẻ". `tab=cho` = Hàng chờ tiếp nhận (người giao, phạm vi chủ đơn);
     `tab=lenh` = Lệnh sản xuất (lệnh đã giao, phạm vi người phụ trách)."""
     svc = _svc(db)
-    if tab == "cho":
-        _chan_khong_giao_duoc(user, authz)
-        pham_vi_ids = _owner_ids_for_scope(db, user, authz)
-    else:
-        pham_vi_ids = _phu_trach_ids(db, user, authz)
+    pham_vi_ids = _pham_vi_tab(db, user, authz, tab)
     kq = LsxGiaoService(svc).danh_sach(
         tab=tab, pham_vi=pham_vi_ids, trang_thai=trang_thai, page=page, size=size,
         nguoi_xem_id=user.id, q=q, customer_id=customer_id, nguoi_phu_trach_id=nguoi_phu_trach_id,
-        tu_ngay=tu_ngay, den_ngay=den_ngay, moc=moc)
+        tu_ngay=tu_ngay, den_ngay=den_ngay, moc=moc, order_id=order_id, gia_cong=gia_cong)
     if tab == "cho":
         # Dòng đơn chưa có lệnh thì chưa có người phụ trách: đang lọc theo người ⇒ 0.
         kq["dem"]["chua_co_lenh"] = 0 if nguoi_phu_trach_id is not None else svc.repo.dem_chua_co_lenh(
             owner_ids=pham_vi_ids, q=q, customer_id=customer_id, tu_ngay=tu_ngay, den_ngay=den_ngay,
             moc=moc)
     return LsxDanhSachOut(**kq, page=page, size=size)
+
+
+@router.get("/chua-co-lenh/khach-loc", response_model=list[LuaChonLoc])
+def khach_loc_chua_co_lenh(
+    db: Annotated[Session, Depends(get_db)],
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "reassign"))],
+) -> list[LuaChonLoc]:
+    cap = _svc(db).repo.khach_chua_co_lenh(owner_ids=_owner_ids_for_scope(db, user, authz))
+    return [LuaChonLoc(id=i, ten=t, so=n) for i, t, n in cap]
 
 
 @router.get("/chua-co-lenh", response_model=ChuaCoLenhListOut)

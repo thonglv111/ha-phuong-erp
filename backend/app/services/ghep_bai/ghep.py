@@ -457,6 +457,7 @@ class GhepBaiService(BaiGhep2Service):
             self._khoa_va_soat([], bai_ghep_id, da_gac)
             bg = self._get(bai_ghep_id)
             self._chan_da_lap(bg)
+            self._kiem_moc(bg, data)
             self._chan_dang_giu_cho(bg)
             chung = self._buoc_cua(bg, step_key)
             cd_obj = self.db.get(CongDoan, chung.cong_doan_id) if chung.cong_doan_id else None
@@ -622,15 +623,20 @@ class GhepBaiService(BaiGhep2Service):
     _LUU_THANG = ("giay_id", "kho_in_dai", "kho_in_rong", "ghi_chu", "tach_sau_cong_doan_id")
     _DOI_PHAN_CHUNG = {"giay_id", "kho_in_dai", "kho_in_rong", "tach_sau_cong_doan_id"}
 
+    @staticmethod
+    def _kiem_moc(bg: BaiGhep, data: dict) -> None:
+        """Hai người cùng mở trang bài: người lưu sau phải tải lại."""
+        moc = data.get("updated_at")
+        if moc is not None and _utc(moc) != _utc(bg.updated_at):
+            raise BaiGhepConflict(f"Bài {bg.ma} vừa được người khác sửa — tải lại rồi lưu lại")
+
     def luu(self, *, bai_ghep_id: int, data: dict, actor,
             da_gac: list[int] | None = None) -> BaiGhep:
         try:
             self._khoa_va_soat([], bai_ghep_id, da_gac)
             bg = self._get(bai_ghep_id)
             self._chan_da_lap(bg)
-            if (moc := data.get("updated_at")) is not None and _utc(moc) != _utc(bg.updated_at):
-                raise BaiGhepConflict(
-                    f"Bài {bg.ma} vừa được người khác sửa — tải lại rồi lưu lại")
+            self._kiem_moc(bg, data)
             doi_so = self._DOI_PHAN_CHUNG | {"bu_hao", "so_con"}
             if doi_so & set(data):
                 self._chan_dang_giu_cho(bg)
@@ -678,6 +684,7 @@ class GhepBaiService(BaiGhep2Service):
     def detail_dict(self, bg: BaiGhep) -> dict:
         row = super().detail_dict(bg)
         row["updated_at"] = bg.updated_at
+        row["giu_cho_bat"] = bool(bg.giu_cho_bat)
         row["tach_sau_cong_doan_id"] = bg.tach_sau_cong_doan_id
         kq = phan_tich(self, bg, self._lsx_map(bg))
         row["doan_chung"] = kq.doan_chung
@@ -685,6 +692,17 @@ class GhepBaiService(BaiGhep2Service):
         row["thieu_chu"] = kq.thieu_chu
         row["thieu"] = self.thieu_day_du(bg)
         return row
+
+    def so_do(self, bg: BaiGhep) -> dict:
+        """Thêm nguồn hai ô chọn của bước chung: bộ phận nhận được, loại khuôn bước cần."""
+        sd = super().so_do(bg)
+        svc = self._lsx_svc()
+        for g in sd["gop"]:
+            cd = self.db.get(CongDoan, g["cong_doan_id"]) if g["cong_doan_id"] else None
+            g["bo_phan_chon"] = svc.ung_vien_bo_phan(cd)
+            g["requires_tooling"] = bool(cd and can_chot_khuon(cd.requires_tooling, cd.tooling_types))
+            g["tooling_types"] = list(cd.tooling_types or []) if cd else []
+        return sd
 
 
 def _utc(moc: datetime) -> datetime:

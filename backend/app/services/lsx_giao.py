@@ -133,7 +133,7 @@ class LsxGiaoService:
                 "customer_name": khach.get(o.customer_id), "ten": ln.description or "",
                 "so_luong_dat": int(ln.qty or 0), "don_vi_tinh": ln.don_vi_tinh,
                 "han_giao_khach": o.delivery_committed_date, "is_rush": bool(o.is_rush),
-                "ton_san": t.get("ton_san"), "ton_dvt": t.get("ton_dvt"),
+                "ton_san": t.get("ton_san"), "ton_dvt": t.get("ton_dvt"), "created_at": o.created_at,
             })
         return {"dong": dong, "tong": tong}
 

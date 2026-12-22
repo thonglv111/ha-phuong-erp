@@ -273,11 +273,13 @@ def test_lenh_giu_cho_vat_tu_thi_bang_routing_khoa_va_noi_ra() -> None:
     # mở ra trong lúc server đang khoá — đúng cái lỗ này.
     assert "{canUpdate && (" not in source
     assert "canUpdate={canUpdate}" not in source
-    assert "draggable={suaDuoc}" in source
+    # Bước làm chung ở bài ghép (`deLen`) sửa ở trang bài nên hàng đó khoá thêm một lớp.
+    assert "const suaHang = suaDuoc && !deLen;" in source
+    assert "draggable={suaHang}" in source
     # Băng nói lý do + đường lùi, và nó phải là băng RIÊNG (điều kiện `canUpdate && giuCho`), không
     # dựa vào `suaDuoc` — `suaDuoc` đã false nên dùng nó là băng không bao giờ hiện.
     # Có câu khoá của server thì băng đó nói thay, băng giữ chỗ nhường để khỏi nói hai lần.
-    assert "{canUpdate && !khoa && giuCho && (" in source
+    assert "{canUpdate && !khoa && giuCho && !trongBai && (" in source
     assert "khsx-ghep-bang--khoa" in source
     assert "Nhả chỗ" in source
 
@@ -383,7 +385,9 @@ def test_o_giay_o_lenh_da_go_han_khong_con_cua_doi() -> None:
     assert "thay_the_ids" not in source
     assert "chưa chọn giấy" not in source
     # Danh mục giấy chỉ có ĐÚNG một cửa ra: prop `giayRefs` của bảng routing (→ drawer bước).
-    assert "vat-lieu-kho/giay" in source and "setGiayRefs" in source
+    # Danh mục nạp chung một chỗ cho trang lệnh và trang bài ghép.
+    danh_muc = (DETAIL.parent / "lenh-san-xuat" / "danhMucBuoc.ts").read_text(encoding="utf-8")
+    assert "vat-lieu-kho/giay" in danh_muc and "giayRefs } = useDanhMucBuoc(token)" in source
     assert "giayRefs={giayRefs}" in source
     assert source.count("giayRefs") == 3, (
         "`giayRefs` chỉ được xuất hiện ĐÚNG ba lần: khai state, tên prop, giá trị prop "

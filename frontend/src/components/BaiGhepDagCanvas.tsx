@@ -50,7 +50,7 @@ const CARD_W = 240;
 const CARD_H = 148;
 const GANG_W = 264;
 const HDR_W = 200;
-const HDR_H = 128;
+const HDR_H = 148;
 const GAP_X = 56;
 const ROW_H = 190;
 const PAD = 32;
@@ -898,7 +898,7 @@ export function BaiGhepDagCanvas({
                       {g.loai_buoc !== "thue_ngoai" && (
                         <span className="dag-node__badge">
                           <Icon name="users" size={11} />
-                          {g.to_ten ? `Tổ ${g.to_ten}` : "Chưa chọn tổ"}
+                          {g.to_ten || "Chưa có bộ phận"}
                         </span>
                       )}
                       {g.loai_buoc === "thue_ngoai" ? (
@@ -965,10 +965,12 @@ export function BaiGhepDagCanvas({
                         )}
                       </>
                     )}
-                    <div className="dag-node__row">
-                      <span className="dag-node__label">Thời lượng:</span>
-                      <span className="dag-node__value">{phut(g.tong_phut)}</span>
-                    </div>
+                    {!!g.tong_phut && (
+                      <div className="dag-node__row">
+                        <span className="dag-node__label">Thời lượng:</span>
+                        <span className="dag-node__value">{phut(g.tong_phut)}</span>
+                      </div>
+                    )}
 
                     <div className="bgsd-gang__lenh">
                       {g.thanh_vien.map((tv) => (
@@ -1103,7 +1105,7 @@ export function BaiGhepDagCanvas({
                           title={`Phần giấy lệnh này gánh: ${num(n.phan_giay_to)} tờ nguyên `
                             + `(${n.ty_le_giay}% diện tích tờ, chia theo con)`}
                         >
-                          giấy {num(n.phan_giay_to)} tờ · {n.ty_le_giay}%
+                          giấy {num(n.phan_giay_to)} tờ ({n.ty_le_giay}%)
                         </span>
                       )}
                     </div>
@@ -1171,6 +1173,7 @@ export function BaiGhepDagCanvas({
                         >
                           <div className="dag-port dag-port--in" />
                           <div className="dag-node__head">
+                            <span className="bgsd__cham" style={{ background: c }} />
                             <span className="dag-node__seq">#{(i + 1) * 10}</span>
                             <span className="dag-node__title" title={b.ten}>{b.ten}</span>
                             <span className={`dag-node__type-tag dag-node__type-tag--${b.loai_buoc}`}>
@@ -1182,7 +1185,7 @@ export function BaiGhepDagCanvas({
                               {b.loai_buoc !== "thue_ngoai" && (
                                 <span className="dag-node__badge">
                                   <Icon name={getStepIcon(b)} size={11} />
-                                  {b.to_ten ? `Tổ ${b.to_ten}` : "Chưa chọn tổ"}
+                                  {b.to_ten || "Chưa có bộ phận"}
                                 </span>
                               )}
                               {b.loai_buoc === "thue_ngoai"
@@ -1190,10 +1193,12 @@ export function BaiGhepDagCanvas({
                                 : b.may_ten && <span className="dag-node__badge" title={`Máy: ${b.may_ten}`}><Icon name="cpu" size={11} />{b.may_ten}</span>}
                             </div>
                             <LuongSoLuong vao={b.so_luong_vao} ra={b.so_luong_ra} dvVao={b.don_vi_vao} dvRa={b.don_vi_ra} />
-                            <div className="dag-node__row">
-                              <span className="dag-node__label">Thời lượng:</span>
-                              <span className="dag-node__value">{phut(b.tong_phut)}</span>
-                            </div>
+                            {!!b.tong_phut && (
+                              <div className="dag-node__row">
+                                <span className="dag-node__label">Thời lượng:</span>
+                                <span className="dag-node__value">{phut(b.tong_phut)}</span>
+                              </div>
+                            )}
                           </div>
                           <div className="dag-port dag-port--out" />
                         </div>

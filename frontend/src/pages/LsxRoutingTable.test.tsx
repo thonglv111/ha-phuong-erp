@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { LsxCongDoan } from "../api/client";
+import type { LsxBaiGhep, LsxCongDoan } from "../api/client";
 import { LsxRoutingTable } from "./LsxRoutingTable";
 
 vi.mock("./tenDonVi", async (goc) => ({
@@ -16,10 +16,10 @@ const buoc = (p: Partial<LsxCongDoan> & { step_key: string; ten: string }): LsxC
 
 const giay = (id: number) => ({ hang_loai: "giay", vat_tu_id: id, vat_tu_ten: "Giấy", so_luong: 1 });
 
-function ve(congDoans: LsxCongDoan[], songId: number | null) {
+function ve(congDoans: LsxCongDoan[], songId: number | null, baiGhep: LsxBaiGhep | null = null) {
   return render(
     <LsxRoutingTable
-      congDoans={congDoans} soLuongDat={1500} leadTime={null} baiGhep={null}
+      congDoans={congDoans} soLuongDat={1500} leadTime={null} baiGhep={baiGhep}
       congDoanRefs={[{ id: 7, ten: "Tề sóng", ma: "TS" }, { id: 8, ten: "In", ma: "IN" }]}
       toRefs={[]} mayRefs={[]} khuonRefs={[]} tenSanPham="Hộp" tenKhach="" onTaoKhuon={vi.fn()}
       vatTuRefs={[]} giayRefs={[]} phuThuocRefs={[]} canUpdate giuCho={false} saving={false}
@@ -30,6 +30,30 @@ function ve(congDoans: LsxCongDoan[], songId: number | null) {
     />,
   );
 }
+
+describe("LsxRoutingTable — lệnh nằm trong bài ghép", () => {
+  const chuoi = [
+    buoc({ step_key: "in", ten: "In", so_luong_vao: 1350, so_luong_ra: 1250 }),
+    buoc({ step_key: "can", ten: "Cán", so_luong_vao: 1250, so_luong_ra: 1250 }),
+    buoc({ step_key: "be", ten: "Bế", so_luong_vao: 1250, so_luong_ra: 5000, don_vi_ra: "con" }),
+  ];
+  const bai = (ra: number) => ({
+    id: 1, ma: "GB26-0001", so_con_tren_to: 4,
+    buoc_bi_de: { in: { gop_step_key: "g", ten: "In", to_ten: null, may_ten: null, so_luong_vao: ra + 100, so_luong_ra: ra, hao_hut: 100 } },
+  }) as unknown as LsxBaiGhep;
+
+  it("bước riêng đầu tiên nói nhận bao nhiêu và dư bao nhiêu, các bước sau thì không", () => {
+    const { container } = ve(chuoi, null, bai(1334));
+    const o = [...container.querySelectorAll(".khsx-rt__qty")].map((x) => x.textContent ?? "");
+    expect(o[1]).toMatch(/Nhận 1\.334 .+, dư 84/);
+    expect(o.filter((x) => x.includes("Nhận"))).toHaveLength(1);
+  });
+
+  it("không dư thì không ghi", () => {
+    ve(chuoi, null, bai(1250));
+    expect(screen.queryByText(/Nhận/)).toBeNull();
+  });
+});
 
 describe("LsxRoutingTable — bảng Các bước theo mockup", () => {
   const rows = [

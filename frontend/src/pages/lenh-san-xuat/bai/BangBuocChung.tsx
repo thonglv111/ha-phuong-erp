@@ -1,0 +1,527 @@
+// Nhóm "Làm chung" ở tab Công đoạn của bài: bảng các bước chung và ngăn sửa một bước. Cùng khuôn bảng và
+// ngăn bước của lệnh. Máy, nhóm thợ và thứ tự do bộ phận chọn nên không có ở đây.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { BaiGhepSoDoBuocChung, KhuonChonDuoc } from "../../../api/client";
+import { Button } from "../../../components/Button";
+import { ChipKhuon, chipKhuonTuDs } from "../../../components/ChipBuoc";
+import { CongThucTip } from "../../../components/CongThucTip";
+import { Icon } from "../../../components/Icons";
+import { PopoverO } from "../../../components/PopoverO";
+import { Select } from "../../../components/Select";
+import { chuKichThuoc, chuLoaiKhuon } from "../../../lib/loaiKhuon";
+import { num } from "../../keHoachSxShared";
+import { heSoChu, nhanDonVi } from "../../lsxBuoc";
+import { dvNhan } from "../../LsxRoutingTable";
+import type { DanhMucBuoc } from "../danhMucBuoc";
+import { nhapTuBuoc, type NhapBuoc } from "./nhapBuoc";
+
+const MA_CHUAN_BI = new Set(["CGC", "TGI", "TS"]);
+
+interface Props {
+  gop: BaiGhepSoDoBuocChung[];
+  nhap: Record<string, NhapBuoc>;
+  khuon: Record<string, KhuonChonDuoc[]>;
+  danhMuc: DanhMucBuoc;
+  canUpdate: boolean;
+  mo: string | null;
+  setMo: (key: string | null) => void;
+  onSua: (key: string, p: Partial<NhapBuoc>) => void;
+}
+
+export function BangBuocChung({ gop, nhap, khuon, danhMuc, canUpdate, mo, setMo, onSua }: Props) {
+  const [oMo, setOMo] = useState<{ key: string; kieu: "bp" | "gc"; el: HTMLElement; truoc: NhapBuoc } | null>(null);
+  const dongO = useCallback(() => setOMo(null), []);
+  const cua = (g: BaiGhepSoDoBuocChung) => nhap[g.step_key] ?? nhapTuBuoc(g);
+  const maCd = new Map((danhMuc.congDoanRefs ?? []).map((c) => [c.id, c.ma ?? ""]));
+  const buocO = oMo ? gop.find((g) => g.step_key === oMo.key) : undefined;
+  const iMo = gop.findIndex((g) => g.step_key === mo);
+
+  return (
+    <>
+      <div className="khsx__tablewrap">
+        <table className="khsx-rt__table">
+          <caption className="sr-only">Các bước làm chung của bài. Bấm tên bước để mở chi tiết.</caption>
+          <colgroup>
+            <col style={{ width: 52 }} />
+            <col />
+            <col style={{ width: 170 }} />
+            <col style={{ width: 210 }} />
+            <col style={{ width: 170 }} />
+            <col style={{ width: 76 }} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col" className="khsx-rt__thord"><span className="sr-only">Thứ tự</span></th>
+              <th scope="col">Công đoạn</th>
+              <th scope="col">Bộ phận làm</th>
+              <th scope="col">Số lượng</th>
+              <th scope="col">Làm sau</th>
+              <th scope="col"><span className="sr-only">Thao tác</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {gop.map((g, i) => {
+              const n = cua(g);
+              const bp = g.bo_phan_chon?.find((b) => b.id === n.department_id)?.ten
+                ?? (n.department_id === g.department_id ? g.to_ten : null);
+              const khuonChon = (khuon[g.step_key] ?? []).filter((k) => n.khuon_be_ids.includes(k.id));
+              const heSo = heSoChu(g.he_so_quy_doi || 1, g.don_vi_vao, g.don_vi_ra);
+              const motDau = g.so_luong_vao === g.so_luong_ra && g.don_vi_vao === g.don_vi_ra;
+              const cb = g.cong_doan_id != null && MA_CHUAN_BI.has(maCd.get(g.cong_doan_id) ?? "");
+              const chuBp = <span className={bp ? "" : "khsx-muted"}>{bp || "chưa có bộ phận"}</span>;
+              return (
+                <tr key={g.step_key} className={`khsx-rt__row${cb ? " is-cb" : ""}`}>
+                  <td className="khsx-rt__stt khsx-num">{(i + 1) * 10}</td>
+                  <td>
+                    <button type="button" className="khsx-rt__open" onClick={() => setMo(g.step_key)}>
+                      <span className="khsx-rt__ten">{g.ten}</span>
+                      {cb && <span className="khsx-rt__chip khsx-rt__chip--cb">Chuẩn bị</span>}
+                      <ChipKhuon can_khuon={g.requires_tooling} khuon={chipKhuonTuDs(khuonChon)} />
+                    </button>
+                    {n.vat_tus.length > 0 && (
+                      <button
+                        type="button"
+                        className="khsx-rt__vt"
+                        title={n.vat_tus.map((v) => v.ten).join("\n")}
+                        aria-label={`${n.vat_tus.length} vật tư của bước ${g.ten}`}
+                        onClick={() => setMo(g.step_key)}
+                      >
+                        {n.vat_tus.length} vật tư
+                      </button>
+                    )}
+                  </td>
+                  <td>
+                    {canUpdate ? (
+                      <button
+                        type="button"
+                        className="khsx-rt__o"
+                        aria-label={`Đổi bộ phận làm của ${g.ten}`}
+                        onClick={(e) => setOMo({ key: g.step_key, kieu: "bp", el: e.currentTarget, truoc: n })}
+                      >
+                        {chuBp}
+                      </button>
+                    ) : chuBp}
+                  </td>
+                  <td className="khsx-rt__qty">
+                    {g.tren_giay && g.so_luong_vao > 0 && (
+                      <>
+                        <span className="khsx-rt__vr">
+                          <span className="khsx-num">{num(g.so_luong_vao)}</span>
+                          <span className="khsx-rt__dv">{dvNhan(g.don_vi_vao)}</span>
+                          {!motDau && (
+                            <>
+                              <span className="khsx-rt__arrow" aria-label="ra">→</span>
+                              <span className="khsx-num">{num(g.so_luong_ra)}</span>
+                              <span className="khsx-rt__dv">{dvNhan(g.don_vi_ra)}</span>
+                            </>
+                          )}
+                        </span>
+                        {heSo && <span className="khsx-rt__sub2">{heSo}</span>}
+                      </>
+                    )}
+                  </td>
+                  <td className="khsx-rt__sau">{i === 0 && <span className="khsx-muted">Bắt đầu</span>}</td>
+                  <td>
+                    <div className="khsx-rt__acts gb-acts">
+                      {(canUpdate || n.ghi_chu) && (
+                        <button
+                          type="button"
+                          className={`khsx-rt__btn khsx-rt__ghi${n.ghi_chu ? " is-co" : ""}`}
+                          aria-label={n.ghi_chu ? `Ghi chú của ${g.ten}: ${n.ghi_chu}` : `Thêm ghi chú cho ${g.ten}`}
+                          title={n.ghi_chu || "Thêm ghi chú"}
+                          onClick={(e) => setOMo({ key: g.step_key, kieu: "gc", el: e.currentTarget, truoc: n })}
+                        >
+                          <Icon name="edit" size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {oMo && buocO && (
+        <PopoverO
+          anchor={oMo.el}
+          width={320}
+          label={oMo.kieu === "bp" ? "Bộ phận làm" : "Ghi chú kỹ thuật cho thợ"}
+          onDong={dongO}
+          onHuy={canUpdate ? () => { onSua(oMo.key, oMo.truoc); setOMo(null); } : undefined}
+        >
+          {oMo.kieu === "bp" ? (
+            <>
+              <label className="popo__lb" htmlFor="popo-bpc">Bộ phận làm</label>
+              <OBoPhan
+                id="popo-bpc"
+                g={buocO}
+                value={cua(buocO).department_id}
+                disabled={!canUpdate}
+                onChange={(v) => onSua(oMo.key, { department_id: v })}
+              />
+              <span className="popo__hint">Máy và nhóm thợ do bộ phận chọn ở Kế hoạch bộ phận.</span>
+            </>
+          ) : (
+            <>
+              <label className="popo__lb" htmlFor="popo-gcc">Ghi chú kỹ thuật cho thợ</label>
+              <textarea
+                id="popo-gcc"
+                className="khsx-textarea-std popo__ta"
+                rows={3}
+                readOnly={!canUpdate}
+                value={cua(buocO).ghi_chu}
+                onChange={(e) => onSua(oMo.key, { ghi_chu: e.target.value })}
+              />
+            </>
+          )}
+        </PopoverO>
+      )}
+
+      {iMo >= 0 && (
+        <NganBuocChung
+          g={gop[iMo]}
+          i={iMo}
+          tong={gop.length}
+          n={cua(gop[iMo])}
+          khuon={khuon[gop[iMo].step_key] ?? []}
+          danhMuc={danhMuc}
+          canUpdate={canUpdate}
+          onSua={(p) => onSua(gop[iMo].step_key, p)}
+          onDong={() => setMo(null)}
+          onDi={(k) => gop[iMo + k] && setMo(gop[iMo + k].step_key)}
+        />
+      )}
+    </>
+  );
+}
+
+function OBoPhan({ id, g, value, disabled, onChange }: {
+  id?: string;
+  g: BaiGhepSoDoBuocChung;
+  value: number | null;
+  disabled: boolean;
+  onChange: (v: number | null) => void;
+}) {
+  const ds = g.bo_phan_chon ?? [];
+  if (!ds.length) {
+    return (
+      <span className="khsx-field__hint" id={id}>
+        Chưa có bộ phận nào nhận công đoạn này. Khai bộ phận nhận ở danh mục Công đoạn.
+      </span>
+    );
+  }
+  return (
+    <Select
+      id={id}
+      searchable
+      portal
+      className="khsx-select-std"
+      value={value}
+      disabled={disabled}
+      ariaLabel="Bộ phận làm"
+      placeholder="Chọn bộ phận"
+      searchPlaceholder="Gõ tên bộ phận"
+      options={ds.map((b) => ({ value: b.id as number | null, label: b.ten, hint: `${b.so_nhom} nhóm làm được` }))}
+      onChange={(v) => onChange(v == null ? null : Number(v))}
+    />
+  );
+}
+
+function NganBuocChung({ g, i, tong, n, khuon, danhMuc, canUpdate, onSua, onDong, onDi }: {
+  g: BaiGhepSoDoBuocChung;
+  i: number;
+  tong: number;
+  n: NhapBuoc;
+  khuon: KhuonChonDuoc[];
+  danhMuc: DanhMucBuoc;
+  canUpdate: boolean;
+  onSua: (p: Partial<NhapBuoc>) => void;
+  onDong: () => void;
+  onDi: (k: 1 | -1) => void;
+}) {
+  const [tab, setTab] = useState<"cau_hinh" | "vat_tu">("cau_hinh");
+  const tieuDe = useRef<HTMLHeadingElement>(null);
+  const hop = useRef<HTMLDivElement>(null);
+  useEffect(() => tieuDe.current?.focus(), [g.step_key]);
+  const them = useMemo(() => (danhMuc.vatTuRefs ?? [])
+    .filter((x) => !n.vat_tus.some((v) => v.vat_tu_id === x.id))
+    .map((x) => ({ value: String(x.id), label: `${x.ten} (${nhanDonVi(x.donVi)})`, search: x.ma ?? "" })),
+  [danhMuc.vatTuRefs, n.vat_tus]);
+  const khuonChon = n.khuon_be_ids
+    .map((id) => khuon.find((k) => k.id === id))
+    .filter((k): k is KhuonChonDuoc => !!k);
+  const suaVt = (k: number, p: Partial<NhapBuoc["vat_tus"][number]>) =>
+    onSua({ vat_tus: n.vat_tus.map((v, j) => (j === k ? { ...v, ...p } : v)) });
+
+  return (
+    <div className="khsx-scrim" onMouseDown={(e) => e.target === e.currentTarget && onDong()}>
+      <div
+        ref={hop}
+        className="khsx-drawer khsx-drawer--buoc"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="gb-buoc"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            onDong();
+          }
+          if (e.key !== "Tab") return;
+          const ds = hop.current?.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled])");
+          if (!ds?.length) return;
+          const cuoi = ds[ds.length - 1];
+          const dich = !e.shiftKey && document.activeElement === cuoi ? ds[0]
+            : e.shiftKey && document.activeElement === ds[0] ? cuoi : null;
+          if (dich) {
+            e.preventDefault();
+            dich.focus();
+          }
+        }}
+      >
+        <header className="khsx-drawer__head">
+          <div className="khsx-drawer__head-main">
+            <div className="khsx-drawer__head-info">
+              <div className="khsx-drawer__head-meta">
+                <span className="khsx-step-kicker">BƯỚC LÀM CHUNG {i + 1}/{tong}</span>
+              </div>
+              <h2 className="khsx-drawer__title-main" id="gb-buoc" tabIndex={-1} ref={tieuDe}>{g.ten}</h2>
+            </div>
+            <div className="khsx-drawer__head-actions">
+              <div className="khsx-nav-group" role="group" aria-label="Điều hướng bước">
+                <button type="button" className="khsx-nav-btn" disabled={i === 0} onClick={() => onDi(-1)} aria-label="Bước trước">
+                  <Icon name="chevron" size={14} style={{ transform: "rotate(90deg)" }} />
+                </button>
+                <button type="button" className="khsx-nav-btn" disabled={i >= tong - 1} onClick={() => onDi(1)} aria-label="Bước sau">
+                  <Icon name="chevron" size={14} style={{ transform: "rotate(-90deg)" }} />
+                </button>
+              </div>
+              <button type="button" className="khsx-close-btn" onClick={onDong} aria-label="Đóng">
+                <Icon name="x" size={16} />
+              </button>
+            </div>
+          </div>
+          <nav className="khsx-tabs-bar" aria-label="Phân đoạn nội dung">
+            {([["cau_hinh", "Cấu hình"], ["vat_tu", "Vật tư"]] as const).map(([k, chu]) => (
+              <button key={k} type="button" className={`khsx-tab-btn ${tab === k ? "is-active" : ""}`} onClick={() => setTab(k)}>
+                <span className="khsx-tab-label">{chu}</span>
+                {k === "vat_tu" && n.vat_tus.length > 0 && <span className="khsx-tab-badge">{n.vat_tus.length}</span>}
+              </button>
+            ))}
+          </nav>
+        </header>
+
+        <div className="khsx-drawer__body">
+          {tab === "cau_hinh" && (
+            <div className="khsx-tab-pane">
+              <section className="khsx-section-card">
+                <div className="khsx-nhan-dien-grid">
+                  <div className="khsx-field">
+                    <span className="khsx-field__label">Bộ phận nhận</span>
+                    <OBoPhan g={g} value={n.department_id} disabled={!canUpdate} onChange={(v) => onSua({ department_id: v })} />
+                  </div>
+                  <label className="khsx-field">
+                    <span className="khsx-field__label">Số giờ kế hoạch</span>
+                    <input
+                      className="khsx-input-std"
+                      inputMode="decimal"
+                      disabled={!canUpdate}
+                      value={n.so_gio}
+                      onChange={(e) => /^\d*[.,]?\d*$/.test(e.target.value) && onSua({ so_gio: e.target.value })}
+                    />
+                  </label>
+                  <label className="khsx-field khsx-field--wide">
+                    <span className="khsx-field__label">Ghi chú kỹ thuật cho thợ</span>
+                    <input
+                      className="khsx-input-std"
+                      disabled={!canUpdate}
+                      value={n.ghi_chu}
+                      onChange={(e) => onSua({ ghi_chu: e.target.value })}
+                    />
+                  </label>
+                  {g.thanh_vien.filter((t) => t.ghi_chu_ky_thuat).map((t) => (
+                    <div key={t.lsx_id} className="khsx-field khsx-field--wide">
+                      <span className="khsx-field__label">Ghi chú của {t.lsx_ma}</span>
+                      <span className="khsx-val-text">{t.ghi_chu_ky_thuat}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+              {g.requires_tooling && (
+                <section className="khsx-section-card">
+                  <div className="khsx-section-card__head">
+                    <h3 className="khsx-section-card__title">Khuôn của bước ({chuLoaiKhuon(g.tooling_types)})</h3>
+                  </div>
+                  {khuonChon.length > 0 && (
+                    <ul className="gb-khuon">
+                      {khuonChon.map((k) => (
+                        <li key={k.id}>
+                          <span>{k.ma}</span>
+                          <span className="gb-khuon__ten">{k.ten}</span>
+                          <span className="khsx-muted">{chuKichThuoc(k.dai_cm, k.rong_cm)}</span>
+                          {canUpdate && (
+                            <button
+                              type="button"
+                              className="khsx-xlink"
+                              aria-label={`Bỏ khuôn ${k.ma}`}
+                              onClick={() => onSua({ khuon_be_ids: n.khuon_be_ids.filter((x) => x !== k.id) })}
+                            >
+                              Bỏ
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {canUpdate && (
+                    <Select
+                      searchable
+                      portal
+                      className="khsx-select-std"
+                      value=""
+                      ariaLabel="Chọn khuôn cho bước"
+                      placeholder={khuon.length ? "Chọn khuôn" : "Chưa có khuôn nào hợp loại"}
+                      searchPlaceholder="Gõ tên hoặc mã khuôn"
+                      options={khuon.filter((k) => !n.khuon_be_ids.includes(k.id)).map((k) => ({
+                        value: String(k.id),
+                        label: k.ten || k.ma,
+                        sub: [k.ma, chuKichThuoc(k.dai_cm, k.rong_cm)].filter(Boolean).join(" "),
+                      }))}
+                      onChange={(v) => v && onSua({ khuon_be_ids: [...n.khuon_be_ids, Number(v)] })}
+                    />
+                  )}
+                </section>
+              )}
+            </div>
+          )}
+
+          {tab === "vat_tu" && (
+            <div className="khsx-tab-pane">
+              <section className="khsx-section-card">
+                <div className="khsx-vattu-table-wrap">
+                  <table className="khsx-vattu-table khsx-vattu-table--lsx">
+                    <thead className="khsx-vattu-thead">
+                      <tr>
+                        <th className="khsx-vattu-th">VẬT TƯ</th>
+                        <th className="khsx-vattu-th" style={{ width: 240, textAlign: "right" }}>ĐỊNH MỨC</th>
+                        <th className="khsx-vattu-th" style={{ width: 48 }} aria-label="Xoá" />
+                      </tr>
+                    </thead>
+                    <tbody className="khsx-vattu-tbody">
+                      {n.vat_tus.length === 0 && (
+                        <tr className="khsx-vattu-tr">
+                          <td colSpan={3} className="khsx-vattu-td khsx-muted" style={{ textAlign: "center", padding: 20 }}>
+                            Bước này chưa khai vật tư nào.
+                          </td>
+                        </tr>
+                      )}
+                      {n.vat_tus.map((v, k) => {
+                        const goiY = g.vat_tu_goi_y.find((x) => x.vat_tu_id === v.vat_tu_id);
+                        const soMay = goiY?.so_luong ?? null;
+                        const suaTay = v.nguon === "thu_cong" && soMay != null && Number(v.so_luong) !== soMay;
+                        return (
+                          <tr className="khsx-vattu-tr" key={v.vat_tu_id}>
+                            <td className="khsx-vattu-td khsx-vattu-td--info">
+                              <div className="khsx-vattu-cell-name">
+                                <span className="khsx-vattu-code">{v.ma}</span>
+                                <CongThucTip tieuDe={v.ten} congThuc={goiY?.dien_giai}>
+                                  <span className="khsx-vattu-name">{v.ten}</span>
+                                </CongThucTip>
+                              </div>
+                              {goiY && !goiY.dien_giai && goiY.ly_do && (
+                                <span className="khsx-vattu-no-formula">Chưa tự tính được: {goiY.ly_do}</span>
+                              )}
+                            </td>
+                            <td className="khsx-vattu-td khsx-vattu-td--input">
+                              <div className="khsx-vattu-dinh-muc">
+                                <div className="khsx-vattu-input-group">
+                                  <input
+                                    type="number"
+                                    inputMode="decimal"
+                                    min={0}
+                                    step="any"
+                                    className="khsx-vattu-num-input"
+                                    aria-label={`Định mức ${v.ten}`}
+                                    disabled={!canUpdate}
+                                    value={v.so_luong}
+                                    onChange={(e) => suaVt(k, { so_luong: e.target.value, nguon: "thu_cong" })}
+                                  />
+                                  <span className="khsx-vattu-unit-tag">{nhanDonVi(v.don_vi)}</span>
+                                </div>
+                                {suaTay && canUpdate && (
+                                  <button
+                                    type="button"
+                                    className="khsx-vattu-tinh-lai"
+                                    onClick={() => suaVt(k, { so_luong: String(soMay), nguon: "dinh_muc" })}
+                                  >
+                                    Tính lại theo công thức
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                            <td className="khsx-vattu-td khsx-vattu-td--action" style={{ textAlign: "center" }}>
+                              {canUpdate && (
+                                <button
+                                  type="button"
+                                  className="khsx-vattu-del-btn"
+                                  aria-label={`Bỏ ${v.ten}`}
+                                  onClick={() => onSua({ vat_tus: n.vat_tus.filter((_, j) => j !== k) })}
+                                >
+                                  <Icon name="x" size={14} />
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    {canUpdate && danhMuc.vatTuRefs && (
+                      <tfoot className="khsx-vattu-tfoot">
+                        <tr>
+                          <td colSpan={3} className="khsx-vattu-td-add">
+                            <div className="khsx-vattu-add-bar">
+                              <span className="khsx-vattu-add-icon">＋</span>
+                              <Select
+                                searchable
+                                portal
+                                className="khsx-vattu-select-clean"
+                                value=""
+                                options={them}
+                                placeholder="Thêm vật tư"
+                                ariaLabel="Thêm vật tư vào bước chung"
+                                searchPlaceholder="Gõ tên hoặc mã vật tư"
+                                onChange={(id) => {
+                                  const x = danhMuc.vatTuRefs?.find((v) => v.id === Number(id));
+                                  if (!x) return;
+                                  const sl = g.vat_tu_goi_y.find((v) => v.vat_tu_id === x.id)?.so_luong;
+                                  onSua({
+                                    vat_tus: [...n.vat_tus, {
+                                      vat_tu_id: x.id, ma: x.ma ?? "", ten: x.ten, don_vi: x.donVi ?? "",
+                                      so_luong: sl != null ? String(sl) : "", nguon: sl != null ? "dinh_muc" : "thu_cong",
+                                    }],
+                                  });
+                                }}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      </tfoot>
+                    )}
+                  </table>
+                </div>
+              </section>
+            </div>
+          )}
+        </div>
+
+        <footer className="khsx-drawer__foot">
+          <p className="khsx-drawer__tally">{canUpdate && "Sửa ở đây chưa ghi lại, đóng ngăn rồi bấm Lưu thay đổi."}</p>
+          <div className="khsx-drawer__footbtns">
+            <Button variant="secondary" onClick={onDong}>Xong</Button>
+          </div>
+        </footer>
+      </div>
+    </div>
+  );
+}

@@ -143,6 +143,7 @@ class DongChuaCoLenhOut(BaseModel):
     is_rush: bool = False
     ton_san: float | None = None
     ton_dvt: str | None = None
+    created_at: datetime | None = None   # ngày tạo ĐƠN
 
 
 class ChuaCoLenhListOut(BaseModel):

@@ -373,6 +373,10 @@ class SoDoBuocChung(BaseModel):
     #    lượt chung thôi chọn đầu việc — việc khoán chọn LÚC GHI MẺ ở bàn tổ.
     vat_tus: list[dict] = Field(default_factory=list)
     khuon_ids: list[int] = Field(default_factory=list)
+    # Bộ phận chọn được + loại khuôn bước cần: chỉ trang bài trong Lệnh sản xuất điền.
+    bo_phan_chon: list[dict] = Field(default_factory=list)
+    requires_tooling: bool = False
+    tooling_types: list[str] = Field(default_factory=list)
     # Lượng TÍNH SẴN cho mọi vật tư theo lượt chung này — cùng hợp đồng `{vat_tu_id, so_luong,
     # dien_giai, ly_do}` với bước lệnh. Món chưa tính ra được vẫn có mặt với `so_luong=None` kèm
     # lý do, để drawer nói được "vì sao trống" thay vì im lặng.
@@ -471,6 +475,8 @@ class BaiTrongLenhOut(BaiGhepDetailOut):
     #: Mọi thứ còn chặn Sẵn sàng (đè danh sách mã của màn bài cũ).
     thieu: list[BaiThieuOut] = Field(default_factory=list)
     updated_at: datetime
+    #: Kế hoạch vật tư đang giữ chỗ cho bài: trang bài chỉ đọc cho tới khi nhả.
+    giu_cho_bat: bool = False
     tach_sau_cong_doan_id: int | None = None
     #: Nguồn ô "Tách sau bước": bước In rồi tới các bước sau In còn khớp ở mọi lệnh.
     doan_chung: list[dict] = Field(default_factory=list)
@@ -489,6 +495,8 @@ class BuocChungLuuIn(BaseModel):
     #: `[{vat_tu_id, so_luong, nguon_so_luong}]` — gửi lên là THAY cả danh sách.
     vat_tus: list[dict] | None = None
     khuon_be_ids: list[int] | None = None
+    #: Mốc bài lúc mở trang, cùng luật với `LuuBaiIn`.
+    updated_at: datetime | None = None
 
 
 class RutLenhOut(BaseModel):
