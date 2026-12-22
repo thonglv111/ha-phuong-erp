@@ -18,7 +18,9 @@ from ...models.bai_ghep_cong_doan import BaiGhepCongDoan
 from ...models.cong_doan import CongDoan
 from ...models.customer import Customer
 from ...models.khuon_be import KhuonBe
-from ...models.lsx import LB_THUE_NGOAI, LB_TO, TT_NHAP, Lsx
+from ...models.lsx import (
+    LB_THUE_NGOAI, LB_TO, TRANG_THAI_SUA_DUOC, TT_NHAP, TT_SAN_SANG, Lsx,
+)
 from ...models.order import Order
 from ...models.purchase import DepartmentPurchaseRequest, YeuCauMuaNguonLenh
 from ...models.stock_request import (
@@ -32,6 +34,8 @@ from ..bai_ghep_service import (
     NHOM_PRINT, TT_DA_LAP_KE_HOACH, TT_DA_PHAT_HANH,
     BaiGhepConflict, BaiGhepError, BaiGhepNotFound, BaiGhepValidationError,
 )
+from ..khuon_mua import dang_cho
+from ..lsx_service import can_chot_khuon
 from .dong_bo import dong_bo_buoc_chung, khoa_khop, phan_tich
 
 
@@ -41,6 +45,35 @@ class CanChonNguoi(BaiGhepConflict):
     def __init__(self, nguoi: list[dict]) -> None:
         super().__init__("Các lệnh đang chọn khác người phụ trách — chọn người phụ trách bài")
         self.nguoi = nguoi
+
+
+class BaiThieu(BaiGhepConflict):
+    """Chưa Sẵn sàng được. `thieu` = `[{ma, chu, lsx_id, step_key}]` để màn bấm tới đúng ô."""
+
+    def __init__(self, thieu: list[dict]) -> None:
+        super().__init__("Còn thiếu dữ liệu — bổ sung xong mới đánh dấu sẵn sàng")
+        self.thieu = thieu
+
+
+#: Câu của mã thiếu ở LỆNH CON, nối sau mã lệnh.
+_CHU_THIEU_LENH = {
+    "khong_co_ptg": "chưa có bài tính giá",
+    "thieu_giay": "thiếu loại giấy",
+    "thieu_kho": "thiếu kích thước",
+    "thieu_kho_nguyen": "thiếu khổ nguyên của giấy",
+    "thieu_routing": "chưa có công đoạn",
+    "thieu_ngay_giao": "thiếu ngày giao",
+    "thieu_bo_phan": "chưa có bộ phận nhận",
+    "thieu_khuon": "chưa chọn khuôn",
+    "cho_khuon": "khuôn đang chờ về kho",
+    "thieu_con_tren_to": "chưa khai Con/tờ",
+    "thieu_manh_xa": "chưa có số mảnh xả",
+    "thieu_trang_moi_tay": "chưa khai Số trang / Trang mỗi tay",
+}
+
+
+def _muc(ma: str, chu: str, lsx_id: int | None = None, step_key: str | None = None) -> dict:
+    return {"ma": ma, "chu": chu, "lsx_id": lsx_id, "step_key": step_key}
 
 
 class GhepBaiService(BaiGhep2Service):
@@ -299,6 +332,116 @@ class GhepBaiService(BaiGhep2Service):
             return ["Chưa chọn bộ phận"]
         return []
 
+    # ---------------------------------------------------------------- trạng thái (spec 6.6)
+
+    def thieu_day_du(self, bg: BaiGhep) -> list[dict]:
+        """Mọi thứ còn chặn Sẵn sàng: của bài, của bước làm chung, rồi của từng lệnh con."""
+        lsx_map = self._lsx_map(bg)
+        ra: list[dict] = []
+        if len(bg.thanh_viens) < 2:
+            ra.append(_muc("thieu_thanh_vien", "Cần ít nhất 2 lệnh"))
+        if not bg.giay_id:
+            ra.append(_muc("thieu_giay", "Chưa chọn giấy chạy chung"))
+        if not (bg.kho_in_dai and bg.kho_in_rong):
+            ra.append(_muc("thieu_kho_in", "Chưa có khổ tờ in chung"))
+        for tv in bg.thanh_viens:
+            if int(tv.so_con_tren_to or 0) <= 0 and tv.lsx_id in lsx_map:
+                ra.append(_muc("thieu_ups", f"{lsx_map[tv.lsx_id].ma} chưa khai số con/tờ", tv.lsx_id))
+        kq = phan_tich(self, bg, lsx_map)
+        theo_ma = {lsx.ma: lsx.id for lsx in lsx_map.values()}
+        if kq.loi_in:
+            ra.append(_muc("khong_in_chung", kq.loi_in))
+        ra += [_muc("het_o_in", f"{ma} chưa có công đoạn sau In để tách hàng", theo_ma.get(ma))
+               for ma in kq.het_o_in]
+        ra += self._thieu_o_buoc_chung(bg)
+        svc = self._lsx_svc()
+        for tv in bg.thanh_viens:
+            lsx = lsx_map.get(tv.lsx_id)
+            if lsx is None:
+                continue
+            ma_thieu, buoc = svc.kiem_thieu(lsx)
+            theo_id = {cd.id: cd for cd in lsx.cong_doans}
+            for ma in ma_thieu:
+                cau = _CHU_THIEU_LENH.get(ma, ma)
+                if ma not in buoc:
+                    ra.append(_muc(ma, f"{lsx.ma} {cau}", lsx.id))
+                    continue
+                ra += [_muc(ma, f"{lsx.ma} bước {theo_id[i].ten} {cau}", lsx.id, theo_id[i].step_key)
+                       for i in buoc[ma]]
+        return ra
+
+    def _thieu_o_buoc_chung(self, bg: BaiGhep) -> list[dict]:
+        chungs = self._buoc_chungs(bg)
+        cd_ids = {c.cong_doan_id for c in chungs if c.cong_doan_id}
+        cong_doan = {
+            x.id: x for x in self.db.execute(
+                select(CongDoan).where(CongDoan.id.in_(cd_ids))).scalars()
+        } if cd_ids else {}
+        cho = dang_cho(self.db, {i for c in chungs for i in c.khuon_ids})
+        ra: list[dict] = []
+        for c in chungs:
+            if c.loai_buoc == LB_THUE_NGOAI:
+                continue
+            if not c.department_id:
+                ra.append(_muc("thieu_bo_phan_chung", f"Bước chung {c.ten} chưa có bộ phận nhận",
+                               step_key=c.step_key))
+            cd = cong_doan.get(c.cong_doan_id)
+            if cd is not None and can_chot_khuon(cd.requires_tooling, cd.tooling_types) and not c.khuon_ids:
+                ra.append(_muc("thieu_khuon_chung", f"Bước chung {c.ten} chưa chọn khuôn",
+                               step_key=c.step_key))
+            if any(i in cho for i in c.khuon_ids):
+                ra.append(_muc("cho_khuon_chung", f"Bước chung {c.ten} đang chờ khuôn về kho",
+                               step_key=c.step_key))
+        return ra
+
+    def theo_bai(self, bg: BaiGhep) -> None:
+        """Sau một thay đổi dữ liệu: bài Sẵn sàng mà phát sinh thiếu thì cả bài về Nháp; lệnh con luôn
+        cùng trạng thái với bài. KHÔNG commit."""
+        if bg.trang_thai not in (TT_NHAP, TT_SAN_SANG):
+            return
+        self.db.flush()
+        if bg.trang_thai == TT_SAN_SANG and self.thieu_day_du(bg):
+            bg.trang_thai = TT_NHAP
+        self._dong_trang_thai(bg)
+
+    def _dong_trang_thai(self, bg: BaiGhep) -> None:
+        for lsx in self._lsx_map(bg).values():
+            if lsx.trang_thai in TRANG_THAI_SUA_DUOC:
+                lsx.trang_thai = bg.trang_thai
+                self._lsx_svc()._roi_khay_xep_lich(lsx)
+
+    def doi_trang_thai(self, *, bai_ghep_id: int, trang_thai: str, actor,
+                       da_gac: list[int] | None = None) -> BaiGhep:
+        """Sẵn sàng / Mở lại để sửa: đổi CẢ bài và mọi lệnh con một lượt. Đồng bộ phần chung trước rồi
+        mới kiểm thiếu."""
+        if trang_thai not in (TT_NHAP, TT_SAN_SANG):
+            raise BaiGhepValidationError("Trạng thái không hợp lệ")
+        try:
+            self._khoa_va_soat([], bai_ghep_id, da_gac)
+            bg = self._get(bai_ghep_id)
+            self._chan_da_lap(bg)
+            # Đang giữ chỗ thì số của bài không được đổi — không đồng bộ lại.
+            if not bg.giu_cho_bat:
+                self._dong_bo(bg, actor, chon_lai=False)
+                self.db.flush()
+            if trang_thai == TT_SAN_SANG and (thieu := self.thieu_day_du(bg)):
+                bg.trang_thai = TT_NHAP
+                self._dong_trang_thai(bg)
+                self.repo.commit()    # giữ phần vừa đồng bộ: danh sách thiếu trỏ vào bước của nó
+                raise BaiThieu(thieu)
+            bg.trang_thai = trang_thai
+            bg.updated_at = datetime.now(timezone.utc)
+            self._dong_trang_thai(bg)
+            self.audit.create(
+                actor_user_id=actor.id, action="bai_ghep_trang_thai", target=f"bai_ghep:{bg.id}",
+                detail=f"Bài ghép {bg.ma} → {'Sẵn sàng' if trang_thai == TT_SAN_SANG else 'Nháp'}",
+                commit=False)
+            self.repo.commit()
+        except BaiGhepError:
+            self.db.rollback()
+            raise
+        return self._get(bai_ghep_id)
+
     # ---------------------------------------------------------------- bước chung
 
     def _buoc_cua(self, bg: BaiGhep, step_key: str) -> BaiGhepCongDoan:
@@ -333,6 +476,7 @@ class GhepBaiService(BaiGhep2Service):
             bg.updated_at = datetime.now(timezone.utc)
             self.db.flush()
             self._ap_so_luong_chung(bg)
+            self.theo_bai(bg)
             self.audit.create(
                 actor_user_id=actor.id, action="ke_hoach_buoc_chung",
                 target=f"bai_ghep:{bg.id}", detail=f'Cập nhật bước "{chung.ten}" của {bg.ma}',
@@ -521,6 +665,7 @@ class GhepBaiService(BaiGhep2Service):
                 self._dong_bo(bg, actor)
             elif doi_hao or doi_con:
                 self._tinh_lai(bg)
+            self.theo_bai(bg)
             self.audit.create(
                 actor_user_id=actor.id, action="sua_bai_ghep", target=f"bai_ghep:{bg.id}",
                 detail=f"Cập nhật bài ghép {bg.ma}", commit=False)
@@ -538,6 +683,7 @@ class GhepBaiService(BaiGhep2Service):
         row["doan_chung"] = kq.doan_chung
         row["loi_in"] = kq.loi_in
         row["thieu_chu"] = kq.thieu_chu
+        row["thieu"] = self.thieu_day_du(bg)
         return row
 
 

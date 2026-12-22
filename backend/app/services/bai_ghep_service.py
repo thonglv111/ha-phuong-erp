@@ -24,7 +24,7 @@ from ..models.bai_ghep_cong_doan import (
 from ..models.cong_doan import CD_CAT_CUON, CD_TE_GIAY_IN, CongDoan
 from ..models.customer import Customer
 from ..models.lsx import (
-    LB_MAY, LB_THUE_NGOAI, LB_TO,
+    LB_MAY, LB_THUE_NGOAI, LB_TO, TRANG_THAI_SUA_DUOC,
     TT_DA_LAP_KE_HOACH as LSX_DA_LAP, TT_DA_PHAT_HANH as LSX_DA_PHAT_HANH, TT_SAN_SANG as LSX_SAN_SANG,
     Lsx, LsxCongDoan, LsxCongDoanPhuThuoc,
 )
@@ -49,7 +49,6 @@ from .thanh_phan_engine import (
 )
 
 NHOM_PRINT = "print"
-LECH_HAN_NGAY = 7  # chênh hạn in > ngưỡng này → cảnh báo "lệch hạn xa"
 # Nhãn tiếng Việt cho lý do máy không kham (mã từ `_may_fit`).
 _LY_DO_MAY_VN = {
     LY_DO_KHO: "Khổ tờ ghép vượt khổ máy",
@@ -225,6 +224,13 @@ class BaiGhepService:
         """Sửa/thêm/bỏ thành viên khi bài đã 'sẵn sàng' → tự rớt về nháp (cancel + recombine)."""
         if bg.trang_thai == TT_SAN_SANG:
             bg.trang_thai = TT_NHAP
+            self._lenh_con_theo_bai(bg)
+
+    def _lenh_con_theo_bai(self, bg: BaiGhep) -> None:
+        """Lệnh con luôn cùng trạng thái với bài (spec 6.6). Lệnh đã lập kế hoạch trở đi không đụng."""
+        for lsx in self._lsx_map(bg).values():
+            if lsx.trang_thai in TRANG_THAI_SUA_DUOC:
+                lsx.trang_thai = bg.trang_thai
 
     def _chan_da_lap(self, bg: BaiGhep) -> None:
         """Đã lập lịch/phát hành thì chỉ service Xếp lịch được mở khóa."""
@@ -2030,15 +2036,6 @@ class BaiGhepService:
             thieu.append("thieu_kho_in")
         if any(int(tv.so_con_tren_to or 0) <= 0 for tv in bg.thanh_viens):
             thieu.append("thieu_ups")
-        # Giấy của bài PHẢI khớp giấy đang khai ở mỗi thành viên — bài ghép in CHUNG một tờ nên
-        # giấy lệch là dữ liệu cũ/nhập nhầm (đổi giấy ở lệnh sau khi đã ghép), không phải "chọn
-        # giấy khác cho vui".
-        giay_khac_tv = {
-            gid for tv in bg.thanh_viens if tv.lsx_id in lsx_map
-            and (gid := (lsx_map[tv.lsx_id].quy_cach_json or {}).get("giay_id")) is not None
-        }
-        if bg.giay_id and giay_khac_tv and any(gid != bg.giay_id for gid in giay_khac_tv):
-            thieu.append("khac_giay")
         # Chưa gộp bước nào thì chưa có gì chạy chung — đó là N lệnh rời, không phải bài ghép.
         chungs = self._buoc_chungs(bg)
         if not chungs:
@@ -2047,38 +2044,12 @@ class BaiGhepService:
             # Gộp rồi thì lượt chạy chung phải được LẬP KẾ HOẠCH lại: một tổ, một máy, một năng suất.
             if any(self._thieu_buoc_chung(c) for c in chungs):
                 thieu.append("thieu_ke_hoach_buoc_chung")
-            # Mỗi bước dùng chung phải phủ ĐỦ mọi thành viên đang có trong bài — thêm thành viên
-            # sau khi đã gộp mà quên gộp bước của người mới thì lượt chung tính hao/kẽm THIẾU một
-            # lệnh trong im lặng.
-            lsx_ids_all = {tv.lsx_id for tv in bg.thanh_viens}
-            if any({m.lsx_id for m in c.thanh_phans} != lsx_ids_all for c in chungs):
-                thieu.append("buoc_chung_thieu_thanh_vien")
-            # ÍT NHẤT một bước dùng chung phải nằm TRÊN DÒNG GIẤY (đếm được số tờ) — bài chỉ gộp
-            # bước CTP/ghi kẽm (không đụng dòng giấy) thì chưa có "điểm toả" nào để tính, và số tờ
-            # cả bài vẫn có thể về 0 trong im lặng (xem gate `thieu_so_to` dưới).
-            tram = self._tram()
-            if not any(tren_dong_giay(c.don_vi_vao, c.don_vi_ra, tram) for c in chungs):
-                thieu.append("thieu_buoc_chung_tren_giay")
         # Số tờ chạy = MAX nhu cầu các thành viên, nên không thành viên nào có thể thiếu tờ —
         # "thiếu giấy" trước đây là hệ quả của công thức cũ (lấy SL đặt, bỏ hao các bước sau in),
         # sửa công thức là hết, không cần thêm cổng chặn.
         so_to = self.tinh_so_to(bg, lsx_map)
         if so_to["so_to_tot"] <= 0:
             thieu.append("thieu_so_to")
-        # Con/tờ do người bình bài gõ tay — không bị ép theo `_con_toi_da` (ước lượng THÔ), nhưng
-        # vượt xa mức hình học khả thi là dữ liệu gõ nhầm, không phải một lựa chọn hợp lệ.
-        if any(
-            (con := int(tv.so_con_tren_to or 0)) > 0
-            and (cap := self._con_toi_da(lsx_map.get(tv.lsx_id), bg)) > 0
-            and con > cap
-            for tv in bg.thanh_viens
-        ):
-            thieu.append("vuot_con_toi_da")
-        # Tổng diện tích thành phẩm các thành viên (theo con/tờ đang khai) không được vượt quá tờ
-        # ghép — vượt nghĩa là các con đang chồng lên nhau, một hình không thể in ra giấy thật.
-        fill_pct = so_to.get("fill_pct")
-        if fill_pct is not None and fill_pct > 100:
-            thieu.append("vuot_dien_tich")
         return thieu
 
     def canh_bao_cua(self, bg: BaiGhep, lsx_map: dict[int, Lsx] | None = None,
@@ -2097,9 +2068,6 @@ class BaiGhepService:
         lsxs = [lsx_map.get(tv.lsx_id) for tv in bg.thanh_viens]
         if any(l and l.is_rush for l in lsxs):
             cb.append("co_gap")
-        hans = [l.han_giao_khach for l in lsxs if l and l.han_giao_khach]
-        if len(hans) >= 2 and (max(hans) - min(hans)).days > LECH_HAN_NGAY:
-            cb.append("lech_han")
         # Lệnh ĐI TIẾP (đã lập KH, đã phát hành) là bình thường — chỉ lệnh LÙI về nháp/chờ bổ sung mới
         # đáng báo. Thiếu `da_phat_hanh` ở đây làm bài đã phát hành treo cảnh báo mãi (E2E 27/09/2026).
         if any(l and l.trang_thai not in (LSX_SAN_SANG, LSX_DA_LAP, LSX_DA_PHAT_HANH) for l in lsxs):
@@ -2126,6 +2094,7 @@ class BaiGhepService:
         if trang_thai == TT_SAN_SANG and self.thieu_cua(bg):
             raise BaiGhepConflict("Còn thiếu dữ liệu — bổ sung xong mới đánh dấu sẵn sàng")
         bg.trang_thai = trang_thai
+        self._lenh_con_theo_bai(bg)
         self.audit.create(
             actor_user_id=getattr(actor, "id", None), action="bai_ghep_trang_thai",
             target=f"bai_ghep:{bg.id}", detail=f"Bài ghép {bg.ma} → {trang_thai}",

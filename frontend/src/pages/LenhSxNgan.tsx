@@ -454,7 +454,9 @@ export function LenhSxNgan({
                     <td className="n lsn-so">
                       <span className={thieu ? "lsa-cam" : undefined}>{so(n.lam_ra)}</span>
                       <span className="lsa-mu" title={so(n.so_luong_ra)}> / {soGon(n.so_luong_ra)}</span>
-                      {n.don_vi_ra_ten && <small className="lsa-phu">{n.don_vi_ra_ten}</small>}
+                      {(n.don_vi_ra_ten || n.bai_ghep_ma) && (
+                        <small className="lsa-phu">{[n.don_vi_ra_ten, n.bai_ghep_ma ? "cả bài" : null].filter(Boolean).join(" ")}</small>
+                      )}
                     </td>
                     <td className="n lsn-so">
                       {gioNgan(n.hoan_thanh_luc) || <span className="lsa-mu">Chưa xong</span>}

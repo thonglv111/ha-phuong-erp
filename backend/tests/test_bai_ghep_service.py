@@ -386,7 +386,7 @@ def test_thieu_cua_khac_giay(db, orders, lsx_svc, bg_svc, admin, customer):
     b.quy_cach_json = qc_b
     db.commit()
     bg = bg_svc._get(bg.id)
-    assert "khac_giay" in bg_svc.thieu_cua(bg)
+    assert "khac_giay" not in bg_svc.thieu_cua(bg)   # cổng đã gỡ: máy chỉ ghi nhận (spec 2026-12-23)
 
 
 def test_thieu_cua_buoc_chung_thieu_thanh_vien(db, orders, lsx_svc, bg_svc, admin, customer):
@@ -394,7 +394,7 @@ def test_thieu_cua_buoc_chung_thieu_thanh_vien(db, orders, lsx_svc, bg_svc, admi
     bg = bg_svc.tao(lsx_ids=[l.id for l in created], actor=admin)
     _gop_buoc_in(bg_svc, lsx_svc, bg, created[:2], admin)  # chỉ gộp 2/3 thành viên
     bg = bg_svc._get(bg.id)
-    assert "buoc_chung_thieu_thanh_vien" in bg_svc.thieu_cua(bg)
+    assert "buoc_chung_thieu_thanh_vien" not in bg_svc.thieu_cua(bg)   # cổng đã gỡ: máy chỉ ghi nhận (spec 2026-12-23)
 
 
 def test_thieu_cua_buoc_chung_tren_giay(db, orders, lsx_svc, bg_svc, admin, customer):
@@ -418,7 +418,7 @@ def test_thieu_cua_buoc_chung_tren_giay(db, orders, lsx_svc, bg_svc, admin, cust
     )
     db.commit()
     bg = bg_svc._get(bg.id)
-    assert "thieu_buoc_chung_tren_giay" in bg_svc.thieu_cua(bg)
+    assert "thieu_buoc_chung_tren_giay" not in bg_svc.thieu_cua(bg)   # cổng đã gỡ: máy chỉ ghi nhận (spec 2026-12-23)
 
 
 def test_thieu_cua_vuot_con_toi_da(db, orders, lsx_svc, bg_svc, admin, customer):
@@ -427,7 +427,7 @@ def test_thieu_cua_vuot_con_toi_da(db, orders, lsx_svc, bg_svc, admin, customer)
     bg.thanh_viens[0].so_con_tren_to = 9999
     db.commit()
     bg = bg_svc._get(bg.id)
-    assert "vuot_con_toi_da" in bg_svc.thieu_cua(bg)
+    assert "vuot_con_toi_da" not in bg_svc.thieu_cua(bg)   # cổng đã gỡ: máy chỉ ghi nhận (spec 2026-12-23)
 
 
 def test_thieu_cua_vuot_dien_tich(db, orders, lsx_svc, bg_svc, admin, customer):
@@ -437,7 +437,7 @@ def test_thieu_cua_vuot_dien_tich(db, orders, lsx_svc, bg_svc, admin, customer):
     bg.kho_in_rong = 1
     db.commit()
     bg = bg_svc._get(bg.id)
-    assert "vuot_dien_tich" in bg_svc.thieu_cua(bg)
+    assert "vuot_dien_tich" not in bg_svc.thieu_cua(bg)   # cổng đã gỡ: máy chỉ ghi nhận (spec 2026-12-23)
 
 
 def test_xoa_lsx_dang_ghep_bi_chan(db, orders, lsx_svc, bg_svc, admin, customer):

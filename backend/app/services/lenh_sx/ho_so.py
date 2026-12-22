@@ -401,10 +401,11 @@ def _routing(bc: BoiCanh, lsx_id: int, buocs: list[LsxCongDoan], ten_to: dict[in
             "du_kien_bat_dau": lich_hien_thi(cv.du_kien_bat_dau) if cv is not None else None,
             "du_kien_ket_thuc": lich_hien_thi(cv.du_kien_ket_thuc) if cv is not None else None,
             "hoan_thanh_luc": thuc_te_hien_thi(cv.hoan_thanh_luc) if cv is not None else None,
-            "so_luong_vao": _f(b.so_luong_vao),
-            "so_luong_ra": _f(b.so_luong_ra),
-            "don_vi_vao": b.don_vi_vao,
-            "don_vi_ra": b.don_vi_ra,
+            # Bước làm chung: kế hoạch là số CỦA BÀI, cùng thang với số làm ra ("cả bài" trên màn).
+            "so_luong_vao": _f((phu or b).so_luong_vao),
+            "so_luong_ra": _f((phu or b).so_luong_ra),
+            "don_vi_vao": (phu or b).don_vi_vao,
+            "don_vi_ra": (phu or b).don_vi_ra,
             # Khuôn/khung của bước — mã · tên. Ra tới đây vì cả màn hồ sơ
             # LẪN phiếu công nghệ giấy đều cần: thợ cầm tờ giấy đi lấy dao chứ không mở màn hình.
             "can_khuon": b.id in can_khuon,

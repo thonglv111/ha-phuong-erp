@@ -1124,7 +1124,12 @@ class OrderService:
         self.db.commit()
         self.audit.create(actor_user_id=actor.id, action="cancel_order", target=f"order:{order.id}",
             detail=f"Hủy đơn {order.order_no}" + (f" (lỗi tại {_LOI_TAI.get(fault, fault)})" if fault else "") + f" — {reason}")
-        return self._detail(self.repo.get_with_lines(order_id))
+        from .ghep_bai.huy_don import go_lenh_cua_don_huy
+
+        canh_bao = go_lenh_cua_don_huy(self.db, order, actor=actor)
+        ra = self._detail(self.repo.get_with_lines(order_id))
+        ra.canh_bao_huy = canh_bao
+        return ra
 
     def _chan_huy_khi_hang_da_ra(self, order: Order) -> None:
         """Khách đã nhận hàng (dù một phần) thì khoản đó phải thành công nợ: huỷ đơn là nó rụng khỏi

@@ -24,7 +24,8 @@ from ...models.san_xuat import (
     SanXuatPhuThuoc,
 )
 from ...repositories.san_xuat_repo import SanXuatRepository
-from ..dong_giay import ban_do_tram, tren_dong_giay
+from ...models.don_vi_do import TRAM_CAI, TRAM_TO
+from ..dong_giay import ban_do_tram, tram_cua, tren_dong_giay
 
 
 def _num(x) -> float | None:
@@ -727,6 +728,12 @@ def dung_phu_thuoc(
     return dem
 
 
+def cv_nguon_theo_id(cv_by_step: dict[str, list[SanXuatCongViec]], ids) -> list[SanXuatCongViec]:
+    # Một việc chung đứng dưới nhiều `step_key` (của bài và của từng lệnh) ⇒ gom theo id.
+    can = set(ids)
+    return list({cv.id: cv for cvs in cv_by_step.values() for cv in cvs if cv.id in can}.values())
+
+
 def dung_diem_toa(
     repo: SanXuatRepository,
     *,
@@ -754,6 +761,8 @@ def dung_diem_toa(
     so_con = repo.thanh_vien_so_con(bai_ghep_ids)
     tram = ban_do_tram(repo.db)
     dem = 0
+    tong_con: dict[int, int] = {}      # bài → Σ số con mọi lệnh
+    nhanh_toa: dict[tuple, list] = {}  # các phân đoạn điểm toả → [(cạnh của phân đoạn đầu, việc cần chia kế hoạch)]
     for lsx_id in sorted(lsx_ids):
         con = so_con.get(lsx_id)
         if not con or con <= 0:
@@ -786,43 +795,73 @@ def dung_diem_toa(
             continue
         don_vi_ra = steps[diem_toa_idx].don_vi_ra
         don_vi_vao = dich_cd.don_vi_vao
-        cung_dv = bool(don_vi_vao) and don_vi_vao == don_vi_ra
-        quy_tac = (
-            f"Điểm toả bài ghép: giao nguyên {don_vi_ra} chung, mỗi {don_vi_ra} cho {con} con của lệnh"
-            if cung_dv else
-            f"Điểm toả bài ghép: 1 {don_vi_ra or '?'} chung → {con} {don_vi_vao or '?'} riêng của lệnh"
-        )
-        if cung_dv:
-            # Bước riêng ăn CÙNG đơn vị với điểm toả nhận NGUYÊN số tờ ghép của bài (`he_so_nhanh_toa`
-            # = 1), nên kế hoạch vào của nó là số tờ ra của lượt chung, không phải số tờ theo bình
-            # bài riêng của lệnh (E2E 27/09/2026: Cắt LSX26-0024 nhận 2.583 tờ ghép mà khối kế
-            # hoạch in "1.330 tờ in"). Bước bị tách lần chạy thì chia lại theo tỷ lệ cũ của phân đoạn.
-            to_ghep = sum(float(n.so_luong_ra or 0) for n in nguon_cvs)
-            dcvs = cv_by_step[dich_cd.step_key]
-            cu = sum(float(d.so_luong_vao or 0) for d in dcvs)
-            if to_ghep > 0:
-                for dcv in dcvs:
-                    phan = float(dcv.so_luong_vao or 0) / cu if cu > 0 else 1.0 / len(dcvs)
-                    dcv.so_luong_vao = round(to_ghep * phan, 2)
-        if cung_dv and dich_cd.don_vi_ra and dich_cd.don_vi_ra != don_vi_vao:
-            # Bước riêng nhận TỜ GHÉP rồi tự cắt ra con (Cắt thành phẩm: tờ → con). Trong bài ghép
-            # mỗi tờ nó cắt cho đúng `con` con của lệnh — hệ số theo bình bài riêng của lệnh không
-            # còn đúng. Trần ghi mẻ + "còn thiếu" (`dau_vao.tran_ghi`, `board._con_thieu`) đọc hệ số
-            # này, còn toả giao nguyên số tờ ghép (`san_luong.so_nhanh_toa`) — nhân MỘT lần.
-            for dcv in cv_by_step[dich_cd.step_key]:
-                dcv.he_so_quy_doi = float(con)
-                # Thẻ quy cách chụp từ lệnh ghi "Con / tờ" theo bình bài riêng (180) trong khi thợ
-                # cắt tờ ghép ra `con` con của lệnh (E2E 27/09/2026, drawer Cắt LSX26-0028).
-                dcv.quy_cach_json = {**(dcv.quy_cach_json or {}), "so_con": float(con)}
+        tram_ra, tram_vao = tram_cua(don_vi_ra, tram), tram_cua(don_vi_vao, tram)
+        # Nhận biết theo TRẠM dòng giấy (spec 6.5); ngoài dòng giấy mới so mã đơn vị.
+        cung_dv = (tram_vao == tram_ra if tram_vao and tram_ra
+                   else bool(don_vi_vao) and don_vi_vao == don_vi_ra)
+        bai_id = nguon_cvs[0].bai_ghep_id
+        if bai_id not in tong_con:
+            tong_con[bai_id] = sum(repo.thanh_vien_so_con({bai_id}).values())
+        # Bảng 6.5: tờ → con mỗi lệnh số tờ × con; tờ → tờ nguyên số tờ; con → con chia theo tỷ lệ con.
+        theo_ty_le = tram_ra == TRAM_CAI and tram_vao == TRAM_CAI
+        he_so_chia = con / tong_con[bai_id] if theo_ty_le else (1.0 if cung_dv else float(con))
+        if theo_ty_le:
+            quy_tac = (f"Điểm toả bài ghép: số ra chung chia theo tỷ lệ con, lệnh này {con}/"
+                       f"{tong_con[bai_id]}")
+        elif cung_dv:
+            quy_tac = f"Điểm toả bài ghép: giao nguyên {don_vi_ra} chung, mỗi {don_vi_ra} cho {con} con của lệnh"
+        else:
+            quy_tac = (f"Điểm toả bài ghép: 1 {don_vi_ra or '?'} chung → {con} "
+                       f"{don_vi_vao or '?'} riêng của lệnh")
+        # Bước riêng nhận TỜ GHÉP chạy qua mấy bước tờ → tờ rồi mới đổi ra con: mỗi bước ấy nhận đủ số
+        # tờ của bài, còn bước đổi (Cắt / Bế) phải theo số con CỦA LỆNH TRONG BÀI, dù đứng sau mấy bước.
+        viec_to = [cv_by_step[dich_cd.step_key]]
+        if cung_dv and tram_ra == TRAM_TO:
+            viec_to = []
+            for cd in steps[diem_toa_idx + 1:]:
+                cvs = cv_by_step.get(cd.step_key)
+                if not cvs or cvs[0].bai_ghep_id is not None:
+                    continue
+                if tram_cua(cd.don_vi_vao, tram) != TRAM_TO:
+                    break
+                viec_to.append(cvs)
+                if cd.don_vi_ra and tram_cua(cd.don_vi_ra, tram) != TRAM_TO:
+                    # Trần ghi mẻ + "còn thiếu" (`dau_vao.tran_ghi`, `board._con_thieu`) đọc hệ số này;
+                    # thẻ quy cách chụp từ lệnh ghi "Con / tờ" theo bình bài riêng.
+                    for dcv in cvs:
+                        dcv.he_so_quy_doi = float(con)
+                        dcv.quy_cach_json = {**(dcv.quy_cach_json or {}), "so_con": float(con)}
+                    break
+        canh_dau = None
         for nguon_cv in nguon_cvs:
-            repo.add(SanXuatPhuThuoc(
+            canh = SanXuatPhuThuoc(
                 goi_id=goi.id, phien_ban_so=phien_ban_so,
                 nhom_id=grp.id,
                 nguon_cong_viec_id=nguon_cv.id, dich_cong_viec_id=dich_cv.id,
-                ty_le_ghep=float(con),
+                ty_le_ghep=float(con), he_so_chia=he_so_chia,
                 don_vi_nguon=don_vi_ra, don_vi_dich=don_vi_vao,
                 quy_tac_quy_doi=quy_tac,
-            ))
+            )
+            repo.add(canh)
+            canh_dau = canh_dau or canh
             dem += 1
+        if cung_dv or theo_ty_le or (tram_ra == TRAM_TO and tram_vao == TRAM_CAI):
+            nhanh_toa.setdefault(tuple(c.id for c in nguon_cvs), []).append((canh_dau, viec_to))
+    repo.flush()
+    # Kế hoạch vào của bước riêng chia ĐÚNG như số toả sẽ chia (E2E 27/09/2026: Cắt nhận 2.583 tờ ghép mà
+    # khối kế hoạch in "1.330 tờ in" theo bình bài riêng). Bước tách lần chạy thì giữ tỷ lệ cũ.
+    from .san_luong import chia_theo_nhanh
+
+    for nguon_ids, muc in nhanh_toa.items():
+        tong_ra = sum(float(n.so_luong_ra or 0) for n in cv_nguon_theo_id(cv_by_step, nguon_ids))
+        if tong_ra <= 0:
+            continue
+        phan_chia = chia_theo_nhanh(tong_ra, [c for c, _v in muc])
+        for canh, viec_to in muc:
+            for dcvs in viec_to:
+                cu = sum(float(d.so_luong_vao or 0) for d in dcvs)
+                for dcv in dcvs:
+                    phan = float(dcv.so_luong_vao or 0) / cu if cu > 0 else 1.0 / len(dcvs)
+                    dcv.so_luong_vao = round(phan_chia[canh.id] * phan, 2)
     repo.flush()
     return dem

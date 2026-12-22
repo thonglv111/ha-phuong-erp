@@ -2082,20 +2082,24 @@ class LsxService:
         """Checklist CHẶN — còn mã nào thì không cho đánh dấu "Sẵn sàng lập kế hoạch" (§12)."""
         return self.kiem_thieu(lsx)[0]
 
-    def tinh_lai_trang_thai(self, lsx: Lsx, *, len_san_sang: bool = False) -> list[str]:
-        """Chấm lại mã thiếu rồi đưa trạng thái về đúng: còn thiếu thì Chờ bổ sung, hết thiếu thì về Nháp
-        (hay Sẵn sàng khi `len_san_sang`, dùng lúc khuôn về kho). Lệnh đã lập kế hoạch trở đi không đụng.
-        Không commit."""
+    def tinh_lai_trang_thai(self, lsx: Lsx, *, len_san_sang: bool = False,
+                            thieu: list[str] | None = None) -> list[str]:
+        """Hàm DUY NHẤT đổi trạng thái lệnh theo dữ liệu thiếu: còn thiếu thì Chờ bổ sung, hết thiếu thì
+        về Nháp (hay Sẵn sàng khi `len_san_sang`, dùng lúc khuôn về kho). Lệnh đã lập kế hoạch trở đi
+        không đụng. Lệnh trong bài ghép không bao giờ Chờ bổ sung: trạng thái đi theo bài (spec 6.6).
+        `thieu` = mã thiếu bên gọi vừa tính. Không commit."""
         if lsx.trang_thai not in TRANG_THAI_SUA_DUOC:
             return []
-        thieu = self.thieu_cua(lsx)
-        if thieu and lsx.trang_thai != TT_CHO_BO_SUNG:
+        if thieu is None:
+            thieu = self.thieu_cua(lsx)
+        ghep = self._ghep_cua(lsx)
+        if ghep is not None:
+            self._ghep_svc().theo_bai(ghep[0])
+        elif thieu and lsx.trang_thai != TT_CHO_BO_SUNG:
             lsx.trang_thai = TT_CHO_BO_SUNG
-            self._roi_khay_xep_lich(lsx)
         elif not thieu and lsx.trang_thai == TT_CHO_BO_SUNG:
             lsx.trang_thai = TT_SAN_SANG if len_san_sang else TT_NHAP
-            if not len_san_sang:
-                self._roi_khay_xep_lich(lsx)
+        self._roi_khay_xep_lich(lsx)
         return thieu
 
     def _kiem_thieu_lan_nay(self, lsx: Lsx) -> tuple[list[str], dict[str, list[int]]]:
@@ -2114,6 +2118,13 @@ class LsxService:
         """
         order = self.db.get(Order, lsx.order_id)
         tp = self._thanh_phan(lsx.phieu_thanh_phan_id)
+        # Lệnh trong bài ghép: giấy, số con và bộ phận + khuôn của bước làm chung là việc của BÀI (spec 6.6).
+        trong_bai = self._ghep_cua(lsx) is not None
+        buoc_chung: set[str] = set()
+        if trong_bai:
+            buoc_chung = set(self.db.execute(
+                select(BaiGhepCongDoanMap.lsx_step_key).where(BaiGhepCongDoanMap.lsx_id == lsx.id)
+            ).scalars())
         # Nạp cờ dụng cụ theo LÔ (1 query) — bước của lệnh chỉ giữ `cong_doan_id`, mà hỏi lẻ từng
         # bước là N+1 trên màn danh sách lệnh.
         cd_ids = [cd.cong_doan_id for cd in lsx.cong_doans if cd.cong_doan_id]
@@ -2145,13 +2156,13 @@ class LsxService:
             # Lệnh có Nguồn giấy: giấy chỉ gắn ở bước đầu khâu — phải đếm dòng giấy THẬT trên bước,
             # `qc.giay_id` còn đó không có nghĩa bước nào còn mang dòng giấy (L-SX-04).
             co_dong_giay = any(v.hang_loai == HANG_GIAY for cd in lsx.cong_doans for v in cd.vat_tus)
-            if not co_dong_giay and (lsx.nguon_giay or not qc.get("giay_id")):
+            if not trong_bai and not co_dong_giay and (lsx.nguon_giay or not qc.get("giay_id")):
                 thieu.append("thieu_giay")
             if not (qc.get("dai_thanh_pham") and qc.get("rong_thanh_pham")):
                 thieu.append("thieu_kho")
             # Lệnh lấy tờ to hơn / cuộn mà thiếu khổ nguyên / mảnh xả (24/10/2026): máy không dựng được khâu
             # Tề/Cắt cuộn — báo để người lập lệnh khai. Tờ đúng khổ in không cần khổ nguyên (12/11/2026).
-            if lsx.nguon_giay in ("to_nguyen", "cuon", "mua") and qc.get("giay_id") and not (
+            if not trong_bai and lsx.nguon_giay in ("to_nguyen", "cuon", "mua") and qc.get("giay_id") and not (
                     _f(qc.get("so_manh_xa")) > 0 and kho_nguyen_dung_duoc(
                         (_f(qc.get("kho_nguyen_rong")), _f(qc.get("kho_nguyen_dai"))),
                         (_f(qc.get("kho_in_rong")), _f(qc.get("kho_in_dai"))))):
@@ -2165,6 +2176,8 @@ class LsxService:
         tron_goi = self._co_tron_goi(lsx.id)
         buoc: dict[str, list[int]] = {}
         for cd in lsx.cong_doans:
+            if cd.step_key in buoc_chung:
+                continue
             # Bước THUÊ NGOÀI không tổ, không máy và cũng không chọn nhà gia công trên lệnh nữa —
             # nhà gia công chọn lúc lập đơn ở màn Thuê gia công (spec 2026-11-13), nên không chặn.
             if cd.loai_buoc == LB_THUE_NGOAI:
@@ -2190,7 +2203,8 @@ class LsxService:
         from .khuon_mua import dang_cho
         cho = dang_cho(self.db, {i for cd in lsx.cong_doans for i in cd.khuon_ids})
         for cd in lsx.cong_doans:
-            if cho and cd.loai_buoc != LB_THUE_NGOAI and not tron_goi and any(i in cho for i in cd.khuon_ids):
+            if (cho and cd.step_key not in buoc_chung and cd.loai_buoc != LB_THUE_NGOAI and not tron_goi
+                    and any(i in cho for i in cd.khuon_ids)):
                 buoc.setdefault("cho_khuon", []).append(cd.id)
         # Thứ tự mã giữ như trước: nhà gia công → tổ/máy → khuôn, theo bước đầu tiên dính.
         thieu.extend(buoc)
@@ -2202,12 +2216,14 @@ class LsxService:
         # là ba cảnh báo dưới đây IM LẶNG và nút "Sẵn sàng" mở toang dù thiếu Con/tờ (12/08/2026).
         tram_bd = self._tram()
         cau = {(tram_cua(c.don_vi_vao, tram_bd), tram_cua(c.don_vi_ra, tram_bd))
-               for c in lsx.cong_doans if c.don_vi_vao and c.don_vi_ra}
+               for c in lsx.cong_doans
+               # Bước đã làm chung là việc của bài (spec 6.6): không đòi mảnh xả / trang mỗi tay ở lệnh con.
+               if c.don_vi_vao and c.don_vi_ra and c.step_key not in buoc_chung}
         qc_kt = lsx.quy_cach_json or {}
         # Sách gấp tay lấy hệ số từ TRANG MỖI TAY, không phải số con — đòi `so_con` ở lệnh sách là
         # bắt khai một số không vào công thức, rồi chặn phát hành vì thiếu thứ vô dụng.
         la_sach = _f(qc_kt.get("trang_moi_tay")) > 1
-        if (TRAM_TO, TRAM_CAI) in cau and not la_sach and int(lsx.so_con or 0) <= 0:
+        if not trong_bai and (TRAM_TO, TRAM_CAI) in cau and not la_sach and int(lsx.so_con or 0) <= 0:
             thieu.append("thieu_con_tren_to")
         # Cầu `tay → cuốn` chỉ có nghĩa khi biết một cuốn mấy tay = số trang / trang mỗi tay.
         if (TRAM_TAY, TRAM_CAI) in cau and (la_sach is False or _f(qc_kt.get("so_trang")) <= 0):
@@ -3115,12 +3131,7 @@ class LsxService:
         # Lưới cuối (L-SX-21): đổi vật liệu không được lưu một tuyến mà `replace_routing` sau đó từ chối.
         self._kiem_tuyen_luu(lsx, sorted(lsx.cong_doans, key=lambda c: (c.thu_tu, c.id or 0)))
         self._bung_lai_vat_tu(lsx, moi)
-        thieu = self.thieu_cua(lsx)
-        if thieu and lsx.trang_thai != TT_CHO_BO_SUNG:
-            lsx.trang_thai = TT_CHO_BO_SUNG
-        elif not thieu and lsx.trang_thai == TT_CHO_BO_SUNG:
-            lsx.trang_thai = TT_NHAP
-        self._roi_khay_xep_lich(lsx)
+        self.tinh_lai_trang_thai(lsx)
         cau = f"Đổi {ten} lệnh {lsx.ma}: {_nhan_kho_lay(cu)} → {_nhan_kho_lay(chon)}"
         if vat_lieu == "song" and tru_le_mm is not None and int(tru_le_mm) != cu_le:
             cau += f", lề {cu_le} → {int(tru_le_mm)} mm"
@@ -3918,12 +3929,7 @@ class LsxService:
         if changed:
             # Sửa xong mà hết thiếu → về NHÁP; còn thiếu → CHỜ BỔ SUNG (giữ nguyên nếu đã SẴN SÀNG
             # và vẫn đủ dữ liệu).
-            thieu = self.thieu_cua(lsx)
-            if thieu:
-                lsx.trang_thai = TT_CHO_BO_SUNG
-            elif lsx.trang_thai == TT_CHO_BO_SUNG:
-                lsx.trang_thai = TT_NHAP
-            self._roi_khay_xep_lich(lsx)
+            self.tinh_lai_trang_thai(lsx)
             self.audit.create(
                 actor_user_id=actor.id, action="update_lsx", target=f"lsx:{lsx.id}",
                 detail=f"Sửa lệnh {lsx.ma}: {', '.join(changed)}",
@@ -4174,12 +4180,7 @@ class LsxService:
         self.db.flush()
         # Lượt đồng bộ có thể gỡ nốt chỗ "thiếu" cuối cùng — cùng luật với lưu routing, để trạng
         # thái lệnh không đứng lại ở Chờ bổ sung vì một lý do đã hết.
-        thieu = self.thieu_cua(lsx)
-        if thieu and lsx.trang_thai != TT_CHO_BO_SUNG:
-            lsx.trang_thai = TT_CHO_BO_SUNG
-        elif not thieu and lsx.trang_thai == TT_CHO_BO_SUNG:
-            lsx.trang_thai = TT_NHAP
-        self._roi_khay_xep_lich(lsx)
+        self.tinh_lai_trang_thai(lsx)
         self.audit.create(
             actor_user_id=actor.id, action="update_lsx_danh_muc", target=f"lsx:{lsx.id}",
             detail=f"Cập nhật lệnh {lsx.ma} theo danh mục: {len(buocs)} công đoạn lấy số mới",
@@ -4520,12 +4521,7 @@ class LsxService:
             return lsx
         self._bai_ghep_xep_lai(lsx, actor)   # lệnh đang ghép → bước chung của bài phải theo
         kq_thieu = self.kiem_thieu(lsx)
-        thieu = kq_thieu[0]
-        if thieu and lsx.trang_thai != TT_CHO_BO_SUNG:
-            lsx.trang_thai = TT_CHO_BO_SUNG
-        elif not thieu and lsx.trang_thai == TT_CHO_BO_SUNG:
-            lsx.trang_thai = TT_NHAP
-        self._roi_khay_xep_lich(lsx)
+        self.tinh_lai_trang_thai(lsx, thieu=kq_thieu[0])
         # §10: routing lệch bài tính giá thì phải lưu NGƯỜI xác nhận (audit đã có) + LÝ DO.
         detail = f"Sửa routing lệnh {lsx.ma}: {truoc} → {len(rows)} công đoạn"
         if (ly_do or "").strip():
@@ -4575,12 +4571,14 @@ class LsxService:
         if ghep[0].trang_thai in (TT_DA_LAP_KE_HOACH, TT_DA_PHAT_HANH):
             raise LsxConflict(
                 f"Bài {ghep[0].ma} đã lập kế hoạch hoặc phát hành — gỡ ở Xếp lịch trước khi sửa")
+        self._ghep_svc().dong_bo_sau_routing(ghep[0], actor)
+
+    def _ghep_svc(self):
+        """Import trễ: hai service gọi chéo nhau, import ở đầu file là vòng."""
         from ..repositories.bai_ghep_2_repo import BaiGhep2Repository
         from .ghep_bai.ghep import GhepBaiService
 
-        GhepBaiService(
-            self.db, BaiGhep2Repository(self.db), self.audit, self.sequence
-        ).dong_bo_sau_routing(ghep[0], actor)
+        return GhepBaiService(self.db, BaiGhep2Repository(self.db), self.audit, self.sequence)
 
     def _kiem_tuyen_luu(self, lsx: Lsx, rows: list[LsxCongDoan]) -> None:
         """Từ chối lưu tuyến lệnh mà xưởng chạy sẽ ra số sai hoặc kẹt (18/10/2026):
@@ -4700,6 +4698,8 @@ class LsxService:
         lsx = self.get(lsx_id)
         if trang_thai not in TRANG_THAI_LSX:
             raise LsxValidationError("Trạng thái không hợp lệ")
+        if (ghep := self._ghep_cua(lsx)) is not None:
+            raise LsxConflict(f"Lệnh nằm trong {ghep[0].ma}, bấm ở bài")
         if trang_thai == TT_DA_LAP_KE_HOACH:
             raise LsxValidationError("Lập kế hoạch qua màn Xếp lịch, không đổi trực tiếp ở đây")
         if lsx.trang_thai == TT_DA_LAP_KE_HOACH:

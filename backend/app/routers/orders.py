@@ -59,7 +59,7 @@ from ..services.quyen_loai_chung_tu import (
 )
 from ..services.rbac_service import AuthorizationService
 from ..tai_len import doc_gioi_han
-from ..doi_tuong_nhan import MAN_BAN_HANG, NGHE_LENH
+from ..doi_tuong_nhan import MAN_BAN_HANG, MAN_KHVT, MAN_THEO_LENH, NGHE_LENH, hop
 from ..realtime import hub
 from ..repositories.org_scope import chu_cua
 
@@ -456,6 +456,10 @@ def cancel_order(
     except Exception as exc:
         raise _map(exc)
     _order_changed(d.order_no)   # hủy nháp → rời tập chờ, badge 'chờ xử lý' các vai tụt
+    # Huỷ đơn gỡ luôn lệnh còn ở kế hoạch (và rút khỏi bài ghép) — đẩy cho màn Lệnh sản xuất.
+    xoa_cache_can_doi()
+    hub.gui({"type": "lsx_changed", "order_id": d.id}, quyen=NGHE_LENH)
+    hub.gui({"type": "bai_ghep_changed"}, quyen=hop(MAN_THEO_LENH, MAN_KHVT))
     # Đơn huỷ còn giữ tiền khách ⇒ chấm Phiếu chi "Chờ trả lại khách" (17/10/2026).
     ban_hang_cho_thu_chi.bao_hang_cho(svc.db, svc.accounting_repo, actor_id=user.id,
                                       order_id=d.id, order_code=d.order_no)

@@ -401,6 +401,7 @@ class PnChiaLenhOut(BaseModel):
     lsx_ma: str = ""
     so_con: float
     he_so_nhan: float
+    thu: int | None = None          # thứ tự cạnh toả — chia đơn vị lẻ đúng như lúc ghi; trống = về kho
     don_vi: str | None = None
     buoc_nhan: str | None = None
 

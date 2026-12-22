@@ -14,6 +14,14 @@ import { OGoDinhDang } from "../../components/OGoDinhDang";
 import { nhanChang } from "../lsxBuoc";
 import { docSoVi, so, tien, vietSoGo } from "./tgc";
 import "./thue-gia-cong.css";
+import { chiaTheoNhanh } from "./chiaTheoNhanh";
+
+/** Số sẽ ghi cho từng lệnh, đúng luật máy chủ (tie-break theo thứ tự cạnh `thu`). */
+function chiaNhan<T extends { he_so_nhan: number; thu?: number }>(dat: number, ds: T[]) {
+  const theo = [...ds].sort((a, b) => (a.thu ?? 0) - (b.thu ?? 0));
+  const phan = chiaTheoNhanh(dat, theo.map((c) => c.he_so_nhan));
+  return ds.map((c) => ({ c, nhan: phan[theo.indexOf(c)] }));
+}
 
 export const NHAN_NOI_VE: Record<TgcNoiVe, string> = { xuong: "Về xưởng", kho: "Về kho", khach: "Giao thẳng cho khách" };
 
@@ -223,12 +231,12 @@ export function PhieuNhanForm({
                           <tr><th>Chia về lệnh</th><th className="n">Số con mỗi tờ</th><th>Bước nhận</th><th className="n">Nhận</th></tr>
                         </thead>
                         <tbody>
-                          {d.chia_theo_lenh.map((c) => (
+                          {chiaNhan(dat, d.chia_theo_lenh).map(({ c, nhan }) => (
                             <tr key={c.lsx_id}>
                               <td>{c.lsx_ma}</td>
                               <td className="n">{so(c.so_con)}</td>
                               <td>{c.buoc_nhan ?? "Kho thành phẩm"}</td>
-                              <td className="n">{so(Math.round(dat * c.he_so_nhan * 1000) / 1000)}<span className="tgc-u">{nhanChang(c.don_vi)}</span></td>
+                              <td className="n">{so(nhan)}<span className="tgc-u">{nhanChang(c.don_vi)}</span></td>
                             </tr>
                           ))}
                         </tbody>

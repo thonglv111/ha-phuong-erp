@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import require_permission
 from ..doi_tuong_nhan import MAN_KHVT, MAN_THEO_LENH, NGHE_LENH, hop
-from ..models.lsx import Lsx
+from ..models.lsx import TT_SAN_SANG, Lsx
 from ..models.user import User
 from ..realtime import hub
 from ..repositories.audit_repo import AuditLogRepository
@@ -21,12 +21,13 @@ from ..repositories.bai_ghep_2_repo import BaiGhep2Repository
 from ..repositories.document_sequence_repo import DocumentSequenceRepository
 from ..schemas.bai_ghep import (
     BaiGhepActivityOut, BaiTrongLenhOut, BuocChungLuuIn, GhepBaiIn, LuuBaiIn, RutLenhOut, SoDoOut,
-    VatTuHieuLucOut,
+    TrangThaiIn, VatTuHieuLucOut,
 )
 from ..services.can_doi_cache import xoa_cache_can_doi
-from ..services.ghep_bai.ghep import CanChonNguoi, GhepBaiService
+from ..services.ghep_bai.ghep import BaiThieu, CanChonNguoi, GhepBaiService
 from ..services.ke_hoach_vat_tu_service import KeHoachVatTuService
 from ..services.sequence_service import SequenceService
+from ..services.thong_bao_man import bao
 from . import bai_ghep_2
 from .ke_hoach_vat_tu import get_service as get_material_service
 from .lsx import Authz, _bao_giao_lenh, _guard_scope, _map as _map_lsx
@@ -46,6 +47,8 @@ def _map(exc: Exception) -> HTTPException:
     if isinstance(exc, CanChonNguoi):
         return HTTPException(status_code=409,
                              detail={"message": str(exc), "can_chon_nguoi": exc.nguoi})
+    if isinstance(exc, BaiThieu):
+        return HTTPException(status_code=409, detail={"message": str(exc), "thieu": exc.thieu})
     try:
         return bai_ghep_2._map(exc)
     except Exception:
@@ -153,6 +156,33 @@ def sua_buoc(
         raise _map(exc)
     _bao(user)
     return _ra(svc, bg)
+
+
+@router.post("/{bai_ghep_id}/trang-thai", response_model=BaiTrongLenhOut)
+def doi_trang_thai(
+    bai_ghep_id: int,
+    payload: TrangThaiIn,
+    db: Annotated[Session, Depends(get_db)],
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "update"))],
+) -> BaiTrongLenhOut:
+    """Sẵn sàng / Mở lại để sửa: cả bài và mọi lệnh con một lượt (spec 6.6)."""
+    svc = _svc(db)
+    gac = _guard(db, svc, user, authz, bai_ghep_id=bai_ghep_id)
+    truoc = svc._get(bai_ghep_id).trang_thai
+    try:
+        bg = svc.doi_trang_thai(bai_ghep_id=bai_ghep_id, trang_thai=payload.trang_thai, actor=user,
+                                da_gac=gac)
+    except Exception as exc:
+        _bao(user)    # phần chung vừa đồng bộ có thể đã đổi dù chưa Sẵn sàng được
+        raise _map(exc)
+    _bao(user)
+    out = _ra(svc, bg)
+    if out.trang_thai == TT_SAN_SANG and truoc != TT_SAN_SANG:
+        for tv in out.thanh_vien:
+            bao(db, kenh="xep_lich", loai="lenh_cho_xep", actor_id=user.id,
+                ma=db.get(Lsx, tv.lsx_id).ma)
+    return out
 
 
 @router.get("/{bai_ghep_id}/khuon-chon-duoc")

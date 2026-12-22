@@ -18,6 +18,7 @@ from datetime import date
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ...models.bai_ghep_cong_doan import BaiGhepCongDoanMap
 from ...models.lsx import TT_DA_DONG, Lsx
 from ...models.san_xuat import SanXuatCongViec, BUOC_THUE_NGOAI, CV_DANG_CHAY, CV_HOAN_THANH, CV_PHAT_HANH, CV_TAM_DUNG
 from ...models.san_xuat_kcs import SanXuatKcsBatch, SanXuatKcsLoi
@@ -124,7 +125,17 @@ def _lenh_co_loi_chua_xem(db: Session, lsx_ids) -> set[int]:
         .join(SanXuatCongViec, SanXuatCongViec.id == gay)
         .where(SanXuatCongViec.lsx_id.in_(lsx_ids), SanXuatKcsLoi.phan_hoi_luc.is_(None))
     ).scalars()
-    return {int(i) for i in rows if i is not None}
+    # Việc chung của bài ghép không mang lệnh: lỗi của nó là của mọi lệnh có bước nằm trong việc ấy.
+    chung = db.execute(
+        select(BaiGhepCongDoanMap.lsx_id).distinct()
+        .select_from(SanXuatKcsBatch)
+        .join(SanXuatKcsLoi, SanXuatKcsLoi.kcs_batch_id == SanXuatKcsBatch.id)
+        .join(SanXuatCongViec, SanXuatCongViec.id == gay)
+        .join(BaiGhepCongDoanMap,
+              BaiGhepCongDoanMap.bai_ghep_cong_doan_id == SanXuatCongViec.bai_ghep_cong_doan_id)
+        .where(BaiGhepCongDoanMap.lsx_id.in_(lsx_ids), SanXuatKcsLoi.phan_hoi_luc.is_(None))
+    ).scalars()
+    return {int(i) for i in [*rows, *chung] if i is not None}
 
 
 def _soi(db: Session, bc: BoiCanh, song: list[int]) -> dict[int, _Info]:

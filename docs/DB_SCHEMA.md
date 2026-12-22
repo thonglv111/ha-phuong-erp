@@ -5541,13 +5541,14 @@ Chỉ chép ba thứ đổi được qua một lần cập nhật lịch: máy +
 | `nguon_cong_viec_id` | `Integer` FK→`san_xuat_cong_viec.id` | — | no | — | Công việc nguồn (LSX/công đoạn cấp đầu vào). |
 | `dich_cong_viec_id` | `Integer` FK→`san_xuat_cong_viec.id` | — | no | — | Công việc đích = bước ghép. |
 | `ty_le_ghep` | `Numeric(18,6)` | — | yes | — | Tỷ lệ ghép (gợi ý từ đơn/bài tính giá, sửa trước phát hành). |
+| `he_so_chia` | `Numeric(18,9)` | — | yes | — | Cạnh toả bài ghép (mg `0534`): hệ số chia số ra của bước chung cho nhánh. ≥ 1 = số con của lệnh (1 khi nhánh nhận nguyên tờ); < 1 = tỷ lệ con của lệnh trên tổng con (con → con). NULL = gói cũ. |
 | `don_vi_nguon` | `String(40)` | — | yes | — | Đơn vị nguồn. |
 | `don_vi_dich` | `String(40)` | — | yes | — | Đơn vị đích. |
 | `quy_tac_quy_doi` | `String(120)` | — | yes | — | Quy tắc quy đổi. |
 | `so_luong_yeu_cau` | `Numeric(18,3)` | — | yes | — | Số lượng yêu cầu (sau quy đổi). |
 | `created_at` | `DateTime(timezone=True)` | — | no | now (UTC) | |
 
-**Tất cả cột:** `id`, `goi_id`, `phien_ban_so`, `nhom_id`, `nguon_cong_viec_id`, `dich_cong_viec_id`, `ty_le_ghep`, `don_vi_nguon`, `don_vi_dich`, `quy_tac_quy_doi`, `so_luong_yeu_cau`, `created_at`.
+**Tất cả cột:** `id`, `goi_id`, `phien_ban_so`, `nhom_id`, `nguon_cong_viec_id`, `dich_cong_viec_id`, `ty_le_ghep`, `he_so_chia`, `don_vi_nguon`, `don_vi_dich`, `quy_tac_quy_doi`, `so_luong_yeu_cau`, `created_at`.
 
 ---
 

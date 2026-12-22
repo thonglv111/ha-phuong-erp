@@ -385,6 +385,15 @@ class ThueGiaCongRepository:
             return {}
         return {b.id: b for b in self.db.scalars(select(SanXuatBanGiao).where(SanXuatBanGiao.id.in_(ids)))}
 
+    def phieu_giao_song_cua_ban_giao(self, ban_giao_id: int) -> list[tuple[str, float]]:
+        """`[(mã phiếu giao, số)]` — các phiếu giao gia công CÒN HIỆU LỰC đã mang lần bàn giao này đi."""
+        return [(ma, float(so or 0)) for ma, so in self.db.execute(
+            select(TgcPhieuGiao.ma, TgcPhieuGiaoDong.so_luong)
+            .join(TgcPhieuGiao, TgcPhieuGiao.id == TgcPhieuGiaoDong.phieu_id)
+            .where(TgcPhieuGiaoDong.ban_giao_id == ban_giao_id, TgcPhieuGiao.huy_luc.is_(None))
+            .order_by(TgcPhieuGiao.id)
+        )]
+
     def phieu_giao_trong_ky(self, *, tu_ngay=None, den_ngay=None, q: str | None = None,
                             nha_cung_cap_id: int | None = None) -> list[TgcPhieuGiao]:
         from datetime import datetime, time

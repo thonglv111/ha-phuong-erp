@@ -460,7 +460,16 @@ class LuuBaiIn(BaseModel):
     updated_at: datetime | None = None
 
 
+class BaiThieuOut(BaseModel):
+    ma: str
+    chu: str
+    lsx_id: int | None = None
+    step_key: str | None = None
+
+
 class BaiTrongLenhOut(BaiGhepDetailOut):
+    #: Mọi thứ còn chặn Sẵn sàng (đè danh sách mã của màn bài cũ).
+    thieu: list[BaiThieuOut] = Field(default_factory=list)
     updated_at: datetime
     tach_sau_cong_doan_id: int | None = None
     #: Nguồn ô "Tách sau bước": bước In rồi tới các bước sau In còn khớp ở mọi lệnh.

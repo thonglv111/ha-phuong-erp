@@ -816,10 +816,12 @@ def test_sua_routing_bi_chan_khi_don_da_huy(db, orders, lsx_svc, admin, customer
     ids = [l["order_line_id"] for l in lsx_svc.preview(d.id)["lines"]]
     hop, _tem = lsx_svc.tao(order_id=d.id, order_line_ids=ids, actor=admin)
 
-    from app.models.order import FAULT_KHACH
+    # Đổi thẳng trạng thái đơn: `orders.cancel` nay gỡ luôn lệnh còn ở kế hoạch, còn đây kiểm khoá
+    # của service lệnh với lệnh NẰM LẠI trên đơn đã huỷ.
+    from app.models.order import Order, STATUS_CANCELLED
 
-    orders.cancel(order_id=d.id, actor=admin, scope="all", reason="Khách đổi ý",
-                  fault=FAULT_KHACH, can_cancel_ordered=True)
+    db.get(Order, d.id).status = STATUS_CANCELLED
+    db.commit()
 
     with pytest.raises(LsxConflict):
         lsx_svc.replace_routing(lsx_id=hop.id, actor=admin, rows_in=[

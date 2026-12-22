@@ -258,6 +258,8 @@ class TmDuKienOut(BaseModel):
 
 
 class OrderDetailOut(OrderRow):
+    #: Chỉ có ở kết quả HUỶ ĐƠN: lệnh sản xuất còn nằm lại và vì sao.
+    canh_bao_huy: list[str] = Field(default_factory=list)
     # Người liên hệ của khách cho đơn (soft → customer_contacts.id); tên theo danh bạ hiện tại.
     contact_id: int | None = None
     contact_name: str | None = None

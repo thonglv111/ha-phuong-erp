@@ -213,6 +213,18 @@ def phan_cua_phan_doan(tong: float, so_vao: list[float], vi_tri: int) -> float:
     return round(tong * ty_le[vi_tri], 4)
 
 
+def chu_the_da_cap(hang: tuple, lsx_id, bg_id, bai_cua_lenh: dict[int, int], can_co: set[tuple]) -> tuple:
+    """`(lsx_id, bai_ghep_id)` mà phần ĐÃ CẤP phải trừ vào, khi đề nghị khai cho một lệnh trong bài.
+
+    Giấy luôn quy về bài (lệnh thành viên không có dòng giấy riêng). Vật tư khác chỉ quy về bài khi
+    lệnh KHÔNG còn nhu cầu riêng món đó và bài CÓ — cùng luật `stock_voucher_service`."""
+    if bg_id is None and lsx_id in bai_cua_lenh:
+        bai = bai_cua_lenh[lsx_id]
+        if hang[0] == "giay" or ((hang, lsx_id, None) not in can_co and (hang, None, bai) in can_co):
+            return None, bai
+    return lsx_id, bg_id
+
+
 class KeHoachVatTuService:
     """Bảng cân đối vật tư. CHỈ ĐỌC — không có đường nào từ đây ghi vào kho.
 
@@ -564,7 +576,7 @@ class KeHoachVatTuService:
 
     # ================== CÁC NGUỒN SỐ ĐÃ CÓ ==================
 
-    def _da_cap_dang_linh(self) -> tuple[dict, dict]:
+    def _da_cap_dang_linh(self, can_co: set[tuple]) -> tuple[dict, dict]:
         """`{(hang, lsx_id, bai_ghep_id): số}` cho ĐÃ CẤP và ĐANG LĨNH, đơn vị GỐC.
 
         `sl_da_ung` = kho ĐÃ ghi sổ (tồn đã trừ) ⇒ **đã cấp**.
@@ -601,9 +613,7 @@ class KeHoachVatTuService:
             # bài, chống đếm đôi). Thủ kho lại chọn được "lệnh" thay vì "bài" trên cùng một ô, nên
             # phần đã cấp phải QUY VỀ BÀI — không thì nó rơi vào một khoá chẳng dòng nào tra tới,
             # và bài ghép hiện đỏ dù kho đã cấp đủ giấy.
-            lsx_id, bg_id = ln.lsx_id, ln.bai_ghep_id
-            if bg_id is None and lsx_id in self._bai_cua_lenh:
-                lsx_id, bg_id = None, self._bai_cua_lenh[lsx_id]
+            lsx_id, bg_id = chu_the_da_cap(hang, ln.lsx_id, ln.bai_ghep_id, self._bai_cua_lenh, can_co)
             khoa = (hang, lsx_id, bg_id)
             for nguon, bang in (
                 (_f(ln.sl_da_ung), da_cap),
@@ -930,9 +940,11 @@ class KeHoachVatTuService:
         tho = self._gom_nhu_cau(lenh, lenh_map, bais)
         self._nap_mat_hang(tho)
         self._quy_doi_dong(tho)
+        # Chụp TRƯỚC khi bỏ bước đã xong: bước riêng xong rồi thì phần đã cấp cho nó vẫn là của lệnh.
+        can_co = {(d["hang"], d["lsx_id"], d["bai_ghep_id"]) for d in tho}
         tho, da_tieu = self._bo_buoc_da_xong(tho)
 
-        da_cap, dang_linh = self._da_cap_dang_linh()
+        da_cap, dang_linh = self._da_cap_dang_linh(can_co)
         # Phần đã cấp cho bước VỪA RỤNG coi như đã tiêu vào chính bước đó. Không trừ thì số ấy trôi
         # sang dòng còn lại của cùng lệnh + cùng mặt hàng (`da_cap` không có chiều bước — xem
         # `_da_cap_dang_linh`) và dán "đã cấp đủ" lên một bước chưa hề nhận hàng.

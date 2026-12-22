@@ -177,7 +177,7 @@ export interface TgcPnMoiDong {
   canh_bao: string | null;
   noi_ve_hop_le: TgcNoiVe[];
   buoc_sau: { cong_viec_id: number; ten: string; xac_nhan_duoc: boolean }[];
-  chia_theo_lenh: { lsx_id: number; lsx_ma: string; so_con: number; he_so_nhan: number; don_vi: string | null;
+  chia_theo_lenh: { lsx_id: number; lsx_ma: string; so_con: number; he_so_nhan: number; thu?: number; don_vi: string | null;
     buoc_nhan: string | null }[];
   ly_do_khong_nhan: string | null;
 }

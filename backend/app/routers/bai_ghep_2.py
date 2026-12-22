@@ -24,6 +24,7 @@ from ..schemas.bai_ghep import (
 )
 from ..services.actor_display import actor_labels
 from ..services.bai_ghep_2_service import BaiGhep2Service
+from ..services.ghep_bai.ghep import GhepBaiService
 from ..services.bai_ghep_service import (
     BaiGhepConflict,
     BaiGhepNotFound,
@@ -325,9 +326,11 @@ def set_trang_thai(
 ) -> BaiGhepDetailOut:
     svc = _svc(db)
     try:
-        bg = svc.set_trang_thai(
-            bai_ghep_id=bai_ghep_id, trang_thai=payload.trang_thai, actor=user,
-        )
+        # Cùng một luật với trang bài trong Lệnh sản xuất: đổi cả bài và lệnh con, kiểm đủ rồi mới Sẵn sàng.
+        bg = GhepBaiService(
+            db, BaiGhep2Repository(db), AuditLogRepository(db),
+            SequenceService(DocumentSequenceRepository(db)),
+        ).doi_trang_thai(bai_ghep_id=bai_ghep_id, trang_thai=payload.trang_thai, actor=user)
     except Exception as exc:
         raise _map(exc)
     _changed()
