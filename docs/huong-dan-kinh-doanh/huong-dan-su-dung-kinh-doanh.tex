@@ -79,7 +79,7 @@
 {\tieude\small\color{xamchu} ERP Sao Việt Nhật}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn sử dụng phòng Kinh doanh}\par\vspace{4pt}
 {\small Tính giá, báo giá, đơn hàng bán, theo dõi sản xuất, xuất hàng, tiền và hoa hồng}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 04/11/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 23/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu cho Trợ lý kinh doanh và Sale, dùng hằng ngày. Đi theo đúng đường một đơn hàng: khách hỏi giá, lập phiếu
@@ -128,11 +128,6 @@ Hai danh mục không cần khai trước. \kbn{danh-muc-khuon}{Khuôn \& phim}:
 gõ phí khuôn làm mới, Kế hoạch sản xuất lấy lại danh sách đó khi lên lệnh. \kbn{danh-muc-thanh-pham}{Thành phẩm}: phần mềm tự tạo khi chốt đơn
 hàng bán.
 
-Một việc không cần cho tính giá nhưng phải xong trước khi đơn đầu tiên xuống xưởng: có người giữ quyền
-\oo{Thao tác} ở màn KCS, xem \kb{danh-muc-kcs-quyen}{Ai được kiểm KCS}. Thành phẩm chỉ vào kho khi KCS kiểm xong và
-gửi sang. Chưa ai có quyền này thì đơn đứng mãi ở dòng \q{Chờ KCS gửi thành phẩm sang kho} và không xuất hàng
-được. \kbn{danh-muc-kcs}{Tiêu chí KCS} thì không bắt buộc, thiếu tiêu chí KCS vẫn kiểm được.
-
 Khai xong thì lập thử một phiếu mẫu và so với giá tính tay, theo \kb{kinh-doanh-kiem}{Kiểm bằng một phiếu tính giá
 mẫu}.
 
@@ -156,8 +151,8 @@ dõi để trả lời khách:
 
 \begin{itemize}
 \item Kế toán thu cọc (bước 6), ghi hóa đơn bán (15), thu tiền (16).
-\item Kế hoạch sản xuất lên lệnh, lo vật tư, xếp lịch máy (7 đến 9). Tổ sản xuất chạy công đoạn, KCS kiểm hàng,
-kho nhận thành phẩm (10 đến 12).
+\item Kế hoạch sản xuất lên lệnh, lo vật tư, xếp lịch máy (7 đến 9). Tổ sản xuất chạy công đoạn, gửi thành phẩm
+vào kho, kho nhận (10 đến 12).
 \item Kho soạn hàng, lập phiếu xuất và ghi sổ (14).
 \end{itemize}
 
@@ -698,6 +693,11 @@ Lưu xong, ô \oo{Chốt đơn} báo \oo{Đủ điều kiện chốt}. Bấm \oo
 sửa được nữa, chỉ huỷ được bằng nút \oo{Hủy đơn} kèm lý do. Đơn đã giao hàng cho khách, dù mới một phần, thì không
 huỷ được: khách trả hàng thì Kế toán ghi hóa đơn rồi lập hóa đơn điều chỉnh.
 
+Huỷ đơn thì các lệnh sản xuất còn đang lập của đơn (\oo{Nháp}, \oo{Sẵn sàng}) tự bị xoá theo, lệnh đang nằm trong bài ghép
+thì tự rút khỏi bài. Lệnh đã lập kế hoạch hoặc đã phát hành xuống xưởng thì giữ nguyên. Lệnh nào còn nằm lại, hộp \oo{Đã
+hủy đơn} liệt kê mã lệnh kèm lý do, ví dụ \q{LSX26-0014 đã phát hành, giữ nguyên}: báo Kế hoạch sản xuất xử lý tiếp các
+lệnh đó.
+
 \Needspace*{14\baselineskip}
 \subsection{Chờ cọc}\label{don-coc}
 
@@ -710,7 +710,7 @@ Thu cọc là việc của Kế toán: nút \oo{Lập phiếu thu cọc} chỉ h
 khoản rồi báo Kế toán. Kế toán thu đủ cọc thì đơn tự xuống hàng chờ của Kế hoạch sản xuất, không ai phải bấm
 chuyển. Đơn không cần cọc thì xuống hàng chờ ngay khi chốt.
 
-\Needspace*{14\baselineskip}
+\Needspace*{24\baselineskip}
 \subsection{Đơn đang sản xuất}\label{don-sx}
 
 \rong[0.85\linewidth]{kd-33-dh-sx.png}
@@ -718,16 +718,17 @@ chuyển. Đơn không cần cọc thì xuống hàng chờ ngay khi chốt.
 Chặng \oo{Sản xuất} liệt kê từng sản phẩm của đơn. \so{1} Mã lệnh sản xuất, bấm để mở hồ sơ lệnh. Cột \oo{Đang ở}
 cho biết lệnh đang ở bước nào hoặc ở nhà gia công ngoài, cột \oo{Đã có hàng} là số thành phẩm kho đã nhận.
 
-\so{2} Dòng tóm tắt, ví dụ \q{3 lệnh chưa xuống xưởng}: Kế hoạch đã có lệnh nhưng chưa phát hành. Món chưa có lệnh
-thì dòng này để trống, cột \oo{Đang ở} của món đó ghi \q{chờ Kế hoạch lên lệnh}.
+\so{2} Dòng tóm tắt, ví dụ \q{3 lệnh chưa xuống xưởng}: đơn đã có lệnh nhưng Kế hoạch chưa phát hành. Lệnh tự
+sinh khi đơn xuống sản xuất. Cột \oo{Đang ở} ghi \q{lệnh chưa giao ai làm} khi chưa có người nhận lập lệnh, \q{chờ phát hành
+lệnh} khi đã có người lập. Món chưa có lệnh thì ghi \q{chờ Kế hoạch lên lệnh}.
 
-Khi lệnh đã chạy xong các công đoạn, dòng tóm tắt nói hàng đang ở khâu KCS hay kho:
+Khi lệnh đã chạy xong các công đoạn, dòng tóm tắt nói hàng còn ở xưởng hay đang chờ kho:
 
 \begin{itemize}
-\item \q{Chờ KCS gửi thành phẩm sang kho}: hàng đã làm xong, đang chờ KCS kiểm rồi gửi sang kho. Báo khách hàng
-đang kiểm lần cuối. Dòng này đứng lâu thì hỏi người làm KCS.
-\item \q{Kho chưa nhận \ldots{} KCS đã gửi}, ví dụ \q{Kho chưa nhận 1.000 hộp Hộp thuốc KCS đã gửi}: KCS kiểm xong
-và đã gửi, thủ kho chưa nhận vào kho. Hỏi thủ kho.
+\item \q{Chờ gửi nhập kho}: hàng đã làm xong, tổ làm bước cuối chưa gửi sang kho. Dòng này đứng lâu thì hỏi tổ đó hoặc
+Kế hoạch sản xuất.
+\item \q{Kho chưa nhận \ldots{} xưởng đã gửi}, ví dụ \q{Kho chưa nhận 1.000 hộp Hộp thuốc xưởng đã gửi}: xưởng đã
+gửi, thủ kho chưa nhận vào kho. Hỏi thủ kho.
 \end{itemize}
 
 Hạn giao cam kết ở bên phải dòng tóm tắt, quá hạn thì có chữ đỏ \q{quá hạn giao}.
@@ -750,8 +751,8 @@ Cột \oo{Đang vướng} ghi lý do, ví dụ \q{Đã quá hạn giao}, \q{Thi�
 
 \so{2} Lệnh sản xuất của mặt hàng và bước đang làm. Ví dụ trên là lệnh gia công trọn gói ở nhà gia công ngoài.
 
-\so{3} \oo{Đang vướng}: lý do đơn chậm. \q{KCS không đạt} nghĩa là có lần KCS kết luận cả lượt kiểm không đạt.
-Hàng lỗi bị trừ khỏi số đạt nên đơn có thể thiếu, Kế hoạch sản xuất quyết định làm bù hay không. Hỏi Kế hoạch sản xuất trước khi hẹn lại ngày giao
+\so{3} \oo{Đang vướng}: lý do đơn chậm. \q{Làm thiếu} nghĩa là lệnh đã xong mà số
+vào kho ít hơn số đặt, Kế hoạch sản xuất quyết định làm bù hay không. Hỏi Kế hoạch sản xuất trước khi hẹn lại ngày giao
 với khách.
 
 \so{4} \oo{Giao hàng}: còn bao nhiêu chưa xuất hàng.

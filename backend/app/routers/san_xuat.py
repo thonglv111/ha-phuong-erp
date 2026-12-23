@@ -32,7 +32,7 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..phan_he import SUA_CHUA, chan_khi_tat
+from ..phan_he import KCS, SUA_CHUA, chan_khi_tat, tat
 from ..deps import (
     get_authorization_service, get_current_user, require_permission, require_quyen_to,
 )
@@ -44,6 +44,7 @@ from ..repositories.san_xuat_repo import SanXuatRepository
 from ..storage import get_storage, make_key, url_from_key
 from ..tai_len import doc_gioi_han
 from ..schemas.loc_danh_sach import LuaChonLoc
+from ..schemas.san_xuat_xuong import GuiNhapKhoOut
 from ..schemas.san_xuat import (
     DungMayIn,
     DungMaySuaIn,
@@ -1294,6 +1295,31 @@ def tao_yeu_cau_nhap_kho_cong_doan(
     # thì không, dù màn KCS không hiện số này.
     if not authz.can(user, KHO_MODULE, "view_cost"):
         res = {**res, "dong": [{**d, "don_gia_ban": None} for d in res.get("dong", [])]}
+    return res
+
+
+# --- GỬI NHẬP KHO ở bước cuối (`kcs` tắt, Sao Việt Nhật) ---------------------------------------
+@router.post("/work-items/{cong_viec_id}/gui-nhap-kho", response_model=GuiNhapKhoOut,
+             status_code=status.HTTP_201_CREATED)
+def gui_nhap_kho(
+    cong_viec_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(require_quyen_to("run_order"))],
+) -> dict:
+    """Nút Gửi nhập kho ở bước cuối trong Việc của tổ: lập MỘT yêu cầu NHẬP thành phẩm, máy chủ tự tính số còn
+    gửi. Quyền theo tổ gác ở service (403). 404 khi còn dùng KCS, 409 khi hết số, 400 lỗi nghiệp vụ. Không trả giá."""
+    if not tat(KCS):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="Bản cài này gửi kho ở màn kiểm hàng, không gửi từ Việc của tổ")
+    try:
+        res = kho.tao_yeu_cau_nhap_kho_xuong(db, user=user, cong_viec_id=cong_viec_id)
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+    except kho.KhongConSoDuGuiKho as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    # SSE tới bàn tổ + kho phát trong service sau commit (`kho.phat_su_kien_kho`).
     return res
 
 

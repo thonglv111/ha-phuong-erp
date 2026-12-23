@@ -232,6 +232,9 @@ th.n .lds-sx { flex-direction: row-reverse; }
   box-shadow: inset -1px 0 0 var(--rule-soft), 6px 0 8px -6px rgba(15, 23, 42, .22);
 }
 
+/* Chưa cuộn hết bên phải: mép phải mờ dần, biết là còn cột. Dùng mặt nạ nên phủ đều cả tiêu đề lẫn dòng có nền. */
+.lds-cuon.is-con-phai { -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, .12), #000 36px); mask-image: linear-gradient(to left, rgba(0, 0, 0, .12), #000 36px); }
+
 /* Dòng nhóm trải ngang (td colSpan, vd tên lệnh trên các dòng mặt hàng): bọc nhãn trong `.lds-dinh-trai`
    để nhãn đứng yên bên trái khi cuộn ngang. Ô phải `overflow: visible` — ô `overflow: hidden` thành khung
    cuộn của sticky nên nhãn sẽ bám ô chứ không bám lưới. */

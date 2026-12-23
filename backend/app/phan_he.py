@@ -69,8 +69,9 @@ XUAT_KHO_AM = "xuat_kho_am"
 # bật bằng `PHAN_HE_BAT`. Một mục "Sản xuất tại xưởng" thay Kế hoạch và Việc của tổ: quản đốc xem, xin vật tư,
 # Bắt đầu/Tạm dừng/Kết thúc; kế toán nhập sản lượng từ tờ giấy. Tắt thì Sao Việt Nhật y nguyên.
 SAN_XUAT_TAI_XUONG = "san_xuat_tai_xuong"
-# KCS (16/12/2026, docs/superpowers/plans/2026-12-16-bo-kcs-ha-phuong.md): module KCS và Tiêu chí KCS. In Hà Phương
-# tắt bằng `PHAN_HE_TAT`; thành phẩm sang kho bằng nút Gửi nhập kho ở màn Sản xuất tại xưởng. Sao Việt Nhật y nguyên.
+# KCS (16/12/2026, docs/superpowers/plans/2026-12-16-bo-kcs-ha-phuong.md): module KCS và Tiêu chí KCS. Tắt bằng
+# `PHAN_HE_TAT`; thành phẩm sang kho bằng nút Gửi nhập kho ở bước cuối. In Hà Phương bấm ở màn Sản xuất tại xưởng,
+# Sao Việt Nhật (tắt từ 23/12/2026) bấm trong Việc của tổ.
 KCS = "kcs"
 CHI_BAT_KHI_KHAI = frozenset({SAN_XUAT_TAI_XUONG, XUAT_KHO_AM, NHAN_MAT_GIA, KHUON_MAT, APP_DIEN_THOAI, THUONG_MAI, GIAO_HANG_HP, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
                               CHEP_HANG_KHACH_KHAC, LOC_THEO_LIEN_HE, DIEU_CHUYEN_HAI_BUOC})

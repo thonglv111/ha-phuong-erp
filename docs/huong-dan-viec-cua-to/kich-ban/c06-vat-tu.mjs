@@ -3,7 +3,7 @@
 import { moViec, moTab, clipNgan } from "./chung.mjs";
 
 export default async ({ page, chup, khoanh }) => {
-  const ngan = await moViec(page, "thuc-hien-sx:14", "LSX26-0007");
+  const ngan = await moViec(page, `thuc-hien-sx:${process.env.TO ?? "14"}`, process.env.MA ?? "LSX26-0007");
   await moTab(page, "Vật tư");
   console.log((await ngan.innerText()).slice(0, 2500));
   const nut = ngan.getByRole("button", { name: /Yêu cầu|Sửa đề nghị|bổ sung|phần dư/ });

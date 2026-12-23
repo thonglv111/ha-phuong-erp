@@ -90,7 +90,9 @@ def _lenh_mot(bc, l: Lsx, viecs: list, mo_cua: dict) -> dict:
     # Kiểu làm của lệnh: việc thuê gia công đã có (kể cả đã xong) nói lệnh này đi đường nào.
     kieu = ("tron_goi" if any(v.kieu == "tron_goi" for v in viecs)
             else "mot_phan" if viecs else "xuong")
-    return {"id": l.id, "ma": l.ma, "o": o, "kieu": kieu, "buoc": buoc, "pct": pct, "gia_cong": gc}
+    return {"id": l.id, "ma": l.ma, "o": o, "kieu": kieu, "buoc": buoc, "pct": pct, "gia_cong": gc,
+            # Đơn xuống là có lệnh ngay (12/2026): lệnh chưa ai phụ trách thì màn nói "Chưa giao".
+            "chua_giao": o == O_CHUA_XUONG and l.nguoi_phu_trach_id is None}
 
 
 def tom_tat_nhieu_don(db: Session, orders: list, *, nguon_san: dict[int, list] | None = None,

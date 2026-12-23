@@ -16,6 +16,7 @@ from datetime import date, timedelta
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
+from ..phan_he import KCS, tat
 from ..models.bai_ghep import (
     TT_DA_LAP_KE_HOACH as BG_DA_LAP, TT_DA_PHAT_HANH as BG_DA_PHAT_HANH, BaiGhep, BaiGhepThanhVien,
 )
@@ -767,7 +768,8 @@ class XepLichVanDeService:
         if lsx is None:
             raise XepLichNotFound("Không tìm thấy lệnh sản xuất")
         if lsx.trang_thai == LSX_DA_DONG:
-            raise XepLichConflict(f"Lệnh {lsx.ma} đã đóng — KCS mở lại trước nếu muốn làm tiếp")
+            raise XepLichConflict(f"Lệnh {lsx.ma} đã đóng" if tat(KCS) else
+                                  f"Lệnh {lsx.ma} đã đóng — KCS mở lại trước nếu muốn làm tiếp")
         if lsx.trang_thai != LSX_DA_LAP:
             # Nói ĐÚNG trạng thái đang có: câu cũ luôn kêu "chưa lập kế hoạch" nên lệnh đã
             # phát hành rồi mà bấm lại vẫn bị mắng sai chỗ, người dùng tưởng mất kế hoạch.

@@ -70,7 +70,7 @@ from .routers import (
     tinh_gia,
     phieu_tinh_gia,
     lsx,
-    bai_ghep_2,
+    lsx_bai_ghep,
     xep_lich,
     ke_hoach_bo_phan,
     ke_hoach_vat_tu,
@@ -242,11 +242,10 @@ app.include_router(nhat_ky_danh_muc.router)   # nhật ký 1 bản ghi — chung
 app.include_router(danh_muc_xoa.router)       # "còn ai dùng không" — chung cho 9 màn danh mục
 app.include_router(tinh_gia.router)
 app.include_router(phieu_tinh_gia.router)
+# Trước router lệnh: `/api/lsx/bai-ghep/...` không được rơi vào `/api/lsx/{lsx_id}/...`.
+app.include_router(lsx_bai_ghep.router)
 app.include_router(lsx.router)
-# Màn Bài ghép cũ gỡ 18/08/2026 (mg 0216) — router `/api/bai-ghep` xoá, chỉ còn bản này. ENGINE
-# (`services/bai_ghep_service.py` + `repositories/bai_ghep_repo.py`) vẫn là của chung, đừng nhầm
-# là code chết: router này chạy trên đó.
-app.include_router(bai_ghep_2.router)
+# Engine bài ghép (`services/bai_ghep_service.py` + `repositories/bai_ghep_repo.py`) do `lsx_bai_ghep` dùng.
 app.include_router(ke_hoach_bo_phan.router)  # Kế hoạch bộ phận (07/11/2026)
 app.include_router(xep_lich.router)          # Xếp lịch — bàn cấp LỆNH, module quyền `xep_lich`
                                              # (bàn theo công đoạn `xep_lich_2` xoá hẳn 18/09/2026, mg 0314)

@@ -19,7 +19,6 @@ import {
 } from "../components/LuoiDs";
 import { trangHopLe } from "../components/Pager";
 import { PhanTrangDayDu } from "../components/PhanTrangDayDu";
-import { BAI_GHEP_ENABLED } from "../constants/features";
 import { useTre } from "../lib/useTre";
 import { BangLoi } from "./keHoachSxShared";
 import { LenhSxNgan } from "./LenhSxNgan";
@@ -392,7 +391,7 @@ export function LenhSanXuatPage({
           len={viTri > 0 ? () => moHoSoTay(rows[viTri - 1].id) : undefined}
           xuong={viTri >= 0 && viTri < rows.length - 1 ? () => moHoSoTay(rows[viTri + 1].id) : undefined}
           onMoDon={navigate ? (orderId) => navigate("don-hang-ban", { openOrderId: orderId }) : undefined}
-          onMoBaiGhep={BAI_GHEP_ENABLED && navigate ? (id) => navigate("bai-ghep-2", { openBaiGhepId: id }) : undefined}
+          onMoBaiGhep={navigate ? (id) => navigate("ke-hoach-sx", { openBaiGhepId: id }) : undefined}
         />
       )}
     </main>

@@ -317,7 +317,7 @@ def sau_nhap_kho(db, khuon_ids) -> None:
         truoc = lsx.trang_thai
         if truoc == TT_CHO_BO_SUNG:
             svc.tinh_lai_trang_thai(lsx, len_san_sang=True)
-        nguoi = lsx.nguoi_phu_trach_id or lsx.created_by
+        nguoi = lsx.nguoi_phu_trach_id
         if not nguoi:
             continue
         thong_bao.append((nguoi, f"Khuôn của lệnh {lsx.ma} đã về kho."))

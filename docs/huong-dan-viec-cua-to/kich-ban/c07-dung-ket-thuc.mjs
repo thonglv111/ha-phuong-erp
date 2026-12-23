@@ -5,7 +5,7 @@ import { moViec, clipNgan } from "./chung.mjs";
 
 export default async ({ page, chup, khoanh }) => {
   const BUOC = process.env.BUOC ?? "1";
-  const ngan = await moViec(page, "thuc-hien-sx:14", "LSX26-0007");
+  const ngan = await moViec(page, `thuc-hien-sx:${process.env.TO ?? "14"}`, process.env.MA ?? "LSX26-0007");
   const hop = () => page.locator("[role=dialog]").last();
   const khung = async () => { const b = await hop().boundingBox(); return { x: b.x, y: b.y, width: b.width, height: b.height }; };
   if (BUOC === "1") {

@@ -208,6 +208,9 @@ class Order(Base):
     # Người giữ ô "Giao đơn" (`san_xuat:reassign`) chia đơn ở hàng chờ cho MỘT người cùng phòng. NULL =
     # Chưa giao. Server ghi từ tài khoản, không có ô gõ tay. `nguoi_lam_lenh_mo_at` = lúc người được
     # giao mở ngăn Lệnh dự kiến lần đầu sau lần giao gần nhất (chấm "chưa mở"); giao lại thì xoá.
+    # DEPRECATED (23/12/2026): người phụ trách gắn vào từng LỆNH (`lsx.nguoi_phu_trach_id`). Bốn cột
+    # `nguoi_lam_lenh_*`/`giao_lam_lenh_at` giữ lại; khi tạo lệnh cho dòng của đơn đã giao kiểu cũ thì
+    # đọc người phụ trách từ đây.
     nguoi_lam_lenh_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=True
     )

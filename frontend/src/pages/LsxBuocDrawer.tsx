@@ -113,6 +113,7 @@ export function LsxBuocDrawer({
   // (`onDoiMay` vẫn là prop nhưng drawer thôi chọn máy từ 07/11/2026, máy do bộ phận chọn.)
   onDoiTo,
   tabDau,
+  nutLuu = "Lưu công đoạn",
   onClose,
   onPrev,
   onNext,
@@ -171,6 +172,8 @@ export function LsxBuocDrawer({
   onDoiTo: (departmentId: number | null) => void;
   /** Mở sẵn tới khối nào (badge ngoài bảng/sơ đồ bấm vào là nhảy thẳng, khỏi cuộn tìm). */
   tabDau?: TabKey;
+  /** Tên nút lưu của trang đang đứng (trang bài có một nút lưu chung). */
+  nutLuu?: string;
   onClose: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -597,12 +600,15 @@ export function LsxBuocDrawer({
                           disabled={khoaToMay}
                           ariaLabel="Bộ phận nhận"
                           placeholder={(row.bo_phan_chon?.length ?? 0) === 0
-                            ? "Công đoạn chưa tick nhóm nào" : "— chọn bộ phận —"}
+                            ? "Chưa có bộ phận nào nhận công đoạn này" : "— chọn bộ phận —"}
                           searchable
                           searchPlaceholder="Gõ tên bộ phận…"
                           portal
                           className="khsx-select-std"
                         />
+                      )}
+                      {!(buocGhep && deLen) && !row.bo_phan_chon?.length && (
+                        <span className="khsx-field__hint">Khai bộ phận nhận ở danh mục Công đoạn.</span>
                       )}
                       <span className="khsx-field__hint">
                         {row.da_bat_dau ? "Việc đã bắt đầu ở xưởng, không đổi bộ phận được nữa."
@@ -782,7 +788,7 @@ export function LsxBuocDrawer({
                       {laBuocCuoi
                         ? "Số thành phẩm giao khách"
                         : khaiTay
-                          ? "Gõ số rồi bấm Lưu công đoạn — số này xuống thẳng thẻ việc của tổ"
+                          ? `Gõ số rồi bấm ${nutLuu} — số này xuống thẳng thẻ việc của tổ`
                           : laNgoaiDong
                             ? "Bước ngoài dòng giấy — kế hoạch tự khai"
                             : "Tự động tính ngược từ bước cuối"}
@@ -1157,7 +1163,7 @@ export function LsxBuocDrawer({
 
         <footer className="khsx-drawer__foot">
           <p className="khsx-drawer__tally">
-            Sửa ở đây chưa ghi vào DB — bấm <strong>Lưu công đoạn</strong> ở bảng chính.
+            Sửa ở đây chưa ghi lại, đóng ngăn rồi bấm {nutLuu}.
           </p>
           <div className="khsx-drawer__footbtns">
             <Button variant="secondary" onClick={onClose}>

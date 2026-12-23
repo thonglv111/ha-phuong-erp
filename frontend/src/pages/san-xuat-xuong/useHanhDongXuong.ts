@@ -71,6 +71,7 @@ export function useHanhDongXuong(onXong: () => void): HanhDongXuong {
     deXuatBanGiao: KHONG_DUNG,
     suaBanGiao: KHONG_DUNG,
     xacNhanBanGiao: KHONG_DUNG,
+    guiNhapKho: KHONG_DUNG,
     suaSoMe: KHONG_DUNG,
     deNghiVatTu: (cvId: number, b: SxVatTuDeNghiIn) =>
       ok(chay(() => api.sanXuat.deNghiVatTu(token!, cvId, b), "Đã gửi đề nghị cấp vật tư.")),

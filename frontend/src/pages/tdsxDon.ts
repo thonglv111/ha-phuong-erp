@@ -31,13 +31,13 @@ export const NHOM_MON: { key: TdsxNhomMon | "tat_ca"; ten: string }[] = [
   { key: "tat_ca", ten: "Tất cả" },
   { key: "vuong", ten: "Đang vướng" },
   { key: "dang", ten: "Đang làm" },
-  { key: "chua", ten: "Chưa có lệnh" },
+  { key: "chua", ten: "Chưa xuống xưởng" },
   { key: "kho", ten: "Đã nhập kho" },
   { key: "giao", ten: "Đã giao" },
 ];
 
 /** "Đang ở" của một mặt hàng: [chữ chính, chữ phụ mờ]. */
-export function dangO(m: Pick<TdsxMonTomTat, "o" | "nhom" | "buoc" | "buoc_so" | "buoc_tong" | "pct" | "nha_gia_cong" | "kho_da_nhan" | "dat">, boKcs = false): [string, string | null] {
+export function dangO(m: Pick<TdsxMonTomTat, "o" | "nhom" | "buoc" | "buoc_so" | "buoc_tong" | "pct" | "nha_gia_cong" | "kho_da_nhan" | "dat" | "chua_giao">, boKcs = false): [string, string | null] {
   if (m.nhom === "giao") return ["Đã giao đủ", null];
   switch (m.o) {
     case "du_hang":
@@ -54,7 +54,7 @@ export function dangO(m: Pick<TdsxMonTomTat, "o" | "nhom" | "buoc" | "buoc_so" |
     case "dong_thieu":
       return [nhanVuong("dong_thieu", boKcs), `kho nhận ${so(m.kho_da_nhan)} trên ${so(m.dat)}`];
     case "chua_xuong":
-      return ["Chưa xuống xưởng", null];
+      return ["Chưa xuống xưởng", m.chua_giao ? "lệnh chưa giao" : null];
     default:
       return ["Chưa có lệnh", null];
   }

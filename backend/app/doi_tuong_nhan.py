@@ -46,10 +46,10 @@ MAN_MUA_KE_TOAN = (
 #: nhóm `nhan_su`: Chấm công · Nghỉ phép · Tăng ca · Lương.
 MAN_NHAN_SU = ("cham_cong", "nghi_phep", "tang_ca", "luong")
 #: nhóm `san_xuat` TRỪ bàn tổ: KCS · drawer Đơn hàng bán (tiến độ) · Kế hoạch SX · Hồ sơ lệnh SX ·
-#: Theo dõi SX · Kế hoạch vật tư · Bài ghép · Xếp lịch. Bàn tổ thêm riêng bằng `to=` / `BAN_TO`.
+#: Theo dõi SX · Kế hoạch vật tư · Xếp lịch. Bàn tổ thêm riêng bằng `to=` / `BAN_TO`.
 MAN_THEO_LENH = (
     KCS, "don_hang_ban", "san_xuat", "lenh_san_xuat", "theo_doi_san_xuat", "ke_hoach_vat_tu",
-    "bai_ghep_2", "xep_lich",
+    "xep_lich",
     # Thuê gia công (13/11/2026): hàng chờ / đơn / phiếu đổi theo lệnh và ngược lại.
     "thue_gia_cong",
     # Kế hoạch của từng bộ phận (`ke_hoach_bp_<id>`, 08/11/2026): khoá giả, xem `nap_quyen_nhan`.

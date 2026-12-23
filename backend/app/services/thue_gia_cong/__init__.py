@@ -11,6 +11,13 @@ CHAN_XUONG = (
     "Công việc thuê gia công — giao nhận ở màn Thuê gia công, không làm ở Việc của tổ hay KCS."
 )
 
+def cau_chan_xuong() -> str:
+    """`CHAN_XUONG` theo bản cài: `kcs` tắt thì không nhắc KCS."""
+    from ...phan_he import KCS, tat
+
+    return CHAN_XUONG.replace(" hay KCS", "") if tat(KCS) else CHAN_XUONG
+
+
 # Bàn giao của bước trước sang công việc thuê gia công: nhà gia công nhận bằng Phiếu giao.
 CHAN_NHAN_TAY = (
     "Bước sau là việc thuê gia công — hàng được nhận bằng Phiếu giao ở màn Thuê gia công, "

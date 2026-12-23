@@ -216,7 +216,7 @@ function KhoiInChung({ c, dv }: { c: InChungBuoc; dv: string }) {
   return (
     <div className="sxx-chung" role="note">
       <p className="sxx-chung__tieu"><Icon name="info" size={14} />Bài ghép {c.bai_ghep_ma}</p>
-      {c.cung_lenh.length > 0 && <p>In chung với {c.cung_lenh.join(" và ")}</p>}
+      {c.cung_lenh.length > 0 && <p>Làm chung với {c.cung_lenh.join(" và ")}</p>}
       <p>Ghi ở lệnh nào cũng được, chỉ ghi một lần.</p>
       <p>
         Cả bài đã ghi {num(c.da_ghi)} {dv}

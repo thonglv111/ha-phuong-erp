@@ -71,9 +71,9 @@ def _lay_cong_viec(repo: SanXuatThucThiRepository, cong_viec_id: int, *,
         raise ValueError("Không tìm thấy công việc.")
     # Công việc thuê gia công không phân công / bắt đầu / đổi máy / tạm dừng.
     if cv.tgc_viec_id is not None:
-        from ..thue_gia_cong import CHAN_XUONG
+        from ..thue_gia_cong import cau_chan_xuong
 
-        raise ValueError(CHAN_XUONG)
+        raise ValueError(cau_chan_xuong())
     return cv
 
 
@@ -298,8 +298,9 @@ def bat_dau(
     # Cổng BƯỚC GHÉP (§10.2): công việc có cạnh phụ thuộc đổ vào (bài ghép gộp nhiều nhánh) chỉ
     # chạy được khi MỌI nhánh nguồn đã có bàn giao XÁC NHẬN số dương vào đây. Công việc một nhánh
     # (không cạnh phụ thuộc) → vòng lặp rỗng → no-op, giữ G2 nguyên vẹn.
+    # Bật Sản xuất tại xưởng: không cổng, cùng luật `dau_vao.thieu_dau_vao` (số nhập sau từ tờ giấy).
     sl_repo = SanXuatSanLuongRepository(db)
-    for canh in sl_repo.canh_phu_thuoc_toi(cv.id):
+    for canh in [] if quyen_xuong.dang_bat() else sl_repo.canh_phu_thuoc_toi(cv.id):
         if not sl_repo.co_ban_giao_xac_nhan_duong(canh.nguon_cong_viec_id, cv.id):
             raise ValueError(
                 "Bước ghép chưa đủ đầu vào — cần bàn giao đã xác nhận từ mọi nhánh trước khi chạy."

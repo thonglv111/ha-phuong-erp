@@ -1031,6 +1031,7 @@ class KttPhatSinhOut(BaseModel):
 class KttSxKhoOut(BaseModel):
     dai: float
     rong: float
+    cao: float | None = None   # chỉ con (hộp) mới có chiều cao
 
 
 class KttQuyCachOut(BaseModel):

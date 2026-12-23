@@ -143,6 +143,7 @@ class LenhMonOut(BaseModel):
     kieu: str                           # `xuong` | `mot_phan` | `tron_goi`
     buoc: str | None = None             # bước đang làm (lệnh đang chạy trong xưởng)
     pct: float | None = None
+    chua_giao: bool = False            # chưa xuống xưởng và chưa ai phụ trách
     gia_cong: GiaCongMonOut | None = None
 
 
@@ -258,6 +259,8 @@ class TmDuKienOut(BaseModel):
 
 
 class OrderDetailOut(OrderRow):
+    #: Chỉ có ở kết quả HUỶ ĐƠN: lệnh sản xuất còn nằm lại và vì sao.
+    canh_bao_huy: list[str] = Field(default_factory=list)
     # Người liên hệ của khách cho đơn (soft → customer_contacts.id); tên theo danh bạ hiện tại.
     contact_id: int | None = None
     contact_name: str | None = None

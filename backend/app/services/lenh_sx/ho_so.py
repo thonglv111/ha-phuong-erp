@@ -197,7 +197,7 @@ def _tien_do(bc: BoiCanh, lsx_id: int, bay_gio: datetime, tinh: dict) -> dict:
     }
 
 
-def _thong_so(lsx: Lsx) -> dict:
+def _thong_so(lsx: Lsx, so_con: int) -> dict:
     """Thông số kỹ thuật thợ cần trước khi chạm vào việc: giấy · khổ nguyên · khổ tờ in · khổ thành
     phẩm · cách in · mực · số con · số tờ · số kẽm.
 
@@ -235,9 +235,10 @@ def _thong_so(lsx: Lsx) -> dict:
         "so_kem": qc.get("so_kem"),
         "so_manh_xa": qc.get("so_manh_xa"),
         "ghi_chu_ky_thuat": qc.get("ghi_chu_ky_thuat"),
-        # Bốn số DẪN XUẤT nằm trên cột thật của `lsx` (không trong JSON) — chuỗi ngược của engine
+        # Con / tờ đang dùng: lệnh trong bài ghép là số trên tờ bài, đúng số tính khoán.
+        "so_con": so_con,
+        # Ba số DẪN XUẤT nằm trên cột thật của `lsx` (không trong JSON) — chuỗi ngược của engine
         # ghi vào đó, và bảng vật tư/bình bài đọc chính chúng.
-        "so_con": lsx.so_con,
         "so_to_ke_hoach": lsx.so_to_ke_hoach,
         "so_to_nguyen": lsx.so_to_nguyen,
         "don_vi_tinh": lsx.don_vi_tinh,
@@ -401,10 +402,11 @@ def _routing(bc: BoiCanh, lsx_id: int, buocs: list[LsxCongDoan], ten_to: dict[in
             "du_kien_bat_dau": lich_hien_thi(cv.du_kien_bat_dau) if cv is not None else None,
             "du_kien_ket_thuc": lich_hien_thi(cv.du_kien_ket_thuc) if cv is not None else None,
             "hoan_thanh_luc": thuc_te_hien_thi(cv.hoan_thanh_luc) if cv is not None else None,
-            "so_luong_vao": _f(b.so_luong_vao),
-            "so_luong_ra": _f(b.so_luong_ra),
-            "don_vi_vao": b.don_vi_vao,
-            "don_vi_ra": b.don_vi_ra,
+            # Bước làm chung: kế hoạch là số CỦA BÀI, cùng thang với số làm ra ("cả bài" trên màn).
+            "so_luong_vao": _f((phu or b).so_luong_vao),
+            "so_luong_ra": _f((phu or b).so_luong_ra),
+            "don_vi_vao": (phu or b).don_vi_vao,
+            "don_vi_ra": (phu or b).don_vi_ra,
             # Khuôn/khung của bước — mã · tên. Ra tới đây vì cả màn hồ sơ
             # LẪN phiếu công nghệ giấy đều cần: thợ cầm tờ giấy đi lấy dao chứ không mở màn hình.
             "can_khuon": b.id in can_khuon,
@@ -1101,7 +1103,9 @@ def ho_so(
     if "tien_do" in can:
         ra["tien_do"] = _tien_do(bc, lsx_id, bay_gio, tinh)
     if "thong_so" in can:
-        ra["thong_so"] = _thong_so(lsx)
+        from ...repositories.bai_ghep_repo import so_con_cua_lenh
+
+        ra["thong_so"] = _thong_so(lsx, so_con_cua_lenh(db, lsx_id))
     if "routing" in can:
         ra["routing"] = _routing(
             bc, lsx_id, buocs, ten_to, _khuon_buoc(db, buocs), _buoc_can_khuon(db, buocs), chung
@@ -1202,9 +1206,9 @@ def _cua_ban_to(db: Session, lsx_id: int) -> tuple[dict | None, dict | None]:
     Ô đuôi chỉ có khi lệnh đã phát hành: chưa có gói thì chưa có công việc nào để hỏi."""
     from ...repositories.san_xuat_repo import SanXuatRepository
     from ..san_xuat import routing_dai
-    from ..san_xuat.snapshot import _SoPhatHanh, the_quy_cach
+    from ..san_xuat.snapshot import _SoPhatHanh
 
-    the = the_quy_cach(_SoPhatHanh(db).quy_cach(lsx_id=lsx_id))
+    the = _SoPhatHanh(db).the(lsx_id=lsx_id)
     repo = SanXuatRepository(db)
     goi = repo.goi_hien_tai_cua({lsx_id}, set())
     if goi is None:

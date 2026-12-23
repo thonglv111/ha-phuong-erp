@@ -39,6 +39,7 @@ import { ChipKcs, ChipKhuon, ChipLoaiBuoc, chipKhuonTuDs } from "../components/C
 import { ThsxTamDungHop } from "./thsx/ThsxTamDungHop";
 import { ThsxDrawer, type ThsxDrawerTab } from "./ThsxDrawer";
 import { type ThsxExec } from "./ThsxExecPanels";
+import { useTat } from "../auth/permissions";
 import { BaoDungMayModal, type DungMayExec } from "./BaoDungMayModal";
 import { ThsxChoNgoaiBan } from "./ThsxChoNgoaiBan";
 import { ThsxTuyenChuGiai } from "./ThsxTuyenNho";
@@ -236,7 +237,8 @@ export function ThucHienSxPage({
   // Số đếm cạnh giá trị lọc — cùng tổ + kỳ + ô tìm, KHÔNG kèm điều kiện (đếm "chọn cái này thì còn
   // bao nhiêu"). Nạp lại theo SSE và khi đổi tổ/kỳ/ô tìm; đổi trang hay đổi điều kiện thì không.
   const [locDem, setLocDem] = useState<SxWorkItemsLocDem | null>(null);
-  const dieuKienBan = useMemo(() => dieuKienBanTo(locDem), [locDem]);
+  const boKcs = useTat()("kcs");
+  const dieuKienBan = useMemo(() => dieuKienBanTo(locDem, boKcs), [locDem, boKcs]);
   const ngoaiBan = useMemo(() => choNgoaiBan(choXn), [choXn]);
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -702,6 +704,7 @@ export function ThucHienSxPage({
       deXuatBanGiao: (b) => ok(mutate(() => api.sanXuat.deXuatBanGiao(token!, selectedId!, b), "Đã đề xuất bàn giao.")),
       suaBanGiao: (id, b) => ok(mutate(() => api.sanXuat.suaBanGiao(token!, id, b), "Đã chọn lại sản lượng của lần giao.")),
       xacNhanBanGiao: (id, v) => ok(mutate(() => api.sanXuat.xacNhanBanGiao(token!, id, { expected_version: v }), "Đã xác nhận bàn giao.")),
+      guiNhapKho: (cvId, bao) => ok(mutate(() => api.sanXuat.guiNhapKho(token!, cvId), bao)),
       suaSoMe: (batchId, b) => ok(mutate(() => api.sanXuat.suaSoMe(token!, batchId, b), "Đã sửa số sản lượng.")),
       // Đề nghị cấp vật tư: 400 = vi phạm nghiệp vụ, `handleErr` hiện NGUYÊN VĂN câu tiếng Việt
       // của BE (kho đã lập phiếu, đề nghị đã huỷ…) — không nuốt thành "Có lỗi xảy ra".

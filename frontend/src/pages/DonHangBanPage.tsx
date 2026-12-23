@@ -1401,18 +1401,39 @@ function CancelDialog({ order, onClose, onSaved }: { order: OrderDetail; onClose
   const [fault, setFault] = useState("khach");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // Đơn đã huỷ xong nhưng còn lệnh nằm lại xưởng: giữ hộp để người huỷ đọc rồi mới đóng.
+  const [daHuy, setDaHuy] = useState<OrderDetail | null>(null);
 
   async function submit() {
     if (!token) return;
     setBusy(true);
     setErr(null);
     try {
-      onSaved(await api.orders.cancel(token, order.id, reason, isOrdered ? fault : null));
+      const d = await api.orders.cancel(token, order.id, reason, isOrdered ? fault : null);
+      if (d.canh_bao_huy?.length) setDaHuy(d);
+      else onSaved(d);
     } catch (e: unknown) {
       setErr(String((e as Error)?.message ?? e));
     } finally {
       setBusy(false);
     }
+  }
+
+  if (daHuy) {
+    return (
+      <div onClick={() => onSaved(daHuy)} className="dhb__modal-overlay" style={{ zIndex: 70 }}>
+        <div onClick={(e) => e.stopPropagation()} className="dhb__modal-content" style={{ width: 440 }} role="alertdialog" aria-label={`Đã hủy đơn ${order.order_no}`}>
+          <h3 className="dhb__modal-title" style={{ fontSize: 18 }}>Đã hủy đơn {order.order_no}</h3>
+          <p style={{ fontSize: 13, margin: "0 0 8px" }}>Còn lệnh nằm lại xưởng, cần xử lý tiếp:</p>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
+            {daHuy.canh_bao_huy?.map((c) => <li key={c}>{c}</li>)}
+          </ul>
+          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
+            <button className="btn btn--primary" onClick={() => onSaved(daHuy)} autoFocus>Đã hiểu</button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

@@ -21842,3 +21842,155 @@ def _migrate_cao_thanh_pham(db: Session) -> None:
 
 
 MIGRATIONS.append(("0530_cao_thanh_pham", _migrate_cao_thanh_pham))
+
+
+def _migrate_giao_lenh(db: Session) -> None:
+    """0531 (23/12/2026) — người phụ trách gắn vào LỆNH: `lsx.giao_luc`, `nguoi_giao_id`,
+    `phu_trach_mo_luc`. Từ bản này `nguoi_phu_trach_id` NULL = Chưa giao, nên lệnh cũ đang NULL lấy
+    người tạo (trước đó phạm vi vẫn tính như vậy). `giao_luc` lấy mốc giao đơn, thiếu thì lúc tạo lệnh;
+    `phu_trach_mo_luc` điền luôn để không bật chấm "chưa mở" hàng loạt.
+
+    Chỉ backfill khi LẦN NÀY mới thêm cột: chạy lại không được gán hộ những lệnh Chưa giao sinh sau."""
+    insp = inspect(db.get_bind())
+    if "lsx" not in set(insp.get_table_names()):
+        return
+    co = _existing_columns(insp, "lsx")
+    if "giao_luc" in co:
+        return
+    ts = "TIMESTAMPTZ" if db.get_bind().dialect.name == "postgresql" else "TIMESTAMP"
+    db.execute(text(f"ALTER TABLE lsx ADD COLUMN giao_luc {ts}"))
+    if "nguoi_giao_id" not in co:
+        db.execute(text("ALTER TABLE lsx ADD COLUMN nguoi_giao_id INTEGER"))
+    if "phu_trach_mo_luc" not in co:
+        db.execute(text(f"ALTER TABLE lsx ADD COLUMN phu_trach_mo_luc {ts}"))
+    db.execute(text(
+        "UPDATE lsx SET nguoi_phu_trach_id = created_by WHERE nguoi_phu_trach_id IS NULL"))
+    db.execute(text(
+        "UPDATE lsx SET "
+        "giao_luc = COALESCE((SELECT o.giao_lam_lenh_at FROM orders o WHERE o.id = lsx.order_id), created_at), "
+        "nguoi_giao_id = (SELECT o.nguoi_giao_lam_lenh_id FROM orders o WHERE o.id = lsx.order_id) "
+        "WHERE nguoi_phu_trach_id IS NOT NULL"))
+    db.execute(text("UPDATE lsx SET phu_trach_mo_luc = giao_luc WHERE giao_luc IS NOT NULL"))
+    db.commit()
+
+
+MIGRATIONS.append(("0531_giao_lenh", _migrate_giao_lenh))
+
+
+def _migrate_bai_ghep_tach_sau(db: Session) -> None:
+    """0532 (23/12/2026) — ghép bài trong Lệnh sản xuất: `bai_ghep.tach_sau_cong_doan_id`, công đoạn
+    cuối còn chạy chung của bài. NULL = tách ngay sau In, đúng cho mọi bài cũ."""
+    insp = inspect(db.get_bind())
+    if "bai_ghep" not in set(insp.get_table_names()):
+        return
+    if "tach_sau_cong_doan_id" in _existing_columns(insp, "bai_ghep"):
+        return
+    db.execute(text("ALTER TABLE bai_ghep ADD COLUMN tach_sau_cong_doan_id INTEGER"))
+    db.commit()
+
+
+MIGRATIONS.append(("0532_bai_ghep_tach_sau", _migrate_bai_ghep_tach_sau))
+
+
+def _migrate_bai_ghep_go_ket(db: Session) -> None:
+    """0533 (23/12/2026) — bài ghép cũ sang luật "bài và lệnh con luôn cùng trạng thái".
+
+    1. Bài kẹt "đã lập kế hoạch" mà không có gói đang phát hành và không còn dòng xếp lịch ⇒ về Sẵn
+       sàng cùng lệnh con (không màn nào ra được khỏi nấc đó).
+    2. Bài chưa phát hành, KHÔNG giữ chỗ ⇒ bài và lệnh con về Nháp, lệnh con theo người phụ trách bài
+       (bài có người). Bài đang giữ chỗ để nguyên; bài đã phát hành không đụng.
+    Chạy lại cho cùng kết quả. SQL đích danh cột."""
+    insp = inspect(db.get_bind())
+    bang = set(insp.get_table_names())
+    if not {"bai_ghep", "bai_ghep_thanh_vien", "lsx"} <= bang:
+        return
+    if not {"trang_thai", "giu_cho_bat", "nguoi_phu_trach_id"} <= _existing_columns(insp, "bai_ghep"):
+        return
+    if not {"trang_thai", "nguoi_phu_trach_id"} <= _existing_columns(insp, "lsx"):
+        return
+
+    dieu_kien = ["bg.trang_thai = 'da_lap_ke_hoach'"]
+    if {"san_xuat_cong_viec", "san_xuat_goi_phat_hanh"} <= bang:
+        dieu_kien.append(
+            "NOT EXISTS (SELECT 1 FROM san_xuat_cong_viec cv JOIN san_xuat_goi_phat_hanh g ON g.id = cv.goi_id"
+            " WHERE cv.bai_ghep_id = bg.id AND g.trang_thai = 'dang_phat_hanh')")
+    if "xep_lich_cong_doan" in bang:
+        dieu_kien.append(
+            "NOT EXISTS (SELECT 1 FROM xep_lich_cong_doan x WHERE x.bai_ghep_id = bg.id OR x.lsx_id IN"
+            " (SELECT t.lsx_id FROM bai_ghep_thanh_vien t WHERE t.bai_ghep_id = bg.id))")
+    con = "(SELECT lsx_id FROM bai_ghep_thanh_vien WHERE bai_ghep_id = :bg)"
+    ket = [r[0] for r in db.execute(text(
+        "SELECT bg.id FROM bai_ghep bg WHERE " + " AND ".join(dieu_kien))).all()]
+    nhap = [(r[0], r[1]) for r in db.execute(text(
+        "SELECT id, nguoi_phu_trach_id FROM bai_ghep WHERE NOT COALESCE(giu_cho_bat, FALSE)"
+        " AND trang_thai IN ('nhap', 'san_sang')")).all()]
+    # Bài kẹt không giữ chỗ: gỡ xong cũng về Nháp như mọi bài không giữ chỗ.
+    for bg_id in ket:
+        nguoi = db.execute(text(
+            "SELECT nguoi_phu_trach_id FROM bai_ghep WHERE id = :bg AND NOT COALESCE(giu_cho_bat, FALSE)"),
+            {"bg": bg_id}).first()
+        if nguoi is not None:
+            nhap.append((bg_id, nguoi[0]))
+        db.execute(text("UPDATE bai_ghep SET trang_thai = 'san_sang' WHERE id = :bg"), {"bg": bg_id})
+        db.execute(text(
+            "UPDATE lsx SET trang_thai = 'san_sang' WHERE trang_thai = 'da_lap_ke_hoach' AND id IN " + con),
+            {"bg": bg_id})
+    for bg_id, nguoi in nhap:
+        db.execute(text("UPDATE bai_ghep SET trang_thai = 'nhap' WHERE id = :bg"), {"bg": bg_id})
+        db.execute(text(
+            "UPDATE lsx SET trang_thai = 'nhap'"
+            " WHERE trang_thai IN ('nhap', 'cho_bo_sung', 'san_sang') AND id IN " + con), {"bg": bg_id})
+        if "xep_lich_lenh" in bang:
+            db.execute(text(
+                "DELETE FROM xep_lich_lenh WHERE lsx_id IN (SELECT id FROM lsx WHERE trang_thai = 'nhap'"
+                " AND id IN " + con + ")"), {"bg": bg_id})
+        if nguoi is not None:
+            db.execute(text(
+                "UPDATE lsx SET nguoi_phu_trach_id = :nguoi"
+                " WHERE trang_thai IN ('nhap', 'cho_bo_sung', 'san_sang') AND id IN " + con),
+                {"bg": bg_id, "nguoi": nguoi})
+    db.commit()
+
+
+MIGRATIONS.append(("0533_bai_ghep_go_ket", _migrate_bai_ghep_go_ket))
+
+
+def _migrate_phu_thuoc_he_so_chia(db: Session) -> None:
+    """0534 (23/12/2026) — `san_xuat_phu_thuoc.he_so_chia`: hệ số chia số ra của bước chung cho nhánh từng
+    lệnh, chụp lúc phát hành. NULL = gói cũ, giữ cách tính cũ. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "san_xuat_phu_thuoc" not in set(insp.get_table_names()):
+        return
+    if "he_so_chia" in _existing_columns(insp, "san_xuat_phu_thuoc"):
+        return
+    db.execute(text("ALTER TABLE san_xuat_phu_thuoc ADD COLUMN he_so_chia NUMERIC(18, 9)"))
+    db.commit()
+
+
+MIGRATIONS.append(("0534_phu_thuoc_he_so_chia", _migrate_phu_thuoc_he_so_chia))
+
+
+def _migrate_go_quyen_bai_ghep(db: Session) -> None:
+    """0535 (23/12/2026) — gỡ khoá quyền `bai_ghep_2`: bài ghép làm trong Lệnh sản xuất, theo quyền `san_xuat`.
+    KHÔNG tự cấp `san_xuat` cho vai nào; vai xem được Bài ghép mà không xem được Lệnh sản xuất thì nêu tên
+    ra log để người quản trị quyết. Dữ liệu bài ghép cũ do 0533 lo. Idempotent."""
+    import logging
+
+    bang = set(inspect(db.get_bind()).get_table_names())
+    if not {"modules", "role_permissions"} <= bang:
+        return
+    mat = [r[0] for r in db.execute(text(
+        "SELECT r.name FROM roles r JOIN role_permissions b ON b.role_id = r.id"
+        " WHERE b.module_key = 'bai_ghep_2' AND b.can_read AND NOT EXISTS ("
+        "SELECT 1 FROM role_permissions s WHERE s.role_id = r.id AND s.module_key = 'san_xuat' AND s.can_read)"
+        " ORDER BY r.name")).all()] if "roles" in bang else []
+    if mat:
+        # Qua logging chứ không `print`: tên vai có dấu, console Windows in thẳng là nổ.
+        logging.getLogger(__name__).warning(
+            "[0535] Vai xem được Bài ghép nhưng chưa có quyền Lệnh sản xuất, không tự cấp: %s", ", ".join(mat))
+    db.execute(text("DELETE FROM role_permissions WHERE module_key = 'bai_ghep_2'"))
+    db.execute(text("DELETE FROM modules WHERE key = 'bai_ghep_2'"))
+    db.commit()
+
+
+MIGRATIONS.append(("0535_go_quyen_bai_ghep", _migrate_go_quyen_bai_ghep))

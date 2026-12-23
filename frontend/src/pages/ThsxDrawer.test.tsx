@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { SxWorkItemChiTiet } from "../api/client";
 import { ThsxDrawer } from "./ThsxDrawer";
 import type { ThsxExec } from "./ThsxExecPanels";
@@ -699,9 +699,12 @@ describe("ThsxDrawer · nội dung các tab (ngăn B)", () => {
     expect(screen.getByText(/Bấm Bắt đầu ở đầu ngăn rồi mới ghi sản lượng/)).toBeTruthy();
   });
 
-  it("Sản lượng của bài ghép có câu chia mẻ sang các lệnh trong bài", () => {
-    moTab("sl", {}, { nguon_loai: "bai_ghep" });
+  it("Câu chia mẻ sang các lệnh chỉ hiện ở bước là điểm tách của bài ghép", () => {
+    moTab("sl", { chia_sang_lenh: true }, { nguon_loai: "bai_ghep" });
     expect(screen.getByText(/mỗi lần ghi tự chia sang các lệnh trong bài theo số con trên tờ/)).toBeTruthy();
+    cleanup();
+    moTab("sl", { chia_sang_lenh: false }, { nguon_loai: "bai_ghep" });
+    expect(screen.queryByText(/mỗi lần ghi tự chia/)).toBeNull();
   });
 
   it("Giao và nhận: Nhận vào, Giao đi (nút Đề xuất giao, bảng các lần giao), không còn Hỗ trợ chéo", () => {

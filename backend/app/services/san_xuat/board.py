@@ -17,9 +17,10 @@ from sqlalchemy.orm import Session
 
 from ...models.may_thiet_bi import MayThietBi
 from ...models.stock_request import REQ_CANCELLED, REQ_REJECTED
-from ...models.san_xuat import CV_HOAN_THANH, CV_TAM_DUNG
+from ...models.san_xuat import CV_HOAN_THANH, CV_TAM_DUNG, NHOM_DONG
 from ...models.san_xuat_thuc_thi import PHIEN_TAM_DUNG
 from ...models.user import User
+from ...phan_he import KCS, tat
 from ...repositories.attendance_repo import AttendanceRepository
 from ...repositories.don_vi_do_repo import DonViDoRepository, nhan_don_vi
 from ...repositories.rbac_repo import DepartmentRepository
@@ -391,10 +392,12 @@ def _dung_items(db: Session, repo: SanXuatRepository, rows: list,
     so_map = _so_lieu_map(db, sl_repo, rows, sl_repo.tong_tot_nhieu(cv_ids),
                           sl_repo.tong_thuc_nhan_nhieu(cv_ids))
     kcs_repo = SanXuatKcsRepository(db)
-    kiem = kcs_repo.tong_kiem_nhieu(cv_ids)
+    # `kcs` tắt: không còn màn nào xem lại lần kiểm cũ ⇒ thẻ việc không mang dấu KCS.
+    tat_kcs = tat(KCS)
+    kiem = {} if tat_kcs else kcs_repo.tong_kiem_nhieu(cv_ids)
     # Chip lỗi trên thẻ việc tính lỗi DO công đoạn này gây (08/10/2026), kể cả KCS bắt ở bước sau —
     # không phải lỗi KCS bắt được tại đây mà quy về bước khác.
-    loi_do = kcs_repo.loi_do_cong_doan_nhieu(cv_ids)
+    loi_do = {} if tat_kcs else kcs_repo.loi_do_cong_doan_nhieu(cv_ids)
     kcs_map = {
         cid: (kiem.get(cid, (0, 0.0, 0.0))[0], kiem.get(cid, (0, 0.0, 0.0))[1], loi_do.get(cid, 0.0))
         for cid in set(kiem) | set(loi_do)
@@ -753,7 +756,8 @@ def _to_cho_xac_nhan(db: Session, xn_ids: set[int]) -> list[set[int]]:
         {dept} for _bg, dept in SanXuatSanLuongRepository(db).ban_giao_cho_nhan_cua_to(xn_ids)
     ]
     # Lỗi KCS tổ chưa bấm "Đã xem" — cũng là việc tổ phải bấm, badge đếm chung.
-    ra.extend({l.to_chiu_id} for l in SanXuatKcsRepository(db).loi_chua_xem_nhieu_to(xn_ids))
+    if not tat(KCS):
+        ra.extend({l.to_chiu_id} for l in SanXuatKcsRepository(db).loi_chua_xem_nhieu_to(xn_ids))
     return ra
 
 
@@ -765,7 +769,7 @@ def _cv_cho_theo_loai(db: Session, q, team_id: int) -> dict[str, set[int]]:
         return {"ban_giao": set(), "kcs": set()}
     bg = {b.dich_cong_viec_id for b, _dept in SanXuatSanLuongRepository(db).ban_giao_cho_nhan_cua_to(xn_ids)}
     kcs = SanXuatKcsRepository(db)
-    loi = kcs.loi_chua_xem_nhieu_to(xn_ids)
+    loi = [] if tat(KCS) else kcs.loi_chua_xem_nhieu_to(xn_ids)
     # Lỗi quy về công đoạn đứng trước nằm ở công đoạn CHỊU lỗi, không phải công đoạn của lần kiểm —
     # cùng luật với `kcs.loi_cho_xem`, không thì bàn tổ chịu lỗi lọc ra trắng.
     batch = kcs.kcs_batch_nhieu({l.kcs_batch_id for l in loi if not l.cong_doan_ref_id})
@@ -798,7 +802,7 @@ def cho_xac_nhan(db: Session, user: User, *, team_id: int) -> dict:
     bgs = [bg for bg, _dept in sl.ban_giao_cho_nhan_cua_to(xn_ids)]
     from .kcs import loi_cho_xem  # import muộn: kcs.py đọc ngược board lúc gác phạm vi
 
-    kcs_loi = loi_cho_xem(db, xn_ids)
+    kcs_loi = [] if tat(KCS) else loi_cho_xem(db, xn_ids)
     cvs = sl.cong_viec_nhieu(
         {b.nguon_cong_viec_id for b in bgs} | {b.dich_cong_viec_id for b in bgs}
         | {l["cong_viec_id"] for l in kcs_loi}
@@ -972,6 +976,7 @@ def _bg_dict(b, doi_tac_id, doi_tac_map, me_map, ten, ben_map=None) -> dict:
         "nguon_to": nguon.get("to"),
         "dich_cong_doan": dich.get("cong_doan") if b.dich_cong_viec_id else "Kho",
         "dich_to": dich.get("to"),
+        "dich_lsx_ma": dich.get("lsx_ma"),
         "id": b.id,
         "doi_tac_cong_viec_id": doi_tac_id,
         "doi_tac_ten": doi_tac_map.get(doi_tac_id or 0, ""),
@@ -1434,8 +1439,12 @@ def chi_tiet_cong_viec(
     _ben_cvs = {cv.id: cv, **doi_tac_cvs}
     _ben_to = repo.to_ten_nhan({c.department_id for c in _ben_cvs.values() if c.department_id})
     _ben_ncc = nha_theo_cong_viec(db, _ben_cvs.values())
+    # Việc của bài giao sang bước riêng từng lệnh: các dòng trùng tên công đoạn, phải kèm mã lệnh.
+    _ben_lsx = (repo.lsx_nhan({c.lsx_id for c in doi_tac_cvs.values() if c.lsx_id})
+                if cv.bai_ghep_id else {})
     ben_map = {
         i: {
+            "lsx_ma": _ben_lsx.get(c.lsx_id, (None,))[0],
             "cong_doan": c.ten_cong_doan,
             "to": (_ben_ncc.get(i) if c.loai_buoc == "thue_ngoai" and _ben_ncc.get(i)
                    else _ben_to.get(c.department_id) if c.department_id else None),
@@ -1480,8 +1489,22 @@ def chi_tiet_cong_viec(
         # Ô đuôi: làm xong bước cuối thì hàng đi đâu (11/10/2026).
         dai_duoi = routing_dai.o_duoi(db, routing, cvs_lenh)
 
+    # Gửi nhập kho ở bước cuối (`kcs` tắt, không bật xưởng). Chỉ bước đó mới thêm truy vấn.
+    nhap_kho = None
+    if tat(KCS) and not quyen_xuong.dang_bat():
+        from . import kho  # import muộn: kho → kcs đọc ngược board
+
+        if kho._la_buoc_cuoi_tu_lam(cv):
+            nhom = repo.nhom(cv.nhom_id) if cv.nhom_id else None
+            nhap_kho = kho.khoi_nhap_kho(
+                db, cv, kho.dong_nhap_kho_cua_cong_viec(db, [cv.id]).get(cv.id, []),
+                tot=_tong_tot_cv, loi_kcs=None,
+                da_dong=nhom is not None and nhom.trang_thai == NHOM_DONG)
+
     return {
         "routing": routing,
+        "nhap_kho": nhap_kho,
+        "chia_sang_lenh": bool(cv.bai_ghep_id and sl.canh_toa_di_tu(cv.id)),
         "dai_duoi": dai_duoi,
         "bao_hong_may": bao_hong_dang_mo(db, cv.may_id),
         # Ghi chú kế hoạch bộ phận ghi lúc Giao (mg 0473): chữ + người ghi (tên tra từ tài khoản) +
@@ -1589,7 +1612,9 @@ def chi_tiet_cong_viec(
         "nguoi_ghi": ung_vien_ghi(db, cv, [pc.employee_id for pc in roster], hom_nay()),
         "san_luong": {
             "tong_tot": _tong_tot_cv,
-            "da_giao": sl.tong_da_giao(cv.id),
+            # Một tờ của bài giao cho mọi lệnh: cộng các lần giao ra gấp nhiều lần số đã làm.
+            "da_giao": (min(sl.tong_da_giao(cv.id), _tong_tot_cv) if cv.bai_ghep_id
+                        else sl.tong_da_giao(cv.id)),
             # Mục tiêu bước + thực nhận + còn thiếu (§2.3) — dẫn xuất, chỉ để BÀY, không đổi
             # cổng đóng nhóm.
             "muc_tieu": _muc_tieu_cv,

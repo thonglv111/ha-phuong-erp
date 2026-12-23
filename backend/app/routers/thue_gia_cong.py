@@ -19,6 +19,7 @@ from ..doi_tuong_nhan import MAN_KHO, MAN_MUA_KE_TOAN, MAN_THEO_LENH
 from ..models.user import User
 from ..phan_he import THUE_GIA_CONG, chan_khi_tat
 from ..realtime import hub, phat_ban_giao
+from ..repositories.bai_ghep_repo import BaiGhepRepository
 from ..repositories.san_xuat_repo import SanXuatRepository
 from ..repositories.thue_gia_cong_repo import ThueGiaCongRepository
 from ..schemas.thue_gia_cong import (
@@ -156,9 +157,16 @@ def cua_lenh(
 def cua_bai_ghep(
     bai_ghep_id: int,
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_permission("bai_ghep_2", "read"))],
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission("san_xuat", "read"))],
 ) -> list[dict]:
-    """Trạng thái chỉ đọc việc thuê gia công của bước chung bài ghép."""
+    """Trạng thái chỉ đọc việc thuê gia công của bước chung bài ghép. Cùng cửa với trang bài: phải thấy
+    được mọi lệnh trong bài."""
+    ids = BaiGhepRepository(db).lsx_ids_cua_bai(bai_ghep_id)
+    if not ids:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy bài ghép")
+    for i in ids:
+        _gac_lenh(db, authz, user, i)
     return trang_thai_cua_bai_ghep(db, bai_ghep_id)
 
 

@@ -63,7 +63,6 @@ const TheoDoiSanXuatPage = lazy(() =>
 const ThueGiaCongPage = lazy(() => import("../pages/thue-gia-cong/ThueGiaCongPage").then((m) => ({ default: m.ThueGiaCongPage })));
 const SanXuatXuongPage = lazy(() => import("../pages/san-xuat-xuong/SanXuatXuongPage").then((m) => ({ default: m.SanXuatXuongPage })));
 const KeHoachVatTuPage = lazy(() => import("../pages/KeHoachVatTuPage").then((m) => ({ default: m.KeHoachVatTuPage })));
-const BaiGhep2Page = lazy(() => import("../pages/BaiGhep2Page").then((m) => ({ default: m.BaiGhep2Page })));
 const XepLichPage = lazy(() => import("../pages/XepLichPage").then((m) => ({ default: m.XepLichPage })));
 const KeHoachBoPhanPage = lazy(() => import("../pages/KeHoachBoPhanPage").then((m) => ({ default: m.KeHoachBoPhanPage })));
 const ThucHienSxPage = lazy(() => import("../pages/ThucHienSxPage").then((m) => ({ default: m.ThucHienSxPage })));
@@ -189,6 +188,8 @@ export interface NavParams {
    *  Không có nó thì bấm chấm chỉ tới được MÀN, còn phải tự dò lệnh trong danh sách — vẫn là đổi
    *  màn, chỉ đỡ được nửa việc. */
   focusLsxMa?: string;
+  /** Xếp lịch: mở thẳng một tab (bài đã phát hành thì sang Đã đẩy). */
+  xepLichTab?: "cho_day" | "da_day";
   /** Liên thông: mở màn Thuê gia công, bung ngăn đơn gia công này (link từ trạng thái bước của lệnh). */
   openTgcDonId?: number;
   /** Liên thông: mở màn Phiếu chi / UNC với ô tìm kiếm điền sẵn (mã PC/PMH...). */
@@ -272,12 +273,16 @@ export interface NavParams {
 
 export type NavigateFn = (id: string, params?: NavParams) => void;
 
+/** Màn đã gỡ mà dấu trang, liên kết cũ còn trỏ tới: bài ghép mở ở Lệnh sản xuất (23/12/2026). */
+const MAN_DA_DOI: Record<string, string> = { "bai-ghep-2": "ke-hoach-sx" };
+export const manHienHanh = (id: string) => MAN_DA_DOI[id] ?? id;
+
 export function AppShell() {
   const { token, user } = useAuth();
   // Link có dấu `?man=<màn>` (màn kế toán ghi trạng thái lọc + kỳ lên URL, đặc tả A.18): vào
   // thẳng màn đó — tải lại trang hay mở link đồng nghiệp gửi đều thấy đúng danh sách. Màn không
   // có quyền thì nhánh `allowed` bên dưới hiện 403 như mọi lối vào khác.
-  const [activeId, setActiveId] = useState(() => manTrenUrl() ?? "ho-so-cua-toi");
+  const [activeId, setActiveId] = useState(() => manHienHanh(manTrenUrl() ?? "ho-so-cua-toi"));
   const [navParams, setNavParams] = useState<NavParams | null>(null);
   // Ngăn kéo điều hướng ở màn hẹp (≤1024px). Màn rộng: sidebar cố định, cờ này vô hại.
   const [navOpen, setNavOpen] = useState(false);
@@ -400,7 +405,7 @@ export function AppShell() {
   // needs "navigated again" to count as a change even with unchanged params (Task 14,
   // lỗi N1: quét lại đúng QR vừa đóng thì không mở lại gì).
   const navigate = useCallback<NavigateFn>((id, params) => {
-    setActiveId(id);
+    setActiveId(manHienHanh(id));
     setNavParams({ ...(params ?? {}), navSeq: ++navSeqRef.current });
     // Chọn xong một mục thì đóng ngăn kéo — không thì ở điện thoại nó che hết màn vừa mở.
     setNavOpen(false);
@@ -814,7 +819,7 @@ export function AppShell() {
       e.type === "ke_hoach_bo_phan_changed"
     ) {
       // Nội dung màn tự refetch qua tick nhóm; chấm đỏ đi theo kênh `san_xuat`/`xep_lich`.
-      // Đơn mới vào hàng chờ ở trạng thái Chưa giao ⇒ chỉ người có ô Giao đơn được báo (08/11/2026).
+      // Đơn mới vào hàng chờ ở trạng thái Chưa giao ⇒ chỉ người có ô Giao lệnh được báo (08/11/2026).
       if (readable.has("san_xuat") && e.type === "order_ordered" && caps.get("san_xuat")?.can_reassign) {
         pushToast(`🔔 Đơn ${e.code ?? ""} vừa chuyển xuống sản xuất`.trim(), "info");
       }
@@ -857,13 +862,10 @@ export function AppShell() {
       } else {
         pushToast(`🔔 Bàn giao mới ${tuyen}${sl ? ` (${sl})` : ""} — chờ tổ bạn xác nhận`, "info");
       }
-    } else if (e.type === "don_giao_lam_lenh") {
-      // Đẩy ĐÍCH DANH tới người phụ trách được giao (08/11/2026).
-      const ma = e.codes.length === 1 ? `đơn ${e.codes[0]}` : `${e.codes.length} đơn`;
-      pushToast(`🔔 ${e.nguoi_giao ?? "Bạn"} vừa giao ${ma} cho bạn phụ trách, xem ở tab Tạo lệnh`, "info");
-      napBadge("tat_ca", reloadBadges);
-    } else if (e.type === "lsx_tao_ho") {
-      pushToast(`🔔 ${e.nguoi_tao ?? "Người giao"} đã tạo hộ ${e.so_lenh} lệnh của đơn ${e.code} bạn phụ trách`, "info");
+    } else if (e.type === "lsx_giao") {
+      // Đẩy ĐÍCH DANH tới người phụ trách; dòng mới và chấm tự hiện ở tab Lệnh sản xuất.
+      const ma = e.codes.length === 1 ? `lệnh ${e.codes[0]}` : `${e.codes.length} lệnh`;
+      pushToast(`🔔 ${e.nguoi_giao ?? "Người giao"} vừa giao ${ma} cho bạn phụ trách`, "info");
       napBadge("tat_ca", reloadBadges);
     } else if (e.type === "san_xuat_duoc_giao_viec") {
       // Đẩy đích danh tới người vừa được giao việc (chỉ người có tài khoản nhận) — toast cá nhân.
@@ -1570,8 +1572,9 @@ export function AppShell() {
         return (
           <KeHoachSXPage
             navigate={navigate}
-            openOrderId={navParams?.openSxOrderId ?? null}
             openLsxId={navParams?.openLsxId ?? null}
+            openBaiGhepId={navParams?.openBaiGhepId ?? null}
+            openSeq={navParams?.navSeq ?? null}
             eventTick={tickCua("san_xuat", "ban_hang", "khvt")}
             dinhKemDem={lsxDinhKemDem}
             onBadgeStale={reloadBadges}
@@ -1624,21 +1627,8 @@ export function AppShell() {
             focusLsxMa={navParams?.focusLsxMa ?? null}
           />
         );
-      // GIỮ NGUYÊN dù màn đang ẩn (`BAI_GHEP_ENABLED = false`): route này hiện không tới được —
-      // mục menu bị ẩn nên `MODULES_BY_NAV_ID` không có id `bai-ghep-2` và cổng `allowed` chặn
-      // trước khi tới đây. Bỏ `case` đi thì bật cờ lại phải sửa hai chỗ thay vì một.
-      case "bai-ghep-2":
-        return (
-          <BaiGhep2Page
-            navigate={navigate}
-            eventTick={tickCua("san_xuat")}
-            onBadgeStale={reloadBadges}
-            openBaiGhepId={navParams?.openBaiGhepId ?? null}
-            openSeq={navParams?.navSeq ?? null}
-          />
-        );
       case "xep-lich":
-        return <XepLichPage eventTick={tickCua("san_xuat")} onBadgeStale={reloadBadges} navigate={navigate} />;
+        return <XepLichPage eventTick={tickCua("san_xuat")} onBadgeStale={reloadBadges} navigate={navigate} moTab={navParams?.xepLichTab} />;
       case "ke-hoach-bo-phan": {
         const bp = Number(activeId.split(":")[1]);
         const kh = khbpList.find((x) => x.id === bp);

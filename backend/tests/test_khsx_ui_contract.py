@@ -121,30 +121,27 @@ def test_drawer_doi_dau_viec_cap_nhat_dinh_muc_va_thoi_gian_live() -> None:
 
 
 def test_so_do_bai_ghep_ve_routing_day_du_va_mot_cua_ghi() -> None:
-    """Sơ đồ bài ghép: routing ĐẦY ĐỦ từng lệnh, bước chung do NGƯỜI khai, mọi cửa ghi đẩy lên cha.
+    """Sơ đồ bài ghép: routing ĐẦY ĐỦ từng lệnh, bước chung do MÁY gộp, mọi cửa ghi nằm ở trang cha.
 
     Máy/giấy/khổ mà đặt thêm form trong sơ đồ là hai form cùng một dữ liệu, mỗi form một dirty
-    state — mầm lệch. Gộp/tách cũng vậy: sơ đồ chỉ gọi callback, cha mới gọi API và `apply()` kết
-    quả, nhờ đó bảng thành viên và sơ đồ cùng nhận số mới trong một nhịp.
+    state — mầm lệch. Sơ đồ chỉ gọi callback mở lệnh, mở bước; trang cha mới gọi API.
     """
     # Màn Bài ghép cũ (`BaiGhepPage`/`BaiGhepDetailView`/`BaiGhepSoDo`) gỡ 18/08/2026 — hợp đồng
-    # chuyển sang cặp `BaiGhep2Page` (cha, giữ mọi cửa ghi) + `BaiGhepDagCanvas` (sơ đồ, chỉ vẽ).
+    # chuyển sang cặp trang cha + `BaiGhepDagCanvas`. Từ 12/2026 trang cha là `bai/BaiDetailView`.
     sd = (DRAWER.parents[1] / "components" / "BaiGhepDagCanvas.tsx").read_text(encoding="utf-8")
-    page = (DRAWER.parent / "BaiGhep2Page.tsx").read_text(encoding="utf-8")
+    page = (DRAWER.parent / "lenh-san-xuat" / "bai" / "BaiDetailView.tsx").read_text(encoding="utf-8")
 
     # KHÔNG tự đúc node in chung: ghép bài chung cả CTP/cán/bế, chọn bước nào là việc của người.
     assert "IN CHUNG TỜ" not in sd
     assert "n.buoc.map" in sd                        # vẽ routing đầy đủ của từng lệnh
-    assert "gop_duoc" in sd                          # bước bị đè vẫn còn, chỉ mang thêm dấu
+    assert "deLen.has(" in sd                         # bước bị đè vẫn còn, chỉ mang thêm dấu
     assert "toa_step_key" in sd                      # điểm toả suy từ bước gộp cuối cùng
     assert "bgsd-node--ngoai" in sd                  # tiền nhiệm ngoài bài → node bóng mờ
     assert "onMoLenh" in sd                          # nhánh chỉ đọc, bấm là điều hướng
-    # Chọn → gộp → tách, và kiểm vòng hỏi TRƯỚC khi cho bấm.
-    assert "onGop" in sd and "onTach" in sd
-    assert "onHoiUngVien" in sd
+    # Máy tự gộp (spec 2026-12-23 mục 6): trang cha không còn mở cửa gộp, tách bằng tay.
+    assert "onGop" not in page and "onTach" not in page
     # Sơ đồ KHÔNG tự gọi API ghi — chỉ đẩy lên cha, để bảng thành viên và sơ đồ nhận số mới cùng nhịp.
-    for cua_ghi in ("api.baiGhep2.update", "api.baiGhep2.gop", "api.baiGhep2.tach",
-                    "api.baiGhep2.luuBuocChung"):
+    for cua_ghi in ("lsxGhepApi.luuBai", "lsxGhepApi.suaBuoc", "lsxGhepApi.rut"):
         assert cua_ghi not in sd, f"{cua_ghi} phải gọi ở cha, không gọi trong sơ đồ"
         assert cua_ghi in page, f"{cua_ghi} biến mất khỏi màn cha — cửa ghi bị gỡ mất"
     assert "BaiGhepDagCanvas" in page
@@ -273,11 +270,13 @@ def test_lenh_giu_cho_vat_tu_thi_bang_routing_khoa_va_noi_ra() -> None:
     # mở ra trong lúc server đang khoá — đúng cái lỗ này.
     assert "{canUpdate && (" not in source
     assert "canUpdate={canUpdate}" not in source
-    assert "draggable={suaDuoc}" in source
+    # Bước làm chung ở bài ghép (`deLen`) sửa ở trang bài nên hàng đó khoá thêm một lớp.
+    assert "const suaHang = suaDuoc && !deLen;" in source
+    assert "draggable={suaHang}" in source
     # Băng nói lý do + đường lùi, và nó phải là băng RIÊNG (điều kiện `canUpdate && giuCho`), không
     # dựa vào `suaDuoc` — `suaDuoc` đã false nên dùng nó là băng không bao giờ hiện.
     # Có câu khoá của server thì băng đó nói thay, băng giữ chỗ nhường để khỏi nói hai lần.
-    assert "{canUpdate && !khoa && giuCho && (" in source
+    assert "{canUpdate && !khoa && giuCho && !trongBai && (" in source
     assert "khsx-ghep-bang--khoa" in source
     assert "Nhả chỗ" in source
 
@@ -383,7 +382,9 @@ def test_o_giay_o_lenh_da_go_han_khong_con_cua_doi() -> None:
     assert "thay_the_ids" not in source
     assert "chưa chọn giấy" not in source
     # Danh mục giấy chỉ có ĐÚNG một cửa ra: prop `giayRefs` của bảng routing (→ drawer bước).
-    assert "vat-lieu-kho/giay" in source and "setGiayRefs" in source
+    # Danh mục nạp chung một chỗ cho trang lệnh và trang bài ghép.
+    danh_muc = (DETAIL.parent / "lenh-san-xuat" / "danhMucBuoc.ts").read_text(encoding="utf-8")
+    assert "vat-lieu-kho/giay" in danh_muc and "giayRefs } = useDanhMucBuoc(token)" in source
     assert "giayRefs={giayRefs}" in source
     assert source.count("giayRefs") == 3, (
         "`giayRefs` chỉ được xuất hiện ĐÚNG ba lần: khai state, tên prop, giá trị prop "

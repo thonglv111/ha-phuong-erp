@@ -64,7 +64,7 @@ function QuyCach({ qc }: { qc: SxSlQuyCach | null }) {
         {kho.map(([nhan, k]) => (
           <div key={nhan}>
             <dt>{nhan}</dt>
-            <dd>{k ? `${cm(k.dai)} × ${cm(k.rong)}` : "—"}</dd>
+            <dd>{k ? [k.dai, k.rong, k.cao].filter((x): x is number => !!x).map(cm).join(" × ") : "—"}</dd>
           </div>
         ))}
       </dl>

@@ -42,6 +42,8 @@ export interface ThsxExec {
   deXuatBanGiao: (body: SxBanGiaoDeXuatIn) => Promise<boolean>;
   suaBanGiao: (banGiaoId: number, body: SxBanGiaoSuaIn) => Promise<boolean>;
   xacNhanBanGiao: (banGiaoId: number, version: number) => Promise<boolean>;
+  // Gửi nhập kho ở bước cuối (bản cài không dùng KCS) — số do máy chủ tính; `bao` là câu toast khi xong.
+  guiNhapKho: (congViecId: number, bao: string) => Promise<boolean>;
   // Sửa số làm được của mẻ (10/10/2026, thay điều chỉnh bàn giao) — mẻ đã giao thì lần giao đổi theo.
   suaSoMe: (batchId: number, body: SxSuaSoMeIn) => Promise<boolean>;
   // Đề nghị cấp vật tư theo công đoạn — `deNghiId` là id ĐỀ NGHỊ SẢN XUẤT, không phải id yêu cầu kho.
@@ -186,7 +188,7 @@ export function ThsxExecPanels({ chiTiet, busy, hoTroUngVien, ungVienHomNay = nu
           {/* Đi đúng chiều hàng chạy: nhận vào trước, giao đi sau. Mỗi lần một dòng bảng (10/10/2026 —
               thẻ to mỗi lần một hộp hai ô, 10 lần là cuộn mỏi tay). */}
           <ThsxNhanVe chiTiet={chiTiet} busy={busy} exec={exec} />
-          <GiaoDiSection chiTiet={chiTiet} canAssign={canXacNhan} busy={busy} conLai={conLai} exec={exec} />
+          <GiaoDiSection chiTiet={chiTiet} canAssign={canXacNhan} canGui={canThucHien} busy={busy} conLai={conLai} exec={exec} />
         </>
       )}
       {(!phan || phan === "vt") && (
@@ -237,7 +239,7 @@ function SanLuongSection({
         <p className="thsx-f__g">Việc chưa bắt đầu. Bấm Bắt đầu ở đầu ngăn rồi mới ghi sản lượng.</p>
       )}
 
-      {cv.nguon_loai === "bai_ghep" && (
+      {chiTiet.chia_sang_lenh && (
         <div className="thsx-bao thsx-bao--xanh thsx-b-bao">
           Việc này là bài ghép, mỗi lần ghi tự chia sang các lệnh trong bài theo số con trên tờ.
         </div>
@@ -246,7 +248,7 @@ function SanLuongSection({
       {ketQuaToa && ketQuaToa.length > 0 && (
         <div className="thsx-bao thsx-bao--xanh thsx-b-bao thsx-b-toa">
           <div className="thsx-b-toa__dau">
-            <span>Đã tự toả sang các lệnh sản xuất</span>
+            <span>Đã chia cho các lệnh trong bài</span>
             <button type="button" className="thsx-b-x" aria-label="Đóng" onClick={() => setKetQuaToa(null)}>
               <Icon name="x" size={12} />
             </button>
@@ -254,9 +256,9 @@ function SanLuongSection({
           <ul>
             {ketQuaToa.map((k) => (
               <li key={k.lsx_id}>
-                <span>LSX #{k.lsx_id}</span>
+                <span>{k.lsx_ma}</span>
                 <span className="thsx-num">{num(k.so_luong)} {nhanDonVi(k.don_vi)}</span>
-                {k.ban_giao_id != null && <span>đã tự bàn giao</span>}
+                {k.ban_giao_id != null && <span>đã giao sang bước sau</span>}
               </li>
             ))}
           </ul>
@@ -452,12 +454,12 @@ function TuyChonGhi({ ds, gt, onDoi }: {
 // ở đó là nói sai việc, tổ sẽ đi tìm bàn giao không tồn tại. Cùng chữ với câu máy chủ chặn.
 /** Câu dưới thanh trần: số nhận từ đâu, quy đổi, trừ lỗi KCS (10/10/2026) — "Đã nhận từ In 1.000 × 2
  *  = 2.000, trừ 200 KCS bắt lỗi còn 1.800" / "Kế hoạch nhận 175 × 2 = 350" (bước đầu chuỗi). */
-export function nguonTranGhi(t: SxTranGhi): string {
+export function nguonTranGhi(t: SxTranGhi, boKcs = false): string {
   const quyDoi = Math.abs(t.he_so - 1) > 1e-9 ? ` × ${num(t.he_so)} = ${num(t.toi_da_nhan)}` : "";
   const dau = t.dau_chuoi
     ? `Kế hoạch nhận ${num(t.da_nhan)}`
     : t.cung_to ? `${t.nguon_ten} làm ra ${num(t.da_nhan)}` : `Đã nhận từ ${t.nguon_ten} ${num(t.da_nhan)}`;
-  const kcs = t.loi_kcs > 0 ? `, trừ ${num(t.loi_kcs)} KCS bắt lỗi còn ${num(t.toi_da)}` : "";
+  const kcs = t.loi_kcs > 0 ? `, trừ ${num(t.loi_kcs)} ${boKcs ? "lỗi đã bắt" : "KCS bắt lỗi"} còn ${num(t.toi_da)}` : "";
   return `${dau}${quyDoi}${kcs}`;
 }
 
@@ -489,6 +491,7 @@ export function BatchForm({
   // Bản cài tắt khoán (`useTat`): ghi sản lượng vẫn đủ, chỉ bỏ khối Khoán (giá, mặt in, bậc, tuỳ chọn
   // ra tiền, việc phát sinh) — không còn gì để tính tiền.
   const khoan = useTat()("khoan") ? null : khoanVao;
+  const boKcs = useTat()("kcs");
   // Người tổ mình được tick — sẵn mọi người đi làm hôm đó.
   const [chonNguoi, setChonNguoi] = useState<Set<number>>(
     () => new Set(nguoiGhi.filter((n) => n.tick_san).map((n) => n.employee_id)));
@@ -613,7 +616,7 @@ export function BatchForm({
                   ? <>Sau lần này {num(tranGhi.da_ghi + nSoLuong)} trên {num(tranGhi.toi_da)} {donViHienThi}</>
                   : <>Đã ghi {num(tranGhi.da_ghi)} trên {num(tranGhi.toi_da)} {donViHienThi}</>}
               </span>
-              <span className="thsx-gso__nguon">{nguonTranGhi(tranGhi)} {donViHienThi}.</span>
+              <span className="thsx-gso__nguon">{nguonTranGhi(tranGhi, boKcs)} {donViHienThi}.</span>
             </div>
           </div>
         )}
@@ -1139,18 +1142,27 @@ export function BatchRow({
 
 // ─────────────────────────── BÀN GIAO (§11.2) ─────────────────────────────
 /** Khối "Giao đi" của tab Giao và nhận: còn bao nhiêu tốt chưa giao + nút Đề xuất giao + bảng các lần
- *  giao đi. Bước cuối lệnh không có chặng sau ⇒ không bàn giao; thành phẩm vào kho qua KCS. */
+ *  giao đi. Bước cuối lệnh không có chặng sau ⇒ không bàn giao; thành phẩm vào kho qua KCS, hoặc (bản cài
+ *  không dùng KCS, máy chủ trả `nhap_kho`) bằng nút Gửi nhập kho ngay ở khối này. */
 function GiaoDiSection({
-  chiTiet, canAssign, busy, conLai, exec,
+  chiTiet, canAssign, canGui, busy, conLai, exec,
 }: {
-  chiTiet: SxWorkItemChiTiet; canAssign: boolean; busy: boolean; conLai: number;
+  chiTiet: SxWorkItemChiTiet; canAssign: boolean; canGui: boolean; busy: boolean; conLai: number;
   exec: ThsxExec;
 }) {
   const [formOpen, setFormOpen] = useState(false);
+  const boKcs = useTat()("kcs");
   const chang = chiTiet.ban_giao_chang_sau;
   const di = chiTiet.ban_giao_di;
   const buocCuoi = chang.length === 0;
   const dv = chiTiet.san_luong.don_vi ? ` ${nhanChangLenh(chiTiet.san_luong.don_vi, chiTiet.cong_viec.don_vi_tinh)}` : "";
+  const nhapKho = buocCuoi ? chiTiet.nhap_kho : null;
+  // Gửi xong mà số mới chưa về thì nút vẫn khoá, khỏi bấm lần hai theo số cũ.
+  const [daBam, setDaBam] = useState<SxWorkItemChiTiet["nhap_kho"]>(null);
+  const gui = async () => {
+    if (!nhapKho) return;
+    if (await exec.guiNhapKho(chiTiet.cong_viec.id, `Đã gửi nhập kho ${num(nhapKho.con_gui)}${dv}.`)) setDaBam(nhapKho);
+  };
 
   return (
     <section className="thsx-b-sec">
@@ -1162,7 +1174,15 @@ function GiaoDiSection({
           </span>
         )}
         {!buocCuoi && conLai > 0 && <span className="thsx-b-canh">còn {num(conLai)}{dv} tốt chưa giao</span>}
+        {nhapKho && nhapKho.con_gui > 0 && <span className="thsx-b-canh">còn {num(nhapKho.con_gui)}{dv} chưa gửi kho</span>}
         {di.length > 0 && <span className="thsx-b-mo3">{di.length} lần</span>}
+        {canGui && nhapKho && nhapKho.con_gui > 0 && (
+          <span className="thsx-b-sec__phai">
+            <Button variant="secondary" onClick={() => void gui()} disabled={busy || daBam === nhapKho}>
+              Gửi nhập kho
+            </Button>
+          </span>
+        )}
         {canAssign && !buocCuoi && (
           <span className="thsx-b-sec__phai">
             <Button variant="secondary" onClick={() => setFormOpen(true)} disabled={busy} aria-haspopup="dialog">
@@ -1178,9 +1198,15 @@ function GiaoDiSection({
               batches={chiTiet.san_luong.batches} conLai={conLai} />
           ))}
         </BanGiaoBang>
+      ) : nhapKho && nhapKho.da_gui > 0 ? (
+        <p className="thsx-b-nk">
+          <span><span className="thsx-b-mo3">Đã gửi kho</span>{num(nhapKho.da_gui)}{dv}</span>
+          <span><span className="thsx-b-mo3">Kho đã nhận</span>{num(nhapKho.da_nhan)}{dv}</span>
+        </p>
       ) : (
         <p className="thsx-b-trong">
-          {buocCuoi ? "Bước cuối, hàng tốt đề nghị nhập kho ở tab KCS."
+          {nhapKho ? (nhapKho.con_gui > 0 ? "Chưa gửi nhập kho lần nào." : "Chưa có hàng tốt nào chờ gửi kho.")
+            : buocCuoi ? (boKcs ? "Bước cuối của lệnh, không giao sang công đoạn khác." : "Bước cuối, hàng tốt đề nghị nhập kho ở tab KCS.")
             : conLai > 0 ? "Chưa giao đi lần nào." : "Chưa có hàng tốt nào chờ giao."}
         </p>
       )}
@@ -1458,6 +1484,7 @@ function BanGiaoRow({
         </td>
         <td>
           {cdKia || "—"}
+          {phia === "di" && g.dich_lsx_ma && <div className="thsx-b-bgt__phu">{g.dich_lsx_ma}</div>}
           {toKia && <div className="thsx-b-bgt__phu">{toKia}</div>}
         </td>
         <td>

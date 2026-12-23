@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from ...models.san_xuat import CV_PHAT_HANH
 from ...models.san_xuat_san_luong import BG_DE_XUAT, BG_XAC_NHAN
-from ...phan_he import SAN_XUAT_TAI_XUONG, tat
+from ...phan_he import KCS, SAN_XUAT_TAI_XUONG, tat
 from ...repositories.don_vi_do_repo import DonViDoRepository, nhan_don_vi
 from ...repositories.san_xuat_kcs_repo import SanXuatKcsRepository
 from ...repositories.san_xuat_repo import SanXuatRepository
@@ -278,7 +278,7 @@ def _cau_tran(dv_ten: dict[str, str], cv, t: dict) -> str:
     if abs(t["he_so"] - 1) > _EPS:
         nhan += f" × {_so(t['he_so'])} = {'' if co_loi else 'tối đa '}{_so(toi_da_nhan)} {dv_ra}"
     if co_loi:
-        nhan += f", KCS bắt lỗi {_so(t['loi_kcs'])} {dv_ra}, còn tối đa {_so(t['toi_da'])} {dv_ra}"
+        nhan += f", {'Lỗi đã bắt' if tat(KCS) else 'KCS bắt lỗi'} {_so(t['loi_kcs'])} {dv_ra}, còn tối đa {_so(t['toi_da'])} {dv_ra}"
     return nhan
 
 

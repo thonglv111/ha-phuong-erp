@@ -208,10 +208,11 @@ export function viecTiepTheo(o: {
   // Đủ hàng (kể cả nhờ tồn có sẵn của mã) thì việc kế tiếp là GIAO — không còn chờ xưởng hay KCS.
   // Lệnh của đơn mà vẫn chạy thì chạy xong sẽ ra hàng dư: nhắc một thẻ, không tự huỷ (12/10/2026).
   // Lệnh chưa xuống xưởng thì chưa "chạy": nói là chưa đóng, kẻo người đọc tưởng xưởng đang làm (04/11/2026).
+  // Bản cài không dùng KCS không có thao tác đóng lệnh ⇒ nói chưa xuống xưởng.
   const thua = tt.khoXong ? lenh.filter((l) => !l.xong) : [];
   const coLenhChay = thua.some((l) => l.da_xuong_xuong);
   const theThua: TheViec[] = thua.length === 0 ? []
-    : [{ nhan: `${thua.length === 1 ? thua[0].ma : `${thua.length} lệnh`} ${coLenhChay ? "vẫn chạy" : "chưa đóng"} dù đã đủ hàng`, tone: "warn" }];
+    : [{ nhan: `${thua.length === 1 ? thua[0].ma : `${thua.length} lệnh`} ${coLenhChay ? "vẫn chạy" : o.boKcs ? "chưa xuống xưởng" : "chưa đóng"} dù đã đủ hàng`, tone: "warn" }];
 
   const benGui = o.boKcs ? "xưởng" : "KCS";
   const choKho = tt.khoXong ? [] : cum.filter((c) => c.cho_kho > 0);

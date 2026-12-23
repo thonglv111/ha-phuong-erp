@@ -55,7 +55,7 @@ function vuongMon(m: TdsxMon, boKcs: boolean): string | null {
 
 /** Chữ trạng thái của một lệnh trong dòng bung: [chữ chính, chữ phụ]. */
 function chuLenh(l: TdsxLenhCuaMon): [string, string | null] {
-  if (!l.da_xuong) return ["Còn ở Kế hoạch sản xuất", null];
+  if (!l.da_xuong) return [l.chua_giao ? "Chưa giao ai phụ trách" : "Chưa phát hành", null];
   // Trọn gói: tên nhà gia công đã nằm trên tuyến bước ngay dưới — đừng nói lần hai.
   if (l.tron_goi) return [l.xong ? "Đã nhận hàng gia công về" : "Đang gia công", null];
   if (l.xong) return [`${l.buoc_ds.length} bước đã xong`, null];

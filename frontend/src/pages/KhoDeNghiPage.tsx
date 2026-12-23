@@ -19,6 +19,7 @@ import {
   type StockRequestStatus,
   type TonKhoaRow,
 } from "../api/client";
+import { lsxGhepApi } from "../api/lsxGhep";
 import { KhungKho } from "../components/kho-giay/KhungKho";
 import { nhanKho } from "../components/kho-giay/tienIchKho";
 import { useHep } from "../lib/useHep";
@@ -587,7 +588,7 @@ function lenhNhan(l: { lsx_id?: number | null; bai_ghep_id?: number | null;
  *  drawer là kéo cả bảng về chỉ để đổ vào một thẻ chọn không ai cuộn hết — nên ô này gõ tới đâu
  *  hỏi tới đó, `size: 20`.
  *
- *  Bài ghép vẫn lấy trọn (bảng nhỏ) rồi lọc tại chỗ, nhưng hiện CHUNG một danh sách: người dùng
+ *  Bài ghép lấy từ danh sách Lệnh sản xuất, hiện CHUNG một danh sách với lệnh: người dùng
  *  chỉ nghĩ "xin cho lệnh nào", không quan tâm nó là lệnh lẻ hay bài ghép. */
 function LenhChon({
   token,
@@ -620,26 +621,20 @@ function LenhChon({
     let huy = false;
     const t = setTimeout(() => {
       const tim = text.trim();
+      // Hai nguồn hỏng riêng: không tra được bài thì lệnh vẫn hiện, và ngược lại. Không tra được gì cũng
+      // KHÔNG được chặn việc lập yêu cầu, ô này vốn bỏ trống được.
       void Promise.all([
-        api.lsx.list(token, { q: tim || undefined, size: 20 }),
-        api.baiGhep2.list(token),
-      ])
-        .then(([ls, bg]) => {
-          if (huy) return;
-          const loc = tim.toLowerCase();
-          setOpts([
-            ...ls.items.map((l) => ({ kind: "lsx" as const, id: l.id, ma: l.ma, ten: l.ten })),
-            ...bg.items
-              .filter((b) => !loc || b.ma.toLowerCase().includes(loc))
-              .slice(0, 20)
-              .map((b) => ({ kind: "bai_ghep" as const, id: b.id, ma: b.ma, ten: "" })),
-          ]);
-          setActive(0);
-        })
-        // Không tra được lệnh KHÔNG được chặn việc lập yêu cầu — ô này vốn bỏ trống được.
-        .catch(() => {
-          if (!huy) setOpts([]);
-        });
+        api.lsx.list(token, { q: tim || undefined, size: 20 }).then((r) => r.items).catch(() => []),
+        lsxGhepApi.danhSach(token, "lenh", { q: tim || undefined, size: 50 })
+          .then((r) => r.dong.filter((x) => x.loai === "bai").slice(0, 20)).catch(() => []),
+      ]).then(([lenh, bai]) => {
+        if (huy) return;
+        setOpts([
+          ...lenh.map((l) => ({ kind: "lsx" as const, id: l.id, ma: l.ma, ten: l.ten })),
+          ...bai.map((b) => ({ kind: "bai_ghep" as const, id: b.id, ma: b.ma, ten: "" })),
+        ]);
+        setActive(0);
+      });
     }, 200);
     return () => {
       huy = true;

@@ -58,12 +58,9 @@ SCOPELESS_MODULES = frozenset(MODULE_KEYS) | {
     # Hóa đơn bán (04/12/2026): chứng từ chung của kế toán / bán hàng, không có "của tôi".
     "hoa_don_ban",
     # Ba màn tách khỏi `san_xuat` ngày 17/08/2026. Đã soi: KHÔNG router nào của chúng đọc scope
-    # (`bai_ghep_2.py` · `xep_lich.py` · `ke_hoach_vat_tu.py` đều 0 lần) — bài ghép và lịch xưởng
-    # là bức tranh chung, không có "bài ghép của tôi". Riêng `san_xuat` KHÔNG vào đây: `lsx.py` đọc
+    # (`xep_lich.py`, `ke_hoach_vat_tu.py` đều 0 lần): lịch xưởng là bức tranh chung. Riêng `san_xuat` KHÔNG vào đây: `lsx.py` đọc
     # scope thật (`_phu_trach_ids`) — từ 08/11/2026 theo NGƯỜI PHỤ TRÁCH lệnh (trước đó theo chủ đơn).
-    # Khoá `bai_ghep` gỡ 18/08/2026 (mg 0216) — quyền đã chép sang `bai_ghep_2`.
     "ke_hoach_vat_tu",
-    "bai_ghep_2",
     # Xếp lịch — bàn cấp LỆNH SẢN XUẤT: `routers/xep_lich.py` 0 lần đọc scope, vì đây là bức
     # tranh chung của cả xưởng, không có "lịch của tôi". Hai khoá cũ `xep_lich_2`/`xep_lich_3`
     # xoá ở mg `0314`.

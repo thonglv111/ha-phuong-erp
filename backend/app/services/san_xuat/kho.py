@@ -285,6 +285,14 @@ def _la_buoc_cuoi_tu_lam(cv) -> bool:
     return bool(cv.la_kcs_cuoi) and cv.tgc_viec_id is None and cv.loai_buoc != BUOC_THUE_NGOAI
 
 
+def khoi_nhap_kho(db, cv, dong: list[DongNhapKhoTp], *, tot, loi_kcs, da_dong: bool) -> dict:
+    """Khối Gửi nhập kho của một bước cuối (đơn vị ra của bước) — màn xưởng và ngăn việc của tổ đọc chung.
+    Lệnh đã đóng thì không còn gì để gửi."""
+    con = 0.0 if da_dong else so_con_gui_kho_xuong(db, cv, dong, tot=tot, loi_kcs=loi_kcs)
+    return {"con_gui": round(con, 3), "da_gui": round(so_da_de_nghi_kcs(dong), 3),
+            "da_nhan": round(sum(d.sl_da_nhan_kcs for d in dong), 3)}
+
+
 def con_gui_cua_lenh(bc, lsx_id: int) -> float:
     """Σ số chưa gửi nhập kho ở các bước cuối tự làm của MỘT lệnh, đọc hết từ bối cảnh đã nạp
     (không SQL thêm, trừ quy đổi đơn vị khi dòng yêu cầu không ở chặng thành phẩm). Chỉ có nghĩa khi `kcs` tắt."""
@@ -380,6 +388,8 @@ def lap_yeu_cau_nhap_tp(
     `theo_lenh=(nhom_id, lsx_id, don_vi)`: công việc CHUNG của bài ghép nhập phần của TỪNG lệnh
     (phiếu nhận thuê gia công về kho) — nhóm/lệnh/đơn vị lấy theo lệnh đó thay
     vì theo công việc (công việc chung không thuộc riêng nhóm nào)."""
+    if nguon_ghi == "KCS" and kcs_dang_tat():
+        nguon_ghi = "xưởng"
     nhom_id, lsx_id, don_vi_kcs = (theo_lenh if theo_lenh is not None
                                    else (cv.nhom_id, cv.lsx_id, cv.don_vi_ra))
     nguon = _nguon_nhom(db, nhom_id=nhom_id, lsx_id=lsx_id)
@@ -482,17 +492,18 @@ def tao_yeu_cau_nhap_kho_cong_doan(db: Session, *, user, cong_viec_id: int) -> d
 
 
 def tao_yeu_cau_nhap_kho_xuong(db: Session, *, user, cong_viec_id: int) -> dict:
-    """Nút "Gửi nhập kho" ở bước cuối của màn Sản xuất tại xưởng (In Hà Phương, `kcs` tắt). Server tự tính số
-    còn gửi, KHÔNG nhận số từ client; khoá việc TRƯỚC khi đọc số (cùng khoá với sửa lần ghi, nên bấm đúp hay
-    vừa sửa số đều không đẻ hai yêu cầu hay gửi quá). Gác ô Ghi sản lượng. Không trả giá."""
+    """Nút "Gửi nhập kho" ở bước cuối (`kcs` tắt): màn Sản xuất tại xưởng (In Hà Phương) hoặc Việc của tổ
+    (Sao Việt Nhật). Server tự tính số còn gửi, KHÔNG nhận số từ client; khoá việc TRƯỚC khi đọc số (cùng khoá
+    với sửa lần ghi, nên bấm đúp hay vừa sửa số đều không đẻ hai yêu cầu hay gửi quá). Gác ô Ghi sản lượng của
+    xưởng, không bật xưởng thì ô Thực hiện lệnh trên tổ của bước. Không trả giá."""
     if not kcs_dang_tat():
         raise ValueError("Bản cài này còn dùng KCS: thành phẩm gửi kho từ màn KCS.")
-    if not quyen_xuong.dang_bat():
-        raise ValueError("Bản cài này không dùng Sản xuất tại xưởng.")
-    quyen_xuong.gate(db, user, quyen_xuong.GHI_SAN_LUONG)
     cv = SanXuatRepository(db).cong_viec(cong_viec_id)
     if cv is None:
         raise ValueError("Không tìm thấy công đoạn.")
+    from .thuc_thi import _gate  # import muộn: tránh vòng
+
+    _gate(db, user, cv, xuong=quyen_xuong.GHI_SAN_LUONG)
     if not cv.la_kcs_cuoi:
         raise ValueError("Chỉ bước cuối của lệnh mới gửi nhập kho.")
     if cv.tgc_viec_id is not None or cv.loai_buoc == BUOC_THUE_NGOAI:
@@ -541,6 +552,22 @@ def _bao_ban_to_yeu_cau(req) -> None:
             **kem_ban_to_viec(MAN_THEO_LENH, [tuple(v) for v in viec]))
 
 
+def _bao_to_nhap_tp(req, cv_id: int) -> None:
+    """`kcs` tắt, không bật xưởng (Sao Việt Nhật): tổ gửi nhập kho ngay ở Việc của tổ nên kho nhận hay huỷ thì
+    số Đã gửi / Kho đã nhận trên bàn tổ phải tự đổi. Còn KCS thì bàn tổ không bày số này."""
+    if not kcs_dang_tat() or quyen_xuong.dang_bat():
+        return
+    st = sa_inspect(req, raiseerr=False)
+    db = st.session if st is not None else None
+    if db is None:
+        return
+    viec = db.execute(select(SanXuatCongViec.department_id, SanXuatCongViec.bo_phan_id)
+                      .where(SanXuatCongViec.id == cv_id)).all()
+    if viec:
+        hub.gui({"type": "san_xuat_cong_viec_changed", "cong_viec_id": cv_id, "request_id": req.id},
+                **kem_ban_to_viec(MAN_THEO_LENH, [tuple(v) for v in viec]))
+
+
 def phat_su_kien_kho(req, *, bao_nguoi_tao: bool) -> None:
     """Yêu cầu nhập thành phẩm đổi (KCS vừa gửi / kho vừa ghi sổ phiếu nhập) → refresh màn KCS + hồ sơ
     lệnh; kho ghi sổ thì ĐẨY đích danh tới người KCS đã gửi (kho đã nhận tới đâu). Gọi SAU commit.
@@ -552,9 +579,9 @@ def phat_su_kien_kho(req, *, bao_nguoi_tao: bool) -> None:
     cv_id = getattr(req, "san_xuat_cong_viec_id", None)
     if not cv_id:
         return
+    _bao_to_nhap_tp(req, cv_id)
     su_kien = {"cong_viec_id": cv_id, "request_id": req.id, "ma": req.ma, "trang_thai": req.trang_thai}
-    # Nhóm `san_xuat` + `kho`: màn KCS, hồ sơ lệnh, Kho, drawer Đơn hàng bán… Bàn tổ không bày
-    # nhập kho thành phẩm (bước cuối do KCS gửi kho) nên không nhận.
+    # Nhóm `san_xuat` + `kho`: màn KCS, hồ sơ lệnh, Kho, drawer Đơn hàng bán…
     hub.gui({"type": "san_xuat_kho_changed", **su_kien}, quyen=hop(MAN_THEO_LENH, MAN_KHO))
     if bao_nguoi_tao and req.nguoi_tao_id:
         hub.publish(req.nguoi_tao_id, {"type": "san_xuat_kho", **su_kien})

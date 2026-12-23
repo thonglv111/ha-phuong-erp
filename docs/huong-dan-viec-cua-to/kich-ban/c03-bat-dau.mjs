@@ -5,11 +5,11 @@ import { moViec, clipNgan } from "./chung.mjs";
 
 export default async ({ page, chup, khoanh }) => {
   const BUOC = process.env.BUOC ?? "1";
-  const ngan = await moViec(page, "thuc-hien-sx:14", "LSX26-0007");
+  const ngan = await moViec(page, `thuc-hien-sx:${process.env.TO ?? "14"}`, process.env.MA ?? "LSX26-0007");
   if (BUOC === "1") {
     await ngan.getByRole("button", { name: /Giao người/ }).click();
     await page.waitForTimeout(1200);
-    const tho = ngan.getByText("Huỳnh Văn Tính", { exact: true }).locator("..");
+    const tho = ngan.getByText(process.env.NGUOI ?? "Huỳnh Văn Tính", { exact: true }).locator("..");
     await khoanh([
       { loc: ngan.getByRole("button", { name: /^Bắt đầu/ }), so: 1 },
       { loc: tho, so: 2 },

@@ -52,6 +52,7 @@ NHAN_LOAI: dict[str, str] = {
     "lenh_cho_xep": "Lệnh {ma} vào hàng chờ xếp lịch",
     "tu_day_ket": "Lệnh {ma} tới giờ hẹn mà chưa đẩy được",
     "giao_don_lam_lenh": "Đơn hàng {ma} được giao làm lệnh sản xuất",
+    "giao_lsx": "Lệnh sản xuất {ma} được giao cho bạn",
     "tao_lsx_ho": "Có lệnh sản xuất tạo hộ cho đơn {ma}",
     "viec_moi": "Tổ có việc mới",
     "lenh_moi": "Bộ phận có việc mới chờ giao",
@@ -175,6 +176,8 @@ def liet_ke(db: Session, authz, user, *, now: datetime | None = None) -> ChuongO
                 kenh="kho", params={"khoOpenRequest": {
                     "id": n.link_id, "view": "denghi" if n.link_loai == "kho_inbox" else "yeucau"}}
             ) if n.link_id else ChuongDich(kenh="kho")
+        elif n.link_loai == "bai_ghep":
+            dich = ChuongDich(kenh="san_xuat", params={"openBaiGhepId": n.link_id})
         dong.append(ChuongDong(
             khoa=f"cu:{n.id}", nguon="cu", id=n.id, cau=n.tieu_de, chi_tiet=n.noi_dung,
             luc=_co_mui(n.created_at), chua_xem=n.read_at is None, dich=dich,
