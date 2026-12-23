@@ -20,6 +20,7 @@ from math import ceil, floor
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, aliased, selectinload
 
+from ..phan_he import KCS, tat
 from ..models.bai_ghep import BaiGhep, BaiGhepThanhVien
 from ..models.bai_ghep_cong_doan import BaiGhepCongDoan, BaiGhepCongDoanMap
 from ..models.cong_doan import (
@@ -4630,7 +4631,8 @@ class LsxService:
         if lsx.trang_thai == TT_DA_LAP_KE_HOACH:
             raise LsxConflict("Lệnh đã lập kế hoạch — gỡ kế hoạch trước")
         if trang_thai == TT_DA_DONG or lsx.trang_thai == TT_DA_DONG:
-            raise LsxConflict("Lệnh đã đóng — KCS đóng/mở lại ở màn KCS, không đổi trực tiếp ở đây")
+            raise LsxConflict("Lệnh đã đóng, không đổi trạng thái được" if tat(KCS) else
+                              "Lệnh đã đóng — KCS đóng/mở lại ở màn KCS, không đổi trực tiếp ở đây")
         # "Đã phát hành" chỉ đến từ cửa PHÁT HÀNH (đóng băng gói công việc) — Xếp lịch hoặc Gia
         # công trọn gói. Đổi tay ở đây là lệnh "đã phát" mà xưởng không có việc nào.
         if trang_thai == TT_DA_PHAT_HANH:

@@ -143,6 +143,7 @@ const KHONG_GHI: ThsxExec = {
   deXuatBanGiao: async () => false,
   suaBanGiao: async () => false,
   xacNhanBanGiao: async () => false,
+  guiNhapKho: async () => false,
   suaSoMe: async () => false,
   deNghiVatTu: async () => false,
   suaDeNghiVatTu: async () => false,

@@ -418,11 +418,13 @@ describe("⭐ Món có lệnh mà đủ hàng nhờ TỒN CÓ SẴN của mã (D
 
   it("lệnh chưa xuống xưởng ⇒ thẻ nói chưa đóng, không nói vẫn chạy", () => {
     const chuaXuong = { ...tuTon, lenh: [{ ...LENH, da_xuong_xuong: false }] };
-    const v = viecTiepTheo({
+    const goc = {
       trangThai: "ordered", canCoc: false, duCoc: true, thieuCoc: 0, chuyenSxLuc: "2026-10-05T06:54:32Z",
       gap: false, hanGiao: null, td: { ...TD, cum: [chuaXuong] }, hoaDon: "none", xuat: true,
-    })!;
-    expect(v.the.map((x) => x.nhan)).toContain("LSX26-0005 chưa đóng dù đã đủ hàng");
+    } satisfies Parameters<typeof viecTiepTheo>[0];
+    expect(viecTiepTheo(goc)!.the.map((x) => x.nhan)).toContain("LSX26-0005 chưa đóng dù đã đủ hàng");
+    // Không dùng KCS thì không có thao tác đóng lệnh.
+    expect(viecTiepTheo({ ...goc, boKcs: true })!.the.map((x) => x.nhan)).toContain("LSX26-0005 chưa xuống xưởng dù đã đủ hàng");
   });
 
   it("bản cài tắt giao hàng: việc tiếp theo là Xuất hàng, nút ghi Xem xuất hàng", () => {

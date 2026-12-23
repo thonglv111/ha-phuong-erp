@@ -2335,6 +2335,8 @@ export interface SxWorkItemChiTiet {
   routing?: SxRoutingBuoc[];
   /** Việc là điểm tách của bài ghép: mỗi lần ghi tự chia số sang các lệnh trong bài. */
   chia_sang_lenh?: boolean;
+  /** Bước cuối tự làm, bản cài không dùng KCS: số còn gửi kho được, đã gửi, kho đã nhận. */
+  nhap_kho?: import("./sanXuatXuong").NhapKhoBuoc | null;
   dai_duoi?: SxDaiDuoi | null;
   /** Báo hỏng còn mở của máy (máy dừng trước, mới trước). Từ chối / sửa xong là rụng khỏi đây. */
   bao_hong_may?: SxBaoHongMay[];
@@ -16100,6 +16102,10 @@ export const api = {
       return authed<SxBanGiaoKetQua>(`/api/san-xuat/handovers/${banGiaoId}/xac-nhan`, token, {
         method: "POST", body: JSON.stringify(body),
       });
+    },
+    /** Bước cuối gửi nhập kho (bản cài không dùng KCS) — máy chủ tự tính số chưa gửi. */
+    guiNhapKho(token: string, congViecId: number): Promise<unknown> {
+      return authed<unknown>(`/api/san-xuat/work-items/${congViecId}/gui-nhap-kho`, token, { method: "POST" });
     },
     /** Tổ gửi MỘT lần đề nghị cấp vật tư cho công đoạn (lần đầu hoặc bổ sung). 400 = vi phạm
      *  nghiệp vụ (câu tiếng Việt trong `detail` — hiện NGUYÊN VĂN); 403 = không phải tổ trưởng

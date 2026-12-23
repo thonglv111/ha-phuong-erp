@@ -14,6 +14,7 @@ import type {
   SxLichSuViec, SxNhanVienChon, SxTepLenhNhom, SxWorkItemChiTiet, SxHoTroUngVien,
 } from "../api/client";
 import type { MayChon } from "../api/kyThuatMay";
+import { useTat } from "../auth/permissions";
 import { Button } from "../components/Button";
 import { ChipLoaiBuoc } from "../components/ChipBuoc";
 import { EmptyState } from "../components/EmptyState";
@@ -178,7 +179,10 @@ export function ThsxDrawer({
   useDoRongNganChung();
   const hep = useNganHep(rootRef);
   const cuaSoHep = useCuaSoHep();
-  const [tabChon, setTabChon] = useState<ThsxDrawerTab | null>(tabDau ?? null);
+  const [tabChonGoc, setTabChon] = useState<ThsxDrawerTab | null>(tabDau ?? null);
+  const boKcs = useTat()("kcs");
+  // Bản cài không dùng KCS: đường dẫn / thông báo cũ còn trỏ tab KCS thì về tab mặc định.
+  const tabChon = boKcs && tabChonGoc === "kcs" ? null : tabChonGoc;
   // Máy tính không có tab Tổng quan (cột phải luôn hiện): ngăn kéo từ hẹp ra rộng thì về Quy cách.
   const activeTab: ThsxDrawerTab = tabChon == null || (tabChon === "tq" && !hep) ? (hep ? "tq" : "qc") : tabChon;
   // Các tab dùng chung MỘT khung cuộn — đổi tab mà không kéo về đầu thì tab mới mở ra ở vị trí cuộn
@@ -282,7 +286,7 @@ export function ThsxDrawer({
     { k: "sl", ten: "Sản lượng", phu: soMe > 0 ? `${soMe} lần` : undefined },
     { k: "gn", ten: "Giao và nhận", cham: chamGn ? "Có bàn giao chờ tổ nhận" : null },
     { k: "vt", ten: "Vật tư" },
-    ...(boPhan ? [] : [{ k: "kcs" as const, ten: "KCS", cham: chamKcs ? "Có lỗi KCS chờ tổ xem" : null }]),
+    ...(boPhan || boKcs ? [] : [{ k: "kcs" as const, ten: "KCS", cham: chamKcs ? "Có lỗi KCS chờ tổ xem" : null }]),
     { k: "ls", ten: "Lịch sử" },
   ];
 
@@ -471,7 +475,7 @@ export function ThsxDrawer({
                 )}
 
                 {/* KCS kiểm công đoạn này (theo lệnh, mg 0306): các lần kiểm, lỗi + ảnh. Mở tab là tổ đã xem. */}
-                {activeTab === "kcs" && !boPhan && (
+                {activeTab === "kcs" && !boPhan && !boKcs && (
                   <ThsxKetQuaKcs congViecId={cv.id} kcsTick={kcsTick} loiChoXem={kcsLoiChoXem} onXem={onXemKcs} donViTinh={cv.don_vi_tinh} />
                 )}
 

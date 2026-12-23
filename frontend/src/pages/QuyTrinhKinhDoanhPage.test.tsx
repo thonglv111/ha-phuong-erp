@@ -74,10 +74,14 @@ describe("Quy trình kinh doanh", () => {
     expect(s.BUOC.filter((b) => b.stt).map((b) => b.stt)).toEqual(Array.from({ length: 16 }, (_, i) => i + 1));
   });
 
-  it.each([true, false])("không dùng KCS (tắt giao hàng: %s): ô KCS thành Gửi nhập kho, sơ đồ liền mạch, không chồng ô", (tatGiao) => {
-    const s = soDo(tatGiao, true);
+  it.each([[true, false], [false, false], [true, true], [false, true]])("không dùng KCS (tắt giao hàng: %s, sản xuất tại xưởng: %s): ô KCS thành Gửi nhập kho, sơ đồ liền mạch, không chồng ô", (tatGiao, taiXuong) => {
+    const s = soDo(tatGiao, true, taiXuong);
+    const man = taiXuong ? "san-xuat-xuong" : "theo-doi-san-xuat";
+    expect(s.BUOC.find((b) => b.id === "chay")).toMatchObject({ man });
+    // Sao Việt Nhật không có màn Sản xuất tại xưởng: chữ và nút không được nhắc tới nó.
+    if (!taiXuong) expect(JSON.stringify(s.BUOC)).not.toMatch(/tại xưởng|Quản đốc|san-xuat-xuong/);
     expect(JSON.stringify([s.BO_PHAN, s.BUOC, s.NOI])).not.toMatch(/kcs/i);
-    expect(s.BUOC.find((b) => b.id === "guikho")).toMatchObject({ stt: 11, ten: "Gửi nhập kho", boPhan: "to", man: "san-xuat-xuong" });
+    expect(s.BUOC.find((b) => b.id === "guikho")).toMatchObject({ stt: 11, ten: "Gửi nhập kho", boPhan: "to", man });
     const id = new Set(s.BUOC.map((b) => b.id));
     expect(s.NOI.every((n) => id.has(n.tu) && id.has(n.toi))).toBe(true);
     expect(s.BUOC.filter((b) => b.loai !== "dau" && !s.NOI.some((n) => n.toi === b.id))).toEqual([]);

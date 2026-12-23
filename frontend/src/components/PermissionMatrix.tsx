@@ -1094,6 +1094,11 @@ const FINE_TO: FineAction[] = [
     key: "can_run_order",
     label: "Thực hiện lệnh",
     hint: "Cho phép: giao hoặc rút người khỏi việc; bắt đầu, tạm dừng, đổi máy, kết thúc việc; báo sự cố; nhận và trả khuôn; ghi sản lượng; chốt giấy.",
+    khiTat: {
+      phanHe: "kcs",
+      label: "Thực hiện lệnh",
+      hint: "Cho phép: giao hoặc rút người khỏi việc; bắt đầu, tạm dừng, đổi máy, kết thúc việc; báo sự cố; nhận và trả khuôn; ghi sản lượng; chốt giấy; gửi nhập kho ở bước cuối.",
+    },
   },
   {
     key: "can_confirm_output",

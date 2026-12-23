@@ -121,10 +121,10 @@ export function XlNganHen({
         <>
           {tab === "vt" && (ngan!.vat_tu.length === 0 ? <p className="xh-ghi">Lệnh không cần vật tư nào.</p> : (
             <div className="lds-bang">
-              <table className="lds-g xh-vt" style={{ minWidth: 740 }}>
+              <table className="lds-g xh-vt" style={{ minWidth: 810 }}>
                 <colgroup>
                   <col /><col style={{ width: 104 }} /><col style={{ width: 122 }} /><col style={{ width: 146 }} />
-                  <col style={{ width: 118 }} /><col style={{ width: 128 }} />
+                  <col style={{ width: 118 }} /><col style={{ width: 196 }} />
                 </colgroup>
                 <thead>
                   <tr>

@@ -504,10 +504,8 @@ def chi_tiet(db: Session, user, lsx_id: int) -> dict:
         if cv in cuoi_gui:
             dong = dong_kho.get(cv.id, [])
             loi_kcs = sum(float(k.so_luong_khong_dat or 0) for k in bc.kcs.get(cv.id, ()))
-            con = 0.0 if lsx.trang_thai == TT_DA_DONG else kho.so_con_gui_kho_xuong(
-                db, cv, dong, tot=da_lam, loi_kcs=loi_kcs)
-            nhap_kho = {"con_gui": round(con, 3), "da_gui": round(kho.so_da_de_nghi_kcs(dong), 3),
-                        "da_nhan": round(sum(d.sl_da_nhan_kcs for d in dong), 3)}
+            nhap_kho = kho.khoi_nhap_kho(db, cv, dong, tot=da_lam, loi_kcs=loi_kcs,
+                                         da_dong=lsx.trang_thai == TT_DA_DONG)
         buoc.append({
             "cong_viec_id": cv.id,
             "ten": cv.ten_cong_doan,

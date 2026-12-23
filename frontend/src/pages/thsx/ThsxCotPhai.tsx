@@ -13,6 +13,7 @@ import { Button } from "../../components/Button";
 import { ChipKhuon } from "../../components/ChipBuoc";
 import { chuKichThuoc } from "../../lib/loaiKhuon";
 import { ChipTT } from "../../components/LuoiDs";
+import { useTat } from "../../auth/permissions";
 import { Icon } from "../../components/Icons";
 import { gioNgan, num } from "../keHoachSxShared";
 import { MAU_TT_KTM } from "../KyThuatMayChung";
@@ -194,6 +195,7 @@ export function ThsxCotPhai({
   const choGiao = sl ? Math.max(0, sl.tong_tot - sl.da_giao) : 0;
   // Lỗi KCS bắt tại công đoạn trừ khỏi số tổ còn làm được (10/10/2026, cùng luật trần ghi mẻ).
   const loiKcs = chiTiet.tran_ghi?.loi_kcs ?? 0;
+  const boKcs = useTat()("kcs");
   // Theo số cần ra của bước (lỗi #28), cùng mốc với cột Sản lượng ở danh sách.
   const conLam = done ? null : conPhaiLam(cv);
   const voiDv = (n: number, dv: string) => `${num(n)}${dv ? ` ${dv}` : ""}`;
@@ -251,7 +253,7 @@ export function ThsxCotPhai({
           {tienDo && <div className="thsx-b-pg__bar"><i style={{ width: `${tienDo.pct}%` }} /></div>}
           <dl className="thsx-b-pg__dl">
             <dt>Nhận vào</dt><dd>{cv.nhan != null ? voiDv(cv.nhan, dvVao) : "—"}</dd>
-            {loiKcs > 0 && <><dt>KCS bắt lỗi</dt><dd className="is-loi">{voiDv(loiKcs, dvRa)}</dd></>}
+            {loiKcs > 0 && <><dt>{boKcs ? "Lỗi đã bắt" : "KCS bắt lỗi"}</dt><dd className="is-loi">{voiDv(loiKcs, dvRa)}</dd></>}
             {cv.loi != null && <><dt>Lỗi</dt><dd className={cv.loi > 0 ? "is-loi" : undefined}>{voiDv(cv.loi, dvRa)}</dd></>}
             {!buocCuoi && sl && (
               <>

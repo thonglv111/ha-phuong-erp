@@ -348,9 +348,9 @@ def tao_batch(
     if cv is None:
         raise ValueError("Không tìm thấy công việc.")
     if cv.tgc_viec_id is not None:
-        from ..thue_gia_cong import CHAN_XUONG
+        from ..thue_gia_cong import cau_chan_xuong
 
-        raise ValueError(CHAN_XUONG)
+        raise ValueError(cau_chan_xuong())
     _gate(db, user, cv, xuong=quyen_xuong.GHI_SAN_LUONG)
     # Sản xuất tại xưởng (In Hà Phương): kế toán nhập hộ từ tờ giấy ⇒ không chọn người, không việc khoán, giờ do
     # máy chủ ghi; thêm Ngày làm theo tờ giấy.
@@ -592,9 +592,9 @@ def sua_so_me(
     if cv is None:
         raise ValueError("Không tìm thấy công việc của lần ghi sản lượng.")
     if cv.tgc_viec_id is not None:
-        from ..thue_gia_cong import CHAN_XUONG
+        from ..thue_gia_cong import cau_chan_xuong
 
-        raise ValueError(CHAN_XUONG)
+        raise ValueError(cau_chan_xuong())
     _gate(db, user, cv, VIEC_XAC_NHAN)
     from .dong_lenh import chan_neu_da_dong
 
@@ -660,7 +660,7 @@ def sua_so_me(
         con = repo.tong_tot(cv.id) - cu + moi
         if con < da_dat - _EPS:
             raise ValueError(
-                f"KCS đã kiểm đạt {_so(da_dat)} {dv} ở bước này — tổng sản lượng không xuống dưới số "
+                f"{'Đã' if tat(KCS) else 'KCS đã'} kiểm đạt {_so(da_dat)} {dv} ở bước này — tổng sản lượng không xuống dưới số "
                 f"đó được (sửa thế thì còn {_so(con)})."
             )
         truoc = tran_buoc_sau(db, repo, cv)

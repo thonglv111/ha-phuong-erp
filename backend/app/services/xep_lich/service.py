@@ -20,6 +20,7 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
+from ...phan_he import KCS, tat
 from ...models.lsx import (
     LB_MAY, LB_THUE_NGOAI, TT_DA_DONG, TT_DA_LAP_KE_HOACH, TT_DA_PHAT_HANH, TT_SAN_SANG,
 )
@@ -811,7 +812,9 @@ class XepLichLenhService:
             if x is None:
                 raise XepLichLenhNotFound("Không tìm thấy lệnh sản xuất.")
             if x.trang_thai == TT_DA_DONG:
-                raise XepLichLenhConflict(f"Lệnh {x.ma} đã đóng — KCS mở lại trước nếu muốn làm tiếp.")
+                raise XepLichLenhConflict(
+                    f"Lệnh {x.ma} đã đóng." if tat(KCS) else
+                    f"Lệnh {x.ma} đã đóng — KCS mở lại trước nếu muốn làm tiếp.")
             if x.trang_thai == TT_DA_PHAT_HANH:
                 # Không phải cửa gác mà là chống bấm hai lần: phát hành lại đè lên gói đang chạy.
                 raise XepLichLenhConflict(

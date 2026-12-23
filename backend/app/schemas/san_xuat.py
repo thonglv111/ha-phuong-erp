@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_seri
 
 from .loc_danh_sach import LuaChonLoc
 from .lsx import LsxDinhKemOut
+from .san_xuat_xuong import NhapKhoBuocOut
 from .xep_lich import CaXuongOut, NgayDacBietOut
 
 
@@ -1076,6 +1077,8 @@ class WorkItemChiTietOut(BaseModel):
     routing: list[RoutingBuocOut] = []
     # Việc là điểm tách của bài ghép: mỗi lần ghi tự chia số sang các lệnh trong bài.
     chia_sang_lenh: bool = False
+    # Bước cuối tự làm khi `kcs` tắt (Sao Việt Nhật): khối Gửi nhập kho. None = không có khối.
+    nhap_kho: NhapKhoBuocOut | None = None
     # Ô đuôi của dải: làm xong bước cuối thì hàng đi đâu — None khi không có dải.
     dai_duoi: DaiDuoiOut | None = None
     # Báo hỏng còn mở của máy đang làm việc này (11/10/2026) — rỗng khi việc không gắn máy.

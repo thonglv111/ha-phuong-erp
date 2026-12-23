@@ -71,9 +71,9 @@ def _lay_cong_viec(repo: SanXuatThucThiRepository, cong_viec_id: int, *,
         raise ValueError("Không tìm thấy công việc.")
     # Công việc thuê gia công không phân công / bắt đầu / đổi máy / tạm dừng.
     if cv.tgc_viec_id is not None:
-        from ..thue_gia_cong import CHAN_XUONG
+        from ..thue_gia_cong import cau_chan_xuong
 
-        raise ValueError(CHAN_XUONG)
+        raise ValueError(cau_chan_xuong())
     return cv
 
 

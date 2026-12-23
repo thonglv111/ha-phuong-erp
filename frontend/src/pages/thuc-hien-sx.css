@@ -2485,6 +2485,8 @@
 .thsx-b-sec__dau .thsx-b-sec__h { margin: 0; }
 .thsx-b-sec__phai { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
 .thsx-b-trong { margin: 0; font-size: 13px; color: var(--ash-2); }
+.thsx-b-nk { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; font-size: 13px; }
+.thsx-b-nk .thsx-b-mo3 { margin-right: 6px; }
 .thsx-b-trong small { display: block; font-size: 12px; color: var(--b-mo3); margin-top: 2px; }
 .thsx-b-bao { margin-bottom: 12px; }
 .thsx-b-canh { color: var(--tt-vang-fg); font-size: 12.5px; }

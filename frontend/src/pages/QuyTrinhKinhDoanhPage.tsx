@@ -61,7 +61,7 @@ export const BUOC: Buoc[] = [
   { id: "xeplich", stt: 9, ten: "Xếp lịch máy", boPhan: "khsx", hang: 7, man: "xep-lich", tenMan: "Xếp lịch",
     moTa: "Đặt giờ chạy cho lệnh theo từng máy, thấy trước lệnh nào có nguy cơ trễ hạn." },
   { id: "chay", stt: 10, ten: "Chạy công đoạn", boPhan: "to", hang: 7, man: "theo-doi-san-xuat", tenMan: "Theo dõi sản xuất",
-    moTa: "Mỗi tổ nhận việc và khai sản lượng ngay tại bàn của tổ mình (menu Tổ sản xuất)." },
+    moTa: "Mỗi tổ nhận việc và khai sản lượng ngay ở Việc của tổ mình (menu Tổ sản xuất)." },
   { id: "kcs", stt: 11, ten: "Kiểm hàng, gửi kho", boPhan: "kcs", hang: 7, man: "kcs", tenMan: "KCS",
     moTa: "KCS kiểm thành phẩm theo lệnh; phần đạt được gửi sang kho." },
   { id: "nhapkho", stt: 12, ten: "Nhận thành phẩm", boPhan: "kho", hang: 7, man: "kho-main", tenMan: "Yêu cầu nhập xuất",
@@ -245,17 +245,20 @@ function dung(boPhan: { key: BoPhan; nhan: string }[], buoc: Buoc[], noi: Noi[],
   };
 }
 
-/** Bản cài không dùng KCS (In Hà Phương, 16/12/2026): ô KCS thành bước Gửi nhập kho ở công đoạn cuối của màn Sản
- *  xuất tại xưởng, nằm ngay dưới ô Chạy công đoạn nên mọi bước từ Nhận thành phẩm trở đi lùi một hàng. */
-function boKcsBuoc(ds: Buoc[]): Buoc[] {
+/** Bản cài không dùng KCS: ô KCS thành bước Gửi nhập kho ở công đoạn cuối, nằm ngay dưới ô Chạy công đoạn nên mọi
+ *  bước từ Nhận thành phẩm trở đi lùi một hàng. `taiXuong` (In Hà Phương) thì cả hai ô mở Sản xuất tại xưởng, không
+ *  thì tổ làm ở Việc của tổ và hai ô mở Theo dõi sản xuất như sơ đồ gốc (Sao Việt Nhật, 23/12/2026). */
+function boKcsBuoc(ds: Buoc[], taiXuong: boolean): Buoc[] {
   return ds.map((b) => {
-    if (b.id === "chay") {
+    if (b.id === "chay" && taiXuong) {
       return { ...b, man: "san-xuat-xuong", tenMan: "Sản xuất tại xưởng",
         moTa: "Quản đốc bấm Bắt đầu, Kết thúc từng công đoạn; người nhập liệu ghi sản lượng theo tờ giấy xưởng gửi lên." };
     }
     if (b.id === "kcs") {
-      return { ...b, id: "guikho", ten: "Gửi nhập kho", boPhan: "to", hang: 8, man: "san-xuat-xuong", tenMan: "Sản xuất tại xưởng",
-        moTa: "Ở công đoạn cuối của lệnh bấm Gửi nhập kho. Số làm tốt chưa gửi đi hết trong một yêu cầu nhập." };
+      return { ...b, id: "guikho", ten: "Gửi nhập kho", boPhan: "to", hang: 8,
+        ...(taiXuong
+          ? { man: "san-xuat-xuong", tenMan: "Sản xuất tại xưởng", moTa: "Ở công đoạn cuối của lệnh bấm Gửi nhập kho. Số làm tốt chưa gửi đi hết trong một yêu cầu nhập." }
+          : { man: "theo-doi-san-xuat", tenMan: "Theo dõi sản xuất", moTa: "Tổ làm công đoạn cuối bấm Gửi nhập kho ngay ở Việc của tổ mình. Số làm tốt chưa gửi đi hết trong một yêu cầu nhập." }) };
     }
     if (b.id === "nhapkho") {
       return { ...b, hang: 8, moTa: "Kho đối chiếu rồi nhận phần xưởng gửi. Kho nhận đủ mọi món thì đơn mới tính là xong sản xuất." };
@@ -266,15 +269,17 @@ function boKcsBuoc(ds: Buoc[]): Buoc[] {
 const boKcsNoi = (ds: Noi[]): Noi[] => ds.map((n) =>
   n.toi === "kcs" ? { ...n, toi: "guikho" } : n.tu === "kcs" ? { tu: "guikho", toi: n.toi } : n);
 
-export function soDo(tatGiaoHang: boolean, boKcs = false) {
+export function soDo(tatGiaoHang: boolean, boKcs = false, taiXuong = false) {
   const lan = BO_PHAN.filter((b) => !(tatGiaoHang && b.key === "gh") && !(boKcs && b.key === "kcs"));
   const [buoc, noi] = tatGiaoHang ? [BUOC_XUAT, NOI_XUAT] : [BUOC, NOI];
-  return boKcs ? dung(lan, boKcsBuoc(buoc), boKcsNoi(noi)) : dung(lan, buoc, noi);
+  return boKcs ? dung(lan, boKcsBuoc(buoc, taiXuong), boKcsNoi(noi)) : dung(lan, buoc, noi);
 }
 const SO_DO_DU = soDo(false);
 const SO_DO_XUAT = soDo(true);
 const SO_DO_DU_BO_KCS = soDo(false, true);
 const SO_DO_XUAT_BO_KCS = soDo(true, true);
+const SO_DO_DU_TAI_XUONG = soDo(false, true, true);
+const SO_DO_XUAT_TAI_XUONG = soDo(true, true, true);
 export const SO_DO_TM = dung(BO_PHAN_TM, BUOC_TM, NOI_TM, NHOM_TM);
 
 export function QuyTrinhKinhDoanhPage({
@@ -298,6 +303,7 @@ export function QuyTrinhKinhDoanhPage({
   // Bật thương mại thì thanh bên gọi đơn còn lại là "Đơn hàng sản xuất": nút mở màn gọi theo đúng tên đó.
   const nhanMan = (t?: string) => (coTM && t === "Đơn hàng bán" ? "Đơn hàng sản xuất" : t);
   const { NHOM, BO_PHAN, BUOC, NOI, theoId, lanCua, SO_HANG } = xemTM ? SO_DO_TM
+    : tat("kcs") && !tat("san_xuat_tai_xuong") ? (tat("giao_hang") ? SO_DO_XUAT_TAI_XUONG : SO_DO_DU_TAI_XUONG)
     : tat("kcs") ? (tat("giao_hang") ? SO_DO_XUAT_BO_KCS : SO_DO_DU_BO_KCS)
     : tat("giao_hang") ? SO_DO_XUAT : SO_DO_DU;
   const [locLuu, setLoc] = useState<BoPhan | "all">(docLoc);

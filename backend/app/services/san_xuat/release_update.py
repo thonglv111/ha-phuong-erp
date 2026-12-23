@@ -314,7 +314,8 @@ def cap_nhat_tieu_chi_kcs(db: Session, *, lsx_id: int, actor) -> int:
     nhận lại gì. Tự commit. Trả số công việc đã cập nhật."""
     soi = _soi_tieu_chi(db, lsx_id)
     if not soi:
-        raise ValueError("Tiêu chí KCS của lệnh đã khớp danh mục, không có gì để cập nhật.")
+        raise ValueError("Không có tiêu chí nào cần cập nhật." if tat(KCS) else
+                         "Tiêu chí KCS của lệnh đã khớp danh mục, không có gì để cập nhật.")
     for cv, moi in soi:
         cv.kcs_tieu_chi_json = moi
     AuditLogRepository(db).create(
