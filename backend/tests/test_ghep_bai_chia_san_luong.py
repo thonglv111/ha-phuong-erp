@@ -23,9 +23,11 @@ from tests.gia_cong_fixtures import giao_sang, ncc
 from app.models.bai_ghep import BaiGhep, BaiGhepThanhVien
 from app.models.bai_ghep_cong_doan import BaiGhepCongDoan, BaiGhepCongDoanMap
 from app.models.lsx import TT_DA_PHAT_HANH, Lsx, LsxCongDoan, LsxCongDoanPhuThuoc
-from app.models.san_xuat import CV_DANG_CHAY, SanXuatCongViec, SanXuatPhuThuoc
+from app.models.san_xuat import (
+    CV_DANG_CHAY, CV_HOAN_THANH, CV_PHAT_HANH, SanXuatCongViec, SanXuatPhuThuoc,
+)
 from app.models.san_xuat_san_luong import SanXuatBanGiao, SanXuatBatch, SanXuatKetQuaNhanh
-from app.services.san_xuat import board, dau_vao, release, san_luong
+from app.services.san_xuat import board, dau_vao, quyen_xuong, release, san_luong, thuc_thi
 from tests.san_xuat_me_fixtures import tao_me
 from tests.test_duong_nong import _login
 from tests.test_san_xuat_board import _to_moi
@@ -507,6 +509,30 @@ def test_thue_ngoai_buoc_chung_nhan_ve_chia_dung(db, orders, lsx_svc, admin, cus
     assert _nhan(db, ids, "Dán") == [0, 0, 0]
     nhan_ve(7999)
     assert _nhan(db, ids, "Dán") == [2000, 3000, 2999]
+
+
+@pytest.mark.parametrize("o_xuong", [True, False])
+def test_in_chung_chua_ghi_so_thi_buoc_rieng_chi_chay_duoc_o_xuong(
+        db, orders, lsx_svc, admin, customer, monkeypatch, o_xuong):
+    """Sản xuất tại xưởng (In Hà Phương) nhập số sau từ tờ giấy: In chung Kết thúc mà chưa có số thì bước
+    riêng của lệnh trong bài vẫn Bắt đầu và ghi được, như lệnh lẻ. Bản không bật cờ vẫn đòi bàn giao."""
+    bg, ids = _bai(db, orders, lsx_svc, admin, customer,
+                   buoc=[IN, ("Cán", "to", "to"), ("Bế", "to", "cai")], chung=[0])
+    _chung(db, bg, "In").trang_thai = CV_HOAN_THANH
+    can = _rieng(db, ids[0], "Cán")
+    can.trang_thai = CV_PHAT_HANH
+    db.commit()
+    if not o_xuong:
+        with pytest.raises(ValueError):
+            thuc_thi.bat_dau(db, user=admin, cong_viec_id=can.id)
+        return
+    monkeypatch.setattr(settings, "phan_he_bat", "san_xuat_tai_xuong")
+    monkeypatch.setattr(quyen_xuong, "gate", lambda *a, **k: None)
+    monkeypatch.setattr(quyen_xuong, "co_quyen", lambda *a, **k: True)
+    thuc_thi.bat_dau(db, user=admin, cong_viec_id=can.id)
+    db.refresh(can)
+    assert can.trang_thai == CV_DANG_CHAY
+    _ghi(db, admin, can, 100)
 
 
 def test_to_sang_to_di_toi_buoc_cuoi_roi_nhap_kho_tung_lenh(db, orders, lsx_svc, admin, customer, monkeypatch):
