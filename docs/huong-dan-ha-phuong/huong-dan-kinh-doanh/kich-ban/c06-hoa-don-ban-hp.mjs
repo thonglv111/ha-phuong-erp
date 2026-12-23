@@ -1,13 +1,12 @@
-// Tài liệu Kinh doanh In Hà Phương: ảnh kd-52-hoa-don (Kế toán > Hóa đơn bán, lọc theo một đơn thương mại).
-// Chụp lại 05/12/2026 khi hóa đơn ra khỏi ngăn đơn. Dựa trên kịch bản của SVN c06-hoa-don-ban.mjs.
+// Tài liệu Kinh doanh In Hà Phương: ảnh kd-52-hoa-don (Kế toán > Hóa đơn bán).
+// Chụp lại 23/12/2026 khi bảng có cột Mã (HDB00001). Dựa trên kịch bản của SVN c06-hoa-don-ban.mjs.
 // Chạy: CHUP_BASE=http://localhost:5193 CHUP_USER=admin CHUP_MK=... node ../../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs c06-hoa-don-ban-hp.mjs ../hinh
-// Chỉ MỞ và XEM. DON_ID là id đơn đã có chứng từ bán (mặc định 1). Hàng chờ cần còn một khách để nút có chấm.
-const DON_ID = process.env.DON_ID || "1";
+// Chỉ MỞ và XEM. Tháng này cần có vài chứng từ bán. Hàng chờ cần còn một khách để nút có chấm.
 
 export default async ({ page, chup, khoanh }) => {
   await page.setViewportSize({ width: 1440, height: 950 });
   const base = process.env.CHUP_BASE || "http://localhost:5173";
-  await page.goto(`${base}/?man=ke-toan-hoa-don-ban&don=${DON_ID}`);
+  await page.goto(`${base}/?man=ke-toan-hoa-don-ban`);
   await page.addStyleTag({ content: "[data-sonner-toaster]{display:none!important}" }).catch(() => {});
   await page.locator("tbody tr td").first().waitFor({ timeout: 30000 });
   await page.waitForTimeout(2500);

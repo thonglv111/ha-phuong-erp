@@ -1069,8 +1069,8 @@ chỉ ghi và xem ở \duong{Kế toán > Hóa đơn bán}.
 
 \rong[0.85\linewidth]{kd-52-hoa-don.png}
 
-\so{1} \oo{Hóa đơn bán}: mỗi dòng là một chứng từ bán của một khách, có ký hiệu và số hóa đơn ở hai cột riêng cùng ba
-số tiền \oo{Tiền trước thuế}, \oo{Tiền thuế GTGT}, \oo{Tổng thanh toán}. Dòng \oo{Cộng} ở cuối bảng cộng các chứng từ
+\so{1} \oo{Hóa đơn bán}: mỗi dòng là một chứng từ bán của một khách, đầu dòng là mã phần mềm tự cấp (HDB00001,
+HDB00002…), rồi ký hiệu và số hóa đơn ở hai cột riêng và ba số tiền \oo{Tiền trước thuế}, \oo{Tiền thuế GTGT}, \oo{Tổng thanh toán}. Dòng \oo{Cộng} ở cuối bảng cộng các chứng từ
 còn hiệu lực theo bộ lọc đang chọn. Một chứng từ gộp được nhiều đơn và nhiều lượt xuất của cùng khách. \so{2}
 \oo{Đã giao chưa ghi chứng từ}: hàng chờ các lượt khách đã nhận mà Kế toán chưa ghi, xếp theo khách, kèm số đơn, số
 lượt giao, ngày nhận sớm nhất và giá trị chưa ghi. Lượt ghi đủ thì rụng khỏi hàng chờ. Đơn thương mại vào hàng chờ khi
@@ -1080,6 +1080,9 @@ Bấm \oo{Ghi} ở một khách thì ngăn \oo{Ghi chứng từ bán} mở, mọ
 ngày khách nhận), lượt nào cũng tích sẵn, gồm số lượng, đơn giá, VAT và thành tiền. Cột phải là tổng tiền, ngày chứng
 từ, ký hiệu, số và ngày hóa đơn. Đối chiếu \oo{Tổng thanh toán} với tờ hóa đơn thật rồi bấm \oo{Ghi chứng từ}. Bán
 không xuất hóa đơn thì để trống ký hiệu, số và ngày hóa đơn; chứng từ vẫn sinh công nợ phải thu.
+
+Chứng từ nào cũng có mã, kể cả khi không có số hóa đơn. Sửa, thay thế hay hủy không làm đổi mã. Phiếu thu và công nợ phải
+thu gọi chứng từ bằng mã này, gõ mã vào ô tìm là ra.
 
 Bấm một dòng chứng từ thì mở ngăn chi tiết, hai tab \oo{Chứng từ} và \oo{Lịch sử}. Trên cùng là \oo{Tổng thanh toán},
 \oo{Đã thu}, \oo{Còn nợ}; dưới là bảng hàng ghi rõ từng lượt xuất; chứng từ gộp nhiều đơn thì có thêm \oo{Công nợ theo
