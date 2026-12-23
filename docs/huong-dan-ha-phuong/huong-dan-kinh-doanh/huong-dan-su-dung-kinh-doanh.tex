@@ -79,7 +79,7 @@
 {\tieude\small\color{xamchu} ERP Hà Phương}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn sử dụng phòng Kinh doanh}\par\vspace{4pt}
 {\small Tính giá, báo giá, đơn hàng bán, theo dõi sản xuất, xuất hàng, hoá đơn}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 16/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 23/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu cho Trợ lý kinh doanh và Sale, dùng hằng ngày. Đi theo đúng đường một đơn hàng: khách hỏi giá, lập phiếu
@@ -112,13 +112,13 @@ giấy, máy, công đoạn mới. Trợ lý và sale không cần tự khai, nh
 người khi giá ra lạ. Thứ tự khai theo mũi tên, mỗi bước xem ở \tl{Hướng dẫn cấu hình hệ thống}:
 
 \begin{enumerate}
-\item \kbn{danh-muc-don-vi}{Đơn vị \& quy đổi}: tờ, kg, con, cái và cách đổi qua lại. Máy, giấy, vật tư đều cần
-đơn vị.
+\item \kbn{danh-muc-don-vi}{Đơn vị \& quy đổi}: tờ, kg, con, cái và cách đổi qua lại. Giấy, vật tư, công đoạn đều
+cần đơn vị.
 \item \kbn{danh-muc-giay}{Giấy}: định lượng, giá một kg, công thức tính tiền giấy.
-\item \kbn{danh-muc-may}{Thiết bị \& Máy móc}: khổ, tốc độ, phần chừa nhíp. Phiếu tính giá lấy khổ tờ in từ đây.
+\item \kbn{danh-muc-may}{Thiết bị \& Máy móc}: máy và tổ đứng máy. Phiếu tính giá chọn máy in từ đây.
 \item \kbn{danh-muc-vat-tu}{Vật tư khác}: mực, kẽm, keo, màng, mỗi thứ có công thức tính tiền và công thức định
 mức.
-\item \kbn{danh-muc-cong-doan}{Công đoạn}: nối máy và vật tư thành từng bước In, cán, bế, dán; có công thức tính
+\item \kbn{danh-muc-cong-doan}{Công đoạn}: nối tổ và máy thành từng bước In, cán, bế, dán; có công thức tính
 giá và bảng bù hao. Phiếu tính giá ghép các công đoạn thành chuỗi bắt đầu từ In.
 \item \kbn{kinh-doanh-khach}{Khách hàng}: sale tự khai khách của mình, kèm
 \kbn{kinh-doanh-tai-chinh}{chính sách tài chính} (hạn mức nợ, rào giá).
@@ -372,8 +372,8 @@ Giấy không có trong danh sách nghĩa là chưa khai trong danh mục Giấy
 \subsection{Khối 3: kỹ thuật in và màu in}\label{tinh-gia-in}
 
 \canh{0.6}{kd-13-sp-2.png}{%
-\so{1} \oo{Máy in}. Chọn máy thì phần mềm điền \oo{Khổ tờ in dài}, \oo{Khổ tờ in rộng} và chừa sẵn phần nhíp
-giấy, đuôi, lề hông theo thông số máy. Khổ tờ in sửa được, ví dụ khi cắt một tờ nguyên ra hai tờ in. Máy khai ở
+\so{1} \oo{Máy in}. Chọn máy dự kiến in. Chọn máy không tự điền khổ: \oo{Khổ tờ in dài}, \oo{Khổ tờ in rộng} gõ tay,
+ví dụ khi cắt một tờ nguyên ra hai tờ in thì gõ khổ sau cắt. Máy khai ở
 \kb{danh-muc-may}{Thiết bị \& Máy móc}.
 
 \so{2} \oo{Quy cách in} (giải thích dưới).
@@ -759,6 +759,11 @@ Lưu xong, ô \oo{Chốt đơn} báo \oo{Đủ điều kiện chốt}. Bấm \oo
 sửa được nữa, muốn bỏ thì bấm \oo{Hủy đơn} kèm lý do. Đơn đã giao hàng cho khách thì không huỷ được; khách trả hàng
 thì Kế toán ghi chứng từ bán rồi lập chứng từ điều chỉnh.
 
+Huỷ đơn thì các lệnh sản xuất còn đang lập của đơn (\oo{Nháp}, \oo{Sẵn sàng}) tự bị xoá theo, lệnh đang nằm trong bài ghép
+thì tự rút khỏi bài. Lệnh đã lập kế hoạch hoặc đã phát hành xuống xưởng thì giữ nguyên. Lệnh nào còn nằm lại, hộp \oo{Đã
+hủy đơn} liệt kê mã lệnh kèm lý do, ví dụ \q{LSX26-0014 đã phát hành, giữ nguyên}: báo Kế hoạch sản xuất xử lý tiếp các
+lệnh đó.
+
 \Needspace*{14\baselineskip}
 \subsection{Chờ cọc}\label{don-coc}
 
@@ -781,6 +786,9 @@ cho biết lệnh đang ở bước nào, cột \oo{Vướng mắc} báo lệnh 
 
 \so{2} Dòng tóm tắt, ví dụ \q{Xưởng đang chạy 3 lệnh}: xưởng đang chạy mấy lệnh của đơn, kèm nhãn đơn gấp nếu có.
 \so{3} \oo{Mở Lệnh sản xuất} để xem chi tiết từng công đoạn (cần quyền xem Lệnh sản xuất).
+
+Đơn vừa xuống sản xuất là có sẵn lệnh ở trạng thái Nháp. Cột \oo{Đang ở} ghi \q{lệnh chưa giao ai làm} khi Kế hoạch chưa giao
+lệnh cho người lập, \q{chờ phát hành lệnh} khi đã có người lập.
 
 Khi lệnh đã chạy xong các công đoạn, dòng tóm tắt nói hàng đang ở xưởng hay kho:
 

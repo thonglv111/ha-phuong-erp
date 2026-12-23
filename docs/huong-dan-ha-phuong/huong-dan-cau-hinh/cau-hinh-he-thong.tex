@@ -84,7 +84,7 @@
 {\tieude\small\color{xamchu} ERP Hà Phương}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn cấu hình hệ thống}\par\vspace{4pt}
 {\small Phòng ban, phân quyền, tài khoản, danh mục dùng chung và danh mục của từng phòng}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 16/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 23/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu này gom mọi việc khai báo ban đầu của phần mềm vào một chỗ. Người làm là quản trị phần mềm và người
@@ -210,7 +210,7 @@ Quyền gắn vào \emph{vai trò}, mỗi vai thuộc một phòng. Một ngư�
 \subsection{Mở ma trận quyền}\label{phan-quyen-ma-tran}
 
 \begin{boicanh}
-Mỗi phòng tự có danh sách vai của mình. Ví dụ phòng Kinh Doanh có hai vai: Trưởng phòng KD và NV Sales.
+Mỗi phòng tự có danh sách vai của mình. Ví dụ phòng Kinh doanh có vai Trưởng phòng KD và vai NV Sales.
 Làm mục này khi phòng mới lập, khi cần thêm vai, hoặc khi muốn mở thêm hay thu bớt quyền
 của một vai. Sửa ma trận là sửa cho mọi người đang giữ vai đó.
 \end{boicanh}
@@ -400,7 +400,7 @@ bấm \oo{Tạo nhóm mới từ N người này}.
 
 \begin{boicanh}
 Năm danh mục đầu (mục \ref{danh-muc-don-vi} đến \ref{danh-muc-cong-doan}) là nguyên liệu của tính giá và lệnh
-sản xuất: phiếu tính giá lấy giá giấy, vật tư, công đoạn từ đây; lệnh sản xuất lấy máy, tốc độ, định mức vật tư từ
+sản xuất: phiếu tính giá lấy giá giấy, vật tư, công đoạn từ đây; lệnh sản xuất lấy máy, định mức vật tư từ
 đây. Khai theo đúng thứ tự: Đơn vị trước, Công đoạn sau cùng, vì công đoạn trỏ tới máy và tổ. Khuôn \& phim và
 Thành phẩm không cần khai trước. Danh mục của kho, thu chi ở chương \ref{danh-muc-phong}.
 \end{boicanh}
@@ -508,8 +508,7 @@ thuộc định lượng và khổ giấy của từng lệnh), chip xám là qu
 \subsection{Thiết bị \& Máy móc}\label{danh-muc-may}
 
 \begin{boicanh}
-Máy gắn với tổ đứng máy. Tốc độ và thời gian chuẩn bị khai ở đây là gốc để lệnh sản xuất và xếp lịch tính ra
-một bước chạy mất bao lâu.
+Máy gắn với tổ đứng máy. Công đoạn lấy máy theo tổ, lệnh sản xuất và xếp lịch chọn máy từ danh sách đó.
 \end{boicanh}
 
 \canh{0.44}{43-may-chung.png}{%
@@ -519,20 +518,7 @@ Bấm \oo{Thêm thiết bị \& máy móc}, hoặc mở một máy có sẵn. Ta
 
 \so{2} \oo{Tổ đứng máy}: tick các tổ chạy được máy này. Ở danh mục Công đoạn, máy sẽ hiện theo tổ đã tick ở đây.
 
-\oo{Hãng sản xuất}, \oo{Model}, \oo{Số seri} điền nếu có.}
-
-\canh{0.44}{44-may-toc-do.png}{%
-Tab \oo{Thông số kỹ thuật}:
-
-\so{1} \oo{Tốc độ trung bình}: số dùng để tính thời gian chạy. \oo{Tốc độ tối thiểu} và \oo{Tốc độ tối đa} cho
-lệnh sản xuất thấy khoảng nhanh, chậm. Để trống thì lấy bằng tốc độ trung bình.
-
-\so{2} \oo{Đơn vị tốc độ}: tờ/h hoặc kẽm/h.
-
-\so{3} \oo{Thời gian chuẩn bị}: chọn \oo{Điền tổng} để gõ một số, hoặc \oo{Theo từng khoản} để khai từng việc
-và phần mềm tự cộng.
-
-\so{4} Số phút chuẩn bị khi chọn \oo{Điền tổng}.}
+\oo{Hãng sản xuất}, \oo{Model}, \oo{Số seri}, \oo{Ghi chú} điền nếu có.}
 
 \subsection{Giấy}\label{danh-muc-giay}
 
@@ -630,8 +616,8 @@ Kéo xuống:
 \so{2} \oo{Loại khuôn}: bấm chọn một hay nhiều loại trong bốn loại Khuôn bế đứt, Khuôn bế nổi, Khuôn ép kim, FIM.
 Bước ép kim kèm bế nổi thì tick cả hai.
 
-\so{3} \oo{Máy chạy được công đoạn này}: máy hiện theo tổ đã tick ở trên. Tốc độ chỉ đọc, muốn sửa thì sửa ở
-danh mục máy (mục \ref{danh-muc-may}). Bấm \oo{Đặt mặc định} dưới máy hay dùng nhất.}
+\so{3} \oo{Máy chạy được công đoạn này}: máy hiện theo tổ đã tick ở trên. Thiếu máy thì
+thêm máy vào tổ ở danh mục máy (mục \ref{danh-muc-may}). Có từ hai máy thì bấm \oo{Đặt mặc định} ở máy hay dùng nhất.}
 
 \canh{0.5}{53-cong-doan-don-vi.png}{%
 Cuối tab:
