@@ -8,7 +8,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ModuleDef, PermissionRow, Scope } from "../api/client";
 import { useTat, useTenNhomNhanSu, type PhanHe } from "../auth/permissions";
-import { BAI_GHEP_ENABLED } from "../constants/features";
 import { Icon } from "./Icons";
 import { HoverTip } from "./HoverTip";
 import "./permission-matrix.css";
@@ -279,8 +278,8 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
   san_xuat: [
     {
       key: "can_reassign",
-      label: "Chọn người làm lệnh",
-      hint: "Đơn kinh doanh chuyển xuống nằm ở tab Hàng chờ tiếp nhận. Có ô này thì chọn được ai trong phòng làm lệnh cho từng đơn. Không bật thì chỉ thấy đơn người khác đã chọn mình làm.",
+      label: "Giao lệnh",
+      hint: "Đơn chuyển xuống sản xuất thì lệnh nằm ở tab Hàng chờ tiếp nhận. Có ô này thì chọn được ai trong phòng phụ trách từng lệnh hay bài ghép. Không bật thì chỉ thấy lệnh đã giao cho mình.",
     },
   ],
   ke_hoach_vat_tu: [
@@ -739,17 +738,13 @@ const MODULE_HINTS: Record<string, string> = {
   // 6 dòng dưới đây gác 6 MÀN RIÊNG (tách 17/08/2026). Trước đó `san_xuat` mở 4 màn và
   // `ky_thuat_may` mở 2 — nhãn cũ chỉ kể một màn nên người cấp quyền không đoán ra mình vừa mở gì.
   san_xuat:
-    "Xem: hàng chờ và lệnh sản xuất. Thao tác: tạo, sửa, xoá lệnh; sửa công đoạn, đánh dấu sẵn sàng; thuê gia công trọn gói. Lưu ý: phạm vi tính theo sale phụ trách đơn; không có ô Chọn người làm lệnh thì chỉ thấy đơn người khác đã chọn mình làm.",
+    "Xem: hàng chờ và lệnh sản xuất. Thao tác: sửa, xoá lệnh; ghép bài; sửa công đoạn, đánh dấu sẵn sàng; thuê gia công trọn gói. Lưu ý: không có ô Giao lệnh thì không thấy Hàng chờ tiếp nhận, chỉ thấy lệnh và bài ghép đã giao cho người trong phạm vi.",
   thue_gia_cong:
     "Xem: hàng chờ gia công, đơn, phiếu giao, phiếu nhận, hàng đang ở ngoài, chờ trả tiền (có tiền công). Thao tác: lập, sửa, đặt đơn; lập phiếu giao; hoàn tất dòng đơn; tách việc theo bước.",
   san_xuat_xuong:
     "Xem: danh sách lệnh đang làm ở xưởng và chuỗi công đoạn của từng lệnh. Điều hành: bắt đầu, tạm dừng, kết thúc công đoạn. Ghi sản lượng, Xin vật tư, Đã xem lỗi KCS là ba ô riêng bên cạnh.",
   ke_hoach_vat_tu:
     "Xem: bảng cân đối vật tư (không có giá). Thao tác: giữ chỗ, nhả giữ chỗ vật tư cho lệnh. Lưu ý: lập yêu cầu mua từ dòng thiếu là ô chi tiết Đề nghị mua.",
-  // Khoá vẫn mang hậu tố `_2` (đổi khoá trong DB không đáng), nhưng đây là màn Bài ghép DUY NHẤT
-  // từ 18/08/2026 — bản cũ đã gỡ, mg 0216 chép quyền sang.
-  bai_ghep_2:
-    "Xem: bài ghép. Thao tác: tạo, sửa bài ghép.",
   xep_lich:
     "Xem: lịch xưởng. Thao tác: xếp, dời, bỏ lịch.",
   ky_thuat_may:
@@ -866,10 +861,6 @@ const MODULE_DA_NGUNG = new Set([
   "di_muon", "yeu_cau_chinh_cong",
   // `dashboard` (Trang chủ) — 05/10/2026 chủ bỏ hẳn mục menu; mở app vào thẳng "Hồ sơ của tôi".
   "dashboard",
-  // `bai_ghep_2` KHÔNG chết — chỉ ĐANG ẨN theo cờ `BAI_GHEP_ENABLED` (10/09/2026). Ẩn nốt ở đây
-  // vì màn đã rút khỏi menu: để ô lại thì quản trị tick xong vẫn không ai thấy màn nào mở ra.
-  // Dòng `role_permissions` đã cấp GIỮ NGUYÊN trong DB, bật cờ lại là ô hiện y như cũ.
-  ...(BAI_GHEP_ENABLED ? [] : ["bai_ghep_2"]),
 ]);
 
 const MODULE_GROUPS: {
@@ -894,7 +885,7 @@ const MODULE_GROUPS: {
   //
   // Thiếu một khoá ở đây thì nó rơi vào nhóm "Khác" ở CUỐI ma trận — nhóm đó mặc định THU GỌN
   // khi chưa cấp gì (`open = granted > 0`), nên module mới coi như tàng hình: không ai cấp ⇒
-  // menu không hiện ⇒ tưởng module chưa dựng. `bai_ghep_2` dính bẫy đó 18/08/2026; bốn khoá
+  // menu không hiện ⇒ tưởng module chưa dựng. Bốn khoá
   // `lenh_san_xuat` · `theo_doi_san_xuat` · `tai_san` · `dm_xe` nằm lại trong đó tới 24/09/2026.
   // Guard `test_ma_tran_quyen_khop_thanh_ben.py` nay canh cả hai chiều — thêm màn mà quên khai
   // vào đây là test đỏ ngay, không đợi ai mở dialog ra mới thấy.
@@ -947,7 +938,6 @@ const MODULE_GROUPS: {
       "lenh_san_xuat",
       "theo_doi_san_xuat",
       "ke_hoach_vat_tu",
-      "bai_ghep_2",
       "xep_lich",
       "kcs",
     ],
@@ -1311,11 +1301,10 @@ const PHAM_VI_CHO_PHEP: Record<string, Scope[]> = {
   // xuất — nhóm này có cột Phạm vi thật (`san_xuat` dùng), nên không bỏ ô đi được như nhóm Danh
   // mục. Khoá về một lựa chọn để ô hiện mờ thay vì bày ba lựa chọn mà chọn gì cũng ra `all`.
   ky_thuat_may: ["all"],
-  // Bốn màn tách khỏi khối Sản xuất 17/08/2026 cũng nằm trong `SCOPELESS_MODULES` của máy chủ
+  // Các màn tách khỏi khối Sản xuất 17/08/2026 cũng nằm trong `SCOPELESS_MODULES` của máy chủ
   // (ép `all` lúc lưu) nhưng ở nhóm Sản xuất — nhóm này có cột Phạm vi thật vì `san_xuat` dùng
   // (`lsx.py` lọc lệnh theo scope), nên không bỏ cột đi được. Khoá về một lựa chọn để ô hiện mờ.
   ke_hoach_vat_tu: ["all"],
-  bai_ghep_2: ["all"],
   xep_lich: ["all"],
   // KCS (09/10/2026): kiểm cả chuỗi mọi tổ — máy chủ ép `all` (`SCOPELESS_MODULES`).
   kcs: ["all"],

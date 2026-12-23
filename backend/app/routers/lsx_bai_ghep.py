@@ -20,15 +20,19 @@ from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.bai_ghep_2_repo import BaiGhep2Repository
 from ..repositories.document_sequence_repo import DocumentSequenceRepository
 from ..schemas.bai_ghep import (
-    BaiGhepActivityOut, BaiTrongLenhOut, BuocChungLuuIn, GhepBaiIn, LuuBaiIn, RutLenhOut, SoDoOut,
+    BaiGhepActivityItem, BaiGhepActivityOut, BaiTrongLenhOut, BuocChungLuuIn, GhepBaiIn, LuuBaiIn, RutLenhOut, SoDoOut,
     TrangThaiIn, VatTuHieuLucOut,
+)
+from ..services.actor_display import actor_labels
+from ..services.bai_ghep_service import (
+    BaiGhepConflict, BaiGhepNotFound, BaiGhepValidationError,
 )
 from ..services.can_doi_cache import xoa_cache_can_doi
 from ..services.ghep_bai.ghep import BaiThieu, CanChonNguoi, GhepBaiService
 from ..services.ke_hoach_vat_tu_service import KeHoachVatTuService
+from ..services.lsx_nhat_ky import co_mui_gio
 from ..services.sequence_service import SequenceService
 from ..services.thong_bao_man import bao
-from . import bai_ghep_2
 from .ke_hoach_vat_tu import get_service as get_material_service
 from .lsx import Authz, _bao_giao_lenh, _guard_scope, _map as _map_lsx
 
@@ -49,11 +53,14 @@ def _map(exc: Exception) -> HTTPException:
                              detail={"message": str(exc), "can_chon_nguoi": exc.nguoi})
     if isinstance(exc, BaiThieu):
         return HTTPException(status_code=409, detail={"message": str(exc), "thieu": exc.thieu})
-    try:
-        return bai_ghep_2._map(exc)
-    except Exception:
-        # Lỗi nổi từ engine của lệnh (khâu chuẩn bị giấy, chuỗi ngược…).
-        return _map_lsx(exc)
+    if isinstance(exc, BaiGhepNotFound):
+        return HTTPException(status_code=404, detail=str(exc))
+    if isinstance(exc, BaiGhepConflict):
+        return HTTPException(status_code=409, detail=str(exc))
+    if isinstance(exc, BaiGhepValidationError):
+        return HTTPException(status_code=400, detail=str(exc))
+    # Lỗi nổi từ engine của lệnh (khâu chuẩn bị giấy, chuỗi ngược…).
+    return _map_lsx(exc)
 
 
 def _guard(db: Session, svc: GhepBaiService, user: User, authz,
@@ -63,9 +70,9 @@ def _guard(db: Session, svc: GhepBaiService, user: User, authz,
         ids = svc.lien_quan(list(lsx_ids), bai_ghep_id)
     except Exception as exc:
         raise _map(exc)
+    co = {x.id: x for x in svc.repo.lsx_by_ids(ids).values()}
     for i in ids:
-        lsx = db.get(Lsx, i)
-        if lsx is None:
+        if (lsx := co.get(i)) is None:
             raise HTTPException(status_code=404, detail="Không tìm thấy lệnh sản xuất")
         _guard_scope(db, lsx, user, authz)
     return ids
@@ -261,4 +268,10 @@ def activity(
     user: Annotated[User, Depends(require_permission(MODULE, "read"))],
 ) -> BaiGhepActivityOut:
     _guard(db, _svc(db), user, authz, bai_ghep_id=bai_ghep_id)
-    return bai_ghep_2.activity(bai_ghep_id=bai_ghep_id, db=db, user=user)
+    rows = AuditLogRepository(db).list_by_target(f"bai_ghep:{bai_ghep_id}")
+    ten = actor_labels(db, {r.actor_user_id for r in rows})
+    return BaiGhepActivityOut(items=[
+        BaiGhepActivityItem(at=co_mui_gio(r.created_at), actor=ten.get(r.actor_user_id),
+                            action=r.action, detail=r.detail)
+        for r in rows
+    ])

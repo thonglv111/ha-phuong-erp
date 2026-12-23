@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date
 
 from sqlalchemy import and_, case, func, or_, select
-from sqlalchemy.orm import Session, aliased, selectinload
+from sqlalchemy.orm import Session, selectinload
 
 from ..db import nho_trong_luot_doc
 from ..models.bai_ghep import BaiGhep, BaiGhepThanhVien
@@ -24,6 +24,7 @@ from ..models.vat_lieu_kho import LOAI_SONG, GiayNguyen
 from .catalog_base import SIZE_TRAN
 from .loc_danh_sach import dk_khoang_ngay
 from .org_scope import chu_theo_khach
+from .tim_khong_dau import like_khong_dau
 
 # Mốc ngày của dải kỳ trên bảng lệnh (06/10/2026): (cột, là cột Date). `han_sx` (hạn SX nội bộ đã
 # gỡ 08/11/2026) còn nhận cho link cũ và hiểu như hạn giao.
@@ -43,24 +44,6 @@ def dk_lenh_trong_pham_vi(phu_trach_ids: set[int]):
     Cả phòng = người trong phòng mình và phòng con). Lệnh CHƯA GIAO (NULL) không thuộc phạm vi hẹp nào,
     kể cả của người tạo (23/12/2026)."""
     return Lsx.nguoi_phu_trach_id.in_(phu_trach_ids)
-
-
-# Trạng thái của đơn ở hai bảng hàng chờ (08/11/2026): chỉ Chưa giao / Đã giao. Đã tạo bao nhiêu
-# lệnh là cột riêng ("Đã tạo x/y lệnh"), không thành trạng thái thứ ba (chủ dự án chốt 08/11/2026).
-TRANG_THAI_CHO = ("chua_giao", "da_giao")
-
-
-def dk_trang_thai_cho(tt: str):
-    if tt == "chua_giao":
-        return Order.nguoi_lam_lenh_id.is_(None)
-    return Order.nguoi_lam_lenh_id.is_not(None)
-
-
-# Mốc ngày của dải kỳ trên hàng chờ: ngày tạo đơn / lúc Sale chuyển xuống sản xuất.
-MOC_HANG_CHO = {
-    "tao": (Order.created_at, False),
-    "chuyen": (Order.san_xuat_released_at, False),
-}
 
 
 # --- Danh sách trộn "bài ghép + lệnh lẻ" (spec 2026-12-23 mục 5.3) --------------------------------
@@ -335,137 +318,6 @@ class LsxRepository:
         ).scalars()
         return {r.order_line_id: r for r in rows}
 
-    def _dk_hang_cho(self, owner_ids: set[int] | None = None, *, che_do: str = "giao",
-                     phu_trach_ids: set[int] | None = None) -> tuple:
-        """Điều kiện NỀN của hai bảng hàng chờ (chưa kể thanh lọc) — dùng chung cho bảng và ô lọc.
-
-        `che_do="giao"` = tab Hàng chờ tiếp nhận của người giao: mọi đơn còn nợ lệnh, `owner_ids` là
-        phạm vi theo chủ đơn (None = mọi đơn). `che_do="tao"` = tab Tạo lệnh (08/11/2026): chỉ đơn ĐÃ
-        GIAO, người phụ trách nằm trong `phu_trach_ids` (None = mọi người phụ trách)."""
-        # Viết bằng MỘT TẬP ID (union) chứ không phải `or_(EXISTS…, NOT EXISTS…)` ngay trong WHERE:
-        # dạng OR làm Postgres ước lượng chi phí ~1.000.000, vượt `jit_above_cost` nên nó bật JIT
-        # và đốt 470 ms biên dịch cho một câu chỉ chạy 80 ms (đo 18/08/2026 trên 20.000 đơn).
-        # Cùng một tập id dùng cho CẢ đếm lẫn lấy trang — hai câu không thể nói hai chuyện khác nhau.
-        don_khac = aliased(Order)
-        con_no = (
-            select(OrderLine.order_id)
-            .where(
-                ~select(Lsx.id)
-                .where(Lsx.order_line_id == OrderLine.id, Lsx.loai == LOAI_MOI)
-                .exists()
-            )
-            .union(
-                # Đơn KHÔNG có dòng nào vẫn nằm lại hàng chờ — đúng hành vi của bộ lọc Python cũ
-                # (`if so_dong and so_co >= so_dong`). Bỏ vế này là âm thầm giấu mất loại đơn ấy.
-                select(don_khac.id).where(
-                    ~select(OrderLine.id).where(OrderLine.order_id == don_khac.id).exists()
-                )
-            )
-            .subquery()
-        )
-        dk = (
-            Order.status == STATUS_ORDERED,
-            Order.san_xuat_released_at.is_not(None),
-            Order.id.in_(select(con_no.c.order_id)),
-        )
-        if che_do == "tao":
-            dk = (*dk, Order.nguoi_lam_lenh_id.is_not(None))
-            return dk if phu_trach_ids is None else (*dk, Order.nguoi_lam_lenh_id.in_(phu_trach_ids))
-        return dk if owner_ids is None else (*dk, dk_don_trong_pham_vi(owner_ids))
-
-    def khach_hang_cho(self, **nen) -> list[tuple[int, str, int]]:
-        """`(id, tên, số đơn)` của khách đang có đơn nằm hàng chờ — ô "Khách hàng" của hàng chờ."""
-        stmt = (
-            select(Customer.id, Customer.name, func.count(Order.id))
-            .join(Order, Order.customer_id == Customer.id)
-            .where(*self._dk_hang_cho(**nen))
-            .group_by(Customer.id, Customer.name)
-            .order_by(Customer.name)
-        )
-        return [(int(i), t, int(n)) for i, t, n in self.db.execute(stmt).all()]
-
-    def phu_trach_hang_cho(self, **nen) -> list[tuple[int, str, int]]:
-        """`(id, tên, số đơn)` của người phụ trách đang có đơn trong hàng chờ — ô "Người phụ trách"."""
-        from ..models.user import User
-
-        ten = func.coalesce(User.name, User.username)
-        stmt = (
-            select(User.id, ten, func.count(Order.id))
-            .join(Order, Order.nguoi_lam_lenh_id == User.id)
-            .where(*self._dk_hang_cho(**nen))
-            .group_by(User.id, User.name, User.username)
-            .order_by(ten)
-        )
-        return [(int(i), t, int(n)) for i, t, n in self.db.execute(stmt).all()]
-
-    def _dk_loc_hang_cho(
-        self, *, customer_id: int | None = None, tu_ngay: date | None = None,
-        den_ngay: date | None = None, moc: str = "tao", nguoi_phu_trach_id: int | None = None,
-        **nen,
-    ) -> list:
-        """Điều kiện nền + thanh lọc (khách, người phụ trách, kỳ) — CHƯA kể chip trạng thái. Chung
-        cho bảng và số trên chip."""
-        conds = list(self._dk_hang_cho(**nen))
-        if customer_id is not None:
-            conds.append(Order.customer_id == customer_id)
-        if nguoi_phu_trach_id is not None:
-            conds.append(Order.nguoi_lam_lenh_id == nguoi_phu_trach_id)
-        cot, la_ngay = MOC_HANG_CHO.get(moc, MOC_HANG_CHO["tao"])
-        conds += dk_khoang_ngay(cot, tu_ngay, den_ngay, cot_ngay=la_ngay)
-        return conds
-
-    def dem_trang_thai_hang_cho(self, **loc) -> dict[str, int]:
-        """Số trên chip Tất cả / Chưa giao / Đã giao — MỘT câu, cùng thanh lọc với bảng."""
-        conds = self._dk_loc_hang_cho(**loc)
-        hang = self.db.execute(
-            select(func.count(), *[
-                func.coalesce(func.sum(case((dk_trang_thai_cho(tt), 1), else_=0)), 0)
-                for tt in TRANG_THAI_CHO
-            ]).select_from(Order).where(*conds)
-        ).one()
-        return {"tat_ca": int(hang[0]), **{tt: int(n) for tt, n in zip(TRANG_THAI_CHO, hang[1:])}}
-
-    def co_cham_hang_cho(self, *, nguoi_xem_id: int, che_do: str,
-                         owner_ids: set[int] | None = None) -> bool:
-        """Chấm của tab — KHÔNG theo thanh lọc. Hàng chờ tiếp nhận: còn đơn Chưa giao trong phạm vi.
-        Tạo lệnh: có đơn giao cho chính người xem mà họ chưa mở."""
-        if che_do == "giao":
-            conds = [*self._dk_hang_cho(owner_ids), Order.nguoi_lam_lenh_id.is_(None)]
-        else:
-            conds = [*self._dk_hang_cho(che_do="tao", phu_trach_ids={nguoi_xem_id}),
-                     Order.nguoi_lam_lenh_mo_at.is_(None)]
-        return self.db.execute(select(Order.id).where(*conds).limit(1)).first() is not None
-
-    def orders_ban_giao(
-        self, *, page: int = 1, size: int = 50, chi_dem: bool = False,
-        trang_thai: str | None = None, **loc,
-    ) -> tuple[list[Order], int]:
-        """Đơn đã chốt + đã chuyển xuống SX mà CÒN nợ lệnh (kèm dòng đơn), mới nhất trước.
-
-        Điều kiện "còn dòng chưa lên lệnh" nằm trong SQL chứ không lọc bằng Python sau khi kéo
-        toàn bộ lịch sử đơn hàng về kèm mọi dòng đơn — cách cũ làm endpoint không trả nổi kết
-        quả ở quy mô thật. `trang_thai` = chip Chưa giao / Đã giao.
-        """
-        conds = self._dk_loc_hang_cho(**loc)
-        if trang_thai in TRANG_THAI_CHO:
-            conds.append(dk_trang_thai_cho(trang_thai))
-        total = self.db.execute(select(func.count()).select_from(Order).where(*conds)).scalar_one()
-        if chi_dem:
-            # Badge chỉ cần TỔNG — khỏi nạp trang đơn + dòng đơn.
-            return [], total
-        page, size = max(1, page), max(1, min(size, SIZE_TRAN))
-        # `lines` chỉ nạp cho các đơn CỦA TRANG (≤ size đơn), đủ để đếm dòng-đã-lên-lệnh mà không
-        # kéo theo cả bảng dòng đơn.
-        rows = self.db.execute(
-            select(Order)
-            .where(*conds)
-            .options(selectinload(Order.lines))
-            .order_by(Order.san_xuat_released_at.desc(), Order.id.desc())
-            .offset((page - 1) * size)
-            .limit(size)
-        ).scalars()
-        return list(rows), total
-
     def count_by_order(self, order_ids: list[int]) -> dict[int, int]:
         """order_id → số LSX đã tạo (để biết đơn còn nợ lệnh hay không)."""
         if not order_ids:
@@ -481,16 +333,6 @@ class LsxRepository:
         return self.db.execute(
             select(Order).where(Order.id == order_id).options(selectinload(Order.lines))
         ).scalar_one_or_none()
-
-    def orders_hang_cho_theo_id(self, order_ids: list[int], *,
-                                owner_ids: set[int] | None) -> list[Order]:
-        """Các đơn trong `order_ids` CÒN nằm hàng chờ và trong phạm vi — đầu vào của Giao đơn."""
-        if not order_ids:
-            return []
-        return list(self.db.execute(
-            select(Order).where(*self._dk_hang_cho(owner_ids), Order.id.in_(set(order_ids)))
-            .order_by(Order.id)
-        ).scalars())
 
     def nguoi_lam_lenh_chon_duoc(self, *, phong_ids: list[int], ban_than_id: int) -> list[tuple]:
         """`(id, tên, tên phòng)` của người đang hoạt động có Thao tác ở Lệnh sản xuất, thuộc
@@ -551,9 +393,8 @@ class LsxRepository:
         """Thanh lọc — áp ở mức MỘT lệnh (cùng một lệnh phải khớp hết)."""
         conds: list = []
         if q and q.strip():
-            like = f"%{q.strip()}%"
-            conds.append(or_(Lsx.ma.ilike(like), Lsx.ten.ilike(like), Order.order_no.ilike(like),
-                             BaiGhep.ma.ilike(like), BaiGhep.ten.ilike(like)))
+            conds.append(or_(*(like_khong_dau(c, q) for c in (
+                Lsx.ma, Lsx.ten, Order.order_no, BaiGhep.ma, BaiGhep.ten))))
         if customer_id is not None:
             conds.append(Order.customer_id == customer_id)
         if nguoi_phu_trach_id is not None:
@@ -710,8 +551,7 @@ class LsxRepository:
         if owner_ids is not None:
             conds.append(dk_don_trong_pham_vi(owner_ids))
         if q and q.strip():
-            like = f"%{q.strip()}%"
-            conds.append(or_(Order.order_no.ilike(like), OrderLine.description.ilike(like)))
+            conds.append(or_(like_khong_dau(Order.order_no, q), like_khong_dau(OrderLine.description, q)))
         if customer_id is not None:
             conds.append(Order.customer_id == customer_id)
         cot, la_ngay = ((Order.delivery_committed_date, True) if moc == "han_giao"

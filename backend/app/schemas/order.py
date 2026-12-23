@@ -143,6 +143,7 @@ class LenhMonOut(BaseModel):
     kieu: str                           # `xuong` | `mot_phan` | `tron_goi`
     buoc: str | None = None             # bước đang làm (lệnh đang chạy trong xưởng)
     pct: float | None = None
+    chua_giao: bool = False            # chưa xuống xưởng và chưa ai phụ trách
     gia_cong: GiaCongMonOut | None = None
 
 

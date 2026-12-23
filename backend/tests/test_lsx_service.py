@@ -581,20 +581,23 @@ def _don_da_chuyen_sx(db, orders, admin, customer, ptg):
 
 
 # ============================ Hàng chờ + preview ============================
-def test_hang_cho_chi_hien_don_da_chuyen_va_con_no_lenh(db, orders, lsx_svc, admin, customer):
+def test_chip_chua_co_lenh_chi_hien_dong_da_chuyen_va_con_no_lenh(db, orders, lsx_svc, admin, customer):
     ptg = _ptg_2_san_pham(db)
     d = _don_da_chot(db, orders, admin, customer, ptg, thu_coc=False)
-    assert not any(r["order_id"] == d.id for r in lsx_svc.hang_cho()[0])  # chốt rồi nhưng chưa đủ cọc
+
+    def _con_no() -> int:
+        return sum(1 for don, _ in lsx_svc.repo.dong_chua_co_lenh(owner_ids=None) if don == d.id)
+
+    assert _con_no() == 0  # chốt rồi nhưng chưa đủ cọc
 
     _thu_du_coc(orders, admin, d)   # đủ cọc → tự xuống hàng chờ
     _bo_lenh_tu_sinh(db, d.id)     # lệnh tự sinh đã gỡ ⇒ đơn còn nợ lệnh
 
-    row = next(r for r in lsx_svc.hang_cho()[0] if r["order_id"] == d.id)
-    assert row["so_dong"] == 2 and row["so_dong_co_lsx"] == 0
+    assert _con_no() == 2
 
     lines = lsx_svc.preview(d.id)["lines"]
     lsx_svc.tao(order_id=d.id, order_line_ids=[l["order_line_id"] for l in lines], actor=admin)
-    assert not any(r["order_id"] == d.id for r in lsx_svc.hang_cho()[0])  # đủ lệnh → rời hàng chờ
+    assert _con_no() == 0  # đủ lệnh → rời chip
 
 
 def test_preview_bao_KHO_DANG_CO_hang_cua_khach(db, orders, lsx_svc, admin, customer):
@@ -1008,17 +1011,16 @@ def test_xem_truoc_quy_cach_khong_ghi_gi_vao_db(db, orders, lsx_svc, admin, cust
     assert int(luu.so_to_ke_hoach or 0) == xem["so_to_ke_hoach"]
 
 
-def test_xoa_lenh_tra_dong_don_ve_hang_cho(db, orders, lsx_svc, admin, customer):
+def test_xoa_lenh_tra_dong_don_ve_chua_co_lenh(db, orders, lsx_svc, admin, customer):
     ptg = _ptg_2_san_pham(db)
     d = _don_da_chuyen_sx(db, orders, admin, customer, ptg)
     ids = [l["order_line_id"] for l in lsx_svc.preview(d.id)["lines"]]
     created = lsx_svc.tao(order_id=d.id, order_line_ids=ids, actor=admin)
-    assert not any(r["order_id"] == d.id for r in lsx_svc.hang_cho()[0])
+    assert lsx_svc.repo.dem_chua_co_lenh(owner_ids=None) == 0
 
     xoa_id = created[0].id
     assert lsx_svc.xoa(lsx_id=xoa_id, actor=admin) == d.id
-    row = next(r for r in lsx_svc.hang_cho()[0] if r["order_id"] == d.id)
-    assert row["so_dong_co_lsx"] == 1 and row["so_dong"] == 2
+    assert lsx_svc.repo.dem_chua_co_lenh(owner_ids=None) == 1
     # Công đoạn phải đi theo lệnh. SQLite dev TẮT `PRAGMA foreign_keys`, nên nếu giao việc xoá
     # con cho DB thì chúng thành mồ côi — lệnh mới TÁI DÙNG id sẽ nhận nhầm routing đã xoá.
     from sqlalchemy import text as _sql
@@ -3145,29 +3147,14 @@ def test_facets_dem_ca_trang_thai_dang_bi_loc_ra(db, orders, lsx_svc, admin, cus
     assert facets[TT_SAN_SANG] == 1 and facets[TT_NHAP] == 1 and facets["all"] == 2
 
 
-def test_hang_cho_giu_don_khong_co_dong_nao(db, orders, lsx_svc, admin, customer):
-    """Đơn 0 dòng vẫn nằm lại hàng chờ — hành vi cũ của bộ lọc Python (`if so_dong and …`)."""
-    ptg = _ptg_2_san_pham(db)
-    d = _don_da_chuyen_sx(db, orders, admin, customer, ptg)
-    from app.models.order import OrderLine
-
-    db.query(OrderLine).filter(OrderLine.order_id == d.id).delete()
-    db.commit()
-
-    rows, total = lsx_svc.hang_cho()
-    row = next(r for r in rows if r["order_id"] == d.id)
-    assert row["so_dong"] == 0 and total >= 1
-
-
-def test_hang_cho_cat_trang(db, orders, lsx_svc, admin, customer):
+def test_chua_co_lenh_cat_trang(db, orders, lsx_svc, admin, customer):
     ptg = _ptg_2_san_pham(db)
     d1 = _don_da_chuyen_sx(db, orders, admin, customer, ptg)
     d2 = _don_da_chuyen_sx(db, orders, admin, customer, ptg)
 
-    rows, total = lsx_svc.hang_cho(page=1, size=1)
-    assert total >= 2 and len(rows) == 1
-    thay = {r["order_id"] for r in rows} | {r["order_id"] for r in lsx_svc.hang_cho(page=2, size=1)[0]}
-    assert {d1.id, d2.id} <= thay
+    trang = [lsx_svc.repo.dong_chua_co_lenh(owner_ids=None, page=k, size=1) for k in range(1, 5)]
+    assert [len(t) for t in trang] == [1, 1, 1, 1]
+    assert {t[0] for t in trang} == {(d.id, ln.id) for d in (d1, d2) for ln in d.lines}
 
 
 # --- Cửa "Sẵn sàng lập kế hoạch" đòi đủ khuôn (chốt 04/09/2026) ---------------------------------

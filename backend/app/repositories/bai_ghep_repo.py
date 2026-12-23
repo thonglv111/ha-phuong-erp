@@ -1,18 +1,30 @@
 """Repository Bài ghép — mọi truy vấn DB của module Bài ghép nằm ở đây.
 
-Hàng chờ ghép = LSX `san_sang`, CÓ công đoạn in (`nhom='print'`, `loai_buoc='may'`), CHƯA thuộc bài
-ghép nào. "Đã ghép chưa" suy qua `NOT EXISTS(bai_ghep_thanh_vien)` — không cột cache.
+"Đã ghép chưa" suy qua `bai_ghep_thanh_vien`, không cột cache.
 """
 from __future__ import annotations
 
-from sqlalchemy import and_, exists, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..models.bai_ghep import BaiGhep, BaiGhepThanhVien
 from ..models.bai_ghep_cong_doan import BaiGhepCongDoan, BaiGhepCongDoanMap
-from ..models.lsx import LB_MAY, TT_SAN_SANG as LSX_SAN_SANG, Lsx, LsxCongDoan
+from ..models.lsx import Lsx
 
 NHOM_PRINT = "print"
+
+# Con trên tờ ĐANG DÙNG của một lệnh: lệnh nằm trong bài ghép lấy số của nó trên tờ bài, lệnh lẻ (hoặc bài
+# chưa điền số) lấy số của lệnh. Khoán, thẻ quy cách và Hồ sơ lệnh đều đọc biểu thức này; câu truy vấn chỉ
+# cần có `Lsx`.
+SO_CON_CUA_LENH = func.coalesce(
+    select(func.nullif(BaiGhepThanhVien.so_con_tren_to, 0))
+    .where(BaiGhepThanhVien.lsx_id == Lsx.id).correlate(Lsx).scalar_subquery(),
+    Lsx.so_con,
+)
+
+
+def so_con_cua_lenh(db: Session, lsx_id: int) -> int:
+    return int(db.scalar(select(SO_CON_CUA_LENH).where(Lsx.id == lsx_id)) or 0)
 
 
 class BaiGhepRepository:
@@ -70,25 +82,6 @@ class BaiGhepRepository:
             ).scalars()
         )
 
-    def hang_cho_ghep(self) -> list[Lsx]:
-        """LSX sẵn sàng + có công đoạn in + chưa thuộc bài ghép nào (mới nhất trước)."""
-        return list(
-            self.db.execute(
-                select(Lsx)
-                .where(
-                    Lsx.trang_thai == LSX_SAN_SANG,
-                    Lsx.cong_doans.any(
-                        and_(LsxCongDoan.nhom == NHOM_PRINT, LsxCongDoan.loai_buoc == LB_MAY)
-                    ),
-                    ~exists(
-                        select(BaiGhepThanhVien.id).where(BaiGhepThanhVien.lsx_id == Lsx.id)
-                    ),
-                )
-                .options(selectinload(Lsx.cong_doans))
-                .order_by(Lsx.created_at.desc())
-            ).scalars()
-        )
-
     def lsx_by_ids(self, lsx_ids: list[int]) -> dict[int, Lsx]:
         """id → LSX (kèm công đoạn) cho các LSX được chọn/đang là thành viên."""
         if not lsx_ids:
@@ -101,6 +94,11 @@ class BaiGhepRepository:
     # --- nạp LÔ cho đường đọc nhiều bài một lượt (bảng cân đối vật tư) -------------
     # Engine bài ghép hỏi ba thứ này TỪNG BÀI, từng thành viên — đọc một bài thì không sao, nhưng
     # bảng cân đối chạy engine cho mọi bài trong xưởng nên mỗi bài đội thêm cả chục câu.
+
+    def lsx_ids_cua_bai(self, bai_ghep_id: int) -> list[int]:
+        return list(self.db.execute(
+            select(BaiGhepThanhVien.lsx_id).where(BaiGhepThanhVien.bai_ghep_id == bai_ghep_id)
+            .order_by(BaiGhepThanhVien.id)).scalars())
 
     def buoc_chung_theo_bai(self, bai_ids: list[int]) -> dict[int, list[BaiGhepCongDoan]]:
         """bai_ghep_id → các bước chung, CÙNG thứ tự với `BaiGhepService._buoc_chungs`."""

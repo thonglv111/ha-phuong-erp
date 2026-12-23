@@ -32,7 +32,8 @@ export function KhoiBuocLenh({ lenh, token, danhMuc, canUpdate, mo, onDaMo, onNh
   const napKhuon = useCallback(() => {
     api.lsx.khuonChonDuoc(token, id).then(setKhuonRefs).catch(() => setKhuonRefs(null));
   }, [token, id]);
-  useEffect(() => {
+  // Chỉ ngăn bước mới cần hai danh sách này: mở ngăn mới tải, bài nhiều lệnh khỏi gọi thừa.
+  const moNgan = useCallback(() => {
     napKhuon();
     api.lsx.phuThuocOptions(token, id).then(setPhuThuoc).catch(() => setPhuThuoc([]));
   }, [napKhuon, token, id]);
@@ -95,6 +96,7 @@ export function KhoiBuocLenh({ lenh, token, danhMuc, canUpdate, mo, onDaMo, onNh
       dvChuoi={donViChuoi(lenh, lenh.don_vi_tinh)}
       yeuCauMo={mo}
       onDaMo={onDaMo}
+      onMoNgan={moNgan}
     />
   );
 }

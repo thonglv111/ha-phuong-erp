@@ -607,6 +607,7 @@ class SlToCongDoanOut(BaseModel):
 class SlToKhoOut(BaseModel):
     dai: float
     rong: float
+    cao: float | None = None   # chỉ con (hộp) mới có chiều cao
 
 
 class SlToQuyCachOut(BaseModel):
@@ -801,6 +802,7 @@ class BanGiaoOut(BaseModel):
     nguon_to: str | None = None
     dich_cong_doan: str | None = None
     dich_to: str | None = None
+    dich_lsx_ma: str | None = None         # chỉ có khi việc của bài giao sang bước riêng của một lệnh
     cung_to: bool
     so_luong: float
     don_vi: str
@@ -1072,6 +1074,8 @@ class WorkItemChiTietOut(BaseModel):
     # Dải công đoạn đầy đủ của lệnh (cùng hình ô `SxLenhNhom.routing`) — rỗng khi lệnh một bước
     # hoặc bài ghép.
     routing: list[RoutingBuocOut] = []
+    # Việc là điểm tách của bài ghép: mỗi lần ghi tự chia số sang các lệnh trong bài.
+    chia_sang_lenh: bool = False
     # Ô đuôi của dải: làm xong bước cuối thì hàng đi đâu — None khi không có dải.
     dai_duoi: DaiDuoiOut | None = None
     # Báo hỏng còn mở của máy đang làm việc này (11/10/2026) — rỗng khi việc không gắn máy.
@@ -1209,6 +1213,7 @@ class KhoanCongDoanThucThiOut(BaseModel):
 
 class KetQuaNhanhOut(BaseModel):
     lsx_id: int
+    lsx_ma: str = ""
     so_luong: float
     don_vi: str
     ban_giao_id: int | None = None

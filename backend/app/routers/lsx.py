@@ -2,9 +2,10 @@
 
 Prefix `/api/lsx`. RBAC MODULE = "san_xuat".
 
-Luồng: Sale bấm "Chuyển xuống sản xuất" (đơn hàng) → đơn rơi vào `/hang-cho` → Kế hoạch mở
-`/preview/{order_id}` xem danh sách lệnh DỰ KIẾN (dẫn xuất tại chỗ, chưa ghi DB) → tick dòng →
-`POST /tao/{order_id}` sinh lệnh Nháp/Chờ bổ sung → sửa routing/số lượng → đánh dấu Sẵn sàng.
+Luồng (spec 2026-12-23): đơn chuyển xuống sản xuất thì máy tự sinh một lệnh Nháp cho mỗi dòng, nằm ở
+Hàng chờ tiếp nhận (`/danh-sach?tab=cho`) → người có ô Giao lệnh giao (`/giao`) → người phụ trách sửa
+quy cách, công đoạn, ghép bài (`/bai-ghep`) → đánh dấu Sẵn sàng. Dòng đơn cũ chưa có lệnh:
+`/chua-co-lenh` và `/tao-tu-dong-don`.
 """
 from __future__ import annotations
 
@@ -38,9 +39,7 @@ from ..schemas.lsx import (
     TaoTuDongDonOut,
     DoiVatLieuIn,
     VatLieuDauVaoOut,
-    GiaoDonIn,
     GiaoDonOut,
-    HangChoOut,
     LsxActivityItem,
     LsxActivityOut,
     LsxBoLocOut,
@@ -54,12 +53,10 @@ from ..schemas.lsx import (
     LsxTongQuanOut,
     LsxUpdateIn,
     NguoiLamLenhOut,
-    PreviewOut,
     YeuCauMuaKhuonIn,
     YeuCauMuaKhuonOut,
     PhuThuocOption,
     RoutingReplaceIn,
-    TaoLsxIn,
     TinhNguocOut,
     TinhNguocRow,
     TrangThaiIn,
@@ -123,7 +120,7 @@ def _owner_ids_for_scope(db: Session, user: User, authz: AuthorizationService) -
 
 
 def _phu_trach_ids(db: Session, user: User, authz: AuthorizationService) -> set[int] | None:
-    """Phạm vi của Lệnh sản xuất và tab Tạo lệnh (08/11/2026) theo NGƯỜI PHỤ TRÁCH: Của tôi = lệnh
+    """Phạm vi của Lệnh sản xuất (08/11/2026) theo NGƯỜI PHỤ TRÁCH: Của tôi = lệnh
     và đơn mình phụ trách, Cả phòng = của người trong phòng mình (kể cả phòng con), Tất cả = không lọc.
     Trước đó (14/10/2026) tính theo chủ đơn. None = thấy tất cả."""
     return pham_vi.phu_trach_ids_theo_pham_vi(db, user, authz, MODULE)
@@ -137,42 +134,13 @@ def lenh_trong_pham_vi(db: Session, lsx, phu_trach_ids: set[int] | None) -> bool
 
 
 def la_nguoi_giao(user: User, authz: AuthorizationService) -> bool:
-    """Ô "Giao đơn" (`san_xuat:reassign`, 08/11/2026) — người hứng đơn ở Hàng chờ tiếp nhận rồi chia
+    """Ô "Giao lệnh" (`san_xuat:reassign`, 08/11/2026) — người hứng đơn ở Hàng chờ tiếp nhận rồi chia
     cho người phụ trách. Không có ô này thì không thấy tab Hàng chờ tiếp nhận."""
     return authz.can(user, MODULE, "reassign")
 
 
-def _guard_don_tao(db: Session, order_id: int, user: User, authz: AuthorizationService) -> None:
-    """Cửa của `/preview` và `/tao` (08/11/2026): đơn phải ĐÃ GIAO cho người phụ trách, và người đó
-    nằm trong phạm vi của người xem. Gõ id thẳng hay mở link cũ cũng không vượt được."""
-    order = db.get(Order, order_id)
-    if order is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy đơn hàng")
-    if order.nguoi_lam_lenh_id is None:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Đơn này chưa giao cho ai phụ trách")
-    ids = _phu_trach_ids(db, user, authz)
-    if ids is not None and order.nguoi_lam_lenh_id not in ids:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Đơn này không thuộc phạm vi phụ trách của bạn")
-
-
-def _guard_don_xem(db: Session, order_id: int, user: User, authz: AuthorizationService) -> None:
-    """Cửa của `/preview` (10/11/2026): người có ô Giao đơn mở đơn ở Hàng chờ tiếp nhận để XEM sản phẩm
-    và lệnh dự kiến, kể cả đơn chưa giao — trong đúng phạm vi tab đó (chủ đơn). Tạo lệnh vẫn qua
-    `_guard_don_tao`: chưa giao cho ai thì không tạo được."""
-    if la_nguoi_giao(user, authz):
-        order = db.get(Order, order_id)
-        if order is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy đơn hàng")
-        ids = _owner_ids_for_scope(db, user, authz)
-        if ids is None or chu_cua(db, order.customer_id, order.sale_user_id) in ids:
-            return
-    _guard_don_tao(db, order_id, user, authz)
-
-
 def _nguoi_giao_thay(db: Session, lsx, user: User, authz: AuthorizationService) -> bool:
-    """Người có ô Giao đơn mở được lệnh CHƯA PHÁT HÀNH của đơn trong phạm vi CHỦ ĐƠN — không thì họ
+    """Người có ô Giao lệnh mở được lệnh CHƯA PHÁT HÀNH của đơn trong phạm vi CHỦ ĐƠN — không thì họ
     không mở nổi lệnh Chưa giao ở Hàng chờ tiếp nhận (spec 2026-12-23 mục 8)."""
     if lsx.trang_thai in TT_DA_XUONG_XUONG or not la_nguoi_giao(user, authz):
         return False
@@ -198,185 +166,6 @@ def _out(svc: LsxService, lsx) -> LsxOut:
         **lsx.__dict__, **svc.detail_dict(lsx),
         "tron_goi_chan_ngan": chan[0] if chan else None, "tron_goi_chan": chan[1] if chan else None,
     })
-
-
-# --- Hàng chờ tiếp nhận + Tạo lệnh ---------------------------------------------
-# 08/11/2026: hai tab dùng chung một bảng đơn. `che_do=giao` = Hàng chờ tiếp nhận, chỉ người có ô Giao
-# đơn, chỉ để giao; `che_do=tao` = Tạo lệnh, đơn đã giao trong phạm vi người phụ trách, bấm dòng để tạo.
-_CHE_DO = "^(giao|tao)$"
-
-
-def _nen_hang_cho(db: Session, user: User, authz: AuthorizationService, che_do: str) -> dict:
-    """Điều kiện nền của tab theo người xem. Tab giao mà không có ô Giao đơn ⇒ 403."""
-    if che_do == "giao":
-        if not la_nguoi_giao(user, authz):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
-                                detail="Bạn không có quyền Giao đơn ở Lệnh sản xuất")
-        return {"che_do": "giao", "owner_ids": _owner_ids_for_scope(db, user, authz)}
-    return {"che_do": "tao", "phu_trach_ids": _phu_trach_ids(db, user, authz)}
-
-
-@router.get("/hang-cho", response_model=HangChoOut)
-def hang_cho(
-    db: Annotated[Session, Depends(get_db)],
-    authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
-    che_do: str = Query(default="giao", pattern=_CHE_DO),
-    page: int = Query(default=1, ge=1),
-    size: int = Query(default=50, ge=1, le=SIZE_TRAN),
-    chi_dem: bool = Query(default=False, description="True ⇒ chỉ trả `total` (badge), `items` rỗng"),
-    # Thanh lọc (06/10/2026): kỳ theo ngày tạo đơn / lúc chuyển xuống SX + khách; 08/11/2026 thêm
-    # người phụ trách và chip trạng thái.
-    customer_id: int | None = Query(default=None),
-    nguoi_phu_trach_id: int | None = Query(default=None),
-    tu_ngay: date | None = Query(default=None),
-    den_ngay: date | None = Query(default=None),
-    moc: str = Query(default="tao", pattern="^(tao|chuyen)$"),
-    trang_thai: str | None = Query(default=None, pattern="^(chua_giao|da_giao)$"),
-) -> HangChoOut:
-    """Đơn Sale đã chuyển xuống SX mà còn dòng chưa lên lệnh."""
-    svc = _svc(db)
-    nen = _nen_hang_cho(db, user, authz, che_do)
-    loc = {"customer_id": customer_id, "nguoi_phu_trach_id": nguoi_phu_trach_id,
-           "tu_ngay": tu_ngay, "den_ngay": den_ngay, "moc": moc, **nen}
-    items, total = svc.hang_cho(page=page, size=size, chi_dem=chi_dem, trang_thai=trang_thai,
-                                nguoi_xem_id=user.id, **loc)
-    if chi_dem:   # đường badge: chỉ tổng, không thêm câu đếm chip / chấm
-        return HangChoOut(items=items, total=total, page=page, size=size)
-    return HangChoOut(
-        items=items, total=total, page=page, size=size, la_nguoi_giao=la_nguoi_giao(user, authz),
-        facets=svc.repo.dem_trang_thai_hang_cho(**loc),
-        cham=svc.repo.co_cham_hang_cho(nguoi_xem_id=user.id, che_do=che_do,
-                                       owner_ids=nen.get("owner_ids")),
-    )
-
-
-@router.get("/hang-cho/cham", response_model=dict[str, bool])
-def hang_cho_cham(
-    db: Annotated[Session, Depends(get_db)],
-    authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
-) -> dict[str, bool]:
-    """Chấm của HAI tab (không theo thanh lọc) để tab đang không mở vẫn biết có việc mới."""
-    repo = _svc(db).repo
-    giao = la_nguoi_giao(user, authz) and repo.co_cham_hang_cho(
-        nguoi_xem_id=user.id, che_do="giao", owner_ids=_owner_ids_for_scope(db, user, authz))
-    return {"giao": bool(giao), "tao": repo.co_cham_hang_cho(nguoi_xem_id=user.id, che_do="tao")}
-
-
-@router.get("/hang-cho/khach-loc", response_model=list[LuaChonLoc])
-def hang_cho_khach_loc(
-    db: Annotated[Session, Depends(get_db)],
-    authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
-    che_do: str = Query(default="giao", pattern=_CHE_DO),
-) -> list[LuaChonLoc]:
-    """Ô "Khách hàng" của thanh lọc: khách đang có đơn trong tab, kèm số đơn. Cùng cửa với `/hang-cho`."""
-    cap = _svc(db).khach_hang_cho(**_nen_hang_cho(db, user, authz, che_do))
-    return [LuaChonLoc(id=i, ten=t, so=n) for i, t, n in cap]
-
-
-@router.get("/hang-cho/phu-trach-loc", response_model=list[LuaChonLoc])
-def hang_cho_phu_trach_loc(
-    db: Annotated[Session, Depends(get_db)],
-    authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
-    che_do: str = Query(default="giao", pattern=_CHE_DO),
-) -> list[LuaChonLoc]:
-    """Ô "Người phụ trách" của thanh lọc: người đang có đơn trong tab, kèm số đơn."""
-    cap = _svc(db).phu_trach_hang_cho(**_nen_hang_cho(db, user, authz, che_do))
-    return [LuaChonLoc(id=i, ten=t, so=n) for i, t, n in cap]
-
-
-# --- Giao đơn cho người phụ trách (08/11/2026, docs/design-giao-don-lam-lenh.md) ----------------
-@router.get("/hang-cho/nguoi-lam-lenh", response_model=list[NguoiLamLenhOut])
-def nguoi_lam_lenh(
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(require_permission(MODULE, "reassign"))],
-) -> list[NguoiLamLenhOut]:
-    """Ô chọn người của nút Giao: người cùng phòng với người giao (kể cả phòng con) trên cây Phòng
-    ban, đang hoạt động, có Thao tác ở Lệnh sản xuất — kể cả chính người giao."""
-    return [NguoiLamLenhOut(**r) for r in _svc(db).nguoi_lam_lenh_chon_duoc(user)]
-
-
-@router.post("/hang-cho/giao", response_model=GiaoDonOut)
-def giao_don(
-    payload: GiaoDonIn,
-    db: Annotated[Session, Depends(get_db)],
-    authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "reassign"))],
-) -> GiaoDonOut:
-    """Giao (hoặc giao lại) một hay nhiều đơn ở hàng chờ cho MỘT người. Tên người giao, người nhận
-    do máy chủ lấy từ tài khoản. Người nhận có toast + chấm ngay qua SSE."""
-    svc = _svc(db)
-    try:
-        kq = svc.giao_don(order_ids=payload.order_ids, nguoi_nhan_id=payload.nguoi_nhan_id, actor=user,
-                          owner_ids=_owner_ids_for_scope(db, user, authz))
-    except Exception as exc:
-        raise _map(exc)
-    ma_moi = kq["da_giao"] + kq["giao_lai"]
-    if ma_moi:
-        # Mọi màn đang mở hàng chờ nạp lại (cột Người phụ trách, đơn rời tay người cũ)…
-        hub.gui({"type": "lsx_changed", "order_id": payload.order_ids[0]}, quyen=NGHE_LENH)
-        if payload.nguoi_nhan_id != user.id:
-            # …và người nhận có toast + chấm Lệnh sản xuất ngay, không phải tải lại màn.
-            hub.gui({"type": "don_giao_lam_lenh", "codes": ma_moi, "nguoi_giao": user.name or user.username},
-                    nguoi=[payload.nguoi_nhan_id])
-            bao(db, kenh=MODULE, loai="giao_don_lam_lenh", actor_id=user.id,
-                nguoi_nhan=payload.nguoi_nhan_id, ma=ma_moi[0])
-    return GiaoDonOut(**kq)
-
-
-# --- Xem trước danh sách lệnh dự kiến ----------------------------------------
-@router.get("/preview/{order_id}", response_model=PreviewOut)
-def preview(
-    order_id: int,
-    db: Annotated[Session, Depends(get_db)],
-    authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
-) -> PreviewOut:
-    _guard_don_xem(db, order_id, user, authz)
-    svc = _svc(db)
-    try:
-        out = PreviewOut.model_validate(svc.preview(order_id))
-    except Exception as exc:
-        raise _map(exc)
-    # Người được giao mở đơn ⇒ tắt chấm "chưa mở" của đơn (thấy là đã xem). Chỉ màn của CHÍNH họ
-    # đổi chấm, nên chỉ đẩy cho họ.
-    if svc.danh_dau_da_mo(order_id, user.id):
-        hub.gui({"type": "lsx_changed", "order_id": order_id}, nguoi=[user.id])
-    return out
-
-
-@router.post("/tao/{order_id}", response_model=LsxListOut, status_code=status.HTTP_201_CREATED)
-def tao(
-    order_id: int,
-    payload: TaoLsxIn,
-    db: Annotated[Session, Depends(get_db)],
-    authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "create"))],
-) -> LsxListOut:
-    _guard_don_tao(db, order_id, user, authz)
-    svc = _svc(db)
-    try:
-        created = svc.tao(order_id=order_id, order_line_ids=payload.order_line_ids, actor=user)
-    except Exception as exc:
-        raise _map(exc)
-    # Người giao tạo hộ đơn đã giao cho X ⇒ X là người phụ trách lệnh và được báo ngay (design §4).
-    don = db.get(Order, order_id)
-    x = don.nguoi_lam_lenh_id if don else None
-    if created and x and x != user.id:
-        hub.gui({"type": "lsx_tao_ho", "code": don.order_no, "so_lenh": len(created),
-                 "nguoi_tao": user.name or user.username}, nguoi=[x])
-        bao(db, kenh=MODULE, loai="tao_lsx_ho", actor_id=user.id, nguoi_nhan=x, ma=don.order_no)
-    ids = [c.id for c in created]
-    # Trong PHẠM VI MỘT ĐƠN — vài chục dòng là cùng, lấy trọn trần một trang rồi lọc ra dòng vừa tạo.
-    rows, _ = svc.list_rows(order_id=order_id, size=SIZE_TRAN)
-    rows = [r for r in rows if r["id"] in ids]
-    # Đơn hàng + hàng chờ nhảy ngay (badge/đếm) — không bắt ai refresh.
-    xoa_cache_can_doi()
-    hub.gui({"type": "lsx_changed", "order_id": order_id}, quyen=NGHE_LENH)
-    return LsxListOut(items=[LsxListItem.model_validate(r) for r in rows], total=len(rows))
 
 
 # --- Danh sách / chi tiết -----------------------------------------------------
@@ -498,11 +287,11 @@ def tong_quan(
 def _chan_khong_giao_duoc(user: User, authz: AuthorizationService) -> None:
     if not la_nguoi_giao(user, authz):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Bạn không có quyền Giao đơn ở Lệnh sản xuất")
+                            detail="Bạn không có quyền Giao lệnh ở Lệnh sản xuất")
 
 
 def _pham_vi_tab(db: Session, user: User, authz: AuthorizationService, tab: str) -> set[int] | None:
-    """`cho` = chủ đơn (chỉ người có ô Giao đơn), `lenh` = người phụ trách."""
+    """`cho` = chủ đơn (chỉ người có ô Giao lệnh), `lenh` = người phụ trách."""
     if tab == "cho":
         _chan_khong_giao_duoc(user, authz)
         return _owner_ids_for_scope(db, user, authz)
@@ -625,7 +414,7 @@ def nguoi_nhan_lenh(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(require_permission(MODULE, "reassign"))],
 ) -> list[NguoiLamLenhOut]:
-    """Ô chọn người của nút Giao (cùng luật với Giao đơn)."""
+    """Ô chọn người của nút Giao ."""
     return [NguoiLamLenhOut(**r) for r in _svc(db).nguoi_lam_lenh_chon_duoc(user)]
 
 

@@ -23,6 +23,7 @@ from app.repositories.audit_repo import AuditLogRepository
 from app.repositories.bai_ghep_2_repo import BaiGhep2Repository
 from app.repositories.document_sequence_repo import DocumentSequenceRepository
 from app.repositories.rbac_repo import DepartmentRepository
+from app.services import lsx_nhat_ky
 from app.services.bai_ghep_service import BaiGhepConflict
 from app.services.ghep_bai.ghep import GhepBaiService
 from app.services.sequence_service import SequenceService
@@ -327,6 +328,14 @@ def test_rut_mot_trong_ba_roi_rut_tiep_thi_tan(client):
     finally:
         db.close()
     assert client.get(f"{API}/{bai['id']}", headers=h).status_code == 404
+    # Rời bài rồi thì nhật ký của từng lệnh vẫn còn dấu.
+    db = SessionLocal()
+    try:
+        dau = {i: [d["tieu_de"] for d in lsx_nhat_ky.nhat_ky(db, i)] for i in (a, b, c)}
+    finally:
+        db.close()
+    assert f"Rút khỏi {ma}" in dau[c] and f"Rút khỏi {ma}" in dau[b]
+    assert f"Ra khỏi {ma} vì bài đã tan" in dau[a]
 
 
 def test_rut_lenh_khong_o_trong_bai_la_404(client):

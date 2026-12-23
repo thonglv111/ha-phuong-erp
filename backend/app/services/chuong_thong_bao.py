@@ -176,6 +176,8 @@ def liet_ke(db: Session, authz, user, *, now: datetime | None = None) -> ChuongO
                 kenh="kho", params={"khoOpenRequest": {
                     "id": n.link_id, "view": "denghi" if n.link_loai == "kho_inbox" else "yeucau"}}
             ) if n.link_id else ChuongDich(kenh="kho")
+        elif n.link_loai == "bai_ghep":
+            dich = ChuongDich(kenh="san_xuat", params={"openBaiGhepId": n.link_id})
         dong.append(ChuongDong(
             khoa=f"cu:{n.id}", nguon="cu", id=n.id, cau=n.tieu_de, chi_tiet=n.noi_dung,
             luc=_co_mui(n.created_at), chua_xem=n.read_at is None, dich=dich,

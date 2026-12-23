@@ -2395,6 +2395,7 @@ button.khsx-thieu__buoc:hover {
   text-decoration: none;
 }
 .khsx-xlink:hover { text-decoration: underline; }
+.khsx-xlink:disabled { color: var(--muted); cursor: default; text-decoration: none; }
 
 /* --- a11y ----------------------------------------------------------------- */
 .khsx .sr-only {

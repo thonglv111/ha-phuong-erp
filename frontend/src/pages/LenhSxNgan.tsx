@@ -281,7 +281,7 @@ export function LenhSxNgan({
         bai: n.la_buoc_ghep && n.bai_ghep_ma
           ? {
             ma: n.bai_ghep_ma,
-            mo: onMoBaiGhep && n.bai_ghep_id != null && can("bai_ghep_2", "read")
+            mo: onMoBaiGhep && n.bai_ghep_id != null && can("san_xuat", "read")
               ? () => onMoBaiGhep(n.bai_ghep_id as number) : undefined,
           }
           : undefined,

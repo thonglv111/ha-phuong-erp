@@ -334,7 +334,8 @@ export function LsxDetailView({
   // #65: thao tác thành công của CHÍNH MÌNH (lưu, đổi trạng thái…) cũng làm server broadcast, mà tick
   // về sau dữ liệu trả về (gộp nhịp 400 ms) ⇒ banner sáng oan. Ghi mốc để bỏ qua tick trong cửa sổ
   // ngắn sau đó; người KHÁC đổi (ngoài cửa sổ) vẫn báo như cũ.
-  const tuLamLuc = useRef(0);
+  // Mở trang cũng là thao tác của mình: máy chủ tắt chấm rồi báo lại cho chính người mở.
+  const tuLamLuc = useRef(Date.now());
   const onChanged = useCallback(() => {
     tuLamLuc.current = Date.now();
     onChangedNgoai();
@@ -802,7 +803,7 @@ export function LsxDetailView({
                 cái khoá cho ai đang đứng ở tab khác tab Thông số. */}
             {/* Lệnh đã lập kế hoạch / đã phát hành: máy chủ từ chối xoá (xưởng đang giữ gói việc,
                 có thể có lần gia công ngoài) — không bày nút chắc chắn bị trả về. */}
-            {canDelete && d.trang_thai !== "san_sang" && !daQuaKeHoach && (
+            {canDelete && !d.bai_ghep && d.trang_thai !== "san_sang" && !daQuaKeHoach && (
               giuCho ? (
                 <span
                   className="khsx-khoa-chip"
@@ -956,7 +957,7 @@ export function LsxDetailView({
               <span className="khsx-topbar__tag khsx-topbar__tag--warn">
                 <Icon name="alert" size={14} /> Còn thiếu {d.thieu.length} mục
               </span>
-            ) : (
+            ) : d.bai_ghep ? null : (
               <span className="khsx-topbar__tag khsx-topbar__tag--ok">
                 <Icon name="check" size={14} /> Đủ dữ liệu
               </span>
@@ -976,7 +977,10 @@ export function LsxDetailView({
               </div>
             )}
 
-            {daQuaKeHoach || !canUpdate ? null : d.trang_thai === "san_sang" ? (
+            {/* Lệnh trong bài: trạng thái chỉ đổi ở bài, máy chủ từ chối đổi thẳng ở lệnh. */}
+            {daQuaKeHoach ? null : d.bai_ghep ? (onMoBai && (
+              <Button variant="ghost" onClick={() => onMoBai(d.bai_ghep!.id)}>Mở {d.bai_ghep.ma}</Button>
+            )) : !canUpdate ? null : d.trang_thai === "san_sang" ? (
               <Button variant="ghost" onClick={() => doiTrangThai("nhap")}>
                 Mở lại để sửa
               </Button>
@@ -1054,7 +1058,7 @@ export function LsxDetailView({
           <div className="khsx-kpi-tile khsx-kpi-tile--hero">
             <span className="khsx-kpi-tile__label">Vào máy</span>
             <span className="khsx-kpi-tile__val">
-              {num(d.bai_ghep?.so_to_tot ?? d.so_to_ke_hoach)} <small>{dvTo}</small>
+              {num(d.bai_ghep?.tong_to ?? d.so_to_ke_hoach)} <small>{dvTo}</small>
             </span>
           </div>
           )}
@@ -1502,7 +1506,7 @@ export function LsxDetailView({
                         nhãn lấy thẳng tên đơn vị nên lệnh KHÔNG có bước xả (tờ nguyên = tờ in) đẻ
                         ra hai dòng "SỐ TỜ CHẠY MÁY KẾ HOẠCH" và "SỐ TỜ CHẠY MÁY" cùng một con số —
                         nhìn như một chỗ bị lặp, trong khi chúng là hai chặng khác nhau. */}
-                    <KVSoDv k="Tờ in chạy máy" dv={dvTo} v={d.bai_ghep?.so_to_tot ?? d.so_to_ke_hoach} />
+                    <KVSoDv k="Tờ in chạy máy" dv={dvTo} v={d.bai_ghep?.tong_to ?? d.so_to_ke_hoach} />
                     <KVSoDv k="Giấy nguyên lấy kho" dv={dvToNguyen} v={d.bai_ghep?.to_nguyen_can ?? d.so_to_nguyen} />
                     <KVSoDv
                       k={laSach ? "Số tay mỗi cuốn" : "Số tờ mỗi sản phẩm"}

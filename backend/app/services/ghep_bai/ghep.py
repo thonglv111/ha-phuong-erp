@@ -1,13 +1,14 @@
 """Ghép, rút, tan và lưu bài ghép ngay trong Lệnh sản xuất (spec 2026-12-23 mục 6.1, 6.7).
 
-Đứng trên `BaiGhep2Service` để dùng lại engine số tờ / khâu chuẩn bị giấy / sơ đồ. Router cũ
-`/api/bai-ghep-2` vẫn gọi lớp cha nên giữ nguyên hành vi cho tới khi gỡ màn cũ.
+Đứng trên `BaiGhep2Service` để dùng lại engine số tờ / khâu chuẩn bị giấy / sơ đồ.
+Lớp cha giữ phần tính số và sơ đồ; mọi thao tác ghi của người dùng đi qua lớp này.
 
 Quyền "thấy mọi lệnh liên quan" do router gác (cùng cửa `_guard_scope` của lệnh), service không
 biết người xem.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -19,7 +20,7 @@ from ...models.cong_doan import CongDoan
 from ...models.customer import Customer
 from ...models.khuon_be import KhuonBe
 from ...models.lsx import (
-    LB_THUE_NGOAI, LB_TO, TRANG_THAI_SUA_DUOC, TT_NHAP, TT_SAN_SANG, Lsx,
+    LB_THUE_NGOAI, LB_TO, TRANG_THAI_SUA_DUOC, TT_NHAP, TT_SAN_SANG, Lsx, LsxCongDoan,
 )
 from ...models.order import Order
 from ...models.purchase import DepartmentPurchaseRequest, YeuCauMuaNguonLenh
@@ -27,6 +28,7 @@ from ...models.stock_request import (
     REQ_CANCELLED, REQ_REJECTED, REQ_XUAT, StockRequest, StockRequestLine,
 )
 from ...models.thue_gia_cong import KIEU_TRON_GOI, TgcViec
+from ...models.vat_lieu_kho import GiayNguyen
 from ...repositories.thue_gia_cong_repo import ThueGiaCongRepository
 from ..bai_ghep_2_service import BaiGhep2Service
 from ..bai_ghep_graph import kiem_gop
@@ -77,6 +79,8 @@ def _muc(ma: str, chu: str, lsx_id: int | None = None, step_key: str | None = No
 
 
 class GhepBaiService(BaiGhep2Service):
+    _dang_doc_lo = False
+
     # ---------------------------------------------------------------- nền chung
 
     def _thanh_vien_cua(self, lsx_ids) -> dict[int, int]:
@@ -129,6 +133,14 @@ class GhepBaiService(BaiGhep2Service):
             raise BaiGhepConflict("Bài vừa được người khác sửa — tải lại danh sách") from None
         if sau != (khoa if da_gac is None else sorted(da_gac)):
             raise BaiGhepConflict("Bài vừa được người khác sửa — tải lại danh sách")
+        # Các bước sau hỏi công đoạn và giấy theo từng bước. Identity map giữ tham chiếu yếu nên phải cầm.
+        self._cam = [
+            *self.db.execute(select(CongDoan).where(CongDoan.id.in_(
+                select(LsxCongDoan.cong_doan_id).where(LsxCongDoan.lsx_id.in_(sau))))).scalars(),
+            *self.db.execute(select(GiayNguyen).where(GiayNguyen.id.in_({
+                g for (qc,) in self.db.execute(select(Lsx.quy_cach_json).where(Lsx.id.in_(sau)))
+                if (g := (qc or {}).get("giay_id"))}))).scalars(),
+        ]
 
     def _quen_bai(self) -> None:
         """Thành viên bài vừa đổi ⇒ quên câu trả lời "lệnh này đang trong bài nào" đã nhớ."""
@@ -334,8 +346,32 @@ class GhepBaiService(BaiGhep2Service):
 
     # ---------------------------------------------------------------- trạng thái (spec 6.6)
 
-    def thieu_day_du(self, bg: BaiGhep) -> list[dict]:
+    @contextmanager
+    def _doc_lo(self, bg: BaiGhep):
+        """Nạp lô những thứ hỏi theo từng lệnh, từng bước của bài. Trong khối này chỉ ĐỌC."""
+        if self._dang_doc_lo:
+            yield
+            return
+        lsxs = list(self._lsx_map(bg).values())
+        ids = [x.id for x in lsxs]
+        svc = self._lsx_svc()
+        self.nap_truoc([bg.id], ids)
+        svc.nap_kiem_thieu(lsxs, self._gop_nap[bg.id])
+        self._dang_doc_lo = True
+        try:
+            yield
+        finally:
+            self._dang_doc_lo = False
+            self._chung_nap = self._gop_nap = None
+            svc._ghep_nap = None
+            svc.bo_kiem_thieu()
+
+    def thieu_day_du(self, bg: BaiGhep, kq=None) -> list[dict]:
         """Mọi thứ còn chặn Sẵn sàng: của bài, của bước làm chung, rồi của từng lệnh con."""
+        with self._doc_lo(bg):
+            return self._thieu_day_du(bg, kq)
+
+    def _thieu_day_du(self, bg: BaiGhep, kq=None) -> list[dict]:
         lsx_map = self._lsx_map(bg)
         ra: list[dict] = []
         if len(bg.thanh_viens) < 2:
@@ -347,7 +383,7 @@ class GhepBaiService(BaiGhep2Service):
         for tv in bg.thanh_viens:
             if int(tv.so_con_tren_to or 0) <= 0 and tv.lsx_id in lsx_map:
                 ra.append(_muc("thieu_ups", f"{lsx_map[tv.lsx_id].ma} chưa khai số con/tờ", tv.lsx_id))
-        kq = phan_tich(self, bg, lsx_map)
+        kq = kq or phan_tich(self, bg, lsx_map)
         theo_ma = {lsx.ma: lsx.id for lsx in lsx_map.values()}
         if kq.loi_in:
             ra.append(_muc("khong_in_chung", kq.loi_in))
@@ -591,6 +627,12 @@ class GhepBaiService(BaiGhep2Service):
                     actor_user_id=actor.id, action="xoa_bai_ghep",
                     target=f"bai_ghep:{bai_ghep_id}",
                     detail=f"Bài {ma_bai} chỉ còn một lệnh nên đã tan{duoi}", commit=False)
+            # Lệnh đã rời bài thì nhật ký của lệnh không còn gom dòng của bài: ghi một dòng ở chính lệnh.
+            for i in roi:
+                self.audit.create(
+                    actor_user_id=actor.id, action="bo_thanh_vien", target=f"lsx:{i}",
+                    detail=(f"Rút khỏi {ma_bai}" if i == lsx_id
+                            else f"Ra khỏi {ma_bai} vì bài đã tan"), commit=False)
             self.repo.commit()
         except BaiGhepError:
             self.db.rollback()
@@ -682,6 +724,10 @@ class GhepBaiService(BaiGhep2Service):
         return self._get(bai_ghep_id)
 
     def detail_dict(self, bg: BaiGhep) -> dict:
+        with self._doc_lo(bg):
+            return self._detail_dict(bg)
+
+    def _detail_dict(self, bg: BaiGhep) -> dict:
         row = super().detail_dict(bg)
         row["updated_at"] = bg.updated_at
         row["giu_cho_bat"] = bool(bg.giu_cho_bat)
@@ -690,14 +736,20 @@ class GhepBaiService(BaiGhep2Service):
         row["doan_chung"] = kq.doan_chung
         row["loi_in"] = kq.loi_in
         row["thieu_chu"] = kq.thieu_chu
-        row["thieu"] = self.thieu_day_du(bg)
+        row["thieu"] = self.thieu_day_du(bg, kq)
         return row
 
     def so_do(self, bg: BaiGhep) -> dict:
         """Thêm nguồn hai ô chọn của bước chung: bộ phận nhận được, loại khuôn bước cần."""
+        with self._doc_lo(bg):
+            return self._so_do(bg)
+
+    def _so_do(self, bg: BaiGhep) -> dict:
         sd = super().so_do(bg)
         svc = self._lsx_svc()
+        khuon = svc._khuon_map({i for g in sd["gop"] for i in g["khuon_ids"]})
         for g in sd["gop"]:
+            g["khuons"] = [khuon[i] for i in g["khuon_ids"] if i in khuon]
             cd = self.db.get(CongDoan, g["cong_doan_id"]) if g["cong_doan_id"] else None
             g["bo_phan_chon"] = svc.ung_vien_bo_phan(cd)
             g["requires_tooling"] = bool(cd and can_chot_khuon(cd.requires_tooling, cd.tooling_types))

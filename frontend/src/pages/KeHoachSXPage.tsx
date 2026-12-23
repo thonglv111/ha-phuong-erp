@@ -33,6 +33,7 @@ export function KeHoachSXPage({
   navigate,
   openLsxId,
   openBaiGhepId,
+  openSeq,
   eventTick = 0,
   dinhKemDem,
   onBadgeStale,
@@ -42,6 +43,8 @@ export function KeHoachSXPage({
   openLsxId?: number | null;
   /** Mở thẳng MỘT bài ghép. */
   openBaiGhepId?: number | null;
+  /** Tăng mỗi lượt điều hướng: bấm lại cùng một liên kết vẫn mở lại đúng lệnh, bài. */
+  openSeq?: number | null;
   /** Tăng mỗi lần có sự kiện thời gian thực: nạp lại. */
   eventTick?: number;
   /** Số lần tệp đính kèm đổi, đếm theo id lệnh: chỉ màn chi tiết đúng lệnh nạp lại danh sách tệp. */
@@ -75,10 +78,10 @@ export function KeHoachSXPage({
 
   useEffect(() => {
     if (openLsxId) setView({ mode: "lenh", id: openLsxId });
-  }, [openLsxId]);
+  }, [openLsxId, openSeq]);
   useEffect(() => {
     if (openBaiGhepId) setView({ mode: "bai", id: openBaiGhepId });
-  }, [openBaiGhepId]);
+  }, [openBaiGhepId, openSeq]);
 
   useEffect(() => {
     if (!bao) return;

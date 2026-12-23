@@ -510,6 +510,7 @@ class LsxService:
         self._vt_theo_id_nguon: dict | None = None
         self._cd_giu: list = []                 # công đoạn đã nạp sẵn (xem `_nap_cd`)
         self._cd_nap_ids: set[int] = set()
+        self._thieu_nap: dict | None = None     # nạp lô cho `kiem_thieu` (xem `nap_kiem_thieu`)
 
     def _nap_cd(self, ids) -> None:
         """Nạp TRƯỚC các công đoạn (kèm tổ phụ trách · máy · vật tư) bằng vài câu `IN (...)`.
@@ -1360,60 +1361,8 @@ class LsxService:
         ).scalar_one_or_none()
         return nho[tp_id]
 
-    # ================= HÀNG CHỜ =================
-
-    def hang_cho(self, *, page: int = 1, size: int = 50,
-                 chi_dem: bool = False, **loc) -> tuple[list[dict], int]:
-        """`(đơn của TRANG này, TỔNG số đơn còn nợ lệnh)`.
-
-        Điều kiện "còn dòng chưa lên lệnh" đã chuyển xuống SQL (`repo.orders_ban_giao`) — ở đây
-        chỉ còn đếm để HIỆN "x/y dòng đã lên lệnh". `chi_dem` ⇒ chỉ đếm (badge menu): `([], total)`,
-        không nạp dòng đơn / tên khách / tên sale.
-        """
-        # `loc` = thanh lọc của hàng chờ (06/10/2026): `customer_id`, `tu_ngay`/`den_ngay`/`moc`,
-        # cộng `owner_ids` — phạm vi theo chủ đơn (14/10/2026).
-        # 08/11/2026: `che_do` giao | tao (hai tab), `phu_trach_ids` = phạm vi tab Tạo lệnh,
-        # `trang_thai` = chip Chưa giao / Đã giao, `nguoi_phu_trach_id` = ô lọc người.
-        nguoi_xem_id = loc.pop("nguoi_xem_id", None)
-        orders, total = self.repo.orders_ban_giao(page=page, size=size, chi_dem=chi_dem, **loc)
-        if not orders:
-            return [], total
-        line_ids = [ln.id for o in orders for ln in o.lines]
-        da_co = self.repo.by_order_lines(line_ids)
-        khach = self._customer_names({o.customer_id for o in orders if o.customer_id})
-        nguoi = self._user_names({o.sale_user_id for o in orders if o.sale_user_id}
-                                 | {o.nguoi_lam_lenh_id for o in orders if o.nguoi_lam_lenh_id})
-        out: list[dict] = []
-        for o in orders:
-            so_dong = len(o.lines)
-            so_co = sum(1 for ln in o.lines if ln.id in da_co)
-            tt = "chua_giao" if o.nguoi_lam_lenh_id is None else "da_giao"
-            # Tóm tắt tên các sản phẩm/hạng mục trong đơn (OrderLine.description)
-            sp_names = list(dict.fromkeys((ln.description or "").strip() for ln in o.lines if (ln.description or "").strip()))
-            san_pham_tom_tat = ", ".join(sp_names) if sp_names else None
-            out.append({
-                "order_id": o.id,
-                "order_no": o.order_no,
-                "customer_name": khach.get(o.customer_id),
-                "sale_name": nguoi.get(o.sale_user_id),
-                "delivery_committed_date": o.delivery_committed_date,
-                "is_rush": bool(o.is_rush),
-                "production_note": o.production_note,
-                "san_xuat_released_at": o.san_xuat_released_at,
-                "created_at": o.created_at,
-                "so_dong": so_dong,
-                "so_dong_co_lsx": so_co,
-                "san_pham_tom_tat": san_pham_tom_tat,
-                "nguoi_lam_lenh_id": o.nguoi_lam_lenh_id,
-                "nguoi_lam_lenh_ten": nguoi.get(o.nguoi_lam_lenh_id) if o.nguoi_lam_lenh_id else None,
-                "trang_thai": tt,
-                "chua_mo": bool(nguoi_xem_id and o.nguoi_lam_lenh_id == nguoi_xem_id
-                                and o.nguoi_lam_lenh_mo_at is None),
-            })
-        return out, total
-
-    # ================= GIAO ĐƠN CHO NGƯỜI PHỤ TRÁCH (08/11/2026) =================
-    # docs/design-giao-don-lam-lenh.md. Người giao = ô `san_xuat:reassign` (router gác). Người nhận
+    # ================= NGƯỜI NHẬN LỆNH =================
+    # Người giao = ô `san_xuat:reassign` (router gác), giao ở `lsx_giao.LsxGiaoService`. Người nhận
     # phải cùng phòng (kể cả phòng con) trên cây Phòng ban và có Thao tác ở Lệnh sản xuất.
 
     def nguoi_lam_lenh_chon_duoc(self, actor) -> list[dict]:
@@ -1422,55 +1371,6 @@ class LsxService:
         phong = dept_subtree_ids(self.db, actor.department_id) if actor.department_id else []
         return [{"id": i, "ten": t, "phong": p}
                 for i, t, p in self.repo.nguoi_lam_lenh_chon_duoc(phong_ids=phong, ban_than_id=actor.id)]
-
-    def giao_don(self, *, order_ids: list[int], nguoi_nhan_id: int, actor,
-                 owner_ids: set[int] | None) -> dict:
-        """Giao (hoặc giao lại) nhiều đơn ở hàng chờ cho MỘT người. Lệnh đã tạo giữ người phụ trách
-        cũ; chỉ dòng còn lại thuộc người mới. Đơn đã giao đúng người này thì bỏ qua."""
-        chon = {r["id"]: r["ten"] for r in self.nguoi_lam_lenh_chon_duoc(actor)}
-        if nguoi_nhan_id not in chon:
-            raise LsxValidationError(
-                "Người này không nhận được đơn: phải cùng phòng với bạn và có quyền Thao tác ở Lệnh sản xuất")
-        ids = list(dict.fromkeys(order_ids))
-        orders = self.repo.orders_hang_cho_theo_id(ids, owner_ids=owner_ids)
-        if len(orders) != len(ids):
-            raise LsxConflict("Có đơn không còn ở hàng chờ hoặc ngoài phạm vi của bạn — tải lại hàng chờ")
-        ten_cu = self._user_names({o.nguoi_lam_lenh_id for o in orders if o.nguoi_lam_lenh_id})
-        ten_moi = chon[nguoi_nhan_id]
-        bay_gio = datetime.now(timezone.utc)
-        da_giao: list[str] = []
-        giao_lai: list[str] = []
-        for o in orders:
-            cu = o.nguoi_lam_lenh_id
-            if cu == nguoi_nhan_id:
-                continue
-            o.nguoi_lam_lenh_id = nguoi_nhan_id
-            o.giao_lam_lenh_at = bay_gio
-            o.nguoi_giao_lam_lenh_id = actor.id
-            # Tự giao cho mình thì không có gì "chưa mở" để báo.
-            o.nguoi_lam_lenh_mo_at = bay_gio if nguoi_nhan_id == actor.id else None
-            if cu is None:
-                da_giao.append(o.order_no)
-                self.audit.create(
-                    actor_user_id=actor.id, action="giao_don_lam_lenh", target=f"order:{o.id}",
-                    detail=f"Giao đơn {o.order_no} cho {ten_moi} phụ trách")
-            else:
-                giao_lai.append(o.order_no)
-                self.audit.create(
-                    actor_user_id=actor.id, action="giao_lai_don_lam_lenh", target=f"order:{o.id}",
-                    detail=f"Giao lại đơn {o.order_no} từ {ten_cu.get(cu, f'#{cu}')} sang {ten_moi}")
-        self.repo.commit()
-        return {"nguoi_nhan_ten": ten_moi, "da_giao": da_giao, "giao_lai": giao_lai,
-                "bo_qua": len(orders) - len(da_giao) - len(giao_lai)}
-
-    def danh_dau_da_mo(self, order_id: int, user_id: int) -> bool:
-        """Người được giao mở ngăn Lệnh dự kiến ⇒ tắt chấm "chưa mở" của đơn. True nếu lần này mới tắt."""
-        o = self.db.get(Order, order_id)
-        if o is None or o.nguoi_lam_lenh_id != user_id or o.nguoi_lam_lenh_mo_at is not None:
-            return False
-        o.nguoi_lam_lenh_mo_at = datetime.now(timezone.utc)
-        self.repo.commit()
-        return True
 
     # ================= tính số cho 1 dòng đơn =================
 
@@ -2110,19 +2010,43 @@ class LsxService:
             return da[1]
         return self.kiem_thieu(lsx)
 
+    def nap_kiem_thieu(self, lsxs: list[Lsx], gop: dict[int, set[str]]) -> None:
+        """Nạp LÔ mọi thứ `kiem_thieu` hỏi từng lệnh, từng bước, cho một bài nhiều lệnh. `gop` = các bước
+        của từng lệnh đã làm chung. Chỉ dùng khi ĐỌC: đổi dữ liệu xong phải `bo_kiem_thieu`."""
+        from .khuon_mua import dang_cho
+
+        ids = [x.id for x in lsxs]
+        buocs = list(self.db.execute(
+            select(LsxCongDoan).where(LsxCongDoan.lsx_id.in_(ids)).options(
+                selectinload(LsxCongDoan.vat_tus), selectinload(LsxCongDoan.khuons),
+                selectinload(LsxCongDoan.phu_thuoc))
+        ).scalars())
+        self._nap_cd(self._cd_nap_ids | {c.cong_doan_id for c in buocs if c.cong_doan_id})
+        self._thieu_nap = {
+            "lsx_ids": set(ids), "gop": gop, "buoc": buocs,    # `buoc` cầm tham chiếu cho identity map
+            "don": list(self.db.execute(
+                select(Order).where(Order.id.in_({x.order_id for x in lsxs}))).scalars()),
+            "cong_doan": list(self._cd_giu),
+            "tron_goi": set(ThueGiaCongRepository(self.db).tron_goi_cua_lenh(set(ids))),
+            "cho_khuon": dang_cho(self.db, {i for c in buocs for i in c.khuon_ids}),
+        }
+
+    def bo_kiem_thieu(self) -> None:
+        self._thieu_nap = None
+
     def kiem_thieu(self, lsx: Lsx) -> tuple[list[str], dict[str, list[int]]]:
         """`(mã thiếu, {mã thiếu cấp BƯỚC: [id bước dính]})`.
 
         Vế hai cho màn lệnh nói ĐÍCH DANH bước nào (07/10/2026): trước đó chỉ có câu "Có công đoạn
         chưa gán tổ / máy", người dùng phải mở từng bước ra dò mới biết bước nào chặn nút Sẵn sàng.
         """
+        nap = self._thieu_nap if lsx.id in (self._thieu_nap or {}).get("lsx_ids", ()) else None
         order = self.db.get(Order, lsx.order_id)
-        tp = self._thanh_phan(lsx.phieu_thanh_phan_id)
         # Lệnh trong bài ghép: giấy, số con và bộ phận + khuôn của bước làm chung là việc của BÀI (spec 6.6).
         trong_bai = self._ghep_cua(lsx) is not None
         buoc_chung: set[str] = set()
         if trong_bai:
-            buoc_chung = set(self.db.execute(
+            buoc_chung = nap["gop"].get(lsx.id, set()) if nap else set(self.db.execute(
                 select(BaiGhepCongDoanMap.lsx_step_key).where(BaiGhepCongDoanMap.lsx_id == lsx.id)
             ).scalars())
         # Nạp cờ dụng cụ theo LÔ (1 query) — bước của lệnh chỉ giữ `cong_doan_id`, mà hỏi lẻ từng
@@ -2130,12 +2054,9 @@ class LsxService:
         cd_ids = [cd.cong_doan_id for cd in lsx.cong_doans if cd.cong_doan_id]
         co_dung_cu: dict[int, tuple[bool, list]] = {}
         if cd_ids:
-            co_dung_cu = {
-                r.id: (bool(r.requires_tooling), list(r.tooling_types or []))
-                for r in self.db.query(CongDoan)
-                .filter(CongDoan.id.in_(set(cd_ids)))
-                .all()
-            }
+            rows = (nap["cong_doan"] if nap
+                    else self.db.query(CongDoan).filter(CongDoan.id.in_(set(cd_ids))).all())
+            co_dung_cu = {r.id: (bool(r.requires_tooling), list(r.tooling_types or [])) for r in rows}
         routing = [
             {
                 "ten": cd.ten,
@@ -2173,7 +2094,7 @@ class LsxService:
             thieu.append("thieu_ngay_giao")
 
         # --- Điều kiện "sẵn sàng xếp lịch" của từng bước (§12) ---
-        tron_goi = self._co_tron_goi(lsx.id)
+        tron_goi = lsx.id in nap["tron_goi"] if nap else self._co_tron_goi(lsx.id)
         buoc: dict[str, list[int]] = {}
         for cd in lsx.cong_doans:
             if cd.step_key in buoc_chung:
@@ -2201,7 +2122,8 @@ class LsxService:
         # Khuôn làm mới đang chờ về kho (12/12/2026): bước đã gắn khuôn nhưng khuôn còn nằm ở yêu cầu mua.
         # Mã riêng để màn nói "Chờ khuôn" chứ không báo "thiếu khuôn" — người lập lệnh đã làm phần của mình.
         from .khuon_mua import dang_cho
-        cho = dang_cho(self.db, {i for cd in lsx.cong_doans for i in cd.khuon_ids})
+        cho = nap["cho_khuon"] if nap else dang_cho(
+            self.db, {i for cd in lsx.cong_doans for i in cd.khuon_ids})
         for cd in lsx.cong_doans:
             if (cho and cd.step_key not in buoc_chung and cd.loai_buoc != LB_THUE_NGOAI and not tron_goi
                     and any(i in cho for i in cd.khuon_ids)):
@@ -2230,8 +2152,6 @@ class LsxService:
             thieu.append("thieu_trang_moi_tay")
         if (TRAM_TO_NGUYEN, TRAM_TO) in cau and _f(qc_kt.get("so_manh_xa")) <= 0:
             thieu.append("thieu_manh_xa")
-        # tp chỉ dùng để xác nhận nguồn còn sống — lệnh vẫn chạy được khi PTG đã đổi/xoá.
-        del tp
         return thieu, buoc
 
     # ================= TÍNH NGƯỢC · LEAD TIME =================
@@ -3496,7 +3416,11 @@ class LsxService:
         # SỐ TỜ của BÀI (cả tờ chung chạy máy, chưa tính hao và cộng hao). Màn lệnh nói số này thay vì
         # số kế hoạch riêng của lệnh — số riêng vẫn nằm nguyên trong DB để gỡ bài thì lệnh về số cũ.
         bsvc = BaiGhepService(self.db, BaiGhepRepository(self.db), self.audit, self.sequence)
-        so_to = bsvc.tinh_so_to(bg, bsvc._lsx_map(bg))
+        bsvc._lsx_service = self    # dùng chung danh mục đã nạp
+        lsx_map = bsvc._lsx_map(bg)
+        self._nap_cd(self._cd_nap_ids | {
+            c.cong_doan_id for x in lsx_map.values() for c in x.cong_doans if c.cong_doan_id})
+        so_to = bsvc.tinh_so_to(bg, lsx_map)
         return {
             "id": bg.id, "ma": bg.ma, "trang_thai": bg.trang_thai,
             "may_id": may_id, "may_ten": self._may_names({may_id}).get(may_id) if may_id else None,
@@ -3700,15 +3624,6 @@ class LsxService:
     def don_loc(self, *, owner_ids: set[int] | None) -> list[tuple[int, str, int]]:
         """Ô "Đơn hàng" của thanh lọc bảng lệnh — đơn đang có lệnh trong phạm vi, kèm số lệnh."""
         return self.repo.don_loc(owner_ids=owner_ids)
-
-    def khach_hang_cho(self, **nen) -> list[tuple[int, str, int]]:
-        """Ô "Khách hàng" của thanh lọc hàng chờ — khách đang có đơn chờ lên lệnh, kèm số đơn. `nen` =
-        điều kiện nền của tab (`che_do`, `owner_ids`, `phu_trach_ids`)."""
-        return self.repo.khach_hang_cho(**nen)
-
-    def phu_trach_hang_cho(self, **nen) -> list[tuple[int, str, int]]:
-        """Ô "Người phụ trách" của thanh lọc hàng chờ, kèm số đơn."""
-        return self.repo.phu_trach_hang_cho(**nen)
 
     def dem_trang_thai(self, **kw) -> dict[str, int]:
         """Số trên TAB lọc — đếm ở máy chủ theo cùng bộ lọc trừ chính `trang_thai`.

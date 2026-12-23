@@ -972,6 +972,7 @@ def _bg_dict(b, doi_tac_id, doi_tac_map, me_map, ten, ben_map=None) -> dict:
         "nguon_to": nguon.get("to"),
         "dich_cong_doan": dich.get("cong_doan") if b.dich_cong_viec_id else "Kho",
         "dich_to": dich.get("to"),
+        "dich_lsx_ma": dich.get("lsx_ma"),
         "id": b.id,
         "doi_tac_cong_viec_id": doi_tac_id,
         "doi_tac_ten": doi_tac_map.get(doi_tac_id or 0, ""),
@@ -1434,8 +1435,12 @@ def chi_tiet_cong_viec(
     _ben_cvs = {cv.id: cv, **doi_tac_cvs}
     _ben_to = repo.to_ten_nhan({c.department_id for c in _ben_cvs.values() if c.department_id})
     _ben_ncc = nha_theo_cong_viec(db, _ben_cvs.values())
+    # Việc của bài giao sang bước riêng từng lệnh: các dòng trùng tên công đoạn, phải kèm mã lệnh.
+    _ben_lsx = (repo.lsx_nhan({c.lsx_id for c in doi_tac_cvs.values() if c.lsx_id})
+                if cv.bai_ghep_id else {})
     ben_map = {
         i: {
+            "lsx_ma": _ben_lsx.get(c.lsx_id, (None,))[0],
             "cong_doan": c.ten_cong_doan,
             "to": (_ben_ncc.get(i) if c.loai_buoc == "thue_ngoai" and _ben_ncc.get(i)
                    else _ben_to.get(c.department_id) if c.department_id else None),
@@ -1482,6 +1487,7 @@ def chi_tiet_cong_viec(
 
     return {
         "routing": routing,
+        "chia_sang_lenh": bool(cv.bai_ghep_id and sl.canh_toa_di_tu(cv.id)),
         "dai_duoi": dai_duoi,
         "bao_hong_may": bao_hong_dang_mo(db, cv.may_id),
         # Ghi chú kế hoạch bộ phận ghi lúc Giao (mg 0473): chữ + người ghi (tên tra từ tài khoản) +
@@ -1589,7 +1595,9 @@ def chi_tiet_cong_viec(
         "nguoi_ghi": ung_vien_ghi(db, cv, [pc.employee_id for pc in roster], hom_nay()),
         "san_luong": {
             "tong_tot": _tong_tot_cv,
-            "da_giao": sl.tong_da_giao(cv.id),
+            # Một tờ của bài giao cho mọi lệnh: cộng các lần giao ra gấp nhiều lần số đã làm.
+            "da_giao": (min(sl.tong_da_giao(cv.id), _tong_tot_cv) if cv.bai_ghep_id
+                        else sl.tong_da_giao(cv.id)),
             # Mục tiêu bước + thực nhận + còn thiếu (§2.3) — dẫn xuất, chỉ để BÀY, không đổi
             # cổng đóng nhóm.
             "muc_tieu": _muc_tieu_cv,

@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.ho_tro_buoc_chung import gop_buoc
 from tests.conftest import phien_da_seed
 
 from app.db import engine
@@ -458,8 +459,8 @@ def _gop_in_va_san_sang(db, bg_svc, bg, admin, keys=None):
     from app.models.department import Department
 
     tvs = bg_svc._get(bg.id).thanh_viens
-    bg_svc.gop(
-        bai_ghep_id=bg.id, actor=admin,
+    gop_buoc(
+        bg_svc, bai_ghep_id=bg.id, actor=admin,
         step_keys=keys or [_in_step(db, tv.lsx_id).step_key for tv in tvs],
     )
     mau = _in_step(db, tvs[0].lsx_id)
@@ -509,9 +510,9 @@ def test_moi_buoc_chung_mot_dong_lich_khong_bi_boc_hoi(
     bg = bg_svc.tao(lsx_ids=[l.id for l in created], actor=admin)
 
     tvs = bg_svc._get(bg.id).thanh_viens
-    bg_svc.gop(bai_ghep_id=bg.id, actor=admin,
+    gop_buoc(bg_svc, bai_ghep_id=bg.id, actor=admin,
                step_keys=[_in_step(db, tv.lsx_id).step_key for tv in tvs])
-    bg_svc.gop(bai_ghep_id=bg.id, actor=admin, step_keys=[
+    gop_buoc(bg_svc, bai_ghep_id=bg.id, actor=admin, step_keys=[
         next(c.step_key for c in lsx_svc.get(tv.lsx_id).cong_doans if c.ten == "Xả tờ")
         for tv in tvs
     ])

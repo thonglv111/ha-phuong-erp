@@ -101,7 +101,7 @@ function cm(mm: number): string {
   return (Math.round(mm) / 10).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 }
 
-/** Giấy + ba khổ của lệnh: tên giấy + định lượng, rồi mỗi khổ một dòng "nhãn … dài × rộng" (cm). */
+/** Giấy + ba khổ của lệnh: tên giấy + định lượng, rồi mỗi khổ một dòng "nhãn … dài × rộng" (cm), con là hộp thì thêm cao. */
 function QuyCachLenh({ qc }: { qc: SxSlLenh["quy_cach"] }) {
   if (!qc) return <span className="thsx-sl__trong">Chưa có quy cách</span>;
   const kho: [string, SxSlKho | null][] = [
@@ -115,11 +115,11 @@ function QuyCachLenh({ qc }: { qc: SxSlLenh["quy_cach"] }) {
           : <b>Chưa khai giấy</b>}
         {qc.dinh_luong ? <span className="thsx-sl__qc-gsm thsx-num">{num(qc.dinh_luong)} gsm</span> : null}
       </div>
-      <dl className="thsx-sl__qc-kho" aria-label="Quy cách dài × rộng, đơn vị cm">
+      <dl className="thsx-sl__qc-kho" aria-label="Quy cách dài × rộng × cao (nếu có), đơn vị cm">
         {kho.map(([nhan, k]) => (
           <div key={nhan}>
             <dt>{nhan}</dt>
-            <dd className="thsx-num">{k ? <>{cm(k.dai)}<i>×</i>{cm(k.rong)}</> : "—"}</dd>
+            <dd className="thsx-num">{k ? <>{cm(k.dai)}<i>×</i>{cm(k.rong)}{k.cao ? <><i>×</i>{cm(k.cao)}</> : null}</> : "—"}</dd>
           </div>
         ))}
       </dl>

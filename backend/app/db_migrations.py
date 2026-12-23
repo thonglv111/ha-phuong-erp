@@ -21968,3 +21968,29 @@ def _migrate_phu_thuoc_he_so_chia(db: Session) -> None:
 
 
 MIGRATIONS.append(("0534_phu_thuoc_he_so_chia", _migrate_phu_thuoc_he_so_chia))
+
+
+def _migrate_go_quyen_bai_ghep(db: Session) -> None:
+    """0535 (23/12/2026) — gỡ khoá quyền `bai_ghep_2`: bài ghép làm trong Lệnh sản xuất, theo quyền `san_xuat`.
+    KHÔNG tự cấp `san_xuat` cho vai nào; vai xem được Bài ghép mà không xem được Lệnh sản xuất thì nêu tên
+    ra log để người quản trị quyết. Dữ liệu bài ghép cũ do 0533 lo. Idempotent."""
+    import logging
+
+    bang = set(inspect(db.get_bind()).get_table_names())
+    if not {"modules", "role_permissions"} <= bang:
+        return
+    mat = [r[0] for r in db.execute(text(
+        "SELECT r.name FROM roles r JOIN role_permissions b ON b.role_id = r.id"
+        " WHERE b.module_key = 'bai_ghep_2' AND b.can_read AND NOT EXISTS ("
+        "SELECT 1 FROM role_permissions s WHERE s.role_id = r.id AND s.module_key = 'san_xuat' AND s.can_read)"
+        " ORDER BY r.name")).all()] if "roles" in bang else []
+    if mat:
+        # Qua logging chứ không `print`: tên vai có dấu, console Windows in thẳng là nổ.
+        logging.getLogger(__name__).warning(
+            "[0535] Vai xem được Bài ghép nhưng chưa có quyền Lệnh sản xuất, không tự cấp: %s", ", ".join(mat))
+    db.execute(text("DELETE FROM role_permissions WHERE module_key = 'bai_ghep_2'"))
+    db.execute(text("DELETE FROM modules WHERE key = 'bai_ghep_2'"))
+    db.commit()
+
+
+MIGRATIONS.append(("0535_go_quyen_bai_ghep", _migrate_go_quyen_bai_ghep))

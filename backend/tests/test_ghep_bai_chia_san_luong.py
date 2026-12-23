@@ -25,7 +25,7 @@ from app.models.bai_ghep_cong_doan import BaiGhepCongDoan, BaiGhepCongDoanMap
 from app.models.lsx import TT_DA_PHAT_HANH, Lsx, LsxCongDoan, LsxCongDoanPhuThuoc
 from app.models.san_xuat import CV_DANG_CHAY, SanXuatCongViec, SanXuatPhuThuoc
 from app.models.san_xuat_san_luong import SanXuatBanGiao, SanXuatBatch, SanXuatKetQuaNhanh
-from app.services.san_xuat import dau_vao, release, san_luong
+from app.services.san_xuat import board, dau_vao, release, san_luong
 from tests.san_xuat_me_fixtures import tao_me
 from tests.test_duong_nong import _login
 from tests.test_san_xuat_board import _to_moi
@@ -157,6 +157,154 @@ def test_con_sang_con_chia_theo_ty_le(db, orders, lsx_svc, admin, customer):
     _ghi(db, admin, be, 8000)
     assert _nhan(db, ids, "Dán") == [2000, 3000, 3000]
     assert _tran(db, ids, "Dán") == [2000, 3000, 3000]
+
+
+@pytest.mark.parametrize("ra,vao", [("con", "con"), ("con", "cai"), ("cai", "con")])
+def test_be_ra_con_cung_chia_theo_ty_le(db, orders, lsx_svc, admin, customer, ra, vao):
+    """Bế khai đơn vị ra là "con" (không phải "thành phẩm") thì vẫn chia, không giao cả mẻ cho từng lệnh."""
+    bg, ids = _bai(db, orders, lsx_svc, admin, customer,
+                   buoc=[("Bế", "to", ra), ("Dán", vao, "cai")], chung=[0])
+    assert _ke_hoach_vao(db, ids, "Dán") == [5000, 7500, 7500]
+    me = _ghi(db, admin, _chung(db, bg, "Bế"), 8000)["batch_id"]
+    assert _nhan(db, ids, "Dán") == [2000, 3000, 3000]
+    assert _tran(db, ids, "Dán") == [2000, 3000, 3000]
+    san_luong.sua_so_me(db, user=admin, batch_id=me, tot=7680, ly_do="đếm lại")
+    assert _nhan(db, ids, "Dán") == [1920, 2880, 2880]
+
+
+def test_giao_di_va_ket_qua_chia_noi_ro_ma_lenh(db, orders, lsx_svc, admin, customer):
+    bg, ids = _bai(db, orders, lsx_svc, admin, customer,
+                   buoc=[("Bế", "to", "con"), ("Dán", "con", "cai")], chung=[0])
+    ma = [db.get(Lsx, i).ma for i in ids]
+    cv = _chung(db, bg, "Bế")
+    assert [k["lsx_ma"] for k in _ghi(db, admin, cv, 8000)["ket_qua_lsx"]] == ma
+    di = board.chi_tiet_cong_viec(db, admin, None, cong_viec_id=cv.id, chi_xem=True)["ban_giao_di"]
+    assert {b["dich_lsx_ma"]: b["so_luong"] for b in di} == dict(zip(ma, [2000, 3000, 3000]))
+
+
+@pytest.mark.parametrize("vao", ["to", "con"])
+def test_o_da_giao_di_dem_so_lam_ra_khong_cong_tung_lenh(db, orders, lsx_svc, admin, customer, vao):
+    """In 100 tờ, mỗi lệnh nhận đủ 100 tờ (hay số con của mình): đã giao đi vẫn là 100 tờ, không phải 300."""
+    bg, _ids = _bai(db, orders, lsx_svc, admin, customer, buoc=[IN, ("Bế", vao, "con")], chung=[0])
+    cv = _chung(db, bg, "In")
+    _ghi(db, admin, cv, 100)
+    sl = board.chi_tiet_cong_viec(db, admin, None, cong_viec_id=cv.id, chi_xem=True)["san_luong"]
+    assert (sl["tong_tot"], sl["da_giao"]) == (100, 100)
+
+
+def test_khoan_cua_lenh_trong_bai_lay_so_con_cua_bai(db, orders, lsx_svc, admin, customer):
+    """Lệnh trong bài tính khoán theo số con của nó TRÊN TỜ BÀI, không theo bình bài riêng; lệnh lẻ giữ số
+    của lệnh. Lúc ghi (chọn bậc) và lúc tính lương phải ra cùng một số."""
+    from app.repositories.khoan_ky_repo import KhoanKyRepository
+    from app.services.bien_cong_thuc import quy_cach_bien
+    from app.services.san_xuat.viec_khoan import quy_cach_cua_viec
+
+    bg, ids = _bai(db, orders, lsx_svc, admin, customer, buoc=[IN, ("Bế", "to", "con")], chung=[0])
+    for i in ids:
+        db.get(Lsx, i).so_con = 36
+    db.commit()
+    assert [quy_cach_cua_viec(db, _rieng(db, i, "Bế"))["so_con"] for i in ids] == list(CON)
+    luong = KhoanKyRepository(db).lenh_cho_quy_cach(set(ids))
+    assert [quy_cach_bien(luong[i])["so_con"] for i in ids] == list(CON)
+
+    db.query(BaiGhepThanhVien).filter_by(lsx_id=ids[0]).delete()
+    db.commit()
+    assert quy_cach_bien(KhoanKyRepository(db).lenh_cho_quy_cach({ids[0]})[ids[0]])["so_con"] == 36
+
+
+def test_con_tren_to_dang_hien_la_so_con_cua_bai(db, orders, lsx_svc, admin, customer):
+    """Con / tờ ở thẻ quy cách mọi bước riêng và ở Hồ sơ lệnh bằng đúng số tính khoán; lệnh lẻ giữ số của lệnh."""
+    from app.repositories.bai_ghep_repo import so_con_cua_lenh
+    from app.services.lenh_sx import ho_so
+
+    bg, ids = _bai(db, orders, lsx_svc, admin, customer,
+                   buoc=[IN, ("Bế", "to", "con"), ("Dán", "con", "cai")], chung=[0])
+    for i in ids:
+        db.get(Lsx, i).so_con = 36
+    db.commit()
+    for ten in ("Bế", "Dán"):
+        assert [_rieng(db, i, ten).quy_cach_json["so_con"] for i in ids] == list(CON), ten
+    for i, con in zip(ids, CON):
+        ra = ho_so.ho_so(db, i, sale_ids=None, chi_khoi={"thong_so"})
+        assert (ra["thong_so"]["so_con"], ho_so._cua_ban_to(db, i)[0]["so_con"]) == (con, con)
+
+    db.query(BaiGhepThanhVien).filter_by(lsx_id=ids[0]).delete()
+    db.commit()
+    assert so_con_cua_lenh(db, ids[0]) == 36
+    assert ho_so.ho_so(db, ids[0], sale_ids=None, chi_khoi={"thong_so"})["thong_so"]["so_con"] == 36
+
+
+def test_chi_diem_tach_moi_bao_chia_sang_cac_lenh(db, orders, lsx_svc, admin, customer):
+    bg, ids = _bai(db, orders, lsx_svc, admin, customer,
+                   buoc=[IN, ("Cán", "to", "to"), ("Bế", "to", "con")], chung=[0, 1])
+    chia = {ten: board.chi_tiet_cong_viec(db, admin, None, cong_viec_id=_chung(db, bg, ten).id,
+                                          chi_xem=True)["chia_sang_lenh"] for ten in ("In", "Cán")}
+    assert chia == {"In": False, "Cán": True}
+    assert board.chi_tiet_cong_viec(db, admin, None, cong_viec_id=_rieng(db, ids[0], "Bế").id,
+                                    chi_xem=True)["chia_sang_lenh"] is False
+
+
+def test_the_quy_cach_viec_chung_mang_giay_cua_bai(db, orders, lsx_svc, admin, customer):
+    from app.models.vat_lieu_kho import GiayNguyen
+    from app.services.san_xuat.snapshot import _SoPhatHanh
+
+    bg, _ids = _bai(db, orders, lsx_svc, admin, customer, buoc=[IN, ("Bế", "to", "con")], chung=[0])
+    g = GiayNguyen(ma="G-THE-BAI", ten="Ivory 350", loai="giay", gsm=350, don_gia=1, kho_dai=1090, kho_rong=790)
+    db.add(g)
+    db.flush()
+    bg.giay_id = g.id
+    db.commit()
+    the = _SoPhatHanh(db).the(bai_ghep_id=bg.id)
+    assert (the["giay"], the["dinh_luong"], the["kho_nguyen"]) == ("Ivory 350", 350, "1090 × 790")
+
+
+def test_ke_hoach_bo_phan_dong_cua_bai_du_san_pham_giay_han(db, orders, lsx_svc, admin, customer):
+    """Dòng của bài: Sản phẩm là các mã lệnh, Giấy của bài, hạn gần nhất; tìm mã lệnh ra dòng của bài; số câu
+    SQL không tăng theo số bài."""
+    from app.models.vat_lieu_kho import GiayNguyen
+    from app.services.ke_hoach_bo_phan import KeHoachBoPhanService
+    from tests.test_lenh_sx_boi_canh import _dem_sql
+
+    g = GiayNguyen(ma="G-KHBP", ten="Ivory 350", loai="giay", gsm=350, don_gia=1)
+    db.add(g)
+    db.flush()
+    to = _to_moi(db, "Bộ phận bài", "BP-BAI")
+
+    def them():
+        bg, ids = _bai(db, orders, lsx_svc, admin, customer, buoc=[IN, ("Bế", "to", "con")], chung=[0])
+        bg.giay_id = g.id
+        for i, ngay in zip(ids, (20, 5, 12)):
+            db.get(Lsx, i).han_giao_khach = date(2027, 1, ngay)
+        _chung(db, bg, "In").bo_phan_id = to.id
+        db.commit()
+        return bg, ids
+
+    bg, ids = them()
+    svc = KeHoachBoPhanService(db, user=admin, xem={to.id})
+    svc._gac = lambda bp, **k: bp
+    bang = lambda **k: svc.trang_viec(to.id, trang_thai="tat_ca", **k)["items"]
+    (v,) = bang()
+    ma = [db.get(Lsx, i).ma for i in ids]
+    assert v["bai_ghep_ma"] == bg.ma and v["lsx_ten"].split() == sorted(ma)
+    assert (v["giay"], v["dinh_luong"], v["han_giao"]) == (["Ivory 350"], 350, "2027-01-05")
+    assert [x["id"] for x in bang(tim=ma[1])] == [v["id"]]
+
+    db.expire_all()
+    mot = _dem_sql(db, bang)
+    them(), them()
+    db.expire_all()
+    assert len(bang()) == 3
+    db.expire_all()
+    ba = _dem_sql(db, bang)
+    assert ba <= mot + 2, (mot, ba)
+
+
+def test_to_sang_con_ke_hoach_vao_theo_con_cua_lenh(db, orders, lsx_svc, admin, customer):
+    bg, ids = _bai(db, orders, lsx_svc, admin, customer,
+                   buoc=[IN, ("Dán", "con", "cai")], chung=[0])
+    assert _ke_hoach_vao(db, ids, "Dán") == [20000 * c for c in CON]
+    _ghi(db, admin, _chung(db, bg, "In"), 100)
+    assert _nhan(db, ids, "Dán") == [800, 1200, 1200]
 
 
 def test_chia_le_cong_lai_dung_va_sua_huy_me_van_khop(db, orders, lsx_svc, admin, customer):

@@ -6,11 +6,14 @@ import { classHan, ngay, num } from "../../keHoachSxShared";
 import { nhanDonVi } from "../../lsxBuoc";
 import { luaChonTach, type NhapBai } from "./bai";
 
-export function TabChung({ d, lenhs, n, canSua, onSua, onMoLenh, onRut }: {
+export function TabChung({ d, lenhs, n, canSua, coRut, dangRut, onSua, onMoLenh, onRut }: {
   d: BaiTrongLenh;
   lenhs: LsxDetail[];
   n: NhapBai;
   canSua: boolean;
+  /** Còn nút Rút cả khi trang đang bận, để dòng đang rút báo được là đang chạy. */
+  coRut: boolean;
+  dangRut: number | null;
   onSua: (p: Partial<NhapBai>) => void;
   onMoLenh: (id: number) => void;
   onRut: (lsxId: number, ma: string) => void;
@@ -38,7 +41,7 @@ export function TabChung({ d, lenhs, n, canSua, onSua, onMoLenh, onRut }: {
                   <th className="is-phai">Con trên tờ</th>
                   <th className="is-phai">Dự kiến ra</th>
                   <th className="is-phai">Dư</th>
-                  {canSua && <th><span className="sr-only">Thao tác</span></th>}
+                  {coRut && <th><span className="sr-only">Thao tác</span></th>}
                 </tr>
               </thead>
               <tbody>
@@ -82,15 +85,17 @@ export function TabChung({ d, lenhs, n, canSua, onSua, onMoLenh, onRut }: {
                       </td>
                       <td data-nhan="Dự kiến ra" className="is-phai">{so(t.san_luong_du_kien)}</td>
                       <td data-nhan="Dư" className="is-phai">{so(t.du)}</td>
-                      {canSua && (
+                      {coRut && (
                         <td className="is-phai">
                           <button
                             type="button"
                             className="khsx-xlink"
                             aria-label={`Rút ${t.lsx_ma} khỏi bài`}
+                            aria-busy={dangRut === t.lsx_id}
+                            disabled={!canSua}
                             onClick={() => onRut(t.lsx_id, t.lsx_ma ?? "")}
                           >
-                            Rút
+                            {dangRut === t.lsx_id ? "Đang rút" : "Rút"}
                           </button>
                         </td>
                       )}

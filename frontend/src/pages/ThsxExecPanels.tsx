@@ -237,7 +237,7 @@ function SanLuongSection({
         <p className="thsx-f__g">Việc chưa bắt đầu. Bấm Bắt đầu ở đầu ngăn rồi mới ghi sản lượng.</p>
       )}
 
-      {cv.nguon_loai === "bai_ghep" && (
+      {chiTiet.chia_sang_lenh && (
         <div className="thsx-bao thsx-bao--xanh thsx-b-bao">
           Việc này là bài ghép, mỗi lần ghi tự chia sang các lệnh trong bài theo số con trên tờ.
         </div>
@@ -246,7 +246,7 @@ function SanLuongSection({
       {ketQuaToa && ketQuaToa.length > 0 && (
         <div className="thsx-bao thsx-bao--xanh thsx-b-bao thsx-b-toa">
           <div className="thsx-b-toa__dau">
-            <span>Đã tự toả sang các lệnh sản xuất</span>
+            <span>Đã chia cho các lệnh trong bài</span>
             <button type="button" className="thsx-b-x" aria-label="Đóng" onClick={() => setKetQuaToa(null)}>
               <Icon name="x" size={12} />
             </button>
@@ -254,9 +254,9 @@ function SanLuongSection({
           <ul>
             {ketQuaToa.map((k) => (
               <li key={k.lsx_id}>
-                <span>LSX #{k.lsx_id}</span>
+                <span>{k.lsx_ma}</span>
                 <span className="thsx-num">{num(k.so_luong)} {nhanDonVi(k.don_vi)}</span>
-                {k.ban_giao_id != null && <span>đã tự bàn giao</span>}
+                {k.ban_giao_id != null && <span>đã giao sang bước sau</span>}
               </li>
             ))}
           </ul>
@@ -1458,6 +1458,7 @@ function BanGiaoRow({
         </td>
         <td>
           {cdKia || "—"}
+          {phia === "di" && g.dich_lsx_ma && <div className="thsx-b-bgt__phu">{g.dich_lsx_ma}</div>}
           {toKia && <div className="thsx-b-bgt__phu">{toKia}</div>}
         </td>
         <td>

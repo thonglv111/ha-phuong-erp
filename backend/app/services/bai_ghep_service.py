@@ -31,10 +31,7 @@ from ..models.lsx import (
 from ..models.may_thiet_bi import MayThietBi
 from ..models.order import STATUS_ORDERED, Order
 from ..models.vat_lieu_kho import HANG_VAT_TU, GiayNguyen, VatTuInAn
-from .bai_ghep_graph import (
-    Buoc as GBuoc, CanhGoc as GCanh, co_do_thi, kiem_gop,
-    ung_vien_gop as _ung_vien_gop,
-)
+from .bai_ghep_graph import Buoc as GBuoc, CanhGoc as GCanh, co_do_thi
 from ..repositories.cong_doan_repo import id_cong_doan_he_thong
 from .bien_cong_thuc import quy_cach_bien_bai
 from .chuan_bi_giay import DauVaoGiay, NguonChon
@@ -71,20 +68,6 @@ class BaiGhepValidationError(BaiGhepError):
 
 class BaiGhepConflict(BaiGhepError):
     pass
-
-
-class BaiGhepVongPhuThuoc(BaiGhepConflict):
-    """Gộp sẽ tạo vòng — mang theo CHU TRÌNH và NHÂN CHỨNG, không chỉ một câu chữ.
-
-    Router trả nguyên cấu trúc này xuống 409 để canvas tô đúng cặp bước mâu thuẫn thay vì chỉ
-    hiện một dòng chữ rồi để người dùng tự dò xem bước nào chọi bước nào.
-    """
-
-    def __init__(self, vong) -> None:
-        super().__init__(vong.thong_diep)
-        self.nut = list(vong.nut)
-        self.tu_tro = bool(vong.tu_tro)
-        self.nhan_chung = [{"truoc": c.truoc, "sau": c.sau} for c in vong.nhan_chung]
 
 
 def _f(v) -> float:
@@ -279,65 +262,6 @@ class BaiGhepService:
             f"{ten} đang giữ chỗ vật tư — nhả chỗ ở màn Kế hoạch vật tư trước khi ghép bài. "
             "Ghép xong số giấy cần sẽ ÍT HƠN (đó là chỗ ghép bài tiết kiệm), nên phải giữ lại."
         )
-
-    # ================= HÀNG CHỜ GHÉP =================
-
-    def hang_cho_ghep(self, *, giay_id: int | None = None, q: str | None = None) -> dict:
-        """`{"items": [...], "so_giu_cho": n}` — hàng chờ ghép, ĐÃ TRỪ lệnh đang giữ chỗ vật tư.
-
-        Lệnh đã bật giữ chỗ thì KHÔNG hiện ở đây (chủ chốt 17/08/2026). Cửa chặn ở `_validate_them`
-        vẫn giữ làm chốt cuối, nhưng lọc ngay từ danh sách mới là cách đúng: bày một lệnh ra rồi
-        báo lỗi lúc bấm là mời người ta làm một việc không làm được.
-
-        Thứ tự ấy cũng chính là thứ tự làm việc đúng — **ghép bài TRƯỚC, giữ chỗ SAU**. Ghép bài
-        làm số giấy cần ÍT ĐI (đó là chỗ nó tiết kiệm), nên giữ trước rồi mới ghép là ôm chỗ cho
-        một đống giấy không ai cần nữa, trong khi lệnh khác bị báo thiếu vì đụng trần tồn tự do.
-
-        `so_giu_cho` đếm SAU mọi bộ lọc khác: nó trả lời đúng câu *"nhả chỗ thì có thêm mấy lệnh
-        vào bảng NÀY"*. Đếm trước thì một lệnh ruột sách (không bao giờ ghép được) cũng bị tính,
-        và người dùng đi nhả chỗ xong chẳng thấy gì xuất hiện.
-        """
-        lsxs = self.repo.hang_cho_ghep()
-        cust = self._customer_names({l.order_id for l in lsxs})
-        out: list[dict] = []
-        so_giu_cho = 0
-        for l in lsxs:
-            qc = l.quy_cach_json or {}
-            # Ruột sách KHÔNG ghép chung tờ được — xem `_validate_them`. Lọc ở Python chứ không
-            # nhét vào SQL của repo: `trang_moi_tay` nằm trong JSON, truy vấn JSON phải rẽ nhánh
-            # SQLite/Postgres, mà hàng chờ vốn đã lọc `giay_id`/`q` ngay tại đây rồi.
-            if self._la_sach_khong_ghep_duoc(qc):
-                continue
-            if giay_id is not None and qc.get("giay_id") != giay_id:
-                continue
-            if q:
-                like = q.strip().lower()
-                if like not in (l.ma or "").lower() and like not in (l.ten or "").lower():
-                    continue
-            # ĐẶT CUỐI có chủ ý — xem docstring: đếm sau mọi bộ lọc khác thì con số mới đúng nghĩa
-            # "nhả chỗ sẽ có thêm bấy nhiêu lệnh vào bảng này".
-            if getattr(l, "giu_cho_bat", False):
-                so_giu_cho += 1
-                continue
-            out.append({
-                "lsx_id": l.id, "ma": l.ma, "ten": l.ten,
-                "so_luong_dat": l.so_luong_dat, "don_vi_tinh": l.don_vi_tinh,
-                "so_con": l.so_con,
-                "han_hoan_thanh_sx": l.han_hoan_thanh_sx, "han_giao_khach": l.han_giao_khach,
-                "is_rush": bool(l.is_rush),
-                "order_id": l.order_id, "customer_name": cust.get(l.order_id),
-                "giay_id": qc.get("giay_id"), "giay_ten": qc.get("giay_ten"), "gsm": qc.get("gsm"),
-                # Gửi kèm TẬP MỰC: người ghép chọn ứng viên ngay ở bảng này, mà "4/1" của hai
-                # lệnh có thể là hai bộ mực khác nhau (CMYK/K với CMYK/185C) — chung tờ là chung
-                # bản, nên nhìn con số mà gật là ghép một bài không in chung được.
-                "so_mau_a": qc.get("so_mau_a"), "so_mau_b": qc.get("so_mau_b"),
-                "muc_a": tap_muc(qc.get("muc_a")),
-                "muc_b": muc_hieu_luc(qc.get("muc_a"), qc.get("muc_b"), qc.get("quy_cach_in"))[1],
-                "quy_cach_in": qc.get("quy_cach_in"),
-                "kho_tp": _kho(qc.get("dai_thanh_pham"), qc.get("rong_thanh_pham"), qc.get("cao_thanh_pham")),
-                "kho_in": _kho(qc.get("kho_in_dai"), qc.get("kho_in_rong")),
-            })
-        return {"items": out, "so_giu_cho": so_giu_cho}
 
     # ================= TẠO / SỬA THÀNH VIÊN =================
 
@@ -617,7 +541,8 @@ class BaiGhepService:
         (`tong_to`), số mảnh xả theo cầu `to_nguyen → to` của bài. Bài chưa chọn giấy ⇒ None."""
         if not bg.giay_id or not lsx_map:
             return None
-        so_to = so_to if so_to is not None else self.tinh_so_to(bg, lsx_map)
+        if so_to is None or not self._du_so_con(bg):
+            so_to = self.tinh_so_to(bg, lsx_map, ca_khi_thieu_con=True)
         qc = quy_cach_bien_bai(bg, thanh_vien=lsx_map.values(), so_to=so_to)
         giay = self.db.get(GiayNguyen, int(bg.giay_id))
         kn = (int(_f(qc.get("kho_nguyen_rong"))), int(_f(qc.get("kho_nguyen_dai"))))
@@ -778,7 +703,7 @@ class BaiGhepService:
             None,
         )
 
-    # ================= GỘP / TÁCH (cửa ghi duy nhất của lớp đè) =================
+    # ================= BƯỚC CHUNG (lớp đè; máy tự gộp ở `ghep_bai/dong_bo`) =================
 
     def _do_thi_cua(self, bg: BaiGhep) -> tuple[list[GBuoc], list[GCanh]]:
         """Nạp bước + cạnh trong tầm ngắm để kiểm vòng.
@@ -868,109 +793,6 @@ class BaiGhepService:
             theo_chung.setdefault(m.bai_ghep_cong_doan_id, []).append(m.lsx_step_key)
         return list(theo_chung.values())
 
-    def ung_vien_gop(self, bg: BaiGhep, dang_chon: list[str]) -> dict[str, dict]:
-        """Với tập đang chọn, bước nào gộp thêm vào được — canvas dùng để quyết thẻ nào sáng.
-
-        Kiểm TRƯỚC nên nút Gộp không bao giờ bấm rồi mới bị từ chối; thẻ tắt thì rê chuột hiện
-        đúng lý do của cặp mâu thuẫn.
-        """
-        buocs, canhs = self._do_thi_cua(bg)
-        ket = _ung_vien_gop(buocs, canhs, self._nhom_hien_co(bg), dang_chon)
-        return {
-            k: {"gop_duoc": v is None, "ly_do": v.thong_diep if v else None}
-            for k, v in ket.items()
-        }
-
-    def gop(self, *, bai_ghep_id: int, step_keys: list[str], actor) -> BaiGhep:
-        """Gộp N bước CÙNG CÔNG ĐOẠN ở N lệnh thành một lượt chạy chung.
-
-        Sinh MỘT dòng `bai_ghep_cong_doan` + N dòng map. Bước gốc của mỗi lệnh còn nguyên: đây là
-        lớp ĐÈ, tách ra là số cũ tự quay lại.
-        """
-        bg = self._get(bai_ghep_id)
-        self._chan_da_lap(bg)
-        self._chan_dang_giu_cho(bg)
-        keys = list(dict.fromkeys(k for k in step_keys if k))
-        if len(keys) < 2:
-            raise BaiGhepValidationError("Chọn ít nhất 2 bước để gộp")
-
-        lsx_map = self._lsx_map(bg)
-        theo_key = {cd.step_key: (cd, l) for l in lsx_map.values() for cd in l.cong_doans}
-        thieu = [k for k in keys if k not in theo_key]
-        if thieu:
-            raise BaiGhepValidationError("Có bước không thuộc lệnh nào trong bài")
-
-        cds = [theo_key[k][0] for k in keys]
-        if len({cd.cong_doan_id for cd in cds}) != 1 or cds[0].cong_doan_id is None:
-            raise BaiGhepValidationError("Chỉ gộp được các bước CÙNG một công đoạn")
-        if len({(cd.don_vi_vao, cd.don_vi_ra) for cd in cds}) != 1:
-            raise BaiGhepValidationError("Các bước chọn gộp phải CÙNG đơn vị vào/ra")
-        lsx_ids = [theo_key[k][1].id for k in keys]
-        kieu_ins = {
-            str((theo_key[k][1].quy_cach_json or {}).get("quy_cach_in") or "")
-            for k in keys
-        }
-        if len(kieu_ins) != 1:
-            raise BaiGhepValidationError("Các lệnh chọn gộp phải CÙNG kiểu in (một mặt/tự trở/trở nhíp)")
-        if len(set(lsx_ids)) != len(lsx_ids):
-            raise BaiGhepValidationError("Mỗi lệnh chỉ góp một bước vào một lượt chạy chung")
-        da_gop = set(self._de_len(self._buoc_chungs(bg)))
-        if trung := [k for k in keys if k in da_gop]:
-            raise BaiGhepValidationError(
-                f"Bước \"{theo_key[trung[0]][0].ten}\" đã nằm trong một lượt chung khác"
-            )
-
-        buocs, canhs = self._do_thi_cua(bg)
-        if vong := kiem_gop(buocs, canhs, [*self._nhom_hien_co(bg), keys]):
-            raise BaiGhepVongPhuThuoc(vong)
-
-        mau = cds[0]
-        chung = BaiGhepCongDoan(
-            bai_ghep_id=bg.id,
-            cong_doan_id=mau.cong_doan_id, ten=mau.ten, nhom=mau.nhom,
-            loai_buoc=mau.loai_buoc, bat_buoc=bool(mau.bat_buoc),
-            # Tổ KHÔNG thừa kế mù của lệnh nào: chỉ đi theo MÁY điền ngay bên dưới
-            # (`_may_cho_luot_chung`) — máy thuộc tổ (spec 2026-10-22-may-thuoc-to §4.6).
-            # SỐ GIỜ KẾ HOẠCH để 0 (mg `0319`): gộp xong là phải lập lại kế hoạch cho lượt chạy
-            # chung, mà giờ của lượt chung không phải tổng giờ của các bước thành viên.
-            so_gio_ke_hoach=0,
-            # Đơn vị vào/ra là thứ NGƯỜI khai ở danh mục công đoạn, không phải thứ bài tự đặt.
-            # Đóng đinh `tờ ➔ tờ` là nói sai ngay khi bước gộp là bế (`to → cai`): thẻ chung ghi
-            # "5.075 tờ ➔ 5.075 tờ" trong khi thẻ liền kề ghi "vào 20.300 cái".
-            don_vi_vao=mau.don_vi_vao, don_vi_ra=mau.don_vi_ra,
-            # CHỜ KỸ THUẬT (mục B) — lấy mức LỚN NHẤT của các bước gộp, không lấy của bước mẫu.
-            # Chạy chung một lượt thì cả bài phải chờ theo lệnh khô lâu nhất: lấy bước mẫu là ăn
-            # may đúng, mà sai thì xếp cán chồng lên lúc mực của lệnh kia chưa khô — hỏng hàng thật
-            # chứ không phải lệch lịch. Máy vẫn KHÔNG bị chiếm trong khoảng này.
-            thu_tu=int(mau.thu_tu or 0),
-        )
-        # Nhà gia công KHÔNG chép sang lượt chung: chọn lúc lập đơn ở màn Thuê gia công (13/11/2026).
-        if mau.loai_buoc == LB_MAY:
-            chung.may_id = self._may_cho_luot_chung(mau.cong_doan_id, cds)
-            if chung.may_id is not None and mau.cong_doan_id:
-                from .may_to import to_cho_may
-
-                chung.department_id = to_cho_may(
-                    self.db, self.db.get(CongDoan, mau.cong_doan_id), chung.may_id, uu_tien=None)
-        self.db.add(chung)
-        self.db.flush()
-        for k in keys:
-            self.db.add(BaiGhepCongDoanMap(
-                bai_ghep_cong_doan_id=chung.id, lsx_id=theo_key[k][1].id, lsx_step_key=k,
-            ))
-        self.db.flush()
-        self._dung_khau_chuan_bi_bai(bg)    # gộp In ⇒ khâu chuẩn bị của các lệnh thành bước chung
-        self._sap_lai_thu_tu(bg)
-        self._tinh_lai(bg)               # hao bước bị đè chuyển tầng → ghi lại số của bài lẫn lệnh
-        self._mark_nhap(bg)
-        self.audit.create(
-            actor_user_id=getattr(actor, "id", None), action="gop_buoc_bai_ghep",
-            target=f"bai_ghep:{bg.id}",
-            detail=f'Gộp {len(keys)} bước "{mau.ten}" của {bg.ma}',
-        )
-        self.repo.commit()
-        return self._get(bg.id)
-
     def _may_cho_luot_chung(self, cong_doan_id: int | None, cds) -> int | None:
         """Máy điền sẵn cho lượt chạy chung (12/10/2026) — trước đó luôn để trống, phải chọn tay.
 
@@ -987,34 +809,6 @@ class BaiGhepService:
                 return may.id
         ds = [int(r.may_id) for r in (getattr(cd, "may_lam_duoc", None) or []) if r.may_id is not None]
         return self._lsx_svc().may_dau_con_dung(ds) if ds else None
-
-    def tach(self, *, bai_ghep_id: int, gang_step_key: str, actor) -> BaiGhep:
-        """Tách lượt chung → mỗi lệnh lấy lại bước và số của chính nó.
-
-        Không phải "khôi phục": bước gốc chưa bao giờ bị sửa, chỉ bị đè. Bỏ lớp đè là xong.
-        """
-        bg = self._get(bai_ghep_id)
-        self._chan_da_lap(bg)
-        self._chan_dang_giu_cho(bg)
-        chung = next((c for c in self._buoc_chungs(bg) if c.step_key == gang_step_key), None)
-        if chung is None:
-            raise BaiGhepNotFound("Không tìm thấy bước chung")
-        if chung.cong_doan_id in self._id_khau():
-            raise BaiGhepValidationError(
-                "Khâu chuẩn bị giấy đi theo In chung — tách In chung thì khâu này tự tách theo.")
-        ten = chung.ten
-        self.db.delete(chung)            # cascade gỡ map + vật tư
-        self.db.flush()
-        self._dung_khau_chuan_bi_bai(bg)    # tách In chung ⇒ khâu chung tách theo
-        self._sap_lai_thu_tu(bg)
-        self._tinh_lai(bg)
-        self._mark_nhap(bg)
-        self.audit.create(
-            actor_user_id=getattr(actor, "id", None), action="tach_buoc_bai_ghep",
-            target=f"bai_ghep:{bg.id}", detail=f'Tách bước chung "{ten}" khỏi {bg.ma}',
-        )
-        self.repo.commit()
-        return self._get(bg.id)
 
     # Trường NGƯỜI nhập cho lượt chạy chung. Số lượng/hao/thời lượng KHÔNG có ở đây: chúng là
     # dẫn xuất, engine tính lúc đọc — cho sửa là đẻ nguồn sự thật thứ hai.
@@ -1316,7 +1110,13 @@ class BaiGhepService:
         return binh_bai_con(kho_in_dai=kd, kho_in_rong=kr, dai_tp=dai_tp, rong_tp=rong_tp,
                             cao_tp=_f(qc.get("cao_thanh_pham")))
 
-    def tinh_so_to(self, bg: BaiGhep, lsx_map: dict[int, Lsx]) -> dict:
+    @staticmethod
+    def _du_so_con(bg: BaiGhep) -> bool:
+        return bool(bg.thanh_viens) and all(int(tv.so_con_tren_to or 0) > 0 for tv in bg.thanh_viens)
+
+    def tinh_so_to(self, bg: BaiGhep, lsx_map: dict[int, Lsx], *, ca_khi_thieu_con: bool = False) -> dict:
+        """`ca_khi_thieu_con`: vẫn trả số tính được khi còn lệnh chưa khai số con. Chỉ để CHỌN NGUỒN
+        giấy (có phải xả hay không), không phải số giấy cấp."""
         gop = self._gop_theo_lsx(bg)
         chungs = self._buoc_chungs(bg)
         rows: list[dict] = []
@@ -1390,7 +1190,12 @@ class BaiGhepService:
         # `tong_to` và `to_nguyen_can` cùng nghĩa "tờ phải cấp", chỉ khác đơn vị (tờ in ↔ tờ
         # nguyên) — nên phải cùng một cơ sở hao. Trước đây `tong_to` chỉ cộng hao khai tay còn
         # `to_nguyen_can` cộng `hao_ap_dung`: bài chưa khai hao thì hai số nói hai chuyện.
-        tong_to = so_to_tot + hao_ap_dung
+        # Chưa khai đủ số con thì chưa biết bài chạy bao nhiêu tờ: phần hao đứng một mình không phải
+        # số giấy, và số tính theo vài lệnh đã khai cũng sai.
+        if not ca_khi_thieu_con and not self._du_so_con(bg):
+            so_to_tot = tong_to = 0
+        else:
+            tong_to = so_to_tot + hao_ap_dung
 
         # Tờ IN là sản phẩm của lượt in; tờ NGUYÊN mới là thứ đi lĩnh kho. Hai số khác nhau đúng
         # bằng phần hao canh máy — gộp làm một là lĩnh thiếu giấy mà không ai báo.
@@ -1687,7 +1492,9 @@ class BaiGhepService:
                 "pct": self._hao_o_bac(c.cong_doan_id, h["ra"])[1] if go_tay is None else 0.0,
                 "canh_bao": [],
             }
-            if go_tay is not None and bg.trang_thai == TT_DA_PHAT_HANH and _f(c.so_luong_vao) > 0:
+            if not theo_danh_muc and not self._du_so_con(bg):
+                ket[c.id].update(vao=0.0, ra=0.0, ra_quy=0.0, hao=0.0)
+            elif go_tay is not None and bg.trang_thai == TT_DA_PHAT_HANH and _f(c.so_luong_vao) > 0:
                 # Bài đã phát hành: xưởng làm theo số đã ghi, không tính lại.
                 hs = _f(c.he_so_quy_doi) or hs
                 ket[c.id].update(vao=_f(c.so_luong_vao), ra=_f(c.so_luong_ra), hao=_f(c.hao_hut),
@@ -2174,31 +1981,6 @@ class BaiGhepService:
         self.repo.commit()
 
     # ================= DTO cho router =================
-
-    def list_rows(self) -> list[dict]:
-        bgs = self.repo.list()
-        lsx_map = self.repo.lsx_by_ids([tv.lsx_id for bg in bgs for tv in bg.thanh_viens])
-        giay = self._giay_names({bg.giay_id for bg in bgs})
-        out = []
-        for bg in bgs:
-            so_to = self.tinh_so_to(bg, lsx_map)
-            out.append({
-                "id": bg.id, "ma": bg.ma, "ten": bg.ten,
-                "han_hoan_thanh_sx": bg.han_hoan_thanh_sx,
-                "han_giao_khach": _han_giao_som(bg, lsx_map),
-                "is_rush": bool(bg.is_rush), "nguoi_phu_trach_id": bg.nguoi_phu_trach_id,
-                "trang_thai": bg.trang_thai,
-                "so_lsx": len(bg.thanh_viens),
-                "giay_ten": giay.get(bg.giay_id),
-                "kho_in": _kho(bg.kho_in_dai, bg.kho_in_rong),
-                "so_to_tot": so_to["so_to_tot"], "tong_to": so_to["tong_to"],
-                "hao_de_xuat": so_to["hao_de_xuat"],
-                "to_nguyen_can": so_to["to_nguyen_can"],
-                "so_buoc_chung": so_to["so_buoc_chung"],
-                "han_in_muon_nhat": so_to["han_in_muon_nhat"],
-                "so_canh_bao": len(self.canh_bao_cua(bg, lsx_map, so_to)),
-            })
-        return out
 
     def detail_dict(self, bg: BaiGhep) -> dict:
         lsx_map = self._lsx_map(bg)

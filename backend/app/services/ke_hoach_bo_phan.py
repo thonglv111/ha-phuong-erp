@@ -154,7 +154,7 @@ class KeHoachBoPhanService:
         mà các dòng nhắc tới (máy đã giao hoặc máy theo báo giá ở tổ khác)."""
         cd_cua = self._cong_doan_cua(viec)
         lenh = self.repo.lenh(v.lsx_id for v in viec if v.lsx_id)
-        bai = self.repo.ma_bai(v.bai_ghep_id for v in viec if v.bai_ghep_id)
+        bai = self.repo.bai(v.bai_ghep_id for v in viec if v.bai_ghep_id)
         may_ten = {m.id: m for m in may_bp}
         # Ngoặc bắt buộc: `-` ưu tiên hơn `|`, thiếu ngoặc thì máy của bộ phận lọt vào "máy ngoài".
         ngoai = self.repo.may(({v.may_id for v in viec} | {g for _c, g in cd_cua.values()})
@@ -174,14 +174,17 @@ class KeHoachBoPhanService:
             may_chon, nhom_chon = lua_chon[k]
             l = lenh.get(v.lsx_id) if v.lsx_id else None
             qc = v.quy_cach_json or {}
-            giay = qc.get("giay")
+            b = bai.get(v.bai_ghep_id) if v.bai_ghep_id else None
+            # Dòng của bài: giấy đọc từ bài, sản phẩm là mã các lệnh trong bài, hạn là hạn gần nhất.
+            giay = (b and b["giay"]) or qc.get("giay")
+            han = l[2] if l else b["han"] if b else None
             ds.append({
                 "id": v.id, "version": v.version,
                 "lsx_id": v.lsx_id, "lsx_ma": l[0].ma if l else None,
-                "lsx_ten": l[0].ten if l else None,
-                "bai_ghep_id": v.bai_ghep_id, "bai_ghep_ma": bai.get(v.bai_ghep_id),
+                "lsx_ten": l[0].ten if l else (" ".join(b["lenh"]) or None) if b else None,
+                "bai_ghep_id": v.bai_ghep_id, "bai_ghep_ma": b["ma"] if b else None,
                 "khach_hang": l[1] if l else None,
-                "han_giao": l[2].isoformat() if l and l[2] else None,
+                "han_giao": han.isoformat() if han else None,
                 "ten_cong_doan": v.ten_cong_doan, "nhom_cong_doan": v.nhom_cong_doan,
                 "so_luong_vao": float(v.so_luong_vao) if v.so_luong_vao is not None else None,
                 "so_luong_ra": float(v.so_luong_ra) if v.so_luong_ra is not None else None,
@@ -191,7 +194,7 @@ class KeHoachBoPhanService:
                 # Giấy của thẻ quy cách (`snapshot.the_quy_cach`): một tên, hoặc danh sách khi lệnh có
                 # nhiều mã giấy — luôn trả danh sách. Định lượng (gsm) chỉ có khi một giấy.
                 "giay": [giay] if isinstance(giay, str) else [g for g in (giay or []) if g],
-                "dinh_luong": qc.get("dinh_luong"),
+                "dinh_luong": b["gsm"] if b and b["giay"] else qc.get("dinh_luong"),
                 # Ghi chú kế hoạch đang có (việc vừa rút về thì hộp Giao điền sẵn để sửa).
                 "ghi_chu_ke_hoach": v.ghi_chu_ke_hoach,
                 "may_id": v.may_id, "may_goi_y_id": goi_y,

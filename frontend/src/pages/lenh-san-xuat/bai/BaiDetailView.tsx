@@ -3,7 +3,7 @@
 // từng lệnh con. Mọi con số do máy chủ tính, màn không tự tính lại.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ApiError, api, type BaiGhep2VatTuHieuLuc, type BaiGhepSoDo, type KhuonChonDuoc, type LsxDetail, type LsxTrangThai,
+  ApiError, api, type BaiGhep2VatTuHieuLuc, type BaiGhepSoDo, type LsxDetail, type LsxTrangThai,
 } from "../../../api/client";
 import { lsxGhepApi, type BaiThieu, type BaiTrongLenh } from "../../../api/lsxGhep";
 import { useCan } from "../../../auth/permissions";
@@ -15,7 +15,6 @@ import { EmptyState } from "../../../components/EmptyState";
 import { Icon } from "../../../components/Icons";
 import { keVatTuBaiGhep } from "../../baiGhep2VatTu";
 import { BangLoi, TrangThaiPill, classHan, ngay, num } from "../../keHoachSxShared";
-import { tickConLaCuaNguoiKhac } from "../../lsxBuoc";
 import { LsxVatTuPanel } from "../../LsxVatTuPanel";
 import { bangKeVatTu } from "../../lsxVatTu";
 import { useNapTenDonVi } from "../../tenDonVi";
@@ -27,6 +26,7 @@ import { bodyBuoc, nhapTuBuoc, type NhapBuoc } from "./nhapBuoc";
 import { TabChung } from "./TabChung";
 import { TabQuyCach } from "./TabQuyCach";
 import { DauLenh, NhatKyBai, TepCuaLenh } from "./TabTepNhatKy";
+import { useThayDoiMoi } from "./useThayDoiMoi";
 import "../../bai-ghep.css";
 
 const TABS = [
@@ -43,7 +43,6 @@ interface DuLieu {
   sd: BaiGhepSoDo;
   vt: BaiGhep2VatTuHieuLuc | null;
   lenhs: LsxDetail[];
-  khuon: Record<string, KhuonChonDuoc[]>;
 }
 
 type Hoi = { kieu: "roi"; lam: () => void } | { kieu: "tan"; lsxId: number; ma: string };
@@ -57,12 +56,8 @@ async function napBai(token: string, id: number): Promise<DuLieu> {
     lsxGhepApi.vatTu(token, id).catch(() => null),
   ]);
   sd.gop.sort((a, b) => a.thu_tu - b.thu_tu);
-  const canKhuon = sd.gop.filter((g) => g.requires_tooling);
-  const [lenhs, khuon] = await Promise.all([
-    Promise.all(d.thanh_vien.map((t) => api.lsx.get(token, t.lsx_id))),
-    Promise.all(canKhuon.map((g) => lsxGhepApi.khuon(token, id, g.tooling_types ?? [], g.khuon_ids ?? []).catch(() => []))),
-  ]);
-  return { d, sd, vt, lenhs, khuon: Object.fromEntries(canKhuon.map((g, i) => [g.step_key, khuon[i]])) };
+  const lenhs = await Promise.all(d.thanh_vien.map((t) => api.lsx.get(token, t.lsx_id)));
+  return { d, sd, vt, lenhs };
 }
 
 export function BaiDetailView({
@@ -99,17 +94,21 @@ export function BaiDetailView({
   const [tieuDiem, setTieuDiem] = useState<{ id: string } | null>(null);
   const [soDo, setSoDo] = useState(false);
   const [hoi, setHoi] = useState<Hoi | null>(null);
-  const [dangRut, setDangRut] = useState(false);
+  /** id lệnh đang rút. */
+  const [dangRut, setDangRut] = useState<number | null>(null);
   const [dangDoi, setDangDoi] = useState(false);
+
+  const { coMoi, danhDauXem, tuLam } = useThayDoiMoi(eventTick);
 
   /** Nhận bản của máy chủ và bỏ mọi chỗ đang sửa. */
   const nhanDl = useCallback((x: DuLieu) => {
+    danhDauXem();
     setDl(x);
     setN(nhapTuBai(x.d));
     setNBuoc({});
     setNLenh({});
     setLanVe((v) => v + 1);
-  }, []);
+  }, [danhDauXem]);
   // Chỉ nhận lần nạp mới nhất: lần cũ về muộn sẽ đè mất chỗ người dùng vừa gõ.
   const luotNap = useRef(0);
   const nap = useCallback(async () => {
@@ -132,24 +131,12 @@ export function BaiDetailView({
   useEffect(() => {
     if (!dl || daBaoMo.current) return;
     daBaoMo.current = true;
+    tuLam();   // máy chủ báo lại cho chính mình, đừng tưởng người khác vừa sửa
     dl.d.thanh_vien.forEach((t) => onDaMo(t.lsx_id));
-  }, [dl, onDaMo]);
+  }, [dl, onDaMo, tuLam]);
 
-  // Báo có người khác vừa sửa, cùng luật với trang lệnh.
-  const tickDaXem = useRef(eventTick);
-  const tuLamLuc = useRef(0);
-  const coMoi = tickConLaCuaNguoiKhac(eventTick, tickDaXem.current, tuLamLuc.current, Date.now());
-  useEffect(() => {
-    if (!tickConLaCuaNguoiKhac(eventTick, tickDaXem.current, tuLamLuc.current, Date.now())) {
-      tickDaXem.current = Math.max(tickDaXem.current, eventTick);
-    }
-  }, [eventTick]);
-  useEffect(() => {
-    if (dl) tickDaXem.current = eventTick;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dl]);
   const daLam = () => {
-    tuLamLuc.current = Date.now();
+    tuLam();
     onChanged();
   };
 
@@ -210,7 +197,7 @@ export function BaiDetailView({
   const khoa = khoaCuaBai(d);
   const sanSang = d.trang_thai === "san_sang";
   const suaDuoc = canUpdate && !khoa && !sanSang;
-  const canSua = suaDuoc && !dangLuu && !dangRut && !dangDoi;
+  const canSua = suaDuoc && !dangLuu && dangRut == null && !dangDoi;
   const chan = lenhs.find((l) => nLenh[l.id]?.congDoan?.chan);
   const mauLenh = (id: number) => mauNhanh(d.thanh_vien.findIndex((t) => t.lsx_id === id));
   const roi = (lam: () => void) => (thayDoi ? setHoi({ kieu: "roi", lam }) : lam());
@@ -286,7 +273,7 @@ export function BaiDetailView({
 
   async function rut(lsxId: number, ma: string) {
     if (!token) return;
-    setDangRut(true);
+    setDangRut(lsxId);
     setLoi(null);
     try {
       const r = await lsxGhepApi.rut(token, baiId, lsxId);
@@ -300,7 +287,7 @@ export function BaiDetailView({
     } catch (e: unknown) {
       setLoi(cau(e));
     } finally {
-      setDangRut(false);
+      setDangRut(null);
       setHoi(null);
     }
   }
@@ -397,7 +384,7 @@ export function BaiDetailView({
           <Icon name="lock" size={14} />
           <span>{khoa.chu}</span>
           {navigate && can(khoa.man === "xep-lich" ? "xep_lich" : "ke_hoach_vat_tu", "read") && (
-            <button type="button" className="khsx-xlink" onClick={() => navigate(khoa.man)}>{khoa.nut}</button>
+            <button type="button" className="khsx-xlink" onClick={() => navigate(khoa.man, khoa.man === "xep-lich" ? { xepLichTab: "da_day" } : { focusLsxMa: d.ma })}>{khoa.nut}</button>
           )}
         </div>
       )}
@@ -422,7 +409,7 @@ export function BaiDetailView({
                 )}
                 {sanSang && <Button variant="ghost" loading={dangDoi} onClick={() => void doiTrangThai("nhap")}>Mở lại để sửa</Button>}
                 {!sanSang && !thayDoi && (
-                  <Button variant="accent" loading={dangDoi} disabled={d.thieu.length > 0 || dangRut} onClick={() => void doiTrangThai("san_sang")}>
+                  <Button variant="accent" loading={dangDoi} disabled={d.thieu.length > 0 || dangRut != null} onClick={() => void doiTrangThai("san_sang")}>
                     Sẵn sàng lập kế hoạch
                   </Button>
                 )}
@@ -444,7 +431,7 @@ export function BaiDetailView({
         )}
         <div className="khsx-topbar__metrics-grid">
           {oSo("Số lệnh", d.thanh_vien.length, "lệnh")}
-          {oSo("Vào máy", d.so_to.so_to_tot, "tờ in", true)}
+          {oSo("Vào máy", d.so_to.tong_to, "tờ in", true)}
           {oSo("Giấy nguyên", d.so_to.to_nguyen_can, "tờ")}
           {oSo("Con trên tờ in", tongCon, "con")}
           {oSo("Công đoạn", soBuoc, "bước")}
@@ -488,6 +475,8 @@ export function BaiDetailView({
                 lenhs={lenhs}
                 n={n}
                 canSua={canSua}
+                coRut={suaDuoc}
+                dangRut={dangRut}
                 onSua={(p) => setN((cu) => cu && { ...cu, ...p })}
                 onMoLenh={moLenh}
                 onRut={(id, ma) => (d.thanh_vien.length <= 2
@@ -547,9 +536,10 @@ export function BaiDetailView({
                       <EmptyState icon="workflow" inline title="Chưa có bước nào làm chung" sub={d.loi_in ?? undefined} />
                     ) : (
                       <BangBuocChung
+                        token={token}
+                        baiId={baiId}
                         gop={sd.gop}
                         nhap={nBuoc}
-                        khuon={dl.khuon}
                         danhMuc={danhMuc}
                         canUpdate={canSua}
                         mo={moChung}
@@ -633,7 +623,7 @@ export function BaiDetailView({
         confirmLabel="Rút và tan bài"
         cancelLabel="Thôi"
         danger
-        busy={dangRut}
+        busy={dangRut != null}
         onConfirm={() => {
           if (hoi?.kieu === "tan") void rut(hoi.lsxId, hoi.ma);
         }}

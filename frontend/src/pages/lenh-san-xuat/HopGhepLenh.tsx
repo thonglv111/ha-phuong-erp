@@ -20,7 +20,7 @@ export function HopGhepLenh({ nguoi, soLenh, maBai, ban, loi, onGhep, onDong }: 
     <ConfirmDialog
       open
       title={maBai ? `Ghép thêm ${soLenh} lệnh vào ${maBai}` : `Ghép ${soLenh} lệnh thành một bài`}
-      message="Các lệnh đang thuộc nhiều người. Chọn người phụ trách bài, mọi lệnh trong bài sẽ chuyển sang người này."
+      message="Các lệnh chưa cùng một người phụ trách. Chọn người phụ trách bài, mọi lệnh trong bài sẽ chuyển sang người này."
       confirmLabel="Ghép"
       cancelLabel="Thôi"
       busy={ban}

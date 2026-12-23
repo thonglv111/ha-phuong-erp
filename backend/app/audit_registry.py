@@ -161,7 +161,7 @@ _HD += _dong("san_xuat", "thue_gia_cong", {
     "tgc_hoan_tat": "Hoàn tất dòng đơn gia công",
     "tgc_mo_hoan_tat": "Mở lại dòng đơn gia công đã hoàn tất",
 })
-_HD += _dong("san_xuat", "bai_ghep_2", {
+_HD += _dong("san_xuat", "san_xuat", {
     "tao_bai_ghep": "Tạo bài ghép",
     "sua_bai_ghep": "Sửa bài ghép",
     "xoa_bai_ghep": "Xoá bài ghép",

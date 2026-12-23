@@ -119,5 +119,6 @@ def _bao_nguoi_phu_trach(db, bg, ma_lenh: str, so_don: str) -> None:
     NotificationRepository(db).add(
         user_id=nguoi, loai="don_huy_con_lenh",
         tieu_de=f"Đơn {so_don} đã huỷ, {ma_lenh} còn trong {bg.ma}",
-        noi_dung="Bài đang giữ chỗ vật tư. Nhả giữ chỗ rồi rút lệnh khỏi bài.")
+        noi_dung="Bài đang giữ chỗ vật tư. Nhả giữ chỗ rồi rút lệnh khỏi bài.",
+        link_loai="bai_ghep", link_id=bg.id)
     hub.publish(nguoi, {"type": "notification_new"})

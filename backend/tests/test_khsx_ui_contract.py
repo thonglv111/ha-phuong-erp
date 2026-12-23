@@ -121,30 +121,27 @@ def test_drawer_doi_dau_viec_cap_nhat_dinh_muc_va_thoi_gian_live() -> None:
 
 
 def test_so_do_bai_ghep_ve_routing_day_du_va_mot_cua_ghi() -> None:
-    """Sơ đồ bài ghép: routing ĐẦY ĐỦ từng lệnh, bước chung do NGƯỜI khai, mọi cửa ghi đẩy lên cha.
+    """Sơ đồ bài ghép: routing ĐẦY ĐỦ từng lệnh, bước chung do MÁY gộp, mọi cửa ghi nằm ở trang cha.
 
     Máy/giấy/khổ mà đặt thêm form trong sơ đồ là hai form cùng một dữ liệu, mỗi form một dirty
-    state — mầm lệch. Gộp/tách cũng vậy: sơ đồ chỉ gọi callback, cha mới gọi API và `apply()` kết
-    quả, nhờ đó bảng thành viên và sơ đồ cùng nhận số mới trong một nhịp.
+    state — mầm lệch. Sơ đồ chỉ gọi callback mở lệnh, mở bước; trang cha mới gọi API.
     """
     # Màn Bài ghép cũ (`BaiGhepPage`/`BaiGhepDetailView`/`BaiGhepSoDo`) gỡ 18/08/2026 — hợp đồng
-    # chuyển sang cặp `BaiGhep2Page` (cha, giữ mọi cửa ghi) + `BaiGhepDagCanvas` (sơ đồ, chỉ vẽ).
+    # chuyển sang cặp trang cha + `BaiGhepDagCanvas`. Từ 12/2026 trang cha là `bai/BaiDetailView`.
     sd = (DRAWER.parents[1] / "components" / "BaiGhepDagCanvas.tsx").read_text(encoding="utf-8")
-    page = (DRAWER.parent / "BaiGhep2Page.tsx").read_text(encoding="utf-8")
+    page = (DRAWER.parent / "lenh-san-xuat" / "bai" / "BaiDetailView.tsx").read_text(encoding="utf-8")
 
     # KHÔNG tự đúc node in chung: ghép bài chung cả CTP/cán/bế, chọn bước nào là việc của người.
     assert "IN CHUNG TỜ" not in sd
     assert "n.buoc.map" in sd                        # vẽ routing đầy đủ của từng lệnh
-    assert "gop_duoc" in sd                          # bước bị đè vẫn còn, chỉ mang thêm dấu
+    assert "deLen.has(" in sd                         # bước bị đè vẫn còn, chỉ mang thêm dấu
     assert "toa_step_key" in sd                      # điểm toả suy từ bước gộp cuối cùng
     assert "bgsd-node--ngoai" in sd                  # tiền nhiệm ngoài bài → node bóng mờ
     assert "onMoLenh" in sd                          # nhánh chỉ đọc, bấm là điều hướng
-    # Chọn → gộp → tách, và kiểm vòng hỏi TRƯỚC khi cho bấm.
-    assert "onGop" in sd and "onTach" in sd
-    assert "onHoiUngVien" in sd
+    # Máy tự gộp (spec 2026-12-23 mục 6): trang cha không còn mở cửa gộp, tách bằng tay.
+    assert "onGop" not in page and "onTach" not in page
     # Sơ đồ KHÔNG tự gọi API ghi — chỉ đẩy lên cha, để bảng thành viên và sơ đồ nhận số mới cùng nhịp.
-    for cua_ghi in ("api.baiGhep2.update", "api.baiGhep2.gop", "api.baiGhep2.tach",
-                    "api.baiGhep2.luuBuocChung"):
+    for cua_ghi in ("lsxGhepApi.luuBai", "lsxGhepApi.suaBuoc", "lsxGhepApi.rut"):
         assert cua_ghi not in sd, f"{cua_ghi} phải gọi ở cha, không gọi trong sơ đồ"
         assert cua_ghi in page, f"{cua_ghi} biến mất khỏi màn cha — cửa ghi bị gỡ mất"
     assert "BaiGhepDagCanvas" in page

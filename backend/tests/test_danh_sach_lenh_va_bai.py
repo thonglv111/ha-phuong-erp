@@ -14,6 +14,7 @@ from app.models.module_notification import ModuleNotification
 from app.models.role import SCOPE_ALL, SCOPE_OWN
 from app.realtime import hub
 from app.repositories.rbac_repo import DepartmentRepository
+from app.van_ban import bo_dau
 from tests.test_duong_nong import _dem, _login
 from tests.test_giao_don_lam_lenh import SX_GIAO, SX_LAM, _nguoi
 from tests.test_giao_lenh import _don, _lenh
@@ -82,6 +83,7 @@ def test_cat_trang_theo_don_vi_va_bai_keo_du_lenh_con(client):
     # Tìm trúng MỘT lệnh con thì ra cả bài.
     r = _ds(client, h, tab="cho", q="Hộp con 2")
     assert [(x["ma"], len(x["con"])) for x in r["dong"]] == [("GB-DS-1", 3)]
+    assert [x["ma"] for x in _ds(client, h, tab="cho", q="hop CON 2")["dong"]] == ["GB-DS-1"], "gõ không dấu"
     # Ô chung của các lệnh con khác nhau thì để trống và liệt kê trong `nhieu`.
     bai = r["dong"][0]
     assert bai["ten"] is None and "ten" in bai["nhieu"]
@@ -250,6 +252,12 @@ def test_chua_co_lenh_va_tao(client):
     assert [x["so"] for x in k.json()] == [2]
     loc = client.get("/api/lsx/chua-co-lenh", headers=h, params={"customer_id": k.json()[0]["id"]})
     assert loc.json()["tong"] == 2
+
+    # Tìm không dấu cả ở dòng đơn chưa có lệnh.
+    ten = r.json()["dong"][0]["ten"]
+    for go in (bo_dau(ten), ten.upper(), "dh-ds-3"):
+        kq = client.get("/api/lsx/chua-co-lenh", headers=h, params={"q": go})
+        assert kq.json()["tong"] >= 1, go
 
     r = client.post("/api/lsx/tao-tu-dong-don", headers=h, json={"order_line_ids": d})
     assert r.status_code == 200, r.text

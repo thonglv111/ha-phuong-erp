@@ -141,6 +141,7 @@ export function LsxRoutingTable({
   onDirtyChange,
   dvChuoi,
   yeuCauMo,
+  onMoNgan,
   onDaMo,
   dauChuoi,
   giayId = null,
@@ -221,6 +222,8 @@ export function LsxRoutingTable({
   /** Màn cha xin mở ngăn của một bước (theo id bước) — vd bấm tên bước ở băng "Còn thiếu".
    *  `lan` đổi mỗi lần bấm để bấm lại cùng một bước vẫn mở được. */
   yeuCauMo?: { id: number; lan: number } | null;
+  /** Ngăn bước vừa mở: nơi gọi tải các danh sách chỉ ngăn mới cần. */
+  onMoNgan?: () => void;
   /** Đã mở xong — cha xoá yêu cầu, nếu không bảng dựng lại (đổi tab rồi quay về) lại tự mở. */
   onDaMo?: () => void;
 }) {
@@ -608,6 +611,10 @@ export function LsxRoutingTable({
     const el = e.currentTarget;
     setOMo((cu) => (cu?.key === r.key && cu.kieu === kieu ? null : { key: r.key, kieu, el, truoc: r }));
   }
+  const nganMo = moBuoc != null;
+  useEffect(() => {
+    if (nganMo) onMoNgan?.();
+  }, [nganMo, onMoNgan]);
   const dongO = useCallback(() => setOMo(null), []);
   const huyO = useCallback(() => {
     if (oMo) patch(oMo.key, oMo.truoc);

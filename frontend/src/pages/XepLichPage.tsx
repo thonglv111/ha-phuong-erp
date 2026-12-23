@@ -66,10 +66,12 @@ export function XepLichPage({
   eventTick = 0,
   onBadgeStale,
   navigate,
+  moTab,
 }: {
   eventTick?: number;
   onBadgeStale?: () => void;
   navigate?: (id: string, params?: Record<string, unknown>) => void;
+  moTab?: XlTab;
 }) {
   const { token } = useAuth();
   const can = useCan();
@@ -77,7 +79,7 @@ export function XepLichPage({
 
   // ---------------------------------------------------------------- tab + kỳ + lọc
   const [dau] = useState(docUrl);
-  const [tab, setTabGoc] = useState<XlTab>(dau.tab);
+  const [tab, setTabGoc] = useState<XlTab>(moTab ?? dau.tab);
   const choDay = tab === "cho_day";
   // Chờ đẩy lọc theo hạn giao, mặc định mọi thời gian. Đã đẩy lọc theo lúc đẩy; null = 30 ngày gần nhất
   // (máy chủ tự tính theo ngày hiện tại, nên để màn mở qua đêm vẫn thấy lệnh đẩy hôm nay).

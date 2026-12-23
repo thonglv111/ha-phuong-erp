@@ -31,6 +31,7 @@ from ...models.san_xuat_san_luong import (
     SanXuatKetQuaNhanh,
 )
 from ...repositories.don_vi_do_repo import DonViDoRepository, nhan_don_vi
+from ...repositories.san_xuat_repo import SanXuatRepository
 from ...repositories.san_xuat_san_luong_repo import SanXuatSanLuongRepository
 from ..gio_xuong import moc_tu_client, ve_gio_xuong, ve_utc_that
 from ..ky_luong_guard import ly_do_ky_luong_da_khoa
@@ -181,8 +182,10 @@ def _toa_san_luong(
     ket_qua: list[dict] = []
     now = _moc()
     phan = chia_theo_nhanh(tot, canh)
+    dich = {c.dich_cong_viec_id: repo.cong_viec(c.dich_cong_viec_id) for c in canh}
+    ma = SanXuatRepository(db).lsx_nhan({d.lsx_id for d in dich.values() if d is not None and d.lsx_id})
     for c in canh:
-        dich_cv = repo.cong_viec(c.dich_cong_viec_id)
+        dich_cv = dich[c.dich_cong_viec_id]
         if dich_cv is None or dich_cv.lsx_id is None or not c.ty_le_ghep or dich_cv.id in bo_qua:
             continue
         sl_nhanh = phan[c.id]
@@ -211,7 +214,7 @@ def _toa_san_luong(
         repo.flush()
         kq.ban_giao_id = bg.id
         ket_qua.append({
-            "lsx_id": dich_cv.lsx_id, "so_luong": sl_nhanh, "don_vi": don_vi_nhanh,
+            "lsx_id": dich_cv.lsx_id, "lsx_ma": ma.get(dich_cv.lsx_id, ("",))[0], "so_luong": sl_nhanh, "don_vi": don_vi_nhanh,
             "ban_giao_id": bg.id,
         })
     return ket_qua

@@ -31,11 +31,7 @@ MA_TRAN = FE / "components" / "PermissionMatrix.tsx"
 APP_SHELL = FE / "components" / "AppShell.tsx"
 
 #: Khoá có mục menu nhưng CỐ Ý không có dòng trong ma trận — kèm lý do.
-KHOA_KHONG_BAY_MA_TRAN: dict[str, str] = {
-    "bai_ghep_2":
-        "Mục 'Bài ghép' đang ẩn theo cờ `BAI_GHEP_ENABLED` (10/09/2026). Khoá vẫn khai trong "
-        "`MODULE_GROUPS`, chỉ bị `MODULE_DA_NGUNG` lọc khi cờ tắt — bật cờ là hiện lại cả hai đầu.",
-}
+KHOA_KHONG_BAY_MA_TRAN: dict[str, str] = {}
 
 #: Khoá có dòng trong ma trận nhưng KHÔNG có mục menu nào — kèm lý do.
 #:

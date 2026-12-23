@@ -86,7 +86,7 @@ export function chiTietO(m: MonCoBan, boKcs = false): string {
     case "dong_thieu":
       return `${boKcs ? "xưởng làm xong" : "đã đóng lệnh"}, thiếu ${so(Math.max(0, m.dat - m.co_hang))}${m.don_vi ? ` ${m.don_vi}` : ""}`;
     case "chua_xuong":
-      return "chờ Kế hoạch phát hành lệnh";
+      return m.lenh.some((x) => x.chua_giao) ? "lệnh chưa giao ai làm" : "chờ phát hành lệnh";
     default:
       return "chờ Kế hoạch lên lệnh";
   }

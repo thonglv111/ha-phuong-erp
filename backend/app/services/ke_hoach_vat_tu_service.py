@@ -1224,6 +1224,9 @@ class KeHoachVatTuService:
         self._chung_nap = self.bai_ghep_repo.buoc_chung_theo_bai(bai_ids)
         if bais:
             self._bg().nap_truoc(bai_ids, tv_ids, buoc_chung=self._chung_nap)
+            self._bg()._lsx_svc()._nap_cd(
+                cd.cong_doan_id for i in tv_ids if (l := lenh_map.get(i) or ngoai.get(i))
+                for cd in l.cong_doans)
         # Neo giấy bài = bước chung THẬT nhận giấy (`buoc_giay_bai`, cùng luật đường tự lập yêu cầu
         # khi phát hành): Ghi kẽm CTP đứng đầu tuyến bài (đơn vị `kem`) không phải bước lấy giấy.
         from .san_xuat.buoc_giay_bai import buoc_lay_giay_bai_lo
@@ -1237,6 +1240,8 @@ class KeHoachVatTuService:
             self._bai_ctx[bg.id] = lsx_map
             if not bg.giay_id:
                 continue
+            if not all(int(tv.so_con_tren_to or 0) > 0 for tv in bg.thanh_viens):
+                continue    # chưa đủ số con thì chưa có số giấy nào để cân đối
             so_to_dict = self._tinh_so_to(bg, lsx_map)
             # Khổ + số tờ của giấy bài (spec §4.2), cùng luật với dòng giấy của lệnh: khổ nguyên của
             # bài với `to_nguyen_can`; thiếu khổ nguyên thì khổ tờ in của bài với `tong_to`. Dẫn xuất,

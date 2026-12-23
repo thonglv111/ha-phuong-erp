@@ -19,8 +19,8 @@ const bai = {
   thanh_vien: [tv(11, 0), tv(12, 4)],
 } as unknown as BaiTrongLenh;
 
-const ve = (canSua: boolean) => render(
-  <TabChung d={bai} lenhs={[] as LsxDetail[]} n={nhapTuBai(bai)} canSua={canSua}
+const ve = (canSua: boolean, dangRut: number | null = null) => render(
+  <TabChung d={bai} lenhs={[] as LsxDetail[]} n={nhapTuBai(bai)} canSua={canSua} coRut={canSua || dangRut != null} dangRut={dangRut}
     onSua={vi.fn()} onMoLenh={vi.fn()} onRut={vi.fn()} />);
 
 describe("trang bài ghép", () => {
@@ -43,6 +43,15 @@ describe("trang bài ghép", () => {
     ve(false);
     expect(screen.queryByRole("textbox", { name: /Số con/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Rút/ })).toBeNull();
+  });
+
+  it("đang rút: dòng đó báo đang chạy, mọi nút Rút khoá", () => {
+    ve(false, 11);
+    const nut = screen.getByLabelText("Rút LSX-11 khỏi bài") as HTMLButtonElement;
+    expect(nut.textContent).toBe("Đang rút");
+    expect(nut.disabled).toBe(true);
+    const kia = screen.getByLabelText("Rút LSX-12 khỏi bài") as HTMLButtonElement;
+    expect([kia.textContent, kia.disabled]).toEqual(["Rút", true]);
   });
 
   it("lưu chỉ gửi trường đã đổi", () => {

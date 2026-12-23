@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { useTat, useTenNhomNhanSu } from "../auth/permissions";
 import logoUrl from "../assets/sao-viet-nhat-logo-mark.png";
-import { BAI_GHEP_ENABLED, VOUCHER_PAGE_LABEL } from "../constants/features";
+import { VOUCHER_PAGE_LABEL } from "../constants/features";
 import { Icon, type IconName } from "./Icons";
 import { useLaDienThoai } from "../utils/dienThoai";
 import { boDau, khopGanDung } from "../utils/timGanDung";
@@ -130,15 +130,6 @@ export const NAV: NavSection[] = [
       // Đứng ngay sau Kế hoạch SX vì nó là bước kế tiếp của cùng một người: lệnh chốt xong thì hỏi
       // "còn thiếu vật tư gì, hôm nào phải đặt".
       { id: "ke-hoach-vat-tu", label: "Kế hoạch vật tư", icon: "scale", module: "ke_hoach_vat_tu" },
-      // Màn bài ghép cũ gỡ 18/08/2026. Id đường dẫn giữ `bai-ghep-2` (đổi id là hỏng dấu trang
-      // người dùng đã lưu + bản đồ badge), NHÃN là "Bài ghép" — người dùng chỉ còn một màn.
-      // TẠM ẨN 10/09/2026 theo cờ `BAI_GHEP_ENABLED` — spread rỗng chứ KHÔNG xoá dòng, để bật lại
-      // là đổi đúng một chữ ở `constants/features.ts`. Ẩn mục menu cũng khoá luôn route: bảng
-      // `MODULES_BY_NAV_ID` dựng từ chính `NAV` này, mất mục thì AppShell coi `bai-ghep-2` là màn
-      // không có quyền.
-      ...(BAI_GHEP_ENABLED
-        ? [{ id: "bai-ghep-2", label: "Bài ghép", icon: "layers", module: "bai_ghep_2" } as NavItem]
-        : []),
       // Xếp lịch — bàn cấp LỆNH SẢN XUẤT, màn xếp lịch DUY NHẤT của hệ. Bàn theo công đoạn
       // (`xep-lich-cong-doan-2` / `xep_lich_2`, ẩn từ 10/09/2026) xoá hẳn 18/09/2026; khoá quyền
       // bỏ đánh số về `xep_lich`, mg `0314` chép quyền của `xep_lich_3` sang nên không ai mất

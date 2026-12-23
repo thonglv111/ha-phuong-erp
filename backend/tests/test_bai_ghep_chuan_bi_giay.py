@@ -16,6 +16,7 @@ from app.models.phieu_tinh_gia import PhieuThanhPhan, PhieuThanhPham, PhieuTinhG
 from app.models.vat_lieu_kho import GiayNguyen
 from app.services.kho_giay import kg_tu_to
 from app.services.san_xuat.buoc_giay_bai import buoc_lay_giay_bai_lo
+from tests.ho_tro_buoc_chung import gop_buoc
 from tests.test_bai_ghep_service import bg_svc  # noqa: F401 — fixture dùng chung
 from tests.test_ke_hoach_vat_tu import svc  # noqa: F401
 from tests.test_ke_hoach_vat_tu_buoc_dau import _khoa_giay
@@ -85,7 +86,7 @@ def _chung(db, bg) -> list[BaiGhepCongDoan]:
 
 def _gop_in(db, bg_svc, lsx_svc, admin, bg, a, b):
     a, b = lsx_svc.get(a.id), lsx_svc.get(b.id)
-    return bg_svc.gop(bai_ghep_id=bg.id, step_keys=[_theo(db, a, "CD-IN-BG").step_key,
+    return gop_buoc(bg_svc, bai_ghep_id=bg.id, step_keys=[_theo(db, a, "CD-IN-BG").step_key,
                                                     _theo(db, b, "CD-IN-BG").step_key], actor=admin)
 
 
@@ -125,17 +126,6 @@ def test_buoc_lay_giay_bai_la_buoc_chung_dau(db, orders, lsx_svc, bg_svc, admin,
 
     chung = _chung(db, bg)
     assert buoc_lay_giay_bai_lo(db, {bg.id: chung})[bg.id].id == chung[0].id
-
-
-def test_tach_in_chung_go_luon_khau_chung(db, orders, lsx_svc, bg_svc, admin, customer):
-    a, b = _hai_lenh(db, orders, lsx_svc, admin, customer)
-    bg = bg_svc.tao(lsx_ids=[a.id, b.id], actor=admin)
-    _gop_in(db, bg_svc, lsx_svc, admin, bg, a, b)
-    in_chung = _chung(db, bg)[-1]
-
-    bg_svc.tach(bai_ghep_id=bg.id, gang_step_key=in_chung.step_key, actor=admin)
-
-    assert _chung(db, bg) == []
 
 
 def test_lenh_roi_bai_dung_lai_khau_rieng(db, orders, lsx_svc, bg_svc, admin, customer):

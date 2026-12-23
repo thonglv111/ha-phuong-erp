@@ -108,9 +108,7 @@ MODULES: list[tuple[str, str]] = [
     # Sản xuất tại xưởng (15/12/2026, chỉ In Hà Phương, phân hệ `san_xuat_tai_xuong`): một mục thay Kế hoạch và Việc của tổ.
     ("san_xuat_xuong", "Sản xuất tại xưởng"),
     ("ke_hoach_vat_tu", "Kế hoạch vật tư"),
-    # Khoá `bai_ghep` (màn cũ) gỡ 18/08/2026 — mg `0216` chép quyền sang `bai_ghep_2` rồi xoá.
-    # Khoá giữ hậu tố "_2" để khỏi phải đổi khoá trong DB; NHÃN là "Bài ghép", đây là màn duy nhất.
-    ("bai_ghep_2", "Bài ghép"),
+    # Khoá `bai_ghep_2` gỡ 23/12/2026 (mg `0535`): bài ghép làm trong Lệnh sản xuất, theo quyền `san_xuat`.
     # Xếp lịch — bàn cấp LỆNH SẢN XUẤT, màn xếp lịch DUY NHẤT của hệ.
     # Ba đời khoá đã đi qua đây: `xep_lich` (màn cũ, gỡ 19/08/2026 — mg `0219`) → `xep_lich_2`
     # (bàn theo công đoạn, xoá hẳn 18/09/2026) → `xep_lich_3` (bàn cấp lệnh, 10/09/2026). Chủ dự
@@ -144,7 +142,7 @@ MODULES: list[tuple[str, str]] = [
     # đó là bàn của người LẬP lệnh (có nút ghi, sửa routing). Màn này là bàn của người TRA CỨU:
     # hồ sơ một lệnh xuyên suốt tới KCS · nhập kho · giao hàng, không một nút ghi nào. Hai vai
     # trò khác nhau nên phải khác TÊN, còn KHOÁ giữ nguyên `lenh_san_xuat` (đã seed + mg 0246 +
-    # test bám) — cùng lối `bai_ghep_2` mang nhãn "Bài ghép". `seed_modules` tự đồng bộ nhãn.
+    # test bám). `seed_modules` tự đồng bộ nhãn.
     ("lenh_san_xuat", "Hồ sơ lệnh sản xuất"),
     ("theo_doi_san_xuat", "Theo dõi sản xuất"),
     # Kỹ thuật máy (12/08/2026) gộp Sửa chữa + Bảo trì vì "cùng một người làm cả hai việc". Lý do
@@ -552,7 +550,6 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "lenh_san_xuat": _read(SCOPE_ALL),
             "theo_doi_san_xuat": _read(SCOPE_ALL),
             "ke_hoach_vat_tu": _rcu(SCOPE_ALL),
-            "bai_ghep_2": _rcu(SCOPE_ALL),
             # Thuê gia công (Q7 13/11/2026): Kế hoạch SX đặt, giao, nhận, huỷ — đủ năm ô.
             "thue_gia_cong": {**_rcu(SCOPE_ALL), "can_cancel": True, "can_handover": True},
             # can_approve = phát hành lịch. `can_approve_exception` (duyệt ngoại lệ — bỏ qua cảnh
@@ -600,7 +597,6 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             # THỂ bỏ tick, không phải để tự ý cắt quyền của người đang làm — muốn siết thì bỏ tick
             # trên ma trận, đó là quyết định của chủ chốt chứ không phải của seed.
             "ke_hoach_vat_tu": _read(SCOPE_ALL),
-            "bai_ghep_2": _read(SCOPE_ALL),
             "xep_lich": _read(SCOPE_ALL),
             # Tổ trưởng vẫn cần ĐỌC danh mục máy (đổ danh sách máy ở màn của tổ), không sửa.
             "dm_thiet_bi": _read(SCOPE_ALL),
@@ -650,7 +646,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
         # Tất cả theo luật cấp quyền, như vai Tổ trưởng SX.
         {"dashboard": _read(SCOPE_OWN), "san_xuat": _read(SCOPE_ALL),
          "lenh_san_xuat": _read(SCOPE_ALL), "theo_doi_san_xuat": _read(SCOPE_ALL),
-         "ke_hoach_vat_tu": _read(SCOPE_ALL), "bai_ghep_2": _read(SCOPE_ALL),
+         "ke_hoach_vat_tu": _read(SCOPE_ALL),
          "xep_lich": _read(SCOPE_ALL),
          # Thợ đứng máy là người ĐẦU TIÊN biết máy hỏng: cho gửi yêu cầu + sửa lại yêu cầu của
          # mình (khi chưa ai tiếp nhận). `read` để trống mắt thấy người khác đã báo cùng cái máy
@@ -668,7 +664,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
         {"dashboard": _read(SCOPE_OWN), "san_xuat": _read(SCOPE_ALL),
          # Scope rộng hơn giữa `san_xuat` (all, không có `don_hang_ban`) = all.
          "lenh_san_xuat": _read(SCOPE_ALL), "theo_doi_san_xuat": _read(SCOPE_ALL),
-         "ke_hoach_vat_tu": _read(SCOPE_ALL), "bai_ghep_2": _read(SCOPE_ALL),
+         "ke_hoach_vat_tu": _read(SCOPE_ALL),
          "xep_lich": _read(SCOPE_ALL),
          "kcs": dict(can_read=True, can_create=True, can_update=False, can_delete=False,
                      scope=SCOPE_ALL),
@@ -778,7 +774,6 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             # Giữ nguyên mức cũ khi tách khoá (17/08/2026). Kho là bên đọc Kế hoạch vật tư nhiều
             # nhất — bảng cân đối nói hôm nào phải có giấy gì, đúng việc của người giữ kho.
             "ke_hoach_vat_tu": _read(SCOPE_ALL),
-            "bai_ghep_2": _read(SCOPE_ALL),
             "xep_lich": _read(SCOPE_ALL),
             # Kho là nơi phát hiện tồn chạm ngưỡng ⇒ nơi đề nghị mua bù.
             "yeu_cau_mua_hang": _ycmh_lap(SCOPE_ALL),
@@ -802,7 +797,6 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "lenh_san_xuat": _read(SCOPE_ALL),
             "theo_doi_san_xuat": _read(SCOPE_ALL),
             "ke_hoach_vat_tu": _read(SCOPE_ALL),
-            "bai_ghep_2": _read(SCOPE_ALL),
             "xep_lich": _read(SCOPE_ALL),
             "yeu_cau_mua_hang": _ycmh_lap(SCOPE_ALL),
         },
@@ -904,7 +898,6 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "lenh_san_xuat": _read(SCOPE_ALL),
             "theo_doi_san_xuat": _read(SCOPE_ALL),
             "ke_hoach_vat_tu": _rcu(SCOPE_ALL),
-            "bai_ghep_2": _rcu(SCOPE_ALL),
             "xep_lich": _rcu(SCOPE_ALL),
             "yeu_cau_mua_hang": _ycmh_lap(SCOPE_OWN),
         },
@@ -923,7 +916,6 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "lenh_san_xuat": _read(SCOPE_ALL),
             "theo_doi_san_xuat": _read(SCOPE_ALL),
             "ke_hoach_vat_tu": _full(SCOPE_ALL),
-            "bai_ghep_2": _full(SCOPE_ALL),
             "xep_lich": _full(SCOPE_ALL),
             # Quản lý XEM được phiếu sửa chữa / bảo trì (máy nào đang nằm, ai đang sửa) nhưng KHÔNG
             # nhập hộ — nhập hộ là mở đường cho phiếu ghi sai người làm.

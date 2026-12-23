@@ -297,6 +297,10 @@ def test_huy_don_bai_dang_giu_cho_thi_lenh_nam_lai_va_bao_nguoi_phu_trach(client
     assert r.json()["canh_bao_huy"] == [
         f"{ma} còn trong {bai['ma']}. Bài đang giữ chỗ vật tư, nhả chỗ rồi rút lệnh."
         for ma in ("LSX-GB-1", "LSX-GB-2")]
+    # Bấm dòng báo ở chuông là mở thẳng bài đang vướng.
+    chuong = client.get("/api/module-notifications/chuong", headers=h).json()["dong"]
+    dich = [d["dich"] for d in chuong if "còn trong" in d["cau"]]
+    assert dich and all(d["kenh"] == "san_xuat" and d["params"] == {"openBaiGhepId": bai["id"]} for d in dich)
     db = SessionLocal()
     try:
         assert db.get(BaiGhep, bai["id"]).giu_cho_bat is True
