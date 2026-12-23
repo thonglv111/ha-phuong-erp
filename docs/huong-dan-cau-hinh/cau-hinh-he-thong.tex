@@ -328,6 +328,9 @@ sửa thì phạm vi của dòng phải là \oo{Tất cả}.
 \oo{Chốt kỳ công / Mở lại kỳ}: việc hằng tháng của người quản lý công, không phải cấu hình.
 \item \oo{Duyệt máy chấm công}: mở tab \oo{Máy chấm công}, duyệt và thu hồi máy chấm công của nhân viên
 (mục \ref{nhan-su-may-cham-cong}).
+\item \oo{Xem ảnh chấm công, thu hồi ngày công}: xem ảnh khuôn mặt lúc chấm của người khác trong phạm vi và thu hồi ngày công
+chấm sai (mục \ref{nhan-su-anh-cham-cong}). Lúc đầu không vai nào có quyền này, phải tự bật, và bật kèm \oo{Xem Nhật ký
+chấm công} thì người đó mới có chỗ mở ảnh.
 \end{itemize}
 
 \canh{0.42}{3d-diem-them.png}{%
@@ -509,6 +512,100 @@ iPhone: bấm \oo{Cài TestFlight} nếu máy chưa có, sau đó bấm \oo{Mở
 \q{Chưa có bản iPhone}.
 
 Mở app, đăng nhập bằng tài khoản của bạn như thường. Lần chấm đầu trong app, điện thoại tự thành máy chấm công của bạn.}
+
+\Needspace*{18\baselineskip}
+\subsection{Chấm công kèm ảnh khuôn mặt}\label{nhan-su-anh-cham-cong}
+
+\begin{boicanh}
+Máy chấm công khoá được điện thoại, nhưng người vắng vẫn có thể đưa điện thoại cho đồng nghiệp bấm giúp. Mỗi lượt
+\oo{Vào}, \oo{Ra} vì vậy kèm một ảnh khuôn mặt. Phần mềm so ảnh với khuôn mặt đã đăng ký rồi gắn nhãn cho lượt đáng
+ngờ. Nhãn không chặn chấm công, không chặn chốt công: người của phòng nhân sự xem ảnh rồi quyết định.
+\end{boicanh}
+
+Không phải khai gì trước. Chỉ cần bật quyền \oo{Xem ảnh chấm công, thu hồi ngày công} cho người xem ảnh
+(mục \ref{nhan-su-cham-cong}). Ảnh chấm đầu tiên rõ mặt của mỗi người tự thành ảnh đăng ký.
+
+\paragraph{Nhân viên chấm công.} Bấm nút chấm thì màn chụp mở ra. Lần đầu, trình duyệt hỏi quyền dùng camera, nhân viên
+bấm cho phép.
+
+\par\noindent
+\begin{minipage}[t]{0.25\linewidth}\vspace{0pt}\khung{\linewidth}{3e-chup.png}\end{minipage}\hfill
+\begin{minipage}[t]{0.25\linewidth}\vspace{0pt}\khung{\linewidth}{3e-chup-xong.png}\end{minipage}\hfill
+\begin{minipage}[t]{0.45\linewidth}\vspace{0pt}\setlength{\parskip}{0.5em}%
+Đưa mặt vào vòng tròn. Dòng chữ phía trên nhắc cách sửa: \q{Đưa mặt vào giữa khung}, \q{Lại gần hơn}, \q{Tối quá, ra chỗ
+sáng hơn}, \q{Giữ yên máy}. Hiện \q{Đã rõ mặt} thì bấm \oo{Chụp}. Máy không tự chụp.
+
+Chụp xong, phần mềm so ngay và báo \q{Đúng là bạn} hoặc \q{Chưa khớp khuôn mặt đã đăng ký}. Lời báo chỉ để nhắc, vẫn
+chấm được. Ảnh chưa ưng thì bấm \oo{Chụp lại}, xong thì bấm \oo{Chấm công}.
+
+Bấm \oo{Đóng} trước khi bấm \oo{Chấm công} thì không có lượt chấm nào và ảnh không được lưu.\end{minipage}\par\medskip
+
+Camera không mở được thì màn chụp có hai nút: \oo{Thử lại camera} và \oo{Chấm công không ảnh}. Chấm không ảnh vẫn được
+tính công, lượt đó mang nhãn \oo{Không có ảnh}.
+
+\Needspace*{14\baselineskip}
+\paragraph{Xem lượt chấm ở Nhật ký.} \duong{Nhân sự \& Lương > Chấm công}, tab \oo{Nhật ký chấm công}. Mỗi người mỗi
+ngày là một dòng, có giờ và ảnh lúc vào, lúc ra.
+
+\rong[0.9\linewidth]{3e-nhat-ky.png}
+
+\so{1} Hàng lối tắt: bấm một nhãn để chỉ còn những ngày có nhãn đó, số bên cạnh là số ngày. Kỳ và bộ lọc phía trên vẫn áp
+dụng. \so{2} Bấm một dòng để mở ảnh lớn.
+
+\begin{itemize}
+\item \oo{Không đúng mặt}: mặt trong ảnh khác ảnh đăng ký. Giống một nhân viên khác thì nhãn ghi luôn tên, ví dụ
+\q{Không đúng mặt, giống Phan Hữu Lộc}.
+\item \oo{Nghi mặt giả}: có vẻ là ảnh in hoặc màn hình điện thoại giơ trước camera. Máy có thể nghi oan, nhất là chỗ thiếu
+sáng, nên luôn mở ảnh ra xem trước khi thu hồi.
+\item \oo{Không rõ mặt}: tối, mờ, quay đi hoặc đứng quá xa.
+\item \oo{Không có ảnh}: camera không mở được hoặc ảnh không gửi lên được.
+\item \oo{Đã thu hồi}: ngày công đã bị thu hồi.
+\end{itemize}
+
+Máy không chắc thì không gắn nhãn. Lượt chấm bù và lượt sinh từ yêu cầu chỉnh công không cần ảnh.
+
+\Needspace*{14\baselineskip}
+\rong[0.72\linewidth]{3e-mot-ngay.png}
+
+\so{1} \oo{Ảnh đăng ký} đứng cạnh ảnh từng lượt để so bằng mắt. \so{2} Nhãn của lượt. \so{3} \oo{Dùng làm ảnh đăng ký}:
+lấy ảnh của lượt này thay ảnh đăng ký cũ, dùng khi ảnh cũ xấu hoặc người đó đã khác nhiều. Các lượt còn ảnh được so
+lại theo ảnh mới. \so{4} \oo{Xem cả tháng}: mở ảnh của người này theo từng ngày. \so{5} \oo{Thu hồi} ngày công. Hai mũi
+tên ở hai bên, hoặc phím mũi tên trái phải, chuyển sang dòng trước và dòng sau.
+
+\Needspace*{14\baselineskip}
+\paragraph{Thu hồi ngày công.} Dùng khi xem ảnh thấy đúng là người khác chấm hộ.
+
+\canh{0.5}{3e-thu-hoi.png}{%
+Bấm \oo{Thu hồi}, ghi lý do hoặc bấm một câu có sẵn: \oo{Người khác chấm hộ}, \oo{Ảnh không phải nhân viên}. Lý do bắt
+buộc. Bấm \oo{Xác nhận thu hồi}.
+
+Cả ngày đó tính là không chấm công, ở bảng công, tăng ca và lương. Nhân viên nhận thông báo ngay, thấy sai thì gửi yêu
+cầu chỉnh công.
+
+Thu hồi nhầm thì mở lại ngày đó, bấm \oo{Khôi phục}. Kỳ công đã chốt thì phải \oo{Mở lại kỳ} trước, cả khi thu hồi lẫn
+khôi phục.}
+
+\Needspace*{14\baselineskip}
+\paragraph{Xem ảnh cả tháng của một người.} Mở từ nút \oo{Xem cả tháng}. Chọn nhân viên và tháng ở trên cùng, tích
+\oo{Chỉ ngày có nhãn} để bỏ qua những ngày bình thường. Cột trái là từng ngày, bấm vào thì bên phải hiện ảnh đăng ký
+cạnh ảnh lúc vào và lúc ra. Nút \oo{Thu hồi ngày công} ở đây giống nút \oo{Thu hồi} ở trên. Bấm \oo{Quay lại nhật ký}
+để về danh sách.
+
+\rong[0.85\linewidth]{3e-theo-nguoi.png}
+
+\Needspace*{14\baselineskip}
+\paragraph{Ảnh đăng ký trong hồ sơ.} \duong{Nhân sự \& Lương > Hồ sơ nhân sự}, mở nhân viên, tab \oo{Khuôn mặt}. Tab chỉ
+hiện với người có quyền xem ảnh chấm công.
+
+\rong[0.8\linewidth]{3e-ho-so.png}
+
+\oo{Đổi ảnh} mở danh sách các lượt chấm còn ảnh của người đó để chọn một ảnh khác. Muốn đổi được thì phải có thêm quyền
+\oo{Xem Nhật ký chấm công}. \oo{Gỡ} xoá khuôn mặt đã đăng ký, lần chấm rõ mặt kế tiếp tự đăng ký lại. Hai nút này cũng
+dùng khi lần chấm đầu tiên lại do người khác chấm hộ, khiến ảnh đăng ký là mặt người đó.
+
+\paragraph{Ảnh giữ bao lâu.} Ảnh khớp mặt giữ 45 ngày. Ảnh mang nhãn \oo{Không đúng mặt}, \oo{Nghi mặt giả}, \oo{Không rõ
+mặt} và ảnh của ngày bị thu hồi giữ 12 tháng. Nhân viên nghỉ việc thì ảnh đăng ký bị xoá. Hết hạn chỉ mất ảnh, giờ chấm
+và công giữ nguyên. Người không có quyền xem ảnh chỉ xem được ảnh của chính mình.
 
 \Needspace*{18\baselineskip}
 \subsection{Loại nghỉ phép}\label{nhan-su-nghi-phep}

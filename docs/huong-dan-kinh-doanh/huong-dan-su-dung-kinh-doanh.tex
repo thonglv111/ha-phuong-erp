@@ -698,6 +698,11 @@ Lưu xong, ô \oo{Chốt đơn} báo \oo{Đủ điều kiện chốt}. Bấm \oo
 sửa được nữa, chỉ huỷ được bằng nút \oo{Hủy đơn} kèm lý do. Đơn đã giao hàng cho khách, dù mới một phần, thì không
 huỷ được: khách trả hàng thì Kế toán ghi hóa đơn rồi lập hóa đơn điều chỉnh.
 
+Huỷ đơn thì các lệnh sản xuất còn đang lập của đơn (\oo{Nháp}, \oo{Sẵn sàng}) tự bị xoá theo, lệnh đang nằm trong bài ghép
+thì tự rút khỏi bài. Lệnh đã lập kế hoạch hoặc đã phát hành xuống xưởng thì giữ nguyên. Lệnh nào còn nằm lại, hộp \oo{Đã
+hủy đơn} liệt kê mã lệnh kèm lý do, ví dụ \q{LSX26-0014 đã phát hành, giữ nguyên}: báo Kế hoạch sản xuất xử lý tiếp các
+lệnh đó.
+
 \Needspace*{14\baselineskip}
 \subsection{Chờ cọc}\label{don-coc}
 
@@ -710,7 +715,7 @@ Thu cọc là việc của Kế toán: nút \oo{Lập phiếu thu cọc} chỉ h
 khoản rồi báo Kế toán. Kế toán thu đủ cọc thì đơn tự xuống hàng chờ của Kế hoạch sản xuất, không ai phải bấm
 chuyển. Đơn không cần cọc thì xuống hàng chờ ngay khi chốt.
 
-\Needspace*{14\baselineskip}
+\Needspace*{24\baselineskip}
 \subsection{Đơn đang sản xuất}\label{don-sx}
 
 \rong[0.85\linewidth]{kd-33-dh-sx.png}
@@ -718,8 +723,9 @@ chuyển. Đơn không cần cọc thì xuống hàng chờ ngay khi chốt.
 Chặng \oo{Sản xuất} liệt kê từng sản phẩm của đơn. \so{1} Mã lệnh sản xuất, bấm để mở hồ sơ lệnh. Cột \oo{Đang ở}
 cho biết lệnh đang ở bước nào hoặc ở nhà gia công ngoài, cột \oo{Đã có hàng} là số thành phẩm kho đã nhận.
 
-\so{2} Dòng tóm tắt, ví dụ \q{3 lệnh chưa xuống xưởng}: Kế hoạch đã có lệnh nhưng chưa phát hành. Món chưa có lệnh
-thì dòng này để trống, cột \oo{Đang ở} của món đó ghi \q{chờ Kế hoạch lên lệnh}.
+\so{2} Dòng tóm tắt, ví dụ \q{3 lệnh chưa xuống xưởng}: đơn đã có lệnh nhưng Kế hoạch chưa phát hành. Lệnh tự
+sinh khi đơn xuống sản xuất. Cột \oo{Đang ở} ghi \q{lệnh chưa giao ai làm} khi chưa có người nhận lập lệnh, \q{chờ phát hành
+lệnh} khi đã có người lập. Món chưa có lệnh thì ghi \q{chờ Kế hoạch lên lệnh}.
 
 Khi lệnh đã chạy xong các công đoạn, dòng tóm tắt nói hàng đang ở khâu KCS hay kho:
 
