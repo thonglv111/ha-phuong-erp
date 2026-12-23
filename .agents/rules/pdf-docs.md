@@ -9,7 +9,7 @@
 | `docs/huong-dan-cau-hinh/cau-hinh-he-thong.tex` | Khai báo, danh mục, phân quyền, nhân sự, lương |
 | `docs/huong-dan-kinh-doanh/huong-dan-su-dung-kinh-doanh.tex` | Tính giá, báo giá, đơn bán, khách hàng |
 | `docs/huong-dan-ke-hoach-sx/huong-dan-ke-hoach-san-xuat.tex` | Hàng chờ, lệnh SX, kế hoạch vật tư, xếp lịch, phát hành, gia công ngoài, theo dõi sản xuất, hồ sơ lệnh |
-| `docs/huong-dan-viec-cua-to/huong-dan-viec-cua-to-va-kcs.tex` | Việc của tổ (giao người, bắt đầu, ghi sản lượng, giao nhận, vật tư của việc, tạm dừng, đổi máy, báo dừng máy), KCS, gửi nhập kho, đóng lệnh |
+| `docs/huong-dan-viec-cua-to/huong-dan-viec-cua-to.tex` | Việc của tổ (giao người, bắt đầu, ghi sản lượng, giao nhận, vật tư của việc, tạm dừng, đổi máy, báo dừng máy), gửi nhập kho |
 
 ## Các bước
 

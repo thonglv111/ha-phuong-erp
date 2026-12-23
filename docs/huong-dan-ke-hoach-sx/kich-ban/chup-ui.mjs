@@ -68,7 +68,7 @@ async function khoanh(ds) {
       b = await loc.first().boundingBox();
     }
     if (!b) { console.error("KHÔNG THẤY", k.ten ?? i); continue; }
-    hop.push({ ...b, so: "so" in k ? k.so : i + 1, pad: k.pad ?? 4 });
+    hop.push({ ...b, so: "so" in k ? k.so : i + 1, pad: k.pad ?? 4, tren: k.tren });
   }
   await page.evaluate((hop) => {
     for (const h of hop) {
@@ -80,7 +80,7 @@ async function khoanh(ds) {
       if (h.so !== null) {
         const n = document.createElement("div");
         n.textContent = h.so;
-        Object.assign(n.style, { position: "absolute", left: "-14px", top: "-14px", width: "24px", height: "24px",
+        Object.assign(n.style, { position: "absolute", left: h.tren ? "-2px" : "-14px", top: h.tren ? "-27px" : "-14px", width: "24px", height: "24px",
           borderRadius: "50%", background: "#e11d1d", color: "#fff", font: "bold 14px/24px Arial", textAlign: "center" });
         d.appendChild(n);
       }

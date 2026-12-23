@@ -1,6 +1,6 @@
-% Hướng dẫn sử dụng cho tổ sản xuất (tổ trưởng, thợ) và KCS, ERP Sao Việt Nhật.
-% Biên dịch: xelatex huong-dan-viec-cua-to-va-kcs.tex (chạy hai lần cho mục lục).
-% Người đọc: docs/personas/to-san-xuat.md, docs/personas/kcs.md. Khai báo nằm ở
+% Hướng dẫn sử dụng cho tổ sản xuất (tổ trưởng, thợ), ERP Sao Việt Nhật.
+% Biên dịch: xelatex huong-dan-viec-cua-to.tex (chạy hai lần cho mục lục).
+% Người đọc: docs/personas/to-san-xuat.md. Khai báo nằm ở
 % ../huong-dan-cau-hinh/cau-hinh-he-thong.tex, phần lên lệnh ở ../huong-dan-ke-hoach-sx/huong-dan-ke-hoach-san-xuat.tex.
 % Ảnh chụp bằng kịch bản chạy lại được (kich-ban/chup-ui.mjs + c02..c09), dữ liệu dựng bằng thao tác thật trên dev.
 \documentclass[11pt,a4paper]{article}
@@ -47,7 +47,7 @@
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\tieude\footnotesize\color{xamchu}Hướng dẫn sử dụng Việc của tổ và KCS}
+\fancyhead[L]{\tieude\footnotesize\color{xamchu}Hướng dẫn sử dụng Việc của tổ}
 \fancyhead[R]{\tieude\footnotesize\color{xamchu}ERP Sao Việt Nhật}
 \fancyfoot[C]{\tieude\footnotesize\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
@@ -85,14 +85,14 @@
 
 \thispagestyle{empty}
 {\tieude\small\color{xamchu} ERP Sao Việt Nhật}\par\vspace{3pt}
-{\tieude\fontsize{22}{26}\selectfont Hướng dẫn sử dụng Việc của tổ và KCS}\par\vspace{4pt}
-{\small Nhận việc, bắt đầu, ghi sản lượng, giao tổ sau, kiểm hàng, gửi kho, đóng lệnh}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 08/11/2026}\par\vspace{6pt}
+{\tieude\fontsize{22}{26}\selectfont Hướng dẫn sử dụng Việc của tổ}\par\vspace{4pt}
+{\small Nhận việc, bắt đầu, ghi sản lượng, giao tổ sau, gửi thành phẩm vào kho}\par\vspace{2pt}
+{\small\color{xamchu} Cập nhật 23/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
-Tài liệu cho người dưới xưởng: tổ trưởng và thợ của các tổ in, cán, bồi, bế, gỡ, dán, thành phẩm, cắt, và người
-làm KCS. Đi theo đúng đường của một việc: lệnh phát hành, bộ phận giao việc xuống, tổ nhận việc, bắt đầu, ghi sản lượng, giao tổ sau,
-tới bước cuối thì KCS kiểm, gửi thành phẩm vào kho và đóng lệnh. Người đọc rành nghề hơn ai hết nên tài liệu
+Tài liệu cho người dưới xưởng: tổ trưởng và thợ của các tổ in, cán, bồi, bế, gỡ, dán, thành phẩm, cắt.
+Đi theo đúng đường của một việc: lệnh phát hành, bộ phận giao việc xuống, tổ nhận việc, bắt đầu, ghi sản lượng, giao tổ sau,
+tới bước cuối thì gửi thành phẩm vào kho. Người đọc rành nghề hơn ai hết nên tài liệu
 không giải nghĩa tờ in, con, khuôn bế, chỉ nói phần mềm làm gì.
 
 Mỗi tổ là một dòng trong ma trận quyền, nhóm Tổ sản xuất, có bốn ô:
@@ -100,18 +100,17 @@ Mỗi tổ là một dòng trong ma trận quyền, nhóm Tổ sản xuất, có
 \begin{itemize}
 \item \oo{Xem}: thấy tổ ở thanh bên, mở được màn Việc của tổ.
 \item \oo{Thực hiện lệnh}: giao người, bắt đầu, tạm dừng, kết thúc, ghi sản lượng, nhận và trả khuôn, đề xuất giao,
-yêu cầu cấp vật tư.
+gửi thành phẩm vào kho, yêu cầu cấp vật tư.
 \item \oo{Xác nhận sản lượng}: xác nhận đã nhận hàng của tổ trước, sửa số một lần ghi.
 \item \oo{Kho}: yêu cầu nhập kho phần vật tư còn dư.
 \end{itemize}
 
-Vai thợ có Xem và Thực hiện lệnh. Vai tổ trưởng có thêm Xác nhận sản lượng. Màn KCS là một dòng riêng với ba ô
-\oo{Xem}, \oo{Thao tác}, \oo{Đóng lệnh thiếu}, viết ở chương \ref{kcs}. Thiếu ô nào thì nút tương ứng không hiện
+Vai thợ có Xem và Thực hiện lệnh. Vai tổ trưởng có thêm Xác nhận sản lượng. Thiếu ô nào thì nút tương ứng không hiện
 hoặc bấm bị từ chối. Quản trị bật quyền ở \kb{phan-quyen-ma-tran}{Mở ma trận quyền} và gán vai ở mục
 \kbn{phan-quyen-gan-vai}{Gán vai và lập nhóm}. Chữ màu xanh là liên kết, bấm vào mở đúng mục bên tài liệu đó.
 
 Ảnh chụp từ phần mềm thật, dữ liệu là lệnh LSX26-0007 (Folder A4 cán mờ ép kim, 1.000 cái, khách Café Katinat)
-chạy đủ bảy bước từ In tới đóng lệnh. Ảnh chụp bằng tài khoản quản trị nên đầu màn ghi tên Admin và có thể hiện
+chạy đủ bảy bước. Ảnh màn Việc của tổ, ngăn việc và gửi nhập kho chụp trên lệnh khác. Ảnh chụp bằng tài khoản quản trị nên đầu màn ghi tên Admin và có thể hiện
 nhiều nút hơn màn của một thợ. Ô đỏ đánh số là chỗ cần bấm hoặc cần đọc, số khớp với lời giải thích bên cạnh.
 
 \bigskip
@@ -124,7 +123,7 @@ nhiều nút hơn màn của một thợ. Ô đỏ đánh số là chỗ cần b
 Mỗi hàng của sơ đồ là một bên làm việc, mỗi ô là một bước. Chữ trên mũi tên là điều kiện hoặc thứ được chuyển
 sang bước sau.
 
-\cat[0.95\linewidth]{0 330 0 90}{vtt-00-luong.png}
+\rong[0.95\linewidth]{vtt-00-luong.png}
 
 Kế hoạch sản xuất phát hành lệnh (xem \kh{phat-hanh}{Phát hành}). Lúc đó mỗi bước của lệnh tới khay của bộ phận
 nhận, kho nhận yêu cầu xuất vật tư. Tổ chưa thấy gì. Người kế hoạch của bộ phận bấm Giao, chọn máy và nhóm làm
@@ -133,9 +132,8 @@ lại khi tổ chưa bắt đầu thì việc biến khỏi Việc của tổ. T
 \oo{Bắt đầu}. Thợ ghi sản lượng từng lần, ghi xong phần mềm tự đề xuất giao lần đó sang tổ sau. Tổ sau bấm
 \oo{Xác nhận} là đã nhận hàng và bắt đầu được bước của mình. Cứ thế tới bước cuối.
 
-Ở bước cuối, KCS kiểm hàng: bao nhiêu đạt, bao nhiêu lỗi, lỗi do công đoạn nào gây ra. Hàng đạt gửi vào kho thành
-phẩm, kho ghi sổ nhập, KCS đóng lệnh. Giữa chừng KCS thấy lỗi ở bước nào thì ghi lỗi ngay ở bước đó, tổ gây lỗi
-thấy liền ở tab KCS của việc.
+Bước cuối không giao cho tổ nào: tổ ghi sản lượng rồi bấm \oo{Gửi nhập kho}, thủ kho lập phiếu nhập là thành phẩm vào kho
+(mục \ref{buoc-cuoi}).
 
 Bước gia công không thuộc tổ nào nên không hiện ở Việc của tổ. Đặt hàng, giao cho nhà gia công và nhận hàng về
 làm ở màn Thuê gia công (xem \kh{gia-cong}{Thuê gia công}). Hàng nhà gia công trả về bước của tổ mình thì tổ
@@ -156,8 +154,7 @@ Kế hoạch (ví dụ Tổ Cán màng) cũng thành tiêu đề nhóm, màn c�
 \so{3} Ô tìm theo mã lệnh, khách, công đoạn, máy. Cạnh đó là chọn kỳ, \oo{Lọc} (lọc thêm theo trạng thái, lệnh gấp,
 hàng đang tới đâu, lý do chưa bắt đầu được, máy, khách, người làm), \oo{Sắp xếp} và \oo{Cột}.
 \so{4} Chip trạng thái kèm số việc: Tất cả, Đang chạy, Tạm dừng, Chờ làm, Hoàn thành. Có hàng tổ trước giao chưa
-xác nhận thì hiện thêm chip hàng chờ nhận, có lỗi KCS tổ chưa xem thì hiện chip \oo{Lỗi KCS chờ xem} (mục
-\ref{to-xem-loi}).
+xác nhận thì hiện thêm chip hàng chờ nhận.
 \so{5} Cột Vật tư: \oo{Sẵn sàng} là kho đã cấp đủ, còn lại là đang chờ kho hoặc kho mới cấp một phần.
 \so{6} Cột Tốt / cần: số tốt đã ghi trên số phải làm, thanh xanh là phần đã xong.
 \so{7} Cột Hàng đang tới đâu: dải chấm là các bước của lệnh, chấm to là tổ mình, dòng chữ dưới nói hàng đang ở đâu.
@@ -189,17 +186,16 @@ lần ghi, việc phát sinh và số lượng. Chọn kỳ theo ngày bắt đ�
 Đầu ngăn là mã lệnh, tên sản phẩm, khách, tên công đoạn và trạng thái. Nút việc (Bắt đầu, Tạm dừng, Kết thúc, dấu
 ba chấm) nằm góc phải, đổi theo trạng thái.
 
-\so{1} Sáu tab: \oo{Quy cách} (giấy, khổ, màu, số kẽm, kế hoạch khối lượng và giờ), \oo{Sản lượng} (chương
-\ref{ghi-san-luong}), \oo{Giao và nhận} (chương \ref{giao-nhan}), \oo{Vật tư} (chương \ref{vat-tu}), \oo{KCS}
-(mục \ref{to-xem-loi}), \oo{Lịch sử} (ai bấm gì, lúc nào). Cuối tab Quy cách là \oo{Ghi chú kỹ thuật} của lệnh
+\so{1} Năm tab: \oo{Quy cách} (giấy, khổ, màu, số kẽm, kế hoạch khối lượng và giờ), \oo{Sản lượng} (chương
+\ref{ghi-san-luong}), \oo{Giao và nhận} (chương \ref{giao-nhan}), \oo{Vật tư} (chương \ref{vat-tu}),
+\oo{Lịch sử} (ai bấm gì, lúc nào). Cuối tab Quy cách là \oo{Ghi chú kỹ thuật} của lệnh
 và \oo{Ghi chú kế hoạch}: điều kế hoạch bộ phận dặn lúc giao việc, kèm tên người ghi và lúc ghi; không có thì ghi
 \q{Không có}.
 
 \so{2} \oo{Hàng đang tới đâu}: các bước của lệnh từ trên xuống, chữ \q{tổ mình} đánh dấu bước của tổ, cuối dải là
 Nhập kho thành phẩm. Câu đầu nói gọn hàng đang ở đâu.
 
-\so{3} \oo{Tiến độ}: số tốt trên số cần, Nhận vào, Lỗi, Đã giao đi, Chờ giao, Còn phải làm. KCS bắt lỗi ở bước
-này thì có thêm dòng KCS bắt lỗi.
+\so{3} \oo{Tiến độ}: số tốt trên số cần, Nhận vào, Lỗi, Đã giao đi, Chờ giao, Còn phải làm.
 
 \so{4} \oo{Việc}: máy (kèm phiếu sửa chữa đang mở của máy nếu có), thợ được giao, khuôn, dặn dò của kế hoạch.
 Dưới cùng là \oo{Tệp của lệnh}, file kế hoạch đính kèm.
@@ -227,49 +223,45 @@ mở thanh bên.
 
 Bộ phận vừa giao việc xuống thì cả tổ tự được giao vào việc. Tổ trưởng chỉnh lại cho đúng người đứng việc này.
 
-\rong[0.85\linewidth]{vtt-21-giao-nguoi.png}
-
+\canh{0.36}{vtt-21-giao-nguoi.png}{%
 \so{1} \oo{Bắt đầu}: bấm là việc chuyển sang Đang chạy, giờ máy bắt đầu tính. Không có hộp hỏi lại.
 \so{2} Mỗi thợ là một chip. Bấm dấu x trên chip để rút người ra.
 \so{3} \oo{+ Giao người} mở ô tìm theo tên hoặc mã. Cả tổ đã được giao thì ô báo \q{Không còn ai để giao.}
 
 Giao người và rút người cần ô Thực hiện lệnh. Người được giao là người hiện sẵn ở ô \q{Người làm lần này} khi ghi
-sản lượng (chương \ref{ghi-san-luong}).
+sản lượng (chương \ref{ghi-san-luong}).}
 
 \Needspace*{29\baselineskip}
 \subsection{Vì sao chưa bắt đầu được}\label{chua-bat-dau}
 
-\rong[0.85\linewidth]{vtt-24-chua-bat-dau-duoc.png}
-
+\canh{0.38}{vtt-24-chua-bat-dau-duoc.png}{%
 Nút Bắt đầu mờ thì khung vàng \oo{Chưa bắt đầu được vì} nói lý do. Có bốn lý do:
 
 \begin{itemize}
 \item Chưa giao thợ: việc chưa có ai. Tổ trưởng giao người.
 \item Chưa nhận khuôn: bước cần khuôn mà tổ chưa bấm Đã nhận khuôn (mục \ref{khuon}).
 \item Chưa nhận hàng bước trước: tổ trước chưa giao, hoặc đã giao mà tổ mình chưa bấm Xác nhận ở tab Giao và nhận.
-Ảnh trên là Ép kim đang chờ hàng cán màng thuê ngoài về.
+Ảnh bên là Ép kim đang chờ hàng cán màng thuê ngoài về.
 \item Chưa sẵn sàng vật tư: kho chưa cấp, hoặc mới cấp một phần (chương \ref{vat-tu}).
 \end{itemize}
 
 Bộ lọc \oo{Chưa bắt đầu được vì} ở đầu màn lọc đúng theo bốn lý do này, để tổ trưởng thấy ngay việc nào đang kẹt
-ở đâu.
+ở đâu.}
 
 \Needspace*{29\baselineskip}
 \subsection{Nhận khuôn và trả khuôn}\label{khuon}
 
-\rong[0.85\linewidth]{vtt-25-nhan-khuon.png}
-
+\canh{0.38}{vtt-25-nhan-khuon.png}{%
 Bước cần khuôn có dòng \oo{Khuôn} ở cột phải: mỗi khuôn một dòng gồm mã, tên và kích thước. Bước
 dùng nhiều khuôn thì dòng đổi tên thành \oo{Các khuôn}, chip ở danh sách ghi mã khuôn đầu kèm số khuôn còn lại
 (ví dụ \q{KB-0001 +2}). Mỗi khuôn ghi đang ở đâu: ở kho nào, vị trí nào, hay ở tổ nào. Khuôn còn nằm trong Kho khuôn thì bấm
 \so{1} \oo{Yêu cầu xuất khuôn}: kho nhận yêu cầu, xuất đủ khuôn của việc thì việc tự ghi đã nhận, tổ được báo ngay. Khuôn nằm hai kho
 thì ra hai yêu cầu. Khuôn chưa từng nhập kho thì lấy ra máy rồi bấm \oo{Đã nhận khuôn}, một lần bấm là nhận cả bộ.
-Khuôn đang ở tổ khác thì phần mềm báo tên tổ đó. Chip khuôn đổi thành \q{đã nhận}, Bắt đầu hết bị chặn vì khuôn.
+Khuôn đang ở tổ khác thì phần mềm báo tên tổ đó. Chip khuôn đổi thành \q{đã nhận}, Bắt đầu hết bị chặn vì khuôn.}
 
-\rong[0.85\linewidth]{vtt-26-tra-khuon.png}
-
+\canh{0.38}{vtt-26-tra-khuon.png}{%
 Làm xong việc, nút \so{1} \oo{Trả khuôn} mới hiện, bấm một lần. Khuôn từng xuất từ kho thì phần mềm gửi kho một yêu cầu nhập về đúng kho đã xuất, ghi vị trí cũ để thủ kho đặt lại. Phiếu nhập mang đúng giá vốn của lô đã xuất nên giá trị tồn Kho khuôn không đổi sau một vòng xuất, trả. Khuôn chưa từng nhập kho thì chỉ ghi là tổ đã trả.
-Lệnh đã đóng vẫn trả khuôn được. Quyền yêu cầu xuất và trả theo quyền Kho của tổ, giống xin vật tư.
+Lệnh đã đóng vẫn trả khuôn được. Quyền yêu cầu xuất và trả theo quyền Kho của tổ, giống xin vật tư.}
 
 \Needspace*{14\baselineskip}
 \subsection{Đang chạy}\label{dang-chay}
@@ -317,8 +309,7 @@ gõ số, không làm thì để trống.
 Dưới Ghi chú, lệnh có bước sau nhận được lần giao thì có thêm dòng báo ghi xong sẽ tự đề xuất giao lần này sang
 bước nào. Bước sau thuộc tổ khác thì lần này nằm ở Giao đi chờ tổ đó xác nhận (chương \ref{giao-nhan}).}
 
-Mục Ghi chú để ghi thêm điều cần nhớ của lần này. Số ghi không vượt được số còn phải làm. KCS bắt lỗi ở bước này
-thì số còn ghi được trừ luôn phần lỗi.
+Mục Ghi chú để ghi thêm điều cần nhớ của lần này. Số ghi không vượt được số còn phải làm.
 
 \Needspace*{29\baselineskip}
 \subsection{Bảng các lần ghi}\label{cac-lan-ghi}
@@ -333,11 +324,10 @@ chốt thì không cập nhật được.
 \Needspace*{22\baselineskip}
 \subsection{Sửa số đã ghi}\label{sua-so}
 
-\rong[0.75\linewidth]{vtt-32-sua-so.png}
-
+\canh{0.42}{vtt-32-sua-so.png}{%
 Ghi nhầm hay đếm lại thấy khác thì tổ trưởng (ô Xác nhận sản lượng) bấm \oo{Sửa số} ở dòng lần đó. Hộp có \oo{Số
 đang ghi} và \oo{Số sau khi sửa}, nút trừ cộng 100, 10, 1, người làm, tuỳ chọn, và \oo{Lý do sửa} (chọn nhanh Đếm
-lại, Gõ nhầm). Lần giao đi từ lần ghi này đổi theo số mới. Số sửa và lý do vào tab Lịch sử của việc.
+lại, Gõ nhầm). Lần giao đi từ lần ghi này đổi theo số mới. Số sửa và lý do vào tab Lịch sử của việc.}
 
 % ============================================================
 \Needspace*{31\baselineskip}
@@ -381,11 +371,25 @@ hẹn về <ngày>} và số còn ở ngoài. Hàng về tới xưởng thì b�
 Ngược lại, bước sau của tổ mình là bước thuê ngoài thì hàng giao đi không có ai trong xưởng xác nhận: người giao
 hàng cho nhà gia công nhận phần đó bằng Phiếu giao ở màn Thuê gia công.
 
-\Needspace*{10\baselineskip}
-\subsection{Bước cuối}\label{buoc-cuoi}
+\Needspace*{22\baselineskip}
+\subsection{Bước cuối: gửi nhập kho}\label{buoc-cuoi}
 
-Bước cuối của lệnh không giao cho tổ nào. Phần Giao đi ghi \q{Bước cuối, hàng tốt} chờ KCS kiểm. KCS kiểm xong
-mới gửi vào kho (chương \ref{kcs}).
+Bước cuối của lệnh không giao cho tổ nào. Hàng tốt đã ghi thì gửi thẳng vào kho thành phẩm.
+
+\rong[0.85\linewidth]{vtt-44-gui-nhap-kho.png}
+
+\so{1} Số hàng tốt đã ghi mà chưa gửi kho. \so{2} \oo{Gửi nhập kho} gửi hết số đó, phần mềm tự tính nên không phải gõ.
+Bấm xong thì \so{3} \oo{Đã gửi kho} tăng lên. Thủ kho nhận yêu cầu ở màn Yêu cầu nhập xuất, lập phiếu và ghi sổ thì
+\so{4} \oo{Kho đã nhận} tự đổi, không phải mở lại màn.
+
+Làm nhiều đợt thì gửi nhiều lần, mỗi lần là phần tốt ghi thêm từ lần gửi trước. Việc đã Kết thúc vẫn gửi được số còn lại.
+Đã gửi rồi thì sửa số của lần ghi không xuống dưới số đã gửi được. Kho huỷ yêu cầu thì số đó quay lại phần chưa gửi.
+
+Bấm được nút là người có ô Thực hiện lệnh ở tổ làm bước cuối. Bước cuối đi thuê gia công thì hàng vào kho bằng Phiếu nhận ở
+màn Thuê gia công, tổ không phải gửi.
+
+Lệnh không có thao tác đóng. Mọi bước đã kết thúc, bước cuối gửi hết và kho nhận xong thì lệnh coi như làm xong (xem
+\kh{lenh-xong}{Khi lệnh xong}).
 
 % ============================================================
 \Needspace*{31\baselineskip}
@@ -443,7 +447,7 @@ hàng tốt đã ghi đều đã đề xuất giao sang bước sau. Còn hàng 
 \Needspace*{9\baselineskip}
 \subsection{Đổi máy}\label{doi-may}
 
-\rong[0.6\linewidth]{vtt-62-menu-doi-may.png}
+\rong[0.4\linewidth]{vtt-62-menu-doi-may.png}
 
 \canh{0.45}{vtt-62b-doi-may.png}{%
 Nút ba chấm cạnh Kết thúc có \oo{Đổi máy}: chuyển việc sang máy khác cùng chạy được công đoạn này. Hộp ghi \oo{Máy
@@ -453,7 +457,7 @@ Nút ba chấm cạnh Kết thúc có \oo{Đổi máy}: chuyển việc sang má
 \Needspace*{28\baselineskip}
 \subsection{Báo dừng máy}\label{bao-dung}
 
-\canh{0.45}{vtt-63-bao-dung-may.png}{%
+\canh{0.38}{vtt-63-bao-dung-may.png}{%
 Nút \oo{Báo dừng máy} ở đầu màn Việc của tổ. Hộp gồm:
 
 \begin{itemize}
@@ -473,167 +477,6 @@ Bấm \oo{Gửi tổ sửa chữa}. Phiếu sửa chữa hiện ngay ở dòng M
 Gửi phiếu sửa chữa cần ô Yêu cầu của màn Kỹ thuật máy. Thợ chưa có ô này thì nhờ tổ trưởng gửi.
 
 % ============================================================
-\Needspace*{26\baselineskip}
-\section{KCS kiểm hàng}\label{kcs}
-
-Màn \duong{Sản xuất > KCS} là màn của người làm KCS, không theo tổ: thấy lệnh của mọi tổ. Ô quyền ở dòng KCS của
-ma trận (xem \kb{danh-muc-kcs-quyen}{Ai được kiểm KCS}):
-
-\begin{itemize}
-\item \oo{Xem}: mở màn, xem các lần kiểm và báo cáo lỗi, xuất Excel.
-\item \oo{Thao tác}: kiểm hàng, ghi lỗi, gửi nhập kho, đóng lệnh khi đã đủ.
-\item \oo{Đóng lệnh thiếu}: đóng khi còn thiếu số hay còn việc dở, mở lại lệnh đã đóng.
-\end{itemize}
-
-Tiêu chí kiểm của từng công đoạn khai ở \kb{danh-muc-kcs}{Tiêu chí KCS}. Lệnh chép bộ tiêu chí lúc phát hành.
-
-\rong{vtt-70-kcs-danh-sach.png}
-
-\so{1} Chip lọc: Tất cả, \oo{Chờ kiểm} (bước cuối có hàng tổ đã làm mà chưa kiểm), \oo{Chưa gửi kho} (đã kiểm đạt
-mà chưa gửi kho), \oo{Chờ đóng lệnh}, \oo{Đã đóng}.
-\so{2} Ô tìm theo mã lệnh, sản phẩm, khách. Cạnh đó là kỳ, Lọc, Cột.
-\so{3} Mỗi dòng là một lệnh: Chuỗi là dãy ô màu của các bước (xanh lá là xong, xanh dương là đang làm, xám là chưa
-làm, đỏ là gây lỗi), \oo{Đã kiểm đạt / cần}, số \oo{Chờ kiểm}, và \oo{Lỗi do lệnh này gây} theo công đoạn.
-
-\Needspace*{33\baselineskip}
-\subsection{Sơ đồ bước của lệnh}\label{kcs-so-do}
-
-\rong{vtt-71-kcs-so-do.png}
-
-Bấm mã lệnh để mở. Đầu trang là nhóm lệnh (lệnh chính và các lệnh đi kèm như ruột, tờ lót, gom chung một nhóm),
-khách, sản phẩm và \oo{Đã kiểm đạt} trên số cần, cạnh đó là nút \oo{Đóng lệnh nhóm} (mục \ref{dong-lenh}).
-
-Dải ô là các bước của lệnh. Mỗi ô ghi số tốt tổ đã làm, số lỗi đỏ nếu bước đó gây lỗi, và số tiêu chí bước cuối xét
-cho công đoạn (hình danh sách kèm số). Ô ghi \q{lệnh chưa có tiêu chí} là công đoạn chưa khai tiêu chí, KCS vẫn ghi
-lỗi ở dòng Lỗi khác. Ô thuê ngoài ghi \oo{Thuê ngoài}: KCS không kiểm tại chỗ bước thuê ngoài. Ô cuối là \oo{Nhập
-kho} với số đã gửi, chưa gửi.
-
-Bấm một ô, phần dưới đổi theo bước đó. Mở lệnh lần đầu thì phần dưới là bước cuối.
-
-\Needspace*{33\baselineskip}
-\subsection{Ghi lỗi ở bước giữa}\label{ghi-loi-giua}
-
-\rong{vtt-72-kcs-cong-doan-giua.png}
-
-Ở bước giữa, phần dưới có tổng Tổ đã làm, \oo{Lỗi do In gây}, \oo{Bắt ở} và ba tab: \oo{Tiêu chí} (lỗi ghi ở đây
-và kết quả kiểm cuối của từng tiêu chí), \oo{Quy cách}, \oo{Lỗi đã ghi}. Thấy lỗi thì bấm \oo{Ghi lỗi}.
-
-\rong{vtt-73-kcs-ghi-loi.png}
-
-\so{1} Tick tiêu chí không đạt. Tiêu chí đạt để trống. Lỗi không có trong danh sách thì tick dòng \oo{Lỗi khác},
-khi đó Ghi chú là bắt buộc.
-\so{2} \oo{Số lỗi} theo đơn vị của bước.
-\so{3} \oo{Ghi chú}: lỗi ở đâu, ví dụ góc phải tờ.
-\so{4} \oo{Ảnh}: \oo{Chụp ảnh} (điện thoại mở thẳng camera) hoặc \oo{Chọn ảnh}. Ở bước giữa ảnh không bắt buộc.
-Bấm \oo{Xong} để thu dòng lại.
-\so{5} \oo{Lưu lỗi}. Chân hộp cộng Tổng lỗi lần này và báo lỗi sẽ về tổ nào.
-
-Cột phải \oo{Đối chiếu} chỉ để xem: quy cách và tệp của lệnh, để so hàng với mẫu ngay tại chỗ. Lỗi lưu xong báo
-ngay về tổ gây lỗi và trừ khỏi số tổ đó còn ghi được.
-
-\Needspace*{17\baselineskip}
-\subsection{Tổ xem lỗi KCS}\label{to-xem-loi}
-
-\cat{0 0 0 175}{vtt-74-to-loi-cho-xem.png}
-
-Tổ gây lỗi nhận thông báo ngay, đầu màn Việc của tổ hiện chip \so{1} \oo{Lỗi KCS chờ xem} kèm số việc. Dòng việc có
-chấm đỏ cạnh tên công đoạn và chip \q{KCS: 6 lỗi}. Bấm chip để lọc, bấm việc để mở.
-
-\rong[0.85\linewidth]{vtt-75-to-tab-kcs.png}
-
-Mở từ lỗi KCS thì ngăn vào thẳng \so{1} tab \oo{KCS}. \so{2} Khối \oo{Lỗi KCS}: tiêu chí, ghi chú, số lỗi, người ghi,
-lúc ghi, ảnh (bấm con mắt để xem, mũi tên để tải). Không có nút \q{Đã xem}: mở tab là tính tổ đã xem, chip
-\q{đã xem} hiện kèm giờ, bên KCS thấy cột Tổ đã xem đổi theo.
-
-\Needspace*{35\baselineskip}
-\subsection{Kiểm hàng ở bước cuối}\label{kiem-hang}
-
-Bước cuối có hàng tổ đã làm thì nút \oo{Kiểm hàng} kèm số chưa kiểm sáng lên. Mỗi lần kiểm là kiểm hết số đang chờ.
-
-\rong{vtt-76-kcs-kiem-hang.png}
-
-Phần tick tiêu chí gộp tiêu chí của cả chuỗi công đoạn, chia theo công đoạn (ảnh này là ba tiêu chí của In). Tick
-dòng nào thì dòng đó mở ra ô Số lỗi, Ghi chú, ảnh. Tick tiêu chí của công đoạn nào thì lỗi tính cho công đoạn đó.
-
-\so{1} Dòng \oo{Lỗi khác}: ghi chú bắt buộc, kèm \so{2} \oo{Lỗi do công đoạn nào} để quy đúng tổ gây lỗi. Ảnh này
-ghi 2 cái bung keo gáy, quy cho Dán bìa folder.
-
-Ở bước cuối mỗi dòng lỗi phải có \oo{ít nhất 1} ảnh. Ô \oo{Ghi chú cho lần kiểm} không bắt buộc.
-
-\so{3} Chân hộp: \oo{Lần này kiểm} bao nhiêu, \oo{Đạt} (số chưa kiểm trừ số lỗi), \oo{Lỗi}.
-\so{4} \oo{Lưu kết quả kiểm}.
-
-Đã lưu thì không sửa được. Kiểm sai phải nhờ người có quyền xử lý, nên đếm kỹ trước khi lưu. Cột phải
-\oo{Đối chiếu} có thêm tab \oo{Tổ đã ghi}: các lần tổ ghi sản lượng, để biết hàng đang kiểm là của lần nào.
-
-\Needspace*{12\baselineskip}
-\rong{vtt-77-kcs-sau-kiem.png}
-
-Lưu xong, bước cuối cập nhật Đạt 995, Lỗi 5, Chưa kiểm 0. Tab \oo{Lần kiểm} có dòng mới: lúc kiểm, người kiểm,
-đạt, từng dòng lỗi với công đoạn gây lỗi, lỗi gì, ảnh và Tổ đã xem. Ô In và ô Dán bìa folder trên dải hiện số lỗi
-đỏ. Hai tổ đó nhận lỗi như mục \ref{to-xem-loi}. Tổ bước cuối nhận thông báo số đạt, kèm câu riêng nói bao nhiêu lỗi
-quy cho công đoạn khác, để tổ không tưởng lần kiểm sạch hay tưởng lỗi do mình.
-
-\rong{vtt-78-kcs-loi-theo-cong-doan.png}
-
-Tab \oo{Lỗi theo công đoạn} gom các lần kiểm của bước cuối theo công đoạn gây lỗi, tổ, lỗi gì, số lỗi, số lần.
-
-% ============================================================
-\Needspace*{13\baselineskip}
-\section{Gửi nhập kho và đóng lệnh}\label{nhap-kho-dong-lenh}
-
-Kiểm xong có hàng đạt thì nút \oo{Gửi nhập kho} kèm số cái hiện cạnh Kiểm hàng.
-
-\canh{0.45}{vtt-79-kcs-gui-nhap-kho.png}{%
-Bấm \oo{Gửi nhập kho}, hộp hỏi lại số đề nghị kho nhập và lệnh. Bấm \oo{Gửi yêu cầu}.
-
-Yêu cầu nhập sang màn Yêu cầu nhập xuất của kho, nguồn ghi \q{KCS gửi thành phẩm}, nhập về Kho thành phẩm. Thủ kho
-lập phiếu, ghi sổ là xong phần kho.}
-
-\rong{vtt-80-kcs-nhap-kho.png}
-
-Tab \oo{Nhập kho} của bước cuối theo dõi từng yêu cầu: mã yêu cầu (bấm để mở bên màn Kho), gửi lúc, đề nghị, kho đã
-nhận, trạng thái. Ảnh trên là lúc kho đã ghi sổ: \oo{Kho đã nhận đủ}. Chưa ai có ô Thao tác của KCS thì không ai gửi
-được thành phẩm sang kho, đơn bán đứng mãi ở bước chờ KCS.
-
-\Needspace*{16\baselineskip}
-\subsection{Đóng lệnh}\label{dong-lenh}
-
-\rong{vtt-81-kcs-dong-lenh.png}
-
-Bấm \oo{Đóng lệnh nhóm} ở đầu trang. Khung xác nhận bật ngay dưới nút, nêu những điểm chưa xong (ảnh này: đạt 995
-trên 1.000 cái, thiếu 5). Bấm \oo{Xác nhận đóng}, hoặc \oo{Để sau}.
-
-Lệnh còn điểm chưa xong (thiếu số so với đơn, còn hàng chưa kiểm, chưa gửi kho, còn việc đang làm) thì chỉ người
-có ô \oo{Đóng lệnh thiếu} đóng được. Người không có ô này thấy nút mờ kèm câu \q{Còn N điểm chưa xong, cần quyền
-Đóng lệnh thiếu.}
-
-\rong{vtt-82-kcs-da-dong.png}
-
-Đóng xong, nhóm lệnh ghi \oo{Đã đóng} kèm người đóng và giờ. Nút đổi thành \oo{Mở lại nhóm}, cũng cần ô Đóng lệnh
-thiếu. Mở lại thì việc chưa làm hiện lại ở Việc của tổ. Phía Kế hoạch sản xuất xem lệnh đã đóng ở
-\kh{lenh-xong}{Khi lệnh xong}.
-
-\Needspace*{27\baselineskip}
-\subsection{Báo cáo lỗi}\label{bao-cao-loi}
-
-Tab \oo{Báo cáo lỗi} của màn KCS tổng hợp lỗi theo kỳ, mặc định Tháng này theo ngày kiểm.
-
-\rong{vtt-83-kcs-bao-cao-loi.png}
-
-Đầu tab có ô tìm, kỳ, Lọc, ba cách gom \oo{Theo công đoạn}, \oo{Theo tổ}, \oo{Theo tiêu chí}, và hai kiểu xem
-\oo{Bảng}, \oo{Biểu đồ}. Dải số: Lượt kiểm, Tỷ lệ đạt ở bước cuối, Lần ghi lỗi, Lệnh có lỗi, mỗi số so với kỳ
-trước. Kiểu Bảng có bảng gom (mỗi ô là số lỗi trong ngày, đếm theo đơn vị nơi bắt, bấm một dòng để lọc) và bảng
-\oo{Các lần ghi lỗi} mới nhất trước: lúc, lệnh, khách, công đoạn gây lỗi, tiêu chí, bắt ở đâu, số lỗi, tổ chịu,
-ảnh, người ghi. Bước cuối đếm theo đơn vị tính của sản phẩm trên lệnh (cái, cuốn), như hộp Kiểm hàng.
-
-\rong{vtt-84-kcs-bieu-do.png}
-
-Kiểu Biểu đồ: lần ghi lỗi mỗi ngày theo công đoạn gây lỗi (bấm một cột để xem riêng ngày đó), công đoạn gây lỗi
-nhiều nhất (số lần, dưới là số lỗi theo từng đơn vị, ví dụ In có 6 tờ in và 3 cái vì lỗi bắt ở hai nơi), lỗi bắt tại công đoạn hay lọt tới KCS cuối, và tỷ lệ đạt ở bước cuối. Nút \oo{Xuất Excel} ở đầu màn
-xuất đúng phần đang lọc.
-
-% ============================================================
 \Needspace*{10\baselineskip}
 \section{Câu hỏi hay gặp}\label{hoi-dap}
 
@@ -645,8 +488,8 @@ xuất đúng phần đang lọc.
 \item[Tổ trước nói đã giao mà không thấy hàng?]
 Mở tab Giao và nhận. Dòng Nhận vào còn \q{chờ xác nhận} thì tổ
 trưởng bấm Xác nhận. Không có dòng nào là tổ trước chưa ghi sản lượng hoặc chưa đề xuất giao, hỏi tổ trước. Hàng
-thuê ngoài thì xem dòng hẹn về ở đầu Nhận vào: hàng về rồi thì bấm Nhận hàng gia công (mục 
-ef{nhan-gia-cong}).
+thuê ngoài thì xem dòng hẹn về ở đầu Nhận vào: hàng về rồi thì bấm Nhận hàng gia công (mục
+\ref{nhan-gia-cong}).
 
 \item[Ghi nhầm số?]
 Tổ trưởng mở dòng Lần N ở tab Sản lượng, bấm Sửa số, ghi lý do (mục \ref{sua-so}).
@@ -664,22 +507,15 @@ chạy được công đoạn này thì Đổi máy (chương \ref{dung-ket-thuc
 \item[Thiếu giấy giữa chừng?]
 Tab Vật tư, Yêu cầu bổ sung, gõ số xin thêm (chương \ref{vat-tu}).
 
-\item[KCS ghi lỗi tổ mình mà tổ thấy không đúng?]
-Mở tab KCS xem ảnh và ghi chú, rồi trao đổi với KCS. Số đã lưu
-KCS không tự sửa được.
+\item[Không thấy nút Gửi nhập kho?]
+Nút chỉ có ở bước cuối của lệnh, trong phần Giao đi của tab Giao và nhận, và chỉ hiện với người có ô Thực hiện lệnh. Chưa ghi
+sản lượng thì chưa có gì để gửi (mục \ref{buoc-cuoi}).
 
-\item[Làm sao biết tổ đã xem lỗi chưa?]
-Bên KCS, cột Tổ đã xem ở tab Lần kiểm và tab Lỗi đã ghi. Tổ mở tab KCS
-của việc là tính đã xem.
+\item[Đã gửi mà Kho đã nhận vẫn chưa tăng?]
+Thủ kho chưa ghi sổ phiếu nhập. Hỏi kho, không gửi lại: số đã gửi không nằm trong phần chưa gửi nữa.
 
-\item[Lệnh thiếu vài cái mà khách nhận luôn?]
-Người có ô Đóng lệnh thiếu bấm Đóng lệnh nhóm, khung xác nhận nêu
-số thiếu, bấm Xác nhận đóng.
-
-\item[Công đoạn nào cũng ghi \q{lệnh chưa có tiêu chí}?]
-Danh mục Tiêu chí KCS chưa khai cho công đoạn đó. Nhờ
-người khai danh mục thêm (\kb{danh-muc-kcs}{Tiêu chí KCS}). Lệnh đã phát hành lấy bộ mới bằng nút Cập nhật tiêu chí ở
-hồ sơ lệnh (\kh{ho-so-lenh}{Hồ sơ lệnh sản xuất}).
+\item[Làm thiếu vài cái mà khách nhận luôn?]
+Gửi đủ số làm được, kết thúc việc. Đơn giao phần đã có, không cần ai đóng lệnh.
 \end{description}
 
 \end{document}

@@ -77,10 +77,10 @@
 % Ảnh rộng hết dòng.
 \newcommand{\rong}[2][\linewidth]{\par\noindent\begin{center}\khung{#1}{#2}\end{center}\vspace{-0.6em}}
 % Liên kết sang một mục của tài liệu Việc của tổ (đích là tên \label bên đó, nhờ destlabel).
-\newcommand{\viecto}{../huong-dan-viec-cua-to/huong-dan-viec-cua-to-va-kcs.pdf}
+\newcommand{\viecto}{../huong-dan-viec-cua-to/huong-dan-viec-cua-to.pdf}
 \definecolor{lienket}{HTML}{1E40AF}
 \newcommand{\vtn}[2]{\href{\viecto\##1}{\textcolor{lienket}{#2}}}
-\newcommand{\vt}[2]{\textit{Hướng dẫn Việc của tổ và KCS}, mục \vtn{#1}{#2}}
+\newcommand{\vt}[2]{\textit{Hướng dẫn Việc của tổ}, mục \vtn{#1}{#2}}
 
 \begin{document}
 
@@ -89,7 +89,7 @@
 {\tieude\small\color{xamchu} ERP Sao Việt Nhật}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn cấu hình hệ thống}\par\vspace{4pt}
 {\small Phòng ban, phân quyền, tài khoản, danh mục dùng chung và danh mục của từng phòng}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 04/11/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 23/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu này gom mọi việc khai báo ban đầu của phần mềm vào một chỗ. Người làm là quản trị phần mềm và người
@@ -123,11 +123,11 @@ lương; rồi thêm nhân viên, cấp tài khoản, gán vai, khai mức lươ
 \item Danh mục dùng chung (chương \ref{danh-muc}): Đơn vị \& quy đổi, Thiết bị \& Máy móc, Giấy, Vật tư khác,
 cuối cùng là Công đoạn.
 \item Kinh doanh (chương \ref{kinh-doanh}): khách hàng, rồi lập thử một phiếu tính giá mẫu so với giá tính tay.
-\item Kho, KCS, thu chi (chương \ref{danh-muc-phong}): khai trước khi bắt đầu dùng phân hệ đó.
+\item Kho, thu chi (chương \ref{danh-muc-phong}): khai trước khi bắt đầu dùng phân hệ đó.
 \end{enumerate}
 
-Mũi tên trong sơ đồ nghĩa là ô đầu phải có trước thì ô sau mới chọn được. Ví dụ Tiêu chí KCS khai theo từng
-công đoạn nên cần Công đoạn trước.
+Mũi tên trong sơ đồ nghĩa là ô đầu phải có trước thì ô sau mới chọn được. Ví dụ công đoạn chọn
+máy chạy được nên cần Máy trước.
 
 Bốn danh mục không nằm trong sơ đồ vì không chặn bước nào. Thành phẩm tự sinh khi chốt đơn hàng bán. Khuôn \& phim: phiếu
 tính giá cho chọn khuôn có sẵn của khách và gõ phí các khuôn làm mới, bước lệnh sản xuất lấy lại danh sách đó. Khai báo kho: kho thành phẩm có sẵn, các
@@ -957,7 +957,7 @@ TNCN} khi \oo{Nhập Excel} hồ sơ cũng đổi được ô này cho nhiều n
 Năm danh mục đầu (mục \ref{danh-muc-don-vi} đến \ref{danh-muc-cong-doan}) là nguyên liệu của tính giá và lệnh
 sản xuất: phiếu tính giá lấy giá giấy, vật tư, công đoạn từ đây; lệnh sản xuất lấy máy, tốc độ, định mức vật tư từ
 đây. Khai theo đúng thứ tự: Đơn vị trước, Công đoạn sau cùng, vì công đoạn trỏ tới máy và tổ. Khuôn \& phim và
-Thành phẩm không cần khai trước. Danh mục của kho, KCS, thu chi ở chương \ref{danh-muc-phong}.
+Thành phẩm không cần khai trước. Danh mục của kho, thu chi ở chương \ref{danh-muc-phong}.
 \end{boicanh}
 
 Màn nào cũng cùng một khuôn: thanh trên có nút \oo{Thêm \ldots}, \oo{Nhập Excel}, \oo{Xuất Excel}. Bấm một dòng
@@ -1011,8 +1011,7 @@ Tính giá (mục \ref{kinh-doanh-quyen}) vẫn thấy cột \oo{Đơn giá}, v�
 giấy. Lịch sử giá thì chỉ \oo{Xem giá} của Giấy mới mở được.
 \end{itemize}
 
-Năm màn ở cuối nhóm (\oo{Thành phẩm}, \oo{Khuôn \& phim}, \oo{Khai báo kho}, \oo{Tiêu chí KCS},
-\oo{Mục thu chi}) chỉ có \oo{Xem} và \oo{Thao tác}, không có quyền chi tiết.
+Bốn màn ở cuối nhóm (\oo{Thành phẩm}, \oo{Khuôn \& phim}, \oo{Khai báo kho}, \oo{Mục thu chi}) chỉ có \oo{Xem} và \oo{Thao tác}, không có quyền chi tiết.
 
 \Needspace*{12\baselineskip}
 \subsection{Đơn vị \& quy đổi}\label{danh-muc-don-vi}
@@ -1454,24 +1453,24 @@ Mọi dòng khớp với cách tính tay thì phần cấu hình ban đầu xong
 
 % ============================================================
 \Needspace*{14\baselineskip}
-\section{Kho, KCS, thu chi}\label{danh-muc-phong}
+\section{Kho, thu chi}\label{danh-muc-phong}
 
 \begin{boicanh}
-Ba danh mục của các phòng khác ngoài Kinh doanh, kèm quyền của người làm KCS. Không cần cho tính giá; khai
+Hai danh mục của các phòng khác ngoài Kinh doanh. Không cần cho tính giá; khai
 trước khi bắt đầu dùng phân hệ tương ứng.
 \end{boicanh}
 
-\subsection{Quyền của ba màn}\label{danh-muc-phong-quyen}
+\subsection{Quyền của hai màn}\label{danh-muc-phong-quyen}
 
 \canh{0.55}{79-quyen-kho.png}{%
-Ba dòng \oo{Khai báo kho}, \oo{Tiêu chí KCS}, \oo{Mục thu chi} nằm cuối nhóm danh mục của ma trận (mở như mục \ref{phan-quyen-ma-tran}). Mỗi dòng chỉ có hai ô, không có quyền chi tiết:
+Hai dòng \oo{Khai báo kho}, \oo{Mục thu chi} nằm cuối nhóm danh mục của ma trận (mở như mục \ref{phan-quyen-ma-tran}). Mỗi dòng chỉ có hai ô, không có quyền chi tiết:
 
 \so{1} \oo{Xem}: mở màn, xem danh sách.
 
 \so{2} \oo{Thao tác}: thêm, sửa, ngừng dùng. Bật Thao tác thì Xem tự bật.
 
-Thường chỉ bật Thao tác cho người phụ trách từng phần: thủ kho với Khai báo kho, trưởng KCS với Tiêu chí KCS, kế
-toán với Mục thu chi.}
+Thường chỉ bật Thao tác cho người phụ trách từng phần: thủ kho với Khai báo kho, kế toán
+với Mục thu chi.}
 
 \Needspace*{12\baselineskip}
 \subsection{Quyền của Hóa đơn bán và Hóa đơn mua}\label{ke-toan-quyen-hoa-don}
@@ -1515,74 +1514,6 @@ Mỗi kho khai ở đây tự hiện thành một mục dưới nhóm \oo{Kho h�
 
 \so{3} Tab \oo{Vị trí kho}: khai kệ, ô cất hàng trong kho (gõ tên như Kệ A1, bấm \oo{Thêm}). Lập lô hoặc phiếu
 nhập xuất sẽ chọn vị trí từ danh sách này. Tab này chỉ dùng được sau khi kho đã lưu: mở lại kho vừa tạo rồi khai.
-
-\Needspace*{20\baselineskip}
-\subsection{Tiêu chí KCS}\label{danh-muc-kcs}
-
-\begin{boicanh}
-Tiêu chí KCS là các điểm phải kiểm của từng công đoạn, mỗi tiêu chí là một câu, ví dụ màu đúng tờ mẫu khách
-duyệt, bế không xơ mép. Lệnh sản xuất lúc phát hành chép bộ tiêu chí của từng công đoạn về để người kiểm đánh
-dấu. Tiêu chí không bắt buộc: lệnh chạy qua công đoạn chưa có tiêu chí thì KCS vẫn kiểm được, lỗi ghi ở dòng
-\oo{Lỗi khác}.
-\end{boicanh}
-
-\rong[0.85\linewidth]{60-kcs.png}
-
-\duong{Cấu hình danh mục > Tiêu chí KCS}.
-
-\so{1} Cột trái là các công đoạn xếp theo giai đoạn: Trước in, In, Gia công sau in. Công đoạn chưa có tiêu chí
-ghi \oo{chưa có}, có rồi thì ghi số tiêu chí. Ô tìm tìm được cả tên công đoạn lẫn câu tiêu chí. Tick \oo{Ẩn công
-đoạn chưa có tiêu chí} để chỉ xem những công đoạn đã khai. Bấm một công đoạn để khai.
-
-\so{2} Mỗi dòng là một tiêu chí. Bấm vào câu để sửa, bấm thùng rác để xoá. Kéo chấm bên trái để đổi thứ tự, hoặc
-bấm vào chấm đó rồi dùng mũi tên lên xuống.
-
-\so{3} Gõ tiêu chí mới rồi bấm Enter, lặp lại cho câu tiếp theo. Gõ trùng một câu đã có thì phần mềm báo và không
-thêm.
-
-\so{4} \oo{Chép sang công đoạn khác}: mở hộp chép ở dưới. Công đoạn chưa có tiêu chí nào thì nút này là
-\oo{Chép từ công đoạn khác}, để lấy bộ của một công đoạn giống.
-
-\so{5} \oo{Xem KCS cuối thấy gì}: chọn các công đoạn một lệnh sẽ chạy qua, xem bước KCS cuối bày những tiêu chí
-nào. KCS cuối gộp tiêu chí của cả chuỗi công đoạn, kể cả lệnh phụ của cùng thành phẩm như ruột, tờ lót. Công
-đoạn đi thuê ngoài thì KCS cuối bỏ qua, không xét tiêu chí của nó.
-
-\canh{0.52}{60b-kcs-chep.png}{%
-Hộp chép của công đoạn In:
-
-\so{1} \oo{Bộ sẽ chép}: bỏ tick câu nào không muốn chép.
-
-\so{2} Thêm câu chỉ cho bản chép. Sửa ở hộp này không đổi tiêu chí của công đoạn gốc.
-
-\so{3} Tìm công đoạn đích, tick được nhiều công đoạn.
-
-\so{4} Hàng \oo{Đã chọn} giữ các công đoạn đã tick, kể cả khi đang lọc khuất. Bấm dấu x để bỏ.
-
-\so{5} \oo{Chép vào 2 công đoạn}. Câu chép sang nối vào cuối bộ của đích. Câu đích đã có thì bỏ qua, dòng chân
-hộp đếm trước sẽ thêm mới bao nhiêu dòng.}
-
-Sửa tiêu chí chỉ áp cho lệnh phát hành từ lúc đó. Lệnh đã phát hành giữ bộ cũ, hồ sơ lệnh sẽ báo tiêu chí đã đổi
-và có nút \oo{Cập nhật tiêu chí}.
-
-\Needspace*{16\baselineskip}
-\subsection{Ai được kiểm KCS}\label{danh-muc-kcs-quyen}
-
-\canh{0.55}{80-quyen-kcs.png}{%
-Màn \duong{Sản xuất > KCS} có dòng \oo{KCS} ở nhóm Sản xuất của ma trận quyền (mở như mục
-\ref{phan-quyen-ma-tran}):
-
-\so{1} \oo{Xem}: mở màn KCS, xem các lần kiểm và báo cáo lỗi của mọi tổ, xuất Excel.
-
-\so{2} \oo{Thao tác}: kiểm hàng, ghi lỗi, gửi thành phẩm nhập kho, đóng lệnh khi đã đủ.
-
-\so{3} \oo{Đóng lệnh thiếu}, bấm \oo{1/1 chi tiết} để thấy: đóng lệnh khi còn hàng chưa kiểm, chưa gửi kho,
-thiếu số so với đơn hoặc còn việc đang làm, và mở lại lệnh đã đóng. Phải bật kèm Thao tác.
-
-Phạm vi luôn là Tất cả: người KCS kiểm hàng của mọi tổ.}
-
-Không vai nào tự có quyền này, phải bật cho vai của người làm KCS. Chưa ai có \oo{Thao tác} thì không ai gửi được
-thành phẩm sang kho: đơn bán đứng mãi ở dòng \q{Chờ KCS gửi thành phẩm sang kho}, kho không có hàng để xuất cho
-khách.
 
 \Needspace*{20\baselineskip}
 \subsection{Mục thu chi}\label{danh-muc-muc-thu-chi}

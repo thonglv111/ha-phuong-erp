@@ -2,7 +2,7 @@
 // BUOC=1: mở hộp Ghi sản lượng, gõ 150, chụp, KHÔNG lưu.
 // BUOC=2: ghi lần 1 = 150 tờ in, lần 2 = 100 tờ in (GHI dữ liệu), chụp tab Sản lượng.
 // BUOC=3: mở Sửa số của lần 2, chụp, KHÔNG lưu.
-// BUOC=1 chạy được trên việc khác khi In của LSX26-0007 đã xong: MA=<mã lệnh> TO=<id tổ>
+// BUOC=1 chạy được trên việc khác khi In của LSX26-0007 đã xong: TIM=1 MA=<mã lệnh> TO=<id tổ>
 // NGUOI=<tên người đầu danh sách>. Ảnh vtt-30, 30b ngày 05/11 chụp với MA=T08-324 NGUOI="Võ Tuấn Đạt".
 import { moViec, moTab, clipNgan } from "./chung.mjs";
 
@@ -15,7 +15,7 @@ async function moHop(page, ngan) {
 
 // Mở việc bằng ô tìm (lệnh nằm ngoài trang đầu của lưới).
 async function moTim(page, to, ma) {
-  await page.goto(`http://localhost:5173/?man=thuc-hien-sx:${to}`);
+  await page.goto(`${process.env.BASE ?? "http://localhost:5173"}/?man=thuc-hien-sx:${to}`);
   await page.getByPlaceholder(/Tìm mã/).fill(ma);
   await page.getByText(ma, { exact: true }).first().waitFor({ timeout: 30000 });
   await page.waitForTimeout(800);
@@ -37,7 +37,7 @@ async function ghi(page, ngan, so) {
 export default async ({ page, chup, khoanh }) => {
   const BUOC = process.env.BUOC ?? "1";
   const MA = process.env.MA ?? "LSX26-0007";
-  const ngan = MA === "LSX26-0007" ? await moViec(page, "thuc-hien-sx:14", MA) : await moTim(page, process.env.TO ?? "14", MA);
+  const ngan = process.env.TIM !== "1" ? await moViec(page, `thuc-hien-sx:${process.env.TO ?? "14"}`, MA) : await moTim(page, process.env.TO ?? "14", MA);
   if (BUOC === "1") {
     const hop = await moHop(page, ngan);
     await hop.getByLabel(/Số lượng làm được/).fill("150");
@@ -65,8 +65,7 @@ export default async ({ page, chup, khoanh }) => {
     await page.keyboard.press("Escape");
   }
   if (BUOC === "2") {
-    await ghi(page, ngan, 150);
-    await ghi(page, ngan, 100);
+    for (const so of (process.env.SL ?? "150,100").split(",")) await ghi(page, ngan, so);
     console.log(await ngan.innerText());
     await chup("vtt-31-tab-san-luong", await clipNgan(page));
   }

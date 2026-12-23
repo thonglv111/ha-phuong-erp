@@ -7,7 +7,7 @@
 // BUOC=3n: như 3 nhưng bỏ Hàng chờ, hộp Lập đơn, hộp Phiếu giao (không cần việc trong Hàng chờ): chụp lại
 //          ngăn đơn GC26-0006 và hộp Nhận hàng của GC26-0007. Chỉ đọc.
 // BUOC=4: tab Chờ trả tiền, tick phiếu nhận đầu bảng. Chỉ đọc, không lập phiếu chi.
-import { moLenh } from "./c03a-ra-lenh.mjs";
+import { moLenh } from "./c03-ra-lenh.mjs";
 const BUOC = process.env.BUOC || "1";
 export default async ({ page, chup, khoanh, mo }) => {
   await page.addStyleTag({ content: "[data-sonner-toaster]{display:none!important}" }).catch(() => {});

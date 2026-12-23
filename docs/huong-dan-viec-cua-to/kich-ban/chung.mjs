@@ -1,9 +1,9 @@
-// Hàm dùng chung cho các kịch bản chụp cuốn Việc của tổ và KCS.
+// Hàm dùng chung cho các kịch bản chụp cuốn Việc của tổ.
 
 // Mở Việc của tổ (`man` = "thuc-hien-sx:<id tổ>"), bấm vào việc của lệnh `ma` (dòng thứ `thu` nếu
 // lệnh có nhiều việc ở tổ đó), trả về locator ngăn chi tiết đang mở.
 export async function moViec(page, man, ma, thu = 0) {
-  await page.goto(`${process.env.CHUP_BASE || "http://localhost:5173"}/?man=${man}`);
+  await page.goto(`${process.env.BASE ?? "http://localhost:5173"}/?man=${man}`);
   await page.getByText(ma, { exact: true }).nth(thu).waitFor({ timeout: 30000 });
   await page.waitForTimeout(800);
   await page.getByText(ma, { exact: true }).nth(thu).click();
