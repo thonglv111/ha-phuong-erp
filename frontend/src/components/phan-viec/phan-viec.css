@@ -5,19 +5,30 @@
   background: var(--tt-vang-bg); color: var(--tt-vang-fg); border-radius: var(--r-5); padding: var(--sp-2) var(--sp-3);
 }
 .pv__bao--loi { background: var(--tt-do-bg); color: var(--tt-do-fg); }
-.pv .pv__bang th:first-child { width: 14%; }
-.pv .pv__bang th:nth-child(2) { width: 10%; }
-.pv .pv__bang th:nth-child(3), .pv .pv__bang th:nth-child(4) { width: 11%; }
-.pv .pv__bang th:nth-child(5) { width: 20%; }
+.pv .pv__bang th:first-child { width: 20%; }
+.pv .pv__bang th:nth-child(2) { width: 7%; }
+.pv .pv__bang th:nth-child(3), .pv .pv__bang th:nth-child(4) { width: 10%; }
+.pv .pv__bang th:nth-child(5) { width: 19%; }
 .pv .pv__bang th:nth-child(6) { width: 18%; }
+.pv .pv__bang th, .pv .pv__bang td { padding-left: var(--sp-2); padding-right: var(--sp-2); }
+.pv .pv__bang .pv__gio { padding-left: var(--sp-2); padding-right: 4px; }
 .pv .pv__bang th { white-space: normal; }
 .pv .pv__bang td > .sel { width: 100%; }
 .pv .pv__bang .qtd__gat { white-space: nowrap; }
+.pv__viec { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pv__khi, .pv__chua-giao { color: var(--ash-2); }
+.pv__khi { font-size: var(--fs-xs); white-space: normal; }
+.pv .pv__bang .pv__gio--mo { background: transparent; border-color: var(--rule-hair); }
+/* Cột đã tên "Đang bật": bảng rộng chỉ để công tắc, chữ vẫn còn cho trình đọc màn hình. */
+@media (min-width: 1440px) {
+  .pv .pv__bang .qtd__gat > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pv .pv__bang .qtd__gat { position: relative; }
+}
 .pv .pv__bang { min-width: 1060px; }
 .pv .pv__bang td { padding-top: 5px; padding-bottom: 5px; }
 .pv .pv__bang tbody:last-child tr:not(:last-child) td { border-bottom: 1px solid var(--rule-hair); }
 .pv .pv__bang tr.pv__co-canh-bao td { border-bottom: 0; }
-.pv__gio { width: 100%; max-width: 110px; font-variant-numeric: tabular-nums; }
+.pv__gio { width: 100%; max-width: 110px; padding-inline: var(--sp-2); font-variant-numeric: tabular-nums; }
 .pv__gio[aria-invalid="true"] { border-color: var(--tt-do-fg); }
 .pv__canh-bao { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; color: var(--tt-cam-fg); }
 .pv__canh-bao li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-3); }
@@ -44,6 +55,9 @@
   .pv .pv__bang td:empty { display: none; }
   .pv .pv__bang td > :not(.pv__canh-bao) { flex: 1 1 auto; min-width: 0; }
   .pv .pv__bang .pv__dong-canh-bao td::before { display: none; }
+  .pv .pv__bang td.pv__chua-giao { grid-column: 1 / -1; }
+  .pv .pv__bang td.pv__chua-giao::before { display: none; }
+  .pv .pv__bang td.pv__chua-giao:not(:has(span)) { display: none; }
 }
 
 @media (max-width: 639px) {

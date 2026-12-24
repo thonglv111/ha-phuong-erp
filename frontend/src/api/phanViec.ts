@@ -10,6 +10,8 @@ export interface Khau {
   id: string;
   title: string;
   target: string;
+  /** Việc sinh ra lúc nào. */
+  when: string;
   enabled: boolean;
   dispatchDueHours: number | null;
   workDueHours: number | null;

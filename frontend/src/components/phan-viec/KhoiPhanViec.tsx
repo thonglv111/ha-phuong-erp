@@ -131,14 +131,19 @@ export function KhoiPhanViec({ pv, vaiId, khoa = false, onMoPhongBan }: {
           {pv.dong.map((d) => (
             <tbody key={d.type}>
               <tr className={d.canhBao.length ? "pv__co-canh-bao" : ""}>
-                <td data-nhan="Việc"><span>{d.ten}</span></td>
+                <td data-nhan="Việc">
+                  <span className="pv__viec">
+                    <span>{d.ten}</span>
+                    {d.khi && <span className="pv__khi">{d.khi}</span>}
+                  </span>
+                </td>
                 <td data-nhan="Đang bật">
                   <CongTac bat={d.bat} khoa={khoa || !d.stepId} nhan={d.bat ? "Bật" : "Tắt"}
                     onDoi={(bat) => pv.sua(d.type, { bat })} />
                 </td>
                 {(["hanChia", "hanLam"] as const).map((o) => (
                   <td key={o} data-nhan={o === "hanChia" ? "Hạn chia (giờ)" : "Hạn làm (giờ)"}>
-                    <input className="input pv__gio" inputMode="numeric" value={d[o]} disabled={khoa || !d.stepId}
+                    <input className={`input pv__gio${d.roleId === null ? " pv__gio--mo" : ""}`} inputMode="numeric" value={d[o]} disabled={khoa || !d.stepId}
                       placeholder="Không đặt"
                       aria-label={`${o === "hanChia" ? "Hạn chia" : "Hạn làm"} của ${d.ten}, tính bằng giờ`}
                       aria-invalid={docGio(d[o]) === undefined || undefined}
@@ -158,10 +163,18 @@ export function KhoiPhanViec({ pv, vaiId, khoa = false, onMoPhongBan }: {
                     ]}
                     onChange={(id) => pv.sua(d.type, { roleId: id || null, assigneeId: null })} />
                 </td>
-                <td data-nhan="Cách nhận">{d.roleId !== null && <ChonCach pv={pv} d={d} khoa={khoa} />}</td>
-                <td data-nhan="Người nhận">
-                  {d.roleId !== null && d.mode === "direct" && <ChonNguoiNhan pv={pv} d={d} vaiId={d.roleId} khoa={khoa} />}
-                </td>
+                {d.roleId === null ? (
+                  <td className="pv__chua-giao" colSpan={2}>
+                    {d.bat && d.stepId && <span>Chưa giao vai nào nên không sinh việc</span>}
+                  </td>
+                ) : (
+                  <>
+                    <td data-nhan="Cách nhận"><ChonCach pv={pv} d={d} khoa={khoa} /></td>
+                    <td data-nhan="Người nhận">
+                      {d.mode === "direct" && <ChonNguoiNhan pv={pv} d={d} vaiId={d.roleId} khoa={khoa} />}
+                    </td>
+                  </>
+                )}
               </tr>
               {d.canhBao.length > 0 && (
                 <tr className="pv__dong-canh-bao">

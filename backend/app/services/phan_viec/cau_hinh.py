@@ -40,7 +40,7 @@ def cac_khau(db: Session) -> dict:
         dong, nd = da_sua.get(k.khoa, (None, {}))
         ra.append({
             "id": k.khoa, "title": k.ten, "source": k.loai_nguon, "target": k.loai_dich, "module": k.module_dich,
-            "splitLines": k.tach_dong, "enabled": dong.bat if dong else True,
+            "when": k.khi, "splitLines": k.tach_dong, "enabled": dong.bat if dong else True,
             "dispatchDueHours": nd.get("han_chia_gio"), "workDueHours": nd.get("han_lam_gio"),
             "version": dong.so_ban if dong else 0,
         })

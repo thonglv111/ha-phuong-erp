@@ -50,6 +50,8 @@ class Khau:
     #: Module của chứng từ phải lập: quyền lập, quyền xem tiền, phân hệ bật hay tắt.
     module_dich: str
     do_con_lai: DoConLai
+    #: Việc sinh ra lúc nào, nói đúng điều kiện của `do_con_lai`. Đổi phép đo thì sửa câu này.
+    khi: str
     tach_dong: bool = False
     co_tien: bool = False
     #: `(db, ids) -> {id nguồn: id người}`: màn nghiệp vụ đã có chỗ giao người thì việc theo người đó,
@@ -248,22 +250,32 @@ def _phieu_chi(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
 
 
 KHAU: tuple[Khau, ...] = (
-    Khau("lap_don_ban", "Lập đơn hàng bán", "bao_gia", "don_hang_ban", "don_hang_ban", _bao_gia),
+    Khau("lap_don_ban", "Lập đơn hàng bán", "bao_gia", "don_hang_ban", "don_hang_ban", _bao_gia,
+         khi="Khi khách đã đồng ý báo giá mà đơn chưa chốt"),
     Khau("lap_lenh_sx", "Lập lệnh sản xuất", "don_hang_ban", "lenh_san_xuat", "san_xuat", _lenh_sx,
+         khi="Khi đơn bán đã chuyển sang sản xuất còn dòng chưa có lệnh",
          tach_dong=True, nguoi_san_co=_nguoi_lam_lenh, bao_sau=True),
     # Gói G: Phiếu giao hàng thành phân hệ riêng thì đổi `module_dich` của khâu này sang module mới.
     # `giao_hang` đang tắt ở cả hai bản nên hiện khâu này không sinh việc trên máy thật.
     Khau("lap_phieu_giao", "Lập phiếu giao hàng", "don_hang_ban", "phieu_giao_hang", "giao_hang", _phieu_giao,
+         khi="Khi đơn bán đã chốt còn hàng chưa giao",
          tach_dong=True),
     Khau("lap_hoa_don_ban", "Lập hóa đơn bán", "don_hang_ban", "hoa_don_ban", "hoa_don_ban", _hoa_don_ban,
+         khi="Khi khách đã nhận hàng còn phần chưa ghi hóa đơn",
          co_tien=True),
-    Khau("dat_mua", "Đặt mua", "yeu_cau_mua_hang", "don_mua_hang", "thu_mua", _dat_mua, tach_dong=True),
-    Khau("nhan_hang", "Nhận hàng", "don_mua_hang", "dot_nhan_hang", "thu_mua", _nhan_hang),
+    Khau("dat_mua", "Đặt mua", "yeu_cau_mua_hang", "don_mua_hang", "thu_mua", _dat_mua,
+         khi="Khi yêu cầu mua hàng còn món chưa vào đơn mua", tach_dong=True),
+    Khau("nhan_hang", "Nhận hàng", "don_mua_hang", "dot_nhan_hang", "thu_mua", _nhan_hang,
+         khi="Khi đơn mua đã duyệt còn hàng chưa nhận"),
     Khau("ghi_hoa_don_mua", "Ghi hóa đơn mua", "dot_nhan_hang", "hoa_don_mua", "hoa_don_mua", _hoa_don_mua,
+         khi="Khi đợt nhận hàng còn dòng chưa ghi hóa đơn",
          co_tien=True),
-    Khau("lap_phieu_kho", "Lập phiếu kho", "yeu_cau_kho", "phieu_kho", "kho", _phieu_kho),
-    Khau("lap_phieu_thu", "Lập phiếu thu", "don_hang_ban", "phieu_thu", "phieu_thu", _phieu_thu, co_tien=True),
-    Khau("lap_phieu_chi", "Lập phiếu chi", "don_mua_hang", "phieu_chi", "phieu_chi", _phieu_chi, co_tien=True),
+    Khau("lap_phieu_kho", "Lập phiếu kho", "yeu_cau_kho", "phieu_kho", "kho", _phieu_kho,
+         khi="Khi yêu cầu kho đã duyệt còn hàng chưa cấp"),
+    Khau("lap_phieu_thu", "Lập phiếu thu", "don_hang_ban", "phieu_thu", "phieu_thu", _phieu_thu,
+         khi="Khi đơn bán còn cọc chưa thu đủ hoặc hóa đơn chưa thu hết", co_tien=True),
+    Khau("lap_phieu_chi", "Lập phiếu chi", "don_mua_hang", "phieu_chi", "phieu_chi", _phieu_chi,
+         khi="Khi đơn mua đã duyệt còn cọc hoặc đợt hàng chưa trả đủ", co_tien=True),
 )
 
 _THEO_KHOA = {k.khoa: k for k in KHAU}

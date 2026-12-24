@@ -1,7 +1,7 @@
 // Cách sơ đồ nói bằng lời: chữ trên thẻ, tên nhánh, câu của từng lỗi. Không để lộ mã hay tên trường.
 import type { RoleHolders, TruongLoai } from "../../../api/duyet";
 import type {
-  ApproverSource, ConditionNode, FlowCondition, FlowGraph, FlowIssue, ParallelNode, ReturnTarget, StepNode,
+  ApproverSource, ConditionNode, DecisionMode, FlowCondition, FlowGraph, FlowIssue, ParallelNode, ReturnTarget, StepNode,
 } from "../../../lib/so-do-duyet/index.ts";
 import { soBuoc } from "./sua";
 
@@ -10,6 +10,14 @@ export interface TenGoi {
   vai: (id: string) => string;
   phong: (id: string) => string;
   danhMuc: (field: string, id: string) => string;
+}
+
+/** Dòng dưới ô "Cách duyệt": khi nào bước này dừng (đúng `_ket_cua_nhom` ở máy chủ). */
+export function giaiThichCachDuyet(cach: DecisionMode, can?: number): string {
+  if (cach === "one") return "Ai quyết trước thì theo người đó";
+  if (cach !== "quorum") return "Một người từ chối là đơn dừng";
+  if (!can) return "Nhập số người cần đồng ý";
+  return `Cần ${can} người đồng ý. Không còn đủ ${can} người để đồng ý thì đơn dừng`;
 }
 
 export const soVi = (v: unknown): string =>

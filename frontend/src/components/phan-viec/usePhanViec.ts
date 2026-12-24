@@ -9,6 +9,8 @@ export interface DongPhanViec {
   /** Khâu lập ra loại này; không có khi chỉ khai người nhận. */
   stepId: string | null;
   ten: string;
+  /** "Khi …": lúc việc sinh ra; trống khi không nạp khâu. */
+  khi: string;
   bat: boolean;
   hanChia: string;
   hanLam: string;
@@ -90,6 +92,7 @@ export function usePhanViec(token: string | null, bat: boolean, coKhau: boolean)
       type: m.type,
       stepId: k?.id ?? null,
       ten: m.title,
+      khi: k?.when ?? "",
       canhBao: doiNhan ? [] : m.warnings,
       tenVaiDaLuu: m.receiver?.roleTitle ?? null,
       vaiDaLuu: cu.roleId,

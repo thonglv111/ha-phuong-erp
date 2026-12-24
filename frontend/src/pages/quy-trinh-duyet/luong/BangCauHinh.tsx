@@ -13,7 +13,7 @@ import {
   type ReturnTarget, type StepNode,
 } from "../../../lib/so-do-duyet/index.ts";
 import { CongTac, DaiTab, ngayNgan } from "../chung";
-import { DICH_TU_CHOI, homNay, laNgay, laSo, tenNhanh, type MoTa, type TenGoi } from "./chu";
+import { DICH_TU_CHOI, giaiThichCachDuyet, homNay, laNgay, laSo, tenNhanh, type MoTa, type TenGoi } from "./chu";
 import { DieuKien, OTien } from "./DieuKien";
 import { MenuNoi, MucMenu } from "./Menu";
 import { NguonDuyet } from "./NguonDuyet";
@@ -217,6 +217,7 @@ function BangBuoc(p: BangProps & { node: StepNode }) {
           <TruongBang nhan="Cách duyệt">
             <Select portal disabled={nc.chiXem} ariaLabel="Cách duyệt" value={node.decide} options={CACH_DUYET}
               onChange={(decide) => va({ decide, quorum: decide === "quorum" ? node.quorum ?? 2 : undefined })} />
+            <span className="qtl__phu">{giaiThichCachDuyet(node.decide, node.quorum)}</span>
           </TruongBang>
           {node.decide === "quorum" && (
             <TruongBang nhan="Số người cần duyệt">

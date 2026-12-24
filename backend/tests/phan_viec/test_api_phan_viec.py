@@ -390,3 +390,9 @@ def test_vai_o_phong_chua_co_truong_thi_canh_bao_du_van_co_nguoi_chia_thay(clien
     r = client.get(f"{GOC}/receivers", headers=_admin(client))
     canh_bao = {m["type"]: m["warnings"] for m in r.json()["modules"]}
     assert canh_bao["phieu_kho"] == ["noHead"]
+
+
+def test_moi_khau_dang_dung_noi_viec_sinh_ra_luc_nao(client):
+    r = client.get(f"{GOC}/steps", headers=_admin(client))
+    cau = {k["id"]: k.get("when", "") for k in r.json()["steps"]}
+    assert cau and all(c.startswith("Khi ") for c in cau.values()), cau
