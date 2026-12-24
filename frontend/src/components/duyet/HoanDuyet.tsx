@@ -14,6 +14,8 @@ import { ApiError, layTokenMoiNhat } from "../../api/client";
 import { maLoiDuyet } from "../../api/duyet";
 import { duyetViecApi } from "../../api/duyetViec";
 import { hopThuApi } from "../../api/hopThu";
+import { nhacHopThu } from "../../lib/demHopThu";
+import { datDangDuyet, ghiDaDuyet } from "../../lib/duyetDaTru";
 import { laDienThoai } from "../../utils/dienThoai";
 import { cauDaQuyet } from "./daQuyet";
 import "./hoan-duyet.css";
@@ -109,6 +111,7 @@ function doiDangCho(them: readonly string[], bo: readonly string[]) {
   for (const i of them) moi.add(i);
   for (const i of bo) moi.delete(i);
   dangCho = moi;
+  datDangDuyet(moi);
 }
 
 function cauLoi(e: unknown): string {
@@ -179,9 +182,12 @@ async function gui(n: Nhom) {
   }
   const ids = n.viec.map((v) => v.taskId);
   xoaLuu(ids.filter((id) => !loi.some((h) => h.taskId === id && h.thuLai)));
+  // Ghi "đã nhận" trước khi thôi chờ: giữa hai việc đó số không được nhảy ngược.
+  ghiDaDuyet(kq.xong);
   doiDangCho([], ids);
   if (loi.length) ghiHong(loi, ids);
   else ghiHong([], ids);
+  nhacHopThu();
   for (const f of ngheKetQua) f(kq);
 }
 

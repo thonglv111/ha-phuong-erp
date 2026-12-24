@@ -1,14 +1,16 @@
 // Mọi con số của Hộp thư (menu, chuông, tab) lấy từ MỘT lượt hỏi `/api/hop-thu/dem` ở đây, không chỗ nào
 // tự đếm. `nhacHopThu()` báo "có thể đã đổi": khung app gọi khi SSE tới, màn Hộp thư gọi sau khi thao tác.
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 
 import { hopThuApi, type DemHopThu } from "../api/hopThu";
+import { mocDuyet, useViecDaTru } from "./duyetDaTru";
 
 export const SU_KIEN_HOP_THU = "svn:hop-thu-doi";
 /** Nhiều sự kiện dồn dập (duyệt cả lô) chỉ hỏi máy chủ một lần. */
 const GOP_MS = 300;
 
 let dem: DemHopThu | null = null;
+let mocCuaDem = 0;
 let token: string | null = null;
 let hen: ReturnType<typeof setTimeout> | null = null;
 let lan = 0;
@@ -19,10 +21,12 @@ async function hoi() {
   const t = token;
   if (!t) return;
   const cua = ++lan;
+  const moc = mocDuyet();
   try {
     const ra = await hopThuApi.dem(t);
     if (cua !== lan || t !== token) return;
     dem = ra;
+    mocCuaDem = moc;
     for (const f of nghe) f();
   } catch {
     // Giữ số cũ; lần báo sau hỏi lại.
@@ -54,5 +58,9 @@ export function useDemHopThu(tokenMoi: string | null): DemHopThu | null {
     for (const f of nghe) f();
     if (tokenMoi) henHoi(0);
   }, [tokenMoi]);
-  return so;
+  const tru = useViecDaTru(mocCuaDem).size;
+  return useMemo(
+    () => so && tru ? { ...so, total: Math.max(0, so.total - tru), pending: Math.max(0, so.pending - tru) } : so,
+    [so, tru],
+  );
 }

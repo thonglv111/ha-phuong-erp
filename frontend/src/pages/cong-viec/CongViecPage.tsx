@@ -14,7 +14,7 @@ import type { NavParams } from "../../components/AppShell";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { AnhNguoi, ChuoiNguoi } from "../../components/duyet/ChuoiNguoi";
 import { cauDaQuyet } from "../../components/duyet/daQuyet";
-import { baoChuaGui, duyetSau5Giay, useDangChoDuyet, useKhiDuyetXong } from "../../components/duyet/HoanDuyet";
+import { baoChuaGui, duyetSau5Giay, useKhiDuyetXong } from "../../components/duyet/HoanDuyet";
 import { HopDuyetNhieu } from "../../components/duyet/HopDuyetNhieu";
 import { HopTraLai, type DongCanSua } from "../../components/duyet/HopTraLai";
 import { EmptyState } from "../../components/EmptyState";
@@ -26,6 +26,7 @@ import { PhanTrangDayDu } from "../../components/PhanTrangDayDu";
 import { PopoverO } from "../../components/PopoverO";
 import { Select } from "../../components/Select";
 import { nhacHopThu, SU_KIEN_HOP_THU } from "../../lib/demHopThu";
+import { mocDuyet, useViecDaTru } from "../../lib/duyetDaTru";
 import { phatToast } from "../../lib/toastNoi";
 import { useLaDienThoai } from "../../utils/dienThoai";
 import { money } from "../../utils/format";
@@ -104,7 +105,7 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
   const [sort, setSort] = useState("-time");
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(25);
-  const [du, setDu] = useState<TrangBang | null>(null);
+  const [du, setDu] = useState<(TrangBang & { moc: number }) | null>(null);
   const [dangTai, setDangTai] = useState(true);
   const [loi, setLoi] = useState<string | null>(null);
   const [nhip, setNhip] = useState(0);
@@ -119,7 +120,7 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
   const [loiGui, setLoiGui] = useState<string | null>(null);
   const [hopUyQuyen, setHopUyQuyen] = useState(false);
   const luoi = useCauHinhLuoi(`${MAN}-${che}`);
-  const dangCho = useDangChoDuyet();
+  const daTru = useViecDaTru(du?.moc ?? 0);
   const laDT = useLaDienThoai();
   const manHep = useManHep();
 
@@ -128,6 +129,7 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
   useEffect(() => {
     let song = true;
     setDangTai(true);
+    const moc = mocDuyet();
     hopThuApi
       .bang(token, {
         view: che, q: qTre.trim(), loai, overdue: che === "waiting" && tre, status: che === "waiting" ? "" : tinhTrang,
@@ -137,7 +139,7 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
         if (!song) return;
         // Duyệt hết trang cuối thì lùi về trang còn dòng.
         if (ra.items.length === 0 && ra.total > 0 && page > 1) setPage(Math.ceil(ra.total / size));
-        setDu(ra);
+        setDu({ ...ra, moc });
         setBayGio(Date.now());
         setLoi(null);
       })
@@ -169,8 +171,8 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
     return (v: T) => { dat(v); setPage(1); setChon(new Set()); };
   }
 
-  // Việc đã bấm Duyệt (đang trong 5 giây) rời bảng ngay.
-  const rows = (du?.items ?? []).filter((d) => che !== "waiting" || !dangCho.has(d.taskId ?? ""));
+  // Việc đã bấm Duyệt rời bảng ngay, mọi số trừ cùng lúc.
+  const rows = (du?.items ?? []).filter((d) => che !== "waiting" || !daTru.has(d.taskId ?? ""));
   const chonDuoc = che === "waiting" ? rows.filter(duyetDuoc) : [];
   const daChon = chonDuoc.filter((d) => chon.has(maDong(d)));
   const cotDay = COT[che];
@@ -185,7 +187,7 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
   const oKemMenu = che === "waiting" ? "quyet" : "tinhTrang";
   const menuTrong = laDT && cot.some((c) => c.key === oKemMenu);
   const coLoc = !!(q.trim() || loai || (che === "waiting" && tre) || (che !== "waiting" && tinhTrang));
-  const dem = du?.counts;
+  const dem = du && { ...du.counts, waiting: Math.max(0, du.counts.waiting - daTru.size) };
   // Đơn đang trong 5 giây chờ không tính vào chân bảng.
   const tong = du ? du.total - (du.items.length - rows.length) : 0;
 
