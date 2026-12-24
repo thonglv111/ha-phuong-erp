@@ -64,11 +64,14 @@ Trước khi viết một màn: mở ảnh chuẩn, đọc code màn đó của 
 | --- | --- | --- |
 | A | Bộ máy duyệt ở máy chủ | |
 | B | Màn Quy trình duyệt | hợp đồng API dưới đây, nối thật khi A xong |
-| C | Hộp thư, Công việc, khối duyệt trên chứng từ | A |
-| D | Nối Báo giá, Đơn mua hàng, bỏ màn Kế toán | A, C |
+| C | Hộp thư, Công việc › Duyệt | A |
+| K | Tab Quy trình, dải gửi duyệt, khối duyệt trên ngăn chứng từ | A, chạy song song với C |
+| D | Nối Báo giá, Đơn mua hàng, bỏ màn Kế toán | A, C, K |
+| I | Phân việc ở máy chủ | A |
+| J | Việc của tôi, Việc phòng, ngăn một việc, khai người nhận | C, I |
 | E | Nối Nghỉ phép, Tăng ca, hai loại xin hủy, Đi muộn | A, C |
 | F | Nối Chỉnh công, Máy chấm công, Tạm ứng, Cập nhật hồ sơ | E |
-| G | Phiếu giao hàng | D, có thiết kế và kế hoạch riêng |
+| G | Phiếu giao hàng, nối khâu giao hàng và hóa đơn vào phân việc | D, I, có thiết kế và kế hoạch riêng |
 | H | Hà Phương, kiểm và sửa ma trận phân quyền, soát tài liệu | mọi gói |
 
 Không quá hai session chạy cùng lúc. Điều phối nghiệm thu xong gói trước mới giao gói sau.
@@ -98,9 +101,11 @@ Tiền tố `/api/duyet`. Hình dạng trả về giống qt-mold từng trườ
 | `GET /tasks/count` → `{pending, overdue}` | |
 | `GET /tasks?view=pending\|handled\|submitted&type=&overdue=&q=&limit=&cursor=` → `{items, nextCursor}` | `components/approval/model.ts` `TaskItem`, `SubmittedItem`, kèm `party`, `amount`, `steps` như `pages/work/approvals-tab.tsx` |
 | `GET /tasks/{id}` | `TaskDetail`, thêm `summary` và `inputs` (dưới) |
-| `POST /tasks/{id}/approve\|reject\|consult\|answer\|addAfter\|addWith\|transfer` thân `{comment, reason, returnTo, userIds, agree, inputs}` | |
+| `POST /tasks/{id}/approve\|reject\|consult\|answer\|addAfter\|addWith\|transfer` thân `{comment, reason, returnTo, userIds, agree, inputs, lineIds}` | |
 | `POST /tasks/bulk` thân `{taskIds, decision, comment}` → `{done: [], failed: [{taskId, message}]}` | |
 | `GET /documents/{type}/{id}/progress` | `ProgressRound[]` |
+| `GET /documents/{type}/{id}/road` | `components/approval/road-model.ts` `DocumentRoad`; `work`, `pending`, `next` rỗng tới khi có gói I |
+| `POST /route/preview` thân `{type, id?, values}` | `server/process/path.ts` `previewPath` |
 | `GET /documents/{type}/{id}/summary` → `{hasRuns, taskId, canWithdraw}` | |
 | `POST /documents/{type}/{id}/withdraw` | |
 | `GET\|POST /delegations`, `POST /delegations/{id}/cancel`; bản quản trị `/admin/delegations` | `pages/approval/delegations.tsx` |
@@ -152,6 +157,8 @@ class LoaiDuyet:  # mỗi loại kế thừa, đăng ký bằng dang_ky(LoaiX())
     def khi_duyet(self, db, obj, *, nguoi: User | None, y_kien: str | None, nhap: dict) -> None
     def khi_tu_choi(...) -> None; def khi_tra_ve(...) -> None; def khi_rut(self, db, obj, *, nguoi) -> None
     def xem_duoc(self, db, user, obj) -> bool
+    def dong(self, db, obj) -> list[dict]                       # dòng hàng {id, ten, ...}, để tick dòng cần sửa và so lần gửi sau; loại không có dòng trả []
+    def truong_an(self, db, user) -> set[str]                   # trường tiền người này không được xem, máy chủ bỏ khỏi mọi câu trả lời
     def trang_thai(self) -> dict                                # {states: [{key,label,tone}], moves: [{from,to,label}]}
     def mau_thu(self, db, limit: int) -> list[dict]
 
@@ -195,6 +202,8 @@ Tệp: tạo `backend/app/models/duyet.py`, `backend/app/repositories/duyet_repo
   "{tên} đã quyết việc này"; khóa tài khoản thì chuyển việc; quá hạn ba kiểu; `gui_nhieu` 300 bản ghi có số câu SQL không tăng theo số bản ghi.
 - [ ] A4. API đủ bảng trên, SSE loại `duyet` cho người có việc và người gửi, tin chuông `duyet_viec_moi`, `duyet_ket_qua`, `duyet_nhac_han` không chứa số tiền. Danh sách việc: số câu SQL không
   tăng theo số dòng. Test quyền: người khác nhận 404, thiếu quyền cấu hình nhận 403.
+- [ ] A6 (làm trước A5). Đường đi của chứng từ theo `server/process/path.ts`, `server/approval/changes.ts`: `road`, `route/preview`, `lineIds` khi trả lại, lời nhắn và phần đã sửa khi gửi lại.
+  Xem trước dùng đúng hàm của `gui_duyet`, thiếu người duyệt thì liệt kê chứ không báo lỗi. Test: nhánh đã đi và nhánh không đi, ba lần gửi, trường tiền bị giấu ở cả mốc và tên nhánh.
 - [ ] A5. Lượt quét mỗi phút trong `lifespan`, chỉ một tiến trình chạy (theo khuôn khóa của các vòng quét đang có).
 
 Đạt khi: mọi test trên xanh, `test_schema_documented` và `test_catalog_registry` xanh, đối chiếu từng luật ở mục "How it plugs in" và "Flow as a branching diagram" của
@@ -218,27 +227,44 @@ Chuẩn: ảnh `qt-01` đến `qt-10`, `docs/design/luong-duyet-dag.md` mục 4 
 Khi A chưa xong thì chạy với dữ liệu giả trong `frontend/src/pages/quy-trinh-duyet/__thu__/`, không để lọt vào bản dựng. Đạt khi: chạy thật với máy chủ của A, từng ảnh đặt cạnh ảnh
 chuẩn cùng khổ và nói được mỗi chỗ khác, `tsc` xanh.
 
-## Gói C: Hộp thư, Công việc, khối duyệt trên chứng từ
+## Gói C: Hộp thư, Công việc › Duyệt
 
-Tệp: tạo `frontend/src/components/duyet/` (`DaiQuaAi`, `ThanhQuyet`, `TienTrinhDuyet`, `NutGuiDuyet`), `frontend/src/pages/hop-thu/`, `frontend/src/pages/cong-viec/`,
+Tệp: tạo `frontend/src/components/duyet/` (`ThanhQuyet`, `DaiQuaAi`, `ChuoiNguoi`, `HoanDuyet`, `HopTraLai`), `frontend/src/pages/hop-thu/`, `frontend/src/pages/cong-viec/`,
 `backend/app/routers/hop_thu.py`, `backend/app/services/hop_thu.py`; sửa `Sidebar.tsx`, `AppShell.tsx`, `ChuongThongBao.tsx`, `MobileTabBar.tsx`, bảng `thong_bao_da_doc(user_id, thong_bao_id)`.
 
-Chuẩn: ảnh `qt-11` đến `qt-13`, `.agents/rules/inbox.md`, `client/extensions/nocobase-inbox/`, `client/pages/work/approvals-tab.tsx`, `client/components/approval/`.
+Chuẩn: ảnh `chu-01`, `chu-03`, `qt-11` đến `qt-13b`; `.agents/rules/inbox.md`, `client/extensions/nocobase-inbox/`, `client/pages/work/{index,approvals-tab,shared,dialogs}.tsx`,
+`client/components/approval/{decision-bar,person-chain,step-strip,task-panel}.tsx`; câu chữ ở `client/locales/{inbox-page,work-steps}/vi-VN.ts`.
 
-- [ ] C1. `GET /api/hop-thu?tab=all|todo|unread|done&loai=&q=&cursor=` gộp việc duyệt và dòng chuông, phân trang ở máy chủ, không trùng (tin "có việc duyệt" gộp vào việc đó).
-- [ ] C2. Màn Hộp thư: bốn tab, gom theo ngày, tìm, lọc loại, ngăn đọc bên phải, duyệt chờ 5 giây có Hoàn tác, sang việc kế tiếp, menu Thêm, trả lại bắt lý do, ô nhập riêng của loại.
-- [ ] C3. Màn Công việc: ba nhánh, cột Đi qua ai, duyệt nhiều có hộp xác nhận tổng tiền.
-- [ ] C4. Khối dùng chung cho màn chứng từ; Hộp thư và Công việc đứng đầu thanh bên, số lấy từ một nguồn, nhảy ngay khi có SSE. Mục Ủy quyền của tôi nằm trong Hộp thư.
-- [ ] C5. Đường dẫn từ chuông và thông báo app mở đúng việc. Rời trang khi còn trong 5 giây thì vẫn gửi.
+- [ ] C1. `GET /api/hop-thu?tab=all|todo|unread|done&loai=&overdue=&q=&cursor=` gộp việc duyệt và dòng chuông, phân trang ở máy chủ, không trùng (tin "có việc duyệt" gộp vào việc đó, tin giống nhau
+  trong ngày gộp "N lần"); đánh dấu đã đọc từng dòng, cả ngày, tất cả; `GET /api/hop-thu/dem` là nguồn duy nhất của mọi con số.
+- [ ] C2. Hộp thư: bốn tab có số; tìm; lọc loại và quá hạn; đã đọc hết; menu (Ủy quyền của tôi, Phím tắt); gom theo ngày; dòng có chấm chưa đọc, tiền, hạn, giờ, rê chuột ra nút duyệt nhanh và mở;
+  ngăn đọc: tiêu đề, mã, tiền lớn, hạn, dải người có thanh màu, bảng dòng hàng, dữ kiện; đáy: ô ý kiến, Mở chứng từ, Thêm (bốn mục), Trả lại, Duyệt, Duyệt và sang việc kế tiếp; tick nhiều; "Đã hết."
+- [ ] C3. Công việc › Duyệt: đủ ba chế độ, cột, menu dòng, duyệt nhiều như thiết kế. Khung màn đã có thanh tab để gói J thêm Việc của tôi; trước khi J xong thì không hiện tab trống.
+- [ ] C4. Duyệt chờ 5 giây có Hoàn tác, dùng chung cho mọi nơi; rời trang hay đóng tab thì vẫn gửi; người khác duyệt trước thì nói tên người đó.
+- [ ] C5. Đường dẫn từ chuông và thông báo app mở đúng việc; phím tắt như bản gốc.
 
-Đạt khi: bấm thật trên trình duyệt bằng loại giả hoặc loại đã nối, hai người hai cửa sổ thấy nhau ngay, ảnh so chuẩn ở 1440 và 390.
+Đạt khi: bấm thật bằng loại thử, hai người hai cửa sổ thấy nhau ngay, ảnh so chuẩn ở 1440, 1024, 390.
+
+## Gói K: tab Quy trình, dải gửi duyệt, khối duyệt trên ngăn chứng từ
+
+Tệp: tạo trong `frontend/src/components/duyet/`: `DuongDi.tsx` (sơ đồ ngang), `TabQuyTrinh.tsx`, `DaiGuiDuyet.tsx`, `DaiTraLai.tsx`, `NutDuyetChungTu.tsx`, `duongDi.ts`. Gói C giữ `ThanhQuyet`, `HoanDuyet`, `HopTraLai`; K chỉ dùng lại.
+
+Chuẩn: ảnh `chu-02`; `client/components/approval/{road-view,road-diagram,send-strip,submit-actions,approval-progress,choice-select}.tsx`, `road-model.ts`, `road-branches.ts`, `resend-note.ts`, `send-preview.ts`;
+`client/locales/work-steps/vi-VN.ts` phần `docRoad`; test `tests/client/` liên quan.
+
+- [ ] K1. `duongDi.ts` với test vitest: thứ tự ô, ô rẽ nhánh có giá trị thật, câu của nhánh không đi, song song, nhiều lần gửi, bước bỏ qua, bước tự qua, duyệt thay.
+- [ ] K2. `TabQuyTrinh`: ô ngang trên, bảng lịch sử dưới, như ảnh `chu-02`. Hẹp thì xếp dọc.
+- [ ] K3. `DaiGuiDuyet` cho phiếu nháp, `DaiTraLai` cho phiếu bị trả, tick dòng cần sửa khi trả lại, ô nhắn khi gửi lại.
+- [ ] K4. `NutDuyetChungTu` cho đầu ngăn: Thêm, Trả lại, Duyệt, menu; người không giữ việc chỉ thấy chip trạng thái.
+
+Đạt khi: đặt cạnh `chu-02` cùng khổ không chỗ nào thiếu. Gói này chưa gắn vào màn thật, gói D, E, F gắn.
 
 ## Gói D: Báo giá, Đơn mua hàng, bỏ màn Kế toán
 
 - [ ] D1. `services/duyet/loai/bao_gia.py`, `don_mua_hang.py`; tách commit khỏi `record_approval`, `change_status`, `submit`, `approve`, `reject`. Báo giá: từ chối là Bị từ chối như nay, trả về là về
   Nháp. Bắt ghi ý kiến khi duyệt báo giá là một ô bật trên bước, luồng ban đầu bật.
 - [ ] D2. Migration dựng luồng ban đầu đúng mục "Ngày đưa lên" của thiết kế, mở lượt cho chứng từ đang chờ. Test so: với từng vai cũ, tập người duyệt được trước và sau bằng nhau.
-- [ ] D3. Nút duyệt trên hai màn dùng khối của gói C. Bỏ `frontend/src/pages/ke-toan/don-mua-hang/`, API và các chỗ ăn ké theo bảng mục 3 của thiết kế; Phiếu chi, Công nợ mở ngăn đơn mua chỉ xem.
+- [ ] D3. Ngăn Báo giá và Đơn mua có tab Quy trình, dải gửi duyệt, dải trả lại, nút duyệt của gói K; bố cục đầu ngăn theo ảnh `chu-02`, không làm tab Chứng từ và Bình luận. Bỏ `frontend/src/pages/ke-toan/don-mua-hang/`, API và các chỗ ăn ké theo bảng mục 3 của thiết kế; Phiếu chi, Công nợ mở ngăn đơn mua chỉ xem.
 - [ ] D4. Sửa tài liệu Kinh doanh, Cấu hình phần nói về duyệt báo giá và đơn mua.
 
 ## Gói E và F: đơn nhân sự
@@ -246,9 +272,33 @@ Chuẩn: ảnh `qt-11` đến `qt-13`, `.agents/rules/inbox.md`, `client/extensi
 - [ ] Mỗi loại một tệp trong `services/duyet/loai/`, giữ mọi điểm ở bảng mục 4 của thiết kế. Mọi đường cũ (duyệt lẻ, duyệt nhiều, lập hộ, xin hủy) gọi `may.py`; có test quét không còn hàm nào khác đổi trạng thái.
 - [ ] Migration dựng luồng ban đầu theo thứ tự nguồn: Trưởng đơn vị của người đứng tên, các vai phạm vi Tất cả, rồi mới tới vai phạm vi phòng (`scope: unit`) cho người chưa được
   hai nguồn trên phủ. Test so tập người duyệt trước và sau. Không chỗ nào trong code tự lọc tổ trưởng ngoài cấu hình của bước.
-- [ ] Tab Duyệt cũ thành danh sách tra cứu, nút duyệt chỉ hiện cho người giữ việc.
+- [ ] Tab Duyệt cũ thành danh sách tra cứu, nút duyệt chỉ hiện cho người giữ việc; ngăn của mỗi đơn có tab Quy trình và nút duyệt của gói K.
 - [ ] Cập nhật hồ sơ có số tài khoản mà người duyệt thiếu quyền Sửa lương: chặn và nói rõ.
 - [ ] Sửa tài liệu Nhân sự và lương.
+
+## Gói I: phân việc ở máy chủ
+
+Tệp: tạo `backend/app/models/phan_viec.py`, `backend/app/repositories/phan_viec_repo.py`, `backend/app/services/phan_viec/{__init__,khau,nhan_viec,may,mo_ta,thong_bao}.py`, `backend/app/routers/phan_viec.py`, `backend/tests/phan_viec/`.
+
+Chuẩn: `server/assignment/*`, `.agents/rules/assignment.md`, `docs/design/assignment.md`, `tests/server/{assignment,work-steps,work-receivers,receivers-heads}.test.ts`.
+
+- [ ] I1. Bảng `phan_viec_khau` (bật, hạn chia, hạn làm, số bản), `phan_viec_khau_ban`, `phan_viec_nhan` (loại chứng từ, vai, cách, người), `phan_viec` theo hai migration gốc, migration và DB_SCHEMA.
+- [ ] I2. `khau.py`: mười khâu ở thiết kế, mỗi khâu một hàm `do_con_lai(db, ids)` gọi đúng hàm hàng chờ đang có. Test so: với cùng dữ liệu, tổng còn lại bằng màn hàng chờ cũ.
+- [ ] I3. `may.py`: sinh việc khi nguồn tới trạng thái, cập nhật còn lại, tự xong, mở lại, chia, nhận, tự làm, trả lại, chia theo món, thu lại; nguồn hủy thì việc hủy; người nghỉ việc thì về hàng; hai người nhận cùng lúc thì
+  một người được. Lập lệnh sản xuất dùng người được giao sẵn có.
+- [ ] I4. API theo mục Endpoints của `assignment.md`, tiền tố `/api/phan-viec`; điền `work`, `pending`, `next` cho đường đi của gói A. Danh sách không tăng số câu SQL theo số dòng. Test quyền: việc người khác là 404.
+- [ ] I5. SSE, chuông, nhắc hạn trong lượt quét của gói A.
+
+## Gói J: Việc của tôi, Việc phòng, ngăn một việc, khai người nhận
+
+Tệp: `frontend/src/pages/cong-viec/` (thêm `ViecCuaToi`, `ViecPhong`, `ChonNguoi`, `NganViec`, `LocViec`, `DaiViecTrenPhieu`), `frontend/src/api/phanViec.ts`, phần nhận việc trong màn Vai trò và quyền, tab Phân việc trong `quy-trinh-duyet/`.
+
+Chuẩn: ảnh `chu-04`; `client/pages/work/{mine-table,unit-table,item-drawer,assignee,filter,work-form-bar}.tsx`, `client/components/assignment/`, `client/pages/settings/process/work-steps.tsx`; câu chữ `workPage`.
+
+- [ ] J1. Việc của tôi. J2. Việc phòng và chọn người. J3. Ngăn một việc, chia theo món, trả lại. J4. Nút Làm mở đúng màn lập, điền sẵn, có dải việc trên phiếu cho cả mười khâu.
+- [ ] J5. Khai người nhận ở vai trò, hạn ở tab Phân việc. J6. Khổ 1024 và 390 dạng thẻ.
+
+Đạt khi: đi trọn bằng chuột từ đơn mua duyệt xong tới Nhận hàng rồi Ghi hóa đơn mua qua ba người, mỗi người chỉ mở Công việc.
 
 ## Gói G: Phiếu giao hàng
 

@@ -10,7 +10,9 @@ Trạng thái: chủ dự án cho làm 24/12/2026, bám sát qt-mold. Kế hoạ
 4. Có quy trình duyệt rồi thì bỏ màn Đơn mua hàng ở Kế toán. Luồng của Báo giá và Đơn mua hàng cấu hình sau.
 5. Nghỉ phép, tăng ca, tạm ứng và các đơn nhân sự khác cũng phải đi qua quy trình duyệt, không để sau.
 6. Làm xong hết thì kiểm và sửa lại ma trận phân quyền một lần nữa.
-7. Bám sát qt-mold. Chỗ nào khác thì phải nằm trong mục "Chỗ khác qt-mold" dưới đây.
+7. Làm đủ cả bốn màn chủ dự án gửi ảnh 24/12: Công việc › Duyệt, Công việc › Việc của tôi, Hộp thư, ngăn chứng từ có tab Quy trình. Tab Chứng từ
+   và tab Bình luận trong ngăn chứng từ thì bỏ, chủ dự án nói không cần.
+8. Bám sát qt-mold. Chỗ nào khác thì phải nằm trong mục "Chỗ khác qt-mold" dưới đây.
 
 Tham khảo: erp-qt-mold (GitHub `main`, `server/approval`, `server/process`, `docs/design/approval.md`, `inbox-redo.md`) và
 trang đang chạy: Cài đặt > Quy trình duyệt, Hộp thư, Công việc.
@@ -69,14 +71,68 @@ Cần duyệt, Chưa đọc, Đã xử lý, gom theo ngày. Bên phải là nộ
 để quyết. Dưới đáy là ô ý kiến, Mở chứng từ, Thêm (hỏi ý kiến, thêm người duyệt sau tôi, thêm cùng tôi, chuyển cho người khác), Trả lại,
 Duyệt, "Duyệt và sang việc kế tiếp". Duyệt chờ 5 giây có Hoàn tác, trả lại thì gửi ngay và bắt ghi lý do. Dưới 1024px nội dung mở bằng ngăn.
 
-**Công việc**: bảng việc duyệt với ba nhánh Chờ tôi duyệt, Tôi đã gửi, Đã xong; cột Chứng từ, Tổng tiền, Người gửi, Đi qua ai, Gửi lúc,
-nút Duyệt. Tick nhiều việc để duyệt một lượt. Tạm ứng giữ luật được cả hoặc không phiếu nào; các loại khác thì phiếu vướng ở lại, báo rõ
-vì sao.
+**Công việc** (`client/pages/work/`, ảnh `chu-01`, `chu-04`): một chỗ cho mọi việc của một người, ba loại tab.
 
-Chuông giữ nguyên chỗ, bấm tin duyệt thì mở đúng việc đó trong Hộp thư. Việc mới tới ngay bằng SSE.
+*Việc của tôi*: việc phòng trước chuyển sang và đã giao cho tôi, việc gần hạn đứng trên. Hai chế độ Đang mở (kèm số), Đã xong. Nút Lọc: tìm theo
+hàng, khách, số chứng từ; loại việc; chỉ việc trễ hạn. Cột: Việc (tên việc, tên khách hoặc nhà cung cấp), Hàng (tên hàng, số lượng, "Đã giao 300, còn
+700"), Theo chứng từ, Người giao, Hạn (Hôm nay, Trễ 2 ngày), Làm (một nút: Lập phiếu giao, Lập lệnh, Nhận hàng, Lập hóa đơn, Làm tiếp khi đang có
+bản nháp). Menu dòng: Mở chi tiết, Mở chứng từ gốc, Trả lại việc kèm lý do. Hết việc thì hiện "Bạn đã làm hết việc."
 
-Trên màn gốc của từng loại có khối "đã qua ai" và nút Duyệt, Trả lại cho người đang giữ việc, dùng chung một thành phần. Các tab Duyệt ở
-Nghỉ phép, Tăng ca, Chấm công, Tạm ứng, Hồ sơ nhân sự thành danh sách đơn trong phạm vi để tra cứu, lập hộ, hủy.
+*Duyệt*: ba chế độ Chờ tôi duyệt (kèm số), Tôi đã gửi, Đã xong. Cột ở Chờ tôi duyệt: ô tick, Chứng từ (biểu tượng theo loại, tên loại và đối tác, mã bấm được),
+Tổng tiền, Người gửi, Đi qua ai (ảnh từng người, viền xanh là đã duyệt, viền cam là đang chờ, kèm "bạn là cuối" hoặc "sau bạn còn ..."), Đã chờ (2 giờ;
+quá hạn thì đỏ), Quyết định (Mở, Duyệt), menu dòng (Trả lại, Hỏi ý kiến hoặc chuyển người duyệt, Ủy quyền). Tôi đã gửi: Đang chờ ai, Gửi lúc, Trạng thái, Rút lại.
+Tick nhiều dòng để duyệt một lượt, hộp xác nhận nói số chứng từ và tổng tiền. Duyệt chờ 5 giây có Hoàn tác. Loại không có tiền thì để trống ô Tổng tiền, cả
+trang không có thì ẩn cột. Tạm ứng giữ luật được cả hoặc không phiếu nào; các loại khác thì phiếu vướng ở lại, báo rõ vì sao.
+
+*Việc phòng ...*: mỗi hàng việc mà tôi là người chia hoặc người được nhận có một tab. Cột có thêm Người làm: bấm là chọn người, ai ít việc đứng trên, có
+"Tôi tự làm" và "Chia theo từng món". Tick nhiều việc để giao một lượt. Hàng "ai rảnh thì nhận" thì có nút Nhận việc.
+
+Bấm một việc thì mở ngăn: việc này từ đâu tới, ai duyệt, ai giao, đang ở ai, xong thì việc gì về tiếp; bảng món hàng; nút Lập chứng từ, Trả lại việc,
+Giao cho, Chia từng món. Vào màn lập từ một việc thì đầu phiếu có dải nói việc đó và nút Trả lại việc, dữ liệu điền sẵn. Điện thoại: mỗi việc một thẻ.
+
+Chuông giữ nguyên chỗ, bấm tin duyệt thì mở đúng việc đó trong Hộp thư. Việc mới tới ngay bằng SSE. Số trên Hộp thư là tin chưa đọc và việc chờ duyệt; số trên
+Công việc là việc của tôi, việc chờ duyệt và việc trong hàng chưa ai nhận.
+
+#### Phân việc: chứng từ xong khâu này thì thành việc của khâu sau
+
+Theo `server/assignment/`. Mỗi khâu khai một lần trong code: chứng từ nguồn, chứng từ phải lập, đo còn bao nhiêu. Đo bằng đúng hàm hàng chờ đang chạy, không
+viết công thức thứ hai. Còn lại bằng 0 thì việc tự xong; hủy chứng từ hay trả hàng thì việc mở lại.
+
+| Khâu | Từ | Việc | Đo còn lại bằng |
+| --- | --- | --- | --- |
+| Kinh doanh | Báo giá khách đồng ý | Lập đơn hàng bán | báo giá chưa lên đơn |
+| Kỹ thuật | Đơn hàng bán đã chốt | Lập lệnh sản xuất | dòng đơn chưa có lệnh (`/api/lsx/chua-co-lenh`) |
+| Giao hàng | Đơn hàng bán, kho có thành phẩm | Lập phiếu giao hàng | số còn phải giao của từng dòng (gói G) |
+| Kế toán | Phiếu giao hàng khách đã nhận | Lập hóa đơn bán | `hoa_don_ban/hang_cho.py` |
+| Thu mua | Yêu cầu mua hàng | Đặt mua | món chưa vào đơn mua |
+| Nhận hàng | Đơn mua hàng đã duyệt | Nhận hàng | số chưa nhận của từng dòng |
+| Kế toán | Đợt nhận hàng | Ghi hóa đơn mua | `hoa_don_mua/hang_cho.py` |
+| Kho | Yêu cầu nhập xuất | Lập phiếu kho | yêu cầu chưa lập phiếu |
+| Kế toán | Cọc và hóa đơn khách chưa trả hết | Lập phiếu thu | `ban_hang_cho_thu_chi.py` |
+| Kế toán | Đơn mua còn phải trả | Lập phiếu chi | `purchase_service.hang_cho_chi` |
+
+- **Ai nhận** khai ở màn Vai trò và quyền, trong từng vai: vai này nhận việc của chứng từ nào, theo một trong ba cách như qt-mold: Trưởng phòng chia, Ai rảnh thì
+  nhận, Luôn giao một người. Chưa khai thì khâu đó không sinh việc, các màn chạy như hôm nay. Hạn làm khai ở tab con Phân việc của loại chứng từ nguồn trong
+  Quy trình duyệt.
+- **Quyền không đổi**: nhận việc không cho thêm quyền lập chứng từ. Người giữ việc mà thiếu quyền thì ô Làm ghi "Bạn chưa có quyền lập chứng từ này".
+- **Lập lệnh sản xuất đã có nút Giao** ở màn Lệnh sản xuất. Người được giao đọc và ghi vào đúng chỗ đang có, không tạo người giữ việc thứ hai.
+- **Tổ sản xuất vẫn dùng Việc của tổ**, không đưa việc xưởng vào đây.
+- Chứng từ đang dở lúc bật một khâu được tạo việc ngay lần lưu đó, để không bỏ sót.
+- Quá hạn thì nhắc người giữ việc, quá thêm một hạn nữa thì báo người chia. Người giữ việc nghỉ việc hoặc đổi phòng thì việc quay về hàng chờ chia.
+
+#### Tab Quy trình trong ngăn chứng từ, và "gửi đi sẽ qua ai"
+
+Ảnh `chu-02`; `server/process/path.ts`, `client/components/approval/road-*.tsx`. Có ở ngăn chi tiết của mọi loại có duyệt.
+
+- Trên: các ô nằm ngang nối bằng mũi tên: Người lập (Gửi 17:36), ô rẽ nhánh nói trường nào và giá trị thật ("Xét tổng cộng, 244.200.000 đ"), tên nhánh ghi trên mũi tên
+  ("Từ 200 triệu"), nhánh không đi vẽ nét đứt bên dưới và nói ở đó ai duyệt, từng bước duyệt với người, giờ, trạng thái, ô cuối "Duyệt xong thì" ai làm gì. Đã qua viền
+  xanh, đang chờ viền cam. Dưới 672px thì xếp dọc.
+- Dưới: bảng Lúc, Ai, Làm gì, Nội dung, Lần gửi. Gửi lại nhiều lần thì thấy từng lần, lần sau nói người lập đã sửa trường nào, dòng nào.
+- Bị trả lại: dải đỏ trên đầu chứng từ nói ai trả, vì sao, dòng nào cần sửa (người trả tick dòng). Gửi lại có ô nhắn người duyệt.
+- Trước khi gửi: dải trên phiếu nháp cho thấy sẽ đi qua ai theo số liệu đang nhập, đổi số liệu thì đổi theo; thiếu người duyệt thì nói thiếu ở bước nào. Dùng đúng
+  hàm của nút Gửi duyệt, không tính lần hai.
+- Đầu ngăn: mã, tên loại, chip trạng thái ("Chờ bạn duyệt"), rồi Thêm, Trả lại, Duyệt, menu, In, Đóng. Nút duyệt chỉ hiện cho người giữ việc.
+- Số tiền người xem không có quyền thì máy chủ không trả, kể cả mốc và tên nhánh.
 
 ### 3. Bỏ Kế toán > Đơn mua hàng
 
@@ -200,11 +256,12 @@ Lần kiểm cuối, sau khi mọi phần đã xong, ở cả hai repo:
 
 ## Thứ tự làm
 
-1. Bộ máy duyệt, màn Quy trình duyệt, Hộp thư, Công việc; nối Báo giá và Đơn mua hàng.
+1. Bộ máy duyệt, màn Quy trình duyệt, Hộp thư, Công việc › Duyệt, tab Quy trình trong ngăn chứng từ; nối Báo giá và Đơn mua hàng.
 2. Nối đơn nhân sự: Nghỉ phép, Tăng ca và hai loại xin hủy trước; rồi Đi muộn, Chỉnh công, Máy chấm công; rồi Tạm ứng, Cập nhật hồ sơ.
 3. Bỏ màn Đơn mua hàng của Kế toán.
-4. Phiếu giao hàng, khai sẵn là một loại chứng từ, ban đầu Không cần duyệt.
-5. Kiểm và sửa lại ma trận phân quyền theo mục trên.
+4. Phân việc: Việc của tôi, Việc phòng, khai vai nào nhận việc gì.
+5. Phiếu giao hàng, khai sẵn là một loại chứng từ, ban đầu Không cần duyệt.
+6. Kiểm và sửa lại ma trận phân quyền theo mục trên, gồm cả phần nhận việc mới trong từng vai.
 
 Tài liệu sửa cùng lượt với từng phần: Kinh doanh, Nhân sự và lương, Cấu hình, và bộ riêng của Hà Phương.
 
@@ -217,7 +274,10 @@ Tài liệu sửa cùng lượt với từng phần: Kinh doanh, Nhân sự và 
 | Người lập không bao giờ tự duyệt | có ô bật cho từng nguồn, mặc định tắt | hai luật chủ dự án đã chốt 07/09 và 20/09/2026 |
 | Phòng để tìm người duyệt là phòng của chứng từ | đơn nhân sự lấy phòng của người đứng tên | có lập hộ |
 | Người duyệt chỉ duyệt hoặc trả lại | loại nào cần thì khai thêm ô phải nhập | Chỉnh công |
-| Công việc có tab Việc của tôi và tab từng phòng | chỉ có phần Duyệt | bên mình chưa có phân việc theo phòng, tổ sản xuất đã có Việc của tổ |
+| Khâu của xưởng (thẻ công việc, nhập thành phẩm) nằm trong Việc của tôi | xưởng giữ màn Việc của tổ | đã có màn riêng, đưa vào thì một việc ở hai nơi |
+| Có thêm việc phiếu kho, phiếu thu, phiếu chi | qt-mold không có ba khâu này | bên mình đang có hàng chờ sẵn, chưa khai người nhận thì không sinh việc |
+| Tab Chứng từ, tab Bình luận trong ngăn | không làm | chủ dự án bỏ 24/12 |
+| Việc nhắn riêng do người tự giao | không làm | bản qt-mold đang chạy cũng tắt (`fullEntry`) |
 | Hỏi AI, tả luồng bằng lời | không làm | bản chạy của qt-mold cũng chỉ hiện khi đã cài dịch vụ AI |
 | Tham số của quy trình, việc tự làm | không làm | gắn với bộ máy chứng từ riêng của qt-mold |
 | Gửi email, thông báo đẩy của trình duyệt | dùng chuông, SSE và thông báo app đang có | đã có đường gửi |
