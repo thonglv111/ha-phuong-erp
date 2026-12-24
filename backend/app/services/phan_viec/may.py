@@ -9,10 +9,12 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
+from ... import audit_context
 from ...models.phan_viec import (
     CACH_AI_RANH, CACH_CHIA, CACH_MOT_NGUOI, VIEC_CHO, VIEC_DA_GIAO, VIEC_HUY, VIEC_XONG,
     PhanViec, PhanViecNhan,
 )
+from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.duyet_repo import DuyetRepository
 from ...repositories.phan_viec_repo import PhanViecRepository
 from ..duyet.nguon import ToChuc
@@ -39,6 +41,27 @@ class _May:
         self.db, self.repo, self.actor_id = db, PhanViecRepository(db), actor_id
         self.luc = _bay_gio()
         self._to_chuc: ToChuc | None = None
+        self._vet: list[tuple[PhanViec, str, str, list[int]]] = []
+
+    # --- lịch sử -------------------------------------------------------------------------------
+
+    def vet(self, v: PhanViec, hanh_dong: str, mau: str, *nguoi: int) -> None:
+        """Một dòng lịch sử; `{0}` trong `mau` là tên người thứ nhất của `nguoi`."""
+        self._vet.append((v, hanh_dong, mau, list(nguoi)))
+
+    def ghi_lich_su(self) -> None:
+        if not self._vet:
+            return
+        ten = self.repo.ten_nguoi([i for *_x, ds in self._vet for i in ds])
+        ai = self.actor_id if self.actor_id is not None else audit_context.nguoi()
+        AuditLogRepository(self.db).create_many([
+            {"actor_user_id": ai, "action": hanh_dong, "target": f"phan_viec:{v.id}",
+             "detail": mau.format(*(ten.get(i, "người đã xóa") for i in ds))}
+            for v, hanh_dong, mau, ds in self._vet])
+        self._vet.clear()
+
+    def _noi_toi(self, v: PhanViec) -> tuple[str, list[int]]:
+        return ("giao cho {0}", [v.nguoi_id]) if v.nguoi_id is not None else ("vào hàng chờ", [])
 
     # --- giá trị của một lần việc đổi chỗ ------------------------------------------------------
 
@@ -125,7 +148,7 @@ class _May:
                 if i not in song:
                     for v in cua.get(i, []):
                         if v.trang_thai in _DANG_MO:
-                            self.ap(v, self.dong(v, VIEC_HUY))
+                            self._huy(v)
                 elif i not in cua:
                     if do[i].con > 0:
                         self._sinh(k, n, i, song[i], ban_id, san_co.get(i))
@@ -138,6 +161,12 @@ class _May:
                      loai_dich=k.loai_dich, seq=0, den_luc=self.luc)
         self.dua_toi(v, k, nhan, san_co)
         self.repo.them(v)
+        toi, ai = self._noi_toi(v)
+        self.vet(v, "phan_viec_sinh", f"{k.ten} từ {so.replace('{', '(').replace('}', ')')}, {toi}", *ai)
+
+    def _huy(self, v: PhanViec) -> None:
+        self.ap(v, self.dong(v, VIEC_HUY))
+        self.vet(v, "phan_viec_huy", "Chứng từ nguồn đã hủy hoặc bị kéo lại")
 
     def _cap_nhat(self, k: Khau, nhan: PhanViecNhan | None, ds: list[PhanViec], do: ConLai,
                   san_co: int | None) -> None:
@@ -151,6 +180,7 @@ class _May:
             mo = v.trang_thai in _DANG_MO
             if mo and con <= 0:
                 self.ap(v, self.dong(v, VIEC_XONG))
+                self.vet(v, "phan_viec_xong", "Không còn gì phải làm")
             elif not mo and con > 0:  # mở lại: về đúng người cũ nếu người đó còn nhận được
                 cu = v.nguoi_id
                 vai_id = nhan.vai_id if nhan else v.vai_id
@@ -158,8 +188,14 @@ class _May:
                     self.ap(v, self.giao(v, cu, vai_id))
                 else:
                     self.dua_toi(v, k, nhan, san_co)
+                toi, ai = self._noi_toi(v)
+                self.vet(v, "phan_viec_mo_lai", f"Mở lại, {toi}", *ai)
             elif mo and san_co is not None and san_co != v.nguoi_id:  # đổi người ở màn nghiệp vụ
+                lai = v.nguoi_id is not None
                 self.dua_toi(v, k, nhan, san_co)
+                toi, ai = self._noi_toi(v)
+                self.vet(v, "phan_viec_chia_lai" if lai else "phan_viec_giao",
+                         f"Đổi người ở màn nghiệp vụ, {toi}", *ai)
 
     # --- người nghỉ, khóa, đổi vai --------------------------------------------------------------
 
@@ -169,7 +205,8 @@ class _May:
             return
         nguoi, nhan = self.repo.nguoi(list(user_ids)), self.repo.nhan()
         for v in viec:
-            vai, con_lam = nguoi.get(v.nguoi_id, (None, False))
+            cu = v.nguoi_id
+            vai, con_lam = nguoi.get(cu, (None, False))
             if con_lam:
                 k = khau_theo_khoa(v.khau)
                 san_co = k.nguoi_san_co(self.db, [v.nguon_id]).get(v.nguon_id) if k.nguoi_san_co else None
@@ -178,6 +215,7 @@ class _May:
             n = nhan.get(v.loai_dich)
             kieu = CACH_AI_RANH if n is not None and n.cach == CACH_AI_RANH else CACH_CHIA
             self.ap(v, self.vao_hang(v, n.vai_id if n else v.vai_id, kieu))
+            self.vet(v, "phan_viec_ve_hang", "{0} không còn nhận được việc này, về hàng chờ", cu)
 
     # --- thao tác của người --------------------------------------------------------------------
 
@@ -200,11 +238,14 @@ def dong_bo(db: Session, theo_loai: dict[str, set[int]]) -> None:
     may = _May(db)
     for loai in sorted(theo_loai):  # cùng một thứ tự khóa ở mọi giao dịch
         may.dong_bo(loai, theo_loai[loai])
+    may.ghi_lich_su()
 
 
 def ve_hang_nguoi_roi(db: Session, user_ids: set[int]) -> None:
     """Người giữ việc nghỉ việc, bị khóa tài khoản hay đổi vai thì việc quay về hàng chờ."""
-    _May(db).ve_hang_nguoi_roi(user_ids)
+    may = _May(db)
+    may.ve_hang_nguoi_roi(user_ids)
+    may.ghi_lich_su()
 
 
 def nguoi_chia(db: Session, vai_id: int) -> set[int]:
@@ -223,6 +264,8 @@ def nhan(db: Session, viec_id: int, actor_id: int, *, seq: int | None = None) ->
         raise LoiPhanViec("khong_duoc", "Hàng chờ này do người chia việc giao.")
     gia_tri = may.giao(v, actor_id, v.vai_id)
     may.ghi(v, {**gia_tri, "nguoi_giao_id": actor_id}, seq)  # "Tự nhận", không phải máy giao
+    may.vet(v, "phan_viec_nhan", "Nhận việc")
+    may.ghi_lich_su()
 
 
 def chia(db: Session, viec_id: int, actor_id: int, nguoi_id: int, *, seq: int | None = None) -> None:
@@ -234,8 +277,13 @@ def chia(db: Session, viec_id: int, actor_id: int, nguoi_id: int, *, seq: int | 
         raise LoiPhanViec("da_dong", "Việc này không còn mở.")
     if not may._giu_duoc(nguoi_id, v.vai_id):
         raise LoiPhanViec("nguoi_khong_hop_le", "Người được giao không còn giữ vai nhận việc này.")
-    if v.nguoi_id != nguoi_id:
+    if (cu := v.nguoi_id) != nguoi_id:
         may.ghi(v, may.giao(v, nguoi_id, v.vai_id), seq)
+        if cu is None:
+            may.vet(v, "phan_viec_giao", "Giao cho {0}", nguoi_id)
+        else:
+            may.vet(v, "phan_viec_chia_lai", "Chia lại từ {0} sang {1}", cu, nguoi_id)
+        may.ghi_lich_su()
 
 
 def tu_lam(db: Session, viec_id: int, actor_id: int, *, seq: int | None = None) -> None:
@@ -245,6 +293,8 @@ def tu_lam(db: Session, viec_id: int, actor_id: int, *, seq: int | None = None) 
     if v.trang_thai != VIEC_CHO:
         raise LoiPhanViec("da_co_nguoi_nhan", "Việc này đã có người nhận.")
     may.ghi(v, may.giao(v, actor_id, v.vai_id), seq)
+    may.vet(v, "phan_viec_tu_lam", "Tự làm")
+    may.ghi_lich_su()
 
 
 def tra_lai(db: Session, viec_id: int, actor_id: int, ly_do: str, *, seq: int | None = None) -> None:
@@ -255,6 +305,8 @@ def tra_lai(db: Session, viec_id: int, actor_id: int, ly_do: str, *, seq: int | 
     if not (ly_do := ly_do.strip()):
         raise LoiPhanViec("thieu_ly_do", "Ghi lý do trả lại.")
     may.ghi(v, {**may.vao_hang(v, v.vai_id, CACH_CHIA), "ghi_chu": ly_do[:500]}, seq)
+    may.vet(v, "phan_viec_tra_lai", "Lý do: " + ly_do[:500].replace("{", "{{").replace("}", "}}"))
+    may.ghi_lich_su()
 
 
 def thu_lai(db: Session, viec_id: int, actor_id: int, *, seq: int | None = None) -> None:
@@ -263,7 +315,13 @@ def thu_lai(db: Session, viec_id: int, actor_id: int, *, seq: int | None = None)
     may.phai_la_nguoi_chia(v)
     if v.trang_thai not in _DANG_MO or (v.trang_thai == VIEC_CHO and v.hang_cho == CACH_CHIA):
         raise LoiPhanViec("da_dong", "Việc này đang ở hàng chờ chia, không có gì để thu lại.")
+    cu = v.nguoi_id
     may.ghi(v, may.vao_hang(v, v.vai_id, CACH_CHIA), seq)
+    if cu is None:
+        may.vet(v, "phan_viec_thu_lai", "Thu lại về hàng chờ chia")
+    else:
+        may.vet(v, "phan_viec_thu_lai", "Thu lại từ {0}", cu)
+    may.ghi_lich_su()
 
 
 def chia_theo_mon(db: Session, viec_id: int, actor_id: int, dong_ids: list[int], *, seq: int | None = None) -> int:
@@ -284,4 +342,8 @@ def chia_theo_mon(db: Session, viec_id: int, actor_id: int, dong_ids: list[int],
     cot = {c: getattr(v, c) for c in ("khau", "khau_ban_id", "loai_nguon", "nguon_id", "nguon_so", "loai_dich",
                                       "trang_thai", "vai_id", "hang_cho", "den_luc", "han_luc", "bao_tiep_luc")}
     may.ghi(v, {"dong_ids": con, "seq": v.seq + 1}, seq)
-    return may.repo.them(PhanViec(**cot, dong_ids=tach, seq=0)).id
+    moi = may.repo.them(PhanViec(**cot, dong_ids=tach, seq=0))
+    may.vet(v, "phan_viec_tach", f"Tách {len(tach)} món thành việc riêng")
+    may.vet(moi, "phan_viec_tach", f"Tách từ việc số {viec_id}, {len(tach)} món")
+    may.ghi_lich_su()
+    return moi.id

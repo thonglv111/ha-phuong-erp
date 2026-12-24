@@ -681,6 +681,19 @@ _HD += _dong("nhan_su", None, {
     "job_grade_updated": "Sửa bậc tay nghề (đã gỡ)",
 })
 
+# Phân việc: lịch sử của từng việc (`target = phan_viec:<id>`), không có số tiền nên không gác.
+_HD += _dong("he_thong", None, {
+    "phan_viec_sinh": "Sinh việc", "phan_viec_nhan": "Nhận việc", "phan_viec_giao": "Giao việc",
+    "phan_viec_chia_lai": "Chia lại việc", "phan_viec_tu_lam": "Tự làm việc",
+    "phan_viec_tra_lai": "Trả lại việc", "phan_viec_thu_lai": "Thu lại việc",
+    "phan_viec_tach": "Tách việc theo món", "phan_viec_ve_hang": "Việc về hàng chờ",
+    "phan_viec_xong": "Việc đã xong", "phan_viec_mo_lai": "Mở lại việc", "phan_viec_huy": "Hủy việc",
+})
+_HD += _dong("he_thong", "quy_trinh_duyet", {
+    "phan_viec_cau_hinh_nhan": "Sửa vai nhận việc",
+    "phan_viec_cau_hinh_khau": "Sửa khâu phân việc",
+})
+
 HANH_DONG: tuple[HanhDong, ...] = tuple(_HD)
 
 THEO_MA: dict[str, HanhDong] = {h.ma: h for h in HANH_DONG}
@@ -728,6 +741,7 @@ TEN_DOI_TUONG: dict[str, str] = {
     # L-SX-38: ba loại đối tượng nhật ký còn hiện mã thô.
     "department": "Phòng ban", "payroll_line": "Dòng lương", "khoan_dong_tay": "Dòng tay sổ khoán",
     "duyet_luong": "Quy trình duyệt", "duyet_uy_quyen": "Ủy quyền duyệt",
+    "phan_viec": "Việc", "phan_viec_cau_hinh": "Cấu hình phân việc",
 }
 
 

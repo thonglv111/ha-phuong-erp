@@ -7,7 +7,9 @@ Không thấy được: câu SQL viết tay bằng `text()` và `insert()` hàng
 """
 from __future__ import annotations
 
+import logging
 import time
+from collections.abc import Callable
 
 from sqlalchemy import event, inspect
 from sqlalchemy.orm import Session
@@ -15,6 +17,8 @@ from sqlalchemy.orm import Session
 from ...models.phan_viec import PhanViecNhan
 from ...repositories.phan_viec_repo import PhanViecRepository
 from . import may
+
+_log = logging.getLogger(__name__)
 
 #: Bảng là chứng từ nguồn của một khâu.
 NGUON = {
@@ -188,12 +192,63 @@ def _truoc_commit(session: Session) -> None:
     if not d or not (d["nut"] or d["nguoi"]) or not _co_viec(session):
         return
     repo = PhanViecRepository(session)
-    nguon = _ra_nguon(repo, d["nut"], d["du"])
+    nguon: dict[str, set[int]] = {}
+    if not _an_toan(session, "chứng từ", [n for n in d["nut"]],
+                    lambda: nguon.update(_ra_nguon(repo, d["nut"], d["du"]))):
+        for bang, ma in d["nut"]:  # chưa lần ra nguồn được: giữ (bảng, id) để lượt quét lần lại
+            repo.ghi_do_lai(bang, [ma], "không lần ra chứng từ nguồn")
+        nguon = {}
     # Tập quan hệ đã nạp trong phiên có thể cũ (thêm dòng bằng khoá ngoại): đo trên dữ liệu vừa flush.
     session.expire_all()
-    if d["nguoi"]:
-        may.ve_hang_nguoi_roi(session, d["nguoi"])
-    may.dong_bo(session, nguon)
+    viec_phai_lam: list[tuple[str, set[int]]] = [("users", d["nguoi"])] if d["nguoi"] else []
+    viec_phai_lam += sorted(nguon.items())  # cùng một thứ tự khóa ở mọi giao dịch
+    for loai, ids in viec_phai_lam:
+        loi: list[str] = []
+        if not _an_toan(session, loai, sorted(ids), lambda: _do(session, loai, ids), loi):
+            repo.ghi_do_lai(loai, sorted(ids), loi[0])
+
+
+def _do(session: Session, loai: str, ids: set[int]) -> None:
+    if loai == "users":
+        may.ve_hang_nguoi_roi(session, ids)
+    else:
+        may.dong_bo(session, {loai: ids})
+
+
+def _an_toan(session: Session, loai: str, ids: list, ham: Callable[[], None], loi: list[str] | None = None) -> bool:
+    """Chạy trong savepoint: phần việc hỏng thì bỏ riêng nó, lần lưu chứng từ vẫn đi tiếp."""
+    try:
+        with session.begin_nested():
+            ham()
+        return True
+    except Exception as e:  # noqa: BLE001 — việc là phần đi kèm, không được chặn lần lưu chứng từ
+        _log.exception("Phân việc: đo lại hỏng ở %s %s, chứng từ vẫn lưu", loai, ids)
+        if loi is not None:
+            loi.append(f"{type(e).__name__}: {e}"[:2000])
+        return False
+
+
+def quet_do_lai(db: Session, gioi_han: int = 200) -> int:
+    """Đo lại những chứng từ mà lần lưu đo hỏng. Lượt quét nền gọi; không commit. Trả số dòng đã xong."""
+    repo = PhanViecRepository(db)
+    xong = 0
+    for dong in repo.cho_do_lai(gioi_han):
+        loai, ma, loi = dong.loai, dong.ban_ghi_id, []
+
+        def lam() -> None:
+            if loai == "users" or loai in NGUON.values():
+                _do(db, loai, {ma})
+            else:  # dòng còn để (bảng, id): lần ra nguồn rồi đo
+                for nguon, ids in _ra_nguon(repo, {(loai, ma)}, set()).items():
+                    _do(db, nguon, ids)
+
+        if _an_toan(db, loai, [ma], lam, loi):
+            repo.bo_do_lai(dong)
+            xong += 1
+        else:
+            dong.so_lan += 1
+            dong.loi = loi[0]
+    return xong
 
 
 @event.listens_for(Session, "after_commit")

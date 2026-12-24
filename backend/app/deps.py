@@ -12,6 +12,7 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from . import audit_context
 from .db import get_db
 from .models.user import User
 from .repositories.audit_repo import AuditLogRepository
@@ -154,7 +155,9 @@ def get_current_user(
 ) -> User:
     if creds is None or not creds.credentials:
         raise _unauthorized()
-    return _user_from_claims(decode_access_token(creds.credentials), auth)
+    user = _user_from_claims(decode_access_token(creds.credentials), auth)
+    audit_context.ghi_nguoi(user.id)
+    return user
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]

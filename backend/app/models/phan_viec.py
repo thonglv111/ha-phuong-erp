@@ -78,6 +78,22 @@ class PhanViecNhan(Base):
     sua_luc: Mapped[datetime] = _gio(default=_utcnow, onupdate=_utcnow, nullable=False)
 
 
+class PhanViecDoLai(Base):
+    """Chứng từ mà phép đo việc bị lỗi lúc lưu: chứng từ vẫn lưu, lượt quét đo lại rồi xóa dòng."""
+
+    __tablename__ = "phan_viec_do_lai"
+    __table_args__ = (UniqueConstraint("loai", "ban_ghi_id", name="uq_phan_viec_do_lai"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    #: Loại chứng từ nguồn; `users` là người cần đưa việc về hàng.
+    loai: Mapped[str] = mapped_column(String(48), nullable=False)
+    ban_ghi_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    loi: Mapped[str | None] = mapped_column(Text, nullable=True)
+    #: Số lượt quét đo lại mà vẫn lỗi.
+    so_lan: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    tao_luc: Mapped[datetime] = _gio(default=_utcnow, nullable=False)
+
+
 class PhanViec(Base):
     """Một việc: lập chứng từ `loai_dich` từ chứng từ (`loai_nguon`, `nguon_id`), cả hay vài dòng."""
 

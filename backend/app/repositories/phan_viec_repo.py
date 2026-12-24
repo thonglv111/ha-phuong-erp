@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..db import Base
 from ..models.department import Department
 from ..models.order import STATUS_ORDERED, Order
-from ..models.phan_viec import PhanViec, PhanViecKhau, PhanViecKhauBan, PhanViecNhan
+from ..models.phan_viec import PhanViec, PhanViecDoLai, PhanViecKhau, PhanViecKhauBan, PhanViecNhan
 from ..models.purchase import (
     DPR_DONE, DPR_IN_PURCHASE, DPR_OPEN, PR_APPROVED, PR_CANCELLED, PR_PARTIALLY_RECEIVED, PR_PURCHASED,
     PR_RECEIVED, DepartmentPurchaseRequest, PurchaseDelivery, PurchaseRequest,
@@ -135,7 +135,33 @@ class PhanViecRepository:
         self.db.expire(viec)
         return n == 1
 
+    # --- phép đo lỗi, chờ đo lại ---------------------------------------------------------------
+
+    def ghi_do_lai(self, loai: str, ids: Sequence[int], loi: str) -> None:
+        co = {d.ban_ghi_id: d for d in self.db.scalars(
+            select(PhanViecDoLai).where(PhanViecDoLai.loai == loai, PhanViecDoLai.ban_ghi_id.in_(ids)))}
+        for i in ids:
+            if i in co:
+                co[i].loi = loi
+            else:
+                self.db.add(PhanViecDoLai(loai=loai, ban_ghi_id=i, loi=loi))
+        self.db.flush()
+
+    def cho_do_lai(self, gioi_han: int) -> list[PhanViecDoLai]:
+        """Ít lần hỏng trước, để một chứng từ hỏng mãi không chiếm chỗ của cả lượt."""
+        return list(self.db.scalars(
+            select(PhanViecDoLai).order_by(PhanViecDoLai.so_lan, PhanViecDoLai.id).limit(gioi_han)
+            .with_for_update(skip_locked=True)))
+
+    def bo_do_lai(self, dong: PhanViecDoLai) -> None:
+        self.db.delete(dong)
+        self.db.flush()
+
     # --- người ---------------------------------------------------------------------------------
+
+    def ten_nguoi(self, ids: Sequence[int]) -> dict[int, str]:
+        return {i: ten or tk for i, ten, tk in self.db.execute(
+            select(User.id, User.name, User.username).where(User.id.in_(ids)))}
 
     def nguoi(self, ids: Sequence[int]) -> dict[int, tuple[int | None, bool]]:
         """`{id: (vai, còn làm việc)}`."""

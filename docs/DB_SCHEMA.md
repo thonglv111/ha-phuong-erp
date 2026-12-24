@@ -7720,6 +7720,21 @@ Chỉ mục và khoá: duy nhất `uq_phan_viec_khau_ban` (khau_id, so_ban).
 
 Chỉ mục và khoá: `ix_phan_viec_nhan_vai_id` (vai_id).
 
+### `phan_viec_do_lai`
+
+**Purpose:** Chứng từ mà phép đo việc bị lỗi lúc lưu. Chứng từ vẫn lưu; lượt quét đo lại rồi xóa dòng.
+
+| Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` / `INTEGER` | **PK** | no | auto-increment | Khoá chính |
+| `loai` | `String` → `VARCHAR(48)` / `VARCHAR(48)` | — | no | — | Loại chứng từ nguồn; `users` là người cần đưa việc về hàng |
+| `ban_ghi_id` | `Integer` → `INTEGER` / `INTEGER` | — | no | — | Id chứng từ (không FK) |
+| `loi` | `Text` → `TEXT` / `TEXT` | — | yes | — | Lỗi lần đo gần nhất |
+| `so_lan` | `Integer` → `INTEGER` / `INTEGER` | — | no | `0` | Số lượt quét đo lại mà vẫn lỗi |
+| `tao_luc` | `DateTime` → `DATETIME` / `TIMESTAMP WITH TIME ZONE` | — | no | — | Lúc lỗi lần đầu |
+
+Chỉ mục và khoá: duy nhất `uq_phan_viec_do_lai` (loai, ban_ghi_id).
+
 ### `phan_viec`
 
 **Purpose:** Một việc: lập một chứng từ từ một chứng từ nguồn, cả hay vài dòng.
