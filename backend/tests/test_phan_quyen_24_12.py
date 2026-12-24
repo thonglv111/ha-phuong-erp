@@ -262,6 +262,45 @@ def test_tep_ho_so_chi_chu_ho_so_mo_duoc(client, tep):
     assert _mo(client, hr, k1) == 200 and _mo(client, hr, k2) == 200
 
 
+def test_tep_ho_so_theo_pham_vi_nhan_su(client, tep):
+    """Ô Hồ sơ nhân sự phạm vi hẹp: tệp của người ngoài phạm vi không mở được dù biết đường dẫn."""
+    trong = _nguoi("tep-pv-trong", {}, phong="Phòng tệp A")
+    ngoai = _nguoi("tep-pv-ngoai", {}, phong="Phòng tệp B")
+    xem = {"nhan_su": {"can_read": True}}
+    ca_phong = _nguoi("tep-pv-phong", xem, phong="Phòng tệp A", scope="department")
+    cua_toi = _nguoi("tep-pv-toi", xem, phong="Phòng tệp A", scope="own")
+    toan_ct = _nguoi("tep-pv-all", xem, phong="Phòng tệp A")
+    khoa = []
+    with SessionLocal() as db:
+        for i, uid in enumerate((trong, ngoai)):
+            phong = UserRepository(db).get_by_id(uid).department_id
+            e = Employee(code=f"TEPPV{i}", full_name=f"Người {i}", user_id=uid, department_id=phong)
+            db.add(e)
+            db.flush()
+            khoa.append(f"hr/{e.id}/ee5{i}_cccd.pdf")
+            db.add(EmployeeAttachment(employee_id=e.id, file_name="cccd.pdf", file_url=url_from_key(khoa[-1])))
+        db.commit()
+    for k in khoa:
+        tep(k)
+    k_trong, k_ngoai = khoa
+    assert _mo(client, ca_phong, k_trong) == 200 and _mo(client, ca_phong, k_ngoai) == 403
+    assert _mo(client, cua_toi, k_trong) == 403 and _mo(client, cua_toi, k_ngoai) == 403
+    assert _mo(client, toan_ct, k_trong) == 200 and _mo(client, toan_ct, k_ngoai) == 200
+
+
+def test_hoa_don_mua_doc_duoc_don_vi(client):
+    """Form ghi hóa đơn mua có ô ĐVT: thiếu cổng đọc thì ô rỗng và báo 403."""
+    assert client.get("/api/don-vi", headers=_chi("dv-hdm", "hoa_don_mua")).status_code == 200
+    assert client.get("/api/don-vi", headers=_chi("dv-khac", "phieu_thu")).status_code == 403
+
+
+def test_so_gia_mat_hang_khong_co_bao_loi_ro(client):
+    """Mặt hàng không còn: báo 404 có chữ, trước đây đứt vì thiếu import."""
+    r = client.get("/api/supplier-items/so-gia?hang_loai=vat_tu&hang_id=99999999",
+                   headers=_chi("so-gia", "nha_cung_cap"))
+    assert r.status_code == 404, r.text
+
+
 def test_tep_don_mua_ke_toan_mo_duoc(client, tep):
     k = tep("mua-hang/7/dd44_hop-dong.pdf")
     assert _mo(client, _nguoi("tep-kt", {"ke_toan": {"can_read": True}}), k) == 200

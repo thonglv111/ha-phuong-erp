@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from .. import phan_he
 from ..db import get_db
 from ..deps import FileUser, get_authorization_service
+from ..models.role import SCOPE_ALL
 from ..repositories.employee_repo import EmployeeRepository
 from ..services import anh_cham_cong, anh_nho
 from ..services.quyen_loai_chung_tu import module_cua_bao_gia_id, module_cua_don_id
@@ -105,6 +106,19 @@ def _tep_ho_so_cua_toi(db: Session, key: str, user) -> bool:
     return any(a.file_url == url for a in repo.list_attachments(ho_so.id))
 
 
+def _ho_so_trong_pham_vi(db: Session, authz: AuthorizationService, doan: list[str], user) -> bool:
+    """Tệp `hr/<mã hồ sơ>/…`: ô Hồ sơ nhân sự chỉ mở được tệp của người trong phạm vi của ô đó, cùng luật
+    với tab Giấy tờ của hồ sơ (`EmployeeRepository.can_access`)."""
+    pham_vi = authz.scope_for(user, "nhan_su") or "own"
+    if pham_vi == SCOPE_ALL:
+        return True
+    if len(doan) < 3 or not (doan[1].isascii() and doan[1].isdigit()):
+        return False
+    repo = EmployeeRepository(db)
+    ho_so = repo.get_by_id(int(doan[1]))
+    return ho_so is not None and repo.can_access(employee=ho_so, scope=pham_vi, actor=user)
+
+
 def _xem_ban_to(db: Session, thu_muc: str, user) -> bool:
     """Ảnh của Bàn tổ (`san-xuat/…`, ảnh lỗi KCS) còn mở cho người XEM được một tổ theo dòng quyền
     theo tổ (mg 0302) — thợ/tổ trưởng không nhất thiết có ô tĩnh `san_xuat`. Người có Xem ở dòng
@@ -183,7 +197,10 @@ def download_file(
     khoa = _khoa_quyen(db, doan)
     # `any`: có MỘT khoá đọc được là đủ — nhiều khoá ở đây nghĩa là "nhiều nhóm người cùng có lý do
     # chính đáng nhìn tấm ảnh này", không phải "phải có đủ cả hai".
-    if khoa and not any(authz.can(user, m, "read") for m in khoa) and not (
+    duoc = not khoa or any(authz.can(user, m, "read") for m in khoa)
+    if duoc and doan[0] == "hr":
+        duoc = _ho_so_trong_pham_vi(db, authz, doan, user)
+    if not duoc and not (
             _xem_ban_to(db, doan[0], user) or _tep_ho_so_cua_toi(db, key, user)):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Bạn không có quyền xem tệp này")
 
