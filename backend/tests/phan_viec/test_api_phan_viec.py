@@ -13,7 +13,7 @@ from app.models.phan_viec import CACH_AI_RANH, CACH_CHIA, VIEC_CHO, VIEC_HUY
 from app.models.quotation import Quote
 from app.models.role import RolePermission
 from app.models.stock_request import REQ_APPROVED, StockRequest, StockRequestLine
-from app.repositories.rbac_repo import DepartmentRepository
+from app.repositories.rbac_repo import RoleRepository, DepartmentRepository
 from app.security import create_access_token
 from app.services.phan_viec import khau as khau_mod
 from tests.phan_viec.test_may_viec import _bao_gia, _dem_sql, _mot, _nguoi, _nhan, _sua, _viec
@@ -379,3 +379,14 @@ def test_viec_cua_mot_chung_tu_chi_cho_nguoi_xem_duoc_chung_tu(client):
         _quyen(_vai_cua(n["a"]), module, can_read=True)
     assert len(_get(client, n["a"], f"/documents/bao_gia/{bid}")["items"]) == 1
     assert _get(client, n["a"], f"/documents/don_hang_ban/{don}")["items"] == []
+
+
+def test_vai_o_phong_chua_co_truong_thi_canh_bao_du_van_co_nguoi_chia_thay(client):
+    _, vai = _nguoi("kho1", vai_ten="Thủ kho", phong="Xưởng in")
+    with SessionLocal() as db:
+        RoleRepository(db).set_permission(role_id=vai, module_key="kho", can_read=True, can_create=True, scope="all")
+        db.commit()
+    _nhan("phieu_kho", vai)
+    r = client.get(f"{GOC}/receivers", headers=_admin(client))
+    canh_bao = {m["type"]: m["warnings"] for m in r.json()["modules"]}
+    assert canh_bao["phieu_kho"] == ["noHead"]

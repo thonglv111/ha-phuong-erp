@@ -82,7 +82,7 @@ def nguoi_nhan(db: Session) -> dict:
     cua_vai: dict[int, list[dict]] = {}
     for i, ten, v in nguoi:
         cua_vai.setdefault(v, []).append({"id": i, "name": ten})
-    chia = repo.nguoi_chia_nhieu(sorted({n.vai_id for n in nhan.values()})) if nhan else {}
+    truong = repo.nguoi_chia_nhieu(sorted({n.vai_id for n in nhan.values()}), lui=False) if nhan else {}
     modules = []
     for loai, k in _theo_dich().items():
         n = nhan.get(loai)
@@ -91,7 +91,7 @@ def nguoi_nhan(db: Session) -> dict:
             giu = {p["id"] for p in cua_vai.get(n.vai_id, [])}
             if not giu:
                 canh_bao.append("noHolder")
-            elif n.cach == CACH_CHIA and not chia.get(n.vai_id):
+            elif n.cach == CACH_CHIA and not truong.get(n.vai_id):
                 canh_bao.append("noHead")
             if n.cach == CACH_MOT_NGUOI and n.nguoi_id not in giu:
                 canh_bao.append("assigneeGone")

@@ -201,9 +201,9 @@ class PhanViecRepository:
     def nguoi_chia(self, vai_id: int) -> set[int]:
         return self.nguoi_chia_nhieu([vai_id])[vai_id]
 
-    def nguoi_chia_nhieu(self, vai_ids: Sequence[int]) -> dict[int, set[int]]:
+    def nguoi_chia_nhieu(self, vai_ids: Sequence[int], *, lui: bool = True) -> dict[int, set[int]]:
         """Người chia việc của một vai: trưởng phòng của những người giữ vai; không có thì trưởng phòng
-        cấp trên; vẫn không có thì người được sửa Quy trình duyệt."""
+        cấp trên; vẫn không có thì người được sửa Quy trình duyệt (`lui=False`: để trống, cho màn cảnh báo)."""
         phong = {i: (cha, truong) for i, cha, truong in self.db.execute(
             select(Department.id, Department.parent_id, Department.head_user_id))}
         cua_vai: dict[int, set[int]] = {}
@@ -221,7 +221,7 @@ class PhanViecRepository:
                 da_xet |= o_phong
                 tim = {phong[p][1] for p in o_phong} & con_lam
                 o_phong = {phong[p][0] for p in o_phong}
-            if not tim:
+            if not tim and lui:
                 if du_phong is None:
                     du_phong = set(self.db.scalars(
                         select(User.id).join(RolePermission, RolePermission.role_id == User.role_id)
