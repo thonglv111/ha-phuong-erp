@@ -960,8 +960,8 @@ sản xuất: phiếu tính giá lấy giá giấy, vật tư, công đoạn t�
 Thành phẩm không cần khai trước. Danh mục của kho, thu chi ở chương \ref{danh-muc-phong}.
 \end{boicanh}
 
-Màn nào cũng cùng một khuôn: thanh trên có nút \oo{Thêm \ldots}, \oo{Nhập Excel}, \oo{Xuất Excel}. Bấm một dòng
-trong bảng để mở ngăn sửa, sửa xong bấm \oo{Lưu thay đổi}. Nhập Excel lên mã đã có thì ô nào để trống giữ
+Màn nào cũng cùng một khuôn: thanh trên có nút \oo{Thêm \ldots}, \oo{Nhập Excel}, \oo{Xuất Excel}. Riêng \oo{Thành phẩm}
+không có nút Thêm, \oo{Mục thu chi} không có hai nút Excel. Bấm một dòng trong bảng để mở ngăn sửa, sửa xong bấm \oo{Lưu thay đổi}. Nhập Excel lên mã đã có thì ô nào để trống giữ
 nguyên giá trị đang lưu, kể cả cột \oo{Trạng thái}. Muốn xoá một giá trị thì sửa trên màn.
 
 Khi nhập file, ĐVT nào chưa có trong danh mục \oo{Đơn vị \& quy đổi} thì phần mềm tự thêm đơn vị đó, mã sinh từ
@@ -1028,9 +1028,9 @@ cho phần mềm tự đổi giữa các đơn vị, ví dụ m\textsuperscript{
 
 \so{2} \oo{Tên}: chữ hiện ra ở mọi màn, ví dụ \q{m\textsuperscript{2}}.
 
-\so{3} Tab \oo{Quy đổi \& số lượng}, khai luôn nếu cần (ảnh dưới).
+\so{3} Bấm \oo{Tạo mới}. Ngăn vẫn mở để khai tiếp.
 
-\so{4} Bấm \oo{Tạo mới}.}
+\so{4} Tab \oo{Quy đổi \& số lượng}: khai quy đổi nếu cần (ảnh dưới). Đơn vị phải tạo xong mới khai được.}
 
 \canh{0.55}{42-don-vi-quy-doi.png}{%
 Ví dụ đơn vị cm\textsuperscript{2}. Ở mục \oo{Thêm quy đổi mới}:
@@ -1501,7 +1501,8 @@ Mỗi kho khai ở đây tự hiện thành một mục dưới nhóm \oo{Kho h�
 \oo{Vị trí kho}: kho nằm ở đâu, ví dụ Xưởng 2. Bấm \oo{Tạo mới}.
 
 \so{3} Tab \oo{Vị trí kho}: khai kệ, ô cất hàng trong kho (gõ tên như Kệ A1, bấm \oo{Thêm}). Lập lô hoặc phiếu
-nhập xuất sẽ chọn vị trí từ danh sách này. Tab này chỉ dùng được sau khi kho đã lưu: mở lại kho vừa tạo rồi khai.
+nhập xuất sẽ chọn vị trí từ danh sách này. Tab này chỉ khai được sau khi
+bấm \oo{Tạo mới}: ngăn vẫn mở, bấm sang tab là khai tiếp.
 
 \Needspace*{20\baselineskip}
 \subsection{Mục thu chi}\label{danh-muc-muc-thu-chi}
@@ -1542,6 +1543,7 @@ thì phần mềm không cho lưu.
 \endhead
 \multicolumn{3}{l}{\tieude\small Kích thước và số lượng}\\
 \oo{Dài / Rộng sản phẩm} & Khổ thành phẩm, tính bằng mét (gõ 210 mm thì phần mềm đổi ra 0,21). & GVCQK\\
+\oo{Cao sản phẩm} & Ô Cao của hộp ở phiếu tính giá, mét. Hàng không phải hộp, để trống ô Cao thì bằng 0. & GVCQK\\
 \oo{Dài / Rộng tờ nguyên} & Khổ tờ giấy to chưa cắt, mét. & GVCQK\\
 \oo{Dài / Rộng tờ in} & Khổ tờ chạy máy in, mét. & GVCQK\\
 \oo{Số lượng đặt} & Số cái khách đặt. & GVCQK\\
