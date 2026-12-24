@@ -2,8 +2,8 @@
 // của qt-mold.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertCircle, CheckCircle2, ChevronLeft, ClipboardPaste, GitBranch, Info, Maximize2, Redo2, Split, Undo2, UserCheck,
-  ZoomIn, ZoomOut,
+  AlertCircle, CheckCircle2, ChevronLeft, ClipboardPaste, FlaskConical, GitBranch, Info, Maximize2, Redo2, Split, Undo2,
+  UserCheck, ZoomIn, ZoomOut,
 } from "lucide-react";
 
 import {
@@ -16,10 +16,11 @@ import { phatToast } from "../../../lib/toastNoi";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { EmptyState } from "../../../components/EmptyState";
 import {
-  checkFlow, copyOfStep, insertCondition, insertParallel, insertStep, removeNode, stepCount,
-  type FlowGraph, type FlowIssue, type Place, type StepNode,
+  checkFlow, copyOfStep, insertCondition, insertParallel, insertStep, removeNode, routeOf, stepCount,
+  type FlowGraph, type FlowIssue, type Place, type StepNode, type WithinUnit,
 } from "../../../lib/so-do-duyet/index.ts";
-import { CongTac, IconPhanHe, ngayNgan, useTai } from "../chung";
+import { CongTac, DaiTab, IconPhanHe, ngayNgan, useTai } from "../chung";
+import type { MucLuong } from "../QuyTrinhDuyetPage";
 import { BangCauHinh, type NguCanh, type TabBang } from "./BangCauHinh";
 import { DICH_TU_CHOI, laDanhMuc, taoMoTa, type TenGoi } from "./chu";
 import { LuongTrong } from "./LuongTrong";
@@ -27,7 +28,16 @@ import { MenuNoi, MucMenu } from "./Menu";
 import { SoDo } from "./SoDo";
 import { cacChoSua, soBuoc, themBuocTrong, thieuGiaTri, useLichSu } from "./sua";
 import { MenuTuChoi } from "./MenuTuChoi";
+import { NhatKy } from "./NhatKy";
+import { Thu, THU_TRONG, useThu, type TrangThu } from "./Thu";
+import { TrangThai } from "./TrangThai";
 import "./luong.css";
+
+const MUC: { id: MucLuong; ten: string }[] = [
+  { id: "so-do", ten: "Luồng duyệt" },
+  { id: "trang-thai", ten: "Trạng thái" },
+  { id: "nhat-ky", ten: "Nhật ký" },
+];
 
 interface DuLieu {
   flow: TypeFlow;
@@ -38,7 +48,13 @@ interface DuLieu {
   goiY: Suggestion[];
 }
 
-export function TrangLuong({ loai, suaDuoc, onVe }: { loai: string; suaDuoc: boolean; onVe: () => void }) {
+export function TrangLuong({ loai, suaDuoc, muc, onMuc, onVe }: {
+  loai: string;
+  suaDuoc: boolean;
+  muc: MucLuong;
+  onMuc: (m: MucLuong) => void;
+  onVe: () => void;
+}) {
   const { token } = useAuth();
   const [luot, setLuot] = useState(0);
   const tai = useTai<DuLieu>(token ? `luong:${loai}:${luot}` : null, async () => {
@@ -65,15 +81,17 @@ export function TrangLuong({ loai, suaDuoc, onVe }: { loai: string; suaDuoc: boo
       </main>
     );
   }
-  return <SuaLuong key={giu.lan} token={token} loai={loai} du={giu.du} suaDuoc={suaDuoc} onVe={onVe}
+  return <SuaLuong key={giu.lan} token={token} loai={loai} du={giu.du} suaDuoc={suaDuoc} muc={muc} onMuc={onMuc} onVe={onVe}
     onTaiLai={() => setLuot((n) => n + 1)} />;
 }
 
-function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
+function SuaLuong({ token, loai, du, suaDuoc, muc, onMuc, onVe, onTaiLai }: {
   token: string;
   loai: string;
   du: DuLieu;
   suaDuoc: boolean;
+  muc: MucLuong;
+  onMuc: (m: MucLuong) => void;
   onVe: () => void;
   onTaiLai: () => void;
 }) {
@@ -157,7 +175,11 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
   const sua = useCallback((g: FlowGraph) => { setLoiLuu(null); setBao(null); ls.sua(g); }, [ls]);
   const nut = chon?.split(":")[0];
   const conNut = Boolean(nut && graph.nodes.some((n) => n.id === nut));
+  // "Thử với chứng từ": bảng bên phải đổi thành ô thử, sơ đồ tô đường đi; bấm một khối thì về cấu hình.
+  const [dangThu, setDangThu] = useState(false);
+  const [thu, setThu] = useState<TrangThu>(THU_TRONG);
   const chonNut = useCallback((id: string | null) => {
+    if (id) setDangThu(false);
     setChon(id);
     if (id?.includes(":")) setTab("nhanh");
   }, []);
@@ -186,6 +208,29 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
     sua(ra.graph);
     setChon(ra.id);
     setTab(kieu === "dieu-kien" ? "nhanh" : "ai");
+  };
+
+  const within = useMemo<WithinUnit>(() => (unit, root) => {
+    // `unitOptions` xếp theo cây: con đứng ngay sau cha với bậc sâu hơn.
+    const i = du.phong.findIndex((p) => p.id === root);
+    if (i < 0) return false;
+    if (unit === root) return true;
+    for (let j = i + 1; j < du.phong.length && du.phong[j]!.depth > du.phong[i]!.depth; j += 1) {
+      if (du.phong[j]!.id === unit) return true;
+    }
+    return false;
+  }, [du]);
+  const thuMo = dangThu && muc === "so-do" && daVe;
+  const dap = useThu(token, loai, graph, thu, thuMo);
+  const route = thuMo ? dap.kq?.route : undefined;
+  const duong = useMemo(() => {
+    if (route) return new Set(route.nodes);
+    if (!thuMo) return undefined;
+    try { return new Set(routeOf(graph, thu.record, within).route.nodes); } catch { return undefined; }
+  }, [route, thuMo, graph, thu.record, within]);
+  const tenBuocCua = (id: string) => {
+    const n = graph.nodes.find((x) => x.id === id);
+    return n?.kind === "step" ? moTa.buoc(n, soBuoc(graph).get(id) ?? 0).title : "đã bỏ";
   };
 
   // Máy chủ bắt bước phải có tên; để trống thì gửi đúng tên đang hiện trên thẻ.
@@ -231,7 +276,7 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
     const trongO = (e.target as HTMLElement | null)?.closest("input, textarea, select, [role=listbox], [role=menu]");
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === "s") { e.preventDefault(); void luu(); return; }
-    if (trongO || chiXem) return;
+    if (trongO || chiXem || muc !== "so-do") return;
     if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); if (e.shiftKey) ls.lamLai(); else ls.hoan(); }
     else if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); ls.lamLai(); }
     else if (e.key === "Delete" && chon && !chon.includes(":")) { e.preventDefault(); xoa(chon); }
@@ -267,14 +312,14 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
     const theo = new ResizeObserver(() => vuaKhung());
     theo.observe(k);
     return () => theo.disconnect();
-  }, [daVe, conNut, vuaKhung]);
+  }, [daVe, conNut, thuMo, muc, vuaKhung]);
   // Khối đang chọn luôn nằm trong khung; không chọn gì thì đầu luồng ở giữa.
   useEffect(() => {
     const k = khung.current;
     if (!k) return;
     if (chon) k.querySelector(`[data-nut="${nut}"]`)?.scrollIntoView({ block: "nearest", inline: "center" });
     else k.scrollLeft = (k.scrollWidth - k.clientWidth) / 2;
-  }, [daVe, chon, nut, zoom]);
+  }, [daVe, chon, nut, zoom, muc]);
 
   const tenLoai = du.loai?.title ?? "Luồng duyệt";
   const ghiChu = !bat ? "Chưa cần duyệt" : flow.version > 0 ? `Bản ${flow.version}` : "";
@@ -291,24 +336,35 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
         <h1>{tenLoai}</h1>
         <CongTac nhan="Cần duyệt" bat={bat} khoa={chiXem} onDoi={(v) => { setLoiLuu(null); setBat(v); }} />
         <span className="qtl__phu">{ghiChu}{bat && du.loai?.flow?.savedAt ? ` dùng từ ${ngayNgan(du.loai.flow.savedAt)}` : ""}</span>
-        {daVe && (
+        {daVe && muc === "so-do" && (
+          <div className="qtl__dau-phai">
           <button type="button" className={`qtl__trang-thai${soLoi ? " is-loi" : ""}`}
             onClick={(e) => setMenuLoi(e.currentTarget)}>
             <NutTrangThai size={16} aria-hidden="true" />
             {soLoi ? `${soLoi} lỗi` : soLuuY ? `${soLuuY} lưu ý` : "Không có lỗi"}
           </button>
+          <button type="button" className={`btn ${thuMo ? "btn--primary" : "btn--secondary"}`} aria-pressed={thuMo}
+            onClick={() => { setDangThu(!thuMo); setChon(null); }}>
+            <FlaskConical size={16} aria-hidden="true" />Thử với chứng từ
+          </button>
+          </div>
         )}
       </header>
+      <div className="qtl__muc"><DaiTab ds={MUC} chon={muc} onChon={onMuc} nhan="Mục của loại chứng từ" /></div>
 
-      {!daVe && !chiXem ? (
+      {muc === "trang-thai" ? (
+        <TrangThai token={token} loai={loai} onLuong={() => onMuc("so-do")} />
+      ) : muc === "nhat-ky" ? (
+        <NhatKy nc={nc} onDung={() => onMuc("so-do")} />
+      ) : !daVe && !chiXem ? (
         <LuongTrong token={token} tenLoai={tenLoai} goiY={du.goiY} onVe={(g) => { if (g) sua(g); setDaVe(true); }} />
       ) : (
-        <div className={`qtl__than${conNut ? " co-bang" : ""}`}>
+        <div className={`qtl__than${conNut || thuMo ? " co-bang" : ""}`}>
           <div className="qtl__vung">
             <div ref={khung} className="qtl__cuon" onPointerDown={(e) => { if (e.target === e.currentTarget) setChon(null); }}>
               <SoDo graph={graph} issues={issues} moTa={moTa} chon={chon} sua={suaSet} zoom={zoom} chiXem={chiXem}
                 tuChoiCua={menuTc?.id ?? re ?? (graph.nodes.some((n) => n.id === chon && n.kind === "step") ? chon : null)}
-                onChon={chonNut} onRe={setRe}
+                duong={duong} nhanhDi={route?.choices} onChon={chonNut} onRe={setRe}
                 onThem={(cho, neo) => setThem({ cho, neo })}
                 onMenu={chiXem ? undefined : (id, neo) => setMenuNut({ id, neo })}
                 onTuChoi={(id, neo) => setMenuTc({ id, neo })} />
@@ -321,7 +377,12 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
                 onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.1).toFixed(2))))}><ZoomIn size={16} /></button>
             </div>
           </div>
-          {conNut && chon && (
+          {thuMo ? (
+            <aside className="qtl__ben">
+              <Thu graph={graph} nc={nc} dap={dap} within={within} tenBuocCua={tenBuocCua} state={thu} onDoi={setThu}
+                onDong={() => setDangThu(false)} />
+            </aside>
+          ) : conNut && chon && (
             <aside className="qtl__ben">
               <BangCauHinh graph={graph} chon={chon} issues={issues} nc={nc} moTa={moTa} tab={tab} onTab={setTab}
                 sua={sua} onDong={() => setChon(null)} onChep={chepBuoc} onXoa={xoa} onChon={setChon} />
@@ -337,7 +398,7 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
         </div>
       )}
 
-      {!chiXem && (doi || ls.hoanDuoc || ls.lamLaiDuoc || loiLuu) && (
+      {!chiXem && muc === "so-do" && (doi || ls.hoanDuoc || ls.lamLaiDuoc || loiLuu) && (
         <footer className="qtl__luu">
           <button type="button" className="qtl__nut-icon" aria-label="Hoàn tác" disabled={!ls.hoanDuoc} onClick={ls.hoan}><Undo2 size={18} /></button>
           <button type="button" className="qtl__nut-icon" aria-label="Làm lại" disabled={!ls.lamLaiDuoc} onClick={ls.lamLai}><Redo2 size={18} /></button>

@@ -234,8 +234,8 @@ export async function goiGia<T>(path: string, init?: { method?: string; body?: u
       if (at >= 0) {
         const n = plan.steps[at].node;
         const truoc = plan.steps[at].after;
-        const target = n.returnTo === "previous" ? (truoc.length ? plan.steps[truoc[0]].node.id : "start")
-          : n.returnTo === "step" ? n.returnStep ?? "start" : n.returnTo === "end" ? "end" : "start";
+        const target = n.returnTo === "previous" ? (truoc.length ? plan.steps[truoc[0]].node.id : "submitter")
+          : n.returnTo === "step" ? n.returnStep ?? "submitter" : n.returnTo === "end" ? "end" : n.returnTo === "choose" ? "choose" : "submitter";
         rejected = {
           target, resubmit: n.resubmit, reset: plan.steps.slice(0, at + 1).map((s) => s.node.id),
           ...(n.returnTo === "choose" ? { candidates: plan.steps.slice(0, at).map((s) => s.node.id) } : {}),

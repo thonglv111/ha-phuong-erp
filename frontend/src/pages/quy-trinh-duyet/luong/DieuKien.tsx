@@ -89,7 +89,7 @@ export function OTien({ value, onChange, khoa, nhan, tien, goiY }: {
 }
 
 /** Khách hàng, nhà cung cấp…: tìm ở máy chủ, cái đã chọn thành thẻ. */
-function ChonDanhMuc({ nc, truong, ids, nhieu, onDoi }: {
+export function ChonDanhMuc({ nc, truong, ids, nhieu, onDoi }: {
   nc: NguCanh;
   truong: TruongLoai;
   ids: string[];

@@ -23,6 +23,8 @@ export interface SoDoProps {
   chiXem: boolean;
   /** Đường một chứng từ thử đi qua: nút ngoài đường thì mờ. */
   duong?: ReadonlySet<string>;
+  /** Nhánh chứng từ thử đã vào ở mỗi chỗ rẽ theo điều kiện. */
+  nhanhDi?: Readonly<Record<string, string>>;
   /** So hai bản: nút (hoặc `re:nhanh`) thêm, bỏ hay đổi. */
   dau?: ReadonlyMap<string, "them" | "bo" | "doi">;
   onChon: (id: string | null) => void;
@@ -177,6 +179,7 @@ export function SoDo(props: SoDoProps) {
 
   const mo = Boolean(props.duong);
   const tren = (id: string) => !props.duong || props.duong.has(id);
+  const diNhanh = (re: string, khoa?: string) => !khoa || !props.nhanhDi?.[re] || props.nhanhDi[re] === khoa;
   const lop = (id: string, them = "") => {
     const d = props.dau?.get(id);
     return [
@@ -186,6 +189,7 @@ export function SoDo(props: SoDoProps) {
       loiTai(issues, id).some((i) => i.level === "error") && "is-loi",
       props.chon === id && "is-chon",
       mo && !tren(id) && "is-mo",
+      mo && tren(id) && "is-di",
       them,
     ].filter(Boolean).join(" ");
   };
@@ -208,7 +212,7 @@ export function SoDo(props: SoDoProps) {
           </defs>
           <g transform={`translate(${le} ${le})`} fill="none">
             {duong.map((l) => {
-              const sang = !mo || (tren(l.tu) && tren(l.den));
+              const sang = !mo || (tren(l.tu) && tren(l.den) && diNhanh(l.tu, l.nhanh));
               return <path key={l.id} d={l.d} className={`qtl__duong${mo ? (sang ? " is-sang" : " is-mo") : ""}`} />;
             })}
             {tuChoi && <path d={tuChoi} className="qtl__tu-choi-net" markerEnd="url(#qtl-mui)" />}
@@ -291,7 +295,8 @@ export function SoDo(props: SoDoProps) {
             return (
               <button key={id} type="button" data-nut={id}
                 className={["qtl__nhanh", props.chon === id && "is-chon", loi && "is-loi", !nhanh.active && "is-tat",
-                  d && `is-${d}`, mo && !tren(o.fork) && "is-mo"].filter(Boolean).join(" ")}
+                  d && `is-${d}`, mo && (!tren(o.fork) || !diNhanh(o.fork, o.branch)) && "is-mo",
+                  mo && tren(o.fork) && props.nhanhDi?.[o.fork] === o.branch && "is-di"].filter(Boolean).join(" ")}
                 style={{ left: o.cx, top: o.y - CO.hoRe + 20 }}
                 onClick={() => props.onChon(id)} onKeyDown={(e) => diChuyen(e, id)}>
                 {loi && <AlertCircle size={14} aria-hidden="true" />}
@@ -306,7 +311,7 @@ export function SoDo(props: SoDoProps) {
             const gop = dat.get(re.join);
             const chu = nhanh ? nhanhTrong(graph, re, nhanh) : null;
             if (!chu || !gop || gop.y - o.y < 56) return null;
-            return <span key={`trong:${o.fork}:${o.branch}`} className={`qtl__trong-nhanh${mo && !tren(o.fork) ? " is-mo" : ""}`}
+            return <span key={`trong:${o.fork}:${o.branch}`} className={`qtl__trong-nhanh${mo && (!tren(o.fork) || !diNhanh(o.fork, o.branch)) ? " is-mo" : ""}`}
               style={{ left: o.cx, top: (o.y + gop.y) / 2 - 12 }}>{chu}</span>;
           })}
           {!props.chiXem && props.onThem && cong.map((c) => (

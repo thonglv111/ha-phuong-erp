@@ -42,7 +42,7 @@ export function QuyTrinhDuyetPage() {
   });
 
   if (loai) {
-    return <TrangLuong key={loai} loai={loai} suaDuoc={suaDuoc} onVe={() => setLoai(null)} />;
+    return <TrangLuong key={loai} loai={loai} suaDuoc={suaDuoc} muc={muc} onMuc={setMuc} onVe={() => setLoai(null)} />;
   }
 
   return (
