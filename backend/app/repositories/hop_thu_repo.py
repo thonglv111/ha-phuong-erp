@@ -261,9 +261,11 @@ class HopThuRepository:
         return cau, chua
 
     def tin(self, user_id: int, dieu_kien: list[DieuKienKenh], ten_loai: dict[str, str], *, chi_chua_doc: bool,
-            tu_khoa: list[tuple[str, list[str]]], moc: Moc | None, limit: int) -> list:
+            tu_khoa: list[tuple[str, list[str]]], moc: Moc | None, limit: int, kenh: str | None = None) -> list:
         """`tu_khoa`: mỗi từ kèm các loại tin có câu chữ chứa từ đó (dịch vụ tính từ bảng nhãn)."""
         cau, chua = self._nhom_tin(user_id, dieu_kien, ten_loai)
+        if kenh:
+            cau = cau.where(N.channel == kenh)
         for tu, loai_tin in tu_khoa:
             cau = cau.where(or_(_khop(N.source_code, tu), N.event_type.in_(loai_tin)))
         if chi_chua_doc:

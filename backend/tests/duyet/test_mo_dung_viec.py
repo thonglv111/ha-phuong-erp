@@ -104,3 +104,14 @@ def test_chuong_gop_tin_giong_nhau_nhu_hop_thu(w):
     [kho] = [d for d in chuong["dong"] if d["dich"]["kenh"] == "kho"]
     _gui_len(w, w.h_a, "/da-doc", {"ids": kho["ma_tin"]})
     assert _chuong(w, w.h_a)["chua_xem"] == _dem(w, w.h_a)["total"] == 1
+
+
+def test_loc_viec_duoc_giao_chi_con_tin_ve_viec(w):
+    _tin(w.a, loai="phan_viec_giao", kenh="phan_viec", ma="Lập báo giá TG-1#7")
+    _tin(w.a, loai="kho_moi", kenh="kho")
+
+    loc = _xem(w, w.h_a, loai="viec_duoc_giao")
+    [dong] = loc["items"]
+    assert dong["channel"] == "phan_viec" and dong["target"]["params"] == {"workItem": 7}
+    assert {"type": "viec_duoc_giao", "title": "Việc được giao"} in loc["types"]
+    assert _dem(w, w.h_a)["pending"] == 0  # tin về việc không vào số "Cần duyệt"

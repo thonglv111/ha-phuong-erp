@@ -27,8 +27,10 @@ from . import chuong_thong_bao as chuong
 from .duyet import dang_ky, thong_bao
 from .duyet.chung import GIO_VN, bay_gio, iso, loai_dang_bat, utc
 from .duyet.dang_ky import LoaiDuyet
-from .thong_bao_man import dieu_kien_cua
+from .thong_bao_man import KENH_VIEC, dieu_kien_cua
 
+#: Giá trị lọc của nhãn "Việc được giao".
+LOC_VIEC = "viec_duoc_giao"
 SO_DONG = 30
 TAB = ("all", "todo", "unread", "done")
 
@@ -80,18 +82,20 @@ def liet_ke(db: Session, authz, user, *, tab: str = "all", loai: str | None = No
     # (giờ, hạng nguồn, mã, dữ liệu): mỗi nguồn đọc dư một dòng để biết còn trang sau.
     ung_vien: list[tuple[datetime, int, int, object]] = []
     da_xong = tab == "done"
+    # "Việc được giao" không phải loại chứng từ: chỉ còn tin về việc.
+    ve_viec = loai == LOC_VIEC
     viec = repo.viec(user.id, ten, da_xong=da_xong, loai=[k for k in bat if loai in (None, "", k)],
                      tre_luc=luc if tre else None, chi_chua_doc=chua_doc, tu_khoa=tu_khoa, moc=moc,
                      limit=limit + 1)
     ung_vien += [(utc(v.quyet_luc if da_xong else v.tao_luc), 0, v.id, (v, x)) for v, x in viec]
     # Lọc theo loại chứng từ hay quá hạn là lọc việc duyệt: tin không có hai thứ đó.
-    if tab in ("all", "unread") and not loai and not tre:
+    if tab in ("all", "unread") and (not loai or ve_viec) and not tre:
         tu_tin = [(tu, [k for k, cau in chuong.NHAN_LOAI.items() if tu in bo_dau(cau.replace("{ma}", ""))])
                   for tu in tu_khoa]
         ung_vien += [(utc(d.luc), 1, d.ma, d) for d in repo.tin(
             user.id, dieu_kien_cua(db, authz, user), ten, chi_chua_doc=chua_doc, tu_khoa=tu_tin, moc=moc,
-            limit=limit + 1)]
-        ung_vien += [(utc(d.luc), 2, d.ma, d) for d in repo.cu(
+            limit=limit + 1, kenh=KENH_VIEC if ve_viec else None)]
+        ung_vien += [] if ve_viec else [(utc(d.luc), 2, d.ma, d) for d in repo.cu(
             user.id, chuong._tu(now), chi_chua_doc=chua_doc, tu_khoa=tu_khoa, moc=moc, limit=limit + 1)]
 
     ung_vien.sort(key=lambda u: u[2], reverse=True)
@@ -133,7 +137,8 @@ def liet_ke(db: Session, authz, user, *, tab: str = "all", loai: str | None = No
                 target={"kenh": dich.kenh, "params": dich.params}))
     cuoi = trang[-1] if len(ung_vien) > limit else None
     return {"items": items, "nextCursor": _dong_con_tro(*cuoi[:3]) if cuoi else None,
-            "types": [{"type": k, "title": v} for k, v in ten.items()]}
+            "types": [{"type": k, "title": v} for k, v in ten.items()]
+            + [{"type": LOC_VIEC, "title": "Việc được giao"}]}
 
 
 def _dong_viec(v, x, bat, ban_ghi, nguoi, tin: list[int], luc: datetime) -> dict:

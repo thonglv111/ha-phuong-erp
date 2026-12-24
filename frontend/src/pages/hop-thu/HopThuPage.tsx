@@ -564,7 +564,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
           <div className="ht-menu">
             {cacLoai.length > 0 && (
               <fieldset>
-                <legend>Loại chứng từ</legend>
+                <legend>Loại</legend>
                 {[{ type: "", title: "Mọi loại" }, ...cacLoai].map((x) => (
                   <label key={x.type}>
                     <input type="radio" name="ht-loai" checked={loai === x.type} onChange={() => setLoai(x.type)} />

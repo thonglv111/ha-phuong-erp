@@ -2,6 +2,7 @@
  *  Kênh = khoá module của màn ở máy chủ (`services/thong_bao_man.py`); tổ SX là `to_sx_<id>`. */
 
 const KENH_NAV: Record<string, string> = {
+  phan_viec: "cong-viec",
   thu_mua: "mua-hang",
   ke_toan: "ke-toan-don-mua-hang",
   luong: "luong",
