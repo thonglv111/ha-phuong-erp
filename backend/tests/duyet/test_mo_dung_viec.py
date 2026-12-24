@@ -1,5 +1,8 @@
 """Chuông mở đúng việc trong Hộp thư: nhắc hạn không làm một việc hiện hai lần, việc đã quyết vẫn mở được."""
+from app.db import SessionLocal
+from app.models.module_notification import ModuleNotification
 from test_hop_thu import _dem, _gui, _gui_len, _luong, _tin, _xem, w  # noqa: F401
+from test_may import LOAI
 
 
 def _chuong(w, h) -> dict:
@@ -45,3 +48,27 @@ def test_tin_ket_qua_mo_dung_tin(w):
     assert r.status_code == 200, r.text
     assert (r.json()["kind"], r.json()["noticeIds"]) == ("notice", [f"moi:{ma}"])
     assert w.c.get(f"/api/hop-thu/dong?tin=moi:{ma}", headers=w.h_b).status_code == 404
+
+
+def test_tin_ket_qua_luu_bang_ma_cu_van_doc_va_mo_duoc(w):
+    """Tin ghi trước khi tách ba mã (được duyệt, trả lại, từ chối) mang mã chung `duyet_ket_qua`."""
+    _luong(w, w.a)
+    _gui(w, 1)
+    [v] = _xem(w, w.h_a)["items"]
+    assert w.c.post(f"/api/duyet/tasks/{v['taskId']}/approve", headers=w.h_a, json={}).status_code == 200
+    [tin] = _xem(w, w.h_lap)["items"]
+    ma = int(tin["noticeIds"][0].split(":")[1])
+    db = SessionLocal()
+    try:
+        db.get(ModuleNotification, ma).event_type = "duyet_ket_qua"
+        db.commit()
+    finally:
+        db.close()
+
+    [dong] = _chuong(w, w.h_lap)["dong"]
+    assert dong["cau"] == "Đã có kết quả duyệt: Chứng từ thử CT1"
+    assert dong["dich"]["params"] == {"tin": f"moi:{ma}"}
+    assert w.c.get(f"/api/hop-thu/dong?tin=moi:{ma}", headers=w.h_lap).json()["event"] == "duyet_ket_qua"
+    ct = w.c.get(f"/api/hop-thu/tin/{ma}/chung-tu", headers=w.h_lap)
+    assert ct.status_code == 200, ct.text
+    assert (ct.json()["type"], ct.json()["recordId"]) == (LOAI, "1")
