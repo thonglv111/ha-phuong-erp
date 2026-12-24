@@ -236,7 +236,9 @@ class HopThuRepository:
 
     def _loc_tin(self, user_id: int, dieu_kien: list[DieuKienKenh], ten_loai: dict[str, str]):
         """Dòng chuông người này được thấy, trừ tin đã nằm trong một dòng việc của họ."""
-        dk = [ModuleNotificationRepository._dieu_kien_thay(user_id, dieu_kien)]
+        # "#cham": dòng chỉ để bật chấm đỏ menu, sự việc đã có tin duyệt (`services/tin_don_nhan_su`).
+        dk = [ModuleNotificationRepository._dieu_kien_thay(user_id, dieu_kien),
+              func.coalesce(N.source_code, "").not_like("%#cham")]
         if ten_loai:
             cua_viec = (select(khoa_tin_cua_viec(ten_loai)).select_from(DuyetViec)
                         .join(DuyetLuot, DuyetLuot.id == DuyetViec.luot_id)

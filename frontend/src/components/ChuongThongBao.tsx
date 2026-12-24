@@ -24,6 +24,7 @@ interface ChuongDong {
   dich: { kenh: string | null; nav: string | null; params: Record<string, unknown> };
   /** Mọi tin gộp vào dòng này (nhắc hạn của cùng một việc). */
   ma_tin?: string[];
+  so_lan?: number;
 }
 interface ChuongDuLieu {
   chua_xem: number;
@@ -41,8 +42,6 @@ const goi = {
   ds: (token: string) => authed<ChuongDuLieu>("/api/module-notifications/chuong", token),
   docKenh: (token: string, kenh: string) =>
     authed<void>(`/api/module-notifications/${kenh}/mark-read`, token, { method: "POST" }),
-  docCu: (token: string, id: number) =>
-    authed<void>(`/api/notifications/${id}/read`, token, { method: "POST" }),
   docHet: (token: string) =>
     authed<void>("/api/module-notifications/chuong/danh-dau-het", token, { method: "POST" }),
 };
@@ -109,7 +108,7 @@ export function ChuongThongBao({ token, onMo }: Props) {
       return;
     }
     const xong = d.nguon === "cu"
-      ? goi.docCu(token, d.id)
+      ? hopThuApi.daDoc(token, d.ma_tin ?? [`cu:${d.id}`])
       : d.dich.kenh ? goi.docKenh(token, d.dich.kenh) : Promise.resolve();
     void xong.catch(() => {}).finally(nhacChuong);
     const nav = d.dich.kenh ? navCuaKenh(d.dich.kenh) : null;
@@ -160,6 +159,7 @@ export function ChuongThongBao({ token, onMo }: Props) {
                       <span className="chuong__meta">
                         {d.nguoi_lam && <span>{d.nguoi_lam}</span>}
                         <span>{gioHienThi(d.luc)}</span>
+                        {(d.so_lan ?? 1) > 1 && <span>{d.so_lan} lần</span>}
                       </span>
                     </span>
                   </button>

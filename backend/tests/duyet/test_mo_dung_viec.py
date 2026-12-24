@@ -72,3 +72,35 @@ def test_tin_ket_qua_luu_bang_ma_cu_van_doc_va_mo_duoc(w):
     ct = w.c.get(f"/api/hop-thu/tin/{ma}/chung-tu", headers=w.h_lap)
     assert ct.status_code == 200, ct.text
     assert (ct.json()["type"], ct.json()["recordId"]) == (LOAI, "1")
+
+
+def test_chuong_gop_tin_giong_nhau_nhu_hop_thu(w):
+    for _ in range(3):
+        _tin(w.a, loai="kho_moi", kenh="kho")
+    _tin(w.a, loai="duyet_ket_qua_tra", ma="Chứng từ thử CT5")
+
+    chuong, hop = _chuong(w, w.h_a), _xem(w, w.h_a)["items"]
+    assert sorted((d["cau"], d["so_lan"], d["chua_xem"]) for d in chuong["dong"]) == sorted(
+        (d["title"], d["count"], d["unread"]) for d in hop)
+    assert [d["so_lan"] for d in chuong["dong"] if d["dich"]["kenh"] == "kho"] == [3]
+    assert chuong["chua_xem"] == _dem(w, w.h_a)["total"] == 2
+
+    [kho] = [d for d in chuong["dong"] if d["dich"]["kenh"] == "kho"]
+    _gui_len(w, w.h_a, "/da-doc", {"ids": kho["ma_tin"]})
+    assert _chuong(w, w.h_a)["chua_xem"] == _dem(w, w.h_a)["total"] == 1
+
+
+def test_chuong_gop_tin_giong_nhau_nhu_hop_thu(w):
+    for _ in range(3):
+        _tin(w.a, loai="kho_moi", kenh="kho")
+    _tin(w.a, loai="duyet_ket_qua_tra", ma="Chứng từ thử CT5")
+
+    chuong, hop = _chuong(w, w.h_a), _xem(w, w.h_a)["items"]
+    assert sorted((d["cau"], d["so_lan"], d["chua_xem"]) for d in chuong["dong"]) == sorted(
+        (d["title"], d["count"], d["unread"]) for d in hop)
+    assert [d["so_lan"] for d in chuong["dong"] if d["dich"]["kenh"] == "kho"] == [3]
+    assert chuong["chua_xem"] == _dem(w, w.h_a)["total"] == 2
+
+    [kho] = [d for d in chuong["dong"] if d["dich"]["kenh"] == "kho"]
+    _gui_len(w, w.h_a, "/da-doc", {"ids": kho["ma_tin"]})
+    assert _chuong(w, w.h_a)["chua_xem"] == _dem(w, w.h_a)["total"] == 1

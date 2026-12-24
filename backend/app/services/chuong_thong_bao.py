@@ -17,13 +17,11 @@ from sqlalchemy.orm import Session
 
 from ..models.order import Order
 from ..models.quotation import Quote
-from ..models.user import User
-from ..repositories.hop_thu_repo import HopThuRepository
+from ..repositories.hop_thu_repo import TIN_CUA_VIEC, HopThuRepository
 from ..repositories.module_notification_repo import ModuleNotificationRepository
 from ..repositories.notification_repo import NotificationRepository
 from ..schemas.chuong_thong_bao import ChuongDich, ChuongDong, ChuongOut
-from .duyet.chung import loai_dang_bat
-from ..repositories.hop_thu_repo import TIN_CUA_VIEC
+from .duyet.chung import loai_dang_bat, utc
 from .thong_bao_man import KENH_VIEC, dieu_kien_cua
 
 SO_DONG = 30
@@ -189,50 +187,52 @@ def liet_ke(db: Session, authz, user, *, now: datetime | None = None) -> ChuongO
     tu = _tu(now)
     repo = ModuleNotificationRepository(db)
     dk = dieu_kien_cua(db, authz, user)
-    moi = repo.gan_day(user.id, dk, tu=tu, gioi_han=SO_DONG)
-    cu = NotificationRepository(db).gan_day_tu(user.id, tu, SO_DONG)
-    tra_id = _tra_id(db, moi)
-    ten = {
-        i: (n or u)
-        for i, n, u in db.execute(
-            select(User.id, User.name, User.username).where(
-                User.id.in_({d["actor_user_id"] for d in moi if d["actor_user_id"]} or {0})
-            )
-        ).all()
-    }
-    ten_loai = {k: v.ten for k, v in loai_dang_bat().items()}
     hop = HopThuRepository(db)
-    da_quyet = hop.tin_cua_viec_da_quyet(user.id, ten_loai, [d["id"] for d in moi])
-    # Một việc duyệt chỉ một dòng: tin "chờ bạn duyệt" và các lần nhắc hạn gộp vào tin mới nhất.
+    ten_loai = {k: v.ten for k, v in loai_dang_bat().items()}
+    # Tin chờ duyệt của một việc: việc đó chỉ một dòng, các lần nhắc hạn gộp vào tin mới nhất.
+    cua_viec = [d for d in repo.gan_day(user.id, dk, tu=tu, gioi_han=SO_DONG * 3)
+                if d["channel"] == "duyet" and d["event_type"] in TIN_CUA_VIEC and d["source_code"]]
+    viec = hop.viec_theo_ma_tin(user.id, ten_loai, sorted({d["source_code"] for d in cua_viec}))
     cung_viec: dict[str, list[dict]] = {}
-    for d in moi:
-        if d["channel"] == "duyet" and d["event_type"] in TIN_CUA_VIEC and d["source_code"]:
+    for d in cua_viec:
+        if d["source_code"] in viec:
             cung_viec.setdefault(d["source_code"], []).append(d)
-    viec = hop.viec_theo_ma_tin(user.id, ten_loai, list(cung_viec))
     for ds in cung_viec.values():
         ds.sort(key=lambda d: (_co_mui(d["created_at"]), d["id"]), reverse=True)
+    da_quyet = hop.tin_cua_viec_da_quyet(user.id, ten_loai, [d["id"] for d in cua_viec])
+    # Mọi tin còn lại gộp đúng như Hộp thư (cùng ngày, cùng việc nói tới), cùng một hàm nên cùng số.
+    nhom = [n for n in hop.tin(user.id, dk, ten_loai, chi_chua_doc=False, tu_khoa=[], moc=None, limit=SO_DONG)
+            if utc(n.luc) >= tu]
+    cu = hop.cu(user.id, tu, chi_chua_doc=False, tu_khoa=[], moc=None, limit=SO_DONG)
+    tra_id = _tra_id(db, [{"channel": n.channel, "source_code": n.source_code} for n in nhom])
+    ten = hop.ten_nguoi({d["actor_user_id"] for ds in cung_viec.values() for d in ds[:1] if d["actor_user_id"]}
+                        | {n.nguoi_lam for n in nhom if n.nguoi_lam})
     dong: list[ChuongDong] = []
-    for d in moi:
-        nhom = cung_viec.get(d["source_code"]) if d["channel"] == "duyet" and d["event_type"] in TIN_CUA_VIEC else None
-        if nhom and d is not nhom[0]:
-            continue
-        cac = nhom or [d]
-        dich = _dich(d["channel"], d["source_code"], tra_id, d["event_type"])
-        if d["channel"] == "duyet":
-            # Bấm là mở đúng việc trong Hộp thư; tin không gắn việc nào thì mở đúng tin đó.
-            dich.params = ({"viec": str(viec[d["source_code"]])} if nhom and d["source_code"] in viec
-                           else {"tin": f"moi:{d['id']}"})
+    for ma_nguon, cac in cung_viec.items():
+        d = cac[0]
+        dich = _dich(d["channel"], ma_nguon, tra_id, d["event_type"])
+        dich.params = {"viec": str(viec[ma_nguon])}
         dong.append(ChuongDong(
             khoa=f"moi:{d['id']}", nguon="moi", id=d["id"], ma_tin=[f"moi:{x['id']}" for x in cac],
-            cau=cau_cua(d["channel"], d["event_type"], d["source_code"]),
+            cau=cau_cua(d["channel"], d["event_type"], ma_nguon),
             nguoi_lam=ten.get(d["actor_user_id"]), luc=_co_mui(d["created_at"]),
             chua_xem=any(x["chua_xem"] and x["id"] not in da_quyet for x in cac),
             dich=dich,
         ))
+    for n in nhom:
+        dich = _dich(n.channel, n.source_code, tra_id, n.event_type)
+        if n.channel == "duyet":
+            dich.params = {"tin": f"moi:{n.ma}"}
+        dong.append(ChuongDong(
+            khoa=f"moi:{n.ma}", nguon="moi", id=n.ma, ma_tin=[f"moi:{i}" for i in str(n.cac_ma).split(",")],
+            so_lan=n.so_lan, cau=cau_cua(n.channel, n.event_type, n.source_code),
+            nguoi_lam=ten.get(n.nguoi_lam), luc=utc(n.luc), chua_xem=bool(n.chua_doc), dich=dich,
+        ))
     for n in cu:
         dong.append(ChuongDong(
-            khoa=f"cu:{n.id}", nguon="cu", id=n.id, cau=n.tieu_de, chi_tiet=n.noi_dung,
-            luc=_co_mui(n.created_at), chua_xem=n.read_at is None, dich=dich_cu(n.link_loai, n.link_id),
+            khoa=f"cu:{n.ma}", nguon="cu", id=n.ma, ma_tin=[f"cu:{i}" for i in str(n.cac_ma).split(",")],
+            so_lan=n.so_lan, cau=n.tieu_de, chi_tiet=n.noi_dung,
+            luc=utc(n.luc), chua_xem=bool(n.chua_doc), dich=dich_cu(n.link_loai, n.link_id),
         ))
     dong.sort(key=lambda x: (x.luc, x.id), reverse=True)
     return ChuongOut(chua_xem=dem(db, authz, user, now=now), dong=dong[:SO_DONG])
