@@ -36,6 +36,8 @@ export function QuyTrinhDuyetPage() {
     return m === "trang-thai" || m === "nhat-ky" ? m : "so-do";
   });
   const [luot, setLuot] = useState<string | null>(() => dau?.get("luot") ?? null);
+  // "Sửa bước này" mở trang luồng với đúng bước đó đang chọn.
+  const [buocMo, setBuocMo] = useState<string | null>(null);
   useDongBoUrl(MAN, {
     tab: tab === "luong" ? undefined : tab,
     loai: loai ?? undefined,
@@ -44,7 +46,10 @@ export function QuyTrinhDuyetPage() {
   });
 
   if (loai) {
-    return <TrangLuong key={loai} loai={loai} suaDuoc={suaDuoc} muc={muc} onMuc={setMuc} onVe={() => setLoai(null)} />;
+    return (
+      <TrangLuong key={loai} loai={loai} buocMo={buocMo} suaDuoc={suaDuoc} muc={muc} onMuc={setMuc}
+        onVe={() => { setLoai(null); setBuocMo(null); }} />
+    );
   }
 
   return (
@@ -57,7 +62,7 @@ export function QuyTrinhDuyetPage() {
       {tab === "uy-quyen" && <UyQuyen suaDuoc={suaDuoc} />}
       {tab === "luot-chay" && (
         <LuotChay suaDuoc={suaDuoc} luot={luot} onLuot={setLuot}
-          onMoLoai={(t) => { setLuot(null); setMuc("so-do"); setLoai(t); }} />
+          onMoLoai={(t, buoc) => { setLuot(null); setMuc("so-do"); setBuocMo(buoc ?? null); setLoai(t); }} />
       )}
     </main>
   );

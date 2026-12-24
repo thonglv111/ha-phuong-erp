@@ -10,6 +10,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { NganPhai } from "../ke-toan/shared/NganPhai";
 import { Chip, useTai, type SacChip } from "./chung";
 import { taoMoTa, type TenGoi } from "./luong/chu";
+import { gomNhanh, NHANH_KHAC, taiTenDanhMuc } from "./luong/duongChay";
 import { SoDo } from "./luong/SoDo";
 import { daCho, lucGui, trangLuot, VI_KET } from "./LuotChay";
 import "./luong/luong.css";
@@ -28,7 +29,38 @@ const TRANG_NGUOI: Record<string, string> = {
   notNeeded: "không cần duyệt nữa", cancelled: "đã hủy", transferred: "đã chuyển người khác",
 };
 
-interface Du { run: RunDetail; truong: TruongLoai[]; giu: RoleHolders; phong: PhongChon[]; flow: TypeFlow | null }
+/** Vì sao kẹt, nói gọn để vừa trong một khối. */
+const KET_GON: Record<string, string> = {
+  nobody: "không còn ai duyệt", locked: "người duyệt bị khóa", overdue: "quá hạn", noUnit: "chưa thuộc phòng nào", longWait: "chờ quá lâu",
+};
+const gioNgan = (iso: string) => lucGui(iso).replace(/\/\d{4}$/, "");
+
+/** Dòng hai và viền của từng bước trên sơ đồ của một lượt. */
+function tinhTrangBuoc(d: RunDetail) {
+  const ra = new Map<string, { chu: string; loai: "qua" | "cho" | "ket" | "chua" }>();
+  for (const b of d.levels) {
+    if (!b.node) continue;
+    const ten = (ds: typeof b.people) => ds.map((p) => p.name ?? "Người đã nghỉ").join(", ");
+    if (b.status === "passed" || b.status === "carried") {
+      const xong = b.people.filter((p) => p.status === "approved");
+      const luc = xong.map((p) => p.decidedAt).filter(Boolean).sort().at(-1);
+      ra.set(b.node, { chu: `Đã duyệt${xong.length ? `: ${ten(xong)}` : ""}${luc ? ` ${gioNgan(luc)}` : ""}`, loai: "qua" });
+    } else if (b.status === "rejected") {
+      ra.set(b.node, { chu: `Từ chối: ${ten(b.people.filter((p) => p.status === "rejected"))}`, loai: "ket" });
+    } else if (b.status === "active") {
+      const ket = d.run.stuck?.level === b.index ? d.run.stuck : null;
+      const mo = b.people.filter((p) => p.status === "pending" || p.status === "queued");
+      ra.set(b.node, ket
+        ? { chu: `Kẹt ${daCho(ket.since ?? d.run.waitingSince)}: ${KET_GON[ket.code]}`, loai: "ket" }
+        : { chu: `Đang chờ ${ten(mo) || "người duyệt"}, ${daCho(mo[0]?.createdAt ?? d.run.waitingSince)}`, loai: "cho" });
+    } else {
+      ra.set(b.node, b.status === "skipped" ? { chu: "Bỏ qua", loai: "chua" } : { chu: "Chưa tới", loai: "chua" });
+    }
+  }
+  return ra;
+}
+
+interface Du { run: RunDetail; truong: TruongLoai[]; giu: RoleHolders; phong: PhongChon[]; flow: TypeFlow | null; muc: Record<string, string> }
 
 const KHONG_SUA: ReadonlySet<string> = new Set();
 const khong = () => {};
@@ -37,7 +69,7 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai }: {
   id: string;
   suaDuoc: boolean;
   onDong: () => void;
-  onMoLoai: (loai: string) => void;
+  onMoLoai: (loai: string, buoc?: string) => void;
 }) {
   const token = useAuth().token!;
   const [tab, setTab] = useState("duong");
@@ -49,7 +81,8 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai }: {
       duyetApi.fields(token, loai).catch(() => []), duyetApi.roleHolders(token, loai).catch(() => ({})),
       duyetApi.units(token).catch(() => []), duyetApi.flow(token, loai).catch(() => null),
     ]);
-    return { run, truong, giu, phong, flow };
+    const muc = run.graph ? await taiTenDanhMuc(token, loai, run.graph, truong) : {};
+    return { run, truong, giu, phong, flow, muc };
   });
   const du = tai.data;
 
@@ -61,12 +94,30 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai }: {
       nguoi: (x) => nguoi.get(x) ?? "Người đã nghỉ",
       vai: (x) => du?.giu[x]?.name ?? "vai trò không còn",
       phong: (x) => du?.phong.find((p) => p.id === x)?.name ?? du?.flow?.refs.units[x] ?? "đơn vị không còn",
-      danhMuc: () => "…",
+      danhMuc: (f, x) => du?.muc[`${f}:${x}`] ?? "mục đã xóa",
     };
   }, [du]);
 
   const run = du?.run.run;
   const graph = du?.run.graph;
+  const duongDi = du?.run.route?.nodes;
+  const gon = useMemo(() => (graph ? gomNhanh(graph, duongDi) : null), [graph, duongDi]);
+  const tinhTrang = useMemo(() => (du ? tinhTrangBuoc(du.run) : undefined), [du]);
+  const moTa = useMemo(() => {
+    if (!graph || !du) return null;
+    const goc = taoMoTa(graph, du.truong, ten, du.giu);
+    // Nhánh đã gom thì nói số nhánh; nhánh giữ lại đọc theo đủ sơ đồ, vì mốc của nó tính cả các nhánh khác.
+    return {
+      ...goc,
+      nhanh: (node: Parameters<typeof goc.nhanh>[0], i: number) => {
+        const khoa = node.branches[i]?.key;
+        if (khoa === NHANH_KHAC) return `${gon?.gom.get(node.id) ?? 1} nhánh khác: không khớp`;
+        const day = graph.nodes.find((n) => n.id === node.id);
+        if (day?.kind !== "condition" && day?.kind !== "parallel") return goc.nhanh(node, i);
+        return goc.nhanh(day, day.branches.findIndex((b) => b.key === khoa));
+      },
+    };
+  }, [graph, du, ten, gon]);
   const tien = du?.run.amount;
   const trang = run ? trangLuot(run.status) : null;
   const dung = run?.active[0];
@@ -88,7 +139,10 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai }: {
               {run.stuck ? (
                 <div className="qtd__ket" role="status">
                   <span>Kẹt {daCho(run.stuck.since)} ở bước {run.stuck.title}. {VI_KET[run.stuck.code]}.</span>
-                  {suaDuoc && <button type="button" className="btn btn--secondary" onClick={() => onMoLoai(run.type)}>Sửa bước này</button>}
+                  {suaDuoc && (
+                    <button type="button" className="btn btn--primary"
+                      onClick={() => onMoLoai(run.type, du.run.levels[run.stuck!.level]?.node ?? undefined)}>Sửa bước này</button>
+                  )}
                 </div>
               ) : run.status === "running" && dung ? (
                 <p className="qtd__mo">
@@ -99,11 +153,11 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai }: {
 
               {tab === "duong" ? (
                 <>
-                  {graph ? (
+                  {gon && moTa ? (
                     <div className="qtd__so-do">
-                      <SoDo graph={graph} issues={[]} moTa={taoMoTa(graph, du.truong, ten, du.giu)} chon={chon} sua={KHONG_SUA}
-                        tuChoiCua={null} zoom={0.75} chiXem onChon={setChon} onRe={khong}
-                        duong={du.run.route ? new Set(du.run.route.nodes) : undefined} nhanhDi={du.run.route?.choices} />
+                      <SoDo graph={gon.graph} issues={[]} moTa={moTa} chon={chon} sua={KHONG_SUA}
+                        tuChoiCua={null} zoom={0.85} chiXem onChon={setChon} onRe={khong} tinhTrang={tinhTrang}
+                        duong={duongDi ? new Set(duongDi) : undefined} nhanhDi={du.run.route?.choices} />
                     </div>
                   ) : <p className="qtd__mo">Lượt này không lưu sơ đồ.</p>}
                   <ol className="qtd__buoc">
@@ -114,7 +168,7 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai }: {
                           <span className="qtd__buoc-dau"><span>{b.title}</span><Chip sac={t.sac}>{t.ten}</Chip></span>
                           {b.people.map((p, i) => (
                             <span key={i} className="qtd__mo">
-                              {p.name ?? "Người đã nghỉ"} {TRANG_NGUOI[p.status] ?? p.status}
+                              {p.name ?? "Người đã nghỉ"} {b.status === "waiting" ? "sẽ duyệt" : TRANG_NGUOI[p.status] ?? p.status}
                               {p.delegatedFrom ? `, duyệt thay ${p.delegatedFrom}` : ""}
                             </span>
                           ))}
@@ -141,6 +195,7 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai }: {
 function nhatKy(d: RunDetail): { luc: string; cau: string }[] {
   const ra = [{ luc: d.run.submittedAt, cau: `${d.run.submitter.name ?? "Người lập"} gửi duyệt` }];
   for (const b of d.levels) {
+    if (!b.node) continue;
     for (const p of b.people) {
       if (p.decidedAt) ra.push({ luc: p.decidedAt, cau: `${p.name ?? "Người đã nghỉ"} ${TRANG_NGUOI[p.status] ?? p.status} bước ${b.title}` });
     }

@@ -106,9 +106,9 @@ const LUOT: RunRow[] = (() => {
     tao("105", "tam_ung", "TU-2612-007", "18", "Kế toán trưởng duyệt", ["12"], 49),
     tao("106", "tang_ca", "TC-2612-044", "17", "Tổ trưởng duyệt", [], 30),
   ];
-  ds[4].stuck = { code: "overdue", level: 1, title: "Kế toán trưởng duyệt", since: ds[4].waitingSince };
+  ds[4].stuck = { code: "overdue", level: 0, title: "Kế toán trưởng duyệt", since: ds[4].waitingSince };
   ds[4].overdueSince = ds[4].waitingSince;
-  ds[5].stuck = { code: "nobody", level: 1, title: "Tổ trưởng duyệt", since: ds[5].waitingSince };
+  ds[5].stuck = { code: "nobody", level: 0, title: "Tổ trưởng duyệt", since: ds[5].waitingSince };
   for (const [i, so] of ["PMH2611-0118", "BG26-0101", "NP-2611-002"].entries()) {
     ds.push(tao(String(201 + i), ["don_mua_hang", "bao_gia", "nghi_phep"][i], so, "14", "", [], 300 + i * 40,
       { status: "approved", active: [], endedAt: new Date(Date.now() - (280 + i * 40) * 3600_000).toISOString() }));

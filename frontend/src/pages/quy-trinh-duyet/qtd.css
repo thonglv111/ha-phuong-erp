@@ -116,6 +116,11 @@
 .qtd__bang--the thead th { position: static; }
 /* Ngăn của màn này giữ luật không chữ đậm. */
 .kt-ngan:has(.qtd__form) h2 { font-weight: 500; }
+/* Ngăn chỉ có vài ô thì rộng cỡ một form, không theo độ rộng ngăn chứng từ. */
+.kt-ngan:has(.qtd__form--hep) { width: min(560px, 100vw); }
+.kt-ngan:has(.qtd__form--hep) .kt-ngan__keo, .kt-ngan:has(.qtd__form--hep) [aria-label="Mở rộng"] { display: none; }
+.qtd__nhom-buoc { display: flex; flex-direction: column; gap: 6px; }
+.qtd__nhom-buoc h4 { margin: 0; font-size: var(--fs-sm); font-weight: 500; }
 .qtd__bang--the td { overflow-wrap: anywhere; }
 .qtd__dong.is-chon { background: var(--tt-xanh-bg); }
 .qtd__khoang { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
@@ -144,7 +149,7 @@
 .qtd__xem-truoc li > span { display: flex; flex-direction: column; }
 .qtd__dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-3); }
 .qtd__dl dt { color: var(--ash-2); font-size: var(--fs-xs); }
-.qtd__so-do { border: 1px solid var(--rule-soft); border-radius: var(--r-5); overflow: auto; max-height: 420px; flex: 0 0 auto; }
+.qtd__so-do { border: 1px solid var(--rule-soft); border-radius: var(--r-5); overflow: auto; max-height: 480px; flex: 0 0 auto; }
 .qtd__buoc { list-style: none; padding: 0; display: flex; flex-direction: column; }
 .qtd__buoc li { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2) 0; border-bottom: 1px solid var(--rule-hair); }
 .qtd__buoc li:last-child { border-bottom: 0; }

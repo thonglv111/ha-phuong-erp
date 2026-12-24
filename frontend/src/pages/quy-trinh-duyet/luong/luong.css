@@ -234,6 +234,14 @@ button.qtl__tu-choi:hover { text-decoration: underline; }
 .qtl__thu-khoi .qtl__hop { gap: 4px; }
 .qtl__thu-ds { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .qtl__the.is-di { border-color: var(--rust); }
+/* Một lượt chạy: đã qua, đang chờ, kẹt, chưa tới. */
+.qtl__the.is-tt-qua { border-color: var(--tt-la-fg); }
+.qtl__the.is-tt-qua .qtl__ai { color: var(--tt-la-fg); }
+.qtl__the.is-tt-cho { border: 2px solid var(--tt-vang-dot); background: var(--tt-vang-bg); }
+.qtl__the.is-tt-cho .qtl__ai { color: var(--tt-vang-fg); }
+.qtl__the.is-tt-ket { border: 2px solid var(--tt-do-fg); background: var(--tt-do-bg); }
+.qtl__the.is-tt-ket .qtl__ai { color: var(--tt-do-fg); }
+.qtl__the.is-tt-chua { border-color: var(--rule); border-style: dashed; }
 .qtl__nhanh.is-di { border-color: var(--rust); color: var(--rust); }
 
 /* Tab Trạng thái */

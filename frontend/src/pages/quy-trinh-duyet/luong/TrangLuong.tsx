@@ -48,8 +48,10 @@ interface DuLieu {
   goiY: Suggestion[];
 }
 
-export function TrangLuong({ loai, suaDuoc, muc, onMuc, onVe }: {
+export function TrangLuong({ loai, buocMo, suaDuoc, muc, onMuc, onVe }: {
   loai: string;
+  /** Bước chọn sẵn khi mở trang. */
+  buocMo?: string | null;
   suaDuoc: boolean;
   muc: MucLuong;
   onMuc: (m: MucLuong) => void;
@@ -81,13 +83,14 @@ export function TrangLuong({ loai, suaDuoc, muc, onMuc, onVe }: {
       </main>
     );
   }
-  return <SuaLuong key={giu.lan} token={token} loai={loai} du={giu.du} suaDuoc={suaDuoc} muc={muc} onMuc={onMuc} onVe={onVe}
+  return <SuaLuong key={giu.lan} token={token} loai={loai} buocMo={buocMo} du={giu.du} suaDuoc={suaDuoc} muc={muc} onMuc={onMuc} onVe={onVe}
     onTaiLai={() => setLuot((n) => n + 1)} />;
 }
 
-function SuaLuong({ token, loai, du, suaDuoc, muc, onMuc, onVe, onTaiLai }: {
+function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai }: {
   token: string;
   loai: string;
+  buocMo?: string | null;
   du: DuLieu;
   suaDuoc: boolean;
   muc: MucLuong;
@@ -99,7 +102,7 @@ function SuaLuong({ token, loai, du, suaDuoc, muc, onMuc, onVe, onTaiLai }: {
   const ls = useLichSu(flow.graph);
   const { graph } = ls;
   const [bat, setBat] = useState(flow.active);
-  const [chon, setChon] = useState<string | null>(null);
+  const [chon, setChon] = useState<string | null>(() => (flow.graph.nodes.some((n) => n.id === buocMo) ? buocMo! : null));
   const [re, setRe] = useState<string | null>(null);
   const [tab, setTab] = useState<TabBang>("ai");
   const [daVe, setDaVe] = useState(Boolean(flow.flowId) || stepCount(flow.graph) > 0);

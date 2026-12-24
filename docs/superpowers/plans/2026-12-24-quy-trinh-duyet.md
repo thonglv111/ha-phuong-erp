@@ -268,6 +268,8 @@ Chuẩn: ảnh `chu-02`; `client/components/approval/{road-view,road-diagram,sen
 
 Đạt khi: đặt cạnh `chu-02` cùng khổ không chỗ nào thiếu. Gói này chưa gắn vào màn thật, gói D, E, F gắn.
 
+- [ ] K5. Nút "Mở chứng từ" ở ngăn một lượt chạy (`pages/quy-trinh-duyet/NganLuot.tsx`, ảnh `qt-10`): nối theo từng loại chứng từ khi gói D, E, F gắn ngăn của loại đó.
+
 ## Gói D: Báo giá, Đơn mua hàng, bỏ màn Kế toán
 
 - [ ] D1. `services/duyet/loai/bao_gia.py`, `don_mua_hang.py`; tách commit khỏi `record_approval`, `change_status`, `submit`, `approve`, `reject`. Báo giá: từ chối là Bị từ chối như nay, trả về là về

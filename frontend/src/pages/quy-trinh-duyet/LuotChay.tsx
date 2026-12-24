@@ -60,7 +60,7 @@ export function LuotChay({ suaDuoc, luot, onLuot, onMoLoai }: {
   suaDuoc: boolean;
   luot: string | null;
   onLuot: (id: string | null) => void;
-  onMoLoai: (loai: string) => void;
+  onMoLoai: (loai: string, buoc?: string) => void;
 }) {
   const token = useAuth().token!;
   const [view, setView] = useState<RunView>("waiting");
@@ -103,7 +103,7 @@ export function LuotChay({ suaDuoc, luot, onLuot, onMoLoai }: {
     { id: "done", ten: "Đã xong" },
     { id: "all", ten: "Tất cả" },
   ];
-  const goiY = view === "stuck" ? (dem.data?.hint as { type: string; title: string; count: number; of: number } | null | undefined) : null;
+  const goiY = view === "stuck" ? (dem.data?.hint as { type: string; title: string; count: number; of: number; node?: string } | null | undefined) : null;
   const dangLoc = Boolean(q || loai || khoang);
 
   const o = (key: string, r: RunRow) => {
@@ -161,7 +161,7 @@ export function LuotChay({ suaDuoc, luot, onLuot, onMoLoai }: {
       {goiY && (
         <div className="qtd__goi-y">
           <span>{goiY.count} trên {goiY.of} lượt kẹt đều ở bước {goiY.title} của {tenLoai(goiY.type)}.</span>
-          {suaDuoc && <button type="button" className="btn btn--secondary" onClick={() => onMoLoai(goiY.type)}>Sửa bước này</button>}
+          {suaDuoc && <button type="button" className="btn btn--secondary" onClick={() => onMoLoai(goiY.type, goiY.node)}>Sửa bước này</button>}
         </div>
       )}
 

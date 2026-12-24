@@ -3,9 +3,7 @@
 import { useState } from "react";
 import { ArrowRight, Plus, UserCheck } from "lucide-react";
 
-import {
-  duyetApi, type Delegation, type FlowRow, type NguoiChon, type NguoiKhoa, type ThayNguoiXemTruoc,
-} from "../../api/duyet";
+import { duyetApi, type Delegation, type FlowRow, type NguoiChon, type NguoiKhoa, type ThayNguoiXemTruoc } from "../../api/duyet";
 import { useAuth } from "../../auth/useAuth";
 import { ChonNgay } from "../../components/ChonNgay";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -14,6 +12,8 @@ import { phatToast } from "../../lib/toastNoi";
 import { NganPhai } from "../ke-toan/shared/NganPhai";
 import { ChonNguoi } from "./ChonNguoi";
 import { Chip, CongTac, useTai, type SacChip } from "./chung";
+import { taoMoTa, type TenGoi } from "./luong/chu";
+import { nhanhBao, taiTenDanhMuc } from "./luong/duongChay";
 import "../ke-toan/ke-toan.css";
 
 const TRANG_THAI: Record<Delegation["state"], { ten: string; sac: SacChip }> = {
@@ -29,6 +29,34 @@ const ngay = (iso: string) => {
   return `${hai(d.getDate())}/${hai(d.getMonth() + 1)}/${d.getFullYear()}`;
 };
 const loiCua = (e: unknown, khac: string) => (e instanceof Error && e.message ? e.message : khac);
+
+/** Xem trước thay người, mỗi bước kèm tên nhánh nó nằm trên để hai bước trùng tên vẫn phân biệt được. */
+type XemThay = ThayNguoiXemTruoc & { nhanh: Record<string, string> };
+
+async function xemThay(token: string, tu: string): Promise<XemThay> {
+  const kq = await duyetApi.replacePreview(token, tu);
+  const nhanh: Record<string, string> = {};
+  await Promise.all([...new Set(kq.steps.map((s) => s.type))].map(async (loai) => {
+    const [flow, truong, giu, phong] = await Promise.all([
+      duyetApi.flow(token, loai), duyetApi.fields(token, loai), duyetApi.roleHolders(token, loai), duyetApi.units(token),
+    ]);
+    const muc = await taiTenDanhMuc(token, loai, flow.graph, truong);
+    const ten: TenGoi = {
+      nguoi: (x) => flow.refs.users[x] ?? "Người đã nghỉ",
+      vai: (x) => giu[x]?.name ?? "vai trò không còn",
+      phong: (x) => phong.find((p) => p.id === x)?.name ?? flow.refs.units[x] ?? "đơn vị không còn",
+      danhMuc: (f, x) => muc[`${f}:${x}`] ?? "mục đã xóa",
+    };
+    const moTa = taoMoTa(flow.graph, truong, ten, giu);
+    for (const s of kq.steps.filter((x) => x.type === loai)) {
+      nhanh[`${loai}:${s.node}`] = nhanhBao(flow.graph, s.node).map(({ re, i }) => {
+        const n = flow.graph.nodes.find((x) => x.id === re);
+        return n?.kind === "condition" || n?.kind === "parallel" ? moTa.nhanh(n, i) : "";
+      }).filter(Boolean).join(" rồi ");
+    }
+  })).catch(() => {});
+  return { ...kq, nhanh };
+}
 
 export function UyQuyen({ suaDuoc }: { suaDuoc: boolean }) {
   const token = useAuth().token!;
@@ -180,7 +208,7 @@ function DatUyQuyen({ token, loai, onDong, onXong }: {
           </button>
         </>
       )}>
-      <div className="qtd__form">
+      <div className="qtd__form qtd__form--hep">
         <div className="qtd__o-form"><span>Người vắng mặt</span>
           <ChonNguoi token={token} nhan="Người vắng mặt" value={tu} onChange={setTu} bo={den?.id} />
         </div>
@@ -224,7 +252,7 @@ function ThayNguoi({ token, tuSan, tenLoai, onDong, onXong }: {
   const [hoi, setHoi] = useState(false);
   const [dang, setDang] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
-  const xem = useTai<ThayNguoiXemTruoc>(tu ? `thay:${tu.id}` : null, () => duyetApi.replacePreview(token, tu!.id));
+  const xem = useTai<XemThay>(tu ? `thay:${tu.id}` : null, () => xemThay(token, tu!.id));
   const kq = xem.data;
   const soBuoc = kq?.steps.length ?? 0;
   const soViec = kq?.tasks ?? 0;
@@ -259,7 +287,7 @@ function ThayNguoi({ token, tuSan, tenLoai, onDong, onXong }: {
           </button>
         </>
       )}>
-      <div className="qtd__form">
+      <div className="qtd__form qtd__form--hep">
         <p className="qtd__mo">Dùng khi một người nghỉ việc hay đổi việc: thay tên trong mọi luồng duyệt.</p>
         <div className="qtd__o-form"><span>Người được thay</span>
           <ChonNguoi token={token} nhan="Người được thay" value={tu} onChange={setTu} bo={den?.id} />
@@ -272,14 +300,22 @@ function ThayNguoi({ token, tuSan, tenLoai, onDong, onXong }: {
                 : (
                   <>
                     {soBuoc ? (
-                      <ul>
-                        {kq.steps.map((s) => (
-                          <li key={`${s.type}:${s.node}`}>
-                            <UserCheck size={16} aria-hidden="true" />
-                            <span>{tenLoai(s.type)}<span className="qtd__mo">{s.title || "Bước chưa đặt tên"}</span></span>
-                          </li>
-                        ))}
-                      </ul>
+                      [...new Set(kq.steps.map((s) => s.type))].map((loai) => (
+                        <div key={loai} className="qtd__nhom-buoc">
+                          <h4>{tenLoai(loai)}</h4>
+                          <ul>
+                            {kq.steps.filter((s) => s.type === loai).map((s) => {
+                              const nhanh = kq.nhanh[`${loai}:${s.node}`];
+                              return (
+                                <li key={s.node}>
+                                  <UserCheck size={16} aria-hidden="true" />
+                                  <span>{s.title || "Bước chưa đặt tên"}{nhanh && <span className="qtd__mo">Nhánh {nhanh}</span>}</span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      ))
                     ) : <p className="qtd__mo">{tu.name} không đứng tên trong bước nào.</p>}
                     <p>{soViec ? `${soViec} việc đang chờ ${tu.name} duyệt, thuộc ${kq.taskTypes.length} loại chứng từ.` : "Không có việc nào đang chờ."}</p>
                   </>

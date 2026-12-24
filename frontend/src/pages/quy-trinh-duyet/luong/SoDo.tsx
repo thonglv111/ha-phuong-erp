@@ -8,6 +8,7 @@ import {
   type FlowGraph, type FlowIssue, type Layout, type Place, type PlacedNode,
 } from "../../../lib/so-do-duyet/index.ts";
 import type { MoTa } from "./chu";
+import { NHANH_KHAC } from "./duongChay";
 import { CO, caoBuoc, caoRe } from "./kichThuoc";
 import { loiTai, nhanhTrong, soBuoc } from "./sua";
 
@@ -27,6 +28,8 @@ export interface SoDoProps {
   nhanhDi?: Readonly<Record<string, string>>;
   /** So hai bản: nút (hoặc `re:nhanh`) thêm, bỏ hay đổi. */
   dau?: ReadonlyMap<string, "them" | "bo" | "doi">;
+  /** Một lượt chạy: dòng hai của mỗi bước nói đã xảy ra gì, viền theo tình trạng. */
+  tinhTrang?: ReadonlyMap<string, { chu: string; loai: "qua" | "cho" | "ket" | "chua" }>;
   onChon: (id: string | null) => void;
   onRe?: (id: string | null) => void;
   onThem?: (cho: Place, neo: HTMLElement) => void;
@@ -115,7 +118,7 @@ function duongTuChoi(nodes: readonly PlacedNode[], tu: PlacedNode, den: PlacedNo
 }
 
 export function SoDo(props: SoDoProps) {
-  const { graph, moTa, zoom, issues } = props;
+  const { graph, moTa, zoom, issues, tinhTrang } = props;
   const byId = useMemo(() => indexNodes(graph), [graph]);
   const so = useMemo(() => soBuoc(graph), [graph]);
   // Lỗi chặn lưu thay chỗ dòng "ai duyệt", nên thẻ được đo theo đúng chữ đó.
@@ -125,10 +128,11 @@ export function SoDo(props: SoDoProps) {
       if (node.kind !== "step") continue;
       const chu = moTa.buoc(node, so.get(node.id) ?? 0);
       const loi = loiTai(issues, node.id).find((i) => i.level === "error");
-      ra.set(node.id, loi ? { ...chu, who: moTa.cauLoi(loi), loi: true } : { ...chu, loi: false });
+      const tt = tinhTrang?.get(node.id);
+      ra.set(node.id, loi ? { ...chu, who: moTa.cauLoi(loi), loi: true } : { ...chu, who: tt?.chu ?? chu.who, loi: false });
     }
     return ra;
-  }, [graph, moTa, so, issues]);
+  }, [graph, moTa, so, issues, tinhTrang]);
   const layout = useMemo(() => layoutFlow(graph, {
     nodeWidth: CO.rong, stepHeight: CO.buoc, forkHeight: CO.re, forkGap: CO.hoRe,
     joinGap: CO.ho, gapY: CO.ho, gapX: 32, labelHeight: CO.nhan,
@@ -252,7 +256,7 @@ export function SoDo(props: SoDoProps) {
               const chu = the.get(n.id)!;
               return (
                 <div key={n.id} role="button" tabIndex={0} data-nut={n.id} aria-pressed={props.chon === n.id}
-                  className={lop(n.id)} style={vuong}
+                  className={lop(n.id, tinhTrang?.get(n.id) && `is-tt-${tinhTrang.get(n.id)!.loai}`)} style={vuong}
                   onClick={() => props.onChon(n.id)}
                   onPointerEnter={() => props.onRe?.(n.id)} onPointerLeave={() => props.onRe?.(null)}
                   onFocus={() => props.onRe?.(n.id)} onBlur={() => props.onRe?.(null)}
@@ -309,7 +313,7 @@ export function SoDo(props: SoDoProps) {
             if (re?.kind !== "condition") return null;
             const nhanh = re.branches.find((b) => b.key === o.branch);
             const gop = dat.get(re.join);
-            const chu = nhanh ? nhanhTrong(graph, re, nhanh) : null;
+            const chu = nhanh && nhanh.key !== NHANH_KHAC ? nhanhTrong(graph, re, nhanh) : null;
             if (!chu || !gop || gop.y - o.y < 56) return null;
             return <span key={`trong:${o.fork}:${o.branch}`} className={`qtl__trong-nhanh${mo && (!tren(o.fork) || !diNhanh(o.fork, o.branch)) ? " is-mo" : ""}`}
               style={{ left: o.cx, top: (o.y + gop.y) / 2 - 12 }}>{chu}</span>;
