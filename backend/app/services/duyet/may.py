@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from ...models.duyet import DuyetLuot, DuyetViec
 from ...models.user import User
 from ...repositories.duyet_repo import VIEC_MO, DuyetRepository
-from . import dang_ky, so_do
+from . import dang_ky, so_do, thong_bao
 from .dang_ky import BanGhiDuyet, LoaiDuyet, LoiDuyet
 from .nguon import ToChuc
 
@@ -77,6 +77,7 @@ class _Chay:
         self.y_kien: str | None = None
         self.chuyen: str | None = None  # duyet, tu_choi, tra_ve
         self.gom = False  # lúc gửi: việc mới gom lại chèn một lần
+        self.moi: list[DuyetViec] = []  # việc vừa tới tay người, để báo
 
     @property
     def buoc(self) -> list[dict]:
@@ -141,6 +142,8 @@ def _them_viec(c: _Chay, b: dict, nguoi_id: int, kieu: str, trang_thai: str = "p
     if not c.gom:
         c.db.add(v)
     c.viec.append(v)
+    if cho:
+        c.moi.append(v)
     return v
 
 
@@ -283,6 +286,21 @@ def _luu(c: _Chay) -> None:
     ham(c.db, c.obj, nguoi=c.nguoi, y_kien=c.y_kien, nhap=dict(c.anh.get("nhap") or {}))
 
 
+def _tin_cua(c: _Chay) -> list[dict]:
+    """Tin chuông của một thao tác: người vừa có việc, và người gửi khi lượt có kết quả."""
+    ma, nguoi_gui = thong_bao.ma_tin(c.loai, c.luot.so), c.luot.nguoi_gui_id
+    ds = [thong_bao.tin(thong_bao.VIEC_MOI, v.nguoi_id, nguoi_gui, ma) for v in c.moi if v.trang_thai == "pending"]
+    nguoi_quyet = c.nguoi.id if c.nguoi else None
+    # Vừa gửi đã xong, hay chính người gửi bấm quyết, thì họ đang nhìn kết quả rồi.
+    if c.chuyen and not c.gom and nguoi_quyet != nguoi_gui:
+        ds.append(thong_bao.tin(thong_bao.KET_QUA, nguoi_gui, nguoi_quyet, ma))
+    return ds
+
+
+def _lien_quan(c: _Chay) -> set[int]:
+    return {v.nguoi_id for v in c.viec} | {c.luot.nguoi_gui_id}
+
+
 # --- Gửi duyệt ---------------------------------------------------------------------------------------
 
 def _buoc_cua_luot(nut: dict, index: int, after: list[int], thanh_vien: list[int], tra_ve: int | None) -> dict:
@@ -392,6 +410,8 @@ def _gui(db: Session, loai: LoaiDuyet, objs: dict, ban_ghi: dict[int, BanGhiDuye
             nguoi_gui_id=actor.id, gui_luc=to_chuc.luc))
     ra: dict[int, DuyetLuot | None] = {}
     viec_moi: list[DuyetViec] = []
+    tin: list[dict] = []
+    nguoi: set[int] = set()
     moi_luot = repo.them_luot(moi)
     with db.no_autoflush:
         for luot in moi_luot:
@@ -403,7 +423,11 @@ def _gui(db: Session, loai: LoaiDuyet, objs: dict, ban_ghi: dict[int, BanGhiDuye
             _luu(c)
             ra[luot.ban_ghi_id] = None if luot.trang_thai == "approved" else luot
             viec_moi += c.viec
+            tin += _tin_cua(c)
+            nguoi |= _lien_quan(c)
     repo.them_viec(viec_moi)
+    thong_bao.ghi(db, tin)
+    thong_bao.day(db, loai.khoa, ids, nguoi)
     db.flush()
     return ra
 
@@ -476,6 +500,8 @@ def _khoa(db: Session, viec_id: int, nguoi: User | None, luc: datetime) -> tuple
 def _xong_viec(c: _Chay) -> DuyetLuot:
     _luu(c)
     c.db.flush()
+    thong_bao.ghi(c.db, _tin_cua(c))
+    thong_bao.day(c.db, c.loai.khoa, [c.luot.ban_ghi_id], _lien_quan(c))
     return c.luot
 
 
@@ -494,6 +520,7 @@ def _quyet_dinh(c: _Chay, v: DuyetViec, b: dict, duyet: bool, y_kien: str | None
             if sau.cha_id == v.id and sau.trang_thai == "queued":
                 sau.trang_thai, sau.tao_luc = "pending", c.luc
                 sau.han_luc, sau.nhac_luc = _han(c, b["dueAfterHours"]), _han(c, b["remindAfterHours"])
+                c.moi.append(sau)
     _tien(c, v.buoc, tra_ve)
 
 
@@ -674,7 +701,9 @@ def _luot_dang_chay(db: Session, loai: str, ban_ghi_id: int) -> DuyetLuot | None
 
 def _ket_thuc_ngoai(db: Session, luot: DuyetLuot, trang_thai: str, viec_thanh: str) -> None:
     luc = _bay_gio()
-    for v in DuyetRepository(db).viec_cua_luot(luot.id):
+    viec = DuyetRepository(db).viec_cua_luot(luot.id)
+    thong_bao.day(db, luot.loai, [luot.ban_ghi_id], {v.nguoi_id for v in viec} | {luot.nguoi_gui_id})
+    for v in viec:
         if v.trang_thai in VIEC_MO:
             v.trang_thai, v.quyet_luc = viec_thanh, luc
     anh = copy.deepcopy(luot.anh_chup)
@@ -733,6 +762,11 @@ def _chuyen_cho_nguoi_khac(db: Session, viec_id: int, luc: datetime, den: int, t
         _doi_viec(c, b, v, den, "transfer", None, uy_quyen_tu_id=tu)
         _tien(c)
         _xong_viec(c)
+
+
+def _bat_dau_uy_quyen(db: Session, uy_quyen_id: int, tu: int, den: int, luc: datetime) -> None:
+    DuyetRepository(db).danh_dau_uy_quyen(uy_quyen_id, luc)
+    thong_bao.ghi(db, [thong_bao.tin(thong_bao.UY_QUYEN, den, tu, None)])
 
 
 def _thay_nguoi_bi_khoa(db: Session, viec_id: int, luc: datetime) -> None:
@@ -797,7 +831,7 @@ def quet(db: Session, luc: datetime) -> SimpleNamespace:
             if chuyen_cu else []
         xong = [_tung_cai(db, f"việc {i}", lambda i=i: _chuyen_cho_nguoi_khac(db, i, luc, den, tu)) for i in ds]
         if all(xong):  # còn việc chưa chuyển được thì lượt sau làm lại
-            _tung_cai(db, f"ủy quyền {ma}", lambda ma=ma: repo.danh_dau_uy_quyen(ma, luc))
+            _tung_cai(db, f"ủy quyền {ma}", lambda ma=ma, tu=tu, den=den: _bat_dau_uy_quyen(db, ma, tu, den, luc))
 
     for i in [v.id for v in repo.viec_cho_cua_nguoi_bi_khoa(_LO_QUET)]:
         _tung_cai(db, f"việc {i}", lambda i=i: _thay_nguoi_bi_khoa(db, i, luc))
@@ -807,6 +841,10 @@ def quet(db: Session, luc: datetime) -> SimpleNamespace:
         if v and v.trang_thai == "pending" and v.da_nhac_luc is None:
             v.da_nhac_luc = luc
             ra.nhac.append(v)
+            luot = repo.khoa_luot(v.luot_id)
+            ma = thong_bao.ma_tin(dang_ky.lay(v.loai), luot.so)
+            thong_bao.ghi(db, [thong_bao.tin(thong_bao.NHAC_HAN, v.nguoi_id, luot.nguoi_gui_id, ma)])
+            thong_bao.day(db, v.loai, [v.ban_ghi_id], [v.nguoi_id])
 
     for i in [v.id for v in repo.viec_toi_gio_nhac(luc, _LO_QUET)]:
         _tung_cai(db, f"việc {i}", lambda i=i: nhac(i))

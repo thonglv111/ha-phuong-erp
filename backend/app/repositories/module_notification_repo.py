@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import and_, false, func, or_, select
+from sqlalchemy import and_, false, func, insert, or_, select
 from sqlalchemy.orm import Session
 
 from ..models.module_notification import ModuleNotification, ModuleNotificationRead
@@ -55,6 +55,10 @@ class ModuleNotificationRepository:
         else:
             self.db.flush()
         return row
+
+    def create_nhieu(self, dong: list[dict]) -> None:
+        """Chèn một lượt nhiều dòng (tên cột của model). Không commit: người gọi giữ giao dịch."""
+        self.db.execute(insert(ModuleNotification), dong)
 
     def da_co(self, *, kenh: str, loai: str, ma: str | None) -> bool:
         return self.db.execute(

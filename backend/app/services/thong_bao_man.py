@@ -6,7 +6,7 @@ MỘT điểm ghi (`bao`) cho mọi module + MỘT lượt hỏi (`trang_thai`) 
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from sqlalchemy import event
 from sqlalchemy.orm import Session
@@ -51,10 +51,53 @@ def kenh_to(department_id: int) -> str:
     return f"{TIEN_TO_TO}{int(department_id)}"
 
 
+# Tin của quy trình duyệt luôn đích danh nên không gắn ô quyền của màn nào (không nằm trong KENH).
+KENH_DUYET = "duyet"
+
+
+def _chay_sau_commit(session: Session) -> None:
+    # Nhả điểm lưu (savepoint) cũng gọi `after_commit`: lúc đó dữ liệu chưa thật sự lên.
+    if session.in_nested_transaction():
+        return
+    cho = session.info.get("sau_commit", [])
+    while cho:
+        cho.pop(0)()
+
+
+def _bo_cho_commit(session: Session) -> None:
+    session.info.get("sau_commit", []).clear()
+
+
+def sau_commit(db: Session, ham: Callable[[], None]) -> None:
+    """Chạy `ham` sau khi giao dịch NGOÀI CÙNG commit; rollback thì bỏ."""
+    cho = db.info.get("sau_commit")
+    if cho is None:
+        cho = db.info["sau_commit"] = []
+        event.listen(db, "after_commit", _chay_sau_commit)
+        event.listen(db, "after_rollback", _bo_cho_commit)
+    cho.append(ham)
+
+
+def bao_nhieu(db: Session, *, kenh: str, dong: list[dict]) -> None:
+    """Nhiều tin đích danh trong một câu chèn, đi chung giao dịch đang mở. Mỗi phần tử: `loai`,
+    `nguoi_nhan`, `actor_id`, `ma`."""
+    if not dong:
+        return
+    if not kenh_hop_le(kenh):
+        raise ValueError(f"Kênh thông báo không hợp lệ: {kenh!r}")
+    ModuleNotificationRepository(db).create_nhieu([
+        {"channel": kenh, "event_type": d["loai"], "actor_user_id": d["actor_id"],
+         "recipient_user_id": d["nguoi_nhan"], "source_code": d["ma"]}
+        for d in dong
+    ])
+    nguoi = sorted({d["nguoi_nhan"] for d in dong})
+    sau_commit(db, lambda: hub.gui({"type": "thong_bao_man", "kenh": kenh}, nguoi=nguoi))
+
+
 def kenh_hop_le(kenh: str) -> bool:
     from .quyen_ke_hoach import la_khoa_ke_hoach
 
-    if kenh in KENH:
+    if kenh in KENH or kenh == KENH_DUYET:
         return True
     if la_khoa_ke_hoach(kenh):  # mục Kế hoạch của một bộ phận (08/11/2026)
         return True
@@ -103,7 +146,7 @@ def bao(
 
     su_kien = {"type": "thong_bao_man", "kenh": kenh}
 
-    def _day(*_a) -> None:
+    def _day() -> None:
         if ds == [None]:
             if kenh.startswith(TIEN_TO_TO):
                 hub.gui(su_kien, to=[int(kenh[len(TIEN_TO_TO):])])
@@ -116,7 +159,7 @@ def bao(
         db.commit()
         _day()
     else:
-        event.listen(db, "after_commit", _day, once=True)
+        sau_commit(db, _day)
     return len(ds)
 
 
