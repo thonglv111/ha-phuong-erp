@@ -311,7 +311,9 @@ Chuẩn: ảnh `chu-04`; `client/pages/work/{mine-table,unit-table,item-drawer,a
 
 - [ ] J1. Việc của tôi. J2. Việc phòng và chọn người. J3. Ngăn một việc, chia theo món, trả lại. J4. Nút Làm mở đúng màn lập, điền sẵn, có dải việc trên phiếu cho cả mười khâu.
 - [ ] J5. Khai người nhận ở vai trò, hạn ở tab Phân việc. J6. Khổ 1024 và 390 dạng thẻ.
-- [ ] J6b. Hộp thư có cả dòng việc được giao và việc đang chờ mình chia hay nhận, bấm mở ngăn một việc (`?workItem=`), đúng như `.agents/rules/inbox.md` của qt-mold. Phiên C làm sau C5; phiên B chỉ làm I5 và J5.
+- [ ] J6b. Hộp thư chỉ có tin và việc duyệt; việc được giao nằm ở màn Công việc, không thành dòng riêng và không vào số "Cần duyệt" (`inbox.md` dòng 16, `use-inbox-data.ts` dòng 165; sửa lại bản
+  viết trước vì viết sai). Tin về việc (được giao, chờ chia, bị trả, quá hạn) vào nhãn lọc "Việc được giao", bấm mở đúng ngăn một việc (`?workItem=`).
+- Chia phiên: C làm J1, J2, J3, J6, J6b; B làm J5 rồi J4. Tệp của C ở `components/phan-viec/` đặt tên riêng, không sửa `KhoiPhanViec`, `usePhanViec`, `phan-viec.css`, `api/phanViec.ts` của B.
 
 Đạt khi: đi trọn bằng chuột từ đơn mua duyệt xong tới Nhận hàng rồi Ghi hóa đơn mua qua ba người, mỗi người chỉ mở Công việc.
 
