@@ -1,7 +1,7 @@
 """PHIẾU NHẬN gia công (spec 2026-11-13 §4.4) — ERPNext "Subcontracting Receipt".
 
 Một phiếu nhận thuộc một đơn ĐÃ ĐẶT, nhiều đợt. Mỗi dòng: dòng đơn, số đạt, số hỏng, nơi về.
-  · Một phần: Σ (đạt + hỏng) không vượt "còn ngoài" = giao × ra ÷ vào (làm tròn lên) − đã nhận.
+  · Một phần: Σ (đạt + hỏng) không vượt "còn ngoài" = giao × hệ số quy đổi (không trừ bù hao) − đã nhận.
   · Trọn gói: không có số giao để chặn; vượt số đặt chỉ CẢNH BÁO (ngành in hay in dư).
   · Mỗi dòng một mẻ (tốt = đạt, hỏng = hỏng) trên công việc cuối của việc rồi rẽ nơi về (`noi_ve`).
     Công việc trên lệnh KHÔNG chuyển hoàn thành ở đây — chỉ khi Hoàn tất dòng đơn.

@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.models.san_xuat import CV_HOAN_THANH, CV_PHAT_HANH
+from app.models.san_xuat import CV_DANG_CHAY, CV_HOAN_THANH, CV_PHAT_HANH
 from app.models.stock_request import REQ_NHAP, StockRequest, StockRequestLine
 from app.models.thue_gia_cong import TgcDonDong, TgcPhieuGiao, TgcPhieuNhan, TgcViec
 from app.repositories.loc_danh_sach import hom_nay_vn
@@ -87,17 +87,56 @@ def test_mot_vong_nhan_du_thi_tu_xong(sess, admin, viec):
     assert cv_ten(sess, a, "Cán màng").trang_thai == CV_HOAN_THANH
 
 
-def test_bu_hao_thi_so_quy_doi_van_tron(sess, admin, viec):
-    """Bước cán khai vào 1.992 ra 1.660 (bù hao): mang đi 1.660 thì phải về 1.384 tờ, không phải 1.383,333."""
+def test_bu_hao_khong_chan_so_nhan(sess, admin, viec):
+    """Bước cán khai vào 1.992 ra 1.660 (bù hao): mang đi 1.660 thì nhận về được tới đúng 1.660 (chủ chốt 24/12/2026)."""
     a, vid = viec
     cv = cv_ten(sess, a, "Cán màng")
     cv.so_luong_vao, cv.so_luong_ra = 1992, 1660
     sess.commit()
     _mang(sess, admin, vid)
     d = ds.mot(sess, vid)
-    assert d["da_mang_di"] == d["con_ngoai"] == 1384
-    _nhan(sess, admin, vid, 1383, khong_ve_nua=True)
-    assert ds.mot(sess, vid)["hut"] == 1
+    assert d["da_mang_di"] == d["con_ngoai"] == 1660
+    with pytest.raises(ValueError, match="chỉ còn 1.660"):
+        _nhan(sess, admin, vid, 1661)
+    _nhan(sess, admin, vid, 1650, khong_ve_nua=True)
+    assert ds.mot(sess, vid)["hut"] == 10
+
+
+def test_bu_hao_mang_du_so_dat_ma_to_truoc_con_lam(sess, admin, viec):
+    """Cần 1.992 tờ vào mới ra 1.660. Tổ In còn đang làm, mới giao 1.660 tờ: nhận hết vẫn phải hỏi, không tự đóng."""
+    a, vid = viec
+    cv = cv_ten(sess, a, "Cán màng")
+    cv.so_luong_vao, cv.so_luong_ra = 1992, 1660
+    cv_ten(sess, a, "In").trang_thai = CV_DANG_CHAY
+    sess.commit()
+    _mang(sess, admin, vid)
+    with pytest.raises(ValueError, match="tổ trước chưa xong"):
+        _nhan(sess, admin, vid, 1660)
+
+
+@pytest.mark.parametrize("so, he_so, ra", [
+    (1000, 4, 4000), (300, 0.333333, 100), (300, 0.666667, 200), (30000, 0.666667, 20000), (301, 0.5, 151),
+])
+def test_quy_doi_theo_he_so_buoc(so, he_so, ra):
+    """Hệ số lưu sáu số lẻ (1/3, 2/3) không được làm lệch một đơn vị; lẻ thật thì làm tròn lên."""
+    from app.services.thue_gia_cong import so_lieu
+
+    assert so_lieu.quy_doi_len(so, he_so) == ra
+
+
+def test_he_so_nhieu_buoc_nhan_dan_va_du_lieu_thieu_he_so():
+    from types import SimpleNamespace as B
+    from app.services.thue_gia_cong import so_lieu
+
+    can = B(id=1, step_key="can", don_vi_vao="to", don_vi_ra="to", he_so_quy_doi=1, so_luong_vao=1200, so_luong_ra=1100)
+    be = B(id=2, step_key="be", don_vi_vao="to", don_vi_ra="cai", he_so_quy_doi=4, so_luong_vao=1100, so_luong_ra=4000)
+    be2 = B(id=3, step_key="be", don_vi_vao="to", don_vi_ra="cai", he_so_quy_doi=4, so_luong_vao=1100, so_luong_ra=4000)
+    assert so_lieu.he_so_quy_doi([can, be])[0] == 4
+    assert so_lieu.he_so_quy_doi([can, be, be2])[0] == 4           # một bước chia hai phân đoạn chỉ nhân một lần
+    be.he_so_quy_doi = None                                        # bước cũ chưa có hệ số: theo tỷ lệ kế hoạch
+    assert so_lieu.he_so_quy_doi([be])[0] == pytest.approx(4000 / 1100)
+    can.he_so_quy_doi = None
+    assert so_lieu.he_so_quy_doi([can])[0] == 1
 
 
 def test_thieu_thi_bat_chon(sess, admin, viec):

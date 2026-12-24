@@ -117,10 +117,10 @@ def test_nhan_hai_dot_ve_buoc_sau(sess, admin, nhan, mot_phan):
 
 
 def test_nhan_vuot_con_ngoai_bi_chan(sess, orders, lsx_svc, admin, customer, nhan):
-    """Giao tờ, nhận con: còn ngoài quy qua tỷ lệ ra ÷ vào của dải (1.000 tờ ⇒ 4.000 con)."""
+    """Giao tờ, nhận con: còn ngoài quy theo hệ số của bước (1.000 tờ × 4 ⇒ 4.000 con)."""
     a = dung_lenh_gia_cong(sess, orders, lsx_svc, admin, customer, buoc=_BUOC)
     can = cv_ten(sess, a, "Cán màng")
-    can.so_luong_vao, can.so_luong_ra, can.don_vi_ra = 1000, 4000, "cai"
+    can.so_luong_vao, can.so_luong_ra, can.don_vi_ra, can.he_so_quy_doi = 1100, 4000, "cai", 4
     sess.commit()
     d = _don_giao(sess, admin, a, dau="Cán màng", sl=1000)
     with pytest.raises(ValueError, match="vượt số còn ngoài"):
