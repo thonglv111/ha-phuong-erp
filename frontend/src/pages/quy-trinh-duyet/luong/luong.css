@@ -54,6 +54,7 @@
 .qtl__lop { position: absolute; }
 .qtl__gop { position: absolute; height: 2px; border-radius: 2px; background: var(--rule); }
 .qtl__gop.is-sang { background: var(--rust); }
+.qtl__gop.is-mo { opacity: 0.5; }
 .qtl__dau-luong, .qtl__cuoi, .qtl__bi-tu-choi {
   position: absolute; color: var(--ash-2); font-size: 12px;
 }
@@ -348,11 +349,11 @@ li.is-doi { color: var(--tt-vang-fg); }
   .qtl__khung { width: 100% !important; }
   .qtd__so-do { max-height: none; }
   /* Đang thử: danh sách ở trên tô đường đi, ô thử ở dưới, cùng nhìn thấy. */
-  .qtl__than.dang-thu { flex-direction: column; }
   /* Lúc thử, đầu trang nhường chỗ cho đường đi. */
   .qtd--luong:has(.dang-thu) > .qtl__dau, .qtd--luong:has(.dang-thu) > .qtl__muc { display: none; }
-  .qtl__than.dang-thu .qtl__vung { flex: 1 1 45%; min-height: 0; }
-  .qtl__than.dang-thu .qtl__ben { position: static; flex: 0 0 55%; width: auto; max-height: none; border-radius: 0; box-shadow: 0 -1px 0 var(--rule); }
+  /* Tấm thử chạm đáy như các tấm khác; sơ đồ chừa đúng phần bị tấm che (64px là thanh dưới). */
+  .qtl__than.dang-thu .qtl__vung { margin-bottom: calc(55dvh - 64px); }
+  .qtl__than.dang-thu .qtl__ben { height: 55dvh; max-height: 55dvh; padding-bottom: env(safe-area-inset-bottom); }
   .shell__content .qtd--luong .qtl__ben .btn, .shell__content .qtd--luong .qtl__ben .input, .shell__content .qtd--luong .qtl__ben .sel__trigger, .shell__content .qtd--luong .qtl__ben .qtl__nut-chu { min-height: 44px; }
 }
 

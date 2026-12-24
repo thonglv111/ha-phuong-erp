@@ -1,6 +1,6 @@
 // Sơ đồ luồng: thẻ HTML đặt tuyệt đối trên một lớp SVG vẽ đường, vị trí lấy từ `layoutFlow`. Không thư
 // viện đồ thị. Chuyển từ `flow/canvas.tsx` của qt-mold.
-import { useMemo, useRef, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { AlertCircle, ArrowRight, CheckCircle2, GitBranch, Plus, Send, Split, UserCheck, XCircle } from "lucide-react";
 
 import {
@@ -350,8 +350,19 @@ export function SoDo(props: SoDoProps) {
           {layout.nodes.map((n) => {
             const nguon = byId.get(n.id)!;
             if (nguon.kind === "join") {
-              return <div key={n.id} className={`qtl__gop${mo && tren(n.id) ? " is-sang" : ""}`} aria-hidden="true"
-                style={{ left: n.x, top: n.y - 1, width: n.width }} />;
+              // Vạch chỉ chạy giữa tâm hai nhánh ngoài cùng đang vẽ; khi xem đường đi thì chỉ sáng đoạn có đi.
+              const cot = layout.slots.filter((o) => { const re = byId.get(o.fork); return (re?.kind === "condition" || re?.kind === "parallel") && re.join === n.id; });
+              const vach = (xs: number[], lop: string) => (
+                <div className={`qtl__gop${lop}`} aria-hidden="true"
+                  style={{ left: Math.min(...xs), top: n.y - 1, width: Math.max(...xs) - Math.min(...xs) }} />
+              );
+              const di = cot.filter((o) => tren(o.fork) && diNhanh(o.fork, o.branch));
+              return (
+                <Fragment key={n.id}>
+                  {vach(cot.map((o) => o.cx), mo ? " is-mo" : "")}
+                  {mo && tren(n.id) && di.length > 0 && vach([n.x + n.width / 2, ...di.map((o) => o.cx)], " is-sang")}
+                </Fragment>
+              );
             }
             if (nguon.kind === "start") {
               return (
