@@ -40,6 +40,7 @@ export function PhanTrangDayDu({
   onSize,
   coTrang = CO_TRANG_MAC_DINH,
   loading,
+  conNua,
   donVi = "bản ghi",
   hauTo,
   ghiChu,
@@ -62,8 +63,12 @@ export function PhanTrangDayDu({
   /** Câu lưu ý in sau dòng thông tin, vd "duyệt hàng loạt chỉ áp cho trang đang xem". */
   ghiChu?: ReactNode;
   ariaLabel?: string;
+  /** Phân trang bằng con trỏ: còn trang sau hay không. Khai thì chân chỉ có Trước và Sau. */
+  conNua?: boolean;
 }) {
-  const tongSoTrang = Math.max(1, Math.ceil((tong ?? soDong) / Math.max(1, size)));
+  // Máy chủ phân trang bằng con trỏ: không biết tổng, chỉ biết còn trang sau hay không.
+  const conTro = conNua !== undefined;
+  const tongSoTrang = conTro ? trang + (conNua ? 1 : 0) : Math.max(1, Math.ceil((tong ?? soDong) / Math.max(1, size)));
   // Màn có cỡ trang riêng (KCS 30…) mà ô chọn thiếu số đó thì trình duyệt hiện số ĐẦU danh sách —
   // người dùng tưởng đang xem 15 dòng. Chen cỡ đang dùng vào cho ô luôn nói thật.
   const luaChon = coTrang.includes(size) ? coTrang : [...coTrang, size].sort((a, b) => a - b);
@@ -77,7 +82,7 @@ export function PhanTrangDayDu({
     <footer className="ptdd">
       <div className="ptdd__info">
         {/* Hai mẩu thông tin tách bằng khoảng trống, không nối bằng dấu "·". */}
-        <span>Trang <strong>{trang}</strong>/{tongSoTrang}</span>
+        <span>Trang <strong>{trang}</strong>{!conTro && `/${tongSoTrang}`}</span>
         <span className="ptdd__phan">
           {soDong} dòng
           {tong != null && (
@@ -104,7 +109,7 @@ export function PhanTrangDayDu({
             onClick={() => sang(trang - 1)} title="Trang trước" aria-label="Trang trước">
             <ChevronLeft size={14} />
           </button>
-          {dayTrang(trang, tongSoTrang).map((o, i) =>
+          {(conTro ? [] : dayTrang(trang, tongSoTrang)).map((o, i) =>
             o === "…" ? (
               <span className="ptdd__dots" key={`d${i}`} aria-hidden="true">…</span>
             ) : (

@@ -6,7 +6,9 @@ import { useCan } from "../../auth/permissions";
 import { docThamSoMan, useDongBoUrl } from "../ke-toan/shared/urlMan";
 import { BangLuong } from "./BangLuong";
 import { DaiTab } from "./chung";
+import { LuotChay } from "./LuotChay";
 import { TrangLuong } from "./luong/TrangLuong";
+import { UyQuyen } from "./UyQuyen";
 import "./qtd.css";
 
 const MAN = "quy-trinh-duyet";
@@ -52,8 +54,11 @@ export function QuyTrinhDuyetPage() {
         <DaiTab ds={TABS} chon={tab} onChon={setTab} nhan="Mục của Quy trình duyệt" />
       </header>
       {tab === "luong" && <BangLuong onMo={(t) => { setMuc("so-do"); setLoai(t); }} />}
-      {tab === "uy-quyen" && <div className="qtd__trong">Đang dựng ({suaDuoc ? "sửa" : "xem"}).</div>}
-      {tab === "luot-chay" && <div className="qtd__trong">Đang dựng {luot}<button type="button" onClick={() => setLuot(null)}>x</button></div>}
+      {tab === "uy-quyen" && <UyQuyen suaDuoc={suaDuoc} />}
+      {tab === "luot-chay" && (
+        <LuotChay suaDuoc={suaDuoc} luot={luot} onLuot={setLuot}
+          onMoLoai={(t) => { setLuot(null); setMuc("so-do"); setLoai(t); }} />
+      )}
     </main>
   );
 }

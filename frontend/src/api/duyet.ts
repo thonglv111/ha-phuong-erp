@@ -224,6 +224,9 @@ export interface LocLuotChay {
   q?: string;
   cursor?: string;
   limit?: number;
+  /** Khoảng ngày gửi (yyyy-mm-dd). */
+  from?: string;
+  to?: string;
 }
 
 // Chạy thử bằng dữ liệu giả — chỉ có ở bản dev.

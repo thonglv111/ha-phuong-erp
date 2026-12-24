@@ -113,6 +113,10 @@ const LUOT: RunRow[] = (() => {
     ds.push(tao(String(201 + i), ["don_mua_hang", "bao_gia", "nghi_phep"][i], so, "14", "", [], 300 + i * 40,
       { status: "approved", active: [], endedAt: new Date(Date.now() - (280 + i * 40) * 3600_000).toISOString() }));
   }
+  for (let i = 0; i < 24; i++) {
+    ds.push(tao(String(300 + i), "don_mua_hang", `PMH2610-${String(80 - i).padStart(4, "0")}`, "14", "", [], 900 + i * 24,
+      { status: i % 7 === 3 ? "rejected" : "approved", active: [], endedAt: new Date(Date.now() - (890 + i * 24) * 3600_000).toISOString() }));
+  }
   return ds;
 })();
 
@@ -131,7 +135,7 @@ function chiTiet(id: string): RunDetail {
     route: { nodes: plan.route.nodes, choices: plan.route.choices, values: plan.route.values },
     levels: plan.steps.map((s, i) => ({
       index: i, node: s.node.id, after: s.after, title: s.node.title,
-      status: run.status === "approved" || i < chiSo ? "passed" : i === chiSo ? "waiting" : "pending",
+      status: run.status === "approved" || i < chiSo ? "passed" : i === chiSo ? "active" : "waiting",
       skipReason: null,
       people: nguoiCua(s.node, run.submitter.id).map((p) => ({
         id: p, name: NGUOI[p].name, status: i < chiSo ? "approved" : "pending",
@@ -263,7 +267,10 @@ export async function goiGia<T>(path: string, init?: { method?: string; body?: u
       (view === "all" || (view === "done" ? r.status !== "running" : view === "stuck" ? Boolean(r.stuck) : r.status === "running")) &&
       (!type || r.type === type) &&
       (!q || `${r.number} ${r.submitter.name}`.toLowerCase().includes(q)));
-    return tra({ items, nextCursor: null });
+    const tu = u.searchParams.get("from"), den = u.searchParams.get("to");
+    const loc = items.filter((r) => { const n = r.submittedAt.slice(0, 10); return (!tu || n >= tu) && (!den || n <= den); });
+    const dau = Number(u.searchParams.get("cursor") ?? 0), so = Number(u.searchParams.get("limit") ?? 50);
+    return tra({ items: loc.slice(dau, dau + so), nextCursor: dau + so < loc.length ? String(dau + so) : null });
   }
   if (p === "/runs/counts") return tra({ waiting: LUOT.filter((r) => r.status === "running").length, stuck: LUOT.filter((r) => r.stuck).length });
   if ((m = /^\/runs\/([^/]+)$/.exec(p))) return tra(chiTiet(m[1]));
@@ -291,7 +298,13 @@ export async function goiGia<T>(path: string, init?: { method?: string; body?: u
     const cho = LUOT.filter((r) => r.active.some((a) => a.people.some((x) => x.id === from)));
     return tra({ steps, tasks: cho.length, taskTypes: [...new Set(cho.map((r) => r.type))] });
   }
-  if (p === "/admin/replaceApprover") return tra({ flows: 1, steps: 2, moved: body!.moveOpen ? 1 : 0, kept: 0 });
+  if (p === "/admin/replaceApprover") {
+    const from = body!.fromUserId as string;
+    const flows = LOAI.filter((l) => (banMoi(l.type)?.graph.nodes ?? []).some((n) => n.kind === "step" && n.who.some((s) => s.kind === "user" && s.userIds.includes(from))));
+    const steps = flows.flatMap((l) => banMoi(l.type)!.graph.nodes.filter((n) => n.kind === "step" && n.who.some((s) => s.kind === "user" && s.userIds.includes(from))));
+    const cho = LUOT.filter((r) => r.active.some((a) => a.people.some((x) => x.id === from))).length;
+    return tra({ flows: flows.length, steps: steps.length, moved: body!.moveOpen ? cho : 0, kept: 0 });
+  }
   if (p === "/admin/lockedApprovers") return tra([{ userId: "18", name: NGUOI["18"].name }]);
   throw new ApiError("Chưa có đường này trong dữ liệu thử.", 404);
 }
