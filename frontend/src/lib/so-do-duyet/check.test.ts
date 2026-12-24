@@ -528,7 +528,7 @@ describe('nguồn người duyệt của SVN: scope và allowSelf', () => {
       },
       context,
     );
-    return (made.nodes[1] as { who: unknown[] }).who;
+    return (made.nodes[1] as unknown as { who: unknown[] }).who;
   };
 
   it('giữ scope unit và allowSelf, bỏ giá trị mặc định', () => {

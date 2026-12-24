@@ -51,6 +51,8 @@ import {
 // bản đồ, biểu đồ, và mọi màn kế toán. Nay mỗi màn là một chunk riêng, chỉ tải khi mở lần đầu.
 // Giữ named export của từng màn: `lazy` đòi `default` nên bọc `.then(m => ({ default: m.Ten }))`.
 const ActivityLogPage = lazy(() => import("../pages/ActivityLogPage").then((m) => ({ default: m.ActivityLogPage })));
+const QuyTrinhDuyetPage = lazy(() =>
+  import("../pages/quy-trinh-duyet/QuyTrinhDuyetPage").then((m) => ({ default: m.QuyTrinhDuyetPage })));
 const BaoGiaPage = lazy(() => import("../pages/BaoGiaPage").then((m) => ({ default: m.BaoGiaPage })));
 const DonHangBanPage = lazy(() => import("../pages/DonHangBanPage").then((m) => ({ default: m.DonHangBanPage })));
 const BaoCaoKinhDoanhPage = lazy(() =>
@@ -1730,6 +1732,8 @@ export function AppShell() {
             focusQuery={navParams?.focusReceiptQuery ?? null}
           />
         );
+      case "quy-trinh-duyet":
+        return <QuyTrinhDuyetPage />;
       case "nhat-ky":
         return <ActivityLogPage navigate={navigate} eventTick={nhatKyTick} />;
       default:
