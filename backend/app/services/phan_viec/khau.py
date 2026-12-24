@@ -1,0 +1,229 @@
+"""Mười khâu chuyển việc, khai MỘT lần ở đây (bản gốc `server/assignment/steps.ts`).
+
+Mỗi khâu: chứng từ nguồn, chứng từ phải lập, và `do_con_lai(db, ids)` đo còn bao nhiêu. Phép đo GỌI
+ĐÚNG hàm mà màn hàng chờ đang chạy dùng; không viết công thức thứ hai. `do_con_lai` trả đủ mọi id được
+hỏi: hết việc (hoặc nguồn không đủ điều kiện) thì `con == 0`. Nguồn bị hủy phân biệt với làm xong là việc
+của máy sinh việc, không phải của phép đo.
+
+Đổi nguồn một khâu (Phiếu giao hàng, gói G): thay `loai_nguon` và `do_con_lai` của đúng khâu đó, máy sinh
+việc không đổi.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from types import SimpleNamespace
+
+from sqlalchemy.orm import Session
+
+from ...models.order import STATUS_ORDERED
+from ...models.purchase import PR_APPROVED, PR_PARTIALLY_RECEIVED, PR_PURCHASED
+from ...models.quotation import STATUS_ACCEPTED
+from ...models.stock_request import REQUEST_FULFILLABLE
+from ...phan_he import module_bi_tat
+from ...repositories.phan_viec_repo import PhanViecRepository
+
+
+@dataclass(frozen=True)
+class ConLai:
+    #: Còn bao nhiêu: số lượng, số món, số dòng, hay số tiền với khâu thu chi.
+    con: float = 0
+    #: `{id dòng nguồn: còn}`; rỗng ở khâu đếm theo chứng từ hay theo tiền.
+    dong: dict[int, float] = field(default_factory=dict)
+    #: Tiền còn lại, chỉ có ở khâu `co_tien`; router chỉ trả cho người đọc được `module_dich`.
+    tien: int | None = None
+
+
+DoConLai = Callable[[Session, Sequence[int]], dict[int, ConLai]]
+
+
+@dataclass(frozen=True)
+class Khau:
+    khoa: str
+    ten: str
+    loai_nguon: str
+    loai_dich: str
+    #: Module của chứng từ phải lập: quyền lập, quyền xem tiền, phân hệ bật hay tắt.
+    module_dich: str
+    do_con_lai: DoConLai
+    tach_dong: bool = False
+    co_tien: bool = False
+
+
+def _theo_dong(ids: Sequence[int], dong: dict[int, dict[int, float]], tien: dict[int, int] | None = None):
+    return {i: ConLai(con=sum(dong.get(i, {}).values()), dong=dong.get(i, {}),
+                      tien=None if tien is None else tien.get(i, 0)) for i in ids}
+
+
+def _bao_gia(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
+    """Khách đồng ý mà đơn chưa chốt. Chốt đơn là báo giá sang `converted_to_order`."""
+    st = PhanViecRepository(db).trang_thai_bao_gia(ids)
+    return {i: ConLai(con=1 if st.get(i) == STATUS_ACCEPTED else 0) for i in ids}
+
+
+def _lenh_sx(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
+    """Dòng đơn chưa có lệnh — điều kiện của màn Lệnh sản xuất (`/api/lsx/chua-co-lenh`)."""
+    from ...repositories.lsx_repo import LsxRepository
+
+    dong_ids = [ln.id for o in PhanViecRepository(db).don_ban(ids) for ln in o.lines]
+    ra: dict[int, dict[int, float]] = {}
+    for order_id, line_id in LsxRepository(db).dong_don_trong_pham_vi(dong_ids, owner_ids=None):
+        ra.setdefault(order_id, {})[line_id] = 1
+    return _theo_dong(ids, ra)
+
+
+def _phieu_giao(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
+    """`DeliveryService.con_phai_giao`: đặt trừ đã giao trừ đang giữ bởi yêu cầu giao đã lập."""
+    from ...repositories.delivery_repo import DeliveryRepository
+    from ...repositories.order_repo import OrderRepository
+    from ..delivery_service import DeliveryService
+
+    svc = DeliveryService(DeliveryRepository(db), OrderRepository(db), None, None, None)
+    ra = {o.id: {lid: con for lid, con in svc.con_phai_giao(o.id).items() if con > 0}
+          for o in PhanViecRepository(db).don_ban(ids) if o.status == STATUS_ORDERED}
+    return _theo_dong(ids, ra)
+
+
+def _hoa_don_ban(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
+    """Lượt khách đã nhận còn phần chưa ghi — `hoa_don_ban/hang_cho.py`. Nguồn đang là ĐƠN (một đơn nhiều
+    lượt); có Phiếu giao hàng thì đổi nguồn sang phiếu."""
+    from ...repositories.hoa_don_ban_repo import HoaDonBanRepository
+    from ..hoa_don_ban.hang_cho import luot_chua_ghi_cua_don
+
+    repo = HoaDonBanRepository(db)
+    hoi = set(ids)
+    dong: dict[int, dict[int, float]] = {}
+    tien: dict[int, int] = {}
+    for don in repo.don_chot_co_luot():
+        if don.id not in hoi:
+            continue
+        for luot in luot_chua_ghi_cua_don(repo, don):
+            tien[don.id] = tien.get(don.id, 0) + int(luot["gia_tri_con"])
+            cua_don = dong.setdefault(don.id, {})
+            for d in luot["dong"]:
+                cua_don[d["order_line_id"]] = cua_don.get(d["order_line_id"], 0) + d["qty_con"]
+    return _theo_dong(ids, dong, tien)
+
+
+def _dat_mua(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
+    """Món chưa vào đơn mua — cùng luật tab "Chờ lập đơn" của Yêu cầu mua hàng."""
+    from ..purchase_service import don_theo_dong, mon_cho_lap
+
+    ra: dict[int, dict[int, float]] = {}
+    for yc in PhanViecRepository(db).yeu_cau_mua(ids):
+        ra[yc.id] = {line.id: float(line.quantity)
+                     for line, _bac, phieu, _pl in don_theo_dong(yc) if mon_cho_lap(yc, line, phieu)}
+    return _theo_dong(ids, ra)
+
+
+def _nhan_hang(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
+    """Số đặt trừ số đã nhận (`da_giao_theo_dong`) của đơn mua đã duyệt còn chờ hàng."""
+    from ...repositories.purchase_repo import PurchaseRequestRepository
+    from ..purchase_service import da_giao_theo_dong, qty_thuc_nhan
+
+    ra: dict[int, dict[int, float]] = {}
+    for po in PurchaseRequestRepository(db).list_theo_ids(list(ids)):
+        if po.status not in (PR_APPROVED, PR_PURCHASED, PR_PARTIALLY_RECEIVED):
+            continue
+        da_giao = da_giao_theo_dong(po)
+        con: dict[int, float] = {}
+        for ln in po.lines:
+            # Đơn chưa có đợt nào: chỉ đơn nhận dở kiểu cũ mới đọc cột số thực nhận, còn lại là chưa nhận gì.
+            nhan = (qty_thuc_nhan(ln, da_giao)
+                    if da_giao is not None or po.status == PR_PARTIALLY_RECEIVED else 0.0)
+            if float(ln.quantity) - nhan > 0:
+                con[ln.id] = float(ln.quantity) - nhan
+        ra[po.id] = con
+    return _theo_dong(ids, ra)
+
+
+def _hoa_don_mua(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
+    """Dòng đợt nhận còn chưa ghi hóa đơn — `hoa_don_mua/hang_cho.py`. Nguồn là ĐỢT NHẬN."""
+    from ...repositories.hoa_don_mua_repo import HoaDonMuaRepository
+    from ..hoa_don_mua.ghi import HoaDonMuaService
+
+    svc = HoaDonMuaService(HoaDonMuaRepository(db), None)
+    hoi = set(ids)
+    phieu = [po for po in svc.repo.phieu_co_dong_dot_chua_ghi_het() if any(d.id in hoi for d in po.deliveries)]
+    dong: dict[int, dict[int, float]] = {}
+    tien: dict[int, int] = {}
+    for d in svc.dong_chua_ghi_cua_phieu(phieu) if phieu else []:
+        dot = d["delivery_id"]
+        if dot not in hoi:
+            continue
+        dong.setdefault(dot, {})[d["purchase_delivery_line_id"]] = d["con_lai"]
+        tien[dot] = tien.get(dot, 0) + int(d["thanh_tien_goi_y"])
+    return _theo_dong(ids, dong, tien)
+
+
+def _phieu_kho(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
+    """`StockRequestService.con_lai` của yêu cầu kho còn cấp được."""
+    from ..stock_request_service import StockRequestService
+
+    ra: dict[int, dict[int, float]] = {}
+    for yc in PhanViecRepository(db).yeu_cau_kho(ids):
+        if yc.trang_thai in REQUEST_FULFILLABLE:
+            ra[yc.id] = {ln.id: con for ln in yc.lines if (con := StockRequestService.con_lai(ln)) > 0}
+    return _theo_dong(ids, ra)
+
+
+def _theo_tien(ids: Sequence[int], tien: dict[int, int]) -> dict[int, ConLai]:
+    return {i: ConLai(con=tien.get(i, 0), tien=tien.get(i, 0)) for i in ids}
+
+
+def _phieu_thu(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
+    """Cọc chưa thu đủ và hóa đơn khách chưa trả hết — `ban_hang_cho_thu_chi.py`, theo đơn."""
+    from ...repositories.accounting_repo import AccountingRepository
+    from ..ban_hang_cho_thu_chi import coc_cho_thu, hoa_don_cho_thu
+
+    svc = SimpleNamespace(repo=AccountingRepository(db))  # hai hàm này chỉ đọc `svc.repo`
+    hoi = set(ids)
+    tien: dict[int, int] = {}
+    for r in coc_cho_thu(svc):
+        if r["order_id"] in hoi:
+            tien[r["order_id"]] = tien.get(r["order_id"], 0) + int(r["con_thieu"])
+    for r in hoa_don_cho_thu(svc):
+        if r["order_id"] in hoi:
+            tien[r["order_id"]] = tien.get(r["order_id"], 0) + int(r["con_no"])
+    return _theo_tien(ids, tien)
+
+
+def _phieu_chi(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
+    """`khoan_cho_chi`, hàm nuôi tab "Mua hàng chờ chi"."""
+    from ...repositories.purchase_repo import PurchaseRequestRepository
+    from ..purchase_service import _business_today, khoan_cho_chi
+
+    hom_nay = _business_today()
+    tien = {po.id: int(k["tong_can_chi"])
+            for po in PurchaseRequestRepository(db).list_theo_ids(list(ids))
+            if (k := khoan_cho_chi(po, hom_nay)) is not None}
+    return _theo_tien(ids, tien)
+
+
+KHAU: tuple[Khau, ...] = (
+    Khau("lap_don_ban", "Lập đơn hàng bán", "bao_gia", "don_hang_ban", "don_hang_ban", _bao_gia),
+    Khau("lap_lenh_sx", "Lập lệnh sản xuất", "don_hang_ban", "lenh_san_xuat", "san_xuat", _lenh_sx,
+         tach_dong=True),
+    Khau("lap_phieu_giao", "Lập phiếu giao hàng", "don_hang_ban", "phieu_giao_hang", "giao_hang", _phieu_giao,
+         tach_dong=True),
+    Khau("lap_hoa_don_ban", "Lập hóa đơn bán", "don_hang_ban", "hoa_don_ban", "hoa_don_ban", _hoa_don_ban,
+         co_tien=True),
+    Khau("dat_mua", "Đặt mua", "yeu_cau_mua_hang", "don_mua_hang", "thu_mua", _dat_mua, tach_dong=True),
+    Khau("nhan_hang", "Nhận hàng", "don_mua_hang", "dot_nhan_hang", "thu_mua", _nhan_hang),
+    Khau("ghi_hoa_don_mua", "Ghi hóa đơn mua", "dot_nhan_hang", "hoa_don_mua", "hoa_don_mua", _hoa_don_mua,
+         co_tien=True),
+    Khau("lap_phieu_kho", "Lập phiếu kho", "yeu_cau_kho", "phieu_kho", "kho", _phieu_kho),
+    Khau("lap_phieu_thu", "Lập phiếu thu", "don_hang_ban", "phieu_thu", "phieu_thu", _phieu_thu, co_tien=True),
+    Khau("lap_phieu_chi", "Lập phiếu chi", "don_mua_hang", "phieu_chi", "phieu_chi", _phieu_chi, co_tien=True),
+)
+
+_THEO_KHOA = {k.khoa: k for k in KHAU}
+
+
+def khau_theo_khoa(khoa: str) -> Khau:
+    return _THEO_KHOA[khoa]
+
+
+def khau_dang_dung() -> list[Khau]:
+    """Khâu thuộc phân hệ đang tắt thì không sinh việc."""
+    return [k for k in KHAU if not module_bi_tat(k.module_dich)]

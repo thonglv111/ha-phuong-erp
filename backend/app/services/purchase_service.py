@@ -859,6 +859,44 @@ def khoan_cho_chi(row, hom_nay: date) -> dict | None:
     }
 
 
+def don_theo_dong(r) -> list[tuple]:
+    """`(dòng yêu cầu, bậc, đơn đại diện, dòng đơn)` của từng món một yêu cầu mua, theo id dòng.
+
+    Đơn đại diện là đơn bậc cao nhất đang giữ món; dữ liệu trước 05/08/2026 không nối dòng với dòng thì
+    lấy đơn sống cao bậc nhất của cả yêu cầu (không có số theo dòng). Đơn đã huỷ bậc 0, coi như chưa có."""
+    theo_dong: dict[int, tuple[int, object, object]] = {}
+    don_chung = None
+    for link in getattr(r, "purchase_links", []):
+        phieu = link.purchase_request
+        if phieu is None:
+            continue
+        bac = _BAC_PHIEU.get(phieu.status, 0)
+        if bac > 0 and (don_chung is None or bac > _BAC_PHIEU.get(don_chung.status, 0)):
+            don_chung = phieu
+        for pl in phieu.lines:
+            sid = getattr(pl, "department_request_line_id", None)
+            if sid is None:
+                continue
+            cu = theo_dong.get(sid)
+            if cu is None or bac > cu[0]:
+                theo_dong[sid] = (bac, phieu, pl)
+    co_noi_dong = bool(theo_dong)
+    ra = []
+    for line in sorted(r.lines, key=lambda x: x.id):
+        bac, phieu, pl = theo_dong.get(line.id, (0, None, None))
+        if phieu is None and not co_noi_dong and don_chung is not None:
+            bac, phieu = _BAC_PHIEU.get(don_chung.status, 0), don_chung
+        if bac == 0:
+            phieu, pl = None, None
+        ra.append((line, bac, phieu, pl))
+    return ra
+
+
+def mon_cho_lap(r, line, phieu) -> bool:
+    """Món còn chờ vào đơn mua (tab "Chờ lập đơn", ô tick được)."""
+    return phieu is None and line.cancelled_at is None and r.status not in (DPR_DONE, DPR_CANCELLED)
+
+
 CAM_TRONG_TEN_SHEET = set(chr(c) for c in (58, 92, 47, 63, 42, 91, 93))  # : \ / ? * [ ]
 
 
@@ -1693,26 +1731,7 @@ class PurchaseService:
                 tu_khoa in (s or "").lower()
                 for s in (r.code, r.content, r.purpose, r.related_document_code)
             )
-            # Đơn đại diện theo DÒNG; dữ liệu trước 05/08/2026 không nối dòng ↔ dòng thì lấy đơn
-            # sống cao bậc nhất của cả yêu cầu (không có số theo dòng).
-            theo_dong: dict[int, tuple[int, object, object]] = {}
-            don_chung = None
-            for link in getattr(r, "purchase_links", []):
-                phieu = link.purchase_request
-                if phieu is None:
-                    continue
-                bac = _BAC_PHIEU.get(phieu.status, 0)
-                if bac > 0 and (don_chung is None or bac > _BAC_PHIEU.get(don_chung.status, 0)):
-                    don_chung = phieu
-                for pl in phieu.lines:
-                    sid = getattr(pl, "department_request_line_id", None)
-                    if sid is None:
-                        continue
-                    cu = theo_dong.get(sid)
-                    if cu is None or bac > cu[0]:
-                        theo_dong[sid] = (bac, phieu, pl)
-            co_noi_dong = bool(theo_dong)
-            for line in sorted(r.lines, key=lambda x: x.id):
+            for line, bac, phieu, pl in don_theo_dong(r):
                 if mat_hang is not None and (line.hang_loai, line.hang_id) != tuple(mat_hang):
                     continue
                 mc = (mua_cho.get(line.id) or {}).get("lenh", [])
@@ -1722,11 +1741,6 @@ class PurchaseService:
                     and not any(tu_khoa in (l["ma"] or "").lower() for l in mc)
                 ):
                     continue
-                bac, phieu, pl = theo_dong.get(line.id, (0, None, None))
-                if phieu is None and not co_noi_dong and don_chung is not None:
-                    bac, phieu = _BAC_PHIEU.get(don_chung.status, 0), don_chung
-                if bac == 0:
-                    phieu, pl = None, None
                 ordered = float(pl.quantity) if pl is not None else None
                 da_ve = None
                 if line.cancelled_at is not None or r.status == DPR_CANCELLED:
@@ -1805,7 +1819,7 @@ class PurchaseService:
                         "tien_do": tien_do,
                         # Lập đơn từng phần (08/10/2026): yêu cầu còn món chưa vào đơn thì món đó
                         # vẫn tick được, kể cả khi món khác của yêu cầu đã có đơn.
-                        "chon_duoc": tt == "cho_lap" and r.status not in (DPR_DONE, DPR_CANCELLED),
+                        "chon_duoc": tt == "cho_lap" and mon_cho_lap(r, line, phieu),
                         "cancel_reason": line.cancel_reason,
                         "loai_mua": r.loai_mua,
                         "mua_cho": mc,
