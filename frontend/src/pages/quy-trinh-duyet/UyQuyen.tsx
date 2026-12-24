@@ -323,7 +323,8 @@ function ThayNguoi({ token, tuSan, tenLoai, onDong, onXong }: {
           </section>
         )}
         <div className="qtd__o-form"><span>Người thay</span>
-          <ChonNguoi token={token} nhan="Người thay" value={den} onChange={setDen} bo={tu?.id} />
+          <ChonNguoi token={token} nhan="Người thay" value={den} onChange={setDen} bo={tu?.id} truoc={kq?.peers} />
+          {Boolean(kq?.peers.length) && <small className="qtd__mo">Người đang giữ việc duyệt cùng loại được xếp đầu danh sách.</small>}
         </div>
         {soViec > 0 && (
           <label className="qtd__tich">
