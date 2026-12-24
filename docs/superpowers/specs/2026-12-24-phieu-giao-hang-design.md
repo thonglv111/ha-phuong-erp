@@ -9,7 +9,7 @@ Kế hoạch: `docs/superpowers/plans/2026-12-24-phieu-giao-hang.md`. Làm cho c
 2. Một phiếu gộp được nhiều đơn của cùng một khách.
 3. Lập được hóa đơn từ phiếu giao hàng.
 4. In được phiếu xuất kho bán hàng, chọn một trong hai mẫu đang có.
-5. Kỹ thuật bấm xuất hàng, có ô quyền riêng. Kinh doanh chỉ thao tác khi đơn còn nháp.
+5. Trợ lý bấm xuất hàng, có ô quyền riêng. Kinh doanh chỉ thao tác khi đơn còn nháp.
 6. In Hà Phương không cho tồn kho âm.
 7. Trong ngăn chứng từ không làm tab Chứng từ và tab Bình luận.
 
@@ -18,7 +18,7 @@ Tham khảo: ảnh `gh-01` đến `gh-14` trong `.tham-khao-qt-mold/anh`; mã `c
 
 ## Hôm nay đang chạy thế nào
 
-Cả hai bản đều tắt phân hệ Giao hàng cũ (xe, tài xế, chuyến). Kỹ thuật mở từng đơn, bấm Xuất hàng. Máy lập một yêu cầu giao, một chuyến ẩn và một đề nghị xuất kho. Thủ kho lập phiếu
+Cả hai bản đều tắt phân hệ Giao hàng cũ (xe, tài xế, chuyến). Trợ lý mở từng đơn, bấm Xuất hàng. Máy lập một yêu cầu giao, một chuyến ẩn và một đề nghị xuất kho. Thủ kho lập phiếu
 xuất, ghi sổ xong thì coi như khách đã nhận, kế toán ghi hóa đơn theo lượt đó. Đơn thương mại của Hà Phương đi đường riêng: lượt xuất, có thể tự xuất ngay khi chốt.
 
 Vướng: muốn biết hôm nay giao gì phải mở từng đơn; ba đơn của một khách đi chung xe thành ba lần xuất và ba phiếu in.
@@ -118,7 +118,7 @@ Một đầu phiếu ở trên, bên dưới **mỗi đơn vẫn một yêu cầ
 ## Quyền
 
 Module mới `phieu_giao_hang`: Xem (kèm phạm vi), Lập phiếu, Sửa và hủy, Khách trả hàng, Xem tiền. Vai đang bật ô Xuất hàng của Đơn hàng bán được chuyển sang Xem, Lập phiếu, Sửa và hủy, cùng phạm vi; ô Xuất hàng cũ thì bỏ.
-Kinh doanh được Xem và Xem tiền theo phạm vi của Đơn hàng bán, không được lập. Kỹ thuật không có Xem tiền. Lập hóa đơn vẫn theo quyền của Hóa đơn bán.
+Trợ lý lập phiếu và bấm Xuất hàng (chủ dự án sửa lại tối 24/12/2026, không phải Kỹ thuật), Xem và Xem tiền theo phạm vi của Đơn hàng bán. Sale chỉ được Xem, không được lập. Lập hóa đơn vẫn theo quyền của Hóa đơn bán.
 
 ## Nối với phần khác
 

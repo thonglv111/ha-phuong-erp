@@ -82,7 +82,7 @@ Tệp: `frontend/src/pages/phieu-giao-hang/{PhieuGiaoHangPage,BangPhieu,NganPhie
 
 - [ ] Gộp sang Hà Phương. Cước một lần cho cả phiếu; hàng chờ chi hiện số phiếu và các đơn. Test tệp riêng của Hà Phương.
 - [ ] Tài liệu Kinh doanh và Cấu hình, bộ riêng của Hà Phương, chụp lại ảnh.
-- [ ] Bấm thật cả hai bản, mỗi người một tài khoản: Kỹ thuật lập phiếu gộp hai đơn, thủ kho xuất thiếu rồi xuất đủ, kế toán lập hóa đơn từ phiếu, in hai mẫu, khách trả một phần, giao lại. Hà Phương thêm giao dịch vụ có cước và đơn thương mại.
+- [ ] Bấm thật cả hai bản, mỗi người một tài khoản: Trợ lý lập phiếu gộp hai đơn, thủ kho xuất thiếu rồi xuất đủ, kế toán lập hóa đơn từ phiếu, in hai mẫu, khách trả một phần, giao lại. Hà Phương thêm giao dịch vụ có cước và đơn thương mại.
 
 ## Dễ sai
 

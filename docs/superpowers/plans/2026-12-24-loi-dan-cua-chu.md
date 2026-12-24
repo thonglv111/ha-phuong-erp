@@ -3,12 +3,39 @@
 Điều phối đọc hết tệp này ở đầu mỗi nhịp và sau mỗi lần ngữ cảnh bị tóm tắt, cho tới khi mọi mục tiêu Đạt. Chủ dặn thêm điều gì thì ghi vào đây
 ngay trong lượt đó, trước khi làm việc khác. Không xóa dòng nào; lời sau đổi lời trước thì ghi rõ dòng nào thay dòng nào.
 
-Ba tệp đi cùng nhau: tệp này giữ lời dặn, [kế hoạch](2026-12-24-quy-trinh-duyet.md) giữ gói việc và bảng nghiệm thu,
+Ba tệp đi cùng nhau: tệp này giữ lời dặn, [kế hoạch](2026-12-24-quy-trinh-duyet.md) giữ gói việc và cách làm,
 [kế hoạch phiếu giao hàng](2026-12-24-phieu-giao-hang.md) giữ các bước G.
 
-## Phải làm
+## Mục tiêu và mức đã đạt
 
-| # | Lời chủ (24/12/2026) | Hiểu là | Dòng nghiệm thu |
+Ô trống là chưa đạt. Chỉ ghi Đạt khi điều phối tự kiểm xong ở cả hai bản: đọc diff, chạy test, bấm thật trên trình duyệt, đặt ảnh cạnh ảnh qt-mold. Lời báo của
+session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân hệ một bản không cài thì ghi "không cài".
+
+| # | Mục tiêu | Gói | SVN | HP |
+| --- | --- | --- | --- | --- |
+| 1 | Quy trình duyệt tự cấu hình trên màn, không còn viết cứng ai duyệt | A, B, D, E, F | | |
+| 1b | Đặt điều kiện rẽ nhánh trên màn như qt-mold: chia theo mốc và tự đặt điều kiện, đủ phép so, rồi chứng từ thật đi đúng nhánh | A, B | | |
+| 2 | Bước duyệt chọn được theo vai, và thiết lập được tổ trưởng chỉ duyệt tổ mình | A, B | | |
+| 3 | Hộp thư: một chỗ nhận mọi thông báo | C | | |
+| 4 | Công việc, tab Duyệt: một chỗ duyệt mọi loại đơn | C | | |
+| 5 | Công việc, Việc của tôi và Việc phòng | I, J | | |
+| 6 | Tab Quy trình trong ngăn chứng từ | K | | |
+| 7 | Không có tab Chứng từ và tab Bình luận | K, G | | |
+| 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | | |
+| 9 | Bỏ màn Đơn mua hàng ở phân hệ Kế toán | D | | |
+| 10 | Nghỉ phép, xin hủy phép, tăng ca, đi muộn về sớm, chỉnh công, máy chấm công, hồ sơ, tạm ứng nối vào quy trình duyệt | E, F | | |
+| 11 | Phiếu giao hàng là module riêng, gộp nhiều đơn cùng khách | G | | |
+| 12 | Lập hóa đơn từ phiếu giao hàng | G | | |
+| 13 | In từ phiếu giao hàng, chọn một trong hai mẫu | G | | |
+| 14 | Trợ lý bấm Xuất hàng bằng ô quyền riêng; Kinh doanh chỉ thao tác đơn nháp | G, H | | |
+| 15 | In Hà Phương không cho tồn kho âm | G, H | | |
+| 16 | Giao diện dễ dùng, dễ hiểu, sát qt-mold, module đặt đúng chỗ trên thanh bên | mọi gói | | |
+| 17 | Kiểm và sửa lại ma trận phân quyền sau khi xong hết | H | | |
+| 18 | Tài liệu hướng dẫn khớp với phần mềm mới | H | | |
+
+## Lời dặn gốc của từng mục tiêu
+
+| # | Lời chủ (24/12/2026) | Hiểu là | Mục tiêu số |
 | --- | --- | --- | --- |
 | 1 | "cần có module quy trình duyệt chứ không phải harcode như này nữa" | Ai duyệt, mấy bước, khi nào cần duyệt đều đặt trên màn | 1 |
 | 2 | "phần cấu hình quy trình duyệt bên qt-mold có cả cái sét điều kiện để rẽ nhánh đấy, nhớ là bám sát vào" | Chia theo mốc và tự đặt điều kiện, chứng từ thật đi đúng nhánh | 1b |
@@ -22,7 +49,7 @@ Ba tệp đi cùng nhau: tệp này giữ lời dặn, [kế hoạch](2026-12-24
 | 10 | "tách phần giao hàng ở đơn hàng bán ra thành module phiếu giao hàng", "Gộp nhiều đơn" | Module riêng, một phiếu nhiều đơn cùng khách | 11 |
 | 11 | "có thể lập hóa đơn từ phiếu giao hàng" | Nút lập hóa đơn trên phiếu | 12 |
 | 12 | "in được phiếu xuất kho bán hàng và được chọn 1 trong 2 mẫu như hiện nay" | Hai mẫu đang có, in theo giá bán | 13 |
-| 13 | "kỹ thuật sẽ bấm xuất hàng, và phải có cái quyền đó nữa" | Ô quyền riêng cho Kỹ thuật | 14 |
+| 13 | "kỹ thuật sẽ bấm xuất hàng, và phải có cái quyền đó nữa", sửa lại tối 24/12: "cái này là trợ lý bấm" | **Trợ lý** bấm Xuất hàng, có ô quyền riêng; không phải Kỹ thuật | 14 |
 | 14 | "kinh doanh chỉ thao tác bên đơn hàng bán lúc nó ở trạng thái nháp thôi" | Đơn hết nháp thì Kinh doanh chỉ xem | 14 |
 | 15 | "bên in hà phương thì đừng có cho tồn kho âm ở thời điểm hiện tại" | Không cho xuất quá tồn ở Hà Phương | 15 |
 | 16 | "làm xong hết mục tiêu thì bạn check và sửa lại ma trận phân quyền lần nữa" | Bước cuối, cả hai bản | 17 |
@@ -60,4 +87,4 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
 - Gỡ dữ liệu giả `frontend/src/pages/quy-trinh-duyet/__thu__/` và cờ `VITE_DUYET_THU`.
 - Các gói D, E, F: mỗi loại chứng từ tự viết `doc_dong` không khóa, `khoa_nhieu` và `doc_nhieu` đọc theo lô, khai `trang_thai()` để tab Trạng thái không trống.
 - Tài liệu hướng dẫn của cả hai bản sửa cùng lượt với chức năng.
-- Chờ chủ cho phép: đẩy lên, kể cả bản sửa CI `dec7a228` của Hà Phương; bật ô Xuất hàng cho vai Kỹ thuật trên bản thử.
+- Chờ chủ cho phép: đẩy lên, kể cả bản sửa CI `dec7a228` của Hà Phương; bật ô Xuất hàng cho vai Trợ lý trên bản thử.

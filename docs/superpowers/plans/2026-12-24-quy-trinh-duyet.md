@@ -331,31 +331,4 @@ Thiết kế: `docs/superpowers/specs/2026-12-24-phieu-giao-hang-design.md`. K�
 
 ## Bảng nghiệm thu theo mục tiêu của chủ dự án
 
-Lời dặn nguyên văn của chủ dự án: [2026-12-24-loi-dan-cua-chu.md](2026-12-24-loi-dan-cua-chu.md), đọc cùng bảng này.
-
-Điều phối giữ bảng này, đọc lại ở mỗi nhịp. Một dòng chỉ ghi Đạt khi điều phối tự kiểm xong ở **cả hai bản** (Sao Việt Nhật và In Hà Phương): đọc diff, chạy test, bấm thật trên trình duyệt, đặt ảnh cạnh ảnh qt-mold. Lời báo
-của session không tính là bằng chứng. Chưa đạt thì trả lại sửa rồi kiểm lại từ đầu dòng đó. Còn một dòng chưa Đạt thì chưa báo xong.
-
-| # | Mục tiêu | Gói | SVN | HP |
-| --- | --- | --- | --- | --- |
-| 1 | Quy trình duyệt tự cấu hình trên màn, không còn viết cứng ai duyệt | A, B, D, E, F | | |
-| 1b | Đặt điều kiện rẽ nhánh trên màn như qt-mold: chia theo mốc và tự đặt điều kiện, đủ phép so, rồi chứng từ thật đi đúng nhánh | A, B | | |
-| 2 | Bước duyệt chọn được theo vai, và thiết lập được tổ trưởng chỉ duyệt tổ mình | A, B | | |
-| 3 | Hộp thư: một chỗ nhận mọi thông báo | C | | |
-| 4 | Công việc, tab Duyệt: một chỗ duyệt mọi loại đơn | C | | |
-| 5 | Công việc, Việc của tôi và Việc phòng | I, J | | |
-| 6 | Tab Quy trình trong ngăn chứng từ | K | | |
-| 7 | Không có tab Chứng từ và tab Bình luận | K, G | | |
-| 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | | |
-| 9 | Bỏ màn Đơn mua hàng ở phân hệ Kế toán | D | | |
-| 10 | Nghỉ phép, xin hủy phép, tăng ca, đi muộn về sớm, chỉnh công, máy chấm công, hồ sơ, tạm ứng nối vào quy trình duyệt | E, F | | |
-| 11 | Phiếu giao hàng là module riêng, gộp nhiều đơn cùng khách | G | | |
-| 12 | Lập hóa đơn từ phiếu giao hàng | G | | |
-| 13 | In từ phiếu giao hàng, chọn một trong hai mẫu | G | | |
-| 14 | Kỹ thuật xuất hàng bằng ô quyền riêng; Kinh doanh chỉ thao tác đơn nháp | G, H | | |
-| 15 | In Hà Phương không cho tồn kho âm | G, H | | |
-| 16 | Giao diện dễ dùng, dễ hiểu, sát qt-mold, module đặt đúng chỗ trên thanh bên | mọi gói | | |
-| 17 | Kiểm và sửa lại ma trận phân quyền sau khi xong hết | H | | |
-| 18 | Tài liệu hướng dẫn khớp với phần mềm mới | H | | |
-
-Phân hệ nào một bản không cài (ví dụ lương, chấm công ở Hà Phương) thì ghi "không cài", không để trống.
+Bảng mục tiêu và mức đã đạt nằm ở đầu tệp [lời dặn của chủ dự án](2026-12-24-loi-dan-cua-chu.md), chỉ giữ một chỗ để không lệch nhau.
