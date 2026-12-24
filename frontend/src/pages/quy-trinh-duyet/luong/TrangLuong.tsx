@@ -11,6 +11,8 @@ import {
   type TypeFlow,
 } from "../../../api/duyet";
 import { useAuth } from "../../../auth/useAuth";
+import { useChanRoiTrang } from "../../../lib/chanRoiTrang";
+import { phatToast } from "../../../lib/toastNoi";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { EmptyState } from "../../../components/EmptyState";
 import {
@@ -201,12 +203,14 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
     setDangLuu(true);
     setLoiLuu(null);
     try {
-      await duyetApi.saveFlow(token, loai, {
+      const kq = await duyetApi.saveFlow(token, loai, {
         ...(doiSoDo ? { definition: datTen(graph) } : {}),
         ...(bat !== flow.active ? { active: bat } : {}),
         expectedVersion: flow.version,
       });
-      setBao({ chu: "Đã lưu luồng duyệt" });
+      // Trang tải lại ngay sau đây nên câu báo đi theo toast của AppShell.
+      phatToast(doiSoDo && kq?.version ? `Đã lưu bản ${kq.version}.` : "Đã lưu.", "ok");
+      setDaLuu(true);
       onTaiLai();
     } catch (e) {
       const ma = maLoiDuyet(e);
@@ -217,7 +221,9 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
       setDangLuu(false);
     }
   };
-  const boSua = () => { ls.datLai(flow.graph); setBat(flow.active); setLoiLuu(null); setChon(null); };
+  const boSua = useCallback(() => { ls.datLai(flow.graph); setBat(flow.active); setLoiLuu(null); setChon(null); }, [ls.datLai, flow]);
+  const [daLuu, setDaLuu] = useState(false);
+  const chanRoi = useChanRoiTrang(doi && !daLuu, onVe, boSua);
 
   // Phím tắt: hoàn tác, làm lại, lưu, xóa nút đang chọn, đóng bảng.
   const phim = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -237,18 +243,13 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
     return () => window.removeEventListener("keydown", f);
   }, []);
   useEffect(() => {
-    if (!doi) return;
-    const f = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", f);
-    return () => window.removeEventListener("beforeunload", f);
-  }, [doi]);
-  useEffect(() => {
     if (!bao) return;
     const t = window.setTimeout(() => setBao(null), 5000);
     return () => window.clearTimeout(t);
   }, [bao]);
 
-  // Thu sơ đồ vừa bề ngang còn lại. Không nhỏ hơn 0,6 (chữ còn đọc được), rộng hơn nữa thì cuộn.
+  // Thu sơ đồ vừa bề ngang còn lại. Tự thu không nhỏ hơn 80% từ 1024 trở lên (chữ còn đọc được), 60% ở
+  // màn hẹp hay khi bấm "Vừa khung"; rộng hơn nữa thì cuộn ngang.
   const vuaKhung = useCallback((caCao = false) => {
     const k = khung.current;
     const to = k?.querySelector<HTMLElement>(".qtl__to");
@@ -256,7 +257,7 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
     const le = getComputedStyle(k);
     const rong = k.clientWidth - parseFloat(le.paddingLeft) - parseFloat(le.paddingRight);
     const ti = Math.min(rong / to.offsetWidth, caCao ? k.clientHeight / to.offsetHeight : 1, 1);
-    setZoom(Math.max(0.6, Math.floor(ti * 100) / 100));
+    setZoom(Math.max(window.innerWidth >= 1024 && !caCao ? 0.8 : 0.6, Math.floor(ti * 100) / 100));
   }, []);
   // Mở trang, mở hay đóng bảng bên, đổi cỡ cửa sổ: thu lại cho vừa.
   useLayoutEffect(() => {
@@ -390,8 +391,10 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
           ))}
         </MenuNoi>
       )}
-      <ConfirmDialog open={hoiBo} title="Bỏ thay đổi chưa lưu?" message="Luồng đang sửa sẽ giữ như bản đã lưu."
-        confirmLabel="Bỏ thay đổi" cancelLabel="Ở lại" danger onConfirm={onVe} onCancel={() => setHoiBo(false)} />
+      <ConfirmDialog open={hoiBo || chanRoi.dangHoi} title="Bỏ thay đổi chưa lưu?" message="Luồng đang sửa sẽ giữ như bản đã lưu."
+        confirmLabel="Bỏ thay đổi" cancelLabel="Ở lại" danger
+        onConfirm={() => (chanRoi.dangHoi ? chanRoi.roi() : onVe())}
+        onCancel={() => { setHoiBo(false); chanRoi.oLai(); }} />
     </main>
   );
 }

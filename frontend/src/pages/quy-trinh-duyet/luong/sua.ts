@@ -1,6 +1,6 @@
 // Trạng thái của trình sửa luồng: sơ đồ đang sửa, hoàn tác và làm lại (giữ 50 bước), cùng vài phép đọc
 // trên sơ đồ mà thư viện không có. Chuyển từ `flow/model.ts` của qt-mold.
-import { useCallback, useMemo, useReducer } from "react";
+import { useCallback, useMemo, useReducer, useRef } from "react";
 
 import {
   indexNodes, locate, type ConditionNode, type FlowGraph, type FlowIssue, type StepNode,
@@ -13,7 +13,7 @@ interface LichSu {
 }
 
 type Lenh =
-  | { type: "sua"; graph: FlowGraph }
+  | { type: "sua"; graph: FlowGraph; gop?: boolean }
   | { type: "hoan" }
   | { type: "lam-lai" }
   | { type: "dat-lai"; graph: FlowGraph };
@@ -24,6 +24,7 @@ function doi(s: LichSu, a: Lenh): LichSu {
   if (a.type === "dat-lai") return { now: a.graph, past: [], future: [] };
   if (a.type === "sua") {
     if (a.graph === s.now) return s;
+    if (a.gop && s.past.length) return { now: a.graph, past: s.past, future: [] };
     return { now: a.graph, past: [...s.past, s.now].slice(-GIU), future: [] };
   }
   if (a.type === "hoan") {
@@ -36,10 +37,19 @@ function doi(s: LichSu, a: Lenh): LichSu {
 
 export function useLichSu(dau: FlowGraph) {
   const [s, gui] = useReducer(doi, { now: dau, past: [], future: [] });
-  const sua = useCallback((graph: FlowGraph) => gui({ type: "sua", graph }), []);
-  const hoan = useCallback(() => gui({ type: "hoan" }), []);
-  const lamLai = useCallback(() => gui({ type: "lam-lai" }), []);
-  const datLai = useCallback((graph: FlowGraph) => gui({ type: "dat-lai", graph }), []);
+  // Gõ liên tiếp trong cùng một ô là một bước hoàn tác: hết khi rời ô hoặc dừng gõ một giây.
+  const go = useRef<{ o: Element; luc: number } | null>(null);
+  const sua = useCallback((graph: FlowGraph) => {
+    const o = document.activeElement;
+    const oChu = o instanceof HTMLTextAreaElement || (o instanceof HTMLInputElement && o.type !== "checkbox" && o.type !== "radio");
+    const gop = oChu && go.current?.o === o && Date.now() - go.current.luc < 1000;
+    if (oChu && go.current?.o !== o) o.addEventListener("blur", () => { go.current = null; }, { once: true });
+    go.current = oChu ? { o, luc: Date.now() } : null;
+    gui({ type: "sua", graph, gop });
+  }, []);
+  const hoan = useCallback(() => { go.current = null; gui({ type: "hoan" }); }, []);
+  const lamLai = useCallback(() => { go.current = null; gui({ type: "lam-lai" }); }, []);
+  const datLai = useCallback((graph: FlowGraph) => { go.current = null; gui({ type: "dat-lai", graph }); }, []);
   return useMemo(
     () => ({ graph: s.now, hoanDuoc: s.past.length > 0, lamLaiDuoc: s.future.length > 0, sua, hoan, lamLai, datLai }),
     [s, sua, hoan, lamLai, datLai],

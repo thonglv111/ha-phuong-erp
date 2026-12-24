@@ -262,7 +262,7 @@ export const duyetApi = {
   types: (t: string) => lay<FlowRow[]>("/types", t),
   flow: (t: string, type: string) => lay<TypeFlow>(`${loai(type)}/flow`, t),
   saveFlow: (t: string, type: string, body: { definition?: FlowGraph; active?: boolean; expectedVersion: number }) =>
-    goi<unknown>(`${loai(type)}/flow`, t, { method: "PUT", body }),
+    goi<{ version?: number }>(`${loai(type)}/flow`, t, { method: "PUT", body }),
   fields: (t: string, type: string) => lay<TruongLoai[]>(`${loai(type)}/fields`, t),
   options: (t: string, type: string, field: string, loc: { search?: string; ids?: string }) =>
     lay<MucDanhMuc[]>(`${loai(type)}/options/${enc(field)}${query(loc)}`, t),

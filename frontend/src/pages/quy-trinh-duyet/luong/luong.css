@@ -73,7 +73,7 @@
 .qtl__khoang { display: grid; gap: 4px; }
 .qtl__tien { display: grid; flex: 1; gap: 4px; min-width: 0; }
 .qtl__loi-o { margin: 0; color: var(--tt-do-fg); font-size: 12px; }
-@media (min-width: 640px) and (max-width: 1150px) { .qtl__than.co-bang .qtl__cuon { padding-right: 368px; } }
+@media (min-width: 640px) and (max-width: 1150px) { .qtl__than.co-bang .qtl__cuon { padding-right: 368px; scroll-padding-right: 368px; } }
 .qtl__the.is-them { border: 2px solid var(--tt-la-fg); }
 .qtl__the.is-bo { border: 2px dashed var(--tt-do-fg); text-decoration: line-through; }
 .qtl__the.is-doi { border: 2px solid var(--tt-vang-fg); }
@@ -153,6 +153,8 @@ button.qtl__tu-choi:hover { text-decoration: underline; }
 .qtl__hop-dau > :first-child { flex: 1; min-width: 0; }
 .qtl__hop-nut { display: flex; flex-wrap: wrap; gap: 8px; }
 .qtl__dk, .qtl__dk-dong { display: grid; gap: 6px; }
+.qtl__dk { gap: 12px; }
+.qtl__va { color: var(--ash); font-size: 12px; }
 .qtl__dk-hang { display: flex; align-items: center; gap: 6px; }
 .qtl__dk-hang > :first-child { flex: 1; min-width: 0; }
 .qtl__dk-hang--so > :first-child:not(:only-child) { flex: 0 0 132px; }

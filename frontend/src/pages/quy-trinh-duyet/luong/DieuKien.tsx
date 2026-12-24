@@ -211,6 +211,7 @@ export function DieuKien({ ds, nc, onDoi }: {
         const cacPhep = phepCua(t);
         return (
           <div key={h.dau} className="qtl__dk-dong">
+            {h.dau > 0 && <span className="qtl__va">và</span>}
             <div className="qtl__dk-hang">
               <Select portal searchable={truong.length > 8} disabled={chiXem} ariaLabel="Trường" value={c.field}
                 options={truong.map((x) => ({ value: x.name, label: x.title }))}

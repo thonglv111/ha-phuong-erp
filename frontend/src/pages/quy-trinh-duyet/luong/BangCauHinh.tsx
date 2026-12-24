@@ -385,7 +385,7 @@ function BangDieuKien(p: BangProps & { node: ConditionNode; nhanhChon?: string }
                       placeholder={cuoi ? "Còn lại" : tenNhanh(node, i, nc.truong, nc.ten)}
                       onChange={(e) => sua(patchBranch(graph, node.id, b.key, { label: e.target.value }))} />
                   )}
-                  <CongTac khoa={nc.chiXem} nhan="Bật" bat={b.active} onDoi={(active) => sua(patchBranch(graph, node.id, b.key, { active }))} />
+                  <CongTac khoa={nc.chiXem} nhan={b.active ? "Bật" : "Tắt"} bat={b.active} onDoi={(active) => sua(patchBranch(graph, node.id, b.key, { active }))} />
                 </div>
                 {moc && i < moc.bounds.length && (
                   <div className="qtl__dk-hang">
