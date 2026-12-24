@@ -37,15 +37,15 @@ def test_nguoi_co_viec_va_nguoi_gui_nhan_tin(db, loai, ct):
     assert [s for s, _ in _tin(db, ct.b)] == ["duyet_viec_moi"]
     assert _tin(db, ct.lap) == []
     quyet(db, ct, ct.b)
-    assert [s for s, _ in _tin(db, ct.lap)] == ["duyet_ket_qua"]
+    assert [s for s, _ in _tin(db, ct.lap)] == ["duyet_ket_qua_duyet"]
 
 
-@pytest.mark.parametrize("ve", ["submitter", "end"])
-def test_bi_tra_hay_tu_choi_thi_nguoi_gui_biet(db, loai, ct, ve):
+@pytest.mark.parametrize("ve,su_kien", [("submitter", "duyet_ket_qua_tra"), ("end", "duyet_ket_qua_tu_choi")])
+def test_bi_tra_hay_tu_choi_thi_nguoi_gui_biet(db, loai, ct, ve, su_kien):
     dat_luong(db, thang(buoc("s1", "", nguoi(ct.a), returnTo=ve)))
     gui(db, loai, ct)
     quyet(db, ct, ct.a, duyet=False)
-    assert [s for s, _ in _tin(db, ct.lap)] == ["duyet_ket_qua"]
+    assert [s for s, _ in _tin(db, ct.lap)] == [su_kien]
 
 
 def test_gui_ma_khong_phai_qua_ai_thi_khong_tu_bao_cho_minh(db, loai, ct):
