@@ -187,7 +187,7 @@ export interface NavParams {
   /** Liên thông từ Hồ sơ NV, nút "Đặt ca nền" (bản rà E6, 07/09/2026): mở Chấm công ở tab
    *  Khai ca, lưới Phân ca tháng lọc sẵn + mở form ca nền cho đúng `focusEmployeeId`. Không có
    *  nó thì `focusEmployeeId` mở tab Nhật ký như cũ. */
-  chamCongTab?: "khai-ca" | "my-timesheet";
+  chamCongTab?: "khai-ca" | "my-timesheet" | "di-muon";
   /** Liên thông: mở màn Yêu cầu mua hàng (YCMH) lọc + tô sáng đúng mã phiếu này. */
   focusRequestCode?: string;
   /** Kèm `focusRequestCode` mã YCMH (07/10/2026): màn Mua hàng mở luôn form lập đơn cho yêu cầu đó
@@ -1529,6 +1529,8 @@ export function AppShell() {
             navigate={navigate}
             focusEmployeeId={navParams?.focusEmployeeId}
             openTab={navParams?.chamCongTab}
+            openDonId={navParams?.openDonId}
+            navSeq={navParams?.navSeq}
             onChanged={reloadBadges}
             eventTick={tickCua("nhan_su")}
           />

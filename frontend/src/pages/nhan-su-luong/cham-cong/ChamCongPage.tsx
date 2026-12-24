@@ -25,6 +25,7 @@ import type { Tab } from "./shared/types";
 import { AdjustRequestsTab } from "./tabs/AdjustRequestsTab";
 import { CalendarTab } from "./tabs/CalendarTab";
 import { LateEarlyTab } from "./tabs/LateEarlyTab";
+import { MAN_CONG_VIEC } from "../don/donMo";
 import { LocationsTab } from "./tabs/LocationsTab";
 import { LogsTab } from "./tabs/LogsTab";
 import { MayChamCongTab } from "./tabs/MayChamCongTab";
@@ -39,13 +40,18 @@ export function ChamCongPage({
   navigate,
   focusEmployeeId,
   openTab,
+  openDonId,
+  navSeq,
   onChanged,
   eventTick,
 }: {
   navigate?: NavigateFn;
   focusEmployeeId?: number;
   /** Mở thẳng tab Khai ca (nút "Đặt ca nền" ở hồ sơ NV) — xem `NavParams.chamCongTab`. */
-  openTab?: "khai-ca" | "my-timesheet";
+  openTab?: "khai-ca" | "my-timesheet" | "di-muon";
+  /** Mở sẵn ngăn của phiếu đi muộn, về sớm này. */
+  openDonId?: number;
+  navSeq?: number;
   /** Gọi sau mỗi lần tải/thao tác → AppShell refetch badge sidebar + chuông ngay. */
   onChanged?: () => void;
   /** Tăng theo mỗi sự kiện real-time (SSE) → tab phiếu đang mở tự tải lại, khỏi bắt F5. */
@@ -122,6 +128,9 @@ export function ChamCongPage({
     }
     if (focusEmployeeId && canViewLog) setTab("logs");
   }, [focusEmployeeId, canViewLog, openTab, canKhaiCa, tuPhucVu]);
+  useEffect(() => {
+    if (openTab === "di-muon") setTab("di-muon");
+  }, [openTab, navSeq]);
 
   return (
     <main className="ns">
@@ -232,6 +241,9 @@ export function ChamCongPage({
         <LateEarlyTab
           token={token!}
           canApprove={canApproveEl}
+          openDonId={openDonId}
+          navSeq={navSeq}
+          onMoCongViec={navigate ? () => navigate(MAN_CONG_VIEC) : undefined}
           onChanged={onChanged}
           eventTick={eventTick}
         />

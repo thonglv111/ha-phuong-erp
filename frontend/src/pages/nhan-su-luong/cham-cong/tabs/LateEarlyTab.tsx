@@ -26,6 +26,9 @@ import {
 } from "lucide-react";
 import { statusText, statusBadge } from "../components/badges";
 import { fmtDateTime, isoToday, getInitials, elErr } from "../shared/helpers";
+import { useDonMo } from "../../don/donMo";
+import { DaiGuiDuyet, useXemTruoc } from "../../../../components/duyet/DaiGuiDuyet";
+import { NganDonDiMuon } from "../../don/NganDonDiMuon";
 import { ChonGio, ChonNgay } from "../../../../components/ChonNgay";
 import { EmptyState } from "../../../../components/EmptyState";
 import { PhanTrangDayDu } from "../../../../components/PhanTrangDayDu";
@@ -303,19 +306,15 @@ function ElTable({
   rows,
   shiftFor,
   showEmployee,
-  selectable,
   showDecision,
-  selected,
-  onToggle,
+  onRowClick,
   actions,
 }: {
   rows: LateEarlyRequest[];
   shiftFor: (r: LateEarlyRequest) => ElShift | null;
   showEmployee: boolean;
-  selectable: boolean;
   showDecision: boolean;
-  selected: Set<number>;
-  onToggle: (id: number) => void;
+  onRowClick: (r: LateEarlyRequest) => void;
   actions: (r: LateEarlyRequest) => ReactNode;
 }) {
   return (
@@ -323,7 +322,6 @@ function ElTable({
       <table className="cc-timesheet-table">
         <thead>
           <tr>
-            {selectable && <th style={{ width: "40px" }} aria-label="Chọn" />}
             {showEmployee && <th style={{ textAlign: "left" }}>Nhân viên</th>}
             <th style={{ textAlign: "left" }}>Ngày tạo</th>
             <th style={{ textAlign: "left" }}>Ngày công</th>
@@ -340,19 +338,13 @@ function ElTable({
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id}>
-              {selectable && (
-                <td style={{ textAlign: "center" }}>
-                  {r.status === "pending" && (
-                    <input
-                      type="checkbox"
-                      checked={selected.has(r.id)}
-                      onChange={() => onToggle(r.id)}
-                      aria-label={`Chọn phiếu của ${r.employee_name ?? `NV#${r.employee_id}`}`}
-                    />
-                  )}
-                </td>
-              )}
+            <tr key={r.id} className="don-dong" tabIndex={0} onClick={() => onRowClick(r)}
+              onKeyDown={(e) => {
+                if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
+                  e.preventDefault();
+                  onRowClick(r);
+                }
+              }}>
               {showEmployee && (
                 <td>
                   <div className="cc-name-cell-wrapper">
@@ -415,64 +407,12 @@ function ElTable({
                 </td>
               )}
               <td style={{ textAlign: "right" }}>
-                <div className="cc-rowact">{actions(r)}</div>
+                <div className="cc-rowact" onClick={(e) => e.stopPropagation()}>{actions(r)}</div>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-/** Từ chối phải ghi lý do — ô bắt buộc trong modal (KHÔNG dùng window.prompt). */
-function ElRejectModal({
-  count,
-  onClose,
-  onConfirm,
-}: {
-  count: number;
-  onClose: () => void;
-  onConfirm: (note: string) => void;
-}) {
-  const [note, setNote] = useState("");
-  return (
-    <div className="ns-modal" role="dialog" aria-modal="true">
-      <div className="ns-modal__box cc-day-detail-modal-box">
-        <header className="ns-modal__head">
-          <h2>{count > 1 ? `Từ chối ${count} phiếu` : "Từ chối phiếu"}</h2>
-          <button className="ns-modal__x" onClick={onClose}>
-            ×
-          </button>
-        </header>
-        <div className="ns-modal__body">
-          <label className="ns-field">
-            <span className="ns-field__label">Lý do từ chối *</span>
-            <input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="vd: hôm đó xưởng chạy đơn gấp, không bố trí được"
-              autoFocus
-            />
-          </label>
-          <p className="np-hint">
-            Lý do này hiện ở cột <b>Kết quả duyệt</b> để thợ biết vì sao bị từ
-            chối.
-          </p>
-        </div>
-        <footer className="ns-modal__foot">
-          <button className="btn btn--ghost" onClick={onClose}>
-            Hủy
-          </button>
-          <button
-            className="btn btn--primary"
-            disabled={!note.trim()}
-            onClick={() => onConfirm(note.trim())}
-          >
-            Từ chối
-          </button>
-        </footer>
-      </div>
     </div>
   );
 }
@@ -679,6 +619,9 @@ function ElFormModal({
       setBusy(false);
     }
   }
+
+  // Cho thấy trước phiếu sẽ đi qua ai. Khai hộ thì người đứng tên là thợ, không xem trước được bằng tài khoản này.
+  const xemTruoc = useXemTruoc(token, "di_muon", { id: editing?.id, bat: !forEmployee, giaTri: { so_phut: minutes } });
 
   return (
     <div className="ns-modal" role="dialog" aria-modal="true">
@@ -911,6 +854,7 @@ function ElFormModal({
             />
           </label>
         </div>
+        <DaiGuiDuyet xemTruoc={xemTruoc} />
         <footer className="ns-modal__foot">
           <button className="btn btn--ghost" onClick={onClose} disabled={busy}>
             Hủy
@@ -932,11 +876,18 @@ export function LateEarlyTab({
   token,
   canApprove,
   onChanged,
+  openDonId,
+  navSeq,
+  onMoCongViec,
   eventTick,
 }: {
   token: string;
   canApprove: boolean;
   onChanged?: () => void;
+  /** Mở sẵn ngăn của phiếu này (từ Hộp thư, Công việc). */
+  openDonId?: number;
+  navSeq?: number;
+  onMoCongViec?: () => void;
   eventTick?: number;
 }) {
   const [sub, setSub] = useState<"mine" | "queue">(
@@ -946,11 +897,11 @@ export function LateEarlyTab({
   const [mine, setMine] = useState<LateEarlyRequest[] | null>(null);
   const [queue, setQueue] = useState<LateEarlyRequest[] | null>(null);
   const [hasEmployee, setHasEmployee] = useState(true);
-  // Hàng duyệt: kỳ (Ngày tạo / Ngày công) + trạng thái (thanh tab có số) + Kiểu vắng, Nhân viên,
+  // Tra cứu mọi phiếu: kỳ (Ngày tạo / Ngày công) + trạng thái (thanh tab có số) + Kiểu vắng, Nhân viên,
   // Phòng ban — lọc, đếm, phân trang ở MÁY CHỦ (06/10/2026). Kiểu vắng trước đây lọc trên trình
   // duyệt trong 200 phiếu đã tải và chỉ khi suy được ca; nay máy chủ suy theo ca mặc định.
   const [locTab, setLocTabGoc] = useLocTab<LocDiMuon>({
-    man: MAN_CHAM_CONG, tienToUrl: "dm", moc: MOC_DM, mocMacDinh: "tao", ttMacDinh: "pending",
+    man: MAN_CHAM_CONG, tienToUrl: "dm", moc: MOC_DM, mocMacDinh: "tao", ttMacDinh: "",
     locTrong: LOC_DM_TRONG, locTuUrl: locDiMuonTuUrl, locLenUrl: locDiMuonLenUrl,
   });
   const [qPage, setQPage] = useState(1);
@@ -961,7 +912,6 @@ export function LateEarlyTab({
   const setLocTab = (t: typeof locTab) => {
     setLocTabGoc(t);
     setQPage(1);
-    setSelected(new Set());
   };
   const dieuKien = useDieuKienDiMuon(canApprove);
   const statusFilter = locTab.tt;
@@ -971,11 +921,8 @@ export function LateEarlyTab({
     status_filter: statusFilter || undefined,
   });
   const luotTai = useRef(0);
-  const [pendingCount, setPendingCount] = useState(0);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
   const [creating, setCreating] = useState<null | "mine" | "for">(null);
   const [editing, setEditing] = useState<LateEarlyRequest | null>(null);
-  const [rejecting, setRejecting] = useState<null | number[]>(null);
   // 2 state lỗi RIÊNG — dùng chung một `err` thì lỗi tab này hiện ở tab kia.
   const [errMine, setErrMine] = useState<string | null>(null);
   const [errQueue, setErrQueue] = useState<string | null>(null);
@@ -1048,10 +995,6 @@ export function LateEarlyTab({
         .finally(() => {
           if (luot === luotTai.current) setQDangTai(false);
         });
-      api.lateEarly
-        .summary(token)
-        .then((s) => setPendingCount(s.pending_in_scope ?? 0))
-        .catch(() => undefined);
     }
     // Hạ badge sidebar + chuông NGAY sau mỗi lần load (không bắt người dùng đổi màn).
     api.lateEarly.markSeen(token).catch(() => undefined);
@@ -1080,28 +1023,11 @@ export function LateEarlyTab({
   // Máy chủ đã lọc sẵn (kể cả Kiểu vắng) — bảng hiện đúng trang máy chủ trả.
   const queueRows = queue;
 
-  const selectable = useMemo(
-    () =>
-      new Set(
-        (queueRows ?? [])
-          .filter((r) => r.status === "pending")
-          .map((r) => r.id),
-      ),
-    [queueRows],
-  );
-  const picked = useMemo(
-    () => [...selected].filter((id) => selectable.has(id)),
-    [selected, selectable],
-  );
-
-  function toggle(id: number) {
-    setSelected((s) => {
-      const next = new Set(s);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
+  const { don, mo, dong, taiLai } = useDonMo<LateEarlyRequest>(token, "late-early", openDonId, navSeq);
+  useEffect(() => { taiLai(); }, [eventTick, taiLai]);
+  useEffect(() => {
+    if (openDonId) setSub(canApprove ? "queue" : "mine");
+  }, [openDonId, navSeq, canApprove]);
 
   async function run(fn: () => Promise<unknown>, scope: "mine" | "queue") {
     const setErr = scope === "mine" ? setErrMine : setErrQueue;
@@ -1109,8 +1035,8 @@ export function LateEarlyTab({
     setOkMsg(null);
     try {
       await fn();
-      setSelected(new Set());
       load();
+      taiLai();
     } catch (e) {
       setErr(elErr(e));
     }
@@ -1138,7 +1064,7 @@ export function LateEarlyTab({
             className={`np-seg__btn ${sub === "queue" ? "is-active" : ""}`}
             onClick={() => setSub("queue")}
           >
-            Duyệt phiếu{pendingCount ? ` (${pendingCount})` : ""}
+            Tất cả phiếu
           </button>
         )}
       </div>
@@ -1205,10 +1131,8 @@ export function LateEarlyTab({
               rows={mine}
               shiftFor={shiftForMine}
               showEmployee={false}
-              selectable={false}
               showDecision
-              selected={selected}
-              onToggle={toggle}
+              onRowClick={mo}
               actions={(r) =>
                 r.status === "pending" || r.status === "approved" ? (
                   <>
@@ -1248,6 +1172,9 @@ export function LateEarlyTab({
               onLoc={setLocTab}
             />
             <span className="el-toolbar-grow" />
+            {onMoCongViec && (
+              <button type="button" className="btn btn--secondary" onClick={onMoCongViec}>Đơn chờ bạn duyệt</button>
+            )}
             <button
               className="btn btn--primary"
               onClick={() => setCreating("for")}
@@ -1267,80 +1194,22 @@ export function LateEarlyTab({
             <div className="banner banner--error el-stack">{errQueue}</div>
           )}
 
-          {picked.length > 0 && (
-            <div className="cc-bulk-actions-floating">
-              <span className="cc-bulk-label">
-                Đã chọn {picked.length} phiếu
-              </span>
-              <div className="cc-bulk-btn-group">
-                <button
-                  className="btn btn--primary cc-btn-approve"
-                  onClick={() =>
-                    run(() => api.lateEarly.bulkApprove(token, picked), "queue")
-                  }
-                >
-                  ✓ Duyệt {picked.length}
-                </button>
-                <button
-                  className="btn btn--ghost cc-btn-reject"
-                  onClick={() => setRejecting(picked)}
-                >
-                  ✕ Từ chối {picked.length}
-                </button>
-                <button
-                  className="btn btn--ghost"
-                  onClick={() => setSelected(new Set())}
-                >
-                  Bỏ chọn
-                </button>
-              </div>
-            </div>
-          )}
-
           {queueRows === null ? (
             <EmptyState trangThai="dang-tai" inline nhanTai="Đang tải phiếu…" />
           ) : queueRows.length === 0 ? (
             <div className="el-empty">
               <p className="el-empty__title">
-                {statusFilter === "pending"
-                  ? "Không có phiếu nào chờ bạn duyệt."
-                  : "Không có phiếu nào khớp bộ lọc."}
+                {statusFilter ? "Không có phiếu nào khớp bộ lọc." : "Chưa có phiếu nào trong phạm vi của bạn."}
               </p>
-              {statusFilter === "pending" ? (
-                <p className="el-empty__hint">
-                  Chọn tab <b>Tất cả</b> để xem phiếu đã xử lý.
-                </p>
-              ) : null}
             </div>
           ) : (
             <ElTable
               rows={queueRows}
               shiftFor={shiftFor}
               showEmployee
-              selectable
               showDecision={showDecision}
-              selected={selected}
-              onToggle={toggle}
-              actions={(r) =>
-                r.status === "pending" ? (
-                  <div className="cc-approve-actions-cell">
-                    <button
-                      className="btn btn--primary cc-btn-approve"
-                      onClick={() =>
-                        run(() => api.lateEarly.approve(token, r.id), "queue")
-                      }
-                    >
-                      Duyệt
-                    </button>
-                    <button
-                      className="btn btn--ghost cc-btn-reject"
-                      onClick={() => setRejecting([r.id])}
-                    >
-                      Từ chối
-                    </button>
-                  </div>
-                ) : null
-              }
+              onRowClick={mo}
+              actions={() => null}
             />
           )}
           {!errQueue && qTotal > 0 && (
@@ -1356,8 +1225,7 @@ export function LateEarlyTab({
                 setQSize(n);
                 setQPage(1);
               }}
-              ghiChu={qTotal > qSize ? "duyệt hàng loạt chỉ áp cho trang đang xem" : undefined}
-              ariaLabel="Phân trang phiếu đi muộn về sớm cần duyệt"
+              ariaLabel="Phân trang phiếu đi muộn về sớm"
             />
           )}
         </>
@@ -1381,6 +1249,7 @@ export function LateEarlyTab({
             setEditing(null);
             setOkMsg(msg);
             load();
+            taiLai();
           }}
           onOpenExisting={(r) => {
             setCreating(null);
@@ -1390,21 +1259,26 @@ export function LateEarlyTab({
         />
       )}
 
-      {rejecting && (
-        <ElRejectModal
-          count={rejecting.length}
-          onClose={() => setRejecting(null)}
-          onConfirm={(note) => {
-            const ids = rejecting;
-            setRejecting(null);
-            run(
-              () =>
-                ids.length > 1
-                  ? api.lateEarly.bulkReject(token, ids, note)
-                  : api.lateEarly.reject(token, ids[0], note),
-              "queue",
-            );
-          }}
+      {don && (
+        <NganDonDiMuon
+          token={token}
+          don={don}
+          onDong={dong}
+          onThayDoi={() => { load(); taiLai(); }}
+          nut={(rutDuoc) => sub === "mine" ? (
+            <>
+              {don.status === "pending" && (
+                <button type="button" className="btn btn--secondary" onClick={() => setEditing(don)}>Sửa phiếu</button>
+              )}
+              {/* Đầu ngăn đã có Rút lại thì không nhắc thêm nút hủy. */}
+              {(don.status === "approved" || (don.status === "pending" && !rutDuoc)) && (
+                <button type="button" className="btn btn--secondary"
+                  onClick={() => run(() => api.lateEarly.cancel(token, don.id), "mine")}>
+                  Hủy phiếu
+                </button>
+              )}
+            </>
+          ) : null}
         />
       )}
     </div>
