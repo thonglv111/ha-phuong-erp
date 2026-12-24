@@ -48,11 +48,11 @@ const tenGon = (ten: string) => ten.trim().split(/\s+/).slice(-2).join(" ");
 
 /** Chữ nhỏ cạnh dải người: sau mình còn ai, hay đơn đang đợi ai. */
 export function ghiDuongDi(d: DongBang, che: CheDoDuyet): string {
-  if (che === "sent") {
+  // Đã gửi hay đã xử lý: đơn còn đang đợi ai thì nói đang ở đâu.
+  if (che !== "waiting") {
     const dang = d.steps.find((b) => b.status === "current");
-    return dang?.who?.name ? `chờ ${tenGon(dang.who.name)}` : "";
+    return dang?.who?.name ? `đang chờ ${tenGon(dang.who.name)}` : "";
   }
-  if (che === "handled") return "";
   const sau = d.steps.find((b) => b.status === "later");
   return sau?.who?.name ? `rồi tới ${tenGon(sau.who.name)}` : "bạn là cuối";
 }

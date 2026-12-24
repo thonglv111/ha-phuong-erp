@@ -1,6 +1,6 @@
 // Công việc › Duyệt, theo `approvals-tab.tsx` của qt-mold: chờ tôi duyệt, tôi đã gửi, đã xong. Máy chủ lọc,
 // sắp và chia trang. Duyệt chờ 5 giây như mọi nơi. Khung tab chừa chỗ cho "Việc của tôi" và "Việc phòng".
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Clock, MoreVertical, X } from "lucide-react";
 
 import { duyetViecApi, type ChiTietViec } from "../../api/duyetViec";
@@ -10,7 +10,7 @@ import {
 import { useAuth } from "../../auth/useAuth";
 import type { NavParams } from "../../components/AppShell";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { ChuoiNguoi } from "../../components/duyet/ChuoiNguoi";
+import { AnhNguoi, ChuoiNguoi } from "../../components/duyet/ChuoiNguoi";
 import { duyetSau5Giay, useDangChoDuyet, useKhiDuyetXong } from "../../components/duyet/HoanDuyet";
 import { HopDuyetNhieu } from "../../components/duyet/HopDuyetNhieu";
 import { HopTraLai, type DongCanSua } from "../../components/duyet/HopTraLai";
@@ -24,6 +24,7 @@ import { PopoverO } from "../../components/PopoverO";
 import { Select } from "../../components/Select";
 import { nhacHopThu, SU_KIEN_HOP_THU } from "../../lib/demHopThu";
 import { phatToast } from "../../lib/toastNoi";
+import { useLaDienThoai } from "../../utils/dienThoai";
 import { money } from "../../utils/format";
 import { useDebounced } from "../../utils/useDebounced";
 import { NganViec } from "../hop-thu/NganDoc";
@@ -44,27 +45,42 @@ const COT: Record<CheDoDuyet, Cot[]> = {
   waiting: [
     { key: "chungTu", label: "Chứng từ", coDinh: true, sap: "number" },
     { key: "tien", label: "Tổng tiền", w: 116, so: true },
-    { key: "nguoiGui", label: "Người gửi", w: 140, sap: "sender" },
-    { key: "duong", label: "Đi qua ai", w: 200 },
-    { key: "tuoi", label: "Đã chờ", w: 96, sap: "time" },
-    { key: "quyet", label: "Quyết định", w: 150 },
+    { key: "nguoiGui", label: "Người gửi", w: 190, sap: "sender" },
+    { key: "duong", label: "Đi qua ai", w: 256 },
+    { key: "tuoi", label: "Đã chờ", w: 104, sap: "time" },
+    { key: "quyet", label: "Quyết định", w: 148 },
   ],
   sent: [
     { key: "chungTu", label: "Chứng từ", coDinh: true, sap: "number" },
     { key: "tien", label: "Tổng tiền", w: 116, so: true },
-    { key: "duong", label: "Đi qua ai", w: 230 },
+    { key: "duong", label: "Đi qua ai", w: 280 },
     { key: "tuoi", label: "Gửi lúc", w: 108, sap: "time" },
     { key: "tinhTrang", label: "Tình trạng", w: 120 },
   ],
   handled: [
     { key: "chungTu", label: "Chứng từ", coDinh: true, sap: "number" },
     { key: "tien", label: "Tổng tiền", w: 116, so: true },
-    { key: "nguoiGui", label: "Người gửi", w: 140, sap: "sender" },
-    { key: "duong", label: "Đi qua ai", w: 200 },
+    { key: "nguoiGui", label: "Người gửi", w: 190, sap: "sender" },
+    { key: "duong", label: "Đi qua ai", w: 280 },
     { key: "tuoi", label: "Xong lúc", w: 108, sap: "time" },
     { key: "tinhTrang", label: "Kết quả", w: 120 },
   ],
 };
+
+/** Màn hẹp hơn 1200px: thu cột để không phải cuộn ngang mới thấy nút Duyệt; chữ thừa cắt đuôi. */
+const RONG_HEP: Record<string, number> = { tien: 112, nguoiGui: 174, duong: 200, tuoi: 100, quyet: 144, tinhTrang: 120 };
+const MQ_HEP = "(max-width: 1199px)";
+
+function useManHep(): boolean {
+  return useSyncExternalStore(
+    (bao) => {
+      const m = window.matchMedia?.(MQ_HEP);
+      m?.addEventListener("change", bao);
+      return () => m?.removeEventListener("change", bao);
+    },
+    () => window.matchMedia?.(MQ_HEP).matches ?? false,
+  );
+}
 
 const TRONG: Record<CheDoDuyet, string> = {
   waiting: "Không có đơn nào chờ bạn duyệt.",
@@ -101,6 +117,8 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
   const [hopUyQuyen, setHopUyQuyen] = useState(false);
   const luoi = useCauHinhLuoi(`${MAN}-${che}`);
   const dangCho = useDangChoDuyet();
+  const laDT = useLaDienThoai();
+  const manHep = useManHep();
 
   const taiLai = useCallback(() => setNhip((n) => n + 1), []);
 
@@ -153,7 +171,16 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
   const chonDuoc = che === "waiting" ? rows.filter(duyetDuoc) : [];
   const daChon = chonDuoc.filter((d) => chon.has(maDong(d)));
   const cotDay = COT[che];
-  const cot = luoi.rongHien(luoi.xep(cotDay).filter((c) => !luoi.an.has(c.key)));
+  const cot = luoi.rongHien(luoi.xep(cotDay)
+    .filter((c) => !luoi.an.has(c.key))
+    .map((c) => {
+      // Ngoài tab Chờ tôi duyệt không có ô tick và cột Quyết định, nên dải người được rộng hơn.
+      const hep = manHep ? (c.key === "duong" && che !== "waiting" ? (che === "sent" ? 280 : 256) : RONG_HEP[c.key]) : undefined;
+      return hep ? { ...c, w: hep } : c;
+    }));
+  // Điện thoại: nút ba chấm đứng chung ô với Mở, Duyệt (hoặc với chip trạng thái), không chiếm một hàng.
+  const oKemMenu = che === "waiting" ? "quyet" : "tinhTrang";
+  const menuTrong = laDT && cot.some((c) => c.key === oKemMenu);
   const coLoc = !!(q.trim() || loai || (che === "waiting" && tre) || (che !== "waiting" && tinhTrang));
   const dem = du?.counts;
   // Đơn đang trong 5 giây chờ không tính vào chân bảng.
@@ -211,6 +238,13 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
     }
   }
 
+  const nutMenu = (d: DongBang) => (
+    <button type="button" className="cv-ba" aria-label={`Thao tác ${tenDong(d)}`} aria-haspopup="menu"
+      onClick={(e) => { e.stopPropagation(); setMenu({ anchor: e.currentTarget, dong: d }); }}>
+      <MoreVertical size={16} aria-hidden="true" />
+    </button>
+  );
+
   function o(d: DongBang, key: string): ReactNode {
     switch (key) {
       case "chungTu":
@@ -228,12 +262,17 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
       case "tien":
         return d.amount === null ? "" : money(d.amount);
       case "nguoiGui":
-        return d.submitter?.name ?? "";
+        return d.submitter ? (
+          <span className="cv-gui" title={d.submitter.name ?? ""}>
+            <AnhNguoi nguoi={d.submitter} />
+            <span>{d.submitter.name}</span>
+          </span>
+        ) : "";
       case "duong":
         return (
           <span className="cv-duong">
             <ChuoiNguoi buoc={d.steps} />
-            <span className="lds-mu">{ghiDuongDi(d, che)}</span>
+            <span className="lds-mu cv-duong__ghi" title={ghiDuongDi(d, che)}>{ghiDuongDi(d, che)}</span>
           </span>
         );
       case "tuoi":
@@ -245,7 +284,12 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
         return d.createdAt ? tuoi(d.createdAt, bayGio) : "";
       case "tinhTrang": {
         const t = (che === "sent" ? TINH_TRANG_GUI : TINH_TRANG_XONG)[d.status];
-        return t ? <ChipTT mau={t.mau}>{t.chu}</ChipTT> : "";
+        return (
+          <span className="cv-tt">
+            {t && <ChipTT mau={t.mau}>{t.chu}</ChipTT>}
+            {menuTrong && nutMenu(d)}
+          </span>
+        );
       }
       case "quyet":
         return (
@@ -254,6 +298,7 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
             {duyetDuoc(d) && (
               <button type="button" className="btn cv-duyet" onClick={() => void duyet([d])}>Duyệt</button>
             )}
+            {menuTrong && nutMenu(d)}
           </span>
         );
       default:
@@ -315,7 +360,7 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
               <button type="button" className="btn btn--secondary" onClick={() => setChon(new Set())}>Bỏ chọn</button>
             </span>
           )}
-          <ChonCot cot={cotDay} {...luoi.chonCot} />
+          {!laDT && <ChonCot cot={cotDay} {...luoi.chonCot} />}
         </div>
       </section>
 
@@ -342,7 +387,7 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
               <colgroup>
                 {che === "waiting" && <col style={{ width: 40 }} />}
                 {cot.map((c) => <col key={c.key} style={c.w ? { width: c.w } : undefined} />)}
-                <col style={{ width: 48 }} />
+                {!menuTrong && <col style={{ width: 48 }} />}
               </colgroup>
               <thead>
                 <tr>
@@ -361,7 +406,7 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
                       {luoi.keo(c.key)}
                     </th>
                   ))}
-                  <th aria-label="Thao tác" />
+                  {!menuTrong && <th aria-label="Thao tác" />}
                 </tr>
               </thead>
               <tbody>
@@ -381,14 +426,15 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
                       </td>
                     )}
                     {cot.map((c) => (
-                      <td key={c.key} className={c.so ? "n" : c.key === "chungTu" ? "lead" : undefined}>{o(d, c.key)}</td>
+                      // Vai trên thẻ điện thoại: tiền không in đậm, chip trạng thái lên góc, nút xuống chân.
+                      <td key={c.key} className={c.so ? "n" : c.key === "chungTu" ? "lead" : undefined}
+                        data-vai-the={c.key === "tien" ? "" : c.key === "quyet" ? "nut" : c.key === "tinhTrang" ? "tt" : undefined}>
+                        {o(d, c.key)}
+                      </td>
                     ))}
-                    <td className="cv-menu" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" className="cv-ba" aria-label={`Thao tác ${tenDong(d)}`} aria-haspopup="menu"
-                        onClick={(e) => setMenu({ anchor: e.currentTarget, dong: d })}>
-                        <MoreVertical size={16} aria-hidden="true" />
-                      </button>
-                    </td>
+                    {!menuTrong && (
+                      <td className="cv-menu" onClick={(e) => e.stopPropagation()}>{nutMenu(d)}</td>
+                    )}
                   </tr>
                 ))}
               </tbody>

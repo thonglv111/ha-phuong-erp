@@ -14,14 +14,20 @@
 .cv-dong { cursor: pointer; }
 .cv-g th.cv-tick, .cv-g td.cv-tick, .cv-g td.cv-menu { padding: 0; overflow: visible; text-align: center; text-overflow: clip; }
 .cv-ct { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 2px; }
-.cv-ct__ten { display: flex; flex-wrap: wrap; min-width: 0; max-width: 100%; column-gap: 8px; }
+.cv-ct__ten { display: flex; min-width: 0; max-width: 100%; gap: 8px; }
 .cv-ct__ten > span:first-child { flex: none; }
-.cv-ct__ai { color: var(--ash-2); overflow-wrap: anywhere; }
+.cv-ct__ai { min-width: 0; overflow: hidden; color: var(--ash-2); text-overflow: ellipsis; white-space: nowrap; }
 .cv-ma { padding: 0; border: 0; background: none; color: var(--tt-xanh-fg); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 .cv-ma:hover { text-decoration: underline; }
-.cv-duong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.cv-g tbody td { white-space: normal; }
-.cv-g tbody td.n { white-space: nowrap; }
+.cv-duong { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.cv-duong__ghi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-gui { display: flex; min-width: 0; align-items: center; gap: 8px; }
+.cv-gui > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-tt { display: inline-flex; align-items: center; gap: 4px; }
+/* Màn hẹp (không phải điện thoại): bớt đệm ô để tiền và tên người không bị cắt. */
+@media (min-width: 640px) and (max-width: 1199px) {
+  :root:root .cv table.cv-g tr > :is(th, td) { padding-inline: 8px; }
+}
 .cv-tre { display: inline-flex; align-items: center; gap: 4px; color: var(--tt-do-fg); white-space: nowrap; }
 .cv-quyet { display: inline-flex; gap: 6px; }
 .cv-quyet .btn { min-height: 30px; padding-inline: 14px; }
@@ -38,8 +44,13 @@
   .cv-quyet .btn, .cv-ba, .cv-loc-tre, .cv-lo .btn, .cv-tab button { min-height: 44px; }
   .cv-ba { width: 44px; }
   .cv-ma { min-height: 44px; }
-  .cv-ct__ten { flex-direction: column; }
+  .cv-ct__ten { flex-direction: column; gap: 0; }
+  .cv-ct__ai { white-space: normal; }
+  .cv-duong { flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; }
+  .cv-lo { width: 100%; flex-wrap: nowrap; }
 }
 
-/* Tên chứng từ chữ thường kể cả khi ô thành tiêu đề thẻ ở điện thoại. */
+/* Tiêu đề thẻ ở điện thoại: chữ thường, loại chứng từ màu chữ chính, đối tác màu phụ. */
 .cv .cv-g td .cv-ct span, .cv .cv-g td .cv-ct button { font-weight: 400; }
+.cv .cv-g td .cv-ct__ten > span:first-child { color: var(--ink); }
+.cv .cv-g td .cv-ct__ten > .cv-ct__ai { color: var(--ash-2); }
