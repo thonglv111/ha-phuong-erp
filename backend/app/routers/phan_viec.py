@@ -72,7 +72,7 @@ class NhieuViec(BaseModel):
 
 
 class TraLai(BaseModel):
-    reason: str = ""
+    reason: str = Field(default="", max_length=500)
 
 
 class TachMon(BaseModel):

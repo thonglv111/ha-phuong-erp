@@ -15,7 +15,7 @@ from app.realtime import hub
 from app.repositories.rbac_repo import DepartmentRepository
 from app.services import chuong_thong_bao
 from app.services.phan_viec import may, thong_bao
-from tests.phan_viec.test_api_phan_viec import _ban, _bao_gia
+from tests.phan_viec.test_api_phan_viec import _ban, _bao_gia, _h
 from tests.phan_viec.test_may_viec import _lam, _mot, _nguoi, _nhan, _sua
 from tests.test_sales_invoices_api import _sales_order
 
@@ -208,3 +208,16 @@ def test_xong_ngay_trong_cung_lan_luu_thi_khong_co_viec_va_khong_tin(client):
         bg.status = "converted_to_order"
         db.commit()
     assert _tin() == []
+
+
+def test_ly_do_tra_lai_dai_con_du_trong_viec_va_lich_su_qua_han_muc_thi_tu_choi(client):
+    n = _ban()
+    bid = _bao_gia("BG-TB-10")
+    v = _mot("lap_don_ban", bid)
+    _lam(may.chia, v.id, n["truong"], n["a"])
+    ly_do = "Thiếu bản vẽ khuôn, khách chưa gửi màu. " * 12
+    assert client.post(f"/api/phan-viec/items/{v.id}/return", json={"reason": "x" * 501}, headers=_h(n["a"])).status_code == 422
+    assert client.post(f"/api/phan-viec/items/{v.id}/return", json={"reason": ly_do}, headers=_h(n["a"])).status_code == 200
+    kq = client.get(f"/api/phan-viec/items/{v.id}", headers=_h(n["truong"])).json()
+    assert kq["item"]["note"] == ly_do.strip()
+    assert [h["detail"] for h in kq["history"] if h["code"] == "phan_viec_tra_lai"] == ["Lý do: " + ly_do.strip()]
