@@ -6,10 +6,11 @@ import pathlib
 from datetime import date, datetime, timezone
 
 import pytest
-from sqlalchemy import event, select
+from sqlalchemy import event, func, select
 
 from app.db import SessionLocal
 from app.models.attendance import APERIOD_LOCKED, AttendancePeriod
+from app.models.audit import AuditLog
 from app.models.duyet import DuyetLuot, DuyetViec
 from app.models.leave import LeaveRequest
 from app.models.overtime import OvertimeRequest
@@ -24,7 +25,7 @@ from app.repositories.overtime_repo import OvertimeRepository
 from app.repositories.yeu_cau_huy_repo import YeuCauHuyRepository
 from app.services.attendance_service import AttendanceService
 from app.services.calendar_service import CalendarService
-from app.services.duyet import dang_ky
+from app.services.duyet import dang_ky, may
 from tests.duyet.luong_nhan_su import gui_don
 from tests.test_leaves_api import _admin_token, _h, _link_admin_employee, _make_type
 
@@ -291,3 +292,54 @@ def test_doc_mot_don_theo_quyen(client):
         assert client.get(f"/api/{duong}/999999", headers=h).status_code == 404
     assert client.get("/api/leaves/me", headers=h).status_code == 200
 
+
+
+@pytest.mark.parametrize("khoa", NAM_LOAI)
+def test_duyet_tu_choi_rut_ghi_dung_ma_nhat_ky(client, khoa):
+    """Mã nhật ký của duyệt, từ chối, rút giữ nguyên như trước khi đơn đi qua bộ máy duyệt."""
+    token = _admin_token(client)
+    loai_nghi = _make_type(client, token)
+    eid = _link_admin_employee(client, token)
+    xin_huy = khoa.startswith("huy_")
+    goc = khoa.removeprefix("huy_")
+    ten = {"nghi_phep": "leave", "tang_ca": "overtime", "di_muon": "late_early"}[goc]
+
+    def tao(db, i: int) -> int:
+        ngay = date(2027, 4, 5 + i)
+        trang = "approved" if xin_huy else "pending"
+        if goc == "nghi_phep":
+            don = LeaveRepository(db).create_request(employee_id=eid, leave_type_id=loai_nghi, start_date=ngay,
+                                                     end_date=ngay, days=1, status=trang)
+        elif goc == "tang_ca":
+            don = OvertimeRepository(db).create_request(employee_id=eid, work_date=ngay, from_minute=1080,
+                                                        to_minute=1200, status=trang)
+        else:
+            don = LateEarlyRepository(db).create_request(employee_id=eid, work_date=ngay, from_minute=480,
+                                                         to_minute=510, status=trang)
+        if not xin_huy:
+            return don.id
+        return YeuCauHuyRepository(db).create(loai=goc, request_id=don.id, employee_id=eid, ly_do="đổi lịch",
+                                              trang_thai="cho").id
+
+    ma = [_db(lambda db, i=i: tao(db, i)) for i in range(3)]
+    for i in ma:
+        gui_don(khoa, i)
+
+    def quyet(db, i: int, duyet: bool):
+        admin = db.scalars(select(User).where(User.username == "admin")).one()
+        may.quyet(db, may.viec_cua(db, khoa, [i], admin.id)[i], actor=admin, duyet=duyet, y_kien="được")
+        db.commit()
+
+    def ma_moi(lam) -> set[str]:
+        cu = _db(lambda db: db.scalar(select(func.max(AuditLog.id))) or 0)
+        lam()
+        return _db(lambda db: set(db.scalars(select(AuditLog.action).where(AuditLog.id > cu))))
+
+    def rut():
+        r = client.post(f"/api/duyet/documents/{khoa}/{ma[2]}/withdraw", json={}, headers=_h(token))
+        assert r.status_code < 300, r.text
+
+    dau = f"{ten}_cancel_request" if xin_huy else ten
+    assert ma_moi(lambda: _db(lambda db: quyet(db, ma[0], True))) == {f"{dau}_approved"}
+    assert ma_moi(lambda: _db(lambda db: quyet(db, ma[1], False))) == {f"{dau}_rejected"}
+    assert ma_moi(rut) == {f"{dau}_withdrawn" if xin_huy else f"{dau}_cancelled"}
