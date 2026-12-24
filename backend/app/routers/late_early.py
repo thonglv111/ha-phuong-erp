@@ -255,7 +255,11 @@ def create_for_employee(body: LateEarlyRequestForIn, svc: Service, employees: Em
                                scope=_scope(authz, user))
     except LateEarlyError as exc:
         _raise(exc)
-    _notify_decision(r, employees, "approved", user.id)
+    if r.status == "approved":
+        _notify_decision(r, employees, "approved", user.id)
+    else:
+        _notify_pending_changed()
+        _cham_cho_duyet(r, employees, user.id)
     return _resolve(employees, leaves, [r])[0]
 
 

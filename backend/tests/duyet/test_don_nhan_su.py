@@ -1,0 +1,215 @@
+"""Đơn nhân sự đi qua bộ máy duyệt: một cửa đổi trạng thái, số công / phép ra như trước, chốt lúc duyệt."""
+from __future__ import annotations
+
+import ast
+import pathlib
+from datetime import date, datetime, timezone
+
+import pytest
+from sqlalchemy import select
+
+from app.db import SessionLocal
+from app.models.attendance import APERIOD_LOCKED, AttendancePeriod
+from app.models.duyet import DuyetLuot, DuyetViec
+from app.models.leave import LeaveRequest
+from app.models.overtime import OvertimeRequest
+from app.models.user import User
+from app.repositories.attendance_repo import AttendanceRepository
+from app.repositories.audit_repo import AuditLogRepository
+from app.repositories.calendar_repo import CalendarRepository
+from app.repositories.employee_repo import EmployeeRepository
+from app.repositories.late_early_repo import LateEarlyRepository
+from app.repositories.leave_repo import LeaveRepository
+from app.repositories.overtime_repo import OvertimeRepository
+from app.services.attendance_service import AttendanceService
+from app.services.calendar_service import CalendarService
+from app.services.duyet import dang_ky
+from tests.duyet.luong_nhan_su import gui_don
+from tests.test_leaves_api import _admin_token, _h, _link_admin_employee, _make_type
+
+APP = pathlib.Path(__file__).resolve().parents[2] / "app"
+NAM_LOAI = ("nghi_phep", "huy_nghi_phep", "tang_ca", "huy_tang_ca", "di_muon")
+# Thứ Hai tới Thứ Năm trong tương lai (ngày làm việc, xin hủy được).
+THU_HAI, THU_BA, THU_TU = date(2027, 3, 1), date(2027, 3, 2), date(2027, 3, 3)
+
+
+@pytest.fixture
+def luong_don_nhan_su() -> bool:
+    return True
+
+
+def _db(ham):
+    db = SessionLocal()
+    try:
+        return ham(db)
+    finally:
+        db.close()
+
+
+def _luot(khoa: str, ban_ghi_id: int) -> list[str]:
+    return _db(lambda db: [x.trang_thai for x in db.scalars(
+        select(DuyetLuot).where(DuyetLuot.loai == khoa, DuyetLuot.ban_ghi_id == ban_ghi_id)
+        .order_by(DuyetLuot.vong))])
+
+
+def _nv(client, token, ten: str) -> int:
+    from tests.test_duyet_dung_pham_vi_api import _emp
+
+    return _emp(client, token, name=ten, dept="Sản xuất")
+
+
+def _don_nghi(client, token, loai: int, ngay: date) -> dict:
+    body = {"leave_type_id": loai, "start_date": ngay.isoformat(), "end_date": ngay.isoformat()}
+    r = client.post("/api/leaves", json=body, headers=_h(token))
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_chi_cac_loai_duyet_moi_doi_trang_thai_duyet():
+    """Quét mã: ngoài `services/duyet/loai/`, không chỗ nào gán `approved` / `rejected` cho đơn."""
+    cam = {"STATUS_APPROVED", "STATUS_REJECTED", "TT_DONG_Y", "TT_GIU_NGUYEN"}
+    tep = [APP / "services" / f"{x}_service.py" for x in ("leave", "overtime", "late_early")]
+    tep += [APP / "routers" / f"{x}.py" for x in ("leaves", "overtime", "late_early")]
+    vi_pham = []
+    for f in tep:
+        for ham in [n for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))) if isinstance(n, ast.FunctionDef)]:
+            # Hủy thẳng đơn đã duyệt ghi một dòng "đã đồng ý hủy" để giữ lý do: không phải duyệt.
+            if ham.name == "cancel":
+                continue
+            for n in ast.walk(ham):
+                if not isinstance(n, ast.Call):
+                    continue
+                for kw in n.keywords:
+                    if kw.arg in ("status", "trang_thai") and any(
+                            isinstance(x, ast.Name) and x.id in cam for x in ast.walk(kw.value)):
+                        # Đếm và lọc danh sách truyền `status=` để ĐỌC, không phải ghi.
+                        ten = n.func.attr if isinstance(n.func, ast.Attribute) else ""
+                        if ten.startswith(("create", "update")):
+                            vi_pham.append(f"{f.name}:{n.lineno}")
+    assert vi_pham == []
+
+
+def test_nam_loai_co_du_phan(client):
+    token = _admin_token(client)
+    loai_nghi = _make_type(client, token)
+    eid = _link_admin_employee(client, token)
+    np = _don_nghi(client, token, loai_nghi, THU_HAI)["id"]
+    tc = client.post("/api/overtime/me", json={"work_date": THU_BA.isoformat(), "from_minute": 1080,
+                                              "to_minute": 1200, "reason": "gấp"}, headers=_h(token)).json()["id"]
+    dm = client.post("/api/late-early/me", json={"work_date": THU_TU.isoformat(), "from_minute": 480,
+                                                "to_minute": 510, "reason": "kẹt xe"}, headers=_h(token))
+    assert dm.status_code == 201, dm.text
+    ma = {"nghi_phep": np, "tang_ca": tc, "di_muon": dm.json()["id"]}
+
+    def kiem(db):
+        admin = db.scalars(select(User).where(User.username == "admin")).one()
+        for khoa, i in ma.items():
+            loai = dang_ky.lay(khoa)
+            obj = loai.doc_dong(db, i)
+            assert loai.doc_nhieu(db, [i])[i].dung_ten_id == admin.id
+            assert loai.xem_duoc_nhieu(db, admin, [i, 999999]) == {i}
+            assert loai.lap_duoc(db, admin)
+            tom = loai.tom_tat(db, obj, admin)
+            assert tom["party"] and tom["facts"] and tom["open"]["nav"]
+            assert set(loai.doc(db, obj).gia_tri) == {t.ten for t in loai.truong}
+            assert loai.mau_thu(db, 5)[0]["id"] == str(i)
+        for khoa in NAM_LOAI:
+            assert dang_ky.lay(khoa).trang_thai()["states"]
+    _db(kiem)
+    assert eid
+
+
+def test_huy_va_sua_dong_luot_cu(client):
+    token = _admin_token(client)
+    _link_admin_employee(client, token)
+    than = {"work_date": THU_BA.isoformat(), "from_minute": 1080, "to_minute": 1200, "reason": "gấp"}
+    rid = client.post("/api/overtime/me", json=than, headers=_h(token)).json()["id"]
+    assert _luot("tang_ca", rid) == ["running"]
+
+    r = client.put(f"/api/overtime/{rid}", json={**than, "to_minute": 1260}, headers=_h(token))
+    assert r.status_code == 200 and r.json()["status"] == "pending", r.text
+    assert _luot("tang_ca", rid) == ["cancelled", "running"]
+
+    assert client.post(f"/api/overtime/{rid}/cancel", headers=_h(token)).status_code == 200
+    assert _luot("tang_ca", rid) == ["cancelled", "cancelled"]
+    assert _db(lambda db: db.scalars(select(DuyetViec).where(DuyetViec.trang_thai == "pending")).all()) == []
+
+
+def test_ky_cong_chot_luc_dang_cho_thi_duyet_bi_chan_don_giu_nguyen(client):
+    token = _admin_token(client)
+    loai = _make_type(client, token)
+    _link_admin_employee(client, token)
+    rid = _don_nghi(client, token, loai, THU_HAI)["id"]
+
+    def chot(db):
+        db.add(AttendancePeriod(year=THU_HAI.year, month=THU_HAI.month, status=APERIOD_LOCKED))
+        db.commit()
+    _db(chot)
+
+    r = client.post(f"/api/leaves/{rid}/approve", json={}, headers=_h(token))
+    assert r.status_code == 400 and "đã chốt" in r.json()["detail"], r.text
+    assert _db(lambda db: db.get(LeaveRequest, rid).status) == "pending"
+    assert _luot("nghi_phep", rid) == ["running"]
+    assert _db(lambda db: len(db.scalars(select(DuyetViec).where(
+        DuyetViec.loai == "nghi_phep", DuyetViec.trang_thai == "pending")).all())) > 0
+
+
+def test_duyet_o_hop_thu_cung_doi_don_va_nguoi_sau_khong_duyet_lai(client):
+    token = _admin_token(client)
+    loai = _make_type(client, token)
+    _link_admin_employee(client, token)
+    rid = _don_nghi(client, token, loai, THU_HAI)["id"]
+    viec = _db(lambda db: {v.nguoi_id: v.id for v in db.scalars(select(DuyetViec).where(
+        DuyetViec.loai == "nghi_phep", DuyetViec.trang_thai == "pending"))})
+    admin = _db(lambda db: db.scalars(select(User.id).where(User.username == "admin")).one())
+
+    r = client.post(f"/api/duyet/tasks/{viec[admin]}/approve", json={}, headers=_h(token))
+    assert r.status_code == 200, r.text
+    assert _db(lambda db: db.get(LeaveRequest, rid).status) == "approved"
+    assert _db(lambda db: db.get(LeaveRequest, rid).decided_by) == admin
+    # Đơn đã xong: nút cũ trên màn đơn không duyệt lần hai.
+    assert client.post(f"/api/leaves/{rid}/approve", json={}, headers=_h(token)).status_code == 400
+
+
+def _cong(db, eid: int) -> dict:
+    """Số công / tăng ca / miễn phạt mà bảng lương đọc cho một người, tháng 3/2027."""
+    svc = AttendanceService(
+        AttendanceRepository(db), EmployeeRepository(db), AuditLogRepository(db),
+        leaves=LeaveRepository(db), overtime=OvertimeRepository(db), late_early=LateEarlyRepository(db),
+        calendar=CalendarService(CalendarRepository(db), AuditLogRepository(db)))
+    return svc.metrics_map(THU_HAI.year, THU_HAI.month).get(eid, {})
+
+
+@pytest.mark.parametrize("loai_don", ["nghi_phep", "tang_ca"])
+def test_so_cong_va_phep_ra_nhu_ghi_thang_truoc_day(client, loai_don):
+    """Hai người giống hệt nhau: một đơn duyệt qua bộ máy, một đơn ghi thẳng cột như `_decide` cũ."""
+    token = _admin_token(client)
+    loai = _make_type(client, token)
+    moi, cu = _nv(client, token, "Duyệt qua luồng"), _nv(client, token, "Ghi thẳng như cũ")
+    admin = _db(lambda db: db.scalars(select(User.id).where(User.username == "admin")).one())
+
+    if loai_don == "nghi_phep":
+        # Màn đơn nghỉ không lập hộ: ghi đơn chờ cho người này rồi gửi duyệt như đơn tự lập.
+        rid = _db(lambda db: LeaveRepository(db).create_request(
+            employee_id=moi, leave_type_id=loai, start_date=THU_HAI, end_date=THU_HAI, days=1,
+            status="pending", created_by=None).id)
+        gui_don("nghi_phep", rid)
+        assert client.post(f"/api/leaves/{rid}/approve", json={}, headers=_h(token)).status_code == 200
+        dong = LeaveRequest(employee_id=cu, leave_type_id=loai, start_date=THU_HAI, end_date=THU_HAI, days=1)
+    else:
+        r = client.post("/api/overtime", json={"employee_id": moi, "work_date": THU_HAI.isoformat(),
+                                              "from_minute": 1080, "to_minute": 1200}, headers=_h(token))
+        assert r.status_code == 201 and r.json()["status"] == "approved", r.text
+        dong = OvertimeRequest(employee_id=cu, work_date=THU_HAI, from_minute=1080, to_minute=1200)
+
+    def ghi_thang(db):
+        dong.status, dong.decided_by, dong.decided_at = "approved", admin, datetime.now(timezone.utc)
+        db.add(dong)
+        db.commit()
+    _db(ghi_thang)
+
+    assert _db(lambda db: _cong(db, moi)) == _db(lambda db: _cong(db, cu))
+    if loai_don == "nghi_phep":
+        def phep(db, eid):
+            return sum(x.days for x in LeaveRepository(db).list_for_quota(eid, loai, THU_HAI.year))
+        assert _db(lambda db: phep(db, moi)) == _db(lambda db: phep(db, cu)) == 1

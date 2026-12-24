@@ -55,7 +55,7 @@ from app.main import app  # noqa: E402
 
 
 @pytest.fixture
-def client():
+def client(luong_don_nhan_su):
     # The in-memory SQLite DB is shared across the whole session (StaticPool keeps the
     # single connection alive). Wipe the schema before each test so mutating tests (e.g.
     # change-password, lock user) can't leak seeded state into later tests.
@@ -65,7 +65,19 @@ def client():
     _anh_da_seed().backup(_sqlite_that())
     # `with TestClient` triggers the lifespan (init_db + seed_all).
     with TestClient(app) as c:
+        # Đơn nhân sự đi qua quy trình duyệt: không có luồng thì gửi là xong ngay, nên test dựng luồng
+        # như bản đang chạy sẽ có (tests/duyet/luong_nhan_su.py).
+        if luong_don_nhan_su:
+            from tests.duyet.luong_nhan_su import dung_luong_nhan_su
+
+            dung_luong_nhan_su()
         yield c
+
+
+@pytest.fixture
+def luong_don_nhan_su() -> bool:
+    """Dựng sẵn luồng duyệt đơn nhân sự; `tests/duyet` tắt vì tự dựng luồng cho từng ca."""
+    return True
 
 
 @pytest.fixture(autouse=True)

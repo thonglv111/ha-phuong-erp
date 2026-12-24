@@ -306,7 +306,11 @@ def create_for_employee(body: OvertimeRequestForIn, svc: Service, employees: Emp
                                auto_approve=True, scope=_scope(authz, user))
     except OvertimeError as exc:
         _raise(exc)
-    _notify_decision(r, employees, "approved", user.id)
+    if r.status == "approved":
+        _notify_decision(r, employees, "approved", user.id)
+    else:
+        _notify_pending_changed()
+        _cham_cho_duyet(r, employees, "tang_ca_moi", user.id)
     return _resolve(employees, [r], svc)[0]
 
 

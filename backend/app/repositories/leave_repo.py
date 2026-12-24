@@ -59,21 +59,31 @@ class LeaveRepository:
 
     # --- leave_requests -----------------------------------------------------
 
-    def create_request(self, **fields) -> LeaveRequest:
+    def create_request(self, *, commit: bool = True, **fields) -> LeaveRequest:
         r = LeaveRequest(**fields)
         self.db.add(r)
-        self.db.commit()
-        self.db.refresh(r)
+        if commit:
+            self.db.commit()
+            self.db.refresh(r)
+        else:
+            self.db.flush()
         return r
+
+    def khoa_don(self, request_id: int) -> LeaveRequest | None:
+        """`SELECT ... FOR UPDATE`: đơn gốc sắp bị sửa khi đồng ý hủy."""
+        return self.db.get(LeaveRequest, request_id, with_for_update=True, populate_existing=True)
 
     def get_request(self, request_id: int) -> LeaveRequest | None:
         return self.db.get(LeaveRequest, request_id)
 
-    def update_request(self, r: LeaveRequest, **fields) -> LeaveRequest:
+    def update_request(self, r: LeaveRequest, *, commit: bool = True, **fields) -> LeaveRequest:
         for key, value in fields.items():
             setattr(r, key, value)
-        self.db.commit()
-        self.db.refresh(r)
+        if commit:
+            self.db.commit()
+            self.db.refresh(r)
+        else:
+            self.db.flush()
         return r
 
     def list_all(self, *, status: str | None = None, limit: int = 200) -> list[LeaveRequest]:
