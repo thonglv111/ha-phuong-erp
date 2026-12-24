@@ -1192,7 +1192,7 @@ def _xlsx_response(content: bytes, filename: str) -> Response:
     )
 
 
-@router.get("/kcs/cong-doan", response_model=KcsCongDoanLocListOut)
+@router.get("/kcs/cong-doan", response_model=KcsCongDoanLocListOut, dependencies=[Depends(chan_khi_tat(KCS))])
 def cong_doan_loc_kcs(
     db: Annotated[Session, Depends(get_db)],
     _user: Annotated[User, Depends(require_quyen_to("read", ("kcs", "read")))],
@@ -1202,7 +1202,7 @@ def cong_doan_loc_kcs(
     return {"items": kcs_bao_cao.cong_doan_loc(db)}
 
 
-@router.get("/kcs/bao-cao", response_model=KcsBaoCaoOut)
+@router.get("/kcs/bao-cao", response_model=KcsBaoCaoOut, dependencies=[Depends(chan_khi_tat(KCS))])
 def bao_cao_kcs(
     db: Annotated[Session, Depends(get_db)],
     authz: Authz,
@@ -1324,7 +1324,7 @@ def gui_nhap_kho(
 
 
 # --- ĐÓNG LỆNH (KCS bấm tay — spec 2026-09-29-dong-lenh-thu-cong-design.md) ------------------
-@router.get("/kcs/nhom/{nhom_id}/dong", response_model=DongLenhTinhTrangOut)
+@router.get("/kcs/nhom/{nhom_id}/dong", response_model=DongLenhTinhTrangOut, dependencies=[Depends(chan_khi_tat(KCS))])
 def tinh_trang_dong_lenh(
     nhom_id: int,
     db: Annotated[Session, Depends(get_db)],

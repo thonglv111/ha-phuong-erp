@@ -44,7 +44,7 @@ from ..schemas.loc_danh_sach import LuaChonLoc
 from ..services.san_xuat.vat_tu_de_nghi import can_luc_hien_thi
 from pydantic import BaseModel, Field
 
-from ..phan_he import GIAO_HANG, tat
+from ..phan_he import GIAO_HANG, chan_khi_tat, tat
 from ..schemas.delivery import (
     DeliveryLineIn,
     DeNghiKhoHangOut,
@@ -1351,7 +1351,12 @@ def dinh_kem_xoa(trip_id: int, attachment_id: int, svc: Service, db: Db, authz: 
 #
 # Gate `luong` HOẶC `phong_ban`: khối khoán km nằm ở màn Cấu hình lương (quyền `luong`), nhưng vẫn
 # nhận `phong_ban` để không phá luồng cũ / người quản phòng ban.
-@router.get("/departments/{dept_id}/khoan-km-pct", response_model=KhoanKmPctOut)
+# Cấu hình khoán km chỉ có nghĩa khi bản cài dùng Giao hàng: phân hệ tắt thì cả khối trả 404, kể cả người
+# vào bằng ô Lương / Phòng ban (24/12/2026).
+_KHI_CO_GIAO_HANG = [Depends(chan_khi_tat(GIAO_HANG))]
+
+
+@router.get("/departments/{dept_id}/khoan-km-pct", response_model=KhoanKmPctOut, dependencies=_KHI_CO_GIAO_HANG)
 def khoan_km_pct(
     dept_id: int, svc: Service,
     _: Annotated[User, Depends(require_any_permission(("luong", "view_salary"),
@@ -1362,7 +1367,7 @@ def khoan_km_pct(
     return KhoanKmPctOut(pct_tai_xe=tx, pct_phu_xe=px)
 
 
-@router.put("/departments/{dept_id}/khoan-km-pct", response_model=KhoanKmPctOut)
+@router.put("/departments/{dept_id}/khoan-km-pct", response_model=KhoanKmPctOut, dependencies=_KHI_CO_GIAO_HANG)
 def ghi_khoan_km_pct(
     dept_id: int, body: KhoanKmPctIn, svc: Service, db: Db,
     _: Annotated[User, Depends(require_any_permission(("luong", "update"),
@@ -1387,7 +1392,7 @@ _DOC_MUC = require_any_permission(("luong", "view_salary"), ("luong", "update"),
 _GHI_MUC = require_any_permission(("luong", "update"), ("phong_ban", "update"))
 
 
-@router.get("/muc-khoan-km", response_model=MucKmListOut)
+@router.get("/muc-khoan-km", response_model=MucKmListOut, dependencies=_KHI_CO_GIAO_HANG)
 def danh_sach_muc(svc: Service, _: Annotated[User, Depends(_DOC_MUC)]) -> MucKmListOut:
     return MucKmListOut(items=[MucKmOut(**m) for m in svc.danh_sach_muc()])
 
@@ -1415,7 +1420,7 @@ def _tom_tat_bac(items: list[dict]) -> str:
     return "; ".join(ra)
 
 
-@router.post("/muc-khoan-km", response_model=MucKmListOut, status_code=201)
+@router.post("/muc-khoan-km", response_model=MucKmListOut, status_code=201, dependencies=_KHI_CO_GIAO_HANG)
 def tao_muc(body: MucKmIn, svc: Service, db: Db,
             user: Annotated[User, Depends(_GHI_MUC)]) -> MucKmListOut:
     try:
@@ -1428,7 +1433,7 @@ def tao_muc(body: MucKmIn, svc: Service, db: Db,
     return MucKmListOut(items=[MucKmOut(**m) for m in svc.danh_sach_muc()])
 
 
-@router.put("/muc-khoan-km/{muc_id}", response_model=MucKmListOut)
+@router.put("/muc-khoan-km/{muc_id}", response_model=MucKmListOut, dependencies=_KHI_CO_GIAO_HANG)
 def sua_muc(muc_id: int, body: MucKmSua, svc: Service, db: Db,
             user: Annotated[User, Depends(_GHI_MUC)]) -> MucKmListOut:
     cu = svc._muc_repo().get(muc_id)
@@ -1454,7 +1459,7 @@ def sua_muc(muc_id: int, body: MucKmSua, svc: Service, db: Db,
     return MucKmListOut(items=[MucKmOut(**m) for m in svc.danh_sach_muc()])
 
 
-@router.delete("/muc-khoan-km/{muc_id}", response_model=MucKmListOut)
+@router.delete("/muc-khoan-km/{muc_id}", response_model=MucKmListOut, dependencies=_KHI_CO_GIAO_HANG)
 def xoa_muc(muc_id: int, svc: Service, db: Db,
             user: Annotated[User, Depends(_GHI_MUC)]) -> MucKmListOut:
     cu = svc._muc_repo().get(muc_id)
@@ -1469,7 +1474,7 @@ def xoa_muc(muc_id: int, svc: Service, db: Db,
     return MucKmListOut(items=[MucKmOut(**m) for m in svc.danh_sach_muc()])
 
 
-@router.put("/muc-khoan-km/{muc_id}/bac", response_model=MucKmListOut)
+@router.put("/muc-khoan-km/{muc_id}/bac", response_model=MucKmListOut, dependencies=_KHI_CO_GIAO_HANG)
 def ghi_bac_muc(muc_id: int, body: MucKmBracketsIn, svc: Service, db: Db,
                 user: Annotated[User, Depends(_GHI_MUC)]) -> MucKmListOut:
     """Ghi bảng bậc của một mức. Hết tham số phòng ban (14/09/2026): bậc thuộc về MỨC."""

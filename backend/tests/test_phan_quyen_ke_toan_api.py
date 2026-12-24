@@ -20,7 +20,9 @@ MAN_KE_TOAN = (
     ("Phiếu thu", "phieu_thu", "/api/accounting/payment-receipts"),
     ("Công nợ phải trả", "cong_no_phai_tra", "/api/accounting/payables"),
     ("Công nợ phải thu", "cong_no_phai_thu", "/api/accounting/receivables"),
-    ("Tài khoản ngân hàng", "tk_ngan_hang", "/api/accounting/company-bank-accounts"),
+    # Danh sách trần mở cho cả người lập phiếu chọn tài khoản (24/12/2026), nên soi đường số liệu của màn.
+    ("Tài khoản ngân hàng", "tk_ngan_hang",
+     "/api/accounting/company-bank-accounts/thong-ke?tu_ngay=2026-12-01&den_ngay=2026-12-24"),
     # "Báo cáo" tách khỏi hai khoá công nợ ở trên (chủ chốt 04/09/2026: "báo cáo đó là một module
     # riêng mà") — `/khoa-so/ky` không đòi query bắt buộc, khớp khuôn "chỉ cần đúng quyền" của
     # sáu dòng kia.

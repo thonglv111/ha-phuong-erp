@@ -186,12 +186,6 @@ _NHAN_SUA_DON = {
 
 
 
-def _che_gia_von_tm(order, out):
-    """Dòng đơn thương mại không mang giá vốn ra màn đơn bán (xem `_money`)."""
-    if order.source_type == SOURCE_THUONG_MAI:
-        out.cost_snapshot = None
-    return out
-
 class OrderService:
     def __init__(
         self,
@@ -243,32 +237,22 @@ class OrderService:
         if agg is None:
             total = self.repo.line_total_sum(order.id)
             total_with_vat = self.repo.total_with_vat(order.id)
-            order_cost = self.repo.order_cost_sum(order.id)
         else:
             # Đơn không có dòng nào thì vắng mặt trong map → mặc định ĐÚNG như bản lẻ.
             total = agg.get("total")
             total_with_vat = agg.get("total_with_vat", 0)
-            order_cost = agg.get("order_cost")
-        # Đơn thương mại: giá vốn là giá nhập lô kho thực xuất — chỉ đường `/api/thuong-mai` trả ra,
-        # gác theo ô Xem giá thành của Kho. Màn đơn bán không mang số này.
-        if order.source_type == SOURCE_THUONG_MAI:
-            order_cost = None
+        # Giá vốn và biên KHÔNG đi theo màn đơn bán (24/12/2026): không màn nào hiện, mà ô Xem đơn không
+        # phải ô xem giá vốn. Đơn thương mại đọc giá vốn ở `/api/thuong-mai`, gác theo Xem giá thành của Kho.
         # V5: cọc đọc từ phiếu thu THẬT (Kế toán) — Σ PaymentReceipt(order, source=đơn, received).
         if received is None:
             received = self.accounting_repo.received_deposit_sum(order.id)
         required = coc_phai_thu(order.deposit_pct, order.deposit_amount, total_with_vat)
-        # biên: chỉ khi có giá vốn (cost_basis=quote) + có total
-        margin = None
-        if order.cost_basis == COST_BASIS_QUOTE and order_cost is not None and total:
-            margin = round((total - order_cost) * 100 / total)
         return dict(
             total=total,
             total_with_vat=total_with_vat,
-            order_cost=order_cost,
             deposit_received=received,
             deposit_required=required,
             deposit_ok=(required == 0) or (received >= required),
-            margin_pct=margin,
         )
 
     def _confirm_gate(self, order: Order) -> tuple[bool, list[str]]:
@@ -418,7 +402,7 @@ class OrderService:
             # Truyền số tiền ĐÃ TÍNH ở trên: để trống thì `_row` gọi `_money` lần nữa ⇒ bốn câu SUM
             # chạy hai lần mỗi lần mở ngăn đơn (13/10/2026).
             **self._row(order, cust_name, None if khach_chua_gan else names.get(order.sale_user_id), q_code,
-                        agg={k: m[k] for k in ("total", "total_with_vat", "order_cost")},
+                        agg={k: m[k] for k in ("total", "total_with_vat")},
                         received=m["deposit_received"], refunded=da_tra_lai,
                         tien_khach=tien_khach).model_dump(),
             quotation_version=order.quotation_version,
@@ -433,8 +417,6 @@ class OrderService:
             production_note=order.production_note,
             vat_pct_estimate=order.vat_pct_estimate,
             lines=self._dong_don(order),
-            order_cost=m["order_cost"],
-            margin_pct=m["margin_pct"],
             cancel_reason=order.cancel_reason,
             cancel_fault=order.cancel_fault,
             deposits=deposits,
@@ -452,7 +434,7 @@ class OrderService:
         ma = self.repo.ma_thanh_pham(ln.thanh_pham_id for ln in order.lines)
         out = []
         for ln in order.lines:
-            d = _che_gia_von_tm(order, OrderLineOut.model_validate(ln))
+            d = OrderLineOut.model_validate(ln)
             d.ma_thanh_pham = ma.get(ln.thanh_pham_id) if ln.thanh_pham_id else None
             out.append(d)
         return out

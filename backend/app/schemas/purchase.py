@@ -119,7 +119,9 @@ class SupplierItemRow(BaseModel):
     kho_rong: int = 0
     kho_dai: int = 0
     unit: str
-    unit_price: int
+    #: None = người xem không được xem giá (`routers/purchases._che_gia_ncc`). Cùng luật: `gia_quy_doi`,
+    #: `SupplierRow.credit_limit`.
+    unit_price: int | None = None
     vat_percent: float
     # Phải phơi ra: ô chọn NCC ở form phiếu mua lọc theo cờ này. Không có nó thì giao diện mời một
     # NCC đã ngưng bán mặt hàng đó, người dùng chọn xong mới bị backend từ chối — bẫy.
@@ -152,7 +154,7 @@ class SupplierRow(BaseModel):
     contact_name: str | None = None
     supplier_group: str | None = None
     payment_terms: str | None = None
-    credit_limit: int = 0
+    credit_limit: int | None = 0
     credit_days: int | None = None
     debt_cutoff_day: int | None = None
     status: str
@@ -192,17 +194,6 @@ class SupplierTongQuanOut(BaseModel):
     dang_hop_tac: int
     tam_ngung: int
     nhom: list[SupplierNhomDem]
-
-
-class SupplierItemCatalogRow(BaseModel):
-    item_name: str
-    unit: str
-    supplier_count: int
-    min_unit_price: int
-
-
-class SupplierItemCatalogOut(BaseModel):
-    items: list[SupplierItemCatalogRow]
 
 
 # --- So giá NCC theo MẶT HÀNG GỐC (mg 0172) ----------------------------------

@@ -1613,9 +1613,6 @@ class PurchaseService:
 
         return {"items": items, "errors": errors, "total_rows": len(body)}
 
-    def list_supplier_item_catalog(self) -> list[dict]:
-        return self.suppliers.list_item_catalog()
-
     # --- department purchase requests -------------------------------------
 
     def list_department_requests(

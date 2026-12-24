@@ -46,9 +46,9 @@ from ..schemas.accounting import (
     CongNoKyRow,
     DonHangChoThuOut,
     TraLaiKhachChoChiOut,
-    CancelSalesInvoiceIn,
     CancelPaymentReceiptIn,
     CancelPaymentVoucherIn,
+    CompanyBankAccountChonOut,
     CompanyBankAccountIn,
     CompanyBankAccountOut,
     MarkPaymentReceiptReceivedIn,
@@ -79,7 +79,6 @@ from ..schemas.accounting import (
     LienHeLocCongNo,
     SalesInvoiceIn,
     SalesInvoiceListOut,
-    SalesInvoiceOut,
     SupplierBankAccountIn,
     SupplierBankAccountOut,
     TaiKhoanThongKeOut,
@@ -868,37 +867,19 @@ def create_sales_invoice() -> None:
     raise HTTPException(status_code=status.HTTP_410_GONE, detail="Ghi hóa đơn ở mục Hóa đơn bán.")
 
 
-@router.post(
-    "/api/accounting/sales-invoices/{invoice_id}/cancel",
-    response_model=SalesInvoiceOut,
-)
-def cancel_sales_invoice(
-    invoice_id: int,
-    payload: CancelSalesInvoiceIn,
-    svc: Annotated[AccountingService, Depends(get_accounting_service)],
-    user: Annotated[User, Depends(require_permission(MODULE_PT, "cancel"))],
-) -> SalesInvoiceOut:
-    try:
-        row = svc.cancel_sales_invoice(invoice_id, actor=user, reason=payload.reason)
-    except (AccountingValidationError, AccountingConflict, AccountingNotFound) as exc:
-        raise _map_error(exc) from None
-    _notify_accounting_changed(
-        row.get("order_code"),
-        event_type="sales_invoice_cancelled",
-        invoice_id=row.get("id"),
-        invoice_number=row.get("invoice_number"),
-    )
-    ban_hang_cho_thu_chi.bao_hang_cho(
-        svc.repo.db, svc.repo, actor_id=user.id, order_id=row.get("order_id"),
-        order_code=row.get("order_code"),
-    )
-    return SalesInvoiceOut(**row)
+def _dong_chon_tai_khoan(row) -> CompanyBankAccountChonOut:
+    return CompanyBankAccountChonOut.model_validate(row)
 
 
-@router.get("/api/accounting/company-bank-accounts", response_model=list[CompanyBankAccountOut])
+@router.get("/api/accounting/company-bank-accounts",
+            response_model=list[CompanyBankAccountOut] | list[CompanyBankAccountChonOut])
 def list_company_bank_accounts(
     svc: Annotated[AccountingService, Depends(get_accounting_service)],
-    _: Annotated[User, Depends(require_permission(MODULE_TKNH, "read"))],
+    # Form lập phiếu chi / phiếu thu chuyển khoản chọn tài khoản công ty từ đây (24/12/2026): thiếu ô
+    # Tài khoản ngân hàng thì chỉ nhận các trường của ô chọn, xem `_dong_chon_tai_khoan`.
+    user: Annotated[User, Depends(require_any_permission(
+        (MODULE_TKNH, "read"), (MODULE_PC, "read"), (MODULE_PT, "read")))],
+    authz: Annotated[AuthorizationService, Depends(get_authorization_service)],
     active_only: bool = Query(default=False),
     usage: str | None = Query(default=None),
     # Thanh lọc màn Tài khoản ngân hàng (06/10/2026): tên ngân hàng (khớp đúng) + trạng thái.
@@ -906,9 +887,10 @@ def list_company_bank_accounts(
     trang_thai: str | None = Query(default=None, pattern="^(dang_dung|ngung)$"),
 ):
     try:
-        return svc.list_company_accounts(
+        rows = svc.list_company_accounts(
             active_only=active_only, usage=usage, ngan_hang=ngan_hang, trang_thai=trang_thai,
         )
+        return rows if authz.can(user, MODULE_TKNH, "read") else [_dong_chon_tai_khoan(r) for r in rows]
     except (AccountingValidationError, AccountingConflict, AccountingNotFound) as exc:
         raise _map_error(exc) from None
 

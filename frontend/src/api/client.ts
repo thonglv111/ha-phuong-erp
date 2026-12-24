@@ -7771,13 +7771,6 @@ export interface SupplierRow {
   avg_late_days: number | null;
 }
 
-export interface SupplierItemCatalogRow {
-  item_name: string;
-  unit: string;
-  supplier_count: number;
-  min_unit_price: number;
-}
-
 /** Một mặt hàng ĐỌC ĐƯỢC từ file Excel — chưa vào DB, mới chỉ nạp vào form. */
 export interface SupplierItemImportRow {
   item_name: string;
@@ -9936,7 +9929,6 @@ export interface OrderLineOut {
   chiet_khau?: number | null;
   /** Tiền kê nằm trong `line_total` (giá bán sau kê) — chi lại sau khi khách trả đủ. null = đơn cũ. */
   ke_gia?: number | null;
-  cost_snapshot: number | null;
   phieu_thanh_phan_id: number | null;
   /** Mã thành phẩm của khách (TP-xxxxx) mà dòng sinh ra lúc chốt đơn; chưa chốt thì null. */
   ma_thanh_pham?: string | null;
@@ -10144,8 +10136,6 @@ export interface OrderDetail extends OrderRow {
   production_note: string | null;
   vat_pct_estimate: number;
   lines: OrderLineOut[];
-  order_cost: number | null;
-  margin_pct: number | null;
   cancel_reason: string | null;
   cancel_fault: string | null;
   deposits: OrderDepositReceipt[];   // V5: phiếu thu cọc THẬT (PaymentReceipt nguồn đơn)
@@ -16607,9 +16597,6 @@ export const api = {
         method: "PATCH",
       });
     },
-    itemCatalog(token: string): Promise<{ items: SupplierItemCatalogRow[] }> {
-      return authed<{ items: SupplierItemCatalogRow[] }>("/api/supplier-items/catalog", token);
-    },
     /** File mẫu bảng giá vật tư (blob URL). */
     itemsTemplateBlobUrl(token: string): Promise<string> {
       return blobUrl("/api/suppliers/items/template.xlsx", token);
@@ -17299,17 +17286,6 @@ export const api = {
         method: "POST",
         body: JSON.stringify(input),
       });
-    },
-    cancelSalesInvoice(
-      token: string,
-      invoiceId: number,
-      reason: string,
-    ): Promise<SalesInvoiceRow> {
-      return authed<SalesInvoiceRow>(
-        `/api/accounting/sales-invoices/${invoiceId}/cancel`,
-        token,
-        { method: "POST", body: JSON.stringify({ reason }) },
-      );
     },
     /** Hoá đơn kèm `order_id` = đúng PHẦN (chứng từ, đơn); chỉ `order_id` = cọc của đơn. */
     chiTietKhoanThu(token: string, khoan: { invoice_id: number; order_id?: number } | { order_id: number }): Promise<ChiTietKhoanThu> {
@@ -18223,23 +18199,6 @@ export const api = {
         return authed<void>(`/api/kho/phieu/${id}/attachments/${attachmentId}`, token, {
           method: "DELETE",
         });
-      },
-      /** Xuất Excel báo cáo tồn kho chi tiết (kế toán) — fetch as blob (bearer + refresh-aware). */
-      async exportXlsxBlobUrl(token: string, khoId?: number | null, conHang = true): Promise<string> {
-        const qs = new URLSearchParams();
-        if (khoId != null) qs.set("kho_id", String(khoId));
-        qs.set("con_hang", String(conHang));
-        const doFetch = (bearer: string) =>
-          fetch(`${BASE_URL}/api/kho/phieu/lo/export.xlsx?${qs.toString()}`, {
-            credentials: "include", cache: "no-store", headers: authHeader(bearer),
-          });
-        let resp = await doFetch(token);
-        if (resp.status === 401) {
-          const fresh = await refreshAccessToken();
-          if (fresh) resp = await doFetch(fresh);
-        }
-        if (!resp.ok) throw new ApiError(`Xuất tệp thất bại (mã ${resp.status}).`, resp.status);
-        return URL.createObjectURL(await resp.blob());
       },
     },
 

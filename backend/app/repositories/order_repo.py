@@ -325,16 +325,6 @@ class OrderRepository:
         ).scalar()
         return int(val or 0)
 
-    def order_cost_sum(self, order_id: int) -> int | None:
-        """Tổng giá vốn snapshot của đơn = Σ OrderLine.cost_snapshot (A2, soi biên). None nếu
-        MỌI dòng đều thiếu giá vốn (đơn cũ trước A2 / báo giá không có cost) → không soi được biên.
-        Dòng có cost + dòng None lẫn lộn: func.sum bỏ qua None → trả tổng phần có (chấp nhận được;
-        đơn A2 thật thì mọi dòng đều có cost)."""
-        val = self.db.execute(
-            select(func.sum(OrderLine.cost_snapshot)).where(OrderLine.order_id == order_id)
-        ).scalar()
-        return int(val) if val is not None else None
-
     def total_with_vat(self, order_id: int) -> int:
         """Tổng đơn GỒM VAT ước = Σ line_total·(1 + vat_pct_estimate/100) — base tính cọc (cọc là
         tiền mặt thật khách đưa, gồm VAT). Dòng chưa định giá (line_total NULL) bỏ qua như
@@ -466,13 +456,13 @@ class OrderRepository:
         return ra
 
     def money_sums(self, order_ids: list[int]) -> dict[int, dict]:
-        """Batch của `line_total_sum` + `total_with_vat` + `order_cost_sum` — MỘT câu cho cả trang.
+        """Batch của `line_total_sum` + `total_with_vat` — MỘT câu cho cả trang.
 
-        Màn danh sách trước đây gọi ba hàm lẻ đó cho TỪNG đơn (N+1: 3 câu × số dòng hiển thị).
+        Màn danh sách trước đây gọi hai hàm lẻ đó cho TỪNG đơn (N+1: 2 câu × số dòng hiển thị).
         Ở đây gom một câu `GROUP BY order_id`.
 
         Đơn KHÔNG có dòng nào sẽ vắng mặt trong map — caller phải mặc định đúng như bản lẻ:
-        `total=None`, `order_cost=None`, `total_with_vat=0`.
+        `total=None`, `total_with_vat=0`.
         """
         if not order_ids:
             return {}
@@ -481,18 +471,16 @@ class OrderRepository:
                 OrderLine.order_id,
                 func.sum(OrderLine.line_total),
                 func.sum(_line_total_with_vat()),
-                func.sum(OrderLine.cost_snapshot),
             )
             .where(OrderLine.order_id.in_(order_ids))
             .group_by(OrderLine.order_id)
         )
         out: dict[int, dict] = {}
-        for oid, total, with_vat, cost in self.db.execute(stmt):
+        for oid, total, with_vat in self.db.execute(stmt):
             out[int(oid)] = {
                 "total": int(total) if total is not None else None,
                 # //100 vì biểu thức nhân với (100 + vat_pct) — khớp total_with_vat() bản lẻ.
                 "total_with_vat": int(with_vat) // 100 if with_vat is not None else 0,
-                "order_cost": int(cost) if cost is not None else None,
             }
         return out
 

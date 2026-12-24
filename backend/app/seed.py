@@ -308,6 +308,10 @@ def _full(scope: str, *, can_approve_exception: bool = False) -> dict:
         # giao_hang (mg 0199) — hai tab đặc quyền của màn Giao hàng.
         can_plan=True,
         can_view_drivers=True,
+        # thue_gia_cong: ô Nhận hàng; san_xuat_xuong: ô Ghi sản lượng. Thiếu hai ô này thì DB trắng dựng
+        # ra vai Giám đốc không đủ quyền trên ma trận (24/12/2026).
+        can_handover=True,
+        can_record_output=True,
         # kcs (mg 0383): đóng nhóm thành phẩm khi còn việc chưa xong + mở lại.
         can_close_short=True,
     )

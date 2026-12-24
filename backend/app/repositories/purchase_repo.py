@@ -497,42 +497,6 @@ class SupplierRepository:
         self.db.refresh(supplier)
         return supplier
 
-    def list_item_catalog(self) -> list[dict]:
-        rows = list(
-            self.db.execute(
-                select(SupplierItem)
-                .join(Supplier, Supplier.id == SupplierItem.supplier_id)
-                .where(Supplier.status == SUPPLIER_ACTIVE)
-                .order_by(func.lower(SupplierItem.item_name), SupplierItem.unit_price.asc(), SupplierItem.id.asc())
-            ).scalars()
-        )
-        grouped: dict[str, dict] = {}
-        suppliers_by_key: dict[str, set[int]] = {}
-        for row in rows:
-            key = (row.item_name or "").strip().lower()
-            if not key:
-                continue
-            current = grouped.get(key)
-            if current is None:
-                grouped[key] = {
-                    "item_name": row.item_name,
-                    "unit": row.unit,
-                    "min_unit_price": int(row.unit_price),
-                }
-                suppliers_by_key[key] = set()
-            elif int(row.unit_price) < int(current["min_unit_price"]):
-                current["min_unit_price"] = int(row.unit_price)
-                current["unit"] = row.unit
-                current["item_name"] = row.item_name
-            suppliers_by_key[key].add(row.supplier_id)
-        return [
-            {
-                **value,
-                "supplier_count": len(suppliers_by_key[key]),
-            }
-            for key, value in grouped.items()
-        ]
-
     def items_for_hang(self, hang_loai: str, hang_id: int, *,
                        kho_rong: int = 0, kho_dai: int = 0) -> list[tuple]:
         """Mọi dòng bảng-giá đang bán MỘT mặt hàng gốc, kèm NCC — nguồn của bảng so giá (mg 0172).

@@ -44,7 +44,7 @@ def _thu_hd(client, h, hd_id: int, tien: int) -> dict:
 
 
 def _huy_hd(client, h, hd_id: int):
-    return client.post(f"/api/accounting/sales-invoices/{hd_id}/cancel",
+    return client.post(f"/api/hoa-don-ban/{hd_id}/huy",
                        json={"reason": "Sai thông tin"}, headers=h)
 
 

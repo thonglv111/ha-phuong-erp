@@ -1342,9 +1342,9 @@ const PHAM_VI_CHO_PHEP: Record<string, Scope[]> = {
 //: Khai theo CẶP `khoá:cột` từ 24/09/2026 — trước đó chỉ khai tên cột, mà tên cột dùng chung giữa
 //: các màn: `can_lock` của Chấm công là "Chốt kỳ công" (đúng là phải toàn công ty) còn `can_lock`
 //: của Hồ sơ nhân sự là "Khoá / Mở tài khoản". Khai trần tên cột thì ô thứ hai bị làm mờ oan.
-//: ⚠️ (rà soát 05/10/2026) Bốn ô tài khoản của Hồ sơ nhân sự hiện KHÔNG bị máy chủ giới hạn theo
-//: phạm vi (`routers/rbac.py`, `user_admin_service.py`) — "Cả phòng" vẫn đụng được mọi tài khoản.
-//: Lỗ hổng chờ vá ở máy chủ, đừng dựa vào phạm vi ở đây.
+//: Bốn ô tài khoản của Hồ sơ nhân sự (đặt lại mật khẩu, gán vai, khoá, thu hồi phiên) KHÔNG giới
+//: hạn theo phạm vi: chủ chốt người giữ các ô đó là được tin cậy. Phần XEM tài khoản, phiên và
+//: lịch sử thì máy chủ lọc theo phạm vi từ 24/12/2026 (`user_admin_service._trong_pham_vi`).
 const O_DOI_PHAM_VI_TOAN_CTY: ReadonlySet<string> = new Set([
   "cham_cong:can_manage_locations",
   "cham_cong:can_manage_shifts",
