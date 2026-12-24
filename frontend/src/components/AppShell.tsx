@@ -142,6 +142,7 @@ import { coQuyenBanTo, khoaBanTo } from "./appShellRealtime";
 import { nhacHopThu, useDemHopThu } from "../lib/demHopThu";
 import { khoaTonKho, xemKhoNao } from "../auth/quyenKho";
 import { docDeepLinkLsx, manCuaDeepLink, type LsxDeepLink } from "./appShellDeepLink";
+import { MAN_CONG_VIEC } from "../pages/nhan-su-luong/don/donMo";
 
 /** Tiền tố dòng quyền mục "Kế hoạch" của từng bộ phận (`services/quyen_ke_hoach.py`). */
 const KHOA_KE_HOACH = "ke_hoach_bp_";
@@ -179,6 +180,8 @@ export interface NavParams {
   openCustomerId?: number;
   /** Mở thẳng hồ sơ của đúng NCC này ở màn Nhà cung cấp (nút "Hồ sơ nhà cung cấp" ở Công nợ phải trả). */
   openSupplierId?: number;
+  /** Mở sẵn ngăn của một đơn trên màn Nghỉ phép / Tăng ca / Chấm công (Đi muộn về sớm). */
+  openDonId?: number;
   /** Liên thông: mở Chấm công / Nghỉ phép / Lương lọc theo đúng nhân viên này. */
   focusEmployeeId?: number;
   /** Liên thông từ Hồ sơ NV, nút "Đặt ca nền" (bản rà E6, 07/09/2026): mở Chấm công ở tab
@@ -1531,7 +1534,8 @@ export function AppShell() {
           />
         );
       case "nghi-phep":
-        return <NghiPhepPage onChanged={reloadBadges} focusEmployeeId={navParams?.focusEmployeeId} eventTick={tickCua("nhan_su")} />;
+        return <NghiPhepPage onChanged={reloadBadges} focusEmployeeId={navParams?.focusEmployeeId} eventTick={tickCua("nhan_su")}
+          openDonId={navParams?.openDonId} navSeq={navParams?.navSeq} onMoCongViec={() => navigate(MAN_CONG_VIEC)} />;
       case "tang-ca":
         // `eventTick` nhảy theo sự kiện nhóm nhân sự → bảng phiếu đang mở tự tải lại ngay khi bên kia
         // duyệt/từ chối/gửi phiếu (không chỉ nhảy badge).

@@ -3,9 +3,11 @@ import type React from "react";
 import type { LeaveType } from "../../../../api/client";
 import { Button } from "../../../../components/Button";
 import { ChonNgay } from "../../../../components/ChonNgay";
+import { DaiGuiDuyet, useXemTruoc } from "../../../../components/duyet/DaiGuiDuyet";
 import { CalendarPlus, Calendar, Clock, Info } from "lucide-react";
 
 export function LeaveRequestFormModal({
+  token,
   types,
   busy,
   error,
@@ -14,6 +16,7 @@ export function LeaveRequestFormModal({
   onClose,
   onSubmit,
 }: {
+  token: string;
   types: LeaveType[];
   busy: boolean;
   error: string | null;
@@ -36,6 +39,13 @@ export function LeaveRequestFormModal({
   }
 
   const selectedType = types.find((t) => t.id === form.leave_type_id);
+  // Đơn sẽ đi qua ai, thấy trước khi gửi.
+  const xemTruoc = useXemTruoc(token, "nghi_phep", {
+    giaTri: {
+      ...(soNgay !== null ? { so_ngay: soNgay } : {}),
+      ...(selectedType ? { loai_phep: String(selectedType.id), co_luong: selectedType.is_paid } : {}),
+    },
+  });
 
   return (
     <div className="ns-modal" role="dialog" aria-modal="true" aria-labelledby="leave-form-modal-title">
@@ -189,6 +199,8 @@ export function LeaveRequestFormModal({
               placeholder="vd: Về quê, khám bệnh…"
             />
           </div>
+
+          <DaiGuiDuyet xemTruoc={xemTruoc} />
 
           {/* Policy info callout card */}
           <div className="cc-policy-card">
