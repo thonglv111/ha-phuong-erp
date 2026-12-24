@@ -93,6 +93,8 @@ export interface StepNode {
   readonly resubmit: ResubmitMode;
   readonly allowAdd: boolean;
   readonly allowTransfer: boolean;
+  /** Bắt ghi ý kiến khi duyệt (chỉ ghi vào sơ đồ khi bật). */
+  readonly requireComment?: boolean;
 }
 
 export interface Branch {

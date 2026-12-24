@@ -173,7 +173,7 @@ const STEP_FIELDS: readonly (readonly [
   ['reject', (step) => [step.returnTo, step.returnStep ?? null]],
   ['resubmit', (step) => step.resubmit],
   ['whenEmpty', (step) => step.whenEmpty],
-  ['permissions', (step) => [step.allowAdd, step.allowTransfer]],
+  ['permissions', (step) => [step.allowAdd, step.allowTransfer, step.requireComment ?? false]],
 ];
 
 /** The settings of a node that differ between two versions of it. */

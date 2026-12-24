@@ -53,6 +53,8 @@ export interface VaiGiu {
   name: string;
   unit?: string | null;
   total: number;
+  /** Tên các phòng chưa ai giữ vai này. */
+  emptyUnits?: readonly string[];
   people: readonly {
     id: string;
     name: string;

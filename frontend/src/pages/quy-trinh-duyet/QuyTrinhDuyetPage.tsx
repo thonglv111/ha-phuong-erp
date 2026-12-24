@@ -6,6 +6,7 @@ import { useCan } from "../../auth/permissions";
 import { docThamSoMan, useDongBoUrl } from "../ke-toan/shared/urlMan";
 import { BangLuong } from "./BangLuong";
 import { DaiTab } from "./chung";
+import { TrangLuong } from "./luong/TrangLuong";
 import "./qtd.css";
 
 const MAN = "quy-trinh-duyet";
@@ -41,11 +42,7 @@ export function QuyTrinhDuyetPage() {
   });
 
   if (loai) {
-    return (
-      <main className="qtd qtd--luong">
-        <div className="qtd__trong">Đang dựng trang luồng {loai}.</div>
-      </main>
-    );
+    return <TrangLuong key={loai} loai={loai} suaDuoc={suaDuoc} onVe={() => setLoai(null)} />;
   }
 
   return (

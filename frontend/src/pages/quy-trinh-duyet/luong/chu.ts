@@ -1,0 +1,190 @@
+// Cách sơ đồ nói bằng lời: chữ trên thẻ, tên nhánh, câu của từng lỗi. Không để lộ mã hay tên trường.
+import type { RoleHolders, TruongLoai } from "../../../api/duyet";
+import type {
+  ApproverSource, ConditionNode, FlowCondition, FlowGraph, FlowIssue, ParallelNode, ReturnTarget, StepNode,
+} from "../../../lib/so-do-duyet/index.ts";
+import { soBuoc } from "./sua";
+
+export interface TenGoi {
+  nguoi: (id: string) => string;
+  vai: (id: string) => string;
+  phong: (id: string) => string;
+}
+
+export const soVi = (v: unknown): string =>
+  typeof v === "number" ? v.toLocaleString("vi-VN") : String(v ?? "");
+
+export const laSo = (t: TruongLoai | undefined) => t?.kind === "integer" || t?.kind === "decimal";
+export const laNgay = (t: TruongLoai | undefined) => t?.kind === "date" || t?.kind === "datetime";
+
+export const tenTruong = (truong: readonly TruongLoai[], name: string): string =>
+  truong.find((t) => t.name === name)?.title ?? "trường không còn dùng";
+
+/** Người duyệt nói gọn: "Trưởng đơn vị của người đứng tên", "Người giữ vai trò Giám đốc". */
+export function nguonNgan(s: ApproverSource, truong: readonly TruongLoai[], ten: TenGoi): string {
+  let cau: string;
+  switch (s.kind) {
+    case "head":
+      cau = s.level === 1 ? "Trưởng đơn vị" : s.level === 2 ? "Cấp trên" : s.level === 3 ? "Cấp trên nữa" : `Cấp trên bậc ${s.level}`;
+      break;
+    case "headChain": cau = "Lần lượt các trưởng đơn vị"; break;
+    case "unitHead": cau = s.unitId ? `Trưởng ${ten.phong(s.unitId)}` : "Trưởng một đơn vị"; break;
+    case "role": cau = s.role ? ten.vai(s.role) : "Chưa chọn vai trò"; break;
+    case "user": cau = s.userIds.length ? s.userIds.map(ten.nguoi).join(", ") : "Chưa chọn người"; break;
+    case "field": cau = s.field ? tenTruong(truong, s.field) : "Chưa chọn ô trên chứng từ"; break;
+  }
+  if (s.alsoRole) cau += ` kiêm ${ten.vai(s.alsoRole)}`;
+  return cau;
+}
+
+/** Dòng hai của thẻ: đúng tên nếu ra một người, không thì phạm vi của nguồn. */
+function ketQua(s: ApproverSource, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders): string {
+  switch (s.kind) {
+    case "user": return s.userIds.length ? s.userIds.map(ten.nguoi).join(", ") : "Chưa chọn người duyệt";
+    case "role": {
+      if (!s.role) return "Chưa chọn vai trò";
+      if (s.scope === "unit") return "Chỉ duyệt đơn phòng họ quản lý";
+      const v = giu[s.role];
+      if (v?.total === 1 && v.people[0]) return v.people[0].name;
+      return v && v.total > 1 ? `${v.total} người giữ vai trò này` : "Theo vai trò";
+    }
+    case "head": return "Của người đứng tên chứng từ";
+    case "headChain": return "Theo chuỗi trưởng đơn vị";
+    case "unitHead": return "Trưởng đơn vị đã chọn";
+    case "field": return s.field ? `Theo ô ${tenTruong(truong, s.field)}` : "Chưa chọn ô";
+  }
+}
+
+export const DICH_TU_CHOI: Record<ReturnTarget, string> = {
+  submitter: "Người lập",
+  previous: "Bước ngay trước",
+  step: "Một bước ở trên",
+  choose: "Để người từ chối chọn",
+  end: "Kết thúc, chứng từ hủy",
+};
+const DICH_NGAN: Record<ReturnTarget, string> = {
+  submitter: "Người lập", previous: "Bước trước", step: "Bước trên", choose: "Người từ chối chọn", end: "Hủy chứng từ",
+};
+
+export const TOAN_TU: Record<string, string> = {
+  eq: "là", ne: "khác", in: "thuộc một trong", gt: "lớn hơn", gte: "từ", lt: "nhỏ hơn", lte: "đến",
+  within: "thuộc đơn vị", empty: "để trống", notEmpty: "đã có",
+};
+
+export function giaTriChu(c: FlowCondition, truong: TruongLoai | undefined, ten: TenGoi): string {
+  const mot = (v: unknown): string => {
+    if (truong?.ref === "user") return ten.nguoi(String(v));
+    if (truong?.ref === "unit") return ten.phong(String(v));
+    const o = truong?.options?.find((x) => x.value === v);
+    if (o) return o.title;
+    if (truong?.kind === "boolean") return String(v) === "true" ? "Có" : "Không";
+    return soVi(v);
+  };
+  if (c.op === "empty" || c.op === "notEmpty") return "";
+  return Array.isArray(c.value) ? c.value.map(mot).join(" hoặc ") : mot(c.value);
+}
+
+export function cauDieuKien(c: FlowCondition, truong: readonly TruongLoai[], ten: TenGoi): string {
+  const t = truong.find((x) => x.name === c.field);
+  const ten_ = tenTruong(truong, c.field);
+  if (t?.kind === "boolean" && c.op === "eq") return String(c.value) === "true" ? ten_ : `Không ${ten_.toLocaleLowerCase("vi")}`;
+  return `${ten_} ${TOAN_TU[c.op] ?? ""} ${giaTriChu(c, t, ten)}`.trim();
+}
+
+export function tenNhanh(
+  node: ConditionNode | ParallelNode, index: number, truong: readonly TruongLoai[], ten: TenGoi,
+): string {
+  const nhanh = node.branches[index];
+  if (!nhanh) return "";
+  if (nhanh.label) return nhanh.label;
+  if (node.kind === "parallel") return `Nhánh ${index + 1}`;
+  if (node.rule.kind === "ranges") {
+    const moc = node.rule.bounds.map(soVi);
+    if (index === 0) return `Dưới ${moc[0]}`;
+    if (index >= moc.length) return `Từ ${moc[index - 1]} trở lên`;
+    return `Từ ${moc[index - 1]} đến dưới ${moc[index]}`;
+  }
+  if (index === node.branches.length - 1) return "Còn lại";
+  const when = node.branches[index]!.when ?? [];
+  return when.length ? when.map((c) => cauDieuKien(c, truong, ten)).join(" và ") : `Nhánh ${index + 1}`;
+}
+
+export interface ChuThe {
+  title: string;
+  who: string;
+  reject: string;
+}
+
+export interface MoTa {
+  buoc: (node: StepNode, so: number) => ChuThe;
+  re: (node: ConditionNode | ParallelNode) => { title: string; sub: string };
+  nhanh: (node: ConditionNode | ParallelNode, index: number) => string;
+  tenBuoc: (id: string | undefined) => string;
+  cauLoi: (issue: FlowIssue) => string;
+}
+
+const GIOI_HAN: Record<string, string> = {
+  nodes: "số khối", steps: "số bước", nesting: "số tầng lồng nhau", branches: "số nhánh",
+};
+
+export function taoMoTa(graph: FlowGraph, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders): MoTa {
+  const so = soBuoc(graph);
+  const tenBuoc = (id: string | undefined): string => {
+    const node = graph.nodes.find((n) => n.id === id);
+    if (node?.kind !== "step") return "";
+    return node.title || `Bước ${so.get(node.id) ?? ""}`;
+  };
+  return {
+    tenBuoc,
+    buoc: (node, thu) => {
+      const dau = node.who[0];
+      const them = node.who.length > 1 ? ` và ${node.who.length - 1} nguồn khác` : "";
+      const title = node.title || (dau ? nguonNgan(dau, truong, ten) + them : thu ? `Bước ${thu}` : "Bước mới");
+      const who = dau ? ketQua(dau, truong, ten, giu) + them : "Chưa chọn người duyệt";
+      const dich = node.returnTo === "step" ? `Bước ${tenBuoc(node.returnStep)}` : DICH_NGAN[node.returnTo];
+      const lai = node.returnTo === "end" ? "" : node.resubmit === "resume" ? ", gửi lại: tiếp từ bước này" : ", gửi lại: từ đầu";
+      return { title, who, reject: `Từ chối → ${dich}${lai}` };
+    },
+    re: (node) => ({
+      title: node.kind === "parallel" ? "Song song"
+        : node.rule.kind === "ranges" && node.rule.field ? `Xét ${tenTruong(truong, node.rule.field)}`
+          : "Theo điều kiện",
+      sub: `${node.branches.length} nhánh`,
+    }),
+    nhanh: (node, index) => tenNhanh(node, index, truong, ten),
+    cauLoi: (i) => {
+      const buoc = tenBuoc(i.node) || "Bước này";
+      const vai = Array.isArray(i.params?.roles)
+        ? (i.params.roles as string[]).map(ten.vai).join(", ")
+        : ten.vai(String(i.params?.role ?? ""));
+      switch (i.code) {
+        case "cycle": return "Luồng quay vòng, không bao giờ kết thúc.";
+        case "unreachable": return "Có khối không đi tới được từ điểm bắt đầu.";
+        case "deadEnd": return "Có đường không dẫn tới điểm kết thúc.";
+        case "badNesting": return "Các nhánh lồng nhau sai cách.";
+        case "noOtherwise": return "Nhánh cuối phải là \"Còn lại\".";
+        case "neverTaken": return "Có nhánh không bao giờ được chọn vì nhánh trên đã nhận hết.";
+        case "boundsOrder": return "Các mốc phải tăng dần.";
+        case "rangeField": return "Chưa chọn trường để chia nhánh.";
+        case "refuseWithSteps": return "Nhánh không cho gửi duyệt thì không cần có bước.";
+        case "noApprover": return `${buoc} chưa có người duyệt.`;
+        case "deadline": return "Hạn duyệt chưa hợp lý: nhắc phải sớm hơn hạn, và quá hạn cần có hạn.";
+        case "limit": return `Vượt giới hạn ${GIOI_HAN[String(i.params?.what)] ?? ""} (${String(i.params?.limit ?? "")}).`;
+        case "field": return "Có chỗ dùng trường không còn trong loại chứng từ này.";
+        case "roleNobody": return `Chưa ai giữ vai trò ${vai}.`;
+        case "earlyInParallel": return "Duyệt xong luôn trong nhánh song song làm các nhánh khác bị bỏ.";
+        case "returnTarget": return `${buoc} quay về một bước không nằm trên mọi đường tới nó.`;
+        case "roleEmpty": {
+          const thieu = Array.isArray(i.params?.units) ? (i.params.units as string[]).join(" và ") : "";
+          return thieu ? `Chưa ai giữ vai ${vai} ở phòng ${thieu}.` : `Chưa ai giữ vai ${vai}, bước này sẽ bị bỏ qua.`;
+        }
+        case "selfApprove": return `Người lập có thể tự duyệt ${buoc}.`;
+        case "twiceInRow": return "Hai bước liền nhau do cùng một người duyệt.";
+        case "quorumHigh": return `Số người cần duyệt (${String(i.params?.quorum)}) gần bằng số người có (${String(i.params?.people)}).`;
+        case "emptyBranch": return "Có nhánh còn trống, chứng từ đi qua mà không ai duyệt.";
+        case "sameBranches": return "Hai nhánh giống hệt nhau.";
+        default: return "Luồng có chỗ chưa đúng.";
+      }
+    },
+  };
+}

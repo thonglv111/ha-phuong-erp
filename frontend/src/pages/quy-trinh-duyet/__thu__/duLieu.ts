@@ -25,7 +25,7 @@ export const PHONG: PhongChon[] = [
   { id: "8", name: "Tổ Bế", depth: 2, headName: "Vũ Văn Khải" },
 ];
 
-export const VAI: Record<string, { name: string; unit: string; people: string[] }> = {
+export const VAI: Record<string, { name: string; unit: string; people: string[]; emptyUnits?: string[] }> = {
   "1": { name: "Giám đốc", unit: "Ban giám đốc", people: ["11"] },
   "2": { name: "Kế toán trưởng", unit: "Phòng Kế toán", people: ["12"] },
   "3": { name: "Trưởng phòng Kinh doanh", unit: "Phòng Kinh doanh", people: ["13", "14"] },
@@ -33,6 +33,8 @@ export const VAI: Record<string, { name: string; unit: string; people: string[] 
   "5": { name: "Chuyên viên Hành chính nhân sự", unit: "Phòng Hành chính nhân sự", people: ["16"] },
   "6": { name: "Tổ trưởng sản xuất", unit: "Khối sản xuất", people: ["17", "18"] },
   "7": { name: "Thủ quỹ", unit: "Phòng Kế toán", people: [] },
+  "8": { name: "Tổ trưởng SX", unit: "Tổ In", people: ["17"] },
+  "9": { name: "Tổ trưởng SX", unit: "Tổ Bế", people: ["18"] },
 };
 
 const PHONG_LAP: TruongLoai = { name: "phong", title: "Phòng người lập", kind: "string", ref: "unit" };

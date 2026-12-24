@@ -551,3 +551,27 @@ describe('nguồn người duyệt của SVN: scope và allowSelf', () => {
     expect(() => sources([{ kind: 'deputy', level: 1 }])).toThrow();
   });
 });
+
+describe('requireComment', () => {
+  const chuan = (requireComment: unknown) =>
+    normalizeGraph(
+      {
+        schema: 2,
+        nodes: [
+          { id: 'start', kind: 'start', next: 'a' },
+          { id: 'a', kind: 'step', next: 'end', title: 'Kế toán', who: [{ kind: 'role', role: '7' }], requireComment },
+          { id: 'end', kind: 'end' },
+        ],
+      },
+      { fields: {}, typeKey: 't' },
+    ).nodes[1];
+
+  it('chỉ ghi vào sơ đồ khi true', () => {
+    expect(chuan(true)).toHaveProperty('requireComment', true);
+    expect(chuan(false)).not.toHaveProperty('requireComment');
+  });
+
+  it('sai kiểu thì báo đúng chỗ', () => {
+    expect(() => chuan('co')).toThrowError(expect.objectContaining({ field: 'nodes.1.requireComment' }));
+  });
+});

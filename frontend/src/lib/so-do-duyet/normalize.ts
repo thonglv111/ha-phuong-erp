@@ -135,6 +135,7 @@ function normalizeStep(
     ),
     allowAdd: flag(item.allowAdd, `${at}.allowAdd`, false),
     allowTransfer: flag(item.allowTransfer, `${at}.allowTransfer`, false),
+    ...(flag(item.requireComment, `${at}.requireComment`, false) ? { requireComment: true } : {}),
   };
 }
 

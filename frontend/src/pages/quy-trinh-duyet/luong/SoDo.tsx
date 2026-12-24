@@ -1,0 +1,324 @@
+// Sơ đồ luồng: thẻ HTML đặt tuyệt đối trên một lớp SVG vẽ đường, vị trí lấy từ `layoutFlow`. Không thư
+// viện đồ thị. Chuyển từ `flow/canvas.tsx` của qt-mold.
+import { useMemo, useRef, type KeyboardEvent } from "react";
+import { AlertCircle, ArrowRight, CheckCircle2, GitBranch, Plus, Send, Split, UserCheck, XCircle } from "lucide-react";
+
+import {
+  indexNodes, layoutFlow, locate, placeKey,
+  type FlowGraph, type FlowIssue, type Layout, type Place, type PlacedNode,
+} from "../../../lib/so-do-duyet/index.ts";
+import type { MoTa } from "./chu";
+import { CO, caoBuoc, caoRe } from "./kichThuoc";
+import { loiTai, nhanhTrong, soBuoc } from "./sua";
+
+export interface SoDoProps {
+  graph: FlowGraph;
+  issues: readonly FlowIssue[];
+  moTa: MoTa;
+  chon: string | null;
+  sua: ReadonlySet<string>;
+  /** Bước đang vẽ đường từ chối (rê, chọn hay đang mở menu). */
+  tuChoiCua: string | null;
+  zoom: number;
+  chiXem: boolean;
+  /** Đường một chứng từ thử đi qua: nút ngoài đường thì mờ. */
+  duong?: ReadonlySet<string>;
+  /** So hai bản: nút (hoặc `re:nhanh`) thêm, bỏ hay đổi. */
+  dau?: ReadonlyMap<string, "them" | "bo" | "doi">;
+  onChon: (id: string | null) => void;
+  onRe?: (id: string | null) => void;
+  onThem?: (cho: Place, neo: HTMLElement) => void;
+  onMenu?: (id: string, neo: HTMLElement) => void;
+  onTuChoi?: (id: string, neo: HTMLElement) => void;
+}
+
+interface Diem { x: number; y: number }
+
+function veDuong(graph: FlowGraph, layout: Layout) {
+  const dat = new Map(layout.nodes.map((n) => [n.id, n]));
+  const cot = new Map(layout.slots.map((s) => [`${s.fork}:${s.branch}`, s]));
+  const byId = indexNodes(graph);
+  const duong: { id: string; d: string; tu: string; den: string; nhanh?: string }[] = [];
+  const cong: { cho: Place; tai: Diem; luon: boolean }[] = [];
+  const giua = (n: PlacedNode) => n.x + n.width / 2;
+  for (const e of layout.edges) {
+    const tu = dat.get(e.from);
+    const den = dat.get(e.to);
+    if (!tu || !den) continue;
+    const nTu = byId.get(e.from)!;
+    const nDen = byId.get(e.to)!;
+    const laRe = nTu.kind === "condition" || nTu.kind === "parallel";
+    const o = e.branch ? cot.get(`${e.from}:${e.branch}`) : undefined;
+    const x1 = giua(tu);
+    const y1 = tu.y + tu.height;
+    const x2 = nDen.kind === "join" ? (o?.cx ?? x1) : giua(den);
+    const y2 = den.y;
+    const xs = !laRe && nTu.kind !== "join" && nDen.kind === "join" ? x1 : x2;
+    const mid = laRe ? y1 + CO.hoRe / 2 - 6 : (y1 + y2) / 2;
+    duong.push({
+      id: e.id, tu: e.from, den: e.to, nhanh: e.branch,
+      d: xs === x1 ? `M${x1} ${y1}V${y2}` : `M${x1} ${y1}V${mid}H${xs}V${y2}`,
+    });
+    const cho: Place = laRe ? { from: e.from, branch: e.branch! } : { from: e.from };
+    if (nDen.kind === "join" && nTu.kind !== "join" && !laRe) {
+      cong.push({ cho, tai: { x: xs, y: y2 - CO.ho / 2 }, luon: true });
+    } else {
+      cong.push({
+        cho,
+        tai: { x: xs, y: laRe && o ? y2 - 14 : y2 - CO.ho / 2 },
+        // Đầu nhánh và cuối luồng luôn hiện dấu cộng: đó là chỗ đặt thứ mới.
+        luon: nDen.kind === "join" || nDen.kind === "end",
+      });
+    }
+  }
+  return { duong, cong };
+}
+
+/** Chữ "Bị từ chối" đứng bên phải điểm cuối, rộng chừng này. */
+const BI_TU_CHOI_O = 96;
+const BI_TU_CHOI_RONG = 140;
+const RONG_DAU = 160;
+const THOANG = 12;
+
+interface Hop { x: number; y: number; w: number; h: number }
+const dung = (h: Hop, x1: number, y1: number, x2: number, y2: number) =>
+  Math.max(x1, x2) > h.x - THOANG && Math.min(x1, x2) < h.x + h.w + THOANG
+  && Math.max(y1, y2) > h.y - THOANG && Math.min(y1, y2) < h.y + h.h + THOANG;
+
+/** Đường đứt nét của lần từ chối: ra từ mép trái thẻ, đi một làn không chạm thẻ nào, vào mép trái nơi trả về. */
+function duongTuChoi(nodes: readonly PlacedNode[], tu: PlacedNode, den: PlacedNode, kieu: "dau" | "the" | "cuoi"): string {
+  const hop = nodes.filter((n) => n.kind !== "join").map((n) => {
+    const cx = n.x + n.width / 2;
+    const h: Hop = n.kind === "start" ? { x: cx - RONG_DAU / 2, y: n.y, w: RONG_DAU, h: n.height }
+      : n.kind === "end" ? { x: cx - 68, y: n.y, w: BI_TU_CHOI_O + BI_TU_CHOI_RONG + 68, h: 40 }
+        : { x: n.x, y: n.y, w: n.width, h: n.height };
+    return { id: n.id, h };
+  });
+  const khac = hop.filter((i) => i.id !== tu.id && i.id !== den.id);
+  const y1 = tu.y + tu.height / 2;
+  const hopDen = hop.find((i) => i.id === den.id)!.h;
+  const x2 = kieu === "dau" ? hopDen.x - 6 : kieu === "cuoi" ? den.x + den.width / 2 + BI_TU_CHOI_O + 8 : den.x - 2;
+  const y2 = kieu === "cuoi" ? den.y + 52 : den.y + (kieu === "dau" ? den.height / 2 : Math.min(den.height / 2, 40));
+  const lan = new Set<number>([Math.min(...hop.map((i) => i.h.x)) - 16]);
+  for (const i of hop) {
+    lan.add(i.h.x - 16);
+    lan.add(i.h.x + i.h.w + 16);
+  }
+  const trong = (l: number) => khac.every((i) =>
+    !dung(i.h, l, y1, l, y2) && !dung(i.h, Math.min(l, tu.x), y1, Math.max(l, tu.x), y1)
+    && (kieu === "cuoi" || !dung(i.h, Math.min(l, x2), y2, Math.max(l, x2), y2)));
+  const muon = [...lan].filter((l) => l <= tu.x - THOANG && (kieu === "cuoi" || l <= x2 - THOANG)).sort((a, b) => b - a);
+  const l = muon.find(trong) ?? muon.at(-1) ?? tu.x - 16;
+  return kieu === "cuoi" ? `M${tu.x} ${y1}H${l}V${y2}H${x2}V${den.y + 30}` : `M${tu.x} ${y1}H${l}V${y2}H${x2}`;
+}
+
+export function SoDo(props: SoDoProps) {
+  const { graph, moTa, zoom, issues } = props;
+  const byId = useMemo(() => indexNodes(graph), [graph]);
+  const so = useMemo(() => soBuoc(graph), [graph]);
+  // Lỗi chặn lưu thay chỗ dòng "ai duyệt", nên thẻ được đo theo đúng chữ đó.
+  const the = useMemo(() => {
+    const ra = new Map<string, { title: string; who: string; reject: string; loi: boolean }>();
+    for (const node of graph.nodes) {
+      if (node.kind !== "step") continue;
+      const chu = moTa.buoc(node, so.get(node.id) ?? 0);
+      const loi = loiTai(issues, node.id).find((i) => i.level === "error");
+      ra.set(node.id, loi ? { ...chu, who: moTa.cauLoi(loi), loi: true } : { ...chu, loi: false });
+    }
+    return ra;
+  }, [graph, moTa, so, issues]);
+  const layout = useMemo(() => layoutFlow(graph, {
+    nodeWidth: CO.rong, stepHeight: CO.buoc, forkHeight: CO.re, forkGap: CO.hoRe,
+    joinGap: CO.ho, gapY: CO.ho, gapX: 32, labelHeight: CO.nhan,
+    heightFor: (node) => node.kind === "step" ? caoBuoc(the.get(node.id)!)
+      : node.kind === "condition" || node.kind === "parallel" ? caoRe(moTa.re(node)) : undefined,
+  }), [graph, the, moTa]);
+  const { duong, cong } = useMemo(() => veDuong(graph, layout), [graph, layout]);
+  const vi = useMemo(() => locate(graph), [graph]);
+  const dat = useMemo(() => new Map(layout.nodes.map((n) => [n.id, n])), [layout]);
+  const le = 24;
+  const cuoi = layout.nodes.find((n) => n.kind === "end");
+  const giuaCuoi = cuoi ? cuoi.x + cuoi.width / 2 : layout.width / 2;
+  const rong = Math.max(layout.width + le * 2, giuaCuoi + BI_TU_CHOI_O + BI_TU_CHOI_RONG + le * 2);
+  const cao = layout.height + le * 2 + 56;
+  const goc = useRef<HTMLDivElement>(null);
+
+  const tuChoi = useMemo(() => {
+    const id = props.tuChoiCua;
+    const node = id ? byId.get(id) : undefined;
+    const tu = id ? dat.get(id) : undefined;
+    if (node?.kind !== "step" || !tu) return null;
+    const dich = node.returnTo === "submitter" ? "start" : node.returnTo === "end" ? "end"
+      : node.returnTo === "previous" ? vi.above.get(node.id) ?? "start" : node.returnTo === "step" ? node.returnStep : undefined;
+    const den = dich ? dat.get(dich) : undefined;
+    return den ? duongTuChoi(layout.nodes, tu, den, dich === "start" ? "dau" : dich === "end" ? "cuoi" : "the") : null;
+  }, [props.tuChoiCua, byId, dat, vi, layout]);
+
+  const thuTu = useMemo(
+    () => layout.nodes.filter((n) => n.kind !== "join").sort((a, b) => a.y - b.y || a.x - b.x),
+    [layout],
+  );
+  const diChuyen = (e: KeyboardEvent, id: string) => {
+    const o = thuTu.findIndex((n) => n.id === id);
+    const day = thuTu[o];
+    if (!day) return;
+    let sau: PlacedNode | undefined;
+    if (e.key === "ArrowDown") sau = thuTu[o + 1];
+    else if (e.key === "ArrowUp") sau = thuTu[o - 1];
+    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      const dau = e.key === "ArrowLeft" ? -1 : 1;
+      sau = thuTu.filter((n) => (n.x - day.x) * dau > 0)
+        .sort((a, b) => Math.abs(a.y - day.y) - Math.abs(b.y - day.y) || Math.abs(a.x - day.x) - Math.abs(b.x - day.x))[0];
+    } else return;
+    if (!sau) return;
+    e.preventDefault();
+    goc.current?.querySelector<HTMLElement>(`[data-nut="${sau.id}"]`)?.focus();
+  };
+
+  const mo = Boolean(props.duong);
+  const tren = (id: string) => !props.duong || props.duong.has(id);
+  const lop = (id: string, them = "") => {
+    const d = props.dau?.get(id);
+    return [
+      "qtl__the",
+      props.sua.has(id) && "is-sua",
+      d && `is-${d}`,
+      loiTai(issues, id).some((i) => i.level === "error") && "is-loi",
+      props.chon === id && "is-chon",
+      mo && !tren(id) && "is-mo",
+      them,
+    ].filter(Boolean).join(" ");
+  };
+  const phim = (e: KeyboardEvent, id: string) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      props.onChon(id);
+    } else diChuyen(e, id);
+  };
+
+  return (
+    <div className="qtl__khung" style={{ width: rong * zoom, height: cao * zoom }}>
+      <div ref={goc} className="qtl__to" style={{ width: rong, height: cao, transform: `scale(${zoom})` }}
+        onPointerDown={(e) => { if (e.target === e.currentTarget) props.onChon(null); }}>
+        <svg width={rong} height={cao} className="qtl__net" aria-hidden="true">
+          <defs>
+            <marker id="qtl-mui" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+              <path d="M0 0L10 5L0 10z" className="qtl__mui" />
+            </marker>
+          </defs>
+          <g transform={`translate(${le} ${le})`} fill="none">
+            {duong.map((l) => {
+              const sang = !mo || (tren(l.tu) && tren(l.den));
+              return <path key={l.id} d={l.d} className={`qtl__duong${mo ? (sang ? " is-sang" : " is-mo") : ""}`} />;
+            })}
+            {tuChoi && <path d={tuChoi} className="qtl__tu-choi-net" markerEnd="url(#qtl-mui)" />}
+          </g>
+        </svg>
+        <div className="qtl__lop" style={{ left: le, top: le }}>
+          {layout.nodes.map((n) => {
+            const nguon = byId.get(n.id)!;
+            if (nguon.kind === "join") {
+              return <div key={n.id} className={`qtl__gop${mo && tren(n.id) ? " is-sang" : ""}`} aria-hidden="true"
+                style={{ left: n.x, top: n.y - 1, width: n.width }} />;
+            }
+            if (nguon.kind === "start") {
+              return (
+                <div key={n.id} className="qtl__dau-luong"
+                  style={{ left: n.x + n.width / 2 - RONG_DAU / 2, top: n.y, width: RONG_DAU, height: n.height }}>
+                  <Send size={14} aria-hidden="true" />Người lập gửi duyệt
+                </div>
+              );
+            }
+            if (nguon.kind === "end") {
+              const x = n.x + n.width / 2;
+              return (
+                <div key={n.id}>
+                  <div className="qtl__cuoi" style={{ left: x - 68, top: n.y, width: 136 }}>
+                    <CheckCircle2 size={14} aria-hidden="true" />Đã duyệt<ArrowRight size={14} aria-hidden="true" />Xong
+                  </div>
+                  <div className="qtl__bi-tu-choi" style={{ left: x + BI_TU_CHOI_O, top: n.y, width: BI_TU_CHOI_RONG }}>
+                    <span><XCircle size={14} aria-hidden="true" />Bị từ chối</span>
+                    <span>Chứng từ hủy</span>
+                  </div>
+                </div>
+              );
+            }
+            const vuong = { left: n.x, top: n.y, width: n.width, height: n.height };
+            if (nguon.kind === "step") {
+              const chu = the.get(n.id)!;
+              return (
+                <div key={n.id} role="button" tabIndex={0} data-nut={n.id} aria-pressed={props.chon === n.id}
+                  className={lop(n.id)} style={vuong}
+                  onClick={() => props.onChon(n.id)}
+                  onPointerEnter={() => props.onRe?.(n.id)} onPointerLeave={() => props.onRe?.(null)}
+                  onFocus={() => props.onRe?.(n.id)} onBlur={() => props.onRe?.(null)}
+                  onKeyDown={(e) => phim(e, n.id)}
+                  onContextMenu={(e) => { if (props.onMenu) { e.preventDefault(); props.onMenu(n.id, e.currentTarget); } }}>
+                  <span className="qtl__ten"><UserCheck size={16} aria-hidden="true" /><span>{chu.title}</span></span>
+                  <span className={`qtl__ai${chu.loi ? " is-loi" : ""}`}>
+                    {chu.loi && <AlertCircle size={14} aria-hidden="true" />}<span>{chu.who}</span>
+                  </span>
+                  {props.chiXem || !props.onTuChoi ? <span className="qtl__tu-choi">{chu.reject}</span> : (
+                    <button type="button" className="qtl__tu-choi"
+                      onClick={(e) => { e.stopPropagation(); props.onTuChoi?.(n.id, e.currentTarget); }}
+                      onKeyDown={(e) => e.stopPropagation()}>
+                      {chu.reject}
+                    </button>
+                  )}
+                </div>
+              );
+            }
+            const chu = moTa.re(nguon);
+            const Icon = nguon.kind === "condition" ? GitBranch : Split;
+            return (
+              <div key={n.id} role="button" tabIndex={0} data-nut={n.id} aria-pressed={props.chon === n.id}
+                className={lop(n.id)} style={vuong}
+                onClick={() => props.onChon(n.id)} onKeyDown={(e) => phim(e, n.id)}
+                onContextMenu={(e) => { if (props.onMenu) { e.preventDefault(); props.onMenu(n.id, e.currentTarget); } }}>
+                <span className="qtl__ten"><Icon size={16} aria-hidden="true" /><span>{chu.title}</span></span>
+                <span className="qtl__ai qtl__ai--le">{chu.sub}</span>
+              </div>
+            );
+          })}
+          {layout.slots.map((o) => {
+            const re = byId.get(o.fork);
+            if (re?.kind !== "condition" && re?.kind !== "parallel") return null;
+            const i = re.branches.findIndex((b) => b.key === o.branch);
+            const nhanh = re.branches[i]!;
+            const id = `${o.fork}:${o.branch}`;
+            const loi = loiTai(issues, o.fork, o.branch).some((x) => x.level === "error");
+            const d = props.dau?.get(id);
+            return (
+              <button key={id} type="button" data-nut={id}
+                className={["qtl__nhanh", props.chon === id && "is-chon", loi && "is-loi", !nhanh.active && "is-tat",
+                  d && `is-${d}`, mo && !tren(o.fork) && "is-mo"].filter(Boolean).join(" ")}
+                style={{ left: o.cx, top: o.y - CO.hoRe + 20 }}
+                onClick={() => props.onChon(id)} onKeyDown={(e) => diChuyen(e, id)}>
+                {loi && <AlertCircle size={14} aria-hidden="true" />}
+                {moTa.nhanh(re, i)}{nhanh.active ? "" : " (tắt)"}
+              </button>
+            );
+          })}
+          {layout.slots.map((o) => {
+            const re = byId.get(o.fork);
+            if (re?.kind !== "condition") return null;
+            const nhanh = re.branches.find((b) => b.key === o.branch);
+            const gop = dat.get(re.join);
+            const chu = nhanh ? nhanhTrong(graph, re, nhanh) : null;
+            if (!chu || !gop || gop.y - o.y < 56) return null;
+            return <span key={`trong:${o.fork}:${o.branch}`} className={`qtl__trong-nhanh${mo && !tren(o.fork) ? " is-mo" : ""}`}
+              style={{ left: o.cx, top: (o.y + gop.y) / 2 - 12 }}>{chu}</span>;
+          })}
+          {!props.chiXem && props.onThem && cong.map((c) => (
+            <div key={placeKey(c.cho)} className="qtl__cong" style={{ left: c.tai.x, top: c.tai.y, height: CO.ho }}>
+              <button type="button" aria-label="Thêm vào đây" className={c.luon ? "is-luon" : undefined}
+                onClick={(e) => props.onThem?.(c.cho, e.currentTarget)}>
+                <Plus size={14} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

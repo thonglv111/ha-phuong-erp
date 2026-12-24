@@ -178,7 +178,7 @@ export async function goiGia<T>(path: string, init?: { method?: string; body?: u
     if (con === "fields") return tra(truongCua(type));
     if (con === "roleHolders")
       return tra(Object.fromEntries(Object.entries(VAI).map(([k, v]) => [k, {
-        name: v.name, unit: v.unit, total: v.people.length,
+        name: v.name, unit: v.unit, total: v.people.length, emptyUnits: v.emptyUnits,
         people: v.people.map((id) => ({
           id, name: NGUOI[id].name,
           ...(id === "15" ? { delegate: { id: "19", name: NGUOI["19"].name, until: "2027-01-01T23:00:00+07:00" } } : {}),
