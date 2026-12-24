@@ -665,6 +665,9 @@ O_CHET_DA_XAC_MINH: set[tuple[str, str]] = {
     ("di_muon", "read"),
     ("di_muon", "create"), ("di_muon", "update"), ("di_muon", "delete"),
     ("noi_quy", "update"),
+    # Quy trình duyệt (24/12/2026): Xem và Sửa. Luồng gắn với loại chứng từ do code khai, không thêm
+    # hay xoá được.
+    ("quy_trinh_duyet", "create"), ("quy_trinh_duyet", "delete"),
     # Màn Yêu cầu chỉnh công chỉ có BA cửa: xem danh sách (`read`), duyệt và từ chối (cùng
     # `approve`). NGƯỜI GỬI yêu cầu đi cửa khác hẳn — nhân viên tự gửi qua ô Tự phục vụ ·
     # Thao tác (`self_service:create`, attendance.py:716), không phải ô này.

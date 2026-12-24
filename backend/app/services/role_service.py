@@ -79,6 +79,8 @@ SCOPELESS_MODULES = frozenset(MODULE_KEYS) | {
     # việc truy. Cái thật sự giới hạn tầm nhìn là QUYỀN TRÊN TỪNG MÀN — dòng của màn nào người xem
     # không mở được thì `ActivityService` che đi (và nói rõ có bao nhiêu dòng bị che).
     "activity_log",
+    # Quy trình duyệt (24/12/2026): luồng của cả công ty, không có "luồng của tôi".
+    "quy_trinh_duyet",
     # Báo cáo kho (24/09/2026): sổ của CẢ KHO. `routers/kho_baocao.py` không đọc scope quyền —
     # `_scope_kho_ids` là lọc theo kho người dùng chọn, không phải phạm vi của vai.
     "bao_cao_kho",

@@ -177,6 +177,8 @@ MODULES: list[tuple[str, str]] = [
     # riêng đã bỏ từ lâu, tài khoản đăng nhập nay là tab "Tài khoản & Quyền" của HỒ SƠ NHÂN SỰ.
     # Bốn thao tác quản trị (đặt lại mật khẩu · khoá/mở · thu hồi phiên · gán vai trò) thành ô
     # CHI TIẾT của `nhan_su`; "chuyển phòng ban" gộp vào `nhan_su.can_transfer` sẵn có.
+    # Quy trình duyệt (24/12/2026, mg `0538`): có ô Sửa là đổi được người duyệt của cả công ty.
+    ("quy_trinh_duyet", "Quy trình duyệt"),
     ("activity_log", "Nhật ký"),
     # Cấu hình danh mục (spec-06): mỗi trang là một module quyền riêng để tích quyền độc lập.
     # Chỉ liệt kê module CÓ MÀN dùng tới — module không màn = dòng ma trong ma trận, tick vào

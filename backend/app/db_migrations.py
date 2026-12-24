@@ -22033,3 +22033,28 @@ def _migrate_o_xuat_hang_don_ban(db: Session) -> None:
 
 
 MIGRATIONS.append(("0537_o_xuat_hang_don_ban", _migrate_o_xuat_hang_don_ban))
+
+
+def _migrate_quy_trinh_duyet(db: Session) -> None:
+    """0538 (24/12/2026) — bộ máy duyệt tự cấu hình: bảng `duyet_*` do `create_all` dựng, ở đây chỉ cấp quyền.
+
+    Khoá `quy_trinh_duyet` (Xem, Sửa) cấp sẵn cho vai đang sửa được ma trận phân quyền
+    (`phong_ban:manage_permissions`). Migration chạy TRƯỚC `seed_modules` nên tự thêm dòng `modules` cho đủ
+    FK. Vai đã có dòng quyền của khoá này thì để nguyên. Idempotent."""
+    bang = set(inspect(db.get_bind()).get_table_names())
+    if not {"modules", "role_permissions"} <= bang:
+        return
+    db.execute(text(
+        "INSERT INTO modules (key, label, created_at) SELECT 'quy_trinh_duyet', 'Quy trình duyệt', CURRENT_TIMESTAMP"
+        " WHERE NOT EXISTS (SELECT 1 FROM modules WHERE key = 'quy_trinh_duyet')"))
+    vai = [r[0] for r in db.execute(text(
+        "SELECT role_id FROM role_permissions WHERE module_key = 'phong_ban' AND can_manage_permissions"
+        " AND role_id NOT IN (SELECT role_id FROM role_permissions WHERE module_key = 'quy_trinh_duyet')")).all()]
+    for role_id in vai:
+        db.execute(text(
+            "INSERT INTO role_permissions (role_id, module_key, can_read, can_create, can_update, can_delete, scope)"
+            " VALUES (:r, 'quy_trinh_duyet', TRUE, FALSE, TRUE, FALSE, 'all')"), {"r": role_id})
+    db.commit()
+
+
+MIGRATIONS.append(("0538_quy_trinh_duyet", _migrate_quy_trinh_duyet))

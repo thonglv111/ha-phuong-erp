@@ -7521,6 +7521,130 @@ tính lại từ đây tới hết tháng trước.
 ---
 
 
+## Quy trình duyệt tự cấu hình
+
+Bộ máy ở `app/services/duyet/`. Chứng từ trỏ bằng cặp (`loai`, `ban_ghi_id`). Thiết kế: `docs/superpowers/specs/2026-12-24-quy-trinh-duyet-design.md`. Quyền cấu hình `quy_trinh_duyet` (mg `0538`).
+
+### `duyet_luong`
+
+**Purpose:** Luồng duyệt của một loại chứng từ: bật tắt và bản đang dùng. Một dòng = một loại.
+
+| Column | Type (SQLAlchemy → Postgres) | Key | Null | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` | **PK** | no | Khoá |
+| `loai` | `String` → `VARCHAR(48)` | **U** | no | Khóa loại chứng từ (`bao_gia`, `don_mua_hang`, `nghi_phep`…) |
+| `bat` | `Boolean` → `BOOLEAN` | — | no | Công tắc Cần duyệt |
+| `ban_hien_tai` | `Integer` → `INTEGER` | — | no | `so_ban` đang dùng; 0 = chưa lưu sơ đồ |
+| `tao_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | no | Lúc tạo |
+| `sua_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | no | Lúc sửa gần nhất |
+
+### `duyet_luong_ban`
+
+**Purpose:** Một bản đã lưu của luồng, không sửa sau khi lưu. Lượt đang chạy giữ bản của nó.
+
+| Column | Type (SQLAlchemy → Postgres) | Key | Null | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` | **PK** | no | Khoá |
+| `luong_id` | `Integer` → `INTEGER` | **FK→duyet_luong.id** | no | Luồng |
+| `so_ban` | `Integer` → `INTEGER` | — | no | Số bản 1, 2, 3… |
+| `so_do` | `JSON` → `JSON` | — | no | Sơ đồ JSON schema 2 (`services/duyet/so_do.py`) |
+| `nguoi_luu_id` | `Integer` → `INTEGER` | — | yes | users.id người lưu |
+| `luu_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | no | Lúc lưu |
+
+Chỉ mục và khoá: `uq_duyet_luong_ban` duy nhất (luong_id, so_ban).
+
+### `duyet_nhat_ky_luong`
+
+**Purpose:** Thay đổi của luồng không sinh bản mới (bật, tắt Cần duyệt), cho tab Nhật ký.
+
+| Column | Type (SQLAlchemy → Postgres) | Key | Null | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` | **PK** | no | Khoá |
+| `luong_id` | `Integer` → `INTEGER` | **FK→duyet_luong.id** | no | Luồng |
+| `viec` | `String` → `VARCHAR(32)` | — | no | Việc đã làm (`bat`, `tat`) |
+| `gia_tri` | `String` → `VARCHAR(64)` | — | yes | Giá trị kèm theo |
+| `nguoi_id` | `Integer` → `INTEGER` | — | yes | users.id người làm |
+| `luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | no | Lúc làm |
+
+Chỉ mục và khoá: `ix_duyet_nhat_ky_luong` (luong_id, luc).
+
+### `duyet_luot`
+
+**Purpose:** Một lần gửi duyệt của một chứng từ. Một dòng = một vòng.
+
+| Column | Type (SQLAlchemy → Postgres) | Key | Null | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` | **PK** | no | Khoá |
+| `loai` | `String` → `VARCHAR(48)` | — | no | Khóa loại chứng từ |
+| `ban_ghi_id` | `Integer` → `INTEGER` | — | no | id chứng từ ở bảng của loại đó (không FK) |
+| `vong` | `Integer` → `INTEGER` | — | no | Lần gửi thứ mấy của chứng từ |
+| `so` | `String` → `VARCHAR(64)` | — | yes | Mã chứng từ lúc gửi |
+| `luong_id` | `Integer` → `INTEGER` | — | yes | duyet_luong.id; NULL = không theo luồng |
+| `luong_ban_id` | `Integer` → `INTEGER` | — | yes | duyet_luong_ban.id đã chạy |
+| `ten_luong` | `String` → `VARCHAR(200)` | — | yes | Tên luồng lúc gửi |
+| `anh_chup` | `JSON` → `JSON` | — | no | JSON các bước kèm thiết lập, người duyệt chụp lúc gửi, tiến độ từng bước, người đứng tên |
+| `duong_di` | `JSON` → `JSON` | — | yes | JSON đường đã đi trên sơ đồ: ô, nhánh, giá trị đã đọc |
+| `buoc` | `Integer` → `INTEGER` | — | yes | Bước thấp nhất đang chạy; NULL khi đã kết thúc |
+| `buoc_dang_cho` | `JSON` → `JSON` | — | yes | JSON danh sách bước đang chờ (song song) |
+| `trang_thai` | `String` → `VARCHAR(16)` | — | no | `running`, `approved`, `returned`, `rejected`, `withdrawn`, `cancelled` |
+| `nguoi_gui_id` | `Integer` → `INTEGER` | — | no | users.id người gửi |
+| `gui_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | no | Lúc gửi |
+| `ket_thuc_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | yes | Lúc kết thúc |
+| `buoc_tra_ve` | `Integer` → `INTEGER` | — | yes | Bước đã trả về người lập, để gửi lại tiếp từ đó |
+| `bao_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | yes | Lúc đã báo người gửi kết quả; NULL = lượt quét gửi bù |
+
+Chỉ mục và khoá: `ix_duyet_luot_nguoi_gui` (nguoi_gui_id, gui_luc); `ix_duyet_luot_trang_thai` (trang_thai, bao_luc); `uq_duyet_luot_vong` duy nhất (loai, ban_ghi_id, vong).
+
+### `duyet_viec`
+
+**Purpose:** Việc duyệt: một người ở một bước của một lượt, gồm cả hỏi ý kiến, thêm người, chuyển.
+
+| Column | Type (SQLAlchemy → Postgres) | Key | Null | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` | **PK** | no | Khoá |
+| `luot_id` | `Integer` → `INTEGER` | **FK→duyet_luot.id** | no | Lượt duyệt |
+| `loai` | `String` → `VARCHAR(48)` | — | no | Khóa loại chứng từ |
+| `ban_ghi_id` | `Integer` → `INTEGER` | — | no | id chứng từ |
+| `buoc` | `Integer` → `INTEGER` | — | no | Vị trí bước trong lượt |
+| `lan` | `Integer` → `INTEGER` | — | no | Bước chạy lại sau khi bị trả về thì tăng |
+| `nguoi_id` | `Integer` → `INTEGER` | — | no | users.id người giữ việc |
+| `kieu` | `String` → `VARCHAR(16)` | — | no | `original`, `after`, `with`, `transfer`, `consult`, `escalate` |
+| `cha_id` | `Integer` → `INTEGER` | — | yes | Việc mà bước thêm treo vào |
+| `nguoi_them_id` | `Integer` → `INTEGER` | — | yes | Người đã thêm |
+| `uy_quyen_tu_id` | `Integer` → `INTEGER` | — | yes | Người được làm thay (ủy quyền) |
+| `trang_thai` | `String` → `VARCHAR(16)` | — | no | `pending`, `waiting`, `queued`, `approved`, `rejected`, `transferred`, `agreed`, `disagreed`, `notNeeded`, `cancelled` |
+| `y_kien` | `Text` → `TEXT` | — | yes | Ý kiến hoặc lý do |
+| `tu_dong` | `String` → `VARCHAR(16)` | — | yes | Hệ thống quyết: `previousLevel`, `overdue` |
+| `quyet_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | yes | Lúc quyết |
+| `han_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | yes | Hạn |
+| `nhac_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | yes | Lúc cần nhắc |
+| `da_nhac_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | yes | Lúc đã nhắc |
+| `qua_han_xu_ly_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | yes | Lúc lượt quét đã xử lý quá hạn |
+| `bao_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | yes | Lúc đã báo người giữ việc |
+| `tao_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | no | Lúc tạo |
+
+Chỉ mục và khoá: `ix_duyet_viec_ban_ghi` (loai, ban_ghi_id); `ix_duyet_viec_bao` (trang_thai, bao_luc); `ix_duyet_viec_han` (trang_thai, han_luc); `ix_duyet_viec_luot` (luot_id); `ix_duyet_viec_nguoi` (nguoi_id, trang_thai); `ix_duyet_viec_nhac` (trang_thai, nhac_luc).
+
+### `duyet_uy_quyen`
+
+**Purpose:** Ủy quyền duyệt: từ lúc đến lúc, việc của A giao cho X. Một bậc.
+
+| Column | Type (SQLAlchemy → Postgres) | Key | Null | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` | **PK** | no | Khoá |
+| `tu_nguoi_id` | `Integer` → `INTEGER` | — | no | users.id người giao |
+| `den_nguoi_id` | `Integer` → `INTEGER` | — | no | users.id người nhận |
+| `bat_dau` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | no | Bắt đầu |
+| `ket_thuc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | no | Kết thúc |
+| `cac_loai` | `JSON` → `JSON` | — | yes | JSON danh sách loại chứng từ; NULL = mọi loại |
+| `chuyen_viec_cu` | `Boolean` → `BOOLEAN` | — | no | Việc đang chờ lúc bắt đầu cũng chuyển |
+| `nguoi_tao_id` | `Integer` → `INTEGER` | — | no | users.id người lập |
+| `tao_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | no | Lúc lập |
+| `da_bat_dau_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | yes | Lúc đã bắt đầu (chuyển việc, báo người nhận) |
+| `huy_luc` | `DateTime` → `TIMESTAMP WITH TIME ZONE` | — | yes | Lúc hủy |
+
+Chỉ mục và khoá: `ix_duyet_uy_quyen_bat_dau` (da_bat_dau_luc, bat_dau); `ix_duyet_uy_quyen_den` (den_nguoi_id, ket_thuc); `ix_duyet_uy_quyen_tu` (tu_nguoi_id, ket_thuc).
+
 ## Template for a new table (copy when adding one)
 
 ```markdown

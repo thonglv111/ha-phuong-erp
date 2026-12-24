@@ -10,6 +10,14 @@ from .attendance import (
 from .audit import AuditGhiChu, AuditLog
 from .customer import Customer
 from .department import Department
+from .duyet import (
+    DuyetLuong,
+    DuyetLuongBan,
+    DuyetLuot,
+    DuyetNhatKyLuong,
+    DuyetUyQuyen,
+    DuyetViec,
+)
 from .employee import (
     Employee,
     EmployeeAttachment,
@@ -205,6 +213,12 @@ __all__ = [
     "BaiGhepCongDoanKhuon",
     "User",
     "Department",
+    "DuyetLuong",
+    "DuyetLuongBan",
+    "DuyetLuot",
+    "DuyetNhatKyLuong",
+    "DuyetUyQuyen",
+    "DuyetViec",
     "Role",
     "RolePermission",
     "Module",
