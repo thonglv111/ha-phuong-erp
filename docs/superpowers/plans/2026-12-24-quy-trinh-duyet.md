@@ -111,7 +111,8 @@ Tiền tố `/api/duyet`. Hình dạng trả về giống qt-mold từng trườ
 | `GET /documents/{type}/{id}/summary` → `{hasRuns, taskId, canWithdraw}` | |
 | `POST /documents/{type}/{id}/withdraw` | |
 | `GET\|POST /delegations`, `POST /delegations/{id}/cancel`; bản quản trị `/admin/delegations` | `pages/approval/delegations.tsx` |
-| `GET /userOptions?search=` | |
+| `GET /userOptions?search=` → `[{id, name, unit}]` | |
+| `GET /unitOptions` → `[{id, name, depth, headName}]`, thứ tự cây. Hiện đủ mọi phòng đang dùng | |
 | `GET /types` | `flow/data.ts` `FlowRow[]` |
 | `GET\|PUT /types/{type}/flow` | `TypeFlow`; PUT nhận `{definition?, active?, expectedVersion}`, 409 `FLOW_CONFLICT`, 400 `FLOW_INVALID` kèm `issues` |
 | `GET /types/{type}/fields`, `/roleHolders`, `/flowVersions`, `/flowVersions/{version}`, `/sampleDocuments`, `/states`, `/log` | `flow/data.ts`, `flow/log-data.ts` |
@@ -121,7 +122,10 @@ Tiền tố `/api/duyet`. Hình dạng trả về giống qt-mold từng trườ
 | `GET /runs`, `/runs/counts`, `/runs/{id}` | `runs-model.ts` |
 | `GET /admin/replaceApprover/preview`, `POST /admin/replaceApprover`, `GET /admin/lockedApprovers` | `replace-approver.tsx` |
 
-Quyền: `/types`, `/suggestions`, `/runs` đọc cần `quy_trinh_duyet:read`; PUT, `/admin/*` cần `quy_trinh_duyet:update`. Phần còn lại chỉ cần đăng nhập, việc của người
+`roleHolders` trả **mọi vai**, khóa là id vai: `{name, unit, total, emptyUnits, people: [{id, name, delegate?: {id, name, until}}]}`; `unit` là tên phòng của vai (sáu vai "Tổ trưởng SX" trùng tên), vai
+chưa ai giữ vẫn có mặt với `total: 0`. Màn cấu hình không gọi `/api/roles` hay `/api/departments`, vì người cấu hình có thể không có quyền Phòng ban.
+
+Quyền: `/types`, `/suggestions`, `/runs`, `/unitOptions` đọc cần `quy_trinh_duyet:read`; PUT, `/admin/*` cần `quy_trinh_duyet:update`. Phần còn lại chỉ cần đăng nhập, việc của người
 khác trả 404. Lỗi nghiệp vụ trả `{detail: {code, message}}`, `message` là câu tiếng Việt hiện thẳng được.
 
 `summary` (để Hộp thư vẽ, không cần biết loại):
