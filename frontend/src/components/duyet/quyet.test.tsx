@@ -1,0 +1,161 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ApiError } from "../../api/client";
+import type { VongDuyet } from "../../api/duyet";
+import { duyetViecApi, type ChiTietViec } from "../../api/duyetViec";
+import { SU_KIEN_TOAST } from "../../lib/toastNoi";
+import { chuDauTen } from "./ChuoiNguoi";
+import { oTuVong } from "./DaiQuaAi";
+import { CHO_HOAN_TAC_MS, duyetSau5Giay, guiHetKhiRoi, hoanTac } from "./HoanDuyet";
+import { ThanhQuyet } from "./ThanhQuyet";
+
+const viec = (them: Partial<ChiTietViec> = {}): ChiTietViec => ({
+  taskId: "1", runId: "9", type: "don_mua_hang", typeTitle: "Đơn mua hàng", round: 1,
+  submitter: { id: "5", name: "Dương Quỳnh Trang" }, submittedAt: "2026-12-24T10:00:00Z",
+  delegatedFrom: null, addedBy: null, decidedAt: null, recordId: "3", number: "PMH-0003", kind: "original",
+  status: "pending", comment: null, dueAt: null,
+  level: { index: 0, title: "Giám đốc duyệt", returnTo: "submitter", allowAdd: true, allowTransfer: true, requireComment: false },
+  actions: { approve: true, reject: true, answer: false, consult: true, addAfter: true, addWith: true, transfer: true },
+  returnTargets: [], inputs: [],
+  summary: { title: "Đơn mua hàng", number: "PMH-0003", party: null, amount: null, columns: [], rows: [], moreRows: 0, facts: [], open: null },
+  ...them,
+});
+
+let toast: string[] = [];
+const ghiToast = (e: Event) => toast.push((e as CustomEvent<{ text: string }>).detail.text);
+
+beforeEach(() => {
+  toast = [];
+  window.addEventListener(SU_KIEN_TOAST, ghiToast);
+});
+afterEach(() => {
+  cleanup();
+  window.removeEventListener(SU_KIEN_TOAST, ghiToast);
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("ảnh và dải", () => {
+  it("lấy chữ đầu hai từ cuối", () => {
+    expect(chuDauTen("Đỗ Tiến Đạt")).toBe("TĐ");
+    expect(chuDauTen("Admin")).toBe("A");
+    expect(chuDauTen(null)).toBe("?");
+  });
+
+  it("dựng ô từ một vòng duyệt, bỏ bước bị bỏ qua", () => {
+    const buoc = (node: string, status: string, tasks: unknown[], members: unknown[]) => ({
+      index: 0, key: node, node, after: [], title: node, status, skipReason: null, pass: 1,
+      groups: [{ index: 0, title: null, mode: "one", quorum: null, status: "open", members }], tasks,
+    });
+    const nguoi = (id: string, name: string) => ({ id, name });
+    const vong = {
+      runId: "1", round: 1, flowTitle: null, flowVersion: 1, status: "running", submitter: nguoi("1", "Trang"),
+      submittedAt: "2026-12-24T10:00:00Z", endedAt: null, currentLevel: 1, active: [1],
+      levels: [
+        buoc("Kế toán trưởng duyệt", "passed",
+          [{ pass: 1, kind: "original", status: "approved", assignee: nguoi("2", "Hà"), decidedAt: "2026-12-24T10:05:00Z" }],
+          [nguoi("2", "Hà")]),
+        buoc("Bỏ qua", "skipped", [], []),
+        buoc("Giám đốc duyệt", "active",
+          [{ pass: 1, kind: "original", status: "pending", assignee: nguoi("3", "Hưng"), decidedAt: null }],
+          [nguoi("3", "Hưng"), nguoi("4", "Phúc")]),
+      ],
+    } as unknown as VongDuyet;
+    const o = oTuVong(vong, new Date("2026-12-24T12:00:00Z"));
+    expect(o.map((x) => x.nhan)).toEqual(["Người lập", "Kế toán trưởng duyệt", "Giám đốc duyệt"]);
+    expect(o.map((x) => x.trang)).toEqual(["done", "done", "current"]);
+    expect(o[1]!.chu).toMatch(/^Duyệt \d\d:\d\d$/);
+    expect(o[2]!.chu).toBe("Đang chờ");
+  });
+});
+
+describe("duyệt chờ 5 giây", () => {
+  it("hoàn tác thì không gửi gì; hết giờ thì gửi một lần", async () => {
+    vi.useFakeTimers();
+    const lam = vi.spyOn(duyetViecApi, "lam").mockResolvedValue({ status: "approved" });
+    act(() => duyetSau5Giay("t", [{ taskId: "11", tieuDe: "Đơn A" }]));
+    expect(document.body.textContent).toContain("Đã duyệt Đơn A");
+    fireEvent.click(screen.getByRole("button", { name: "Hoàn tác" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(CHO_HOAN_TAC_MS + 10); });
+    expect(lam).not.toHaveBeenCalled();
+
+    act(() => duyetSau5Giay("t", [{ taskId: "11", tieuDe: "Đơn A", yKien: "ok" }]));
+    await act(async () => { await vi.advanceTimersByTimeAsync(CHO_HOAN_TAC_MS + 10); });
+    expect(lam).toHaveBeenCalledTimes(1);
+    expect(lam).toHaveBeenCalledWith("t", "11", "approve", { comment: "ok", inputs: undefined });
+    act(() => hoanTac(999));
+  });
+
+  it("nhiều việc đi một lượt, việc hỏng nói tên người đã quyết", async () => {
+    vi.useFakeTimers();
+    const nhieu = vi.spyOn(duyetViecApi, "nhieu")
+      .mockResolvedValue({ done: ["21"], failed: [{ taskId: "22", message: "Trần Quốc Hưng đã quyết việc này." }] });
+    act(() => duyetSau5Giay("t", [{ taskId: "21", tieuDe: "Đơn B" }, { taskId: "22", tieuDe: "Đơn C" }]));
+    await act(async () => { await vi.advanceTimersByTimeAsync(CHO_HOAN_TAC_MS + 10); });
+    expect(nhieu).toHaveBeenCalledWith("t", ["21", "22"]);
+    expect(toast).toContain("Không duyệt được Đơn C. Trần Quốc Hưng đã quyết việc này.");
+  });
+
+  it("rời trang thì gửi ngay", () => {
+    vi.useFakeTimers();
+    const roi = vi.spyOn(duyetViecApi, "guiKhiRoi").mockImplementation(() => {});
+    const lam = vi.spyOn(duyetViecApi, "lam").mockResolvedValue({ status: "approved" });
+    act(() => duyetSau5Giay("t", [{ taskId: "31", tieuDe: "Đơn D" }]));
+    act(() => guiHetKhiRoi());
+    expect(roi).toHaveBeenCalledWith("t", "31", { comment: undefined, inputs: undefined });
+    vi.advanceTimersByTime(CHO_HOAN_TAC_MS + 10);
+    expect(lam).not.toHaveBeenCalled();
+  });
+});
+
+describe("thanh quyết", () => {
+  it("chỉ hiện nút của người giữ việc", () => {
+    const { container } = render(<ThanhQuyet token="t" viec={viec({
+      actions: { approve: false, reject: false, answer: false, consult: false, addAfter: false, addWith: false, transfer: false },
+    })} />);
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("nút Thêm có đủ bốn mục", () => {
+    render(<ThanhQuyet token="t" viec={viec()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Thêm" }));
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
+      "Xin ý kiến", "Thêm người duyệt sau tôi", "Thêm người duyệt cùng tôi", "Chuyển cho người khác",
+    ]);
+  });
+
+  it("bước bắt ghi ý kiến thì chưa ghi là chưa duyệt", () => {
+    vi.useFakeTimers();
+    const onDuyet = vi.fn();
+    render(<ThanhQuyet token="t" onDuyet={onDuyet} viec={viec({
+      taskId: "41", level: { index: 0, title: "B", returnTo: "submitter", allowAdd: false, allowTransfer: false, requireComment: true },
+    })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Duyệt" }));
+    expect(screen.getByText("Bước này bắt ghi ý kiến khi duyệt.")).toBeTruthy();
+    expect(onDuyet).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Ý kiến" }), { target: { value: "đồng ý" } });
+    fireEvent.click(screen.getByRole("button", { name: "Duyệt" }));
+    expect(onDuyet).toHaveBeenCalledWith(false);
+    expect(screen.getByText("Đã duyệt. Bạn vẫn hoàn tác được.")).toBeTruthy();
+  });
+
+  it("trả lại phải ghi lý do, người khác quyết trước thì báo tên", async () => {
+    const lam = vi.spyOn(duyetViecApi, "lam").mockRejectedValue(
+      new ApiError("Lê Thị Thanh đã quyết việc này.", 409, { code: "TASK_NOT_PENDING" }),
+    );
+    const doi = vi.fn();
+    render(<ThanhQuyet token="t" viec={viec({ taskId: "51" })} dong={[{ id: "7", ten: "Giấy C300" }]} onThayDoi={doi} />);
+    fireEvent.click(screen.getByRole("button", { name: "Trả lại" }));
+    const gui = () => fireEvent.click(screen.getByRole("button", { name: "Trả lại cho Dương Quỳnh Trang" }));
+    gui();
+    expect(screen.getByText("Ghi lý do trả lại.")).toBeTruthy();
+    expect(lam).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.change(screen.getByRole("textbox", { name: /Vì sao/ }), { target: { value: "sai giá" } });
+    await act(async () => { gui(); });
+    expect(lam).toHaveBeenCalledWith("t", "51", "reject", { reason: "sai giá", lineIds: ["7"] });
+    expect(toast).toContain("Lê Thị Thanh đã quyết việc này.");
+    expect(doi).toHaveBeenCalled();
+  });
+});
