@@ -5,7 +5,7 @@ Bộ máy không biết gì về báo giá hay đơn mua: mỗi loại khai mộ
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any
 
@@ -42,6 +42,15 @@ class BanGhiDuyet:
     so_tien: Decimal | None
 
 
+#: Trường điều kiện mà loại nào cũng có, máy tự điền (`gia_tri_du`). Loại khai trùng tên thì lấy của loại.
+TRUONG_CHUNG = (
+    TruongDuyet("phong_id", "Phòng của đơn", "string", ref="unit"),
+    TruongDuyet("nguoi_dung_ten", "Người đứng tên", "string", ref="user"),
+    TruongDuyet("nguoi_lap", "Người lập", "string", ref="user"),
+    TruongDuyet("so_chung_tu", "Số chứng từ", "string"),
+)
+
+
 class LoaiDuyet:
     """Lớp nối một loại chứng từ.
 
@@ -58,6 +67,11 @@ class LoaiDuyet:
     tat_ca_hoac_khong: bool = False
     #: Cột tiền của `dong()`: người bị che trường tiền đầu phiếu thì các cột này cũng bị bỏ.
     cot_tien_dong: tuple[str, ...] = ()
+
+    def cac_truong(self) -> tuple[TruongDuyet, ...]:
+        """Trường đặt được điều kiện: của loại, rồi trường chung."""
+        rieng = {t.ten for t in self.truong}
+        return (*self.truong, *(t for t in TRUONG_CHUNG if t.ten not in rieng))
 
     def dang_bat(self) -> bool:
         return True
@@ -124,6 +138,13 @@ class LoaiDuyet:
 
     def mau_thu(self, db, limit: int) -> list[dict]:
         return []
+
+
+def gia_tri_du(ban_ghi: BanGhiDuyet, chu: int) -> BanGhiDuyet:
+    """Chứng từ kèm trường chung, để xét đường đi. Bản gốc (đem chụp và so lần gửi sau) không đổi."""
+    chung = {"phong_id": str(ban_ghi.phong_id) if ban_ghi.phong_id else None, "nguoi_dung_ten": str(chu),
+             "nguoi_lap": str(ban_ghi.nguoi_lap_id), "so_chung_tu": ban_ghi.so}
+    return replace(ban_ghi, gia_tri={**chung, **ban_ghi.gia_tri})
 
 
 _LOAI: dict[str, LoaiDuyet] = {}

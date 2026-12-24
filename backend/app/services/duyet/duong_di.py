@@ -39,7 +39,7 @@ def _truong_doc(do_: Mapping) -> list[str]:
 
 def _ban_ghi(db: Session, user: User, loai: LoaiDuyet, ban_ghi_id: str | None,
              gia_tri: Mapping, an: set[str]) -> tuple[int | None, BanGhiDuyet]:
-    ten = {t.ten for t in loai.truong}
+    ten = {t.ten for t in loai.cac_truong()}
     go = {k: v for k, v in gia_tri.items() if k in ten and k not in an}
     if ban_ghi_id is None:
         if not loai.lap_duoc(db, user):

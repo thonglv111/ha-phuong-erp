@@ -325,6 +325,7 @@ def _vuong(bao: list | None, code: str, cau: str, **o_dau) -> None:
 def _lap_duong(to_chuc: ToChuc, ban_ghi: BanGhiDuyet, chu: int, luong: dict, truoc: DuyetLuot | None,
                tiep_tu: int | None, bao: list | None) -> tuple[list[dict], dict]:
     """Đường của một chứng từ và người duyệt từng bước. `tiep_tu`: giữ các bước đã qua của vòng trước."""
+    ban_ghi = dang_ky.gia_tri_du(ban_ghi, chu)
     duong = so_do.duong_di(luong, ban_ghi.gia_tri, to_chuc.trong_phong)
     tu_choi = duong.get("refused")
     if tu_choi:
@@ -465,6 +466,15 @@ def _gui(db: Session, loai: LoaiDuyet, objs: dict, ban_ghi: dict[int, BanGhiDuye
 
 def _khong_thay_chung_tu() -> LoiDuyet:
     return LoiDuyet("DOCUMENT_NOT_FOUND", "Không tìm thấy chứng từ.", 404)
+
+
+def nhan_gui(db: Session, loai: str) -> str:
+    """Chữ trên nút gửi: "confirm" (Xác nhận) khi loại này chưa có luồng bật nào có bước, gửi là xong ngay;
+    còn lại "submit" (Gửi duyệt)."""
+    khai = dang_ky.tim(loai)
+    dang_chay = DuyetRepository(db).luong_dang_chay(loai) if khai and khai.dang_bat() else None
+    co_buoc = dang_chay and any(n["kind"] == "step" for n in dang_chay[1].so_do["nodes"])
+    return "submit" if co_buoc else "confirm"
 
 
 def gui_duyet(db: Session, loai: str, ban_ghi_id: int, *, actor: User, tu_qua_buoc_dau: bool = False,

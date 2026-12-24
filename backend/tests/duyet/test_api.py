@@ -161,6 +161,8 @@ def test_truong_danh_muc_vai_phong_nguoi(w):
     assert truong["tong"] == {"name": "tong", "title": "Tổng tiền", "kind": "decimal", "money": True}
     assert truong["phong"] == {"name": "phong", "title": "Phòng", "kind": "string", "ref": "unit"}
     assert truong["khach"] == {"name": "khach", "title": "Khách hàng", "kind": "danh_muc", "ref": "danh_muc"}
+    assert truong["nguoi_lap"] == {"name": "nguoi_lap", "title": "Người lập", "kind": "string", "ref": "user"}
+    assert truong["phong_id"] == {"name": "phong_id", "title": "Phòng của đơn", "kind": "string", "ref": "unit"}
     assert _goi(w, "GET", f"/types/{LOAI}/options/khach?search=bình", w.h_qt) == [{"id": "2", "name": "Công ty Bình"}]
     assert _goi(w, "GET", f"/types/{LOAI}/options/khach?ids=1", w.h_qt) == [{"id": "1", "name": "Công ty An"}]
     _goi(w, "GET", f"/types/{LOAI}/options/tong", w.h_qt, 404)

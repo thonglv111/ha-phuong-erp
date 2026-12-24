@@ -182,7 +182,7 @@ def dat_luong(db, so_do, *, bat=True):
     luong.bat = bat
     # Máy chạy chỉ đọc sơ đồ đã lưu, tức đã qua `chuan_hoa`.
     db.add(DuyetLuongBan(luong_id=luong.id, so_ban=luong.ban_hien_tai,
-                         so_do=chuan_hoa(so_do, LoaiThu.truong)))
+                         so_do=chuan_hoa(so_do, LoaiThu().cac_truong())))
     db.commit()
 
 
@@ -454,6 +454,34 @@ def test_vai_tro_moi_nguoi_va_chi_nguoi_trum_phong(db, loai, ct):
     dat_luong(db, thang(buoc("s1", "", {**vai, "scope": "unit"})))
     gui(db, loai, ct, 2)
     assert set(cho(db, 2)) == {ct.tp.id, ct.t1.id}
+
+
+@pytest.mark.parametrize("truong, phep, gia_tri", [
+    ("nguoi_lap", "eq", lambda ct: str(ct.lap.id)),
+    ("nguoi_dung_ten", "eq", lambda ct: str(ct.lap.id)),
+    ("phong_id", "within", lambda ct: str(ct.kd.id)),
+    ("so_chung_tu", "eq", lambda ct: "CT1"),
+])
+def test_loai_nao_cung_co_truong_chung(db, loai, ct, truong, phep, gia_tri):
+    """Loại không phải tự khai người lập, người đứng tên, phòng và số chứng từ mới rẽ nhánh được theo chúng."""
+    nhanh = [{"key": "trung", "next": "s1", "when": [{"field": truong, "op": phep, "value": gia_tri(ct)}]},
+             {"key": "khac", "next": "s2"}]
+    dat_luong(db, _dieu_kien({"kind": "rules"}, nhanh, ct.a, ct.b))
+    gui(db, loai, ct)
+    assert set(cho(db)) == {ct.a.id}
+    assert truong in luot_cuoi(db).duong_di["values"]
+
+
+def test_nhan_nut_gui_theo_luong_dang_bat(db, loai, ct):
+    """Không luồng nào có bước thì gửi là xong ngay, nút ghi Xác nhận."""
+    assert may.nhan_gui(db, LOAI) == "confirm"
+    dat_luong(db, thang(buoc("s1", "", nguoi(ct.a))), bat=False)
+    assert may.nhan_gui(db, LOAI) == "confirm"
+    dat_luong(db, thang(buoc("s1", "", nguoi(ct.a))))
+    assert may.nhan_gui(db, LOAI) == "submit"
+    dat_luong(db, thang())
+    assert may.nhan_gui(db, LOAI) == "confirm"
+    assert may.nhan_gui(db, "khong_co") == "confirm"
 
 
 def test_truong_tren_chung_tu_va_loc_dong_thoi_giu_vai(db, loai, ct):
