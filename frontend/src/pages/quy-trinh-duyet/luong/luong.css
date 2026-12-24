@@ -355,3 +355,8 @@ li.is-doi { color: var(--tt-vang-fg); }
   .qtl__than.dang-thu .qtl__ben { position: static; flex: 0 0 55%; width: auto; max-height: none; border-radius: 0; box-shadow: 0 -1px 0 var(--rule); }
   .shell__content .qtd--luong .qtl__ben .btn, .shell__content .qtd--luong .qtl__ben .input, .shell__content .qtd--luong .qtl__ben .sel__trigger, .shell__content .qtd--luong .qtl__ben .qtl__nut-chu { min-height: 44px; }
 }
+
+/* Điện thoại: menu "+" và danh sách lỗi là bảng dưới đáy. Chỗ đặt tính bằng style nên phải đè. */
+@media (max-width: 639px) {
+  .qtl__menu { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto !important; max-width: none; max-height: 70dvh; overflow-y: auto; border-radius: 12px 12px 0 0; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+}
