@@ -329,6 +329,8 @@ Thiết kế: `docs/superpowers/specs/2026-12-24-phieu-giao-hang-design.md`. K�
 
 ## Bảng nghiệm thu theo mục tiêu của chủ dự án
 
+Lời dặn nguyên văn của chủ dự án: [2026-12-24-loi-dan-cua-chu.md](2026-12-24-loi-dan-cua-chu.md), đọc cùng bảng này.
+
 Điều phối giữ bảng này, đọc lại ở mỗi nhịp. Một dòng chỉ ghi Đạt khi điều phối tự kiểm xong ở **cả hai bản** (Sao Việt Nhật và In Hà Phương): đọc diff, chạy test, bấm thật trên trình duyệt, đặt ảnh cạnh ảnh qt-mold. Lời báo
 của session không tính là bằng chứng. Chưa đạt thì trả lại sửa rồi kiểm lại từ đầu dòng đó. Còn một dòng chưa Đạt thì chưa báo xong.
 
