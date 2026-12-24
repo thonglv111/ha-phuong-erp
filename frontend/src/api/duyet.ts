@@ -1,8 +1,5 @@
 // API — Quy trình duyệt (`/api/duyet`). Hình dạng theo hợp đồng ở
 // docs/superpowers/plans/2026-12-24-quy-trinh-duyet.md, giống qt-mold từng trường.
-//
-// Chạy thử khi máy chủ chưa có API: `VITE_DUYET_THU=1` (chỉ ở bản dev) thì mọi lời gọi đi vào
-// `pages/quy-trinh-duyet/__thu__`. Bản dựng không mang theo tệp giả vì nhánh đó bị cắt lúc build.
 import { authed } from "./client";
 import type { FlowGraph, FlowIssue } from "../lib/so-do-duyet/index.ts";
 
@@ -231,14 +228,7 @@ export interface LocLuotChay {
   to?: string;
 }
 
-// Chạy thử bằng dữ liệu giả — chỉ có ở bản dev.
-const THU = import.meta.env.DEV && import.meta.env.VITE_DUYET_THU === "1";
-
 async function goi<T>(path: string, token: string, init?: { method?: string; body?: unknown }): Promise<T> {
-  if (THU) {
-    const { goiGia } = await import("../pages/quy-trinh-duyet/__thu__/giaApi.ts");
-    return goiGia<T>(path, init);
-  }
   return authed<T>(P + path, token, {
     ...(init?.method ? { method: init.method } : {}),
     ...(init?.body !== undefined ? { body: JSON.stringify(init.body) } : {}),

@@ -2,22 +2,26 @@
 import { useState } from "react";
 import { ArrowDownUp, ChevronRight, Copy, PenLine, Split, UserCheck } from "lucide-react";
 
-import { duyetApi, type Suggestion } from "../../../api/duyet";
+import { duyetApi, type Suggestion, type TruongLoai } from "../../../api/duyet";
 import { templateGraph, type FlowGraph, type TemplateId } from "../../../lib/so-do-duyet/index.ts";
 import { soVi } from "./chu";
 
 const CHU_MAU = { head: "Trưởng đơn vị", up: "Cấp trên" };
 
-export function LuongTrong({ token, tenLoai, goiY, onVe }: {
+export function LuongTrong({ token, tenLoai, goiY, truong, onVe }: {
   token: string;
   tenLoai: string;
   goiY: readonly Suggestion[];
+  truong: readonly TruongLoai[];
   /** `null` = vẽ từ đầu. */
   onVe: (graph: FlowGraph | null) => void;
 }) {
   const [chep, setChep] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
   const khoang = goiY.find((g) => g.id === "ranges");
+  // Mốc chia theo trường máy chủ gợi ý: tiền, hay một số khác như số ngày nghỉ.
+  const chia = truong.find((t) => t.name === khoang?.field);
+  const tieuDe = !chia || chia.money ? "Theo khoảng tiền" : `Theo ${chia.title.toLocaleLowerCase("vi")}`;
   const loaiChep = goiY.find((g) => g.id === "copy")?.types ?? [];
   const moc = soVi(khoang?.bound ?? 20_000_000);
   const mau = (id: TemplateId) => onVe(templateGraph(id, CHU_MAU,
@@ -61,7 +65,7 @@ export function LuongTrong({ token, tenLoai, goiY, onVe }: {
           <div className="qtl__mau-ds">
             {the("Một người duyệt", "Trưởng đơn vị của người lập", UserCheck, () => mau("one"))}
             {the("Hai bước", "Trưởng đơn vị của người lập, rồi cấp trên của họ", ArrowDownUp, () => mau("two"))}
-            {the("Theo khoảng tiền",
+            {the(tieuDe,
               khoang?.field ? `Dưới ${moc}: trưởng đơn vị. Từ ${moc}: thêm cấp trên` : "Loại này không có trường tiền để chia",
               Split, () => mau("ranges"), !khoang?.field)}
             {the("Chép từ loại khác", loaiChep.length ? "Chọn một loại đã có luồng" : "Chưa có loại nào có luồng để chép",

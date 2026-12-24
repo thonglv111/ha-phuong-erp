@@ -124,7 +124,7 @@ export function UyQuyen({ suaDuoc }: { suaDuoc: boolean }) {
             <div className="qtd__khung" data-khong-the="">
               <table className="qtd__bang qtd__bang--the">
                 <thead>
-                  <tr><th>Người vắng mặt</th><th>Người duyệt thay</th><th style={{ width: 250 }}>Thời gian</th><th>Phạm vi</th><th>Trạng thái</th>{suaDuoc && <th />}</tr>
+                  <tr><th>Người vắng mặt</th><th>Người duyệt thay</th><th style={{ width: 220 }}>Thời gian</th><th>Phạm vi</th><th style={{ width: 130 }}>Trạng thái</th>{suaDuoc && <th style={{ width: 110 }} />}</tr>
                 </thead>
                 <tbody>
                   {ds.map((d) => (

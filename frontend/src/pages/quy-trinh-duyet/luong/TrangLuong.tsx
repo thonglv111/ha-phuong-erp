@@ -231,6 +231,10 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
     if (!thuMo) return undefined;
     try { return new Set(routeOf(graph, thu.record, within).route.nodes); } catch { return undefined; }
   }, [route, thuMo, graph, thu.record, within]);
+  // Danh sách dọc trên điện thoại: cuộn tới nhánh chứng từ thử đi vào.
+  useEffect(() => {
+    khung.current?.querySelector(".qtl__ds .qtl__nhanh.is-di")?.scrollIntoView({ block: "start" });
+  }, [duong]);
   const tenBuocCua = (id: string) => {
     const n = graph.nodes.find((x) => x.id === id);
     return n?.kind === "step" ? moTa.buoc(n, soBuoc(graph).get(id) ?? 0).title : "đã bỏ";
@@ -360,9 +364,9 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
       ) : muc === "nhat-ky" ? (
         <NhatKy nc={nc} onDung={() => onMuc("so-do")} />
       ) : !daVe && !chiXem ? (
-        <LuongTrong token={token} tenLoai={tenLoai} goiY={du.goiY} onVe={(g) => { if (g) sua(g); setDaVe(true); }} />
+        <LuongTrong token={token} tenLoai={tenLoai} goiY={du.goiY} truong={du.truong} onVe={(g) => { if (g) sua(g); setDaVe(true); }} />
       ) : (
-        <div className={`qtl__than${conNut || thuMo ? " co-bang" : ""}`}>
+        <div className={`qtl__than${conNut || thuMo ? " co-bang" : ""}${thuMo ? " dang-thu" : ""}`}>
           <div className="qtl__vung">
             <div ref={khung} className="qtl__cuon" onPointerDown={(e) => { if (e.target === e.currentTarget) setChon(null); }}>
               <SoDo graph={graph} issues={issues} moTa={moTa} chon={chon} sua={suaSet} zoom={zoom} chiXem={chiXem}

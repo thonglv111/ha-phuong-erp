@@ -1,6 +1,6 @@
 // Sơ đồ luồng: thẻ HTML đặt tuyệt đối trên một lớp SVG vẽ đường, vị trí lấy từ `layoutFlow`. Không thư
 // viện đồ thị. Chuyển từ `flow/canvas.tsx` của qt-mold.
-import { useMemo, useRef, type KeyboardEvent } from "react";
+import { useMemo, useRef, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { AlertCircle, ArrowRight, CheckCircle2, GitBranch, Plus, Send, Split, UserCheck, XCircle } from "lucide-react";
 
 import {
@@ -117,7 +117,18 @@ function duongTuChoi(nodes: readonly PlacedNode[], tu: PlacedNode, den: PlacedNo
   return kieu === "cuoi" ? `M${tu.x} ${y1}H${l}V${y2}H${x2}V${den.y + 30}` : `M${tu.x} ${y1}H${l}V${y2}H${x2}`;
 }
 
+const HEP = "(max-width: 639px)";
+/** Điện thoại: sơ đồ thành danh sách dọc (mục 5.7 của thiết kế). */
+function useHep(): boolean {
+  return useSyncExternalStore(
+    (bao) => { const m = window.matchMedia?.(HEP); m?.addEventListener("change", bao); return () => m?.removeEventListener("change", bao); },
+    () => window.matchMedia?.(HEP).matches ?? false,
+    () => false,
+  );
+}
+
 export function SoDo(props: SoDoProps) {
+  const hep = useHep();
   const { graph, moTa, zoom, issues, tinhTrang } = props;
   const byId = useMemo(() => indexNodes(graph), [graph]);
   const so = useMemo(() => soBuoc(graph), [graph]);
@@ -204,6 +215,119 @@ export function SoDo(props: SoDoProps) {
     } else diChuyen(e, id);
   };
 
+  // Thẻ của một bước hay một chỗ rẽ, dùng chung cho sơ đồ và danh sách dọc.
+  const theBuoc = (id: string, vuong?: CSSProperties) => {
+    const chu = the.get(id)!;
+    return (
+      <div key={id} role="button" tabIndex={0} data-nut={id} aria-pressed={props.chon === id}
+        className={lop(id, tinhTrang?.get(id) && `is-tt-${tinhTrang.get(id)!.loai}`)} style={vuong}
+        onClick={() => props.onChon(id)}
+        onPointerEnter={() => props.onRe?.(id)} onPointerLeave={() => props.onRe?.(null)}
+        onFocus={() => props.onRe?.(id)} onBlur={() => props.onRe?.(null)}
+        onKeyDown={(e) => phim(e, id)}
+        onContextMenu={(e) => { if (props.onMenu) { e.preventDefault(); props.onMenu(id, e.currentTarget); } }}>
+        <span className="qtl__ten"><UserCheck size={16} aria-hidden="true" /><span>{chu.title}</span></span>
+        <span className={`qtl__ai${chu.loi ? " is-loi" : ""}`}>
+          {chu.loi && <AlertCircle size={14} aria-hidden="true" />}<span>{chu.who}</span>
+        </span>
+        {props.chiXem || !props.onTuChoi ? <span className="qtl__tu-choi">{chu.reject}</span> : (
+          <button type="button" className="qtl__tu-choi"
+            onClick={(e) => { e.stopPropagation(); props.onTuChoi?.(id, e.currentTarget); }}
+            onKeyDown={(e) => e.stopPropagation()}>
+            {chu.reject}
+          </button>
+        )}
+      </div>
+    );
+  };
+  const theRe = (id: string, vuong?: CSSProperties) => {
+    const nguon = byId.get(id);
+    if (nguon?.kind !== "condition" && nguon?.kind !== "parallel") return null;
+    const chu = moTa.re(nguon);
+    const Icon = nguon.kind === "condition" ? GitBranch : Split;
+    return (
+      <div key={id} role="button" tabIndex={0} data-nut={id} aria-pressed={props.chon === id}
+        className={lop(id)} style={vuong}
+        onClick={() => props.onChon(id)} onKeyDown={(e) => phim(e, id)}
+        onContextMenu={(e) => { if (props.onMenu) { e.preventDefault(); props.onMenu(id, e.currentTarget); } }}>
+        <span className="qtl__ten"><Icon size={16} aria-hidden="true" /><span>{chu.title}</span></span>
+        <span className="qtl__ai qtl__ai--le">{chu.sub}</span>
+      </div>
+    );
+  };
+  const nutNhanh = (fork: string, khoa: string, vuong?: CSSProperties) => {
+    const re = byId.get(fork);
+    if (re?.kind !== "condition" && re?.kind !== "parallel") return null;
+    const i = re.branches.findIndex((b) => b.key === khoa);
+    const nhanh = re.branches[i]!;
+    const id = `${fork}:${khoa}`;
+    const loi = loiTai(issues, fork, khoa).some((x) => x.level === "error");
+    const d = props.dau?.get(id);
+    return (
+      <button key={id} type="button" data-nut={id}
+        className={["qtl__nhanh", props.chon === id && "is-chon", loi && "is-loi", !nhanh.active && "is-tat",
+          d && `is-${d}`, mo && (!tren(fork) || !diNhanh(fork, khoa)) && "is-mo",
+          mo && tren(fork) && props.nhanhDi?.[fork] === khoa && "is-di"].filter(Boolean).join(" ")}
+        style={vuong} onClick={() => props.onChon(id)} onKeyDown={(e) => diChuyen(e, id)}>
+        {loi && <AlertCircle size={14} aria-hidden="true" />}
+        {moTa.nhanh(re, i)}{nhanh.active ? "" : " (tắt)"}
+      </button>
+    );
+  };
+
+  if (hep) {
+    const cong = (cho: Place) => (props.chiXem || !props.onThem ? null : (
+      <button key={`+${placeKey(cho)}`} type="button" className="qtl__ds-them" aria-label="Thêm vào đây"
+        onClick={(e) => props.onThem?.(cho, e.currentTarget)}>
+        <Plus size={16} aria-hidden="true" />
+      </button>
+    ));
+    const chuoi = (tu: string, dung: string | undefined, truoc: Place): ReactNode[] => {
+      const ra: ReactNode[] = [cong(truoc)];
+      let id = tu;
+      for (let buoc = 0; buoc < 500 && id !== dung; buoc += 1) {
+        const n = byId.get(id);
+        if (!n || n.kind === "end") break;
+        if (n.kind === "start") { id = n.next; continue; }
+        if (n.kind === "step") {
+          ra.push(theBuoc(n.id), cong({ from: n.id }));
+          id = n.next;
+          continue;
+        }
+        if (n.kind !== "condition" && n.kind !== "parallel") break;
+        ra.push(
+          <div key={n.id} className="qtl__ds-re">
+            {theRe(n.id)}
+            {n.branches.map((b) => {
+              const trong = n.kind === "condition" && b.key !== NHANH_KHAC ? nhanhTrong(graph, n, b) : null;
+              return (
+                <div key={b.key} className="qtl__ds-nhanh">
+                  {nutNhanh(n.id, b.key)}
+                  <div className="qtl__ds-con">
+                    {trong && <span className="qtl__ds-trong">{trong}</span>}
+                    {chuoi(b.next, n.join, { from: n.id, branch: b.key })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>,
+          cong({ from: n.join }),
+        );
+        const gop = byId.get(n.join);
+        id = gop?.kind === "join" ? gop.next : "";
+      }
+      return ra;
+    };
+    return (
+      <div ref={goc} className="qtl__ds">
+        <span className="qtl__ds-moc"><Send size={14} aria-hidden="true" />Người lập gửi duyệt</span>
+        {chuoi("start", undefined, { from: "start" })}
+        <span className="qtl__ds-moc"><CheckCircle2 size={14} aria-hidden="true" />Đã duyệt<ArrowRight size={14} aria-hidden="true" />Xong</span>
+        <span className="qtl__ds-moc"><XCircle size={14} aria-hidden="true" />Bị từ chối thì chứng từ hủy</span>
+      </div>
+    );
+  }
+
   return (
     <div className="qtl__khung" style={{ width: rong * zoom, height: cao * zoom }}>
       <div ref={goc} className="qtl__to" style={{ width: rong, height: cao, transform: `scale(${zoom})` }}
@@ -252,62 +376,9 @@ export function SoDo(props: SoDoProps) {
               );
             }
             const vuong = { left: n.x, top: n.y, width: n.width, height: n.height };
-            if (nguon.kind === "step") {
-              const chu = the.get(n.id)!;
-              return (
-                <div key={n.id} role="button" tabIndex={0} data-nut={n.id} aria-pressed={props.chon === n.id}
-                  className={lop(n.id, tinhTrang?.get(n.id) && `is-tt-${tinhTrang.get(n.id)!.loai}`)} style={vuong}
-                  onClick={() => props.onChon(n.id)}
-                  onPointerEnter={() => props.onRe?.(n.id)} onPointerLeave={() => props.onRe?.(null)}
-                  onFocus={() => props.onRe?.(n.id)} onBlur={() => props.onRe?.(null)}
-                  onKeyDown={(e) => phim(e, n.id)}
-                  onContextMenu={(e) => { if (props.onMenu) { e.preventDefault(); props.onMenu(n.id, e.currentTarget); } }}>
-                  <span className="qtl__ten"><UserCheck size={16} aria-hidden="true" /><span>{chu.title}</span></span>
-                  <span className={`qtl__ai${chu.loi ? " is-loi" : ""}`}>
-                    {chu.loi && <AlertCircle size={14} aria-hidden="true" />}<span>{chu.who}</span>
-                  </span>
-                  {props.chiXem || !props.onTuChoi ? <span className="qtl__tu-choi">{chu.reject}</span> : (
-                    <button type="button" className="qtl__tu-choi"
-                      onClick={(e) => { e.stopPropagation(); props.onTuChoi?.(n.id, e.currentTarget); }}
-                      onKeyDown={(e) => e.stopPropagation()}>
-                      {chu.reject}
-                    </button>
-                  )}
-                </div>
-              );
-            }
-            const chu = moTa.re(nguon);
-            const Icon = nguon.kind === "condition" ? GitBranch : Split;
-            return (
-              <div key={n.id} role="button" tabIndex={0} data-nut={n.id} aria-pressed={props.chon === n.id}
-                className={lop(n.id)} style={vuong}
-                onClick={() => props.onChon(n.id)} onKeyDown={(e) => phim(e, n.id)}
-                onContextMenu={(e) => { if (props.onMenu) { e.preventDefault(); props.onMenu(n.id, e.currentTarget); } }}>
-                <span className="qtl__ten"><Icon size={16} aria-hidden="true" /><span>{chu.title}</span></span>
-                <span className="qtl__ai qtl__ai--le">{chu.sub}</span>
-              </div>
-            );
+            return nguon.kind === "step" ? theBuoc(n.id, vuong) : theRe(n.id, vuong);
           })}
-          {layout.slots.map((o) => {
-            const re = byId.get(o.fork);
-            if (re?.kind !== "condition" && re?.kind !== "parallel") return null;
-            const i = re.branches.findIndex((b) => b.key === o.branch);
-            const nhanh = re.branches[i]!;
-            const id = `${o.fork}:${o.branch}`;
-            const loi = loiTai(issues, o.fork, o.branch).some((x) => x.level === "error");
-            const d = props.dau?.get(id);
-            return (
-              <button key={id} type="button" data-nut={id}
-                className={["qtl__nhanh", props.chon === id && "is-chon", loi && "is-loi", !nhanh.active && "is-tat",
-                  d && `is-${d}`, mo && (!tren(o.fork) || !diNhanh(o.fork, o.branch)) && "is-mo",
-                  mo && tren(o.fork) && props.nhanhDi?.[o.fork] === o.branch && "is-di"].filter(Boolean).join(" ")}
-                style={{ left: o.cx, top: o.y - CO.hoRe + 20 }}
-                onClick={() => props.onChon(id)} onKeyDown={(e) => diChuyen(e, id)}>
-                {loi && <AlertCircle size={14} aria-hidden="true" />}
-                {moTa.nhanh(re, i)}{nhanh.active ? "" : " (tắt)"}
-              </button>
-            );
-          })}
+          {layout.slots.map((o) => nutNhanh(o.fork, o.branch, { left: o.cx, top: o.y - CO.hoRe + 20 }))}
           {layout.slots.map((o) => {
             const re = byId.get(o.fork);
             if (re?.kind !== "condition") return null;

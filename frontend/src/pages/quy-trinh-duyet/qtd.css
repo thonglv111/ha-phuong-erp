@@ -15,7 +15,7 @@
 .qtd__link:hover { color: var(--rust-deep); text-decoration: underline; }
 
 /* Dải tab */
-.qtd__tabs { display: flex; gap: var(--sp-5); border-bottom: 1px solid var(--rule-soft); overflow-x: auto; }
+.qtd__tabs { display: flex; gap: var(--sp-5); border-bottom: 1px solid var(--rule-soft); overflow-x: auto; overflow-y: hidden; }
 .qtd__tab {
   background: none; border: 0; padding: var(--sp-2) 2px; font: inherit; font-size: var(--fs-md);
   color: var(--ash); cursor: pointer; white-space: nowrap; margin-bottom: -1px;

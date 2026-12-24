@@ -325,3 +325,33 @@ li.is-doi { color: var(--tt-vang-fg); }
 .qtd--luong, .qtd--luong > *, .qtl__nk > *, .qtl__ban > * { min-width: 0; }
 /* CSS chung bật wrap cho `main` ở màn hẹp; ở cột dọc thì wrap làm con rộng theo nội dung và tràn ngang. */
 .shell__content .qtd--luong { flex-wrap: nowrap; }
+
+/* Điện thoại: sơ đồ là danh sách dọc; nhánh thụt 16px có vạch dọc; mọi chỗ bấm từ 44px. */
+.qtl__ds { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; padding: 12px; }
+.qtl__ds .qtl__the { position: static; width: 100%; height: auto; min-height: 48px; }
+.qtl__ds .qtl__ten { font-size: 15px; }
+.qtl__ds .qtl__ai, .qtl__ds .qtl__tu-choi { font-size: 13px; }
+.shell__content .qtd .qtl__ds button.qtl__tu-choi { min-height: 44px; }
+.qtl__ds-re, .qtl__ds-nhanh, .qtl__ds-con { display: flex; flex-direction: column; gap: 8px; }
+.qtl__ds-nhanh { padding-left: 16px; }
+.qtl__ds-nhanh > .qtl__nhanh { position: static; transform: none; align-self: flex-start; max-width: 100%; min-height: 44px; padding: 0 10px; text-align: left; font-size: 13px; background: var(--rule-hair); }
+.qtl__ds-con { border-left: 2px solid var(--rule); padding-left: 10px; }
+.qtl__ds-them { align-self: center; display: grid; place-items: center; width: 44px; height: 44px; border: 1px dashed var(--rule); border-radius: 50%; background: var(--canvas); color: var(--ash); }
+.qtl__ds-trong { align-self: center; border: 1px dashed var(--rule); border-radius: 6px; padding: 2px 10px; font-size: 12px; color: var(--ash-2); }
+.qtl__ds-moc { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; color: var(--ash-2); }
+.qtl__ds .qtl__the.is-them { background: var(--tt-la-bg); }
+.qtl__ds .qtl__the.is-bo { background: var(--tt-do-bg); }
+.qtl__ds .qtl__the.is-doi { background: var(--tt-vang-bg); }
+
+@media (max-width: 639px) {
+  .qtl__zoom { display: none; }
+  .qtl__khung { width: 100% !important; }
+  .qtd__so-do { max-height: none; }
+  /* Đang thử: danh sách ở trên tô đường đi, ô thử ở dưới, cùng nhìn thấy. */
+  .qtl__than.dang-thu { flex-direction: column; }
+  /* Lúc thử, đầu trang nhường chỗ cho đường đi. */
+  .qtd--luong:has(.dang-thu) > .qtl__dau, .qtd--luong:has(.dang-thu) > .qtl__muc { display: none; }
+  .qtl__than.dang-thu .qtl__vung { flex: 1 1 45%; min-height: 0; }
+  .qtl__than.dang-thu .qtl__ben { position: static; flex: 0 0 55%; width: auto; max-height: none; border-radius: 0; box-shadow: 0 -1px 0 var(--rule); }
+  .shell__content .qtd--luong .qtl__ben .btn, .shell__content .qtd--luong .qtl__ben .input, .shell__content .qtd--luong .qtl__ben .sel__trigger, .shell__content .qtd--luong .qtl__ben .qtl__nut-chu { min-height: 44px; }
+}
