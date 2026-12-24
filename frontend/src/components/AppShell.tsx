@@ -358,6 +358,8 @@ export function AppShell() {
   const boLoBadge = useRef(false);
   /** Vừa có tin của quy trình duyệt tới (khác tin các kênh khác, đã có lời nhắc riêng). */
   const coTinDuyet = useRef(false);
+  /** Lúc vừa nhắc kết quả đơn của chính mình: tin duyệt tới ngay sau là cùng một việc, không nhắc nữa. */
+  const lucNhacKetQua = useRef(0);
   const xuLySuKienRef = useRef<(e: QuoteEvent) => void>(() => {});
   // Nạp lại TOÀN BỘ số đếm (badge + danh sách tổ) — dùng khi tab hiện lại / kênh nối lại.
   const napLaiTatCaRef = useRef<() => void>(() => {});
@@ -807,6 +809,8 @@ export function AppShell() {
       }
       return;
     }
+    if (["quote_decision", "leave_decision", "ot_decision", "el_decision"].includes(e.type)
+      || (e.type === "purchase_decision" && e.recipient_user_id === user?.id)) lucNhacKetQua.current = Date.now();
     if (e.type === "quote_decision") {
       pushToast(
         e.decision === "approved"
@@ -1077,12 +1081,8 @@ export function AppShell() {
     ) {
       pushToast(`Có yêu cầu mua hàng${e.code ? " " + e.code : ""} mới từ phòng ban`, "info");
       napBadge("tat_ca", reloadBadges);
-    } else if (
-      readable.has("ke_toan") &&
-      e.type === "purchase_pending_approval" &&
-      e.actor_user_id !== user?.id
-    ) {
-      pushToast(`Có đơn mua hàng${e.code ? " " + e.code : ""} chờ xử lý`, "info");
+    } else if (readable.has("ke_toan") && e.type === "purchase_pending_approval") {
+      // Người phải duyệt được nhắc bằng tin của quy trình duyệt; ở đây chỉ nạp lại số.
       napBadge("tat_ca", reloadBadges);
     } else if (
       readable.has("thu_mua") &&
@@ -1220,7 +1220,8 @@ export function AppShell() {
       }));
     };
     if (demHopThu.pending > truoc.pending) baoMoi("🔔 Có chứng từ mới chờ bạn duyệt", "todo");
-    else if (coTinDuyet.current && demHopThu.total - demHopThu.pending > truoc.total - truoc.pending) {
+    else if (coTinDuyet.current && demHopThu.total - demHopThu.pending > truoc.total - truoc.pending
+      && Date.now() - lucNhacKetQua.current > 5000) {
       baoMoi("🔔 Bạn có tin mới trong Hộp thư", "unread");
     }
     coTinDuyet.current = false;

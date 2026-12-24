@@ -50,6 +50,7 @@ from ..schemas.late_early import (
 )
 from ..services.duyet.loai._don_nhan_su import duoc_xem
 from ..services.thong_bao_man import bao
+from ..services.tin_don_nhan_su import ma_tin_don
 from ..services.late_early_service import (
     KIEU_VANG,
     LateEarlyError,
@@ -176,7 +177,8 @@ def _cham_cho_duyet(r, employees: EmployeeRepository, actor_id: int) -> None:
     """Chấm đỏ Chấm công cho người DUYỆT phiếu đi muộn/về sớm trong phạm vi phòng người nộp."""
     emp = employees.get_by_id(r.employee_id)
     bao(employees.db, kenh="cham_cong", loai="di_muon_moi", actor_id=actor_id,
-        quyen="approve_late_early", phong_id=emp.department_id if emp else None, ma=str(r.id))
+        quyen="approve_late_early", phong_id=emp.department_id if emp else None,
+        ma=ma_tin_don(employees.db, "di_muon", r.id))
 
 
 def _notify_decision(r, employees: EmployeeRepository, decision: str,
@@ -187,7 +189,7 @@ def _notify_decision(r, employees: EmployeeRepository, decision: str,
         hub.publish(emp.user_id, {"type": "el_decision", "decision": decision,
                                   "code": emp.full_name})
         bao(employees.db, kenh="cham_cong", loai="di_muon_quyet_dinh", actor_id=actor_id,
-            nguoi_nhan=emp.user_id, ma=str(r.id))
+            nguoi_nhan=emp.user_id, ma=ma_tin_don(employees.db, "di_muon", r.id, nguoi_nhan=emp.user_id))
     _notify_pending_changed()
 
 

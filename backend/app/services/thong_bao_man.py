@@ -55,6 +55,8 @@ def kenh_to(department_id: int) -> str:
 KENH_DUYET = "duyet"
 # Tin phân việc, cũng đích danh.
 KENH_VIEC = "phan_viec"
+# Đuôi `source_code` của dòng chỉ để bật chấm đỏ menu: chuông và Hộp thư không hiện.
+DUOI_CHI_CHAM = "#cham"
 
 
 def _chay_sau_commit(session: Session) -> None:

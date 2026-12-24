@@ -13,6 +13,8 @@ describe("thongBaoMan", () => {
   });
   it("lời nhắc tiếng Việt, loại đã có toast riêng thì im", () => {
     expect(loiNhacCua("nghi_phep_moi", null)).toBe("🔔 Có đơn nghỉ phép mới chờ duyệt");
+    // Đã có tin duyệt nói cùng việc: chỉ bật chấm, không nhắc lần hai.
+    expect(loiNhacCua("nghi_phep_moi", "12#cham")).toBeNull();
     expect(loiNhacCua("bao_gia_cho_duyet", "BG26-0001")).toBe("🔔 Báo giá BG26-0001 chờ bạn duyệt");
     expect(loiNhacCua("bao_gia_quyet_dinh", "BG26-0001")).toBeNull();
     expect(loiNhacCua("khong_biet", null)).toBeNull();

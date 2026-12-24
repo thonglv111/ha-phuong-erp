@@ -68,6 +68,7 @@ const LOI_NHAC: Record<string, (ma: string | null) => string> = {
 };
 
 export function loiNhacCua(loai: string, ma: string | null): string | null {
-  const f = LOI_NHAC[loai];
+  // "#cham": dòng chỉ để bật chấm đỏ, sự việc đã có tin của quy trình duyệt nhắc rồi.
+  const f = ma?.endsWith("#cham") ? undefined : LOI_NHAC[loai];
   return f ? f(ma) : null;
 }

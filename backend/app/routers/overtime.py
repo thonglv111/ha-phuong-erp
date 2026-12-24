@@ -52,6 +52,7 @@ from ..schemas.overtime import (
 )
 from ..services.duyet.loai._don_nhan_su import duoc_xem
 from ..services.thong_bao_man import bao
+from ..services.tin_don_nhan_su import ma_tin_don
 from ..services.overtime_service import (
     NoLinkedEmployee,
     OvertimeError,
@@ -174,7 +175,8 @@ def _cham_cho_duyet(r, employees: EmployeeRepository, loai: str, actor_id: int) 
     """Chấm đỏ Tăng ca cho người DUYỆT trong phạm vi phòng của người đứng tên phiếu."""
     emp = employees.get_by_id(r.employee_id)
     bao(employees.db, kenh="tang_ca", loai=loai, actor_id=actor_id, quyen="approve",
-        phong_id=emp.department_id if emp else None, ma=str(r.id))
+        phong_id=emp.department_id if emp else None,
+        ma=ma_tin_don(employees.db, "tang_ca", r.id, huy=loai == "tang_ca_xin_huy"))
 
 
 def _notify_decision(r, employees: EmployeeRepository, decision: str,
@@ -185,7 +187,9 @@ def _notify_decision(r, employees: EmployeeRepository, decision: str,
         hub.publish(emp.user_id, {"type": "ot_decision", "decision": decision,
                                   "code": emp.full_name})
         bao(employees.db, kenh="tang_ca", loai="tang_ca_quyet_dinh", actor_id=actor_id,
-            nguoi_nhan=emp.user_id, ma=str(r.id))
+            nguoi_nhan=emp.user_id,
+            ma=str(r.id) if decision == "cancelled" else ma_tin_don(
+                employees.db, "tang_ca", r.id, huy=decision.startswith("huy_"), nguoi_nhan=emp.user_id))
     _notify_pending_changed()
 
 
