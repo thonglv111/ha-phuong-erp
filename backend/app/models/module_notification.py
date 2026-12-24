@@ -65,3 +65,13 @@ class ModuleNotificationRead(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
     )
+
+
+class ThongBaoDaDoc(Base):
+    """Dòng tin người này đã đọc RIÊNG trong Hộp thư (ngoài mốc đã xem theo kênh ở `ModuleNotificationRead`)."""
+
+    __tablename__ = "thong_bao_da_doc"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    thong_bao_id: Mapped[int] = mapped_column(
+        ForeignKey("module_notifications.id", ondelete="CASCADE"), primary_key=True)

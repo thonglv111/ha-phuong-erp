@@ -155,7 +155,7 @@ from .machine_unavailable import MachineUnavailablePeriod
 from .to_quan_so import ToQuanSoNgay
 from .document_sequence import DocumentSequence
 from .ky_thuat_may import BaoTriMay, KyThuatMayAnh, SuaChuaMay, YeuCauSuaChua
-from .module_notification import ModuleNotification, ModuleNotificationRead
+from .module_notification import ModuleNotification, ModuleNotificationRead, ThongBaoDaDoc
 from .san_xuat import (
     SanXuatCongViec,
     SanXuatGoiPhatHanh,
@@ -309,6 +309,7 @@ __all__ = [
     "DocumentSequence",
     "ModuleNotification",
     "ModuleNotificationRead",
+    "ThongBaoDaDoc",
     "PhieuTinhGia",
     "PhieuThanhPhan",
     "PhieuThanhPham",

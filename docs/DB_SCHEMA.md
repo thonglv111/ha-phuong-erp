@@ -7297,6 +7297,28 @@ mọi người thấy được, lọc theo ô quyền + phòng; dòng đích dan
 
 ---
 
+### `thong_bao_da_doc`
+
+**Purpose:** dòng thông báo một người đã đọc RIÊNG trong Hộp thư, ngoài mốc đã xem theo kênh ở `module_notification_reads`. Chưa đọc = mới hơn mốc của kênh và không có dòng ở bảng này.
+
+| Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `user_id` | `Integer` → `INTEGER` | **PK**, **FK→users.id** | no | — | Người đã đọc. |
+| `thong_bao_id` | `Integer` → `INTEGER` | **PK**, **FK→module_notifications.id** | no | — | Dòng thông báo đã đọc. |
+
+**Keys & indexes**
+
+- Primary key: (`user_id`, `thong_bao_id`).
+- Foreign keys: `user_id FK→users.id` (`CASCADE`), `thong_bao_id FK→module_notifications.id` (`CASCADE`).
+
+**Relationships**
+
+- Một người có nhiều dòng đã đọc; xoá người hay xoá thông báo thì dòng đi theo.
+
+**Tất cả cột:** `user_id`, `thong_bao_id`.
+
+---
+
 ## Tài sản cố định & Công cụ dụng cụ (kế toán)
 
 Sổ tài sản của phòng Kế toán: ghi tăng → bảng khấu hao/phân bổ từng tháng (tính tại chỗ, KHÔNG

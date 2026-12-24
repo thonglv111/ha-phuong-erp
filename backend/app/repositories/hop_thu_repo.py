@@ -1,0 +1,248 @@
+"""Truy vấn của Hộp thư: một danh sách gộp việc duyệt, dòng chuông và bảng `notifications` cũ.
+
+Mỗi nguồn đọc một câu, đã lọc, đã gộp và đã cắt trang ở DB; dịch vụ chỉ trộn các trang đó theo giờ. Số câu
+không tăng theo số dòng.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy import String, and_, case, cast, exists, false, func, insert, literal, or_, select
+from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.orm import Session
+from sqlalchemy.sql.functions import FunctionElement
+
+from ..models.duyet import DuyetLuot, DuyetViec
+from ..models.module_notification import ModuleNotification, ModuleNotificationRead, ThongBaoDaDoc
+from ..models.notification import Notification
+from ..models.user import User
+from .module_notification_repo import DieuKienKenh, ModuleNotificationRepository
+from .notification_repo import NotificationRepository
+from .tim_khong_dau import bo_dau, bo_dau_sql
+
+N, R, C = ModuleNotification, ModuleNotificationRead, Notification
+KENH_DUYET = "duyet"
+#: Tin nói "có việc chờ bạn": thuộc về dòng việc, không bao giờ đứng riêng.
+TIN_CUA_VIEC = ("duyet_viec_moi", "duyet_nhac_han")
+DA_XU_LY = ("approved", "rejected", "transferred", "agreed", "disagreed")
+
+
+class _NgayVN(FunctionElement):
+    """Ngày theo giờ Việt Nam của một mốc giờ, dạng `YYYY-MM-DD`."""
+
+    type = String()
+    inherit_cache = True
+    name = "ngay_vn"
+
+
+@compiles(_NgayVN)
+def _ngay_vn_sqlite(element, compiler, **kw):
+    return f"date({compiler.process(element.clauses, **kw)}, '+7 hours')"
+
+
+@compiles(_NgayVN, "postgresql")
+def _ngay_vn_pg(element, compiler, **kw):
+    return f"to_char({compiler.process(element.clauses, **kw)} AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD')"
+
+
+@dataclass(frozen=True)
+class Moc:
+    """Con trỏ trang: dòng cuối đã trả. Thứ tự chung là giờ giảm dần, rồi `hang` tăng, rồi mã giảm."""
+
+    luc: datetime
+    hang: int
+    ma: int
+
+
+def _sau(cot_luc, cot_ma, hang: int, moc: Moc | None):
+    if moc is None:
+        return None
+    if hang > moc.hang:
+        return cot_luc <= moc.luc
+    if hang < moc.hang:
+        return cot_luc < moc.luc
+    return or_(cot_luc < moc.luc, and_(cot_luc == moc.luc, cot_ma < moc.ma))
+
+
+def khoa_tin_cua_viec(ten_loai: dict[str, str]):
+    """Biểu thức SQL dựng `source_code` của tin từ một việc: "tên loại + số", cắt 64 ký tự (khớp `ma_tin`)."""
+    ten = case(*[(DuyetViec.loai == k, v) for k, v in ten_loai.items()], else_="")
+    return func.substr(func.trim(ten.concat(literal(" ")).concat(func.coalesce(DuyetLuot.so, ""))), 1, 64)
+
+
+def _khop(cot, tu: str):
+    kim = tu.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return bo_dau_sql(cot).like(f"%{kim}%", escape="\\")
+
+
+class HopThuRepository:
+    def __init__(self, db: Session) -> None:
+        self.db = db
+
+    # --- Việc duyệt ------------------------------------------------------------------------------
+
+    def _co_tin_chua_doc(self, user_id: int, ten_loai: dict[str, str]):
+        """Việc đang xét còn tin "chờ bạn duyệt" chưa đọc."""
+        return exists(
+            select(N.id)
+            .outerjoin(R, and_(R.user_id == user_id, R.channel == N.channel))
+            .where(N.channel == KENH_DUYET, N.recipient_user_id == user_id, N.event_type.in_(TIN_CUA_VIEC),
+                   N.source_code == khoa_tin_cua_viec(ten_loai),
+                   ModuleNotificationRepository.chua_doc(user_id))
+            .correlate(DuyetViec, DuyetLuot))
+
+    def viec(self, user_id: int, ten_loai: dict[str, str], *, da_xong: bool, loai: list[str],
+             tre_luc: datetime | None, chi_chua_doc: bool, tu_khoa: list[str], moc: Moc | None,
+             limit: int) -> list[tuple[DuyetViec, DuyetLuot]]:
+        if not loai:
+            return []
+        cot = DuyetViec.quyet_luc if da_xong else DuyetViec.tao_luc
+        cau = (select(DuyetViec, DuyetLuot).join(DuyetLuot, DuyetLuot.id == DuyetViec.luot_id)
+               .where(DuyetViec.nguoi_id == user_id, DuyetViec.loai.in_(loai)))
+        if da_xong:
+            cau = cau.where(DuyetViec.trang_thai.in_(DA_XU_LY), DuyetViec.tu_dong.is_(None))
+        else:
+            cau = cau.where(DuyetViec.trang_thai == "pending")
+        if tre_luc is not None:
+            cau = cau.where(DuyetViec.han_luc < tre_luc)
+        if chi_chua_doc:
+            cau = cau.where(self._co_tin_chua_doc(user_id, ten_loai))
+        for tu in tu_khoa:
+            loai_khop = [k for k, v in ten_loai.items() if tu in bo_dau(v)]
+            cau = cau.where(or_(
+                _khop(DuyetLuot.so, tu), DuyetViec.loai.in_(loai_khop),
+                DuyetLuot.nguoi_gui_id.in_(select(User.id).where(_khop(User.name, tu)))))
+        dk = _sau(cot, DuyetViec.id, 0, moc)
+        if dk is not None:
+            cau = cau.where(dk)
+        return [tuple(d) for d in self.db.execute(cau.order_by(cot.desc(), DuyetViec.id.desc()).limit(limit))]
+
+    def so_viec_chua_doc(self, user_id: int, ten_loai: dict[str, str]) -> int:
+        if not ten_loai:
+            return 0
+        return int(self.db.scalar(
+            select(func.count()).select_from(DuyetViec).join(DuyetLuot, DuyetLuot.id == DuyetViec.luot_id)
+            .where(DuyetViec.nguoi_id == user_id, DuyetViec.trang_thai == "pending",
+                   DuyetViec.loai.in_(list(ten_loai)), self._co_tin_chua_doc(user_id, ten_loai))) or 0)
+
+    def tin_cua_cac_viec(self, user_id: int, khoa: list[str]) -> list[tuple[int, str]]:
+        """Tin chưa đọc đi kèm các việc trên trang: `(mã tin, source_code)`."""
+        if not khoa:
+            return []
+        return [(i, ma) for i, ma in self.db.execute(
+            select(N.id, N.source_code)
+            .outerjoin(R, and_(R.user_id == user_id, R.channel == N.channel))
+            .where(N.channel == KENH_DUYET, N.recipient_user_id == user_id, N.event_type.in_(TIN_CUA_VIEC),
+                   N.source_code.in_(khoa), ModuleNotificationRepository.chua_doc(user_id)))]
+
+    def tin_cua_viec_da_quyet(self, user_id: int, ten_loai: dict[str, str], ids: list[int]) -> set[int]:
+        """Trong các mã tin này, tin của một việc người này đã quyết xong (không còn gì để đọc)."""
+        if not ids or not ten_loai:
+            return set()
+
+        def cua(*dk):
+            return (select(khoa_tin_cua_viec(ten_loai)).select_from(DuyetViec)
+                    .join(DuyetLuot, DuyetLuot.id == DuyetViec.luot_id)
+                    .where(DuyetViec.nguoi_id == user_id, *dk))
+
+        return set(self.db.scalars(
+            select(N.id).where(N.id.in_(ids), N.channel == KENH_DUYET, N.event_type.in_(TIN_CUA_VIEC),
+                               N.recipient_user_id == user_id, N.source_code.in_(cua()),
+                               N.source_code.not_in(cua(DuyetViec.trang_thai == "pending")))))
+
+    # --- Dòng chuông -----------------------------------------------------------------------------
+
+    def _loc_tin(self, user_id: int, dieu_kien: list[DieuKienKenh], ten_loai: dict[str, str]):
+        """Dòng chuông người này được thấy, trừ tin đã nằm trong một dòng việc của họ."""
+        dk = [ModuleNotificationRepository._dieu_kien_thay(user_id, dieu_kien)]
+        if ten_loai:
+            cua_viec = (select(khoa_tin_cua_viec(ten_loai)).select_from(DuyetViec)
+                        .join(DuyetLuot, DuyetLuot.id == DuyetViec.luot_id)
+                        .where(DuyetViec.nguoi_id == user_id))
+            dk.append(~and_(N.channel == KENH_DUYET, N.event_type.in_(TIN_CUA_VIEC),
+                            N.recipient_user_id == user_id, func.coalesce(N.source_code, "").in_(cua_viec)))
+        return dk
+
+    def _nhom_tin(self, user_id: int, dieu_kien: list[DieuKienKenh], ten_loai: dict[str, str]):
+        """Tin giống nhau trong cùng ngày là một dòng."""
+        ngay = _NgayVN(N.created_at)
+        chua = func.sum(case((ModuleNotificationRepository.chua_doc(user_id), 1), else_=0))
+        cau = (select(func.max(N.id).label("ma"), func.max(N.created_at).label("luc"), N.channel, N.event_type,
+                      N.source_code, func.count().label("so_lan"), chua.label("chua_doc"),
+                      func.max(N.actor_user_id).label("nguoi_lam"),
+                      func.aggregate_strings(cast(N.id, String), ",").label("cac_ma"))
+               .outerjoin(R, and_(R.user_id == user_id, R.channel == N.channel))
+               .where(*self._loc_tin(user_id, dieu_kien, ten_loai))
+               .group_by(ngay, N.channel, N.event_type, N.source_code))
+        return cau, chua
+
+    def tin(self, user_id: int, dieu_kien: list[DieuKienKenh], ten_loai: dict[str, str], *, chi_chua_doc: bool,
+            tu_khoa: list[tuple[str, list[str]]], moc: Moc | None, limit: int) -> list:
+        """`tu_khoa`: mỗi từ kèm các loại tin có câu chữ chứa từ đó (dịch vụ tính từ bảng nhãn)."""
+        cau, chua = self._nhom_tin(user_id, dieu_kien, ten_loai)
+        for tu, loai_tin in tu_khoa:
+            cau = cau.where(or_(_khop(N.source_code, tu), N.event_type.in_(loai_tin)))
+        if chi_chua_doc:
+            cau = cau.having(chua > 0)
+        dk = _sau(func.max(N.created_at), func.max(N.id), 1, moc)
+        if dk is not None:
+            cau = cau.having(dk)
+        return list(self.db.execute(cau.order_by(func.max(N.created_at).desc(), func.max(N.id).desc())
+                                    .limit(limit)))
+
+    def so_tin_chua_doc(self, user_id: int, dieu_kien: list[DieuKienKenh], ten_loai: dict[str, str]) -> int:
+        cau, chua = self._nhom_tin(user_id, dieu_kien, ten_loai)
+        return int(self.db.scalar(select(func.count()).select_from(cau.having(chua > 0).subquery())) or 0)
+
+    # --- Bảng cũ ---------------------------------------------------------------------------------
+
+    def _nhom_cu(self, user_id: int, tu: datetime):
+        chua = func.sum(case((C.read_at.is_(None), 1), else_=0))
+        cau = (select(func.max(C.id).label("ma"), func.max(C.created_at).label("luc"), C.tieu_de, C.noi_dung,
+                      C.link_loai, C.link_id, func.count().label("so_lan"), chua.label("chua_doc"),
+                      func.aggregate_strings(cast(C.id, String), ",").label("cac_ma"))
+               .where(*NotificationRepository._loc_chuong(user_id, tu))
+               .group_by(_NgayVN(C.created_at), C.loai, C.tieu_de, C.noi_dung, C.link_loai, C.link_id))
+        return cau, chua
+
+    def cu(self, user_id: int, tu: datetime, *, chi_chua_doc: bool, tu_khoa: list[str], moc: Moc | None,
+           limit: int) -> list:
+        cau, chua = self._nhom_cu(user_id, tu)
+        for k in tu_khoa:
+            cau = cau.where(or_(_khop(C.tieu_de, k), _khop(func.coalesce(C.noi_dung, ""), k)))
+        if chi_chua_doc:
+            cau = cau.having(chua > 0)
+        dk = _sau(func.max(C.created_at), func.max(C.id), 2, moc)
+        if dk is not None:
+            cau = cau.having(dk)
+        return list(self.db.execute(cau.order_by(func.max(C.created_at).desc(), func.max(C.id).desc())
+                                    .limit(limit)))
+
+    def so_cu_chua_doc(self, user_id: int, tu: datetime) -> int:
+        cau, chua = self._nhom_cu(user_id, tu)
+        return int(self.db.scalar(select(func.count()).select_from(cau.having(chua > 0).subquery())) or 0)
+
+    def ten_nguoi(self, ids: set[int]) -> dict[int, str]:
+        if not ids:
+            return {}
+        return {i: (n or u) for i, n, u in self.db.execute(
+            select(User.id, User.name, User.username).where(User.id.in_(ids)))}
+
+    # --- Đánh dấu đã đọc -------------------------------------------------------------------------
+
+    def doc_tin(self, user_id: int, dieu_kien: list[DieuKienKenh], *, ids: list[int] | None = None,
+                ngay: str | None = None) -> None:
+        """Đọc riêng các dòng chuông theo mã hoặc theo ngày; chỉ dòng người này được thấy. Một câu chèn."""
+        loc = N.id.in_(ids) if ids is not None else (_NgayVN(N.created_at) == ngay if ngay else false())
+        chon = (select(literal(user_id), N.id)
+                .outerjoin(R, and_(R.user_id == user_id, R.channel == N.channel))
+                .where(loc, ModuleNotificationRepository._dieu_kien_thay(user_id, dieu_kien),
+                       ModuleNotificationRepository.chua_doc(user_id)))
+        self.db.execute(insert(ThongBaoDaDoc).from_select(["user_id", "thong_bao_id"], chon))
+
+    def doc_cu(self, user_id: int, luc: datetime, *, ids: list[int] | None = None,
+               ngay: str | None = None) -> None:
+        loc = C.id.in_(ids) if ids is not None else (_NgayVN(C.created_at) == ngay if ngay else false())
+        self.db.query(C).filter(C.user_id == user_id, C.read_at.is_(None), loc).update(
+            {C.read_at: luc}, synchronize_session=False)

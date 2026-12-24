@@ -18,9 +18,11 @@ from sqlalchemy.orm import Session
 from ..models.order import Order
 from ..models.quotation import Quote
 from ..models.user import User
+from ..repositories.hop_thu_repo import HopThuRepository
 from ..repositories.module_notification_repo import ModuleNotificationRepository
 from ..repositories.notification_repo import NotificationRepository
 from ..schemas.chuong_thong_bao import ChuongDich, ChuongDong, ChuongOut
+from .duyet.chung import loai_dang_bat
 from .thong_bao_man import dieu_kien_cua
 
 SO_DONG = 30
@@ -128,6 +130,16 @@ def _dich(kenh: str, ma: str | None, tra_id: dict[tuple[str, str], int], loai: s
     return ChuongDich(kenh=kenh, params=params)
 
 
+def dich_cu(link_loai: str | None, link_id: int | None) -> ChuongDich:
+    """Đích bấm của dòng ở bảng `notifications` cũ."""
+    if link_loai in ("kho_inbox", "kho_mine"):
+        view = "denghi" if link_loai == "kho_inbox" else "yeucau"
+        return ChuongDich(kenh="kho", params={"khoOpenRequest": {"id": link_id, "view": view}} if link_id else {})
+    if link_loai == "bai_ghep":
+        return ChuongDich(kenh="san_xuat", params={"openBaiGhepId": link_id})
+    return ChuongDich()
+
+
 def _tra_id(db: Session, dong: list[dict]) -> dict[tuple[str, str], int]:
     quotes = {d["source_code"] for d in dong if d["channel"] == "bao_gia" and d["source_code"]}
     orders = {d["source_code"] for d in dong if d["channel"] == "don_hang_ban" and d["source_code"]}
@@ -146,9 +158,10 @@ def _tu(now: datetime | None = None) -> datetime:
 
 
 def dem(db: Session, authz, user, *, now: datetime | None = None) -> int:
-    """Số chưa xem gộp mọi kênh (MỘT câu đếm) + tin chưa đọc của bảng cũ."""
-    moi = ModuleNotificationRepository(db).dem_chua_xem(user.id, dieu_kien_cua(db, authz, user))
-    return moi + NotificationRepository(db).dem_chua_doc_tu(user.id, _tu(now))
+    """Số trên chuông là số của Hộp thư (`hop_thu.dem`): không chỗ nào tự đếm riêng."""
+    from . import hop_thu
+
+    return hop_thu.dem(db, authz, user, now=now)["total"]
 
 
 def liet_ke(db: Session, authz, user, *, now: datetime | None = None) -> ChuongOut:
@@ -166,27 +179,21 @@ def liet_ke(db: Session, authz, user, *, now: datetime | None = None) -> ChuongO
             )
         ).all()
     }
+    da_quyet = HopThuRepository(db).tin_cua_viec_da_quyet(
+        user.id, {k: v.ten for k, v in loai_dang_bat().items()}, [d["id"] for d in moi])
     dong: list[ChuongDong] = []
     for d in moi:
         dong.append(ChuongDong(
             khoa=f"moi:{d['id']}", nguon="moi", id=d["id"],
             cau=cau_cua(d["channel"], d["event_type"], d["source_code"]),
             nguoi_lam=ten.get(d["actor_user_id"]), luc=_co_mui(d["created_at"]),
-            chua_xem=bool(d["chua_xem"]),
+            chua_xem=bool(d["chua_xem"]) and d["id"] not in da_quyet,
             dich=_dich(d["channel"], d["source_code"], tra_id, d["event_type"]),
         ))
     for n in cu:
-        dich = ChuongDich()
-        if n.link_loai in ("kho_inbox", "kho_mine"):
-            dich = ChuongDich(
-                kenh="kho", params={"khoOpenRequest": {
-                    "id": n.link_id, "view": "denghi" if n.link_loai == "kho_inbox" else "yeucau"}}
-            ) if n.link_id else ChuongDich(kenh="kho")
-        elif n.link_loai == "bai_ghep":
-            dich = ChuongDich(kenh="san_xuat", params={"openBaiGhepId": n.link_id})
         dong.append(ChuongDong(
             khoa=f"cu:{n.id}", nguon="cu", id=n.id, cau=n.tieu_de, chi_tiet=n.noi_dung,
-            luc=_co_mui(n.created_at), chua_xem=n.read_at is None, dich=dich,
+            luc=_co_mui(n.created_at), chua_xem=n.read_at is None, dich=dich_cu(n.link_loai, n.link_id),
         ))
     dong.sort(key=lambda x: (x.luc, x.id), reverse=True)
     return ChuongOut(chua_xem=dem(db, authz, user, now=now), dong=dong[:SO_DONG])

@@ -1,0 +1,226 @@
+"""API `/api/hop-thu`: gộp việc duyệt với tin chuông, một nguồn số, phân trang, không ai thấy của ai."""
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy import event
+
+from app.db import SessionLocal, engine
+from app.models.module_notification import ModuleNotification
+from app.models.notification import Notification
+from app.models.user import User
+from app.services.duyet import dang_ky, may
+from tests.thong_bao_helpers import dang_nhap, phong_id, tao_nguoi
+
+from test_may import LOAI, LoaiThu, buoc, nguoi, thang
+
+PHONG = "Phòng hộp thư"
+
+
+@pytest.fixture
+def w(client):
+    loai = dang_ky.dang_ky(LoaiThu())
+    x = SimpleNamespace(loai=loai, c=client)
+    for ten in ("qt", "lap", "a", "b"):
+        quyen = {"quy_trinh_duyet": dict(can_read=True, can_update=True, scope="all")} if ten == "qt" else {}
+        setattr(x, ten, tao_nguoi(f"ht_{ten}", quyen, phong=PHONG))
+        setattr(x, f"h_{ten}", dang_nhap(client, f"ht_{ten}"))
+    x.phong = phong_id(PHONG)
+    yield x
+    dang_ky.bo_dang_ky(LOAI)
+
+
+def _luong(w, *nguoi_, **kw):
+    """Một bước cho mỗi người, lưu và bật qua API cấu hình."""
+    cac = [buoc(f"s{i}", None, nguoi(SimpleNamespace(id=u)), **kw) for i, u in enumerate(nguoi_)]
+    r = w.c.put(f"/api/duyet/types/{LOAI}/flow", headers=w.h_qt,
+                json={"definition": thang(*cac), "expectedVersion": 0, "active": True})
+    assert r.status_code == 200, r.text
+
+
+def _gui(w, id_, tong=10):
+    w.loai.them(id_, lap=w.lap, tong=tong, phong=w.phong)
+    db = SessionLocal()
+    try:
+        may.gui_duyet(db, LOAI, id_, actor=db.get(User, w.lap))
+        db.commit()
+    finally:
+        db.close()
+
+
+def _tin(nhan, loai="nghi_phep_quyet_dinh", ma=None, kenh="duyet", luc=None) -> int:
+    db = SessionLocal()
+    try:
+        dong = ModuleNotification(channel=kenh, event_type=loai, recipient_user_id=nhan, source_code=ma,
+                                  created_at=luc or datetime.now(timezone.utc))
+        db.add(dong)
+        db.commit()
+        return dong.id
+    finally:
+        db.close()
+
+
+def _xem(w, h, **tham_so) -> dict:
+    r = w.c.get("/api/hop-thu", headers=h, params=tham_so)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _dem(w, h) -> dict:
+    return w.c.get("/api/hop-thu/dem", headers=h).json()
+
+
+def _gui_len(w, h, path, body=None, ma=204):
+    r = w.c.post(f"/api/hop-thu{path}", headers=h, json=body)
+    assert r.status_code == ma, f"{path}: {r.status_code} {r.text}"
+    return r.json() if r.content else None
+
+
+def test_tin_giong_nhau_trong_ngay_gop_mot_dong(w):
+    for _ in range(3):
+        _tin(w.a)
+    _tin(w.a, luc=datetime.now(timezone.utc) - timedelta(days=2))
+    ds = _xem(w, w.h_a)["items"]
+    assert [(d["count"], d["unread"], len(d["noticeIds"])) for d in ds] == [(3, True, 3), (1, True, 1)]
+    assert ds[0]["day"] != ds[1]["day"]
+    assert _dem(w, w.h_a) == {"total": 2, "pending": 0, "overdue": 0, "unread": 2}
+
+    _gui_len(w, w.h_a, "/da-doc", {"ids": ds[0]["noticeIds"]})
+    assert [d["unread"] for d in _xem(w, w.h_a)["items"]] == [False, True]
+    assert [d["count"] for d in _xem(w, w.h_a, tab="unread")["items"]] == [1]
+    assert _dem(w, w.h_a)["total"] == 1
+    _gui_len(w, w.h_a, "/da-doc-ngay", {"day": ds[1]["day"]})
+    assert _dem(w, w.h_a)["total"] == 0
+
+
+def test_viec_va_tin_cua_no_la_mot_dong(w):
+    _luong(w, w.a)
+    _gui(w, 1, tong=12345678)
+    [d] = _xem(w, w.h_a)["items"]
+    assert (d["kind"], d["title"], d["unread"], d["amount"]) == (
+        "task", "Chứng từ thử CT1 chờ bạn duyệt", True, 12345678)
+    assert d["sub"] == "ht_lap gửi duyệt" and len(d["noticeIds"]) == 1
+    assert _dem(w, w.h_a) == {"total": 1, "pending": 1, "overdue": 0, "unread": 1}
+    # Chuông lấy cùng con số.
+    assert w.c.get("/api/module-notifications/chuong/dem", headers=w.h_a).json() == {"chua_xem": 1}
+
+    _gui_len(w, w.h_a, "/da-doc", {"ids": d["noticeIds"]})
+    assert _dem(w, w.h_a) == {"total": 1, "pending": 1, "overdue": 0, "unread": 0}
+
+    assert w.c.post(f"/api/duyet/tasks/{d['taskId']}/approve", headers=w.h_a, json={}).status_code == 200
+    assert _xem(w, w.h_a)["items"] == []
+    [xong] = _xem(w, w.h_a, tab="done")["items"]
+    assert (xong["status"], xong["title"]) == ("approved", "Chứng từ thử CT1")
+    assert _dem(w, w.h_a)["total"] == 0
+
+
+def test_tin_cua_viec_da_quyet_khong_con_tinh_la_chua_xem(w):
+    _luong(w, w.a)
+    _gui(w, 1)
+    [d] = _xem(w, w.h_a)["items"]
+    w.c.post(f"/api/duyet/tasks/{d['taskId']}/approve", headers=w.h_a, json={})
+    assert _dem(w, w.h_a)["total"] == 0
+    chuong = w.c.get("/api/module-notifications/chuong", headers=w.h_a).json()
+    assert chuong["chua_xem"] == 0 and [x["chua_xem"] for x in chuong["dong"]] == [False]
+
+
+def test_nguoi_khac_khong_thay(w):
+    _luong(w, w.a)
+    _gui(w, 1)
+    _tin(w.a)
+    ds = _xem(w, w.h_a)["items"]
+    viec = next(d for d in ds if d["kind"] == "task")
+    assert _xem(w, w.h_b)["items"] == []
+    assert _dem(w, w.h_b)["total"] == 0
+    _gui_len(w, w.h_b, "/da-doc", {"ids": [i for d in ds for i in d["noticeIds"]]})
+    _gui_len(w, w.h_b, "/da-doc-het")
+    assert _dem(w, w.h_a)["total"] == 2 and all(d["unread"] for d in _xem(w, w.h_a)["items"])
+    r = w.c.get(f"/api/hop-thu/viec/{viec['taskId']}/dong", headers=w.h_b)
+    assert r.status_code == 404
+    assert _gui_len(w, w.h_b, "/xem-truoc-duyet", {"taskIds": [viec["taskId"]]}, 200) == {"blocked": []}
+
+
+def test_tin_khong_mang_so_tien(w):
+    _luong(w, w.a, w.b)
+    _gui(w, 1, tong=987654321)
+    for h in (w.h_a, w.h_b, w.h_lap):
+        for d in _xem(w, h)["items"]:
+            if d["kind"] == "notice":
+                assert d["amount"] is None
+                assert "987" not in f"{d['title']} {d['sub']}"
+    assert _xem(w, w.h_b)["items"] == []
+
+
+def test_phan_trang_tron_ba_nguon_khong_lap_khong_sot(w):
+    _luong(w, w.a)
+    goc = datetime.now(timezone.utc)
+    for i in range(1, 4):
+        _gui(w, i)
+    for i in range(4):
+        _tin(w.a, loai="duyet_ket_qua", ma=f"X{i}", luc=goc - timedelta(minutes=i))
+    db = SessionLocal()
+    try:
+        db.add_all([Notification(user_id=w.a, loai="giao", tieu_de=f"Cũ {i}", created_at=goc - timedelta(seconds=i))
+                    for i in range(3)])
+        db.commit()
+    finally:
+        db.close()
+
+    thay, con_tro = [], None
+    while True:
+        trang = _xem(w, w.h_a, limit=3, **({"cursor": con_tro} if con_tro else {}))
+        thay += trang["items"]
+        con_tro = trang["nextCursor"]
+        if not con_tro:
+            break
+    assert len(thay) == 10 and len({d["key"] for d in thay}) == 10
+    assert [d["at"] for d in thay] == sorted((d["at"] for d in thay), reverse=True)
+
+    _gui_len(w, w.h_a, "/da-doc-het")
+    assert _dem(w, w.h_a) == {"total": 3, "pending": 3, "overdue": 0, "unread": 0}
+
+
+def test_tim_loc_loai_va_qua_han(w):
+    _luong(w, w.a)
+    _gui(w, 1)
+    _gui(w, 2)
+    _tin(w.a)
+    assert [d["number"] for d in _xem(w, w.h_a, q="ct2", tab="todo")["items"]] == ["CT2"]
+    assert len(_xem(w, w.h_a, q="chung tu thu")["items"]) == 2
+    assert [d["kind"] for d in _xem(w, w.h_a, q="nghi phep")["items"]] == ["notice"]
+    assert {d["kind"] for d in _xem(w, w.h_a, loai=LOAI)["items"]} == {"task"}
+    assert _xem(w, w.h_a, loai="khong_co")["items"] == []
+    assert _xem(w, w.h_a, overdue=True)["items"] == []
+
+
+def test_noi_truoc_viec_khong_duyet_nhanh_duoc(w):
+    _luong(w, w.a, requireComment=True)
+    _gui(w, 1)
+    [d] = _xem(w, w.h_a)["items"]
+    [vuong] = _gui_len(w, w.h_a, "/xem-truoc-duyet", {"taskIds": [d["taskId"]]}, 200)["blocked"]
+    assert (vuong["number"], vuong["reason"]) == ("CT1", "Bước này bắt ghi ý kiến.")
+
+
+def test_so_cau_sql_khong_tang_theo_so_dong(w):
+    _luong(w, w.a)
+
+    def dem_cau(duong):
+        cau = []
+
+        def ghi(*a):
+            cau.append(a[2])
+
+        event.listen(engine, "before_cursor_execute", ghi)
+        try:
+            assert w.c.get(duong, headers=w.h_a).status_code == 200
+        finally:
+            event.remove(engine, "before_cursor_execute", ghi)
+        return len(cau)
+
+    _gui(w, 1)
+    _tin(w.a, loai="duyet_ket_qua", ma="X1")
+    it = [dem_cau("/api/hop-thu"), dem_cau("/api/hop-thu/dem")]
+    for i in range(2, 9):
+        _gui(w, i)
+        _tin(w.a, loai="duyet_ket_qua", ma=f"X{i}")
+    assert [dem_cau("/api/hop-thu"), dem_cau("/api/hop-thu/dem")] == it

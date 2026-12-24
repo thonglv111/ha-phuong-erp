@@ -4,10 +4,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import and_, false, func, insert, or_, select
+from sqlalchemy import and_, exists, false, func, insert, or_, select
 from sqlalchemy.orm import Session
 
-from ..models.module_notification import ModuleNotification, ModuleNotificationRead
+from ..models.module_notification import ModuleNotification, ModuleNotificationRead, ThongBaoDaDoc
 
 CHANNEL_THU_MUA = "thu_mua"
 CHANNEL_KE_TOAN = "ke_toan"
@@ -100,6 +100,16 @@ class ModuleNotificationRepository:
             or_(N.recipient_user_id == user_id, phat_rong),
         )
 
+    @staticmethod
+    def chua_doc(user_id: int):
+        """Dòng chưa đọc: mới hơn mốc đã xem của kênh VÀ chưa bấm đọc riêng ở Hộp thư. Câu gọi phải nối
+        ngoài `ModuleNotificationRead` của chính người này."""
+        N, R, D = ModuleNotification, ModuleNotificationRead, ThongBaoDaDoc
+        return and_(
+            N.id > func.coalesce(R.last_read_notification_id, 0),
+            ~exists().where(D.user_id == user_id, D.thong_bao_id == N.id),
+        )
+
     def moi_nhat(self, user_id: int, dieu_kien: list[DieuKienKenh]) -> dict[str, dict]:
         """Mỗi kênh: dòng MỚI NHẤT người gọi chưa xem và được thấy. MỘT câu gom + (nếu có) MỘT câu
         lấy chi tiết. Dòng đích danh (`recipient_user_id` = mình) không xét quyền."""
@@ -131,7 +141,7 @@ class ModuleNotificationRepository:
             .select_from(N)
             .outerjoin(R, and_(R.user_id == user_id, R.channel == N.channel))
             .where(
-                N.id > func.coalesce(R.last_read_notification_id, 0),
+                self.chua_doc(user_id),
                 self._dieu_kien_thay(user_id, dieu_kien),
             )
         ).scalar_one())
@@ -144,7 +154,7 @@ class ModuleNotificationRepository:
         rows = self.db.execute(
             select(
                 N.id, N.channel, N.event_type, N.source_code, N.actor_user_id, N.created_at,
-                (N.id > func.coalesce(R.last_read_notification_id, 0)).label("chua_xem"),
+                self.chua_doc(user_id).label("chua_xem"),
             )
             .select_from(N)
             .outerjoin(R, and_(R.user_id == user_id, R.channel == N.channel))
@@ -162,7 +172,7 @@ class ModuleNotificationRepository:
             .select_from(N)
             .outerjoin(R, and_(R.user_id == user_id, R.channel == N.channel))
             .where(
-                N.id > func.coalesce(R.last_read_notification_id, 0),
+                self.chua_doc(user_id),
                 self._dieu_kien_thay(user_id, dieu_kien),
             )
             .distinct()
