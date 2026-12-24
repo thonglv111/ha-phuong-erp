@@ -64,10 +64,10 @@ function stubApi() {
   return posts;
 }
 
-function ve(td: DonTienDo = TD, xuat = false) {
+function ve(td: DonTienDo = TD, xuat = false, coXuat = true) {
   const caps = buildCapabilities([
     { module_key: "giao_hang", scope: "all", can_read: true, can_create: true } as ModuleCapability,
-    { module_key: "don_hang_ban", scope: "all", can_read: true, can_update: true } as ModuleCapability,
+    { module_key: "don_hang_ban", scope: "all", can_read: true, can_update: true, can_request: coXuat } as ModuleCapability,
   ]);
   return render(
     <AuthContext.Provider value={AUTH}>
@@ -81,6 +81,13 @@ function ve(td: DonTienDo = TD, xuat = false) {
 beforeEach(() => vi.unstubAllGlobals());
 
 describe("Bước Giao hàng · chỉ giao phần kho đã nhận", () => {
+  it("tắt giao hàng: Kinh doanh sửa được đơn mà không có ô Xuất hàng thì không thấy nút", () => {
+    stubApi();
+    ve(TD, true, false);
+    expect(screen.queryByRole("button", { name: "Xuất hàng" })).toBeNull();
+    expect(screen.getByText("Chỉ xem: vai của bạn chưa được bật ô Xuất hàng ở Đơn hàng bán.")).toBeInTheDocument();
+  });
+
   it("điền sẵn phần giao được, sản phẩm chưa có hàng không có ô, gửi đúng dòng đầu cụm", async () => {
     const posts = stubApi();
     ve();
@@ -140,7 +147,7 @@ describe("Bước Giao hàng · chỉ giao phần kho đã nhận", () => {
     stubApi();
     ve({ ...TD, noi_nhan: { ...TD.noi_nhan, dia_chi: null, so_dia_chi: [] } });
     await userEvent.click(screen.getByRole("button", { name: "Tạo yêu cầu giao hàng" }));
-    expect(screen.getByText(/chưa có địa chỉ giao — thêm ở hồ sơ khách hàng/)).toBeInTheDocument();
+    expect(screen.getByText(/chưa có địa chỉ giao — nhờ Kinh doanh thêm ở hồ sơ khách hàng/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Gửi yêu cầu" })).toBeDisabled();
   });
 

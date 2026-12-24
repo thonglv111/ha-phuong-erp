@@ -22009,3 +22009,27 @@ def _migrate_go_ncc_lam_khuon(db: Session) -> None:
 
 
 MIGRATIONS.append(("0536_go_ncc_lam_khuon", _migrate_go_ncc_lam_khuon))
+
+
+def _migrate_o_xuat_hang_don_ban(db: Session) -> None:
+    """0537 (24/12/2026) — Đơn hàng bán: Kinh doanh chỉ thao tác lúc đơn còn nháp, chốt rồi đi hai ô chi tiết.
+
+    `can_request` = Xuất hàng (Kỹ thuật bấm). Cột này trước nay không có nghĩa ở dòng `don_hang_ban` nên số cũ
+    là rác của vai mẫu ⇒ xoá sạch. `can_approve_exception` = Sửa, hủy đơn đã chốt: giữ nguyên ai đang có.
+    KHÔNG dò vai "Kỹ thuật" theo tên; chỉ bật sẵn hai ô cho vai vừa sửa được đơn vừa sửa được ma trận phân
+    quyền, để lúc quản trị chưa kịp tích cho Kỹ thuật vẫn có người xuất hàng. Chạy một lần."""
+    insp = inspect(db.get_bind())
+    if "role_permissions" not in set(insp.get_table_names()):
+        return
+    if not {"can_request", "can_approve_exception", "can_manage_permissions"} <= _existing_columns(
+            insp, "role_permissions"):
+        return
+    db.execute(text("UPDATE role_permissions SET can_request = FALSE WHERE module_key = 'don_hang_ban'"))
+    db.execute(text(
+        "UPDATE role_permissions SET can_request = TRUE, can_approve_exception = TRUE"
+        " WHERE module_key = 'don_hang_ban' AND can_update AND role_id IN ("
+        "SELECT role_id FROM role_permissions WHERE module_key = 'phong_ban' AND can_manage_permissions)"))
+    db.commit()
+
+
+MIGRATIONS.append(("0537_o_xuat_hang_don_ban", _migrate_o_xuat_hang_don_ban))

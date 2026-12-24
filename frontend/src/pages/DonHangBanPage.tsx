@@ -667,8 +667,10 @@ function OrderDrawer({
   const cocConGiu = order.tien_khach_con_giu ?? 0;
   const tienDaNhan = order.tien_khach_da_nhan ?? order.deposit_received;
   const coTienHd = tienDaNhan > order.deposit_received;
-  // Hủy đơn (nháp hay đã chốt) = ô Sửa đơn, đúng cổng máy chủ (#53).
-  const canCancel = duocHuyDon(order.status, canUpdate);
+  // Đơn đã chốt: Kinh doanh thôi thao tác. Lưu ý sản xuất và Hủy đơn đi ô riêng, Xuất hàng đi ô Xuất hàng
+  // (24/12/2026). Đơn thương mại (In Hà Phương) bán hàng có sẵn, vẫn theo ô Chỉnh sửa.
+  const suaDaChot = laTM ? canUpdate : can("don_hang_ban", "approve_exception");
+  const canCancel = duocHuyDon(order.status, canUpdate, suaDaChot);
 
   async function upConsent(f: File) { if (token) onSaved(await api.orders.uploadConsent(token, order.id, f)); }
   async function delConsent(aid: number) { if (token) onSaved(await api.orders.deleteConsent(token, order.id, aid)); }
@@ -1159,8 +1161,8 @@ function OrderDrawer({
                   );
                 })()}
 
-                {/* Lưu ý sản xuất — sửa được cả khi đã chốt (đường hẹp D3 → realtime bàn Kế hoạch). */}
-                {!laTM && <ProductionHintEditor order={order} canEdit={order.status === "ordered" && canUpdate} onSaved={onSaved} />}
+                {/* Lưu ý sản xuất — đơn đã chốt vẫn sửa được nếu có ô Sửa, hủy đơn đã chốt (realtime bàn Kế hoạch). */}
+                {!laTM && <ProductionHintEditor order={order} canEdit={order.status === "ordered" && suaDaChot} onSaved={onSaved} />}
 
                 {!laTM && <TheBen tieuDe="Giao tới">
                   <div className="dhb__ben-ic"><Icon name="users" size={14} /><span>{order.delivery_contact_name || "—"}</span></div>

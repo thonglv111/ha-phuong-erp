@@ -12,7 +12,7 @@ import "./quy-trinh-kinh-doanh.css";
   * một ô số, mũi tên mang điều kiện ngắn ("cần cọc", "kho đã nhận"). Trên sơ đồ chỉ có tên bước —
   * bấm vào ô mới hiện mô tả và nút mở màn. Toạ độ x/y TÍNH từ làn + hàng, không gõ pixel. */
 
-export type BoPhan = "kd" | "kt" | "khsx" | "to" | "kcs" | "kho" | "gh" | "mh";
+export type BoPhan = "kd" | "kt" | "khsx" | "to" | "kcs" | "kho" | "gh" | "kyt" | "mh";
 
 export const BO_PHAN: { key: BoPhan; nhan: string }[] = [
   { key: "kd", nhan: "Kinh doanh" },
@@ -22,6 +22,7 @@ export const BO_PHAN: { key: BoPhan; nhan: string }[] = [
   { key: "kcs", nhan: "KCS" },
   { key: "kho", nhan: "Kho" },
   { key: "gh", nhan: "Giao hàng" },
+  { key: "kyt", nhan: "Kỹ thuật" },
 ];
 
 export interface Buoc {
@@ -209,12 +210,13 @@ export const NOI_TM: Noi[] = [
   { tu: "thutm", toi: "cuoitm", nhan: "thu đủ" },
 ];
 
-/** Bản cài tắt giao hàng (Hà Phương): không có làn Giao hàng, sale bấm Xuất hàng ở đơn, kho xuất là xong
+/** Bản cài tắt giao hàng (Hà Phương): không có làn Giao hàng, Kỹ thuật bấm Xuất hàng ở đơn (ô quyền
+ *  riêng từ 24/12/2026, Kinh doanh chỉ thao tác đơn nháp), kho xuất là xong
  *  (docs/prd-tat-phan-he-theo-ban-cai.md, mục Xuất hàng ở đơn bán). */
 const BUOC_XUAT: Buoc[] = [
   ...BUOC.filter((b) => b.stt == null || b.stt <= 12).filter((b) => b.id !== "cuoi"),
-  { id: "ycgiao", stt: 13, ten: "Xuất hàng", boPhan: "kd", hang: 8, man: "don-hang-ban", tenMan: "Đơn hàng bán",
-    moTa: "Bấm Xuất hàng ở đơn, chỉ cho phần kho đã nhận. Phần mềm gửi đề nghị xuất sang kho; xuất thiếu thì bấm thêm lần sau." },
+  { id: "ycgiao", stt: 13, ten: "Xuất hàng", boPhan: "kyt", hang: 8, man: "don-hang-ban", tenMan: "Đơn hàng bán",
+    moTa: "Kỹ thuật bấm Xuất hàng ở đơn, chỉ cho phần kho đã nhận. Phần mềm gửi đề nghị xuất sang kho; xuất thiếu thì bấm thêm lần sau." },
   { id: "xuatkho", stt: 14, ten: "Soạn hàng, xuất kho", boPhan: "kho", hang: 8, man: "kho-main", tenMan: "Yêu cầu nhập xuất",
     moTa: "Thủ kho lập phiếu xuất theo đề nghị rồi ghi sổ. Ghi sổ xong thì đơn tính là đã giao số kho xuất." },
   { id: "hoadon", stt: 15, ten: "Ghi hóa đơn", boPhan: "kt", hang: 9, man: "ke-toan-hoa-don-ban", tenMan: "Hóa đơn bán",
@@ -270,7 +272,7 @@ const boKcsNoi = (ds: Noi[]): Noi[] => ds.map((n) =>
   n.toi === "kcs" ? { ...n, toi: "guikho" } : n.tu === "kcs" ? { tu: "guikho", toi: n.toi } : n);
 
 export function soDo(tatGiaoHang: boolean, boKcs = false, taiXuong = false) {
-  const lan = BO_PHAN.filter((b) => !(tatGiaoHang && b.key === "gh") && !(boKcs && b.key === "kcs"));
+  const lan = BO_PHAN.filter((b) => !(b.key === (tatGiaoHang ? "gh" : "kyt")) && !(boKcs && b.key === "kcs"));
   const [buoc, noi] = tatGiaoHang ? [BUOC_XUAT, NOI_XUAT] : [BUOC, NOI];
   return boKcs ? dung(lan, boKcsBuoc(buoc, taiXuong), boKcsNoi(noi)) : dung(lan, buoc, noi);
 }

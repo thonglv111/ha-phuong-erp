@@ -1,5 +1,6 @@
 // Chương Đơn hàng và Xuất hàng: bốn ảnh ngăn đơn kd-30-dh-nhap, kd-32-dh-coc, kd-33-dh-sx, kd-50-giao.
-// Chụp lại 23/12/2026: thanh chặng còn bốn chặng (Hóa đơn đã ra màn riêng của Kế toán).
+// Chụp lại 24/12/2026: đơn đã chốt thì vai Kinh doanh không còn nút Hủy đơn, bút chì. Mỗi ảnh chụp bằng đúng vai làm bước đó:
+//   kd-30, kd-32, kd-33 bằng tài khoản sale phụ trách khách; kd-50 bằng tài khoản Kỹ thuật (Xem đơn phạm vi Tất cả, ô Xuất hàng).
 // Chạy: node ../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs c05-ngan-don.mjs ../hinh
 // Chỉ MỞ và XEM. Biến môi trường (bỏ trống thì không chụp ảnh đó):
 //   DON_NHAP đơn nháp thiếu số PO và ngày giao, DON_COC đơn chờ cọc,
@@ -54,17 +55,17 @@ export default async ({ page, chup, khoanh, mo }) => {
     await khoanh([
       { loc: thanhChang },
       { loc: page.locator(".dhb__viec-cau") },
-      { loc: chu(/Thiếu cọc thì đơn chưa xuống sản xuất/), pad: 6 },
+      { loc: page.getByText("Chờ kế toán thu cọc.", { exact: true }).last(), pad: 6 },
     ]);
     await cat("kd-32-dh-coc", 590);
   }
   if (DON_SX) {
     await moDon(DON_SX);
     await khoanh([
-      { loc: page.locator(".dhb__the-bang tbody tr").first().locator("td").nth(1).locator("button, a").first() },
+      { loc: page.locator(".dhb__the-bang tbody tr").first().locator("td").nth(1).getByText(/^LSX/).first() },
       { loc: page.locator(".dhb__viec-cau") },
     ]);
-    await cat("kd-33-dh-sx", 640);
+    await cat("kd-33-dh-sx", 730);
   }
   if (DON_GIAO) {
     await moDon(DON_GIAO);

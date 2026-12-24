@@ -624,9 +624,9 @@ class XuatHangOut(BaseModel):
 @router.post("/xuat-hang", response_model=XuatHangOut, status_code=status.HTTP_201_CREATED)
 def xuat_hang(
     body: XuatHangIn, svc: Service, db: Db, authz: Authz,
-    # Bản cài tắt giao hàng (`app.phan_he`) không còn module `giao_hang` ⇒ gác bằng quyền SỬA ĐƠN BÁN:
-    # ai đang làm đơn thì xuất hàng cho đơn đó. Phạm vi cũng là phạm vi đơn bán.
-    user: Annotated[User, Depends(require_permission("don_hang_ban", "update"))],
+    # Bản cài tắt giao hàng (`app.phan_he`) không còn module `giao_hang` ⇒ gác bằng ô chi tiết "Xuất hàng"
+    # của Đơn hàng bán (24/12/2026: Kỹ thuật xuất, Kinh doanh không). Phạm vi là phạm vi đơn bán.
+    user: Annotated[User, Depends(require_permission("don_hang_ban", "request"))],
 ) -> XuatHangOut:
     """Xuất hàng ở đơn bán — chỉ khi TẮT giao hàng; bật thì đi màn Giao hàng như thường."""
     if not tat(GIAO_HANG):

@@ -1,6 +1,7 @@
 // Quy trình kinh doanh (làm lại 05/10/2026): sơ đồ làn — cột là bộ phận, ô là bước, mũi tên là luồng.
 // Trên sơ đồ chỉ có tên bước; bấm ô mới hiện mô tả + nút mở màn (thiếu quyền thì khoá, nói rõ);
 // bấm tên bộ phận để làm mờ việc của bộ phận khác.
+import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,6 +66,9 @@ describe("Quy trình kinh doanh", () => {
     const s = soDo(true);
     expect(s.BO_PHAN.some((b) => b.key === "gh")).toBe(false);
     expect(s.BUOC.some((b) => b.boPhan === "gh" || b.man === "giao-hang")).toBe(false);
+    // Xuất hàng là việc của Kỹ thuật (24/12/2026); bản cài có màn Giao hàng thì không có làn này.
+    expect(s.BUOC.find((b) => b.ten === "Xuất hàng")?.boPhan).toBe("kyt");
+    expect(soDo(false).BO_PHAN.some((b) => b.key === "kyt")).toBe(false);
     const id = new Set(s.BUOC.map((b) => b.id));
     expect(s.NOI.every((n) => id.has(n.tu) && id.has(n.toi))).toBe(true);
     expect(s.BUOC.filter((b) => b.loai !== "dau" && !s.NOI.some((n) => n.toi === b.id))).toEqual([]);
@@ -89,6 +93,12 @@ describe("Quy trình kinh doanh", () => {
     const o = s.BUOC.map((b) => `${b.boPhan}@${b.hang}`);
     expect(new Set(o).size).toBe(o.length);
     expect(s.BUOC.map((b) => b.man).filter((m) => m && !MOI_MAN_MENU.has(m))).toEqual([]);
+  });
+
+  it("cột nào trên sơ đồ cũng đã khai màu trong CSS", () => {
+    const css = readFileSync("src/pages/quy-trinh-kinh-doanh.css", "utf8");
+    const cot = [...soDo(false).BO_PHAN, ...soDo(true).BO_PHAN, ...SO_DO_TM.BO_PHAN].map((b) => b.key);
+    expect(cot.filter((k) => !css.includes(`.qtkd .is-${k} {`) || !css.includes(`--qtkd-${k}: `))).toEqual([]);
   });
 
   it("hàng thương mại: mọi mũi tên nối bước có thật, không chồng ô, màn có thật, đánh số liền 1..12", () => {
