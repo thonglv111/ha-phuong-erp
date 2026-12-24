@@ -52,6 +52,7 @@ import {
 // Giữ named export của từng màn: `lazy` đòi `default` nên bọc `.then(m => ({ default: m.Ten }))`.
 const ActivityLogPage = lazy(() => import("../pages/ActivityLogPage").then((m) => ({ default: m.ActivityLogPage })));
 const HopThuPage = lazy(() => import("../pages/hop-thu/HopThuPage").then((m) => ({ default: m.HopThuPage })));
+const CongViecPage = lazy(() => import("../pages/cong-viec/CongViecPage").then((m) => ({ default: m.CongViecPage })));
 const QuyTrinhDuyetPage = lazy(() =>
   import("../pages/quy-trinh-duyet/QuyTrinhDuyetPage").then((m) => ({ default: m.QuyTrinhDuyetPage })));
 const BaoGiaPage = lazy(() => import("../pages/BaoGiaPage").then((m) => ({ default: m.BaoGiaPage })));
@@ -1763,6 +1764,8 @@ export function AppShell() {
         );
       case "hop-thu":
         return <HopThuPage onMo={(id, params) => navigate(id, params)} />;
+      case "cong-viec":
+        return <CongViecPage onMo={(id, params) => navigate(id, params)} />;
       case "quy-trinh-duyet":
         return <QuyTrinhDuyetPage />;
       case "nhat-ky":
@@ -1791,7 +1794,7 @@ export function AppShell() {
           itemChildren={itemChildren}
           dynamicItems={dynamicItems}
           badges={badges}
-          counts={{ "hop-thu": demHopThu?.total ?? 0 }}
+          counts={{ "hop-thu": demHopThu?.total ?? 0, "cong-viec": demHopThu?.pending ?? 0 }}
           hiddenIds={hiddenIds}
           onClose={() => setNavOpen(false)}
         />

@@ -93,12 +93,8 @@ class HopThuRepository:
                    ModuleNotificationRepository.chua_doc(user_id))
             .correlate(DuyetViec, DuyetLuot))
 
-    def viec(self, user_id: int, ten_loai: dict[str, str], *, da_xong: bool, loai: list[str],
-             tre_luc: datetime | None, chi_chua_doc: bool, tu_khoa: list[str], moc: Moc | None,
-             limit: int) -> list[tuple[DuyetViec, DuyetLuot]]:
-        if not loai:
-            return []
-        cot = DuyetViec.quyet_luc if da_xong else DuyetViec.tao_luc
+    def _cau_viec(self, user_id: int, ten_loai: dict[str, str], *, da_xong: bool, loai: list[str],
+                  tre_luc: datetime | None, tu_khoa: list[str]):
         cau = (select(DuyetViec, DuyetLuot).join(DuyetLuot, DuyetLuot.id == DuyetViec.luot_id)
                .where(DuyetViec.nguoi_id == user_id, DuyetViec.loai.in_(loai)))
         if da_xong:
@@ -107,17 +103,73 @@ class HopThuRepository:
             cau = cau.where(DuyetViec.trang_thai == "pending")
         if tre_luc is not None:
             cau = cau.where(DuyetViec.han_luc < tre_luc)
-        if chi_chua_doc:
-            cau = cau.where(self._co_tin_chua_doc(user_id, ten_loai))
+        return self._tim_luot(cau, DuyetViec.loai, ten_loai, tu_khoa)
+
+    def _tim_luot(self, cau, cot_loai, ten_loai: dict[str, str], tu_khoa: list[str]):
+        """Mỗi từ phải khớp số chứng từ, tên loại hoặc tên người gửi."""
         for tu in tu_khoa:
             loai_khop = [k for k, v in ten_loai.items() if tu in bo_dau(v)]
             cau = cau.where(or_(
-                _khop(DuyetLuot.so, tu), DuyetViec.loai.in_(loai_khop),
+                _khop(DuyetLuot.so, tu), cot_loai.in_(loai_khop),
                 DuyetLuot.nguoi_gui_id.in_(select(User.id).where(_khop(User.name, tu)))))
+        return cau
+
+    def viec(self, user_id: int, ten_loai: dict[str, str], *, da_xong: bool, loai: list[str],
+             tre_luc: datetime | None, chi_chua_doc: bool, tu_khoa: list[str], moc: Moc | None,
+             limit: int) -> list[tuple[DuyetViec, DuyetLuot]]:
+        if not loai:
+            return []
+        cot = DuyetViec.quyet_luc if da_xong else DuyetViec.tao_luc
+        cau = self._cau_viec(user_id, ten_loai, da_xong=da_xong, loai=loai, tre_luc=tre_luc, tu_khoa=tu_khoa)
+        if chi_chua_doc:
+            cau = cau.where(self._co_tin_chua_doc(user_id, ten_loai))
         dk = _sau(cot, DuyetViec.id, 0, moc)
         if dk is not None:
             cau = cau.where(dk)
         return [tuple(d) for d in self.db.execute(cau.order_by(cot.desc(), DuyetViec.id.desc()).limit(limit))]
+
+    # --- Bảng Công việc › Duyệt: chia trang theo số, sắp theo cột --------------------------------
+
+    def viec_trang(self, user_id: int, ten_loai: dict[str, str], *, da_xong: bool, loai: list[str],
+                   tre_luc: datetime | None, tu_khoa: list[str], tinh_trang: str, sap: str, giam: bool,
+                   bo_qua: int, limit: int) -> tuple[list[tuple[DuyetViec, DuyetLuot]], int]:
+        if not loai:
+            return [], 0
+        cau = self._cau_viec(user_id, ten_loai, da_xong=da_xong, loai=loai, tre_luc=tre_luc, tu_khoa=tu_khoa)
+        if tinh_trang:
+            cau = cau.where(DuyetViec.trang_thai == tinh_trang)
+        cot = DuyetViec.quyet_luc if da_xong else DuyetViec.tao_luc
+        dong, tong = self._cat_trang(cau, cot, DuyetViec.id, sap, giam, bo_qua, limit)
+        return [tuple(d) for d in dong], tong
+
+    def luot_trang(self, user_id: int, ten_loai: dict[str, str], *, loai: list[str], tu_khoa: list[str],
+                   tinh_trang: str, sap: str, giam: bool, bo_qua: int, limit: int) -> tuple[list[DuyetLuot], int]:
+        """Lượt do người này gửi."""
+        if not loai:
+            return [], 0
+        cau = select(DuyetLuot).where(DuyetLuot.nguoi_gui_id == user_id, DuyetLuot.loai.in_(loai))
+        cau = self._tim_luot(cau, DuyetLuot.loai, ten_loai, tu_khoa)
+        if tinh_trang:
+            cau = cau.where(DuyetLuot.trang_thai == tinh_trang)
+        dong, tong = self._cat_trang(cau, DuyetLuot.gui_luc, DuyetLuot.id, sap, giam, bo_qua, limit)
+        return [d[0] for d in dong], tong
+
+    def so_luot_dang_chay(self, user_id: int, loai: list[str]) -> int:
+        if not loai:
+            return 0
+        return int(self.db.scalar(select(func.count()).select_from(DuyetLuot).where(
+            DuyetLuot.nguoi_gui_id == user_id, DuyetLuot.loai.in_(loai), DuyetLuot.trang_thai == "running")) or 0)
+
+    def luot_toi_gui(self, user_id: int, luot_id: int) -> DuyetLuot | None:
+        return self.db.scalar(select(DuyetLuot).where(DuyetLuot.id == luot_id, DuyetLuot.nguoi_gui_id == user_id))
+
+    def _cat_trang(self, cau, cot_gio, ma, sap: str, giam: bool, bo_qua: int, limit: int) -> tuple[list, int]:
+        tong = int(self.db.scalar(select(func.count()).select_from(cau.order_by(None).subquery())) or 0)
+        cot = {"number": DuyetLuot.so,
+               "sender": select(User.name).where(User.id == DuyetLuot.nguoi_gui_id).scalar_subquery(),
+               }.get(sap, cot_gio)
+        xep = (cot.desc(), ma.desc()) if giam else (cot.asc(), ma.asc())
+        return list(self.db.execute(cau.order_by(*xep).offset(bo_qua).limit(limit))), tong
 
     def so_viec_chua_doc(self, user_id: int, ten_loai: dict[str, str]) -> int:
         if not ten_loai:

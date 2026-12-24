@@ -232,7 +232,19 @@ def chung_tu_cua_tin(db: Session, user, tin_id: int) -> dict | None:
     luot = next((x for x in repo.luot_cua_tin(user.id, tin.source_code, _ten_loai(loai_dang_bat()))
                  if utc(x.ket_thuc_luc) <= han
                  and tin.event_type in (thong_bao.KET_QUA, thong_bao.KET_QUA_THEO_LUOT.get(x.trang_thai))), None)
-    loai = dang_ky.tim(luot.loai) if luot else None
+    return _chung_tu(db, user, luot) if luot else None
+
+
+def chung_tu_luot_toi_gui(db: Session, user, chu: str) -> dict | None:
+    """Dòng "Tôi đã gửi" ở Công việc: chứng từ của một lượt do chính mình gửi."""
+    if not chu.isdigit():
+        return None
+    luot = HopThuRepository(db).luot_toi_gui(user.id, int(chu))
+    return _chung_tu(db, user, luot) if luot else None
+
+
+def _chung_tu(db: Session, user, luot) -> dict | None:
+    loai = dang_ky.tim(luot.loai)
     if loai is None:
         return None
     obj = loai.doc_dong(db, luot.ban_ghi_id)

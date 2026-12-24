@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import CurrentUser, get_authorization_service
-from ..services import hop_thu
+from ..services import cong_viec_duyet, hop_thu
 from ..services.rbac_service import AuthorizationService
 
 router = APIRouter(prefix="/api/hop-thu", tags=["hop-thu"])
@@ -74,6 +74,23 @@ def chung_tu_cua_tin(notice_id: int, db: Db, user: CurrentUser) -> dict:
     ket_qua = hop_thu.chung_tu_cua_tin(db, user, notice_id)
     if ket_qua is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy chứng từ của tin này.")
+    return ket_qua
+
+
+@router.get("/duyet")
+def bang_duyet(db: Db, user: CurrentUser, view: str = "waiting", loai: str | None = None, overdue: bool = False,
+               q: str = "", status_: str = Query("", alias="status"), sort: str = "time", dir: str = "desc",
+               page: int = 1, size: int = 25) -> dict:
+    """Bảng Công việc › Duyệt."""
+    return cong_viec_duyet.bang(db, user, view=view, loai=loai, tre=overdue, q=q, tinh_trang=status_, sap=sort,
+                                giam=dir != "asc", trang=page, co=size)
+
+
+@router.get("/duyet/luot/{run_id}")
+def chung_tu_da_gui(run_id: str, db: Db, user: CurrentUser) -> dict:
+    ket_qua = hop_thu.chung_tu_luot_toi_gui(db, user, run_id)
+    if ket_qua is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy lượt bạn đã gửi.")
     return ket_qua
 
 

@@ -10,6 +10,7 @@ import { useAuth } from "../../auth/useAuth";
 import type { NavParams } from "../../components/AppShell";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { duyetSau5Giay, useDangChoDuyet, useKhiDuyetXong } from "../../components/duyet/HoanDuyet";
+import { HopDuyetNhieu } from "../../components/duyet/HopDuyetNhieu";
 import { EmptyState } from "../../components/EmptyState";
 import { PopoverO } from "../../components/PopoverO";
 import { nhacHopThu, SU_KIEN_HOP_THU, useDemHopThu } from "../../lib/demHopThu";
@@ -294,7 +295,6 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
   const dangLoc = loai !== "" || quaHan;
   const soTab: Partial<Record<TabHopThu, number>> = { todo: dem?.pending, unread: dem?.unread };
   const tong = daChon.every((d) => d.amount !== null) ? daChon.reduce((s, d) => s + (d.amount ?? 0), 0) : null;
-  const seDuyet = hopDuyet ? hopDuyet.viec.filter((v) => !hopDuyet.vuong.some((x) => x.taskId === v.taskId)) : [];
 
   const noiDung = xem ? (
     xem.kind === "task" ? (
@@ -576,51 +576,20 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
         </dl>
       </ConfirmDialog>
 
-      <ConfirmDialog
-        open={hopDuyet !== null}
-        title={seDuyet.length ? `Duyệt ${seDuyet.length} đơn?` : "Không đơn nào duyệt được một lượt"}
-        message={seDuyet.length ? "Mỗi đơn được duyệt nguyên như hiện có, không kèm ý kiến. Bạn có 5 giây để hoàn tác." : undefined}
-        confirmLabel={`Duyệt ${seDuyet.length} đơn`}
-        cancelLabel="Thôi"
-        hideConfirm={seDuyet.length === 0}
-        onCancel={() => setHopDuyet(null)}
-        onConfirm={() => {
-          duyetSau5Giay(token, seDuyet.map((d) => ({ taskId: d.taskId, tieuDe: tenDong(d) })));
-          seDuyet.forEach(daDoc);
+      <HopDuyetNhieu
+        hop={hopDuyet && {
+          viec: hopDuyet.viec.map((d) => ({ taskId: d.taskId, ten: tenDong(d), amount: d.amount })),
+          vuong: hopDuyet.vuong,
+        }}
+        onDong={() => setHopDuyet(null)}
+        onDuyet={(ds) => {
+          duyetSau5Giay(token, ds.map((d) => ({ taskId: d.taskId, tieuDe: d.ten })));
+          const ma = new Set(ds.map((d) => d.taskId));
+          hopDuyet?.viec.filter((d) => ma.has(d.taskId)).forEach(daDoc);
           setHopDuyet(null);
           setChon(new Set());
         }}
-      >
-        {seDuyet.length > 0 && (
-          <ul className="ht-lo">
-            {seDuyet.map((d) => (
-              <li key={d.key}>
-                <span>{tenDong(d)}</span>
-                <span>{d.amount === null ? "" : money(d.amount)}</span>
-              </li>
-            ))}
-            {seDuyet.every((d) => d.amount !== null) && (
-              <li className="ht-lo__tong">
-                <span>Tổng cộng</span>
-                <span>{money(seDuyet.reduce((s, d) => s + (d.amount ?? 0), 0))}</span>
-              </li>
-            )}
-          </ul>
-        )}
-        {hopDuyet && hopDuyet.vuong.length > 0 && (
-          <div className="ht-vuong" role="alert">
-            <p>Không duyệt lượt này, mở từng đơn để duyệt:</p>
-            <ul>
-              {hopDuyet.vuong.map((v) => (
-                <li key={v.taskId}>
-                  <span>{v.number ? `${v.typeTitle} ${v.number}` : v.typeTitle}</span>
-                  <span>{v.reason}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </ConfirmDialog>
+      />
 
       <UyQuyenCuaToi token={token} mo={hopUyQuyen} onDong={() => setHopUyQuyen(false)} />
     </div>

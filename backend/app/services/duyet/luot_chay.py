@@ -84,46 +84,62 @@ def hop_thu(db: Session, user: User, *, view: str, loai: str | None, tre: bool, 
     if view == "submitted":
         ds = repo.trang_luot(loai=khoa, nguoi_gui=user.id, tim=tim.strip(), sau=sau, limit=limit + 1)
         trang = ds[:limit]
-        bg = _ban_ghi(db, bat, trang)
-        an = {k: bat[k].truong_an(db, user) for k in {x.loai for x in trang}}
-        items = [{
-            "runId": str(x.id), "type": x.loai, "typeTitle": bat[x.loai].ten, "recordId": str(x.ban_ghi_id),
-            "number": x.so, "round": x.vong, "flowTitle": x.ten_luong, "status": x.trang_thai,
-            "level": _cho_buoc(x)[0] if x.buoc_dang_cho else None, "active": _cho_buoc(x),
-            "submittedAt": iso(x.gui_luc), "endedAt": iso(x.ket_thuc_luc), "waiting": x.trang_thai == "running",
-            "party": getattr(bg.get((x.loai, x.ban_ghi_id)), "doi_tac", None),
-            "amount": None if bat[x.loai].truong_tien in an[x.loai] else _so_tien(bg.get((x.loai, x.ban_ghi_id))),
-            "steps": _duong_nguoi(x, nguoi),
-        } for x in trang]
+        items = dong_luot_gui(db, bat, user, trang, nguoi)
         moc = (trang[-1].gui_luc, trang[-1].id) if len(ds) > limit else None
     else:
         da_xong = view == "handled"
         ds = repo.trang_viec(user.id, da_xong=da_xong, loai=khoa, tre_luc=luc if tre else None, tim=tim.strip(),
                              sau=sau, limit=limit + 1)
         trang = ds[:limit]
-        bg = _ban_ghi(db, bat, [x for _v, x in trang])
-        items = []
-        for v, x in trang:
-            b = x.anh_chup["levels"][v.buoc]
-            ban = bg.get((x.loai, x.ban_ghi_id))
-            items.append({
-                "taskId": str(v.id), "kind": v.kieu, "status": v.trang_thai, "type": v.loai,
-                "typeTitle": bat[v.loai].ten, "recordId": str(v.ban_ghi_id), "number": x.so, "round": x.vong,
-                "runStatus": x.trang_thai,
-                "level": {"index": b["index"], "title": b["title"], "returnTo": b["returnTo"]},
-                "submitter": nguoi(x.nguoi_gui_id), "delegatedFrom": nguoi(v.uy_quyen_tu_id),
-                "addedBy": nguoi(v.nguoi_them_id), "comment": v.y_kien,
-                # Đang hoặc đã giữ việc thì xem được tổng tiền của chứng từ đó (thiết kế đã chốt).
-                "party": getattr(ban, "doi_tac", None), "amount": _so_tien(ban),
-                "dueAt": iso(v.han_luc),
-                "overdue": v.trang_thai == "pending" and v.han_luc is not None and utc(v.han_luc) < luc,
-                "createdAt": iso(v.tao_luc), "decidedAt": iso(v.quyet_luc), "steps": _duong_nguoi(x, nguoi),
-            })
+        items = dong_viec_cua(db, bat, trang, nguoi, luc)
         moc = None
         if len(ds) > limit:
             v = trang[-1][0]
             moc = (v.quyet_luc if da_xong else v.tao_luc, v.id)
     return {"items": items, "nextCursor": dong_con_tro(moc[0].isoformat(), moc[1]) if moc else None}
+
+
+def dong_luot_gui(db: Session, bat: dict, user: User, trang: list, nguoi) -> list[dict]:
+    """Dòng "tôi đã gửi": dùng cho danh sách con trỏ và bảng Công việc."""
+    bg = _ban_ghi(db, bat, trang)
+    an = {k: bat[k].truong_an(db, user) for k in {x.loai for x in trang}}
+    return [{
+        "runId": str(x.id), "type": x.loai, "typeTitle": bat[x.loai].ten, "recordId": str(x.ban_ghi_id),
+        "number": x.so, "round": x.vong, "flowTitle": x.ten_luong, "status": x.trang_thai,
+        "level": _cho_buoc(x)[0] if x.buoc_dang_cho else None, "active": _cho_buoc(x),
+        "submittedAt": iso(x.gui_luc), "endedAt": iso(x.ket_thuc_luc), "waiting": x.trang_thai == "running",
+        "party": getattr(bg.get((x.loai, x.ban_ghi_id)), "doi_tac", None),
+        "amount": None if bat[x.loai].truong_tien in an[x.loai] else _so_tien(bg.get((x.loai, x.ban_ghi_id))),
+        "steps": _duong_nguoi(x, nguoi),
+    } for x in trang]
+
+
+def dong_viec_cua(db: Session, bat: dict, trang: list, nguoi, luc) -> list[dict]:
+    """Dòng việc của một người (chờ tôi, đã xử lý)."""
+    bg = _ban_ghi(db, bat, [x for _v, x in trang])
+    items = []
+    for v, x in trang:
+        b = x.anh_chup["levels"][v.buoc]
+        ban = bg.get((x.loai, x.ban_ghi_id))
+        items.append({
+            "taskId": str(v.id), "kind": v.kieu, "status": v.trang_thai, "type": v.loai,
+            "typeTitle": bat[v.loai].ten, "recordId": str(v.ban_ghi_id), "number": x.so, "round": x.vong,
+            "runStatus": x.trang_thai,
+            "level": {"index": b["index"], "title": b["title"], "returnTo": b["returnTo"]},
+            "submitter": nguoi(x.nguoi_gui_id), "delegatedFrom": nguoi(v.uy_quyen_tu_id),
+            "addedBy": nguoi(v.nguoi_them_id), "comment": v.y_kien,
+            # Đang hoặc đã giữ việc thì xem được tổng tiền của chứng từ đó (thiết kế đã chốt).
+            "party": getattr(ban, "doi_tac", None), "amount": _so_tien(ban),
+            "dueAt": iso(v.han_luc),
+            "overdue": v.trang_thai == "pending" and v.han_luc is not None and utc(v.han_luc) < luc,
+            "createdAt": iso(v.tao_luc), "decidedAt": iso(v.quyet_luc), "steps": _duong_nguoi(x, nguoi),
+        })
+    return items
+
+
+def nguoi_theo_ma(repo: DuyetRepository, luc):
+    """Hàm tra tên người (đọc một lần cho cả trang)."""
+    return _nguoi(ToChuc(repo, luc))
 
 
 def _viec_cua_toi(repo: DuyetRepository, user: User, chu: str) -> DuyetViec:

@@ -1,0 +1,518 @@
+// Công việc › Duyệt, theo `approvals-tab.tsx` của qt-mold: chờ tôi duyệt, tôi đã gửi, đã xong. Máy chủ lọc,
+// sắp và chia trang. Duyệt chờ 5 giây như mọi nơi. Khung tab chừa chỗ cho "Việc của tôi" và "Việc phòng".
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Clock, MoreVertical, X } from "lucide-react";
+
+import { duyetViecApi, type ChiTietViec } from "../../api/duyetViec";
+import {
+  hopThuApi, type CheDoDuyet, type DongBang, type TrangBang, type VuongDuyet,
+} from "../../api/hopThu";
+import { useAuth } from "../../auth/useAuth";
+import type { NavParams } from "../../components/AppShell";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { ChuoiNguoi } from "../../components/duyet/ChuoiNguoi";
+import { duyetSau5Giay, useDangChoDuyet, useKhiDuyetXong } from "../../components/duyet/HoanDuyet";
+import { HopDuyetNhieu } from "../../components/duyet/HopDuyetNhieu";
+import { HopTraLai, type DongCanSua } from "../../components/duyet/HopTraLai";
+import { EmptyState } from "../../components/EmptyState";
+import {
+  ChipTT, ChonCot, CuonLuoi, LocNhanhTrangThai, OTim, rongLuoi, TieuDeSapXep, useCauHinhLuoi,
+  type CotLuoi,
+} from "../../components/LuoiDs";
+import { PhanTrangDayDu } from "../../components/PhanTrangDayDu";
+import { PopoverO } from "../../components/PopoverO";
+import { Select } from "../../components/Select";
+import { nhacHopThu, SU_KIEN_HOP_THU } from "../../lib/demHopThu";
+import { phatToast } from "../../lib/toastNoi";
+import { money } from "../../utils/format";
+import { useDebounced } from "../../utils/useDebounced";
+import { NganViec } from "../hop-thu/NganDoc";
+import { UyQuyenCuaToi } from "../hop-thu/UyQuyenCuaToi";
+import {
+  duyetDuoc, ghiDuongDi, luc, maDong, tenDong, TINH_TRANG_GUI, TINH_TRANG_XONG, treBaoLau, tuoi,
+} from "./chu";
+import { NganGui } from "./NganGui";
+import "../../components/duyet/thanh-quyet.css";
+import "../hop-thu/hop-thu.css";
+import "./cong-viec.css";
+
+const MAN = "cong-viec-duyet";
+
+type Cot = CotLuoi & { w?: number; so?: boolean; sap?: string };
+
+const COT: Record<CheDoDuyet, Cot[]> = {
+  waiting: [
+    { key: "chungTu", label: "Chứng từ", coDinh: true, sap: "number" },
+    { key: "tien", label: "Tổng tiền", w: 116, so: true },
+    { key: "nguoiGui", label: "Người gửi", w: 140, sap: "sender" },
+    { key: "duong", label: "Đi qua ai", w: 200 },
+    { key: "tuoi", label: "Đã chờ", w: 96, sap: "time" },
+    { key: "quyet", label: "Quyết định", w: 150 },
+  ],
+  sent: [
+    { key: "chungTu", label: "Chứng từ", coDinh: true, sap: "number" },
+    { key: "tien", label: "Tổng tiền", w: 116, so: true },
+    { key: "duong", label: "Đi qua ai", w: 230 },
+    { key: "tuoi", label: "Gửi lúc", w: 108, sap: "time" },
+    { key: "tinhTrang", label: "Tình trạng", w: 120 },
+  ],
+  handled: [
+    { key: "chungTu", label: "Chứng từ", coDinh: true, sap: "number" },
+    { key: "tien", label: "Tổng tiền", w: 116, so: true },
+    { key: "nguoiGui", label: "Người gửi", w: 140, sap: "sender" },
+    { key: "duong", label: "Đi qua ai", w: 200 },
+    { key: "tuoi", label: "Xong lúc", w: 108, sap: "time" },
+    { key: "tinhTrang", label: "Kết quả", w: 120 },
+  ],
+};
+
+const TRONG: Record<CheDoDuyet, string> = {
+  waiting: "Không có đơn nào chờ bạn duyệt.",
+  sent: "Bạn chưa gửi đơn nào đi duyệt.",
+  handled: "Bạn chưa quyết đơn nào.",
+};
+
+const loiCua = (e: unknown) => (e instanceof Error ? e.message : "Chưa thực hiện được. Thử lại.");
+
+export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams) => void }) {
+  const token = useAuth().token ?? "";
+  const [che, setChe] = useState<CheDoDuyet>("waiting");
+  const [q, setQ] = useState("");
+  const qTre = useDebounced(q, 300);
+  const [loai, setLoai] = useState("");
+  const [tre, setTre] = useState(false);
+  const [tinhTrang, setTinhTrang] = useState("");
+  const [sort, setSort] = useState("-time");
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(25);
+  const [du, setDu] = useState<TrangBang | null>(null);
+  const [dangTai, setDangTai] = useState(true);
+  const [loi, setLoi] = useState<string | null>(null);
+  const [nhip, setNhip] = useState(0);
+  const [bayGio, setBayGio] = useState(() => Date.now());
+  const [chon, setChon] = useState<ReadonlySet<string>>(new Set());
+  const [xem, setXem] = useState<DongBang | null>(null);
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; dong: DongBang } | null>(null);
+  const [hopDuyet, setHopDuyet] = useState<{ viec: DongBang[]; vuong: VuongDuyet[] } | null>(null);
+  const [tra, setTra] = useState<{ viec: ChiTietViec; dong: DongCanSua[] } | null>(null);
+  const [rut, setRut] = useState<DongBang | null>(null);
+  const [dangGui, setDangGui] = useState(false);
+  const [loiGui, setLoiGui] = useState<string | null>(null);
+  const [hopUyQuyen, setHopUyQuyen] = useState(false);
+  const luoi = useCauHinhLuoi(`${MAN}-${che}`);
+  const dangCho = useDangChoDuyet();
+
+  const taiLai = useCallback(() => setNhip((n) => n + 1), []);
+
+  useEffect(() => {
+    let song = true;
+    setDangTai(true);
+    hopThuApi
+      .bang(token, {
+        view: che, q: qTre.trim(), loai, overdue: che === "waiting" && tre, status: che === "waiting" ? "" : tinhTrang,
+        sort: sort.replace("-", ""), dir: sort.startsWith("-") ? "desc" : "asc", page, size,
+      })
+      .then((ra) => {
+        if (!song) return;
+        // Duyệt hết trang cuối thì lùi về trang còn dòng.
+        if (ra.items.length === 0 && ra.total > 0 && page > 1) setPage(Math.ceil(ra.total / size));
+        setDu(ra);
+        setBayGio(Date.now());
+        setLoi(null);
+      })
+      .catch((e: unknown) => song && setLoi(loiCua(e)))
+      .finally(() => song && setDangTai(false));
+    return () => { song = false; };
+  }, [token, che, qTre, loai, tre, tinhTrang, sort, page, size, nhip]);
+
+  // Có người gửi, duyệt, trả (SSE) hay vừa thao tác xong: đọc lại trang đang xem.
+  useEffect(() => {
+    let hen: ReturnType<typeof setTimeout> | undefined;
+    const doi = () => { clearTimeout(hen); hen = setTimeout(taiLai, 300); };
+    window.addEventListener(SU_KIEN_HOP_THU, doi);
+    return () => { clearTimeout(hen); window.removeEventListener(SU_KIEN_HOP_THU, doi); };
+  }, [taiLai]);
+  useKhiDuyetXong(() => nhacHopThu());
+
+  const doiChe = (moi: CheDoDuyet) => {
+    setChe(moi);
+    setDu(null);
+    setDangTai(true);
+    setPage(1);
+    setSort("-time");
+    setTinhTrang("");
+    setChon(new Set());
+    setXem(null);
+  };
+  function veDau<T>(dat: (v: T) => void) {
+    return (v: T) => { dat(v); setPage(1); setChon(new Set()); };
+  }
+
+  // Việc đã bấm Duyệt (đang trong 5 giây) rời bảng ngay.
+  const rows = (du?.items ?? []).filter((d) => che !== "waiting" || !dangCho.has(d.taskId ?? ""));
+  const chonDuoc = che === "waiting" ? rows.filter(duyetDuoc) : [];
+  const daChon = chonDuoc.filter((d) => chon.has(maDong(d)));
+  const cotDay = COT[che];
+  const cot = luoi.rongHien(luoi.xep(cotDay).filter((c) => !luoi.an.has(c.key)));
+  const coLoc = !!(q.trim() || loai || (che === "waiting" && tre) || (che !== "waiting" && tinhTrang));
+  const dem = du?.counts;
+  // Đơn đang trong 5 giây chờ không tính vào chân bảng.
+  const tong = du ? du.total - (du.items.length - rows.length) : 0;
+
+  async function moChungTu(d: DongBang) {
+    try {
+      const mo = d.taskId
+        ? (await duyetViecApi.chiTiet(token, d.taskId)).summary.open
+        : (await hopThuApi.chungTuDaGui(token, d.runId!)).open;
+      if (mo) onMo(mo.nav, mo.params as NavParams);
+      else phatToast("Bạn không mở được màn của chứng từ này.", "warn");
+    } catch (e) {
+      phatToast(loiCua(e), "warn");
+    }
+  }
+
+  async function duyet(viec: DongBang[]) {
+    try {
+      const { blocked } = await hopThuApi.xemTruocDuyet(token, viec.map((d) => d.taskId!));
+      const mot = viec.length === 1 ? viec[0]! : null;
+      if (!mot) setHopDuyet({ viec, vuong: blocked });
+      else if (blocked[0]) {
+        phatToast(`${tenDong(mot)}: ${blocked[0].reason}`, "warn");
+        setXem(mot);
+      } else duyetSau5Giay(token, [{ taskId: mot.taskId!, tieuDe: tenDong(mot) }]);
+    } catch (e) {
+      phatToast(loiCua(e), "warn");
+    }
+  }
+
+  async function moTraLai(d: DongBang) {
+    try {
+      const viec = await duyetViecApi.chiTiet(token, d.taskId!);
+      const dong = await hopThuApi.dongHang(token, d.taskId!).then((r) => r.items).catch(() => []);
+      setLoiGui(null);
+      setTra({ viec, dong });
+    } catch (e) {
+      phatToast(loiCua(e), "warn");
+    }
+  }
+
+  async function rutLai(d: DongBang) {
+    setDangGui(true);
+    try {
+      await hopThuApi.rutLai(token, d.type, d.recordId);
+      phatToast(`Đã rút lại ${tenDong(d)}.`, "ok");
+      setRut(null);
+      setXem(null);
+    } catch (e) {
+      phatToast(loiCua(e), "warn");
+    } finally {
+      setDangGui(false);
+      nhacHopThu();
+    }
+  }
+
+  function o(d: DongBang, key: string): ReactNode {
+    switch (key) {
+      case "chungTu":
+        return (
+          <div className="cv-ct">
+            <span className="cv-ct__ten" title={[d.typeTitle, d.party].filter(Boolean).join(" ")}>
+              <span>{d.typeTitle}</span>
+              {d.party && <span className="cv-ct__ai">{d.party}</span>}
+            </span>
+            <button type="button" className="cv-ma" onClick={(e) => { e.stopPropagation(); void moChungTu(d); }}>
+              {d.number ?? "Mở chứng từ"}
+            </button>
+          </div>
+        );
+      case "tien":
+        return d.amount === null ? "" : money(d.amount);
+      case "nguoiGui":
+        return d.submitter?.name ?? "";
+      case "duong":
+        return (
+          <span className="cv-duong">
+            <ChuoiNguoi buoc={d.steps} />
+            <span className="lds-mu">{ghiDuongDi(d, che)}</span>
+          </span>
+        );
+      case "tuoi":
+        if (che === "sent") return d.submittedAt ? luc(d.submittedAt) : "";
+        if (che === "handled") return d.decidedAt ? luc(d.decidedAt) : "";
+        if (d.overdue && d.dueAt) {
+          return <span className="cv-tre"><Clock size={12} aria-hidden="true" />{treBaoLau(d.dueAt, bayGio)}</span>;
+        }
+        return d.createdAt ? tuoi(d.createdAt, bayGio) : "";
+      case "tinhTrang": {
+        const t = (che === "sent" ? TINH_TRANG_GUI : TINH_TRANG_XONG)[d.status];
+        return t ? <ChipTT mau={t.mau}>{t.chu}</ChipTT> : "";
+      }
+      case "quyet":
+        return (
+          <span className="cv-quyet" onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="btn btn--secondary" onClick={() => setXem(d)}>Mở</button>
+            {duyetDuoc(d) && (
+              <button type="button" className="btn cv-duyet" onClick={() => void duyet([d])}>Duyệt</button>
+            )}
+          </span>
+        );
+      default:
+        return "";
+    }
+  }
+
+  return (
+    <div className="lds cv">
+      <header className="lds-dau">
+        <h1 className="lds-dau__ten">Công việc</h1>
+      </header>
+      <div className="cv-tab" role="tablist" aria-label="Công việc">
+        <button type="button" role="tab" aria-selected="true">
+          Duyệt{dem?.waiting ? <span className="cv-tab__so">{dem.waiting}</span> : null}
+        </button>
+      </div>
+
+      <section className="lds-loc">
+        <LocNhanhTrangThai
+          ariaLabel="Chế độ xem"
+          muc={[
+            { key: "waiting", label: "Chờ tôi duyệt", count: dem?.waiting },
+            { key: "sent", label: "Tôi đã gửi", count: dem?.sent || undefined },
+            { key: "handled", label: "Đã xong" },
+          ]}
+          dang={che}
+          onChon={(k) => k !== che && doiChe(k as CheDoDuyet)}
+        />
+        <div className="lds-loc__thanh" role="search">
+          <OTim value={q} onChange={veDau(setQ)} placeholder="Số chứng từ, loại, người gửi"
+            ariaLabel="Tìm trong danh sách duyệt" />
+          <div className="cv-chon">
+            <Select ariaLabel="Loại chứng từ" value={loai} onChange={veDau(setLoai)}
+              options={[{ value: "", label: "Mọi loại" }, ...(du?.types ?? []).map((t) => ({ value: t.type, label: t.title }))]} />
+          </div>
+          {che !== "waiting" && (
+            <div className="cv-chon">
+              <Select ariaLabel={che === "sent" ? "Tình trạng" : "Kết quả"} value={tinhTrang} onChange={veDau(setTinhTrang)}
+                options={[
+                  { value: "", label: che === "sent" ? "Mọi tình trạng" : "Mọi kết quả" },
+                  ...Object.entries(che === "sent" ? TINH_TRANG_GUI : TINH_TRANG_XONG)
+                    .map(([value, t]) => ({ value, label: t.chu })),
+                ]} />
+            </div>
+          )}
+          {che === "waiting" && (
+            <button type="button" className={`btn btn--secondary cv-loc-tre${tre ? " on" : ""}`} aria-pressed={tre}
+              onClick={() => veDau(setTre)(!tre)}>
+              <Clock size={14} aria-hidden="true" />Quá hạn
+            </button>
+          )}
+          {daChon.length > 0 && (
+            <span className="cv-lo">
+              <span>Đã chọn {daChon.length}</span>
+              <button type="button" className="btn btn--accent" onClick={() => void duyet(daChon)}>
+                Duyệt {daChon.length} đơn
+              </button>
+              <button type="button" className="btn btn--secondary" onClick={() => setChon(new Set())}>Bỏ chọn</button>
+            </span>
+          )}
+          <ChonCot cot={cotDay} {...luoi.chonCot} />
+        </div>
+      </section>
+
+      <div className="lds-sheet" aria-busy={dangTai || undefined}>
+        {!du && loi ? (
+          <EmptyState trangThai="loi" tieuDeLoi="Không tải được danh sách" loi={loi} onThuLai={taiLai} />
+        ) : !du ? (
+          <EmptyState trangThai="dang-tai" />
+        ) : rows.length === 0 ? (
+          <div className="lds-trong cv-trong">
+            {coLoc ? (
+              <>
+                Không có đơn nào khớp điều kiện đang lọc.{" "}
+                <button type="button" className="lds-lk"
+                  onClick={() => { setQ(""); setLoai(""); setTre(false); setTinhTrang(""); setPage(1); }}>
+                  Xoá bộ lọc
+                </button>
+              </>
+            ) : TRONG[che]}
+          </div>
+        ) : (
+          <CuonLuoi ghim={luoi.soGhim(cot)}>
+            <table className="lds-g cv-g" style={{ minWidth: rongLuoi(cot, 200) }}>
+              <colgroup>
+                {che === "waiting" && <col style={{ width: 40 }} />}
+                {cot.map((c) => <col key={c.key} style={c.w ? { width: c.w } : undefined} />)}
+                <col style={{ width: 48 }} />
+              </colgroup>
+              <thead>
+                <tr>
+                  {che === "waiting" && (
+                    <th className="cv-tick">
+                      <input type="checkbox" aria-label="Chọn cả trang"
+                        checked={chonDuoc.length > 0 && daChon.length === chonDuoc.length}
+                        onChange={(e) => setChon(new Set(e.target.checked ? chonDuoc.map(maDong) : []))} />
+                    </th>
+                  )}
+                  {cot.map((c) => (
+                    <th key={c.key} className={c.so ? "n" : undefined}>
+                      {c.sap
+                        ? <TieuDeSapXep label={String(c.label)} cot={c.sap} sort={sort} onSort={veDau(setSort)} />
+                        : c.label}
+                      {luoi.keo(c.key)}
+                    </th>
+                  ))}
+                  <th aria-label="Thao tác" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((d) => (
+                  <tr key={maDong(d)} onClick={() => setXem(d)} className="cv-dong">
+                    {che === "waiting" && (
+                      <td className="cv-tick" onClick={(e) => e.stopPropagation()}>
+                        {duyetDuoc(d) && (
+                          <input type="checkbox" aria-label={`Chọn ${tenDong(d)}`} checked={chon.has(maDong(d))}
+                            onChange={(e) => {
+                              const moi = new Set(chon);
+                              if (e.target.checked) moi.add(maDong(d));
+                              else moi.delete(maDong(d));
+                              setChon(moi);
+                            }} />
+                        )}
+                      </td>
+                    )}
+                    {cot.map((c) => (
+                      <td key={c.key} className={c.so ? "n" : c.key === "chungTu" ? "lead" : undefined}>{o(d, c.key)}</td>
+                    ))}
+                    <td className="cv-menu" onClick={(e) => e.stopPropagation()}>
+                      <button type="button" className="cv-ba" aria-label={`Thao tác ${tenDong(d)}`} aria-haspopup="menu"
+                        onClick={(e) => setMenu({ anchor: e.currentTarget, dong: d })}>
+                        <MoreVertical size={16} aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CuonLuoi>
+        )}
+        {du && tong > 0 && (
+          <PhanTrangDayDu trang={page} size={size} tong={tong} soDong={rows.length} onTrang={setPage}
+            onSize={veDau(setSize)} loading={dangTai} donVi="đơn" ariaLabel="Phân trang danh sách duyệt" />
+        )}
+      </div>
+
+      {menu && (
+        <PopoverO anchor={menu.anchor} role="menu" label="Thao tác" width={240} onDong={() => setMenu(null)}>
+          <div className="dy-quyet__menu" onClick={() => setMenu(null)}>
+            <button type="button" role="menuitem" onClick={() => setXem(menu.dong)}>Mở</button>
+            <button type="button" role="menuitem" onClick={() => void moChungTu(menu.dong)}>Mở chứng từ</button>
+            {che === "waiting" && duyetDuoc(menu.dong) && (
+              <button type="button" role="menuitem" onClick={() => void moTraLai(menu.dong)}>
+                {typeof menu.dong.level === "object" && menu.dong.level?.returnTo === "end" ? "Từ chối" : "Trả lại"}
+              </button>
+            )}
+            {che === "waiting" && (
+              <button type="button" role="menuitem" onClick={() => setHopUyQuyen(true)}>Ủy quyền của tôi</button>
+            )}
+            {che === "sent" && menu.dong.status === "running" && (
+              <button type="button" role="menuitem" onClick={() => setRut(menu.dong)}>Rút lại</button>
+            )}
+          </div>
+        </PopoverO>
+      )}
+
+      {xem && (
+        <NganDuyet tieuDe={tenDong(xem)} onDong={() => setXem(null)}>
+          {xem.taskId ? (
+            <NganViec
+              key={xem.taskId}
+              token={token}
+              dong={{ taskId: xem.taskId, amount: xem.amount, dueAt: xem.dueAt ?? null, overdue: !!xem.overdue }}
+              phien={nhip}
+              coViecKe={false}
+              onDuyet={() => setXem(null)}
+              onThayDoi={nhacHopThu}
+              onMo={onMo}
+            />
+          ) : (
+            <NganGui key={xem.runId} token={token} dong={rows.find((d) => maDong(d) === maDong(xem)) ?? xem} onMo={onMo} />
+          )}
+        </NganDuyet>
+      )}
+
+      <HopDuyetNhieu
+        hop={hopDuyet && {
+          viec: hopDuyet.viec.map((d) => ({ taskId: d.taskId!, ten: tenDong(d), amount: d.amount })),
+          vuong: hopDuyet.vuong,
+        }}
+        onDong={() => setHopDuyet(null)}
+        onDuyet={(ds) => {
+          duyetSau5Giay(token, ds.map((d) => ({ taskId: d.taskId, tieuDe: d.ten })));
+          setHopDuyet(null);
+          setChon(new Set());
+        }}
+      />
+      {tra && (
+        <HopTraLai
+          mo
+          tenLoai={tra.viec.typeTitle}
+          returnTo={tra.viec.level?.returnTo ?? "submitter"}
+          nguoiGui={tra.viec.submitter?.name ?? null}
+          dich={tra.viec.returnTargets}
+          dong={tra.dong}
+          yKienSan=""
+          dangGui={dangGui}
+          loi={loiGui}
+          onDong={() => setTra(null)}
+          onGui={(than) => {
+            setDangGui(true);
+            duyetViecApi.lam(token, tra.viec.taskId, "reject", than)
+              .then(() => {
+                phatToast(tra.viec.level?.returnTo === "end" ? "Đã từ chối." : "Đã trả lại.", "ok");
+                setTra(null);
+                nhacHopThu();
+              })
+              .catch((e: unknown) => setLoiGui(loiCua(e)))
+              .finally(() => setDangGui(false));
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={rut !== null}
+        title={rut ? `Rút lại ${tenDong(rut)}?` : ""}
+        message="Đơn thôi chờ duyệt và trở về phía bạn để sửa hoặc gửi lại."
+        confirmLabel="Rút lại"
+        cancelLabel="Thôi"
+        busy={dangGui}
+        onCancel={() => setRut(null)}
+        onConfirm={() => rut && void rutLai(rut)}
+      />
+      <UyQuyenCuaToi token={token} mo={hopUyQuyen} onDong={() => setHopUyQuyen(false)} />
+    </div>
+  );
+}
+
+/** Ngăn phải cùng khuôn ngăn đọc của Hộp thư. */
+function NganDuyet({ tieuDe, onDong, children }: { tieuDe: string; onDong: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector(".cdlg-overlay")) onDong();
+    };
+    window.addEventListener("keydown", f);
+    return () => window.removeEventListener("keydown", f);
+  }, [onDong]);
+  return (
+    <>
+      <div className="cv-phu" onClick={onDong} aria-hidden="true" />
+      <div className="ht-ngan" role="dialog" aria-label={tieuDe}>
+        <div className="ht-ngan__dau">
+          <span className="ht-ngan__vitri" />
+          <button type="button" className="ht-nut" aria-label="Đóng" onClick={onDong}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </>
+  );
+}

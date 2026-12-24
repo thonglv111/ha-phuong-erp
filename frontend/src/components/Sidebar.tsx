@@ -49,9 +49,9 @@ export const SELF_SERVICE_MODULE = "self_service";
 //                          cũng vẫn đọc được, khác ở chỗ giờ quản trị GỠ ĐƯỢC.
 // Thêm id mới vào đây = tạo lại đúng cái luật ngầm vừa dọn. Muốn "ai cũng vào được" thì cấp ô đó
 // cho mọi vai (xem `RoleRepository.O_MAC_DINH`), đừng bỏ qua cổng quyền.
-// Ngoại lệ có chủ ý: "Hộp thư" ai cũng có (thiết kế quy trình duyệt 24/12), vì người duyệt là bất kỳ ai
-// được luồng chỉ tên và mỗi người chỉ thấy việc, tin của chính mình.
-export const AUTHENTICATED_NAV_IDS: ReadonlySet<string> = new Set(["hop-thu"]);
+// Ngoại lệ có chủ ý: "Hộp thư" và "Công việc" ai cũng có (thiết kế quy trình duyệt 24/12), vì người duyệt là
+// bất kỳ ai được luồng chỉ tên và mỗi người chỉ thấy việc, tin của chính mình.
+export const AUTHENTICATED_NAV_IDS: ReadonlySet<string> = new Set(["hop-thu", "cong-viec"]);
 
 interface NavSection {
   id: string;
@@ -67,6 +67,7 @@ export const NAV: NavSection[] = [
     label: "Tổng quan",
     items: [
       { id: "hop-thu", label: "Hộp thư", icon: "inbox", module: "" },
+      { id: "cong-viec", label: "Công việc", icon: "listChecks", module: "" },
       // Hồ sơ CỦA CHÍNH MÌNH ⇒ khoá `self_service` — ô mà `rbac_repo.O_MAC_DINH` cấp sẵn cho
       // MỌI vai mới, và cũng chính là ô máy chủ gác dữ liệu tự phục vụ (`employees.py` ·
       // `attendance.py`). Trước 24/09/2026 mục này ăn ké `dashboard`: tắt Trang chủ của một vai

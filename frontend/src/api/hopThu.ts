@@ -1,5 +1,6 @@
 // API Hộp thư (`/api/hop-thu`) và phần "Ủy quyền của tôi" (`/api/duyet/delegations`).
 import { authed } from "./client";
+import type { BuocNguoi } from "../components/duyet/ChuoiNguoi";
 import type { DuongChungTu, Delegation, VongDuyet } from "./duyet";
 
 const P = "/api/hop-thu";
@@ -90,6 +91,57 @@ export interface ChungTuCuaTin {
   lines: { id: string; ten: string }[];
 }
 
+export type CheDoDuyet = "waiting" | "sent" | "handled";
+
+/** Một dòng của bảng Công việc › Duyệt. Chế độ "Tôi đã gửi" có `runId`, hai chế độ kia có `taskId`. */
+export interface DongBang {
+  taskId?: string;
+  runId?: string;
+  kind?: string;
+  status: string;
+  type: string;
+  typeTitle: string;
+  recordId: string;
+  number: string | null;
+  party: string | null;
+  amount: number | null;
+  level?: { index: number; title: string; returnTo: string } | number | null;
+  submitter?: { id: string; name: string | null } | null;
+  dueAt?: string | null;
+  overdue?: boolean;
+  createdAt?: string;
+  decidedAt?: string | null;
+  submittedAt?: string;
+  steps: readonly BuocNguoi[];
+}
+
+export interface TrangBang {
+  items: DongBang[];
+  total: number;
+  page: number;
+  size: number;
+  counts: { waiting: number; sent: number };
+  types: { type: string; title: string }[];
+}
+
+export interface LocBang {
+  view: CheDoDuyet;
+  q?: string;
+  loai?: string;
+  overdue?: boolean;
+  status?: string;
+  sort?: string;
+  dir?: "asc" | "desc";
+  page: number;
+  size: number;
+}
+
+function thamSo(loc: object): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(loc)) if (v !== undefined && v !== "" && v !== false) p.set(k, String(v));
+  return `?${p}`;
+}
+
 export const hopThuApi = {
   ds: (token: string, loc: LocHopThu, cursor?: string | null) =>
     goi<TrangHopThu>(token, `${P}${chuoi({
@@ -110,6 +162,12 @@ export const hopThuApi = {
 
   /** Chứng từ mà một tin kết quả duyệt nói tới. */
   chungTu: (token: string, tinId: string) => goi<ChungTuCuaTin>(token, `${P}/tin/${encodeURIComponent(tinId)}/chung-tu`),
+  bang: (token: string, loc: LocBang) =>
+    goi<TrangBang>(token, `${P}/duyet${thamSo(loc)}`),
+  rutLai: (token: string, type: string, id: string) =>
+    goi<unknown>(token, `/api/duyet/documents/${encodeURIComponent(type)}/${encodeURIComponent(id)}/withdraw`, {}),
+  chungTuDaGui: (token: string, runId: string) =>
+    goi<ChungTuCuaTin>(token, `${P}/duyet/luot/${encodeURIComponent(runId)}`),
   /** Đường đi đầy đủ: có ai trả, vì sao, dòng nào cần sửa. */
   duongDi: (token: string, type: string, id: string) =>
     goi<DuongChungTu>(token, `/api/duyet/documents/${encodeURIComponent(type)}/${encodeURIComponent(id)}/road`),

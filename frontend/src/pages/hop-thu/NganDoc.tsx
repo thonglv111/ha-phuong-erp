@@ -34,7 +34,7 @@ export function NganViec({
   onMo,
 }: {
   token: string;
-  dong: DongViec;
+  dong: Pick<DongViec, "taskId" | "amount" | "dueAt" | "overdue">;
   /** Đổi số này là đọc lại (có người vừa quyết, hoặc vừa lỗi). */
   phien: number;
   coViecKe: boolean;
