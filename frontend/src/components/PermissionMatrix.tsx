@@ -633,7 +633,7 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
     {
       key: "can_approve",
       label: "Duyệt tạm ứng",
-      hint: "Cho phép: mở tab Tạm ứng; duyệt, từ chối, huỷ đề nghị tạm ứng và lương đợt 1 của người khác.",
+      hint: "Cho phép: mở tab Tạm ứng; lập thay, duyệt, từ chối, huỷ đề nghị tạm ứng và lương đợt 1 của người khác. Người có ô Tạo ở Phiếu chi cũng thấy tab này, nhưng chỉ để lập phiếu chi.",
     },
     {
       key: "can_export",

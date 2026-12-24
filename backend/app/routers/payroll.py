@@ -891,6 +891,7 @@ def approve_advance(advance_id: int, body: AdvanceDecisionIn, svc: Service, empl
     except PayrollError as exc:
         _raise(exc)
     _notify_advance_decision(a, employees, "approved", user.id)
+    _notify_advance_pending()   # kế toán đang mở tab Tạm ứng thấy phiếu chờ chi ngay
     return _adv_out([a], employees, departments)[0]
 
 
@@ -904,6 +905,7 @@ def reject_advance(advance_id: int, body: AdvanceDecisionIn, svc: Service, emplo
     except PayrollError as exc:
         _raise(exc)
     _notify_advance_decision(a, employees, "rejected", user.id)
+    _notify_advance_pending()
     return _adv_out([a], employees, departments)[0]
 
 
@@ -915,6 +917,7 @@ def cancel_advance(advance_id: int, svc: Service, employees: Employees, departme
         a = svc.cancel_advance(advance_id=advance_id, actor=user, scope=_emp_scope_for(authz, user))
     except PayrollError as exc:
         _raise(exc)
+    _notify_advance_pending()
     return _adv_out([a], employees, departments)[0]
 
 
