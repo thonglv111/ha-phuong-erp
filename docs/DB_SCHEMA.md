@@ -7720,6 +7720,16 @@ Chỉ mục và khoá: duy nhất `uq_phan_viec_khau_ban` (khau_id, so_ban).
 
 Chỉ mục và khoá: `ix_phan_viec_nhan_vai_id` (vai_id).
 
+### `phan_viec_so`
+
+**Purpose:** Còn lại của một việc ở lần đo gần nhất, để danh sách việc không đo lại từng chứng từ.
+
+| Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `viec_id` | `Integer` → `INTEGER` / `INTEGER` | **PK**, FK→phan_viec.id | no | — | Việc |
+| `con` | `Numeric` → `NUMERIC(18, 4)` / `NUMERIC(18, 4)` | — | no | `0` | Còn lại: số lượng, số món, số dòng; khâu thu chi là số tiền |
+| `tien` | `BigInteger` → `BIGINT` / `BIGINT` | — | yes | — | Tiền còn lại, chỉ ở khâu có tiền |
+
 ### `phan_viec_do_lai`
 
 **Purpose:** Chứng từ mà phép đo việc bị lỗi lúc lưu. Chứng từ vẫn lưu; lượt quét đo lại rồi xóa dòng.

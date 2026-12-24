@@ -28,6 +28,7 @@ from .routers import (
     thuong_mai,
     giao_hang_hp,
     xe_giao_hang,
+    phan_viec,
     module_notifications,
     duyet,
     hop_thu,
@@ -272,6 +273,7 @@ app.include_router(bao_cao_thu_chi.router)    # Báo cáo thu chi theo mục × 
 app.include_router(thuong_mai.router)         # Đơn thương mại — chỉ In Hà Phương (phân hệ `thuong_mai`, quyền `don_hang_ban`)
 app.include_router(xe_giao_hang.router)       # Xe giao hàng kiểu Hà Phương — chỉ phân hệ `giao_hang_hp` (module `xe_giao_hang`)
 app.include_router(giao_hang_hp.router)       # Cách giao lúc Xuất hàng + cước chờ chi — chỉ phân hệ `giao_hang_hp`
+app.include_router(phan_viec.router)         # Việc của tôi, Việc phòng, người nhận (`services/phan_viec`)
 
 
 

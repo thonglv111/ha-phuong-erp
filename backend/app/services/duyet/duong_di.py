@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from ...models.user import User
 from ...repositories.duyet_repo import DuyetRepository
+from ..phan_viec import xem as viec_sau_duyet
 from . import dang_ky, luot_chay, may, thay_doi
 from .che import che_duong, che_so_do, cot_ra, truong_ra
 from .chung import bay_gio, iso, ma_so, xem_duoc
@@ -137,6 +138,5 @@ def duong_chung_tu(db: Session, user: User, khoa: str, chu: str) -> dict:
                                che_duong(x.duong_di, an), (doi or {}).get("fields", [])),
             "route": che_duong(x.duong_di, an),
         })
-    # `work`, `pending`, `next` là phần việc sau duyệt, gói I mới có.
-    return {"rounds": rounds, "work": [], "pending": [], "next": [],
+    return {"rounds": rounds, **viec_sau_duyet.tren_duong(db, khoa, int(chu)),  # `work`, `pending`, `next`
             "fieldInfo": truong_ra(loai, an), "lineFieldInfo": cot_ra(loai, an)}

@@ -42,6 +42,17 @@ class _May:
         self.luc = _bay_gio()
         self._to_chuc: ToChuc | None = None
         self._vet: list[tuple[PhanViec, str, str, list[int]]] = []
+        self._so: dict[int, tuple[float, int | None]] = {}
+
+    def nho_so(self, v: PhanViec, do: ConLai) -> None:
+        con = sum(do.dong.get(d, 0) for d in v.dong_ids) if v.dong_ids else do.con
+        self._so[v.id] = (con, do.tien)
+
+    def ket(self) -> None:
+        """Ghi số còn lại và lịch sử đã gom trong lượt."""
+        self.repo.ghi_so(self._so)
+        self._so = {}
+        self.ghi_lich_su()
 
     # --- lịch sử -------------------------------------------------------------------------------
 
@@ -151,25 +162,28 @@ class _May:
                             self._huy(v)
                 elif i not in cua:
                     if do[i].con > 0:
-                        self._sinh(k, n, i, song[i], ban_id, san_co.get(i))
+                        self.nho_so(self._sinh(k, n, i, song[i], ban_id, san_co.get(i)), do[i])
                 else:
-                    self._cap_nhat(k, n, cua[i], do[i], san_co.get(i))
+                    self._cap_nhat(k, n, cua[i], do[i], san_co.get(i), sinh)
+                    for v in cua[i]:
+                        self.nho_so(v, do[i])
 
     def _sinh(self, k: Khau, nhan: PhanViecNhan, nguon_id: int, so: str, ban_id: int | None,
-              san_co: int | None) -> None:
+              san_co: int | None) -> PhanViec:
         v = PhanViec(khau=k.khoa, khau_ban_id=ban_id, loai_nguon=k.loai_nguon, nguon_id=nguon_id, nguon_so=so,
                      loai_dich=k.loai_dich, seq=0, den_luc=self.luc)
         self.dua_toi(v, k, nhan, san_co)
         self.repo.them(v)
         toi, ai = self._noi_toi(v)
         self.vet(v, "phan_viec_sinh", f"{k.ten} từ {so.replace('{', '(').replace('}', ')')}, {toi}", *ai)
+        return v
 
     def _huy(self, v: PhanViec) -> None:
         self.ap(v, self.dong(v, VIEC_HUY))
         self.vet(v, "phan_viec_huy", "Chứng từ nguồn đã hủy hoặc bị kéo lại")
 
     def _cap_nhat(self, k: Khau, nhan: PhanViecNhan | None, ds: list[PhanViec], do: ConLai,
-                  san_co: int | None) -> None:
+                  san_co: int | None, sinh: bool) -> None:
         if k.tach_dong and all(v.dong_ids for v in ds):  # món mới thêm chưa ai giữ thì vào phần đầu còn mở
             moi = [d for d in do.dong if not any(d in v.dong_ids for v in ds)]
             if moi:
@@ -181,7 +195,7 @@ class _May:
             if mo and con <= 0:
                 self.ap(v, self.dong(v, VIEC_XONG))
                 self.vet(v, "phan_viec_xong", "Không còn gì phải làm")
-            elif not mo and con > 0:  # mở lại: về đúng người cũ nếu người đó còn nhận được
+            elif not mo and con > 0 and sinh:  # mở lại: về đúng người cũ nếu người đó còn nhận được
                 cu = v.nguoi_id
                 vai_id = nhan.vai_id if nhan else v.vai_id
                 if san_co is None and cu is not None and self._giu_duoc(cu, vai_id):
@@ -196,6 +210,26 @@ class _May:
                 toi, ai = self._noi_toi(v)
                 self.vet(v, "phan_viec_chia_lai" if lai else "phan_viec_giao",
                          f"Đổi người ở màn nghiệp vụ, {toi}", *ai)
+
+    # --- đổi người nhận ------------------------------------------------------------------------
+
+    def doi_nguoi_nhan(self, loai_dich: str) -> None:
+        """Bỏ người nhận thì việc còn mở bị hủy; đổi vai hay cách nhận thì việc đang chờ sang hàng mới.
+        Việc đã có người giữ thì người đó làm tiếp."""
+        n = self.repo.nhan().get(loai_dich)
+        for v in self.repo.viec_mo_theo_dich(loai_dich):
+            if n is None:
+                self.ap(v, self.dong(v, VIEC_HUY))
+                self.vet(v, "phan_viec_huy", "Không còn vai nào nhận việc này")
+                continue
+            kieu = CACH_AI_RANH if n.cach == CACH_AI_RANH else CACH_CHIA
+            if v.trang_thai != VIEC_CHO or (v.vai_id == n.vai_id and v.hang_cho == kieu
+                                            and n.cach != CACH_MOT_NGUOI):
+                continue
+            k = khau_theo_khoa(v.khau)
+            self.dua_toi(v, k, n, None)
+            toi, ai = self._noi_toi(v)
+            self.vet(v, "phan_viec_ve_hang", f"Đổi người nhận việc, {toi}", *ai)
 
     # --- người nghỉ, khóa, đổi vai --------------------------------------------------------------
 
@@ -231,14 +265,20 @@ class _May:
 
     def ghi(self, v: PhanViec, gia_tri: dict, seq: int | None) -> None:
         if not self.repo.ghi_neu_con(v, v.seq if seq is None else seq, gia_tri):
-            raise LoiPhanViec("da_co_nguoi_nhan", "Việc vừa đổi: đã có người nhận. Tải lại danh sách.")
+            raise self.da_nhan(v)
+
+    def da_nhan(self, v: PhanViec) -> LoiPhanViec:
+        """Người bấm sau được biết ai đã nhận trước."""
+        ten = self.repo.ten_nguoi([v.nguoi_id]).get(v.nguoi_id) if v.nguoi_id else None
+        return LoiPhanViec("da_co_nguoi_nhan", f"{ten} đã nhận việc này." if ten
+                           else "Việc vừa đổi. Tải lại danh sách.")
 
 
 def dong_bo(db: Session, theo_loai: dict[str, set[int]]) -> None:
     may = _May(db)
     for loai in sorted(theo_loai):  # cùng một thứ tự khóa ở mọi giao dịch
         may.dong_bo(loai, theo_loai[loai])
-    may.ghi_lich_su()
+    may.ket()
 
 
 def ve_hang_nguoi_roi(db: Session, user_ids: set[int]) -> None:
@@ -246,6 +286,12 @@ def ve_hang_nguoi_roi(db: Session, user_ids: set[int]) -> None:
     may = _May(db)
     may.ve_hang_nguoi_roi(user_ids)
     may.ghi_lich_su()
+
+
+def doi_nguoi_nhan(db: Session, loai_dich: str, actor_id: int) -> None:
+    may = _May(db, actor_id)
+    may.doi_nguoi_nhan(loai_dich)
+    may.ket()
 
 
 def nguoi_chia(db: Session, vai_id: int) -> set[int]:
@@ -258,8 +304,10 @@ def nhan(db: Session, viec_id: int, actor_id: int, *, seq: int | None = None) ->
     v = may.tim(viec_id)
     if not may._giu_duoc(actor_id, v.vai_id):  # ngoài vai thì coi như không có việc này
         raise LoiPhanViec("khong_thay", "Không thấy việc này.")
+    if v.trang_thai == VIEC_DA_GIAO:
+        raise may.da_nhan(v)
     if v.trang_thai != VIEC_CHO:
-        raise LoiPhanViec("da_co_nguoi_nhan", "Việc này đã có người nhận.")
+        raise LoiPhanViec("da_dong", "Việc này không còn mở.")
     if v.hang_cho != CACH_AI_RANH:
         raise LoiPhanViec("khong_duoc", "Hàng chờ này do người chia việc giao.")
     gia_tri = may.giao(v, actor_id, v.vai_id)
@@ -290,8 +338,10 @@ def tu_lam(db: Session, viec_id: int, actor_id: int, *, seq: int | None = None) 
     may = _May(db, actor_id)
     v = may.tim(viec_id)
     may.phai_la_nguoi_chia(v)
+    if v.trang_thai == VIEC_DA_GIAO:
+        raise may.da_nhan(v)
     if v.trang_thai != VIEC_CHO:
-        raise LoiPhanViec("da_co_nguoi_nhan", "Việc này đã có người nhận.")
+        raise LoiPhanViec("da_dong", "Việc này không còn mở.")
     may.ghi(v, may.giao(v, actor_id, v.vai_id), seq)
     may.vet(v, "phan_viec_tu_lam", "Tự làm")
     may.ghi_lich_su()
@@ -334,7 +384,8 @@ def chia_theo_mon(db: Session, viec_id: int, actor_id: int, dong_ids: list[int],
     k = khau_theo_khoa(v.khau)
     if not k.tach_dong:
         raise LoiPhanViec("dong_khong_hop_le", "Khâu này không chia theo món được.")
-    cac_dong = v.dong_ids or list(k.do_con_lai(db, [v.nguon_id])[v.nguon_id].dong)
+    do = k.do_con_lai(db, [v.nguon_id])[v.nguon_id]
+    cac_dong = v.dong_ids or list(do.dong)
     tach = [d for d in cac_dong if d in set(dong_ids)]
     con = [d for d in cac_dong if d not in set(dong_ids)]
     if not tach or not con or set(dong_ids) - set(cac_dong):
@@ -345,5 +396,7 @@ def chia_theo_mon(db: Session, viec_id: int, actor_id: int, dong_ids: list[int],
     moi = may.repo.them(PhanViec(**cot, dong_ids=tach, seq=0))
     may.vet(v, "phan_viec_tach", f"Tách {len(tach)} món thành việc riêng")
     may.vet(moi, "phan_viec_tach", f"Tách từ việc số {viec_id}, {len(tach)} món")
-    may.ghi_lich_su()
+    may.nho_so(v, do)
+    may.nho_so(moi, do)
+    may.ket()
     return moi.id

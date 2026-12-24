@@ -228,6 +228,24 @@ def _an_toan(session: Session, loai: str, ids: list, ham: Callable[[], None], lo
         return False
 
 
+def quet(db: Session, cac_loai: list[str], *, gioi_han: int = 2000, lo: int = 200) -> tuple[int, bool]:
+    """Đo lại chứng từ còn dở (khi cấu hình đổi): mỗi loại tối đa `gioi_han` cái mới nhất, theo lô `lo`.
+    Không commit. Trả `(số chứng từ đã đo, còn sót vì chạm giới hạn)`."""
+    repo = PhanViecRepository(db)
+    so, sot = 0, False
+    for loai in sorted(set(cac_loai)):
+        ids = repo.nguon_dang_do(loai, gioi_han + 1)
+        sot = sot or len(ids) > gioi_han
+        ids = ids[:gioi_han]
+        for i in range(0, len(ids), lo):
+            mot_lo = set(ids[i:i + lo])
+            loi: list[str] = []
+            if not _an_toan(db, loai, sorted(mot_lo), lambda: _do(db, loai, mot_lo), loi):
+                repo.ghi_do_lai(loai, sorted(mot_lo), loi[0])
+            so += len(mot_lo)
+    return so, sot
+
+
 def quet_do_lai(db: Session, gioi_han: int = 200) -> int:
     """Đo lại những chứng từ mà lần lưu đo hỏng. Lượt quét nền gọi; không commit. Trả số dòng đã xong."""
     repo = PhanViecRepository(db)

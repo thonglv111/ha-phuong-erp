@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON, BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..db import Base
@@ -76,6 +78,19 @@ class PhanViecNhan(Base):
     so_ban: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     nguoi_sua_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     sua_luc: Mapped[datetime] = _gio(default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class PhanViecSo(Base):
+    """Còn lại của một việc ở lần đo gần nhất, để danh sách không đo lại từng chứng từ."""
+
+    __tablename__ = "phan_viec_so"
+
+    viec_id: Mapped[int] = mapped_column(Integer, ForeignKey("phan_viec.id", ondelete="CASCADE"),
+                                         primary_key=True, autoincrement=False)
+    #: Số lượng, số món hay số dòng; với khâu thu chi là số tiền.
+    con: Mapped[float] = mapped_column(Numeric(18, 4), nullable=False, default=0)
+    #: Chỉ khâu có tiền; router chỉ trả cho người xem được chứng từ phải lập.
+    tien: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
 class PhanViecDoLai(Base):
