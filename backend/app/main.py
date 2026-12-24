@@ -21,6 +21,7 @@ from .config import assert_secure_config, settings
 from .cong_dong_thoi import CongDongThoi, gioi_han_mac_dinh
 from .db import SessionLocal
 from .services import su_kien_danh_muc  # noqa: F401 — đăng ký listener SSE "danh mục đã đổi"
+from .services.phan_viec import nghe as _nghe_phan_viec  # noqa: F401 — đổi chứng từ thì việc đổi theo
 from .routers import (
     accounting,
     misa,

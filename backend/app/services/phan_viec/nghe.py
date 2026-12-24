@@ -1,0 +1,212 @@
+"""Một chỗ nghe chung: chứng từ đổi thì việc đổi theo, trong cùng giao dịch, không service nào phải gọi.
+
+Lúc flush và lúc chạy câu UPDATE/DELETE hàng loạt chỉ ghi nhớ (bảng, id). Ngay trước commit mới lần
+ngược ra chứng từ nguồn rồi đo lại. Chưa ai khai vai nhận thì dừng ở một lần kiểm, nhớ tạm 30 giây.
+
+Không thấy được: câu SQL viết tay bằng `text()` và `insert()` hàng loạt vào bảng chứng từ.
+"""
+from __future__ import annotations
+
+import time
+
+from sqlalchemy import event, inspect
+from sqlalchemy.orm import Session
+
+from ...models.phan_viec import PhanViecNhan
+from ...repositories.phan_viec_repo import PhanViecRepository
+from . import may
+
+#: Bảng là chứng từ nguồn của một khâu.
+NGUON = {
+    "quotes": "bao_gia",
+    "orders": "don_hang_ban",
+    "department_purchase_requests": "yeu_cau_mua_hang",
+    "purchase_requests": "don_mua_hang",
+    "purchase_deliveries": "dot_nhan_hang",
+    "stock_requests": "yeu_cau_kho",
+}
+
+#: Bảng con đổi thì chứng từ cha phải đo lại: `bảng -> {cột: bảng cha}`.
+LEN = {
+    "order_lines": {"order_id": "orders"},
+    "lsx": {"order_id": "orders"},
+    "delivery_requests": {"order_id": "orders"},
+    "delivery_request_lines": {"request_id": "delivery_requests", "order_line_id": "order_lines"},
+    "delivery_trips": {"request_id": "delivery_requests"},
+    "delivery_trip_lines": {"trip_id": "delivery_trips", "order_line_id": "order_lines"},
+    "luot_xuat_thuong_mai": {"order_id": "orders"},
+    "luot_xuat_thuong_mai_dong": {"luot_id": "luot_xuat_thuong_mai"},
+    "sales_invoice_lines": {"sales_invoice_id": "sales_invoices", "order_id": "orders"},
+    "sales_invoice_parts": {"sales_invoice_id": "sales_invoices", "order_id": "orders"},
+    "payment_receipts": {"order_id": "orders", "sales_invoice_id": "sales_invoices",
+                         "purchase_request_id": "purchase_requests"},
+    "payment_receipt_lines": {"payment_receipt_id": "payment_receipts", "order_id": "orders",
+                              "sales_invoice_id": "sales_invoices"},
+    "payment_vouchers": {"order_id": "orders", "purchase_request_id": "purchase_requests"},
+    "payment_voucher_lines": {"payment_voucher_id": "payment_vouchers", "purchase_request_id": "purchase_requests"},
+    "department_purchase_request_lines": {"department_request_id": "department_purchase_requests"},
+    "purchase_request_sources": {"purchase_request_id": "purchase_requests",
+                                 "department_request_id": "department_purchase_requests"},
+    "purchase_request_lines": {"purchase_request_id": "purchase_requests",
+                               "department_request_line_id": "department_purchase_request_lines"},
+    "purchase_deliveries": {"purchase_request_id": "purchase_requests"},
+    "purchase_delivery_lines": {"delivery_id": "purchase_deliveries"},
+    "purchase_invoice_lines": {"purchase_invoice_id": "purchase_invoices",
+                               "purchase_delivery_line_id": "purchase_delivery_lines",
+                               "purchase_request_id": "purchase_requests"},
+    "stock_requests": {"luot_xuat_tm_id": "luot_xuat_thuong_mai", "delivery_trip_id": "delivery_trips"},
+    "stock_request_lines": {"request_id": "stock_requests"},
+    "stock_vouchers": {"request_id": "stock_requests"},
+    "stock_voucher_lines": {"voucher_id": "stock_vouchers", "request_line_id": "stock_request_lines"},
+}
+
+#: Đầu phiếu đổi (hủy, ghi nhận) thì dòng của nó trỏ tới nguồn nào cũng phải đo lại.
+XUONG = {
+    "sales_invoices": (("sales_invoice_lines", "sales_invoice_id"), ("sales_invoice_parts", "sales_invoice_id")),
+    "purchase_requests": (("purchase_deliveries", "purchase_request_id"),
+                          ("purchase_request_lines", "purchase_request_id"),
+                          ("purchase_request_sources", "purchase_request_id")),
+    "purchase_invoices": (("purchase_invoice_lines", "purchase_invoice_id"),),
+    "payment_receipts": (("payment_receipt_lines", "payment_receipt_id"),),
+    "payment_vouchers": (("payment_voucher_lines", "payment_voucher_id"),),
+}
+
+_BANG = frozenset(NGUON) | frozenset(LEN) | frozenset(XUONG)
+_DOI = "phan_viec_doi"        # khoá trong Session.info
+_QUEN = "phan_viec_quen_nho"
+_NHO_GIAY = 30.0
+_nho: dict[int, tuple[float, bool]] = {}
+
+
+def xoa_nho() -> None:
+    """Quên câu trả lời "có ai khai nhận việc không"."""
+    _nho.clear()
+
+
+def _co_viec(session: Session) -> bool:
+    khoa = id(session.get_bind())
+    nho = _nho.get(khoa)
+    if nho is None or nho[0] < time.monotonic():
+        nho = (time.monotonic() + _NHO_GIAY, PhanViecRepository(session).co_khai_nhan())
+        _nho[khoa] = nho
+    return nho[1]
+
+
+def _doi(session: Session) -> dict:
+    # nut: (bảng, id) đã đổi. du: nút đã biết đủ cha. nguoi: tài khoản đổi vai hay bị khóa.
+    return session.info.setdefault(_DOI, {"nut": set(), "du": set(), "nguoi": set()})
+
+
+@event.listens_for(Session, "after_flush")
+def _ghi_nho(session: Session, _ctx) -> None:
+    for obj in (*session.new, *session.dirty, *session.deleted):
+        if isinstance(obj, PhanViecNhan):
+            xoa_nho()
+            session.info[_QUEN] = True
+            continue
+        bang = getattr(obj, "__tablename__", None)
+        if bang != "users" and bang not in _BANG:
+            continue
+        if obj in session.dirty and not session.is_modified(obj, include_collections=False):
+            continue
+        tt = inspect(obj)
+        ma = tt.dict.get("id")
+        if ma is None:
+            continue
+        if bang == "users":
+            if obj not in session.new and any(tt.attrs[c].history.has_changes() for c in ("role_id", "is_active")):
+                _doi(session)["nguoi"].add(ma)
+            continue
+        d = _doi(session)
+        d["nut"].add((bang, ma))
+        cha = LEN.get(bang, {})
+        for cot, bang_cha in cha.items():  # chỉ đọc cái đã nạp, không phát sinh câu SQL
+            su = tt.attrs[cot].history
+            for x in (*(su.added or ()), *(su.unchanged or ()), *(su.deleted or ())):
+                if x is not None:
+                    d["nut"].add((bang_cha, x))
+        if all(cot in tt.dict for cot in cha):
+            d["du"].add((bang, ma))
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _ghi_nho_hang_loat(tt) -> None:
+    """UPDATE/DELETE hàng loạt không qua đối tượng: đọc trước id và cha của các dòng sắp đổi."""
+    if not (tt.is_update or tt.is_delete) or tt.bind_mapper is None:
+        return
+    bang = tt.bind_mapper.local_table.name
+    if bang == "phan_viec_nhan":
+        xoa_nho()
+        tt.session.info[_QUEN] = True
+        return
+    if (bang != "users" and bang not in _BANG) or not _co_viec(tt.session):
+        return
+    cha = LEN.get(bang, {})
+    dong = PhanViecRepository(tt.session).cot_theo_dieu_kien(bang, tt.statement.whereclause, list(cha))
+    d = _doi(tt.session)
+    for ma, *gia_tri in dong:
+        if bang == "users":
+            d["nguoi"].add(ma)
+            continue
+        d["nut"].add((bang, ma))
+        d["nut"].update((b, x) for b, x in zip(cha.values(), gia_tri) if x is not None)
+
+
+def _ra_nguon(repo: PhanViecRepository, nut: set, du: set) -> dict[str, set[int]]:
+    """Lần từ các dòng đã đổi ra chứng từ nguồn, gom câu SQL theo bảng."""
+    da_xet: set = set()
+    can = set(nut)
+    while can:
+        da_xet |= can
+        theo_bang: dict[str, list[int]] = {}
+        for bang, ma in can:
+            theo_bang.setdefault(bang, []).append(ma)
+        moi: set = set()
+        for bang, ids in theo_bang.items():
+            cha = LEN.get(bang)
+            thieu = [i for i in ids if (bang, i) not in du]
+            if cha and thieu:
+                for _ma, *gia_tri in repo.cot_cua(bang, thieu, list(cha)):
+                    moi.update((b, x) for b, x in zip(cha.values(), gia_tri) if x is not None)
+            for con, cot in XUONG.get(bang, ()):
+                moi.update((con, i) for i in repo.con_cua(con, cot, ids))
+        can = moi - da_xet
+    ra: dict[str, set[int]] = {}
+    for bang, ma in da_xet:
+        if bang in NGUON:
+            ra.setdefault(NGUON[bang], set()).add(ma)
+    return ra
+
+
+@event.listens_for(Session, "before_commit")
+def _truoc_commit(session: Session) -> None:
+    if session.in_nested_transaction():
+        return
+    if session.new or session.dirty or session.deleted:
+        session.flush()
+    d = session.info.pop(_DOI, None)
+    if not d or not (d["nut"] or d["nguoi"]) or not _co_viec(session):
+        return
+    repo = PhanViecRepository(session)
+    nguon = _ra_nguon(repo, d["nut"], d["du"])
+    # Tập quan hệ đã nạp trong phiên có thể cũ (thêm dòng bằng khoá ngoại): đo trên dữ liệu vừa flush.
+    session.expire_all()
+    if d["nguoi"]:
+        may.ve_hang_nguoi_roi(session, d["nguoi"])
+    may.dong_bo(session, nguon)
+
+
+@event.listens_for(Session, "after_commit")
+def _sau_commit(session: Session) -> None:
+    if session.info.pop(_QUEN, False):
+        xoa_nho()
+
+
+@event.listens_for(Session, "after_transaction_end")
+def _het_giao_dich(session: Session, giao_dich) -> None:
+    if giao_dich.parent is None:
+        session.info.pop(_DOI, None)
+
+
+# Bảng vừa dựng lại (test drop_all rồi create_all) thì câu trả lời cũ không còn đúng.
+event.listen(PhanViecNhan.__table__, "after_create", lambda *_a, **_kw: xoa_nho())

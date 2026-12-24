@@ -12,9 +12,9 @@ from ..repositories.order_repo import OrderRepository
 from .coc import co_coc, coc_phai_thu
 
 
-def coc_cho_thu(svc) -> list[dict]:
+def coc_cho_thu(svc, order_ids: list[int] | None = None) -> list[dict]:
     """Đơn ĐÃ CHỐT có % cọc mà tiền cọc đã thu chưa đủ. Cùng công thức `OrderService._money`."""
-    return _coc_cho_thu(svc.repo, svc.repo.don_chot_co_coc())
+    return _coc_cho_thu(svc.repo, svc.repo.don_chot_co_coc(order_ids))
 
 
 def coc_cho_thu_cua(repo, order_id: int) -> list[dict]:
@@ -48,7 +48,7 @@ def _coc_cho_thu(repo, don) -> list[dict]:
     return ra
 
 
-def hoa_don_cho_thu(svc) -> list[dict]:
+def hoa_don_cho_thu(svc, order_ids: list[int] | None = None) -> list[dict]:
     """Hoá đơn còn hiệu lực khách chưa trả hết — còn nợ THEO ĐƠN (tiền của chính đơn trừ vào hoá đơn
     của đơn đó), cùng số ngăn đơn hàng và cùng trần máy chủ chặn khi lập phiếu thu hoá đơn.
 
@@ -57,7 +57,12 @@ def hoa_don_cho_thu(svc) -> list[dict]:
     vẫn báo thiếu — một đồng bị đếm hai lần trong cùng một hàng (17/10/2026)."""
     from .accounting_service import receivable_rows
 
-    rows = receivable_rows(svc.repo, invoices=svc.repo.hoa_don_phat_hanh_nhe())
+    if order_ids is None:
+        rows = receivable_rows(svc.repo, invoices=svc.repo.hoa_don_phat_hanh_nhe())
+    else:  # chứng từ gộp nhiều đơn kéo theo phần của đơn khác: chỉ trả đúng đơn được hỏi
+        hoi = set(order_ids)
+        rows = [r for r in receivable_rows(svc.repo, invoices=svc.repo.hoa_don_hieu_luc_cua_don(hoi))
+                if r["order_id"] in hoi]
     ra = [
         {
             "invoice_id": r["invoice_id"], "invoice_symbol": r["invoice_symbol"],

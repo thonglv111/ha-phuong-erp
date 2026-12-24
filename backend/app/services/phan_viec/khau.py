@@ -48,6 +48,9 @@ class Khau:
     do_con_lai: DoConLai
     tach_dong: bool = False
     co_tien: bool = False
+    #: `(db, ids) -> {id nguồn: id người}`: màn nghiệp vụ đã có chỗ giao người thì việc theo người đó,
+    #: không tạo người giữ việc thứ hai.
+    nguoi_san_co: Callable[[Session, Sequence[int]], dict[int, int]] | None = None
 
 
 def _theo_dong(ids: Sequence[int], dong: dict[int, dict[int, float]], tien: dict[int, int] | None = None):
@@ -72,6 +75,11 @@ def _lenh_sx(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     return _theo_dong(ids, ra)
 
 
+def _nguoi_lam_lenh(db: Session, ids: Sequence[int]) -> dict[int, int]:
+    """Người đã được giao làm lệnh trên đơn (màn Lệnh sản xuất, nút Giao)."""
+    return {o.id: o.nguoi_lam_lenh_id for o in PhanViecRepository(db).don_ban(ids) if o.nguoi_lam_lenh_id}
+
+
 def _phieu_giao(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     """`DeliveryService.con_phai_giao`: đặt trừ đã giao trừ đang giữ bởi yêu cầu giao đã lập."""
     from ...repositories.delivery_repo import DeliveryRepository
@@ -91,12 +99,9 @@ def _hoa_don_ban(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     from ..hoa_don_ban.hang_cho import luot_chua_ghi_cua_don
 
     repo = HoaDonBanRepository(db)
-    hoi = set(ids)
     dong: dict[int, dict[int, float]] = {}
     tien: dict[int, int] = {}
-    for don in repo.don_chot_co_luot():
-        if don.id not in hoi:
-            continue
+    for don in repo.don_chot_co_luot(list(ids)):
         for luot in luot_chua_ghi_cua_don(repo, don):
             tien[don.id] = tien.get(don.id, 0) + int(luot["gia_tri_con"])
             cua_don = dong.setdefault(don.id, {})
@@ -144,7 +149,7 @@ def _hoa_don_mua(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
 
     svc = HoaDonMuaService(HoaDonMuaRepository(db), None)
     hoi = set(ids)
-    phieu = [po for po in svc.repo.phieu_co_dong_dot_chua_ghi_het() if any(d.id in hoi for d in po.deliveries)]
+    phieu = svc.repo.phieu_co_dong_dot_chua_ghi_het(list(ids))
     dong: dict[int, dict[int, float]] = {}
     tien: dict[int, int] = {}
     for d in svc.dong_chua_ghi_cua_phieu(phieu) if phieu else []:
@@ -177,14 +182,11 @@ def _phieu_thu(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     from ..ban_hang_cho_thu_chi import coc_cho_thu, hoa_don_cho_thu
 
     svc = SimpleNamespace(repo=AccountingRepository(db))  # hai hàm này chỉ đọc `svc.repo`
-    hoi = set(ids)
     tien: dict[int, int] = {}
-    for r in coc_cho_thu(svc):
-        if r["order_id"] in hoi:
-            tien[r["order_id"]] = tien.get(r["order_id"], 0) + int(r["con_thieu"])
-    for r in hoa_don_cho_thu(svc):
-        if r["order_id"] in hoi:
-            tien[r["order_id"]] = tien.get(r["order_id"], 0) + int(r["con_no"])
+    for r in coc_cho_thu(svc, list(ids)):
+        tien[r["order_id"]] = tien.get(r["order_id"], 0) + int(r["con_thieu"])
+    for r in hoa_don_cho_thu(svc, list(ids)):
+        tien[r["order_id"]] = tien.get(r["order_id"], 0) + int(r["con_no"])
     return _theo_tien(ids, tien)
 
 
@@ -203,7 +205,9 @@ def _phieu_chi(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
 KHAU: tuple[Khau, ...] = (
     Khau("lap_don_ban", "Lập đơn hàng bán", "bao_gia", "don_hang_ban", "don_hang_ban", _bao_gia),
     Khau("lap_lenh_sx", "Lập lệnh sản xuất", "don_hang_ban", "lenh_san_xuat", "san_xuat", _lenh_sx,
-         tach_dong=True),
+         tach_dong=True, nguoi_san_co=_nguoi_lam_lenh),
+    # Gói G: Phiếu giao hàng thành phân hệ riêng thì đổi `module_dich` của khâu này sang module mới.
+    # `giao_hang` đang tắt ở cả hai bản nên hiện khâu này không sinh việc trên máy thật.
     Khau("lap_phieu_giao", "Lập phiếu giao hàng", "don_hang_ban", "phieu_giao_hang", "giao_hang", _phieu_giao,
          tach_dong=True),
     Khau("lap_hoa_don_ban", "Lập hóa đơn bán", "don_hang_ban", "hoa_don_ban", "hoa_don_ban", _hoa_don_ban,
