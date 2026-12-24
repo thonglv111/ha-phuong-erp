@@ -8619,20 +8619,6 @@ export interface ReceivableReceiptRow {
   so_dong?: number;
 }
 
-export interface SalesInvoiceInput {
-  order_id: number;
-  invoice_symbol: string;
-  invoice_number: string;
-  invoice_date: string;
-  /** Lượt giao khách đã nhận mà hóa đơn lập cho — máy chủ bắt buộc (mg 0402). Đơn thương mại gửi
-   *  `luot_xuat_tm_id` thay vào. */
-  delivery_trip_id?: number;
-  /** Đơn thương mại (chỉ In Hà Phương): lượt xuất đã xuất mà hoá đơn lập cho. */
-  luot_xuat_tm_id?: number;
-  /** Bỏ trống = toàn bộ hàng đã giao của lượt chưa ghi hóa đơn. */
-  amount_vnd?: number | null;
-}
-
 export interface SalesInvoiceRow {
   /** Mã nội bộ của chứng từ (HDB… hoặc HDM…). */
   ma?: string | null;
@@ -17277,15 +17263,6 @@ export const api = {
         `/api/accounting/sales-invoices?order_id=${orderId}`,
         token,
       );
-    },
-    createSalesInvoice(
-      token: string,
-      input: SalesInvoiceInput,
-    ): Promise<SalesInvoiceRow> {
-      return authed<SalesInvoiceRow>("/api/accounting/sales-invoices", token, {
-        method: "POST",
-        body: JSON.stringify(input),
-      });
     },
     /** Hoá đơn kèm `order_id` = đúng PHẦN (chứng từ, đơn); chỉ `order_id` = cọc của đơn. */
     chiTietKhoanThu(token: string, khoan: { invoice_id: number; order_id?: number } | { order_id: number }): Promise<ChiTietKhoanThu> {

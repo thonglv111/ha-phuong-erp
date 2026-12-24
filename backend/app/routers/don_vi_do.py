@@ -90,6 +90,8 @@ _doc_don_vi = require_quyen_to("read",
     ("tinh_gia_thanh", "read"), ("san_xuat", "read"),
     # Kế toán > Đơn mua hàng đọc tên đơn vị cho cột Đặt — thiếu ô này thì hiện mã trần `to`.
     ("ke_toan", "read"),
+    # Hóa đơn mua: ô ĐVT của dòng hàng trong form ghi (24/12/2026).
+    ("hoa_don_mua", "read"),
     # Các màn danh mục có ô ĐVT trong form: Giấy · Vật tư khác · Công đoạn (đơn vị năng suất) ·
     # Máy (ô "Đơn vị tốc độ" nay đọc động từ danh mục này thay danh sách viết cứng).
     ("dm_giay", "read"), ("dm_vat_tu", "read"), ("dm_cong_doan", "read"), ("dm_thiet_bi", "read"))

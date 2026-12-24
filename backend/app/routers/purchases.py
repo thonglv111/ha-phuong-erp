@@ -29,6 +29,7 @@ from ..models.purchase import LOAI_MUA
 from ..models.user import User
 from ..services.quyen_kho import kho_duoc
 from ..services.rbac_service import AuthorizationService
+from ..services.vat_lieu_kho_service import VatLieuKhoError
 from ..doi_tuong_nhan import MAN_KHVT, MAN_MUA_KE_TOAN, MAN_THEO_LENH, hop
 from ..realtime import hub
 from ..repositories.module_notification_repo import (
