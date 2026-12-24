@@ -28,6 +28,7 @@ from .routers import (
     giao_hang_hp,
     xe_giao_hang,
     module_notifications,
+    duyet,
     auth,
     attendance,
     calendar,
@@ -211,6 +212,7 @@ app.include_router(hoa_don_mua.router)
 app.include_router(accounting.router)
 app.include_router(misa.router)              # Nhập / xuất qua lại với MISA (docs/spec-dong-bo-misa.md)
 app.include_router(module_notifications.router)
+app.include_router(duyet.router)
 app.include_router(machines.router)
 app.include_router(operations.router)
 # Gỡ (2026-07-16): products · plate_die_rates · norms — không màn nào gọi, module quyền đã bỏ

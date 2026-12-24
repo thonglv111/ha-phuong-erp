@@ -688,6 +688,17 @@ def chuyen(db: Session, viec_id: int, *, actor: User, user_id: int, ly_do: str) 
     return _xong_viec(c)
 
 
+def thay_nguoi(db: Session, viec_id: int, moi: int, *, actor: User, ly_do: str) -> bool:
+    """Quản trị chuyển một việc đang chờ sang người khác; False khi việc đó phải ở lại."""
+    c, v, b = _khoa(db, viec_id, None, _bay_gio())
+    if v.kieu not in THANH_VIEN or moi == c.chu:
+        return False
+    _doi_viec(c, b, v, moi, "transfer", ly_do, nguoi_them_id=actor.id)
+    _tien(c)
+    _xong_viec(c)
+    return True
+
+
 # --- Rút, đóng ---------------------------------------------------------------------------------------
 
 def _luot_dang_chay(db: Session, loai: str, ban_ghi_id: int) -> DuyetLuot | None:
@@ -748,6 +759,10 @@ def _tung_cai(db: Session, viec_gi: str, ham) -> bool:
     try:
         ham()
         db.commit()
+    except LoiDuyet as e:  # chuyện nghiệp vụ (kỳ đã khóa...), lặp lại mỗi phút: một dòng là đủ
+        db.rollback()
+        logger.info("Lượt quét duyệt: %s chưa làm được (%s), lượt sau thử lại.", viec_gi, e.message)
+        return False
     except Exception:  # loại chứng từ nối với dịch vụ sẵn có: lỗi gì cũng không được dừng lượt quét
         db.rollback()
         logger.exception("Lượt quét duyệt: hỏng ở %s, lượt sau thử lại.", viec_gi)
@@ -816,14 +831,9 @@ def _xu_qua_han(db: Session, viec_id: int, luc: datetime) -> None:
     _xong_viec(c)
 
 
-def quet(db: Session, luc: datetime) -> SimpleNamespace:
-    """Ủy quyền tới ngày, việc của tài khoản bị khóa, nhắc hạn, quá hạn.
-
-    Hàm DUY NHẤT của máy tự commit (mỗi việc một giao dịch), nên chỉ gọi trên phiên riêng của lượt quét.
-    """
+def chay_uy_quyen(db: Session, luc: datetime) -> None:
+    """Ủy quyền tới giờ: chuyển việc đang chờ (nếu chọn) và báo người nhận. Tự commit từng việc."""
     repo = DuyetRepository(db)
-    ra = SimpleNamespace(nhac=[])
-
     uy_quyen = [(u.id, u.tu_nguoi_id, u.den_nguoi_id, u.cac_loai, u.chuyen_viec_cu)
                 for u in repo.uy_quyen_toi_gio_bat_dau(luc, _LO_QUET)]
     for ma, tu, den, cac_loai, chuyen_cu in uy_quyen:
@@ -832,6 +842,17 @@ def quet(db: Session, luc: datetime) -> SimpleNamespace:
         xong = [_tung_cai(db, f"việc {i}", lambda i=i: _chuyen_cho_nguoi_khac(db, i, luc, den, tu)) for i in ds]
         if all(xong):  # còn việc chưa chuyển được thì lượt sau làm lại
             _tung_cai(db, f"ủy quyền {ma}", lambda ma=ma, tu=tu, den=den: _bat_dau_uy_quyen(db, ma, tu, den, luc))
+
+
+def quet(db: Session, luc: datetime) -> SimpleNamespace:
+    """Ủy quyền tới ngày, việc của tài khoản bị khóa, nhắc hạn, quá hạn.
+
+    Hàm DUY NHẤT của máy tự commit (mỗi việc một giao dịch), nên chỉ gọi trên phiên riêng của lượt quét.
+    """
+    repo = DuyetRepository(db)
+    ra = SimpleNamespace(nhac=[])
+
+    chay_uy_quyen(db, luc)
 
     for i in [v.id for v in repo.viec_cho_cua_nguoi_bi_khoa(_LO_QUET)]:
         _tung_cai(db, f"việc {i}", lambda i=i: _thay_nguoi_bi_khoa(db, i, luc))

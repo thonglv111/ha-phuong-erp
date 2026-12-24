@@ -4,6 +4,7 @@ Bộ máy không biết gì về báo giá hay đơn mua: mỗi loại khai mộ
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -24,6 +25,10 @@ class TruongDuyet:
     kieu: str
     ref: str | None = None
     lua_chon: tuple[tuple[str, str], ...] = ()
+    #: Trường chọn từ danh mục (khách hàng, nhà cung cấp): `danh_muc(db, tim, ids) -> [(id, tên)]`.
+    danh_muc: Callable | None = None
+    #: Số tiền: màn cấu hình đọc bằng chữ, người không được xem tiền thì máy chủ bỏ giá trị.
+    tien: bool = False
 
 
 @dataclass
@@ -62,6 +67,10 @@ class LoaiDuyet:
     def khoa_nhieu(self, db, ids: list[int]) -> dict[int, Any]:
         """Như `khoa_dong` cho nhiều dòng. Loại có gửi hàng loạt thì viết lại thành một câu."""
         return {i: o for i in ids if (o := self.khoa_dong(db, i)) is not None}
+
+    def doc_dong(self, db, ban_ghi_id: int) -> Any:
+        """Đọc không khóa, cho các câu trả lời chỉ xem. Loại thật viết lại bằng câu đọc thường."""
+        return self.khoa_dong(db, ban_ghi_id)
 
     def doc(self, db, obj) -> BanGhiDuyet:
         raise NotImplementedError

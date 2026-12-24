@@ -1103,3 +1103,15 @@ def test_mot_loai_nem_loi_la_khong_hong_ca_luot_quet(db, loai, ct, caplog):
     assert luot_cuoi(db, 1).trang_thai == "running"
     assert luot_cuoi(db, 2).trang_thai == "approved"
     assert str(hong) in caplog.text
+
+
+def test_loi_nghiep_vu_trong_luot_quet_chi_ghi_mot_dong(db, loai, ct, caplog):
+    dat_luong(db, thang(buoc("s1", "", nguoi(ct.a), dueAfterHours=1, onOverdue="approve")))
+    gui(db, loai, ct)
+    loai.loi_kiem = "Kỳ đã khóa."
+    viec = cho(db)[ct.a.id].id
+    caplog.set_level("INFO")
+    may.quet(db, datetime.now(timezone.utc) + timedelta(hours=2))
+    [dong] = [r for r in caplog.records if r.name == "app.services.duyet.may"]
+    assert dong.levelname == "INFO" and dong.exc_info is None
+    assert str(viec) in dong.getMessage() and "Kỳ đã khóa." in dong.getMessage()
