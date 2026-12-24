@@ -13,8 +13,8 @@ from ...models.duyet import DuyetLuong, DuyetLuongBan, DuyetNhatKyLuong
 from ...models.user import User
 from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.duyet_repo import DuyetRepository
-from . import so_do
-from .chung import bay_gio, dong_con_tro, iso, loai_cua, loai_dang_bat, ma_so
+from . import so_do, so_sanh
+from .chung import bay_gio, dong_con_tro, iso, loai_cua, loai_dang_bat, ma_so, xem_duoc
 from .dang_ky import BanGhiDuyet, LoaiDuyet, LoiDuyet
 from .nguon import ToChuc
 
@@ -279,14 +279,24 @@ def nhat_ky(db: Session, khoa: str, con_tro: str | None, limit: int) -> dict:
     bat_dau = next((i + 1 for i, x in enumerate(ra) if x["id"] == con_tro), 0)
     limit = max(1, min(limit, 100))
     trang = ra[bat_dau:bat_dau + limit]
+    # Chỉ so các bản có trên trang, mỗi dòng kể tối đa ba thay đổi, còn lại đếm ở `more`.
+    theo_so = {b.so_ban: b.so_do for b in ds}
+    for x in trang:
+        so = x.get("version")
+        if so and so - 1 in theo_so:
+            doi = so_sanh.so_sanh(theo_so[so - 1], theo_so[so])
+            x["changes"], x["more"] = doi[:3], max(len(doi) - 3, 0)
     return {"data": trang, "meta": {"nextCursor": trang[-1]["id"] if bat_dau + limit < len(ra) else None}}
 
 
 def phieu_mau(db: Session, khoa: str, user: User, limit: int) -> list[dict]:
     loai = loai_cua(khoa)
     an = loai.truong_an(db, user)
+    # Lấy dư rồi mới lọc theo quyền xem, để người xem được ít loại chứng từ vẫn có đủ phiếu mẫu.
+    mau = loai.mau_thu(db, 50)
+    duoc = xem_duoc(db, user, loai, [int(m["id"]) for m in mau])
     return [{**m, "values": {k: v for k, v in m["values"].items() if k not in an}} if "values" in m else m
-            for m in loai.mau_thu(db, max(1, min(limit, 20)))]
+            for m in mau if int(m["id"]) in duoc][:max(1, min(limit, 20))]
 
 
 def trang_thai(khoa: str) -> dict:
@@ -352,7 +362,7 @@ def thu(db: Session, khoa: str, user: User, *, dinh_nghia, gia_tri: dict, ban_gh
     bg = None
     if ban_ghi_id:
         ma = ma_so(ban_ghi_id, "DOCUMENT_NOT_FOUND", "Không tìm thấy chứng từ.")
-        bg = loai.doc_nhieu(db, [ma]).get(ma)
+        bg = loai.doc_nhieu(db, sorted(xem_duoc(db, user, loai, [ma]))).get(ma)
         if bg is None:
             raise LoiDuyet("DOCUMENT_NOT_FOUND", "Không tìm thấy chứng từ.", 404)
     nhap = {**(bg.gia_tri if bg else {}), **gia_tri}

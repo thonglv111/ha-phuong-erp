@@ -6,7 +6,7 @@ Danh sách đọc theo lô: số câu SQL không tăng theo số dòng.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
@@ -15,7 +15,8 @@ from ...models.user import User
 from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.duyet_repo import VIEC_MO, DuyetRepository
 from . import may, so_do
-from .chung import bay_gio, dong_con_tro, iso, loai_cua, loai_dang_bat, ma_so, mo_con_tro, utc
+from .chung import (GIO_VN, bay_gio, dong_con_tro, iso, loai_cua, loai_dang_bat, ma_so, mo_con_tro, utc,
+                    xem_duoc)
 from .dang_ky import BanGhiDuyet, LoaiDuyet, LoiDuyet
 from .nguon import ToChuc
 
@@ -211,8 +212,7 @@ def _chung_tu(db: Session, user: User, khoa: str, chu: str) -> tuple[LoaiDuyet, 
     """Người đã giữ việc, người gửi, hoặc người vốn xem được chứng từ."""
     loai = loai_cua(khoa)
     ma = ma_so(chu, "DOCUMENT_NOT_FOUND", _khong_thay_chung_tu().message)
-    obj = loai.doc_dong(db, ma)
-    if obj is None or not (DuyetRepository(db).co_lien_quan(user.id, khoa, ma) or loai.xem_duoc(db, user, obj)):
+    if loai.doc_dong(db, ma) is None or ma not in xem_duoc(db, user, loai, [ma]):
         raise _khong_thay_chung_tu()
     return loai, ma
 
@@ -280,6 +280,7 @@ def rut_lai(db: Session, user: User, khoa: str, chu: str) -> None:
 # --- Màn Lượt chạy -----------------------------------------------------------------------------------
 
 _QUET_KET = 1000
+_LO = 200
 _CHO_LAU = timedelta(days=3)
 
 
@@ -297,8 +298,10 @@ def _ket(x: DuyetLuot, viec: list[DuyetViec], to_chuc: ToChuc, trung_binh: Calla
         goc = {"level": i, "title": x.anh_chup["levels"][i]["title"], "since": iso(tu)}
         if not o_day:
             return {"code": "nobody", **goc}
-        if not any(to_chuc.con_lam(v.nguoi_id) for v in o_day):
-            return {"code": "locked", **goc}
+        mat = [None if to_chuc.con_lam(v.nguoi_id) and to_chuc.co_phong(v.nguoi_id)
+               else "noUnit" if to_chuc.con_lam(v.nguoi_id) else "locked" for v in o_day]
+        if all(mat):  # không còn ai nhận được: tài khoản khóa, hoặc không còn ở phòng nào
+            return {"code": "locked" if set(mat) == {"locked"} else "noUnit", **goc}
         if any(v.qua_han_xu_ly_luc and v.han_luc for v in o_day):
             return {"code": "overdue", **goc}
         if not any(v.han_luc for v in o_day):
@@ -330,8 +333,12 @@ class _Xet:
 
     def __init__(self, repo: DuyetRepository, luot: list[DuyetLuot]) -> None:
         self.repo, self.to_chuc = repo, ToChuc(repo, bay_gio())
-        self.viec = repo.viec_mo_cua([x.id for x in luot if x.trang_thai == "running"])
+        self.viec: dict[int, list[DuyetViec]] = {}
         self._tb: dict[str, timedelta | None] = {}
+        self.them(luot)
+
+    def them(self, luot: list[DuyetLuot]) -> None:
+        self.viec.update(self.repo.viec_mo_cua([x.id for x in luot if x.trang_thai == "running"]))
 
     def trung_binh(self, loai: str) -> timedelta | None:
         if loai not in self._tb:
@@ -344,21 +351,43 @@ class _Xet:
         return _ket(x, self.viec.get(x.id, []), self.to_chuc, self.trung_binh)
 
 
-def luot_chay(db: Session, *, view: str, loai: str | None, tim: str, con_tro: str | None, limit: int) -> dict:
+def _loc_xem_duoc(db: Session, user: User, bat: dict, luot: list[DuyetLuot]) -> list[DuyetLuot]:
+    theo: dict[str, list[int]] = {}
+    for x in luot:
+        theo.setdefault(x.loai, []).append(x.ban_ghi_id)
+    duoc = {(k, i) for k, ids in theo.items() for i in xem_duoc(db, user, bat[k], ids)}
+    return [x for x in luot if (x.loai, x.ban_ghi_id) in duoc]
+
+
+def luot_chay(db: Session, user: User, *, view: str, loai: str | None, tim: str, con_tro: str | None, limit: int,
+              tu: date | None, den: date | None) -> dict:
+    """Chỉ lượt của chứng từ người xem đọc được; đọc theo lô cho tới khi đủ một trang."""
     repo, bat = DuyetRepository(db), loai_dang_bat()
     khoa = [k for k in bat if loai in (None, "", k)]
     limit = max(1, min(limit, 100))
     ket_xe = view == "stuck"
-    ds = repo.trang_luot(loai=khoa, dang_chay={"waiting": True, "stuck": True, "done": False}.get(view),
-                         tim=tim.strip(), sau=mo_con_tro(con_tro), limit=_QUET_KET if ket_xe else limit + 1)
-    xet = _Xet(repo, ds)
-    cac = {x.id: xet.ket(x) for x in ds}
-    if ket_xe:
-        ds = [x for x in ds if cac[x.id]]
+    gui_tu = datetime.combine(tu, time.min, GIO_VN).astimezone(timezone.utc) if tu else None
+    gui_truoc = (datetime.combine(den + timedelta(days=1), time.min, GIO_VN).astimezone(timezone.utc)
+                 if den else None)
+    sau = mo_con_tro(con_tro)
+    xet = _Xet(repo, [])
+    ds: list[DuyetLuot] = []
+    da_quet, het = 0, False
+    while len(ds) <= limit and da_quet < _QUET_KET:
+        lo = repo.trang_luot(loai=khoa, dang_chay={"waiting": True, "stuck": True, "done": False}.get(view),
+                             tim=tim.strip(), sau=sau, limit=_LO, gui_tu=gui_tu, gui_truoc=gui_truoc)
+        da_quet += len(lo)
+        xet.them(lo)
+        ds += _loc_xem_duoc(db, user, bat, [x for x in lo if xet.ket(x)] if ket_xe else lo)
+        if len(lo) < _LO:
+            het = True
+            break
+        sau = (lo[-1].gui_luc, lo[-1].id)
     trang = ds[:limit]
-    moc = dong_con_tro(trang[-1].gui_luc.isoformat(), trang[-1].id) if len(ds) > limit else None
-    return {"items": [_dong_luot_chay(x, xet.viec.get(x.id, []), xet.to_chuc, bat, cac[x.id]) for x in trang],
-            "nextCursor": moc}
+    # Đủ trang thì đi tiếp từ dòng cuối đã trả; chạm trần quét thì từ dòng cuối đã soi.
+    moc = (trang[-1].gui_luc, trang[-1].id) if len(ds) > limit else (None if het else sau)
+    return {"items": [_dong_luot_chay(x, xet.viec.get(x.id, []), xet.to_chuc, bat, xet.ket(x)) for x in trang],
+            "nextCursor": dong_con_tro(moc[0].isoformat(), moc[1]) if moc else None}
 
 
 def dem_luot_chay(db: Session) -> dict:
@@ -381,7 +410,7 @@ def chi_tiet_luot(db: Session, user: User, chu: str) -> dict:
     repo, bat = DuyetRepository(db), loai_dang_bat()
     khong = LoiDuyet("RUN_NOT_FOUND", "Không tìm thấy lượt chạy.", 404)
     x = repo.luot(ma_so(chu, "RUN_NOT_FOUND", khong.message))
-    if x is None or x.loai not in bat:
+    if x is None or x.loai not in bat or not _loc_xem_duoc(db, user, bat, [x]):
         raise khong
     loai = bat[x.loai]
     xet = _Xet(repo, [x])
@@ -504,7 +533,11 @@ def xem_truoc_thay(db: Session, tu: str) -> dict:
     buoc = [{"type": k, **b} for k, (_l, ban) in repo.cac_luong().items() if ban is not None and k in bat
             for b in _thay_trong(ban.so_do, str(uid), None)[1]]
     viec = [v for v in repo.viec_cho_cua_nguoi([uid]) if v.kieu in THANH_VIEN]
-    return {"steps": buoc, "tasks": len(viec), "taskTypes": sorted({v.loai for v in viec})}
+    cung_loai = sorted({b["type"] for b in buoc} | {v.loai for v in viec})
+    to_chuc = ToChuc(repo, bay_gio())
+    cung = repo.nguoi_dang_giu_viec(cung_loai, THANH_VIEN, uid, 20) if cung_loai else []
+    return {"steps": buoc, "tasks": len(viec), "taskTypes": sorted({v.loai for v in viec}),
+            "peers": [{"id": str(i), "name": to_chuc.ten(i)} for i in cung if to_chuc.con_lam(i)]}
 
 
 def thay_nguoi(db: Session, *, actor: User, tu: str, den: str, ca_viec_dang_cho: bool) -> dict:
@@ -523,7 +556,11 @@ def thay_nguoi(db: Session, *, actor: User, tu: str, den: str, ca_viec_dang_cho:
             continue
         moi, cham = _thay_trong(ban.so_do, str(tu_id), str(den_id))
         if cham:
-            luu_luong(db, k, actor=actor, dinh_nghia=moi, bat=None, phien_ban=co.ban_hien_tai)
+            try:
+                luu_luong(db, k, actor=actor, dinh_nghia=moi, bat=None, phien_ban=co.ban_hien_tai)
+            except LoiDuyet as e:
+                raise LoiDuyet(e.code, f"Chưa thay được người: luồng của “{bat[k].ten}” đang có lỗi. "
+                                       "Mở loại này sửa lỗi rồi thử lại.", e.http, issues=e.issues) from e
             luong, so_buoc = luong + 1, so_buoc + len(cham)
     AuditLogRepository(db).create(actor_user_id=actor.id, action="duyet_thay_nguoi", target=f"user:{tu_id}",
                                detail=f"thay bằng tài khoản {den_id} ở {so_buoc} bước", commit=False)

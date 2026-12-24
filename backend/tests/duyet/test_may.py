@@ -49,6 +49,9 @@ class LoaiThu(LoaiDuyet):
     def khoa_dong(self, db, ban_ghi_id):
         return self.kho.get(ban_ghi_id)
 
+    def doc_dong(self, db, ban_ghi_id):
+        return self.kho.get(ban_ghi_id)
+
     def khoa_nhieu(self, db, ids):
         return {i: self.kho[i] for i in ids if i in self.kho}
 

@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -231,9 +231,10 @@ def rut_lai(type: str, id: str, db: Db, user: CurrentUser):
 # --- Lượt chạy ---------------------------------------------------------------------------------------
 
 @router.get("/runs")
-def cac_luot(db: Db, _u: Doc, view: str = "waiting", type: str | None = None, q: str = "",
-             cursor: str | None = None, limit: int = Query(50)):
-    return luot_chay.luot_chay(db, view=view, loai=type, tim=q, con_tro=cursor, limit=limit)
+def cac_luot(db: Db, user: Doc, view: str = "waiting", type: str | None = None, q: str = "",
+             cursor: str | None = None, limit: int = 50, tu: date | None = Query(None, alias="from"),
+             den: date | None = Query(None, alias="to")):
+    return luot_chay.luot_chay(db, user, view=view, loai=type, tim=q, con_tro=cursor, limit=limit, tu=tu, den=den)
 
 
 @router.get("/runs/counts")

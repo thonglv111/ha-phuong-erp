@@ -3,10 +3,23 @@ from __future__ import annotations
 
 import base64
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
+from ...repositories.duyet_repo import DuyetRepository
 from . import dang_ky
 from .dang_ky import LoaiDuyet, LoiDuyet
+
+
+GIO_VN = timezone(timedelta(hours=7))
+
+
+def xem_duoc(db, user, loai: LoaiDuyet, ids: list[int]) -> set[int]:
+    """Chứng từ nào người này được thấy: đã gửi hay đã giữ việc duyệt của nó, hoặc vốn đọc được chứng từ."""
+    if not ids:
+        return set()
+    lien_quan = DuyetRepository(db).lien_quan_trong(user.id, loai.khoa, ids)
+    con = [i for i in ids if i not in lien_quan]
+    return lien_quan | (loai.xem_duoc_nhieu(db, user, con) if con else set())
 
 
 def bay_gio() -> datetime:

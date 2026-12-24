@@ -11,9 +11,16 @@ from ..models.department import Department
 from ..models.duyet import DuyetLuong, DuyetLuongBan, DuyetLuot, DuyetNhatKyLuong, DuyetUyQuyen, DuyetViec
 from ..models.role import Role
 from ..models.user import User
+from .tim_khong_dau import bo_dau, bo_dau_sql
 
 #: Việc còn là của ai đó phải làm.
 VIEC_MO = ("pending", "waiting", "queued")
+
+
+def _khop(cot, tim: str):
+    """`cot` chứa `tim`, không kể dấu và hoa thường; `%` và `_` người gõ là chữ thường, không phải ký tự đại diện."""
+    kim = bo_dau(tim).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return bo_dau_sql(cot).like(f"%{kim}%", escape="\\")
 
 
 class DuyetRepository:
@@ -175,7 +182,7 @@ class DuyetRepository:
                .outerjoin(Department, Department.id == User.department_id)
                .where(User.is_active.is_(True)).order_by(User.name, User.id).limit(limit))
         if tim:
-            cau = cau.where(User.name.ilike(f"%{tim}%"))
+            cau = cau.where(_khop(User.name, tim))
         return list(self.db.execute(cau).all())
 
     # --- Hộp thư và lượt chạy ----------------------------------------------------------------------
@@ -203,8 +210,13 @@ class DuyetRepository:
         return list(self.db.execute(self._loc_luot(cau, moc, DuyetViec.id, tim, sau, limit)).all())
 
     def trang_luot(self, *, loai: list[str], nguoi_gui: int | None = None, dang_chay: bool | None = None,
-                   tim: str = "", sau: tuple[datetime, int] | None = None, limit: int = 50) -> list[DuyetLuot]:
+                   tim: str = "", sau: tuple[datetime, int] | None = None, limit: int = 50,
+                   gui_tu: datetime | None = None, gui_truoc: datetime | None = None) -> list[DuyetLuot]:
         cau = select(DuyetLuot).where(DuyetLuot.loai.in_(loai))
+        if gui_tu is not None:
+            cau = cau.where(DuyetLuot.gui_luc >= gui_tu)
+        if gui_truoc is not None:
+            cau = cau.where(DuyetLuot.gui_luc < gui_truoc)
         if nguoi_gui is not None:
             cau = cau.where(DuyetLuot.nguoi_gui_id == nguoi_gui)
         if dang_chay is not None:
@@ -214,8 +226,8 @@ class DuyetRepository:
     @staticmethod
     def _loc_luot(cau, moc, ma, tim: str, sau, limit: int):
         if tim:
-            gui = select(User.id).where(User.name.ilike(f"%{tim}%"))
-            cau = cau.where(or_(DuyetLuot.so.ilike(f"%{tim}%"), DuyetLuot.nguoi_gui_id.in_(gui)))
+            gui = select(User.id).where(_khop(User.name, tim))
+            cau = cau.where(or_(_khop(DuyetLuot.so, tim), DuyetLuot.nguoi_gui_id.in_(gui)))
         if sau:
             cau = cau.where(or_(moc < sau[0], and_(moc == sau[0], ma < sau[1])))
         return cau.order_by(moc.desc(), ma.desc()).limit(limit)
@@ -251,12 +263,21 @@ class DuyetRepository:
         return list(self.db.scalars(
             select(DuyetViec).where(DuyetViec.luot_id.in_(luot_ids)).order_by(DuyetViec.id)))
 
-    def co_lien_quan(self, user_id: int, loai: str, ban_ghi_id: int) -> bool:
-        viec = select(DuyetViec.id).where(DuyetViec.loai == loai, DuyetViec.ban_ghi_id == ban_ghi_id,
-                                          DuyetViec.nguoi_id == user_id).limit(1)
-        luot = select(DuyetLuot.id).where(DuyetLuot.loai == loai, DuyetLuot.ban_ghi_id == ban_ghi_id,
-                                          DuyetLuot.nguoi_gui_id == user_id).limit(1)
-        return self.db.scalar(viec) is not None or self.db.scalar(luot) is not None
+    def lien_quan_trong(self, user_id: int, loai: str, ban_ghi_ids: list[int]) -> set[int]:
+        """Chứng từ người này đã gửi duyệt hoặc đã giữ một việc."""
+        viec = select(DuyetViec.ban_ghi_id).where(
+            DuyetViec.loai == loai, DuyetViec.ban_ghi_id.in_(ban_ghi_ids), DuyetViec.nguoi_id == user_id)
+        luot = select(DuyetLuot.ban_ghi_id).where(
+            DuyetLuot.loai == loai, DuyetLuot.ban_ghi_id.in_(ban_ghi_ids), DuyetLuot.nguoi_gui_id == user_id)
+        return set(self.db.scalars(viec.union(luot)))
+
+    def nguoi_dang_giu_viec(self, loai: list[str], kieu: tuple[str, ...], tru: int, limit: int) -> list[int]:
+        """Người đang có việc chờ ở các loại này, nhiều việc xếp trước."""
+        return list(self.db.scalars(
+            select(DuyetViec.nguoi_id)
+            .where(DuyetViec.loai.in_(loai), DuyetViec.kieu.in_(kieu), DuyetViec.trang_thai == "pending",
+                   DuyetViec.nguoi_id != tru)
+            .group_by(DuyetViec.nguoi_id).order_by(func.count().desc(), DuyetViec.nguoi_id).limit(limit)))
 
     # --- Ủy quyền ----------------------------------------------------------------------------------
 

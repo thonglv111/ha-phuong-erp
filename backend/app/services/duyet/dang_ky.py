@@ -69,8 +69,9 @@ class LoaiDuyet:
         return {i: o for i in ids if (o := self.khoa_dong(db, i)) is not None}
 
     def doc_dong(self, db, ban_ghi_id: int) -> Any:
-        """Đọc không khóa, cho các câu trả lời chỉ xem. Loại thật viết lại bằng câu đọc thường."""
-        return self.khoa_dong(db, ban_ghi_id)
+        """Đọc KHÔNG khóa, cho các câu trả lời chỉ xem. Loại nào cũng phải tự viết: mượn `khoa_dong` thì một
+        lần mở xem đã khóa chứng từ."""
+        raise NotImplementedError
 
     def doc(self, db, obj) -> BanGhiDuyet:
         raise NotImplementedError
@@ -99,6 +100,10 @@ class LoaiDuyet:
 
     def xem_duoc(self, db, user, obj) -> bool:
         return False
+
+    def xem_duoc_nhieu(self, db, user, ids: list[int]) -> set[int]:
+        """Trong các mã này, chứng từ người này đọc được. Danh sách gọi hàm này: loại thật viết lại thành một câu."""
+        return {i for i in ids if (o := self.doc_dong(db, i)) is not None and self.xem_duoc(db, user, o)}
 
     def dong(self, db, obj) -> list[dict]:
         """Dòng hàng `{id, ten, ...}`, để tick dòng cần sửa và so lần gửi sau."""

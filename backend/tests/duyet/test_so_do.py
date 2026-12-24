@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.duyet import so_do
+from app.services.duyet import so_do, so_sanh
 
 CA = json.loads((Path(__file__).parent / "ca_so_do.json").read_text(encoding="utf-8"))
 TRUONG = CA["fields"]
@@ -128,3 +128,8 @@ def test_so_tien_decimal_va_ngay():
     assert kq["route"]["values"] == {"total": 20000000}
     assert json.dumps(kq["route"])
     assert so_do.so_sanh_duoc(date(2026, 1, 2)) > so_do.so_sanh_duoc("2026-01-01")
+
+
+@pytest.mark.parametrize("ca", CA["diff"], ids=ten)
+def test_so_sanh_hai_ban(ca):
+    assert so_sanh.so_sanh(ca["before"], ca["after"]) == ca["expect"]

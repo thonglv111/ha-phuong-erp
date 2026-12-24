@@ -1,4 +1,5 @@
 """API `/api/duyet`: hình dạng trả về, quyền, việc của người khác, tiền bị giấu."""
+import json
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -7,6 +8,7 @@ from sqlalchemy import event, select
 
 from app.db import SessionLocal, engine
 from app.models.audit import AuditLog
+from app.models.duyet import DuyetLuongBan, DuyetLuot, DuyetViec
 from app.models.role import SCOPE_ALL
 from app.models.user import User
 from app.services.duyet import dang_ky, may
@@ -32,8 +34,10 @@ class LoaiApi(LoaiThu):
     def truong_an(self, db, user):
         return set(self.an)
 
+    cam: set = frozenset()
+
     def xem_duoc(self, db, user, obj):
-        return False
+        return user.name not in ("api_la", "api_xem") and obj.id not in self.cam
 
     def mau_thu(self, db, limit):
         return [{"id": "1", "number": "CT1", "createdAt": None, "createdByName": "A", "values": {"tong": 10, "phong": None}}]
@@ -162,6 +166,7 @@ def test_truong_danh_muc_vai_phong_nguoi(w):
     assert phong == {"id": str(w.phong), "name": PHONG, "depth": 0, "headName": None}
     assert _goi(w, "GET", f"/types/{LOAI}/states", w.h_qt)["states"][0]["key"] == "cho"
     assert [s["id"] for s in _goi(w, "GET", f"/suggestions?type={LOAI}", w.h_qt)] == ["one", "two", "ranges"]
+    w.loai.them(1, lap=w.lap)
     mau = _goi(w, "GET", f"/types/{LOAI}/sampleDocuments?limit=5", w.h_qt)
     assert mau[0]["values"] == {"tong": 10, "phong": None}
     w.loai.an = {"tong"}
@@ -325,9 +330,129 @@ def test_thay_nguoi_duyet(w):
     _luu(w, _so_do(w.a))
     _gui(w)
     xem = _goi(w, "GET", f"/admin/replaceApprover/preview?fromUserId={w.a}", w.h_qt)
-    assert xem == {"steps": [{"type": LOAI, "node": "s0", "title": "Bước 1"}], "tasks": 1, "taskTypes": [LOAI]}
+    assert xem == {"steps": [{"type": LOAI, "node": "s0", "title": "Bước 1"}], "tasks": 1, "taskTypes": [LOAI], "peers": []}
     kq = _goi(w, "POST", "/admin/replaceApprover", w.h_qt,
               json={"fromUserId": str(w.a), "toUserId": str(w.b), "moveOpen": True})
     assert kq == {"flows": 1, "steps": 1, "moved": 1, "kept": 0}
     assert _viec(w, w.h_b)
     assert _goi(w, "GET", f"/types/{LOAI}/flow", w.h_qt)["version"] == 2
+
+
+# --- Bảy chỗ bổ sung -----------------------------------------------------------------------------------
+
+def _so(w, path, h=None) -> list[str]:
+    return [r["number"] for r in _goi(w, "GET", path, h or w.h_qt)["items"]]
+
+
+def test_loc_luot_chay_theo_ngay_gui_gio_viet_nam(w):
+    _luu(w, _so_do(w.a))
+    _gui(w, 1)
+    _gui(w, 2)
+    with SessionLocal() as db:
+        x = {l.so: l for l in db.scalars(select(DuyetLuot))}
+        x["CT1"].gui_luc = datetime(2026, 3, 9, 16, 59, tzinfo=timezone.utc)  # 23:59 ngày 9/3 giờ Việt Nam
+        x["CT2"].gui_luc = datetime(2026, 3, 9, 17, 0, tzinfo=timezone.utc)   # 00:00 ngày 10/3
+        db.commit()
+    assert _so(w, "/runs?view=all&from=2026-03-10") == ["CT2"]
+    assert _so(w, "/runs?view=all&to=2026-03-09") == ["CT1"]
+    assert _so(w, "/runs?view=waiting&from=2026-03-09&to=2026-03-10") == ["CT2", "CT1"]
+
+
+def test_tim_khong_dau_va_ky_tu_dai_dien(w):
+    hung = tao_nguoi("Trần Văn Hưng", {}, phong=PHONG)
+    assert [u["id"] for u in _goi(w, "GET", "/userOptions?search=hung", w.h_la)] == [str(hung)]
+    assert _goi(w, "GET", "/userOptions?search=%25", w.h_la) == []
+    assert _goi(w, "GET", "/userOptions?search=api_%25", w.h_la) == []
+    _luu(w, _so_do(w.a))
+    _gui(w, 1)
+    with SessionLocal() as db:
+        db.get(User, w.lap).name = "Lê Thị Hường"
+        db.commit()
+    assert _so(w, "/runs?view=all&q=huong") == ["CT1"]
+    assert _so(w, "/runs?view=all&q=%25") == []
+    assert _goi(w, "GET", "/tasks?view=pending&q=thi huong", w.h_a)["items"]
+
+
+def test_nhat_ky_ke_thay_doi_cua_tung_ban(w):
+    _luu(w, _so_do(w.a))
+    _luu(w, _so_do(w.a, w.b), 1)
+    them4 = _so_do(w.a, w.b, w.a, w.b, w.a)
+    _luu(w, them4, 2)
+    dong = _goi(w, "GET", f"/types/{LOAI}/log?limit=2", w.h_qt)["data"]
+    assert (len(dong[0]["changes"]), dong[0]["more"]) == (3, 0)
+    assert [(c["op"], c["what"], c["node"]) for c in dong[1]["changes"]] == [("add", "step", "s1")]
+    nk = _goi(w, "GET", f"/types/{LOAI}/log", w.h_qt)["data"]
+    assert "changes" not in nk[-1]
+    _luu(w, _so_do(w.a), 3)
+    dau = _goi(w, "GET", f"/types/{LOAI}/log?limit=1", w.h_qt)["data"][0]
+    assert (len(dau["changes"]), dau["more"]) == (3, 1)
+
+
+def test_chi_thay_luot_cua_chung_tu_minh_xem_duoc(w):
+    _luu(w, _so_do(w.a))
+    for i in (1, 2, 3, 4, 5):
+        _gui(w, i)
+    w.loai.cam = {2, 4}
+    mot = _goi(w, "GET", "/runs?view=all&limit=2", w.h_qt)
+    hai = _goi(w, "GET", f"/runs?view=all&limit=2&cursor={mot['nextCursor']}", w.h_qt)
+    assert [r["number"] for r in mot["items"] + hai["items"]] == ["CT5", "CT3", "CT1"]
+    assert len(mot["items"]) == 2 and hai["nextCursor"] is None
+    assert _so(w, "/runs?view=all", w.h_xem) == []
+    ids = {r["number"]: r["id"] for r in mot["items"]}
+    _goi(w, "GET", f"/runs/{ids['CT5']}", w.h_qt)
+    _goi(w, "GET", f"/runs/{ids['CT5']}", w.h_xem, 404)
+    assert [m["id"] for m in _goi(w, "GET", f"/types/{LOAI}/sampleDocuments", w.h_qt)] == ["1"]
+    assert _goi(w, "GET", f"/types/{LOAI}/sampleDocuments", w.h_xem) == []
+    loi = _goi(w, "POST", f"/types/{LOAI}/resolve", w.h_qt, 404, json={"documentId": "2"})
+    assert loi["detail"]["code"] == "DOCUMENT_NOT_FOUND"
+    _goi(w, "POST", f"/types/{LOAI}/resolve", w.h_xem, 404, json={"documentId": "1"})
+    assert _goi(w, "GET", "/runs/counts", w.h_xem)["waiting"] == 5  # số đếm giữ nguyên
+    # Người đang giữ việc của lượt thì xem được, dù vốn không xem được chứng từ.
+    w.loai.cam = {1, 2, 3, 4, 5}
+    with SessionLocal() as db:
+        v = db.scalars(select(DuyetViec).where(DuyetViec.ban_ghi_id == 3)).one()
+        v.nguoi_id = w.xem
+        db.commit()
+    assert _so(w, "/runs?view=all", w.h_xem) == ["CT3"]
+
+
+def test_ket_vi_khong_con_o_phong_nao_va_nguoi_goi_y_khi_thay(w):
+    _luu(w, _so_do(w.a, decide="all"))
+    _gui(w, 1)
+    with SessionLocal() as db:
+        db.get(User, w.a).department_id = None
+        db.commit()
+    [r] = _goi(w, "GET", "/runs?view=stuck", w.h_qt)["items"]
+    assert r["stuck"]["code"] == "noUnit"
+    _luu(w, _so_do(w.b), 1)
+    _gui(w, 2)
+    _gui(w, 3)
+    xem = _goi(w, "GET", f"/admin/replaceApprover/preview?fromUserId={w.a}", w.h_qt)
+    assert xem["peers"] == [{"id": str(w.b), "name": "api_b"}]
+
+
+def test_doc_dong_bat_buoc_loai_tu_viet():
+    with pytest.raises(NotImplementedError):
+        dang_ky.LoaiDuyet().doc_dong(None, 1)
+
+
+def test_thay_nguoi_bi_chan_thi_neu_ten_loai_co_luong_loi(w):
+    class LoaiHai(LoaiApi):
+        khoa, ten = "thu_hai", "Phiếu thứ hai"
+
+    dang_ky.dang_ky(LoaiHai())
+    try:
+        _luu(w, _so_do(w.a))
+        _goi(w, "PUT", "/types/thu_hai/flow", w.h_qt, json={"definition": _so_do(w.a, w.b), "expectedVersion": 0})
+        with SessionLocal() as db:
+            ban = db.scalars(select(DuyetLuongBan).order_by(DuyetLuongBan.id.desc())).first()
+            do_ = json.loads(json.dumps(ban.so_do))
+            next(n for n in do_["nodes"] if n["id"] == "s1")["who"] = []
+            ban.so_do = do_
+            db.commit()
+        loi = _goi(w, "POST", "/admin/replaceApprover", w.h_qt, 400,
+                   json={"fromUserId": str(w.a), "toUserId": str(w.b)})
+        assert loi["detail"]["code"] == "FLOW_INVALID" and "Phiếu thứ hai" in loi["detail"]["message"]
+        assert _goi(w, "GET", f"/types/{LOAI}/flow", w.h_qt)["version"] == 1
+    finally:
+        dang_ky.bo_dang_ky("thu_hai")

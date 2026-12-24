@@ -41,6 +41,10 @@ class ToChuc:
     def phong_cua(self, uid: int) -> int | None:
         return self._nguoi[uid][2] if uid in self._nguoi else None
 
+    def co_phong(self, uid: int) -> bool:
+        """Đang thuộc một phòng, hoặc làm trưởng một phòng."""
+        return self.phong_cua(uid) in self._phong or any(t == uid for _c, t in self._phong.values())
+
     def day_len(self, phong: int | None) -> list[int]:
         """Phòng này rồi các phòng cấp trên của nó."""
         chuoi: list[int] = []

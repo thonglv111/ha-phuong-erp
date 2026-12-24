@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  afterOf, ancestors, canSave, checkFlow, descendants, implies, isReady, nearestDone, normalizeGraph, routeOf,
+  afterOf, ancestors, canSave, checkFlow, descendants, implies, isReady, nearestDone, normalizeGraph, routeOf, diffFlows,
   type FieldInfo, type FlowCondition, type FlowGraph, type StepLike,
 } from "./index";
 
@@ -60,6 +60,12 @@ describe("các bước của lượt", () => {
     for (const [i, mong] of ca.nearestDone ?? []) expect(nearestDone(buoc, i)).toEqual(mong);
     for (const [i, mong] of ca.ancestors ?? []) expect(tang(ancestors(buoc, i))).toEqual(mong);
     for (const [goc, mong] of ca.descendants ?? []) expect(tang(descendants(buoc, goc))).toEqual(mong);
+  });
+});
+
+describe("so hai bản", () => {
+  it.each(CA.diff as any[])("$name", (ca) => {
+    expect(JSON.parse(JSON.stringify(diffFlows(ca.before as FlowGraph, ca.after as FlowGraph)))).toEqual(ca.expect);
   });
 });
 
