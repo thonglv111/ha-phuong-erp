@@ -53,10 +53,13 @@ def test_don_thuong_mai_chon_duoc_cach_giao(client, hp):
     ngoai = _chi("gh-ngoai", "khach_hang")
     assert [client.get(u, headers=ngoai).status_code for u in O_CHON] == [403] * 3
 
-    # Người bán hàng sản xuất vẫn như cũ.
-    sx = _h(_nguoi("gh-sx", {"don_hang_ban": {"can_read": True, "can_update": True}}))
-    assert [client.get(u, headers=sx).status_code for u in O_CHON] == [200] * 3
-    assert client.post(f"{GH}/don-vi-van-chuyen", headers=sx, json={"ten": "Hãng ba"}).status_code == 201
+    # Đơn sản xuất: thêm đơn vị vận chuyển nằm ở hộp Xuất hàng, nên theo ô Xuất hàng chứ không theo ô Thao tác.
+    ban = _h(_nguoi("gh-sx-ban", {"don_hang_ban": {"can_read": True, "can_update": True}}))
+    assert [client.get(u, headers=ban).status_code for u in O_CHON] == [200] * 3
+    assert client.post(f"{GH}/don-vi-van-chuyen", headers=ban, json={"ten": "Hãng ba"}).status_code == 403
+    xuat = _h(_nguoi("gh-sx-xuat", {"don_hang_ban": {"can_read": True, "can_request": True}}))
+    assert [client.get(u, headers=xuat).status_code for u in O_CHON] == [200] * 3
+    assert client.post(f"{GH}/don-vi-van-chuyen", headers=xuat, json={"ten": "Hãng ba"}).status_code == 201
 
 
 def test_xem_cach_giao_theo_loai_don(client, hp):
