@@ -88,7 +88,7 @@ def test_co_tat_quyen_module_khong_thay_quyen_to(db, orders, lsx_svc, admin, cus
         thuc_thi.bat_dau(db, user=quan_doc, cong_viec_id=cv.id)
 
 
-def test_bon_o_quyen_tach_rieng(db, bat_xuong):
+def test_bon_o_quyen_tach_rieng(db, admin, bat_xuong):
     quan_doc = _nguoi(db, "quan_doc", can_update=True, can_request=True, can_manage_status=True)
     ke_toan = _nguoi(db, "ke_toan", can_record_output=True)
     nguoi_la = _nguoi(db, "nguoi_la")
@@ -97,7 +97,8 @@ def test_bon_o_quyen_tach_rieng(db, bat_xuong):
     assert quyen_xuong.quyen_tren_viec(db, ke_toan) == {
         "run_order": False, "confirm_output": True, "warehouse": False, "xem_loi_kcs": False}
     assert not any(quyen_xuong.quyen_tren_viec(db, nguoi_la).values())
-    assert quyen_xuong.nguoi_nhan_ghi(db) == [ke_toan.id]
+    # Giám đốc của DB trắng có đủ ô nên cũng nhận; quản đốc và người lạ thì không.
+    assert sorted(quyen_xuong.nguoi_nhan_ghi(db)) == sorted([admin.id, ke_toan.id])
 
 
 # --- Phát hành thẳng sẵn sàng ----------------------------------------------------------------
