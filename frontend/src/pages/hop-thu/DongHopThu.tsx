@@ -1,0 +1,93 @@
+// Một dòng của danh sách (theo `pane-row.tsx` của qt-mold): chấm chưa đọc, ô biểu tượng (rê chuột hay đang
+// tick thì thành ô chọn), tiêu đề, dòng phụ kèm tiền và hạn, giờ; rê chuột ra nút duyệt nhanh và mở.
+import { memo } from "react";
+import { ArrowUpRight, Bell, Check, ClipboardCheck, Clock } from "lucide-react";
+
+import type { Dong } from "../../api/hopThu";
+import { money } from "../../utils/format";
+import { CHU_TRANG_THAI_VIEC, chuHan, duyetDuoc, gio } from "./chu";
+
+export const DongHopThu = memo(function DongHopThu({
+  dong,
+  dangXem,
+  daTick,
+  dangTick,
+  daDuyet,
+  onChon,
+  onTick,
+  onDuyet,
+  onMo,
+}: {
+  dong: Dong;
+  dangXem: boolean;
+  daTick: boolean;
+  /** Đang có dòng được tick: ô chọn hiện ở mọi dòng duyệt được. */
+  dangTick: boolean;
+  /** Đã bấm Duyệt, đang trong 5 giây chờ. */
+  daDuyet: boolean;
+  onChon: (dong: Dong) => void;
+  onTick: (dong: Dong) => void;
+  onDuyet: (dong: Dong) => void;
+  onMo: (dong: Dong) => void;
+}) {
+  const viec = dong.kind === "task" ? dong : null;
+  const tickDuoc = duyetDuoc(dong) && !daDuyet;
+  const han = chuHan(dong);
+  const trangThai = viec && viec.status !== "pending" ? CHU_TRANG_THAI_VIEC[viec.status] : null;
+  const Hinh = viec ? ClipboardCheck : Bell;
+  return (
+    <li
+      className={`ht-dong${dangXem ? " is-xem" : ""}${dong.unread ? " is-moi" : ""}${daTick || dangTick ? " is-tick" : ""}`}
+      data-key={dong.key}
+    >
+      <span className="ht-dong__cham" aria-hidden="true" />
+      <span className="ht-dong__o">
+        <span className={`ht-dong__hinh ht-dong__hinh--${viec ? "viec" : "tin"}`} aria-hidden="true">
+          <Hinh size={16} />
+        </span>
+        {tickDuoc && (
+          <label className="ht-dong__tick">
+            <input type="checkbox" checked={daTick} onChange={() => onTick(dong)} aria-label={`Chọn ${dong.title}`} />
+          </label>
+        )}
+      </span>
+      <button type="button" className="ht-dong__than" aria-current={dangXem ? "true" : undefined} onClick={() => onChon(dong)}>
+        <span className="ht-dong__tieude">
+          {dong.unread && <span className="ht-an">Chưa đọc. </span>}
+          {dong.title}
+        </span>
+        <span className="ht-dong__phu">
+          {daDuyet ? (
+            <span className="ht-chip ht-chip--la">Đã duyệt</span>
+          ) : (
+            trangThai && <span className={`ht-chip ht-chip--${trangThai.sac}`}>{trangThai.chu}</span>
+          )}
+          {dong.sub && <span className="ht-dong__ai">{dong.sub}</span>}
+          {dong.amount !== null && <span className="ht-chip">{money(dong.amount)}</span>}
+          {han && !trangThai && (
+            <span className={`ht-chip${dong.overdue ? " ht-chip--do" : ""}`}>
+              <Clock size={12} aria-hidden="true" />
+              {han}
+            </span>
+          )}
+        </span>
+      </button>
+      <span className="ht-dong__cuoi">
+        <span className="ht-dong__gio">
+          <time dateTime={dong.at}>{gio(dong.at)}</time>
+          {dong.count > 1 && <span>{dong.count} lần</span>}
+        </span>
+        <span className="ht-dong__nut">
+          {tickDuoc && (
+            <button type="button" title="Duyệt" aria-label={`Duyệt ${dong.title}`} onClick={() => onDuyet(dong)}>
+              <Check size={16} aria-hidden="true" />
+            </button>
+          )}
+          <button type="button" title="Mở" aria-label={`Mở ${dong.title}`} onClick={() => onMo(dong)}>
+            <ArrowUpRight size={16} aria-hidden="true" />
+          </button>
+        </span>
+      </span>
+    </li>
+  );
+});

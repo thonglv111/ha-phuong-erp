@@ -475,6 +475,8 @@ export type QuoteEvent =
   | { type: "danh_muc_doi"; loai: string[] }
   // Có bản ghi mới ở một kênh chấm đỏ thanh bên (tín hiệu TRẦN — hỏi lại tóm tắt).
   | { type: "thong_bao_man"; kenh: string }
+  /** Quy trình duyệt: có lượt gửi, quyết, trả liên quan tới người này. */
+  | { type: "duyet"; loai: string; banGhiIds: string[] }
   // Đơn hàng bán dùng CHUNG kênh hub (bám logic SSE báo giá): quyết định duyệt/đủ cọc gửi riêng
   // người soạn; 'pending_changed' là tín hiệu danh sách chờ đổi → refetch notify-summary theo vai.
   // `order_decision` đã gỡ cùng luồng duyệt đơn đặc thù (backend không publish nữa).

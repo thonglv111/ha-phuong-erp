@@ -1,0 +1,74 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Dong, DongViec } from "../../api/hopThu";
+import { HopThuPage } from "./HopThuPage";
+
+const api = vi.hoisted(() => ({
+  ds: vi.fn(),
+  dem: vi.fn(),
+  daDoc: vi.fn(() => Promise.resolve()),
+  daDocNgay: vi.fn(() => Promise.resolve()),
+  daDocHet: vi.fn(() => Promise.resolve()),
+  dongHang: vi.fn(() => Promise.resolve({ items: [] })),
+  xemTruocDuyet: vi.fn(),
+  tienTrinh: vi.fn(() => Promise.resolve([])),
+  uyQuyen: vi.fn(() => Promise.resolve([])),
+}));
+vi.mock("../../api/hopThu", () => ({ hopThuApi: api }));
+vi.mock("../../auth/useAuth", () => ({ useAuth: () => ({ token: "t", user: { id: 1 } }) }));
+
+const viec = (n: number, them: Partial<DongViec> = {}): DongViec => ({
+  key: `task:${n}`, kind: "task", at: "2026-12-24T08:00:00+07:00", day: "2026-12-24",
+  title: `Đơn mua hàng PMH${n} chờ bạn duyệt`, sub: "Giấy Bãi Bằng", unread: true, noticeIds: [`moi:${n}`], count: 1,
+  amount: 1000 * n, dueAt: null, overdue: false, taskId: String(n), taskKind: "approve", status: "pending",
+  type: "don_mua_hang", typeTitle: "Đơn mua hàng", recordId: String(n), number: `PMH${n}`, party: null, submitter: null,
+  ...them,
+});
+const trang = (items: Dong[]) => ({ items, nextCursor: null, types: [] });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.dem.mockResolvedValue({ total: 2, pending: 2, overdue: 0, unread: 2 });
+  api.ds.mockResolvedValue(trang([viec(1), viec(2)]));
+});
+
+describe("Hộp thư", () => {
+  it("còn việc chờ thì mở tab Cần duyệt, hết danh sách thì nói Đã hết.", async () => {
+    render(<HopThuPage onMo={vi.fn()} />);
+    expect(await screen.findByText("Đã hết.")).toBeTruthy();
+    expect(api.ds.mock.calls[0]![1]).toMatchObject({ tab: "todo" });
+    expect(screen.getByRole("tab", { name: /Cần duyệt/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByText("1.000 đ")).toBeTruthy();
+  });
+
+  it("tick nhiều: nói trước đơn nào không duyệt được một lượt và không đếm nó", async () => {
+    api.xemTruocDuyet.mockResolvedValue({
+      blocked: [{ taskId: "2", number: "PMH2", typeTitle: "Đơn mua hàng", reason: "Bước này bắt ghi ý kiến." }],
+    });
+    render(<HopThuPage onMo={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: /PMH1/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /PMH2/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Duyệt 2 đơn" }));
+    const hop = await screen.findByRole("dialog");
+    expect(within(hop).getByText("Bước này bắt ghi ý kiến.")).toBeTruthy();
+    expect(within(hop).getByRole("button", { name: "Duyệt 1 đơn" })).toBeTruthy();
+  });
+
+  it("phím J chọn dòng và đánh dấu đã đọc", async () => {
+    render(<HopThuPage onMo={vi.fn()} />);
+    await screen.findByText("Đã hết.");
+    fireEvent.keyDown(window, { key: "j" });
+    await waitFor(() => expect(api.daDoc).toHaveBeenCalledWith("t", ["moi:1"]));
+  });
+
+  it("trống và lỗi nói rõ bằng chữ", async () => {
+    api.ds.mockResolvedValueOnce(trang([]));
+    const { unmount } = render(<HopThuPage onMo={vi.fn()} />);
+    expect(await screen.findByText("Hết việc chờ bạn xử lý")).toBeTruthy();
+    unmount();
+    api.ds.mockRejectedValueOnce(new Error("Máy chủ không trả lời."));
+    render(<HopThuPage onMo={vi.fn()} />);
+    expect(await screen.findByText("Không tải được hộp thư")).toBeTruthy();
+  });
+});

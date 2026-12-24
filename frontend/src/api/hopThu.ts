@@ -1,0 +1,112 @@
+// API Hộp thư (`/api/hop-thu`) và phần "Ủy quyền của tôi" (`/api/duyet/delegations`).
+import { authed } from "./client";
+import type { Delegation, VongDuyet } from "./duyet";
+
+const P = "/api/hop-thu";
+
+export type TabHopThu = "all" | "todo" | "unread" | "done";
+
+export interface DemHopThu {
+  /** Số cạnh Hộp thư và trên chuông: việc chờ duyệt cộng dòng tin chưa đọc. */
+  total: number;
+  pending: number;
+  overdue: number;
+  unread: number;
+}
+
+interface DongChung {
+  key: string;
+  at: string;
+  /** Ngày giờ Việt Nam, `YYYY-MM-DD`. */
+  day: string;
+  title: string;
+  sub: string | null;
+  unread: boolean;
+  noticeIds: string[];
+  count: number;
+  amount: number | null;
+  dueAt: string | null;
+  overdue: boolean;
+}
+
+export interface DongViec extends DongChung {
+  kind: "task";
+  taskId: string;
+  taskKind: string;
+  status: string;
+  type: string;
+  typeTitle: string;
+  recordId: string;
+  number: string | null;
+  party: string | null;
+  submitter: string | null;
+}
+
+export interface DongTin extends DongChung {
+  kind: "notice";
+  channel: string | null;
+  event: string | null;
+  target: { kenh: string | null; params: Record<string, unknown> };
+}
+
+export type Dong = DongViec | DongTin;
+
+export interface TrangHopThu {
+  items: Dong[];
+  nextCursor: string | null;
+  types: { type: string; title: string }[];
+}
+
+export interface LocHopThu {
+  tab: TabHopThu;
+  loai?: string;
+  overdue?: boolean;
+  q?: string;
+}
+
+export interface VuongDuyet {
+  taskId: string;
+  number: string | null;
+  typeTitle: string;
+  reason: string;
+}
+
+const goi = <T>(token: string, path: string, body?: unknown) =>
+  authed<T>(path, token, body === undefined ? undefined : { method: "POST", body: JSON.stringify(body) });
+
+function chuoi(tham: Record<string, string | undefined>): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(tham)) if (v) p.set(k, v);
+  return p.size ? `?${p}` : "";
+}
+
+export const hopThuApi = {
+  ds: (token: string, loc: LocHopThu, cursor?: string | null) =>
+    goi<TrangHopThu>(token, `${P}${chuoi({
+      tab: loc.tab,
+      loai: loc.loai,
+      overdue: loc.overdue ? "true" : undefined,
+      q: loc.q?.trim(),
+      cursor: cursor ?? undefined,
+    })}`),
+  dem: (token: string) => goi<DemHopThu>(token, `${P}/dem`),
+  daDoc: (token: string, ids: string[]) => goi<void>(token, `${P}/da-doc`, { ids }),
+  daDocNgay: (token: string, day: string) => goi<void>(token, `${P}/da-doc-ngay`, { day }),
+  daDocHet: (token: string) => goi<void>(token, `${P}/da-doc-het`, {}),
+  dongHang: (token: string, taskId: string) =>
+    goi<{ items: { id: string; ten: string }[] }>(token, `${P}/viec/${encodeURIComponent(taskId)}/dong`),
+  xemTruocDuyet: (token: string, taskIds: string[]) =>
+    goi<{ blocked: VuongDuyet[] }>(token, `${P}/xem-truoc-duyet`, { taskIds }),
+
+  /** Các vòng gửi duyệt của chứng từ, mới nhất trước. */
+  tienTrinh: (token: string, type: string, id: string) =>
+    goi<VongDuyet[]>(token, `/api/duyet/documents/${encodeURIComponent(type)}/${encodeURIComponent(id)}/progress`),
+
+  uyQuyen: (token: string) => goi<Delegation[]>(token, "/api/duyet/delegations?all=true"),
+  themUyQuyen: (
+    token: string,
+    body: { toUserId: string; startsAt: string; endsAt: string; types: string[] | null; moveExisting: boolean },
+  ) => goi<unknown>(token, "/api/duyet/delegations", body),
+  huyUyQuyen: (token: string, id: string) =>
+    goi<unknown>(token, `/api/duyet/delegations/${encodeURIComponent(id)}/cancel`, {}),
+};

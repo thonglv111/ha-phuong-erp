@@ -49,7 +49,9 @@ export const SELF_SERVICE_MODULE = "self_service";
 //                          cũng vẫn đọc được, khác ở chỗ giờ quản trị GỠ ĐƯỢC.
 // Thêm id mới vào đây = tạo lại đúng cái luật ngầm vừa dọn. Muốn "ai cũng vào được" thì cấp ô đó
 // cho mọi vai (xem `RoleRepository.O_MAC_DINH`), đừng bỏ qua cổng quyền.
-export const AUTHENTICATED_NAV_IDS: ReadonlySet<string> = new Set([]);
+// Ngoại lệ có chủ ý: "Hộp thư" ai cũng có (thiết kế quy trình duyệt 24/12), vì người duyệt là bất kỳ ai
+// được luồng chỉ tên và mỗi người chỉ thấy việc, tin của chính mình.
+export const AUTHENTICATED_NAV_IDS: ReadonlySet<string> = new Set(["hop-thu"]);
 
 interface NavSection {
   id: string;
@@ -64,6 +66,7 @@ export const NAV: NavSection[] = [
     id: "tong-quan",
     label: "Tổng quan",
     items: [
+      { id: "hop-thu", label: "Hộp thư", icon: "inbox", module: "" },
       // Hồ sơ CỦA CHÍNH MÌNH ⇒ khoá `self_service` — ô mà `rbac_repo.O_MAC_DINH` cấp sẵn cho
       // MỌI vai mới, và cũng chính là ô máy chủ gác dữ liệu tự phục vụ (`employees.py` ·
       // `attendance.py`). Trước 24/09/2026 mục này ăn ké `dashboard`: tắt Trang chủ của một vai
@@ -430,6 +433,8 @@ interface SidebarProps {
   dynamicItems?: Record<string, NavItem[]>;
   /** Badge số (đỏ) theo item id — vd "nghi-phep": số đơn chờ duyệt. Ẩn khi ≤0/absent. */
   badges?: Record<string, number>;
+  /** Mục in SỐ thay cho chấm đỏ (Hộp thư: việc chờ cộng tin chưa đọc). */
+  counts?: Record<string, number>;
   /** Item ẩn hẳn dù có quyền Read module — cho mục cần quyền CHI TIẾT (vd "Hộp yêu cầu kho"
    *  cần `can_create`/`can_view_stock`). Sidebar không biết ma trận quyền nên AppShell tính sẵn. */
   hiddenIds?: ReadonlySet<string>;
@@ -464,7 +469,7 @@ function docGap(): Set<string> {
   }
 }
 
-export function Sidebar({ activeId, onSelect, readable, itemChildren, dynamicItems, badges, hiddenIds, onClose }: SidebarProps) {
+export function Sidebar({ activeId, onSelect, readable, itemChildren, dynamicItems, badges, counts, hiddenIds, onClose }: SidebarProps) {
   const tenNhomNhanSu = useTenNhomNhanSu();
   // Bật phân hệ thương mại thì đơn còn lại gọi là "Đơn hàng sản xuất" cho khỏi lẫn với đơn thương mại.
   const tachThuongMai = !useTat()("thuong_mai");
@@ -618,6 +623,7 @@ export function Sidebar({ activeId, onSelect, readable, itemChildren, dynamicIte
                       activeId={activeId}
                       isOpen={expanded.has(item.id) || (!!timChuan && !!item.children?.length)}
                       badge={badges?.[item.id] ?? 0}
+                      so={counts?.[item.id] ?? 0}
                       coCon={section.coCon.has(item.id)}
                       dangGap={gap.has(item.id)}
                       onSelect={onSelect}
@@ -640,6 +646,7 @@ interface NavRowProps {
   activeId: string;
   isOpen: boolean;
   badge?: number;
+  so?: number;
   /** Có item khác nhận mình làm `parentId` → mọc nút ▾ gập nhánh. */
   coCon?: boolean;
   dangGap?: boolean;
@@ -648,7 +655,7 @@ interface NavRowProps {
   onGap?: () => void;
 }
 
-function NavRow({ item, activeId, isOpen, badge, coCon, dangGap, onSelect, onToggle, onGap }: NavRowProps) {
+function NavRow({ item, activeId, isOpen, badge, so, coCon, dangGap, onSelect, onToggle, onGap }: NavRowProps) {
   const hasChildren = !!item.children?.length;
   const childActive = item.children?.some((c) => c.id === activeId) ?? false;
   const active = activeId === item.id || (childActive && !isOpen);
@@ -671,6 +678,7 @@ function NavRow({ item, activeId, isOpen, badge, coCon, dangGap, onSelect, onTog
         {/* Tổ cha là nhóm, không có bàn ⇒ không mang icon tổ; icon chỉ ở tổ lá (nơi nhận việc). */}
         {!coCon && <Icon name={item.icon} className="sidebar__icon" />}
         <span className="sidebar__label">{item.label}</span>
+        {!!so && <span className="sidebar__so" aria-label={`${so} mục chờ`}>{so > 99 ? "99+" : so}</span>}
         {/* Chỉ CHẤM ĐỎ, không in số (chủ chốt 29/09/2026). */}
         {badge != null && badge > 0 && (
           <span

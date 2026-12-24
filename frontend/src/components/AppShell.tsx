@@ -51,6 +51,7 @@ import {
 // bản đồ, biểu đồ, và mọi màn kế toán. Nay mỗi màn là một chunk riêng, chỉ tải khi mở lần đầu.
 // Giữ named export của từng màn: `lazy` đòi `default` nên bọc `.then(m => ({ default: m.Ten }))`.
 const ActivityLogPage = lazy(() => import("../pages/ActivityLogPage").then((m) => ({ default: m.ActivityLogPage })));
+const HopThuPage = lazy(() => import("../pages/hop-thu/HopThuPage").then((m) => ({ default: m.HopThuPage })));
 const QuyTrinhDuyetPage = lazy(() =>
   import("../pages/quy-trinh-duyet/QuyTrinhDuyetPage").then((m) => ({ default: m.QuyTrinhDuyetPage })));
 const BaoGiaPage = lazy(() => import("../pages/BaoGiaPage").then((m) => ({ default: m.BaoGiaPage })));
@@ -137,6 +138,7 @@ import { theoDoiBanPhim, useLaDienThoai } from "../utils/dienThoai";
 import { useTheHoaBang } from "./luoiThe";
 import { GoiYBang } from "./LuoiDs";
 import { coQuyenBanTo, khoaBanTo } from "./appShellRealtime";
+import { nhacHopThu, useDemHopThu } from "../lib/demHopThu";
 import { khoaTonKho, xemKhoNao } from "../auth/quyenKho";
 import { docDeepLinkLsx, manCuaDeepLink, type LsxDeepLink } from "./appShellDeepLink";
 
@@ -348,6 +350,8 @@ export function AppShell() {
   }, []);
   // Đã bỏ lượt nạp badge vì tab đang ẩn ⇒ nạp lại một lần khi tab hiện.
   const boLoBadge = useRef(false);
+  /** Vừa có tin của quy trình duyệt tới (khác tin các kênh khác, đã có lời nhắc riêng). */
+  const coTinDuyet = useRef(false);
   const xuLySuKienRef = useRef<(e: QuoteEvent) => void>(() => {});
   // Nạp lại TOÀN BỘ số đếm (badge + danh sách tổ) — dùng khi tab hiện lại / kênh nối lại.
   const napLaiTatCaRef = useRef<() => void>(() => {});
@@ -1164,7 +1168,12 @@ export function AppShell() {
       // Số tab trong màn Kho (nếu đang mở); chấm + lời nhắc "việc mới" đi theo kênh `kho`.
       napSoKho();
       napBadge("tat_ca", reloadBadges);
+    } else if (e.type === "duyet") {
+      // Có người gửi, duyệt, trả: số ở Hộp thư và danh sách đang mở đọc lại ngay.
+      nhacHopThu();
     } else if (e.type === "thong_bao_man") {
+      if (e.kenh === "duyet") coTinDuyet.current = true;
+      nhacHopThu();
       napBadge("thong_bao_man", napThongBao);
     } else if (e.type === "notification_new") {
       nhacChuong(); // quả chuông thanh đầu: số nhảy ngay
@@ -1179,6 +1188,7 @@ export function AppShell() {
   const dongBoLaiRef = useRef<() => void>(() => {});
   dongBoLaiRef.current = () => {
     boGopRef.current.danhDau(MOI_NHOM);
+    nhacHopThu();
     if (tabDangAn()) {
       boLoBadge.current = true;
       return;
@@ -1186,6 +1196,20 @@ export function AppShell() {
     napLaiTatCaRef.current();
   };
   const coPhien = !!token && readable !== null;
+  // Số của Hộp thư (menu, chuông, tab cùng một nguồn) và lời nhắc khi nó tăng vì một việc duyệt.
+  const demHopThu = useDemHopThu(token);
+  const demTruoc = useRef<typeof demHopThu>(null);
+  useEffect(() => {
+    const truoc = demTruoc.current;
+    demTruoc.current = demHopThu;
+    if (!truoc || !demHopThu) return;
+    if (demHopThu.pending > truoc.pending) pushToast("🔔 Có chứng từ mới chờ bạn duyệt", "info");
+    else if (coTinDuyet.current && demHopThu.total - demHopThu.pending > truoc.total - truoc.pending) {
+      pushToast("🔔 Bạn có tin mới trong Hộp thư", "info");
+    }
+    coTinDuyet.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demHopThu]);
   useEffect(() => {
     if (!token || !coPhien) return;
     const close = connectQuoteEvents(token, (e) => xuLySuKienRef.current(e), {
@@ -1737,6 +1761,8 @@ export function AppShell() {
             focusQuery={navParams?.focusReceiptQuery ?? null}
           />
         );
+      case "hop-thu":
+        return <HopThuPage onMo={(id, params) => navigate(id, params)} />;
       case "quy-trinh-duyet":
         return <QuyTrinhDuyetPage />;
       case "nhat-ky":
@@ -1765,6 +1791,7 @@ export function AppShell() {
           itemChildren={itemChildren}
           dynamicItems={dynamicItems}
           badges={badges}
+          counts={{ "hop-thu": demHopThu?.total ?? 0 }}
           hiddenIds={hiddenIds}
           onClose={() => setNavOpen(false)}
         />

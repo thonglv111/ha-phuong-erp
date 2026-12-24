@@ -1,0 +1,628 @@
+// Hộp thư: việc duyệt và thông báo chung một danh sách, đọc ngay bên phải. Theo `inbox-page.tsx` của qt-mold.
+// Dưới 1024px nội dung mở bằng ngăn. Máy chủ lọc, gộp và cắt trang; màn này chỉ vẽ.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CheckCheck, ChevronLeft, ChevronRight, Inbox, ListFilter, MoreHorizontal, Search, X } from "lucide-react";
+
+import {
+  hopThuApi, type Dong, type DongViec, type LocHopThu, type TabHopThu, type TrangHopThu, type VuongDuyet,
+} from "../../api/hopThu";
+import { useAuth } from "../../auth/useAuth";
+import type { NavParams } from "../../components/AppShell";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { duyetSau5Giay, useDangChoDuyet, useKhiDuyetXong } from "../../components/duyet/HoanDuyet";
+import { EmptyState } from "../../components/EmptyState";
+import { PopoverO } from "../../components/PopoverO";
+import { nhacHopThu, SU_KIEN_HOP_THU, useDemHopThu } from "../../lib/demHopThu";
+import { useHep } from "../../lib/useHep";
+import { phatToast } from "../../lib/toastNoi";
+import { money } from "../../utils/format";
+import { useDebounced } from "../../utils/useDebounced";
+import { CAC_TAB, duyetDuoc, tenDong, tenNgay, TRONG } from "./chu";
+import { DongHopThu } from "./DongHopThu";
+import { NganTin, NganViec } from "./NganDoc";
+import { UyQuyenCuaToi } from "./UyQuyenCuaToi";
+import "./hop-thu.css";
+
+/** Nhiều sự kiện dồn dập chỉ đọc lại danh sách một lần. */
+const GOP_MS = 400;
+const PHIM: [string, string][] = [
+  ["J hoặc K", "Chuyển tin"],
+  ["Enter", "Mở"],
+  ["X", "Chọn"],
+  ["E", "Duyệt"],
+  ["U", "Đánh dấu đã đọc"],
+  ["/", "Tìm"],
+  ["?", "Phím tắt"],
+  ["Esc", "Đóng, bỏ chọn"],
+];
+
+const loiCua = (e: unknown) => (e instanceof Error && e.message ? e.message : "Kiểm tra kết nối rồi thử lại.");
+
+export function HopThuPage({ onMo }: { onMo: (nav: string, params?: NavParams) => void }) {
+  const { token } = useAuth();
+  return token ? <Trang token={token} onMo={onMo} /> : null;
+}
+
+function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: NavParams) => void }) {
+  const dem = useDemHopThu(token);
+  const [tabChon, setTab] = useState<TabHopThu | null>(null);
+  // Chưa bấm tab nào: còn việc chờ thì mở "Cần duyệt", hết thì "Tất cả". Chốt một lần, không nhảy theo số.
+  const [tabDau, setTabDau] = useState<TabHopThu | null>(null);
+  useEffect(() => {
+    if (tabDau === null && dem) setTabDau(dem.pending > 0 ? "todo" : "all");
+  }, [dem, tabDau]);
+  const tab = tabChon ?? tabDau;
+
+  const [loai, setLoai] = useState("");
+  const [quaHan, setQuaHan] = useState(false);
+  const [hienTim, setHienTim] = useState(false);
+  const [q, setQ] = useState("");
+  const qTre = useDebounced(q.trim(), 300);
+
+  const [items, setItems] = useState<Dong[] | null>(null);
+  const [conTro, setConTro] = useState<string | null>(null);
+  const [cacLoai, setCacLoai] = useState<TrangHopThu["types"]>([]);
+  const [loi, setLoi] = useState<string | null>(null);
+  const [dangThem, setDangThem] = useState(false);
+  const [dangXem, setDangXem] = useState<Dong | null>(null);
+  const [chon, setChon] = useState<ReadonlySet<string>>(new Set());
+  const [phien, setPhien] = useState(0);
+  const [menu, setMenu] = useState<{ o: "loc" | "them"; neo: HTMLElement } | null>(null);
+  const [hopPhim, setHopPhim] = useState(false);
+  const [hopUyQuyen, setHopUyQuyen] = useState(false);
+  const [hopDuyet, setHopDuyet] = useState<{ viec: DongViec[]; vuong: VuongDuyet[] } | null>(null);
+
+  const hep = useHep("(max-width: 1023px)");
+  const dangCho = useDangChoDuyet();
+  const oTim = useRef<HTMLInputElement>(null);
+  const danhSach = useRef<HTMLDivElement>(null);
+  const cuoi = useRef<HTMLDivElement>(null);
+
+  const loc = useMemo<LocHopThu | null>(
+    () => (tab ? { tab, loai: loai || undefined, overdue: quaHan || undefined, q: qTre || undefined } : null),
+    [tab, loai, quaHan, qTre],
+  );
+  // Câu trả lời của bộ lọc cũ về muộn thì bỏ.
+  const lan = useRef(0);
+  const soDong = useRef(0);
+  soDong.current = items?.length ?? 0;
+
+  const nap = useCallback(
+    async (lamMoi: boolean) => {
+      if (!loc) return;
+      const cua = ++lan.current;
+      if (!lamMoi) {
+        setItems(null);
+        setLoi(null);
+      }
+      try {
+        const ra = await hopThuApi.ds(token, loc, null);
+        let them = ra.items;
+        let tro = ra.nextCursor;
+        // Đọc lại thì giữ đủ số dòng đang hiện, khỏi nhảy về trang đầu.
+        while (lamMoi && tro && them.length < soDong.current) {
+          const sau = await hopThuApi.ds(token, loc, tro);
+          them = [...them, ...sau.items];
+          tro = sau.nextCursor;
+        }
+        if (cua !== lan.current) return;
+        setItems(them);
+        setConTro(tro);
+        setCacLoai(ra.types);
+        setLoi(null);
+      } catch (e) {
+        if (cua !== lan.current || lamMoi) return;
+        setItems([]);
+        setLoi(loiCua(e));
+      }
+    },
+    [token, loc],
+  );
+
+  useEffect(() => {
+    setChon(new Set());
+    setConTro(null);
+    void nap(false);
+    if (danhSach.current) danhSach.current.scrollTop = 0;
+  }, [nap]);
+
+  // Có người gửi, duyệt, hay chính mình đọc ở cửa sổ khác: đọc lại, giữ chỗ đang đứng.
+  useEffect(() => {
+    let hen: ReturnType<typeof setTimeout> | undefined;
+    const doi = () => {
+      clearTimeout(hen);
+      hen = setTimeout(() => { setPhien((n) => n + 1); void nap(true); }, GOP_MS);
+    };
+    window.addEventListener(SU_KIEN_HOP_THU, doi);
+    return () => { clearTimeout(hen); window.removeEventListener(SU_KIEN_HOP_THU, doi); };
+  }, [nap]);
+
+  useKhiDuyetXong(() => nhacHopThu());
+
+  // Dòng đang xem theo bản mới nhất; rời khỏi danh sách (đã đọc ở tab Chưa đọc) thì vẫn đọc tiếp được.
+  const xem = dangXem ? (items?.find((d) => d.key === dangXem.key) ?? dangXem) : null;
+  const ds = items ?? [];
+  const viTri = xem ? ds.findIndex((d) => d.key === xem.key) : -1;
+  const viecKe = (sau: number) => ds.slice(sau + 1).find((d) => duyetDuoc(d) && !dangCho.has(d.taskId)) ?? null;
+  const coViecKe = viTri >= 0 && viecKe(viTri) !== null;
+  const daChon = ds.filter((d): d is DongViec => chon.has(d.key) && duyetDuoc(d) && !dangCho.has(d.taskId));
+
+  async function taiThem() {
+    if (!loc || !conTro || dangThem) return;
+    const cua = lan.current;
+    setDangThem(true);
+    try {
+      const ra = await hopThuApi.ds(token, loc, conTro);
+      if (cua !== lan.current) return;
+      setItems((cu) => [...(cu ?? []), ...ra.items.filter((d) => !cu?.some((x) => x.key === d.key))]);
+      setConTro(ra.nextCursor);
+    } catch (e) {
+      phatToast(loiCua(e), "warn");
+    } finally {
+      setDangThem(false);
+    }
+  }
+  const taiThemRef = useRef(taiThem);
+  taiThemRef.current = taiThem;
+  useEffect(() => {
+    const el = cuoi.current;
+    if (!el || !conTro || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((e) => { if (e[0]?.isIntersecting) void taiThemRef.current(); });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [conTro, items]);
+
+  /** Bỏ chấm chưa đọc ngay, rồi báo máy chủ. */
+  const daDoc = useCallback(
+    (d: Dong) => {
+      if (!d.unread) return;
+      setItems((cu) => cu?.map((x) => (x.key === d.key ? { ...x, unread: false } : x)) ?? cu);
+      setDangXem((cu) => (cu?.key === d.key ? { ...cu, unread: false } : cu));
+      hopThuApi.daDoc(token, d.noticeIds).catch(() => {}).finally(nhacHopThu);
+    },
+    [token],
+  );
+
+  const chonDong = useCallback(
+    (d: Dong) => {
+      setDangXem(d);
+      daDoc(d);
+    },
+    [daDoc],
+  );
+
+  const moDong = useCallback(
+    (d: Dong) => {
+      chonDong(d);
+      requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>(".ht-doc__ma:is(button), .ht-doc__day .btn")?.focus();
+      });
+    },
+    [chonDong],
+  );
+
+  const tick = useCallback((d: Dong) => {
+    setChon((cu) => {
+      const moi = new Set(cu);
+      if (!moi.delete(d.key)) moi.add(d.key);
+      return moi;
+    });
+  }, []);
+
+  const duyetNhanh = useCallback(
+    async (d: Dong) => {
+      if (!duyetDuoc(d)) return;
+      try {
+        const { blocked } = await hopThuApi.xemTruocDuyet(token, [d.taskId]);
+        if (blocked[0]) {
+          phatToast(`${tenDong(d)}: ${blocked[0].reason}`, "warn");
+          chonDong(d);
+          return;
+        }
+      } catch (e) {
+        phatToast(loiCua(e), "warn");
+        return;
+      }
+      duyetSau5Giay(token, [{ taskId: d.taskId, tieuDe: tenDong(d) }]);
+      daDoc(d);
+    },
+    [token, chonDong, daDoc],
+  );
+
+  async function hoiDuyetNhieu() {
+    const viec = daChon;
+    try {
+      const { blocked } = await hopThuApi.xemTruocDuyet(token, viec.map((d) => d.taskId));
+      setHopDuyet({ viec, vuong: blocked });
+    } catch (e) {
+      phatToast(loiCua(e), "warn");
+    }
+  }
+
+  function docHet() {
+    setItems((cu) => cu?.map((x) => ({ ...x, unread: false })) ?? cu);
+    hopThuApi.daDocHet(token).catch((e) => phatToast(loiCua(e), "warn")).finally(nhacHopThu);
+  }
+
+  function docNgay(day: string) {
+    setItems((cu) => cu?.map((x) => (x.day === day ? { ...x, unread: false } : x)) ?? cu);
+    hopThuApi.daDocNgay(token, day).catch((e) => phatToast(loiCua(e), "warn")).finally(nhacHopThu);
+  }
+
+  // Phím tắt như bản gốc. Đang gõ hay đang có hộp mở thì nhường.
+  const phimRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  phimRef.current = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    const dich = e.target as HTMLElement | null;
+    if (dich?.closest?.("input:not([type=checkbox]), textarea, select, [contenteditable=true]")) return;
+    if (document.querySelector(".cdlg-overlay, [role=menu], [role=dialog][aria-modal=true]:not(.ht-ngan)")) return;
+    const k = e.key.toLowerCase();
+    if (k === "j" || k === "k") {
+      const toi = viTri < 0 ? 0 : Math.min(ds.length - 1, Math.max(0, viTri + (k === "j" ? 1 : -1)));
+      const d = ds[toi];
+      if (d) {
+        chonDong(d);
+        danhSach.current?.querySelector(`[data-key="${d.key}"]`)?.scrollIntoView?.({ block: "nearest" });
+      }
+    } else if (k === "enter" && xem && !dich?.closest?.("button, a")) moDong(xem);
+    else if (k === "x" && xem && duyetDuoc(xem)) tick(xem);
+    else if (k === "e" && xem && duyetDuoc(xem) && !dangCho.has(xem.taskId)) void duyetNhanh(xem);
+    else if (k === "u" && xem) daDoc(xem);
+    else if (k === "/") {
+      setHienTim(true);
+      requestAnimationFrame(() => oTim.current?.focus());
+    } else if (k === "?") setHopPhim(true);
+    else if (k === "escape") {
+      if (chon.size) setChon(new Set());
+      else setDangXem(null);
+    } else return;
+    e.preventDefault();
+  };
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => phimRef.current(e);
+    // Nghe ở pha bắt: Esc đóng một hộp thì lúc này hộp còn đó, không bỏ chọn kèm theo.
+    window.addEventListener("keydown", f, true);
+    return () => window.removeEventListener("keydown", f, true);
+  }, []);
+
+  const nhom: { day: string; dong: Dong[] }[] = [];
+  for (const d of ds) {
+    const truoc = nhom[nhom.length - 1];
+    if (truoc?.day === d.day) truoc.dong.push(d);
+    else nhom.push({ day: d.day, dong: [d] });
+  }
+  const dangLoc = loai !== "" || quaHan;
+  const soTab: Partial<Record<TabHopThu, number>> = { todo: dem?.pending, unread: dem?.unread };
+  const tong = daChon.every((d) => d.amount !== null) ? daChon.reduce((s, d) => s + (d.amount ?? 0), 0) : null;
+  const seDuyet = hopDuyet ? hopDuyet.viec.filter((v) => !hopDuyet.vuong.some((x) => x.taskId === v.taskId)) : [];
+
+  const noiDung = xem ? (
+    xem.kind === "task" ? (
+      <NganViec
+        token={token}
+        dong={xem}
+        phien={phien}
+        coViecKe={coViecKe}
+        onDuyet={(sangKe) => {
+          daDoc(xem);
+          if (sangKe) {
+            const ke = viecKe(viTri);
+            if (ke) chonDong(ke);
+          }
+        }}
+        onThayDoi={nhacHopThu}
+        onMo={onMo}
+      />
+    ) : (
+      <NganTin dong={xem} onMo={onMo} />
+    )
+  ) : null;
+
+  return (
+    <div className="ht">
+      <section className="ht-ds" aria-label="Danh sách">
+        {daChon.length > 0 ? (
+          <div className="ht-dau ht-dau--chon" role="toolbar" aria-label="Các dòng đã chọn">
+            <span>Đã chọn {daChon.length}</span>
+            {tong !== null && <span className="ht-chip">{money(tong)}</span>}
+            <button type="button" className="btn btn--accent" onClick={() => void hoiDuyetNhieu()}>
+              Duyệt {daChon.length} đơn
+            </button>
+            <button
+              type="button"
+              className="ht-nut"
+              aria-label="Đánh dấu đã đọc"
+              title="Đánh dấu đã đọc"
+              onClick={() => { daChon.forEach(daDoc); setChon(new Set()); }}
+            >
+              <CheckCheck size={18} aria-hidden="true" />
+            </button>
+            <button type="button" className="ht-nut" aria-label="Bỏ chọn" title="Bỏ chọn" onClick={() => setChon(new Set())}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
+          <div className="ht-dau">
+            <div className="ht-tab" role="tablist" aria-label="Lọc theo tình trạng">
+              {CAC_TAB.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t.id}
+                  className={tab === t.id ? "is-on" : ""}
+                  onClick={() => { setTab(t.id); setDangXem(null); }}
+                >
+                  {t.chu}
+                  {!!soTab[t.id] && <span className="ht-tab__so">{soTab[t.id]}</span>}
+                </button>
+              ))}
+            </div>
+            <div className="ht-dau__nut">
+              <button
+                type="button"
+                className={`ht-nut${hienTim || q ? " is-on" : ""}`}
+                aria-label="Tìm"
+                title="Tìm"
+                aria-pressed={hienTim}
+                onClick={() => {
+                  if (hienTim) setQ("");
+                  setHienTim(!hienTim);
+                  if (!hienTim) requestAnimationFrame(() => oTim.current?.focus());
+                }}
+              >
+                <Search size={18} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={`ht-nut${dangLoc ? " is-on" : ""}`}
+                aria-label="Lọc"
+                title="Lọc"
+                aria-haspopup="dialog"
+                onClick={(e) => setMenu(menu ? null : { o: "loc", neo: e.currentTarget })}
+              >
+                <ListFilter size={18} aria-hidden="true" />
+              </button>
+              <button type="button" className="ht-nut" aria-label="Đọc hết" title="Đọc hết" disabled={!dem?.unread} onClick={docHet}>
+                <CheckCheck size={18} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="ht-nut"
+                aria-label="Thêm thao tác"
+                title="Thêm thao tác"
+                aria-haspopup="menu"
+                onClick={(e) => setMenu(menu ? null : { o: "them", neo: e.currentTarget })}
+              >
+                <MoreHorizontal size={18} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+        {hienTim && (
+          <div className="ht-tim">
+            <Search size={16} aria-hidden="true" />
+            <input
+              ref={oTim}
+              aria-label="Tìm trong hộp thư"
+              placeholder="Tìm trong hộp thư"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Escape") { setQ(""); setHienTim(false); } }}
+            />
+            {q && (
+              <button type="button" className="ht-nut" aria-label="Xoá từ khoá" onClick={() => setQ("")}>
+                <X size={16} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
+        {dangLoc && (
+          <div className="ht-dangloc">
+            {loai && (
+              <button type="button" className="ht-chip" onClick={() => setLoai("")}>
+                {cacLoai.find((x) => x.type === loai)?.title ?? "Loại đã chọn"}
+                <X size={12} aria-label="Bỏ lọc loại" />
+              </button>
+            )}
+            {quaHan && (
+              <button type="button" className="ht-chip ht-chip--do" onClick={() => setQuaHan(false)}>
+                Quá hạn
+                <X size={12} aria-label="Bỏ lọc quá hạn" />
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="ht-cuon" ref={danhSach}>
+          {items === null ? (
+            <EmptyState trangThai="dang-tai" />
+          ) : loi ? (
+            <EmptyState trangThai="loi" tieuDeLoi="Không tải được hộp thư" loi={loi} onThuLai={() => void nap(false)} />
+          ) : ds.length === 0 ? (
+            qTre || dangLoc ? (
+              <EmptyState
+                icon="search"
+                title={qTre ? `Không có tin khớp “${qTre}”` : "Không có tin khớp bộ lọc này"}
+                sub="Xoá bộ lọc để xem lại tất cả."
+                action={
+                  <button type="button" className="btn btn--secondary" onClick={() => { setQ(""); setLoai(""); setQuaHan(false); }}>
+                    Xoá bộ lọc
+                  </button>
+                }
+              />
+            ) : (
+              tab && <EmptyState icon="inbox" title={TRONG[tab].title} sub={TRONG[tab].sub} />
+            )
+          ) : (
+            <>
+              {nhom.map((n) => (
+                <section key={n.day} className="ht-ngay">
+                  <header>
+                    <h3>{tenNgay(n.day)}</h3>
+                    {n.dong.some((d) => d.unread) && (
+                      <button type="button" onClick={() => docNgay(n.day)}>Đọc nhóm này</button>
+                    )}
+                  </header>
+                  <ul>
+                    {n.dong.map((d) => (
+                      <DongHopThu
+                        key={d.key}
+                        dong={d}
+                        dangXem={xem?.key === d.key}
+                        daTick={chon.has(d.key)}
+                        dangTick={chon.size > 0}
+                        daDuyet={d.kind === "task" && dangCho.has(d.taskId)}
+                        onChon={chonDong}
+                        onTick={tick}
+                        onDuyet={duyetNhanh}
+                        onMo={moDong}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ))}
+              <div ref={cuoi} className="ht-het">
+                {conTro ? (
+                  <button type="button" className="btn btn--secondary" disabled={dangThem} onClick={() => void taiThem()}>
+                    {dangThem ? "Đang tải…" : "Tải thêm"}
+                  </button>
+                ) : (
+                  <span>Đã hết.</span>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      {!hep && (
+        <section className="ht-khung" aria-label="Nội dung đang đọc">
+          {noiDung ?? (
+            <div className="ht-chua">
+              <span className="ht-chua__hinh" aria-hidden="true"><Inbox size={26} /></span>
+              <h2>Chọn một tin để đọc</h2>
+              <p>Nội dung hiện ngay bên phải, không cần mở thêm.</p>
+              <dl>
+                <div><dt>Việc chờ bạn</dt><dd>{dem?.pending ?? ""}</dd></div>
+                <div><dt>Chưa đọc</dt><dd>{dem?.unread ?? ""}</dd></div>
+              </dl>
+              <button type="button" className="ht-chua__phim" onClick={() => setHopPhim(true)}>Nhấn ? để xem phím tắt</button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {hep && xem && (
+        <div className="ht-ngan" role="dialog" aria-modal="true" aria-label={xem.title}>
+          <div className="ht-ngan__dau">
+            <button type="button" className="ht-nut" aria-label="Tin trước" disabled={viTri <= 0} onClick={() => chonDong(ds[viTri - 1]!)}>
+              <ChevronLeft size={20} aria-hidden="true" />
+            </button>
+            <button type="button" className="ht-nut" aria-label="Tin kế tiếp" disabled={viTri < 0 || viTri >= ds.length - 1} onClick={() => chonDong(ds[viTri + 1]!)}>
+              <ChevronRight size={20} aria-hidden="true" />
+            </button>
+            <span className="ht-ngan__vitri">{viTri >= 0 && `${viTri + 1} trên ${ds.length}`}</span>
+            <button type="button" className="ht-nut" aria-label="Đóng" onClick={() => setDangXem(null)}>
+              <X size={20} aria-hidden="true" />
+            </button>
+          </div>
+          {noiDung}
+        </div>
+      )}
+
+      {menu?.o === "loc" && (
+        <PopoverO anchor={menu.neo} label="Lọc hộp thư" width={260} onDong={() => setMenu(null)} giuKhiChon>
+          <div className="ht-menu">
+            {cacLoai.length > 0 && (
+              <fieldset>
+                <legend>Loại chứng từ</legend>
+                {[{ type: "", title: "Mọi loại" }, ...cacLoai].map((x) => (
+                  <label key={x.type}>
+                    <input type="radio" name="ht-loai" checked={loai === x.type} onChange={() => setLoai(x.type)} />
+                    <span>{x.title}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <label>
+              <input type="checkbox" checked={quaHan} onChange={(e) => setQuaHan(e.target.checked)} />
+              <span>Chỉ việc quá hạn</span>
+            </label>
+          </div>
+        </PopoverO>
+      )}
+      {menu?.o === "them" && (
+        <PopoverO anchor={menu.neo} role="menu" label="Thêm thao tác" width={220} onDong={() => setMenu(null)}>
+          <div className="ht-menu">
+            <button type="button" role="menuitem" onClick={() => { setMenu(null); setHopUyQuyen(true); }}>Ủy quyền của tôi</button>
+            <button type="button" role="menuitem" onClick={() => { setMenu(null); setHopPhim(true); }}>Phím tắt</button>
+          </div>
+        </PopoverO>
+      )}
+
+      <ConfirmDialog
+        open={hopPhim}
+        title="Phím tắt trong Hộp thư"
+        hideConfirm
+        cancelLabel="Đóng"
+        onCancel={() => setHopPhim(false)}
+        onConfirm={() => setHopPhim(false)}
+      >
+        <dl className="ht-phim">
+          {PHIM.map(([p, chu]) => (
+            <div key={p}><dt><kbd>{p}</kbd></dt><dd>{chu}</dd></div>
+          ))}
+        </dl>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={hopDuyet !== null}
+        title={seDuyet.length ? `Duyệt ${seDuyet.length} đơn?` : "Không đơn nào duyệt được một lượt"}
+        message={seDuyet.length ? "Mỗi đơn được duyệt nguyên như hiện có, không kèm ý kiến. Bạn có 5 giây để hoàn tác." : undefined}
+        confirmLabel={`Duyệt ${seDuyet.length} đơn`}
+        cancelLabel="Thôi"
+        hideConfirm={seDuyet.length === 0}
+        onCancel={() => setHopDuyet(null)}
+        onConfirm={() => {
+          duyetSau5Giay(token, seDuyet.map((d) => ({ taskId: d.taskId, tieuDe: tenDong(d) })));
+          seDuyet.forEach(daDoc);
+          setHopDuyet(null);
+          setChon(new Set());
+        }}
+      >
+        {seDuyet.length > 0 && (
+          <ul className="ht-lo">
+            {seDuyet.map((d) => (
+              <li key={d.key}>
+                <span>{tenDong(d)}</span>
+                <span>{d.amount === null ? "" : money(d.amount)}</span>
+              </li>
+            ))}
+            {seDuyet.every((d) => d.amount !== null) && (
+              <li className="ht-lo__tong">
+                <span>Tổng cộng</span>
+                <span>{money(seDuyet.reduce((s, d) => s + (d.amount ?? 0), 0))}</span>
+              </li>
+            )}
+          </ul>
+        )}
+        {hopDuyet && hopDuyet.vuong.length > 0 && (
+          <div className="ht-vuong" role="alert">
+            <p>Không duyệt lượt này, mở từng đơn để duyệt:</p>
+            <ul>
+              {hopDuyet.vuong.map((v) => (
+                <li key={v.taskId}>
+                  <span>{v.number ? `${v.typeTitle} ${v.number}` : v.typeTitle}</span>
+                  <span>{v.reason}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </ConfirmDialog>
+
+      <UyQuyenCuaToi token={token} mo={hopUyQuyen} onDong={() => setHopUyQuyen(false)} />
+    </div>
+  );
+}

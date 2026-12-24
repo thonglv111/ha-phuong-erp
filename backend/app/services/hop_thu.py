@@ -129,7 +129,8 @@ def liet_ke(db: Session, authz, user, *, tab: str = "all", loai: str | None = No
                 "cu", d, title=d.tieu_de, sub=d.noi_dung, channel=dich.kenh, event=None,
                 target={"kenh": dich.kenh, "params": dich.params}))
     cuoi = trang[-1] if len(ung_vien) > limit else None
-    return {"items": items, "nextCursor": _dong_con_tro(*cuoi[:3]) if cuoi else None}
+    return {"items": items, "nextCursor": _dong_con_tro(*cuoi[:3]) if cuoi else None,
+            "types": [{"type": k, "title": v} for k, v in ten.items()]}
 
 
 def _dong_viec(v, x, bat, ban_ghi, nguoi, tin: list[int], luc: datetime) -> dict:
