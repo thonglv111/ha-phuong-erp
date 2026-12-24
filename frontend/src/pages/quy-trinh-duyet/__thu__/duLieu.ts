@@ -41,7 +41,8 @@ const PHONG_LAP: TruongLoai = { name: "phong", title: "Phòng người lập", k
 
 export const TRUONG: Record<string, TruongLoai[]> = {
   bao_gia: [
-    { name: "gia_tri", title: "Giá trị trước VAT", kind: "decimal" },
+    { name: "khach_hang", title: "Khách hàng", kind: "danh_muc" },
+    { name: "gia_tri", title: "Giá trị trước VAT", kind: "decimal", money: true },
     { name: "lai_von", title: "Lãi trên giá vốn (%)", kind: "decimal" },
     { name: "chiet_khau", title: "Chiết khấu (%)", kind: "decimal" },
     { name: "duoi_von", title: "Bán dưới giá vốn", kind: "boolean" },
@@ -49,8 +50,10 @@ export const TRUONG: Record<string, TruongLoai[]> = {
     PHONG_LAP,
   ],
   don_mua_hang: [
-    { name: "tong_tien", title: "Tổng tiền", kind: "decimal" },
-    { name: "coc", title: "Đặt cọc", kind: "decimal" },
+    { name: "ncc", title: "Nhà cung cấp", kind: "danh_muc" },
+    { name: "tong_tien", title: "Tổng tiền", kind: "decimal", money: true },
+    { name: "coc", title: "Đặt cọc", kind: "decimal", money: true },
+    { name: "ngay_giao", title: "Ngày cần hàng", kind: "date" },
     {
       name: "loai_mua", title: "Loại mua", kind: "string",
       options: [{ value: "ton", title: "Mua tồn kho" }, { value: "lsx", title: "Mua cho lệnh sản xuất" }],
@@ -70,7 +73,7 @@ export const TRUONG: Record<string, TruongLoai[]> = {
     PHONG_LAP,
   ],
   tam_ung: [
-    { name: "so_tien", title: "Số tiền", kind: "decimal" },
+    { name: "so_tien", title: "Số tiền", kind: "decimal", money: true },
     { name: "loai", title: "Loại", kind: "string", options: [{ value: "tam_ung", title: "Tạm ứng" }, { value: "dot1", title: "Lương đợt 1" }] },
     PHONG_LAP,
   ],
@@ -198,3 +201,8 @@ export const UY_QUYEN: Delegation[] = [
     moveExisting: false, state: "ended",
   },
 ];
+
+export const DANH_MUC: Record<string, { id: string; name: string }[]> = {
+  khach_hang: ["Công ty Bánh kẹo Hải Châu", "Công ty Dược Nam Hà", "Công ty May Thăng Long", "Nhà sách Tiền Phong"].map((name, i) => ({ id: String(101 + i), name })),
+  ncc: ["Giấy Bãi Bằng", "Mực in Sài Gòn", "Keo dán Đông Á", "Màng Tân Tiến"].map((name, i) => ({ id: String(201 + i), name })),
+};

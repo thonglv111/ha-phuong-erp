@@ -9,6 +9,7 @@ export interface TenGoi {
   nguoi: (id: string) => string;
   vai: (id: string) => string;
   phong: (id: string) => string;
+  danhMuc: (field: string, id: string) => string;
 }
 
 export const soVi = (v: unknown): string =>
@@ -16,6 +17,20 @@ export const soVi = (v: unknown): string =>
 
 export const laSo = (t: TruongLoai | undefined) => t?.kind === "integer" || t?.kind === "decimal";
 export const laNgay = (t: TruongLoai | undefined) => t?.kind === "date" || t?.kind === "datetime";
+export const laDanhMuc = (t: TruongLoai | undefined) => t?.kind === "danh_muc" || t?.ref === "danh_muc";
+
+/** Ngày theo giờ máy (không dùng `toISOString`: từ 0h đến 7h sáng ra hôm trước). */
+export function homNay(themThang = 0, goc = new Date()): string {
+  const d = new Date(goc.getFullYear(), goc.getMonth() + themThang, goc.getDate());
+  const hai = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${hai(d.getMonth() + 1)}-${hai(d.getDate())}`;
+}
+
+/** 2026-12-24 → 24/12/2026. */
+export const ngayChu = (v: unknown): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v ?? ""));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(v ?? "");
+};
 
 export const tenTruong = (truong: readonly TruongLoai[], name: string): string =>
   truong.find((t) => t.name === name)?.title ?? "trường không còn dùng";
@@ -66,19 +81,24 @@ const DICH_NGAN: Record<ReturnTarget, string> = {
   submitter: "Người lập", previous: "Bước trước", step: "Bước trên", choose: "Người từ chối chọn", end: "Hủy chứng từ",
 };
 
-export const TOAN_TU: Record<string, string> = {
-  eq: "là", ne: "khác", in: "thuộc một trong", gt: "lớn hơn", gte: "từ", lt: "nhỏ hơn", lte: "đến",
-  within: "thuộc đơn vị", empty: "để trống", notEmpty: "đã có",
+const TOAN_TU: Record<string, string> = {
+  eq: "là", ne: "khác", in: "là một trong", gt: "lớn hơn", gte: "từ", lt: "nhỏ hơn", lte: "đến", between: "trong khoảng",
+  within: "thuộc phòng", empty: "để trống", notEmpty: "có giá trị",
 };
+
+export const tenPhep = (op: string, t: TruongLoai | undefined): string =>
+  op === "eq" && (laSo(t) || laNgay(t)) ? "bằng" : TOAN_TU[op] ?? op;
 
 export function giaTriChu(c: FlowCondition, truong: TruongLoai | undefined, ten: TenGoi): string {
   const mot = (v: unknown): string => {
     if (truong?.ref === "user") return ten.nguoi(String(v));
     if (truong?.ref === "unit") return ten.phong(String(v));
+    if (truong && laDanhMuc(truong)) return ten.danhMuc(truong.name, String(v));
     const o = truong?.options?.find((x) => x.value === v);
     if (o) return o.title;
     if (truong?.kind === "boolean") return String(v) === "true" ? "Có" : "Không";
-    return soVi(v);
+    if (v === "" || v === undefined) return "(chưa nhập)";
+    return laNgay(truong) ? ngayChu(v) : soVi(v);
   };
   if (c.op === "empty" || c.op === "notEmpty") return "";
   return Array.isArray(c.value) ? c.value.map(mot).join(" hoặc ") : mot(c.value);
@@ -88,7 +108,7 @@ export function cauDieuKien(c: FlowCondition, truong: readonly TruongLoai[], ten
   const t = truong.find((x) => x.name === c.field);
   const ten_ = tenTruong(truong, c.field);
   if (t?.kind === "boolean" && c.op === "eq") return String(c.value) === "true" ? ten_ : `Không ${ten_.toLocaleLowerCase("vi")}`;
-  return `${ten_} ${TOAN_TU[c.op] ?? ""} ${giaTriChu(c, t, ten)}`.trim();
+  return `${ten_} ${tenPhep(c.op, t)} ${giaTriChu(c, t, ten)}`.trim();
 }
 
 export function tenNhanh(
@@ -99,14 +119,27 @@ export function tenNhanh(
   if (nhanh.label) return nhanh.label;
   if (node.kind === "parallel") return `Nhánh ${index + 1}`;
   if (node.rule.kind === "ranges") {
-    const moc = node.rule.bounds.map(soVi);
+    const t = truong.find((x) => x.name === (node.rule.kind === "ranges" ? node.rule.field : ""));
+    const moc = node.rule.bounds.map((b) => (b === "" ? "(chưa nhập)" : laNgay(t) ? ngayChu(b) : soVi(b)));
     if (index === 0) return `Dưới ${moc[0]}`;
     if (index >= moc.length) return `Từ ${moc[index - 1]} trở lên`;
     return `Từ ${moc[index - 1]} đến dưới ${moc[index]}`;
   }
   if (index === node.branches.length - 1) return "Còn lại";
   const when = node.branches[index]!.when ?? [];
-  return when.length ? when.map((c) => cauDieuKien(c, truong, ten)).join(" và ") : `Nhánh ${index + 1}`;
+  if (!when.length) return `Nhánh ${index + 1}`;
+  const cau: string[] = [];
+  for (let i = 0; i < when.length; i += 1) {
+    const c = when[i]!, sau = when[i + 1];
+    if (c.op === "gte" && sau?.op === "lte" && sau.field === c.field) {
+      const t = truong.find((x) => x.name === c.field);
+      cau.push(`${tenTruong(truong, c.field)} trong khoảng ${giaTriChu(c, t, ten)} đến ${giaTriChu(sau, t, ten)}`);
+      i += 1;
+    } else cau.push(cauDieuKien(c, truong, ten));
+  }
+  // Nhãn trên sơ đồ chỉ có chỗ cho chừng hai dòng: dài quá thì nói điều kiện đầu và số còn lại.
+  const du = cau.join(" và ");
+  return du.length <= 70 || cau.length === 1 ? du : `${cau[0]} và ${cau.length - 1} điều kiện khác`;
 }
 
 export interface ChuThe {
@@ -153,6 +186,7 @@ export function taoMoTa(graph: FlowGraph, truong: readonly TruongLoai[], ten: Te
     }),
     nhanh: (node, index) => tenNhanh(node, index, truong, ten),
     cauLoi: (i) => {
+      if (i.params?.empty) return "Chưa nhập giá trị.";
       const buoc = tenBuoc(i.node) || "Bước này";
       const vai = Array.isArray(i.params?.roles)
         ? (i.params.roles as string[]).map(ten.vai).join(", ")

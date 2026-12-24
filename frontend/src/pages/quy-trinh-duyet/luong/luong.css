@@ -69,6 +69,11 @@
   background: var(--canvas); text-align: left; line-height: 16px; cursor: pointer;
 }
 .qtl__the.is-sua { border-color: var(--tt-xanh-fg); }
+.qtl__dk-gia { display: grid; gap: 8px; }
+.qtl__khoang { display: grid; gap: 4px; }
+.qtl__tien { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.qtl__loi-o { margin: 0; color: var(--tt-do-fg); font-size: 12px; }
+@media (min-width: 640px) and (max-width: 1150px) { .qtl__than.co-bang .qtl__cuon { padding-right: 368px; } }
 .qtl__the.is-them { border: 2px solid var(--tt-la-fg); }
 .qtl__the.is-bo { border: 2px dashed var(--tt-do-fg); text-decoration: line-through; }
 .qtl__the.is-doi { border: 2px solid var(--tt-vang-fg); }
@@ -130,6 +135,8 @@ button.qtl__tu-choi:hover { text-decoration: underline; }
 .qtl__truong > :not(span) { color: var(--ink); }
 .qtl__bang .input, .qtl__bang .sel__trigger { width: 100%; min-width: 0; }
 .qtl__seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.qtl__seg .seg { border: 1px solid var(--rule); background: var(--canvas); }
+.qtl__seg .seg.is-active { border-color: var(--rust); background: var(--paper); color: var(--rust); }
 .qtl__hang-nguon { display: flex; align-items: flex-start; gap: 4px; }
 .qtl__nguon { display: grid; flex: 1; gap: 8px; min-width: 0; }
 .qtl__o-chon { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; cursor: pointer; }
@@ -205,5 +212,10 @@ button.qtl__tu-choi:hover { text-decoration: underline; }
     border-radius: 16px 16px 0 0; box-shadow: 0 -8px 32px rgb(15 23 42 / 0.2);
   }
   .qtl__nut-icon { width: 44px; height: 44px; }
+  /* Thẻ trên sơ đồ có chiều cao cố định: nút "Từ chối" giãn 44px thì chữ tràn lên mép trên. */
+  .shell__content .qtl__the button.qtl__tu-choi { min-height: 0; }
+  /* Sơ đồ đã thu nhỏ: nút cộng giữ cỡ gốc để khỏi đè lên đường nối, vùng chạm nới bằng ::after. */
+  .shell__content .qtd--luong .qtl__cong button { min-width: 0; min-height: 0; }
+  .qtl__seg .seg { min-height: 44px; }
   .qtl__muc, .qtl__trang-thai, .qtl__nut-chu, .qtl__o-chon { min-height: 44px; }
 }

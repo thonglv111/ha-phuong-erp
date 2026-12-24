@@ -45,7 +45,9 @@ export interface TruongLoai {
   name: string;
   title: string;
   kind: string;
-  ref?: "user" | "unit";
+  ref?: "user" | "unit" | "danh_muc";
+  /** Số tiền: ô nhập có đọc bằng chữ và mốc bấm nhanh. */
+  money?: boolean;
   options?: readonly { value: string; title: string }[];
 }
 
@@ -63,6 +65,7 @@ export interface VaiGiu {
 }
 export type RoleHolders = Record<string, VaiGiu>;
 
+export interface MucDanhMuc { id: string; name: string }
 export interface NguoiChon { id: string; name: string; unit?: string | null }
 export interface PhongChon { id: string; name: string; depth: number; headName?: string | null }
 
@@ -261,6 +264,8 @@ export const duyetApi = {
   saveFlow: (t: string, type: string, body: { definition?: FlowGraph; active?: boolean; expectedVersion: number }) =>
     goi<unknown>(`${loai(type)}/flow`, t, { method: "PUT", body }),
   fields: (t: string, type: string) => lay<TruongLoai[]>(`${loai(type)}/fields`, t),
+  options: (t: string, type: string, field: string, loc: { search?: string; ids?: string }) =>
+    lay<MucDanhMuc[]>(`${loai(type)}/options/${enc(field)}${query(loc)}`, t),
   roleHolders: (t: string, type: string) => lay<RoleHolders>(`${loai(type)}/roleHolders`, t),
   users: (t: string, search: string) => lay<NguoiChon[]>(`/userOptions${query({ search })}`, t),
   units: (t: string) => lay<PhongChon[]>("/unitOptions", t),

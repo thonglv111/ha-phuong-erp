@@ -5,7 +5,7 @@ import {
   canSave, checkFlow, diffFlows, indexNodes, routeOf, stepCount,
   type FieldInfo, type FlowGraph, type FlowIssue, type StepNode,
 } from "../../../lib/so-do-duyet/index.ts";
-import { LOAI, NGUOI, PHONG, TRANG_THAI, UY_QUYEN, VAI, truongCua, type LoaiGia } from "./duLieu";
+import { DANH_MUC, LOAI, NGUOI, PHONG, TRANG_THAI, UY_QUYEN, VAI, truongCua, type LoaiGia } from "./duLieu";
 
 interface Ban { version: number; graph: FlowGraph; active: boolean; luc: string; nguoi: string }
 const KHO = new Map<string, Ban[]>();
@@ -38,7 +38,7 @@ const loaiCua = (type: string): LoaiGia => {
 };
 const banMoi = (type: string): Ban | null => KHO.get(type)?.at(-1) ?? null;
 const thongTin = (type: string): FieldInfo =>
-  Object.fromEntries(truongCua(type).map((f) => [f.name, { kind: f.kind, ...(f.ref ? { ref: f.ref } : {}) }]));
+  Object.fromEntries(truongCua(type).map((f) => [f.name, { kind: f.kind, ...(f.ref === "user" || f.ref === "unit" ? { ref: f.ref } : {}) }]));
 const holders = () => Object.fromEntries(Object.entries(VAI).map(([k, v]) => [k, { total: v.people.length }]));
 const loiCua = (type: string, graph: FlowGraph): FlowIssue[] =>
   checkFlow(graph, { fields: thongTin(type), facts: { roleHolders: holders() } });
@@ -176,6 +176,11 @@ export async function goiGia<T>(path: string, init?: { method?: string; body?: u
       return tra({ version: moi.version, flowId: l.flowId ?? type });
     }
     if (con === "fields") return tra(truongCua(type));
+    if ((m = /^options\/(\w+)$/.exec(con))) {
+      const tim = (u.searchParams.get("search") ?? "").toLowerCase();
+      const ids = u.searchParams.get("ids")?.split(",");
+      return tra((DANH_MUC[m[1]!] ?? []).filter((x) => (ids ? ids.includes(x.id) : x.name.toLowerCase().includes(tim))).slice(0, 20));
+    }
     if (con === "roleHolders")
       return tra(Object.fromEntries(Object.entries(VAI).map(([k, v]) => [k, {
         name: v.name, unit: v.unit, total: v.people.length, emptyUnits: v.emptyUnits,

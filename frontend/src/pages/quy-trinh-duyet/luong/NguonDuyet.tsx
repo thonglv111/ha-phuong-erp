@@ -81,7 +81,7 @@ export function NguonDuyet({ nguon, nc, onDoi }: { nguon: ApproverSource; nc: Ng
   const thu = (ten?: string | null) => { const i = nc.phong.findIndex((p) => p.name === ten); return i < 0 ? nc.phong.length : i; };
   const vai = Object.entries(nc.giu)
     .sort(([, a], [, b]) => thu(a.unit) - thu(b.unit) || a.name.localeCompare(b.name, "vi"))
-    .map(([id, v]) => ({ value: id, label: nc.ten.vai(id), group: v.unit ?? "Không thuộc phòng nào", search: v.unit ?? "" }));
+    .map(([id, v]) => ({ value: id, label: v.unit ? `${v.name} (${v.unit})` : v.name, group: v.unit ?? "Không thuộc phòng nào" }));
   const chon = (Object.keys(TEN_KIEU) as Kieu[]).filter((k) => k !== "field" || nguoiTrenPhieu.length > 0);
   return (
     <div className="qtl__nguon">

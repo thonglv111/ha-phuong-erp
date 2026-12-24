@@ -1,6 +1,6 @@
 // Trang luồng của một loại chứng từ: sơ đồ, bảng cấu hình bên phải và thanh lưu. Theo `flow/page.tsx`
 // của qt-mold.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle, CheckCircle2, ChevronLeft, ClipboardPaste, GitBranch, Info, Maximize2, Redo2, Split, Undo2, UserCheck,
   ZoomIn, ZoomOut,
@@ -19,11 +19,11 @@ import {
 } from "../../../lib/so-do-duyet/index.ts";
 import { CongTac, IconPhanHe, ngayNgan, useTai } from "../chung";
 import { BangCauHinh, type NguCanh, type TabBang } from "./BangCauHinh";
-import { DICH_TU_CHOI, taoMoTa, type TenGoi } from "./chu";
+import { DICH_TU_CHOI, laDanhMuc, taoMoTa, type TenGoi } from "./chu";
 import { LuongTrong } from "./LuongTrong";
 import { MenuNoi, MucMenu } from "./Menu";
 import { SoDo } from "./SoDo";
-import { cacChoSua, soBuoc, themBuocTrong, useLichSu } from "./sua";
+import { cacChoSua, soBuoc, themBuocTrong, thieuGiaTri, useLichSu } from "./sua";
 import { MenuTuChoi } from "./MenuTuChoi";
 import "./luong.css";
 
@@ -99,6 +99,29 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
     return ra;
   });
   const khung = useRef<HTMLDivElement>(null);
+  const [tenMuc, setTenMuc] = useState<Record<string, string>>({});
+  const nhoMuc = useCallback((field: string, id: string, name: string) => setTenMuc((c) => ({ ...c, [`${field}:${id}`]: name })), []);
+  // Luồng mở ra mang id khách hàng, nhà cung cấp: hỏi tên một lần cho những id chưa biết.
+  const thieuTen = useMemo(() => {
+    const ra: Record<string, Set<string>> = {};
+    const danhMuc = new Set(du.truong.filter(laDanhMuc).map((t) => t.name));
+    for (const n of graph.nodes) {
+      if (n.kind !== "condition") continue;
+      for (const c of n.branches.flatMap((b) => b.when ?? [])) {
+        if (!danhMuc.has(c.field)) continue;
+        for (const v of Array.isArray(c.value) ? c.value : [c.value]) {
+          if (v !== undefined && v !== "" && !tenMuc[`${c.field}:${v}`]) (ra[c.field] ??= new Set()).add(String(v));
+        }
+      }
+    }
+    return Object.entries(ra).map(([f, ids]) => `${f}=${[...ids].join(",")}`).join(";");
+  }, [graph, du, tenMuc]);
+  useEffect(() => {
+    for (const khoi of thieuTen ? thieuTen.split(";") : []) {
+      const [field = "", ids = ""] = khoi.split("=");
+      duyetApi.options(token, loai, field, { ids }).then((ds) => ds.forEach((m) => nhoMuc(field, m.id, m.name))).catch(() => {});
+    }
+  }, [thieuTen, token, loai, nhoMuc]);
 
   const chiXem = !suaDuoc;
   const ten = useMemo<TenGoi>(() => ({
@@ -111,14 +134,16 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
       return trung && v.unit ? `${v.name} (${v.unit})` : v.name;
     },
     phong: (id) => du.phong.find((p) => p.id === id)?.name ?? flow.refs.units[id] ?? "đơn vị không còn",
-  }), [tenNguoi, du, flow]);
+    danhMuc: (field, id) => tenMuc[`${field}:${id}`] ?? "…",
+  }), [tenNguoi, tenMuc, du, flow]);
   const nhoNguoi = useCallback((id: string, name: string) => setTenNguoi((c) => ({ ...c, [id]: name })), []);
   const moTa = useMemo(() => taoMoTa(graph, du.truong, ten, du.giu), [graph, du, ten]);
   const issues = useMemo<readonly FlowIssue[]>(() => {
     if (!daVe) return [];
-    const fields = Object.fromEntries(du.truong.map((t) => [t.name, { kind: t.kind, ...(t.ref ? { ref: t.ref } : {}) }]));
+    const fields = Object.fromEntries(du.truong.map((t) =>
+      [t.name, { kind: t.kind, ...(t.ref === "user" || t.ref === "unit" ? { ref: t.ref } : {}) }]));
     const roleHolders = Object.fromEntries(Object.entries(du.giu).map(([id, v]) => [id, { total: v.total }]));
-    return themBuocTrong(graph, checkFlow(graph, { fields, facts: { roleHolders } }));
+    return [...thieuGiaTri(graph), ...themBuocTrong(graph, checkFlow(graph, { fields, facts: { roleHolders } }))];
   }, [graph, du, daVe]);
   const soLoi = issues.filter((i) => i.level === "error").length;
   const soLuuY = issues.length - soLoi;
@@ -223,27 +248,37 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
     return () => window.clearTimeout(t);
   }, [bao]);
 
-  // Sơ đồ rộng hơn khung thì mở ra ở giữa; chọn một khối thì cuộn cho nó không bị bảng bên che.
-  useEffect(() => {
-    const k = khung.current;
-    if (k) k.scrollLeft = (k.scrollWidth - k.clientWidth) / 2;
-  }, [daVe]);
-  useEffect(() => {
-    if (chon) khung.current?.querySelector(`[data-nut="${chon}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [chon]);
-
-  const vuaKhung = () => {
+  // Thu sơ đồ vừa bề ngang còn lại. Không nhỏ hơn 0,6 (chữ còn đọc được), rộng hơn nữa thì cuộn.
+  const vuaKhung = useCallback((caCao = false) => {
     const k = khung.current;
     const to = k?.querySelector<HTMLElement>(".qtl__to");
-    if (!k || !to) return;
-    const ti = Math.min(k.clientWidth / to.offsetWidth, k.clientHeight / to.offsetHeight, 1);
-    setZoom(Math.max(0.5, Math.floor(ti * 100) / 100));
-  };
+    if (!k || !to || !to.offsetWidth) return;
+    const le = getComputedStyle(k);
+    const rong = k.clientWidth - parseFloat(le.paddingLeft) - parseFloat(le.paddingRight);
+    const ti = Math.min(rong / to.offsetWidth, caCao ? k.clientHeight / to.offsetHeight : 1, 1);
+    setZoom(Math.max(0.6, Math.floor(ti * 100) / 100));
+  }, []);
+  // Mở trang, mở hay đóng bảng bên, đổi cỡ cửa sổ: thu lại cho vừa.
+  useLayoutEffect(() => {
+    vuaKhung();
+    const k = khung.current;
+    if (!k || typeof ResizeObserver === "undefined") return;
+    const theo = new ResizeObserver(() => vuaKhung());
+    theo.observe(k);
+    return () => theo.disconnect();
+  }, [daVe, conNut, vuaKhung]);
+  // Khối đang chọn luôn nằm trong khung; không chọn gì thì đầu luồng ở giữa.
+  useEffect(() => {
+    const k = khung.current;
+    if (!k) return;
+    if (chon) k.querySelector(`[data-nut="${nut}"]`)?.scrollIntoView({ block: "nearest", inline: "center" });
+    else k.scrollLeft = (k.scrollWidth - k.clientWidth) / 2;
+  }, [daVe, chon, nut, zoom]);
 
   const tenLoai = du.loai?.title ?? "Luồng duyệt";
   const ghiChu = !bat ? "Chưa cần duyệt" : flow.version > 0 ? `Bản ${flow.version}` : "";
   const nodeTc = menuTc ? graph.nodes.find((n) => n.id === menuTc.id) : undefined;
-  const nc: NguCanh = { token, truong: du.truong, giu: du.giu, phong: du.phong, ten, nhoNguoi, chiXem };
+  const nc: NguCanh = { token, loai, truong: du.truong, giu: du.giu, phong: du.phong, ten, nhoNguoi, nhoMuc, chiXem };
   const NutTrangThai = soLoi ? AlertCircle : soLuuY ? Info : CheckCircle2;
 
   return (
@@ -280,7 +315,7 @@ function SuaLuong({ token, loai, du, suaDuoc, onVe, onTaiLai }: {
             <div className="qtl__zoom">
               <button type="button" className="qtl__nut-icon" aria-label="Thu nhỏ"
                 onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(2))))}><ZoomOut size={16} /></button>
-              <button type="button" className="qtl__nut-icon" aria-label="Vừa khung" onClick={vuaKhung}><Maximize2 size={16} /></button>
+              <button type="button" className="qtl__nut-icon" aria-label="Vừa khung" onClick={() => vuaKhung(true)}><Maximize2 size={16} /></button>
               <button type="button" className="qtl__nut-icon" aria-label="Phóng to"
                 onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.1).toFixed(2))))}><ZoomIn size={16} /></button>
             </div>

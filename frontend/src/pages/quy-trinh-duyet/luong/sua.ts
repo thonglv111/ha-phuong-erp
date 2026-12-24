@@ -109,3 +109,36 @@ export function nhanhTrong(
   }
   return "Không cần duyệt";
 }
+
+/** Ô giá trị hay mốc còn trống: chặn lưu, vì để trống mà lưu thì nhánh đổi nghĩa mà không ai biết. */
+export function thieuGiaTri(graph: FlowGraph): FlowIssue[] {
+  const ra: FlowIssue[] = [];
+  const trong = (v: unknown) => v === "" || v === undefined || (Array.isArray(v) && !v.length);
+  const loi = (node: string, branch: string) =>
+    ra.push({ code: "field", level: "error", node, branch, message: "Chưa nhập giá trị.", params: { empty: true } });
+  for (const n of graph.nodes) {
+    if (n.kind !== "condition") continue;
+    if (n.rule.kind === "ranges") {
+      n.rule.bounds.forEach((b, i) => { if (trong(b)) loi(n.id, n.branches[i]!.key); });
+      continue;
+    }
+    for (const nhanh of n.branches) {
+      if ((nhanh.when ?? []).some((c) => c.op !== "empty" && c.op !== "notEmpty" && trong(c.value))) loi(n.id, nhanh.key);
+    }
+  }
+  return ra;
+}
+
+/** Chuyển chỗ rẽ chưa đặt điều kiện nào sang chia theo mốc: giữ nguyên nhánh và bước, mốc để trống. */
+export function sangMoc(graph: FlowGraph, id: string, field: string): FlowGraph {
+  return {
+    ...graph,
+    nodes: graph.nodes.map((n) => (n.id === id && n.kind === "condition"
+      ? {
+        ...n,
+        rule: { kind: "ranges" as const, field, bounds: n.branches.slice(1).map(() => ""), empty: n.branches[0]!.key },
+        branches: n.branches.map(({ when: _bo, ...b }) => b),
+      }
+      : n)),
+  };
+}

@@ -1,8 +1,9 @@
 // Bảng bên phải của một nút: bước duyệt, điều kiện hay song song. Theo `flow/panel.tsx` của qt-mold.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Copy, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 
 import type { PhongChon, RoleHolders, TruongLoai } from "../../../api/duyet";
+import { ChonNgay } from "../../../components/ChonNgay";
 import { Select } from "../../../components/Select";
 import {
   addBound, addBranch, canMoveDown, canMoveUp, GRAPH_LIMITS, moveBranch, moveStep, moveStepInto, patchBranch, patchFork,
@@ -12,20 +13,23 @@ import {
   type ReturnTarget, type StepNode,
 } from "../../../lib/so-do-duyet/index.ts";
 import { CongTac, DaiTab, ngayNgan } from "../chung";
-import { DICH_TU_CHOI, laNgay, laSo, soVi, tenNhanh, type MoTa, type TenGoi } from "./chu";
-import { DieuKien } from "./DieuKien";
+import { DICH_TU_CHOI, homNay, laNgay, laSo, tenNhanh, type MoTa, type TenGoi } from "./chu";
+import { DieuKien, OTien } from "./DieuKien";
 import { MenuNoi, MucMenu } from "./Menu";
 import { NguonDuyet } from "./NguonDuyet";
 import { OSo } from "./OSo";
-import { loiTai, soBuoc } from "./sua";
+import { loiTai, sangMoc, soBuoc } from "./sua";
 
 export interface NguCanh {
   token: string;
+  /** Khoá loại chứng từ, để hỏi danh mục. */
+  loai: string;
   truong: readonly TruongLoai[];
   giu: RoleHolders;
   phong: readonly PhongChon[];
   ten: TenGoi;
   nhoNguoi: (id: string, name: string) => void;
+  nhoMuc: (field: string, id: string, name: string) => void;
   chiXem: boolean;
 }
 
@@ -312,6 +316,23 @@ function BangDieuKien(p: BangProps & { node: ConditionNode; nhanhChon?: string }
   const soDuoc = nc.truong.filter((t) => laSo(t) || laNgay(t));
   const truongMoc = nc.truong.find((t) => t.name === moc?.field);
   const tab: TabBang = p.tab === "khac" ? "khac" : "nhanh";
+  const chuaDat = !moc && node.branches.every((b) => !b.when?.length);
+  const khung = useRef<HTMLDivElement>(null);
+  // Bấm tên nhánh trên sơ đồ thì thẻ của nhánh đó cuộn vào tầm nhìn.
+  useEffect(() => {
+    if (p.nhanhChon) khung.current?.querySelector(`[data-nhanh="${p.nhanhChon}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [p.nhanhChon, tab]);
+  /** Đổi trường chia mốc: khác loại (số, ngày) thì mốc cũ vô nghĩa, để trống cho nhập lại. */
+  const doiTruong = (f: string) => {
+    const moi = nc.truong.find((t) => t.name === f);
+    const cungLoai = laNgay(moi) === laNgay(truongMoc) && Boolean(truongMoc);
+    sua(setRangeField(graph, node.id, f, cungLoai ? undefined : moc?.bounds.map(() => "")));
+  };
+  const mocMoi = () => {
+    const cuoi = moc?.bounds.at(-1);
+    if (laNgay(truongMoc)) return homNay(1, cuoi ? new Date(`${cuoi}T00:00:00`) : new Date());
+    return Number(cuoi || 0) * 2 || 1;
+  };
   const conThem = moc ? moc.bounds.length < GRAPH_LIMITS.bounds : node.branches.length < GRAPH_LIMITS.conditionBranches;
   return (
     <>
@@ -332,25 +353,32 @@ function BangDieuKien(p: BangProps & { node: ConditionNode; nhanhChon?: string }
                 </button>
               )}
             </>
-          ) : !nc.chiXem && rulesAsRanges(node) ? (
-            <button type="button" className="btn btn--secondary qtl__nut-trai" onClick={() => sua(rulesToRanges(graph, node.id))}>
+          ) : !nc.chiXem && (rulesAsRanges(node) || (chuaDat && soDuoc.length > 0)) ? (
+            <button type="button" className="btn btn--secondary qtl__nut-trai"
+              onClick={() => { sua(chuaDat ? sangMoc(graph, node.id, soDuoc[0]!.name) : rulesToRanges(graph, node.id)); p.onTab("nhanh"); }}>
               Chuyển sang chia theo mốc
             </button>
-          ) : <p className="qtl__phu">Không có cài đặt nào khác.</p>}
+          ) : (
+            <p className="qtl__phu">
+              {soDuoc.length
+                ? "Chỉ chuyển sang chia theo mốc được khi mọi nhánh xét cùng một trường số hoặc ngày, theo từng khoảng nối nhau."
+                : "Loại chứng từ này không có trường số hay ngày để chia theo mốc."}
+            </p>
+          )}
         </div>
       ) : (
-        <div className="qtl__bang-than">
+        <div className="qtl__bang-than" ref={khung}>
           {moc && (
             <TruongBang nhan="Chia theo trường">
               <Select portal disabled={nc.chiXem} ariaLabel="Chia theo trường" placeholder="Chọn trường" value={moc.field}
                 options={soDuoc.map((t) => ({ value: t.name, label: t.title }))}
-                onChange={(f) => sua(setRangeField(graph, node.id, f))} />
+                onChange={doiTruong} />
             </TruongBang>
           )}
           {node.branches.map((b, i) => {
             const cuoi = i === node.branches.length - 1;
             return (
-              <div key={b.key} className={`qtl__hop${p.nhanhChon === b.key ? " is-chon" : ""}`}>
+              <div key={b.key} data-nhanh={b.key} className={`qtl__hop${p.nhanhChon === b.key ? " is-chon" : ""}`}>
                 <div className="qtl__hop-dau">
                   {moc ? <span className="qtl__hop-ten">{tenNhanh(node, i, nc.truong, nc.ten)}</span> : (
                     <input className="input" aria-label="Tên nhánh" disabled={nc.chiXem} maxLength={80} value={b.label ?? ""}
@@ -361,9 +389,12 @@ function BangDieuKien(p: BangProps & { node: ConditionNode; nhanhChon?: string }
                 </div>
                 {moc && i < moc.bounds.length && (
                   <div className="qtl__dk-hang">
-                    {laNgay(truongMoc) ? <span>Mốc {soVi(moc.bounds[i])}</span> : (
-                      <OSo nhan="Mốc" khoa={nc.chiXem} value={Number(moc.bounds[i])}
-                        onChange={(v) => { if (v !== null) sua(setBound(graph, node.id, i, v)); }} />
+                    {laNgay(truongMoc) ? (
+                      <ChonNgay required disabled={nc.chiXem} aria-label="Mốc" value={String(moc.bounds[i])}
+                        onChange={(v) => sua(setBound(graph, node.id, i, v))} />
+                    ) : (
+                      <OTien nhan="Mốc" khoa={nc.chiXem} tien={Boolean(truongMoc?.money)} value={moc.bounds[i]}
+                        onChange={(v) => sua(setBound(graph, node.id, i, v))} />
                     )}
                     {!nc.chiXem && moc.bounds.length > 1 && (
                       <button type="button" className="qtl__nut-icon" aria-label="Bỏ mốc này"
@@ -372,8 +403,10 @@ function BangDieuKien(p: BangProps & { node: ConditionNode; nhanhChon?: string }
                   </div>
                 )}
                 {!moc && (cuoi ? <p className="qtl__phu">Nhận mọi chứng từ không vào nhánh nào ở trên.</p> : (
-                  <DieuKien ds={b.when ?? []} nc={nc} phong={nc.phong}
-                    onDoi={(when) => sua(setBranchConditions(graph, node.id, b.key, when))} />
+                  <DieuKien ds={b.when ?? []} nc={nc} onDoi={(when) => sua(setBranchConditions(graph, node.id, b.key, when))} />
+                ))}
+                {loiTai(p.issues, node.id, b.key).filter((x) => x.params?.empty).map((x, o) => (
+                  <p key={o} className="qtl__loi-o" role="alert">{p.moTa.cauLoi(x)}</p>
                 ))}
                 <HetNhanh {...p} khoa={b.key} />
                 {!moc && !cuoi && !nc.chiXem && (
@@ -393,7 +426,7 @@ function BangDieuKien(p: BangProps & { node: ConditionNode; nhanhChon?: string }
           })}
           {!nc.chiXem && conThem && (
             <button type="button" className="btn btn--secondary qtl__nut-trai"
-              onClick={() => sua(moc ? addBound(graph, node.id, Number(moc.bounds.at(-1) ?? 0) * 2 || 1) : addBranch(graph, node.id))}>
+              onClick={() => sua(moc ? addBound(graph, node.id, mocMoi()) : addBranch(graph, node.id))}>
               <Plus size={15} />{moc ? "Thêm mốc" : "Thêm nhánh"}
             </button>
           )}
