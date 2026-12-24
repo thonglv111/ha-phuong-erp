@@ -74,7 +74,7 @@ Trước khi viết một màn: mở ảnh chuẩn, đọc code màn đó của 
 | G | Phiếu giao hàng, nối khâu giao hàng và hóa đơn vào phân việc | D, I, có thiết kế và kế hoạch riêng |
 | H | Hà Phương, kiểm và sửa ma trận phân quyền, soát tài liệu | mọi gói |
 
-Không quá hai session chạy cùng lúc. Điều phối nghiệm thu xong gói trước mới giao gói sau.
+Không quá bốn session chạy cùng lúc (chủ dự án nâng từ hai lên bốn tối 24/12), hai session không sửa chung một tệp. Điều phối nghiệm thu xong gói trước mới giao gói sau.
 
 ## Hợp đồng dùng chung
 

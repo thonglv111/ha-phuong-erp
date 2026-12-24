@@ -67,7 +67,8 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
 ## Cách điều phối
 
 - Tôi điều phối và nghiệm thu, không tự viết code sản phẩm.
-- "cấm session để ra session hay phiên con. session triển khai thì dùng sonet 5.6 medium". Tối đa hai phiên chạy cùng lúc.
+- "cấm session để ra session hay phiên con. session triển khai thì dùng sonet 5.6 medium".
+- "bạn có thể giao tối đa 4 phiên nhé" (24/12, 22:55): tối đa **bốn** phiên chạy cùng lúc, thay mức hai phiên trước đó. Hai phiên không được sửa chung một tệp.
 - "liên tục có giữ liên kết với các phiên mà bạn điệu phối"; "bạn phải theo dõi liên tục chứ đừng để tôi nhắn rồi mới làm". Phiên dừng là nghiệm thu rồi giao tiếp ngay.
 - Hạn chế hỏi, tự quyết. Trả lời ngắn, tiếng Việt, kết quả ở câu đầu.
 - "sau mỗi lần phải nạp vào cho đến khi xong các mục tiêu": là lý do có tệp này.
