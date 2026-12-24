@@ -92,6 +92,8 @@ export function useDuyetChungTu(token: string, loai: string, id: string | number
   const vong = tab.duong?.rounds[0];
   const bao = dung && !viec && toi.tungGiu ? cauNguoiKhac(vong, toi.tungGiu) : "";
   const rutDuoc = dung && toi.rutDuoc;
+  // Bấm Duyệt rồi thì chip và thanh Hoàn tác đã nói; đầu ngăn không nhắc thêm lần nữa.
+  const choQuyet = !!viec && !daBam;
 
   const rut = useCallback(async () => {
     try {
@@ -112,12 +114,13 @@ export function useDuyetChungTu(token: string, loai: string, id: string | number
     /** Đưa thẳng vào `TabQuyTrinh`. */
     tab: { duong: tab.duong, dangTai: tab.dangTai, loi: tab.loi, onThuLai: tab.taiLai },
     viec,
+    choQuyet,
     rutDuoc,
     rut,
     bao,
     chip: chipDuyet(vong, viec, daBam),
     /** Có gì để đặt ở cụm nút không. */
-    coNut: !!viec || rutDuoc || !!bao,
+    coNut: choQuyet || rutDuoc || !!bao,
     /** Sau một việc gửi ngay (trả lại, thêm người...). */
     daDoi: () => { nhacHopThu(); taiLai(); goiDoi.current?.(); },
   };
@@ -140,7 +143,7 @@ export function NutDuyetChungTu({ duyet, dong }: {
   return (
     <span className="dy-nut">
       {duyet.bao && <span className="dy-nut__bao" role="status">{duyet.bao}</span>}
-      {duyet.viec && (
+      {duyet.choQuyet && duyet.viec && (
         <ThanhQuyet token={duyet.token} viec={duyet.viec} kieu="dau" dong={dong} onThayDoi={duyet.daDoi} />
       )}
       {duyet.rutDuoc && (

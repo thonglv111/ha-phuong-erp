@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BuocTrenDuong, NhiemVuTrenDuong, VongTrenDuong } from "../../api/duyet";
@@ -81,6 +81,17 @@ describe("NutDuyetChungTu", () => {
     act(() => nhacHopThu());
     expect(await screen.findByText("Phan Kim Loan đã duyệt bước này.", {}, { timeout: 3000 })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Duyệt" })).toBeNull();
+  });
+
+  it("bấm Duyệt thì cụm nút biến hẳn, chỉ còn chip và thanh Hoàn tác", async () => {
+    may = { taskId: "9", canWithdraw: false, tasks: [viec("9", PHUC)] };
+    render(<Ngan />);
+    fireEvent.click(await screen.findByRole("button", { name: "Duyệt" }));
+    expect(await screen.findByText("Bạn đã duyệt")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Quyết định của bạn" })).toBeNull();
+    expect(screen.queryByText(/vẫn hoàn tác/)).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Hoàn tác" }));
+    expect(await screen.findByRole("button", { name: "Duyệt" })).toBeTruthy();
   });
 
   it("người gửi chỉ có Rút lại; người ngoài chỉ có chip", async () => {
