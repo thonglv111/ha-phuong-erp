@@ -437,7 +437,7 @@ export function BuocGiaoHang({
   const { token } = useAuth();
   const can = useCan();
   // Bản cài TẮT giao hàng (In Hà Phương): không màn Giao hàng, đơn tự "Xuất hàng" gửi thẳng kho —
-  // xem theo đơn bán, xuất theo ô riêng Xuất hàng (24/12/2026: Kỹ thuật bấm, Kinh doanh không); không còn
+  // xem theo đơn bán, xuất theo ô riêng Xuất hàng (24/12/2026: Trợ lý kinh doanh bấm bằng ô này); không còn
   // yêu cầu nào để sửa / huỷ (kho huỷ phiếu là huỷ theo).
   const tat = useTat();
   const xuat = tat("giao_hang");
@@ -805,7 +805,7 @@ function FormYeuCau({
   const [dangGui, setDangGui] = useState(false);
   const ngayQuaKhu = ngay !== "" && ngay < HOM_NAY;
   const khongCoDiaChi = !coTheoDon && nn.so_dia_chi.length === 0;
-  // Kỹ thuật bấm Xuất hàng thường không có quyền Khách hàng: đừng đưa nút mở màn họ không vào được.
+  // Người bấm Xuất hàng có thể không có quyền Khách hàng: nút mở màn Khách hàng chỉ hiện theo đúng quyền đó.
   const moDuocKhach = useCan()("khach_hang", "read");
 
   const dong = coHang

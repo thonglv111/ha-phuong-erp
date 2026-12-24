@@ -217,7 +217,7 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
     {
       key: "can_request",
       label: "Xuất hàng",
-      hint: "Cho phép bấm Xuất hàng ở đơn đã chốt để gửi đề nghị xuất sang kho. Thường cấp cho Kỹ thuật. Lưu ý: người này cần Xem với phạm vi Tất cả mới thấy đơn của mọi sale.",
+      hint: "Cho phép bấm Xuất hàng ở đơn đã chốt để gửi đề nghị xuất sang kho. Thường cấp cho Trợ lý kinh doanh. Lưu ý: người này cần Xem với phạm vi Tất cả mới thấy đơn của mọi sale.",
     },
     {
       key: "can_approve_exception",

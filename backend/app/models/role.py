@@ -194,7 +194,7 @@ class RolePermission(Base):
     # --- kho (spec-kho-de-nghi §9.1) — 4 quyền chi tiết của module Kho ------------------
     # TẠO ĐỀ NGHỊ nhập/xuất. TÁCH khỏi `can_create` (= lập PHIẾU): người đề nghị không lập
     # phiếu, còn thủ kho lập phiếu nhưng không tự đề nghị cho mình.
-    # Ở dòng `don_hang_ban` (24/12/2026): ô XUẤT HÀNG, gửi đề nghị xuất cho đơn đã chốt (Kỹ thuật bấm).
+    # Ở dòng `don_hang_ban` (24/12/2026): ô XUẤT HÀNG, gửi đề nghị xuất cho đơn đã chốt (Trợ lý kinh doanh bấm).
     can_request: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )

@@ -709,7 +709,8 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             **{k: _full(SCOPE_ALL) for k in KD_MODULE_KEYS},
             "quy_trinh_kinh_doanh": _read(SCOPE_ALL),
             "bao_gia": _full(SCOPE_ALL, can_approve_exception=True),
-            # Xuất hàng là việc của Kỹ thuật, không cấp cho Kinh doanh (24/12/2026).
+            # Ô Xuất hàng dành cho Trợ lý kinh doanh (seed chưa có vai này, quản trị tự tích);
+            # Trưởng phòng, Giám đốc Kinh doanh và Sale không được cấp (24/12/2026).
             "don_hang_ban": {**_full(SCOPE_ALL, can_approve_exception=True), "can_request": False},
             "bao_cao_kinh_doanh": _read(SCOPE_ALL),
             # Xem lệnh SX của MỌI đơn: cùng phạm vi ALL với đơn hàng.

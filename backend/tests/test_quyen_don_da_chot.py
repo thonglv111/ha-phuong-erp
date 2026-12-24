@@ -1,4 +1,4 @@
-"""Đơn hàng bán đã chốt (24/12/2026): Kinh doanh chỉ thao tác lúc nháp. Xuất hàng đi ô `request` (Kỹ thuật),
+"""Đơn hàng bán đã chốt (24/12/2026): Kinh doanh chỉ thao tác lúc nháp. Xuất hàng đi ô `request` (Trợ lý kinh doanh),
 lưu ý sản xuất và hủy đơn đi ô `approve_exception`; đơn thương mại (In Hà Phương) vẫn theo ô Chỉnh sửa."""
 from __future__ import annotations
 
