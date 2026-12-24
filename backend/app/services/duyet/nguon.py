@@ -71,12 +71,16 @@ class ToChuc:
 
     def nguoi_nhan_uy_quyen(self, loai: str, tu: int, chu: int) -> int | None:
         """Người đang được `tu` giao việc loại này. Một bậc; không giao cho chính người đứng tên đơn."""
+        u = self.uy_quyen_cua(loai, tu, chu)
+        return u.den_nguoi_id if u else None
+
+    def uy_quyen_cua(self, loai: str, tu: int, chu: int):
         nhan = None
         for u in self._uy_quyen:
             if u.tu_nguoi_id != tu or (u.cac_loai is not None and loai not in u.cac_loai):
                 continue
             if u.den_nguoi_id != chu and self.con_lam(u.den_nguoi_id):
-                nhan = u.den_nguoi_id
+                nhan = u
         return nhan
 
     # --- Trưởng theo cây phòng ban (qt-mold `organization/tree.ts`), bỏ hẳn phó ------------------

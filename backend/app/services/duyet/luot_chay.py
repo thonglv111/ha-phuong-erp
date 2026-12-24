@@ -15,6 +15,7 @@ from ...models.user import User
 from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.duyet_repo import VIEC_MO, DuyetRepository
 from . import may, so_do
+from .che import che_duong, che_so_do
 from .chung import (GIO_VN, bay_gio, dong_con_tro, iso, loai_cua, loai_dang_bat, ma_so, mo_con_tro, utc,
                     xem_duoc)
 from .dang_ky import BanGhiDuyet, LoaiDuyet, LoiDuyet
@@ -429,9 +430,8 @@ def chi_tiet_luot(db: Session, user: User, chu: str) -> dict:
         "run": _dong_luot_chay(x, xet.viec.get(x.id, []), to_chuc, bat, xet.ket(x)),
         "flow": {"id": None if x.luong_id is None else str(x.luong_id), "title": x.ten_luong,
                  "version": x.anh_chup["flow"]["version"]},
-        "graph": ban.so_do if ban else None,
-        "route": {"nodes": duong["nodes"], "choices": duong["choices"],
-                  "values": {k: v for k, v in duong["values"].items() if k not in an}} if duong else None,
+        "graph": che_so_do(ban.so_do if ban else None, an, {i: t for i, t, _c, _h in repo.cay_phong()}),
+        "route": che_duong(duong, an),
         "levels": [{
             "index": b["index"], "node": b["node"], "after": b["after"], "title": b["title"], "status": b["status"],
             "skipReason": b.get("skipReason"), "returnTo": b["returnTo"], "returnStep": b.get("returnStep"),

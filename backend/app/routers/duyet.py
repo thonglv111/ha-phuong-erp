@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import CurrentUser, require_permission
 from ..models.user import User
-from ..services.duyet import cau_hinh, luot_chay
+from ..services.duyet import cau_hinh, duong_di, luot_chay
 from ..services.duyet.dang_ky import LoiDuyet
 
 MODULE = "quy_trinh_duyet"
@@ -59,6 +59,12 @@ class Thu(BaseModel):
     values: dict[str, Any] | None = None
     documentId: str | None = None
     rejectAt: str | None = None
+
+
+class XemTruoc(BaseModel):
+    type: str
+    id: str | None = None
+    values: dict[str, Any] | None = None
 
 
 class LamViec(BaseModel):
@@ -214,6 +220,16 @@ def lam_viec(task_id: str, action: str, than: LamViec, db: Db, user: CurrentUser
 @router.get("/documents/{type}/{id}/progress")
 def tien_trinh(type: str, id: str, db: Db, user: CurrentUser):
     return luot_chay.tien_trinh(db, user, type, id)
+
+
+@router.get("/documents/{type}/{id}/road")
+def duong_chung_tu(type: str, id: str, db: Db, user: CurrentUser):
+    return duong_di.duong_chung_tu(db, user, type, id)
+
+
+@router.post("/route/preview")
+def xem_truoc(than: XemTruoc, db: Db, user: CurrentUser):
+    return duong_di.xem_truoc(db, user, than.type, than.id, than.values or {})
 
 
 @router.get("/documents/{type}/{id}/summary")

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from ...models.duyet import DuyetLuot, DuyetViec
 from ...models.user import User
 from ...repositories.duyet_repo import VIEC_MO, DuyetRepository
-from . import dang_ky, so_do, thong_bao
+from . import dang_ky, so_do, thong_bao, thay_doi
 from .dang_ky import BanGhiDuyet, LoaiDuyet, LoiDuyet
 from .nguon import ToChuc
 
@@ -315,13 +315,21 @@ def _buoc_cua_luot(nut: dict, index: int, after: list[int], thanh_vien: list[int
     }
 
 
-def _lap_duong(to_chuc: ToChuc, ban_ghi: BanGhiDuyet, chu: int, luong: dict,
-               truoc: DuyetLuot | None, tiep_tu: int | None) -> tuple[list[dict], dict]:
+def _vuong(bao: list | None, code: str, cau: str, **o_dau) -> None:
+    """Gửi thật thì ném; xem trước thì ghi lại để liệt kê."""
+    if bao is None:
+        raise LoiDuyet(code, cau)
+    bao.append({"code": code, "message": cau, **o_dau})
+
+
+def _lap_duong(to_chuc: ToChuc, ban_ghi: BanGhiDuyet, chu: int, luong: dict, truoc: DuyetLuot | None,
+               tiep_tu: int | None, bao: list | None) -> tuple[list[dict], dict]:
     """Đường của một chứng từ và người duyệt từng bước. `tiep_tu`: giữ các bước đã qua của vòng trước."""
     duong = so_do.duong_di(luong, ban_ghi.gia_tri, to_chuc.trong_phong)
     tu_choi = duong.get("refused")
     if tu_choi:
-        raise LoiDuyet("APPROVAL_REFUSED", tu_choi.get("message") or "Quy trình không cho gửi chứng từ này.")
+        _vuong(bao, "APPROVAL_REFUSED", tu_choi.get("message") or "Quy trình không cho gửi chứng từ này.",
+               node=tu_choi["node"])
     giu: dict[int, dict] = {}
     lam_lai = None
     if tiep_tu is not None:
@@ -349,13 +357,44 @@ def _lap_duong(to_chuc: ToChuc, ban_ghi: BanGhiDuyet, chu: int, luong: dict,
             continue
         thanh_vien = to_chuc.nguoi_cua_buoc(nut, ban_ghi, chu)
         if not thanh_vien and nut["whenEmpty"] == "error":
-            raise LoiDuyet("APPROVERS_NOT_FOUND", f"Bước “{nut['title']}” không tìm được người duyệt.")
+            _vuong(bao, "APPROVERS_NOT_FOUND", f"Bước “{nut['title']}” không tìm được người duyệt.",
+                   level=i, node=nut["id"])
         buoc.append(_buoc_cua_luot(nut, i, e["after"], thanh_vien, tra_ve))
     for nhom in duong["parallels"]:
         trong = buoc[nhom["from"]:nhom["to"]]
         if trong and nhom["whenAllEmpty"] == "error" and all(b.get("skipReason") == "empty" for b in trong):
-            raise LoiDuyet("APPROVERS_NOT_FOUND", "Không nhánh song song nào tìm được người duyệt.")
+            _vuong(bao, "APPROVERS_NOT_FOUND", "Không nhánh song song nào tìm được người duyệt.",
+                   node=nhom.get("node"))
     return buoc, {**duong["route"], **({"restartReason": lam_lai} if lam_lai else {})}
+
+
+def _tiep_tu(x: DuyetLuot | None) -> int | None:
+    """Bước gửi lại thì đi tiếp từ đó, khi bước đã trả chọn "duyệt tiếp"."""
+    if not x or x.trang_thai != "returned" or x.buoc_tra_ve is None:
+        return None
+    return x.buoc_tra_ve if x.anh_chup["levels"][x.buoc_tra_ve]["resubmit"] == "resume" else None
+
+
+def lap_ke_hoach(repo: DuyetRepository, to_chuc: ToChuc, loai: LoaiDuyet, ban_ghi: BanGhiDuyet, chu: int,
+                 truoc: DuyetLuot | None, ban, *, ban_cu: dict | None = None,
+                 bao: list | None = None) -> tuple[list[dict], dict, object]:
+    """Các bước, đường đã đi và bản luồng dùng. Gửi duyệt và xem trước cùng gọi hàm này.
+
+    Vòng "duyệt tiếp" giữ bản luồng của vòng trước. `bao` là danh sách thì chỗ vướng được ghi vào đó.
+    """
+    tu = _tiep_tu(truoc)
+    dung = None
+    if tu is not None and truoc.luong_ban_id:
+        dung = (ban_cu if ban_cu is not None else repo.cac_ban([truoc.luong_ban_id])).get(truoc.luong_ban_id)
+    if dung is None:
+        tu, dung = None, ban
+    buoc, duong = _lap_duong(to_chuc, ban_ghi, chu, dung.so_do, truoc, tu, bao)
+    return buoc, duong, dung
+
+
+def _anh_chup_dong(db: Session, loai: LoaiDuyet, obj, ban_ghi: BanGhiDuyet) -> dict:
+    return {"header": so_do.gia_tri_json(ban_ghi.gia_tri),
+            "lines": [so_do.gia_tri_json(d) for d in loai.dong(db, obj)]}
 
 
 def _lap_ho(c: _Chay, actor_id: int) -> None:
@@ -385,25 +424,17 @@ def _gui(db: Session, loai: LoaiDuyet, objs: dict, ban_ghi: dict[int, BanGhiDuye
         return dict.fromkeys(ids)
     luong, ban = dang_chay
     to_chuc = ToChuc(repo, _bay_gio())
-
-    def tiep_tu(x: DuyetLuot | None) -> int | None:
-        if not x or x.trang_thai != "returned" or x.buoc_tra_ve is None:
-            return None
-        return x.buoc_tra_ve if x.anh_chup["levels"][x.buoc_tra_ve]["resubmit"] == "resume" else None
-
-    ban_cu = repo.cac_ban([x.luong_ban_id for x in truoc.values() if tiep_tu(x) is not None and x.luong_ban_id])
+    ban_cu = repo.cac_ban([x.luong_ban_id for x in truoc.values() if _tiep_tu(x) is not None and x.luong_ban_id])
     moi: list[DuyetLuot] = []
     for i in ids:
         bg, cu = ban_ghi[i], truoc.get(i)
         chu = bg.dung_ten_id or actor.id
-        tu = tiep_tu(cu)
-        dung = ban_cu.get(cu.luong_ban_id) if tu is not None else None
-        if dung is None:
-            tu, dung = None, ban
-        buoc, duong = _lap_duong(to_chuc, bg, chu, dung.so_do, cu, tu)
+        buoc, duong, dung = lap_ke_hoach(repo, to_chuc, loai, bg, chu, cu, ban, ban_cu=ban_cu)
         anh = {"chu": chu, "levels": buoc, "flow": {"version": dung.so_ban}}
         if loi_nhan and loi_nhan.strip():
             anh["message"] = loi_nhan.strip()[:500]
+        if cu and (tra := cu.anh_chup.get("returned")):
+            anh["changes"] = thay_doi.thay_doi(tra["snapshot"], _anh_chup_dong(db, loai, objs[i], bg))
         moi.append(dict(
             loai=loai.khoa, ban_ghi_id=i, vong=cu.vong + 1 if cu else 1, so=bg.so, luong_id=luong.id,
             luong_ban_id=dung.id, ten_luong=loai.ten, anh_chup=anh, duong_di=duong, trang_thai="running",
@@ -551,7 +582,7 @@ def quyet(db: Session, viec_id: int, *, actor: User, duyet: bool, y_kien: str | 
         c.anh["returned"] = {
             "byId": actor.id, "at": c.luc.isoformat(), "reason": y_kien,
             "lineIds": list(dict.fromkeys(line_ids or [])),
-            "snapshot": {"header": so_do.gia_tri_json(bg.gia_tri), "lines": c.loai.dong(db, c.obj)},
+            "snapshot": _anh_chup_dong(db, c.loai, c.obj, bg),
         }
     _quyet_dinh(c, v, b, duyet, y_kien, tra_ve)
     return _xong_viec(c)

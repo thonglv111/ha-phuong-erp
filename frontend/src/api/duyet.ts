@@ -215,6 +215,8 @@ export interface ThayNguoiXemTruoc {
   steps: readonly { type: string; node: string; title: string }[];
   tasks: number;
   taskTypes: readonly string[];
+  /** Người đang duyệt cùng loại, nhiều việc chờ xếp trước: gợi ý người thay. */
+  peers: readonly { id: string; name: string | null }[];
 }
 export interface NguoiKhoa { userId: string; name: string }
 
@@ -314,4 +316,140 @@ export const duyetApi = {
 export function maLoiDuyet(e: unknown): string | null {
   const d = (e as { detail?: { code?: unknown } } | null)?.detail;
   return d && typeof d.code === "string" ? d.code : null;
+}
+
+// --- Đường đi của chứng từ (gói C và K dựng màn trên các câu trả lời này) ------------------------
+
+export interface NguoiTen { id: string; name: string | null }
+
+/** Sơ đồ gửi kèm chứng từ: trường bị che thì mốc rỗng, nhánh không có tên. `names`: tên phòng mà điều kiện so với. */
+export type SoDoChungTu = import("../lib/so-do-duyet/index.ts").FlowGraph & { names: Record<string, string> };
+
+export interface DuongDaDi {
+  nodes: readonly string[];
+  choices: Record<string, string>;
+  values: Record<string, unknown>;
+  restartReason?: "pathChanged";
+}
+
+export interface DoiTruong { field: string; from: unknown; to: unknown }
+
+/** Người gửi đã sửa gì sau vòng bị trả. */
+export interface PhanDaSua {
+  fields: readonly DoiTruong[];
+  lines: readonly {
+    table: "lines";
+    lineId: string;
+    previousLineId?: string;
+    position: number;
+    kind: "added" | "removed" | "changed";
+    fields: readonly DoiTruong[];
+  }[];
+  /** Mã dòng ở vòng bị trả → mã dòng mới, để dấu "cần sửa" đi theo dòng. */
+  matched: Record<string, string>;
+}
+
+export interface NhiemVuTrenDuong {
+  taskId: string;
+  pass: number;
+  assignee: NguoiTen | null;
+  kind: string;
+  parentId: string | null;
+  addedBy: NguoiTen | null;
+  delegatedFrom: NguoiTen | null;
+  status: string;
+  auto: string | null;
+  comment: string | null;
+  dueAt: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+}
+
+export interface BuocTrenDuong {
+  index: number;
+  key: string;
+  node: string;
+  after: readonly number[];
+  title: string;
+  status: "waiting" | "active" | "passed" | "rejected" | "skipped" | "carried";
+  skipReason: "condition" | "empty" | null;
+  pass: number;
+  groups: readonly {
+    index: number;
+    title: null;
+    mode: string;
+    quorum: number | null;
+    status: "open" | "passed" | "rejected" | "skipped";
+    members: readonly NguoiTen[];
+  }[];
+  tasks: readonly NhiemVuTrenDuong[];
+}
+
+export interface VongDuyet {
+  runId: string;
+  round: number;
+  flowTitle: string | null;
+  flowVersion: number;
+  status: string;
+  submitter: NguoiTen | null;
+  submittedAt: string;
+  endedAt: string | null;
+  currentLevel: number | null;
+  active: readonly number[];
+  levels: readonly BuocTrenDuong[];
+}
+
+export interface VongTrenDuong extends VongDuyet {
+  message: string | null;
+  returned: { reason: string; lineIds: readonly string[]; at: string; by: NguoiTen } | null;
+  changes: PhanDaSua | null;
+  graph: SoDoChungTu | null;
+  route: DuongDaDi | null;
+}
+
+/** `GET /documents/{type}/{id}/road`, vòng mới nhất trước. `work`, `pending`, `next` rỗng tới khi có việc sau duyệt. */
+export interface DuongChungTu {
+  rounds: readonly VongTrenDuong[];
+  work: readonly never[];
+  pending: readonly never[];
+  next: readonly never[];
+}
+
+export interface NguoiTrenDuong extends NguoiTen {
+  unit: { id: string; title: string; head: boolean } | null;
+}
+
+/** `POST /route/preview` thân `{type, id?, values?}`. */
+export interface XemTruocDuong {
+  submitter: NguoiTrenDuong;
+  /** Null khi loại này không có luồng đang bật: gửi là xong. */
+  approval: {
+    flow: { id: string; title: string; version: number; versionId: string };
+    target: "review" | "approved";
+    steps: readonly {
+      index: number;
+      node: string;
+      title: string;
+      after: readonly number[];
+      status: "waiting" | "skipped" | "error";
+      reason: "condition" | "empty" | null;
+      error: { code: string; message: string; unit: { id: string; title: string } | null } | null;
+      groups: readonly {
+        mode: string;
+        quorum: number | null;
+        members: readonly (NguoiTrenDuong & { delegate: (NguoiTrenDuong & { until: string }) | null })[];
+      }[];
+      dueAfterHours: number | null;
+      returnTo: string;
+      resubmit: "restart" | "resume";
+    }[];
+    graph: SoDoChungTu;
+    route: DuongDaDi;
+  } | null;
+  /** Gửi duyệt lúc này sẽ bị từ chối. */
+  blocked: boolean;
+  problems: readonly { code: string; message: string; node: string | null }[];
+  downstream: readonly never[];
+  /** Đổi một trường trong số này thì hỏi lại đường. */
+  fields: readonly string[];
 }

@@ -56,6 +56,8 @@ class LoaiDuyet:
     truong_tien: str | None = None
     tra_ve_nguoi_lap: bool = False
     tat_ca_hoac_khong: bool = False
+    #: Cột tiền của `dong()`: người bị che trường tiền đầu phiếu thì các cột này cũng bị bỏ.
+    cot_tien_dong: tuple[str, ...] = ()
 
     def dang_bat(self) -> bool:
         return True
@@ -104,6 +106,10 @@ class LoaiDuyet:
     def xem_duoc_nhieu(self, db, user, ids: list[int]) -> set[int]:
         """Trong các mã này, chứng từ người này đọc được. Danh sách gọi hàm này: loại thật viết lại thành một câu."""
         return {i for i in ids if (o := self.doc_dong(db, i)) is not None and self.xem_duoc(db, user, o)}
+
+    def lap_duoc(self, db, user) -> bool:
+        """Người này lập được chứng từ loại này: được xem trước đường đi khi chưa lưu."""
+        return False
 
     def dong(self, db, obj) -> list[dict]:
         """Dòng hàng `{id, ten, ...}`, để tick dòng cần sửa và so lần gửi sau."""

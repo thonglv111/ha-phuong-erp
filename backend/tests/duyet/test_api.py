@@ -35,6 +35,15 @@ class LoaiApi(LoaiThu):
         return set(self.an)
 
     cam: set = frozenset()
+    hang: dict = {}
+    cot_tien_dong = ("don_gia",)
+
+    def dong(self, db, obj):
+        return self.hang.get(obj.id, [])
+
+    def lap_duoc(self, db, user):
+        return user.name != "api_la"
+
 
     def xem_duoc(self, db, user, obj):
         return user.name not in ("api_la", "api_xem") and obj.id not in self.cam
