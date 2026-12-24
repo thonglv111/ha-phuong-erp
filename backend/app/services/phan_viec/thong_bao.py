@@ -29,6 +29,7 @@ TRA = "phan_viec_tra"
 CHIA_LAI = "phan_viec_chia_lai"
 THU_LAI = "phan_viec_thu_lai"
 HUY = "phan_viec_huy"
+VE_HANG = "phan_viec_ve_hang"
 HAN_CHIA = "phan_viec_qua_han_chia"
 HAN_LAM = "phan_viec_qua_han"
 LEN_TREN = "phan_viec_bao_tren"
@@ -54,13 +55,39 @@ def im_lang(db: Session) -> Iterator[None]:
         db.info[IM] = truoc
 
 
+def _cat(chu: str, duoi: str = "") -> str:
+    cho = 64 - len(duoi)
+    return (chu if len(chu) <= cho else chu[:cho - 1] + "…") + duoi
+
+
 def ma_tin(v: PhanViec, ly_do: str | None = None) -> str:
-    duoi = f"#{v.id}"
     chu = f"{khau_theo_khoa(v.khau).ten} {v.nguon_so}"
     if ly_do:
         chu += f", lý do: {ly_do}"
-    cho = 64 - len(duoi)
-    return (chu if len(chu) <= cho else chu[:cho - 1] + "…") + duoi
+    return _cat(chu, f"#{v.id}")
+
+
+def _tin_ve_hang(repo: PhanViecRepository, ve: list[tuple[PhanViec, int]]) -> list[tuple[str, set[int], str]]:
+    """Việc của người nghỉ quay về hàng: mỗi người nhận một tin cho mỗi người vừa nghỉ, nhiều việc thì gộp.
+    Hàng ai rảnh thì nhận báo cả vai lẫn người chia (như `enqueue` của bản gốc)."""
+    gom: dict[tuple[int, int], list[PhanViec]] = {}
+    for v, cu in ve:
+        _, ai = _nguoi_cho(repo, v)
+        if v.hang_cho != CACH_CHIA and v.vai_id is not None:
+            ai = ai | repo.nguoi_chia(v.vai_id)
+        for nguoi in ai - {None, cu}:
+            gom.setdefault((nguoi, cu), []).append(v)
+    ten = repo.ten_nguoi([cu for _, cu in gom])
+    ds = []
+    for (nguoi, cu), viec in sorted(gom.items(), key=lambda x: x[0]):
+        ai_nghi = ten.get(cu, "người đã xóa")
+        if len(viec) == 1:
+            v = viec[0]
+            ma = _cat(f"{khau_theo_khoa(v.khau).ten} {v.nguon_so} của {ai_nghi}", f"#{v.id}")
+        else:
+            ma = _cat(f"{len(viec)} việc của {ai_nghi}")
+        ds.append((VE_HANG, {nguoi}, ma))
+    return ds
 
 
 def _nguoi_cho(repo: PhanViecRepository, v: PhanViec) -> tuple[str, set[int]]:
@@ -82,11 +109,16 @@ def _ghi(db: Session, ds: list[tuple[str, set[int], str]], actor_id: int | None)
 
 
 def theo_vet(db: Session, vet: list, actor_id: int | None) -> None:
-    """Tin của những lần việc đổi chỗ vừa ghi lịch sử: `vet` là `(việc, hành động, người cũ, lý do)`."""
+    """Tin của những lần việc đổi chỗ vừa ghi lịch sử: `vet` là `(việc, hành động, người cũ, lý do, người
+    nêu trong dòng lịch sử)`."""
     if db.info.get(IM):
         return
-    repo, ds = PhanViecRepository(db), []
-    for v, hanh_dong, cu, ly_do in vet:
+    repo, ds, ve = PhanViecRepository(db), [], []
+    for v, hanh_dong, cu, ly_do, neu in vet:
+        if hanh_dong == VE_HANG:  # người nêu là người không còn nhận được việc
+            if v.trang_thai == VIEC_CHO and neu:
+                ve.append((v, neu[0]))
+            continue
         if hanh_dong in ("phan_viec_tach", "phan_viec_nhan", "phan_viec_xong"):
             continue
         if hanh_dong == "phan_viec_huy":
@@ -106,7 +138,7 @@ def theo_vet(db: Session, vet: list, actor_id: int | None) -> None:
             ds.append((TRA, ai, ma_tin(v, ly_do)))
         else:
             ds.append((loai, ai, ma_tin(v)))
-    _ghi(db, ds, actor_id)
+    _ghi(db, ds + _tin_ve_hang(repo, ve), actor_id)
 
 
 # --- lượt quét -------------------------------------------------------------------------------------

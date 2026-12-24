@@ -159,7 +159,44 @@ def test_quet_dua_viec_cua_nguoi_nghi_ve_hang_va_do_lai(client, monkeypatch):
     moc = len(_tin())
     _quet()
     assert (_mot("lap_don_ban", bid).trang_thai, goi) == (VIEC_CHO, [1])
-    assert _tin()[moc:] == [("phan_viec_cho_chia", n["truong"])]
+    assert _tin()[moc:] == [("phan_viec_ve_hang", n["truong"])]
+    ma = _ma("phan_viec_ve_hang")
+    assert chuong_thong_bao.cau_cua("phan_viec", "phan_viec_ve_hang", ma).startswith(
+        "Việc quay về hàng chờ: Lập đơn hàng bán BG-TB-6 của ")
+    assert chuong_thong_bao._dich("phan_viec", ma, {}, "phan_viec_ve_hang").params == {"workItem": v.id}
+
+
+def _ma(loai: str) -> str:
+    with SessionLocal() as db:
+        return db.scalars(select(ModuleNotification.source_code)
+                          .where(ModuleNotification.event_type == loai)).one()
+
+
+def test_nguoi_nghi_giu_nhieu_viec_thi_nguoi_chia_nhan_mot_tin_gop(client):
+    n = _ban()
+    for so in ("BG-TB-7", "BG-TB-8"):
+        v = _mot("lap_don_ban", _bao_gia(so))
+        _lam(may.chia, v.id, n["truong"], n["a"])
+    with SessionLocal() as db:
+        db.connection().exec_driver_sql(f"UPDATE users SET is_active = 0 WHERE id = {n['a']}")
+        db.commit()
+    moc = len(_tin())
+    _quet()
+    assert _tin()[moc:] == [("phan_viec_ve_hang", n["truong"])]
+    cau = chuong_thong_bao.cau_cua("phan_viec", "phan_viec_ve_hang", _ma("phan_viec_ve_hang"))
+    assert cau.startswith("Việc quay về hàng chờ: 2 việc của ")
+
+
+def test_viec_o_hang_ai_ranh_quay_ve_thi_bao_ca_vai_va_nguoi_chia(client):
+    n = _ban(CACH_AI_RANH)
+    v = _mot("lap_don_ban", _bao_gia("BG-TB-9"))
+    _lam(may.nhan, v.id, n["a"])
+    with SessionLocal() as db:
+        db.connection().exec_driver_sql(f"UPDATE users SET is_active = 0 WHERE id = {n['a']}")
+        db.commit()
+    moc = len(_tin())
+    _quet()
+    assert _tin_moi(moc) == {("phan_viec_ve_hang", n["b"]), ("phan_viec_ve_hang", n["truong"])}
 
 
 def test_xong_ngay_trong_cung_lan_luu_thi_khong_co_viec_va_khong_tin(client):

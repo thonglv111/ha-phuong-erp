@@ -77,7 +77,7 @@ class _May:
             {"actor_user_id": ai, "action": hanh_dong, "target": f"phan_viec:{v.id}",
              "detail": mau.format(*(ten.get(i, "người đã xóa") for i in ds))}
             for v, hanh_dong, mau, ds, _cu, _ly_do in self._vet])
-        thong_bao.theo_vet(self.db, [(x[0], x[1], x[4], x[5]) for x in self._vet], ai)
+        thong_bao.theo_vet(self.db, [(x[0], x[1], x[4], x[5], x[3]) for x in self._vet], ai)
         self._vet.clear()
 
     def _noi_toi(self, v: PhanViec) -> tuple[str, list[int]]:

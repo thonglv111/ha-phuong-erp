@@ -84,6 +84,7 @@ NHAN_LOAI: dict[str, str] = {
     "phan_viec_tra": "Việc bị trả lại: {ma}",
     "phan_viec_chia_lai": "Việc đã chuyển cho người khác: {ma}",
     "phan_viec_thu_lai": "Việc được thu lại: {ma}",
+    "phan_viec_ve_hang": "Việc quay về hàng chờ: {ma}",
     "phan_viec_huy": "Việc đã hủy: {ma}",
     "phan_viec_qua_han_chia": "Việc quá hạn chia: {ma}",
     "phan_viec_qua_han": "Việc quá hạn: {ma}",
