@@ -267,3 +267,27 @@ def test_so_cong_va_phep_ra_nhu_ghi_thang_truoc_day(client, loai_don):
         def phep(db, eid):
             return sum(x.days for x in LeaveRepository(db).list_for_quota(eid, loai, THU_HAI.year))
         assert _db(lambda db: phep(db, moi)) == _db(lambda db: phep(db, cu)) == 1
+
+
+def test_doc_mot_don_theo_quyen(client):
+    """Ngăn chi tiết đọc một đơn: người trong phạm vi đọc được, đơn không có thì 404."""
+    token = _admin_token(client)
+    h = {"Authorization": f"Bearer {token}"}
+    loai = _make_type(client, token)
+    eid = _link_admin_employee(client, token)
+
+    def dung(db):
+        ngay = date(2027, 4, 5)
+        a = LeaveRepository(db).create_request(employee_id=eid, leave_type_id=loai, start_date=ngay,
+                                               end_date=ngay, days=1, status="approved")
+        b = OvertimeRepository(db).create_request(employee_id=eid, work_date=ngay, from_minute=1080,
+                                                  to_minute=1200, status="approved")
+        c = LateEarlyRepository(db).create_request(employee_id=eid, work_date=ngay, from_minute=480,
+                                                   to_minute=540, status="approved")
+        return a.id, b.id, c.id
+    for duong, ma in zip(("leaves", "overtime", "late-early"), _db(dung)):
+        r = client.get(f"/api/{duong}/{ma}", headers=h)
+        assert r.status_code == 200 and r.json()["id"] == ma, r.text
+        assert client.get(f"/api/{duong}/999999", headers=h).status_code == 404
+    assert client.get("/api/leaves/me", headers=h).status_code == 200
+

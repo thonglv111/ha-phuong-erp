@@ -48,6 +48,7 @@ from ..schemas.late_early import (
     LateEarlySummaryOut,
     MyLateEarlyOut,
 )
+from ..services.duyet.loai._don_nhan_su import duoc_xem
 from ..services.thong_bao_man import bao
 from ..services.late_early_service import (
     KIEU_VANG,
@@ -403,4 +404,15 @@ def cancel(request_id: int, svc: Service, employees: Employees, leaves: Leaves,
     except LateEarlyError as exc:
         _raise(exc)
     _notify_pending_changed()
+    return _resolve(employees, leaves, [r])[0]
+
+
+# Đứng CUỐI tệp: khai sớm hơn thì "/{request_id}" nuốt mất các đường GET có tên.
+@router.get("/{request_id}", response_model=LateEarlyRequestOut)
+def get_one(request_id: int, svc: Service, employees: Employees, leaves: Leaves,
+    user: SelfUser) -> LateEarlyRequestOut:
+    """Một đơn cho ngăn chi tiết (mở từ Hộp thư, Công việc, hay bấm dòng)."""
+    if not duoc_xem(employees.db, user, "di_muon", request_id):
+        raise HTTPException(status_code=404, detail="Không tìm thấy đơn.")
+    r = svc.late_early.get_request(request_id)
     return _resolve(employees, leaves, [r])[0]

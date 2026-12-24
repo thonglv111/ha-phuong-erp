@@ -50,6 +50,7 @@ from ..schemas.overtime import (
     OvertimeRosterOut,
     OvertimeSummaryOut,
 )
+from ..services.duyet.loai._don_nhan_su import duoc_xem
 from ..services.thong_bao_man import bao
 from ..services.overtime_service import (
     NoLinkedEmployee,
@@ -483,4 +484,15 @@ def quyet_xin_huy(yc_id: int, body: QuyetXinHuyIn, svc: Service, employees: Empl
     except OvertimeError as exc:
         _raise(exc)
     _notify_decision(r, employees, "huy_dong_y" if body.dong_y else "huy_giu_nguyen", user.id)
+    return _resolve(employees, [r], svc)[0]
+
+
+# Đứng CUỐI tệp: khai sớm hơn thì "/{request_id}" nuốt mất các đường GET có tên.
+@router.get("/{request_id}", response_model=OvertimeRequestOut)
+def get_one(request_id: int, svc: Service, employees: Employees,
+    user: SelfUser) -> OvertimeRequestOut:
+    """Một đơn cho ngăn chi tiết (mở từ Hộp thư, Công việc, hay bấm dòng)."""
+    if not duoc_xem(employees.db, user, "tang_ca", request_id):
+        raise HTTPException(status_code=404, detail="Không tìm thấy đơn.")
+    r = svc.get_request(request_id)
     return _resolve(employees, [r], svc)[0]

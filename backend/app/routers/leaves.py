@@ -48,6 +48,7 @@ from ..schemas.leave import (
     LeaveTypesOut,
     MyLeaveOut,
 )
+from ..services.duyet.loai._don_nhan_su import duoc_xem
 from ..services.thong_bao_man import bao
 from ..services.leave_service import (
     LeaveError,
@@ -499,3 +500,14 @@ def bulk_reject(body: LeaveBulkRejectIn, svc: Service, employees: Employees, aut
         if r is not None:
             _notify_decision(r, employees, "rejected", user.id)
     return LeaveBulkResultOut(**res)
+
+
+# Đứng CUỐI tệp: khai sớm hơn thì "/{request_id}" nuốt mất các đường GET có tên.
+@router.get("/{request_id}", response_model=LeaveRequestOut)
+def get_one(request_id: int, svc: Service, employees: Employees,
+    user: SelfUser) -> LeaveRequestOut:
+    """Một đơn cho ngăn chi tiết (mở từ Hộp thư, Công việc, hay bấm dòng)."""
+    if not duoc_xem(employees.db, user, "nghi_phep", request_id):
+        raise HTTPException(status_code=404, detail="Không tìm thấy đơn.")
+    r = svc.get_request(request_id)
+    return _resolve(svc, employees, [r])[0]

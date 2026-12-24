@@ -18,7 +18,8 @@ from ....repositories.employee_repo import EmployeeRepository
 from ....repositories.rbac_repo import RoleRepository
 from ...rbac_service import AuthorizationService
 from ...thong_bao_man import sau_commit
-from .. import may
+from .. import dang_ky, may
+from ..chung import xem_duoc
 from ..dang_ky import BanGhiDuyet, LoaiDuyet, LoiDuyet
 
 TRANG_THAI_DON = {
@@ -235,6 +236,14 @@ class LoaiXinHuy(LoaiDonNhanSu):
 
     def trang_thai(self):
         return TRANG_THAI_HUY
+
+
+# --- Đọc một đơn cho ngăn chi tiết -----------------------------------------------------------------
+
+def duoc_xem(db: Session, user, khoa: str, ban_ghi_id: int) -> bool:
+    """Người đứng tên, người lập, người từng giữ việc duyệt, hoặc vai xem được đơn trong phạm vi."""
+    loai = dang_ky.lay(khoa)
+    return loai.doc_dong(db, ban_ghi_id) is not None and ban_ghi_id in xem_duoc(db, user, loai, [ban_ghi_id])
 
 
 # --- Cửa của ba service đơn -------------------------------------------------------------------------
