@@ -15,12 +15,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import CurrentUser, get_authorization_service, require_permission
+from ..deps import CurrentUser, get_authorization_service, get_purchase_service, require_permission
+from ..models.role import SCOPE_OWN
 from ..models.user import User
+from ..repositories.order_repo import OrderRepository
 from ..repositories.phan_viec_repo import PhanViecRepository
+from ..repositories.stock_request_repo import StockRequestRepository
 from ..services.rbac_service import AuthorizationService
-from ..services.duyet import luot_chay
+from ..services.duyet import dang_ky, luot_chay
+from ..services.duyet.chung import xem_duoc
+from ..services.purchase_service import PurchaseForbidden, PurchaseNotFound, PurchaseService
+from ..services.quyen_loai_chung_tu import module_cua_don_id
 from ..services.phan_viec import cau_hinh, may, xem
+from .kho_request import _require_visible
 
 MODULE = "quy_trinh_duyet"
 
@@ -119,6 +126,44 @@ def danh_sach(db: Db, user: CurrentUser, authz: Quyen, view: str = "mine", unitI
 @router.get("/items/{item_id}")
 def mot_viec(item_id: int, db: Db, user: CurrentUser, authz: Quyen):
     return xem.mot_viec(db, user, authz, item_id)
+
+
+def _phai_xem_duoc(db: Session, user: User, authz: AuthorizationService, mua: PurchaseService, loai: str,
+                   ban_ghi_id: int) -> None:
+    """Theo đúng cửa đọc của từng loại chứng từ; không xem được thì 404 như không có."""
+    duoc = False
+    if loai in ("bao_gia", "don_mua_hang"):
+        duoc = ban_ghi_id in xem_duoc(db, user, dang_ky.lay(loai), [ban_ghi_id])
+    elif loai == "dot_nhan_hang":
+        po = PhanViecRepository(db).don_cua_dot(ban_ghi_id)
+        duoc = po is not None and po in xem_duoc(db, user, dang_ky.lay("don_mua_hang"), [po])
+    elif loai == "don_hang_ban":
+        repo = OrderRepository(db)
+        don = repo.get_with_lines(ban_ghi_id)
+        if don is not None:
+            module = module_cua_don_id(db, ban_ghi_id)
+            duoc = authz.can(user, module, "read") and repo.can_access(
+                order=don, scope=authz.scope_for(user, module) or SCOPE_OWN, actor=user)
+    elif loai == "yeu_cau_mua_hang":
+        try:
+            mua.get_department_request(ban_ghi_id, actor=user)
+            duoc = True
+        except (PurchaseNotFound, PurchaseForbidden):
+            pass
+    elif loai == "yeu_cau_kho":
+        yc = StockRequestRepository(db).get_with_lines(ban_ghi_id)
+        if yc is not None and authz.can(user, "kho", "read"):
+            _require_visible(db, yc, user, authz)
+            duoc = True
+    if not duoc:
+        raise may.LoiPhanViec("khong_thay", "Không thấy chứng từ này.")
+
+
+@router.get("/documents/{type}/{id}")
+def viec_cua_chung_tu(type: str, id: int, db: Db, user: CurrentUser, authz: Quyen,
+                      mua: Annotated[PurchaseService, Depends(get_purchase_service)]):
+    _phai_xem_duoc(db, user, authz, mua, type, id)
+    return xem.cua_chung_tu(db, user, authz, type, id)
 
 
 @router.get("/units/{unit_id}/candidates")

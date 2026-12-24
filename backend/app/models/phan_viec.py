@@ -91,6 +91,9 @@ class PhanViecSo(Base):
     con: Mapped[float] = mapped_column(Numeric(18, 4), nullable=False, default=0)
     #: Chỉ khâu có tiền; router chỉ trả cho người xem được chứng từ phải lập.
     tien: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    #: Đã làm, và đơn vị khi mọi món cùng một đơn vị (mg 0540).
+    da: Mapped[float | None] = mapped_column(Numeric(18, 4), nullable=True)
+    don_vi: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
 class PhanViecDoLai(Base):

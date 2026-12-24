@@ -22058,3 +22058,18 @@ def _migrate_quy_trinh_duyet(db: Session) -> None:
 
 
 MIGRATIONS.append(("0538_quy_trinh_duyet", _migrate_quy_trinh_duyet))
+
+
+def _migrate_phan_viec_so_da_lam(db: Session) -> None:
+    """0540 (25/12/2026) — `phan_viec_so.da` (đã làm) và `don_vi`. DB chưa có bảng thì `create_all` dựng đủ
+    cột. Idempotent."""
+    if "phan_viec_so" not in set(inspect(db.get_bind()).get_table_names()):
+        return
+    co = {c["name"] for c in inspect(db.get_bind()).get_columns("phan_viec_so")}
+    for cot, kieu in (("da", "NUMERIC(18, 4)"), ("don_vi", "VARCHAR(32)")):
+        if cot not in co:
+            db.execute(text(f"ALTER TABLE phan_viec_so ADD COLUMN {cot} {kieu}"))
+    db.commit()
+
+
+MIGRATIONS.append(("0540_phan_viec_so_da_lam", _migrate_phan_viec_so_da_lam))

@@ -7729,6 +7729,8 @@ Chỉ mục và khoá: `ix_phan_viec_nhan_vai_id` (vai_id).
 | `viec_id` | `Integer` → `INTEGER` / `INTEGER` | **PK**, FK→phan_viec.id | no | — | Việc |
 | `con` | `Numeric` → `NUMERIC(18, 4)` / `NUMERIC(18, 4)` | — | no | `0` | Còn lại: số lượng, số món, số dòng; khâu thu chi là số tiền |
 | `tien` | `BigInteger` → `BIGINT` / `BIGINT` | — | yes | — | Tiền còn lại, chỉ ở khâu có tiền |
+| `da` | `Numeric` → `NUMERIC(18, 4)` / `NUMERIC(18, 4)` | — | yes | — | Đã làm; trống ở khâu theo chứng từ hay theo tiền (mg 0540) |
+| `don_vi` | `String` → `VARCHAR(32)` / `VARCHAR(32)` | — | yes | — | Đơn vị tính khi mọi món cùng một đơn vị (mg 0540) |
 
 ### `phan_viec_do_lai`
 

@@ -83,6 +83,8 @@ def _the(db: Session, user: User, authz: AuthorizationService, ds: list[PhanViec
     ben_hang: dict[str, tuple] = {}
     for loai in sorted({v.loai_nguon for v in ds}):
         ben_hang[loai] = repo.ben_va_hang(loai, sorted({v.nguon_id for v in ds if v.loai_nguon == loai}))
+    nhap = {dich: repo.phieu_nhap(dich, sorted({v.nguon_id for v in ds if v.loai_dich == dich}))
+            for dich in sorted({v.loai_dich for v in ds})}
     ten = repo.ten_nguoi(sorted({i for v in ds for i in (v.nguoi_id, v.nguoi_giao_id) if i is not None}))
     vai = repo.ten_vai(sorted({v.vai_id for v in ds if v.vai_id is not None}))
     luc = datetime.now(timezone.utc)
@@ -97,6 +99,13 @@ def _the(db: Session, user: User, authz: AuthorizationService, ds: list[PhanViec
         mon = [(d, t) for d, t in hang.get(v.nguon_id, []) if not v.dong_ids or d in v.dong_ids]
         dong_so = so.get(v.id)
         con = None if dong_so is None else float(dong_so.con)
+        da = None if dong_so is None or dong_so.da is None else float(dong_so.da)
+        # Phiếu đang lập dở: chỉ đưa cho người xem được loại chứng từ ấy; món nào của việc nấy.
+        phieu: dict[int, str] = {}
+        if authz.can(user, k.module_dich, "read"):
+            for dong, ma, so_phieu in nhap[v.loai_dich].get(v.nguon_id, []):
+                if dong is None or not v.dong_ids or dong in v.dong_ids:
+                    phieu[ma] = so_phieu
         # Khâu có tiền: số còn lại cũng là tiền hoặc suy ra tiền, chỉ người xem được chứng từ đích.
         duoc_tien = k.co_tien and authz.can(user, k.module_dich, "read")
         if k.co_tien and not duoc_tien:
@@ -118,7 +127,8 @@ def _the(db: Session, user: User, authz: AuthorizationService, ds: list[PhanViec
             "summary": {
                 "party": ben.get(v.nguon_id),
                 "goods": [t for _d, t in mon[:3]], "goodsCount": len(mon),
-                "left": con,
+                "done": da, "left": con, "uom": None if dong_so is None else dong_so.don_vi,
+                "drafts": [{"type": v.loai_dich, "id": i, "number": s} for i, s in phieu.items()],
                 "amount": dong_so.tien if duoc_tien and dong_so is not None else None,
             },
         })
@@ -236,6 +246,13 @@ def nguoi_de_chia(db: Session, user: User, vai_id: int) -> dict:
     cua_vai = [(i, ten) for i, ten, v in nguoi if v == vai_id]
     mo = repo.dang_mo_theo_nguoi([i for i, _t in cua_vai]) if cua_vai else {}
     return {"people": [{"id": i, "name": ten, "open": mo.get(i, 0)} for i, ten in cua_vai]}
+
+
+def cua_chung_tu(db: Session, user: User, authz: AuthorizationService, loai: str, nguon_id: int) -> dict:
+    """Việc của một chứng từ nguồn, để đặt dải việc trên phiếu. Người gọi đã gác quyền xem chứng từ."""
+    dang = set(_cac_khau())
+    ds = [v for v in PhanViecRepository(db).viec_cua_nguon_doc(loai, nguon_id) if v.khau in dang]
+    return {"items": _the(db, user, authz, ds)}
 
 
 # --- đường đi của một chứng từ ----------------------------------------------------------------------

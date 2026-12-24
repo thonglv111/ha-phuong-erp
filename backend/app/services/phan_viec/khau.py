@@ -17,7 +17,7 @@ from types import SimpleNamespace
 from sqlalchemy.orm import Session
 
 from ...models.order import STATUS_ORDERED
-from ...models.purchase import PR_APPROVED, PR_PARTIALLY_RECEIVED, PR_PURCHASED
+from ...models.purchase import PR_APPROVED, PR_PARTIALLY_RECEIVED, PR_PURCHASED, PR_RECEIVED
 from ...models.quotation import STATUS_ACCEPTED
 from ...models.stock_request import REQUEST_FULFILLABLE
 from ...phan_he import module_bi_tat
@@ -32,6 +32,10 @@ class ConLai:
     dong: dict[int, float] = field(default_factory=dict)
     #: Tiền còn lại, chỉ có ở khâu `co_tien`; router chỉ trả cho người đọc được `module_dich`.
     tien: int | None = None
+    #: `{id dòng nguồn: đã làm}`; None ở khâu không đếm được (theo chứng từ hay theo tiền).
+    da: dict[int, float] | None = None
+    #: `{id dòng nguồn: đơn vị tính}`.
+    dvt: dict[int, str] = field(default_factory=dict)
 
 
 DoConLai = Callable[[Session, Sequence[int]], dict[int, ConLai]]
@@ -53,9 +57,11 @@ class Khau:
     nguoi_san_co: Callable[[Session, Sequence[int]], dict[int, int]] | None = None
 
 
-def _theo_dong(ids: Sequence[int], dong: dict[int, dict[int, float]], tien: dict[int, int] | None = None):
+def _theo_dong(ids: Sequence[int], dong: dict[int, dict[int, float]], tien: dict[int, int] | None = None,
+               da: dict[int, dict[int, float]] | None = None, dvt: dict[int, dict[int, str]] | None = None):
     return {i: ConLai(con=sum(dong.get(i, {}).values()), dong=dong.get(i, {}),
-                      tien=None if tien is None else tien.get(i, 0)) for i in ids}
+                      tien=None if tien is None else tien.get(i, 0),
+                      da=None if da is None else da.get(i, {}), dvt=(dvt or {}).get(i, {})) for i in ids}
 
 
 def _bao_gia(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
@@ -68,11 +74,14 @@ def _lenh_sx(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     """Dòng đơn chưa có lệnh — điều kiện của màn Lệnh sản xuất (`/api/lsx/chua-co-lenh`)."""
     from ...repositories.lsx_repo import LsxRepository
 
-    dong_ids = [ln.id for o in PhanViecRepository(db).don_ban(ids) for ln in o.lines]
+    don = PhanViecRepository(db).don_ban(ids)
+    dong_ids = [ln.id for o in don for ln in o.lines]
     ra: dict[int, dict[int, float]] = {}
     for order_id, line_id in LsxRepository(db).dong_don_trong_pham_vi(dong_ids, owner_ids=None):
         ra.setdefault(order_id, {})[line_id] = 1
-    return _theo_dong(ids, ra)
+    da = {o.id: {ln.id: 1 for ln in o.lines if ln.id not in ra.get(o.id, {})}
+          for o in don if o.status == STATUS_ORDERED}
+    return _theo_dong(ids, ra, da=da, dvt={o.id: {ln.id: "dòng" for ln in o.lines} for o in don})
 
 
 def _nguoi_lam_lenh(db: Session, ids: Sequence[int]) -> dict[int, int]:
@@ -87,9 +96,15 @@ def _phieu_giao(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     from ..delivery_service import DeliveryService
 
     svc = DeliveryService(DeliveryRepository(db), OrderRepository(db), None, None, None)
-    ra = {o.id: {lid: con for lid, con in svc.con_phai_giao(o.id).items() if con > 0}
-          for o in PhanViecRepository(db).don_ban(ids) if o.status == STATUS_ORDERED}
-    return _theo_dong(ids, ra)
+    ra, da, dvt = {}, {}, {}
+    for o in PhanViecRepository(db).don_ban(ids):
+        if o.status != STATUS_ORDERED:
+            continue
+        con = svc.con_phai_giao(o.id)
+        ra[o.id] = {lid: so for lid, so in con.items() if so > 0}
+        da[o.id] = {ln.id: max(ln.qty - con.get(ln.id, 0), 0) for ln in o.lines}
+        dvt[o.id] = {ln.id: ln.don_vi_tinh for ln in o.lines}
+    return _theo_dong(ids, ra, da=da, dvt=dvt)
 
 
 def _hoa_don_ban(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
@@ -101,13 +116,20 @@ def _hoa_don_ban(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     repo = HoaDonBanRepository(db)
     dong: dict[int, dict[int, float]] = {}
     tien: dict[int, int] = {}
+    da: dict[int, dict[int, float]] = {}
+    dvt: dict[int, dict[int, str]] = {}
     for don in repo.don_chot_co_luot(list(ids)):
+        for (lid, _kind, _luot), ghi in repo.da_ghi_theo_cap(don.id).items():
+            cua = da.setdefault(don.id, {})
+            cua[lid] = cua.get(lid, 0) + int(ghi.get("qty", 0))
+        da.setdefault(don.id, {})
+        dvt[don.id] = {ln.id: ln.don_vi_tinh for ln in don.lines}
         for luot in luot_chua_ghi_cua_don(repo, don):
             tien[don.id] = tien.get(don.id, 0) + int(luot["gia_tri_con"])
             cua_don = dong.setdefault(don.id, {})
             for d in luot["dong"]:
                 cua_don[d["order_line_id"]] = cua_don.get(d["order_line_id"], 0) + d["qty_con"]
-    return _theo_dong(ids, dong, tien)
+    return _theo_dong(ids, dong, tien, da, dvt)
 
 
 def _dat_mua(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
@@ -115,10 +137,16 @@ def _dat_mua(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     from ..purchase_service import don_theo_dong, mon_cho_lap
 
     ra: dict[int, dict[int, float]] = {}
+    da: dict[int, dict[int, float]] = {}
+    dvt: dict[int, dict[int, str]] = {}
     for yc in PhanViecRepository(db).yeu_cau_mua(ids):
-        ra[yc.id] = {line.id: float(line.quantity)
-                     for line, _bac, phieu, _pl in don_theo_dong(yc) if mon_cho_lap(yc, line, phieu)}
-    return _theo_dong(ids, ra)
+        for line, _bac, phieu, _pl in don_theo_dong(yc):
+            if mon_cho_lap(yc, line, phieu):
+                ra.setdefault(yc.id, {})[line.id] = float(line.quantity)
+            elif line.cancelled_at is None:
+                da.setdefault(yc.id, {})[line.id] = float(line.quantity)
+            dvt.setdefault(yc.id, {})[line.id] = line.unit
+    return _theo_dong(ids, ra, da=da, dvt=dvt)
 
 
 def _nhan_hang(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
@@ -127,7 +155,12 @@ def _nhan_hang(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     from ..purchase_service import da_giao_theo_dong, qty_thuc_nhan
 
     ra: dict[int, dict[int, float]] = {}
+    da: dict[int, dict[int, float]] = {}
+    dvt: dict[int, dict[int, str]] = {}
     for po in PurchaseRequestRepository(db).list_theo_ids(list(ids)):
+        dvt[po.id] = {ln.id: ln.unit for ln in po.lines}
+        if po.status == PR_RECEIVED:
+            da[po.id] = {ln.id: float(ln.quantity) for ln in po.lines}
         if po.status not in (PR_APPROVED, PR_PURCHASED, PR_PARTIALLY_RECEIVED):
             continue
         da_giao = da_giao_theo_dong(po)
@@ -138,8 +171,9 @@ def _nhan_hang(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
                     if da_giao is not None or po.status == PR_PARTIALLY_RECEIVED else 0.0)
             if float(ln.quantity) - nhan > 0:
                 con[ln.id] = float(ln.quantity) - nhan
+            da.setdefault(po.id, {})[ln.id] = min(nhan, float(ln.quantity))
         ra[po.id] = con
-    return _theo_dong(ids, ra)
+    return _theo_dong(ids, ra, da=da, dvt=dvt)
 
 
 def _hoa_don_mua(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
@@ -158,7 +192,12 @@ def _hoa_don_mua(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
             continue
         dong.setdefault(dot, {})[d["purchase_delivery_line_id"]] = d["con_lai"]
         tien[dot] = tien.get(dot, 0) + int(d["thanh_tien_goi_y"])
-    return _theo_dong(ids, dong, tien)
+    da: dict[int, dict[int, float]] = {}
+    dvt: dict[int, dict[int, str]] = {}
+    for dot, lid, so, don_vi in PhanViecRepository(db).dong_dot(ids):
+        da.setdefault(dot, {})[lid] = max(so - dong.get(dot, {}).get(lid, 0), 0)
+        dvt.setdefault(dot, {})[lid] = don_vi
+    return _theo_dong(ids, dong, tien, da, dvt)
 
 
 def _phieu_kho(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
@@ -166,10 +205,14 @@ def _phieu_kho(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     from ..stock_request_service import StockRequestService
 
     ra: dict[int, dict[int, float]] = {}
+    da: dict[int, dict[int, float]] = {}
+    dvt: dict[int, dict[int, str]] = {}
     for yc in PhanViecRepository(db).yeu_cau_kho(ids):
         if yc.trang_thai in REQUEST_FULFILLABLE:
             ra[yc.id] = {ln.id: con for ln in yc.lines if (con := StockRequestService.con_lai(ln)) > 0}
-    return _theo_dong(ids, ra)
+        da[yc.id] = {ln.id: float(ln.sl_da_ung or 0) for ln in yc.lines}
+        dvt[yc.id] = {ln.id: ln.dvt for ln in yc.lines}
+    return _theo_dong(ids, ra, da=da, dvt=dvt)
 
 
 def _theo_tien(ids: Sequence[int], tien: dict[int, int]) -> dict[int, ConLai]:

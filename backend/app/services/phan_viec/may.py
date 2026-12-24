@@ -42,11 +42,16 @@ class _May:
         self.luc = _bay_gio()
         self._to_chuc: ToChuc | None = None
         self._vet: list[tuple[PhanViec, str, str, list[int]]] = []
-        self._so: dict[int, tuple[float, int | None]] = {}
+        self._so: dict[int, tuple] = {}
 
     def nho_so(self, v: PhanViec, do: ConLai) -> None:
-        con = sum(do.dong.get(d, 0) for d in v.dong_ids) if v.dong_ids else do.con
-        self._so[v.id] = (con, do.tien)
+        cua = v.dong_ids
+        con = sum(do.dong.get(d, 0) for d in cua) if cua else do.con
+        da = None if do.da is None else sum(x for d, x in do.da.items() if not cua or d in cua)
+        # Đơn vị của các món còn lại; xong hết thì của mọi món. Lẫn nhiều đơn vị thì để trống.
+        mo = [d for d, x in do.dong.items() if x > 0 and (not cua or d in cua)]
+        don_vi = {do.dvt.get(d) for d in (mo or cua or do.dvt)}
+        self._so[v.id] = (con, do.tien, da, don_vi.pop() if len(don_vi) == 1 else None)
 
     def ket(self) -> None:
         """Ghi số còn lại và lịch sử đã gom trong lượt."""

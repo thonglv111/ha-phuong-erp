@@ -10,18 +10,23 @@ from sqlalchemy import DateTime, and_, exists, func, literal, or_, select, updat
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import Base
+from ..models.accounting import (
+    PAYMENT_RECEIPT_WAITING, PAYMENT_VOUCHER_WAITING, PaymentReceipt, PaymentVoucher,
+)
 from ..models.customer import Customer
+from ..models.lsx import TT_CHO_BO_SUNG, TT_NHAP, Lsx
 from ..models.department import Department
-from ..models.order import STATUS_ORDERED, Order, OrderLine
+from ..models.order import STATUS_DRAFT, STATUS_ORDERED, Order, OrderLine
 from ..models.phan_viec import PhanViec, PhanViecDoLai, PhanViecKhau, PhanViecKhauBan, PhanViecNhan, PhanViecSo
 from ..models.purchase import (
     DPR_DONE, DPR_IN_PURCHASE, DPR_OPEN, PR_APPROVED, PR_CANCELLED, PR_PARTIALLY_RECEIVED, PR_PURCHASED,
-    PR_RECEIVED, DepartmentPurchaseRequest, DepartmentPurchaseRequestLine, PurchaseDelivery, PurchaseDeliveryLine,
+    PR_DRAFT, PR_PENDING, PR_RECEIVED, PR_REJECTED, DepartmentPurchaseRequest, DepartmentPurchaseRequestLine, PurchaseDelivery, PurchaseDeliveryLine,
     PurchaseRequest, PurchaseRequestLine, Supplier,
 )
 from ..models.quotation import STATUS_ACCEPTED, STATUS_CONVERTED_TO_ORDER, Quote, QuoteItem
 from ..models.role import Role, RolePermission
 from ..models.stock_request import REQ_DONE, REQUEST_FULFILLABLE, StockRequest, StockRequestLine
+from ..models.stock_voucher import VOUCHER_DRAFT, StockVoucher
 from ..models.user import User
 from ..models.vat_lieu_kho import GiayNguyen, VatTuInAn
 
@@ -228,19 +233,67 @@ class PhanViecRepository:
 
     # --- còn lại của việc ----------------------------------------------------------------------
 
-    def ghi_so(self, so: dict[int, tuple[float, int | None]]) -> None:
+    def ghi_so(self, so: dict[int, tuple]) -> None:
         if not so:
             return
         co = {d.viec_id: d for d in self.db.scalars(select(PhanViecSo).where(PhanViecSo.viec_id.in_(so)))}
-        for i, (con, tien) in so.items():
+        for i, (con, tien, da, don_vi) in so.items():
             if i in co:
-                co[i].con, co[i].tien = con, tien
+                co[i].con, co[i].tien, co[i].da, co[i].don_vi = con, tien, da, don_vi
             else:
-                self.db.add(PhanViecSo(viec_id=i, con=con, tien=tien))
+                self.db.add(PhanViecSo(viec_id=i, con=con, tien=tien, da=da, don_vi=don_vi))
         self.db.flush()
 
     def so_cua(self, ids: Sequence[int]) -> dict[int, PhanViecSo]:
         return {d.viec_id: d for d in self.db.scalars(select(PhanViecSo).where(PhanViecSo.viec_id.in_(ids)))}
+
+    def dong_dot(self, delivery_ids: Sequence[int]) -> list[tuple[int, int, float, str]]:
+        """`(id đợt, id dòng đợt, số nhận, đơn vị)`."""
+        return [(d, i, float(so), dvt) for d, i, so, dvt in self.db.execute(
+            select(PurchaseDeliveryLine.delivery_id, PurchaseDeliveryLine.id, PurchaseDeliveryLine.quantity,
+                   PurchaseRequestLine.unit)
+            .join(PurchaseRequestLine, PurchaseRequestLine.id == PurchaseDeliveryLine.purchase_request_line_id)
+            .where(PurchaseDeliveryLine.delivery_id.in_(delivery_ids)))]
+
+    def phieu_nhap(self, loai_dich: str, nguon_ids: Sequence[int]) -> dict[int, list[tuple]]:
+        """`{id nguồn: [(id dòng nguồn hoặc None, id phiếu, số phiếu)]}`: phiếu đang lập dở, mới trước.
+
+        Loại không có bước nháp (đợt nhận hàng, hóa đơn bán và mua, phiếu giao) trả rỗng."""
+        khong_dong = literal(None)
+        if loai_dich == "don_hang_ban":
+            q = (select(Order.quotation_id, khong_dong, Order.id, Order.order_no)
+                 .where(Order.quotation_id.in_(nguon_ids), Order.status == STATUS_DRAFT).order_by(Order.id.desc()))
+        elif loai_dich == "lenh_san_xuat":
+            q = (select(Lsx.order_id, Lsx.order_line_id, Lsx.id, Lsx.ma)
+                 .where(Lsx.order_id.in_(nguon_ids), Lsx.trang_thai.in_((TT_NHAP, TT_CHO_BO_SUNG)))
+                 .order_by(Lsx.id.desc()))
+        elif loai_dich == "don_mua_hang":
+            d = DepartmentPurchaseRequestLine
+            q = (select(d.department_request_id, d.id, PurchaseRequest.id, PurchaseRequest.code)
+                 .join(PurchaseRequestLine, PurchaseRequestLine.department_request_line_id == d.id)
+                 .join(PurchaseRequest, PurchaseRequest.id == PurchaseRequestLine.purchase_request_id)
+                 .where(d.department_request_id.in_(nguon_ids),
+                        PurchaseRequest.status.in_((PR_DRAFT, PR_PENDING, PR_REJECTED)))
+                 .order_by(PurchaseRequest.id.desc()))
+        elif loai_dich == "phieu_kho":
+            q = (select(StockVoucher.request_id, khong_dong, StockVoucher.id, StockVoucher.ma)
+                 .where(StockVoucher.request_id.in_(nguon_ids), StockVoucher.trang_thai == VOUCHER_DRAFT)
+                 .order_by(StockVoucher.id.desc()))
+        elif loai_dich == "phieu_thu":
+            p = PaymentReceipt
+            q = (select(p.order_id, khong_dong, p.id, p.code)
+                 .where(p.order_id.in_(nguon_ids), p.status == PAYMENT_RECEIPT_WAITING).order_by(p.id.desc()))
+        elif loai_dich == "phieu_chi":
+            p = PaymentVoucher
+            q = (select(p.purchase_request_id, khong_dong, p.id, p.code)
+                 .where(p.purchase_request_id.in_(nguon_ids), p.status == PAYMENT_VOUCHER_WAITING)
+                 .order_by(p.id.desc()))
+        else:
+            return {}
+        ra: dict[int, list[tuple]] = {}
+        for nguon, dong, ma, so in self.db.execute(q):
+            ra.setdefault(nguon, []).append((dong, ma, so))
+        return ra
 
     # --- đọc cho màn Công việc -----------------------------------------------------------------
 
@@ -315,6 +368,10 @@ class PhanViecRepository:
             cot_id, cot_tt, mo = _DO_DANG[loai]
             q = select(cot_id).where(cot_tt.in_(mo)).order_by(cot_id.desc())
         return list(self.db.scalars(q.limit(gioi_han)))
+
+    def don_cua_dot(self, delivery_id: int) -> int | None:
+        return self.db.scalar(
+            select(PurchaseDelivery.purchase_request_id).where(PurchaseDelivery.id == delivery_id))
 
     def trang_thai_nguon(self, loai: str, nguon_id: int) -> str | None:
         if loai == "dot_nhan_hang":

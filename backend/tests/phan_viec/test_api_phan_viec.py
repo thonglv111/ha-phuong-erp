@@ -1,14 +1,18 @@
 """API `/api/phan-viec`: ai thấy gì, ai làm được gì, tiền cho ai, cấu hình và lượt quét lại."""
 from __future__ import annotations
 
+from datetime import date
+
 from sqlalchemy import select
 
 from app.db import SessionLocal
+from app.models.accounting import PaymentReceipt
 from app.models.audit import AuditLog
 from app.models.order import STATUS_DRAFT, Order
 from app.models.phan_viec import CACH_AI_RANH, CACH_CHIA, VIEC_CHO, VIEC_HUY
 from app.models.quotation import Quote
 from app.models.role import RolePermission
+from app.models.stock_request import REQ_APPROVED, StockRequest, StockRequestLine
 from app.repositories.rbac_repo import DepartmentRepository
 from app.security import create_access_token
 from app.services.phan_viec import khau as khau_mod
@@ -289,3 +293,89 @@ def test_chia_theo_mon_moi_viec_giu_dung_mon_cua_no(client):
         ct = _get(client, n["truong"], f"/items/{viec_id}")
         assert [x["id"] for x in ct["lines"]] == [dong]
         assert ct["item"]["summary"]["left"] == con and ct["item"]["summary"]["goodsCount"] == 1
+
+
+# --- tóm tắt đủ, việc của một chứng từ ------------------------------------------------------------
+
+
+def _tom(client, ai: int, viec_id: int) -> dict:
+    return _get(client, ai, f"/items/{viec_id}")["item"]["summary"]
+
+
+def test_so_da_lam_con_lai_va_don_vi_theo_dung_mon_cua_viec(client):
+    n = _ban()
+    _nhan("phieu_kho", n["vai"])
+    with SessionLocal() as db:
+        yc = StockRequest(ma="YC-API-1", loai="XUAT", trang_thai=REQ_APPROVED, nguoi_tao_id=1)
+        for dvt, duyet, ung in (("kg", 10, 4), ("tờ", 6, 0)):
+            yc.lines.append(StockRequestLine(hang_loai="vat_tu", hang_id=1, dvt=dvt, sl_de_nghi=duyet,
+                                             sl_duyet=duyet, sl_da_ung=ung))
+        db.add(yc)
+        db.commit()
+        ycid, dong_kg = yc.id, yc.lines[0].id
+    v = _mot("lap_phieu_kho", ycid)
+    tom = _tom(client, n["truong"], v.id)
+    assert (tom["done"], tom["left"], tom["uom"]) == (4, 12, None)  # lẫn hai đơn vị thì để trống
+    _sua(StockRequestLine, dong_kg, sl_da_ung=10)
+    tom = _tom(client, n["truong"], v.id)
+    assert (tom["done"], tom["left"], tom["uom"]) == (10, 6, "tờ")
+
+
+def test_viec_tach_theo_mon_dem_dung_mon_cua_no(client):
+    from app.models.order import OrderLine
+
+    n = _ban()
+    _nhan("phieu_giao_hang", n["vai"])
+    don, _ = _sales_order(suffix="API-DL")
+    with SessionLocal() as db:
+        mau = db.get(Order, don).lines[0]
+        db.add(OrderLine(**{c.name: getattr(mau, c.name) for c in OrderLine.__table__.columns
+                            if c.name not in ("id", "qty")}, qty=7))
+        db.commit()
+    v = _mot("lap_phieu_giao", don)
+    d1, d2 = (x["id"] for x in _get(client, n["truong"], f"/items/{v.id}")["lines"])
+    moi = _post(client, n["truong"], f"/items/{v.id}/split", {"lineIds": [d2]})["id"]
+    with SessionLocal() as db:
+        q1, dvt = db.get(OrderLine, d1).qty, db.get(OrderLine, d1).don_vi_tinh
+    assert [_tom(client, n["truong"], i)[k] for i, k in ((v.id, "left"), (moi, "left"))] == [q1, 7]
+    assert _tom(client, n["truong"], moi) == {**_tom(client, n["truong"], moi), "done": 0, "uom": dvt}
+
+
+def test_phieu_dang_lam_do_nam_trong_tom_tat(client):
+    n = _ban()
+    _nhan("phieu_thu", n["vai"])
+    don, _ = _sales_order(total=1_000_000, suffix="API-NHAP")
+    _sua(Order, don, deposit_pct=30)
+    v = _mot("lap_phieu_thu", don)
+    assert _tom(client, n["truong"], v.id)["drafts"] == []
+    with SessionLocal() as db:
+        pt = PaymentReceipt(code="PT-DO-1", payer_name="Khách", receipt_method="cash", receipt_date=date.today(),
+                            amount=1, amount_vnd=1, content="cọc", order_id=don, status="waiting_receipt")
+        db.add(pt)
+        db.commit()
+        pid = pt.id
+    assert _tom(client, n["truong"], v.id)["drafts"] == []  # chưa xem được phiếu thu thì không đưa số phiếu
+    _quyen(_vai_cua(n["truong"]), "phieu_thu", can_read=True)
+    assert _tom(client, n["truong"], v.id)["drafts"] == [{"type": "phieu_thu", "id": pid, "number": "PT-DO-1"}]
+
+
+def _vai_cua(user_id: int) -> int:
+    from app.models.user import User
+
+    with SessionLocal() as db:
+        return db.get(User, user_id).role_id
+
+
+def test_viec_cua_mot_chung_tu_chi_cho_nguoi_xem_duoc_chung_tu(client):
+    n = _ban()
+    bid = _bao_gia("BG-API-CT")
+    don, _ = _sales_order(suffix="API-CT")
+    for loai, i in (("bao_gia", bid), ("don_hang_ban", don), ("yeu_cau_kho", 999999), ("khong_co", 1)):
+        _get(client, n["ngoai"], f"/documents/{loai}/{i}", ma=404)
+    r = client.get(f"{GOC}/documents/bao_gia/{bid}", headers=_admin(client))
+    assert r.status_code == 200
+    assert [(x["step"], x["status"]) for x in r.json()["items"]] == [("lap_don_ban", "queued")]
+    for loai, module in (("bao_gia", "bao_gia"), ("don_hang_ban", "don_hang_ban")):
+        _quyen(_vai_cua(n["a"]), module, can_read=True)
+    assert len(_get(client, n["a"], f"/documents/bao_gia/{bid}")["items"]) == 1
+    assert _get(client, n["a"], f"/documents/don_hang_ban/{don}")["items"] == []
