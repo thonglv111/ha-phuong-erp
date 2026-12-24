@@ -147,8 +147,9 @@ Migration dựng luồng ban đầu đúng bằng hiện trạng, để chủ d�
 - Sao Việt Nhật, Đơn mua hàng: một bước, các vai đang có `ke_toan:approve`.
 - Hà Phương, Báo giá: rẽ nhánh theo các điều kiện đặc thù hiện có, còn lại không cần duyệt. Báo giá thương mại không cần duyệt.
 - Hà Phương, Đơn mua hàng: không cần duyệt.
-- Đơn nhân sự: mỗi loại một bước, người duyệt là các vai đang có ô duyệt của loại đó. Vai phạm vi Tất cả thành một nguồn, vai phạm vi
-  phòng thành một nguồn "chỉ người trùm phòng của đơn". Xin hủy dùng chung người với đơn gốc.
+- Đơn nhân sự: mỗi loại một bước, người duyệt là "Trưởng đơn vị của người đứng tên đơn" (năm tổ đều đã khai trưởng) cộng các vai phạm vi
+  Tất cả đang có ô duyệt. Ai đang duyệt theo phạm vi phòng mà không phải trưởng đơn vị thì thêm nguồn vai trò của họ, chọn "chỉ người quản lý
+  phòng của đơn". Xin hủy dùng chung người với đơn gốc. Sau đó đổi ở màn Quy trình duyệt, không cần sửa code.
 - Hà Phương tắt Lương và Chấm công nên chỉ còn Cập nhật hồ sơ; loại của phân hệ tắt không hiện trong danh sách.
 - Chứng từ đang chờ duyệt lúc nâng cấp được mở sẵn một lượt duyệt.
 
@@ -212,7 +213,7 @@ Tài liệu sửa cùng lượt với từng phần: Kinh doanh, Nhân sự và 
 | qt-mold | Bên mình | Vì sao |
 | --- | --- | --- |
 | Nguồn "phó đơn vị" | không có | phòng ban bên mình không khai phó |
-| Nguồn "vai trò" lấy mọi người giữ vai | thêm lựa chọn "chỉ người quản lý phòng của đơn" | tổ trưởng chỉ duyệt tổ mình |
+| Nguồn "vai trò" lấy mọi người giữ vai | thêm lựa chọn "chỉ người quản lý phòng của đơn" | là một ô chọn trong bước duyệt, không viết cứng. Sáu vai "Tổ trưởng SX" cùng tên, thiếu ô này thì phải rẽ một nhánh cho mỗi tổ |
 | Người lập không bao giờ tự duyệt | có ô bật cho từng nguồn, mặc định tắt | hai luật chủ dự án đã chốt 07/09 và 20/09/2026 |
 | Phòng để tìm người duyệt là phòng của chứng từ | đơn nhân sự lấy phòng của người đứng tên | có lập hộ |
 | Người duyệt chỉ duyệt hoặc trả lại | loại nào cần thì khai thêm ô phải nhập | Chỉnh công |

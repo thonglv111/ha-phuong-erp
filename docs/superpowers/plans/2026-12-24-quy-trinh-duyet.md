@@ -244,7 +244,8 @@ Chuẩn: ảnh `qt-11` đến `qt-13`, `.agents/rules/inbox.md`, `client/extensi
 ## Gói E và F: đơn nhân sự
 
 - [ ] Mỗi loại một tệp trong `services/duyet/loai/`, giữ mọi điểm ở bảng mục 4 của thiết kế. Mọi đường cũ (duyệt lẻ, duyệt nhiều, lập hộ, xin hủy) gọi `may.py`; có test quét không còn hàm nào khác đổi trạng thái.
-- [ ] Migration dựng luồng ban đầu, test so tập người duyệt trước và sau.
+- [ ] Migration dựng luồng ban đầu theo thứ tự nguồn: Trưởng đơn vị của người đứng tên, các vai phạm vi Tất cả, rồi mới tới vai phạm vi phòng (`scope: unit`) cho người chưa được
+  hai nguồn trên phủ. Test so tập người duyệt trước và sau. Không chỗ nào trong code tự lọc tổ trưởng ngoài cấu hình của bước.
 - [ ] Tab Duyệt cũ thành danh sách tra cứu, nút duyệt chỉ hiện cho người giữ việc.
 - [ ] Cập nhật hồ sơ có số tài khoản mà người duyệt thiếu quyền Sửa lương: chặn và nói rõ.
 - [ ] Sửa tài liệu Nhân sự và lương.
