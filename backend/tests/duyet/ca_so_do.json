@@ -7069,7 +7069,51 @@
    }
   },
   {
-   "name": "W2 trưởng phòng có thể là người lập",
+   "name": "W2 trưởng phòng nhận cả người lập thì lưu ý tự duyệt",
+   "diagram": {
+    "schema": 2,
+    "nodes": [
+     {
+      "id": "start",
+      "kind": "start",
+      "next": "a"
+     },
+     {
+      "id": "a",
+      "kind": "step",
+      "next": "end",
+      "title": "Bước a",
+      "who": [
+       {
+        "kind": "head",
+        "level": 1,
+        "allowSelf": true
+       }
+      ],
+      "decide": "one",
+      "whenEmpty": "error",
+      "remindAfterHours": null,
+      "dueAfterHours": null,
+      "onOverdue": "none",
+      "returnTo": "submitter",
+      "resubmit": "restart",
+      "allowAdd": false,
+      "allowTransfer": false
+     },
+     {
+      "id": "end",
+      "kind": "end"
+     }
+    ]
+   },
+   "expect": {
+    "contains": [
+     "selfApprove"
+    ]
+   }
+  },
+  {
+   "name": "W2 trưởng phòng mặc định bỏ người lập thì không lưu ý",
    "diagram": {
     "schema": 2,
     "nodes": [
@@ -7106,7 +7150,7 @@
     ]
    },
    "expect": {
-    "contains": [
+    "excludes": [
      "selfApprove"
     ]
    }

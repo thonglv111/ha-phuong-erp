@@ -864,7 +864,8 @@ def _kiem_buoc(buoc: Mapping, truong: Mapping, giu_vai: Mapping | None, ra: list
                 if giu and giu.get("total", 0) > 0 and giu.get("emptyUnits"):
                     ra.append(_luu_y("roleEmpty", f"Chưa ai giữ vai này ở {', '.join(giu['emptyUnits'])}.", node,
                                      params={"role": r, "units": giu["emptyUnits"]}))
-    if any(s["kind"] in ("head", "headChain") for s in who):
+    # Mặc định người đứng tên đã bị loại, chỉ nguồn trưởng nhận cả họ mới đáng nhắc.
+    if any(s["kind"] in ("head", "headChain") and s.get("allowSelf") for s in who):
         ra.append(_luu_y("selfApprove", "Người lập có thể chính là người duyệt.", node))
     if buoc.get("decide") == "quorum" and buoc.get("quorum") is not None:
         tong = None
