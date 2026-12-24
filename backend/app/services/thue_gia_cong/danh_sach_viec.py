@@ -37,11 +37,12 @@ def buoc_truoc_het_hang(db: Session, truoc: list) -> bool:
 
 def du_hang(*, tron_goi: bool, sl_dat: float, s: dict, cho: float, truoc_het: bool, them: float = 0.0) -> bool:
     """Nhận thêm `them` là đủ, việc tự xong? Trọn gói: đạt cộng hỏng tới số đặt. Một phần: hết hàng ở
-    ngoài, không còn lần giao chờ mang đi, và tổ trước đã hết hàng hoặc đã mang đi đủ số đặt."""
+    ngoài, không còn lần giao chờ mang đi, và tổ trước đã hết hàng hoặc đã mang đi đủ số vào kế hoạch
+    (`giao_ke_hoach`, có tính bù hao: mang đúng số đặt chưa phải là đủ)."""
     if tron_goi:
         return s["dat"] + s["hong"] + them >= sl_dat - _EPS
     return (bool(s["co_giao"]) and s["con_ngoai"] - them <= _EPS and cho <= _EPS
-            and (truoc_het or s["giao_quy_doi"] >= sl_dat - _EPS))
+            and (truoc_het or s["giao_ke_hoach"] >= sl_dat - _EPS))
 
 
 def _ten_cho(truoc: list, ten_to: dict[int, str]) -> str:

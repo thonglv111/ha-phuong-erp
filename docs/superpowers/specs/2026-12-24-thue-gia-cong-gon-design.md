@@ -60,3 +60,9 @@ sản lượng của tổ bước sau. Lập phiếu chi: `phieu_chi:create`. M�
 
 Đơn cũ nhiều dòng vẫn chạy: mỗi dòng là một việc trên danh sách; huỷ đặt chỉ huỷ dòng, hết dòng thì huỷ đơn. Mã đơn,
 mã phiếu giao và phiếu nhận còn hiện ở "Các lần ghi" vì kho và kế toán gọi theo mã đó.
+
+## Bổ sung 24/12/2026: số được nhận không trừ bù hao
+
+Chủ chốt: việc một phần nhận về được tới đúng số đã mang đi. Quy đổi bằng hệ số của từng bước (`he_so_quy_doi`), cùng luật
+với trần ghi sản lượng của tổ; trước đây lấy tỷ lệ ra ÷ vào của kế hoạch nên mang 100 tờ chỉ cho nhận 84. Hụt cũng tính trên số
+đã mang đi. Riêng điều kiện tự đóng việc khi tổ trước còn làm vẫn so số vào kế hoạch (`giao_ke_hoach`).
