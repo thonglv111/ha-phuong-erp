@@ -419,9 +419,13 @@ def _gui(db: Session, loai: LoaiDuyet, objs: dict, ban_ghi: dict[int, BanGhiDuye
     for i in ids:
         loai.kiem(db, objs[i], luc_duyet=False, nhap={})
     dang_chay = repo.luong_dang_chay(loai.khoa)
+    for i in ids:
+        loai.khi_gui(db, objs[i], nguoi=actor)
     if not dang_chay:
-        for i in ids:
-            loai.khi_duyet(db, objs[i], nguoi=None, y_kien=None, nhap={})
+        if not (loai.cho_khi_chua_dat_luong and loai.khoa not in repo.cac_luong()):
+            for i in ids:
+                loai.khi_duyet(db, objs[i], nguoi=None, y_kien=None, nhap={})
+        db.flush()
         return dict.fromkeys(ids)
     luong, ban = dang_chay
     to_chuc = ToChuc(repo, _bay_gio())
@@ -472,7 +476,10 @@ def nhan_gui(db: Session, loai: str) -> str:
     """Chữ trên nút gửi: "confirm" (Xác nhận) khi loại này chưa có luồng bật nào có bước, gửi là xong ngay;
     còn lại "submit" (Gửi duyệt)."""
     khai = dang_ky.tim(loai)
-    dang_chay = DuyetRepository(db).luong_dang_chay(loai) if khai and khai.dang_bat() else None
+    repo = DuyetRepository(db)
+    if khai and khai.dang_bat() and khai.cho_khi_chua_dat_luong and loai not in repo.cac_luong():
+        return "submit"
+    dang_chay = repo.luong_dang_chay(loai) if khai and khai.dang_bat() else None
     co_buoc = dang_chay and any(n["kind"] == "step" for n in dang_chay[1].so_do["nodes"])
     return "submit" if co_buoc else "confirm"
 
@@ -485,7 +492,9 @@ def gui_duyet(db: Session, loai: str, ban_ghi_id: int, *, actor: User, tu_qua_bu
     if obj is None:
         raise _khong_thay_chung_tu()
     if not khai.dang_bat():
+        khai.khi_gui(db, obj, nguoi=actor)
         khai.khi_duyet(db, obj, nguoi=None, y_kien=None, nhap={})
+        db.flush()
         return None
     return _gui(db, khai, {ban_ghi_id: obj}, {ban_ghi_id: khai.doc(db, obj)}, actor=actor,
                 tu_qua_buoc_dau=tu_qua_buoc_dau, loi_nhan=loi_nhan)[ban_ghi_id]
@@ -498,7 +507,9 @@ def gui_nhieu(db: Session, loai: str, ids: list[int], *, actor: User, tu_qua_buo
         raise _khong_thay_chung_tu()
     if not khai.dang_bat():
         for obj in objs.values():
+            khai.khi_gui(db, obj, nguoi=actor)
             khai.khi_duyet(db, obj, nguoi=None, y_kien=None, nhap={})
+        db.flush()
         return
     _gui(db, khai, objs, khai.doc_nhieu(db, list(objs)), actor=actor, tu_qua_buoc_dau=tu_qua_buoc_dau,
          loi_nhan=None)
@@ -622,6 +633,26 @@ def quyet_nhieu(db: Session, viec_ids: list[int], *, actor: User, duyet: bool,
 
 def viec_cua(db: Session, loai: str, ban_ghi_ids: list[int], user_id: int) -> dict[int, int]:
     return DuyetRepository(db).viec_dang_cho_cua(loai, ban_ghi_ids, user_id)
+
+
+def dang_cho_duyet(db: Session, loai: str, ban_ghi_id: int) -> bool:
+    """Chứng từ đang có lượt chạy (quyết bằng việc trong lượt, không quyết thẳng)."""
+    x = DuyetRepository(db).luot_moi_nhat(loai, [ban_ghi_id]).get(ban_ghi_id)
+    return x is not None and x.trang_thai == "running"
+
+
+def quyet_khong_luot(db: Session, loai: str, ban_ghi_id: int, *, actor: User, duyet: bool,
+                     y_kien: str | None) -> None:
+    """Chứng từ chờ duyệt mà không có lượt (chưa đặt luồng): người gọi đã kiểm ô quyền."""
+    khai = dang_ky.lay(loai)
+    obj = khai.khoa_dong(db, ban_ghi_id)
+    if obj is None:
+        raise _khong_thay_chung_tu()
+    if dang_cho_duyet(db, loai, ban_ghi_id):
+        raise LoiDuyet("NOT_ALLOWED", "Chứng từ đang chạy theo luồng duyệt.", 409)
+    khai.kiem(db, obj, luc_duyet=True, nhap={})
+    (khai.khi_duyet if duyet else khai.khi_tu_choi)(db, obj, nguoi=actor, y_kien=y_kien, nhap={})
+    db.flush()
 
 
 # --- Thêm người, hỏi ý kiến, chuyển ------------------------------------------------------------------

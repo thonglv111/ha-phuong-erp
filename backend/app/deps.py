@@ -755,7 +755,14 @@ def require_quyen_huy_don():
     return dependency
 
 
-def require_quyen_bao_gia(action: str):
+def giu_viec_duyet(db: Session, user: User, loai: str, ban_ghi_id: int) -> bool:
+    """Người đã gửi hay đã giữ việc duyệt chứng từ thì ĐỌC được nó, kể cả không có ô quyền. Không mở ghi."""
+    from .repositories.duyet_repo import DuyetRepository
+
+    return bool(DuyetRepository(db).lien_quan_trong(user.id, loai, [ban_ghi_id]))
+
+
+def require_quyen_bao_gia(action: str, *, hoac_nguoi_duyet: bool = False):
     """Cổng của route có `quotation_id`: báo giá thương mại đi `bao_gia_thuong_mai`, báo giá in ấn đi
     `bao_gia` (cùng luật `require_quyen_don`). Bản cài không tách thì mọi báo giá đi `bao_gia`."""
     O_QUYEN_DUOC_GAC.update({("bao_gia", action), ("bao_gia_thuong_mai", action)})
@@ -768,7 +775,9 @@ def require_quyen_bao_gia(action: str):
     ) -> User:
         from .services.quyen_loai_chung_tu import module_cua_bao_gia_id
 
-        if not authz.can(user, module_cua_bao_gia_id(db, quotation_id), action):
+        if not authz.can(user, module_cua_bao_gia_id(db, quotation_id), action) and not (
+            hoac_nguoi_duyet and giu_viec_duyet(db, user, "bao_gia", quotation_id)
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Bạn không có quyền thực hiện thao tác này",

@@ -59,12 +59,14 @@ def _ten_gia_tri(db: Session, loai: LoaiDuyet, cap: list[tuple[str, object]], te
 
 
 def che_so_do(db: Session, loai: LoaiDuyet, do_: Mapping | None, an: set[str], ten_phong: Mapping[int, str],
-              ten_nguoi: Callable[[int], str | None], duong: Mapping | None = None) -> dict | None:
+              ten_nguoi: Callable[[int], str | None], duong: Mapping | None = None,
+              sua: list[dict] = ()) -> dict | None:
     """Sơ đồ gửi ra cho người xem chứng từ: giấu số của trường bị che, kèm `names` cho các giá trị mà điều kiện
-    so với và giá trị thật đã đọc (`duong` là đường đã che)."""
+    so với, giá trị thật đã đọc (`duong` là đường đã che) và giá trị trước, sau của phần đã sửa (`sua`)."""
     if do_ is None:
         return None
     cap: list[tuple[str, object]] = list((duong or {}).get("values", {}).items())
+    cap += [(f["field"], f.get(ben)) for f in sua for ben in ("from", "to")]
     nodes = []
     for n in do_["nodes"]:
         if n["kind"] == "condition":

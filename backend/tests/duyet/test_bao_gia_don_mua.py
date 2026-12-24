@@ -1,0 +1,286 @@
+"""Gói D1: Báo giá và Đơn mua hàng đi qua bộ máy duyệt; chưa đặt luồng thì chạy như trước."""
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+import pytest
+from sqlalchemy import select
+
+from app.db import SessionLocal
+from app.models.duyet import DuyetLuot, DuyetViec
+from app.models.quotation import Quote, QuoteApproval
+from app.models.purchase import PurchaseRequest
+from app.models.role import SCOPE_ALL
+from app.services.duyet import dang_ky
+from tests.test_purchases_api import _create_purchase_request, _supplier
+from tests.test_quotation_approval import _h, _seed_ptg, _token
+from tests.thong_bao_helpers import dang_nhap, tao_nguoi
+
+APP = Path(__file__).resolve().parents[2] / "app"
+
+
+@pytest.fixture
+def admin(client):
+    return _h(_token(client))
+
+
+def _bg(client, h) -> dict:
+    r = client.post("/api/quotations", json={"phieu_tinh_gia_id": _seed_ptg(gia_von_tp=1_000_000)}, headers=h)
+    assert r.status_code in (200, 201), r.text
+    return r.json()
+
+
+def _tr(client, h, q, to, **them):
+    return client.post(f"/api/quotations/{q['id']}/transition", json={"to_status": to, **them}, headers=h)
+
+
+def _quyet_bg(client, h, q, quyet="approved", note="ok"):
+    return client.post(f"/api/quotations/{q['id']}/approval", json={"decision": quyet, "note": note}, headers=h)
+
+
+def _bg_tt(client, h, q) -> str:
+    return client.get(f"/api/quotations/{q['id']}", headers=h).json()["status"]
+
+
+def _don(client, h) -> dict:
+    """Đơn mua nháp 2 dòng, tổng 2.600.000đ, NCC "Cong ty Giay An Phat"."""
+    co = client.get("/api/suppliers?q=an phat", headers=h).json()["items"]
+    ncc = co[0] if co else _supplier(client, h)
+    return _create_purchase_request(client, h, ncc["id"])
+
+
+def _dm(client, h, d, viec, **json):
+    return client.post(f"/api/purchase-requests/{d['id']}/{viec}", json=json or None, headers=h)
+
+
+def _so_do(vai_nguoi, *, tra_ve="end", bat_y_kien=False, dieu_kien=None):
+    buoc = {"id": "s0", "kind": "step", "title": "Giám đốc", "next": "end", "returnTo": tra_ve,
+            "who": [{"kind": "user", "userIds": [str(vai_nguoi)]}], **({"requireComment": True} if bat_y_kien else {})}
+    nodes = [{"id": "start", "kind": "start", "next": "s0"}, buoc, {"id": "end", "kind": "end"}]
+    if dieu_kien:
+        nodes[0]["next"] = "c"
+        buoc["next"] = "cj"
+        nodes += [{"id": "c", "kind": "condition", "join": "cj", "rule": {"kind": "rules"}, "branches": [
+            {"key": "co", "active": True, "when": [dieu_kien], "next": "s0"},
+            {"key": "khong", "active": True, "next": "cj"}]},
+            {"id": "cj", "kind": "join", "of": "c", "next": "end"}]
+    return {"schema": 2, "nodes": nodes}
+
+
+def _dat_luong(client, h, loai, so_do, version=0, **kw):
+    r = client.put(f"/api/duyet/types/{loai}/flow", headers=h,
+                   json={"definition": so_do, "expectedVersion": version, "active": True, **kw})
+    assert r.status_code == 200, r.text
+
+
+@pytest.fixture
+def sep(client):
+    """Người duyệt chỉ có tên trong luồng: không ô quyền nào."""
+    uid = tao_nguoi("sep_ngoai", {})
+    return uid, dang_nhap(client, "sep_ngoai")
+
+
+def _viec(client, h) -> str:
+    return client.get("/api/duyet/tasks?view=pending", headers=h).json()["items"][0]["taskId"]
+
+
+def _luot(loai, ban_ghi_id):
+    with SessionLocal() as db:
+        return list(db.scalars(select(DuyetLuot).where(DuyetLuot.loai == loai, DuyetLuot.ban_ghi_id == ban_ghi_id)
+                               .order_by(DuyetLuot.vong)))
+
+
+# --- Đăng ký ----------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("khoa", ["bao_gia", "don_mua_hang"])
+def test_loai_khai_du_cho_man(client, admin, khoa):
+    loai = dang_ky.lay(khoa)
+    assert loai.trang_thai()["states"] and loai.cot_tien_dong
+    truong = {t["name"] for t in client.get(f"/api/duyet/types/{khoa}/fields", headers=admin).json()}
+    chung = {"tong", "phong_id", "nguoi_lap"}
+    rieng = {"bao_gia": {"khach", "loai_don", "truoc_vat", "lai_tren_von", "chiet_khau", "duoi_von", "ngoai_muc",
+                         "dac_thu"},
+             "don_mua_hang": {"ncc", "coc", "loai_mua", "nhom_hang", "vuot_han_muc_no"}}[khoa]
+    assert chung | rieng <= truong
+
+
+# --- Chưa đặt luồng: như trước ------------------------------------------------------------------------
+
+def test_bao_gia_chua_dat_luong_thi_cho_nguoi_co_quyen(client, admin):
+    q = _bg(client, admin)
+    assert _tr(client, admin, q, "pending_approval").json()["status"] == "pending_approval"
+    assert _luot("bao_gia", q["id"]) == []
+    assert _quyet_bg(client, admin, q).json()["status"] == "approved"
+
+
+def test_don_mua_chua_dat_luong_thi_cho_nguoi_co_quyen(client, admin):
+    d = _don(client, admin)
+    assert _dm(client, admin, d, "submit").json()["status"] == "pending_approval"
+    assert _dm(client, admin, d, "reject", reason="giá cao").json()["status"] == "rejected"
+    assert _dm(client, admin, d, "submit").json()["status"] == "pending_approval"
+    assert _dm(client, admin, d, "approve").json()["status"] == "approved"
+
+
+# --- Có luồng -----------------------------------------------------------------------------------------
+
+def test_bao_gia_di_theo_luong_nguoi_giu_viec_doc_duoc_khong_sua_duoc(client, admin, sep):
+    uid, h = sep
+    _dat_luong(client, admin, "bao_gia", _so_do(uid, bat_y_kien=True))
+    q = _bg(client, admin)
+    assert client.get(f"/api/quotations/{q['id']}", headers=h).status_code == 403
+    assert _tr(client, admin, q, "pending_approval").status_code == 200
+    assert [x.trang_thai for x in _luot("bao_gia", q["id"])] == ["running"]
+    # Người có quyền cũ nhưng không giữ việc thì đường cũ không duyệt được.
+    assert _quyet_bg(client, admin, q).status_code == 422
+    assert client.get(f"/api/quotations/{q['id']}", headers=h).status_code == 200
+    assert _tr(client, h, q, "cancelled", cancel_reason="x").status_code == 403
+    viec = _viec(client, h)
+    tom = client.get(f"/api/duyet/tasks/{viec}", headers=h).json()["summary"]
+    assert tom["number"] == q["code"] and tom["amount"] > 0 and tom["rows"]
+    assert tom["open"] == {"nav": "bao-gia", "params": {"openQuoteId": q["id"]}}
+    assert client.post(f"/api/duyet/tasks/{viec}/approve", json={}, headers=h).status_code == 400
+    assert client.post(f"/api/duyet/tasks/{viec}/approve", json={"comment": "được"}, headers=h).status_code == 200
+    assert _bg_tt(client, admin, q) == "approved"
+    with SessionLocal() as db:
+        ban = db.scalars(select(QuoteApproval).where(QuoteApproval.quote_id == q["id"])).one()
+        assert (ban.decision, ban.decided_by, ban.note) == ("approved", uid, "được")
+
+
+def test_bao_gia_tu_choi_va_tra_ve(client, admin, sep):
+    uid, h = sep
+    _dat_luong(client, admin, "bao_gia", _so_do(uid))
+    q = _bg(client, admin)
+    _tr(client, admin, q, "pending_approval")
+    client.post(f"/api/duyet/tasks/{_viec(client, h)}/reject", json={"reason": "thấp"}, headers=h)
+    assert _bg_tt(client, admin, q) == "rejected"
+    _dat_luong(client, admin, "bao_gia", _so_do(uid, tra_ve="previous"), version=1)
+    q2 = _bg(client, admin)
+    _tr(client, admin, q2, "pending_approval")
+    client.post(f"/api/duyet/tasks/{_viec(client, h)}/reject", json={"reason": "sửa"}, headers=h)
+    assert _bg_tt(client, admin, q2) == "draft"
+
+
+def test_bao_gia_huy_hoac_dong_bo_lai_thi_dong_luot(client, admin, sep):
+    uid, h = sep
+    _dat_luong(client, admin, "bao_gia", _so_do(uid))
+    q = _bg(client, admin)
+    _tr(client, admin, q, "pending_approval")
+    assert _tr(client, admin, q, "cancelled", cancel_reason="khách bỏ").status_code == 200
+    assert [x.trang_thai for x in _luot("bao_gia", q["id"])] == ["cancelled"]
+    q2 = _bg(client, admin)
+    _tr(client, admin, q2, "pending_approval")
+    with SessionLocal() as db:
+        ptg = db.get(Quote, q2["id"]).phieu_tinh_gia_id
+    r = client.post(f"/api/quotations/resync-from-ptg/{ptg}", headers=admin)
+    assert r.status_code == 200, r.text
+    assert [x.trang_thai for x in _luot("bao_gia", q2["id"])] == ["cancelled"]
+
+
+def test_bao_gia_dieu_kien_khong_khop_thi_duyet_ngay(client, admin, sep):
+    uid, _h_ = sep
+    _dat_luong(client, admin, "bao_gia", _so_do(uid, dieu_kien={"field": "tong", "op": "gte", "value": 10**10}))
+    q = _bg(client, admin)
+    assert _tr(client, admin, q, "pending_approval").json()["status"] == "approved"
+
+
+def test_don_mua_di_theo_luong_va_tat_luong_thi_duyet_ngay(client, admin, sep):
+    uid, h = sep
+    _dat_luong(client, admin, "don_mua_hang", _so_do(uid))
+    d = _don(client, admin)
+    assert _dm(client, admin, d, "submit", deposit_expected=1000).json()["status"] == "pending_approval"
+    assert _dm(client, admin, d, "approve").status_code == 403
+    doc = client.get(f"/api/purchase-requests/{d['id']}", headers=h)
+    assert doc.status_code == 200, doc.text
+    assert _dm(client, h, d, "submit").status_code == 403
+    viec = _viec(client, h)
+    tom = client.get(f"/api/duyet/tasks/{viec}", headers=h).json()["summary"]
+    assert tom["party"] == "Cong ty Giay An Phat" and tom["amount"] == 2_600_000 and tom["rows"][0]["ten"] == "Giay Duplex 350gsm"
+    client.post(f"/api/duyet/tasks/{viec}/reject", json={"reason": "đắt"}, headers=h)
+    r = client.get(f"/api/purchase-requests/{d['id']}", headers=admin).json()
+    assert (r["status"], r["reject_reason"]) == ("rejected", "đắt")
+    _dm(client, admin, d, "submit")
+    client.post(f"/api/duyet/tasks/{_viec(client, h)}/approve", json={}, headers=h)
+    r = client.get(f"/api/purchase-requests/{d['id']}", headers=admin).json()
+    assert (r["status"], r["approved_by_user_id"]) == ("approved", uid)
+    _dat_luong(client, admin, "don_mua_hang", _so_do(uid), version=1, **{"active": False})
+    d2 = _don(client, admin)
+    assert _dm(client, admin, d2, "submit").json()["status"] == "approved"
+
+
+def test_don_mua_huy_luc_cho_duyet_thi_dong_luot(client, admin, sep):
+    uid, _h_ = sep
+    _dat_luong(client, admin, "don_mua_hang", _so_do(uid))
+    d = _don(client, admin)
+    _dm(client, admin, d, "submit")
+    assert _dm(client, admin, d, "cancel", reason="thôi").status_code == 200
+    assert [x.trang_thai for x in _luot("don_mua_hang", d["id"])] == ["cancelled"]
+    with SessionLocal() as db:
+        assert not db.scalars(select(DuyetViec).where(DuyetViec.trang_thai == "pending")).all()
+        assert db.get(PurchaseRequest, d["id"]).status == "cancelled"
+
+
+def test_don_mua_gui_hong_thi_khong_doi_gi(client, admin, sep):
+    """Bước không tìm được người: không cho gửi, đơn và cọc giữ nguyên."""
+    uid, _h_ = sep
+    _dat_luong(client, admin, "don_mua_hang", _so_do(uid))
+    from app.models.user import User
+
+    with SessionLocal() as db:
+        db.get(User, uid).is_active = False
+        db.commit()
+    d = _don(client, admin)
+    assert _dm(client, admin, d, "submit", deposit_expected=500).status_code == 422
+    r = client.get(f"/api/purchase-requests/{d['id']}", headers=admin).json()
+    assert (r["status"], r["deposit_expected"]) == ("draft", 0)
+
+
+# --- Không còn đường nào khác đổi trạng thái duyệt ----------------------------------------------------
+
+_HAM_GHI = {"ghi_trinh_duyet", "ghi_quyet_duyet", "ghi_tra_ve_nhap", "ghi_gui_duyet", "ghi_duyet", "ghi_tra_lai",
+            "ghi_rut_ve_nhap"}
+_TRANG_THAI = {"STATUS_PENDING_APPROVAL", "STATUS_APPROVED", "PR_PENDING", "PR_APPROVED", "PR_REJECTED"}
+
+
+def _ham(tep: Path):
+    for n in ast.walk(ast.parse(tep.read_text(encoding="utf-8"))):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            yield n
+
+
+def _ten(n) -> set[str]:
+    return {x.id for x in ast.walk(n) if isinstance(x, ast.Name)}
+
+
+def test_chi_loai_duyet_goi_ham_ghi_trang_thai():
+    goi = {p.name for p in APP.rglob("*.py") for x in ast.walk(ast.parse(p.read_text(encoding="utf-8")))
+           if isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute) and x.func.attr in _HAM_GHI
+           and "loai" not in p.parent.parts}
+    assert goi == set()
+
+
+@pytest.mark.parametrize("tep", ["services/quotation_service.py", "services/purchase_service.py",
+                                 "routers/quotations.py", "routers/purchases.py"])
+def test_chi_ham_ghi_gan_trang_thai_duyet(tep):
+    """Gán `status =` hay `_dat_trang_thai(.., PR_*)` sang trạng thái duyệt chỉ nằm trong các hàm ghi."""
+    sai = []
+    for f in _ham(APP / tep):
+        for x in ast.walk(f):
+            gan = isinstance(x, ast.Assign) and any(isinstance(t, ast.Attribute) and t.attr == "status"
+                                                    for t in x.targets) and _ten(x.value) & _TRANG_THAI
+            goi = isinstance(x, ast.Call) and getattr(x.func, "attr", "") == "_dat_trang_thai" \
+                and any(_ten(a) & _TRANG_THAI for a in x.args)
+            if (gan or goi) and f.name not in _HAM_GHI:
+                sai.append(f"{f.name}:{x.lineno}")
+    assert sai == []
+
+
+def test_ten_cho_gia_tri_truoc_va_sau_khi_sua(client, admin):
+    """Phần đã sửa giữa hai vòng nói bằng tên, kể cả giá trị không có trong sơ đồ."""
+    from app.services.duyet.che import che_so_do
+
+    a, b = _supplier(client, admin, "NCC cũ"), _supplier(client, admin, "NCC mới")
+    sua = [{"field": "ncc", "from": str(a["id"]), "to": str(b["id"])}, {"field": "coc", "from": 0, "to": 5}]
+    with SessionLocal() as db:
+        ten = che_so_do(db, dang_ky.lay("don_mua_hang"), {"nodes": []}, set(), {}, lambda _i: None, sua=sua)
+    assert ten["names"] == {f"ncc:{a['id']}": "NCC cũ", f"ncc:{b['id']}": "NCC mới"}

@@ -75,6 +75,9 @@ class LoaiDuyet:
     truong_tien: str | None = None
     tra_ve_nguoi_lap: bool = False
     tat_ca_hoac_khong: bool = False
+    #: Loại đã có đường duyệt từ trước: chưa đặt luồng lần nào thì gửi vẫn là chờ, người có ô quyền cũ quyết
+    #: (`may.quyet_khong_luot`). Đã đặt rồi mà tắt thì gửi là xong như mọi loại.
+    cho_khi_chua_dat_luong: bool = False
     #: Cột của `dong()`.
     cot_dong: tuple[CotDong, ...] = ()
 
@@ -120,6 +123,9 @@ class LoaiDuyet:
 
     def kiem(self, db, obj, *, luc_duyet: bool, nhap: dict) -> None:
         """Chạy lúc gửi và ở từng lần bấm Duyệt; vướng thì `raise LoiDuyet`."""
+
+    def khi_gui(self, db, obj, *, nguoi) -> None:
+        """Chứng từ vừa được gửi, trước khi lượt chạy: đổi sang trạng thái chờ."""
 
     def khi_duyet(self, db, obj, *, nguoi, y_kien: str | None, nhap: dict) -> None: ...
 

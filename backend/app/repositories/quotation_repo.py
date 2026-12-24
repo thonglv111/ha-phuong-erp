@@ -127,12 +127,9 @@ class QuotationRepository:
             ).scalars()
         )
 
-    def create_approval(self, **fields) -> QuoteApproval:
-        row = QuoteApproval(**fields)
-        self.db.add(row)
-        self.db.commit()
-        self.db.refresh(row)
-        return row
+    def add_approval(self, **fields) -> None:
+        """Không commit: đi chung giao dịch của bộ máy duyệt."""
+        self.db.add(QuoteApproval(**fields))
 
     def cua_phieu(self, phieu_tinh_gia_id: int) -> Quote | None:
         """Báo giá DUY NHẤT của một phiếu tính giá, mọi trạng thái (1 phiếu ↔ 1 báo giá, mg 0365)."""

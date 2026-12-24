@@ -123,14 +123,15 @@ def duong_chung_tu(db: Session, user: User, khoa: str, chu: str) -> dict:
         x = theo_ma[r["runId"]]
         tra = x.anh_chup.get("returned")
         b = ban.get(x.luong_ban_id)
+        doi = thay_doi.che(x.anh_chup.get("changes"), an, loai.cot_tien_dong)
         rounds.append({
             **r,
             "message": x.anh_chup.get("message"),
             "returned": {"reason": tra["reason"], "lineIds": tra["lineIds"], "at": tra["at"],
                          "by": {"id": str(tra["byId"]), "name": to_chuc.ten(tra["byId"])}} if tra else None,
-            "changes": thay_doi.che(x.anh_chup.get("changes"), an, loai.cot_tien_dong),
+            "changes": doi,
             "graph": che_so_do(db, loai, b.so_do if b else None, an, ten_phong, to_chuc.ten,
-                               che_duong(x.duong_di, an)),
+                               che_duong(x.duong_di, an), (doi or {}).get("fields", [])),
             "route": che_duong(x.duong_di, an),
         })
     # `work`, `pending`, `next` là phần việc sau duyệt, gói I mới có.

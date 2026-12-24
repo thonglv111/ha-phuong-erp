@@ -15,9 +15,12 @@ from fastapi import (
     status,
 )
 
+from sqlalchemy.orm import Session
+
 from ..deps import (
     get_authorization_service,
     CurrentUser,
+    giu_viec_duyet,
     get_module_notification_repository,
     get_purchase_service,
     require_all_permissions,
@@ -26,7 +29,9 @@ from ..deps import (
     require_xem_kho_nao,
 )
 from ..models.purchase import LOAI_MUA
+from ..db import get_db
 from ..models.user import User
+from ..services.duyet import may
 from ..services.quyen_kho import kho_duoc
 from ..services.rbac_service import AuthorizationService
 from ..services.vat_lieu_kho_service import VatLieuKhoError
@@ -773,14 +778,17 @@ def purchase_notify_summary(
 def get_purchase_request(
     request_id: int,
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
-    user: Annotated[
-        User,
-        Depends(require_any_permission((MODULE, "read"), ("ke_toan", "read"))),
-    ],
+    user: CurrentUser,
+    authz: Annotated[AuthorizationService, Depends(get_authorization_service)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> PurchaseRequestOut:
+    # Người giữ việc duyệt đọc được đơn dù không có ô quyền; các cửa ghi vẫn gác như cũ.
+    duyet = giu_viec_duyet(db, user, "don_mua_hang", request_id)
+    if not duyet and not any(authz.can(user, m, "read") for m in (MODULE, "ke_toan")):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Bạn không có quyền thực hiện thao tác này")
     try:
         # Truyền `actor`: lọc ở danh sách mà để chi tiết mở là biết id đọc được hết.
-        return PurchaseRequestOut(**svc.get_request(request_id, actor=user))
+        return PurchaseRequestOut(**svc.get_request(request_id, actor=None if duyet else user))
     except PurchaseError as exc:
         raise _map_error(exc) from None
 
@@ -855,6 +863,7 @@ def submit_purchase_request(
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
     notifications: NotificationRepo,
     user: Annotated[User, Depends(require_permission(MODULE, "update"))],
+    db: Annotated[Session, Depends(get_db)],
     payload: PurchaseSubmitIn | None = None,
 ) -> PurchaseRequestOut:
     try:
@@ -865,8 +874,11 @@ def submit_purchase_request(
         raise _map_error(exc) from None
     # Không duyệt đơn mua (phân hệ tắt) thì đơn đã chốt luôn, không có gì chờ Kế toán duyệt.
     if row.get("status") == "pending_approval":
+        # Đã đặt luồng thì bộ máy báo đúng người có việc, không phát chấm đỏ cho cả Kế toán.
+        theo_luong = may.dang_cho_duyet(db, "don_mua_hang", row["id"])
         _notify_purchase_changed(
-            row.get("code"), event_type="purchase_pending_approval", notifications=notifications,
+            row.get("code"), event_type="purchase_pending_approval",
+            notifications=None if theo_luong else notifications,
             channel=CHANNEL_KE_TOAN, actor_user_id=user.id,
         )
     return PurchaseRequestOut(**row)
@@ -883,18 +895,12 @@ def submit_purchase_request(
 def approve_purchase_request(
     request_id: int,
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
-    notifications: NotificationRepo,
     user: Annotated[User, Depends(require_permission(MODULE_KE_TOAN, "approve"))],
 ) -> PurchaseRequestOut:
     try:
         row = svc.approve(request_id, actor=user)
     except PurchaseError as exc:
         raise _map_error(exc) from None
-    _notify_purchase_changed(
-        row.get("code"), event_type="purchase_decision", decision="approved",
-        notifications=notifications, channel=CHANNEL_THU_MUA, actor_user_id=user.id,
-        recipient_user_id=row.get("created_by_user_id"),
-    )
     return PurchaseRequestOut(**row)
 
 
@@ -903,18 +909,12 @@ def reject_purchase_request(
     request_id: int,
     payload: ReasonIn,
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
-    notifications: NotificationRepo,
     user: Annotated[User, Depends(require_permission(MODULE_KE_TOAN, "approve"))],
 ) -> PurchaseRequestOut:
     try:
         row = svc.reject(request_id, reason=payload.reason, actor=user)
     except PurchaseError as exc:
         raise _map_error(exc) from None
-    _notify_purchase_changed(
-        row.get("code"), event_type="purchase_decision", decision="rejected",
-        notifications=notifications, channel=CHANNEL_THU_MUA, actor_user_id=user.id,
-        recipient_user_id=row.get("created_by_user_id"),
-    )
     return PurchaseRequestOut(**row)
 
 

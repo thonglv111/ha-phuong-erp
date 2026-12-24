@@ -27,7 +27,9 @@ from sqlalchemy.orm import Session
 from ..cong_dong_thoi import chay_ngoai_cong
 from ..doi_tuong_nhan import nap_quyen_nhan
 from ..db import SessionLocal, get_db
+from ..models.role import SCOPE_ALL
 from ..deps import (
+    giu_viec_duyet,
     O_QUYEN_DUOC_GAC,
     CurrentUser,
     get_authorization_service,
@@ -87,6 +89,7 @@ from ..services.quotation_service import (
 )
 from ..services.quotation_state import TRANSITIONS
 from ..services.thong_bao_man import bao
+from ..services.duyet import may
 from ..schemas.customer import SaleOption
 from ..schemas.loc_danh_sach import LuaChonLoc
 from ..repositories.quotation_repo import LocBaoGia
@@ -747,9 +750,12 @@ def get_quotation(
     quotation_id: int,
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_quyen_bao_gia("read"))],
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(require_quyen_bao_gia("read", hoac_nguoi_duyet=True))],
 ) -> QuotationDetailOut:
-    scope = _scope_bg(authz, user, svc, quotation_id)
+    # Người giữ việc duyệt đọc được báo giá ngoài phạm vi của mình; các cửa ghi vẫn gác như cũ.
+    scope = SCOPE_ALL if giu_viec_duyet(db, user, "bao_gia", quotation_id) \
+        else _scope_bg(authz, user, svc, quotation_id)
     try:
         q = svc.get_quotation(quotation_id=quotation_id, scope=scope, actor=user)
     except QuotationNotFound:
@@ -836,8 +842,9 @@ def transition_quotation(
     # `ban_hang` ngay — badge 'chờ tôi duyệt' tự refetch, màn chi tiết đang mở của người khác nạp lại
     # (lỗi #60: trước chỉ trình duyệt/huỷ mới phát nên Gửi khách đứng yên ở màn người khác).
     hub.gui({"type": "quote_pending_changed", "code": q.quote_number}, quyen=MAN_BAN_HANG)
-    if payload.to_status == "pending_approval":
-        # Chấm đỏ Báo giá cho người duyệt đặc thù trong phạm vi phòng của Sale đứng tên.
+    if payload.to_status == "pending_approval" and q.status == "pending_approval" \
+            and not may.dang_cho_duyet(db, "bao_gia", q.id):
+        # Chưa đặt luồng (đặt rồi thì bộ máy báo đúng người có việc). Chấm đỏ Báo giá cho người duyệt đặc thù trong phạm vi phòng của Sale đứng tên.
         sale = db.get(User, q.salesperson_id) if q.salesperson_id else None
         bao(db, kenh="bao_gia", loai="bao_gia_cho_duyet", actor_id=user.id,
             quyen="approve_exception", phong_id=sale.department_id if sale else None,
@@ -869,16 +876,6 @@ def record_quote_approval(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy báo giá.") from None
     except QuotationValidationError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from None
-    # Real-time: báo NGƯỜI SOẠN kết quả duyệt/từ chối NGAY (toast + badge); và báo người duyệt danh
-    # sách 'chờ tôi duyệt' đã đổi (báo giá vừa rời khỏi hàng chờ).
-    if q.salesperson_id:
-        hub.publish(q.salesperson_id, {
-            "type": "quote_decision", "quote_id": q.id,
-            "code": q.quote_number, "decision": payload.decision,
-        })
-        bao(db, kenh="bao_gia", loai="bao_gia_quyet_dinh", actor_id=user.id,
-            nguoi_nhan=q.salesperson_id, ma=q.quote_number)
-    hub.gui({"type": "quote_pending_changed", "code": q.quote_number}, quyen=MAN_BAN_HANG)
     return _ra(svc, q, scope, authz, user)
 
 

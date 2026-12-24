@@ -1,2 +1,3 @@
 """Các loại chứng từ nối vào bộ máy duyệt: mỗi tệp tự đăng ký khi được import."""
 from . import di_muon, huy_nghi_phep, huy_tang_ca, nghi_phep, tang_ca  # noqa: F401 — đơn nhân sự
+from . import bao_gia, don_mua_hang  # noqa: F401 — chứng từ mua bán
