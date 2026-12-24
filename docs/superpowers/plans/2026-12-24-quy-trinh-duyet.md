@@ -115,6 +115,7 @@ Tiền tố `/api/duyet`. Hình dạng trả về giống qt-mold từng trườ
 | `GET /types` | `flow/data.ts` `FlowRow[]` |
 | `GET\|PUT /types/{type}/flow` | `TypeFlow`; PUT nhận `{definition?, active?, expectedVersion}`, 409 `FLOW_CONFLICT`, 400 `FLOW_INVALID` kèm `issues` |
 | `GET /types/{type}/fields`, `/roleHolders`, `/flowVersions`, `/flowVersions/{version}`, `/sampleDocuments`, `/states`, `/log` | `flow/data.ts`, `flow/log-data.ts` |
+| `GET /types/{type}/options/{field}?search=&ids=` → `[{id, name}]`, tối đa 20, `ids` để lấy tên cái đã chọn | `components/condition-sentences.tsx` `optionsSource` |
 | `POST /types/{type}/resolve` | `Trial` |
 | `GET /suggestions?type=` | `Suggestion[]` |
 | `GET /runs`, `/runs/counts`, `/runs/{id}` | `runs-model.ts` |
@@ -142,7 +143,7 @@ interface ONhap { key: string; label: string; kind: 'time' | 'boolean' | 'choice
 ```python
 # backend/app/services/duyet/dang_ky.py
 @dataclass(frozen=True)
-class TruongDuyet: ten: str; nhan: str; kieu: str; ref: str | None = None; lua_chon: tuple[tuple[str, str], ...] = ()
+class TruongDuyet: ten: str; nhan: str; kieu: str; ref: str | None = None; lua_chon: tuple[tuple[str, str], ...] = (); danh_muc: Callable | None = None   # danh_muc(db, tim, ids) -> [(id, tên)] cho khách hàng, nhà cung cấp, loại nghỉ
 @dataclass
 class BanGhiDuyet: gia_tri: dict; so: str | None; nguoi_lap_id: int; dung_ten_id: int | None; phong_id: int | None; doi_tac: str | None; so_tien: Decimal | None
 
@@ -222,6 +223,8 @@ Chuẩn: ảnh `qt-01` đến `qt-10`, `docs/design/luong-duyet-dag.md` mục 4 
 - [ ] B2. Ba tab và bảng loại chứng từ (ảnh 01).
 - [ ] B3. Trang luồng: sơ đồ, dấu cộng, thẻ ba dòng, đường từ chối khi rê, thu phóng, bảng cấu hình bước và điều kiện, song song, menu từ chối, "một bước ở trên", danh sách
   lỗi có nút sửa, hoàn tác, phím tắt, thanh lưu, luồng trống có mẫu gợi ý (ảnh 02 đến 05, 07). Vẽ bằng SVG và thẻ HTML theo `layoutFlow`, không thêm thư viện.
+  **Phần đặt điều kiện rẽ nhánh là một mục nhận riêng**, làm đủ từng gạch ở mục "Đặt điều kiện để rẽ nhánh" của thiết kế, bám `condition-sentences.tsx`; test vitest theo
+  `tests/client/process-conditions.test.ts`; ảnh riêng cho chia theo mốc, tự đặt điều kiện, từng loại ô giá trị, tab Khác, nhánh lồng nhánh.
 - [ ] B4. Thử với chứng từ và giả sử từ chối, tab Trạng thái, tab Nhật ký có so hai bản.
 - [ ] B5. Tab Ủy quyền, ngăn Thay hẳn một người, tab Lượt chạy và ngăn một lượt (ảnh 08 đến 10).
 - [ ] B6. Bản 390 dạng danh sách dọc như mục 5.7.
@@ -328,6 +331,7 @@ của session không tính là bằng chứng. Chưa đạt thì trả lại s�
 | # | Mục tiêu | Gói | SVN | HP |
 | --- | --- | --- | --- | --- |
 | 1 | Quy trình duyệt tự cấu hình trên màn, không còn viết cứng ai duyệt | A, B, D, E, F | | |
+| 1b | Đặt điều kiện rẽ nhánh trên màn như qt-mold: chia theo mốc và tự đặt điều kiện, đủ phép so, rồi chứng từ thật đi đúng nhánh | A, B | | |
 | 2 | Bước duyệt chọn được theo vai, và thiết lập được tổ trưởng chỉ duyệt tổ mình | A, B | | |
 | 3 | Hộp thư: một chỗ nhận mọi thông báo | C | | |
 | 4 | Công việc, tab Duyệt: một chỗ duyệt mọi loại đơn | C | | |

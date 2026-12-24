@@ -55,10 +55,23 @@ Bước duyệt: nhiều nguồn người duyệt cộng lại; cách quyết l�
 hoặc không cho gửi; từ chối về người lập, bước trước, một bước chọn sẵn, để người từ chối chọn, hoặc kết thúc; gửi lại thì duyệt từ đầu hay
 tiếp từ bước đó; hạn, nhắc trước hạn, quá hạn thì làm gì; cho thêm người, cho chuyển người khác hay không.
 
-Trường dùng để rẽ nhánh do code khai cho từng loại, người cấu hình chọn trong danh sách:
+**Đặt điều kiện để rẽ nhánh** (ảnh `qt-02b`, `qt-04`; mã `flow/panel.tsx`, `condition-rows.tsx`, `components/condition-sentences.tsx`), làm đủ như qt-mold. Bấm ô Điều kiện thì bảng bên phải có hai tab:
 
-- Báo giá: giá trị trước VAT, lãi trên giá vốn, chiết khấu, bán dưới giá vốn, ngoài mức cho phép của khách, phòng người lập.
-- Đơn mua hàng: tổng tiền, cọc, loại mua, vượt hạn mức nợ nhà cung cấp, phòng người lập.
+- Tab Nhánh, cách **chia theo mốc**: chọn trường (số, tiền, ngày), mỗi nhánh một thẻ tự ghi "Dưới 200.000.000", "Từ 50.000.000 đến dưới 200.000.000", "Từ 200.000.000 trở lên"; sửa mốc ngay trong thẻ, thêm mốc, bỏ mốc.
+- Tab Nhánh, cách **tự đặt điều kiện**: mỗi nhánh có tên (để trống thì tự viết theo điều kiện) và nhiều điều kiện, đủ cả mới vào nhánh. Mỗi điều kiện là một câu: trường, phép so, giá trị. Xét từ trái sang phải, vào nhánh
+  đầu tiên khớp; nhánh cuối luôn là "Còn lại". Đổi thứ tự, thêm, xóa nhánh.
+- Phép so theo loại trường. Số, tiền, ngày: lớn hơn, từ, nhỏ hơn, đến, trong khoảng, bằng, khác, để trống, có giá trị. Có hoặc không: một công tắc. Danh sách: là, khác, là một trong, để trống, có giá trị. Phòng: thêm
+  "thuộc phòng" gồm cả phòng con. Ô giá trị đi theo loại: ô tiền có tách nghìn và đọc bằng chữ, ô ngày, chọn người, chọn phòng, chọn từ danh mục có tìm.
+- Mỗi nhánh có công tắc bật tắt và "Đi hết nhánh thì": đi tiếp luồng, duyệt xong luôn, hoặc không cho gửi duyệt kèm lời báo cho người lập.
+- Tab Khác: trường để trống thì vào nhánh nào; chuyển qua lại giữa chia theo mốc và tự đặt điều kiện mà không mất nhánh.
+- Bấm tên nhánh trên sơ đồ thì mở đúng thẻ nhánh đó. Nhánh lồng trong nhánh được. Soát lỗi: mốc không tăng dần, nhánh không bao giờ tới, hai nhánh giống hệt, nhánh trống không ai duyệt.
+
+Tên trường và số tiền luôn hiện bằng tiếng Việt có tách nghìn (bản qt-mold đang chạy lộ "grandTotal" và "200000000", không chép chỗ này).
+
+Trường dùng để rẽ nhánh do code khai cho từng loại, người cấu hình chọn trong danh sách. Loại nào cũng có người lập và phòng người lập; đơn nhân sự có thêm người đứng tên:
+
+- Báo giá: khách hàng, giá trị trước VAT, lãi trên giá vốn, chiết khấu, bán dưới giá vốn, ngoài mức cho phép của khách, phòng người lập.
+- Đơn mua hàng: nhà cung cấp, tổng tiền, cọc, loại mua, vượt hạn mức nợ nhà cung cấp, phòng người lập.
 - Nghỉ phép: số ngày, loại nghỉ, có lương hay không, phòng. Xin hủy: đơn đang nghỉ dở hay chưa tới ngày.
 - Tăng ca: số giờ, loại ngày (thường, chủ nhật, lễ), phòng. Đi muộn: số phút, có trừ phép không, phòng.
 - Tạm ứng: số tiền, loại (tạm ứng, lương đợt 1), phòng. Chỉnh công: vào hay ra, phòng.
