@@ -104,8 +104,6 @@ class SupplierIn(BaseModel):
     debt_cutoff_day: int | None = Field(default=None, ge=1, le=31)
     status: str = Field(default="active", max_length=16)
     note: str | None = Field(default=None, max_length=2000)
-    #: Nhà làm khuôn: mua khuôn chỉ chọn được nhà có cờ này.
-    lam_khuon: bool = False
     items: list[SupplierItemIn] = Field(default_factory=list)
 
 
@@ -158,7 +156,6 @@ class SupplierRow(BaseModel):
     credit_days: int | None = None
     debt_cutoff_day: int | None = None
     status: str
-    lam_khuon: bool = False
     note: str | None = None
     created_at: datetime
     updated_at: datetime

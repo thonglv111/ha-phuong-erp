@@ -28,6 +28,7 @@ import { SOURCE_TYPE_LABELS } from "../shared/constants";
 import { chuanKho, coDonViGoc, coKho } from "../../../../lib/khoGiay";
 import { congNgay as congNgayVN } from "../../../../utils/ky";
 import { emptyLine, laGiayDong, phieuCoDuLieu, todayInputValue } from "../shared/helpers";
+import "../../../rebuild-catalog.css";
 import "../../../ke-toan/ke-toan.css";
 import "../../../kho-ngan-a.css";
 import "./yc-form-a.css";

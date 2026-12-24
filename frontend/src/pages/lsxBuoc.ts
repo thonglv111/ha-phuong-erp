@@ -8,7 +8,9 @@ import type {
   LsxBoPhanChon,
   LsxCongDoan,
   LsxCongDoanBody,
+  LsxDetail,
   LsxLoaiBuoc,
+  KhuonChonDuoc,
   KhuonCuaBuoc,
   KhuonDuKien,
 } from "../api/client";
@@ -853,4 +855,20 @@ export function nhanGiayTheoDauVao(
   if (donViVao === "to_nguyen") return "tờ nguyên";
   if (donViVao === "con" || donViVao === "cai" || donViVao === "tay") return ""; // đầu vào không phải giấy
   return khoRong ? `khổ ${khoRong} mm (${donViMa})` : donViMa;
+}
+
+/** Khuôn vừa làm mới đã gắn vào bước ở máy chủ: chép vào bản lệnh đang mở. */
+export function themKhuonVaoLenh(lenh: LsxDetail, buocId: number, k: KhuonChonDuoc): LsxDetail {
+  const khuon = { id: k.id, ma: k.ma, ten: k.ten, loai: k.loai, dai_cm: k.dai_cm ?? null, rong_cm: k.rong_cm ?? null };
+  return {
+    ...lenh,
+    cong_doans: lenh.cong_doans.map((b) => (b.id === buocId
+      ? { ...b, khuons: [...(b.khuons ?? []).filter((x) => x.id !== k.id), khuon] } : b)),
+  };
+}
+
+/** Nhận danh sách còn thiếu và trạng thái mới, giữ nguyên công đoạn đang hiện. */
+export function nhanPhanThieu(cu: LsxDetail, moi: LsxDetail): LsxDetail {
+  if (cu.id !== moi.id) return cu;
+  return { ...cu, thieu: moi.thieu, thieu_buoc: moi.thieu_buoc, trang_thai: moi.trang_thai, updated_at: moi.updated_at };
 }

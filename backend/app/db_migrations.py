@@ -21994,3 +21994,18 @@ def _migrate_go_quyen_bai_ghep(db: Session) -> None:
 
 
 MIGRATIONS.append(("0535_go_quyen_bai_ghep", _migrate_go_quyen_bai_ghep))
+
+
+def _migrate_go_ncc_lam_khuon(db: Session) -> None:
+    """0536 (24/12/2026) — gỡ `suppliers.lam_khuon` ("Nhà làm khuôn", mg 0517): khuôn không đi qua Mua hàng
+    nữa. Yêu cầu mua, đơn mua khuôn đã lập giữ nguyên. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "suppliers" not in set(insp.get_table_names()):
+        return
+    if "lam_khuon" not in _existing_columns(insp, "suppliers"):
+        return
+    db.execute(text("ALTER TABLE suppliers DROP COLUMN lam_khuon"))
+    db.commit()
+
+
+MIGRATIONS.append(("0536_go_ncc_lam_khuon", _migrate_go_ncc_lam_khuon))

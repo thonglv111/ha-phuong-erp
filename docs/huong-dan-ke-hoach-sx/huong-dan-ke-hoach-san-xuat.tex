@@ -1,4 +1,4 @@
-% Hướng dẫn sử dụng cho người lên kế hoạch sản xuất ERP Sao Việt Nhật.
+% Hướng dẫn sử dụng Lệnh sản xuất ERP Sao Việt Nhật, cho người tạo và theo lệnh.
 % Biên dịch: xelatex huong-dan-ke-hoach-san-xuat.tex (chạy hai lần cho mục lục).
 % Người đọc: docs/personas/ke-hoach-san-xuat.md. Khai báo nằm ở ../huong-dan-cau-hinh/cau-hinh-he-thong.tex,
 % phần đơn hàng bán ở ../huong-dan-kinh-doanh/huong-dan-su-dung-kinh-doanh.tex.
@@ -47,7 +47,7 @@
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\tieude\footnotesize\color{xamchu}Hướng dẫn sử dụng Kế hoạch sản xuất}
+\fancyhead[L]{\tieude\footnotesize\color{xamchu}Hướng dẫn sử dụng Lệnh sản xuất}
 \fancyhead[R]{\tieude\footnotesize\color{xamchu}ERP Sao Việt Nhật}
 \fancyfoot[C]{\tieude\footnotesize\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
@@ -85,17 +85,17 @@
 
 \thispagestyle{empty}
 {\tieude\small\color{xamchu} ERP Sao Việt Nhật}\par\vspace{3pt}
-{\tieude\fontsize{22}{26}\selectfont Hướng dẫn sử dụng Kế hoạch sản xuất}\par\vspace{4pt}
-{\small Nhận đơn, giao lệnh, ghép bài, lo vật tư, phát lệnh tới các bộ phận, gia công ngoài, theo dõi hàng}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 23/12/2026}\par\vspace{6pt}
+{\tieude\fontsize{22}{26}\selectfont Hướng dẫn sử dụng Lệnh sản xuất}\par\vspace{4pt}
+{\small Tạo lệnh, giao lệnh, ghép bài, lo vật tư, phát lệnh tới các bộ phận, gia công ngoài, theo dõi hàng}\par\vspace{2pt}
+{\small\color{xamchu} Cập nhật 24/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
-Tài liệu cho người lên kế hoạch của xưởng, dùng hằng ngày. Đi theo đúng đường một lệnh sản xuất: đơn rơi xuống,
+Tài liệu cho người lên lệnh sản xuất, dùng hằng ngày. Đi theo đúng đường một lệnh: tạo lệnh từ đơn hàng,
 giao lệnh, rà lệnh cho đủ số, ghép bài, lo vật tư, phát lệnh tới các bộ phận, đưa hàng đi gia công ngoài, rồi theo dõi tới
 lúc thành phẩm vào kho. Người đọc đã biết nghề in nên tài liệu không giải nghĩa tay sách, bù hao hay khổ tờ, chỉ nói
 phần mềm làm gì với chúng.
 
-Từ 07/11/2026 màn Kế hoạch sản xuất đổi tên thành Lệnh sản xuất. Lệnh không chọn tổ và máy nữa, mỗi bước chỉ ghi
+Lệnh không chọn tổ và máy, mỗi bước chỉ ghi
 bộ phận nhận. Phát lệnh xong, từng bộ phận tự chọn máy và nhóm thợ ở mục Kế hoạch của bộ phận đó (chương
 \ref{ke-hoach-bo-phan}).
 
@@ -116,7 +116,7 @@ mục bên tài liệu đó.
 
 Ảnh chụp từ phần mềm thật, dữ liệu là đơn DH003 của khách Café Katinat với ba lệnh LSX26-0007, 0008, 0009. Ảnh của
 phần đổi ngày 07/11 và 08/11/2026 (bảng công đoạn, ngăn bước, phát lệnh, Kế hoạch của bộ phận) chụp lệnh LSX26-0005 và
-LSX26-0011. Ảnh các chương Nhận đơn, Rà lệnh, Ghép bài và Xếp lịch chụp lại ngày 23/12/2026 trên dữ liệu mẫu. Ô đỏ đánh số là chỗ cần bấm hoặc cần đọc, số khớp với lời giải thích bên cạnh.
+LSX26-0011. Ảnh các chương Tạo lệnh, Rà lệnh, Ghép bài và Xếp lịch chụp lại ngày 23/12/2026 trên dữ liệu mẫu. Ô đỏ đánh số là chỗ cần bấm hoặc cần đọc, số khớp với lời giải thích bên cạnh.
 
 \bigskip
 \tableofcontents
@@ -178,10 +178,39 @@ nhập kho (thủ kho).
 
 % ============================================================
 \Needspace*{16\baselineskip}
-\section{Nhận đơn và giao lệnh}\label{nhan-don}
+\section{Tạo lệnh và giao lệnh}\label{nhan-don}
 
-Đơn chốt xong (và đủ cọc nếu cần cọc) là tự sang sản xuất. Phần mềm tạo ngay một lệnh cho mỗi mặt hàng của đơn, lấy số
-từ bài tính giá, không ai phải bấm tạo. Lệnh mới ở trạng thái Nháp và chưa có người phụ trách.
+\subsection{Tạo lệnh sản xuất}\label{tao-lenh}
+
+Lệnh sản xuất luôn sinh từ đơn hàng bán, không có nút tạo lệnh trống. Một lệnh đi từ đơn tới lúc sẵn sàng qua năm việc:
+
+\begin{enumerate}
+\item Kinh doanh chốt đơn (\kd{don-chot}{Điền thông tin và chốt đơn}). Đơn cần cọc thì Kế toán thu đủ cọc.
+\item Phần mềm tạo ngay một lệnh cho mỗi mặt hàng của đơn, không ai phải bấm. Số lượng và hạn giao lấy ở đơn; giấy, khổ,
+màu in và chuỗi công đoạn lấy ở phiếu tính giá. Lệnh mới ở trạng thái Nháp, nằm ở Hàng chờ tiếp nhận.
+\item Người có ô Giao lệnh giao cho người phụ trách (mục \ref{giao-don}).
+\item Người phụ trách mở lệnh, bổ sung những mục còn thiếu như bộ phận làm, khuôn (chương \ref{ra-lenh}). Các lệnh in chung một tờ
+thì ghép thành bài (chương \ref{ghep-bai}).
+\item Hết mục thiếu thì bấm \oo{Sẵn sàng lập kế hoạch} (mục \ref{san-sang}).
+\end{enumerate}
+
+Sản phẩm nhiều phần (bìa và ruột, hộp và lót) thì mỗi phần là một lệnh. Đơn hàng thương mại mua về bán lại không sinh
+lệnh.
+
+Mặt hàng đã sang sản xuất mà không có lệnh, vì lệnh đã bị xoá hoặc phần mềm chưa tạo được, thì tạo tay:
+
+\rong{khsx-11-tao-lenh.png}
+
+\so{1} Bấm chip đỏ \oo{Chưa có lệnh}. Chip chỉ hiện khi có mặt hàng thiếu lệnh.
+\so{2} Tick các mặt hàng cần tạo.
+\so{3} Bấm \oo{Tạo lệnh}, màn báo \q{Đã tạo N lệnh}. Dòng nào chưa tạo được thì màn báo lý do. Tạo tay cần cả ô Giao lệnh
+và ô Thao tác.
+
+Lệnh dựng sai từ gốc, ví dụ phiếu tính giá sai quy cách, thì xoá rồi tạo lại: tick lệnh Nháp, bấm \oo{Xoá}, sửa phiếu tính
+giá, rồi tạo lại ở chip Chưa có lệnh. Lệnh đã xoá không lấy lại được, lệnh tạo lại mang mã mới.
+
+\Needspace*{16\baselineskip}
+\subsection{Hàng chờ tiếp nhận}\label{hang-cho}
 
 Màn \duong{Sản xuất > Lệnh sản xuất} có hai tab: \oo{Hàng chờ tiếp nhận} để giao lệnh cho người làm, \oo{Lệnh sản xuất}
 là các lệnh đã giao. Hai tab dùng chung một kiểu lưới, tick nhiều dòng để giao hoặc ghép bài (chương \ref{ghep-bai}).
@@ -201,9 +230,6 @@ làm, tick lệnh rồi bấm \oo{Xoá}.
 
 Lệnh đã giao mà còn Nháp vẫn nằm ở Hàng chờ tiếp nhận để người giao đổi người khi cần. Người làm bấm Sẵn sàng thì lệnh
 rời tab này.
-
-Sản phẩm nhiều phần (bìa và ruột, hộp và lót) thì mỗi phần là một lệnh. Đơn hàng thương mại mua về bán lại không sinh
-lệnh.
 
 \Needspace*{12\baselineskip}
 \needspace{16\baselineskip}
@@ -247,15 +273,6 @@ Tab này lọc theo người phụ trách, đọc phạm vi ở dòng Lệnh s�
 
 Người không có ô Giao lệnh thì vào màn là thấy luôn danh sách này, không có tab nào để chọn.
 
-\Needspace*{8\baselineskip}
-\subsection{Chip Chưa có lệnh}\label{chua-co-lenh}
-
-Chip đỏ \oo{Chưa có lệnh} chỉ hiện khi có mặt hàng của đơn đã sang sản xuất mà không có lệnh: lệnh đã bị xoá, hoặc phần
-mềm chưa tạo được. Bấm chip, tick các dòng rồi bấm \oo{Tạo lệnh}. Dòng nào chưa tạo được thì màn báo lý do.
-
-Lệnh Nháp xoá được ngay trên lưới: tick lệnh, bấm \oo{Xoá}. Lệnh đã xoá không lấy lại được, mặt hàng quay về chip Chưa có
-lệnh và tạo lại lúc nào cũng được.
-
 % ============================================================
 \Needspace*{16\baselineskip}
 \section{Rà một lệnh trước khi lập kế hoạch}\label{ra-lenh}
@@ -266,12 +283,13 @@ Bấm dòng lệnh trên lưới để mở chi tiết. Việc ở chương này
 \rong{khsx-20-tong-quan.png}
 
 \so{1} \oo{Còn thiếu N mục}: phần mềm tự đếm những gì lệnh còn thiếu. Bên dưới là từng mục kèm nút dẫn tới chỗ sửa.
-\so{2} Ở đây là bước Bế thành phẩm chưa chọn khuôn. Bấm tên bước, ngăn của bước đó mở ra.
+\so{2} Ở đây là bước Bế thành phẩm chưa chọn khuôn. Bấm tên bước, ngăn của bước đó mở ra. Chọn khuôn ngay trên bảng Các
+bước cũng được (mục \ref{chon-khuon}).
 \so{3} \oo{Sẵn sàng lập kế hoạch} mờ cho tới khi hết mục thiếu.
 \so{4} Dãy ô số đầu trang: SL đặt, Vào máy, Giấy nguyên, Con/tờ in, số công đoạn, số món vật tư, hạn giao.
 \so{5} \oo{Thuê gia công trọn gói}: giao cả lệnh cho một nhà gia công (mục \ref{tron-goi}).
 \so{6} \oo{Xoá lệnh}: chỉ có ở lệnh Nháp chưa giữ chỗ vật tư, và chỉ hiện với người có quyền Xoá ở Sản xuất. Mặt hàng
-quay về chip Chưa có lệnh để tạo lại (mục \ref{chua-co-lenh}). Lệnh Sẵn sàng phải bấm Mở lại để sửa trước rồi mới xoá.
+quay về chip Chưa có lệnh để tạo lại (mục \ref{tao-lenh}). Lệnh Sẵn sàng phải bấm Mở lại để sửa trước rồi mới xoá.
 
 Chip dưới mã lệnh dẫn về đơn, khách, PO, báo giá, phiếu tính giá. Có người khác vừa sửa lệnh thì nút \oo{Làm mới}
 báo \q{Có thay đổi mới}, bấm mới nạp lại. Sửa ở tab nào mà chưa lưu thì đầu trang hiện \oo{Hoàn tác} và
@@ -350,6 +368,8 @@ sẵn bộ phận có nhiều nhóm được tick nhất. Ô chọn có chỗ g�
 \so{4} Làm sau: bước đầu mỗi nhánh ghi \q{Bắt đầu}, bước gộp từ nhiều bước ghi tên các bước đó, ví dụ \q{In và Tề
 sóng}. Ô để trống là làm ngay sau bước ở dòng trên.
 
+\so{5} Khuôn: bước cần khuôn có nút \oo{Chọn khuôn} cạnh tên bước. Có khuôn rồi thì nút ghi mã khuôn (mục \ref{chon-khuon}).
+
 Cuối dòng có cây bút mở ghi chú cho thợ (bước đã có ghi chú thì bút luôn hiện, chưa có thì rê chuột lên dòng mới
 thấy) và nút ba chấm có Chuyển lên, Chuyển xuống, Chèn công đoạn sau, Bỏ bước. Bấm tên bước để mở ngăn của bước.
 
@@ -360,6 +380,23 @@ Chuỗi khác bài tính giá, kể cả đổi một bước sang Gia công, th
 đoạn}. Dòng cuối bảng đếm số công đoạn và số bước gia công.
 
 Lệnh đang giữ chỗ vật tư thì tab này khoá, muốn sửa phải nhả hàng ở Kế hoạch vật tư (mục \ref{giu-hang}).
+
+\Needspace*{16\baselineskip}
+\subsection{Chọn khuôn và làm khuôn mới}\label{chon-khuon}
+
+\canh{0.47}{khsx-22b-chon-khuon.png}{%
+Bấm \oo{Chọn khuôn} trên dòng bước, hộp mở ngay cạnh nút, không phải mở ngăn của bước.
+
+\so{1} Khuôn có sẵn của đúng khách này, đúng loại khuôn của bước. Bấm một dòng là chọn, xong bấm \oo{Lưu công đoạn}.
+
+\so{2} \oo{Khuôn mới}: gõ tên (điền sẵn tên sản phẩm), loại khi bước dùng nhiều loại, dài, rộng, rồi bấm \oo{Tạo khuôn}.
+Khuôn có mã, vào danh mục và gắn vào bước ngay, không cần Lưu công đoạn.}
+
+Một bước gán được nhiều khuôn, nút ghi mã khuôn đầu và số khuôn còn lại, ví dụ \q{KB-0003 +1}. Bấm nút để thêm hay
+\oo{Bỏ} một khuôn. Đủ khuôn thì mục \q{Có công đoạn cần khuôn mà chưa chọn} ở đầu trang tự mất.
+
+Khuôn mới không tạo yêu cầu mua hàng. Xưởng tự làm hoặc đặt nhà làm khuôn, rồi báo kế toán số tiền kèm mã khuôn và mã
+lệnh. Kế toán lập phiếu chi, chọn mục chi làm khuôn. Làm xong thì nhập khuôn vào Kho khuôn.
 
 \Needspace*{14\baselineskip}
 \subsection{Ngăn của một bước}\label{ngan-buoc}
@@ -375,7 +412,7 @@ công có Cấu hình \& Số lượng, Nhà gia công, Vật tư, Phụ thuộc
 \so{3} Bộ phận nhận, cùng luật với cột Bộ phận làm ở bảng. Ô chọn có chỗ gõ tìm, mỗi dòng ghi số nhóm làm được.
 
 \so{4} Khuôn của bước: dòng \textit{Sale báo giá} liệt kê khuôn sale định làm mới (loại, dài, rộng, không có tiền), danh sách khuôn đã gán cho bước (mỗi khuôn một dòng, nút \oo{Bỏ}), ô thêm khuôn có sẵn của khách và nút
-\oo{Yêu cầu mua khuôn} (gõ tên, loại khi bước dùng nhiều loại, ngày cần khuôn, dài, rộng). Bấm \oo{Gửi yêu cầu mua} là một lần ra cả mã khuôn lẫn yêu cầu mua hàng, người lập lệnh không chọn nhà làm khuôn và không gõ giá, người mua khuôn bên Mua hàng lo tiếp. Nội dung yêu cầu mua hàng tự điền \q{Mua khuôn cho lệnh} kèm mã lệnh. Khuôn đang chờ mua ghi \q{Chờ về kho} cạnh mã, lệnh mang nhãn \oo{Chờ khuôn} ở danh sách lệnh sản xuất tới khi khuôn nhập vào Kho khuôn thì lệnh tự đủ khuôn và có thông báo. Huỷ yêu cầu mua thì khuôn đó ngừng dùng và lệnh không bị kẹt. Một bước gán được nhiều khuôn. Sale định làm mới mà bước chưa có khuôn nào thì có một câu nhắc, không chặn. Chỉ hiện khuôn của đúng khách này.
+\oo{Khuôn mới}, làm giống như ở bảng (mục \ref{chon-khuon}). Một bước gán được nhiều khuôn. Sale định làm mới mà bước chưa có khuôn nào thì có một câu nhắc, không chặn. Chỉ hiện khuôn của đúng khách này.
 
 \so{5} Sửa trong ngăn chưa lưu ngay. Bấm Xong để đóng ngăn rồi bấm Lưu công đoạn ở bảng chính.}
 
@@ -472,7 +509,7 @@ Tab \oo{Quy cách} có \so{1} giấy và khổ tờ in của bài. Các lệnh c
 \rong{khsx-28-bai-cong-doan.png}
 
 Tab \oo{Công đoạn} chia hai phần. \so{1} \oo{Làm chung}: các bước cả bài làm một lần. Bấm tên bước để chọn bộ phận nhận,
-khuôn, vật tư, ghi chú cho thợ. \so{2} Dưới đó là từng lệnh với các bước riêng của lệnh, sửa ngay tại đây như ở trang của
+khuôn, vật tư, ghi chú cho thợ. Bước cần khuôn cũng có nút \oo{Chọn khuôn} ngay trên dòng; ở bước làm chung nút này chỉ chọn khuôn có sẵn. \so{2} Dưới đó là từng lệnh với các bước riêng của lệnh, sửa ngay tại đây như ở trang của
 lệnh. Phần mềm tự gộp những bước giống nhau, không có nút gộp hay tách từng bước.
 
 Đủ mục rồi thì bấm \oo{Lưu thay đổi}, bấm tiếp \oo{Sẵn sàng lập kế hoạch}: bài và mọi lệnh trong bài cùng sang Sẵn sàng.
@@ -1077,7 +1114,7 @@ không phải bấm gửi.
 \item[Kinh doanh nói đã chốt đơn mà Hàng chờ tiếp nhận không có?]
 Đơn cần cọc chưa đủ cọc thì chưa sang sản xuất.
 Hỏi Kế toán, hoặc xem đơn ở \kd{don-coc}{Chờ cọc}. Lệnh đã giao và đã Sẵn sàng
-cũng rời hàng chờ, tìm ở tab Lệnh sản xuất. Xem thêm chip Chưa có lệnh (mục \ref{chua-co-lenh}). Không có ô Giao lệnh thì
+cũng rời hàng chờ, tìm ở tab Lệnh sản xuất. Xem thêm chip Chưa có lệnh (mục \ref{tao-lenh}). Không có ô Giao lệnh thì
 không có tab Hàng chờ tiếp nhận, chỉ thấy lệnh đã giao trong phạm vi của mình (mục \ref{giao-don}).
 
 \item[Lệnh nằm trong bài ghép thì bấm Sẵn sàng ở đâu?]

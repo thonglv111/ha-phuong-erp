@@ -2,7 +2,7 @@
 // Không tự lưu: bản đang sửa đẩy lên trang bài, một nút lưu gửi tất cả.
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  api, type KhuonChonDuoc, type LsxDetail, type LsxPhuThuocOption, type LsxXemTruocRoutingRow,
+  api, type KhuonChonDuoc, type KhuonMoiInput, type LsxDetail, type LsxPhuThuocOption, type LsxXemTruocRoutingRow,
 } from "../../../api/client";
 import { LsxRoutingTable, type NhapCongDoan } from "../../LsxRoutingTable";
 import { donViChuoi } from "../../lsxBuoc";
@@ -13,7 +13,7 @@ export interface NhapLenh {
   soLuongDat: number | null;
 }
 
-export function KhoiBuocLenh({ lenh, token, danhMuc, canUpdate, mo, onDaMo, onNhap }: {
+export function KhoiBuocLenh({ lenh, token, danhMuc, canUpdate, mo, onDaMo, onNhap, onKhuonMoi }: {
   lenh: LsxDetail;
   token: string;
   danhMuc: DanhMucBuoc;
@@ -22,6 +22,8 @@ export function KhoiBuocLenh({ lenh, token, danhMuc, canUpdate, mo, onDaMo, onNh
   mo: { id: number; lan: number } | null;
   onDaMo: () => void;
   onNhap: (lsxId: number, nhap: NhapLenh | null) => void;
+  /** Vừa làm khuôn mới cho một bước, máy chủ đã gắn xong. */
+  onKhuonMoi: (lsxId: number, buocId: number, khuon: KhuonChonDuoc) => void;
 }) {
   const id = lenh.id;
   const [khuonRefs, setKhuonRefs] = useState<KhuonChonDuoc[] | null>(null);
@@ -39,7 +41,11 @@ export function KhoiBuocLenh({ lenh, token, danhMuc, canUpdate, mo, onDaMo, onNh
   }, [napKhuon, token, id]);
 
   // Bản mới về (đã lưu hoặc tải lại) thì bỏ số đang gõ dở.
-  useEffect(() => setSoLuongDat(null), [lenh.so_luong_dat, lenh.cong_doans]);
+  const vuaTaoKhuon = useRef(false);
+  useEffect(() => {
+    if (vuaTaoKhuon.current) vuaTaoKhuon.current = false;
+    else setSoLuongDat(null);
+  }, [lenh.so_luong_dat, lenh.cong_doans]);
   useEffect(() => {
     const doiSl = soLuongDat != null && soLuongDat !== Number(lenh.so_luong_dat) ? soLuongDat : null;
     onNhap(id, congDoan || doiSl != null ? { congDoan, soLuongDat: doiSl } : null);
@@ -55,16 +61,13 @@ export function KhoiBuocLenh({ lenh, token, danhMuc, canUpdate, mo, onDaMo, onNh
   // Phụ thuộc cả `lenh`: lưu xong số vào ra đổi thì ngăn đang mở hỏi lại lượng gợi ý.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const napGoiY = useCallback((buoc: number) => api.lsx.goiYVatTuBuoc(token, id, buoc), [token, lenh]);
-  const taoKhuon = useCallback(async (v: {
-    buoc_id: number; ngay_can: string; ten: string; loai: string; dai_cm?: number | null; rong_cm?: number | null;
-  }) => {
-    const ra = await api.lsx.yeuCauMuaKhuon(token, id, {
-      ngay_can: v.ngay_can,
-      khuons: [{ buoc_id: v.buoc_id, loai: v.loai, ten: v.ten, dai_cm: v.dai_cm ?? null, rong_cm: v.rong_cm ?? null }],
-    });
+  const taoKhuon = useCallback(async (v: KhuonMoiInput) => {
+    const khuon = await api.lsx.khuonMoi(token, id, v);
     napKhuon();
-    return { khuon: ra.khuons[0], ma: ra.ma };
-  }, [token, id, napKhuon]);
+    vuaTaoKhuon.current = true;
+    onKhuonMoi(id, v.buoc_id, khuon);
+    return khuon;
+  }, [token, id, napKhuon, onKhuonMoi]);
 
   const qc = (lenh.quy_cach_json ?? {}) as Record<string, unknown>;
   return (

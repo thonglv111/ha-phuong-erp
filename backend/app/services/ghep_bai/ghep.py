@@ -36,7 +36,6 @@ from ..bai_ghep_service import (
     NHOM_PRINT, TT_DA_LAP_KE_HOACH, TT_DA_PHAT_HANH,
     BaiGhepConflict, BaiGhepError, BaiGhepNotFound, BaiGhepValidationError,
 )
-from ..khuon_mua import dang_cho
 from ..lsx_service import can_chot_khuon
 from .dong_bo import dong_bo_buoc_chung, khoa_khop, phan_tich
 
@@ -67,7 +66,6 @@ _CHU_THIEU_LENH = {
     "thieu_ngay_giao": "thiếu ngày giao",
     "thieu_bo_phan": "chưa có bộ phận nhận",
     "thieu_khuon": "chưa chọn khuôn",
-    "cho_khuon": "khuôn đang chờ về kho",
     "thieu_con_tren_to": "chưa khai Con/tờ",
     "thieu_manh_xa": "chưa có số mảnh xả",
     "thieu_trang_moi_tay": "chưa khai Số trang / Trang mỗi tay",
@@ -413,7 +411,6 @@ class GhepBaiService(BaiGhep2Service):
             x.id: x for x in self.db.execute(
                 select(CongDoan).where(CongDoan.id.in_(cd_ids))).scalars()
         } if cd_ids else {}
-        cho = dang_cho(self.db, {i for c in chungs for i in c.khuon_ids})
         ra: list[dict] = []
         for c in chungs:
             if c.loai_buoc == LB_THUE_NGOAI:
@@ -424,9 +421,6 @@ class GhepBaiService(BaiGhep2Service):
             cd = cong_doan.get(c.cong_doan_id)
             if cd is not None and can_chot_khuon(cd.requires_tooling, cd.tooling_types) and not c.khuon_ids:
                 ra.append(_muc("thieu_khuon_chung", f"Bước chung {c.ten} chưa chọn khuôn",
-                               step_key=c.step_key))
-            if any(i in cho for i in c.khuon_ids):
-                ra.append(_muc("cho_khuon_chung", f"Bước chung {c.ten} đang chờ khuôn về kho",
                                step_key=c.step_key))
         return ra
 
