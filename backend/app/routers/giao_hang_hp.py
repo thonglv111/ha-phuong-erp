@@ -50,7 +50,6 @@ Authz = Annotated[AuthorizationService, Depends(get_authorization_service)]
 OrderSvc = Annotated[OrderService, Depends(get_order_service)]
 # Hộp "Cách giao" có ở cả đơn sản xuất lẫn đơn thương mại ⇒ ô chọn nhận quyền của cả hai loại đơn.
 _DOC_CHON = require_any_permission(("don_hang_ban", "read"), ("don_ban_thuong_mai", "read"), ("xe_giao_hang", "read"))
-_SUA_DVVC = require_any_permission(("don_hang_ban", "update"), ("don_ban_thuong_mai", "update"))
 
 
 def _xem_tien(authz: AuthorizationService, user: User) -> bool:
@@ -88,9 +87,15 @@ def don_vi_van_chuyen(db: Db, _: Annotated[User, Depends(_DOC_CHON)], ca_da_bo: 
                           goi_y=dvvc_svc.goi_y_con_lai(db))
 
 
-# Ai được xuất hàng (ô Sửa của Đơn hàng sản xuất hoặc Đơn hàng thương mại) thì được thêm, bỏ đơn vị vận chuyển ngay ở hộp Xuất hàng.
+# Ai được xuất hàng (ô Xuất hàng của Đơn hàng bán, hoặc người bán đơn thương mại) thì được thêm, bỏ đơn vị
+# vận chuyển ngay ở hộp Xuất hàng.
+_XUAT = require_any_permission(("don_hang_ban", "request"), ("don_ban_thuong_mai", "create"),
+                               ("don_ban_thuong_mai", "update"))
+
+
 @router.post("/don-vi-van-chuyen", response_model=DonViVcOut, status_code=status.HTTP_201_CREATED)
-def them_don_vi_van_chuyen(body: DonViVcIn, db: Db, user: Annotated[User, Depends(_SUA_DVVC)]):
+def them_don_vi_van_chuyen(body: DonViVcIn, db: Db,
+                           user: Annotated[User, Depends(_XUAT)]):
     try:
         d = dvvc_svc.them(db, ten=body.ten, actor=user)
     except dvvc_svc.DonViVcLoi as e:
@@ -99,7 +104,8 @@ def them_don_vi_van_chuyen(body: DonViVcIn, db: Db, user: Annotated[User, Depend
 
 
 @router.delete("/don-vi-van-chuyen/{dvvc_id}", status_code=status.HTTP_204_NO_CONTENT)
-def bo_don_vi_van_chuyen(dvvc_id: int, db: Db, user: Annotated[User, Depends(_SUA_DVVC)]):
+def bo_don_vi_van_chuyen(dvvc_id: int, db: Db,
+                         user: Annotated[User, Depends(_XUAT)]):
     try:
         dvvc_svc.bo(db, dvvc_id=dvvc_id, actor=user)
     except dvvc_svc.DonViVcLoi as e:
@@ -110,7 +116,7 @@ def bo_don_vi_van_chuyen(dvvc_id: int, db: Db, user: Annotated[User, Depends(_SU
 @router.post("/xuat-hang", response_model=XuatHangHpOut, status_code=status.HTTP_201_CREATED)
 def xuat_hang(
     body: XuatHangHpIn, db: Db, authz: Authz,
-    user: Annotated[User, Depends(require_permission("don_hang_ban", "update"))],
+    user: Annotated[User, Depends(require_permission("don_hang_ban", "request"))],
 ) -> XuatHangHpOut:
     # Đường cũ của bản cài tắt giao hàng — import, không sửa (docs/design-giao-hang-ha-phuong.md §9).
     from ..services.delivery_service import DeliveryError

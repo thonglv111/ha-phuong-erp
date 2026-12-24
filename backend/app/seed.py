@@ -687,7 +687,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             # TP KD DUYỆT được "báo giá đặc thù" (cùng Giám đốc Kinh doanh) — chủ đầu tư chốt sau P7.
             "bao_gia": _full(SCOPE_DEPARTMENT, can_approve_exception=True),
             # Đơn hàng bán: TP KD duyệt đơn đặc thù + hủy đơn đã chốt (cùng GĐ KD).
-            "don_hang_ban": _full(SCOPE_DEPARTMENT, can_approve_exception=True),
+            "don_hang_ban": {**_full(SCOPE_DEPARTMENT, can_approve_exception=True), "can_request": False},
             "bao_cao_kinh_doanh": _read(SCOPE_DEPARTMENT),
             # Xem lệnh SX của ĐƠN trong phòng mình: cùng phạm vi với đơn hàng, không rộng hơn
             # (vai này không có `san_xuat` để so bì).
@@ -707,7 +707,8 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             **{k: _full(SCOPE_ALL) for k in KD_MODULE_KEYS},
             "quy_trinh_kinh_doanh": _read(SCOPE_ALL),
             "bao_gia": _full(SCOPE_ALL, can_approve_exception=True),
-            "don_hang_ban": _full(SCOPE_ALL, can_approve_exception=True),
+            # Xuất hàng là việc của Kỹ thuật, không cấp cho Kinh doanh (24/12/2026).
+            "don_hang_ban": {**_full(SCOPE_ALL, can_approve_exception=True), "can_request": False},
             "bao_cao_kinh_doanh": _read(SCOPE_ALL),
             # Xem lệnh SX của MỌI đơn: cùng phạm vi ALL với đơn hàng.
             "lenh_san_xuat": _read(SCOPE_ALL),

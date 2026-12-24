@@ -798,7 +798,7 @@ class OrderService:
         return self._detail(self.repo.get_with_lines(order_id))
 
     def update_production_hint(self, *, order_id: int, actor, scope: str, payload) -> OrderDetailOut:
-        """Sale đổi 'hint sản xuất' (gấp / lưu ý SX) SAU khi đơn đã CHỐT — đường HẸP duy nhất được sửa
+        """Đổi 'hint sản xuất' (gấp / lưu ý SX) SAU khi đơn đã CHỐT — đường HẸP duy nhất được sửa
         khi `status=ORDERED` (`update()` khóa DRAFT). Chỉ 2 field; realtime tới bàn kế hoạch do router
         phát. KHÔNG nới `update()` cũ (giữ cổng nháp cho phần còn lại của đơn)."""
         order = self.repo.get_with_lines(order_id)
@@ -1076,11 +1076,11 @@ class OrderService:
         if not reason or not reason.strip():
             raise OrderValidationError("Hủy đơn phải nêu lý do")
         if order.status == STATUS_ORDERED:
-            # Hủy sau chốt: chỉ TP/GĐ (approve_exception); bắt lỗi tại ai. Cọc KHÔNG xóa (giữ
+            # Hủy sau chốt: ô riêng `approve_exception`; bắt lỗi tại ai. Cọc KHÔNG xóa (giữ
             # nguyên order_deposits → "còn cọc chưa quyết toán" suy từ data); báo giá KHÔNG mở lại
             # (giữ converted_to_order). Hoàn/giữ cọc bao nhiêu = đàm phán NGOÀI hệ thống.
             if not can_cancel_ordered:
-                raise OrderForbidden("Hủy đơn đã chốt cần quyền duyệt (TP KD / Giám đốc)")
+                raise OrderForbidden("Hủy đơn đã chốt cần quyền Sửa, hủy đơn đã chốt ở Đơn hàng bán")
             if fault not in (FAULT_KHACH, FAULT_XUONG):
                 raise OrderValidationError("Hủy đơn đã chốt phải nêu lỗi tại ai (khách / xưởng)")
             if self.accounting_repo.don_co_hoa_don_hieu_luc(order.id):

@@ -727,6 +727,31 @@ def require_quyen_don(action: str):
     return dependency
 
 
+def require_quyen_huy_don():
+    """Cổng của nút Hủy đơn: đơn nháp đi ô Sửa, đơn đã chốt đi ô riêng (`o_huy_don_da_chot`)."""
+    O_QUYEN_DUOC_GAC.update({("don_hang_ban", "update"), ("don_hang_ban", "approve_exception"),
+                             ("don_ban_thuong_mai", "update")})
+
+    def dependency(
+        order_id: int,
+        user: CurrentUser,
+        db: Annotated[Session, Depends(get_db)],
+        authz: Annotated[AuthorizationService, Depends(get_authorization_service)],
+    ) -> User:
+        from .models.order import STATUS_DRAFT, Order
+        from .services.quyen_loai_chung_tu import module_cua_don_id, o_huy_don_da_chot
+
+        don = db.get(Order, order_id)
+        o = ((module_cua_don_id(db, order_id), "update") if don is None or don.status == STATUS_DRAFT
+             else o_huy_don_da_chot(db, order_id))
+        if not authz.can(user, *o):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                                detail="Bạn không có quyền thực hiện thao tác này")
+        return user
+
+    return dependency
+
+
 def require_quyen_bao_gia(action: str):
     """Cổng của route có `quotation_id`: báo giá thương mại đi `bao_gia_thuong_mai`, báo giá in ấn đi
     `bao_gia` (cùng luật `require_quyen_don`). Bản cài không tách thì mọi báo giá đi `bao_gia`."""

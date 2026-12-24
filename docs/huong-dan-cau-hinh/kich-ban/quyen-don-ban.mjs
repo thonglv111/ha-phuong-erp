@@ -1,6 +1,6 @@
 // Ảnh 73-quyen-don-ban: ma trận quyền của vai Trợ lý kinh doanh, dòng Đơn hàng bán mở chi tiết
-// (chỉ còn Trả lại cọc, hai ô Thu cọc và ghi hóa đơn, Huỷ hóa đơn đã gỡ).
-// Chụp lại 04/12/2026. Chạy trong thư mục này, dùng khung chụp của cuốn Kế hoạch SX:
+// (ba ô Xuất hàng; Sửa, hủy đơn đã chốt; Trả lại cọc).
+// Chụp lại 24/12/2026. Chạy trong thư mục này, dùng khung chụp của cuốn Kế hoạch SX:
 //   node ../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs quyen-don-ban.mjs ../hinh
 // Mở hộp Thêm vai trò rồi bỏ đi, không lưu gì. CHUP_BASE, CHUP_USER, CHUP_MK đổi địa chỉ và tài khoản.
 
@@ -18,15 +18,21 @@ export default async ({ page, chup, khoanh, mo }) => {
   await hang.locator('input[type="checkbox"]').first().check();
   await hang.getByRole("button", { name: /chi tiết/ }).click();
   await page.waitForTimeout(800);
+  // Vai Kinh doanh chỉ thao tác đơn nháp: tắt hai ô này (ô tích đầu dòng bật luôn cả hai).
+  for (const t of ["Xuất hàng", "Sửa, hủy đơn đã chốt"]) await hop.getByText(t, { exact: true }).last().click();
+  await page.waitForTimeout(400);
 
   const chip = hang.getByRole("button", { name: /chi tiết/ });
-  const panel = hang.locator("[class*=detail], [class*=chi-tiet], [class*=sub]").last();
   await chip.scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
   const tra = page.getByText(/Trả lại cọc/).first();
   await tra.scrollIntoViewIfNeeded();
-  const ob = await hang.boundingBox();
-  await khoanh([{ loc: chip, so: 1 }, { loc: tra, so: 2, pad: 14 }]);
+  await khoanh([
+    { loc: chip, so: 1 },
+    { loc: hop.getByText("Xuất hàng", { exact: true }).last(), so: 2, pad: 4 },
+    { loc: hop.getByText("Sửa, hủy đơn đã chốt", { exact: true }).last(), so: 3, pad: 4 },
+    { loc: tra, so: 4, pad: 4 },
+  ]);
   const tb = await tra.boundingBox();
   const ob2 = await hang.boundingBox();
   const d = await hop.boundingBox();

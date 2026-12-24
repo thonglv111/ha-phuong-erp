@@ -437,11 +437,12 @@ export function BuocGiaoHang({
   const { token } = useAuth();
   const can = useCan();
   // Bản cài TẮT giao hàng (In Hà Phương): không màn Giao hàng, đơn tự "Xuất hàng" gửi thẳng kho —
-  // quyền là quyền của đơn bán, không còn yêu cầu nào để sửa / huỷ (kho huỷ phiếu là huỷ theo).
+  // xem theo đơn bán, xuất theo ô riêng Xuất hàng (24/12/2026: Kỹ thuật bấm, Kinh doanh không); không còn
+  // yêu cầu nào để sửa / huỷ (kho huỷ phiếu là huỷ theo).
   const tat = useTat();
   const xuat = tat("giao_hang");
   const canRead = xuat ? can("don_hang_ban", "read") : can("giao_hang", "read");
-  const canWrite = xuat ? can("don_hang_ban", "update") : can("giao_hang", "create");
+  const canWrite = xuat ? can("don_hang_ban", "request") : can("giao_hang", "create");
   const [mo, setMo] = useState(false);
   const [sua, setSua] = useState<DonTienDoYeuCau | null>(null);
   const [huy, setHuy] = useState<DonTienDoYeuCau | null>(null);
@@ -626,7 +627,7 @@ export function BuocGiaoHang({
       )}
 
       {order.status === "ordered" && conPhai ? (
-        <ChanKhung chu={!canWrite ? (xuat ? "Chỉ xem: vai của bạn chưa được sửa đơn hàng bán."
+        <ChanKhung chu={!canWrite ? (xuat ? "Chỉ xem: vai của bạn chưa được bật ô Xuất hàng ở Đơn hàng bán."
             : "Chỉ xem: vai của bạn chưa được bật ô Thao tác ở màn Giao hàng.")
           : tongGiaoDuoc > 0 ? `${xuat ? "Xuất" : "Giao"} được tối đa ${so(tongGiaoDuoc)}${motDv}.`
           : cauChuaXuatDuoc}>
@@ -804,6 +805,8 @@ function FormYeuCau({
   const [dangGui, setDangGui] = useState(false);
   const ngayQuaKhu = ngay !== "" && ngay < HOM_NAY;
   const khongCoDiaChi = !coTheoDon && nn.so_dia_chi.length === 0;
+  // Kỹ thuật bấm Xuất hàng thường không có quyền Khách hàng: đừng đưa nút mở màn họ không vào được.
+  const moDuocKhach = useCan()("khach_hang", "read");
 
   const dong = coHang
     .map((c) => ({ c, qty: Number(soLuong[c.khoa] ?? 0) }))
@@ -922,9 +925,9 @@ function FormYeuCau({
 
         {khongCoDiaChi ? (
           <div className="banner banner--error" role="alert" style={{ margin: 0 }}>
-            Khách <b>{order.customer_name ?? ""}</b> chưa có địa chỉ giao — thêm ở hồ sơ khách hàng rồi quay
-            lại chọn.{" "}
-            {navigate && (
+            Khách <b>{order.customer_name ?? ""}</b> chưa có địa chỉ giao — {moDuocKhach
+              ? "thêm ở hồ sơ khách hàng rồi quay lại chọn." : "nhờ Kinh doanh thêm ở hồ sơ khách hàng rồi quay lại chọn."}{" "}
+            {navigate && moDuocKhach && (
               <button type="button" className="dhb__td-link"
                 onClick={() => navigate("khach-hang", order.customer_id != null ? { openCustomerId: order.customer_id } : undefined)}>
                 Mở hồ sơ khách hàng ↗

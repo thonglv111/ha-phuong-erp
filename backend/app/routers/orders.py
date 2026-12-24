@@ -23,6 +23,7 @@ from ..deps import (
     require_any_permission,
     require_permission,
     require_quyen_don,
+    require_quyen_huy_don,
 )
 from ..db import get_db
 from ..models.order import SOURCE_THUONG_MAI
@@ -55,7 +56,7 @@ from ..services.order_service import (
     _MAX_ATTACH_BYTES,
 )
 from ..services.quyen_loai_chung_tu import (
-    DON_SAN_XUAT, DON_THUONG_MAI, module_cua_don_id, module_cua_loai_don, tach_loai,
+    DON_SAN_XUAT, DON_THUONG_MAI, module_cua_don_id, module_cua_loai_don, o_huy_don_da_chot, tach_loai,
 )
 from ..services.rbac_service import AuthorizationService
 from ..tai_len import doc_gioi_han
@@ -381,12 +382,13 @@ def update_order(
         raise _map(exc)
 
 
-# --- Sale đổi hint sản xuất (gấp / lưu ý SX) SAU khi đã chốt → realtime bàn Kế hoạch ---
+# --- Đổi hint sản xuất (gấp / lưu ý SX) SAU khi đã chốt → realtime bàn Kế hoạch ---
 @router.post("/{order_id}/production-hint", response_model=OrderDetailOut)
 def update_production_hint(
     order_id: int,
     payload: OrderProductionHintIn,
-    user: Annotated[User, Depends(require_quyen_don("update"))],
+    # Đơn đã chốt: Kinh doanh thôi thao tác, đi ô "Sửa, hủy đơn đã chốt" (24/12/2026).
+    user: Annotated[User, Depends(require_permission(MODULE, "approve_exception"))],
     svc: Service,
     authz: Authz,
 ) -> OrderDetailOut:
@@ -437,21 +439,21 @@ def _bao_xuong_sx(db: Session, d: OrderDetailOut, user: User) -> None:
         quyen="reassign")
 
 
-# --- Hủy đơn (P5) — nháp hay đã chốt đều cần `update` (hủy đã chốt mặc định bật) ----
+# --- Hủy đơn (P5) — nháp đi ô `update`; đã chốt đi ô riêng `approve_exception` (24/12/2026) ----
 @router.post("/{order_id}/cancel", response_model=OrderDetailOut)
 def cancel_order(
     order_id: int,
     payload: OrderCancelIn,
-    user: Annotated[User, Depends(require_quyen_don("update"))],
+    user: Annotated[User, Depends(require_quyen_huy_don())],
     svc: Service,
     authz: Authz,
+    db: Annotated[Session, Depends(get_db)],
 ) -> OrderDetailOut:
-    # Hủy đơn đã chốt MẶC ĐỊNH BẬT cho vai có `update` đơn (gỡ quyền `approve_exception` 24/08/2026).
-    elevated = True
     try:
         d = svc.cancel(
             order_id=order_id, actor=user, scope=_scope_don(authz, user, svc, order_id),
-            reason=payload.reason, fault=payload.fault, can_cancel_ordered=elevated,
+            reason=payload.reason, fault=payload.fault,
+            can_cancel_ordered=authz.can(user, *o_huy_don_da_chot(db, order_id)),
         )
     except Exception as exc:
         raise _map(exc)

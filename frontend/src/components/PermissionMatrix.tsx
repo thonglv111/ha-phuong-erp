@@ -231,9 +231,18 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
   // chỉ SOI các ô đó lên (`mod`), không có cột riêng. "Ghi phiếu thu cọc" (`can_record_deposit`) đã gỡ
   // (mg 0407): thu cọc được mà không lập được phiếu thu là lệch.
   don_hang_ban: [
-    // "Duyệt đơn đặc thù · hủy đơn đã chốt" (can_approve_exception) đã gỡ khỏi ma trận 24/08/2026:
-    // luồng duyệt đơn đặc thù vốn đã bỏ, nay chốt hủy-đơn-đã-chốt MẶC ĐỊNH BẬT cho vai có Sửa đơn.
-    // Cột DB + ActionKey giữ nguyên (đảo được: thêm lại entry ở đây là bật lại toggle).
+    // 24/12/2026: Kinh doanh chỉ thao tác lúc đơn còn nháp. Đơn đã chốt có hai việc, mỗi việc một ô riêng,
+    // không đi theo Chỉnh sửa. `can_request` ở dòng này = Xuất hàng (gửi đề nghị xuất sang kho).
+    {
+      key: "can_request",
+      label: "Xuất hàng",
+      hint: "Cho phép bấm Xuất hàng ở đơn đã chốt để gửi đề nghị xuất sang kho. Thường cấp cho Kỹ thuật. Lưu ý: người này cần Xem với phạm vi Tất cả mới thấy đơn của mọi sale.",
+    },
+    {
+      key: "can_approve_exception",
+      label: "Sửa, hủy đơn đã chốt",
+      hint: "Cho phép sửa lưu ý sản xuất, đánh dấu hàng gấp và hủy đơn sau khi đã chốt. Không bật thì chỉ thao tác được lúc đơn còn nháp.",
+    },
     // Hai ô "chung ô Phiếu thu" (Thu cọc và ghi hoá đơn, Huỷ hoá đơn) ĐÃ GỠ 04/12/2026: hoá đơn không
     // còn ghi trên ngăn đơn, ghi và huỷ ở module Hoá đơn bán (ô riêng `hoa_don_ban`).
     {
@@ -746,7 +755,7 @@ const MODULE_HINTS: Record<string, string> = {
   don_ban_thuong_mai:
     "Xem: đơn hàng thương mại. Chỉnh sửa: tạo, sửa, chốt, huỷ đơn; xuất hàng.",
   don_hang_ban:
-    "Xem: đơn hàng bán. Chỉnh sửa: tạo, sửa, chốt, huỷ đơn; chuyển đơn xuống sản xuất. Lưu ý: bật Chỉnh sửa là bật luôn Tạo đơn hàng ở Báo giá, tắt cũng vậy.",
+    "Xem: đơn hàng bán. Chỉnh sửa: tạo đơn; sửa, chốt, huỷ đơn còn nháp. Đơn đã chốt thì cần ô chi tiết Xuất hàng hoặc Sửa, hủy đơn đã chốt. Lưu ý: bật Chỉnh sửa là bật luôn Tạo đơn hàng ở Báo giá, tắt cũng vậy.",
   // 6 dòng dưới đây gác 6 MÀN RIÊNG (tách 17/08/2026). Trước đó `san_xuat` mở 4 màn và
   // `ky_thuat_may` mở 2 — nhãn cũ chỉ kể một màn nên người cấp quyền không đoán ra mình vừa mở gì.
   san_xuat:
@@ -1462,7 +1471,9 @@ export function PermissionMatrix({
   const oChiTietTat = (moduleKey: string, key: string) =>
     (tat("luong") && moduleKey === "nhan_su" && (key === "can_view_salary" || key === "can_edit_salary"))
     || (tat("khoan") && moduleKey === "dm_cong_doan" && key === "can_view_cost")
-    || (tat("kcs") && moduleKey === "san_xuat_xuong" && key === "can_manage_status");
+    || (tat("kcs") && moduleKey === "san_xuat_xuong" && key === "can_manage_status")
+    // Bản cài dùng màn Giao hàng thì đơn không có nút Xuất hàng.
+    || (!tat("giao_hang") && moduleKey === "don_hang_ban" && key === "can_request");
   const matrixHienThi = matrix.filter((r) => !MODULE_DA_NGUNG.has(r.module_key) && !moduleTat.has(r.module_key));
   const byKey = new Map(matrixHienThi.map((r) => [r.module_key, r]));
   // Nhóm mở/đóng: mặc định mở khi nhóm CÓ quyền; override khi người dùng bấm.
