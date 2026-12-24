@@ -6,10 +6,20 @@ import { ArrowRight, Search } from "lucide-react";
 import { duyetApi, type FlowRow } from "../../api/duyet";
 import { useAuth } from "../../auth/useAuth";
 import { EmptyState } from "../../components/EmptyState";
+import { ChonCot, useCauHinhLuoi, type CotLuoi } from "../../components/LuoiDs";
 import { khopGanDung } from "../../utils/timGanDung";
 import { Chip, IconPhanHe, useTai } from "./chung";
 
 type Loc = "tat-ca" | "can" | "khong" | "loi";
+
+interface Cot extends CotLuoi { w?: number; lop?: string }
+
+const COT: Cot[] = [
+  { key: "ten", label: "Loại chứng từ", coDinh: true, w: 320 },
+  { key: "duyet", label: "Duyệt", w: 170 },
+  { key: "ai", label: "Ai duyệt" },
+  { key: "kiem", label: "Kiểm tra", w: 130 },
+];
 
 const canDuyet = (r: FlowRow) => Boolean(r.flow?.active && r.flow.steps > 0);
 
@@ -44,6 +54,13 @@ function KiemTra({ r }: { r: FlowRow }) {
     : <Chip sac="vang">{v.warnings} lưu ý</Chip>;
 }
 
+function oCot(key: string, r: FlowRow, phanHe: string) {
+  if (key === "ten") return <span className="qtd__ten-loai"><IconPhanHe ten={phanHe} />{r.title}</span>;
+  if (key === "duyet") return canDuyet(r) ? <Chip sac="xanh">Cần duyệt</Chip> : <Chip sac="slate">Không cần duyệt</Chip>;
+  if (key === "ai") return <AiDuyet r={r} />;
+  return <KiemTra r={r} />;
+}
+
 export function BangLuong({ onMo }: { onMo: (type: string) => void }) {
   const { token } = useAuth();
   const tai = useTai(token ? "types" : null, () => duyetApi.types(token!));
@@ -51,6 +68,8 @@ export function BangLuong({ onMo }: { onMo: (type: string) => void }) {
   const [loc, setLoc] = useState<Loc>("tat-ca");
   const oTim = useRef<HTMLInputElement>(null);
   const ds = tai.data;
+  const luoi = useCauHinhLuoi("qtd-loai");
+  const cot = luoi.rongHien(luoi.xep(COT).filter((c) => !luoi.an.has(c.key)));
 
   // Phím "/" đưa con trỏ vào ô tìm (không cướp phím khi đang gõ ở chỗ khác).
   useEffect(() => {
@@ -114,22 +133,23 @@ export function BangLuong({ onMo }: { onMo: (type: string) => void }) {
             </button>
           ))}
         </div>
+        <span className="qtd__cot-nut"><ChonCot cot={COT} {...luoi.chonCot} ghim={undefined} onGhim={undefined} /></span>
       </div>
 
-      <div className="qtd__khung">
+      <div className="qtd__khung" data-khong-the="">
         <table className="qtd__bang">
+          <colgroup>
+            {cot.map((c) => <col key={c.key} style={c.w ? { width: c.w } : undefined} />)}
+          </colgroup>
           <thead>
             <tr>
-              <th>Loại chứng từ</th>
-              <th className="qtd__cot-duyet">Duyệt</th>
-              <th>Ai duyệt</th>
-              <th className="qtd__cot-kiem">Kiểm tra</th>
+              {cot.map((c) => <th key={c.key}>{c.label}{luoi.keo(c.key)}</th>)}
             </tr>
           </thead>
           {nhom.map(([ten, hang]) => (
             <tbody key={ten}>
               <tr className="qtd__nhom">
-                <th colSpan={4} scope="rowgroup">
+                <th colSpan={cot.length} scope="rowgroup">
                   <span className="qtd__ten-loai">
                     <IconPhanHe ten={ten} />
                     {ten}
@@ -140,12 +160,7 @@ export function BangLuong({ onMo }: { onMo: (type: string) => void }) {
               {hang.map((r) => (
                 <tr key={r.type} className="qtd__dong" tabIndex={0} onClick={() => onMo(r.type)}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onMo(r.type); } }}>
-                  <td className="qtd__o-ten">
-                    <span className="qtd__ten-loai"><IconPhanHe ten={ten} />{r.title}</span>
-                  </td>
-                  <td>{canDuyet(r) ? <Chip sac="xanh">Cần duyệt</Chip> : <Chip sac="slate">Không cần duyệt</Chip>}</td>
-                  <td className="qtd__mo"><AiDuyet r={r} /></td>
-                  <td><KiemTra r={r} /></td>
+                  {cot.map((c) => <td key={c.key} className={`qtd__o-${c.key}`}>{oCot(c.key, r, ten)}</td>)}
                 </tr>
               ))}
             </tbody>

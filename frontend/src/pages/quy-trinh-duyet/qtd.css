@@ -58,9 +58,15 @@
 .qtd__dong { cursor: pointer; }
 .qtd__dong:hover { background: var(--rule-hair); }
 .qtd__dong:focus-visible { outline: 2px solid var(--ash-2); outline-offset: -2px; }
-.qtd__o-ten { min-width: 220px; }
-.qtd__cot-duyet { width: 170px; }
-.qtd__cot-kiem { width: 110px; }
+.qtd__bang { table-layout: fixed; min-width: 760px; }
+.qtd__bang td { overflow: hidden; }
+.qtd__bang thead th { position: relative; overflow: hidden; }
+.qtd__bang .lds-keo-cot { position: absolute; top: 0; right: 0; bottom: 0; }
+.qtd__bang thead th:last-child > .lds-keo-cot { display: none; }
+.qtd__o-ai { color: var(--ash-2); }
+.qtd__cot-nut { margin-left: auto; }
+/* Chủ dự án không thích chữ đậm: trong màn này tối đa 500. */
+.qtd .seg, .qtd .chip-count { font-weight: 500; }
 .qtd__ten-loai { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .qtd__ai { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-2); }
 .qtd__ai-buoc { display: inline-flex; align-items: center; gap: var(--sp-2); }
@@ -102,7 +108,12 @@
   .qtd { padding: var(--sp-3) var(--sp-3) var(--sp-8); }
   .qtd__tim { width: 100%; height: 44px; }
   .qtd__tim kbd { display: none; }
-  .qtd__segs .seg { min-height: 44px; }
+  .qtd, .qtd__bang-khoi, .qtd__thanh { min-width: 0; max-width: 100%; }
+  .qtd__segs { flex-wrap: nowrap; overflow-x: auto; min-width: 0; max-width: 100%; scrollbar-width: none; }
+  .qtd__segs .seg { min-height: 44px; flex: 0 0 auto; white-space: nowrap; }
+  .qtd__cot-nut { display: none; }
+  .qtd__bang { min-width: 0; }
+  .qtd__bang colgroup { display: none; }
   .qtd__tab { min-height: 44px; }
   /* Bảng thành danh sách thẻ: tên loại, chip Duyệt, ai duyệt. */
   .qtd__khung { border: 0; background: none; border-radius: 0; }
@@ -116,6 +127,6 @@
   }
   .qtd__dong td { border: 0; padding: 0; height: auto; min-width: 0; }
   .qtd__dong td:empty { display: none; }
-  .qtd__dong td:nth-child(1) { flex: 1 1 100%; }
-  .qtd__dong td:nth-child(3) { flex: 1 1 100%; order: 3; }
+  .qtd__dong td.qtd__o-ten { flex: 1 1 100%; }
+  .qtd__dong td.qtd__o-ai { flex: 1 1 100%; order: 3; }
 }

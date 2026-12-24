@@ -85,8 +85,8 @@ const PHAN_HE: { khop: RegExp; icon: typeof Workflow; sac: SacChip }[] = [
   { khop: /kinh doanh|bán/i, icon: TrendingUp, sac: "cam" },
   { khop: /mua/i, icon: ShoppingCart, sac: "tim" },
   { khop: /kho|giao/i, icon: Package, sac: "cyan" },
-  { khop: /lương|tiền|tạm ứng/i, icon: CircleDollarSign, sac: "la" },
-  { khop: /nhân sự|công|phép/i, icon: Users, sac: "cham" },
+  { khop: /nhân sự|công|phép|lương|tạm ứng/i, icon: Users, sac: "cham" },
+  { khop: /tiền/i, icon: CircleDollarSign, sac: "la" },
   { khop: /kế toán/i, icon: Briefcase, sac: "ngoc" },
 ];
 
