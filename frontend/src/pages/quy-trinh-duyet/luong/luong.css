@@ -275,6 +275,8 @@ button.qtl__tu-choi:hover { text-decoration: underline; }
 .qtl__nk-bo { display: grid; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--rule-soft); }
 .qtl__nk-bo .sel, .qtl__nk-bo .sel__trigger { width: 100%; }
 .qtl__nk-ky { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+/* Điện thoại chữ trong ô to hơn: hai ô ngày cạnh nhau cắt mất số cuối của năm. */
+@media (max-width: 640px) { .qtl__nk-ky { grid-template-columns: minmax(0, 1fr); } }
 .qtl__nk-xoa { justify-self: start; padding: 2px 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink); text-decoration: underline; cursor: pointer; }
 .qtl__nk-ds { overflow: auto; flex: 1; }
 .qtl__nk-ds h3 { margin: 0; padding: 18px 16px 6px; font-size: 12px; font-weight: 400; color: var(--ash-2); background: var(--canvas); }
