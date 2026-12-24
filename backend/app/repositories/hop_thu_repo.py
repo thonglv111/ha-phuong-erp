@@ -8,7 +8,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import String, and_, case, cast, exists, false, func, insert, literal, or_, select
+from sqlalchemy import String, and_, case, cast, exists, false, func, literal, or_, select
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.functions import FunctionElement
@@ -233,13 +234,16 @@ class HopThuRepository:
 
     def doc_tin(self, user_id: int, dieu_kien: list[DieuKienKenh], *, ids: list[int] | None = None,
                 ngay: str | None = None) -> None:
-        """Đọc riêng các dòng chuông theo mã hoặc theo ngày; chỉ dòng người này được thấy. Một câu chèn."""
+        """Đọc riêng các dòng chuông theo mã hoặc theo ngày; chỉ dòng người này được thấy. Một câu chèn, đọc lại mã đã đọc thì thôi."""
         loc = N.id.in_(ids) if ids is not None else (_NgayVN(N.created_at) == ngay if ngay else false())
         chon = (select(literal(user_id), N.id)
                 .outerjoin(R, and_(R.user_id == user_id, R.channel == N.channel))
                 .where(loc, ModuleNotificationRepository._dieu_kien_thay(user_id, dieu_kien),
                        ModuleNotificationRepository.chua_doc(user_id)))
-        self.db.execute(insert(ThongBaoDaDoc).from_select(["user_id", "thong_bao_id"], chon))
+        # Hai cửa sổ cùng bấm đọc: câu sau không thấy dòng câu trước đang ghi, nên để DB bỏ qua mã trùng.
+        chen = postgresql.insert if self.db.get_bind().dialect.name == "postgresql" else sqlite.insert
+        self.db.execute(chen(ThongBaoDaDoc).from_select(["user_id", "thong_bao_id"], chon)
+                        .on_conflict_do_nothing())
 
     def doc_cu(self, user_id: int, luc: datetime, *, ids: list[int] | None = None,
                ngay: str | None = None) -> None:

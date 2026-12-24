@@ -3,12 +3,13 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, true
 
 from app.db import SessionLocal, engine
 from app.models.module_notification import ModuleNotification
 from app.models.notification import Notification
 from app.models.user import User
+from app.repositories.module_notification_repo import ModuleNotificationRepository
 from app.services.duyet import dang_ky, may
 from tests.thong_bao_helpers import dang_nhap, phong_id, tao_nguoi
 
@@ -224,3 +225,42 @@ def test_so_cau_sql_khong_tang_theo_so_dong(w):
         _gui(w, i)
         _tin(w.a, loai="duyet_ket_qua", ma=f"X{i}")
     assert [dem_cau("/api/hop-thu"), dem_cau("/api/hop-thu/dem")] == it
+
+
+def test_doc_trung_cung_ma_khong_loi(w, monkeypatch):
+    """Hai cửa sổ cùng bấm đọc: câu chèn sau vẫn thấy dòng "chưa đọc" mà câu trước vừa ghi. Giả đúng cảnh đó
+    bằng cách bỏ điều kiện chưa đọc, rồi gọi hai lần cùng mã."""
+    ma = _tin(w.a)
+    monkeypatch.setattr(ModuleNotificationRepository, "chua_doc", staticmethod(lambda _u: true()))
+    for _ in range(2):
+        _gui_len(w, w.h_a, "/da-doc", {"ids": [f"moi:{ma}"]})
+    _gui_len(w, w.h_a, "/da-doc-ngay", {"day": _xem(w, w.h_a)["items"][0]["day"]})
+
+
+def test_so_tab_chua_doc_bang_so_dong_trong_tab(w):
+    _luong(w, w.a)
+    for i in (1, 2, 3):
+        _gui(w, i)
+    viec = _xem(w, w.h_a)["items"]
+    _gui_len(w, w.h_a, "/da-doc", {"ids": viec[0]["noticeIds"]})  # một việc đã đọc
+    w.c.post(f"/api/duyet/tasks/{viec[1]['taskId']}/approve", headers=w.h_a, json={})  # một việc đã quyết
+    for _ in range(3):
+        _tin(w.a)  # trùng trong ngày
+    _tin(w.a, loai="duyet_ket_qua", ma="X1")
+    db = SessionLocal()
+    try:
+        db.add_all([Notification(user_id=w.a, loai="giao", tieu_de="Giao việc") for _ in range(2)])
+        db.add(Notification(user_id=w.a, loai="giao", tieu_de="Việc khác"))
+        db.commit()
+    finally:
+        db.close()
+
+    dong, con_tro = [], None
+    while True:
+        trang = _xem(w, w.h_a, tab="unread", limit=2, **({"cursor": con_tro} if con_tro else {}))
+        dong += trang["items"]
+        con_tro = trang["nextCursor"]
+        if not con_tro:
+            break
+    assert _dem(w, w.h_a)["unread"] == len(dong) == 5
+    assert sorted(d["kind"] for d in dong) == ["notice"] * 4 + ["task"]
