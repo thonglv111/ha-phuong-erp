@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ...models.user import User
 from ...repositories.duyet_repo import DuyetRepository
 from . import dang_ky, luot_chay, may, thay_doi
-from .che import che_duong, che_so_do
+from .che import che_duong, che_so_do, cot_ra, truong_ra
 from .chung import bay_gio, iso, ma_so, xem_duoc
 from .dang_ky import BanGhiDuyet, LoaiDuyet, LoiDuyet
 from .nguon import ToChuc
@@ -67,7 +67,7 @@ def xem_truoc(db: Session, user: User, khoa: str, ban_ghi_id: str | None, gia_tr
                 "unit": {"id": str(p), "title": phong[p][0], "head": phong[p][1] == uid} if p in phong else None}
 
     ra = {"submitter": nguoi(user.id), "approval": None, "blocked": False, "problems": [], "downstream": [],
-          "fields": []}
+          "fields": [], "fieldInfo": truong_ra(loai, an)}
     dang_chay = repo.luong_dang_chay(loai.khoa) if loai.dang_bat() else None
     if not dang_chay:
         return ra
@@ -101,7 +101,8 @@ def xem_truoc(db: Session, user: User, khoa: str, ban_ghi_id: str | None, gia_tr
         "flow": {"id": str(luong.id), "title": loai.ten, "version": dung.so_ban, "versionId": str(dung.id)},
         "target": "review" if any(b["status"] == "waiting" for b in buoc) else "approved",
         "steps": buocs,
-        "graph": che_so_do(dung.so_do, an, {i: t for i, (t, _h) in phong.items()}),
+        "graph": che_so_do(db, loai, dung.so_do, an, {i: t for i, (t, _h) in phong.items()}, to_chuc.ten,
+                           che_duong(duong, an)),
         "route": che_duong(duong, an),
     }}
 
@@ -128,8 +129,10 @@ def duong_chung_tu(db: Session, user: User, khoa: str, chu: str) -> dict:
             "returned": {"reason": tra["reason"], "lineIds": tra["lineIds"], "at": tra["at"],
                          "by": {"id": str(tra["byId"]), "name": to_chuc.ten(tra["byId"])}} if tra else None,
             "changes": thay_doi.che(x.anh_chup.get("changes"), an, loai.cot_tien_dong),
-            "graph": che_so_do(b.so_do if b else None, an, ten_phong),
+            "graph": che_so_do(db, loai, b.so_do if b else None, an, ten_phong, to_chuc.ten,
+                               che_duong(x.duong_di, an)),
             "route": che_duong(x.duong_di, an),
         })
     # `work`, `pending`, `next` là phần việc sau duyệt, gói I mới có.
-    return {"rounds": rounds, "work": [], "pending": [], "next": []}
+    return {"rounds": rounds, "work": [], "pending": [], "next": [],
+            "fieldInfo": truong_ra(loai, an), "lineFieldInfo": cot_ra(loai, an)}

@@ -12,7 +12,7 @@ from app.models.duyet import DuyetLuongBan, DuyetLuot, DuyetViec
 from app.models.role import SCOPE_ALL
 from app.models.user import User
 from app.services.duyet import dang_ky, may
-from app.services.duyet.dang_ky import TruongDuyet
+from app.services.duyet.dang_ky import CotDong, TruongDuyet
 from tests.thong_bao_helpers import dang_nhap, phong_id, tao_nguoi
 
 from test_may import LOAI, LoaiThu
@@ -36,7 +36,13 @@ class LoaiApi(LoaiThu):
 
     cam: set = frozenset()
     hang: dict = {}
-    cot_tien_dong = ("don_gia",)
+    cot_dong = (CotDong("ten", "Tên hàng", "string"), CotDong("so_luong", "Số lượng", "decimal"),
+                CotDong("don_gia", "Đơn giá", "decimal", tien=True))
+
+    def doc(self, db, o):
+        bg = super().doc(db, o)
+        bg.gia_tri["khach"] = getattr(o, "khach", None)
+        return bg
 
     def dong(self, db, obj):
         return self.hang.get(obj.id, [])

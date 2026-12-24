@@ -430,7 +430,8 @@ def chi_tiet_luot(db: Session, user: User, chu: str) -> dict:
         "run": _dong_luot_chay(x, xet.viec.get(x.id, []), to_chuc, bat, xet.ket(x)),
         "flow": {"id": None if x.luong_id is None else str(x.luong_id), "title": x.ten_luong,
                  "version": x.anh_chup["flow"]["version"]},
-        "graph": che_so_do(ban.so_do if ban else None, an, {i: t for i, t, _c, _h in repo.cay_phong()}),
+        "graph": che_so_do(db, loai, ban.so_do if ban else None, an, {i: t for i, t, _c, _h in repo.cay_phong()},
+                           to_chuc.ten, che_duong(duong, an)),
         "route": che_duong(duong, an),
         "levels": [{
             "index": b["index"], "node": b["node"], "after": b["after"], "title": b["title"], "status": b["status"],

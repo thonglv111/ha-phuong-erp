@@ -1,9 +1,13 @@
 """Đường đi của chứng từ: xem trước khi gửi, các vòng đã đi, phần đã sửa khi gửi lại."""
-from app.db import SessionLocal
+from dataclasses import replace
+
+from sqlalchemy import event
+
+from app.db import SessionLocal, engine
 from app.models.user import User
 from app.services.duyet import may
 
-from test_api import _goi, _luu, w  # noqa: F401  (w là fixture)
+from test_api import PHONG, _goi, _luu, w  # noqa: F401  (w là fixture)
 from test_may import LOAI
 
 
@@ -146,3 +150,92 @@ def test_truong_tien_bi_giau_o_ca_moc_va_ten_nhanh(w):
         assert route is None or "tong" not in route["values"]
     assert vong["changes"]["fields"] == []
     assert [f["field"] for f in vong["changes"]["lines"][0]["fields"]] == ["so_luong"]
+
+
+# --- Tên để vẽ ---------------------------------------------------------------------------------------
+
+def _so_do_ten(w, nguoi=None):
+    """Một câu hỏi theo người, khách và phòng, để màn phải gọi được tên của cả ba."""
+    nguoi = [str(u) for u in (nguoi or [w.b])]
+    return {"schema": 2, "nodes": [
+        {"id": "start", "kind": "start", "next": "c"},
+        {"id": "c", "kind": "condition", "join": "cj", "rule": {"kind": "rules"}, "branches": [
+            {"key": "rieng", "active": True, "next": "s1", "when": [
+                {"field": "phu_trach", "op": "in", "value": nguoi},
+                {"field": "khach", "op": "in", "value": ["2"]},
+                {"field": "phong", "op": "within", "value": str(w.phong)}]},
+            {"key": "khac", "active": True, "next": "s0"}]},
+        {"id": "s0", "kind": "step", "title": "Trưởng phòng", "next": "cj",
+         "who": [{"kind": "user", "userIds": [str(w.a)]}]},
+        {"id": "s1", "kind": "step", "title": "Giám đốc", "next": "cj",
+         "who": [{"kind": "user", "userIds": [str(w.b)]}]},
+        {"id": "cj", "kind": "join", "of": "c", "next": "end"},
+        {"id": "end", "kind": "end"},
+    ]}
+
+
+def _phieu_ten(w):
+    _phieu(w, 500, [{"id": "1", "ten": "Giấy", "don_vi": "tờ", "so_luong": 10, "don_gia": 5}])
+    w.loai.kho[1].khach, w.loai.kho[1].phu_trach = "1", w.a
+
+
+def test_nguoi_xem_chung_tu_nhan_du_ten_khong_can_quyen_cau_hinh(w):
+    _luu(w, _so_do_ten(w))
+    _phieu_ten(w)
+    _gui(w)
+    ten = {f"phu_trach:{w.b}": "api_b", "khach:2": "Công ty Bình", str(w.phong): PHONG,  # mốc của câu hỏi
+           f"phu_trach:{w.a}": "api_a", "khach:1": "Công ty An",  # giá trị thật đã đọc
+           }
+    vong, xem = _duong(w)["rounds"][0], _xem(w, id="1")
+    luot = _goi(w, "GET", "/runs", w.h_qt)["items"][0]["id"]
+    for graph in (vong["graph"], xem["approval"]["graph"], _goi(w, "GET", f"/runs/{luot}", w.h_qt)["graph"]):
+        assert graph["names"] == ten
+    for tra_loi in (_duong(w), xem):
+        truong = {t["name"]: t for t in tra_loi["fieldInfo"]}
+        assert truong["khach"] == {"name": "khach", "title": "Khách hàng", "kind": "danh_muc", "ref": "danh_muc"}
+        assert truong["tong"]["money"] and truong["nguoi_lap"]["title"] == "Người lập"
+    assert _duong(w)["lineFieldInfo"] == [
+        {"name": "ten", "title": "Tên hàng", "kind": "string"},
+        {"name": "so_luong", "title": "Số lượng", "kind": "decimal"},
+        {"name": "don_gia", "title": "Đơn giá", "kind": "decimal", "money": True}]
+
+
+def test_truong_bi_che_khong_lo_ten(w):
+    _luu(w, _so_do_ten(w))
+    _phieu_ten(w)
+    _gui(w)
+    w.loai.an = {"tong", "khach"}
+    for tra_loi, graph in ((_duong(w), _duong(w)["rounds"][0]["graph"]), (_xem(w, id="1"), None)):
+        graph = graph or tra_loi["approval"]["graph"]
+        assert not {"tong", "khach"} & {t["name"] for t in tra_loi["fieldInfo"]}
+        assert not any(k.startswith("khach:") for k in graph["names"])
+    assert [c["name"] for c in _duong(w)["lineFieldInfo"]] == ["ten", "so_luong"]
+
+
+def test_so_cau_sql_va_so_lan_tra_danh_muc_khong_tang_theo_so_gia_tri(w):
+    lan = []
+    goc = next(t for t in w.loai.truong if t.ten == "khach")
+
+    def danh_muc(db, tim, ids):
+        lan.append(ids)
+        return goc.danh_muc(db, tim, ids)
+
+    w.loai.truong = tuple(replace(t, danh_muc=danh_muc) if t is goc else t for t in w.loai.truong)
+    _phieu_ten(w)
+
+    def dem(nguoi):
+        _luu(w, _so_do_ten(w, nguoi), _goi(w, "GET", f"/types/{LOAI}/flow", w.h_qt)["version"])
+        cau = []
+
+        def ghi(*a):
+            cau.append(a[2])
+
+        lan.clear()
+        event.listen(engine, "before_cursor_execute", ghi)
+        try:
+            _xem(w, id="1")
+        finally:
+            event.remove(engine, "before_cursor_execute", ghi)
+        return len(cau), len(lan)
+
+    assert dem([w.b]) == dem([w.b, w.a, w.lap, w.la])

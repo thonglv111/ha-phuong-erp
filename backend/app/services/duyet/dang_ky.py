@@ -31,6 +31,16 @@ class TruongDuyet:
     tien: bool = False
 
 
+@dataclass(frozen=True)
+class CotDong:
+    """Một cột của `dong()`: nhãn để màn kể phần đã sửa. `tien` thì đi cùng quyền xem tiền của đầu phiếu."""
+
+    ten: str
+    nhan: str
+    kieu: str
+    tien: bool = False
+
+
 @dataclass
 class BanGhiDuyet:
     gia_tri: dict
@@ -65,8 +75,13 @@ class LoaiDuyet:
     truong_tien: str | None = None
     tra_ve_nguoi_lap: bool = False
     tat_ca_hoac_khong: bool = False
-    #: Cột tiền của `dong()`: người bị che trường tiền đầu phiếu thì các cột này cũng bị bỏ.
-    cot_tien_dong: tuple[str, ...] = ()
+    #: Cột của `dong()`.
+    cot_dong: tuple[CotDong, ...] = ()
+
+    @property
+    def cot_tien_dong(self) -> tuple[str, ...]:
+        """Người bị che trường tiền đầu phiếu thì các cột này cũng bị bỏ."""
+        return tuple(c.ten for c in self.cot_dong if c.tien)
 
     def cac_truong(self) -> tuple[TruongDuyet, ...]:
         """Trường đặt được điều kiện: của loại, rồi trường chung."""

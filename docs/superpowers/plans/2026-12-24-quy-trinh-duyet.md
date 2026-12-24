@@ -148,6 +148,8 @@ interface ONhap { key: string; label: string; kind: 'time' | 'boolean' | 'choice
 # backend/app/services/duyet/dang_ky.py
 @dataclass(frozen=True)
 class TruongDuyet: ten: str; nhan: str; kieu: str; ref: str | None = None; lua_chon: tuple[tuple[str, str], ...] = (); danh_muc: Callable | None = None   # danh_muc(db, tim, ids) -> [(id, tên)] cho khách hàng, nhà cung cấp, loại nghỉ
+@dataclass(frozen=True)
+class CotDong: ten: str; nhan: str; kieu: str; tien: bool = False   # một cột của dong(); cot_tien_dong suy ra từ tien
 @dataclass
 class BanGhiDuyet: gia_tri: dict; so: str | None; nguoi_lap_id: int; dung_ten_id: int | None; phong_id: int | None; doi_tac: str | None; so_tien: Decimal | None
 
@@ -165,6 +167,7 @@ class LoaiDuyet:  # mỗi loại kế thừa, đăng ký bằng dang_ky(LoaiX())
     def khi_tu_choi(...) -> None; def khi_tra_ve(...) -> None; def khi_rut(self, db, obj, *, nguoi) -> None
     def xem_duoc(self, db, user, obj) -> bool
     def dong(self, db, obj) -> list[dict]                       # dòng hàng {id, ten, ...}, để tick dòng cần sửa và so lần gửi sau; loại không có dòng trả []
+    cot_dong: tuple[CotDong, ...]                               # nhãn cột dòng hàng, trả ra lineFieldInfo
     def truong_an(self, db, user) -> set[str]                   # trường tiền người này không được xem, máy chủ bỏ khỏi mọi câu trả lời
     def trang_thai(self) -> dict                                # {states: [{key,label,tone}], moves: [{from,to,label}]}
     def mau_thu(self, db, limit: int) -> list[dict]

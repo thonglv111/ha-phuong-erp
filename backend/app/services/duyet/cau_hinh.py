@@ -14,6 +14,7 @@ from ...models.user import User
 from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.duyet_repo import DuyetRepository
 from . import so_do, so_sanh
+from .che import truong_ra
 from .chung import bay_gio, dong_con_tro, iso, loai_cua, loai_dang_bat, ma_so, xem_duoc
 from .dang_ky import BanGhiDuyet, LoaiDuyet, LoiDuyet, gia_tri_du
 from .nguon import ToChuc
@@ -168,17 +169,7 @@ def luu_luong(db: Session, khoa: str, *, actor: User, dinh_nghia, bat: bool | No
 
 
 def truong(khoa: str) -> list[dict]:
-    ra = []
-    for t in loai_cua(khoa).cac_truong():
-        dong = {"name": t.ten, "title": t.nhan, "kind": "danh_muc" if t.danh_muc else t.kieu}
-        if ref := ("danh_muc" if t.danh_muc else t.ref):
-            dong["ref"] = ref
-        if t.tien:
-            dong["money"] = True
-        if t.lua_chon:
-            dong["options"] = [{"value": v, "title": nhan} for v, nhan in t.lua_chon]
-        ra.append(dong)
-    return ra
+    return truong_ra(loai_cua(khoa))
 
 
 def lua_chon(db: Session, khoa: str, ten: str, tim: str, ids: str | None) -> list[dict]:
