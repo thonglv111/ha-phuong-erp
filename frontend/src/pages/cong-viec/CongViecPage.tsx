@@ -18,6 +18,7 @@ import { baoChuaGui, duyetSau5Giay, useKhiDuyetXong } from "../../components/duy
 import { HopDuyetNhieu } from "../../components/duyet/HopDuyetNhieu";
 import { HopTraLai, type DongCanSua } from "../../components/duyet/HopTraLai";
 import { EmptyState } from "../../components/EmptyState";
+import { NganViecGiao } from "../../components/phan-viec/NganViecGiao";
 import {
   ChipTT, ChonCot, CuonLuoi, LocNhanhTrangThai, OTim, rongLuoi, TieuDeSapXep, useCauHinhLuoi,
   type CotLuoi,
@@ -30,6 +31,7 @@ import { mocDuyet, useViecDaTru } from "../../lib/duyetDaTru";
 import { phatToast } from "../../lib/toastNoi";
 import { useLaDienThoai } from "../../utils/dienThoai";
 import { money } from "../../utils/format";
+import { docThamSoMan, useDongBoUrl } from "../ke-toan/shared/urlMan";
 import { useDebounced } from "../../utils/useDebounced";
 import { NganViec } from "../hop-thu/NganDoc";
 import { UyQuyenCuaToi } from "../hop-thu/UyQuyenCuaToi";
@@ -94,8 +96,17 @@ const TRONG: Record<CheDoDuyet, string> = {
 
 const loiCua = (e: unknown) => (e instanceof Error ? e.message : "Chưa thực hiện được. Thử lại.");
 
-export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams) => void }) {
+export function CongViecPage({ onMo, viecMo, navSeq }: {
+  onMo: (nav: string, params?: NavParams) => void;
+  viecMo?: number;
+  navSeq?: number;
+}) {
   const token = useAuth().token ?? "";
+  // Ngăn một việc: mở từ tin hay từ địa chỉ `?workItem=`, địa chỉ đi theo ngăn đang mở.
+  const [viecId, setViecId] = useState<number | null>(
+    () => viecMo ?? (Number(docThamSoMan("cong-viec")?.get("workItem")) || null));
+  useEffect(() => { if (viecMo) setViecId(viecMo); }, [viecMo, navSeq]);
+  useDongBoUrl("cong-viec", { workItem: viecId ? String(viecId) : undefined });
   const [che, setChe] = useState<CheDoDuyet>("waiting");
   const [q, setQ] = useState("");
   const qTre = useDebounced(q, 300);
@@ -491,6 +502,10 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
             <NganGui key={xem.runId} token={token} dong={rows.find((d) => maDong(d) === maDong(xem)) ?? xem} onMo={onMo} />
           )}
         </NganDuyet>
+      )}
+
+      {viecId !== null && (
+        <NganViecGiao key={viecId} token={token} viecId={viecId} onDong={() => setViecId(null)} onMo={onMo} />
       )}
 
       <HopDuyetNhieu

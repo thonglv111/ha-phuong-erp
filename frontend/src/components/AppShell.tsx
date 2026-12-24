@@ -186,6 +186,8 @@ export interface NavParams {
   openSupplierId?: number;
   /** Mở sẵn ngăn của một đơn trên màn Nghỉ phép / Tăng ca / Chấm công (Đi muộn về sớm). */
   openDonId?: number;
+  /** Mở sẵn ngăn của một việc được giao trên màn Công việc (`?workItem=`). */
+  workItem?: number;
   /** Liên thông: mở Chấm công / Nghỉ phép / Lương lọc theo đúng nhân viên này. */
   focusEmployeeId?: number;
   /** Liên thông từ Hồ sơ NV, nút "Đặt ca nền" (bản rà E6, 07/09/2026): mở Chấm công ở tab
@@ -1791,7 +1793,7 @@ export function AppShell() {
       case "hop-thu":
         return <HopThuPage onMo={(id, params) => navigate(id, params)} />;
       case "cong-viec":
-        return <CongViecPage onMo={(id, params) => navigate(id, params)} />;
+        return <CongViecPage onMo={(id, params) => navigate(id, params)} viecMo={navParams?.workItem} navSeq={navParams?.navSeq} />;
       case "quy-trinh-duyet":
         return <QuyTrinhDuyetPage onMo={(id) => navigate(id)} />;
       case "nhat-ky":

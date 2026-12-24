@@ -1,0 +1,46 @@
+// API — một việc được giao (`/api/phan-viec/items/{id}`): xem và thao tác ngay trên việc.
+import { authed } from "./client";
+
+const P = "/api/phan-viec";
+
+export interface NguoiViec {
+  id: number;
+  name: string;
+}
+
+export interface ViecDuocGiao {
+  item: {
+    id: number;
+    step: string;
+    title: string;
+    status: "queued" | "assigned" | "done" | "cancelled";
+    queue: "dispatch" | "pool" | null;
+    unit: { id: number; title: string } | null;
+    assignee: NguoiViec | null;
+    assignedBy: NguoiViec | null;
+    source: { type: string; id: number; number: string };
+    target: { type: string; module: string };
+    arrivedAt: string | null;
+    dueAt: string | null;
+    overdue: boolean;
+    summary: { party: string | null; goods: string[]; goodsCount: number; uom: string | null; amount: number | null };
+  };
+  lines: { id: number; position: number; name: string; left: number }[];
+  history: { at: string; code: string; action: string; by: NguoiViec | null; detail: string | null }[];
+  actions: Record<"create" | "giveBack" | "dispatch" | "selfAssign" | "split" | "claim" | "takeBack", boolean>;
+}
+
+const gui = (token: string, duong: string, than: unknown = {}) =>
+  authed<unknown>(`${P}${duong}`, token, { method: "POST", body: JSON.stringify(than) });
+
+export const viecDuocGiaoApi = {
+  xem: (token: string, id: number) => authed<ViecDuocGiao>(`${P}/items/${id}`, token),
+  nguoiDeChia: (token: string, vaiId: number) =>
+    authed<{ people: (NguoiViec & { open: number })[] }>(`${P}/units/${vaiId}/candidates`, token),
+  chia: (token: string, id: number, userId: number) => gui(token, "/items/dispatch", { itemIds: [id], userId }),
+  tuLam: (token: string, id: number) => gui(token, "/items/selfAssign", { itemIds: [id] }),
+  nhan: (token: string, id: number) => gui(token, `/items/${id}/claim`),
+  traLai: (token: string, id: number, reason: string) => gui(token, `/items/${id}/return`, { reason }),
+  thuLai: (token: string, id: number) => gui(token, `/items/${id}/takeBack`),
+  tachDong: (token: string, id: number, lineIds: number[]) => gui(token, `/items/${id}/split`, { lineIds }),
+};
