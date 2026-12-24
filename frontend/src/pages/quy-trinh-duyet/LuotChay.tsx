@@ -103,7 +103,7 @@ export function LuotChay({ suaDuoc, luot, onLuot, onMoLoai }: {
     { id: "done", ten: "Đã xong" },
     { id: "all", ten: "Tất cả" },
   ];
-  const goiY = view === "stuck" ? (dem.data?.hint as { type: string; title: string; count: number; of: number; node?: string } | null | undefined) : null;
+  const goiY = view === "stuck" ? dem.data?.hint : null;
   const dangLoc = Boolean(q || loai || khoang);
 
   const o = (key: string, r: RunRow) => {
