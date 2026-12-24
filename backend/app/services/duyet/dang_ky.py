@@ -75,9 +75,6 @@ class LoaiDuyet:
     truong_tien: str | None = None
     tra_ve_nguoi_lap: bool = False
     tat_ca_hoac_khong: bool = False
-    #: Loại đã có đường duyệt từ trước: chưa đặt luồng lần nào thì gửi vẫn là chờ, người có ô quyền cũ quyết
-    #: (`may.quyet_khong_luot`). Đã đặt rồi mà tắt thì gửi là xong như mọi loại.
-    cho_khi_chua_dat_luong: bool = False
     #: Cột của `dong()`.
     cot_dong: tuple[CotDong, ...] = ()
 
@@ -162,6 +159,10 @@ class LoaiDuyet:
     def truong_an_cua(self, db, user, obj) -> set[str]:
         """Như `truong_an` cho một chứng từ cụ thể: loại giấu theo từng phiếu thì viết lại."""
         return self.truong_an(db, user)
+
+    def cho_san(self, db) -> list[tuple[int, int | None]]:
+        """`(mã, người lập)` của chứng từ đang chờ duyệt mà chưa có lượt (chờ từ trước khi có luồng)."""
+        return []
 
     def trang_thai(self) -> dict:
         return {"states": [], "moves": []}

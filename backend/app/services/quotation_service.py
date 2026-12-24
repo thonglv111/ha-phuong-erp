@@ -32,7 +32,7 @@ from ..models.quotation import (
     VERSION_STATUS_CANCELLED,
 )
 from ..models.role import SCOPE_ALL, SCOPE_DEPARTMENT
-from ..phan_he import KE_GIA, bao_gia_phai_duyet, tat
+from ..phan_he import KE_GIA, tat
 from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.quotation_repo import LocBaoGia, QuotationRepository
 from ..services import quotation_ports
@@ -1066,12 +1066,11 @@ class QuotationService:
         )
 
     def phai_duyet_moi(self, quote: Quote) -> bool:
-        """Bản Sao Việt Nhật: MỌI báo giá in ấn phải trình duyệt, kể cả báo giá không dính điều kiện đặc
-        thù. Hà Phương (công tắc tắt) và báo giá thương mại: như cũ, chỉ đặc thù mới phải duyệt."""
-        return bao_gia_phai_duyet() and getattr(quote, "loai", None) != LOAI_THUONG_MAI
+        """Theo luồng duyệt đang chạy, báo giá này có phải trình duyệt trước khi gửi khách không."""
+        return may.phai_qua_duyet(self.quotations.db, LOAI_DUYET, quote)
 
     def da_qua_duyet(self, quote: Quote) -> bool:
-        """Được in / xuất PDF hay chưa. Công tắc tắt ⇒ luôn được (hành vi cũ). Bật ⇒ chỉ khi đã qua bước
+        """Được in / xuất PDF hay chưa. Luồng không bắt duyệt ⇒ luôn được. Bắt duyệt ⇒ chỉ khi đã qua bước
         duyệt: Đã duyệt, Đã gửi, Khách chốt, Lên đơn; Hết hạn thì phải từng được duyệt. Nháp, Chờ duyệt,
         Bị từ chối, Huỷ ⇒ chưa."""
         if not self.phai_duyet_moi(quote):
@@ -1103,14 +1102,15 @@ class QuotationService:
         decided_by_name = None
         if row is not None and row.decided_by:
             decided_by_name = self.user_names({row.decided_by}).get(row.decided_by)
+        phai = self.phai_duyet_moi(quote)
         return {
-            "exception_required": appr["required"],
+            "exception_required": appr["required"] and phai,
             "exception_status": appr["status"],       # none|pending|approved|rejected|stale
-            "exception_cleared": appr["cleared"],
+            "exception_cleared": appr["cleared"] or not phai,
             "exceptions": exc["triggers"],
             "exception_note": appr["note"] or (row.note if row is not None else None),   # báo giá thường không có trigger: lấy lý do từ lần duyệt
             "markup_pct": exc["markup_pct"],
-            "phai_duyet": self.phai_duyet_moi(quote),
+            "phai_duyet": phai,
             "duoc_in": self.da_qua_duyet(quote),
             "exception_decision": row.decision if row is not None else None,
             "exception_decided_by_name": decided_by_name,
@@ -1118,15 +1118,10 @@ class QuotationService:
         }
 
     def record_approval(self, *, quotation_id: int, decision: str, note: str | None, scope: str, actor):
-        """Giám đốc Kinh doanh DUYỆT / TỪ CHỐI báo giá đang **Chờ duyệt**. Có lượt theo luồng thì đây là quyết
-        việc người này đang giữ; chưa đặt luồng thì quyết thẳng (router đã gác ô `approve_exception`)."""
+        """DUYỆT / TỪ CHỐI báo giá đang **Chờ duyệt**: quyết việc duyệt người này đang giữ theo luồng."""
         if decision not in _EXC_DECISIONS:
             raise QuotationValidationError("Quyết định không hợp lệ (chỉ 'approved' / 'rejected').")
         quote = self.get_quotation(quotation_id=quotation_id, scope=scope, actor=actor)
-        if not self.exception_eval(quote)["triggers"] and not self.phai_duyet_moi(quote):
-            raise QuotationValidationError(
-                "Báo giá không thuộc diện đặc thù — không cần Giám đốc Kinh doanh duyệt."
-            )
         if quote.status != STATUS_PENDING_APPROVAL:
             raise QuotationValidationError(
                 "Chỉ duyệt khi báo giá đang 'Chờ duyệt' (Sales phải TRÌNH DUYỆT trước)."
@@ -1138,13 +1133,10 @@ class QuotationService:
             )
         db, dong_y = self.quotations.db, decision == _EXC_APPROVED
         try:
-            if may.dang_cho_duyet(db, LOAI_DUYET, quote.id):
-                viec = may.viec_cua(db, LOAI_DUYET, [quote.id], actor.id).get(quote.id)
-                if viec is None:
-                    raise QuotationValidationError("Bạn không giữ việc duyệt báo giá này.")
-                may.quyet(db, viec, actor=actor, duyet=dong_y, y_kien=note)
-            else:
-                may.quyet_khong_luot(db, LOAI_DUYET, quote.id, actor=actor, duyet=dong_y, y_kien=note)
+            viec = may.viec_cua(db, LOAI_DUYET, [quote.id], actor.id).get(quote.id)
+            if viec is None:
+                raise QuotationValidationError("Bạn không giữ việc duyệt báo giá này.")
+            may.quyet(db, viec, actor=actor, duyet=dong_y, y_kien=note)
         except LoiDuyet as e:
             raise QuotationValidationError(e.message) from None
         self.quotations.update(quote)
@@ -1504,7 +1496,7 @@ class QuotationService:
             # Trình duyệt: CHỈ báo giá đặc thù, từ Nháp.
             if quote.status != STATUS_DRAFT:
                 raise QuotationConflict(f"Không thể trình duyệt từ trạng thái {quote.status}.")
-            if not self.exception_eval(quote)["triggers"] and not self.phai_duyet_moi(quote):
+            if not self.phai_duyet_moi(quote):
                 raise QuotationValidationError(
                     "Báo giá không thuộc diện đặc thù — gửi khách thẳng, không cần trình duyệt."
                 )
@@ -1519,12 +1511,10 @@ class QuotationService:
             if quote.status == STATUS_DRAFT:
                 if self.phai_duyet_moi(quote):
                     raise QuotationValidationError(
-                        "Báo giá phải TRÌNH DUYỆT và được duyệt trước khi gửi khách."
-                    )
-                if self.quote_gate(quote)["exception_required"]:
-                    raise QuotationValidationError(
                         "Báo giá thuộc diện đặc thù — phải TRÌNH DUYỆT để Giám đốc Kinh doanh duyệt "
                         "trước khi gửi khách."
+                        if self.exception_eval(quote)["triggers"]
+                        else "Báo giá phải TRÌNH DUYỆT và được duyệt trước khi gửi khách."
                     )
             elif quote.status != STATUS_APPROVED:
                 raise QuotationConflict(f"Không thể chuyển trạng thái {quote.status} -> sent")
@@ -1537,10 +1527,6 @@ class QuotationService:
             if quote.status == STATUS_DRAFT and self.phai_duyet_moi(quote):
                 raise QuotationValidationError(
                     "Báo giá phải trình duyệt, được duyệt và gửi khách trước khi khách chốt."
-                )
-            if quote.status == STATUS_DRAFT and self.quote_gate(quote)["exception_required"]:
-                raise QuotationValidationError(
-                    "Báo giá thuộc diện đặc thù — phải trình duyệt & gửi khách trước khi khách chốt."
                 )
             if quote.valid_until and quote.valid_until < date.today():
                 quote.status = STATUS_EXPIRED

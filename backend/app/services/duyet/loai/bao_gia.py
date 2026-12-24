@@ -16,6 +16,7 @@ from ....models.quotation import (
 )
 from ....models.user import User
 from ....realtime import hub
+from ....repositories import duyet_luong_ban_dau_repo as repo_dung
 from ....repositories import duyet_mua_ban_repo as repo
 from ....repositories.audit_repo import AuditLogRepository
 from ....repositories.customer_repo import CustomerRepository
@@ -51,7 +52,6 @@ class BaoGia(LoaiDuyet):
     khoa = "bao_gia"
     ten = "Báo giá"
     phan_he = "ban_hang"
-    cho_khi_chua_dat_luong = True
     truong_tien = "tong"
     truong = (
         TruongDuyet("tong", "Tổng tiền", "decimal", tien=True),
@@ -80,6 +80,9 @@ class BaoGia(LoaiDuyet):
     def khoa_nhieu(self, db, ids):
         return repo.doc(db, Quote, ids, khoa=True)
 
+    def cho_san(self, db):
+        return repo_dung.chua_co_luot_chay(db, Quote, self.khoa, STATUS_PENDING_APPROVAL)
+
     def doc_dong(self, db, ban_ghi_id):
         return db.get(Quote, ban_ghi_id)
 
@@ -92,7 +95,7 @@ class BaoGia(LoaiDuyet):
         chu = chu_cua(db, obj.customer_id, obj.salesperson_id)
         nguoi = db.get(User, chu) if chu else None
         gia_tri = {
-            "tong": tong, "truoc_vat": exc["subtotal"] or truoc_vat, "lai_tren_von": exc["markup_pct"],
+            "tong": tong, "truoc_vat": (exc["subtotal"] + Decimal(str(exc.get("ke_amount") or 0))) or truoc_vat, "lai_tren_von": exc["markup_pct"],
             "chiet_khau": exc.get("disc_pct"), "duoi_von": "below_cost" in khoa,
             "ngoai_muc": bool(khoa & _NGOAI_MUC), "dac_thu": bool(khoa),
             "khach": str(obj.customer_id) if obj.customer_id else None, "loai_don": obj.loai,

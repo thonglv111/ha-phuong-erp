@@ -22060,6 +22060,18 @@ def _migrate_quy_trinh_duyet(db: Session) -> None:
 MIGRATIONS.append(("0538_quy_trinh_duyet", _migrate_quy_trinh_duyet))
 
 
+def _migrate_luong_duyet_ban_dau(db: Session) -> None:
+    """0539 (24/12/2026) — luồng duyệt ban đầu cho Báo giá và Đơn mua hàng, đúng bằng cách đang duyệt
+    (`services/duyet/luong_ban_dau.py`: đọc đích danh cột). Đã có luồng thì để nguyên. Idempotent."""
+    from .services.duyet.luong_ban_dau import dung_luong
+
+    dung_luong(db)
+    db.commit()
+
+
+MIGRATIONS.append(("0539_luong_duyet_ban_dau", _migrate_luong_duyet_ban_dau))
+
+
 def _migrate_phan_viec_so_da_lam(db: Session) -> None:
     """0540 (25/12/2026) — `phan_viec_so.da` (đã làm) và `don_vi`. DB chưa có bảng thì `create_all` dựng đủ
     cột. Idempotent."""

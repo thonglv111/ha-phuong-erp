@@ -1,4 +1,4 @@
-"""Gói D1: Báo giá và Đơn mua hàng đi qua bộ máy duyệt; chưa đặt luồng thì chạy như trước."""
+"""Gói D: Báo giá và Đơn mua hàng đi qua bộ máy duyệt."""
 from __future__ import annotations
 
 import ast
@@ -14,8 +14,9 @@ from app.models.quotation import Quote, QuoteApproval
 from app.models.purchase import PurchaseRequest
 from app.models.role import SCOPE_ALL
 from app.services.duyet import dang_ky
+from tests.che_do_cu import dung_lai_luong
 from tests.test_payables_api import _ve_hang
-from tests.test_purchases_api import _create_purchase_request, _supplier
+from tests.test_purchases_api import _create_purchase_request, _nguoi_duyet_token, _supplier
 from tests.test_quotation_approval import _h, _seed_ptg, _token
 from tests.thong_bao_helpers import dang_nhap, tao_nguoi
 
@@ -24,7 +25,9 @@ APP = Path(__file__).resolve().parents[2] / "app"
 
 @pytest.fixture
 def admin(client):
-    return _h(_token(client))
+    h = _h(_token(client))
+    _nguoi_duyet_token()  # tạo sớm: lần đầu tạo sẽ dựng lại luồng ban đầu, đè luồng ca đang đặt
+    return h
 
 
 def _bg(client, h) -> dict:
@@ -70,7 +73,9 @@ def _so_do(vai_nguoi, *, tra_ve="end", bat_y_kien=False, dieu_kien=None):
     return {"schema": 2, "nodes": nodes}
 
 
-def _dat_luong(client, h, loai, so_do, version=0, **kw):
+def _dat_luong(client, h, loai, so_do, version=None, **kw):
+    if version is None:
+        version = client.get(f"/api/duyet/types/{loai}/flow", headers=h).json()["version"]
     r = client.put(f"/api/duyet/types/{loai}/flow", headers=h,
                    json={"definition": so_do, "expectedVersion": version, "active": True, **kw})
     assert r.status_code == 200, r.text
@@ -109,14 +114,13 @@ def test_loai_khai_du_cho_man(client, admin, khoa):
 
 # --- Chưa đặt luồng: như trước ------------------------------------------------------------------------
 
-def test_bao_gia_chua_dat_luong_thi_cho_nguoi_co_quyen(client, admin):
+def test_luong_ban_dau_thi_nguoi_co_quyen_cu_van_duyet_bang_nut_cu(client, admin):
+    dung_lai_luong()
     q = _bg(client, admin)
     assert _tr(client, admin, q, "pending_approval").json()["status"] == "pending_approval"
-    assert _luot("bao_gia", q["id"]) == []
+    assert [x.trang_thai for x in _luot("bao_gia", q["id"])] == ["running"]
     assert _quyet_bg(client, admin, q).json()["status"] == "approved"
 
-
-def test_don_mua_chua_dat_luong_thi_cho_nguoi_co_quyen(client, admin):
     d = _don(client, admin)
     assert _dm(client, admin, d, "submit").json()["status"] == "pending_approval"
     assert _dm(client, admin, d, "reject", reason="giá cao").json()["status"] == "rejected"
@@ -156,7 +160,7 @@ def test_bao_gia_tu_choi_va_tra_ve(client, admin, sep):
     _tr(client, admin, q, "pending_approval")
     client.post(f"/api/duyet/tasks/{_viec(client, h)}/reject", json={"reason": "thấp"}, headers=h)
     assert _bg_tt(client, admin, q) == "rejected"
-    _dat_luong(client, admin, "bao_gia", _so_do(uid, tra_ve="previous"), version=1)
+    _dat_luong(client, admin, "bao_gia", _so_do(uid, tra_ve="previous"))
     q2 = _bg(client, admin)
     _tr(client, admin, q2, "pending_approval")
     client.post(f"/api/duyet/tasks/{_viec(client, h)}/reject", json={"reason": "sửa"}, headers=h)
@@ -179,11 +183,13 @@ def test_bao_gia_huy_hoac_dong_bo_lai_thi_dong_luot(client, admin, sep):
     assert [x.trang_thai for x in _luot("bao_gia", q2["id"])] == ["cancelled"]
 
 
-def test_bao_gia_dieu_kien_khong_khop_thi_duyet_ngay(client, admin, sep):
+def test_bao_gia_dieu_kien_khong_khop_thi_khong_phai_trinh(client, admin, sep):
     uid, _h_ = sep
     _dat_luong(client, admin, "bao_gia", _so_do(uid, dieu_kien={"field": "tong", "op": "gte", "value": 10**10}))
     q = _bg(client, admin)
-    assert _tr(client, admin, q, "pending_approval").json()["status"] == "approved"
+    assert q["phai_duyet"] is False and q["duoc_in"] is True and "sent" in q["allowed_transitions"]
+    assert _tr(client, admin, q, "pending_approval").status_code == 422
+    assert _tr(client, admin, q, "sent").json()["status"] == "sent"
 
 
 def test_don_mua_di_theo_luong_va_tat_luong_thi_duyet_ngay(client, admin, sep):
@@ -205,7 +211,7 @@ def test_don_mua_di_theo_luong_va_tat_luong_thi_duyet_ngay(client, admin, sep):
     client.post(f"/api/duyet/tasks/{_viec(client, h)}/approve", json={}, headers=h)
     r = client.get(f"/api/purchase-requests/{d['id']}", headers=admin).json()
     assert (r["status"], r["approved_by_user_id"]) == ("approved", uid)
-    _dat_luong(client, admin, "don_mua_hang", _so_do(uid), version=1, **{"active": False})
+    _dat_luong(client, admin, "don_mua_hang", _so_do(uid), **{"active": False})
     d2 = _don(client, admin)
     assert _dm(client, admin, d2, "submit").json()["status"] == "approved"
 

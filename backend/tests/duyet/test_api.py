@@ -4,11 +4,11 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import event, select
+from sqlalchemy import delete, event, select
 
 from app.db import SessionLocal, engine
 from app.models.audit import AuditLog
-from app.models.duyet import DuyetLuongBan, DuyetLuot, DuyetViec
+from app.models.duyet import DuyetLuong, DuyetLuongBan, DuyetLuot, DuyetViec
 from app.models.role import SCOPE_ALL
 from app.models.user import User
 from app.services.duyet import dang_ky, may
@@ -181,6 +181,10 @@ def test_luu_luong_phien_ban_va_nhat_ky(w):
 
 
 def test_truong_danh_muc_vai_phong_nguoi(w):
+    with SessionLocal() as db:  # chỉ loại thử có luồng, để gợi ý "chép từ loại khác" không lẫn vào
+        db.execute(delete(DuyetLuongBan))
+        db.execute(delete(DuyetLuong))
+        db.commit()
     truong = {t["name"]: t for t in _goi(w, "GET", f"/types/{LOAI}/fields", w.h_qt)}
     assert truong["tong"] == {"name": "tong", "title": "Tổng tiền", "kind": "decimal", "money": True}
     assert truong["phong"] == {"name": "phong", "title": "Phòng", "kind": "string", "ref": "unit"}

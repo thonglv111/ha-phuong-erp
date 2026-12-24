@@ -1,6 +1,6 @@
 """Bảng của bộ máy duyệt và quyền "Quy trình duyệt" (migration 0538)."""
 import pytest
-from sqlalchemy import inspect, select, text
+from sqlalchemy import delete, inspect, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.db_migrations import MIGRATIONS
@@ -73,6 +73,8 @@ def test_o_them_xoa_la_o_chet():
 
 
 def test_khoa_duy_nhat(db):
+    db.execute(delete(DuyetLuongBan))  # migration đã dựng sẵn luồng báo giá, đơn mua
+    db.execute(delete(DuyetLuong))
     db.add(DuyetLuong(loai="bao_gia", bat=True, ban_hien_tai=1))
     db.commit()
     db.add(DuyetLuong(loai="bao_gia", bat=True, ban_hien_tai=1))

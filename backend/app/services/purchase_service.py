@@ -3296,13 +3296,11 @@ class PurchaseService:
         """Gửi duyệt. `deposit_expected` = cọc người lập chốt ngay ở dải "Tiếp theo: gửi duyệt"
         (15/10/2026) — ghi CÙNG lần đổi trạng thái để không có lúc đơn đã chờ duyệt mà cọc chưa
         lưu. None = giữ cọc đang có trên đơn."""
-        from ..phan_he import DUYET_DON_MUA, tat
-
         row = self._request_ghi(request_id, actor)
-        # Bản cài không duyệt đơn mua (phân hệ `duyet_don_mua` tắt): gửi = chốt, đơn sang Đã duyệt ngay,
-        # người chốt là người duyệt. Đơn còn kẹt Chờ duyệt từ trước khi tắt cũng chốt được.
-        khong_duyet = tat(DUYET_DON_MUA)
-        if row.status not in ((PR_DRAFT, PR_REJECTED, PR_PENDING) if khong_duyet else (PR_DRAFT, PR_REJECTED)):
+        # Luồng không có bước nào thì gửi = chốt, người chốt là người duyệt. Chờ duyệt mà không có lượt
+        # chạy là đơn kẹt (luồng đã đổi): gửi lại được.
+        ket = row.status == PR_PENDING and not may.dang_cho_duyet(self.requests.db, LOAI_DUYET, row.id)
+        if not ket and row.status not in (PR_DRAFT, PR_REJECTED):
             raise PurchaseConflict("Chỉ phiếu nháp hoặc bị từ chối mới được gửi duyệt.")
         if deposit_expected is not None:
             coc = int(deposit_expected)
@@ -3321,8 +3319,7 @@ class PurchaseService:
         return self._quyet(request_id, actor=actor, duyet=False, ly_do=reason)
 
     def _quyet(self, request_id: int, *, actor, duyet: bool, ly_do: str | None) -> dict:
-        """Nút Duyệt / Từ chối ở màn Đơn mua hàng. Có lượt theo luồng thì đây là quyết việc người này đang giữ;
-        chưa đặt luồng thì quyết thẳng (router đã gác ô `ke_toan:approve`).
+        """Nút Duyệt / Từ chối ở màn Đơn mua hàng: quyết việc duyệt người này đang giữ theo luồng.
 
         TỰ DUYỆT PHIẾU CỦA MÌNH ĐƯỢC PHÉP (chủ chốt 20/09/2026): không chặn theo người lập."""
         row = self._request_ghi(request_id, actor)
@@ -3330,9 +3327,6 @@ class PurchaseService:
             raise PurchaseConflict(f"Chỉ phiếu đang chờ duyệt mới được {'duyệt' if duyet else 'từ chối'}.")
 
         def chay(db):
-            if not may.dang_cho_duyet(db, LOAI_DUYET, row.id):
-                may.quyet_khong_luot(db, LOAI_DUYET, row.id, actor=actor, duyet=duyet, y_kien=ly_do)
-                return
             viec = may.viec_cua(db, LOAI_DUYET, [row.id], actor.id).get(row.id)
             if viec is None:
                 raise PurchaseForbidden("Bạn không giữ việc duyệt đơn mua này.")

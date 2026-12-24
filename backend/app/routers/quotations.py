@@ -88,8 +88,6 @@ from ..services.quotation_service import (
     markup_binh_quan,
 )
 from ..services.quotation_state import TRANSITIONS
-from ..services.thong_bao_man import bao
-from ..services.duyet import may
 from ..schemas.customer import SaleOption
 from ..schemas.loc_danh_sach import LuaChonLoc
 from ..repositories.quotation_repo import LocBaoGia
@@ -842,13 +840,6 @@ def transition_quotation(
     # `ban_hang` ngay — badge 'chờ tôi duyệt' tự refetch, màn chi tiết đang mở của người khác nạp lại
     # (lỗi #60: trước chỉ trình duyệt/huỷ mới phát nên Gửi khách đứng yên ở màn người khác).
     hub.gui({"type": "quote_pending_changed", "code": q.quote_number}, quyen=MAN_BAN_HANG)
-    if payload.to_status == "pending_approval" and q.status == "pending_approval" \
-            and not may.dang_cho_duyet(db, "bao_gia", q.id):
-        # Chưa đặt luồng (đặt rồi thì bộ máy báo đúng người có việc). Chấm đỏ Báo giá cho người duyệt đặc thù trong phạm vi phòng của Sale đứng tên.
-        sale = db.get(User, q.salesperson_id) if q.salesperson_id else None
-        bao(db, kenh="bao_gia", loai="bao_gia_cho_duyet", actor_id=user.id,
-            quyen="approve_exception", phong_id=sale.department_id if sale else None,
-            ma=q.quote_number)
     return _ra(svc, q, scope, authz, user)
 
 

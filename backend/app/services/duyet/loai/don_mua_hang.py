@@ -15,8 +15,8 @@ from ....models.purchase import (
     Supplier,
 )
 from ....models.user import User
-from ....phan_he import DUYET_DON_MUA, tat
 from ....realtime import hub
+from ....repositories import duyet_luong_ban_dau_repo as repo_dung
 from ....repositories import duyet_mua_ban_repo as repo
 from ....repositories.duyet_repo import DuyetRepository
 from ....repositories.module_notification_repo import CHANNEL_THU_MUA
@@ -93,7 +93,6 @@ class DonMuaHang(LoaiDuyet):
     khoa = "don_mua_hang"
     ten = "Đơn mua hàng"
     phan_he = "mua_hang"
-    cho_khi_chua_dat_luong = True
     truong_tien = "tong"
     truong = (
         TruongDuyet("tong", "Tổng tiền", "decimal", tien=True),
@@ -111,9 +110,6 @@ class DonMuaHang(LoaiDuyet):
         CotDong("thanh_tien", "Thành tiền", "money", tien=True),
     )
 
-    def dang_bat(self):
-        return not tat(DUYET_DON_MUA)
-
     # --- đọc ------------------------------------------------------------------------------------
 
     def khoa_dong(self, db, ban_ghi_id):
@@ -121,6 +117,9 @@ class DonMuaHang(LoaiDuyet):
 
     def khoa_nhieu(self, db, ids):
         return repo.doc(db, PurchaseRequest, ids, khoa=True)
+
+    def cho_san(self, db):
+        return repo_dung.chua_co_luot_chay(db, PurchaseRequest, self.khoa, PR_PENDING)
 
     def doc_dong(self, db, ban_ghi_id):
         return db.get(PurchaseRequest, ban_ghi_id)
@@ -216,14 +215,15 @@ class DonMuaHang(LoaiDuyet):
             if obj.status != PR_PENDING:
                 raise LoiDuyet("NOT_ALLOWED", "Đơn mua không còn chờ duyệt.", 409)
             return
-        # Phân hệ duyệt tắt: đơn còn kẹt Chờ duyệt từ trước khi tắt cũng chốt được.
-        duoc = (PR_DRAFT, PR_REJECTED) if self.dang_bat() else (PR_DRAFT, PR_REJECTED, PR_PENDING)
-        if obj.status not in duoc:
+        # Chờ duyệt mà không có lượt nào chạy (bộ máy đã chặn gửi đè) là đơn kẹt: gửi lại được.
+        if obj.status not in (PR_DRAFT, PR_REJECTED, PR_PENDING):
             raise LoiDuyet("NOT_ALLOWED", "Chỉ phiếu nháp hoặc bị từ chối mới được gửi duyệt.", 409)
 
     def khi_gui(self, db, obj, *, nguoi):
         obj._nguoi_gui = nguoi
-        if self.dang_bat():
+        from ..may import phai_qua_duyet
+
+        if phai_qua_duyet(db, self.khoa, obj):  # không qua ai thì gửi là chốt, không có lúc "chờ duyệt"
             _dich_vu(db).ghi_gui_duyet(obj, actor=nguoi)
 
     def khi_duyet(self, db, obj, *, nguoi, y_kien, nhap):

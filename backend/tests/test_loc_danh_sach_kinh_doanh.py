@@ -56,6 +56,8 @@ def test_bao_gia_hien_nguoi_duyet_va_loc_theo_ket_qua_duyet(client, monkeypatch)
     # Nhật không gửi thẳng từ Nháp được, nên dựng ca này ở chế độ Hà Phương.
     from app.config import settings
     monkeypatch.setattr(settings, "phan_he_bat", "thuong_mai")
+    from tests.che_do_cu import dung_lai_luong
+    dung_lai_luong()
     r = client.post(f"/api/quotations/{thuong['id']}/transition", json={"to_status": "sent"}, headers=_h(t))
     assert r.status_code == 200, r.text
 

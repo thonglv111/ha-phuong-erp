@@ -71,6 +71,10 @@ def client(luong_don_nhan_su):
             from tests.duyet.luong_nhan_su import dung_luong_nhan_su
 
             dung_luong_nhan_su()
+            # Báo giá, đơn mua: DB test dựng trước khi có vai nên luồng của migration chưa có người duyệt.
+            from tests.che_do_cu import dung_lai_luong
+
+            dung_lai_luong()
         yield c
 
 

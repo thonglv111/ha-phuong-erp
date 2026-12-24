@@ -31,7 +31,6 @@ from ..deps import (
 from ..models.purchase import LOAI_MUA
 from ..db import get_db
 from ..models.user import User
-from ..services.duyet import may
 from ..services.quyen_kho import kho_duoc
 from ..services.rbac_service import AuthorizationService
 from ..services.vat_lieu_kho_service import VatLieuKhoError
@@ -861,9 +860,7 @@ def delete_purchase_request(
 def submit_purchase_request(
     request_id: int,
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
-    notifications: NotificationRepo,
     user: Annotated[User, Depends(require_permission(MODULE, "update"))],
-    db: Annotated[Session, Depends(get_db)],
     payload: PurchaseSubmitIn | None = None,
 ) -> PurchaseRequestOut:
     try:
@@ -872,15 +869,9 @@ def submit_purchase_request(
         )
     except PurchaseError as exc:
         raise _map_error(exc) from None
-    # Không duyệt đơn mua (phân hệ tắt) thì đơn đã chốt luôn, không có gì chờ Kế toán duyệt.
+    # Luồng không có bước thì đơn đã chốt luôn. Còn chờ thì bộ máy đã báo đúng người có việc.
     if row.get("status") == "pending_approval":
-        # Đã đặt luồng thì bộ máy báo đúng người có việc, không phát chấm đỏ cho cả Kế toán.
-        theo_luong = may.dang_cho_duyet(db, "don_mua_hang", row["id"])
-        _notify_purchase_changed(
-            row.get("code"), event_type="purchase_pending_approval",
-            notifications=None if theo_luong else notifications,
-            channel=CHANNEL_KE_TOAN, actor_user_id=user.id,
-        )
+        _notify_purchase_changed(row.get("code"), event_type="purchase_pending_approval")
     return PurchaseRequestOut(**row)
 
 

@@ -127,15 +127,6 @@ def tat(ten: str) -> bool:
     return ten in phan_he_tat()
 
 
-def bao_gia_phai_duyet() -> bool:
-    """Mọi báo giá in ấn phải TRÌNH DUYỆT, duyệt xong mới được in / gửi khách (15/12/2026).
-
-    Không thêm cờ mới để khỏi phải sửa `.env` trên server: suy ra từ dấu hiệu sẵn có. In Hà Phương bật
-    `thuong_mai` (qua `PHAN_HE_BAT`), Sao Việt Nhật không ⇒ `thuong_mai` TẮT = bản Sao Việt Nhật. Hà Phương
-    giữ nguyên hành vi cũ: chỉ báo giá đặc thù mới phải duyệt, báo giá thường gửi khách thẳng từ Nháp."""
-    return THUONG_MAI in phan_he_tat()
-
-
 def module_bi_tat(module_key: str) -> bool:
     tat_ = phan_he_tat()
     if module_key.startswith(_DONG_BO_KHI_BAT_XUONG) and SAN_XUAT_TAI_XUONG not in tat_:

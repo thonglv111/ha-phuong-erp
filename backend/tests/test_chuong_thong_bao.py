@@ -131,7 +131,7 @@ def test_bao_gia_dich_mo_dung_bao_gia_va_cau_khong_co_tien(client):
     assert r.status_code == 200, r.text
     c = _chuong(client, _h(tpkd))
     d = next(x for x in c["dong"] if q["code"] in x["cau"])
-    assert d["dich"]["kenh"] == "bao_gia" and d["dich"]["params"] == {"openQuoteId": q["id"]}
+    assert d["dich"]["kenh"] == "duyet" and d["dich"]["params"]["viec"]  # mở đúng việc trong Hộp thư
     assert d["nguoi_lam"]  # tên người trình lấy từ tài khoản
     assert "đ" not in d["cau"] and "VND" not in d["cau"]  # câu không chứa số tiền
     _bao(kenh="bao_gia", loai="bao_gia_quyet_dinh", actor_id=None, ma=q["code"])

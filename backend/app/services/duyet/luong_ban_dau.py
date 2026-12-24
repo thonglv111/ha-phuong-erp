@@ -1,0 +1,116 @@
+"""Dựng luồng duyệt ban đầu đúng bằng cách đang duyệt (thiết kế, mục "Ngày đưa lên không đổi gì").
+
+Chỉ chạy một lần cho mỗi loại: đã có dòng `duyet_luong` thì để nguyên, chủ dự án sửa gì giữ nấy. Cờ phân hệ
+của bản cài CHỈ được đọc ở đây; sau đó luồng là nguồn duy nhất nói chứng từ nào phải qua ai. Chạy trong
+migration nên không đọc chứng từ, không gọi lớp loại.
+
+Loại mới thêm vào bộ máy gọi `nguon_theo_o_quyen` rồi `ghi_luong`.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from sqlalchemy.orm import Session
+
+from ...models.duyet import DuyetLuong, DuyetLuongBan
+from ...phan_he import DUYET_DON_MUA, THUONG_MAI, tat
+from ...repositories import duyet_luong_ban_dau_repo as repo
+from ...repositories.duyet_repo import DuyetRepository
+
+#: Mốc "giá trị cao" của báo giá (trước VAT, gồm kê) lúc dựng luồng; sau đó sửa ở màn Quy trình duyệt.
+NGUONG_GIA_TRI_CAO = 1_000_000_000
+
+#: Màn cho đọc đơn mua: người chỉ thấy phiếu phòng mình thì cũng chỉ duyệt phiếu phòng mình.
+MAN_DOC_DON_MUA = ("thu_mua", "ke_toan")
+
+#: DB trắng chưa vai nào được tích ô duyệt: trưởng đơn vị của người lập, để không loại nào thiếu luồng.
+NGUON_TRUONG_DON_VI = {"kind": "head", "level": 1, "allowSelf": True}
+
+
+def nguon_theo_o_quyen(db: Session, module: str, cot: str, *, module_pham_vi: tuple[str, ...] | None = None,
+                       tu_duyet: Iterable[str] = ("all", "department", "own")) -> list[dict]:
+    """Mỗi vai đang được tích ô duyệt thành một nguồn người duyệt, giữ đúng phạm vi đang có.
+
+    `module_pham_vi`: phạm vi lấy rộng nhất trên các màn đó thay vì trên dòng quyền của ô duyệt.
+    `tu_duyet`: phạm vi nào được duyệt chứng từ của chính mình."""
+    nguon = []
+    for vai, pham_vi in repo.vai_co_o(db, module, cot):
+        if module_pham_vi:
+            pham_vi = repo.pham_vi_rong_nhat(db, vai, module_pham_vi)
+        tu = {"allowSelf": True} if pham_vi in set(tu_duyet) else {}
+        if pham_vi == "all":
+            nguon.append({"kind": "role", "role": str(vai), **tu})
+        elif pham_vi == "department":
+            nguon.append({"kind": "role", "role": str(vai), "scope": "unit", **tu})
+        elif tu:  # "của tôi": người đứng tên, nếu giữ vai này
+            nguon.append({"kind": "field", "field": "nguoi_dung_ten", "alsoRole": str(vai), **tu})
+    return nguon
+
+
+def _buoc(nguon: list[dict], tiep: str) -> dict:
+    return {"id": "s1", "kind": "step", "next": tiep, "title": "Duyệt", "who": nguon or [NGUON_TRUONG_DON_VI],
+            "decide": "one", "whenEmpty": "error", "remindAfterHours": None, "dueAfterHours": None,
+            "onOverdue": "none", "returnTo": "end", "resubmit": "restart", "allowAdd": False,
+            "allowTransfer": False}
+
+
+def so_do_mot_buoc(nguon: list[dict], bo_qua: list[list[dict]] = ()) -> dict:
+    """Một bước duyệt. `bo_qua`: mỗi phần tử là một bộ điều kiện mà thỏa thì không cần duyệt."""
+    dau, cuoi = {"id": "start", "kind": "start", "next": "s1"}, {"id": "end", "kind": "end"}
+    if not bo_qua:
+        return {"schema": 2, "nodes": [dau, _buoc(nguon, "end"), cuoi]}
+    nhanh = [{"key": f"bo_qua_{i}", "label": "Không cần duyệt", "active": True, "when": dk, "next": "j"}
+             for i, dk in enumerate(bo_qua, 1)]
+    nhanh.append({"key": "con_lai", "label": "Cần duyệt", "active": True, "next": "s1"})
+    return {"schema": 2, "nodes": [
+        {**dau, "next": "c"},
+        {"id": "c", "kind": "condition", "join": "j", "rule": {"kind": "rules"}, "branches": nhanh},
+        _buoc(nguon, "j"),
+        {"id": "j", "kind": "join", "of": "c", "next": "end"},
+        cuoi]}
+
+
+KHONG_DUYET = {"schema": 2, "nodes": [{"id": "start", "kind": "start", "next": "end"},
+                                      {"id": "end", "kind": "end"}]}
+
+
+def _bao_gia(db: Session) -> dict:
+    thuong_mai = [{"field": "loai_don", "op": "eq", "value": "thuong_mai"}]
+    bo_qua = [thuong_mai]
+    if not tat(THUONG_MAI):  # Hà Phương: chỉ báo giá đặc thù mới phải duyệt
+        bo_qua.append([{"field": "truoc_vat", "op": "lt", "value": NGUONG_GIA_TRI_CAO},
+                       {"field": "duoi_von", "op": "eq", "value": "false"},
+                       {"field": "ngoai_muc", "op": "eq", "value": "false"}])
+    return so_do_mot_buoc(nguon_theo_o_quyen(db, "bao_gia", "can_approve_exception"), bo_qua)
+
+
+def _don_mua(db: Session) -> dict:
+    if tat(DUYET_DON_MUA):
+        return KHONG_DUYET
+    return so_do_mot_buoc(nguon_theo_o_quyen(db, "ke_toan", "can_approve", module_pham_vi=MAN_DOC_DON_MUA))
+
+
+#: loại → (cột ô duyệt cần có trong `role_permissions`, hàm dựng sơ đồ)
+_DUNG = {"bao_gia": ("can_approve_exception", _bao_gia), "don_mua_hang": ("can_approve", _don_mua)}
+
+
+def ghi_luong(db: Session, loai: str, so_do: dict, *, ghi_de: bool = False) -> bool:
+    """Ghi bản đầu của luồng. Đã có luồng thì thôi, trừ khi `ghi_de` (thêm bản mới). Không commit."""
+    ma = repo.da_co_luong(db, loai)
+    if ma is not None and not ghi_de:
+        return False
+    kho = DuyetRepository(db)
+    luong = db.get(DuyetLuong, ma) if ma is not None else kho.them(DuyetLuong(loai=loai, bat=True, ban_hien_tai=0))
+    luong.bat = True
+    luong.ban_hien_tai += 1
+    kho.them(DuyetLuongBan(luong_id=luong.id, so_ban=luong.ban_hien_tai, so_do=so_do))
+    return True
+
+
+def dung_luong(db: Session, *, ghi_de: bool = False) -> list[str]:
+    """Luồng ban đầu cho Báo giá và Đơn mua hàng. Trả các loại vừa ghi. Không commit."""
+    xong = []
+    for loai, (cot, dung) in _DUNG.items():
+        if repo.co_bang_duyet(db, cot) and ghi_luong(db, loai, dung(db), ghi_de=ghi_de):
+            xong.append(loai)
+    return xong

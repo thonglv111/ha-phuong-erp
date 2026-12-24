@@ -251,6 +251,14 @@ def test_mot_nguoi_la_du(db, loai, ct):
     assert loai.goi == [("duyet", 1, ct.a.id, "Ổn", {})]
 
 
+def test_mot_nguoi_tu_choi_la_du(db, loai, ct):
+    """Như nút Từ chối trước khi có bộ máy: một người trong bước "một người" từ chối là chứng từ bị từ chối."""
+    dat_luong(db, thang(buoc("s1", "", nguoi(ct.a, ct.b))))
+    gui(db, loai, ct)
+    assert quyet(db, ct, ct.a, duyet=False, y_kien="Sai").trang_thai == "returned"
+    assert cho(db) == {}
+
+
 def test_tat_ca(db, loai, ct):
     dat_luong(db, thang(buoc("s1", "", nguoi(ct.a, ct.b), decide="all")))
     gui(db, loai, ct)
