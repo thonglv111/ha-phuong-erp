@@ -38,6 +38,12 @@ class BanGhiDuyet:
 
 
 class LoaiDuyet:
+    """Lớp nối một loại chứng từ.
+
+    `kiem` và các `khi_*` PHẢI ném `LoiDuyet` khi không làm được: loại nối với dịch vụ sẵn có thì tự đổi lỗi
+    của dịch vụ (ValueError, HTTPException...) sang `LoiDuyet`, kèm câu tiếng Việt người dùng đọc được.
+    """
+
     khoa: str
     ten: str
     phan_he: str

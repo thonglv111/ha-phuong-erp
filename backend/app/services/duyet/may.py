@@ -6,6 +6,7 @@ Thứ tự khóa luôn là dòng chứng từ rồi tới dòng lượt duyệt.
 from __future__ import annotations
 
 import copy
+import logging
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -21,6 +22,7 @@ from .nguon import ToChuc
 #: Việc làm một người được tính trong nhóm; hỏi ý kiến và người thêm sau treo vào một trong các việc này.
 THANH_VIEN = ("original", "with", "transfer", "escalate")
 _LO_QUET = 500
+logger = logging.getLogger(__name__)
 
 
 def _bay_gio() -> datetime:
@@ -37,7 +39,7 @@ def _quyet_cua(nguoi: int, viec: list[DuyetViec]) -> str:
     hien = rieng[-1]
     while hien.trang_thai == "approved" and hien.id is not None:
         sau = [v for v in viec if v.cha_id == hien.id and v.kieu == "after"
-               and v.trang_thai not in ("notNeeded", "cancelled")]
+               and v.trang_thai not in ("notNeeded", "cancelled", "transferred")]
         if not sau:
             break
         hien = sau[-1]
@@ -112,6 +114,10 @@ def _thay_thanh_vien(b: dict, cu: int, moi: int) -> None:
         del b["members"][vi_tri]
     else:
         b["members"][vi_tri] = moi
+
+
+def _utc(luc: datetime) -> datetime:
+    return luc if luc.tzinfo else luc.replace(tzinfo=timezone.utc)  # SQLite bỏ múi giờ
 
 
 def _han(c: _Chay, gio: int | None) -> datetime | None:
@@ -585,12 +591,28 @@ def tra_loi(db: Session, viec_id: int, *, actor: User, dong_y: bool, y_kien: str
     c, v, b = _khoa(db, viec_id, actor, _bay_gio())
     _cam(v.kieu == "consult", "Đây không phải việc hỏi ý kiến.")
     _ghi_viec(c, v, "agreed" if dong_y else "disagreed", (y_kien or "").strip() or None)
-    viec = _viec_o(c, b)
-    if not any(x.cha_id == v.cha_id and x.kieu == "consult" and x.trang_thai == "pending" for x in viec):
-        for cha in viec:
-            if cha.id == v.cha_id and cha.trang_thai == "waiting":
-                cha.trang_thai, cha.quyet_luc = "pending", None
+    _het_nguoi_duoc_hoi(c, b, v.cha_id)
     return _xong_viec(c)
+
+
+def _het_nguoi_duoc_hoi(c: _Chay, b: dict, cha_id: int) -> None:
+    """Không còn ai đang được hỏi thì việc của người hỏi trở lại chờ; hạn cũ đã qua thì tính hạn mới."""
+    viec = _viec_o(c, b)
+    if any(x.cha_id == cha_id and x.kieu == "consult" and x.trang_thai == "pending" for x in viec):
+        return
+    for cha in viec:
+        if cha.id != cha_id or cha.trang_thai != "waiting":
+            continue
+        cha.trang_thai, cha.quyet_luc = "pending", None
+        if cha.han_luc is not None and _utc(cha.han_luc) <= c.luc:
+            cha.han_luc, cha.nhac_luc = _han(c, b["dueAfterHours"]), _han(c, b["remindAfterHours"])
+            cha.da_nhac_luc = cha.qua_han_xu_ly_luc = None
+
+
+def _dong_viec_hoi(c: _Chay, b: dict, v: DuyetViec, vi_sao: str) -> None:
+    """Người được hỏi không trả lời được nữa: đóng việc hỏi, không tính là đồng ý hay không."""
+    v.trang_thai, v.quyet_luc, v.tu_dong = "notNeeded", c.luc, vi_sao
+    _het_nguoi_duoc_hoi(c, b, v.cha_id)
 
 
 def them_sau(db: Session, viec_id: int, *, actor: User, user_id: int) -> DuyetLuot:
@@ -692,70 +714,103 @@ def dong_luot(db: Session, loai: str, ban_ghi_id: int, *, ly_do: str) -> None:
 
 # --- Lượt quét mỗi phút ------------------------------------------------------------------------------
 
-def _tung_cai(db: Session, ham) -> None:
-    """Một việc hỏng không làm hỏng việc khác; lượt quét sau thử lại."""
+def _tung_cai(db: Session, viec_gi: str, ham) -> bool:
+    """Mỗi việc một giao dịch: không giữ khóa hàng trăm chứng từ, và việc hỏng không kéo theo việc khác."""
     try:
-        with db.begin_nested():
-            ham()
-            db.flush()
-    except LoiDuyet:
-        pass
+        ham()
+        db.commit()
+    except Exception:  # loại chứng từ nối với dịch vụ sẵn có: lỗi gì cũng không được dừng lượt quét
+        db.rollback()
+        logger.exception("Lượt quét duyệt: hỏng ở %s, lượt sau thử lại.", viec_gi)
+        return False
+    return True
 
 
-def quet(db: Session, luc: datetime) -> SimpleNamespace:
-    """Ủy quyền tới ngày, việc của tài khoản bị khóa, nhắc hạn, quá hạn."""
-    repo = DuyetRepository(db)
-    ra = SimpleNamespace(nhac=[])
+def _chuyen_cho_nguoi_khac(db: Session, viec_id: int, luc: datetime, den: int, tu: int) -> None:
+    """Ủy quyền bắt đầu: việc đang chờ của người ủy quyền sang người nhận."""
+    c, v, b = _khoa(db, viec_id, None, luc)
+    if v.kieu in THANH_VIEN and den != c.chu:
+        _doi_viec(c, b, v, den, "transfer", None, uy_quyen_tu_id=tu)
+        _tien(c)
+        _xong_viec(c)
 
-    def chuyen_cho(viec_id: int, chon, **them) -> None:
-        c, v, b = _khoa(db, viec_id, None, luc)
-        if v.kieu not in THANH_VIEN:
-            return
-        moi = chon(c, v)
-        if moi and moi != c.chu:
-            _doi_viec(c, b, v, moi, "transfer", None, **them)
-            _tien(c)
-            _xong_viec(c)
 
-    for u in repo.uy_quyen_toi_gio_bat_dau(luc, _LO_QUET):
-        u.da_bat_dau_luc = luc
-        if not u.chuyen_viec_cu:
-            continue
-        for v in repo.viec_cho_cua_nguoi([u.tu_nguoi_id]):
-            if u.cac_loai is None or v.loai in u.cac_loai:
-                _tung_cai(db, lambda v=v, u=u: chuyen_cho(
-                    v.id, lambda c, x: u.den_nguoi_id, uy_quyen_tu_id=u.tu_nguoi_id))
+def _thay_nguoi_bi_khoa(db: Session, viec_id: int, luc: datetime) -> None:
+    c, v, b = _khoa(db, viec_id, None, luc)
+    if v.kieu == "consult":
+        _dong_viec_hoi(c, b, v, "locked")
+        _xong_viec(c)
+        return
+    nhan = c.to_chuc.nguoi_nhan_uy_quyen(v.loai, v.nguoi_id, c.chu)
+    moi = nhan or c.to_chuc.truong_gan_nhat(v.nguoi_id, {c.chu})
+    tu = v.nguoi_id if nhan else None
+    if v.kieu == "after":
+        # Giữ chỗ trong dây "thêm sau" để việc của người thêm vẫn chờ đúng người này.
+        if moi:
+            _ghi_viec(c, v, "transferred", None)
+            _tao_viec(c, b, [moi], "after", da_co=[], cha_id=v.cha_id, nguoi_them_id=v.nguoi_them_id,
+                      uy_quyen_tu_id=tu)
+        else:
+            v.trang_thai, v.quyet_luc, v.tu_dong = "notNeeded", c.luc, "locked"
+    elif moi:
+        _doi_viec(c, b, v, moi, "transfer", None, uy_quyen_tu_id=tu)
+    else:
+        return  # không ai thay: để đó, màn Lượt chạy báo kẹt
+    _tien(c)
+    _xong_viec(c)
 
-    def thay_nguoi_bi_khoa(c: _Chay, v: DuyetViec) -> int | None:
-        return (c.to_chuc.nguoi_nhan_uy_quyen(v.loai, v.nguoi_id, c.chu)
-                or c.to_chuc.truong_gan_nhat(v.nguoi_id, {c.chu}))
 
-    for v in repo.viec_cho_cua_nguoi_bi_khoa(_LO_QUET):
-        _tung_cai(db, lambda v=v: chuyen_cho(v.id, thay_nguoi_bi_khoa))
-
-    for v in repo.viec_toi_gio_nhac(luc, _LO_QUET):
-        v.da_nhac_luc = luc
-        ra.nhac.append(v)
-
-    def qua_han(viec_id: int) -> None:
-        c, v, b = _khoa(db, viec_id, None, luc)
-        v.qua_han_xu_ly_luc = luc
-        cach = b["onOverdue"]
-        if cach in ("approve", "reject"):
+def _xu_qua_han(db: Session, viec_id: int, luc: datetime) -> None:
+    c, v, b = _khoa(db, viec_id, None, luc)
+    v.qua_han_xu_ly_luc = luc
+    cach = b["onOverdue"]
+    if cach in ("approve", "reject"):
+        if v.kieu == "consult":  # người chỉ được hỏi ý kiến không duyệt hay từ chối thay ai
+            _dong_viec_hoi(c, b, v, "overdue")
+        else:
             if cach == "approve":
                 c.loai.kiem(db, c.obj, luc_duyet=True, nhap=dict(c.anh.get("nhap") or {}))
             _quyet_dinh(c, v, b, cach == "approve", None, tu_dong="overdue")
-        elif cach == "escalate" and v.kieu in THANH_VIEN:
-            tren = c.to_chuc.truong_gan_nhat(v.nguoi_id, {c.chu})
-            if not tren:
-                return
-            _doi_viec(c, b, v, tren, "escalate", None)
-            _tien(c)
-        else:
+    elif cach == "escalate" and v.kieu in THANH_VIEN:
+        tren = c.to_chuc.truong_gan_nhat(v.nguoi_id, {c.chu})
+        if not tren:
             return
-        _xong_viec(c)
+        _doi_viec(c, b, v, tren, "escalate", None)
+        _tien(c)
+    else:
+        return
+    _xong_viec(c)
 
-    for v in repo.viec_qua_han(luc, _LO_QUET):
-        _tung_cai(db, lambda v=v: qua_han(v.id))
-    db.flush()
+
+def quet(db: Session, luc: datetime) -> SimpleNamespace:
+    """Ủy quyền tới ngày, việc của tài khoản bị khóa, nhắc hạn, quá hạn.
+
+    Hàm DUY NHẤT của máy tự commit (mỗi việc một giao dịch), nên chỉ gọi trên phiên riêng của lượt quét.
+    """
+    repo = DuyetRepository(db)
+    ra = SimpleNamespace(nhac=[])
+
+    uy_quyen = [(u.id, u.tu_nguoi_id, u.den_nguoi_id, u.cac_loai, u.chuyen_viec_cu)
+                for u in repo.uy_quyen_toi_gio_bat_dau(luc, _LO_QUET)]
+    for ma, tu, den, cac_loai, chuyen_cu in uy_quyen:
+        ds = [v.id for v in repo.viec_cho_cua_nguoi([tu]) if cac_loai is None or v.loai in cac_loai] \
+            if chuyen_cu else []
+        xong = [_tung_cai(db, f"việc {i}", lambda i=i: _chuyen_cho_nguoi_khac(db, i, luc, den, tu)) for i in ds]
+        if all(xong):  # còn việc chưa chuyển được thì lượt sau làm lại
+            _tung_cai(db, f"ủy quyền {ma}", lambda ma=ma: repo.danh_dau_uy_quyen(ma, luc))
+
+    for i in [v.id for v in repo.viec_cho_cua_nguoi_bi_khoa(_LO_QUET)]:
+        _tung_cai(db, f"việc {i}", lambda i=i: _thay_nguoi_bi_khoa(db, i, luc))
+
+    def nhac(viec_id: int) -> None:
+        v = repo.viec(viec_id)
+        if v and v.trang_thai == "pending" and v.da_nhac_luc is None:
+            v.da_nhac_luc = luc
+            ra.nhac.append(v)
+
+    for i in [v.id for v in repo.viec_toi_gio_nhac(luc, _LO_QUET)]:
+        _tung_cai(db, f"việc {i}", lambda i=i: nhac(i))
+
+    for i in [v.id for v in repo.viec_qua_han(luc, _LO_QUET)]:
+        _tung_cai(db, f"việc {i}", lambda i=i: _xu_qua_han(db, i, luc))
     return ra

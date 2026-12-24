@@ -121,6 +121,9 @@ class DuyetRepository:
                                     DuyetViec.qua_han_xu_ly_luc.is_(None))
             .order_by(DuyetViec.han_luc).limit(limit)))
 
+    def danh_dau_uy_quyen(self, uy_quyen_id: int, luc: datetime) -> None:
+        self.db.get(DuyetUyQuyen, uy_quyen_id).da_bat_dau_luc = luc
+
     def uy_quyen_toi_gio_bat_dau(self, luc: datetime, limit: int) -> list[DuyetUyQuyen]:
         return list(self.db.scalars(
             select(DuyetUyQuyen).where(DuyetUyQuyen.da_bat_dau_luc.is_(None), DuyetUyQuyen.huy_luc.is_(None),

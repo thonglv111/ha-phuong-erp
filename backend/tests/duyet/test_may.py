@@ -1009,3 +1009,97 @@ def test_luot_giu_gia_tri_luc_gui_loi_nhan_va_lan_tra_lai(db, loai, ct):
     assert (tra["byId"], tra["reason"], tra["lineIds"]) == (ct.b.id, "Sai rồi", ["d1"])
     assert tra["at"] and tra["snapshot"]["lines"] == [{"id": "d1", "ten": "Dòng 1"}]
     assert tra["snapshot"]["header"]["tong"] == 70
+
+
+# --- Lượt quét không để việc kẹt, không hỏng cả lượt -------------------------------------------------------
+
+def _viec(db, nguoi_, id_=1) -> DuyetViec:
+    db.expire_all()
+    return db.scalars(select(DuyetViec).where(DuyetViec.ban_ghi_id == id_, DuyetViec.nguoi_id == nguoi_.id)
+                      .order_by(DuyetViec.id.desc())).first()
+
+
+def _hoi(db, loai, ct, *nguoi_, **kw):
+    viec = _mot_buoc(db, loai, ct, **kw)
+    may.hoi_y_kien(db, viec.id, actor=ct.a, user_ids=[u.id for u in nguoi_], y_kien=None)
+    db.commit()
+
+
+@pytest.mark.parametrize("cach", ["approve", "reject"])
+def test_hoi_y_kien_qua_han_thi_dong_viec_hoi_va_tra_viec_cho_nguoi_hoi(db, loai, ct, cach):
+    _hoi(db, loai, ct, ct.b, dueAfterHours=1, onOverdue=cach)
+    luc = datetime.now(timezone.utc) + timedelta(hours=2)
+    may.quet(db, luc)
+    hoi = _viec(db, ct.b)
+    assert (hoi.trang_thai, hoi.tu_dong) == ("notNeeded", "overdue")
+    assert set(cho(db)) == {ct.a.id}
+    assert cho(db)[ct.a.id].han_luc.replace(tzinfo=timezone.utc) > luc  # hạn mới, không quá hạn ngay
+    assert luot_cuoi(db).trang_thai == "running"
+    assert quyet(db, ct, ct.a).trang_thai == "approved"
+
+
+def test_nguoi_duoc_hoi_bi_khoa_thi_dong_viec_hoi(db, loai, ct):
+    _hoi(db, loai, ct, ct.b, ct.c)
+    ct.b.is_active = False
+    db.commit()
+    may.quet(db, datetime.now(timezone.utc))
+    assert _viec(db, ct.b).trang_thai == "notNeeded"
+    assert set(cho(db)) == {ct.c.id}  # còn người đang được hỏi thì người hỏi vẫn chờ
+    ct.c.is_active = False
+    db.commit()
+    may.quet(db, datetime.now(timezone.utc))
+    assert set(cho(db)) == {ct.a.id}
+
+
+def _them_sau_roi_khoa(db, loai, ct):
+    viec = _mot_buoc(db, loai, ct)
+    may.them_sau(db, viec.id, actor=ct.a, user_id=ct.b.id)
+    db.commit()
+    quyet(db, ct, ct.a)
+    ct.b.is_active = False
+    db.commit()
+
+
+def test_nguoi_them_sau_bi_khoa_thi_chuyen_cho_truong_phong_cua_ho(db, loai, ct):
+    _them_sau_roi_khoa(db, loai, ct)
+    may.quet(db, datetime.now(timezone.utc))
+    moi = cho(db)[ct.t1.id]
+    assert (moi.kieu, moi.cha_id) == ("after", _viec(db, ct.a).id)
+    assert _viec(db, ct.b).trang_thai == "transferred"
+    assert quyet(db, ct, ct.t1).trang_thai == "approved"
+
+
+def test_nguoi_them_sau_bi_khoa_thi_uu_tien_nguoi_duoc_uy_quyen(db, loai, ct):
+    _them_sau_roi_khoa(db, loai, ct)
+    _uy_quyen(db, ct.b, ct.c)
+    may.quet(db, datetime.now(timezone.utc))
+    assert set(cho(db)) == {ct.c.id}
+    assert cho(db)[ct.c.id].uy_quyen_tu_id == ct.b.id
+
+
+def test_nguoi_them_sau_bi_khoa_khong_co_ai_thay_thi_dong(db, loai, ct):
+    _them_sau_roi_khoa(db, loai, ct)
+    ct.b.department_id = None
+    db.commit()
+    may.quet(db, datetime.now(timezone.utc))
+    assert _viec(db, ct.b).trang_thai == "notNeeded"
+    assert luot_cuoi(db).trang_thai == "approved"
+
+
+def test_mot_loai_nem_loi_la_khong_hong_ca_luot_quet(db, loai, ct, caplog):
+    dat_luong(db, thang(buoc("s1", "", nguoi(ct.a), dueAfterHours=1, onOverdue="approve", remindAfterHours=1)))
+    gui(db, loai, ct, 1)
+    gui(db, loai, ct, 2)
+
+    def kiem(_db, obj, *, luc_duyet, nhap):
+        if luc_duyet and obj.id == 1:
+            raise ValueError("dịch vụ sẵn có ném lỗi")
+
+    loai.kiem = kiem
+    hong = cho(db, 1)[ct.a.id].id
+    ra = may.quet(db, datetime.now(timezone.utc) + timedelta(hours=2))
+    db.rollback()  # quét tự commit từng việc
+    assert len(ra.nhac) == 2
+    assert luot_cuoi(db, 1).trang_thai == "running"
+    assert luot_cuoi(db, 2).trang_thai == "approved"
+    assert str(hong) in caplog.text
