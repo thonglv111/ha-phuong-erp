@@ -688,6 +688,7 @@ _HD += _dong("he_thong", None, {
     "phan_viec_tra_lai": "Trả lại việc", "phan_viec_thu_lai": "Thu lại việc",
     "phan_viec_tach": "Tách việc theo món", "phan_viec_ve_hang": "Việc về hàng chờ",
     "phan_viec_xong": "Việc đã xong", "phan_viec_mo_lai": "Mở lại việc", "phan_viec_huy": "Hủy việc",
+    "phan_viec_qua_han": "Việc quá hạn", "phan_viec_bao_tren": "Việc quá hạn lâu, báo lên trên",
 })
 _HD += _dong("he_thong", "quy_trinh_duyet", {
     "phan_viec_cau_hinh_nhan": "Sửa vai nhận việc",

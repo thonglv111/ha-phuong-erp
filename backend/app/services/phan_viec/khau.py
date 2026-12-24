@@ -55,6 +55,8 @@ class Khau:
     #: `(db, ids) -> {id nguồn: id người}`: màn nghiệp vụ đã có chỗ giao người thì việc theo người đó,
     #: không tạo người giữ việc thứ hai.
     nguoi_san_co: Callable[[Session, Sequence[int]], dict[int, int]] | None = None
+    #: Phần mềm thường tự làm xong ngay sau khi sinh: tin "việc mới" để lượt quét gửi nếu việc còn mở.
+    bao_sau: bool = False
 
 
 def _theo_dong(ids: Sequence[int], dong: dict[int, dict[int, float]], tien: dict[int, int] | None = None,
@@ -248,7 +250,7 @@ def _phieu_chi(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
 KHAU: tuple[Khau, ...] = (
     Khau("lap_don_ban", "Lập đơn hàng bán", "bao_gia", "don_hang_ban", "don_hang_ban", _bao_gia),
     Khau("lap_lenh_sx", "Lập lệnh sản xuất", "don_hang_ban", "lenh_san_xuat", "san_xuat", _lenh_sx,
-         tach_dong=True, nguoi_san_co=_nguoi_lam_lenh),
+         tach_dong=True, nguoi_san_co=_nguoi_lam_lenh, bao_sau=True),
     # Gói G: Phiếu giao hàng thành phân hệ riêng thì đổi `module_dich` của khâu này sang module mới.
     # `giao_hang` đang tắt ở cả hai bản nên hiện khâu này không sinh việc trên máy thật.
     Khau("lap_phieu_giao", "Lập phiếu giao hàng", "don_hang_ban", "phieu_giao_hang", "giao_hang", _phieu_giao,

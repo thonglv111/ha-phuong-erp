@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from ...models.phan_viec import PhanViecNhan
 from ...repositories.phan_viec_repo import PhanViecRepository
-from . import may
+from . import may, thong_bao
 
 _log = logging.getLogger(__name__)
 
@@ -233,16 +233,17 @@ def quet(db: Session, cac_loai: list[str], *, gioi_han: int = 2000, lo: int = 20
     Không commit. Trả `(số chứng từ đã đo, còn sót vì chạm giới hạn)`."""
     repo = PhanViecRepository(db)
     so, sot = 0, False
-    for loai in sorted(set(cac_loai)):
-        ids = repo.nguon_dang_do(loai, gioi_han + 1)
-        sot = sot or len(ids) > gioi_han
-        ids = ids[:gioi_han]
-        for i in range(0, len(ids), lo):
-            mot_lo = set(ids[i:i + lo])
-            loi: list[str] = []
-            if not _an_toan(db, loai, sorted(mot_lo), lambda: _do(db, loai, mot_lo), loi):
-                repo.ghi_do_lai(loai, sorted(mot_lo), loi[0])
-            so += len(mot_lo)
+    with thong_bao.im_lang(db):
+        for loai in sorted(set(cac_loai)):
+            ids = repo.nguon_dang_do(loai, gioi_han + 1)
+            sot = sot or len(ids) > gioi_han
+            ids = ids[:gioi_han]
+            for i in range(0, len(ids), lo):
+                mot_lo = set(ids[i:i + lo])
+                loi: list[str] = []
+                if not _an_toan(db, loai, sorted(mot_lo), lambda: _do(db, loai, mot_lo), loi):
+                    repo.ghi_do_lai(loai, sorted(mot_lo), loi[0])
+                so += len(mot_lo)
     return so, sot
 
 

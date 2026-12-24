@@ -18,6 +18,7 @@ from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.duyet_repo import DuyetRepository
 from ...repositories.phan_viec_repo import PhanViecRepository
 from ..duyet.nguon import ToChuc
+from . import thong_bao
 from .khau import ConLai, Khau, khau_dang_dung, khau_theo_khoa
 
 _DANG_MO = (VIEC_CHO, VIEC_DA_GIAO)
@@ -41,7 +42,7 @@ class _May:
         self.db, self.repo, self.actor_id = db, PhanViecRepository(db), actor_id
         self.luc = _bay_gio()
         self._to_chuc: ToChuc | None = None
-        self._vet: list[tuple[PhanViec, str, str, list[int]]] = []
+        self._vet: list[tuple] = []
         self._so: dict[int, tuple] = {}
 
     def nho_so(self, v: PhanViec, do: ConLai) -> None:
@@ -61,19 +62,22 @@ class _May:
 
     # --- lịch sử -------------------------------------------------------------------------------
 
-    def vet(self, v: PhanViec, hanh_dong: str, mau: str, *nguoi: int) -> None:
-        """Một dòng lịch sử; `{0}` trong `mau` là tên người thứ nhất của `nguoi`."""
-        self._vet.append((v, hanh_dong, mau, list(nguoi)))
+    def vet(self, v: PhanViec, hanh_dong: str, mau: str, *nguoi: int, cu: int | None = None,
+            ly_do: str | None = None) -> None:
+        """Một dòng lịch sử, kèm tin chuông; `{0}` trong `mau` là tên người thứ nhất của `nguoi`. `cu` là
+        người vừa mất việc này."""
+        self._vet.append((v, hanh_dong, mau, list(nguoi), cu, ly_do))
 
     def ghi_lich_su(self) -> None:
         if not self._vet:
             return
-        ten = self.repo.ten_nguoi([i for *_x, ds in self._vet for i in ds])
+        ten = self.repo.ten_nguoi([i for x in self._vet for i in x[3]])
         ai = self.actor_id if self.actor_id is not None else audit_context.nguoi()
         AuditLogRepository(self.db).create_many([
             {"actor_user_id": ai, "action": hanh_dong, "target": f"phan_viec:{v.id}",
              "detail": mau.format(*(ten.get(i, "người đã xóa") for i in ds))}
-            for v, hanh_dong, mau, ds in self._vet])
+            for v, hanh_dong, mau, ds, _cu, _ly_do in self._vet])
+        thong_bao.theo_vet(self.db, [(x[0], x[1], x[4], x[5]) for x in self._vet], ai)
         self._vet.clear()
 
     def _noi_toi(self, v: PhanViec) -> tuple[str, list[int]]:
@@ -210,11 +214,11 @@ class _May:
                 toi, ai = self._noi_toi(v)
                 self.vet(v, "phan_viec_mo_lai", f"Mở lại, {toi}", *ai)
             elif mo and san_co is not None and san_co != v.nguoi_id:  # đổi người ở màn nghiệp vụ
-                lai = v.nguoi_id is not None
+                lai, cu = v.nguoi_id is not None, v.nguoi_id
                 self.dua_toi(v, k, nhan, san_co)
                 toi, ai = self._noi_toi(v)
                 self.vet(v, "phan_viec_chia_lai" if lai else "phan_viec_giao",
-                         f"Đổi người ở màn nghiệp vụ, {toi}", *ai)
+                         f"Đổi người ở màn nghiệp vụ, {toi}", *ai, cu=cu)
 
     # --- đổi người nhận ------------------------------------------------------------------------
 
@@ -296,7 +300,8 @@ def ve_hang_nguoi_roi(db: Session, user_ids: set[int]) -> None:
 def doi_nguoi_nhan(db: Session, loai_dich: str, actor_id: int) -> None:
     may = _May(db, actor_id)
     may.doi_nguoi_nhan(loai_dich)
-    may.ket()
+    with thong_bao.im_lang(db):
+        may.ket()
 
 
 def nguoi_chia(db: Session, vai_id: int) -> set[int]:
@@ -335,7 +340,7 @@ def chia(db: Session, viec_id: int, actor_id: int, nguoi_id: int, *, seq: int | 
         if cu is None:
             may.vet(v, "phan_viec_giao", "Giao cho {0}", nguoi_id)
         else:
-            may.vet(v, "phan_viec_chia_lai", "Chia lại từ {0} sang {1}", cu, nguoi_id)
+            may.vet(v, "phan_viec_chia_lai", "Chia lại từ {0} sang {1}", cu, nguoi_id, cu=cu)
         may.ghi_lich_su()
 
 
@@ -360,7 +365,8 @@ def tra_lai(db: Session, viec_id: int, actor_id: int, ly_do: str, *, seq: int | 
     if not (ly_do := ly_do.strip()):
         raise LoiPhanViec("thieu_ly_do", "Ghi lý do trả lại.")
     may.ghi(v, {**may.vao_hang(v, v.vai_id, CACH_CHIA), "ghi_chu": ly_do[:500]}, seq)
-    may.vet(v, "phan_viec_tra_lai", "Lý do: " + ly_do[:500].replace("{", "{{").replace("}", "}}"))
+    may.vet(v, "phan_viec_tra_lai", "Lý do: " + ly_do[:500].replace("{", "{{").replace("}", "}}"),
+            ly_do=ly_do)
     may.ghi_lich_su()
 
 
@@ -375,7 +381,7 @@ def thu_lai(db: Session, viec_id: int, actor_id: int, *, seq: int | None = None)
     if cu is None:
         may.vet(v, "phan_viec_thu_lai", "Thu lại về hàng chờ chia")
     else:
-        may.vet(v, "phan_viec_thu_lai", "Thu lại từ {0}", cu)
+        may.vet(v, "phan_viec_thu_lai", "Thu lại từ {0}", cu, cu=cu)
     may.ghi_lich_su()
 
 

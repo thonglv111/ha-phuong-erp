@@ -231,6 +231,60 @@ class PhanViecRepository:
             ra[vai] = tim
         return ra
 
+    def nguoi_cua_vai(self, vai_id: int) -> set[int]:
+        return set(self.db.scalars(select(User.id).where(User.role_id == vai_id, User.is_active.is_(True))))
+
+    def cap_tren(self, vai_id: int) -> set[int]:
+        """Trưởng phòng cấp trên của những người chia việc; không có thì người được sửa Quy trình duyệt."""
+        chia = self.nguoi_chia(vai_id)
+        phong = {i: (cha, truong) for i, cha, truong in self.db.execute(
+            select(Department.id, Department.parent_id, Department.head_user_id))}
+        con_lam = set(self.db.scalars(select(User.id).where(
+            User.id.in_([t for _c, t in phong.values() if t is not None]), User.is_active.is_(True))))
+        da_xet: set[int] = set()
+        o_phong = {cha for cha, truong in phong.values() if truong in chia}
+        while o_phong := {p for p in o_phong if p in phong and p not in da_xet}:
+            da_xet |= o_phong
+            if tim := {phong[p][1] for p in o_phong} & con_lam - chia:
+                return tim
+            o_phong = {phong[p][0] for p in o_phong}
+        return set(self.db.scalars(
+            select(User.id).join(RolePermission, RolePermission.role_id == User.role_id)
+            .where(RolePermission.module_key == "quy_trinh_duyet", RolePermission.can_update.is_(True),
+                   User.is_active.is_(True))))
+
+    # --- lượt quét -----------------------------------------------------------------------------
+
+    def viec_khoa(self, viec_id: int) -> PhanViec | None:
+        return self.db.scalar(select(PhanViec).where(PhanViec.id == viec_id).with_for_update()
+                              .execution_options(populate_existing=True))
+
+    def nguoi_giu_khong_con_duoc(self, gioi_han: int) -> list[int]:
+        """Người đang giữ việc mà đã nghỉ hoặc không còn giữ vai nhận việc."""
+        return list(self.db.scalars(
+            select(PhanViec.nguoi_id).join(User, User.id == PhanViec.nguoi_id)
+            .where(PhanViec.trang_thai == "da_giao",
+                   or_(User.is_active.is_(False), User.role_id.is_(None), User.role_id != PhanViec.vai_id))
+            .distinct().limit(gioi_han)))
+
+    def viec_cho_bao(self, khaus: Sequence[str], tu: datetime, den: datetime, gioi_han: int) -> list[int]:
+        return list(self.db.scalars(
+            select(PhanViec.id).where(PhanViec.khau.in_(khaus), PhanViec.trang_thai.in_(("cho", "da_giao")),
+                                      PhanViec.den_luc > tu, PhanViec.den_luc <= den)
+            .order_by(PhanViec.id).limit(gioi_han)))
+
+    def viec_qua_han(self, luc: datetime, gioi_han: int) -> list[int]:
+        return list(self.db.scalars(
+            select(PhanViec.id).where(PhanViec.trang_thai.in_(("cho", "da_giao")), PhanViec.han_luc <= luc,
+                                      PhanViec.nhac_luc.is_(None))
+            .order_by(PhanViec.han_luc).limit(gioi_han)))
+
+    def viec_toi_bao_tren(self, luc: datetime, gioi_han: int) -> list[int]:
+        return list(self.db.scalars(
+            select(PhanViec.id).where(PhanViec.trang_thai.in_(("cho", "da_giao")), PhanViec.bao_tiep_luc <= luc,
+                                      PhanViec.bao_cap_tren_luc.is_(None))
+            .order_by(PhanViec.bao_tiep_luc).limit(gioi_han)))
+
     # --- còn lại của việc ----------------------------------------------------------------------
 
     def ghi_so(self, so: dict[int, tuple]) -> None:
