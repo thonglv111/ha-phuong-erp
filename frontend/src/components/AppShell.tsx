@@ -1539,7 +1539,8 @@ export function AppShell() {
       case "tang-ca":
         // `eventTick` nhảy theo sự kiện nhóm nhân sự → bảng phiếu đang mở tự tải lại ngay khi bên kia
         // duyệt/từ chối/gửi phiếu (không chỉ nhảy badge).
-        return <TangCaPage onChanged={reloadBadges} eventTick={tickCua("nhan_su")} />;
+        return <TangCaPage onChanged={reloadBadges} eventTick={tickCua("nhan_su")}
+          openDonId={navParams?.openDonId} navSeq={navParams?.navSeq} onMoCongViec={() => navigate(MAN_CONG_VIEC)} />;
       case "luong":
         return (
           <LuongPage

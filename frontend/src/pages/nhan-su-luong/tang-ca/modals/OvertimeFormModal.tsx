@@ -8,6 +8,7 @@ import {
 } from "../../../../api/client";
 import { Button } from "../../../../components/Button";
 import { ChonNgay } from "../../../../components/ChonNgay";
+import { DaiGuiDuyet, useXemTruoc } from "../../../../components/duyet/DaiGuiDuyet";
 import { fmtDateISO } from "../../../../utils/format";
 import { TRAN_NGUONG_VANG } from "../shared/constants";
 import {
@@ -67,6 +68,12 @@ export function OvertimeFormModal({
   const nextDay = fromMin != null && toMin != null && toMin <= fromMin;
   const toAbs = toMin == null ? null : toMin + (nextDay ? 1440 : 0);
   const minutes = fromMin != null && toAbs != null ? toAbs - fromMin : null;
+  // Phiếu của mình thì thấy trước sẽ đi qua ai. Tạo hộ thì người lập đã là người duyệt bước đầu.
+  const xemTruoc = useXemTruoc(token, "tang_ca", {
+    id: editing?.id,
+    bat: !forEmployee,
+    giaTri: minutes != null && minutes > 0 ? { so_gio: Math.round((minutes / 60) * 100) / 100 } : {},
+  });
 
   // --- Trần giờ làm thêm THÁNG (Đ107) ---------------------------------------
   // Trần đếm theo THÁNG của NGÀY CÔNG, nên khoá nạp lại là "YYYY-MM" chứ không phải cả ngày:
@@ -302,6 +309,7 @@ export function OvertimeFormModal({
             />
           </label>
         </div>
+        <DaiGuiDuyet xemTruoc={xemTruoc} />
         <footer className="ns-modal__foot">
           <button className="btn btn--ghost" onClick={onClose} disabled={busy}>
             Hủy

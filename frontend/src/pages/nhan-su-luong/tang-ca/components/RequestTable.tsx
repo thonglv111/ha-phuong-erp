@@ -26,11 +26,10 @@ const TT: Record<string, [string, MauTT]> = {
 
 export type CotPhieuTc = CotLuoi & { w?: number; n?: boolean };
 
-/** Cột của bảng phiếu tăng ca — tab gọi để dựng nút "Cột" (cùng bộ cột với bảng). Ô chọn, Nhân viên
+/** Cột của bảng phiếu tăng ca — tab gọi để dựng nút "Cột" (cùng bộ cột với bảng). Nhân viên
  *  và cột nút là cột cố định (không ẩn được); Nhân viên đứng đầu nên được ghim khi cuộn ngang. */
-export function cotPhieuTc({ selectable, showEmployee }: { selectable: boolean; showEmployee: boolean }): CotPhieuTc[] {
+export function cotPhieuTc({ showEmployee }: { showEmployee: boolean }): CotPhieuTc[] {
   return [
-    ...(selectable ? [{ key: "chon", label: "Chọn", coDinh: true, w: 40 }] : []),
     ...(showEmployee ? [{ key: "nv", label: "Nhân viên", coDinh: true, w: 160 }] : []),
     { key: "ngay", label: "Ngày công", w: 108 },
     { key: "gio", label: "Giờ tăng ca", w: 124 },
@@ -39,7 +38,7 @@ export function cotPhieuTc({ selectable, showEmployee }: { selectable: boolean; 
     { key: "ly_do", label: "Lý do" }, // co giãn
     { key: "duyet", label: "NV duyệt", w: 136 },
     { key: "tao", label: "Ngày tạo", w: 104 },
-    // Cột nút: người gửi có tới 2 nút (Sửa + Hủy), người duyệt cũng tối đa 2 (Duyệt + Từ chối).
+    // Cột nút: người gửi có tới 2 nút (Sửa + Hủy).
     { key: "nut", label: "Thao tác", coDinh: true, w: 76 },
   ];
 }
@@ -47,9 +46,7 @@ export function cotPhieuTc({ selectable, showEmployee }: { selectable: boolean; 
 export function RequestTable({
   rows,
   showEmployee,
-  selectable,
-  selected,
-  onToggle,
+  onRowClick,
   actions,
   loading,
   listError,
@@ -61,9 +58,7 @@ export function RequestTable({
 }: {
   rows: OvertimeRequest[];
   showEmployee: boolean;
-  selectable: boolean;
-  selected: Set<number>;
-  onToggle: (id: number) => void;
+  onRowClick: (r: OvertimeRequest) => void;
   actions: (r: OvertimeRequest) => ReactNode;
   /** Ba ca rỗng do NƠI GỌI cấp — bảng này không tự gọi máy chủ. `listError` CHỈ nhận lỗi
    *  TẢI DANH SÁCH, đừng truyền lỗi duyệt/hủy vào. */
@@ -77,26 +72,13 @@ export function RequestTable({
   /** Cấu hình lưới của tab (nút "Cột") — có thì ẩn / đổi chỗ / ghim / kéo độ rộng được. */
   luoi?: CauHinhLuoi;
 }) {
-  const goc = cotPhieuTc({ selectable, showEmployee });
+  const goc = cotPhieuTc({ showEmployee });
   const cot = luoi ? luoi.rongHien(luoi.xep(goc).filter((c) => !luoi.an.has(c.key))) : goc;
   const cols = cot.length;
 
   /** Ô của một phiếu theo khoá cột. */
-  const o = (key: string, r: OvertimeRequest, tick: boolean) => {
+  const o = (key: string, r: OvertimeRequest) => {
     switch (key) {
-      case "chon":
-        return (
-          <td key={key} className="c">
-            {r.status === "pending" && (
-              <input
-                type="checkbox"
-                checked={tick}
-                onChange={() => onToggle(r.id)}
-                aria-label={`Chọn phiếu của ${r.employee_name ?? "nhân viên"}`}
-              />
-            )}
-          </td>
-        );
       case "nv":
         return <td key={key} title={r.employee_name ?? undefined}>{r.employee_name ?? "—"}</td>;
       case "ngay":
@@ -137,7 +119,7 @@ export function RequestTable({
         return <td key={key} className="lds-mu" title={fmtDateTime(r.created_at)}>{ngayVN(r.created_at)}</td>;
       case "nut":
         return (
-          <td key={key} className="lds-nut">
+          <td key={key} className="lds-nut" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
             <div className="tc-g__nut">{actions(r)}</div>
           </td>
         );
@@ -155,17 +137,13 @@ export function RequestTable({
           </colgroup>
           <thead>
             <tr>
-              {cot.map((c) =>
-                c.key === "chon" ? (
-                  <th key={c.key} className="c" aria-label="Chọn phiếu" />
-                ) : (
-                  // `<th>` rỗng (cột nút) phải có aria-label, không thì trình đọc màn hình đọc ra một ô câm.
-                  <th key={c.key} className={c.n ? "n" : undefined} aria-label={c.key === "nut" ? "Thao tác" : undefined}>
-                    {c.key === "nut" ? null : c.label}
-                    {luoi?.keo(c.key)}
-                  </th>
-                ),
-              )}
+              {cot.map((c) => (
+                // `<th>` rỗng (cột nút) phải có aria-label, không thì trình đọc màn hình đọc ra một ô câm.
+                <th key={c.key} className={c.n ? "n" : undefined} aria-label={c.key === "nut" ? "Thao tác" : undefined}>
+                  {c.key === "nut" ? null : c.label}
+                  {luoi?.keo(c.key)}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -173,14 +151,18 @@ export function RequestTable({
             {!loading && listError && (
               <EmptyRow colSpan={cols} trangThai="loi" loi={listError} onThuLai={onRetry} />
             )}
-            {!loading && !listError && rows.map((r) => {
-              const tick = selected.has(r.id);
-              return (
-                <tr key={r.id} className={tick ? "is-tick" : undefined}>
-                  {cot.map((c) => o(c.key, r, tick))}
-                </tr>
-              );
-            })}
+            {!loading && !listError && rows.map((r) => (
+              <tr key={r.id} className="lds-dong" tabIndex={0}
+                onClick={() => onRowClick(r)}
+                onKeyDown={(e) => {
+                  if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
+                    e.preventDefault();
+                    onRowClick(r);
+                  }
+                }}>
+                {cot.map((c) => o(c.key, r))}
+              </tr>
+            ))}
             {!loading && !listError && rows.length === 0 && (
               <EmptyRow
                 colSpan={cols}
