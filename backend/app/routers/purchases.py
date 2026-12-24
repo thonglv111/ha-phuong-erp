@@ -16,6 +16,7 @@ from fastapi import (
 )
 
 from ..deps import (
+    get_authorization_service,
     CurrentUser,
     get_module_notification_repository,
     get_purchase_service,
@@ -26,6 +27,8 @@ from ..deps import (
 )
 from ..models.purchase import LOAI_MUA
 from ..models.user import User
+from ..services.quyen_kho import kho_duoc
+from ..services.rbac_service import AuthorizationService
 from ..doi_tuong_nhan import MAN_KHVT, MAN_MUA_KE_TOAN, MAN_THEO_LENH, hop
 from ..realtime import hub
 from ..repositories.module_notification_repo import (
@@ -53,7 +56,6 @@ from ..schemas.purchase import (
     SupplierCreditOut,
     SupplierIn,
     SoGiaOut,
-    SupplierItemCatalogOut,
     SupplierItemImportOut,
     SupplierListOut,
     SupplierTongQuanOut,
@@ -414,6 +416,25 @@ def cancel_department_purchase_request_line(
     return DepartmentPurchaseRequestOut(**row)
 
 
+#: Ai được XEM GIÁ của nhà cung cấp — cổng của bảng so giá (`/api/supplier-items/so-gia`), và cũng là
+#: điều kiện che giá ở danh sách nhà cung cấp (24/12/2026).
+_O_XEM_GIA_NCC = ((MODULE, "read"), (MODULE_NCC, "read"), ("ke_toan", "read"), ("kho", "view_cost"))
+
+
+def _xem_gia_ncc(authz: AuthorizationService, user: User) -> bool:
+    return any(authz.can(user, k, a) for k, a in _O_XEM_GIA_NCC) or kho_duoc(authz, user, "view_cost")
+
+
+def _che_gia_ncc(dong: SupplierRow) -> SupplierRow:
+    """Bỏ mọi số TIỀN khỏi hồ sơ NCC (bảng giá, hạn mức nợ). Tên mặt hàng, liên hệ và điều khoản trả
+    (số ngày, ngày chốt) giữ lại — đó không phải giá."""
+    dong.credit_limit = None
+    for it in dong.items:
+        it.unit_price = None
+        it.gia_quy_doi = None
+    return dong
+
+
 def _dong_ncc(row, danh_gia: DanhGiaNcc, quy_doi: dict | None = None) -> SupplierRow:
     """Ghép hồ sơ NCC với SỔ ĐIỂM + QUY ĐỔI ĐƠN VỊ của họ thành một dòng trả về.
 
@@ -459,15 +480,19 @@ def supplier_tong_quan(
 @router.get("/api/suppliers", response_model=SupplierListOut)
 def list_suppliers(
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
-    _: Annotated[
+    authz: Annotated[AuthorizationService, Depends(get_authorization_service)],
+    user: Annotated[
         User,
         # ⚠️ NGƯỜI MUA HÀNG PHẢI ĐỌC ĐƯỢC DANH SÁCH NÀY (chủ chốt 12/08/2026): xử lý một yêu cầu
         # mua hàng là phải CHỌN nhà cung cấp, mà ô chọn lấy dữ liệu từ chính endpoint này. Bắt cấp
         # thêm ô "Nhà cung cấp" chỉ để gợi ý được tên NCC là cấp thừa quyền — ô đó cho SỬA danh
         # mục, còn ở đây chỉ cần ĐỌC.
         # Cùng lối với ngoại lệ `ke_toan` đã có sẵn: kế toán cũng chỉ đọc để đối chiếu phiếu chi.
+        # Hóa đơn mua (24/12/2026): form ghi hóa đơn mở đầu bằng ô chọn nhà cung cấp này.
+        # Ai không được xem giá thì vẫn chọn được NCC nhưng tiền bị che (`_che_gia_ncc`).
         Depends(require_any_permission((MODULE_NCC, "read"), ("ke_toan", "read"),
-                                       (MODULE, "read"), ("yeu_cau_mua_hang", "read"))),
+                                       (MODULE, "read"), ("yeu_cau_mua_hang", "read"),
+                                       ("hoa_don_mua", "read"))),
     ],
     q: str | None = Query(default=None),
     status_: str | None = Query(default=None, alias="status"),
@@ -499,8 +524,11 @@ def list_suppliers(
         size=size,
     )
     quy_doi = svc.quy_doi_bang_gia([row for row, _ in rows])
+    items = [_dong_ncc(row, danh_gia, quy_doi) for row, danh_gia in rows]
+    if not _xem_gia_ncc(authz, user):
+        items = [_che_gia_ncc(d) for d in items]
     return SupplierListOut(
-        items=[_dong_ncc(row, danh_gia, quy_doi) for row, danh_gia in rows],
+        items=items,
         total=total,
         page=page,
         size=size,
@@ -522,23 +550,13 @@ def get_supplier(
     return _dong_ncc(row, svc.danh_gia_ncc(row.id), svc.quy_doi_bang_gia([row]))
 
 
-@router.get("/api/supplier-items/catalog", response_model=SupplierItemCatalogOut)
-def supplier_item_catalog(
-    svc: Annotated[PurchaseService, Depends(get_purchase_service)],
-    _: CurrentUser,
-) -> SupplierItemCatalogOut:
-    return SupplierItemCatalogOut(items=svc.list_supplier_item_catalog())
-
-
 @router.get("/api/supplier-items/so-gia", response_model=SoGiaOut)
 def so_gia_ncc(
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
     # Báo giá NCC là GIÁ → chỉ vai được XEM GIÁ (mua hàng · NCC · kế toán · KHO có `view_cost`) mới
     # xem. Ẩn ở SERVER, không chỉ ẩn UI: thủ kho không có `view_cost` gọi thẳng cũng bị chặn. Bảng
     # này nằm trong màn tồn của TỪNG KHO ⇒ ô "Xem giá thành" của dòng kho nào cũng mở (05/10/2026).
-    _: Annotated[User, Depends(require_xem_kho_nao(
-        (MODULE, "read"), (MODULE_NCC, "read"), ("ke_toan", "read"), ("kho", "view_cost"),
-        viec="view_cost"))],
+    _: Annotated[User, Depends(require_xem_kho_nao(*_O_XEM_GIA_NCC, viec="view_cost"))],
     hang_loai: str = Query(..., pattern="^(giay|vat_tu)$"),
     hang_id: int = Query(..., gt=0),
     # ĐVT của dòng đang mua (10/10/2026, thay `dang`) — dòng giá cùng HỌ đơn vị xếp trước

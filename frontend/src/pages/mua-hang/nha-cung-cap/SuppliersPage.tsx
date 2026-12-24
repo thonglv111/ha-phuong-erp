@@ -141,7 +141,7 @@ export function SuppliersPage({
   // Tab 2 internal item search filter
   const [itemSearchQ, setItemSearchQ] = useState("");
 
-  // Gợi ý tên vật tư gộp-mọi-NCC (`api.suppliers.itemCatalog`) ĐÃ BỎ: ô Tên vật tư giờ chọn từ
+  // Gợi ý tên vật tư gộp-mọi-NCC ĐÃ BỎ: ô Tên vật tư giờ chọn từ
   // DANH MỤC GỐC qua `MaterialCombobox`, nên tên không còn cơ hội trượt ("Couche 150" vs
   // "Couché 150") — thứ mà gợi ý kia sinh ra để chữa.
   // Nhập / xuất Excel bảng giá vật tư.

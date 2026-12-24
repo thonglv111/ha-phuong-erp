@@ -124,7 +124,9 @@ def test_create_from_quote_line_total_is_net_after_discount(svc, admin, customer
     assert d.total_with_vat == 972_000
     assert d.deposit_pct == 50
     assert d.deposit_required == 486_000
-    assert d.margin_pct == 33            # (900k−600k)/900k
+    # Giá vốn và biên không đi theo đơn bán (24/12/2026) — ô Xem đơn không phải ô xem giá vốn.
+    assert not {"order_cost", "margin_pct"} & set(d.model_dump())
+    assert "cost_snapshot" not in d.lines[0].model_dump()
 
 
 def test_one_quote_one_order_guard(svc, admin, customer, db):

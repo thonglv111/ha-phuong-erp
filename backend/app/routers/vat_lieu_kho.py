@@ -79,8 +79,9 @@ Service = Annotated[VatLieuKhoService, Depends(get_service)]
 
 
 def thay_gia_giay(db: Session, user: User) -> bool:
-    """Giá mua giấy là giá vốn (L-SX-39): chỉ ô "Xem giá" của danh mục Giấy, hoặc ô xem chi tiết
-    giá vốn của Tính giá (thẻ sản phẩm chọn giấy hiện giá từng loại), mới thấy."""
+    """Giá mua giấy và vật tư khác là giá vốn (L-SX-39): chỉ ô "Xem giá" của danh mục Giấy, hoặc ô xem
+    chi tiết giá vốn của Tính giá (thẻ sản phẩm chọn giấy hiện giá từng loại), mới thấy. Vật tư khác
+    không có ô Xem giá riêng nên dùng chung điều kiện này (24/12/2026)."""
     authz = AuthorizationService(RoleRepository(db))
     return authz.can(user, MODULE, "view_cost") or authz.can(user, "tinh_gia_thanh", "view_cost")
 
@@ -92,7 +93,7 @@ def _che_gia_giay(svc: MotDanhMucVatLieu, user: User, rows: list) -> None:
 
 
 def _giu_gia_giay(svc: MotDanhMucVatLieu, user: User, item_id: int | None, data: dict) -> None:
-    """Người không thấy giá vẫn sửa được dòng giấy: ô giá bị che gửi lên rỗng thì GIỮ giá cũ
+    """Người không thấy giá vẫn sửa được dòng giấy / vật tư: ô giá bị che gửi lên rỗng thì GIỮ giá cũ
     (tạo mới thì 0), không cho gõ đè giá mình không được xem."""
     if thay_gia_giay(svc.audit.db, user):
         if "don_gia" in data and data["don_gia"] is None:
@@ -181,7 +182,7 @@ _khai("giay", GiayIn, GiayRow, "giay", kem_don_vi=True, enable_clone=True, excel
       dem_them={**_DON_VI_GIA["dem_them"], "loai": "loai"},
       che_tien=_che_gia_giay, giu_tien=_giu_gia_giay)
 _khai("vat_tu", VatTuIn, VatTuRow, "vat-tu-in-an", kem_don_vi=True, enable_clone=True,
-      excel_spec=VAT_TU, **_DON_VI_GIA)
+      excel_spec=VAT_TU, che_tien=_che_gia_giay, giu_tien=_giu_gia_giay, **_DON_VI_GIA)
 # Thành phẩm: CÙNG nền CRUD, nhưng `VatLieuKhoService._chan_tao_tay` / `_chan_go_tay` chặn tạo/xoá — dòng ở
 # đây chỉ do `OrderService.confirm()` sinh ra (docs/prd-thanh-pham.md L1, L5). Không nhân bản được
 # vì cùng lý do: đây không phải danh mục khai tay.

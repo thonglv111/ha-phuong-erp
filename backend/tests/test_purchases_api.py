@@ -600,44 +600,6 @@ def test_supplier_required_contact_fields(client, auth_headers):
     assert "Địa chỉ" in resp.json()["detail"]
 
 
-def test_supplier_item_catalog_deduplicates_by_item_name(client, auth_headers):
-    _ensure_catalog_supplier()
-    db = SessionLocal()
-    try:
-        supplier = Supplier(
-            name="NCC Catalog Gia Tot",
-            tax_code="0100000888",
-            phone="0900000888",
-            email="catalog2@example.com",
-            address="Kho catalog 2",
-            contact_name="Catalog 2",
-            supplier_group="paper",
-            status="active",
-        )
-        supplier.items = [
-            SupplierItem(
-                item_name="Giay Duplex 350gsm",
-                unit="to",
-                unit_price=1800,
-                vat_percent=8,
-            )
-        ]
-        db.add(supplier)
-        db.commit()
-    finally:
-        db.close()
-
-    resp = client.get("/api/supplier-items/catalog", headers=auth_headers)
-
-    assert resp.status_code == 200
-    matches = [
-        item for item in resp.json()["items"] if item["item_name"] == "Giay Duplex 350gsm"
-    ]
-    assert len(matches) == 1
-    assert matches[0]["supplier_count"] == 2
-    assert matches[0]["min_unit_price"] == 1800
-
-
 def test_department_purchase_request_uses_actor_department(client):
     requester_headers = {"Authorization": f"Bearer {_requester_token()}"}
     payload = _department_request_payload()

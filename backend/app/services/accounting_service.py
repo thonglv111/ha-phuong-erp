@@ -34,7 +34,6 @@ from ..models.accounting import (
     LOAI_CT_DIEU_CHINH,
     LOAI_KE,
     NGUON_CK_KE,
-    SALES_INVOICE_CANCELLED,
     SALES_INVOICE_ISSUED,
     TRANG_THAI_SINH_NO,
     VOUCHER_SOURCE_CHI_CK,
@@ -2451,31 +2450,6 @@ class AccountingService:
         out["luot_giao_ma"] = ma_luot.get(
             out["luot_xuat_tm_id"] if _la_don_thuong_mai(order) else out["delivery_trip_id"])
         return out
-
-    def cancel_sales_invoice(self, invoice_id: int, *, actor, reason: str) -> dict:
-        invoice = self.repo.get_sales_invoice(invoice_id)
-        if invoice is None:
-            raise AccountingNotFound("Không tìm thấy hóa đơn bán.")
-        if invoice.status == SALES_INVOICE_CANCELLED:
-            raise AccountingConflict("Hóa đơn đã hủy rồi.")
-        # Khách đã trả vẫn hủy được (17/10/2026): phiếu thu giữ nguyên, tiền về quỹ của đơn
-        # (`quy_tien_don`) để trừ vào hóa đơn ghi lại; đơn hết chỗ ghi thì thành việc trả lại khách.
-        if any(self.repo.da_chi_ck_ke([invoice.id]).values()):
-            raise AccountingConflict("Hóa đơn đã có phiếu chi chiết khấu/kê — huỷ phiếu chi trước.")
-        cleaned = _text(reason, label="Lý do hủy", required=True, max_length=2000)
-        invoice.status = SALES_INVOICE_CANCELLED
-        invoice.cancel_reason = cleaned
-        invoice.cancelled_by_user_id = actor.id
-        invoice.cancelled_at = _now()
-        self._chan_ky_khoa(invoice)
-        saved = self.repo.save_sales_invoice(invoice)
-        self.audit.create(
-            actor_user_id=actor.id,
-            action="cancel_sales_invoice",
-            target=f"sales_invoice:{saved.id}",
-            detail=f"{ten_hoa_don(saved.ma, saved.invoice_number)}: {cleaned}",
-        )
-        return self._sales_invoice_out(saved)
 
     def _receipts_for_receivable_rows(
         self, rows: list[dict], *, since: date | None = None, until: date | None = None

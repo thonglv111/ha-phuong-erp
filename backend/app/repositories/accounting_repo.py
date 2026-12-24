@@ -1770,12 +1770,6 @@ class AccountingRepository:
     def get_supplier(self, supplier_id: int) -> Supplier | None:
         return self.db.get(Supplier, supplier_id)
 
-    def save_sales_invoice(self, invoice: SalesInvoice) -> SalesInvoice:
-        self.db.add(invoice)
-        self._commit()
-        self.db.refresh(invoice)
-        return self.get_sales_invoice(invoice.id) or invoice
-
     def _sales_invoice_stmt(self):
         return select(SalesInvoice).options(
             selectinload(SalesInvoice.parts),
