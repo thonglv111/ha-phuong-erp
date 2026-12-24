@@ -813,8 +813,18 @@ vốn, hoặc chiết khấu, biên lợi nhuận ngoài rào của khách. \oo{
 
 \rong[0.7\linewidth]{73-quyen-don-ban.png}
 
-Trong ma trận, dòng này hiện tên \oo{Đơn hàng sản xuất}: \oo{Thao tác} gồm tạo, sửa, chốt, huỷ đơn và chuyển đơn xuống
-sản xuất. Dòng có một quyền chi tiết, mở bằng chip \so{1}: \oo{Trả lại cọc} \so{2} chung ô với Phiếu chi. Đơn không còn ghi hay huỷ hóa đơn: việc đó nằm ở hai module
+Trong ma trận, dòng này hiện tên \oo{Đơn hàng sản xuất}: \oo{Thao tác} gồm tạo, sửa, chốt, hủy đơn khi đơn còn
+nháp. Đơn đã chốt thì Kinh doanh chỉ xem, ai làm tiếp thì bật thêm ở \so{1}:
+
+\begin{itemize}
+\item \so{2} \oo{Xuất hàng}: gửi kho xuất hàng cho khách. Bật cho vai Kỹ thuật, kèm \oo{Xem} phạm vi \oo{Tất cả} để
+thấy đơn của mọi sale. Tài khoản phải gắn hồ sơ nhân viên thì mới gửi được. Người xem đơn thấy cả giá bán trên đơn.
+\item \so{3} \oo{Sửa, hủy đơn đã chốt}: đổi lưu ý sản xuất, dấu hàng gấp, hủy đơn sau khi chốt. Thường chỉ bật cho
+trưởng phòng hoặc giám đốc.
+\item \so{4} \oo{Trả lại cọc}: chung ô với Phiếu chi, dành cho Kế toán.
+\end{itemize}
+
+Ô tích ở đầu dòng bật luôn cả \so{2} và \so{3}. Với vai Kinh doanh thì tắt hai ô này đi như ảnh. Đơn không còn ghi hay huỷ hóa đơn: việc đó nằm ở hai module
 \oo{Hóa đơn bán} và \oo{Hóa đơn mua} của phân hệ Kế toán (mục \ref{ke-toan-quyen-hoa-don}).
 
 \Needspace*{8\baselineskip}

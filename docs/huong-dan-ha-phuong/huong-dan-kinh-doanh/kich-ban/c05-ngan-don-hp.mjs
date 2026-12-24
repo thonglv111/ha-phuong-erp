@@ -1,80 +1,90 @@
-// Tài liệu Kinh doanh In Hà Phương: bốn ảnh ngăn đơn hàng sản xuất kd-30-dh-nhap, kd-32-dh-coc, kd-33-dh-sx, kd-50-xuat.
-// Chụp lại 07/12/2026: dải tiến độ theo đúng số chặng, Cách giao thành cột của bảng lần xuất.
-// Cần bốn đơn: DH002 nháp đủ điều kiện chốt, DH003 chờ cọc, DH004 đang sản xuất, DH001 có lần xuất.
-// Chạy: CHUP_BASE=http://localhost:5193 CHUP_USER=admin CHUP_MK=... node ../../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs c05-ngan-don-hp.mjs ../hinh
-// Chỉ MỞ và XEM.
+// Tài liệu Kinh doanh In Hà Phương: ảnh ngăn đơn hàng sản xuất kd-31-dh-sua, kd-32-dh-coc, kd-33-dh-sx, kd-50-xuat.
+// Chụp lại 24/12/2026: đơn đã chốt thì vai Kinh doanh không còn nút Hủy đơn, bút chì. Mỗi ảnh chụp bằng đúng vai làm bước đó:
+//   kd-31, kd-32, kd-33 bằng tài khoản sale phụ trách khách; kd-50 bằng tài khoản Kỹ thuật (Xem đơn phạm vi Tất cả, ô Xuất hàng).
+// Chạy: node ../../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs c05-ngan-don-hp.mjs ../hinh (CHUP_BASE, CHUP_USER, CHUP_MK đổi địa chỉ, tài khoản)
+// Chỉ MỞ và XEM. Biến môi trường (bỏ trống thì không chụp ảnh đó):
+//   DON_NHAP đơn nháp, DON_COC đơn chờ cọc, DON_SX đơn có lệnh chưa xuống xưởng, DON_GIAO đơn đã xuất một phần.
+const { DON_NHAP, DON_COC, DON_SX, DON_GIAO } = process.env;
+
 export default async ({ page, chup, khoanh, mo }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.setViewportSize({ width: DON_SX || DON_GIAO ? 1440 : 1240, height: 900 });
+  page.setDefaultTimeout(10000);
+  const chu = (t) => page.getByText(t).first();
+  const chang = (t) => page.locator(".dhb__path [role=tab]").filter({ hasText: t });
+  const hop = (b) => ({ first: () => ({ boundingBox: async () => b }) });
+  const gop = async (...ds) => {
+    const bs = [];
+    for (const d of ds) bs.push(await d.boundingBox());
+    const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y));
+    return hop({ x, y, width: Math.max(...bs.map((b) => b.x + b.width)) - x, height: Math.max(...bs.map((b) => b.y + b.height)) - y });
+  };
+  const thanhChang = page.locator(".dhb__path");
   const moDon = async (ma) => {
     await mo("don-hang-ban");
     await page.addStyleTag({ content: "[data-sonner-toaster],.hover-tip{display:none!important}" }).catch(() => {});
-    await page.locator("tbody tr").filter({ hasText: ma }).first().locator("td").first().click();
-    await page.getByText("Hủy đơn", { exact: true }).first().waitFor({ timeout: 20000 });
+    await page.getByPlaceholder("Tìm mã đơn, khách, PO, hàng").fill(ma);
+    await page.waitForTimeout(1500);
+    await page.locator("tbody tr").filter({ hasText: ma }).first().locator("td").nth(1).click();
+    await page.locator(".dhb__viec").waitFor({ timeout: 20000 });
     await page.waitForTimeout(1800);
   };
-  const hopChu = (box) => ({ first: () => ({ boundingBox: async () => box }) });
-  // Chọn nhãn chặng nằm trong thanh chặng: lấy các khớp có hộp, chọn khớp gần nhất theo hàng của "Chốt" đầu tiên có chữ "Cọc" cùng hàng.
-  const nhanChang = async (t, yRef) => {
-    const ds = await page.getByText(t, { exact: true }).all();
-    let tot = null, kc = 1e9;
-    for (const d of ds) {
-      const b = await d.boundingBox();
-      if (!b) continue;
-      const k = yRef == null ? b.y : Math.abs(b.y - yRef);
-      if (k < kc) { kc = k; tot = { d, b }; }
-    }
-    return tot;
+  // Cắt từ mép trái ngăn đơn tới hết màn, đáy ngay dưới khối nội dung cuối.
+  const cat = async (ten, cao) => {
+    const x = await page.locator(".dhb__viec").evaluate((el) => {
+      let p = el;
+      while (p.parentElement && p.getBoundingClientRect().height < innerHeight * 0.95) p = p.parentElement;
+      return Math.max(0, Math.floor(p.getBoundingClientRect().left));
+    });
+    await chup(ten, { x, y: 0, width: page.viewportSize().width - x, height: cao });
   };
-  const dai = async () => {
-    const coc = await nhanChang("Cọc", null);
-    const bs = [coc.b];
-    for (const t of ["Chốt", "Sản xuất", "Giao"]) {
-      const r = await nhanChang(t, coc.b.y);
-      if (r) bs.push(r.b);
-    }
-    const x0 = Math.min(...bs.map((b) => b.x)) - 20, x1 = Math.max(...bs.map((b) => b.x + b.width)) + 20;
-    const y0 = Math.min(...bs.map((b) => b.y)) - 16, y1 = Math.max(...bs.map((b) => b.y + b.height)) + 22;
-    return hopChu({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 });
-  };
-  const chang = (t) => ({ first: () => ({}), __t: t });
-  const changLoc = async (t) => { const c = await nhanChang("Cọc", null); const r = await nhanChang(t, c.b.y); return r.d; };
 
-  // kd-30: đơn nháp
-  await moDon("DH002");
-  await khoanh([
-    { loc: page.getByRole("button", { name: "Sửa", exact: true }), so: 1 },
-    { loc: await dai(), so: 2 },
-    { loc: page.getByText("Đủ điều kiện chốt").first(), so: 3, pad: 6 },
-    { loc: page.getByRole("button", { name: /Chốt đơn/ }).last(), so: 4 },
-  ]);
-  await chup("kd-30-dh-nhap", "ngan");
-
-  // kd-32: chờ cọc
-  await moDon("DH003");
-  await khoanh([
-    { loc: (await changLoc("Cọc")).locator("xpath=.."), so: 1 },
-    { loc: page.getByText(/Chờ kế toán thu cọc/).first(), so: 2, pad: 12 },
-    { loc: page.getByText(/Thiếu cọc thì đơn chưa xuống sản xuất/).first(), so: 3, pad: 12 },
-  ]);
-  await chup("kd-32-dh-coc", "ngan");
-
-  // kd-33: đang sản xuất
-  await moDon("DH004");
-  await khoanh([
-    { loc: page.getByText(/LSX26-0005/).first(), so: 1 },
-    { loc: page.getByText(/Xưởng đang chạy|Đang chuyển xuống|Chờ Kế hoạch/).first(), so: 2, pad: 7 },
-  ]);
-  await chup("kd-33-dh-sx", "ngan");
-
-  // kd-50: xuất hàng
-  await moDon("DH001");
-  await (await changLoc("Giao")).click();
-  await page.waitForTimeout(1200);
-  await khoanh([
-    { loc: (await changLoc("Giao")).locator("xpath=.."), so: 1 },
-    { loc: page.locator("table.dhb__g").first(), so: 2, pad: 6 },
-    { loc: page.getByText(/Xuất được tối đa/).first(), so: 3, pad: 8 },
-    { loc: page.getByRole("button", { name: "Xuất hàng" }).last(), so: 4 },
-  ]);
-  await chup("kd-50-xuat", "ngan");
+  if (DON_NHAP) {
+    await moDon(DON_NHAP);
+    await page.getByRole("button", { name: "Sửa", exact: true }).click();
+    const form = page.locator(".dhb__modal-content").filter({ hasText: "Sửa đơn" }).last();
+    await form.waitFor();
+    await page.waitForTimeout(500);
+    await khoanh([
+      { loc: form.getByText("Số PO khách").locator("..").locator("input") },
+      { loc: form.locator(".dhb__coc") },
+      { loc: form.getByPlaceholder("dd/mm/yyyy").locator("..") },
+      { loc: form.locator("textarea") },
+      { loc: form.getByText(/^\s*Hàng gấp/) },
+      { loc: form.getByRole("button", { name: "Lưu", exact: true }) },
+    ]);
+    const f = await form.boundingBox();
+    await chup("kd-31-dh-sua", { x: f.x, y: f.y, width: f.width, height: f.height });
+  }
+  if (DON_COC) {
+    await moDon(DON_COC);
+    await khoanh([
+      { loc: thanhChang },
+      { loc: page.locator(".dhb__viec-cau") },
+      { loc: page.getByText("Chờ kế toán thu cọc.", { exact: true }).last(), pad: 6 },
+    ]);
+    await cat("kd-32-dh-coc", 590);
+  }
+  if (DON_SX) {
+    await moDon(DON_SX);
+    await khoanh([
+      { loc: page.locator(".dhb__the-bang tbody tr").first().locator("td").nth(1).getByText(/^LSX/).first() },
+      { loc: page.locator(".dhb__viec-cau") },
+    ]);
+    await cat("kd-33-dh-sx", 730);
+  }
+  if (DON_GIAO) {
+    await moDon(DON_GIAO);
+    await chang("Giao").click();
+    await page.waitForTimeout(1200);
+    const bang = page.locator("table").filter({ hasText: "Xuất được ngay" }).first();
+    const lan = page.locator("table").filter({ hasText: "Lần xuất" }).first();
+    await khoanh([
+      { loc: chang("Giao") },
+      { loc: bang, pad: 6 },
+      { loc: chu(/Xuất được tối đa/), pad: 6 },
+      { loc: page.getByRole("button", { name: "Xuất hàng" }).last() },
+      { loc: lan, pad: 6 },
+    ]);
+    await cat("kd-50-xuat", 700);
+  }
 };
