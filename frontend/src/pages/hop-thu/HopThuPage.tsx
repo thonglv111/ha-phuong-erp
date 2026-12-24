@@ -18,6 +18,7 @@ import { useHep } from "../../lib/useHep";
 import { phatToast } from "../../lib/toastNoi";
 import { money } from "../../utils/format";
 import { useDebounced } from "../../utils/useDebounced";
+import { dichDangCho, SU_KIEN_MO_HOP_THU, xongDich } from "../../lib/moHopThu";
 import { CAC_TAB, duyetDuoc, tenDong, tenNgay, TRONG } from "./chu";
 import { DongHopThu } from "./DongHopThu";
 import { NganTin, NganViec } from "./NganDoc";
@@ -191,6 +192,33 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
     },
     [daDoc],
   );
+
+  // Tới từ chuông, thông báo nổi hay đường dẫn: mở đúng việc hay tin đó, kể cả khi đã có người quyết.
+  const dangMoDich = useRef("");
+  const moDich = useCallback(async () => {
+    const dich = dichDangCho();
+    if (!dich || dangMoDich.current === JSON.stringify(dich)) return;
+    dangMoDich.current = JSON.stringify(dich);
+    try {
+      const d = await hopThuApi.motDong(token, dich);
+      setTab(d.kind === "notice" ? "all" : d.status === "pending" ? "todo" : "done");
+      setLoai("");
+      setQuaHan(false);
+      setQ("");
+      chonDong(d);
+    } catch (e) {
+      phatToast(loiCua(e), "warn");
+    } finally {
+      xongDich();
+      dangMoDich.current = "";
+    }
+  }, [token, chonDong]);
+  useEffect(() => {
+    void moDich();
+    const f = () => void moDich();
+    window.addEventListener(SU_KIEN_MO_HOP_THU, f);
+    return () => window.removeEventListener(SU_KIEN_MO_HOP_THU, f);
+  }, [moDich]);
 
   const moDong = useCallback(
     (d: Dong) => {

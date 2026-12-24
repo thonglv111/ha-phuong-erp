@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import json
 from datetime import date, datetime, timedelta
+from types import SimpleNamespace
 
 from sqlalchemy.orm import Session
 
@@ -240,6 +241,37 @@ def ket_qua_viec(db: Session, user, ma_viec: str) -> dict | None:
         "byMe": bool(cuoi and cuoi.nguoi_id == user.id),
         "at": iso(cuoi.quyet_luc) if cuoi and cuoi.quyet_luc else None,
     }
+
+
+def mot_dong(db: Session, authz, user, *, viec: str | None = None, tin: str | None = None) -> dict | None:
+    """Đúng một dòng Hộp thư, cho đường mở thẳng từ chuông, thông báo nổi hay đường dẫn: việc đã quyết hay
+    nằm ở trang sau vẫn mở được. Chỉ việc và tin của chính người gọi."""
+    bat = loai_dang_bat()
+    ten, repo = _ten_loai(bat), HopThuRepository(db)
+    if viec:
+        duyet = DuyetRepository(db)
+        v = duyet.viec(int(viec)) if viec.isdigit() else None
+        x = duyet.luot(v.luot_id) if v is not None and v.nguoi_id == user.id else None
+        if x is None or x.loai not in bat:
+            return None
+        ban_ghi = {(x.loai, i): bg for i, bg in bat[x.loai].doc_nhieu(db, [x.ban_ghi_id]).items()}
+        khoa = f"{ten[x.loai]} {x.so or ''}".strip()[:64]
+        gio = utc(v.tao_luc if v.trang_thai == "pending" else v.quyet_luc or v.tao_luc)
+        return {"at": iso(gio), "day": _ngay(gio)} | _dong_viec(
+            v, x, bat, ban_ghi, repo.ten_nguoi({x.nguoi_gui_id}),
+            [i for i, _ma in repo.tin_cua_cac_viec(user.id, [khoa])], bay_gio())
+    nguon, _, ma = (tin or "").partition(":")
+    n = repo.tin_cua_toi(user.id, int(ma)) if nguon == "moi" and ma.isdigit() else None
+    if n is None:
+        return None
+    dich = chuong._dich(n.channel, n.source_code, {}, n.event_type)
+    gio = utc(n.created_at)
+    d = SimpleNamespace(ma=n.id, cac_ma=str(n.id), so_lan=1, chua_doc=True)
+    nguoi = repo.ten_nguoi({n.actor_user_id}) if n.actor_user_id else {}
+    return {"at": iso(gio), "day": _ngay(gio)} | _dong_tin(
+        "moi", d, title=chuong.cau_cua(n.channel, n.event_type, n.source_code),
+        sub=nguoi.get(n.actor_user_id), channel=n.channel, event=n.event_type,
+        target={"kenh": dich.kenh, "params": dich.params})
 
 
 def chung_tu_cua_tin(db: Session, user, tin_id: int) -> dict | None:

@@ -171,6 +171,8 @@ export const hopThuApi = {
 
   /** Chứng từ mà một tin kết quả duyệt nói tới. */
   chungTu: (token: string, tinId: string) => goi<ChungTuCuaTin>(token, `${P}/tin/${encodeURIComponent(tinId)}/chung-tu`),
+  /** Đúng một dòng, để mở thẳng từ chuông hay đường dẫn. */
+  motDong: (token: string, dich: { viec?: string; tin?: string }) => goi<Dong>(token, `${P}/dong${thamSo(dich)}`),
   ketQuaViec: (token: string, taskId: string) =>
     goi<KetQuaViec>(token, `${P}/viec/${encodeURIComponent(taskId)}/ket-qua`),
   bang: (token: string, loc: LocBang) =>

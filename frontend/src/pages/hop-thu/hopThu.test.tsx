@@ -2,11 +2,13 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Dong, DongViec } from "../../api/hopThu";
+import { moHopThu } from "../../lib/moHopThu";
 import { HopThuPage } from "./HopThuPage";
 
 const api = vi.hoisted(() => ({
   ds: vi.fn(),
   dem: vi.fn(),
+  motDong: vi.fn(),
   daDoc: vi.fn(() => Promise.resolve()),
   daDocNgay: vi.fn(() => Promise.resolve()),
   daDocHet: vi.fn(() => Promise.resolve()),
@@ -70,5 +72,24 @@ describe("Hộp thư", () => {
     api.ds.mockRejectedValueOnce(new Error("Máy chủ không trả lời."));
     render(<HopThuPage onMo={vi.fn()} />);
     expect(await screen.findByText("Không tải được hộp thư")).toBeTruthy();
+  });
+
+  it("đường dẫn ?man=hop-thu&viec=… mở đúng việc đã có người quyết, gọi một lần rồi gỡ khỏi đường dẫn", async () => {
+    window.history.replaceState(null, "", "/?man=hop-thu&viec=9");
+    api.motDong.mockResolvedValue(viec(9, { status: "notNeeded", title: "Đơn mua hàng PMH9" }));
+    render(<HopThuPage onMo={vi.fn()} />);
+    await waitFor(() => expect(screen.getByRole("tab", { name: /Đã xử lý/ }).getAttribute("aria-selected")).toBe("true"));
+    expect(api.motDong).toHaveBeenCalledTimes(1);
+    expect(api.motDong.mock.calls[0]![1]).toEqual({ viec: "9", tin: undefined });
+    await waitFor(() => expect(api.daDoc).toHaveBeenCalledWith("t", ["moi:9"]));
+    expect(window.location.search).toBe("?man=hop-thu");
+  });
+
+  it("đang ở Hộp thư mà bấm chuông thì vẫn mở đúng việc", async () => {
+    api.motDong.mockResolvedValue(viec(2));
+    render(<HopThuPage onMo={vi.fn()} />);
+    await screen.findByText("Đã hết.");
+    moHopThu({ viec: "2" });
+    await waitFor(() => expect(api.daDoc).toHaveBeenCalledWith("t", ["moi:2"]));
   });
 });

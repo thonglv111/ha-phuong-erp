@@ -42,6 +42,8 @@ export const CHU_TRANG_THAI_VIEC: Record<string, { chu: string; sac: string }> =
   transferred: { chu: "Đã chuyển", sac: "xam" },
   agreed: { chu: "Đã đồng ý", sac: "la" },
   disagreed: { chu: "Không đồng ý", sac: "cam" },
+  notNeeded: { chu: "Không còn chờ bạn", sac: "xam" },
+  cancelled: { chu: "Không còn chờ bạn", sac: "xam" },
 };
 
 export const CAC_TAB: { id: TabHopThu; chu: string }[] = [

@@ -204,6 +204,19 @@ class HopThuRepository:
                                N.recipient_user_id == user_id, N.source_code.in_(cua()),
                                N.source_code.not_in(cua(DuyetViec.trang_thai == "pending")))))
 
+    def viec_theo_ma_tin(self, user_id: int, ten_loai: dict[str, str], mas: list[str]) -> dict[str, int]:
+        """`source_code` của tin → việc của người này mà tin nói tới: đang chờ trước, rồi mới nhất."""
+        if not ten_loai or not mas:
+            return {}
+        khoa = khoa_tin_cua_viec(ten_loai)
+        ra: dict[str, int] = {}
+        for ma, ma_viec in self.db.execute(
+                select(khoa, DuyetViec.id).select_from(DuyetViec).join(DuyetLuot, DuyetLuot.id == DuyetViec.luot_id)
+                .where(DuyetViec.nguoi_id == user_id, khoa.in_(mas))
+                .order_by((DuyetViec.trang_thai == "pending").desc(), DuyetViec.id.desc())):
+            ra.setdefault(ma, ma_viec)
+        return ra
+
     # --- Tin kết quả -----------------------------------------------------------------------------
 
     def luot_cua_tin(self, nguoi_gui_id: int, ma: str, ten_loai: dict[str, str]) -> list[DuyetLuot]:

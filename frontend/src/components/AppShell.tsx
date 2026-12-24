@@ -140,6 +140,8 @@ import { useTheHoaBang } from "./luoiThe";
 import { GoiYBang } from "./LuoiDs";
 import { coQuyenBanTo, khoaBanTo } from "./appShellRealtime";
 import { nhacHopThu, useDemHopThu } from "../lib/demHopThu";
+import { moHopThu } from "../lib/moHopThu";
+import { hopThuApi } from "../api/hopThu";
 import { khoaTonKho, xemKhoNao } from "../auth/quyenKho";
 import { docDeepLinkLsx, manCuaDeepLink, type LsxDeepLink } from "./appShellDeepLink";
 import { MAN_CONG_VIEC } from "../pages/nhan-su-luong/don/donMo";
@@ -371,7 +373,7 @@ export function AppShell() {
   // Cùng khuôn đếm-theo-id cho tệp đính kèm của lệnh: chỉ màn chi tiết ĐÚNG lệnh đó nạp lại danh
   // sách tệp, các màn khác (và chính danh sách lệnh) không bị kéo gọi API theo.
   const [lsxDinhKemDem, setLsxDinhKemDem] = useState<Record<number, number>>({});
-  const [toasts, setToasts] = useState<{ id: number; text: string; tone: "ok" | "warn" | "info" }[]>([]);
+  const [toasts, setToasts] = useState<{ id: number; text: string; tone: "ok" | "warn" | "info"; bam?: () => void }[]>([]);
   const toastSeq = useRef(0);
   // Một cú bấm Bật/Nhả giữ chỗ đẻ HAI event (`bat()` báo công tắc đổi, `nhat_them()` báo vừa
   // nhặt được dòng mới) — cả hai đều cần cho máy khác đang mở màn, nhưng người bấm thì thấy
@@ -389,9 +391,9 @@ export function AppShell() {
   const navSeqRef = useRef(0);
   // Giữ tham số `ms` (thông báo kho hiện lâu 9s) — luồng thông báo-theo-phòng dùng.
   const pushToast = useCallback(
-    (text: string, tone: "ok" | "warn" | "info", ms = 6000) => {
+    (text: string, tone: "ok" | "warn" | "info", ms = 6000, bam?: () => void) => {
       const id = ++toastSeq.current;
-      setToasts((prev) => [...prev, { id, text, tone }]);
+      setToasts((prev) => [...prev, { id, text, tone, bam }]);
       setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), ms);
     },
     [],
@@ -1207,9 +1209,19 @@ export function AppShell() {
     const truoc = demTruoc.current;
     demTruoc.current = demHopThu;
     if (!truoc || !demHopThu) return;
-    if (demHopThu.pending > truoc.pending) pushToast("🔔 Có chứng từ mới chờ bạn duyệt", "info");
+    // Bấm thông báo nổi là mở đúng việc (hay tin) mới nhất lúc nó hiện lên.
+    const baoMoi = (chu: string, tab: "todo" | "unread") => {
+      const moiNhat = token
+        ? hopThuApi.ds(token, { tab }, null).then((r) => r.items[0] ?? null).catch(() => null)
+        : Promise.resolve(null);
+      pushToast(chu, "info", 8000, () => void moiNhat.then((d) => {
+        if (d) moHopThu(d.kind === "task" ? { viec: d.taskId } : { tin: d.noticeIds[0] });
+        navigate("hop-thu");
+      }));
+    };
+    if (demHopThu.pending > truoc.pending) baoMoi("🔔 Có chứng từ mới chờ bạn duyệt", "todo");
     else if (coTinDuyet.current && demHopThu.total - demHopThu.pending > truoc.total - truoc.pending) {
-      pushToast("🔔 Bạn có tin mới trong Hộp thư", "info");
+      baoMoi("🔔 Bạn có tin mới trong Hộp thư", "unread");
     }
     coTinDuyet.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1855,7 +1867,7 @@ export function AppShell() {
               <div
                 key={t.id}
                 role="status"
-                onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
+                onClick={() => { t.bam?.(); setToasts((prev) => prev.filter((x) => x.id !== t.id)); }}
                 style={{
                   padding: "10px 14px", borderRadius: 10, cursor: "pointer",
                   color: "#fff", fontSize: 13, fontWeight: 600, lineHeight: 1.35,

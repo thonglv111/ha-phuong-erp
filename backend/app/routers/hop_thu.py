@@ -68,6 +68,14 @@ def dong_hang(task_id: str, db: Db, user: CurrentUser) -> dict:
     return {"items": ds}
 
 
+@router.get("/dong")
+def mot_dong(db: Db, user: CurrentUser, authz: Authz, viec: str | None = None, tin: str | None = None) -> dict:
+    ra = hop_thu.mot_dong(db, authz, user, viec=viec, tin=tin)
+    if ra is None:
+        raise HTTPException(status_code=404, detail="Không có việc này trong hộp thư của bạn.")
+    return ra
+
+
 @router.get("/viec/{task_id}/ket-qua")
 def ket_qua_viec(task_id: str, db: Db, user: CurrentUser) -> dict:
     ra = hop_thu.ket_qua_viec(db, user, task_id)

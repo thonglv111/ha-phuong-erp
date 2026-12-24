@@ -6,6 +6,7 @@ import { authed } from "../api/client";
 import { hopThuApi } from "../api/hopThu";
 import { khoiPhucDuyet } from "./duyet/HoanDuyet";
 import { nhacHopThu, useDemHopThu } from "../lib/demHopThu";
+import { moHopThu, type DichHopThu } from "../lib/moHopThu";
 import { navCuaKenh } from "../lib/thongBaoMan";
 import type { NavParams } from "./AppShell";
 import { Icon } from "./Icons";
@@ -21,6 +22,8 @@ interface ChuongDong {
   luc: string;
   chua_xem: boolean;
   dich: { kenh: string | null; nav: string | null; params: Record<string, unknown> };
+  /** Mọi tin gộp vào dòng này (nhắc hạn của cùng một việc). */
+  ma_tin?: string[];
 }
 interface ChuongDuLieu {
   chua_xem: number;
@@ -96,11 +99,12 @@ export function ChuongThongBao({ token, onMo }: Props) {
     setMo(false);
     // Tắt ngay trên màn: mọi dòng cùng kênh (hoặc đúng dòng cũ) thành đã xem; số lấy lại từ máy chủ.
     setDong((ds) => ds && ds.map((x) =>
-      (d.nguon === "cu" ? x.khoa === d.khoa : x.nguon === "moi" && x.dich.kenh === d.dich.kenh)
+      (d.nguon === "cu" || d.dich.kenh === "duyet" ? x.khoa === d.khoa : x.nguon === "moi" && x.dich.kenh === d.dich.kenh)
         ? { ...x, chua_xem: false } : x));
-    // Tin duyệt đọc riêng từng dòng (không tắt cả kênh) và mở ở Hộp thư.
+    // Tin duyệt đọc riêng từng dòng (không tắt cả kênh) và mở đúng việc ở Hộp thư.
     if (d.dich.kenh === "duyet") {
-      void hopThuApi.daDoc(token, [`moi:${d.id}`]).catch(() => {}).finally(nhacChuong);
+      void hopThuApi.daDoc(token, d.ma_tin ?? [`moi:${d.id}`]).catch(() => {}).finally(nhacChuong);
+      moHopThu(d.dich.params as DichHopThu);
       onMo("hop-thu");
       return;
     }
