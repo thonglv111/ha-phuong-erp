@@ -12,6 +12,7 @@ from app.models.duyet import DuyetLuongBan, DuyetLuot, DuyetViec
 from app.models.role import SCOPE_ALL
 from app.models.user import User
 from app.services.duyet import dang_ky, may
+from app.services.duyet.chung import GIO_VN
 from app.services.duyet.dang_ky import CotDong, TruongDuyet
 from tests.thong_bao_helpers import dang_nhap, phong_id, tao_nguoi
 
@@ -158,6 +159,23 @@ def test_luu_luong_phien_ban_va_nhat_ky(w):
     mot = _goi(w, "GET", f"/types/{LOAI}/log?limit=3", w.h_qt)
     hai = _goi(w, "GET", f"/types/{LOAI}/log?limit=3&cursor={mot['meta']['nextCursor']}", w.h_qt)
     assert [d["id"] for d in mot["data"] + hai["data"]] == [d["id"] for d in nk["data"]]
+
+    def loc(q):
+        return [d["id"] for d in _goi(w, "GET", f"/types/{LOAI}/log?{q}", w.h_qt)["data"]]
+
+    tat_ca = [d["id"] for d in nk["data"]]
+    ban, tat = [i for i in tat_ca if i[0] == "v"], [i for i in tat_ca if i[0] == "a"]
+    assert loc("kinds=flow") == ban and loc("kinds=active") == tat and loc("kinds=flow,active") == tat_ca
+    assert loc("kinds=parameters") == []
+    assert loc(f"actorId={w.qt}") == tat_ca and loc(f"actorId={w.a}") == []
+    nay = datetime.now(GIO_VN).date()
+    assert loc(f"from={nay}&to={nay}") == tat_ca
+    assert loc(f"from={nay + timedelta(days=1)}") == [] and loc(f"to={nay - timedelta(days=1)}") == []
+    trang = _goi(w, "GET", f"/types/{LOAI}/log?kinds=flow&limit=1", w.h_qt)
+    assert trang["data"][0]["changes"] is not None  # bản 2 vẫn so với bản 1 khi đã lọc
+    sau = _goi(w, "GET", f"/types/{LOAI}/log?kinds=flow&limit=1&cursor={trang['meta']['nextCursor']}", w.h_qt)
+    assert [d["id"] for d in sau["data"]] == ban[1:] and sau["meta"]["nextCursor"] is None
+    _goi(w, "GET", f"/types/{LOAI}/log?kinds=sai", w.h_qt, 400)
     with SessionLocal() as db:
         assert {"duyet_luong_sua", "duyet_luong_bat"} <= set(db.scalars(select(AuditLog.action)))
 
@@ -446,6 +464,17 @@ def test_ket_vi_khong_con_o_phong_nao_va_nguoi_goi_y_khi_thay(w):
     _gui(w, 3)
     xem = _goi(w, "GET", f"/admin/replaceApprover/preview?fromUserId={w.a}", w.h_qt)
     assert xem["peers"] == [{"id": str(w.b), "name": "api_b"}]
+
+
+def test_goi_y_luot_ket_noi_ro_buoc(w):
+    _luu(w, _so_do(w.a))
+    _gui(w, 1)
+    _gui(w, 2)
+    with SessionLocal() as db:
+        db.get(User, w.a).department_id = None
+        db.commit()
+    goi_y = _goi(w, "GET", "/runs/counts", w.h_qt)["hint"]
+    assert (goi_y["type"], goi_y["code"], goi_y["node"], goi_y["count"], goi_y["of"]) == (LOAI, "noUnit", "s0", 2, 2)
 
 
 def test_doc_dong_bat_buoc_loai_tu_viet():

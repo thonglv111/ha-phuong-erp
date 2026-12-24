@@ -154,8 +154,10 @@ def trang_thai(type: str, _u: Doc):
 
 
 @router.get("/types/{type}/log")
-def nhat_ky(type: str, db: Db, _u: Doc, cursor: str | None = None, limit: int = 30):
-    return cau_hinh.nhat_ky(db, type, cursor, limit)
+def nhat_ky(type: str, db: Db, _u: Doc, cursor: str | None = None, limit: int = 30,
+            actorId: str | None = None, kinds: str | None = None, tu: date | None = Query(None, alias="from"),
+            den: date | None = Query(None, alias="to")):
+    return cau_hinh.nhat_ky(db, type, cursor, limit, nguoi_id=actorId, tu=tu, den=den, cac_loai=kinds)
 
 
 @router.post("/types/{type}/resolve")

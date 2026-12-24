@@ -395,14 +395,14 @@ def dem_luot_chay(db: Session) -> dict:
     repo, bat = DuyetRepository(db), loai_dang_bat()
     ds = repo.trang_luot(loai=list(bat), dang_chay=True, limit=_QUET_KET)
     xet = _Xet(repo, ds)
-    nhom: dict[tuple[str, str, str], int] = {}
+    nhom: dict[tuple[str, str, str, str], int] = {}
     ket = [(x, k) for x in ds if (k := xet.ket(x))]
     for x, k in ket:
-        khoa = (x.loai, k["code"], k["title"])
+        khoa = (x.loai, k["code"], x.anh_chup["levels"][k["level"]]["node"], k["title"])
         nhom[khoa] = nhom.get(khoa, 0) + 1
     hint = None
     if nhom and (dau := max(nhom, key=nhom.get)) and nhom[dau] > 1:
-        hint = {"type": dau[0], "code": dau[1], "title": dau[2], "count": nhom[dau], "of": len(ket)}
+        hint = {"type": dau[0], "code": dau[1], "node": dau[2], "title": dau[3], "count": nhom[dau], "of": len(ket)}
     return {"waiting": repo.dem_luot_dang_chay(list(bat)), "stuck": len(ket),
             "stuckCapped": len(ds) >= _QUET_KET, "hint": hint}
 

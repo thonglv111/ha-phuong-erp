@@ -163,12 +163,20 @@ export interface RunRow {
   stuck: { code: StuckCode; level: number; title: string; since: string | null } | null;
 }
 export interface RunsPage { items: readonly RunRow[]; nextCursor: string | null }
+/** Lý do kẹt gặp nhiều nhất (từ 2 lượt); `node` là bước trên sơ đồ để nút "Sửa bước này" mở đúng chỗ. */
+export interface RunHint { type: string; code: StuckCode; node: string; title: string; count: number; of: number }
+
 export interface RunCounts {
   waiting: number;
   stuck: number;
   stuckCapped?: boolean;
-  hint?: unknown;
+  hint?: RunHint | null;
 }
+
+export type LogKind = "flow" | "active" | "parameters";
+
+/** Lọc nhật ký ở máy chủ; `from`, `to` là ngày giờ Việt Nam `YYYY-MM-DD`, tính cả hai đầu. */
+export interface LocNhatKy { cursor?: string; actorId?: string; from?: string; to?: string; kinds?: string }
 
 export interface RunDetail {
   run: RunRow;
@@ -269,8 +277,8 @@ export const duyetApi = {
   version: (t: string, type: string, v: number) => lay<VersionDetail>(`${loai(type)}/flowVersions/${v}`, t),
   samples: (t: string, type: string) => lay<SampleDoc[]>(`${loai(type)}/sampleDocuments?limit=5`, t),
   states: (t: string, type: string) => lay<TrangThaiLoai>(`${loai(type)}/states`, t),
-  log: (t: string, type: string, cursor?: string) =>
-    goi<LogPage>(`${loai(type)}/log${query({ limit: 30, cursor })}`, t),
+  log: (t: string, type: string, cursor?: string, loc: Omit<LocNhatKy, "cursor"> = {}) =>
+    goi<LogPage>(`${loai(type)}/log${query({ limit: 30, cursor, ...loc })}`, t),
   trial: async (
     t: string,
     type: string,

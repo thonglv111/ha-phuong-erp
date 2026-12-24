@@ -5,6 +5,7 @@ Hình dạng trả về theo `frontend/src/api/duyet.ts`. Không hàm nào tự 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date, datetime
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -15,7 +16,7 @@ from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.duyet_repo import DuyetRepository
 from . import so_do, so_sanh
 from .che import truong_ra
-from .chung import bay_gio, dong_con_tro, iso, loai_cua, loai_dang_bat, ma_so, xem_duoc
+from .chung import GIO_VN, bay_gio, dong_con_tro, iso, loai_cua, loai_dang_bat, ma_so, utc, xem_duoc
 from .dang_ky import BanGhiDuyet, LoaiDuyet, LoiDuyet, gia_tri_du
 from .nguon import ToChuc
 
@@ -249,7 +250,16 @@ def mot_phien_ban(db: Session, khoa: str, so: int) -> dict:
             "refs": _refs(repo, b.so_do, loai)}
 
 
-def nhat_ky(db: Session, khoa: str, con_tro: str | None, limit: int) -> dict:
+#: `kinds` của nhật ký → loại dòng. SVN chưa ghi nhật ký tham số nên `parameters` không có dòng nào.
+_LOAI_DONG = {"flow": "flowVersion", "active": "flowActive", "parameters": "parameters"}
+
+
+def nhat_ky(db: Session, khoa: str, con_tro: str | None, limit: int, *, nguoi_id: str | None = None,
+            tu: date | None = None, den: date | None = None, cac_loai: str | None = None) -> dict:
+    """Lọc theo người làm, ngày giờ Việt Nam (tính cả hai đầu) và loại dòng, rồi mới cắt trang."""
+    chon = [k for k in (cac_loai or "").split(",") if k]
+    if any(k not in _LOAI_DONG for k in chon):
+        raise LoiDuyet("INVALID_KINDS", "Loại dòng nhật ký không hợp lệ.", 400)
     repo = DuyetRepository(db)
     co, ds = _cac_ban(repo, khoa)
     to_chuc = ToChuc(repo, bay_gio())
@@ -267,6 +277,15 @@ def nhat_ky(db: Session, khoa: str, con_tro: str | None, limit: int) -> dict:
         "active": k.gia_tri == "1",
     }) for k in (repo.nhat_ky(co.id) if co else [])]
     ra = [x[3] for x in sorted(dong, key=lambda x: (x[0], x[1], x[2]), reverse=True)]
+    if chon:
+        ra = [x for x in ra if x["kind"] in {_LOAI_DONG[k] for k in chon}]
+    if nguoi_id:
+        ra = [x for x in ra if x["actor"] and x["actor"]["id"] == nguoi_id]
+    if tu or den:
+        def ngay(x: dict) -> date:
+            return utc(datetime.fromisoformat(x["at"])).astimezone(GIO_VN).date()
+
+        ra = [x for x in ra if (not tu or ngay(x) >= tu) and (not den or ngay(x) <= den)]
     bat_dau = next((i + 1 for i, x in enumerate(ra) if x["id"] == con_tro), 0)
     limit = max(1, min(limit, 100))
     trang = ra[bat_dau:bat_dau + limit]
