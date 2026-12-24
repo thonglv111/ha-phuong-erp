@@ -296,9 +296,9 @@ Tệp: tạo `backend/app/models/phan_viec.py`, `backend/app/repositories/phan_v
 
 Chuẩn: `server/assignment/*`, `.agents/rules/assignment.md`, `docs/design/assignment.md`, `tests/server/{assignment,work-steps,work-receivers,receivers-heads}.test.ts`.
 
-- [ ] I1. Bảng `phan_viec_khau` (bật, hạn chia, hạn làm, số bản), `phan_viec_khau_ban`, `phan_viec_nhan` (loại chứng từ, vai, cách, người), `phan_viec` theo hai migration gốc, migration và DB_SCHEMA.
-- [ ] I2. `khau.py`: mười khâu ở thiết kế, mỗi khâu một hàm `do_con_lai(db, ids)` gọi đúng hàm hàng chờ đang có. Test so: với cùng dữ liệu, tổng còn lại bằng màn hàng chờ cũ.
-- [ ] I3. `may.py`: sinh việc khi nguồn tới trạng thái, cập nhật còn lại, tự xong, mở lại, chia, nhận, tự làm, trả lại, chia theo món, thu lại; nguồn hủy thì việc hủy; người nghỉ việc thì về hàng; hai người nhận cùng lúc thì
+- [x] I1. Bảng `phan_viec_khau` (bật, hạn chia, hạn làm, số bản), `phan_viec_khau_ban`, `phan_viec_nhan` (loại chứng từ, vai, cách, người), `phan_viec` theo hai migration gốc, migration và DB_SCHEMA.
+- [x] I2. `khau.py`: mười khâu ở thiết kế, mỗi khâu một hàm `do_con_lai(db, ids)` gọi đúng hàm hàng chờ đang có. Test so: với cùng dữ liệu, tổng còn lại bằng màn hàng chờ cũ.
+- [x] I3. `may.py`: sinh việc khi nguồn tới trạng thái, cập nhật còn lại, tự xong, mở lại, chia, nhận, tự làm, trả lại, chia theo món, thu lại; nguồn hủy thì việc hủy; người nghỉ việc thì về hàng; hai người nhận cùng lúc thì
   một người được. Lập lệnh sản xuất dùng người được giao sẵn có.
 - [ ] I4. API theo mục Endpoints của `assignment.md`, tiền tố `/api/phan-viec`; điền `work`, `pending`, `next` cho đường đi của gói A. Danh sách không tăng số câu SQL theo số dòng. Test quyền: việc người khác là 404.
 - [ ] I5. SSE, chuông, nhắc hạn trong lượt quét của gói A.
@@ -311,6 +311,7 @@ Chuẩn: ảnh `chu-04`; `client/pages/work/{mine-table,unit-table,item-drawer,a
 
 - [ ] J1. Việc của tôi. J2. Việc phòng và chọn người. J3. Ngăn một việc, chia theo món, trả lại. J4. Nút Làm mở đúng màn lập, điền sẵn, có dải việc trên phiếu cho cả mười khâu.
 - [ ] J5. Khai người nhận ở vai trò, hạn ở tab Phân việc. J6. Khổ 1024 và 390 dạng thẻ.
+- [ ] J6b. Hộp thư có cả dòng việc được giao và việc đang chờ mình chia hay nhận, bấm mở ngăn một việc (`?workItem=`), đúng như `.agents/rules/inbox.md` của qt-mold. Phiên C làm sau C5; phiên B chỉ làm I5 và J5.
 
 Đạt khi: đi trọn bằng chuột từ đơn mua duyệt xong tới Nhận hàng rồi Ghi hóa đơn mua qua ba người, mỗi người chỉ mở Công việc.
 
