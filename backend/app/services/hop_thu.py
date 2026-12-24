@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from ..models.user import User
 from ..realtime import hub
 from ..repositories.duyet_repo import DuyetRepository
 from ..repositories.hop_thu_repo import HopThuRepository, Moc
@@ -219,6 +220,26 @@ def dong_hang(db: Session, user, chu: str) -> list[dict] | None:
         return None
     _repo, _v, loai, obj = tim
     return [{"id": str(d["id"]), "ten": str(d.get("ten") or "")} for d in loai.dong(db, obj)]
+
+
+def ket_qua_viec(db: Session, user, ma_viec: str) -> dict | None:
+    """Việc của chính mình đã đi tới đâu: ai quyết bước đó, duyệt hay trả, lúc nào. Người bấm sau cần
+    biết điều này; trình duyệt cũng hỏi nó trước khi gửi lại một lần duyệt chưa có câu trả lời."""
+    repo = DuyetRepository(db)
+    v = repo.viec(int(ma_viec)) if ma_viec.isdigit() else None
+    if v is None or v.nguoi_id != user.id:
+        return None
+    da = [x for x in repo.viec_cua_luot(v.luot_id)
+          if x.buoc == v.buoc and x.trang_thai in ("approved", "rejected") and not x.tu_dong]
+    cuoi = max(da, key=lambda x: (x.quyet_luc is not None, x.quyet_luc, x.id)) if da else None
+    nguoi = db.get(User, cuoi.nguoi_id) if cuoi else None
+    return {
+        "status": v.trang_thai,
+        "action": cuoi.trang_thai if cuoi else None,
+        "by": (nguoi.name or nguoi.username) if nguoi else None,
+        "byMe": bool(cuoi and cuoi.nguoi_id == user.id),
+        "at": iso(cuoi.quyet_luc) if cuoi and cuoi.quyet_luc else None,
+    }
 
 
 def chung_tu_cua_tin(db: Session, user, tin_id: int) -> dict | None:

@@ -68,6 +68,14 @@ def dong_hang(task_id: str, db: Db, user: CurrentUser) -> dict:
     return {"items": ds}
 
 
+@router.get("/viec/{task_id}/ket-qua")
+def ket_qua_viec(task_id: str, db: Db, user: CurrentUser) -> dict:
+    ra = hop_thu.ket_qua_viec(db, user, task_id)
+    if ra is None:
+        raise HTTPException(status_code=404, detail="Không có việc này trong danh sách của bạn.")
+    return ra
+
+
 @router.get("/tin/{notice_id}/chung-tu")
 def chung_tu_cua_tin(notice_id: int, db: Db, user: CurrentUser) -> dict:
     """Chứng từ mà một tin kết quả duyệt nói tới. Chỉ người nhận tin đọc được."""

@@ -91,6 +91,15 @@ export interface ChungTuCuaTin {
   lines: { id: string; ten: string }[];
 }
 
+/** Việc của mình đã đi tới đâu: ai quyết bước đó, duyệt hay trả, lúc nào. */
+export interface KetQuaViec {
+  status: string;
+  action: "approved" | "rejected" | null;
+  by: string | null;
+  byMe: boolean;
+  at: string | null;
+}
+
 export type CheDoDuyet = "waiting" | "sent" | "handled";
 
 /** Một dòng của bảng Công việc › Duyệt. Chế độ "Tôi đã gửi" có `runId`, hai chế độ kia có `taskId`. */
@@ -162,6 +171,8 @@ export const hopThuApi = {
 
   /** Chứng từ mà một tin kết quả duyệt nói tới. */
   chungTu: (token: string, tinId: string) => goi<ChungTuCuaTin>(token, `${P}/tin/${encodeURIComponent(tinId)}/chung-tu`),
+  ketQuaViec: (token: string, taskId: string) =>
+    goi<KetQuaViec>(token, `${P}/viec/${encodeURIComponent(taskId)}/ket-qua`),
   bang: (token: string, loc: LocBang) =>
     goi<TrangBang>(token, `${P}/duyet${thamSo(loc)}`),
   rutLai: (token: string, type: string, id: string) =>

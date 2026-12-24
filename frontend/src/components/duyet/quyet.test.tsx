@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import type { VongDuyet } from "../../api/duyet";
 import { duyetViecApi, type ChiTietViec } from "../../api/duyetViec";
+import { hopThuApi } from "../../api/hopThu";
 import { SU_KIEN_TOAST } from "../../lib/toastNoi";
 import { chuDauTen } from "./ChuoiNguoi";
 import { oTuVong } from "./DaiQuaAi";
@@ -91,10 +92,11 @@ describe("duyệt chờ 5 giây", () => {
     vi.useFakeTimers();
     const nhieu = vi.spyOn(duyetViecApi, "nhieu")
       .mockResolvedValue({ done: ["21"], failed: [{ taskId: "22", message: "Trần Quốc Hưng đã quyết việc này." }] });
+    vi.spyOn(hopThuApi, "ketQuaViec").mockRejectedValue(new ApiError("Không có việc này.", 404));
     act(() => duyetSau5Giay("t", [{ taskId: "21", tieuDe: "Đơn B" }, { taskId: "22", tieuDe: "Đơn C" }]));
     await act(async () => { await vi.advanceTimersByTimeAsync(CHO_HOAN_TAC_MS + 10); });
     expect(nhieu).toHaveBeenCalledWith("t", ["21", "22"]);
-    expect(toast).toContain("Không duyệt được Đơn C. Trần Quốc Hưng đã quyết việc này.");
+    expect(document.body.textContent).toContain("Không duyệt được Đơn CTrần Quốc Hưng đã quyết việc này.");
   });
 
   it("rời trang thì gửi ngay", () => {
@@ -145,6 +147,8 @@ describe("thanh quyết", () => {
     const lam = vi.spyOn(duyetViecApi, "lam").mockRejectedValue(
       new ApiError("Lê Thị Thanh đã quyết việc này.", 409, { code: "TASK_NOT_PENDING" }),
     );
+    vi.spyOn(hopThuApi, "ketQuaViec").mockResolvedValue(
+      { status: "notNeeded", action: "approved", by: "Lê Thị Thanh", byMe: false, at: null });
     const doi = vi.fn();
     render(<ThanhQuyet token="t" viec={viec({ taskId: "51" })} dong={[{ id: "7", ten: "Giấy C300" }]} onThayDoi={doi} />);
     fireEvent.click(screen.getByRole("button", { name: "Trả lại" }));
@@ -156,7 +160,9 @@ describe("thanh quyết", () => {
     fireEvent.change(screen.getByRole("textbox", { name: /Vì sao/ }), { target: { value: "sai giá" } });
     await act(async () => { gui(); });
     expect(lam).toHaveBeenCalledWith("t", "51", "reject", { reason: "sai giá", lineIds: ["7"] });
-    expect(toast).toContain("Lê Thị Thanh đã quyết việc này.");
+    // Hộp vẫn mở cùng lý do đã gõ, và nói ai đã quyết.
+    expect(screen.getByText("Lê Thị Thanh đã duyệt việc này.")).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: /Vì sao/ }) as HTMLTextAreaElement).value).toBe("sai giá");
     expect(doi).toHaveBeenCalled();
   });
 });

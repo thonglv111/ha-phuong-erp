@@ -1,7 +1,7 @@
 // Người duyệt làm gì trên một việc: ô ý kiến, Thêm (bốn mục), Trả lại, Duyệt, Duyệt và sang việc kế tiếp.
 // Theo `decision-bar.tsx` của qt-mold. Duyệt đi qua `HoanDuyet` (chờ 5 giây), việc khác gửi ngay.
 // Máy chủ quyết nút nào hiện (`viec.actions`); người không giữ việc không thấy nút.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowRightLeft, Check, ChevronsRight, MessageCircleQuestion, MoreHorizontal, Undo2, UserPlus, Users, X,
 } from "lucide-react";
@@ -9,11 +9,13 @@ import {
 import { ApiError } from "../../api/client";
 import { maLoiDuyet } from "../../api/duyet";
 import { duyetViecApi, type ChiTietViec, type HanhDong, type ONhap, type ThanLamViec } from "../../api/duyetViec";
+import { hopThuApi } from "../../api/hopThu";
 import { phatToast } from "../../lib/toastNoi";
 import { ChonGio } from "../ChonNgay";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { PopoverO } from "../PopoverO";
 import { Select } from "../Select";
+import { cauDaQuyet } from "./daQuyet";
 import { duyetSau5Giay, useDangChoDuyet } from "./HoanDuyet";
 import { CHU_CHON_NGUOI, HopChonNguoi, type ViecChonNguoi } from "./HopChonNguoi";
 import { chuQuyet } from "./duongDi";
@@ -89,6 +91,17 @@ function Thanh({
   const [dangGui, setDangGui] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
   const daBam = useDangChoDuyet().has(viec.taskId);
+  // Người khác quyết trong lúc mình đang gõ: chữ đã gõ vẫn nằm đó tới khi người dùng đọc xong và bỏ.
+  const biVuot = viec.status === "notNeeded";
+  const [aiQuyet, setAiQuyet] = useState<string | null>(null);
+  useEffect(() => {
+    if (!biVuot) return;
+    let song = true;
+    hopThuApi.ketQuaViec(token, viec.taskId)
+      .then((k) => { if (song) setAiQuyet(cauDaQuyet(k)); })
+      .catch(() => {});
+    return () => { song = false; };
+  }, [token, viec.taskId, biVuot]);
 
   const { actions } = viec;
   const hoiYKien = actions.answer;
@@ -99,7 +112,8 @@ function Thanh({
   const coQuyet = actions.approve || actions.reject || hoiYKien || them.length > 0;
   const day = kieu === "day";
   // Đã bấm Duyệt: thanh Hoàn tác nói thay, chân chỉ còn nút đứng trước (nếu có).
-  if ((!coQuyet || daBam) && !truoc) return null;
+  const conChu = biVuot && yKien.trim() !== "";
+  if ((!coQuyet || daBam) && !truoc && !traLai && !conChu && !aiQuyet) return null;
 
   /** Gửi ngay một việc khác Duyệt. Trả true khi đã xong. */
   async function gui(hanhDong: HanhDong, than: ThanLamViec, xong: string): Promise<boolean> {
@@ -113,14 +127,17 @@ function Thanh({
       return true;
     } catch (e) {
       const cau = e instanceof ApiError ? e.message : "Chưa thực hiện được. Thử lại.";
-      // Người khác quyết trước, hoặc việc đã đổi: nói rõ rồi hiện tình trạng mới.
+      // Người khác quyết trước: nói rõ ai và lúc nào. Hộp đang mở thì giữ nguyên cùng chữ đã gõ.
       if (maLoiDuyet(e) === "TASK_NOT_PENDING") {
-        phatToast(cau, "warn");
+        const ai = await hopThuApi.ketQuaViec(token, viec.taskId).then(cauDaQuyet).catch(() => null);
+        setLoi(ai ?? cau);
+        if (hanhDong === "answer") phatToast(ai ?? cau, "warn");
         onThayDoi?.();
-        return true;
+        return false;
       }
-      setLoi(cau);
-      if (hanhDong === "answer") phatToast(cau, "warn");
+      const loiCau = e instanceof ApiError && e.status === 0 ? `Chưa gửi được. ${cau}` : cau;
+      setLoi(loiCau);
+      if (hanhDong === "answer") phatToast(loiCau, "warn");
       return false;
     } finally {
       setDangGui(false);
@@ -182,6 +199,20 @@ function Thanh({
   return (
     <div className={`dy-quyet dy-quyet--${kieu}`} role="group" aria-label="Quyết định của bạn">
       {day && !daBam && (actions.approve || actions.reject || hoiYKien) && oGo}
+      {(aiQuyet || conChu) && (
+        <div className="dy-quyet__vuot" role="alert">
+          {aiQuyet && <p>{aiQuyet}</p>}
+          {conChu && (
+            <>
+              <label className="dy-quyet__o">
+                <span>Ý kiến bạn đang gõ, chưa gửi</span>
+                <textarea className="input dy-quyet__chu" rows={2} readOnly value={yKien} />
+              </label>
+              <button type="button" className="btn btn--secondary" onClick={() => setYKien("")}>Đã đọc, bỏ chữ này</button>
+            </>
+          )}
+        </div>
+      )}
       <div className="dy-quyet__hang">
         {truoc && <span className="dy-quyet__truoc">{truoc}</span>}
         {!daBam && (
@@ -289,7 +320,7 @@ function Thanh({
         yKienSan={yKien.trim()}
         dangGui={dangGui}
         loi={loi}
-        onDong={() => setTraLai(false)}
+        onDong={() => { setTraLai(false); setLoi(null); }}
         onGui={(than) =>
           void gui("reject", than, chu.tuChoi ? "Đã chọn giữ nguyên đơn." : ketThuc ? "Đã từ chối." : "Đã trả lại.").then((ok) => { if (ok) setTraLai(false); })
         }

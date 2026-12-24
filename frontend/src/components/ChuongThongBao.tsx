@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authed } from "../api/client";
 import { hopThuApi } from "../api/hopThu";
+import { khoiPhucDuyet } from "./duyet/HoanDuyet";
 import { nhacHopThu, useDemHopThu } from "../lib/demHopThu";
 import { navCuaKenh } from "../lib/thongBaoMan";
 import type { NavParams } from "./AppShell";
@@ -63,6 +64,9 @@ export function ChuongThongBao({ token, onMo }: Props) {
   const goc = useRef<HTMLDivElement>(null);
   const moRef = useRef(mo);
   moRef.current = mo;
+
+  // Chuông có mặt ở mọi màn sau khi đăng nhập: chỗ hỏi lại những lần duyệt chưa có câu trả lời.
+  useEffect(() => khoiPhucDuyet(token), [token]);
 
   const nap = useCallback(() => {
     if (moRef.current) goi.ds(token).then((r) => setDong(r.dong)).catch(() => {});

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Clock, MoreVertical, X } from "lucide-react";
 
+import { ApiError } from "../../api/client";
+import { maLoiDuyet } from "../../api/duyet";
 import { duyetViecApi, type ChiTietViec } from "../../api/duyetViec";
 import {
   hopThuApi, type CheDoDuyet, type DongBang, type TrangBang, type VuongDuyet,
@@ -11,7 +13,8 @@ import { useAuth } from "../../auth/useAuth";
 import type { NavParams } from "../../components/AppShell";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { AnhNguoi, ChuoiNguoi } from "../../components/duyet/ChuoiNguoi";
-import { duyetSau5Giay, useDangChoDuyet, useKhiDuyetXong } from "../../components/duyet/HoanDuyet";
+import { cauDaQuyet } from "../../components/duyet/daQuyet";
+import { baoChuaGui, duyetSau5Giay, useDangChoDuyet, useKhiDuyetXong } from "../../components/duyet/HoanDuyet";
 import { HopDuyetNhieu } from "../../components/duyet/HopDuyetNhieu";
 import { HopTraLai, type DongCanSua } from "../../components/duyet/HopTraLai";
 import { EmptyState } from "../../components/EmptyState";
@@ -208,7 +211,9 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
         setXem(mot);
       } else duyetSau5Giay(token, [{ taskId: mot.taskId!, tieuDe: tenDong(mot) }]);
     } catch (e) {
-      phatToast(loiCua(e), "warn");
+      const mot = viec.length === 1 ? viec[0]! : null;
+      if (mot && baoChuaGui(token, { taskId: mot.taskId!, tieuDe: tenDong(mot) }, e)) return;
+      phatToast(e instanceof ApiError && e.status === 0 ? `Chưa gửi được. ${loiCua(e)}` : loiCua(e), "warn");
     }
   }
 
@@ -518,7 +523,16 @@ export function CongViecPage({ onMo }: { onMo: (nav: string, params?: NavParams)
                 setTra(null);
                 nhacHopThu();
               })
-              .catch((e: unknown) => setLoiGui(loiCua(e)))
+              .catch(async (e: unknown) => {
+                // Người khác quyết trước: hộp và lý do đã gõ giữ nguyên, nói rõ ai và lúc nào.
+                if (maLoiDuyet(e) === "TASK_NOT_PENDING") {
+                  const ai = await hopThuApi.ketQuaViec(token, tra.viec.taskId).then(cauDaQuyet).catch(() => null);
+                  setLoiGui(ai ?? loiCua(e));
+                  nhacHopThu();
+                  return;
+                }
+                setLoiGui(e instanceof ApiError && e.status === 0 ? `Chưa gửi được. ${loiCua(e)}` : loiCua(e));
+              })
               .finally(() => setDangGui(false));
           }}
         />

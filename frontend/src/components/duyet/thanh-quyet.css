@@ -41,3 +41,8 @@
   .dy-quyet__truoc > * { width: 100%; }
   .dy-quyet__ke { flex-basis: 100% !important; }
 }
+
+/* Người khác đã quyết trong lúc mình đang gõ. */
+.dy-quyet__vuot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
+.dy-quyet__vuot > p { margin: 0; color: var(--tt-cam-fg); }
+.dy-quyet__vuot .dy-quyet__o { align-self: stretch; }
