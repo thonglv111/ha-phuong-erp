@@ -14,7 +14,7 @@ import { Chip, ngayGio, useTai } from "../chung";
 import type { NguCanh } from "./BangCauHinh";
 import { taoMoTa, type TenGoi } from "./chu";
 import { SoDo } from "./SoDo";
-import { cauThayDoi } from "./thayDoi";
+import { canSoDo, cauThayDoi, keTheoNhanh } from "./thayDoi";
 
 const DAU: Record<ChangeOp, "them" | "bo" | "doi"> = { add: "them", remove: "bo", change: "doi" };
 const TEN_DAU: Record<ChangeOp, string> = { add: "thêm", remove: "bỏ", change: "đổi" };
@@ -87,7 +87,7 @@ export function NhatKy({ nc, onDung }: { nc: NguCanh; onDung: () => void }) {
           l.first ? <span>Bản đầu tiên có {l.steps ?? 0} bước</span>
             : l.changes?.length ? (
               <ul>
-                {l.changes.map((c, i) => <li key={i} className={`is-${DAU[c.op]}`}>{cauThayDoi(c, nc.truong)}</li>)}
+                {l.changes.map((c, i) => <li key={i} className={`is-${DAU[c.op]}`}><CauThayDoi c={c} nc={nc} version={l.version!} /></li>)}
                 {l.more ? <li className="qtl__phu">và {l.more} thay đổi nữa</li> : null}
               </ul>
             ) : <span className="qtl__phu">Không đổi gì trên sơ đồ</span>
@@ -133,6 +133,21 @@ export function NhatKy({ nc, onDung }: { nc: NguCanh; onDung: () => void }) {
           : <p className="qtl__phu qtl__nk-trong">Chọn một bản ở bên trái để xem.</p>}
       </div>
     </div>
+  );
+}
+
+/** Một câu thay đổi; thêm hay bỏ cả chỗ rẽ thì kể từng nhánh một dòng (cần sơ đồ của bản còn chỗ rẽ đó). */
+function CauThayDoi({ c, nc, version, graph }: { c: FlowChange; nc: NguCanh; version: number; graph?: FlowGraph }) {
+  const can = c.op === "remove" ? version - 1 : version;
+  const tai = useTai<VersionDetail>(!graph && canSoDo(c) ? `ban:${nc.loai}:${can}` : null,
+    () => duyetApi.version(nc.token, nc.loai, can));
+  const ke = keTheoNhanh(c, graph ?? tai.data?.graph, nc.truong, nc.ten);
+  if (!ke) return <>{cauThayDoi(c, nc.truong)}</>;
+  return (
+    <>
+      {ke.dau}
+      {ke.nhanh.map((n) => <span key={n} className="qtl__nk-nhanh">{n}</span>)}
+    </>
   );
 }
 
@@ -231,7 +246,7 @@ function Ban({ nc, version, soVoi, onSo, onDong }: {
                     <ul>
                       {cap.doi.map((c, i) => (
                         <li key={i} className={`is-${DAU[c.op]}`}>
-                          <button type="button" onClick={() => tim(c)}>{cauThayDoi(c, nc.truong)}</button>
+                          <button type="button" onClick={() => tim(c)}><CauThayDoi c={c} nc={nc} version={version} graph={cap.gop.graph} /></button>
                         </li>
                       ))}
                     </ul>

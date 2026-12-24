@@ -6,81 +6,13 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { duyetApi, type TrangThaiLoai } from "../../../api/duyet";
 import { EmptyState } from "../../../components/EmptyState";
 import { Chip, useTai, type SacChip } from "../chung";
-
-const RONG = 168;
-const CAO = 40;
-const HANG = 104;
-const COT = 184;
-const LAN = 96;
-
-interface Canh { tu: string; den: string; chu: string }
-
-/** Xếp hàng: trạng thái đầu ở trên, mỗi bước đi tới xuống thêm một hàng; bước quay lại đi làn bên trái,
- *  bước nhảy cóc đi làn bên phải. */
-function xep(d: TrangThaiLoai) {
-  const canh: Canh[] = [];
-  for (const m of d.moves) {
-    const cu = canh.find((c) => c.tu === m.from && c.den === m.to);
-    if (cu) cu.chu = `${cu.chu} / ${m.label}`;
-    else canh.push({ tu: m.from, den: m.to, chu: m.label });
-  }
-  // Cạnh quay lại là cạnh trỏ về một trạng thái đang nằm trên đường đang đi.
-  const lui = new Set<Canh>();
-  const dang = new Set<string>();
-  const xong = new Set<string>();
-  const di = (k: string) => {
-    if (xong.has(k)) return;
-    dang.add(k);
-    for (const c of canh.filter((x) => x.tu === k)) {
-      if (dang.has(c.den)) lui.add(c);
-      else di(c.den);
-    }
-    dang.delete(k);
-    xong.add(k);
-  };
-  d.states.forEach((s) => di(s.key));
-  const hang = new Map<string, number>(d.states.map((s) => [s.key, 0]));
-  for (let lap = 0; lap < d.states.length; lap += 1) {
-    for (const c of canh) {
-      if (!lui.has(c)) hang.set(c.den, Math.max(hang.get(c.den) ?? 0, (hang.get(c.tu) ?? 0) + 1));
-    }
-  }
-  const theoHang: string[][] = [];
-  for (const s of d.states) (theoHang[hang.get(s.key)!] ??= []).push(s.key);
-  const rongNhat = Math.max(...theoHang.map((h) => h?.length ?? 0), 1);
-  const ben = (c: Canh) => (lui.has(c) || hang.get(c.den)! <= hang.get(c.tu)! ? "trai" : hang.get(c.den)! - hang.get(c.tu)! > 1 ? "phai" : null);
-  const trai = canh.filter((c) => ben(c) === "trai");
-  const phai = canh.filter((c) => ben(c) === "phai");
-  const leTrai = trai.length * LAN + 24;
-  const giua = leTrai + (rongNhat * COT) / 2;
-  const cho = new Map<string, { x: number; y: number }>();
-  theoHang.forEach((h, i) => h.forEach((k, j) => cho.set(k, { x: giua + (j - (h.length - 1) / 2) * COT, y: 24 + i * HANG })));
-  const rong = leTrai + rongNhat * COT + phai.length * LAN + 24;
-  const cao = 24 + theoHang.length * HANG;
-
-  const ve = canh.map((c) => {
-    const a = cho.get(c.tu)!;
-    const b = cho.get(c.den)!;
-    const b_ = ben(c);
-    if (!b_) {
-      const mid = b.y - (HANG - CAO) / 2;
-      return { ...c, d: `M${a.x} ${a.y + CAO}V${mid}H${b.x}V${b.y}`, x: b.x, y: mid };
-    }
-    const i = (b_ === "trai" ? trai : phai).indexOf(c);
-    const x = b_ === "trai" ? leTrai - i * LAN - LAN / 2 : leTrai + rongNhat * COT + i * LAN + LAN / 2;
-    const dau = b_ === "trai" ? -1 : 1;
-    const y1 = a.y + CAO / 2 + 8;
-    const y2 = b.y + CAO / 2 - 8;
-    return { ...c, d: `M${a.x + (dau * RONG) / 2} ${y1}H${x}V${y2}H${b.x + (dau * RONG) / 2}`, x, y: (y1 + y2) / 2 };
-  });
-  return { cho, ve, rong, cao };
-}
+import { CAO, RONG, thanhNet, xepTrangThai } from "./xepTrangThai";
 
 export function TrangThai({ token, loai, onLuong }: { token: string; loai: string; onLuong: () => void }) {
   const tai = useTai<TrangThaiLoai>(`trang-thai:${loai}`, () => duyetApi.states(token, loai));
   const [sang, setSang] = useState<string | null>(null);
   const khoi = useRef(new Map<string, HTMLElement>());
-  const so = useMemo(() => (tai.data?.states.length ? xep(tai.data) : null), [tai.data]);
+  const so = useMemo(() => (tai.data?.states.length ? xepTrangThai(tai.data) : null), [tai.data]);
 
   // Thu sơ đồ cho vừa bề ngang, không dưới 70% (hẹp hơn nữa thì cuộn).
   const [ti, setTi] = useState(1);
@@ -117,13 +49,13 @@ export function TrangThai({ token, loai, onLuong }: { token: string; loai: strin
               </marker>
             </defs>
             {so.ve.map((c) => (
-              <path key={`${c.tu}>${c.den}`} d={c.d} fill="none" markerEnd="url(#qtl-tt-mui)"
+              <path key={`${c.tu}>${c.den}`} d={thanhNet(c.diem)} fill="none" markerEnd="url(#qtl-tt-mui)"
                 className={`qtl__duong${sang ? (c.tu === sang ? " is-sang" : " is-mo") : ""}`} />
             ))}
           </svg>
           {so.ve.map((c) => (
             <span key={`${c.tu}>${c.den}`} className={`qtl__tt-chu${sang && c.tu !== sang ? " is-mo" : ""}`}
-              style={{ left: c.x, top: c.y }}>{c.chu}</span>
+              style={{ left: c.nhan.x, top: c.nhan.y }}>{c.chu}</span>
           ))}
           {d.states.map((s) => {
             const o = so.cho.get(s.key)!;

@@ -1,7 +1,7 @@
 // Câu chữ cho từng thay đổi giữa hai bản luồng (`diffFlows`). Chuyển từ `flow/log-words.ts` của qt-mold.
 import type { TruongLoai } from "../../../api/duyet";
-import type { FlowChange } from "../../../lib/so-do-duyet/index.ts";
-import { DICH_TU_CHOI, laNgay, ngayChu, soVi, tenTruong } from "./chu";
+import { indexNodes, rangeOf, type FlowChange, type FlowGraph } from "../../../lib/so-do-duyet/index.ts";
+import { DICH_TU_CHOI, laNgay, ngayChu, soVi, tenNhanh, tenTruong, type TenGoi } from "./chu";
 
 const TEN_CAI_DAT: Record<string, string> = {
   who: "người duyệt", decide: "cách quyết", due: "hạn duyệt", overdue: "cách xử lý khi quá hạn", reject: "nơi trả về",
@@ -33,6 +33,32 @@ function tenNhanhCu(re: FlowChange["in"], khoa: string | undefined, truong: read
 }
 
 const cacBuoc = (ds: readonly string[]) => ds.map((t) => t || "bước chưa đặt tên").join(" và ");
+
+const laThemBoRe = (c: FlowChange) => c.op !== "change" && (c.what === "condition" || c.what === "parallel");
+export const canSoDo = laThemBoRe;
+
+/** Thêm hay bỏ cả một chỗ rẽ thì kể theo nhánh, mỗi nhánh một dòng. `graph` là bản còn chứa chỗ rẽ đó. */
+export function keTheoNhanh(
+  c: FlowChange, graph: FlowGraph | undefined, truong: readonly TruongLoai[], ten: TenGoi,
+): { dau: string; nhanh: string[] } | null {
+  if (!graph || !laThemBoRe(c)) return null;
+  const byId = indexNodes(graph);
+  const re = byId.get(c.node);
+  if (re?.kind !== "condition" && re?.kind !== "parallel") return null;
+  const dong = c.op === "add" ? "Thêm" : "Bỏ";
+  const theo = re.kind === "parallel" ? "nhánh song song"
+    : `chỗ rẽ theo ${re.rule.kind === "ranges" ? tenTruong(truong, re.rule.field) : "điều kiện"}`;
+  const noi = tenNhanhCu(c.in, c.branch, truong);
+  const nhanh = re.branches.map((b, i) => {
+    const buoc = rangeOf(graph, b.next, re.join).flatMap((id) => {
+      const n = byId.get(id);
+      return n?.kind === "step" ? [n.title || "bước chưa đặt tên"] : [];
+    });
+    const dau = re.kind === "condition" ? tenNhanh(re, i, truong, ten) : b.label || `Nhánh ${i + 1}`;
+    return `${dau}: ${buoc.length ? buoc.join(", rồi ") : "không cần duyệt"}`;
+  });
+  return { dau: `${dong} ${theo}${noi ? ` trong nhánh ${noi}` : ""}`, nhanh };
+}
 
 export function cauThayDoi(c: FlowChange, truong: readonly TruongLoai[]): string {
   const ten = c.title || "bước chưa đặt tên";

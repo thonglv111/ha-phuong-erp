@@ -265,14 +265,16 @@ button.qtl__tu-choi:hover { text-decoration: underline; }
 .qtl__nk-loc .seg.is-on { border-color: var(--ink); }
 .qtl__nk > aside > .qtl__nk-loc { padding: 8px 16px; border-bottom: 1px solid var(--rule-soft); }
 .qtl__nk-ds { overflow: auto; flex: 1; }
-.qtl__nk-ds h3 { margin: 0; padding: 4px 16px; font-size: 12px; font-weight: 400; color: var(--ash-2); background: var(--rule-soft); }
+.qtl__nk-ds h3 { margin: 0; padding: 18px 16px 6px; font-size: 12px; font-weight: 400; color: var(--ash-2); background: var(--canvas); }
 .qtl__nk-ds > .btn { margin: 12px 16px; }
 .qtl__nk-dong {
   display: grid; gap: 4px; width: 100%; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--rule-soft);
   background: var(--canvas); font: inherit; font-size: 13px; color: var(--ink); text-align: left;
 }
 button.qtl__nk-dong { cursor: pointer; }
-button.qtl__nk-dong:hover, .qtl__nk-dong.is-chon { background: var(--rule-soft); }
+button.qtl__nk-dong:hover { background: var(--rule-soft); }
+button.qtl__nk-dong.is-chon { background: var(--tt-xanh-bg); }
+.qtl__nk-nhanh { display: block; color: var(--ink); }
 .qtl__nk-dong ul, .qtl__ban-doi ul { display: grid; gap: 4px; margin: 0; padding: 0 0 0 18px; }
 .qtl__nk-dau { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .qtl__nk-dau > :last-child { margin-left: auto; }
