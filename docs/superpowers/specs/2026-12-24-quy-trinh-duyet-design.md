@@ -197,6 +197,8 @@ Từ đó bộ máy có thêm bốn thứ so với bản nháp đầu:
   nay: Bị từ chối, bấm Tạo phiên bản mới.
 - Báo giá vẫn bắt ghi ý kiến khi duyệt, như đã chốt. Thành một ô bật tắt trên bước.
 - Một người đã duyệt ở bước trước thì bước sau tự qua.
+- Bước đặt "Một người duyệt là đủ": ai quyết trước thì theo người đó, một người từ chối hay trả lại là bước đó dừng, như nút Từ chối
+  đang chạy. qt-mold chỉ dừng khi mọi người trong bước đều từ chối. Đủ số người thì giữ cách tính của qt-mold.
 - Hai người cùng bấm: khóa dòng chứng từ rồi khóa dòng lượt duyệt, đọc lại trạng thái dưới khóa. Người sau nhận câu "Nguyễn Văn A đã
   quyết việc này".
 - Người đang hoặc đã giữ việc xem được chứng từ đó kể cả ngoài phạm vi thường ngày, gồm tổng tiền. Giá vốn vẫn theo ô xem giá vốn.
