@@ -128,7 +128,7 @@ def ghi_xac_nhan(db: Session, *, bg: SanXuatBanGiao, user) -> None:
 def ket_qua_cho_ben_nhan(db: Session, *, user, bg, nguon_cv, dich_cv) -> dict:
     """Bàn giao MỚI chờ bên nhận: báo người Xác nhận sản lượng ở tổ ĐÍCH (cùng tổ ⇒ không báo ai).
     Đích là công việc THUÊ GIA CÔNG thì không tổ nào nhận — báo người lập phiếu giao (ô
-    `thue_gia_cong:create`) bằng sự kiện "sẵn sàng giao": Hàng chờ đổi tình trạng không cần F5."""
+    `thue_gia_cong:create`) bằng sự kiện "sẵn sàng giao": màn Thuê gia công hiện nút Mang đi không cần F5."""
     if dich_cv.tgc_viec_id is not None:
         from ...repositories.thue_gia_cong_repo import ThueGiaCongRepository
         from ..thue_gia_cong.thong_tin_lenh import cua_viec

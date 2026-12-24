@@ -146,8 +146,8 @@ def _chia_lai(db: Session, repo: SanXuatSanLuongRepository, *, cv, batch, tot: f
             da_giao = sum(so for _ma, so in phieu)
             if da_giao > sl + _EPS:
                 raise ValueError(
-                    f"Phiếu giao gia công {', '.join(sorted({ma for ma, _so in phieu}))} đã mang đi "
-                    f"{da_giao:g}, phần chia mới chỉ còn {sl:g} — huỷ phiếu giao trước.")
+                    f"Đã mang đi gia công ({', '.join(sorted({ma for ma, _so in phieu}))}) "
+                    f"{da_giao:g}, phần chia mới chỉ còn {sl:g} — huỷ lần mang đi ở màn Thuê gia công trước.")
         if sl <= 0:
             repo.delete(kq)
             repo.flush()

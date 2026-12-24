@@ -190,8 +190,8 @@ export interface NavParams {
   focusLsxMa?: string;
   /** Xếp lịch: mở thẳng một tab (bài đã phát hành thì sang Đã đẩy). */
   xepLichTab?: "cho_day" | "da_day";
-  /** Liên thông: mở màn Thuê gia công, bung ngăn đơn gia công này (link từ trạng thái bước của lệnh). */
-  openTgcDonId?: number;
+  /** Liên thông: mở màn Thuê gia công, bung ngăn của việc này (link từ khối Thuê gia công của lệnh). */
+  openTgcViecId?: number;
   /** Liên thông: mở màn Phiếu chi / UNC với ô tìm kiếm điền sẵn (mã PC/PMH...). */
   focusVoucherQuery?: string;
   /** Liên thông Đơn mua hàng → Phiếu chi: mở tab "Mua hàng chờ chi", bung sẵn đơn mã này. */
@@ -1135,9 +1135,9 @@ export function AppShell() {
     ) {
       napBadge("tat_ca", reloadBadges);
     } else if (readable.has("thue_gia_cong") && e.type === "tgc_san_sang_giao") {
-      // Tổ bước trước vừa bàn giao sang việc thuê gia công — người phụ trách lập Phiếu giao.
+      // Tổ bước trước vừa bàn giao sang việc thuê gia công — người phụ trách mang hàng đi.
       pushToast(
-        `🚚 ${e.ten_viec ?? "Việc gia công"}${e.lsx_ma ? ` ${e.lsx_ma}` : ""} sẵn sàng giao cho nhà gia công`,
+        `🚚 ${e.ten_viec ?? "Việc gia công"}${e.lsx_ma ? ` ${e.lsx_ma}` : ""} đã có hàng, mang đi nhà gia công được`,
         "info",
         9000,
       );
@@ -1615,7 +1615,7 @@ export function AppShell() {
           <ThueGiaCongPage
             navigate={navigate}
             eventTick={tickCua("san_xuat", "kho", "mua_ke_toan")}
-            openDonId={navParams?.openTgcDonId ?? null}
+            openViecId={navParams?.openTgcViecId ?? null}
             openSeq={navParams?.navSeq ?? null}
           />
         );

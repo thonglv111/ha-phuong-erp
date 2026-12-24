@@ -1237,7 +1237,7 @@ export function LsxRoutingTable({
             <PopoverO anchor={oMo.el} label="Bộ phận làm" width={320} onDong={dongO} onHuy={huyO}>
               {doiLoai}
               <span className="popo__hint">
-                Nhà gia công chọn lúc lập đơn ở màn Thuê gia công, sau khi lệnh phát hành.
+                Nhà gia công chọn ở màn Thuê gia công, sau khi lệnh phát hành.
               </span>
             </PopoverO>
           );

@@ -4846,7 +4846,7 @@ Trả về BA số bằng cách thay `toc_do` bằng `toc_do_max` / `toc_do` / `
 | `thu_tu` | `Integer` | — | no | 0 | |
 | `hoan_tat_luc` | `DateTime(tz)` | — | yes | — | Lúc bấm Hoàn tất (không chờ thêm hàng): công việc trên lệnh coi là xong. |
 | `hoan_tat_boi_id` | `Integer` | soft → `users` | yes | — | |
-| `hao_hut` | `Numeric(18,3)` | — | yes | — | Đã giao (quy đổi) − đạt − hỏng, chụp lúc Hoàn tất; trọn gói NULL. |
+| `hao_hut` | `Numeric(18,3)` | — | yes | — | Đã giao (quy đổi) − đạt − hỏng, chụp lúc Hoàn tất; trọn gói so số đặt. |
 | `huy_luc` | `DateTime(tz)` | — | yes | — | Chép từ đơn khi đơn huỷ. |
 
 ### `tgc_phieu_giao`
@@ -4896,7 +4896,7 @@ Trả về BA số bằng cách thay `toc_do` bằng `toc_do_max` / `toc_do` / `
 | `ma` | `String(32)` | **U**, idx | no | — | Mã `GN26-0001`. |
 | `don_id` | `Integer` | FK `tgc_don` RESTRICT, idx | no | — | |
 | `nhan_luc` | `DateTime(tz)` | — | no | now | |
-| `nguoi_nhan_id` | `Integer` | soft → `users` | yes | — | Server gán; không được là người đã lập phiếu giao của đơn (cấu hình `TGC_CHAN_NGUOI_GIAO_TU_NHAN`). |
+| `nguoi_nhan_id` | `Integer` | soft → `users` | yes | — | Server gán từ tài khoản. |
 | `ghi_chu` | `Text` | — | yes | — | |
 | `huy_luc` | `DateTime(tz)` | — | yes | — | |
 | `huy_boi_id` | `Integer` | soft → `users` | yes | — | |

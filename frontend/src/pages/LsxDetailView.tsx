@@ -1136,10 +1136,8 @@ export function LsxDetailView({
       <KhoiThueGiaCong
         ds={tgcDs}
         canHuyTronGoi={canUpdate}
-        onMoDon={navigate && can("thue_gia_cong", "read")
-          ? (id) => navigate("thue-gia-cong", { openTgcDonId: id }) : undefined}
-        onMoHangCho={navigate && can("thue_gia_cong", "read")
-          ? () => navigate("thue-gia-cong") : undefined}
+        onMoViec={navigate && can("thue_gia_cong", "read")
+          ? (id) => navigate("thue-gia-cong", { openTgcViecId: id }) : undefined}
         onChanged={() => { load(); onChanged(); }}
       />
 

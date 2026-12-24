@@ -835,6 +835,7 @@ class BanGiaoChangSauOut(BaseModel):
 
 class GiaCongChoVeOut(BaseModel):
     """Bước trước thuê gia công đang chờ hàng về (đơn đã đặt, dòng chưa hoàn tất)."""
+    viec_id: int
     don_id: int
     don_dong_id: int
     ma_don: str
