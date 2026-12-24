@@ -192,29 +192,26 @@ class LsxBuocVatTuOut(BaseModel):
     chips: list[dict] = Field(default_factory=list)
 
 
-class KhuonMuaDongIn(BaseModel):
-    """Một khuôn cần làm mới. KHÔNG có nhà cung cấp, giá, khách — server lấy khách từ chính lệnh."""
+class KhuonMoiIn(BaseModel):
+    """Một khuôn làm mới cho một bước. KHÔNG có khách, nhà làm, giá: server lấy khách từ chính lệnh."""
 
     buoc_id: int
     loai: str
     ten: str = Field(min_length=1, max_length=200)
     #: Kích thước (cm), không bắt buộc.
-    dai_cm: float | None = Field(default=None, gt=0)
-    rong_cm: float | None = Field(default=None, gt=0)
-    #: Thứ tự dòng trong `khuon_du_kien` của bước (khuôn sale đã định làm mới). None = người lập thêm.
-    du_kien_thu_tu: int | None = Field(default=None, ge=0)
+    dai_cm: float | None = Field(default=None, gt=0, lt=1_000_000)
+    rong_cm: float | None = Field(default=None, gt=0, lt=1_000_000)
 
 
-class YeuCauMuaKhuonIn(BaseModel):
-    ngay_can: date
-    ghi_chu: str | None = Field(default=None, max_length=1000)
-    khuons: list[KhuonMuaDongIn] = Field(min_length=1)
+class KhuonMoiOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
 
-
-class YeuCauMuaKhuonOut(BaseModel):
     id: int
     ma: str
-    khuons: list[dict] = Field(default_factory=list)
+    ten: str
+    loai: str | None = None
+    dai_cm: float | None = None
+    rong_cm: float | None = None
 
 
 class PhuThuocOption(BaseModel):
@@ -379,8 +376,6 @@ class LsxListItem(BaseModel):
     # Gia công ngoài của lệnh (lần chưa huỷ) — None = lệnh không đi gia công. Không khai ở đây là
     # Pydantic nuốt im lặng và bảng lệnh lại không biết lệnh nào đang nằm ở nhà gia công.
     gia_cong: "LsxListGiaCong | None" = None
-    #: Lệnh đang Chờ bổ sung vì khuôn làm mới chưa về kho — danh sách ghi "Chờ khuôn".
-    cho_khuon: bool = False
 
 
 class LsxListGiaCong(BaseModel):
@@ -557,8 +552,6 @@ class LsxOut(BaseModel):
     # `thieu` CHẶN nút "Sẵn sàng lập kế hoạch" (§12). Rổ cảnh báo MỀM §14 (`canh_bao`) đã gỡ
     # 25/08/2026 — server vẫn tính mỗi lần mở lệnh mà không màn nào đọc.
     thieu: list[str] = Field(default_factory=list)
-    #: Đang Chờ bổ sung và có mã thiếu `cho_khuon` (khuôn mới còn ở yêu cầu mua).
-    cho_khuon: bool = False
     # Mã thiếu cấp BƯỚC → id các bước dính (`thieu_bo_phan`, `thieu_khuon`):
     # màn lệnh gọi đích danh bước nào chặn nút Sẵn sàng, khỏi phải mở từng bước ra dò.
     thieu_buoc: dict[str, list[int]] = Field(default_factory=dict)

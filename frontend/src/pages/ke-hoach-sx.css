@@ -1793,6 +1793,32 @@ button.khsx-thieu__buoc:hover {
 .khsx-rt__open:hover { background: var(--rule-hair); }
 .khsx-rt__open:focus-visible { outline: 2px solid var(--rust); outline-offset: 1px; }
 .khsx-rt__ten { font-size: var(--fs-sm); }
+/* Bước cần khuôn: tên bước rồi tới nút khuôn trên cùng hàng, bấm nút chọn hoặc tạo khuôn tại chỗ. */
+.khsx-rt__co-khuon > .khsx-rt__open { display: inline-flex; width: auto; max-width: 100%; margin-right: 6px; vertical-align: middle; }
+.khsx-rt__khuon {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-3);
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.khsx-rt__khuon.is-thieu { color: var(--rust-deep); }
+.khsx-rt__khuon:hover { background: var(--rule-hair); }
+.khsx-rt__khuon:focus-visible { outline: 2px solid var(--rust); outline-offset: 1px; }
+.khsx-khuon-hop { display: flex; flex-direction: column; gap: 8px; }
+.khsx-khuon-hop .khsx-khuon__ds { margin: 0; }
+.khsx-khuon-hop__ds { list-style: none; margin: 0 -8px; padding: 0; max-height: 232px; overflow-y: auto; }
+.khsx-khuon-hop__ten { display: block; }
+.khsx-khuon-hop__phu { display: block; font-size: var(--fs-xs); color: var(--ash); }
 
 /* Badge loại bước — chữ thường có dấu, KHÔNG IN HOA. */
 .khsx-lb {

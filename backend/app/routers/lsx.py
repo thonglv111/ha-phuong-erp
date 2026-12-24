@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import get_authorization_service, get_purchase_service, require_permission
+from ..deps import get_authorization_service, require_permission
 from ..models.lsx import TT_DA_XUONG_XUONG, Lsx
 from ..models.order import Order
 from ..models.user import User
@@ -53,8 +53,8 @@ from ..schemas.lsx import (
     LsxTongQuanOut,
     LsxUpdateIn,
     NguoiLamLenhOut,
-    YeuCauMuaKhuonIn,
-    YeuCauMuaKhuonOut,
+    KhuonMoiIn,
+    KhuonMoiOut,
     PhuThuocOption,
     RoutingReplaceIn,
     TinhNguocOut,
@@ -63,8 +63,7 @@ from ..schemas.lsx import (
     XemTruocRoutingIn,
     XemTruocRoutingOut,
 )
-from ..services import khuon_mua, lsx_nhat_ky, lsx_tong_quan
-from ..services.purchase_service import PurchaseError, PurchaseForbidden, PurchaseService
+from ..services import khuon_moi, lsx_nhat_ky, lsx_tong_quan
 from ..services.lenh_sx import pham_vi
 from ..services.lsx_dinh_kem import MAX_BYTES as DINH_KEM_MAX_BYTES
 from ..tai_len import doc_gioi_han
@@ -535,21 +534,16 @@ def khuon_chon_duoc(
     return svc.khuon_chon_duoc(lsx, loai=loais, dang_chon=chon)
 
 
-@router.post("/{lsx_id}/khuon/yeu-cau-mua", status_code=201, response_model=YeuCauMuaKhuonOut)
-def yeu_cau_mua_khuon(
+@router.post("/{lsx_id}/khuon-moi", status_code=201, response_model=KhuonMoiOut)
+def them_khuon_moi(
     lsx_id: int,
-    payload: YeuCauMuaKhuonIn,
+    payload: KhuonMoiIn,
     db: Annotated[Session, Depends(get_db)],
     authz: Authz,
-    thu_mua: Annotated[PurchaseService, Depends(get_purchase_service)],
     user: Annotated[User, Depends(require_permission(MODULE, "update"))],
-) -> YeuCauMuaKhuonOut:
-    """Người lập lệnh chọn khuôn cần làm mới rồi bấm "Yêu cầu mua khuôn" (thay `/khuon-moi`, 12/12/2026).
-
-    Một giao dịch: mã khuôn + khuôn gắn vào bước + MỘT yêu cầu mua Cho lệnh SX. Gác bằng quyền sửa
-    lệnh VÀ quyền Tạo ở Yêu cầu mua hàng (người không có quyền mua không đẻ ra mã khuôn nào).
-    Nhà làm khuôn, giá do người mua khuôn lo ở màn Mua hàng — người lập lệnh không gõ.
-    """
+) -> KhuonMoiOut:
+    """Nút "Khuôn mới" ở bước lệnh: tạo mã khuôn và gắn vào bước trong một giao dịch. Khuôn không đi
+    qua Mua hàng (24/12/2026), kỹ thuật tự đặt rồi báo kế toán lập phiếu chi."""
     svc = _svc(db)
     try:
         lsx = svc.get(lsx_id)
@@ -557,16 +551,11 @@ def yeu_cau_mua_khuon(
         raise _map(exc)
     _guard_scope(db, lsx, user, authz)
     try:
-        ra = khuon_mua.tao_yeu_cau(svc, lsx, payload.model_dump(), user, thu_mua)
-    except PurchaseForbidden as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from None
-    except PurchaseError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from None
+        k = khuon_moi.them_vao_buoc(svc, lsx, **payload.model_dump(), actor=user)
     except Exception as exc:
         raise _map(exc)
-    xoa_cache_can_doi()
     hub.gui({"type": "lsx_changed", "order_id": lsx.order_id}, quyen=NGHE_LENH)
-    return YeuCauMuaKhuonOut(**ra)
+    return KhuonMoiOut.model_validate(k)
 
 
 # ⚠️ `GET /{lsx_id}/dau-viec-options` GỠ 18/09/2026 (mg `0320`): drawer bước thôi có ô

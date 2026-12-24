@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { ChipKhuon, chipKhuonTuDs } from "../components/ChipBuoc";
 import {
   LSX_LOAI_BUOC_LENH,
+  type KhuonMoiInput,
   type LsxBuocMacDinh,
   type LsxCongDoan,
   type LsxCongDoanBody,
@@ -24,7 +25,7 @@ import { Icon } from "../components/Icons";
 import { DagRoutingCanvas } from "../components/DagRoutingCanvas";
 import { PopoverO } from "../components/PopoverO";
 import { useTat } from "../auth/permissions";
-import { LsxBuocDrawer, type TabKey as DrawerTabKey } from "./LsxBuocDrawer";
+import { KhuonCuaBuoc, LsxBuocDrawer, type TabKey as DrawerTabKey } from "./LsxBuocDrawer";
 import type { TgcTrangThaiViec } from "../api/thueGiaCong";
 import { viTriTrongDai } from "./thue-gia-cong/tgc";
 import { ChuoiCongDoan, num } from "./keHoachSxShared";
@@ -52,6 +53,27 @@ import "./dag-routing.css";
  *  `CD_HE_THONG` backend. Bảng gắn chip "Chuẩn bị" cho chúng. */
 const MA_CHUAN_BI = new Set(["CGC", "TGI", "TS"]);
 const NHAN_NHANH = { giay: "Giấy", song: "Sóng", gop: "Gộp" } as const;
+
+/** Nút khuôn trên dòng bước: chưa có thì "Chọn khuôn", có rồi thì mã khuôn. Bấm bật hộp ngay dưới. */
+export function NutKhuon({ ds, buoc, onMo }: {
+  ds: { ma: string; ten: string }[];
+  buoc: string;
+  onMo: (e: MouseEvent<HTMLButtonElement>) => void;
+}) {
+  const chu = ds.length ? `${ds[0].ma}${ds.length > 1 ? ` +${ds.length - 1}` : ""}` : "Chọn khuôn";
+  return (
+    <button
+      type="button"
+      className={`khsx-rt__khuon${ds.length ? "" : " is-thieu"}`}
+      title={ds.map((k) => `${k.ma} ${k.ten}`).join("\n") || undefined}
+      aria-label={ds.length ? `Khuôn ${chu} của bước ${buoc}, bấm để đổi` : `Chọn khuôn cho bước ${buoc}`}
+      onClick={onMo}
+    >
+      {chu}
+      <Icon name="chevron" size={12} />
+    </button>
+  );
+}
 
 export interface RefRow {
   id: number;
@@ -179,10 +201,7 @@ export function LsxRoutingTable({
   tenSanPham: string;
   /** Tên khách của lệnh — khối Khuôn của drawer bày ra để nói rõ đang lọc dao theo ai. */
   tenKhach: string;
-  onTaoKhuon: (input: {
-    buoc_id: number; ngay_can: string; ten: string; loai: string;
-    dai_cm?: number | null; rong_cm?: number | null;
-  }) => Promise<{ khuon: import("../api/client").KhuonChonDuoc; ma: string }>;
+  onTaoKhuon: (input: import("../api/client").KhuonMoiInput) => Promise<import("../api/client").KhuonChonDuoc>;
   vatTuRefs: RefRow[] | null;
   /** Danh mục GIẤY — NVL chính chọn tay ở bước (08/09/2026). Đi RIÊNG với `vatTuRefs` vì hai
    *  danh mục đánh số độc lập. */
@@ -257,7 +276,7 @@ export function LsxRoutingTable({
   // Ô đang sửa nhanh trên bảng (phương án B 28/10/2026): bấm ô Loại / Tổ và máy / Ghi chú bật hộp
   // ngay dưới ô; `truoc` = ảnh chụp hàng lúc mở để Huỷ trả lại đúng như cũ.
   const [oMo, setOMo] = useState<
-    { key: string; kieu: "to" | "gc" | "menu"; el: HTMLElement; truoc: EditRow } | null>(null);
+    { key: string; kieu: "to" | "gc" | "khuon" | "menu"; el: HTMLElement; truoc: EditRow } | null>(null);
   const [tabDau, setTabDau] = useState<DrawerTabKey | undefined>(undefined);
   const [keo, setKeo] = useState<number | null>(null);
   const [lyDo, setLyDo] = useState("");
@@ -274,10 +293,27 @@ export function LsxRoutingTable({
   // Hàng đang mở drawer — đóng lại thì trả tiêu điểm về đúng hàng đó (nợ của lát trước).
   const hangMo = useRef<HTMLElement | null>(null);
 
+  // Khuôn mới đã nằm ở máy chủ ngay lúc tạo. Bản công đoạn về kèm nó chỉ dời mốc "đã lưu", không
+  // đè chỗ đang sửa dở trên bảng; khuôn vào hàng qua `patch` của ô khuôn.
+  const choKhuonMoi = useRef(false);
+  const taoKhuon = useCallback(async (input: KhuonMoiInput) => {
+    choKhuonMoi.current = true;
+    try {
+      return await onTaoKhuon(input);
+    } catch (e) {
+      choKhuonMoi.current = false;
+      throw e;
+    }
+  }, [onTaoKhuon]);
   useEffect(() => {
     const fresh = congDoans.map(toEdit);
-    setRows(fresh);
     goc.current = JSON.stringify(toBody(fresh));
+    if (choKhuonMoi.current) {
+      choKhuonMoi.current = false;
+      setRows((cu) => [...cu]);
+      return;
+    }
+    setRows(fresh);
   }, [congDoans]);
 
   const dirty = JSON.stringify(toBody(rows)) !== goc.current;
@@ -607,14 +643,14 @@ export function LsxRoutingTable({
   // `tinhNguoc` / `apDungGoiY` đã BỎ: số lượng mọi bước nay do SERVER tính ngược và ghi thẳng
   // (`_ap_chuoi_nguoc`), nên không còn "gợi ý" nào để đối chiếu rồi bấm áp dụng.
 
-  function moO(e: MouseEvent<HTMLElement>, r: EditRow, kieu: "to" | "gc" | "menu") {
+  function moO(e: MouseEvent<HTMLElement>, r: EditRow, kieu: "to" | "gc" | "khuon" | "menu") {
     const el = e.currentTarget;
     setOMo((cu) => (cu?.key === r.key && cu.kieu === kieu ? null : { key: r.key, kieu, el, truoc: r }));
   }
-  const nganMo = moBuoc != null;
+  const canDsNgan = moBuoc != null || oMo?.kieu === "khuon";
   useEffect(() => {
-    if (nganMo) onMoNgan?.();
-  }, [nganMo, onMoNgan]);
+    if (canDsNgan) onMoNgan?.();
+  }, [canDsNgan, onMoNgan]);
   const dongO = useCallback(() => setOMo(null), []);
   const huyO = useCallback(() => {
     if (oMo) patch(oMo.key, oMo.truoc);
@@ -919,7 +955,7 @@ export function LsxRoutingTable({
                   onKeyDown={(e) => onRowKeyDown(e, i)}
                 >
                   <td className="khsx-rt__stt khsx-num">{(i + 1) * 10}</td>
-                  <td>
+                  <td className={r.requires_tooling && suaHang ? "khsx-rt__co-khuon" : undefined} data-vai-the="">
                     <button
                       type="button"
                       className="khsx-rt__open"
@@ -927,12 +963,11 @@ export function LsxRoutingTable({
                     >
                       <span className="khsx-rt__ten">{tenBuoc(r, congDoanRefs) || "chưa chọn công đoạn"}</span>
                       {chuanBi && <span className="khsx-rt__chip khsx-rt__chip--cb">Chuẩn bị</span>}
-                      {/* Con dao của bước hiện ngay trên bảng: bước nào chưa chốt khuôn thấy liền. */}
-                      <ChipKhuon
-                        can_khuon={r.requires_tooling && !deLen}
-                        khuon={chipKhuonTuDs(r.khuons)}
-                      />
+                      {!suaHang && <ChipKhuon can_khuon={r.requires_tooling && !deLen} khuon={chipKhuonTuDs(r.khuons)} />}
                     </button>
+                    {r.requires_tooling && suaHang && (
+                      <NutKhuon ds={r.khuons} buoc={tenBuoc(r, congDoanRefs)} onMo={(e) => moO(e, r, "khuon")} />
+                    )}
                     {deLen && baiGhep && (onMoBaiGhep ? (
                       <button type="button" className="khsx-ghep-bang__mo gb-lamchung" onClick={onMoBaiGhep}>
                         Làm chung ở {baiGhep.ma}
@@ -1130,6 +1165,27 @@ export function LsxRoutingTable({
             </PopoverO>
           );
         }
+        if (oMo.kieu === "khuon") {
+          // Chọn hoặc tạo xong là đóng: cần thêm khuôn nữa thì bấm lại nút.
+          return (
+            <PopoverO anchor={oMo.el} label="Khuôn của bước" width={360} giuKhiChon onDong={dongO}>
+              <KhuonCuaBuoc
+                trongHop
+                row={r}
+                tenSanPham={tenSanPham}
+                tenKhach={tenKhach}
+                khuonRefs={khuonRefs}
+                canUpdate={suaDuoc && !oBai(r)}
+                onThem={(k) => {
+                  patch(r.key, { khuons: [...r.khuons.filter((x) => x.id !== k.id), k] });
+                  dongO();
+                }}
+                onBo={(id) => patch(r.key, { khuons: r.khuons.filter((x) => x.id !== id) })}
+                onTaoMoi={taoKhuon}
+              />
+            </PopoverO>
+          );
+        }
         if (oMo.kieu === "gc") {
           return (
             <PopoverO anchor={oMo.el} label="Ghi chú kỹ thuật cho thợ" width={320} onDong={dongO} onHuy={huyO}>
@@ -1236,7 +1292,7 @@ export function LsxRoutingTable({
           khuonRefs={khuonRefs}
           tenSanPham={tenSanPham}
           tenKhach={tenKhach}
-          onTaoKhuon={onTaoKhuon}
+          onTaoKhuon={taoKhuon}
           napGoiY={napGoiY}
           vatTuRefs={vatTuRefs}
           giayRefs={giayRefs}

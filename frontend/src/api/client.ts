@@ -845,8 +845,6 @@ export const LSX_THIEU_LABELS: Record<string, NhanMa> = {
   // `thieu_nha_gia_cong` GỠ 13/11/2026: lệnh không chọn nhà gia công nữa (màn Thuê gia công lo).
   // Bước cần dụng cụ lưu kho (khuôn bế) mà chưa trỏ con dao nào — cùng danh sách với thiếu bộ phận.
   thieu_khuon: "Có công đoạn cần khuôn mà chưa chọn",
-  // Khuôn đã yêu cầu mua, chưa về kho (12/12/2026): chờ nhập kho khuôn là hết, không ai phải gõ gì.
-  cho_khuon: "Khuôn đang chờ về kho",
   // Bước Máy/Tổ giao cho một tổ chưa khai công việc khoán nào (18/09/2026, spec §5.4): thợ mở bàn
   // tổ ra không có việc nào để ghi mẻ ⇒ cả lệnh đứng ở tổ đó. Thuê ngoài miễn.
   // Hệ số quy đổi nay do server suy, không ai khai — chỉ thiếu NGUỒN của nó mới là lỗi thật.
@@ -3168,8 +3166,6 @@ export interface LsxXemTruocRoutingRow {
 /* `LsxDauViecOption` GỠ 18/09/2026 (mg `0320`) cùng ô "Đầu việc thợ làm" của bước và endpoint
    `dau-viec-options`. */
 export interface LsxListItem {
-  /** Lệnh đang chờ khuôn đã yêu cầu mua về kho (12/12/2026). */
-  cho_khuon?: boolean;
   id: number; ma: string; loai: string; ten: string; trang_thai: LsxTrangThai;
   /** Nhãn nhóm của dòng đơn — cho biết lệnh "Bìa" thuộc "Catalogue A4 - 32 trang". */
   nhom: string | null;
@@ -3311,8 +3307,6 @@ export interface LsxDetail {
   /** Mã CHẶN nút "Sẵn sàng lập kế hoạch" (dịch bằng `LSX_THIEU_LABELS`). Rổ cảnh báo mềm
    *  `canh_bao` đã gỡ cả hai đầu 25/08/2026 — không màn nào hiện nó. */
   thieu: string[];
-  /** Khuôn đã yêu cầu mua, chưa về kho — lệnh đứng ở "Chờ khuôn" (12/12/2026). */
-  cho_khuon?: boolean;
   /** Mã thiếu cấp BƯỚC → id các bước dính — màn lệnh gọi đích danh bước nào chặn nút Sẵn sàng. */
   thieu_buoc?: Record<string, number[]>;
   lead_time: LsxLeadTime | null;
@@ -7750,8 +7744,6 @@ export interface SupplierRow {
   /** ĐỊNH MỨC = số NGÀY cho nợ kể từ ngày giao. `0` = trả ngay · `null` = CHƯA ĐẶT hạn (đợt giao
       của NCC này không vào cột Quá hạn). Hai thứ khác nhau, đừng ép null thành 0. */
   credit_days: number | null;
-  /** Nhà làm khuôn (12/12/2026): khuôn chỉ mua của nhà có cờ này, giấy và vật tư chỉ mua của nhà không tick. */
-  lam_khuon: boolean;
   /** Cách tính hạn trả (16/10/2026, thuộc NCC): `null` = từ ngày hoá đơn · 1–31 = chốt công nợ
    *  hằng tháng ngày đó (31 = cuối tháng). Sửa chỉ áp cho đợt giao ghi từ đó. */
   debt_cutoff_day: number | null;
@@ -7827,7 +7819,6 @@ export interface SupplierInput {
   credit_days?: number | null;
   /** Ngày chốt công nợ hằng tháng 1–31 (31 = cuối tháng) · `null` = tính từ ngày hoá đơn. */
   debt_cutoff_day?: number | null;
-  lam_khuon?: boolean;
   status?: SupplierStatus;
   note?: string | null;
   items?: SupplierItemInput[];
@@ -10310,8 +10301,15 @@ export interface KhuonCuaBuoc {
   loai: string | null;
   dai_cm: number | null;
   rong_cm: number | null;
-  /** Đã yêu cầu mua, chưa về kho (12/12/2026). */
-  cho_ve_kho?: boolean;
+}
+
+/** Khuôn làm mới cho một bước của lệnh. Khách do máy chủ lấy từ lệnh. */
+export interface KhuonMoiInput {
+  buoc_id: number;
+  ten: string;
+  loai: string;
+  dai_cm?: number | null;
+  rong_cm?: number | null;
 }
 
 /** Khuôn sale định làm mới, chép từ phiếu tính giá (không chứa tiền). */
@@ -15396,18 +15394,11 @@ export const api = {
     khuonChonDuoc(token: string, id: number): Promise<KhuonChonDuoc[]> {
       return authed<KhuonChonDuoc[]>(`/api/lsx/${id}/khuon-chon-duoc`, token);
     },
-    /** Yêu cầu mua khuôn làm mới (12/12/2026): MỘT giao dịch đẻ mã khuôn + yêu cầu mua, KHÔNG gửi
-     *  khách (server lấy từ chính lệnh), không nhà cung cấp, không giá. Người mua khuôn lo tiếp. */
-    yeuCauMuaKhuon(
-      token: string, id: number,
-      body: {
-        ngay_can: string; ghi_chu?: string | null;
-        khuons: { buoc_id: number; loai: string; ten: string; dai_cm?: number | null;
-                  rong_cm?: number | null; du_kien_thu_tu?: number | null }[];
-      },
-    ): Promise<{ id: number; ma: string; khuons: KhuonChonDuoc[] }> {
-      return authed<{ id: number; ma: string; khuons: KhuonChonDuoc[] }>(
-        `/api/lsx/${id}/khuon/yeu-cau-mua`, token, { method: "POST", body: JSON.stringify(body) });
+    /** Nút "Khuôn mới" ở bước (24/12/2026): tạo mã khuôn và gắn vào bước trong MỘT giao dịch. KHÔNG
+     *  gửi khách (server lấy từ chính lệnh). Khuôn không đi qua Mua hàng. */
+    khuonMoi(token: string, id: number, body: KhuonMoiInput): Promise<KhuonChonDuoc> {
+      return authed<KhuonChonDuoc>(`/api/lsx/${id}/khuon-moi`, token,
+        { method: "POST", body: JSON.stringify(body) });
     },
     /** Bộ số đang sửa trên drawer thì bước chạy bao nhiêu phút? CHỈ ĐỌC.
      *
@@ -16575,8 +16566,6 @@ export const api = {
         supplier_group?: string | null;
         /** Chỉ lấy NCC có sao trung bình ≥ mức này. NCC "Chưa đánh giá" rơi ra khỏi kết quả. */
         rating_min?: number | null;
-        /** Chỉ nhà làm khuôn (`true`) hoặc chỉ nhà không làm khuôn (`false`). */
-        lam_khuon?: boolean | null;
         /** `rating` / `-rating` xếp theo sao — NCC chưa đánh giá luôn nằm CUỐI ở cả hai chiều. */
         sort?: string;
         page?: number;
@@ -16590,7 +16579,6 @@ export const api = {
       if (params.status) qs.set("status", params.status);
       if (params.supplier_group) qs.set("supplier_group", params.supplier_group);
       if (params.rating_min != null) qs.set("rating_min", String(params.rating_min));
-      if (params.lam_khuon != null) qs.set("lam_khuon", String(params.lam_khuon));
       if (params.sort) qs.set("sort", params.sort);
       if (params.page) qs.set("page", String(params.page));
       if (params.size) qs.set("size", String(params.size));

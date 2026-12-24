@@ -2,6 +2,7 @@
 //   BUOC=giao  người có ô Giao lệnh, còn ít nhất hai lệnh Chưa giao: khsx-10, 12, 13. LENH1, LENH2 là hai lệnh tick,
 //              NGUOI là người chọn trong hộp.
 //   BUOC=lenh  người vừa được giao một bài ghép mà chưa mở: khsx-14. BAI là mã bài mới giao, BAI2 là một bài khác trên lưới.
+//   BUOC=tao   XOÁ THẬT lệnh Nháp LENH1 rồi tạo lại từ chip Chưa có lệnh: khsx-11. Chỉ chạy trên DB thử.
 const { LENH1 = "LSX26-0022", LENH2 = "LSX26-0023", NGUOI = "Lan", BAI = "GB26-0009", BAI2 = "GB26-0001", BUOC = "giao" } = process.env;
 export default async ({ page, chup, khoanh, xoaKhoanh, mo }) => {
   await page.addStyleTag({ content: "[data-sonner-toaster]{display:none!important}" }).catch(() => {});
@@ -46,6 +47,28 @@ export default async ({ page, chup, khoanh, xoaKhoanh, mo }) => {
     ]);
     const h = await hop.boundingBox();
     await chup("khsx-13-hop-giao", { x: h.x - 24, y: h.y - 24, width: h.width + 48, height: h.height + 48 });
+    return;
+  }
+
+  if (BUOC === "tao") {
+    await page.getByRole("tab", { name: /Hàng chờ tiếp nhận/ }).click();
+    await dong(LENH1).getByRole("checkbox").check();
+    await page.getByRole("region", { name: "Lệnh đã chọn" }).getByRole("button", { name: "Xoá", exact: true }).click();
+    await page.getByRole("dialog").last().getByRole("button", { name: /^Xoá/ }).click();
+    const chip = page.getByRole("group", { name: "Lọc theo trạng thái" }).getByRole("button", { name: /Chưa có lệnh/ });
+    await chip.waitFor({ timeout: 15000 });
+    await chip.click();
+    const o = page.locator("tbody tr").first().getByRole("checkbox");
+    await o.waitFor({ timeout: 15000 });
+    await o.check();
+    await page.waitForTimeout(800);
+    const nutTao = page.getByRole("region", { name: "Dòng đơn đã chọn" }).getByRole("button", { name: "Tạo lệnh" });
+    await khoanh([{ loc: chip }, { loc: o }, { loc: nutTao }]);
+    await cat("khsx-11-tao-lenh", 300);
+    await xoaKhoanh();
+    await nutTao.click();
+    await page.waitForTimeout(3500);
+    console.log((await main.innerText()).slice(0, 900));
     return;
   }
 

@@ -15,8 +15,8 @@ Biến `BUOC` chọn đoạn của kịch bản (đọc chú thích đầu từn
 
 | File | Chương | Ảnh |
 |---|---|---|
-| c02b-giao-lenh.mjs | Nhận đơn và giao lệnh. `BUOC=giao` người có ô Giao lệnh, còn ít nhất hai lệnh Chưa giao (`LENH1`, `LENH2`, `NGUOI`), không bấm Giao cuối. `BUOC=lenh` người vừa được giao một bài ghép mà chưa mở (`BAI`) | khsx-10, 12, 13, 14 |
-| c03-ra-lenh.mjs | Rà một lệnh, chỉ xem. `BUOC=nhap` lệnh Nháp `LENH` thiếu khuôn ở bước `BUOC_KHUON`. `BUOC=sansang` lệnh Sẵn sàng chưa giữ chỗ | khsx-20 đến 24 |
+| c02b-giao-lenh.mjs | Nhận đơn và giao lệnh. `BUOC=giao` người có ô Giao lệnh, còn ít nhất hai lệnh Chưa giao (`LENH1`, `LENH2`, `NGUOI`), không bấm Giao cuối. `BUOC=lenh` người vừa được giao một bài ghép mà chưa mở (`BAI`). `BUOC=tao` xoá thật lệnh Nháp `LENH1` rồi tạo lại, chỉ chạy trên DB thử | khsx-10 đến 14 |
+| c03-ra-lenh.mjs | Rà một lệnh, chỉ xem. `BUOC=nhap` lệnh Nháp `LENH` thiếu khuôn ở bước `BUOC_KHUON`. `BUOC=sansang` lệnh Sẵn sàng chưa giữ chỗ. `CHI_KHUON=1` chỉ chụp 22, 22b, 23 | khsx-20 đến 24 |
 | c03d-ghep-bai.mjs | Ghép nhiều lệnh thành một bài. `BUOC=tick` hai lệnh rời; `BUOC=bai` bài Nháp chưa khai số con, gõ `SO_CON` rồi LƯU THẬT; `BUOC=lenh` lệnh đang nằm trong bài | khsx-25 đến 29 |
 | c04-vat-tu.mjs | 4 Vật tư (`BUOC=1` giữ hàng, `BUOC=2 GUI=1` đề nghị mua) | khsx-30 đến 34 |
 | c05-xep-lich.mjs | Xếp lịch, không ghi dữ liệu. `BUOC=cho` cần một cụm đủ vật tư (`CUM1`, `CUM2`) và một lệnh thiếu (`THIEU`). `BUOC=da` lệnh `DA_DAY` ở tab Đã đẩy | khsx-40 đến 44 |

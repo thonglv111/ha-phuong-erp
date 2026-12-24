@@ -3,7 +3,8 @@
 // từng lệnh con. Mọi con số do máy chủ tính, màn không tự tính lại.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ApiError, api, type BaiGhep2VatTuHieuLuc, type BaiGhepSoDo, type LsxDetail, type LsxTrangThai,
+  ApiError, api, type BaiGhep2VatTuHieuLuc, type BaiGhepSoDo, type KhuonChonDuoc, type LsxDetail,
+  type LsxTrangThai,
 } from "../../../api/client";
 import { lsxGhepApi, type BaiThieu, type BaiTrongLenh } from "../../../api/lsxGhep";
 import { useCan } from "../../../auth/permissions";
@@ -17,6 +18,7 @@ import { keVatTuBaiGhep } from "../../baiGhep2VatTu";
 import { BangLoi, TrangThaiPill, classHan, ngay, num } from "../../keHoachSxShared";
 import { LsxVatTuPanel } from "../../LsxVatTuPanel";
 import { bangKeVatTu } from "../../lsxVatTu";
+import { nhanPhanThieu, themKhuonVaoLenh } from "../../lsxBuoc";
 import { useNapTenDonVi } from "../../tenDonVi";
 import { useDanhMucBuoc } from "../danhMucBuoc";
 import { bodyLuuBai, dichCuaThieu, khoaCuaBai, nhapTuBai, vatTuPhanBai, type NhapBai } from "./bai";
@@ -139,6 +141,29 @@ export function BaiDetailView({
     tuLam();
     onChanged();
   };
+
+  // Khuôn mới ghi thẳng vào máy chủ giữa lúc trang còn đang sửa: nhận khuôn, danh sách còn thiếu và mốc
+  // sửa mới để lúc lưu không tưởng người khác sửa. Đang báo có thay đổi của người khác thì giữ mốc cũ.
+  const coMoiRef = useRef(coMoi);
+  coMoiRef.current = coMoi;
+  const khuonMoi = useCallback((lsxId: number, buocId: number, k: KhuonChonDuoc) => {
+    if (!token) return;
+    const giuMoc = coMoiRef.current;
+    tuLam();
+    onChanged();
+    const doiLenh = (lam: (l: LsxDetail) => LsxDetail) => setDl((cu) => cu && {
+      ...cu, lenhs: cu.lenhs.map((l) => (l.id === lsxId ? lam(l) : l)),
+    });
+    doiLenh((l) => themKhuonVaoLenh(l, buocId, k));
+    Promise.all([lsxGhepApi.bai(token, baiId), api.lsx.get(token, lsxId)]).then(([b, r]) => {
+      doiLenh((l) => ({ ...nhanPhanThieu(l, r), updated_at: giuMoc ? l.updated_at : r.updated_at }));
+      setDl((cu) => cu && {
+        ...cu,
+        d: { ...cu.d, thieu: b.thieu, thieu_chu: b.thieu_chu, trang_thai: b.trang_thai,
+          updated_at: giuMoc ? cu.d.updated_at : b.updated_at },
+      });
+    }).catch(() => {});
+  }, [token, baiId, tuLam, onChanged]);
 
   const suaBuoc = useCallback((key: string, p: Partial<NhapBuoc>) => {
     const g = dl?.sd.gop.find((x) => x.step_key === key);
@@ -561,6 +586,7 @@ export function BaiDetailView({
                           mo={moRieng?.lsxId === l.id ? moRieng : null}
                           onDaMo={() => setMoRieng(null)}
                           onNhap={nhapLenh}
+                          onKhuonMoi={khuonMoi}
                         />
                       </div>
                     ))}

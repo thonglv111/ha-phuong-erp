@@ -1331,17 +1331,12 @@ class LsxService:
         ids = {int(i) for i in ids if i}
         if not ids:
             return {}
-        from . import khuon_mua
-
         rows = self.db.execute(select(KhuonBe).where(KhuonBe.id.in_(ids))).scalars()
-        cho = khuon_mua.dang_cho(self.db, ids)
         return {
             k.id: {
                 "id": k.id, "ma": k.ma, "ten": k.ten, "loai": k.loai,
                 "dai_cm": None if k.dai_cm is None else float(k.dai_cm),
                 "rong_cm": None if k.rong_cm is None else float(k.rong_cm),
-                # Đã yêu cầu mua mà chưa về kho: màn ghi "Chờ về kho" cạnh mã.
-                "cho_ve_kho": k.id in cho,
             }
             for k in rows
         }
@@ -1983,11 +1978,9 @@ class LsxService:
         """Checklist CHẶN — còn mã nào thì không cho đánh dấu "Sẵn sàng lập kế hoạch" (§12)."""
         return self.kiem_thieu(lsx)[0]
 
-    def tinh_lai_trang_thai(self, lsx: Lsx, *, len_san_sang: bool = False,
-                            thieu: list[str] | None = None) -> list[str]:
+    def tinh_lai_trang_thai(self, lsx: Lsx, *, thieu: list[str] | None = None) -> list[str]:
         """Hàm DUY NHẤT đổi trạng thái lệnh theo dữ liệu thiếu: còn thiếu thì Chờ bổ sung, hết thiếu thì
-        về Nháp (hay Sẵn sàng khi `len_san_sang`, dùng lúc khuôn về kho). Lệnh đã lập kế hoạch trở đi
-        không đụng. Lệnh trong bài ghép không bao giờ Chờ bổ sung: trạng thái đi theo bài (spec 6.6).
+        về Nháp. Lệnh đã lập kế hoạch trở đi không đụng. Lệnh trong bài ghép không bao giờ Chờ bổ sung: trạng thái đi theo bài (spec 6.6).
         `thieu` = mã thiếu bên gọi vừa tính. Không commit."""
         if lsx.trang_thai not in TRANG_THAI_SUA_DUOC:
             return []
@@ -1999,7 +1992,7 @@ class LsxService:
         elif thieu and lsx.trang_thai != TT_CHO_BO_SUNG:
             lsx.trang_thai = TT_CHO_BO_SUNG
         elif not thieu and lsx.trang_thai == TT_CHO_BO_SUNG:
-            lsx.trang_thai = TT_SAN_SANG if len_san_sang else TT_NHAP
+            lsx.trang_thai = TT_NHAP
         self._roi_khay_xep_lich(lsx)
         return thieu
 
@@ -2014,8 +2007,6 @@ class LsxService:
     def nap_kiem_thieu(self, lsxs: list[Lsx], gop: dict[int, set[str]]) -> None:
         """Nạp LÔ mọi thứ `kiem_thieu` hỏi từng lệnh, từng bước, cho một bài nhiều lệnh. `gop` = các bước
         của từng lệnh đã làm chung. Chỉ dùng khi ĐỌC: đổi dữ liệu xong phải `bo_kiem_thieu`."""
-        from .khuon_mua import dang_cho
-
         ids = [x.id for x in lsxs]
         buocs = list(self.db.execute(
             select(LsxCongDoan).where(LsxCongDoan.lsx_id.in_(ids)).options(
@@ -2029,7 +2020,6 @@ class LsxService:
                 select(Order).where(Order.id.in_({x.order_id for x in lsxs}))).scalars()),
             "cong_doan": list(self._cd_giu),
             "tron_goi": set(ThueGiaCongRepository(self.db).tron_goi_cua_lenh(set(ids))),
-            "cho_khuon": dang_cho(self.db, {i for c in buocs for i in c.khuon_ids}),
         }
 
     def bo_kiem_thieu(self) -> None:
@@ -2120,15 +2110,6 @@ class LsxService:
             if (cd.loai_buoc != LB_THUE_NGOAI and not tron_goi and can_chot_khuon(can_dc, loai_dc)
                     and not cd.khuon_ids):
                 buoc.setdefault("thieu_khuon", []).append(cd.id)
-        # Khuôn làm mới đang chờ về kho (12/12/2026): bước đã gắn khuôn nhưng khuôn còn nằm ở yêu cầu mua.
-        # Mã riêng để màn nói "Chờ khuôn" chứ không báo "thiếu khuôn" — người lập lệnh đã làm phần của mình.
-        from .khuon_mua import dang_cho
-        cho = nap["cho_khuon"] if nap else dang_cho(
-            self.db, {i for cd in lsx.cong_doans for i in cd.khuon_ids})
-        for cd in lsx.cong_doans:
-            if (cho and cd.step_key not in buoc_chung and cd.loai_buoc != LB_THUE_NGOAI and not tron_goi
-                    and any(i in cho for i in cd.khuon_ids)):
-                buoc.setdefault("cho_khuon", []).append(cd.id)
         # Thứ tự mã giữ như trước: nhà gia công → tổ/máy → khuôn, theo bước đầu tiên dính.
         thieu.extend(buoc)
         # Thiếu NGUỒN của hệ số quy đổi — hai cầu, hai nguồn khác nhau. KHÔNG kiểm `he_so <= 1`
@@ -3335,8 +3316,6 @@ class LsxService:
             "nguoi_phu_trach_ten": self._user_name(lsx.nguoi_phu_trach_id),
             "thieu": thieu,
             "thieu_buoc": thieu_buoc,
-            # Chờ khuôn = đang Chờ bổ sung và còn khuôn chưa về kho (màn lệnh ghi "Chờ khuôn").
-            "cho_khuon": lsx.trang_thai == TT_CHO_BO_SUNG and "cho_khuon" in thieu,
             "lead_time": self.lead_time(lsx),
             "cong_doans": buoc_dicts,
             # KHÔNG có `khoan_tien_tong` (gỡ 11/09/2026). Tổng công thợ của lệnh là số của kế toán
@@ -3571,8 +3550,6 @@ class LsxService:
         tram = self._tram()          # đọc MỘT lần cho cả danh sách
         # Thuê gia công của cả trang — hai câu cho cả trang, không query theo dòng.
         gia_cong = tom_tat_tgc_theo_lenh(self.db, [r.id for r in rows])
-        from .khuon_mua import lenh_cho_khuon
-        cho_khuon = lenh_cho_khuon(self.db, [r.id for r in rows if r.trang_thai == TT_CHO_BO_SUNG])
         out: list[dict] = []
         for r in rows:
             o = orders.get(r.order_id)
@@ -3594,7 +3571,6 @@ class LsxService:
                 # query nào — đừng đổi sang tra danh mục theo từng dòng, danh sách sẽ thành N+1.
                 "don_vi_to": don_vi_chuoi(r.cong_doans, tram)["to"],
                 "gia_cong": gia_cong.get(r.id),
-                "cho_khuon": r.id in cho_khuon,
             })
         return out, total
 
@@ -3902,13 +3878,6 @@ class LsxService:
             if (thieu := [i for i in ids if i not in co]):
                 raise LsxValidationError(
                     f"Khuôn #{thieu[0]} không tồn tại — chọn lại khuôn trong danh sách.")
-            # Khuôn đang chờ mua không bỏ khỏi bước được: yêu cầu mua còn đó thì khuôn vẫn sẽ về kho cho lệnh này.
-            from .khuon_mua import dang_cho, ma_yeu_cau_dang_mo
-            for kid in dang_cho(self.db, [i for i in row.khuon_ids if i not in ids]):
-                k = self.db.get(KhuonBe, kid)
-                raise LsxValidationError(
-                    f"{k.ma if k else kid} đang có yêu cầu mua {ma_yeu_cau_dang_mo(self.db, kid)}, "
-                    "huỷ yêu cầu đó trước.")
             row.dat_khuons(ids)
             return
         if doi_cong_doan and row.khuon_ids:

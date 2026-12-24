@@ -12,7 +12,8 @@ import { Select } from "../../../components/Select";
 import { chuKichThuoc, chuLoaiKhuon } from "../../../lib/loaiKhuon";
 import { num } from "../../keHoachSxShared";
 import { heSoChu, nhanDonVi } from "../../lsxBuoc";
-import { dvNhan } from "../../LsxRoutingTable";
+import { DanhSachKhuon } from "../../DanhSachKhuon";
+import { NutKhuon, dvNhan } from "../../LsxRoutingTable";
 import type { DanhMucBuoc } from "../danhMucBuoc";
 import { nhapTuBuoc, type NhapBuoc } from "./nhapBuoc";
 
@@ -31,7 +32,7 @@ interface Props {
 }
 
 export function BangBuocChung({ token, baiId, gop, nhap, danhMuc, canUpdate, mo, setMo, onSua }: Props) {
-  const [oMo, setOMo] = useState<{ key: string; kieu: "bp" | "gc"; el: HTMLElement; truoc: NhapBuoc } | null>(null);
+  const [oMo, setOMo] = useState<{ key: string; kieu: "bp" | "gc" | "khuon"; el: HTMLElement; truoc: NhapBuoc } | null>(null);
   const dongO = useCallback(() => setOMo(null), []);
   const cua = (g: BaiGhepSoDoBuocChung) => nhap[g.step_key] ?? nhapTuBuoc(g);
   const maCd = new Map((danhMuc.congDoanRefs ?? []).map((c) => [c.id, c.ma ?? ""]));
@@ -39,9 +40,10 @@ export function BangBuocChung({ token, baiId, gop, nhap, danhMuc, canUpdate, mo,
   const iMo = gop.findIndex((g) => g.step_key === mo);
   const gMo = iMo >= 0 ? gop[iMo] : undefined;
 
-  // Danh sách khuôn chỉ tải khi mở ngăn của bước cần khuôn; khuôn đang chọn đã có sẵn theo bước.
+  // Danh sách khuôn chỉ tải khi mở ngăn hoặc hộp khuôn của bước; khuôn đang chọn đã có sẵn theo bước.
   const [khuon, setKhuon] = useState<Record<string, KhuonChonDuoc[] | "loi">>({});
-  const napCho = gMo?.requires_tooling ? gMo : undefined;
+  const gKhuon = oMo?.kieu === "khuon" ? buocO : gMo;
+  const napCho = gKhuon?.requires_tooling ? gKhuon : undefined;
   useEffect(() => {
     if (!napCho) return;
     let huy = false;
@@ -56,6 +58,10 @@ export function BangBuocChung({ token, baiId, gop, nhap, danhMuc, canUpdate, mo,
   const khuonCua = (g: BaiGhepSoDoBuocChung) => {
     const ds = khuon[g.step_key];
     return [...(Array.isArray(ds) ? ds : []), ...(g.khuons ?? [])];
+  };
+  const taiCua = (g: BaiGhepSoDoBuocChung) => {
+    const ds = khuon[g.step_key];
+    return ds === "loi" ? "loi" : ds ? "xong" : "dang";
   };
 
   return (
@@ -96,12 +102,19 @@ export function BangBuocChung({ token, baiId, gop, nhap, danhMuc, canUpdate, mo,
               return (
                 <tr key={g.step_key} className={`khsx-rt__row${cb ? " is-cb" : ""}`}>
                   <td className="khsx-rt__stt khsx-num">{(i + 1) * 10}</td>
-                  <td>
+                  <td className={g.requires_tooling && canUpdate ? "khsx-rt__co-khuon" : undefined} data-vai-the="">
                     <button type="button" className="khsx-rt__open" onClick={() => setMo(g.step_key)}>
                       <span className="khsx-rt__ten">{g.ten}</span>
                       {cb && <span className="khsx-rt__chip khsx-rt__chip--cb">Chuẩn bị</span>}
-                      <ChipKhuon can_khuon={g.requires_tooling} khuon={chipKhuonTuDs(khuonChon)} />
+                      {!canUpdate && <ChipKhuon can_khuon={g.requires_tooling} khuon={chipKhuonTuDs(khuonChon)} />}
                     </button>
+                    {g.requires_tooling && canUpdate && (
+                      <NutKhuon
+                        ds={khuonChon}
+                        buoc={g.ten}
+                        onMo={(e) => setOMo({ key: g.step_key, kieu: "khuon", el: e.currentTarget, truoc: n })}
+                      />
+                    )}
                     {n.vat_tus.length > 0 && (
                       <button
                         type="button"
@@ -167,7 +180,25 @@ export function BangBuocChung({ token, baiId, gop, nhap, danhMuc, canUpdate, mo,
         </table>
       </div>
 
-      {oMo && buocO && (
+      {oMo?.kieu === "khuon" && buocO && (
+        <PopoverO anchor={oMo.el} width={360} label="Khuôn của bước" onDong={dongO}>
+          <div className="khsx-khuon-hop">
+            <span className="popo__lb">Khuôn của bước</span>
+            <ChonKhuonChung
+              trongHop
+              n={cua(buocO)}
+              khuon={khuonCua(buocO)}
+              khuonTai={taiCua(buocO)}
+              canUpdate={canUpdate}
+              onSua={(p) => {
+                onSua(oMo.key, p);
+                if ((p.khuon_be_ids?.length ?? 0) > cua(buocO).khuon_be_ids.length) dongO();
+              }}
+            />
+          </div>
+        </PopoverO>
+      )}
+      {oMo && oMo.kieu !== "khuon" && buocO && (
         <PopoverO
           anchor={oMo.el}
           width={320}
@@ -210,7 +241,7 @@ export function BangBuocChung({ token, baiId, gop, nhap, danhMuc, canUpdate, mo,
           tong={gop.length}
           n={cua(gop[iMo])}
           khuon={khuonCua(gop[iMo])}
-          khuonTai={khuon[gop[iMo].step_key] === "loi" ? "loi" : khuon[gop[iMo].step_key] ? "xong" : "dang"}
+          khuonTai={taiCua(gop[iMo])}
           danhMuc={danhMuc}
           canUpdate={canUpdate}
           onSua={(p) => onSua(gop[iMo].step_key, p)}
@@ -254,6 +285,74 @@ function OBoPhan({ id, g, value, disabled, onChange }: {
   );
 }
 
+/** Khuôn của một bước làm chung: các khuôn đang dùng và ô chọn thêm. */
+function ChonKhuonChung({ trongHop = false, n, khuon, khuonTai, canUpdate, onSua }: {
+  /** Trong hộp bật trên dòng bước: danh sách khuôn hiện thẳng, bấm là chọn. */
+  trongHop?: boolean;
+  n: NhapBuoc;
+  khuon: KhuonChonDuoc[];
+  khuonTai: "dang" | "xong" | "loi";
+  canUpdate: boolean;
+  onSua: (p: Partial<NhapBuoc>) => void;
+}) {
+  const khuonChon = n.khuon_be_ids
+    .map((id) => khuon.find((k) => k.id === id))
+    .filter((k): k is KhuonChonDuoc => !!k);
+  const conLai = khuon
+    .filter((k, j) => !n.khuon_be_ids.includes(k.id) && khuon.findIndex((x) => x.id === k.id) === j)
+    .map((k) => ({
+      value: String(k.id),
+      label: k.ten || k.ma,
+      sub: [k.ma, chuKichThuoc(k.dai_cm, k.rong_cm)].filter(Boolean).join(" "),
+    }));
+  const chon = (v: string) => v && onSua({ khuon_be_ids: [...n.khuon_be_ids, Number(v)] });
+  const loiNhan = khuonTai === "dang" ? "Đang tải danh sách khuôn"
+    : khuonTai === "loi" ? "Chưa tải được danh sách khuôn, đóng rồi mở lại bước"
+      : khuon.length ? null : "Chưa có khuôn nào hợp loại";
+  return (
+    <>
+      {khuonChon.length > 0 && (
+        <ul className="gb-khuon">
+          {khuonChon.map((k) => (
+            <li key={k.id}>
+              <span>{k.ma}</span>
+              <span className="gb-khuon__ten">{k.ten}</span>
+              <span className="khsx-muted">{chuKichThuoc(k.dai_cm, k.rong_cm)}</span>
+              {canUpdate && (
+                <button
+                  type="button"
+                  className="khsx-xlink"
+                  aria-label={`Bỏ khuôn ${k.ma}`}
+                  onClick={() => onSua({ khuon_be_ids: n.khuon_be_ids.filter((x) => x !== k.id) })}
+                >
+                  Bỏ
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canUpdate && trongHop && (loiNhan
+        ? <span className="popo__hint">{loiNhan}</span>
+        : <DanhSachKhuon khuon={conLai} onChon={chon} />)}
+      {canUpdate && !trongHop && (
+        <Select
+          searchable
+          portal
+          className="khsx-select-std"
+          value=""
+          ariaLabel="Chọn khuôn cho bước"
+          disabled={khuonTai !== "xong"}
+          placeholder={loiNhan ?? "Chọn khuôn"}
+          searchPlaceholder="Gõ tên hoặc mã khuôn"
+          options={conLai}
+          onChange={chon}
+        />
+      )}
+    </>
+  );
+}
+
 function NganBuocChung({ g, i, tong, n, khuon, khuonTai, danhMuc, canUpdate, onSua, onDong, onDi }: {
   g: BaiGhepSoDoBuocChung;
   i: number;
@@ -275,9 +374,6 @@ function NganBuocChung({ g, i, tong, n, khuon, khuonTai, danhMuc, canUpdate, onS
     .filter((x) => !n.vat_tus.some((v) => v.vat_tu_id === x.id))
     .map((x) => ({ value: String(x.id), label: `${x.ten} (${nhanDonVi(x.donVi)})`, search: x.ma ?? "" })),
   [danhMuc.vatTuRefs, n.vat_tus]);
-  const khuonChon = n.khuon_be_ids
-    .map((id) => khuon.find((k) => k.id === id))
-    .filter((k): k is KhuonChonDuoc => !!k);
   const suaVt = (k: number, p: Partial<NhapBuoc["vat_tus"][number]>) =>
     onSua({ vat_tus: n.vat_tus.map((v, j) => (j === k ? { ...v, ...p } : v)) });
 
@@ -379,48 +475,7 @@ function NganBuocChung({ g, i, tong, n, khuon, khuonTai, danhMuc, canUpdate, onS
                   <div className="khsx-section-card__head">
                     <h3 className="khsx-section-card__title">Khuôn của bước ({chuLoaiKhuon(g.tooling_types)})</h3>
                   </div>
-                  {khuonChon.length > 0 && (
-                    <ul className="gb-khuon">
-                      {khuonChon.map((k) => (
-                        <li key={k.id}>
-                          <span>{k.ma}</span>
-                          <span className="gb-khuon__ten">{k.ten}</span>
-                          <span className="khsx-muted">{chuKichThuoc(k.dai_cm, k.rong_cm)}</span>
-                          {canUpdate && (
-                            <button
-                              type="button"
-                              className="khsx-xlink"
-                              aria-label={`Bỏ khuôn ${k.ma}`}
-                              onClick={() => onSua({ khuon_be_ids: n.khuon_be_ids.filter((x) => x !== k.id) })}
-                            >
-                              Bỏ
-                            </button>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {canUpdate && (
-                    <Select
-                      searchable
-                      portal
-                      className="khsx-select-std"
-                      value=""
-                      ariaLabel="Chọn khuôn cho bước"
-                      disabled={khuonTai !== "xong"}
-                      placeholder={khuonTai === "dang" ? "Đang tải danh sách khuôn"
-                        : khuonTai === "loi" ? "Chưa tải được danh sách khuôn, đóng rồi mở lại bước"
-                          : khuon.length ? "Chọn khuôn" : "Chưa có khuôn nào hợp loại"}
-                      searchPlaceholder="Gõ tên hoặc mã khuôn"
-                      options={khuon.filter((k, j) => !n.khuon_be_ids.includes(k.id)
-                        && khuon.findIndex((x) => x.id === k.id) === j).map((k) => ({
-                        value: String(k.id),
-                        label: k.ten || k.ma,
-                        sub: [k.ma, chuKichThuoc(k.dai_cm, k.rong_cm)].filter(Boolean).join(" "),
-                      }))}
-                      onChange={(v) => v && onSua({ khuon_be_ids: [...n.khuon_be_ids, Number(v)] })}
-                    />
-                  )}
+                  <ChonKhuonChung {...{ n, khuon, khuonTai, canUpdate, onSua }} />
                 </section>
               )}
             </div>

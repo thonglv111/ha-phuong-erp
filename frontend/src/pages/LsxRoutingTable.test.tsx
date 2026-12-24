@@ -1,7 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { LsxBaiGhep, LsxCongDoan } from "../api/client";
+import type { KhuonChonDuoc, KhuonMoiInput, LsxBaiGhep, LsxCongDoan } from "../api/client";
 import { LsxRoutingTable } from "./LsxRoutingTable";
 
 vi.mock("./tenDonVi", async (goc) => ({
@@ -105,5 +106,82 @@ describe("LsxRoutingTable — bảng Các bước theo mockup", () => {
     const { container } = ve(rows.filter((r) => r.step_key !== "ts"), null);
     expect(screen.queryByRole("columnheader", { name: "Nhánh" })).toBeNull();
     expect(container.querySelector(".khsx-rt__row--n-giay")).toBeNull();
+  });
+});
+
+describe("LsxRoutingTable — khuôn ngay trên dòng bước", () => {
+  const kb = (id: number): KhuonChonDuoc => ({
+    id, ma: `KB-000${id}`, ten: `Khuôn ${id}`, loai: "khuon_be", dai_cm: 42, rong_cm: 30,
+  } as KhuonChonDuoc);
+  const goc = [
+    buoc({ id: 1, step_key: "in", ten: "In", ghi_chu: "" } as never),
+    buoc({ id: 2, step_key: "be", ten: "Bế", requires_tooling: true, tooling_types: ["khuon_be"], khuons: [] } as never),
+  ];
+
+  /** Trang lệnh thu gọn: tạo khuôn xong thì công đoạn về kèm khuôn, như `themKhuonVaoLenh`. */
+  function Trang({ tao, onDirty, khoa = null }: {
+    tao?: (v: KhuonMoiInput) => Promise<KhuonChonDuoc>; onDirty: (d: boolean) => void; khoa?: string | null;
+  }) {
+    const [cds, setCds] = useState(goc);
+    return (
+      <LsxRoutingTable
+        congDoans={cds} soLuongDat={1500} leadTime={null} baiGhep={null} khoa={khoa}
+        congDoanRefs={[]} toRefs={[]} mayRefs={[]} khuonRefs={[kb(1), kb(2)]} tenSanPham="Hộp kem" tenKhach="An Phúc"
+        onTaoKhuon={async (v) => {
+          const k = await tao!(v);
+          setCds((cu) => cu.map((b) => (b.id === v.buoc_id ? { ...b, khuons: [k] } as LsxCongDoan : b)));
+          return k;
+        }}
+        vatTuRefs={[]} giayRefs={[]} phuThuocRefs={[]} canUpdate giuCho={false} saving={false}
+        onSave={vi.fn()} onPatchLsx={vi.fn()} onMacDinhBuoc={vi.fn()} onXemTruocBuoc={vi.fn()}
+        onXemTruocRouting={vi.fn()} onDirtyChange={onDirty} dvChuoi={{ to: "tờ", tp: "con" } as never}
+        giayId={1} songId={null}
+      />
+    );
+  }
+  const cuoi = (f: ReturnType<typeof vi.fn>) => f.mock.calls[f.mock.calls.length - 1]?.[0];
+
+  it("chọn khuôn có sẵn trên dòng, không mở ngăn bước", async () => {
+    const onDirty = vi.fn();
+    render(<Trang onDirty={onDirty} />);
+    fireEvent.click(screen.getByRole("button", { name: "Chọn khuôn cho bước Bế" }));
+    const hop = screen.getByRole("dialog", { name: "Khuôn của bước" });
+    fireEvent.click(within(hop).getByRole("button", { name: /^Khuôn 2/ }));
+    expect(await screen.findByRole("button", { name: /Khuôn KB-0002 của bước Bế/ })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(cuoi(onDirty)).toBe(true);
+  });
+
+  it("tạo khuôn mới trên dòng: gắn luôn, không báo chưa lưu", async () => {
+    const onDirty = vi.fn();
+    const tao = vi.fn(async () => kb(9));
+    render(<Trang tao={tao} onDirty={onDirty} />);
+    fireEvent.click(screen.getByRole("button", { name: "Chọn khuôn cho bước Bế" }));
+    fireEvent.click(screen.getByRole("button", { name: "Khuôn mới" }));
+    expect(screen.getByLabelText("Tên khuôn")).toHaveValue("Hộp kem");
+    fireEvent.click(screen.getByRole("button", { name: "Tạo khuôn" }));
+    expect(await screen.findByRole("button", { name: /Khuôn KB-0009 của bước Bế/ })).toBeInTheDocument();
+    expect(tao).toHaveBeenCalledWith(expect.objectContaining({ buoc_id: 2, ten: "Hộp kem", loai: "khuon_be" }));
+    await waitFor(() => expect(cuoi(onDirty)).toBe(false));
+  });
+
+  it("đang ghi chú dở mà tạo khuôn thì ghi chú còn nguyên", async () => {
+    const onDirty = vi.fn();
+    render(<Trang tao={async () => kb(9)} onDirty={onDirty} />);
+    fireEvent.click(screen.getAllByRole("button", { name: /ghi chú/i })[0]);
+    fireEvent.change(screen.getByRole("textbox", { name: "Ghi chú kỹ thuật cho thợ" }), { target: { value: "canh màu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Xong" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chọn khuôn cho bước Bế" }));
+    fireEvent.click(screen.getByRole("button", { name: "Khuôn mới" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tạo khuôn" }));
+    await screen.findByRole("button", { name: /Khuôn KB-0009/ });
+    expect(screen.getByRole("button", { name: /canh màu/ })).toBeInTheDocument();
+    expect(cuoi(onDirty)).toBe(true);
+  });
+
+  it("lệnh đã khoá thì chỉ hiện chip, không bấm được", () => {
+    render(<Trang onDirty={vi.fn()} khoa="Lệnh đã phát hành" />);
+    expect(screen.getByText("chưa chốt khuôn")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Chọn khuôn/ })).toBeNull();
   });
 });
