@@ -511,7 +511,7 @@ def gui_nhieu(db: Session, loai: str, ids: list[int], *, actor: User, tu_qua_buo
             khai.khi_duyet(db, obj, nguoi=None, y_kien=None, nhap={})
         db.flush()
         return
-    _gui(db, khai, objs, khai.doc_nhieu(db, list(objs)), actor=actor, tu_qua_buoc_dau=tu_qua_buoc_dau,
+    _gui(db, khai, objs, khai.doc_xet(db, objs), actor=actor, tu_qua_buoc_dau=tu_qua_buoc_dau,
          loi_nhan=None)
 
 

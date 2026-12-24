@@ -18,6 +18,7 @@ from ....models.user import User
 from ....phan_he import DUYET_DON_MUA, tat
 from ....realtime import hub
 from ....repositories import duyet_mua_ban_repo as repo
+from ....repositories.duyet_repo import DuyetRepository
 from ....repositories.module_notification_repo import CHANNEL_THU_MUA
 from ....repositories.rbac_repo import RoleRepository
 from ...can_doi_cache import xoa_cache_can_doi
@@ -66,12 +67,21 @@ def _vuot_han_muc(db, ncc: Supplier | None) -> bool:
     ke_toan = get_accounting_service(
         AccountingRepository(db), PurchaseRequestRepository(db), SupplierRepository(db), UserRepository(db),
         AuditLogRepository(db), None, PayrollRepository(db), EmployeeRepository(db))
-    ds = ke_toan.payables_summary(q=ncc.name, size=100)["items"]
-    return any(m["supplier_id"] == ncc.id and m["vuot_han_muc"] for m in ds)
+    ds = ke_toan.payables_summary(supplier_id=ncc.id, size=1)["items"]
+    return any(m["vuot_han_muc"] for m in ds)
 
 
 def _ncc(db, tim: str, ids) -> list[tuple[str, str]]:
     return repo.danh_muc(db, Supplier, tim, ids)
+
+
+def _tien_dong(d) -> int:
+    """Thành tiền một dòng đơn mua: cùng công thức với tổng đơn (`purchase_money`)."""
+    from ...purchase_service import _purchase_line_amounts, don_gia_theo_dvt
+
+    return int(_purchase_line_amounts(
+        quantity=float(d.quantity), unit_price=don_gia_theo_dvt(d),
+        discount_percent=float(d.discount_percent or 0), vat_percent=float(d.vat_percent or 0))[3])
 
 
 def _mot(gia_tri: set) -> str | None:
@@ -135,19 +145,24 @@ class DonMuaHang(LoaiDuyet):
             doi_tac=ncc.name if ncc else None, so_tien=tong)
 
     def doc_nhieu(self, db, ids):
-        return {i: self.doc(db, r) for i, r in repo.doc(db, PurchaseRequest, ids).items()}
+        ds = repo.don_mua_kem_dong(db, ids)
+        ncc = repo.ten_nha_cung_cap(db, {r.supplier_id for r in ds if r.supplier_id})
+        phong = repo.phong_cua_nguoi(db, {r.created_by_user_id for r in ds if r.created_by_user_id})
+        ra = {}
+        for r in ds:
+            tong = Decimal(sum(_tien_dong(d) for d in r.lines))
+            ra[r.id] = BanGhiDuyet(
+                gia_tri={"tong": tong}, so=r.code, nguoi_lap_id=r.created_by_user_id or 0,
+                dung_ten_id=r.created_by_user_id, phong_id=phong.get(r.created_by_user_id),
+                doi_tac=ncc.get(r.supplier_id), so_tien=tong)
+        return ra
+
+    def doc_xet(self, db, objs):
+        return {i: self.doc(db, r) for i, r in objs.items()}
 
     def dong(self, db, obj):
-        from ...purchase_service import _purchase_line_amounts, don_gia_theo_dvt
-
-        kq = []
-        for d in obj.lines:
-            tien = _purchase_line_amounts(
-                quantity=float(d.quantity), unit_price=don_gia_theo_dvt(d),
-                discount_percent=float(d.discount_percent or 0), vat_percent=float(d.vat_percent or 0))[3]
-            kq.append({"id": str(d.id), "ten": d.item_name, "so_luong": float(d.quantity), "don_vi": d.unit,
-                       "don_gia": int(d.expected_unit_price or 0), "thanh_tien": int(tien)})
-        return kq
+        return [{"id": str(d.id), "ten": d.item_name, "so_luong": float(d.quantity), "don_vi": d.unit,
+                 "don_gia": int(d.expected_unit_price or 0), "thanh_tien": _tien_dong(d)} for d in obj.lines]
 
     def tom_tat(self, db, obj, user):
         bg, dong = self.doc(db, obj), self.dong(db, obj)
@@ -238,10 +253,11 @@ class DonMuaHang(LoaiDuyet):
         if nguoi is None:
             self._man_doi(db, {"type": "purchase_changed", "code": obj.code})
             return
+        co_luot = bool(DuyetRepository(db).luot_moi_nhat(self.khoa, [obj.id]))
         nhan = obj.created_by_user_id
         self._man_doi(db, {"type": "purchase_decision", "code": obj.code, "actor_user_id": nguoi.id,
                            "recipient_user_id": nhan, "decision": quyet}, [nhan] if nhan else None)
-        if nhan:
+        if nhan and not co_luot:  # có lượt thì bộ máy đã ghi tin kết quả
             bao(db, kenh=CHANNEL_THU_MUA, loai="purchase_decision", actor_id=nguoi.id, nguoi_nhan=nhan,
                 ma=obj.code, commit=False)
 

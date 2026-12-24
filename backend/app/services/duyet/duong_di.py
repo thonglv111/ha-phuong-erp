@@ -47,9 +47,10 @@ def _ban_ghi(db: Session, user: User, loai: LoaiDuyet, ban_ghi_id: str | None,
         return None, BanGhiDuyet(gia_tri=go, so=None, nguoi_lap_id=user.id, dung_ten_id=None,
                                  phong_id=user.department_id, doi_tac=None, so_tien=None)
     ma = ma_so(ban_ghi_id, "DOCUMENT_NOT_FOUND", _khong_thay().message)
-    bg = loai.doc_nhieu(db, sorted(xem_duoc(db, user, loai, [ma]))).get(ma) if loai.doc_dong(db, ma) is not None else None
-    if bg is None:
+    obj = loai.doc_dong(db, ma)
+    if obj is None or ma not in xem_duoc(db, user, loai, [ma]):
         raise _khong_thay()
+    bg = loai.doc(db, obj)
     return ma, replace(bg, gia_tri={**bg.gia_tri, **go})
 
 
@@ -58,6 +59,8 @@ def xem_truoc(db: Session, user: User, khoa: str, ban_ghi_id: str | None, gia_tr
     loai, repo = dang_ky.lay(khoa), DuyetRepository(db)
     an = loai.truong_an(db, user)
     ma, bg = _ban_ghi(db, user, loai, ban_ghi_id, gia_tri, an)
+    if ma is not None:
+        an = loai.truong_an_cua(db, user, loai.doc_dong(db, ma))
     to_chuc = ToChuc(repo, bay_gio())
     phong = {i: (t, truong) for i, t, _c, truong in repo.cay_phong()}
 
@@ -113,7 +116,7 @@ def duong_chung_tu(db: Session, user: User, khoa: str, chu: str) -> dict:
     """Mọi vòng kèm sơ đồ, lời nhắn, chỗ bị trả và phần đã sửa. Ai xem được tiến trình thì xem được đường đi."""
     vong = luot_chay.tien_trinh(db, user, khoa, chu)  # gác quyền ở đây, người ngoài nhận 404
     repo, loai = DuyetRepository(db), dang_ky.lay(khoa)
-    an = loai.truong_an(db, user)
+    an = loai.truong_an_cua(db, user, loai.doc_dong(db, int(chu)))
     theo_ma = {str(x.id): x for x in repo.cac_luot_cua(khoa, int(chu))}
     ban = repo.cac_ban([x.luong_ban_id for x in theo_ma.values() if x.luong_ban_id])
     ten_phong = {i: t for i, t, _c, _h in repo.cay_phong()}

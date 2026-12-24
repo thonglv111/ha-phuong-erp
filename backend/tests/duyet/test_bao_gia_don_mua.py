@@ -5,14 +5,16 @@ import ast
 from pathlib import Path
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, func, select
 
-from app.db import SessionLocal
+from app.db import SessionLocal, engine
+from app.models.module_notification import ModuleNotification
 from app.models.duyet import DuyetLuot, DuyetViec
 from app.models.quotation import Quote, QuoteApproval
 from app.models.purchase import PurchaseRequest
 from app.models.role import SCOPE_ALL
 from app.services.duyet import dang_ky
+from tests.test_payables_api import _ve_hang
 from tests.test_purchases_api import _create_purchase_request, _supplier
 from tests.test_quotation_approval import _h, _seed_ptg, _token
 from tests.thong_bao_helpers import dang_nhap, tao_nguoi
@@ -284,3 +286,98 @@ def test_ten_cho_gia_tri_truoc_va_sau_khi_sua(client, admin):
     with SessionLocal() as db:
         ten = che_so_do(db, dang_ky.lay("don_mua_hang"), {"nodes": []}, set(), {}, lambda _i: None, sua=sua)
     assert ten["names"] == {f"ncc:{a['id']}": "NCC cũ", f"ncc:{b['id']}": "NCC mới"}
+
+
+# --- Đọc theo lô, công nợ theo id, một tin, giấu lãi --------------------------------------------------
+
+def _dem_cau(ham) -> int:
+    n = []
+
+    def dem(*_a):
+        n.append(1)
+
+    event.listen(engine, "before_cursor_execute", dem)
+    try:
+        ham()
+    finally:
+        event.remove(engine, "before_cursor_execute", dem)
+    return len(n)
+
+
+@pytest.mark.parametrize("khoa,tao", [("bao_gia", _bg), ("don_mua_hang", _don)])
+def test_doc_nhieu_so_cau_khong_theo_so_dong(client, admin, khoa, tao):
+    ids = [tao(client, admin)["id"] for _ in range(4)]
+    loai = dang_ky.lay(khoa)
+    with SessionLocal() as db:
+        mot = _dem_cau(lambda: loai.doc_nhieu(db, ids[:1]))
+    with SessionLocal() as db:
+        ra = {}
+        bon = _dem_cau(lambda: ra.update(loai.doc_nhieu(db, ids)))
+    assert bon == mot <= 6
+    with SessionLocal() as db:
+        du = {i: loai.doc(db, loai.doc_dong(db, i)) for i in ids}
+    cot = ("so", "doi_tac", "so_tien", "phong_id", "dung_ten_id", "nguoi_lap_id")
+    assert {i: [getattr(b, c) for c in cot] for i, b in ra.items()} == \
+           {i: [getattr(b, c) for c in cot] for i, b in du.items()}
+
+
+def test_vuot_han_muc_tinh_dung_mot_nha_cung_cap(client, admin):
+    from app.models.purchase import Supplier
+    from app.services.duyet.loai.don_mua_hang import _vuot_han_muc
+
+    ids = []
+    for ten in ("NCC Nợ Một", "NCC Nợ Một Hai"):
+        d = _create_purchase_request(client, admin, _supplier(client, admin, ten)["id"])
+        _dm(client, admin, d, "submit")
+        _dm(client, admin, d, "approve")
+        _ve_hang(client, admin, d["id"])
+        ids.append(d["supplier_id"])
+    with SessionLocal() as db:
+        ncc = db.get(Supplier, ids[0])
+        ncc.credit_limit = 2_599_999
+        assert _vuot_han_muc(db, ncc) is True
+        ncc.credit_limit = 2_600_000
+        assert _vuot_han_muc(db, ncc) is False
+
+
+@pytest.mark.parametrize("khoa,tao,gui", [
+    ("bao_gia", _bg, lambda c, h, q: _tr(c, h, q, "pending_approval")),
+    ("don_mua_hang", _don, lambda c, h, d: _dm(c, h, d, "submit")),
+])
+@pytest.mark.parametrize("quyet,than", [("approve", {}), ("reject", {"reason": "sửa lại"})])
+def test_nguoi_lap_nhan_dung_mot_tin_ket_qua(client, admin, sep, khoa, tao, gui, quyet, than):
+    uid, h = sep
+    _dat_luong(client, admin, khoa, _so_do(uid))
+    x = tao(client, admin)
+    assert gui(client, admin, x).status_code == 200
+    with SessionLocal() as db:
+        truoc = db.scalar(select(func.count()).select_from(ModuleNotification))
+    r = client.post(f"/api/duyet/tasks/{_viec(client, h)}/{quyet}", json=than, headers=h)
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        moi = db.scalars(select(ModuleNotification).order_by(ModuleNotification.id).offset(truoc)).all()
+        assert [n.channel for n in moi] == ["duyet"], [(n.channel, n.event_type) for n in moi]
+
+
+def test_bao_gia_thuong_mai_khong_co_quyen_gia_von_thi_khong_thay_lai(client, admin, sep):
+    uid, h = sep
+    _dat_luong(client, admin, "bao_gia",
+               _so_do(uid, dieu_kien={"field": "lai_tren_von", "op": "lt", "value": 999}))
+    q = _bg(client, admin)
+    _tr(client, admin, q, "pending_approval")
+    viec = _viec(client, h)
+
+    def xem():
+        tom = client.get(f"/api/duyet/tasks/{viec}", headers=h).json()["summary"]
+        duong = client.get(f"/api/duyet/documents/bao_gia/{q['id']}/road", headers=h).json()
+        return ([f["label"] for f in tom["facts"]], {t["name"] for t in duong["fieldInfo"]},
+                duong["rounds"][0]["route"]["values"])
+
+    su_that, truong, gia_tri = xem()  # báo giá in ấn: như màn hiện nay
+    assert "Lãi trên giá vốn" in su_that and "lai_tren_von" in truong and "lai_tren_von" in gia_tri
+    with SessionLocal() as db:
+        db.get(Quote, q["id"]).loai = "thuong_mai"
+        db.commit()
+    su_that, truong, gia_tri = xem()
+    assert "Lãi trên giá vốn" not in su_that and "Đặc thù" not in su_that
+    assert not {"lai_tren_von", "duoi_von"} & truong and "lai_tren_von" not in gia_tri

@@ -1123,8 +1123,9 @@ class AccountingService:
         chi_tong: bool = False,
         sap_xep: str | None = None,
         chieu: str | None = None,
+        supplier_id: int | None = None,
     ) -> dict:
-        """Công nợ phải trả gom theo nhà cung cấp.
+        """Công nợ phải trả gom theo nhà cung cấp. `supplier_id` = chỉ tính đúng một nhà cung cấp.
 
         Dựng dòng khi **còn nợ > 0 HOẶC đã trả trong kỳ > 0**. Chỉ lấy "còn nợ > 0" là NCC vừa trả
         hết biến mất khỏi bảng ngay — mà đó đúng là lúc cần thấy nhất: câu hỏi *"làm sao biết mình
@@ -1211,7 +1212,7 @@ class AccountingService:
 
         # Nạp MỘT lần cả lịch sử phiếu mua đã duyệt: vòng ảnh chụp dưới đây và sổ 331 (khối
         # `if co_ky`) dùng chung, không nạp lại.
-        don_ds = self.purchases.list_for_payables()
+        don_ds = self.purchases.list_for_payables(supplier_id=supplier_id)
         # Lần TRẢ gần nhất của từng NCC — cả lịch sử, đọc từ phiếu chi đã nạp sẵn (không thêm truy
         # vấn). Tính trước vòng dưới vì vòng đó bỏ qua đơn đã trả hết từ lâu.
         tra_cuoi: dict[int | None, tuple] = {}
@@ -1228,7 +1229,7 @@ class AccountingService:
         # Nợ DỊCH VỤ của hóa đơn mua (04/12/2026): mỗi hóa đơn còn hiệu lực có dòng dịch vụ là một khoản
         # nợ, hạn = `purchase_invoices.due_date`, đã chi = dòng phiếu chi trỏ hóa đơn. Đọc MỘT lượt cho
         # cả bảng; cộng vào cùng ô NCC với nợ hàng bên dưới.
-        dv_ds = khoan_dich_vu(self.repo.db)
+        dv_ds = khoan_dich_vu(self.repo.db, supplier_id=supplier_id)
         chi_dv: dict[int, list] = {}
         for dong in dong_chi_dich_vu(self.repo.db, [k.id for k in dv_ds]):
             chi_dv.setdefault(dong.purchase_invoice_id, []).append(dong)
@@ -1313,7 +1314,7 @@ class AccountingService:
         if so_chup:
             # NCC hoàn tiền không gắn đơn ⇒ mình nợ thêm, cộng vào đợt hạn muộn nhất (#36). Kỳ đã qua
             # thì sổ 331 ghi đè còn nợ ngay dưới — sổ vốn đã tính phiếu hoàn.
-            hoan_ncc = self.repo.ncc_hoan_khong_don()
+            hoan_ncc = self.repo.ncc_hoan_khong_don(None if supplier_id is None else [supplier_id])
             for sid, row, d, tien in self._hoan_ncc_theo_dot(don_ds, hoan_ncc) if hoan_ncc else []:
                 muc = _muc(row)
                 muc["total_due"] += tien

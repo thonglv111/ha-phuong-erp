@@ -433,7 +433,7 @@ def chi_tiet_luot(db: Session, user: User, chu: str) -> dict:
     xet = _Xet(repo, [x])
     to_chuc = xet.to_chuc
     tat_ca = [v for v in repo.viec_cua_luot(x.id) if v.kieu != "consult" and v.trang_thai != "transferred"]
-    an = loai.truong_an(db, user)
+    an = loai.truong_an_cua(db, user, loai.doc_dong(db, x.ban_ghi_id))
     tien = None
     if loai.truong_tien and loai.truong_tien not in an:
         bg = loai.doc_nhieu(db, [x.ban_ghi_id]).get(x.ban_ghi_id)

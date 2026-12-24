@@ -19,9 +19,11 @@ from ....realtime import hub
 from ....repositories import duyet_mua_ban_repo as repo
 from ....repositories.audit_repo import AuditLogRepository
 from ....repositories.customer_repo import CustomerRepository
+from ....repositories.duyet_repo import DuyetRepository
 from ....repositories.org_scope import chu_cua
 from ....repositories.quotation_repo import QuotationRepository
 from ....repositories.rbac_repo import RoleRepository
+from ...quyen_loai_chung_tu import module_cua_bao_gia_id
 from ...rbac_service import AuthorizationService
 from ...thong_bao_man import bao, sau_commit
 from ..dang_ky import BanGhiDuyet, CotDong, LoaiDuyet, LoiDuyet, TruongDuyet, dang_ky
@@ -100,7 +102,24 @@ class BaoGia(LoaiDuyet):
             phong_id=nguoi.department_id if nguoi else None, doi_tac=obj.customer_name_snapshot, so_tien=tong)
 
     def doc_nhieu(self, db, ids):
-        return {i: self.doc(db, q) for i, q in repo.doc(db, Quote, ids).items()}
+        ds = repo.bao_gia_va_tong(db, ids)
+        sale = repo.sale_cua_khach(db, {q.customer_id for q, _t in ds if q.customer_id})
+        chu = {q.id: sale.get(q.customer_id) or q.salesperson_id for q, _t in ds}
+        phong = repo.phong_cua_nguoi(db, {c for c in chu.values() if c})
+        return {q.id: BanGhiDuyet(
+            gia_tri={"tong": Decimal(tong or 0)}, so=q.quote_number, nguoi_lap_id=q.created_by or chu[q.id] or 0,
+            dung_ten_id=chu[q.id], phong_id=phong.get(chu[q.id]), doi_tac=q.customer_name_snapshot,
+            so_tien=Decimal(tong or 0)) for q, tong in ds}
+
+    def doc_xet(self, db, objs):
+        return {i: self.doc(db, q) for i, q in objs.items()}
+
+    def truong_an_cua(self, db, user, obj):
+        """Báo giá thương mại: không có quyền xem giá vốn thì không thấy lãi. In ấn: như màn báo giá."""
+        if obj is None or obj.loai != THUONG_MAI:
+            return set()
+        co = AuthorizationService(RoleRepository(db)).can(user, module_cua_bao_gia_id(db, obj.id), "view_cost")
+        return set() if co else {"lai_tren_von", "duoi_von"}
 
     def dong(self, db, obj):
         ban = db.get(QuoteVersion, obj.current_version_id) if obj.current_version_id else None
@@ -110,11 +129,12 @@ class BaoGia(LoaiDuyet):
 
     def tom_tat(self, db, obj, user):
         bg, dong = self.doc(db, obj), self.dong(db, obj)
-        su_that = []
-        if bg.gia_tri["lai_tren_von"] is not None:
+        su_that, giau = [], "lai_tren_von" in self.truong_an_cua(db, user, obj)
+        if bg.gia_tri["lai_tren_von"] is not None and not giau:
             su_that.append({"label": "Lãi trên giá vốn", "value": f"{bg.gia_tri['lai_tren_von']}%"})
         su_that += [{"label": "Đặc thù", "value": t["label"], "tone": "warning"}
-                    for t in _dich_vu(db).exception_eval(obj)["triggers"]]
+                    for t in _dich_vu(db).exception_eval(obj)["triggers"]
+                    if not (giau and t["key"] in ("below_cost", "markup_out"))]
         nav = "bao-gia-thuong-mai" if obj.loai == THUONG_MAI else "bao-gia"
         return {
             "title": self.ten, "number": bg.so, "party": bg.doi_tac, "amount": int(bg.so_tien or 0),
@@ -188,10 +208,12 @@ class BaoGia(LoaiDuyet):
         nhan, ma, bg_id = obj.salesperson_id, obj.quote_number, obj.id
         if nguoi is None or not nhan:
             return
+        co_luot = bool(DuyetRepository(db).luot_moi_nhat(self.khoa, [bg_id]))
         sau_commit(db, lambda: hub.publish(
             nhan, {"type": "quote_decision", "quote_id": bg_id, "code": ma, "decision": quyet}))
-        bao(db, kenh="bao_gia", loai="bao_gia_quyet_dinh", actor_id=nguoi.id, nguoi_nhan=nhan, ma=ma,
-            commit=False)
+        if not co_luot:  # có lượt thì bộ máy đã ghi tin kết quả
+            bao(db, kenh="bao_gia", loai="bao_gia_quyet_dinh", actor_id=nguoi.id, nguoi_nhan=nhan, ma=ma,
+                commit=False)
 
 
 dang_ky(BaoGia())

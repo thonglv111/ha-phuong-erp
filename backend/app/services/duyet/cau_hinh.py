@@ -369,10 +369,11 @@ def thu(db: Session, khoa: str, user: User, *, dinh_nghia, gia_tri: dict, ban_gh
     else:
         ban = repo.cac_luong().get(khoa, (None, None))[1]
         do_ = ban.so_do if ban else SO_DO_TRONG
-    bg = None
+    bg = obj = None
     if ban_ghi_id:
         ma = ma_so(ban_ghi_id, "DOCUMENT_NOT_FOUND", "Không tìm thấy chứng từ.")
-        bg = loai.doc_nhieu(db, sorted(xem_duoc(db, user, loai, [ma]))).get(ma)
+        obj = loai.doc_dong(db, ma) if ma in xem_duoc(db, user, loai, [ma]) else None
+        bg = None if obj is None else loai.doc(db, obj)
         if bg is None:
             raise LoiDuyet("DOCUMENT_NOT_FOUND", "Không tìm thấy chứng từ.", 404)
     nhap = {**(bg.gia_tri if bg else {}), **gia_tri}
@@ -402,7 +403,7 @@ def thu(db: Session, khoa: str, user: User, *, dinh_nghia, gia_tri: dict, ban_gh
             nhan = to_chuc.nguoi_nhan_uy_quyen(khoa, u, chu)
             cac.append({**nguoi(u), **({"delegate": nguoi(nhan)} if nhan else {})})
         members.append(cac)
-    an = loai.truong_an(db, user)
+    an = loai.truong_an(db, user) if obj is None else loai.truong_an_cua(db, user, obj)
     duong_ve = duong["route"]
     refused = duong.get("refused")
     return {

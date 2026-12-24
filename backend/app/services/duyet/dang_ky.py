@@ -113,6 +113,11 @@ class LoaiDuyet:
     def doc_nhieu(self, db, ids: list[int]) -> dict[int, BanGhiDuyet]:
         raise NotImplementedError
 
+    def doc_xet(self, db, objs: dict) -> dict[int, BanGhiDuyet]:
+        """Đủ mọi trường điều kiện, để xét đường đi khi gửi hàng loạt. Loại có trường tính nặng thì
+        `doc_nhieu` chỉ đọc phần danh sách cần (số, đối tác, tổng tiền, phòng) và viết lại hàm này."""
+        return self.doc_nhieu(db, list(objs))
+
     def tom_tat(self, db, obj, user) -> dict:
         ban_ghi = self.doc(db, obj)
         return {"title": self.ten, "number": ban_ghi.so, "party": ban_ghi.doi_tac, "amount": None,
@@ -153,6 +158,10 @@ class LoaiDuyet:
     def truong_an(self, db, user) -> set[str]:
         """Trường tiền người này không được xem; máy chủ bỏ khỏi mọi câu trả lời."""
         return set()
+
+    def truong_an_cua(self, db, user, obj) -> set[str]:
+        """Như `truong_an` cho một chứng từ cụ thể: loại giấu theo từng phiếu thì viết lại."""
+        return self.truong_an(db, user)
 
     def trang_thai(self) -> dict:
         return {"states": [], "moves": []}

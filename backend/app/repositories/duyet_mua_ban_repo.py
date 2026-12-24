@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..models.customer import Customer
 from ..models.purchase import PurchaseRequest, Supplier
-from ..models.quotation import Quote
+from ..models.quotation import Quote, QuoteVersion
+from ..models.user import User
 
 
 def doc(db: Session, model: type[Quote] | type[PurchaseRequest], ids: list[int], *, khoa: bool = False) -> dict:
@@ -36,3 +37,27 @@ def don_mua_cua_nguoi_lap(db: Session, ids: list[int], nguoi_lap_ids: list[int] 
     if nguoi_lap_ids is not None:
         cau = cau.where(PurchaseRequest.created_by_user_id.in_(nguoi_lap_ids))
     return set(db.scalars(cau))
+
+
+def bao_gia_va_tong(db: Session, ids: list[int]) -> list[tuple]:
+    """`(báo giá, tổng tiền bản hiện tại)` trong một câu."""
+    cau = select(Quote, QuoteVersion.final_amount).outerjoin(
+        QuoteVersion, QuoteVersion.id == Quote.current_version_id).where(Quote.id.in_(ids))
+    return list(db.execute(cau))
+
+
+def don_mua_kem_dong(db: Session, ids: list[int]) -> list[PurchaseRequest]:
+    cau = select(PurchaseRequest).options(selectinload(PurchaseRequest.lines)).where(PurchaseRequest.id.in_(ids))
+    return list(db.scalars(cau))
+
+
+def sale_cua_khach(db: Session, ids: set[int]) -> dict[int, int | None]:
+    return dict(db.execute(select(Customer.id, Customer.sale_user_id).where(Customer.id.in_(ids))).all())
+
+
+def ten_nha_cung_cap(db: Session, ids: set[int]) -> dict[int, str]:
+    return dict(db.execute(select(Supplier.id, Supplier.name).where(Supplier.id.in_(ids))).all())
+
+
+def phong_cua_nguoi(db: Session, ids: set[int]) -> dict[int, int | None]:
+    return dict(db.execute(select(User.id, User.department_id).where(User.id.in_(ids))).all())
