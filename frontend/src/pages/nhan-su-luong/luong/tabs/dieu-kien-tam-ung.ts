@@ -76,7 +76,7 @@ export function locTamUngLenUrl(t: LocManTamUng): GiaTriUrl {
   };
 }
 
-/** Số tiền: cột Số tiền hiện với mọi người mở được màn này (cổng là ô Duyệt tạm ứng + phạm vi) nên
+/** Số tiền: cột Số tiền hiện với mọi người mở được màn này (cổng là ô Duyệt tạm ứng hoặc Phiếu chi → Tạo, cộng phạm vi) nên
  *  điều kiện tiền đi cùng cổng đó, không thêm cổng riêng. */
 export function dieuKienTamUng(to: LuaChonLoc[]): DieuKien<LocTamUng>[] {
   return [

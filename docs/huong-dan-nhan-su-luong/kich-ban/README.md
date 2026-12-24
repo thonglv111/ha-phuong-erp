@@ -14,7 +14,7 @@ THẬT (gửi đơn, duyệt, chốt công, chốt lương, lập phiếu chi), 
 | c02-duyet.mjs | Tổ trưởng | ns-20 đến 23 |
 | c03-cong.mjs | Trưởng phòng HCNS | ns-30 đến 37 |
 | c04-luong.mjs | Trưởng phòng HCNS, riêng `dachi` là kế toán | ns-40 đến 46 |
-| c05-tam-ung.mjs | Trưởng phòng HCNS, riêng `phieuchi` là kế toán có thêm ô Duyệt tạm ứng | ns-50 đến 53 |
+| c05-tam-ung.mjs | Trưởng phòng HCNS, riêng `phieuchi` là kế toán | ns-50 đến 53 |
 | c06-ho-so.mjs | Trưởng phòng HCNS | ns-60 đến 64 |
 
 Thứ tự chạy: `c01` gửi phiếu, `c02` duyệt, `c01 huy` rồi `c02 huy`, `c03`, `c05`, `c04`, cuối cùng `c01 phieu`.

@@ -11,7 +11,7 @@ export default async ({ page: p, chup, khoanh, mo }) => {
   const man = async (d = 900) => console.log((await chu(p.locator("body"))).split("Tạm ứng của tôi").pop().slice(0, d));
   const xong = async () => { await p.waitForFunction(() => !/Đang tải/.test(document.body.innerText), null, { timeout: 7000 }).catch(() => {}); await cho(600); };
   const hop = p.locator("[role=dialog],[role=alertdialog]").first();
-  const vao = async () => { await mo("luong"); await xong(); await p.getByTitle(/Duyệt & quản lý tạm ứng/).first().click(); await xong(); };
+  const vao = async () => { await mo("luong"); await xong(); await p.getByTitle(/Duyệt tạm ứng, lập phiếu chi/).first().click(); await xong(); };
   const dong = (t) => p.locator("table tbody tr").filter({ hasText: t }).first();
   if (B === "duyet") { await vao(); const d = dong("Hoàng Anh Tú"); await khoanh([{ loc: tab("Chờ duyệt") }, { loc: d.locator("button").nth(1), tren: true }, { loc: d.locator("button").nth(2), tren: true }, { loc: nut(/Lập phiếu/).first() }]); await chup("ns-50-duyet-tam-ung", cat(530));
     await d.locator("button").nth(1).click(); await cho(1500); if (await hop.count()) { console.log("hộp", await chu(hop)); await hop.getByRole("button").last().click(); await cho(1200); } await man(); }
