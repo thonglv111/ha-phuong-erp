@@ -1,6 +1,6 @@
 // Tài liệu Kinh doanh In Hà Phương: ảnh ngăn đơn hàng sản xuất kd-31-dh-sua, kd-32-dh-coc, kd-33-dh-sx, kd-50-xuat.
 // Chụp lại 24/12/2026: đơn đã chốt thì vai Kinh doanh không còn nút Hủy đơn, bút chì. Mỗi ảnh chụp bằng đúng vai làm bước đó:
-//   kd-31, kd-32, kd-33 bằng tài khoản sale phụ trách khách; kd-50 bằng tài khoản Kỹ thuật (Xem đơn phạm vi Tất cả, ô Xuất hàng).
+//   kd-31, kd-32, kd-33 bằng tài khoản sale phụ trách khách; kd-50 bằng tài khoản Trợ lý kinh doanh (Xem đơn phạm vi Tất cả, ô Xuất hàng).
 // Chạy: node ../../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs c05-ngan-don-hp.mjs ../hinh (CHUP_BASE, CHUP_USER, CHUP_MK đổi địa chỉ, tài khoản)
 // Chỉ MỞ và XEM. Biến môi trường (bỏ trống thì không chụp ảnh đó):
 //   DON_NHAP đơn nháp, DON_COC đơn chờ cọc, DON_SX đơn có lệnh chưa xuống xưởng, DON_GIAO đơn đã xuất một phần.
