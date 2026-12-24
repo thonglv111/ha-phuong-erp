@@ -4,8 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ApiError } from "../../api/client";
 import { duyetViecApi } from "../../api/duyetViec";
-import { hopThuApi } from "../../api/hopThu";
+import { hopThuApi, type Dong } from "../../api/hopThu";
 import { useDemHopThu } from "../../lib/demHopThu";
+import { cauViecMoi } from "../../pages/hop-thu/chu";
 import { CHO_HOAN_TAC_MS, duyetSau5Giay, hoanTac } from "./HoanDuyet";
 
 const SO = { total: 3, pending: 2, overdue: 0, unread: 1 };
@@ -49,4 +50,10 @@ it("trừ ngay, hoàn tác cộng lại, máy chủ lỗi cộng lại, được
   await troi(1000);
   thay.push(result.current?.pending);
   expect(thay).toEqual([1, 1, 1]);
+});
+
+it("lời nhắc nổi nói rõ chứng từ và người gửi, nhiều cái thì nói số", () => {
+  const d = { kind: "task", typeTitle: "Đơn mua hàng", number: "DMH-1", submitter: "Hùng" } as unknown as Dong;
+  expect(cauViecMoi(1, d)).toBe("Hùng gửi Đơn mua hàng DMH-1 chờ bạn duyệt");
+  expect(cauViecMoi(3, d)).toBe("Có 3 chứng từ mới chờ bạn duyệt");
 });

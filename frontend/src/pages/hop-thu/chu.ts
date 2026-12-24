@@ -59,3 +59,11 @@ export const TRONG: Record<TabHopThu, { title: string; sub: string }> = {
   all: { title: "Chưa có gì", sub: "Thông báo và yêu cầu gửi cho bạn sẽ hiện ở đây." },
   done: { title: "Chưa xử lý việc nào", sub: "Việc bạn đã quyết sẽ hiện ở đây." },
 };
+
+/** Lời nhắc nổi khi có việc duyệt mới: một chứng từ thì nói ai gửi cái gì, nhiều thì nói số. */
+export function cauViecMoi(so: number, d: Dong | null): string {
+  if (so > 1) return `Có ${so} chứng từ mới chờ bạn duyệt`;
+  if (d?.kind !== "task") return "Có chứng từ mới chờ bạn duyệt";
+  const ten = d.number ? `${d.typeTitle} ${d.number}` : d.typeTitle;
+  return d.submitter ? `${d.submitter} gửi ${ten} chờ bạn duyệt` : `${ten} chờ bạn duyệt`;
+}

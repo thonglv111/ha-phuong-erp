@@ -140,6 +140,8 @@ import { useTheHoaBang } from "./luoiThe";
 import { GoiYBang } from "./LuoiDs";
 import { coQuyenBanTo, khoaBanTo } from "./appShellRealtime";
 import { nhacHopThu, useDemHopThu } from "../lib/demHopThu";
+import { cauViecMoi } from "../pages/hop-thu/chu";
+import type { Dong } from "../api/hopThu";
 import { moHopThu } from "../lib/moHopThu";
 import { hopThuApi } from "../api/hopThu";
 import { khoaTonKho, xemKhoNao } from "../auth/quyenKho";
@@ -1204,25 +1206,29 @@ export function AppShell() {
   const coPhien = !!token && readable !== null;
   // Số của Hộp thư (menu, chuông, tab cùng một nguồn) và lời nhắc khi nó tăng vì một việc duyệt.
   const demHopThu = useDemHopThu(token);
-  const demTruoc = useRef<typeof demHopThu>(null);
+  const demTruoc = useRef<NonNullable<typeof demHopThu>["mayChu"] | null>(null);
   useEffect(() => {
+    // So số của máy chủ: Hoàn tác làm số hiện cộng lại, đó không phải chứng từ mới.
+    const moi = demHopThu?.mayChu;
     const truoc = demTruoc.current;
-    demTruoc.current = demHopThu;
-    if (!truoc || !demHopThu) return;
+    if (moi === truoc) return;
+    demTruoc.current = moi ?? null;
+    if (!truoc || !moi) return;
     // Bấm thông báo nổi là mở đúng việc (hay tin) mới nhất lúc nó hiện lên.
-    const baoMoi = (chu: string, tab: "todo" | "unread") => {
+    const baoMoi = (chu: (d: Dong | null) => string, tab: "todo" | "unread") => {
       const moiNhat = token
         ? hopThuApi.ds(token, { tab }, null).then((r) => r.items[0] ?? null).catch(() => null)
         : Promise.resolve(null);
-      pushToast(chu, "info", 8000, () => void moiNhat.then((d) => {
+      void moiNhat.then((d) => pushToast(chu(d), "info", 8000, () => {
         if (d) moHopThu(d.kind === "task" ? { viec: d.taskId } : { tin: d.noticeIds[0] });
         navigate("hop-thu");
       }));
     };
-    if (demHopThu.pending > truoc.pending) baoMoi("🔔 Có chứng từ mới chờ bạn duyệt", "todo");
-    else if (coTinDuyet.current && demHopThu.total - demHopThu.pending > truoc.total - truoc.pending
+    const them = moi.pending - truoc.pending;
+    if (them > 0) baoMoi((d) => cauViecMoi(them, d), "todo");
+    else if (coTinDuyet.current && moi.total - moi.pending > truoc.total - truoc.pending
       && Date.now() - lucNhacKetQua.current > 5000) {
-      baoMoi("🔔 Bạn có tin mới trong Hộp thư", "unread");
+      baoMoi((d) => d?.title ?? "Bạn có tin mới trong Hộp thư", "unread");
     }
     coTinDuyet.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1860,7 +1866,8 @@ export function AppShell() {
             aria-live="polite"
             className="apx-toastwrap"
             style={{
-              position: "fixed", top: 16, right: 16, zIndex: 9999,
+              // Dưới thanh đầu (cao 56px): không che chuông và tên người dùng.
+              position: "fixed", top: 64, right: 16, zIndex: 9999,
               display: "flex", flexDirection: "column", gap: 8, maxWidth: 340,
             }}
           >
@@ -1871,7 +1878,7 @@ export function AppShell() {
                 onClick={() => { t.bam?.(); setToasts((prev) => prev.filter((x) => x.id !== t.id)); }}
                 style={{
                   padding: "10px 14px", borderRadius: 10, cursor: "pointer",
-                  color: "#fff", fontSize: 13, fontWeight: 600, lineHeight: 1.35,
+                  color: "#fff", fontSize: 13, fontWeight: 500, lineHeight: 1.35,
                   boxShadow: "0 10px 28px rgba(0,0,0,.28)",
                   background:
                     t.tone === "ok" ? "#1f8a52" : t.tone === "warn" ? "#b4432b" : "#2b6cb0",

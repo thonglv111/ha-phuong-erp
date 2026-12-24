@@ -48,7 +48,8 @@ const dangKy = (f: () => void) => {
   return () => void nghe.delete(f);
 };
 
-export function useDemHopThu(tokenMoi: string | null): DemHopThu | null {
+/** `mayChu` là số đúng như máy chủ trả, chưa trừ việc đang chờ gửi: để biết có gì MỚI tới hay không. */
+export function useDemHopThu(tokenMoi: string | null): (DemHopThu & { mayChu: DemHopThu }) | null {
   const so = useSyncExternalStore(dangKy, () => dem);
   useEffect(() => {
     if (tokenMoi === token) return;
@@ -60,7 +61,7 @@ export function useDemHopThu(tokenMoi: string | null): DemHopThu | null {
   }, [tokenMoi]);
   const tru = useViecDaTru(mocCuaDem).size;
   return useMemo(
-    () => so && tru ? { ...so, total: Math.max(0, so.total - tru), pending: Math.max(0, so.pending - tru) } : so,
+    () => so && { ...so, total: Math.max(0, so.total - tru), pending: Math.max(0, so.pending - tru), mayChu: so },
     [so, tru],
   );
 }
