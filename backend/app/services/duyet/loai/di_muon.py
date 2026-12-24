@@ -19,6 +19,7 @@ class DiMuon(LoaiDonGoc):
     quyen_xem = ("read", "approve_late_early")
     tien_to = "DM"
     man = "cham-cong"
+    tham_so_mo = {"chamCongTab": "di-muon"}
     su_kien = "el_pending_changed"
     nhat_ky = "late_early"
     dich = "late_early_request"

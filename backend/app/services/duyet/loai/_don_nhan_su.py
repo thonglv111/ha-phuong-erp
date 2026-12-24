@@ -65,6 +65,8 @@ class LoaiDonNhanSu(LoaiDuyet):
     quyen_xem: tuple[str, ...] = ("read",)
     tien_to = ""
     man = ""
+    #: Tham số điều hướng ngoài `openDonId` (màn có nhiều tab thì chỉ tab chứa đơn).
+    tham_so_mo: dict = {}
     su_kien = ""
 
     # --- đọc, khóa ------------------------------------------------------------------------------
@@ -130,12 +132,16 @@ class LoaiDonNhanSu(LoaiDuyet):
     def cac_dong_tom_tat(self, db, obj) -> list[tuple[str, str]]:
         raise NotImplementedError
 
+    def ma_don(self, obj) -> int:
+        """Đơn mở ra khi bấm "Mở chứng từ"."""
+        return obj.id
+
     def tom_tat(self, db, obj, user):
         bg = self.doc(db, obj)
         return {"title": self.ten, "number": bg.so, "party": bg.doi_tac, "amount": None,
                 "columns": [], "rows": [], "moreRows": 0,
                 "facts": [{"label": a, "value": b} for a, b in self.cac_dong_tom_tat(db, obj) if b],
-                "open": {"nav": self.man, "params": {}}}
+                "open": {"nav": self.man, "params": {**self.tham_so_mo, "openDonId": self.ma_don(obj)}}}
 
     def mau_thu(self, db, limit):
         objs = repo.moi_nhat(db, self.model, limit, loai=self.loai_yc)
@@ -197,6 +203,15 @@ class LoaiXinHuy(LoaiDonNhanSu):
 
     nhat_ky = ""
     dich = ""
+    #: Model của đơn gốc.
+    model_goc = None
+
+    def don_goc(self, db, objs) -> dict:
+        """`{id đơn gốc: đơn}` của cả lô, một câu."""
+        return repo.doc(db, self.model_goc, [o.request_id for o in objs])
+
+    def ma_don(self, obj):
+        return obj.request_id
 
     def _quyet(self, db, yc, trang_thai: str, nguoi, y_kien) -> None:
         yc.trang_thai = trang_thai

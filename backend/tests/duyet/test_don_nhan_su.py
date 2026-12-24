@@ -6,7 +6,7 @@ import pathlib
 from datetime import date, datetime, timezone
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from app.db import SessionLocal
 from app.models.attendance import APERIOD_LOCKED, AttendancePeriod
@@ -21,6 +21,7 @@ from app.repositories.employee_repo import EmployeeRepository
 from app.repositories.late_early_repo import LateEarlyRepository
 from app.repositories.leave_repo import LeaveRepository
 from app.repositories.overtime_repo import OvertimeRepository
+from app.repositories.yeu_cau_huy_repo import YeuCauHuyRepository
 from app.services.attendance_service import AttendanceService
 from app.services.calendar_service import CalendarService
 from app.services.duyet import dang_ky
@@ -117,6 +118,59 @@ def test_nam_loai_co_du_phan(client):
             assert dang_ky.lay(khoa).trang_thai()["states"]
     _db(kiem)
     assert eid
+
+
+def test_doc_theo_lo_va_mo_dung_don(client):
+    """Đọc cả lô không tăng số câu SQL theo số đơn; "Mở chứng từ" dẫn tới đúng đơn (xin hủy: đơn gốc)."""
+    token = _admin_token(client)
+    loai_nghi = _make_type(client, token)
+    eid = _link_admin_employee(client, token)
+
+    def dung(db):
+        nghi, ot = LeaveRepository(db), OvertimeRepository(db)
+        yc = YeuCauHuyRepository(db)
+        ma = {"nghi_phep": [], "huy_nghi_phep": [], "tang_ca": [], "huy_tang_ca": []}
+        for i in range(4):
+            ngay = date(2027, 3, 8 + i)
+            don = nghi.create_request(employee_id=eid, leave_type_id=loai_nghi, start_date=ngay,
+                                      end_date=ngay, days=1, status="approved")
+            phieu = ot.create_request(employee_id=eid, work_date=ngay, from_minute=1080, to_minute=1200,
+                                      status="approved")
+            ma["nghi_phep"].append(don.id)
+            ma["tang_ca"].append(phieu.id)
+            ma["huy_nghi_phep"].append(yc.create(loai="nghi_phep", request_id=don.id, employee_id=eid,
+                                                 ly_do="đổi lịch", trang_thai="cho").id)
+            ma["huy_tang_ca"].append(yc.create(loai="tang_ca", request_id=phieu.id, employee_id=eid,
+                                               ly_do="đổi lịch", trang_thai="cho").id)
+        return ma
+    ma = _db(dung)
+
+    def dem(khoa, ids) -> int:
+        cau = []
+
+        def nghe(*a):
+            cau.append(a[2])
+
+        def doc(db):
+            event.listen(db.get_bind(), "before_cursor_execute", nghe)
+            try:
+                assert len(dang_ky.lay(khoa).doc_nhieu(db, ids)) == len(ids)
+            finally:
+                event.remove(db.get_bind(), "before_cursor_execute", nghe)
+        _db(doc)
+        return len(cau)
+
+    for khoa, ids in ma.items():
+        assert dem(khoa, ids) == dem(khoa, ids[:1]), khoa
+
+    def mo(db):
+        admin = db.scalars(select(User).where(User.username == "admin")).one()
+        for khoa, goc in (("nghi_phep", "nghi_phep"), ("huy_nghi_phep", "nghi_phep"),
+                          ("tang_ca", "tang_ca"), ("huy_tang_ca", "tang_ca")):
+            loai = dang_ky.lay(khoa)
+            dich = loai.tom_tat(db, loai.doc_dong(db, ma[khoa][2]), admin)["open"]
+            assert dich["params"] == {"openDonId": ma[goc][2]}, khoa
+    _db(mo)
 
 
 def test_huy_va_sua_dong_luot_cu(client):

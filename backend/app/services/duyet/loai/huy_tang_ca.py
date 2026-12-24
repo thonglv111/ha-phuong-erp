@@ -1,6 +1,7 @@
 """Xin hủy phiếu tăng ca đã duyệt."""
 from __future__ import annotations
 
+from ....models.overtime import OvertimeRequest
 from ....models.yeu_cau_huy import LOAI_TANG_CA, YeuCauHuy
 from ....repositories.attendance_repo import AttendanceRepository
 from ....repositories.overtime_repo import OvertimeRepository
@@ -15,6 +16,7 @@ class HuyTangCa(LoaiXinHuy):
     khoa = "huy_tang_ca"
     ten = "Xin hủy tăng ca"
     model = YeuCauHuy
+    model_goc = OvertimeRequest
     loai_yc = LOAI_TANG_CA
     module = "tang_ca"
     tien_to = "XHTC"
@@ -28,9 +30,9 @@ class HuyTangCa(LoaiXinHuy):
     )
 
     def gia_tri_cua(self, db, objs, nguoi):
-        phieu, le, ra = OvertimeRepository(db), {}, {}
+        goc, le, ra = self.don_goc(db, objs), {}, {}
         for o in objs:
-            r = phieu.get_request(o.request_id)
+            r = goc.get(o.request_id)
             ra[o.id] = {"so_gio": round((r.to_minute - r.from_minute) / 60, 2) if r else 0,
                         "loai_ngay": loai_ngay(db, r.work_date, le) if r else None}
         return ra

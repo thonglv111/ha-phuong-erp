@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from ....models.leave import LeaveRequest
 from ....models.yeu_cau_huy import LOAI_NGHI_PHEP, YeuCauHuy
 from ....repositories.attendance_repo import AttendanceRepository
 from ....repositories.audit_repo import AuditLogRepository
@@ -21,6 +22,7 @@ class HuyNghiPhep(LoaiXinHuy):
     khoa = "huy_nghi_phep"
     ten = "Xin hủy nghỉ phép"
     model = YeuCauHuy
+    model_goc = LeaveRequest
     loai_yc = LOAI_NGHI_PHEP
     module = "nghi_phep"
     tien_to = "XHNP"
@@ -35,10 +37,10 @@ class HuyNghiPhep(LoaiXinHuy):
     )
 
     def gia_tri_cua(self, db, objs, nguoi):
-        leaves = LeaveRepository(db)
+        goc = self.don_goc(db, objs)
         ra = {}
         for o in objs:
-            don = leaves.get_request(o.request_id)
+            don = goc.get(o.request_id)
             ra[o.id] = {"dang_do": o.huy_tu_ngay is not None,
                         "so_ngay": don.days if don else 0,
                         "loai_phep": str(don.leave_type_id) if don else None}
