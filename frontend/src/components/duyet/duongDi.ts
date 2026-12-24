@@ -2,6 +2,7 @@
 // Theo `road-model.ts`, `road-branches.ts`, `road-diagram.tsx`, `road-view.tsx` của qt-mold. Chỉ tính, không vẽ.
 import type {
   BuocTrenDuong, DuongDaDi, NguoiTen, NhiemVuTrenDuong, PhanDaSua, SoDoChungTu, TruongLoai, VongTrenDuong,
+  XemTruocDuong,
 } from "../../api/duyet";
 import type { ConditionNode, FlowCondition, FlowNode } from "../../lib/so-do-duyet/index.ts";
 
@@ -30,7 +31,7 @@ export interface NhanhKhongDi { key: string; vi: string; lamGi: string }
 
 export type Cot = { key: string; nhanVao?: string } & (
   | { kieu: "o"; o: ODuong[] }
-  | { kieu: "re"; tieuDe: string; giaTri: string; khongDi: NhanhKhongDi[] }
+  | { kieu: "re"; tieuDe: string; giaTri: string; nhanh: string; khongDi: NhanhKhongDi[] }
 );
 
 /** Việc làm sau khi duyệt xong (gói I mới trả). */
@@ -146,10 +147,69 @@ export function cacO(rounds: readonly VongTrenDuong[], bayGio: Date = new Date()
     cuoi: phong.length
       ? {
           key: "after", nut: null, nhan: "Duyệt xong thì", chu: "", nguoi: null, ten: phong.join(" và "),
-          ghiChu: [...new Set(sauDuyet.map((x) => x.title).filter(Boolean))], trangThai: "sau",
+          ghiChu: [...new Set(sauDuyet.map((x) => x.title).filter((x): x is string => !!x))], trangThai: "sau",
         }
       : null,
   };
+}
+
+// --- Phiếu nháp: "Gửi đi sẽ qua ai" ---------------------------------------------------------------
+
+const TRA_VE: Record<string, string> = {
+  submitter: "Trả lại thì về bạn", previous: "Trả lại thì về bước trước", step: "Trả lại thì về bước đã đặt",
+  choose: "Trả về đâu do người duyệt chọn", end: "Từ chối thì kết thúc",
+};
+
+export type BuocXemTruoc = NonNullable<XemTruocDuong["approval"]>["steps"][number];
+
+/** Người được hỏi ở một bước (người duyệt thay nếu có ủy quyền) và các dòng nói thêm. */
+export function nguoiDuocHoi(b: BuocXemTruoc) {
+  const ds = b.groups[0]?.members ?? [];
+  const dau = ds[0];
+  const thay = dau?.delegate;
+  const them: string[] = [];
+  if (thay) them.push(`Duyệt thay ${dau!.name ?? ""}`.trim());
+  if (ds.length > 1) them.push(b.groups[0]!.mode === "one" ? `Hoặc ${ds.length - 1} người khác` : `Cùng ${ds.length - 1} người nữa`);
+  const nguoi = thay ?? dau ?? null;
+  return { nguoi, ten: nguoi?.name ?? "Chưa có người duyệt", them, thay: !!thay };
+}
+
+/** Các ô của sơ đồ cho phiếu chưa gửi: người lập là mình, bước đầu tiên tô đậm. */
+export function cacOXemTruoc(xt: XemTruocDuong): CacO {
+  const buoc = xt.approval?.steps ?? [];
+  const dauTien = buoc.find((b) => b.status !== "skipped");
+  return {
+    dau: {
+      key: "submitter", nut: null, nhan: "Người lập", chu: "", nguoi: xt.submitter,
+      ten: xt.submitter.name ?? "", ghiChu: ["Bạn gửi"], trangThai: "xong",
+    },
+    buoc: buoc.map((b) => {
+      const boQua = b.status === "skipped";
+      const hoi = nguoiDuocHoi(b);
+      return {
+        key: `level:${b.index}`, nut: b.node, nhan: b.title,
+        chu: boQua ? "Bỏ qua" : b === dauTien ? "Đầu tiên" : "",
+        nguoi: hoi.nguoi,
+        ten: boQua && !hoi.nguoi ? "Không có người duyệt" : hoi.ten,
+        ghiChu: boQua ? [] : [
+          ...hoi.them,
+          ...(b.dueAfterHours ? [`Hạn duyệt ${b.dueAfterHours} giờ`] : []),
+          ...(TRA_VE[b.returnTo] ? [TRA_VE[b.returnTo]!] : []),
+        ],
+        trangThai: b.status === "error" ? "tra" : b === dauTien ? "dang" : "sau",
+      };
+    }),
+    cuoi: null,
+  };
+}
+
+/** Chữ của nút gửi và lời báo sau khi gửi, theo đường chứng từ sẽ đi thật. */
+export function chuNutGui(xt: XemTruocDuong | null | undefined): { nhan: string; daGui: string } {
+  if (!xt) return { nhan: "Gửi duyệt", daGui: "Đã gửi duyệt." };
+  const dau = xt.approval?.steps.find((b) => b.status !== "skipped");
+  if (!dau && !xt.blocked) return { nhan: "Xác nhận", daGui: "Đã xác nhận." };
+  const ten = dau ? nguoiDuocHoi(dau).nguoi?.name : null;
+  return ten ? { nhan: `Gửi ${ten} duyệt`, daGui: `Đã gửi ${ten} duyệt.` } : { nhan: "Gửi duyệt", daGui: "Đã gửi duyệt." };
 }
 
 // --- Điều kiện nói bằng lời ------------------------------------------------------------------------
@@ -302,6 +362,7 @@ export function cacCot(soDo: SoDoChungTu | null | undefined, duong: DuongDaDi | 
             kieu: "re", key: n.id,
             tieuDe: t ? `Xét ${t.title.toLocaleLowerCase("vi")}` : "Theo điều kiện",
             giaTri: thay || tenChon,
+            nhanh: tenChon,
             khongDi: n.branches.filter((b) => b !== chon && b.active).map((b) => {
               const oDo = tenBuocTu(b.next, n.join);
               return {
