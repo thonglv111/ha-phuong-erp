@@ -814,8 +814,7 @@ vốn, hoặc chiết khấu, biên lợi nhuận ngoài rào của khách. \oo{
 \rong[0.7\linewidth]{73-quyen-don-ban.png}
 
 Trong ma trận, dòng này hiện tên \oo{Đơn hàng sản xuất}: \oo{Thao tác} gồm tạo, sửa, chốt, huỷ đơn và chuyển đơn xuống
-sản xuất. Dòng có ba quyền chi tiết, mở bằng chip \so{1}: \oo{Trả lại cọc} \so{2} chung ô với Phiếu chi, \oo{Chọn hàng
-thương mại, thấy giá bán} chung ô với Hàng thương mại, \oo{Xuất kho ngay khi bán} chung ô với Kho. Đơn không còn ghi hay huỷ hóa đơn: việc đó nằm ở hai module
+sản xuất. Dòng có một quyền chi tiết, mở bằng chip \so{1}: \oo{Trả lại cọc} \so{2} chung ô với Phiếu chi. Đơn không còn ghi hay huỷ hóa đơn: việc đó nằm ở hai module
 \oo{Hóa đơn bán} và \oo{Hóa đơn mua} của phân hệ Kế toán (mục \ref{ke-toan-quyen-hoa-don}).
 
 \Needspace*{8\baselineskip}
@@ -824,9 +823,13 @@ Hàng thương mại có hai dòng riêng, tách khỏi hai dòng của hàng s�
 \begin{itemize}
 \item \oo{Báo giá thương mại}: \oo{Thao tác} gồm lập, sửa, gửi khách, ghi kết quả, huỷ. \oo{Xem giá vốn} cho thấy
 giá nhập bình quân và lãi từng dòng; không bật thì các ô đó trống và phần mềm không gửi số đó về máy người xem.
-\oo{Tạo đơn hàng} chung ô với \oo{Thao tác} của dòng Đơn hàng thương mại. Báo giá thương mại không có bước duyệt.
-\item \oo{Đơn hàng thương mại}: \oo{Chỉnh sửa} gồm tạo, sửa, chốt, huỷ đơn thương mại và xuất hàng. Dòng này không
-có quyền chi tiết. Thu cọc trên đơn thương mại đi theo ô \oo{Chỉnh sửa} của màn Phiếu thu, như đơn sản xuất. Hóa
+\oo{Tạo đơn hàng} chung ô với \oo{Thao tác} của dòng Đơn hàng thương mại. \oo{Chọn khách hàng} và \oo{Chọn hàng
+thương mại, thấy giá bán} giống dòng dưới. Báo giá thương mại không có bước duyệt.
+\item \oo{Đơn hàng thương mại}: \oo{Chỉnh sửa} gồm tạo, sửa, chốt, huỷ đơn thương mại và xuất hàng. Người
+bán hàng cần thêm ba quyền chi tiết: \oo{Chọn khách hàng} chung ô với \oo{Xem} của Khách hàng, \oo{Chọn hàng thương mại,
+thấy giá bán} chung ô với Hàng thương mại, \oo{Xuất kho ngay khi bán} chung ô với Kho. Thiếu hai ô đầu thì ô chọn khách
+và chọn hàng trên đơn để trống. Phạm vi của dòng Khách hàng quyết định người đó chọn được khách nào. Chọn người giao, xe
+và đơn vị vận chuyển thì không cần cấp gì thêm. Thu cọc trên đơn thương mại đi theo ô \oo{Chỉnh sửa} của màn Phiếu thu, như đơn sản xuất. Hóa
 đơn của đơn thương mại ghi ở \oo{Hóa đơn bán} (mục \ref{ke-toan-quyen-hoa-don}).
 \end{itemize}
 
@@ -953,7 +956,8 @@ Menu \oo{Thao tác khác} của ngăn có \oo{Thay thế}, \oo{Điều chỉnh} 
 quyền \oo{Hủy chứng từ bán}).
 
 \oo{Hóa đơn mua}: \oo{Xem}, \oo{Tạo}, \oo{Sửa} và quyền chi tiết \oo{Hủy hóa đơn mua}, mở mục \oo{Hủy hóa đơn} trong
-menu \oo{Thao tác khác}.
+menu \oo{Thao tác khác}. Có \oo{Xem} là chọn được nhà cung cấp trên hóa đơn, không cần cấp thêm quyền màn Nhà cung cấp;
+bảng giá và hạn mức nợ của họ thì không hiện.
 
 Hai module chỉ có phạm vi \oo{Tất cả}. Đơn hàng bán và đợt giao của phiếu mua không còn ô ghi hóa đơn.
 

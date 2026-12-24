@@ -141,7 +141,8 @@ def tach_theo_buoc(
     return ids
 
 
-@router.get("/lenh/{lsx_id}", response_model=list[TrangThaiViecOut])
+@router.get("/lenh/{lsx_id}", response_model=list[TrangThaiViecOut],
+            dependencies=[Depends(chan_khi_tat(THUE_GIA_CONG))])
 def cua_lenh(
     lsx_id: int,
     db: Annotated[Session, Depends(get_db)],
@@ -153,7 +154,8 @@ def cua_lenh(
     return trang_thai_cua_lenh(db, lsx_id)
 
 
-@router.get("/bai-ghep/{bai_ghep_id}", response_model=list[TrangThaiViecOut])
+@router.get("/bai-ghep/{bai_ghep_id}", response_model=list[TrangThaiViecOut],
+            dependencies=[Depends(chan_khi_tat(THUE_GIA_CONG))])
 def cua_bai_ghep(
     bai_ghep_id: int,
     db: Annotated[Session, Depends(get_db)],
@@ -170,8 +172,8 @@ def cua_bai_ghep(
     return trang_thai_cua_bai_ghep(db, bai_ghep_id)
 
 
-# Bản cài tắt Thuê gia công: không thuê trọn gói mới (module `thue_gia_cong` đã mất quyền ở mọi vai, riêng
-# đường này gác theo quyền Sản xuất nên chặn tay).
+# Bản cài tắt Thuê gia công: module `thue_gia_cong` đã mất quyền ở mọi vai; đường này và các đường đọc gác theo
+# quyền Sản xuất hoặc Phiếu chi nên phải chặn tay. Huỷ trọn gói để mở: việc đặt từ trước vẫn gỡ được.
 @router.post("/lenh/{lsx_id}/tron-goi", response_model=TrangThaiViecOut,
              dependencies=[Depends(chan_khi_tat(THUE_GIA_CONG))])
 def dat_tron_goi(
@@ -539,7 +541,8 @@ def hang_o_ngoai(
 _DOC_CHO_TRA = require_any_permission(("phieu_chi", "read"), (MODULE, "read"))
 
 
-@router.get("/cho-tra-tien", response_model=list[ChoTraTienOut])
+@router.get("/cho-tra-tien", response_model=list[ChoTraTienOut],
+            dependencies=[Depends(chan_khi_tat(THUE_GIA_CONG))])
 def cho_tra_tien(
     db: Annotated[Session, Depends(get_db)],
     _: Annotated[User, Depends(_DOC_CHO_TRA)],
@@ -550,7 +553,8 @@ def cho_tra_tien(
     return ctt_svc.danh_sach(db, q=q, nha_cung_cap_id=nha_cung_cap_id)
 
 
-@router.get("/cho-tra-tien/dem", response_model=DemOut)
+@router.get("/cho-tra-tien/dem", response_model=DemOut,
+            dependencies=[Depends(chan_khi_tat(THUE_GIA_CONG))])
 def cho_tra_tien_dem(
     db: Annotated[Session, Depends(get_db)],
     _: Annotated[User, Depends(_DOC_CHO_TRA)],

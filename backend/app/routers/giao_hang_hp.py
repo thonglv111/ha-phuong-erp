@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import (
     get_accounting_service, get_authorization_service, get_order_service, require_any_permission,
-    require_permission,
+    require_permission, require_quyen_don,
 )
 from ..models.order import Order
 from ..models.role import SCOPE_OWN
@@ -39,6 +39,7 @@ from ..services.giao_hang_hp import don_vi_vc as dvvc_svc
 from ..services.giao_hang_hp import phuong_thuc as pt_svc
 from ..services.accounting_service import AccountingService
 from ..services.order_service import OrderService
+from ..services.quyen_loai_chung_tu import module_cua_don
 from ..services.rbac_service import AuthorizationService
 
 router = APIRouter(prefix="/api/giao-hang-hp", tags=["giao-hang-hp"],
@@ -47,7 +48,9 @@ router = APIRouter(prefix="/api/giao-hang-hp", tags=["giao-hang-hp"],
 Db = Annotated[Session, Depends(get_db)]
 Authz = Annotated[AuthorizationService, Depends(get_authorization_service)]
 OrderSvc = Annotated[OrderService, Depends(get_order_service)]
-_DOC_CHON = require_any_permission(("don_hang_ban", "read"), ("xe_giao_hang", "read"))
+# Hộp "Cách giao" có ở cả đơn sản xuất lẫn đơn thương mại ⇒ ô chọn nhận quyền của cả hai loại đơn.
+_DOC_CHON = require_any_permission(("don_hang_ban", "read"), ("don_ban_thuong_mai", "read"), ("xe_giao_hang", "read"))
+_SUA_DVVC = require_any_permission(("don_hang_ban", "update"), ("don_ban_thuong_mai", "update"))
 
 
 def _xem_tien(authz: AuthorizationService, user: User) -> bool:
@@ -58,7 +61,7 @@ def _xem_tien(authz: AuthorizationService, user: User) -> bool:
 def _don(svc: OrderService, authz: AuthorizationService, user: User, order_id: int) -> Order:
     order = svc.repo.db.get(Order, int(order_id))
     if order is None or not svc.repo.can_access(
-            order=order, scope=authz.scope_for(user, "don_hang_ban") or SCOPE_OWN, actor=user):
+            order=order, scope=authz.scope_for(user, module_cua_don(order)) or SCOPE_OWN, actor=user):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy đơn hàng")
     return order
 
@@ -85,10 +88,9 @@ def don_vi_van_chuyen(db: Db, _: Annotated[User, Depends(_DOC_CHON)], ca_da_bo: 
                           goi_y=dvvc_svc.goi_y_con_lai(db))
 
 
-# Ai được xuất hàng (ô Sửa của Đơn hàng bán) thì được thêm, bỏ đơn vị vận chuyển ngay ở hộp Xuất hàng.
+# Ai được xuất hàng (ô Sửa của Đơn hàng sản xuất hoặc Đơn hàng thương mại) thì được thêm, bỏ đơn vị vận chuyển ngay ở hộp Xuất hàng.
 @router.post("/don-vi-van-chuyen", response_model=DonViVcOut, status_code=status.HTTP_201_CREATED)
-def them_don_vi_van_chuyen(body: DonViVcIn, db: Db,
-                           user: Annotated[User, Depends(require_permission("don_hang_ban", "update"))]):
+def them_don_vi_van_chuyen(body: DonViVcIn, db: Db, user: Annotated[User, Depends(_SUA_DVVC)]):
     try:
         d = dvvc_svc.them(db, ten=body.ten, actor=user)
     except dvvc_svc.DonViVcLoi as e:
@@ -97,8 +99,7 @@ def them_don_vi_van_chuyen(body: DonViVcIn, db: Db,
 
 
 @router.delete("/don-vi-van-chuyen/{dvvc_id}", status_code=status.HTTP_204_NO_CONTENT)
-def bo_don_vi_van_chuyen(dvvc_id: int, db: Db,
-                         user: Annotated[User, Depends(require_permission("don_hang_ban", "update"))]):
+def bo_don_vi_van_chuyen(dvvc_id: int, db: Db, user: Annotated[User, Depends(_SUA_DVVC)]):
     try:
         dvvc_svc.bo(db, dvvc_id=dvvc_id, actor=user)
     except dvvc_svc.DonViVcLoi as e:
@@ -150,7 +151,7 @@ def xuat_hang(
 @router.get("/don/{order_id}", response_model=PhuongThucGiaoListOut)
 def cua_don(
     order_id: int, db: Db, svc: OrderSvc, authz: Authz,
-    user: Annotated[User, Depends(require_permission("don_hang_ban", "read"))],
+    user: Annotated[User, Depends(require_quyen_don("read"))],
 ) -> PhuongThucGiaoListOut:
     _don(svc, authz, user, order_id)
     rows = GiaoHangHpRepository(db).cua_don(order_id)
@@ -161,14 +162,15 @@ def cua_don(
 @router.get("/moi-nhat", response_model=PhuongThucMoiNhatOut)
 def moi_nhat(
     db: Db, svc: OrderSvc, authz: Authz,
-    user: Annotated[User, Depends(require_permission("don_hang_ban", "read"))],
+    user: Annotated[User, Depends(require_any_permission(("don_hang_ban", "read"), ("don_ban_thuong_mai", "read")))],
     order_ids: str = Query("", max_length=4000),
 ) -> PhuongThucMoiNhatOut:
-    """Cột "Giao hàng" của danh sách: lần xuất gần nhất của từng đơn trong trang đang xem."""
+    """Cột "Giao hàng" của danh sách: lần xuất gần nhất của từng đơn trong trang đang xem. Đơn không thuộc
+    loại hoặc phạm vi người này được xem thì bỏ qua."""
     ids = [int(x) for x in order_ids.split(",") if x.strip().isdigit()][:200]
-    scope = authz.scope_for(user, "don_hang_ban") or SCOPE_OWN
     duoc = [o.id for o in (db.get(Order, i) for i in ids)
-            if o is not None and svc.repo.can_access(order=o, scope=scope, actor=user)]
+            if o is not None and authz.can(user, m := module_cua_don(o), "read")
+            and svc.repo.can_access(order=o, scope=authz.scope_for(user, m) or SCOPE_OWN, actor=user)]
     theo_don = GiaoHangHpRepository(db).moi_nhat_theo_don(duoc)
     rows = list(theo_don.values())
     ds = pt_svc.ra_dict(db, rows, xem_tien=_xem_tien(authz, user))

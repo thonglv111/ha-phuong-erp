@@ -1,7 +1,7 @@
 """Danh mục Xe giao hàng kiểu Hà Phương — CRUD (thân sinh từ `routers/catalog_base.make_catalog_router`).
 
 CHỈ bản cài bật `giao_hang_hp` (docs/design-giao-hang-ha-phuong.md §6); tắt thì mọi đường trả 404.
-MODULE quyền = "xe_giao_hang". ĐỌC mở thêm cho người xuất hàng ở đơn bán (ô Xe của hộp chọn cách giao).
+MODULE quyền = "xe_giao_hang". ĐỌC mở thêm cho người xuất hàng ở đơn bán, cả đơn thương mại (ô Xe của hộp chọn cách giao).
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from .catalog_base import make_catalog_router
 router = APIRouter(prefix="/api/xe-giao-hang", tags=["xe-giao-hang"],
                    dependencies=[Depends(chan_khi_tat(GIAO_HANG_HP))])
 MODULE = "xe_giao_hang"
-_DOC = require_any_permission((MODULE, "read"), ("don_hang_ban", "read"))
+_DOC = require_any_permission((MODULE, "read"), ("don_hang_ban", "read"), ("don_ban_thuong_mai", "read"))
 
 
 def get_service(db: Annotated[Session, Depends(get_db)]) -> XeGiaoHangService:

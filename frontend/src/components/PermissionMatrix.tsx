@@ -127,6 +127,23 @@ const xemGiaKho = (hint: string): FineAction => ({ key: "can_view_cost", label: 
 const NHAN_BAN_HINT =
   "Cho phép tạo mục mới bằng cách chép toàn bộ thông tin của một mục có sẵn. Lưu ý: bản chép mang tên “… (bản sao)” và mã mới; soát lại trước khi dùng.";
 
+// Hai ô soi dùng chung cho Báo giá thương mại và Đơn hàng thương mại: cả hai trang đều chọn khách và chọn hàng.
+const O_CHON_KHACH: FineAction = {
+  key: "can_read",
+  mod: "khach_hang",
+  chung: "chung ô Khách hàng",
+  label: "Chọn khách hàng",
+  hint: "Tìm được khách khi lập chứng từ. Lưu ý: bật ô này là bật luôn Xem ở Khách hàng, tắt cũng vậy.",
+};
+const O_CHON_HANG_TM: FineAction = {
+  key: "can_read",
+  keys: ["can_read", "can_view_cost"],
+  tatChi: ["can_view_cost"],
+  mod: "hang_thuong_mai",
+  chung: "chung ô Hàng thương mại",
+  label: "Chọn hàng thương mại, thấy giá bán",
+  hint: "Tìm được hàng thương mại khi lập chứng từ, giá bán tự điền. Lưu ý: bật là bật Xem và Xem giá ở Hàng thương mại; tắt chỉ tắt Xem giá.",
+};
 const FINE_ACTIONS: Record<string, FineAction[]> = {
   // Nhật ký (25/09/2026): XEM và TẢI VỀ là hai việc khác nhau. Trước đó ai mở được màn là bấm
   // "Xuất CSV" mang toàn bộ nhật ký ra ngoài được, và bản thân việc mang đi KHÔNG để lại vết.
@@ -194,6 +211,8 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
   // Báo giá thương mại (chỉ In Hà Phương): giá nhập bình quân là giá vốn — máy chủ xoá giá vốn và lãi
   // khỏi phản hồi khi thiếu ô này (`routers/quotations.py` `_xem_von`). Lên đơn hỏi ô Đơn hàng thương mại.
   bao_gia_thuong_mai: [
+    O_CHON_KHACH,
+    O_CHON_HANG_TM,
     {
       key: "can_view_cost",
       label: "Xem giá vốn",
@@ -225,24 +244,17 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
       label: "Trả lại cọc",
       hint: "Cho phép trả lại cọc cho khách khi đơn đã huỷ. Lưu ý: bật ô này là bật luôn Chỉnh sửa ở Phiếu chi, tắt cũng vậy.",
     },
-    // Bán hàng thương mại (09/11/2026, chỉ In Hà Phương): trang Tạo đơn thương mại hỏi thêm hai ô của
-    // màn khác — soi lên đây để người cấp quyền cho nhân viên bán quầy thấy đủ ở một chỗ.
-    {
-      key: "can_read",
-      keys: ["can_read", "can_view_cost"],
-      tatChi: ["can_view_cost"],
-      mod: "hang_thuong_mai",
-      chung: "chung ô Hàng thương mại",
-      phanHe: "thuong_mai",
-      label: "Chọn hàng thương mại, thấy giá bán",
-      hint: "Tìm được hàng thương mại khi tạo đơn, giá bán tự điền. Lưu ý: bật là bật Xem và Xem giá ở Hàng thương mại; tắt chỉ tắt Xem giá.",
-    },
+  ],
+  // Đơn hàng thương mại (chỉ In Hà Phương): trang Tạo đơn hỏi thêm ô của ba màn khác — soi lên đây để người
+  // cấp quyền cho nhân viên bán quầy thấy đủ ở một chỗ. 24/12/2026 dời từ dòng Đơn hàng sản xuất sang.
+  don_ban_thuong_mai: [
+    O_CHON_KHACH,
+    O_CHON_HANG_TM,
     {
       key: "can_create",
       keys: ["can_create", "can_update", "can_delete"],
       mod: "kho",
       chung: "chung ô Kho",
-      phanHe: "thuong_mai",
       label: "Xuất kho ngay khi bán",
       hint: "Xuất hàng đơn thương mại là trừ tồn ngay, không chờ thủ kho. Lưu ý: bật, tắt cùng ô Tiếp nhận yêu cầu ở Yêu cầu nhập xuất, tức quyền thủ kho ở mọi kho.",
     },
@@ -1442,6 +1454,7 @@ export function PermissionMatrix({
     ...(tat("thue_gia_cong") ? ["thue_gia_cong"] : []),
     ...(tat("san_xuat_tai_xuong") ? ["san_xuat_xuong"] : []),
     ...(tat("kcs") ? ["kcs", "dm_kcs_tieu_chi"] : []),
+    ...(tat("duyet_don_mua") ? ["ke_toan"] : []),
   ]);
   const tenNhomNhanSu = useTenNhomNhanSu();
   /** Ô chi tiết chỉ có nghĩa khi phân hệ của nó bật: lương & BHXH của hồ sơ, "Xem giá" của Công

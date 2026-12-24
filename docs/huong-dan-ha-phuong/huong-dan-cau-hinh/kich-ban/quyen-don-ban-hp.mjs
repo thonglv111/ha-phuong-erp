@@ -1,6 +1,6 @@
 // Ảnh 73-quyen-don-ban: ma trận quyền của vai Trợ lý kinh doanh, dòng Đơn hàng sản xuất (nhãn mới của Đơn hàng bán) mở chi tiết
 // (chỉ còn Trả lại cọc, hai ô Thu cọc và ghi hóa đơn, Huỷ hóa đơn đã gỡ).
-// Bản Hà Phương, chụp lại 05/12/2026 trên khung chụp Hà Phương.
+// Bản Hà Phương, chụp lại 24/12/2026 trên khung chụp Hà Phương.
 //   node ../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs quyen-don-ban-hp.mjs ../hinh (đường dẫn runner: ../../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs)
 // Mở hộp Thêm vai trò rồi bỏ đi, không lưu gì. CHUP_BASE, CHUP_USER, CHUP_MK đổi địa chỉ và tài khoản.
 

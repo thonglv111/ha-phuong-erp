@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from ..catalog_registry import MODULE_KEYS
 from ..models.role import Role
-from ..phan_he import module_bi_tat
+from ..phan_he import DUYET_DON_MUA, module_bi_tat, tat
 from ..quyen_notify import bao_quyen_doi
 from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.rbac_repo import O_LUON_BAT, DepartmentRepository, ModuleRepository, RoleRepository
@@ -336,6 +336,10 @@ class RoleService:
             # Phân hệ tắt theo bản cài: không vai nào có quyền module đó (`rbac_service._permission`),
             # nên không bày dòng ra ma trận (vd. thương mại ở Sao Việt Nhật).
             if module_bi_tat(m.key):
+                continue
+            # Không duyệt đơn mua (`duyet_don_mua` tắt): màn Kế toán > Đơn mua hàng không còn trên thanh bên.
+            # Chỉ thôi bày dòng, KHÔNG tắt quyền: ai đang có ô Xem vẫn mở được đơn từ mã ở Phiếu chi.
+            if m.key == "ke_toan" and tat(DUYET_DON_MUA):
                 continue
             if la_khoa_ke_hoach(m.key):
                 if m.key in thu_tu_kh:
