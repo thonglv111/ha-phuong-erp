@@ -135,7 +135,7 @@ là việc phòng khác làm, kế hoạch chỉ theo dõi. Chữ trên mũi tê
 Người giao lệnh chia cho người phụ trách. Người phụ trách rà cho đủ số, ghép các lệnh in chung một tờ thành bài nếu cần,
 rồi bấm \oo{Sẵn sàng lập kế hoạch}. Lệnh sẵn sàng thì lo vật tư (giữ hàng có sẵn, thiếu thì đề nghị mua)
 rồi bấm \oo{Đẩy xuống xưởng} ở màn Xếp lịch (lệnh phải giữ đủ vật tư trong kho mới đẩy được). Đẩy xong, mỗi bước nội bộ tới bộ phận
-nhận nó với trạng thái Chưa giao, kho nhận yêu cầu xuất vật tư, bước gia công vào Hàng chờ của màn Thuê gia công. Bộ phận chọn máy và
+nhận nó với trạng thái Chưa giao, kho nhận yêu cầu xuất vật tư, bước gia công thành một việc ở màn Thuê gia công. Bộ phận chọn máy và
 nhóm thợ rồi bấm Giao, lúc đó nhóm mới thấy việc ở màn Việc của tổ. Tổ ghi sản lượng. Tổ làm
 bước cuối bấm Gửi nhập kho, thủ kho nhận thành phẩm.
 
@@ -359,8 +359,8 @@ bồi; lệnh không có sóng thì không có cột này. Dưới tên bước 
 bước. Bước chuẩn bị có chip \q{Chuẩn bị}. Cột Số lượng ghi số vào và số ra trên một dòng, vào bằng ra thì chỉ ghi
 một số.
 
-\so{3} Bộ phận làm: bước nội bộ chỉ ghi tên bộ phận, bước gia công ghi chip \q{Gia công ngoài} kèm tình trạng đơn
-ở màn Thuê gia công (chưa có đơn thì ghi \q{đặt ở màn Thuê gia công}). Bấm vào để đổi: đầu hộp là hai nút Nội bộ
+\so{3} Bộ phận làm: bước nội bộ chỉ ghi tên bộ phận, bước gia công ghi chip \q{Gia công ngoài} kèm tình trạng việc
+ở màn Thuê gia công (chưa phát hành thì ghi \q{đặt ở màn Thuê gia công}). Bấm vào để đổi: đầu hộp là hai nút Nội bộ
 và Gia công, chọn Nội bộ thì bên dưới là ô chọn bộ phận, chọn Gia công thì không phải chọn gì thêm. Phần mềm tự
 chọn bộ phận theo danh mục Công đoạn: lấy các nhóm thợ được tick cho công đoạn, đi lên bộ phận chứa từng nhóm, chọn
 sẵn bộ phận có nhiều nhóm được tick nhất. Ô chọn có chỗ gõ tìm.
@@ -421,8 +421,8 @@ Bộ phận cần chọn mà không có trong ô thì nhờ người khai danh m
 Việc đã bắt đầu ở xưởng thì không đổi bộ phận nhận được nữa.
 
 Bước gia công vẫn khai vật tư như bước nội bộ. Tab Vật tư của bước này có thêm cột \q{Nhà gia công tự lo}, mọi
-dòng tick sẵn. Dòng còn tick là nhà gia công tự lo món đó: món không vào kế hoạch vật tư, không giữ chỗ, không lên
-phiếu giao. Bỏ tick là xưởng cấp: món vào kế hoạch vật tư như bước nội bộ và đi theo phiếu giao gia công. Đổi bước
+dòng tick sẵn. Dòng còn tick là nhà gia công tự lo món đó: món không vào kế hoạch vật tư, không giữ chỗ, không mang
+đi. Bỏ tick là xưởng cấp: món vào kế hoạch vật tư như bước nội bộ và đi cùng hàng lúc bấm Mang đi. Đổi bước
 nội bộ sang gia công thì vật tư đã khai giữ nguyên và tick sẵn cả.
 
 \Needspace*{6\baselineskip}
@@ -535,7 +535,7 @@ và số con của chính nó, về Nháp, vẫn do người phụ trách cũ gi
 Bài chỉ có hai lệnh thì rút một lệnh là tan bài, phần mềm hỏi lại trước: số con trên tờ, bước làm chung, vật tư và khuôn
 đã khai cho bài mất theo.
 
-Bài đang giữ chỗ vật tư, đã phát hành, đã có yêu cầu xuất kho, hoặc có việc nằm trong đơn gia công thì chưa rút được. Màn
+Bài đang giữ chỗ vật tư, đã phát hành, đã có yêu cầu xuất kho, hoặc có việc đã đặt nhà gia công thì chưa rút được. Màn
 báo phải gỡ ở đâu trước.
 
 \Needspace*{10\baselineskip}
@@ -679,7 +679,7 @@ khác vẫn đi. Đẩy xong:
 thấy gì: tổ thấy việc ở Việc của tổ sau khi bộ phận chọn máy, nhóm và bấm Giao (chương \ref{ke-hoach-bo-phan}).
 \item Mỗi bước có vật tư tự lập một yêu cầu xuất kho, thủ kho nhận thông báo. Món nào chưa tự lập được thì băng trên đầu
 màn nói rõ, tổ xin tay ở Việc của tổ.
-\item Bước gia công thành việc trong Hàng chờ của màn Thuê gia công (chương \ref{gia-cong}).
+\item Bước gia công thành việc Chưa đặt ở màn Thuê gia công (chương \ref{gia-cong}).
 \end{itemize}
 
 Hai người cùng mở màn thì người này đẩy xong, màn của người kia tự nạp lại và lệnh đó chuyển sang Đã đẩy.
@@ -864,26 +864,24 @@ thì ngăn tự cập nhật.
 \section{Thuê gia công}\label{gia-cong}
 
 Có hai cách đưa hàng ra ngoài. Thuê ngoài một phần: một hay vài bước của lệnh do nhà gia công làm, các bước khác
-vẫn chạy ở xưởng. Thuê gia công trọn gói: cả lệnh giao cho một nhà gia công. Nhà gia công là danh sách riêng, không lấy từ
-danh mục Nhà cung cấp: người lập đơn thêm hay bỏ ngay ở ô \oo{Nhà gia công} lúc lập đơn (mục \ref{tgc-hang-cho}).
+vẫn chạy ở xưởng. Thuê gia công trọn gói: cả lệnh giao cho một nhà gia công.
 
-Trên lệnh chỉ đánh dấu bước nào thuê ngoài, hoặc cả lệnh thuê trọn gói. Chọn nhà gia công, đặt hàng, giao hàng,
-nhận hàng về và trả tiền đều làm ở màn \oo{Thuê gia công} (nhóm Sản xuất trên thanh bên). Màn này có quyền riêng, người được
-cấp quyền đọc mới thấy.
+Trên lệnh chỉ đánh dấu bước nào thuê ngoài, hoặc cả lệnh thuê trọn gói. Đặt nhà gia công, mang hàng đi, nhận hàng về
+và trả tiền đều làm ở màn \duong{Sản xuất > Thuê gia công}. Màn này có quyền riêng, người được cấp quyền đọc mới thấy.
 
 \Needspace*{14\baselineskip}
 \subsection{Thuê ngoài một phần}\label{mot-phan}
 
 Ở tab Công đoạn, đổi Loại của bước sang Gia công trong ngăn bước (mục \ref{ngan-buoc}) rồi ghi lý do và lưu. Không
-chọn nhà gia công ở đây. Phát hành xong, các bước gia công liền nhau thành một việc gia công và việc đó vào Hàng chờ
-của màn Thuê gia công.
+chọn nhà gia công ở đây. Phát hành xong, các bước gia công liền nhau thành một việc ở màn Thuê gia công, tình trạng
+Chưa đặt.
 
 \rong{khsx-50-gia-cong-mot-phan.png}
 
 Chi tiết lệnh có khối \oo{Thuê gia công}, chỉ để xem, mỗi việc một dòng.
-\so{1} Tình trạng: Chưa đặt, Đơn nháp, Đã đặt (kèm ngày hẹn về), Đang ở nhà gia công (còn ở ngoài trên đã giao),
-Xong (số đạt, kèm số hụt nếu có). \so{2} Nhà gia công của đơn. \so{3} Bấm mã đơn để sang màn Thuê gia công mở đúng
-đơn đó. Việc chưa vào đơn thì có \oo{Xem ở Hàng chờ}.
+\so{1} Tình trạng: Chưa đặt, Đã đặt (kèm ngày hẹn về), Đang ở nhà gia công (số còn ở ngoài trên số phải về),
+Xong (số đạt, kèm số hụt nếu có). \so{2} Nhà gia công. \so{3} \oo{Xem ở Thuê gia công} mở đúng việc đó ở màn Thuê gia
+công.
 
 \Needspace*{16\baselineskip}
 \subsection{Thuê gia công trọn gói}\label{tron-goi}
@@ -893,143 +891,129 @@ Lệnh chưa phát hành, không nằm trong bài ghép, thì có nút \oo{Thuê
 \canh{0.42}{khsx-51-dat-tron-goi.png}{%
 Hộp chỉ hỏi xác nhận. \so{1} Bấm \oo{Thuê gia công trọn gói}.
 
-Lệnh sang Đã phát hành ngay, không xuống tổ, không vào Xếp lịch. Việc \q{Gia công trọn gói} vào Hàng chờ với số
-cần bằng số lượng lệnh. Giấy mặc định nhà gia công tự lo, đổi sang xưởng cấp ở hộp lập đơn (mục \ref{tgc-hang-cho}). Xưởng cấp thì giấy chọn lúc giao hàng.}
+Lệnh sang Đã phát hành ngay, không xuống tổ, không vào Xếp lịch. Việc \q{Gia công trọn gói} sang màn Thuê gia công
+với số lượng bằng số lượng lệnh. Nhà gia công tự lo giấy hay xưởng cấp thì chọn lúc đặt nhà (mục \ref{tgc-hang-cho}).}
 
 \rong{khsx-52-tron-goi-sau-dat.png}
 
-\so{1} Lệnh đã phát hành. \so{2} Dòng \q{Gia công trọn gói} trong khối Thuê gia công. Khi việc còn Chưa đặt thì
-dòng có nút \oo{Huỷ trọn gói}: lệnh về Nháp, phải ghi lý do. Đã vào đơn thì phải huỷ đơn trước. Xưởng cấp giấy mà
-chưa giao giấy thì đầu lệnh có dải \q{Chưa gửi đề nghị xuất giấy cho nhà gia công}.
+\so{1} Tình trạng của việc. \so{2} Số cần. \so{3} Mở việc ở màn Thuê gia công. \so{4} Khi việc còn Chưa đặt thì có nút
+\oo{Huỷ trọn gói}: lệnh về Nháp, phải ghi lý do. Đã đặt nhà thì phải huỷ lần đặt trước (mục \ref{tgc-hoan-tat}).
 
 \Needspace*{18\baselineskip}
-\subsection{Hàng chờ và lập đơn}\label{tgc-hang-cho}
+\subsection{Danh sách việc}\label{tgc-don}
 
-Màn Thuê gia công có sáu tab: Hàng chờ, Đơn gia công, Phiếu giao, Phiếu nhận, Hàng đang ở ngoài, Chờ trả tiền.
+Mỗi việc thuê gia công là một dòng và đi qua năm tình trạng. Cột cuối là việc cần làm tiếp, bấm ngay trên dòng.
 
-\rong{khsx-53-hang-cho.png}
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\toprule
+Tình trạng & Khi nào & Nút \\
+\midrule
+Chưa đặt & Lệnh đã phát hành, chưa có nhà gia công & Đặt nhà \\
+Chờ mang đi & Đã đặt nhà, chưa có hàng ở ngoài & Mang đi \\
+Đang ở ngoài & Hàng đang ở nhà gia công & Nhận về \\
+Chờ trả tiền & Hàng đã về, chưa có phiếu chi & Lập phiếu chi \\
+Xong & Đã trả tiền, hoặc không có gì để trả & \\
+\bottomrule
+\end{tabularx}
+\end{center}
 
-\so{1} \oo{Hàng chờ}: việc gia công đã phát hành mà chưa vào đơn. \so{2} Lọc theo tình trạng: Sẵn sàng giao (tổ
-bước trước đã bàn giao sang, hoặc việc đứng đầu lệnh), Chờ bước trước, Chưa đặt (việc trọn gói). \so{3} Tick những
-việc giao cùng một nhà gia công, hàng ô tìm đổi thành số việc đã chọn. \so{4} Bấm \oo{Tạo đơn gia công} ngay trên
-hàng đó.
+\rong{khsx-53-danh-sach.png}
 
-\rong{khsx-54-lap-don.png}
+\so{1} Lọc theo tình trạng, kèm số việc. \q{Đang làm} là mọi việc chưa Xong. Chọn Xong thì có thêm ô kỳ theo ngày xong.
+\so{2} Tìm theo lệnh, khách, mặt hàng, nhà gia công. \so{3} Tick nhiều dòng để làm một lượt: hàng ô tìm đổi thành số
+việc đã chọn và nút chung. Các dòng phải cùng tình trạng, đã đặt nhà rồi thì phải cùng một nhà. Một việc trong lượt bị lỗi
+thì cả lượt không ghi. \so{4} Tình trạng. \so{5} Việc cần làm tiếp.
 
-\so{1} Nhà gia công: bấm ô để mở danh sách, gõ để tìm. Gõ tên chưa có thì hiện dòng \q{Thêm} kèm tên vừa
-gõ, bấm dòng đó (hoặc Enter) để thêm và chọn luôn. Rê chuột vào một nhà rồi bấm dấu nhân để bỏ khỏi danh sách; nhà
-đã có đơn chỉ ẩn đi, đơn cũ vẫn giữ tên. \so{2} Ngày hẹn về, không được trước ngày đặt. \so{3} Số đặt điền sẵn số cần của việc, sửa
-được. \so{4} Đơn giá: đã thuê nhà này làm việc cùng tên thì điền sẵn giá lần trước và ghi \q{Theo lần trước}
-dưới ô; gõ giá khác thì dòng đó đổi thành \q{Lần trước} kèm giá cũ, bấm vào để dùng lại.
-Tạm tính bằng số đặt nhân đơn giá. \so{5} \oo{Đặt hàng}. \oo{Lưu nháp} thì đơn chưa đặt, sửa tiếp được, việc vẫn
-tính là chưa đặt.
+Đã đặt nhà mà tổ trước chưa giao hàng sang thì chỗ nút ghi \q{Chờ} kèm tên tổ. Người không có quyền lập phiếu chi thì
+việc Chờ trả tiền ghi \q{Chờ kế toán}. Nút \oo{Cột} bật thêm Khách hàng, Đơn hàng, Hạn giao.
 
-Đơn có việc trọn gói thì bảng thêm cột \oo{Giấy} có hai nấc \q{Nhà gia công lo} và \q{Xưởng cấp},
-mặc định \q{Nhà gia công lo}. Chọn \q{Xưởng cấp} thì giấy vào kế hoạch vật tư và giao bằng phiếu giao. Chọn \q{Nhà gia
-công lo} thì xưởng không xuất giấy. Đổi ở hộp \oo{Sửa} đơn cũng được, cho tới khi việc đó đã có phiếu giao:
-lúc đó ô khoá, muốn đổi phải huỷ phiếu giao trước.
+\Needspace*{26\baselineskip}
+\subsection{Đặt nhà gia công}\label{tgc-hang-cho}
 
-Việc còn \q{Chờ bước trước} vẫn đặt được: dưới tên việc ghi \q{Chờ bước trước bàn giao}, đầu hộp có câu nhắc. Đặt
-trước để chốt nhà gia công, giá và ngày hẹn về; hàng chỉ giao được khi tổ bước trước bàn giao sang, vì phiếu giao
-lấy đúng số đã bàn giao (mục \ref{cap-giay}).
+\rong[0.6\linewidth]{khsx-54-dat-nha.png}
+
+\so{1} Nhà gia công: bấm ô để mở danh sách, gõ để tìm. Danh sách này riêng, không lấy từ danh mục Nhà cung cấp. Gõ tên
+chưa có thì hiện dòng \q{Thêm} kèm tên vừa gõ, bấm dòng đó để thêm và chọn luôn. Rê chuột vào một nhà rồi bấm dấu nhân
+để bỏ khỏi danh sách. \so{2} Ngày hẹn về, không bắt buộc. \so{3} Đơn giá. Đã thuê nhà này làm việc cùng tên thì điền
+sẵn giá lần trước. \so{4} Việc trọn gói thì chọn \q{Nhà gia công tự lo} giấy hay \q{Xưởng cấp giấy}. Xưởng cấp thì giấy
+vào kế hoạch vật tư. \so{5} \oo{Đặt nhà}.
+
+Tổ trước chưa làm xong vẫn đặt được, để chốt trước nhà, giá và ngày hẹn.
+
+Việc gồm nhiều bước liền nhau thì có \oo{Đặt riêng} kèm số bước: mỗi bước thành một dòng, đặt được cho nhà khác nhau.
+Tách xong không gộp lại được.
 
 \Needspace*{16\baselineskip}
-\subsection{Đơn gia công}\label{tgc-don}
+\subsection{Mang đi}\label{cap-giay}
 
-Tab \oo{Đơn gia công} liệt kê đơn theo kỳ, lọc theo tình trạng và nhà gia công. Bấm một đơn để mở ngăn.
+\rong[0.6\linewidth]{khsx-55-mang-di.png}
 
-\rong{khsx-55-ngan-don.png}
+\so{1} Hàng tổ trước đã giao sang: số lấy đúng phần tổ giao, không gõ tay. Việc đứng đầu lệnh không có tổ trước thì gõ
+số. \so{2} Vật tư xưởng cấp (món bỏ tick \q{Nhà gia công tự lo} ở bước), sửa được số kho xuất. \so{3} \oo{Đã mang đi}.
+Kho nhận ngay đề nghị xuất cho phần vật tư, còn hàng của tổ trước không qua kho.
 
-\so{1} Tình trạng đơn tự tính từ giấy tờ: Nháp, Đã đặt, Đã giao một phần, Đã giao đủ, Đã về một phần, Hoàn tất,
-Đã huỷ. \so{2} Các tab Dòng đơn, Phiếu giao, Phiếu nhận, Lịch sử. \so{3} Mỗi dòng đơn là một khối: đầu khối ghi
-việc, kiểu gia công, lệnh và khách; dưới là số đặt, đơn giá, đã giao, đã nhận (kèm hỏng, hụt) và còn ở ngoài.
-Việc trọn gói không có Đã giao và Còn ở ngoài vì xưởng không giao bán thành phẩm. \so{4} Nút ở góc khối:
-\oo{Hoàn tất} khi không chờ thêm hàng, \oo{Mở lại} khi đã hoàn tất (mục \ref{tgc-hoan-tat}).
+Việc trọn gói xưởng cấp giấy thì hộp hỏi số giấy kho xuất, điền sẵn theo lệnh. Kho có nhiều khổ thì chọn khổ.
+Gõ số vượt tồn thì phần mềm ghi kho thiếu bao nhiêu nhưng không chặn. Việc trọn gói nhà gia công tự lo giấy thì không
+có bước mang đi, đặt xong là Đang ở ngoài.
 
-Trên đầu ngăn có \oo{Giao hàng}, \oo{Nhận hàng}, \oo{Sửa}, \oo{Huỷ đơn}. Đặt rồi thì không đổi nhà gia công hay
-ngày đặt, vẫn sửa được hẹn về, số đặt và đơn giá. Huỷ đơn được khi chưa có phiếu giao hay phiếu nhận còn hiệu lực.
-
-\Needspace*{18\baselineskip}
-\subsection{Phiếu giao}\label{cap-giay}
-
-Bấm \oo{Giao hàng} ở ngăn đơn. Đơn gia công trọn gói mà nhà gia công tự lo giấy và không có vật tư xưởng cấp thì
-xưởng không phải giao gì: nút \oo{Giao hàng} mờ đi, không bấm được.
-
-\rong{khsx-56-phieu-giao.png}
-
-\so{1} Mỗi dòng đơn một khối:
-\begin{itemize}
-\item Bán thành phẩm: số lấy đúng phần tổ bước trước đã bàn giao, không gõ tay. Lưu phiếu là nhận các bàn giao
-đó. Việc đứng đầu lệnh không có bước trước thì gõ số. Tổ bước trước chưa bàn giao thì khối ghi \q{Bước trước chưa
-bàn giao hàng sang}; đã giao hết số tổ bàn giao thì ghi \q{Đã giao hết số tổ bước trước bàn giao}, tổ bàn giao thêm
-thì giao tiếp được. Hai trường hợp này nút \oo{Lưu phiếu giao} đều mờ.
-\item Vật tư xưởng cấp (món bỏ tick \q{Nhà gia công tự lo} ở bước): bảng ghi định mức, đã giao, tồn kho, rồi gõ
-số giao lần này.
-\item Giấy trọn gói xưởng cấp (ảnh trên): mỗi khổ giấy có trong kho là một ô ghi tồn, khổ đúng lệnh đứng đầu với
-chữ \q{Theo lệnh}. Bấm một ô để chọn khổ rồi gõ số xin xuất. Chọn khổ theo lệnh thì số điền sẵn theo lệnh; đổi sang
-khổ khác đơn vị (tờ và kg) thì ô số xoá trắng để gõ lại.
-\end{itemize}
-Tồn kho chỉ cộng các kho người lập được xem, không xem được kho nào thì không có cột tồn. Gõ số vượt tồn thì
-phần mềm ghi kho thiếu bao nhiêu nhưng không chặn, kho xử lý ở đề nghị xuất.
-\so{2} \oo{Lưu phiếu giao}. Vật tư và giấy thành một đề nghị xuất kho, kho lập phiếu xuất như thường. Bán thành phẩm
-không qua kho. Phiếu giao huỷ được khi kho chưa lập phiếu xuất và chưa có phiếu nhận nào sau nó.
+Tổ trước giao thêm đợt sau thì dòng lại có nút \oo{Mang đi}.
 
 \Needspace*{20\baselineskip}
-\subsection{Phiếu nhận}\label{tgc-phieu-nhan}
+\subsection{Nhận về}\label{tgc-phieu-nhan}
 
-Hàng về thì bấm \oo{Nhận hàng} ở ngăn đơn. Tổ của bước sau cũng nhận được ngay ở Việc của tổ, tab Giao và nhận,
-nút \oo{Nhận hàng gia công}. Đơn gia công một phần mà chưa lập phiếu giao nào thì chưa có gì để nhận về: nút
-\oo{Nhận hàng} mờ đi.
+Hàng về thì bấm \oo{Nhận về}. Tổ của bước sau cũng nhận được ngay ở Việc của tổ, tab Giao và nhận, nút \oo{Nhận hàng gia
+công}. Người mang hàng đi cũng nhận được.
 
-\rong{khsx-57-phieu-nhan.png}
+\rong[0.6\linewidth]{khsx-56-nhan-ve.png}
 
-\so{1} Số đạt. \so{2} Số hỏng. Một phần thì đạt cộng hỏng không vượt số còn ở nhà gia công. Trọn gói nhận vượt
-số đặt thì có câu cảnh báo, vẫn lưu được. \so{3} Tạm tính theo số đạt nhân đơn giá. \so{4} Nơi về: về xưởng làm
-tiếp (chọn bước nhận khi lệnh rẽ nhánh), về kho thành phẩm, hoặc nhà gia công giao thẳng cho khách (gõ ngày khách
-nhận). \so{5} \oo{Lưu phiếu nhận}.
+\so{1} Số đạt, điền sẵn số còn lại. \so{2} Số hỏng. Thuê ngoài một phần thì đạt cộng hỏng không vượt số còn ở nhà gia
+công; số này đã trừ bù hao của bước, nên có thể ít hơn số đã mang đi. Trọn gói nhận nhiều hơn số đặt thì có câu nhắc, vẫn lưu được. \so{3} Về thiếu thì chọn \q{Còn về tiếp} để lần sau
+nhận nốt, hoặc \q{Không về nữa, tính hụt} để kết thúc việc. \so{4} \oo{Nhận về}.
 
-Về xưởng thì tổ bước sau thấy hàng ở Nhận vào như hàng từ tổ trong xưởng. Người lưu phiếu có quyền xác nhận ở tổ
-đó thì bàn giao đã xác nhận sẵn. Về kho thì thành đề nghị nhập thành phẩm. Kho tự kiểm khi nhập.
+Nhận đủ thì việc tự xong, sang Chờ trả tiền. Hàng ở ngoài đã về hết mà tổ trước còn đang làm thì hộp hỏi \q{Còn mang đi
+tiếp} hay \q{Xong việc này}.
 
-Người đã lập phiếu giao của đơn thì không tự lập phiếu nhận cho đơn đó: người khác nhận hàng.
+Hàng về bước sau trong xưởng thì tổ đó thấy ở Nhận vào như hàng từ tổ khác. Người nhận có quyền xác nhận ở tổ đó thì
+hàng đã xác nhận sẵn. Việc trọn gói và bước cuối của lệnh thì hàng về kho thành phẩm: kho nhận đề nghị nhập, tự kiểm
+khi nhập. Lệnh có nhiều bước nhận được thì chọn nơi hàng về.
 
-Tab \oo{Phiếu nhận} liệt kê mọi lần nhận. Mở một phiếu để xem hàng nhận và đề nghị nhập kho đi kèm. \oo{Huỷ phiếu}
-phải ghi lý do, bị khoá khi kế toán đã lập phiếu chi, tổ sau đã nhận hay đã ghi sản lượng trên hàng đó, kho đã lập phiếu nhập, hoặc dòng
-đơn đã hoàn tất. Câu lý do hiện ngay trên ngăn.
+Bước thuê ngoài của một bài ghép về chung một số: hộp chia sẵn về từng lệnh theo số con mỗi tờ.
 
-\Needspace*{12\baselineskip}
-\subsection{Hoàn tất và Hàng đang ở ngoài}\label{tgc-hoan-tat}
-
-Không chờ thêm hàng nữa thì bấm \oo{Hoàn tất} ở dòng đơn. Hộp nói số đạt, hỏng và hao hụt (đã giao trừ đạt trừ
-hỏng). Vật tư kho đã xuất cho nhà gia công thì hộp hỏi số trả về, để trống là nhà gia công dùng hết, số trả về
-thành đề nghị nhập kho. Hoàn tất xong thì bước gia công chuyển Hoàn thành, dòng ghi \q{hụt}. Bước chỉ hoàn thành ở
-đây, không tự hoàn thành theo số nhận.
-
-\oo{Mở lại} đưa bước về đang làm để nhận thêm, đề nghị nhập vật tư trả kho bị huỷ. Mở lại bị khoá khi kho đã lập
-phiếu cho đề nghị đó hoặc lệnh đã đóng.
-
-Tab \oo{Hàng đang ở ngoài} là sổ hàng còn ở các nhà gia công, tính từ phiếu giao và phiếu nhận: bán thành phẩm và
-vật tư kho, đã giao, đã về, còn ở ngoài, hẹn về. Lọc theo nhà gia công, bấm một dòng để mở đơn.
+Kho đã xuất vật tư cho nhà gia công thì lần nhận cuối có thêm ô số trả về kho. Để trống là nhà gia công dùng hết. Có số
+thì thành đề nghị nhập kho.
 
 \Needspace*{18\baselineskip}
-\subsection{Chờ trả tiền}\label{tgc-tra-tien}
+\subsection{Xem và sửa một việc}\label{tgc-hoan-tat}
 
-Mỗi phiếu nhận là một khoản phải trả nhà gia công. Tab \oo{Chờ trả tiền} liệt kê các phiếu nhận chưa có phiếu chi.
-Màn Phiếu chi của kế toán có cùng danh sách ở thẻ \oo{Gia công chờ chi}.
+Bấm một dòng để mở ngăn chi tiết.
 
-\rong{khsx-58-cho-tra-tien.png}
+\rong{khsx-57-ngan-viec.png}
 
-\so{1} Tab \oo{Chờ trả tiền}, tìm theo mã phiếu nhận, mã đơn, mã lệnh, lọc theo nhà gia công. \so{2} Tick các
-phiếu nhận trả chung một lần. Chỉ tick được phiếu cùng nhà gia công, phiếu của nhà khác bị khoá. \so{3} Tạm tính
-bằng số đạt nhân đơn giá trên đơn. Cột Hỏng / hụt chỉ để đối chiếu, không tự trừ. \so{4} Bấm \oo{Lập một phiếu
-chi}. Ô tick và nút này chỉ có với người được lập phiếu chi.
+\so{1} \oo{Sửa giá, hẹn về}. Giá mới áp cho các lần nhận chưa có phiếu chi. \so{2} Nhà gia công, giá, số đã mang đi, đã
+về, hỏng, hụt. Hụt là số phải về trừ đạt trừ hỏng. \so{3} Các lần ghi, mới nhất ở
+trên, kèm số phiếu để đối chiếu với kho và kế toán. \so{4} \oo{Huỷ} lần ghi cuối, phải ghi lý do. Muốn huỷ lần trước nữa
+thì huỷ lần lượt từ trên xuống.
 
-Hộp lập phiếu chi điền sẵn số tiền bằng tổng tạm tính, người nhận là tên nhà gia công. Sửa số tiền theo hoá đơn
-thật thì phải ghi lý do lệch, lý do in vào phần Lý do chi. Lập xong phần mềm mở phiếu chi vừa lập ở màn Phiếu chi,
-các phiếu nhận đã trả rời danh sách. Tiền gia công trả ngay khi lập phiếu, không vào công nợ nhà cung cấp.
+Nút Huỷ mờ khi kho đã lập phiếu, tổ sau đã nhận hay đã ghi sản lượng trên hàng đó, hoặc kế toán đã lập phiếu chi. Rê
+chuột vào nút để xem lý do.
 
-Huỷ phiếu chi ở màn Phiếu chi thì các phiếu nhận của nó quay lại Chờ trả tiền. Phiếu nhận đã có phiếu chi thì không
-huỷ được, phải huỷ phiếu chi trước.
+Không chờ thêm hàng mà việc chưa tự xong thì bấm \oo{Chốt xong} trong ngăn. Chốt nhầm thì bấm \oo{Mở lại} ở dòng đó.
+
+\Needspace*{18\baselineskip}
+\subsection{Trả tiền}\label{tgc-tra-tien}
+
+\rong[0.75\linewidth]{khsx-58-lap-phieu-chi.png}
+
+Bấm \oo{Lập phiếu chi} trên dòng, hoặc tick nhiều việc của cùng một nhà rồi lập chung một phiếu. Số tiền điền sẵn bằng
+số đạt nhân đơn giá, người nhận là tên nhà gia công. Hỏng và hụt không tự trừ. Sửa số tiền theo hoá đơn thật thì phải
+ghi lý do lệch, lý do in vào phần Lý do chi. Lập xong việc sang Xong.
+
+Nút này chỉ có với người được lập phiếu chi. Màn Phiếu chi của kế toán có cùng danh sách ở thẻ \oo{Gia công chờ chi}.
+Tiền gia công trả ngay khi lập phiếu, không vào công nợ nhà cung cấp.
+
+Huỷ phiếu chi ở màn Phiếu chi thì việc quay lại Chờ trả tiền. Lần nhận đã có phiếu chi thì không huỷ được, phải huỷ
+phiếu chi trước.
 
 % ============================================================
 \Needspace*{16\baselineskip}
@@ -1103,7 +1087,7 @@ Người bấm được nút là người ghi sản lượng được ở bướ
 Làm ra ít hơn số đặt thì mặt hàng hiện \q{Làm thiếu} ở cột Đang vướng của Theo dõi sản xuất, đơn giao phần đã có. Phần
 mềm không tự tạo lệnh làm bù.
 
-Hàng gia công trọn gói và bước gia công cuối chuỗi vào kho bằng Phiếu nhận: số đạt trên phiếu thành đề nghị nhập kho, tổ
+Hàng gia công trọn gói và bước gia công cuối chuỗi vào kho khi bấm Nhận về ở màn Thuê gia công: số đạt thành đề nghị nhập kho, tổ
 không phải bấm gửi.
 
 % ============================================================
@@ -1149,12 +1133,8 @@ việc bắt đầu thì chỉ còn Đẩy cập nhật cho các việc chưa b�
 Nhờ Thu mua khai món đó vào bảng giá của một nhà
 cung cấp, rồi đề nghị lại.
 
-\item[Hộp Nhận hàng báo không tự nhận được?]
-Người đã lập phiếu giao của đơn không lập phiếu nhận cho đơn đó. Nhờ người khác nhận, ví dụ tổ
-bước sau nhận ngay ở Việc của tổ (mục \ref{tgc-phieu-nhan}).
-
 \item[Lệnh trọn gói xưởng cấp giấy, giấy giao ở đâu?]
-Ở Phiếu giao của đơn gia công: chọn khổ giấy trong kho rồi lưu, kho xuất theo đề nghị đó (mục \ref{cap-giay}).
+Bấm Mang đi ở màn Thuê gia công, xem số giấy rồi bấm Đã mang đi, kho xuất theo đề nghị đó (mục \ref{cap-giay}).
 
 \item[Các bước đã kết thúc mà Hồ sơ lệnh còn ghi Chờ gửi nhập kho?]
 Tổ làm bước cuối chưa bấm Gửi nhập kho, hoặc mới gửi một phần (chương \ref{lenh-xong}).

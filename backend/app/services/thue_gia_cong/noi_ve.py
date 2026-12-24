@@ -192,13 +192,13 @@ def ly_do_khong_go(db: Session, *, dong, viec, cuoi, nguoi_nhan_id: int | None) 
             tu_xac_nhan = (bg.xac_nhan_by_id is not None and bg.xac_nhan_by_id == nguoi_nhan_id
                            and bg.xac_nhan_by_id == bg.de_xuat_by_id)
             if bg.trang_thai != BG_DE_XUAT and not tu_xac_nhan:
-                return f"Tổ bước “{ten}” đã xác nhận nhận hàng — không huỷ được phiếu nhận."
+                return f"Tổ bước “{ten}” đã xác nhận nhận hàng — không huỷ được lần nhận về."
         return None
     sx = SanXuatRepository(db)
     for nhom_id in _nhom_ids(db, viec, cuoi):
         nhom = sx.nhom(nhom_id)
         if nhom is not None and nhom.trang_thai == NHOM_DONG:
-            return "Lệnh đã đóng — mở lại lệnh trước rồi mới huỷ phiếu nhận."
+            return "Lệnh đã đóng — mở lại lệnh trước rồi mới huỷ lần nhận về."
     return None
 
 

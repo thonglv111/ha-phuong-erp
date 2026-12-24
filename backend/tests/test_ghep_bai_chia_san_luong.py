@@ -435,7 +435,7 @@ def _giao_gia_cong(db, admin, bg, lsx_id, ten):
     """Đơn thuê ngoài cho bước riêng `ten` của một lệnh rồi mang hết bàn giao đang chờ đi."""
     v = db.query(TgcViec).filter_by(lsx_id=lsx_id).one()
     d = don_svc.tao(db, user=admin, nha_cung_cap_id=ncc(db, "Nhà phủ riêng").id, ngay_dat=date.today(),
-                    dong=[{"viec_id": v.id, "sl_dat": 800, "don_gia": 500}], dat=True)
+                    dong=[{"viec_id": v.id, "sl_dat": 800, "don_gia": 500}])
     (dd,) = don_svc.ThueGiaCongRepository(db).dong_cua_don(d.id)
     db.refresh(d)
     pg, _ = pg_svc.lap(db, user=admin, don_id=d.id, expected_version=d.version,
@@ -487,7 +487,7 @@ def test_thue_ngoai_buoc_chung_nhan_ve_chia_dung(db, orders, lsx_svc, admin, cus
     phu = _chung(db, bg, "Phủ")
     v = db.query(TgcViec).filter_by(bai_ghep_id=bg.id).one()
     d = don_svc.tao(db, user=admin, nha_cung_cap_id=ncc(db, "Nhà phủ chung").id, ngay_dat=date.today(),
-                    dong=[{"viec_id": v.id, "sl_dat": 8001, "don_gia": 500}], dat=True)
+                    dong=[{"viec_id": v.id, "sl_dat": 8001, "don_gia": 500}])
     giao_sang(db, admin, be, phu, 8001)
     db.refresh(d)
     (dd,) = don_svc.ThueGiaCongRepository(db).dong_cua_don(d.id)
@@ -571,7 +571,7 @@ def test_bang_chia_xem_truoc_qua_api_khop_so_se_ghi(client, db, orders, lsx_svc,
     be, phu = _chung(db, bg, "Bế"), _chung(db, bg, "Phủ")
     v = db.query(TgcViec).filter_by(bai_ghep_id=bg.id).one()
     d = don_svc.tao(db, user=admin, nha_cung_cap_id=ncc(db, "Nhà phủ API").id, ngay_dat=date.today(),
-                    dong=[{"viec_id": v.id, "sl_dat": 8001, "don_gia": 500}], dat=True)
+                    dong=[{"viec_id": v.id, "sl_dat": 8001, "don_gia": 500}])
     giao_sang(db, admin, be, phu, 8001)
     db.refresh(d)
     (dd,) = don_svc.ThueGiaCongRepository(db).dong_cua_don(d.id)
@@ -580,9 +580,9 @@ def test_bang_chia_xem_truoc_qua_api_khop_so_se_ghi(client, db, orders, lsx_svc,
     # Cửa quyền có test riêng; ở đây soi đúng thứ lược đồ API trả ra.
     monkeypatch.setattr(AuthorizationService, "can", lambda *a, **k: True)
     h = _login(client, "admin", "admin123")
-    r = client.get(f"/api/thue-gia-cong/don/{d.id}/phieu-nhan/moi", headers=h)
+    r = client.get(f"/api/thue-gia-cong/viec/nhan-ve/moi?viec_id={v.id}", headers=h)
     assert r.status_code == 200, r.text
-    bang = r.json()["dong"][0]["chia_theo_lenh"]
+    bang = r.json()["viec"][0]["chia_theo_lenh"]
     assert [x["lsx_ma"] for x in bang] == ["LSX-A", "LSX-B", "LSX-C"]
     xem = san_luong.chia_theo_nhanh(8001, [SanXuatPhuThuoc(id=x["thu"], he_so_chia=x["he_so_nhan"])
                                            for x in bang])

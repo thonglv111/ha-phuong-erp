@@ -684,10 +684,10 @@ export type QuoteEvent =
       don_vi?: string | null;
       lsx_ma?: string | null;
     }
-  // Thuê gia công (spec 2026-11-13): `tgc_changed` = hàng chờ / đơn / phiếu / trạng thái bước trên
+  // Thuê gia công (spec 2026-11-13): `tgc_changed` = việc thuê gia công hoặc trạng thái bước trên
   // lệnh đổi; `tgc_san_sang_giao` = tổ bước trước vừa bàn giao sang việc thuê gia công (toast người
-  // phụ trách); `tgc_cho_tra_tien_changed` = tab Chờ trả tiền + badge Phiếu chi.
-  | { type: "tgc_changed"; lsx_id?: number | null; lsx_ids?: number[]; don_id?: number | null }
+  // phụ trách); `tgc_cho_tra_tien_changed` = việc chờ trả tiền + badge Phiếu chi.
+  | { type: "tgc_changed"; lsx_id?: number | null; lsx_ids?: number[]; viec_ids?: number[] }
   | {
       type: "tgc_san_sang_giao";
       viec_id?: number | null;
@@ -2117,9 +2117,9 @@ export interface SxCongDoanTruoc {
   da_xac_nhan: number;
   cho_xac_nhan: number;
   don_vi_giao: string | null;
-  /** Bước trước thuê gia công đang chờ hàng về: tổ bước này mở hộp Nhận hàng gia công đúng dòng đơn. */
+  /** Bước trước thuê gia công đang chờ hàng về: tổ bước này mở hộp Nhận về của đúng việc đó. */
   gia_cong?: {
-    don_id: number; don_dong_id: number; ma_don: string; nha_cung_cap_ten: string;
+    viec_id: number; don_id: number; don_dong_id: number; ma_don: string; nha_cung_cap_ten: string;
     ngay_hen_ve: string | null; con_ngoai: number; don_vi: string | null;
   } | null;
 }

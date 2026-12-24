@@ -837,7 +837,7 @@ export function LsxBuocDrawer({
                     <h3 className="khsx-section-card__title">Định mức vật tư</h3>
                     <p className="khsx-section-card__sub">
                       {ngoai
-                        ? "Dòng tick Nhà gia công tự lo thì không vào kế hoạch vật tư, không giao đi. Bỏ tick là xưởng cấp: dòng vào kế hoạch vật tư và đi theo phiếu giao gia công."
+                        ? "Dòng tick Nhà gia công tự lo thì không vào kế hoạch vật tư, không giao đi. Bỏ tick là xưởng cấp: dòng vào kế hoạch vật tư và đi cùng hàng lúc Mang đi."
                         : "Giấy khai ở bước nào thì ngày cần giấy bám theo bước đó. Rê chuột vào tên để xem công thức."}
                     </p>
                   </div>

@@ -469,7 +469,7 @@ def cong_doan_truoc(db: Session, repo: SanXuatSanLuongRepository, cv) -> list[di
 
 def _gia_cong_cho_ve(db: Session, cac) -> dict[int, dict]:
     """Bước trước thuê gia công: đơn đã đặt, dòng chưa hoàn tất ⇒ tổ bước sau thấy "hàng … hẹn về"
-    và mở được hộp Nhận hàng gia công đúng dòng (spec Thuê gia công 2026-11-13 §5.1 bước 5)."""
+    và mở được hộp Nhận về đúng việc."""
     from ...repositories.thue_gia_cong_repo import ThueGiaCongRepository
     from ..thue_gia_cong import so_lieu
 
@@ -480,7 +480,7 @@ def _gia_cong_cho_ve(db: Session, cac) -> dict[int, dict]:
             if d.dat_luc is not None and d.huy_luc is None and dd.hoan_tat_luc is None}
     sl = so_lieu.cua_dong(db, [dd for dd, _d in song.values()])
     return {vid: {
-        "don_id": d.id, "don_dong_id": dd.id, "ma_don": d.ma, "nha_cung_cap_ten": d.nha_cung_cap_ten,
+        "viec_id": vid, "don_id": d.id, "don_dong_id": dd.id, "ma_don": d.ma, "nha_cung_cap_ten": d.nha_cung_cap_ten,
         "ngay_hen_ve": d.ngay_hen_ve, "con_ngoai": float(sl.get(dd.id, {}).get("con_ngoai") or 0),
         "don_vi": sl.get(dd.id, {}).get("don_vi_nhan"),
     } for vid, (dd, d) in song.items()}

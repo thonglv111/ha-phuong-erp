@@ -279,12 +279,12 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
     {
       key: "can_handover",
       label: "Nhận hàng",
-      hint: "Cho phép lập phiếu nhận hàng gia công về xưởng, kho hoặc giao thẳng khách. Lưu ý: tổ bước sau nhận được hàng về tổ mình bằng quyền Xác nhận sản lượng của tổ, không cần ô này; người đã lập phiếu giao của đơn không tự nhận được.",
+      hint: "Cho phép ghi nhận hàng gia công về xưởng, về kho hoặc giao thẳng khách. Lưu ý: tổ bước sau nhận được hàng về tổ mình bằng quyền Xác nhận sản lượng của tổ, không cần ô này.",
     },
     {
       key: "can_cancel",
       label: "Huỷ",
-      hint: "Cho phép huỷ đơn gia công, phiếu giao, phiếu nhận còn huỷ được.",
+      hint: "Cho phép huỷ lần ghi cuối của việc thuê gia công: đặt nhà, mang đi, nhận về.",
     },
   ],
   san_xuat: [
@@ -752,7 +752,7 @@ const MODULE_HINTS: Record<string, string> = {
   san_xuat:
     "Xem: hàng chờ và lệnh sản xuất. Thao tác: sửa, xoá lệnh; ghép bài; sửa công đoạn, đánh dấu sẵn sàng; thuê gia công trọn gói. Lưu ý: không có ô Giao lệnh thì không thấy Hàng chờ tiếp nhận, chỉ thấy lệnh và bài ghép đã giao cho người trong phạm vi.",
   thue_gia_cong:
-    "Xem: hàng chờ gia công, đơn, phiếu giao, phiếu nhận, hàng đang ở ngoài, chờ trả tiền (có tiền công). Thao tác: lập, sửa, đặt đơn; lập phiếu giao; hoàn tất dòng đơn; tách việc theo bước.",
+    "Xem: danh sách việc thuê gia công (có tiền công). Thao tác: đặt nhà, mang đi, sửa giá và hẹn về, tách việc theo bước.",
   san_xuat_xuong:
     "Xem: danh sách lệnh đang làm ở xưởng và chuỗi công đoạn của từng lệnh. Điều hành: bắt đầu, tạm dừng, kết thúc công đoạn. Ghi sản lượng, Xin vật tư, Đã xem lỗi KCS là ba ô riêng bên cạnh.",
   ke_hoach_vat_tu:
