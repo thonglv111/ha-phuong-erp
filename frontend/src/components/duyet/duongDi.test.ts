@@ -85,7 +85,7 @@ describe("cacO", () => {
 
   it("vòng sau ghi Lần 2, giờ gửi xuống dòng dưới", () => {
     const o = cacO([vong(2, [buoc(0, "s1", "Trưởng phòng", "active", [viec(PHUC)])]), vong(1, [])], HOM_NAY);
-    expect(o.dau).toMatchObject({ chu: "Lần 2", ghiChu: "Gửi 17:36" });
+    expect(o.dau).toMatchObject({ chu: "Lần 2", ghiChu: ["Gửi 17:36"] });
   });
 
   it("bước bỏ qua vì không có ai nói rõ, không lặp tên bước", () => {
@@ -98,16 +98,23 @@ describe("cacO", () => {
       buoc(0, "s1", "Trưởng phòng", "passed", [daDuyet(PHUC, luc(24, 17, 40), { delegatedFrom: ADMIN })]),
       buoc(1, "s2", "Giám đốc", "passed", [daDuyet(PHUC, luc(24, 17, 41), { auto: "previousLevel" })]),
     ])], HOM_NAY);
-    expect(o.buoc[0]!.ghiChu).toBe("Duyệt thay Super Admin");
-    expect(o.buoc[1]).toMatchObject({ chu: "Tự duyệt 17:41", ghiChu: "Đã duyệt ở bước trước" });
+    expect(o.buoc[0]!.ghiChu).toEqual(["Duyệt thay Super Admin"]);
+    expect(o.buoc[1]).toMatchObject({ chu: "Tự duyệt 17:41", ghiChu: ["Đã duyệt ở bước trước"] });
   });
 
   it("nhiều người cùng một bước thì nói còn ai", () => {
     const tatCa = buoc(0, "s1", "Ba trưởng phòng", "active", [daDuyet(PHUC, luc(24, 17, 40)), viec(ADMIN)], { mode: "all" });
     const motAi = buoc(1, "s2", "Kế toán", "waiting", [], { members: [PHUC, ADMIN, TRANG] });
     const o = cacO([vong(1, [tatCa, motAi])], HOM_NAY);
-    expect(o.buoc[0]).toMatchObject({ ten: ADMIN.name, chu: "Đang chờ", ghiChu: "Đã duyệt 1/2" });
-    expect(o.buoc[1]).toMatchObject({ ten: PHUC.name, ghiChu: "Hoặc 2 người khác", trangThai: "sau" });
+    expect(o.buoc[0]).toMatchObject({ ten: ADMIN.name, chu: "Đang chờ", ghiChu: ["Đã duyệt 1/2"] });
+    expect(o.buoc[1]).toMatchObject({ ten: PHUC.name, ghiChu: ["Hoặc 2 người khác"], trangThai: "sau" });
+  });
+
+  it("bước xong có nhiều người duyệt thì kể đủ, kể cả người duyệt thay", () => {
+    const o = cacO([vong(1, [buoc(0, "s1", "Kho", "passed", [
+      daDuyet(ADMIN, luc(24, 17, 40), { delegatedFrom: TRANG }), daDuyet(PHUC, luc(24, 17, 41)),
+    ], { mode: "all" })])], HOM_NAY);
+    expect(o.buoc[0]).toMatchObject({ ten: PHUC.name, ghiChu: ["Cùng Super Admin (thay Dương Quỳnh Trang)"] });
   });
 
   it("trả về bước trước: việc của lượt cũ không làm ô đang chờ thành đã duyệt", () => {
@@ -132,14 +139,14 @@ describe("cacO", () => {
       buoc(0, "s1", "Giám đốc", "rejected", [viec(ADMIN, { status: "rejected", decidedAt: luc(24, 17, 50) })]),
       buoc(1, "s2", "Kế toán", "waiting"),
     ], { status })], HOM_NAY).buoc;
-    expect(hong("returned")[0]).toMatchObject({ chu: "Trả lại", ghiChu: "17:50", trangThai: "tra" });
+    expect(hong("returned")[0]).toMatchObject({ chu: "Trả lại", ghiChu: ["17:50"], trangThai: "tra" });
     expect(hong("returned")[1]).toMatchObject({ chu: "", trangThai: "sau" });
     expect(hong("rejected")[0]).toMatchObject({ chu: "Từ chối" });
   });
 
   it("có việc sau duyệt thì thêm ô Duyệt xong thì", () => {
     const o = cacO([vong(1, [])], HOM_NAY, [{ unit: { id: "9", title: "Thủ kho" }, title: "Nhận hàng" }]);
-    expect(o.cuoi).toMatchObject({ nhan: "Duyệt xong thì", ten: "Thủ kho", ghiChu: "Nhận hàng" });
+    expect(o.cuoi).toMatchObject({ nhan: "Duyệt xong thì", ten: "Thủ kho", ghiChu: ["Nhận hàng"] });
   });
 });
 
@@ -161,7 +168,7 @@ describe("cacCot", () => {
   it("nhánh không đi nói ở đó ai duyệt", () => {
     const re = cacCot(soDoTien(), duong, o(), [TIEN])[1]!;
     expect(re.kieu === "re" && re.khongDi).toEqual([
-      { key: "c:thap", vi: "Dưới 200 triệu", lamGi: "Không cần Trưởng phòng mua hàng, Giám đốc duyệt" },
+      { key: "c:thap", vi: "Dưới 200 triệu", lamGi: "Không cần Trưởng phòng mua hàng và Giám đốc duyệt" },
     ]);
   });
 
@@ -170,7 +177,7 @@ describe("cacCot", () => {
     const chiThap = cacO([vong(1, [])], HOM_NAY);
     const re = cacCot(soDoTien(), duongThap, chiThap, [TIEN])[1]!;
     expect(re.kieu === "re" && re.khongDi[0]).toMatchObject({
-      vi: "Từ 200 triệu", lamGi: "Trưởng phòng mua hàng, Giám đốc duyệt",
+      vi: "Từ 200 triệu", lamGi: "Trưởng phòng mua hàng và Giám đốc duyệt",
     });
   });
 
@@ -285,7 +292,7 @@ describe("tenDaSua", () => {
         { table: "lines", lineId: "6", position: 2, kind: "added", fields: [] },
       ],
       matched: {},
-    }, [TIEN]);
-    expect(rows).toEqual(["Tổng cộng 250.000.000 đ → 244.200.000 đ", "Sửa dòng 1", "Thêm dòng 2"]);
+    }, [TIEN], [{ name: "so_luong", title: "Số lượng", kind: "decimal" }]);
+    expect(rows).toEqual(["Tổng cộng 250.000.000 đ → 244.200.000 đ", "Sửa dòng 1: Số lượng 10 → 8", "Thêm dòng 2"]);
   });
 });

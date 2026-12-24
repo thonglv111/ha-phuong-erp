@@ -15,7 +15,8 @@ export interface ODuong {
   chu: string;
   nguoi: NguoiTen | null;
   ten: string;
-  ghiChu: string;
+  /** Mỗi ý một dòng, không nối bằng dấu phẩy. */
+  ghiChu: string[];
   trangThai: TrangThaiO;
 }
 
@@ -106,6 +107,12 @@ function oBuoc(vong: VongTrenDuong, cuHon: readonly VongTrenDuong[], b: BuocTren
   if (quyet?.delegatedFrom) ghiChu.push(`Duyệt thay ${quyet.delegatedFrom.name ?? ""}`.trim());
   else if (cho?.delegatedFrom) ghiChu.push(`Duyệt thay ${cho.delegatedFrom.name ?? ""}`.trim());
   if (trangThai === "tra") ghiChu.push(lucChu(quyet?.decidedAt ?? null, bayGio));
+  if (trangThai === "xong") {
+    // Bước cần nhiều người thì nói đủ ai đã duyệt, không chỉ người bấm sau cùng.
+    const khac = viec.filter((t) => t.status === "approved" && t !== quyet && t.assignee?.id !== quyet?.assignee?.id)
+      .map((t) => `${t.assignee?.name ?? ""}${t.delegatedFrom ? ` (thay ${t.delegatedFrom.name ?? ""})` : ""}`);
+    if (khac.length) ghiChu.push(`Cùng ${khac.join(" và ")}`);
+  }
   if (thanhVien.length > 1 && (trangThai === "dang" || trangThai === "sau")) {
     const mode = b.groups[0]!.mode;
     const xong = viec.filter((t) => t.status === "approved").length;
@@ -117,7 +124,7 @@ function oBuoc(vong: VongTrenDuong, cuHon: readonly VongTrenDuong[], b: BuocTren
     key: `level:${b.index}`, nut: b.node, nhan: b.title, chu,
     nguoi: boQua && !thanhVien.length ? null : nguoi,
     ten: boQua && !thanhVien.length ? "Không có người duyệt" : nguoi?.name ?? "",
-    ghiChu: ghiChu.filter(Boolean).join(", "),
+    ghiChu: ghiChu.filter(Boolean),
     trangThai,
   };
 }
@@ -130,7 +137,7 @@ export function cacO(rounds: readonly VongTrenDuong[], bayGio: Date = new Date()
     key: "submitter", nut: null, nhan: "Người lập",
     chu: vong && vong.round > 1 ? `Lần ${vong.round}` : gui,
     nguoi: vong?.submitter ?? null, ten: vong?.submitter?.name ?? "",
-    ghiChu: vong && vong.round > 1 ? gui : "", trangThai: "xong",
+    ghiChu: vong && vong.round > 1 && gui ? [gui] : [], trangThai: "xong",
   };
   const phong = [...new Set(sauDuyet.map((x) => x.unit?.title).filter((x): x is string => !!x))];
   return {
@@ -139,7 +146,7 @@ export function cacO(rounds: readonly VongTrenDuong[], bayGio: Date = new Date()
     cuoi: phong.length
       ? {
           key: "after", nut: null, nhan: "Duyệt xong thì", chu: "", nguoi: null, ten: phong.join(" và "),
-          ghiChu: [...new Set(sauDuyet.map((x) => x.title).filter(Boolean))].join(" và "), trangThai: "sau",
+          ghiChu: [...new Set(sauDuyet.map((x) => x.title).filter(Boolean))], trangThai: "sau",
         }
       : null,
   };
@@ -187,7 +194,7 @@ function dieuKienChu(c: FlowCondition, truong: readonly TruongLoai[], ten: Reado
   const noi = ds.map((v) => giaTriChu(t, v, ten, true));
   const op = c.op === "in" || c.op === "within" ? "eq" : c.op;
   if (c.value === undefined || noi.some((x) => !x) || !(op in PHEP)) return "";
-  const cau = `${PHEP[op]}${noi.join(", ")}`;
+  const cau = `${PHEP[op]}${noi.join(op === "ne" ? " và " : " hoặc ")}`;
   // Tiền và tên phòng tự nói được; còn lại phải nói đang so ô nào.
   if (t?.money || t?.ref === "unit" || !t) return hoaDau(cau);
   return `${t.title} ${cau}`;
@@ -210,7 +217,7 @@ export function tenNhanhDi(n: ConditionNode, key: string, truong: readonly Truon
       : i >= moc.length ? `Từ ${moc[i - 1]}` : `Từ ${moc[i - 1]} đến dưới ${moc[i]}`;
   } else if (b.when?.length) {
     const noi = b.when.map((c) => dieuKienChu(c, truong, ten));
-    cau = noi.every(Boolean) ? noi.join(", ") : "";
+    cau = noi.every(Boolean) ? noi.join(" và ") : "";
   } else {
     // "Còn lại" của đúng một phép so thì nói phép so ngược.
     const khac = n.branches.filter((x) => x !== b);
@@ -300,8 +307,8 @@ export function cacCot(soDo: SoDoChungTu | null | undefined, duong: DuongDaDi | 
               return {
                 key: `${n.id}:${b.key}`,
                 vi: tenNhanhDi(n, b.key, truong, ten),
-                lamGi: oDo.length ? `${oDo.join(", ")} duyệt`
-                  : daDi.length ? `Không cần ${daDi.join(", ")} duyệt` : "Không cần duyệt thêm",
+                lamGi: oDo.length ? `${oDo.join(" và ")} duyệt`
+                  : daDi.length ? `Không cần ${daDi.join(" và ")} duyệt` : "Không cần duyệt thêm",
               };
             }),
           });
@@ -364,15 +371,20 @@ export function suKien(rounds: readonly VongTrenDuong[]): SuKien[] {
 
 // --- Phần người gửi đã sửa sau vòng bị trả --------------------------------------------------------
 
-export function tenDaSua(doi: PhanDaSua | null | undefined, truong: readonly TruongLoai[]): string[] {
+export function tenDaSua(doi: PhanDaSua | null | undefined, truong: readonly TruongLoai[],
+  truongDong: readonly TruongLoai[] = []): string[] {
   if (!doi) return [];
-  const dau = doi.fields.flatMap((d) => {
-    const t = truong.find((x) => x.name === d.field);
+  // Trường không có nhãn (máy chủ không khai hay đã che) thì không kể, không đưa mã ra màn.
+  const noi = (ds: PhanDaSua["fields"], cua: readonly TruongLoai[]) => ds.flatMap((d) => {
+    const t = cua.find((x) => x.name === d.field);
     if (!t) return [];
     const tu = giaTriChu(t, d.from, {}, false), den = giaTriChu(t, d.to, {}, false);
-    // Trỏ tới danh mục thì chỉ nói đã đổi, không đưa mã ra màn.
+    // Trỏ tới danh mục thì chỉ nói đã đổi.
     return [laDanhBa(t) ? t.title : `${t.title} ${tu || "để trống"} → ${den || "để trống"}`];
   });
   const CAU = { added: "Thêm dòng", removed: "Bỏ dòng", changed: "Sửa dòng" } as const;
-  return [...dau, ...doi.lines.map((l) => `${CAU[l.kind]} ${l.position}`)];
+  return [...noi(doi.fields, truong), ...doi.lines.map((l) => {
+    const chiTiet = l.kind === "changed" ? noi(l.fields, truongDong) : [];
+    return `${CAU[l.kind]} ${l.position}${chiTiet.length ? `: ${chiTiet.join(" và ")}` : ""}`;
+  })];
 }
