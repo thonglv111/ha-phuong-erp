@@ -115,3 +115,12 @@ def test_loc_viec_duoc_giao_chi_con_tin_ve_viec(w):
     assert dong["channel"] == "phan_viec" and dong["target"]["params"] == {"workItem": 7}
     assert {"type": "viec_duoc_giao", "title": "Việc được giao"} in loc["types"]
     assert _dem(w, w.h_a)["pending"] == 0  # tin về việc không vào số "Cần duyệt"
+
+
+def test_tin_mua_hang_noi_ro_viec_va_mo_dung_chung_tu(w):
+    _tin(w.a, loai="department_purchase_request_created", kenh="thu_mua", ma="YCMH-1")
+    _tin(w.a, loai="purchase_delivery_created", kenh="ke_toan", ma="DMH-2")
+
+    ds = {d["title"]: d["target"]["params"] for d in _xem(w, w.h_a)["items"]}
+    assert ds == {"Yêu cầu mua hàng YCMH-1 mới từ phòng ban": {"focusRequestCode": "YCMH-1"},
+                  "Đơn mua hàng DMH-2 có đợt giao mới": {"focusRequestCode": "DMH-2"}}

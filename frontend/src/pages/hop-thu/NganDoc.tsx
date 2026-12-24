@@ -241,7 +241,8 @@ export function NganTin({ token, dong, onMo }: { token: string; dong: DongTin; o
       {!mo && nav && (
         <div className="ht-doc__day">
           <button type="button" className="btn btn--accent" onClick={() => onMo(nav, dong.target.params as NavParams)}>
-            <ExternalLink size={16} aria-hidden="true" />Mở trang liên quan
+            <ExternalLink size={16} aria-hidden="true" />
+            {Object.keys(dong.target.params).length ? "Mở chứng từ" : "Mở trang liên quan"}
           </button>
         </div>
       )}

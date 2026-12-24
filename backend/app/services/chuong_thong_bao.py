@@ -67,6 +67,15 @@ NHAN_LOAI: dict[str, str] = {
     "cham_soc_den_han": "Có lịch chăm sóc khách đến hạn",
     "cham_soc_duoc_giao": "Bạn được giao một việc chăm sóc khách",
     "bao_hong_moi": "Có báo hỏng máy {ma}",
+    "department_purchase_request_created": "Yêu cầu mua hàng {ma} mới từ phòng ban",
+    "purchase_decision": "Đơn mua hàng {ma} đã có kết quả duyệt",
+    "purchase_delivery_created": "Đơn mua hàng {ma} có đợt giao mới",
+    "purchase_delivery_updated": "Đợt giao của đơn mua hàng {ma} đã được sửa",
+    "purchase_delivery_deleted": "Đợt giao của đơn mua hàng {ma} đã bị xóa",
+    "payment_voucher_created": "Kế toán đã lập phiếu chi cho đơn mua {ma}",
+    "payment_voucher_cancelled": "Kế toán đã hủy phiếu chi của đơn mua {ma}",
+    "ban_giao_den": "Có hàng bàn giao tới tổ",
+    "kcs_bao_loi": "KCS báo lỗi về tổ",
     # Quy trình duyệt: `ma` là "tên loại + mã chứng từ".
     "duyet_viec_moi": "Chờ bạn duyệt: {ma}",
     "duyet_nhac_han": "Nhắc hạn duyệt: {ma}",
@@ -142,7 +151,9 @@ def _dich(kenh: str, ma: str | None, tra_id: dict[tuple[str, str], int], loai: s
     if kenh == KENH_VIEC and ma and (duoi := ma.rsplit("#", 1)[-1]).isdigit():
         params["workItem"] = int(duoi)
     if ma:
-        if kenh == "bao_gia" and ("quote", ma) in tra_id:
+        if kenh in ("thu_mua", "ke_toan"):
+            params["focusRequestCode"] = ma  # màn tự chọn tab và lọc đúng mã
+        elif kenh == "bao_gia" and ("quote", ma) in tra_id:
             params["openQuoteId"] = tra_id[("quote", ma)]
         elif kenh == "don_hang_ban" and ("order", ma) in tra_id:
             params["openOrderId"] = tra_id[("order", ma)]
