@@ -1,6 +1,6 @@
 // API Hộp thư (`/api/hop-thu`) và phần "Ủy quyền của tôi" (`/api/duyet/delegations`).
 import { authed } from "./client";
-import type { Delegation, VongDuyet } from "./duyet";
+import type { DuongChungTu, Delegation, VongDuyet } from "./duyet";
 
 const P = "/api/hop-thu";
 
@@ -80,6 +80,16 @@ function chuoi(tham: Record<string, string | undefined>): string {
   return p.size ? `?${p}` : "";
 }
 
+export interface ChungTuCuaTin {
+  type: string;
+  typeTitle: string;
+  recordId: string;
+  runId: string;
+  number: string | null;
+  open: { nav: string; params: Record<string, unknown> } | null;
+  lines: { id: string; ten: string }[];
+}
+
 export const hopThuApi = {
   ds: (token: string, loc: LocHopThu, cursor?: string | null) =>
     goi<TrangHopThu>(token, `${P}${chuoi({
@@ -97,6 +107,12 @@ export const hopThuApi = {
     goi<{ items: { id: string; ten: string }[] }>(token, `${P}/viec/${encodeURIComponent(taskId)}/dong`),
   xemTruocDuyet: (token: string, taskIds: string[]) =>
     goi<{ blocked: VuongDuyet[] }>(token, `${P}/xem-truoc-duyet`, { taskIds }),
+
+  /** Chứng từ mà một tin kết quả duyệt nói tới. */
+  chungTu: (token: string, tinId: string) => goi<ChungTuCuaTin>(token, `${P}/tin/${encodeURIComponent(tinId)}/chung-tu`),
+  /** Đường đi đầy đủ: có ai trả, vì sao, dòng nào cần sửa. */
+  duongDi: (token: string, type: string, id: string) =>
+    goi<DuongChungTu>(token, `/api/duyet/documents/${encodeURIComponent(type)}/${encodeURIComponent(id)}/road`),
 
   /** Các vòng gửi duyệt của chứng từ, mới nhất trước. */
   tienTrinh: (token: string, type: string, id: string) =>

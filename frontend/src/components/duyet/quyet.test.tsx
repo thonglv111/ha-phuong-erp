@@ -137,7 +137,8 @@ describe("thanh quyết", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Ý kiến" }), { target: { value: "đồng ý" } });
     fireEvent.click(screen.getByRole("button", { name: "Duyệt" }));
     expect(onDuyet).toHaveBeenCalledWith(false);
-    expect(screen.getByText("Đã duyệt. Bạn vẫn hoàn tác được.")).toBeTruthy();
+    // Thanh Hoàn tác nói thay: chân không còn gì để bấm, cũng không lặp câu.
+    expect(screen.queryByRole("group", { name: "Quyết định của bạn" })).toBeNull();
   });
 
   it("trả lại phải ghi lý do, người khác quyết trước thì báo tên", async () => {

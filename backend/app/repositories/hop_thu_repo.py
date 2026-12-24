@@ -66,9 +66,9 @@ def _sau(cot_luc, cot_ma, hang: int, moc: Moc | None):
     return or_(cot_luc < moc.luc, and_(cot_luc == moc.luc, cot_ma < moc.ma))
 
 
-def khoa_tin_cua_viec(ten_loai: dict[str, str]):
+def khoa_tin_cua_viec(ten_loai: dict[str, str], cot_loai=DuyetViec.loai):
     """Biểu thức SQL dựng `source_code` của tin từ một việc: "tên loại + số", cắt 64 ký tự (khớp `ma_tin`)."""
-    ten = case(*[(DuyetViec.loai == k, v) for k, v in ten_loai.items()], else_="")
+    ten = case(*[(cot_loai == k, v) for k, v in ten_loai.items()], else_="")
     return func.substr(func.trim(ten.concat(literal(" ")).concat(func.coalesce(DuyetLuot.so, ""))), 1, 64)
 
 
@@ -151,6 +151,21 @@ class HopThuRepository:
             select(N.id).where(N.id.in_(ids), N.channel == KENH_DUYET, N.event_type.in_(TIN_CUA_VIEC),
                                N.recipient_user_id == user_id, N.source_code.in_(cua()),
                                N.source_code.not_in(cua(DuyetViec.trang_thai == "pending")))))
+
+    # --- Tin kết quả -----------------------------------------------------------------------------
+
+    def luot_cua_tin(self, nguoi_gui_id: int, ma: str, ten_loai: dict[str, str]) -> list[DuyetLuot]:
+        """Các lượt đã xong của người gửi mà tin mang mã `ma` có thể nói tới, mới nhất trước."""
+        if not ten_loai:
+            return []
+        return list(self.db.scalars(
+            select(DuyetLuot).where(DuyetLuot.nguoi_gui_id == nguoi_gui_id, DuyetLuot.ket_thuc_luc.is_not(None),
+                                    khoa_tin_cua_viec(ten_loai, DuyetLuot.loai) == ma)
+            .order_by(DuyetLuot.ket_thuc_luc.desc(), DuyetLuot.id.desc()).limit(10)))
+
+    def tin_cua_toi(self, user_id: int, tin_id: int) -> ModuleNotification | None:
+        return self.db.scalar(select(N).where(N.id == tin_id, N.recipient_user_id == user_id,
+                                              N.channel == KENH_DUYET))
 
     # --- Dòng chuông -----------------------------------------------------------------------------
 

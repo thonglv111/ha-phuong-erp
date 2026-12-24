@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import base64
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -22,6 +22,7 @@ from ..repositories.hop_thu_repo import HopThuRepository, Moc
 from ..repositories.notification_repo import NotificationRepository
 from ..repositories.tim_khong_dau import bo_dau
 from . import chuong_thong_bao as chuong
+from .duyet import dang_ky, thong_bao
 from .duyet.chung import GIO_VN, bay_gio, iso, loai_dang_bat, utc
 from .duyet.dang_ky import LoaiDuyet
 from .thong_bao_man import dieu_kien_cua
@@ -218,6 +219,31 @@ def dong_hang(db: Session, user, chu: str) -> list[dict] | None:
         return None
     _repo, _v, loai, obj = tim
     return [{"id": str(d["id"]), "ten": str(d.get("ten") or "")} for d in loai.dong(db, obj)]
+
+
+def chung_tu_cua_tin(db: Session, user, tin_id: int) -> dict | None:
+    """Tin kết quả chỉ ghi "tên loại + mã"; lượt nó nói tới là lượt của chính người nhận, xong gần nhất trước
+    lúc ghi tin và đúng loại kết quả của tin (gửi lại rồi có kết quả khác thì tin cũ vẫn chỉ đúng vòng cũ)."""
+    repo = HopThuRepository(db)
+    tin = repo.tin_cua_toi(user.id, tin_id)
+    if tin is None or tin.event_type not in thong_bao.TIN_KET_QUA or not tin.source_code:
+        return None
+    han = utc(tin.created_at) + timedelta(seconds=5)
+    luot = next((x for x in repo.luot_cua_tin(user.id, tin.source_code, _ten_loai(loai_dang_bat()))
+                 if utc(x.ket_thuc_luc) <= han
+                 and tin.event_type in (thong_bao.KET_QUA, thong_bao.KET_QUA_THEO_LUOT.get(x.trang_thai))), None)
+    loai = dang_ky.tim(luot.loai) if luot else None
+    if loai is None:
+        return None
+    obj = loai.doc_dong(db, luot.ban_ghi_id)
+    duoc_xem = obj is not None and loai.xem_duoc(db, user, obj)
+    return {
+        "type": loai.khoa, "typeTitle": loai.ten, "recordId": str(luot.ban_ghi_id), "runId": str(luot.id),
+        "number": luot.so,
+        "open": loai.tom_tat(db, obj, user).get("open") if duoc_xem else None,
+        "lines": [{"id": str(d["id"]), "ten": str(d.get("ten") or "")} for d in loai.dong(db, obj)]
+                 if duoc_xem else [],
+    }
 
 
 def xem_truoc_duyet(db: Session, user, ids: list[str]) -> list[dict]:

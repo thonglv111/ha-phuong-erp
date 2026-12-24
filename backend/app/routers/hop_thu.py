@@ -68,6 +68,15 @@ def dong_hang(task_id: str, db: Db, user: CurrentUser) -> dict:
     return {"items": ds}
 
 
+@router.get("/tin/{notice_id}/chung-tu")
+def chung_tu_cua_tin(notice_id: int, db: Db, user: CurrentUser) -> dict:
+    """Chứng từ mà một tin kết quả duyệt nói tới. Chỉ người nhận tin đọc được."""
+    ket_qua = hop_thu.chung_tu_cua_tin(db, user, notice_id)
+    if ket_qua is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy chứng từ của tin này.")
+    return ket_qua
+
+
 @router.post("/xem-truoc-duyet")
 def xem_truoc_duyet(payload: XemTruocIn, db: Db, user: CurrentUser) -> dict:
     return {"blocked": hop_thu.xem_truoc_duyet(db, user, payload.taskIds)}

@@ -96,7 +96,8 @@ function Thanh({
   const them = (["consult", "addAfter", "addWith", "transfer"] as const).filter((a) => actions[a]);
   const coQuyet = actions.approve || actions.reject || hoiYKien || them.length > 0;
   const day = kieu === "day";
-  if (!coQuyet && !truoc) return null;
+  // Đã bấm Duyệt: thanh Hoàn tác nói thay, chân chỉ còn nút đứng trước (nếu có).
+  if ((!coQuyet || daBam) && !truoc) return null;
 
   /** Gửi ngay một việc khác Duyệt. Trả true khi đã xong. */
   async function gui(hanhDong: HanhDong, than: ThanLamViec, xong: string): Promise<boolean> {
@@ -181,9 +182,7 @@ function Thanh({
       {day && !daBam && (actions.approve || actions.reject || hoiYKien) && oGo}
       <div className="dy-quyet__hang">
         {truoc && <span className="dy-quyet__truoc">{truoc}</span>}
-        {daBam ? (
-          <span className="dy-quyet__xong" role="status">Đã duyệt. Bạn vẫn hoàn tác được.</span>
-        ) : (
+        {!daBam && (
           <>
             {them.length > 0 && (
               <button

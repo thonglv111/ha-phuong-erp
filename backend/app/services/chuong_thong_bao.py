@@ -72,6 +72,9 @@ NHAN_LOAI: dict[str, str] = {
     "duyet_viec_moi": "Chờ bạn duyệt: {ma}",
     "duyet_nhac_han": "Nhắc hạn duyệt: {ma}",
     "duyet_ket_qua": "Đã có kết quả duyệt: {ma}",
+    "duyet_ket_qua_duyet": "{ma} đã được duyệt",
+    "duyet_ket_qua_tra": "{ma} bị trả lại",
+    "duyet_ket_qua_tu_choi": "{ma} bị từ chối",
     "duyet_uy_quyen": "Bạn được ủy quyền duyệt thay",
 }
 

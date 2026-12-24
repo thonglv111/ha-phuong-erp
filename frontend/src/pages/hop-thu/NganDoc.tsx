@@ -4,10 +4,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Clock, ExternalLink } from "lucide-react";
 
-import type { VongDuyet } from "../../api/duyet";
+import type { VongDuyet, VongTrenDuong } from "../../api/duyet";
 import { duyetViecApi, type ChiTietViec, type TomTat } from "../../api/duyetViec";
-import { hopThuApi, type DongTin, type DongViec } from "../../api/hopThu";
+import { hopThuApi, type ChungTuCuaTin, type DongTin, type DongViec } from "../../api/hopThu";
 import { DaiQuaAi, oTuVong } from "../../components/duyet/DaiQuaAi";
+import { DaiTraLai } from "../../components/duyet/DaiTraLai";
 import { ThanhQuyet } from "../../components/duyet/ThanhQuyet";
 import { EmptyState } from "../../components/EmptyState";
 import { navCuaKenh } from "../../lib/thongBaoMan";
@@ -181,8 +182,36 @@ function BangDong({ tom }: { tom: TomTat }) {
   );
 }
 
-export function NganTin({ dong, onMo }: { dong: DongTin; onMo: MoMan }) {
+/** Tin kết quả duyệt (`services/duyet/thong_bao.py`): mở ra thấy chứng từ nào, bị trả thì ai trả và vì sao. */
+const TIN_KET_QUA = new Set(["duyet_ket_qua", "duyet_ket_qua_duyet", "duyet_ket_qua_tra", "duyet_ket_qua_tu_choi"]);
+
+/** Mã tin mới nhất trong một dòng gộp: lượt nó nói tới là lượt mới nhất. */
+const tinMoiNhat = (ids: readonly string[]) =>
+  String(Math.max(...ids.filter((i) => i.startsWith("moi:")).map((i) => Number(i.slice(4)))));
+
+export function NganTin({ token, dong, onMo }: { token: string; dong: DongTin; onMo: MoMan }) {
   const nav = dong.target.kenh ? navCuaKenh(dong.target.kenh) : null;
+  const tinId = dong.event && TIN_KET_QUA.has(dong.event) ? tinMoiNhat(dong.noticeIds) : null;
+  const [ct, setCt] = useState<{ tin: string; chung: ChungTuCuaTin; vong: VongTrenDuong | null } | null>(null);
+
+  useEffect(() => {
+    if (!tinId) return;
+    let song = true;
+    (async () => {
+      const chung = await hopThuApi.chungTu(token, tinId);
+      const duong = await hopThuApi.duongDi(token, chung.type, chung.recordId).catch(() => null);
+      if (song) setCt({ tin: tinId, chung, vong: duong?.rounds.find((v) => v.runId === chung.runId) ?? null });
+    })().catch(() => {
+      // Chứng từ không còn: tin vẫn đọc được như một dòng chữ.
+    });
+    return () => { song = false; };
+  }, [token, tinId]);
+
+  const co = ct && ct.tin === tinId ? ct : null;
+  const mo = co?.chung.open ?? null;
+  const tuChoi = co?.vong?.status === "rejected"
+    ? co.vong.levels.flatMap((b) => b.tasks).find((t) => t.status === "rejected")
+    : undefined;
   return (
     <div className="ht-doc">
       <div className="ht-doc__than">
@@ -192,8 +221,24 @@ export function NganTin({ dong, onMo }: { dong: DongTin; onMo: MoMan }) {
           {dong.sub && <span className="ht-doc__doitac">{dong.sub}</span>}
           {dong.count > 1 && <span className="ht-doc__ghi">Đã gửi {dong.count} lần trong ngày</span>}
         </div>
+        {co?.vong && (
+          <DaiTraLai duong={{ rounds: [co.vong], work: [], pending: [], next: [] }} dong={co.chung.lines} />
+        )}
+        {tuChoi?.comment && (
+          <dl className="ht-doc__kien">
+            <dt>{tuChoi.assignee?.name ?? "Người duyệt"} từ chối vì</dt>
+            <dd>{tuChoi.comment}</dd>
+          </dl>
+        )}
       </div>
-      {nav && (
+      {mo && (
+        <div className="ht-doc__day">
+          <button type="button" className="btn btn--accent" onClick={() => onMo(mo.nav, mo.params as NavParams)}>
+            <ExternalLink size={16} aria-hidden="true" />Mở chứng từ
+          </button>
+        </div>
+      )}
+      {!mo && nav && (
         <div className="ht-doc__day">
           <button type="button" className="btn btn--accent" onClick={() => onMo(nav, dong.target.params as NavParams)}>
             <ExternalLink size={16} aria-hidden="true" />Mở trang liên quan

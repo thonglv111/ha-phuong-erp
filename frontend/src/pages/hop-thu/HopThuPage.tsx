@@ -314,7 +314,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
         onMo={onMo}
       />
     ) : (
-      <NganTin dong={xem} onMo={onMo} />
+      <NganTin key={xem.key} token={token} dong={xem} onMo={onMo} />
     )
   ) : null;
 

@@ -2,7 +2,6 @@
 .dy-quyet--day { padding: 12px var(--sp-4) calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--rule-soft); background: var(--canvas); }
 .dy-quyet__hang { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
 .dy-quyet__truoc { margin-right: auto; }
-.dy-quyet__xong { color: var(--ash-2); font-size: var(--fs-sm); }
 .dy-quyet__o { display: flex; flex-direction: column; gap: 4px; }
 .dy-quyet__chu { width: 100%; resize: vertical; font-family: var(--ff-sans); }
 .dy-quyet__nhap { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); }

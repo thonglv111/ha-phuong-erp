@@ -3,7 +3,7 @@
 // trang thì gửi ngay bằng `fetch(keepalive)`, không mất việc người duyệt đã thấy là xong.
 //
 // Chỉ Duyệt phải chờ. Trả lại, hỏi ý kiến, chuyển gửi ngay.
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 import { ApiError } from "../../api/client";
@@ -140,10 +140,38 @@ export function useKhiDuyetXong(goi: (kq: KetQuaDuyet) => void) {
   }, []);
 }
 
+/** Chân ngăn, chân hộp: nơi đặt nút chính. Thanh Hoàn tác phải đứng trên chúng. */
+const CHAN_NUT = '.dy-quyet--day, .ht-doc__day, footer, [class*="__foot"], [class*="__chan"], [class*="-foot"]';
+
+/** Đẩy thanh lên trên mọi chân nút nó đang đè. Chân hiện ra sau (sang việc kế tiếp) nên đo lại theo nhịp. */
+function neChanNut(thanh: HTMLElement) {
+  thanh.style.bottom = "";
+  for (let lan = 0; lan < 3; lan++) {
+    const t = thanh.getBoundingClientRect();
+    let tren = Infinity;
+    for (const chan of document.querySelectorAll<HTMLElement>(CHAN_NUT)) {
+      const c = chan.getBoundingClientRect();
+      const de = c.height > 0 && c.left < t.right && c.right > t.left && c.top < t.bottom && c.bottom > t.top;
+      if (de && chan.querySelector("button, a, input, textarea")) tren = Math.min(tren, c.top);
+    }
+    if (tren === Infinity) return;
+    thanh.style.bottom = `${window.innerHeight - tren + 8}px`;
+  }
+}
+
 function ThongBao() {
   const ds = useSyncExternalStore(dangKy, () => chuaGui);
+  const thanh = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!ds.length) return;
+    const ne = () => thanh.current && neChanNut(thanh.current);
+    ne();
+    const nhip = setInterval(ne, 250);
+    window.addEventListener("resize", ne);
+    return () => { clearInterval(nhip); window.removeEventListener("resize", ne); };
+  }, [ds]);
   return (
-    <div className="dy-hoan" role="status" aria-live="polite">
+    <div ref={thanh} className="dy-hoan" role="status" aria-live="polite">
       {ds.map((n) => (
         <div key={n.id} className="dy-hoan__muc">
           <span>{n.viec.length === 1 ? `Đã duyệt ${n.viec[0]!.tieuDe}` : `Đã duyệt ${n.viec.length} đơn`}</span>

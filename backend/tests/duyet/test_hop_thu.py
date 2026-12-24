@@ -264,3 +264,30 @@ def test_so_tab_chua_doc_bang_so_dong_trong_tab(w):
             break
     assert _dem(w, w.h_a)["unread"] == len(dong) == 5
     assert sorted(d["kind"] for d in dong) == ["notice"] * 4 + ["task"]
+
+
+def test_tin_ket_qua_noi_ro_va_mo_dung_vong(w):
+    _luong(w, w.a)
+    _gui(w, 1)
+    [d] = _xem(w, w.h_a)["items"]
+    r = w.c.post(f"/api/duyet/tasks/{d['taskId']}/reject", headers=w.h_a, json={"reason": "Đơn giá cao."})
+    assert r.status_code == 200, r.text
+    [tin] = _xem(w, w.h_lap)["items"]
+    assert tin["title"] == "Chứng từ thử CT1 bị trả lại"
+    ma = tin["noticeIds"][0].split(":")[1]
+    ct = w.c.get(f"/api/hop-thu/tin/{ma}/chung-tu", headers=w.h_lap).json()
+    assert (ct["type"], ct["recordId"], ct["number"]) == (LOAI, "1", "CT1")
+    assert w.c.get(f"/api/hop-thu/tin/{ma}/chung-tu", headers=w.h_b).status_code == 404
+
+    db = SessionLocal()
+    try:
+        may.gui_duyet(db, LOAI, 1, actor=db.get(User, w.lap))
+        db.commit()
+    finally:
+        db.close()
+    [d] = _xem(w, w.h_a, tab="todo")["items"]
+    assert w.c.post(f"/api/duyet/tasks/{d['taskId']}/approve", headers=w.h_a, json={}).status_code == 200
+    theo = {t["title"]: t["noticeIds"][0].split(":")[1] for t in _xem(w, w.h_lap)["items"]}
+    assert set(theo) == {"Chứng từ thử CT1 bị trả lại", "Chứng từ thử CT1 đã được duyệt"}
+    vong = [w.c.get(f"/api/hop-thu/tin/{i}/chung-tu", headers=w.h_lap).json()["runId"] for i in theo.values()]
+    assert len(set(vong)) == 2
