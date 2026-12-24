@@ -153,6 +153,45 @@ export function cacO(rounds: readonly VongTrenDuong[], bayGio: Date = new Date()
   };
 }
 
+// --- Đầu ngăn chứng từ: chip trạng thái và câu "người khác đã quyết" ------------------------------
+
+export interface Chip { chu: string; mau: "vang" | "la" | "do" | "slate" }
+
+const tenNhieu = (ds: readonly string[]) =>
+  ds.length > 2 ? `${ds[0]} và ${ds.length - 1} người nữa` : ds.join(" và ");
+
+/** Chip cạnh số chứng từ. `viecToi` là việc người xem đang giữ; `vuaDuyet` là vừa bấm Duyệt, còn đang đếm. */
+export function chipDuyet(vong: VongTrenDuong | undefined, viecToi: { kind: string } | null,
+  vuaDuyet = false): Chip | null {
+  if (!vong) return null;
+  if (vong.status === "approved") return { chu: "Đã duyệt", mau: "la" };
+  if (vong.status === "returned") return { chu: "Bị trả lại", mau: "do" };
+  if (vong.status === "rejected") return { chu: "Bị từ chối", mau: "do" };
+  if (vong.status !== "running") return { chu: "Đã rút lại", mau: "slate" };
+  if (vuaDuyet) return { chu: "Bạn đã duyệt", mau: "la" };
+  if (viecToi) return { chu: viecToi.kind === "consult" ? "Chờ bạn cho ý kiến" : "Chờ bạn duyệt", mau: "vang" };
+  const giu = vong.levels.filter((b) => vong.active.includes(b.index))
+    .flatMap((b) => b.tasks.filter((t) => t.status === "pending" && t.pass === b.pass && t.kind !== "consult"))
+    .map((t) => t.assignee?.name).filter((x): x is string => !!x);
+  const ten = [...new Set(giu)];
+  return { chu: ten.length ? `Chờ ${tenNhieu(ten)} duyệt` : "Chờ duyệt", mau: "vang" };
+}
+
+/**
+ * Việc mình đang giữ biến mất mà không phải do mình: câu nói ai đã làm gì. Rỗng khi chính mình quyết, hoặc đường
+ * đi chưa đọc lại nên việc vẫn còn đang chờ.
+ */
+export function cauNguoiKhac(vong: VongTrenDuong | undefined, taskId: string): string {
+  if (!vong) return "";
+  const buoc = vong.levels.find((b) => b.tasks.some((t) => t.taskId === taskId));
+  const toi = buoc?.tasks.find((t) => t.taskId === taskId);
+  if (!buoc || !toi || ["pending", "approved", "rejected", "transferred"].includes(toi.status)) return "";
+  if (vong.status === "withdrawn") return `${vong.submitter?.name ?? "Người gửi"} đã rút lại.`;
+  const ho = moiNhat(buoc.tasks.filter((t) => daQuyet(t) && !t.auto && t.decidedAt));
+  if (!ho) return "Việc này không còn ở bạn.";
+  return `${ho.assignee?.name ?? "Người khác"} đã ${ho.status === "rejected" ? "trả lại" : "duyệt"} bước này.`;
+}
+
 // --- Phiếu nháp: "Gửi đi sẽ qua ai" ---------------------------------------------------------------
 
 const TRA_VE: Record<string, string> = {
