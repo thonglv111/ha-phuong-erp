@@ -386,6 +386,7 @@ export const NAV: NavSection[] = [
       // ngay trong Hồ sơ nhân sự (tab "Tài khoản & Quyền"). Khoá `nguoi_dung` cũng GỠ HẲN
       // 24/09/2026 (mg `0331`) — bốn thao tác tài khoản thành ô chi tiết của `nhan_su`.
       // "Phòng ban" dời sang Nhân sự & Lương.
+      { id: "quy-trinh-duyet", label: "Quy trình duyệt", icon: "workflow", module: "quy_trinh_duyet" },
       { id: "nhat-ky", label: "Nhật ký", icon: "history", module: "activity_log" },
     ],
   },

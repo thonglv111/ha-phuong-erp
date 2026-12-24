@@ -1,6 +1,6 @@
 // Chương Đơn hàng và Xuất hàng: bốn ảnh ngăn đơn kd-30-dh-nhap, kd-32-dh-coc, kd-33-dh-sx, kd-50-giao.
 // Chụp lại 24/12/2026: đơn đã chốt thì vai Kinh doanh không còn nút Hủy đơn, bút chì. Mỗi ảnh chụp bằng đúng vai làm bước đó:
-//   kd-30, kd-32, kd-33 bằng tài khoản sale phụ trách khách; kd-50 bằng tài khoản Kỹ thuật (Xem đơn phạm vi Tất cả, ô Xuất hàng).
+//   kd-30, kd-32, kd-33 bằng tài khoản sale phụ trách khách; kd-50 bằng tài khoản Trợ lý kinh doanh (Xem đơn, ô Xuất hàng).
 // Chạy: node ../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs c05-ngan-don.mjs ../hinh
 // Chỉ MỞ và XEM. Biến môi trường (bỏ trống thì không chụp ảnh đó):
 //   DON_NHAP đơn nháp thiếu số PO và ngày giao, DON_COC đơn chờ cọc,

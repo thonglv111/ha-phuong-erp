@@ -236,7 +236,7 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
     {
       key: "can_request",
       label: "Xuất hàng",
-      hint: "Cho phép bấm Xuất hàng ở đơn đã chốt để gửi đề nghị xuất sang kho. Thường cấp cho Kỹ thuật. Lưu ý: người này cần Xem với phạm vi Tất cả mới thấy đơn của mọi sale.",
+      hint: "Cho phép bấm Xuất hàng ở đơn đã chốt để gửi đề nghị xuất sang kho. Thường cấp cho Trợ lý kinh doanh. Lưu ý: người này cần Xem với phạm vi Tất cả mới thấy đơn của mọi sale.",
     },
     {
       key: "can_approve_exception",
@@ -836,6 +836,8 @@ const MODULE_HINTS: Record<string, string> = {
     "Xem: danh mục mục thu chi. Thao tác: thêm, sửa, xoá, ngừng / dùng lại. Lưu ý: người lập phiếu thu, phiếu chi vẫn chọn được mục dù không có ô này.",
   bao_cao_thu_chi:
     "Xem: báo cáo thu chi theo mục và tháng, xuất Excel. Thao tác: chuyển phiếu sang mục khác.",
+  quy_trinh_duyet:
+    "Xem: luồng duyệt, ủy quyền và lượt chạy. Sửa: đổi người duyệt của mọi chứng từ, thay người, đặt ủy quyền hộ. Lưu ý: chỉ cấp cho người quản trị.",
   activity_log:
     "Xem: nhật ký thao tác. Lưu ý: chỉ thấy dòng của những màn mình được vào.",
 };
@@ -1070,8 +1072,8 @@ const MODULE_GROUPS: {
   {
     key: "quan_ly_he_thong",
     label: "Quản lý hệ thống",
-    // Khối này của thanh bên chỉ có MỘT mục ("Nhật ký") ⇒ ma trận cũng đúng MỘT dòng.
-    modules: ["activity_log"],
+    // Đúng thứ tự hai mục của thanh bên: Quy trình duyệt rồi Nhật ký.
+    modules: ["quy_trinh_duyet", "activity_log"],
   },
 ];
 
@@ -1344,6 +1346,8 @@ const PHAM_VI_CHO_PHEP: Record<string, Scope[]> = {
   // mà endpoint không đọc scope lần nào — chọn gì cũng thấy toàn bộ. Cái thật sự giới hạn tầm
   // nhìn là quyền trên TỪNG MÀN: dòng của màn người xem không mở được thì máy chủ che đi.
   activity_log: ["all"],
+  // Luồng duyệt là của cả công ty — không có "luồng của phòng tôi".
+  quy_trinh_duyet: ["all"],
   // Sổ kho là sổ của CẢ KHO — không có "báo cáo của tôi".
   bao_cao_kho: ["all"],
   // Nội quy lao động là tài liệu CHUNG toàn công ty — không có "nội quy của tôi" hay "nội quy

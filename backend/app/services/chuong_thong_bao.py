@@ -66,6 +66,11 @@ NHAN_LOAI: dict[str, str] = {
     "cham_soc_den_han": "Có lịch chăm sóc khách đến hạn",
     "cham_soc_duoc_giao": "Bạn được giao một việc chăm sóc khách",
     "bao_hong_moi": "Có báo hỏng máy {ma}",
+    # Quy trình duyệt: `ma` là "tên loại + mã chứng từ".
+    "duyet_viec_moi": "Chờ bạn duyệt: {ma}",
+    "duyet_nhac_han": "Nhắc hạn duyệt: {ma}",
+    "duyet_ket_qua": "Đã có kết quả duyệt: {ma}",
+    "duyet_uy_quyen": "Bạn được ủy quyền duyệt thay",
 }
 
 # Loại chưa có nhãn: câu chung theo kênh, kèm tên màn.
@@ -88,6 +93,7 @@ NHAN_KENH: dict[str, str] = {
     "ky_thuat_may": "Sửa chữa máy",
     "phieu_bao_tri": "Phiếu bảo trì",
     "khach_hang": "Khách hàng",
+    "duyet": "Duyệt",
 }
 
 

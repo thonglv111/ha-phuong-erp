@@ -1,0 +1,153 @@
+"""Hợp đồng nối một loại chứng từ vào bộ máy duyệt, và sổ đăng ký các loại.
+
+Bộ máy không biết gì về báo giá hay đơn mua: mỗi loại khai một lớp con `LoaiDuyet` rồi `dang_ky()`.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any
+
+
+class LoiDuyet(Exception):
+    """Lỗi nghiệp vụ: `message` là câu tiếng Việt hiện thẳng cho người dùng."""
+
+    def __init__(self, code: str, message: str, http: int = 400, issues: list | None = None):
+        super().__init__(message)
+        self.code, self.message, self.http, self.issues = code, message, http, issues
+
+
+@dataclass(frozen=True)
+class TruongDuyet:
+    ten: str
+    nhan: str
+    kieu: str
+    ref: str | None = None
+    lua_chon: tuple[tuple[str, str], ...] = ()
+    #: Trường chọn từ danh mục (khách hàng, nhà cung cấp): `danh_muc(db, tim, ids) -> [(id, tên)]`.
+    danh_muc: Callable | None = None
+    #: Số tiền: màn cấu hình đọc bằng chữ, người không được xem tiền thì máy chủ bỏ giá trị.
+    tien: bool = False
+
+
+@dataclass
+class BanGhiDuyet:
+    gia_tri: dict
+    so: str | None
+    nguoi_lap_id: int
+    dung_ten_id: int | None
+    phong_id: int | None
+    doi_tac: str | None
+    so_tien: Decimal | None
+
+
+class LoaiDuyet:
+    """Lớp nối một loại chứng từ.
+
+    `kiem` và các `khi_*` PHẢI ném `LoiDuyet` khi không làm được: loại nối với dịch vụ sẵn có thì tự đổi lỗi
+    của dịch vụ (ValueError, HTTPException...) sang `LoiDuyet`, kèm câu tiếng Việt người dùng đọc được.
+    """
+
+    khoa: str
+    ten: str
+    phan_he: str
+    truong: tuple[TruongDuyet, ...] = ()
+    truong_tien: str | None = None
+    tra_ve_nguoi_lap: bool = False
+    tat_ca_hoac_khong: bool = False
+    #: Cột tiền của `dong()`: người bị che trường tiền đầu phiếu thì các cột này cũng bị bỏ.
+    cot_tien_dong: tuple[str, ...] = ()
+
+    def dang_bat(self) -> bool:
+        return True
+
+    def khoa_dong(self, db, ban_ghi_id: int) -> Any:
+        """Đọc và khóa dòng chứng từ (`SELECT ... FOR UPDATE`), None nếu không có."""
+        raise NotImplementedError
+
+    def khoa_nhieu(self, db, ids: list[int]) -> dict[int, Any]:
+        """Như `khoa_dong` cho nhiều dòng. Loại có gửi hàng loạt thì viết lại thành một câu."""
+        return {i: o for i in ids if (o := self.khoa_dong(db, i)) is not None}
+
+    def doc_dong(self, db, ban_ghi_id: int) -> Any:
+        """Đọc KHÔNG khóa, cho các câu trả lời chỉ xem. Loại nào cũng phải tự viết: mượn `khoa_dong` thì một
+        lần mở xem đã khóa chứng từ."""
+        raise NotImplementedError
+
+    def doc(self, db, obj) -> BanGhiDuyet:
+        raise NotImplementedError
+
+    def doc_nhieu(self, db, ids: list[int]) -> dict[int, BanGhiDuyet]:
+        raise NotImplementedError
+
+    def tom_tat(self, db, obj, user) -> dict:
+        ban_ghi = self.doc(db, obj)
+        return {"title": self.ten, "number": ban_ghi.so, "party": ban_ghi.doi_tac, "amount": None,
+                "columns": [], "rows": [], "moreRows": 0, "facts": [], "open": None}
+
+    def o_nhap(self, db, obj) -> list[dict]:
+        return []
+
+    def kiem(self, db, obj, *, luc_duyet: bool, nhap: dict) -> None:
+        """Chạy lúc gửi và ở từng lần bấm Duyệt; vướng thì `raise LoiDuyet`."""
+
+    def khi_duyet(self, db, obj, *, nguoi, y_kien: str | None, nhap: dict) -> None: ...
+
+    def khi_tu_choi(self, db, obj, *, nguoi, y_kien: str | None, nhap: dict) -> None: ...
+
+    def khi_tra_ve(self, db, obj, *, nguoi, y_kien: str | None, nhap: dict) -> None: ...
+
+    def khi_rut(self, db, obj, *, nguoi) -> None: ...
+
+    def xem_duoc(self, db, user, obj) -> bool:
+        return False
+
+    def xem_duoc_nhieu(self, db, user, ids: list[int]) -> set[int]:
+        """Trong các mã này, chứng từ người này đọc được. Danh sách gọi hàm này: loại thật viết lại thành một câu."""
+        return {i for i in ids if (o := self.doc_dong(db, i)) is not None and self.xem_duoc(db, user, o)}
+
+    def lap_duoc(self, db, user) -> bool:
+        """Người này lập được chứng từ loại này: được xem trước đường đi khi chưa lưu."""
+        return False
+
+    def dong(self, db, obj) -> list[dict]:
+        """Dòng hàng `{id, ten, ...}`, để tick dòng cần sửa và so lần gửi sau."""
+        return []
+
+    def truong_an(self, db, user) -> set[str]:
+        """Trường tiền người này không được xem; máy chủ bỏ khỏi mọi câu trả lời."""
+        return set()
+
+    def trang_thai(self) -> dict:
+        return {"states": [], "moves": []}
+
+    def mau_thu(self, db, limit: int) -> list[dict]:
+        return []
+
+
+_LOAI: dict[str, LoaiDuyet] = {}
+
+
+def dang_ky(loai: LoaiDuyet) -> LoaiDuyet:
+    _LOAI[loai.khoa] = loai
+    return loai
+
+
+def bo_dang_ky(khoa: str) -> None:
+    _LOAI.pop(khoa, None)
+
+
+def lay(khoa: str) -> LoaiDuyet:
+    loai = _LOAI.get(khoa)
+    if loai is None:
+        raise LoiDuyet("TYPE_NOT_FOUND", "Không có loại chứng từ này trong quy trình duyệt.", 404)
+    return loai
+
+
+def tim(khoa: str) -> LoaiDuyet | None:
+    return _LOAI.get(khoa)
+
+
+def tat_ca() -> list[LoaiDuyet]:
+    return list(_LOAI.values())

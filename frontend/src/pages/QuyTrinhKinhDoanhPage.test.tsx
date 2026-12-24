@@ -66,9 +66,9 @@ describe("Quy trình kinh doanh", () => {
     const s = soDo(true);
     expect(s.BO_PHAN.some((b) => b.key === "gh")).toBe(false);
     expect(s.BUOC.some((b) => b.boPhan === "gh" || b.man === "giao-hang")).toBe(false);
-    // Xuất hàng là việc của Kỹ thuật (24/12/2026); bản cài có màn Giao hàng thì không có làn này.
-    expect(s.BUOC.find((b) => b.ten === "Xuất hàng")?.boPhan).toBe("kyt");
-    expect(soDo(false).BO_PHAN.some((b) => b.key === "kyt")).toBe(false);
+    // Trợ lý kinh doanh bấm Xuất hàng (chủ dự án chốt 24/12/2026): bước nằm ở làn Kinh doanh, không có làn riêng.
+    expect(s.BUOC.find((b) => b.ten === "Xuất hàng")?.boPhan).toBe("kd");
+    expect(s.BO_PHAN.map((b) => b.nhan)).not.toContain("Kỹ thuật");
     const id = new Set(s.BUOC.map((b) => b.id));
     expect(s.NOI.every((n) => id.has(n.tu) && id.has(n.toi))).toBe(true);
     expect(s.BUOC.filter((b) => b.loai !== "dau" && !s.NOI.some((n) => n.toi === b.id))).toEqual([]);

@@ -506,6 +506,14 @@ _HD += _dong("nhan_su", "noi_quy", {
     "delete_noi_quy_record": "Xoá ghi nhận nội quy lao động",
 })
 
+_HD += _dong("he_thong", "quy_trinh_duyet", {
+    "duyet_luong_sua": "Sửa quy trình duyệt",
+    "duyet_luong_bat": "Bật hoặc tắt duyệt của một loại chứng từ",
+    "duyet_uy_quyen_tao": "Tạo ủy quyền duyệt",
+    "duyet_uy_quyen_huy": "Hủy ủy quyền duyệt",
+    "duyet_thay_nguoi": "Thay người duyệt",
+})
+
 # --- Lương ----------------------------------------------------------------------------------
 _HD += _dong("luong", "luong", {
     "payroll_generate": "Tính bảng lương",
@@ -719,6 +727,7 @@ TEN_DOI_TUONG: dict[str, str] = {
     "ky_thuat_yeu_cau": "Yêu cầu báo hỏng",
     # L-SX-38: ba loại đối tượng nhật ký còn hiện mã thô.
     "department": "Phòng ban", "payroll_line": "Dòng lương", "khoan_dong_tay": "Dòng tay sổ khoán",
+    "duyet_luong": "Quy trình duyệt", "duyet_uy_quyen": "Ủy quyền duyệt",
 }
 
 

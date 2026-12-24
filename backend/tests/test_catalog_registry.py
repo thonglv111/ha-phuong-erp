@@ -85,6 +85,8 @@ SCOPELESS_CU = frozenset({
     "thu_mua",
     # Chỉ In Hà Phương (08/11/2026): Hàng thương mại và Xe giao hàng kiểu Hà Phương — danh mục chung.
     "hang_thuong_mai", "xe_giao_hang",
+    # Quy trình duyệt (24/12/2026, mg 0538): luồng duyệt của cả công ty, không có "của tôi".
+    "quy_trinh_duyet",
 })
 
 #: `nhat_ky_danh_muc.LOAI_MODULE` — tên chính của từng màn, 2 tên đời cũ (`machine`/`operation`),

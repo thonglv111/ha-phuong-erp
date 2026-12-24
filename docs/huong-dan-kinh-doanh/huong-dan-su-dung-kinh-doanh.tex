@@ -137,7 +137,7 @@ mẫu}.
 Khách hỏi giá thì sale ghi yêu cầu vào hồ sơ khách. Trợ lý lập phiếu tính giá, rồi làm báo giá. Sale gửi báo giá
 cho khách, ghi đồng ý hay từ chối, lên đơn và chốt đơn (trợ lý cũng lập đơn hộ được). Đơn cần cọc thì chờ Kế toán
 thu đủ cọc mới sang sản xuất, đơn không cần cọc thì sang thẳng. Trong lúc sản xuất, trợ lý theo dõi tiến độ để
-trả lời khách. Hàng vào kho thì Kỹ thuật bấm Xuất hàng ở đơn, thủ kho lập phiếu xuất và ghi sổ. Kho xuất xong, Kế toán
+trả lời khách. Hàng vào kho thì trợ lý bấm Xuất hàng ở đơn, thủ kho lập phiếu xuất và ghi sổ. Kho xuất xong, Kế toán
 ghi chứng từ bán (hóa đơn) và thu tiền, tiền về thì tính hoa hồng cho sale phụ trách khách.
 
 Trên phần mềm, cùng luồng này nằm ở \duong{Kinh doanh > Quy trình kinh doanh}. Mỗi ô có số thứ tự, cột là phòng
@@ -146,21 +146,22 @@ làm bước đó, bấm vào một ô để mở đúng màn của bước.
 \rong[0.8\linewidth]{kd-01-quy-trinh.png}
 
 Phòng Kinh doanh làm năm bước ở cột đầu: 1 ghi nhận khách, 2 lập phiếu tính giá, 3 làm báo giá, 4 gửi khách và ghi
-kết quả, 5 lên đơn và chốt đơn. Từ lúc chốt đơn, các bước còn lại do phòng khác làm, phòng Kinh doanh chỉ xem để trả
-lời khách:
+kết quả, 5 lên đơn và chốt đơn. Sau khi chốt, phòng Kinh doanh còn đúng một bước: hàng vào kho thì trợ lý bấm Xuất
+hàng ở đơn (13). Các bước khác do phòng khác làm, phòng Kinh doanh chỉ xem để trả lời khách:
 
 \begin{itemize}
 \item Kế toán thu cọc (bước 6), ghi hóa đơn bán (15), thu tiền (16).
 \item Kế hoạch sản xuất lên lệnh, lo vật tư, xếp lịch máy (7 đến 9). Tổ sản xuất chạy công đoạn, gửi thành phẩm
 vào kho, kho nhận (10 đến 12).
-\item Kỹ thuật bấm Xuất hàng ở đơn (13), kho soạn hàng, lập phiếu xuất và ghi sổ (14).
+\item Kho soạn hàng theo đề nghị xuất, lập phiếu xuất và ghi sổ (14).
 \end{itemize}
 
 \Needspace*{10\baselineskip}
 \subsection{Trợ lý và Sale khác nhau ở đâu}\label{vai}
 
 Trợ lý kinh doanh lập phiếu tính giá, báo giá, đơn hộ cho mọi sale và thấy khách của tất cả sale. Trợ lý thấy từng
-dòng giá vốn và công thức trên phiếu.
+dòng giá vốn và công thức trên phiếu. Đơn đã chốt thì trợ lý cũng chỉ xem như sale, thêm đúng một việc là bấm
+\oo{Xuất hàng} (chương \ref{giao}), nhờ ô quyền riêng mà sale không có.
 
 Sale làm với khách mình phụ trách: thêm khách, xem báo giá, gửi khách, ghi kết quả, lên đơn, theo dõi đơn. Sale
 không thấy chi tiết giá vốn và công thức, trên phiếu tính giá chỉ thấy giá vốn tổng.
@@ -780,8 +781,8 @@ Muốn xem sâu hơn từng bước của một lệnh thì mở \duong{Sản xu
 \section{Xuất hàng}\label{giao}
 
 \begin{boicanh}
-Kỹ thuật bấm \oo{Xuất hàng} ở chặng \oo{Giao} của đơn, vai cần có ô quyền \oo{Xuất hàng}. Kinh doanh mở cùng chặng
-này để xem hàng đã giao tới đâu mà trả lời khách. Chỉ xuất được phần kho đã nhận. Phần mềm gửi đề nghị xuất
+Trợ lý kinh doanh bấm \oo{Xuất hàng} ở chặng \oo{Giao} của đơn, vai cần có ô quyền \oo{Xuất hàng}. Sale mở cùng
+chặng này để xem hàng đã giao tới đâu mà trả lời khách. Chỉ xuất được phần kho đã nhận. Phần mềm gửi đề nghị xuất
 sang kho, thủ kho lập phiếu xuất và ghi sổ. Xuất thiếu thì bấm thêm lần sau cho phần còn lại.
 \end{boicanh}
 
@@ -800,8 +801,8 @@ hay cho đơn khác của khách.
 \so{4} \oo{Xuất hàng}: mở form gồm \oo{Hàng xuất đợt này} (số lượng từng mặt hàng, không quá số giao được),
 \oo{Ngày cần giao}, \oo{Giao tới}, \oo{Người nhận}, \oo{Ghi chú cho kho}. Bấm \oo{Gửi kho xuất}.
 
-Khách chưa có địa chỉ giao thì form chưa gửi được. Kỹ thuật nhờ Kinh doanh thêm địa chỉ ở hồ sơ khách hàng rồi quay
-lại chọn.
+Khách chưa có địa chỉ giao thì form chưa gửi được: thêm địa chỉ ở hồ sơ khách hàng (không sửa được hồ sơ thì nhờ
+người phụ trách khách) rồi quay lại chọn.
 
 \so{5} Sau khi gửi, lần xuất hiện trong bảng lần xuất của chặng Giao, mỗi mặt hàng một dòng, cột \oo{Kho} ghi
 \q{Chờ kho xuất}. Thủ kho thấy đề nghị ở \duong{Kho hàng > Yêu cầu nhập xuất}, lập phiếu xuất rồi ghi sổ. Cột
@@ -932,8 +933,8 @@ Báo giá nào cũng phải duyệt trước (mục \ref{dac-thu}). Trình duy�
 Đơn có cọc mà Kế toán chưa thu đủ. Chặng \oo{Cọc} ghi còn thiếu bao nhiêu.
 
 \item[Không thấy nút Xuất hàng.]
-Vai của bạn chưa được bật ô \oo{Xuất hàng} ở dòng \oo{Đơn hàng bán}, chặng \oo{Giao} chỉ để xem. Việc này của Kỹ thuật, báo
-Kỹ thuật bấm.
+Vai của bạn chưa được bật ô \oo{Xuất hàng} ở dòng \oo{Đơn hàng bán}, chặng \oo{Giao} chỉ để xem. Việc này của Trợ lý kinh
+doanh, báo trợ lý bấm.
 
 \item[Đơn đã chốt, cần sửa hoặc hủy.]
 Kinh doanh chỉ sửa, hủy được đơn nháp. Báo người có ô \oo{Sửa, hủy đơn đã chốt} (mục \ref{don-huy}).

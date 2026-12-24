@@ -51,6 +51,8 @@ import {
 // bản đồ, biểu đồ, và mọi màn kế toán. Nay mỗi màn là một chunk riêng, chỉ tải khi mở lần đầu.
 // Giữ named export của từng màn: `lazy` đòi `default` nên bọc `.then(m => ({ default: m.Ten }))`.
 const ActivityLogPage = lazy(() => import("../pages/ActivityLogPage").then((m) => ({ default: m.ActivityLogPage })));
+const QuyTrinhDuyetPage = lazy(() =>
+  import("../pages/quy-trinh-duyet/QuyTrinhDuyetPage").then((m) => ({ default: m.QuyTrinhDuyetPage })));
 const BaoGiaPage = lazy(() => import("../pages/BaoGiaPage").then((m) => ({ default: m.BaoGiaPage })));
 const DonHangBanPage = lazy(() => import("../pages/DonHangBanPage").then((m) => ({ default: m.DonHangBanPage })));
 const BaoCaoKinhDoanhPage = lazy(() =>
@@ -129,6 +131,7 @@ import {
 import { mucToSanXuat } from "./mucToSanXuat";
 import { Topbar } from "./Topbar";
 import { MobileTabBar, bangMuc } from "./MobileTabBar";
+import { chanRoiTrang } from "../lib/chanRoiTrang";
 import { ChuongThongBao, nhacChuong } from "./ChuongThongBao";
 import { theoDoiBanPhim, useLaDienThoai } from "../utils/dienThoai";
 import { useTheHoaBang } from "./luoiThe";
@@ -405,10 +408,14 @@ export function AppShell() {
   // needs "navigated again" to count as a change even with unchanged params (Task 14,
   // lỗi N1: quét lại đúng QR vừa đóng thì không mở lại gì).
   const navigate = useCallback<NavigateFn>((id, params) => {
-    setActiveId(manHienHanh(id));
-    setNavParams({ ...(params ?? {}), navSeq: ++navSeqRef.current });
     // Chọn xong một mục thì đóng ngăn kéo — không thì ở điện thoại nó che hết màn vừa mở.
     setNavOpen(false);
+    const di = () => {
+      setActiveId(manHienHanh(id));
+      setNavParams({ ...(params ?? {}), navSeq: ++navSeqRef.current });
+    };
+    // Màn đang mở còn sửa dở thì nó hỏi trước, người dùng chọn bỏ mới đi.
+    if (!chanRoiTrang(di)) di();
   }, []);
 
   // Mã QR chờ mở: đích tuỳ quyền và cờ nên chưa nạp xong thì giữ lại (mã quét sau đè mã trước), nạp xong
@@ -1730,6 +1737,8 @@ export function AppShell() {
             focusQuery={navParams?.focusReceiptQuery ?? null}
           />
         );
+      case "quy-trinh-duyet":
+        return <QuyTrinhDuyetPage />;
       case "nhat-ky":
         return <ActivityLogPage navigate={navigate} eventTick={nhatKyTick} />;
       default:
