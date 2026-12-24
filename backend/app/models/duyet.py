@@ -83,11 +83,11 @@ class DuyetLuot(Base):
     #: Mọi bước kèm thiết lập, nhóm người duyệt chụp lúc gửi, và mỗi bước đi tới đâu.
     anh_chup: Mapped[dict] = mapped_column(JSON, nullable=False)
     #: Đường đã đi trên sơ đồ: các ô, nhánh đã chọn, giá trị đã đọc.
-    duong_di: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    duong_di: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     #: Bước thấp nhất đang chạy; None khi đã kết thúc.
     buoc: Mapped[int | None] = mapped_column(Integer, nullable=True)
     #: Mọi bước đang chờ (chạy song song thì nhiều).
-    buoc_dang_cho: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    buoc_dang_cho: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     #: running, approved, returned, rejected, withdrawn, cancelled.
     trang_thai: Mapped[str] = mapped_column(String(16), nullable=False)
     nguoi_gui_id: Mapped[int] = mapped_column(Integer, nullable=False)

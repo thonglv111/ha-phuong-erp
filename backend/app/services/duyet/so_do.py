@@ -478,6 +478,11 @@ def _json(gia_tri: Any) -> Any:
     return gia_tri
 
 
+def gia_tri_json(gia_tri: Mapping) -> dict:
+    """Giá trị chứng từ ở dạng ghi được vào cột JSON (số thập phân, ngày giờ)."""
+    return {k: _json(v) for k, v in gia_tri.items()}
+
+
 def _nhanh_bat_gan_nhat(nhanh: list[dict], i: int) -> dict:
     """Nhánh đang bật gần `i` nhất: chính nó, rồi bên phải, rồi bên trái."""
     for b in nhanh[i:]:
