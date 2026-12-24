@@ -91,6 +91,8 @@ JSON đúng kiểu `FlowGraph` schema 2 trong `packages/approval-graph/src/types
 - nguồn `role`: `role` là id vai dạng chuỗi, thêm `scope?: 'all' | 'unit'` (mặc định `all`; `unit` là chỉ người mà phòng của họ là phòng của đơn hoặc phòng
   cấp trên của nó);
 - mọi nguồn thêm `allowSelf?: boolean` (mặc định `false`): có nhận chính người đứng tên đơn hay không.
+- bước duyệt thêm `requireComment?: boolean` (mặc định `false`): bắt ghi ý kiến khi duyệt, máy chủ từ chối nếu thiếu.
+- giá trị mặc định thì không ghi vào sơ đồ. Lưu ý `selfApprove` chỉ phát khi nguồn `head`/`headChain` có `allowSelf`.
 
 ### API
 
