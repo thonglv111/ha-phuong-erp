@@ -200,15 +200,26 @@
   .ht-dong__tick { display: none; }
   .ht-dong__tieude { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
   .ht-dong__phu { flex-wrap: wrap; row-gap: 4px; }
-  .ht-dong__ai { flex-basis: 100%; }
+  .ht-dong__ai { flex-basis: 100%; order: -1; }
   .ht-doc__than { padding: 16px 16px 12px; }
   .ht-doc__tien { margin-left: 0; font-size: 24px; }
   .ht-doc__bang { border: 0; background: transparent; }
   .ht-doc__bang thead { display: none; }
   .ht-doc__bang tbody tr { display: block; margin-bottom: 8px; padding: 8px 12px; border: 1px solid var(--rule-soft); border-radius: var(--r-4); background: var(--canvas); }
-  .ht-doc__bang tbody tr td { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-top: 0; }
+  .ht-doc__bang tbody tr td, .ht-doc__bang tbody tr + tr td { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-top: 0; }
   .ht-doc__bang tbody tr td { flex-wrap: wrap; }
   .ht-doc__bang tbody tr td::before { content: attr(data-nhan); margin-right: auto; color: var(--ash-2); }
   .ht-doc__bang .ht-doc__chu { flex-basis: 100%; text-align: right; }
   .ht-doc__day .btn { width: 100%; min-height: 44px; }
+  /* Chân màn đọc gọn: số chứng từ ở trên đã mở chứng từ, ô ý kiến một dòng và nở theo chữ gõ. */
+  button.ht-doc__ma { min-width: 44px; min-height: 44px; }
+  .ht-doc .dy-quyet__truoc:has(.ht-doc__mo) { display: none; }
+  .ht-doc > .dy-quyet:has(> .dy-quyet__hang:only-child > .dy-quyet__truoc:only-child .ht-doc__mo) { display: none; }
+  .ht-doc .dy-quyet__chu { min-height: 44px; max-height: 30vh; height: 44px; padding-block: 11px; resize: none; }
+  @supports (field-sizing: content) {
+    .ht-doc .dy-quyet__chu { height: auto; field-sizing: content; }
+  }
+  @supports not (field-sizing: content) {
+    .ht-doc .dy-quyet__chu:is(:focus, :not(:placeholder-shown)) { height: 88px; }
+  }
 }

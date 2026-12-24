@@ -135,7 +135,11 @@ export function NganViec({
         onThayDoi={() => { thu(); onThayDoi(); }}
         truoc={
           moChungTu ? (
-            <button type="button" className="btn btn--secondary" onClick={moChungTu}>
+            <button
+              type="button"
+              className={`btn btn--secondary${viec.number ? " ht-doc__mo" : ""}`}
+              onClick={moChungTu}
+            >
               <ExternalLink size={16} aria-hidden="true" />Mở chứng từ
             </button>
           ) : undefined
