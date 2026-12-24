@@ -82,7 +82,8 @@ def test_quyen_to_con_sot_khong_con_tac_dung(db, admin, bat_xuong):
     q = quyen_to.quyen_to_cua(db, tho)
     assert q.co_viec("read")  # từ ô Xem của Sản xuất tại xưởng
     assert not any(q.co_viec(v) for v in ("run_order", "confirm_output", "warehouse"))
-    assert quyen_to.nguoi_co_quyen(db, to.id, "confirm_output") == []
+    # Chỉ còn Giám đốc (vai đủ ô); người giữ quyền tổ cũ không được tính.
+    assert quyen_to.nguoi_co_quyen(db, to.id, "confirm_output") == [admin.id]
     with pytest.raises(HTTPException):
         _cong_tra_khuon(tho, db)
 
@@ -93,7 +94,7 @@ def test_co_o_xuong_thi_qua_cac_cua_dung_chung(db, admin, bat_xuong):
     ke_toan = _nguoi(db, "ke_toan_cua", can_record_output=True)
     assert _cong_tra_khuon(quan_doc, db) is quan_doc
     assert _xem_ban_to(db, "san-xuat", ke_toan)
-    assert quyen_to.nguoi_co_quyen(db, to.id, "confirm_output") == [ke_toan.id]
+    assert quyen_to.nguoi_co_quyen(db, to.id, "confirm_output") == sorted([admin.id, ke_toan.id])
     # Kênh chấm đỏ của tổ dẫn tới màn đã ẩn nên không gửi.
     authz = AuthorizationService(RoleRepository(db))
     assert not [d for d in dieu_kien_cua(db, authz, quan_doc) if d.kenh.startswith("to_sx_")]
