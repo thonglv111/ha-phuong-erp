@@ -7667,6 +7667,96 @@ Chỉ mục và khoá: `ix_duyet_viec_ban_ghi` (loai, ban_ghi_id); `ix_duyet_vie
 
 Chỉ mục và khoá: `ix_duyet_uy_quyen_bat_dau` (da_bat_dau_luc, bat_dau); `ix_duyet_uy_quyen_den` (den_nguoi_id, ket_thuc); `ix_duyet_uy_quyen_tu` (tu_nguoi_id, ket_thuc).
 
+## Phân việc
+
+Chứng từ xong khâu này thì thành việc của khâu sau (`services/phan_viec/`). Bảng do `create_all` dựng.
+
+### `phan_viec_khau`
+
+**Purpose:** Cấu hình một khâu phân việc. Một dòng = một khâu đã có người sửa; chưa có dòng là đang bật, không hạn.
+
+| Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` / `INTEGER` | **PK** | no | auto-increment | Khoá chính |
+| `khau` | `String` → `VARCHAR(40)` / `VARCHAR(40)` | U | no | — | Khoá khâu trong `services/phan_viec/khau.py` |
+| `bat` | `Boolean` → `BOOLEAN` / `BOOLEAN` | — | no | `True` | Khâu có sinh việc không |
+| `han_chia_gio` | `Integer` → `INTEGER` / `INTEGER` | — | yes | — | Hạn chia (giờ); rỗng là không nhắc |
+| `han_lam_gio` | `Integer` → `INTEGER` / `INTEGER` | — | yes | — | Hạn làm (giờ); rỗng là không nhắc |
+| `so_ban` | `Integer` → `INTEGER` / `INTEGER` | — | no | `0` | Số bản đang dùng |
+| `nguoi_sua_id` | `Integer` → `INTEGER` / `INTEGER` | — | yes | — | users.id người sửa gần nhất |
+| `sua_luc` | `DateTime` → `DATETIME` / `TIMESTAMP WITH TIME ZONE` | — | no | — | Lúc sửa |
+
+Không có chỉ mục riêng.
+
+### `phan_viec_khau_ban`
+
+**Purpose:** Một lần lưu cấu hình khâu, không sửa sau khi lưu.
+
+| Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` / `INTEGER` | **PK** | no | auto-increment | Khoá chính |
+| `khau_id` | `Integer` → `INTEGER` / `INTEGER` | FK→phan_viec_khau.id | no | — | Khâu |
+| `so_ban` | `Integer` → `INTEGER` / `INTEGER` | — | no | — | Số bản |
+| `noi_dung` | `JSON` → `JSON` / `JSON` | — | no | — | Cấu hình lúc lưu |
+| `nguoi_luu_id` | `Integer` → `INTEGER` / `INTEGER` | — | yes | — | users.id người lưu |
+| `luu_luc` | `DateTime` → `DATETIME` / `TIMESTAMP WITH TIME ZONE` | — | no | — | Lúc lưu |
+
+Chỉ mục và khoá: duy nhất `uq_phan_viec_khau_ban` (khau_id, so_ban).
+
+### `phan_viec_nhan`
+
+**Purpose:** Vai nhận việc lập một loại chứng từ (khai ở Vai trò và quyền). Một dòng = một loại chứng từ.
+
+| Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` / `INTEGER` | **PK** | no | auto-increment | Khoá chính |
+| `loai_chung_tu` | `String` → `VARCHAR(48)` / `VARCHAR(48)` | U | no | — | Loại chứng từ phải lập |
+| `vai_id` | `Integer` → `INTEGER` / `INTEGER` | FK→roles.id | no | — | Vai nhận |
+| `cach` | `String` → `VARCHAR(16)` / `VARCHAR(16)` | — | no | — | `chia` (trưởng phòng chia), `nhan` (ai rảnh thì nhận), `mot_nguoi` |
+| `nguoi_id` | `Integer` → `INTEGER` / `INTEGER` | — | yes | — | users.id khi cách là `mot_nguoi` |
+| `so_ban` | `Integer` → `INTEGER` / `INTEGER` | — | no | `1` | Số bản, chặn hai người ghi đè |
+| `nguoi_sua_id` | `Integer` → `INTEGER` / `INTEGER` | — | yes | — | users.id người sửa |
+| `sua_luc` | `DateTime` → `DATETIME` / `TIMESTAMP WITH TIME ZONE` | — | no | — | Lúc sửa |
+
+Chỉ mục và khoá: `ix_phan_viec_nhan_vai_id` (vai_id).
+
+### `phan_viec`
+
+**Purpose:** Một việc: lập một chứng từ từ một chứng từ nguồn, cả hay vài dòng.
+
+| Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` / `INTEGER` | **PK** | no | auto-increment | Khoá chính |
+| `khau` | `String` → `VARCHAR(40)` / `VARCHAR(40)` | — | no | — | Khoá khâu |
+| `khau_ban_id` | `Integer` → `INTEGER` / `INTEGER` | — | yes | — | Bản cấu hình khâu lúc sinh việc |
+| `loai_nguon` | `String` → `VARCHAR(48)` / `VARCHAR(48)` | — | no | — | Loại chứng từ nguồn |
+| `nguon_id` | `Integer` → `INTEGER` / `INTEGER` | — | no | — | Id chứng từ nguồn (không FK) |
+| `nguon_so` | `String` → `VARCHAR(64)` / `VARCHAR(64)` | — | yes | — | Mã nguồn lúc sinh việc |
+| `loai_dich` | `String` → `VARCHAR(48)` / `VARCHAR(48)` | — | no | — | Loại chứng từ phải lập |
+| `dong_ids` | `JSON` → `JSON` / `JSON` | — | yes | — | Dòng nguồn khi chia theo món; rỗng là cả chứng từ |
+| `trang_thai` | `String` → `VARCHAR(16)` / `VARCHAR(16)` | — | no | `cho` | `cho`, `da_giao`, `xong`, `huy` |
+| `vai_id` | `Integer` → `INTEGER` / `INTEGER` | — | yes | — | Vai đang giữ hàng chờ |
+| `hang_cho` | `String` → `VARCHAR(16)` / `VARCHAR(16)` | — | yes | — | `chia` hoặc `nhan` |
+| `nguoi_id` | `Integer` → `INTEGER` / `INTEGER` | — | yes | — | users.id người được giao |
+| `nguoi_giao_id` | `Integer` → `INTEGER` / `INTEGER` | — | yes | — | users.id người giao |
+| `seq` | `Integer` → `INTEGER` / `INTEGER` | — | no | `0` | Tăng mỗi lần việc đổi chỗ |
+| `den_luc` | `DateTime` → `DATETIME` / `TIMESTAMP WITH TIME ZONE` | — | no | — | Lúc việc tới |
+| `giao_luc` | `DateTime` → `DATETIME` / `TIMESTAMP WITH TIME ZONE` | — | yes | — | Lúc giao |
+| `han_luc` | `DateTime` → `DATETIME` / `TIMESTAMP WITH TIME ZONE` | — | yes | — | Hạn đang chạy |
+| `bao_tiep_luc` | `DateTime` → `DATETIME` / `TIMESTAMP WITH TIME ZONE` | — | yes | — | Lúc tới nấc báo thứ hai |
+| `nhac_luc` | `DateTime` → `DATETIME` / `TIMESTAMP WITH TIME ZONE` | — | yes | — | Đã nhắc lúc |
+| `bao_cap_tren_luc` | `DateTime` → `DATETIME` / `TIMESTAMP WITH TIME ZONE` | — | yes | — | Đã báo nấc hai lúc |
+| `phieu_loai` | `String` → `VARCHAR(48)` / `VARCHAR(48)` | — | yes | — | Loại chứng từ đã lập từ việc |
+| `phieu_id` | `Integer` → `INTEGER` / `INTEGER` | — | yes | — | Id chứng từ đã lập |
+| `nguoi_xong_id` | `Integer` → `INTEGER` / `INTEGER` | — | yes | — | users.id người làm xong |
+| `xong_luc` | `DateTime` → `DATETIME` / `TIMESTAMP WITH TIME ZONE` | — | yes | — | Lúc xong |
+| `huy_luc` | `DateTime` → `DATETIME` / `TIMESTAMP WITH TIME ZONE` | — | yes | — | Lúc hủy |
+| `ghi_chu` | `Text` → `TEXT` / `TEXT` | — | yes | — | Lý do trả lại |
+| `tao_luc` | `DateTime` → `DATETIME` / `TIMESTAMP WITH TIME ZONE` | — | no | — | Lúc tạo |
+| `sua_luc` | `DateTime` → `DATETIME` / `TIMESTAMP WITH TIME ZONE` | — | no | — | Lúc sửa |
+
+Chỉ mục và khoá: `ix_phan_viec_bao_tiep` (trang_thai, bao_tiep_luc); `ix_phan_viec_han` (trang_thai, han_luc); `ix_phan_viec_nguoi` (nguoi_id, trang_thai); `ix_phan_viec_nguon` (loai_nguon, nguon_id); `ix_phan_viec_phieu` (phieu_loai, phieu_id); `ix_phan_viec_vai` (vai_id, trang_thai).
+
 ## Template for a new table (copy when adding one)
 
 ```markdown

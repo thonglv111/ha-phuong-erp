@@ -105,6 +105,7 @@ from .refresh_token import RefreshToken
 from .role import Role, RolePermission
 from .unit_level import UnitLevel
 from .user import User
+from .phan_viec import PhanViec, PhanViecKhau, PhanViecKhauBan, PhanViecNhan
 from .plate_die_rate import PlateDieRate
 from .norm import Norm
 from .may_thiet_bi import MayThietBi, NhomMay
@@ -205,6 +206,10 @@ from .tai_san import (
 )
 
 __all__ = [
+    "PhanViec",
+    "PhanViecKhau",
+    "PhanViecKhauBan",
+    "PhanViecNhan",
     "CongDoanTag",
     "CongDoanTagCatalog",
     "BaiGhepCongDoan",
