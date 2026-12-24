@@ -488,3 +488,10 @@ export function tenDaSua(doi: PhanDaSua | null | undefined, truong: readonly Tru
     return `${CAU[l.kind]} ${l.position}${chiTiet.length ? `: ${chiTiet.join(" và ")}` : ""}`;
   })];
 }
+
+/** Chữ trên nút quyết theo loại đơn: xin hủy thì "Duyệt / Từ chối" đọc ngược nghĩa. */
+export function chuQuyet(loai: string): { duyet: string; tuChoi: string | null } {
+  return loai.startsWith("huy_")
+    ? { duyet: "Đồng ý hủy", tuChoi: "Giữ nguyên đơn" }
+    : { duyet: "Duyệt", tuChoi: null };
+}

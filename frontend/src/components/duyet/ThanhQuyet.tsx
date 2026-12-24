@@ -16,6 +16,7 @@ import { PopoverO } from "../PopoverO";
 import { Select } from "../Select";
 import { duyetSau5Giay, useDangChoDuyet } from "./HoanDuyet";
 import { CHU_CHON_NGUOI, HopChonNguoi, type ViecChonNguoi } from "./HopChonNguoi";
+import { chuQuyet } from "./duongDi";
 import { HopTraLai, type DongCanSua } from "./HopTraLai";
 import "./thanh-quyet.css";
 
@@ -92,6 +93,7 @@ function Thanh({
   const { actions } = viec;
   const hoiYKien = actions.answer;
   const ketThuc = viec.level?.returnTo === "end";
+  const chu = chuQuyet(viec.type);
   const batGhi = viec.level?.requireComment ?? false;
   const them = (["consult", "addAfter", "addWith", "transfer"] as const).filter((a) => actions[a]);
   const coQuyet = actions.approve || actions.reject || hoiYKien || them.length > 0;
@@ -227,7 +229,7 @@ function Thanh({
                 onClick={() => { setLoi(null); setTraLai(true); }}
               >
                 {ketThuc ? <X size={16} aria-hidden="true" /> : <Undo2 size={16} aria-hidden="true" />}
-                {ketThuc ? "Từ chối" : "Trả lại"}
+                {chu.tuChoi ?? (ketThuc ? "Từ chối" : "Trả lại")}
               </button>
             )}
             {actions.approve && (
@@ -238,7 +240,7 @@ function Thanh({
                 disabled={dangGui}
                 onClick={() => duyet(false)}
               >
-                <Check size={16} aria-hidden="true" />Duyệt
+                <Check size={16} aria-hidden="true" />{chu.duyet}
               </button>
             )}
             {actions.approve && day && coViecKe && (
@@ -279,6 +281,7 @@ function Thanh({
       <HopTraLai
         mo={traLai}
         tenLoai={viec.typeTitle}
+        chu={chu.tuChoi}
         returnTo={viec.level?.returnTo ?? "submitter"}
         nguoiGui={viec.submitter?.name ?? null}
         dich={viec.returnTargets}
@@ -288,7 +291,7 @@ function Thanh({
         loi={loi}
         onDong={() => setTraLai(false)}
         onGui={(than) =>
-          void gui("reject", than, ketThuc ? "Đã từ chối." : "Đã trả lại.").then((ok) => { if (ok) setTraLai(false); })
+          void gui("reject", than, chu.tuChoi ? "Đã chọn giữ nguyên đơn." : ketThuc ? "Đã từ chối." : "Đã trả lại.").then((ok) => { if (ok) setTraLai(false); })
         }
       />
       <HopChonNguoi
@@ -308,8 +311,8 @@ function Thanh({
       {!day && (
         <ConfirmDialog
           open={hopDuyet}
-          title={`Duyệt ${tenDon(viec)}`}
-          confirmLabel="Duyệt"
+          title={`${chu.duyet} ${tenDon(viec)}`}
+          confirmLabel={chu.duyet}
           cancelLabel="Thôi"
           closeOnBackdrop={false}
           onCancel={() => setHopDuyet(false)}

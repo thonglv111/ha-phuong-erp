@@ -38,6 +38,7 @@ export function HopTraLai({
   yKienSan = "",
   dangGui,
   loi,
+  chu,
   onDong,
   onGui,
 }: {
@@ -54,6 +55,8 @@ export function HopTraLai({
   yKienSan?: string;
   dangGui: boolean;
   loi?: string | null;
+  /** Chữ riêng cho tiêu đề và nút, vd "Giữ nguyên đơn" ở đơn xin hủy. */
+  chu?: string | null;
   onDong: () => void;
   onGui: (than: GuiTraLai) => void;
 }) {
@@ -72,11 +75,11 @@ export function HopTraLai({
   }, [mo]); // eslint-disable-line react-hooks/exhaustive-deps
   const thieu = !lyDo.trim();
 
-  const nut = ketThuc ? "Từ chối" : ve === "submitter" && nguoiGui ? `Trả lại cho ${nguoiGui}` : "Trả lại";
+  const nut = chu ?? (ketThuc ? "Từ chối" : ve === "submitter" && nguoiGui ? `Trả lại cho ${nguoiGui}` : "Trả lại");
   return (
     <ConfirmDialog
       open={mo}
-      title={ketThuc ? "Từ chối đơn này" : `Trả lại ${tenLoai.toLocaleLowerCase("vi-VN")}`}
+      title={chu ?? (ketThuc ? "Từ chối đơn này" : `Trả lại ${tenLoai.toLocaleLowerCase("vi-VN")}`)}
       confirmLabel={nut}
       cancelLabel="Thôi"
       danger
@@ -145,7 +148,7 @@ export function HopTraLai({
           />
         </div>
       ) : (
-        <p className="dy-hop__goi">{CAU_VE[returnTo] ?? CAU_VE.submitter}</p>
+        <p className="dy-hop__goi">{chu && ketThuc ? "Đơn đã duyệt vẫn còn hiệu lực." : CAU_VE[returnTo] ?? CAU_VE.submitter}</p>
       )}
     </ConfirmDialog>
   );

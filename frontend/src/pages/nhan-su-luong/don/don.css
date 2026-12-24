@@ -1,0 +1,31 @@
+/* Thân ngăn một đơn nhân sự. */
+.don-tt { display: grid; gap: var(--sp-2); margin: 0; }
+.don-tt > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: var(--sp-3); }
+.don-tt dt { color: var(--ash); }
+.don-tt dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+
+.don-bao { display: grid; gap: var(--sp-1); padding: var(--sp-3); border-radius: var(--r-6); }
+.don-bao--do { background: var(--tt-do-bg); color: var(--tt-do-fg); }
+
+.don-huy { display: grid; gap: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--rule-soft); }
+.don-huy h3 { margin: 0; font-size: var(--fs-md); font-weight: 400; color: var(--ash); }
+
+.don-chan { display: flex; flex-wrap: wrap; gap: var(--sp-2); width: 100%; }
+.don-chan > .btn { flex: 1 1 0; justify-content: center; min-height: 44px; }
+
+/* Hàng lối tắt dưới đầu màn: sang Công việc để duyệt. */
+.don-tat { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.don-tat .btn { min-height: 36px; }
+
+@media (max-width: 767px) {
+  .don-tt > div { grid-template-columns: 112px minmax(0, 1fr); }
+  .don-tat .btn { min-height: 44px; }
+}
+
+.don-dong { cursor: pointer; }
+
+/* Đơn không còn nút nào thì không vẽ chân ngăn trống. */
+.kt-ngan__chan:has(> .don-chan:empty) { display: none; }
+
+/* Dải "đơn sẽ đi qua ai" trong hộp lập phiếu: chừa lề như phần thân. */
+.ns-modal__box > .dy-gui { margin: 0 var(--sp-4) var(--sp-3); flex-shrink: 0; }
