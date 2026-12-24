@@ -122,6 +122,14 @@ def test_quyen_cau_hinh(w):
         _goi(w, method, path, w.h_xem, 403)
 
 
+def test_mot_lan_luu_mot_moc_gio(w):
+    """Vừa ra bản mới vừa tắt Cần duyệt trong một lần lưu: hai dòng cùng giờ, bản mới đứng trên."""
+    _luu(w, _so_do(w.a))
+    _luu(w, _so_do(w.a, w.b), 1, active=False)
+    hai = _goi(w, "GET", f"/types/{LOAI}/log?limit=30", w.h_qt)["data"][:2]
+    assert [d["kind"] for d in hai] == ["flowVersion", "flowActive"] and hai[0]["at"] == hai[1]["at"]
+
+
 def test_luu_luong_phien_ban_va_nhat_ky(w):
     dong = next(d for d in _goi(w, "GET", "/types", w.h_qt) if d["type"] == LOAI)
     assert (dong["title"], dong["flow"]) == ("Chứng từ thử", None)

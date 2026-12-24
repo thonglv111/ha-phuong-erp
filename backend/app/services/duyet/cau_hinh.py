@@ -149,18 +149,21 @@ def luu_luong(db: Session, khoa: str, *, actor: User, dinh_nghia, bat: bool | No
         if not so_do.luu_duoc(loi):
             raise LoiDuyet("FLOW_INVALID", "Luồng còn lỗi nên chưa lưu được.", issues=loi)
     nhat_ky = AuditLogRepository(db)
+    luc = bay_gio()  # một lần lưu một mốc giờ: tab Nhật ký xếp theo giờ rồi mới theo loại dòng
     try:
         if co is None:
             co = repo.them(DuyetLuong(loai=khoa, bat=True if bat is None else bat, ban_hien_tai=0))
             moi = moi or SO_DO_TRONG
         elif bat is not None and bat != co.bat:
             co.bat = bat
-            repo.them(DuyetNhatKyLuong(luong_id=co.id, viec="bat", gia_tri="1" if bat else "0", nguoi_id=actor.id))
+            repo.them(DuyetNhatKyLuong(luong_id=co.id, viec="bat", gia_tri="1" if bat else "0", nguoi_id=actor.id,
+                                     luc=luc))
             nhat_ky.create(actor_user_id=actor.id, action="duyet_luong_bat", target=f"duyet_luong:{co.id}",
                            detail=f"{loai.ten}: {'bật' if bat else 'tắt'} duyệt", commit=False)
         if moi is not None:
             co.ban_hien_tai += 1
-            repo.them(DuyetLuongBan(luong_id=co.id, so_ban=co.ban_hien_tai, so_do=moi, nguoi_luu_id=actor.id))
+            repo.them(DuyetLuongBan(luong_id=co.id, so_ban=co.ban_hien_tai, so_do=moi, nguoi_luu_id=actor.id,
+                                   luu_luc=luc))
             nhat_ky.create(actor_user_id=actor.id, action="duyet_luong_sua", target=f"duyet_luong:{co.id}",
                            detail=f"{loai.ten}: bản {co.ban_hien_tai}", commit=False)
         db.flush()
@@ -267,12 +270,13 @@ def nhat_ky(db: Session, khoa: str, con_tro: str | None, limit: int, *, nguoi_id
     def nguoi(uid: int | None) -> dict | None:
         return None if uid is None else {"id": str(uid), "name": to_chuc.ten(uid)}
 
-    dong = [(b.luu_luc, 0, b.id, {
+    # Cùng giờ (một lần lưu) thì bản mới đứng trên dòng bật, tắt.
+    dong = [(b.luu_luc, 1, b.id, {
         "id": f"v{b.so_ban}", "kind": "flowVersion", "at": iso(b.luu_luc), "actor": nguoi(b.nguoi_luu_id),
         "version": b.so_ban, "current": b.so_ban == co.ban_hien_tai, "steps": len(_buoc(b.so_do)),
         **({"first": True} if b.so_ban == 1 else {}),
     }) for b in ds]
-    dong += [(k.luc, 1, k.id, {
+    dong += [(k.luc, 0, k.id, {
         "id": f"a{k.id}", "kind": "flowActive", "at": iso(k.luc), "actor": nguoi(k.nguoi_id),
         "active": k.gia_tri == "1",
     }) for k in (repo.nhat_ky(co.id) if co else [])]
