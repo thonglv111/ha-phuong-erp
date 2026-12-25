@@ -5,11 +5,11 @@
   background: var(--tt-vang-bg); color: var(--tt-vang-fg); border-radius: var(--r-5); padding: var(--sp-2) var(--sp-3);
 }
 .pv__bao--loi { background: var(--tt-do-bg); color: var(--tt-do-fg); }
-.pv .pv__bang th:first-child { width: 20%; }
-.pv .pv__bang th:nth-child(2) { width: 7%; }
-.pv .pv__bang th:nth-child(3), .pv .pv__bang th:nth-child(4) { width: 10%; }
-.pv .pv__bang th:nth-child(5) { width: 19%; }
-.pv .pv__bang th:nth-child(6) { width: 18%; }
+/* Độ rộng đặt theo lớp: cột ẩn hiện được, đếm thứ tự thì lệch. */
+.pv .pv__bang th.pv__c-viec { width: 22%; }
+.pv .pv__bang th.pv__c-bat { width: 8%; }
+.pv .pv__bang th.pv__c-han { width: 10%; }
+.pv .pv__bang th.pv__c-vai, .pv .pv__bang th.pv__c-nguoi { width: 20%; }
 .pv .pv__bang th, .pv .pv__bang td { padding-left: var(--sp-2); padding-right: var(--sp-2); }
 .pv .pv__bang .pv__gio { padding-left: var(--sp-2); padding-right: 4px; }
 .pv .pv__bang th { white-space: normal; }
@@ -42,7 +42,7 @@
 .pv__goi-y { margin: 0; color: var(--ash-2); }
 .pv__chan { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--sp-2); }
 
-/* Bảng bảy cột không đủ chỗ dưới 1440px (chữ trong ô chọn bị cắt): mỗi việc thành một thẻ. */
+/* Bảng nhiều cột không đủ chỗ dưới 1440px (chữ trong ô chọn bị cắt): mỗi việc thành một thẻ. */
 @media (max-width: 1439px) {
   .pv .qtd__khung { border: 0; background: none; border-radius: 0; overflow: visible; }
   .pv .pv__bang { display: block; min-width: 0; }

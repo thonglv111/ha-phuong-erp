@@ -117,6 +117,9 @@ export function KhoiPhanViec({ pv, vaiId, khoa = false, onMoPhongBan }: {
     );
   }
 
+  // Cột người nhận chỉ cần khi có việc "Luôn giao một người".
+  const coNguoi = pv.dong.some((d) => d.roleId !== null && d.mode === "direct");
+
   return (
     <div className="pv">
       {thongBao}
@@ -124,13 +127,13 @@ export function KhoiPhanViec({ pv, vaiId, khoa = false, onMoPhongBan }: {
         <table className="qtd__bang qtd__bang--the pv__bang">
           <thead>
             <tr>
-              <th>Việc</th>
-              <th>Đang bật</th>
-              {chiaViec && <th>Hạn chia (giờ)</th>}
-              <th>Hạn làm (giờ)</th>
-              <th>Vai nhận</th>
+              <th className="pv__c-viec">Việc</th>
+              <th className="pv__c-bat">Đang bật</th>
+              {chiaViec && <th className="pv__c-han">Hạn chia (giờ)</th>}
+              <th className="pv__c-han">Hạn làm (giờ)</th>
+              <th className="pv__c-vai">Vai nhận</th>
               <th>Cách nhận</th>
-              <th>Người nhận</th>
+              {coNguoi && <th className="pv__c-nguoi">Người nhận</th>}
             </tr>
           </thead>
           {pv.dong.map((d) => (
@@ -169,21 +172,23 @@ export function KhoiPhanViec({ pv, vaiId, khoa = false, onMoPhongBan }: {
                     onChange={(id) => pv.sua(d.type, { roleId: id || null, assigneeId: null })} />
                 </td>
                 {d.roleId === null ? (
-                  <td className="pv__chua-giao" colSpan={2}>
+                  <td className="pv__chua-giao" colSpan={coNguoi ? 2 : 1}>
                     {d.bat && d.stepId && <span>Chưa giao vai nào nên không sinh việc</span>}
                   </td>
                 ) : (
                   <>
                     <td data-nhan="Cách nhận"><ChonCach pv={pv} d={d} khoa={khoa} /></td>
-                    <td data-nhan="Người nhận">
-                      {d.mode === "direct" && <ChonNguoiNhan pv={pv} d={d} vaiId={d.roleId} khoa={khoa} />}
-                    </td>
+                    {coNguoi && (
+                      <td data-nhan="Người nhận">
+                        {d.mode === "direct" && <ChonNguoiNhan pv={pv} d={d} vaiId={d.roleId} khoa={khoa} />}
+                      </td>
+                    )}
                   </>
                 )}
               </tr>
               {d.canhBao.length > 0 && (
                 <tr className="pv__dong-canh-bao">
-                  <td colSpan={chiaViec ? 7 : 6}><CanhBao d={d} onMoPhongBan={onMoPhongBan} /></td>
+                  <td colSpan={5 + (chiaViec ? 1 : 0) + (coNguoi ? 1 : 0)}><CanhBao d={d} onMoPhongBan={onMoPhongBan} /></td>
                 </tr>
               )}
             </tbody>

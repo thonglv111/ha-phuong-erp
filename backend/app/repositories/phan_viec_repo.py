@@ -442,7 +442,8 @@ class PhanViecRepository:
     def ben_va_hang(self, loai: str, ids: Sequence[int]) -> tuple[dict[int, str], dict[int, list[tuple[int, str]]]]:
         """`({id nguồn: bên liên quan}, {id nguồn: [(id dòng, tên món)]})`, hai câu cho cả lô."""
         if loai == "bao_gia":
-            ben = select(Quote.id, Quote.customer_name_snapshot).where(Quote.id.in_(ids))
+            ben = (select(Quote.id, func.coalesce(func.nullif(Quote.customer_name_snapshot, ""), Customer.name))
+                   .outerjoin(Customer, Customer.id == Quote.customer_id).where(Quote.id.in_(ids)))
             hang = (select(Quote.id, QuoteItem.id, QuoteItem.product_name)
                     .join(QuoteItem, QuoteItem.quote_version_id == Quote.current_version_id)
                     .where(Quote.id.in_(ids)).order_by(QuoteItem.line_no))

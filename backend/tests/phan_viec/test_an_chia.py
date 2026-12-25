@@ -172,3 +172,20 @@ def test_nhan_viec_day_tin_lam_moi_toi_ca_vai(client, monkeypatch):
     monkeypatch.setattr(hub, "gui", lambda su_kien, **kw: da_gui.append((su_kien["type"], set(kw.get("nguoi") or ()))))
     _post(client, n["a"], f"/items/{v.id}/claim")
     assert any(loai == "duyet" and {n["a"], n["b"]} <= ai and n["truong"] not in ai for loai, ai in da_gui), da_gui
+
+
+def test_bao_gia_thieu_ten_chup_thi_lay_ten_khach_tu_danh_muc(client):
+    """Người trong vai nhận chung chọn việc theo khách và hàng, ô khách không được trống."""
+    from app.models.customer import Customer
+    from app.models.quotation import Quote
+
+    n = _ban()
+    v = _viec_moi("BG-AN-10")
+    with SessionLocal() as db:
+        khach = Customer(code="KH-AN-10", name="Công ty Bao Bì Sen")
+        db.add(khach)
+        db.flush()
+        bg = db.get(Quote, v.nguon_id)
+        bg.customer_id, bg.customer_name_snapshot = khach.id, None
+        db.commit()
+    assert _get(client, n["a"], "/table", view="unit", unitId=str(n["vai"]))["rows"][0]["item"]["summary"]["party"] == "Công ty Bao Bì Sen"
