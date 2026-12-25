@@ -10,7 +10,9 @@ import { useAuth } from "../../auth/useAuth";
 import type { NavParams } from "../../components/AppShell";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { duyetSau5Giay, useDangChoDuyet, useKhiDuyetXong, useKieuQuyet } from "../../components/duyet/HoanDuyet";
+import { HopDuyetMot } from "../../components/duyet/HopDuyetMot";
 import { HopDuyetNhieu } from "../../components/duyet/HopDuyetNhieu";
+import { lyDoKhoa, useVuongDuyet } from "../../components/duyet/vuongDuyet";
 import { EmptyState } from "../../components/EmptyState";
 import { PopoverO } from "../../components/PopoverO";
 import { nhacHopThu, SU_KIEN_HOP_THU, useDemHopThu } from "../../lib/demHopThu";
@@ -203,6 +205,8 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
   const coViecKe = viTri >= 0 && viecKe(viTri) !== null;
   const daChon = ds.filter((d) => chon.has(d.key) && !(d.kind === "task" && dangCho.has(d.taskId)));
   const viecChon = daChon.filter((d): d is DongViec => duyetDuoc(d));
+  const vuongDuyet = useVuongDuyet(token, ds.filter((d): d is DongViec => duyetDuoc(d)).map((d) => d.taskId));
+  const [hopMot, setHopMot] = useState<DongViec | null>(null);
   // Nút chỉ hiện khi làm được cho CẢ nhóm đang chọn.
   const duyetCaNhom = daChon.length > 0 && viecChon.length === daChon.length;
   const xoaCaNhom = daChon.length > 0 && daChon.every(xoaDuoc);
@@ -406,6 +410,10 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
         // Duyệt nhanh sẽ ghi một điều chưa ai thấy: hiện hộp xác nhận thay vì gửi luôn.
         if (!blocked[0] && warnings[0]) {
           setHopDuyet({ viec: [d], vuong: blocked, canhBao: warnings });
+          return;
+        }
+        if (blocked[0]?.input) {
+          setHopMot(d);
           return;
         }
         if (blocked[0]) {
@@ -698,6 +706,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
                         onChon={bamDong}
                         onTick={tick}
                         onDuyet={duyetNhanh}
+                        khoaDuyet={d.kind === "task" ? lyDoKhoa(vuongDuyet.get(d.taskId)) : undefined}
                         onMo={moDong}
                         onTheo={daDoc}
                         lienKet={lienKetCua(d)}
@@ -807,6 +816,8 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
         </dl>
       </ConfirmDialog>
 
+      <HopDuyetMot token={token} taskId={hopMot?.taskId ?? null} onDong={() => setHopMot(null)}
+        onDuyet={() => hopMot && daDoc(hopMot)} />
       <HopDuyetNhieu
         hop={hopDuyet && {
           viec: hopDuyet.viec.map((d) => ({ taskId: d.taskId, ten: tenDong(d), amount: d.amount })),

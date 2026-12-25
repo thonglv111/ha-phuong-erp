@@ -5,6 +5,7 @@ import { ArrowUpRight, Bell, Check, ClipboardCheck, Clock, Info } from "lucide-r
 
 import type { Dong } from "../../api/hopThu";
 import type { KieuQuyet } from "../../components/duyet/HoanDuyet";
+import { cauDau } from "../../components/duyet/vuongDuyet";
 import { money } from "../../utils/format";
 import { chuTrangThaiViec, chuHan, duyetDuoc, gio } from "./chu";
 
@@ -18,6 +19,7 @@ export const DongHopThu = memo(function DongHopThu({
   onChon,
   onTick,
   onDuyet,
+  khoaDuyet,
   onMo,
   onTheo,
   lienKet,
@@ -35,6 +37,8 @@ export const DongHopThu = memo(function DongHopThu({
   onChon: (dong: Dong) => void;
   onTick: (dong: Dong) => void;
   onDuyet: (dong: Dong) => void;
+  /** Máy chủ sẽ từ chối lần duyệt này: nút mờ, câu lý do hiện trên dòng. */
+  khoaDuyet?: string;
   onMo: (dong: Dong) => void;
   /** Liên kết được mở ở thẻ mới: tính là đã đọc. */
   onTheo: (dong: Dong) => void;
@@ -95,6 +99,7 @@ export const DongHopThu = memo(function DongHopThu({
           ) : (
             trangThai && <span className={`ht-chip ht-chip--${trangThai.sac}`}>{trangThai.chu}</span>
           )}
+          {duyetNgay && khoaDuyet && <span className="ht-dong__khoa">{cauDau(khoaDuyet)}</span>}
           {dong.sub && <span className="ht-dong__ai">{dong.sub}</span>}
           {dong.amount !== null && <span className="ht-chip">{money(dong.amount)}</span>}
           {han && !trangThai && (
@@ -112,7 +117,8 @@ export const DongHopThu = memo(function DongHopThu({
         </span>
         <span className="ht-dong__nut">
           {duyetNgay && (
-            <button type="button" title="Duyệt" aria-label={`Duyệt ${dong.title}`} onClick={() => onDuyet(dong)}>
+            <button type="button" title={khoaDuyet ?? "Duyệt"} aria-label={`Duyệt ${dong.title}`} disabled={!!khoaDuyet}
+              onClick={() => onDuyet(dong)}>
               <Check size={16} aria-hidden="true" />
             </button>
           )}

@@ -626,3 +626,15 @@ def test_luong_dot_1_goi_dung_ten_o_moi_cho(client):
         assert client.post(f"/api/duyet/tasks/{d['taskId']}/approve", json={}, headers=h).status_code == 200
     tin = client.get("/api/hop-thu", headers=h_lap).json()["items"]
     assert sorted(d["title"].split(" đã")[0] for d in tin) == sorted(f"{v} {k}" for k, v in dung.items()), tin
+
+
+def test_duyet_nhanh_noi_truoc_ky_luong_da_khoa(client):
+    """Nút Duyệt trên dòng danh sách hỏi trước: kỳ khóa thì máy chủ sẽ từ chối, gõ gì cũng vậy."""
+    nguoi = _dung(client)
+    ma = _phieu_cho("tam_ung", nguoi["tho_in"], thang=7)
+    _nang_cap()
+    viec = str(_viec("tam_ung", ma, nguoi["totruong"]))
+    _khoa_ky(7)
+    r = client.post("/api/hop-thu/xem-truoc-duyet", json={"taskIds": [viec]}, headers=_dang_nhap(client, "totruong"))
+    [vuong] = r.json()["blocked"]
+    assert vuong["input"] is False and "đã khoá" in vuong["reason"], vuong
