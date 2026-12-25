@@ -6,6 +6,7 @@ from datetime import datetime
 from app.db import SessionLocal
 from app.models.duyet import DuyetLuot, DuyetViec
 from app.models.order import Order
+from app.models.stock_request import REQ_APPROVED, StockRequest, StockRequestLine
 from app.models.quotation import Quote
 from tests.phan_viec.test_api_phan_viec import _ban, _get, _post
 from tests.phan_viec.test_may_viec import _bao_gia, _mot, _nhan
@@ -93,3 +94,17 @@ def test_nguon_la_don_ban_thi_co_khach_de_man_ghi_hoa_don_chon_san(client):
         cho = db.get(Order, don).customer_id
     v = _mot("lap_lenh_sx", don)
     assert cho and _get(client, n["truong"], f"/items/{v.id}/road")["source"]["customerId"] == cho
+
+
+def test_yeu_cau_kho_thi_nguoi_lap_la_nguoi_tao_yeu_cau(client):
+    n = _ban()
+    _nhan("phieu_kho", n["vai"])
+    with SessionLocal() as db:
+        yc = StockRequest(ma="YC-DUONG-1", loai="XUAT", trang_thai=REQ_APPROVED, nguoi_tao_id=n["b"])
+        yc.lines.append(StockRequestLine(hang_loai="vat_tu", hang_id=1, dvt="kg", sl_de_nghi=10, sl_duyet=8))
+        db.add(yc)
+        db.commit()
+        yid = yc.id
+    v = _mot("lap_phieu_kho", yid)
+    made = _get(client, n["truong"], f"/items/{v.id}/road")["source"]["made"]
+    assert (made["id"], made["kind"]) == (n["b"], "create") and made["at"]

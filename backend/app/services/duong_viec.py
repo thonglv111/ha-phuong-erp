@@ -29,6 +29,9 @@ def _nguoi_lap(db: Session, loai: str, nguon_id: int) -> tuple[int, str, object]
     if loai == "don_hang_ban":
         don = OrderRepository(db).get_by_id(nguon_id)
         return (don.ordered_by, "confirm", don.ordered_at) if don and don.ordered_by else None
+    if loai == "yeu_cau_kho":
+        yc = next(iter(PhanViecRepository(db).yeu_cau_kho([nguon_id])), None)
+        return (yc.nguoi_tao_id, "create", yc.created_at) if yc else None
     return None
 
 
