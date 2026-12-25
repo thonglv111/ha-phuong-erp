@@ -2,6 +2,8 @@
 lại, sửa giảm số xuất, khách trả hàng."""
 from __future__ import annotations
 
+import pytest
+
 from app.db import SessionLocal
 from app.models.delivery import (
     LG_DA_HUY, LG_GIAO_THIEU, LG_THANH_CONG, YC_DA_HUY, DeliveryRequest, DeliveryTrip,
@@ -383,3 +385,98 @@ def test_lan_xuat_cu_khong_co_cot_noi_giu_cach_cu(client, h):
     assert _da_giao(a, la) == 10
     with SessionLocal() as db:
         assert db.query(PhieuGiaoHang).count() == 0
+
+
+# --- Phiếu đổi cùng giao dịch với kho ------------------------------------------------------------
+
+def _hong(monkeypatch):
+    from app.services.phieu_giao_hang import kho
+
+    def no(*_a, **_k):
+        raise RuntimeError("khóa quá hạn")
+
+    monkeypatch.setattr(kho, "dong_bo", no)
+
+
+def _trang_thai_phieu_kho(client, h, vid: int) -> str:
+    return client.get(f"/api/kho/phieu/{vid}", headers=h).json()["trang_thai"]
+
+
+def test_cap_nhat_phieu_loi_thi_kho_khong_ghi_so(client, h, monkeypatch):
+    kh = _khach()
+    a, (la,) = _don(kh, ton=20)
+    p = _gui(client, h, kh, (a, la, 10))
+    rl = _dong_yc(p, a)
+    vid = _lap_phieu_kho(client, h, p, (rl, 10, None))
+    with monkeypatch.context() as m:
+        _hong(m)
+        r = _ghi_so(client, h, vid)
+        assert r.status_code == 400 and p["ma"] in r.json()["detail"], r.text
+    assert _trang_thai_phieu_kho(client, h, vid) == "draft" and _ton(rl) == 20
+    assert float(_dong_yc(p, a).sl_da_ung or 0) == 0 and _chuyen(p, a).trang_thai == "dang_chuan_bi"
+    assert _ghi_so(client, h, vid).status_code == 200
+    assert _da_giao(a, la) == 10 and _ton(rl) == 10
+
+
+@pytest.mark.parametrize("cach", ["huy_de_nghi", "huy_phieu_nhap"])
+def test_cap_nhat_phieu_loi_thi_kho_khong_huy(client, h, monkeypatch, cach):
+    kh = _khach()
+    a, (la,) = _don(kh)
+    p = _gui(client, h, kh, (a, la, 10))
+    vid = _lap_phieu_kho(client, h, p, (_dong_yc(p, a), 10, None))
+
+    def huy():
+        url = (f"/api/kho/de-nghi/{_yc(p).id}/huy-kho" if cach == "huy_de_nghi" else f"/api/kho/phieu/{vid}/huy")
+        return client.post(url, headers=h, json={"ly_do": "Het hang"})
+
+    with monkeypatch.context() as m:
+        _hong(m)
+        r = huy()
+        assert r.status_code == 400 and p["ma"] in r.json()["detail"], r.text
+    assert _yc(p).trang_thai != "cancelled" and _trang_thai_phieu_kho(client, h, vid) == "draft"
+    assert _xem(client, h, p)["trang_thai"] == "da_gui_kho"
+    assert huy().status_code == 200
+    assert _xem(client, h, p)["trang_thai"] == "da_huy" and _chuyen(p, a).trang_thai == LG_DA_HUY
+
+
+@pytest.mark.parametrize("cach", ["huy_de_nghi", "huy_phieu_nhap"])
+def test_kho_khong_nhan_hang_tra_thi_bao_nguoi_xin_va_so_tra_duoc_tro_lai(client, h, monkeypatch, cach):
+    from app.realtime import hub
+
+    kh = _khach()
+    a, (la,) = _don(kh)
+    p = _gui(client, h, kh, (a, la, 10))
+    _xuat(client, h, p, (a, 10))
+    assert _tra(client, h, p, a, 10).status_code == 200
+    assert _tra(client, h, p, a, 1).status_code == 400
+    nhan: list = []
+    monkeypatch.setattr(hub, "publish", lambda uid, su_kien: nhan.append((uid, su_kien)))
+    if cach == "huy_de_nghi":
+        _kho_huy(client, h, p, "NHAP")
+    else:
+        vid = _nhap_tra(client, h, p, a, 10)
+        r = client.post(f"/api/kho/phieu/{vid}/huy", headers=h, json={"ly_do": "Het hang"})
+        assert r.status_code == 200, r.text
+    nguoi = _yc(p, "NHAP").nguoi_tao_id
+    (tin,) = [s["message"] for uid, s in nhan
+              if uid == nguoi and "không nhận hàng trả" in str(s.get("message", ""))]
+    assert p["ma"] in tin and "Het hang" in tin
+    assert _da_giao(a, la) == 10 and _xem(client, h, p)["trang_thai"] == "da_gui_kho"
+    assert _tra(client, h, p, a, 10).status_code == 200
+
+
+def test_cap_nhat_phieu_loi_thi_kho_khong_nhap_hang_tra(client, h, monkeypatch):
+    kh = _khach()
+    a, (la,) = _don(kh, ton=20)
+    p = _gui(client, h, kh, (a, la, 10))
+    rl = _dong_yc(p, a)
+    _xuat(client, h, p, (a, 10))
+    assert _tra(client, h, p, a, 4).status_code == 200
+    vid = _nhap_tra(client, h, p, a, 4)
+    with monkeypatch.context() as m:
+        _hong(m)
+        r = _ghi_so(client, h, vid)
+        assert r.status_code == 400 and p["ma"] in r.json()["detail"], r.text
+    assert _trang_thai_phieu_kho(client, h, vid) == "draft" and _ton(rl) == 10 and _da_giao(a, la) == 10
+    assert _ghi_so(client, h, vid).status_code == 200
+    assert _da_giao(a, la) == 6 and _ton(rl) == 14

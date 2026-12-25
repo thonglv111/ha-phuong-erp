@@ -55,13 +55,6 @@ def bao_tai_xe_kho_lap_phieu(db, request_id: int | None, ma_phieu: str | None = 
         return
 
 
-def _phieu_giao_hang(db, req, *, actor) -> None:
-    """Đề nghị chung của một phiếu giao hàng: chuyến và lượt chốt theo từng đơn."""
-    from .phieu_giao_hang.kho import kho_doi
-
-    kho_doi(db, req, actor=actor)
-
-
 def kho_huy_hang_giao(db, request_id: int | None, *, actor) -> None:
     """Kho vừa huỷ đề nghị xuất của chuyến giao (huỷ yêu cầu, hoặc huỷ phiếu nháp cuối) ⇒ chuyến về
     "Đã lên kế hoạch" kèm lý do của kho, màn Giao hàng + tài xế được đẩy ngay (#32, 18/10/2026).
@@ -70,8 +63,7 @@ def kho_huy_hang_giao(db, request_id: int | None, *, actor) -> None:
         if not request_id:
             return
         req = db.get(StockRequest, int(request_id))
-        if req is not None and getattr(req, "phieu_giao_hang_id", None):
-            return _phieu_giao_hang(db, req, actor=actor)
+        # Đề nghị của phiếu giao hàng không có `delivery_trip_id`: phiếu đã đổi cùng giao dịch với kho.
         if req is None or not getattr(req, "delivery_trip_id", None):
             return
         from ..repositories.delivery_repo import DeliveryRepository
@@ -109,8 +101,6 @@ def kho_ghi_so_hang_giao(db, request_id: int | None, *, actor) -> None:
         if not request_id:
             return
         req = db.get(StockRequest, int(request_id))
-        if req is not None and getattr(req, "phieu_giao_hang_id", None):
-            return _phieu_giao_hang(db, req, actor=actor)
         if req is None or not getattr(req, "delivery_trip_id", None):
             return
         from ..repositories.delivery_repo import DeliveryRepository

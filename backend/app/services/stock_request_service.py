@@ -24,6 +24,7 @@ from ..models.stock_lot import (
     STOCK_OUT,
     STOCK_OVER,
 )
+from ..models.phieu_giao_hang import PGH_DA_HUY
 from ..models.stock_request import (
     PRIORITIES,
     PRIORITY_NORMAL,
@@ -642,15 +643,30 @@ class StockRequestService:
             self._notify(req, "Kho đã lập phiếu — đang chuẩn bị", bo_qua=nguoi_bam)
         return req
 
-    def cancel_by_kho(self, req: StockRequest, ly_do: str) -> StockRequest:
+    def cancel_by_kho(self, req: StockRequest, ly_do: str, *, actor=None) -> StockRequest:
         """Kho HỦY yêu cầu (hủy phiếu nháp, HOẶC quyết định không lập phiếu) — yêu cầu KẾT THÚC ở
         'Đã hủy' kèm lý do (KHÔNG trả về 'Chờ cấp', không cấp lại). Số đã cấp bởi phiếu ĐÃ GHI SỔ
         trước đó (nếu có) vẫn nằm ở kho — phiếu ghi sổ không đảo; yêu cầu vẫn đóng."""
+        # Đề nghị của phiếu giao hàng: phiếu đổi trong CÙNG lần commit, nên khóa trước khi đọc trạng thái.
+        phieu = None
+        if req.phieu_giao_hang_id:
+            from .phieu_giao_hang import kho as pgh
+
+            phieu = pgh.khoa_theo_de_nghi(self.requests.db, req.id)
+            self.requests.db.refresh(req)
         if req.trang_thai in (REQ_DONE, REQ_CANCELLED):
             raise StockRequestError("Yêu cầu đã kết thúc — không hủy được.")
         req.trang_thai = REQ_CANCELLED
         req.ly_do_huy = ly_do
+        da_huy_truoc = phieu is not None and phieu.trang_thai == PGH_DA_HUY
+        if phieu is not None and not da_huy_truoc:
+            try:
+                pgh.dong_bo_hoac_chan(self.requests.db, phieu, actor=actor, viec="hủy được đề nghị")
+            except pgh.LoiDongBoPhieu as e:
+                raise StockRequestError(str(e)) from None
         req = self.requests.save(req)  # save() tự cập nhật updated_at = mốc phản hồi cho badge người tạo
+        if phieu is not None:
+            pgh.bao_sau_commit(self.requests.db, req, phieu_da_huy_truoc=da_huy_truoc)
         self._notify(req, "Yêu cầu đã bị hủy")
         self._notif_nguoi_tao(req, loai="kho_huy", tieu_de="Yêu cầu đã bị hủy")
         return req

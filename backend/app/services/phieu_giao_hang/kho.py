@@ -8,6 +8,7 @@ thứ tự dòng hay theo mặt hàng.
 """
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -33,6 +34,8 @@ from ..hoa_don_ban.sua_xuat import so_khach_nhan_moi
 from ..stock_request_service import StockRequestService
 from ..thanh_pham_khai_bao import cum_ban
 from ..thuong_mai.luot_xuat import chot_da_xuat, tinh_so_thuc_va_gia_von
+
+logger = logging.getLogger(__name__)
 
 #: Chuyến đã chốt số khách nhận.
 _DA_CHOT = (LG_THANH_CONG, LG_GIAO_THIEU)
@@ -191,7 +194,7 @@ def kiem_sua_giam(db: Session, req, moi_theo_dong: dict[int, float], *, actor):
     """Kho sửa giảm phiếu xuất đã ghi sổ: kiểm số đã ghi hóa đơn (chưa ghi gì), trả hàm áp gọi sau khi
     phiếu kho đã sửa, cùng giao dịch."""
     repo = PhieuGiaoHangRepository(db)
-    phieu = repo.get(req.phieu_giao_hang_id, khoa=True)
+    phieu = khoa_theo_de_nghi(db, req.id)
     p = _Phieu(db, phieu)
     so = so_kho(repo.de_nghi_cua_phieu(phieu.id))
     dong = {d.id: d for d in phieu.dong}
@@ -203,7 +206,7 @@ def kiem_sua_giam(db: Session, req, moi_theo_dong: dict[int, float], *, actor):
                      s.ra - float(rl.sl_da_ung or 0) + moi_theo_dong[rl.id] - s.tra)
 
     def ap() -> int:
-        dong_bo(db, phieu, actor=actor)
+        dong_bo_hoac_chan(db, phieu, actor=actor, viec="sửa được số xuất")
         return phieu.dong[0].order_id
 
     return ap
@@ -213,7 +216,7 @@ def kiem_nhap_tra(db: Session, req, nhap: dict[int, float]) -> None:
     """Trước khi ghi sổ phiếu nhập khách trả: `nhap` = {dòng đề nghị: số trên phiếu kho}. Hóa đơn ghi
     trong lúc hàng chưa về thì chặn ở đây."""
     repo = PhieuGiaoHangRepository(db)
-    phieu = repo.get(req.phieu_giao_hang_id, khoa=True)
+    phieu = khoa_theo_de_nghi(db, req.id)
     p = _Phieu(db, phieu)
     so = so_kho(repo.de_nghi_cua_phieu(phieu.id))
     dong = {d.id: d for d in phieu.dong}
@@ -223,22 +226,61 @@ def kiem_nhap_tra(db: Session, req, nhap: dict[int, float]) -> None:
             kiem_hoa_don(p, dong[rl.phieu_giao_hang_dong_id], s.ra - s.tra - nhap[rl.id])
 
 
-def kho_doi(db: Session, req, *, actor) -> None:
-    """Kho vừa ghi sổ hay hủy một đề nghị của phiếu (đã commit phần của kho). Người gọi nuốt lỗi."""
+# --- Cùng giao dịch với sổ kho ----------------------------------------------------------------
+
+class LoiDongBoPhieu(Exception):
+    """Phiếu giao hàng không cập nhật được ⇒ kho không được ghi sổ / hủy."""
+
+
+def khoa_theo_de_nghi(db: Session, request_id: int | None) -> PhieuGiaoHang | None:
+    """Đề nghị của phiếu giao hàng thì khóa khách → phiếu → đề nghị, TRƯỚC khi đụng lô hay dòng đề nghị.
+
+    Không khóa chéo: gửi kho khóa khách → phiếu → kho, hủy phiếu khóa khách → phiếu → đề nghị, cùng một
+    chiều. Ghi sổ đã giữ dòng phiếu KHO trước đó, mà không đường nào giữ khách rồi mới xin dòng phiếu kho;
+    lập phiếu kho chỉ khóa đúng dòng đề nghị. Đề nghị khác trả None, không khóa gì."""
     repo = PhieuGiaoHangRepository(db)
-    # Hai lượt ghi sổ cùng phiếu xếp hàng ở đây, lượt sau tính trên số đã đủ.
-    StockRequestRepository(db).lock_for_update(req.id)
-    phieu = repo.get(req.phieu_giao_hang_id, khoa=True)
-    if phieu is None:
-        return
-    dong_bo(db, phieu, actor=actor)
-    db.commit()
-    if req.loai == "XUAT" and req.trang_thai == REQ_CANCELLED and phieu.nguoi_lap_id:
-        hub.publish(int(phieu.nguoi_lap_id), {
-            "type": "giao_hang_chuyen", "viec": "kho_huy",
-            "message": (f"Kho đã hủy đề nghị xuất {req.ma}, phiếu giao hàng {phieu.ma} đã hủy."
-                        if phieu.trang_thai == PGH_DA_HUY else
-                        f"Kho đã hủy phần còn lại của {req.ma}, phiếu giao hàng {phieu.ma} chốt theo số đã xuất."),
-        })
-    hub.gui({"type": "giao_hang_changed"}, quyen=hop(MAN_GIAO_HANG, MAN_BAN_HANG))
-    hub.gui({"type": "order_pending_changed"}, quyen=MAN_BAN_HANG)
+    ref = repo.phieu_cua_de_nghi(request_id) if request_id else None
+    if ref is None:
+        return None
+    repo.khoa_khach(ref[1])
+    phieu = repo.get(ref[0], khoa=True)
+    StockRequestRepository(db).lock_for_update(request_id)
+    return phieu
+
+
+def dong_bo_hoac_chan(db: Session, phieu: PhieuGiaoHang, *, actor, viec: str) -> None:
+    """`dong_bo` trong giao dịch của kho: hỏng thì rollback cả sổ kho và nói rõ (`LoiDongBoPhieu`)."""
+    ma = phieu.ma
+    try:
+        dong_bo(db, phieu, actor=actor)
+    except Exception:
+        logger.exception("Không cập nhật được phiếu giao hàng %s", ma)
+        db.rollback()
+        raise LoiDongBoPhieu(
+            f"Chưa cập nhật được phiếu giao hàng {ma} nên kho chưa {viec}. "
+            "Thử lại, vẫn lỗi thì báo quản trị.") from None
+
+
+def bao_sau_commit(db: Session, req, *, phieu_da_huy_truoc: bool = False) -> None:
+    """Đẩy realtime SAU commit. Chỉ báo, không ghi gì; hỏng thì ghi log."""
+    try:
+        phieu = PhieuGiaoHangRepository(db).get(req.phieu_giao_hang_id)
+        if phieu is None:
+            return
+        if req.trang_thai == REQ_CANCELLED and not phieu_da_huy_truoc:
+            ly_do = f" Lý do: {req.ly_do_huy}" if req.ly_do_huy else ""
+            if req.loai == "NHAP":
+                nguoi, tin = req.nguoi_tao_id, f"Kho không nhận hàng trả của phiếu {phieu.ma}.{ly_do}"
+            elif phieu.trang_thai == PGH_DA_HUY:
+                nguoi = phieu.nguoi_lap_id
+                tin = f"Kho đã hủy đề nghị xuất {req.ma}, phiếu giao hàng {phieu.ma} đã hủy.{ly_do}"
+            else:
+                nguoi = phieu.nguoi_lap_id
+                tin = (f"Kho đã hủy phần còn lại của {req.ma}, phiếu giao hàng {phieu.ma} chốt theo số "
+                       f"đã xuất.{ly_do}")
+            if nguoi:
+                hub.publish(int(nguoi), {"type": "giao_hang_chuyen", "viec": "kho_huy", "message": tin})
+        hub.gui({"type": "giao_hang_changed"}, quyen=hop(MAN_GIAO_HANG, MAN_BAN_HANG))
+        hub.gui({"type": "order_pending_changed"}, quyen=MAN_BAN_HANG)
+    except Exception:
+        logger.exception("Không báo được thay đổi của phiếu giao hàng từ đề nghị %s", req.id)

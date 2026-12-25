@@ -82,6 +82,14 @@ class PhieuGiaoHangRepository:
                 StockRequest.trang_thai.notin_([REQ_CANCELLED, REQ_REJECTED]))
             .order_by(StockRequest.id)).scalars())
 
+    def phieu_cua_de_nghi(self, request_id: int) -> tuple[int, int | None] | None:
+        """`(id phiếu, id khách)` của một đề nghị kho, đọc không nạp đề nghị."""
+        r = self.db.execute(
+            select(PhieuGiaoHang.id, PhieuGiaoHang.customer_id)
+            .join(StockRequest, StockRequest.phieu_giao_hang_id == PhieuGiaoHang.id)
+            .where(StockRequest.id == request_id)).first()
+        return (r[0], r[1]) if r else None
+
     def de_nghi_cua_phieu(self, phieu_id: int) -> list[StockRequest]:
         """Mọi đề nghị kho của phiếu (xuất và nhập trả), kể cả đã hủy: phần đã xuất vẫn là đã xuất."""
         return list(self.db.execute(
