@@ -77,6 +77,7 @@ export function PayablesDrawer({
   len,
   xuong,
   onClose,
+  onMoDonMua,
   onChanged,
 }: {
   supplierId: number;
@@ -95,6 +96,7 @@ export function PayablesDrawer({
   len?: () => void;
   xuong?: () => void;
   onClose: () => void;
+  onMoDonMua?: (code: string) => void;
   onChanged: () => void;
 }) {
   const { token } = useAuth();
@@ -189,12 +191,8 @@ export function PayablesDrawer({
     setChon(new Set());
   };
 
-  const moDon = quyen.xemDonMua
-    ? (code: string) => {
-        onClose();
-        navigate("ke-toan-don-mua-hang", { focusRequestCode: code });
-      }
-    : undefined;
+  // Đơn mua mở chồng ngay trên ngăn này, chỉ xem — đóng là về lại đúng nhà cung cấp.
+  const moDon = quyen.xemDonMua ? onMoDonMua : undefined;
   const moHoaDon = quyen.xemHoaDonMua
     ? (ma: string) => {
         onClose();

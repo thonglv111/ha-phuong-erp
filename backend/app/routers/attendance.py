@@ -96,6 +96,8 @@ from ..schemas.attendance import (
     WorkShiftOut,
     WorkShiftsOut,
 )
+from ..services.duyet import may as duyet_may
+from ..services.duyet.loai._don_nhan_su import duoc_xem
 from ..services.bang_cong_excel import MEDIA_XLSX, loc_nhan_vien, xuat_bang_cong
 from ..services.rbac_service import AuthorizationService
 from ..services.app_cham_cong import MIME_APK, doc_thong_tin_app, doc_van_tay_header
@@ -463,7 +465,8 @@ def notify_summary(svc: Service, authz: Authz, user: SelfUser) -> AttendanceNoti
     cho = (svc.may_cham_cho_duyet(scope=_scope_for(authz, user), actor=user)
            if authz.can(user, MODULE, "approve_devices") else 0)
     return AttendanceNotifyOut(unseen_shift_changes=svc.unseen_shift_changes(user=user),
-                               may_cham_cho_duyet=cho)
+                               may_cham_cho_duyet=cho,
+                               chinh_cong_cho_toi=duyet_may.so_viec_cho_toi(svc.employees.db, "chinh_cong", user.id))
 
 
 # --- work locations (HR) ----------------------------------------------------
@@ -1092,14 +1095,6 @@ def _notify_adjust_pending() -> None:
     hub.gui({"type": "adjust_pending_changed"}, quyen=MAN_NHAN_SU)
 
 
-def _notify_adjust_decision(svc, data: dict, decision: str) -> None:
-    emp = svc.employees.get_by_id(int(data.get("employee_id") or 0))
-    if emp is not None and emp.user_id is not None:
-        hub.publish(emp.user_id, {"type": "adjust_decision", "decision": decision,
-                                  "code": data.get("work_date")})
-    _notify_adjust_pending()
-
-
 @router.post("/me/adjust-request", response_model=AdjustRequestOut)
 def create_adjust_request(body: RequestAdjustIn, svc: Service, user: SelfWriter) -> AdjustRequestOut:
     try:
@@ -1174,6 +1169,15 @@ def loc_adjust_requests(
             svc.lua_chon_requests(truong, scope=_scope_for(authz, user), actor=user)]
 
 
+@router.get("/adjust-requests/{request_id:int}", response_model=AdjustRequestOut)
+def get_adjust_request(request_id: int, svc: Service, user: SelfUser) -> AdjustRequestOut:
+    """Một yêu cầu cho ngăn chi tiết (mở từ Hộp thư, Công việc, hay bấm dòng): người giữ việc cũng xem được."""
+    r = svc.mot_request(request_id) if duoc_xem(svc.employees.db, user, "chinh_cong", request_id) else None
+    if r is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy yêu cầu.")
+    return AdjustRequestOut(**r)
+
+
 @router.post("/adjust-requests/{request_id}/approve", response_model=AdjustRequestOut)
 def approve_adjust_request(
     request_id: int,
@@ -1188,7 +1192,6 @@ def approve_adjust_request(
                                    next_day=body.next_day)
     except AttendanceError as exc:
         _raise(exc)
-    _notify_adjust_decision(svc, data, "approved")
     return AdjustRequestOut(**data)
 
 
@@ -1204,7 +1207,6 @@ def reject_adjust_request(
         data = svc.reject_request(actor=user, scope=_scope_for(authz, user), request_id=request_id, note=body.note)
     except AttendanceError as exc:
         _raise(exc)
-    _notify_adjust_decision(svc, data, "rejected")
     return AdjustRequestOut(**data)
 
 
@@ -1251,6 +1253,14 @@ def list_devices(
                       dem_theo_tab=dem)
 
 
+@router.get("/devices/{device_id:int}", response_model=DeviceOut)
+def get_device(device_id: int, svc: Service, user: SelfUser) -> DeviceOut:
+    r = svc.may.mot(device_id, user) if duoc_xem(svc.employees.db, user, "may_cham_cong", device_id) else None
+    if r is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy máy chấm công.")
+    return DeviceOut(**r)
+
+
 @router.post("/devices/{device_id}/approve", response_model=DeviceOut)
 def approve_device(
     device_id: int, svc: Service, authz: Authz,
@@ -1260,7 +1270,6 @@ def approve_device(
         dev, emp = svc.may.duyet(actor=user, scope=_scope_for(authz, user), device_id=device_id)
     except AttendanceError as exc:
         _raise(exc)
-    _notify_device_decision(emp, "approved")
     return DeviceOut(**svc.may.ket_qua(dev, emp))
 
 
@@ -1274,7 +1283,6 @@ def reject_device(
                                    note=body.note)
     except AttendanceError as exc:
         _raise(exc)
-    _notify_device_decision(emp, "rejected", dev.decision_note)
     return DeviceOut(**svc.may.ket_qua(dev, emp))
 
 

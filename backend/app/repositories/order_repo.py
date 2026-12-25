@@ -298,6 +298,38 @@ class OrderRepository:
             return owner.department_id in dept_subtree_ids(self.db, actor.department_id)
         raise ValueError(f"Unknown scope: {scope!r}")
 
+    def loai_don(self, ids) -> dict[int, str]:
+        return dict(self.db.execute(select(Order.id, Order.source_type).where(Order.id.in_(ids))).all())
+
+    def id_trong_pham_vi(self, ids, *, scope: str, actor) -> set[int]:
+        """Bản theo lô của `can_access`."""
+        q = select(Order.id).where(Order.id.in_(ids))
+        dk = self._scope_condition(scope=scope, actor=actor)
+        return set(self.db.scalars(q if dk is None else q.where(dk)))
+
+    def dieu_kien_pham_vi(self, *, scope: str, actor):
+        """Điều kiện WHERE trên `Order` của một phạm vi (None = thấy hết), cho truy vấn ở bảng khác."""
+        return self._scope_condition(scope=scope, actor=actor)
+
+    def da_chot_trong_pham_vi(self, *, scope: str, actor, khach_id: int | None = None,
+                              q: str | None = None) -> list[Order]:
+        """Đơn đã chốt trong phạm vi, mới trước — nguồn của hộp "Lấy từ đơn bán" ở phiếu giao hàng."""
+        stmt = (select(Order).options(selectinload(Order.lines))
+                .where(Order.status == STATUS_ORDERED, Order.customer_id.is_not(None))
+                .order_by(Order.id.desc()))
+        cond = self._scope_condition(scope=scope, actor=actor)
+        if cond is not None:
+            stmt = stmt.where(cond)
+        if khach_id:
+            stmt = stmt.where(Order.customer_id == khach_id)
+        if (q or "").strip():
+            mau = f"%{q.strip()}%"
+            stmt = stmt.where(or_(Order.order_no.ilike(mau), Order.customer_po_no.ilike(mau)))
+        return list(self.db.execute(stmt).scalars().all())
+
+    def get_line(self, line_id: int) -> OrderLine | None:
+        return self.db.get(OrderLine, line_id)
+
     def drafts_in_scope(self, *, scope: str, actor) -> list[Order]:
         """Đơn còn NHÁP trong phạm vi — nuôi badge 'việc chờ TÔI' (tập nháp nhỏ, bounded)."""
         stmt = select(Order).where(Order.status == "draft")
@@ -956,6 +988,17 @@ class OrderRepository:
         return out
 
     # V5: Σ cọc đã thu chuyển sang AccountingRepository.received_deposit_sum (cọc = PaymentReceipt).
+
+    @staticmethod
+    def cau_khoa_bao_gia(quotation_id: int):
+        from ..models.quotation import Quote
+
+        return select(Quote.id).where(Quote.id == quotation_id).with_for_update()
+
+    def khoa_bao_gia(self, quotation_id: int) -> None:
+        """Giữ dòng báo giá tới lúc ghi xong đơn: hai người (hai thẻ) cùng lập thì người sau đợi rồi thấy đơn
+        của người trước. SQLite không khóa dòng (nó ghi tuần tự)."""
+        self.db.execute(self.cau_khoa_bao_gia(quotation_id))
 
     def active_order_for_quotation(self, quotation_id: int) -> Order | None:
         """Đơn CHƯA hủy đang tham chiếu báo giá này (guard 1 báo giá → 1 đơn)."""

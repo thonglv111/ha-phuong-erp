@@ -4,12 +4,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, X } from "lucide-react";
 
-import { duyetApi, type FlowVersionRow, type LogLine, type VersionDetail } from "../../../api/duyet";
+import { duyetApi, type FlowVersionRow, type LocNhatKy, type LogLine, type NguoiChon, type VersionDetail } from "../../../api/duyet";
+import { ChonNgay } from "../../../components/ChonNgay";
 import { EmptyState } from "../../../components/EmptyState";
 import { Select } from "../../../components/Select";
 import {
   diffFlows, mergeFlows, type ChangeOp, type FlowChange, type FlowGraph,
 } from "../../../lib/so-do-duyet/index.ts";
+import { ChonNguoi } from "../ChonNguoi";
 import { Chip, ngayGio, useTai } from "../chung";
 import type { NguCanh } from "./BangCauHinh";
 import { taoMoTa, type TenGoi } from "./chu";
@@ -24,8 +26,18 @@ const ngayDay = (d: Date) => `${THU[d.getDay()]}, ${hai(d.getDate())}/${hai(d.ge
 const gioPhut = (d: Date) => `${hai(d.getHours())}:${hai(d.getMinutes())}`;
 const khong = () => {};
 
-type Loc = "tat-ca" | "ban" | "bat-tat";
-const LOC: [Loc, string][] = [["tat-ca", "Tất cả"], ["ban", "Bản luồng"], ["bat-tat", "Bật tắt"]];
+// Bản gốc còn loại "Tham số"; bên mình không ghi nhật ký tham số nên không bày lựa chọn luôn rỗng.
+type Loai = "" | "flow" | "active";
+const LOAI: [Loai, string][] = [["", "Tất cả"], ["flow", "Bản luồng"], ["active", "Bật tắt"]];
+interface Bo { loai: Loai; nguoi: NguoiChon | null; tu: string; den: string }
+const BO_TRONG: Bo = { loai: "", nguoi: null, tu: "", den: "" };
+/** Chỉ gửi ô đã chọn; máy chủ lọc rồi mới cắt trang. */
+const thamSo = (b: Bo): Omit<LocNhatKy, "cursor"> => ({
+  ...(b.loai ? { kinds: b.loai } : {}),
+  ...(b.nguoi ? { actorId: b.nguoi.id } : {}),
+  ...(b.tu ? { from: b.tu } : {}),
+  ...(b.den ? { to: b.den } : {}),
+});
 
 export function NhatKy({ nc, onDung }: { nc: NguCanh; onDung: () => void }) {
   const { token, loai } = nc;
@@ -33,31 +45,42 @@ export function NhatKy({ nc, onDung }: { nc: NguCanh; onDung: () => void }) {
   const [tiep, setTiep] = useState<string | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const [dangNap, setDangNap] = useState(false);
-  const [loc, setLoc] = useState<Loc>("tat-ca");
+  const [bo, setBo] = useState<Bo>(BO_TRONG);
   const [ban, setBan] = useState<number | null>(null);
   const [so, setSo] = useState<number | null>(null);
+  // Đổi bộ lọc liên tiếp: chỉ nhận câu trả lời của lần hỏi cuối.
+  const lan = useRef(0);
+  const moSan = useRef(false);
 
   const nap = (cursor?: string) => {
+    const toi = ++lan.current;
     setDangNap(true);
     setLoi(null);
-    duyetApi.log(token, loai, cursor).then(
+    duyetApi.log(token, loai, cursor, thamSo(bo)).then(
       (trang) => {
+        if (toi !== lan.current) return;
         setDong((cu) => (cursor ? [...(cu ?? []), ...trang.data] : trang.data));
         setTiep(trang.meta.nextCursor);
         setDangNap(false);
-        // Màn rộng mở sẵn bản đang dùng để khỏi thấy nửa trang trống.
-        if (!cursor && window.innerWidth >= 1024) {
-          setBan(trang.data.find((l) => l.kind === "flowVersion")?.version ?? null);
+        // Màn rộng mở sẵn bản đang dùng để khỏi thấy nửa trang trống (chỉ lần mở tab).
+        if (!moSan.current) {
+          moSan.current = true;
+          if (window.innerWidth >= 1024) setBan(trang.data.find((l) => l.kind === "flowVersion")?.version ?? null);
         }
       },
-      (e: unknown) => { setLoi(e instanceof Error && e.message ? e.message : "Không tải được nhật ký."); setDangNap(false); },
+      (e: unknown) => {
+        if (toi !== lan.current) return;
+        setLoi(e instanceof Error && e.message ? e.message : "Không tải được nhật ký.");
+        setDangNap(false);
+      },
     );
   };
-  useEffect(() => { nap(); }, [token, loai]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { nap(); }, [token, loai, bo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dangLoc = Object.keys(thamSo(bo)).length > 0;
 
   if (loi && !dong) return <EmptyState trangThai="loi" loi={loi} onThuLai={() => nap()} />;
   if (!dong) return <EmptyState trangThai="dang-tai" nhanTai="Đang tải nhật ký" />;
-  if (!dong.length) {
+  if (!dong.length && !dangLoc && !dangNap) {
     return (
       <EmptyState trangThai="rong" title="Chưa có bản nào được lưu"
         sub="Lịch sử thay đổi hiện ở đây sau khi lưu bản đầu tiên."
@@ -65,9 +88,8 @@ export function NhatKy({ nc, onDung }: { nc: NguCanh; onDung: () => void }) {
     );
   }
 
-  const thay = dong.filter((l) => loc === "tat-ca" || (loc === "ban" ? l.kind === "flowVersion" : l.kind === "flowActive"));
   const nhom: { khoa: string; dong: LogLine[] }[] = [];
-  for (const l of thay) {
+  for (const l of dong) {
     const khoa = ngayDay(new Date(l.at));
     const cuoi = nhom.at(-1);
     if (cuoi?.khoa === khoa) cuoi.dong.push(l);
@@ -100,14 +122,25 @@ export function NhatKy({ nc, onDung }: { nc: NguCanh; onDung: () => void }) {
   return (
     <div className={`qtl__nk${ban ? " co-ban" : ""}`}>
       <aside aria-label="Các lần thay đổi">
-        <div className="qtl__nk-loc" role="group" aria-label="Loại thay đổi">
-          {LOC.map(([id, ten]) => (
-            <button key={id} type="button" className={`seg${loc === id ? " is-on" : ""}`} aria-pressed={loc === id}
-              onClick={() => setLoc(id)}>{ten}</button>
-          ))}
+        <div className="qtl__nk-bo">
+          <div className="qtl__nk-loc" role="group" aria-label="Loại thay đổi">
+            {LOAI.map(([id, ten]) => (
+              <button key={id} type="button" className={`seg${bo.loai === id ? " is-on" : ""}`} aria-pressed={bo.loai === id}
+                onClick={() => setBo((cu) => ({ ...cu, loai: id }))}>{ten}</button>
+            ))}
+          </div>
+          <ChonNguoi token={token} nhan="Người thay đổi" goiY="Người thay đổi" value={bo.nguoi}
+            onChange={(n) => setBo((cu) => ({ ...cu, nguoi: n }))} />
+          <div className="qtl__nk-ky">
+            <ChonNgay aria-label="Từ ngày" placeholder="Từ ngày" value={bo.tu} max={bo.den || undefined}
+              onChange={(v) => setBo((cu) => ({ ...cu, tu: v }))} />
+            <ChonNgay aria-label="Đến ngày" placeholder="Đến ngày" value={bo.den} min={bo.tu || undefined}
+              onChange={(v) => setBo((cu) => ({ ...cu, den: v }))} />
+          </div>
+          {dangLoc && <button type="button" className="qtl__nk-xoa" onClick={() => setBo(BO_TRONG)}>Xóa lọc</button>}
         </div>
-        <div className="qtl__nk-ds">
-          {!thay.length && <p className="qtl__phu qtl__nk-trong">Không có thay đổi nào khớp bộ lọc.</p>}
+        <div className="qtl__nk-ds" aria-busy={dangNap}>
+          {!dong.length && !dangNap && <p className="qtl__phu qtl__nk-trong">Không có thay đổi nào khớp bộ lọc.</p>}
           {nhom.map((n) => (
             <section key={n.khoa} aria-label={n.khoa}>
               <h3>{n.khoa}</h3>
@@ -142,7 +175,7 @@ function CauThayDoi({ c, nc, version, graph }: { c: FlowChange; nc: NguCanh; ver
   const tai = useTai<VersionDetail>(!graph && canSoDo(c) ? `ban:${nc.loai}:${can}` : null,
     () => duyetApi.version(nc.token, nc.loai, can));
   const ke = keTheoNhanh(c, graph ?? tai.data?.graph, nc.truong, nc.ten);
-  if (!ke) return <>{cauThayDoi(c, nc.truong)}</>;
+  if (!ke) return <>{cauThayDoi(c, nc.truong, nc.ket)}</>;
   return (
     <>
       {ke.dau}
@@ -254,7 +287,7 @@ function Ban({ nc, version, soVoi, onSo, onDong }: {
                 </div>
               )}
               <div ref={khung} className="qtl__ban-so">
-                <SoDo graph={graph!} issues={[]} moTa={taoMoTa(graph!, nc.truong, ten, nc.giu)} chon={chon}
+                <SoDo graph={graph!} issues={[]} moTa={taoMoTa(graph!, nc.truong, ten, nc.giu, nc.ket)} chon={chon}
                   sua={KHONG_SUA} dau={cap ? dauSo : undefined} tuChoiCua={null}
                   zoom={window.innerWidth >= 1024 ? 0.9 : 0.7} chiXem onChon={setChon} onRe={khong} />
               </div>

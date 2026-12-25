@@ -106,12 +106,13 @@ const KY = { tu: "2026-10-01", den: "2026-10-31" };
 const navigate = vi.fn();
 const onChanged = vi.fn();
 const onClose = vi.fn();
+const onMoDonMua = vi.fn();
 
 function ve(eventTick = 0, bucket: "all" | "overdue" | "paid" = "all", tuoi: { khoa: string; nhan: string } | null = null) {
   return (
     <PayablesDrawer supplierId={7} supplierName="Giấy Bình Minh" ma="NCC007" bucket={bucket} tuoi={tuoi} ky={KY} eventTick={eventTick}
       quyen={{ lap: true, xemDonMua: true, xemNcc: true, xemPhieuChi: true }}
-      navigate={navigate} onClose={onClose} onChanged={onChanged} />
+      navigate={navigate} onClose={onClose} onChanged={onChanged} onMoDonMua={onMoDonMua} />
   );
 }
 
@@ -192,7 +193,7 @@ describe("PayablesDrawer — NPT-2", () => {
     expect(ngan.textContent).not.toMatch(/[·•]/);
     expect(ngan.textContent).not.toMatch(/\d, đã trừ|, còn dư/);
     await userEvent.click(within(nhom).getByRole("button", { name: "PMH-0012" }));
-    expect(navigate).toHaveBeenCalledWith("ke-toan-don-mua-hang", { focusRequestCode: "PMH-0012" });
+    expect(onMoDonMua).toHaveBeenCalledWith("PMH-0012");
   });
 
   it("tick dòng nhóm chọn cả đơn (chọn một phần thì ô nhóm gạch ngang); bỏ tick nhóm bỏ cả đơn", async () => {
@@ -345,7 +346,7 @@ describe("PayablesDrawer — NPT-2", () => {
       expect(tong).toBe(9);
     }
     await userEvent.click(screen.getByRole("button", { name: "PMH-0015 đợt 1" }));
-    expect(navigate).toHaveBeenCalledWith("ke-toan-don-mua-hang", { focusRequestCode: "PMH-0015" });
+    expect(onMoDonMua).toHaveBeenCalledWith("PMH-0015");
     expect(screen.getByText("Số dư = mình còn nợ nhà cung cấp")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "PC-0090" }));
     expect(navigate).toHaveBeenCalledWith("ke-toan-phieu-chi", { focusVoucherQuery: "PC-0090" });

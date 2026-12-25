@@ -4,7 +4,7 @@
 //     thị (5.581.563 + 6.401.851 = 11.983.414 mà tổng ghi 11.983.415).
 // #12 màn chi tiết đang mở không tự đổi khi bên kia duyệt/từ chối — chỉ danh sách nghe `eventTick`.
 // #13 khách chốt một phần mà tổng vẫn cộng cả dòng khách không lấy.
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { congTongBaoGia, dongDuocCong } from "./bao-gia-tong";
@@ -112,5 +112,25 @@ describe("Chi tiết báo giá: lượt nạp về muộn không đè lượt m�
     traLuotDau({ ...chiTiet("draft"), code: "BG26-CU" });
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryAllByText(/BG26-CU/)).toHaveLength(0);
+  });
+});
+
+describe("Lịch sử phiên bản", () => {
+  // Mã của một phiên bản KHÔNG phải mã báo giá: lấy nó đi tải là mở nhầm báo giá của khách khác.
+  it("bấm dòng phiên bản cũ không tải báo giá nào khác", async () => {
+    get.mockReset();
+    get.mockResolvedValue({
+      ...chiTiet("draft"), version: 2,
+      versions: [
+        { id: 3, version: 1, status: "draft", change_reason: "Bản đầu", created_at: "2026-10-18T00:00:00Z" },
+        { id: 5, version: 2, status: "draft", change_reason: "Sửa giá", created_at: "2026-10-19T00:00:00Z" },
+      ],
+    });
+    const p = { quotationId: 7, statuses: [], onClose: () => {}, onChanged: () => {} };
+    render(<QuotationDetailView {...p} eventTick={0} />);
+    fireEvent.click(await screen.findByText("Bản đầu"));
+    fireEvent.click(screen.getAllByText("Sửa giá")[0]);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(get.mock.calls.map((c) => c[1])).toEqual([7]);
   });
 });

@@ -18,7 +18,7 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | 2 | Bước duyệt chọn được theo vai, và thiết lập được tổ trưởng chỉ duyệt tổ mình | A, B | | |
 | 3 | Hộp thư: một chỗ nhận mọi thông báo | C | | |
 | 4 | Công việc, tab Duyệt: một chỗ duyệt mọi loại đơn | C | | |
-| 5 | Công việc, Việc của tôi và Việc phòng | I, J | | |
+| 5 | Công việc, Việc của tôi và việc theo vai làm cho xong hết, rồi ẩn phần Trưởng phòng chia việc | I, J | | |
 | 6 | Tab Quy trình trong ngăn chứng từ | K | | |
 | 7 | Không có tab Chứng từ và tab Bình luận | K, G | | |
 | 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | | |
@@ -52,6 +52,8 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | 13 | "kỹ thuật sẽ bấm xuất hàng, và phải có cái quyền đó nữa", sửa lại tối 24/12: "cái này là trợ lý bấm" | **Trợ lý** bấm Xuất hàng, có ô quyền riêng; không phải Kỹ thuật | 14 |
 | 14 | "kinh doanh chỉ thao tác bên đơn hàng bán lúc nó ở trạng thái nháp thôi" | Đơn hết nháp thì Kinh doanh chỉ xem | 14 |
 | 15 | "bên in hà phương thì đừng có cho tồn kho âm ở thời điểm hiện tại" | Không cho xuất quá tồn ở Hà Phương | 15 |
+| 17 | 25/12: "ủa, tôi đâu cần logic nhận , chia việc giống qt đâu ?" | Bỏ tự sinh việc theo vai, trưởng phòng chia, ai rảnh thì nhận, trả lại việc, tab Việc theo vai, tab Phân việc, dải việc trên phiếu. Đè lên cách hiểu ở dòng 5 | 5 |
+| 18 | 25/12, ngay sau dòng 17: "mà thôi không phải gỡ, cứ làm hết đi rồi ẩn phần Trưởng phòng chia việc cũng được" | THAY dòng 17. Không gỡ gì, làm tiếp I và J tới đạt. Bước cuối của J: ẩn (không xóa mã) cách nhận "Trưởng phòng chia", nút Chọn người, giao từng món, dải số việc từng người; còn "Ai rảnh thì nhận" và "Luôn giao một người" | 5 |
 | 16 | "làm xong hết mục tiêu thì bạn check và sửa lại ma trận phân quyền lần nữa" | Bước cuối, cả hai bản | 17 |
 
 Làm cho cả Sao Việt Nhật và In Hà Phương.
@@ -88,4 +90,8 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
 - Gỡ dữ liệu giả `frontend/src/pages/quy-trinh-duyet/__thu__/` và cờ `VITE_DUYET_THU`.
 - Các gói D, E, F: mỗi loại chứng từ tự viết `doc_dong` không khóa, `khoa_nhieu` và `doc_nhieu` đọc theo lô, khai `trang_thai()` để tab Trạng thái không trống.
 - Tài liệu hướng dẫn của cả hai bản sửa cùng lượt với chức năng.
+- 25/12, chủ hỏi: "tài liệu phần chấm công sao không liên quan gì với khuôn mặt vậy hả". Cuốn Nhân sự và lương chỉ có hai câu, phần đủ nằm ở cuốn Cấu
+  hình mục `nhan-su-anh-cham-cong`. Đã đề xuất thêm cho nhân viên (cách chụp) và cho Nhân sự (lọc, so ảnh, thu hồi) kèm ảnh; chủ bảo "chỉnh đi chứ",
+  đã thêm mục 2.2 và 4.2 ngày 25/12.
 - Chờ chủ cho phép: đẩy lên, kể cả bản sửa CI `dec7a228` của Hà Phương; bật ô Xuất hàng cho vai Trợ lý trên bản thử.
+- 25/12, chủ dặn: "phần nhập PO không phải bắt buộc nữa nhé". Chốt đơn hàng bán không đòi số PO khách, cả hai bản; ngày giao cam kết vẫn bắt buộc.

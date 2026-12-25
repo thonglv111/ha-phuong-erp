@@ -89,7 +89,7 @@
 {\tieude\small\color{xamchu} ERP Sao Việt Nhật}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn cấu hình hệ thống}\par\vspace{4pt}
 {\small Phòng ban, phân quyền, tài khoản, danh mục dùng chung và danh mục của từng phòng}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 24/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 25/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu này gom mọi việc khai báo ban đầu của phần mềm vào một chỗ. Người làm là quản trị phần mềm và người
@@ -272,6 +272,27 @@ khách. Cấu hình đang dùng ở Phòng Kinh Doanh:
 \end{itemize}
 
 Khách nào cũng phải có \oo{NV phụ trách}. Khách bỏ trống ô này thì chỉ người để \oo{Tất cả} mới thấy.
+
+\Needspace*{16\baselineskip}
+\subsection{Việc vai này nhận}\label{phan-quyen-viec}
+
+\begin{boicanh}
+Chứng từ trước xong thì việc lập chứng từ sau tới người nhận, ví dụ khách chốt báo giá thì có việc
+\oo{Lập đơn hàng bán}. Khối này khai vai nào nhận việc nào, nằm ngay dưới ma trận quyền.
+\end{boicanh}
+
+\rong[0.74\linewidth]{21b-viec-vai-nhan.png}
+
+\so{1} Gạt công tắc ở việc muốn giao cho vai. Vai phải có quyền thêm ở màn tương ứng, thiếu thì bấm lưu sẽ
+bị báo. Mỗi việc chỉ một vai nhận, việc đang thuộc vai khác thì có dòng ghi tên vai đó.
+
+\so{2} Chọn cách nhận: \oo{Người chia việc giao}, \oo{Ai rảnh thì nhận} hoặc \oo{Luôn giao một người} rồi chọn
+người. Người chia việc là trưởng phòng.
+
+\so{3} Bấm \oo{Lưu thay đổi}.
+
+Bật tắt từng việc, đặt hạn chia và hạn làm (tính bằng giờ, để trống là không nhắc) thì vào
+\duong{Quy trình duyệt > tab Phân việc}. Ở đó cũng khai được vai nhận và cách nhận.
 
 \subsection{Nhóm dùng chung}\label{phan-quyen-nhom}
 
@@ -1335,9 +1356,11 @@ bật thì chỉ thấy giá vốn tổng. Có \oo{Thao tác} thì ô này tự 
 \rong[0.7\linewidth]{72-quyen-bao-gia.png}
 
 \oo{Báo giá in ấn}: \oo{Thao tác} gồm tạo, sửa, gửi khách, ghi kết quả, huỷ, tải PDF. \oo{Duyệt báo giá}
-dành cho người duyệt (thường là giám đốc): cho phép duyệt hoặc từ chối báo giá Sale trình lên. Ở Sao Việt Nhật báo
-giá nào cũng phải được duyệt thì mới in và gửi khách được, và người duyệt chỉ duyệt được báo giá của Sale nằm trong
-phạm vi xem của vai. Báo giá từ 1 tỷ trở lên (trước VAT), bán dưới giá vốn, hoặc chiết khấu, biên lợi nhuận, kê ngoài rào của
+dành cho người duyệt (thường là giám đốc). Ai duyệt báo giá do \duong{Quản lý hệ thống > Quy trình duyệt} quyết
+định: luồng ban đầu có một bước gồm những vai đang có ô này, vai phạm vi \oo{Cả phòng} chỉ nhận báo giá của phòng
+mình. Bật hay tắt ô về sau không tự đổi luồng đã có, muốn đổi người duyệt thì sửa luồng \oo{Báo giá} ở đó. Đơn mua
+hàng cũng vậy, luồng ban đầu lấy những vai có ô duyệt đơn mua của phân hệ Kế toán. Ở Sao Việt Nhật báo
+giá nào cũng phải được duyệt thì mới in và gửi khách được. Báo giá từ 1 tỷ trở lên (trước VAT), bán dưới giá vốn, hoặc chiết khấu, biên lợi nhuận, kê ngoài rào của
 khách là báo giá đặc thù, màn báo giá ghi rõ lý do cho người duyệt cân nhắc. \oo{Tạo đơn hàng} là ô chung với \oo{Thao tác} của dòng
 Đơn hàng bán: bật một chỗ thì chỗ kia bật theo.
 
@@ -1397,7 +1420,7 @@ từ MISA nhập ở màn \oo{Báo cáo công nợ}, nút \oo{Nhập số dư MI
 
 \begin{boicanh}
 Khách mới tạo chưa có hạn mức và rào giá. Người có quyền \oo{Thiết lập chính sách tài chính} (thường là trưởng
-phòng hoặc kế toán) đặt cho từng khách. Rào giá quyết định báo giá nào phải trình duyệt.
+phòng hoặc kế toán) đặt cho từng khách. Rào giá quyết định báo giá nào là báo giá đặc thù.
 \end{boicanh}
 
 \rong[0.7\linewidth]{77-kh-taichinh.png}
@@ -1411,7 +1434,7 @@ Mở hồ sơ khách, tab \oo{Tổng quan}, kéo xuống cuối: \so{1} thẻ \o
 ngày thì khoản nợ tính là quá hạn.
 
 \so{3} \oo{Rào giá khi báo giá}: khoảng \oo{Từ} đến \oo{Đến} của \oo{Chiết khấu cho phép}, \oo{Biên lợi nhuận trên giá
-vốn}, \oo{Kê cho phép}. Báo giá ra ngoài khoảng thì phải trình duyệt. Để trống một đầu là không giới hạn đầu đó.
+vốn}, \oo{Kê cho phép}. Báo giá ra ngoài khoảng là báo giá đặc thù, người duyệt thấy rõ lý do. Để trống một đầu là không giới hạn đầu đó.
 
 \oo{Thuế TNDN trên kê}: phần trăm giữ lại để nộp thuế, chi khách phần còn lại.
 

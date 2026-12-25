@@ -53,6 +53,10 @@ def kenh_to(department_id: int) -> str:
 
 # Tin của quy trình duyệt luôn đích danh nên không gắn ô quyền của màn nào (không nằm trong KENH).
 KENH_DUYET = "duyet"
+# Tin phân việc, cũng đích danh.
+KENH_VIEC = "phan_viec"
+# Đuôi `source_code` của dòng chỉ để bật chấm đỏ menu: chuông và Hộp thư không hiện.
+DUOI_CHI_CHAM = "#cham"
 
 
 def _chay_sau_commit(session: Session) -> None:
@@ -97,7 +101,7 @@ def bao_nhieu(db: Session, *, kenh: str, dong: list[dict]) -> None:
 def kenh_hop_le(kenh: str) -> bool:
     from .quyen_ke_hoach import la_khoa_ke_hoach
 
-    if kenh in KENH or kenh == KENH_DUYET:
+    if kenh in KENH or kenh in (KENH_DUYET, KENH_VIEC):
         return True
     if la_khoa_ke_hoach(kenh):  # mục Kế hoạch của một bộ phận (08/11/2026)
         return True

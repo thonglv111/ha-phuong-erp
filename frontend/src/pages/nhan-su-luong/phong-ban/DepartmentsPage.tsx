@@ -18,6 +18,9 @@ import {
 } from "../../../api/client";
 import { useAuth } from "../../../auth/useAuth";
 import { useCan, useReloadPermissions, useTat, useTenNhomNhanSu } from "../../../auth/permissions";
+import { KhoiPhanViec } from "../../../components/phan-viec/KhoiPhanViec";
+import { usePhanViec } from "../../../components/phan-viec/usePhanViec";
+import { chanRoiTrang, useChanRoiTrang } from "../../../lib/chanRoiTrang";
 import { NhanBanVaiTroModal } from "./NhanBanVaiTroModal";
 import {
   PanelChonMot,
@@ -1304,6 +1307,15 @@ export function DepartmentsPage({
     }
   }
 
+  // Việc vai đang mở nhận: cùng khối với tab Phân việc ở Quy trình duyệt, lưu chung nút Lưu của ngăn.
+  const xemPhanViec = can("quy_trinh_duyet", "read");
+  const suaPhanViec = can("quy_trinh_duyet", "update");
+  const phanViec = usePhanViec(token, xemPhanViec && editRoleOpen, false);
+  const chanRoiVai = useChanRoiTrang(editRoleOpen && phanViec.doi, () => window.history.back(), phanViec.boSua);
+  const roiVai = (tiep: () => void) => {
+    if (!chanRoiTrang(tiep)) tiep();
+  };
+
   // Bỏ chọn vai trò đang xem (đóng panel quyền inline).
   function closeEditRole() {
     if (editRoleBusy || editRoleDeleting) return;
@@ -1347,6 +1359,9 @@ export function DepartmentsPage({
         reloadPermissions();
       }
       if (selectedId != null) setRoles(await api.rbac.roles(token, selectedId));
+      // Việc vai này nhận lưu sau quyền: máy chủ chỉ cho giao việc cho vai đã lập được chứng từ. Lưu không
+      // được thì giữ ngăn mở, câu lỗi nằm ngay ở khối việc.
+      if (!(await phanViec.luu())) return;
       setEditRoleOpen(false);
       setEditRoleId(null);
     } catch (err) {
@@ -2131,7 +2146,7 @@ export function DepartmentsPage({
                     role="tab"
                     aria-selected={activeTab === t.key}
                     className={`rdx-drawer__tab${activeTab === t.key ? " is-active" : ""}`}
-                    onClick={() => setActiveTab(t.key)}
+                    onClick={() => roiVai(() => setActiveTab(t.key))}
                   >
                     {t.label}
                     {t.count !== undefined && (
@@ -2566,6 +2581,8 @@ export function DepartmentsPage({
                   </div>
                 )}
 
+                <DiscardChangesDialog open={chanRoiVai.dangHoi} onDiscard={chanRoiVai.roi} onKeepEditing={chanRoiVai.oLai} />
+
                 {/* ── TAB: Vai trò & Quyền ──────────────────────────── */}
                 {activeTab === "roles" && (
                   <div className="rdx-tab">
@@ -2612,7 +2629,7 @@ export function DepartmentsPage({
                               className={`rdx-rolechip${isSel ? " is-active" : ""}`}
                               aria-pressed={isSel}
                               onClick={() =>
-                                isSel ? closeEditRole() : openEditRole(r)
+                                roiVai(() => (isSel ? closeEditRole() : openEditRole(r)))
                               }
                             >
                               {chipInner}
@@ -2656,7 +2673,7 @@ export function DepartmentsPage({
                             className="rdx-drawer__close"
                             aria-label="Bỏ chọn vai trò"
                             disabled={editRoleBusy || editRoleDeleting}
-                            onClick={closeEditRole}
+                            onClick={() => roiVai(closeEditRole)}
                           >
                             <Icon name="x" size={16} />
                           </button>
@@ -2673,6 +2690,13 @@ export function DepartmentsPage({
                             onScope={scopeEditRole}
                             readOnly={!canManagePerms}
                           />
+                        )}
+
+                        {xemPhanViec && (
+                          <>
+                            <p className="eyebrow depts__matrix-label">Việc vai này nhận</p>
+                            <KhoiPhanViec pv={phanViec} vaiId={editRoleId} khoa={!suaPhanViec} />
+                          </>
                         )}
 
                         {editRoleError && (

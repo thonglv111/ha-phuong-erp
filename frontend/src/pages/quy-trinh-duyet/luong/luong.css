@@ -54,6 +54,7 @@
 .qtl__lop { position: absolute; }
 .qtl__gop { position: absolute; height: 2px; border-radius: 2px; background: var(--rule); }
 .qtl__gop.is-sang { background: var(--rust); }
+.qtl__gop.is-mo { opacity: 0.5; }
 .qtl__dau-luong, .qtl__cuoi, .qtl__bi-tu-choi {
   position: absolute; color: var(--ash-2); font-size: 12px;
 }
@@ -137,6 +138,7 @@ button.qtl__tu-choi:hover { text-decoration: underline; }
 .qtl__seg { display: flex; flex-wrap: wrap; gap: 8px; }
 .qtl__seg .seg { border: 1px solid var(--rule); background: var(--canvas); }
 .qtl__seg .seg.is-active { border-color: var(--rust); background: var(--paper); color: var(--rust); }
+.qtl__seg--doc { display: grid; }
 .qtl__hang-nguon { display: flex; align-items: flex-start; gap: 4px; }
 .qtl__nguon { display: grid; flex: 1; gap: 8px; min-width: 0; }
 .qtl__o-chon { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; cursor: pointer; }
@@ -271,7 +273,12 @@ button.qtl__tu-choi:hover { text-decoration: underline; }
 .qtl__nk-loc { display: flex; flex-wrap: wrap; gap: 8px; }
 .qtl__nk-loc .seg { border: 1px solid var(--rule); background: var(--canvas); }
 .qtl__nk-loc .seg.is-on { border-color: var(--ink); }
-.qtl__nk > aside > .qtl__nk-loc { padding: 8px 16px; border-bottom: 1px solid var(--rule-soft); }
+.qtl__nk-bo { display: grid; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--rule-soft); }
+.qtl__nk-bo .sel, .qtl__nk-bo .sel__trigger { width: 100%; }
+.qtl__nk-ky { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+/* Điện thoại chữ trong ô to hơn: hai ô ngày cạnh nhau cắt mất số cuối của năm. */
+@media (max-width: 640px) { .qtl__nk-ky { grid-template-columns: minmax(0, 1fr); } }
+.qtl__nk-xoa { justify-self: start; padding: 2px 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink); text-decoration: underline; cursor: pointer; }
 .qtl__nk-ds { overflow: auto; flex: 1; }
 .qtl__nk-ds h3 { margin: 0; padding: 18px 16px 6px; font-size: 12px; font-weight: 400; color: var(--ash-2); background: var(--canvas); }
 .qtl__nk-ds > .btn { margin: 12px 16px; }
@@ -321,7 +328,6 @@ li.is-doi { color: var(--tt-vang-fg); }
 @media (max-width: 767px) {
   .qtl__tt-so { display: none; }
 }
-.qtl__ban-doi li button { vertical-align: top; }
 .qtd--luong, .qtd--luong > *, .qtl__nk > *, .qtl__ban > * { min-width: 0; }
 /* CSS chung bật wrap cho `main` ở màn hẹp; ở cột dọc thì wrap làm con rộng theo nội dung và tràn ngang. */
 .shell__content .qtd--luong { flex-wrap: nowrap; }
@@ -348,11 +354,11 @@ li.is-doi { color: var(--tt-vang-fg); }
   .qtl__khung { width: 100% !important; }
   .qtd__so-do { max-height: none; }
   /* Đang thử: danh sách ở trên tô đường đi, ô thử ở dưới, cùng nhìn thấy. */
-  .qtl__than.dang-thu { flex-direction: column; }
   /* Lúc thử, đầu trang nhường chỗ cho đường đi. */
   .qtd--luong:has(.dang-thu) > .qtl__dau, .qtd--luong:has(.dang-thu) > .qtl__muc { display: none; }
-  .qtl__than.dang-thu .qtl__vung { flex: 1 1 45%; min-height: 0; }
-  .qtl__than.dang-thu .qtl__ben { position: static; flex: 0 0 55%; width: auto; max-height: none; border-radius: 0; box-shadow: 0 -1px 0 var(--rule); }
+  /* Tấm thử chạm đáy như các tấm khác; sơ đồ chừa đúng phần bị tấm che (64px là thanh dưới). */
+  .qtl__than.dang-thu .qtl__vung { margin-bottom: calc(55dvh - 64px); }
+  .qtl__than.dang-thu .qtl__ben { height: 55dvh; max-height: 55dvh; padding-bottom: env(safe-area-inset-bottom); }
   .shell__content .qtd--luong .qtl__ben .btn, .shell__content .qtd--luong .qtl__ben .input, .shell__content .qtd--luong .qtl__ben .sel__trigger, .shell__content .qtd--luong .qtl__ben .qtl__nut-chu { min-height: 44px; }
 }
 
@@ -360,3 +366,4 @@ li.is-doi { color: var(--tt-vang-fg); }
 @media (max-width: 639px) {
   .qtl__menu { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto !important; max-width: none; max-height: 70dvh; overflow-y: auto; border-radius: 12px 12px 0 0; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
 }
+.qtd-canh { margin: 0; color: var(--tt-cam-fg); }

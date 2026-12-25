@@ -127,12 +127,9 @@ class QuotationRepository:
             ).scalars()
         )
 
-    def create_approval(self, **fields) -> QuoteApproval:
-        row = QuoteApproval(**fields)
-        self.db.add(row)
-        self.db.commit()
-        self.db.refresh(row)
-        return row
+    def add_approval(self, **fields) -> None:
+        """Không commit: đi chung giao dịch của bộ máy duyệt."""
+        self.db.add(QuoteApproval(**fields))
 
     def cua_phieu(self, phieu_tinh_gia_id: int) -> Quote | None:
         """Báo giá DUY NHẤT của một phiếu tính giá, mọi trạng thái (1 phiếu ↔ 1 báo giá, mg 0365)."""
@@ -198,16 +195,6 @@ class QuotationRepository:
             return chu.in_(dept_sales)
         raise ValueError(f"Unknown scope: {scope!r}")
 
-    def count_pending_approval(self, *, scope: str, actor) -> int:
-        """Số báo giá đang 'Chờ duyệt' TRONG PHẠM VI của người duyệt (badge nav 'chờ tôi duyệt')."""
-        stmt = select(func.count()).select_from(Quote).where(
-            Quote.status == STATUS_PENDING_APPROVAL
-        )
-        cond = self._scope_condition(scope=scope, actor=actor)
-        if cond is not None:
-            stmt = stmt.where(cond)
-        return int(self.db.execute(stmt).scalar_one())
-
     # --- Real-time "gửi duyệt": quyết định GĐ chưa xem phía Sale ---------------
     _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
@@ -235,6 +222,12 @@ class QuotationRepository:
             .values(decision_seen_at=datetime.now(timezone.utc))
         )
         self.db.commit()
+
+    def id_trong_pham_vi(self, ids, *, scope: str, actor) -> set[int]:
+        """Bản theo lô của `can_access`."""
+        q = select(Quote.id).where(Quote.id.in_(ids))
+        dk = self._dk_pham_vi(scope=scope, actor=actor)
+        return set(self.db.scalars(q if dk is None else q.where(dk)))
 
     def can_access(self, *, quote: Quote, scope: str, actor) -> bool:
         if scope == SCOPE_ALL:

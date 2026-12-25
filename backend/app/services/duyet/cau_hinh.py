@@ -4,7 +4,9 @@ Hình dạng trả về theo `frontend/src/api/duyet.ts`. Không hàm nào tự 
 """
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping
+from datetime import date, datetime
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -14,8 +16,9 @@ from ...models.user import User
 from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.duyet_repo import DuyetRepository
 from . import so_do, so_sanh
-from .chung import bay_gio, dong_con_tro, iso, loai_cua, loai_dang_bat, ma_so, xem_duoc
-from .dang_ky import BanGhiDuyet, LoaiDuyet, LoiDuyet
+from .che import truong_ra
+from .chung import GIO_VN, bay_gio, dong_con_tro, iso, loai_cua, loai_dang_bat, ma_so, utc, xem_duoc
+from .dang_ky import BanGhiDuyet, LoaiDuyet, LoiDuyet, gia_tri_du
 from .nguon import ToChuc
 
 SO_DO_TRONG = {"schema": 2, "nodes": [{"id": "start", "kind": "start", "next": "end"}, {"id": "end", "kind": "end"}]}
@@ -44,38 +47,65 @@ def _vai(repo: DuyetRepository, to_chuc: ToChuc) -> dict[str, dict]:
     return vai
 
 
+def _ten_cho_bang(who: list[dict], loai: LoaiDuyet, to_chuc: ToChuc, vai: dict[str, dict],
+                  ten_phong: dict[int, str]) -> dict:
+    """Tên mà cột "Ai duyệt" cần, lấy từ những gì đã đọc theo lô cho cả bảng. Mã không có trong này là vai,
+    người hay đơn vị không còn."""
+    ma_vai = {str(s[k]) for s in who for k in ("role", "alsoRole") if s.get(k)}
+    trung = Counter(v["name"] for v in vai.values())
+    nguoi = {str(i) for s in who for i in s.get("userIds", [])}
+    phong = {str(s["unitId"]) for s in who if s.get("unitId")}
+    o = {s["field"] for s in who if s.get("field")}
+    return {
+        # Nhiều phòng đặt vai trùng tên thì kèm tên phòng, như trên thẻ bước.
+        "roles": {i: {"name": f"{v['name']} ({v['unit']})" if trung[v["name"]] > 1 else v["name"], "total": v["total"]}
+                  for i in sorted(ma_vai) if (v := vai.get(i))},
+        "users": {i: to_chuc.ten(int(i)) for i in sorted(nguoi) if i.isdigit() and to_chuc.con_lam(int(i))},
+        "units": {i: ten_phong[int(i)] for i in sorted(phong) if i.isdigit() and int(i) in ten_phong},
+        "fields": [{"name": t.ten, "title": t.nhan} for t in loai.cac_truong() if t.ten in o] if o else [],
+    }
+
+
 def _tom_tat_luong(do_: Mapping, loai: LoaiDuyet) -> dict:
     theo_ma = {n["id"]: n for n in do_["nodes"]}
     re = next((n for n in do_["nodes"] if n["kind"] in ("condition", "parallel")), None)
-    ra = {"kind": "none", "titles": [], "field": None, "fieldTitle": None, "branches": 0}
+    ra = {"kind": "none", "chain": [], "field": None, "fieldTitle": None, "branches": 0}
     if re:
         ra["kind"], ra["branches"] = "branched", len(re["branches"])
         truong = re.get("rule", {}).get("field")
         ra["field"] = truong
-        ra["fieldTitle"] = next((t.nhan for t in loai.truong if t.ten == truong), None)
+        ra["fieldTitle"] = next((t.nhan for t in loai.cac_truong() if t.ten == truong), None)
         return ra
     ma = theo_ma["start"]["next"]
     while theo_ma[ma]["kind"] == "step":
         ra["kind"] = "chain"
-        ra["titles"].append(theo_ma[ma]["title"])
+        ra["chain"].append({"title": theo_ma[ma]["title"], "who": theo_ma[ma].get("who", [])})
         ma = theo_ma[ma]["next"]
     return ra
+
+
+TEN_PHAN_HE = {"ban_hang": "Bán hàng", "mua_hang": "Mua hàng", "nhan_su": "Nhân sự"}
 
 
 def danh_sach_loai(db: Session) -> list[dict]:
     """Số câu đọc không đổi theo số loại: một câu lấy mọi luồng, tổ chức đọc một lần."""
     repo = DuyetRepository(db)
     luong = repo.cac_luong()
-    vai = _vai(repo, ToChuc(repo, bay_gio())) if luong else {}
+    to_chuc = ToChuc(repo, bay_gio())
+    vai = _vai(repo, to_chuc) if luong else {}
+    ten_phong = {i: t for i, t, _c, _h in repo.cay_phong()} if luong else {}
     ra = []
     for loai in sorted(loai_dang_bat().values(), key=lambda x: (x.phan_he, x.ten)):
-        dong = {"type": loai.khoa, "title": loai.ten, "subsystem": loai.phan_he, "flow": None}
+        dong = {"type": loai.khoa, "title": loai.ten, "subsystem": TEN_PHAN_HE.get(loai.phan_he, loai.phan_he), "flow": None,
+                "onEnd": {"short": loai.ket_tu_choi[0], "sentence": loai.ket_tu_choi[1]}}
         co, ban = luong.get(loai.khoa, (None, None))
         if ban is not None:
-            loi = so_do.kiem_so_do(ban.so_do, loai.truong, vai)
+            loi = so_do.kiem_so_do(ban.so_do, loai.cac_truong(), vai)
+            tom = _tom_tat_luong(ban.so_do, loai)
+            tom["names"] = _ten_cho_bang([s for b in tom["chain"] for s in b["who"]], loai, to_chuc, vai, ten_phong)
             dong["flow"] = {
                 "active": co.bat, "version": ban.so_ban, "steps": len(_buoc(ban.so_do)),
-                "summary": _tom_tat_luong(ban.so_do, loai),
+                "summary": tom,
                 "issues": {"errors": sum(x["level"] == "error" for x in loi),
                            "warnings": sum(x["level"] == "warning" for x in loi)},
                 "savedAt": iso(ban.luu_luc),
@@ -88,7 +118,7 @@ def _tham_chieu(do_: Mapping, loai: LoaiDuyet, to_chuc: ToChuc, ten_phong: dict[
     """Tên người và phòng mà sơ đồ nhắc tới, để màn hiện tên mà không cần quyền Phòng ban."""
     nguoi: set[str] = set()
     phong: set[str] = set()
-    kieu = {t.ten: t.ref for t in loai.truong}
+    kieu = {t.ten: t.ref for t in loai.cac_truong()}
 
     def gia_tri(truong: str, v) -> None:
         dich = {"user": nguoi, "unit": phong}.get(kieu.get(truong))
@@ -120,12 +150,12 @@ def luong(db: Session, khoa: str) -> dict:
                 "refs": {"users": {}, "units": {}}}
     vai = _vai(repo, ToChuc(repo, bay_gio()))
     return {"flowId": str(co.id), "version": ban.so_ban, "active": co.bat, "graph": ban.so_do,
-            "issues": so_do.kiem_so_do(ban.so_do, loai.truong, vai), "refs": _refs(repo, ban.so_do, loai)}
+            "issues": so_do.kiem_so_do(ban.so_do, loai.cac_truong(), vai), "refs": _refs(repo, ban.so_do, loai)}
 
 
 def _chuan_hoa(dinh_nghia, loai: LoaiDuyet) -> dict:
     try:
-        return so_do.chuan_hoa(dinh_nghia, loai.truong)
+        return so_do.chuan_hoa(dinh_nghia, loai.cac_truong())
     except so_do.LoiSoDo as e:
         raise LoiDuyet("FLOW_INVALID", str(e), issues=[
             {"code": "shape", "level": "error", "message": str(e), "params": {"field": e.field}}]) from e
@@ -143,22 +173,25 @@ def luu_luong(db: Session, khoa: str, *, actor: User, dinh_nghia, bat: bool | No
     moi = None
     if dinh_nghia is not None:
         moi = _chuan_hoa(dinh_nghia, loai)
-        loi = so_do.kiem_so_do(moi, loai.truong, _vai(repo, ToChuc(repo, bay_gio())))
+        loi = so_do.kiem_so_do(moi, loai.cac_truong(), _vai(repo, ToChuc(repo, bay_gio())))
         if not so_do.luu_duoc(loi):
             raise LoiDuyet("FLOW_INVALID", "Luồng còn lỗi nên chưa lưu được.", issues=loi)
     nhat_ky = AuditLogRepository(db)
+    luc = bay_gio()  # một lần lưu một mốc giờ: tab Nhật ký xếp theo giờ rồi mới theo loại dòng
     try:
         if co is None:
             co = repo.them(DuyetLuong(loai=khoa, bat=True if bat is None else bat, ban_hien_tai=0))
             moi = moi or SO_DO_TRONG
         elif bat is not None and bat != co.bat:
             co.bat = bat
-            repo.them(DuyetNhatKyLuong(luong_id=co.id, viec="bat", gia_tri="1" if bat else "0", nguoi_id=actor.id))
+            repo.them(DuyetNhatKyLuong(luong_id=co.id, viec="bat", gia_tri="1" if bat else "0", nguoi_id=actor.id,
+                                     luc=luc))
             nhat_ky.create(actor_user_id=actor.id, action="duyet_luong_bat", target=f"duyet_luong:{co.id}",
                            detail=f"{loai.ten}: {'bật' if bat else 'tắt'} duyệt", commit=False)
         if moi is not None:
             co.ban_hien_tai += 1
-            repo.them(DuyetLuongBan(luong_id=co.id, so_ban=co.ban_hien_tai, so_do=moi, nguoi_luu_id=actor.id))
+            repo.them(DuyetLuongBan(luong_id=co.id, so_ban=co.ban_hien_tai, so_do=moi, nguoi_luu_id=actor.id,
+                                   luu_luc=luc))
             nhat_ky.create(actor_user_id=actor.id, action="duyet_luong_sua", target=f"duyet_luong:{co.id}",
                            detail=f"{loai.ten}: bản {co.ban_hien_tai}", commit=False)
         db.flush()
@@ -168,21 +201,11 @@ def luu_luong(db: Session, khoa: str, *, actor: User, dinh_nghia, bat: bool | No
 
 
 def truong(khoa: str) -> list[dict]:
-    ra = []
-    for t in loai_cua(khoa).truong:
-        dong = {"name": t.ten, "title": t.nhan, "kind": "danh_muc" if t.danh_muc else t.kieu}
-        if ref := ("danh_muc" if t.danh_muc else t.ref):
-            dong["ref"] = ref
-        if t.tien:
-            dong["money"] = True
-        if t.lua_chon:
-            dong["options"] = [{"value": v, "title": nhan} for v, nhan in t.lua_chon]
-        ra.append(dong)
-    return ra
+    return truong_ra(loai_cua(khoa))
 
 
 def lua_chon(db: Session, khoa: str, ten: str, tim: str, ids: str | None) -> list[dict]:
-    t = next((t for t in loai_cua(khoa).truong if t.ten == ten and t.danh_muc), None)
+    t = next((t for t in loai_cua(khoa).cac_truong() if t.ten == ten and t.danh_muc), None)
     if t is None:
         raise LoiDuyet("FIELD_NOT_FOUND", "Trường này không chọn từ danh mục.", 404)
     ds = t.danh_muc(db, tim.strip(), [x for x in (ids or "").split(",") if x] or None)
@@ -258,7 +281,16 @@ def mot_phien_ban(db: Session, khoa: str, so: int) -> dict:
             "refs": _refs(repo, b.so_do, loai)}
 
 
-def nhat_ky(db: Session, khoa: str, con_tro: str | None, limit: int) -> dict:
+#: `kinds` của nhật ký → loại dòng. SVN chưa ghi nhật ký tham số nên `parameters` không có dòng nào.
+_LOAI_DONG = {"flow": "flowVersion", "active": "flowActive", "parameters": "parameters"}
+
+
+def nhat_ky(db: Session, khoa: str, con_tro: str | None, limit: int, *, nguoi_id: str | None = None,
+            tu: date | None = None, den: date | None = None, cac_loai: str | None = None) -> dict:
+    """Lọc theo người làm, ngày giờ Việt Nam (tính cả hai đầu) và loại dòng, rồi mới cắt trang."""
+    chon = [k for k in (cac_loai or "").split(",") if k]
+    if any(k not in _LOAI_DONG for k in chon):
+        raise LoiDuyet("INVALID_KINDS", "Loại dòng nhật ký không hợp lệ.", 400)
     repo = DuyetRepository(db)
     co, ds = _cac_ban(repo, khoa)
     to_chuc = ToChuc(repo, bay_gio())
@@ -266,16 +298,26 @@ def nhat_ky(db: Session, khoa: str, con_tro: str | None, limit: int) -> dict:
     def nguoi(uid: int | None) -> dict | None:
         return None if uid is None else {"id": str(uid), "name": to_chuc.ten(uid)}
 
-    dong = [(b.luu_luc, 0, b.id, {
+    # Cùng giờ (một lần lưu) thì bản mới đứng trên dòng bật, tắt.
+    dong = [(b.luu_luc, 1, b.id, {
         "id": f"v{b.so_ban}", "kind": "flowVersion", "at": iso(b.luu_luc), "actor": nguoi(b.nguoi_luu_id),
         "version": b.so_ban, "current": b.so_ban == co.ban_hien_tai, "steps": len(_buoc(b.so_do)),
         **({"first": True} if b.so_ban == 1 else {}),
     }) for b in ds]
-    dong += [(k.luc, 1, k.id, {
+    dong += [(k.luc, 0, k.id, {
         "id": f"a{k.id}", "kind": "flowActive", "at": iso(k.luc), "actor": nguoi(k.nguoi_id),
         "active": k.gia_tri == "1",
     }) for k in (repo.nhat_ky(co.id) if co else [])]
     ra = [x[3] for x in sorted(dong, key=lambda x: (x[0], x[1], x[2]), reverse=True)]
+    if chon:
+        ra = [x for x in ra if x["kind"] in {_LOAI_DONG[k] for k in chon}]
+    if nguoi_id:
+        ra = [x for x in ra if x["actor"] and x["actor"]["id"] == nguoi_id]
+    if tu or den:
+        def ngay(x: dict) -> date:
+            return utc(datetime.fromisoformat(x["at"])).astimezone(GIO_VN).date()
+
+        ra = [x for x in ra if (not tu or ngay(x) >= tu) and (not den or ngay(x) <= den)]
     bat_dau = next((i + 1 for i, x in enumerate(ra) if x["id"] == con_tro), 0)
     limit = max(1, min(limit, 100))
     trang = ra[bat_dau:bat_dau + limit]
@@ -295,8 +337,17 @@ def phieu_mau(db: Session, khoa: str, user: User, limit: int) -> list[dict]:
     # Lấy dư rồi mới lọc theo quyền xem, để người xem được ít loại chứng từ vẫn có đủ phiếu mẫu.
     mau = loai.mau_thu(db, 50)
     duoc = xem_duoc(db, user, loai, [int(m["id"]) for m in mau])
-    return [{**m, "values": {k: v for k, v in m["values"].items() if k not in an}} if "values" in m else m
-            for m in mau if int(m["id"]) in duoc][:max(1, min(limit, 20))]
+    chon = [m for m in mau if int(m["id"]) in duoc][:max(1, min(limit, 20))]
+    return [_kem_gia_tri(db, loai, user, m, an) for m in chon]
+
+
+def _kem_gia_tri(db: Session, loai, user: User, mau: dict, an: set[str]) -> dict:
+    """Loại có giá trị tính nặng thì `mau_thu` để trống, chỉ đọc cho đúng những dòng được trả."""
+    if "values" not in mau:
+        obj = loai.doc_dong(db, int(mau["id"]))
+        an = loai.truong_an_cua(db, user, obj)
+        mau = {**mau, "values": loai.doc(db, obj).gia_tri}
+    return {**mau, "values": {k: v for k, v in mau["values"].items() if k not in an}}
 
 
 def trang_thai(khoa: str) -> dict:
@@ -306,7 +357,7 @@ def trang_thai(khoa: str) -> dict:
 def goi_y(db: Session, khoa: str) -> list[dict]:
     loai, repo = loai_cua(khoa), DuyetRepository(db)
     ra: list[dict] = [{"id": "one"}, {"id": "two"}]
-    so = [t for t in loai.truong if t.kieu in ("decimal", "integer")]
+    so = [t for t in loai.cac_truong() if t.kieu in ("decimal", "integer")]
     if so:
         t = next((t for t in so if t.ten == loai.truong_tien), so[0])
         ra.append({"id": "ranges", "field": t.ten, "bound": 20_000_000 if t.tien else 10})
@@ -359,19 +410,22 @@ def thu(db: Session, khoa: str, user: User, *, dinh_nghia, gia_tri: dict, ban_gh
     else:
         ban = repo.cac_luong().get(khoa, (None, None))[1]
         do_ = ban.so_do if ban else SO_DO_TRONG
-    bg = None
+    bg = obj = None
     if ban_ghi_id:
         ma = ma_so(ban_ghi_id, "DOCUMENT_NOT_FOUND", "Không tìm thấy chứng từ.")
-        bg = loai.doc_nhieu(db, sorted(xem_duoc(db, user, loai, [ma]))).get(ma)
+        obj = loai.doc_dong(db, ma) if ma in xem_duoc(db, user, loai, [ma]) else None
+        bg = None if obj is None else loai.doc(db, obj)
         if bg is None:
             raise LoiDuyet("DOCUMENT_NOT_FOUND", "Không tìm thấy chứng từ.", 404)
     nhap = {**(bg.gia_tri if bg else {}), **gia_tri}
     # Đơn vị gốc: trường đơn vị người gọi nhập thử, không thì của chứng từ, không thì của chính mình.
-    phong = next((nhap[t.ten] for t in loai.truong if t.ref == "unit" and gia_tri.get(t.ten)), None)
+    phong = next((nhap[t.ten] for t in loai.cac_truong() if t.ref == "unit" and gia_tri.get(t.ten)), None)
     phong = int(phong) if str(phong or "").isdigit() else (bg.phong_id if bg else user.department_id)
     chu = (bg.dung_ten_id or bg.nguoi_lap_id) if bg else user.id
     bg = BanGhiDuyet(gia_tri=nhap, so=bg.so if bg else None, nguoi_lap_id=chu, dung_ten_id=None,
                      phong_id=phong, doi_tac=None, so_tien=None)
+    bg = gia_tri_du(bg, chu)
+    nhap = bg.gia_tri
     to_chuc = ToChuc(repo, bay_gio())
     duong = so_do.duong_di(do_, nhap, to_chuc.trong_phong)
 
@@ -390,7 +444,7 @@ def thu(db: Session, khoa: str, user: User, *, dinh_nghia, gia_tri: dict, ban_gh
             nhan = to_chuc.nguoi_nhan_uy_quyen(khoa, u, chu)
             cac.append({**nguoi(u), **({"delegate": nguoi(nhan)} if nhan else {})})
         members.append(cac)
-    an = loai.truong_an(db, user)
+    an = loai.truong_an(db, user) if obj is None else loai.truong_an_cua(db, user, obj)
     duong_ve = duong["route"]
     refused = duong.get("refused")
     return {

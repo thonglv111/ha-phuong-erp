@@ -36,6 +36,9 @@ import { PhieuXuatBanHangPrint } from "./giao-hang/phieu-giao-hang";
 import { DepositReceiptDialog } from "./ke-toan/phieu-thu/modals/DepositReceiptDialog";
 import { TraLaiTienKhachModal } from "./ke-toan/phieu-chi/modals/TraLaiTienKhachModal";
 import { batTatRongHet, docDoRong, ghiDoRong } from "./ke-toan/shared/doRongNgan";
+import { DaiViec, NutTraViec, useViecTrenPhieu } from "../components/phan-viec/DaiViec";
+import { donCuaViec } from "../components/phan-viec/donCuaViec";
+import { nhacHopThu } from "../lib/demHopThu";
 import { LOC_DH_TRONG, locDHLenUrl, locDHTuUrl, thamSoLocDH, useDieuKienDonHang, type LocDonHang } from "./loc-kinh-doanh/dieu-kien-don-hang";
 import { ThanhLoc } from "./thanh-loc/ThanhLoc";
 import { dkTheoTab } from "./thanh-loc/thanh-loc";
@@ -156,10 +159,12 @@ interface Props {
   loai?: LoaiDon;
   /** Mở thẳng trang Tạo đơn thương mại điền sẵn từ báo giá thương mại khách đã đồng ý (id báo giá). */
   taoTuBaoGia?: number | null;
+  /** Mở từ một việc "Lập đơn hàng bán": mở thẳng đơn nháp của báo giá ấy, kèm dải việc. */
+  viecId?: number | null;
 }
 
-export function DonHangBanPage({ navigate, openOrderId, eventTick, loai, taoTuBaoGia }: Props) {
-  const { token } = useAuth();
+export function DonHangBanPage({ navigate, openOrderId, eventTick, loai, taoTuBaoGia, viecId }: Props) {
+  const { token, user } = useAuth();
   const can = useCan();
   const tat = useTat();
   // Bản cài tách hai loại: mỗi màn chỉ một loại đơn, đi ô quyền riêng của loại đó.
@@ -203,6 +208,7 @@ export function DonHangBanPage({ navigate, openOrderId, eventTick, loai, taoTuBa
   const khoaMan = loaiMan === "thuong_mai" ? "don-hang-thuong-mai" : "don-hang-ban";
   const anSan = [...(coCachGiao ? ["po"] : []), ...(coLienHe ? ["lien_he"] : [])];
   const luoi = useCauHinhLuoi(khoaMan, anSan.length ? anSan : undefined);
+  const viec = useViecTrenPhieu(token, khoaMan, viecId);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   // `/enums` không còn được nạp ở đây: nó chỉ phục vụ hộp thoại tạo đơn (đã xoá). Nhãn trạng thái
@@ -276,7 +282,7 @@ export function DonHangBanPage({ navigate, openOrderId, eventTick, loai, taoTuBa
   function openDetail(id: number, dong?: OrderRow) {
     if (!token) return;
     napTruocTienDo(token, id, !!dong && dong.status !== "draft");
-    napTruocNganDon(token, id, dong);
+    napTruocNganDon(token, id, dong, can("san_xuat", "read"));
     api.orders.get(token, id).then(setSelected).catch((e) => setErr(String(e?.message ?? e)));
   }
 
@@ -285,6 +291,28 @@ export function DonHangBanPage({ navigate, openOrderId, eventTick, loai, taoTuBa
     if (token && openOrderId) openDetail(openOrderId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, openOrderId]);
+
+  // Làm việc được giao: đơn đang dở của báo giá thì mở lại, chưa có thì lập (đơn nháp điền sẵn từ báo giá).
+  // Ref chặn lập hai lần; tải lại trang thì đơn nháp đã có nên chỉ mở.
+  const daLapViec = useRef<number | null>(null);
+  const duViec = viec.du;
+  useEffect(() => {
+    if (!token || !duViec || daLapViec.current === duViec.item.id) return;
+    const { item, actions } = duViec;
+    if (item.source.type !== "bao_gia" || !actions.create || item.status !== "assigned") return;
+    daLapViec.current = item.id;
+    donCuaViec(token, duViec)
+      .then(({ id, moi }) => { openDetail(id); if (moi) { load(); nhacHopThu(); } })
+      .catch((e) => { setErr(String(e?.message ?? e)); nhacHopThu(); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, duViec]);
+  // Đơn đang mở là đơn của việc: dải việc nằm trong ngăn, không thì nằm trên danh sách.
+  const viecTrongNgan = !!duViec && !!selected && selected.quotation_id === duViec.item.source.id;
+  const roiViec = () => { setSelected(null); viec.bo(); navigate?.("cong-viec"); };
+  const daiViec = <DaiViec viec={viec} toiId={user?.id ?? null} onMo={navigate} />;
+  const nutTra = token && duViec?.actions.giveBack
+    ? <div className="dv-chan"><NutTraViec token={token} viec={viec} onXong={roiViec} /></div>
+    : null;
 
   // Cột ngày thứ hai theo mốc kỳ: Ngày tạo / Ngày chốt (mốc "Ngày giao hẹn" đã có cột Hẹn giao).
   const mocNgay = locMan.ky.moc === "chot" ? "chot" : "tao";
@@ -321,6 +349,8 @@ export function DonHangBanPage({ navigate, openOrderId, eventTick, loai, taoTuBa
       </header>
 
       {err && <div className="banner banner--error" role="alert">{err}</div>}
+
+      {!viecTrongNgan && (viec.du || viec.loi) && <>{daiViec}{nutTra}</>}
 
       <section className="lds-loc">
         <LocNhanhTrangThai muc={muc} dang={tab} onChon={setTab} />
@@ -431,11 +461,15 @@ export function DonHangBanPage({ navigate, openOrderId, eventTick, loai, taoTuBa
           onClose={() => {
             setSelected(null);
             setLanCachGiao((x) => x + 1);
+            viec.bo();
           }}
           onSaved={(d) => {
             setSelected(d);
             load();
+            if (viec.viecId) nhacHopThu();
           }}
+          dauPhieu={viecTrongNgan ? daiViec : null}
+          chanPhieu={viecTrongNgan ? nutTra : null}
           navigate={navigate}
           eventTick={eventTick}
         />
@@ -628,16 +662,19 @@ function ThanhKeoNgan() {
       onPointerMove={(e) => { if (dangKeo.current) ghiDoRong(window.innerWidth - e.clientX); }}
       onPointerUp={() => { dangKeo.current = false; setKeo(false); }}
       onPointerCancel={() => { dangKeo.current = false; setKeo(false); }}
-      onDoubleClick={batTatRongHet}
+      onDoubleClick={() => batTatRongHet()}
     />
   );
 }
 
 function OrderDrawer({
   order, canUpdate, canRecordDeposit, onClose, onSaved, navigate,
-  eventTick, onSuaHangTM,
+  eventTick, onSuaHangTM, dauPhieu, chanPhieu,
 }: {
   order: OrderDetail;
+  /** Dải việc và nút trả lại khi đơn mở từ một việc được giao. */
+  dauPhieu?: React.ReactNode;
+  chanPhieu?: React.ReactNode;
   /** Đơn thương mại: "Sửa" mở trang Tạo đơn thương mại thay cho hộp nhỏ. */
   onSuaHangTM?: (d: OrderDetail) => void;
   canUpdate: boolean;
@@ -709,14 +746,15 @@ function OrderDrawer({
   // lệnh → đang chạy. "Xong" thuộc pha THỰC THI (nhập kho thành phẩm) — chưa dựng nên luôn false,
   // đừng suy ra từ trạng thái lệnh ở lát này.
   const [lenhs, setLenhs] = useState<LsxListItem[]>([]);
+  const xemLenh = can("san_xuat", "read");
   useEffect(() => {
-    if (!token || order.status !== "ordered" || !order.san_xuat_released_at) {
+    if (!token || !xemLenh || order.status !== "ordered" || !order.san_xuat_released_at) {
       setLenhs([]);
       return;
     }
     (layLenhNapTruoc(order.id) || api.lsx.list(token, { order_id: order.id }))
       .then((r) => setLenhs(r.items)).catch(() => setLenhs([]));
-  }, [token, order.id, order.status, order.san_xuat_released_at]);
+  }, [token, xemLenh, order.id, order.status, order.san_xuat_released_at]);
   const sxReleased = !!order.san_xuat_released_at;
   // Tiến độ SX (gồm cả nhập kho) → Giao do máy chủ gộp theo sản phẩm (`/orders/{id}/tien-do`), tự tươi qua SSE.
   const { td, taiLai: taiTienDo } = useTienDoDon(order.id, order.status !== "draft" && !laTM, eventTick);
@@ -858,6 +896,8 @@ function OrderDrawer({
           )}
           <button className="btn btn--ghost" style={{ height: 32 }} onClick={onClose} aria-label="Đóng"><Icon name="x" size={16} /></button>
         </header>
+
+        {dauPhieu}
 
         <div className="dhb__drawer-tabs" role="tablist">
           {([
@@ -1367,6 +1407,7 @@ function OrderDrawer({
           />
         )}
         {inYc && <PhieuXuatBanHangPrint d={order} yc={inYc} onClose={() => setInYc(null)} />}
+        {chanPhieu}
       </aside>
     </div>
   );

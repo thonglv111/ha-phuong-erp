@@ -48,7 +48,9 @@ from ..schemas.late_early import (
     LateEarlySummaryOut,
     MyLateEarlyOut,
 )
+from ..services.duyet.loai._don_nhan_su import duoc_xem, la_cua_toi
 from ..services.thong_bao_man import bao
+from ..services.tin_don_nhan_su import ma_tin_don
 from ..services.late_early_service import (
     KIEU_VANG,
     LateEarlyError,
@@ -175,7 +177,8 @@ def _cham_cho_duyet(r, employees: EmployeeRepository, actor_id: int) -> None:
     """Chấm đỏ Chấm công cho người DUYỆT phiếu đi muộn/về sớm trong phạm vi phòng người nộp."""
     emp = employees.get_by_id(r.employee_id)
     bao(employees.db, kenh="cham_cong", loai="di_muon_moi", actor_id=actor_id,
-        quyen="approve_late_early", phong_id=emp.department_id if emp else None, ma=str(r.id))
+        quyen="approve_late_early", phong_id=emp.department_id if emp else None,
+        ma=ma_tin_don(employees.db, "di_muon", r.id))
 
 
 def _notify_decision(r, employees: EmployeeRepository, decision: str,
@@ -186,7 +189,7 @@ def _notify_decision(r, employees: EmployeeRepository, decision: str,
         hub.publish(emp.user_id, {"type": "el_decision", "decision": decision,
                                   "code": emp.full_name})
         bao(employees.db, kenh="cham_cong", loai="di_muon_quyet_dinh", actor_id=actor_id,
-            nguoi_nhan=emp.user_id, ma=str(r.id))
+            nguoi_nhan=emp.user_id, ma=ma_tin_don(employees.db, "di_muon", r.id, nguoi_nhan=emp.user_id))
     _notify_pending_changed()
 
 
@@ -255,7 +258,11 @@ def create_for_employee(body: LateEarlyRequestForIn, svc: Service, employees: Em
                                scope=_scope(authz, user))
     except LateEarlyError as exc:
         _raise(exc)
-    _notify_decision(r, employees, "approved", user.id)
+    if r.status == "approved":
+        _notify_decision(r, employees, "approved", user.id)
+    else:
+        _notify_pending_changed()
+        _cham_cho_duyet(r, employees, user.id)
     return _resolve(employees, leaves, [r])[0]
 
 
@@ -400,3 +407,16 @@ def cancel(request_id: int, svc: Service, employees: Employees, leaves: Leaves,
         _raise(exc)
     _notify_pending_changed()
     return _resolve(employees, leaves, [r])[0]
+
+
+# Đứng CUỐI tệp: khai sớm hơn thì "/{request_id}" nuốt mất các đường GET có tên.
+@router.get("/{request_id}", response_model=LateEarlyRequestOut)
+def get_one(request_id: int, svc: Service, employees: Employees, leaves: Leaves,
+    user: SelfUser) -> LateEarlyRequestOut:
+    """Một đơn cho ngăn chi tiết (mở từ Hộp thư, Công việc, hay bấm dòng)."""
+    if not duoc_xem(employees.db, user, "di_muon", request_id):
+        raise HTTPException(status_code=404, detail="Không tìm thấy đơn.")
+    r = svc.late_early.get_request(request_id)
+    ra = _resolve(employees, leaves, [r])[0]
+    ra.cua_toi = la_cua_toi(employees.db, user, r)
+    return ra

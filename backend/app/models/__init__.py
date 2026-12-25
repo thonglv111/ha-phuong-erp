@@ -105,6 +105,7 @@ from .refresh_token import RefreshToken
 from .role import Role, RolePermission
 from .unit_level import UnitLevel
 from .user import User
+from .phan_viec import PhanViec, PhanViecDoLai, PhanViecKhau, PhanViecKhauBan, PhanViecNhan, PhanViecSo
 from .plate_die_rate import PlateDieRate
 from .norm import Norm
 from .may_thiet_bi import MayThietBi, NhomMay
@@ -131,6 +132,7 @@ from .delivery import (
 )
 from .thuong_mai import LuotXuatThuongMai, LuotXuatThuongMaiDong
 from .giao_hang_hp import PhieuChiCuocGiao, PhuongThucGiaoHp, XeGiaoHang
+from .phieu_giao_hang import PhieuGiaoHang, PhieuGiaoHangDong
 from .xe import MucKhoanKm, MucKhoanKmBac, Xe
 from .stock_request import StockRequest, StockRequestLine
 from .stock_lot import StockLot, StockThreshold
@@ -155,7 +157,7 @@ from .machine_unavailable import MachineUnavailablePeriod
 from .to_quan_so import ToQuanSoNgay
 from .document_sequence import DocumentSequence
 from .ky_thuat_may import BaoTriMay, KyThuatMayAnh, SuaChuaMay, YeuCauSuaChua
-from .module_notification import ModuleNotification, ModuleNotificationRead
+from .module_notification import ModuleNotification, ModuleNotificationRead, ThongBaoDaDoc
 from .san_xuat import (
     SanXuatCongViec,
     SanXuatGoiPhatHanh,
@@ -205,6 +207,12 @@ from .tai_san import (
 )
 
 __all__ = [
+    "PhanViec",
+    "PhanViecKhau",
+    "PhanViecKhauBan",
+    "PhanViecNhan",
+    "PhanViecDoLai",
+    "PhanViecSo",
     "CongDoanTag",
     "CongDoanTagCatalog",
     "BaiGhepCongDoan",
@@ -309,6 +317,7 @@ __all__ = [
     "DocumentSequence",
     "ModuleNotification",
     "ModuleNotificationRead",
+    "ThongBaoDaDoc",
     "PhieuTinhGia",
     "PhieuThanhPhan",
     "PhieuThanhPham",
@@ -400,6 +409,8 @@ __all__ = [
     "LuotXuatThuongMai",
     "LuotXuatThuongMaiDong",
     "XeGiaoHang",
+    "PhieuGiaoHang",
+    "PhieuGiaoHangDong",
     "PhuongThucGiaoHp",
     "PhieuChiCuocGiao",
 ]

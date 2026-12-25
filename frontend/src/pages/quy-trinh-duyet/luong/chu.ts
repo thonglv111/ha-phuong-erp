@@ -1,7 +1,7 @@
 // Cách sơ đồ nói bằng lời: chữ trên thẻ, tên nhánh, câu của từng lỗi. Không để lộ mã hay tên trường.
 import type { RoleHolders, TruongLoai } from "../../../api/duyet";
 import type {
-  ApproverSource, ConditionNode, FlowCondition, FlowGraph, FlowIssue, ParallelNode, ReturnTarget, StepNode,
+  ApproverSource, ConditionNode, DecisionMode, FlowCondition, FlowGraph, FlowIssue, ParallelNode, ReturnTarget, StepNode,
 } from "../../../lib/so-do-duyet/index.ts";
 import { soBuoc } from "./sua";
 
@@ -10,6 +10,14 @@ export interface TenGoi {
   vai: (id: string) => string;
   phong: (id: string) => string;
   danhMuc: (field: string, id: string) => string;
+}
+
+/** Dòng dưới ô "Cách duyệt": khi nào bước này dừng (đúng `_ket_cua_nhom` ở máy chủ). */
+export function giaiThichCachDuyet(cach: DecisionMode, can?: number): string {
+  if (cach === "one") return "Ai quyết trước thì theo người đó";
+  if (cach !== "quorum") return "Một người từ chối là đơn dừng";
+  if (!can) return "Nhập số người cần đồng ý";
+  return `Cần ${can} người đồng ý. Không còn đủ ${can} người để đồng ý thì đơn dừng`;
 }
 
 export const soVi = (v: unknown): string =>
@@ -52,33 +60,52 @@ export function nguonNgan(s: ApproverSource, truong: readonly TruongLoai[], ten:
   return cau;
 }
 
+/** Người giữ vai được duyệt đơn của phòng nào. `null` là giá trị màn chưa biết: không được coi là Mọi phòng. */
+export function phamVi(scope: unknown): "all" | "unit" | "ownUnit" | null {
+  if (scope === undefined) return "all";
+  return scope === "all" || scope === "unit" || scope === "ownUnit" ? scope : null;
+}
+
 /** Dòng hai của thẻ: đúng tên nếu ra một người, không thì phạm vi của nguồn. */
-function ketQua(s: ApproverSource, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders): string {
+export function ketQua(s: ApproverSource, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders): string {
   switch (s.kind) {
     case "user": return s.userIds.length ? s.userIds.map(ten.nguoi).join(", ") : "Chưa chọn người duyệt";
     case "role": {
       if (!s.role) return "Chưa chọn vai trò";
-      if (s.scope === "unit") return "Chỉ duyệt đơn phòng họ quản lý";
+      const pv = phamVi(s.scope);
+      if (pv === "unit") return "Chỉ duyệt đơn phòng họ quản lý";
+      if (pv === "ownUnit") return "Chỉ người ở đúng phòng của đơn";
+      if (!pv) return "Phạm vi duyệt chưa nhận ra";
       const v = giu[s.role];
       if (v?.total === 1 && v.people[0]) return v.people[0].name;
       return v && v.total > 1 ? `${v.total} người giữ vai trò này` : "Theo vai trò";
     }
-    case "head": return "Của người đứng tên chứng từ";
-    case "headChain": return "Theo chuỗi trưởng đơn vị";
+    case "head": {
+      const cuoi = "người đứng tên chứng từ";
+      if (s.level === 1) return `Trưởng đơn vị của ${cuoi}`;
+      if (s.level === 2) return `Cấp trên của trưởng đơn vị ${cuoi}`;
+      if (s.level === 3) return `Cấp trên nữa của trưởng đơn vị ${cuoi}`;
+      return `Cấp trên bậc ${s.level} của ${cuoi}`;
+    }
+    case "headChain": return "Chuỗi trưởng đơn vị của người đứng tên chứng từ";
     case "unitHead": return "Trưởng đơn vị đã chọn";
     case "field": return s.field ? `Theo ô ${tenTruong(truong, s.field)}` : "Chưa chọn ô";
   }
 }
 
-export const DICH_TU_CHOI: Record<ReturnTarget, string> = {
+/** Từ chối tới hết thì chứng từ ra sao. Mỗi loại chứng từ tự khai ở máy chủ. */
+export interface KetTuChoi { short: string; sentence: string }
+export const KET_MAC_DINH: KetTuChoi = { short: "Chứng từ bị từ chối", sentence: "chứng từ bị từ chối" };
+
+export const dichTuChoi = (ket: KetTuChoi = KET_MAC_DINH): Record<ReturnTarget, string> => ({
   submitter: "Người lập",
   previous: "Bước ngay trước",
   step: "Một bước ở trên",
   choose: "Để người từ chối chọn",
-  end: "Kết thúc, chứng từ hủy",
-};
-const DICH_NGAN: Record<ReturnTarget, string> = {
-  submitter: "Người lập", previous: "Bước trước", step: "Bước trên", choose: "Người từ chối chọn", end: "Hủy chứng từ",
+  end: `Kết thúc, ${ket.short.toLocaleLowerCase("vi")}`,
+});
+const DICH_NGAN: Record<Exclude<ReturnTarget, "end">, string> = {
+  submitter: "Người lập", previous: "Bước trước", step: "Bước trên", choose: "Người từ chối chọn",
 };
 
 const TOAN_TU: Record<string, string> = {
@@ -153,6 +180,7 @@ export interface MoTa {
   re: (node: ConditionNode | ParallelNode) => { title: string; sub: string };
   nhanh: (node: ConditionNode | ParallelNode, index: number) => string;
   tenBuoc: (id: string | undefined) => string;
+  ket: KetTuChoi;
   cauLoi: (issue: FlowIssue) => string;
 }
 
@@ -160,7 +188,19 @@ const GIOI_HAN: Record<string, string> = {
   nodes: "số khối", steps: "số bước", nesting: "số tầng lồng nhau", branches: "số nhánh",
 };
 
-export function taoMoTa(graph: FlowGraph, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders): MoTa {
+/** Máy chủ bắt bước phải có tên: để trống thì gửi đúng tên đang hiện trên thẻ. Lưu và thử dùng chung. */
+export function dienTenBuoc(graph: FlowGraph, moTa: MoTa): FlowGraph {
+  const so = soBuoc(graph);
+  return {
+    ...graph,
+    nodes: graph.nodes.map((n) => (n.kind === "step" && !n.title.trim()
+      ? { ...n, title: moTa.buoc(n, so.get(n.id) ?? 0).title.slice(0, 200) } : n)),
+  };
+}
+
+export function taoMoTa(
+  graph: FlowGraph, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders, ket: KetTuChoi = KET_MAC_DINH,
+): MoTa {
   const so = soBuoc(graph);
   const tenBuoc = (id: string | undefined): string => {
     const node = graph.nodes.find((n) => n.id === id);
@@ -169,12 +209,14 @@ export function taoMoTa(graph: FlowGraph, truong: readonly TruongLoai[], ten: Te
   };
   return {
     tenBuoc,
+    ket,
     buoc: (node, thu) => {
       const dau = node.who[0];
       const them = node.who.length > 1 ? ` và ${node.who.length - 1} nguồn khác` : "";
       const title = node.title || (dau ? nguonNgan(dau, truong, ten) + them : thu ? `Bước ${thu}` : "Bước mới");
       const who = dau ? ketQua(dau, truong, ten, giu) + them : "Chưa chọn người duyệt";
-      const dich = node.returnTo === "step" ? `Bước ${tenBuoc(node.returnStep)}` : DICH_NGAN[node.returnTo];
+      const dich = node.returnTo === "end" ? ket.short
+        : node.returnTo === "step" ? `Bước ${tenBuoc(node.returnStep)}` : DICH_NGAN[node.returnTo];
       const lai = node.returnTo === "end" ? "" : node.resubmit === "resume" ? ", gửi lại: tiếp từ bước này" : ", gửi lại: từ đầu";
       return { title, who, reject: `Từ chối → ${dich}${lai}` };
     },

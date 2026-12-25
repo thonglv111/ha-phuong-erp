@@ -157,6 +157,8 @@ def _ten_map(db: Session, reqs) -> dict[str, dict[int, str]]:
         # "Giao hàng" của phiếu do Giao hàng lập.
         "giao": NguonPhieuKhoRepository(db).giao_theo_chuyen(
             {getattr(r, "delivery_trip_id", None) for r in reqs}),
+        "giao_phieu": NguonPhieuKhoRepository(db).giao_theo_phieu(
+            {getattr(r, "phieu_giao_hang_id", None) for r in reqs}),
         # Mặt hàng thành phẩm trên trang + id Kho thành phẩm: đề nghị có thành phẩm thì phiếu chỉ
         # lập ở kho đó (`kho_thanh_pham`) ⇒ `kho_bat_buoc_id`.
         "tp": hang_thanh_pham(db, {(ln.hang_loai, ln.hang_id) for r in reqs for ln in r.lines}),
@@ -353,6 +355,8 @@ def _serialize(req, *, db: Session, can_view_stock: bool, can_view_cost: bool,
     dot = ten_map.get("dot", {}).get(getattr(req, "purchase_delivery_id", None))
     trip_id = getattr(req, "delivery_trip_id", None)
     giao = ten_map.get("giao", {}).get(trip_id) if trip_id else None
+    if getattr(req, "phieu_giao_hang_id", None):
+        giao = ten_map.get("giao_phieu", {}).get(req.phieu_giao_hang_id)
     # Cờ "được xuất vượt" do MỘT hàm ở máy chủ quyết; màn hình chỉ đọc.
     tp_set = ten_map.get("tp", set())
     for ln, ln_out in zip(req.lines, lines):
@@ -382,7 +386,7 @@ def _serialize(req, *, db: Session, can_view_stock: bool, can_view_cost: bool,
         delivery_trip_id=trip_id,
         giao_luot_ma=giao[0] if giao else None,
         giao_yeu_cau_ma=giao[1] if giao else None,
-        giao_don_ma=giao[2] if giao else None,
+        giao_don_mas=giao[2] if giao else [],
         giao_khach_ten=giao[3] if giao else None,
         giao_xe_bien_so=giao[4] if giao else None,
         giao_tai_xe_ten=giao[5] if giao else None,
@@ -865,7 +869,7 @@ def cancel_kho(request_id: int, payload: StockRequestReject, svc: Service, db: D
     """Kho HỦY yêu cầu (quyết định KHÔNG lập phiếu) — kèm lý do; gate bằng `create` (quyền lập
     phiếu), KHÔNG cần là người tạo. Yêu cầu chuyển 'Đã hủy'; số đã cấp bởi phiếu đã ghi sổ (nếu
     có) vẫn giữ nguyên trong kho."""
-    ra = _act(svc, request_id, user, authz, db, lambda r: svc.cancel_by_kho(r, payload.ly_do),
+    ra = _act(svc, request_id, user, authz, db, lambda r: svc.cancel_by_kho(r, payload.ly_do, actor=user),
               bao_nguoi_tao=True)
     # Đề nghị xuất của chuyến giao: chuyến rời "Chờ kho xuất", Giao hàng được báo (#32).
     kho_huy_hang_giao(db, request_id, actor=user)

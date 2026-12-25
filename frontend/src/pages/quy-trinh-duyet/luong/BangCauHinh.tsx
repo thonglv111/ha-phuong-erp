@@ -13,12 +13,12 @@ import {
   type ReturnTarget, type StepNode,
 } from "../../../lib/so-do-duyet/index.ts";
 import { CongTac, DaiTab, ngayNgan } from "../chung";
-import { DICH_TU_CHOI, homNay, laNgay, laSo, tenNhanh, type MoTa, type TenGoi } from "./chu";
+import { dichTuChoi, giaiThichCachDuyet, type KetTuChoi, homNay, laNgay, laSo, tenNhanh, type MoTa, type TenGoi } from "./chu";
 import { DieuKien, OTien } from "./DieuKien";
 import { MenuNoi, MucMenu } from "./Menu";
 import { NguonDuyet } from "./NguonDuyet";
 import { OSo } from "./OSo";
-import { loiTai, sangMoc, soBuoc } from "./sua";
+import { loiDauBang, loiTai, sangMoc, soBuoc } from "./sua";
 
 export interface NguCanh {
   token: string;
@@ -31,6 +31,7 @@ export interface NguCanh {
   nhoNguoi: (id: string, name: string) => void;
   nhoMuc: (field: string, id: string, name: string) => void;
   chiXem: boolean;
+  ket?: KetTuChoi;
 }
 
 export type TabBang = "ai" | "tu-choi" | "nhanh" | "khac";
@@ -60,15 +61,17 @@ export function TruongBang({ nhan, children }: { nhan: string; children: ReactNo
   );
 }
 
-export function HaiLua<T extends string>({ nhan, value, ds, khoa, onDoi }: {
+export function HaiLua<T extends string>({ nhan, value, ds, khoa, onDoi, doc }: {
   nhan: string;
   value: T;
   ds: readonly { value: T; label: string }[];
   khoa?: boolean;
   onDoi: (v: T) => void;
+  /** Xếp dọc khi các lựa chọn không nằm vừa một hàng. */
+  doc?: boolean;
 }) {
   return (
-    <div className="qtl__seg" role="group" aria-label={nhan}>
+    <div className={`qtl__seg${doc ? " qtl__seg--doc" : ""}`} role="group" aria-label={nhan}>
       {ds.map((o) => (
         <button key={o.value} type="button" disabled={khoa} aria-pressed={value === o.value}
           className={`seg${value === o.value ? " is-active" : ""}`} onClick={() => onDoi(o.value)}>
@@ -139,9 +142,9 @@ export function BangCauHinh(p: BangProps) {
           )}
         </MenuNoi>
       )}
-      {loi.length > 0 && (
+      {loiDauBang(loi).length > 0 && (
         <ul className="qtl__ds-loi">
-          {loi.map((i, o) => <li key={o} className={i.level === "error" ? "is-loi" : "is-luu-y"}>{p.moTa.cauLoi(i)}</li>)}
+          {loiDauBang(loi).map((i, o) => <li key={o} className={i.level === "error" ? "is-loi" : "is-luu-y"}>{p.moTa.cauLoi(i)}</li>)}
         </ul>
       )}
       {node.kind === "step" ? <BangBuoc {...p} node={node} />
@@ -217,6 +220,7 @@ function BangBuoc(p: BangProps & { node: StepNode }) {
           <TruongBang nhan="Cách duyệt">
             <Select portal disabled={nc.chiXem} ariaLabel="Cách duyệt" value={node.decide} options={CACH_DUYET}
               onChange={(decide) => va({ decide, quorum: decide === "quorum" ? node.quorum ?? 2 : undefined })} />
+            <span className="qtl__phu">{giaiThichCachDuyet(node.decide, node.quorum)}</span>
           </TruongBang>
           {node.decide === "quorum" && (
             <TruongBang nhan="Số người cần duyệt">
@@ -245,6 +249,9 @@ function BangBuoc(p: BangProps & { node: StepNode }) {
             <Select portal disabled={nc.chiXem} ariaLabel="Quá hạn thì" value={node.onOverdue} options={QUA_HAN}
               onChange={(onOverdue) => va({ onOverdue })} />
           </TruongBang>
+          {nc.loai === "cap_nhat_ho_so" && node.onOverdue === "approve" && (
+            <p className="qtd-canh" role="alert">Đề nghị đổi số tài khoản cũng sẽ tự được duyệt.</p>
+          )}
           <CongTac khoa={nc.chiXem} nhan="Cho thêm người duyệt" bat={node.allowAdd} onDoi={(allowAdd) => va({ allowAdd })} />
           <CongTac khoa={nc.chiXem} nhan="Cho chuyển người khác duyệt" bat={node.allowTransfer} onDoi={(allowTransfer) => va({ allowTransfer })} />
           <CongTac khoa={nc.chiXem} nhan="Bắt ghi ý kiến khi duyệt" bat={Boolean(node.requireComment)}
@@ -263,8 +270,8 @@ function TuChoi({ graph, node, nc, moTa, sua }: BangProps & { node: StepNode }) 
     <>
       <TruongBang nhan="Từ chối thì chuyển về">
         <Select portal disabled={nc.chiXem} ariaLabel="Từ chối thì chuyển về" value={node.returnTo}
-          options={(Object.keys(DICH_TU_CHOI) as ReturnTarget[]).filter((k) => k !== "step" || tren.length > 0)
-            .map((k) => ({ value: k, label: DICH_TU_CHOI[k] }))}
+          options={(Object.keys(dichTuChoi()) as ReturnTarget[]).filter((k) => k !== "step" || tren.length > 0)
+            .map((k) => ({ value: k, label: dichTuChoi(nc.ket)[k] }))}
           onChange={(k) => dat(k, k === "step" ? node.returnStep ?? tren.at(-1) : undefined)} />
       </TruongBang>
       {node.returnTo === "step" && (

@@ -210,6 +210,14 @@
 .kt-ngan__duong { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
 .kt-ngan__duong svg { color: var(--rule); }
 .kt-ngan__nut { margin-left: auto; display: flex; gap: 2px; align-items: center; }
+/* Không có đường dẫn thì hai nút phóng to, đóng đứng cùng hàng tiêu đề, không chiếm riêng một hàng. Điện thoại
+   giữ hàng đó vì nó là thanh dính chứa nút đóng. */
+@media (min-width: 640px) {
+  .kt-ngan__dau:has(> .kt-ngan__dong1:not(:has(.kt-ngan__duong))) { position: relative; }
+  .kt-ngan__dong1:not(:has(.kt-ngan__duong)) { position: absolute; top: 14px; right: 16px; min-height: 0; }
+  .kt-ngan__dong1:not(:has(.kt-ngan__duong)) + .kt-ngan__tieu { margin-top: 0; min-height: 32px; padding-right: 64px; }
+  .kt-ngan__dong1:not(:has(.kt-ngan__duong)):has(.kt-ngan__vach) + .kt-ngan__tieu { padding-right: 140px; }
+}
 .kt-ngan__vach { width: 1px; height: 20px; background: var(--rule-soft); margin: 0 4px; }
 .kt-ngan__tieu { display: flex; align-items: center; gap: 12px; margin-top: 6px; flex-wrap: wrap; }
 .kt-ngan__tieu h2 { margin: 0; font-size: var(--fs-xl); font-weight: 700; letter-spacing: -.01em; }

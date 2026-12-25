@@ -8,6 +8,7 @@
 // (tách từ pages/HoSoCuaToiPage.tsx).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  authed,
   ApiError,
   api,
   assetUrl,
@@ -51,7 +52,6 @@ import {
 } from "./shared/constants";
 import {
   fmtDate,
-  fmtDateTime,
   fmtSdt,
   fmtSo,
   kieuFile,
@@ -59,6 +59,7 @@ import {
   oThieu,
   thamNien,
 } from "./shared/helpers";
+import { fmtDateTimePhut } from "../../../utils/format";
 import type { SoCong, SoLuong, SoPhep, Tai } from "./shared/types";
 import {
   LOC_DE_NGHI_TRONG, MOC_DE_NGHI, dieuKienDeNghi, locDeNghiLenUrl, locDeNghiTuUrl, type LocManDeNghi,
@@ -66,8 +67,11 @@ import {
 import "../../nhan-su.css";
 import "../../ho-so-cua-toi.css";
 
-export function HoSoCuaToiPage({ navigate, eventTick }: {
+export function HoSoCuaToiPage({ navigate, eventTick, openDonId, navSeq }: {
   navigate?: NavigateFn;
+  /** Mở sẵn một đề nghị cập nhật của chính mình (từ Hộp thư, Công việc). */
+  openDonId?: number;
+  navSeq?: number;
   /** Nhảy theo sự kiện nhóm nhân sự — có `phieu_luong_cong_bo` / `_thu_hoi` (L-SX-46). */
   eventTick?: number;
 }) {
@@ -148,6 +152,14 @@ export function HoSoCuaToiPage({ navigate, eventTick }: {
   // Danh sách đề nghị tải RIÊNG: đổi pill lọc hay lật trang chỉ gọi lại đúng nó, không kéo theo
   // hồ sơ · giấy tờ · quá trình công tác chạy lại cả loạt.
   useEffect(() => { loadReqs(); }, [loadReqs]);
+  useEffect(() => {
+    if (!openDonId || !token) return;
+    let bo = false;
+    authed<UpdateRequest>(`/api/employees/update-requests/${openDonId}`, token)
+      .then((r) => { if (!bo) setXemReq(r); })
+      .catch(() => {});
+    return () => { bo = true; };
+  }, [openDonId, navSeq, token]);
   const setLocReq = (t: LocManDeNghi) => { setLocReqGoc(t); setReqPage(1); };
   const dangLocReq = khoaReq !== JSON.stringify({ status: [], loc: {} });
 
@@ -309,7 +321,7 @@ export function HoSoCuaToiPage({ navigate, eventTick }: {
         <Row k="Tên đăng nhập" v={profile?.username} />
         <Row k="Vai trò" v={profile?.role_name} rong="Chưa gán" />
         <Row k="Phòng ban" v={profile?.department_name} rong="Chưa gán" />
-        <Row k="Ngày tạo tài khoản" v={profile ? fmtDateTime(profile.created_at) : null} />
+        <Row k="Ngày tạo tài khoản" v={profile ? fmtDateTimePhut(profile.created_at) : null} />
       </div>
       <p className="cc-note mine__acct-note">
         Mật khẩu không hiển thị được. Đổi ngay nếu bạn nghi có người khác biết.
@@ -510,7 +522,7 @@ export function HoSoCuaToiPage({ navigate, eventTick }: {
           nhan="Đề nghị chờ duyệt" icon="send"
           tt={reqs.tt === "ok" ? { tt: "ok", du: dsReq } : reqs.tt === "loi" ? { tt: "loi" } : DANG_TAI}
           giaTri={() => ({ so: fmtSo(soCho), donVi: "đề nghị" })}
-          phu={() => (soCho > 0 ? "Đang chờ HCNS xử lý" : "Không có đề nghị nào đang chờ")}
+          phu={() => (soCho > 0 ? "Đang chờ duyệt" : "Không có đề nghị nào đang chờ")}
           tone={() => (soCho > 0 ? "warn" : "none")}
           doc={() => `${soCho} đề nghị đang chờ duyệt. Xem khối Đề nghị cập nhật.`}
           onGo={cuonToiReq} onThuLai={loadReqs} moTaGo="Xem khối Đề nghị cập nhật"
@@ -763,7 +775,7 @@ export function HoSoCuaToiPage({ navigate, eventTick }: {
       {editing && <ContactModal token={token!} emp={emp} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); load(); }} />}
       {requesting && <RequestModal token={token!} emp={emp} onClose={() => setRequesting(false)} onSaved={() => { setRequesting(false); veDauDsReq(); }} />}
       {xemReq && (
-        <ReqDetailModal req={xemReq} emp={emp} onClose={() => setXemReq(null)}
+        <ReqDetailModal token={token!} req={xemReq} emp={emp} onClose={() => setXemReq(null)}
                         onHuy={() => { setHuyErr(null); setHuyReq(xemReq); }} />
       )}
       <ConfirmDialog

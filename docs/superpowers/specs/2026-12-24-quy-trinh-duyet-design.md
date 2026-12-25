@@ -114,7 +114,7 @@ viết công thức thứ hai. Còn lại bằng 0 thì việc tự xong; hủy 
 | Khâu | Từ | Việc | Đo còn lại bằng |
 | --- | --- | --- | --- |
 | Kinh doanh | Báo giá khách đồng ý | Lập đơn hàng bán | báo giá chưa lên đơn |
-| Kỹ thuật | Đơn hàng bán đã chốt | Lập lệnh sản xuất | dòng đơn chưa có lệnh (`/api/lsx/chua-co-lenh`) |
+| Kỹ thuật | Đơn hàng bán đã chốt | Lập lệnh sản xuất | dòng đơn chưa có lệnh, hoặc lệnh chưa Sẵn sàng |
 | Giao hàng | Đơn hàng bán, kho có thành phẩm | Lập phiếu giao hàng | số còn phải giao của từng dòng (gói G) |
 | Kế toán | Phiếu giao hàng khách đã nhận | Lập hóa đơn bán | `hoa_don_ban/hang_cho.py` |
 | Thu mua | Yêu cầu mua hàng | Đặt mua | món chưa vào đơn mua |
@@ -128,7 +128,8 @@ viết công thức thứ hai. Còn lại bằng 0 thì việc tự xong; hủy 
   nhận, Luôn giao một người. Chưa khai thì khâu đó không sinh việc, các màn chạy như hôm nay. Hạn làm khai ở tab con Phân việc của loại chứng từ nguồn trong
   Quy trình duyệt.
 - **Quyền không đổi**: nhận việc không cho thêm quyền lập chứng từ. Người giữ việc mà thiếu quyền thì ô Làm ghi "Bạn chưa có quyền lập chứng từ này".
-- **Lập lệnh sản xuất đã có nút Giao** ở màn Lệnh sản xuất. Người được giao đọc và ghi vào đúng chỗ đang có, không tạo người giữ việc thứ hai.
+- **Lập lệnh sản xuất đã có nút Giao** ở màn Lệnh sản xuất. Người được giao đọc và ghi vào đúng chỗ đang có (người phụ trách của lệnh, lệnh trong bài ghép thì của cả bài), không tạo người giữ việc thứ hai.
+- **Vì sao khâu lập lệnh không đo "dòng chưa có lệnh"** (đổi 25/12/2026): chốt đơn đủ cọc thì phần mềm tự sinh lệnh Nháp cho mọi dòng, việc đo kiểu đó mở ra là tự đóng ngay và Kế hoạch không bao giờ thấy. Khâu xong khi lệnh đã Sẵn sàng: đó là hết phần của người lập lệnh, còn đẩy xuống xưởng là phần của người xếp lịch (ô Duyệt của Xếp lịch, tab Chờ đẩy). Người xong là người bấm Sẵn sàng; Mở lại để sửa thì việc mở lại đúng người. Gia công trọn gói đi thẳng tới Đã phát hành, không qua Sẵn sàng, việc xong ở lúc đó.
 - **Tổ sản xuất vẫn dùng Việc của tổ**, không đưa việc xưởng vào đây.
 - Chứng từ đang dở lúc bật một khâu được tạo việc ngay lần lưu đó, để không bỏ sót.
 - Quá hạn thì nhắc người giữ việc, quá thêm một hạn nữa thì báo người chia. Người giữ việc nghỉ việc hoặc đổi phòng thì việc quay về hàng chờ chia.
@@ -197,6 +198,8 @@ Từ đó bộ máy có thêm bốn thứ so với bản nháp đầu:
   nay: Bị từ chối, bấm Tạo phiên bản mới.
 - Báo giá vẫn bắt ghi ý kiến khi duyệt, như đã chốt. Thành một ô bật tắt trên bước.
 - Một người đã duyệt ở bước trước thì bước sau tự qua.
+- Bước đặt "Một người duyệt là đủ": ai quyết trước thì theo người đó, một người từ chối hay trả lại là bước đó dừng, như nút Từ chối
+  đang chạy. qt-mold chỉ dừng khi mọi người trong bước đều từ chối. Đủ số người thì giữ cách tính của qt-mold.
 - Hai người cùng bấm: khóa dòng chứng từ rồi khóa dòng lượt duyệt, đọc lại trạng thái dưới khóa. Người sau nhận câu "Nguyễn Văn A đã
   quyết việc này".
 - Người đang hoặc đã giữ việc xem được chứng từ đó kể cả ngoài phạm vi thường ngày, gồm tổng tiền. Giá vốn vẫn theo ô xem giá vốn.
@@ -221,6 +224,8 @@ Migration dựng luồng ban đầu đúng bằng hiện trạng, để chủ d�
   phòng của đơn". Xin hủy dùng chung người với đơn gốc. Sau đó đổi ở màn Quy trình duyệt, không cần sửa code.
 - Hà Phương tắt Lương và Chấm công nên chỉ còn Cập nhật hồ sơ; loại của phân hệ tắt không hiện trong danh sách.
 - Chứng từ đang chờ duyệt lúc nâng cấp được mở sẵn một lượt duyệt.
+- Hai chỗ lệch hiện trạng, đã chấp nhận: người có ô duyệt phạm vi phòng mà chưa được xếp phòng nào trước đây tự duyệt được đơn mua
+  của mình, nay không; người duyệt báo giá phạm vi "của tôi" trước đây duyệt được báo giá thấy qua nhóm dùng chung, nay không.
 
 Sau đó gỡ công tắc `duyet_don_mua` và `bao_gia_phai_duyet()`; mốc 1 tỷ thành con số trong luồng.
 
@@ -299,3 +304,61 @@ Tài liệu sửa cùng lượt với từng phần: Kinh doanh, Nhân sự và 
 Viết lại bằng Python và React của mình, không chép bộ máy: qt-mold chạy trên NocoBase, không ghép vào FastAPI được. Riêng phần tính
 trên sơ đồ (`packages/approval-graph`) là TypeScript thuần nên dùng lại được ở giao diện; máy chủ viết lại bằng Python và chạy chung một bộ
 ca thử để hai bên ra cùng kết quả.
+
+## Đối chiếu luật của bộ máy với qt-mold
+
+Theo `.agents/rules/approval.md` của qt-mold, ba mục "How it plugs in", "Flow as a branching diagram", "Notices and the sweep". Soát 24/12/2026
+cho phần máy chủ. Đường dẫn hàm tính từ `backend/app/services/duyet/`, test ở `backend/tests/duyet/`. "Gói D, E, F" là các gói nối loại
+chứng từ thật: bộ máy đã có chỗ, loại thật phải viết.
+
+### Cách cắm vào
+
+| Luật qt-mold | Bên mình | Ở đâu, ghi chú |
+| --- | --- | --- |
+| Gửi duyệt chuẩn bị ảnh chụp trước giao dịch, mở lượt trong giao dịch | khác | `may._gui` làm cả hai trong một giao dịch, khóa chứng từ trước khi đọc nên ảnh chụp không lệch |
+| Rút lại chỉ người gửi, và khi chưa ai quyết | có | `may.rut_lai`; `test_may::test_rut_khi_chua_ai_quyet`, `test_khong_rut_duoc_khi_da_co_nguoi_quyet` |
+| Rút lại và Huỷ lúc đang duyệt thì kết thúc lượt | có | `may.rut_lai`, `may.dong_luot`; `test_dong_luot_khi_chung_tu_bi_huy`. Gói D, E, F gọi `dong_luot` ở đường hủy |
+| Chỉ bộ máy được gọi duyệt, trả lại, từ chối | có | `LoaiDuyet.khi_*`. Gói D, E, F gỡ mọi đường đổi trạng thái cũ và có test quét |
+| Không có luồng, hoặc mọi bước bị bỏ qua, thì gửi là duyệt ngay | có | `may._gui`, `may._tien`; `test_khong_co_luong_thi_duyet_ngay`, `test_bo_qua_het_thi_duyet_ngay` |
+| Nút ghi "Xác nhận" khi không luồng nào đang bật có bước | có | `may.nhan_gui`; `test_nhan_nut_gui_theo_luong_dang_bat`. Gói D, E, F trả chữ này kèm chứng từ |
+| Khóa dòng chứng từ rồi khóa lượt, mọi nơi cùng thứ tự | có | `may._khoa`, `rut_lai`, `dong_luot`; chạy trên SQLite nên chưa thử hai người bấm cùng lúc trên Postgres |
+| Không chỗ nào khác được ghi lượt, việc, danh sách người duyệt | có | chỉ `may` ghi `duyet_luot`, `duyet_viec` |
+| Người đang hoặc đã giữ việc xem được chứng từ | có ở `/api/duyet` | `chung.xem_duoc`, `DuyetRepository.lien_quan_trong`; `test_api::test_chi_thay_luot_cua_chung_tu_minh_xem_duoc`. Đường đọc chứng từ của từng loại: gói D, E, F nối |
+| Điều kiện và nguồn "trường" đọc chứng từ lúc gửi, kèm phòng, chủ, người lập, số chứng từ | có | `dang_ky.TRUONG_CHUNG`, `gia_tri_du`; `test_loai_nao_cung_co_truong_chung`. Tên trường: `phong_id`, `nguoi_dung_ten`, `nguoi_lap`, `so_chung_tu` |
+| Trường người chỉ làm nguồn khi khai `ref: user` | có | `so_do.chuan_hoa_nguon`; ca thử chung `ca_so_do.json` |
+| Tin báo gọi tên loại theo khóa dịch hai phía | khác | bên mình một ngôn ngữ, lấy thẳng `LoaiDuyet.ten` |
+
+### Sơ đồ rẽ nhánh
+
+| Luật qt-mold | Bên mình | Ở đâu, ghi chú |
+| --- | --- | --- |
+| Một loại một luồng; ô bắt đầu, bước, điều kiện, song song, gộp, kết thúc; khớp trước thắng, nhánh cuối "Còn lại"; không vòng | có | `so_do.chuan_hoa`, `kiem_so_do`; `test_so_do`, `test_bang::test_khoa_duy_nhat` |
+| Luồng dạng cũ (schema 1) vẫn đọc và chạy, có migration chuyển | khác | bên mình không có luồng cũ để chuyển |
+| Phần tính thuần dùng chung, mã lỗi R1 đến R15 kèm ô và nhánh | có | `so_do.py` và `frontend/src/lib/so-do-duyet`, chung `ca_so_do.json`. Xếp hình chỉ ở giao diện |
+| Gửi thì chụp các bước (ô, sau bước nào, trả về đâu) và đường đã đi; lượt không đọc lại sơ đồ | có | `may._lap_duong`, `may._gui`; `test_luot_giu_gia_tri_luc_gui_loi_nhan_va_lan_tra_lai` |
+| Bước không có ai: bỏ qua, hoặc không cho gửi | có | `may._lap_duong`; `test_khong_tim_duoc_ai_thi_bo_qua_buoc`, `..._thi_khong_cho_gui` |
+| Nhiều bước chờ cùng lúc, bước mở khi mọi bước trước xong, bước cuối kết thúc lượt, mở đúng một lần | có | `may._tien`, `so_do.san_sang`; `test_song_song_hai_nhanh_xong_moi_mo_buoc_sau_mot_lan` |
+| Người đã duyệt chỉ được tự qua ở bước sau trên cùng đường | có | `may._da_duyet_truoc`; `test_nhanh_ben_khong_tinh_la_buoc_truoc` |
+| Từ chối: kết thúc, người lập, bước trước, bước chọn sẵn, người từ chối chọn; làm lại đích và mọi bước sau, đóng việc đang mở | có | `may._buoc_tu_choi`; sáu ca `test_tu_choi_*` |
+| Gửi lại "duyệt tiếp": giữ bản luồng cũ, giữ bước đã qua; bước đã trả không còn trên đường thì làm lại hết | có | `may.lap_ke_hoach`, `_lap_duong` (`restartReason`); `test_gui_lai_duyet_tiep_tu_buoc_da_tra` |
+| API đọc và lưu luồng, `FLOW_CONFLICT`, `FLOW_INVALID` kèm ô và nhánh | có, khác hình trả | `cau_hinh.py`, `routers/duyet.py`; lỗi nằm ở `detail.issues`, không có cờ `legacy` |
+| Lưu kèm `Idempotency-Key` | khác | `expectedVersion` đã chặn lưu chồng và lưu hai lần |
+| Thử với một phiếu: đường, người duyệt, người được ủy quyền, chỗ bị chặn, từ chối thì về đâu | có | `cau_hinh.thu`; `test_api::test_thu_voi_mot_phieu` |
+| Người giữ từng vai, tóm tắt luồng, bốn mẫu gợi ý, người duyệt bị khóa | có | `cau_hinh.nguoi_giu_vai`, `danh_sach_loai`, `goi_y`, `/admin/lockedApprovers` |
+| Tiến trình kèm ô, bước trước và các bước đang chờ; danh sách đã gửi kèm bước đang chờ | có | `luot_chay.py`; `test_api::test_tien_trinh_va_rut_lai` |
+| Lượt chạy, thay hẳn một người | có | `luot_chay.py`; `test_api::test_luot_chay`, `test_thay_nguoi_duyet` |
+
+### Tin báo và lượt quét
+
+| Luật qt-mold | Bên mình | Ở đâu, ghi chú |
+| --- | --- | --- |
+| Mỗi người mỗi sự kiện một tin, chống trùng bằng khóa của tin | khác | mỗi sự kiện chỉ xảy ra một lần dưới khóa (`da_nhac_luc`, mốc bắt đầu ủy quyền), không có khóa chống trùng riêng |
+| Tin ghi vào hộp chờ trong giao dịch, một việc nền gửi sau, gửi sót thì quét gửi lại | khác | `thong_bao.ghi` ghi thẳng dòng chuông trong giao dịch, SSE đẩy sau commit (`test_thong_bao`); không có gì để gửi lại |
+| Tin chỉ có loại, mã, người gửi và việc cần làm, không có giá trị trường | có | `thong_bao.ma_tin`, `tin`; `services/chuong_thong_bao.py` |
+| Gửi trong app, thông báo đẩy trình duyệt, email; đẩy chỉ tới thiết bị đã bật | khác | chuông và SSE, không email, không đẩy trình duyệt |
+| Bỏ tin giao việc khi việc không còn của người nhận | khác | dòng chuông đã ghi thì ở lại, bấm vào mở Hộp thư là thấy việc không còn chờ |
+| Lượt quét mỗi phút, mỗi loại 500 dòng: nhắc hạn, quá hạn (không làm gì, chuyển lên trưởng, duyệt, từ chối), ủy quyền tới ngày | có | `duyet_quet.py`, `may.quet`; `test_nhac_han_mot_lan`, `test_qua_han`, `test_quet_chuyen_viec_cu_khi_uy_quyen_bat_dau` |
+| Quét thêm người bị khóa tài khoản | khác (thêm) | theo luật bên mình: `may._thay_nguoi_bi_khoa`; `test_khoa_tai_khoan_*` |
+
+Không dòng máy chủ nào còn "chưa có". Phần còn lại chờ gói D, E, F: `doc_dong`, `khoa_nhieu`, `doc_nhieu`, `xem_duoc_nhieu`, `lap_duoc`,
+`cot_tien_dong`, `trang_thai` của từng loại, gọi `dong_luot` khi hủy, `nhan_gui` cho nút, và quyền đọc chứng từ cho người duyệt.

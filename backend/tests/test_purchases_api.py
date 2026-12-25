@@ -15,6 +15,7 @@ from app.models.vat_lieu_kho import GiayNguyen
 from app.repositories.rbac_repo import DepartmentRepository, RoleRepository
 from app.repositories.user_repo import UserRepository
 from app.security import create_access_token, hash_password
+from tests.che_do_cu import dung_lai_luong
 
 
 @pytest.fixture
@@ -26,6 +27,8 @@ def token(client, seed_credentials) -> str:
 
 @pytest.fixture
 def auth_headers(token) -> dict[str, str]:
+    _nguoi_duyet_token()  # người duyệt phải có trong luồng TRƯỚC khi đơn được gửi
+    _buyer_approver_token()
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -51,6 +54,7 @@ def _buyer_token() -> str:
         )
         u = users.create(username="buyer-no-approve", name="Buyer", password_hash=hash_password("x"))
         users.set_assignment(u, department_id=kd.id, role_id=role.id, is_active=True)
+        dung_lai_luong()  # vai duyệt tạo giữa test phải có trong luồng
         return create_access_token(str(u.id))
     finally:
         db.close()
@@ -85,6 +89,7 @@ def _buyer_approver_token() -> str:
         )
         u = users.create(username="buyer-approve", name="Buyer Approver", password_hash=hash_password("x"))
         users.set_assignment(u, department_id=kd.id, role_id=role.id, is_active=True)
+        dung_lai_luong()  # vai duyệt tạo giữa test phải có trong luồng
         return create_access_token(str(u.id))
     finally:
         db.close()
@@ -101,6 +106,7 @@ def _sales_token() -> str:
         sales_role = RoleRepository(db).get_by_name_and_department("NV Sales", kd.id)
         u = users.create(username="purchase-sales", name="Sales", password_hash=hash_password("x"))
         users.set_assignment(u, department_id=kd.id, role_id=sales_role.id, is_active=True)
+        dung_lai_luong()  # vai duyệt tạo giữa test phải có trong luồng
         return create_access_token(str(u.id))
     finally:
         db.close()
@@ -117,6 +123,7 @@ def _sales2_token() -> str:
         sales_role = RoleRepository(db).get_by_name_and_department("NV Sales", kd.id)
         u = users.create(username="purchase-sales-2", name="Sales 2", password_hash=hash_password("x"))
         users.set_assignment(u, department_id=kd.id, role_id=sales_role.id, is_active=True)
+        dung_lai_luong()  # vai duyệt tạo giữa test phải có trong luồng
         return create_access_token(str(u.id))
     finally:
         db.close()
@@ -149,6 +156,7 @@ def _vai_dung_mot_man(khoa: str, uname: str, **co) -> str:
         roles.set_permission(role_id=role.id, module_key=khoa, scope=SCOPE_ALL, **co)
         u = users.create(username=uname, name=uname, password_hash=hash_password("x"))
         users.set_assignment(u, department_id=kd.id, role_id=role.id, is_active=True)
+        dung_lai_luong()  # vai duyệt tạo giữa test phải có trong luồng
         return create_access_token(str(u.id))
     finally:
         db.close()
@@ -206,7 +214,7 @@ def test_ba_man_thu_mua_gac_bang_ba_khoa_doc_lap(client):
 
 
 def test_badge_thu_mua_ke_toan_luu_trang_thai_da_doc(client, auth_headers):
-    """Gửi duyệt → Kế toán có badge; vào màn/mark-read → refresh vẫn 0; duyệt → Thu mua có badge."""
+    """Gửi duyệt → người duyệt có chấm ở kênh duyệt; mark-read → vẫn 0; duyệt → người lập có chấm."""
     supplier = _supplier(client, auth_headers, name="NCC Badge Hai Chieu")
     pr = _create_purchase_request(client, auth_headers, supplier["id"])
     approver_headers = _h_duyet()
@@ -214,7 +222,7 @@ def test_badge_thu_mua_ke_toan_luu_trang_thai_da_doc(client, auth_headers):
     # Phiếu nháp chưa phải thông báo gửi Kế toán.
     before = client.get("/api/module-notifications/summary", headers=approver_headers)
     assert before.status_code == 200, before.text
-    assert "ke_toan" not in before.json()["kenh"]
+    assert "duyet" not in before.json()["kenh"]
 
     sent = client.post(
         f"/api/purchase-requests/{pr['id']}/submit", headers=auth_headers
@@ -222,15 +230,15 @@ def test_badge_thu_mua_ke_toan_luu_trang_thai_da_doc(client, auth_headers):
     assert sent.status_code == 200, sent.text
     assert client.get(
         "/api/module-notifications/summary", headers=approver_headers
-    ).json()["kenh"]["ke_toan"]["loai"]
+    ).json()["kenh"]["duyet"]["loai"]
 
     seen = client.post(
-        "/api/module-notifications/ke_toan/mark-read", headers=approver_headers
+        "/api/module-notifications/duyet/mark-read", headers=approver_headers
     )
     assert seen.status_code == 204, seen.text
     assert client.get(
         "/api/module-notifications/summary", headers=approver_headers
-    ).json()["kenh"].get("ke_toan") is None
+    ).json()["kenh"].get("duyet") is None
 
     approved = client.post(
         f"/api/purchase-requests/{pr['id']}/approve", headers=approver_headers
@@ -239,7 +247,7 @@ def test_badge_thu_mua_ke_toan_luu_trang_thai_da_doc(client, auth_headers):
     # Admin là người lập/Thu mua, khác người duyệt nên nhận thông báo ngược lại.
     assert client.get(
         "/api/module-notifications/summary", headers=auth_headers
-    ).json()["kenh"]["thu_mua"]["loai"]
+    ).json()["kenh"]["duyet"]["loai"]
 
 
 def test_tao_ycmh_bao_ngay_cho_thu_mua_va_luu_den_khi_doc(client, auth_headers):
@@ -323,6 +331,7 @@ def _requester_token() -> str:
         )
         u = users.create(username="purchase-requester", name="Requester", password_hash=hash_password("x"))
         users.set_assignment(u, department_id=kd.id, role_id=role.id, is_active=True)
+        dung_lai_luong()  # vai duyệt tạo giữa test phải có trong luồng
         return create_access_token(str(u.id))
     finally:
         db.close()
@@ -368,6 +377,7 @@ def _nguoi_duyet_token() -> str:
         u = users.create(username="purchase-approver", name="Nguoi duyet",
                          password_hash=hash_password("x"))
         users.set_assignment(u, department_id=bgd.id, role_id=role.id, is_active=True)
+        dung_lai_luong()  # vai duyệt tạo giữa test phải có trong luồng
         return create_access_token(str(u.id))
     finally:
         db.close()
@@ -1152,6 +1162,7 @@ def _ke_toan_token() -> str:
         u = users.create(username="ke-toan-xem-pmh", name="Ke toan",
                          password_hash=hash_password("x"))
         users.set_assignment(u, department_id=kt.id, role_id=role.id, is_active=True)
+        dung_lai_luong()  # vai duyệt tạo giữa test phải có trong luồng
         return create_access_token(str(u.id))
     finally:
         db.close()
@@ -1228,22 +1239,16 @@ def test_ke_toan_van_thay_HET_don_mua_hang(client, auth_headers):
     """⭐ Vế dễ vỡ nhất khi thêm lọc phạm vi.
 
     Kế toán KHÔNG có quyền `thu_mua` ⇒ nếu chỉ hỏi mỗi module đó thì `scope_for` trả None, bị co
-    về "của mình", và màn Đơn mua hàng thành RỖNG — kế toán không lập được phiếu chi cho ai. Đúng
-    cái bẫy đã sập với YCMH sáng nay; `PURCHASE_REQUEST_READER_MODULES` là chỗ chặn nó."""
+    về "của mình", và kế toán không đọc được đơn để lập phiếu chi cho ai.
+    `PURCHASE_REQUEST_READER_MODULES` là chỗ chặn nó."""
     kt_headers = {"Authorization": f"Bearer {_ke_toan_token()}"}
     supplier = _supplier(client, auth_headers, name="NCC Ke Toan Nhin")
     cua_admin = _create_purchase_request(client, auth_headers, supplier["id"])
-
-    # Còn NHÁP thì hộp thư kế toán KHÔNG được có (chủ 04/08/2026) — thu mua còn đang sửa.
-    ds = client.get("/api/accounting/inbox", headers=kt_headers)
-    assert ds.status_code == 200, ds.text
-    assert cua_admin["code"] not in {r["code"] for r in ds.json()["items"]}, (
-        "đơn nháp lọt vào hộp thư kế toán")
-
-    # Gửi duyệt xong thì phải thấy — đây mới là vế "kế toán thấy HẾT, không bị co phạm vi".
     assert client.post(f"/api/purchase-requests/{cua_admin['id']}/submit",
                        headers=auth_headers).status_code == 200
-    ds = client.get("/api/accounting/inbox", headers=kt_headers)
+
+    ds = client.get("/api/purchase-requests", headers=kt_headers)
+    assert ds.status_code == 200, ds.text
     assert cua_admin["code"] in {r["code"] for r in ds.json()["items"]}
     # Và đọc được chi tiết để lập phiếu chi.
     assert client.get(f"/api/purchase-requests/{cua_admin['id']}",
@@ -2123,35 +2128,6 @@ def test_chi_tiet_ycmh_phieu_khong_co_dot_giao_van_theo_luat_cu(client, auth_hea
     assert ff["ordered_quantity"] == 1000
 
 
-def _dot_giao_qua_han(client, headers, supplier_id: int) -> dict:
-    """Một đợt giao ĐÃ QUÁ HẠN trả và KHÔNG có phiếu chi nào ⇒ còn nợ nguyên."""
-    pr = _create_purchase_request(client, headers, supplier_id)
-    assert client.post(
-        f"/api/purchase-requests/{pr['id']}/submit", headers=headers
-    ).status_code == 200
-    assert client.post(
-        f"/api/purchase-requests/{pr['id']}/approve", headers=_h_duyet()
-    ).status_code == 200
-    assert client.post(
-        f"/api/purchase-requests/{pr['id']}/mark-purchased", headers=headers
-    ).status_code == 200
-    # Hạn do máy chụp theo điều khoản NCC (16/10/2026): giao 20 ngày trước, cho nợ 15 ngày.
-    from tests.test_payables_api import _han_bang_dieu_khoan_ncc
-
-    ngay_giao = date.today() - timedelta(days=20)
-    _han_bang_dieu_khoan_ncc(pr["id"], ngay_giao.isoformat(), (date.today() - timedelta(days=5)).isoformat())
-    r = client.post(
-        f"/api/purchase-requests/{pr['id']}/deliveries",
-        json={
-            "delivery_date": ngay_giao.isoformat(),
-            "lines": [{"purchase_request_line_id": pr["lines"][0]["id"], "quantity": 100}],
-        },
-        headers=headers,
-    )
-    assert r.status_code == 200, r.text
-    return r.json()
-
-
 def _ha_scope_thu_mua_ve_own(username: str) -> None:
     db = SessionLocal()
     try:
@@ -2162,21 +2138,20 @@ def _ha_scope_thu_mua_ve_own(username: str) -> None:
         db.close()
 
 
-def test_notify_summary_dem_dung_ba_con_so(client, auth_headers):
-    """Ba con số việc-phải-làm của Thu mua, dựng từ ca dữ liệu thật."""
+def test_notify_summary_dem_dung_tung_con_so(client, auth_headers):
+    """Các con số việc-phải-làm của Thu mua, dựng từ ca dữ liệu thật."""
     supplier = _supplier(client, auth_headers, name="NCC Badge Thu Mua")
 
     # a) Một YCMH để nguyên 'Chờ mua' — việc đang nằm trên bàn thu mua.
     _create_department_request(client, auth_headers)
     # b) Một PMH bị từ chối; YCMH nguồn vẫn bị giữ nên KHÔNG cộng vào hàng "chờ lập đơn".
     _pmh_bi_tu_choi(client, auth_headers, supplier["id"])
-    # c) Một đợt giao quá hạn còn nợ (YCMH nguồn của đơn này đã sang 'Đang mua', không đếm).
-    _dot_giao_qua_han(client, auth_headers, supplier["id"])
 
     assert _notify(client, auth_headers) == {
         "ycmh_cho_lap_phieu": 1,
         "pmh_bi_tu_choi": 1,
-        "dot_giao_qua_han": 1,
+        # Đơn mua chờ TÔI duyệt: chưa gửi đơn nào đi duyệt nên bằng 0.
+        "pmh_cho_toi_duyet": 0,
     }
 
 
@@ -2224,21 +2199,6 @@ def test_notify_summary_dem_theo_pham_vi_nguoi_xem(client, auth_headers):
         "hộp việc YCMH bị co theo scope phiếu mua ⇒ nhân viên thu mua nhìn badge 0 mà màn đầy việc")
 
 
-def test_notify_summary_khong_ro_cong_no_cho_nguoi_khong_co_ke_toan(client, auth_headers):
-    """⭐ RÀNG BUỘC SỐ 2 — `dot_giao_qua_han` là số CÔNG NỢ, chỉ người có `ke_toan:read` mới thấy.
-
-    Người chỉ có quyền thu mua nhận 0 (và vì FE cộng thẳng ba số, 0 nghĩa là không cộng vào badge
-    của họ)."""
-    buyer_headers = {"Authorization": f"Bearer {_buyer_token()}"}
-    supplier = _supplier(client, auth_headers, name="NCC Badge Cong No")
-    _dot_giao_qua_han(client, auth_headers, supplier["id"])
-
-    assert _notify(client, auth_headers)["dot_giao_qua_han"] == 1, (
-        "admin có `ke_toan:read` mà không thấy đợt quá hạn ⇒ test dưới đây rỗng")
-    assert _notify(client, buyer_headers)["dot_giao_qua_han"] == 0, (
-        "rò tình hình công nợ cho người chỉ có quyền thu mua")
-
-
 def test_notify_summary_can_quyen_thu_mua_read(client):
     """Không có `thu_mua:read` thì không có badge — 403, đúng cổng của mọi đường đọc thu mua."""
     sales_headers = {"Authorization": f"Bearer {_sales_token()}"}
@@ -2268,6 +2228,7 @@ def test_vai_trong_tron_khong_doc_duoc_yeu_cau_mua_hang(client, auth_headers):
             u = users.create(username="trong-tron-ycmh", name="Trong Tron",
                              password_hash=hash_password("x"))
         users.set_assignment(u, department_id=dept.id, role_id=role.id, is_active=True)
+        dung_lai_luong()  # vai duyệt tạo giữa test phải có trong luồng
         db.commit()
         tok = create_access_token(str(u.id))
     finally:
@@ -2313,6 +2274,7 @@ def test_ba_viec_sau_khi_nhan_hang_doi_o_rieng_khong_phai_o_duyet(client, auth_h
                              scope=SCOPE_ALL)
         u = users.create(username="tm-khong-doi-tt", name="TM", password_hash=hash_password("x"))
         users.set_assignment(u, department_id=kd.id, role_id=vai.id, is_active=True)
+        dung_lai_luong()  # vai duyệt tạo giữa test phải có trong luồng
         db.commit()
         thieu_o = {"Authorization": f"Bearer {create_access_token(str(u.id))}"}
     finally:
@@ -2423,6 +2385,7 @@ def test_o_Thao_tac_LA_DU_de_dao_trang_thai_don(client, auth_headers):
                              can_create=True, can_update=True, scope=SCOPE_ALL)
         u = users.create(username="tm-co-thao-tac", name="TM", password_hash=hash_password("x"))
         users.set_assignment(u, department_id=kd.id, role_id=vai.id, is_active=True)
+        dung_lai_luong()  # vai duyệt tạo giữa test phải có trong luồng
         db.commit()
         h = {"Authorization": f"Bearer {create_access_token(str(u.id))}"}
     finally:
@@ -2694,8 +2657,9 @@ def test_ban_cai_khong_duyet_don_mua_gui_la_chot_luon(client, auth_headers, monk
     assert r.json()["approved_by_user_id"] is None
 
     monkeypatch.setattr(settings, "phan_he_tat", "duyet_don_mua")
-    # Đơn kẹt Chờ duyệt từ trước khi tắt cũng chốt được.
-    r = client.post(f"/api/purchase-requests/{pr['id']}/submit", headers=auth_headers, json={"deposit_expected": 0})
+    dung_lai_luong()
+    # Đơn đang chờ từ trước vẫn giữ lượt duyệt của nó, người duyệt quyết nốt.
+    r = client.post(f"/api/purchase-requests/{pr['id']}/approve", headers=auth_headers)
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "approved" and r.json()["approved_by_user_id"] is not None
 

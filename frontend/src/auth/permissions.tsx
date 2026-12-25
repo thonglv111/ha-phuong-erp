@@ -101,14 +101,16 @@ export type PhanHe = "luong" | "khoan" | "hoa_hong" | "giao_hang" | "tai_san" | 
   | "xuat_kho_am"
   // KCS và Tiêu chí KCS (16/12/2026): In Hà Phương tắt bằng PHAN_HE_TAT, thành phẩm sang kho bằng nút Gửi nhập kho
   // ở màn Sản xuất tại xưởng. Sao Việt Nhật bật.
-  | "kcs";
+  | "kcs"
+  // Trưởng phòng chia việc (25/12/2026): mặc định ẨN, bật bằng PHAN_HE_BAT.
+  | "chia_viec";
 // Khi chưa có danh sách từ máy chủ (test dựng màn không bọc quyền), mấy phân hệ CHỈ In Hà Phương
 // mới thêm 18/11/2026 coi như tắt — đúng mặc định máy chủ (`phan_he.CHI_BAT_KHI_KHAI`), để màn Sao
 // Việt Nhật không tự đổi dáng. Thực tế danh sách luôn tới từ máy chủ nên dòng này không đổi gì.
 export const PHAN_HE_TAT_MAC_DINH: ReadonlySet<PhanHe> = new Set<PhanHe>([
   "sap_xep_giay", "chuyen_kho_tp", "san_luong_tung_nguoi", "chep_hang_khach_khac", "loc_theo_lien_he",
   "dieu_chuyen_hai_buoc", "app_dien_thoai", "khuon_mat",
-  "nhan_mat_gia", "xuat_kho_am",
+  "nhan_mat_gia", "xuat_kho_am", "chia_viec",
 ]);
 
 const PermissionsContext = createContext<PermissionsCtx>({

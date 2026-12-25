@@ -15,9 +15,12 @@ from fastapi import (
     status,
 )
 
+from sqlalchemy.orm import Session
+
 from ..deps import (
     get_authorization_service,
     CurrentUser,
+    giu_viec_duyet,
     get_module_notification_repository,
     get_purchase_service,
     require_all_permissions,
@@ -26,6 +29,7 @@ from ..deps import (
     require_xem_kho_nao,
 )
 from ..models.purchase import LOAI_MUA
+from ..db import get_db
 from ..models.user import User
 from ..services.quyen_kho import kho_duoc
 from ..services.rbac_service import AuthorizationService
@@ -33,7 +37,6 @@ from ..services.vat_lieu_kho_service import VatLieuKhoError
 from ..doi_tuong_nhan import MAN_KHVT, MAN_MUA_KE_TOAN, MAN_THEO_LENH, hop
 from ..realtime import hub
 from ..repositories.module_notification_repo import (
-    CHANNEL_KE_TOAN,
     CHANNEL_THU_MUA,
     ModuleNotificationRepository,
 )
@@ -86,7 +89,8 @@ router = APIRouter(tags=["purchases"])
 MODULE = "thu_mua"            # màn Mua hàng (phiếu mua)
 MODULE_NCC = "nha_cung_cap"   # màn Nhà cung cấp
 MODULE_YCMH = "yeu_cau_mua_hang"  # màn Yêu cầu mua hàng
-MODULE_KE_TOAN = "ke_toan"    # màn Đơn mua hàng (Kế toán) — nơi DUYỆT / TỪ CHỐI PMH
+MODULE_KE_TOAN = "ke_toan"    # ô DUYỆT / TỪ CHỐI / huỷ PMH đã gửi (màn Kế toán của nó đã gỡ)
+CHANNEL_PHIEU_CHI = "phieu_chi"  # đợt giao mới / sửa / xoá: chấm đỏ ở Phiếu chi (có khoản chờ chi)
 # Cổng quyền đọc YCMH dựng từ CHÍNH danh sách mà service dùng để quyết định có co danh sách về
 # phòng ban hay không — thêm/bớt một vai chỉ phải sửa một chỗ, không còn cảnh cấp quyền vào được
 # màn nhưng lại bị lọc ra rỗng.
@@ -769,18 +773,42 @@ def purchase_notify_summary(
     return PurchaseNotifySummaryOut(**svc.notify_summary(actor=user))
 
 
+#: Ai mở được MỘT đơn mua: màn Mua hàng và các màn Kế toán đứng trên đơn.
+_O_MO_DON = (MODULE, "ke_toan", *PurchaseService.O_KE_TOAN_XEM_DON)
+
+
+@router.get("/api/purchase-requests/theo-ma/{code}", response_model=PurchaseRequestOut)
+def get_purchase_request_theo_ma(
+    code: str,
+    svc: Annotated[PurchaseService, Depends(get_purchase_service)],
+    user: CurrentUser,
+    authz: Annotated[AuthorizationService, Depends(get_authorization_service)],
+    db: Annotated[Session, Depends(get_db)],
+) -> PurchaseRequestOut:
+    """Phiếu chi và Công nợ chỉ cầm MÃ đơn — cùng cổng và cùng phạm vi với đường theo id."""
+    if not any(authz.can(user, m, "read") for m in _O_MO_DON):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Bạn không có quyền thực hiện thao tác này")
+    try:
+        return PurchaseRequestOut(**svc.get_request(svc.id_theo_ma(code), actor=user))
+    except PurchaseError as exc:
+        raise _map_error(exc) from None
+
+
 @router.get("/api/purchase-requests/{request_id}", response_model=PurchaseRequestOut)
 def get_purchase_request(
     request_id: int,
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
-    user: Annotated[
-        User,
-        Depends(require_any_permission((MODULE, "read"), ("ke_toan", "read"))),
-    ],
+    user: CurrentUser,
+    authz: Annotated[AuthorizationService, Depends(get_authorization_service)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> PurchaseRequestOut:
+    # Người giữ việc duyệt đọc được đơn dù không có ô quyền; các cửa ghi vẫn gác như cũ.
+    duyet = giu_viec_duyet(db, user, "don_mua_hang", request_id)
+    if not duyet and not any(authz.can(user, m, "read") for m in _O_MO_DON):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Bạn không có quyền thực hiện thao tác này")
     try:
         # Truyền `actor`: lọc ở danh sách mà để chi tiết mở là biết id đọc được hết.
-        return PurchaseRequestOut(**svc.get_request(request_id, actor=user))
+        return PurchaseRequestOut(**svc.get_request(request_id, actor=None if duyet else user))
     except PurchaseError as exc:
         raise _map_error(exc) from None
 
@@ -849,11 +877,24 @@ def delete_purchase_request(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.post("/api/purchase-requests/{request_id}/rut-ve-nhap", response_model=PurchaseRequestOut)
+def rut_purchase_request_ve_nhap(
+    request_id: int,
+    svc: Annotated[PurchaseService, Depends(get_purchase_service)],
+    user: Annotated[User, Depends(require_permission(MODULE, "update"))],
+) -> PurchaseRequestOut:
+    try:
+        row = svc.rut_ve_nhap(request_id, actor=user)
+    except PurchaseError as exc:
+        raise _map_error(exc) from None
+    _notify_purchase_changed()
+    return PurchaseRequestOut(**row)
+
+
 @router.post("/api/purchase-requests/{request_id}/submit", response_model=PurchaseRequestOut)
 def submit_purchase_request(
     request_id: int,
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
-    notifications: NotificationRepo,
     user: Annotated[User, Depends(require_permission(MODULE, "update"))],
     payload: PurchaseSubmitIn | None = None,
 ) -> PurchaseRequestOut:
@@ -863,12 +904,9 @@ def submit_purchase_request(
         )
     except PurchaseError as exc:
         raise _map_error(exc) from None
-    # Không duyệt đơn mua (phân hệ tắt) thì đơn đã chốt luôn, không có gì chờ Kế toán duyệt.
+    # Luồng không có bước thì đơn đã chốt luôn. Còn chờ thì bộ máy đã báo đúng người có việc.
     if row.get("status") == "pending_approval":
-        _notify_purchase_changed(
-            row.get("code"), event_type="purchase_pending_approval", notifications=notifications,
-            channel=CHANNEL_KE_TOAN, actor_user_id=user.id,
-        )
+        _notify_purchase_changed(row.get("code"), event_type="purchase_pending_approval")
     return PurchaseRequestOut(**row)
 
 
@@ -883,18 +921,12 @@ def submit_purchase_request(
 def approve_purchase_request(
     request_id: int,
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
-    notifications: NotificationRepo,
     user: Annotated[User, Depends(require_permission(MODULE_KE_TOAN, "approve"))],
 ) -> PurchaseRequestOut:
     try:
         row = svc.approve(request_id, actor=user)
     except PurchaseError as exc:
         raise _map_error(exc) from None
-    _notify_purchase_changed(
-        row.get("code"), event_type="purchase_decision", decision="approved",
-        notifications=notifications, channel=CHANNEL_THU_MUA, actor_user_id=user.id,
-        recipient_user_id=row.get("created_by_user_id"),
-    )
     return PurchaseRequestOut(**row)
 
 
@@ -903,18 +935,12 @@ def reject_purchase_request(
     request_id: int,
     payload: ReasonIn,
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
-    notifications: NotificationRepo,
     user: Annotated[User, Depends(require_permission(MODULE_KE_TOAN, "approve"))],
 ) -> PurchaseRequestOut:
     try:
         row = svc.reject(request_id, reason=payload.reason, actor=user)
     except PurchaseError as exc:
         raise _map_error(exc) from None
-    _notify_purchase_changed(
-        row.get("code"), event_type="purchase_decision", decision="rejected",
-        notifications=notifications, channel=CHANNEL_THU_MUA, actor_user_id=user.id,
-        recipient_user_id=row.get("created_by_user_id"),
-    )
     return PurchaseRequestOut(**row)
 
 
@@ -1034,7 +1060,7 @@ def create_purchase_delivery(
     seq_no = row.get("deliveries", [{}])[-1].get("seq_no") if row.get("deliveries") else None
     _notify_purchase_changed(
         row.get("code"), event_type="purchase_delivery_created", seq_no=seq_no,
-        notifications=notifications, channel=CHANNEL_KE_TOAN, actor_user_id=user.id,
+        notifications=notifications, channel=CHANNEL_PHIEU_CHI, actor_user_id=user.id,
     )
     return PurchaseRequestOut(**row)
 
@@ -1059,7 +1085,7 @@ def update_purchase_delivery(
         raise _map_error(exc) from None
     _notify_purchase_changed(
         row.get("code"), event_type="purchase_delivery_updated",
-        notifications=notifications, channel=CHANNEL_KE_TOAN, actor_user_id=user.id,
+        notifications=notifications, channel=CHANNEL_PHIEU_CHI, actor_user_id=user.id,
     )
     return PurchaseRequestOut(**row)
 
@@ -1081,7 +1107,7 @@ def delete_purchase_delivery(
         raise _map_error(exc) from None
     _notify_purchase_changed(
         row.get("code"), event_type="purchase_delivery_deleted",
-        notifications=notifications, channel=CHANNEL_KE_TOAN, actor_user_id=user.id,
+        notifications=notifications, channel=CHANNEL_PHIEU_CHI, actor_user_id=user.id,
     )
     return PurchaseRequestOut(**row)
 
@@ -1128,12 +1154,16 @@ def update_purchase_contract(
 def get_purchase_supplier_credit(
     request_id: int,
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
-    # Kế toán > Đơn mua hàng mở cùng ngăn đơn này — cảnh báo phải có đúng lúc DUYỆT.
-    user: Annotated[User, Depends(require_any_permission((MODULE, "read"), (MODULE_KE_TOAN, "read")))],
+    user: CurrentUser,
+    authz: Annotated[AuthorizationService, Depends(get_authorization_service)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> SupplierCreditOut:
     """Nợ hiện tại của NCC so với hạn mức — CẢNH BÁO MỀM, không chặn gì (Đ6)."""
+    duyet = giu_viec_duyet(db, user, "don_mua_hang", request_id)
+    if not duyet and not any(authz.can(user, m, "read") for m in (MODULE, "ke_toan", "cong_no_phai_tra")):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Bạn không có quyền thực hiện thao tác này")
     try:
-        row = svc.get_request(request_id, actor=user)
+        row = svc.get_request(request_id, actor=None if duyet else user)
         data = svc.han_muc_ncc(row.get("supplier_id"))
     except PurchaseError as exc:
         raise _map_error(exc) from None

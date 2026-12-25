@@ -63,6 +63,9 @@ MODULES: list[tuple[str, str]] = [
     # Giao hàng (19/08/2026): yêu cầu giao → lên kế hoạch → đề nghị xuất kho → chuyến giao.
     # MỘT khoá cho cả màn; hai tab đặc quyền tách bằng ô chi tiết `can_plan` / `can_view_drivers`.
     ("giao_hang", "Giao hàng"),
+    # Phiếu giao hàng (24/12/2026, mg `0544`): chỉ bản cài tắt Giao hàng. Ô Lập phiếu = `create`, Sửa và hủy =
+    # `update`, Khách trả hàng = `handover`, Xem tiền = `view_cost`.
+    ("phieu_giao_hang", "Phiếu giao hàng"),
     # TÁCH THEO MÀN (chủ chốt 10/08/2026, đường A): mỗi màn một ô quyền + phạm vi riêng.
     # `thu_mua` GIỮ NGUYÊN KHOÁ nhưng thu hẹp nghĩa còn đúng màn "Mua hàng" — đổi khoá là mọi hàng
     # `role_permissions` cũ trỏ vào hư không, mất quyền hàng loạt. Hai màn kia tách ra khoá mới,

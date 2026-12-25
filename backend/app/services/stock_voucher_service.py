@@ -232,6 +232,8 @@ class StockVoucherService:
     def create(self, *, user, request_id: int, kho_id: int, lines: list[dict],
                ngay: date | None = None, ma: str | None = None,
                _dc_dest: bool = False, ghi_so: bool = False, **header) -> StockVoucher:
+        # Khóa trước khi đọc trạng thái: người gửi có thể đang hủy đề nghị đúng lúc này.
+        self.requests.lock_for_update(request_id)
         req = self.requests.get_with_lines(request_id)
         if req is None:
             raise StockVoucherError("Không tìm thấy yêu cầu.")
@@ -956,6 +958,21 @@ class StockVoucherService:
             v.nguoi_ghi_so_id = user.id
         return req
 
+    def _chan_tra_hang_da_ghi_hoa_don(self, req, v) -> None:
+        """Nhập hàng khách trả của phiếu giao hàng: phần đã ghi hóa đơn phải điều chỉnh hóa đơn trước."""
+        if req is None or req.loai != VOUCHER_NHAP or not getattr(req, "phieu_giao_hang_id", None):
+            return
+        from .hoa_don_ban.sua_xuat import LoiSuaSoXuat
+        from .phieu_giao_hang.kho import kiem_nhap_tra
+
+        nhap: dict[int, float] = {}
+        for ln in v.lines:
+            nhap[ln.request_line_id] = nhap.get(ln.request_line_id, 0.0) + float(ln.so_luong)
+        try:
+            kiem_nhap_tra(self.vouchers.db, req, nhap)
+        except LoiSuaSoXuat as e:
+            raise StockVoucherError(str(e)) from None
+
     def post(self, voucher_id: int, user=None, cho_am: bool = False):
         """Ghi sổ phiếu — điểm DUY NHẤT tồn kho đổi.
 
@@ -978,7 +995,12 @@ class StockVoucherService:
         if v.request_id:
             self._chan_lenh_thu_hoi(v.request_id)
 
+        # Đề nghị của phiếu giao hàng: khóa phiếu TRƯỚC khi đụng lô, phiếu đổi cùng giao dịch này.
+        from .phieu_giao_hang import kho as pgh
+
+        phieu_giao = pgh.khoa_theo_de_nghi(self.vouchers.db, v.request_id)
         dest_req = self.requests.get_with_lines(v.request_id)
+        self._chan_tra_hang_da_ghi_hoa_don(dest_req, v)
         # Phiếu XUẤT nguồn của điều chuyển KHÔNG ghi sổ riêng — nó tự ghi sổ khi kho đích nhập.
         if (dest_req is not None and getattr(dest_req, "dieu_chuyen", False)
                 and v.loai == VOUCHER_XUAT):
@@ -1014,6 +1036,11 @@ class StockVoucherService:
 
             self.vouchers.db.flush()
             khuon_xuat_tra.sau_ghi_so_xuat(self.vouchers.db, req, getattr(user, "id", None))
+        if phieu_giao is not None:
+            try:
+                pgh.dong_bo_hoac_chan(self.vouchers.db, phieu_giao, actor=user, viec="ghi sổ")
+            except pgh.LoiDongBoPhieu as e:
+                raise StockVoucherError(str(e)) from None
         self.vouchers.db.commit()  # MỘT commit → trừ nguồn + cộng đích cùng nhịp (atomic)
         AuditLogRepository.bao_co_dong_moi()   # `commit=False` ở trên không tự báo màn Nhật ký
         self.vouchers.db.refresh(v)
@@ -1029,6 +1056,8 @@ class StockVoucherService:
         if src_req is not None:
             self.request_service.refresh_fulfillment(src_req)
         self.request_service.refresh_fulfillment(req)
+        if phieu_giao is not None:
+            pgh.bao_sau_commit(self.vouchers.db, req)
         return v
 
     def dieu_chinh_xuat(self, voucher_id: int, so_luong_moi: dict[int, float], user=None):
@@ -1107,7 +1136,7 @@ class StockVoucherService:
             rl.id: max(0.0, float(rl.sl_da_ung) - (tong_cu - moi))
             for _grp, rl, tong_cu, moi in ke_hoach if tong_cu - moi > 1e-9
         }
-        ap_khach_nhan = self._kiem_so_khach_nhan(req, moi_theo_dong)
+        ap_khach_nhan = self._kiem_so_khach_nhan(req, moi_theo_dong, actor=user)
 
         # --- Pha 2: ghi + gom tóm tắt thay đổi (nhật ký đọc được: "tên: tổng cũ → tổng mới") ---
         changes: list[str] = []
@@ -1162,7 +1191,14 @@ class StockVoucherService:
             self.vouchers.db.expire(v, ["lines"])
             self._bu_xuat_am(v.kho_id, lo_tra)
         # Cùng giao dịch với phiếu kho, không nuốt lỗi: lệch hai bên là công nợ sai.
-        don_doi = [ap() for ap in ap_khach_nhan]
+        try:
+            don_doi = [ap() for ap in ap_khach_nhan]
+        except Exception as e:
+            from .phieu_giao_hang.kho import LoiDongBoPhieu
+
+            if not isinstance(e, LoiDongBoPhieu):
+                raise
+            raise StockVoucherError(str(e)) from None
         self.vouchers.db.commit()
         self.vouchers.db.refresh(v)
         if don_doi:
@@ -1175,8 +1211,16 @@ class StockVoucherService:
         self.request_service.refresh_fulfillment(req)
         return v, changes
 
-    def _kiem_so_khach_nhan(self, req, moi_theo_dong: dict[int, float]) -> list:
+    def _kiem_so_khach_nhan(self, req, moi_theo_dong: dict[int, float], *, actor=None) -> list:
         """Kiểm trước khi ghi; trả các hàm áp số khách nhận mới (rỗng nếu phiếu không phải của khách)."""
+        if getattr(req, "phieu_giao_hang_id", None):
+            from .hoa_don_ban.sua_xuat import LoiSuaSoXuat
+            from .phieu_giao_hang.kho import kiem_sua_giam
+
+            try:
+                return [kiem_sua_giam(self.vouchers.db, req, moi_theo_dong, actor=actor)]
+            except LoiSuaSoXuat as e:
+                raise StockVoucherError(str(e)) from None
         if not (getattr(req, "delivery_trip_id", None) or getattr(req, "luot_xuat_tm_id", None)):
             return []
         from ..repositories.delivery_repo import DeliveryRepository
@@ -1497,14 +1541,27 @@ class StockVoucherService:
             )
         # Hủy phiếu NHÁP chưa vào sổ → không xét khóa kỳ (phiếu đã ghi sổ vốn không hủy được).
         v.trang_thai = VOUCHER_CANCELLED
-        v = self.vouchers.save(v)
+        # Đề nghị của phiếu giao hàng: huỷ phiếu kho, đề nghị và phiếu giao là MỘT lần commit.
+        cua_phieu_giao = bool(getattr(req0, "phieu_giao_hang_id", None))
+        if cua_phieu_giao:
+            self.vouchers.db.flush()
+        else:
+            v = self.vouchers.save(v)
         # Không còn phiếu active nào cho yêu cầu → yêu cầu chuyển 'Đã hủy' kèm lý do (kết thúc).
         # Còn phiếu ĐÃ GHI SỔ (đã cấp một phần) → giữ nguyên trạng thái, không đóng yêu cầu.
         req = self.requests.get_with_lines(v.request_id)
         if req is not None:
             rows, _ = self.vouchers.list(request_id=req.id)
             if not any(x.trang_thai != VOUCHER_CANCELLED for x in rows):
-                self.request_service.cancel_by_kho(req, ly_do)
+                from .stock_request_service import StockRequestError
+
+                try:
+                    self.request_service.cancel_by_kho(req, ly_do, actor=user)
+                except StockRequestError as e:
+                    self.vouchers.db.rollback()
+                    raise StockVoucherError(str(e)) from None
+        if cua_phieu_giao:
+            v = self.vouchers.save(v)
         self._nhat_ky(user, "kho_phieu_huy", v, them=f"lý do {ly_do}")
         return v
 

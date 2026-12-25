@@ -53,6 +53,7 @@ Chỉ lưu nháp, chờ duyệt, bị trả lại, đã gửi kho, đã hủy. C
 - Chỉ lấy đơn đã chốt, chưa hủy, còn hàng phải giao, trong phạm vi người lập được xem.
 - Số giao không vượt số còn phải giao và không vượt tồn, cả hai bản. Tính bằng `nguon_giao_theo_cum_nhieu` đang chạy. Phiếu chờ duyệt cũng giữ hàng, để lúc duyệt xong không bị hết. Nháp thì không giữ.
 - Hai người xác nhận cùng lúc: khóa dòng khách trước khi kiểm số, người sau nhận lỗi nói còn bao nhiêu. Hôm nay chưa có khóa này.
+- Ngày giao ở quá khứ chỉ chặn lúc người lập gửi. Phiếu duyệt xong sau ngày giao thì không từ chối: ngày cần gửi kho là ngày muộn hơn giữa ngày giao và hôm nay, ngày giao trên phiếu giữ nguyên.
 - Kho xuất xong đơn nào thì đơn đó được ghi hóa đơn ngay, không chờ đơn khác trong phiếu.
 - Kho hủy phần còn lại: chưa xuất gì thì phiếu hủy và hàng trở lại đơn; đã xuất một phần thì phiếu chốt đúng số đã ra, phần thiếu trở lại đơn.
 - Hủy phiếu: được khi kho chưa ghi sổ. Đã ghi sổ thì dùng Khách trả hàng.

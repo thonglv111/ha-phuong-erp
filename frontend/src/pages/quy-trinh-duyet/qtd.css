@@ -69,7 +69,9 @@
 .qtd .seg, .qtd .chip-count { font-weight: 500; }
 .qtd__ten-loai { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .qtd__ai { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-2); }
-.qtd__ai-buoc { display: inline-flex; align-items: center; gap: var(--sp-2); }
+/* Một dòng mỗi loại: dài thì ba chấm, rê chuột đọc đủ. */
+.qtd__ai--chuoi { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qtd__ai--chuoi svg { display: inline; margin: 0 var(--sp-2); vertical-align: -2px; }
 .qtd__the {
   display: inline-block; background: var(--rule-hair); color: var(--ash);
   border-radius: var(--r-3); padding: 1px 8px; font-size: var(--fs-xs); white-space: nowrap;
@@ -113,6 +115,7 @@
   background: var(--tt-vang-bg); color: var(--tt-vang-fg); border-radius: var(--r-5); padding: var(--sp-2) var(--sp-3);
 }
 .qtd__ket { background: var(--tt-do-bg); color: var(--tt-do-fg); }
+.qtd__chua-mo { display: flex; min-width: 0; flex-direction: column; gap: var(--sp-2); }
 .qtd__bang--the thead th { position: static; }
 /* Ngăn của màn này giữ luật không chữ đậm. */
 .kt-ngan:has(.qtd__form) h2 { font-weight: 500; }

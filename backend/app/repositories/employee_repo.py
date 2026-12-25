@@ -832,11 +832,14 @@ class EmployeeRepository:
 
     # --- profile update requests (NV đề nghị → HCNS duyệt) ------------------
 
-    def create_update_request(self, **fields) -> ProfileUpdateRequest:
+    def create_update_request(self, *, commit: bool = True, **fields) -> ProfileUpdateRequest:
         req = ProfileUpdateRequest(**fields)
         self.db.add(req)
-        self.db.commit()
-        self.db.refresh(req)
+        if commit:
+            self.db.commit()
+            self.db.refresh(req)
+        else:
+            self.db.flush()
         return req
 
     def get_update_request(self, request_id: int) -> ProfileUpdateRequest | None:

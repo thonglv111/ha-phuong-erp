@@ -107,6 +107,8 @@ class LeaveRequestOut(BaseModel):
     #: False = người đang xem KHÔNG duyệt được đơn này (đơn của chính mình, phạm vi khác Tất cả —
     #: máy chủ chặn ở `_decide`). None = không xét (L-VAI-12).
     duyet_duoc: bool | None = None
+    #: False khi mở đơn của người khác (người duyệt): giao diện không hiện nút của chủ đơn.
+    cua_toi: bool = True
 
 
 class XinHuyChoDuyetOut(BaseModel):

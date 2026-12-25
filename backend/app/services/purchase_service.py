@@ -92,8 +92,11 @@ from ..repositories.user_repo import UserRepository
 from ..storage import get_storage, key_from_url, make_key, url_from_key
 from .danh_gia_ncc import DanhGiaNcc, tu_tong_hop
 from .dinh_dang import so_vn
+from .duyet.loai import don_mua_hang as _loai_duyet  # noqa: F401  (đăng ký loại chứng từ)
+from .duyet import may
+from .duyet.dang_ky import LoiDuyet
 from .kho_giay import chuan_kho, co_don_vi_goc, co_kho, don_vi_khai
-from ..repositories.don_vi_do_repo import nhan_don_vi
+from ..repositories.don_vi_do_repo import DonViDoRepository, nhan_don_vi
 from .rbac_service import AuthorizationService
 from .stock_request_service import StockRequestConflict, StockRequestError
 
@@ -124,9 +127,10 @@ DEPARTMENT_REQUEST_READER_MODULES = (
 # Những module được cấp quyền ĐỌC phiếu mua hàng. Ai có scope `all` ở BẤT KỲ module nào trong đây
 # thì thấy phiếu của toàn công ty.
 #
-# ⚠️ Phải có `ke_toan`: màn Đơn mua hàng của kế toán (`/api/accounting/inbox`) gọi CHUNG
-# `list_requests`, mà kế toán KHÔNG có quyền `thu_mua` ⇒ `scope_for` trả None ⇒ bị co về "của
+# ⚠️ Phải có `ke_toan`: kế toán đọc chung `list_requests` / `get_request` mà KHÔNG có quyền `thu_mua` ⇒ `scope_for` trả None ⇒ bị co về "của
 # mình" ⇒ thấy RỖNG. Đúng cái bẫy đã sập với YCMH — đừng lặp lại.
+LOAI_DUYET = "don_mua_hang"
+
 PURCHASE_REQUEST_READER_MODULES = ("thu_mua", "ke_toan")
 
 
@@ -857,6 +861,44 @@ def khoan_cho_chi(row, hom_nay: date) -> dict | None:
         "han_gan_nhat": han_gan,
         "qua_han": han_gan is not None and han_gan < hom_nay,
     }
+
+
+def don_theo_dong(r) -> list[tuple]:
+    """`(dòng yêu cầu, bậc, đơn đại diện, dòng đơn)` của từng món một yêu cầu mua, theo id dòng.
+
+    Đơn đại diện là đơn bậc cao nhất đang giữ món; dữ liệu trước 05/08/2026 không nối dòng với dòng thì
+    lấy đơn sống cao bậc nhất của cả yêu cầu (không có số theo dòng). Đơn đã huỷ bậc 0, coi như chưa có."""
+    theo_dong: dict[int, tuple[int, object, object]] = {}
+    don_chung = None
+    for link in getattr(r, "purchase_links", []):
+        phieu = link.purchase_request
+        if phieu is None:
+            continue
+        bac = _BAC_PHIEU.get(phieu.status, 0)
+        if bac > 0 and (don_chung is None or bac > _BAC_PHIEU.get(don_chung.status, 0)):
+            don_chung = phieu
+        for pl in phieu.lines:
+            sid = getattr(pl, "department_request_line_id", None)
+            if sid is None:
+                continue
+            cu = theo_dong.get(sid)
+            if cu is None or bac > cu[0]:
+                theo_dong[sid] = (bac, phieu, pl)
+    co_noi_dong = bool(theo_dong)
+    ra = []
+    for line in sorted(r.lines, key=lambda x: x.id):
+        bac, phieu, pl = theo_dong.get(line.id, (0, None, None))
+        if phieu is None and not co_noi_dong and don_chung is not None:
+            bac, phieu = _BAC_PHIEU.get(don_chung.status, 0), don_chung
+        if bac == 0:
+            phieu, pl = None, None
+        ra.append((line, bac, phieu, pl))
+    return ra
+
+
+def mon_cho_lap(r, line, phieu) -> bool:
+    """Món còn chờ vào đơn mua (tab "Chờ lập đơn", ô tick được)."""
+    return phieu is None and line.cancelled_at is None and r.status not in (DPR_DONE, DPR_CANCELLED)
 
 
 CAM_TRONG_TEN_SHEET = set(chr(c) for c in (58, 92, 47, 63, 42, 91, 93))  # : \ / ? * [ ]
@@ -1693,26 +1735,7 @@ class PurchaseService:
                 tu_khoa in (s or "").lower()
                 for s in (r.code, r.content, r.purpose, r.related_document_code)
             )
-            # Đơn đại diện theo DÒNG; dữ liệu trước 05/08/2026 không nối dòng ↔ dòng thì lấy đơn
-            # sống cao bậc nhất của cả yêu cầu (không có số theo dòng).
-            theo_dong: dict[int, tuple[int, object, object]] = {}
-            don_chung = None
-            for link in getattr(r, "purchase_links", []):
-                phieu = link.purchase_request
-                if phieu is None:
-                    continue
-                bac = _BAC_PHIEU.get(phieu.status, 0)
-                if bac > 0 and (don_chung is None or bac > _BAC_PHIEU.get(don_chung.status, 0)):
-                    don_chung = phieu
-                for pl in phieu.lines:
-                    sid = getattr(pl, "department_request_line_id", None)
-                    if sid is None:
-                        continue
-                    cu = theo_dong.get(sid)
-                    if cu is None or bac > cu[0]:
-                        theo_dong[sid] = (bac, phieu, pl)
-            co_noi_dong = bool(theo_dong)
-            for line in sorted(r.lines, key=lambda x: x.id):
+            for line, bac, phieu, pl in don_theo_dong(r):
                 if mat_hang is not None and (line.hang_loai, line.hang_id) != tuple(mat_hang):
                     continue
                 mc = (mua_cho.get(line.id) or {}).get("lenh", [])
@@ -1722,11 +1745,6 @@ class PurchaseService:
                     and not any(tu_khoa in (l["ma"] or "").lower() for l in mc)
                 ):
                     continue
-                bac, phieu, pl = theo_dong.get(line.id, (0, None, None))
-                if phieu is None and not co_noi_dong and don_chung is not None:
-                    bac, phieu = _BAC_PHIEU.get(don_chung.status, 0), don_chung
-                if bac == 0:
-                    phieu, pl = None, None
                 ordered = float(pl.quantity) if pl is not None else None
                 da_ve = None
                 if line.cancelled_at is not None or r.status == DPR_CANCELLED:
@@ -1805,7 +1823,7 @@ class PurchaseService:
                         "tien_do": tien_do,
                         # Lập đơn từng phần (08/10/2026): yêu cầu còn món chưa vào đơn thì món đó
                         # vẫn tick được, kể cả khi món khác của yêu cầu đã có đơn.
-                        "chon_duoc": tt == "cho_lap" and r.status not in (DPR_DONE, DPR_CANCELLED),
+                        "chon_duoc": tt == "cho_lap" and mon_cho_lap(r, line, phieu),
                         "cancel_reason": line.cancel_reason,
                         "loai_mua": r.loai_mua,
                         "mua_cho": mc,
@@ -2638,38 +2656,6 @@ class PurchaseService:
 
     # --- badge thông báo Thu mua (notify-summary) --------------------------
 
-    def dem_dot_giao_qua_han(self) -> int:
-        """Số ĐỢT GIAO đã quá hạn trả mà CÒN NỢ.
-
-        ⚠️ Cố ý đếm bằng PYTHON, dù mọi con số khác của badge đều COUNT ở DB. `con_no` của một đợt
-        KHÔNG phải một cột: nó là kết quả của một chuỗi phép tính có trạng thái —
-        (1) giá trị đợt cộng từ SL nhận × đơn giá/CK/VAT trên dòng đặt (`phan_bo_du_dot`),
-        (2) phiếu chi không trỏ đợt nào là CỌC CHUNG, trả thừa một đợt chảy ngược vào cọc, tiền
-            nộp lại trừ vào cọc,
-        (3) cọc chiếu xuống các đợt theo thứ tự GIAO TRƯỚC BÙ TRƯỚC.
-        Viết lại bằng SQL là dựng nguồn sự thật THỨ HAI cho tiền — hai chỗ lệch nhau thì badge và
-        màn Công nợ nói hai kiểu, mà lệch tiền chỉ lòi ra lúc đối chiếu với NCC. Nên dùng lại đúng
-        `phan_bo_tien_dot` + `han_tra_dot` mà màn Công nợ đang dùng.
-
-        `list_for_payables` đã lọc hẹp ở SQL còn 4 trạng thái có thể nợ và eager-load sẵn quan hệ
-        (không N+1). Tập này vẫn lớn dần theo thời gian — khi nào chậm thì cắt bằng mốc ngày ở
-        repo, đừng bỏ phần Python này đi.
-
-        Đợt không có hạn (`han_tra_dot` trả None vì NCC chưa khai `credit_days`) KHÔNG vào đây —
-        đúng luật màn Công nợ; nó được canh bằng badge 'Chưa đặt hạn' ở màn đó.
-        """
-        hom_nay = _business_today()
-        so_dot = 0
-        for row in self.requests.list_for_payables():
-            phan_bo, _coc, _coc_du = phan_bo_tien_dot(row)
-            for m in phan_bo:
-                if m["con_no"] <= 0:
-                    continue
-                han = han_tra_dot(m["delivery"], row.supplier)
-                if han is not None and han < hom_nay:
-                    so_dot += 1
-        return so_dot
-
     def notify_summary(self, *, actor) -> dict:
         """Ba con số nuôi badge Thu mua trên sidebar. Mỗi con số ĐẾM THEO PHẠM VI NGƯỜI XEM.
 
@@ -2681,11 +2667,6 @@ class PurchaseService:
           trong khi màn YCMH của họ đầy việc.
         · `pmh_bi_tu_choi` theo `_purchase_scope` — đây đúng là PHIẾU MUA do chính họ lập, mà luật
           phiếu mua là "nhân viên chỉ thấy đơn của tôi, trưởng bộ phận/giám đốc mới thấy cả".
-
-        `dot_giao_qua_han` là số CÔNG NỢ: chỉ trả cho người có `ke_toan:read`. Người chỉ có quyền
-        thu mua nhận 0 — không rò tình hình nợ NCC cho người không được xem, và con số đó cũng
-        không cộng vào badge của họ (FE cộng thẳng ba số nên trả 0 là đủ, không cần luật riêng ở
-        giao diện). Đây cũng là lý do không gộp cả ba vào một câu đếm chung.
         """
         ycmh = self.department_requests.count_open(
             requesting_department_id=getattr(actor, "department_id", None),
@@ -2694,11 +2675,11 @@ class PurchaseService:
         pmh = self.requests.count_rejected_pending_correction(
             creator_ids=self._creator_ids_theo_scope(actor)
         )
-        qua_han = self.dem_dot_giao_qua_han() if self.authz.can(actor, "ke_toan", "read") else 0
         return {
             "ycmh_cho_lap_phieu": ycmh,
             "pmh_bi_tu_choi": pmh,
-            "dot_giao_qua_han": qua_han,
+            # Đơn mua chờ TÔI duyệt: theo việc đang giữ, cùng nguồn với Công việc.
+            "pmh_cho_toi_duyet": may.so_viec_cho_toi(self.requests.db, LOAI_DUYET, actor.id),
         }
 
     def _co_duoc_xem(self, row: PurchaseRequest, actor) -> bool:
@@ -2709,13 +2690,26 @@ class PurchaseService:
             return row.created_by_user_id in set(self._nguoi_cung_phong(actor))
         return row.created_by_user_id == actor.id
 
+    #: Ô màn Kế toán đọc được mọi đơn đã rời nháp, kể cả không có ô Mua hàng: phiếu chi và công nợ
+    #: đứng trên chính các đơn đó (25/12/2026). Không mở cửa ghi nào.
+    O_KE_TOAN_XEM_DON = ("phieu_chi", "cong_no_phai_tra")
+
     def get_request(self, request_id: int, *, actor=None) -> dict:
         row = self._request(request_id)
         # Lọc ở DANH SÁCH mà để CHI TIẾT mở là vô nghĩa — biết id là đọc được hết. Báo 404 chứ
         # không 403: không xác nhận cho người ngoài biết phiếu đó có tồn tại hay không.
-        if actor is not None and not self._co_duoc_xem(row, actor):
+        if actor is not None and not self._co_duoc_xem(row, actor) and not (
+            row.status != PR_DRAFT
+            and any(self.authz.can(actor, k, "read") for k in self.O_KE_TOAN_XEM_DON)
+        ):
             raise PurchaseNotFound("Không tìm thấy phiếu yêu cầu mua hàng.")
         return self._to_request_out(row)
+
+    def id_theo_ma(self, code: str) -> int:
+        row = self.requests.get_by_code(code)
+        if row is None:
+            raise PurchaseNotFound("Không tìm thấy phiếu yêu cầu mua hàng.")
+        return row.id
 
     def _request(self, request_id: int) -> PurchaseRequest:
         """Tra phiếu theo id, KHÔNG kiểm phạm vi.
@@ -2980,7 +2974,7 @@ class PurchaseService:
 
     def _ten_don_vi(self, ma: str) -> str:
         if not hasattr(self, "_ten_dv_nap"):
-            self._ten_dv_nap = self.hang.don_vi.ten_theo_ma()
+            self._ten_dv_nap = DonViDoRepository(self.requests.db).ten_theo_ma()
         return nhan_don_vi(self._ten_dv_nap, ma)
 
     def _nap_so_kho(self, lines, hmap) -> dict[int, dict]:
@@ -3277,13 +3271,11 @@ class PurchaseService:
         """Gửi duyệt. `deposit_expected` = cọc người lập chốt ngay ở dải "Tiếp theo: gửi duyệt"
         (15/10/2026) — ghi CÙNG lần đổi trạng thái để không có lúc đơn đã chờ duyệt mà cọc chưa
         lưu. None = giữ cọc đang có trên đơn."""
-        from ..phan_he import DUYET_DON_MUA, tat
-
         row = self._request_ghi(request_id, actor)
-        # Bản cài không duyệt đơn mua (phân hệ `duyet_don_mua` tắt): gửi = chốt, đơn sang Đã duyệt ngay,
-        # người chốt là người duyệt. Đơn còn kẹt Chờ duyệt từ trước khi tắt cũng chốt được.
-        khong_duyet = tat(DUYET_DON_MUA)
-        if row.status not in ((PR_DRAFT, PR_REJECTED, PR_PENDING) if khong_duyet else (PR_DRAFT, PR_REJECTED)):
+        # Luồng không có bước nào thì gửi = chốt, người chốt là người duyệt. Chờ duyệt mà không có lượt
+        # chạy là đơn kẹt (luồng đã đổi): gửi lại được.
+        ket = row.status == PR_PENDING and not may.dang_cho_duyet(self.requests.db, LOAI_DUYET, row.id)
+        if not ket and row.status not in (PR_DRAFT, PR_REJECTED):
             raise PurchaseConflict("Chỉ phiếu nháp hoặc bị từ chối mới được gửi duyệt.")
         if deposit_expected is not None:
             coc = int(deposit_expected)
@@ -3291,52 +3283,97 @@ class PurchaseService:
                 raise PurchaseValidationError("Cọc dự kiến không được âm.")
             self._chan_coc_vuot_tong(coc, int(purchase_money(row)["total"]), khi="")
             row.deposit_expected = coc
-        self._dat_trang_thai(row, PR_APPROVED if khong_duyet else PR_PENDING, doc_type=DOC_PMH, actor=actor)
-        row.submitted_at = _now()
-        row.approved_by_user_id = actor.id if khong_duyet else None
-        row.approved_at = row.submitted_at if khong_duyet else None
-        for link in row.sources:
-            self._tinh_lai_trang_thai_ycmh(link.department_request)
+        self._qua_bo_may(lambda db: may.gui_duyet(db, LOAI_DUYET, row.id, actor=actor))
         saved = self.requests.save(row)
-        self.audit.create(
-            actor_user_id=actor.id,
-            action="chot_purchase_request" if khong_duyet else "submit_purchase_request",
-            target=f"purchase_request:{row.id}",
-            detail=f"{row.code} — cọc {so_vn(int(row.deposit_expected or 0))}đ" if row.deposit_expected else row.code,
-        )
         return self._to_request_out(saved)
 
     def approve(self, request_id: int, *, actor) -> dict:
-        row = self._request_ghi(request_id, actor)
-        if row.status != PR_PENDING:
-            raise PurchaseConflict("Chỉ phiếu đang chờ duyệt mới được duyệt.")
-        # TỰ DUYỆT PHIẾU CỦA MÌNH ĐƯỢC PHÉP (chủ chốt 20/09/2026, gỡ luật tách vai 04/08/2026).
-        # Trước đây chỗ này chặn cứng theo `created_by_user_id`, kể cả với giám đốc — ai lập phiếu
-        # thì phải người khác duyệt. Nay quyền duyệt CHỈ do phân quyền quyết: có ô "Duyệt" của
-        # module Kế toán (`ke_toan:approve`) là duyệt được, không phân biệt ai lập.
-        # Vết vẫn còn đủ để truy: `created_by_user_id` và `approved_by_user_id` lưu riêng, cộng
-        # dòng nhật ký `approve_purchase_request` ngay dưới — trùng người thì nhìn là thấy.
-        self._dat_trang_thai(row, PR_APPROVED, doc_type=DOC_PMH, actor=actor)
-        row.approved_by_user_id = actor.id
-        row.approved_at = _now()
-        for link in row.sources:
-            self._tinh_lai_trang_thai_ycmh(link.department_request)
-        saved = self.requests.save(row)
-        self.audit.create(actor_user_id=actor.id, action="approve_purchase_request", target=f"purchase_request:{row.id}", detail=row.code)
-        return self._to_request_out(saved)
+        return self._quyet(request_id, actor=actor, duyet=True, ly_do=None)
 
     def reject(self, request_id: int, *, reason: str | None, actor) -> dict:
+        return self._quyet(request_id, actor=actor, duyet=False, ly_do=reason)
+
+    def _quyet(self, request_id: int, *, actor, duyet: bool, ly_do: str | None) -> dict:
+        """Nút Duyệt / Từ chối ở màn Đơn mua hàng: quyết việc duyệt người này đang giữ theo luồng.
+
+        TỰ DUYỆT PHIẾU CỦA MÌNH ĐƯỢC PHÉP (chủ chốt 20/09/2026): không chặn theo người lập."""
         row = self._request_ghi(request_id, actor)
         if row.status != PR_PENDING:
-            raise PurchaseConflict("Chỉ phiếu đang chờ duyệt mới được từ chối.")
-        self._dat_trang_thai(row, PR_REJECTED, doc_type=DOC_PMH, actor=actor, ly_do=reason)
-        row.approved_by_user_id = actor.id
-        row.approved_at = _now()
-        row.reject_reason = (reason or "").strip() or row.reject_reason
+            raise PurchaseConflict(f"Chỉ phiếu đang chờ duyệt mới được {'duyệt' if duyet else 'từ chối'}.")
+
+        def chay(db):
+            viec = may.viec_cua(db, LOAI_DUYET, [row.id], actor.id).get(row.id)
+            if viec is None:
+                raise PurchaseForbidden("Bạn không giữ việc duyệt đơn mua này.")
+            may.quyet(db, viec, actor=actor, duyet=duyet, y_kien=ly_do)
+
+        self._qua_bo_may(chay)
+        saved = self.requests.save(row)
+        return self._to_request_out(saved)
+
+    def _qua_bo_may(self, ham) -> None:
+        try:
+            ham(self.requests.db)
+        except LoiDuyet as e:
+            loi = {403: PurchaseForbidden, 409: PurchaseConflict}.get(e.http, PurchaseValidationError)
+            raise loi(e.message) from None
+
+    # --- Ghi trạng thái duyệt: CHỈ `services/duyet/loai/don_mua_hang.py` gọi; không commit ------------
+
+    def _suy_lai_ycmh(self, row) -> None:
         for link in row.sources:
             self._tinh_lai_trang_thai_ycmh(link.department_request)
+
+    def _ghi_nhat_ky_duyet(self, row, actor, action: str, *, kem_coc: bool = False) -> None:
+        coc = int(row.deposit_expected or 0) if kem_coc else 0
+        self.audit.create(
+            actor_user_id=actor.id if actor is not None else None, action=action,
+            target=f"purchase_request:{row.id}",
+            detail=f"{row.code} — cọc {so_vn(coc)}đ" if coc else row.code, commit=False,
+        )
+
+    def ghi_gui_duyet(self, row, *, actor) -> None:
+        self._dat_trang_thai(row, PR_PENDING, doc_type=DOC_PMH, actor=actor)
+        row.submitted_at = _now()
+        row.approved_by_user_id = None
+        row.approved_at = None
+        self._suy_lai_ycmh(row)
+        self._ghi_nhat_ky_duyet(row, actor, "submit_purchase_request", kem_coc=True)
+
+    def ghi_duyet(self, row, *, actor, nguoi_gui=None) -> None:
+        """`actor` None: không phải qua ai duyệt — gửi là chốt, người chốt là người gửi."""
+        chot = actor if actor is not None else nguoi_gui
+        if row.submitted_at is None or row.status != PR_PENDING:
+            row.submitted_at = _now()
+        self._dat_trang_thai(row, PR_APPROVED, doc_type=DOC_PMH, actor=chot)
+        row.approved_by_user_id = chot.id if chot is not None else None
+        row.approved_at = _now()
+        self._suy_lai_ycmh(row)
+        self._ghi_nhat_ky_duyet(
+            row, chot, "approve_purchase_request" if actor is not None else "chot_purchase_request",
+            kem_coc=actor is None)
+
+    def ghi_tra_lai(self, row, *, actor, ly_do: str | None) -> None:
+        self._dat_trang_thai(row, PR_REJECTED, doc_type=DOC_PMH, actor=actor, ly_do=ly_do)
+        row.approved_by_user_id = actor.id if actor is not None else None
+        row.approved_at = _now()
+        row.reject_reason = (ly_do or "").strip() or row.reject_reason
+        self._suy_lai_ycmh(row)
+        self._ghi_nhat_ky_duyet(row, actor, "reject_purchase_request")
+
+    def ghi_rut_ve_nhap(self, row, *, actor) -> None:
+        self._dat_trang_thai(row, PR_DRAFT, doc_type=DOC_PMH, actor=actor)
+        row.submitted_at = None
+        self._suy_lai_ycmh(row)
+
+    def rut_ve_nhap(self, request_id: int, *, actor) -> dict:
+        """Đơn KẸT Chờ duyệt (không lượt duyệt nào chạy) thì rút về nháp. Đang có lượt thì quyết theo luồng."""
+        row = self._request_ghi(request_id, actor)
+        if row.status != PR_PENDING or may.dang_cho_duyet(self.requests.db, LOAI_DUYET, row.id):
+            raise PurchaseConflict("Đơn đang chạy theo luồng duyệt hoặc không còn chờ duyệt.")
+        self._qua_bo_may(lambda db: may.rut_ket(db, LOAI_DUYET, row.id, actor=actor))
+        self._ghi_nhat_ky_duyet(row, actor, "withdraw_purchase_request")
         saved = self.requests.save(row)
-        self.audit.create(actor_user_id=actor.id, action="reject_purchase_request", target=f"purchase_request:{row.id}", detail=row.code)
         return self._to_request_out(saved)
 
     def mark_purchased(self, request_id: int, *, actor) -> dict:
@@ -4354,6 +4391,7 @@ class PurchaseService:
         if any(voucher.status == PAYMENT_VOUCHER_PAID for voucher in row.khoan_chi):
             raise PurchaseConflict("Phiếu đã có chứng từ thanh toán nên không thể hủy.")
         self._chan_neu_phieu_da_co_hoa_don(row, "huỷ phiếu")
+        may.dong_luot(self.requests.db, LOAI_DUYET, row.id, ly_do=(reason or "").strip() or "Huỷ đơn mua")
         self._dat_trang_thai(row, PR_CANCELLED, doc_type=DOC_PMH, actor=actor, ly_do=reason)
         row.reject_reason = (reason or "").strip() or row.reject_reason
         for link in row.sources:
@@ -4486,6 +4524,10 @@ class PurchaseService:
             ),
             "hang": self.hang.map_theo_cap(cap) if (cap and self.hang is not None) else {},
             "nhap": nhap,
+            "ket_duyet": may.khong_co_luot(
+                self.requests.db, LOAI_DUYET, [r.id for r in rows if r.status == PR_PENDING]),
+            "tu_choi": may.co_ket_cuc(
+                self.requests.db, LOAI_DUYET, [r.id for r in rows if r.status == PR_REJECTED], "rejected"),
             "mua_cho": nap_mua_cho(
                 self.requests.db, [l.department_request_line_id for r in rows for l in r.lines]
             ),
@@ -4550,6 +4592,8 @@ class PurchaseService:
                     "id": line.id,
                     "item_name": line.item_name,
                     "unit": line.unit,
+                    # Tên đơn vị để người chỉ giữ việc duyệt (không đọc được danh mục) khỏi thấy mã.
+                    "unit_label": self._ten_don_vi(line.unit),
                     "quantity": qty,
                     "received_quantity": (
                         None if line.received_quantity is None else float(line.received_quantity)
@@ -4751,6 +4795,12 @@ class PurchaseService:
             "id": row.id,
             "code": row.code,
             "status": row.status,
+            "ket_duyet": row.status == PR_PENDING and row.id in (
+                nap["ket_duyet"] if nap is not None and "ket_duyet" in nap
+                else may.khong_co_luot(self.requests.db, LOAI_DUYET, [row.id])),
+            "bi_tu_choi": row.status == PR_REJECTED and row.id in (
+                nap["tu_choi"] if nap is not None and "tu_choi" in nap
+                else may.co_ket_cuc(self.requests.db, LOAI_DUYET, [row.id], "rejected")),
             "supplier_id": row.supplier_id,
             "supplier_name": row.supplier.name if row.supplier else None,
             "purpose": row.purpose,
@@ -4812,6 +4862,16 @@ class PurchaseService:
             "attachments": attachments,
         }
 
+    def _don_bi_tu_choi(self, rows) -> set[int]:
+        """Id đơn mua (con của các yêu cầu) đang "rejected" vì bị từ chối: một câu cho cả trang."""
+        ids = [
+            link.purchase_request.id
+            for r in rows
+            for link in getattr(r, "purchase_links", [])
+            if link.purchase_request is not None and link.purchase_request.status == PR_REJECTED
+        ]
+        return may.co_ket_cuc(self.requests.db, LOAI_DUYET, ids, "rejected") if ids else set()
+
     def _tinh_trang_tung_dong(self, row: DepartmentPurchaseRequest) -> dict[int, dict]:
         """Với mỗi DÒNG của yêu cầu: nó đã vào phiếu nào, của NCC nào, tới đâu rồi.
 
@@ -4871,6 +4931,7 @@ class PurchaseService:
         nap = {
             "lich_su": self.lich_su.cua_nhieu(DOC_YCMH, [r.id for r in rows]),
             "mua_cho": nap_mua_cho(self.requests.db, [ln.id for r in rows for ln in r.lines]),
+            "tu_choi": self._don_bi_tu_choi(rows),
         }
         # Định lượng dòng giấy — một lượt cho cả trang, không nạp lại theo từng yêu cầu (N+1).
         _giay = list({(ln.hang_loai, ln.hang_id) for r in rows for ln in r.lines
@@ -4888,6 +4949,12 @@ class PurchaseService:
         total = 0
         lines = []
         tinh_trang = self._tinh_trang_tung_dong(row)
+        tu_choi = (
+            nap["tu_choi"] if nap is not None and "tu_choi" in nap
+            else self._don_bi_tu_choi([row])
+        )
+        for tt in tinh_trang.values():
+            tt["bi_tu_choi"] = tt["purchase_status"] == PR_REJECTED and tt["purchase_request_id"] in tu_choi
         dang_giu = self._phieu_dang_giu_dong(row)
         mua_cho = (
             nap["mua_cho"] if nap is not None and "mua_cho" in nap
@@ -5010,6 +5077,8 @@ class PurchaseService:
                         "id": link.purchase_request.id,
                         "code": link.purchase_request.code,
                         "status": link.purchase_request.status,
+                        "bi_tu_choi": link.purchase_request.status == PR_REJECTED
+                        and link.purchase_request.id in tu_choi,
                         "supplier_name": (
                             link.purchase_request.supplier.name
                             if link.purchase_request.supplier

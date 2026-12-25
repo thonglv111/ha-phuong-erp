@@ -148,6 +148,8 @@ interface ONhap { key: string; label: string; kind: 'time' | 'boolean' | 'choice
 # backend/app/services/duyet/dang_ky.py
 @dataclass(frozen=True)
 class TruongDuyet: ten: str; nhan: str; kieu: str; ref: str | None = None; lua_chon: tuple[tuple[str, str], ...] = (); danh_muc: Callable | None = None   # danh_muc(db, tim, ids) -> [(id, tên)] cho khách hàng, nhà cung cấp, loại nghỉ
+@dataclass(frozen=True)
+class CotDong: ten: str; nhan: str; kieu: str; tien: bool = False   # một cột của dong(); cot_tien_dong suy ra từ tien
 @dataclass
 class BanGhiDuyet: gia_tri: dict; so: str | None; nguoi_lap_id: int; dung_ten_id: int | None; phong_id: int | None; doi_tac: str | None; so_tien: Decimal | None
 
@@ -165,6 +167,7 @@ class LoaiDuyet:  # mỗi loại kế thừa, đăng ký bằng dang_ky(LoaiX())
     def khi_tu_choi(...) -> None; def khi_tra_ve(...) -> None; def khi_rut(self, db, obj, *, nguoi) -> None
     def xem_duoc(self, db, user, obj) -> bool
     def dong(self, db, obj) -> list[dict]                       # dòng hàng {id, ten, ...}, để tick dòng cần sửa và so lần gửi sau; loại không có dòng trả []
+    cot_dong: tuple[CotDong, ...]                               # nhãn cột dòng hàng, trả ra lineFieldInfo
     def truong_an(self, db, user) -> set[str]                   # trường tiền người này không được xem, máy chủ bỏ khỏi mọi câu trả lời
     def trang_thai(self) -> dict                                # {states: [{key,label,tone}], moves: [{from,to,label}]}
     def mau_thu(self, db, limit: int) -> list[dict]
@@ -293,9 +296,9 @@ Tệp: tạo `backend/app/models/phan_viec.py`, `backend/app/repositories/phan_v
 
 Chuẩn: `server/assignment/*`, `.agents/rules/assignment.md`, `docs/design/assignment.md`, `tests/server/{assignment,work-steps,work-receivers,receivers-heads}.test.ts`.
 
-- [ ] I1. Bảng `phan_viec_khau` (bật, hạn chia, hạn làm, số bản), `phan_viec_khau_ban`, `phan_viec_nhan` (loại chứng từ, vai, cách, người), `phan_viec` theo hai migration gốc, migration và DB_SCHEMA.
-- [ ] I2. `khau.py`: mười khâu ở thiết kế, mỗi khâu một hàm `do_con_lai(db, ids)` gọi đúng hàm hàng chờ đang có. Test so: với cùng dữ liệu, tổng còn lại bằng màn hàng chờ cũ.
-- [ ] I3. `may.py`: sinh việc khi nguồn tới trạng thái, cập nhật còn lại, tự xong, mở lại, chia, nhận, tự làm, trả lại, chia theo món, thu lại; nguồn hủy thì việc hủy; người nghỉ việc thì về hàng; hai người nhận cùng lúc thì
+- [x] I1. Bảng `phan_viec_khau` (bật, hạn chia, hạn làm, số bản), `phan_viec_khau_ban`, `phan_viec_nhan` (loại chứng từ, vai, cách, người), `phan_viec` theo hai migration gốc, migration và DB_SCHEMA.
+- [x] I2. `khau.py`: mười khâu ở thiết kế, mỗi khâu một hàm `do_con_lai(db, ids)` gọi đúng hàm hàng chờ đang có. Test so: với cùng dữ liệu, tổng còn lại bằng màn hàng chờ cũ.
+- [x] I3. `may.py`: sinh việc khi nguồn tới trạng thái, cập nhật còn lại, tự xong, mở lại, chia, nhận, tự làm, trả lại, chia theo món, thu lại; nguồn hủy thì việc hủy; người nghỉ việc thì về hàng; hai người nhận cùng lúc thì
   một người được. Lập lệnh sản xuất dùng người được giao sẵn có.
 - [ ] I4. API theo mục Endpoints của `assignment.md`, tiền tố `/api/phan-viec`; điền `work`, `pending`, `next` cho đường đi của gói A. Danh sách không tăng số câu SQL theo số dòng. Test quyền: việc người khác là 404.
 - [ ] I5. SSE, chuông, nhắc hạn trong lượt quét của gói A.
@@ -308,6 +311,9 @@ Chuẩn: ảnh `chu-04`; `client/pages/work/{mine-table,unit-table,item-drawer,a
 
 - [ ] J1. Việc của tôi. J2. Việc phòng và chọn người. J3. Ngăn một việc, chia theo món, trả lại. J4. Nút Làm mở đúng màn lập, điền sẵn, có dải việc trên phiếu cho cả mười khâu.
 - [ ] J5. Khai người nhận ở vai trò, hạn ở tab Phân việc. J6. Khổ 1024 và 390 dạng thẻ.
+- [ ] J6b. Hộp thư chỉ có tin và việc duyệt; việc được giao nằm ở màn Công việc, không thành dòng riêng và không vào số "Cần duyệt" (`inbox.md` dòng 16, `use-inbox-data.ts` dòng 165; sửa lại bản
+  viết trước vì viết sai). Tin về việc (được giao, chờ chia, bị trả, quá hạn) vào nhãn lọc "Việc được giao", bấm mở đúng ngăn một việc (`?workItem=`).
+- Chia phiên: C làm J1, J2, J3, J6, J6b; B làm J5 rồi J4. Tệp của C ở `components/phan-viec/` đặt tên riêng, không sửa `KhoiPhanViec`, `usePhanViec`, `phan-viec.css`, `api/phanViec.ts` của B.
 
 Đạt khi: đi trọn bằng chuột từ đơn mua duyệt xong tới Nhận hàng rồi Ghi hóa đơn mua qua ba người, mỗi người chỉ mở Công việc.
 

@@ -448,13 +448,11 @@ export interface AdvanceNotifySummary {
   pending_approval_count: number;
 }
 
-/** Badge Thu mua. Ba số đã lọc theo phạm vi người gọi ở SERVER — FE chỉ việc cộng.
- *  `dot_giao_qua_han` là số CÔNG NỢ: server trả 0 cho người không có `ke_toan:read`, nên đừng
- *  thêm luật che ở đây (hai nơi cùng giữ một luật là hai nơi lệch nhau). */
+/** Badge Thu mua. Ba số đã lọc theo phạm vi người gọi ở SERVER — FE chỉ việc cộng. */
 export interface PurchaseNotifySummary {
   ycmh_cho_lap_phieu: number;
   pmh_bi_tu_choi: number;
-  dot_giao_qua_han: number;
+  pmh_cho_toi_duyet: number;
 }
 
 // Kênh chấm đỏ = khoá module của màn (danh sách ở máy chủ `services/thong_bao_man.py`); tổ SX
@@ -475,6 +473,8 @@ export type QuoteEvent =
   | { type: "danh_muc_doi"; loai: string[] }
   // Có bản ghi mới ở một kênh chấm đỏ thanh bên (tín hiệu TRẦN — hỏi lại tóm tắt).
   | { type: "thong_bao_man"; kenh: string }
+  /** Quy trình duyệt: có lượt gửi, quyết, trả liên quan tới người này. */
+  | { type: "duyet"; loai: string; banGhiIds: string[] }
   // Đơn hàng bán dùng CHUNG kênh hub (bám logic SSE báo giá): quyết định duyệt/đủ cọc gửi riêng
   // người soạn; 'pending_changed' là tín hiệu danh sách chờ đổi → refetch notify-summary theo vai.
   // `order_decision` đã gỡ cùng luồng duyệt đơn đặc thù (backend không publish nữa).
@@ -5036,6 +5036,10 @@ export interface PhieuTinhGiaKhachHangPatch {
 export interface QuotationRow {
   id: number;
   code: string;
+  /** Nháp vì người duyệt trả lại, chưa trình lại. */
+  bi_tra_lai?: boolean;
+  /** "Từ chối" do người duyệt, không phải khách từ chối. */
+  bi_tu_choi?: boolean;
   version: number;
   customer_id: number | null;
   customer_name: string | null;
@@ -5182,6 +5186,8 @@ export interface QuoteAttachment {
 export interface QuotationDetail {
   id: number;
   code: string;
+  bi_tra_lai?: boolean;
+  bi_tu_choi?: boolean;
   version: number;
   customer_id: number | null;
   customer: CustomerDisplay | null;
@@ -6082,6 +6088,8 @@ export interface AttendanceNotify {
   unseen_shift_changes: number;
   /** Số máy chấm công đang chờ duyệt trong phạm vi người xem (0 nếu không có ô Duyệt). */
   may_cham_cho_duyet?: number;
+  /** Số yêu cầu chỉnh công đang chờ chính người này duyệt (cùng nguồn với Công việc). */
+  chinh_cong_cho_toi?: number;
 }
 
 // --- Nghỉ phép (leave) ---
@@ -6111,6 +6119,8 @@ export interface OvertimeRequest {
   id: number;
   employee_id: number;
   employee_name: string | null;
+  /** Máy chủ trả false khi mở đơn của người khác. */
+  cua_toi?: boolean;
   work_date: string;
   from_minute: number;
   to_minute: number;
@@ -6175,6 +6185,8 @@ export interface LateEarlyRequest {
   id: number;
   employee_id: number;
   employee_name: string | null;
+  /** Máy chủ trả false khi mở đơn của người khác. */
+  cua_toi?: boolean;
   work_date: string;
   from_minute: number;
   to_minute: number;
@@ -6231,6 +6243,8 @@ export interface LeaveRequest {
   id: number;
   employee_id: number;
   employee_name: string | null;
+  /** Máy chủ trả false khi mở đơn của người khác. */
+  cua_toi?: boolean;
   leave_type_id: number | null;
   leave_type_name: string | null;
   is_paid: boolean | null;
@@ -7174,6 +7188,8 @@ export interface TamUngDanhSach {
   ids_tab: number[];
   /** Id mọi phiếu khớp lọc của tab, mọi trang. */
   ids_loc: number[];
+  /** Phiếu đang chờ chính người xem quyết. */
+  ids_cho_toi?: number[];
 }
 /** Một kỳ NLĐ tra lại được. CHỈ nhãn tháng — không kèm tiền. */
 export interface KyXemDuoc {
@@ -7549,6 +7565,9 @@ export interface AdjustRequest {
   check_type: string;
   suggested_time: string | null;
   suggested_next_day?: boolean;
+  /** Giờ của lượt chấm bù đã ghi (chỉ có khi đọc một yêu cầu). */
+  logged_time?: string | null;
+  logged_next_day?: boolean;
   reason: string;
   fault_party: string | null;
   status: string;            // pending | approved | rejected | cancelled
@@ -8836,6 +8855,7 @@ export interface PurchaseRequestLineOut {
   id: number;
   item_name: string;
   unit: string;
+  unit_label?: string | null;
   quantity: number;
   /** `null` = chưa khai lúc nhận hàng ⇒ hiểu là nhận đủ `quantity`. */
   received_quantity: number | null;
@@ -8879,6 +8899,7 @@ export interface LineFulfilment {
   purchase_request_id: number;
   purchase_code: string;
   purchase_status: PurchaseRequestStatus;
+  bi_tu_choi?: boolean;
   supplier_name: string | null;
   ordered_quantity: number;
   ordered_unit: string;
@@ -8948,6 +8969,7 @@ export interface DepartmentRequestPurchaseRow {
   id: number;
   code: string;
   status: PurchaseRequestStatus;
+  bi_tu_choi?: boolean;
   supplier_name: string | null;
 }
 
@@ -9140,8 +9162,12 @@ export interface SupplierCredit {
 
 export interface PurchaseRequestRow {
   id: number;
+  /** Trạng thái "rejected" vì người duyệt từ chối (không phải trả lại để sửa). */
+  bi_tu_choi?: boolean;
   code: string;
   status: PurchaseRequestStatus;
+  /** Chờ duyệt mà không có lượt duyệt nào chạy: không ai quyết được, người lập rút về nháp. */
+  ket_duyet?: boolean;
   supplier_id: number | null;
   supplier_name: string | null;
   /** Các loại mua có trong đơn (đơn gom nhiều yêu cầu có thể trộn) + lệnh gộp của mọi dòng. */
@@ -10557,7 +10583,7 @@ export interface StockRequest {
   delivery_trip_id?: number | null;
   giao_luot_ma?: string | null;
   giao_yeu_cau_ma?: string | null;
-  giao_don_ma?: string | null;
+  giao_don_mas?: string[];
   /** Khối "Giao hàng" ở ngăn đề nghị bên kho: khách, xe, tài xế tới lấy hàng. */
   giao_khach_ten?: string | null;
   giao_xe_bien_so?: string | null;
@@ -12795,7 +12821,7 @@ export interface NoiQuyRecord {
 /** Gọi một endpoint trả nhị phân, tự làm mới token khi 401. Tách khỏi `blobUrl` để chỗ cần ĐỌC
  *  THÊM header của response (vd. `blobUrlComTen` đọc `Content-Disposition`) không phải chép lại
  *  logic retry 401 lần thứ hai. */
-async function fetchNhiPhan(path: string, token: string): Promise<Response> {
+export async function fetchNhiPhan(path: string, token: string): Promise<Response> {
   const doFetch = (bearer: string) =>
     fetch(`${BASE_URL}${path}`, {
       credentials: "include",
@@ -16740,6 +16766,10 @@ export const api = {
     get(token: string, id: number): Promise<PurchaseRequestRow> {
       return authed<PurchaseRequestRow>(`/api/purchase-requests/${id}`, token);
     },
+    /** Đơn theo mã — ngăn chỉ xem mở từ phiếu chi, công nợ. */
+    getTheoMa(token: string, code: string): Promise<PurchaseRequestRow> {
+      return authed<PurchaseRequestRow>(`/api/purchase-requests/theo-ma/${encodeURIComponent(code)}`, token);
+    },
     // Badge sidebar "Mua hàng". Rẻ (COUNT ở DB) nên gọi lại được sau mỗi sự kiện SSE.
     notifySummary(token: string): Promise<PurchaseNotifySummary> {
       return authed<PurchaseNotifySummary>("/api/purchase-requests/notify-summary", token);
@@ -16771,6 +16801,10 @@ export const api = {
     remove(token: string, id: number): Promise<void> {
       return authed<void>(`/api/purchase-requests/${id}`, token, { method: "DELETE" });
     },
+    rutVeNhap(token: string, id: number): Promise<PurchaseRequestRow> {
+      return authed<PurchaseRequestRow>(`/api/purchase-requests/${id}/rut-ve-nhap`, token, { method: "POST" });
+    },
+
     /** Gửi duyệt. `deposit_expected` = cọc chốt cùng lần gửi; bỏ trống = giữ cọc đang có. */
     submit(token: string, id: number, input?: { deposit_expected?: number }): Promise<PurchaseRequestRow> {
       return authed<PurchaseRequestRow>(`/api/purchase-requests/${id}/submit`, token, {
@@ -16993,52 +17027,6 @@ export const api = {
     },
     muaHangChoChi(token: string, params: { q?: string; supplier_id?: number | null } = {}) {
       return authed<MuaHangChoChi[]>(`/api/accounting/mua-hang-cho-chi${qs(params)}`, token);
-    },
-    inbox(
-      token: string,
-      params: {
-        q?: string;
-        status?: string | null;
-        supplier_id?: number | null;
-        /** Kỳ của thanh lọc chung — `moc`: `tao` (Ngày tạo) | `can` (Ngày cần). */
-        tu_ngay?: string | null;
-        den_ngay?: string | null;
-        moc?: string | null;
-        deposit_status?: string | null;
-        tien?: NhomTien | null;
-        nv_yc_id?: number | null;
-        nv_mua_id?: number | null;
-        nv_duyet_id?: number | null;
-        sort?: string;
-        page?: number;
-        size?: number;
-      } = {},
-    ): Promise<PurchaseRequestListOut> {
-      const qs = new URLSearchParams();
-      if (params.q) qs.set("q", params.q);
-      if (params.status) qs.set("status", params.status);
-      if (params.tien) qs.set("tien", params.tien);
-      if (params.supplier_id != null) qs.set("supplier_id", String(params.supplier_id));
-      if (params.tu_ngay) qs.set("tu_ngay", params.tu_ngay);
-      if (params.den_ngay) qs.set("den_ngay", params.den_ngay);
-      if (params.moc) qs.set("moc", params.moc);
-      if (params.deposit_status) qs.set("deposit_status", params.deposit_status);
-      if (params.nv_yc_id != null) qs.set("nv_yc_id", String(params.nv_yc_id));
-      if (params.nv_mua_id != null) qs.set("nv_mua_id", String(params.nv_mua_id));
-      if (params.nv_duyet_id != null) qs.set("nv_duyet_id", String(params.nv_duyet_id));
-      if (params.sort) qs.set("sort", params.sort);
-      if (params.page) qs.set("page", String(params.page));
-      if (params.size) qs.set("size", String(params.size));
-      const suffix = qs.toString() ? `?${qs.toString()}` : "";
-      return authed<PurchaseRequestListOut>(`/api/accounting/inbox${suffix}`, token);
-    },
-    /** Ô "Nhà cung cấp" của thanh lọc hộp Đơn mua hàng: NCC đang có đơn trong hộp + số đơn. */
-    inboxLocNcc(token: string): Promise<LuaChonLoc[]> {
-      return authed<LuaChonLoc[]>("/api/accounting/inbox/loc-ncc", token);
-    },
-    /** Ô NV yêu cầu / NV mua hàng / NV duyệt của hộp Đơn mua hàng (không tính đơn nháp). */
-    inboxLocNguoi(token: string, vai: VaiNguoiDon): Promise<LuaChonLoc[]> {
-      return authed<LuaChonLoc[]>(`/api/accounting/inbox/loc-nguoi?vai=${vai}`, token);
     },
     /** Công nợ phải trả gom theo NCC. Không phân trang — cắt trang là ra TỔNG sai.
         `q` lọc ở SERVER: NCC đã trả hết và im lặng lâu thì không có dòng nào để lọc phía màn. */
@@ -18436,8 +18424,9 @@ export const api = {
       return authed<HoaDonBan>(`/api/hoa-don-ban/${id}`, token);
     },
     /** Lượt khách đã nhận còn phần chưa ghi của một khách (bước 1 của màn ghi). */
-    luotChuaGhi(token: string, customerId: number): Promise<HoaDonBanLuot[]> {
-      return authed<HoaDonBanLuot[]>(`/api/hoa-don-ban/luot-chua-ghi${qs({ customer_id: customerId })}`, token);
+    luotChuaGhi(token: string, customerId: number, phieuGiaoHangId?: number): Promise<HoaDonBanLuot[]> {
+      return authed<HoaDonBanLuot[]>(
+        `/api/hoa-don-ban/luot-chua-ghi${qs({ customer_id: customerId, phieu_giao_hang_id: phieuGiaoHangId })}`, token);
     },
     /** Hàng chờ "Đã giao chưa ghi": mỗi khách một dòng. */
     hangCho(token: string): Promise<HoaDonBanHangCho[]> {
@@ -19565,6 +19554,10 @@ export interface HoaDonBanLuot {
   gia_tri: number;
   gia_tri_con: number;
   dong: HoaDonBanDongGoiY[];
+  /** Lượt thuộc phiếu giao hàng nào; `cua_phieu` = đúng phiếu đang mở để lập hóa đơn. */
+  phieu_giao_hang_id?: number | null;
+  phieu_giao_hang_ma?: string | null;
+  cua_phieu?: boolean;
 }
 
 export interface HoaDonBanHangCho {

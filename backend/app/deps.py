@@ -12,6 +12,7 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from . import audit_context
 from .db import get_db
 from .models.user import User
 from .repositories.audit_repo import AuditLogRepository
@@ -154,7 +155,9 @@ def get_current_user(
 ) -> User:
     if creds is None or not creds.credentials:
         raise _unauthorized()
-    return _user_from_claims(decode_access_token(creds.credentials), auth)
+    user = _user_from_claims(decode_access_token(creds.credentials), auth)
+    audit_context.ghi_nguoi(user.id)
+    return user
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
@@ -576,7 +579,6 @@ O_QUYEN_DUOC_GAC: set[tuple[str, str]] = set()
 O_QUYEN_GAC_O_SERVICE: set[tuple[str, str]] = {
     ("yeu_cau_mua_hang", "create"),   # purchase_service.can_create_department_request
     ("ke_toan", "approve"),           # huỷ PMH đã gửi duyệt (purchase_service.cancel)
-    ("ke_toan", "read"),              # đếm đợt giao quá hạn cho badge Thu mua
     ("kcs", "read"),                  # san_xuat/kcs.xem_kcs — màn KCS, báo cáo mọi tổ, ảnh lỗi
     ("kcs", "create"),                # san_xuat/kcs.gate_kcs — ghi lần kiểm, gửi nhập kho, đóng đủ
     ("kcs", "close_short"),           # san_xuat/dong_lenh.duoc_dong_thieu
@@ -626,6 +628,8 @@ O_CHET_DA_XAC_MINH: set[tuple[str, str]] = {
     # trận ngày 12/08/2026 (xem `PermissionMatrix.tsx`), mà danh sách này chỉ dùng để TẮT những ô
     # còn bày ra. Khai thêm chỉ làm guard đi soi một ô không tồn tại.
     ("nha_cung_cap", "delete"),
+    # Phiếu giao hàng không xóa, chỉ hủy (ô Sửa và hủy).
+    ("phieu_giao_hang", "delete"),
     ("ke_toan", "create"), ("ke_toan", "update"), ("ke_toan", "delete"),
     ("phieu_chi", "update"), ("phieu_chi", "delete"),
     ("phieu_thu", "update"), ("phieu_thu", "delete"),
@@ -755,7 +759,21 @@ def require_quyen_huy_don():
     return dependency
 
 
-def require_quyen_bao_gia(action: str):
+def giu_viec_duyet(db: Session, user: User, loai: str, ban_ghi_id: int) -> bool:
+    """Người đã gửi hay đã giữ việc duyệt chứng từ thì ĐỌC được nó, kể cả không có ô quyền. Không mở ghi."""
+    from .repositories.duyet_repo import DuyetRepository
+
+    return bool(DuyetRepository(db).lien_quan_trong(user.id, loai, [ban_ghi_id]))
+
+
+def da_dinh_duyet(db: Session, user: User, loai: str) -> bool:
+    """Người này đã gửi hay đã giữ việc duyệt ít nhất một chứng từ loại đó."""
+    from .repositories.duyet_repo import DuyetRepository
+
+    return DuyetRepository(db).co_lien_quan(user.id, loai)
+
+
+def require_quyen_bao_gia(action: str, *, hoac_nguoi_duyet: bool = False):
     """Cổng của route có `quotation_id`: báo giá thương mại đi `bao_gia_thuong_mai`, báo giá in ấn đi
     `bao_gia` (cùng luật `require_quyen_don`). Bản cài không tách thì mọi báo giá đi `bao_gia`."""
     O_QUYEN_DUOC_GAC.update({("bao_gia", action), ("bao_gia_thuong_mai", action)})
@@ -768,7 +786,9 @@ def require_quyen_bao_gia(action: str):
     ) -> User:
         from .services.quyen_loai_chung_tu import module_cua_bao_gia_id
 
-        if not authz.can(user, module_cua_bao_gia_id(db, quotation_id), action):
+        if not authz.can(user, module_cua_bao_gia_id(db, quotation_id), action) and not (
+            hoac_nguoi_duyet and giu_viec_duyet(db, user, "bao_gia", quotation_id)
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Bạn không có quyền thực hiện thao tác này",

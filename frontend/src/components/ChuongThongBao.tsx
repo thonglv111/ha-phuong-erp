@@ -1,9 +1,12 @@
 // Quả chuông thông báo ở góc phải thanh đầu, ngay trái ô tài khoản, có ở mọi màn.
-// Số = tổng dòng CHƯA XEM của người đăng nhập, gộp mọi kênh (máy chủ tính, cùng luật thấy với chấm đỏ
-// thanh bên). Bấm chuông: các dòng gần nhất, mới trên cùng. Bấm một dòng: mở đúng chứng từ và đánh dấu
+// Số = số của Hộp thư (việc chờ duyệt cộng tin chưa đọc, `lib/demHopThu`) — không tự đếm riêng. Bấm chuông: các dòng gần nhất, mới trên cùng. Bấm một dòng: mở đúng chứng từ và đánh dấu
 // đã xem theo KÊNH (chấm đỏ của kênh đó tắt cùng lúc). Tự nạp lại khi `nhacChuong()` được gọi (SSE).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authed } from "../api/client";
+import { hopThuApi } from "../api/hopThu";
+import { khoiPhucDuyet } from "./duyet/HoanDuyet";
+import { nhacHopThu, useDemHopThu } from "../lib/demHopThu";
+import { moHopThu, type DichHopThu } from "../lib/moHopThu";
 import { navCuaKenh } from "../lib/thongBaoMan";
 import type { NavParams } from "./AppShell";
 import { Icon } from "./Icons";
@@ -19,6 +22,9 @@ interface ChuongDong {
   luc: string;
   chua_xem: boolean;
   dich: { kenh: string | null; nav: string | null; params: Record<string, unknown> };
+  /** Mọi tin gộp vào dòng này (nhắc hạn của cùng một việc). */
+  ma_tin?: string[];
+  so_lan?: number;
 }
 interface ChuongDuLieu {
   chua_xem: number;
@@ -29,15 +35,13 @@ const SU_KIEN = "svn:chuong-doi";
 /** Báo cho quả chuông nạp lại (có dòng mới, hoặc một kênh vừa được đánh dấu đã xem). */
 export function nhacChuong(): void {
   window.dispatchEvent(new Event(SU_KIEN));
+  nhacHopThu();
 }
 
 const goi = {
-  dem: (token: string) => authed<{ chua_xem: number }>("/api/module-notifications/chuong/dem", token),
   ds: (token: string) => authed<ChuongDuLieu>("/api/module-notifications/chuong", token),
   docKenh: (token: string, kenh: string) =>
     authed<void>(`/api/module-notifications/${kenh}/mark-read`, token, { method: "POST" }),
-  docCu: (token: string, id: number) =>
-    authed<void>(`/api/notifications/${id}/read`, token, { method: "POST" }),
   docHet: (token: string) =>
     authed<void>("/api/module-notifications/chuong/danh-dau-het", token, { method: "POST" }),
 };
@@ -56,23 +60,21 @@ interface Props {
 }
 
 export function ChuongThongBao({ token, onMo }: Props) {
-  const [so, setSo] = useState(0);
+  const so = useDemHopThu(token)?.total ?? 0;
   const [mo, setMo] = useState(false);
   const [dong, setDong] = useState<ChuongDong[] | null>(null);
   const goc = useRef<HTMLDivElement>(null);
   const moRef = useRef(mo);
   moRef.current = mo;
 
+  // Chuông có mặt ở mọi màn sau khi đăng nhập: chỗ hỏi lại những lần duyệt chưa có câu trả lời.
+  useEffect(() => khoiPhucDuyet(token), [token]);
+
   const nap = useCallback(() => {
-    if (moRef.current) {
-      goi.ds(token).then((r) => { setSo(r.chua_xem); setDong(r.dong); }).catch(() => {});
-    } else {
-      goi.dem(token).then((r) => setSo(r.chua_xem)).catch(() => {});
-    }
+    if (moRef.current) goi.ds(token).then((r) => setDong(r.dong)).catch(() => {});
   }, [token]);
 
   useEffect(() => {
-    nap();
     window.addEventListener(SU_KIEN, nap);
     return () => window.removeEventListener(SU_KIEN, nap);
   }, [nap]);
@@ -96,10 +98,21 @@ export function ChuongThongBao({ token, onMo }: Props) {
     setMo(false);
     // Tắt ngay trên màn: mọi dòng cùng kênh (hoặc đúng dòng cũ) thành đã xem; số lấy lại từ máy chủ.
     setDong((ds) => ds && ds.map((x) =>
-      (d.nguon === "cu" ? x.khoa === d.khoa : x.nguon === "moi" && x.dich.kenh === d.dich.kenh)
+      (d.nguon === "cu" || d.dich.kenh === "duyet" ? x.khoa === d.khoa : x.nguon === "moi" && x.dich.kenh === d.dich.kenh)
         ? { ...x, chua_xem: false } : x));
+    // Tin duyệt đọc riêng từng dòng (không tắt cả kênh) và mở đúng việc ở Hộp thư.
+    if (d.dich.kenh === "duyet") {
+      void hopThuApi.daDoc(token, d.ma_tin ?? [`moi:${d.id}`]).catch(() => {}).finally(nhacChuong);
+      if (d.dich.params.quyTrinhLoai) {
+        onMo("quy-trinh-duyet", d.dich.params as NavParams);
+        return;
+      }
+      moHopThu(d.dich.params as DichHopThu);
+      onMo("hop-thu");
+      return;
+    }
     const xong = d.nguon === "cu"
-      ? goi.docCu(token, d.id)
+      ? hopThuApi.daDoc(token, d.ma_tin ?? [`cu:${d.id}`])
       : d.dich.kenh ? goi.docKenh(token, d.dich.kenh) : Promise.resolve();
     void xong.catch(() => {}).finally(nhacChuong);
     const nav = d.dich.kenh ? navCuaKenh(d.dich.kenh) : null;
@@ -108,7 +121,6 @@ export function ChuongThongBao({ token, onMo }: Props) {
 
   function docHet() {
     setDong((ds) => ds && ds.map((x) => ({ ...x, chua_xem: false })));
-    setSo(0);
     void goi.docHet(token).catch(() => {}).finally(nhacChuong);
   }
 
@@ -151,6 +163,7 @@ export function ChuongThongBao({ token, onMo }: Props) {
                       <span className="chuong__meta">
                         {d.nguoi_lam && <span>{d.nguoi_lam}</span>}
                         <span>{gioHienThi(d.luc)}</span>
+                        {(d.so_lan ?? 1) > 1 && <span>{d.so_lan} lần</span>}
                       </span>
                     </span>
                   </button>
@@ -158,6 +171,9 @@ export function ChuongThongBao({ token, onMo }: Props) {
               ))
             )}
           </ul>
+          <button type="button" className="chuong__hopthu" onClick={() => { setMo(false); onMo("hop-thu"); }}>
+            Mở Hộp thư
+          </button>
         </div>
       )}
     </div>

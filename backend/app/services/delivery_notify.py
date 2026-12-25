@@ -63,6 +63,7 @@ def kho_huy_hang_giao(db, request_id: int | None, *, actor) -> None:
         if not request_id:
             return
         req = db.get(StockRequest, int(request_id))
+        # Đề nghị của phiếu giao hàng không có `delivery_trip_id`: phiếu đã đổi cùng giao dịch với kho.
         if req is None or not getattr(req, "delivery_trip_id", None):
             return
         from ..repositories.delivery_repo import DeliveryRepository

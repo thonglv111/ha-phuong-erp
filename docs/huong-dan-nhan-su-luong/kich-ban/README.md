@@ -11,12 +11,13 @@ THẬT (gửi đơn, duyệt, chốt công, chốt lương, lập phiếu chi), 
 | File | Đăng nhập bằng | Ảnh |
 |---|---|---|
 | c01-nhan-vien.mjs | Thợ in | ns-01 đến 14 |
-| c02-duyet.mjs | Tổ trưởng | ns-20 đến 23 |
+| c02-duyet.mjs | Tổ trưởng là trưởng đơn vị | ns-20 đến 25, ns-34 |
 | c03-cong.mjs | Trưởng phòng HCNS | ns-30 đến 37 |
 | c04-luong.mjs | Trưởng phòng HCNS, riêng `dachi` là kế toán | ns-40 đến 46 |
 | c05-tam-ung.mjs | Trưởng phòng HCNS, riêng `phieuchi` là kế toán | ns-50 đến 53 |
-| c06-ho-so.mjs | Trưởng phòng HCNS | ns-60 đến 64 |
+| c06-ho-so.mjs | Trưởng phòng HCNS | ns-60 đến 65 |
 
-Thứ tự chạy: `c01` gửi phiếu, `c02` duyệt, `c01 huy` rồi `c02 huy`, `c03`, `c05`, `c04`, cuối cùng `c01 phieu`.
+Thứ tự chạy: `c01` gửi phiếu rồi `c01 doncho`, `c02` lần lượt `viec`, `tangca`, `vang`, `lich`, `duyet`, rồi `c01 huy`,
+`c02 huy`, `c03`, `c05`, `c04`, cuối cùng `c01 phieu`. Cần bật luồng duyệt đơn nhân sự và chỉ định trưởng đơn vị.
 
 `kiem-lien-ket.py <thư mục docs>` kiểm mọi liên kết sang PDF Cấu hình trỏ tới mục có thật (cần `pip install pypdf`).

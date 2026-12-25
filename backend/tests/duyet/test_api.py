@@ -4,15 +4,16 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import event, select
+from sqlalchemy import delete, event, select
 
 from app.db import SessionLocal, engine
 from app.models.audit import AuditLog
-from app.models.duyet import DuyetLuongBan, DuyetLuot, DuyetViec
+from app.models.duyet import DuyetLuong, DuyetLuongBan, DuyetLuot, DuyetViec
 from app.models.role import SCOPE_ALL
 from app.models.user import User
 from app.services.duyet import dang_ky, may
-from app.services.duyet.dang_ky import TruongDuyet
+from app.services.duyet.chung import GIO_VN
+from app.services.duyet.dang_ky import CotDong, TruongDuyet
 from tests.thong_bao_helpers import dang_nhap, phong_id, tao_nguoi
 
 from test_may import LOAI, LoaiThu
@@ -36,7 +37,13 @@ class LoaiApi(LoaiThu):
 
     cam: set = frozenset()
     hang: dict = {}
-    cot_tien_dong = ("don_gia",)
+    cot_dong = (CotDong("ten", "Tên hàng", "string"), CotDong("so_luong", "Số lượng", "decimal"),
+                CotDong("don_gia", "Đơn giá", "decimal", tien=True))
+
+    def doc(self, db, o):
+        bg = super().doc(db, o)
+        bg.gia_tri["khach"] = getattr(o, "khach", None)
+        return bg
 
     def dong(self, db, obj):
         return self.hang.get(obj.id, [])
@@ -115,6 +122,14 @@ def test_quyen_cau_hinh(w):
         _goi(w, method, path, w.h_xem, 403)
 
 
+def test_mot_lan_luu_mot_moc_gio(w):
+    """Vừa ra bản mới vừa tắt Cần duyệt trong một lần lưu: hai dòng cùng giờ, bản mới đứng trên."""
+    _luu(w, _so_do(w.a))
+    _luu(w, _so_do(w.a, w.b), 1, active=False)
+    hai = _goi(w, "GET", f"/types/{LOAI}/log?limit=30", w.h_qt)["data"][:2]
+    assert [d["kind"] for d in hai] == ["flowVersion", "flowActive"] and hai[0]["at"] == hai[1]["at"]
+
+
 def test_luu_luong_phien_ban_va_nhat_ky(w):
     dong = next(d for d in _goi(w, "GET", "/types", w.h_qt) if d["type"] == LOAI)
     assert (dong["title"], dong["flow"]) == ("Chứng từ thử", None)
@@ -137,8 +152,9 @@ def test_luu_luong_phien_ban_va_nhat_ky(w):
 
     dong = next(d for d in _goi(w, "GET", "/types", w.h_qt) if d["type"] == LOAI)["flow"]
     assert (dong["active"], dong["version"], dong["steps"]) == (True, 2, 2)
-    assert dong["summary"] == {"kind": "chain", "titles": ["Bước 1", "Bước 2"], "field": None,
-                               "fieldTitle": None, "branches": 0}
+    tom = dong["summary"]
+    assert (tom["kind"], [b["title"] for b in tom["chain"]], tom["branches"]) == ("chain", ["Bước 1", "Bước 2"], 0)
+    assert set(tom["names"]["users"]) == {u for b in tom["chain"] for s in b["who"] for u in s["userIds"]}
     assert dong["issues"] == {"errors": 0, "warnings": 0} and dong["savedAt"]
     ds = _goi(w, "GET", f"/types/{LOAI}/flowVersions", w.h_qt)
     assert [(v["version"], v["steps"], v["savedByName"]) for v in ds] == [(2, 2, "api_qt"), (1, 1, "api_qt")]
@@ -152,15 +168,38 @@ def test_luu_luong_phien_ban_va_nhat_ky(w):
     mot = _goi(w, "GET", f"/types/{LOAI}/log?limit=3", w.h_qt)
     hai = _goi(w, "GET", f"/types/{LOAI}/log?limit=3&cursor={mot['meta']['nextCursor']}", w.h_qt)
     assert [d["id"] for d in mot["data"] + hai["data"]] == [d["id"] for d in nk["data"]]
+
+    def loc(q):
+        return [d["id"] for d in _goi(w, "GET", f"/types/{LOAI}/log?{q}", w.h_qt)["data"]]
+
+    tat_ca = [d["id"] for d in nk["data"]]
+    ban, tat = [i for i in tat_ca if i[0] == "v"], [i for i in tat_ca if i[0] == "a"]
+    assert loc("kinds=flow") == ban and loc("kinds=active") == tat and loc("kinds=flow,active") == tat_ca
+    assert loc("kinds=parameters") == []
+    assert loc(f"actorId={w.qt}") == tat_ca and loc(f"actorId={w.a}") == []
+    nay = datetime.now(GIO_VN).date()
+    assert loc(f"from={nay}&to={nay}") == tat_ca
+    assert loc(f"from={nay + timedelta(days=1)}") == [] and loc(f"to={nay - timedelta(days=1)}") == []
+    trang = _goi(w, "GET", f"/types/{LOAI}/log?kinds=flow&limit=1", w.h_qt)
+    assert trang["data"][0]["changes"] is not None  # bản 2 vẫn so với bản 1 khi đã lọc
+    sau = _goi(w, "GET", f"/types/{LOAI}/log?kinds=flow&limit=1&cursor={trang['meta']['nextCursor']}", w.h_qt)
+    assert [d["id"] for d in sau["data"]] == ban[1:] and sau["meta"]["nextCursor"] is None
+    _goi(w, "GET", f"/types/{LOAI}/log?kinds=sai", w.h_qt, 400)
     with SessionLocal() as db:
         assert {"duyet_luong_sua", "duyet_luong_bat"} <= set(db.scalars(select(AuditLog.action)))
 
 
 def test_truong_danh_muc_vai_phong_nguoi(w):
+    with SessionLocal() as db:  # chỉ loại thử có luồng, để gợi ý "chép từ loại khác" không lẫn vào
+        db.execute(delete(DuyetLuongBan))
+        db.execute(delete(DuyetLuong))
+        db.commit()
     truong = {t["name"]: t for t in _goi(w, "GET", f"/types/{LOAI}/fields", w.h_qt)}
     assert truong["tong"] == {"name": "tong", "title": "Tổng tiền", "kind": "decimal", "money": True}
     assert truong["phong"] == {"name": "phong", "title": "Phòng", "kind": "string", "ref": "unit"}
     assert truong["khach"] == {"name": "khach", "title": "Khách hàng", "kind": "danh_muc", "ref": "danh_muc"}
+    assert truong["nguoi_lap"] == {"name": "nguoi_lap", "title": "Người lập", "kind": "string", "ref": "user"}
+    assert truong["phong_id"] == {"name": "phong_id", "title": "Phòng của đơn", "kind": "string", "ref": "unit"}
     assert _goi(w, "GET", f"/types/{LOAI}/options/khach?search=bình", w.h_qt) == [{"id": "2", "name": "Công ty Bình"}]
     assert _goi(w, "GET", f"/types/{LOAI}/options/khach?ids=1", w.h_qt) == [{"id": "1", "name": "Công ty An"}]
     _goi(w, "GET", f"/types/{LOAI}/options/tong", w.h_qt, 404)
@@ -438,6 +477,17 @@ def test_ket_vi_khong_con_o_phong_nao_va_nguoi_goi_y_khi_thay(w):
     _gui(w, 3)
     xem = _goi(w, "GET", f"/admin/replaceApprover/preview?fromUserId={w.a}", w.h_qt)
     assert xem["peers"] == [{"id": str(w.b), "name": "api_b"}]
+
+
+def test_goi_y_luot_ket_noi_ro_buoc(w):
+    _luu(w, _so_do(w.a))
+    _gui(w, 1)
+    _gui(w, 2)
+    with SessionLocal() as db:
+        db.get(User, w.a).department_id = None
+        db.commit()
+    goi_y = _goi(w, "GET", "/runs/counts", w.h_qt)["hint"]
+    assert (goi_y["type"], goi_y["code"], goi_y["node"], goi_y["count"], goi_y["of"]) == (LOAI, "noUnit", "s0", 2, 2)
 
 
 def test_doc_dong_bat_buoc_loai_tu_viet():

@@ -12,6 +12,7 @@ import { khoangKy, type KyDS } from "../thanh-loc/ky-danh-sach";
 import { ThanhLoc } from "../thanh-loc/ThanhLoc";
 import type { DieuKien } from "../thanh-loc/thanh-loc";
 import { Chip, useTai, type SacChip } from "./chung";
+import { ChuaMo } from "./ChuaMo";
 import { NganLuot } from "./NganLuot";
 
 export const VI_KET: Record<StuckCode, string> = {
@@ -103,7 +104,7 @@ export function LuotChay({ suaDuoc, luot, onLuot, onMoLoai }: {
     { id: "done", ten: "Đã xong" },
     { id: "all", ten: "Tất cả" },
   ];
-  const goiY = view === "stuck" ? (dem.data?.hint as { type: string; title: string; count: number; of: number; node?: string } | null | undefined) : null;
+  const goiY = view === "stuck" ? dem.data?.hint : null;
   const dangLoc = Boolean(q || loai || khoang);
 
   const o = (key: string, r: RunRow) => {
@@ -139,6 +140,8 @@ export function LuotChay({ suaDuoc, luot, onLuot, onMoLoai }: {
 
   return (
     <div className="qtd__bang-khoi">
+      <ChuaMo suaDuoc={suaDuoc} onDaMo={() => { tai.nap(); dem.nap(); }} />
+
       <div className="qtd__thanh">
         <label className="qtd__tim">
           <Search size={15} aria-hidden="true" />

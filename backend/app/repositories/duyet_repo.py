@@ -86,6 +86,11 @@ class DuyetRepository:
             select(DuyetLuot).where(DuyetLuot.id == luot_id).with_for_update()
             .execution_options(populate_existing=True)).first()
 
+    def khoa_cac_luot(self, luot_ids: list[int]) -> dict[int, DuyetLuot]:
+        return {x.id: x for x in self.db.scalars(
+            select(DuyetLuot).where(DuyetLuot.id.in_(luot_ids)).order_by(DuyetLuot.id).with_for_update()
+            .execution_options(populate_existing=True))}
+
     # --- Việc ------------------------------------------------------------------------------------
 
     def viec(self, viec_id: int) -> DuyetViec | None:
@@ -270,6 +275,12 @@ class DuyetRepository:
         luot = select(DuyetLuot.ban_ghi_id).where(
             DuyetLuot.loai == loai, DuyetLuot.ban_ghi_id.in_(ban_ghi_ids), DuyetLuot.nguoi_gui_id == user_id)
         return set(self.db.scalars(viec.union(luot)))
+
+    def co_lien_quan(self, user_id: int, loai: str) -> bool:
+        """Đã gửi duyệt hoặc đã giữ việc ở ít nhất một chứng từ loại này."""
+        viec = select(DuyetViec.id).where(DuyetViec.loai == loai, DuyetViec.nguoi_id == user_id).limit(1)
+        luot = select(DuyetLuot.id).where(DuyetLuot.loai == loai, DuyetLuot.nguoi_gui_id == user_id).limit(1)
+        return self.db.scalar(viec) is not None or self.db.scalar(luot) is not None
 
     def nguoi_dang_giu_viec(self, loai: list[str], kieu: tuple[str, ...], tru: int, limit: int) -> list[int]:
         """Người đang có việc chờ ở các loại này, nhiều việc xếp trước."""

@@ -1,7 +1,7 @@
 // Câu chữ cho từng thay đổi giữa hai bản luồng (`diffFlows`). Chuyển từ `flow/log-words.ts` của qt-mold.
 import type { TruongLoai } from "../../../api/duyet";
 import { indexNodes, rangeOf, type FlowChange, type FlowGraph } from "../../../lib/so-do-duyet/index.ts";
-import { DICH_TU_CHOI, laNgay, ngayChu, soVi, tenNhanh, tenTruong, type TenGoi } from "./chu";
+import { dichTuChoi, type KetTuChoi, laNgay, ngayChu, soVi, tenNhanh, tenTruong, type TenGoi } from "./chu";
 
 const TEN_CAI_DAT: Record<string, string> = {
   who: "người duyệt", decide: "cách quyết", due: "hạn duyệt", overdue: "cách xử lý khi quá hạn", reject: "nơi trả về",
@@ -60,7 +60,7 @@ export function keTheoNhanh(
   return { dau: `${dong} ${theo}${noi ? ` trong nhánh ${noi}` : ""}`, nhanh };
 }
 
-export function cauThayDoi(c: FlowChange, truong: readonly TruongLoai[]): string {
+export function cauThayDoi(c: FlowChange, truong: readonly TruongLoai[], ket?: KetTuChoi): string {
   const ten = c.title || "bước chưa đặt tên";
   const noi = tenNhanhCu(c.in, c.branch, truong);
   const ai = noi ? `${ten} (nhánh ${noi})` : ten;
@@ -70,7 +70,7 @@ export function cauThayDoi(c: FlowChange, truong: readonly TruongLoai[]): string
     if (c.op === "add") return `Thêm bước ${ten}${c.after ? ` sau ${c.after}` : ""}${trongNhanh}`;
     if (c.op === "remove") return `Bỏ bước ${ten}${trongNhanh}`;
     if (c.field === "title") return `Đổi tên bước ${chu(c.from)} thành ${chu(c.to)}`;
-    return cauBuoc(c, ai);
+    return cauBuoc(c, ai, ket);
   }
   if (c.what === "parallel" || c.what === "condition") {
     if (c.op === "change") return `Đổi ${TEN_CAI_DAT[c.field ?? ""] ?? "cài đặt"} của chỗ rẽ nhánh`;
@@ -106,7 +106,7 @@ export function cauThayDoi(c: FlowChange, truong: readonly TruongLoai[]): string
 }
 
 /** Một cài đặt của bước đã đổi, kèm giá trị cũ và mới khi nói được. */
-function cauBuoc(c: FlowChange, ai: string): string {
+function cauBuoc(c: FlowChange, ai: string, ket?: KetTuChoi): string {
   const cap = (v: unknown): readonly unknown[] => (Array.isArray(v) ? v : []);
   if (c.field === "due") {
     const [hanCu, nhacCu] = cap(c.from);
@@ -125,7 +125,7 @@ function cauBuoc(c: FlowChange, ai: string): string {
     const [dich] = cap(c.to);
     const den = dich === "step" ? c.toStep ?? "một bước đã chọn"
       : dich === "previous" ? c.previous ?? "Người lập"
-        : DICH_TU_CHOI[String(dich) as keyof typeof DICH_TU_CHOI] ?? String(dich);
+        : dichTuChoi(ket)[String(dich) as keyof ReturnType<typeof dichTuChoi>] ?? String(dich);
     return `${ai}: từ chối thì về ${den}`;
   }
   return `${ai}: đổi ${TEN_CAI_DAT[c.field ?? ""] ?? "cài đặt"}`;

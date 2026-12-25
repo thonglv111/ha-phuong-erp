@@ -43,6 +43,7 @@ const BANG_NHOM: Record<QuoteEvent["type"], readonly NhomSuKien[]> &
   nhat_ky_moi: [],
   // Chấm đỏ thanh bên: AppShell hỏi lại tóm tắt, không màn nào phải nạp lại.
   thong_bao_man: [],
+  duyet: [], // Hộp thư và số của nó tự đọc lại (`lib/demHopThu`).
   notification_new: [],
   cay_to_doi: [],
   // Máy chủ gửi đích danh tổ của bước (`kem_ban_to`) ⇒ chỉ bàn tổ đó nạp lại cột Vật tư.

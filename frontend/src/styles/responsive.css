@@ -2766,10 +2766,7 @@
        ô "Duplex 300 / Từ YCMH-260831-DR1P" cao 142px (7 dòng), riêng
        `.purchase__line-src` (`:158`) 52×74 = 4 dòng. Thân ngăn kéo đã tự cuộn
        ngang (sw556/cw318) nên chỉ cần trả lại bề ngang tối thiểu cho cột tên.
-       Ảnh `t10c-vt-00.png`. Phải neo `.acct-mh-drawer` vì
-       `pages/ke-toan/don-mua-hang/components/InboxDrawer.tsx:218` dùng CHUNG lớp
-       `.purchase__lines-table` (4 cột, thuộc module Kế toán đã chốt) — không neo
-       là rò sang mục đã đóng.
+       Ảnh `t10c-vt-00.png`.
    (c) Bảng giá vật tư của NCC — `.supplier__item-labels/.supplier__item-row`
        (`pages/purchase.css:595`) khai `min-width: 720px`, trong khi
        `SupplierItemsTab.tsx` đã gắn lưới 4 cột bằng style inline
@@ -2941,47 +2938,7 @@
    `.acct-toolbar`/`.acct-toolbar__filters` một cột và cho `.acct-toolbar__date`
    `flex: 1 1 120px`; đo lại 336×44 mỗi ô, không tràn. Các lưới của hộp lập
    phiếu (`.acct-form-grid--2/3`, `.acct-summary-strip`) cũng đã về một cột ở
-   cùng khối đó — đo `.acct-summary-strip > div` 300×67, không đụng thêm.
-   KHÔNG nới neo `.acct-mh-drawer` của §66.2b: bảng `.purchase__lines-table`
-   bên Kế toán là bảng KHÁC (4 cột) nên có luật riêng ở 67.1. */
-
-/* --- 67.1 · Khuôn 2b: bảng dòng hàng KHÔNG có khung cuộn nào ---------------
-   `pages/ke-toan/don-mua-hang/components/InboxDrawer.tsx:218` đặt
-   `<table class="md-page__table purchase__lines-table">` THẲNG vào thân ngăn
-   kéo, không có wrapper cuộn. Ba cột số mang `white-space: nowrap`
-   (`pages/purchase.css:153` `.purchase__lines-table .num`) nên bảng đòi 341px
-   trong khi lòng thân ngăn kéo chỉ 268px.
-   Hậu quả đo được: `.rc-drawer__body.acct-dmh__body` sw381/cw308 — thân ngăn
-   kéo tự cuộn ngang, tức là kéo để đọc nốt cột "Thành tiền" thì TOÀN BỘ nội
-   dung khác trượt theo. Ảnh `t11-dr-02.png` (tiêu đề cụt còn "THÀNH", số tiền
-   cụt còn "2.618.") và `t11-than-ng1.png` (kéo ngang một nấc: nhãn bên trái bị
-   xén thành ".352 đ", "RÒNG", "ợ", "AO HÀNG", "TỪ CHI / UNC").
-   Chữa theo đúng khuôn §51/§53: cho CHÍNH bảng thành khối cuộn ngang; chỉ
-   `display: block` là chưa đủ (hộp bảng ẩn vẫn co vừa khung) nên kèm `nowrap`
-   cho ô — tiện thể ô "Vật tư" thôi vỡ 4 dòng trong 78px.
-   Neo `.acct-dmh-drawer` (lớp riêng của InboxDrawer, `:45`) để KHÔNG chạm bảng
-   cùng tên bên Thu mua mà §66.2b đã chốt.
-   `flex: 0 0 auto` là BẮT BUỘC, không phải thừa — khác §51/§53 ở đúng điểm này:
-   thân ngăn kéo `.rc-drawer__body` là FLEX CỘT (`pages/rebuild-catalog.css:1310`)
-   nên bảng ở đây là flex item. `overflow: auto` đưa "kích thước tối thiểu tự
-   động" của item về 0, `flex-shrink` mặc định 1 lại đang co để nhét đủ nội dung
-   dài hơn khung ⇒ bảng bị BÓP CÒN CAO 0 và biến mất hẳn khỏi ngăn kéo (đã đo:
-   `height: 0px`, `scrollHeight: 84`, ảnh `t11s-dr-02.png` — giữa "Nội dung /
-   mục đích" và "Tổng đơn" không còn bảng nào). Khoá co lại thì bảng cao đúng
-   nội dung. */
-@media screen and (max-width: 768px) {
-  .acct-dmh-drawer .purchase__lines-table {
-    display: block;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    max-width: 100%;
-    flex: 0 0 auto;
-  }
-  .acct-dmh-drawer .purchase__lines-table th,
-  .acct-dmh-drawer .purchase__lines-table td {
-    white-space: nowrap;
-  }
-}
+   cùng khối đó — đo `.acct-summary-strip > div` 300×67, không đụng thêm. */
 
 /* --- 67.2 · Khuôn 1 + Khuôn 4: đầu khối "Điều kiện thanh toán" -------------
    `.acct-terms__head` (`pages/accounting.css:1231`) là hàng flex
@@ -3030,27 +2987,6 @@
   }
 }
 
-/* --- 67.4 · Khuôn 4: tên nhà cung cấp bị "…" nuốt ở bảng danh sách ---------
-   `.acct-list td.acct-supplier-cell` (`pages/accounting.css:140`):
-   `max-width: 200px` + `nowrap` + `ellipsis`. Đo được sw213/cw200 ⇒
-   "Hoá chất & Vật tư in Đại Phát" hiện thành "Hoá chất & Vật tư in Đại …" —
-   cắt đúng chỗ phân biệt nhà cung cấp này với nhà cung cấp kia.
-   Bảng đã nằm trong khung cuộn `.acct-dmh__frame` (sw1061/cw334) nên cho xuống
-   dòng là đọc đủ mà không phá lưới; hàng vốn đã cao 92px vì ô mã 5 dòng, thêm
-   một dòng ở ô này không làm hàng cao thêm. Ảnh `t11-dmh-02.png`.
-   Neo `.acct-dmh` (main của AccountingPurchaseInboxPage, `:312`) vì lớp
-   `.acct-supplier-cell` còn được `phieu-thu/components/ReceiptsTable.tsx:96`
-   dùng — màn Phiếu thu thuộc Task khác, không rò sang.
-   `break-word` chứ không `anywhere`, cùng lý do đã ghi ở 67.2. */
-@media screen and (max-width: 768px) {
-  .acct-dmh .acct-list td.acct-supplier-cell {
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-    overflow-wrap: break-word;
-  }
-}
-
 /* --- 67.5 · Khuôn 1: dải phụ đề của hộp "+ Tạo phiếu chi" ------------------
    `.purchase__hero-meta` (`pages/purchase.css:1036`) là flex một hàng KHÔNG
    wrap, ba con `<span>` không khai `flex`. Trong hộp Tạo phiếu chi ở 375px
@@ -3063,14 +2999,7 @@
    chiếm hàng trên, nhãn tụt xuống hàng dưới nguyên vẹn.
    Neo `.acct-pc` (main của PaymentVouchersPage, `:299`): `.purchase__hero-meta`
    là lớp dùng chung 10 màn, sửa trần là rò sang Thu mua và các màn Kế toán
-   thuộc Task khác.
-   `don-mua-hang/modals/RejectModal.tsx:59` dùng CÙNG lớp này nhưng KHÔNG cần vá,
-   và đây là số đo chứ không phải suy đoán: 02/09 đã lập đơn DMH-260902-1XV3, gửi
-   duyệt, mở hộp Từ chối ở 375px — dải rộng 308px, chỉ MỘT `<span>` (tên NCC)
-   80x20, một dòng, `sw==cw` (ảnh `t11y-01-hop-tuchoi.png`). Khuôn 1 cần từ hai
-   con trở lên chia nhau một hàng mới vỡ được; một con thì nó xuống dòng như văn
-   xuôi bình thường. Nới neo sang `.acct-dmh` ở đây là thêm luật cho một chỗ
-   không hỏng. */
+   thuộc Task khác. */
 @media screen and (max-width: 768px) {
   .acct-pc .purchase__hero-meta {
     flex-wrap: wrap;

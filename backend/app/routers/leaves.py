@@ -48,7 +48,9 @@ from ..schemas.leave import (
     LeaveTypesOut,
     MyLeaveOut,
 )
+from ..services.duyet.loai._don_nhan_su import duoc_xem, la_cua_toi
 from ..services.thong_bao_man import bao
+from ..services.tin_don_nhan_su import ma_tin_don
 from ..services.leave_service import (
     LeaveError,
     LeaveForbidden,
@@ -173,7 +175,8 @@ def _cham_cho_duyet(r, employees: EmployeeRepository, loai: str, actor_id: int) 
     """Chấm đỏ Nghỉ phép cho người DUYỆT trong phạm vi phòng của người đứng tên đơn."""
     emp = employees.get_by_id(r.employee_id)
     bao(employees.db, kenh="nghi_phep", loai=loai, actor_id=actor_id, quyen="approve",
-        phong_id=emp.department_id if emp else None, ma=str(r.id))
+        phong_id=emp.department_id if emp else None,
+        ma=ma_tin_don(employees.db, "nghi_phep", r.id, huy=loai == "nghi_phep_xin_huy"))
 
 
 def _notify_decision(r, employees: EmployeeRepository, decision: str,
@@ -185,7 +188,9 @@ def _notify_decision(r, employees: EmployeeRepository, decision: str,
         hub.publish(emp.user_id, {"type": "leave_decision", "decision": decision,
                                   "code": emp.full_name})
         bao(employees.db, kenh="nghi_phep", loai="nghi_phep_quyet_dinh", actor_id=actor_id,
-            nguoi_nhan=emp.user_id, ma=str(r.id))
+            nguoi_nhan=emp.user_id,
+            ma=str(r.id) if decision == "cancelled" else ma_tin_don(
+                employees.db, "nghi_phep", r.id, huy=decision.startswith("huy_"), nguoi_nhan=emp.user_id))
     _notify_pending_changed()
 
 
@@ -499,3 +504,16 @@ def bulk_reject(body: LeaveBulkRejectIn, svc: Service, employees: Employees, aut
         if r is not None:
             _notify_decision(r, employees, "rejected", user.id)
     return LeaveBulkResultOut(**res)
+
+
+# Đứng CUỐI tệp: khai sớm hơn thì "/{request_id}" nuốt mất các đường GET có tên.
+@router.get("/{request_id}", response_model=LeaveRequestOut)
+def get_one(request_id: int, svc: Service, employees: Employees,
+    user: SelfUser) -> LeaveRequestOut:
+    """Một đơn cho ngăn chi tiết (mở từ Hộp thư, Công việc, hay bấm dòng)."""
+    if not duoc_xem(employees.db, user, "nghi_phep", request_id):
+        raise HTTPException(status_code=404, detail="Không tìm thấy đơn.")
+    r = svc.get_request(request_id)
+    ra = _resolve(svc, employees, [r])[0]
+    ra.cua_toi = la_cua_toi(employees.db, user, r)
+    return ra

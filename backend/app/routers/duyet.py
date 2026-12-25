@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import CurrentUser, require_permission
 from ..models.user import User
-from ..services.duyet import cau_hinh, duong_di, luot_chay
+from ..services.duyet import cau_hinh, chua_mo, duong_di, luot_chay, may
 from ..services.duyet.dang_ky import LoiDuyet
 
 MODULE = "quy_trinh_duyet"
@@ -65,6 +65,8 @@ class XemTruoc(BaseModel):
     type: str
     id: str | None = None
     values: dict[str, Any] | None = None
+    #: Khai hộ: mã nhân viên được khai (chỉ loại đơn nhân sự).
+    employeeId: int | None = None
 
 
 class LamViec(BaseModel):
@@ -115,6 +117,7 @@ def luu_luong(type: str, than: LuuLuong, db: Db, user: Sua):
     ra = cau_hinh.luu_luong(db, type, actor=user, dinh_nghia=than.definition, bat=than.active,
                             phien_ban=than.expectedVersion)
     db.commit()
+    may.mo_luot_ton_dong(db, chi_loai=type, tu_di_tiep=False, bao_tin=True)
     return ra
 
 
@@ -154,8 +157,10 @@ def trang_thai(type: str, _u: Doc):
 
 
 @router.get("/types/{type}/log")
-def nhat_ky(type: str, db: Db, _u: Doc, cursor: str | None = None, limit: int = 30):
-    return cau_hinh.nhat_ky(db, type, cursor, limit)
+def nhat_ky(type: str, db: Db, _u: Doc, cursor: str | None = None, limit: int = 30,
+            actorId: str | None = None, kinds: str | None = None, tu: date | None = Query(None, alias="from"),
+            den: date | None = Query(None, alias="to")):
+    return cau_hinh.nhat_ky(db, type, cursor, limit, nguoi_id=actorId, tu=tu, den=den, cac_loai=kinds)
 
 
 @router.post("/types/{type}/resolve")
@@ -190,6 +195,13 @@ def dem_viec(db: Db, user: CurrentUser):
 def hop_thu(db: Db, user: CurrentUser, view: str = "pending", type: str | None = None, overdue: bool = False,
             q: str = "", limit: int = 20, cursor: str | None = None):
     return luot_chay.hop_thu(db, user, view=view, loai=type, tre=overdue, tim=q, limit=limit, con_tro=cursor)
+
+
+@router.get("/tasks/holding")
+def dang_giu(db: Db, user: CurrentUser, type: str, ids: Annotated[str, Query(max_length=6000)] = ""):
+    """Trong các chứng từ đang hiện trên màn, cái nào đang chờ chính người xem quyết. Một câu cho cả trang."""
+    ds = [int(x) for x in ids.split(",") if x.isdigit()]
+    return {"recordIds": sorted(may.viec_cua(db, type, ds, user.id))}
 
 
 @router.post("/tasks/bulk")
@@ -229,7 +241,7 @@ def duong_chung_tu(type: str, id: str, db: Db, user: CurrentUser):
 
 @router.post("/route/preview")
 def xem_truoc(than: XemTruoc, db: Db, user: CurrentUser):
-    return duong_di.xem_truoc(db, user, than.type, than.id, than.values or {})
+    return duong_di.xem_truoc(db, user, than.type, than.id, than.values or {}, than.employeeId)
 
 
 @router.get("/documents/{type}/{id}/summary")
@@ -261,6 +273,24 @@ def dem_luot(db: Db, _u: Doc):
 @router.get("/runs/{run_id}")
 def mot_luot(run_id: str, db: Db, user: Doc):
     return luot_chay.chi_tiet_luot(db, user, run_id)
+
+
+# --- Đang chờ mà chưa mở được lượt ------------------------------------------------------------------
+
+class MoLai(BaseModel):
+    #: Bỏ trống cả hai: mở lại tất cả.
+    type: str | None = None
+    id: int | None = None
+
+
+@router.get("/unopened")
+def chua_mo_luot(db: Db, _u: Doc):
+    return chua_mo.danh_sach(db)
+
+
+@router.post("/unopened/open")
+def mo_lai_luot(than: MoLai, db: Db, _u: Sua):
+    return chua_mo.mo_lai(db, loai=than.type, ma=than.id)
 
 
 # --- Ủy quyền và thay người ---------------------------------------------------------------------------

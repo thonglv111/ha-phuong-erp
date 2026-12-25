@@ -21,6 +21,7 @@ import { useCan, useScopeOf, useSelfService } from "../../../auth/permissions";
 import { CauHinhLuongTab } from "./cau-hinh";
 import { DiscardChangesDialog } from "../../../components/DiscardChangesDialog";
 import { docThamSoMan } from "../../ke-toan/shared/urlMan";
+import { XemMotTamUng } from "../../duyet-chi-xem/XemMotTamUng";
 import type { Tab } from "./shared/types";
 import { BangLuongTab } from "./tabs/BangLuongTab";
 import { KhoanTheoToTab } from "./tabs/KhoanTheoToTab";
@@ -36,6 +37,8 @@ export function LuongPage({
   focusEmployeeId,
   eventTick,
   openTab,
+  openDonId,
+  navSeq,
 }: {
   /** Nhảy chéo màn — tab Tạm ứng mở phiếu chi đã lập bên Kế toán. */
   navigate?: NavigateFn;
@@ -43,7 +46,10 @@ export function LuongPage({
   /** Tăng mỗi sự kiện real-time (SSE) → tab Tạm ứng đang mở tự refetch, không cần đổi màn. */
   eventTick?: number;
   /** Liên thông từ màn Phòng ban ("Sửa ở Cấu hình lương") → mở thẳng tab cấu hình. */
-  openTab?: "cauhinh" | "phieu";
+  openTab?: "cauhinh" | "phieu" | "tam-ung";
+  /** Mở sẵn ngăn của một phiếu tạm ứng. */
+  openDonId?: number;
+  navSeq?: number;
 }) {
   const { token } = useAuth();
   const can = useCan();
@@ -110,6 +116,15 @@ export function LuongPage({
     // Ô "Phiếu lương" ở thanh dưới điện thoại.
     else if (openTab === "phieu" && tuPhucVu) setTab("phieu");
   }, [openTab, canReadConfig, tuPhucVu]);
+  // Mở một phiếu tạm ứng: người duyệt vào tab Tạm ứng, người đứng tên vào tab của mình.
+  useEffect(() => {
+    if (openTab === "tam-ung") setTab(canOpenTamUng ? "tamung" : "tamung-me");
+  }, [openTab, openDonId, navSeq, canOpenTamUng]);
+
+  // Không mở được tab Tạm ứng và cũng không có tab của mình: hiện đúng phiếu được giao.
+  if (openTab === "tam-ung" && openDonId && !canOpenTamUng && !tuPhucVu) {
+    return <XemMotTamUng key={openDonId} id={openDonId} navSeq={navSeq} navigate={navigate} />;
+  }
 
   return (
     <main className="ns">
@@ -228,6 +243,8 @@ export function LuongPage({
           // Lập thay người khác là việc của người duyệt; người chỉ lập phiếu chi không có nút này.
           canCreateAdvance={canCreateAdvance && canApproveAdvance}
           canApproveAdvance={canApproveAdvance}
+          openDonId={openDonId}
+          navSeq={navSeq}
         />
       )}
       {tab === "cauhinh" && canReadConfig && (
@@ -239,7 +256,8 @@ export function LuongPage({
       )}
       {tab === "phieu" && tuPhucVu && <PhieuLuongTab token={token!} eventTick={eventTick} />}
       {tab === "tamung-me" && tuPhucVu && (
-        <TamUngCuaToiTab token={token!} eventTick={eventTick} canCreate={canCreateAdvance} />
+        <TamUngCuaToiTab token={token!} eventTick={eventTick} canCreate={canCreateAdvance}
+          openDonId={openDonId} navSeq={navSeq} />
       )}
 
       <DiscardChangesDialog

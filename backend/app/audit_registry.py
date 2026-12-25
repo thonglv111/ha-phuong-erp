@@ -100,6 +100,14 @@ _HD += _dong("kinh_doanh", "don_hang_ban", {
     "upload_consent": "Đính kèm tệp vào đơn",
     "delete_consent": "Xoá tệp đính kèm của đơn",
 })
+_HD += _dong("kinh_doanh", "phieu_giao_hang", {
+    "phieu_giao_hang_lap": "Lập phiếu giao hàng",
+    "phieu_giao_hang_sua": "Sửa phiếu giao hàng",
+    "phieu_giao_hang_xac_nhan": "Xác nhận phiếu giao hàng, gửi kho",
+    "phieu_giao_hang_huy": "Huỷ phiếu giao hàng",
+    "phieu_giao_hang_tra_hang": "Khách trả hàng",
+    "phieu_giao_hang_in": "In phiếu",
+})
 # Đơn vị vận chuyển (13/11/2026, chỉ In Hà Phương): thêm, bỏ ngay ở hộp Xuất hàng.
 _HD += _dong("kinh_doanh", "don_hang_ban", {
     "dvvc_them": "Thêm đơn vị vận chuyển",
@@ -300,6 +308,7 @@ _HD += _dong("mua_hang", "yeu_cau_mua_hang", {
     "create_purchase_request": "Tạo yêu cầu mua hàng",
     "update_purchase_request": "Sửa yêu cầu mua hàng",
     "submit_purchase_request": "Gửi yêu cầu mua hàng",
+    "withdraw_purchase_request": "Rút đơn mua kẹt chờ duyệt về nháp",
     # Bản cài không duyệt đơn mua (phân hệ `duyet_don_mua` tắt): gửi là chốt luôn.
     "chot_purchase_request": "Chốt đơn mua hàng (không qua duyệt)",
     "cancel_purchase_request": "Huỷ yêu cầu mua hàng",
@@ -418,6 +427,7 @@ _HD += _dong("nhan_su", "nhan_su", {
     "employee_link_account": "Nối hồ sơ nhân sự với tài khoản",
     "approve_profile_request": "Duyệt đề nghị sửa hồ sơ",
     "cancel_profile_request": "Huỷ đề nghị sửa hồ sơ",
+    "reject_profile_request": "Từ chối đề nghị sửa hồ sơ",
     # `employee_<sự kiện>` — mốc quá trình công tác.
     "employee_hired": "Vào làm",
     "employee_probation_ended": "Hết hạn thử việc",
@@ -681,6 +691,20 @@ _HD += _dong("nhan_su", None, {
     "job_grade_updated": "Sửa bậc tay nghề (đã gỡ)",
 })
 
+# Phân việc: lịch sử của từng việc (`target = phan_viec:<id>`), không có số tiền nên không gác.
+_HD += _dong("he_thong", None, {
+    "phan_viec_sinh": "Sinh việc", "phan_viec_nhan": "Nhận việc", "phan_viec_giao": "Giao việc",
+    "phan_viec_chia_lai": "Chia lại việc", "phan_viec_tu_lam": "Tự làm việc",
+    "phan_viec_tra_lai": "Trả lại việc", "phan_viec_thu_lai": "Thu lại việc",
+    "phan_viec_tach": "Tách việc theo món", "phan_viec_ve_hang": "Việc về hàng chờ",
+    "phan_viec_xong": "Việc đã xong", "phan_viec_mo_lai": "Mở lại việc", "phan_viec_huy": "Hủy việc",
+    "phan_viec_qua_han": "Việc quá hạn", "phan_viec_bao_tren": "Việc quá hạn lâu, báo lên trên",
+})
+_HD += _dong("he_thong", "quy_trinh_duyet", {
+    "phan_viec_cau_hinh_nhan": "Sửa vai nhận việc",
+    "phan_viec_cau_hinh_khau": "Sửa khâu phân việc",
+})
+
 HANH_DONG: tuple[HanhDong, ...] = tuple(_HD)
 
 THEO_MA: dict[str, HanhDong] = {h.ma: h for h in HANH_DONG}
@@ -728,6 +752,7 @@ TEN_DOI_TUONG: dict[str, str] = {
     # L-SX-38: ba loại đối tượng nhật ký còn hiện mã thô.
     "department": "Phòng ban", "payroll_line": "Dòng lương", "khoan_dong_tay": "Dòng tay sổ khoán",
     "duyet_luong": "Quy trình duyệt", "duyet_uy_quyen": "Ủy quyền duyệt",
+    "phan_viec": "Việc", "phan_viec_cau_hinh": "Cấu hình phân việc",
 }
 
 

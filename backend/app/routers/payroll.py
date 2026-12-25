@@ -419,32 +419,6 @@ def _cham_tam_ung_moi(employees: EmployeeRepository, outs, actor_id: int) -> Non
             phong_id=phong, ma=str(ds[0].id) if len(ds) == 1 else None)
 
 
-def _notify_advance_decisions(advs, employees: EmployeeRepository, decision: str,
-                              actor_id: int | None = None) -> None:
-    """Như `_notify_advance_decision` cho NHIỀU phiếu — nạp hồ sơ MỘT lần (sau commit, hồ sơ trong
-    phiên đã hết hạn: tra từng người là 1000 câu SELECT khi duyệt 1000 phiếu)."""
-    nv = employees.map_by_ids({a.employee_id for a in advs})
-    nhan: list[int] = []
-    for a in advs:
-        emp = nv.get(a.employee_id)
-        if emp is not None and emp.user_id is not None:
-            nhan.append(emp.user_id)
-            hub.publish(emp.user_id, {"type": "advance_decision", "decision": decision,
-                                      "code": emp.full_name})
-    bao(employees.db, kenh="luong", loai="tam_ung_quyet_dinh", actor_id=actor_id, nguoi_nhan=nhan)
-
-
-def _notify_advance_decision(a, employees: EmployeeRepository, decision: str,
-                             actor_id: int | None = None) -> None:
-    """Kế toán duyệt/từ chối → đẩy tới ĐÚNG nhân viên đề nghị (nếu tài khoản đã gắn hồ sơ)."""
-    emp = employees.get_by_id(a.employee_id)
-    if emp is not None and emp.user_id is not None:
-        hub.publish(emp.user_id, {"type": "advance_decision", "decision": decision,
-                                  "code": emp.full_name})
-        bao(employees.db, kenh="luong", loai="tam_ung_quyet_dinh", actor_id=actor_id,
-            nguoi_nhan=emp.user_id, ma=str(a.id))
-
-
 # --- cấu hình: params + quy tắc ---------------------------------------------
 
 
@@ -782,6 +756,7 @@ def list_advances(svc: Service, employees: Employees, departments: Departments, 
         items=_adv_out(trang, employees, departments, pc),
         total=len(loc), page=page, size=size, dem_theo_tab=kq["dem_theo_tab"],
         to_loc=kq["to_loc"], ids_tab=kq["ids_tab"], ids_loc=[a.id for a in loc],
+        ids_cho_toi=svc.phieu_cho_toi([a.id for a in advs], user),
         tong_da_duyet=sum(float(a.amount or 0) for a in advs
                           if a.status in ("approved", "paid")))
 
@@ -864,48 +839,41 @@ def export_advances_xlsx(svc: Service, authz: Authz,
                           f"ck-luong-ung-{year}-{month:02d}.xlsx")
 
 
+# Ba đường quyết không đòi ô duyệt: ai được quyết do luồng duyệt chọn, service chặn người không giữ việc.
 @router.post("/advances/bulk-decision", response_model=AdvancesOut)
 def decide_advances_bulk(body: AdvanceBulkDecisionIn, svc: Service, employees: Employees,
                          departments: Departments, authz: Authz,
-                         user: Annotated[User, Depends(require_permission(MODULE, "approve"))]
+                         user: Annotated[User, Depends(get_current_user)]
                          ) -> AdvancesOut:
     try:
         rows = svc.decide_advances_bulk(advance_ids=body.ids, actor=user, approve=body.approve,
                                         note=body.note, scope=_emp_scope_for(authz, user))
     except PayrollError as exc:
         _raise(exc)
-    # Mỗi người nhận ĐÚNG thông báo của phiếu mình (real-time), như duyệt lẻ.
-    _notify_advance_decisions(rows, employees, "approved" if body.approve else "rejected",
-                              user.id)
-    _notify_advance_pending()
     return AdvancesOut(items=_adv_out(rows, employees, departments))
 
 
 @router.post("/advances/{advance_id}/approve", response_model=AdvanceOut)
 def approve_advance(advance_id: int, body: AdvanceDecisionIn, svc: Service, employees: Employees,
                     departments: Departments, authz: Authz,
-                    user: Annotated[User, Depends(require_permission(MODULE, "approve"))]) -> AdvanceOut:
+                    user: Annotated[User, Depends(get_current_user)]) -> AdvanceOut:
     try:
         a = svc.decide_advance(advance_id=advance_id, actor=user, approve=True, note=body.note,
                                scope=_emp_scope_for(authz, user))
     except PayrollError as exc:
         _raise(exc)
-    _notify_advance_decision(a, employees, "approved", user.id)
-    _notify_advance_pending()   # kế toán đang mở tab Tạm ứng thấy phiếu chờ chi ngay
     return _adv_out([a], employees, departments)[0]
 
 
 @router.post("/advances/{advance_id}/reject", response_model=AdvanceOut)
 def reject_advance(advance_id: int, body: AdvanceDecisionIn, svc: Service, employees: Employees,
                    departments: Departments, authz: Authz,
-                   user: Annotated[User, Depends(require_permission(MODULE, "approve"))]) -> AdvanceOut:
+                   user: Annotated[User, Depends(get_current_user)]) -> AdvanceOut:
     try:
         a = svc.decide_advance(advance_id=advance_id, actor=user, approve=False, note=body.note,
                                scope=_emp_scope_for(authz, user))
     except PayrollError as exc:
         _raise(exc)
-    _notify_advance_decision(a, employees, "rejected", user.id)
-    _notify_advance_pending()
     return _adv_out([a], employees, departments)[0]
 
 
@@ -975,6 +943,17 @@ def advance_notify_summary(svc: Service, authz: Authz, user: SelfUser) -> dict:
     Chỉ >0 với người có quyền duyệt (luong:approve); nhân viên thường → 0 (chỉ nhận toast quyết định)."""
     can_approve = authz.can(user, MODULE, "approve")
     return {"pending_approval_count": svc.count_pending_advances() if can_approve else 0}
+
+
+@router.get("/advances/{advance_id}", response_model=AdvanceOut)
+def get_advance(advance_id: int, svc: Service, employees: Employees, departments: Departments,
+                user: Annotated[User, Depends(get_current_user)]) -> AdvanceOut:
+    """Một phiếu cho ngăn chi tiết. Ai được xem do loại duyệt quyết: người giữ việc, người gửi, người
+    vốn xem được màn."""
+    a = svc.mot_phieu(advance_id=advance_id, user=user)
+    if a is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy phiếu tạm ứng.")
+    return _adv_out([a], employees, departments, svc.phieu_chi_theo_tam_ung([a.id]))[0]
 
 
 # --- bảng lương tháng -------------------------------------------------------

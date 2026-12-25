@@ -73,12 +73,16 @@ SAN_XUAT_TAI_XUONG = "san_xuat_tai_xuong"
 # `PHAN_HE_TAT`; thành phẩm sang kho bằng nút Gửi nhập kho ở bước cuối. In Hà Phương bấm ở màn Sản xuất tại xưởng,
 # Sao Việt Nhật (tắt từ 23/12/2026) bấm trong Việc của tổ.
 KCS = "kcs"
-CHI_BAT_KHI_KHAI = frozenset({SAN_XUAT_TAI_XUONG, XUAT_KHO_AM, NHAN_MAT_GIA, KHUON_MAT, APP_DIEN_THOAI, THUONG_MAI, GIAO_HANG_HP, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
+# Trưởng phòng chia việc (25/12/2026): mặc định ẨN, bật bằng `PHAN_HE_BAT`. Tắt thì việc chờ của mọi vai là hàng
+# "Ai rảnh thì nhận": không chia, chia lại, thu lại, tách món; cấu hình "Trưởng phòng chia" đã lưu được đọc như
+# "Ai rảnh thì nhận". Không sửa dữ liệu, bật lại là chạy đủ như trước.
+CHIA_VIEC = "chia_viec"
+CHI_BAT_KHI_KHAI = frozenset({CHIA_VIEC, SAN_XUAT_TAI_XUONG, XUAT_KHO_AM, NHAN_MAT_GIA, KHUON_MAT, APP_DIEN_THOAI, THUONG_MAI, GIAO_HANG_HP, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
                               CHEP_HANG_KHACH_KHAC, LOC_THEO_LIEN_HE, DIEU_CHUYEN_HAI_BUOC})
 CAC_PHAN_HE = (LUONG, KHOAN, HOA_HONG, GIAO_HANG, TAI_SAN, CHAM_CONG, SUA_CHUA, KE_GIA, THUONG_MAI,
                GIAO_HANG_HP, DUYET_DON_MUA, THUE_GIA_CONG, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
                CHEP_HANG_KHACH_KHAC, LOC_THEO_LIEN_HE, DIEU_CHUYEN_HAI_BUOC, MISA, APP_DIEN_THOAI, KHUON_MAT,
-               NHAN_MAT_GIA, XUAT_KHO_AM, SAN_XUAT_TAI_XUONG, KCS)
+               NHAN_MAT_GIA, XUAT_KHO_AM, SAN_XUAT_TAI_XUONG, KCS, CHIA_VIEC)
 
 # Module quyền mất hẳn khi tắt phân hệ. `khoan` / `hoa_hong` không có module riêng — chúng nằm
 # trong màn khác nên tắt bằng cờ ở service và giao diện.
@@ -127,20 +131,18 @@ def tat(ten: str) -> bool:
     return ten in phan_he_tat()
 
 
-def bao_gia_phai_duyet() -> bool:
-    """Mọi báo giá in ấn phải TRÌNH DUYỆT, duyệt xong mới được in / gửi khách (15/12/2026).
-
-    Không thêm cờ mới để khỏi phải sửa `.env` trên server: suy ra từ dấu hiệu sẵn có. In Hà Phương bật
-    `thuong_mai` (qua `PHAN_HE_BAT`), Sao Việt Nhật không ⇒ `thuong_mai` TẮT = bản Sao Việt Nhật. Hà Phương
-    giữ nguyên hành vi cũ: chỉ báo giá đặc thù mới phải duyệt, báo giá thường gửi khách thẳng từ Nháp."""
-    return THUONG_MAI in phan_he_tat()
-
-
 def module_bi_tat(module_key: str) -> bool:
     tat_ = phan_he_tat()
     if module_key.startswith(_DONG_BO_KHI_BAT_XUONG) and SAN_XUAT_TAI_XUONG not in tat_:
         return True
+    # Phiếu giao hàng thay nút Xuất hàng: chỉ có ở bản cài TẮT màn Giao hàng (đối nhau).
+    if module_key == "phieu_giao_hang" and GIAO_HANG not in tat_:
+        return True
     return any(module_key in ds for ph, ds in MODULE_CUA_PHAN_HE.items() if ph in tat_)
+
+
+def chia_viec_bat() -> bool:
+    return not tat(CHIA_VIEC)
 
 
 def chan_khi_tat(ten: str):

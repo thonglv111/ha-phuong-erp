@@ -1,13 +1,21 @@
 // API — Quy trình duyệt (`/api/duyet`). Hình dạng theo hợp đồng ở
 // docs/superpowers/plans/2026-12-24-quy-trinh-duyet.md, giống qt-mold từng trường.
 import { authed } from "./client";
-import type { FlowGraph, FlowIssue } from "../lib/so-do-duyet/index.ts";
+import type { ApproverSource, FlowGraph, FlowIssue } from "../lib/so-do-duyet/index.ts";
 
 const P = "/api/duyet";
 
 export interface TomTatLuong {
   kind: "none" | "chain" | "branched";
-  titles: readonly string[];
+  /** Các bước khi luồng không chia nhánh: tên bước và nguồn người duyệt. */
+  chain: readonly { title: string; who: readonly ApproverSource[] }[];
+  /** Tên mà nguồn người duyệt nhắc tới. Mã không có ở đây là thứ không còn. */
+  names: {
+    roles: Record<string, { name: string; total: number }>;
+    users: Record<string, string>;
+    units: Record<string, string>;
+    fields: readonly TruongLoai[];
+  };
   field: string | null;
   fieldTitle?: string | null;
   branches: number;
@@ -18,6 +26,8 @@ export interface FlowRow {
   type: string;
   title: string;
   subsystem: string;
+  /** Luồng từ chối tới hết thì chứng từ ra sao, theo khai báo của loại. */
+  onEnd?: { short: string; sentence: string };
   processVersion?: number;
   flow: {
     active: boolean;
@@ -163,17 +173,36 @@ export interface RunRow {
   stuck: { code: StuckCode; level: number; title: string; since: string | null } | null;
 }
 export interface RunsPage { items: readonly RunRow[]; nextCursor: string | null }
+/** Lý do kẹt gặp nhiều nhất (từ 2 lượt); `node` là bước trên sơ đồ để nút "Sửa bước này" mở đúng chỗ. */
+export interface RunHint { type: string; code: StuckCode; node: string; title: string; count: number; of: number }
+
+/** Chứng từ đang chờ duyệt mà chưa mở được lượt. */
+export interface UnopenedDoc {
+  type: string;
+  typeTitle: string;
+  id: number;
+  number: string | null;
+  submitterName: string | null;
+  sentAt: string | null;
+  reason: string;
+}
+
 export interface RunCounts {
   waiting: number;
   stuck: number;
   stuckCapped?: boolean;
-  hint?: unknown;
+  hint?: RunHint | null;
 }
+
+export type LogKind = "flow" | "active" | "parameters";
+
+/** Lọc nhật ký ở máy chủ; `from`, `to` là ngày giờ Việt Nam `YYYY-MM-DD`, tính cả hai đầu. */
+export interface LocNhatKy { cursor?: string; actorId?: string; from?: string; to?: string; kinds?: string }
 
 export interface RunDetail {
   run: RunRow;
   flow: { id: string | null; title: string | null; version: number | null };
-  graph: FlowGraph | null;
+  graph: SoDoChungTu | null;
   route: { nodes: readonly string[]; choices: Record<string, string>; values: Record<string, unknown> } | null;
   levels: readonly {
     index: number;
@@ -269,8 +298,8 @@ export const duyetApi = {
   version: (t: string, type: string, v: number) => lay<VersionDetail>(`${loai(type)}/flowVersions/${v}`, t),
   samples: (t: string, type: string) => lay<SampleDoc[]>(`${loai(type)}/sampleDocuments?limit=5`, t),
   states: (t: string, type: string) => lay<TrangThaiLoai>(`${loai(type)}/states`, t),
-  log: (t: string, type: string, cursor?: string) =>
-    goi<LogPage>(`${loai(type)}/log${query({ limit: 30, cursor })}`, t),
+  log: (t: string, type: string, cursor?: string, loc: Omit<LocNhatKy, "cursor"> = {}) =>
+    goi<LogPage>(`${loai(type)}/log${query({ limit: 30, cursor, ...loc })}`, t),
   trial: async (
     t: string,
     type: string,
@@ -278,6 +307,9 @@ export const duyetApi = {
   ) => boc<Trial>(await goi<unknown>(`${loai(type)}/resolve`, t, { method: "POST", body })),
   runs: (t: string, loc: LocLuotChay) => goi<RunsPage>(`/runs${query({ ...loc })}`, t),
   runCounts: (t: string) => lay<RunCounts>("/runs/counts", t),
+  unopened: (t: string) => lay<UnopenedDoc[]>("/unopened", t),
+  openUnopened: (t: string, body: { type?: string; id?: number }) =>
+    goi<{ opened: number }>("/unopened/open", t, { method: "POST", body }),
   run: (t: string, id: string) => lay<RunDetail>(`/runs/${enc(id)}`, t),
   delegations: (t: string, ca: boolean) => lay<Delegation[]>(`/admin/delegations${ca ? "?all=true" : ""}`, t),
   addDelegation: (
@@ -312,7 +344,8 @@ export function maLoiDuyet(e: unknown): string | null {
 
 export interface NguoiTen { id: string; name: string | null }
 
-/** Sơ đồ gửi kèm chứng từ: trường bị che thì mốc rỗng, nhánh không có tên. `names`: tên phòng mà điều kiện so với. */
+/** Sơ đồ gửi kèm chứng từ: trường bị che thì mốc rỗng, nhánh không có tên. `names`: tên của giá trị mà điều kiện so
+ *  với và giá trị thật trong `route.values`; phòng khóa theo id, người và mục danh mục khóa `"<trường>:<id>"`. */
 export type SoDoChungTu = import("../lib/so-do-duyet/index.ts").FlowGraph & { names: Record<string, string> };
 
 export interface DuongDaDi {
@@ -321,6 +354,9 @@ export interface DuongDaDi {
   values: Record<string, unknown>;
   restartReason?: "pathChanged";
 }
+
+/** Một cột của dòng hàng, để kể phần đã sửa. Cột tiền người xem không được thấy thì không có. */
+export interface CotDong { name: string; title: string; kind: string; money?: boolean }
 
 export interface DoiTruong { field: string; from: unknown; to: unknown }
 
@@ -403,6 +439,9 @@ export interface DuongChungTu {
   work: readonly never[];
   pending: readonly never[];
   next: readonly never[];
+  /** Trường người này được thấy, để gọi tên trường và giá trị. */
+  fieldInfo?: readonly TruongLoai[];
+  lineFieldInfo?: readonly CotDong[];
 }
 
 export interface NguoiTrenDuong extends NguoiTen {
@@ -442,4 +481,5 @@ export interface XemTruocDuong {
   downstream: readonly never[];
   /** Đổi một trường trong số này thì hỏi lại đường. */
   fields: readonly string[];
+  fieldInfo: readonly TruongLoai[];
 }

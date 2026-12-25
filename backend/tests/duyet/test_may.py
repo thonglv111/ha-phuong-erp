@@ -16,7 +16,7 @@ from app.models.duyet import DuyetLuong, DuyetLuongBan, DuyetLuot, DuyetUyQuyen,
 from app.models.role import Role
 from app.models.user import User
 from app.repositories.duyet_repo import DuyetRepository
-from app.services.duyet import dang_ky, may
+from app.services.duyet import luot_chay, dang_ky, may
 from app.services.duyet.dang_ky import BanGhiDuyet, LoaiDuyet, LoiDuyet, TruongDuyet
 from app.services.duyet.nguon import ToChuc
 from app.services.duyet.so_do import chuan_hoa
@@ -182,7 +182,7 @@ def dat_luong(db, so_do, *, bat=True):
     luong.bat = bat
     # Máy chạy chỉ đọc sơ đồ đã lưu, tức đã qua `chuan_hoa`.
     db.add(DuyetLuongBan(luong_id=luong.id, so_ban=luong.ban_hien_tai,
-                         so_do=chuan_hoa(so_do, LoaiThu.truong)))
+                         so_do=chuan_hoa(so_do, LoaiThu().cac_truong())))
     db.commit()
 
 
@@ -249,6 +249,14 @@ def test_mot_nguoi_la_du(db, loai, ct):
     assert quyet(db, ct, ct.a, y_kien="Ổn").trang_thai == "approved"
     assert cho(db) == {}
     assert loai.goi == [("duyet", 1, ct.a.id, "Ổn", {})]
+
+
+def test_mot_nguoi_tu_choi_la_du(db, loai, ct):
+    """Như nút Từ chối trước khi có bộ máy: một người trong bước "một người" từ chối là chứng từ bị từ chối."""
+    dat_luong(db, thang(buoc("s1", "", nguoi(ct.a, ct.b))))
+    gui(db, loai, ct)
+    assert quyet(db, ct, ct.a, duyet=False, y_kien="Sai").trang_thai == "returned"
+    assert cho(db) == {}
 
 
 def test_tat_ca(db, loai, ct):
@@ -456,6 +464,34 @@ def test_vai_tro_moi_nguoi_va_chi_nguoi_trum_phong(db, loai, ct):
     assert set(cho(db, 2)) == {ct.tp.id, ct.t1.id}
 
 
+@pytest.mark.parametrize("truong, phep, gia_tri", [
+    ("nguoi_lap", "eq", lambda ct: str(ct.lap.id)),
+    ("nguoi_dung_ten", "eq", lambda ct: str(ct.lap.id)),
+    ("phong_id", "within", lambda ct: str(ct.kd.id)),
+    ("so_chung_tu", "eq", lambda ct: "CT1"),
+])
+def test_loai_nao_cung_co_truong_chung(db, loai, ct, truong, phep, gia_tri):
+    """Loại không phải tự khai người lập, người đứng tên, phòng và số chứng từ mới rẽ nhánh được theo chúng."""
+    nhanh = [{"key": "trung", "next": "s1", "when": [{"field": truong, "op": phep, "value": gia_tri(ct)}]},
+             {"key": "khac", "next": "s2"}]
+    dat_luong(db, _dieu_kien({"kind": "rules"}, nhanh, ct.a, ct.b))
+    gui(db, loai, ct)
+    assert set(cho(db)) == {ct.a.id}
+    assert truong in luot_cuoi(db).duong_di["values"]
+
+
+def test_nhan_nut_gui_theo_luong_dang_bat(db, loai, ct):
+    """Không luồng nào có bước thì gửi là xong ngay, nút ghi Xác nhận."""
+    assert may.nhan_gui(db, LOAI) == "confirm"
+    dat_luong(db, thang(buoc("s1", "", nguoi(ct.a))), bat=False)
+    assert may.nhan_gui(db, LOAI) == "confirm"
+    dat_luong(db, thang(buoc("s1", "", nguoi(ct.a))))
+    assert may.nhan_gui(db, LOAI) == "submit"
+    dat_luong(db, thang())
+    assert may.nhan_gui(db, LOAI) == "confirm"
+    assert may.nhan_gui(db, "khong_co") == "confirm"
+
+
 def test_truong_tren_chung_tu_va_loc_dong_thoi_giu_vai(db, loai, ct):
     dat_luong(db, thang(buoc("s1", "", {"kind": "field", "field": "phu_trach"}),
                         buoc("s2", "", {**nguoi(ct.a, ct.c), "alsoRole": str(ct.vai_kt.id)})))
@@ -480,6 +516,7 @@ def test_khong_tim_duoc_ai_thi_khong_cho_gui(db, loai, ct):
     e = loi(db, may.gui_duyet, LOAI, 1, actor=ct.lap)
     assert e.code == "APPROVERS_NOT_FOUND"
     assert "Trưởng phòng" in e.message
+    assert "Quy trình duyệt, loại “" in e.message  # nói rõ sửa ở đâu
 
 
 def test_khong_tim_duoc_ai_thi_bo_qua_buoc(db, loai, ct):
@@ -1118,3 +1155,16 @@ def test_loi_nghiep_vu_trong_luot_quet_chi_ghi_mot_dong(db, loai, ct, caplog):
     [dong] = [r for r in caplog.records if r.name == "app.services.duyet.may"]
     assert dong.levelname == "INFO" and dong.exc_info is None
     assert str(viec) in dong.getMessage() and "Kỳ đã khóa." in dong.getMessage()
+
+
+def test_viec_noi_ro_tu_choi_co_lam_don_dung_khong(db, loai, ct):
+    """Hộp Từ chối đọc cờ này: bước cần 2 trong 3 người thì một người từ chối chưa dừng đơn."""
+    dat_luong(db, thang(buoc("s1", "", nguoi(ct.a, ct.b, ct.c), decide="quorum", quorum=2)))
+    gui(db, loai, ct)
+
+    def cap(u):
+        return luot_chay.mot_viec(db, u, str(cho(db)[u.id].id))["level"]
+
+    assert (cap(ct.a)["rejectEnds"], cap(ct.a)["quorum"]) == (False, 2)
+    assert quyet(db, ct, ct.a, duyet=False).trang_thai == "running"
+    assert cap(ct.b)["rejectEnds"] is True

@@ -601,7 +601,7 @@ export function PurchaseFormDrawer({
         taoMoi ? (
           nguon.length ? <NutNguon nguon={nguon} /> : undefined
         ) : editing ? (
-          <StatusBadge status={editing.status} />
+          <StatusBadge status={editing.status} bi_tu_choi={editing.bi_tu_choi} />
         ) : undefined
       }
       chan={chan}

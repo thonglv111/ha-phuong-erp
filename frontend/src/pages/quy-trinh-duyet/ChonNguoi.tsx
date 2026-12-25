@@ -5,7 +5,7 @@ import { duyetApi, type NguoiChon } from "../../api/duyet";
 import { Select } from "../../components/Select";
 import { useTai } from "./chung";
 
-export function ChonNguoi({ token, value, onChange, nhan, goiY = "Chọn người", bo }: {
+export function ChonNguoi({ token, value, onChange, nhan, goiY = "Chọn người", bo, truoc }: {
   token: string;
   value: NguoiChon | null;
   onChange: (n: NguoiChon) => void;
@@ -13,10 +13,14 @@ export function ChonNguoi({ token, value, onChange, nhan, goiY = "Chọn ngườ
   goiY?: string;
   /** Người không được chọn ở ô này. */
   bo?: string;
+  /** Người được gợi ý, đứng đầu danh sách khi chưa gõ tìm. */
+  truoc?: readonly { id: string; name: string | null }[];
 }) {
   const [tim, setTim] = useState("");
   const ds = useTai<NguoiChon[]>(`nguoi:${tim}`, () => duyetApi.users(token, tim));
-  const danh = (ds.data ?? []).filter((n) => n.id !== bo);
+  const tra = ds.data ?? [];
+  const dau: NguoiChon[] = tim ? [] : (truoc ?? []).map((p) => tra.find((n) => n.id === p.id) ?? { id: p.id, name: p.name ?? "Người đã nghỉ" });
+  const danh = [...dau, ...tra.filter((n) => !dau.some((d) => d.id === n.id))].filter((n) => n.id !== bo);
   const co = value && !danh.some((n) => n.id === value.id) ? [value, ...danh] : danh;
   return (
     <Select portal searchable onSearch={setTim} ariaLabel={nhan} placeholder={goiY} value={value?.id ?? ""}

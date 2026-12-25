@@ -165,7 +165,7 @@ function ThanhKeoNgan() {
       onPointerMove={(e) => { if (dangKeo.current) ghiDoRong(window.innerWidth - e.clientX); }}
       onPointerUp={() => { dangKeo.current = false; setKeo(false); }}
       onPointerCancel={() => { dangKeo.current = false; setKeo(false); }}
-      onDoubleClick={batTatRongHet}
+      onDoubleClick={() => batTatRongHet()}
     />
   );
 }

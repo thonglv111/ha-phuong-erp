@@ -53,7 +53,7 @@ function donViTam(b: BaiTrongLenh): DonViLsx {
 }
 
 export function DanhSachLenh({
-  tab, dieuKien, locTab, onLocTab, xem, onXem, size, onSize, tick, onMo, onDoi, onBao,
+  tab, dieuKien, locTab, onLocTab, xem, onXem, size, onSize, tick, onMo, onDoi, onBao, tickSan,
 }: {
   tab: TabLenh;
   dieuKien: { chinh: DieuKien<LocLenhKhsx>[]; chuaCo: DieuKien<LocLenhKhsx>[] };
@@ -69,6 +69,8 @@ export function DanhSachLenh({
   /** Vừa ghi xong: màn cha nạp lại chấm, huy hiệu, nguồn ô lọc. */
   onDoi: () => void;
   onBao: (chu: string | null) => void;
+  /** Dòng đơn tick sẵn (màn mở từ một việc). */
+  tickSan?: number[];
 }) {
   const { token, user } = useAuth();
   const can = useCan();
@@ -148,6 +150,11 @@ export function DanhSachLenh({
     const t = setTimeout(() => void nap(), xem.q ? 250 : 0);
     return () => clearTimeout(t);
   }, [nap, tick, xem.q]);
+
+  const khoaTickSan = tickSan?.join(",") ?? "";
+  useEffect(() => {
+    if (khoaTickSan) setChonDon(new Set(khoaTickSan.split(",").map(Number)));
+  }, [khoaTickSan]);
 
   const boChon = () => {
     setChon(new Map());

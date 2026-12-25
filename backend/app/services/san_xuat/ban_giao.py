@@ -77,6 +77,14 @@ def _ket_qua(
     }
 
 
+def ma_lenh(db: Session, cong_viec_id: int | None) -> str | None:
+    """Mã lệnh của một công việc ở bàn tổ, để tin báo cho tổ nói đúng lệnh nào."""
+    repo = SanXuatRepository(db)
+    cv = repo.cong_viec(cong_viec_id) if cong_viec_id else None
+    lsx = repo.lsx(cv.lsx_id) if cv is not None and cv.lsx_id else None
+    return lsx.ma if lsx else None
+
+
 def lap_ban_giao(
     db: Session, *, user, nguon_cv, dich_cv, so_luong: float, don_vi: str, batch_ids: list[int],
 ) -> SanXuatBanGiao:

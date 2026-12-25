@@ -664,27 +664,29 @@ def list_requests(svc: Service, users: Users, authz: Authz,
     return UpdateRequestsOut(items=[_req_out(r, emps, names, che_nhay_cam=che) for r in reqs])
 
 
+@router.get("/update-requests/{request_id}", response_model=UpdateRequestOut)
+def get_request(request_id: int, svc: Service, users: Users, authz: Authz,
+                user: Annotated[User, Depends(get_current_user)]) -> UpdateRequestOut:
+    """Một đề nghị cho ngăn chi tiết. Đề nghị của chính mình thì thấy đủ số; của người khác thì thiếu ô
+    Xem lương là che."""
+    req = svc.mot_de_nghi(request_id=request_id, user=user)
+    if req is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy đề nghị.")
+    emps = svc.employees.map_by_ids({req.employee_id})
+    cua_minh = getattr(emps.get(req.employee_id), "user_id", None) == user.id
+    che = not cua_minh and not authz.can(user, MODULE, "view_salary")
+    return _req_out(req, emps, _actor_names(users, {req.decided_by}), che_nhay_cam=che)
+
+
 @router.post("/update-requests/{request_id}/approve", response_model=UpdateRequestOut)
 def approve_request(request_id: int, body: RequestDecisionIn, svc: Service, authz: Authz, users: Users,
                     user: Annotated[User, Depends(require_permission(MODULE, "approve"))]) -> UpdateRequestOut:
     try:
         req = svc.decide_update_request(request_id=request_id, actor=user, approve=True, note=body.note,
-                                        scope=_scope_for(authz, user),
-                                        can_edit_salary=authz.can(user, MODULE, "edit_salary"))
+                                        scope=_scope_for(authz, user))
     except EmployeeError as exc:
         _raise(exc)
-    _bao_quyet_de_nghi(svc, req, "approved")
     return _req_out(req, {}, _actor_names(users, {req.decided_by}))
-
-
-def _bao_quyet_de_nghi(svc: EmployeeService, req, decision: str) -> None:
-    """Sau commit: đẩy ĐÍCH DANH người gửi đề nghị hồ sơ (L-VAI-21), khuôn `leaves._notify_decision`.
-    Không kèm nội dung đề nghị."""
-    from ..realtime import hub
-
-    emp = svc.employees.get_by_id(req.employee_id)
-    if emp is not None and emp.user_id is not None:
-        hub.publish(emp.user_id, {"type": "profile_request_decision", "decision": decision})
 
 
 @router.post("/update-requests/{request_id}/reject", response_model=UpdateRequestOut)
@@ -695,7 +697,6 @@ def reject_request(request_id: int, body: RequestDecisionIn, svc: Service, authz
                                         note=body.note, scope=_scope_for(authz, user))
     except EmployeeError as exc:
         _raise(exc)
-    _bao_quyet_de_nghi(svc, req, "rejected")
     return _req_out(req, {}, _actor_names(users, {req.decided_by}))
 
 

@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..db import nho_trong_luot_doc
 from ..models.bai_ghep import BaiGhep, BaiGhepThanhVien
 from ..models.customer import Customer
+from ..models.lsx import TT_CHO_BO_SUNG, TT_NHAP
 from ..models.lsx import (
     LOAI_MOI, TRANG_THAI_LSX, TRANG_THAI_SUA_DUOC, TT_CHO_BO_SUNG, TT_NHAP, Lsx, LsxCongDoan,
     LsxCongDoanPhuThuoc, LsxCongDoanVatTu,
@@ -510,6 +511,15 @@ class LsxRepository:
             return []
         return list(self.db.execute(select(Lsx).where(Lsx.id.in_(ids)).order_by(Lsx.id)).scalars())
 
+    def bai_id_cua_lenh(self, lsx_ids: list[int]) -> dict[int, int]:
+        """`lsx_id` → id bài đang chứa nó."""
+        if not lsx_ids:
+            return {}
+        return dict(self.db.execute(
+            select(BaiGhepThanhVien.lsx_id, BaiGhepThanhVien.bai_ghep_id)
+            .where(BaiGhepThanhVien.lsx_id.in_(lsx_ids))
+        ).all())
+
     def bai_cua_lenh(self, lsx_ids: list[int]) -> dict[int, str]:
         """`lsx_id` → mã bài đang chứa nó."""
         if not lsx_ids:
@@ -596,6 +606,17 @@ class LsxRepository:
             .where(*self._dk_chua_co_lenh(owner_ids=owner_ids), OrderLine.id.in_(set(line_ids)))
             .order_by(OrderLine.id)
         ).all()]
+
+    def lenh_chua_san_sang_cua_don(self, order_ids) -> list[Lsx]:
+        """Lệnh sản xuất mới chưa Sẵn sàng của đơn còn hiệu lực — phần còn phải lo của khâu lập lệnh."""
+        if not order_ids:
+            return []
+        return list(self.db.execute(
+            select(Lsx).join(Order, Order.id == Lsx.order_id)
+            .where(Lsx.order_id.in_(set(order_ids)), Lsx.loai == LOAI_MOI,
+                   Lsx.trang_thai.in_((TT_NHAP, TT_CHO_BO_SUNG)), Order.status == STATUS_ORDERED)
+            .order_by(Lsx.order_line_id)
+        ).scalars())
 
     def don_kem_dong(self, order_ids: list[int]) -> list[Order]:
         if not order_ids:

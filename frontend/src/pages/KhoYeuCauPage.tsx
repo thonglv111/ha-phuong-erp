@@ -29,6 +29,8 @@ import {
   type StockVoucherLineInput,
 } from "../api/client";
 import { crud } from "../api/rebuildCatalog";
+import { DaiViec, NutTraViec, type ViecTrenPhieu } from "../components/phan-viec/DaiViec";
+import { nhacHopThu } from "../lib/demHopThu";
 import { useAuth } from "../auth/useAuth";
 import { useCan, useTat } from "../auth/permissions";
 import { Button } from "../components/Button";
@@ -153,7 +155,14 @@ export function KhoYeuCauPage({
   dieuChuyen = false,
   openRequestId = null,
   onOpenRequestConsumed,
+  viec,
+  toiId = null,
+  onMo,
 }: {
+  /** Việc được giao đang làm (tab Nhập/Xuất). */
+  viec?: ViecTrenPhieu;
+  toiId?: number | null;
+  onMo?: (nav: string, params?: Record<string, unknown>) => void;
   eventTick?: number;
   /** Tab ĐIỀU CHUYỂN: chỉ hiện yêu cầu điều chuyển (dieu_chuyen=true). */
   dieuChuyen?: boolean;
@@ -274,6 +283,27 @@ export function KhoYeuCauPage({
     else setCreatingFor(r);
   }, []);
 
+  // Mở từ việc được giao: vào thẳng form lập phiếu của yêu cầu nguồn (đã có phiếu nháp thì mở phiếu đó).
+  const [ycViec, setYcViec] = useState<number | null>(null);
+  const daLapViec = useRef<number | null>(null);
+  const duViec = viec?.du ?? null;
+  useEffect(() => {
+    if (!token || !duViec || khoId == null || daLapViec.current === duViec.item.id) return;
+    const { item, actions } = duViec;
+    if (item.source.type !== "yeu_cau_kho" || item.status !== "assigned" || !actions.create) return;
+    daLapViec.current = item.id;
+    api.kho.deNghi.get(token, item.source.id)
+      .then((r) => { setYcViec(r.id); openFulfil(r); })
+      .catch((e) => setError(e instanceof ApiError ? e.message : "Không mở được yêu cầu của việc này."));
+  }, [token, duViec, khoId, openFulfil]);
+  const trongNgan = creatingFor != null && creatingFor.id === ycViec;
+  const daiViec = viec ? <DaiViec viec={viec} toiId={toiId} onMo={onMo} /> : null;
+  const roiViec = () => {
+    setCreatingFor(null);
+    viec?.bo();
+    onMo?.("cong-viec");
+  };
+
   useEffect(() => {
     const t = setTimeout(load, 300);
     return () => clearTimeout(t);
@@ -341,6 +371,8 @@ export function KhoYeuCauPage({
     <>
       {/* Tên màn nằm ở đầu trang chung của `KhoPage` (một h1 cho cả hai tab); không có nút chính ở
           tab này — nút "Lập phiếu" nằm trên từng dòng. */}
+      {!trongNgan && (viec?.du || viec?.loi) && daiViec}
+
       <section className="lds-loc">
         <LocNhanhTrangThai muc={muc} dang={tab} onChon={(k) => setTab(k as TabId)} />
         <div className="lds-loc__thanh tl-thanh" role="search">
@@ -452,8 +484,15 @@ export function KhoYeuCauPage({
           request={creatingFor}
           khoList={khoList}
           initialKhoId={khoId}
-          onClose={() => setCreatingFor(null)}
+          dauPhieu={trongNgan ? daiViec : null}
+          nutTra={trongNgan && viec ? <NutTraViec token={token} viec={viec} onXong={roiViec} /> : null}
+          onClose={() => {
+            if (trongNgan) viec?.bo();
+            setCreatingFor(null);
+          }}
           onSaved={() => {
+            if (trongNgan) nhacHopThu(); // dải trên đầu màn đọc lại: việc đã xong chưa
+            setYcViec(null);
             setCreatingFor(null);
             load();
           }}
@@ -1824,7 +1863,12 @@ function VoucherCreateDrawer({
   onClose,
   onSaved,
   tang,
+  dauPhieu,
+  nutTra,
 }: {
+  /** Dải việc đầu ngăn và nút trả việc ở chân. */
+  dauPhieu?: ReactNode;
+  nutTra?: ReactNode;
   token: string;
   request: StockRequest;
   khoList: KhoOption[];
@@ -2297,6 +2341,7 @@ function VoucherCreateDrawer({
         onDong={onClose}
       >
         <div className="kna">
+          {dauPhieu}
           {error && (
             <div className="banner banner--error" role="alert">
               <span>{error}</span>
@@ -2545,6 +2590,7 @@ function VoucherCreateDrawer({
                     ],
                   ]} />
                   <div className="kna-chot">
+                    {nutTra}
                     <NutDongNgan />
                     {/* Create & post đã GỘP 1 quyền: lập phiếu = GHI SỔ NGAY. Xác nhận trước khi ghi vì
                         phiếu không sửa được nữa. */}
