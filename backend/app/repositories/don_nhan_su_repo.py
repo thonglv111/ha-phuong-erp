@@ -4,6 +4,8 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..models.duyet import DuyetLuot
+
 
 def doc(db: Session, model, ids, *, khoa: bool = False, loai: str | None = None) -> dict:
     """`{id: dòng}`. `khoa` = `SELECT ... FOR UPDATE` theo thứ tự id (tránh khóa chéo), đọc lại từ DB.
@@ -24,3 +26,13 @@ def moi_nhat(db: Session, model, limit: int, *, loai: str | None = None) -> list
     if loai is not None:
         stmt = stmt.where(model.loai == loai)
     return list(db.execute(stmt).scalars())
+
+
+def cho_duyet_chua_co_luot(db: Session, model, khoa: str, *, loai: str | None = None) -> list[tuple[int, int | None]]:
+    """`(mã, người lập)` của đơn đang chờ mà không có lượt duyệt nào đang chạy. Đọc đích danh cột."""
+    trang_thai = model.trang_thai == "cho" if loai is not None else model.status == "pending"
+    dang_chay = select(DuyetLuot.ban_ghi_id).where(DuyetLuot.loai == khoa, DuyetLuot.trang_thai == "running")
+    stmt = select(model.id, model.created_by).where(trang_thai, model.id.not_in(dang_chay))
+    if loai is not None:
+        stmt = stmt.where(model.loai == loai)
+    return [(i, u) for i, u in db.execute(stmt.order_by(model.id))]

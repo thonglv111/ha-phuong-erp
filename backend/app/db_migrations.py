@@ -22087,6 +22087,19 @@ def _migrate_phan_viec_so_da_lam(db: Session) -> None:
 MIGRATIONS.append(("0540_phan_viec_so_da_lam", _migrate_phan_viec_so_da_lam))
 
 
+def _migrate_luong_duyet_don_nhan_su(db: Session) -> None:
+    """0541 (25/12/2026) — luồng duyệt ban đầu cho năm loại đơn nhân sự (`dung_luong_don_nhan_su`): chưa có
+    luồng thì đơn gửi là được duyệt ngay. Đã có luồng thì để nguyên. Đơn đang chờ từ trước được mở lượt lúc
+    khởi động (`may.mo_luot_ton_dong`). Idempotent."""
+    from .services.duyet.luong_ban_dau import dung_luong_don_nhan_su
+
+    dung_luong_don_nhan_su(db)
+    db.commit()
+
+
+MIGRATIONS.append(("0541_luong_duyet_don_nhan_su", _migrate_luong_duyet_don_nhan_su))
+
+
 def _migrate_hop_thu_xoa_tin(db: Session) -> None:
     """0542 (25/12/2026) — cột `da_xoa` ở `thong_bao_da_doc` và `notifications`: xóa tin trong Hộp thư là ẩn
     với riêng người bấm. DB chưa có bảng thì `create_all` dựng đủ cột. Idempotent."""

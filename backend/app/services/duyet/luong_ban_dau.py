@@ -112,6 +112,29 @@ def ghi_luong(db: Session, loai: str, so_do: dict, *, ghi_de: bool = False) -> b
     return True
 
 
+#: loại đơn nhân sự → (màn, ô duyệt). Xin hủy dùng chung người với đơn gốc.
+_DON_NHAN_SU = {
+    "nghi_phep": ("nghi_phep", "can_approve"), "huy_nghi_phep": ("nghi_phep", "can_approve"),
+    "tang_ca": ("tang_ca", "can_approve"), "huy_tang_ca": ("tang_ca", "can_approve"),
+    "di_muon": ("cham_cong", "can_approve_late_early"),
+}
+#: Trưởng đơn vị của người đứng tên, không tự duyệt: người đó là trưởng thì lên đơn vị cấp trên.
+NGUON_TRUONG_CUA_DON = {"kind": "head", "level": 1}
+
+
+def dung_luong_don_nhan_su(db: Session) -> list[str]:
+    """Luồng ban đầu cho năm loại đơn nhân sự: một bước gồm Trưởng đơn vị của người đứng tên, rồi vai duyệt
+    phạm vi Tất cả (được tự duyệt), rồi vai phạm vi phòng (chỉ đơn trong phòng và phòng con). Đã có luồng
+    thì để nguyên. Trả các loại vừa ghi. Không commit."""
+    # Đọc hết trước lệnh ghi đầu tiên.
+    so_do = {}
+    for loai, (man, cot) in _DON_NHAN_SU.items():
+        if repo.co_bang_duyet(db, cot):
+            vai = nguon_theo_o_quyen(db, man, cot, tu_duyet=("all",))
+            so_do[loai] = so_do_mot_buoc([NGUON_TRUONG_CUA_DON, *sorted(vai, key=lambda n: "scope" in n)])
+    return [loai for loai, s in so_do.items() if ghi_luong(db, loai, s)]
+
+
 def dung_luong(db: Session, *, ghi_de: bool = False) -> list[str]:
     """Luồng ban đầu cho Báo giá và Đơn mua hàng. Trả các loại vừa ghi. Không commit."""
     xong = []

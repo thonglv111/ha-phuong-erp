@@ -108,6 +108,9 @@ class LoaiDonNhanSu(LoaiDuyet):
     def doc_nhieu(self, db, ids):
         return self._doc(db, list(repo.doc(db, self.model, ids, loai=self.loai_yc).values()))
 
+    def cho_san(self, db):
+        return repo.cho_duyet_chua_co_luot(db, self.model, self.khoa, loai=self.loai_yc)
+
     # --- quyền xem ------------------------------------------------------------------------------
 
     def xem_duoc_nhieu(self, db, user, ids):
