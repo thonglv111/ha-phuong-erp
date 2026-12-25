@@ -64,6 +64,10 @@ export function chuHang(v: TheViec): { ten: string; sl: string; da: string; con:
   const ten = s.goodsCount > 1 ? `${dau} và ${s.goodsCount - 1} món nữa` : dau;
   // Khâu đếm theo dòng: tên đã nói "và n món nữa", nhắc số dòng là nói hai lần.
   // Khâu tiền: người thu chi cần biết còn bao nhiêu; không có ô xem tiền thì máy chủ không trả `amount`.
+  if (s.toSubmit && s.drafts.length) {
+    const them = s.drafts.length > 1 ? ` và ${s.drafts.length - 1} đơn nữa` : "";
+    return { ten, sl: `Còn gửi duyệt ${s.drafts[0].number}${them}`, da: "", con: "" };
+  }
   if (v.step === "lap_phieu_thu" || v.step === "lap_phieu_chi") {
     const chu = v.step === "lap_phieu_chi" ? "Còn chi" : s.depositOnly ? "Còn thu cọc" : "Còn thu";
     return { ten, sl: s.amount ? `${chu} ${money(s.amount)}` : "", da: "", con: "" };

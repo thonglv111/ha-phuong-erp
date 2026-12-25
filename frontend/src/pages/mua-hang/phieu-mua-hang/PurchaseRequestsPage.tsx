@@ -521,6 +521,17 @@ export function PurchaseRequestsPage({
     const { item, actions } = duViec;
     if (item.source.type !== "yeu_cau_mua_hang" || item.status !== "assigned" || !actions.create) return;
     daLapViec.current = item.id;
+    // Đơn đã lập mà chưa gửi duyệt: mở đúng đơn đó, không lập thêm.
+    const nhap = item.summary?.toSubmit ? item.summary.drafts?.[0] : undefined;
+    if (nhap) {
+      setQ(nhap.number);
+      setStatus("all");
+      setLocManGoc({ ...locMan, dmh: LOC_MAN_DMH_TRONG });
+      setPage(1);
+      setTab("phieu");
+      setSelectedId(nhap.id);
+      return;
+    }
     setLapViec(true);
     api.departmentPurchaseRequests.get(token, item.source.id)
       .then((src) => openCreatePurchaseRequest(src, item.lineIds?.length ? new Set(item.lineIds) : undefined))

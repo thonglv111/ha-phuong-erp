@@ -382,7 +382,7 @@ export function PurchaseFormDrawer({
               onNapLai={() => napLaiDonVi(line)}
             />
           ) : (
-            <span title={line.de_nghi ? "Đơn vị nhà cung cấp bán" : "Đơn vị do bộ phận đề nghị khai"}>{dv}</span>
+            <span className="dfa-dvt-chu" title={line.de_nghi ? "Đơn vị nhà cung cấp bán" : "Đơn vị do bộ phận đề nghị khai"}>{dv}</span>
           )}
           {dongDanhMuc && chinh && (
             <ChipTyLeDong
@@ -579,6 +579,7 @@ export function PurchaseFormDrawer({
           <span className="kna-so">{so(tongCong.tong)} đ</span>
         </span>
       </div>
+      {viec?.nut}
       <span className="ycf-xt">
         {taoMoi && chuaCoNcc > 0 ? (
           <span className="ycd-do">Còn {chuaCoNcc} món chưa chọn nhà cung cấp</span>
@@ -588,12 +589,12 @@ export function PurchaseFormDrawer({
           <span>{soMon} món</span>
         )}
       </span>
-      {viec?.nut}
-      <span className="rc__spacer" />
-      <Button variant="ghost" onClick={() => setMode(null)} disabled={saving}>Huỷ</Button>
-      <Button type="submit" form="dmh-form" variant="accent" loading={saving}>
-        {taoMoi ? (soDon > 1 ? `Lưu ${soDon} đơn` : "Lưu đơn") : "Lưu thay đổi"}
-      </Button>
+      <span className="dfa-chan__nut">
+        <Button variant="ghost" onClick={() => setMode(null)} disabled={saving}>Huỷ</Button>
+        <Button type="submit" form="dmh-form" variant="accent" loading={saving}>
+          {taoMoi ? (soDon > 1 ? `Lưu ${soDon} đơn` : "Lưu đơn") : "Lưu thay đổi"}
+        </Button>
+      </span>
     </>
   );
 

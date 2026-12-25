@@ -18,7 +18,8 @@ from sqlalchemy.orm import Session
 
 from ...models.order import STATUS_ORDERED
 from ...models.phan_viec import PhanViec
-from ...models.purchase import PR_APPROVED, PR_PARTIALLY_RECEIVED, PR_PURCHASED, PR_RECEIVED
+from ...models.purchase import PR_APPROVED, PR_DRAFT, PR_PARTIALLY_RECEIVED, PR_PURCHASED, PR_RECEIVED, PR_REJECTED
+from ...models.role import SCOPE_ALL, SCOPE_DEPARTMENT
 from ...models.quotation import STATUS_ACCEPTED
 from ...models.stock_request import REQUEST_FULFILLABLE
 from ...phan_he import module_bi_tat
@@ -79,6 +80,8 @@ class Khau:
     canh_bao_xem: str = ""
     #: `(db, id nguồn) -> id còn mỗi phần cọc`, để thẻ việc nói "Còn thu cọc".
     chi_con_coc: Callable[[Session, Sequence[int]], set[int]] | None = None
+    #: Nguồn chỉ còn phiếu đã lập mà chưa gửi duyệt.
+    cho_gui: Callable[[Session, Sequence[int]], set[int]] | None = None
 
 
 def _theo_dong(ids: Sequence[int], dong: dict[int, dict[int, float]], tien: dict[int, int] | None = None,
@@ -206,21 +209,40 @@ def _hoa_don_ban(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     return _theo_dong(ids, dong, tien, da, dvt)
 
 
-def _dat_mua(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
-    """Món chưa vào đơn mua — cùng luật tab "Chờ lập đơn" của Yêu cầu mua hàng."""
+def _mon_dat_mua(db: Session, ids: Sequence[int]):
+    """`(yêu cầu, món, đơn đang giữ, tình trạng)` từng món còn sống: "cho_lap" (cùng luật tab "Chờ lập
+    đơn"), "cho_gui" (đã vào đơn nhưng đơn còn Nháp hay bị từ chối), "xong" (đơn đã rời Nháp)."""
     from ..purchase_service import don_theo_dong, mon_cho_lap
 
+    for yc in PhanViecRepository(db).yeu_cau_mua(ids):
+        for line, _bac, phieu, _pl in don_theo_dong(yc):
+            if line.cancelled_at is not None:
+                continue
+            if mon_cho_lap(yc, line, phieu):
+                yield yc, line, phieu, "cho_lap"
+            elif phieu is not None and phieu.status in (PR_DRAFT, PR_REJECTED):
+                yield yc, line, phieu, "cho_gui"
+            else:
+                yield yc, line, phieu, "xong"
+
+
+def _dat_mua(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
+    """Món chưa vào đơn mua, hoặc đơn giữ nó chưa gửi đi: đơn nằm ở Nháp thì cả dây sau đứng yên."""
     ra: dict[int, dict[int, float]] = {}
     da: dict[int, dict[int, float]] = {}
     dvt: dict[int, dict[int, str]] = {}
-    for yc in PhanViecRepository(db).yeu_cau_mua(ids):
-        for line, _bac, phieu, _pl in don_theo_dong(yc):
-            if mon_cho_lap(yc, line, phieu):
-                ra.setdefault(yc.id, {})[line.id] = float(line.quantity)
-            elif line.cancelled_at is None:
-                da.setdefault(yc.id, {})[line.id] = float(line.quantity)
-            dvt.setdefault(yc.id, {})[line.id] = line.unit
+    for yc, line, _phieu, tinh_trang in _mon_dat_mua(db, ids):
+        (da if tinh_trang == "xong" else ra).setdefault(yc.id, {})[line.id] = float(line.quantity)
+        dvt.setdefault(yc.id, {})[line.id] = line.unit
     return _theo_dong(ids, ra, da=da, dvt=dvt)
+
+
+def _cho_gui(db: Session, ids: Sequence[int]) -> set[int]:
+    """Yêu cầu không còn món chờ lập đơn, chỉ còn đơn chưa gửi duyệt."""
+    cac: dict[int, set[str]] = {}
+    for yc, _line, _phieu, tinh_trang in _mon_dat_mua(db, ids):
+        cac.setdefault(yc.id, set()).add(tinh_trang)
+    return {i for i, t in cac.items() if "cho_gui" in t and "cho_lap" not in t}
 
 
 def _nhan_hang(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
@@ -355,15 +377,39 @@ def _thieu_xem_bao_gia(db: Session, user, authz, ds: Sequence[PhanViec]) -> dict
 
 
 def _thieu_xem_yeu_cau(db: Session, user, authz, ds: Sequence[PhanViec]) -> dict[int, list[str]]:
-    """Form đơn mua dựng từ chính yêu cầu: không thấy yêu cầu thì mở ra trống."""
+    """Form đơn mua dựng từ chính yêu cầu: không thấy yêu cầu thì mở ra trống. Đơn chưa gửi của người khác
+    mà ngoài phạm vi Mua hàng thì không mở, không gửi được."""
     from ..purchase_service import PurchaseService
 
-    if PurchaseService._sees_all_department_requests(SimpleNamespace(authz=authz), user):
-        return {}
-    phong = {yc.id: yc.requesting_department_id
-             for yc in PhanViecRepository(db).yeu_cau_mua([v.nguon_id for v in ds])}
-    return {v.id: ["Xem yêu cầu này ở Yêu cầu mua hàng"] for v in ds
-            if phong.get(v.nguon_id) != user.department_id}
+    nguon = [v.nguon_id for v in ds]
+    ra: dict[int, list[str]] = {}
+    if not PurchaseService._sees_all_department_requests(SimpleNamespace(authz=authz), user):
+        phong = {yc.id: yc.requesting_department_id for yc in PhanViecRepository(db).yeu_cau_mua(nguon)}
+        for v in ds:
+            if phong.get(v.nguon_id) != user.department_id:
+                ra.setdefault(v.id, []).append("Xem yêu cầu này ở Yêu cầu mua hàng")
+    nguoi_lap: dict[int, set[int]] = {}
+    for _yc, line, phieu, tinh_trang in _mon_dat_mua(db, nguon):
+        if tinh_trang == "cho_gui":
+            nguoi_lap.setdefault(line.id, set()).add(phieu.created_by_user_id)
+    duoc = _nguoi_lap_don_thay_duoc(db, user, authz) if nguoi_lap else None
+    if duoc is not None:
+        for v in ds:
+            if any(nguoi_lap.get(d, set()) - duoc for d in (v.dong_ids or nguoi_lap)):
+                ra.setdefault(v.id, []).append("Xem đơn này ở Mua hàng")
+    return ra
+
+
+def _nguoi_lap_don_thay_duoc(db: Session, user, authz) -> set[int] | None:
+    """Đơn mua của những ai thì người này mở được; None = của mọi người."""
+    from ...repositories.user_repo import UserRepository
+    from ..purchase_service import PurchaseService
+
+    gia = SimpleNamespace(authz=authz, users=UserRepository(db))
+    pham_vi = PurchaseService._purchase_scope(gia, user)
+    if pham_vi == SCOPE_ALL:
+        return None
+    return set(PurchaseService._nguoi_cung_phong(gia, user)) if pham_vi == SCOPE_DEPARTMENT else {user.id}
 
 
 def _module_don() -> tuple[str, ...]:
@@ -401,8 +447,8 @@ KHAU: tuple[Khau, ...] = (
          khi="Khi khách đã nhận hàng còn phần chưa ghi hóa đơn",
          co_tien=True, quyen_lap=("read", "create")),
     Khau("dat_mua", "Đặt mua", "yeu_cau_mua_hang", "don_mua_hang", "thu_mua", _dat_mua,
-         khi="Khi yêu cầu mua hàng còn món chưa vào đơn mua", tach_dong=True, quyen_lap=("read", "create"),
-         quyen_vai=("read", "create"), thieu_them=_thieu_xem_yeu_cau),
+         khi="Khi yêu cầu mua hàng còn món chưa vào đơn mua", tach_dong=True, quyen_lap=("read", "create", "update"), cho_gui=_cho_gui,
+         quyen_vai=("read", "create", "update"), canh_bao_vai="cannotBuy", thieu_them=_thieu_xem_yeu_cau),
     Khau("nhan_hang", "Nhận hàng", "don_mua_hang", "dot_nhan_hang", "thu_mua", _nhan_hang,
          khi="Khi đơn mua đã duyệt còn hàng chưa nhận"),
     Khau("ghi_hoa_don_mua", "Ghi hóa đơn mua", "dot_nhan_hang", "hoa_don_mua", "hoa_don_mua", _hoa_don_mua,
