@@ -92,3 +92,4 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
   hình mục `nhan-su-anh-cham-cong`. Đã đề xuất thêm cho nhân viên (cách chụp) và cho Nhân sự (lọc, so ảnh, thu hồi) kèm ảnh; chủ bảo "chỉnh đi chứ",
   đã thêm mục 2.2 và 4.2 ngày 25/12.
 - Chờ chủ cho phép: đẩy lên, kể cả bản sửa CI `dec7a228` của Hà Phương; bật ô Xuất hàng cho vai Trợ lý trên bản thử.
+- 25/12, chủ dặn: "phần nhập PO không phải bắt buộc nữa nhé". Chốt đơn hàng bán không đòi số PO khách, cả hai bản; ngày giao cam kết vẫn bắt buộc.
