@@ -25,16 +25,20 @@ export function trieu(n: number): string {
   return n >= 1_000_000 ? `${(n / 1_000_000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} tr` : vietSo(n);
 }
 
+/** Mốc máy chủ là giờ UTC, có hoặc không hậu tố Z: thiếu thì gắn Z, đừng để trình duyệt hiểu là giờ máy. */
+function mocUtc(moc: string): string {
+  return moc.includes("T") && !/[zZ]$|[+-]\d{2}:?\d{2}$/.test(moc) ? `${moc}Z` : moc;
+}
+
 /** "05/10/2026" từ "2026-10-05" (mốc thời gian đầy đủ thì lấy ngày theo giờ Việt Nam). */
 export function ngay(iso: string | null | undefined): string {
-  return ngayDeDoc(iso);
+  return ngayDeDoc(iso && mocUtc(iso));
 }
 
 /** "05/10/2026 10:02" — mốc máy chủ (UTC, có hoặc không hậu tố Z) đọc theo giờ Việt Nam. */
 export function ngayGio(moc: string | null | undefined): string {
   if (!moc) return "—";
-  const coMui = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(moc);
-  const d = new Date(!coMui && moc.includes("T") ? `${moc}Z` : moc);
+  const d = new Date(mocUtc(moc));
   if (Number.isNaN(d.getTime())) return ngay(moc);
   const gio = d.toLocaleTimeString("vi-VN", {
     timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false,

@@ -23,6 +23,13 @@ describe("dinhDang", () => {
     expect(ngay(null)).toBe("—");
   });
 
+  it("mốc máy chủ không ghi múi giờ là giờ UTC, lấy ngày theo giờ Việt Nam", () => {
+    expect(ngay("2026-12-25T18:36:00")).toBe("26/12/2026");
+    expect(ngay("2026-12-25T18:36:00.123456")).toBe("26/12/2026");
+    expect(ngay("2026-12-25T18:36:00+00:00")).toBe("26/12/2026");
+    expect(ngay("2026-12-25T16:59:00")).toBe("25/12/2026");
+  });
+
   it("đổi so với cùng kỳ: hướng và phần trăm, cùng kỳ bằng 0 thì không có phần trăm", () => {
     expect(doiSo(128_450_000, 114_600_000)).toEqual({ huong: "len", phanTram: 12 });
     expect(doiSo(80, 100)).toEqual({ huong: "xuong", phanTram: 20 });
