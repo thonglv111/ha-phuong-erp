@@ -33,6 +33,10 @@ import { MyCheckIn } from "./tabs/MyCheckInTab";
 import { MyTimesheetTab } from "./tabs/MyTimesheetTab";
 import { ShiftsTab } from "./tabs/ShiftsTab";
 import { TimesheetTab } from "./tabs/TimesheetTab";
+import type { AdjustRequest, DeviceRow } from "../../../api/client";
+import { useDonMo } from "../don/donMo";
+import { NganDonChinhCong } from "../don/NganDonChinhCong";
+import { NganDonMay } from "../don/NganDonMay";
 import "../../nhan-su.css";
 import "../../cham-cong.css";
 
@@ -48,8 +52,8 @@ export function ChamCongPage({
   navigate?: NavigateFn;
   focusEmployeeId?: number;
   /** Mở thẳng tab Khai ca (nút "Đặt ca nền" ở hồ sơ NV) — xem `NavParams.chamCongTab`. */
-  openTab?: "khai-ca" | "my-timesheet" | "di-muon";
-  /** Mở sẵn ngăn của phiếu đi muộn, về sớm này. */
+  openTab?: "khai-ca" | "my-timesheet" | "di-muon" | "yeu-cau" | "may";
+  /** Mở sẵn ngăn của đơn này: phiếu đi muộn, yêu cầu chỉnh công hay máy chấm công tùy `openTab`. */
   openDonId?: number;
   navSeq?: number;
   /** Gọi sau mỗi lần tải/thao tác → AppShell refetch badge sidebar + chuông ngay. */
@@ -84,7 +88,6 @@ export function ChamCongPage({
   // Xem danh sách = ô Xem của màn đó; duyệt / từ chối = ô Duyệt riêng.
   // Tab Yêu cầu chỉnh công hiện theo chính ô DUYỆT — bỏ ô "xem" riêng (mg 0194).
   const canViewYcch = can("cham_cong", "approve");
-  const canApproveYcch = can("cham_cong", "approve");
   // Tab Máy chấm công (04/12/2026) có ô riêng "Duyệt máy chấm công" — không còn dùng chung ô Duyệt yêu cầu chỉnh công.
   const canDuyetMay = can("cham_cong", "approve_devices");
   // Ô TỰ PHỤC VỤ (đợt 3) — quản trị TẮT ĐƯỢC. Không hỏi thì tắt xong nút vẫn bày ra, bấm
@@ -112,8 +115,6 @@ export function ChamCongPage({
   useEffect(() => {
     taiSoMay();
   }, [taiSoMay]);
-  useKhiTickDoi(eventTick ?? 0, taiSoMay);
-
   // Liên thông từ Hồ sơ NV → mở "Nhật ký chấm công" lọc đúng NV đó; nút "Đặt ca nền" thì mở
   // thẳng Khai ca (bản rà E6, 07/09/2026) — lưới phân ca tự lọc + mở form ca nền cho người đó.
   useEffect(() => {
@@ -130,7 +131,27 @@ export function ChamCongPage({
   }, [focusEmployeeId, canViewLog, openTab, canKhaiCa, tuPhucVu]);
   useEffect(() => {
     if (openTab === "di-muon") setTab("di-muon");
-  }, [openTab, navSeq]);
+    if (openTab === "yeu-cau" && canViewYcch) setTab("yeu-cau");
+    if (openTab === "may" && canDuyetMay) setTab("may-cham");
+  }, [openTab, navSeq, canViewYcch, canDuyetMay]);
+  // Ngăn đơn đứng ngoài các tab: người giữ việc mở được từ Hộp thư dù không có quyền xem cả danh sách.
+  const chinhCong = useDonMo<AdjustRequest>(
+    token!, "attendance/adjust-requests", openTab === "yeu-cau" ? openDonId : undefined, navSeq);
+  const may = useDonMo<DeviceRow>(token!, "attendance/devices", openTab === "may" ? openDonId : undefined, navSeq);
+  // Quyết trong ngăn thì danh sách, số trên tab và ngăn đọc lại ngay.
+  const [doiLan, setDoiLan] = useState(0);
+  const tickDon = (eventTick ?? 0) + doiLan;
+  const { taiLai: taiLaiCc } = chinhCong;
+  const { taiLai: taiLaiMay } = may;
+  useKhiTickDoi(tickDon, () => {
+    taiLaiCc();
+    taiLaiMay();
+    taiSoMay();
+  });
+  const daDoi = () => {
+    setDoiLan((n) => n + 1);
+    onChanged?.();
+  };
 
   return (
     <main className="ns">
@@ -242,7 +263,7 @@ export function ChamCongPage({
           token={token!}
           canApprove={canApproveEl}
           coQuyenGhi={tuPhucVuGhi}
-          openDonId={openDonId}
+          openDonId={openTab === "di-muon" ? openDonId : undefined}
           navSeq={navSeq}
           onMoCongViec={navigate ? () => navigate(MAN_CONG_VIEC) : undefined}
           onChanged={onChanged}
@@ -268,11 +289,15 @@ export function ChamCongPage({
         />
       )}
       {tab === "yeu-cau" && canViewYcch && (
-        <AdjustRequestsTab token={token!} canAdjust={canApproveYcch} eventTick={eventTick} />
+        <AdjustRequestsTab token={token!} eventTick={tickDon} onMoDon={chinhCong.mo} />
       )}
       {tab === "may-cham" && canDuyetMay && (
-        <MayChamCongTab token={token!} eventTick={eventTick} onDoi={taiSoMay} />
+        <MayChamCongTab token={token!} eventTick={tickDon} onDoi={taiSoMay} onMoDon={may.mo} />
       )}
+      {chinhCong.don && (
+        <NganDonChinhCong token={token!} don={chinhCong.don} onDong={chinhCong.dong} onThayDoi={daDoi} />
+      )}
+      {may.don && <NganDonMay token={token!} don={may.don} onDong={may.dong} onThayDoi={daDoi} />}
     </main>
   );
 }

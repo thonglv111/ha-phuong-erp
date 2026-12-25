@@ -202,7 +202,9 @@ export interface NavParams {
   /** Liên thông từ Hồ sơ NV, nút "Đặt ca nền" (bản rà E6, 07/09/2026): mở Chấm công ở tab
    *  Khai ca, lưới Phân ca tháng lọc sẵn + mở form ca nền cho đúng `focusEmployeeId`. Không có
    *  nó thì `focusEmployeeId` mở tab Nhật ký như cũ. */
-  chamCongTab?: "khai-ca" | "my-timesheet" | "di-muon";
+  chamCongTab?: "khai-ca" | "my-timesheet" | "di-muon" | "yeu-cau" | "may";
+  /** Mở thẳng trang luồng của một loại chứng từ ở Quy trình duyệt. */
+  quyTrinhLoai?: string;
   /** Liên thông: mở màn Yêu cầu mua hàng (YCMH) lọc + tô sáng đúng mã phiếu này. */
   focusRequestCode?: string;
   /** Kèm `focusRequestCode` mã YCMH (07/10/2026): màn Mua hàng mở luôn form lập đơn cho yêu cầu đó
@@ -1815,7 +1817,7 @@ export function AppShell() {
       case "cong-viec":
         return <CongViecPage onMo={(id, params) => navigate(id, params)} viecMo={navParams?.workItem} navSeq={navParams?.navSeq} />;
       case "quy-trinh-duyet":
-        return <QuyTrinhDuyetPage onMo={(id) => navigate(id)} />;
+        return <QuyTrinhDuyetPage onMo={(id) => navigate(id)} loaiMo={navParams?.quyTrinhLoai} navSeq={navParams?.navSeq} />;
       case "nhat-ky":
         return <ActivityLogPage navigate={navigate} eventTick={nhatKyTick} />;
       default:

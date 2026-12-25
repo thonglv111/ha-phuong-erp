@@ -31,7 +31,9 @@ const NAV_TO = "thuc-hien-sx:";
 const TIEN_TO_KH = "ke_hoach_bp_";
 const NAV_KH = "ke-hoach-bo-phan:";
 
-export function navCuaKenh(kenh: string): string | null {
+export function navCuaKenh(kenh: string, params?: Record<string, unknown>): string | null {
+  // Tin "chưa có người duyệt" nằm ở kênh duyệt nhưng đích là trang luồng của loại chứng từ đó.
+  if (params?.quyTrinhLoai) return "quy-trinh-duyet";
   if (kenh.startsWith(TIEN_TO_TO)) return NAV_TO + kenh.slice(TIEN_TO_TO.length);
   if (kenh.startsWith(TIEN_TO_KH)) return NAV_KH + kenh.slice(TIEN_TO_KH.length);
   return KENH_NAV[kenh] ?? null;

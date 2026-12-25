@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, CheckCheck, ChevronLeft, ChevronRight, Inbox, ListFilter, MoreHorizontal, Search, Trash2, X } from "lucide-react";
 
 import {
-  hopThuApi, type Dong, type DongViec, type LocHopThu, type TabHopThu, type TrangHopThu, type VuongDuyet,
+  hopThuApi, type CanhBaoDuyet, type Dong, type DongViec, type LocHopThu, type TabHopThu, type TrangHopThu, type VuongDuyet,
 } from "../../api/hopThu";
 import { useAuth } from "../../auth/useAuth";
 import type { NavParams } from "../../components/AppShell";
@@ -101,7 +101,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
   const [menu, setMenu] = useState<{ o: "loc" | "them"; neo: HTMLElement } | null>(null);
   const [hopPhim, setHopPhim] = useState(false);
   const [hopUyQuyen, setHopUyQuyen] = useState(false);
-  const [hopDuyet, setHopDuyet] = useState<{ viec: DongViec[]; vuong: VuongDuyet[] } | null>(null);
+  const [hopDuyet, setHopDuyet] = useState<{ viec: DongViec[]; vuong: VuongDuyet[]; canhBao: CanhBaoDuyet[] } | null>(null);
 
   const hep = useHep("(max-width: 1023px)");
   const dangCho = useDangChoDuyet();
@@ -401,7 +401,12 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
     async (d: Dong) => {
       if (!duyetDuoc(d)) return;
       try {
-        const { blocked } = await hopThuApi.xemTruocDuyet(token, [d.taskId]);
+        const { blocked, warnings = [] } = await hopThuApi.xemTruocDuyet(token, [d.taskId]);
+        // Duyệt nhanh sẽ ghi một điều chưa ai thấy: hiện hộp xác nhận thay vì gửi luôn.
+        if (!blocked[0] && warnings[0]) {
+          setHopDuyet({ viec: [d], vuong: blocked, canhBao: warnings });
+          return;
+        }
         if (blocked[0]) {
           phatToast(`${tenDong(d)}: ${blocked[0].reason}`, "warn");
           chonDong(d);
@@ -420,8 +425,8 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
   async function hoiDuyetNhieu() {
     const viec = viecChon;
     try {
-      const { blocked } = await hopThuApi.xemTruocDuyet(token, viec.map((d) => d.taskId));
-      setHopDuyet({ viec, vuong: blocked });
+      const { blocked, warnings = [] } = await hopThuApi.xemTruocDuyet(token, viec.map((d) => d.taskId));
+      setHopDuyet({ viec, vuong: blocked, canhBao: warnings });
     } catch (e) {
       phatToast(loiCua(e), "warn");
     }
@@ -803,7 +808,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
       <HopDuyetNhieu
         hop={hopDuyet && {
           viec: hopDuyet.viec.map((d) => ({ taskId: d.taskId, ten: tenDong(d), amount: d.amount })),
-          vuong: hopDuyet.vuong,
+          vuong: hopDuyet.vuong, canhBao: hopDuyet.canhBao,
         }}
         onDong={() => setHopDuyet(null)}
         onDuyet={(ds) => {

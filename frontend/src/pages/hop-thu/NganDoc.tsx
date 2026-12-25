@@ -213,7 +213,7 @@ export async function timChungTu(token: string, d: Dong): Promise<{ nav: string;
   if (d.kind === "task") mo = (await duyetViecApi.chiTiet(token, d.taskId)).summary.open ?? null;
   else {
     if (d.event && TIN_KET_QUA.has(d.event)) mo = (await hopThuApi.chungTu(token, tinMoiNhat(d.noticeIds))).open;
-    const nav = d.target.kenh ? navCuaKenh(d.target.kenh) : null;
+    const nav = d.target.kenh ? navCuaKenh(d.target.kenh, d.target.params) : null;
     if (!mo && nav) mo = { nav, params: d.target.params };
   }
   return mo ? { nav: mo.nav, params: mo.params as NavParams } : null;
@@ -222,7 +222,7 @@ export async function timChungTu(token: string, d: Dong): Promise<{ nav: string;
 export function NganTin({ token, dong, onMo, onXoa, onDoiDoc }: {
   token: string; dong: DongTin; onMo: MoMan; onXoa: () => void; onDoiDoc: () => void;
 }) {
-  const nav = dong.target.kenh ? navCuaKenh(dong.target.kenh) : null;
+  const nav = dong.target.kenh ? navCuaKenh(dong.target.kenh, dong.target.params) : null;
   const tinId = dong.event && TIN_KET_QUA.has(dong.event) ? tinMoiNhat(dong.noticeIds) : null;
   const [ct, setCt] = useState<{ tin: string; chung: ChungTuCuaTin; vong: VongTrenDuong | null } | null>(null);
 
@@ -276,7 +276,7 @@ export function NganTin({ token, dong, onMo, onXoa, onDoiDoc }: {
         {!mo && nav && (
           <button type="button" className="btn btn--accent" onClick={() => onMo(nav, dong.target.params as NavParams)}>
             <ExternalLink size={16} aria-hidden="true" />
-            {dong.target.params.workItem ? "Mở việc" : Object.keys(dong.target.params).length ? "Mở chứng từ" : "Mở trang liên quan"}
+            {dong.target.params.quyTrinhLoai ? "Mở Quy trình duyệt" : dong.target.params.workItem ? "Mở việc" : Object.keys(dong.target.params).length ? "Mở chứng từ" : "Mở trang liên quan"}
           </button>
         )}
       </div>

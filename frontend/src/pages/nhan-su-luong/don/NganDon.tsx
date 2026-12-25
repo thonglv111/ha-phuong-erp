@@ -11,7 +11,7 @@ import { NganPhai } from "../../ke-toan/shared/NganPhai";
 import "../../ke-toan/ke-toan.css";
 import "./don.css";
 
-export type LoaiDon = "nghi_phep" | "tang_ca" | "di_muon";
+export type LoaiDon = "nghi_phep" | "tang_ca" | "di_muon" | "chinh_cong" | "may_cham_cong";
 
 /** Một ô thông tin của đơn. Giá trị rỗng thì không vẽ. */
 export type OThongTin = { nhan: string; giaTri: ReactNode };
@@ -21,6 +21,9 @@ export const CHU_TRANG_THAI: Record<string, [string, "vang" | "la" | "do" | "sla
   approved: ["Đã duyệt", "la"],
   rejected: ["Bị từ chối", "do"],
   cancelled: ["Đã hủy", "slate"],
+  // Máy chấm công.
+  dang_dung: ["Đang dùng", "la"],
+  thu_hoi: ["Đã thu hồi", "slate"],
 };
 
 /** Từ 1024 trở lên: thông tin bên trái, quy trình bên phải, nhìn một lần là đủ. */

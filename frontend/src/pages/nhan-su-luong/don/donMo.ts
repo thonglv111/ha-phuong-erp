@@ -9,7 +9,7 @@ export const MAN_CONG_VIEC = "cong-viec";
 
 export function useDonMo<T extends { id: number }>(
   token: string,
-  duong: "leaves" | "overtime" | "late-early",
+  duong: "leaves" | "overtime" | "late-early" | "attendance/adjust-requests" | "attendance/devices" | "luong/advances" | "employees/update-requests",
   openDonId?: number,
   navSeq?: number,
 ) {

@@ -41,7 +41,7 @@ interface TomTatCuaToi {
   tungGiu: string | null;
 }
 
-const LOAI_RUT_LA_HUY: Record<string, "đơn" | "phiếu"> = { nghi_phep: "đơn", tang_ca: "phiếu", di_muon: "phiếu" };
+const LOAI_RUT_LA_HUY: Record<string, "đơn" | "phiếu"> = { nghi_phep: "đơn", tang_ca: "phiếu", di_muon: "phiếu", chinh_cong: "đơn", may_cham_cong: "đơn" };
 
 export function useDuyetChungTu(token: string, loai: string, id: string | number | null,
   { onThayDoi }: { onThayDoi?: () => void } = {}) {

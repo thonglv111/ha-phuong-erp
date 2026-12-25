@@ -8579,3 +8579,6 @@
   .cc-app-box .btn { min-height: 44px; }
   .cc-app-chep { flex-direction: column; }
 }
+
+/* Dòng bấm mở ngăn đơn. */
+.cc-dong-mo { cursor: pointer; }

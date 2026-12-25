@@ -65,6 +65,12 @@ export interface LocHopThu {
   q?: string;
 }
 
+/** Duyệt được một lượt, nhưng sẽ ghi một điều người bấm phải thấy trước (vd lỗi "NV quên chấm"). */
+export interface CanhBaoDuyet {
+  taskId: string;
+  label: string;
+}
+
 export interface VuongDuyet {
   taskId: string;
   number: string | null;
@@ -170,7 +176,7 @@ export const hopThuApi = {
   dongHang: (token: string, taskId: string) =>
     goi<{ items: { id: string; ten: string }[] }>(token, `${P}/viec/${encodeURIComponent(taskId)}/dong`),
   xemTruocDuyet: (token: string, taskIds: string[]) =>
-    goi<{ blocked: VuongDuyet[] }>(token, `${P}/xem-truoc-duyet`, { taskIds }),
+    goi<{ blocked: VuongDuyet[]; warnings?: CanhBaoDuyet[] }>(token, `${P}/xem-truoc-duyet`, { taskIds }),
 
   /** Chứng từ mà một tin kết quả duyệt nói tới. */
   chungTu: (token: string, tinId: string) => goi<ChungTuCuaTin>(token, `${P}/tin/${encodeURIComponent(tinId)}/chung-tu`),

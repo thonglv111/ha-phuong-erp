@@ -1,6 +1,6 @@
 // Xác nhận duyệt nhiều việc một lượt, dùng chung cho Hộp thư và Công việc. Một lượt không gửi được ý kiến
 // hay ô điền, nên việc bị vướng được kể ra TRƯỚC khi bấm chứ không hỏng sau 5 giây.
-import type { VuongDuyet } from "../../api/hopThu";
+import type { CanhBaoDuyet, VuongDuyet } from "../../api/hopThu";
 import { money } from "../../utils/format";
 import { ConfirmDialog } from "../ConfirmDialog";
 import "./hop-duyet.css";
@@ -13,11 +13,17 @@ export interface ViecDuyetNhieu {
 }
 
 export function HopDuyetNhieu({ hop, onDong, onDuyet }: {
-  hop: { viec: ViecDuyetNhieu[]; vuong: VuongDuyet[] } | null;
+  hop: { viec: ViecDuyetNhieu[]; vuong: VuongDuyet[]; canhBao?: CanhBaoDuyet[] } | null;
   onDong: () => void;
   onDuyet: (viec: ViecDuyetNhieu[]) => void;
 }) {
   const seDuyet = hop ? hop.viec.filter((v) => !hop.vuong.some((x) => x.taskId === v.taskId)) : [];
+  const nhac = new Map((hop?.canhBao ?? []).map((c) => [c.taskId, c.label]));
+  const theoNhan = new Map<string, number>();
+  seDuyet.forEach((d) => {
+    const n = nhac.get(d.taskId);
+    if (n) theoNhan.set(n, (theoNhan.get(n) ?? 0) + 1);
+  });
   return (
     <ConfirmDialog
       tieuDeNhe
@@ -30,11 +36,16 @@ export function HopDuyetNhieu({ hop, onDong, onDuyet }: {
       onCancel={onDong}
       onConfirm={() => onDuyet(seDuyet)}
     >
+      {[...theoNhan].map(([nhan, so]) => (
+        <p key={nhan} className="ht-lo__canhbao" role="alert">
+          {so} đơn chỉnh công sẽ ghi lỗi "{nhan}". Muốn ghi lỗi khác thì bấm Thôi rồi mở từng đơn.
+        </p>
+      ))}
       {seDuyet.length > 0 && (
         <ul className="ht-lo">
           {seDuyet.map((d) => (
             <li key={d.taskId}>
-              <span>{d.ten}</span>
+              <span>{d.ten}{nhac.has(d.taskId) && <span className="ht-lo__nhac">Ghi lỗi: {nhac.get(d.taskId)}</span>}</span>
               <span>{d.amount === null ? "" : money(d.amount)}</span>
             </li>
           ))}

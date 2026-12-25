@@ -1,6 +1,6 @@
 // Màn Quy trình duyệt (Quản lý hệ thống): bốn tab Luồng duyệt, Ủy quyền, Lượt chạy, Phân việc; bấm một loại chứng từ
 // thì mở trang luồng riêng của nó. Tab, loại và lượt đang mở ghi lên URL để tải lại hay gửi link vẫn đúng chỗ.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useCan } from "../../auth/permissions";
 import { chanRoiTrang } from "../../lib/chanRoiTrang";
@@ -25,7 +25,12 @@ const TABS: { id: TabChinh; ten: string }[] = [
   { id: "phan-viec", ten: "Phân việc" },
 ];
 
-export function QuyTrinhDuyetPage({ onMo }: { onMo?: (man: string) => void }) {
+export function QuyTrinhDuyetPage({ onMo, loaiMo, navSeq }: {
+  onMo?: (man: string) => void;
+  /** Tới từ thông báo: mở thẳng trang luồng của loại này. */
+  loaiMo?: string;
+  navSeq?: number;
+}) {
   const can = useCan();
   const suaDuoc = can("quy_trinh_duyet", "update");
   const [dau] = useState(() => docThamSoMan(MAN));
@@ -33,12 +38,15 @@ export function QuyTrinhDuyetPage({ onMo }: { onMo?: (man: string) => void }) {
     const t = dau?.get("tab");
     return t === "uy-quyen" || t === "luot-chay" || t === "phan-viec" ? t : "luong";
   });
-  const [loai, setLoai] = useState<string | null>(() => dau?.get("loai") ?? null);
+  const [loai, setLoai] = useState<string | null>(() => loaiMo ?? dau?.get("loai") ?? null);
   const [muc, setMuc] = useState<MucLuong>(() => {
     const m = dau?.get("muc");
     return m === "trang-thai" || m === "nhat-ky" ? m : "so-do";
   });
   const [luot, setLuot] = useState<string | null>(() => dau?.get("luot") ?? null);
+  useEffect(() => {
+    if (loaiMo) setLoai(loaiMo);
+  }, [loaiMo, navSeq]);
   // "Sửa bước này" mở trang luồng với đúng bước đó đang chọn.
   const [buocMo, setBuocMo] = useState<string | null>(null);
   useDongBoUrl(MAN, {

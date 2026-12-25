@@ -8,7 +8,7 @@ import { ApiError } from "../../api/client";
 import { maLoiDuyet } from "../../api/duyet";
 import { duyetViecApi, type ChiTietViec } from "../../api/duyetViec";
 import {
-  hopThuApi, type CheDoDuyet, type DongBang, type TrangBang, type VuongDuyet,
+  hopThuApi, type CanhBaoDuyet, type CheDoDuyet, type DongBang, type TrangBang, type VuongDuyet,
 } from "../../api/hopThu";
 import { viecBangApi, type TabViec } from "../../api/phanViec";
 import { useAuth } from "../../auth/useAuth";
@@ -150,7 +150,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
   // Nút lùi đóng ngăn đang mở, không rời Công việc.
   useBackDong(viecId !== null || xem !== null, () => { setViecId(null); setXem(null); });
   const [menu, setMenu] = useState<{ anchor: HTMLElement; dong: DongBang } | null>(null);
-  const [hopDuyet, setHopDuyet] = useState<{ viec: DongBang[]; vuong: VuongDuyet[] } | null>(null);
+  const [hopDuyet, setHopDuyet] = useState<{ viec: DongBang[]; vuong: VuongDuyet[]; canhBao: CanhBaoDuyet[] } | null>(null);
   const [tra, setTra] = useState<{ viec: ChiTietViec; dong: DongCanSua[] } | null>(null);
   const [rut, setRut] = useState<DongBang | null>(null);
   const [dangGui, setDangGui] = useState(false);
@@ -268,9 +268,9 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
 
   async function duyet(viec: DongBang[]) {
     try {
-      const { blocked } = await hopThuApi.xemTruocDuyet(token, viec.map((d) => d.taskId!));
+      const { blocked, warnings = [] } = await hopThuApi.xemTruocDuyet(token, viec.map((d) => d.taskId!));
       const mot = viec.length === 1 ? viec[0]! : null;
-      if (!mot) setHopDuyet({ viec, vuong: blocked });
+      if (!mot || (!blocked[0] && warnings[0])) setHopDuyet({ viec, vuong: blocked, canhBao: warnings });
       else if (blocked[0]) {
         phatToast(`${tenDong(mot)}: ${blocked[0].reason}`, "warn");
         setXem(mot);
@@ -585,7 +585,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
       <HopDuyetNhieu
         hop={hopDuyet && {
           viec: hopDuyet.viec.map((d) => ({ taskId: d.taskId!, ten: tenDong(d), amount: d.amount })),
-          vuong: hopDuyet.vuong,
+          vuong: hopDuyet.vuong, canhBao: hopDuyet.canhBao,
         }}
         onDong={() => setHopDuyet(null)}
         onDuyet={(ds) => {

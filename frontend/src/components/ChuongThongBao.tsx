@@ -103,6 +103,10 @@ export function ChuongThongBao({ token, onMo }: Props) {
     // Tin duyệt đọc riêng từng dòng (không tắt cả kênh) và mở đúng việc ở Hộp thư.
     if (d.dich.kenh === "duyet") {
       void hopThuApi.daDoc(token, d.ma_tin ?? [`moi:${d.id}`]).catch(() => {}).finally(nhacChuong);
+      if (d.dich.params.quyTrinhLoai) {
+        onMo("quy-trinh-duyet", d.dich.params as NavParams);
+        return;
+      }
       moHopThu(d.dich.params as DichHopThu);
       onMo("hop-thu");
       return;
