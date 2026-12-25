@@ -18,7 +18,8 @@
 \usepackage[most]{tcolorbox}
 \usepackage{booktabs}
 \usepackage{tabularx}
-\graphicspath{{hinh/}}
+% Ảnh 3e-* (chấm công kèm ảnh khuôn mặt) dùng chung với tài liệu cấu hình.
+\graphicspath{{hinh/}{../huong-dan-cau-hinh/hinh/}}
 
 \definecolor{gach}{HTML}{C2410C}
 \definecolor{xamnen}{HTML}{F4F4F5}
@@ -37,7 +38,8 @@
 \setlength{\cftsecnumwidth}{5.2em}
 \renewcommand{\cftsecfont}{\tieude}
 \renewcommand{\cftsecpagefont}{\tieude}
-\setlength{\cftbeforesecskip}{0.12em}
+\setlength{\cftbeforesecskip}{0em}
+\setlength{\cftparskip}{-0.6pt}
 \addto\captionsvietnamese{\renewcommand{\contentsname}{Mục lục}}
 \renewcommand{\cfttoctitlefont}{\tieude\large}
 \setlength{\cftbeforetoctitleskip}{0pt}
@@ -79,7 +81,7 @@
 {\tieude\small\color{xamchu} ERP Sao Việt Nhật}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn sử dụng Nhân sự và lương}\par\vspace{4pt}
 {\small Chấm công, xin nghỉ, tăng ca, duyệt phiếu, chốt công, bảng lương, tạm ứng, thay đổi nhân sự}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 24/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 25/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu dạy các việc hằng ngày và hằng tháng, chia theo người làm. Nhân viên đọc chương \ref{nhan-vien}. Tổ trưởng,
@@ -108,9 +110,10 @@ công, công chưa chốt thì chưa chốt được lương. Thứ tự trong t
 \toprule
 Khi nào & Việc & Ai làm & Xem mục \\
 \midrule
-Mỗi ngày & Chấm vào, chấm ra. Quên thì xin chỉnh công. & Mỗi nhân viên & \ref{cham-cong}, \ref{chinh-cong} \\
+Mỗi ngày & Chấm vào, chấm ra kèm chụp mặt. Quên thì xin chỉnh. & Mỗi nhân viên & \ref{cham-cong} đến \ref{chinh-cong} \\
 Khi cần & Gửi đơn nghỉ, phiếu đi muộn về sớm, phiếu tăng ca. & Mỗi nhân viên & \ref{di-muon} đến \ref{tang-ca} \\
 Trong ngày & Duyệt đơn và phiếu của người trong tổ. & Tổ trưởng, trưởng phòng & \ref{duyet} \\
+Mỗi ngày & Xem ảnh các lượt chấm có nhãn đáng ngờ. & Nhân sự & \ref{anh-dang-ngo} \\
 Vài ngày một lần & Xem ngày thiếu lượt bấm, duyệt yêu cầu chỉnh công, chấm bù. & Nhân sự & \ref{theo-doi} \\
 Giữa tháng & Lập phiếu lương đợt 1, duyệt, chi tiền. & Nhân sự, Kế toán & \ref{tam-ung} \\
 Đầu tháng sau & Dọn vướng mắc, chốt công tháng. & Nhân sự & \ref{chot-cong} \\
@@ -132,7 +135,7 @@ trong Menu. Trên máy tính, các màn này nằm ở thanh bên trái, nhóm N
 
 \subsection{Chấm công}\label{cham-cong}
 
-\canh{0.3}{ns-01-cham-cong.png}{%
+\canh{0.27}{ns-01-cham-cong.png}{%
 \duong{Chấm công > Chấm công của tôi}
 
 \so{1} \oo{Trong vùng}: điện thoại đang ở trong khu vực được chấm. Hiện ngoài vùng thì bật định vị, đi vào gần xưởng rồi
@@ -145,9 +148,35 @@ duyệt đó. Đổi máy thì phải chờ Nhân sự duyệt máy mới (\kbn{
 
 \so{4} \oo{Lịch sử chấm công}: các lượt bạn đã bấm.
 
-Nơi nào bật chụp mặt thì máy mở camera sau khi bấm nút. Để mặt giữa khung, đủ sáng, chụp xong lượt chấm mới được ghi.
+Bấm nút xong thì máy mở camera để chụp mặt, xem mục \ref{chup-mat}. Chụp và bấm \oo{Chấm công} rồi thì lượt chấm mới được ghi.
 
 Có phiếu tăng ca thì hết giờ tăng ca nhớ chấm ra.}
+
+\Needspace*{22\baselineskip}
+\subsection{Chụp mặt khi chấm công}\label{chup-mat}
+
+Mỗi lượt vào và ra kèm một ảnh khuôn mặt, để tránh người khác chấm hộ. Lần đầu điện thoại hỏi quyền dùng camera, bấm cho phép.
+Ảnh chấm đầu tiên rõ mặt của bạn thành ảnh đăng ký, các lần sau phần mềm so với ảnh đó.
+
+\par\noindent
+\begin{minipage}[t]{0.21\linewidth}\vspace{0pt}\khung{\linewidth}{3e-chup.png}\end{minipage}\hfill
+\begin{minipage}[t]{0.21\linewidth}\vspace{0pt}\khung{\linewidth}{3e-chup-xong.png}\end{minipage}\hfill
+\begin{minipage}[t]{0.53\linewidth}\vspace{0pt}\setlength{\parskip}{0.5em}%
+\oo{Ảnh bên trái}: đưa mặt vào vòng tròn. Dòng chữ phía trên nhắc cách sửa: \q{Lại gần hơn}, \q{Tối quá, ra chỗ sáng hơn},
+\q{Giữ yên máy}. Hiện \q{Đã rõ mặt} thì bấm \oo{Chụp}. Máy không tự chụp.
+
+\oo{Ảnh bên phải}: phần mềm báo \q{Đúng là bạn} thì bấm \oo{Chấm công}. Ảnh chưa ưng thì bấm \oo{Chụp lại}.
+
+Báo \q{Chưa khớp khuôn mặt đã đăng ký} thì chụp lại ở chỗ sáng, nhìn thẳng. Vẫn không khớp thì cứ bấm \oo{Chấm công}, lượt
+chấm vẫn được ghi và Nhân sự sẽ xem ảnh.
+
+Bấm \oo{Đóng} trước khi bấm \oo{Chấm công} thì chưa có lượt chấm nào.\end{minipage}\par\medskip
+
+\paragraph{Camera không mở được.} Màn chụp ghi lý do và cách sửa. Làm theo rồi bấm \oo{Thử lại camera}. Vẫn không được thì bấm
+\oo{Chấm công không ảnh}: công vẫn tính, lượt đó ghi là không có ảnh.
+
+\paragraph{Bị thu hồi ngày công.} Nhân sự xem ảnh thấy không phải bạn thì có thể thu hồi công của ngày đó. Bạn nhận thông báo
+ngay. Nếu nhầm thì gửi yêu cầu chỉnh công cho ngày đó, xem mục \ref{chinh-cong}.
 
 \Needspace*{26\baselineskip}
 \subsection{Xem công và xin chỉnh công}\label{chinh-cong}
@@ -391,7 +420,44 @@ nhớ giờ về.
 \so{1} \oo{Quên chấm RA}: số người thiếu lượt ra. \so{2} \oo{Lọc} theo người, tổ, tình trạng; ô bên trái chọn khoảng ngày.
 \so{3} Mỗi dòng là một người trong ngày, có giờ vào và giờ ra. Trong giờ làm thì cột Ra ghi Chưa chấm ra là bình thường.
 
-Nơi có chụp mặt thì xem và xử lý ảnh nghi ngờ ở đây, cách làm ở \kb{nhan-su-anh-cham-cong}{Ảnh chấm công}.
+\Needspace*{26\baselineskip}
+\subsection{Xem ảnh các lượt chấm đáng ngờ}\label{anh-dang-ngo}
+
+Phần mềm so ảnh từng lượt chấm với ảnh đăng ký và gắn nhãn cho lượt đáng ngờ. Nhãn không tự trừ công, bạn xem ảnh rồi quyết
+định. Người được bật quyền \oo{Xem ảnh chấm công, thu hồi ngày công} mới thấy phần này.
+
+\duong{Chấm công > Nhật ký chấm công}
+
+\rong[0.72\linewidth]{3e-nhat-ky.png}
+
+\so{1} Bấm một nhãn để chỉ còn những ngày có nhãn đó, số bên cạnh là số ngày. \so{2} Bấm một dòng để mở ảnh lớn.
+
+\begin{itemize}
+\item \oo{Không đúng mặt}: khác ảnh đăng ký. Giống nhân viên khác thì nhãn ghi luôn tên người đó.
+\item \oo{Nghi mặt giả}: có vẻ là ảnh in hoặc màn hình điện thoại giơ trước camera. Chỗ thiếu sáng dễ bị nghi oan.
+\item \oo{Không rõ mặt}: tối, mờ, quay đi hoặc đứng quá xa.
+\item \oo{Không có ảnh}: camera không mở được hoặc ảnh không gửi lên được.
+\end{itemize}
+
+\Needspace*{18\baselineskip}
+\rong[0.56\linewidth]{3e-mot-ngay.png}
+
+\so{1} So ảnh đăng ký với ảnh lúc chấm. \so{2} Nhãn của lượt chấm. \so{3} \oo{Dùng làm ảnh đăng ký}: lấy ảnh này thay ảnh đăng ký
+khi ảnh cũ xấu hoặc người đó đã khác nhiều. Chỉ bấm khi chắc chắn đúng người. \so{4} \oo{Xem cả tháng}: xem ảnh của người này
+theo từng ngày. \so{5} \oo{Thu hồi} ngày công. Mũi tên hai bên chuyển sang dòng trước, dòng sau.
+
+\Needspace*{16\baselineskip}
+\paragraph{Thu hồi ngày công.} Dùng khi xem ảnh thấy đúng là người khác chấm hộ.
+
+\canh{0.5}{3e-thu-hoi.png}{%
+Bấm \oo{Thu hồi}, ghi lý do hoặc bấm một câu có sẵn, rồi bấm \oo{Xác nhận thu hồi}.
+
+Cả ngày đó tính là không chấm công ở bảng công, tăng ca và lương. Nhân viên nhận thông báo ngay.
+
+Thu hồi nhầm thì mở lại ngày đó, bấm \oo{Khôi phục}. Tháng đã chốt công thì phải mở lại kỳ trước (mục \ref{chot-cong}).}
+
+Nên xem ảnh mỗi ngày: ảnh khớp mặt chỉ giữ 45 ngày, ảnh có nhãn đáng ngờ giữ 12 tháng. Cách cấp quyền, đổi hoặc gỡ ảnh đăng ký ở
+\kb{nhan-su-anh-cham-cong}{Chấm công kèm ảnh khuôn mặt}.
 
 \Needspace*{20\baselineskip}
 \subsection{Duyệt yêu cầu chỉnh công}\label{duyet-chinh-cong}
