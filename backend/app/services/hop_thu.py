@@ -402,5 +402,5 @@ def xem_truoc_duyet(db: Session, user, ids: list[str]) -> dict:
         if ly_do:
             vuong.append({"taskId": chu, "number": x.so, "typeTitle": loai.ten, "reason": ly_do})
         elif (nhac := getattr(loai, "canh_bao_duyet_nhanh", lambda *_: None)(db, obj, x.anh_chup.get("nhap") or {})):
-            canh_bao.append({"taskId": chu, "label": nhac})
+            canh_bao.append({"taskId": chu, **nhac})
     return {"blocked": vuong, "warnings": canh_bao}

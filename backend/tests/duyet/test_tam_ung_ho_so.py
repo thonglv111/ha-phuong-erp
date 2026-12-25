@@ -491,3 +491,70 @@ def test_chi_loai_duyet_moi_doi_trang_thai_tam_ung_va_ho_so():
     ho_so = (app / "services" / "employee_service.py").read_text(encoding="utf-8")
     assert "update_update_request" not in ho_so
     assert vi_pham == []
+
+
+@pytest.mark.parametrize("cach", ["mot", "tu_choi", "nhieu"])
+def test_nguoi_luong_giao_viec_khong_can_o_duyet(client, cach):
+    """Luồng do chủ dự án đặt: ai được giao thì quyết được, vai không tích ô duyệt cũng vậy."""
+    nguoi = _dung(client)
+    ma = _phieu_cho("tam_ung", nguoi["tho_in"])
+    with SessionLocal() as db:
+        so_do = {"schema": 2, "nodes": [
+            {"id": "start", "kind": "start", "next": "s1"},
+            {"id": "s1", "kind": "step", "next": "end", "title": "s1", "returnTo": "end",
+             "who": [{"kind": "user", "userIds": [str(nguoi["tho_be"])]}]},
+            {"id": "end", "kind": "end"}]}
+        luong_ban_dau.ghi_luong(db, "tam_ung", chuan_hoa(so_do, dang_ky.lay("tam_ung").cac_truong()), ghi_de=True)
+        db.commit()
+    with SessionLocal() as db:
+        may.mo_luot_ton_dong(db)
+    h = _dang_nhap(client, "tho_be")
+    if cach == "mot":
+        r = client.post(f"/api/luong/advances/{ma}/approve", json={}, headers=h)
+    elif cach == "tu_choi":
+        r = client.post(f"/api/luong/advances/{ma}/reject", json={"note": "thiếu chứng từ"}, headers=h)
+    else:
+        r = client.post("/api/luong/advances/bulk-decision", json={"ids": [ma], "approve": True}, headers=h)
+    assert r.status_code == 200, r.text
+    assert _trang_thai(SalaryAdvance, ma) == ("rejected" if cach == "tu_choi" else "approved")
+
+
+def test_phieu_cho_toi_khong_theo_bo_loc(client):
+    nguoi = _dung(client)
+    tu = _phieu_cho("tam_ung", nguoi["tho_in"])
+    _nang_cap()
+    t = date.today()
+    r = client.get(f"/api/luong/advances?year={t.year}&month=8&q=khong-co-ai-ten-nay",
+                   headers=_dang_nhap(client, "giamdoc"))
+    assert r.status_code == 200, r.text
+    assert r.json()["items"] == [] and r.json()["ids_cho_toi"] == [tu]
+
+
+def test_duyet_nhanh_o_hop_thu_noi_dung_cau_nhu_ngan(client):
+    nguoi = _dung(client)
+    ma = _phieu_cho("cap_nhat_ho_so", nguoi["tho_in"], changes={"bank_account": "0123456789"})
+    _nang_cap()
+    viec = str(_viec("cap_nhat_ho_so", ma, nguoi["nhansu"]))
+    h = _dang_nhap(client, "nhansu")
+    ngan = client.get(f"/api/duyet/tasks/{viec}", headers=h).json()["approveWarning"]
+    r = client.post("/api/hop-thu/xem-truoc-duyet", json={"taskIds": [viec]}, headers=h)
+    assert ngan and [x["reason"] for x in r.json()["blocked"]] == [ngan]
+
+
+@pytest.mark.parametrize("quyet", ["approve", "reject"])
+def test_quyet_xong_thi_tom_tat_ho_so_chi_ghi_gia_tri_de_nghi(client, quyet):
+    nguoi = _dung(client)
+    ma = _phieu_cho("cap_nhat_ho_so", nguoi["tho_in"], changes={"permanent_address": "12 Lê Lợi"})
+    _nang_cap()
+    viec = _viec("cap_nhat_ho_so", ma, nguoi["giamdoc"])
+    h = _dang_nhap(client, "giamdoc")
+
+    def dong() -> list[str]:
+        r = client.get(f"/api/duyet/tasks/{viec}", headers=h)
+        assert r.status_code == 200, r.text
+        return [f["value"] for f in r.json()["summary"]["facts"]]
+
+    assert "Trống thành 12 Lê Lợi" in dong()
+    r = client.post(f"/api/duyet/tasks/{viec}/{quyet}", json={"comment": "sai giấy tờ"}, headers=h)
+    assert r.status_code == 200, r.text
+    assert dong() == ["12 Lê Lợi"]

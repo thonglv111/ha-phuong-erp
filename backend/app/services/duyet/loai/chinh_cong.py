@@ -90,8 +90,12 @@ class ChinhCong(LoaiDonNhanSu):
                 bool(obj.suggested_next_day) if sau is None else sau is True,
                 nhap.get("loi_do_ai") or obj.fault_party or FAULT_NV_QUEN)
 
-    def canh_bao_duyet_nhanh(self, db, obj, nhap: dict) -> str | None:
-        return "NV quên chấm" if self._so_nhap(obj, nhap)[2] == FAULT_NV_QUEN else None
+    def canh_bao_duyet_nhanh(self, db, obj, nhap: dict) -> dict | None:
+        """`note` ghi cạnh từng đơn; `message` là câu chung, hộp duyệt nhiều đơn đặt số đơn lên trước."""
+        if self._so_nhap(obj, nhap)[2] != FAULT_NV_QUEN:
+            return None
+        return {"note": "Ghi lỗi: NV quên chấm",
+                "message": 'đơn chỉnh công sẽ ghi lỗi "NV quên chấm". Muốn ghi lỗi khác thì bấm Thôi rồi mở từng đơn.'}
 
     def kiem(self, db, obj, *, luc_duyet, nhap):
         if not luc_duyet:

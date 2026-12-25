@@ -6,7 +6,8 @@ import { DetailModal } from "../../../../components/DetailModal";
 import { Icon } from "../../../../components/Icons";
 import { TabQuyTrinh, useDuongChungTu } from "../../../../components/duyet/TabQuyTrinh";
 import { REQ_FIELD_LABEL } from "../shared/constants";
-import { cfgReq, fmtDate, fmtDateTime, giaTriCu, giaTriMoi } from "../shared/helpers";
+import { fmtDateTimePhut } from "../../../../utils/format";
+import { cfgReq, fmtDate, giaTriCu, giaTriMoi } from "../shared/helpers";
 
 /** Popup CHỈ-XEM một đề nghị. Nút thao tác nằm ở `footer` theo hợp đồng của `DetailModal`.
  *
@@ -29,7 +30,7 @@ export function ReqDetailModal({ token, req, emp, onClose, onHuy }: {
     <DetailModal
       kicker="Đề nghị cập nhật hồ sơ"
       title={`Gửi ngày ${fmtDate(req.created_at)}`}
-      subtitle={`${entries.length} mục thông tin, gửi lúc ${fmtDateTime(req.created_at)}`}
+      subtitle={`${entries.length} mục thông tin, gửi lúc ${fmtDateTimePhut(req.created_at)}`}
       badge={<span className={`badge-sem ${cfg.cls}`}><Icon name={cfg.icon} size={11} />{cfg.label}</span>}
       onClose={onClose}
       footer={
@@ -95,8 +96,8 @@ export function ReqDetailModal({ token, req, emp, onClose, onHuy }: {
           <Icon name="alert" size={14} />
           <div className="mine__reqreason-text">
             <div className={moTuChoi ? undefined : "mine__reqreason--clamp"}>
-              HCNS từ chối:{" "}
-              {req.decision_note || "HCNS không ghi lý do. Liên hệ HCNS để biết thêm."}
+              {req.decided_by_name ?? "Người duyệt"} từ chối:{" "}
+              {req.decision_note || "Không ghi lý do."}
             </div>
             <button type="button" className="mine__reqreason-more" onClick={() => setMoTuChoi((m) => !m)}>
               {moTuChoi ? "Thu gọn" : "Xem đầy đủ"}

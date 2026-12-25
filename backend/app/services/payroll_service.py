@@ -1211,8 +1211,8 @@ class PayrollService:
             viec = "nhận lương đợt 1" if kind == ADV_KIND_LUONG_DOT_1 else "tạm ứng"
             raise PayrollValidationError(
                 f"{emp.full_name} mới có {cong:g}/{nguong:g} công tính lương "
-                f"(từ 01/{period_month:02d} tới {dk['den_ngay']:02d}/{period_month:02d}/{period_year}) "
-                f"— chưa đủ điều kiện {viec}. Mức công tối thiểu đổi ở Cấu hình lương.")
+                f"(từ 01/{period_month:02d} tới {dk['den_ngay']:02d}/{period_month:02d}/{period_year}). "
+                f"Chưa đủ điều kiện {viec}. Mức công tối thiểu đổi ở Cấu hình lương.")
 
     # --- quy trình duyệt ---------------------------------------------------
     #
@@ -1337,7 +1337,7 @@ class PayrollService:
                 vuong.append(eid)
             da_gap.add(eid)
         if theo_cau:
-            raise PayrollBulkBlocked("Chưa lập phiếu nào — " + _gom_loi(theo_cau) + ".", vuong)
+            raise PayrollBulkBlocked("Chưa lập phiếu nào: " + _gom_loi(theo_cau) + ".", vuong)
         # MỘT giao dịch cho cả lượt (1000 người: 25 giây → vài giây). Các chốt từng phiếu của
         # `create_advance` đều đã qua ở trên cho CẢ danh sách: phạm vi + có hồ sơ (người không trong
         # `dk["cong"]` bị chặn), số tiền > 0, kỳ chưa khoá, đủ công.
@@ -1452,7 +1452,7 @@ class PayrollService:
             if cau == "đã được xử lý":
                 raise PayrollValidationError("Đề nghị đã được xử lý.")
             if cau.startswith("không tự duyệt"):
-                raise PayrollForbidden("Không tự duyệt phiếu tạm ứng của chính mình — nhờ cấp trên duyệt.")
+                raise PayrollForbidden("Không tự duyệt phiếu tạm ứng của chính mình, nhờ cấp trên duyệt.")
             raise PayrollForbidden("Phiếu này không chờ bạn duyệt.")
         try:
             may.quyet(self.payroll.db, viec, actor=actor, duyet=approve, y_kien=note)
@@ -1484,7 +1484,7 @@ class PayrollService:
         if a.status != ADV_PENDING:
             return "đã được xử lý"
         if toi is not None and toi.id == a.employee_id:
-            return "không tự duyệt phiếu của chính mình — nhờ cấp trên duyệt"
+            return "không tự duyệt phiếu của chính mình, nhờ cấp trên duyệt"
         return "không chờ bạn duyệt"
 
     def decide_advances_bulk(self, *, advance_ids: list[int], actor, approve: bool, scope: str,
@@ -1542,7 +1542,7 @@ class PayrollService:
 
         def chan(theo_cau, vuong):
             self.payroll.db.rollback()
-            raise PayrollBulkBlocked(f"Chưa {dong_tu} phiếu nào — " + _gom_loi(theo_cau) + ".", vuong)
+            raise PayrollBulkBlocked(f"Chưa {dong_tu} phiếu nào: " + _gom_loi(theo_cau) + ".", vuong)
 
         if theo_cau:
             chan(theo_cau, vuong)

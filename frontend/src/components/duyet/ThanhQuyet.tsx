@@ -270,7 +270,8 @@ function Thanh({
                 type="button"
                 className={`btn ${day && coViecKe ? "dy-quyet__phu" : "btn--accent"}`}
                 data-action="approve"
-                disabled={dangGui}
+                // Máy chủ đã nói trước là sẽ chặn (`approveWarning`): khóa luôn, câu lý do nằm ngay trên.
+                disabled={dangGui || !!viec.approveWarning}
                 onClick={() => duyet(false)}
               >
                 <Check size={16} aria-hidden="true" />{chu.duyet}
@@ -281,7 +282,7 @@ function Thanh({
                 type="button"
                 className="btn btn--accent dy-quyet__ke"
                 data-action="approve-next"
-                disabled={dangGui}
+                disabled={dangGui || !!viec.approveWarning}
                 onClick={() => duyet(true)}
               >
                 <ChevronsRight size={16} aria-hidden="true" />Duyệt và sang việc kế tiếp

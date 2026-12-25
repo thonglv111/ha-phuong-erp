@@ -70,7 +70,7 @@ export function RequestModal({ token, emp, onClose, onSaved }: {
           {err && <div className="banner banner--error">{err}</div>}
           <div className="mine__modal-notice">
             <span className="mine__modal-notice-icon"><Icon name="alert" size={14} /></span>
-            <span>Sửa các mục cần đổi rồi gửi. Phòng HCNS duyệt xong mới áp dụng vào hồ sơ. Chỉ gửi các mục bạn thay đổi.</span>
+            <span>Sửa các mục cần đổi rồi gửi. Duyệt xong mới áp dụng vào hồ sơ. Chỉ gửi các mục bạn thay đổi.</span>
           </div>
           <div className="ns-grid">
             {F("Họ tên", "full_name", "text", "Nhập họ và tên đầy đủ")}

@@ -756,7 +756,7 @@ def list_advances(svc: Service, employees: Employees, departments: Departments, 
         items=_adv_out(trang, employees, departments, pc),
         total=len(loc), page=page, size=size, dem_theo_tab=kq["dem_theo_tab"],
         to_loc=kq["to_loc"], ids_tab=kq["ids_tab"], ids_loc=[a.id for a in loc],
-        ids_cho_toi=svc.phieu_cho_toi([a.id for a in loc], user),
+        ids_cho_toi=svc.phieu_cho_toi([a.id for a in advs], user),
         tong_da_duyet=sum(float(a.amount or 0) for a in advs
                           if a.status in ("approved", "paid")))
 
@@ -839,10 +839,11 @@ def export_advances_xlsx(svc: Service, authz: Authz,
                           f"ck-luong-ung-{year}-{month:02d}.xlsx")
 
 
+# Ba đường quyết không đòi ô duyệt: ai được quyết do luồng duyệt chọn, service chặn người không giữ việc.
 @router.post("/advances/bulk-decision", response_model=AdvancesOut)
 def decide_advances_bulk(body: AdvanceBulkDecisionIn, svc: Service, employees: Employees,
                          departments: Departments, authz: Authz,
-                         user: Annotated[User, Depends(require_permission(MODULE, "approve"))]
+                         user: Annotated[User, Depends(get_current_user)]
                          ) -> AdvancesOut:
     try:
         rows = svc.decide_advances_bulk(advance_ids=body.ids, actor=user, approve=body.approve,
@@ -855,7 +856,7 @@ def decide_advances_bulk(body: AdvanceBulkDecisionIn, svc: Service, employees: E
 @router.post("/advances/{advance_id}/approve", response_model=AdvanceOut)
 def approve_advance(advance_id: int, body: AdvanceDecisionIn, svc: Service, employees: Employees,
                     departments: Departments, authz: Authz,
-                    user: Annotated[User, Depends(require_permission(MODULE, "approve"))]) -> AdvanceOut:
+                    user: Annotated[User, Depends(get_current_user)]) -> AdvanceOut:
     try:
         a = svc.decide_advance(advance_id=advance_id, actor=user, approve=True, note=body.note,
                                scope=_emp_scope_for(authz, user))
@@ -867,7 +868,7 @@ def approve_advance(advance_id: int, body: AdvanceDecisionIn, svc: Service, empl
 @router.post("/advances/{advance_id}/reject", response_model=AdvanceOut)
 def reject_advance(advance_id: int, body: AdvanceDecisionIn, svc: Service, employees: Employees,
                    departments: Departments, authz: Authz,
-                   user: Annotated[User, Depends(require_permission(MODULE, "approve"))]) -> AdvanceOut:
+                   user: Annotated[User, Depends(get_current_user)]) -> AdvanceOut:
     try:
         a = svc.decide_advance(advance_id=advance_id, actor=user, approve=False, note=body.note,
                                scope=_emp_scope_for(authz, user))
@@ -896,17 +897,6 @@ def my_advances(svc: Service, employees: Employees, departments: Departments,
                          items=_adv_out(res["items"], employees, departments),
                          luong_dot_1=res.get("luong_dot_1", 0),
                          ky_min_chon_duoc=res.get("ky_min_chon_duoc"))
-
-
-@router.get("/advances/{advance_id}", response_model=AdvanceOut)
-def get_advance(advance_id: int, svc: Service, employees: Employees, departments: Departments,
-                user: Annotated[User, Depends(get_current_user)]) -> AdvanceOut:
-    """Một phiếu cho ngăn chi tiết. Ai được xem do loại duyệt quyết: người giữ việc, người gửi, người
-    vốn xem được màn."""
-    a = svc.mot_phieu(advance_id=advance_id, user=user)
-    if a is None:
-        raise HTTPException(status_code=404, detail="Không tìm thấy phiếu tạm ứng.")
-    return _adv_out([a], employees, departments, svc.phieu_chi_theo_tam_ung([a.id]))[0]
 
 
 @router.post("/advances/me", response_model=AdvanceOut, status_code=status.HTTP_201_CREATED)
@@ -953,6 +943,17 @@ def advance_notify_summary(svc: Service, authz: Authz, user: SelfUser) -> dict:
     Chỉ >0 với người có quyền duyệt (luong:approve); nhân viên thường → 0 (chỉ nhận toast quyết định)."""
     can_approve = authz.can(user, MODULE, "approve")
     return {"pending_approval_count": svc.count_pending_advances() if can_approve else 0}
+
+
+@router.get("/advances/{advance_id}", response_model=AdvanceOut)
+def get_advance(advance_id: int, svc: Service, employees: Employees, departments: Departments,
+                user: Annotated[User, Depends(get_current_user)]) -> AdvanceOut:
+    """Một phiếu cho ngăn chi tiết. Ai được xem do loại duyệt quyết: người giữ việc, người gửi, người
+    vốn xem được màn."""
+    a = svc.mot_phieu(advance_id=advance_id, user=user)
+    if a is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy phiếu tạm ứng.")
+    return _adv_out([a], employees, departments, svc.phieu_chi_theo_tam_ung([a.id]))[0]
 
 
 # --- bảng lương tháng -------------------------------------------------------

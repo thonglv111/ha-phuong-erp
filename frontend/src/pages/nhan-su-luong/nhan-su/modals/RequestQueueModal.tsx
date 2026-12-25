@@ -137,7 +137,7 @@ export function RequestQueueModal({
                       <p className="nsq__warn" role="alert">
                         <AlertTriangle size={13} />
                         <span>
-                          Nội dung dài hơn ô hồ sơ cho phép ({quaDai.join("; ")}) — duyệt
+                          Nội dung dài hơn ô hồ sơ cho phép ({quaDai.join("; ")}) nên duyệt
                           sẽ bị chặn. Đề nghị nhân viên gửi lại bản ngắn gọn.
                         </span>
                       </p>

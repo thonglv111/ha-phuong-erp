@@ -405,7 +405,9 @@ def test_duyet_gop_bao_don_thieu_gio_va_don_se_ghi_nv_quen_cham(client, nen):
     r = client.post("/api/hop-thu/xem-truoc-duyet", json={"taskIds": viec}, headers=_h(nen["admin"]))
     assert r.status_code == 200, r.text
     assert [v["taskId"] for v in r.json()["blocked"]] == [viec[1]]
-    assert r.json()["warnings"] == [{"taskId": viec[0], "label": "NV quên chấm"}]
+    assert r.json()["warnings"] == [{
+        "taskId": viec[0], "note": "Ghi lỗi: NV quên chấm",
+        "message": 'đơn chỉnh công sẽ ghi lỗi "NV quên chấm". Muốn ghi lỗi khác thì bấm Thôi rồi mở từng đơn.'}]
     client.post("/api/duyet/tasks/bulk", json={"taskIds": viec[:1], "decision": "approve"}, headers=_h(nen["admin"]))
     assert (_don(co).status, _don(co).fault_party) == ("approved", "nv_quen")
 

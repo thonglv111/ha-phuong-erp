@@ -68,7 +68,10 @@ export interface LocHopThu {
 /** Duyệt được một lượt, nhưng sẽ ghi một điều người bấm phải thấy trước (vd lỗi "NV quên chấm"). */
 export interface CanhBaoDuyet {
   taskId: string;
-  label: string;
+  /** Ghi cạnh đơn đó. */
+  note: string;
+  /** Câu chung của loại; hộp đặt số đơn lên trước. */
+  message: string;
 }
 
 export interface VuongDuyet {

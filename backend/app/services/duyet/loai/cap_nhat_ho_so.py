@@ -75,7 +75,9 @@ class CapNhatHoSo(LoaiDonNhanSu):
                 return CHE
             return _ngay(v) if o in O_NGAY else str(v)
 
-        ra = [(NHAN.get(o, o), f"{chu(o, getattr(nv, o, None))} thành {chu(o, v)}")
+        # Đã quyết thì chỉ ghi giá trị đề nghị: duyệt xong hồ sơ đã mang giá trị mới, đọc "cũ" ra hai vế trùng nhau.
+        cho = obj.status == "pending"
+        ra = [(NHAN.get(o, o), f"{chu(o, getattr(nv, o, None))} thành {chu(o, v)}" if cho else chu(o, v))
               for o, v in (obj.changes or {}).items()]
         return [*ra, ("Lý do", obj.reason or "")]
 

@@ -104,5 +104,17 @@ export function tachLoai(advs: SalaryAdvance[]): string {
   const tu = advs.filter((a) => (a.kind || "tam_ung") !== "luong_dot_1").length;
   const d1 = advs.length - tu;
   const phan = [tu ? `${tu} tạm ứng` : "", d1 ? `${d1} lương đợt 1` : ""].filter(Boolean);
-  return `${phan.join(" và ")} — tổng ${money(advs.reduce((s, a) => s + a.amount, 0))}đ`;
+  return `${phan.join(" và ")}. Tổng ${money(advs.reduce((s, a) => s + a.amount, 0))}đ`;
+}
+
+/** Trong các phiếu đã tick: phiếu nào chờ CHÍNH mình (mới gửi đi), còn lại bỏ qua vì sao. */
+export function chiaPhieu(advs: SalaryAdvance[], choToi: ReadonlySet<number>) {
+  const cuaToi = advs.filter((a) => choToi.has(a.id));
+  const conLai = advs.filter((a) => !choToi.has(a.id));
+  const nguoiKhac = conLai.filter((a) => a.status === "pending").length;
+  const phan = [
+    nguoiKhac ? `${nguoiKhac} phiếu đang chờ người khác` : "",
+    conLai.length - nguoiKhac ? `${conLai.length - nguoiKhac} phiếu đã quyết` : "",
+  ].filter(Boolean);
+  return { cuaToi, boQua: phan.length ? `Bỏ qua ${phan.join(" và ")}.` : "" };
 }

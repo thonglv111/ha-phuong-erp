@@ -9,6 +9,7 @@ import { SU_KIEN_TOAST } from "../../lib/toastNoi";
 import { chuDauTen } from "./ChuoiNguoi";
 import { oTuVong } from "./DaiQuaAi";
 import { CHO_HOAN_TAC_MS, duyetSau5Giay, guiHetKhiRoi, hoanTac } from "./HoanDuyet";
+import { HopDuyetNhieu } from "./HopDuyetNhieu";
 import { ThanhQuyet } from "./ThanhQuyet";
 
 const viec = (them: Partial<ChiTietViec> = {}): ChiTietViec => ({
@@ -172,5 +173,23 @@ describe("thanh quyết", () => {
     expect(screen.getByText("Lê Thị Thanh đã duyệt việc này.")).toBeTruthy();
     expect((screen.getByRole("textbox", { name: /Vì sao/ }) as HTMLTextAreaElement).value).toBe("sai giá");
     expect(doi).toHaveBeenCalled();
+  });
+});
+
+describe("biết trước là máy chủ sẽ chặn", () => {
+  it("khóa Duyệt, giữ câu lý do, Từ chối vẫn bấm được", () => {
+    render(<ThanhQuyet token="t" coViecKe viec={viec({ approveWarning: "Bạn chưa có ô Sửa lương." })} />);
+    expect(screen.getByText("Bạn chưa có ô Sửa lương.")).toBeTruthy();
+    for (const nut of screen.getAllByRole("button", { name: /^Duyệt/ })) expect((nut as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Trả lại" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("hộp duyệt nhiều đếm theo câu máy chủ trả", () => {
+    const nhac = (taskId: string) => ({ taskId, note: "Ghi lỗi: NV quên chấm", message: "đơn chỉnh công sẽ ghi lỗi." });
+    render(<HopDuyetNhieu onDong={() => {}} onDuyet={() => {}} hop={{
+      viec: [{ taskId: "1", ten: "A", amount: null }, { taskId: "2", ten: "B", amount: null }], vuong: [], canhBao: [nhac("1"), nhac("2")],
+    }} />);
+    expect(screen.getByRole("alert").textContent).toBe("2 đơn chỉnh công sẽ ghi lỗi.");
+    expect(screen.getAllByText("Ghi lỗi: NV quên chấm")).toHaveLength(2);
   });
 });

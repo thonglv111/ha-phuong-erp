@@ -9,7 +9,7 @@ import { advPrintData } from "../shared/helpers";
 /** Nhãn + màu chip trạng thái / loại phiếu của tab Tạm ứng. */
 export const STATUS: Record<string, [string, string]> = {
   pending: ["Chờ duyệt", "ns-badge--warn"],
-  approved: ["Đã duyệt — chờ phiếu chi", "ns-badge--info"],
+  approved: ["Chờ phiếu chi", "ns-badge--info"],
   // Kế toán đã lập phiếu chi (07/09/2026): CHỈ phiếu này mới trừ vào lương.
   paid: ["Đã chi", "ns-badge--ok"],
   rejected: ["Từ chối", "ns-badge--danger"],
@@ -55,7 +55,7 @@ export function TamUngHanhDong({
         icon="printer"
         onClick={() => printAdvanceRequest(advPrintData(a))}
       />
-      {canApproveAdvance && choToi && a.status === "pending" && (
+      {choToi && a.status === "pending" && (
         <>
           <RowActionButton
             dense

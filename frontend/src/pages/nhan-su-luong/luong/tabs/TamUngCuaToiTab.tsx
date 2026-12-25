@@ -106,7 +106,7 @@ export function TamUngCuaToiTab({
         )}
         <span className="cc-card__hint">
           {canCreate
-            ? "Đề nghị gửi tới kế toán duyệt; bấm “In phiếu” để ký & nộp."
+            ? "Đề nghị được gửi theo quy trình duyệt. Bấm “In phiếu” để ký và nộp."
             : "Chỉ xem — vai của bạn chưa được bật ô Thao tác ở màn Lương nên không gửi đề nghị được."}
         </span>
       </div>
@@ -117,7 +117,7 @@ export function TamUngCuaToiTab({
           </div>
           <span className="lg-table-empty-title">Chưa có đề nghị tạm ứng</span>
           <span className="lg-table-empty-desc">
-            Nhấp “+ Đề nghị tạm ứng” để lập phiếu gửi kế toán.
+            Nhấp “+ Đề nghị tạm ứng” để lập phiếu và gửi duyệt.
           </span>
         </div>
       ) : (

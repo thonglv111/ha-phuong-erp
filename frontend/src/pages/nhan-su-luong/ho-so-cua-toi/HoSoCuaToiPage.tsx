@@ -52,7 +52,6 @@ import {
 } from "./shared/constants";
 import {
   fmtDate,
-  fmtDateTime,
   fmtSdt,
   fmtSo,
   kieuFile,
@@ -60,6 +59,7 @@ import {
   oThieu,
   thamNien,
 } from "./shared/helpers";
+import { fmtDateTimePhut } from "../../../utils/format";
 import type { SoCong, SoLuong, SoPhep, Tai } from "./shared/types";
 import {
   LOC_DE_NGHI_TRONG, MOC_DE_NGHI, dieuKienDeNghi, locDeNghiLenUrl, locDeNghiTuUrl, type LocManDeNghi,
@@ -321,7 +321,7 @@ export function HoSoCuaToiPage({ navigate, eventTick, openDonId, navSeq }: {
         <Row k="Tên đăng nhập" v={profile?.username} />
         <Row k="Vai trò" v={profile?.role_name} rong="Chưa gán" />
         <Row k="Phòng ban" v={profile?.department_name} rong="Chưa gán" />
-        <Row k="Ngày tạo tài khoản" v={profile ? fmtDateTime(profile.created_at) : null} />
+        <Row k="Ngày tạo tài khoản" v={profile ? fmtDateTimePhut(profile.created_at) : null} />
       </div>
       <p className="cc-note mine__acct-note">
         Mật khẩu không hiển thị được. Đổi ngay nếu bạn nghi có người khác biết.
@@ -522,7 +522,7 @@ export function HoSoCuaToiPage({ navigate, eventTick, openDonId, navSeq }: {
           nhan="Đề nghị chờ duyệt" icon="send"
           tt={reqs.tt === "ok" ? { tt: "ok", du: dsReq } : reqs.tt === "loi" ? { tt: "loi" } : DANG_TAI}
           giaTri={() => ({ so: fmtSo(soCho), donVi: "đề nghị" })}
-          phu={() => (soCho > 0 ? "Đang chờ HCNS xử lý" : "Không có đề nghị nào đang chờ")}
+          phu={() => (soCho > 0 ? "Đang chờ duyệt" : "Không có đề nghị nào đang chờ")}
           tone={() => (soCho > 0 ? "warn" : "none")}
           doc={() => `${soCho} đề nghị đang chờ duyệt. Xem khối Đề nghị cập nhật.`}
           onGo={cuonToiReq} onThuLai={loadReqs} moTaGo="Xem khối Đề nghị cập nhật"

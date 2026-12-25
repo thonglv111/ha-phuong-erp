@@ -18,11 +18,11 @@ export function HopDuyetNhieu({ hop, onDong, onDuyet }: {
   onDuyet: (viec: ViecDuyetNhieu[]) => void;
 }) {
   const seDuyet = hop ? hop.viec.filter((v) => !hop.vuong.some((x) => x.taskId === v.taskId)) : [];
-  const nhac = new Map((hop?.canhBao ?? []).map((c) => [c.taskId, c.label]));
-  const theoNhan = new Map<string, number>();
+  const nhac = new Map((hop?.canhBao ?? []).map((c) => [c.taskId, c]));
+  const theoCau = new Map<string, number>();
   seDuyet.forEach((d) => {
     const n = nhac.get(d.taskId);
-    if (n) theoNhan.set(n, (theoNhan.get(n) ?? 0) + 1);
+    if (n) theoCau.set(n.message, (theoCau.get(n.message) ?? 0) + 1);
   });
   return (
     <ConfirmDialog
@@ -36,16 +36,14 @@ export function HopDuyetNhieu({ hop, onDong, onDuyet }: {
       onCancel={onDong}
       onConfirm={() => onDuyet(seDuyet)}
     >
-      {[...theoNhan].map(([nhan, so]) => (
-        <p key={nhan} className="ht-lo__canhbao" role="alert">
-          {so} đơn chỉnh công sẽ ghi lỗi "{nhan}". Muốn ghi lỗi khác thì bấm Thôi rồi mở từng đơn.
-        </p>
+      {[...theoCau].map(([cau, so]) => (
+        <p key={cau} className="ht-lo__canhbao" role="alert">{so} {cau}</p>
       ))}
       {seDuyet.length > 0 && (
         <ul className="ht-lo">
           {seDuyet.map((d) => (
             <li key={d.taskId}>
-              <span>{d.ten}{nhac.has(d.taskId) && <span className="ht-lo__nhac">Ghi lỗi: {nhac.get(d.taskId)}</span>}</span>
+              <span>{d.ten}{nhac.has(d.taskId) && <span className="ht-lo__nhac">{nhac.get(d.taskId)?.note}</span>}</span>
               <span>{d.amount === null ? "" : money(d.amount)}</span>
             </li>
           ))}

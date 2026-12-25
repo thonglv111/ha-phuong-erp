@@ -37,7 +37,7 @@ import {
   dieuKienTamUng,
   locTamUngLenUrl,
   locTamUngTuUrl,
-  tachLoai,
+  chiaPhieu, tachLoai,
   thamSoLocTamUng,
   type LocManTamUng,
   type LocTamUng,
@@ -92,9 +92,9 @@ export function TamUngTab({
   const [actErr, setActErr] = useState<string | null>(null);
   const [actVuong, setActVuong] = useState<number[]>([]);
   const [busyNhieu, setBusyNhieu] = useState(false);
-  const [tuChoi, setTuChoi] = useState<SalaryAdvance[] | null>(null);
+  const [tuChoi, setTuChoi] = useState<{ advs: SalaryAdvance[]; boQua: string } | null>(null);
   const { don, mo, dong, taiLai } = useDonMo<SalaryAdvance>(token, "luong/advances", openDonId, navSeq);
-  const [xacNhan, setXacNhan] = useState<{ advs: SalaryAdvance[] } | null>(null);
+  const [xacNhan, setXacNhan] = useState<{ advs: SalaryAdvance[]; boQua: string } | null>(null);
   const [pcNhieuCho, setPcNhieuCho] = useState<SalaryAdvance[] | null>(null);
   const [daDuyetNhieu, setDaDuyetNhieu] = useState<string | null>(null);
   const [year, month] = ym.split("-").map(Number);
@@ -150,7 +150,7 @@ export function TamUngTab({
   const tongHien = chiXemChon ? daChon.length : (ds?.total ?? 0);
   const dem = ds?.dem_theo_tab ?? {};
   const coCotChon =
-    (tab === "cho_duyet" && canApproveAdvance) ||
+    (tab === "cho_duyet" && choToi.size > 0) ||
     (tab === "cho_chi" && (canLapPhieuChi || canXuat));
   useEffect(() => {
     const ve = trangHopLe(trang, tongHien, coTrang);
@@ -352,7 +352,7 @@ export function TamUngTab({
           }
         >
           Đã lập phiếu chi <span className="lg-tu-note__code">{pcVuaLap.code}</span>
-          {pcVuaLap.soPhieu > 1 ? ` cho ${pcVuaLap.soPhieu} phiếu — tổng ` : " — "}
+          {pcVuaLap.soPhieu > 1 ? ` cho ${pcVuaLap.soPhieu} phiếu. Tổng ` : ". "}
           {money(pcVuaLap.tong)}đ, tiền đã ra khỏi két.
         </TuNote>
       )}
@@ -407,11 +407,11 @@ export function TamUngTab({
               setTrang(1);
             }}
             busy={busyNhieu}
-            canDuyet={canApproveAdvance && daChon.some((a) => choToi.has(a.id))}
+            choToi={choToi}
             canLapPhieuChi={canLapPhieuChi}
             canXuat={canXuat}
-            onDuyet={(advs) => setXacNhan({ advs })}
-            onTuChoi={setTuChoi}
+            onDuyet={(advs) => { const c = chiaPhieu(advs, choToi); setXacNhan({ advs: c.cuaToi, boQua: c.boQua }); }}
+            onTuChoi={(advs) => { const c = chiaPhieu(advs, choToi); setTuChoi({ advs: c.cuaToi, boQua: c.boQua }); }}
             onLapPhieuChi={(advs) => setPcNhieuCho(advs)}
             onXuatExcel={(advs) => xuatExcel(advs.map((a) => a.id))}
           />
@@ -433,7 +433,7 @@ export function TamUngTab({
                 canApproveAdvance={canApproveAdvance}
                 choToi={choToi}
                 onMo={mo}
-                onTuChoi={(a) => setTuChoi([a])}
+                onTuChoi={(a) => setTuChoi({ advs: [a], boQua: "" })}
                 canLapPhieuChi={canLapPhieuChi}
                 act={act}
                 token={token}
@@ -488,7 +488,9 @@ export function TamUngTab({
         message={
           xacNhan
             ? tachLoai(xacNhan.advs) +
-              (biCheKhiXacNhan > 0 ? ` — trong đó ${biCheKhiXacNhan} phiếu đang không hiện vì bộ lọc.` : ".")
+              "." +
+              (biCheKhiXacNhan > 0 ? ` Trong đó ${biCheKhiXacNhan} phiếu đang không hiện vì bộ lọc.` : "") +
+              (xacNhan.boQua ? ` ${xacNhan.boQua}` : "")
             : undefined
         }
         confirmLabel={`Duyệt ${xacNhan?.advs.length ?? 0} phiếu`}
@@ -499,11 +501,11 @@ export function TamUngTab({
 
       <HopTuChoiPhieu
         mo={tuChoi != null}
-        tieuDe={tuChoi?.length === 1 ? `Từ chối phiếu ${tuChoi[0].code ?? ""}?` : `Từ chối ${tuChoi?.length ?? 0} phiếu?`}
-        cau="Phiếu bị từ chối không duyệt lại được. Muốn ứng tiếp thì lập phiếu mới."
+        tieuDe={tuChoi?.advs.length === 1 ? `Từ chối phiếu ${tuChoi.advs[0].code ?? ""}?` : `Từ chối ${tuChoi?.advs.length ?? 0} phiếu?`}
+        cau={`Phiếu bị từ chối không duyệt lại được. Muốn ứng tiếp thì lập phiếu mới.${tuChoi?.boQua ? ` ${tuChoi.boQua}` : ""}`}
         dang={busyNhieu}
         onDong={() => setTuChoi(null)}
-        onTuChoi={(lyDo) => tuChoi && void quyetNhieu(tuChoi, false, lyDo)}
+        onTuChoi={(lyDo) => tuChoi && void quyetNhieu(tuChoi.advs, false, lyDo)}
       />
 
       {don && (

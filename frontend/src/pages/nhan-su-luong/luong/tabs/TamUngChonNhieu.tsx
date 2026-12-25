@@ -39,7 +39,7 @@ export function TamUngChonNhieu({
   chiXemChon,
   setChiXemChon,
   busy,
-  canDuyet,
+  choToi,
   canLapPhieuChi,
   canXuat,
   onDuyet,
@@ -60,7 +60,8 @@ export function TamUngChonNhieu({
   chiXemChon: boolean;
   setChiXemChon: (v: boolean) => void;
   busy: boolean;
-  canDuyet: boolean;
+  /** Phiếu đang chờ chính người xem quyết. */
+  choToi: ReadonlySet<number>;
   canLapPhieuChi: boolean;
   canXuat: boolean;
   onDuyet: (advs: SalaryAdvance[]) => void;
@@ -68,7 +69,8 @@ export function TamUngChonNhieu({
   onLapPhieuChi: (advs: SalaryAdvance[]) => void;
   onXuatExcel: (advs: SalaryAdvance[]) => void;
 }) {
-  const choDuyet = tab === "cho_duyet" && canDuyet;
+  const soCuaToi = daChon.filter((a) => choToi.has(a.id)).length;
+  const choDuyet = tab === "cho_duyet" && soCuaToi > 0;
   const choChi = tab === "cho_chi" && (canLapPhieuChi || canXuat);
   if ((!choDuyet && !choChi) || !coPhieuTrongTab) return null;
 
@@ -93,11 +95,11 @@ export function TamUngChonNhieu({
       {daChon.length > 0 && (
         <>
           <span className="lg-tu-chon__dem">
-            Đã chọn {daChon.length} phiếu — tổng {money(tong)}đ
+            Đã chọn {daChon.length} phiếu. Tổng {money(tong)}đ
             {biChe > 0 && (
               <span className="lg-tu-chon__che">
                 {" "}
-                — {biChe} phiếu đang không hiện vì bộ lọc
+                . {biChe} phiếu đang không hiện vì bộ lọc
               </span>
             )}
           </span>
@@ -118,7 +120,7 @@ export function TamUngChonNhieu({
                 disabled={busy}
                 onClick={() => onDuyet(daChon)}
               >
-                Duyệt {daChon.length} phiếu
+                Duyệt {soCuaToi} phiếu
               </button>
               <button
                 type="button"
@@ -126,7 +128,7 @@ export function TamUngChonNhieu({
                 disabled={busy}
                 onClick={() => onTuChoi(daChon)}
               >
-                Từ chối {daChon.length} phiếu
+                Từ chối {soCuaToi} phiếu
               </button>
             </>
           )}
