@@ -30,7 +30,7 @@ export const chiTietMau = (coTien = true): PhieuGiaoChiTiet => ({
   ],
   dong: [11, 12].map((oid, i) => ({
     id: 100 + i, order_id: oid, order_no: `DH-${oid}`, order_line_id: 200 + i, ten: `Hộp giấy ${oid}`, dvt: "hộp",
-    so_luong: 10, so_xuat: 10, so_giao: 10, da_ghi: 4, cho_tra: 0, con_tra: 0, lo: [`LOT-${oid}`], gio_len_xe: null,
+    so_luong: 10, so_xuat: 10, so_giao: 10, da_ghi: 4, cho_tra: 0, con_tra: 0, tra_ngay: 0, lo: [`LOT-${oid}`], gio_len_xe: null,
     ...(coTien ? { don_gia: 1000, thanh_tien: 10000 } : {}),
   })),
   tong_quan: coTien

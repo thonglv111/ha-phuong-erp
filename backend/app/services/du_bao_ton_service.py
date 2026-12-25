@@ -93,7 +93,9 @@ class DuBaoTonService:
         dong = self.kh.requests.dong_xuat_cho_cua_kho(kho_id)
         nguon = NguonPhieuKhoRepository(self.kh.db)
         giao = nguon.giao_theo_chuyen({req.delivery_trip_id for _ln, req in dong if req.delivery_trip_id})
-        giao_phieu = nguon.giao_theo_phieu({req.phieu_giao_hang_id for _ln, req in dong})
+        # Số đơn theo đúng DÒNG đề nghị, không lấy mọi đơn của phiếu.
+        don_dong = nguon.don_theo_dong_phieu({ln.phieu_giao_hang_dong_id for ln, _req in dong})
+        don_viec: dict[tuple, dict[str, None]] = {}
         out: dict[tuple, dict[int, dict]] = {}
         for ln, req in dong:
             con = StockRequestService.con_lai(ln)
@@ -110,20 +112,28 @@ class DuBaoTonService:
                 continue   # đơn vị không quy được về gốc — kho cũng không ghi sổ được dòng này
             khoa = _khoa5((ln.hang_loai, ln.hang_id, ln.kho_rong or 0, ln.kho_dai or 0,
                            (goc or "") if co_don_vi_goc(ln.hang_loai) else ""))
-            g = (giao.get(req.delivery_trip_id) if req.delivery_trip_id
-                 else giao_phieu.get(req.phieu_giao_hang_id))
+            if req.delivery_trip_id:
+                g = giao.get(req.delivery_trip_id)
+                don_ban = g[2] if g else None
+            else:
+                don = don_viec.setdefault((khoa, req.id), {})
+                if ln.phieu_giao_hang_dong_id in don_dong:
+                    don[don_dong[ln.phieu_giao_hang_dong_id]] = None
+                don_ban = list(don) or None
             # Một đề nghị là một việc xuất dù có hai dòng cùng mặt hàng.
             x = out.setdefault(khoa, {}).get(req.id)
             if x is None:
                 out[khoa][req.id] = {
                     "ma": req.ma, "lsx_id": None, "bai_ghep_id": None, "de_nghi_id": req.id,
-                    "ten_viec": _ten_viec_giao(g[2]) if g else None,
+                    "ten_viec": _ten_viec_giao(don_ban) if don_ban else None,
                     "khach_ten": None,
                     "han_giao": req.ngay_can.isoformat() if req.ngay_can else None,
                     "can": float(sl), "da_giu": 0.0,
                 }
             else:
                 x["can"] += float(sl)
+                if don_ban:
+                    x["ten_viec"] = _ten_viec_giao(don_ban)
         return {k: list(v.values()) for k, v in out.items()}
 
     @staticmethod

@@ -359,6 +359,11 @@ def _serialize(req, *, db: Session, can_view_stock: bool, can_view_cost: bool,
     giao = ten_map.get("giao", {}).get(trip_id) if trip_id else None
     if getattr(req, "phieu_giao_hang_id", None):
         giao = ten_map.get("giao_phieu", {}).get(req.phieu_giao_hang_id)
+        if giao:
+            # Phiếu gộp nhiều đơn nhưng một đề nghị (nhập trả) có thể chỉ của vài đơn: lấy theo dòng.
+            theo_dong = ten_map.get("giao_dong", {})
+            don = dict.fromkeys(theo_dong.get(ln.phieu_giao_hang_dong_id) for ln in req.lines)
+            giao = (giao[0], giao[1], [m for m in don if m], *giao[3:])
     # Cờ "được xuất vượt" do MỘT hàm ở máy chủ quyết; màn hình chỉ đọc.
     tp_set = ten_map.get("tp", set())
     for ln, ln_out in zip(req.lines, lines):

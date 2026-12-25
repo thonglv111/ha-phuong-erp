@@ -12,7 +12,7 @@ from ..models.kho_hang import KhoHang
 from ..models.phieu_giao_hang import (
     PGH_BI_TRA_LAI, PGH_CHO_DUYET, PGH_NHAP, PhieuGiaoHang, PhieuGiaoHangDong,
 )
-from ..models.stock_request import REQ_CANCELLED, REQ_REJECTED, StockRequest, StockRequestLine
+from ..models.stock_request import REQ_CANCELLED, REQ_DONE, REQ_REJECTED, StockRequest, StockRequestLine
 from ..models.vat_lieu_kho import VatTuInAn
 from ..models.thuong_mai import (
     LXTM_CHO_XUAT, LuotXuatThuongMai, LuotXuatThuongMaiDong,
@@ -107,6 +107,16 @@ class PhieuGiaoHangRepository:
             .join(StockRequest, StockRequest.phieu_giao_hang_id == PhieuGiaoHang.id)
             .where(StockRequest.id == request_id)).first()
         return (r[0], r[1]) if r else None
+
+    def phieu_dang_cho_nhap(self, order_id: int) -> list[PhieuGiaoHang]:
+        """Phiếu có dòng của đơn `order_id` đang nằm trong đề nghị nhập lại mà kho chưa xong."""
+        q = (select(StockRequest.phieu_giao_hang_id)
+             .join(StockRequestLine, StockRequestLine.request_id == StockRequest.id)
+             .join(PhieuGiaoHangDong, PhieuGiaoHangDong.id == StockRequestLine.phieu_giao_hang_dong_id)
+             .where(PhieuGiaoHangDong.order_id == order_id, StockRequest.loai == "NHAP",
+                    StockRequest.trang_thai.notin_((REQ_DONE, REQ_CANCELLED, REQ_REJECTED))))
+        return list(self.db.execute(
+            select(PhieuGiaoHang).where(PhieuGiaoHang.id.in_(q)).order_by(PhieuGiaoHang.id)).scalars())
 
     def de_nghi_cua_phieu(self, phieu_id: int) -> list[StockRequest]:
         """Mọi đề nghị kho của phiếu (xuất và nhập trả), kể cả đã hủy: phần đã xuất vẫn là đã xuất."""

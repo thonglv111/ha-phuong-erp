@@ -13,11 +13,11 @@ from ..models.delivery import (
     LG_DA_HUY, LG_DA_TRA_HANG, LG_GIAO_THIEU, LG_THANH_CONG, LG_THAT_BAI, DeliveryTrip, DeliveryTripLine,
 )
 from ..models.kho_hang import KhoHang
-from ..models.order import Order
+from ..models.order import Order, OrderLine
 from ..models.phieu_giao_hang import (
     PGH_DA_GUI_KHO, PGH_DA_HUY, PGH_NHAP, PhieuGiaoHang, PhieuGiaoHangDong,
 )
-from ..models.stock_request import REQ_CANCELLED, REQ_REJECTED, StockRequest, StockRequestLine
+from ..models.stock_request import REQ_CANCELLED, REQ_REJECTED, StockRequest, StockRequestLine, REQ_DONE
 from ..models.stock_lot import StockLot
 from ..models.stock_voucher import VOUCHER_POSTED, StockVoucher, StockVoucherLine
 from ..models.thuong_mai import LXTM_CHO_XUAT, LXTM_DA_XUAT, LuotXuatThuongMai, LuotXuatThuongMaiDong
@@ -64,6 +64,8 @@ def _cac_so():
             .correlate(PhieuGiaoHang))
 
     da_ra = or_(da_giao > 0, dong_kho("XUAT", StockRequestLine.sl_da_ung > 0))
+    # Hàng khách trả đang chờ kho nhập không còn là phần lập được hóa đơn (cùng luật `tra_cho_kho`).
+    da_giao = da_giao - _cho_nhap_lai(p)
     da_ghi = func.coalesce(
         select(func.sum(SalesInvoiceLine.qty))
         .join(SalesInvoice, SalesInvoice.id == SalesInvoiceLine.sales_invoice_id)
@@ -78,6 +80,30 @@ def _cac_so():
             .correlate(StockRequest)))
     co_tra = dong_kho("NHAP", StockRequestLine.sl_da_ung > 0)
     return cho_xuat, da_ra, da_giao, da_ghi, thieu, co_tra
+
+
+def _cho_nhap_lai(p):
+    """Số đang chờ kho nhập lại của phiếu `p`, theo đơn vị DÒNG ĐƠN như `da_giao`: một dòng phiếu là
+    một cụm bán (ruột + bìa) nên nhân với số dòng đơn của cụm (cùng cách gom của `cum_ban`)."""
+    muc = func.coalesce(StockRequestLine.sl_chot_thuc_xuat, StockRequestLine.sl_duyet)
+    con = case((muc > StockRequestLine.sl_da_ung, muc - StockRequestLine.sl_da_ung), else_=0)
+    dau, cung = aliased(OrderLine), aliased(OrderLine)
+    so_dong_cum = (
+        select(func.count(cung.id))
+        .select_from(dau).join(cung, cung.order_id == dau.order_id)
+        .where(dau.id == PhieuGiaoHangDong.order_line_id,
+               or_(cung.id == dau.id,
+                   and_(func.trim(dau.nhom) != "", func.lower(func.trim(cung.nhom)) == func.lower(func.trim(dau.nhom)),
+                        cung.qty == dau.qty)))
+        .correlate(PhieuGiaoHangDong).scalar_subquery())
+    return func.coalesce(
+        select(func.sum(con * so_dong_cum))
+        .select_from(StockRequestLine)
+        .join(StockRequest, StockRequest.id == StockRequestLine.request_id)
+        .join(PhieuGiaoHangDong, PhieuGiaoHangDong.id == StockRequestLine.phieu_giao_hang_dong_id)
+        .where(StockRequest.phieu_giao_hang_id == p, StockRequest.loai == "NHAP",
+               StockRequest.trang_thai.notin_((REQ_DONE, REQ_CANCELLED, REQ_REJECTED)))
+        .correlate(PhieuGiaoHang).scalar_subquery(), 0)
 
 
 def _dong_hoa_don(phieu) -> tuple:

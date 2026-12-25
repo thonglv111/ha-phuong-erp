@@ -21,10 +21,15 @@ export function HopKhachTra({ p, token, onDong, onXong }: {
   const [loi, setLoi] = useState<string | null>(null);
   const [dangGui, setDangGui] = useState(false);
 
+  // Gõ quá là báo ngay, khỏi đợi bấm Gửi. Máy chủ vẫn chặn như cũ.
+  const qua = dong.find((d) => Number(so[d.id] || 0) > d.tra_ngay);
+  const loiQua = qua
+    ? `«${qua.ten}» của đơn ${qua.order_no} chỉ ${qua.tra_ngay < qua.con_tra ? "trả ngay được" : "còn trả được"} ${soVN(qua.tra_ngay)}.`
+    : null;
+
   const gui = () => {
     const chon = dong.map((d) => ({ dong_id: d.id, so_luong: Number(so[d.id] || 0) })).filter((x) => x.so_luong > 0);
-    const qua = dong.find((d) => Number(so[d.id] || 0) > d.con_tra);
-    if (qua) return setLoi(`«${qua.ten}» của đơn ${qua.order_no} chỉ còn trả được ${soVN(qua.con_tra)}.`);
+    if (loiQua) return;
     if (!chon.length) return setLoi("Gõ số khách trả ở ít nhất một dòng.");
     setDangGui(true);
     setLoi(null);
@@ -38,7 +43,7 @@ export function HopKhachTra({ p, token, onDong, onXong }: {
 
   return (
     <HopHoi icon={<Undo2 size={18} aria-hidden="true" />} tieuDe="Khách trả hàng" nhanChinh="Gửi kho nhập lại"
-      nhanDangLam="Đang gửi…" dangLam={dangGui} loi={loi} onDong={onDong} onXacNhan={gui}>
+      nhanDangLam="Đang gửi…" dangLam={dangGui} loi={loiQua ?? loi} onDong={onDong} onXacNhan={gui}>
       <p>Kho ghi sổ phiếu nhập xong thì số đã giao mới giảm và phần đó trở lại còn phải giao của đơn.</p>
       <ul className="pgh-tra">
         {dong.map((d) => (
@@ -46,10 +51,16 @@ export function HopKhachTra({ p, token, onDong, onXong }: {
             <span className="pgh-tra__ten">
               <span>{d.ten}</span>
               <span className="pgh-phu">{`Đơn ${d.order_no}`}</span>
-              <span className="pgh-phu">{`Còn trả được ${soVN(d.con_tra)} ${d.dvt ?? ""}`}</span>
-              {d.da_ghi > 0 && <span className="pgh-phu">{`Đã lập hóa đơn ${soVN(d.da_ghi)}`}</span>}
+              <span className="pgh-phu">
+                {`${d.tra_ngay < d.con_tra ? "Trả ngay được" : "Còn trả được"} ${soVN(d.tra_ngay)} ${d.dvt ?? ""}`}
+              </span>
+              {d.tra_ngay < d.con_tra && (
+                <span className="pgh-phu">
+                  {`${soVN(d.con_tra - d.tra_ngay)} còn lại đã lập hóa đơn, phải điều chỉnh hóa đơn trước`}
+                </span>
+              )}
             </span>
-            <OGoDinhDang className={`pgh-o pgh-o--so${Number(so[d.id] || 0) > d.con_tra ? " is-sai" : ""}`}
+            <OGoDinhDang className={`pgh-o pgh-o--so${Number(so[d.id] || 0) > d.tra_ngay ? " is-sai" : ""}`}
               inputMode="numeric" aria-label={`Số trả ${d.ten} của ${d.order_no}`} placeholder="0"
               value={so[d.id] ? soVN(Number(so[d.id])) : ""}
               onChange={(e) => {

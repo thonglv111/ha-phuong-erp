@@ -170,14 +170,20 @@ class PhieuGiaoHangDocService:
         da_ghi: dict[tuple[int, int], int] = {}
         for _id, _ma, oid, lid, qty, _tien in hd:
             da_ghi[(oid, lid)] = da_ghi.get((oid, lid), 0) + int(qty)
+        nhom = {i: {c.dong_dau.id: [ln.id for ln in c.dong] for c in cum_ban(o)} for i, o in orders.items()}
         for d in ra["dong"]:
             s = kho.get(d["id"])
             so_giao = _khach_nhan(d["order_line_id"], chuyen.get(d["order_id"]), luot.get(d["order_id"]))
             cho_tra = int(round(s.cho_tra)) if s else 0
             # Còn trả được = cùng phép tính với `tra_hang`: đơn đã chốt giao, trừ phần đang chờ kho nhập lại.
             con_tra = max(0, s.nhan - cho_tra) if s and so_giao is not None and p.trang_thai == PGH_DA_GUI_KHO else 0
+            # Trả ngay được = còn trả được trừ phần đã lập hóa đơn (ruột và bìa ghi cùng số, lấy số lớn).
+            ghi_cum = max(da_ghi.get((d["order_id"], lid), 0)
+                          for lid in nhom[d["order_id"]].get(d["order_line_id"], [d["order_line_id"]]))
+            tra_ngay = max(0, min(con_tra, con_tra - ghi_cum))
             d.update(lo=lo.get(d["id"], []), so_xuat=s.ra if s else 0, so_giao=so_giao,
-                     cho_tra=cho_tra, con_tra=con_tra, da_ghi=da_ghi.get((d["order_id"], d["order_line_id"]), 0))
+                     cho_tra=cho_tra, con_tra=con_tra, tra_ngay=tra_ngay,
+                     da_ghi=da_ghi.get((d["order_id"], d["order_line_id"]), 0))
         ra["tong_quan"] = self._tong_quan(p, hd, orders, len(ra["dong"]), xem_tien=xem_tien)
         return ra
 
