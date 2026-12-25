@@ -4,7 +4,7 @@ import { authed } from "./client";
 const P = "/api/phan-viec";
 
 export type CachNhan = "dispatch" | "pool" | "direct";
-export type CanhBaoNhan = "noHolder" | "noHead" | "assigneeGone" | "cannotCreate";
+export type CanhBaoNhan = "noHolder" | "noHead" | "assigneeGone" | "cannotCreate" | "cannotDoOrder";
 
 export interface Khau {
   id: string;
@@ -84,6 +84,7 @@ export interface TheViec {
   assignedAt: string | null;
   updatedAt: string;
   doneAt: string | null;
+  missing?: string[];
   note: string | null;
   /** Hạn sớm hơn giữa hạn của khâu và ngày ghi trên chứng từ nguồn. */
   due: string | null;

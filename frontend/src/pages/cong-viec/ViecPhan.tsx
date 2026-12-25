@@ -10,7 +10,7 @@ import { AnhNguoi } from "../../components/duyet/ChuoiNguoi";
 import { moDeLam, moNguon, TEN_NGUON } from "../../components/phan-viec/lamViec";
 import { HINH_KHAC, HINH_KHAU } from "../../components/phan-viec/NganViecGiao";
 import { PopoverO } from "../../components/PopoverO";
-import { chuHang, chuHan, chuLuc, chuNut, moDich, tenBen, tenNguoiGon } from "./viecChu";
+import { chuHang, chuHan, chuLuc, chuNut, chuThieuQuyen, moDich, tenBen, tenNguoiGon } from "./viecChu";
 
 export type MoMan = (nav: string, params?: NavParams) => void;
 
@@ -101,7 +101,7 @@ export function NutLam({ v, xong, onMo }: { v: TheViec; xong?: boolean; onMo: Mo
       </button>
     ) : <span className="vc-mu">{v.status === "cancelled" ? "Đã hủy" : ""}</span>;
   }
-  if (!v.canMake) return <span className="vc-mu vc-khongquyen">Bạn chưa có quyền lập chứng từ này</span>;
+  if (!v.canMake) return <span className="vc-mu vc-khongquyen">{chuThieuQuyen(v.missing)}</span>;
   const d = moDeLam(v.step, v.source);
   if (!d) return null;
   return (

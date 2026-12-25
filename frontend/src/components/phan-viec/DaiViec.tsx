@@ -61,7 +61,13 @@ export function useViecTrenPhieu(token: string | null, man: string, viecMo?: num
 
 /** Câu nói khi việc không còn làm được; `null` = vẫn đang là việc của người này. */
 function hetViec(du: NonNullable<ViecTrenPhieu["du"]>, toiId: number | null): string | null {
-  if (du.item.status === "done") return "Việc này đã xong. Không cần lập nữa.";
+  if (du.item.status === "done") {
+    const { doneBy, doneAt } = du.item;
+    if (doneBy && doneBy.id === toiId) return null; // tự mình vừa làm xong thì không có gì phải báo
+    const luc = doneAt ? ` lúc ${fmtDateTimePhut(doneAt)}` : "";
+    return doneBy ? `${doneBy.name} đã làm xong việc này${luc}. Không cần lập nữa.`
+      : `Việc này đã xong${luc}. Không cần lập nữa.`;
+  }
   if (du.item.status === "cancelled") return "Việc này đã hủy.";
   if (du.item.status !== "assigned" || du.item.assignee?.id !== toiId)
     return "Việc này không còn của bạn: đã trả lại hoặc chuyển người khác.";
@@ -93,7 +99,7 @@ function cacMoc({ item: v, duong }: NonNullable<ViecTrenPhieu["du"]>, het: boole
     ds.push({ key: "giao", nguoi: v.assignedBy, ten: v.assignedBy.name,
       duoi: v.assignedAt ? `Giao ${fmtDateTimePhut(v.assignedAt)}` : "Giao việc" });
   }
-  if (v.assignee) ds.push({ key: "lam", nguoi: v.assignee, ten: v.assignee.name, duoi: v.title, nay: !het });
+  if (v.assignee) ds.push({ key: "lam", nguoi: v.assignee, ten: v.assignee.name, duoi: v.title, nay: !het && v.status !== "done" });
   for (const b of duong.next) {
     const moi = { key: `toi-${b.unit}-${b.title}`, nguoi: null, ten: b.unit ?? b.title, duoi: b.unit ? b.title : "Bước kế" };
     if (!ds.some((m) => m.key === moi.key)) ds.push(moi);

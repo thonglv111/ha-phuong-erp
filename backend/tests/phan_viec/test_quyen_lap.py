@@ -1,7 +1,6 @@
 """Nút "Làm" chỉ hiện khi người giữ việc đủ quyền lập chứng từ của khâu: mở ra rồi mới báo 403 là sai."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
 
 import pytest
 
@@ -40,17 +39,6 @@ def test_lap_don_ban_can_quyen_lap_don(client, quyen, duoc):
     assert viec.nguoi_id == ai
 
     assert _lam_duoc(viec.id, ai) is duoc
-
-
-@pytest.mark.parametrize("quyen,duoc", [({"can_create": True}, False), ({"can_read": True}, True)])
-def test_lap_lenh_chi_can_xem_duoc_man_lenh(client, quyen, duoc):
-    ai, vai = _nguoi("kt")
-    _cap(vai, "san_xuat", **quyen)
-    _nhan("lenh_san_xuat", vai, CACH_MOT_NGUOI, ai)
-    don, _ = _sales_order(suffix="Q-L")
-    _sua(Order, don, san_xuat_released_at=datetime.now(timezone.utc))
-
-    assert _lam_duoc(_mot("lap_lenh_sx", don).id, ai) is duoc
 
 
 def _nguon_hoa_don() -> int:

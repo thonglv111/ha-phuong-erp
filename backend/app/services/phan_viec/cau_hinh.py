@@ -72,12 +72,18 @@ def luu_khau(db: Session, actor: User, khoa: str, *, bat: bool, han_chia: int | 
     return {"version": dong.so_ban, "swept": so, "truncated": sot}
 
 
+def _vai_du_o(repo: PhanViecRepository) -> dict[str, set[int]]:
+    """`{loại chứng từ: các vai đủ ô để làm}`."""
+    return {loai: set.intersection(*(repo.vai_co_o(k.module_dich, o) for o in k.quyen_vai))
+            for loai, k in _theo_dich().items()}
+
+
 def nguoi_nhan(db: Session) -> dict:
     """Ai nhận từng loại chứng từ phải lập, chỗ đang hỏng, và danh sách vai để chọn."""
     repo = PhanViecRepository(db)
     nhan = repo.nhan()
     vai, nguoi = repo.vai_va_nguoi()
-    lap_duoc = repo.vai_lap_duoc()
+    du_o = _vai_du_o(repo)
     ten_vai = {i: ten for i, ten, _p in vai}
     ten_nguoi = {i: ten for i, ten, _v in nguoi}
     cua_vai: dict[int, list[dict]] = {}
@@ -96,8 +102,8 @@ def nguoi_nhan(db: Session) -> dict:
                 canh_bao.append("noHead")
             if n.cach == CACH_MOT_NGUOI and n.nguoi_id not in giu:
                 canh_bao.append("assigneeGone")
-            if (n.vai_id, k.module_dich) not in lap_duoc:
-                canh_bao.append("cannotCreate")
+            if n.vai_id not in du_o[loai]:
+                canh_bao.append(k.canh_bao_vai)
         modules.append({
             "type": loai, "source": k.loai_nguon, "title": k.ten, "module": k.module_dich,
             "version": n.so_ban if n else 0,
@@ -112,7 +118,7 @@ def nguoi_nhan(db: Session) -> dict:
     return {
         "modules": modules,
         "roles": [{"id": i, "title": ten, "department": phong, "people": cua_vai.get(i, []),
-                   "mayCreate": sorted(t for t, k in _theo_dich().items() if (i, k.module_dich) in lap_duoc)}
+                   "mayCreate": sorted(t for t in _theo_dich() if i in du_o[t])}
                   for i, ten, phong in vai] if dich else [],
     }
 
@@ -123,7 +129,7 @@ def luu_nguoi_nhan(db: Session, actor: User, thay_doi: list[dict]) -> dict:
     theo_dich = _theo_dich()
     vai, nguoi = repo.vai_va_nguoi()
     ten_vai = {i: ten for i, ten, _p in vai}
-    lap_duoc = repo.vai_lap_duoc()
+    du_o = _vai_du_o(repo)
     da_luu: list[str] = []
     for c in thay_doi:
         loai, vai_id, cach, nguoi_id = c["type"], c["role_id"], c["mode"], c["assignee_id"]
@@ -143,7 +149,7 @@ def luu_nguoi_nhan(db: Session, actor: User, thay_doi: list[dict]) -> dict:
         else:
             if vai_id not in ten_vai:
                 raise LoiCauHinh("khong_hop_le", "Không có vai này.")
-            if (vai_id, k.module_dich) not in lap_duoc:
+            if vai_id not in du_o[loai]:
                 raise LoiCauHinh("khong_hop_le", f"Vai {ten_vai[vai_id]} chưa lập được chứng từ của khâu "
                                                  f"{k.ten}. Bật quyền lập cho vai trước.")
             if cach == "direct" and not any(i == nguoi_id and v == vai_id for i, _t, v in nguoi):

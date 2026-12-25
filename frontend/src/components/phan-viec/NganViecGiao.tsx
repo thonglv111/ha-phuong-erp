@@ -11,6 +11,7 @@ import { viecDuocGiaoApi, type CachNhanViec, type DuongViec, type ViecDuocGiao }
 import { nhacHopThu, SU_KIEN_HOP_THU } from "../../lib/demHopThu";
 import { phatToast } from "../../lib/toastNoi";
 import { luc } from "../../pages/cong-viec/chu";
+import { chuThieuQuyen } from "../../pages/cong-viec/viecChu";
 import { money } from "../../utils/format";
 import type { NavParams } from "../AppShell";
 import { ConfirmDialog } from "../ConfirmDialog";
@@ -211,7 +212,7 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
             <p className="nv-mu">
               <span>{v.summary.goods[0]}</span>
               {hangKhac > 0 && <span>và {hangKhac} món nữa</span>}
-              {hangKhac <= 0 && v.summary.left !== null && v.summary.uom && (
+              {hangKhac <= 0 && v.summary.left !== null && v.summary.uom && v.summary.uom !== "dòng" && (
                 <span>{v.summary.left.toLocaleString("vi-VN")} {v.summary.uom}</span>
               )}
             </p>
@@ -302,7 +303,7 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
                 {du.lines.map((m) => (
                   <li key={m.id}>
                     <span>{m.name}</span>
-                    <span className="nv-sl">{m.left.toLocaleString("vi-VN")} {v.summary.uom}</span>
+                    {v.summary.uom !== "dòng" && <span className="nv-sl">{m.left.toLocaleString("vi-VN")} {v.summary.uom}</span>}
                   </li>
                 ))}
               </ul>
@@ -315,6 +316,9 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
             <button type="button" className="btn btn--secondary" onClick={() => onMo(nguon.nav, nguon.params)}>
               <ExternalLink size={16} aria-hidden="true" />Mở {tenNguon.toLocaleLowerCase("vi")}
             </button>
+          )}
+          {v.status === "assigned" && co.giveBack && !!v.missing?.length && (
+            <p className="nv-mu">{chuThieuQuyen(v.missing)}</p>
           )}
           <div className="nv-nut">
             {co.split && (
@@ -368,7 +372,7 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
                 }} />
                 <span>{m.name}</span>
               </label>
-              <span className="nv-sl">{m.left.toLocaleString("vi-VN")} {v.summary.uom}</span>
+              {v.summary.uom !== "dòng" && <span className="nv-sl">{m.left.toLocaleString("vi-VN")} {v.summary.uom}</span>}
             </li>
           ))}
         </ul>

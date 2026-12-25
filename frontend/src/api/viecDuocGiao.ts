@@ -23,6 +23,9 @@ export interface ViecDuocGiao {
     arrivedAt: string | null;
     assignedAt: string | null;
     doneAt: string | null;
+    doneBy?: { id: number; name: string } | null;
+    /** Ô quyền còn thiếu để làm việc này; rỗng = làm được. */
+    missing?: string[];
     dueAt: string | null;
     overdue: boolean;
     summary: { party: string | null; goods: string[]; goodsCount: number; left: number | null; uom: string | null; amount: number | null };

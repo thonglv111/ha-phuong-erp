@@ -20,6 +20,7 @@ const CANH_BAO: Record<CanhBaoNhan, string> = {
   noHead: "Phòng của vai này chưa có trưởng phòng nên người quản lý quy trình đang chia việc. Đặt trưởng phòng ở Phòng ban.",
   assigneeGone: "Người luôn nhận không còn giữ vai này. Chọn lại người nhận.",
   cannotCreate: "Vai này chưa có quyền lập chứng từ. Bật quyền Thêm ở Phòng ban, tab Vai trò & Quyền.",
+  cannotDoOrder: "Vai này chưa đủ quyền làm lệnh. Bật quyền Xem, Thêm và Sửa của Lệnh sản xuất ở Phòng ban, tab Vai trò & Quyền.",
 };
 
 function CanhBao({ d, onMoPhongBan }: { d: DongPhanViec; onMoPhongBan?: () => void }) {
@@ -105,7 +106,8 @@ export function KhoiPhanViec({ pv, vaiId, khoa = false, onMoPhongBan }: {
                     {d.mode === "direct" && <ChonNguoiNhan pv={pv} d={d} vaiId={vaiId} khoa={khoa} />}
                   </div>
                 )}
-                {nhan && vai && !vai.mayCreate.includes(d.type) && !d.canhBao.includes("cannotCreate") && (
+                {nhan && vai && !vai.mayCreate.includes(d.type) && !d.canhBao.includes("cannotCreate")
+                  && !d.canhBao.includes("cannotDoOrder") && (
                   <p className="pv__goi-y">Vai này cần quyền Thêm của màn tương ứng ở bảng phân quyền phía trên.</p>
                 )}
                 {nhan && <CanhBao d={d} />}

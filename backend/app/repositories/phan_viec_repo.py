@@ -502,10 +502,10 @@ class PhanViecRepository:
             .where(User.is_active.is_(True), User.role_id.is_not(None)).order_by(User.name, User.id))]
         return vai, nguoi
 
-    def vai_lap_duoc(self) -> set[tuple[int, str]]:
-        """`{(id vai, module)}` mà vai được lập."""
-        return {(v, m) for v, m in self.db.execute(
-            select(RolePermission.role_id, RolePermission.module_key).where(RolePermission.can_create.is_(True)))}
+    def vai_co_o(self, module: str, o: str) -> set[int]:
+        """Các vai được tick ô `o` của module."""
+        return set(self.db.scalars(select(RolePermission.role_id).where(
+            RolePermission.module_key == module, getattr(RolePermission, f"can_{o}").is_(True))))
 
     # --- lưu cấu hình --------------------------------------------------------------------------
 

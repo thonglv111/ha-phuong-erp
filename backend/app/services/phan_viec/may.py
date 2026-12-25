@@ -251,8 +251,10 @@ class _May:
             mo = v.trang_thai in _DANG_MO
             if mo and con <= 0:
                 xong = self.dong(v, VIEC_XONG)
-                if k.xong_boi_nguoi_bam:
-                    xong["nguoi_xong_id"] = self.actor_id or audit_context.nguoi()
+                # Người xong là người bấm thao tác làm việc hết; không ai bấm thì ghi người đang giữ.
+                boi = self.actor_id or audit_context.nguoi()
+                if boi is not None or k.xong_boi_nguoi_bam:
+                    xong["nguoi_xong_id"] = boi
                 self.ap(v, xong)
                 self.vet(v, "phan_viec_xong", "Không còn gì phải làm")
             elif not mo and con > 0 and sinh:  # mở lại: về đúng người cũ nếu người đó còn nhận được

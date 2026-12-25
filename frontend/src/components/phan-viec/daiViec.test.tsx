@@ -155,3 +155,19 @@ it("chứng từ không ghi ngày chốt thì mốc chỉ nói Chốt đơn, kh�
   await screen.findByText("Phúc");
   expect(moc()[0]).toEqual(["Lan", "Chốt đơn"]);
 });
+
+it("người vừa tự làm xong thì không bị báo, chuỗi chỉ sang bộ phận nhận tiếp", async () => {
+  dung({ status: "done", doneAt: "2026-12-23T03:00:00Z", doneBy: { id: 2, name: "Phúc" } }, false);
+  render(<Thu />);
+  await screen.findByText("Phúc");
+  expect(document.querySelector(".dv__het")).toBeNull();
+  expect(document.querySelector(".is-nay")).toBeNull();
+  expect(moc().at(-1)).toEqual(["Kế hoạch", "Lập lệnh sản xuất"]);
+});
+
+it("người khác đã làm xong trước thì nói rõ ai, lúc nào", async () => {
+  dung({ status: "done", doneAt: "2026-12-23T03:00:00Z", doneBy: { id: 9, name: "Ngô Hồng Phúc" } }, false);
+  render(<Thu />);
+  expect(await screen.findByText("Ngô Hồng Phúc đã làm xong việc này lúc 10:00 23/12/2026. Không cần lập nữa."))
+    .toBeInTheDocument();
+});

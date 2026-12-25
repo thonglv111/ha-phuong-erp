@@ -12,7 +12,8 @@ from app.db import SessionLocal
 from app.models.bai_ghep import BaiGhep, BaiGhepThanhVien
 from app.models.lsx import Lsx
 from app.models.order import STATUS_CANCELLED, Order, OrderLine
-from app.models.phan_viec import CACH_AI_RANH, CACH_MOT_NGUOI, VIEC_CHO, VIEC_DA_GIAO, VIEC_HUY, VIEC_XONG, PhanViecSo
+from app.models.phan_viec import CACH_AI_RANH, CACH_CHIA, CACH_MOT_NGUOI, VIEC_CHO, VIEC_DA_GIAO, VIEC_HUY, VIEC_XONG, PhanViecSo
+from app.models.role import RolePermission
 from app.models.user import User
 from app.repositories.audit_repo import AuditLogRepository
 from app.repositories.document_sequence_repo import DocumentSequenceRepository
@@ -20,7 +21,8 @@ from app.repositories.lsx_repo import LsxRepository
 from app.repositories.rbac_repo import RoleRepository
 from app.services.lsx_giao import LsxGiaoService
 from app.services.lsx_service import LsxService
-from app.services.phan_viec import may
+from app.services.phan_viec import cau_hinh, may, xem, xem_bang
+from app.services.rbac_service import AuthorizationService
 from app.services.sequence_service import SequenceService
 from tests.phan_viec.test_may_viec import _lam, _mot, _nguoi, _nhan, _sua, _viec
 from tests.test_sales_invoices_api import _headers, _sales_order
@@ -206,3 +208,110 @@ def test_huy_don_thi_viec_huy(client):
     _xuong_san_xuat(don)
     _sua(Order, don, status=STATUS_CANCELLED)
     assert _mot(KHAU, don).trang_thai == VIEC_HUY
+
+
+def _quyen(vai: int, **o) -> None:
+    """Đặt lại đúng các ô của vai ở Lệnh sản xuất."""
+    with SessionLocal() as db:
+        cot = {f"can_{k}": k in o for k in ("read", "create", "update", "reassign")}
+        dong = db.scalar(select(RolePermission).where(RolePermission.role_id == vai,
+                                                      RolePermission.module_key == "san_xuat"))
+        if dong is None:
+            db.add(RolePermission(role_id=vai, module_key="san_xuat", scope="all", **cot))
+        else:
+            for k, v in cot.items():
+                setattr(dong, k, v)
+        db.commit()
+
+
+def _quyen_tren_man(viec_id: int, ai: int) -> tuple[bool, bool, list[str]]:
+    """`(nút làm ở ngăn, nút làm ở bảng, ô còn thiếu)`."""
+    with SessionLocal() as db:
+        user, authz = db.get(User, ai), AuthorizationService(RoleRepository(db))
+        the = xem.mot_viec(db, user, authz, viec_id)
+        bang = xem_bang.trang(db, user, authz, cach_xem="mine", vai=None, tim="", khaus=[], qua_han=False,
+                              nguoi=None, sap=None, giam=False, page=1, page_size=25)
+    dong = [r for r in _moi_dict(bang) if r.get("id") == viec_id and "canMake" in r]
+    return the["actions"]["create"], dong[0]["canMake"], the["item"]["missing"]
+
+
+def _moi_dict(x):
+    if isinstance(x, dict):
+        yield x
+        x = list(x.values())
+    if isinstance(x, list):
+        for y in x:
+            yield from _moi_dict(y)
+
+
+def test_con_lenh_chua_phat_thi_doi_o_sua(client):
+    ai, vai = _nguoi("kh1")
+    _nhan("lenh_san_xuat", vai, CACH_AI_RANH)
+    don, _ = _don("Q1")
+    _xuong_san_xuat(don)
+    v = _mot(KHAU, don)
+    _quyen(vai, read=1)
+    _lam(may.nhan, v.id, ai)
+
+    assert _quyen_tren_man(v.id, ai) == (False, False, ["Sửa"])
+    _quyen(vai, read=1, update=1)
+    assert _quyen_tren_man(v.id, ai) == (True, True, [])
+
+
+def test_con_dong_chua_co_lenh_thi_doi_o_them_va_giao_lenh(client):
+    ai, vai = _nguoi("kh1")
+    _nhan("lenh_san_xuat", vai, CACH_AI_RANH)
+    don, _ = _don("Q2")
+    _sua(Order, don, san_xuat_released_at=datetime.now(timezone.utc))  # chưa sinh lệnh
+    v = _mot(KHAU, don)
+    _quyen(vai, read=1, update=1)
+    _lam(may.nhan, v.id, ai)
+
+    assert _quyen_tren_man(v.id, ai) == (False, False, ["Thêm", "Giao lệnh"])
+    _quyen(vai, read=1, create=1, reassign=1)  # nút tạo lệnh cho dòng đơn đòi cả hai
+    assert _quyen_tren_man(v.id, ai) == (True, True, [])
+
+
+def test_vai_nhan_thieu_o_thi_tab_phan_viec_canh_bao(client):
+    _ai, vai = _nguoi("kh1")
+    _nhan("lenh_san_xuat", vai, CACH_AI_RANH)
+
+    def canh_bao() -> list[str]:
+        with SessionLocal() as db:
+            return next(m for m in cau_hinh.nguoi_nhan(db)["modules"] if m["type"] == "lenh_san_xuat")["warnings"]
+
+    _quyen(vai, read=1, create=1)
+    assert "cannotDoOrder" in canh_bao()
+    _quyen(vai, read=1, create=1, update=1)
+    assert canh_bao() == []
+
+
+def test_phat_lenh_cua_nguoi_thu_nhat_chi_viec_nguoi_do_xong(client):
+    vai, a, b = _ke_hoach("kh1", "kh2")
+    _nhan("lenh_san_xuat", vai)
+    don, _ = _don("Q3", so_dong=2)
+    mot, hai = _xuong_san_xuat(don)
+    _giao_o_man_lenh(a, lsx_ids=[mot])
+    _giao_o_man_lenh(b, lsx_ids=[hai])
+
+    _phat(client, mot)
+    assert {v.nguoi_id: v.trang_thai for v in _viec(KHAU, don)} == {a: VIEC_XONG, b: VIEC_DA_GIAO}
+
+    r = client.delete(f"/api/xep-lich/phat-hanh/{mot}?ly_do=thiếu khổ", headers=_headers(client))
+    assert r.status_code == 200, r.text
+    _sua(Lsx, mot, trang_thai="nhap")  # kéo hẳn về Nháp
+    ds = _viec(KHAU, don)
+    assert len(ds) == 2 and {v.nguoi_id: v.trang_thai for v in ds} == {a: VIEC_DA_GIAO, b: VIEC_DA_GIAO}
+
+
+def test_tra_lai_thi_lan_dong_bo_sau_khong_gan_lai_nguoi_cu(client):
+    vai, a = _ke_hoach("kh1")
+    _nhan("lenh_san_xuat", vai, CACH_CHIA)
+    don, _ = _don("Q4")
+    lsx, = _xuong_san_xuat(don)
+    v = _mot(KHAU, don)
+    _giao_o_man_lenh(a, lsx_ids=[lsx])
+    _lam(may.tra_lai, v.id, a, "Đang kẹt việc khác")
+
+    _sua(Lsx, lsx, trang_thai="san_sang")  # một lần lưu nữa, máy đo lại
+    assert (_phu_trach(lsx), _mot(KHAU, don).nguoi_id) == (None, None)

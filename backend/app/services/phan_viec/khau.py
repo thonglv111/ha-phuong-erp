@@ -17,6 +17,7 @@ from types import SimpleNamespace
 from sqlalchemy.orm import Session
 
 from ...models.order import STATUS_ORDERED
+from ...models.phan_viec import PhanViec
 from ...models.purchase import PR_APPROVED, PR_PARTIALLY_RECEIVED, PR_PURCHASED, PR_RECEIVED
 from ...models.quotation import STATUS_ACCEPTED
 from ...models.stock_request import REQUEST_FULFILLABLE
@@ -66,6 +67,11 @@ class Khau:
     #: Thao tác trên `module_dich` người làm phải có đủ thì nút làm mới hiện: màn lập đòi gì khai nấy.
     #: Trống là khâu chưa nối màn lập điền sẵn.
     quyen_lap: tuple[str, ...] = ()
+    #: `(db, việc) -> {id việc: ô cần thêm ngoài quyen_lap}`: khâu mà ô cần có tùy phần còn lại của từng việc.
+    quyen_theo_viec: Callable[[Session, Sequence[PhanViec]], dict[int, tuple[str, ...]]] | None = None
+    #: Vai được chọn nhận việc phải có đủ các ô này, thiếu thì tab Phân việc cảnh báo bằng mã `canh_bao_vai`.
+    quyen_vai: tuple[str, ...] = ("create",)
+    canh_bao_vai: str = "cannotCreate"
 
 
 def _theo_dong(ids: Sequence[int], dong: dict[int, dict[int, float]], tien: dict[int, int] | None = None,
@@ -125,6 +131,29 @@ def _ghi_nguoi_lam_lenh(db: Session, don_id: int, dong_ids: list[int] | None, ng
     if lsx_ids:
         LsxGiaoService(LsxService(db, repo, AuditLogRepository(db), SequenceService(
             DocumentSequenceRepository(db)))).dat_phu_trach(lsx_ids, nguoi_id, boi_id)
+
+
+def _quyen_lam_lenh(db: Session, ds: Sequence[PhanViec]) -> dict[int, tuple[str, ...]]:
+    """Còn dòng chưa có lệnh thì phải tạo được (nút tạo lệnh cho dòng đơn đòi Thêm và Giao lệnh); còn lệnh
+    chưa phát thì phải sửa được lệnh."""
+    from ...repositories.lsx_repo import LsxRepository
+
+    repo = LsxRepository(db)
+    ids = sorted({v.nguon_id for v in ds})
+    chua_xuong: dict[int, set[int]] = {}
+    for x in repo.lenh_chua_xuong_cua_don(ids):
+        chua_xuong.setdefault(x.order_id, set()).add(x.order_line_id)
+    dong_ids = [ln.id for o in PhanViecRepository(db).don_ban(ids) for ln in o.lines]
+    chua_co: dict[int, set[int]] = {}
+    for order_id, line_id in repo.dong_don_trong_pham_vi(dong_ids, owner_ids=None):
+        chua_co.setdefault(order_id, set()).add(line_id)
+
+    def cua(v: PhanViec, dong: dict[int, set[int]]) -> bool:
+        co = dong.get(v.nguon_id, set())
+        return bool(co & set(v.dong_ids) if v.dong_ids else co)
+
+    return {v.id: (*(("create", "reassign") if cua(v, chua_co) else ()),
+                   *(("update",) if cua(v, chua_xuong) else ())) for v in ds}
 
 
 def _phieu_giao(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
@@ -289,7 +318,8 @@ KHAU: tuple[Khau, ...] = (
     Khau("lap_lenh_sx", "Lập lệnh sản xuất", "don_hang_ban", "lenh_san_xuat", "san_xuat", _lenh_sx,
          khi="Khi đơn bán đã chuyển sang sản xuất còn dòng chưa có lệnh hoặc lệnh chưa phát xuống xưởng",
          tach_dong=True, nguoi_theo_dong=_nguoi_lam_lenh, ghi_nguoi=_ghi_nguoi_lam_lenh,
-         xong_boi_nguoi_bam=True, bao_sau=True, quyen_lap=("read",)),
+         xong_boi_nguoi_bam=True, bao_sau=True, quyen_lap=("read",), quyen_theo_viec=_quyen_lam_lenh,
+         quyen_vai=("read", "create", "update"), canh_bao_vai="cannotDoOrder"),
     # Gói G: Phiếu giao hàng thành phân hệ riêng thì đổi `module_dich` của khâu này sang module mới.
     # `giao_hang` đang tắt ở cả hai bản nên hiện khâu này không sinh việc trên máy thật.
     Khau("lap_phieu_giao", "Lập phiếu giao hàng", "don_hang_ban", "phieu_giao_hang", "giao_hang", _phieu_giao,

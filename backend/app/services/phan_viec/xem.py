@@ -82,6 +82,26 @@ def _cac_khau(cho_khau: str | None = None) -> list[str]:
 # --- thẻ việc ------------------------------------------------------------------------------------
 
 
+#: Chữ của từng ô trên bảng Vai trò & Quyền.
+_TEN_O = {"read": "Xem", "create": "Thêm", "update": "Sửa", "reassign": "Giao lệnh"}
+
+
+def _thieu_quyen(db: Session, user: User, authz: AuthorizationService,
+                 ds: list[PhanViec]) -> dict[int, list[str]]:
+    """Ô còn thiếu để làm từng việc. Ngăn việc và bảng cùng đọc một chỗ này."""
+    them: dict[int, tuple[str, ...]] = {}
+    for khoa in {v.khau for v in ds}:
+        k = khau_theo_khoa(khoa)
+        if k.quyen_theo_viec:
+            them.update(k.quyen_theo_viec(db, [v for v in ds if v.khau == khoa]))
+    ra = {}
+    for v in ds:
+        k = khau_theo_khoa(v.khau)
+        ra[v.id] = [_TEN_O.get(q, q) for q in (*k.quyen_lap, *them.get(v.id, ()))
+                    if not authz.can(user, k.module_dich, q)]
+    return ra
+
+
 def _the(db: Session, user: User, authz: AuthorizationService, ds: list[PhanViec]) -> list[dict]:
     repo = PhanViecRepository(db)
     if not ds:
@@ -92,7 +112,9 @@ def _the(db: Session, user: User, authz: AuthorizationService, ds: list[PhanViec
         ben_hang[loai] = repo.ben_va_hang(loai, sorted({v.nguon_id for v in ds if v.loai_nguon == loai}))
     nhap = {dich: repo.phieu_nhap(dich, sorted({v.nguon_id for v in ds if v.loai_dich == dich}))
             for dich in sorted({v.loai_dich for v in ds})}
-    ten = repo.ten_nguoi(sorted({i for v in ds for i in (v.nguoi_id, v.nguoi_giao_id) if i is not None}))
+    ten = repo.ten_nguoi(sorted({i for v in ds for i in (v.nguoi_id, v.nguoi_giao_id, v.nguoi_xong_id)
+                                 if i is not None}))
+    thieu = _thieu_quyen(db, user, authz, ds)
     vai = repo.ten_vai(sorted({v.vai_id for v in ds if v.vai_id is not None}))
     luc = datetime.now(timezone.utc)
     # Yêu cầu kho: nút làm phải nói nhập hay xuất.
@@ -132,7 +154,8 @@ def _the(db: Session, user: User, authz: AuthorizationService, ds: list[PhanViec
             "downstream": None if v.phieu_id is None else {"type": v.phieu_loai, "id": v.phieu_id},
             "lineIds": v.dong_ids, "splitLines": k.tach_dong,
             "arrivedAt": _iso(v.den_luc), "assignedAt": _iso(v.giao_luc), "updatedAt": _iso(v.sua_luc),
-            "doneAt": _iso(v.xong_luc), "dueAt": han,
+            "doneAt": _iso(v.xong_luc), "doneBy": nguoi(v.nguoi_xong_id), "dueAt": han,
+            "missing": thieu[v.id] if v.trang_thai in _MO else [],
             "overdue": v.trang_thai in _MO and han is not None and datetime.fromisoformat(han) <= luc,
             "note": v.ghi_chu,
             "summary": {
@@ -231,14 +254,15 @@ def mot_viec(db: Session, user: User, authz: AuthorizationService, viec_id: int)
     la_chia = v.vai_id in cho.chia
     cua_toi = v.trang_thai == VIEC_DA_GIAO and v.nguoi_id == user.id
     cho_nhan = v.trang_thai == VIEC_CHO
+    item = _the(db, user, authz, [v])[0]
     return {
-        "item": _the(db, user, authz, [v])[0],
+        "item": item,
         "sourceStatus": repo.trang_thai_nguon(v.loai_nguon, v.nguon_id),
         "lines": mon,
         "history": _lich_su(db, v.id),
         "actions": {
             "create": (cua_toi or (cho_nhan and la_chia))
-            and all(authz.can(user, k.module_dich, q) for q in k.quyen_lap),
+            and not item["missing"],
             "giveBack": cua_toi,
             "dispatch": mo and la_chia,
             "selfAssign": cho_nhan and la_chia,

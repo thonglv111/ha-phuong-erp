@@ -87,8 +87,7 @@ def _the_bang(db: Session, user: User, authz: AuthorizationService, ds: list[Pha
         t["due"] = h.isoformat() if h else None
         t["late"] = v.trang_thai in xem._MO and h is not None and h <= luc
         t["returnedBy"] = ai.get(v.id)
-        k = khau_theo_khoa(v.khau)
-        t["canMake"] = all(authz.can(user, k.module_dich, q) for q in k.quyen_lap)
+        t["canMake"] = not t["missing"]
     return the
 
 

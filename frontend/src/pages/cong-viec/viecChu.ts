@@ -61,7 +61,8 @@ export function chuHang(v: TheViec): { ten: string; sl: string; da: string; con:
   const s = v.summary;
   const dau = s.goods[0] ?? "";
   const ten = s.goodsCount > 1 ? `${dau} và ${s.goodsCount - 1} món nữa` : dau;
-  const coSo = s.left !== null && !!s.uom;
+  // Khâu đếm theo dòng: tên đã nói "và n món nữa", nhắc số dòng là nói hai lần.
+  const coSo = s.left !== null && !!s.uom && s.uom !== "dòng";
   if (coSo && (s.done ?? 0) > 0) {
     return { ten, sl: "", da: `Đã làm ${soVN(s.done)} ${s.uom}`, con: `Còn ${soVN(s.left)} ${s.uom}` };
   }
@@ -76,3 +77,6 @@ export function moDich(v: TheViec): ChoToi | null {
   if (man && !man.params.deLam) return { nav: man.nav, params: {} };
   return moNguon(v.source);
 }
+
+export const chuThieuQuyen = (thieu: string[] | undefined) =>
+  thieu?.length ? `Bạn chưa làm được vì thiếu quyền ${thieu.join(" và ")}` : "Bạn chưa có quyền lập chứng từ này";
