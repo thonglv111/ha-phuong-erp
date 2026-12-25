@@ -56,8 +56,12 @@ def test_chi_tiet_thieu_xem_tien_khong_co_so_tien_nao(client, h):
 
 
 def test_tick_tung_mon_da_len_xe(client, h):
-    _kh, _o, _lid, p = _mot(client, h)
+    _kh, o, _lid, p = _mot(client, h)
     dong = p["dong"][0]["id"]
+    # Kho chưa xuất thì chưa có gì để lên xe.
+    r = client.post(f"{GOC}/{p['id']}/len-xe", headers=h, json={"dong_id": dong, "len_xe": True})
+    assert r.status_code == 400 and r.json()["detail"] == "Kho chưa xuất hàng của phiếu này nên chưa tick lên xe được."
+    _xuat(client, h, p, (o, 10))
     r = client.post(f"{GOC}/{p['id']}/len-xe", headers=h, json={"dong_id": dong, "len_xe": True})
     assert r.status_code == 200, r.text
     assert r.json()["dong"][0]["gio_len_xe"] and r.json()["ban_sua"] == p["ban_sua"]

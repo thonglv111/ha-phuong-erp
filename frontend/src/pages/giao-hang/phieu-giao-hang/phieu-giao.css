@@ -130,7 +130,15 @@ textarea.pgh-o { resize: vertical; }
 .pgh-bang-lap th, .pgh-bang-lap td { padding: 6px 8px; border-bottom: 1px solid var(--rule-soft); vertical-align: middle; }
 .pgh-bang-lap tbody tr:last-child td { border-bottom: 0; }
 .pgh-bang-lap .n { text-align: right; font-variant-numeric: tabular-nums; }
-.pgh-c-ton { min-width: 150px; }
+.pgh-lap .pgh-bang-lap th, .pgh-lap .pgh-bang-lap td { padding-left: 6px; padding-right: 6px; }
+.pgh-c-ton { width: 1%; }
+.pgh-bat-buoc { color: var(--danger, #dc2626); }
+.pgh-bang-lap td .pgh-ton { width: 130px; }
+.pgh-ten-mon { display: block; min-width: 180px; }
+.pgh-noi-khac, .pgh-da-bo { display: flex; font-size: 12px; color: var(--ink); }
+.pgh-noi-khac { flex-direction: column; align-items: flex-start; gap: 2px; }
+.pgh-da-bo { align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--rule-soft); border-radius: 10px; }
+.pgh-da-bo__ds { display: flex; flex-direction: column; gap: 2px; }
 .pgh-gon { white-space: nowrap; }
 .pgh-ton { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
 .pgh-ton__chu { display: flex; justify-content: space-between; gap: 8px; color: var(--ash); white-space: nowrap; }
@@ -153,6 +161,10 @@ textarea.pgh-o { resize: vertical; }
   .pgh-lap .pgh-ngan__than { grid-template-columns: minmax(0, 1fr); }
   .pgh-lap .pgh-o { min-height: 44px; font-size: 16px; }
   .pgh-lap .pgh-o--so { width: 100%; }
+  /* Luật ô tick của điện thoại ép 24x24 làm công tắc chỉ còn núm tròn. */
+  .shell__content .pgh-gat input[type="checkbox"], .pgh-lap .pgh-gat input[type="checkbox"] { flex: none; width: 34px; height: 20px; min-width: 34px; min-height: 20px; }
+  /* Thẻ đơn trong hộp Lấy từ đơn bán: tên khách chữ thường. */
+  :root:root:root .pgh-hop.pgh-hop[data-the][data-the] > tbody > tr > td[data-vai] { font-weight: 400; }
   .pgh-quet { width: 100%; margin-left: 0; }
   .pgh-lap .kt-ngan__chan .kt-ngan__xt, .pgh-lap .pgh-kbd { display: none; }
   .pgh-lap .kt-ngan__chan { flex-wrap: nowrap; }

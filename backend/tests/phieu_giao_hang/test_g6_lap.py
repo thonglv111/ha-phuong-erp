@@ -50,3 +50,10 @@ def test_dong_de_nghi_kho_ghi_so_don_cua_no(client, h):
     assert r.status_code == 200, r.text
     so = {x["order_id"]: x["order_no"] for x in p["dong"]}
     assert [(ln["sl_de_nghi"], ln["don_ban_ma"]) for ln in r.json()["lines"]] == [(50, so[a]), (10, so[b])]
+
+
+def test_hang_cua_don_kem_noi_giao_cua_tung_don(client, h):
+    kh = _khach()
+    a, _la = _don(kh, ("Hop", 10, None))
+    (dong,) = _hang_don(client, h, a)
+    assert dong["dia_chi_giao"] and {"nguoi_nhan", "sdt_nguoi_nhan"} <= set(dong)

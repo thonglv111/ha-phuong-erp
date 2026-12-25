@@ -87,6 +87,14 @@ describe("NganPhieu", () => {
     expect(screen.queryByRole("button", { name: "Lập hóa đơn" })).not.toBeInTheDocument();
   });
 
+  it("điện thoại: kho chưa xuất hàng thì không có ô Đã lên xe", async () => {
+    giaDienThoai();
+    goi.chiTiet.mockImplementation(async () => ({ ...chiTietMau(), trang_thai_hien: "cho_kho" }));
+    mo();
+    expect(await screen.findByText("Hộp giấy 11")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /Đã lên xe/ })).not.toBeInTheDocument();
+  });
+
   it("điện thoại: tick một món đã lên xe thì gửi đúng dòng", async () => {
     giaDienThoai();
     mo();
