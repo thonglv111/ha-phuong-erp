@@ -144,9 +144,10 @@ export function NganViec({
                 <button
                   type="button"
                   className={`btn btn--secondary${viec.number ? " ht-doc__mo" : ""}`}
+                  title="Mở chứng từ"
                   onClick={moChungTu}
                 >
-                  <ExternalLink size={16} aria-hidden="true" />Mở chứng từ
+                  <ExternalLink size={16} aria-hidden="true" /><span className="ht-chu-mo">Mở chứng từ</span>
                 </button>
               )}
               {onDoiDoc && <NutDoiDoc chuaDoc={!!dong.unread} onClick={onDoiDoc} />}
@@ -161,8 +162,8 @@ export function NganViec({
 function NutDoiDoc({ chuaDoc, onClick }: { chuaDoc: boolean; onClick: () => void }) {
   const Hinh = chuaDoc ? MailOpen : Mail;
   return (
-    <button type="button" className="btn btn--secondary" onClick={onClick}>
-      <Hinh size={16} aria-hidden="true" />{chuDoiDoc({ unread: chuaDoc })}
+    <button type="button" className="btn btn--secondary" title={chuDoiDoc({ unread: chuaDoc })} onClick={onClick}>
+      <Hinh size={16} aria-hidden="true" /><span className="ht-chu-doc">{chuDoiDoc({ unread: chuaDoc })}</span>
     </button>
   );
 }

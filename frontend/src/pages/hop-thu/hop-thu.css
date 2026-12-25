@@ -228,3 +228,22 @@ a.ht-dong__than { color: inherit; text-decoration: none; }
     .ht-doc .dy-quyet__chu:is(:focus, :not(:placeholder-shown)) { height: 88px; }
   }
 }
+
+/* Chân màn đọc một hàng: chỗ hẹp thì "Đánh dấu chưa đọc", rồi "Mở chứng từ" chỉ còn biểu tượng
+   (chữ vẫn nằm đó cho trình đọc màn hình, rê chuột có chú thích). Điện thoại giữ nguyên. */
+@media (min-width: 768px) {
+  .ht-doc .dy-quyet__hang { container: chan-doc / inline-size; }
+  .ht-doc .dy-quyet__truoc { flex-wrap: nowrap; }
+  @container chan-doc (max-width: 860px) {
+    .ht-doc .ht-chu-doc { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
+  @container chan-doc (max-width: 730px) {
+    .ht-doc .ht-chu-mo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
+}
+
+/* Thông báo nổi ở Hộp thư: góc dưới trái, không đè tiêu đề và số tiền của ngăn đọc. */
+body:has(.ht) .apx-toastwrap { top: auto !important; bottom: 16px !important; right: auto !important; left: 16px !important; }
+@media (max-width: 768px) {
+  body:has(.ht) .apx-toastwrap { bottom: 200px !important; right: 12px !important; left: 12px !important; }
+}

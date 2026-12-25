@@ -1900,7 +1900,7 @@ export function AppShell() {
                 onClick={() => { t.bam?.(); setToasts((prev) => prev.filter((x) => x.id !== t.id)); }}
                 style={{
                   padding: "10px 14px", borderRadius: 10, cursor: "pointer",
-                  color: "#fff", fontSize: 13, fontWeight: 500, lineHeight: 1.35,
+                  color: "#fff", fontSize: 13, fontWeight: 400, lineHeight: 1.35,
                   boxShadow: "0 10px 28px rgba(0,0,0,.28)",
                   background:
                     t.tone === "ok" ? "#1f8a52" : t.tone === "warn" ? "#b4432b" : "#2b6cb0",
