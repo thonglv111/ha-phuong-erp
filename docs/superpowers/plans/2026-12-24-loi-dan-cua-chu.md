@@ -21,14 +21,14 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | 5 | Công việc, Việc của tôi và việc theo vai làm cho xong hết, rồi ẩn phần Trưởng phòng chia việc | I, J | | |
 | 6 | Tab Quy trình trong ngăn chứng từ | K | | |
 | 7 | Không có tab Chứng từ và tab Bình luận | K, G | | |
-| 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | | |
+| 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | | Tự bấm 26/12: gửi và trả lại Báo giá đạt; còn Đơn mua hàng |
 | 9 | Bỏ màn Đơn mua hàng ở phân hệ Kế toán | D | | |
 | 10 | Nghỉ phép, xin hủy phép, tăng ca, đi muộn về sớm, chỉnh công, máy chấm công, hồ sơ, tạm ứng nối vào quy trình duyệt | E, F | Tự bấm 25/12: tạm ứng đạt (tự gửi, lập hộ, từ chối); còn sửa tên phiếu Lương đợt 1 | |
 | 11 | Phiếu giao hàng là module riêng, gộp nhiều đơn cùng khách | G | | |
 | 12 | Lập hóa đơn từ phiếu giao hàng | G | | |
 | 13 | In từ phiếu giao hàng, chọn một trong hai mẫu | G | | |
 | 14 | Trợ lý bấm Xuất hàng bằng ô quyền riêng; Kinh doanh chỉ thao tác đơn nháp | G, H | | |
-| 15 | In Hà Phương không cho tồn kho âm | G, H | | |
+| 15 | In Hà Phương không cho tồn kho âm | G, H | | Tự bấm 26/12: đơn thương mại xuất quá tồn bị chặn; còn đơn sản xuất, hai người xuất cùng lúc |
 | 16 | Giao diện dễ dùng, dễ hiểu, sát qt-mold, module đặt đúng chỗ trên thanh bên | mọi gói | | |
 | 17 | Kiểm và sửa lại ma trận phân quyền sau khi xong hết | H | | |
 | 18 | Tài liệu hướng dẫn khớp với phần mềm mới | H | | |
@@ -95,3 +95,7 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
   đã thêm mục 2.2 và 4.2 ngày 25/12.
 - Chờ chủ cho phép: đẩy lên, kể cả bản sửa CI `dec7a228` của Hà Phương; bật ô Xuất hàng cho vai Trợ lý trên bản thử.
 - 25/12, chủ dặn: "phần nhập PO không phải bắt buộc nữa nhé". Chốt đơn hàng bán không đòi số PO khách, cả hai bản; ngày giao cam kết vẫn bắt buộc.
+- Trước khi đưa bản mới lên Hà Phương: chạy câu chỉ đọc `SELECT code FROM purchase_requests WHERE status='pending_approval'`; đơn mua nào còn chờ thì người mua phải vào bấm
+  Chốt đơn, phần mềm không tự chốt.
+- G8: hộp Xuất hàng của Hà Phương điền sẵn số quá tồn, không hiện tồn, bấm xuất thì sinh yêu cầu treo ở kho. Phiếu giao hàng thay hộp này phải hiện tồn và chặn trước khi
+  tạo yêu cầu.
