@@ -1,5 +1,5 @@
 // Ảnh mục "Bật duyệt cho Đơn mua hàng" (bản Hà Phương): qt-mua-luong, qt-mua-don.
-// Chạy trên dữ liệu thử, đúng thứ tự: VAI=quan-tri (thêm một bước vào luồng Đơn mua hàng rồi LƯU),
+// Chạy trên dữ liệu thử, đúng thứ tự: VAI=quan-tri (bật duyệt luồng Đơn mua hàng đang chưa có bước rồi LƯU),
 // sau đó VAI=mua (đăng nhập nhân viên mua hàng, cần một đơn mua còn Nháp, số ở biến DON).
 
 export default async ({ page, chup, khoanh, mo }) => {
@@ -10,8 +10,8 @@ export default async ({ page, chup, khoanh, mo }) => {
     await mo("quy-trinh-duyet");
     await m.getByText("Cập nhật hồ sơ", { exact: true }).waitFor({ timeout: 120000 });
     await m.getByText("Đơn mua hàng", { exact: true }).last().click();
-    await m.getByRole("button", { name: "Thêm vào đây" }).first().click({ timeout: 60000 });
-    await page.getByRole("menuitem", { name: /^Bước duyệt/ }).or(page.getByRole("button", { name: /^Bước duyệt/ })).first().click();
+    // Luồng chưa có bước: gạt công tắc sang bật là phần mềm thêm Bước 1 và mở sẵn ngăn.
+    await m.getByRole("switch").first().or(m.getByRole("checkbox").first()).first().click({ timeout: 60000 });
     await m.getByLabel("Người duyệt", { exact: true }).click();
     await page.getByRole("option", { name: "Người giữ vai trò" }).click();
     await m.getByLabel("Vai trò", { exact: true }).click();
@@ -27,7 +27,7 @@ export default async ({ page, chup, khoanh, mo }) => {
     const luu = await m.getByRole("button", { name: "Lưu luồng" }).boundingBox();
     await chup("qt-mua-luong", { x: b.x, y: b.y, width: page.viewportSize().width - b.x, height: luu.y + luu.height + 14 - b.y });
     await m.getByRole("button", { name: "Lưu luồng" }).click();
-    await m.getByText(/Bản 2 dùng từ/).waitFor({ timeout: 30000 });
+    await m.getByText(/Bản \d+ dùng từ/).waitFor({ timeout: 30000 });
   }
   if (process.env.VAI === "mua") {
     const so = process.env.DON;

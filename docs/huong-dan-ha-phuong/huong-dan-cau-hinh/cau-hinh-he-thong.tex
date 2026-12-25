@@ -465,7 +465,8 @@ Với \oo{Đơn mua hàng}, chưa có bước nào thì không cần duyệt. Mu
 \rong[0.9\linewidth]{qt-luong.png}
 
 \begin{itemize}
-\item \so{1} \oo{Cần duyệt}: gạt tắt thì loại chứng từ này không phải duyệt nữa.
+\item \so{1} \oo{Cần duyệt}: gạt tắt thì loại chứng từ này không phải duyệt nữa. Luồng chưa có bước thì công tắc tắt và
+ghi \oo{Không cần duyệt}; gạt bật là phần mềm thêm sẵn \oo{Bước 1}. Bỏ hết bước rồi \oo{Lưu luồng} thì phần mềm hỏi lại.
 \item \so{2} \oo{Theo điều kiện}: khối chia nhánh. Bấm vào để sửa điều kiện (mục \ref{quy-trinh-duyet-nhanh}).
 \item \so{3} Một bước duyệt. Bấm vào để chọn người duyệt (mục \ref{quy-trinh-duyet-buoc}).
 \item \so{4} Dấu cộng \oo{Thêm vào đây}: chèn \oo{Bước duyệt}, \oo{Điều kiện} hoặc \oo{Song song} vào đúng chỗ đó.
@@ -643,7 +644,7 @@ Duyệt xong, người lập thấy báo giá đã duyệt và gửi cho khách 
 
 \begin{enumerate}
 \item Ở danh sách luồng, bấm \oo{Đơn mua hàng}.
-\item Bấm dấu cộng trên đường nối, chọn \oo{Bước duyệt}.
+\item Gạt công tắc \oo{Không cần duyệt} sang bật. \oo{Bước 1} hiện ra, ngăn bên phải mở sẵn.
 \item Chọn người duyệt (mục \ref{quy-trinh-duyet-buoc}) và đặt \oo{Tên bước}.
 \item Bấm \oo{Lưu luồng}.
 \end{enumerate}
@@ -652,7 +653,7 @@ Ví dụ: kế toán duyệt đơn mua.
 
 \rong[0.8\linewidth]{qt-mua-luong.png}
 
-\so{1} Bước vừa thêm. \so{2} \oo{Người duyệt}: chọn \oo{Người giữ vai trò}, rồi chọn \q{Kế toán tổng hợp (Kế toán)}.
+\so{1} Bước vừa thêm. \so{2} \oo{Người duyệt}: để \oo{Người giữ vai trò}, rồi chọn \q{Kế toán tổng hợp (Kế toán)}.
 \so{3} \oo{Lưu luồng}.
 
 Từ lúc lưu, nút \oo{Chốt đơn} trên đơn mua còn nháp đổi thành \oo{Gửi duyệt}. Gửi xong đơn ghi đang chờ ai, người
@@ -667,7 +668,9 @@ Người duyệt vào \duong{Tổng quan > Công việc}, tab \oo{Duyệt}. Duy�
 
 \begin{itemize}
 \item Muốn tắt: gạt tắt \oo{Cần duyệt} ở đầu luồng rồi \oo{Lưu luồng}.
-\item Muốn duyệt theo số tiền, ví dụ đơn lớn phải thêm giám đốc: chia nhánh theo mốc (mục \ref{quy-trinh-duyet-moc}).
+\item Muốn đơn lớn phải thêm giám đốc: bấm dấu cộng phía trên bước vừa tạo, chọn \oo{Điều kiện}; chia theo mốc trường
+\oo{Tổng tiền} (mục \ref{quy-trinh-duyet-moc}); rồi bấm dấu cộng ở nhánh \oo{Từ} mốc \oo{trở lên}, thêm
+\oo{Bước duyệt} cho giám đốc.
 \item Đơn đã gửi trước khi sửa vẫn đi luồng cũ (mục \ref{quy-trinh-duyet-luu}).
 \end{itemize}
 
