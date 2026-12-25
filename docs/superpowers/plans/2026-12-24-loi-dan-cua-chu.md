@@ -14,14 +14,14 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | # | Mục tiêu | Gói | SVN | HP |
 | --- | --- | --- | --- | --- |
 | 1 | Quy trình duyệt tự cấu hình trên màn, không còn viết cứng ai duyệt | A, B, D, E, F | | |
-| 1b | Đặt điều kiện rẽ nhánh trên màn như qt-mold: chia theo mốc và tự đặt điều kiện, đủ phép so, rồi chứng từ thật đi đúng nhánh | A, B | Tự bấm 25/12: tự đặt điều kiện, chia theo mốc, Thử với chứng từ đều đạt | Tự bấm 26/12: tự đặt điều kiện, chia theo mốc rồi gửi đơn mua thật đi đúng nhánh đều đạt |
-| 2 | Bước duyệt chọn được theo vai, và thiết lập được tổ trưởng chỉ duyệt tổ mình | A, B | Tự bấm 25/12: đạt | |
+| 1b | Đặt điều kiện rẽ nhánh trên màn như qt-mold: chia theo mốc và tự đặt điều kiện, đủ phép so, rồi chứng từ thật đi đúng nhánh | A, B | Đạt. Tự bấm 25/12: tự đặt điều kiện, chia theo mốc, Thử với chứng từ | Đạt. Tự bấm 26/12: tự đặt điều kiện, chia theo mốc rồi gửi đơn mua thật đi đúng nhánh |
+| 2 | Bước duyệt chọn được theo vai, và thiết lập được tổ trưởng chỉ duyệt tổ mình | A, B | Đạt. Tự bấm 25/12 | Đạt. Tự bấm 26/12: đặt vai Tổ trưởng SX, Đúng phòng mình; đơn của thợ Tổ In chỉ tới tổ trưởng In, tổ trưởng Bế không thấy |
 | 3 | Hộp thư: một chỗ nhận mọi thông báo | C | | |
 | 4 | Công việc, tab Duyệt: một chỗ duyệt mọi loại đơn | C | | |
 | 5 | Công việc, Việc của tôi và việc theo vai làm cho xong hết, rồi ẩn phần Trưởng phòng chia việc | I, J | Tự bấm tới 26/12: đủ mười khâu đạt, phần chia việc đã ẩn | |
 | 6 | Tab Quy trình trong ngăn chứng từ | K | | |
 | 7 | Không có tab Chứng từ và tab Bình luận | K, G | | |
-| 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | | Tự bấm 26/12: Báo giá và Đơn mua hàng (bật duyệt trên màn) gửi, trả lại, gửi lại, duyệt đều đạt; còn sửa chỗ bấm mã đơn mua ở Công việc chưa mở ngăn, cả hai bản |
+| 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | | Tự bấm 26/12: Báo giá và Đơn mua hàng (bật duyệt trên màn) gửi, trả lại, gửi lại, duyệt, bấm mã đơn mua ở Công việc mở đúng ngăn, đều đạt |
 | 9 | Bỏ màn Đơn mua hàng ở phân hệ Kế toán | D | | Tự bấm 26/12: thanh bên Kế toán không còn mục này |
 | 10 | Nghỉ phép, xin hủy phép, tăng ca, đi muộn về sớm, chỉnh công, máy chấm công, hồ sơ, tạm ứng nối vào quy trình duyệt | E, F | Tự bấm 25/12 và 26/12: tạm ứng, lương đợt 1, tăng ca, xin hủy tăng ca, đi muộn về sớm, nghỉ phép, xin hủy phép, cập nhật hồ sơ, máy chấm công, chỉnh công đều đạt | Tự bấm 26/12: cập nhật hồ sơ đạt, kể cả người được ủy quyền duyệt thay; các đơn khác không cài |
 | 11 | Phiếu giao hàng là module riêng, gộp nhiều đơn cùng khách | G | Tự bấm tới 26/12: lập phiếu gộp hai đơn, lập từ đơn bán, kho xuất, khách trả, hủy, đi qua quy trình duyệt (gửi, trả lại, gửi lại, duyệt, rút) đều đạt | |
