@@ -10,6 +10,7 @@ from sqlalchemy import delete, event, select
 
 from app import db_migrations, phan_he
 from app.db import SessionLocal, engine
+from app.models.audit import AuditLog
 from app.models.duyet import DuyetLuong, DuyetLuongBan, DuyetLuot, DuyetViec
 from app.models.employee import Employee
 from app.models.payroll import PayrollPeriod, SalaryAdvance
@@ -21,6 +22,8 @@ from app.repositories.rbac_repo import DepartmentRepository, RoleRepository
 from app.repositories.user_repo import UserRepository
 from app.security import hash_password
 from app.services.duyet import dang_ky, luong_ban_dau, may
+from app.services.duyet.dang_ky import LoiDuyet
+from app.services.duyet.so_do import chuan_hoa
 from app.services.rbac_service import AuthorizationService
 from tests.test_quotation_approval import _h
 
@@ -43,7 +46,7 @@ def _bo_luong_va_quyen_duyet() -> None:
         db.commit()
 
 
-def _to_chuc() -> dict[str, int]:
+def _to_chuc(*, truong_co_o: bool = True) -> dict[str, int]:
     """Giám đốc > Sản xuất > Tổ In, Tổ Bế. `gd` xem và sửa lương được, `nhansu` thì không."""
     with SessionLocal() as db:
         phong_kho, vai_kho, nguoi_kho = DepartmentRepository(db), RoleRepository(db), UserRepository(db)
@@ -58,7 +61,7 @@ def _to_chuc() -> dict[str, int]:
                                     ("tt", "department", False), ("nv", None, False)):
             v = vai_kho.create(name=f"F2 {ten}", department_id=goc.id)
             vai[ten] = v.id
-            if not pham_vi:
+            if not pham_vi or (ten == "tt" and not truong_co_o):
                 continue
             vai_kho.set_permission(role_id=v.id, module_key="luong", can_read=True, can_create=True,
                                    scope=pham_vi, can_approve=True)
@@ -142,9 +145,32 @@ def _dang_nhap(client, ten: str) -> dict:
     return _h(r.json()["access_token"])
 
 
-def _dung(client) -> dict[str, int]:
+def _dung(client, **kw) -> dict[str, int]:
     _bo_luong_va_quyen_duyet()
-    return _to_chuc()
+    return _to_chuc(**kw)
+
+
+@pytest.mark.parametrize("loai", list(LOAI))
+def test_truong_don_vi_khong_co_o_thi_khong_giu_viec(client, loai):
+    nguoi = _dung(client, truong_co_o=False)
+    ma = _phieu_cho(loai, nguoi["tho_in"])
+    truoc = _duyet_cu(loai, nguoi["tho_in"])
+    assert nguoi["totruong"] not in truoc
+    _nang_cap()
+    assert _dang_giu(loai, ma) == truoc
+
+
+@pytest.mark.parametrize("loai", list(LOAI))
+def test_chua_vai_nao_co_o_thi_truong_don_vi_duyet(client, loai):
+    _bo_luong_va_quyen_duyet()
+    nguoi = _to_chuc(truong_co_o=False)
+    with SessionLocal() as db:
+        for p in db.scalars(select(RolePermission).where(RolePermission.module_key.in_(("luong", "nhan_su")))):
+            p.can_approve = False
+        db.commit()
+    ma = _phieu_cho(loai, nguoi["tho_in"])
+    _nang_cap()
+    assert _dang_giu(loai, ma) == {nguoi["totruong"]}
 
 
 def _khoa_ky(thang: int) -> None:
@@ -303,6 +329,7 @@ def test_doi_so_tai_khoan_ma_thieu_o_sua_luong_thi_chan_va_che_so(client):
     thay = client.get(f"/api/duyet/tasks/{_viec('cap_nhat_ho_so', ma, nguoi['nhansu'])}", headers=ns)
     assert thay.status_code == 200, thay.text
     assert "0123456789" not in thay.text and "••••" in thay.text
+    assert "Sửa lương" in thay.json()["approveWarning"]
     r = client.post(f"/api/employees/update-requests/{ma}/approve", json={}, headers=ns)
     assert r.status_code == 403 and "Sửa lương" in r.json()["detail"], r.text
     r = client.post(f"/api/duyet/tasks/{_viec('cap_nhat_ho_so', ma, nguoi['nhansu'])}/approve", json={}, headers=ns)
@@ -320,6 +347,83 @@ def test_doi_so_tai_khoan_ma_thieu_o_sua_luong_thi_chan_va_che_so(client):
         nv = db.scalars(select(Employee).where(Employee.user_id == nguoi["tho_in"])).one()
         assert (nv.bank_account, nv.permanent_address) == ("0123456789", "5 Hai Bà Trưng")
     assert _trang_thai(ProfileUpdateRequest, ma) == "approved"
+
+
+def test_tom_tat_ho_so_ghi_ngay_viet_o_ca_hai_ve(client):
+    nguoi = _dung(client)
+    with SessionLocal() as db:
+        nv = db.scalars(select(Employee).where(Employee.user_id == nguoi["tho_in"])).one()
+        nv.date_of_birth, nv.national_id_date = date(1990, 5, 1), date(2021, 12, 3)
+        db.commit()
+    ma = _phieu_cho("cap_nhat_ho_so", nguoi["tho_in"],
+                    changes={"date_of_birth": "1991-06-02", "national_id_date": "2022-01-04"})
+    with SessionLocal() as db:
+        loai = dang_ky.lay("cap_nhat_ho_so")
+        dong = dict(loai.cac_dong_tom_tat(db, loai.doc_dong(db, ma)))
+    assert dong["Ngày sinh"] == "01/05/1990 thành 02/06/1991"
+    assert dong["Ngày cấp CCCD"] == "03/12/2021 thành 04/01/2022"
+
+
+def test_phieu_bi_hoan_lai_khong_vao_nhat_ky(client):
+    nguoi = _dung(client)
+    hong, dat = _phieu_cho("tam_ung", nguoi["tho_in"]), _phieu_cho("tam_ung", nguoi["tho_be"])
+    _nang_cap()
+    loai = dang_ky.lay("tam_ung")
+    with SessionLocal() as db:
+        gd = db.get(User, nguoi["giamdoc"])
+        with pytest.raises(RuntimeError):
+            with db.begin_nested():
+                loai.khi_duyet(db, loai.khoa_dong(db, hong), nguoi=gd, y_kien=None, nhap={})
+                raise RuntimeError("hỏng sau khi đổi trạng thái, trước khi ghi nhật ký")
+        may.quyet(db, may.viec_cua(db, "tam_ung", [dat], gd.id)[dat], actor=gd, duyet=True, y_kien=None)
+        db.commit()
+        dich = set(db.scalars(select(AuditLog.target).where(AuditLog.action == "payroll_decide_advance")))
+    assert dich == {f"salary_advance:{dat}"}
+    assert _trang_thai(SalaryAdvance, hong) == "pending"
+
+
+def test_tu_choi_van_hoi_ky_khoa_khi_con_phieu_cho_ghi(client):
+    nguoi = _dung(client)
+    truoc_, sau = _phieu_cho("tam_ung", nguoi["tho_in"]), _phieu_cho("tam_ung", nguoi["tho_be"], thang=7)
+    _nang_cap()
+    _khoa_ky(7)
+    loai = dang_ky.lay("tam_ung")
+    with SessionLocal() as db:
+        loai.khi_duyet(db, loai.khoa_dong(db, truoc_), nguoi=None, y_kien=None, nhap={})
+        with pytest.raises(LoiDuyet):
+            loai.khi_tu_choi(db, loai.khoa_dong(db, sau), nguoi=None, y_kien="x", nhap={})
+
+
+def test_buoc_dau_thieu_o_sua_luong_van_duyet_chi_buoc_cuoi_moi_doi(client):
+    nguoi = _dung(client)
+    ma = _phieu_cho("cap_nhat_ho_so", nguoi["tho_in"], changes={"bank_account": "0123456789"})
+    with SessionLocal() as db:
+        buoc = lambda i, sau, ai: {"id": i, "kind": "step", "next": sau, "title": i, "returnTo": "end",
+                                   "who": [{"kind": "user", "userIds": [str(nguoi[ai])]}]}
+        so_do = {"schema": 2, "nodes": [{"id": "start", "kind": "start", "next": "s1"},
+                                        buoc("s1", "s2", "nhansu"), buoc("s2", "end", "totruong"),
+                                        {"id": "end", "kind": "end"}]}
+        luong_ban_dau.ghi_luong(db, "cap_nhat_ho_so",
+                                chuan_hoa(so_do, dang_ky.lay("cap_nhat_ho_so").cac_truong()), ghi_de=True)
+        db.commit()
+    with SessionLocal() as db:
+        may.mo_luot_ton_dong(db)
+
+    def xem(ai: str) -> dict:
+        r = client.get(f"/api/duyet/tasks/{_viec('cap_nhat_ho_so', ma, nguoi[ai])}", headers=_dang_nhap(client, ai))
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    def duyet(ai: str):
+        return client.post(f"/api/duyet/tasks/{_viec('cap_nhat_ho_so', ma, nguoi[ai])}/approve", json={},
+                           headers=_dang_nhap(client, ai))
+
+    assert xem("nhansu")["approveWarning"] is None  # còn bước sau: lần duyệt này không làm phiếu xong
+    assert duyet("nhansu").status_code == 200
+    assert "Sửa lương" in xem("totruong")["approveWarning"]  # tổ trưởng cũng không có ô, biết trước khi bấm
+    r = duyet("totruong")
+    assert r.status_code == 403 and "Sửa lương" in r.text, r.text
+    assert _trang_thai(ProfileUpdateRequest, ma) == "pending"
 
 
 def test_chi_loai_duyet_moi_doi_trang_thai_tam_ung_va_ho_so():

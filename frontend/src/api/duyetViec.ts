@@ -69,6 +69,8 @@ export interface ChiTietViec {
   actions: HanhDongViec;
   returnTargets: readonly { index: number; title: string }[];
   summary: TomTat;
+  /** Câu nói trước khi bấm: lần duyệt này sẽ bị máy chủ chặn. */
+  approveWarning?: string | null;
   inputs: readonly ONhap[];
 }
 

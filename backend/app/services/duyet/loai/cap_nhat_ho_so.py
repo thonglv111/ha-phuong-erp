@@ -3,7 +3,7 @@ dịch. Đề nghị có ô lương hay tài khoản ngân hàng mà người du
 bỏ phần đó. Người thiếu ô Xem lương chỉ thấy số che."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from ....models.profile_request import REQ_CANCELLED, ProfileUpdateRequest
 from ....realtime import hub
@@ -24,6 +24,19 @@ NHAN = {"full_name": "Họ tên", "date_of_birth": "Ngày sinh", "national_id": 
         "permanent_address": "Địa chỉ thường trú", "bank_account": "Số tài khoản", "bank_name": "Ngân hàng",
         "dependents_count": "Số người phụ thuộc"}
 CHE = "••••"
+O_NGAY = ("date_of_birth", "national_id_date")
+
+
+def _ngay(v) -> str:
+    """Đề nghị lưu ngày dạng chuỗi ISO, hồ sơ giữ kiểu ngày: cả hai vế ghi ngày/tháng/năm."""
+    try:
+        return f"{v if isinstance(v, date) else date.fromisoformat(str(v)[:10]):%d/%m/%Y}"
+    except ValueError:
+        return str(v)
+
+
+CAU_THIEU_O = ("Đề nghị này đổi tài khoản nhận lương. Bạn chưa có ô Sửa lương ở Hồ sơ nhân sự, "
+               "nhờ người có ô đó duyệt.")
 
 
 class CapNhatHoSo(LoaiDonNhanSu):
@@ -59,7 +72,9 @@ class CapNhatHoSo(LoaiDonNhanSu):
         def chu(o: str, v) -> str:
             if v in (None, ""):
                 return "Trống"
-            return CHE if che and o in SENSITIVE_FIELDS else str(v)
+            if che and o in SENSITIVE_FIELDS:
+                return CHE
+            return _ngay(v) if o in O_NGAY else str(v)
 
         ra = [(NHAN.get(o, o), f"{chu(o, getattr(nv, o, None))} thành {chu(o, v)}")
               for o, v in (obj.changes or {}).items()]
@@ -75,6 +90,16 @@ class CapNhatHoSo(LoaiDonNhanSu):
                 "columns": [], "rows": [], "moreRows": 0,
                 "facts": [{"label": a, "value": b} for a, b in self._cac_dong(db, obj, che=not xem) if b],
                 "open": {"nav": self.man, "params": {**self.tham_so_mo, "openDonId": obj.id}}}
+
+    @staticmethod
+    def _thieu_o_sua_luong(db, obj, nguoi) -> bool:
+        from ...employee_service import SENSITIVE_FIELDS
+
+        return (bool(set(obj.changes or {}) & set(SENSITIVE_FIELDS))
+                and not AuthorizationService(RoleRepository(db)).can(nguoi, "nhan_su", "edit_salary"))
+
+    def canh_bao_duyet(self, db, obj, user):
+        return CAU_THIEU_O if self._thieu_o_sua_luong(db, obj, user) else None
 
     # --- kết quả --------------------------------------------------------------------------------
 
@@ -92,12 +117,10 @@ class CapNhatHoSo(LoaiDonNhanSu):
         self.bao_doi(db)
 
     def khi_duyet(self, db, obj, *, nguoi, y_kien, nhap):
-        from ...employee_service import SENSITIVE_FIELDS, EmployeeError, EmployeeService
+        from ...employee_service import EmployeeError, EmployeeService
 
-        if nguoi is not None and set(obj.changes or {}) & set(SENSITIVE_FIELDS):
-            if not AuthorizationService(RoleRepository(db)).can(nguoi, "nhan_su", "edit_salary"):
-                raise LoiDuyet("THIEU_O_QUYEN", "Đề nghị này đổi tài khoản nhận lương. Bạn chưa có ô Sửa lương "
-                                                "ở Hồ sơ nhân sự, nhờ người có ô đó duyệt.", 403)
+        if nguoi is not None and self._thieu_o_sua_luong(db, obj, nguoi):
+            raise LoiDuyet("THIEU_O_QUYEN", CAU_THIEU_O, 403)
         svc = EmployeeService(EmployeeRepository(db), AuditLogRepository(db), UserRepository(db),
                               DepartmentRepository(db))
         try:

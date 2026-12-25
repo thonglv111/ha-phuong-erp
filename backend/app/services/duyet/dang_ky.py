@@ -140,6 +140,10 @@ class LoaiDuyet:
                     loi[i] = e.message
         return loi
 
+    def canh_bao_duyet(self, db, obj, user) -> str | None:
+        """Điều người này sẽ bị chặn nếu lần duyệt của họ làm chứng từ xong, để khối duyệt nói trước khi bấm."""
+        return None
+
     def sau_quyet(self, db) -> None:
         """Chạy một lần cuối mỗi thao tác gửi hay quyết, sau mọi `khi_*`: chỗ để loại gom nhật ký và tin của
         cả lô thành một lượt ghi."""

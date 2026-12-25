@@ -214,6 +214,7 @@ function Thanh({
           )}
         </div>
       )}
+      {viec.approveWarning && !daBam && <p className="dy-quyet__canh">{viec.approveWarning}</p>}
       <div className="dy-quyet__hang">
         {truoc && <span className="dy-quyet__truoc">{truoc}</span>}
         {!daBam && (

@@ -156,9 +156,10 @@ def dung_luong_cham_cong(db: Session) -> list[str]:
 
 
 def dung_luong_tam_ung_ho_so(db: Session) -> list[str]:
-    """Luồng ban đầu cho Cập nhật hồ sơ và Tạm ứng, cùng khuôn đơn nhân sự: Trưởng đơn vị của người đứng tên,
-    rồi vai duyệt phạm vi Tất cả (được tự duyệt), rồi vai phạm vi phòng. Bản tắt Lương không dựng Tạm ứng.
-    Không commit."""
+    """Luồng ban đầu cho Cập nhật hồ sơ và Tạm ứng: đúng những vai đang được tích ô duyệt (phạm vi Tất cả
+    được tự duyệt, đứng trước vai phạm vi phòng). Không thêm Trưởng đơn vị: đây là tiền và giấy tờ tùy thân,
+    do bên Nhân sự duyệt, trưởng chưa được tích ô thì không tự có. Chưa vai nào được tích thì mới để Trưởng
+    đơn vị của người đứng tên, để không loại nào thiếu luồng. Bản tắt Lương không dựng Tạm ứng. Không commit."""
     man = {"cap_nhat_ho_so": "nhan_su"}
     if not tat(LUONG):
         man["tam_ung"] = "luong"
@@ -166,7 +167,7 @@ def dung_luong_tam_ung_ho_so(db: Session) -> list[str]:
     for loai, m in man.items():
         if repo.co_bang_duyet(db, "can_approve"):
             vai = nguon_theo_o_quyen(db, m, "can_approve", tu_duyet=("all",))
-            so_do[loai] = so_do_mot_buoc([NGUON_TRUONG_CUA_DON, *sorted(vai, key=lambda n: "scope" in n)])
+            so_do[loai] = so_do_mot_buoc(sorted(vai, key=lambda n: "scope" in n) or [NGUON_TRUONG_CUA_DON])
     return [loai for loai, s in so_do.items() if ghi_luong(db, loai, s)]
 
 

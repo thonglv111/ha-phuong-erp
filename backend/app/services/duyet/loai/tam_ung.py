@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from sqlalchemy import event
+from sqlalchemy.orm import Session
+
 from .... import phan_he
 from ....doi_tuong_nhan import MAN_NHAN_SU
 from ....models.payroll import (
@@ -21,6 +24,20 @@ from ._don_nhan_su import TRANG_THAI_DON, LoaiDonNhanSu, sach
 LOAI_UNG = ((ADV_KIND_TAM_UNG, "Tạm ứng"), (ADV_KIND_LUONG_DOT_1, "Lương đợt 1"))
 #: Khóa trong `db.info`: các phiếu vừa đổi trạng thái, chờ `sau_quyet` ghi nhật ký và báo.
 _CHO = "duyet_tam_ung"
+#: Khóa trong `db.info`: kỳ lương đã hỏi trong giao dịch này → câu chặn (None là còn mở).
+_KY = "duyet_tam_ung_ky"
+
+
+@event.listens_for(Session, "after_soft_rollback")
+def _bo_khi_hoan_lai(session, _giao_dich) -> None:
+    """Hoàn một điểm lưu hay cả giao dịch: phiếu vừa đổi trạng thái không còn, đừng ghi nhật ký cho nó."""
+    session.info.pop(_CHO, None)
+    session.info.pop(_KY, None)
+
+
+@event.listens_for(Session, "after_commit")
+def _quen_ky(session) -> None:
+    session.info.pop(_KY, None)
 
 
 def _so(v) -> str:
@@ -28,14 +45,18 @@ def _so(v) -> str:
 
 
 def _loi_khoa(db, nam: int, thang: int) -> str | None:
+    """Hỏi DB một lần mỗi kỳ trong một giao dịch: quyết cả lô không hỏi lại từng phiếu."""
     from ...payroll_service import PayrollLocked, PayrollService
 
-    try:
-        PayrollService(PayrollRepository(db), None, None)._chan_neu_ky_luong_da_khoa(
-            nam, thang, "duyệt / từ chối phiếu tạm ứng của kỳ đó")
-    except PayrollLocked as e:
-        return str(e)
-    return None
+    da_hoi = db.info.setdefault(_KY, {})
+    if (nam, thang) not in da_hoi:
+        try:
+            PayrollService(PayrollRepository(db), None, None)._chan_neu_ky_luong_da_khoa(
+                nam, thang, "duyệt / từ chối phiếu tạm ứng của kỳ đó")
+            da_hoi[nam, thang] = None
+        except PayrollLocked as e:
+            da_hoi[nam, thang] = str(e)
+    return da_hoi[nam, thang]
 
 
 class TamUng(LoaiDonNhanSu):
@@ -95,12 +116,7 @@ class TamUng(LoaiDonNhanSu):
             raise LoiDuyet("KY_DA_KHOA", loi, 409)
 
     def kiem_lo(self, db, objs, *, duyet):
-        ky: dict[tuple[int, int], str | None] = {}
-        for o in objs.values():
-            k = (o.period_year, o.period_month)
-            if k not in ky:
-                ky[k] = _loi_khoa(db, *k)
-        return {i: loi for i, o in objs.items() if (loi := ky[(o.period_year, o.period_month)])}
+        return {i: loi for i, o in objs.items() if (loi := _loi_khoa(db, o.period_year, o.period_month))}
 
     # --- kết quả --------------------------------------------------------------------------------
 
@@ -117,8 +133,8 @@ class TamUng(LoaiDonNhanSu):
         self._ghi(db, obj, ADV_APPROVED, nguoi, y_kien)
 
     def khi_tu_choi(self, db, obj, *, nguoi, y_kien, nhap):
-        # Từ chối cũng bị chặn khi kỳ đã khóa (chốt 15/08/2026). Đường cả lô đã hỏi ở `kiem_lo`.
-        if not db.info.get(_CHO) and (loi := _loi_khoa(db, obj.period_year, obj.period_month)):
+        # Từ chối cũng bị chặn khi kỳ đã khóa (chốt 15/08/2026).
+        if loi := _loi_khoa(db, obj.period_year, obj.period_month):
             raise LoiDuyet("KY_DA_KHOA", loi, 409)
         self._ghi(db, obj, ADV_REJECTED, nguoi, y_kien)
 

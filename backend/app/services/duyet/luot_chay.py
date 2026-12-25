@@ -160,6 +160,18 @@ def _tu_choi_la_dung(repo: DuyetRepository, x: DuyetLuot, b: dict, v: DuyetViec)
     return may._ket_cua_nhom(b, quyet) == "rejected"
 
 
+def _duyet_la_xong(repo: DuyetRepository, x: DuyetLuot, b: dict, v: DuyetViec) -> bool:
+    """Người giữ việc này đồng ý ngay lúc này thì chứng từ có duyệt xong không (không còn bước nào chờ)."""
+    if any(o is not b and o["status"] in ("waiting", "active") for o in x.anh_chup["levels"]):
+        return False
+    viec = [t for t in repo.viec_cua_luot(x.id) if t.buoc == b["index"] and t.lan == b["pass"]]
+    theo_ma = {t.id: t for t in viec}
+    while v.nguoi_id not in b["members"] and v.cha_id in theo_ma:
+        v = theo_ma[v.cha_id]
+    quyet = ["approved" if u == v.nguoi_id else may._quyet_cua(u, viec) for u in b["members"]]
+    return may._ket_cua_nhom(b, quyet) == "passed"
+
+
 def _o_nhap(loai, db: Session, obj, da_nhap: dict) -> list[dict]:
     """Ô người duyệt nhập thêm. Người ở bước sau thấy đúng số người trước đã nhập."""
     return [{**o, "value": da_nhap[o["key"]]} if o["key"] in da_nhap else o for o in loai.o_nhap(db, obj)]
@@ -200,6 +212,8 @@ def mot_viec(db: Session, user: User, chu: str) -> dict:
         },
         "returnTargets": ve, "document": None, "fields": [],
         "summary": loai.tom_tat(db, obj, user),
+        "approveWarning": (loai.canh_bao_duyet(db, obj, user)
+                           if cho and not hoi and _duyet_la_xong(repo, x, b, v) else None),
         "inputs": _o_nhap(loai, db, obj, x.anh_chup.get("nhap") or {}) if cho and not hoi else [],
     }
 
