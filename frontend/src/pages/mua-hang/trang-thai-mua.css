@@ -218,3 +218,6 @@
   .mh-ngan__phai { border-left: 0; border-top: 1px solid var(--rule-soft); padding-left: 0; position: static; }
   .mh-tim { width: 100%; }
 }
+
+/* Bảng lịch sử của tab Quy trình trong ngăn đơn mua: chữ thường như bảng Mặt hàng, không theo đầu bảng in hoa của ke-toan.css. */
+.mh-ngan__trai .dy-su th { font-size: var(--fs-sm); font-weight: var(--fw-regular); text-transform: none; letter-spacing: 0; }

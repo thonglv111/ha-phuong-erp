@@ -1,7 +1,7 @@
 // NGĂN ĐƠN MUA dùng CHUNG cho Mua hàng và Kế toán — phương án 3 sắp lại (07/10/2026,
 // docs/mockups/mua-hang-phuong-an-3-chi-tiet.html).
 //
-// Hai phần cố định: TRÁI là tab (Mặt hàng | Đợt giao | Thanh toán | Chứng từ | Lịch sử), dài bao nhiêu
+// Hai phần cố định: TRÁI là tab (Mặt hàng | Đợt giao | Thanh toán | Tệp đính kèm | Lịch sử), dài bao nhiêu
 // cuộn bấy nhiêu, đầu bảng dính trên cùng; PHẢI là cột 250px đứng yên ở mọi tab: Tiền | Điều khoản |
 // Người. Đơn 1 món hay 30 món thì tiền vẫn nằm đúng chỗ. Đầu ngăn KHÔNG lặp Tổng đơn hay Còn nợ.
 //
@@ -183,7 +183,7 @@ export function NganDonMua({
       ds.push({ id: "dg", nhan: "Đợt giao", dem: row.deliveries.length });
       ds.push({ id: "tt", nhan: "Thanh toán", dem: phieuChi ? phieuChi.filter((v) => v.status !== "cancelled").length : undefined });
     }
-    if (!chiXem || row.attachments.length > 0) ds.push({ id: "ct", nhan: "Chứng từ", dem: row.attachments.length });
+    if (!chiXem || row.attachments.length > 0) ds.push({ id: "ct", nhan: "Tệp đính kèm", dem: row.attachments.length });
     ds.push({ id: "ls", nhan: "Lịch sử", dem: row.activity_history.length });
     return ds;
   }, [row, chiXem, phieuChi, coQuyTrinh]);
@@ -454,7 +454,7 @@ function CotPhai({
               ) : (
                 <span className="mh-mo3">Không cọc</span>
               )}
-              {row.status === "pending_approval" && <small className="mh-r__phu">chờ người duyệt đồng ý</small>}
+              {row.status === "pending_approval" && row.deposit_expected > 0 && <small className="mh-r__phu">chờ người duyệt đồng ý</small>}
               {row.approved_at && !["draft", "pending_approval", "rejected"].includes(row.status) && (
                 <span
                   className="mh-khoa-coc"
@@ -517,7 +517,7 @@ function CotPhai({
           <>
             <div className="mh-r">
               <span>Gửi duyệt</span>
-              <span>{row.submitted_at ? ngayMoc(row.submitted_at) : <span className="mh-mo3">Chưa gửi</span>}</span>
+              <span>{row.submitted_at ? fmtDateTimePhut(row.submitted_at) : <span className="mh-mo3">Chưa gửi</span>}</span>
             </div>
             {/* Bị trả lại thì người quyết đã nằm ở dòng "Trả lại bởi". */}
             {row.approved_by_name && row.status !== "rejected" && (
