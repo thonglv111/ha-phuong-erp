@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 
 const laMucNgan = () => Boolean((window.history.state as { ngan?: boolean } | null)?.ngan);
+const manDangGhi = () => new URLSearchParams(window.location.search).get("man");
 // Gỡ mục tạm chậm một nhịp: ngăn dựng lại ngay (StrictMode, đổi bản ghi) thì dùng tiếp mục cũ.
 let henLui: ReturnType<typeof setTimeout> | undefined;
 
@@ -17,10 +18,14 @@ export function useBackDong(dangMo: boolean, dong: () => void): void {
       if (!laMucNgan()) dongRef.current();
     };
     window.addEventListener("popstate", lui);
+    const manLucMo = manDangGhi();
     return () => {
       window.removeEventListener("popstate", lui);
       henLui = setTimeout(() => {
-        if (laMucNgan()) window.history.back();
+        if (!laMucNgan()) return;
+        // Rời màn từ trong ngăn (nút làm, mở chứng từ): lùi sẽ kéo địa chỉ về màn cũ, tải lại trang là lạc.
+        if (manDangGhi() === manLucMo) window.history.back();
+        else window.history.replaceState({ ...(window.history.state as object), ngan: false }, "");
       }, 0);
     };
   }, [dangMo]);
