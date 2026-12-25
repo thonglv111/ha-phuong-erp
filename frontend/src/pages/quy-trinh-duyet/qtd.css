@@ -113,6 +113,7 @@
   background: var(--tt-vang-bg); color: var(--tt-vang-fg); border-radius: var(--r-5); padding: var(--sp-2) var(--sp-3);
 }
 .qtd__ket { background: var(--tt-do-bg); color: var(--tt-do-fg); }
+.qtd__chua-mo { display: flex; min-width: 0; flex-direction: column; gap: var(--sp-2); }
 .qtd__bang--the thead th { position: static; }
 /* Ngăn của màn này giữ luật không chữ đậm. */
 .kt-ngan:has(.qtd__form) h2 { font-weight: 500; }

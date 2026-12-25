@@ -168,6 +168,17 @@ export interface RunsPage { items: readonly RunRow[]; nextCursor: string | null 
 /** Lý do kẹt gặp nhiều nhất (từ 2 lượt); `node` là bước trên sơ đồ để nút "Sửa bước này" mở đúng chỗ. */
 export interface RunHint { type: string; code: StuckCode; node: string; title: string; count: number; of: number }
 
+/** Chứng từ đang chờ duyệt mà chưa mở được lượt. */
+export interface UnopenedDoc {
+  type: string;
+  typeTitle: string;
+  id: number;
+  number: string | null;
+  submitterName: string | null;
+  sentAt: string | null;
+  reason: string;
+}
+
 export interface RunCounts {
   waiting: number;
   stuck: number;
@@ -288,6 +299,9 @@ export const duyetApi = {
   ) => boc<Trial>(await goi<unknown>(`${loai(type)}/resolve`, t, { method: "POST", body })),
   runs: (t: string, loc: LocLuotChay) => goi<RunsPage>(`/runs${query({ ...loc })}`, t),
   runCounts: (t: string) => lay<RunCounts>("/runs/counts", t),
+  unopened: (t: string) => lay<UnopenedDoc[]>("/unopened", t),
+  openUnopened: (t: string, body: { type?: string; id?: number }) =>
+    goi<{ opened: number }>("/unopened/open", t, { method: "POST", body }),
   run: (t: string, id: string) => lay<RunDetail>(`/runs/${enc(id)}`, t),
   delegations: (t: string, ca: boolean) => lay<Delegation[]>(`/admin/delegations${ca ? "?all=true" : ""}`, t),
   addDelegation: (

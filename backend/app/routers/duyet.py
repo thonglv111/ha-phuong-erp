@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import CurrentUser, require_permission
 from ..models.user import User
-from ..services.duyet import cau_hinh, duong_di, luot_chay
+from ..services.duyet import cau_hinh, chua_mo, duong_di, luot_chay, may
 from ..services.duyet.dang_ky import LoiDuyet
 
 MODULE = "quy_trinh_duyet"
@@ -117,6 +117,7 @@ def luu_luong(type: str, than: LuuLuong, db: Db, user: Sua):
     ra = cau_hinh.luu_luong(db, type, actor=user, dinh_nghia=than.definition, bat=than.active,
                             phien_ban=than.expectedVersion)
     db.commit()
+    may.mo_luot_ton_dong(db, chi_loai=type, tu_di_tiep=False, bao_tin=True)
     return ra
 
 
@@ -265,6 +266,24 @@ def dem_luot(db: Db, _u: Doc):
 @router.get("/runs/{run_id}")
 def mot_luot(run_id: str, db: Db, user: Doc):
     return luot_chay.chi_tiet_luot(db, user, run_id)
+
+
+# --- Đang chờ mà chưa mở được lượt ------------------------------------------------------------------
+
+class MoLai(BaseModel):
+    #: Bỏ trống cả hai: mở lại tất cả.
+    type: str | None = None
+    id: int | None = None
+
+
+@router.get("/unopened")
+def chua_mo_luot(db: Db, _u: Doc):
+    return chua_mo.danh_sach(db)
+
+
+@router.post("/unopened/open")
+def mo_lai_luot(than: MoLai, db: Db, _u: Sua):
+    return chua_mo.mo_lai(db, loai=than.type, ma=than.id)
 
 
 # --- Ủy quyền và thay người ---------------------------------------------------------------------------

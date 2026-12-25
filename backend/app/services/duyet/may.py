@@ -420,8 +420,10 @@ def _lap_ho(c: _Chay, actor_id: int) -> None:
 
 
 def _gui(db: Session, loai: LoaiDuyet, objs: dict, ban_ghi: dict[int, BanGhiDuyet], *, actor: User,
-         tu_qua_buoc_dau: bool, loi_nhan: str | None, ton_dong: bool = False) -> dict[int, DuyetLuot | None]:
-    """`ton_dong`: chứng từ đã chờ duyệt từ trước, chỉ mở lượt (không kiểm, không đổi trạng thái, không chuông)."""
+         tu_qua_buoc_dau: bool, loi_nhan: str | None, ton_dong: bool = False,
+         bao_tin: bool = True) -> dict[int, DuyetLuot | None]:
+    """`ton_dong`: chứng từ đã chờ duyệt từ trước, chỉ mở lượt (không kiểm, không đổi trạng thái).
+    `bao_tin`: tắt thì không chuông (mở bù lúc khởi động)."""
     repo = DuyetRepository(db)
     ids = list(objs)
     truoc = repo.luot_moi_nhat(loai.khoa, ids)
@@ -473,7 +475,7 @@ def _gui(db: Session, loai: LoaiDuyet, objs: dict, ban_ghi: dict[int, BanGhiDuye
             tin += _tin_cua(c)
             nguoi |= _lien_quan(c)
     repo.them_viec(viec_moi)
-    if not ton_dong:
+    if bao_tin:
         thong_bao.ghi(db, tin)
         thong_bao.day(db, loai.khoa, ids, nguoi)
     db.flush()
@@ -502,16 +504,24 @@ def phai_qua_duyet(db: Session, loai: str, obj) -> bool:
     return bool(duong["steps"] or duong.get("refused"))
 
 
-def mo_luot_ton_dong(db: Session) -> int:
-    """Chứng từ đang chờ duyệt mà chưa có lượt thì mở lượt, không gửi chuông. Chạy lúc khởi động, sau
-    migration; chạy lại không mở thêm. Commit từng chứng từ, một cái hỏng không chặn cái khác."""
+def mo_luot_ton_dong(db: Session, *, chi_loai: str | None = None, chi_ma: int | None = None,
+                     tu_di_tiep: bool = True, bao_tin: bool = False) -> int:
+    """Chứng từ đang chờ duyệt mà chưa có lượt thì mở lượt; chạy lại không mở thêm. Commit từng chứng từ,
+    một cái hỏng không chặn cái khác. Chạy lúc khởi động (không chuông), khi lưu luồng hay đổi trưởng đơn vị,
+    và khi bấm Mở lại.
+
+    `tu_di_tiep`: cho loại đưa đi tiếp chứng từ mà luồng nay không cần duyệt."""
     mo = 0
     for khai in dang_ky.tat_ca():
+        if chi_loai is not None and khai.khoa != chi_loai:
+            continue
         for ma, nguoi_lap in khai.cho_san(db):
+            if chi_ma is not None and ma != chi_ma:
+                continue
             try:
                 obj = khai.khoa_dong(db, ma)
                 if not phai_qua_duyet(db, khai.khoa, obj):
-                    if khai.tu_di_tiep(db, obj):
+                    if tu_di_tiep and khai.tu_di_tiep(db, obj):
                         db.commit()
                     continue
                 bg = khai.doc(db, obj)
@@ -520,7 +530,7 @@ def mo_luot_ton_dong(db: Session) -> int:
                     logger.warning("Không mở được lượt duyệt %s #%s: không còn người lập.", khai.khoa, ma)
                     continue
                 _gui(db, khai, {ma: obj}, {ma: bg}, actor=actor, tu_qua_buoc_dau=False, loi_nhan=None,
-                     ton_dong=True)
+                     ton_dong=True, bao_tin=bao_tin)
                 db.commit()
                 mo += 1
             except Exception:  # noqa: BLE001 — không để một chứng từ làm ứng dụng không khởi động được
