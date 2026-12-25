@@ -167,7 +167,7 @@ class BaoGia(LoaiDuyet):
                        {"key": "pending_approval", "label": "Chờ duyệt", "tone": "warning"},
                        {"key": "approved", "label": "Đã duyệt", "tone": "success"},
                        {"key": "rejected", "label": "Bị từ chối", "tone": "danger"}],
-            "moves": [{"from": "draft", "to": "pending_approval", "label": "Trình duyệt"},
+            "moves": [{"from": "draft", "to": "pending_approval", "label": "Gửi duyệt"},
                       {"from": "pending_approval", "to": "approved", "label": "Duyệt"},
                       {"from": "pending_approval", "to": "rejected", "label": "Từ chối"},
                       {"from": "pending_approval", "to": "draft", "label": "Trả về hoặc rút lại"}],
@@ -196,7 +196,7 @@ class BaoGia(LoaiDuyet):
         can = STATUS_PENDING_APPROVAL if luc_duyet else STATUS_DRAFT
         if obj.status != can:
             raise LoiDuyet("NOT_ALLOWED", "Báo giá không còn chờ duyệt." if luc_duyet
-                           else "Chỉ báo giá nháp mới trình duyệt được.", 409)
+                           else "Chỉ báo giá nháp mới gửi duyệt được.", 409)
 
     def khi_gui(self, db, obj, *, nguoi):
         _dich_vu(db).ghi_trinh_duyet(obj)

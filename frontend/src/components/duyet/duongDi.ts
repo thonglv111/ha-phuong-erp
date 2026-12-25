@@ -431,8 +431,8 @@ export function cacCot(soDo: SoDoChungTu | null | undefined, duong: DuongDaDi | 
               return {
                 key: `${n.id}:${b.key}`,
                 vi: tenNhanhDi(n, b.key, truong, ten),
-                lamGi: oDo.length ? `${oDo.join(" và ")} duyệt`
-                  : daDi.length ? `Không cần ${daDi.join(" và ")} duyệt` : "Không cần duyệt thêm",
+                lamGi: oDo.length ? `Qua bước ${oDo.join(" và ")}`
+                  : daDi.length ? `Không qua bước ${daDi.join(" và ")}` : "Không cần duyệt thêm",
               };
             }),
           });

@@ -4505,7 +4505,7 @@ Từ mg `0514` (12/12/2026) một bước có nhiều khuôn ở bảng `phieu_t
 
 ### `purchase_requests`
 
-**Purpose:** Thu mua — phiếu mua hàng (PMH) gửi Kế toán duyệt. One row = 1 PMH.
+**Purpose:** Thu mua — phiếu mua hàng (PMH) gửi duyệt theo Quy trình duyệt. One row = 1 PMH.
 
 **Tất cả cột:** `id`, `code`, `status`, `supplier_id`, `purpose`, `needed_date`, `expected_receipt_date`, `created_by_user_id`, `submitted_at`, `approved_by_user_id`, `approved_at`, `note`, `created_at`, `updated_at`.
 

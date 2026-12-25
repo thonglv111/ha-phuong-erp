@@ -1506,10 +1506,10 @@ class QuotationService:
         if to_status == STATUS_PENDING_APPROVAL:
             # Trình duyệt: CHỈ báo giá đặc thù, từ Nháp.
             if quote.status != STATUS_DRAFT:
-                raise QuotationConflict(f"Không thể trình duyệt từ trạng thái {quote.status}.")
+                raise QuotationConflict(f"Không thể gửi duyệt từ trạng thái {quote.status}.")
             if not self.phai_duyet_moi(quote):
                 raise QuotationValidationError(
-                    "Báo giá không thuộc diện đặc thù — gửi khách thẳng, không cần trình duyệt."
+                    "Báo giá không thuộc diện đặc thù — gửi khách thẳng, không cần gửi duyệt."
                 )
             try:
                 may.gui_duyet(self.quotations.db, LOAI_DUYET, quote.id, actor=actor)
@@ -1543,7 +1543,7 @@ class QuotationService:
                 raise QuotationConflict(f"Không thể duyệt báo giá đang ở trạng thái {quote.status}")
             if quote.status == STATUS_DRAFT and self.phai_duyet_moi(quote):
                 raise QuotationValidationError(
-                    "Báo giá phải trình duyệt, được duyệt và gửi khách trước khi khách chốt."
+                    "Báo giá phải gửi duyệt, được duyệt và gửi khách trước khi khách chốt."
                 )
             if quote.valid_until and quote.valid_until < date.today():
                 quote.status = STATUS_EXPIRED

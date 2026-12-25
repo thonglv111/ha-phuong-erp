@@ -165,10 +165,17 @@ describe("cacCot", () => {
     expect(cot[1]!.nhanVao).toBeUndefined();
   });
 
+  it("bước tên \"Duyệt\" không bị lặp chữ", () => {
+    const sd: SoDoChungTu = { ...soDoTien(), nodes: soDoTien().nodes.map((n) =>
+      (n.kind === "step" ? { ...n, title: n.id === "s1" ? "Duyệt" : "Duyệt giá" } : n)) };
+    const re = cacCot(sd, duong, o(), [TIEN])[1]!;
+    expect(re.kieu === "re" && re.khongDi[0]!.lamGi).toBe("Không qua bước Duyệt và Duyệt giá");
+  });
+
   it("nhánh không đi nói ở đó ai duyệt", () => {
     const re = cacCot(soDoTien(), duong, o(), [TIEN])[1]!;
     expect(re.kieu === "re" && re.khongDi).toEqual([
-      { key: "c:thap", vi: "Dưới 200 triệu", lamGi: "Không cần Trưởng phòng mua hàng và Giám đốc duyệt" },
+      { key: "c:thap", vi: "Dưới 200 triệu", lamGi: "Không qua bước Trưởng phòng mua hàng và Giám đốc" },
     ]);
   });
 
@@ -177,7 +184,7 @@ describe("cacCot", () => {
     const chiThap = cacO([vong(1, [])], HOM_NAY);
     const re = cacCot(soDoTien(), duongThap, chiThap, [TIEN])[1]!;
     expect(re.kieu === "re" && re.khongDi[0]).toMatchObject({
-      vi: "Từ 200 triệu", lamGi: "Trưởng phòng mua hàng và Giám đốc duyệt",
+      vi: "Từ 200 triệu", lamGi: "Qua bước Trưởng phòng mua hàng và Giám đốc",
     });
   });
 

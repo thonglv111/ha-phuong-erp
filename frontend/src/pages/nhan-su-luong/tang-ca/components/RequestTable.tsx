@@ -104,9 +104,11 @@ export function RequestTable({
       case "ly_do":
         // Lý do + ghi chú của người duyệt cùng một ô (ghi chú chữ mờ đứng sau), rê chuột xem đủ.
         return (
-          <td key={key} title={[r.reason, r.decision_note && `Ghi chú duyệt: ${r.decision_note}`].filter(Boolean).join("\n") || undefined}>
-            {r.reason || <span className="lds-mu3">—</span>}
-            {r.decision_note && <span className="tc-g__ghi-chu">{r.decision_note}</span>}
+          <td key={key} className="tc-g__lydo" title={[r.reason, r.decision_note && `Ghi chú duyệt: ${r.decision_note}`].filter(Boolean).join("\n") || undefined}>
+            <span className="tc-g__2dong">
+              {r.reason || <span className="lds-mu3">—</span>}
+              {r.decision_note && <span className="tc-g__ghi-chu">{r.decision_note}</span>}
+            </span>
           </td>
         );
       case "duyet":

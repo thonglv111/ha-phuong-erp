@@ -217,7 +217,7 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
     {
       key: "can_request",
       label: "Xuất hàng",
-      hint: "Cho phép bấm Xuất hàng ở đơn đã chốt để gửi đề nghị xuất sang kho. Thường cấp cho Trợ lý kinh doanh. Lưu ý: người này cần Xem với phạm vi Tất cả mới thấy đơn của mọi sale.",
+      hint: "Cho phép bấm Xuất hàng ở đơn đã chốt để gửi đề nghị xuất sang kho. Thường cấp cho Trợ lý kinh doanh. Lưu ý: phạm vi Xem quyết định thấy đơn nào; Cả phòng là đơn của các sale trong phòng, làm cho nhiều phòng thì chọn Tất cả.",
     },
     {
       key: "can_approve_exception",
@@ -673,13 +673,13 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
     //     `ke_toan:approve` (hoặc chính người lập, khi phiếu còn nháp) — ô này bật hay tắt đều
     //     không đổi gì. Đã khai vào `deps.O_CHET_DA_XAC_MINH`.
   ],
-  // Ô của màn Đơn mua hàng (Kế toán) — dời từ phân hệ Mua hàng xuống 11/08/2026: nút Duyệt /
-  // Từ chối chỉ có ở màn này, để ô trên kia thì nhìn ma trận không đoán ra nó tác dụng ở đâu.
+  // Màn Đơn mua hàng của Kế toán đã gỡ (24/12/2026). Ô còn gác huỷ đơn đã gửi duyệt và là nguồn dựng
+  // luồng duyệt Đơn mua hàng ban đầu; người duyệt thật do Quy trình duyệt quyết.
   ke_toan: [
     {
       key: "can_approve",
       label: "Duyệt đơn mua hàng",
-      hint: "Cho phép: duyệt hoặc từ chối đơn mua hàng đang chờ duyệt; huỷ đơn đã gửi duyệt. Lưu ý: duyệt được cả đơn do chính mình lập.",
+      hint: "Cho phép huỷ đơn mua đã gửi duyệt. Vai có ô này được đưa vào luồng duyệt Đơn mua hàng ban đầu; đổi người duyệt về sau thì sửa ở Quy trình duyệt.",
     },
   ],
   // Phân hệ Kế toán tách mỗi màn một khoá (10/08/2026). Ô "Lập phiếu" nay là cột **Thêm** của
@@ -770,7 +770,7 @@ const MODULE_HINTS: Record<string, string> = {
   phong_ban:
     "Xem: cây phòng ban, nhân sự và vai trò. Thao tác: thêm, sửa, xoá phòng ban và vai trò.",
   ke_toan:
-    "Xem: mở màn, thấy mọi đơn mua hàng đã gửi duyệt (chờ duyệt, đã duyệt, đang chi…). Lưu ý: duyệt, từ chối đơn cần ô Duyệt đơn mua hàng.",
+    "Xem: đơn mua đã gửi duyệt, mở chỉ xem từ Phiếu chi và Công nợ phải trả. Ai duyệt đơn khai ở Quy trình duyệt.",
   phieu_chi:
     "Xem: phiếu chi. Chỉnh sửa: lập phiếu chi. Lưu ý: bật Chỉnh sửa là bật luôn Trả lại cọc ở Đơn hàng bán, tắt cũng vậy.",
   hoa_don_ban:

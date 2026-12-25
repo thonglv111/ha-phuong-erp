@@ -154,6 +154,9 @@
 /* Bảng phiếu tăng ca — lưới kiểu bảng tính (08/10/2026), cùng dáng bảng đơn Nghỉ phép. */
 .tc-g td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tc-g td.tc-g__tt { overflow: visible; }
+/* Lý do dài: tối đa hai dòng rồi mới "…", rê chuột xem đủ. */
+.tc-g td.tc-g__lydo { white-space: normal; }
+.tc-g__2dong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .tc-g td.tc-g__tt .xh-nhan { display: inline-flex; margin-left: 6px; vertical-align: middle; }
 .tc-g__ghi-chu { margin-left: 10px; color: var(--ash-2); font-size: 12px; }
 .tc-g__nut { display: inline-flex; gap: 4px; justify-content: flex-end; }

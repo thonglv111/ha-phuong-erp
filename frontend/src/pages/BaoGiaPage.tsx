@@ -282,7 +282,7 @@ export function BaoGiaPage({
     { key: "", label: "Tất cả", count: stats?.total },
     { key: "need_action", label: "Cần xử lý", count: stats?.need_action, tone: "alert" },
     { key: "draft", label: "Soạn", count: stats?.draft },
-    // "Chờ duyệt" = báo giá đặc thù đã Trình duyệt (list đã lọc theo phạm vi → người duyệt
+    // "Chờ duyệt" = báo giá đặc thù đã Gửi duyệt (list đã lọc theo phạm vi → người duyệt
     // thấy đúng "chờ TÔI duyệt"). Tone alert để nổi bật việc cần quyết định.
     ...(laTM ? [] : [{ key: "pending_approval", label: "Chờ duyệt", count: stats?.pending_approval, tone: "alert" as const }]),
     // "Đã duyệt" cũng tô đỏ: GĐ duyệt xong thì bóng sang chân sale — còn nằm đây là còn
@@ -723,7 +723,7 @@ const ACT_META: Record<string, [LucideIcon, string, string]> = {
   create_quote: [Plus, "rust", "Tạo báo giá"],
   update_quote: [Pencil, "steel", "Cập nhật báo giá"],
   change_order: [GitBranch, "rust", "Tạo phiên bản mới"],
-  transition_pending_approval: [ArrowUpFromLine, "amber", "Trình duyệt"],
+  transition_pending_approval: [ArrowUpFromLine, "amber", "Gửi duyệt"],
   transition_draft: [Undo2, "ash", "Rút về nháp"],
   quote_exception_approved: [Check, "moss", "Duyệt báo giá"],
   quote_exception_rejected: [X, "signal", "Từ chối duyệt"],
@@ -795,7 +795,7 @@ function ThongBaoBaoGia({ d, coLuot, coTheTaoBanMoi, busy, onTaoBanMoi, onRutVeN
   if (d.status === "draft" && d.exception_required) {
     return (
       <div className="duyet-khoi" role="region" aria-label="Báo giá đặc thù">
-        <div className="duyet-khoi__dong">Báo giá đặc thù, phải trình duyệt trước khi gửi khách.</div>
+        <div className="duyet-khoi__dong">Báo giá đặc thù, phải gửi duyệt trước khi gửi khách.</div>
         {lyDo}
       </div>
     );
@@ -875,6 +875,10 @@ export function QuotationDetailView({
   // State machine (`change_order`) vẫn chặn đúng trạng thái.
   const canRequote = useCan()("bao_gia", "update");
   const suaTM = useCan()("bao_gia_thuong_mai", "update");
+  // Người chỉ giữ việc duyệt mở được báo giá mà không có ô Xem: nhật ký và phiếu tính giá không phải của họ.
+  const xemIn = useCan()("bao_gia", "read");
+  const xemTMai = useCan()("bao_gia_thuong_mai", "read");
+  const xemPhieuGia = useCan()("tinh_gia_thanh", "read");
   // Lưu ý: layout 2 cột (main) không còn nút Hủy báo giá — quyền `cancel` vẫn chặn ở backend.
   // Lên đơn từ báo giá đã chốt → cần quyền TẠO ở module Đơn hàng bán (nút chỉ hiện khi có).
   const canCreateOrder = useCan()("don_hang_ban", "create");
@@ -906,7 +910,8 @@ export function QuotationDetailView({
   const [verNote, setVerNote] = useState("");
 
   // Feed Hoạt động — nhật ký tương tác THẬT (ai làm gì) đọc từ backend.
-  const [acts, setActs] = useState<QuotationActivity[]>([]);
+  // null = không được xem nhật ký: ẩn cả khối, đừng nói "Chưa có hoạt động".
+  const [acts, setActs] = useState<QuotationActivity[] | null>([]);
   // Tạo phiên bản mới: BẮT BUỘC ghi chú → modal nhập lý do trước khi tạo.
   const [requoteOpen, setRequoteOpen] = useState(false);
   const [requoteNote, setRequoteNote] = useState("");
@@ -928,9 +933,10 @@ export function QuotationDetailView({
       const conMoi = luot.bat();
       if (!giuNhap) canDatLai.current = true;
       // Nhật ký Hoạt động tải SONG SONG với chi tiết, không đợi chi tiết xong mới gọi.
-      api.quotations.activity(token, id)
+      if (!xemIn && !xemTMai) setActs(null);
+      else api.quotations.activity(token, id)
         .then((r) => { if (conMoi()) setActs(r.items); })
-        .catch(() => { if (conMoi()) setActs([]); });
+        .catch((e) => { if (conMoi()) setActs(e instanceof ApiError && (e.status === 403 || e.status === 404) ? null : []); });
       try {
         const det = await api.quotations.get(token, id);
         if (!conMoi()) return;
@@ -954,7 +960,7 @@ export function QuotationDetailView({
         if (conMoi()) setErr("Không tải được chi tiết báo giá.");
       }
     },
-    [token, luot],
+    [token, luot, xemIn, xemTMai],
   );
 
   useEffect(() => {
@@ -1497,9 +1503,9 @@ export function QuotationDetailView({
             <Button
               variant="accent"
               disabled={busy || !d.customer_id}
-              title={!d.customer_id ? "Vui lòng chọn khách hàng trước" : (d.exception_required ? "Báo giá đặc thù — trình duyệt trước khi gửi khách" : "Trình duyệt — duyệt xong mới in và gửi khách")}
+              title={!d.customer_id ? "Vui lòng chọn khách hàng trước" : (d.exception_required ? "Báo giá đặc thù — gửi duyệt trước khi gửi khách" : "Gửi duyệt — duyệt xong mới in và gửi khách")}
               onClick={() => doTransition("pending_approval")}
-            ><ArrowUpFromLine size={15} /> Trình duyệt</Button>
+            ><ArrowUpFromLine size={15} /> Gửi duyệt</Button>
           )}
           {/* Gửi khách (SALE tự gửi): báo giá THƯỜNG từ Nháp, HOẶC đặc thù ĐÃ ĐƯỢC GĐ DUYỆT (approved). */}
           {canRequote && viewingLatest && d.allowed_transitions.includes("sent") &&
@@ -1582,7 +1588,9 @@ export function QuotationDetailView({
           <>
             <Lock size={13} aria-hidden="true" />
             <span>Lấy từ phiếu tính giá</span>
-            {d.phieu_tinh_gia_id ? (
+            {d.phieu_tinh_gia_id && !xemPhieuGia ? (
+              <span>{d.phieu_tinh_gia_ma ?? `#${d.phieu_tinh_gia_id}`}</span>
+            ) : d.phieu_tinh_gia_id ? (
               <button
                 type="button"
                 className="dkh__chip"
@@ -2073,7 +2081,7 @@ export function QuotationDetailView({
           {/* Hoạt động — nhật ký tương tác THẬT: ai làm gì · khi nào (mọi vai trò đụng cùng phiếu).
               Ở cột phụ nên xếp 2 dòng: hành động ở trên, người + thời điểm ở dưới — nhồi cả ba vào
               một dòng thì tên dài ("Giám đốc · Giám đốc · Nguyễn Văn Giám") tự bẻ 3 dòng, rối. */}
-          <div className="panel">
+          {acts && <div className="panel">
             <div className="panel__hd"><h3><Activity size={16} /> Hoạt động</h3><span className="tag">{acts.length} sự kiện</span></div>
             <div className="tl scrollbox">
               {acts.length === 0 ? (
@@ -2102,7 +2110,7 @@ export function QuotationDetailView({
                 );
               })}
             </div>
-          </div>
+          </div>}
         </div>
       </div>
       </>)}

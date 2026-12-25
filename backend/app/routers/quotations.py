@@ -335,7 +335,8 @@ def _detail(
             VersionRow(
                 id=v.id,
                 version=v.version_number,
-                status=v.status,
+                # Bản ĐANG DÙNG đi theo trạng thái báo giá: bản ghi phiên bản không có "Chờ duyệt".
+                status=q.status if v.id == q.current_version_id else v.status,
                 total=round(v.final_amount),   # làm tròn như thẻ giá bán — int() cắt cụt lệch 1 đ
                 total_cost=(round(v.total_cost_snapshot)
                             if v.total_cost_snapshot is not None and xem_von else None),

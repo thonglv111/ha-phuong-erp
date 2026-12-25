@@ -156,6 +156,8 @@ def test_bao_gia_di_theo_luong_nguoi_giu_viec_doc_duoc_khong_sua_duoc(client, ad
     assert client.get(f"/api/quotations/{q['id']}", headers=h).status_code == 403
     assert _tr(client, admin, q, "pending_approval").status_code == 200
     assert [x.trang_thai for x in _luot("bao_gia", q["id"])] == ["running"]
+    # Lịch sử phiên bản: bản đang dùng đi theo báo giá, không còn ghi "Nháp" lúc đang chờ.
+    assert client.get(f"/api/quotations/{q['id']}", headers=admin).json()["versions"][-1]["status"] == "pending_approval"
     # Người có quyền cũ nhưng không giữ việc thì đường cũ không duyệt được.
     assert _quyet_bg(client, admin, q).status_code == 422
     assert client.get(f"/api/quotations/{q['id']}", headers=h).status_code == 200

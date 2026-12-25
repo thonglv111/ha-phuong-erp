@@ -30,7 +30,7 @@ SO_NGAY = 14
 # loại sự kiện → câu. `{ma}` chỉ điền khi `ma` là mã chứng từ đọc được; loại có `ma` là số nội bộ
 # (đơn nghỉ phép, tăng ca…) hoặc câu ghép sẵn thì không dùng `{ma}`.
 NHAN_LOAI: dict[str, str] = {
-    "bao_gia_cho_duyet": "Trình duyệt báo giá {ma}",
+    "bao_gia_cho_duyet": "Gửi duyệt báo giá {ma}",
     "bao_gia_quyet_dinh": "Báo giá {ma} đã có kết quả duyệt",
     "don_cho_coc": "Đơn hàng {ma} chờ ghi cọc",
     "don_du_coc": "Đơn hàng {ma} đã đủ cọc",
