@@ -5,7 +5,9 @@ from datetime import timedelta
 
 from ....models.leave import LeaveRequest
 from ....models.yeu_cau_huy import LOAI_NGHI_PHEP, YeuCauHuy
+from ....repositories import don_nhan_su_repo as repo_lo
 from ....repositories.attendance_repo import AttendanceRepository
+from ....repositories.nap_truoc import cat
 from ....repositories.audit_repo import AuditLogRepository
 from ....repositories.calendar_repo import CalendarRepository
 from ....repositories.employee_repo import EmployeeRepository
@@ -61,6 +63,11 @@ class HuyNghiPhep(LoaiXinHuy):
                                attendance=AttendanceRepository(db))
         # Phần giữ lại rơi hết vào ngày nghỉ thì chẳng còn ngày phép nào để giữ.
         return giu_den if lich.working_days_between(don.start_date, giu_den) else None
+
+    def nap_truoc(self, db, objs):
+        super().nap_truoc(db, objs)
+        don = repo_lo.doc(db, LeaveRequest, [o.request_id for o in objs])
+        cat(db, ("giu_don",), don)  # identity map giữ yếu: không giữ tham chiếu là `db.get` hỏi lại
 
     def kiem(self, db, obj, *, luc_duyet, nhap):
         if not luc_duyet:

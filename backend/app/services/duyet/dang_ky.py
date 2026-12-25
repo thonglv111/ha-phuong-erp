@@ -116,6 +116,13 @@ class LoaiDuyet:
         lần mở xem đã khóa chứng từ."""
         raise NotImplementedError
 
+    def doc_dong_nhieu(self, db, ids: list[int]) -> dict[int, Any]:
+        """Như `doc_dong` cho cả lô. Loại nào đọc được một câu thì tự viết đè."""
+        return {i: o for i in ids if (o := self.doc_dong(db, i)) is not None}
+
+    def nap_truoc(self, db, objs: list) -> None:
+        """Nạp theo lô những gì `kiem` sẽ đọc cho từng chứng từ (trong `repositories.nap_truoc.chi_doc`)."""
+
     def doc(self, db, obj) -> BanGhiDuyet:
         raise NotImplementedError
 

@@ -11,6 +11,7 @@ from ..models.department import Department
 from ..models.duyet import DuyetLuong, DuyetLuongBan, DuyetLuot, DuyetNhatKyLuong, DuyetUyQuyen, DuyetViec
 from ..models.role import Role
 from ..models.user import User
+from .nap_truoc import cat, nho
 from .tim_khong_dau import bo_dau, bo_dau_sql
 
 #: Việc còn là của ai đó phải làm.
@@ -100,9 +101,19 @@ class DuyetRepository:
         return {v.id: v for v in self.db.scalars(select(DuyetViec).where(DuyetViec.id.in_(viec_ids)))}
 
     def viec_cua_luot(self, luot_id: int) -> list[DuyetViec]:
-        return list(self.db.scalars(
+        return nho(self.db, ("viec_luot", luot_id), lambda: list(self.db.scalars(
             select(DuyetViec).where(DuyetViec.luot_id == luot_id).order_by(DuyetViec.id)
-            .execution_options(populate_existing=True)))
+            .execution_options(populate_existing=True))))
+
+    def nap_luot(self, luot_ids: list[int]) -> None:
+        """Lượt và việc của lượt cho cả lô, trong `nap_truoc.chi_doc`."""
+        luot = list(self.db.scalars(select(DuyetLuot).where(DuyetLuot.id.in_(luot_ids))))
+        cat(self.db, ("giu_luot",), luot)  # identity map giữ yếu: không giữ tham chiếu là `db.get` hỏi lại
+        theo: dict[int, list[DuyetViec]] = {i: [] for i in luot_ids}
+        for v in self.viec_cua_cac_luot(luot_ids):
+            theo[v.luot_id].append(v)
+        for i, ds in theo.items():
+            cat(self.db, ("viec_luot", i), sorted(ds, key=lambda v: v.id))
 
     def viec_dang_cho_cua(self, loai: str, ban_ghi_ids: list[int], user_id: int) -> dict[int, int]:
         return {ban_ghi: viec for ban_ghi, viec in self.db.execute(

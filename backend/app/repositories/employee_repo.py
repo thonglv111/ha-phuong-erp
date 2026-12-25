@@ -25,6 +25,7 @@ from ..models.employee import (
 from ..models.attendance import WorkShift
 from ..models.profile_request import ProfileUpdateRequest
 from ..models.role import SCOPE_ALL, SCOPE_DEPARTMENT, SCOPE_OWN
+from .nap_truoc import cat, nho
 from .loc_danh_sach import _dau_ngay, dk_khoang_ngay
 from .org_scope import dept_subtree_ids
 
@@ -763,9 +764,21 @@ class EmployeeRepository:
             return {}
         return {e.id: e for e in self.db.execute(select(Employee).where(Employee.id.in_(ids))).scalars()}
 
+    def nap_san(self, ids: list[int]) -> None:
+        """Hồ sơ và sự kiện của cả lô, trong `nap_truoc.chi_doc`."""
+        nv = list(self.db.scalars(select(Employee).where(Employee.id.in_(ids))))
+        cat(self.db, ("giu_nv",), nv)  # identity map giữ yếu: không giữ tham chiếu là `db.get` hỏi lại
+        theo: dict[int, list[EmployeeEvent]] = {i: [] for i in ids}
+        for e in self.db.scalars(
+                select(EmployeeEvent).where(EmployeeEvent.employee_id.in_(ids))
+                .order_by(desc(EmployeeEvent.effective_date).nulls_last(), desc(EmployeeEvent.id))):
+            theo[e.employee_id].append(e)
+        for i, ds in theo.items():
+            cat(self.db, ("su_kien", i), ds)
+
     def list_events(self, employee_id: int) -> list[EmployeeEvent]:
         """Timeline dọc theo effective_date desc (mới nhất trên cùng), tie-break id desc."""
-        return list(
+        return nho(self.db, ("su_kien", employee_id), lambda: list(
             self.db.execute(
                 select(EmployeeEvent)
                 .where(EmployeeEvent.employee_id == employee_id)
@@ -774,7 +787,7 @@ class EmployeeRepository:
                     EmployeeEvent.id.desc(),
                 )
             ).scalars()
-        )
+        ))
 
     def cua_phong_hoac_id(self, department_ids: set[int], ids: set[int]) -> list[Employee]:
         """Hồ sơ thuộc một trong các phòng, cộng các hồ sơ chỉ đích danh — một truy vấn."""

@@ -241,7 +241,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
   const rows = (du?.items ?? []).filter((d) => che !== "waiting" || !daTru.has(d.taskId ?? ""));
   const chonDuoc = che === "waiting" ? rows.filter(duyetDuoc) : [];
   const daChon = chonDuoc.filter((d) => chon.has(maDong(d)));
-  const vuongDuyet = useVuongDuyet(token, chonDuoc.map((d) => d.taskId!));
+  const vuongDuyet = useVuongDuyet(token, chonDuoc.map((d) => d.taskId!), nhip);
   const [hopMot, setHopMot] = useState<string | null>(null);
   const cotDay = COT[che];
   const cot = luoi.rongHien(luoi.xep(cotDay)

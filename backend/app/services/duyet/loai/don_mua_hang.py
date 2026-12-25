@@ -18,6 +18,7 @@ from ....models.purchase import (
 from ....models.user import User
 from ....realtime import hub
 from ....repositories import duyet_luong_ban_dau_repo as repo_dung
+from ....repositories import don_nhan_su_repo as repo_lo
 from ....repositories import duyet_mua_ban_repo as repo
 from ....repositories.don_vi_do_repo import DonViDoRepository, nhan_don_vi
 from ....repositories.duyet_repo import DuyetRepository
@@ -130,6 +131,9 @@ class DonMuaHang(LoaiDuyet):
 
     def doc_dong(self, db, ban_ghi_id):
         return db.get(PurchaseRequest, ban_ghi_id)
+
+    def doc_dong_nhieu(self, db, ids):
+        return repo_lo.doc(db, PurchaseRequest, ids)
 
     def doc(self, db, obj) -> BanGhiDuyet:
         from ...purchase_service import purchase_money

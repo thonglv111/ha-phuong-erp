@@ -17,6 +17,7 @@ from ....models.quotation import (
 from ....models.user import User
 from ....realtime import hub
 from ....repositories import duyet_luong_ban_dau_repo as repo_dung
+from ....repositories import don_nhan_su_repo as repo_lo
 from ....repositories import duyet_mua_ban_repo as repo
 from ....repositories.audit_repo import AuditLogRepository
 from ....repositories.customer_repo import CustomerRepository
@@ -98,6 +99,9 @@ class BaoGia(LoaiDuyet):
 
     def doc_dong(self, db, ban_ghi_id):
         return db.get(Quote, ban_ghi_id)
+
+    def doc_dong_nhieu(self, db, ids):
+        return repo_lo.doc(db, Quote, ids)
 
     def doc(self, db, obj) -> BanGhiDuyet:
         exc = _dich_vu(db).exception_eval(obj)

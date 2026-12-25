@@ -205,7 +205,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
   const coViecKe = viTri >= 0 && viecKe(viTri) !== null;
   const daChon = ds.filter((d) => chon.has(d.key) && !(d.kind === "task" && dangCho.has(d.taskId)));
   const viecChon = daChon.filter((d): d is DongViec => duyetDuoc(d));
-  const vuongDuyet = useVuongDuyet(token, ds.filter((d): d is DongViec => duyetDuoc(d)).map((d) => d.taskId));
+  const vuongDuyet = useVuongDuyet(token, ds.filter((d): d is DongViec => duyetDuoc(d)).map((d) => d.taskId), phien);
   const [hopMot, setHopMot] = useState<DongViec | null>(null);
   // Nút chỉ hiện khi làm được cho CẢ nhóm đang chọn.
   const duyetCaNhom = daChon.length > 0 && viecChon.length === daChon.length;

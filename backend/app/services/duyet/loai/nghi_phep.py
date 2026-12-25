@@ -1,6 +1,8 @@
 """Đơn nghỉ phép."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from ....models.leave import LeaveRequest
 from ....repositories.attendance_repo import AttendanceRepository
 from ....repositories.audit_repo import AuditLogRepository
@@ -46,6 +48,17 @@ class NghiPhep(LoaiDonGoc):
                 ("Đến ngày", f"{obj.end_date:%d/%m/%Y}"),
                 ("Số ngày", str(obj.days)),
                 ("Lý do", obj.reason or "")]
+
+    def nap_truoc(self, db, objs):
+        super().nap_truoc(db, objs)
+        if not objs:
+            return
+        ma = sorted({o.employee_id for o in objs})
+        dau, cuoi = min(o.start_date for o in objs), max(o.end_date for o in objs)
+        # Rộng hơn một ngày mỗi đầu: khoảng hỏi thật tính theo giờ Việt Nam.
+        AttendanceRepository(db).nap_nguoi_khong_cham(
+            ma, datetime(dau.year, dau.month, dau.day, tzinfo=timezone.utc) - timedelta(days=1),
+            datetime(cuoi.year, cuoi.month, cuoi.day, tzinfo=timezone.utc) + timedelta(days=2))
 
     def kiem(self, db, obj, *, luc_duyet, nhap):
         """Lúc gửi thì service đơn đã soát; ở đây là chốt lúc DUYỆT (số liệu có thể đã đổi)."""

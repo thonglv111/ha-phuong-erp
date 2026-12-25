@@ -7,9 +7,16 @@ import { hopThuApi, type VuongDuyet } from "../../api/hopThu";
 const MOI_LAN = 100;
 const TRONG: ReadonlyMap<string, VuongDuyet> = new Map();
 
-export function useVuongDuyet(token: string, taskIds: readonly string[]): ReadonlyMap<string, VuongDuyet> {
+/** `nhip` đổi mỗi lần danh sách nạp lại: cùng những việc đó nhưng điều chặn (khóa kỳ, sửa chứng từ) có thể đã khác. */
+export function useVuongDuyet(token: string, taskIds: readonly string[], nhip: number): ReadonlyMap<string, VuongDuyet> {
   const khoa = taskIds.join(",");
   const [kq, setKq] = useState(TRONG);
+  const [veLai, setVeLai] = useState(0);
+  useEffect(() => {
+    const doi = () => setVeLai((n) => n + 1);
+    window.addEventListener("focus", doi);
+    return () => window.removeEventListener("focus", doi);
+  }, []);
   useEffect(() => {
     const ds = khoa ? khoa.split(",") : [];
     if (!ds.length) return;
@@ -23,7 +30,7 @@ export function useVuongDuyet(token: string, taskIds: readonly string[]): Readon
       if (!bo) setKq(vuong);
     })().catch(() => {}); // Chưa hỏi được thì nút vẫn bấm được: lúc bấm hỏi lại và nói lỗi.
     return () => { bo = true; };
-  }, [token, khoa]);
+  }, [token, khoa, nhip, veLai]);
   return kq;
 }
 

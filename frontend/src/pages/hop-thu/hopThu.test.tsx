@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Dong, DongViec } from "../../api/hopThu";
 import { ghiViecDaXong } from "../../components/duyet/HoanDuyet";
+import { SU_KIEN_HOP_THU } from "../../lib/demHopThu";
 import { moHopThu } from "../../lib/moHopThu";
 import { HopThuPage } from "./HopThuPage";
 
@@ -68,6 +69,23 @@ describe("Hộp thư", () => {
     expect(screen.getByText("Đã từ chối")).toBeTruthy();
     expect(screen.getByText("Đơn mua hàng PMH905")).toBeTruthy();
     expect(screen.queryByLabelText(/^Duyệt Đơn mua hàng PMH905/)).toBeNull();
+  });
+
+  it.each([
+    ["danh sách nạp lại theo tin mới", () => window.dispatchEvent(new Event(SU_KIEN_HOP_THU))],
+    ["cửa sổ lấy lại tiêu điểm", () => window.dispatchEvent(new Event("focus"))],
+  ])("nút duyệt nhanh đang mờ được hỏi lại khi %s", async (_ten, baoTin) => {
+    const khoa = { taskId: "1", number: "PMH1", typeTitle: "Đơn mua hàng", reason: "Kỳ lương đã khóa.", input: false };
+    api.xemTruocDuyet.mockResolvedValue({ blocked: [khoa] });
+    render(<HopThuPage onMo={vi.fn()} />);
+    const nut = () => screen.getByLabelText(/^Duyệt Đơn mua hàng PMH1/) as HTMLButtonElement;
+    await waitFor(() => expect(nut().disabled).toBe(true));
+    api.xemTruocDuyet.mockResolvedValue({ blocked: [] });
+    act(() => { baoTin(); });
+    await waitFor(() => expect(nut().disabled).toBe(false), { timeout: 3000 });
+    api.xemTruocDuyet.mockResolvedValue({ blocked: [khoa] });
+    act(() => { baoTin(); });
+    await waitFor(() => expect(nut().disabled).toBe(true), { timeout: 3000 });
   });
 
   it("phím J chọn dòng và đánh dấu đã đọc", async () => {
