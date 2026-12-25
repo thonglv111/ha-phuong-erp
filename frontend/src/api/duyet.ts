@@ -45,7 +45,11 @@ export interface TypeFlow {
   active: boolean;
   graph: FlowGraph;
   issues: readonly FlowIssue[];
-  refs: { users: Record<string, string>; units: Record<string, string> };
+  refs: {
+    users: Record<string, string>; units: Record<string, string>;
+    /** Người chỉ đích danh trong sơ đồ đã nghỉ hoặc bị khóa. */
+    goneUsers?: string[];
+  };
 }
 
 export interface TruongLoai {

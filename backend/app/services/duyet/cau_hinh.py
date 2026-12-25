@@ -47,6 +47,13 @@ def _vai(repo: DuyetRepository, to_chuc: ToChuc) -> dict[str, dict]:
     return vai
 
 
+def _co_that(do_: Mapping, to_chuc: ToChuc, ma_phong) -> dict:
+    """Phần sơ đồ nhắc tới mà không còn: người chỉ đích danh đã nghỉ hay bị khóa, đơn vị đang có."""
+    nguoi = {u for n in do_["nodes"] for s in n.get("who", []) for u in s.get("userIds", [])}
+    return {"goneUsers": {u for u in nguoi if not (u.isdigit() and to_chuc.con_lam(int(u)))},
+            "units": {str(i) for i in ma_phong}}
+
+
 def _ten_cho_bang(who: list[dict], loai: LoaiDuyet, to_chuc: ToChuc, vai: dict[str, dict],
                   ten_phong: dict[int, str]) -> dict:
     """Tên mà cột "Ai duyệt" cần, lấy từ những gì đã đọc theo lô cho cả bảng. Mã không có trong này là vai,
@@ -100,7 +107,7 @@ def danh_sach_loai(db: Session) -> list[dict]:
                 "onEnd": {"short": loai.ket_tu_choi[0], "sentence": loai.ket_tu_choi[1]}}
         co, ban = luong.get(loai.khoa, (None, None))
         if ban is not None:
-            loi = so_do.kiem_so_do(ban.so_do, loai.cac_truong(), vai)
+            loi = so_do.kiem_so_do(ban.so_do, loai.cac_truong(), vai, _co_that(ban.so_do, to_chuc, ten_phong))
             tom = _tom_tat_luong(ban.so_do, loai)
             tom["names"] = _ten_cho_bang([s for b in tom["chain"] for s in b["who"]], loai, to_chuc, vai, ten_phong)
             dong["flow"] = {
@@ -132,7 +139,9 @@ def _tham_chieu(do_: Mapping, loai: LoaiDuyet, to_chuc: ToChuc, ten_phong: dict[
         for b in n.get("branches", []):
             for dk in b.get("when", []):
                 gia_tri(dk["field"], dk.get("value"))
+    chi_dich = {u for n in do_["nodes"] for s in n.get("who", []) for u in s.get("userIds", [])}
     return {
+        "goneUsers": sorted(_co_that(do_, to_chuc, ())["goneUsers"] & chi_dich),
         "users": {i: ten for i in sorted(nguoi) if i.isdigit() and (ten := to_chuc.ten(int(i)))},
         "units": {i: ten_phong[int(i)] for i in sorted(phong) if i.isdigit() and int(i) in ten_phong},
     }
@@ -147,10 +156,13 @@ def luong(db: Session, khoa: str) -> dict:
     co, ban = repo.cac_luong().get(khoa, (None, None))
     if ban is None:
         return {"flowId": None, "version": 0, "active": False, "graph": SO_DO_TRONG, "issues": [],
-                "refs": {"users": {}, "units": {}}}
-    vai = _vai(repo, ToChuc(repo, bay_gio()))
+                "refs": {"users": {}, "units": {}, "goneUsers": []}}
+    to_chuc = ToChuc(repo, bay_gio())
+    vai = _vai(repo, to_chuc)
+    co_that = _co_that(ban.so_do, to_chuc, (i for i, *_ in repo.cay_phong()))
     return {"flowId": str(co.id), "version": ban.so_ban, "active": co.bat, "graph": ban.so_do,
-            "issues": so_do.kiem_so_do(ban.so_do, loai.cac_truong(), vai), "refs": _refs(repo, ban.so_do, loai)}
+            "issues": so_do.kiem_so_do(ban.so_do, loai.cac_truong(), vai, co_that),
+            "refs": _refs(repo, ban.so_do, loai)}
 
 
 def _chuan_hoa(dinh_nghia, loai: LoaiDuyet) -> dict:
@@ -173,7 +185,9 @@ def luu_luong(db: Session, khoa: str, *, actor: User, dinh_nghia, bat: bool | No
     moi = None
     if dinh_nghia is not None:
         moi = _chuan_hoa(dinh_nghia, loai)
-        loi = so_do.kiem_so_do(moi, loai.cac_truong(), _vai(repo, ToChuc(repo, bay_gio())))
+        to_chuc = ToChuc(repo, bay_gio())
+        loi = so_do.kiem_so_do(moi, loai.cac_truong(), _vai(repo, to_chuc),
+                               _co_that(moi, to_chuc, (i for i, *_ in repo.cay_phong())))
         if not so_do.luu_duoc(loi):
             raise LoiDuyet("FLOW_INVALID", "Luồng còn lỗi nên chưa lưu được.", issues=loi)
     nhat_ky = AuditLogRepository(db)

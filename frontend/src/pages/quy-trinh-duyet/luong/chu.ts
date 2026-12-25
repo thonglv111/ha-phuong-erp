@@ -198,6 +198,20 @@ export function dienTenBuoc(graph: FlowGraph, moTa: MoTa): FlowGraph {
   };
 }
 
+/** Câu lý do khi nguồn không còn ra được ai vì vai, người hay đơn vị không còn; rỗng nếu chỉ là chưa ai giữ vai. */
+function lyDoChet(p: Readonly<Record<string, unknown>> | undefined, ten: TenGoi): string {
+  const ds = (k: string) => (Array.isArray(p?.[k]) ? (p[k] as string[]) : []);
+  const phan: string[] = [];
+  if (ds("goneRoles").length) {
+    phan.push("Vai này không còn");
+    const trong = ds("roles").filter((r) => !ds("goneRoles").includes(r));
+    if (trong.length) phan.push(`chưa ai giữ vai ${trong.map(ten.vai).join(", ")}`);
+  }
+  if (ds("goneUsers").length) phan.push(`${ds("goneUsers").map(ten.nguoi).join(", ")} đã nghỉ hoặc bị khóa`);
+  if (ds("goneUnits").length) phan.push("Đơn vị được chọn không còn");
+  return phan.join("; ");
+}
+
 export function taoMoTa(
   graph: FlowGraph, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders, ket: KetTuChoi = KET_MAC_DINH,
 ): MoTa {
@@ -247,10 +261,12 @@ export function taoMoTa(
         case "deadline": return "Hạn duyệt chưa hợp lý: nhắc phải sớm hơn hạn, và quá hạn cần có hạn.";
         case "limit": return `Vượt giới hạn ${GIOI_HAN[String(i.params?.what)] ?? ""} (${String(i.params?.limit ?? "")}).`;
         case "field": return "Có chỗ dùng trường không còn trong loại chứng từ này.";
-        case "roleNobody": return `Chưa ai giữ vai trò ${vai}.`;
+        case "roleNobody": return lyDoChet(i.params, ten) ? `${lyDoChet(i.params, ten)}, chứng từ sẽ không gửi được.` : `Chưa ai giữ vai trò ${vai}.`;
         case "earlyInParallel": return "Duyệt xong luôn trong nhánh song song làm các nhánh khác bị bỏ.";
         case "returnTarget": return `${buoc} quay về một bước không nằm trên mọi đường tới nó.`;
         case "roleEmpty": {
+          const chet = lyDoChet(i.params, ten);
+          if (chet) return i.params?.partial ? `${chet}, bước chỉ còn người duyệt từ nguồn khác.` : `${chet}, bước này sẽ bị bỏ qua.`;
           const thieu = Array.isArray(i.params?.units) ? (i.params.units as string[]).join(" và ") : "";
           return thieu ? `Chưa ai giữ vai ${vai} ở phòng ${thieu}.` : `Chưa ai giữ vai ${vai}, bước này sẽ bị bỏ qua.`;
         }
