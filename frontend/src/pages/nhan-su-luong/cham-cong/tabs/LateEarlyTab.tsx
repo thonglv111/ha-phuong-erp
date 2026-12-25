@@ -231,7 +231,7 @@ function cotDiMuon(showEmployee: boolean, coNut = false): (CotLuoi & { w?: numbe
   return [
     ...(showEmployee ? [{ key: "nv", label: "Nhân viên", coDinh: true, w: 148 }] : []),
     { key: "ngay", label: "Ngày công", w: 116 },
-    { key: "kieu", label: "Kiểu vắng", w: 92 },
+    { key: "kieu", label: "Kiểu vắng", w: 120 },
     { key: "vang", label: "Vắng mặt", w: 132 },
     { key: "phut", label: "Thời lượng", w: 132 },
     { key: "phep", label: "Phép năm", w: 100 },

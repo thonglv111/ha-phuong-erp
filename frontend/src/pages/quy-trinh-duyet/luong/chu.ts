@@ -237,7 +237,8 @@ export function taoMoTa(
       const dich = node.returnTo === "end" ? ket.short
         : node.returnTo === "step" ? `Bước ${tenBuoc(node.returnStep)}` : DICH_NGAN[node.returnTo];
       const lai = node.returnTo === "end" ? "" : node.resubmit === "resume" ? ", gửi lại: tiếp từ bước này" : ", gửi lại: từ đầu";
-      return { title, who, reject: `Từ chối → ${dich}${lai}` };
+      // Dòng phụ trùng tên bước (bước chưa đặt tên, người duyệt đích danh) thì bỏ.
+      return { title, who: who === title ? "" : who, reject: `Từ chối → ${dich}${lai}` };
     },
     re: (node) => ({
       title: node.kind === "parallel" ? "Song song"

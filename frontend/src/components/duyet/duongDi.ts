@@ -83,6 +83,12 @@ const LY_DO_TU_QUA: Record<string, string> = {
   overdue: "Quá hạn duyệt",
 };
 
+/** Tên bước để trống lúc lưu thì máy lấy danh sách người duyệt làm tên: chỗ đã nói người rồi thì không nói lại. */
+export function tenBuocRieng(title: string, thanhVien: readonly { name?: string | null }[]): string {
+  const nguoi = new Set(thanhVien.map((n) => n.name));
+  return title.split(", ").every((phan) => !phan.trim() || nguoi.has(phan)) ? "" : title;
+}
+
 function oBuoc(vong: VongTrenDuong, cuHon: readonly VongTrenDuong[], b: BuocTrenDuong, bayGio: Date,
   quyetChu: ReturnType<typeof chuQuyet>): ODuong {
   const viec = viecLuotNay(b);
@@ -124,7 +130,7 @@ function oBuoc(vong: VongTrenDuong, cuHon: readonly VongTrenDuong[], b: BuocTren
     else ghiChu.push(`Đã duyệt ${xong}/${thanhVien.length}`);
   }
   return {
-    key: `level:${b.index}`, nut: b.node, nhan: b.title, chu,
+    key: `level:${b.index}`, nut: b.node, nhan: tenBuocRieng(b.title, thanhVien) || "Duyệt", chu,
     nguoi: boQua && !thanhVien.length ? null : nguoi,
     ten: boQua && !thanhVien.length ? "Không có người duyệt" : nguoi?.name ?? "",
     ghiChu: ghiChu.filter(Boolean),
@@ -230,7 +236,7 @@ export function cacOXemTruoc(xt: XemTruocDuong): CacO {
       const boQua = b.status === "skipped";
       const hoi = nguoiDuocHoi(b);
       return {
-        key: `level:${b.index}`, nut: b.node, nhan: b.title,
+        key: `level:${b.index}`, nut: b.node, nhan: tenBuocRieng(b.title, b.groups[0]?.members ?? []) || "Duyệt",
         chu: boQua ? "Bỏ qua" : b === dauTien ? "Đầu tiên" : "",
         nguoi: hoi.nguoi,
         ten: boQua && !hoi.nguoi ? "Không có người duyệt" : hoi.ten,
