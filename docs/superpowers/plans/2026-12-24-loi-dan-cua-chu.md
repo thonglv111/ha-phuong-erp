@@ -14,7 +14,7 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | # | Mục tiêu | Gói | SVN | HP |
 | --- | --- | --- | --- | --- |
 | 1 | Quy trình duyệt tự cấu hình trên màn, không còn viết cứng ai duyệt | A, B, D, E, F | | |
-| 1b | Đặt điều kiện rẽ nhánh trên màn như qt-mold: chia theo mốc và tự đặt điều kiện, đủ phép so, rồi chứng từ thật đi đúng nhánh | A, B | Tự bấm 25/12: tự đặt điều kiện và chia theo mốc đều đạt | |
+| 1b | Đặt điều kiện rẽ nhánh trên màn như qt-mold: chia theo mốc và tự đặt điều kiện, đủ phép so, rồi chứng từ thật đi đúng nhánh | A, B | Tự bấm 25/12: tự đặt điều kiện, chia theo mốc, Thử với chứng từ đều đạt | |
 | 2 | Bước duyệt chọn được theo vai, và thiết lập được tổ trưởng chỉ duyệt tổ mình | A, B | Tự bấm 25/12: đạt | |
 | 3 | Hộp thư: một chỗ nhận mọi thông báo | C | | |
 | 4 | Công việc, tab Duyệt: một chỗ duyệt mọi loại đơn | C | | |
@@ -23,7 +23,7 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | 7 | Không có tab Chứng từ và tab Bình luận | K, G | | |
 | 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | | |
 | 9 | Bỏ màn Đơn mua hàng ở phân hệ Kế toán | D | | |
-| 10 | Nghỉ phép, xin hủy phép, tăng ca, đi muộn về sớm, chỉnh công, máy chấm công, hồ sơ, tạm ứng nối vào quy trình duyệt | E, F | | |
+| 10 | Nghỉ phép, xin hủy phép, tăng ca, đi muộn về sớm, chỉnh công, máy chấm công, hồ sơ, tạm ứng nối vào quy trình duyệt | E, F | Tự bấm 25/12: tạm ứng đạt (tự gửi, lập hộ, từ chối); còn sửa tên phiếu Lương đợt 1 | |
 | 11 | Phiếu giao hàng là module riêng, gộp nhiều đơn cùng khách | G | | |
 | 12 | Lập hóa đơn từ phiếu giao hàng | G | | |
 | 13 | In từ phiếu giao hàng, chọn một trong hai mẫu | G | | |

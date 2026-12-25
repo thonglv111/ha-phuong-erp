@@ -107,8 +107,10 @@ def _thieu_quyen(db: Session, user: User, authz: AuthorizationService,
         k = khau_theo_khoa(v.khau)
         o = [_TEN_O.get(q, q) for q in (*k.quyen_lap, *them.get(v.id, ()))
              if not authz.can(user, k.module_dich, q)]
+        o += [chu for phan_he, q, chu in k.quyen_ngoai if not authz.can(user, phan_he, q)]
         # Nhiều ô cùng một màn thì nói tên màn một lần.
-        ra[v.id] = [f"{_ghep(o)} ở {_TEN_MAN.get(k.module_dich, k.module_dich)}"] if o else []
+        man = _TEN_MAN.get(k.module_dich, k.module_dich)
+        ra[v.id] = [f"{_ghep(o)} ở {man}"] if o else []
     for khoa in {v.khau for v in ds}:
         k = khau_theo_khoa(khoa)
         if k.thieu_them:

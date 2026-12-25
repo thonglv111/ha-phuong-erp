@@ -1,6 +1,6 @@
 // TỜ IN phiếu xuất kho, hai mẫu — phần TRÌNH BÀY, không biết dữ liệu từ đâu tới. Hai nơi dùng: ngăn đơn
 // hàng (một yêu cầu giao) và phiếu giao hàng (một hay nhiều đơn).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PrintSheet } from "../../../components/PrintSheet";
 import { COMPANY } from "../../../constants/company";
 import { amountInWords } from "../../../utils/format";
@@ -12,6 +12,8 @@ export interface DongToIn {
   key: string;
   maHang: string;
   ten: string;
+  /** Số đơn ghi sau tên khi phiếu gộp nhiều đơn; không cho gãy ở dấu gạch. */
+  donSo?: string;
   donViTinh: string;
   /** Số đã yêu cầu giao; dòng 0 mà cũng không xuất thì không in. */
   yeuCau: number;
@@ -72,6 +74,16 @@ export function ToPhieuXuat({
   mauDau?: Mau;
   onIn?: (mau: Mau) => void;
 }) {
+  // Esc đóng tờ xem trước; chặn ở window (pha bắt) để ngăn nằm dưới không đóng theo.
+  useEffect(() => {
+    const bam = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", bam, true);
+    return () => window.removeEventListener("keydown", bam, true);
+  }, [onClose]);
   const [chon, setMau] = useState<Mau | null>(null);
   const mau: Mau = coTien ? (chon ?? mauDau) : "khong_gia";
   const coGia = mau === "co_gia";
@@ -163,7 +175,7 @@ export function ToPhieuXuat({
                 <tr key={g.key}>
                   <td className="c">{i + 1}</td>
                   <td>{g.maHang}</td>
-                  <td>{g.ten}</td>
+                  <td>{g.ten}{g.donSo && <> <span className="mx-don">({g.donSo})</span></>}</td>
                   <td>{g.donViTinh}</td>
                   <td className="r">{sl2(g.xuat)}</td>
                   <td className="r">{gia3(g.xuat > 0 ? g.thanhTien / g.xuat : 0)}</td>
@@ -227,11 +239,11 @@ export function ToPhieuXuat({
               <col style={{ width: "8%" }} />
               <col style={{ width: "26%" }} />
               <col style={{ width: "9%" }} />
-              <col style={{ width: "11%" }} />
+              <col style={{ width: "14%" }} />
               <col style={{ width: "10%" }} />
               <col style={{ width: "11%" }} />
               <col style={{ width: "12%" }} />
-              <col style={{ width: "13%" }} />
+              <col style={{ width: "10%" }} />
             </colgroup>
             <thead>
               <tr>
@@ -255,7 +267,7 @@ export function ToPhieuXuat({
               {dong.map((g, i) => (
                 <tr key={g.key}>
                   <td className="c">{i + 1}</td>
-                  <td>{g.ten}</td>
+                  <td>{g.ten}{g.donSo && <> <span className="mx-don">({g.donSo})</span></>}</td>
                   <td>{g.donViTinh}</td>
                   <td className="r">{sl2(g.xuat)}</td>
                   <td />

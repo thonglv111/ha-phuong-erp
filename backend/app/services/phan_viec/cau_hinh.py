@@ -74,7 +74,8 @@ def luu_khau(db: Session, actor: User, khoa: str, *, bat: bool, han_chia: int | 
 
 def _vai_du_o(repo: PhanViecRepository) -> dict[str, set[int]]:
     """`{loại chứng từ: các vai đủ ô để làm}`."""
-    return {loai: set.intersection(*(repo.vai_co_o(k.module_dich, o) for o in k.quyen_vai))
+    return {loai: set.intersection(*(repo.vai_co_o(*(o.split(":") if ":" in o else (k.module_dich, o)))
+                                     for o in k.quyen_vai))
             for loai, k in _theo_dich().items()}
 
 

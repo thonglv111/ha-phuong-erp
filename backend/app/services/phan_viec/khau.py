@@ -71,6 +71,9 @@ class Khau:
     #: `(db, việc) -> {id việc: ô cần thêm ngoài quyen_lap}`: khâu mà ô cần có tùy phần còn lại của từng việc.
     quyen_theo_viec: Callable[[Session, Sequence[PhanViec]], dict[int, tuple[str, ...]]] | None = None
     #: Vai được chọn nhận việc phải có đủ các ô này, thiếu thì tab Phân việc cảnh báo bằng mã `canh_bao_vai`.
+    #: `(phân hệ, ô, chữ trên ma trận)`: ô nằm ở phân hệ khác mà ma trận bày dưới màn của khâu.
+    quyen_ngoai: tuple[tuple[str, str, str], ...] = ()
+    #: Ô của `module_dich`; ô ở phân hệ khác ghi "phân_hệ:ô".
     quyen_vai: tuple[str, ...] = ("create",)
     canh_bao_vai: str = "cannotCreate"
     #: `(db, người, quyền, việc) -> {id việc: ô còn thiếu}`: cửa lưu đòi thêm thứ tùy chính chứng từ nguồn.
@@ -400,6 +403,18 @@ def _thieu_xem_yeu_cau(db: Session, user, authz, ds: Sequence[PhanViec]) -> dict
     return ra
 
 
+def _thieu_nhan_hang(db: Session, user, authz, ds: Sequence[PhanViec]) -> dict[int, list[str]]:
+    """Đơn phải nằm trong phạm vi Mua hàng của người làm, không thì mở và ghi đợt đều không được."""
+    from ...repositories.purchase_repo import PurchaseRequestRepository
+
+    duoc = _nguoi_lap_don_thay_duoc(db, user, authz)
+    if duoc is None:
+        return {}
+    nguoi_lap = {po.id: po.created_by_user_id
+                 for po in PurchaseRequestRepository(db).list_theo_ids([v.nguon_id for v in ds])}
+    return {v.id: ["Xem đơn này ở Mua hàng"] for v in ds if nguoi_lap.get(v.nguon_id) not in duoc}
+
+
 def _nguoi_lap_don_thay_duoc(db: Session, user, authz) -> set[int] | None:
     """Đơn mua của những ai thì người này mở được; None = của mọi người."""
     from ...repositories.user_repo import UserRepository
@@ -450,7 +465,11 @@ KHAU: tuple[Khau, ...] = (
          khi="Khi yêu cầu mua hàng còn món chưa vào đơn mua", tach_dong=True, quyen_lap=("read", "create", "update"), cho_gui=_cho_gui,
          quyen_vai=("read", "create", "update"), canh_bao_vai="cannotBuy", thieu_them=_thieu_xem_yeu_cau),
     Khau("nhan_hang", "Nhận hàng", "don_mua_hang", "dot_nhan_hang", "thu_mua", _nhan_hang,
-         khi="Khi đơn mua đã duyệt còn hàng chưa nhận"),
+         khi="Khi đơn mua đã duyệt còn hàng chưa nhận",
+         quyen_lap=("read", "update"), thieu_them=_thieu_nhan_hang,
+         # Lưu đợt là tạo luôn yêu cầu nhập kho.
+         quyen_ngoai=(("kho", "request", "Ghi đợt giao"),),
+         quyen_vai=("read", "update", "kho:request"), canh_bao_vai="cannotReceive"),
     Khau("ghi_hoa_don_mua", "Ghi hóa đơn mua", "dot_nhan_hang", "hoa_don_mua", "hoa_don_mua", _hoa_don_mua,
          khi="Khi đợt nhận hàng còn dòng chưa ghi hóa đơn",
          co_tien=True),

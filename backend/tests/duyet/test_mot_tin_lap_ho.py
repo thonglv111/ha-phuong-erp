@@ -103,3 +103,25 @@ def test_lap_ho_tang_ca_nguoi_dung_ten_biet_so_phieu(client):
     assert tin["title"].endswith("đã được duyệt"), tin
     assert len(client.get("/api/module-notifications/chuong", headers=hx).json()["dong"]) == 1
     assert client.get("/api/module-notifications/chuong", headers=htt).json()["dong"] == []
+
+
+@pytest.mark.parametrize("cach", ["mot", "nhieu"])
+def test_nguoi_duyet_tam_ung_chi_co_dong_viec(client, cach):
+    """Đơn chờ duyệt: người duyệt chỉ thấy dòng việc, không thêm tin "có đề nghị mới"."""
+    nguoi = _dung(client)
+    _nang_cap()
+    if cach == "mot":
+        _lap(client, "totruong", nguoi["tho_in"])
+    else:
+        with SessionLocal() as db:
+            nv = db.scalars(select(Employee.id).where(Employee.user_id == nguoi["tho_in"])).one()
+            nv2 = db.scalars(select(Employee.id).where(Employee.user_id == nguoi["totruong"])).one()
+        r = client.post("/api/luong/advances/bulk", headers=_dang_nhap(client, "totruong"), json={
+            "period_year": 2027, "period_month": 8, "advance_date": "2027-08-05",
+            "items": [{"employee_id": nv, "amount": 100000}, {"employee_id": nv2, "amount": 100000}]})
+        assert r.status_code == 201, r.text
+    h = _dang_nhap(client, "truongphong")
+    ds = client.get("/api/hop-thu", headers=h).json()["items"]
+    assert ds and all(d["kind"] == "task" for d in ds), [d["title"] for d in ds]
+    assert client.get("/api/module-notifications/chuong", headers=h).json()["dong"] == [] or all(
+        "Có đề nghị" not in d["cau"] for d in client.get("/api/module-notifications/chuong", headers=h).json()["dong"])

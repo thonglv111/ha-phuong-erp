@@ -93,10 +93,13 @@ export function NganDon({
   const nutThem = nut?.(chon.rutDuoc, chon.choQuyet) || null;
   const cum = nutDuyet || nutThem ? <>{nutThem}{nutDuyet}</> : null;
 
+  const coDai = !!goc.duong?.rounds[0]?.returned && ["returned", "rejected"].includes(goc.duong.rounds[0].status);
+
   const thongTinDon = (
     <>
-      <DaiTraLai duong={goc.duong} />
-      {trangThai === "rejected" && tuChoi && (
+      <DaiTraLai duong={goc.duong} tuChoi={loai} />
+      {/* Đơn không có lượt duyệt (dữ liệu cũ) thì lấy người và lý do ghi trên đơn. */}
+      {trangThai === "rejected" && tuChoi && !coDai && (
         <div className="don-bao don-bao--do" role="alert">
           <span>{tuChoi.ai ?? "Người duyệt"} từ chối{tuChoi.luc ? ` lúc ${fmtDateTimePhut(tuChoi.luc)}` : ""}</span>
           <span>{tuChoi.lyDo || "Không ghi lý do"}</span>

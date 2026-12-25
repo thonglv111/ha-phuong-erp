@@ -132,8 +132,12 @@ def test_dat_mua_bang_so_mon_cho_lap_don(client):
     assert r.status_code == 201, r.text
     mon = client.get("/api/department-purchase-requests/mon", params={"tinh_trang": "cho_lap"},
                      headers=h).json()["items"]
+    assert {m["line_id"]: m["quantity"] for m in mon} == {yc["lines"][1]["id"]: 200}
+    # Đơn còn Nháp thì món trong đơn vẫn tính là còn phải lo; gửi đi rồi mới còn đúng món chờ lập.
+    assert _do("dat_mua", yc["id"])[yc["id"]].dong == {yc["lines"][0]["id"]: 500, yc["lines"][1]["id"]: 200}
+    assert client.post(f"/api/purchase-requests/{r.json()['id']}/submit", headers=h).status_code == 200
     ra = _do("dat_mua", yc["id"])
-    assert ra[yc["id"]].dong == {m["line_id"]: m["quantity"] for m in mon} == {yc["lines"][1]["id"]: 200}
+    assert ra[yc["id"]].dong == {yc["lines"][1]["id"]: 200}
     assert ra[yc["id"]].con == 200
 
 

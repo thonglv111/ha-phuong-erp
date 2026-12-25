@@ -45,9 +45,9 @@ def test_dong_cau_chu_tieng_viet_khong_in_ma_tho(client):
     _bao(kenh="bao_gia", loai="bao_gia_cho_duyet", actor_id=ng, ma="BG26-0039")
     _bao(kenh="kho", loai="loai_la_chua_co_nhan", actor_id=None)
     dong = {d["cau"]: d for d in _chuong(client, h)["dong"]}
-    assert "Trình duyệt báo giá BG26-0039" in dong
-    assert dong["Trình duyệt báo giá BG26-0039"]["nguoi_lam"] == "chuong_lam"  # tên từ tài khoản
-    assert dong["Trình duyệt báo giá BG26-0039"]["chua_xem"] is True
+    assert "Gửi duyệt báo giá BG26-0039" in dong
+    assert dong["Gửi duyệt báo giá BG26-0039"]["nguoi_lam"] == "chuong_lam"  # tên từ tài khoản
+    assert dong["Gửi duyệt báo giá BG26-0039"]["chua_xem"] is True
     assert "Có việc mới ở Kho" in dong  # loại chưa có nhãn: câu chung theo kênh
     for d in dong:
         assert "_" not in d and "loai_la_chua" not in d

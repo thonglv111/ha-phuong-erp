@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { viecDuocGiaoApi, type DuongViec, type ViecDuocGiao } from "../../../api/viecDuocGiao";
 
-const goi = vi.hoisted(() => ({ yeuCau: vi.fn(), donMua: vi.fn() }));
+const goi = vi.hoisted(() => ({ yeuCau: vi.fn(), donMua: vi.fn(), motDon: vi.fn() }));
 
 vi.mock("../../../auth/useAuth", () => ({ useAuth: () => ({ token: "token-test", user: { id: 2 } }) }));
 vi.mock("../../../auth/permissions", async (goc) => ({
@@ -19,7 +19,7 @@ vi.mock("../../../api/client", async (goc) => {
   return {
     ...(await goc<typeof import("../../../api/client")>()),
     api: new Proxy({ departmentPurchaseRequests: nhom({ get: goi.yeuCau }),
-      purchaseRequests: nhom({ list: goi.donMua }) } as Record<string, unknown>,
+      purchaseRequests: nhom({ list: goi.donMua, get: goi.motDon }) } as Record<string, unknown>,
       { get: (o, k: string) => o[k] ?? nhom() }),
   };
 });
@@ -82,5 +82,39 @@ describe("PurchaseRequestsPage · mở từ việc Đặt mua", () => {
     expect(screen.queryByText("Đơn mua hàng mới")).toBeNull();
     expect(goi.yeuCau).not.toHaveBeenCalled();
     expect(screen.getByRole("region", { name: "Việc đang làm" })).toBeInTheDocument();
+  });
+});
+
+describe("PurchaseRequestsPage · mở từ việc Nhận hàng", () => {
+  const don = (status: string) => ({
+    id: 7, code: "DMH-007", status, supplier_name: "Giấy Tân Mai", supplier_credit_days: null,
+    supplier_debt_cutoff_day: null, deliveries: [],
+    lines: [{ id: 71, item_name: "Giấy Duplex", unit: "tờ", quantity: 500, expected_unit_price: 2200,
+      hang_loai: null, hang_id: null, kho_rong: 0, kho_dai: 0, vat_percent: 0 }],
+  });
+  const viecNhan = {
+    ...viec,
+    item: { ...viec.item, id: 8, step: "nhan_hang", title: "Nhận hàng", lineIds: [],
+      source: { type: "don_mua_hang", id: 7, number: "DMH-007" } },
+  } as unknown as ViecDuocGiao;
+
+  beforeEach(() => { vi.spyOn(viecDuocGiaoApi, "xem").mockResolvedValue(viecNhan); });
+
+  it("đơn đã đặt hàng thì mở luôn hộp ghi đợt giao, có dải việc và nút trả lại", async () => {
+    goi.motDon.mockReset().mockResolvedValue(don("purchased"));
+    render(<PurchaseRequestsPage navigate={vi.fn()} viecId={8} />);
+    expect(await screen.findByRole("button", { name: "Lưu đợt giao" })).toBeInTheDocument();
+    expect(goi.motDon).toHaveBeenCalledWith("token-test", 7);
+    expect(screen.getByRole("region", { name: "Việc đang làm" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Trả lại việc/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Huỷ" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Lưu đợt giao" })).toBeNull());
+  });
+
+  it("đơn mới duyệt, chưa đặt hàng thì chỉ lọc đúng đơn, không mở hộp ghi đợt", async () => {
+    goi.motDon.mockReset().mockResolvedValue(don("approved"));
+    render(<PurchaseRequestsPage navigate={vi.fn()} viecId={8} />);
+    await waitFor(() => expect(goi.donMua.mock.calls.some((c) => JSON.stringify(c).includes("DMH-007"))).toBe(true));
+    expect(screen.queryByRole("button", { name: "Lưu đợt giao" })).toBeNull();
   });
 });
