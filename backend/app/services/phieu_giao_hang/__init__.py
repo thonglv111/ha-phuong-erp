@@ -62,20 +62,46 @@ class PhieuGiaoHangService:
     # ===================================================================== Đọc để lập phiếu
     def don_lay_duoc(self, *, actor, scope, khach_id=None, q=None, trang=1) -> dict:
         orders = self.orders.da_chot_trong_pham_vi(scope=scope, actor=actor, khach_id=khach_id, q=q)
-        hang = self._hang(orders, kho_id=None)
-        con = [o for o in orders if any(h["con_phai_giao"] > 0 for h in hang[o.id])]
+        so = self._so_giao_cua(orders)
+        con = [o for o in orders if any(c_con > 0 for _dat, _da, c_con in so[o.id])]
         trang = max(1, int(trang or 1))
+        cua_trang = con[(trang - 1) * _MOI_TRANG: trang * _MOI_TRANG]
+        khach = self.repo.ten_khach(o.customer_id for o in cua_trang)
         items = []
-        for o in con[(trang - 1) * _MOI_TRANG: trang * _MOI_TRANG]:
-            dat = sum(h["dat"] for h in hang[o.id])
+        for o in cua_trang:
+            dat = sum(d for d, _da, _con in so[o.id])
             items.append({
                 "order_id": o.id, "order_no": o.order_no, "khach_id": o.customer_id,
-                "khach_ten": self._ten_khach(o.customer_id), "po_khach": o.customer_po_no,
+                "khach_ten": khach.get(o.customer_id), "po_khach": o.customer_po_no,
                 "thuong_mai": o.source_type == SOURCE_THUONG_MAI,
                 "ngay_dat": o.ordered_at or o.created_at, "ngay_hen": o.delivery_committed_date,
-                "da_giao_pct": round(100 * sum(h["da_giao"] for h in hang[o.id]) / dat) if dat else 0,
+                "da_giao_pct": round(100 * sum(da for _d, da, _con in so[o.id]) / dat) if dat else 0,
             })
         return {"items": items, "total": len(con), "trang": trang}
+
+    def _so_giao_cua(self, orders: list[Order]) -> dict[int, list[tuple[int, int, int]]]:
+        """`{order_id: [(đặt, đã giao, còn phải giao)]}` theo cụm, đọc theo lô, không tính tồn."""
+        sx = [o for o in orders if o.source_type != SOURCE_THUONG_MAI]
+        ra = {oid: [(c.so_luong, da, con) for c, da, con in ds]
+              for oid, ds in self.delivery.so_giao_nhieu(sx).items()}
+        thuong_mai = [o for o in orders if o.source_type == SOURCE_THUONG_MAI]
+        if not thuong_mai:
+            return ra
+        tm = ThuongMaiRepository(self.db)
+        ids = [o.id for o in thuong_mai]
+        da_dung, da_xuat = tm.da_dung_theo_dong_nhieu_don(ids), tm.da_xuat_theo_dong(ids)
+        cho = self._tm_cho_duyet()
+        for o in thuong_mai:
+            ra[o.id] = [(int(c.dong_dau.qty or 0), da_xuat.get(c.dong_dau.id, 0),
+                         max(0, int(c.dong_dau.qty or 0) - da_dung.get(c.dong_dau.id, 0) - cho.get(c.dong_dau.id, 0)))
+                        for c in cum_ban(o)]
+        return ra
+
+    def _tm_cho_duyet(self) -> dict[int, int]:
+        cho: dict[int, int] = {}
+        for _oid, lid, so, _kho in self.repo.dong_cho_duyet():
+            cho[lid] = cho.get(lid, 0) + so
+        return cho
 
     def hang_cua_don(self, *, order_ids, actor, scope, kho_id=None, xem_tien=False) -> list[dict]:
         orders = [self._don_duoc_xem(i, actor=actor, scope=scope) for i in dict.fromkeys(order_ids)]
@@ -111,10 +137,7 @@ class PhieuGiaoHangService:
     def _hang_thuong_mai(self, order: Order, kho_id) -> list[dict]:
         tm = ThuongMaiRepository(self.db)
         da_dung, da_xuat = tm.da_dung_theo_dong(order.id), tm.da_xuat_theo_dong([order.id])
-        cho: dict[int, int] = {}
-        for oid, lid, so, _kho in self.repo.dong_cho_duyet():
-            if oid == order.id:
-                cho[lid] = cho.get(lid, 0) + so
+        cho = self._tm_cho_duyet()
         ra = []
         for c in cum_ban(order):
             ln = c.dong_dau
@@ -276,6 +299,8 @@ class PhieuGiaoHangService:
         orders = {d.order_id: self.orders.get_by_id(d.order_id) for d in phieu.dong}
         self._chan_don(list(orders.values()), phieu.customer_id)
         phieu.kho_id = self._kho_cua_phieu(list(orders.values()), phieu.kho_id)
+        self.repo.khoa_khach(phieu.customer_id)
+        self.repo.khoa_kho(phieu.kho_id)
         # Rời "chờ duyệt" TRƯỚC khi đếm, không thì phiếu tự giữ hàng của chính mình.
         phieu.trang_thai = PGH_DA_GUI_KHO
         self.db.flush()
@@ -382,6 +407,9 @@ class PhieuGiaoHangService:
         if not ly_do:
             raise PhieuGiaoHangError("Phải nhập lý do hủy.")
         de_nghi = self.repo.yeu_cau_xuat_con_song(phieu.id)
+        # Khóa rồi mới xem: kho đang lập phiếu xuất thì phải xong đã, hoặc đợi mình hủy xong.
+        for r in de_nghi:
+            self.stock_requests.requests.lock_for_update(r.id)
         if self.delivery.deliveries.yeu_cau_kho_da_co_phieu([r.id for r in de_nghi]):
             raise PhieuGiaoHangError(
                 "Kho đã lập phiếu xuất cho phiếu này. Nhờ kho hủy phiếu xuất trước; hàng đã ghi sổ thì "

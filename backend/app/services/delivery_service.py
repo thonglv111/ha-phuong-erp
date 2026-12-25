@@ -38,6 +38,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from .stock_request_service import StockRequestService
 from .hoa_don_ban.gia_tri_luot import KIND_TRIP
 from .hoa_don_ban.sua_xuat import so_khach_nhan_moi
+from .kho_thanh_pham import id_kho_thanh_pham
 from .thanh_pham_khai_bao import cum_ban, khai_mot_dong
 from ..realtime import hub
 from ..repositories.loc_danh_sach import ngay_vn
@@ -270,12 +271,9 @@ class DeliveryService:
         rows = PhieuGiaoHangRepository(self.deliveries.db).dong_cho_duyet()
         if not rows:
             return []
-        from types import SimpleNamespace
-
-        dong = self.deliveries.dong_don_theo_don([r[0] for r in rows])
-        cums = {oid: {od.id: c for c in cum_ban(SimpleNamespace(lines=ds)) for od in c.dong}
-                for oid, ds in dong.items()}
-        return [(self.orders.get_by_id(oid), cums[oid][lid], int(so))
+        orders = self.orders.theo_ids_kem_dong([r[0] for r in rows])
+        cums = {oid: {od.id: c for c in cum_ban(o) for od in c.dong} for oid, o in orders.items()}
+        return [(orders[oid], cums[oid][lid], int(so))
                 for oid, lid, so, _kho in rows if lid in cums.get(oid, {})]
 
     def con_phai_giao(self, order_id: int) -> dict[int, int]:
@@ -374,24 +372,7 @@ class DeliveryService:
         dong = {o.id: (dong_nap[o.id] if o.id in dong_nap else list(o.lines)) for o in orders}
         cums = {o.id: cum_ban(SimpleNamespace(lines=dong[o.id])) for o in orders}
 
-        # --- `_so_giao` gộp: đặt · đã giao · đang giữ theo order_line_id (id dòng là duy nhất) ---
-        da_giao = self.deliveries.da_giao_theo_dong_nhieu_don(ids)
-        reqs = self.deliveries.requests_mo_cua_nhieu_don(ids)
-        giu = self.yeu_cau_dang_giu([r for ds in reqs.values() for r in ds])
-        da_giao_req = self.deliveries.da_giao_cua_nhieu_yeu_cau(sorted(giu))
-        dang_giu: dict[int, int] = {}
-        for ds in reqs.values():
-            for req in ds:
-                if req.id not in giu:
-                    continue
-                for ln in req.lines:
-                    chua_giao = int(ln.qty) - int(da_giao_req[req.id].get(ln.order_line_id, 0))
-                    if chua_giao > 0:
-                        dang_giu[ln.order_line_id] = dang_giu.get(ln.order_line_id, 0) + chua_giao
-        for o, cum, so in self._phieu_cho_duyet():
-            if o.id in cums:
-                for od in cum.dong:
-                    dang_giu[od.id] = dang_giu.get(od.id, 0) + so
+        da_giao, dang_giu = self._da_giao_dang_giu(ids, cums)
         # Phần nhà gia công GIAO THẲNG cho khách: đã tới tay khách nhưng không qua KCS trên phần mềm,
         # không qua kho ⇒ là hàng ĐÃ CÓ của cụm.
         giao_thang = self.deliveries.giao_thang_theo_dong_nhieu_don(ids)
@@ -462,6 +443,43 @@ class DeliveryService:
             ket_qua[order.id] = ra
         del _tp_nap
         return ket_qua
+
+    def _da_giao_dang_giu(self, ids, cums) -> tuple[dict[int, int], dict[int, int]]:
+        """`_so_giao` gộp nhiều đơn: (đã giao, đang giữ) theo `order_line_id` (id dòng là duy nhất)."""
+        da_giao = self.deliveries.da_giao_theo_dong_nhieu_don(ids)
+        reqs = self.deliveries.requests_mo_cua_nhieu_don(ids)
+        giu = self.yeu_cau_dang_giu([r for ds in reqs.values() for r in ds])
+        da_giao_req = self.deliveries.da_giao_cua_nhieu_yeu_cau(sorted(giu))
+        dang_giu: dict[int, int] = {}
+        for ds in reqs.values():
+            for req in ds:
+                if req.id not in giu:
+                    continue
+                for ln in req.lines:
+                    chua_giao = int(ln.qty) - int(da_giao_req[req.id].get(ln.order_line_id, 0))
+                    if chua_giao > 0:
+                        dang_giu[ln.order_line_id] = dang_giu.get(ln.order_line_id, 0) + chua_giao
+        for o, cum, so in self._phieu_cho_duyet():
+            if o.id in cums:
+                for od in cum.dong:
+                    dang_giu[od.id] = dang_giu.get(od.id, 0) + so
+        return da_giao, dang_giu
+
+    def so_giao_nhieu(self, orders) -> dict[int, list[tuple]]:
+        """`{order_id: [(cụm, đã giao, còn phải giao)]}` — bản NHẸ của `nguon_giao_theo_cum_nhieu` cho
+        danh sách: cùng luật đã giao / đang giữ, không đọc tồn kho. `orders` đã nạp sẵn dòng."""
+        orders = list(orders)
+        if not orders:
+            return {}
+        cums = {o.id: cum_ban(o) for o in orders}
+        da_giao, dang_giu = self._da_giao_dang_giu([o.id for o in orders], cums)
+        return {
+            o.id: [(c, int(da_giao.get(c.dong_dau.id, 0)),
+                    max(0, min(int(od.qty or 0) - da_giao.get(od.id, 0) - dang_giu.get(od.id, 0)
+                               for od in c.dong)))
+                   for c in cums[o.id]]
+            for o in orders
+        }
 
     def da_giao_du(self, order_id: int) -> bool:
         """Cờ cho kế toán: đơn đã giao đủ ⇒ đủ điều kiện xuất hoá đơn (PRD §16)."""
@@ -1345,6 +1363,11 @@ class DeliveryService:
         if emp is None:
             raise DeliveryError("Tài khoản của bạn chưa gắn hồ sơ nhân viên nên chưa xuất hàng được. "
                                 "Nhờ Nhân sự gắn hồ sơ rồi bấm lại.")
+        # Cùng khóa với phiếu giao hàng (khách → kho), không thì hai cửa cùng giữ quá tồn.
+        khoa = PhieuGiaoHangRepository(self.deliveries.db)
+        order = self.orders.get_by_id(order_id)
+        khoa.khoa_khach(getattr(order, "customer_id", None))
+        khoa.khoa_kho(id_kho_thanh_pham(self.deliveries.db))
         kq = self.tao_yeu_cau(order_id=order_id, ngay_can_giao=ngay_can_giao, lines=lines,
                               actor=actor, scope=scope, dia_chi_id=dia_chi_id,
                               lien_he_id=lien_he_id)

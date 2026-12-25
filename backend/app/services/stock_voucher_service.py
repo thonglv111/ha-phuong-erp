@@ -232,6 +232,8 @@ class StockVoucherService:
     def create(self, *, user, request_id: int, kho_id: int, lines: list[dict],
                ngay: date | None = None, ma: str | None = None,
                _dc_dest: bool = False, ghi_so: bool = False, **header) -> StockVoucher:
+        # Khóa trước khi đọc trạng thái: người gửi có thể đang hủy đề nghị đúng lúc này.
+        self.requests.lock_for_update(request_id)
         req = self.requests.get_with_lines(request_id)
         if req is None:
             raise StockVoucherError("Không tìm thấy yêu cầu.")

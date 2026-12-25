@@ -19,6 +19,7 @@ from ...models.stock_request import REQ_CANCELLED, REQ_DONE, REQ_XUAT, StockRequ
 from ...models.thuong_mai import (
     LXTM_CHO_XUAT, LXTM_DA_XUAT, LXTM_HUY, LuotXuatThuongMai, LuotXuatThuongMaiDong,
 )
+from ...repositories.phieu_giao_hang_repo import PhieuGiaoHangRepository
 from ...repositories.thuong_mai_repo import ThuongMaiRepository
 from ..hoa_don_ban.gia_tri_luot import KIND_TM
 from ..hoa_don_ban.sua_xuat import so_khach_nhan_moi
@@ -50,6 +51,10 @@ class LuotXuatService:
         if order.status != STATUS_ORDERED:
             raise DonThuongMaiError("Chỉ xuất hàng cho đơn đã chốt.")
         kho = kho_xuat_thuong_mai(self.db, kho_id)
+        # Cùng khóa với phiếu giao hàng (khách → kho), không thì hai cửa cùng giữ quá tồn.
+        khoa = PhieuGiaoHangRepository(self.db)
+        khoa.khoa_khach(order.customer_id)
+        khoa.khoa_kho(kho.id)
         dong_don = {ln.id: ln for ln in order.lines}
         da_dung = self.repo.da_dung_theo_dong(order.id)
         gom: dict[int, int] = {}

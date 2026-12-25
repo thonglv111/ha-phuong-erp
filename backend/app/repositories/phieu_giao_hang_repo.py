@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models.customer import Customer
+from ..models.kho_hang import KhoHang
 from ..models.phieu_giao_hang import (
     PGH_BI_TRA_LAI, PGH_CHO_DUYET, PGH_NHAP, PhieuGiaoHang, PhieuGiaoHangDong,
 )
@@ -32,6 +33,18 @@ class PhieuGiaoHangRepository:
         đã chốt."""
         if customer_id:
             self.db.execute(select(Customer.id).where(Customer.id == customer_id).with_for_update())
+
+    def khoa_kho(self, kho_id: int | None) -> None:
+        """Hai khách lấy cùng mặt hàng trong một kho cũng phải xếp hàng. Thứ tự khóa luôn là
+        khách → phiếu → kho, không thì hai lượt gửi khóa chéo nhau."""
+        if kho_id:
+            self.db.execute(select(KhoHang.id).where(KhoHang.id == kho_id).with_for_update())
+
+    def ten_khach(self, ids) -> dict[int, str]:
+        ids = {int(i) for i in ids if i is not None}
+        if not ids:
+            return {}
+        return dict(self.db.execute(select(Customer.id, Customer.name).where(Customer.id.in_(ids))).all())
 
     def cap_ma(self) -> str:
         return DocumentSequenceRepository(self.db).cap_ma(
