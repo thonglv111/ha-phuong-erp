@@ -863,9 +863,9 @@ def record_quote_approval(
     svc: Service,
     authz: Authz,
     db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(require_quyen_bao_gia("approve_exception"))],
+    user: Annotated[User, Depends(require_quyen_bao_gia("read"))],
 ) -> QuotationDetailOut:
-    """GĐ DUYỆT / TỪ CHỐI báo giá đặc thù (perm `approve_exception` — CHỈ Giám đốc). Duyệt 'bao phủ' →
+    """DUYỆT / TỪ CHỐI báo giá theo việc đang giữ (service kiểm). Duyệt 'bao phủ' →
     cho 'gửi khách'. Trả về báo giá kèm khối gate cập nhật (người duyệt có quyền → thấy số biên)."""
     scope = _scope_bg(authz, user, svc, quotation_id)
     try:
@@ -886,7 +886,7 @@ def list_quote_approvals(
     quotation_id: int,
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_quyen_bao_gia("approve_exception"))],
+    user: Annotated[User, Depends(require_quyen_bao_gia("read"))],
 ) -> QuoteApprovalListOut:
     """Lịch sử duyệt/từ chối báo giá đặc thù — chứa số biên/giá vốn nên CHỈ người có quyền duyệt (GĐ)."""
     scope = _scope_bg(authz, user, svc, quotation_id)

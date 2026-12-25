@@ -360,7 +360,7 @@ def loc_lua_chon(truong: Annotated[str, Path(pattern="^(nhan_vien|phong)$")], sv
 
 @router.post("/bulk-approve", response_model=OvertimeBulkResultOut)
 def bulk_approve(body: OvertimeBulkIn, svc: Service, employees: Employees, authz: Authz,
-                 user: Annotated[User, Depends(require_permission(MODULE, "approve"))]):
+                 user: CurrentUser):
     done = svc.bulk_approve(actor=user, request_ids=body.ids, scope=_scope(authz, user))
     for r in done:
         _notify_decision(r, employees, "approved", user.id)
@@ -371,7 +371,7 @@ def bulk_approve(body: OvertimeBulkIn, svc: Service, employees: Employees, authz
 
 @router.post("/bulk-reject", response_model=OvertimeBulkResultOut)
 def bulk_reject(body: OvertimeBulkRejectIn, svc: Service, employees: Employees, authz: Authz,
-                user: Annotated[User, Depends(require_permission(MODULE, "approve"))]):
+                user: CurrentUser):
     try:
         done = svc.bulk_reject(actor=user, request_ids=body.ids, note=body.note,
                                scope=_scope(authz, user))
@@ -387,7 +387,7 @@ def bulk_reject(body: OvertimeBulkRejectIn, svc: Service, employees: Employees, 
 @router.post("/{request_id}/approve", response_model=OvertimeRequestOut)
 def approve(request_id: int, body: OvertimeDecisionIn, svc: Service, employees: Employees,
             authz: Authz,
-            user: Annotated[User, Depends(require_permission(MODULE, "approve"))]):
+            user: CurrentUser):
     try:
         r = svc.approve(actor=user, request_id=request_id, note=body.note,
                         scope=_scope(authz, user))
@@ -400,7 +400,7 @@ def approve(request_id: int, body: OvertimeDecisionIn, svc: Service, employees: 
 @router.post("/{request_id}/reject", response_model=OvertimeRequestOut)
 def reject(request_id: int, body: OvertimeRejectIn, svc: Service, employees: Employees,
            authz: Authz,
-           user: Annotated[User, Depends(require_permission(MODULE, "approve"))]):
+           user: CurrentUser):
     try:
         r = svc.reject(actor=user, request_id=request_id, note=body.note,
                        scope=_scope(authz, user))
@@ -488,7 +488,7 @@ def rut_lai_xin_huy(yc_id: int, svc: Service, employees: Employees, user: SelfOr
 @router.post("/xin-huy/{yc_id}/quyet", response_model=OvertimeRequestOut)
 def quyet_xin_huy(yc_id: int, body: QuyetXinHuyIn, svc: Service, employees: Employees,
                   authz: Authz,
-                  user: Annotated[User, Depends(require_permission(MODULE, "approve"))]):
+                  user: CurrentUser):
     try:
         r, _ = svc.quyet_xin_huy(actor=user, yc_id=yc_id, dong_y=body.dong_y,
                                  ghi_chu=body.ghi_chu, scope=_scope(authz, user))

@@ -163,7 +163,7 @@ def test_sales_cannot_approve_quote(client):
     admin = _token(client)
     q = _make_high_value_quote(client, admin)
     r = client.post(f"/api/quotations/{q['id']}/approval", json={"decision": "approved"}, headers=_h(sales))
-    assert r.status_code == 403
+    assert r.status_code == 404  # không phải báo giá của mình: ngoài phạm vi
 
 
 def test_giam_doc_kinh_doanh_can_approve(client):
@@ -208,10 +208,10 @@ def test_sales_can_submit_own_quote_for_approval(client):
                     json={"to_status": "pending_approval"}, headers=_h(sales))
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "pending_approval"
-    # Nhưng KHÔNG tự duyệt được (thiếu approve_exception).
+    # Nhưng KHÔNG tự duyệt được: không giữ việc duyệt.
     r2 = client.post(f"/api/quotations/{q['id']}/approval",
-                     json={"decision": "approved"}, headers=_h(sales))
-    assert r2.status_code == 403
+                     json={"decision": "approved", "note": "thử"}, headers=_h(sales))
+    assert r2.status_code == 422 and "không giữ việc" in r2.text, r2.text
 
 
 def test_sales_can_accept_own_normal_quote(client):
