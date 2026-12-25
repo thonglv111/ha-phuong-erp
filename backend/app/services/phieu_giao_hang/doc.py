@@ -5,6 +5,7 @@ Không ghi gì (trừ dòng nhật ký "đã in"). Số tiền chỉ được d�
 """
 from __future__ import annotations
 
+from dataclasses import replace
 import math
 from datetime import datetime
 from io import BytesIO
@@ -64,7 +65,12 @@ class PhieuGiaoHangDocService:
 
     # ===================================================================== Danh sách
     def _trang(self, loc: LocPhieu, *, actor, scope, xem_tien: bool, bo=0, lay=None) -> list[dict]:
-        hang = self.repo.tim(loc, nguoi_xem=actor.id, dk_don=self._pham_vi(actor, scope), bo=bo, lay=lay)
+        # Tạm tính là số dựng từ cụm bán ở đây, SQL không có: sắp theo nó thì dựng cả tập khớp rồi mới cắt.
+        theo_tien = loc.sap_xep == "tam_tinh"
+        if theo_tien and not xem_tien:
+            loc, theo_tien = replace(loc, sap_xep=None), False  # thiếu quyền: bỏ qua, không lộ thứ tự tiền
+        hang = self.repo.tim(loc, nguoi_xem=actor.id, dk_don=self._pham_vi(actor, scope),
+                             bo=0 if theo_tien else bo, lay=None if theo_tien else lay)
         phieu = [h[0] for h in hang]
         khach = self.repo.ten_khach(p.customer_id for p in phieu)
         kho = self.repo.ten_kho(p.kho_id for p in phieu)
@@ -90,6 +96,9 @@ class PhieuGiaoHangDocService:
             if xem_tien:
                 d["tam_tinh"] = tien.get(p.id, 0)
             ra.append(d)
+        if theo_tien:
+            ra.sort(key=lambda d: (d["tam_tinh"], d["id"]), reverse=loc.chieu == "desc")
+            ra = ra[bo:None if lay is None else bo + lay]
         return ra
 
     def _pham_vi(self, actor, scope):

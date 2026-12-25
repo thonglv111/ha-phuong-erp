@@ -128,10 +128,12 @@ Doc = Annotated[PhieuGiaoHangDocService, Depends(_doc)]
 def _loc(tab: str | None = Query(None, pattern="^(tat_ca|hom_nay|cho_hoa_don|nhap)$"),
          q: str | None = Query(None, max_length=100), khach_id: int | None = None, kho_id: int | None = None,
          nguoi_lap_id: int | None = None, tu: date | None = None, den: date | None = None,
-         trang_thai: str | None = Query(None, max_length=30), da_huy: bool = False) -> LocPhieu:
+         trang_thai: str | None = Query(None, max_length=30), da_huy: bool = False,
+         sap_xep: str | None = Query(None, pattern="^(ma|tam_tinh|trang_thai|ngay_giao)$"),
+         chieu: str = Query("asc", pattern="^(asc|desc)$")) -> LocPhieu:
     return LocPhieu(hom_nay=hom_nay_vn(), tab=None if tab == "tat_ca" else tab, q=q, khach_id=khach_id,
                     kho_id=kho_id, nguoi_lap_id=nguoi_lap_id, tu=tu, den=den, trang_thai=trang_thai,
-                    da_huy=da_huy)
+                    da_huy=da_huy, sap_xep=sap_xep, chieu=chieu)
 
 
 Loc = Annotated[LocPhieu, Depends(_loc)]
@@ -153,7 +155,11 @@ def danh_sach(doc: Doc, loc: Loc, authz: Authz, user: Reader, trang: int = Query
 
 
 @router.get("/xuat-excel")
-def xuat_excel(doc: Doc, loc: Loc, authz: Authz, user: Reader) -> Response:
+def xuat_excel(doc: Doc, loc: Loc, authz: Authz, user: Reader,
+               ids: list[int] | None = Query(None, max_length=500)) -> Response:
+    if ids:
+        # Đã tick thì ra đúng các phiếu đó (vẫn trong phạm vi người xem), bộ lọc đang đặt không tính.
+        loc = LocPhieu(hom_nay=loc.hom_nay, da_huy=True, ids=tuple(ids), sap_xep=loc.sap_xep, chieu=loc.chieu)
     noi_dung = doc.excel(loc, actor=user, scope=_scope(authz, user),
                          xem_tien=authz.can(user, MODULE, "view_cost"))
     return Response(

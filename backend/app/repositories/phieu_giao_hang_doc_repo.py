@@ -104,6 +104,11 @@ def _sql_trang_thai():
         else_=HOA_DON_MOT_PHAN)
 
 
+#: Thứ tự việc đi qua, dùng khi sắp theo cột Trạng thái.
+THU_TU_TT = (PGH_NHAP, "cho_duyet", "bi_tra_lai", CHO_KHO, XUAT_MOT_PHAN, CHO_HOA_DON, HOA_DON_MOT_PHAN,
+             HOAN_THANH, DA_TRA_HANG, PGH_DA_HUY)
+
+
 @dataclass(frozen=True)
 class LocPhieu:
     hom_nay: date
@@ -116,6 +121,11 @@ class LocPhieu:
     trang_thai: str | None = None
     da_huy: bool = False
     tab: str | None = None
+    #: Cột đang sắp: "ma", "trang_thai", "ngay_giao", "tam_tinh" (tạm tính sắp ở service, không ở SQL).
+    sap_xep: str | None = None
+    chieu: str = "asc"
+    #: Chỉ các phiếu này (đã tick để xuất Excel).
+    ids: tuple[int, ...] | None = None
 
 
 class PhieuGiaoHangDocRepository:
@@ -132,6 +142,8 @@ class PhieuGiaoHangDocRepository:
                        not_(func.coalesce(dk_don, false())))
                 .correlate(PhieuGiaoHang))
             dk.append(or_(PhieuGiaoHang.nguoi_lap_id == nguoi_xem, ~don_khuat))
+        if loc.ids is not None:
+            dk.append(PhieuGiaoHang.id.in_(loc.ids))
         q = (loc.q or "").strip()
         if q:
             mau = f"%{q}%"
@@ -177,14 +189,28 @@ class PhieuGiaoHangDocRepository:
     def tim(self, loc: LocPhieu, *, nguoi_xem: int, dk_don, bo: int = 0, lay: int | None = None) -> list:
         """Hàng `(phiếu, cho_xuat, da_ra, da_giao, da_ghi, giao_thieu, co_hang_tra)`; phiếu trong ngày
         và phiếu chờ hóa đơn đứng trên."""
-        tren = case((or_(PhieuGiaoHang.ngay_giao == loc.hom_nay, _sql_trang_thai() == CHO_HOA_DON), 0), else_=1)
         cau = (select(PhieuGiaoHang, *_cac_so())
                .where(*self._dieu_kien(loc, nguoi_xem=nguoi_xem, dk_don=dk_don))
-               .order_by(tren, PhieuGiaoHang.ngay_giao.desc(), PhieuGiaoHang.id.desc())
+               .order_by(*self._thu_tu(loc))
                .offset(bo))
         if lay is not None:
             cau = cau.limit(lay)
         return self.db.execute(cau).all()
+
+    def _thu_tu(self, loc: LocPhieu) -> list:
+        if loc.sap_xep == "ma":
+            # Số phiếu dài thêm chữ số khi vượt 9999 nên so độ dài trước.
+            cot = [func.length(PhieuGiaoHang.ma), PhieuGiaoHang.ma]
+        elif loc.sap_xep == "ngay_giao":
+            cot = [PhieuGiaoHang.ngay_giao]
+        elif loc.sap_xep == "trang_thai":
+            cot = [case(*((_sql_trang_thai() == tt, i) for i, tt in enumerate(THU_TU_TT)), else_=len(THU_TU_TT))]
+        else:
+            tren = case((or_(PhieuGiaoHang.ngay_giao == loc.hom_nay, _sql_trang_thai() == CHO_HOA_DON), 0),
+                        else_=1)
+            return [tren, PhieuGiaoHang.ngay_giao.desc(), PhieuGiaoHang.id.desc()]
+        giam = loc.chieu == "desc"
+        return [*(c.desc() if giam else c.asc() for c in cot), PhieuGiaoHang.id.desc()]
 
     def so_cua(self, phieu_id: int) -> tuple:
         """`(cho_xuat, da_ra, da_giao, da_ghi, giao_thieu, co_hang_tra)` của một phiếu."""
