@@ -616,6 +616,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
           returnTo={tra.viec.level?.returnTo ?? "submitter"}
           nguoiGui={tra.viec.submitter?.name ?? null}
           dich={tra.viec.returnTargets}
+          guiLaiDuoc={tra.viec.canResubmit}
           dong={tra.dong}
           yKienSan=""
           dangGui={dangGui}

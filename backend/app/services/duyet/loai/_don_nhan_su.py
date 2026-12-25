@@ -62,6 +62,7 @@ class LoaiDonNhanSu(LoaiDuyet):
     phan_he = "nhan_su"
     bao_dung_ten = True
     ket_tu_choi = ("Đơn bị từ chối", "đơn bị từ chối")
+    sua_gui_lai = False
     model = None
     #: Chỉ loại xin hủy: giá trị cột `yeu_cau_huy.loai`.
     loai_yc: str | None = None

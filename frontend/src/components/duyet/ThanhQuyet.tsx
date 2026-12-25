@@ -350,6 +350,7 @@ function Thanh({
         conCho={viec.level?.rejectEnds === false ? viec.level.quorum : null}
         nguoiGui={viec.submitter?.name ?? null}
         dich={viec.returnTargets}
+        guiLaiDuoc={viec.canResubmit}
         dong={dong}
         yKienSan={yKien.trim()}
         dangGui={dangGui}

@@ -40,6 +40,7 @@ export function HopTraLai({
   loi,
   chu,
   conCho,
+  guiLaiDuoc,
   onDong,
   onGui,
 }: {
@@ -60,6 +61,8 @@ export function HopTraLai({
   chu?: string | null;
   /** Bước cần N người đồng ý và còn người khác quyết được: số N. Một lần từ chối chưa làm đơn dừng. */
   conCho?: number | null;
+  /** `viec.canResubmit`: bị từ chối ở bước kết thúc mà người gửi vẫn sửa rồi gửi duyệt lại được. */
+  guiLaiDuoc?: boolean;
   onDong: () => void;
   onGui: (than: GuiTraLai) => void;
 }) {
@@ -152,6 +155,8 @@ export function HopTraLai({
           ? `Bước này cần ${conCho} người đồng ý. Còn người khác quyết được nên đơn chưa dừng.`
           : chu && ketThuc
           ? `Yêu cầu hủy không được chấp nhận, ${tenLoai.includes("tăng ca") ? "phiếu tăng ca" : "đơn nghỉ"} vẫn còn hiệu lực.`
+          : ketThuc && guiLaiDuoc
+          ? "Đơn bị từ chối, người gửi sửa rồi gửi duyệt lại được."
           : CAU_VE[returnTo] ?? CAU_VE.submitter}</p>
       )}
     </ConfirmDialog>

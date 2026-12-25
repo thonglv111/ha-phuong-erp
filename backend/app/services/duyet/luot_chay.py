@@ -224,7 +224,7 @@ def mot_viec(db: Session, user: User, chu: str) -> dict:
             "addAfter": them, "addWith": them and thanh_vien,
             "transfer": cho and b["allowTransfer"] and thanh_vien,
         },
-        "returnTargets": ve, "document": None, "fields": [],
+        "returnTargets": ve, "canResubmit": loai.gui_lai_duoc(obj), "document": None, "fields": [],
         "summary": loai.tom_tat(db, obj, user),
         "approveWarning": canh_bao_truoc_duyet(repo, loai, db, obj, x, v, user) if cho and not hoi else None,
         "inputs": _o_nhap(loai, db, obj, x.anh_chup.get("nhap") or {}) if cho and not hoi else [],
