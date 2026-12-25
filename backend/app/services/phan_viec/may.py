@@ -98,7 +98,7 @@ class _May:
 
     def giao(self, v: PhanViec, nguoi_id: int, vai_id: int | None) -> dict:
         return {"trang_thai": VIEC_DA_GIAO, "vai_id": vai_id, "hang_cho": None, "nguoi_id": nguoi_id,
-                "nguoi_giao_id": None if self.actor_id == nguoi_id else self.actor_id, "giao_luc": self.luc,
+                "nguoi_giao_id": self.actor_id, "giao_luc": self.luc,
                 "xong_luc": None, "nguoi_xong_id": None, "huy_luc": None, "seq": (v.seq or 0) + 1,
                 **self._han(v.khau_ban_id, "han_lam_gio")}
 
@@ -137,7 +137,7 @@ class _May:
                 lech.append(v)
         if not lech:
             return ra
-        vai_tu_nhan = list({v.vai_id for v in lech if v.nguoi_giao_id is None and v.vai_id is not None})
+        vai_tu_nhan = list({v.vai_id for v in lech if v.nguoi_giao_id == v.nguoi_id and v.vai_id is not None})
         chia = self.repo.nguoi_chia_nhieu(vai_tu_nhan) if vai_tu_nhan else {}
         san_co: dict[str, dict] = {}
         for khoa in {v.khau for v in lech}:
@@ -145,7 +145,7 @@ class _May:
             if k.nguoi_san_co:
                 san_co[khoa] = k.nguoi_san_co(self.db, sorted({v.nguon_id for v in lech if v.khau == khoa}))
         for v in lech:
-            tu_chia = v.nguoi_giao_id is None and v.nguoi_id in chia.get(v.vai_id, ())
+            tu_chia = v.nguoi_giao_id == v.nguoi_id and v.nguoi_id in chia.get(v.vai_id, ())
             if not tu_chia and san_co.get(v.khau, {}).get(v.nguon_id) != v.nguoi_id:
                 ra.append(v)
         return ra
@@ -159,16 +159,22 @@ class _May:
                 return thay
         return nguoi_id
 
+    def _may_giao(self, v: PhanViec, nguoi_id: int, vai_id: int | None) -> dict:
+        """Giao theo cấu hình hay theo người đã chọn ở màn nghiệp vụ. Người gây ra lần giao trùng người nhận
+        thì vẫn là máy giao (để trống), không phải tự nhận."""
+        g = self.giao(v, nguoi_id, vai_id)
+        return {**g, "nguoi_giao_id": None} if g["nguoi_giao_id"] == nguoi_id else g
+
     def dua_toi(self, v: PhanViec, k: Khau, nhan: PhanViecNhan | None, san_co: int | None) -> None:
         """Đưa việc tới người đã có sẵn, người luôn nhận, hoặc hàng chờ của vai."""
         if san_co is not None and self.repo.nguoi([san_co]).get(san_co, (None, False))[1]:
-            self.ap(v, self.giao(v, san_co, nhan.vai_id if nhan else v.vai_id))
+            self.ap(v, self._may_giao(v, san_co, nhan.vai_id if nhan else v.vai_id))
             return
         vai_id = nhan.vai_id if nhan else v.vai_id
         if nhan is not None and nhan.cach == CACH_MOT_NGUOI and nhan.nguoi_id is not None:
             ai = self._nguoi_thay(nhan.nguoi_id, k)
             if self._giu_duoc(ai, vai_id):
-                self.ap(v, self.giao(v, ai, vai_id))
+                self.ap(v, self._may_giao(v, ai, vai_id))
                 return
         kieu = CACH_AI_RANH if nhan is not None and nhan.cach == CACH_AI_RANH else CACH_CHIA
         self.ap(v, self.vao_hang(v, vai_id, kieu))
@@ -238,10 +244,10 @@ class _May:
             elif not mo and con > 0 and sinh:  # mở lại: về đúng người cũ nếu người đó còn nhận được
                 cu = v.nguoi_id
                 vai_id = nhan.vai_id if nhan else v.vai_id
-                tu_chia = (cu is not None and v.nguoi_giao_id is None and vai_id is not None
+                tu_chia = (cu is not None and v.nguoi_giao_id == cu and vai_id is not None
                            and self.repo.nguoi([cu]).get(cu, (None, False))[1] and cu in self.repo.nguoi_chia(vai_id))
                 if san_co is None and cu is not None and (tu_chia or self._giu_duoc(cu, vai_id)):
-                    self.ap(v, self.giao(v, cu, vai_id))
+                    self.ap(v, {**self.giao(v, cu, vai_id), "nguoi_giao_id": v.nguoi_giao_id})  # giữ người giao cũ
                 else:
                     self.dua_toi(v, k, nhan, san_co)
                 toi, ai = self._noi_toi(v)
@@ -354,8 +360,7 @@ def nhan(db: Session, viec_id: int, actor_id: int, *, seq: int | None = None) ->
         raise LoiPhanViec("da_dong", "Việc này không còn mở.")
     if v.hang_cho != CACH_AI_RANH:
         raise LoiPhanViec("khong_duoc", "Hàng chờ này do người chia việc giao.")
-    gia_tri = may.giao(v, actor_id, v.vai_id)
-    may.ghi(v, {**gia_tri, "nguoi_giao_id": actor_id}, seq)  # "Tự nhận", không phải máy giao
+    may.ghi(v, may.giao(v, actor_id, v.vai_id), seq)
     may.vet(v, "phan_viec_nhan", "Nhận việc")
     may.ghi_lich_su()
 
