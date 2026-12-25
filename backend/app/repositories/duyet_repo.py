@@ -122,6 +122,20 @@ class DuyetRepository:
                 DuyetViec.nguoi_id == user_id, DuyetViec.trang_thai == "pending")
             .order_by(DuyetViec.id))}
 
+    def dang_giu(self, loai: str, ids: list[int]) -> dict[int, tuple[list[int], datetime]]:
+        """Chứng từ → (người đang giữ việc chờ, lúc gửi lượt đó). Đã kể người được ủy quyền, vì việc ủy
+        quyền đứng tên họ. Một câu cho cả lô."""
+        ra: dict[int, tuple[list[int], datetime]] = {}
+        for ban_ghi, nguoi, luc in self.db.execute(
+                select(DuyetViec.ban_ghi_id, DuyetViec.nguoi_id, DuyetLuot.gui_luc)
+                .join(DuyetLuot, DuyetLuot.id == DuyetViec.luot_id)
+                .where(DuyetViec.loai == loai, DuyetViec.ban_ghi_id.in_(ids), DuyetViec.trang_thai == "pending")
+                .order_by(DuyetViec.id)):
+            ds = ra.setdefault(ban_ghi, ([], luc))[0]
+            if nguoi not in ds:
+                ds.append(nguoi)
+        return ra
+
     def viec_cho_cua_nguoi(self, user_ids: Iterable[int]) -> list[DuyetViec]:
         return list(self.db.scalars(
             select(DuyetViec).where(DuyetViec.nguoi_id.in_(list(user_ids)), DuyetViec.trang_thai == "pending")

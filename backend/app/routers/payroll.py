@@ -35,7 +35,7 @@ from ..models.role import SCOPE_ALL
 from ..doi_tuong_nhan import MAN_NHAN_SU
 from ..realtime import hub
 from ..services.tin_don_nhan_su import ma_tin_cho
-from ..services.thong_bao_man import bao
+from ..services.thong_bao_man import bao_nguoi_giu_viec
 from ._tra_json import tra_json
 from ..services.payroll_component_service import (
     ComponentError,
@@ -411,13 +411,10 @@ def _bao_khoan_doi() -> None:
 
 
 def _cham_tam_ung_moi(employees: EmployeeRepository, outs, actor_id: int) -> None:
-    """Chấm đỏ Lương cho người DUYỆT theo phòng của người đứng tên (một dòng mỗi phòng)."""
-    theo_phong: dict[int | None, list] = {}
-    for o in outs:
-        theo_phong.setdefault(o.department_id, []).append(o)
-    for phong, ds in theo_phong.items():
-        bao(employees.db, kenh="luong", loai="tam_ung_moi", actor_id=actor_id, quyen="approve",
-            phong_id=phong, ma=ma_tin_cho(employees.db, "tam_ung", [o.id for o in ds]))
+    """Chấm đỏ Lương cho người đang giữ việc duyệt các đề nghị vừa lập (mỗi người một dòng)."""
+    bao_nguoi_giu_viec(employees.db, kenh="luong", o_mo_man="approve", loai_tin="tam_ung_moi",
+                       loai_duyet="tam_ung", ban_ghi_ids=[o.id for o in outs], actor_id=actor_id,
+                       ma=lambda ids: ma_tin_cho(employees.db, "tam_ung", ids))
 
 
 # --- cấu hình: params + quy tắc ---------------------------------------------

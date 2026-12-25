@@ -49,7 +49,7 @@ from ..schemas.late_early import (
     MyLateEarlyOut,
 )
 from ..services.duyet.loai._don_nhan_su import duoc_xem, la_cua_toi
-from ..services.thong_bao_man import bao
+from ..services.thong_bao_man import bao, bao_nguoi_giu_viec
 from ..services.tin_don_nhan_su import ma_tin_don
 from ..services.late_early_service import (
     KIEU_VANG,
@@ -174,11 +174,10 @@ def _notify_pending_changed() -> None:
 
 
 def _cham_cho_duyet(r, employees: EmployeeRepository, actor_id: int) -> None:
-    """Chấm đỏ Chấm công cho người DUYỆT phiếu đi muộn/về sớm trong phạm vi phòng người nộp."""
-    emp = employees.get_by_id(r.employee_id)
-    bao(employees.db, kenh="cham_cong", loai="di_muon_moi", actor_id=actor_id,
-        quyen="approve_late_early", phong_id=emp.department_id if emp else None,
-        ma=ma_tin_don(employees.db, "di_muon", r.id))
+    """Chấm đỏ Chấm công cho người đang giữ việc duyệt phiếu đi muộn/về sớm này."""
+    bao_nguoi_giu_viec(employees.db, kenh="cham_cong", o_mo_man="approve_late_early", loai_tin="di_muon_moi",
+                       loai_duyet="di_muon", ban_ghi_ids=[r.id], actor_id=actor_id,
+                       ma=lambda _: ma_tin_don(employees.db, "di_muon", r.id))
 
 
 def _notify_decision(r, employees: EmployeeRepository, decision: str,

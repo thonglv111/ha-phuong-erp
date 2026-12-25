@@ -22,11 +22,12 @@ from ..repositories.org_scope import dept_subtree_ids
 KENH: dict[str, tuple[str, ...]] = {
     "thu_mua": (),
     "ke_toan": (),
-    "luong": ("approve",),
-    "nghi_phep": ("approve",),
-    "tang_ca": ("approve",),
-    "cham_cong": ("approve_late_early",),
-    "bao_gia": ("approve_exception",),
+    # Không ô duyệt nào phát rộng: người duyệt đơn được báo đích danh (`bao_nguoi_giu_viec`).
+    "luong": (),
+    "nghi_phep": (),
+    "tang_ca": (),
+    "cham_cong": (),
+    "bao_gia": (),
     "don_hang_ban": ("phieu_thu:create",),
     # Đơn mới vào hàng chờ chỉ báo người có ô Giao đơn (08/11/2026).
     "san_xuat": ("reassign",),
@@ -165,6 +166,29 @@ def bao(
     else:
         sau_commit(db, _day)
     return len(ds)
+
+
+def bao_nguoi_giu_viec(
+    db: Session, *, kenh: str, o_mo_man: str, loai_tin: str, loai_duyet: str, ban_ghi_ids: list[int],
+    actor_id: int | None, ma: Callable[[list[int]], str],
+) -> None:
+    """Chấm đỏ màn nghiệp vụ khi có đơn chờ duyệt: chỉ người ĐANG GIỮ VIỆC mà mở được tab đơn chờ
+    (Xem màn + ô `o_mo_man`). Người giữ việc không có ô đó duyệt ở Công việc và Hộp thư, ở đó đã có số.
+    `ma` dựng mã tin từ các đơn mà người nhận đang giữ."""
+    from ..repositories.duyet_repo import DuyetRepository
+    from ..repositories.rbac_repo import RoleRepository
+    from ..repositories.user_repo import UserRepository
+    from .rbac_service import AuthorizationService
+
+    theo_nguoi: dict[int, list[int]] = {}
+    for ban_ghi, (ds, _) in DuyetRepository(db).dang_giu(loai_duyet, ban_ghi_ids).items():
+        for uid in ds:
+            theo_nguoi.setdefault(uid, []).append(ban_ghi)
+    authz, users = AuthorizationService(RoleRepository(db)), UserRepository(db)
+    for uid, don in theo_nguoi.items():
+        u = users.get_by_id(uid)
+        if u is not None and authz.can(u, kenh, "read") and authz.can(u, kenh, o_mo_man):
+            bao(db, kenh=kenh, loai=loai_tin, actor_id=actor_id, nguoi_nhan=uid, ma=ma(sorted(don)))
 
 
 def dieu_kien_cua(db: Session, authz, user) -> list[DieuKienKenh]:

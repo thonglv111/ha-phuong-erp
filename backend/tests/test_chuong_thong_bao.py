@@ -55,20 +55,20 @@ def test_dong_cau_chu_tieng_viet_khong_in_ma_tho(client):
 
 def test_pham_vi_phong_va_o_quyen_nhu_cham_do(client):
     _token(client)
-    tao_nguoi("duyet_phong_a", {"bao_gia": dict(can_read=True, can_approve_exception=True,
+    tao_nguoi("duyet_phong_a", {"san_xuat": dict(can_read=True, can_reassign=True,
                                                 scope=SCOPE_DEPARTMENT)}, phong="Phòng chuông A")
-    tao_nguoi("khong_o_duyet", {"bao_gia": dict(can_read=True, scope=SCOPE_DEPARTMENT)},
+    tao_nguoi("khong_o_duyet", {"san_xuat": dict(can_read=True, scope=SCOPE_DEPARTMENT)},
               phong="Phòng chuông A")
     ha, hk = dang_nhap(client, "duyet_phong_a"), dang_nhap(client, "khong_o_duyet")
-    _bao(kenh="bao_gia", loai="bao_gia_cho_duyet", actor_id=None, quyen="approve_exception",
+    _bao(kenh="san_xuat", loai="don_chuyen_sx", actor_id=None, quyen="reassign",
          phong_id=phong_id("Phòng chuông B"), ma="BG-B")
     assert _chuong(client, ha)["chua_xem"] == 0  # phòng khác ngoài phạm vi
-    _bao(kenh="bao_gia", loai="bao_gia_cho_duyet", actor_id=None, quyen="approve_exception",
+    _bao(kenh="san_xuat", loai="don_chuyen_sx", actor_id=None, quyen="reassign",
          phong_id=phong_id("Phòng chuông A"), ma="BG-A")
     assert _chuong(client, ha)["chua_xem"] == 1
-    assert _chuong(client, hk)["chua_xem"] == 0  # thiếu ô Duyệt
+    assert _chuong(client, hk)["chua_xem"] == 0  # thiếu ô Giao đơn
     # Khớp chấm đỏ: cùng luật, không có luật thứ hai.
-    assert ("bao_gia" in tom_tat(client, ha)) and ("bao_gia" not in tom_tat(client, hk))
+    assert ("san_xuat" in tom_tat(client, ha)) and ("san_xuat" not in tom_tat(client, hk))
 
 
 def test_doc_theo_kenh_giam_so_va_danh_dau_het(client):

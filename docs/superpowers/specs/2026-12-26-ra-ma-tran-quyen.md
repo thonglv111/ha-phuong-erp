@@ -466,3 +466,14 @@ Nhẹ:
 9. Khóa xám `activity_log` Chỉnh sửa. `backend/app/deps.py`.
 10. Lập tạm ứng hộ: màn đòi thêm ô duyệt so với máy chủ. `LuongPage.tsx:244`.
 11. Cần chủ quyết, chưa phải lỗi: tiền công thuê gia công có nên có ô xem riêng; Trưởng phòng KD có nên giữ "Sửa, hủy đơn đã chốt"; route chuyển sản xuất bằng `update` có nên đóng.
+
+## Đã chốt (26/12/2026)
+
+Các mục này thay cho phần "cần chủ quyết" ở trên; gói H1 làm theo đúng như sau.
+
+1. Tab quản lý (Tất cả đơn, Tăng ca, Đi muộn, Tạm ứng, Chỉnh công, Máy chấm công) đi theo ô "Quản lý …". Người được luồng chọn mà không có ô thì duyệt ở Công việc và Hộp thư, không mở thêm tab. Nút Duyệt trong các tab đó chỉ hiện ở dòng người đang xem giữ việc, kể cả Máy chấm công.
+2. Tiền công thuê gia công giữ như cũ, không thêm ô.
+3. Vai mẫu Trưởng phòng KD và Giám đốc Kinh doanh bỏ "Sửa, hủy đơn đã chốt", vì kinh doanh chỉ thao tác đơn lúc còn nháp. Chỉ sửa seed, không đụng DB đang chạy.
+4. Route `release-production` không màn nào có nút: đổi cổng sang ô "Sửa, hủy đơn đã chốt". Đơn đủ cọc vẫn tự chuyển như cũ, có test giữ đường này.
+
+Chấm đỏ ở màn nghiệp vụ (Báo giá, Nghỉ phép, Tăng ca, Chấm công, Lương) gửi đích danh người đang giữ việc và mở được tab đơn chờ, không còn đi theo ô duyệt. Cột "Người duyệt" của danh sách báo giá lấy người đang giữ việc.

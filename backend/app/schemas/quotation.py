@@ -81,8 +81,8 @@ class CustomerDisplayOut(BaseModel):
 
 
 class DuyetTomTat(BaseModel):
-    """Cột "Người duyệt" của danh sách. `trang_thai`: `cho` (đang chờ — `nguoi` là những người có
-    thể duyệt, `luc` là lúc trình), `da_duyet` / `tu_choi` (`nguoi` là người quyết, `luc` lúc quyết,
+    """Cột "Người duyệt" của danh sách. `trang_thai`: `cho` (đang chờ — `nguoi` là những người
+    đang giữ việc duyệt, `luc` là lúc trình), `da_duyet` / `tu_choi` (`nguoi` là người quyết, `luc` lúc quyết,
     `y_kien` lời người duyệt), `khong_can` (báo giá thường, tới tay khách không qua duyệt)."""
     trang_thai: str
     nguoi: list[str] = []
