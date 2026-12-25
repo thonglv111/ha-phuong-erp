@@ -307,7 +307,7 @@ def test_con_lenh_chua_san_sang_thi_doi_o_sua(client):
     _quyen(vai, read=1)
     _lam(may.nhan, v.id, ai)
 
-    assert _quyen_tren_man(v.id, ai) == (False, False, ["Sửa"])
+    assert _quyen_tren_man(v.id, ai) == (False, False, ["Sửa ở Lệnh sản xuất"])
     _quyen(vai, read=1, update=1)
     assert _quyen_tren_man(v.id, ai) == (True, True, [])
 
@@ -321,7 +321,7 @@ def test_con_dong_chua_co_lenh_thi_doi_o_them_va_giao_lenh(client):
     _quyen(vai, read=1, update=1)
     _lam(may.nhan, v.id, ai)
 
-    assert _quyen_tren_man(v.id, ai) == (False, False, ["Thêm", "Giao lệnh"])
+    assert _quyen_tren_man(v.id, ai) == (False, False, ["Thêm và Giao lệnh ở Lệnh sản xuất"])
     _quyen(vai, read=1, create=1, reassign=1)  # nút tạo lệnh cho dòng đơn đòi cả hai
     assert _quyen_tren_man(v.id, ai) == (True, True, [])
 
@@ -337,6 +337,8 @@ def test_vai_nhan_thieu_o_thi_tab_phan_viec_canh_bao(client):
     _quyen(vai, read=1, create=1)
     assert "cannotDoOrder" in canh_bao()
     _quyen(vai, read=1, create=1, update=1)
+    assert "cannotDoOrder" in canh_bao()  # còn dòng chưa có lệnh thì phải giao được lệnh
+    _quyen(vai, read=1, create=1, update=1, reassign=1)
     assert canh_bao() == []
 
 

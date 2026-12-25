@@ -166,7 +166,9 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
     const fields = Object.fromEntries(du.truong.map((t) =>
       [t.name, { kind: t.kind, ...(t.ref === "user" || t.ref === "unit" ? { ref: t.ref } : {}) }]));
     const roleHolders = Object.fromEntries(Object.entries(du.giu).map(([id, v]) => [id, { total: v.total }]));
-    return [...thieuGiaTri(graph), ...themBuocTrong(graph, checkFlow(graph, { fields, facts: { roleHolders } }))];
+    return [...thieuGiaTri(graph), ...themBuocTrong(graph, checkFlow(graph, {
+      fields, facts: { roleHolders, goneUsers: flow.refs.goneUsers, unitIds: du.phong.map((p) => p.id) },
+    }))];
   }, [graph, du, daVe]);
   const soLoi = issues.filter((i) => i.level === "error").length;
   const soLuuY = issues.length - soLoi;

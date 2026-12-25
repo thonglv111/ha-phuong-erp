@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../../api/client";
@@ -8,6 +8,7 @@ import { hopThuApi } from "../../api/hopThu";
 import { SU_KIEN_TOAST } from "../../lib/toastNoi";
 import { chuDauTen } from "./ChuoiNguoi";
 import { oTuVong } from "./DaiQuaAi";
+import { chuTrangThaiViec } from "../../pages/hop-thu/chu";
 import { CHO_HOAN_TAC_MS, duyetSau5Giay, guiHetKhiRoi, hoanTac } from "./HoanDuyet";
 import { HopDuyetNhieu } from "./HopDuyetNhieu";
 import { ThanhQuyet } from "./ThanhQuyet";
@@ -69,6 +70,23 @@ describe("ảnh và dải", () => {
     expect(o.map((x) => x.trang)).toEqual(["done", "done", "current"]);
     expect(o[1]!.chu).toMatch(/^Duyệt \d\d:\d\d$/);
     expect(o[2]!.chu).toBe("Đang chờ");
+  });
+
+  it("bị từ chối thì ô ghi Từ chối, còn quay về mới là Trả lại", () => {
+    const vong = (status: string) => ({
+      status, submitter: null, submittedAt: "2026-12-24T10:00:00Z",
+      levels: [{ key: "b", title: "Giám đốc duyệt", status: "rejected", pass: 1,
+        groups: [{ members: [] }], tasks: [{ pass: 1, kind: "original", status: "rejected", assignee: null, decidedAt: null }] }],
+    }) as unknown as VongDuyet;
+    const chu = (status: string, loai = "") => oTuVong(vong(status), new Date(), loai)[1]!.chu;
+    expect(chu("rejected")).toBe("Từ chối");
+    expect(chu("returned")).toBe("Trả lại");
+    expect(chu("running")).toBe("Trả lại");
+    expect(chu("rejected", "huy_nghi_phep")).toBe("Giữ nguyên đơn");
+    expect(chuTrangThaiViec("rejected", "chinh_cong", "end")!.chu).toBe("Đã từ chối");
+    expect(chuTrangThaiViec("rejected", "chinh_cong", "submitter")!.chu).toBe("Đã trả lại");
+    expect(chuTrangThaiViec("rejected", "huy_nghi_phep", "end")!.chu).toBe("Đã giữ nguyên đơn");
+    expect(chuTrangThaiViec("approved", "chinh_cong", "end")!.chu).toBe("Đã duyệt");
   });
 });
 
@@ -191,5 +209,49 @@ describe("biết trước là máy chủ sẽ chặn", () => {
     }} />);
     expect(screen.getByRole("alert").textContent).toBe("2 đơn chỉnh công sẽ ghi lỗi.");
     expect(screen.getAllByText("Ghi lỗi: NV quên chấm")).toHaveLength(2);
+  });
+});
+
+describe("máy chủ đã nhận mà màn chưa đọc lại", () => {
+  const nut = (ten: string) => screen.queryByRole("button", { name: ten });
+
+  it("duyệt: hết 5 giây, gửi xong, nút không hiện lại", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(duyetViecApi, "lam").mockResolvedValue({ status: "approved" });
+    render(<ThanhQuyet token="t" viec={viec({ taskId: "901" })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Duyệt" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(CHO_HOAN_TAC_MS + 10); });
+    expect(nut("Duyệt")).toBeNull();
+    expect(nut("Trả lại")).toBeNull();
+  });
+
+  it("hoàn tác thì nút trở lại", () => {
+    vi.useFakeTimers();
+    render(<ThanhQuyet token="t" viec={viec({ taskId: "904" })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Duyệt" }));
+    expect(nut("Duyệt")).toBeNull();
+    // Thanh Hoàn tác là của chung cả tệp test: nút cuối là của lần bấm này.
+    act(() => { fireEvent.click(screen.getAllByRole("button", { name: "Hoàn tác" }).at(-1)!); });
+    expect(nut("Duyệt")).not.toBeNull();
+  });
+
+  it("duyệt hỏng thì nút trở lại", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(duyetViecApi, "lam").mockRejectedValue(new ApiError("Máy chủ lỗi.", 500));
+    render(<ThanhQuyet token="t" viec={viec({ taskId: "902" })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Duyệt" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(CHO_HOAN_TAC_MS + 10); });
+    expect(nut("Duyệt")).not.toBeNull();
+  });
+
+  it("trả lại: máy chủ trả lời xong thì không còn nút quyết", async () => {
+    vi.spyOn(duyetViecApi, "lam").mockResolvedValue({ status: "returned" });
+    render(<ThanhQuyet token="t" viec={viec({ taskId: "903" })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Trả lại" }));
+    const hop = screen.getByRole("dialog");
+    fireEvent.change(hop.querySelector("textarea")!, { target: { value: "Sai giờ" } });
+    await act(async () => { fireEvent.click(within(hop).getByRole("button", { name: /^Trả lại/ })); });
+    expect(nut("Duyệt")).toBeNull();
+    expect(nut("Trả lại")).toBeNull();
   });
 });

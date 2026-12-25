@@ -844,7 +844,42 @@ def _dau_van(theo_ma: dict, tu: str, dung: str | None) -> str:
     return ";".join(phan)
 
 
-def _kiem_buoc(buoc: Mapping, truong: Mapping, giu_vai: Mapping | None, ra: list) -> None:
+def _nguon_chet(s: Mapping, giu_vai: Mapping | None, co_that: Mapping | None) -> dict:
+    """Vì sao nguồn này không còn ra được ai; rỗng nếu còn (hay không đủ dữ liệu để biết)."""
+    if giu_vai is not None:
+        for r in (s.get("role") if s["kind"] == "role" else None, s.get("alsoRole")):
+            if not r:
+                continue
+            if r not in giu_vai:
+                return {"goneRoles": [r]}
+            if giu_vai[r].get("total") == 0:
+                return {"emptyRoles": [r]}
+    if co_that is not None:
+        if s["kind"] == "user" and s.get("userIds") and all(u in co_that["goneUsers"] for u in s["userIds"]):
+            return {"goneUsers": list(s["userIds"])}
+        if s["kind"] == "unitHead" and s.get("unitId") and s["unitId"] not in co_that["units"]:
+            return {"goneUnits": [s["unitId"]]}
+    return {}
+
+
+#: Câu cho từng lý do một nguồn không còn ra được ai; màn viết cùng ý kèm tên (`luong/chu.ts`).
+LY_DO_CHET = (("goneRoles", "Vai này không còn"), ("emptyRoles", "Chưa ai giữ vai này"),
+              ("goneUsers", "Người được chỉ đã nghỉ hoặc bị khóa"), ("goneUnits", "Đơn vị được chọn không còn"))
+
+
+def _gop(chet: Iterable[Mapping]) -> tuple[dict, str]:
+    """(tham số gộp, câu lý do) của những nguồn không còn ra được ai."""
+    gop: dict[str, list] = {}
+    for c in chet:
+        for khoa, ds in c.items():
+            gop[khoa] = list(dict.fromkeys([*gop.get(khoa, []), *ds]))
+    vai = [*gop.get("goneRoles", []), *gop.get("emptyRoles", [])]
+    cau = "; ".join(chu for khoa, chu in LY_DO_CHET if khoa in gop)
+    return {**({"roles": vai} if vai else {}), **{k: v for k, v in gop.items() if k != "emptyRoles"}}, cau
+
+
+def _kiem_buoc(buoc: Mapping, truong: Mapping, giu_vai: Mapping | None, ra: list,
+               co_that: Mapping | None = None) -> None:
     node, ten = buoc["id"], buoc["title"]
     who = buoc["who"]
     if not who or any((s["kind"] == "user" and not s.get("userIds")) or (s["kind"] == "role" and not s.get("role")) for s in who):
@@ -858,14 +893,23 @@ def _kiem_buoc(buoc: Mapping, truong: Mapping, giu_vai: Mapping | None, ra: list
         if s["kind"] == "field" and (truong.get(s["field"]) or {}).get("ref") != "user":
             ra.append(_luu_y("field", "Loại chứng từ không có trường người này.", node, params={"field": s["field"], "source": i}))
     vai = [s["role"] for s in who if s["kind"] == "role"]
-    if giu_vai is not None:
-        khong_ai = [r for r in vai if (giu_vai.get(r) or {}).get("total") == 0]
-        if vai and len(vai) == len(who) and len(khong_ai) == len(vai):
-            chan = buoc.get("whenEmpty") == "error"
-            ra.append(_luu_y("roleNobody" if chan else "roleEmpty",
-                             "Cả công ty chưa ai giữ vai này, " + ("chứng từ sẽ không gửi được." if chan else "bước sẽ bị bỏ qua."),
-                             node, params={"roles": khong_ai}))
-        else:
+    chet = [_nguon_chet(s, giu_vai, co_that) for s in who]
+    if who and all(chet):
+        tham, ly_do = _gop(chet)
+        chan = buoc.get("whenEmpty") == "error"
+        if tham.keys() == {"roles"}:  # chỉ là vai còn đó mà chưa ai giữ
+            ly_do = "Cả công ty chưa ai giữ vai này"
+        ra.append(_luu_y("roleNobody" if chan else "roleEmpty",
+                         f"{ly_do}, " + ("chứng từ sẽ không gửi được." if chan else "bước sẽ bị bỏ qua."),
+                         node, params=tham))
+    else:
+        for s, c in zip(who, chet):
+            # Vai còn đó mà chưa ai giữ, trộn với nguồn khác: như cũ, không nhắc.
+            if c and "emptyRoles" not in c:
+                tham, ly_do = _gop([c])
+                ra.append(_luu_y("roleEmpty", f"{ly_do}, bước chỉ còn người duyệt từ nguồn khác.", node,
+                                 params={**tham, "partial": True}))
+        if giu_vai is not None:
             for r in vai:
                 giu = giu_vai.get(r)
                 if giu and giu.get("total", 0) > 0 and giu.get("emptyUnits"):
@@ -964,10 +1008,12 @@ def _kiem_tra_ve(theo_ma: dict, ra: list) -> None:
                                  nut["id"], params={"target": dich}))
 
 
-def kiem_so_do(so_do: Mapping, truong: Any, nguoi_giu_vai: Mapping | None = None) -> list[dict]:
+def kiem_so_do(so_do: Mapping, truong: Any, nguoi_giu_vai: Mapping | None = None,
+               co_that: Mapping | None = None) -> list[dict]:
     """Mọi điều sai của một sơ đồ, lỗi trước lưu ý (luong-duyet-dag.md mục 4).
 
     `nguoi_giu_vai` là {vai: {"total": n, "emptyUnits": [tên phòng]}}; không truyền thì bỏ các kiểm về vai.
+    `co_that` là {"goneUsers": mã người không còn làm, "units": mã đơn vị đang có}; không truyền thì bỏ hai kiểm đó.
     """
     truong = bang_truong(truong)
     theo_ma = _theo_ma(so_do)
@@ -995,7 +1041,7 @@ def kiem_so_do(so_do: Mapping, truong: Any, nguoi_giu_vai: Mapping | None = None
             qua_han_muc(f"Một đường có {dai} bước, nhiều nhất {GIOI_HAN['pathSteps']}.", "pathSteps", steps=dai)
     for n in nodes:
         if n["kind"] == "step":
-            _kiem_buoc(n, truong, nguoi_giu_vai, ra)
+            _kiem_buoc(n, truong, nguoi_giu_vai, ra, co_that)
         elif n["kind"] == "condition":
             _kiem_dieu_kien(n, truong, theo_ma, lanh, n["id"] in trong_song_song, ra)
     if lanh:

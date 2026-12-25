@@ -16,7 +16,8 @@ import type { NavParams } from "../../components/AppShell";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { AnhNguoi, ChuoiNguoi } from "../../components/duyet/ChuoiNguoi";
 import { cauDaQuyet } from "../../components/duyet/daQuyet";
-import { baoChuaGui, duyetSau5Giay, useKhiDuyetXong } from "../../components/duyet/HoanDuyet";
+import { chuDaTuChoi } from "../../components/duyet/duongDi";
+import { baoChuaGui, duyetSau5Giay, ghiViecDaXong, useKhiDuyetXong } from "../../components/duyet/HoanDuyet";
 import { HopDuyetNhieu } from "../../components/duyet/HopDuyetNhieu";
 import { HopTraLai, type DongCanSua } from "../../components/duyet/HopTraLai";
 import { EmptyState } from "../../components/EmptyState";
@@ -30,7 +31,7 @@ import { PopoverO } from "../../components/PopoverO";
 import { Select } from "../../components/Select";
 import { nhacHopThu, SU_KIEN_HOP_THU } from "../../lib/demHopThu";
 import { useBackDong } from "../../lib/lichSuNgan";
-import { mocDuyet, useViecDaTru } from "../../lib/duyetDaTru";
+import { ghiDaDuyet, mocDuyet, useViecDaTru } from "../../lib/duyetDaTru";
 import { phatToast } from "../../lib/toastNoi";
 import { useLaDienThoai } from "../../utils/dienThoai";
 import { money } from "../../utils/format";
@@ -353,7 +354,10 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
         }
         return d.createdAt ? tuoi(d.createdAt, bayGio) : "";
       case "tinhTrang": {
-        const t = (che === "sent" ? TINH_TRANG_GUI : TINH_TRANG_XONG)[d.status];
+        const goc = (che === "sent" ? TINH_TRANG_GUI : TINH_TRANG_XONG)[d.status];
+        const t = che !== "sent" && d.status === "rejected" && goc
+          ? { ...goc, chu: chuDaTuChoi(d.type, typeof d.level === "object" ? d.level?.returnTo : undefined) }
+          : goc;
         return (
           <span className="cv-tt">
             {t && <ChipTT mau={t.mau}>{t.chu}</ChipTT>}
@@ -610,6 +614,9 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
             setDangGui(true);
             duyetViecApi.lam(token, tra.viec.taskId, "reject", than)
               .then(() => {
+                // Dòng rời danh sách và nút của việc này ẩn ngay, không đợi lượt đọc lại.
+                ghiDaDuyet([tra.viec.taskId]);
+                ghiViecDaXong([tra.viec.taskId]);
                 phatToast(tra.viec.level?.returnTo === "end" ? "Đã từ chối." : "Đã trả lại.", "ok");
                 setTra(null);
                 nhacHopThu();

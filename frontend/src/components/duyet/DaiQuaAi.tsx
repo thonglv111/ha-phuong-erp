@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import type { BuocTrenDuong, VongDuyet } from "../../api/duyet";
 import { AnhNguoi, type NguoiAnh, type TrangBuoc } from "./ChuoiNguoi";
+import { chuQuyet } from "./duongDi";
 import "./dai-qua-ai.css";
 
 export interface ODai {
@@ -33,7 +34,7 @@ const TRANG: Record<BuocTrenDuong["status"], TrangBuoc> = {
   skipped: "later",
 };
 
-function oBuoc(b: BuocTrenDuong, bayGio: Date): ODai {
+function oBuoc(b: BuocTrenDuong, bayGio: Date, chuTra: string): ODai {
   const cuaLan = b.tasks.filter((t) => t.pass === b.pass && t.kind !== "consult");
   const trang = TRANG[b.status];
   // Người đại diện của ô: người đã quyết (hoặc còn đang chờ), không có thì người đầu danh sách.
@@ -51,7 +52,7 @@ function oBuoc(b: BuocTrenDuong, bayGio: Date): ODai {
     key: b.key,
     nhan: b.title,
     chu:
-      trang === "done" ? `Duyệt${luc}` : trang === "rejected" ? `Trả lại${luc}` : trang === "current" ? "Đang chờ" : undefined,
+      trang === "done" ? `Duyệt${luc}` : trang === "rejected" ? `${chuTra}${luc}` : trang === "current" ? "Đang chờ" : undefined,
     nguoi,
     ten: (
       <>
@@ -64,7 +65,9 @@ function oBuoc(b: BuocTrenDuong, bayGio: Date): ODai {
 }
 
 /** Một vòng gửi duyệt thành các ô của dải; bước bị bỏ qua không hiện. */
-export function oTuVong(vong: VongDuyet, bayGio: Date = new Date()): ODai[] {
+export function oTuVong(vong: VongDuyet, bayGio: Date = new Date(), loai = ""): ODai[] {
+  // Lượt kết thúc vì từ chối thì ô ghi "Từ chối"; chứng từ còn quay về người lập hay bước trước mới là "Trả lại".
+  const chuTra = vong.status !== "rejected" ? "Trả lại" : chuQuyet(loai).tuChoi ?? "Từ chối";
   return [
     {
       key: "nguoi-lap",
@@ -74,7 +77,7 @@ export function oTuVong(vong: VongDuyet, bayGio: Date = new Date()): ODai[] {
       ten: vong.submitter?.name ?? "Người đã nghỉ",
       trang: "done",
     },
-    ...vong.levels.filter((b) => b.status !== "skipped").map((b) => oBuoc(b, bayGio)),
+    ...vong.levels.filter((b) => b.status !== "skipped").map((b) => oBuoc(b, bayGio, chuTra)),
   ];
 }
 

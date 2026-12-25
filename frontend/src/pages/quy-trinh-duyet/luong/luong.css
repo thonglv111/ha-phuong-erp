@@ -86,6 +86,8 @@
 .qtl__ten span, .qtl__ai span { min-width: 0; overflow-wrap: anywhere; }
 .qtl__ai { display: flex; align-items: flex-start; gap: 4px; font-size: 12px; color: var(--ash-2); }
 .qtl__ai svg { flex: none; margin-top: 1px; }
+/* Tên vai dài cắt ở hai dòng (rê chuột thấy đủ); câu báo lỗi thì để đọc trọn. */
+.qtl__ai:not(.is-loi) span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .qtl__ai.is-loi { color: var(--tt-do-fg); }
 .qtl__ai--le { padding-left: 24px; }
 .qtl__tu-choi {

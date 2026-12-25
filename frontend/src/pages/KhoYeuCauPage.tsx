@@ -1473,6 +1473,7 @@ export function InboxRequestDrawer({
                                     <HangA ten={l.hang_ten ?? "—"} anh={l.hang_anh ? anhNho(l.hang_anh) : null}
                                       phu={<>
                                         {l.hang_ma && <span className="kna-tag kna-tag--ma">{l.hang_ma}</span>}
+                                        {nhieuDonBan && l.don_ban_ma && <span className="kna-tag">{l.don_ban_ma}</span>}
                                         {nhanKhoGiay(l) && <span>{nhanKhoGiay(l)}</span>}
                                       </>} />
                                   </td>

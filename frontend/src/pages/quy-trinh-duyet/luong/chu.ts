@@ -66,19 +66,24 @@ export function phamVi(scope: unknown): "all" | "unit" | "ownUnit" | null {
   return scope === "all" || scope === "unit" || scope === "ownUnit" ? scope : null;
 }
 
-/** Dòng hai của thẻ: đúng tên nếu ra một người, không thì phạm vi của nguồn. */
-export function ketQua(s: ApproverSource, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders): string {
+/** Dòng hai của thẻ: đúng tên nếu ra một người, không thì phạm vi của nguồn. Nguồn là vai mà tên bước không
+ *  nhắc tên vai thì dòng này nói vai nào, để nhìn sơ đồ là biết ai duyệt. */
+export function ketQua(s: ApproverSource, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders,
+  tenBuocHien = ""): string {
   switch (s.kind) {
     case "user": return s.userIds.length ? s.userIds.map(ten.nguoi).join(", ") : "Chưa chọn người duyệt";
     case "role": {
       if (!s.role) return "Chưa chọn vai trò";
       const pv = phamVi(s.scope);
-      if (pv === "unit") return "Chỉ duyệt đơn phòng họ quản lý";
-      if (pv === "ownUnit") return "Chỉ người ở đúng phòng của đơn";
       if (!pv) return "Phạm vi duyệt chưa nhận ra";
+      const vai = ten.vai(s.role);
+      const daNeu = tenBuocHien.toLocaleLowerCase("vi").includes(vai.toLocaleLowerCase("vi"));
+      if (pv === "unit") return daNeu ? "Chỉ duyệt đơn phòng họ quản lý" : `${vai} duyệt đơn phòng họ quản lý`;
+      if (pv === "ownUnit") return daNeu ? "Chỉ người ở đúng phòng của đơn" : `${vai} duyệt đơn đúng phòng mình`;
       const v = giu[s.role];
-      if (v?.total === 1 && v.people[0]) return v.people[0].name;
-      return v && v.total > 1 ? `${v.total} người giữ vai trò này` : "Theo vai trò";
+      if (v?.total === 1 && v.people[0]) return daNeu ? v.people[0].name : `${v.people[0].name} giữ vai ${vai}`;
+      if (v && v.total > 1) return daNeu ? `${v.total} người giữ vai trò này` : `${v.total} người giữ vai ${vai}`;
+      return daNeu ? "Theo vai trò" : `Theo vai ${vai}`;
     }
     case "head": {
       const cuoi = "người đứng tên chứng từ";
@@ -198,6 +203,20 @@ export function dienTenBuoc(graph: FlowGraph, moTa: MoTa): FlowGraph {
   };
 }
 
+/** Câu lý do khi nguồn không còn ra được ai vì vai, người hay đơn vị không còn; rỗng nếu chỉ là chưa ai giữ vai. */
+function lyDoChet(p: Readonly<Record<string, unknown>> | undefined, ten: TenGoi): string {
+  const ds = (k: string) => (Array.isArray(p?.[k]) ? (p[k] as string[]) : []);
+  const phan: string[] = [];
+  if (ds("goneRoles").length) {
+    phan.push("Vai này không còn");
+    const trong = ds("roles").filter((r) => !ds("goneRoles").includes(r));
+    if (trong.length) phan.push(`chưa ai giữ vai ${trong.map(ten.vai).join(", ")}`);
+  }
+  if (ds("goneUsers").length) phan.push(`${ds("goneUsers").map(ten.nguoi).join(", ")} đã nghỉ hoặc bị khóa`);
+  if (ds("goneUnits").length) phan.push("Đơn vị được chọn không còn");
+  return phan.join("; ");
+}
+
 export function taoMoTa(
   graph: FlowGraph, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders, ket: KetTuChoi = KET_MAC_DINH,
 ): MoTa {
@@ -214,7 +233,7 @@ export function taoMoTa(
       const dau = node.who[0];
       const them = node.who.length > 1 ? ` và ${node.who.length - 1} nguồn khác` : "";
       const title = node.title || (dau ? nguonNgan(dau, truong, ten) + them : thu ? `Bước ${thu}` : "Bước mới");
-      const who = dau ? ketQua(dau, truong, ten, giu) + them : "Chưa chọn người duyệt";
+      const who = dau ? ketQua(dau, truong, ten, giu, title) + them : "Chưa chọn người duyệt";
       const dich = node.returnTo === "end" ? ket.short
         : node.returnTo === "step" ? `Bước ${tenBuoc(node.returnStep)}` : DICH_NGAN[node.returnTo];
       const lai = node.returnTo === "end" ? "" : node.resubmit === "resume" ? ", gửi lại: tiếp từ bước này" : ", gửi lại: từ đầu";
@@ -247,10 +266,12 @@ export function taoMoTa(
         case "deadline": return "Hạn duyệt chưa hợp lý: nhắc phải sớm hơn hạn, và quá hạn cần có hạn.";
         case "limit": return `Vượt giới hạn ${GIOI_HAN[String(i.params?.what)] ?? ""} (${String(i.params?.limit ?? "")}).`;
         case "field": return "Có chỗ dùng trường không còn trong loại chứng từ này.";
-        case "roleNobody": return `Chưa ai giữ vai trò ${vai}.`;
+        case "roleNobody": return lyDoChet(i.params, ten) ? `${lyDoChet(i.params, ten)}, chứng từ sẽ không gửi được.` : `Chưa ai giữ vai trò ${vai}.`;
         case "earlyInParallel": return "Duyệt xong luôn trong nhánh song song làm các nhánh khác bị bỏ.";
         case "returnTarget": return `${buoc} quay về một bước không nằm trên mọi đường tới nó.`;
         case "roleEmpty": {
+          const chet = lyDoChet(i.params, ten);
+          if (chet) return i.params?.partial ? `${chet}, bước chỉ còn người duyệt từ nguồn khác.` : `${chet}, bước này sẽ bị bỏ qua.`;
           const thieu = Array.isArray(i.params?.units) ? (i.params.units as string[]).join(" và ") : "";
           return thieu ? `Chưa ai giữ vai ${vai} ở phòng ${thieu}.` : `Chưa ai giữ vai ${vai}, bước này sẽ bị bỏ qua.`;
         }

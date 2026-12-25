@@ -1756,6 +1756,7 @@ export function AppShell() {
             eventTick={tickCua("mua_ke_toan")}
             focusRequestCode={navParams?.focusRequestCode ?? null}
             lapDonTuYeuCau={navParams?.lapDonTuYeuCau ?? false}
+            viecId={navParams?.workItem ?? null}
             onDataRefreshed={markThuMuaNotificationsRead}
           />
         );

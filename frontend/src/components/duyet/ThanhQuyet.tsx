@@ -17,7 +17,7 @@ import "./hop-duyet.css";
 import { PopoverO } from "../PopoverO";
 import { Select } from "../Select";
 import { cauDaQuyet } from "./daQuyet";
-import { duyetSau5Giay, useDangChoDuyet } from "./HoanDuyet";
+import { duyetSau5Giay, ghiViecDaXong, useDangChoDuyet } from "./HoanDuyet";
 import { CHU_CHON_NGUOI, HopChonNguoi, type ViecChonNguoi } from "./HopChonNguoi";
 import { chuQuyet } from "./duongDi";
 import { HopTraLai, type DongCanSua } from "./HopTraLai";
@@ -122,6 +122,8 @@ function Thanh({
     setLoi(null);
     try {
       await duyetViecApi.lam(token, viec.taskId, hanhDong, than);
+      // Những việc này kết thúc phần của mình: ẩn nút ngay, không đợi lượt đọc lại.
+      if (hanhDong === "reject" || hanhDong === "answer" || hanhDong === "transfer") ghiViecDaXong([viec.taskId]);
       phatToast(xong, hanhDong === "reject" ? "info" : "ok");
       setYKien("");
       onThayDoi?.();

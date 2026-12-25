@@ -48,7 +48,7 @@ export function NganGui({ token, dong, onMo }: {
           {dong.amount !== null && <p className="ht-doc__tien">{money(dong.amount)}</p>}
         </div>
         {du.vong && <DaiTraLai duong={{ rounds: [du.vong], work: [], pending: [], next: [] }} dong={du.chung.lines} />}
-        {du.vong && <DaiQuaAi o={oTuVong(du.vong)} />}
+        {du.vong && <DaiQuaAi o={oTuVong(du.vong, new Date(), dong.type)} />}
       </div>
       {mo && (
         <div className="ht-doc__day">

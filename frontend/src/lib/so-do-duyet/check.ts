@@ -63,6 +63,10 @@ export interface CheckFacts {
       }
     >
   >;
+  /** Named people who have left or are locked. */
+  readonly goneUsers?: readonly string[];
+  /** Ids of the units that still exist. */
+  readonly unitIds?: readonly string[];
 }
 
 export interface CheckContext {
@@ -458,6 +462,48 @@ function sourceRoles(step: StepNode): string[] {
   );
 }
 
+type DeadSource = Partial<
+  Record<'goneRoles' | 'emptyRoles' | 'goneUsers' | 'goneUnits', readonly string[]>
+>;
+
+/** Why a source can no longer yield anybody; empty when it can, or when the facts do not say. */
+function deadSource(
+  source: StepNode['who'][number],
+  facts: CheckFacts | undefined,
+): DeadSource {
+  const holders = facts?.roleHolders;
+  if (holders)
+    for (const role of [
+      source.kind === 'role' ? source.role : undefined,
+      source.alsoRole,
+    ]) {
+      if (!role) continue;
+      if (!holders[role]) return { goneRoles: [role] };
+      if (holders[role].total === 0) return { emptyRoles: [role] };
+    }
+  if (
+    source.kind === 'user' &&
+    source.userIds.length &&
+    facts?.goneUsers &&
+    source.userIds.every((id) => facts.goneUsers!.includes(id))
+  )
+    return { goneUsers: source.userIds };
+  if (source.kind === 'unitHead' && source.unitId && facts?.unitIds && !facts.unitIds.includes(source.unitId))
+    return { goneUnits: [source.unitId] };
+  return {};
+}
+
+/** Parameters of the dead sources, keys matching the server. */
+function deadParams(dead: readonly DeadSource[]): Record<string, readonly string[]> {
+  const all: Record<string, string[]> = {};
+  for (const item of dead)
+    for (const [key, ids] of Object.entries(item))
+      all[key] = [...new Set([...(all[key] ?? []), ...ids])];
+  const { emptyRoles = [], ...rest } = all;
+  const roles = [...(all.goneRoles ?? []), ...emptyRoles];
+  return { ...(roles.length ? { roles } : {}), ...rest };
+}
+
 function checkStep(
   step: StepNode,
   context: CheckContext,
@@ -502,22 +548,29 @@ function checkStep(
         );
     }
   const holders = context.facts?.roleHolders;
-  if (holders) {
-    const roles = sourceRoles(step);
-    const allRoles = roles.length === step.who.length && roles.length > 0;
-    const nobody = roles.filter((role) => holders[role]?.total === 0);
-    if (allRoles && nobody.length === roles.length) {
-      out.push(
-        issue(
-          step.whenEmpty === 'error' ? 'roleNobody' : 'roleEmpty',
-          step.whenEmpty === 'error'
-            ? `Nobody in the company holds ${nobody.join(', ')}, and the step refuses Gửi duyệt when nobody is found.`
-            : `Nobody in the company holds ${nobody.join(', ')}; the step is skipped.`,
-          { node, params: { roles: nobody } },
-        ),
-      );
-    } else
-      for (const role of roles) {
+  const dead = step.who.map((source) => deadSource(source, context.facts));
+  if (step.who.length && dead.every((item) => Object.keys(item).length)) {
+    out.push(
+      issue(
+        step.whenEmpty === 'error' ? 'roleNobody' : 'roleEmpty',
+        step.whenEmpty === 'error'
+          ? 'No source yields anybody, and the step refuses Gửi duyệt when nobody is found.'
+          : 'No source yields anybody; the step is skipped.',
+        { node, params: deadParams(dead) },
+      ),
+    );
+  } else {
+    // An existing role nobody holds, mixed with other sources, is left unmentioned.
+    for (const item of dead)
+      if (Object.keys(item).length && !item.emptyRoles)
+        out.push(
+          issue('roleEmpty', 'One source yields nobody.', {
+            node,
+            params: { ...deadParams([item]), partial: true },
+          }),
+        );
+    if (holders)
+      for (const role of sourceRoles(step)) {
         const holder = holders[role];
         if (holder && holder.total > 0 && holder.emptyUnits?.length)
           out.push(

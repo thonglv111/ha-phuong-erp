@@ -4,12 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, Smartphone } from "lucide-react";
 import { api, type DeviceRow } from "../../../../api/client";
 import { ConfirmDialog } from "../../../../components/ConfirmDialog";
-import { EmptyRow, EmptyState } from "../../../../components/EmptyState";
+import { EmptyRow } from "../../../../components/EmptyState";
 import { RowActionButton } from "../../../../components/RowActionButton";
 import { PhanTrangDayDu } from "../../../../components/PhanTrangDayDu";
 import { StatusTabs } from "../../../../components/StatusTabs";
 import { useKhiTickDoi } from "../../../../hooks/useKhiTickDoi";
 import { useViecDangGiu } from "../../don/useViecDangGiu";
+import { DongLoiViecGiu } from "../../don/DongLoiViecGiu";
 import { useHep } from "../../../../lib/useHep";
 import { phatToast } from "../../../../lib/toastNoi";
 import { fmtDateTimePhut } from "../../../../utils/format";
@@ -265,7 +266,7 @@ export function MayChamCongTab({
         if (!dangGiu.has(r.id)) return null;
         return (
           <div className="cc-may-xuly cc-may-xuly--icon">
-            <RowActionButton dense ok label="Duyệt" icon="check" disabled={busy} onClick={() => duyet(r)} />
+            <button type="button" className="btn btn--accent" disabled={busy} onClick={() => duyet(r)}>Duyệt</button>
             <RowActionButton dense danger label="Từ chối" icon="x" disabled={busy} onClick={moHop(setTuChoi)} />
           </div>
         );
@@ -285,7 +286,7 @@ export function MayChamCongTab({
   const nutChu = (r: DeviceRow) =>
     r.trang_thai === "cho_duyet" ? (!dangGiu.has(r.id) ? null :
       <div className="cc-adjust-actions-group cc-may-xuly">
-        <button className="btn btn--primary cc-btn-approve" onClick={() => duyet(r)} disabled={busy}>
+        <button className="btn btn--accent" onClick={() => duyet(r)} disabled={busy}>
           Duyệt
         </button>
         <button
@@ -333,7 +334,7 @@ export function MayChamCongTab({
           </button>
         )}
         {chon.size > 0 && (
-          <button type="button" className="btn btn--primary cc-may-duyet-nhieu" onClick={duyetNhieu} disabled={busy}>
+          <button type="button" className="btn btn--accent cc-may-duyet-nhieu" onClick={duyetNhieu} disabled={busy}>
             Duyệt {chon.size} máy
           </button>
         )}
@@ -345,7 +346,7 @@ export function MayChamCongTab({
         </div>
       )}
 
-      {loiGiu && <EmptyState trangThai="loi" loi={loiGiu} onThuLai={thuLai} inline />}
+      {loiGiu && <DongLoiViecGiu onThuLai={thuLai} />}
 
       <div className="cc-timesheet-scroll-container cc-may-khung">
         <div ref={cuonRef} className={`cc-may-cuon${tran ? " cc-may-cuon--tran" : ""}${coChon ? " cc-may-cuon--chon" : ""}`}>

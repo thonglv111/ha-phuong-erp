@@ -1,0 +1,506 @@
+/** Ngăn LẬP phiếu giao hàng (và sửa phiếu Nháp, Bị trả lại): cột trái khách và thông tin giao, cột phải
+ *  hàng lấy từ đơn bán. Số tồn, còn phải giao, đơn giá là của máy chủ. */
+import { PackagePlus, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+
+import { ApiError } from "../../../api/client";
+import {
+  phieuGiaoHangApi, type DonLayDuoc, type HangCuaDon, type KhoXuat, type PhieuGiaoLapIn,
+} from "../../../api/phieuGiaoHang";
+import { useCan } from "../../../auth/permissions";
+import { useAuth } from "../../../auth/useAuth";
+import type { NavigateFn } from "../../../components/AppShell";
+import { Button } from "../../../components/Button";
+import { ChonNgay } from "../../../components/ChonNgay";
+import { ConfirmDialog } from "../../../components/ConfirmDialog";
+import { soVN } from "../../../components/LuoiDs";
+import { useLaDienThoai } from "../../../utils/dienThoai";
+import { homNayVN } from "../../../utils/ky";
+import { NganPhai, useDongNgan } from "../../ke-toan/shared/NganPhai";
+import { HopLayDon } from "./HopLayDon";
+import {
+  cacMonThieu, giaoPhanCo, soCua, thieuTon, tonSauKhiGiao, vuotConPhaiGiao, type DongLap,
+} from "./lapPhieu";
+import { useMoDon } from "./moDon";
+import "../../ke-toan/ke-toan.css";
+import "../../../components/luoi-ds.css";
+import "./phieu-giao.css";
+
+interface Khach {
+  id: number;
+  ten: string | null;
+  mst: string | null;
+  dia_chi: string | null;
+}
+
+interface ThongTin {
+  ngay_giao: string;
+  kho_id: number | null;
+  bien_so_xe: string;
+  nguoi_nhan: string;
+  sdt_nguoi_nhan: string;
+  dia_chi: string;
+  ghi_chu: string;
+  in_khong_tien: boolean;
+}
+
+const thongTinTrong = (): ThongTin => ({
+  ngay_giao: homNayVN(), kho_id: null, bien_so_xe: "", nguoi_nhan: "", sdt_nguoi_nhan: "", dia_chi: "",
+  ghi_chu: "", in_khong_tien: false,
+});
+
+const dongMoi = (h: HangCuaDon, so: number): DongLap => ({ ...h, so: String(so) });
+
+function NutBo() {
+  const dong = useDongNgan();
+  return (
+    <button type="button" className="lds-btn" onClick={dong}>
+      Bỏ thay đổi <kbd className="pgh-kbd">Esc</kbd>
+    </button>
+  );
+}
+
+function O({ nhan, children }: { nhan: string; children: ReactNode }) {
+  return (
+    <label className="pgh-nhap">
+      <span>{nhan}</span>
+      {children}
+    </label>
+  );
+}
+
+export function NganLapPhieu({ id, navigate, onDong, onXong }: {
+  /** null = phiếu mới. */
+  id: number | null;
+  navigate?: NavigateFn;
+  onDong: () => void;
+  /** Đã lưu hoặc xác nhận xong: trang nạp lại bảng và mở phiếu. */
+  onXong: (id: number) => void;
+}) {
+  const { token } = useAuth();
+  const can = useCan();
+  const coTien = can("phieu_giao_hang", "view_cost");
+  const dienThoai = useLaDienThoai();
+  const moDon = useMoDon(navigate);
+
+  const [tt, setTt] = useState<ThongTin>(thongTinTrong);
+  const [khach, setKhach] = useState<Khach | null>(null);
+  const [thuongMai, setThuongMai] = useState(false);
+  const [dong, setDong] = useState<DongLap[]>([]);
+  const [kho, setKho] = useState<KhoXuat | null>(null);
+  const [daLuu, setDaLuu] = useState<{ id: number; ban: number; ma: string } | null>(null);
+  const [doi, setDoi] = useState(false);
+  const [dangTai, setDangTai] = useState(id != null);
+  const [loiTai, setLoiTai] = useState<string | null>(null);
+  const [loi, setLoi] = useState<{ cau: string; nguoiKhacSua?: boolean } | null>(null);
+  const [dangGui, setDangGui] = useState(false);
+  const [hopDon, setHopDon] = useState(false);
+  const [quet, setQuet] = useState("");
+  const [khongThay, setKhongThay] = useState<string | null>(null);
+  const [hoiMoDon, setHoiMoDon] = useState<{ id: number; no: string; thuong_mai: boolean } | null>(null);
+  const khoaGui = useRef(false);
+  const bangRef = useRef<HTMLDivElement>(null);
+
+  const cauLoi = (e: unknown, macDinh: string) => (e instanceof ApiError ? e.message : macDinh);
+
+  const tai = useCallback(async () => {
+    if (!token) return;
+    phieuGiaoHangApi.khoXuat(token).then(setKho).catch(() => undefined);
+    if (id == null) return;
+    setDangTai(true);
+    setLoiTai(null);
+    setLoi(null);
+    try {
+      const p = await phieuGiaoHangApi.chiTiet(token, id);
+      const tm = p.orders.some((o) => o.thuong_mai);
+      const hang = await phieuGiaoHangApi.hangCuaDon(token, p.orders.map((o) => o.id), tm ? p.kho_id : null);
+      setDong(p.dong.map((d) => {
+        const h = hang.find((x) => x.order_id === d.order_id && x.order_line_id === d.order_line_id);
+        return dongMoi(h ?? {
+          order_id: d.order_id, order_no: d.order_no, order_line_id: d.order_line_id, ten: d.ten, ma_hang: null,
+          dvt: d.dvt, con_phai_giao: 0, giao_duoc: 0, ton: 0, ton_khoa: null, ton_kha_dung: 0, he_so: 1,
+        }, d.so_luong);
+      }));
+      setKhach(p.customer_id == null ? null
+        : { id: p.customer_id, ten: p.khach_ten, mst: p.khach_ma_so_thue, dia_chi: p.khach_dia_chi });
+      setThuongMai(tm);
+      setTt({
+        ngay_giao: p.ngay_giao, kho_id: p.kho_id, bien_so_xe: p.bien_so_xe ?? "", nguoi_nhan: p.nguoi_nhan ?? "",
+        sdt_nguoi_nhan: p.sdt_nguoi_nhan ?? "", dia_chi: p.dia_chi ?? "", ghi_chu: p.ghi_chu ?? "",
+        in_khong_tien: p.in_khong_tien,
+      });
+      setDaLuu({ id: p.id, ban: p.ban_sua, ma: p.ma });
+      setDoi(false);
+    } catch (e) {
+      setLoiTai(cauLoi(e, "Không tải được phiếu."));
+    } finally {
+      setDangTai(false);
+    }
+  }, [token, id]);
+  useEffect(() => {
+    void tai();
+  }, [tai]);
+
+  const sua = (moi: Partial<ThongTin>) => {
+    setTt((t) => ({ ...t, ...moi }));
+    setDoi(true);
+  };
+  const suaDong = (ds: DongLap[]) => {
+    setDong(ds);
+    setDoi(true);
+    // Bỏ hết hàng thì phiếu chưa thuộc khách nào: lại chọn được khách khác.
+    if (!ds.length && !daLuu) setKhach(null);
+  };
+
+  const layDon = async (don: DonLayDuoc[]) => {
+    setHopDon(false);
+    if (!token || !don.length) return;
+    const dau = don[0];
+    const khoId = dau.thuong_mai ? tt.kho_id ?? kho?.thuong_mai[0]?.id ?? null : null;
+    try {
+      const hang = await phieuGiaoHangApi.hangCuaDon(token, don.map((d) => d.order_id), khoId);
+      setDong((cu) => {
+        const co = new Set(cu.map((d) => `${d.order_id}:${d.order_line_id}`));
+        return [...cu, ...hang
+          .filter((h) => h.con_phai_giao > 0 && !co.has(`${h.order_id}:${h.order_line_id}`))
+          .map((h) => dongMoi(h, h.con_phai_giao))];
+      });
+      setKhach({ id: dau.khach_id, ten: dau.khach_ten, mst: dau.khach_ma_so_thue, dia_chi: dau.khach_dia_chi });
+      setThuongMai(dau.thuong_mai);
+      setTt((t) => ({
+        ...t, kho_id: khoId,
+        dia_chi: t.dia_chi || dau.dia_chi_giao || "",
+        nguoi_nhan: t.nguoi_nhan || dau.nguoi_nhan || "",
+        sdt_nguoi_nhan: t.sdt_nguoi_nhan || dau.sdt_nguoi_nhan || "",
+      }));
+      setDoi(true);
+      setLoi(null);
+    } catch (e) {
+      setLoi({ cau: cauLoi(e, "Không lấy được hàng của đơn.") });
+    }
+  };
+
+  const doiKho = async (khoId: number) => {
+    sua({ kho_id: khoId });
+    if (!token || !dong.length) return;
+    try {
+      const hang = await phieuGiaoHangApi.hangCuaDon(token, [...new Set(dong.map((d) => d.order_id))], khoId);
+      setDong((cu) => cu.map((d) => {
+        const h = hang.find((x) => x.order_id === d.order_id && x.order_line_id === d.order_line_id);
+        return h ? { ...d, ...h, so: d.so } : d;
+      }));
+    } catch (e) {
+      setLoi({ cau: cauLoi(e, "Không đọc được tồn của kho này.") });
+    }
+  };
+
+  const thieu = cacMonThieu(dong);
+  const soDongThieu = dong.filter((d) => thieuTon(dong, d)).length;
+  const coDong = !!khach && dong.length > 0 && dong.every((d) => soCua(d) > 0) && (!thuongMai || tt.kho_id != null);
+  const xacNhanDuoc = coDong && !thieu.length && !dong.some(vuotConPhaiGiao);
+
+  const gui = async (xacNhan: boolean) => {
+    if (!token || !khach || khoaGui.current || (xacNhan ? !xacNhanDuoc : !coDong)) return;
+    khoaGui.current = true;
+    setDangGui(true);
+    setLoi(null);
+    let luu = daLuu;
+    try {
+      if (!luu || doi) {
+        const than: PhieuGiaoLapIn = {
+          customer_id: khach.id, ...tt,
+          dong: dong.map((d) => ({ order_id: d.order_id, order_line_id: d.order_line_id, so_luong: soCua(d) })),
+        };
+        const r = luu
+          ? await phieuGiaoHangApi.sua(token, luu.id, { ...than, ban: luu.ban })
+          : await phieuGiaoHangApi.lap(token, than);
+        luu = { id: r.id, ban: r.ban_sua, ma: r.ma };
+        setDaLuu(luu);
+        setDoi(false);
+      }
+      if (xacNhan) await phieuGiaoHangApi.xacNhan(token, luu.id, luu.ban);
+      onXong(luu.id);
+    } catch (e) {
+      const nguoiKhacSua = e instanceof ApiError && e.status === 409;
+      const cau = cauLoi(e, "Không lưu được phiếu.");
+      // Lưu xong mới hỏng ở bước xác nhận: nói rõ nháp đã còn đó.
+      setLoi({ cau: xacNhan && luu && luu !== daLuu ? `Đã lưu nháp ${luu.ma}. ${cau}` : cau, nguoiKhacSua });
+    } finally {
+      khoaGui.current = false;
+      setDangGui(false);
+    }
+  };
+
+  const guiRef = useRef(gui);
+  guiRef.current = gui;
+  useEffect(() => {
+    const bam = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (!document.querySelector(".cdlg-overlay")) void guiRef.current(false);
+      }
+    };
+    document.addEventListener("keydown", bam);
+    return () => document.removeEventListener("keydown", bam);
+  }, []);
+
+  const nhayToi = () => {
+    const c = quet.trim().toLowerCase();
+    if (!c) return;
+    const i = [
+      dong.findIndex((d) => d.ma_hang?.toLowerCase() === c),
+      dong.findIndex((d) => `${d.ma_hang ?? ""} ${d.ten}`.toLowerCase().includes(c)),
+    ].find((x) => x >= 0);
+    if (i == null) {
+      setKhongThay(quet.trim());
+      return;
+    }
+    setKhongThay(null);
+    const o = bangRef.current?.querySelectorAll<HTMLInputElement>("input[data-so]")[i];
+    o?.scrollIntoView?.({ block: "center" });
+    o?.focus();
+    o?.select();
+    setQuet("");
+  };
+
+  const donTrenPhieu = [...new Map(dong.map((d) => [d.order_id, d.order_no]))];
+  const nhieuDon = donTrenPhieu.length > 1;
+  const tong = dong.reduce((t, d) => t + soCua(d) * (d.don_gia ?? 0), 0);
+  const tenKho = thuongMai
+    ? kho?.thuong_mai.find((k) => k.id === tt.kho_id)?.ten
+    : kho?.san_xuat[0]?.ten;
+
+  const oSo = (d: DongLap) => (
+    <input className={`pgh-o pgh-o--so${vuotConPhaiGiao(d) ? " is-sai" : ""}`} inputMode="numeric" data-so
+      aria-label={`Số lượng ${d.ten} của ${d.order_no}`} value={d.so}
+      onChange={(e) => suaDong(dong.map((x) => (x === d ? { ...x, so: e.target.value.replace(/\D/g, "") } : x)))}
+      onFocus={(e) => e.target.select()} />
+  );
+  const tonCua = (d: DongLap) => {
+    const { ton, conLai } = tonSauKhiGiao(dong, d);
+    const hut = conLai < 0;
+    return (
+      <span className={`pgh-ton${hut ? " is-thieu" : ""}`}>
+        <span className="pgh-ton__chu">
+          <span>{`Tồn ${soVN(ton)}`}</span>
+          <span>{hut ? `thiếu ${soVN(-conLai)}` : `còn ${soVN(conLai)}`}</span>
+        </span>
+        <span className="pgh-ton__ray" aria-hidden="true">
+          <span style={{ width: `${hut ? 100 : ton > 0 ? (conLai / ton) * 100 : 0}%` }} />
+        </span>
+      </span>
+    );
+  };
+  const nutXoa = (d: DongLap) => (
+    <button type="button" className="kt-ic" aria-label={`Bỏ dòng ${d.ten} của ${d.order_no}`} title="Bỏ dòng"
+      onClick={() => suaDong(dong.filter((x) => x !== d))}>
+      <Trash2 size={15} aria-hidden="true" />
+    </button>
+  );
+  const vuot = (d: DongLap) =>
+    vuotConPhaiGiao(d) && <span className="pgh-sai">{`Chỉ còn phải giao ${soVN(d.con_phai_giao)}`}</span>;
+
+  return (
+    <>
+      <NganPhai
+        lop="pgh-ngan pgh-lap"
+        duongDan="Phiếu giao hàng"
+        tieuDe={daLuu ? `Sửa ${daLuu.ma}` : id != null ? "Đang tải…" : "Phiếu giao mới"}
+        onDong={onDong}
+        chanDong={() => doi}
+        cauHoiBo="Bỏ nội dung đang nhập?"
+        rong={{ khoa: "pgh-lap-rong", macDinh: 1180 }}
+        chan={dangTai || loiTai ? undefined : (
+          <>
+            <span className="kt-ngan__xt" />
+            <NutBo />
+            <button type="button" className="lds-btn" onClick={() => void gui(false)} disabled={!coDong || dangGui}>
+              Lưu nháp <kbd className="pgh-kbd">Ctrl S</kbd>
+            </button>
+            <Button variant="accent" onClick={() => void gui(true)} disabled={!xacNhanDuoc || dangGui}>
+              Xác nhận
+            </Button>
+          </>
+        )}
+      >
+        {dangTai && <p className="pgh-trong">Đang tải…</p>}
+        {loiTai && (
+          <p className="lds-do" role="alert">
+            {loiTai} <button type="button" className="lds-lk" onClick={() => void tai()}>Thử lại</button>
+          </p>
+        )}
+        {loi && (
+          <p className="pgh-dai-do" role="alert">
+            {loi.cau}{" "}
+            {loi.nguoiKhacSua && <button type="button" className="lds-lk" onClick={() => void tai()}>Tải lại</button>}
+          </p>
+        )}
+        {!dangTai && !loiTai && (
+          <div className="pgh-ngan__than">
+            <aside className="pgh-trai" aria-label="Thông tin giao">
+              <div className="pgh-khoi">
+                <span className="pgh-khoi__nhan">Khách hàng</span>
+                {khach ? (
+                  <>
+                    <span>{khach.ten}</span>
+                    {khach.mst && <span className="pgh-phu">{`Mã số thuế ${khach.mst}`}</span>}
+                    {khach.dia_chi && <span className="pgh-phu">{khach.dia_chi}</span>}
+                    <span className="pgh-don">
+                      {donTrenPhieu.map(([oid, no]) => {
+                        const o = { id: oid, no, thuong_mai: thuongMai };
+                        return moDon.duoc(o)
+                          ? (
+                            <button key={oid} type="button" className="lds-lk"
+                              onClick={() => (doi ? setHoiMoDon(o) : moDon.mo(o))}>{no}</button>
+                          )
+                          : <span key={oid}>{no}</span>;
+                      })}
+                    </span>
+                  </>
+                ) : (
+                  <span className="pgh-phu">Lấy hàng từ đơn bán thì phiếu nhận khách của đơn.</span>
+                )}
+              </div>
+
+              <div className="pgh-khoi pgh-nhap-ds">
+                <O nhan="Ngày giao">
+                  <ChonNgay value={tt.ngay_giao} min={homNayVN()} aria-label="Ngày giao"
+                    onChange={(v) => sua({ ngay_giao: v })} />
+                </O>
+                <O nhan="Kho xuất">
+                  {thuongMai ? (
+                    <select className="pgh-o" value={tt.kho_id ?? ""} onChange={(e) => void doiKho(Number(e.target.value))}>
+                      <option value="" disabled>Chọn kho</option>
+                      {kho?.thuong_mai.map((k) => <option key={k.id} value={k.id}>{k.ten}</option>)}
+                    </select>
+                  ) : (
+                    <span className="pgh-co-dinh">{tenKho}</span>
+                  )}
+                </O>
+                <O nhan="Biển số xe">
+                  <input className="pgh-o" maxLength={30} value={tt.bien_so_xe}
+                    onChange={(e) => sua({ bien_so_xe: e.target.value })} />
+                </O>
+                <O nhan="Người nhận">
+                  <input className="pgh-o" maxLength={255} value={tt.nguoi_nhan}
+                    onChange={(e) => sua({ nguoi_nhan: e.target.value })} />
+                </O>
+                <O nhan="Điện thoại">
+                  <input className="pgh-o" maxLength={30} inputMode="tel" value={tt.sdt_nguoi_nhan}
+                    onChange={(e) => sua({ sdt_nguoi_nhan: e.target.value })} />
+                </O>
+                <O nhan="Địa chỉ giao">
+                  <textarea className="pgh-o" rows={2} maxLength={500} value={tt.dia_chi}
+                    onChange={(e) => sua({ dia_chi: e.target.value })} />
+                </O>
+                <O nhan="Ghi chú cho kho">
+                  <textarea className="pgh-o" rows={2} maxLength={1000} value={tt.ghi_chu}
+                    onChange={(e) => sua({ ghi_chu: e.target.value })} />
+                </O>
+              </div>
+              {/* G8 (Hà Phương): cách giao, đơn vị vận chuyển, cước đặt ở đây. */}
+              <label className="pgh-khoi pgh-gat">
+                <span>In không có tiền</span>
+                <input type="checkbox" role="switch" checked={tt.in_khong_tien}
+                  onChange={(e) => sua({ in_khong_tien: e.target.checked })} />
+              </label>
+            </aside>
+
+            <div className="pgh-phai">
+              <div className="pgh-hang-dau">
+                <h3>Hàng giao</h3>
+                <span className="pgh-phu">{`${dong.length} mặt hàng`}</span>
+                {soDongThieu > 0 && <span className="pgh-sai">{`${soDongThieu} còn thiếu`}</span>}
+                <input className="pgh-o pgh-quet" value={quet} onChange={(e) => setQuet(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && nhayToi()} aria-label="Gõ hoặc quét mã hàng"
+                  placeholder="Gõ hoặc quét mã hàng rồi Enter" disabled={!dong.length} />
+                <button type="button" className="lds-btn" onClick={() => setHopDon(true)}>
+                  <PackagePlus size={15} aria-hidden="true" /> Lấy từ đơn bán
+                </button>
+              </div>
+              {khongThay && <p className="pgh-phu" role="status">{`Không có mặt hàng "${khongThay}" trên phiếu.`}</p>}
+              {thieu.map((m) => (
+                <div key={m.khoa ?? m.ten} className="pgh-dai-do">
+                  <span>{`${m.ten} thiếu ${soVN(m.thieu)} ${m.dvt} ở ${tenKho ?? "kho"}.`}</span>
+                  <button type="button" className="lds-btn" onClick={() => suaDong(giaoPhanCo(dong, m.khoa))}>
+                    {`Giao ${soVN(m.co)}, còn ${soVN(m.thieu)} giao sau`}
+                  </button>
+                </div>
+              ))}
+
+              {!dong.length ? (
+                <p className="pgh-khoi pgh-trong">Chưa có mặt hàng nào. Bấm Lấy từ đơn bán để thêm hàng.</p>
+              ) : dienThoai ? (
+                <div className="pgh-lmon-ds" ref={bangRef}>
+                  {dong.map((d) => (
+                    <div key={`${d.order_id}:${d.order_line_id}`} className="pgh-lmon">
+                      <div className="pgh-lmon__dau">
+                        <span>{d.ten}</span>
+                        {nutXoa(d)}
+                      </div>
+                      {nhieuDon && <span className="pgh-phu">{d.order_no}</span>}
+                      <span className="pgh-phu">{`Còn phải giao ${soVN(d.con_phai_giao)} ${d.dvt ?? ""}`}</span>
+                      <label className="pgh-nhap">
+                        <span>Số lượng giao</span>
+                        {oSo(d)}
+                      </label>
+                      {vuot(d)}
+                      {tonCua(d)}
+                      {coTien && <span className="pgh-phu">{`Thành tiền ${soVN(soCua(d) * (d.don_gia ?? 0))}`}</span>}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="pgh-cuon-lap" ref={bangRef}>
+                  <table className="pgh-bang-lap" aria-label="Hàng giao">
+                    <thead>
+                      <tr>
+                        <th>Mặt hàng</th>
+                        {nhieuDon && <th>Đơn bán</th>}
+                        <th className="n">Còn phải giao</th>
+                        <th className="n">Số lượng</th>
+                        <th>ĐVT</th>
+                        <th className="pgh-c-ton">Tồn sau khi giao</th>
+                        {coTien && <th className="n">Đơn giá</th>}
+                        {coTien && <th className="n">Thành tiền</th>}
+                        <th aria-label="Bỏ dòng" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dong.map((d) => (
+                        <tr key={`${d.order_id}:${d.order_line_id}`}>
+                          <td>{d.ten}</td>
+                          {nhieuDon && <td className="pgh-gon">{d.order_no}</td>}
+                          <td className="n">{soVN(d.con_phai_giao)}</td>
+                          <td className="n">{oSo(d)}{vuot(d)}</td>
+                          <td>{d.dvt}</td>
+                          <td>{tonCua(d)}</td>
+                          {coTien && <td className="n">{soVN(d.don_gia ?? 0)}</td>}
+                          {coTien && <td className="n">{soVN(soCua(d) * (d.don_gia ?? 0))}</td>}
+                          <td>{nutXoa(d)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {coTien && dong.length > 0 && (
+                <div className="pgh-khoi pgh-tong">
+                  <span className="pgh-phu">Tiền hàng, chưa gồm thuế</span>
+                  <span>{`${soVN(tong)} đ`}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </NganPhai>
+      {hopDon && token && (
+        <HopLayDon token={token} khoa={khach ? { khach_id: khach.id, thuong_mai: thuongMai } : null}
+          onThoi={() => setHopDon(false)} onLay={(ds) => void layDon(ds)} />
+      )}
+      <ConfirmDialog open={!!hoiMoDon} title="Bỏ nội dung đang nhập?" message="Mở đơn thì những gì đã gõ sẽ mất."
+        cancelLabel="Nhập tiếp" confirmLabel="Bỏ và mở đơn" danger onCancel={() => setHoiMoDon(null)}
+        onConfirm={() => hoiMoDon && moDon.mo(hoiMoDon)} />
+    </>
+  );
+}

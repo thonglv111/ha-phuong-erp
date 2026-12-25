@@ -20,7 +20,7 @@ export const dsMau = (coTien = true): PhieuGiaoDs => ({
 
 export const chiTietMau = (coTien = true): PhieuGiaoChiTiet => ({
   id: 7, ma: "PGH-2026-00007", customer_id: 3, khach_ten: "Công ty An Phát", khach_ma_so_thue: "0312345678",
-  khach_dia_chi: "12 Lê Lợi", kho_ten: "Kho thành phẩm", ngay_giao: "2026-12-20", dia_chi: "KCN Tân Bình",
+  khach_dia_chi: "12 Lê Lợi", kho_id: 1, kho_ten: "Kho thành phẩm", ngay_giao: "2026-12-20", dia_chi: "KCN Tân Bình",
   nguoi_nhan: "Anh Bình", sdt_nguoi_nhan: "0900 000 000", bien_so_xe: "61C-205.77", ghi_chu: null,
   in_khong_tien: false, trang_thai: "da_gui_kho", ly_do_huy: null, nguoi_lap_ten: "Lan", ban_sua: 2,
   trang_thai_hien: "cho_hoa_don", giao_thieu: false, co_hang_tra: false, so_ngay_cho_hoa_don: 3,

@@ -125,6 +125,7 @@ export interface PhieuGiaoChiTiet extends PhieuGiaoHien {
   khach_ten: string | null;
   khach_ma_so_thue: string | null;
   khach_dia_chi: string | null;
+  kho_id: number | null;
   kho_ten: string | null;
   ngay_giao: string;
   dia_chi: string;
@@ -165,6 +166,59 @@ export interface PhieuGiaoNhatKy {
   noi_dung: string;
 }
 
+export interface DonLayDuoc {
+  order_id: number;
+  order_no: string;
+  khach_id: number;
+  khach_ten: string | null;
+  khach_ma_so_thue: string | null;
+  khach_dia_chi: string | null;
+  po_khach: string | null;
+  thuong_mai: boolean;
+  ngay_dat: string | null;
+  ngay_hen: string | null;
+  da_giao_pct: number;
+  dia_chi_giao: string | null;
+  nguoi_nhan: string | null;
+  sdt_nguoi_nhan: string | null;
+}
+
+export interface HangCuaDon {
+  order_id: number;
+  order_no: string;
+  order_line_id: number;
+  ten: string;
+  ma_hang: string | null;
+  dvt: string | null;
+  con_phai_giao: number;
+  giao_duoc: number;
+  ton: number;
+  /** Dòng cùng khoá ăn chung `ton_kha_dung` (đơn vị gốc của món); `he_so` = một đơn vị dòng bằng mấy gốc. */
+  ton_khoa: string | null;
+  ton_kha_dung: number;
+  he_so: number;
+  /** Chỉ có khi người xem có Xem tiền. */
+  don_gia?: number;
+}
+
+export interface KhoXuat {
+  san_xuat: { id: number; ten: string }[];
+  thuong_mai: { id: number; ten: string }[];
+}
+
+export interface PhieuGiaoLapIn {
+  customer_id: number;
+  kho_id: number | null;
+  ngay_giao: string;
+  dia_chi: string;
+  nguoi_nhan: string;
+  sdt_nguoi_nhan: string;
+  bien_so_xe: string;
+  ghi_chu: string;
+  in_khong_tien: boolean;
+  dong: { order_id: number; order_line_id: number; so_luong: number }[];
+}
+
 function chuoiLoc(p: PhieuGiaoThamSo): string {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(p)) if (v != null && v !== "" && v !== false) q.set(k, String(v));
@@ -186,6 +240,26 @@ export const phieuGiaoHangApi = {
     const them = ids.map((i) => `ids=${i}`).join("&");
     const q = chuoiLoc(p);
     return (await fetchNhiPhan(`${GOC}/xuat-excel${q}${them ? `${q ? "&" : "?"}${them}` : ""}`, token)).blob();
+  },
+  donLayDuoc(token: string, p: { q?: string; khach_id?: number; trang?: number }):
+    Promise<{ items: DonLayDuoc[]; total: number; trang: number }> {
+    return authed(`${GOC}/don-lay-duoc${chuoiLoc(p)}`, token);
+  },
+  hangCuaDon(token: string, order_ids: number[], kho_id?: number | null): Promise<HangCuaDon[]> {
+    const q = order_ids.map((i) => `order_ids=${i}`).join("&");
+    return authed<HangCuaDon[]>(`${GOC}/hang-cua-don?${q}${kho_id ? `&kho_id=${kho_id}` : ""}`, token);
+  },
+  khoXuat(token: string): Promise<KhoXuat> {
+    return authed<KhoXuat>(`${GOC}/kho-xuat`, token);
+  },
+  lap(token: string, body: PhieuGiaoLapIn): Promise<PhieuGiaoChiTiet> {
+    return authed<PhieuGiaoChiTiet>(GOC, token, { method: "POST", body: JSON.stringify(body) });
+  },
+  sua(token: string, id: number, body: PhieuGiaoLapIn & { ban: number }): Promise<PhieuGiaoChiTiet> {
+    return authed<PhieuGiaoChiTiet>(`${GOC}/${id}`, token, { method: "PUT", body: JSON.stringify(body) });
+  },
+  xacNhan(token: string, id: number, ban: number): Promise<PhieuGiaoChiTiet> {
+    return authed<PhieuGiaoChiTiet>(`${GOC}/${id}/xac-nhan`, token, { method: "POST", body: JSON.stringify({ ban }) });
   },
   chiTiet(token: string, id: number): Promise<PhieuGiaoChiTiet> {
     return authed<PhieuGiaoChiTiet>(`${GOC}/${id}`, token);

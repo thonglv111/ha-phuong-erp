@@ -139,6 +139,7 @@ it("khâu đã điền sẵn được thì nút làm mang theo dấu để màn 
   expect(moDeLam("lap_hoa_don_ban", n)).toEqual({ nav: "ke-toan-hoa-don-ban", params: { deLam: true } });
   expect(moDeLam("lap_phieu_kho", n)).toEqual({ nav: "kho-main", params: { deLam: true } });
   expect(moDeLam("lap_phieu_thu", n)).toEqual({ nav: "ke-toan-phieu-thu", params: { deLam: true } });
+  expect(moDeLam("dat_mua", n)).toEqual({ nav: "mua-hang", params: { deLam: true } });
 });
 
 it("không có quyền xem chứng từ nguồn thì không có nút mở (bấm vào chỉ gặp màn cấm)", async () => {

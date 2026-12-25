@@ -228,7 +228,7 @@ export function SoDo(props: SoDoProps) {
         onContextMenu={(e) => { if (props.onMenu) { e.preventDefault(); props.onMenu(id, e.currentTarget); } }}>
         <span className="qtl__ten"><UserCheck size={16} aria-hidden="true" /><span>{chu.title}</span></span>
         <span className={`qtl__ai${chu.loi ? " is-loi" : ""}`}>
-          {chu.loi && <AlertCircle size={14} aria-hidden="true" />}<span>{chu.who}</span>
+          {chu.loi && <AlertCircle size={14} aria-hidden="true" />}<span title={chu.who}>{chu.who}</span>
         </span>
         {props.chiXem || !props.onTuChoi ? <span className="qtl__tu-choi">{chu.reject}</span> : (
           <button type="button" className="qtl__tu-choi"

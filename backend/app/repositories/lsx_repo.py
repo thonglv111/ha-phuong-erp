@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session, selectinload
 from ..db import nho_trong_luot_doc
 from ..models.bai_ghep import BaiGhep, BaiGhepThanhVien
 from ..models.customer import Customer
-from ..models.lsx import TT_CHO_BO_SUNG, TT_NHAP
 from ..models.lsx import (
     LOAI_MOI, TRANG_THAI_LSX, TRANG_THAI_SUA_DUOC, TT_CHO_BO_SUNG, TT_NHAP, Lsx, LsxCongDoan,
     LsxCongDoanPhuThuoc, LsxCongDoanVatTu,

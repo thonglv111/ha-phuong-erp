@@ -15,6 +15,7 @@ from app.repositories.rbac_repo import RoleRepository
 from app.services.phan_viec import cau_hinh, xem
 from app.services.rbac_service import AuthorizationService
 from tests.giao_hang_fixtures import giao_het
+from tests.test_payables_api import _headers, _needed_date, _supplier
 from tests.phan_viec.test_may_viec import _bao_gia, _mot, _nguoi, _nhan, _sales_order, _sua
 
 
@@ -52,7 +53,7 @@ def test_lap_don_ban_phai_thay_duoc_chinh_bao_gia_do(client):
     bid = _bao_gia("BG-Q-2")
     viec = _mot("lap_don_ban", bid)
 
-    assert _the_cua(viec.id, ai)["missing"] == ["xem báo giá này từ Đơn hàng bán"] and not _lam_duoc(viec.id, ai)
+    assert _the_cua(viec.id, ai)["missing"] == ["Xem báo giá này ở Đơn hàng bán"] and not _lam_duoc(viec.id, ai)
     _sua(Quote, bid, salesperson_id=ai)
     assert _the_cua(viec.id, ai)["missing"] == [] and _lam_duoc(viec.id, ai)
 
@@ -113,7 +114,7 @@ def test_thu_coc_doi_xem_duoc_chinh_don_do(client):
     _sua(Order, don, deposit_pct=30)
     viec = _mot("lap_phieu_thu", don)
 
-    assert _the_cua(viec.id, ai)["missing"] == ["Xem Đơn hàng bán"] and not _lam_duoc(viec.id, ai)
+    assert _the_cua(viec.id, ai)["missing"] == ["Xem ở Đơn hàng bán"] and not _lam_duoc(viec.id, ai)
     with SessionLocal() as db:
         db.add(RolePermission(role_id=vai, module_key="don_hang_ban", scope="own", can_read=True))
         db.commit()
@@ -148,3 +149,41 @@ def test_the_viec_thu_tien_noi_con_thu_coc_hay_thu_hoa_don(client):
     _cap(vai, "phieu_thu", can_read=True)
     tom = _the_cua(viec.id, ai)["summary"]
     assert (tom["amount"], tom["depositOnly"]) == (300_000, True)
+
+
+def _yeu_cau_giay(client) -> int:
+    h = _headers(client)
+    _supplier(client, h, name="NCC Quyen Dat")
+    r = client.post("/api/department-purchase-requests", json={
+        "source_type": "kinh_doanh", "purpose": "Mua giấy", "needed_date": _needed_date(),
+        "lines": [{"item_name": "Giấy Duplex", "unit": "tờ", "quantity": 500}],
+    }, headers=h)
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def test_dat_mua_can_quyen_lap_don_mua_va_thay_duoc_yeu_cau(client):
+    """Form đơn mua dựng từ chính yêu cầu: không thấy yêu cầu phòng khác thì mở ra trống."""
+    ai, vai = _nguoi("tm2")
+    _nhan("don_mua_hang", vai, CACH_MOT_NGUOI, ai)
+    yc = _yeu_cau_giay(client)
+    viec = _mot("dat_mua", yc)
+    with SessionLocal() as db:
+        db.add(RolePermission(role_id=vai, module_key="thu_mua", scope="own", can_read=True))
+        db.commit()
+    assert _the_cua(viec.id, ai)["missing"] == ["Thêm ở Mua hàng", "Xem yêu cầu này ở Yêu cầu mua hàng"]
+
+    with SessionLocal() as db:
+        db.query(RolePermission).filter_by(role_id=vai, module_key="thu_mua").update({"can_create": True})
+        db.add(RolePermission(role_id=vai, module_key="yeu_cau_mua_hang", scope="all", can_read=True))
+        db.commit()
+    assert _the_cua(viec.id, ai)["missing"] == [] and _lam_duoc(viec.id, ai)
+
+
+def test_dai_viec_dat_mua_co_nguoi_lap_yeu_cau(client):
+    ai, vai = _nguoi("tm3")
+    _nhan("don_mua_hang", vai, CACH_MOT_NGUOI, ai)
+    viec = _mot("dat_mua", _yeu_cau_giay(client))
+    r = client.get(f"/api/phan-viec/items/{viec.id}/road", headers=_headers(client))
+    assert r.status_code == 200, r.text
+    assert r.json()["source"]["made"]["kind"] == "create"

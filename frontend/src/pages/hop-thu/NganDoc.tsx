@@ -14,7 +14,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { navCuaKenh } from "../../lib/thongBaoMan";
 import { money } from "../../utils/format";
 import type { NavParams } from "../../components/AppShell";
-import { CHU_TRANG_THAI_VIEC, chuDoiDoc, chuHan, gio, tenNgay } from "./chu";
+import { chuTrangThaiViec, chuDoiDoc, chuHan, gio, tenNgay } from "./chu";
 
 type MoMan = (nav: string, params?: NavParams) => void;
 
@@ -75,7 +75,7 @@ export function NganViec({
   const { viec } = du;
   const tom = viec.summary;
   const mo = tom.open;
-  const trangThai = viec.status !== "pending" ? CHU_TRANG_THAI_VIEC[viec.status] : null;
+  const trangThai = viec.status !== "pending" ? chuTrangThaiViec(viec.status, viec.type, viec.level?.returnTo) : null;
   const han = !trangThai ? chuHan(dong) : null;
   const tieuDe = trangThai
     ? viec.typeTitle
@@ -111,7 +111,7 @@ export function NganViec({
             {viec.addedBy && <span className="ht-doc__ghi">{viec.addedBy.name} thêm bạn vào duyệt</span>}
           </div>
         )}
-        {du.vong && <DaiQuaAi o={oTuVong(du.vong)} />}
+        {du.vong && <DaiQuaAi o={oTuVong(du.vong, new Date(), viec.type)} />}
         {viec.comment && trangThai && (
           <dl className="ht-doc__kien">
             <dt>Ý kiến của bạn</dt>

@@ -195,6 +195,24 @@ describe('checkFlow', () => {
     ).toEqual(['roleEmpty']);
   });
 
+  it('a source that can yield nobody: deleted role, gone person, gone unit', () => {
+    const facts = { roleHolders: { co: { total: 2 } }, goneUsers: ['u7'], unitIds: ['d1'] };
+    const issues = (who: StepNode['who'], whenEmpty: 'skip' | 'error' = 'error') =>
+      checkFlow(graph(step('a', 'end', { who, whenEmpty })), { fields: FIELDS, facts })
+        .filter((i) => i.code === 'roleNobody' || i.code === 'roleEmpty')
+        .map((i) => [i.code, i.params]);
+    const gone = { roles: ['mat'], goneRoles: ['mat'] };
+    expect(issues([{ kind: 'role', role: 'mat' }])).toEqual([['roleNobody', gone]]);
+    expect(issues([{ kind: 'role', role: 'mat' }], 'skip')).toEqual([['roleEmpty', gone]]);
+    expect(issues([{ kind: 'role', role: 'co' }, { kind: 'role', role: 'mat' }])).toEqual([
+      ['roleEmpty', { ...gone, partial: true }],
+    ]);
+    expect(issues([{ kind: 'user', userIds: ['u7'] }])).toEqual([['roleNobody', { goneUsers: ['u7'] }]]);
+    expect(issues([{ kind: 'user', userIds: ['u7', 'u3'] }])).toEqual([]);
+    expect(issues([{ kind: 'unitHead', unitId: 'd9' }])).toEqual([['roleNobody', { goneUnits: ['d9'] }]]);
+    expect(issues([{ kind: 'unitHead', unitId: 'd1' }])).toEqual([]);
+  });
+
   it('warnings do not stop a save', () => {
     const twice = graph(
       step('a', 'b', { who: [{ kind: 'user', userIds: ['x'] }] }),

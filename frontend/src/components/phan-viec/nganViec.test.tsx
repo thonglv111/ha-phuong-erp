@@ -38,7 +38,7 @@ it("người làm thấy đường đi, trả lại qua hộp thoại, trả xon
   const { dong, mo } = dung({}, { create: true, giveBack: true });
 
   fireEvent.click(await screen.findByRole("button", { name: "Đặt mua" }));
-  expect(mo).toHaveBeenCalledWith("mua-hang", { focusRequestCode: "YCMH-1" });
+  expect(mo).toHaveBeenCalledWith("mua-hang", { deLam: true });
   expect(screen.getByText("Đã duyệt bởi Giám đốc")).toBeTruthy();
   expect(screen.getByText("Lý do: thiếu giá")).toBeTruthy();
   expect(screen.getByText("Có đơn mua hàng thì việc nhận hàng về")).toBeTruthy();

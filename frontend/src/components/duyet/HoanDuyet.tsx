@@ -93,6 +93,11 @@ interface Nhom {
 const nhom = new Map<number, Nhom>();
 /** Đã bấm mà chưa có câu trả lời: dòng của chúng đọc là "Đã duyệt". */
 let dangCho: ReadonlySet<string> = new Set();
+/** Máy chủ đã nhận quyết định mà màn có thể chưa đọc lại. Việc đã quyết thì không bao giờ chờ lại, nên giữ
+ *  luôn: nút không hiện lại trong lúc lượt đọc còn treo. */
+let daXong: ReadonlySet<string> = new Set();
+/** `dangCho` cộng `daXong`: những việc không được mời quyết nữa. */
+let daBam: ReadonlySet<string> = new Set();
 /** Các nhóm còn hoàn tác được, cho thông báo. */
 let chuaGui: readonly Nhom[] = [];
 let hong: readonly DuyetHong[] = [];
@@ -111,7 +116,15 @@ function doiDangCho(them: readonly string[], bo: readonly string[]) {
   for (const i of them) moi.add(i);
   for (const i of bo) moi.delete(i);
   dangCho = moi;
+  daBam = new Set([...moi, ...daXong]);
   datDangDuyet(moi);
+}
+
+/** Máy chủ đã nhận một quyết định (kể cả từ chối, chuyển): ẩn nút của việc đó cho tới khi màn đọc lại. */
+export function ghiViecDaXong(ids: readonly string[]) {
+  daXong = new Set([...daXong, ...ids]);
+  daBam = new Set([...dangCho, ...daXong]);
+  bao();
 }
 
 function cauLoi(e: unknown): string {
@@ -184,6 +197,7 @@ async function gui(n: Nhom) {
   xoaLuu(ids.filter((id) => !loi.some((h) => h.taskId === id && h.thuLai)));
   // Ghi "đã nhận" trước khi thôi chờ: giữa hai việc đó số không được nhảy ngược.
   ghiDaDuyet(kq.xong);
+  daXong = new Set([...daXong, ...kq.xong]);
   doiDangCho([], ids);
   if (loi.length) ghiHong(loi, ids);
   else ghiHong([], ids);
@@ -314,9 +328,9 @@ const dangKy = (f: () => void) => {
   return () => void ngheKho.delete(f);
 };
 
-/** Mã các việc đã bấm Duyệt mà chưa xong. */
+/** Mã các việc đã bấm quyết: đang chờ gửi, hoặc máy chủ đã nhận mà màn có thể chưa đọc lại. */
 export function useDangChoDuyet(): ReadonlySet<string> {
-  return useSyncExternalStore(dangKy, () => dangCho);
+  return useSyncExternalStore(dangKy, () => daBam);
 }
 
 /** Gọi sau khi một lượt duyệt đã tới máy chủ (được hay không), để màn nạp lại. */

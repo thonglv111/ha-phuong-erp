@@ -5,7 +5,7 @@ import { ArrowUpRight, Bell, Check, ClipboardCheck, Clock, Info } from "lucide-r
 
 import type { Dong } from "../../api/hopThu";
 import { money } from "../../utils/format";
-import { CHU_TRANG_THAI_VIEC, chuHan, duyetDuoc, gio } from "./chu";
+import { chuTrangThaiViec, chuHan, duyetDuoc, gio } from "./chu";
 
 export const DongHopThu = memo(function DongHopThu({
   dong,
@@ -43,7 +43,7 @@ export const DongHopThu = memo(function DongHopThu({
   const tickDuoc = !daDuyet;
   const duyetNgay = duyetDuoc(dong) && !daDuyet;
   const han = chuHan(dong);
-  const trangThai = viec && viec.status !== "pending" ? CHU_TRANG_THAI_VIEC[viec.status] : null;
+  const trangThai = viec && viec.status !== "pending" ? chuTrangThaiViec(viec.status, viec.type, viec.returnTo) : null;
   const Hinh = viec ? ClipboardCheck : Bell;
   const Than = (lienKet ? "a" : "button") as ElementType;
   return (
