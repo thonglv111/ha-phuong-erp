@@ -101,7 +101,8 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
   viecMo?: number;
   navSeq?: number;
 }) {
-  const token = useAuth().token ?? "";
+  const auth = useAuth();
+  const token = auth.token ?? "";
   // Ngăn một việc: mở từ tin hay từ địa chỉ `?workItem=`, địa chỉ đi theo ngăn đang mở.
   const [viecId, setViecId] = useState<number | null>(
     () => viecMo ?? (Number(docThamSoMan("cong-viec")?.get("workItem")) || null));
@@ -505,7 +506,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
       )}
 
       {viecId !== null && (
-        <NganViecGiao key={viecId} token={token} viecId={viecId} onDong={() => setViecId(null)} onMo={onMo} />
+        <NganViecGiao key={viecId} token={token} toiId={auth.user?.id ?? null} viecId={viecId} onDong={() => setViecId(null)} onMo={onMo} />
       )}
 
       <HopDuyetNhieu

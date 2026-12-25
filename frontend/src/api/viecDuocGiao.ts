@@ -21,6 +21,8 @@ export interface ViecDuocGiao {
     source: { type: string; id: number; number: string };
     target: { type: string; module: string };
     arrivedAt: string | null;
+    assignedAt: string | null;
+    doneAt: string | null;
     dueAt: string | null;
     overdue: boolean;
     summary: { party: string | null; goods: string[]; goodsCount: number; uom: string | null; amount: number | null };
@@ -30,11 +32,22 @@ export interface ViecDuocGiao {
   actions: Record<"create" | "giveBack" | "dispatch" | "selfAssign" | "split" | "claim" | "takeBack", boolean>;
 }
 
+export type CachNhanViec = "dispatch" | "pool" | "direct";
+
+/** Đường đi quanh một việc (`/items/{id}/road`). */
+export interface DuongViec {
+  source: { submitter: NguoiViec | null; approvers: string[]; approvedAt: string | null };
+  mode: CachNhanViec | null;
+  returned: { by: NguoiViec; reason: string; at: string } | null;
+  next: { title: string; unit: string | null; mode: CachNhanViec | null }[];
+}
+
 const gui = (token: string, duong: string, than: unknown = {}) =>
   authed<unknown>(`${P}${duong}`, token, { method: "POST", body: JSON.stringify(than) });
 
 export const viecDuocGiaoApi = {
   xem: (token: string, id: number) => authed<ViecDuocGiao>(`${P}/items/${id}`, token),
+  duong: (token: string, id: number) => authed<DuongViec>(`${P}/items/${id}/road`, token),
   nguoiDeChia: (token: string, vaiId: number) =>
     authed<{ people: (NguoiViec & { open: number })[] }>(`${P}/units/${vaiId}/candidates`, token),
   chia: (token: string, id: number, userId: number) => gui(token, "/items/dispatch", { itemIds: [id], userId }),

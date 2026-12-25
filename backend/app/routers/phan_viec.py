@@ -22,6 +22,7 @@ from ..repositories.order_repo import OrderRepository
 from ..repositories.phan_viec_repo import PhanViecRepository
 from ..repositories.stock_request_repo import StockRequestRepository
 from ..services.rbac_service import AuthorizationService
+from ..services import duong_viec
 from ..services.duyet import dang_ky, luot_chay
 from ..services.duyet.chung import xem_duoc
 from ..services.purchase_service import PurchaseForbidden, PurchaseNotFound, PurchaseService
@@ -126,6 +127,11 @@ def danh_sach(db: Db, user: CurrentUser, authz: Quyen, view: str = "mine", unitI
 @router.get("/items/{item_id}")
 def mot_viec(item_id: int, db: Db, user: CurrentUser, authz: Quyen):
     return xem.mot_viec(db, user, authz, item_id)
+
+
+@router.get("/items/{item_id}/road")
+def duong_cua_viec(item_id: int, db: Db, user: CurrentUser):
+    return duong_viec.duong(db, user, item_id)
 
 
 def _phai_xem_duoc(db: Session, user: User, authz: AuthorizationService, mua: PurchaseService, loai: str,
