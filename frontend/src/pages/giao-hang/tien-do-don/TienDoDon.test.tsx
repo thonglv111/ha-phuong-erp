@@ -64,15 +64,16 @@ function stubApi() {
   return posts;
 }
 
-function ve(td: DonTienDo = TD, xuat = false, coXuat = true) {
+function ve(td: DonTienDo = TD, xuat = false, coXuat = true, navigate?: (id: string, p?: Record<string, unknown>) => void) {
   const caps = buildCapabilities([
     { module_key: "giao_hang", scope: "all", can_read: true, can_create: true } as ModuleCapability,
-    { module_key: "don_hang_ban", scope: "all", can_read: true, can_update: true, can_request: coXuat } as ModuleCapability,
+    { module_key: "don_hang_ban", scope: "all", can_read: true, can_update: true } as ModuleCapability,
+    { module_key: "phieu_giao_hang", scope: "all", can_read: true, can_create: coXuat } as ModuleCapability,
   ]);
   return render(
     <AuthContext.Provider value={AUTH}>
-      <PermissionsProvider caps={caps} phanHeTat={xuat ? new Set(["giao_hang" as const]) : undefined}>
-        <BuocGiaoHang order={ORDER} td={td} taiLai={() => {}} onIn={() => {}} />
+      <PermissionsProvider caps={caps} phanHeTat={xuat ? new Set(["giao_hang" as const, "giao_hang_hp" as const]) : undefined}>
+        <BuocGiaoHang order={ORDER} td={td} taiLai={() => {}} onIn={() => {}} navigate={navigate} />
       </PermissionsProvider>
     </AuthContext.Provider>,
   );
@@ -81,11 +82,35 @@ function ve(td: DonTienDo = TD, xuat = false, coXuat = true) {
 beforeEach(() => vi.unstubAllGlobals());
 
 describe("Bước Giao hàng · chỉ giao phần kho đã nhận", () => {
-  it("tắt giao hàng: Kinh doanh sửa được đơn mà không có ô Xuất hàng thì không thấy nút", () => {
+  it("phiếu giao hàng: Kinh doanh không có ô Lập phiếu thì không thấy nút", () => {
     stubApi();
     ve(TD, true, false);
-    expect(screen.queryByRole("button", { name: "Xuất hàng" })).toBeNull();
-    expect(screen.getByText("Chỉ xem: vai của bạn chưa được bật ô Xuất hàng ở Đơn hàng bán.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Lập phiếu giao hàng" })).toBeNull();
+    expect(screen.getByText("Chỉ xem: vai của bạn chưa được bật ô Lập phiếu ở Phiếu giao hàng.")).toBeInTheDocument();
+  });
+
+  it("phiếu giao hàng: liệt kê phiếu của đơn, bấm mở đúng phiếu, lập phiếu mới mang theo đơn", async () => {
+    stubApi();
+    const di = vi.fn();
+    ve({
+      ...TD,
+      phieu_giao: [{
+        id: 42, ma: "PGH0042", ngay_giao: "2026-12-26", trang_thai_hien: "cho_kho",
+        dong: [{ order_line_id: 11, so_luong: 30, so_giao: null }],
+      }],
+      // Lần xuất của chính phiếu đó không lặp lại thành một bảng thứ hai.
+      yeu_cau: [{ id: 5, code: "YC5", ngay_can_giao: "2026-12-26", trang_thai: "dang_thuc_hien", ly_do_huy: null,
+        dia_chi: "Lô C3", nguoi_nhan: null, sdt_nguoi_nhan: null, ghi_chu: null, created_at: "2026-12-26T00:00:00",
+        dong: [{ order_line_id: 11, ten: "Hộp thuốc", qty: 30, da_giao: 0 }], chuyen: null, phieu_giao_hang_id: 42 }],
+    }, true, true, di);
+    const bang = screen.getByRole("columnheader", { name: "Phiếu giao hàng" }).closest("table")!;
+    expect(within(bang).getByText("Chờ kho xuất")).toBeInTheDocument();
+    expect(within(bang).getByText("30 hộp")).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Lần xuất" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "PGH0042" }));
+    expect(di).toHaveBeenLastCalledWith("phieu-giao-hang", { openPhieuGiaoId: 42 });
+    await userEvent.click(screen.getByRole("button", { name: "Lập phiếu giao hàng" }));
+    expect(di).toHaveBeenLastCalledWith("phieu-giao-hang", { lapTuDon: 3 });
   });
 
   it("điền sẵn phần giao được, sản phẩm chưa có hàng không có ô, gửi đúng dòng đầu cụm", async () => {

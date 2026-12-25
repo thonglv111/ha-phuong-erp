@@ -1,4 +1,4 @@
-"""Đơn hàng bán đã chốt (24/12/2026): Kinh doanh chỉ thao tác lúc nháp. Xuất hàng đi ô `request` (Trợ lý kinh doanh),
+"""Đơn hàng bán đã chốt (24/12/2026): Kinh doanh chỉ thao tác lúc nháp. Xuất hàng đi ô Lập phiếu giao hàng (Trợ lý kinh doanh),
 lưu ý sản xuất và hủy đơn đi ô `approve_exception`; đơn thương mại (In Hà Phương) vẫn theo ô Chỉnh sửa."""
 from __future__ import annotations
 
@@ -20,8 +20,11 @@ from tests.test_phan_quyen_24_12 import _h, _nguoi
 GHI = {"can_read": True, "can_create": True, "can_update": True, "can_delete": True}
 
 
-def _vai(ten: str, **co) -> dict:
-    uid = _nguoi(ten, {"don_hang_ban": {"can_read": True, **co}})
+def _vai(ten: str, *, lap_phieu: bool = False, **co) -> dict:
+    quyen = {"don_hang_ban": {"can_read": True, **co}}
+    if lap_phieu:
+        quyen["phieu_giao_hang"] = {"can_read": True, "can_create": True}
+    uid = _nguoi(ten, quyen)
     with SessionLocal() as db:
         db.add(Employee(code=f"NV-{ten}", full_name=ten, user_id=uid))
         db.commit()
@@ -37,8 +40,12 @@ def _doi(oid: int, **cot) -> None:
 
 
 def _xuat(client, h, oid, lid):
-    return client.post("/api/giao-hang/xuat-hang", headers=h, json={
-        "order_id": oid, "ngay_can_giao": date.today().isoformat(), "lines": [{"order_line_id": lid, "qty": 10}]})
+    """Xuất hàng ở đơn = lập phiếu giao hàng (nút Xuất hàng cũ đã bỏ)."""
+    with SessionLocal() as db:
+        khach = db.get(Order, oid).customer_id
+    return client.post("/api/phieu-giao-hang", headers=h, json={
+        "customer_id": khach, "ngay_giao": date.today().isoformat(),
+        "dong": [{"order_id": oid, "order_line_id": lid, "so_luong": 10}]})
 
 
 def _huy(client, h, oid):
@@ -72,9 +79,11 @@ def test_kinh_doanh_van_huy_duoc_don_nhap(client):
     assert r.json()["status"] == "cancelled"
 
 
-def test_ky_thuat_xuat_hang_nhung_khong_sua_huy_don(client, tat_giao_hang):
-    h = _vai("qdc-kt", can_request=True)
+def test_tro_ly_lap_phieu_nhung_khong_sua_huy_don(client, tat_giao_hang):
+    h = _vai("qdc-kt", lap_phieu=True)
     oid, lid = _don_da_chot(suffix="QDC3")
+    # Ô Xuất hàng cũ của đơn một mình không còn mở được đường xuất nào.
+    assert _xuat(client, _vai("qdc-cu", can_request=True), oid, lid).status_code == 403
     r = _xuat(client, h, oid, lid)
     assert r.status_code == 201, r.text
     assert [_huy(client, h, oid).status_code, _luu_y(client, h, oid).status_code,

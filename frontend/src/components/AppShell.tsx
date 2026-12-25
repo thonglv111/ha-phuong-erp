@@ -178,6 +178,9 @@ export interface NavParams {
   openDonMuaId?: number;
   /** Open this order's detail on the Đơn hàng bán screen. */
   openOrderId?: number;
+  /** Ngăn đơn bán bấm sang màn Phiếu giao hàng: mở đúng phiếu, hoặc phiếu mới với đơn chọn sẵn. */
+  openPhieuGiaoId?: number;
+  lapTuDon?: number;
   /** Mở Hóa đơn bán (04/12/2026) lọc sẵn theo đơn này: dải "Đơn …" có nút bỏ lọc, kỳ để Tất cả. `ma` có
    *  thì dải hiện mã ngay, không thì màn tự đọc mã đơn. */
   locHoaDonBanDon?: { id: number; ma: string | null };
@@ -1653,7 +1656,8 @@ export function AppShell() {
       case "bao-cao-kinh-doanh":
         return <BaoCaoKinhDoanhPage />;
       case "phieu-giao-hang":
-        return <PhieuGiaoHangPage navigate={navigate} eventTick={tickCua("giao_hang", "ban_hang", "kho", "mua_ke_toan")} />;
+        return <PhieuGiaoHangPage navigate={navigate} eventTick={tickCua("giao_hang", "ban_hang", "kho", "mua_ke_toan")}
+          moPhieu={navParams?.openPhieuGiaoId} lapTuDon={navParams?.lapTuDon} navSeq={navParams?.navSeq} />;
       case "giao-hang":
         // `eventTick` tăng mỗi sự kiện SSE ⇒ bảng chuyến tự tươi, không phải F5.
         return <GiaoHangPage eventTick={tickCua("giao_hang", "ban_hang")} />;

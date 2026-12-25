@@ -750,7 +750,7 @@ const MODULE_HINTS: Record<string, string> = {
   don_ban_thuong_mai:
     "Xem: đơn hàng thương mại. Chỉnh sửa: tạo, sửa, chốt, huỷ đơn; xuất hàng.",
   don_hang_ban:
-    "Xem: đơn hàng bán. Chỉnh sửa: tạo đơn; sửa, chốt, huỷ đơn còn nháp. Đơn đã chốt thì cần ô chi tiết Xuất hàng hoặc Sửa, hủy đơn đã chốt. Lưu ý: bật Chỉnh sửa là bật luôn Tạo đơn hàng ở Báo giá, tắt cũng vậy.",
+    "Xem: đơn hàng bán. Chỉnh sửa: tạo đơn; sửa, chốt, huỷ đơn còn nháp. Đơn đã chốt thì chỉ xem, trừ khi được cấp ô chi tiết bên dưới. Lưu ý: bật Chỉnh sửa là bật luôn Tạo đơn hàng ở Báo giá, tắt cũng vậy.",
   // 6 dòng dưới đây gác 6 MÀN RIÊNG (tách 17/08/2026). Trước đó `san_xuat` mở 4 màn và
   // `ky_thuat_may` mở 2 — nhãn cũ chỉ kể một màn nên người cấp quyền không đoán ra mình vừa mở gì.
   san_xuat:
@@ -1473,8 +1473,8 @@ export function PermissionMatrix({
     (tat("luong") && moduleKey === "nhan_su" && (key === "can_view_salary" || key === "can_edit_salary"))
     || (tat("khoan") && moduleKey === "dm_cong_doan" && key === "can_view_cost")
     || (tat("kcs") && moduleKey === "san_xuat_xuong" && key === "can_manage_status")
-    // Bản cài dùng màn Giao hàng thì đơn không có nút Xuất hàng.
-    || (!tat("giao_hang") && moduleKey === "don_hang_ban" && key === "can_request");
+    // Nút Xuất hàng trên đơn chỉ còn ở In Hà Phương: bản cài dùng màn Giao hàng hay Phiếu giao hàng không có.
+    || (!(tat("giao_hang") && !tat("giao_hang_hp")) && moduleKey === "don_hang_ban" && key === "can_request");
   const matrixHienThi = matrix.filter((r) => !MODULE_DA_NGUNG.has(r.module_key) && !moduleTat.has(r.module_key));
   const byKey = new Map(matrixHienThi.map((r) => [r.module_key, r]));
   // Nhóm mở/đóng: mặc định mở khi nhóm CÓ quyền; override khi người dùng bấm.

@@ -29,7 +29,14 @@ import "./phieu-giao.css";
 
 const PAGE_SIZE = 25;
 
-export function PhieuGiaoHangPage({ navigate, eventTick = 0 }: { navigate?: NavigateFn; eventTick?: number }) {
+export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, navSeq }: {
+  navigate?: NavigateFn;
+  eventTick?: number;
+  /** Ngăn đơn bán bấm sang: mở đúng phiếu, hoặc mở phiếu mới với đơn chọn sẵn. */
+  moPhieu?: number;
+  lapTuDon?: number;
+  navSeq?: number;
+}) {
   const { token } = useAuth();
   const can = useCan();
   const coTien = can("phieu_giao_hang", "view_cost");
@@ -51,7 +58,11 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0 }: { navigate?: Navi
   const [dangXuat, setDangXuat] = useState(false);
   const [mo, setMo] = useState<number | null>(null);
   // Ngăn lập phiếu: `id` null là phiếu mới, có số là sửa phiếu Nháp hoặc Bị trả lại.
-  const [lap, setLap] = useState<{ id: number | null } | null>(null);
+  const [lap, setLap] = useState<{ id: number | null; donId?: number } | null>(null);
+  useEffect(() => {
+    if (moPhieu != null) setMo(moPhieu);
+    if (lapTuDon != null) setLap({ id: null, donId: lapTuDon });
+  }, [moPhieu, lapTuDon, navSeq]);
   // Phiếu đã tick để xuất. Giữ qua các trang; đổi bộ lọc thì bỏ, không để phiếu đang khuất còn được tick.
   const [chon, setChon] = useState<ReadonlySet<number>>(new Set());
   const khoaLoc = JSON.stringify([loc.tab, loc.da_huy, loc.khach, loc.kho, loc.lap, loc.tt, timTre, ky]);
@@ -210,7 +221,7 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0 }: { navigate?: Navi
           }} />
       )}
       {lap && (
-        <NganLapPhieu id={lap.id} navigate={navigate} onDong={() => setLap(null)}
+        <NganLapPhieu id={lap.id} donId={lap.donId} navigate={navigate} onDong={() => setLap(null)}
           onXong={(id) => {
             setLap(null);
             setMo(id);

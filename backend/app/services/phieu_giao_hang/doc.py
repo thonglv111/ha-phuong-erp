@@ -308,6 +308,26 @@ class PhieuGiaoHangDocService:
         }
 
 
+def cua_don(db: Session, order_id: int, *, hom_nay) -> list[dict]:
+    """Các phiếu có hàng của một đơn (kể cả nháp và đã hủy), cũ trước. Không có số tiền. Người gọi đã
+    kiểm quyền xem ĐƠN; chỉ trả dòng của đơn đó."""
+    repo = PhieuGiaoHangDocRepository(db)
+    ids = repo.phieu_cua_don(order_id)
+    if not ids:
+        return []
+    ra = []
+    for p, *so in repo.tim(LocPhieu(hom_nay=hom_nay, da_huy=True, ids=tuple(ids)), nguoi_xem=0, dk_don=None):
+        chuyen = next((t for t in repo.chuyen_cua_phieu(p.id) if t.request.order_id == order_id), None)
+        luot = next((x for x in repo.luot_cua_phieu(p.id) if x.order_id == order_id), None)
+        ra.append({
+            "id": p.id, "ma": p.ma, "ngay_giao": p.ngay_giao,
+            "trang_thai_hien": _so_hien(p, *so, hom_nay=hom_nay)["trang_thai_hien"],
+            "dong": [{"order_line_id": d.order_line_id, "so_luong": d.so_luong,
+                      "so_giao": _khach_nhan(d.order_line_id, chuyen, luot)}
+                     for d in p.dong if d.order_id == order_id]})
+    return sorted(ra, key=lambda x: x["id"])
+
+
 def _tien_dong(cum, so_luong: int) -> int:
     if cum is None or not cum.so_luong:
         return 0

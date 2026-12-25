@@ -70,9 +70,11 @@ function O({ nhan, batBuoc, children }: { nhan: string; batBuoc?: boolean; child
   );
 }
 
-export function NganLapPhieu({ id, navigate, onDong, onXong }: {
+export function NganLapPhieu({ id, donId, navigate, onDong, onXong }: {
   /** null = phiếu mới. */
   id: number | null;
+  /** Phiếu mới mở từ ngăn đơn bán: khách và hàng của đơn này có sẵn. */
+  donId?: number;
   navigate?: NavigateFn;
   onDong: () => void;
   /** Đã lưu hoặc xác nhận xong: trang nạp lại bảng và mở phiếu. */
@@ -186,6 +188,21 @@ export function NganLapPhieu({ id, navigate, onDong, onXong }: {
       setLoi({ cau: cauLoi(e, "Không lấy được hàng của đơn.") });
     }
   };
+
+  // Đợi danh sách kho: đơn thương mại cần kho mới đọc được tồn. Ref chặn lấy hai lần.
+  const daLayDon = useRef(false);
+  const layDonRef = useRef(layDon);
+  layDonRef.current = layDon;
+  useEffect(() => {
+    if (!token || id != null || donId == null || !kho || daLayDon.current) return;
+    daLayDon.current = true;
+    phieuGiaoHangApi.donLayDuoc(token, { order_id: donId })
+      .then((r) => {
+        if (r.items.length) void layDonRef.current(r.items);
+        else setLoi({ cau: "Đơn này không còn hàng để lập phiếu giao." });
+      })
+      .catch((e) => setLoi({ cau: cauLoi(e, "Không lấy được hàng của đơn.") }));
+  }, [token, id, donId, kho]);
 
   const doiKho = async (khoId: number) => {
     sua({ kho_id: khoId });

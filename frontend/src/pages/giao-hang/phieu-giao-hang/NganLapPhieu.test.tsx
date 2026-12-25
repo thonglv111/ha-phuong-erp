@@ -59,6 +59,19 @@ beforeEach(() => {
 });
 
 describe("NganLapPhieu", () => {
+  it("mở từ đơn bán thì khách và hàng của đơn đã có sẵn", async () => {
+    render(<NganLapPhieu id={null} donId={1} onDong={onDong} onXong={onXong} />);
+    expect(await screen.findByRole("textbox", { name: "Số lượng Hộp chung của DH-1" })).toHaveValue("50");
+    expect(goi.donLayDuoc).toHaveBeenCalledWith("token-test", { order_id: 1 });
+    expect(screen.getByText("Đồng Tiến")).toBeInTheDocument();
+  });
+
+  it("đơn không còn gì để giao thì nói rõ, không mở phiếu trống không lời giải thích", async () => {
+    goi.donLayDuoc.mockResolvedValue({ items: [], total: 0, trang: 1 });
+    render(<NganLapPhieu id={null} donId={1} onDong={onDong} onXong={onXong} />);
+    expect(await screen.findByText("Đơn này không còn hàng để lập phiếu giao.")).toBeInTheDocument();
+  });
+
   it("chọn một đơn thì đơn khách khác không tick được; hai đơn gộp chung số tồn và giao phần có", async () => {
     mo();
     await userEvent.click(screen.getByRole("button", { name: "Lấy từ đơn bán" }));

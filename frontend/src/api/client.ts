@@ -5,6 +5,7 @@
 // Hình dạng kết quả nhập Excel là CHUNG cho mọi màn (13 danh mục + Hồ sơ nhân sự) nên khai một
 // chỗ ở `rebuildCatalog`. `import type` ⇒ TS xoá lúc build, không đẻ vòng import lúc chạy.
 import type { ImportExcelOut } from "./rebuildCatalog";
+import type { TrangThaiPhieu } from "./phieuGiaoHang";
 import { laAnhCanNen, nenNeuLaAnh } from "../lib/anhNen";
 import { cauLoi422 } from "./loi422";
 import { headerApp, trongApp } from "../lib/appVo";
@@ -15060,10 +15061,6 @@ export const api = {
     createRequest(token: string, input: DeliveryRequestInput): Promise<DeliveryRequest> {
       return authed<DeliveryRequest>("/api/giao-hang/requests", token, { method: "POST", body: JSON.stringify(input) });
     },
-    /** Xuất hàng ở đơn bán — chỉ bản cài TẮT giao hàng (docs/prd-tat-phan-he-theo-ban-cai.md). */
-    xuatHang(token: string, input: DeliveryRequestInput & { ghi_chu?: string | null }): Promise<{ request_code: string; phieu_kho: string | null }> {
-      return authed("/api/giao-hang/xuat-hang", token, { method: "POST", body: JSON.stringify(input) });
-    },
     updateRequest(token: string, id: number, input: Partial<DeliveryRequestInput>): Promise<DeliveryRequest> {
       return authed<DeliveryRequest>(`/api/giao-hang/requests/${id}`, token, { method: "PUT", body: JSON.stringify(input) });
     },
@@ -19353,6 +19350,17 @@ export interface DonTienDoYeuCau {
   created_at: string;
   dong: { order_line_id: number; ten: string; qty: number; da_giao: number }[];
   chuyen: DonTienDoChuyen | null;
+  /** Có số là lần xuất của một phiếu giao hàng (bảng phiếu nói thay); null là lần xuất kiểu cũ. */
+  phieu_giao_hang_id?: number | null;
+}
+
+/** Một phiếu giao hàng có hàng của đơn; `dong` chỉ gồm dòng của đơn đó. */
+export interface DonTienDoPhieu {
+  id: number;
+  ma: string;
+  ngay_giao: string;
+  trang_thai_hien: TrangThaiPhieu;
+  dong: { order_line_id: number; so_luong: number; so_giao: number | null }[];
 }
 
 export interface DonTienDo {
@@ -19361,6 +19369,8 @@ export interface DonTienDo {
   ly_do: string[];
   cum: DonTienDoCum[];
   yeu_cau: DonTienDoYeuCau[];
+  /** null = bản cài không có module Phiếu giao hàng. */
+  phieu_giao?: DonTienDoPhieu[] | null;
   noi_nhan: DonNoiNhan;
   /** Đơn đang chờ ai — cùng hàm với cột Sản xuất ngoài danh sách. */
   dang_cho: DangCho[];

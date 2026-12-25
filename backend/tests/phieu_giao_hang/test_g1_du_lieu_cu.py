@@ -25,13 +25,11 @@ from tests.helpers_hoa_don_ban import ghi_chung_tu
 from tests.test_don_thuong_mai import _hang
 from tests.test_giao_hang_api import _admin, _don_da_chot, _kho_lap_phieu, _kho_xuat, _nap_ton
 from tests.test_luot_xuat_thuong_mai import _don_chot, _kho, _nhap
-from tests.test_xuat_hang_don_ban import _chuyen, _gan_ho_so_admin
+from tests.test_xuat_hang_don_ban import _chuyen, _gan_ho_so_admin, _xuat_nhieu
 
 
 def _xuat(client, h, oid, lines) -> str:
-    r = client.post("/api/giao-hang/xuat-hang", headers=h, json={
-        "order_id": oid, "ngay_can_giao": date.today().isoformat(),
-        "lines": [{"order_line_id": lid, "qty": q} for lid, q in lines]})
+    r = _xuat_nhieu(oid, lines)
     assert r.status_code == 201, r.text
     return r.json()["request_code"]
 

@@ -687,6 +687,7 @@ function OrderDrawer({
   const { token } = useAuth();
   const can = useCan();
   const tatGiao = useTat()("giao_hang");
+  const coPhieu = useTat()("giao_hang_hp") && tatGiao;
   const boKcs = useTat()("kcs");
   const coCachGiao = !useTat()("giao_hang_hp");
   // Đơn thương mại (chỉ In Hà Phương): không sản xuất, không giao hàng — chặng Xuất hàng đọc lượt xuất.
@@ -821,6 +822,7 @@ function OrderDrawer({
     hanGiao: order.delivery_committed_date,
     td,
     xuat: tatGiao,
+    phieu: coPhieu,
     boKcs,
   });
   const khungO = (k: typeof activeStep) => `dhb__chang-o${activeStep === k ? " is-mo" : ""}`;
@@ -1140,7 +1142,7 @@ function OrderDrawer({
                 </div>}
 
                 <div className={khungO("giao")}>
-                  <TheChang tieuDe={tatGiao || laTM ? "Xuất hàng" : "Giao hàng"}>
+                  <TheChang tieuDe={laTM || (tatGiao && !coPhieu) ? "Xuất hàng" : "Giao hàng"}>
                     {laTM
                       ? <TheXuatHang order={order} canUpdate={canUpdate} xh={xh} tick={eventTick} />
                       : <BuocGiaoHang order={order} td={td} taiLai={taiTienDo} onIn={setInYc} navigate={navigate}
