@@ -58,7 +58,8 @@ export function DaiTraLai({ duong, dong = [], loiNhan, onLoiNhan, tuChoi }: {
 
 export function DaiDaSua({ duong }: { duong: DuongNgan | null }) {
   const vong = duong?.rounds[0];
-  const ds = vong && vong.round > 1 ? tenDaSua(vong.changes, duong.fieldInfo ?? [], duong.lineFieldInfo ?? []) : [];
+  // Chỉ kể khi vòng đang chạy (qt-mold): bị trả hay đã quyết thì đây là phần sửa của lần gửi trước, đọc tưởng đã gửi lại.
+  const ds = vong && vong.status === "running" && vong.round > 1 ? tenDaSua(vong.changes, duong.fieldInfo ?? [], duong.lineFieldInfo ?? []) : [];
   if (!vong || !ds.length) return null;
   return (
     <div className="dy-sua">
