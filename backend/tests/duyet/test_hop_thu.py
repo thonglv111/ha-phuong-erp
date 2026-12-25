@@ -301,3 +301,74 @@ def test_khong_xoa_duoc_tin_cua_viec_con_cho(w):
     r = w.c.post("/api/hop-thu/xoa", headers=w.h_a, json={"ids": d["noticeIds"]})
     assert r.status_code == 409, r.text
     assert _xem(w, w.h_a)["items"][0]["noticeIds"] == d["noticeIds"]
+
+
+def _moc_kenh(user_id, kenh="duyet"):
+    db = SessionLocal()
+    try:
+        ModuleNotificationRepository(db).mark_read(user_id=user_id, channel=kenh)
+    finally:
+        db.close()
+
+
+def _chuong_so(w, h) -> int:
+    return w.c.get("/api/module-notifications/chuong/dem", headers=h).json()["chua_xem"]
+
+
+def test_danh_dau_chua_doc_tin_cu_hon_moc_kenh(w):
+    _tin(w.a, ma="M1")
+    _tin(w.a, ma="M1")  # gộp một dòng
+    _moc_kenh(w.a)
+    [d] = _xem(w, w.h_a)["items"]
+    assert not d["unread"] and _dem(w, w.h_a)["total"] == 0
+
+    _gui_len(w, w.h_a, "/chua-doc", {"ids": d["noticeIds"]})
+    assert [x["unread"] for x in _xem(w, w.h_a)["items"]] == [True]
+    assert len(_xem(w, w.h_a, tab="unread")["items"]) == 1
+    assert _dem(w, w.h_a)["total"] == _dem(w, w.h_a)["unread"] == _chuong_so(w, w.h_a) == 1
+    # mở màn của kênh (dời mốc) không tự đọc lại điều người này đã đánh dấu
+    _moc_kenh(w.a)
+    assert _dem(w, w.h_a)["unread"] == 1
+    # người khác không bị ảnh hưởng, cũng không đánh dấu hộ được
+    _gui_len(w, w.h_b, "/chua-doc", {"ids": d["noticeIds"]}, ma=404)
+    assert _dem(w, w.h_b)["total"] == 0
+
+    _gui_len(w, w.h_a, "/da-doc", {"ids": d["noticeIds"]})
+    assert _dem(w, w.h_a)["unread"] == 0 == _chuong_so(w, w.h_a)
+    _gui_len(w, w.h_a, "/chua-doc", {"ids": d["noticeIds"]})
+    _gui_len(w, w.h_a, "/da-doc-het")
+    assert _dem(w, w.h_a)["unread"] == 0
+
+    # tin đã xóa không sống lại
+    _gui_len(w, w.h_a, "/xoa", {"ids": d["noticeIds"]})
+    _gui_len(w, w.h_a, "/chua-doc", {"ids": d["noticeIds"]})
+    assert _xem(w, w.h_a)["items"] == [] and _dem(w, w.h_a)["unread"] == 0 == _chuong_so(w, w.h_a)
+
+
+def test_danh_dau_chua_doc_bang_notifications_va_viec_cho_duyet(w):
+    db = SessionLocal()
+    try:
+        db.add(Notification(user_id=w.a, loai="giao", tieu_de="Giao việc", read_at=datetime.now(timezone.utc)))
+        db.commit()
+    finally:
+        db.close()
+    [d] = _xem(w, w.h_a)["items"]
+    assert not d["unread"] and d["noticeIds"][0].startswith("cu:")
+    _gui_len(w, w.h_b, "/chua-doc", {"ids": d["noticeIds"]}, ma=404)
+    _gui_len(w, w.h_a, "/chua-doc", {"ids": d["noticeIds"]})
+    assert _xem(w, w.h_a)["items"][0]["unread"] and _dem(w, w.h_a)["unread"] == 1 == _chuong_so(w, w.h_a)
+    _gui_len(w, w.h_a, "/xoa", {"ids": d["noticeIds"]})
+    _gui_len(w, w.h_a, "/chua-doc", {"ids": d["noticeIds"]})
+    assert _xem(w, w.h_a)["items"] == [] and _dem(w, w.h_a)["unread"] == 0
+
+    _luong(w, w.a)
+    _gui(w, 1)
+    [v] = _xem(w, w.h_a)["items"]
+    _gui_len(w, w.h_a, "/da-doc", {"ids": v["noticeIds"]})
+    [v] = _xem(w, w.h_a)["items"]
+    # việc đã đọc vẫn mang mã tin, để đánh dấu lại được
+    assert not v["unread"] and v["noticeIds"]
+    _gui_len(w, w.h_a, "/chua-doc", {"ids": v["noticeIds"]})
+    assert _xem(w, w.h_a)["items"][0]["unread"]
+    # việc chờ duyệt vốn đã nằm trong số trên chuông; chỉ tab Chưa đọc tăng
+    assert _dem(w, w.h_a) == {"total": 1, "pending": 1, "overdue": 0, "unread": 1}

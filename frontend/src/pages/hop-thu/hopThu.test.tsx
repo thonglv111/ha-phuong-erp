@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   daDoc: vi.fn(() => Promise.resolve()),
   daDocNgay: vi.fn(() => Promise.resolve()),
   daDocHet: vi.fn(() => Promise.resolve()),
+  chuaDoc: vi.fn(() => Promise.resolve()),
   dongHang: vi.fn(() => Promise.resolve({ items: [] })),
   xemTruocDuyet: vi.fn(),
   tienTrinh: vi.fn(() => Promise.resolve([])),
@@ -62,6 +63,18 @@ describe("Hộp thư", () => {
     await screen.findByText("Đã hết.");
     fireEvent.keyDown(window, { key: "j" });
     await waitFor(() => expect(api.daDoc).toHaveBeenCalledWith("t", ["moi:1"]));
+  });
+
+  it("phím U đảo đọc và chưa đọc, ngăn đang mở không tự đọc lại", async () => {
+    render(<HopThuPage onMo={vi.fn()} />);
+    await screen.findByText("Đã hết.");
+    fireEvent.keyDown(window, { key: "j" });
+    await waitFor(() => expect(api.daDoc).toHaveBeenCalledTimes(1));
+    fireEvent.keyDown(window, { key: "u" });
+    await waitFor(() => expect(api.chuaDoc).toHaveBeenCalledWith("t", ["moi:1"]));
+    expect(api.daDoc).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(window, { key: "u" });
+    await waitFor(() => expect(api.daDoc).toHaveBeenCalledTimes(2));
   });
 
   it("trống và lỗi nói rõ bằng chữ", async () => {

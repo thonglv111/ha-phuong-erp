@@ -267,4 +267,5 @@ def danh_dau_het(db: Session, authz, user) -> None:
     kenhs = repo.kenh_chua_xem(user.id, dieu_kien_cua(db, authz, user))
     if kenhs:
         repo.mark_read_all(user_id=user.id, kenhs=kenhs)
+    HopThuRepository(db).bo_chua_doc(user.id)
     NotificationRepository(db).mark_all_read(user.id)

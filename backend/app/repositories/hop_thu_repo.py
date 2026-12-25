@@ -179,15 +179,15 @@ class HopThuRepository:
             .where(DuyetViec.nguoi_id == user_id, DuyetViec.trang_thai == "pending",
                    DuyetViec.loai.in_(list(ten_loai)), self._co_tin_chua_doc(user_id, ten_loai))) or 0)
 
-    def tin_cua_cac_viec(self, user_id: int, khoa: list[str]) -> list[tuple[int, str]]:
-        """Tin chưa đọc đi kèm các việc trên trang: `(mã tin, source_code)`."""
+    def tin_cua_cac_viec(self, user_id: int, khoa: list[str]) -> list[tuple[int, str, bool]]:
+        """Tin đi kèm các việc trên trang: `(mã tin, source_code, còn chưa đọc)`."""
         if not khoa:
             return []
-        return [(i, ma) for i, ma in self.db.execute(
-            select(N.id, N.source_code)
+        return [(i, ma, bool(chua)) for i, ma, chua in self.db.execute(
+            select(N.id, N.source_code, ModuleNotificationRepository.chua_doc(user_id))
             .outerjoin(R, and_(R.user_id == user_id, R.channel == N.channel))
             .where(N.channel == KENH_DUYET, N.recipient_user_id == user_id, N.event_type.in_(TIN_CUA_VIEC),
-                   N.source_code.in_(khoa), ModuleNotificationRepository.chua_doc(user_id)))]
+                   N.source_code.in_(khoa)))]
 
     def tin_cua_viec_da_quyet(self, user_id: int, ten_loai: dict[str, str], ids: list[int]) -> set[int]:
         """Trong các mã tin này, tin của một việc người này đã quyết xong (không còn gì để đọc)."""
@@ -332,7 +332,24 @@ class HopThuRepository:
         # Hai cửa sổ cùng bấm đọc: câu sau không thấy dòng câu trước đang ghi, nên để DB bỏ qua mã trùng.
         chen = postgresql.insert if self.db.get_bind().dialect.name == "postgresql" else sqlite.insert
         self.db.execute(chen(ThongBaoDaDoc).from_select(["user_id", "thong_bao_id"], chon)
-                        .on_conflict_do_nothing())
+                        .on_conflict_do_update(index_elements=["user_id", "thong_bao_id"],
+                                               set_={"chua_doc": False}))
+
+    def chua_doc_tin(self, user_id: int, ids: list[int]) -> None:
+        """Đánh dấu chưa đọc với riêng người này. Tin đã xóa vẫn ẩn."""
+        chen = postgresql.insert if self.db.get_bind().dialect.name == "postgresql" else sqlite.insert
+        cau = chen(ThongBaoDaDoc).values([{"user_id": user_id, "thong_bao_id": i, "chua_doc": True} for i in ids])
+        self.db.execute(cau.on_conflict_do_update(index_elements=["user_id", "thong_bao_id"],
+                                                  set_={"chua_doc": True}))
+
+    def bo_chua_doc(self, user_id: int) -> None:
+        """"Đọc hết" gỡ cả những dòng tự đánh dấu chưa đọc."""
+        self.db.query(ThongBaoDaDoc).filter(ThongBaoDaDoc.user_id == user_id, ThongBaoDaDoc.chua_doc).update(
+            {ThongBaoDaDoc.chua_doc: False}, synchronize_session=False)
+
+    def chua_doc_cu(self, user_id: int, ids: list[int]) -> None:
+        self.db.query(C).filter(C.user_id == user_id, C.id.in_(ids), C.da_xoa.is_(False)).update(
+            {C.read_at: None}, synchronize_session=False)
 
     # --- Xóa (ẩn với riêng người bấm) --------------------------------------------------------------
 
@@ -355,7 +372,7 @@ class HopThuRepository:
     def xoa_tin(self, user_id: int, ids: list[int]) -> None:
         chen = postgresql.insert if self.db.get_bind().dialect.name == "postgresql" else sqlite.insert
         cau = chen(ThongBaoDaDoc).values([{"user_id": user_id, "thong_bao_id": i, "da_xoa": True} for i in ids])
-        self.db.execute(cau.on_conflict_do_update(index_elements=["user_id", "thong_bao_id"], set_={"da_xoa": True}))
+        self.db.execute(cau.on_conflict_do_update(index_elements=["user_id", "thong_bao_id"], set_={"da_xoa": True, "chua_doc": False}))
 
     def cu_cua_toi(self, user_id: int, ids: list[int]) -> set[int]:
         return set(self.db.scalars(select(C.id).where(C.id.in_(ids), C.user_id == user_id)))

@@ -105,12 +105,13 @@ class ModuleNotificationRepository:
 
     @staticmethod
     def chua_doc(user_id: int):
-        """Dòng chưa đọc: mới hơn mốc đã xem của kênh VÀ chưa bấm đọc riêng ở Hộp thư. Câu gọi phải nối
-        ngoài `ModuleNotificationRead` của chính người này."""
+        """Dòng chưa đọc: mới hơn mốc đã xem của kênh và chưa bấm đọc riêng ở Hộp thư, HOẶC người này tự
+        đánh dấu chưa đọc. Câu gọi phải nối ngoài `ModuleNotificationRead` của chính người này."""
         N, R, D = ModuleNotification, ModuleNotificationRead, ThongBaoDaDoc
-        return and_(
-            N.id > func.coalesce(R.last_read_notification_id, 0),
-            ~exists().where(D.user_id == user_id, D.thong_bao_id == N.id),
+        cua_toi = (D.user_id == user_id, D.thong_bao_id == N.id)
+        return or_(
+            exists().where(*cua_toi, D.chua_doc),
+            and_(N.id > func.coalesce(R.last_read_notification_id, 0), ~exists().where(*cua_toi)),
         )
 
     def moi_nhat(self, user_id: int, dieu_kien: list[DieuKienKenh]) -> dict[str, dict]:

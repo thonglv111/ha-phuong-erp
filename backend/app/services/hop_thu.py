@@ -109,9 +109,9 @@ def liet_ke(db: Session, authz, user, *, tab: str = "all", loai: str | None = No
         theo.setdefault(x.loai, set()).add(x.ban_ghi_id)
     ban_ghi = {(k, i): bg for k, ids in theo.items() for i, bg in bat[k].doc_nhieu(db, sorted(ids)).items()}
     khoa_viec = {v.id: f"{ten[x.loai]} {x.so or ''}".strip()[:64] for v, x in cac_viec}
-    tin_kem: dict[str, list[int]] = {}
-    for i, ma in repo.tin_cua_cac_viec(user.id, list(set(khoa_viec.values()))):
-        tin_kem.setdefault(ma, []).append(i)
+    tin_kem: dict[str, list[tuple[int, bool]]] = {}
+    for i, ma, chua in repo.tin_cua_cac_viec(user.id, list(set(khoa_viec.values()))):
+        tin_kem.setdefault(ma, []).append((i, chua))
 
     moi = [{"channel": d.channel, "source_code": d.source_code} for _l, h, _m, d in trang if h == 1]
     tra_id = chuong._tra_id(db, moi)
@@ -141,7 +141,7 @@ def liet_ke(db: Session, authz, user, *, tab: str = "all", loai: str | None = No
             + [{"type": LOC_VIEC, "title": "Việc được giao"}]}
 
 
-def _dong_viec(v, x, bat, ban_ghi, nguoi, tin: list[int], luc: datetime) -> dict:
+def _dong_viec(v, x, bat, ban_ghi, nguoi, tin: list[tuple[int, bool]], luc: datetime) -> dict:
     loai = bat[x.loai]
     ban = ban_ghi.get((x.loai, x.ban_ghi_id))
     ten_so = f"{loai.ten} {x.so or ''}".strip()
@@ -154,7 +154,7 @@ def _dong_viec(v, x, bat, ban_ghi, nguoi, tin: list[int], luc: datetime) -> dict
     return {
         "key": f"task:{v.id}", "kind": "task", "title": ten_so,
         "sub": doi_tac or (f"{nguoi_gui} gửi duyệt" if nguoi_gui else None),
-        "unread": bool(tin), "noticeIds": [f"moi:{i}" for i in tin], "count": 1,
+        "unread": any(c for _i, c in tin), "noticeIds": [f"moi:{i}" for i, _c in tin], "count": 1,
         "amount": None if so_tien is None else float(so_tien),
         "dueAt": iso(v.han_luc), "overdue": cho and v.han_luc is not None and utc(v.han_luc) < luc,
         "taskId": str(v.id), "taskKind": v.kieu, "status": v.trang_thai, "type": x.loai, "typeTitle": loai.ten,
@@ -177,6 +177,29 @@ def _dong_tin(nguon: str, d, *, title: str, sub: str | None, channel: str | None
 def _bao_chinh_minh(user_id: int) -> None:
     """Các cửa sổ khác của chính người này nạp lại số."""
     hub.gui({"type": "thong_bao_man", "kenh": "duyet"}, nguoi=[user_id])
+
+
+def chua_doc(db: Session, authz, user, ids: list[str]) -> None:
+    """Đánh dấu chưa đọc, kể cả tin cũ hơn mốc đã xem của kênh. Một mã không phải của mình thì không đổi gì."""
+    theo: dict[str, list[int]] = {"moi": [], "cu": []}
+    for chu in ids[:1000]:
+        nguon, _, ma = chu.partition(":")
+        if nguon not in theo or not ma.isdigit():
+            raise KhongCoTin(chu)
+        theo[nguon].append(int(ma))
+    repo = HopThuRepository(db)
+    moi, cu = sorted(set(theo["moi"])), sorted(set(theo["cu"]))
+    if moi and len(repo.thay_duoc(user.id, moi, dieu_kien_cua(db, authz, user))) < len(moi):
+        raise KhongCoTin()
+    if cu and len(repo.cu_cua_toi(user.id, cu)) < len(cu):
+        raise KhongCoTin()
+    if moi:
+        repo.chua_doc_tin(user.id, moi)
+    if cu:
+        repo.chua_doc_cu(user.id, cu)
+    db.commit()
+    # Chỉ đọc lại số. `thong_bao_man` kênh duyệt làm trình duyệt hiểu số tăng là có tin mới và bật lời nhắc.
+    hub.gui({"type": "duyet"}, nguoi=[user.id])
 
 
 def doc(db: Session, authz, user, ids: list[str]) -> None:
@@ -296,7 +319,7 @@ def mot_dong(db: Session, authz, user, *, viec: str | None = None, tin: str | No
         gio = utc(v.tao_luc if v.trang_thai == "pending" else v.quyet_luc or v.tao_luc)
         return {"at": iso(gio), "day": _ngay(gio)} | _dong_viec(
             v, x, bat, ban_ghi, repo.ten_nguoi({x.nguoi_gui_id}),
-            [i for i, _ma in repo.tin_cua_cac_viec(user.id, [khoa])], bay_gio())
+            [(i, c) for i, _ma, c in repo.tin_cua_cac_viec(user.id, [khoa])], bay_gio())
     nguon, _, ma = (tin or "").partition(":")
     n = (repo.tin_thay_duoc(user.id, int(ma), chuong.dieu_kien_cua(db, authz, user))
          if nguon == "moi" and ma.isdigit() else None)

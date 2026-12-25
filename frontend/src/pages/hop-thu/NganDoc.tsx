@@ -2,7 +2,7 @@
 // `pane-bodies.tsx` của qt-mold: tiêu đề, mã, tiền lớn, hạn, dải đã qua ai, bảng dòng hàng, dữ kiện; đáy là
 // thanh quyết.
 import { useCallback, useEffect, useState } from "react";
-import { Clock, ExternalLink, Trash2 } from "lucide-react";
+import { Clock, ExternalLink, Mail, MailOpen, Trash2 } from "lucide-react";
 
 import type { VongDuyet, VongTrenDuong } from "../../api/duyet";
 import { duyetViecApi, type ChiTietViec, type TomTat } from "../../api/duyetViec";
@@ -14,7 +14,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { navCuaKenh } from "../../lib/thongBaoMan";
 import { money } from "../../utils/format";
 import type { NavParams } from "../../components/AppShell";
-import { CHU_TRANG_THAI_VIEC, chuHan, gio, tenNgay } from "./chu";
+import { CHU_TRANG_THAI_VIEC, chuDoiDoc, chuHan, gio, tenNgay } from "./chu";
 
 type MoMan = (nav: string, params?: NavParams) => void;
 
@@ -32,15 +32,18 @@ export function NganViec({
   onDuyet,
   onThayDoi,
   onMo,
+  onDoiDoc,
 }: {
   token: string;
-  dong: Pick<DongViec, "taskId" | "amount" | "dueAt" | "overdue">;
+  dong: Pick<DongViec, "taskId" | "amount" | "dueAt" | "overdue"> & { unread?: boolean };
   /** Đổi số này là đọc lại (có người vừa quyết, hoặc vừa lỗi). */
   phien: number;
   coViecKe: boolean;
   onDuyet: (sangViecKe: boolean) => void;
   onThayDoi: () => void;
   onMo: MoMan;
+  /** Có thì chân ngăn có nút đảo đọc và chưa đọc. */
+  onDoiDoc?: () => void;
 }) {
   const [du, setDu] = useState<Du | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
@@ -135,18 +138,32 @@ export function NganViec({
         onDuyet={onDuyet}
         onThayDoi={() => { thu(); onThayDoi(); }}
         truoc={
-          moChungTu ? (
-            <button
-              type="button"
-              className={`btn btn--secondary${viec.number ? " ht-doc__mo" : ""}`}
-              onClick={moChungTu}
-            >
-              <ExternalLink size={16} aria-hidden="true" />Mở chứng từ
-            </button>
+          moChungTu || onDoiDoc ? (
+            <>
+              {moChungTu && (
+                <button
+                  type="button"
+                  className={`btn btn--secondary${viec.number ? " ht-doc__mo" : ""}`}
+                  onClick={moChungTu}
+                >
+                  <ExternalLink size={16} aria-hidden="true" />Mở chứng từ
+                </button>
+              )}
+              {onDoiDoc && <NutDoiDoc chuaDoc={!!dong.unread} onClick={onDoiDoc} />}
+            </>
           ) : undefined
         }
       />
     </div>
+  );
+}
+
+function NutDoiDoc({ chuaDoc, onClick }: { chuaDoc: boolean; onClick: () => void }) {
+  const Hinh = chuaDoc ? MailOpen : Mail;
+  return (
+    <button type="button" className="btn btn--secondary" onClick={onClick}>
+      <Hinh size={16} aria-hidden="true" />{chuDoiDoc({ unread: chuaDoc })}
+    </button>
   );
 }
 
@@ -201,7 +218,9 @@ export async function timChungTu(token: string, d: Dong): Promise<{ nav: string;
   return mo ? { nav: mo.nav, params: mo.params as NavParams } : null;
 }
 
-export function NganTin({ token, dong, onMo, onXoa }: { token: string; dong: DongTin; onMo: MoMan; onXoa: () => void }) {
+export function NganTin({ token, dong, onMo, onXoa, onDoiDoc }: {
+  token: string; dong: DongTin; onMo: MoMan; onXoa: () => void; onDoiDoc: () => void;
+}) {
   const nav = dong.target.kenh ? navCuaKenh(dong.target.kenh) : null;
   const tinId = dong.event && TIN_KET_QUA.has(dong.event) ? tinMoiNhat(dong.noticeIds) : null;
   const [ct, setCt] = useState<{ tin: string; chung: ChungTuCuaTin; vong: VongTrenDuong | null } | null>(null);
@@ -247,6 +266,7 @@ export function NganTin({ token, dong, onMo, onXoa }: { token: string; dong: Don
         <button type="button" className="btn btn--secondary" onClick={onXoa}>
           <Trash2 size={16} aria-hidden="true" />Xoá
         </button>
+        <NutDoiDoc chuaDoc={dong.unread} onClick={onDoiDoc} />
         {mo && (
           <button type="button" className="btn btn--accent" onClick={() => onMo(mo.nav, mo.params as NavParams)}>
             <ExternalLink size={16} aria-hidden="true" />Mở chứng từ

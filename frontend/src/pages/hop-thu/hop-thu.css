@@ -133,7 +133,8 @@ a.ht-dong__than { color: inherit; text-decoration: none; }
 .ht-doc__dukien dd.is-warning { color: var(--tt-vang-fg); }
 .ht-doc__dukien dd.is-danger { color: var(--tt-do-fg); }
 .ht-doc__dukien dd.is-success { color: var(--tt-la-fg); }
-.ht-doc__day { display: flex; justify-content: flex-end; gap: 8px; padding: 12px var(--sp-4); border-top: 1px solid var(--rule-soft); background: var(--canvas); }
+.ht-doc .dy-quyet__truoc { display: flex; flex-wrap: wrap; gap: 8px; }
+.ht-doc__day { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px var(--sp-4); border-top: 1px solid var(--rule-soft); background: var(--canvas); }
 
 .ht-chua { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 32px; text-align: center; color: var(--ash-2); font-size: var(--fs-sm); }
 .ht-chua__hinh { display: grid; width: 56px; height: 56px; place-items: center; border-radius: 16px; background: var(--rule-hair); }
@@ -213,11 +214,12 @@ a.ht-dong__than { color: inherit; text-decoration: none; }
   .ht-doc__bang tbody tr td { flex-wrap: wrap; }
   .ht-doc__bang tbody tr td::before { content: attr(data-nhan); margin-right: auto; color: var(--ash-2); }
   .ht-doc__bang .ht-doc__chu { flex-basis: 100%; text-align: right; }
-  .ht-doc__day .btn { flex: 1; min-height: 44px; }
+  .ht-doc__day .btn { flex: 1 1 auto; min-height: 44px; white-space: nowrap; }
+  .ht-doc__day .btn svg { flex: none; }
   /* Chân màn đọc gọn: số chứng từ ở trên đã mở chứng từ, ô ý kiến một dòng và nở theo chữ gõ. */
   button.ht-doc__ma { min-width: 44px; min-height: 44px; }
-  .ht-doc .dy-quyet__truoc:has(.ht-doc__mo) { display: none; }
-  .ht-doc > .dy-quyet:has(> .dy-quyet__hang:only-child > .dy-quyet__truoc:only-child .ht-doc__mo) { display: none; }
+  .ht-doc .dy-quyet__truoc .ht-doc__mo { display: none; }
+  .ht-doc > .dy-quyet:has(> .dy-quyet__hang:only-child > .dy-quyet__truoc:only-child > .ht-doc__mo:only-child) { display: none; }
   .ht-doc .dy-quyet__chu { min-height: 44px; max-height: 30vh; height: 44px; padding-block: 11px; resize: none; }
   @supports (field-sizing: content) {
     .ht-doc .dy-quyet__chu { height: auto; field-sizing: content; }

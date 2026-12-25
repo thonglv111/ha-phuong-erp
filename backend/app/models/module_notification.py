@@ -77,3 +77,5 @@ class ThongBaoDaDoc(Base):
         ForeignKey("module_notifications.id", ondelete="CASCADE"), primary_key=True)
     # Người này đã xóa tin khỏi Hộp thư và chuông của mình; người khác vẫn thấy.
     da_xoa: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    # Người này đánh dấu lại là chưa đọc: thắng cả mốc đã xem của kênh, tới khi họ đọc.
+    chua_doc: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())

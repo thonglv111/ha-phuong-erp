@@ -22112,3 +22112,16 @@ def _migrate_hop_thu_xoa_tin(db: Session) -> None:
 
 
 MIGRATIONS.append(("0542_hop_thu_xoa_tin", _migrate_hop_thu_xoa_tin))
+
+
+def _migrate_hop_thu_chua_doc(db: Session) -> None:
+    """0543 (25/12/2026) — cột `chua_doc` ở `thong_bao_da_doc`: người đọc đánh dấu lại là chưa đọc, kể cả
+    tin cũ hơn mốc đã xem của kênh. DB chưa có bảng thì `create_all` dựng đủ cột. Idempotent."""
+    bang = "thong_bao_da_doc"
+    if (inspect(db.get_bind()).has_table(bang)
+            and "chua_doc" not in {c["name"] for c in inspect(db.get_bind()).get_columns(bang)}):
+        db.execute(text(f"ALTER TABLE {bang} ADD COLUMN chua_doc BOOLEAN NOT NULL DEFAULT FALSE"))
+    db.commit()
+
+
+MIGRATIONS.append(("0543_hop_thu_chua_doc", _migrate_hop_thu_chua_doc))

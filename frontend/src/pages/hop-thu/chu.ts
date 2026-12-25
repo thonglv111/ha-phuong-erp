@@ -37,6 +37,12 @@ export const duyetDuoc = (d: Dong): d is DongViec =>
 /** Chỉ tin mới xóa được: việc duyệt là chứng từ đang chạy hoặc đã quyết, không phải tin. */
 export const xoaDuoc = (d: Dong): boolean => d.kind === "notice";
 
+/** Đảo được đọc và chưa đọc: dòng có tin đứng sau. Việc đã quyết thì không còn gì chờ để đọc lại. */
+export const doiDocDuoc = (d: Dong): boolean =>
+  d.noticeIds.length > 0 && (d.kind === "notice" || d.unread || d.status === "pending");
+
+export const chuDoiDoc = (d: { unread: boolean }) => (d.unread ? "Đánh dấu đã đọc" : "Đánh dấu chưa đọc");
+
 export const tenDong = (d: DongViec) => (d.number ? `${d.typeTitle} ${d.number}` : d.typeTitle);
 
 export const CHU_TRANG_THAI_VIEC: Record<string, { chu: string; sac: string }> = {

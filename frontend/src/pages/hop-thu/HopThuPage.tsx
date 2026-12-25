@@ -23,7 +23,7 @@ import { phatToast } from "../../lib/toastNoi";
 import { money } from "../../utils/format";
 import { useDebounced } from "../../utils/useDebounced";
 import { dichDangCho, SU_KIEN_MO_HOP_THU, xongDich } from "../../lib/moHopThu";
-import { CAC_TAB, duyetDuoc, tenDong, tenNgay, TRONG, xoaDuoc } from "./chu";
+import { CAC_TAB, chuDoiDoc, doiDocDuoc, duyetDuoc, tenDong, tenNgay, TRONG, xoaDuoc } from "./chu";
 import { DongHopThu } from "./DongHopThu";
 import { locLucMo, nhoLoc } from "./locNho";
 import { NganTin, NganViec, timChungTu } from "./NganDoc";
@@ -38,7 +38,7 @@ const PHIM: [string, string][] = [
   ["X", "Chọn"],
   ["E", "Duyệt"],
   ["Delete", "Xoá tin"],
-  ["U", "Đánh dấu đã đọc"],
+  ["U", "Đánh dấu đã đọc hoặc chưa đọc"],
   ["/", "Tìm"],
   ["?", "Phím tắt"],
   ["Esc", "Đóng, bỏ chọn"],
@@ -242,6 +242,23 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
     [token],
   );
 
+  /** Đảo đọc và chưa đọc (phím U, menu, ngăn đọc). Ngăn đang mở không tự đọc lại. */
+  const doiDoc = useCallback(
+    (d: Dong) => {
+      if (!doiDocDuoc(d)) return;
+      if (d.unread) return daDoc(d);
+      setItems((cu) => cu?.map((x) => (x.key === d.key ? { ...x, unread: true } : x)) ?? cu);
+      setDangXem((cu) => (cu?.key === d.key ? { ...cu, unread: true } : cu));
+      hopThuApi.chuaDoc(token, d.noticeIds)
+        .catch((e) => {
+          phatToast(loiCua(e), "warn");
+          void nap(true);
+        })
+        .finally(nhacHopThu);
+    },
+    [token, daDoc, nap],
+  );
+
   const chonDong = useCallback(
     (d: Dong) => {
       setDangXem(d);
@@ -439,7 +456,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
     else if (k === "x" && xem) tick(xem);
     else if ((k === "delete" || k === "backspace") && xem && xoaDuoc(xem)) xoa([xem]);
     else if (k === "e" && xem && duyetDuoc(xem) && !dangCho.has(xem.taskId)) void duyetNhanh(xem);
-    else if (k === "u" && xem) daDoc(xem);
+    else if (k === "u" && xem) doiDoc(xem);
     else if (k === "/") {
       setHienTim(true);
       requestAnimationFrame(() => oTim.current?.focus());
@@ -485,9 +502,11 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
         }}
         onThayDoi={nhacHopThu}
         onMo={moSang}
+        onDoiDoc={doiDocDuoc(xem) ? () => doiDoc(xem) : undefined}
       />
     ) : (
-      <NganTin key={xem.key} token={token} dong={xem} onMo={moSang} onXoa={() => xoa([xem])} />
+      <NganTin key={xem.key} token={token} dong={xem} onMo={moSang} onXoa={() => xoa([xem])}
+        onDoiDoc={() => doiDoc(xem)} />
     )
   ) : null;
 
@@ -754,6 +773,9 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
       {menu?.o === "them" && (
         <PopoverO anchor={menu.neo} role="menu" label="Thêm thao tác" width={220} onDong={() => setMenu(null)}>
           <div className="ht-menu">
+            {xem && doiDocDuoc(xem) && (
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); doiDoc(xem); }}>{chuDoiDoc(xem)}</button>
+            )}
             {xem && xoaDuoc(xem) && (
               <button type="button" role="menuitem" onClick={() => { setMenu(null); xoa([xem]); }}>Xoá tin đang xem</button>
             )}

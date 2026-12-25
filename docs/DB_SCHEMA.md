@@ -7300,13 +7300,14 @@ mọi người thấy được, lọc theo ô quyền + phòng; dòng đích dan
 
 ### `thong_bao_da_doc`
 
-**Purpose:** dòng thông báo một người đã đọc RIÊNG trong Hộp thư, ngoài mốc đã xem theo kênh ở `module_notification_reads`. Chưa đọc = mới hơn mốc của kênh và không có dòng ở bảng này. Dòng có `da_xoa` là tin người đó đã xóa.
+**Purpose:** dòng thông báo một người đã đọc RIÊNG trong Hộp thư, ngoài mốc đã xem theo kênh ở `module_notification_reads`. Chưa đọc = mới hơn mốc của kênh và không có dòng ở bảng này, hoặc dòng có `chua_doc`. Dòng có `da_xoa` là tin người đó đã xóa.
 
 | Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
 | --- | --- | --- | --- | --- | --- |
 | `user_id` | `Integer` → `INTEGER` | **PK**, **FK→users.id** | no | — | Người đã đọc. |
 | `thong_bao_id` | `Integer` → `INTEGER` | **PK**, **FK→module_notifications.id** | no | — | Dòng thông báo đã đọc. |
 | `da_xoa` | `Boolean` → `BOOLEAN` | — | no | `false` | Người này đã xóa tin: ẩn khỏi Hộp thư, chuông và số chưa đọc của riêng họ; người khác vẫn thấy (mg 0542). |
+| `chua_doc` | `Boolean` → `BOOLEAN` | — | no | `false` | Người này đánh dấu lại là chưa đọc: tính là chưa đọc kể cả khi cũ hơn mốc của kênh, tới khi họ đọc hoặc bấm Đọc hết (mg 0543). |
 
 **Keys & indexes**
 

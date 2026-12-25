@@ -48,6 +48,15 @@ def da_doc(payload: DocIn, db: Db, authz: Authz, user: CurrentUser) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.post("/chua-doc", status_code=status.HTTP_204_NO_CONTENT)
+def chua_doc(payload: DocIn, db: Db, authz: Authz, user: CurrentUser) -> Response:
+    try:
+        hop_thu.chua_doc(db, authz, user, payload.ids)
+    except hop_thu.KhongCoTin:
+        raise HTTPException(status_code=404, detail="Không có tin này trong hộp thư của bạn.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post("/xoa", status_code=status.HTTP_204_NO_CONTENT)
 def xoa(payload: DocIn, db: Db, authz: Authz, user: CurrentUser) -> Response:
     try:

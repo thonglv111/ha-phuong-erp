@@ -162,6 +162,7 @@ export const hopThuApi = {
     })}`),
   dem: (token: string) => goi<DemHopThu>(token, `${P}/dem`),
   daDoc: (token: string, ids: string[]) => goi<void>(token, `${P}/da-doc`, { ids }),
+  chuaDoc: (token: string, ids: string[]) => goi<void>(token, `${P}/chua-doc`, { ids }),
   daDocNgay: (token: string, day: string) => goi<void>(token, `${P}/da-doc-ngay`, { day }),
   /** Ẩn tin với riêng người bấm. */
   xoa: (token: string, ids: string[]) => goi<void>(token, `${P}/xoa`, { ids }),
