@@ -139,11 +139,6 @@ export function nguonSanXuat(r: StockRequest): "gia_cong" | "kcs" | null {
   return tuKcs(r) ? "kcs" : null;
 }
 
-/** Số các đơn của đề nghị giao: mỗi đơn một thẻ (đề nghị của phiếu giao hàng gộp nhiều đơn). */
-function TheDon({ ds }: { ds?: string[] }) {
-  return <>{ds?.map((so) => <span key={so} className="kna-tag kna-tag--ma">{so}</span>)}</>;
-}
-
 /** Ô "Nguồn" ở danh sách: đơn mua + đợt, KCS + lệnh, điều chuyển từ kho nào, giao hàng (lượt xe +
  *  đơn), hoặc lệnh SX. */
 export function NguonA({ r }: { r: StockRequest }) {
@@ -169,7 +164,7 @@ export function NguonA({ r }: { r: StockRequest }) {
     return (
       <span className="kna-nguon">
         <span className="kna-tag">Đơn bán</span>
-        <TheDon ds={r.giao_don_mas} />
+        {r.giao_don_ma && <span className="kna-tag kna-tag--ma">{r.giao_don_ma}</span>}
       </span>
     );
   }
@@ -177,10 +172,10 @@ export function NguonA({ r }: { r: StockRequest }) {
     // Giao hàng lập (12/10/2026): mã lượt cho kho biết các phiếu lên CÙNG một xe; chuyến cũ ngoài
     // lượt thì lùi về mã yêu cầu giao. Rê chuột thấy đủ cả hai mã.
     return (
-      <span className="kna-nguon" title={[r.giao_luot_ma, r.giao_yeu_cau_ma, ...(r.giao_don_mas ?? [])].filter(Boolean).join("\n")}>
+      <span className="kna-nguon" title={[r.giao_luot_ma, r.giao_yeu_cau_ma, r.giao_don_ma].filter(Boolean).join("\n")}>
         <span className="kna-tag">Giao hàng</span>
         <span>{r.giao_luot_ma ?? r.giao_yeu_cau_ma}</span>
-        <TheDon ds={r.giao_don_mas} />
+        {r.giao_don_ma && <span className="kna-tag kna-tag--ma">{r.giao_don_ma}</span>}
       </span>
     );
   }
@@ -214,7 +209,7 @@ export function TheGiaoHang({ r }: { r: StockRequest }) {
         <div className="kna-the__than">
           <KvA dong={[
             ["Khách hàng", r.giao_khach_ten ?? "—"],
-            r.giao_don_mas?.length ? ["Đơn bán", <TheDon ds={r.giao_don_mas} />] : null,
+            r.giao_don_ma ? ["Đơn bán", <span className="kna-tag kna-tag--ma">{r.giao_don_ma}</span>] : null,
           ]} />
         </div>
       </TheA>
@@ -225,7 +220,7 @@ export function TheGiaoHang({ r }: { r: StockRequest }) {
       <div className="kna-the__than">
         <KvA dong={[
           ["Khách hàng", r.giao_khach_ten ?? "—"],
-          r.giao_don_mas?.length ? ["Đơn bán", <TheDon ds={r.giao_don_mas} />] : null,
+          r.giao_don_ma ? ["Đơn bán", <span className="kna-tag kna-tag--ma">{r.giao_don_ma}</span>] : null,
           ["Yêu cầu giao", r.giao_yeu_cau_ma],
           r.giao_luot_ma ? ["Lượt xe", r.giao_luot_ma] : null,
           ["Xe", r.giao_xe_bien_so ?? <span className="kna-mo">Chưa gán xe</span>],

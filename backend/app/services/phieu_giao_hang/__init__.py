@@ -62,17 +62,6 @@ class PhieuGiaoHangService:
         self.repo = PhieuGiaoHangRepository(db)
         self.orders = delivery.orders
 
-    def len_xe(self, id, *, dong_id: int, len_xe: bool, actor, scope) -> None:
-        """Tick một món đã lên xe. Không đổi nội dung phiếu nên không nhảy bản sửa."""
-        p = self._phieu(id, actor=actor, scope=scope, khoa=True)
-        if p.trang_thai == PGH_DA_HUY:
-            raise PhieuGiaoHangError("Phiếu đã hủy.")
-        d = next((x for x in p.dong if x.id == dong_id), None)
-        if d is None:
-            raise PhieuGiaoHangNotFound("Không tìm thấy dòng hàng trên phiếu")
-        d.gio_len_xe = datetime.now(timezone.utc) if len_xe else None
-        self.db.flush()
-
     # ===================================================================== Đọc để lập phiếu
     def don_lay_duoc(self, *, actor, scope, khach_id=None, q=None, trang=1) -> dict:
         orders = self.orders.da_chot_trong_pham_vi(scope=scope, actor=actor, khach_id=khach_id, q=q)
@@ -532,8 +521,7 @@ class PhieuGiaoHangService:
             c = cum[d.order_id].get(d.order_line_id)
             ra = {"id": d.id, "order_id": d.order_id, "order_no": order.order_no,
                   "order_line_id": d.order_line_id, "ten": c.ten if c else "",
-                  "dvt": _dvt(c) if c else None, "so_luong": d.so_luong,
-                  "gio_len_xe": d.gio_len_xe}
+                  "dvt": _dvt(c) if c else None, "so_luong": d.so_luong}
             if xem_tien and c:
                 thanh_tien = round(_thanh_tien_cum(c) * d.so_luong / c.so_luong) if c.so_luong else 0
                 ra.update(don_gia=_don_gia(c), thanh_tien=thanh_tien)
@@ -548,7 +536,7 @@ class PhieuGiaoHangService:
             ra["tam_tinh"] = tong
         from .doc import PhieuGiaoHangDocService
 
-        return PhieuGiaoHangDocService(self).them_vao_chi_tiet(ra, p, hom_nay=hom_nay_vn(), xem_tien=xem_tien)
+        return PhieuGiaoHangDocService(self).them_vao_chi_tiet(ra, p, hom_nay=hom_nay_vn())
 
     def _ten_khach(self, khach_id) -> str | None:
         kh = self.db.get(Customer, khach_id) if khach_id else None

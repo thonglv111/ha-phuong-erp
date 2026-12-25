@@ -10,7 +10,6 @@ from datetime import datetime
 from io import BytesIO
 
 from ...models.customer import Customer
-from ...models.order import SOURCE_THUONG_MAI
 from ...models.phieu_giao_hang import (
     PGH_BI_TRA_LAI, PGH_CHO_DUYET, PGH_DA_GUI_KHO, PGH_DA_HUY, PGH_NHAP,
 )
@@ -69,11 +68,11 @@ class PhieuGiaoHangDocService:
         khach = self.repo.ten_khach(p.customer_id for p in phieu)
         kho = self.repo.ten_kho(p.kho_id for p in phieu)
         nguoi = self.repo.ten_nguoi(p.nguoi_lap_id for p in phieu)
-        don: dict[int, dict[int, tuple]] = {}
+        don: dict[int, dict[int, str]] = {}
         tien: dict[int, int] = {}
         cum: dict[int, dict] = {}
         for pid, oid, lid, so_luong, order in self.repo.dong_va_don([p.id for p in phieu]):
-            don.setdefault(pid, {})[oid] = (order.order_no, order.source_type == SOURCE_THUONG_MAI)
+            don.setdefault(pid, {})[oid] = order.order_no
             if xem_tien:
                 if oid not in cum:
                     cum[oid] = {c.dong_dau.id: c for c in cum_ban(order)}
@@ -84,8 +83,7 @@ class PhieuGiaoHangDocService:
                  "kho_id": p.kho_id, "kho_ten": kho.get(p.kho_id), "ngay_giao": p.ngay_giao,
                  "trang_thai": p.trang_thai, "nguoi_lap_id": p.nguoi_lap_id,
                  "nguoi_lap_ten": nguoi.get(p.nguoi_lap_id),
-                 "nguoi_nhan": p.nguoi_nhan, "sdt_nguoi_nhan": p.sdt_nguoi_nhan,
-                 "orders": [{"id": i, "no": no, "thuong_mai": tm} for i, (no, tm) in don.get(p.id, {}).items()],
+                 "orders": [{"id": i, "no": no} for i, no in don.get(p.id, {}).items()],
                  **_so_hien(p, *so, hom_nay=loc.hom_nay)}
             if xem_tien:
                 d["tam_tinh"] = tien.get(p.id, 0)
@@ -129,12 +127,8 @@ class PhieuGiaoHangDocService:
         return ra.getvalue()
 
     # ===================================================================== Một phiếu
-    def bo_loc(self, *, actor, scope) -> dict:
-        ra = self.repo.bo_loc(nguoi_xem=actor.id, dk_don=self._pham_vi(actor, scope))
-        return {k: [{"id": i, "ten": ten} for i, ten in v] for k, v in ra.items()}
-
-    def them_vao_chi_tiet(self, ra: dict, p, *, hom_nay, xem_tien: bool) -> dict:
-        """Trạng thái hiện, các đơn, lý do đơn nào chưa ghi hóa đơn được, số của từng dòng và dải tổng quan."""
+    def them_vao_chi_tiet(self, ra: dict, p, *, hom_nay) -> dict:
+        """Trạng thái hiện, các đơn và lý do đơn nào chưa ghi hóa đơn được."""
         so = self.repo.so_cua(p.id)
         ra.update(_so_hien(p, *so, hom_nay=hom_nay))
         chuyen = {t.request.order_id: t for t in self.repo.chuyen_cua_phieu(p.id)}
@@ -142,56 +136,8 @@ class PhieuGiaoHangDocService:
         don: dict[int, str] = {}
         for d in ra["dong"]:
             don.setdefault(d["order_id"], d["order_no"])
-        orders = {i: self.orders.get_by_id(i) for i in don}
-        ra["orders"] = [{"id": i, "no": no, "thuong_mai": orders[i].source_type == SOURCE_THUONG_MAI,
-                         "chua_ghi_duoc_vi": _chua_ghi_vi(p, chuyen.get(i), luot.get(i))}
+        ra["orders"] = [{"id": i, "no": no, "chua_ghi_duoc_vi": _chua_ghi_vi(p, chuyen.get(i), luot.get(i))}
                         for i, no in don.items()]
-        kh = self.db.get(Customer, p.customer_id) if p.customer_id else None
-        ra.update(khach_ma_so_thue=getattr(kh, "tax_code", None), khach_dia_chi=getattr(kh, "address", None))
-
-        kho = so_kho(self.svc.repo.de_nghi_cua_phieu(p.id))
-        phieu_kho = self.repo.so_kho(p.id)
-        ten_lo = self.repo.ma_lo(ln.lot_id for _v, ln, _loai, _d in phieu_kho)
-        lo: dict[int, list[str]] = {}
-        for _v, ln, loai, dong_id in phieu_kho:
-            ma = ten_lo.get(ln.lot_id)
-            if loai == "XUAT" and ma and ma not in lo.setdefault(dong_id, []):
-                lo[dong_id].append(ma)
-        hd = self.repo.dong_hoa_don(p.id)
-        da_ghi: dict[tuple[int, int], int] = {}
-        for _id, _ma, oid, lid, qty, _tien in hd:
-            da_ghi[(oid, lid)] = da_ghi.get((oid, lid), 0) + int(qty)
-        for d in ra["dong"]:
-            s = kho.get(d["id"])
-            d.update(lo=lo.get(d["id"], []), so_xuat=s.ra if s else 0,
-                     so_giao=_khach_nhan(d["order_line_id"], chuyen.get(d["order_id"]), luot.get(d["order_id"])),
-                     da_ghi=da_ghi.get((d["order_id"], d["order_line_id"]), 0))
-        ra["tong_quan"] = self._tong_quan(p, hd, orders, len(ra["dong"]), xem_tien=xem_tien)
-        return ra
-
-    def _tong_quan(self, p, hd: list, orders: dict, so_mat_hang: int, *, xem_tien: bool) -> dict:
-        chung_tu = {i: ma for i, ma, *_ in hd}
-        hoa_don = {"chung_tu": [{"id": i, "ma": ma} for i, ma in chung_tu.items()]}
-        ra = {"so_mat_hang": so_mat_hang, "hoa_don": hoa_don}
-        if not xem_tien:
-            return ra
-        from ...repositories.hoa_don_ban_repo import HoaDonBanRepository
-        from ..hoa_don_ban.ghi import HoaDonBanService
-        from ..hoa_don_ban.hang_cho import luot_chua_ghi_cua_don
-
-        hdrepo = HoaDonBanRepository(self.db)
-        cua_phieu = {("trip", t.id) for t in self.repo.chuyen_cua_phieu(p.id)}
-        cua_phieu |= {("tm", x.id) for x in self.repo.luot_cua_phieu(p.id)}
-        # Cùng phép tính với màn ghi hóa đơn: phần chưa ghi của đúng các lần giao trên phiếu.
-        hoa_don["tien_da_ghi"] = sum(int(x[5]) for x in hd)
-        hoa_don["tien_con_lai"] = sum(
-            l["gia_tri_con"] for o in orders.values() for l in luot_chua_ghi_cua_don(hdrepo, o)
-            if (l["kind_luot"], l["luot_id"]) in cua_phieu)
-        ds = self.repo.hoa_don(chung_tu)
-        cong_no = HoaDonBanService(hdrepo, AuditLogRepository(self.db))._cong_no_nhieu(ds)
-        # Tiền thu đi theo CHỨNG TỪ (một hóa đơn có thể gộp hàng của nhiều phiếu) nên ghi kèm tổng chứng từ.
-        ra["thu"] = {"da_thu": sum(int(r["received_amount"]) for d in cong_no.values() for r in d.values()),
-                     "tong": sum(int(x.amount_vnd or 0) for x in ds)}
         return ra
 
     def so_kho(self, phieu_id: int, *, actor, scope) -> list[dict]:
@@ -263,7 +209,7 @@ class PhieuGiaoHangDocService:
             order_no, mo_ta, dvt, c = ten[d.id]
             s = so.get(d.id)
             xuat = s.ra if s else 0.0
-            nhan = _khach_nhan(d.order_line_id, chuyen.get(d.order_id), luot.get(d.order_id))
+            nhan = _khach_nhan(d, chuyen.get(d.order_id), luot.get(d.order_id))
             if nhan is None:
                 nhan = (s.ra - s.tra) if s else 0.0
             loai, hang_id = hang.get(d.id, (None, None))
@@ -306,12 +252,12 @@ def _khong_mui(luc: datetime | None) -> datetime:
     return luc.replace(tzinfo=None) if luc else datetime.min
 
 
-def _khach_nhan(order_line_id: int, chuyen, luot) -> float | None:
+def _khach_nhan(d, chuyen, luot) -> float | None:
     """Số khách thực nhận đã chốt ở chuyến / lượt; None nếu đơn chưa chốt."""
     if chuyen is not None and chuyen.trang_thai in _DA_CHOT:
-        return next((float(ln.qty_giao) for ln in chuyen.lines if ln.order_line_id == order_line_id), None)
+        return next((float(ln.qty_giao) for ln in chuyen.lines if ln.order_line_id == d.order_line_id), None)
     if luot is not None and luot.trang_thai == "da_xuat":
-        return next((float(ln.qty_thuc or 0) for ln in luot.dong if ln.order_line_id == order_line_id), None)
+        return next((float(ln.qty_thuc or 0) for ln in luot.dong if ln.order_line_id == d.order_line_id), None)
     return None
 
 

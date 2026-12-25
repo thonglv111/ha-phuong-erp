@@ -229,7 +229,7 @@ class StockRequestOut(BaseModel):
     delivery_trip_id: int | None = None
     giao_luot_ma: str | None = None
     giao_yeu_cau_ma: str | None = None
-    giao_don_mas: list[str] = []
+    giao_don_ma: str | None = None
     #: Khối "Giao hàng" ở ngăn đề nghị (12/10/2026): khách, xe và tài xế TỚI LẤY hàng.
     giao_khach_ten: str | None = None
     giao_xe_bien_so: str | None = None

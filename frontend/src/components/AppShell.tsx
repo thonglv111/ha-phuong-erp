@@ -63,8 +63,6 @@ const DonHangBanPage = lazy(() => import("../pages/DonHangBanPage").then((m) => 
 const BaoCaoKinhDoanhPage = lazy(() =>
   import("../pages/bao-cao-kinh-doanh/BaoCaoKinhDoanhPage").then((m) => ({ default: m.BaoCaoKinhDoanhPage })));
 const GiaoHangPage = lazy(() => import("../pages/giao-hang/giao-hang"));
-const PhieuGiaoHangPage = lazy(() =>
-  import("../pages/giao-hang/phieu-giao-hang/PhieuGiaoHangPage").then((m) => ({ default: m.PhieuGiaoHangPage })));
 const KeHoachSXPage = lazy(() => import("../pages/KeHoachSXPage").then((m) => ({ default: m.KeHoachSXPage })));
 const LenhSanXuatPage = lazy(() => import("../pages/LenhSanXuatPage").then((m) => ({ default: m.LenhSanXuatPage })));
 const TheoDoiSanXuatPage = lazy(() =>
@@ -1049,15 +1047,24 @@ export function AppShell() {
     ) {
       napBadge("tat_ca", reloadBadges);
     } else if (e.type === "adjust_decision") {
-      // Tin nổi đã có từ quy trình duyệt; sự kiện này chỉ còn để danh sách và lịch công tự nạp lại.
+      // NV gửi yêu cầu chỉnh công nhận quyết định (E7, 08/09/2026) — không phải F5 mới biết bị từ chối.
+      pushToast(
+        e.decision === "approved"
+          ? `✓ Yêu cầu chỉnh công ngày ${e.code ?? ""} đã được duyệt`
+          : `✕ Yêu cầu chỉnh công ngày ${e.code ?? ""} bị từ chối — xem lý do ở Chấm công`,
+        e.decision === "approved" ? "ok" : "warn",
+      );
       napBadge("tat_ca", reloadBadges);
     } else if (e.type === "device_decision") {
-      // Duyệt và từ chối đã có tin của quy trình duyệt; thu hồi không qua quy trình nên báo ở đây.
-      // Lý do từ chối nằm ở dòng Máy chấm công, dòng đó tự nạp lại theo eventTick.
-      if (e.decision === "revoked") {
-        const ghiChu = e.note?.trim();
-        pushToast(`✕ Máy chấm công đã bị thu hồi${ghiChu ? `: ${ghiChu}` : ""}`, "warn");
-      }
+      // Máy chấm công của chính mình vừa được duyệt / từ chối / thu hồi (04/12/2026). Lý do từ chối nằm ở
+      // dòng Máy chấm công — màn "Chấm công của tôi" tự nạp lại theo eventTick.
+      const ghiChu = e.note?.trim();
+      pushToast(
+        e.decision === "approved"
+          ? "✓ Máy chấm công đã được duyệt"
+          : `✕ Máy chấm công ${e.decision === "rejected" ? "bị từ chối" : "đã bị thu hồi"}${ghiChu ? `: ${ghiChu}` : ""}`,
+        e.decision === "approved" ? "ok" : "warn",
+      );
       napBadge("tat_ca", reloadBadges);
     } else if (e.type === "attendance_day_revoked" || e.type === "attendance_day_restored") {
       // Ngày công của chính mình bị thu hồi / được khôi phục (08/12/2026): màn Chấm công tự nạp lại theo eventTick.
@@ -1649,8 +1656,6 @@ export function AppShell() {
         );
       case "bao-cao-kinh-doanh":
         return <BaoCaoKinhDoanhPage />;
-      case "phieu-giao-hang":
-        return <PhieuGiaoHangPage navigate={navigate} eventTick={tickCua("giao_hang", "ban_hang", "kho", "mua_ke_toan")} />;
       case "giao-hang":
         // `eventTick` tăng mỗi sự kiện SSE ⇒ bảng chuyến tự tươi, không phải F5.
         return <GiaoHangPage eventTick={tickCua("giao_hang", "ban_hang")} />;

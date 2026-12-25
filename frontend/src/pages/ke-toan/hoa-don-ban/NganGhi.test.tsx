@@ -27,7 +27,7 @@ describe("NganGhi", () => {
   it("chọn khách là có hàng của mọi lượt đã tích sẵn; để trống số hóa đơn thì có câu bán không hóa đơn", async () => {
     render(<NganGhi khachSan={KHACH} onDong={() => {}} onDaGhi={() => {}} />);
     const o = await screen.findByRole("checkbox", { name: "Lượt GH-0005" });
-    expect(goi.luotChuaGhi).toHaveBeenCalledWith("token-test", 12, undefined);
+    expect(goi.luotChuaGhi).toHaveBeenCalledWith("token-test", 12);
     expect(o).toBeChecked();
     expect(screen.getByRole("table", { name: "Dòng hàng của chứng từ" })).toHaveTextContent("Hộp carton 3 lớp");
     expect(screen.getByRole("note")).toHaveTextContent("bán không hóa đơn");

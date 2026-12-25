@@ -58,7 +58,7 @@ export default async ({ page: p, chup, khoanh, mo }) => {
     await nut(/Đề nghị tạm ứng/).first().click(); await cho();
     console.log(await hop.locator("input").evaluateAll((e) => e.map((x) => x.type + "=" + x.value)));
     const tien = hop.locator("input").filter({ visible: true }).nth(1); await tien.click(); await p.keyboard.press("Control+a"); await p.keyboard.type("2000000"); await hop.locator("input").filter({ visible: true }).nth(2).fill("Đóng học phí cho con"); await cho(300);
-    await khoanh([{ nhan: "Kỳ lương" }, { loc: tien }, { loc: hop.getByText(/đủ điều kiện/).first(), pad: 6 }, { loc: hop.getByRole("button", { name: "Gửi đề nghị" }) }]);
+    await khoanh([{ nhan: "Kỳ lương" }, { loc: tien }, { loc: hop.getByText(/đủ điều kiện/i).first(), pad: 6 }, { loc: hop.getByRole("button", { name: "Gửi đề nghị" }) }]);
     await chup("ns-08-tam-ung"); await gui("Gửi đề nghị"); await chup("ns-09-tam-ung-da-gui");
   }
   if (B === "doncho") {

@@ -6088,8 +6088,6 @@ export interface AttendanceNotify {
   unseen_shift_changes: number;
   /** Số máy chấm công đang chờ duyệt trong phạm vi người xem (0 nếu không có ô Duyệt). */
   may_cham_cho_duyet?: number;
-  /** Số yêu cầu chỉnh công đang chờ chính người này duyệt (cùng nguồn với Công việc). */
-  chinh_cong_cho_toi?: number;
 }
 
 // --- Nghỉ phép (leave) ---
@@ -7565,9 +7563,6 @@ export interface AdjustRequest {
   check_type: string;
   suggested_time: string | null;
   suggested_next_day?: boolean;
-  /** Giờ của lượt chấm bù đã ghi (chỉ có khi đọc một yêu cầu). */
-  logged_time?: string | null;
-  logged_next_day?: boolean;
   reason: string;
   fault_party: string | null;
   status: string;            // pending | approved | rejected | cancelled
@@ -10583,7 +10578,7 @@ export interface StockRequest {
   delivery_trip_id?: number | null;
   giao_luot_ma?: string | null;
   giao_yeu_cau_ma?: string | null;
-  giao_don_mas?: string[];
+  giao_don_ma?: string | null;
   /** Khối "Giao hàng" ở ngăn đề nghị bên kho: khách, xe, tài xế tới lấy hàng. */
   giao_khach_ten?: string | null;
   giao_xe_bien_so?: string | null;
@@ -12821,7 +12816,7 @@ export interface NoiQuyRecord {
 /** Gọi một endpoint trả nhị phân, tự làm mới token khi 401. Tách khỏi `blobUrl` để chỗ cần ĐỌC
  *  THÊM header của response (vd. `blobUrlComTen` đọc `Content-Disposition`) không phải chép lại
  *  logic retry 401 lần thứ hai. */
-export async function fetchNhiPhan(path: string, token: string): Promise<Response> {
+async function fetchNhiPhan(path: string, token: string): Promise<Response> {
   const doFetch = (bearer: string) =>
     fetch(`${BASE_URL}${path}`, {
       credentials: "include",
