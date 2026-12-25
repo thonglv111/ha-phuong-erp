@@ -88,4 +88,6 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
 - Gỡ dữ liệu giả `frontend/src/pages/quy-trinh-duyet/__thu__/` và cờ `VITE_DUYET_THU`.
 - Các gói D, E, F: mỗi loại chứng từ tự viết `doc_dong` không khóa, `khoa_nhieu` và `doc_nhieu` đọc theo lô, khai `trang_thai()` để tab Trạng thái không trống.
 - Tài liệu hướng dẫn của cả hai bản sửa cùng lượt với chức năng.
+- 25/12, chủ hỏi: "tài liệu phần chấm công sao không liên quan gì với khuôn mặt vậy hả". Cuốn Nhân sự và lương chỉ có hai câu, phần đủ nằm ở cuốn Cấu
+  hình mục `nhan-su-anh-cham-cong`. Đã đề xuất thêm cho nhân viên (cách chụp) và cho Nhân sự (lọc, so ảnh, thu hồi) kèm ảnh; chờ chủ gật rồi mới sửa.
 - Chờ chủ cho phép: đẩy lên, kể cả bản sửa CI `dec7a228` của Hà Phương; bật ô Xuất hàng cho vai Trợ lý trên bản thử.
