@@ -18,12 +18,12 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | 2 | Bước duyệt chọn được theo vai, và thiết lập được tổ trưởng chỉ duyệt tổ mình | A, B | Tự bấm 25/12: đạt | |
 | 3 | Hộp thư: một chỗ nhận mọi thông báo | C | | |
 | 4 | Công việc, tab Duyệt: một chỗ duyệt mọi loại đơn | C | | |
-| 5 | Công việc, Việc của tôi và việc theo vai làm cho xong hết, rồi ẩn phần Trưởng phòng chia việc | I, J | | |
+| 5 | Công việc, Việc của tôi và việc theo vai làm cho xong hết, rồi ẩn phần Trưởng phòng chia việc | I, J | Tự bấm tới 26/12: tám khâu đạt, phần chia việc đã ẩn; còn Lập phiếu chi, Lập phiếu giao hàng | |
 | 6 | Tab Quy trình trong ngăn chứng từ | K | | |
 | 7 | Không có tab Chứng từ và tab Bình luận | K, G | | |
 | 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | | Tự bấm 26/12: gửi và trả lại Báo giá đạt; còn Đơn mua hàng |
 | 9 | Bỏ màn Đơn mua hàng ở phân hệ Kế toán | D | | |
-| 10 | Nghỉ phép, xin hủy phép, tăng ca, đi muộn về sớm, chỉnh công, máy chấm công, hồ sơ, tạm ứng nối vào quy trình duyệt | E, F | Tự bấm 25/12: tạm ứng đạt (tự gửi, lập hộ, từ chối); còn sửa tên phiếu Lương đợt 1 | |
+| 10 | Nghỉ phép, xin hủy phép, tăng ca, đi muộn về sớm, chỉnh công, máy chấm công, hồ sơ, tạm ứng nối vào quy trình duyệt | E, F | Tự bấm 25/12 và 26/12: tạm ứng, lương đợt 1 đạt; còn tự bấm lại các loại đơn khác | |
 | 11 | Phiếu giao hàng là module riêng, gộp nhiều đơn cùng khách | G | | |
 | 12 | Lập hóa đơn từ phiếu giao hàng | G | | |
 | 13 | In từ phiếu giao hàng, chọn một trong hai mẫu | G | | |
