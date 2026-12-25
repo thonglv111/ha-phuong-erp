@@ -72,12 +72,15 @@ function O({ nhan, batBuoc, children }: { nhan: string; batBuoc?: boolean; child
   );
 }
 
-export function NganLapPhieu({ id, donId, navigate, onDong, onXong }: {
+export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, onXong }: {
   /** null = phiếu mới. */
   id: number | null;
   /** Phiếu mới mở từ ngăn đơn bán: khách và hàng của đơn này có sẵn. */
   donId?: number;
   navigate?: NavigateFn;
+  /** Mở từ việc được giao: dải việc ở đầu ngăn, nút Trả lại việc ở chân. */
+  dauViec?: ReactNode;
+  traViec?: ReactNode;
   onDong: () => void;
   /** Đã lưu hoặc xác nhận xong: trang nạp lại bảng và mở phiếu. */
   onXong: (id: number) => void;
@@ -369,8 +372,10 @@ export function NganLapPhieu({ id, donId, navigate, onDong, onXong }: {
         chanDong={() => doi}
         cauHoiBo="Bỏ nội dung đang nhập?"
         rong={{ khoa: "pgh-lap-rong", macDinh: 1280 }}
+        canhBao={dauViec}
         chan={dangTai || loiTai ? undefined : (
           <>
+            {traViec}
             <span className="kt-ngan__xt" />
             <NutBo />
             <button type="button" className="lds-btn" onClick={() => void gui(false)} disabled={!coDong || dangGui}>

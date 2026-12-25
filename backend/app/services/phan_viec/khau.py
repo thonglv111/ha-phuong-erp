@@ -11,7 +11,7 @@ việc không đổi.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import SimpleNamespace
 
 from sqlalchemy.orm import Session
@@ -38,6 +38,9 @@ class ConLai:
     da: dict[int, float] | None = None
     #: `{id dòng nguồn: đơn vị tính}`.
     dvt: dict[int, str] = field(default_factory=dict)
+    #: Còn việc nhưng chưa làm được (đơn còn phải giao mà kho chưa có hàng): chưa sinh việc mới, việc đang mở
+    #: giữ nguyên chứ không tính là xong.
+    cho_hang: bool = False
 
 
 DoConLai = Callable[[Session, Sequence[int]], dict[int, ConLai]]
@@ -173,21 +176,30 @@ def _quyen_lam_lenh(db: Session, ds: Sequence[PhanViec]) -> dict[int, tuple[str,
 
 
 def _phieu_giao(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
-    """`DeliveryService.con_phai_giao`: đặt trừ đã giao trừ đang giữ bởi yêu cầu giao đã lập."""
-    from ...repositories.delivery_repo import DeliveryRepository
-    from ...repositories.order_repo import OrderRepository
-    from ..delivery_service import DeliveryService
+    """Đúng số màn lập phiếu giao đang bày (`hang_de_giao`): đặt trừ đã giao trừ đang giữ cho phiếu đã gửi
+    kho hay đang chờ duyệt. Kho chưa có món nào thì `cho_hang`."""
+    from ...routers.phieu_giao_hang import get_service
 
-    svc = DeliveryService(DeliveryRepository(db), OrderRepository(db), None, None, None)
-    ra, da, dvt = {}, {}, {}
-    for o in PhanViecRepository(db).don_ban(ids):
-        if o.status != STATUS_ORDERED:
-            continue
-        con = svc.con_phai_giao(o.id)
-        ra[o.id] = {lid: so for lid, so in con.items() if so > 0}
-        da[o.id] = {ln.id: max(ln.qty - con.get(ln.id, 0), 0) for ln in o.lines}
-        dvt[o.id] = {ln.id: ln.don_vi_tinh for ln in o.lines}
-    return _theo_dong(ids, ra, da=da, dvt=dvt)
+    don = [o for o in PhanViecRepository(db).don_ban(ids) if o.status == STATUS_ORDERED]
+    hang = get_service(db).hang_de_giao(don)
+    dong = {o: {c["order_line_id"]: c["con_phai_giao"] for c in ds if c["con_phai_giao"] > 0}
+            for o, ds in hang.items()}
+    da = {o: {c["order_line_id"]: c["da_giao"] for c in ds} for o, ds in hang.items()}
+    dvt = {o: {c["order_line_id"]: c["dvt"] for c in ds} for o, ds in hang.items()}
+    ra = _theo_dong(ids, dong, da=da, dvt=dvt)
+    for o, ds in hang.items():
+        if ra[o].con > 0 and not any(c["giao_duoc"] > 0 for c in ds):
+            ra[o] = replace(ra[o], cho_hang=True)
+    return ra
+
+
+def _thieu_xem_don_giao(db: Session, user, authz, ds: Sequence[PhanViec]) -> dict[int, list[str]]:
+    """Màn lập phiếu giao chỉ mở đơn nằm trong phạm vi Phiếu giao hàng của người làm."""
+    from ...repositories.order_repo import OrderRepository
+
+    pham_vi = authz.scope_for(user, "phieu_giao_hang") or "own"
+    duoc = OrderRepository(db).id_trong_pham_vi([v.nguon_id for v in ds], scope=pham_vi, actor=user)
+    return {v.id: ["Xem đơn này ở Phiếu giao hàng"] for v in ds if v.nguon_id not in duoc}
 
 
 def _hoa_don_ban(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
@@ -462,11 +474,10 @@ KHAU: tuple[Khau, ...] = (
          tach_dong=True, nguoi_theo_dong=_nguoi_lam_lenh, ghi_nguoi=_ghi_nguoi_lam_lenh,
          xong_boi_nguoi_bam=True, bao_sau=True, quyen_lap=("read",), quyen_theo_viec=_quyen_lam_lenh,
          quyen_vai=("read", "create", "update", "reassign"), canh_bao_vai="cannotDoOrder"),
-    # Gói G: Phiếu giao hàng thành phân hệ riêng thì đổi `module_dich` của khâu này sang module mới.
-    # `giao_hang` đang tắt ở cả hai bản nên hiện khâu này không sinh việc trên máy thật.
-    Khau("lap_phieu_giao", "Lập phiếu giao hàng", "don_hang_ban", "phieu_giao_hang", "giao_hang", _phieu_giao,
-         khi="Khi đơn bán đã chốt còn hàng chưa giao",
-         tach_dong=True),
+    Khau("lap_phieu_giao", "Lập phiếu giao hàng", "don_hang_ban", "phieu_giao_hang", "phieu_giao_hang",
+         _phieu_giao, khi="Khi đơn bán đã chốt còn hàng chưa giao và kho đã có hàng",
+         tach_dong=True, quyen_lap=("read", "create"), thieu_them=_thieu_xem_don_giao,
+         quyen_vai=("read", "create"), canh_bao_vai="cannotDeliver"),
     Khau("lap_hoa_don_ban", "Lập hóa đơn bán", "don_hang_ban", "hoa_don_ban", "hoa_don_ban", _hoa_don_ban,
          khi="Khi khách đã nhận hàng còn phần chưa ghi hóa đơn",
          co_tien=True, quyen_lap=("read", "create")),

@@ -16,6 +16,8 @@ import { useKyKeToan } from "../../ke-toan/shared/kyKeToan";
 import { useTimTre, useTrangTheoKhoa } from "../../ke-toan/shared/trangPhieu";
 import { docThamSoMan, useDongBoUrl } from "../../ke-toan/shared/urlMan";
 import { ThanhLoc } from "../../thanh-loc/ThanhLoc";
+import { DaiViec, NutTraViec, useViecTrenPhieu } from "../../../components/phan-viec/DaiViec";
+import { nhacHopThu } from "../../../lib/demHopThu";
 import { BangPhieu, COT_PGH } from "./BangPhieu";
 import {
   LOC_TRONG, MAN, MOC, NHAN_TAB, dieuKienPhieu, locLenUrl, locTuUrl, soDieuKien, thamSoLoc, type LocPhieuGiao,
@@ -29,15 +31,18 @@ import "./phieu-giao.css";
 
 const PAGE_SIZE = 25;
 
-export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, navSeq }: {
+export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, navSeq, viecId }: {
   navigate?: NavigateFn;
   eventTick?: number;
   /** Ngăn đơn bán bấm sang: mở đúng phiếu, hoặc mở phiếu mới với đơn chọn sẵn. */
   moPhieu?: number;
   lapTuDon?: number;
   navSeq?: number;
+  /** Mở từ việc được giao: form lập có dải việc và nút Trả lại việc. */
+  viecId?: number | null;
 }) {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const viec = useViecTrenPhieu(token, MAN, viecId);
   const can = useCan();
   const coTien = can("phieu_giao_hang", "view_cost");
   const dienThoai = useLaDienThoai();
@@ -63,6 +68,14 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, 
     if (moPhieu != null) setMo(moPhieu);
     if (lapTuDon != null) setLap({ id: null, donId: lapTuDon });
   }, [moPhieu, lapTuDon, navSeq]);
+  // Tải lại trang giữa chừng: địa chỉ còn mã việc thì mở lại phiếu mới của đơn đó.
+  const nguonViec = viec.du?.item.status === "assigned" ? viec.du.item.source : null;
+  const daMoViec = useRef(false);
+  useEffect(() => {
+    if (!nguonViec || daMoViec.current) return;
+    daMoViec.current = true;
+    if (nguonViec.type === "don_hang_ban") setLap((cu) => cu ?? { id: null, donId: nguonViec.id });
+  }, [nguonViec]);
   // Phiếu đã tick để xuất. Giữ qua các trang; đổi bộ lọc thì bỏ, không để phiếu đang khuất còn được tick.
   const [chon, setChon] = useState<ReadonlySet<number>>(new Set());
   const khoaLoc = JSON.stringify([loc.tab, loc.da_huy, loc.khach, loc.kho, loc.lap, loc.tt, timTre, ky]);
@@ -221,8 +234,17 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, 
           }} />
       )}
       {lap && (
-        <NganLapPhieu id={lap.id} donId={lap.donId} navigate={navigate} onDong={() => setLap(null)}
+        <NganLapPhieu id={lap.id} donId={lap.donId} navigate={navigate}
+          dauViec={viec.viecId && lap.id == null
+            ? <DaiViec viec={viec} toiId={user?.id ?? null} onMo={navigate} /> : undefined}
+          traViec={viec.viecId && lap.id == null && token
+            ? <NutTraViec token={token} viec={viec} onXong={() => { viec.bo(); setLap(null); }} /> : undefined}
+          onDong={() => { viec.bo(); setLap(null); }}
           onXong={(id) => {
+            if (viec.viecId) {
+              nhacHopThu();
+              viec.bo();
+            }
             setLap(null);
             setMo(id);
             load();

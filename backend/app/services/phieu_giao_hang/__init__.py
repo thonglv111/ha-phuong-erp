@@ -162,6 +162,10 @@ class PhieuGiaoHangService:
                 ra.append(dong)
         return ra
 
+    def hang_de_giao(self, orders: list[Order]) -> dict[int, list[dict]]:
+        """Số còn phải giao và giao được của từng đơn (mọi kho), cho khâu phân việc."""
+        return self._hang(orders, kho_id=None)
+
     def _hang(self, orders: list[Order], *, kho_id) -> dict[int, list[dict]]:
         """`{order_id: [cụm]}` — đặt, đã giao, còn phải giao, giao được, tồn. Đơn sản xuất đọc đúng
         luật của màn đơn (`nguon_giao_theo_cum_nhieu`)."""

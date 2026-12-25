@@ -24,6 +24,7 @@ from app.repositories.user_repo import UserRepository
 from app.services.phan_viec import may
 from app.services.phan_viec.khau import khau_theo_khoa
 from tests.giao_hang_fixtures import giao_het
+from tests.test_giao_hang_api import _nap_ton
 from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 from tests.test_hoa_don_mua_api import _dot_1000, _hang, _tao
 from tests.test_payables_api import (
@@ -65,6 +66,12 @@ def _mot(khau: str, nguon_id: int) -> PhanViec:
     ds = _viec(khau, nguon_id)
     assert len(ds) == 1, ds
     return ds[0]
+
+
+def _co_hang(don: int) -> None:
+    """Kho thành phẩm đủ giao đơn (khâu Lập phiếu giao chỉ sinh việc khi có hàng) rồi đụng đơn để đo lại."""
+    _nap_ton(don)
+    _sua(Order, don, delivery_contact_name="Co hang")
 
 
 def _sua(model, id: int, **cot) -> None:
@@ -120,6 +127,7 @@ def test_lap_phieu_giao_va_hoa_don_ban(client):
     _nhan("phieu_giao_hang", vai)
     _nhan("hoa_don_ban", vai)
     don, _ = _sales_order(total=1_000_000, suffix="MV-G")
+    _co_hang(don)
     assert _mot("lap_phieu_giao", don).trang_thai == VIEC_CHO
     assert _viec("lap_hoa_don_ban") == []
     with SessionLocal() as db:
@@ -418,6 +426,7 @@ def test_tach_dong_moi_phan_tu_xong(client):
         db.add(OrderLine(**cot))
         db.commit()
         d1, d2 = [ln.id for ln in db.get(Order, don).lines]
+    _co_hang(don)
     v = _mot("lap_phieu_giao", don)
     moi = _lam(may.chia_theo_mon, v.id, truong, [d2])
     ds = {x.id: x for x in _viec("lap_phieu_giao", don)}

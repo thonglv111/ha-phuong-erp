@@ -10,7 +10,7 @@ from app.db import SessionLocal
 from app.models.order import Order, OrderLine
 from app.models.phan_viec import PhanViec
 from tests.phan_viec.test_api_phan_viec import _ban, _get, _post, _quyen
-from tests.phan_viec.test_may_viec import _bao_gia, _dem_sql, _mot, _nhan, _sua
+from tests.phan_viec.test_may_viec import _bao_gia, _co_hang, _dem_sql, _mot, _nhan, _sua
 from tests.test_sales_invoices_api import _sales_order
 
 
@@ -91,6 +91,7 @@ def test_han_lay_theo_ngay_giao_cua_don_va_tim_khong_dau_theo_hang(client):
     _nhan("phieu_giao_hang", n["vai"])
     don = _don_hai_mon("BV-HAN")
     _sua(Order, don, delivery_committed_date=date(2020, 1, 1))
+    _co_hang(don)
     vai = _tabs(client, n["truong"])["units"][0]["id"]
     ra = _bang(client, n["truong"], view="unit", unitId=vai, overdue=True)
     dong = next(r for r in ra["rows"] if r["item"]["step"] == "lap_phieu_giao")
@@ -103,6 +104,7 @@ def test_chia_tung_mon_phan_con_lai_van_o_nguoi_cu_va_chung_mot_dong(client):
     _nhan("phieu_giao_hang", n["vai"])
     _quyen(n["vai"], "don_hang_ban", can_read=True)
     don = _don_hai_mon("BV-MON")
+    _co_hang(don)
     v = _mot("lap_phieu_giao", don)
     vai = _tabs(client, n["truong"])["units"][0]["id"]
     mon = _get(client, n["truong"], f"/items/{v.id}/lines")["lines"]

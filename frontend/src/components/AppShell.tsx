@@ -1660,7 +1660,8 @@ export function AppShell() {
         return <BaoCaoKinhDoanhPage />;
       case "phieu-giao-hang":
         return <PhieuGiaoHangPage navigate={navigate} eventTick={tickCua("giao_hang", "ban_hang", "kho", "mua_ke_toan")}
-          moPhieu={navParams?.openPhieuGiaoId} lapTuDon={navParams?.lapTuDon} navSeq={navParams?.navSeq} />;
+          moPhieu={navParams?.openPhieuGiaoId} lapTuDon={navParams?.lapTuDon} navSeq={navParams?.navSeq}
+          viecId={navParams?.workItem ?? null} />;
       case "giao-hang":
         // `eventTick` tăng mỗi sự kiện SSE ⇒ bảng chuyến tự tươi, không phải F5.
         return <GiaoHangPage eventTick={tickCua("giao_hang", "ban_hang")} />;

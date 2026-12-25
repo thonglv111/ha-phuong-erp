@@ -18,6 +18,7 @@ from ..models.customer import Customer
 from ..models.lsx import TT_CHO_BO_SUNG, TT_NHAP, Lsx
 from ..models.department import Department
 from ..models.order import STATUS_DRAFT, STATUS_ORDERED, Order, OrderLine
+from ..models.phieu_giao_hang import PGH_BI_TRA_LAI, PGH_NHAP, PhieuGiaoHang, PhieuGiaoHangDong
 from ..models.phan_viec import PhanViec, PhanViecDoLai, PhanViecKhau, PhanViecKhauBan, PhanViecNhan, PhanViecSo
 from ..models.purchase import (
     DPR_DONE, DPR_IN_PURCHASE, DPR_OPEN, DPR_PENDING_APPROVAL, PR_APPROVED, PR_CANCELLED, PR_PARTIALLY_RECEIVED, PR_PURCHASED,
@@ -329,7 +330,7 @@ class PhanViecRepository:
     def phieu_nhap(self, loai_dich: str, nguon_ids: Sequence[int]) -> dict[int, list[tuple]]:
         """`{id nguồn: [(id dòng nguồn hoặc None, id phiếu, số phiếu)]}`: phiếu đang lập dở, mới trước.
 
-        Loại không có bước nháp (đợt nhận hàng, hóa đơn bán và mua, phiếu giao) trả rỗng."""
+        Loại không có bước nháp (đợt nhận hàng, hóa đơn bán và mua) trả rỗng."""
         khong_dong = literal(None)
         if loai_dich == "don_hang_ban":
             q = (select(Order.quotation_id, khong_dong, Order.id, Order.order_no)
@@ -346,6 +347,12 @@ class PhanViecRepository:
                  .where(d.department_request_id.in_(nguon_ids),
                         PurchaseRequest.status.in_((PR_DRAFT, PR_REJECTED)))
                  .order_by(PurchaseRequest.id.desc()))
+        elif loai_dich == "phieu_giao_hang":
+            d = PhieuGiaoHangDong
+            q = (select(d.order_id, khong_dong, PhieuGiaoHang.id, PhieuGiaoHang.ma)
+                 .join(PhieuGiaoHang, PhieuGiaoHang.id == d.phieu_id)
+                 .where(d.order_id.in_(nguon_ids), PhieuGiaoHang.trang_thai.in_((PGH_NHAP, PGH_BI_TRA_LAI)))
+                 .distinct().order_by(PhieuGiaoHang.id.desc()))
         elif loai_dich == "phieu_kho":
             q = (select(StockVoucher.request_id, khong_dong, StockVoucher.id, StockVoucher.ma)
                  .where(StockVoucher.request_id.in_(nguon_ids), StockVoucher.trang_thai == VOUCHER_DRAFT)

@@ -368,11 +368,11 @@ def test_lap_phieu_chi_can_o_xem_va_thao_tac_cua_phieu_chi(client):
     assert _the_cua(viec.id, ai)["missing"] == [] and _lam_duoc(viec.id, ai)
 
 
-# Đúng tên ô người quản trị thấy trên ma trận (`PermissionMatrix.tsx`). Khâu Lập phiếu giao chờ phân hệ
-# Phiếu giao hàng nên chưa khai ô.
+# Đúng tên ô người quản trị thấy trên ma trận (`PermissionMatrix.tsx`).
 CAU_THIEU_HET_QUYEN = {
     "lap_don_ban": "Thao tác ở Đơn hàng bán",
     "lap_lenh_sx": "Xem ở Lệnh sản xuất",
+    "lap_phieu_giao": "Xem và Thao tác ở Phiếu giao hàng",
     "lap_hoa_don_ban": "Xem và Thao tác ở Hóa đơn bán",
     "dat_mua": "Xem và Thao tác ở Mua hàng",
     "nhan_hang": "Xem, Thao tác và Ghi đợt giao ở Mua hàng",
@@ -384,7 +384,7 @@ CAU_THIEU_HET_QUYEN = {
 
 
 def test_cau_bao_thieu_quyen_cua_moi_khau_goi_dung_ten_o_tren_ma_tran(client):
-    assert {*CAU_THIEU_HET_QUYEN, "lap_phieu_giao"} == {k.khoa for k in KHAU}
+    assert set(CAU_THIEU_HET_QUYEN) == {k.khoa for k in KHAU}
     ai, _ = _nguoi("trang")
     viec = [SimpleNamespace(id=i, khau=khoa, nguon_id=0, dong_ids=[], nguoi_id=ai)
             for i, khoa in enumerate(CAU_THIEU_HET_QUYEN, 1)]

@@ -16,7 +16,7 @@ from app.models.stock_request import REQ_APPROVED, StockRequest, StockRequestLin
 from app.repositories.rbac_repo import RoleRepository, DepartmentRepository
 from app.security import create_access_token
 from app.services.phan_viec import khau as khau_mod
-from tests.phan_viec.test_may_viec import _bao_gia, _dem_sql, _mot, _nguoi, _nhan, _sua, _viec
+from tests.phan_viec.test_may_viec import _bao_gia, _co_hang, _dem_sql, _mot, _nguoi, _nhan, _sua, _viec
 from tests.test_payables_api import _don, _headers, _phieu_chi, _supplier
 from tests.test_sales_invoices_api import _sales_order
 
@@ -229,7 +229,7 @@ def test_luu_nguoi_nhan_quet_chung_tu_do_bo_thi_huy_viec_mo(client):
 
 
 def test_luu_khau_co_so_ban_va_nguoi_khong_co_quyen_bi_chan(client, monkeypatch):
-    monkeypatch.setattr(khau_mod, "module_bi_tat", lambda m: m == "giao_hang")  # như bản cài thật
+    monkeypatch.setattr(khau_mod, "module_bi_tat", lambda m: m == "phieu_giao_hang")
     h = _admin(client)
     a, vai = _nguoi("a")
     _get(client, a, "/steps", ma=403)
@@ -284,6 +284,7 @@ def test_chia_theo_mon_moi_viec_giu_dung_mon_cua_no(client):
         mau = db.get(Order, don).lines[0]
         db.add(OrderLine(**{c.name: getattr(mau, c.name) for c in OrderLine.__table__.columns if c.name != "id"}))
         db.commit()
+    _co_hang(don)
     v = _mot("lap_phieu_giao", don)
     mon = _get(client, n["truong"], f"/items/{v.id}")
     assert mon["actions"]["split"] is True and [x["position"] for x in mon["lines"]] == [1, 2]
@@ -333,6 +334,7 @@ def test_viec_tach_theo_mon_dem_dung_mon_cua_no(client):
         db.add(OrderLine(**{c.name: getattr(mau, c.name) for c in OrderLine.__table__.columns
                             if c.name not in ("id", "qty")}, qty=7))
         db.commit()
+    _co_hang(don)
     v = _mot("lap_phieu_giao", don)
     d1, d2 = (x["id"] for x in _get(client, n["truong"], f"/items/{v.id}")["lines"])
     moi = _post(client, n["truong"], f"/items/{v.id}/split", {"lineIds": [d2]})["id"]

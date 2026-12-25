@@ -11,5 +11,6 @@ export const CANH_BAO: Record<CanhBaoNhan, string> = {
   cannotSeeOrder: "Vai này chưa xem được Đơn hàng bán nên không lập được phiếu thu cọc. Bật ô Xem của Đơn hàng bán ở Phòng ban, tab Vai trò & Quyền.",
   cannotBuy: "Vai này chưa đủ quyền đặt mua. Bật ô Xem và Thao tác của Mua hàng ở Phòng ban, tab Vai trò & Quyền.",
   cannotReceive: "Vai này chưa đủ quyền nhận hàng. Bật ô Xem, Thao tác và Ghi đợt giao của Mua hàng ở Phòng ban, tab Vai trò & Quyền.",
+  cannotDeliver: "Vai này chưa đủ quyền lập phiếu giao hàng. Bật ô Xem và Thao tác của Phiếu giao hàng ở Phòng ban, tab Vai trò & Quyền.",
   cannotDoOrder: "Vai này chưa đủ quyền làm lệnh. Bật ô Xem, Thao tác và Giao lệnh của Lệnh sản xuất ở Phòng ban, tab Vai trò & Quyền.",
 };
