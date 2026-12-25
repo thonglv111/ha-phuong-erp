@@ -207,7 +207,7 @@ export function MyLeaveTab({ token, dau, onChanged, coQuyenGhi, coQuyenHuy, open
     return <>
       {dau()}
       <div className="banner banner--warn">
-        Tài khoản của bạn <strong>chưa gắn hồ sơ nhân viên</strong> nên không tạo đơn nghỉ được. Liên hệ HCNS.
+        <span>Tài khoản của bạn chưa gắn hồ sơ nhân viên nên không tạo đơn nghỉ được. Liên hệ HCNS.</span>
       </div>
     </>;
   }

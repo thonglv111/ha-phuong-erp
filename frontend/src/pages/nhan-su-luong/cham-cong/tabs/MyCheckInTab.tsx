@@ -410,8 +410,7 @@ export function MyCheckIn({
   if (!status.has_employee) {
     return (
       <div className="banner banner--warn" style={{ marginTop: 12 }}>
-        Tài khoản của bạn <strong>chưa gắn hồ sơ nhân viên</strong> nên không
-        thể tự chấm công. Liên hệ HCNS để nối tài khoản với hồ sơ.
+        <span>Tài khoản của bạn chưa gắn hồ sơ nhân viên nên không thể tự chấm công. Liên hệ HCNS để nối tài khoản với hồ sơ.</span>
       </div>
     );
   }

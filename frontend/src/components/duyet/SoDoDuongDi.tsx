@@ -40,8 +40,18 @@ export function DuongDi({ cot }: { cot: readonly Cot[] }) {
     xem.observe(el);
     return () => xem.disconnect();
   }, []);
+  const ngang = veNgang(rong, cot.length);
+  // Các thẻ cùng hàng chính cao bằng thẻ cao nhất; nhánh và bước song song xếp dưới giữ chiều cao của nó.
+  useLayoutEffect(() => {
+    const el = khung.current;
+    if (!el) return;
+    el.style.removeProperty("--dy-cao");
+    if (!ngang) return;
+    const cao = Array.from(el.querySelectorAll<HTMLElement>(".dy-cot > :first-child"), (t) => t.offsetHeight);
+    if (Math.max(0, ...cao) > 0) el.style.setProperty("--dy-cao", `${Math.max(...cao)}px`);
+  }, [ngang, rong, cot]);
   return (
-    <div ref={khung} className={`dy-duong${veNgang(rong, cot.length) ? " is-ngang" : ""}`}>
+    <div ref={khung} className={`dy-duong${ngang ? " is-ngang" : ""}`}>
       <ol className="dy-duong__hang" aria-label="Đường đi của chứng từ">
         {cot.map((c, i) => (
           <Fragment key={c.key}>

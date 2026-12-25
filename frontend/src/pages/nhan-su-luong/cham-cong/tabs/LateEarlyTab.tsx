@@ -228,14 +228,14 @@ const EL_TT: Record<string, [string, MauTT]> = {
 
 function cotDiMuon(showEmployee: boolean, coNut = false): (CotLuoi & { w?: number })[] {
   return [
-    ...(showEmployee ? [{ key: "nv", label: "Nhân viên", coDinh: true, w: 160 }] : []),
+    ...(showEmployee ? [{ key: "nv", label: "Nhân viên", coDinh: true, w: 148 }] : []),
     { key: "ngay", label: "Ngày công", w: 116 },
-    { key: "kieu", label: "Kiểu vắng", w: 105 },
+    { key: "kieu", label: "Kiểu vắng", w: 92 },
     { key: "vang", label: "Vắng mặt", w: 132 },
-    { key: "phut", label: "Thời lượng", w: 90 },
+    { key: "phut", label: "Thời lượng", w: 84 },
     { key: "phep", label: "Phép năm", w: 100 },
     { key: "tt", label: "Trạng thái", w: 112 },
-    { key: "duyet", label: "Người duyệt", w: 120 },
+    { key: "duyet", label: "Người duyệt", w: 114 },
     { key: "ly_do", label: "Lý do" },
     { key: "tao", label: "Ngày tạo", w: 116 },
     ...(coNut ? [{ key: "nut", label: "Thao tác", coDinh: true, w: 96 }] : []),
@@ -1029,8 +1029,7 @@ export function LateEarlyTab({
 
           {!hasEmployee && (
             <div className="banner banner--warn el-stack">
-              Tài khoản của bạn <b>chưa gắn hồ sơ nhân viên</b> nên chưa gửi
-              phiếu được. Liên hệ HCNS.
+              <span>Tài khoản của bạn chưa gắn hồ sơ nhân viên nên chưa gửi phiếu được. Liên hệ HCNS.</span>
             </div>
           )}
           {errMine && (

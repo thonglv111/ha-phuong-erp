@@ -504,10 +504,10 @@ export function chuQuyet(loai: string): { duyet: string; tuChoi: string | null }
 }
 
 /** Bề rộng nhỏ nhất của một cột thẻ và của mũi tên nối khi vẽ ngang (khớp `duong-di.css`). */
-export const RONG_THE = 168;
-export const RONG_NOI = 28;
+export const RONG_THE = 144;
+export const RONG_NOI = 24;
 
 /** Khung đủ chỗ cho mọi cột thì vẽ ngang, không thì xếp dọc. Đo theo bề rộng thật của khung. */
 export function veNgang(rong: number, soCot: number): boolean {
-  return soCot > 0 && rong >= soCot * RONG_THE + (soCot - 1) * RONG_NOI;
+  return soCot > 0 && rong >= 360 && rong >= soCot * RONG_THE + (soCot - 1) * RONG_NOI;
 }

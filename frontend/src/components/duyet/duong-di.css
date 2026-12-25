@@ -57,11 +57,12 @@
 .dy-noi__nhan ~ .dy-noi__ten, .dy-noi__ten { display: none; }
 
 .dy-duong.is-ngang .dy-duong__hang { flex-direction: row; align-items: flex-start; }
-.dy-duong.is-ngang .dy-cot { flex: 0 1 236px; min-width: 168px; }
+.dy-duong.is-ngang .dy-cot { flex: 0 1 236px; min-width: 136px; }
 .dy-duong.is-ngang :is(.dy-o, .dy-re) { min-height: 96px; }
-.dy-duong.is-ngang .dy-noi { height: 96px; min-width: 28px; flex-direction: column; justify-content: center; gap: 2px; padding: 0 2px; }
+.dy-duong.is-ngang .dy-cot > :first-child { min-height: var(--dy-cao, 96px); }
+.dy-duong.is-ngang .dy-noi { height: var(--dy-cao, 96px); min-width: 24px; flex-direction: column; justify-content: center; gap: 2px; padding: 0 2px; }
 .dy-duong.is-ngang .dy-noi__vach { display: none; }
-.dy-duong.is-ngang .dy-noi__nhan { padding: 0 var(--sp-1); white-space: nowrap; }
+.dy-duong.is-ngang .dy-noi__nhan { max-width: 60px; line-height: 1.25; text-align: center; }
 .dy-duong.is-ngang .dy-noi__ten { display: block; }
 
 /* ---- Tab Quy trình ---- */

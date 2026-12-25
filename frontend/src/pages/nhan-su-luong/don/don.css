@@ -32,6 +32,8 @@
 
 /* Ngăn đơn: chữ thường; từ 1024 chia hai cột, thẻ trong sơ đồ rộng vừa chữ. */
 .don-ngan .kt-ngan__tieu h2 { font-weight: var(--fw-regular); }
+/* Nhãn "Kiểu vắng" đứng trên, ba nút ở dòng dưới. */
+.el-stack > .np-seg.el-stack-sm { display: flex; width: fit-content; max-width: 100%; }
 .don-ngan:not(:has(.kt-ngan__tab)) .kt-ngan__dau { padding-bottom: 14px; }
 .don-hai { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--sp-6); align-items: start; }
 .don-hai__trai, .don-hai__phai { display: grid; gap: var(--sp-4); min-width: 0; }

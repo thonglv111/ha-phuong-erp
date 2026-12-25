@@ -1,5 +1,7 @@
 /* Dải "gửi đi sẽ qua ai", dải bị trả và dải đã sửa trên ngăn chứng từ. Đo theo bề rộng khung chứa. */
 .dy-gui { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); padding: var(--sp-3); border: 1px solid var(--rule-soft); border-radius: var(--r-6); background: var(--canvas); }
+/* Trong hộp lập phiếu, dải cách ô phía trên như các ô cách nhau. */
+.ns-modal__body > .dy-gui { margin-top: var(--sp-3); }
 .dy-gui.is-chan { border-color: color-mix(in srgb, var(--tt-do-dot) 45%, var(--canvas)); background: color-mix(in srgb, var(--tt-do-bg) 30%, var(--canvas)); }
 .dy-gui__hang { display: flex; min-width: 0; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0; padding: 0; list-style: none; }
 .dy-gui__o { display: flex; align-items: center; gap: var(--sp-2); }
