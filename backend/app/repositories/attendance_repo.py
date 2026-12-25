@@ -245,6 +245,11 @@ class AttendanceRepository:
     def get_log(self, log_id: int) -> AttendanceLog | None:
         return self.db.get(AttendanceLog, log_id)
 
+    def logs_theo_ids(self, ids: list[int]) -> dict[int, AttendanceLog]:
+        if not ids:
+            return {}
+        return {lg.id: lg for lg in self.db.scalars(select(AttendanceLog).where(AttendanceLog.id.in_(ids)))}
+
     def delete_log(self, log: AttendanceLog) -> None:
         self.db.delete(log)
         self.db.commit()

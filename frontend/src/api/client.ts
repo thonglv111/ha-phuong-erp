@@ -7566,7 +7566,7 @@ export interface AdjustRequest {
   check_type: string;
   suggested_time: string | null;
   suggested_next_day?: boolean;
-  /** Giờ của lượt chấm bù đã ghi (chỉ có khi đọc một yêu cầu). */
+  /** Giờ của lượt chấm bù đã ghi khi duyệt. */
   logged_time?: string | null;
   logged_next_day?: boolean;
   reason: string;
@@ -9169,6 +9169,8 @@ export interface PurchaseRequestRow {
   status: PurchaseRequestStatus;
   /** Chờ duyệt mà không có lượt duyệt nào chạy: không ai quyết được, người lập rút về nháp. */
   ket_duyet?: boolean;
+  /** Máy chủ cho người đang xem huỷ đơn này. */
+  duoc_huy?: boolean;
   supplier_id: number | null;
   supplier_name: string | null;
   /** Các loại mua có trong đơn (đơn gom nhiều yêu cầu có thể trộn) + lệnh gộp của mọi dòng. */

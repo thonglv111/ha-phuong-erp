@@ -17,6 +17,7 @@ import { docONgay, fmtDateTime, fmtDateVN, soCong } from "../shared/helpers";
 import { useLaDienThoai } from "../../../../utils/dienThoai";
 import { useKhiTickDoi } from "../../../../hooks/useKhiTickDoi";
 import { fmtDateISO } from "../../../../utils/format";
+import { gioCuaDon } from "./gioCuaDon";
 
 // --- Tab: Công của tôi (self-service timesheet) -----------------------------
 
@@ -526,7 +527,7 @@ export function MyTimesheetTab({ token, eventTick = 0, onMoDon }: {
                 <tr>
                   <th>Ngày</th>
                   <th>Chấm</th>
-                  <th>Giờ đề xuất</th>
+                  <th>Giờ</th>
                   <th>Lý do</th>
                   <th>Trạng thái</th>
                   <th>Thao tác</th>
@@ -540,8 +541,8 @@ export function MyTimesheetTab({ token, eventTick = 0, onMoDon }: {
                     <td>{fmtDateISO(r.work_date)}</td>
                     <td>{r.check_type === "in" ? "VÀO" : "RA"}</td>
                     <td>
-                      {r.suggested_time ?? "Chưa ghi"}
-                      {r.suggested_next_day ? " (+1)" : ""}
+                      {gioCuaDon(r).gio}
+                      {gioCuaDon(r).homSau ? " (+1)" : ""}
                     </td>
                     <td>
                       {r.reason}
