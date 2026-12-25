@@ -354,6 +354,18 @@ def _thieu_xem_bao_gia(db: Session, user, authz, ds: Sequence[PhanViec]) -> dict
     return {v.id: ["xem báo giá này từ Đơn hàng bán"] for v in ds if v.nguon_id not in duoc}
 
 
+def _thieu_xem_yeu_cau(db: Session, user, authz, ds: Sequence[PhanViec]) -> dict[int, list[str]]:
+    """Form đơn mua dựng từ chính yêu cầu: không thấy yêu cầu thì mở ra trống."""
+    from ..purchase_service import PurchaseService
+
+    if PurchaseService._sees_all_department_requests(SimpleNamespace(authz=authz), user):
+        return {}
+    phong = {yc.id: yc.requesting_department_id
+             for yc in PhanViecRepository(db).yeu_cau_mua([v.nguon_id for v in ds])}
+    return {v.id: ["xem yêu cầu này ở Yêu cầu mua hàng"] for v in ds
+            if phong.get(v.nguon_id) != user.department_id}
+
+
 def _module_don() -> tuple[str, ...]:
     from ..quyen_loai_chung_tu import DON_SAN_XUAT, DON_THUONG_MAI, tach_loai
 
@@ -389,7 +401,8 @@ KHAU: tuple[Khau, ...] = (
          khi="Khi khách đã nhận hàng còn phần chưa ghi hóa đơn",
          co_tien=True, quyen_lap=("read", "create")),
     Khau("dat_mua", "Đặt mua", "yeu_cau_mua_hang", "don_mua_hang", "thu_mua", _dat_mua,
-         khi="Khi yêu cầu mua hàng còn món chưa vào đơn mua", tach_dong=True),
+         khi="Khi yêu cầu mua hàng còn món chưa vào đơn mua", tach_dong=True, quyen_lap=("read", "create"),
+         quyen_vai=("read", "create"), thieu_them=_thieu_xem_yeu_cau),
     Khau("nhan_hang", "Nhận hàng", "don_mua_hang", "dot_nhan_hang", "thu_mua", _nhan_hang,
          khi="Khi đơn mua đã duyệt còn hàng chưa nhận"),
     Khau("ghi_hoa_don_mua", "Ghi hóa đơn mua", "dot_nhan_hang", "hoa_don_mua", "hoa_don_mua", _hoa_don_mua,

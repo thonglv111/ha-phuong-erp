@@ -26,6 +26,8 @@ export interface ViecDuocGiao {
     doneBy?: { id: number; name: string } | null;
     /** Ô quyền còn thiếu để làm việc này; rỗng = làm được. */
     missing?: string[];
+    /** Dòng của chứng từ nguồn mà việc này gồm; null = cả chứng từ. */
+    lineIds?: number[] | null;
     dueAt: string | null;
     overdue: boolean;
     summary: { party: string | null; goods: string[]; goodsCount: number; left: number | null; uom: string | null; amount: number | null };

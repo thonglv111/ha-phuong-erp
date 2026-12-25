@@ -25,6 +25,8 @@ import {
 import { coDonViGoc, coKho } from "../../../lib/khoGiay";
 import { useDebounced } from "../../../utils/useDebounced";
 import { useAuth } from "../../../auth/useAuth";
+import { DaiViec, NutTraViec, useViecTrenPhieu } from "../../../components/phan-viec/DaiViec";
+import { nhacHopThu } from "../../../lib/demHopThu";
 import { useKhiTickDoi } from "../../../hooks/useKhiTickDoi";
 import { useMoLenh } from "../mua-cho/OMuaCho";
 import { useCan } from "../../../auth/permissions";
@@ -96,6 +98,7 @@ export function PurchaseRequestsPage({
   navigate,
   eventTick = 0,
   focusRequestCode = null,
+  viecId = null,
   lapDonTuYeuCau = false,
   onDataRefreshed,
 }: {
@@ -105,11 +108,13 @@ export function PurchaseRequestsPage({
    *  Mã `PMH-…` = phiếu mua → tab "phieu"; mã `YCMH-…` = yêu cầu → tab "yeu-cau".
    *  Xem effect "BẪY LIÊN THÔNG" bên dưới trước khi đụng vào. */
   focusRequestCode?: string | null;
+  /** Việc "Đặt mua" được giao (`?workItem=`): mở sẵn đơn từ đúng yêu cầu của việc. */
+  viecId?: number | null;
   /** Kèm mã YCMH: mở luôn form lập đơn cho yêu cầu đó khi nó nạp xong (nút ở chi tiết yêu cầu). */
   lapDonTuYeuCau?: boolean;
   onDataRefreshed?: () => void;
 }) {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const can = useCan();
   const moLenh = useMoLenh(can("san_xuat", "read") ? navigate : undefined);
   // Nạp danh mục Đơn vị MỘT lần: mọi chỗ hiện số lượng ở màn này (dòng hàng, đợt giao, hộp ghi
@@ -506,6 +511,38 @@ export function PurchaseRequestsPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lapDonTuYeuCau, focusRequestCode, sourceRows, nccDaNap]);
 
+  // Mở từ việc "Đặt mua": hỏi lại đúng yêu cầu của việc rồi mở form, chỉ tick món việc gồm.
+  const viec = useViecTrenPhieu(token, "mua-hang", viecId);
+  const [lapViec, setLapViec] = useState(false); // form đang mở là của việc
+  const daLapViec = useRef<number | null>(null);
+  const duViec = viec.du;
+  useEffect(() => {
+    if (!token || !duViec || !nccDaNap || daLapViec.current === duViec.item.id) return;
+    const { item, actions } = duViec;
+    if (item.source.type !== "yeu_cau_mua_hang" || item.status !== "assigned" || !actions.create) return;
+    daLapViec.current = item.id;
+    setLapViec(true);
+    api.departmentPurchaseRequests.get(token, item.source.id)
+      .then((src) => openCreatePurchaseRequest(src, item.lineIds?.length ? new Set(item.lineIds) : undefined))
+      .catch((err) => setError(err instanceof ApiError ? err.message : "Không mở được yêu cầu của việc này."));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, duViec, nccDaNap]);
+  const daiViec = <DaiViec viec={viec} toiId={user?.id ?? null} onMo={navigate} />;
+  /** Đóng form chưa lập = rời việc; lập rồi thì giữ dải để thấy việc đã xong chưa. */
+  const doiForm: typeof setMode = (m) => {
+    setMode(m);
+    if (m === null && lapViec) {
+      setLapViec(false);
+      viec.bo();
+    }
+  };
+  const trongForm = lapViec && token
+    ? {
+        dau: daiViec,
+        nut: <NutTraViec token={token} viec={viec} onXong={() => { doiForm(null); navigate?.("cong-viec"); }} />,
+      }
+    : undefined;
+
   const selected = useMemo(
     () => rows.find((row) => row.id === selectedId) ?? null,
     [rows, selectedId],
@@ -846,6 +883,10 @@ export function PurchaseRequestsPage({
         if (items[0]) setSelectedId(items[0].id);
       }
       setMode(null);
+      if (lapViec) {
+        setLapViec(false);
+        nhacHopThu();
+      }
       loadSuppliers();
       napLaiYeuCau();
     } catch (err) {
@@ -999,6 +1040,7 @@ export function PurchaseRequestsPage({
 
   return (
     <main className="md-page acct-std pmh mh-trang lds">
+      {!lapViec && (viec.du || viec.loi) && daiViec}
       {/* Đầu màn theo khuôn danh sách Kinh doanh (`lds-dau`): tên màn + hai tab dạng nút đoạn. Tab
           không mang số đếm (luật chung) — số nằm ở dải lọc nhanh bên dưới; còn yêu cầu đã quá ngày
           cần hàng thì một chấm đỏ trên tab Yêu cầu chờ xử lý. */}
@@ -1130,8 +1172,9 @@ export function PurchaseRequestsPage({
 
       {mode && (
         <PurchaseFormDrawer
+          viec={trongForm}
           mode={mode}
-          setMode={setMode}
+          setMode={doiForm}
           editing={editing}
           form={form}
           setForm={setForm}

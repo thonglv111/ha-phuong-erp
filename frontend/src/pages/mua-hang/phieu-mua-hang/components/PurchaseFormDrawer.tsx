@@ -4,7 +4,7 @@
 // nào bao nhiêu tiền. Khổ mua, chiết khấu, ghi chú mở bằng nút cuối dòng thành một dòng con ngay dưới.
 // ⚠️ KHỐI CẤM XÉ — TÂM THUẾ: `lineDiscountAmount`, `lineVatAmount`, `lineTotal` ở shared/helpers.
 // Hàm `save` (validate + gọi API) CỐ Ý Ở LẠI SHELL và truyền xuống làm handler của <form>.
-import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
 import { api, type DonViDungDuoc, type HangLoai, type PurchaseRequestRow, type SupplierRow } from "../../../../api/client";
 import { coDonViGoc, coKho } from "../../../../lib/khoGiay";
 import { useAuth } from "../../../../auth/useAuth";
@@ -91,6 +91,7 @@ function NutNguon({ nguon }: { nguon: Nguon[] }) {
 }
 
 export function PurchaseFormDrawer({
+  viec,
   mode,
   setMode,
   editing,
@@ -106,6 +107,8 @@ export function PurchaseFormDrawer({
   phieuSeTao,
   nguon = [],
 }: {
+  /** Mở từ việc được giao: dải việc ở đầu form, nút "Trả lại việc" ở chân. */
+  viec?: { dau: ReactNode; nut: ReactNode };
   mode: "create" | "edit";
   setMode: Dispatch<SetStateAction<null | "create" | "edit">>;
   editing: PurchaseRequestRow | null;
@@ -585,6 +588,7 @@ export function PurchaseFormDrawer({
           <span>{soMon} món</span>
         )}
       </span>
+      {viec?.nut}
       <span className="rc__spacer" />
       <Button variant="ghost" onClick={() => setMode(null)} disabled={saving}>Huỷ</Button>
       <Button type="submit" form="dmh-form" variant="accent" loading={saving}>
@@ -607,6 +611,7 @@ export function PurchaseFormDrawer({
       chan={chan}
       onDong={() => setMode(null)}
     >
+      {viec?.dau}
       <form
         id="dmh-form"
         className="kna"
@@ -681,7 +686,7 @@ export function PurchaseFormDrawer({
         </div>
 
         <div className="lds-bang lds-bang--nhap dfa-bang">
-          <table className="lds-g dfa-g" style={{ minWidth: (taoMoi ? 900 : 700) + (coCotKho ? 124 : 0) + (coGiay ? 96 : 0) }}>
+          <table className="lds-g dfa-g" style={{ minWidth: (taoMoi ? 1064 : 834) + (coCotKho ? 124 : 0) + (coGiay ? 96 : 0) }}>
             <colgroup>
               <col />
               {coCotKho && <col style={{ width: 124 }} />}
