@@ -84,6 +84,14 @@ def _cac_khau(cho_khau: str | None = None) -> list[str]:
 
 #: Chữ của từng ô trên bảng Vai trò & Quyền.
 _TEN_O = {"read": "Xem", "create": "Thêm", "update": "Sửa", "reassign": "Giao lệnh"}
+#: Tên màn (đúng chữ trên thanh bên) của phân hệ phải lập chứng từ.
+_TEN_MAN = {"don_hang_ban": "Đơn hàng bán", "san_xuat": "Lệnh sản xuất", "giao_hang": "Giao hàng",
+            "hoa_don_ban": "Hóa đơn bán", "thu_mua": "Mua hàng", "hoa_don_mua": "Hóa đơn mua",
+            "kho": "Yêu cầu nhập xuất", "phieu_thu": "Phiếu thu", "phieu_chi": "Phiếu chi"}
+
+
+def _ghep(o: list[str]) -> str:
+    return o[0] if len(o) == 1 else f"{', '.join(o[:-1])} và {o[-1]}"
 
 
 def _thieu_quyen(db: Session, user: User, authz: AuthorizationService,
@@ -97,8 +105,10 @@ def _thieu_quyen(db: Session, user: User, authz: AuthorizationService,
     ra = {}
     for v in ds:
         k = khau_theo_khoa(v.khau)
-        ra[v.id] = [_TEN_O.get(q, q) for q in (*k.quyen_lap, *them.get(v.id, ()))
-                    if not authz.can(user, k.module_dich, q)]
+        o = [_TEN_O.get(q, q) for q in (*k.quyen_lap, *them.get(v.id, ()))
+             if not authz.can(user, k.module_dich, q)]
+        # Nhiều ô cùng một màn thì nói tên màn một lần.
+        ra[v.id] = [f"{_ghep(o)} ở {_TEN_MAN.get(k.module_dich, k.module_dich)}"] if o else []
     for khoa in {v.khau for v in ds}:
         k = khau_theo_khoa(khoa)
         if k.thieu_them:

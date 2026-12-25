@@ -41,8 +41,9 @@ describe("chuHang · khâu đếm theo dòng", () => {
 
 describe("chuThieuQuyen", () => {
   it("nói đúng ô còn thiếu", () => {
-    expect(chuThieuQuyen(["Sửa"])).toBe("Bạn chưa làm được vì thiếu quyền Sửa");
-    expect(chuThieuQuyen(["Thêm", "Giao lệnh"])).toBe("Bạn chưa làm được vì thiếu quyền Thêm và Giao lệnh");
+    expect(chuThieuQuyen(["Sửa ở Lệnh sản xuất"])).toBe("Bạn chưa làm được vì thiếu quyền Sửa ở Lệnh sản xuất");
+    expect(chuThieuQuyen(["Thêm ở Mua hàng", "Xem yêu cầu này ở Yêu cầu mua hàng"]))
+      .toBe("Bạn chưa làm được vì thiếu quyền Thêm ở Mua hàng và Xem yêu cầu này ở Yêu cầu mua hàng");
     expect(chuThieuQuyen(undefined)).toBe("Bạn chưa có quyền lập chứng từ này");
   });
 });

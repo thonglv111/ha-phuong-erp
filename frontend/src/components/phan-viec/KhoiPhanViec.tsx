@@ -21,7 +21,7 @@ const CANH_BAO: Record<CanhBaoNhan, string> = {
   assigneeGone: "Người luôn nhận không còn giữ vai này. Chọn lại người nhận.",
   cannotCreate: "Vai này chưa có quyền lập chứng từ. Bật quyền Thêm ở Phòng ban, tab Vai trò & Quyền.",
   cannotSeeOrder: "Vai này chưa xem được Đơn hàng bán nên không lập được phiếu thu cọc. Bật quyền Xem Đơn hàng bán ở Phòng ban, tab Vai trò & Quyền.",
-  cannotDoOrder: "Vai này chưa đủ quyền làm lệnh. Bật quyền Xem, Thêm và Sửa của Lệnh sản xuất ở Phòng ban, tab Vai trò & Quyền.",
+  cannotDoOrder: "Vai này chưa đủ quyền làm lệnh. Bật quyền Xem, Thêm, Sửa và Giao lệnh của Lệnh sản xuất ở Phòng ban, tab Vai trò & Quyền.",
 };
 
 function CanhBao({ d, onMoPhongBan }: { d: DongPhanViec; onMoPhongBan?: () => void }) {

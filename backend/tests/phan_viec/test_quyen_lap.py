@@ -53,7 +53,7 @@ def test_lap_don_ban_phai_thay_duoc_chinh_bao_gia_do(client):
     bid = _bao_gia("BG-Q-2")
     viec = _mot("lap_don_ban", bid)
 
-    assert _the_cua(viec.id, ai)["missing"] == ["xem báo giá này từ Đơn hàng bán"] and not _lam_duoc(viec.id, ai)
+    assert _the_cua(viec.id, ai)["missing"] == ["Xem báo giá này ở Đơn hàng bán"] and not _lam_duoc(viec.id, ai)
     _sua(Quote, bid, salesperson_id=ai)
     assert _the_cua(viec.id, ai)["missing"] == [] and _lam_duoc(viec.id, ai)
 
@@ -114,7 +114,7 @@ def test_thu_coc_doi_xem_duoc_chinh_don_do(client):
     _sua(Order, don, deposit_pct=30)
     viec = _mot("lap_phieu_thu", don)
 
-    assert _the_cua(viec.id, ai)["missing"] == ["Xem Đơn hàng bán"] and not _lam_duoc(viec.id, ai)
+    assert _the_cua(viec.id, ai)["missing"] == ["Xem ở Đơn hàng bán"] and not _lam_duoc(viec.id, ai)
     with SessionLocal() as db:
         db.add(RolePermission(role_id=vai, module_key="don_hang_ban", scope="own", can_read=True))
         db.commit()
@@ -171,7 +171,7 @@ def test_dat_mua_can_quyen_lap_don_mua_va_thay_duoc_yeu_cau(client):
     with SessionLocal() as db:
         db.add(RolePermission(role_id=vai, module_key="thu_mua", scope="own", can_read=True))
         db.commit()
-    assert _the_cua(viec.id, ai)["missing"] == ["Thêm", "xem yêu cầu này ở Yêu cầu mua hàng"]
+    assert _the_cua(viec.id, ai)["missing"] == ["Thêm ở Mua hàng", "Xem yêu cầu này ở Yêu cầu mua hàng"]
 
     with SessionLocal() as db:
         db.query(RolePermission).filter_by(role_id=vai, module_key="thu_mua").update({"can_create": True})
