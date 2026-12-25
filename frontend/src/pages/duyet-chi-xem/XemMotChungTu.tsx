@@ -43,20 +43,21 @@ export function XemMotDonMua({ id, navigate }: { id: number; navigate: DiToi }) 
     if (token) api.purchaseRequests.supplierCredit(token, id).then(setCredit).catch(() => setCredit(null));
   }, [token, id]);
   return (
-    <main className="rdx-quote">
+    <>
       {loi && <div className="banner banner--error" role="alert">{loi}</div>}
       {row && (
         <NganDonMua row={row} duongDan="Đơn mua" tabDau="mh" suaDuoc={false} coDuyet credit={credit}
           onDoi={setRow} onLoi={setLoi} onDong={() => navigate("cong-viec")} />
       )}
-    </main>
+    </>
   );
 }
 
 export function XemMotPhieuGiao({ id, navigate, eventTick = 0 }: { id: number; navigate: DiToi; eventTick?: number }) {
+  // Không bọc `.rdx-quote`: kiểu bảng của màn Báo giá sẽ tràn vào ngăn.
   return (
-    <main className="rdx-quote">
+    <>
       <NganPhieu chiXem id={id} eventTick={eventTick} onDong={() => navigate("cong-viec")} onDoi={() => {}} />
-    </main>
+    </>
   );
 }
