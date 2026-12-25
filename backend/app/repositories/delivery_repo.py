@@ -558,6 +558,11 @@ class DeliveryRepository:
             ra.setdefault(int(y.delivery_trip_id), y)
         return ra
 
+    def trips_cua_phieu(self, phieu_id: int) -> list[DeliveryTrip]:
+        return list(self.db.execute(
+            select(DeliveryTrip).where(DeliveryTrip.phieu_giao_hang_id == phieu_id)
+            .order_by(DeliveryTrip.id)).scalars())
+
     def da_giao_cua_nhieu_yeu_cau(self, request_ids: list[int]) -> dict[int, dict[int, int]]:
         """{request_id: {order_line_id: đã thực nhận}} — như `da_giao_cua_yeu_cau`."""
         ra: dict[int, dict[int, int]] = {i: {} for i in request_ids}

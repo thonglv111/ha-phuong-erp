@@ -1086,6 +1086,13 @@ class OrderService:
                 raise OrderConflict(
                     "Đơn đã có hóa đơn còn hiệu lực; hãy hủy hóa đơn trước khi hủy đơn."
                 )
+            from ..repositories.phieu_giao_hang_repo import PhieuGiaoHangRepository
+
+            cho = PhieuGiaoHangRepository(self.db).ma_phieu_chua_gui_cua_don(order.id)
+            if cho:
+                raise OrderConflict(
+                    f"Đơn còn nằm trên phiếu giao hàng {', '.join(cho)} chưa gửi kho. "
+                    "Hủy phiếu hoặc bỏ đơn khỏi phiếu trước.")
             # Nghiệm thu #12 giao hàng: còn yêu cầu / chuyến giao đang chạy thì chặn — huỷ đơn mà
             # xe vẫn đang chở hàng của nó đi là hai bộ phận nói hai chuyện.
             from ..repositories.delivery_repo import DeliveryRepository

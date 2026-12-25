@@ -1,7 +1,7 @@
 """G1 Phiếu giao hàng: mg 0544 gói mỗi lần xuất đã có thành một phiếu, không đổi một con số nào."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timezone
 
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session
@@ -173,6 +173,9 @@ def test_luot_xuat_thuong_mai_thanh_phieu(client, monkeypatch):
     with SessionLocal() as db:
         l2 = db.query(LuotXuatThuongMai).order_by(LuotXuatThuongMai.id.desc()).first()
         req_id = l2.stock_request_id
+        # Lượt lập 02:00 giờ Việt Nam ngày 10/03 = 19:00 ngày 09/03 giờ quốc tế.
+        l2.created_at = datetime(2026, 3, 9, 19, 0, tzinfo=timezone.utc)
+        db.commit()
     assert client.post(f"/api/kho/de-nghi/{req_id}/huy-kho", headers=h,
                        json={"ly_do": "Hết hàng"}).status_code == 200
 
@@ -188,6 +191,7 @@ def test_luot_xuat_thuong_mai_thanh_phieu(client, monkeypatch):
         luot = db.query(LuotXuatThuongMai).order_by(LuotXuatThuongMai.id).all()
         ph = [db.get(PhieuGiaoHang, x.phieu_giao_hang_id) for x in luot]
         assert [p.trang_thai for p in ph] == ["da_gui_kho", "da_huy"]
+        assert ph[1].ngay_giao == date(2026, 3, 10)
         assert all(p.kho_id == kho and p.customer_id == khach for p in ph)
         for x, p in zip(luot, ph):
             (dong,) = db.query(PhieuGiaoHangDong).filter_by(phieu_id=p.id).all()

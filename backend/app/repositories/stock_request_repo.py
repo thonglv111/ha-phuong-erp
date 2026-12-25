@@ -95,7 +95,9 @@ _HEADER_FIELDS = ("bo_phan_id", "kho_id", "ngay_can", "can_luc", "uu_tien", "ghi
                   # KHUÔN CỦA TỔ (mg 0518): tổ yêu cầu xuất / trả khuôn của công việc.
                   "khuon_cong_viec_id",
                   # LƯỢT XUẤT ĐƠN THƯƠNG MẠI (mg 0462, chỉ In Hà Phương).
-                  "luot_xuat_tm_id")
+                  "luot_xuat_tm_id",
+                  # PHIẾU GIAO HÀNG (mg 0544): một đề nghị cho cả phiếu.
+                  "phieu_giao_hang_id")
 
 
 def _build_line(ln: dict, loai: str) -> StockRequestLine:
@@ -124,6 +126,7 @@ def _build_line(ln: dict, loai: str) -> StockRequestLine:
         ghi_chu=ln.get("ghi_chu"),
         lo_goc_id=ln.get("lo_goc_id") if loai == "NHAP" else None,
         quy_doi=ln.get("quy_doi") if loai == "NHAP" else None,
+        phieu_giao_hang_dong_id=ln.get("phieu_giao_hang_dong_id"),
     )
 
 

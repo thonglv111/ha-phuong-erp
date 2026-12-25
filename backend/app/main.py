@@ -62,6 +62,7 @@ from .routers import (
     kho,
     kho_baocao,
     delivery,
+    phieu_giao_hang,
     kho_request,
     kho_voucher,
     kho_nhap_tay,
@@ -238,6 +239,7 @@ app.include_router(bien_cong_thuc.router)
 # (1 đoạn) nên sẽ nuốt `/api/kho/de-nghi` và `/api/kho/nguong-ton` nếu đứng trước —
 # FastAPI khớp theo THỨ TỰ đăng ký, không theo độ cụ thể.
 app.include_router(delivery.router)
+app.include_router(phieu_giao_hang.router)
 app.include_router(kho_request.router)
 app.include_router(kho_voucher.router)
 app.include_router(kho_voucher.threshold_router)

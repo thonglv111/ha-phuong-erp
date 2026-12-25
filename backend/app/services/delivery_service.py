@@ -41,6 +41,7 @@ from .hoa_don_ban.sua_xuat import so_khach_nhan_moi
 from .thanh_pham_khai_bao import cum_ban, khai_mot_dong
 from ..realtime import hub
 from ..repositories.loc_danh_sach import ngay_vn
+from ..repositories.phieu_giao_hang_repo import PhieuGiaoHangRepository
 from ..models.delivery import (
     HUONG_XU_LY,
     KM_CANH_BAO,
@@ -62,7 +63,7 @@ from ..models.delivery import (
 )
 from ..models.delivery import LAN_GIAO_DANG_CHAY
 from ..phan_he import GIAO_HANG, tat
-from ..models.order import STATUS_ORDERED
+from ..models.order import SOURCE_THUONG_MAI, STATUS_ORDERED
 from ..models.stock_request import REQ_DONE
 from ..models.role import SCOPE_ALL, SCOPE_DEPARTMENT, SCOPE_OWN
 
@@ -254,7 +255,28 @@ class DeliveryService:
                 chua_giao = int(ln.qty) - int(da_cua_req.get(ln.order_line_id, 0))
                 if chua_giao > 0:
                     dang_giu[ln.order_line_id] = dang_giu.get(ln.order_line_id, 0) + chua_giao
+        for o, cum, so in self._phieu_cho_duyet():
+            if o.id == order.id:
+                for od in cum.dong:
+                    dang_giu[od.id] = dang_giu.get(od.id, 0) + so
         return dat, da_giao, dang_giu
+
+    def _phieu_cho_duyet(self) -> list[tuple]:
+        """`[(đơn, cụm, số)]` của các phiếu giao hàng đang chờ duyệt: chưa có yêu cầu giao nhưng đã
+        giữ hàng, để lúc duyệt xong không bị hết. Nháp thì không. Bản còn module Giao hàng không có
+        phiếu nên không hỏi DB."""
+        if not tat(GIAO_HANG):
+            return []
+        rows = PhieuGiaoHangRepository(self.deliveries.db).dong_cho_duyet()
+        if not rows:
+            return []
+        from types import SimpleNamespace
+
+        dong = self.deliveries.dong_don_theo_don([r[0] for r in rows])
+        cums = {oid: {od.id: c for c in cum_ban(SimpleNamespace(lines=ds)) for od in c.dong}
+                for oid, ds in dong.items()}
+        return [(self.orders.get_by_id(oid), cums[oid][lid], int(so))
+                for oid, lid, so, _kho in rows if lid in cums.get(oid, {})]
 
     def con_phai_giao(self, order_id: int) -> dict[int, int]:
         """{order_line_id: còn phải giao} = đặt − đã giao − đang GIỮ (xem `dang_giu_hang`).
@@ -304,6 +326,13 @@ class DeliveryService:
             if con > 0:
                 g = ra[int(ln.hang_id)]["giu"]
                 g[req.order_id] = g.get(req.order_id, 0.0) + con
+        from .thanh_pham_khai_bao import thanh_pham_cua_cum
+
+        for o, cum, so in self._phieu_cho_duyet():
+            tp = None if o.source_type == SOURCE_THUONG_MAI else thanh_pham_cua_cum(self.deliveries.db, o, cum)
+            if tp is not None and tp.id in ra:
+                g = ra[tp.id]["giu"]
+                g[o.id] = g.get(o.id, 0.0) + so
         return ra
 
     def nguon_giao_theo_cum(self, order) -> list[dict]:
@@ -359,6 +388,10 @@ class DeliveryService:
                     chua_giao = int(ln.qty) - int(da_giao_req[req.id].get(ln.order_line_id, 0))
                     if chua_giao > 0:
                         dang_giu[ln.order_line_id] = dang_giu.get(ln.order_line_id, 0) + chua_giao
+        for o, cum, so in self._phieu_cho_duyet():
+            if o.id in cums:
+                for od in cum.dong:
+                    dang_giu[od.id] = dang_giu.get(od.id, 0) + so
         # Phần nhà gia công GIAO THẲNG cho khách: đã tới tay khách nhưng không qua KCS trên phần mềm,
         # không qua kho ⇒ là hàng ĐÃ CÓ của cụm.
         giao_thang = self.deliveries.giao_thang_theo_dong_nhieu_don(ids)
@@ -1432,7 +1465,7 @@ class DeliveryService:
                     "danh mục Giấy / Vật tư khác trước khi gửi kho."
                 )
             ra.append({"hang_loai": ln.hang_loai, "hang_id": ln.hang_id,
-                       "dvt": ln.dvt, "sl_de_nghi": con})
+                       "dvt": ln.dvt, "sl_de_nghi": con, "order_line_id": ln.order_line_id})
         if not ra:
             raise DeliveryError("Không còn hàng nào phải xuất cho chuyến này")
         return ra

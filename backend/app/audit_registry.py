@@ -100,6 +100,12 @@ _HD += _dong("kinh_doanh", "don_hang_ban", {
     "upload_consent": "Đính kèm tệp vào đơn",
     "delete_consent": "Xoá tệp đính kèm của đơn",
 })
+_HD += _dong("kinh_doanh", "phieu_giao_hang", {
+    "phieu_giao_hang_lap": "Lập phiếu giao hàng",
+    "phieu_giao_hang_sua": "Sửa phiếu giao hàng",
+    "phieu_giao_hang_xac_nhan": "Xác nhận phiếu giao hàng, gửi kho",
+    "phieu_giao_hang_huy": "Huỷ phiếu giao hàng",
+})
 # Đơn vị vận chuyển (13/11/2026, chỉ In Hà Phương): thêm, bỏ ngay ở hộp Xuất hàng.
 _HD += _dong("kinh_doanh", "don_hang_ban", {
     "dvvc_them": "Thêm đơn vị vận chuyển",

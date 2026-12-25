@@ -22168,6 +22168,15 @@ def _migrate_phieu_giao_hang(db: Session) -> None:
     db.commit()
 
 
+def _ngay_viet_nam(luc):
+    """Ngày giờ Việt Nam của một mốc đọc thẳng bằng SQL (Postgres trả `datetime`, SQLite trả chuỗi)."""
+    from datetime import datetime
+
+    from .repositories.loc_danh_sach import ngay_vn
+
+    return ngay_vn(datetime.fromisoformat(luc) if isinstance(luc, str) else luc)
+
+
 def _goi_lan_xuat_cu_thanh_phieu(db: Session, bang: set[str]) -> None:
     """Phần dữ liệu của 0544. Chỉ xét lần xuất CHƯA có phiếu nên chạy lại không sinh thêm."""
     from types import SimpleNamespace
@@ -22273,7 +22282,7 @@ def _goi_lan_xuat_cu_thanh_phieu(db: Session, bang: set[str]) -> None:
                   " FROM orders WHERE id = :o", o=l["order_id"])[0]
         huy = l["trang_thai"] == "huy"
         phieu_id, ids = them_phieu({
-            "customer_id": don["customer_id"], "kho_id": l["kho_id"], "ngay_giao": str(l["created_at"])[:10],
+            "customer_id": don["customer_id"], "kho_id": l["kho_id"], "ngay_giao": _ngay_viet_nam(l["created_at"]),
             "dia_chi": don["delivery_address"] or "", "nguoi_nhan": don["delivery_contact_name"],
             "sdt_nguoi_nhan": don["delivery_contact_phone"], "ghi_chu": l["ghi_chu"],
             "trang_thai": "da_huy" if huy else "da_gui_kho",

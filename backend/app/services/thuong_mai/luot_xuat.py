@@ -40,8 +40,11 @@ class LuotXuatService:
         return self.repo.luot_cua_don(order_id)
 
     def tao(self, *, order: Order, actor, kho_id: int, lines: list[dict], ghi_chu: str | None = None,
-            ghi_so: bool = False) -> tuple[LuotXuatThuongMai, StockRequest]:
-        """Lập lượt + yêu cầu xuất kho, CHƯA commit phần ghi sổ (người gọi gọi `ghi_so_ngay` sau)."""
+            ghi_so: bool = False, gui_kho: bool = True) -> tuple[LuotXuatThuongMai, StockRequest | list[dict]]:
+        """Lập lượt + yêu cầu xuất kho, CHƯA commit phần ghi sổ (người gọi gọi `ghi_so_ngay` sau).
+
+        `gui_kho=False` (phiếu giao hàng): chỉ lập lượt, trả dòng đề nghị cho người gọi gom vào MỘT
+        đề nghị chung rồi tự nối lại."""
         if not la_don_thuong_mai(order):
             raise DonThuongMaiNotFound("Không tìm thấy đơn thương mại")
         if order.status != STATUS_ORDERED:
@@ -84,9 +87,14 @@ class LuotXuatService:
             dvt = ma_dvt_cua_dong(self.db, ol)
             if not dvt:
                 raise DonThuongMaiError(f"«{ol.description}» thiếu đơn vị tính.")
-            req_lines.append({"hang_loai": "vat_tu", "hang_id": int(ol.hang_thuong_mai_id),
+            req_lines.append({"order_line_id": ol_id, "hang_loai": "vat_tu", "hang_id": int(ol.hang_thuong_mai_id),
                               "dvt": dvt, "sl_de_nghi": qty,
                               "ghi_chu": f"{order.order_no}: {ol.description}"})
+        if not gui_kho:
+            for ol_id, qty in gom.items():
+                self.db.add(LuotXuatThuongMaiDong(luot_id=luot.id, order_line_id=ol_id, qty=qty))
+            self.db.flush()
+            return luot, req_lines
         try:
             req = self.requests.create(
                 user=actor, loai=REQ_XUAT, lines=req_lines, commit=False, kho_id=kho.id,

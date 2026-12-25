@@ -381,7 +381,9 @@ class StockRequestService:
             # Hàng trả về tách dòng theo LÔ GỐC (mg 0401) — cùng mặt hàng hai lô gốc là hai dòng.
             key = (khoa_dong(loai, int(hid), ln["don_vi_goc"],
                              ln.get("kho_rong"), ln.get("kho_dai")),
-                   ln.get("lsx_id"), ln.get("bai_ghep_id"), ln.get("lo_goc_id"))
+                   ln.get("lsx_id"), ln.get("bai_ghep_id"), ln.get("lo_goc_id"),
+                   # Hai đơn cùng mặt hàng trên một phiếu giao là hai dòng — xuất bao nhiêu cho đơn nào.
+                   ln.get("phieu_giao_hang_dong_id"))
             if key in seen:
                 raise StockRequestError(
                     "Một mặt hàng cho cùng một lệnh chỉ được xuất hiện 1 dòng — gộp số lượng lại."
