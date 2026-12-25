@@ -67,6 +67,11 @@ class PhieuGiaoHangService:
         p = self._phieu(id, actor=actor, scope=scope, khoa=True)
         if p.trang_thai == PGH_DA_HUY:
             raise PhieuGiaoHangError("Phiếu đã hủy.")
+        from .doc import CHO_HOA_DON, XUAT_MOT_PHAN, PhieuGiaoHangDocService, _so_hien
+
+        so = PhieuGiaoHangDocService(self).repo.so_cua(p.id)
+        if _so_hien(p, *so, hom_nay=hom_nay_vn())["trang_thai_hien"] not in (XUAT_MOT_PHAN, CHO_HOA_DON):
+            raise PhieuGiaoHangError("Kho chưa xuất hàng của phiếu này nên chưa tick lên xe được.")
         d = next((x for x in p.dong if x.id == dong_id), None)
         if d is None:
             raise PhieuGiaoHangNotFound("Không tìm thấy dòng hàng trên phiếu")
@@ -140,7 +145,8 @@ class PhieuGiaoHangService:
                 dong = {k: h[k] for k in ("order_line_id", "ten", "dvt", "con_phai_giao", "giao_duoc", "ton",
                                           "ton_khoa", "ton_kha_dung", "he_so")}
                 dong["ma_hang"] = ma.get(h["hang_id"])
-                dong.update(order_id=o.id, order_no=o.order_no)
+                dong.update(order_id=o.id, order_no=o.order_no, dia_chi_giao=o.delivery_address,
+                            nguoi_nhan=o.delivery_contact_name, sdt_nguoi_nhan=o.delivery_contact_phone)
                 if xem_tien:
                     dong["don_gia"] = _don_gia(h["cum"])
                 ra.append(dong)

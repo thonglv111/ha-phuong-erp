@@ -173,7 +173,8 @@ export function NganPhieu({
 
               {tabHien === "hang" && (
                 <TabHangGiao p={p} coTien={coTien} moDon={moDon} dienThoai={dienThoai}
-                  onLenXe={can("phieu_giao_hang", "update") && p.trang_thai_hien !== "da_huy" ? lenXe : undefined} />
+                  onLenXe={can("phieu_giao_hang", "update") && ["xuat_mot_phan", "cho_hoa_don"].includes(p.trang_thai_hien)
+                    ? lenXe : undefined} />
               )}
 
               {tabHien === "kho" && (

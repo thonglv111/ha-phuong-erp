@@ -123,6 +123,56 @@ describe("NganLapPhieu", () => {
     expect(screen.queryByText(/Tiền hàng/)).not.toBeInTheDocument();
   });
 
+  it("ngày giao bắt buộc: không có nút xóa ngày", () => {
+    mo();
+    expect(screen.queryByRole("button", { name: "Xoá ngày" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Ngày giao" })).toBeRequired();
+  });
+
+  it("ô số lượng có dấu chấm nghìn, gõ chèn giữa con trỏ không nhảy", async () => {
+    goi.hangCuaDon.mockImplementation(async (_t: string, ids: number[]) =>
+      ids.map((i) => ({ ...hang(i, 12000), ton_kha_dung: 99999 })));
+    mo();
+    await layHaiDon();
+    const o = screen.getByRole<HTMLInputElement>("textbox", { name: "Số lượng Hộp chung của DH-1" });
+    expect(o).toHaveValue("12.000");
+    await userEvent.click(o);
+    await userEvent.type(o, "5", { initialSelectionStart: 1, initialSelectionEnd: 1 });
+    expect(o).toHaveValue("152.000");
+    expect(o.selectionStart).toBe(2);
+  });
+
+  it("món hết sạch tồn: nút nói bỏ khỏi phiếu; bỏ rồi có câu kể tên món, đơn và lấy lại được", async () => {
+    goi.hangCuaDon.mockImplementation(async (_t: string, ids: number[]) =>
+      ids.map((i) => ({ ...hang(i, 800), ton_kha_dung: 0 })));
+    mo();
+    await layHaiDon();
+    await userEvent.click(screen.getByRole("button", { name: "Bỏ khỏi phiếu, giao sau" }));
+    expect(screen.queryByRole("textbox", { name: /Số lượng Hộp chung/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Đã bỏ Hộp chung của đơn DH-1")).toBeInTheDocument();
+    expect(screen.getByText("Đã bỏ Hộp chung của đơn DH-2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Lấy lại" }));
+    expect(screen.getByRole("textbox", { name: "Số lượng Hộp chung của DH-2" })).toHaveValue("800");
+    expect(screen.getByText("Đồng Tiến")).toBeInTheDocument();
+    expect(screen.queryByText(/Đã bỏ Hộp chung/)).not.toBeInTheDocument();
+  });
+
+  it("đơn ghi nơi giao khác thì nói ra, bấm dùng thì đổi cả người nhận và điện thoại", async () => {
+    goi.hangCuaDon.mockImplementation(async (_t: string, ids: number[]) => ids.map((i) => ({
+      ...hang(i, 10),
+      dia_chi_giao: i === 1 ? "99 Kho khách" : "Kho 2, Bình Dương",
+      nguoi_nhan: i === 1 ? "Chị Lan" : "Anh Tú", sdt_nguoi_nhan: i === 1 ? "0900" : "0911",
+    })));
+    mo();
+    await layHaiDon();
+    expect(screen.getByText("Đơn DH-2 ghi nơi giao khác: Kho 2, Bình Dương")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Lưu nháp/ })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Dùng nơi của DH-2" }));
+    expect(screen.getByRole("textbox", { name: "Địa chỉ giao" })).toHaveValue("Kho 2, Bình Dương");
+    expect(screen.getByRole("textbox", { name: "Người nhận" })).toHaveValue("Anh Tú");
+    expect(screen.getByRole("textbox", { name: "Điện thoại" })).toHaveValue("0911");
+  });
+
   it("tải phiếu nháp để sửa hỏng thì có câu lỗi và nút Thử lại", async () => {
     goi.chiTiet.mockRejectedValue(new ApiError("Máy chủ bận.", 500));
     mo(9);

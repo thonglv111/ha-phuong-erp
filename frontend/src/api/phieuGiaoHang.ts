@@ -197,6 +197,8 @@ export interface HangCuaDon {
   ton_khoa: string | null;
   ton_kha_dung: number;
   he_so: number;
+  /** Nơi giao đơn bán ghi. */
+  dia_chi_giao?: string | null; nguoi_nhan?: string | null; sdt_nguoi_nhan?: string | null;
   /** Chỉ có khi người xem có Xem tiền. */
   don_gia?: number;
 }

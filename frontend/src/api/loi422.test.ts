@@ -102,3 +102,13 @@ describe("thông báo lỗi 422", () => {
     }
   });
 });
+
+describe("lỗi 422 của phiếu giao hàng", () => {
+  it("không in tên trường trong mã", async () => {
+    const { cauLoi422 } = await import("./loi422");
+    expect(cauLoi422({ type: "date_from_datetime_parsing", loc: ["body", "ngay_giao"], msg: "x" }))
+      .toBe("Ngày giao phải là ngày hợp lệ");
+    expect(cauLoi422({ type: "int_parsing", loc: ["body", "dong", 1, "so_luong"], msg: "x" }))
+      .toBe("Dòng 2, Số lượng phải là số nguyên");
+  });
+});

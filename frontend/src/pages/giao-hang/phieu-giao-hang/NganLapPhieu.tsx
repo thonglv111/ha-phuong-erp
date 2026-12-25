@@ -1,7 +1,8 @@
 /** Ngăn LẬP phiếu giao hàng (và sửa phiếu Nháp, Bị trả lại): cột trái khách và thông tin giao, cột phải
  *  hàng lấy từ đơn bán. Số tồn, còn phải giao, đơn giá là của máy chủ. */
 import { PackagePlus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import { ApiError } from "../../../api/client";
 import {
@@ -14,6 +15,7 @@ import { Button } from "../../../components/Button";
 import { ChonNgay } from "../../../components/ChonNgay";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { soVN } from "../../../components/LuoiDs";
+import { OGoDinhDang } from "../../../components/OGoDinhDang";
 import { useLaDienThoai } from "../../../utils/dienThoai";
 import { homNayVN } from "../../../utils/ky";
 import { NganPhai, useDongNgan } from "../../ke-toan/shared/NganPhai";
@@ -60,10 +62,10 @@ function NutBo() {
   );
 }
 
-function O({ nhan, children }: { nhan: string; children: ReactNode }) {
+function O({ nhan, batBuoc, children }: { nhan: string; batBuoc?: boolean; children: ReactNode }) {
   return (
     <label className="pgh-nhap">
-      <span>{nhan}</span>
+      <span>{nhan}{batBuoc && <span className="pgh-bat-buoc" aria-hidden="true"> *</span>}</span>
       {children}
     </label>
   );
@@ -90,6 +92,8 @@ export function NganLapPhieu({ id, navigate, onDong, onXong }: {
   const [kho, setKho] = useState<KhoXuat | null>(null);
   const [daLuu, setDaLuu] = useState<{ id: number; ban: number; ma: string } | null>(null);
   const [doi, setDoi] = useState(false);
+  /** Dòng "Giao phần có" đã bỏ khỏi phiếu, giữ để lấy lại được. */
+  const [daBo, setDaBo] = useState<{ khach: Khach | null; ds: { dong: DongLap; viTri: number }[] } | null>(null);
   const [dangTai, setDangTai] = useState(id != null);
   const [loiTai, setLoiTai] = useState<string | null>(null);
   const [loi, setLoi] = useState<{ cau: string; nguoiKhacSua?: boolean } | null>(null);
@@ -110,6 +114,7 @@ export function NganLapPhieu({ id, navigate, onDong, onXong }: {
     setDangTai(true);
     setLoiTai(null);
     setLoi(null);
+    setDaBo(null);
     try {
       const p = await phieuGiaoHangApi.chiTiet(token, id);
       const tm = p.orders.some((o) => o.thuong_mai);
@@ -155,6 +160,7 @@ export function NganLapPhieu({ id, navigate, onDong, onXong }: {
   const layDon = async (don: DonLayDuoc[]) => {
     setHopDon(false);
     if (!token || !don.length) return;
+    setDaBo(null);
     const dau = don[0];
     const khoId = dau.thuong_mai ? tt.kho_id ?? kho?.thuong_mai[0]?.id ?? null : null;
     try {
@@ -192,6 +198,22 @@ export function NganLapPhieu({ id, navigate, onDong, onXong }: {
     } catch (e) {
       setLoi({ cau: cauLoi(e, "Không đọc được tồn của kho này.") });
     }
+  };
+
+  const giaoPhan = (khoa: string | null) => {
+    const moi = giaoPhanCo(dong, khoa);
+    const bo = dong.flatMap((d, viTri) =>
+      moi.some((x) => x.order_id === d.order_id && x.order_line_id === d.order_line_id) ? [] : [{ dong: d, viTri }]);
+    if (bo.length) setDaBo((cu) => ({ khach: cu?.khach ?? khach, ds: [...(cu?.ds ?? []), ...bo] }));
+    suaDong(moi);
+  };
+  const layLai = () => {
+    if (!daBo) return;
+    const moi = [...dong];
+    for (const b of [...daBo.ds].sort((a, z) => a.viTri - z.viTri)) moi.splice(b.viTri, 0, b.dong);
+    setKhach((k) => k ?? daBo.khach);
+    setDaBo(null);
+    suaDong(moi);
   };
 
   const thieu = cacMonThieu(dong);
@@ -265,16 +287,29 @@ export function NganLapPhieu({ id, navigate, onDong, onXong }: {
 
   const donTrenPhieu = [...new Map(dong.map((d) => [d.order_id, d.order_no]))];
   const nhieuDon = donTrenPhieu.length > 1;
+  // Đơn nào ghi nơi giao khác nơi đang điền trên phiếu (chỉ đáng nói khi gộp nhiều đơn).
+  const noiKhac = nhieuDon
+    ? [...new Map(dong.map((d) => [d.order_id, d])).values()]
+      .filter((d) => !!d.dia_chi_giao?.trim() && d.dia_chi_giao.trim() !== tt.dia_chi.trim())
+    : [];
   const tong = dong.reduce((t, d) => t + soCua(d) * (d.don_gia ?? 0), 0);
   const tenKho = thuongMai
     ? kho?.thuong_mai.find((k) => k.id === tt.kho_id)?.ten
     : kho?.san_xuat[0]?.ten;
 
+  // Ô hiện chấm nghìn nên mỗi phím viết lại chữ: đặt con trỏ về sau đúng số chữ số đã đứng trước nó.
+  const goSo = (e: ChangeEvent<HTMLInputElement>, d: DongLap) => {
+    const el = e.target;
+    const truoc = el.value.slice(0, el.selectionStart ?? el.value.length).replace(/\D/g, "").length;
+    flushSync(() => suaDong(dong.map((x) => (x === d ? { ...x, so: el.value.replace(/\D/g, "") } : x))));
+    let viTri = 0;
+    for (let dem = 0; viTri < el.value.length && dem < truoc; viTri++) if (/\d/.test(el.value[viTri])) dem++;
+    el.setSelectionRange(viTri, viTri);
+  };
   const oSo = (d: DongLap) => (
-    <input className={`pgh-o pgh-o--so${vuotConPhaiGiao(d) ? " is-sai" : ""}`} inputMode="numeric" data-so
-      aria-label={`Số lượng ${d.ten} của ${d.order_no}`} value={d.so}
-      onChange={(e) => suaDong(dong.map((x) => (x === d ? { ...x, so: e.target.value.replace(/\D/g, "") } : x)))}
-      onFocus={(e) => e.target.select()} />
+    <OGoDinhDang className={`pgh-o pgh-o--so${vuotConPhaiGiao(d) ? " is-sai" : ""}`} inputMode="numeric" data-so
+      aria-label={`Số lượng ${d.ten} của ${d.order_no}`} value={d.so ? soVN(Number(d.so)) : ""}
+      onChange={(e) => goSo(e, d)} onFocus={(e) => e.target.select()} />
   );
   const tonCua = (d: DongLap) => {
     const { ton, conLai } = tonSauKhiGiao(dong, d);
@@ -309,7 +344,7 @@ export function NganLapPhieu({ id, navigate, onDong, onXong }: {
         onDong={onDong}
         chanDong={() => doi}
         cauHoiBo="Bỏ nội dung đang nhập?"
-        rong={{ khoa: "pgh-lap-rong", macDinh: 1180 }}
+        rong={{ khoa: "pgh-lap-rong", macDinh: 1280 }}
         chan={dangTai || loiTai ? undefined : (
           <>
             <span className="kt-ngan__xt" />
@@ -363,8 +398,8 @@ export function NganLapPhieu({ id, navigate, onDong, onXong }: {
               </div>
 
               <div className="pgh-khoi pgh-nhap-ds">
-                <O nhan="Ngày giao">
-                  <ChonNgay value={tt.ngay_giao} min={homNayVN()} aria-label="Ngày giao"
+                <O nhan="Ngày giao" batBuoc>
+                  <ChonNgay value={tt.ngay_giao} min={homNayVN()} aria-label="Ngày giao" required
                     onChange={(v) => sua({ ngay_giao: v })} />
                 </O>
                 <O nhan="Kho xuất">
@@ -393,6 +428,16 @@ export function NganLapPhieu({ id, navigate, onDong, onXong }: {
                   <textarea className="pgh-o" rows={2} maxLength={500} value={tt.dia_chi}
                     onChange={(e) => sua({ dia_chi: e.target.value })} />
                 </O>
+                {noiKhac.map((d) => (
+                  <div key={d.order_id} className="pgh-noi-khac">
+                    <span>{`Đơn ${d.order_no} ghi nơi giao khác: ${d.dia_chi_giao}`}</span>
+                    <button type="button" className="lds-lk"
+                      onClick={() => sua({
+                        dia_chi: d.dia_chi_giao ?? "", nguoi_nhan: d.nguoi_nhan ?? "",
+                        sdt_nguoi_nhan: d.sdt_nguoi_nhan ?? "",
+                      })}>{`Dùng nơi của ${d.order_no}`}</button>
+                  </div>
+                ))}
                 <O nhan="Ghi chú cho kho">
                   <textarea className="pgh-o" rows={2} maxLength={1000} value={tt.ghi_chu}
                     onChange={(e) => sua({ ghi_chu: e.target.value })} />
@@ -422,11 +467,23 @@ export function NganLapPhieu({ id, navigate, onDong, onXong }: {
               {thieu.map((m) => (
                 <div key={m.khoa ?? m.ten} className="pgh-dai-do">
                   <span>{`${m.ten} thiếu ${soVN(m.thieu)} ${m.dvt} ở ${tenKho ?? "kho"}.`}</span>
-                  <button type="button" className="lds-btn" onClick={() => suaDong(giaoPhanCo(dong, m.khoa))}>
-                    {`Giao ${soVN(m.co)}, còn ${soVN(m.thieu)} giao sau`}
+                  <button type="button" className="lds-btn" onClick={() => giaoPhan(m.khoa)}>
+                    {m.co > 0 ? `Giao ${soVN(m.co)}, còn ${soVN(m.thieu)} giao sau` : "Bỏ khỏi phiếu, giao sau"}
                   </button>
                 </div>
               ))}
+              {daBo && (
+                <div className="pgh-da-bo" role="status">
+                  <span className="pgh-da-bo__ds">
+                    {daBo.ds.map((b) => (
+                      <span key={`${b.dong.order_id}:${b.dong.order_line_id}`}>
+                        {`Đã bỏ ${b.dong.ten} của đơn ${b.dong.order_no}`}
+                      </span>
+                    ))}
+                  </span>
+                  <button type="button" className="lds-btn" onClick={layLai}>Lấy lại</button>
+                </div>
+              )}
 
               {!dong.length ? (
                 <p className="pgh-khoi pgh-trong">Chưa có mặt hàng nào. Bấm Lấy từ đơn bán để thêm hàng.</p>
@@ -469,7 +526,7 @@ export function NganLapPhieu({ id, navigate, onDong, onXong }: {
                     <tbody>
                       {dong.map((d) => (
                         <tr key={`${d.order_id}:${d.order_line_id}`}>
-                          <td>{d.ten}</td>
+                          <td><span className="pgh-ten-mon">{d.ten}</span></td>
                           {nhieuDon && <td className="pgh-gon">{d.order_no}</td>}
                           <td className="n">{soVN(d.con_phai_giao)}</td>
                           <td className="n">{oSo(d)}{vuot(d)}</td>
