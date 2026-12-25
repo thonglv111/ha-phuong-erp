@@ -2,7 +2,7 @@
 // Giữ NGUYÊN THỨ TỰ mount như bản gốc — đây là 7 lớp phủ anh em, đảo chỗ là đảo thứ tự xếp lớp.
 // ⚠️ Mọi `onDone`/`onChanged` ở đây đều phải gọi ĐỦ cặp xương sống `updateRow(next)` +
 // `loadSources()` — cả hai nhận qua props từ shell, đừng "gọn hoá" bớt một cái.
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import type { PurchaseRequestRow } from "../../../../api/client";
 import { ConfirmDialog } from "../../../../components/ConfirmDialog";
 import { fmtDate, money } from "../../../../utils/format";
@@ -29,6 +29,7 @@ export function PurchaseModals({
   receiveModal,
   setReceiveModal,
   deliveryModal,
+  viecDot,
   setDeliveryModal,
   deletingDelivery,
   setDeletingDelivery,
@@ -49,6 +50,8 @@ export function PurchaseModals({
   receiveModal: ReceiveModalState | null;
   setReceiveModal: Dispatch<SetStateAction<ReceiveModalState | null>>;
   deliveryModal: DeliveryModalState | null;
+  /** Hộp đợt giao mở từ việc "Nhận hàng": dải việc ở đầu, nút trả lại ở chân. */
+  viecDot?: { dau: ReactNode; nut: ReactNode };
   setDeliveryModal: Dispatch<SetStateAction<DeliveryModalState | null>>;
   deletingDelivery: DeletingDeliveryState | null;
   setDeletingDelivery: Dispatch<SetStateAction<DeletingDeliveryState | null>>;
@@ -128,6 +131,7 @@ export function PurchaseModals({
           key={deliveryModal.delivery?.id ?? "new"}
           row={deliveryModal.row}
           delivery={deliveryModal.delivery}
+          viec={viecDot}
           onClose={() => setDeliveryModal(null)}
           onDone={(next) => {
             updateRow(next);

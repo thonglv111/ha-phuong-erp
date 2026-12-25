@@ -2,7 +2,7 @@
 // ⚠️ KHỐI CẤM XÉ: `tienDot` / `conLai` / `daGiaoKhac` sinh thẳng ra công nợ, và vòng đời `blob:`
 // của ảnh biên bản giao (tạo → xem trước → thu hồi) phải nằm nguyên một chỗ. Dài quá trần 400 dòng là
 // CỐ Ý — xé nhỏ là tách con số ra khỏi luật sinh ra nó.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ApiError,
   api,
@@ -54,12 +54,14 @@ const cungKho = (a: { rong: number; dai: number }, b: { rong: number; dai: numbe
 export function DeliveryDialog({
   row,
   delivery,
+  viec,
   onClose,
   onDone,
   onChanged,
 }: {
   row: PurchaseRequestRow;
   delivery: PurchaseDeliveryRow | null;
+  viec?: { dau: ReactNode; nut: ReactNode };
   onClose: () => void;
   /** Lưu XONG đợt — cập nhật rồi ĐÓNG hộp. */
   onDone: (next: PurchaseRequestRow) => void;
@@ -352,14 +354,16 @@ export function DeliveryDialog({
 
   const chan = (
     <>
+      {viec?.nut}
       <span className="ycf-xt">
         <b>{soDong} dòng</b> nhận đợt này
       </span>
-      <span className="rc__spacer" />
-      <Button variant="ghost" onClick={onClose} disabled={busy}>Huỷ</Button>
-      <Button variant="accent" loading={busy} onClick={() => void submit()}>
-        Lưu đợt giao
-      </Button>
+      <span className="dfa-chan__nut">
+        <Button variant="ghost" onClick={onClose} disabled={busy}>Huỷ</Button>
+        <Button variant="accent" loading={busy} onClick={() => void submit()}>
+          Lưu đợt giao
+        </Button>
+      </span>
     </>
   );
 
@@ -373,6 +377,7 @@ export function DeliveryDialog({
       onDong={onClose}
       chanDong={() => !busy && anhMoi.length > 0}
     >
+      {viec?.dau}
       <div className="kna">
         {error && <div className="kna-canh kna-canh--do" role="alert">{error}</div>}
         <div className="kna-luoi">

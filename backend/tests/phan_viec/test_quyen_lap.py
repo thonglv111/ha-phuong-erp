@@ -18,7 +18,7 @@ from app.security import hash_password
 from app.services.rbac_service import AuthorizationService
 from tests.giao_hang_fixtures import giao_het
 from tests.test_payables_api import _headers, _needed_date, _supplier
-from tests.phan_viec.test_may_viec import _bao_gia, _mot, _nguoi, _nhan, _sales_order, _sua
+from tests.phan_viec.test_may_viec import _bao_gia, _don, _mot, _nguoi, _nhan, _sales_order, _sua
 
 
 def _cap(vai_id: int, module: str, **o) -> None:
@@ -267,3 +267,45 @@ def test_thay_yeu_cau_dung_nhu_may_chu_yeu_cau_mua_hang(client, phong_yeu_cau):
     may_chu = client.get(f"/api/department-purchase-requests/{yc}", headers={"Authorization": f"Bearer {token}"})
 
     assert (_the_cua(_mot("dat_mua", yc).id, ai)["missing"] == []) is (may_chu.status_code == 200)
+
+
+def _nguoi_nhan_hang(pham_vi: str, **o) -> tuple[int, int]:
+    ai, vai = _nguoi("nh5")
+    _nhan("dot_nhan_hang", vai, CACH_MOT_NGUOI, ai)
+    with SessionLocal() as db:
+        db.add(RolePermission(role_id=vai, module_key="thu_mua", scope=pham_vi, can_read=True, **o))
+        db.commit()
+    return ai, vai
+
+
+def _canh_bao_nhan_hang() -> list[str]:
+    with SessionLocal() as db:
+        return next(m for m in cau_hinh.nguoi_nhan(db)["modules"] if m["type"] == "dot_nhan_hang")["warnings"]
+
+
+def test_nhan_hang_can_o_sua_va_o_ghi_dot_giao(client):
+    ai, vai = _nguoi_nhan_hang("all")
+    don = _don(client, _headers(client), _supplier(client, _headers(client), name="NCC Nhan Hang")["id"])
+    viec = _mot("nhan_hang", don["id"])
+    assert _the_cua(viec.id, ai)["missing"] == ["Sửa và Ghi đợt giao ở Mua hàng"] and not _lam_duoc(viec.id, ai)
+    assert "cannotReceive" in _canh_bao_nhan_hang()
+
+    with SessionLocal() as db:
+        db.query(RolePermission).filter_by(role_id=vai, module_key="thu_mua").update({"can_update": True})
+        db.commit()
+    assert _the_cua(viec.id, ai)["missing"] == ["Ghi đợt giao ở Mua hàng"] and not _lam_duoc(viec.id, ai)
+
+    with SessionLocal() as db:
+        db.add(RolePermission(role_id=vai, module_key="kho", scope="own", can_request=True))
+        db.commit()
+    assert _the_cua(viec.id, ai)["missing"] == [] and _lam_duoc(viec.id, ai)
+    assert _canh_bao_nhan_hang() == []
+
+
+def test_nhan_hang_don_ngoai_pham_vi_thi_noi_thieu(client):
+    ai, vai = _nguoi_nhan_hang("own", can_update=True)
+    with SessionLocal() as db:
+        db.add(RolePermission(role_id=vai, module_key="kho", scope="own", can_request=True))
+        db.commit()
+    don = _don(client, _headers(client), _supplier(client, _headers(client), name="NCC Ngoai")["id"])  # admin lập
+    assert _the_cua(_mot("nhan_hang", don["id"]).id, ai)["missing"] == ["Xem đơn này ở Mua hàng"]

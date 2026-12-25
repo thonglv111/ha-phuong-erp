@@ -56,7 +56,7 @@ import {
   useDieuKienDonMuaHang,
   type LocManDonMuaHang,
 } from "../loc-mua-hang/dieu-kien-don-mua";
-import { PAGE_SIZE, SOURCE_PAGE_SIZE } from "./shared/constants";
+import { GHI_DOT_DUOC, PAGE_SIZE, SOURCE_PAGE_SIZE } from "./shared/constants";
 import {
   chaoGiaChoMatHang,
   emptyLine,
@@ -516,20 +516,39 @@ export function PurchaseRequestsPage({
   const [lapViec, setLapViec] = useState(false); // form đang mở là của việc
   const daLapViec = useRef<number | null>(null);
   const duViec = viec.du;
+  const [donNhan, setDonNhan] = useState<number | null>(null); // đơn mà việc "Nhận hàng" đang ghi đợt
+  /** Lọc đúng một đơn rồi mở ngăn của nó. */
+  const soiDon = (ma: string, id: number) => {
+    setQ(ma);
+    setStatus("all");
+    setLocManGoc({ ...locMan, dmh: LOC_MAN_DMH_TRONG });
+    setPage(1);
+    setTab("phieu");
+    setSelectedId(id);
+  };
   useEffect(() => {
     if (!token || !duViec || !nccDaNap || daLapViec.current === duViec.item.id) return;
     const { item, actions } = duViec;
-    if (item.source.type !== "yeu_cau_mua_hang" || item.status !== "assigned" || !actions.create) return;
+    const nhanHang = item.step === "nhan_hang";
+    if ((!nhanHang && item.source.type !== "yeu_cau_mua_hang") || item.status !== "assigned" || !actions.create) return;
     daLapViec.current = item.id;
+    if (nhanHang) {
+      api.purchaseRequests.get(token, item.source.id)
+        .then((don) => {
+          soiDon(don.code, don.id);
+          // Chưa đánh dấu đã đặt hàng thì chưa ghi đợt được: để người làm bấm trên đơn.
+          if (GHI_DOT_DUOC.includes(don.status)) {
+            setDonNhan(don.id);
+            setDeliveryModal({ row: don, delivery: null });
+          }
+        })
+        .catch((err) => setError(err instanceof ApiError ? err.message : "Không mở được đơn mua của việc này."));
+      return;
+    }
     // Đơn đã lập mà chưa gửi duyệt: mở đúng đơn đó, không lập thêm.
     const nhap = item.summary?.toSubmit ? item.summary.drafts?.[0] : undefined;
     if (nhap) {
-      setQ(nhap.number);
-      setStatus("all");
-      setLocManGoc({ ...locMan, dmh: LOC_MAN_DMH_TRONG });
-      setPage(1);
-      setTab("phieu");
-      setSelectedId(nhap.id);
+      soiDon(nhap.number, nhap.id);
       return;
     }
     setLapViec(true);
@@ -551,6 +570,15 @@ export function PurchaseRequestsPage({
     ? {
         dau: daiViec,
         nut: <NutTraViec token={token} viec={viec} onXong={() => { doiForm(null); navigate?.("cong-viec"); }} />,
+      }
+    : undefined;
+
+  const dangNhan = donNhan != null && deliveryModal?.row.id === donNhan;
+  const trongDot = dangNhan && token
+    ? {
+        dau: daiViec,
+        nut: <NutTraViec token={token} viec={viec}
+          onXong={() => { setDeliveryModal(null); setSelectedId(null); navigate?.("cong-viec"); }} />,
       }
     : undefined;
 
@@ -1051,7 +1079,7 @@ export function PurchaseRequestsPage({
 
   return (
     <main className="md-page acct-std pmh mh-trang lds">
-      {!lapViec && (viec.du || viec.loi) && daiViec}
+      {!lapViec && !dangNhan && (viec.du || viec.loi) && daiViec}
       {/* Đầu màn theo khuôn danh sách Kinh doanh (`lds-dau`): tên màn + hai tab dạng nút đoạn. Tab
           không mang số đếm (luật chung) — số nằm ở dải lọc nhanh bên dưới; còn yêu cầu đã quá ngày
           cần hàng thì một chấm đỏ trên tab Yêu cầu chờ xử lý. */}
@@ -1214,6 +1242,7 @@ export function PurchaseRequestsPage({
         receiveModal={receiveModal}
         setReceiveModal={setReceiveModal}
         deliveryModal={deliveryModal}
+        viecDot={trongDot}
         setDeliveryModal={setDeliveryModal}
         deletingDelivery={deletingDelivery}
         setDeletingDelivery={setDeletingDelivery}
