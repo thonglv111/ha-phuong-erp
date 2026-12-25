@@ -21,6 +21,7 @@ import { useCan, useScopeOf, useSelfService } from "../../../auth/permissions";
 import { CauHinhLuongTab } from "./cau-hinh";
 import { DiscardChangesDialog } from "../../../components/DiscardChangesDialog";
 import { docThamSoMan } from "../../ke-toan/shared/urlMan";
+import { XemMotTamUng } from "../../duyet-chi-xem/XemMotTamUng";
 import type { Tab } from "./shared/types";
 import { BangLuongTab } from "./tabs/BangLuongTab";
 import { KhoanTheoToTab } from "./tabs/KhoanTheoToTab";
@@ -119,6 +120,11 @@ export function LuongPage({
   useEffect(() => {
     if (openTab === "tam-ung") setTab(canOpenTamUng ? "tamung" : "tamung-me");
   }, [openTab, openDonId, navSeq, canOpenTamUng]);
+
+  // Không mở được tab Tạm ứng và cũng không có tab của mình: hiện đúng phiếu được giao.
+  if (openTab === "tam-ung" && openDonId && !canOpenTamUng && !tuPhucVu) {
+    return <XemMotTamUng key={openDonId} id={openDonId} navSeq={navSeq} navigate={navigate} />;
+  }
 
   return (
     <main className="ns">

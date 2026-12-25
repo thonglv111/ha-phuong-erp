@@ -59,6 +59,7 @@ const QuyTrinhDuyetPage = lazy(() =>
 const BaoGiaPage = lazy(() => import("../pages/BaoGiaPage").then((m) => ({ default: m.BaoGiaPage })));
 const XemMotBaoGia = lazy(() => import("../pages/duyet-chi-xem/XemMotChungTu").then((m) => ({ default: m.XemMotBaoGia })));
 const XemMotDonMua = lazy(() => import("../pages/duyet-chi-xem/XemMotChungTu").then((m) => ({ default: m.XemMotDonMua })));
+const XemMotTamUng = lazy(() => import("../pages/duyet-chi-xem/XemMotTamUng").then((m) => ({ default: m.XemMotTamUng })));
 const DonHangBanPage = lazy(() => import("../pages/DonHangBanPage").then((m) => ({ default: m.DonHangBanPage })));
 const BaoCaoKinhDoanhPage = lazy(() =>
   import("../pages/bao-cao-kinh-doanh/BaoCaoKinhDoanhPage").then((m) => ({ default: m.BaoCaoKinhDoanhPage })));
@@ -1430,6 +1431,8 @@ export function AppShell() {
         return <XemMotBaoGia id={navParams.openQuoteId} tabDau={navParams.quyTrinh ? "qt" : undefined} navigate={navigate} eventTick={tickCua("ban_hang")} />;
       if (baseId === "mua-hang" && navParams?.openDonMuaId)
         return <XemMotDonMua id={navParams.openDonMuaId} navigate={navigate} />;
+      if (baseId === "luong" && navParams?.luongTab === "tam-ung" && navParams.openDonId)
+        return <XemMotTamUng key={navParams.openDonId} id={navParams.openDonId} navSeq={navParams.navSeq} navigate={navigate} />;
       // Tài khoản chưa gán vai thì không có mục nào để về — nói đúng lý do, không chỉ nút dẫn về
       // chính trang 403 (#75). Nút "Về Hồ sơ của tôi" chỉ khi người đó vào được Hồ sơ và đang ở chỗ khác.
       const chuaCoVai = readable != null && readable.size === 0;

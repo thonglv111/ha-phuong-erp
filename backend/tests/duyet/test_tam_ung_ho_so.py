@@ -519,6 +519,36 @@ def test_nguoi_luong_giao_viec_khong_can_o_duyet(client, cach):
     assert _trang_thai(SalaryAdvance, ma) == ("rejected" if cach == "tu_choi" else "approved")
 
 
+def test_nguoi_duoc_giao_chi_doc_duoc_phieu_minh_giu(client):
+    """Vai không có ô duyệt: đọc đúng phiếu đang hoặc đã giữ, không đọc phiếu khác, danh sách không lộ ai."""
+    nguoi = _dung(client)
+    giu = _phieu_cho("tam_ung", nguoi["tho_in"])
+    with SessionLocal() as db:
+        so_do = {"schema": 2, "nodes": [
+            {"id": "start", "kind": "start", "next": "s1"},
+            {"id": "s1", "kind": "step", "next": "end", "title": "s1", "returnTo": "end",
+             "who": [{"kind": "user", "userIds": [str(nguoi["tho_be"])]}]},
+            {"id": "end", "kind": "end"}]}
+        luong_ban_dau.ghi_luong(db, "tam_ung", chuan_hoa(so_do, dang_ky.lay("tam_ung").cac_truong()), ghi_de=True)
+        db.commit()
+    with SessionLocal() as db:
+        may.mo_luot_ton_dong(db)
+    khac = _phieu_cho("tam_ung", nguoi["tho_in"], thang=9)  # lập sau, chưa giao cho ai
+    h = _dang_nhap(client, "tho_be")
+
+    def doc(duong: str) -> int:
+        return client.get(duong, headers=h).status_code
+
+    assert doc(f"/api/luong/advances/{giu}") == 200
+    assert doc(f"/api/luong/advances/{khac}") == 404
+    ds = client.get("/api/luong/advances?year=2026&month=8", headers=h)  # vai nào cũng có Xem, phạm vi Của tôi
+    assert ds.status_code != 200 or (ds.json()["items"], ds.json()["ids_loc"], ds.json()["tong_da_duyet"]) == ([], [], 0)
+    r = client.post(f"/api/luong/advances/{giu}/approve", json={}, headers=h)
+    assert r.status_code == 200, r.text
+    assert doc(f"/api/luong/advances/{giu}") == 200  # đã giữ thì vẫn đọc lại được
+    assert doc(f"/api/luong/advances/{khac}") == 404
+
+
 def test_phieu_cho_toi_khong_theo_bo_loc(client):
     nguoi = _dung(client)
     tu = _phieu_cho("tam_ung", nguoi["tho_in"])
