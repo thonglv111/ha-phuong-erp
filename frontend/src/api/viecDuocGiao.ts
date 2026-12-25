@@ -25,7 +25,7 @@ export interface ViecDuocGiao {
     doneAt: string | null;
     dueAt: string | null;
     overdue: boolean;
-    summary: { party: string | null; goods: string[]; goodsCount: number; uom: string | null; amount: number | null };
+    summary: { party: string | null; goods: string[]; goodsCount: number; left: number | null; uom: string | null; amount: number | null };
   };
   lines: { id: number; position: number; name: string; left: number }[];
   history: { at: string; code: string; action: string; by: NguoiViec | null; detail: string | null }[];

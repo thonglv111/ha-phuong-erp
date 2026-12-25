@@ -28,8 +28,18 @@ const BIEU_TUONG: Record<string, LucideIcon> = {
   lap_phieu_thu: Wallet, lap_phieu_chi: Calculator,
 };
 
+// Câu chữ theo `work-steps/vi-VN.ts` của qt-mold.
 const CACH: Record<CachNhanViec, string> = {
-  dispatch: "Người chia việc giao", pool: "Ai rảnh thì nhận", direct: "Giao thẳng một người",
+  dispatch: "trưởng phòng chia", pool: "ai rảnh thì nhận", direct: "luôn giao một người",
+};
+
+/** Chuyện gì xảy ra thì việc của khâu này về. */
+const KHI_VE: Record<string, string> = {
+  lap_don_ban: "Khách đồng ý báo giá", lap_lenh_sx: "Đơn hàng bán chốt xong",
+  lap_phieu_giao: "Đơn hàng bán chốt xong", lap_hoa_don_ban: "Khách nhận hàng xong",
+  dat_mua: "Có yêu cầu mua hàng", nhan_hang: "Đơn mua hàng duyệt xong", ghi_hoa_don_mua: "Nhận hàng xong",
+  lap_phieu_kho: "Yêu cầu kho duyệt xong", lap_phieu_thu: "Đơn hàng bán có khoản cần thu",
+  lap_phieu_chi: "Đơn mua hàng có khoản cần trả",
 };
 
 const TEN_DICH: Record<string, string> = {
@@ -188,7 +198,10 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
           {v.summary.goods[0] && (
             <p className="nv-mu">
               <span>{v.summary.goods[0]}</span>
-              {hangKhac > 0 && <span>và {hangKhac} mặt hàng khác</span>}
+              {hangKhac > 0 && <span>và {hangKhac} món nữa</span>}
+              {hangKhac <= 0 && v.summary.left !== null && v.summary.uom && (
+                <span>{v.summary.left.toLocaleString("vi-VN")} {v.summary.uom}</span>
+              )}
             </p>
           )}
         </div>
@@ -216,9 +229,9 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
             />
             {v.unit && (
               <Buoc kieu="done" hinh={<Building2 size={16} />}
-                tren={`${tenNguon} tới việc ${v.title.toLocaleLowerCase("vi")}`}
+                tren={`${KHI_VE[v.step] ?? tenNguon} thì việc ${v.title.toLocaleLowerCase("vi")} về`}
                 ten={v.unit.title}
-                duoi={cach && <span>{CACH[cach]}</span>}
+                duoi={cach && <span>Cách nhận: {CACH[cach]}</span>}
                 chu={v.arrivedAt && luc(v.arrivedAt)}
               />
             )}
@@ -245,7 +258,8 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
               <Buoc kieu={v.status === "assigned" ? "current" : "done"} hinh={anh(v.assignee)}
                 tren={!v.assignedBy ? "Máy giao thẳng"
                   : v.assignedBy.id === v.assignee.id ? "Tự nhận việc" : `${v.assignedBy.name} giao`}
-                ten={v.assignee.name}
+                // Người chia thấy tên ở ô chọn bên dưới, không nói hai lần.
+                ten={co.dispatch && v.status === "assigned" ? undefined : v.assignee.name}
                 duoi={(v.assignedAt || hanChu) && <>
                   {v.assignedAt && <span>Giao lúc {luc(v.assignedAt)}</span>}
                   {hanChu}
@@ -262,9 +276,9 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
             {v.status === "cancelled" && !v.assignee && <Buoc kieu="done" tren="Việc đã hủy" />}
             {v.status !== "cancelled" && duong.next.map((b, i) => (
               <Buoc key={i} kieu="later"
-                tren={`Lập xong ${tenDich} thì tới việc ${b.title.toLocaleLowerCase("vi")}`}
+                tren={`Có ${tenDich} thì việc ${b.title.toLocaleLowerCase("vi")} về`}
                 ten={b.unit}
-                duoi={b.mode && <span>{CACH[b.mode]}</span>}
+                duoi={b.mode && <span>Cách nhận: {CACH[b.mode]}</span>}
               />
             ))}
           </ol>

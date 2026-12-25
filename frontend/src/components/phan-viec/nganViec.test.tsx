@@ -13,7 +13,7 @@ const item: ViecDuocGiao["item"] = {
   unit: { id: 3, title: "Thu mua" }, assignee: { id: 2, name: "Hùng" }, assignedBy: { id: 1, name: "Thanh" },
   source: { type: "yeu_cau_mua_hang", id: 5, number: "YCMH-1" }, target: { type: "don_mua_hang", module: "thu_mua" },
   arrivedAt: null, assignedAt: null, doneAt: null, dueAt: null, overdue: false,
-  summary: { party: null, goods: [], goodsCount: 0, uom: null, amount: null },
+  summary: { party: null, goods: [], goodsCount: 0, left: null, uom: null, amount: null },
 };
 const duong: DuongViec = {
   source: { submitter: { id: 4, name: "Lan" }, approvers: ["Giám đốc"], approvedAt: null },
@@ -41,7 +41,7 @@ it("người làm thấy đường đi, trả lại qua hộp thoại, trả xon
   expect(mo).toHaveBeenCalledWith("mua-hang", { focusRequestCode: "YCMH-1" });
   expect(screen.getByText("Đã duyệt bởi Giám đốc")).toBeTruthy();
   expect(screen.getByText("Lý do: thiếu giá")).toBeTruthy();
-  expect(screen.getByText("Lập xong đơn mua hàng thì tới việc nhận hàng")).toBeTruthy();
+  expect(screen.getByText("Có đơn mua hàng thì việc nhận hàng về")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Người làm" })).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Trả lại" }));

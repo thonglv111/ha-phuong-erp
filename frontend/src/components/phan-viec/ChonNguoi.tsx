@@ -50,7 +50,7 @@ export function ChonNguoi({ nguoi, dang, traId, tuLam, khoa, onChon }: {
                       <span>{n.name}</span>
                       {ghi && <span className={vuaTra ? "nv-ds__tra" : "nv-mu"}>{ghi}</span>}
                     </span>
-                    <span className="nv-mu">{n.open ? `đang làm ${n.open} việc` : "đang rảnh"}</span>
+                    <span className="nv-mu">đang giữ {n.open} việc</span>
                   </button>
                 </li>
               );

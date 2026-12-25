@@ -6,6 +6,7 @@
 .nv-dau__hinh { display: grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: var(--r-3); background: var(--rule-hair); }
 .nv-dau__ten { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
 .nv-dau__ten h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0; font-size: var(--fs-lg, 18px); font-weight: var(--fw-medium); line-height: 1.35; }
+.nv-dau__ten h2 .nv-mu { font-weight: var(--fw-regular, 400); }
 .nv-dau__ten p { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 0; }
 
 /* Đường đi: mỗi chặng một hàng, vạch dọc nối hình chặng này với hình chặng sau. */
