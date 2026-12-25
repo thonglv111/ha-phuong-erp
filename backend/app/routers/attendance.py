@@ -96,6 +96,7 @@ from ..schemas.attendance import (
     WorkShiftOut,
     WorkShiftsOut,
 )
+from ..services.duyet import may as duyet_may
 from ..services.duyet.loai._don_nhan_su import duoc_xem
 from ..services.bang_cong_excel import MEDIA_XLSX, loc_nhan_vien, xuat_bang_cong
 from ..services.rbac_service import AuthorizationService
@@ -464,7 +465,8 @@ def notify_summary(svc: Service, authz: Authz, user: SelfUser) -> AttendanceNoti
     cho = (svc.may_cham_cho_duyet(scope=_scope_for(authz, user), actor=user)
            if authz.can(user, MODULE, "approve_devices") else 0)
     return AttendanceNotifyOut(unseen_shift_changes=svc.unseen_shift_changes(user=user),
-                               may_cham_cho_duyet=cho)
+                               may_cham_cho_duyet=cho,
+                               chinh_cong_cho_toi=duyet_may.so_viec_cho_toi(svc.employees.db, "chinh_cong", user.id))
 
 
 # --- work locations (HR) ----------------------------------------------------

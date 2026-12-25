@@ -104,6 +104,7 @@ export function MyCheckIn({
   coQuyenGhi,
   navigate,
   eventTick = 0,
+  onMoMay,
 }: {
   token: string;
   /** Tăng theo sự kiện SSE nhóm nhân sự (vd `device_decision`) → nạp lại trạng thái, dòng Máy chấm công tự đổi. */
@@ -114,6 +115,8 @@ export function MyCheckIn({
   /** Ô THAO TÁC của Tự phục vụ — bấm chấm công là GHI dữ liệu (tách 11/08/2026). */
   coQuyenGhi: boolean;
   navigate?: NavigateFn;
+  /** Bấm dòng Máy chấm công: mở ngăn của máy đó (có tab Quy trình). */
+  onMoMay?: (id: number) => void;
 }) {
   const [status, setStatus] = useState<AttendanceStatus | null>(null);
   const [logs, setLogs] = useState<AttendanceLog[]>([]);
@@ -680,7 +683,7 @@ export function MyCheckIn({
                   <span>Hãy di chuyển lại gần xưởng thêm {khoangCach(preview.meters_out)} để mở khóa nút chấm công.</span>
                 </div>
               )}
-              {status.may_cham && <DongMayCham token={token} may={status.may_cham} onDoi={load} />}
+              {status.may_cham && <DongMayCham token={token} may={status.may_cham} onDoi={load} onMo={onMoMay} />}
             </div>
 
             {/* Tóm tắt Công & Giờ làm Hôm nay */}

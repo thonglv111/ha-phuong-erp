@@ -27,6 +27,8 @@ export function useDonMo<T extends { id: number }>(
   }, [token, duong]);
 
   const mo = useCallback((r: T) => { dang.current = r.id; setDon(r); }, []);
+  /** Mở theo mã rồi đọc bản đầy đủ: dòng ở danh sách thiếu người duyệt, giờ đã ghi. */
+  const moTheoMa = useCallback((id: number) => { dang.current = id; doc(id); }, [doc]);
   const dong = useCallback(() => { dang.current = null; setDon(null); }, []);
   const taiLai = useCallback(() => { if (dang.current != null) doc(dang.current); }, [doc]);
 
@@ -36,5 +38,5 @@ export function useDonMo<T extends { id: number }>(
     doc(openDonId);
   }, [openDonId, navSeq, doc]);
 
-  return { don, mo, dong, taiLai };
+  return { don, mo, moTheoMa, dong, taiLai };
 }

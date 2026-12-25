@@ -105,13 +105,17 @@ export function ChamCongPage({
   const [tab, setTab] = useState<Tab>("me");
   // Số máy chấm công chờ duyệt trên nút tab — tự nhảy theo SSE (`device_pending_changed`).
   const [mayChoDuyet, setMayChoDuyet] = useState(0);
+  const [chinhCongChoToi, setChinhCongChoToi] = useState(0);
   const taiSoMay = useCallback(() => {
-    if (!canDuyetMay || !token) return;
+    if (!(canDuyetMay || canViewYcch) || !token) return;
     api.attendance
       .notifySummary(token)
-      .then((r) => setMayChoDuyet(r.may_cham_cho_duyet ?? 0))
+      .then((r) => {
+        setMayChoDuyet(r.may_cham_cho_duyet ?? 0);
+        setChinhCongChoToi(r.chinh_cong_cho_toi ?? 0);
+      })
       .catch(() => {});
-  }, [canDuyetMay, token]);
+  }, [canDuyetMay, canViewYcch, token]);
   useEffect(() => {
     taiSoMay();
   }, [taiSoMay]);
@@ -235,6 +239,7 @@ export function ChamCongPage({
             onClick={() => setTab("yeu-cau")}
           >
             <FileEdit size={14} /> Yêu cầu chỉnh công
+            {chinhCongChoToi > 0 && <span className="stabs__count stabs__count--alert">{chinhCongChoToi}</span>}
           </button>
         )}
         {canDuyetMay && (
@@ -254,10 +259,13 @@ export function ChamCongPage({
           canDatDiem={canDatDiem}
           coQuyenGhi={tuPhucVuGhi}
           navigate={navigate}
-          eventTick={eventTick}
+          eventTick={tickDon}
+          onMoMay={may.moTheoMa}
         />
       )}
-      {tab === "my-timesheet" && tuPhucVu && <MyTimesheetTab token={token!} />}
+      {tab === "my-timesheet" && tuPhucVu && (
+        <MyTimesheetTab token={token!} eventTick={tickDon} onMoDon={chinhCong.moTheoMa} />
+      )}
       {tab === "di-muon" && (
         <LateEarlyTab
           token={token!}
@@ -289,7 +297,7 @@ export function ChamCongPage({
         />
       )}
       {tab === "yeu-cau" && canViewYcch && (
-        <AdjustRequestsTab token={token!} eventTick={tickDon} onMoDon={chinhCong.mo} />
+        <AdjustRequestsTab token={token!} eventTick={tickDon} onMoDon={(r) => chinhCong.moTheoMa(r.id)} />
       )}
       {tab === "may-cham" && canDuyetMay && (
         <MayChamCongTab token={token!} eventTick={tickDon} onDoi={taiSoMay} onMoDon={may.mo} />

@@ -592,6 +592,7 @@ class AttendanceNotifyOut(BaseModel):
     """Số nuôi badge real-time — mirror `quotations.notify_summary`."""
 
     unseen_shift_changes: int = 0
+    chinh_cong_cho_toi: int = 0  # yêu cầu chỉnh công đang chờ chính người này duyệt
     may_cham_cho_duyet: int = 0  # máy chấm công chờ duyệt trong phạm vi (0 nếu không có ô duyệt)
 
 
@@ -719,6 +720,8 @@ class AdjustRequestOut(BaseModel):
     suggested_time: str | None = None
     suggested_next_day: bool = False   # giờ gợi ý rơi sang hôm sau (ca đêm)
     reason: str
+    logged_time: str | None = None     # giờ của lượt chấm bù (chỉ trả khi đọc một yêu cầu)
+    logged_next_day: bool = False
     fault_party: str | None = None
     status: str
     decided_at: datetime | None = None

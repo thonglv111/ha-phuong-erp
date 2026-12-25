@@ -64,9 +64,12 @@ class ChinhCong(LoaiDonNhanSu):
         gio = obj.suggested_time
         if gio and obj.suggested_next_day:
             gio += " (hôm sau)"
+        from ...attendance_service import gio_da_ghi
+        da_ghi, hom_sau = gio_da_ghi(AttendanceRepository(db), obj)
         return [("Ngày công", f"{obj.work_date:%d/%m/%Y}"),
                 ("Vào hay ra", "Vào" if obj.check_type == CHECK_IN else "Ra"),
                 ("Giờ đề nghị", gio or "Chưa ghi"),
+                *([("Giờ đã ghi", da_ghi + (" (hôm sau)" if hom_sau else ""))] if da_ghi else []),
                 ("Lý do", obj.reason or "")]
 
     # --- ô người duyệt nhập ---------------------------------------------------------------------

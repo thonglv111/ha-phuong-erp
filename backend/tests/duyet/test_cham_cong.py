@@ -492,3 +492,30 @@ def test_hoi_viec_dang_giu_theo_dong_dang_hien_qua_100_viec(client, nen):
 
     assert hoi(nen["admin"]) == ids
     assert hoi(nen["tho"]) == []
+
+
+@pytest.mark.parametrize("nhap, mong", [
+    ({"gio": "07:30", "sang_hom_sau": True}, ("07:30", True, "07:30 (hôm sau)")),  # đổi khác giờ đề nghị
+    ({}, ("17:00", False, "17:00")),
+])
+def test_don_da_duyet_noi_gio_da_ghi(client, nen, nhap, mong):
+    ma = _gui(client, nen, ngay=_ngay(1))
+    v = _viec("chinh_cong", ma)
+    truoc = client.get(f"/api/attendance/adjust-requests/{ma}", headers=_h(nen["tho"])).json()
+    assert truoc["logged_time"] is None
+    assert _quyet(client, nen, v, inputs=nhap).status_code == 200
+    d = client.get(f"/api/attendance/adjust-requests/{ma}", headers=_h(nen["tho"])).json()
+    assert (d["suggested_time"], d["logged_time"], d["logged_next_day"]) == ("17:00", mong[0], mong[1])
+    facts = client.get(f"/api/duyet/tasks/{v}", headers=_h(nen["admin"])).json()["summary"]["facts"]
+    assert ("Giờ đã ghi", mong[2]) in [(f["label"], f["value"]) for f in facts]
+
+
+def test_so_don_chinh_cong_cho_toi_giam_khi_duyet(client, nen):
+    ma = _gui(client, nen, ngay=_ngay())
+
+    def so() -> int:
+        return client.get("/api/attendance/notify-summary", headers=_h(nen["admin"])).json()["chinh_cong_cho_toi"]
+
+    assert so() == 1
+    assert _quyet(client, nen, _viec("chinh_cong", ma)).status_code == 200
+    assert so() == 0

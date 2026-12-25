@@ -105,6 +105,15 @@ def _chuan_ot_days(v) -> dict[str, dict[int, int]]:
     return {k: {int(d): int(m) for d, m in (v.get(k) or {}).items()} for k in ("lam", "nghi")}
 
 
+def gio_da_ghi(repo, r) -> tuple[str | None, bool]:
+    """(HH:MM giờ VN, có sang hôm sau) của lượt chấm bù sinh ra khi duyệt yêu cầu chỉnh công."""
+    log = repo.get_log(r.resulting_log_id) if r.resulting_log_id else None
+    if log is None:
+        return None, False
+    luc = _as_utc(log.checked_at).astimezone(VN_TZ)
+    return luc.strftime("%H:%M"), luc.date() > r.work_date
+
+
 def _as_utc(dt: datetime) -> datetime:
     """checked_at được ghi UTC (aware) nhưng SQLite trả về NAIVE khi đọc lại. Dán lại
     nhãn UTC để `.astimezone(VN_TZ)` đúng trên MỌI múi giờ máy chủ (không phụ thuộc TZ hệ)."""
@@ -3594,12 +3603,14 @@ class AttendanceService:
     # --- yêu cầu chỉnh công (NV gửi → HCNS duyệt) --------------------------
 
     @staticmethod
-    def _req_out(r, emp_name: str | None = None, decider_name: str | None = None) -> dict:
+    def _req_out(r, emp_name: str | None = None, decider_name: str | None = None,
+                 da_ghi: tuple[str | None, bool] = (None, False)) -> dict:
         return {
             "id": r.id, "employee_id": r.employee_id, "employee_name": emp_name,
             "work_date": r.work_date.isoformat(), "check_type": r.check_type,
             "suggested_time": r.suggested_time,
             "suggested_next_day": bool(getattr(r, "suggested_next_day", False)),
+            "logged_time": da_ghi[0], "logged_next_day": da_ghi[1],
             "reason": r.reason, "fault_party": r.fault_party,
             "status": r.status, "decided_at": r.decided_at, "decision_note": r.decision_note,
             "decided_by_name": decider_name,
@@ -3715,7 +3726,8 @@ class AttendanceService:
         emp = self.employees.get_by_id(r.employee_id)
         nd = self.employees.get_by_user_id(r.decided_by) if r.decided_by else None
         return self._req_out(r, emp_name=emp.full_name if emp else None,
-                             decider_name=nd.full_name if nd else None)
+                             decider_name=nd.full_name if nd else None,
+                             da_ghi=gio_da_ghi(self.attendance, r))
 
     def lua_chon_requests(self, truong: str, *, scope, actor) -> list[dict]:
         return self.attendance.lua_chon_requests(

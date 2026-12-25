@@ -23,6 +23,7 @@ export function NganDonChinhCong({ token, don, onDong, onThayDoi }: {
         { nhan: "Ngày công", giaTri: fmtDateISO(don.work_date) },
         { nhan: "Vào hay ra", giaTri: don.check_type === "in" ? "Vào" : "Ra" },
         { nhan: "Giờ đề nghị", giaTri: don.suggested_time ? `${don.suggested_time}${don.suggested_next_day ? " (hôm sau)" : ""}` : "Chưa ghi" },
+        { nhan: "Giờ đã ghi", giaTri: don.logged_time ? `${don.logged_time}${don.logged_next_day ? " (hôm sau)" : ""}` : "" },
         { nhan: "Lý do", giaTri: don.reason },
         { nhan: "Gửi lúc", giaTri: don.created_at ? fmtDateTimePhut(don.created_at) : "" },
         { nhan: "Lỗi do ai", giaTri: xong ? FAULT_OPTIONS.find((o) => o.value === don.fault_party)?.label : "" },

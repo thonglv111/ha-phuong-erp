@@ -145,6 +145,7 @@ export function AdjustRequestsTab({
                       </span>
                       <span
                         className="cc-name-text-plain"
+                        style={{ fontWeight: 400 }}
                         title={r.employee_name ?? `NV#${r.employee_id}`}
                       >
                         {r.employee_name ?? `NV#${r.employee_id}`}
@@ -168,7 +169,7 @@ export function AdjustRequestsTab({
                       fontFamily: "var(--ff-sans)",
                     }}
                   >
-                    {r.suggested_time ?? "—"}
+                    {r.suggested_time ?? "Chưa ghi"}
                     {r.suggested_next_day ? (
                       <span title="Sáng hôm sau (ca đêm)"> (+1)</span>
                     ) : null}
@@ -189,7 +190,7 @@ export function AdjustRequestsTab({
                   {dangGiu.size > 0 && (
                     <td style={{ textAlign: "center" }}>
                       {dangGiu.has(r.id) && (
-                        <button type="button" className="btn btn--primary cc-btn-approve"
+                        <button type="button" className="btn btn--accent"
                           onClick={(e) => { e.stopPropagation(); onMoDon(r); }}>
                           Duyệt
                         </button>
