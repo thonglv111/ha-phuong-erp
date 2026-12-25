@@ -276,13 +276,24 @@ class PhieuGiaoHangService:
                                                 so_luong=so, thu_tu=tt))
         self.db.flush()
         pt = data.get("phuong_thuc")
-        if pt is not None and not tat(GIAO_HANG_HP):
+        if not tat(GIAO_HANG_HP):
+            self._ghi_cach_giao(phieu, pt, actor=actor)
+        self._nhat_ky(actor, viec, phieu, f"{'Lập' if viec == 'lap' else 'Sửa'} phiếu {phieu.ma}")
+        return phieu
+
+    def _ghi_cach_giao(self, phieu: PhieuGiaoHang, pt: dict | None, *, actor) -> None:
+        """Bản cài Hà Phương: ghi cách giao, rồi để ô biển số theo xe đã chọn."""
+        so_cu = cach_giao.bien_so_xe_cua_phieu(self.db, phieu.id)
+        if pt is not None:
             try:
                 cach_giao.ghi_phieu(self.db, phieu.id, actor=actor, pt=pt)
             except cach_giao.PhuongThucLoi as e:
                 raise PhieuGiaoHangError(str(e)) from None
-        self._nhat_ky(actor, viec, phieu, f"{'Lập' if viec == 'lap' else 'Sửa'} phiếu {phieu.ma}")
-        return phieu
+        so_moi = cach_giao.bien_so_xe_cua_phieu(self.db, phieu.id)
+        if so_moi:
+            phieu.bien_so_xe = so_moi
+        elif so_cu and phieu.bien_so_xe == so_cu:
+            phieu.bien_so_xe = None
 
     def _chan_thieu_cach_giao(self, phieu: PhieuGiaoHang) -> None:
         """Bản cài Hà Phương: gửi kho hay gửi duyệt đều bắt đủ cách giao."""

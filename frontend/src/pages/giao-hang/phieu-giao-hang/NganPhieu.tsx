@@ -212,7 +212,6 @@ export function NganPhieu({
                     <Dong nhan="Cách giao">{NHAN_CACH_GIAO[p.cach_giao.loai]}</Dong>
                     <Dong nhan="Người giao">{p.cach_giao.nguoi_giao_ten}</Dong>
                     <Dong nhan="Xe giao">{p.cach_giao.xe_ten}</Dong>
-                    <Dong nhan="Biển số xe giao">{p.cach_giao.xe_bien_so}</Dong>
                     <Dong nhan="Vận chuyển">{p.cach_giao.don_vi_vc_ten}</Dong>
                     <Dong nhan="Tiền cước">
                       {p.cach_giao.tien_cuoc == null ? null : `${soVN(p.cach_giao.tien_cuoc)} đ`}

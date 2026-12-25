@@ -20,6 +20,7 @@ export interface PhieuGiaoDongIn {
 
 export interface PhieuGiaoDuLieuIn {
   ma: string;
+  bien_so_xe?: string | null;
   in_khong_tien: boolean;
   so_phieu: string[];
   ngay: string;

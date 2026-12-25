@@ -314,6 +314,8 @@ class PhieuGiaoHangDocService:
         nhan_thuc = next((t.nguoi_nhan_thuc_te for t in chuyen.values() if t.nguoi_nhan_thuc_te), None)
         return {
             "ma": p.ma, "in_khong_tien": p.in_khong_tien,
+            # Hai mẫu in chỉ thêm dòng biển số ở bản cài Hà Phương.
+            "bien_so_xe": None if tat(GIAO_HANG_HP) else p.bien_so_xe,
             "so_phieu": [v.ma for v in phieu_kho], "ngay": phieu_kho[-1].ngay,
             "nguoi_lap": getattr(lap, "name", None), "nguoi_mua": nhan_thuc or p.nguoi_nhan,
             "khach_ten": getattr(kh, "name", None), "khach_ma_so_thue": getattr(kh, "tax_code", None),

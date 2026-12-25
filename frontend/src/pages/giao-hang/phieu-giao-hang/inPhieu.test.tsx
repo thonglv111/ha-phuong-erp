@@ -66,6 +66,16 @@ describe("Hộp In phiếu giao", () => {
     expect(screen.getByRole("heading", { name: "PHIẾU XUẤT KHO BÁN HÀNG" })).toBeInTheDocument();
   });
 
+  it("phiếu có biển số xe thì cả hai mẫu đều in", async () => {
+    goi.duLieuIn.mockImplementation(async () => ({ ...duLieuIn(false), bien_so_xe: "29C-555.55" }));
+    await moHopIn();
+    await screen.findByRole("heading", { name: "PHIẾU XUẤT KHO BÁN HÀNG" });
+    expect(screen.getByText("29C-555.55")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Không giá/ }));
+    expect(screen.getByRole("heading", { name: "PHIẾU XUẤT KHO" })).toBeInTheDocument();
+    expect(screen.getByText("29C-555.55")).toBeInTheDocument();
+  });
+
   it("không có Xem tiền: chỉ mẫu không giá, không có ô chọn mẫu", async () => {
     quyen.tien = false;
     await moHopIn();

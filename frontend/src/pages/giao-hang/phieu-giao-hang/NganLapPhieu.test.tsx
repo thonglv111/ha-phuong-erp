@@ -17,6 +17,7 @@ vi.mock("../../../auth/permissions", async (goc) => ({
 vi.mock("../../../api/phieuGiaoHang", () => ({ phieuGiaoHangApi: goi }));
 
 import { ApiError } from "../../../api/client";
+import { buildCapabilities, PermissionsProvider } from "../../../auth/permissions";
 import { NganLapPhieu } from "./NganLapPhieu";
 
 const don = (order_id: number, khach_id: number, khach_ten: string) => ({
@@ -224,5 +225,18 @@ describe("NganLapPhieu", () => {
     mo(9);
     expect(await screen.findByRole("alert")).toHaveTextContent("Máy chủ bận.");
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeInTheDocument();
+  });
+});
+
+describe("NganLapPhieu ở bản cài giao_hang_hp", () => {
+  it("không có ô Biển số xe gõ tay: biển số đi theo xe đã chọn", async () => {
+    render(
+      <PermissionsProvider caps={buildCapabilities([])} phanHeTat={new Set()}>
+        <NganLapPhieu id={null} donId={1} onDong={onDong} onXong={onXong} />
+      </PermissionsProvider>,
+    );
+    await screen.findByRole("textbox", { name: "Số lượng Hộp chung của DH-1" });
+    expect(screen.getByRole("radio", { name: "Giao nội bộ" })).toBeInTheDocument();
+    expect(screen.queryByText("Biển số xe")).not.toBeInTheDocument();
   });
 });

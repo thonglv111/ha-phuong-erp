@@ -452,10 +452,13 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
                     <span className="pgh-co-dinh">{tenKho}</span>
                   )}
                 </O>
-                <O nhan="Biển số xe">
-                  <input className="pgh-o" maxLength={30} value={tt.bien_so_xe}
-                    onChange={(e) => sua({ bien_so_xe: e.target.value })} />
-                </O>
+                {/* Bản cài Hà Phương: biển số đi theo xe chọn ở Cách giao, không gõ tay. */}
+                {!coCachGiao && (
+                  <O nhan="Biển số xe">
+                    <input className="pgh-o" maxLength={30} value={tt.bien_so_xe}
+                      onChange={(e) => sua({ bien_so_xe: e.target.value })} />
+                  </O>
+                )}
                 <O nhan="Người nhận">
                   <input className="pgh-o" maxLength={255} value={tt.nguoi_nhan}
                     onChange={(e) => sua({ nguoi_nhan: e.target.value })} />

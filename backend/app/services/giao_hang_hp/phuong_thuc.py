@@ -89,6 +89,14 @@ def ghi_phieu(db: Session, phieu_id: int, *, actor, pt: dict) -> None:
     db.flush()
 
 
+def bien_so_xe_cua_phieu(db: Session, phieu_id: int) -> str | None:
+    """Biển số của xe đã chọn khi phiếu giao nội bộ: phiếu chép số này vào ô biển số của nó."""
+    repo = GiaoHangHpRepository(db)
+    row = repo.cua_phieu(phieu_id)
+    xe = repo.get_xe(row.xe_id) if row is not None and row.loai == PT_NOI_BO and row.xe_id else None
+    return xe.ma if xe is not None else None
+
+
 def kiem_phieu(db: Session, phieu_id: int) -> None:
     """Trước khi gửi kho hay gửi duyệt: phiếu phải đủ cách giao."""
     row = GiaoHangHpRepository(db).cua_phieu(phieu_id)

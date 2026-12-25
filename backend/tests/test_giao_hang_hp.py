@@ -589,3 +589,63 @@ def test_xac_nhan_phieu_giao_noi_bo_bao_nguoi_giao(client, hp):
     assert r.status_code == 200, r.text
     with SessionLocal() as db:
         assert db.query(Notification).filter_by(user_id=uid, loai="giao_hang_hp").count() == 1
+
+
+def _xe(client, h, bien_so: str, uid: int) -> int:
+    r = client.post("/api/xe-giao-hang", headers=h,
+                    json={"ma": bien_so, "ten": "Xe tải nhỏ", "nguoi_phu_trach_id": uid})
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def test_giao_noi_bo_thi_bien_so_cua_phieu_la_cua_xe_da_chon(client, hp):
+    """Một ô biển số: chọn xe là phiếu mang biển số xe đó, đổi cách giao thì không giữ lại số đã chép."""
+    _gan_ho_so_admin()
+    h = _admin(client)
+    uid = _nguoi_giao("BS")
+    xe = _xe(client, h, "29C-555.55", uid)
+    oid, lid = _don_da_chot(suffix="HPBS", qty=100)
+    noi_bo = {"loai": "noi_bo", "nguoi_giao_id": uid, "xe_id": xe}
+    p = _lap(client, h, oid, lid, 10, noi_bo).json()
+    assert p["bien_so_xe"] == "29C-555.55"
+
+    def sua(ban, pt, **them):
+        body = {**_than_phieu(oid, lid, 10, pt), "ban": ban, **them}
+        r = client.put(f"{GOC}/{p['id']}", headers=h, json=body)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    # Lưu lại không gửi cách giao: vẫn là biển số của xe.
+    q = sua(p["ban_sua"], None)
+    assert q["bien_so_xe"] == "29C-555.55"
+    # Đổi sang khách tự lấy: form gửi lại đúng số đang có, số đó không được ở lại.
+    q = sua(q["ban_sua"], _KHONG_GIAO, bien_so_xe="29C-555.55")
+    assert q["bien_so_xe"] is None
+    # Số gõ tay của phiếu cũ thì giữ.
+    q = sua(q["ban_sua"], _KHONG_GIAO, bien_so_xe="61C-111.11")
+    assert q["bien_so_xe"] == "61C-111.11"
+
+
+def test_du_lieu_in_co_bien_so_xe_chi_o_ha_phuong(client, hp, monkeypatch):
+    _gan_ho_so_admin()
+    h = _admin(client)
+    uid = _nguoi_giao("IN")
+    xe = _xe(client, h, "29C-777.77", uid)
+    oid, lid = _don_da_chot(suffix="HPIN", qty=100)
+    r = _xuat(client, h, oid, lid, 10, {"loai": "noi_bo", "nguoi_giao_id": uid, "xe_id": xe})
+    assert r.status_code == 200, r.text
+    pid = r.json()["id"]
+    req = _de_nghi(pid)
+    with SessionLocal() as db:
+        dong = db.query(StockRequestLine).filter_by(request_id=req.id).one()
+        lo = db.query(StockLot).filter_by(hang_loai=dong.hang_loai, hang_id=dong.hang_id).one()
+    v = client.post("/api/kho/phieu", headers=h, json={"request_id": req.id, "kho_id": req.kho_id, "lines": [
+        {"request_line_id": dong.id, "lot_id": lo.id, "so_luong": 10, "dvt": dong.dvt}]})
+    assert v.status_code == 201, v.text
+    r = client.post(f"/api/kho/phieu/{v.json()['id']}/ghi-so", headers=h)
+    assert r.status_code == 200, r.text
+    d = client.get(f"{GOC}/{pid}/du-lieu-in", headers=h)
+    assert d.status_code == 200, d.text
+    assert d.json()["bien_so_xe"] == "29C-777.77"
+    monkeypatch.setattr(settings, "phan_he_bat", "thuong_mai")
+    assert client.get(f"{GOC}/{pid}/du-lieu-in", headers=h).json()["bien_so_xe"] is None

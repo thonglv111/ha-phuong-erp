@@ -180,12 +180,12 @@ export const BUOC_TM: Buoc[] = [
     moTa: "Ở Đơn hàng thương mại bấm Tạo đơn thương mại, chọn khách và mặt hàng. Tạo từ báo giá khách đã đồng ý thì khách và dòng hàng điền sẵn. Khách trả ngay tại tiệm thì một nút lưu, chốt, xuất hàng và thu tiền luôn. Mã đơn bắt đầu bằng TM." },
   { id: "coctm", stt: 8, ten: "Thu cọc", boPhan: "kt", hang: 6, man: "ke-toan-phieu-thu", tenMan: "Phiếu thu",
     moTa: "Đơn có tiền cọc thì lập phiếu thu cọc. Cọc không chặn xuất hàng: hàng chưa về vẫn chốt và thu cọc được." },
-  { id: "xuattm", stt: 9, ten: "Xuất hàng", boPhan: "kd", hang: 7, man: "don-hang-thuong-mai", tenMan: "Đơn hàng thương mại",
-    moTa: "Bấm Xuất hàng ở đơn, chọn kho hàng thương mại, số lượng và cách giao. Người có quyền ghi sổ kho đó thì hàng trừ tồn ngay, khỏi qua bước 10." },
+  { id: "xuattm", stt: 9, ten: "Lập phiếu giao hàng", boPhan: "kd", hang: 7, man: "phieu-giao-hang", tenMan: "Phiếu giao hàng",
+    moTa: "Lập phiếu cho đơn đã chốt: kho hàng thương mại, số lượng, cách giao rồi Xác nhận. Xuất ngay khi chốt đơn thì phần mềm tự lập phiếu; người có quyền ghi sổ kho đó thì hàng trừ tồn ngay, khỏi qua bước 10." },
   { id: "ghisotm", stt: 10, ten: "Kho ghi sổ xuất", boPhan: "kho", hang: 7, man: "kho-main", tenMan: "Yêu cầu nhập xuất",
-    moTa: "Người bấm xuất không có quyền ghi sổ kho thì yêu cầu xuất tới đây. Kho ghi sổ xong thì lần xuất tự chuyển Đã xuất." },
-  { id: "hoadontm", stt: 11, ten: "Ghi hóa đơn", boPhan: "kt", hang: 8, man: "don-hang-thuong-mai", tenMan: "Đơn hàng thương mại",
-    moTa: "Ghi số hóa đơn theo từng lần xuất đã xong, ở chặng Hóa đơn của đơn. Có hóa đơn mới phát sinh công nợ." },
+    moTa: "Xác nhận phiếu là yêu cầu xuất sang kho. Thủ kho lập phiếu xuất rồi ghi sổ, lúc đó hàng mới trừ tồn." },
+  { id: "hoadontm", stt: 11, ten: "Ghi hóa đơn", boPhan: "kt", hang: 8, man: "ke-toan-hoa-don-ban", tenMan: "Hóa đơn bán",
+    moTa: "Ghi số hóa đơn theo phần đã giao, từ phiếu giao hàng hoặc ở màn Hóa đơn bán. Có hóa đơn mới phát sinh công nợ." },
   { id: "thutm", stt: 12, ten: "Thu tiền, đối công nợ", boPhan: "kt", hang: 9, man: "ke-toan-cong-no-phai-thu", tenMan: "Công nợ phải thu",
     moTa: "Theo dõi khoản phải thu của từng khách, lập phiếu thu khi khách trả." },
   { id: "cuoitm", ten: "Đơn hoàn tất", boPhan: "kt", hang: 10, loai: "cuoi" },
@@ -275,6 +275,15 @@ export function soDo(tatGiaoHang: boolean, boKcs = false, taiXuong = false) {
 }
 export const SO_DO_TM = dung(BO_PHAN_TM, BUOC_TM, NOI_TM, NHOM_TM);
 
+/** Mép trên của thẻ chi tiết: dưới ô; không đủ chỗ thì lên trên ô; cả hai đều thiếu thì ép sát đáy khung.
+ *  Đo chiều cao thật của thẻ, không đoán — câu mô tả dài ngắn khác nhau. */
+export function viTriThe(yNut: number, cao: number, H: number): number {
+  const duoi = yNut + NUT_H + 8;
+  if (duoi + cao <= H - 6) return duoi;
+  const tren = yNut - 8 - cao;
+  return tren >= 6 ? tren : Math.max(6, H - cao - 6);
+}
+
 export function QuyTrinhKinhDoanhPage({
   navigate,
   moDuoc = () => true,
@@ -299,6 +308,8 @@ export function QuyTrinhKinhDoanhPage({
   const [roi, setRoi] = useState<string | null>(null);
   const [rong, setRong] = useState(0);
   const khungRef = useRef<HTMLDivElement>(null);
+  const theRef = useRef<HTMLDivElement>(null);
+  const [caoThe, setCaoThe] = useState(0);
 
   useLayoutEffect(() => {
     const el = khungRef.current;
@@ -310,6 +321,11 @@ export function QuyTrinhKinhDoanhPage({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  useLayoutEffect(() => {
+    const cao = theRef.current?.offsetHeight ?? 0;
+    if (cao !== caoThe) setCaoThe(cao);
+  });
 
   useEffect(() => {
     if (chon == null) return;
@@ -389,9 +405,9 @@ export function QuyTrinhKinhDoanhPage({
   const sang = roi ?? chon;
   const mo = (bp: BoPhan) => loc !== "all" && bp !== loc;
 
-  // Thẻ chi tiết: dưới ô được chọn, ép vào trong khung; sát đáy thì lật lên trên ô.
+  // Thẻ chi tiết: luôn nằm trọn trong khung sơ đồ (`viTriThe`).
   const theTrai = nutChon ? Math.max(6, Math.min(W - THE_W - 6, xGiua(nutChon) - THE_W / 2)) : 0;
-  const latLen = nutChon ? yTren(nutChon) + NUT_H + 210 > H : false;
+  const theTren = nutChon ? viTriThe(yTren(nutChon), caoThe, H) : 0;
 
   // ĐIỆN THOẠI (14/10/2026): sơ đồ 7 làn không vừa 375px ⇒ dòng thời gian dọc, mỗi bước một thẻ có
   // sẵn mô tả + nút mở màn (không phải chạm ô mới thấy). Cùng dữ liệu `BUOC`, cùng bộ lọc bộ phận.
@@ -544,10 +560,9 @@ export function QuyTrinhKinhDoanhPage({
           ))}
 
           {nutChon && (
-            <div className={`qtkd__the is-${nutChon.boPhan}`} role="dialog" aria-label={`Bước ${nutChon.stt}: ${nutChon.ten}`}
+            <div ref={theRef} className={`qtkd__the is-${nutChon.boPhan}`} role="dialog" aria-label={`Bước ${nutChon.stt}: ${nutChon.ten}`}
               style={{
-                left: theTrai, width: THE_W,
-                ...(latLen ? { bottom: H - yTren(nutChon) + 8 } : { top: yTren(nutChon) + NUT_H + 8 }),
+                left: theTrai, width: THE_W, top: theTren,
               }}>
               <div className="qtkd__the-dau">
                 <span className="qtkd__the-bp">

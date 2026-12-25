@@ -242,3 +242,17 @@ describe("NganPhieu: khách trả hàng và hủy phiếu", () => {
     expect(screen.queryByRole("button", { name: /In phiếu|Lập hóa đơn|Sửa|Khách trả|Thao tác/ })).not.toBeInTheDocument();
   });
 });
+
+describe("NganPhieu có cách giao", () => {
+  it("giao nội bộ chỉ có một dòng Biển số xe", async () => {
+    goi.chiTiet.mockImplementation(async () => ({
+      ...chiTietMau(), bien_so_xe: "29C-555.55",
+      cach_giao: { loai: "noi_bo", nguoi_giao_ten: "Tài xế Hải", xe_ten: "Xe tải nhỏ", xe_bien_so: "29C-555.55",
+        don_vi_vc_ten: null, tien_cuoc: null, ma_van_don: null },
+    }));
+    mo();
+    expect(await screen.findByText("Tài xế Hải")).toBeInTheDocument();
+    expect(screen.getAllByText("29C-555.55")).toHaveLength(1);
+    expect(screen.queryByText("Biển số xe giao")).not.toBeInTheDocument();
+  });
+});
