@@ -18,7 +18,7 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | 2 | Bước duyệt chọn được theo vai, và thiết lập được tổ trưởng chỉ duyệt tổ mình | A, B | Tự bấm 25/12: đạt | |
 | 3 | Hộp thư: một chỗ nhận mọi thông báo | C | | |
 | 4 | Công việc, tab Duyệt: một chỗ duyệt mọi loại đơn | C | | |
-| 5 | Công việc, Việc của tôi và việc theo vai làm cho xong hết, rồi ẩn phần Trưởng phòng chia việc | I, J | Tự bấm tới 26/12: tám khâu đạt, phần chia việc đã ẩn; còn Lập phiếu chi, Lập phiếu giao hàng | |
+| 5 | Công việc, Việc của tôi và việc theo vai làm cho xong hết, rồi ẩn phần Trưởng phòng chia việc | I, J | Tự bấm tới 26/12: chín khâu đạt, phần chia việc đã ẩn; còn Lập phiếu giao hàng | |
 | 6 | Tab Quy trình trong ngăn chứng từ | K | | |
 | 7 | Không có tab Chứng từ và tab Bình luận | K, G | | |
 | 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | | Tự bấm 26/12: gửi và trả lại Báo giá đạt; còn Đơn mua hàng |
