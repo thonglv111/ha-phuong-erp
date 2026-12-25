@@ -820,7 +820,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
         onDuyet={() => hopMot && daDoc(hopMot)} />
       <HopDuyetNhieu
         hop={hopDuyet && {
-          viec: hopDuyet.viec.map((d) => ({ taskId: d.taskId, ten: tenDong(d), amount: d.amount })),
+          viec: hopDuyet.viec.map((d) => ({ taskId: d.taskId, ten: tenDong(d), amount: d.amount, moTa: d.note })),
           vuong: hopDuyet.vuong, canhBao: hopDuyet.canhBao,
         }}
         onDong={() => setHopDuyet(null)}

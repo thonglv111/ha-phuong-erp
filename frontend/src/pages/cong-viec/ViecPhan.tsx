@@ -67,11 +67,14 @@ export function OHang({ v, kemGhi }: { v: TheViec; kemGhi?: boolean }) {
 export function ONguon({ v, onMo }: { v: TheViec; onMo: MoMan }) {
   const mo = moNguon(v.source);
   if (!v.source.number) return null;
+  // "DMH-… đợt 2": ô hẹp thì "đợt 2" xuống dòng, mã không gãy ở dấu gạch và không mất chữ nào.
+  const [, ma, dot] = /^(.*?)(?: (đợt \d+))?$/.exec(v.source.number)!;
+  const chu = <><span>{ma}</span>{dot && <> <span>{dot}</span></>}</>;
   return mo ? (
     <button type="button" className="cv-ma vc-nguon" onClick={(e) => { e.stopPropagation(); onMo(mo.nav, mo.params); }}>
-      {v.source.number}
+      {chu}
     </button>
-  ) : <span>{v.source.number}</span>;
+  ) : <span className="vc-nguon">{chu}</span>;
 }
 
 export function ONguoiGiao({ v, bayGio }: { v: TheViec; bayGio: number }) {

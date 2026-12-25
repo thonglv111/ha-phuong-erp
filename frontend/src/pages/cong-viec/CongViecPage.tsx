@@ -331,6 +331,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
               <span>{d.typeTitle}</span>
               {d.party && <span className="cv-ct__ai">{d.party}</span>}
             </span>
+            {d.note && <span className="cv-ct__mota">{d.note}</span>}
             <button type="button" className="cv-ma" onClick={(e) => { e.stopPropagation(); void moChungTu(d); }}>
               {d.number ?? "Mở chứng từ"}
             </button>
@@ -598,7 +599,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
       <HopDuyetMot token={token} taskId={hopMot} onDong={() => setHopMot(null)} />
       <HopDuyetNhieu
         hop={hopDuyet && {
-          viec: hopDuyet.viec.map((d) => ({ taskId: d.taskId!, ten: tenDong(d), amount: d.amount })),
+          viec: hopDuyet.viec.map((d) => ({ taskId: d.taskId!, ten: tenDong(d), amount: d.amount, moTa: d.note })),
           vuong: hopDuyet.vuong, canhBao: hopDuyet.canhBao,
         }}
         onDong={() => setHopDuyet(null)}

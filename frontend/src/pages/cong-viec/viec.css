@@ -35,6 +35,8 @@ button.vc-viec__ten:hover { text-decoration: underline; }
 .vc-hang__so { display: flex; flex-wrap: wrap; gap: 0 12px; }
 /* Số chứng từ không ngắt giữa dấu gạch. */
 .vc-nguon, .vc-so { white-space: nowrap; text-align: left; }
+.vc-nguon { white-space: normal; }
+.vc-nguon > span { white-space: nowrap; }
 .vc-giao { display: flex; min-width: 0; flex-direction: column; }
 .vc-nut { min-height: 30px; max-width: 100%; padding-inline: 12px; }
 .vc-khongquyen { display: block; }

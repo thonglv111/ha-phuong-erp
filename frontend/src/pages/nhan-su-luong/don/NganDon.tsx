@@ -129,7 +129,9 @@ export function NganDon({
   );
   const quyTrinh = (
     <>
-      <TabQuyTrinh {...goc.tab} />
+      {/* Máy đầu tiên của một người được nhận thẳng: không có lượt duyệt nào để hiện. */}
+      <TabQuyTrinh {...goc.tab} chuaGui={loai === "may_cham_cong" && (trangThai === "dang_dung" || trangThai === "thu_hoi")
+        ? "Máy này được nhận thẳng nên không qua duyệt." : undefined} />
       {coYc && (
         <section className="don-huy">
           <h3>Quy trình xin hủy</h3>

@@ -109,6 +109,7 @@ def dong_luot_gui(db: Session, bat: dict, user: User, trang: list, nguoi) -> lis
         "level": _cho_buoc(x)[0] if x.buoc_dang_cho else None, "active": _cho_buoc(x),
         "submittedAt": iso(x.gui_luc), "endedAt": iso(x.ket_thuc_luc), "waiting": x.trang_thai == "running",
         "party": getattr(bg.get((x.loai, x.ban_ghi_id)), "doi_tac", None),
+        "note": getattr(bg.get((x.loai, x.ban_ghi_id)), "mo_ta", None),
         "amount": None if bat[x.loai].truong_tien in an[x.loai] else _so_tien(bg.get((x.loai, x.ban_ghi_id))),
         "steps": _duong_nguoi(x, nguoi),
     } for x in trang]
@@ -129,7 +130,7 @@ def dong_viec_cua(db: Session, bat: dict, trang: list, nguoi, luc) -> list[dict]
             "submitter": nguoi(x.nguoi_gui_id), "delegatedFrom": nguoi(v.uy_quyen_tu_id),
             "addedBy": nguoi(v.nguoi_them_id), "comment": v.y_kien,
             # Đang hoặc đã giữ việc thì xem được tổng tiền của chứng từ đó (thiết kế đã chốt).
-            "party": getattr(ban, "doi_tac", None), "amount": _so_tien(ban),
+            "party": getattr(ban, "doi_tac", None), "amount": _so_tien(ban), "note": getattr(ban, "mo_ta", None),
             "dueAt": iso(v.han_luc),
             "overdue": v.trang_thai == "pending" and v.han_luc is not None and utc(v.han_luc) < luc,
             "createdAt": iso(v.tao_luc), "decidedAt": iso(v.quyet_luc), "steps": _duong_nguoi(x, nguoi),

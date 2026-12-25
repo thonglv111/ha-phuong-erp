@@ -101,6 +101,7 @@ export const DongHopThu = memo(function DongHopThu({
           )}
           {duyetNgay && khoaDuyet && <span className="ht-dong__khoa">{cauDau(khoaDuyet)}</span>}
           {dong.sub && <span className="ht-dong__ai">{dong.sub}</span>}
+          {viec?.note && <span className="ht-dong__mota">{viec.note}</span>}
           {dong.amount !== null && <span className="ht-chip">{money(dong.amount)}</span>}
           {han && !trangThai && (
             <span className={`ht-chip${dong.overdue ? " ht-chip--do" : ""}`}>

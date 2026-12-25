@@ -50,6 +50,8 @@ class BanGhiDuyet:
     phong_id: int | None
     doi_tac: str | None
     so_tien: Decimal | None
+    #: Câu ngắn phân biệt hai chứng từ cùng loại cùng người, hiện trên dòng danh sách. Để trống thì không hiện.
+    mo_ta: str | None = None
 
 
 #: Trường điều kiện mà loại nào cũng có, máy tự điền (`gia_tri_du`). Loại khai trùng tên thì lấy của loại.

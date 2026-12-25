@@ -15,6 +15,7 @@
 .cv-dong { cursor: pointer; }
 .cv-g th.cv-tick, .cv-g td.cv-tick, .cv-g td.cv-menu { padding: 0; overflow: visible; text-align: center; text-overflow: clip; }
 .cv-ct { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 2px; }
+.cv-ct__mota { color: var(--ink); }
 .cv-ct__ten { display: flex; min-width: 0; max-width: 100%; gap: 8px; }
 .cv-ct__ten > span:first-child { flex: none; }
 .cv-ct__ai { min-width: 0; overflow: hidden; color: var(--ash-2); text-overflow: ellipsis; white-space: nowrap; }

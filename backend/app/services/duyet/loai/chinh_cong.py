@@ -57,6 +57,13 @@ class ChinhCong(LoaiDonNhanSu):
             db, self.model, self.khoa, dang_cho=self.model.status == REQ_PENDING,
             cot_nguoi_lap=self.model.created_by_user_id)
 
+    def _doc(self, db, objs):
+        ra = super()._doc(db, objs)
+        for o in objs:
+            chieu = "vào" if o.check_type == CHECK_IN else "ra"
+            ra[o.id].mo_ta = f"Chấm {chieu} ngày {o.work_date:%d/%m/%Y}"
+        return ra
+
     def gia_tri_cua(self, db, objs, nguoi):
         return {o.id: {"loai_cham": o.check_type} for o in objs}
 

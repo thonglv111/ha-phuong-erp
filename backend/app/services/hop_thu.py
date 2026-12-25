@@ -158,6 +158,7 @@ def _dong_viec(v, x, bat, ban_ghi, nguoi, tin: list[tuple[int, bool]], luc: date
         "taskId": str(v.id), "taskKind": v.kieu, "status": v.trang_thai, "type": x.loai, "typeTitle": loai.ten_cua(x.so),
         "returnTo": x.anh_chup["levels"][v.buoc]["returnTo"],
         "recordId": str(x.ban_ghi_id), "number": x.so, "party": doi_tac, "submitter": nguoi_gui,
+        "note": getattr(ban, "mo_ta", None),
     }
 
 

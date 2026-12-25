@@ -43,6 +43,8 @@ export interface DongViec extends DongChung {
   number: string | null;
   party: string | null;
   submitter: string | null;
+  /** Câu loại chứng từ tự khai để phân biệt hai đơn cùng người (vd "Chấm ra ngày 02/03/2027"). */
+  note?: string | null;
 }
 
 export interface DongTin extends DongChung {
@@ -128,6 +130,7 @@ export interface DongBang {
   recordId: string;
   number: string | null;
   party: string | null;
+  note?: string | null;
   amount: number | null;
   level?: { index: number; title: string; returnTo: string } | number | null;
   submitter?: { id: string; name: string | null } | null;

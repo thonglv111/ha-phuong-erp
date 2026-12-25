@@ -67,6 +67,7 @@ a.ht-dong__than { color: inherit; text-decoration: none; }
 .ht-dong.is-moi .ht-dong__tieude { font-weight: var(--fw-medium); }
 .ht-dong__phu { display: flex; min-width: 0; align-items: center; gap: 8px; overflow: hidden; color: var(--ash-2); font-size: var(--fs-xs); white-space: nowrap; }
 .ht-dong__ai { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ht-dong__mota { flex: none; color: var(--ink); }
 .ht-dong__phu .ht-chip { flex: none; }
 .ht-dong__cuoi { display: flex; align-items: center; justify-content: flex-end; color: var(--ash-2); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .ht-dong__gio { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
