@@ -23,7 +23,7 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | 7 | Không có tab Chứng từ và tab Bình luận | K, G | | |
 | 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | | Tự bấm 26/12: gửi và trả lại Báo giá đạt; còn Đơn mua hàng |
 | 9 | Bỏ màn Đơn mua hàng ở phân hệ Kế toán | D | | |
-| 10 | Nghỉ phép, xin hủy phép, tăng ca, đi muộn về sớm, chỉnh công, máy chấm công, hồ sơ, tạm ứng nối vào quy trình duyệt | E, F | Tự bấm 25/12 và 26/12: tạm ứng, lương đợt 1 đạt; còn tự bấm lại các loại đơn khác | |
+| 10 | Nghỉ phép, xin hủy phép, tăng ca, đi muộn về sớm, chỉnh công, máy chấm công, hồ sơ, tạm ứng nối vào quy trình duyệt | E, F | Tự bấm 25/12 và 26/12: tạm ứng, lương đợt 1, tăng ca, xin hủy tăng ca, đi muộn về sớm đạt; còn nghỉ phép, xin hủy phép, chỉnh công, máy chấm công, hồ sơ | |
 | 11 | Phiếu giao hàng là module riêng, gộp nhiều đơn cùng khách | G | | |
 | 12 | Lập hóa đơn từ phiếu giao hàng | G | | |
 | 13 | In từ phiếu giao hàng, chọn một trong hai mẫu | G | | |
