@@ -19,7 +19,7 @@ import {
 import { useAuth } from "../auth/useAuth";
 import { useCan, useTat } from "../auth/permissions";
 import {
-  BangSanXuatMon, BuocGiaoHang, ChanKhung, TomTat, coHangCum, napTruocTienDo, tomTatTienDo, useTienDoDon,
+  BangSanXuatMon, BuocGiaoHang, ChanKhung, TomTat, coHangCum, napTruocTienDo, nhanDangMo, tomTatTienDo, useTienDoDon,
   viecTiepTheo,
 } from "./giao-hang/tien-do-don";
 import { duocHuyDon, trangThaiSanXuat } from "./don-hang-ban-dieu-kien";
@@ -794,7 +794,9 @@ function OrderDrawer({
       : xh.conTong > 0 ? `còn ${soVN(xh.conTong)} chưa xuất` : "chờ kho xuất")
     : giaoDone ? "đã giao đủ"
     : td && tt.giaoPct > 0 ? `đủ ${soMonGiaoDu}/${tt.soMon} món`
-    : tt.soYeuCauMo > 0 ? `${tt.soYeuCauMo} ${tatGiao ? "lần xuất" : "yêu cầu"} mở`
+    // Chỉ toàn phiếu giao hàng thì nói "chờ kho"; còn lần kiểu cũ thì giữ chữ "mở".
+    : tt.soYeuCauMo > 0 ? `${nhanDangMo(tt.yeuCauMo, coPhieu, tatGiao ? "lần xuất" : "yêu cầu")} ${
+      coPhieu && tt.yeuCauMo.every((y) => y.phieu_giao_hang_id != null) ? "chờ kho" : "mở"}`
     : order.delivery_committed_date ? `hạn ${ngayNgan(order.delivery_committed_date)}` : "—";
 
   const chotSub = order.status === "cancelled" ? "đã hủy"

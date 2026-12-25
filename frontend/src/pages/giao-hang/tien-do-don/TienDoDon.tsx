@@ -110,6 +110,14 @@ export function thieuNguonCum(c: DonTienDoCum): number {
   return c.co_lenh ? 0 : Math.max(0, c.dat - coHangCum(c));
 }
 
+/** Gọi các lần đang chờ: lần xuất thuộc phiếu giao hàng thì đếm theo PHIẾU, lần kiểu cũ giữ chữ `cu`. */
+export function nhanDangMo(ds: DonTienDo["yeu_cau"], coPhieu: boolean, cu: string): string {
+  if (!coPhieu) return `${ds.length} ${cu}`;
+  const phieu = new Set(ds.map((y) => y.phieu_giao_hang_id).filter((i) => i != null)).size;
+  const soCu = ds.filter((y) => y.phieu_giao_hang_id == null).length;
+  return [phieu > 0 ? `${phieu} phiếu` : "", soCu > 0 ? `${soCu} ${cu}` : ""].filter(Boolean).join(" và ");
+}
+
 /** Tổng hợp cho ba chấm SX / Nhập kho / Giao trên thanh vòng đời. */
 export function tomTatTienDo(td: DonTienDo | null) {
   const cum = td?.cum ?? [];
@@ -127,13 +135,14 @@ export function tomTatTienDo(td: DonTienDo | null) {
   const daGiao = cum.reduce((a, c) => a + Math.min(c.dat, c.da_giao), 0);
   const giaoPct = dat > 0 ? (daGiao / dat) * 100 : 0;
   const giaoXong = cum.length > 0 && cum.every((c) => c.khach_nhan_du ?? c.da_giao >= c.dat);
+  const yeuCauMo = (td?.yeu_cau ?? []).filter((y) => y.trang_thai === "cho_len_ke_hoach" || y.trang_thai === "dang_thuc_hien");
   return {
     soLenh: lenh.length,
     lenhXong: lenh.filter((l) => l.xong).length,
     sxPct, sxXong, khoPct, khoXong, giaoPct, giaoXong,
     soMon: cum.length, soMonDuHang, thieuNguon,
     coLenh: coLenh.length > 0,
-    soYeuCauMo: (td?.yeu_cau ?? []).filter((y) => y.trang_thai === "cho_len_ke_hoach" || y.trang_thai === "dang_thuc_hien").length,
+    soYeuCauMo: yeuCauMo.length, yeuCauMo,
   };
 }
 
@@ -261,7 +270,7 @@ export function viecTiepTheo(o: {
   if (!giaoXong) {
     const giaoDuoc = cum.reduce((a, c) => a + c.giao_duoc, 0);
     const cau = o.xuat
-      ? (tt.soYeuCauMo > 0 ? `Kho đang xuất ${tt.soYeuCauMo} lần xuất` : giaoDuoc > 0 ? (o.phieu ? "Lập phiếu giao hàng" : "Xuất hàng") : "Chờ xuất hàng")
+      ? (tt.soYeuCauMo > 0 ? `Kho đang xuất ${nhanDangMo(tt.yeuCauMo, !!o.phieu, "lần xuất")}` : giaoDuoc > 0 ? (o.phieu ? "Lập phiếu giao hàng" : "Xuất hàng") : "Chờ xuất hàng")
       : tt.soYeuCauMo > 0 ? `Giao hàng đang xử lý ${tt.soYeuCauMo} yêu cầu`
       : giaoDuoc > 0 ? "Lập yêu cầu giao hàng" : "Chờ giao hàng";
     return { cau, the: [...theThua, ...the], nut: { nhan: o.xuat && !o.phieu ? "Xem xuất hàng" : "Xem giao hàng", toi: "giao" } };
@@ -503,8 +512,9 @@ export function BuocGiaoHang({
     return c.co_lenh ? "kho chưa nhận hàng" : "kho không còn hàng";
   };
   const dv = (c: DonTienDoCum) => (c.don_vi ? ` ${c.don_vi}` : "");
-  const soYcMo = (c: DonTienDoCum) => td.yeu_cau.filter((y) => y.trang_thai === "cho_len_ke_hoach" || y.trang_thai === "dang_thuc_hien")
-    .filter((y) => y.dong.some((d) => c.order_line_ids.includes(d.order_line_id))).length;
+  const ycMo = (c: DonTienDoCum) => td.yeu_cau.filter((y) => y.trang_thai === "cho_len_ke_hoach" || y.trang_thai === "dang_thuc_hien")
+    .filter((y) => y.dong.some((d) => c.order_line_ids.includes(d.order_line_id)));
+  const nhanYcMo = (c: DonTienDoCum) => nhanDangMo(ycMo(c), coPhieu, xuat ? "lần xuất" : "yêu cầu");
 
   return (
     <>
@@ -516,7 +526,7 @@ export function BuocGiaoHang({
             { nhan: "Đã giao", so: `${so(c.da_giao)}${dv(c)}`, dien: c.khach_nhan_du ? "khách đã nhận đủ" : undefined,
               tone: c.khach_nhan_du ? "ok" : undefined },
             ...(c.dang_giu > 0 ? [{ nhan: xuat ? "Chờ kho xuất" : "Đang chờ giao", so: `${so(c.dang_giu)}${dv(c)}`,
-              dien: soYcMo(c) > 0 ? `${soYcMo(c)} ${xuat ? "lần xuất" : "yêu cầu"}` : undefined }] : []),
+              dien: ycMo(c).length > 0 ? nhanYcMo(c) : undefined }] : []),
             { nhan: "Còn phải giao", so: `${so(c.con_phai_giao)}${dv(c)}`, tong: true },
             { nhan: "Đang có ở kho", so: `${so(c.ton_that)}${dv(c)}` },
             { nhan: xuat ? "Xuất được ngay" : "Giao được ngay", so: `${so(c.giao_duoc)}${dv(c)}`, dien: lyDoGiaoDuoc(c) },
