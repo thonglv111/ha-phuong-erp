@@ -299,7 +299,7 @@ export function MyLeaveTab({ token, dau, onChanged, coQuyenGhi, coQuyenHuy, open
 
       {don && (
         <NganDonNghi token={token} don={don} onDong={dong} onThayDoi={daDoi}
-          nut={coQuyenHuy ? (rutDuoc) => (
+          nut={coQuyenHuy && don.cua_toi !== false ? (rutDuoc) => (
             <NutDonCuaToi don={don} rutDuoc={rutDuoc} xinDuoc={don.end_date >= homNayYmd()}
               onHuy={(r) => cancel(r.id)} onXinHuy={(r) => { setXinHuyErr(null); setXinHuyDon(r); }}
               onRutLai={rutLai} />

@@ -1177,7 +1177,7 @@ export function LateEarlyTab({
           don={don}
           onDong={dong}
           onThayDoi={() => { load(); taiLai(); }}
-          nut={(rutDuoc) => sub === "mine" ? (
+          nut={(rutDuoc) => sub === "mine" && don.cua_toi !== false ? (
             <>
               {don.status === "pending" && (
                 <button type="button" className="btn btn--secondary" onClick={() => setEditing(don)}>Sửa phiếu</button>

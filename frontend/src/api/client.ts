@@ -6120,6 +6120,8 @@ export interface OvertimeRequest {
   id: number;
   employee_id: number;
   employee_name: string | null;
+  /** Máy chủ trả false khi mở đơn của người khác. */
+  cua_toi?: boolean;
   work_date: string;
   from_minute: number;
   to_minute: number;
@@ -6184,6 +6186,8 @@ export interface LateEarlyRequest {
   id: number;
   employee_id: number;
   employee_name: string | null;
+  /** Máy chủ trả false khi mở đơn của người khác. */
+  cua_toi?: boolean;
   work_date: string;
   from_minute: number;
   to_minute: number;
@@ -6240,6 +6244,8 @@ export interface LeaveRequest {
   id: number;
   employee_id: number;
   employee_name: string | null;
+  /** Máy chủ trả false khi mở đơn của người khác. */
+  cua_toi?: boolean;
   leave_type_id: number | null;
   leave_type_name: string | null;
   is_paid: boolean | null;

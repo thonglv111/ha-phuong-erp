@@ -50,7 +50,7 @@ from ..schemas.overtime import (
     OvertimeRosterOut,
     OvertimeSummaryOut,
 )
-from ..services.duyet.loai._don_nhan_su import duoc_xem
+from ..services.duyet.loai._don_nhan_su import duoc_xem, la_cua_toi
 from ..services.thong_bao_man import bao
 from ..services.tin_don_nhan_su import ma_tin_don
 from ..services.overtime_service import (
@@ -499,4 +499,6 @@ def get_one(request_id: int, svc: Service, employees: Employees,
     if not duoc_xem(employees.db, user, "tang_ca", request_id):
         raise HTTPException(status_code=404, detail="Không tìm thấy đơn.")
     r = svc.get_request(request_id)
-    return _resolve(employees, [r], svc)[0]
+    ra = _resolve(employees, [r], svc)[0]
+    ra.cua_toi = la_cua_toi(employees.db, user, r)
+    return ra

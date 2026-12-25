@@ -14,6 +14,7 @@ from ....doi_tuong_nhan import MAN_NHAN_SU
 from ....realtime import hub
 from ....repositories import don_nhan_su_repo as repo
 from ....repositories.audit_repo import AuditLogRepository
+from ....repositories.duyet_repo import DuyetRepository
 from ....repositories.employee_repo import EmployeeRepository
 from ....repositories.rbac_repo import RoleRepository
 from ...rbac_service import AuthorizationService
@@ -268,7 +269,24 @@ class LoaiXinHuy(LoaiDonNhanSu):
 def duoc_xem(db: Session, user, khoa: str, ban_ghi_id: int) -> bool:
     """Người đứng tên, người lập, người từng giữ việc duyệt, hoặc vai xem được đơn trong phạm vi."""
     loai = dang_ky.lay(khoa)
-    return loai.doc_dong(db, ban_ghi_id) is not None and ban_ghi_id in xem_duoc(db, user, loai, [ban_ghi_id])
+    if loai.doc_dong(db, ban_ghi_id) is None:
+        return False
+    if ban_ghi_id in xem_duoc(db, user, loai, [ban_ghi_id]):
+        return True
+    if khoa == "di_muon":
+        return False
+    # Người giữ việc duyệt yêu cầu hủy của đơn cũng phải mở được đơn gốc.
+    huy = dang_ky.lay(f"huy_{khoa}")
+    ma = repo.ma_yeu_cau_huy(db, huy.loai_yc, ban_ghi_id)
+    return bool(ma and DuyetRepository(db).lien_quan_trong(user.id, huy.khoa, ma))
+
+
+def la_cua_toi(db: Session, user, don) -> bool:
+    """Mình đứng tên hay mình lập đơn này: giao diện theo cờ này mà hiện nút của chủ đơn."""
+    if don.created_by == user.id:
+        return True
+    minh = EmployeeRepository(db).get_by_user_id(user.id)
+    return minh is not None and minh.id == don.employee_id
 
 
 # --- Cửa của ba service đơn -------------------------------------------------------------------------

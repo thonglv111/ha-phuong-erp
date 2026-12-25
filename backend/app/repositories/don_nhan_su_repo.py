@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models.duyet import DuyetLuot
+from ..models.yeu_cau_huy import YeuCauHuy
 
 
 def doc(db: Session, model, ids, *, khoa: bool = False, loai: str | None = None) -> dict:
@@ -26,6 +27,11 @@ def moi_nhat(db: Session, model, limit: int, *, loai: str | None = None) -> list
     if loai is not None:
         stmt = stmt.where(model.loai == loai)
     return list(db.execute(stmt).scalars())
+
+
+def ma_yeu_cau_huy(db: Session, loai_yc: str, request_id: int) -> list[int]:
+    """Mã các yêu cầu hủy của một đơn."""
+    return list(db.scalars(select(YeuCauHuy.id).where(YeuCauHuy.loai == loai_yc, YeuCauHuy.request_id == request_id)))
 
 
 def cho_duyet_chua_co_luot(db: Session, model, khoa: str, *, loai: str | None = None) -> list[tuple[int, int | None]]:

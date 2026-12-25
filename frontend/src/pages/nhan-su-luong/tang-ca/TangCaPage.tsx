@@ -508,7 +508,7 @@ export function TangCaPage({
           don={don}
           onDong={dong}
           onThayDoi={() => { load(); taiLai(); }}
-          nut={(rutDuoc, choQuyet) => tab === "mine" ? (tuPhucVuGhi ? (
+          nut={(rutDuoc, choQuyet) => tab === "mine" ? (tuPhucVuGhi && don.cua_toi !== false ? (
             <>
               {don.status === "pending" && (
                 <button type="button" className="btn btn--secondary" onClick={() => setEditing(don)}>Sửa phiếu</button>
