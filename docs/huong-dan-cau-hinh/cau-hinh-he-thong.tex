@@ -89,7 +89,7 @@
 {\tieude\small\color{xamchu} ERP Sao Việt Nhật}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn cấu hình hệ thống}\par\vspace{4pt}
 {\small Phòng ban, phân quyền, tài khoản, danh mục, quy trình duyệt, Hộp thư và Công việc}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 25/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 26/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu này gom mọi việc khai báo ban đầu của phần mềm vào một chỗ. Người làm là quản trị phần mềm và người
@@ -1338,7 +1338,7 @@ cả chuỗi. Cách lập phiếu, báo giá, đơn hàng xem ở tài liệu h�
 \Needspace*{16\baselineskip}
 \subsection{Quyền của các màn Kinh doanh}\label{kinh-doanh-quyen}
 
-Nhóm \duong{Kinh doanh} có năm màn. \oo{Quy trình kinh doanh} là sơ đồ luồng bán hàng, chỉ cần \oo{Xem}. Bốn màn
+Nhóm \duong{Kinh doanh} có sáu màn. \oo{Quy trình kinh doanh} là sơ đồ luồng bán hàng, chỉ cần \oo{Xem}. Năm màn
 còn lại có quyền chi tiết. Ảnh dưới chụp vai Trợ lý kinh doanh: \so{1} bấm chip \oo{chi tiết} để mở, \so{2} các
 quyền chi tiết của dòng.
 
@@ -1370,16 +1370,21 @@ khách là báo giá đặc thù, màn báo giá ghi rõ lý do cho người duy
 làm tiếp thì bật thêm ở \so{1}:
 
 \begin{itemize}
-\item \so{2} \oo{Xuất hàng}: gửi kho xuất hàng cho khách. Bật cho vai Trợ lý kinh doanh, không bật cho
-sale và trưởng phòng. Phạm vi \oo{Xem} quyết định trợ lý thấy đơn nào: \oo{Cả phòng} là đơn của các sale trong phòng,
-làm cho nhiều phòng thì để \oo{Tất cả}. Tài khoản phải gắn hồ sơ nhân viên thì mới gửi được. Người xem đơn thấy cả giá bán trên đơn.
-\item \so{3} \oo{Sửa, hủy đơn đã chốt}: đổi lưu ý sản xuất, dấu hàng gấp, hủy đơn sau khi chốt. Thường chỉ bật cho
+\item \so{2} \oo{Sửa, hủy đơn đã chốt}: đổi lưu ý sản xuất, dấu hàng gấp, hủy đơn sau khi chốt. Thường chỉ bật cho
 trưởng phòng hoặc giám đốc.
-\item \so{4} \oo{Trả lại cọc}: chung ô với Phiếu chi, dành cho Kế toán.
+\item \so{3} \oo{Trả lại cọc}: chung ô với Phiếu chi, dành cho Kế toán.
 \end{itemize}
 
-Ô tích ở đầu dòng bật luôn cả \so{2} và \so{3}. Với vai Kinh doanh thì tắt hai ô này đi như ảnh. Đơn không còn ghi hay huỷ hóa đơn: việc đó nằm ở hai module
+Với vai Kinh doanh thì để ô \so{2} tắt như ảnh. Đơn không còn ghi hay huỷ hóa đơn: việc đó nằm ở hai module
 \oo{Hóa đơn bán} và \oo{Hóa đơn mua} của phân hệ Kế toán (mục \ref{ke-toan-quyen-hoa-don}).
+
+\oo{Phiếu giao hàng} (dòng dưới trong ảnh): \oo{Xem} mở màn và xem phiếu,
+\oo{Thao tác} là lập phiếu, xác nhận gửi kho, sửa và hủy phiếu. Người lập phiếu là Trợ lý kinh doanh, nên bật
+\oo{Thao tác} cho vai Trợ lý. Sale chỉ để \oo{Xem}. \so{4} \oo{Khách trả hàng}: ghi số khách trả và gửi đề nghị nhập
+lại kho. \so{5} \oo{Xem tiền}: xem đơn giá, thành tiền, tạm tính và in mẫu có giá, không bật thì chỉ in được mẫu không
+giá. Phạm vi \oo{Xem} quyết định người đó thấy phiếu nào, làm cho nhiều phòng thì để \oo{Tất cả}. Kế toán lập hóa đơn
+từ phiếu cần thêm quyền ghi ở \oo{Hóa đơn bán}. Thủ kho không cần dòng này, đề nghị xuất hiện ở
+\duong{Kho hàng > Yêu cầu nhập xuất}.
 
 Phạm vi các dòng theo luật chung (mục \ref{phan-quyen-pham-vi}). Sale để \oo{Của tôi} và lập nhóm dùng chung
 với trợ lý của mình (mục \ref{phan-quyen-nhom}) thì hai người cùng thấy khách, báo giá, đơn của nhau.
