@@ -151,16 +151,20 @@ def _luot_cua_yeu_cau(db: Session, request_id: int | None):
     return req, db.get(LuotXuatThuongMai, int(req.luot_xuat_tm_id))
 
 
-def _tinh_so_thuc_va_gia_von(db: Session, req: StockRequest, luot: LuotXuatThuongMai) -> None:
+def tinh_so_thuc_va_gia_von(db: Session, req: StockRequest, luot: LuotXuatThuongMai, *,
+                            tra: dict[int, float] | None = None) -> None:
     """SL thực xuất + giá vốn của lượt và giá vốn dòng đơn, tính từ yêu cầu và phiếu kho HIỆN TẠI.
-    Dùng lúc chốt lượt và lúc kho sửa giảm số xuất."""
+    Dùng lúc chốt lượt và lúc kho sửa giảm số xuất. `tra` = {dòng yêu cầu: số khách đã trả về kho}."""
     db.flush()  # lượt phải đã "đã xuất" và phiếu kho đã đúng trước khi cộng giá vốn
     sl_ung = {rl.id: float(rl.sl_da_ung or 0) for rl in req.lines}
     repo = ThuongMaiRepository(db)
     gia = repo.gia_von_theo_dong_yeu_cau(req.id)
     for d in luot.dong:
-        d.qty_thuc = int(round(sl_ung.get(d.stock_request_line_id, 0)))
-        d.gia_von = gia.get(d.stock_request_line_id)
+        ra = sl_ung.get(d.stock_request_line_id, 0)
+        con = ra - (tra or {}).get(d.stock_request_line_id, 0)
+        d.qty_thuc = int(round(con))
+        von = gia.get(d.stock_request_line_id)
+        d.gia_von = von if von is None or con >= ra else int(round(von * con / ra))
     db.flush()
     # Giá vốn dòng đơn = Σ giá vốn các lượt đã xuất của dòng đó (cộng dồn qua các lượt).
     for ol_id in {d.order_line_id for d in luot.dong}:
@@ -186,16 +190,17 @@ def giam_so_da_xuat(db: Session, req: StockRequest, moi_theo_dong: dict[int, flo
                               so_moi=moi_theo_dong[d.stock_request_line_id])
 
     def ap() -> int:
-        _tinh_so_thuc_va_gia_von(db, req, luot)
+        tinh_so_thuc_va_gia_von(db, req, luot)
         return luot.order_id
 
     return ap
 
 
-def _chot_da_xuat(db: Session, req: StockRequest, luot: LuotXuatThuongMai) -> None:
+def chot_da_xuat(db: Session, req: StockRequest, luot: LuotXuatThuongMai, *,
+                 tra: dict[int, float] | None = None) -> None:
     luot.trang_thai = LXTM_DA_XUAT
     luot.xuat_luc = datetime.now(timezone.utc)
-    _tinh_so_thuc_va_gia_von(db, req, luot)
+    tinh_so_thuc_va_gia_von(db, req, luot, tra=tra)
     # Lượt thành "khách đã nhận" ⇒ chấm mục Hóa đơn bán (SSE bắn khi giao dịch commit).
     from ..hoa_don_ban.hang_cho import bao_luot_khach_nhan
 
@@ -228,7 +233,7 @@ def kho_ghi_so_luot_xuat(db: Session, request_id: int | None) -> None:
         req, luot = _luot_cua_yeu_cau(db, request_id)
         if luot is None or luot.trang_thai != LXTM_CHO_XUAT or req.trang_thai != REQ_DONE:
             return
-        _chot_da_xuat(db, req, luot)
+        chot_da_xuat(db, req, luot)
         db.commit()
         _bao_ban_hang(luot)
     except Exception:
@@ -243,7 +248,7 @@ def kho_huy_luot_xuat(db: Session, request_id: int | None) -> None:
         if luot is None or luot.trang_thai != LXTM_CHO_XUAT or req.trang_thai != REQ_CANCELLED:
             return
         if any(float(rl.sl_da_ung or 0) > 0 for rl in req.lines):
-            _chot_da_xuat(db, req, luot)
+            chot_da_xuat(db, req, luot)
         else:
             luot.trang_thai = LXTM_HUY
         db.commit()

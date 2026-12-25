@@ -1815,7 +1815,7 @@ class DeliveryService:
         self.deliveries.db.flush()
         return [y for _t, y in cap]
 
-    def huy_ke_hoach(self, trip_id, *, ly_do, actor, scope=None) -> None:
+    def huy_ke_hoach(self, trip_id, *, ly_do, actor, scope=None, cua_phieu: bool = False) -> None:
         trip = self.deliveries.get_trip(trip_id)
         if trip is None:
             raise DeliveryNotFound("Không tìm thấy chuyến giao")
@@ -1824,9 +1824,12 @@ class DeliveryService:
             raise DeliveryError("Tài xế đã nhận hàng — không huỷ kế hoạch được nữa")
         if not (ly_do or "").strip():
             raise DeliveryError("Phải nhập lý do huỷ kế hoạch")
+        if trip.phieu_giao_hang_id and not cua_phieu:
+            self._chan_chuyen_cua_phieu(trip, "hủy")
         # Đề nghị xuất kho đã gửi thì huỷ theo — để sống là kho vẫn soạn và xuất hàng cho một
         # chuyến không còn. Kho đã lập phiếu (hàng đã soạn) thì kho phải tự huỷ phiếu trước.
-        yc_kho = self.yeu_cau_kho_cua_trip(trip.id)
+        # Chuyến của phiếu: đề nghị chung do phiếu tự hủy.
+        yc_kho = None if cua_phieu else self.yeu_cau_kho_cua_trip(trip.id)
         if yc_kho is not None:
             if self.kho_da_lap_phieu(trip.id):
                 raise DeliveryError(
@@ -1842,6 +1845,10 @@ class DeliveryService:
                 self.deliveries.db.refresh(luot)
                 if not luot.diem:
                     self.deliveries.xoa_luot(luot)
+
+    def _chan_chuyen_cua_phieu(self, trip, viec: str) -> None:
+        ma = self.deliveries.ma_phieu_giao_hang(trip.phieu_giao_hang_id)
+        raise DeliveryError(f"Lần giao này thuộc phiếu giao hàng {ma}, {viec} ở phiếu giao hàng.")
 
     def bat_dau_giao(self, trip_id, *, actor, scope=None, so_dong_ho_xuat_phat=None,
                      xac_nhan_km_lon=False):
@@ -2282,6 +2289,8 @@ class DeliveryService:
         #   · `giao_thieu`    — khách nhận một phần, phần thừa về kho. Trạng thái GIỮ NGUYÊN
         #     `giao_thieu` (nó là kết cục, và là căn cứ cộng "đã giao"), nên ngả này không có
         #     cổng trạng thái nào chặn bấm lần hai — phải chặn bằng phiếu đã lập.
+        if trip.phieu_giao_hang_id:
+            self._chan_chuyen_cua_phieu(trip, "trả hàng")
         if trip.trang_thai not in (LG_DANG_TRA_HANG, LG_GIAO_THIEU):
             raise DeliveryError("Chuyến này không có hàng nào phải trả về kho")
 

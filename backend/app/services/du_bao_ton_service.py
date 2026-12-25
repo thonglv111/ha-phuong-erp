@@ -85,8 +85,9 @@ class DuBaoTonService:
         from .stock_request_service import StockRequestService
 
         dong = self.kh.requests.dong_xuat_cho_cua_kho(kho_id)
-        giao = NguonPhieuKhoRepository(self.kh.db).giao_theo_chuyen(
-            {req.delivery_trip_id for _ln, req in dong if req.delivery_trip_id})
+        nguon = NguonPhieuKhoRepository(self.kh.db)
+        giao = nguon.giao_theo_chuyen({req.delivery_trip_id for _ln, req in dong if req.delivery_trip_id})
+        giao_phieu = nguon.giao_theo_phieu({req.phieu_giao_hang_id for _ln, req in dong})
         out: dict[tuple, dict[int, dict]] = {}
         for ln, req in dong:
             con = StockRequestService.con_lai(ln)
@@ -103,7 +104,8 @@ class DuBaoTonService:
                 continue   # đơn vị không quy được về gốc — kho cũng không ghi sổ được dòng này
             khoa = _khoa5((ln.hang_loai, ln.hang_id, ln.kho_rong or 0, ln.kho_dai or 0,
                            (goc or "") if co_don_vi_goc(ln.hang_loai) else ""))
-            g = giao.get(req.delivery_trip_id) if req.delivery_trip_id else None
+            g = (giao.get(req.delivery_trip_id) if req.delivery_trip_id
+                 else giao_phieu.get(req.phieu_giao_hang_id))
             # Một đề nghị là một việc xuất dù có hai dòng cùng mặt hàng.
             x = out.setdefault(khoa, {}).get(req.id)
             if x is None:

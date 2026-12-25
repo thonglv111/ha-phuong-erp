@@ -958,6 +958,21 @@ class StockVoucherService:
             v.nguoi_ghi_so_id = user.id
         return req
 
+    def _chan_tra_hang_da_ghi_hoa_don(self, req, v) -> None:
+        """Nhập hàng khách trả của phiếu giao hàng: phần đã ghi hóa đơn phải điều chỉnh hóa đơn trước."""
+        if req is None or req.loai != VOUCHER_NHAP or not getattr(req, "phieu_giao_hang_id", None):
+            return
+        from .hoa_don_ban.sua_xuat import LoiSuaSoXuat
+        from .phieu_giao_hang.kho import kiem_nhap_tra
+
+        nhap: dict[int, float] = {}
+        for ln in v.lines:
+            nhap[ln.request_line_id] = nhap.get(ln.request_line_id, 0.0) + float(ln.so_luong)
+        try:
+            kiem_nhap_tra(self.vouchers.db, req, nhap)
+        except LoiSuaSoXuat as e:
+            raise StockVoucherError(str(e)) from None
+
     def post(self, voucher_id: int, user=None, cho_am: bool = False):
         """Ghi sổ phiếu — điểm DUY NHẤT tồn kho đổi.
 
@@ -981,6 +996,7 @@ class StockVoucherService:
             self._chan_lenh_thu_hoi(v.request_id)
 
         dest_req = self.requests.get_with_lines(v.request_id)
+        self._chan_tra_hang_da_ghi_hoa_don(dest_req, v)
         # Phiếu XUẤT nguồn của điều chuyển KHÔNG ghi sổ riêng — nó tự ghi sổ khi kho đích nhập.
         if (dest_req is not None and getattr(dest_req, "dieu_chuyen", False)
                 and v.loai == VOUCHER_XUAT):
@@ -1109,7 +1125,7 @@ class StockVoucherService:
             rl.id: max(0.0, float(rl.sl_da_ung) - (tong_cu - moi))
             for _grp, rl, tong_cu, moi in ke_hoach if tong_cu - moi > 1e-9
         }
-        ap_khach_nhan = self._kiem_so_khach_nhan(req, moi_theo_dong)
+        ap_khach_nhan = self._kiem_so_khach_nhan(req, moi_theo_dong, actor=user)
 
         # --- Pha 2: ghi + gom tóm tắt thay đổi (nhật ký đọc được: "tên: tổng cũ → tổng mới") ---
         changes: list[str] = []
@@ -1177,8 +1193,16 @@ class StockVoucherService:
         self.request_service.refresh_fulfillment(req)
         return v, changes
 
-    def _kiem_so_khach_nhan(self, req, moi_theo_dong: dict[int, float]) -> list:
+    def _kiem_so_khach_nhan(self, req, moi_theo_dong: dict[int, float], *, actor=None) -> list:
         """Kiểm trước khi ghi; trả các hàm áp số khách nhận mới (rỗng nếu phiếu không phải của khách)."""
+        if getattr(req, "phieu_giao_hang_id", None):
+            from .hoa_don_ban.sua_xuat import LoiSuaSoXuat
+            from .phieu_giao_hang.kho import kiem_sua_giam
+
+            try:
+                return [kiem_sua_giam(self.vouchers.db, req, moi_theo_dong, actor=actor)]
+            except LoiSuaSoXuat as e:
+                raise StockVoucherError(str(e)) from None
         if not (getattr(req, "delivery_trip_id", None) or getattr(req, "luot_xuat_tm_id", None)):
             return []
         from ..repositories.delivery_repo import DeliveryRepository

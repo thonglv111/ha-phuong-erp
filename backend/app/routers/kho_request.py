@@ -157,6 +157,8 @@ def _ten_map(db: Session, reqs) -> dict[str, dict[int, str]]:
         # "Giao hàng" của phiếu do Giao hàng lập.
         "giao": NguonPhieuKhoRepository(db).giao_theo_chuyen(
             {getattr(r, "delivery_trip_id", None) for r in reqs}),
+        "giao_phieu": NguonPhieuKhoRepository(db).giao_theo_phieu(
+            {getattr(r, "phieu_giao_hang_id", None) for r in reqs}),
         # Mặt hàng thành phẩm trên trang + id Kho thành phẩm: đề nghị có thành phẩm thì phiếu chỉ
         # lập ở kho đó (`kho_thanh_pham`) ⇒ `kho_bat_buoc_id`.
         "tp": hang_thanh_pham(db, {(ln.hang_loai, ln.hang_id) for r in reqs for ln in r.lines}),
@@ -353,6 +355,8 @@ def _serialize(req, *, db: Session, can_view_stock: bool, can_view_cost: bool,
     dot = ten_map.get("dot", {}).get(getattr(req, "purchase_delivery_id", None))
     trip_id = getattr(req, "delivery_trip_id", None)
     giao = ten_map.get("giao", {}).get(trip_id) if trip_id else None
+    if getattr(req, "phieu_giao_hang_id", None):
+        giao = ten_map.get("giao_phieu", {}).get(req.phieu_giao_hang_id)
     # Cờ "được xuất vượt" do MỘT hàm ở máy chủ quyết; màn hình chỉ đọc.
     tp_set = ten_map.get("tp", set())
     for ln, ln_out in zip(req.lines, lines):

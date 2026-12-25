@@ -1,4 +1,4 @@
-"""API Phiếu giao hàng. Lập + xác nhận = ô Lập phiếu (create); sửa + hủy = update; tiền = view_cost."""
+"""API Phiếu giao hàng. Lập + xác nhận = ô Lập phiếu (create); sửa + hủy = update; khách trả = handover; tiền = view_cost."""
 from __future__ import annotations
 
 from datetime import date
@@ -42,6 +42,7 @@ Authz = Annotated[AuthorizationService, Depends(get_authorization_service)]
 Reader = Annotated[User, Depends(require_permission(MODULE, "read"))]
 Writer = Annotated[User, Depends(require_permission(MODULE, "create"))]
 Editor = Annotated[User, Depends(require_permission(MODULE, "update"))]
+Returner = Annotated[User, Depends(require_permission(MODULE, "handover"))]
 
 
 class DongIn(BaseModel):
@@ -69,6 +70,15 @@ class PhieuSuaIn(PhieuIn):
 
 class BanIn(BaseModel):
     ban: int
+
+
+class TraDongIn(BaseModel):
+    dong_id: int
+    so_luong: int = Field(gt=0)
+
+
+class TraHangIn(BanIn):
+    dong: list[TraDongIn] = Field(min_length=1, max_length=500)
 
 
 class HuyIn(BanIn):
@@ -143,6 +153,14 @@ def sua(phieu_id: int, body: PhieuSuaIn, svc: Service, db: Db, authz: Authz, use
 def xac_nhan(phieu_id: int, body: BanIn, svc: Service, db: Db, authz: Authz, user: Writer) -> dict:
     _p, req = _ghi(db, lambda: svc.xac_nhan(phieu_id, ban=body.ban, actor=user, scope=_scope(authz, user)))
     svc.stock_requests.thong_bao_yeu_cau_moi(req)  # SAU commit, không thì kho chưa thấy đề nghị
+    return _chi_tiet(svc, authz, user, phieu_id)
+
+
+@router.post("/{phieu_id}/tra-hang")
+def tra_hang(phieu_id: int, body: TraHangIn, svc: Service, db: Db, authz: Authz, user: Returner) -> dict:
+    _p, req = _ghi(db, lambda: svc.tra_hang(phieu_id, dong=[d.model_dump() for d in body.dong], ban=body.ban,
+                                             actor=user, scope=_scope(authz, user)))
+    svc.stock_requests.thong_bao_yeu_cau_moi(req)
     return _chi_tiet(svc, authz, user, phieu_id)
 
 

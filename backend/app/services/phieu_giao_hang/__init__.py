@@ -24,14 +24,16 @@ from ...models.thuong_mai import LXTM_HUY
 from ...models.user import User
 from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.phieu_giao_hang_repo import PhieuGiaoHangRepository
-from ...repositories.stock_lot_repo import StockLotRepository
+from ...repositories.stock_lot_repo import StockLotRepository, goc_cua
 from ...repositories.thuong_mai_repo import ThuongMaiRepository
 from ..delivery_service import DeliveryError, DeliveryService
+from ..hoa_don_ban.sua_xuat import LoiSuaSoXuat
 from ..kho_thanh_pham import id_kho_thanh_pham
 from ..stock_request_service import StockRequestError
 from ..thanh_pham_khai_bao import CumBan, cum_ban
 from ..thuong_mai.don_thuong_mai import DonThuongMaiError, ma_dvt_cua_dong
 from ..thuong_mai.luot_xuat import LuotXuatService, kho_xuat_thuong_mai
+from .kho import SoDong, _Phieu, kiem_hoa_don, so_kho
 
 _SUA_DUOC = (PGH_NHAP, PGH_BI_TRA_LAI)
 _MOI_TRANG = 20
@@ -406,6 +408,8 @@ class PhieuGiaoHangService:
             raise PhieuGiaoHangError("Phiếu đã hủy rồi.")
         if not ly_do:
             raise PhieuGiaoHangError("Phải nhập lý do hủy.")
+        if any(s.ra > 1e-9 for s in so_kho(self.repo.de_nghi_cua_phieu(phieu.id)).values()):
+            raise PhieuGiaoHangError("Kho đã xuất hàng cho phiếu này nên không hủy được. Dùng Khách trả hàng.")
         de_nghi = self.repo.yeu_cau_xuat_con_song(phieu.id)
         # Khóa rồi mới xem: kho đang lập phiếu xuất thì phải xong đã, hoặc đợi mình hủy xong.
         for r in de_nghi:
@@ -419,7 +423,7 @@ class PhieuGiaoHangService:
         for trip in self.delivery.deliveries.trips_cua_phieu(phieu.id):
             if trip.trang_thai != LG_DA_HUY:
                 try:
-                    self.delivery.huy_ke_hoach(trip.id, ly_do=ly_do, actor=actor, scope=None)
+                    self.delivery.huy_ke_hoach(trip.id, ly_do=ly_do, actor=actor, scope=None, cua_phieu=True)
                 except DeliveryError as e:
                     raise PhieuGiaoHangError(str(e)) from None
             yc = self.delivery.deliveries.get_request(trip.request_id)
@@ -431,6 +435,76 @@ class PhieuGiaoHangService:
         for req in de_nghi:
             self.stock_requests.cancel_by_kho(req, f"Phiếu giao hàng {phieu.ma} đã hủy: {ly_do}")
         return phieu
+
+    # ===================================================================== Khách trả hàng
+    def tra_hang(self, id, *, dong: list[dict], ban, actor, scope) -> tuple[PhieuGiaoHang, object]:
+        """Gửi đề nghị NHẬP LẠI kho. Số đã giao chỉ giảm khi kho ghi sổ. Trả `(phiếu, đề nghị)`."""
+        phieu = self._phieu_de_ghi(id, ban=ban, actor=actor, scope=scope)
+        if phieu.trang_thai != PGH_DA_GUI_KHO:
+            raise PhieuGiaoHangError("Phiếu chưa xuất hàng nên không có gì để trả.")
+        xin: dict[int, int] = {}
+        for d in dong:
+            xin[int(d["dong_id"])] = xin.get(int(d["dong_id"]), 0) + int(d["so_luong"])
+        cua_phieu = {d.id: d for d in phieu.dong}
+        if not xin or set(xin) - set(cua_phieu) or any(so <= 0 for so in xin.values()):
+            raise PhieuGiaoHangError("Chọn dòng hàng của phiếu và số trả lớn hơn 0.")
+        de_nghi = self.repo.de_nghi_cua_phieu(phieu.id)
+        so = so_kho(de_nghi)
+        p = _Phieu(self.db, phieu)
+        for dong_id, muon in xin.items():
+            d = cua_phieu[dong_id]
+            order = self.orders.get_by_id(d.order_id)
+            if p.lan_giao(d.order_id) is None:
+                raise PhieuGiaoHangError(
+                    f"Đơn {order.order_no} chưa xuất xong. Chờ kho xuất hết hoặc nhờ kho hủy phần còn lại.")
+            s = so.get(dong_id, SoDong())
+            con = s.nhan - int(round(s.cho_tra))
+            if muon > con:
+                ten = next((c.ten for c in cum_ban(order) if c.dong_dau.id == d.order_line_id), "")
+                raise PhieuGiaoHangError(f"«{ten}» của đơn {order.order_no} chỉ còn trả được {con}.")
+            try:
+                kiem_hoa_don(p, d, con - muon)
+            except LoiSuaSoXuat as e:
+                raise PhieuGiaoHangError(str(e)) from None
+        try:
+            req = self.stock_requests.create(
+                user=actor, loai="NHAP", lines=self._dong_nhap_tra(de_nghi, xin, so), kho_id=phieu.kho_id,
+                ghi_chu=f"Khách trả hàng, phiếu giao hàng {phieu.ma}", phieu_giao_hang_id=phieu.id,
+                commit=False)
+        except StockRequestError as e:
+            raise PhieuGiaoHangError(str(e)) from None
+        phieu.ban_sua += 1
+        self._nhat_ky(actor, "tra_hang", phieu, f"Khách trả hàng phiếu {phieu.ma}, đề nghị nhập {req.ma}")
+        self.db.flush()
+        return phieu, req
+
+    def _dong_nhap_tra(self, de_nghi, xin: dict[int, int], so) -> list[dict]:
+        """Hàng về là của lô xuất SAU CÙNG trước; mỗi dòng nhớ lô gốc để giữ giá vốn và đơn / khách."""
+        xuat = {rl.phieu_giao_hang_dong_id: rl for r in de_nghi if r.loai == "XUAT" for rl in r.lines}
+        lo = self.repo.lo_da_xuat([xuat[i].id for i in xin])
+        ra: list[dict] = []
+        for dong_id, muon in xin.items():
+            rl = xuat[dong_id]
+            bo = so[dong_id].tra + so[dong_id].cho_tra  # phần cuối đã nằm trong lần trả trước
+            con = float(muon)
+            theo_goc: dict[int, list[float]] = {}
+            for lot, sl, sl_goc in reversed(lo.get(rl.id, [])):
+                bot = min(bo, sl)
+                bo -= bot
+                lay = min(con, sl - bot)
+                if lay <= 1e-9:
+                    continue
+                o = theo_goc.setdefault(goc_cua(lot), [0.0, 0.0])
+                o[0] += lay
+                o[1] += lay * float(lot.don_gia_nhap or 0) * sl_goc / sl
+                con -= lay
+            chung = {"hang_loai": rl.hang_loai, "hang_id": rl.hang_id, "dvt": rl.dvt,
+                     "phieu_giao_hang_dong_id": dong_id}
+            for goc_id, (sl, tien) in theo_goc.items():
+                ra.append({**chung, "sl_de_nghi": sl, "lo_goc_id": goc_id, "don_gia": int(round(tien / sl))})
+            if con > 1e-9:  # xuất quá tồn, không có lô để lần
+                ra.append({**chung, "sl_de_nghi": con, "don_gia": 0})
+        return ra
 
     # ===================================================================== Đọc một phiếu
     def chi_tiet(self, id, *, actor, scope, xem_tien: bool) -> dict:

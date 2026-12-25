@@ -1088,6 +1088,11 @@ class OrderService:
                 )
             from ..repositories.phieu_giao_hang_repo import PhieuGiaoHangRepository
 
+            dang_xuat = PhieuGiaoHangRepository(self.db).ma_phieu_dang_cho_kho_cua_don(order.id)
+            if dang_xuat:
+                raise OrderConflict(
+                    f"Đơn còn chờ kho xuất theo phiếu giao hàng {', '.join(dang_xuat)}. Hủy phiếu hoặc nhờ "
+                    "kho hủy phần còn lại rồi mới hủy đơn.")
             cho = PhieuGiaoHangRepository(self.db).ma_phieu_chua_gui_cua_don(order.id)
             if cho:
                 raise OrderConflict(

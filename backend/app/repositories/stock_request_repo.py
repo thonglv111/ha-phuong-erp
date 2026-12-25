@@ -168,7 +168,7 @@ def _dk_nguon(nguon: str):
     rieng = [
         StockRequest.purchase_delivery_id.is_not(None),
         StockRequest.dieu_chuyen.is_(True),
-        StockRequest.delivery_trip_id.is_not(None),
+        or_(StockRequest.delivery_trip_id.is_not(None), StockRequest.phieu_giao_hang_id.is_not(None)),
         or_(StockRequest.tgc_phieu_giao_id.is_not(None), StockRequest.tgc_phieu_nhan_id.is_not(None),
             StockRequest.tgc_don_dong_id.is_not(None)),
         and_(StockRequest.loai == REQ_NHAP, StockRequest.san_xuat_cong_viec_id.is_not(None)),
@@ -259,7 +259,19 @@ class StockRequestRepository:
         )
         if loai is not None:
             stmt = stmt.where(StockRequest.loai == loai)
-        return self.db.execute(stmt.order_by(StockRequest.id.desc())).scalars().first()
+        rieng = self.db.execute(stmt.order_by(StockRequest.id.desc())).scalars().first()
+        if rieng is not None or loai != "XUAT":
+            return rieng
+        from ..models.delivery import DeliveryTrip
+
+        # Chuyến của phiếu giao hàng: đề nghị xuất chung của cả phiếu.
+        return self.db.execute(
+            select(StockRequest)
+            .join(DeliveryTrip, DeliveryTrip.phieu_giao_hang_id == StockRequest.phieu_giao_hang_id)
+            .where(DeliveryTrip.id == trip_id, StockRequest.loai == loai,
+                   StockRequest.trang_thai.notin_([REQ_CANCELLED, REQ_REJECTED]))
+            .order_by(StockRequest.id.desc())
+        ).scalars().first()
 
     def don_giao_cua_yeu_cau(self, request_id: int | None) -> dict | None:
         """Yêu cầu XUẤT do Giao hàng gửi → `{order_id, order_ma, customer_id, khach_hang}` của đơn đang
@@ -269,6 +281,7 @@ class StockRequestRepository:
         from ..models.customer import Customer
         from ..models.delivery import DeliveryRequest, DeliveryTrip
         from ..models.order import Order
+        from ..models.phieu_giao_hang import PhieuGiaoHang, PhieuGiaoHangDong
 
         r = self.db.execute(
             select(Order.id, Order.order_no, Order.customer_id, Customer.name)
@@ -279,6 +292,18 @@ class StockRequestRepository:
             .outerjoin(Customer, Customer.id == Order.customer_id)
             .where(StockRequest.id == request_id)
         ).first()
+        if r is None:
+            # Đề nghị chung của phiếu giao hàng: một khách, lấy một đơn làm tên gọi trong câu báo.
+            r = self.db.execute(
+                select(Order.id, Order.order_no, PhieuGiaoHang.customer_id, Customer.name)
+                .select_from(StockRequest)
+                .join(PhieuGiaoHang, PhieuGiaoHang.id == StockRequest.phieu_giao_hang_id)
+                .join(PhieuGiaoHangDong, PhieuGiaoHangDong.phieu_id == PhieuGiaoHang.id)
+                .join(Order, Order.id == PhieuGiaoHangDong.order_id)
+                .outerjoin(Customer, Customer.id == PhieuGiaoHang.customer_id)
+                .where(StockRequest.id == request_id)
+                .order_by(PhieuGiaoHangDong.id)
+            ).first()
         if r is None:
             return None
         return {"order_id": r[0], "order_ma": r[1], "customer_id": r[2], "khach_hang": r[3]}

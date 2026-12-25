@@ -4,9 +4,10 @@ from __future__ import annotations
 from datetime import date
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..models.customer import Customer
+from ..models.delivery import LG_DANG_CHUAN_BI, DeliveryRequest, DeliveryTrip
 from ..models.kho_hang import KhoHang
 from ..models.phieu_giao_hang import (
     PGH_BI_TRA_LAI, PGH_CHO_DUYET, PGH_NHAP, PhieuGiaoHang, PhieuGiaoHangDong,
@@ -15,6 +16,8 @@ from ..models.stock_request import REQ_CANCELLED, REQ_REJECTED, StockRequest, St
 from ..models.thuong_mai import (
     LXTM_CHO_XUAT, LuotXuatThuongMai, LuotXuatThuongMaiDong,
 )
+from ..models.stock_lot import StockLot
+from ..models.stock_voucher import VOUCHER_POSTED, StockVoucher, StockVoucherLine
 from .document_sequence_repo import DocumentSequenceRepository
 
 
@@ -78,6 +81,39 @@ class PhieuGiaoHangRepository:
                 StockRequest.phieu_giao_hang_id == phieu_id, StockRequest.loai == "XUAT",
                 StockRequest.trang_thai.notin_([REQ_CANCELLED, REQ_REJECTED]))
             .order_by(StockRequest.id)).scalars())
+
+    def de_nghi_cua_phieu(self, phieu_id: int) -> list[StockRequest]:
+        """Mọi đề nghị kho của phiếu (xuất và nhập trả), kể cả đã hủy: phần đã xuất vẫn là đã xuất."""
+        return list(self.db.execute(
+            select(StockRequest).where(
+                StockRequest.phieu_giao_hang_id == phieu_id, StockRequest.trang_thai != REQ_REJECTED)
+            .options(selectinload(StockRequest.lines)).order_by(StockRequest.id)).scalars())
+
+    def lo_da_xuat(self, dong_ids) -> dict[int, list[tuple[StockLot, float, float]]]:
+        """`{dòng đề nghị: [(lô, số theo ĐVT dòng, số gốc)]}` từ các phiếu XUẤT đã ghi sổ, theo thứ tự ghi."""
+        ra: dict[int, list[tuple[StockLot, float, float]]] = {}
+        for ln, lo in self.db.execute(
+            select(StockVoucherLine, StockLot)
+            .join(StockVoucher, StockVoucher.id == StockVoucherLine.voucher_id)
+            .join(StockLot, StockLot.id == StockVoucherLine.lot_id)
+            .where(StockVoucherLine.request_line_id.in_(list(dong_ids)),
+                   StockVoucher.trang_thai == VOUCHER_POSTED)
+            .order_by(StockVoucher.id, StockVoucherLine.id)
+        ).all():
+            ra.setdefault(ln.request_line_id, []).append(
+                (lo, float(ln.so_luong or 0), float(ln.sl_goc or ln.so_luong or 0)))
+        return ra
+
+    def ma_phieu_dang_cho_kho_cua_don(self, order_id: int) -> list[str]:
+        """Phiếu đã gửi kho mà phần của đơn này còn chờ xuất."""
+        sx = (select(PhieuGiaoHang.ma)
+              .join(DeliveryTrip, DeliveryTrip.phieu_giao_hang_id == PhieuGiaoHang.id)
+              .join(DeliveryRequest, DeliveryRequest.id == DeliveryTrip.request_id)
+              .where(DeliveryRequest.order_id == order_id, DeliveryTrip.trang_thai == LG_DANG_CHUAN_BI))
+        tm = (select(PhieuGiaoHang.ma)
+              .join(LuotXuatThuongMai, LuotXuatThuongMai.phieu_giao_hang_id == PhieuGiaoHang.id)
+              .where(LuotXuatThuongMai.order_id == order_id, LuotXuatThuongMai.trang_thai == LXTM_CHO_XUAT))
+        return sorted({*self.db.execute(sx).scalars(), *self.db.execute(tm).scalars()})
 
     def tm_dong_cho_xuat(self, kho_id: int, hang_ids) -> list[StockRequestLine]:
         """Dòng đề nghị kho của các lượt thương mại đang chờ xuất ở một kho."""

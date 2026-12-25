@@ -283,7 +283,7 @@ def _ly_do(v, req, co_lenh: bool) -> str:
             if req.vat_tu_tra_cong_viec_id:
                 return "nhap_tra_vat_tu"
         else:
-            if req.delivery_trip_id:
+            if req.delivery_trip_id or req.phieu_giao_hang_id:
                 return "xuat_giao_khach"
             if req.tgc_phieu_giao_id:
                 return "xuat_gia_cong"
@@ -298,6 +298,7 @@ def _nguon_dong(v, ln, req, n: NguonPhieu) -> dict:
     lsx_id = n.lsx_cua_dong.get(ln.request_line_id) or (gcn[1] if gcn else None)
     lsx = n.lsx.get(lsx_id) if lsx_id else None
     chuyen = n.chuyen_don.get(req.delivery_trip_id) if req is not None and req.delivery_trip_id else None
+    chuyen = chuyen or n.dong_phieu_giao.get(ln.request_line_id)
     don_id = (lsx[1] if lsx else None) or (chuyen[0] if chuyen else None)
     don = n.don.get(don_id) if don_id else None
     khach_id = (don[1] if don else None) or (chuyen[1] if chuyen else None)
