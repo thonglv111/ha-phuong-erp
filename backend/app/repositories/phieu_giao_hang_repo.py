@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..models.customer import Customer
 from ..models.delivery import LG_DANG_CHUAN_BI, DeliveryRequest, DeliveryTrip
+from ..models.duyet import DuyetLuot
 from ..models.kho_hang import KhoHang
 from ..models.phieu_giao_hang import (
     PGH_BI_TRA_LAI, PGH_CHO_DUYET, PGH_NHAP, PhieuGiaoHang, PhieuGiaoHangDong,
@@ -31,6 +32,21 @@ class PhieuGiaoHangRepository:
         if khoa:
             q = q.with_for_update().execution_options(populate_existing=True)
         return self.db.execute(q).scalar_one_or_none()
+
+    def theo_ids(self, ids, *, khoa: bool = False) -> dict[int, PhieuGiaoHang]:
+        """`{id: phiếu kèm dòng}`; `khoa` là khóa dòng theo thứ tự id để hai người không khóa chéo nhau."""
+        q = (select(PhieuGiaoHang).options(selectinload(PhieuGiaoHang.dong))
+             .where(PhieuGiaoHang.id.in_(list(ids))).order_by(PhieuGiaoHang.id))
+        if khoa:
+            q = q.with_for_update().execution_options(populate_existing=True)
+        return {p.id: p for p in self.db.execute(q).scalars()}
+
+    def cho_duyet_chua_co_luot(self, loai: str) -> list[tuple[int, int | None]]:
+        dang_chay = select(DuyetLuot.ban_ghi_id).where(DuyetLuot.loai == loai, DuyetLuot.trang_thai == "running")
+        q = (select(PhieuGiaoHang.id, PhieuGiaoHang.nguoi_xac_nhan_id)
+             .where(PhieuGiaoHang.trang_thai == PGH_CHO_DUYET, PhieuGiaoHang.id.not_in(dang_chay))
+             .order_by(PhieuGiaoHang.id))
+        return [(i, u) for i, u in self.db.execute(q)]
 
     def khoa_khach(self, customer_id: int | None) -> None:
         """Hai người xác nhận phiếu của cùng khách xếp hàng ở đây, người sau kiểm số khi người trước

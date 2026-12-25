@@ -516,6 +516,9 @@ def _xuat_bang_phieu(db: Session, order, xuat: XuatNgayIn, user: User, phieu_kho
         db.commit()
     except PhieuGiaoHangError as e:
         raise do_dang("xuất hàng", e) from None
+    if req is None:  # loại Phiếu giao hàng đang bật duyệt: duyệt xong mới có đề nghị để kho ghi sổ
+        bao_doi()
+        return
     yc = yeu_cau_service(db)
     loi = None
     if xuat.ghi_so:
