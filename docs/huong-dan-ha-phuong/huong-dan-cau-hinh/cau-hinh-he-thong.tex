@@ -208,6 +208,9 @@ cách đọc và cách gán quyền, dùng chung cho mọi module. Quyền riên
 Quyền gắn vào \emph{vai trò}, mỗi vai thuộc một phòng. Một người dùng được màn nào phải đủ ba thứ: phòng có vai
 đó, vai đó bật quyền trên ma trận, và tài khoản của người đó đã được gán vai.
 
+Ma trận quyền không quyết ai duyệt. Ai duyệt từng loại chứng từ do \oo{Quy trình duyệt} đặt (chương
+\ref{quy-trinh-duyet}). Người được giao duyệt làm ở \oo{Công việc}.
+
 \subsection{Mở ma trận quyền}\label{phan-quyen-ma-tran}
 
 \begin{boicanh}
@@ -284,7 +287,7 @@ khoản và gán vai. Người làm là phòng Hành chính nhân sự hoặc qu
 
 \subsection{Quyền của màn Hồ sơ nhân sự}\label{nhan-su-quyen}
 
-Mở ma trận như mục \ref{phan-quyen-ma-tran}. Dòng \oo{Hồ sơ nhân sự} có tám quyền chi
+Mở ma trận như mục \ref{phan-quyen-ma-tran}. Dòng \oo{Hồ sơ nhân sự} có bảy quyền chi
 tiết. Phạm vi của màn này chỉ có \oo{Cả phòng} và \oo{Tất cả}.
 
 \rong[0.86\linewidth]{31-quyen-nhan-su.png}
@@ -292,13 +295,14 @@ tiết. Phạm vi của màn này chỉ có \oo{Cả phòng} và \oo{Tất cả}
 \begin{itemize}
 \item \oo{Đổi trạng thái nhân viên}: lên chính thức, tạm nghỉ, đình chỉ, nghỉ việc.
 \item \oo{Điều chuyển \& đổi chức danh}: chuyển người sang phòng, tổ khác.
-\item \oo{Duyệt yêu cầu cập nhật}: bấm duyệt đề nghị sửa thông tin nhân viên gửi từ \oo{Hồ sơ của tôi} ngay trong màn
-này. Ai được duyệt do \oo{Quy trình duyệt} quyết (chương \ref{quy-trinh-duyet}), mặc định là trưởng đơn vị của người
-gửi. Người đó duyệt được cả ở \oo{Công việc}. Đề nghị đổi số tài khoản thì người duyệt còn phải có quyền \oo{Sửa lương}.
 \item \oo{Xuất Excel danh sách}: tải danh sách nhân viên trong phạm vi ra file Excel.
 \item \oo{Đặt lại mật khẩu}, \oo{Khóa / Mở tài khoản}, \oo{Thu hồi phiên}, \oo{Gán vai trò}: bốn việc trên tài
 khoản đăng nhập, xem mục \ref{phan-quyen-tai-khoan}.
 \end{itemize}
+
+Đề nghị sửa thông tin nhân viên gửi từ \oo{Hồ sơ của tôi} được duyệt ở \oo{Công việc} hoặc ngay trong màn này, lúc
+đầu người duyệt là trưởng đơn vị của người gửi. Đề nghị đổi số tài khoản ngân hàng còn đòi quyền sửa lương: nút
+\oo{Duyệt} khóa sẵn kèm lý do thì báo quản trị phần mềm.
 
 \Needspace*{18\baselineskip}
 \subsection{Thêm nhân viên}\label{nhan-su-them}
@@ -407,8 +411,7 @@ nào và ai nhận việc lập chứng từ tiếp theo. Người làm là qu�
 \oo{Báo giá}, \oo{Đơn mua hàng} và \oo{Cập nhật hồ sơ}.
 \end{boicanh}
 
-Ai được bấm duyệt do luồng khai ở màn này quyết, không phải do ô quyền trên ma trận. Người không có tên trong bước
-đang chờ thì không thấy nút duyệt, dù vai của họ có quyền rộng tới đâu.
+Người không có tên trong bước đang chờ thì không thấy nút duyệt, dù vai của họ có quyền rộng tới đâu.
 
 \subsection{Quyền của màn}\label{quy-trinh-duyet-quyen}
 
@@ -673,6 +676,10 @@ Người duyệt vào \duong{Tổng quan > Công việc}, tab \oo{Duyệt}. Duy�
 \oo{Bước duyệt} cho giám đốc.
 \item Đơn đã gửi trước khi sửa vẫn đi luồng cũ (mục \ref{quy-trinh-duyet-luu}).
 \end{itemize}
+
+\paragraph{Hủy đơn mua.} Người lập có \oo{Thao tác} ở Mua hàng tự bấm \oo{Hủy phiếu} được đơn của mình khi còn nháp,
+bị trả lại hoặc bị từ chối. Đơn đang chờ duyệt phải \oo{Rút lại} trước. Đơn đã chốt, đã duyệt hoặc đã đặt hàng, và
+đơn của người khác, cần ô \oo{Hủy đơn đã duyệt} ở dòng Mua hàng. Đơn đã nhận hàng thì không hủy.
 
 \Needspace*{30\baselineskip}
 \subsection{Thử với chứng từ}\label{quy-trinh-duyet-thu}
@@ -1254,8 +1261,8 @@ bật thì chỉ thấy giá vốn tổng. Có \oo{Thao tác} thì ô này tự 
 
 \rong[0.7\linewidth]{72-quyen-bao-gia.png}
 
-\oo{Báo giá in ấn}: \oo{Thao tác} gồm tạo, sửa, gửi khách, ghi kết quả, huỷ, tải PDF. Ai được duyệt báo giá do
-\oo{Quy trình duyệt} quyết (chương \ref{quy-trinh-duyet}), không do ô \oo{Duyệt báo giá đặc thù} trên ma trận. Luồng
+\oo{Báo giá in ấn}: \oo{Thao tác} gồm tạo, sửa, gửi khách, ghi kết quả, huỷ, tải PDF. Dòng này không có ô
+duyệt: ai duyệt báo giá xem chương \ref{quy-trinh-duyet}. Luồng
 mặc định bắt duyệt báo giá từ 1 tỷ trở lên (trước VAT), bán dưới giá vốn, hoặc chiết khấu, biên lợi nhuận ngoài rào
 của khách. \oo{Tạo đơn hàng} là ô chung với \oo{Thao tác} của dòng
 Đơn hàng sản xuất: bật một chỗ thì chỗ kia bật theo.
