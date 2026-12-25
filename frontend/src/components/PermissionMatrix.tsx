@@ -1455,7 +1455,8 @@ export function PermissionMatrix({
   const tat = useTat();
   const moduleTat = new Set([
     ...(tat("luong") ? ["luong"] : []),
-    ...(tat("giao_hang") ? ["giao_hang", "dm_xe"] : ["phieu_giao_hang"]),
+    ...(tat("giao_hang") ? ["giao_hang", "dm_xe"] : []),
+    ...(tat("giao_hang") && tat("giao_hang_hp") ? [] : ["phieu_giao_hang"]),
     ...(tat("tai_san") ? ["tai_san"] : []),
     ...(tat("cham_cong") ? ["cham_cong", "yeu_cau_chinh_cong", "nghi_phep", "tang_ca", "di_muon"] : []),
     ...(tat("sua_chua") ? ["ky_thuat_may", "phieu_bao_tri"] : []),

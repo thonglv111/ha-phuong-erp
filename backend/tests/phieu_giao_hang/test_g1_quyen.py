@@ -85,4 +85,8 @@ def test_module_chi_co_khi_tat_giao_hang(client, monkeypatch):
     assert module_bi_tat("phieu_giao_hang")
     monkeypatch.setattr(settings, "phan_he_tat", "giao_hang")
     assert not module_bi_tat("phieu_giao_hang")
+    # Bản dùng giao hàng kiểu Hà Phương chưa có phiếu này.
+    monkeypatch.setattr(settings, "phan_he_bat", "giao_hang_hp")
+    assert module_bi_tat("phieu_giao_hang")
+    monkeypatch.setattr(settings, "phan_he_bat", "")
     assert ("phieu_giao_hang", "delete") in O_CHET_DA_XAC_MINH
