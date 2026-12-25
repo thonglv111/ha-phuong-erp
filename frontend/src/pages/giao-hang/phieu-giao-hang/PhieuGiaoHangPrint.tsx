@@ -17,7 +17,8 @@ export function duLieuToCuaPhieu(p: PhieuGiaoDuLieuIn): DuLieuToIn {
       key: `${d.order_id}-${d.order_line_id}`,
       maHang: d.ma_hang ?? "",
       // Nhiều đơn chung một tờ thì cột tên hàng ghi thêm số đơn.
-      ten: nhieuDon ? `${d.ten} (${d.order_no})` : d.ten,
+      ten: d.ten,
+      donSo: nhieuDon ? d.order_no : undefined,
       donViTinh: d.dvt ?? "",
       yeuCau: 1,
       khachNhan: d.so_luong,
