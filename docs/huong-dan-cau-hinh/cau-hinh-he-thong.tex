@@ -88,7 +88,7 @@
 \thispagestyle{empty}
 {\tieude\small\color{xamchu} ERP Sao Việt Nhật}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn cấu hình hệ thống}\par\vspace{4pt}
-{\small Phòng ban, phân quyền, tài khoản, danh mục dùng chung và danh mục của từng phòng}\par\vspace{2pt}
+{\small Phòng ban, phân quyền, tài khoản, danh mục, quy trình duyệt, Hộp thư và Công việc}\par\vspace{2pt}
 {\small\color{xamchu} Cập nhật 25/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
@@ -120,6 +120,7 @@ Các chương sau đi đúng thứ tự này:
 \item Vai trò và ma trận quyền của từng phòng (chương \ref{phan-quyen}).
 \item Nhân sự (chương \ref{nhan-su}): chấm công (điểm chấm công, ca làm, ngày lễ), loại nghỉ phép, cấu hình
 lương; rồi thêm nhân viên, cấp tài khoản, gán vai, khai mức lương từng người.
+\item Quy trình duyệt (chương \ref{quy-trinh-duyet}), sau khi đã có phòng, vai và tài khoản.
 \item Danh mục dùng chung (chương \ref{danh-muc}): Đơn vị \& quy đổi, Thiết bị \& Máy móc, Giấy, Vật tư khác,
 cuối cùng là Công đoạn.
 \item Kinh doanh (chương \ref{kinh-doanh}): khách hàng, rồi lập thử một phiếu tính giá mẫu so với giá tính tay.
@@ -1561,6 +1562,260 @@ Thêm mục riêng của công ty, ví dụ Tiền điện, Bán phế liệu: b
 \so{3} \oo{Loại}: \oo{Thu} hoặc \oo{Chi}.
 
 Mục tự thêm mà chưa phiếu nào dùng thì xoá được.}
+
+% ============================================================
+\clearpage
+\section{Quy trình duyệt}\label{quy-trinh-duyet}
+
+\begin{boicanh}
+Mỗi loại đơn có một luồng duyệt riêng: ai duyệt, mấy bước, từ chối thì sao. Người quản trị đặt luồng ở
+\duong{Quản lý hệ thống > Quy trình duyệt}. Tài khoản được bật \oo{Thao tác} ở dòng Quy trình duyệt thì mới sửa
+được, người khác chỉ xem. Khai xong phòng, vai và tài khoản rồi hãy đặt luồng, vì luồng chọn người theo những
+thứ đó.
+\end{boicanh}
+
+\Needspace*{22\baselineskip}
+\subsection{Bảng các loại đơn}\label{qt-bang-loai}
+
+\rong{qt-01-bang-loai.png}
+
+\so{1} Bốn tab: \oo{Luồng duyệt}, \oo{Ủy quyền}, \oo{Lượt chạy} và \oo{Phân việc}.
+
+\so{2} Lọc theo loại có cần duyệt hay không.
+
+\so{3} Mỗi dòng là một loại đơn. Cột \oo{Ai duyệt} tóm tắt người duyệt, cột \oo{Kiểm tra} báo luồng còn lỗi hay
+còn chỗ cần lưu ý. Bấm vào dòng để mở luồng.
+
+\Needspace*{20\baselineskip}
+\subsection{Mở một luồng, bật tắt duyệt}\label{qt-mo-luong}
+
+\rong[0.9\linewidth]{qt-02-so-do.png}
+
+Luồng đọc từ trên xuống: người lập gửi duyệt, qua từng bước, cuối là \oo{Đã duyệt} hoặc \oo{Bị từ chối}. Bấm vào
+ô một bước để cài đặt, bấm dấu cộng để thêm. Trên cùng có công tắc \oo{Cần duyệt}. Tắt công tắc rồi bấm
+\oo{Lưu luồng} thì đơn loại đó gửi đi là được duyệt ngay, không ai phải bấm.
+
+\Needspace*{24\baselineskip}
+\subsection{Chọn người duyệt cho một bước}\label{qt-buoc}
+
+\canh{0.4}{qt-03-ai-duyet.png}{%
+\so{1} \oo{Người duyệt}. Thường dùng:
+
+\begin{itemize}
+\item \oo{Trưởng đơn vị của người đứng tên}: trưởng phòng hay tổ trưởng của chính người làm đơn.
+\item \oo{Cấp trên của trưởng đơn vị}.
+\item \oo{Người giữ vai trò}: ai đang giữ vai thì duyệt, đổi người không phải sửa luồng.
+\item \oo{Người cụ thể}: gọi đích danh.
+\end{itemize}
+
+Bấm \oo{Thêm nguồn} để gộp nhiều người cùng duyệt một bước.
+
+\so{2} \oo{Duyệt đơn của}: \oo{Mọi phòng}, \oo{Phòng họ quản lý} (phòng của đơn hoặc phòng cấp trên) hoặc
+\oo{Đúng phòng mình}.
+
+\so{3} \oo{Cách duyệt}: một người là đủ, tất cả cùng duyệt, lần lượt từng người, hoặc đủ số người thì qua (gõ
+thêm \oo{Số người cần duyệt}). Cách nào thì một người từ chối cũng làm đơn dừng, riêng cách một người là đủ thì
+ai quyết trước theo người đó.}
+
+Muốn tổ trưởng chỉ duyệt đơn của tổ mình, chọn một trong hai:
+
+\begin{itemize}
+\item \oo{Trưởng đơn vị của người đứng tên}. Mỗi tổ phải có trưởng đơn vị (chương \ref{phong-ban}).
+\item \oo{Người giữ vai trò} với vai tổ trưởng, rồi chọn \oo{Đúng phòng mình}.
+\end{itemize}
+
+Công tắc \oo{Cho duyệt chứng từ của chính mình} bật lên thì người duyệt được tự duyệt đơn họ làm.
+
+Khi không tìm ra người duyệt, nên chọn \oo{Không cho gửi duyệt}: người lập được báo ngay, đơn không bị lọt qua.
+Bước mới thêm đang để \oo{Bỏ qua bước}, nhớ chọn lại.
+
+\Needspace*{24\baselineskip}
+\subsection{Từ chối, hạn duyệt, ý kiến}\label{qt-tu-choi}
+
+\canh{0.4}{qt-04-tu-choi.png}{%
+Ở tab \oo{Từ chối và hạn}:
+
+\oo{Từ chối thì chuyển về}: người lập, bước ngay trước, một bước ở trên, để người từ chối chọn, hoặc kết thúc
+đơn.
+
+\oo{Người lập gửi lại thì}: duyệt lại từ đầu, hoặc duyệt tiếp từ chỗ dừng. Nút
+\oo{Áp cách này cho mọi bước} đỡ phải chọn lại.
+
+\oo{Nhắc sau (giờ)} và \oo{Hạn duyệt (giờ)}: để trống nếu không cần. \oo{Quá hạn thì}: không làm gì, chuyển lên
+cấp trên, tự duyệt hoặc tự từ chối.
+
+\oo{Cho thêm người duyệt}, \oo{Cho chuyển người khác duyệt}: người đang duyệt được nhờ thêm người hoặc giao lại.
+
+\oo{Bắt ghi ý kiến khi duyệt}: không gõ ý kiến thì không duyệt được.}
+
+\Needspace*{22\baselineskip}
+\subsection{Chia nhánh theo số tiền hay điều kiện}\label{qt-dieu-kien}
+
+Ví dụ: tạm ứng nào cũng do trưởng đơn vị duyệt, từ 1.000.000 đ trở lên thì Nhân sự duyệt thêm.
+
+\begin{enumerate}
+\item Mở luồng \oo{Tạm ứng}, bước đầu chọn \oo{Trưởng đơn vị của người đứng tên}, đặt tên
+\q{Trưởng đơn vị duyệt}.
+\item Bấm dấu cộng dưới bước đó, chọn \oo{Điều kiện}.
+\end{enumerate}
+
+\rong[0.42\linewidth]{qt-05-them.png}
+
+\begin{enumerate}[resume]
+\item Ở bảng bên phải, mở tab \oo{Khác}, bấm \oo{Chuyển sang chia theo mốc}.
+\item Ô \oo{Chia theo trường} chọn \oo{Số tiền}, ô mốc gõ 1.000.000. Cần nhiều mốc thì bấm \oo{Thêm mốc}.
+\item Bấm dấu cộng dưới nhánh từ 1.000.000 trở lên, chọn \oo{Bước duyệt}, rồi chọn vai của Nhân sự.
+\item Ở mục không tìm ra người duyệt, chọn \oo{Không cho gửi duyệt}.
+\item Bấm \oo{Lưu luồng}.
+\end{enumerate}
+
+\rong[0.9\linewidth]{qt-06-vi-du-moc.png}
+
+Nhánh \q{Dưới 1.000.000} ghi \oo{Không thêm bước duyệt}: đơn nhỏ qua trưởng đơn vị là xong.
+
+Muốn đặt điều kiện không theo mốc thì để nguyên, bấm \oo{Thêm điều kiện} trong từng nhánh: chọn trường, phép so
+(là, khác, là một trong, lớn hơn, trong khoảng, thuộc phòng\ldots) và giá trị. Đơn phải đúng mọi điều kiện của
+nhánh. Phần mềm xét các nhánh từ trái sang, nhánh cuối \oo{Còn lại} nhận hết phần không khớp. Ô
+\oo{Đi hết nhánh thì} chọn đi tiếp, duyệt xong luôn, hoặc không cho gửi duyệt. Trường chọn được tuỳ loại đơn, ví
+dụ tổng tiền, chiết khấu, khách hàng ở báo giá, nhà cung cấp ở đơn mua, và phòng của đơn ở mọi loại.
+
+\Needspace*{22\baselineskip}
+\subsection{Thử trước khi dùng, lưu và xem lại}\label{qt-thu}
+
+Bấm \oo{Thử với chứng từ}, chọn một đơn có thật hoặc \oo{Tự nhập giá trị}. Đường đơn sẽ đi được tô đậm, bên
+phải ghi vì sao đi đường đó và từng bước do ai duyệt. Thử không gửi gì đi.
+
+\rong[0.9\linewidth]{qt-07-thu.png}
+
+Sửa xong, thanh dưới cùng ghi số chỗ đã sửa. Còn lỗi thì nút \oo{Lưu luồng} mờ, sửa hết mới bấm được; bấm
+\oo{Bỏ thay đổi} để quay về. Lưu xong có bản mới, đơn gửi từ lúc đó đi theo bản mới, đơn đã gửi trước vẫn đi
+luồng cũ.
+
+Tab \oo{Trạng thái} cho thấy đơn đi qua những trạng thái nào. Tab \oo{Nhật ký} ghi ai đổi gì, lúc nào, và cho
+xem lại hoặc so hai bản. Ở đây chữ \q{không cần duyệt} sau một nhánh nghĩa là nhánh đó không thêm bước.
+
+\rong[0.86\linewidth]{qt-08-trang-thai.png}
+\rong[0.86\linewidth]{qt-09-nhat-ky.png}
+
+\Needspace*{24\baselineskip}
+\subsection{Ủy quyền khi vắng}\label{qt-uy-quyen}
+
+Người duyệt đi vắng thì đặt người duyệt thay. Mỗi người tự đặt cho mình ở Hộp thư (mục
+\ref{hop-thu-uy-quyen}), người quản trị đặt hộ ở tab \oo{Ủy quyền}, nút \oo{Đặt ủy quyền hộ}.
+
+\rong[0.46\linewidth]{qt-10-uy-quyen.png}
+
+Chọn người vắng mặt, người duyệt thay, từ ngày, đến hết ngày và loại đơn. Để \oo{Chuyển cả việc đang chờ duyệt}
+thì đơn đang nằm chờ cũng sang người thay. Danh sách ghi ủy quyền nào sắp tới, đang dùng; bấm \oo{Thu hồi} để
+dừng.
+
+\rong[0.9\linewidth]{qt-11-uy-quyen-ds.png}
+
+Người nghỉ việc hay đổi việc thì bấm \oo{Thay hẳn một người}. Phần mềm đổi tên trong những luồng gọi đích danh
+người đó và chuyển đơn đang chờ. Luồng chọn theo vai trò thì không phải đổi. Đọc khung \oo{Sẽ đổi ở đâu} trước
+khi bấm, việc này không hoàn tác bằng một nút được.
+
+\Needspace*{22\baselineskip}
+\subsection{Đơn bị kẹt}\label{qt-luot-chay}
+
+Tab \oo{Lượt chạy} cho thấy mọi đơn đang đi duyệt, đang ở bước nào, chờ ai. Đơn không đi tiếp được có nhãn
+\oo{Kẹt}, bấm \oo{Kẹt} ở đầu bảng để lọc riêng.
+
+\rong[0.9\linewidth]{qt-12-luot-chay.png}
+
+Bấm vào đơn để đọc lý do.
+
+\rong[0.86\linewidth]{qt-13-ket.png}
+
+\so{1} Lý do kẹt, ở bước nào. \so{2} \oo{Sửa bước này} mở luồng đúng bước đó. Luồng sửa xong chỉ áp cho đơn gửi
+sau, còn đơn đang kẹt thì xử theo lý do:
+
+\begin{itemize}
+\item \textit{Người duyệt đã bị khóa tài khoản}: phần mềm tự chuyển sang người được ủy quyền hoặc trưởng đơn vị
+cấp trên. Không còn ai thì vào tab \oo{Ủy quyền}, bấm \oo{Thay người này} ở dải báo, chọn người thay.
+\item \textit{Không còn ai để duyệt}, \textit{Người lập chưa thuộc đơn vị nào}: gán lại phòng, trưởng đơn vị
+hoặc vai cho đúng, rồi chuyển việc bằng \oo{Thay hẳn một người} hoặc \oo{Đặt ủy quyền hộ}.
+\item \textit{Quá hạn duyệt}, \textit{Chờ lâu hơn bình thường}: nhắc người duyệt, hoặc đặt ủy quyền cho người
+khác.
+\end{itemize}
+
+Có đơn gửi lúc chưa tìm ra người duyệt thì đầu tab ghi \q{đơn đang chờ chưa có người duyệt}. Bấm
+\oo{Xem danh sách}, đọc cột \oo{Vì sao}, sửa đúng chỗ đó, rồi bấm \oo{Mở lại} hoặc \oo{Mở lại tất cả}. Lưu
+luồng hoặc đổi trưởng đơn vị thì phần mềm cũng tự mở lại.
+
+\Needspace*{22\baselineskip}
+\subsection{Báo giá và Đơn mua hàng}\label{qt-bao-gia-mua}
+
+Hai luồng này do chủ công ty tự đặt, cách làm như trên. Luồng có sẵn lúc đầu:
+
+\rong[0.86\linewidth]{qt-14-bao-gia.png}
+
+\begin{itemize}
+\item \oo{Báo giá}: một bước gồm những vai có ô \oo{Duyệt báo giá} (chương \ref{kinh-doanh}), bắt ghi ý kiến, từ
+chối thì khóa báo giá. Nhánh \q{Không cần duyệt} dành cho đơn hàng thương mại, ở Sao Việt Nhật không có loại
+này, nên báo giá nào cũng phải duyệt.
+\item \oo{Đơn mua hàng}: một bước gồm những vai có quyền duyệt đơn mua ở phân hệ Kế toán.
+\end{itemize}
+
+Đổi theo ý mình thì mở luồng và sửa. Ví dụ báo giá đặc thù phải thêm Giám đốc: thêm \oo{Điều kiện}, nhánh
+\oo{Báo giá đặc thù} là Có, trong nhánh thêm bước duyệt. Đơn mua lớn thì chia mốc theo \oo{Tổng tiền}. Đổi ô
+quyền về sau không tự đổi luồng đã có.
+
+% ============================================================
+\Needspace*{20\baselineskip}
+\section{Hộp thư và Công việc}\label{hop-thu}
+
+\begin{boicanh}
+Phần này cho mọi người dùng. Đơn chờ bạn duyệt và tin báo nằm ở \duong{Hộp thư}, bảng kê đơn cần duyệt, đơn
+bạn đã gửi nằm ở \duong{Công việc}. Cả hai có trên thanh bên trái, số đỏ là việc còn chờ.
+\end{boicanh}
+
+\Needspace*{22\baselineskip}
+\subsection{Hộp thư}\label{hop-thu-doc}
+
+\rong[0.9\linewidth]{ht-01-hop-thu.png}
+
+\so{1} Các tab \oo{Tất cả}, \oo{Cần duyệt}, \oo{Chưa đọc}, \oo{Đã xử lý}.
+
+\so{2} Tìm, lọc theo loại đơn hoặc chỉ việc quá hạn, đánh dấu đã đọc hết, và thêm thao tác khác. Mỗi nhóm ngày có
+\oo{Đọc nhóm này}. Nhấn phím \oo{?} để xem phím tắt.
+
+\rong[0.9\linewidth]{ht-02-doc.png}
+
+\so{1} Bấm một tin, nội dung hiện bên phải. \so{2} Gõ ý kiến (có loại đơn bắt buộc). \so{3} \oo{Từ chối},
+\oo{Duyệt}, hoặc \oo{Duyệt và sang việc kế tiếp} để duyệt liền một mạch. Hai nút nhỏ bên trái mở hẳn đơn và
+đánh dấu chưa đọc.
+
+\canh{0.45}{ht-03-chon-nhieu.png}{%
+Duyệt nhiều đơn một lúc: rê chuột vào tin, tích ô ở đầu dòng, rồi bấm \oo{Duyệt \ldots{} đơn}. Bên cạnh có nút
+đánh dấu đã đọc. Đọc kỹ trước khi duyệt gộp.}
+
+\Needspace*{22\baselineskip}
+\subsection{Ủy quyền của tôi}\label{hop-thu-uy-quyen}
+
+Sắp nghỉ thì vào Hộp thư, bấm nút ba chấm, chọn \oo{Ủy quyền của tôi}.
+
+\rong[0.6\linewidth]{ht-04-uy-quyen-toi.png}
+
+Chọn người duyệt thay, từ ngày, đến hết ngày, để \oo{Chuyển cả việc đang chờ tôi} nếu muốn họ xử luôn đơn đang
+chờ, rồi bấm \oo{Ủy quyền}.
+
+\Needspace*{22\baselineskip}
+\subsection{Công việc}\label{cong-viec}
+
+\rong[0.92\linewidth]{cv-01-duyet.png}
+
+\so{1} \oo{Duyệt} là đơn từ cần duyệt, \oo{Việc của tôi} là việc được giao cho bạn, chia hai phần
+\oo{Đang mở} và \oo{Đã xong}.
+
+\so{2} \oo{Chờ tôi duyệt}, \oo{Tôi đã gửi}, \oo{Đã xong}.
+
+\so{3} \oo{Mở} để xem đơn, \oo{Duyệt} để duyệt ngay. Tích nhiều dòng để duyệt một lượt. Cột \oo{Đi qua ai} là
+những người đơn đi qua, cột \oo{Đã chờ} là chờ bao lâu.
+
+Ở \oo{Tôi đã gửi}, xem đơn của mình đang chờ ai, đã duyệt hay bị từ chối:
+
+\rong[0.92\linewidth]{cv-02-toi-gui.png}
 
 \clearpage
 \section{Bảng chip trong công thức}\label{phu-luc-chip}
