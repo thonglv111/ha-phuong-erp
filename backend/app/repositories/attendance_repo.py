@@ -443,9 +443,13 @@ class AttendanceRepository:
     def get_request(self, request_id: int) -> AttendanceAdjustRequest | None:
         return self.db.get(AttendanceAdjustRequest, request_id)
 
-    def update_request(self, req: AttendanceAdjustRequest, **fields) -> AttendanceAdjustRequest:
+    def update_request(self, req: AttendanceAdjustRequest, *, commit: bool = True,
+                       **fields) -> AttendanceAdjustRequest:
         for k, v in fields.items():
             setattr(req, k, v)
+        if not commit:
+            self.db.flush()
+            return req
         self.db.commit()
         self.db.refresh(req)
         return req
@@ -724,9 +728,12 @@ class AttendanceRepository:
         self.db.refresh(dev)
         return dev
 
-    def update_device(self, dev: AttendanceDevice, **fields) -> AttendanceDevice:
+    def update_device(self, dev: AttendanceDevice, *, commit: bool = True, **fields) -> AttendanceDevice:
         for k, v in fields.items():
             setattr(dev, k, v)
+        if not commit:
+            self.db.flush()
+            return dev
         self.db.commit()
         self.db.refresh(dev)
         return dev

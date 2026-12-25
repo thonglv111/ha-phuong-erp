@@ -44,7 +44,7 @@ class ChinhCong(LoaiDonNhanSu):
     man = "cham-cong"
     tham_so_mo = {"chamCongTab": "yeu-cau"}
     su_kien = "adjust_pending_changed"
-    truong = (TruongDuyet("loai_cham", "Lượt cần bù", "string", lua_chon=LOAI_CHAM),)
+    truong = (TruongDuyet("loai_cham", "Vào hay ra", "string", lua_chon=LOAI_CHAM),)
 
     def dang_bat(self):
         return not phan_he.tat(phan_he.CHAM_CONG)
@@ -65,7 +65,7 @@ class ChinhCong(LoaiDonNhanSu):
         if gio and obj.suggested_next_day:
             gio += " (hôm sau)"
         return [("Ngày công", f"{obj.work_date:%d/%m/%Y}"),
-                ("Lượt cần bù", "Vào" if obj.check_type == CHECK_IN else "Ra"),
+                ("Vào hay ra", "Vào" if obj.check_type == CHECK_IN else "Ra"),
                 ("Giờ đề nghị", gio or "Chưa ghi"),
                 ("Lý do", obj.reason or "")]
 

@@ -84,6 +84,7 @@ NHAN_LOAI: dict[str, str] = {
     "duyet_ket_qua_tra": "{ma} bị trả lại",
     "duyet_ket_qua_tu_choi": "{ma} bị từ chối",
     "duyet_uy_quyen": "Bạn được ủy quyền duyệt thay",
+    "duyet_thieu_nguoi": "Chưa có người duyệt {ma}, khai ở Quy trình duyệt",
     # Phân việc: `ma` là "tên khâu + số chứng từ nguồn", đuôi `#<id việc>`.
     "phan_viec_cho_chia": "Có việc chờ chia: {ma}",
     "phan_viec_cho_nhan": "Có việc chờ nhận: {ma}",

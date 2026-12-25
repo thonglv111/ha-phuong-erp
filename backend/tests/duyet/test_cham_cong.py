@@ -16,19 +16,22 @@ from app.models.attendance import (
 )
 from app.models.duyet import DuyetLuong, DuyetLuongBan, DuyetLuot, DuyetViec
 from app.models.employee import Employee
+from app.models.module_notification import ModuleNotification
 from app.models.role import RolePermission
 from app.models.user import User
+from app.repositories.attendance_repo import AttendanceRepository
 from app.repositories.employee_repo import EmployeeRepository
 from app.repositories.rbac_repo import DepartmentRepository, RoleRepository
 from app.repositories.user_repo import UserRepository
 from app.security import hash_password
-from app.services.duyet import luong_ban_dau, may
+from app.services.attendance_service import dich_vu_tren_phien
+from app.services.duyet import dang_ky, luong_ban_dau, may
 from app.services.rbac_service import AuthorizationService
-from tests.duyet.luong_nhan_su import dung_luong_nhan_su
+from tests.duyet.luong_nhan_su import dat_luong, dung_luong_nhan_su
 from tests.test_attendance_api import (
     _admin_token, _dept_id, _h, _link_employee, _make_location, _make_worker, _shift_from_month_start, _vn_today_str,
 )
-from tests.test_may_cham_cong import _cho_duyet, _db_may
+from tests.test_may_cham_cong import _cham, _chu_hop_le, _cho_duyet, _db_may, _setup_cham
 
 APP = Path(__file__).resolve().parents[2] / "app"
 LOAI = ("chinh_cong", "may_cham_cong")
@@ -329,3 +332,67 @@ def test_chi_bo_may_moi_doi_ket_qua_duyet_cham_cong():
                         isinstance(x, ast.Name) and x.id in cam for x in ast.walk(kw.value)):
                     vi_pham.append(f"{f.name}:{n.lineno}")
     assert vi_pham == []
+
+
+# --- Thiếu người duyệt, một giao dịch, điều kiện rẽ nhánh ----------------------------------------------
+
+def test_may_khong_co_nguoi_duyet_thi_bao_nguoi_gui_va_nguoi_sua_quy_trinh(client):
+    admin = _setup_cham(client)
+    emp, tok, _ck, _cu = _chu_hop_le(client, admin, "cc-khong-ai", "Thợ Không Ai")
+    with SessionLocal() as db:
+        dat_luong(db, "may_cham_cong", [{"kind": "role", "role": "999999"}])
+        db.commit()
+    r = _cham(client, tok, cookie="ma-la")
+    assert r.status_code == 200, r.text
+    assert "chưa có người duyệt" in r.json()["message"] and "Máy chấm công" in r.json()["message"]
+    with SessionLocal() as db:
+        dev = db.scalars(select(AttendanceDevice).where(
+            AttendanceDevice.employee_id == emp, AttendanceDevice.trang_thai == "cho_duyet")).one()
+        assert list(db.scalars(select(DuyetLuot).where(DuyetLuot.ban_ghi_id == dev.id,
+                                                       DuyetLuot.loai == "may_cham_cong"))) == []
+        tin = list(db.scalars(select(ModuleNotification).where(
+            ModuleNotification.event_type == "duyet_thieu_nguoi")))
+        assert [(t.recipient_user_id, t.source_code) for t in tin] == [(1, f"Máy chấm công MCC{dev.id}")]
+
+
+def _hong(*_a, **_kw):
+    raise RuntimeError("hỏng giữa chừng")
+
+
+def test_huy_yeu_cau_may_hong_giua_chung_thi_may_va_luot_giu_nguyen(client, monkeypatch):
+    dung_luong_nhan_su()
+    admin = _setup_cham(client)
+    emp, _tok, _ck, did = _cho_duyet(client, admin, "cc-gd", "Thợ Giao Dịch")
+    with SessionLocal() as db:
+        uid = db.get(Employee, emp).user_id
+        svc = dich_vu_tren_phien(db)
+        monkeypatch.setattr(svc.audit, "create", _hong)
+        with pytest.raises(RuntimeError):
+            svc.may.huy_yeu_cau(user=db.get(User, uid))
+    assert (_may_tt(did), _luot("may_cham_cong", did)) == ("cho_duyet", "running")
+
+
+def test_thay_yeu_cau_may_hong_giua_chung_thi_yeu_cau_cu_con_cho(client, monkeypatch):
+    dung_luong_nhan_su()
+    admin = _setup_cham(client)
+    emp, tok, _ck, did = _cho_duyet(client, admin, "cc-gd2", "Thợ Giao Dịch Hai")
+    _db_may(emp, "may-dang-dung")
+    monkeypatch.setattr(AttendanceRepository, "create_device", _hong)
+    with pytest.raises(RuntimeError):
+        _cham(client, tok, cookie="may-khac")
+    assert (_may_tt(did), _luot("may_cham_cong", did)) == ("cho_duyet", "running")
+
+
+def test_dieu_kien_re_nhanh_chinh_cong_theo_phong_va_vao_hay_ra(client, nen):
+    truong = {t.ten: t.nhan for t in dang_ky.lay("chinh_cong").cac_truong()}
+    assert (truong["phong_id"], truong["loai_cham"]) == ("Phòng của đơn", "Vào hay ra")
+    phong = str(_dept_id("Hành chính nhân sự"))
+    with SessionLocal() as db:  # lượt RA của phòng này không cần duyệt
+        so_do = luong_ban_dau.so_do_mot_buoc(
+            [{"kind": "role", "role": "1", "allowSelf": True}],
+            [[{"field": "phong_id", "op": "within", "value": phong},
+              {"field": "loai_cham", "op": "eq", "value": "out"}]])
+        luong_ban_dau.ghi_luong(db, "chinh_cong", so_do, ghi_de=True)
+        db.commit()
+    ra, vao = _gui(client, nen, ngay=_ngay(), loai="out"), _gui(client, nen, ngay=_ngay(1), gio="08:00", loai="in")
+    assert (_don(ra).status, _don(vao).status) == ("approved", "pending")

@@ -3687,7 +3687,8 @@ class AttendanceService:
         if r.status != REQ_PENDING:
             raise AttendanceValidationError("Chỉ hủy được yêu cầu đang chờ duyệt.")
         duyet_may.dong_luot(self.attendance.db, "chinh_cong", r.id, ly_do="Người xin đã hủy yêu cầu.")
-        self.attendance.update_request(r, status=REQ_CANCELLED)
+        # Đóng lượt, đổi trạng thái, ghi nhật ký: một giao dịch (chốt ở dòng nhật ký).
+        self.attendance.update_request(r, commit=False, status=REQ_CANCELLED)
         self.audit.create(actor_user_id=user.id, action="cancel_attendance_adjust_request",
                           target=f"attendance_adjust_request:{r.id}",
                           detail=f"{emp.code} {r.work_date} {r.check_type}")

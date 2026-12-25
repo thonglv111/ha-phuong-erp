@@ -20,6 +20,8 @@ VIEC_MOI = "duyet_viec_moi"
 KET_QUA = "duyet_ket_qua"
 NHAC_HAN = "duyet_nhac_han"
 UY_QUYEN = "duyet_uy_quyen"
+#: Chứng từ chờ duyệt mà không tìm được ai: tin cho người sửa được Quy trình duyệt.
+THIEU_NGUOI = "duyet_thieu_nguoi"
 
 #: Tin kết quả nói rõ được duyệt, bị trả hay bị từ chối; loại tin theo trạng thái của lượt lúc ghi.
 KET_QUA_THEO_LUOT = {"approved": "duyet_ket_qua_duyet", "returned": "duyet_ket_qua_tra",
