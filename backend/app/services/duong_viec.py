@@ -61,12 +61,14 @@ def duong(db: Session, user: User, viec_id: int) -> dict:
                    "reason": (x.detail or "").removeprefix(_LY_DO), "at": iso(x.created_at)}
             break
 
+    don = OrderRepository(db).get_by_id(v.nguon_id) if v.loai_nguon == "don_hang_ban" else None
     ids = set(nguoi_duyet) | ({lap[0]} if lap else set())
     ten = repo.ten_nguoi(sorted(ids)) if ids else {}
     sau = next((n["steps"] for n in xem.tren_duong(db, v.loai_nguon, v.nguon_id)["next"]
                 if n["type"] == v.loai_dich), [])
     return {
         "source": {
+            "customerId": None if don is None else don.customer_id,
             "submitter": None if luot is None or not luot.nguoi_gui_id
             else {"id": luot.nguoi_gui_id, "name": ten.get(luot.nguoi_gui_id, "")},
             "approvers": [ten.get(i, "") for i in nguoi_duyet],

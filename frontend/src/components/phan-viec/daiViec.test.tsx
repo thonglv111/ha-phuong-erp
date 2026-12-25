@@ -129,4 +129,5 @@ it("khâu đã điền sẵn được thì nút làm mang theo dấu để màn 
   const n = { type: "bao_gia", id: 1, number: "BG-1" };
   expect(moDeLam("lap_don_ban", n)).toEqual({ nav: "don-hang-ban", params: { deLam: true } });
   expect(moDeLam("lap_lenh_sx", n)).toEqual({ nav: "ke-hoach-sx", params: { deLam: true } });
+  expect(moDeLam("lap_hoa_don_ban", n)).toEqual({ nav: "ke-toan-hoa-don-ban", params: { deLam: true } });
 });

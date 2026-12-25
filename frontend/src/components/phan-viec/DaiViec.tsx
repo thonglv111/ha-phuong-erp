@@ -17,7 +17,7 @@ const loiCua = (e: unknown) => (e instanceof Error ? e.message : "Chưa thực h
 
 export interface ViecTrenPhieu {
   viecId: number | null;
-  du: (ViecDuocGiao & { duong: DuongViec }) | null;
+  du: (ViecDuocGiao & { duong: DuongViec & { source: { customerId?: number | null } } }) | null;
   loi: boolean;
   /** Rời việc: màn về lại bình thường. */
   bo: () => void;

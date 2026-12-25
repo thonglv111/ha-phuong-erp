@@ -1790,6 +1790,7 @@ export function AppShell() {
         return (
           <HoaDonBanPage
             navigate={navigate}
+            viecId={navParams?.workItem ?? null}
             eventTick={tickCua("mua_ke_toan", "ban_hang", "giao_hang")}
             locDon={navParams?.locHoaDonBanDon ?? null}
             ghiKhach={navParams?.ghiHoaDonBanKhach ?? null}

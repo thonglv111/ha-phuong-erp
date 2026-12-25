@@ -19,7 +19,7 @@ def test_nguoi_tra_lai_khong_phai_nguoi_chia_thi_het_thay_con_nguoi_chia_thay_ai
 
     duong = _get(client, n["a"], f"/items/{v.id}/road")
     assert duong["mode"] == "dispatch" and duong["returned"] is None
-    assert duong["source"] == {"submitter": None, "approvers": [], "approvedAt": None, "made": None, "approvals": []}
+    assert duong["source"] == {"customerId": None, "submitter": None, "approvers": [], "approvedAt": None, "made": None, "approvals": []}
 
     _post(client, n["a"], f"/items/{v.id}/return", {"reason": "thiếu địa chỉ"})
     _get(client, n["a"], f"/items/{v.id}", ma=404)
@@ -81,3 +81,15 @@ def test_don_hang_khong_ghi_nguoi_lap_thi_lay_nguoi_chot(client):
     v = _mot("lap_lenh_sx", don)
     made = _get(client, n["truong"], f"/items/{v.id}/road")["source"]["made"]
     assert (made["id"], made["kind"], made["at"][:10]) == (n["a"], "confirm", "2026-12-05")
+
+
+def test_nguon_la_don_ban_thi_co_khach_de_man_ghi_hoa_don_chon_san(client):
+    n = _ban()
+    _nhan("lenh_san_xuat", n["vai"])
+    don, khach = _sales_order(suffix="DUONG-KH")
+    with SessionLocal() as db:
+        db.get(Order, don).san_xuat_released_at = datetime(2026, 12, 5, 10)
+        db.commit()
+        cho = db.get(Order, don).customer_id
+    v = _mot("lap_lenh_sx", don)
+    assert cho and _get(client, n["truong"], f"/items/{v.id}/road")["source"]["customerId"] == cho
