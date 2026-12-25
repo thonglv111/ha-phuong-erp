@@ -20,12 +20,22 @@ function chuGiaoHang(p: PhieuGiaoChiTiet): string {
   }
 }
 
-function O({ nhan, chip, chinh, phu }: { nhan: string; chip?: ReactNode; chinh: ReactNode; phu?: ReactNode }) {
+/** `phan` / `tong` = hai số đã có của ô; thanh tiến độ chỉ vẽ lại chúng. */
+function O({ nhan, chip, chinh, phu, phan, tong }: {
+  nhan: string; chip?: ReactNode; chinh: ReactNode; phu?: ReactNode; phan?: number; tong?: number;
+}) {
+  const pt = tong != null && tong > 0 ? Math.min(100, Math.max(0, ((phan ?? 0) / tong) * 100)) : 0;
   return (
     <div className="pgh-dai__o" role="group" aria-label={nhan}>
       <span className="pgh-dai__nhan">{nhan}{chip}</span>
       <span className="pgh-dai__chinh">{chinh}</span>
       {phu != null && <span className="pgh-dai__phu">{phu}</span>}
+      {tong != null && (
+        <span className="pgh-thanh__ray pgh-dai__ray" role="progressbar" aria-label={`Tiến độ ${nhan.toLowerCase()}`}
+          aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pt)}>
+          <span style={{ width: `${pt}%` }} />
+        </span>
+      )}
     </div>
   );
 }
@@ -46,19 +56,21 @@ function DaiTongQuan({ p, coTien, moDon }: { p: PhieuGiaoChiTiet; coTien: boolea
         phu={p.orders.length > 1
           ? <span className="pgh-dai__ds">{p.orders.map((o) => <SoDon key={o.id} o={o} moDon={moDon} />)}</span>
           : undefined} />
-      <O nhan="Giao hàng" chinh={chuGiaoHang(p)} phu={ngayVN(p.ngay_giao)} />
+      <O nhan="Giao hàng" chinh={chuGiaoHang(p)} phu={ngayVN(p.ngay_giao)}
+        phan={p.dong.reduce((t, d) => t + (d.so_giao ?? 0), 0)} tong={p.dong.reduce((t, d) => t + d.so_luong, 0)} />
       {coTien && (
         <O nhan="Hóa đơn"
           chip={!CHUA_GUI.includes(p.trang_thai_hien) && hd.chung_tu.length === 0 && (hd.tien_con_lai ?? 0) > 0
             ? <ChipTT mau="do" vuong>Chưa lập</ChipTT> : undefined}
           chinh={soVN(hd.tien_da_ghi ?? 0)}
+          phan={hd.tien_da_ghi ?? 0} tong={(hd.tien_da_ghi ?? 0) + (hd.tien_con_lai ?? 0)}
           phu={<span className="pgh-dai__ds">
             <span>{`còn ${soVN(hd.tien_con_lai ?? 0)}`}</span>
             {hd.chung_tu.map((c) => <span key={c.id} className="lds-tag">{c.ma}</span>)}
           </span>} />
       )}
       {coTien && thu && (
-        <O nhan="Thu tiền" chinh={soVN(thu.da_thu)}
+        <O nhan="Thu tiền" chinh={soVN(thu.da_thu)} phan={thu.da_thu} tong={thu.tong}
           // Tiền thu đi theo cả hóa đơn (hóa đơn có thể gộp hàng của phiếu khác) nên ghi kèm tổng hóa đơn.
           phu={hd.chung_tu.length ? `trên hóa đơn ${soVN(thu.tong)}` : "sau hóa đơn"} />
       )}
@@ -129,7 +141,7 @@ export function TabHangGiao({
                   <span className="pgh-mon__so">{`${soVN(d.so_luong)} ${d.dvt ?? ""}`}</span>
                   {onLenXe ? (
                     <label className="pgh-len">
-                      <input type="checkbox" checked={!!d.gio_len_xe} onChange={(e) => onLenXe(d.id, e.target.checked)}
+                      <input type="checkbox" className="lds-cb" checked={!!d.gio_len_xe} onChange={(e) => onLenXe(d.id, e.target.checked)}
                         aria-label={`Đã lên xe ${d.ten}`} />
                       <span>Đã lên xe</span>
                     </label>

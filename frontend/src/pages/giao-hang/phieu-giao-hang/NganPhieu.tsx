@@ -105,7 +105,8 @@ export function NganPhieu({
         duongDan="Phiếu giao hàng"
         tieuDe={p?.ma ?? "Đang tải…"}
         the={p ? <TrangThaiPhieuGiao p={p} /> : undefined}
-        hanhDong={(inDuoc || lapHd) && (
+        // Không có nút thì phải là `undefined`: `false` vẫn dựng khung nút rỗng, chừa khoảng trống.
+        hanhDong={inDuoc || lapHd ? (
           <>
             {inDuoc && (
               <Button variant={lapHd ? "secondary" : "accent"} onClick={() => setDangIn(true)}>
@@ -118,7 +119,7 @@ export function NganPhieu({
               </Button>
             )}
           </>
-        )}
+        ) : undefined}
         len={len}
         xuong={xuong}
         onDong={onDong}

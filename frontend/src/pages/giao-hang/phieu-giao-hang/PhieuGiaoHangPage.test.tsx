@@ -50,6 +50,23 @@ describe("PhieuGiaoHangPage", () => {
     await waitFor(() => expect(goi.danhSach.mock.lastCall?.[1]).toMatchObject({ da_huy: true }));
   });
 
+  it("bấm đầu cột thì gửi cột sắp cho máy chủ; tick phiếu thì Excel chỉ xin phiếu đó", async () => {
+    goi.excel.mockResolvedValue(new Blob());
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
+    render(<PhieuGiaoHangPage />);
+    await screen.findByText("PGH-2026-00007");
+    for (const mong of [{ sap_xep: "ngay_giao", chieu: "desc" }, { sap_xep: "ngay_giao", chieu: "asc" }]) {
+      await userEvent.click(screen.getByRole("columnheader", { name: /Ngày giao/ }).querySelector("button")!);
+      await waitFor(() => expect(goi.danhSach.mock.lastCall?.[1]).toMatchObject(mong));
+    }
+    await userEvent.click(screen.getByRole("columnheader", { name: /Ngày giao/ }).querySelector("button")!);
+    await waitFor(() => expect(goi.danhSach.mock.lastCall?.[1]).not.toHaveProperty("sap_xep"));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Chọn phiếu PGH-2026-00007" }));
+    await userEvent.click(screen.getByRole("button", { name: "Xuất Excel 1 phiếu" }));
+    expect(goi.excel.mock.lastCall?.[2]).toEqual([7]);
+  });
+
   it("không có Xem tiền thì không có cột tiền nào", async () => {
     quyen.tien = false;
     render(<PhieuGiaoHangPage />);

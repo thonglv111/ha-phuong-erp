@@ -6,7 +6,9 @@
 .pgh-huy { margin-left: auto; }
 
 /* Ô trạng thái: nhãn, dòng phụ, hai cờ riêng xếp dưới nhau. */
-.pgh-bang td.pgh-o-tt { white-space: normal; }
+.pgh-bang td.pgh-o-tt { white-space: normal; overflow: visible; text-overflow: clip; }
+/* Hẹp đến đâu nhãn cũng xuống dòng, không bao giờ cắt thành "…". */
+.pgh-tt .lds-chip { white-space: normal; max-width: 100%; height: auto; }
 .pgh-tt { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
 .pgh-tt__ngay { font-size: 12px; color: var(--tt-cam-fg); }
 .pgh-tt__co { display: inline-flex; gap: 4px; flex-wrap: wrap; }
@@ -52,6 +54,7 @@
 .pgh-dai__chinh { font-variant-numeric: tabular-nums; }
 .pgh-dai__phu { font-size: 12px; color: var(--ash); }
 .pgh-dai__ds { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.pgh-dai__ray { display: block; margin-top: auto; }
 .pgh-vi { margin: 0; font-size: 13px; color: var(--ash); }
 
 /* Bảng trong ngăn: cuộn ngang khi ngăn hẹp, tên hàng xuống dòng chứ không bị cắt. */
@@ -87,12 +90,17 @@
 .pgh-mon__dong { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px solid var(--rule-soft); border-radius: 10px; }
 .pgh-mon__so { font-size: 13px; color: var(--ash); }
 .pgh-len { display: flex; align-items: center; gap: 8px; min-height: 40px; }
-.pgh-len input { width: 20px; height: 20px; }
+.pgh-len input.lds-cb { width: 20px; height: 20px; }
 
 /* Ngăn phiếu kho mở từ tab Sổ kho: đứng trên ngăn phiếu giao. */
 .pgh-kho-lop { position: relative; z-index: 90; }
 
 @media (max-width: 639px) {
+  /* Bốn tab thấy đủ, hết chỗ thì xuống hàng (hàng tab chung của hệ thì cuộn ngang). */
+  .pgh-tab .lds-flt.lds-flt { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0 !important; }
+  .pgh-tab .lds-flt.lds-flt button { flex: 1 1 auto; }
+  .pgh-trang .pgh-huy, .pgh-trang .pgh-nut-dt { width: 40px; min-width: 40px; height: 40px; padding: 0; justify-content: center; margin: 0; }
+  .kt-ngan.pgh-ngan.pgh-ngan .kt-ngan__hd:has(> :only-child) { flex: 0 0 auto; margin-left: auto; }
   .pgh-ngan__than { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .pgh-dai, .pgh-dai--hai { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pgh-dai__o:nth-child(odd) { border-left: 0; }

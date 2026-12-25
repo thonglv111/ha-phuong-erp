@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import type { DonCuaPhieuGiao, PhieuGiaoDong } from "../../../api/phieuGiaoHang";
 import { EmptyRow } from "../../../components/EmptyState";
 import {
-  CuonLuoi, ngayVN, rongLuoi, soCotGhim, soVN, type CauHinhLuoi, type CotLuoi,
+  CuonLuoi, ngayVN, rongLuoi, soCotGhim, soVN, TieuDeSapXep, type CauHinhLuoi, type CotLuoi,
 } from "../../../components/LuoiDs";
 import { PhanTrangDayDu } from "../../../components/PhanTrangDayDu";
 import { PopoverO } from "../../../components/PopoverO";
@@ -23,17 +23,19 @@ export interface CotPGH extends CotLuoi {
   n?: boolean;
   /** Cột tiền: ẩn với người không có Xem tiền. */
   tien?: boolean;
+  /** Khoá sắp ở máy chủ. */
+  sx?: string;
 }
 
 export const COT_PGH: CotPGH[] = [
-  { key: "ma", label: "Số", coDinh: true, w: 96 },
+  { key: "ma", label: "Số", coDinh: true, w: 88, sx: "ma" },
   { key: "khach", label: "Khách hàng" },
-  { key: "tam_tinh", label: "Tạm tính chưa thuế", n: true, tien: true, w: 148 },
-  { key: "trang_thai", label: "Trạng thái", w: 212 },
-  { key: "ngay_giao", label: "Ngày giao", w: 100 },
-  { key: "kho", label: "Kho xuất", w: 140 },
-  { key: "don", label: "Đơn bán", w: 156 },
-  { key: "nguoi_lap", label: "Người lập", w: 116 },
+  { key: "tam_tinh", label: "Tạm tính chưa thuế", n: true, tien: true, w: 148, sx: "tam_tinh" },
+  { key: "trang_thai", label: "Trạng thái", w: 200, sx: "trang_thai" },
+  { key: "ngay_giao", label: "Ngày giao", w: 104, sx: "ngay_giao" },
+  { key: "kho", label: "Kho xuất", w: 132 },
+  { key: "don", label: "Đơn bán", w: 164 },
+  { key: "nguoi_lap", label: "Người lập", w: 92 },
 ];
 
 /** Số đơn đầu bấm được; còn đơn nữa thì nút "+n đơn" mở đủ danh sách. */
@@ -95,9 +97,12 @@ function O({ cot, p, onMoDon }: { cot: string; p: PhieuGiaoDong; onMoDon?: MoDon
   }
 }
 
+/** Cột ô tick: chọn phiếu để Xuất Excel đúng các phiếu đó. */
+const COT_CHON: CotPGH = { key: "chon", label: "", coDinh: true, w: 36 };
+
 export function BangPhieu({
   cot, luoi, rows, loading, loi, onTaiLai, dangXem, onMo, onMoDon, coLoc, onBoLoc,
-  trang, size, tong, onTrang, onSize,
+  trang, size, tong, onTrang, onSize, sapXep, onSapXep, chon, onChon,
 }: {
   cot: CotPGH[];
   luoi?: CauHinhLuoi;
@@ -115,30 +120,54 @@ export function BangPhieu({
   tong: number;
   onTrang: (n: number) => void;
   onSize: (n: number) => void;
+  /** "cot" (tăng) hoặc "-cot" (giảm); vắng = thứ tự mặc định. */
+  sapXep?: string;
+  onSapXep: (sx: string | undefined) => void;
+  chon: ReadonlySet<number>;
+  onChon: (ids: number[], tick: boolean) => void;
 }) {
+  const cotBang = [COT_CHON, ...cot];
+  const idTrang = rows.map((r) => r.id);
+  const hetTrang = idTrang.length > 0 && idTrang.every((i) => chon.has(i));
+  // Vòng ba nấc: giảm, tăng, rồi về thứ tự mặc định.
+  const bamSap = (c: string, moi: string) => onSapXep(sapXep === c && moi === `-${c}` ? undefined : moi);
   return (
     <div className="lds-sheet" aria-busy={loading || undefined}>
-      <CuonLuoi ghim={soCotGhim(cot, luoi?.ghim)}>
-        <table className="lds-g pgh-bang" style={{ minWidth: rongLuoi(cot) }}>
+      <CuonLuoi ghim={soCotGhim(cotBang, luoi?.ghim)}>
+        <table className="lds-g pgh-bang" style={{ minWidth: rongLuoi(cotBang) }}>
           <colgroup>
-            {cot.map((c) => <col key={c.key} style={c.w ? { width: c.w } : undefined} />)}
+            {cotBang.map((c) => <col key={c.key} style={c.w ? { width: c.w } : undefined} />)}
           </colgroup>
           <thead>
-            <tr>{cot.map((c) => <th key={c.key} className={c.n ? "n" : undefined}>{c.label}{luoi?.keo(c.key)}</th>)}</tr>
+            <tr>
+              <th className="c">
+                <input type="checkbox" className="lds-cb" checked={hetTrang} disabled={!idTrang.length}
+                  aria-label="Chọn tất cả phiếu trên trang" onChange={(e) => onChon(idTrang, e.target.checked)} />
+              </th>
+              {cot.map((c) => (
+                <th key={c.key} className={c.n ? "n" : undefined}
+                  aria-sort={c.sx ? (sapXep === c.sx ? "ascending" : sapXep === `-${c.sx}` ? "descending" : "none") : undefined}>
+                  {c.sx
+                    ? <TieuDeSapXep label={c.label} cot={c.sx} sort={sapXep ?? ""} onSort={(m) => bamSap(c.sx!, m)} />
+                    : c.label}
+                  {luoi?.keo(c.key)}
+                </th>
+              ))}
+            </tr>
           </thead>
           <tbody>
             {loading && rows.length === 0 ? (
-              <EmptyRow colSpan={cot.length} trangThai="dang-tai" />
+              <EmptyRow colSpan={cotBang.length} trangThai="dang-tai" />
             ) : loi && rows.length === 0 ? (
               <tr>
-                <td colSpan={cot.length} className="lds-trong">
+                <td colSpan={cotBang.length} className="lds-trong">
                   <span className="lds-do" role="alert">{loi}</span>{" "}
                   <button type="button" className="lds-lk" onClick={onTaiLai}>Thử lại</button>
                 </td>
               </tr>
             ) : rows.length === 0 ? (
               <tr>
-                <td colSpan={cot.length} className="lds-trong">
+                <td colSpan={cotBang.length} className="lds-trong">
                   {coLoc ? (
                     <>
                       Không có phiếu nào khớp điều kiện đang lọc.{" "}
@@ -153,6 +182,10 @@ export function BangPhieu({
                   className={`lds-dong${p.id === dangXem ? " is-chon" : ""}${p.trang_thai_hien === "da_huy" ? " kt-da-huy" : ""}`}
                   tabIndex={0} onClick={() => onMo(p.id)}
                   onKeyDown={(e) => { if (e.target === e.currentTarget) diChuyen(e, () => onMo(p.id)); }}>
+                  <td className="c" onClick={(e) => e.stopPropagation()}>
+                    <input type="checkbox" className="lds-cb" checked={chon.has(p.id)} aria-label={`Chọn phiếu ${p.ma}`}
+                      onChange={(e) => onChon([p.id], e.target.checked)} />
+                  </td>
                   {cot.map((c) => <O key={c.key} cot={c.key} p={p} onMoDon={onMoDon} />)}
                 </tr>
               ))

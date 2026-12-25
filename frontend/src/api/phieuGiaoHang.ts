@@ -87,6 +87,9 @@ export interface PhieuGiaoThamSo {
   tu?: string;
   den?: string;
   da_huy?: boolean;
+  /** Cột đang sắp; vắng = thứ tự mặc định. Thiếu Xem tiền thì máy chủ bỏ qua `tam_tinh`. */
+  sap_xep?: "ma" | "tam_tinh" | "trang_thai" | "ngay_giao";
+  chieu?: "asc" | "desc";
   trang?: number;
   moi_trang?: number;
 }
@@ -178,8 +181,11 @@ export const phieuGiaoHangApi = {
   boLoc(token: string): Promise<PhieuGiaoBoLoc> {
     return authed<PhieuGiaoBoLoc>(`${GOC}/bo-loc`, token);
   },
-  async excel(token: string, p: PhieuGiaoThamSo): Promise<Blob> {
-    return (await fetchNhiPhan(`${GOC}/xuat-excel${chuoiLoc(p)}`, token)).blob();
+  /** `ids` = các phiếu đã tick: có thì chỉ xuất đúng chúng, không thì theo bộ lọc. */
+  async excel(token: string, p: PhieuGiaoThamSo, ids: number[] = []): Promise<Blob> {
+    const them = ids.map((i) => `ids=${i}`).join("&");
+    const q = chuoiLoc(p);
+    return (await fetchNhiPhan(`${GOC}/xuat-excel${q}${them ? `${q ? "&" : "?"}${them}` : ""}`, token)).blob();
   },
   chiTiet(token: string, id: number): Promise<PhieuGiaoChiTiet> {
     return authed<PhieuGiaoChiTiet>(`${GOC}/${id}`, token);

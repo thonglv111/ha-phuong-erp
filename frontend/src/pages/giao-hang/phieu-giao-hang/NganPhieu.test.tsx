@@ -53,6 +53,14 @@ describe("NganPhieu", () => {
     await userEvent.click(screen.getByRole("tab", { name: /Hàng giao/ }));
   });
 
+  it("thanh tiến độ vẽ từ số đã có; đã trả hết thì không thêm cờ Có hàng trả", async () => {
+    goi.chiTiet.mockImplementation(async () => ({ ...chiTietMau(), trang_thai_hien: "da_tra_hang", co_hang_tra: true }));
+    mo();
+    expect(await screen.findByRole("progressbar", { name: "Tiến độ giao hàng" })).toHaveAttribute("aria-valuenow", "100");
+    expect(screen.getByRole("progressbar", { name: "Tiến độ hóa đơn" })).toHaveAttribute("aria-valuenow", "0");
+    expect(screen.queryByText("Có hàng trả")).not.toBeInTheDocument();
+  });
+
   it("không có Xem tiền: chỉ hai ô, không cột tiền, không dòng tổng", async () => {
     quyen.tien = false;
     quyen.lapHd = false;

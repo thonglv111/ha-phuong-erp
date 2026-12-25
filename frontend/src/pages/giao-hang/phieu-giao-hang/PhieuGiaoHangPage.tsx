@@ -48,6 +48,19 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0 }: { navigate?: Navi
   const [loiXuat, setLoiXuat] = useState<string | null>(null);
   const [dangXuat, setDangXuat] = useState(false);
   const [mo, setMo] = useState<number | null>(null);
+  // Phiếu đã tick để xuất. Giữ qua các trang; đổi bộ lọc thì bỏ, không để phiếu đang khuất còn được tick.
+  const [chon, setChon] = useState<ReadonlySet<number>>(new Set());
+  const khoaLoc = JSON.stringify([loc.tab, loc.da_huy, loc.khach, loc.kho, loc.lap, loc.tt, timTre, ky]);
+  useEffect(() => setChon(new Set()), [khoaLoc]);
+  const doiChon = (ids: number[], tick: boolean) =>
+    setChon((cu) => {
+      const moi = new Set(cu);
+      for (const i of ids) {
+        if (tick) moi.add(i);
+        else moi.delete(i);
+      }
+      return moi;
+    });
 
   const lanTai = useRef(0);
   const load = useCallback(() => {
@@ -98,7 +111,7 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0 }: { navigate?: Navi
     setDangXuat(true);
     setLoiXuat(null);
     try {
-      const blob = await phieuGiaoHangApi.excel(token, thamSoLoc(loc, timTre, ky));
+      const blob = await phieuGiaoHangApi.excel(token, thamSoLoc(loc, timTre, ky), dienThoai ? [] : [...chon]);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -113,6 +126,14 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0 }: { navigate?: Navi
       setDangXuat(false);
     }
   }
+
+  const nutHuy = (
+    <button type="button" className={`lds-btn pgh-huy${loc.da_huy ? " is-on" : ""}`} aria-pressed={loc.da_huy}
+      aria-label="Đã hủy" title="Đã hủy" onClick={() => setLoc((l) => ({ ...l, da_huy: !l.da_huy }))}>
+      <EyeOff size={14} aria-hidden="true" /> {!dienThoai && "Đã hủy"}
+    </button>
+  );
+  const chuXuat = dangXuat ? "Đang xuất…" : chon.size && !dienThoai ? `Xuất Excel ${chon.size} phiếu` : "Xuất Excel";
 
   const rows = ds?.items ?? [];
   const tong = ds?.tong ?? 0;
@@ -142,10 +163,7 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0 }: { navigate?: Navi
         <LocNhanhTrangThai ariaLabel="Nhóm phiếu" dang={loc.tab}
           muc={NHAN_TAB.map(([key, label]) => ({ key, label, count: ds?.dem[key] }))}
           onChon={(k) => setLoc((l) => ({ ...l, tab: k as LocPhieuGiao["tab"] }))} />
-        <button type="button" className={`lds-btn pgh-huy${loc.da_huy ? " is-on" : ""}`} aria-pressed={loc.da_huy}
-          onClick={() => setLoc((l) => ({ ...l, da_huy: !l.da_huy }))}>
-          <EyeOff size={14} aria-hidden="true" /> Đã hủy
-        </button>
+        {!dienThoai && nutHuy}
       </div>
 
       <section className="lds-loc">
@@ -153,8 +171,10 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0 }: { navigate?: Navi
           <OTim value={tim} onChange={setTim} placeholder="Tìm số phiếu, khách, đơn bán…" ariaLabel="Tìm phiếu giao hàng" />
           <ThanhLoc ky={ky} moc={MOC} onKy={setKy} dieuKien={dieuKien} loc={loc} onLoc={setLoc} />
           {!dienThoai && <ChonCot cot={cotDu} {...luoi.chonCot} />}
-          <button type="button" className="lds-btn" onClick={() => void xuatExcel()} disabled={dangXuat}>
-            <Download size={14} aria-hidden="true" /> {dangXuat ? "Đang xuất…" : "Xuất Excel"}
+          {dienThoai && nutHuy}
+          <button type="button" className={`lds-btn${dienThoai ? " pgh-nut-dt" : ""}`} onClick={() => void xuatExcel()}
+            disabled={dangXuat} aria-label={chuXuat} title={chuXuat}>
+            <Download size={14} aria-hidden="true" /> {!dienThoai && chuXuat}
           </button>
         </div>
       </section>
@@ -166,7 +186,8 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0 }: { navigate?: Navi
       ) : (
         <BangPhieu cot={cotHien} luoi={luoi} rows={rows} loading={loading} loi={loi} onTaiLai={load} dangXem={mo}
           onMo={setMo} onMoDon={moDon} coLoc={coLoc} onBoLoc={boHetLoc}
-          trang={trang} size={size} tong={tong} onTrang={datTrang} onSize={setSize} />
+          trang={trang} size={size} tong={tong} onTrang={datTrang} onSize={setSize}
+          sapXep={loc.sx} onSapXep={(sx) => setLoc((l) => ({ ...l, sx }))} chon={chon} onChon={doiChon} />
       )}
 
       {mo != null && (

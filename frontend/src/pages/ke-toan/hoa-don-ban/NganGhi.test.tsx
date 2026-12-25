@@ -33,6 +33,18 @@ describe("NganGhi", () => {
     expect(screen.getByRole("note")).toHaveTextContent("bán không hóa đơn");
   });
 
+  it("mở từ phiếu giao hàng: gửi id phiếu, chỉ tích lượt của phiếu, hiện số phiếu thay mã lượt", async () => {
+    goi.luotChuaGhi.mockResolvedValue([
+      luotMau({ cua_phieu: true, phieu_giao_hang_ma: "PGH0007" }),
+      luotMau({ luot_id: 6, ma: "GH-0006", cua_phieu: false }),
+    ]);
+    render(<NganGhi khachSan={KHACH} phieuGiaoHangId={7} onDong={() => {}} onDaGhi={() => {}} />);
+    expect(await screen.findByRole("checkbox", { name: "Lượt PGH0007" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Lượt GH-0006" })).not.toBeChecked();
+    expect(screen.queryByRole("checkbox", { name: "Lượt GH-0005" })).toBeNull();
+    expect(goi.luotChuaGhi).toHaveBeenCalledWith("token-test", 12, 7);
+  });
+
   it("bỏ tích lượt thì hàng thu lại, không ghi được; tích lại giữ số đã sửa", async () => {
     const u = userEvent.setup();
     render(<NganGhi khachSan={KHACH} onDong={() => {}} onDaGhi={() => {}} />);

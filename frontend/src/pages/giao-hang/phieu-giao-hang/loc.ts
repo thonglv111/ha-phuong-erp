@@ -54,6 +54,15 @@ export interface LocPhieuGiao {
   kho?: number;
   lap?: number;
   tt?: TrangThaiPhieu;
+  /** "cot" (tăng) hoặc "-cot" (giảm); vắng = phiếu trong ngày và phiếu chờ hóa đơn ở trên. */
+  sx?: string;
+}
+
+const COT_SAP = ["ma", "tam_tinh", "trang_thai", "ngay_giao"] as const;
+
+function sapXep(sx: string | undefined): Pick<PhieuGiaoThamSo, "sap_xep" | "chieu"> {
+  const cot = COT_SAP.find((c) => c === sx?.replace("-", ""));
+  return cot ? { sap_xep: cot, chieu: sx!.startsWith("-") ? "desc" : "asc" } : {};
 }
 
 export const LOC_TRONG: LocPhieuGiao = { tab: "tat_ca", da_huy: false };
@@ -74,6 +83,7 @@ export function thamSoLoc(l: LocPhieuGiao, tim: string, ky: KyDS): PhieuGiaoTham
     tu: k?.tu,
     den: k?.den,
     da_huy: l.da_huy || undefined,
+    ...sapXep(l.sx),
   };
 }
 
@@ -90,6 +100,7 @@ export function locTuUrl(p: URLSearchParams | null): { tim: string; loc: LocPhie
       kho: soTuUrl(p.get("kho")),
       lap: soTuUrl(p.get("lap")),
       tt: tt && tt in NHAN_TT ? (tt as TrangThaiPhieu) : undefined,
+      sx: sapXep(p.get("sx") ?? undefined).sap_xep ? p.get("sx")! : undefined,
     },
   };
 }
@@ -103,6 +114,7 @@ export function locLenUrl(l: LocPhieuGiao, tim: string): GiaTriUrl {
     kho: soLenUrl(l.kho),
     lap: soLenUrl(l.lap),
     tt: l.tt,
+    sx: l.sx,
   };
 }
 
