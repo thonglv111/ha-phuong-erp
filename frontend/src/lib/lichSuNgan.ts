@@ -24,7 +24,14 @@ export function useBackDong(dangMo: boolean, dong: () => void): void {
       henLui = setTimeout(() => {
         if (!laMucNgan()) return;
         // Rời màn từ trong ngăn (nút làm, mở chứng từ): lùi sẽ kéo địa chỉ về màn cũ, tải lại trang là lạc.
-        if (manDangGhi() === manLucMo) window.history.back();
+        if (manDangGhi() === manLucMo) {
+          // Mục gốc còn giữ địa chỉ lúc ngăn mở (vd `workItem=N`): lùi về rồi ghi lại địa chỉ đang đúng,
+          // không thì tải lại trang là ngăn tự mở.
+          const dung = window.location.href;
+          window.addEventListener("popstate", () => window.history.replaceState(window.history.state, "", dung),
+            { once: true });
+          window.history.back();
+        }
         else window.history.replaceState({ ...(window.history.state as object), ngan: false }, "");
       }, 0);
     };
