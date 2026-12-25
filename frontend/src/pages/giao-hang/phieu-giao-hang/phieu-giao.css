@@ -19,6 +19,9 @@
 .pgh-don__ds { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 12px; }
 
 /* Thẻ trên điện thoại. */
+/* Khách nào cũng mở đầu "Công ty Cổ phần": cho tên xuống hai dòng, quá mới cắt. */
+.pgh-bang td.pgh-o-khach { white-space: normal; }
+.pgh-khach { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; min-width: 0; }
 .pgh-the-ds { display: flex; flex-direction: column; gap: 8px; }
 .pgh-the { border: 1px solid var(--rule-soft); border-radius: 10px; background: var(--canvas); overflow: hidden; }
 .pgh-the__than { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 10px 12px; border: 0; background: none;

@@ -42,7 +42,7 @@ export function TheDienThoai({
                 <TrangThaiPhieuGiao p={p} />
               </span>
               <span className="pgh-the__hang">
-                <span>{p.khach_ten}</span>
+                <span className="pgh-khach" title={p.khach_ten ?? undefined}>{p.khach_ten}</span>
                 {coTien && <span className="pgh-the__tien">{soVN(p.tam_tinh)}</span>}
               </span>
               <span className="pgh-the__mo">{`Giao ngày ${ngayVN(p.ngay_giao)}`}</span>

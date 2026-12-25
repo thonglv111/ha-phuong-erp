@@ -67,6 +67,18 @@ describe("PhieuGiaoHangPage", () => {
     expect(goi.excel.mock.lastCall?.[2]).toEqual([7]);
   });
 
+  it("tên khách dài: bảng và thẻ cho xuống hai dòng, rê chuột thấy đủ tên", async () => {
+    for (const dienThoai of [false, true]) {
+      giaDienThoai(dienThoai);
+      const { unmount } = render(<PhieuGiaoHangPage />);
+      await screen.findByText("PGH-2026-00007");
+      const ten = document.querySelector(".pgh-khach")!;
+      expect(ten.getAttribute("title")).toBe(ten.textContent);
+      expect(ten.textContent).not.toBe("");
+      unmount();
+    }
+  });
+
   it("không có Xem tiền thì không có cột tiền nào", async () => {
     quyen.tien = false;
     render(<PhieuGiaoHangPage />);

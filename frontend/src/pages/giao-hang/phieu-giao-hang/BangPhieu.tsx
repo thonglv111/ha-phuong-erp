@@ -79,7 +79,7 @@ function O({ cot, p, onMoDon }: { cot: string; p: PhieuGiaoDong; onMoDon?: MoDon
     case "ma":
       return <td>{p.ma}</td>;
     case "khach":
-      return <td title={p.khach_ten ?? undefined}>{p.khach_ten}</td>;
+      return <td className="pgh-o-khach"><span className="pgh-khach" title={p.khach_ten ?? undefined}>{p.khach_ten}</span></td>;
     case "tam_tinh":
       return <td className="n">{soVN(p.tam_tinh)}</td>;
     case "trang_thai":
