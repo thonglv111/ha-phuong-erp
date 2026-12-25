@@ -13,7 +13,7 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 
 | # | Mục tiêu | Gói | SVN | HP |
 | --- | --- | --- | --- | --- |
-| 1 | Quy trình duyệt tự cấu hình trên màn, không còn viết cứng ai duyệt | A, B, D, E, F | | |
+| 1 | Quy trình duyệt tự cấu hình trên màn, không còn viết cứng ai duyệt | A, B, D, E, F | Rà mã 26/12: mọi nút và đường duyệt cũ đều chỉ cho người đang giữ việc theo luồng quyết; còn một câu báo ở gửi báo giá cho khách ghi cứng "Giám đốc Kinh doanh duyệt", và tên ô quyền Duyệt đang đổi ở dòng 17 | |
 | 1b | Đặt điều kiện rẽ nhánh trên màn như qt-mold: chia theo mốc và tự đặt điều kiện, đủ phép so, rồi chứng từ thật đi đúng nhánh | A, B | Đạt. Tự bấm 25/12: tự đặt điều kiện, chia theo mốc, Thử với chứng từ | Đạt. Tự bấm 26/12: tự đặt điều kiện, chia theo mốc rồi gửi đơn mua thật đi đúng nhánh |
 | 2 | Bước duyệt chọn được theo vai, và thiết lập được tổ trưởng chỉ duyệt tổ mình | A, B | Đạt. Tự bấm 25/12 | Đạt. Tự bấm 26/12: đặt vai Tổ trưởng SX, Đúng phòng mình; đơn của thợ Tổ In chỉ tới tổ trưởng In, tổ trưởng Bế không thấy |
 | 3 | Hộp thư: một chỗ nhận mọi thông báo | C | Tự bấm 26/12: số cạnh Hộp thư, trên chuông và tab Chưa đọc khớp khi tin tới, đọc, đánh dấu chưa đọc, duyệt, hoàn tác. Còn sửa: tin yêu cầu kho báo hai dòng, nút mở chứng từ ra trang không có quyền | Tự bấm 26/12: tin mới tới trong một giây, đọc và duyệt ngay trong Hộp thư, màn máy tính và điện thoại đạt; còn số cạnh Hộp thư chưa bằng số Chưa đọc, đã sửa ở Sao Việt Nhật, chờ gộp sang |
