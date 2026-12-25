@@ -14,7 +14,8 @@
 //
 // Không cần nối sự kiện real-time: hook tự nghe tín hiệu "duyet" khung app phát ra và tự nạp lại.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { cauRutLai } from "../../pages/nhan-su-luong/don/hoiHuy";
+import { cauRutLai } from "./rutLai";
+import "./hop-duyet.css";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Undo2 } from "lucide-react";
 
@@ -163,7 +164,9 @@ export function NutDuyetChungTu({ duyet, dong }: {
       {duyet.rutLaHuy && (
         <ConfirmDialog open={hoiRut} title={`Rút lại ${duyet.rutLaHuy}?`} message={cauRutLai(duyet.rutLaHuy)}
           confirmLabel={`Rút lại ${duyet.rutLaHuy}`} cancelLabel="Giữ lại" danger busy={dangRut}
-          onCancel={() => setHoiRut(false)} onConfirm={rutNgay} />
+          onCancel={() => setHoiRut(false)} onConfirm={rutNgay}>
+          <span className="dy-hop-nhe" hidden />
+        </ConfirmDialog>
       )}
     </span>
   );

@@ -13,6 +13,7 @@ import { hopThuApi } from "../../api/hopThu";
 import { phatToast } from "../../lib/toastNoi";
 import { ChonGio } from "../ChonNgay";
 import { ConfirmDialog } from "../ConfirmDialog";
+import "./hop-duyet.css";
 import { PopoverO } from "../PopoverO";
 import { Select } from "../Select";
 import { cauDaQuyet } from "./daQuyet";
@@ -351,6 +352,7 @@ function Thanh({
           onCancel={() => setHopDuyet(false)}
           onConfirm={() => duyet(false)}
         >
+          <span className="dy-hop-nhe" hidden />
           {oGo}
         </ConfirmDialog>
       )}

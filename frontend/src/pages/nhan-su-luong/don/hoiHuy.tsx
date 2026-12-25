@@ -2,10 +2,8 @@
 import { useState } from "react";
 
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
-
-/** Câu nói rõ điều sẽ xảy ra khi rút đơn đang chờ. */
-export const cauRutLai = (chu: "đơn" | "phiếu") =>
-  `${chu === "đơn" ? "Đơn" : "Phiếu"} chuyển sang Đã hủy và không lấy lại được. Cần thì gửi ${chu} mới.`;
+import { cauRutLai } from "../../../components/duyet/rutLai";
+import "../../../components/duyet/hop-duyet.css";
 
 type CauHoi = { tieuDe: string; cau: string; nut: string; lam: () => unknown };
 
@@ -25,7 +23,9 @@ export function useHoiTruoc() {
   };
   const hop = (
     <ConfirmDialog open={ch !== null} title={ch?.tieuDe ?? ""} message={ch?.cau} confirmLabel={ch?.nut}
-      cancelLabel="Giữ lại" danger busy={dang} onCancel={() => !dang && setCh(null)} onConfirm={() => void lam()} />
+      cancelLabel="Giữ lại" danger busy={dang} onCancel={() => !dang && setCh(null)} onConfirm={() => void lam()}>
+      <span className="dy-hop-nhe" hidden />
+    </ConfirmDialog>
   );
   return { hoi: setCh, hop };
 }

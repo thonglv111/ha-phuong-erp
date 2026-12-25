@@ -38,4 +38,9 @@
 
 /* Ô lý do chỉ một viền khi đang gõ; tiêu đề hộp để chữ thường. */
 .dy-hop__chu.input:focus-visible { outline: none; border-color: var(--ink); }
-.cdlg:has(.dy-hop__chu) .cdlg__title { font-weight: var(--fw-regular); }
+:is(.cdlg:has(.dy-hop__chu), .cdlg:has(.dy-hop-nhe)) .cdlg__title { font-weight: var(--fw-regular); }
+
+/* Đơn sắp rút: mỗi thông tin một dòng nhãn và giá trị. */
+.dy-hop__tt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; margin: 12px 0 0; font-size: var(--fs-sm); }
+.dy-hop__tt dt { color: var(--ash); }
+.dy-hop__tt dd { margin: 0; overflow-wrap: anywhere; color: var(--ink); }

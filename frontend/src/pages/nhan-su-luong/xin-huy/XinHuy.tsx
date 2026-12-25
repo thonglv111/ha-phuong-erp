@@ -5,6 +5,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { YeuCauHuy } from "../../../api/client";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
+import "../../../components/duyet/hop-duyet.css";
 import { fmtDate, fmtDateTime } from "../../../utils/format";
 import { AlertCircle, Clock } from "lucide-react";
 import "./xin-huy.css";
@@ -111,6 +112,7 @@ export function LyDoDialog({
       onCancel={dong}
       onConfirm={() => onConfirm(lyDo.trim())}
     >
+      <span className="dy-hop-nhe" hidden />
       {children}
       <label className="xh-field">
         <span className="xh-field__label">

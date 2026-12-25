@@ -9,7 +9,8 @@ import {
 } from "../../../../api/client";
 import { Button } from "../../../../components/Button";
 import { ConfirmDialog } from "../../../../components/ConfirmDialog";
-import { cauRutLai } from "../../don/hoiHuy";
+import { cauRutLai } from "../../../../components/duyet/rutLai";
+import "../../../../components/duyet/hop-duyet.css";
 import { trangHopLe } from "../../../../components/Pager";
 import { PhanTrangDayDu } from "../../../../components/PhanTrangDayDu";
 import { ThanhLoc } from "../../../thanh-loc/ThanhLoc";
@@ -346,30 +347,13 @@ export function MyLeaveTab({ token, dau, onChanged, coQuyenGhi, coQuyenHuy, open
         onConfirm={handleConfirmCancel}
       >
         {cancelItem && (
-          <div
-            style={{
-              background: "var(--paper)",
-              border: "1px solid var(--rule-soft)",
-              borderRadius: "var(--r-3)",
-              padding: "10px 14px",
-              marginTop: "10px",
-              fontSize: "13px",
-              lineHeight: "1.6",
-              color: "var(--ink)",
-            }}
-          >
-            <div>
-              <strong>{cancelItem.leave_type_name ?? "Đơn xin nghỉ"}</strong> · {cancelItem.days} ngày
-            </div>
-            <div style={{ color: "var(--ash)" }}>
-              Từ {fmtDate(cancelItem.start_date)} đến {fmtDate(cancelItem.end_date)}
-            </div>
-            {cancelItem.reason && (
-              <div style={{ color: "var(--ash-2)", fontSize: "12px", marginTop: "4px" }}>
-                Lý do: {cancelItem.reason}
-              </div>
-            )}
-          </div>
+          <dl className="dy-hop__tt dy-hop-nhe">
+            <dt>Loại nghỉ</dt><dd>{cancelItem.leave_type_name ?? "Đơn xin nghỉ"}</dd>
+            <dt>Số ngày</dt><dd>{cancelItem.days} ngày</dd>
+            <dt>Từ ngày</dt><dd>{fmtDate(cancelItem.start_date)}</dd>
+            <dt>Đến ngày</dt><dd>{fmtDate(cancelItem.end_date)}</dd>
+            {cancelItem.reason && (<><dt>Lý do</dt><dd>{cancelItem.reason}</dd></>)}
+          </dl>
         )}
       </ConfirmDialog>
     </>

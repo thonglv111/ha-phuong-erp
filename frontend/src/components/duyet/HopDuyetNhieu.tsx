@@ -29,6 +29,7 @@ export function HopDuyetNhieu({ hop, onDong, onDuyet }: {
       onCancel={onDong}
       onConfirm={() => onDuyet(seDuyet)}
     >
+      <span className="dy-hop-nhe" hidden />
       {seDuyet.length > 0 && (
         <ul className="ht-lo">
           {seDuyet.map((d) => (
