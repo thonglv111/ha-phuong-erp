@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { viecDuocGiaoApi, type DuongViec, type ViecDuocGiao } from "../../../api/viecDuocGiao";
 import { khoangSo } from "../shared/kyKeToan";
 import { phieuThu } from "./components/phieuMau";
 
@@ -18,7 +19,7 @@ const goi = vi.hoisted(() => ({
   receivablesDetail: vi.fn(() => new Promise(() => {})),
 }));
 
-vi.mock("../../../auth/useAuth", () => ({ useAuth: () => ({ token: "token-test" }) }));
+vi.mock("../../../auth/useAuth", () => ({ useAuth: () => ({ token: "token-test", user: { id: 2 } }) }));
 vi.mock("../../../auth/permissions", async (goc) => ({
   ...(await goc<typeof import("../../../auth/permissions")>()),
   useCan: () => () => true,
@@ -217,5 +218,48 @@ describe("PaymentReceiptsPage — nối dây", () => {
     expect(within(popup).getByText("Hạn thu").nextElementSibling).toHaveTextContent("chưa đặt hạn");
     await userEvent.click(within(con).getByRole("button", { name: "Lập phiếu thu" }));
     expect(await screen.findByRole("dialog", { name: /Thu tiền hoá đơn 56/ })).toBeInTheDocument();
+  });
+});
+
+/** Mở từ việc được giao "Lập phiếu thu": form của đúng các khoản còn phải thu trên đơn đó. */
+function viecThu(status: "assigned" | "done") {
+  const create = status === "assigned";
+  vi.spyOn(viecDuocGiaoApi, "xem").mockResolvedValue({
+    item: {
+      id: 7, step: "lap_phieu_thu", title: "Lập phiếu thu", status, assignee: { id: 2, name: "Phúc" },
+      assignedBy: null, source: { type: "don_hang_ban", id: 40, number: "DH-0412" }, summary: { party: null },
+    },
+    actions: { create, giveBack: create },
+  } as unknown as ViecDuocGiao);
+  vi.spyOn(viecDuocGiaoApi, "duong").mockResolvedValue(
+    { source: { approvals: [], made: null }, next: [] } as unknown as DuongViec);
+  const coc = (order_id: number) => ({
+    order_id, order_code: `DH-${order_id}`, customer_id: 12, customer_name: "An Phát", deposit_pct: 30,
+    can_thu: 300_000, da_thu: 0, con_thieu: 300_000,
+  });
+  const hd = {
+    invoice_id: 7, part_id: null, order_id: 40, order_code: "DH-40", customer_id: 12, customer_name: "An Phát",
+    invoice_number: "0001234", invoice_symbol: null, hoa_don_ma: "HDB-7", invoice_date: "2026-12-01",
+    ngay_chung_tu: "2026-12-01", due_date: null, amount: 500_000, con_no: 500_000,
+  };
+  goi.donHangChoThu.mockResolvedValue({ coc: [coc(40), coc(41)], hoa_don: [hd] });
+}
+
+describe("PaymentReceiptsPage — mở từ việc được giao", () => {
+  it("đơn còn cọc và hóa đơn: một phiếu gộp đúng 2 khoản của đơn đó, có dải việc và nút trả lại", async () => {
+    viecThu("assigned");
+    render(<PaymentReceiptsPage navigate={() => {}} viecId={7} />);
+    expect(await screen.findByText("Lập phiếu thu 2 khoản")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Trả lại việc" })).toBeInTheDocument();
+    expect(screen.getByText("Phúc")).toBeInTheDocument();
+    expect(screen.queryByText(/DH-41/)).toBeNull();
+  });
+
+  it("việc đã xong nơi khác: nói rõ, không mở form", async () => {
+    viecThu("done");
+    render(<PaymentReceiptsPage navigate={() => {}} viecId={7} />);
+    expect(await screen.findByText("Việc này đã xong. Không cần lập nữa.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Lập phiếu thu 2 khoản" })).toBeNull();
+    expect(screen.queryByText("Lập phiếu thu 2 khoản")).toBeNull();
   });
 });

@@ -1807,6 +1807,7 @@ export function AppShell() {
             navigate={navigate}
             eventTick={tickCua("mua_ke_toan", "ban_hang")}
             focusQuery={navParams?.focusReceiptQuery ?? null}
+            viecId={navParams?.workItem ?? null}
           />
         );
       case "hop-thu":
