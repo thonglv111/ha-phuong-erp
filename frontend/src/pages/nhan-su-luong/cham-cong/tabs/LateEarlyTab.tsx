@@ -809,6 +809,7 @@ const LOAI_CHO = ["di_muon"];
 export function LateEarlyTab({
   token,
   canApprove,
+  coQuyenGhi = true,
   onChanged,
   openDonId,
   navSeq,
@@ -817,6 +818,8 @@ export function LateEarlyTab({
 }: {
   token: string;
   canApprove: boolean;
+  /** Được tự gửi phiếu (máy chủ gác ở POST /me). */
+  coQuyenGhi?: boolean;
   onChanged?: () => void;
   /** Mở sẵn ngăn của phiếu này (từ Hộp thư, Công việc). */
   openDonId?: number;
@@ -1032,7 +1035,7 @@ export function LateEarlyTab({
               Khai đúng khoảng không có mặt ở xưởng. Phiếu được duyệt thì không bị phạt đi muộn, về sớm đúng số phút đã xin.
             </p>
             {/* Chưa có phiếu thì nút nằm ở khối trống bên dưới, không lặp. */}
-            {hasEmployee && !!mine?.length && (
+            {coQuyenGhi && hasEmployee && !!mine?.length && (
               <Button variant="accent" onClick={() => setCreating("mine")}>
                 <Plus size={14} /> Xin đi muộn, về sớm
               </Button>
@@ -1055,7 +1058,7 @@ export function LateEarlyTab({
               <p className="el-empty__title">
                 Bạn chưa có phiếu đi muộn / về sớm nào.
               </p>
-              {hasEmployee && (
+              {coQuyenGhi && hasEmployee && (
                 <div className="el-empty__cta">
                   <Button variant="accent" onClick={() => setCreating("mine")}>
                     <Plus size={14} /> Xin đi muộn, về sớm

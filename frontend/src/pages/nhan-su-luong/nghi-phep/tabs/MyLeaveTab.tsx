@@ -271,7 +271,7 @@ export function MyLeaveTab({ token, dau, onChanged, coQuyenGhi, coQuyenHuy, open
         listError={listError}
         onRetry={load}
         emptyTitle={coLoc ? "Không có đơn nào khớp bộ lọc" : undefined}
-        emptySub={coLoc ? "Đổi kỳ, chọn tab Tất cả hoặc bỏ điều kiện lọc ở trên." : undefined}
+        emptySub={coLoc ? "Đổi kỳ, chọn tab Tất cả hoặc bỏ điều kiện lọc ở trên." : coQuyenGhi ? undefined : ""}
         chan={!listError && total > 0 && (
           <PhanTrangDayDu
             trang={page} size={size} tong={total} soDong={items.length}

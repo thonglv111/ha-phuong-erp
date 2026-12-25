@@ -322,7 +322,7 @@ export function TangCaPage({
               emptySub={
                 mineCoLoc
                   ? "Đổi kỳ hoặc chọn tab Tất cả để xem mọi phiếu."
-                  : "Bấm “+ Gửi phiếu” để xin khoảng được phép tăng ca."
+                  : tuPhucVuGhi ? "Bấm “+ Gửi phiếu” để xin khoảng được phép tăng ca." : undefined
               }
               actions={(r) =>
                 r.status === "pending" ? (

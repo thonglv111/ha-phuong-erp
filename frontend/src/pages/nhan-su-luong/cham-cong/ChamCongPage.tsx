@@ -241,6 +241,7 @@ export function ChamCongPage({
         <LateEarlyTab
           token={token!}
           canApprove={canApproveEl}
+          coQuyenGhi={tuPhucVuGhi}
           openDonId={openDonId}
           navSeq={navSeq}
           onMoCongViec={navigate ? () => navigate(MAN_CONG_VIEC) : undefined}
