@@ -1,8 +1,20 @@
 /** Phép cộng trên dòng phiếu đang lập: hai dòng cùng `ton_khoa` ăn chung một số tồn máy chủ đưa.
  *  Không tính lại công thức tồn ở đây, chỉ trừ số đang gõ. */
+import { flushSync } from "react-dom";
+
 import type { HangCuaDon } from "../../../api/phieuGiaoHang";
 
 export type DongLap = Omit<HangCuaDon, "giao_duoc" | "ton"> & { so: string };
+
+/** Ô hiện chấm nghìn nên mỗi phím viết lại chữ: ghi số thô rồi đặt con trỏ về sau đúng số chữ số đã đứng
+ *  trước nó. */
+export function goSoGiuConTro(el: HTMLInputElement, ghi: (so: string) => void) {
+  const truoc = el.value.slice(0, el.selectionStart ?? el.value.length).replace(/\D/g, "").length;
+  flushSync(() => ghi(el.value.replace(/\D/g, "")));
+  let viTri = 0;
+  for (let dem = 0; viTri < el.value.length && dem < truoc; viTri++) if (/\d/.test(el.value[viTri])) dem++;
+  el.setSelectionRange(viTri, viTri);
+}
 
 export const soCua = (d: DongLap) => Number(d.so) || 0;
 

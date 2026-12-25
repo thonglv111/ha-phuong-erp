@@ -172,9 +172,12 @@ class PhieuGiaoHangDocService:
             da_ghi[(oid, lid)] = da_ghi.get((oid, lid), 0) + int(qty)
         for d in ra["dong"]:
             s = kho.get(d["id"])
-            d.update(lo=lo.get(d["id"], []), so_xuat=s.ra if s else 0,
-                     so_giao=_khach_nhan(d["order_line_id"], chuyen.get(d["order_id"]), luot.get(d["order_id"])),
-                     da_ghi=da_ghi.get((d["order_id"], d["order_line_id"]), 0))
+            so_giao = _khach_nhan(d["order_line_id"], chuyen.get(d["order_id"]), luot.get(d["order_id"]))
+            cho_tra = int(round(s.cho_tra)) if s else 0
+            # Còn trả được = cùng phép tính với `tra_hang`: đơn đã chốt giao, trừ phần đang chờ kho nhập lại.
+            con_tra = max(0, s.nhan - cho_tra) if s and so_giao is not None and p.trang_thai == PGH_DA_GUI_KHO else 0
+            d.update(lo=lo.get(d["id"], []), so_xuat=s.ra if s else 0, so_giao=so_giao,
+                     cho_tra=cho_tra, con_tra=con_tra, da_ghi=da_ghi.get((d["order_id"], d["order_line_id"]), 0))
         ra["tong_quan"] = self._tong_quan(p, hd, orders, len(ra["dong"]), xem_tien=xem_tien)
         return ra
 

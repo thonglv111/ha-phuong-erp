@@ -261,6 +261,12 @@ def dong_bo_hoac_chan(db: Session, phieu: PhieuGiaoHang, *, actor, viec: str) ->
             "Thử lại, vẫn lỗi thì báo quản trị.") from None
 
 
+def bao_doi() -> None:
+    """Phiếu vừa đổi (gọi SAU commit): người lập, người có đơn trên phiếu đang mở màn thấy ngay."""
+    hub.gui({"type": "giao_hang_changed"},
+            quyen=hop(MAN_GIAO_HANG, MAN_BAN_HANG, ("phieu_giao_hang",)))
+
+
 def bao_sau_commit(db: Session, req, *, phieu_da_huy_truoc: bool = False) -> None:
     """Đẩy realtime SAU commit. Chỉ báo, không ghi gì; hỏng thì ghi log."""
     try:
@@ -280,7 +286,7 @@ def bao_sau_commit(db: Session, req, *, phieu_da_huy_truoc: bool = False) -> Non
                        f"đã xuất.{ly_do}")
             if nguoi:
                 hub.publish(int(nguoi), {"type": "giao_hang_chuyen", "viec": "kho_huy", "message": tin})
-        hub.gui({"type": "giao_hang_changed"}, quyen=hop(MAN_GIAO_HANG, MAN_BAN_HANG))
+        bao_doi()
         hub.gui({"type": "order_pending_changed"}, quyen=MAN_BAN_HANG)
     except Exception:
         logger.exception("Không báo được thay đổi của phiếu giao hàng từ đề nghị %s", req.id)

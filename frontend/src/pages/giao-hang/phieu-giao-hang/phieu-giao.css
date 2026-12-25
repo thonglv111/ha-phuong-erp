@@ -77,6 +77,7 @@
 .pgh-c-ngay { width: 100px; }
 .pgh-c-luc { width: 140px; }
 .pgh-phu { display: block; font-size: 12px; color: var(--ash); overflow-wrap: anywhere; }
+.pgh-ct td .pgh-phu, .pgh-mon .pgh-phu { white-space: normal; }
 .lds-g tr.pgh-ct__don td { background: var(--paper); }
 .pgh-nhom { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .pgh-thanh { display: flex; flex-direction: column; gap: 3px; }
@@ -179,3 +180,12 @@ textarea.pgh-o { resize: vertical; }
   .pgh-dai__o:nth-child(odd) { border-left: 0; }
   .pgh-dai__o:nth-child(n+3) { border-top: 1px solid var(--rule-hair); }
 }
+
+/* Hộp Khách trả hàng: rộng hơn hộp hỏi, mỗi món một hàng tên bên trái ô số bên phải. */
+.kt-hoi:has(.pgh-tra) { width: min(560px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; }
+.kt-hoi:has(.pgh-tra) .kt-hoi__than { padding-left: 22px; }
+.pgh-tra { list-style: none; margin: 0; padding: 0; color: var(--ink); }
+.pgh-tra li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule-hair); }
+.pgh-tra__ten { min-width: 0; overflow-wrap: anywhere; }
+.pgh-tra .pgh-o--so { flex: none; }
+@media (max-width: 639px) { .pgh-tra .pgh-o { min-height: 44px; font-size: 16px; } }

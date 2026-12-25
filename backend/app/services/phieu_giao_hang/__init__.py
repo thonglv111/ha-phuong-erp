@@ -28,6 +28,7 @@ from ...repositories.phieu_giao_hang_repo import PhieuGiaoHangRepository
 from ...repositories.stock_lot_repo import StockLotRepository, goc_cua
 from ...repositories.thuong_mai_repo import ThuongMaiRepository
 from ..delivery_service import DeliveryError, DeliveryService
+from ..dinh_dang import so_vn
 from ..hoa_don_ban.sua_xuat import LoiSuaSoXuat
 from ..kho_thanh_pham import id_kho_thanh_pham
 from ..stock_request_service import StockRequestError
@@ -502,7 +503,7 @@ class PhieuGiaoHangService:
             try:
                 kiem_hoa_don(p, d, con - muon)
             except LoiSuaSoXuat as e:
-                raise PhieuGiaoHangError(str(e)) from None
+                raise PhieuGiaoHangError(self._cau_chan_tra(phieu, order, d, con - muon) or str(e)) from None
         try:
             req = self.stock_requests.create(
                 user=actor, loai="NHAP", lines=self._dong_nhap_tra(de_nghi, xin, so), kho_id=phieu.kho_id,
@@ -514,6 +515,23 @@ class PhieuGiaoHangService:
         self._nhat_ky(actor, "tra_hang", phieu, f"Khách trả hàng phiếu {phieu.ma}, đề nghị nhập {req.ma}")
         self.db.flush()
         return phieu, req
+
+    def _cau_chan_tra(self, phieu, order, dong, con_lai: int) -> str | None:
+        """Câu chặn nêu đúng hóa đơn phải điều chỉnh trước; None nếu không tìm ra hóa đơn."""
+        from ...repositories.phieu_giao_hang_doc_repo import PhieuGiaoHangDocRepository
+
+        cum = next((c for c in cum_ban(order) if c.dong_dau.id == dong.order_line_id), None)
+        if cum is None:
+            return None
+        ids = {ln.id for ln in cum.dong}
+        hd = [(ma, int(qty)) for _i, ma, oid, lid, qty, _t
+              in PhieuGiaoHangDocRepository(self.db).dong_hoa_don(phieu.id) if oid == order.id and lid in ids]
+        if not hd:
+            return None
+        ma = ", ".join(dict.fromkeys(m for m, _q in hd))
+        da = sum(q for _m, q in hd) // len(ids)  # ruột và bìa ghi cùng số
+        return (f"«{cum.ten}» của đơn {order.order_no} đã ghi hóa đơn {so_vn(da)} trên {ma}, trả thế này chỉ còn "
+                f"{so_vn(con_lai)}. Điều chỉnh, thay thế hoặc hủy {ma} ở Hóa đơn bán trước.")
 
     def _dong_nhap_tra(self, de_nghi, xin: dict[int, int], so) -> list[dict]:
         """Hàng về là của lô xuất SAU CÙNG trước; mỗi dòng nhớ lô gốc để giữ giá vốn và đơn / khách."""

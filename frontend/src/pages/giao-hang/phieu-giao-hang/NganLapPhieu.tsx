@@ -2,7 +2,6 @@
  *  hàng lấy từ đơn bán. Số tồn, còn phải giao, đơn giá là của máy chủ. */
 import { PackagePlus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { flushSync } from "react-dom";
 
 import { ApiError } from "../../../api/client";
 import {
@@ -21,7 +20,7 @@ import { homNayVN } from "../../../utils/ky";
 import { NganPhai, useDongNgan } from "../../ke-toan/shared/NganPhai";
 import { HopLayDon } from "./HopLayDon";
 import {
-  cacMonThieu, giaoPhanCo, soCua, thieuTon, tonSauKhiGiao, vuotConPhaiGiao, type DongLap,
+  cacMonThieu, giaoPhanCo, goSoGiuConTro, soCua, thieuTon, tonSauKhiGiao, vuotConPhaiGiao, type DongLap,
 } from "./lapPhieu";
 import { useMoDon } from "./moDon";
 import "../../ke-toan/ke-toan.css";
@@ -303,15 +302,8 @@ export function NganLapPhieu({ id, navigate, onDong, onXong }: {
     ? kho?.thuong_mai.find((k) => k.id === tt.kho_id)?.ten
     : kho?.san_xuat[0]?.ten;
 
-  // Ô hiện chấm nghìn nên mỗi phím viết lại chữ: đặt con trỏ về sau đúng số chữ số đã đứng trước nó.
-  const goSo = (e: ChangeEvent<HTMLInputElement>, d: DongLap) => {
-    const el = e.target;
-    const truoc = el.value.slice(0, el.selectionStart ?? el.value.length).replace(/\D/g, "").length;
-    flushSync(() => suaDong(dong.map((x) => (x === d ? { ...x, so: el.value.replace(/\D/g, "") } : x))));
-    let viTri = 0;
-    for (let dem = 0; viTri < el.value.length && dem < truoc; viTri++) if (/\d/.test(el.value[viTri])) dem++;
-    el.setSelectionRange(viTri, viTri);
-  };
+  const goSo = (e: ChangeEvent<HTMLInputElement>, d: DongLap) =>
+    goSoGiuConTro(e.target, (so) => suaDong(dong.map((x) => (x === d ? { ...x, so } : x))));
   const oSo = (d: DongLap) => (
     <OGoDinhDang className={`pgh-o pgh-o--so${vuotConPhaiGiao(d) ? " is-sai" : ""}`} inputMode="numeric" data-so
       aria-label={`Số lượng ${d.ten} của ${d.order_no}`} value={d.so ? soVN(Number(d.so)) : ""}
