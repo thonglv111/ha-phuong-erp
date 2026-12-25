@@ -428,3 +428,44 @@ def test_tin_thieu_nguoi_duyet_bam_mo_quy_trinh_o_chuong_va_hop_thu(client):
     assert [d["dich"]["params"] for d in chuong if d["cau"].startswith("Chưa có người duyệt")] == [dich]
     hop = client.get("/api/hop-thu", headers=_h(admin)).json()["items"]
     assert [d["target"]["params"] for d in hop if d["title"].startswith("Chưa có người duyệt")] == [dich]
+
+
+def test_cau_trung_dien_thoai_chi_nguoi_duyet_doc_nguoi_dung_ten_thi_khong(client):
+    dung_luong_nhan_su()
+    admin = _setup_cham(client)
+    _chu_hop_le(client, admin, "cc-trung-a", "Đồng Nghiệp A", van_tay="a" * 64)
+    _emp, tok, _ck, _cu = _chu_hop_le(client, admin, "cc-trung-b", "Người Đổi Máy")
+    assert _cham(client, tok, cookie="ma-khac", van_tay="a" * 64).status_code == 200
+    with SessionLocal() as db:
+        ma = db.scalar(select(DuyetViec.ban_ghi_id).where(DuyetViec.loai == "may_cham_cong"))
+
+    def doc(token):
+        may_ = client.get(f"/api/attendance/devices/{ma}", headers=_h(token))
+        assert may_.status_code == 200
+        chung_tu = client.get(f"/api/duyet/documents/may_cham_cong/{ma}/progress", headers=_h(token))
+        assert chung_tu.status_code == 200
+        return may_.json()["trung_voi"], chung_tu.text
+
+    ten, than = doc(tok)
+    assert ten is None and "Đồng Nghiệp A" not in than and "cùng một điện thoại" not in than
+    assert doc(admin)[0] == "Đồng Nghiệp A"
+    viec = client.get(f"/api/duyet/tasks/{_viec('may_cham_cong', ma)}", headers=_h(admin))
+    assert "máy chấm công của Đồng Nghiệp A." in viec.text
+
+
+def test_nguoi_dung_ten_co_quyen_duyet_may_van_khong_thay_cau_trung_tren_may_cua_minh(client):
+    dung_luong_nhan_su()
+    admin = _setup_cham(client)
+    _chu_hop_le(client, admin, "cc-q-a", "Đồng Nghiệp A", van_tay="a" * 64)
+    emp = _link_employee(client, admin, full_name="Quản Đốc", dept_id=_dept_id("Hành chính nhân sự"), user_id=1)
+    with SessionLocal() as db:
+        for cu in db.scalars(select(Employee).where(Employee.user_id == 1)):
+            cu.user_id = None
+        db.flush()
+        db.get(Employee, emp).user_id = 1
+        db.commit()
+    ma = _db_may(emp, "ma-cua-admin", van_tay="a" * 64)
+    assert client.get(f"/api/attendance/devices/{ma}", headers=_h(admin)).json()["trung_voi"] is None
+    dong = client.get("/api/attendance/devices?size=100&trang_thai=all", headers=_h(admin)).json()["items"]
+    assert [d["trung_voi"] for d in dong if d["id"] == ma] == [None]
+    assert [d["trung_voi"] for d in dong if d["id"] != ma] == ["Quản Đốc"]

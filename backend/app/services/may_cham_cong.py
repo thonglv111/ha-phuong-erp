@@ -22,7 +22,9 @@ from ..models.attendance import (
     LOAI_WEB,
 )
 from ..phan_he import APP_DIEN_THOAI, tat
+from .rbac_service import AuthorizationService
 from .app_cham_cong import ThongTinApp, la_ua_dien_thoai, phien_ban_nho_hon
+from ..repositories.duyet_repo import DuyetRepository
 from ..repositories.rbac_repo import RoleRepository
 from .duyet import may as duyet_may
 from .duyet import thong_bao as duyet_tin
@@ -477,7 +479,7 @@ class MayChamCong:
             # Chỉ có nghĩa ở dòng chờ duyệt: "đổi máy" khi người đó đang có máy khác.
             o["may_dang_dung_cu"] = dang_theo_nv[e.id] if d.trang_thai == DEV_CHO_DUYET else None
             khoa = (d.van_tay, e.id, d.loai, d.ma_thiet_bi if d.loai == LOAI_APP else None)
-            if d.trang_thai in (DEV_CHO_DUYET, DEV_DANG_DUNG) and d.van_tay:  # luật N
+            if d.trang_thai in (DEV_CHO_DUYET, DEV_DANG_DUNG) and d.van_tay and e.user_id != actor.id:  # luật N
                 if khoa not in trung_theo:
                     trung_theo[khoa] = self.trung_voi(d)
                 o["trung_voi"] = trung_theo[khoa]
@@ -491,7 +493,21 @@ class MayChamCong:
                if not (d.loai == LOAI_APP and m.loai == LOAI_APP and m.ma_thiet_bi != d.ma_thiet_bi)]
         return kia[0][1].full_name if kia else None
 
-    def mot(self, device_id: int) -> dict | None:
+    def trung_voi_cho(self, user, d) -> str | None:
+        """`trung_voi` cho đúng người được đọc: người giữ hay từng giữ việc duyệt, hoặc người duyệt máy trong
+        phạm vi. Người đứng tên máy không bao giờ thấy, kể cả khi họ cũng có quyền duyệt: câu này nêu tên
+        đồng nghiệp và nói họ đang bị nghi."""
+        emp = self.employees.get_by_id(d.employee_id)
+        if not d.van_tay or emp is None or emp.user_id == user.id:
+            return None
+        if not DuyetRepository(self.employees.db).lien_quan_trong(user.id, "may_cham_cong", [d.id]):
+            authz = AuthorizationService(RoleRepository(self.employees.db))
+            if not (authz.can(user, "cham_cong", "approve_devices") and self.employees.can_access(
+                    employee=emp, scope=authz.scope_for(user, "cham_cong") or "own", actor=user)):
+                return None
+        return self.trung_voi(d)
+
+    def mot(self, device_id: int, user) -> dict | None:
         """Một máy cho ngăn chi tiết; quyền xem do router gác."""
         dev = self.repo.get_device(device_id)
         if dev is None:
@@ -500,8 +516,8 @@ class MayChamCong:
         if dev.trang_thai == DEV_CHO_DUYET:
             dang = self.repo.devices_of_employee(dev.employee_id, DEV_DANG_DUNG)
             o["may_dang_dung_cu"] = dang[0].ten_may if dang else None
-        if dev.trang_thai in (DEV_CHO_DUYET, DEV_DANG_DUNG) and dev.van_tay:
-            o["trung_voi"] = self.trung_voi(dev)
+        if dev.trang_thai in (DEV_CHO_DUYET, DEV_DANG_DUNG):
+            o["trung_voi"] = self.trung_voi_cho(user, dev)
         return o
 
     def dem_cho_duyet(self, *, scope, actor) -> int:

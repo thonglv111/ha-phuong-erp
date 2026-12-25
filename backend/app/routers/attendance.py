@@ -1253,7 +1253,7 @@ def list_devices(
 
 @router.get("/devices/{device_id:int}", response_model=DeviceOut)
 def get_device(device_id: int, svc: Service, user: SelfUser) -> DeviceOut:
-    r = svc.may.mot(device_id) if duoc_xem(svc.employees.db, user, "may_cham_cong", device_id) else None
+    r = svc.may.mot(device_id, user) if duoc_xem(svc.employees.db, user, "may_cham_cong", device_id) else None
     if r is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy máy chấm công.")
     return DeviceOut(**r)
