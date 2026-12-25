@@ -120,3 +120,10 @@ def test_tat_misa_thi_chan_moi_duong_misa(client, monkeypatch):
     tep = {"file": ("a.xlsx", b"x", "application/octet-stream")}
     for duong in ("khach-hang", "nha-cung-cap", "vat-tu", "so-du/phai_thu"):
         assert client.post(f"/api/misa/{duong}?mode=preview", headers=h, files=tep).status_code == 404
+
+
+def test_tat_cham_cong_thi_quy_trinh_nhan_su_chi_con_cap_nhat_ho_so(client, monkeypatch):
+    from app.services.duyet.chung import loai_dang_bat
+
+    monkeypatch.setattr(settings, "phan_he_tat", "cham_cong,luong")
+    assert [k for k, v in loai_dang_bat().items() if v.phan_he == "nhan_su"] == ["cap_nhat_ho_so"]
