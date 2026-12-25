@@ -60,13 +60,22 @@ export function nguonNgan(s: ApproverSource, truong: readonly TruongLoai[], ten:
   return cau;
 }
 
+/** Người giữ vai được duyệt đơn của phòng nào. `null` là giá trị màn chưa biết: không được coi là Mọi phòng. */
+export function phamVi(scope: unknown): "all" | "unit" | "ownUnit" | null {
+  if (scope === undefined) return "all";
+  return scope === "all" || scope === "unit" || scope === "ownUnit" ? scope : null;
+}
+
 /** Dòng hai của thẻ: đúng tên nếu ra một người, không thì phạm vi của nguồn. */
 function ketQua(s: ApproverSource, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders): string {
   switch (s.kind) {
     case "user": return s.userIds.length ? s.userIds.map(ten.nguoi).join(", ") : "Chưa chọn người duyệt";
     case "role": {
       if (!s.role) return "Chưa chọn vai trò";
-      if (s.scope === "unit") return "Chỉ duyệt đơn phòng họ quản lý";
+      const pv = phamVi(s.scope);
+      if (pv === "unit") return "Chỉ duyệt đơn phòng họ quản lý";
+      if (pv === "ownUnit") return "Chỉ người ở đúng phòng của đơn";
+      if (!pv) return "Phạm vi duyệt chưa nhận ra";
       const v = giu[s.role];
       if (v?.total === 1 && v.people[0]) return v.people[0].name;
       return v && v.total > 1 ? `${v.total} người giữ vai trò này` : "Theo vai trò";

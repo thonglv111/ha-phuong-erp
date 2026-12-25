@@ -9,6 +9,7 @@ import { Select } from "../../../components/Select";
 import type { ApproverSource } from "../../../lib/so-do-duyet/index.ts";
 import { CongTac, useTai } from "../chung";
 import { HaiLua, TruongBang, type NguCanh } from "./BangCauHinh";
+import { phamVi } from "./chu";
 import { OSo } from "./OSo";
 
 /** Chọn nhiều người: tên đã chọn thành thẻ, thêm bằng ô tìm. */
@@ -40,6 +41,12 @@ export function ChonNhieuNguoi({ nc, ids, onDoi }: { nc: NguCanh; ids: readonly 
     </div>
   );
 }
+
+const PHAM_VI = [
+  { value: "all", label: "Mọi phòng", giai: "Người giữ vai ở phòng nào cũng duyệt được." },
+  { value: "unit", label: "Phòng họ quản lý", giai: "Người giữ vai ở phòng của đơn hoặc phòng cấp trên mới duyệt." },
+  { value: "ownUnit", label: "Đúng phòng mình", giai: "Chỉ người giữ vai ở đúng phòng của đơn, không tính phòng cấp trên hay cấp dưới." },
+] as const;
 
 type Kieu = "head1" | "up1" | "up2" | "role" | "user" | "field" | "other";
 
@@ -76,6 +83,7 @@ function nguonMoi(kieu: Kieu, cu: ApproverSource): ApproverSource {
 
 export function NguonDuyet({ nguon, nc, onDoi }: { nguon: ApproverSource; nc: NguCanh; onDoi: (s: ApproverSource) => void }) {
   const kieu = kieuCua(nguon);
+  const pv = nguon.kind === "role" ? phamVi(nguon.scope) : null;
   const nguoiTrenPhieu = nc.truong.filter((t) => t.ref === "user");
   // Gom theo phòng, đúng thứ tự cây phòng; tìm được cả theo tên phòng.
   const thu = (ten?: string | null) => { const i = nc.phong.findIndex((p) => p.name === ten); return i < 0 ? nc.phong.length : i; };
@@ -135,12 +143,15 @@ export function NguonDuyet({ nguon, nc, onDoi }: { nguon: ApproverSource; nc: Ng
           <Select portal searchable disabled={nc.chiXem} ariaLabel="Vai trò" placeholder="Chọn vai trò" value={nguon.role}
             options={vai} onChange={(role) => onDoi({ ...nguon, role })} />
           <TruongBang nhan="Duyệt đơn của">
-            <HaiLua nhan="Duyệt đơn của" khoa={nc.chiXem} value={nguon.scope === "unit" ? "unit" : "all"}
-              ds={[{ value: "all", label: "Mọi phòng" }, { value: "unit", label: "Chỉ phòng họ quản lý" }]}
+            <HaiLua<string> doc nhan="Duyệt đơn của" khoa={nc.chiXem} value={pv ?? ""} ds={PHAM_VI}
               onDoi={(v) => {
                 const { scope: _bo, ...con } = nguon;
-                onDoi(v === "unit" ? { ...con, scope: "unit" } : con);
+                onDoi(v === "unit" || v === "ownUnit" ? { ...con, scope: v } : con);
               }} />
+            <span className="qtl__phu">
+              {PHAM_VI.find((x) => x.value === pv)?.giai
+                ?? "Phạm vi đang lưu màn này chưa nhận ra, được giữ nguyên tới khi bạn chọn một trong ba."}
+            </span>
           </TruongBang>
         </>
       )}

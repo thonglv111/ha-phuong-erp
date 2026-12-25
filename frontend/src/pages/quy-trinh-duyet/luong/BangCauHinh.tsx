@@ -61,15 +61,17 @@ export function TruongBang({ nhan, children }: { nhan: string; children: ReactNo
   );
 }
 
-export function HaiLua<T extends string>({ nhan, value, ds, khoa, onDoi }: {
+export function HaiLua<T extends string>({ nhan, value, ds, khoa, onDoi, doc }: {
   nhan: string;
   value: T;
   ds: readonly { value: T; label: string }[];
   khoa?: boolean;
   onDoi: (v: T) => void;
+  /** Xếp dọc khi các lựa chọn không nằm vừa một hàng. */
+  doc?: boolean;
 }) {
   return (
-    <div className="qtl__seg" role="group" aria-label={nhan}>
+    <div className={`qtl__seg${doc ? " qtl__seg--doc" : ""}`} role="group" aria-label={nhan}>
       {ds.map((o) => (
         <button key={o.value} type="button" disabled={khoa} aria-pressed={value === o.value}
           className={`seg${value === o.value ? " is-active" : ""}`} onClick={() => onDoi(o.value)}>

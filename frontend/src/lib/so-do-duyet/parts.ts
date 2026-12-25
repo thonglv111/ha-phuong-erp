@@ -181,11 +181,11 @@ export function normalizeSource(
       return { kind, userIds, ...extra };
     }
     case 'role': {
-      const scope = oneOf(item.scope, `${path}.scope`, ['all', 'unit'] as const, 'all');
+      const scope = oneOf(item.scope, `${path}.scope`, ['all', 'unit', 'ownUnit'] as const, 'all');
       return {
         kind,
         role: text(item.role, `${path}.role`, 64),
-        ...(scope === 'unit' ? { scope } : {}),
+        ...(scope !== 'all' ? { scope } : {}),
         ...extra,
       };
     }

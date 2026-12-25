@@ -38,7 +38,8 @@ export interface FlowCondition {
 /**
  * One source of approvers; `alsoRole` keeps only the people who also hold that role ("đồng thời giữ vai trò").
  * `allowSelf` lets the person the document stands for approve it (off by default, as in qt-mold).
- * A role is the id of a role as text; `scope: 'unit'` keeps only the holders whose department is the document's or above it.
+ * A role is the id of a role as text; `scope: 'unit'` keeps only the holders whose department is the document's or above it,
+ * `'ownUnit'` only those of the document's own department.
  */
 export type ApproverSource = (
   | { readonly kind: 'user'; readonly userIds: readonly string[] }
@@ -52,7 +53,7 @@ export type ApproverSource = (
     }
   | { readonly kind: 'unitHead'; readonly unitId: string }
 ) & { readonly alsoRole?: string; readonly allowSelf?: boolean };
-export type RoleScope = 'all' | 'unit';
+export type RoleScope = 'all' | 'unit' | 'ownUnit';
 export type ApproverSourceKind = ApproverSource['kind'];
 export const SOURCE_KINDS: readonly ApproverSourceKind[] = [
   'user',

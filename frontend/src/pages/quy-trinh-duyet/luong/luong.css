@@ -138,6 +138,7 @@ button.qtl__tu-choi:hover { text-decoration: underline; }
 .qtl__seg { display: flex; flex-wrap: wrap; gap: 8px; }
 .qtl__seg .seg { border: 1px solid var(--rule); background: var(--canvas); }
 .qtl__seg .seg.is-active { border-color: var(--rust); background: var(--paper); color: var(--rust); }
+.qtl__seg--doc { display: grid; }
 .qtl__hang-nguon { display: flex; align-items: flex-start; gap: 4px; }
 .qtl__nguon { display: grid; flex: 1; gap: 8px; min-width: 0; }
 .qtl__o-chon { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; cursor: pointer; }
