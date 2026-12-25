@@ -1,4 +1,5 @@
 // API phiếu giao hàng — gọi tới /api/phieu-giao-hang.
+import type { CachGiaoDoDang, CachGiaoRow, LoaiCachGiao } from "./giaoHangHp";
 import { authed, fetchNhiPhan } from "./client";
 
 export interface PhieuGiaoDongIn {
@@ -59,6 +60,9 @@ export interface PhieuGiaoDong extends PhieuGiaoHien {
   orders: DonCuaPhieuGiao[];
   /** Chỉ có khi người xem có Xem tiền. */
   tam_tinh?: number;
+  /** Chỉ bản cài Hà Phương gửi về. */
+  cach_giao?: LoaiCachGiao | null;
+  nguoi_giao_ten?: string | null;
 }
 
 export interface DonCuaPhieuGiao {
@@ -152,6 +156,7 @@ export interface PhieuGiaoChiTiet extends PhieuGiaoHien {
     thu?: { da_thu: number; tong: number };
   };
   tam_tinh?: number;
+  cach_giao?: CachGiaoRow | null;
 }
 
 export interface PhieuGiaoSoKho {
@@ -227,6 +232,7 @@ export interface PhieuGiaoLapIn {
   ghi_chu: string;
   in_khong_tien: boolean;
   dong: { order_id: number; order_line_id: number; so_luong: number }[];
+  phuong_thuc?: CachGiaoDoDang;
 }
 
 function chuoiLoc(p: PhieuGiaoThamSo): string {

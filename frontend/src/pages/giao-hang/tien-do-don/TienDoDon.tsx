@@ -21,11 +21,8 @@ import { fmtDate, fmtDateTimePhut } from "../../../utils/format";
 import { NHAN_TRANG_THAI_YC } from "../giao-hang/shared/constants";
 import { CHUYEN_THAT_BAI, nhanChuyen, TONE_YC } from "../giao-hang/shared/helpers";
 import { ChipTT, type MauTT } from "../../../components/LuoiDs";
-import { giaoHangHpApi, type CachGiaoRow } from "../../../api/giaoHangHp";
+import { type CachGiaoRow } from "../../../api/giaoHangHp";
 import { OCachGiao, useCachGiaoCuaDon } from "../../giao-hang-hp/BangCachGiao";
-import {
-  boCachGiao, CACH_GIAO_TRONG, ChonCachGiao, loiCachGiao, type CachGiao,
-} from "../../giao-hang-hp/ChonCachGiao";
 import { MAU_TT, NHAN_TT } from "../phieu-giao-hang/loc";
 
 // Lời gọi tiến độ bắn SẴN lúc bấm mở đơn, chạy SONG SONG với lời gọi chi tiết đơn. Trước 06/10/2026
@@ -448,14 +445,11 @@ export function BuocGiaoHang({
 }) {
   const { token } = useAuth();
   const can = useCan();
-  // Bản cài TẮT giao hàng: không màn Giao hàng, xem theo đơn bán. Sao Việt Nhật đi bằng Phiếu giao hàng
-  // (`coPhieu`); In Hà Phương (`giao_hang_hp`) còn nút Xuất hàng theo ô riêng của đơn.
+  // Bản cài TẮT giao hàng: không màn Giao hàng, xem theo đơn bán, xuất bằng Phiếu giao hàng.
   const tat = useTat();
   const xuat = tat("giao_hang");
-  const coPhieu = xuat && tat("giao_hang_hp");
   const canRead = xuat ? can("don_hang_ban", "read") : can("giao_hang", "read");
-  const canWrite = coPhieu ? can("phieu_giao_hang", "create")
-    : xuat ? can("don_hang_ban", "request") : can("giao_hang", "create");
+  const canWrite = xuat ? can("phieu_giao_hang", "create") : can("giao_hang", "create");
   const [mo, setMo] = useState(false);
   const [sua, setSua] = useState<DonTienDoYeuCau | null>(null);
   const [huy, setHuy] = useState<DonTienDoYeuCau | null>(null);
@@ -488,9 +482,9 @@ export function BuocGiaoHang({
       biGiu.some((c) => (c.giu_don_khac ?? 0) > 0) ? "đơn khác của khách" : xuat ? "lần xuất đang chờ" : "yêu cầu đang chờ"}.`,
   ].filter(Boolean).join(" ");
   const motDv = td.cum.length === 1 && td.cum[0].don_vi ? ` ${td.cum[0].don_vi}` : "";
-  const dsPhieu = coPhieu ? td.phieu_giao ?? [] : [];
+  const dsPhieu = xuat ? td.phieu_giao ?? [] : [];
   // Lần xuất thuộc phiếu thì bảng phiếu đã nói; bảng lần xuất chỉ còn lần kiểu cũ.
-  const lanXuat = coPhieu ? td.yeu_cau.filter((y) => y.phieu_giao_hang_id == null) : td.yeu_cau;
+  const lanXuat = xuat ? td.yeu_cau.filter((y) => y.phieu_giao_hang_id == null) : td.yeu_cau;
 
   const huyYc = () => {
     if (!token || !huy) return;
@@ -514,7 +508,7 @@ export function BuocGiaoHang({
   const dv = (c: DonTienDoCum) => (c.don_vi ? ` ${c.don_vi}` : "");
   const ycMo = (c: DonTienDoCum) => td.yeu_cau.filter((y) => y.trang_thai === "cho_len_ke_hoach" || y.trang_thai === "dang_thuc_hien")
     .filter((y) => y.dong.some((d) => c.order_line_ids.includes(d.order_line_id)));
-  const nhanYcMo = (c: DonTienDoCum) => nhanDangMo(ycMo(c), coPhieu, xuat ? "lần xuất" : "yêu cầu");
+  const nhanYcMo = (c: DonTienDoCum) => nhanDangMo(ycMo(c), xuat, xuat ? "lần xuất" : "yêu cầu");
 
   return (
     <>
@@ -647,28 +641,26 @@ export function BuocGiaoHang({
       )}
 
       {order.status === "ordered" && conPhai ? (
-        <ChanKhung chu={!canWrite ? (coPhieu ? "Chỉ xem: vai của bạn chưa được bật ô Lập phiếu ở Phiếu giao hàng."
-            : xuat ? "Chỉ xem: vai của bạn chưa được bật ô Xuất hàng ở Đơn hàng bán."
+        <ChanKhung chu={!canWrite ? (xuat ? "Chỉ xem: vai của bạn chưa được bật ô Lập phiếu ở Phiếu giao hàng."
             : "Chỉ xem: vai của bạn chưa được bật ô Thao tác ở màn Giao hàng.")
           : tongGiaoDuoc > 0 ? `${xuat ? "Xuất" : "Giao"} được tối đa ${so(tongGiaoDuoc)}${motDv}.`
           : cauChuaXuatDuoc}>
-          {canWrite && (coPhieu ? (
+          {canWrite && (xuat ? (
             // Phiếu nháp chưa giữ hàng nên lập trước khi kho có hàng cũng được; tồn kiểm lúc xác nhận.
             navigate && <Button variant="accent" onClick={() => navigate("phieu-giao-hang", { lapTuDon: order.id })}>
               Lập phiếu giao hàng
             </Button>
           ) : (
             <Button variant="accent" disabled={tongGiaoDuoc <= 0} onClick={() => setMo(true)}>
-              {xuat ? "Xuất hàng" : "Tạo yêu cầu giao hàng"}
+              Tạo yêu cầu giao hàng
             </Button>
           ))}
         </ChanKhung>
       ) : td.yeu_cau.length === 0 && dsPhieu.length === 0 ? (
-        <ChanKhung chu={coPhieu ? "Chưa có phiếu giao hàng nào."
-          : xuat ? "Chưa xuất hàng lần nào." : "Chưa có yêu cầu giao hàng nào."} />
+        <ChanKhung chu={xuat ? "Chưa có phiếu giao hàng nào." : "Chưa có yêu cầu giao hàng nào."} />
       ) : null}
       {mo && (
-        <FormYeuCau order={order} td={td} navigate={navigate} xuat={xuat}
+        <FormYeuCau order={order} td={td} navigate={navigate}
           onXong={() => { setMo(false); taiLai(); }} onBo={() => setMo(false)} />
       )}
       {sua && (
@@ -833,22 +825,16 @@ function BangLanXuat({ td, order, onIn, cachGiao }: {
  *  báo giá, báo giá chọn từ khách), đổi thì chọn trong sổ địa chỉ / người liên hệ của khách. Thiếu thì
  *  bổ sung ở hồ sơ khách hàng, một chỗ, mọi nơi khác tự lấy theo. */
 function FormYeuCau({
-  order, td, sua, onXong, onBo, navigate, xuat = false,
+  order, td, sua, onXong, onBo, navigate,
 }: {
   order: OrderDetail;
   td: DonTienDo;
   sua?: DonTienDoYeuCau;
-  /** In Hà Phương: lưu là gửi đề nghị xuất cho kho luôn (`giaoHangHpApi.xuatHang`). */
-  xuat?: boolean;
   onXong: () => void;
   onBo: () => void;
   navigate?: (id: string, params?: Record<string, unknown>) => void;
 }) {
   const { token } = useAuth();
-  // In Hà Phương (`giao_hang_hp`): Xuất hàng bắt chọn cách giao, gửi qua đường giao hàng HP.
-  const tatPh = useTat();
-  const hpGiao = xuat && !sua && !tatPh("giao_hang_hp");
-  const [cach, setCach] = useState<CachGiao>(CACH_GIAO_TRONG);
   const HOM_NAY = homNay();
   const nn = td.noi_nhan;
   const coTheoDon = Boolean(nn.dia_chi?.trim());
@@ -881,12 +867,11 @@ function FormYeuCau({
   const [soLuong, setSoLuong] = useState<Record<string, string>>(
     () => Object.fromEntries(coHang.map((c) => [c.khoa, String(c.giao_duoc)])),
   );
-  const [ghiChu, setGhiChu] = useState("");
   const [loi, setLoi] = useState<string | null>(null);
   const [dangGui, setDangGui] = useState(false);
   const ngayQuaKhu = ngay !== "" && ngay < HOM_NAY;
   const khongCoDiaChi = !coTheoDon && nn.so_dia_chi.length === 0;
-  // Người bấm Xuất hàng có thể không có quyền Khách hàng: nút mở màn Khách hàng chỉ hiện theo đúng quyền đó.
+  // Người lập yêu cầu có thể không có quyền Khách hàng: nút mở màn Khách hàng chỉ hiện theo đúng quyền đó.
   const moDuocKhach = useCan()("khach_hang", "read");
 
   const dong = coHang
@@ -911,7 +896,6 @@ function FormYeuCau({
     };
     const p: Promise<unknown> = sua
       ? api.giaoHang.updateRequest(token, sua.id, { ngay_can_giao: ngay, ...noiNhan })
-      : hpGiao ? giaoHangHpApi.xuatHang(token, { ...moi, ghi_chu: ghiChu.trim() || null, phuong_thuc: boCachGiao(cach) })
       : api.giaoHang.createRequest(token, moi);
     p.then(onXong)
       .catch((e: unknown) => setLoi(e instanceof Error ? e.message : "Không lưu được yêu cầu"))
@@ -926,15 +910,14 @@ function FormYeuCau({
     : vuot ? "Số lượng vượt phần giao được"
     : !ngay ? "Chọn ngày cần giao"
     : ngayQuaKhu ? "Ngày cần giao đã qua"
-    : hpGiao ? loiCachGiao(cach)
     : null;
   const tomTat = sua ? "Chỉ sửa ngày và nơi nhận — số lượng giữ như lúc lập"
-    : `${xuat ? "Xuất" : "Giao"} ${dong.length} sản phẩm`;
+    : `Giao ${dong.length} sản phẩm`;
 
   return (
     <DetailModal
-      kicker={xuat ? "Đơn hàng bán" : "Giao hàng"}
-      title={sua ? `Sửa yêu cầu ${sua.code}` : xuat ? "Xuất hàng" : "Tạo yêu cầu giao hàng"}
+      kicker="Giao hàng"
+      title={sua ? `Sửa yêu cầu ${sua.code}` : "Tạo yêu cầu giao hàng"}
       // Mã đơn và khách là hai mẩu riêng — khoảng cách tách, không nối bằng dấu chấm giữa.
       subtitle={<span className="dhb__yc-phude">
         {order.order_no && <span>{order.order_no}</span>}
@@ -947,7 +930,7 @@ function FormYeuCau({
           <span className={`dmodal__foot-note ${lyDoKhoa ? "is-warn" : ""}`}>{lyDoKhoa ?? tomTat}</span>
           <Button variant="ghost" onClick={onBo}>Bỏ</Button>
           <Button variant="accent" disabled={dangGui || lyDoKhoa !== null} onClick={gui}>
-            {sua ? "Lưu thay đổi" : xuat ? "Gửi kho xuất" : "Gửi yêu cầu"}
+            {sua ? "Lưu thay đổi" : "Gửi yêu cầu"}
           </Button>
         </>
       }
@@ -955,7 +938,7 @@ function FormYeuCau({
       <div className="pform">
         {!sua && (
           <section>
-            <h3 className="pform__section-title">{xuat ? "Hàng xuất đợt này" : "Hàng giao đợt này"}</h3>
+            <h3 className="pform__section-title">Hàng giao đợt này</h3>
             <div className="pform__items">
               {coHang.length === 0 && (
                 <div className="pform__item"><span className="pform__item-name">Kho chưa nhận hàng nào của đơn này.</span></div>
@@ -1052,16 +1035,6 @@ function FormYeuCau({
             <b>Lưu ý giao của đơn</b>
             <span>{luuY}</span>
           </div>
-        )}
-
-        {hpGiao && <ChonCachGiao value={cach} onChange={setCach} />}
-
-        {xuat && (
-          <label className="pform__field">
-            Ghi chú cho kho
-            <textarea className="input" rows={2} maxLength={1000} value={ghiChu}
-              onChange={(e) => setGhiChu(e.target.value)} />
-          </label>
         )}
 
         {loi && <div className="banner banner--error" role="alert" style={{ margin: 0 }}>{loi}</div>}

@@ -224,6 +224,7 @@ class PhieuGiaoHangDuyet(LoaiDuyet):
         obj._de_nghi = req
         if not getattr(obj, "_qua_xac_nhan", False):
             self._bao_kho(db, req.id)
+            self._bao_nguoi_giao(db, obj.id)
 
     def khi_tu_choi(self, db, obj, *, nguoi, y_kien, nhap):
         obj.trang_thai = PGH_BI_TRA_LAI
@@ -253,6 +254,18 @@ class PhieuGiaoHangDuyet(LoaiDuyet):
         from ...phieu_giao_hang.kho import bao_doi
 
         sau_commit(db, bao_doi)
+
+    def _bao_nguoi_giao(self, db, phieu_id: int):
+        """Duyệt xong phiếu mới gửi kho: lúc đó mới báo người giao (bản cài Hà Phương)."""
+        from ...giao_hang_hp.phuong_thuc import bao_nguoi_giao_phieu
+
+        def day():
+            with SessionLocal() as s:
+                bao_nguoi_giao_phieu(s, phieu_id)
+                s.commit()
+
+        if not cong_tac.tat(cong_tac.GIAO_HANG_HP):
+            sau_commit(db, day)
 
     def _bao_kho(self, db, req_id: int):
         """Kho nhận đề nghị SAU commit; tin chuông ghi bằng phiên riêng vì phiên này đang đóng giao dịch."""

@@ -209,36 +209,19 @@ export const NOI_TM: Noi[] = [
   { tu: "thutm", toi: "cuoitm", nhan: "thu đủ" },
 ];
 
-/** Bản cài tắt giao hàng: không có làn Giao hàng, Trợ lý kinh doanh lo việc giao, kho xuất là xong. Sơ đồ này là
- *  của bản cài còn `giao_hang_hp` (Hà Phương): bấm Xuất hàng ở đơn (docs/prd-tat-phan-he-theo-ban-cai.md). */
+/** Bản cài tắt giao hàng: không có làn Giao hàng, Trợ lý kinh doanh lập Phiếu giao hàng, kho xuất là xong. */
 const BUOC_XUAT: Buoc[] = [
   ...BUOC.filter((b) => b.stt == null || b.stt <= 12).filter((b) => b.id !== "cuoi"),
-  { id: "ycgiao", stt: 13, ten: "Xuất hàng", boPhan: "kd", hang: 8, man: "don-hang-ban", tenMan: "Đơn hàng bán",
-    moTa: "Trợ lý kinh doanh bấm Xuất hàng ở đơn, chỉ cho phần kho đã nhận. Phần mềm gửi đề nghị xuất sang kho; xuất thiếu thì bấm thêm lần sau." },
+  { id: "ycgiao", stt: 13, ten: "Lập phiếu giao hàng", boPhan: "kd", hang: 8, man: "phieu-giao-hang", tenMan: "Phiếu giao hàng",
+    moTa: "Trợ lý kinh doanh lập phiếu cho phần kho đã nhận, gộp được nhiều đơn cùng khách. Xác nhận (phiếu phải duyệt thì duyệt xong) là đề nghị xuất sang kho." },
   { id: "xuatkho", stt: 14, ten: "Soạn hàng, xuất kho", boPhan: "kho", hang: 8, man: "kho-main", tenMan: "Yêu cầu nhập xuất",
-    moTa: "Thủ kho lập phiếu xuất theo đề nghị rồi ghi sổ. Ghi sổ xong thì đơn tính là đã giao số kho xuất." },
+    moTa: "Thủ kho lập phiếu xuất theo phiếu giao rồi ghi sổ. Ghi sổ xong thì đơn tính là đã giao số kho xuất." },
   { id: "hoadon", stt: 15, ten: "Ghi hóa đơn", boPhan: "kt", hang: 9, man: "ke-toan-hoa-don-ban", tenMan: "Hóa đơn bán",
-    moTa: "Ghi số hóa đơn đã xuất bên MISA theo từng lần xuất, ở màn Hóa đơn bán (số để trống điền sau được). Có hóa đơn mới phát sinh công nợ." },
+    moTa: "Ghi số hóa đơn đã xuất bên MISA theo phần đã giao, từ phiếu giao hàng hoặc ở màn Hóa đơn bán (số để trống điền sau được). Có hóa đơn mới phát sinh công nợ." },
   { id: "thutien", stt: 16, ten: "Thu tiền, đối công nợ", boPhan: "kt", hang: 10, man: "ke-toan-cong-no-phai-thu", tenMan: "Công nợ phải thu",
     moTa: "Theo dõi khoản phải thu của từng khách, lập phiếu thu khi khách trả." },
   { id: "cuoi", ten: "Đơn hoàn tất", boPhan: "kt", hang: 11, loai: "cuoi" },
 ];
-
-/** Sao Việt Nhật: lập Phiếu giao hàng thay cho nút Xuất hàng ở đơn. */
-// TODO(phiên A, G8): Hà Phương chuyển sang Phiếu giao hàng thì gỡ BUOC_XUAT và điều kiện `giao_hang_hp`.
-const BUOC_PHIEU_GIAO: Buoc[] = BUOC_XUAT.map((b) => {
-  if (b.id === "ycgiao") {
-    return { ...b, ten: "Lập phiếu giao hàng", man: "phieu-giao-hang", tenMan: "Phiếu giao hàng",
-      moTa: "Trợ lý kinh doanh lập phiếu cho phần kho đã nhận, gộp được nhiều đơn cùng khách. Xác nhận (phiếu phải duyệt thì duyệt xong) là đề nghị xuất sang kho." };
-  }
-  if (b.id === "xuatkho") {
-    return { ...b, moTa: "Thủ kho lập phiếu xuất theo phiếu giao rồi ghi sổ. Ghi sổ xong thì đơn tính là đã giao số kho xuất." };
-  }
-  if (b.id === "hoadon") {
-    return { ...b, moTa: "Ghi số hóa đơn đã xuất bên MISA theo phần đã giao, từ phiếu giao hàng hoặc ở màn Hóa đơn bán (số để trống điền sau được). Có hóa đơn mới phát sinh công nợ." };
-  }
-  return b;
-});
 
 const NOI_XUAT: Noi[] = [
   ...NOI.slice(0, NOI.findIndex((n) => n.tu === "nhapkho") + 1),
@@ -285,9 +268,9 @@ function boKcsBuoc(ds: Buoc[], taiXuong: boolean): Buoc[] {
 const boKcsNoi = (ds: Noi[]): Noi[] => ds.map((n) =>
   n.toi === "kcs" ? { ...n, toi: "guikho" } : n.tu === "kcs" ? { tu: "guikho", toi: n.toi } : n);
 
-export function soDo(tatGiaoHang: boolean, boKcs = false, taiXuong = false, xuatTaiDon = false) {
+export function soDo(tatGiaoHang: boolean, boKcs = false, taiXuong = false) {
   const lan = BO_PHAN.filter((b) => !(tatGiaoHang && b.key === "gh") && !(boKcs && b.key === "kcs"));
-  const [buoc, noi] = tatGiaoHang ? [xuatTaiDon ? BUOC_XUAT : BUOC_PHIEU_GIAO, NOI_XUAT] : [BUOC, NOI];
+  const [buoc, noi] = tatGiaoHang ? [BUOC_XUAT, NOI_XUAT] : [BUOC, NOI];
   return boKcs ? dung(lan, boKcsBuoc(buoc, taiXuong), boKcsNoi(noi)) : dung(lan, buoc, noi);
 }
 export const SO_DO_TM = dung(BO_PHAN_TM, BUOC_TM, NOI_TM, NHOM_TM);
@@ -308,7 +291,7 @@ export function QuyTrinhKinhDoanhPage({
   // Bật thương mại thì thanh bên gọi đơn còn lại là "Đơn hàng sản xuất": nút mở màn gọi theo đúng tên đó.
   const nhanMan = (t?: string) => (coTM && t === "Đơn hàng bán" ? "Đơn hàng sản xuất" : t);
   const { NHOM, BO_PHAN, BUOC, NOI, theoId, lanCua, SO_HANG } = xemTM ? SO_DO_TM
-    : soDo(tat("giao_hang"), tat("kcs"), tat("kcs") && !tat("san_xuat_tai_xuong"), !tat("giao_hang_hp"));
+    : soDo(tat("giao_hang"), tat("kcs"), tat("kcs") && !tat("san_xuat_tai_xuong"));
   const [locLuu, setLoc] = useState<BoPhan | "all">(docLoc);
   // Lọc bộ phận không có làn trong sơ đồ đang xem (vd Mua hàng khi xem đơn sản xuất) ⇒ coi như xem tất cả.
   const loc = locLuu !== "all" && BO_PHAN.some((b) => b.key === locLuu) ? locLuu : "all";

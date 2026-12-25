@@ -12,9 +12,12 @@ from ..db import get_db
 from ..deps import CurrentUser, get_authorization_service, require_permission
 from ..models.role import SCOPE_OWN
 from ..models.user import User
+from ..phan_he import module_bi_tat
 from ..repositories.loc_danh_sach import hom_nay_vn
 from ..repositories.phieu_giao_hang_doc_repo import LocPhieu
+from ..schemas.giao_hang_hp import PhuongThucGiaoIn
 from ..services.duyet import may
+from ..services.giao_hang_hp.phuong_thuc import bao_nguoi_giao_phieu
 from ..services.phieu_giao_hang import (
     LOAI_DUYET, PhieuGiaoHangConflict, PhieuGiaoHangError, PhieuGiaoHangNotFound, PhieuGiaoHangService,
 )
@@ -70,6 +73,8 @@ class PhieuIn(BaseModel):
     bien_so_xe: str | None = Field(None, max_length=30)
     ghi_chu: str | None = Field(None, max_length=1000)
     in_khong_tien: bool = False
+    #: Chỉ bản cài Hà Phương đọc. Vắng thì giữ cách giao đã ghi; `loai` trống là bỏ chọn.
+    phuong_thuc: PhuongThucGiaoIn | None = None
     dong: list[DongIn] = Field(min_length=1, max_length=500)
 
 
@@ -263,6 +268,8 @@ def xac_nhan(phieu_id: int, body: BanIn, svc: Service, db: Db, authz: Authz, use
     _p, req = _ghi(db, lambda: svc.xac_nhan(phieu_id, ban=body.ban, actor=user, scope=_scope(authz, user)))
     if req is not None:  # None: phiếu sang chờ duyệt, duyệt xong mới gửi kho
         svc.stock_requests.thong_bao_yeu_cau_moi(req)  # SAU commit, không thì kho chưa thấy đề nghị
+        if not module_bi_tat("giao_hang_hp"):
+            bao_nguoi_giao_phieu(db, phieu_id)
     bao_doi()
     return _chi_tiet(svc, authz, user, phieu_id)
 

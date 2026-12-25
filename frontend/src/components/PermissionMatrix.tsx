@@ -1456,7 +1456,7 @@ export function PermissionMatrix({
   const moduleTat = new Set([
     ...(tat("luong") ? ["luong"] : []),
     ...(tat("giao_hang") ? ["giao_hang", "dm_xe"] : []),
-    ...(tat("giao_hang") && tat("giao_hang_hp") ? [] : ["phieu_giao_hang"]),
+    ...(tat("giao_hang") ? [] : ["phieu_giao_hang"]),
     ...(tat("tai_san") ? ["tai_san"] : []),
     ...(tat("cham_cong") ? ["cham_cong", "yeu_cau_chinh_cong", "nghi_phep", "tang_ca", "di_muon"] : []),
     ...(tat("sua_chua") ? ["ky_thuat_may", "phieu_bao_tri"] : []),
@@ -1473,8 +1473,8 @@ export function PermissionMatrix({
     (tat("luong") && moduleKey === "nhan_su" && (key === "can_view_salary" || key === "can_edit_salary"))
     || (tat("khoan") && moduleKey === "dm_cong_doan" && key === "can_view_cost")
     || (tat("kcs") && moduleKey === "san_xuat_xuong" && key === "can_manage_status")
-    // Nút Xuất hàng trên đơn chỉ còn ở In Hà Phương: bản cài dùng màn Giao hàng hay Phiếu giao hàng không có.
-    || (!(tat("giao_hang") && !tat("giao_hang_hp")) && moduleKey === "don_hang_ban" && key === "can_request");
+    // Đơn hàng bán không còn nút Xuất hàng: bản cài nào cũng đi bằng màn Giao hàng hay Phiếu giao hàng.
+    || (moduleKey === "don_hang_ban" && key === "can_request");
   const matrixHienThi = matrix.filter((r) => !MODULE_DA_NGUNG.has(r.module_key) && !moduleTat.has(r.module_key));
   const byKey = new Map(matrixHienThi.map((r) => [r.module_key, r]));
   // Nhóm mở/đóng: mặc định mở khi nhóm CÓ quyền; override khi người dùng bấm.

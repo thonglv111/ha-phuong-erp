@@ -159,10 +159,10 @@ describe("Quy trình kinh doanh", () => {
     expect(soDo(true).BUOC.find((b) => b.id === "hoadon")?.moTa).toMatch(/từ phiếu giao hàng hoặc ở màn Hóa đơn bán/);
   });
 
-  it("bản cài còn phân hệ giao_hang_hp (Hà Phương): bước 13 vẫn là Xuất hàng ở đơn", () => {
+  it("bản cài còn phân hệ giao_hang_hp (Hà Phương): bước 13 cũng là Lập phiếu giao hàng", () => {
     moSoDo(["giao_hang"]);
-    expect(screen.getByRole("button", { name: "Bước 13: Xuất hàng" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Bước 13: Lập phiếu giao hàng" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Bước 13: Lập phiếu giao hàng" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Bước 13: Xuất hàng" })).toBeNull();
   });
 
   it.each([[["giao_hang", "giao_hang_hp", "thuong_mai"]], [["giao_hang"]]] as PhanHe[][][])(

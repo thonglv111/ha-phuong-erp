@@ -114,14 +114,10 @@ def test_don_thuong_mai_van_theo_o_chinh_sua(client, monkeypatch):
 
 
 def test_xuat_hang_ha_phuong_cung_o(client, monkeypatch):
+    """Đường xuất riêng đã gỡ (xuất bằng Phiếu giao hàng); danh sách đơn vị vận chuyển vẫn theo ô cũ."""
     monkeypatch.setattr(settings, "phan_he_tat", "giao_hang")
     monkeypatch.setattr(settings, "phan_he_bat", "giao_hang_hp")
-    oid, lid = _don_da_chot(suffix="QDC7")
-    than = {"order_id": oid, "ngay_can_giao": date.today().isoformat(),
-            "lines": [{"order_line_id": lid, "qty": 10}], "phuong_thuc": {"loai": "khong_giao"}}
     sale, kt = _vai("qdc-hp-sale", can_update=True), _vai("qdc-hp-kt", can_request=True)
-    assert client.post("/api/giao-hang-hp/xuat-hang", headers=sale, json=than).status_code == 403
-    assert client.post("/api/giao-hang-hp/xuat-hang", headers=kt, json=than).status_code != 403
     vc = "/api/giao-hang-hp/don-vi-van-chuyen"
     assert client.post(vc, headers=sale, json={"ten": "Xe ghép A"}).status_code == 403
     assert client.post(vc, headers=kt, json={"ten": "Xe ghép A"}).status_code == 201

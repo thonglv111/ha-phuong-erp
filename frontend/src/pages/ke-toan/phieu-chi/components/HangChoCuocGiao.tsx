@@ -72,10 +72,11 @@ export function HangChoCuocGiao({
       case "ngay":
         return <td key={key}>{ngay(r.created_at)}</td>;
       case "don":
+        // Cước của phiếu giao hàng gồm nhiều đơn: mỗi số đơn một dòng.
         return (
           <td key={key}>
-            {onMoDon ? (
-              <button type="button" className="lds-lk" onClick={() => onMoDon(r.order_id)}>{r.order_no}</button>
+            {r.order_id == null ? r.don.map((so) => <div key={so}>{so}</div>) : onMoDon ? (
+              <button type="button" className="lds-lk" onClick={() => onMoDon(r.order_id!)}>{r.order_no}</button>
             ) : r.order_no}
           </td>
         );

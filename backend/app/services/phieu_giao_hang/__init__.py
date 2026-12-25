@@ -22,15 +22,19 @@ from ...models.phieu_giao_hang import (
 )
 from ...models.thuong_mai import LXTM_HUY
 from ...models.user import User
+from ...phan_he import GIAO_HANG_HP, tat
 from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.loc_danh_sach import hom_nay_vn
 from ...repositories.phieu_giao_hang_repo import PhieuGiaoHangRepository
+from ...repositories.rbac_repo import RoleRepository
 from ...repositories.stock_lot_repo import StockLotRepository, goc_cua
 from ...repositories.thuong_mai_repo import ThuongMaiRepository
 from ..delivery_service import DeliveryError, DeliveryService
 from ..dinh_dang import so_vn
+from ..giao_hang_hp import phuong_thuc as cach_giao
 from ..hoa_don_ban.sua_xuat import LoiSuaSoXuat
 from ..kho_thanh_pham import id_kho_thanh_pham
+from ..rbac_service import AuthorizationService
 from ..stock_request_service import StockRequestError
 from ..thanh_pham_khai_bao import CumBan, cum_ban
 from ..thuong_mai.don_thuong_mai import DonThuongMaiError, ma_dvt_cua_dong
@@ -271,10 +275,26 @@ class PhieuGiaoHangService:
             phieu.dong.append(PhieuGiaoHangDong(order_id=oid, order_line_id=cum.dong_dau.id,
                                                 so_luong=so, thu_tu=tt))
         self.db.flush()
+        pt = data.get("phuong_thuc")
+        if pt is not None and not tat(GIAO_HANG_HP):
+            try:
+                cach_giao.ghi_phieu(self.db, phieu.id, actor=actor, pt=pt)
+            except cach_giao.PhuongThucLoi as e:
+                raise PhieuGiaoHangError(str(e)) from None
         self._nhat_ky(actor, viec, phieu, f"{'Lập' if viec == 'lap' else 'Sửa'} phiếu {phieu.ma}")
         return phieu
 
-    def tu_lap_thuong_mai(self, order: Order, *, kho_id: int, actor) -> tuple[PhieuGiaoHang, object]:
+    def _chan_thieu_cach_giao(self, phieu: PhieuGiaoHang) -> None:
+        """Bản cài Hà Phương: gửi kho hay gửi duyệt đều bắt đủ cách giao."""
+        if tat(GIAO_HANG_HP):
+            return
+        try:
+            cach_giao.kiem_phieu(self.db, phieu.id)
+        except cach_giao.PhuongThucLoi as e:
+            raise PhieuGiaoHangError(str(e)) from None
+
+    def tu_lap_thuong_mai(self, order: Order, *, kho_id: int, actor,
+                          phuong_thuc: dict | None = None) -> tuple[PhieuGiaoHang, object]:
         """Đơn thương mại đặt "xuất ngay khi chốt": lập phiếu và xác nhận luôn, trả `(phiếu, đề nghị kho)`.
 
         Việc của hệ sau khi người bán đã chốt đơn nên không đòi ô của Phiếu giao hàng. Tồn kiểm TRƯỚC khi
@@ -282,7 +302,7 @@ class PhieuGiaoHangService:
         phieu = self.luu(id=None, ban=None, actor=actor, scope="all", data={
             "customer_id": order.customer_id, "ngay_giao": hom_nay_vn(), "kho_id": kho_id,
             "dia_chi": order.delivery_address, "nguoi_nhan": order.delivery_contact_name,
-            "sdt_nguoi_nhan": order.delivery_contact_phone,
+            "sdt_nguoi_nhan": order.delivery_contact_phone, "phuong_thuc": phuong_thuc,
             "dong": [{"order_id": order.id, "order_line_id": c.dong_dau.id, "so_luong": int(c.dong_dau.qty or 0)}
                      for c in cum_ban(order)]})
         return self.xac_nhan(phieu.id, ban=phieu.ban_sua, actor=actor, scope="all")
@@ -372,6 +392,7 @@ class PhieuGiaoHangService:
         orders = {d.order_id: self.orders.get_by_id(d.order_id) for d in phieu.dong}
         self._chan_don(list(orders.values()), phieu.customer_id)
         phieu.kho_id = self._kho_cua_phieu(list(orders.values()), phieu.kho_id)
+        self._chan_thieu_cach_giao(phieu)
         try:
             self.delivery._chan_ngay_qua_khu(phieu.ngay_giao)
         except DeliveryError as e:
@@ -408,6 +429,8 @@ class PhieuGiaoHangService:
         orders = {d.order_id: self.orders.get_by_id(d.order_id) for d in phieu.dong}
         self._chan_don(list(orders.values()), phieu.customer_id)
         phieu.kho_id = self._kho_cua_phieu(list(orders.values()), phieu.kho_id)
+        if not sau_duyet:  # duyệt xong thì không xét lại: đã kiểm lúc gửi duyệt
+            self._chan_thieu_cach_giao(phieu)
         self.repo.khoa_khach(phieu.customer_id)
         self.repo.khoa_kho(phieu.kho_id)
         # Rời "chờ duyệt" TRƯỚC khi đếm, không thì phiếu tự giữ hàng của chính mình.
@@ -662,6 +685,11 @@ class PhieuGiaoHangService:
             "bien_so_xe", "ghi_chu", "in_khong_tien", "trang_thai", "ly_do_huy", "nguoi_lap_id", "ban_sua")}
         ra.update(khach_ten=self._ten_khach(p.customer_id), kho_ten=getattr(kho, "ten", None),
                   nguoi_lap_ten=getattr(lap, "name", None), dong=dong)
+        if not tat(GIAO_HANG_HP):
+            # Cước là tiền công ty chi: ô Xem của Phiếu chi, hoặc chính người lập phiếu đã gõ số đó.
+            ra["cach_giao"] = cach_giao.cua_phieu(
+                self.db, p.id, xem_tien=p.nguoi_lap_id == actor.id or AuthorizationService(
+                    RoleRepository(self.db)).can(actor, "phieu_chi", "read"))
         if gia:
             ra["tam_tinh"] = tong
         from ..duyet import may

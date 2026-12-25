@@ -2,6 +2,7 @@
  *  rê chuột hay bấm thấy đủ, mỗi số đơn bấm được. Không có Xem tiền thì không có cột tiền. */
 import { useState, type ReactNode } from "react";
 
+import { NHAN_CACH_GIAO } from "../../../api/giaoHangHp";
 import type { DonCuaPhieuGiao, PhieuGiaoDong } from "../../../api/phieuGiaoHang";
 import { EmptyRow } from "../../../components/EmptyState";
 import {
@@ -23,6 +24,8 @@ export interface CotPGH extends CotLuoi {
   n?: boolean;
   /** Cột tiền: ẩn với người không có Xem tiền. */
   tien?: boolean;
+  /** Chỉ bản cài Hà Phương. */
+  hp?: boolean;
   /** Khoá sắp ở máy chủ. */
   sx?: string;
 }
@@ -35,6 +38,8 @@ export const COT_PGH: CotPGH[] = [
   { key: "ngay_giao", label: "Ngày giao", w: 104, sx: "ngay_giao" },
   { key: "kho", label: "Kho xuất", w: 132 },
   { key: "don", label: "Đơn bán", w: 164 },
+  { key: "cach_giao", label: "Cách giao", w: 132, hp: true },
+  { key: "nguoi_giao", label: "Người giao", w: 120, hp: true },
   { key: "nguoi_lap", label: "Người lập", w: 92 },
 ];
 
@@ -90,6 +95,10 @@ function O({ cot, p, onMoDon }: { cot: string; p: PhieuGiaoDong; onMoDon?: MoDon
       return <td title={p.kho_ten ?? undefined}>{p.kho_ten}</td>;
     case "don":
       return <td><DonCuaPhieu orders={p.orders} onMoDon={onMoDon} /></td>;
+    case "cach_giao":
+      return <td>{p.cach_giao ? NHAN_CACH_GIAO[p.cach_giao] : ""}</td>;
+    case "nguoi_giao":
+      return <td title={p.nguoi_giao_ten ?? undefined}>{p.nguoi_giao_ten}</td>;
     case "nguoi_lap":
       return <td title={p.nguoi_lap_ten ?? undefined}>{p.nguoi_lap_ten}</td>;
     default:
