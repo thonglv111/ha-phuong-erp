@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..db import nho_trong_luot_doc
 from ..models.bai_ghep import BaiGhep, BaiGhepThanhVien
 from ..models.customer import Customer
-from ..models.lsx import TT_DA_XUONG_XUONG
+from ..models.lsx import TT_CHO_BO_SUNG, TT_NHAP
 from ..models.lsx import (
     LOAI_MOI, TRANG_THAI_LSX, TRANG_THAI_SUA_DUOC, TT_CHO_BO_SUNG, TT_NHAP, Lsx, LsxCongDoan,
     LsxCongDoanPhuThuoc, LsxCongDoanVatTu,
@@ -607,14 +607,14 @@ class LsxRepository:
             .order_by(OrderLine.id)
         ).all()]
 
-    def lenh_chua_xuong_cua_don(self, order_ids) -> list[Lsx]:
-        """Lệnh sản xuất mới chưa xuống xưởng của đơn còn hiệu lực — phần còn phải lo của khâu lập lệnh."""
+    def lenh_chua_san_sang_cua_don(self, order_ids) -> list[Lsx]:
+        """Lệnh sản xuất mới chưa Sẵn sàng của đơn còn hiệu lực — phần còn phải lo của khâu lập lệnh."""
         if not order_ids:
             return []
         return list(self.db.execute(
             select(Lsx).join(Order, Order.id == Lsx.order_id)
             .where(Lsx.order_id.in_(set(order_ids)), Lsx.loai == LOAI_MOI,
-                   Lsx.trang_thai.not_in(TT_DA_XUONG_XUONG), Order.status == STATUS_ORDERED)
+                   Lsx.trang_thai.in_((TT_NHAP, TT_CHO_BO_SUNG)), Order.status == STATUS_ORDERED)
             .order_by(Lsx.order_line_id)
         ).scalars())
 

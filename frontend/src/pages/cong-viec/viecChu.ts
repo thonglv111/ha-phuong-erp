@@ -1,4 +1,5 @@
 // Chữ và phép tính của hai bảng việc, theo `work/model.ts` của qt-mold.
+import { money } from "../../utils/format";
 import type { TheViec } from "../../api/phanViec";
 import { moDeLam, moNguon, type ChoToi } from "../../components/phan-viec/lamViec";
 import { gio, ngayNgan } from "../hop-thu/chu";
@@ -62,6 +63,11 @@ export function chuHang(v: TheViec): { ten: string; sl: string; da: string; con:
   const dau = s.goods[0] ?? "";
   const ten = s.goodsCount > 1 ? `${dau} và ${s.goodsCount - 1} món nữa` : dau;
   // Khâu đếm theo dòng: tên đã nói "và n món nữa", nhắc số dòng là nói hai lần.
+  // Khâu tiền: người thu chi cần biết còn bao nhiêu; không có ô xem tiền thì máy chủ không trả `amount`.
+  if (v.step === "lap_phieu_thu" || v.step === "lap_phieu_chi") {
+    const chu = v.step === "lap_phieu_chi" ? "Còn chi" : s.depositOnly ? "Còn thu cọc" : "Còn thu";
+    return { ten, sl: s.amount ? `${chu} ${money(s.amount)}` : "", da: "", con: "" };
+  }
   const coSo = s.left !== null && !!s.uom && s.uom !== "dòng";
   if (coSo && (s.done ?? 0) > 0) {
     return { ten, sl: "", da: `Đã làm ${soVN(s.done)} ${s.uom}`, con: `Còn ${soVN(s.left)} ${s.uom}` };

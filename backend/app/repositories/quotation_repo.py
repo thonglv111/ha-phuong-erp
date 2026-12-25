@@ -223,6 +223,12 @@ class QuotationRepository:
         )
         self.db.commit()
 
+    def id_trong_pham_vi(self, ids, *, scope: str, actor) -> set[int]:
+        """Bản theo lô của `can_access`."""
+        q = select(Quote.id).where(Quote.id.in_(ids))
+        dk = self._dk_pham_vi(scope=scope, actor=actor)
+        return set(self.db.scalars(q if dk is None else q.where(dk)))
+
     def can_access(self, *, quote: Quote, scope: str, actor) -> bool:
         if scope == SCOPE_ALL:
             return True

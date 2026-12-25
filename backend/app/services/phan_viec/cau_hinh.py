@@ -104,6 +104,8 @@ def nguoi_nhan(db: Session) -> dict:
                 canh_bao.append("assigneeGone")
             if n.vai_id not in du_o[loai]:
                 canh_bao.append(k.canh_bao_vai)
+            if k.vai_can_xem and any(n.vai_id not in repo.vai_co_o(m, "read") for m in k.vai_can_xem()):
+                canh_bao.append(k.canh_bao_xem)
         modules.append({
             "type": loai, "source": k.loai_nguon, "title": k.ten, "module": k.module_dich,
             "version": n.so_ban if n else 0,

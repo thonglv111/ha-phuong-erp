@@ -20,6 +20,7 @@ const CANH_BAO: Record<CanhBaoNhan, string> = {
   noHead: "Phòng của vai này chưa có trưởng phòng nên người quản lý quy trình đang chia việc. Đặt trưởng phòng ở Phòng ban.",
   assigneeGone: "Người luôn nhận không còn giữ vai này. Chọn lại người nhận.",
   cannotCreate: "Vai này chưa có quyền lập chứng từ. Bật quyền Thêm ở Phòng ban, tab Vai trò & Quyền.",
+  cannotSeeOrder: "Vai này chưa xem được Đơn hàng bán nên không lập được phiếu thu cọc. Bật quyền Xem Đơn hàng bán ở Phòng ban, tab Vai trò & Quyền.",
   cannotDoOrder: "Vai này chưa đủ quyền làm lệnh. Bật quyền Xem, Thêm và Sửa của Lệnh sản xuất ở Phòng ban, tab Vai trò & Quyền.",
 };
 

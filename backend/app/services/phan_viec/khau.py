@@ -72,6 +72,13 @@ class Khau:
     #: Vai được chọn nhận việc phải có đủ các ô này, thiếu thì tab Phân việc cảnh báo bằng mã `canh_bao_vai`.
     quyen_vai: tuple[str, ...] = ("create",)
     canh_bao_vai: str = "cannotCreate"
+    #: `(db, người, quyền, việc) -> {id việc: ô còn thiếu}`: cửa lưu đòi thêm thứ tùy chính chứng từ nguồn.
+    thieu_them: Callable[[Session, object, object, Sequence[PhanViec]], dict[int, list[str]]] | None = None
+    #: `() -> module vai nhận phải Xem được` để làm trọn việc; thiếu thì cảnh báo mã `canh_bao_xem`.
+    vai_can_xem: Callable[[], tuple[str, ...]] | None = None
+    canh_bao_xem: str = ""
+    #: `(db, id nguồn) -> id còn mỗi phần cọc`, để thẻ việc nói "Còn thu cọc".
+    chi_con_coc: Callable[[Session, Sequence[int]], set[int]] | None = None
 
 
 def _theo_dong(ids: Sequence[int], dong: dict[int, dict[int, float]], tien: dict[int, int] | None = None,
@@ -88,7 +95,7 @@ def _bao_gia(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
 
 
 def _lenh_sx(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
-    """Dòng đơn chưa có lệnh (điều kiện của `/api/lsx/chua-co-lenh`) hoặc có lệnh chưa xuống xưởng. Chốt đơn
+    """Dòng đơn chưa có lệnh (điều kiện của `/api/lsx/chua-co-lenh`) hoặc có lệnh chưa Sẵn sàng. Chốt đơn
     đủ cọc thì lệnh Nháp tự sinh, nên đo riêng "chưa có lệnh" là việc đóng ngay lúc mở."""
     from ...repositories.lsx_repo import LsxRepository
 
@@ -98,7 +105,7 @@ def _lenh_sx(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     dong_ids = [ln.id for o in don for ln in o.lines]
     for order_id, line_id in repo.dong_don_trong_pham_vi(dong_ids, owner_ids=None):
         ra.setdefault(order_id, {})[line_id] = 1
-    for x in repo.lenh_chua_xuong_cua_don(ids):
+    for x in repo.lenh_chua_san_sang_cua_don(ids):
         ra.setdefault(x.order_id, {})[x.order_line_id] = 1
     da = {o.id: {ln.id: 1 for ln in o.lines if ln.id not in ra.get(o.id, {})}
           for o in don if o.status == STATUS_ORDERED}
@@ -106,11 +113,11 @@ def _lenh_sx(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
 
 
 def _nguoi_lam_lenh(db: Session, ids: Sequence[int]) -> dict[int, dict[int, int | None]]:
-    """Người phụ trách của lệnh chưa xuống xưởng (màn Lệnh sản xuất, nút Giao), theo dòng đơn."""
+    """Người phụ trách của lệnh chưa Sẵn sàng (màn Lệnh sản xuất, nút Giao), theo dòng đơn."""
     from ...repositories.lsx_repo import LsxRepository
 
     ra: dict[int, dict[int, int | None]] = {}
-    for x in LsxRepository(db).lenh_chua_xuong_cua_don(ids):
+    for x in LsxRepository(db).lenh_chua_san_sang_cua_don(ids):
         ra.setdefault(x.order_id, {})[x.order_line_id] = x.nguoi_phu_trach_id
     return ra
 
@@ -126,7 +133,7 @@ def _ghi_nguoi_lam_lenh(db: Session, don_id: int, dong_ids: list[int] | None, ng
     from ..sequence_service import SequenceService
 
     repo = LsxRepository(db)
-    lsx_ids = [x.id for x in repo.lenh_chua_xuong_cua_don([don_id])
+    lsx_ids = [x.id for x in repo.lenh_chua_san_sang_cua_don([don_id])
                if dong_ids is None or x.order_line_id in dong_ids]
     if lsx_ids:
         LsxGiaoService(LsxService(db, repo, AuditLogRepository(db), SequenceService(
@@ -135,13 +142,13 @@ def _ghi_nguoi_lam_lenh(db: Session, don_id: int, dong_ids: list[int] | None, ng
 
 def _quyen_lam_lenh(db: Session, ds: Sequence[PhanViec]) -> dict[int, tuple[str, ...]]:
     """Còn dòng chưa có lệnh thì phải tạo được (nút tạo lệnh cho dòng đơn đòi Thêm và Giao lệnh); còn lệnh
-    chưa phát thì phải sửa được lệnh."""
+    chưa Sẵn sàng thì phải sửa được lệnh."""
     from ...repositories.lsx_repo import LsxRepository
 
     repo = LsxRepository(db)
     ids = sorted({v.nguon_id for v in ds})
     chua_xuong: dict[int, set[int]] = {}
-    for x in repo.lenh_chua_xuong_cua_don(ids):
+    for x in repo.lenh_chua_san_sang_cua_don(ids):
         chua_xuong.setdefault(x.order_id, set()).add(x.order_line_id)
     dong_ids = [ln.id for o in PhanViecRepository(db).don_ban(ids) for ln in o.lines]
     chua_co: dict[int, set[int]] = {}
@@ -300,6 +307,59 @@ def _phieu_thu(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     return _theo_tien(ids, tien)
 
 
+def _coc_va_hoa_don(db: Session, ids: Sequence[int]) -> tuple[set[int], set[int]]:
+    """`(đơn còn cọc, đơn còn nợ hóa đơn)`."""
+    from ...repositories.accounting_repo import AccountingRepository
+    from ..ban_hang_cho_thu_chi import coc_cho_thu, hoa_don_cho_thu
+
+    svc = SimpleNamespace(repo=AccountingRepository(db))
+    return ({r["order_id"] for r in coc_cho_thu(svc, list(ids))},
+            {r["order_id"] for r in hoa_don_cho_thu(svc, list(ids))})
+
+
+def _chi_con_coc(db: Session, ids: Sequence[int]) -> set[int]:
+    coc, no = _coc_va_hoa_don(db, ids)
+    return coc - no
+
+
+def _thieu_xem_don(db: Session, user, authz, ds: Sequence[PhanViec]) -> dict[int, list[str]]:
+    """Cửa thu cọc (`POST /orders/{id}/deposit-receipts`) còn đọc phạm vi Đơn hàng bán trên chính đơn đó."""
+    from ...models.order import SOURCE_THUONG_MAI
+    from ...repositories.order_repo import OrderRepository
+    from ..quyen_loai_chung_tu import DON_SAN_XUAT, DON_THUONG_MAI, tach_loai
+
+    coc, _no = _coc_va_hoa_don(db, [v.nguon_id for v in ds])
+    if not coc:
+        return {}
+    repo = OrderRepository(db)
+    nhom: dict[str, set[int]] = {}
+    for don_id, nguon in repo.loai_don(coc).items():
+        module = DON_THUONG_MAI if tach_loai() and nguon == SOURCE_THUONG_MAI else DON_SAN_XUAT
+        nhom.setdefault(module, set()).add(don_id)
+    cau: dict[int, str] = {}
+    for module, ids in nhom.items():
+        pham_vi = authz.scope_for(user, module)
+        ten = "Đơn thương mại" if module == DON_THUONG_MAI else "Đơn hàng bán"
+        for don_id in ids - repo.id_trong_pham_vi(ids, scope=pham_vi or "own", actor=user):
+            cau[don_id] = f"Xem {ten}" if pham_vi is None else f"Xem đơn này ở {ten}"
+    return {v.id: [cau[v.nguon_id]] for v in ds if v.nguon_id in cau}
+
+
+def _thieu_xem_bao_gia(db: Session, user, authz, ds: Sequence[PhanViec]) -> dict[int, list[str]]:
+    """Cửa `POST /api/orders` đọc phạm vi Đơn hàng bán trên chính báo giá."""
+    from ...repositories.quotation_repo import QuotationRepository
+
+    pham_vi = authz.scope_for(user, "don_hang_ban") or "own"
+    duoc = QuotationRepository(db).id_trong_pham_vi([v.nguon_id for v in ds], scope=pham_vi, actor=user)
+    return {v.id: ["xem báo giá này từ Đơn hàng bán"] for v in ds if v.nguon_id not in duoc}
+
+
+def _module_don() -> tuple[str, ...]:
+    from ..quyen_loai_chung_tu import DON_SAN_XUAT, DON_THUONG_MAI, tach_loai
+
+    return (DON_SAN_XUAT, DON_THUONG_MAI) if tach_loai() else (DON_SAN_XUAT,)
+
+
 def _phieu_chi(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     """`khoan_cho_chi`, hàm nuôi tab "Mua hàng chờ chi"."""
     from ...repositories.purchase_repo import PurchaseRequestRepository
@@ -314,9 +374,9 @@ def _phieu_chi(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
 
 KHAU: tuple[Khau, ...] = (
     Khau("lap_don_ban", "Lập đơn hàng bán", "bao_gia", "don_hang_ban", "don_hang_ban", _bao_gia,
-         khi="Khi khách đã đồng ý báo giá mà đơn chưa chốt", quyen_lap=("create",)),
+         khi="Khi khách đã đồng ý báo giá mà đơn chưa chốt", quyen_lap=("create",), thieu_them=_thieu_xem_bao_gia),
     Khau("lap_lenh_sx", "Lập lệnh sản xuất", "don_hang_ban", "lenh_san_xuat", "san_xuat", _lenh_sx,
-         khi="Khi đơn bán đã chuyển sang sản xuất còn dòng chưa có lệnh hoặc lệnh chưa phát xuống xưởng",
+         khi="Khi đơn bán đã chuyển sang sản xuất còn dòng chưa có lệnh hoặc lệnh chưa Sẵn sàng",
          tach_dong=True, nguoi_theo_dong=_nguoi_lam_lenh, ghi_nguoi=_ghi_nguoi_lam_lenh,
          xong_boi_nguoi_bam=True, bao_sau=True, quyen_lap=("read",), quyen_theo_viec=_quyen_lam_lenh,
          quyen_vai=("read", "create", "update"), canh_bao_vai="cannotDoOrder"),
@@ -339,6 +399,8 @@ KHAU: tuple[Khau, ...] = (
          khi="Khi yêu cầu kho đã duyệt còn hàng chưa nhập hoặc chưa xuất", quyen_lap=("read", "create")),
     Khau("lap_phieu_thu", "Lập phiếu thu", "don_hang_ban", "phieu_thu", "phieu_thu", _phieu_thu,
          khi="Khi đơn bán còn cọc chưa thu đủ hoặc hóa đơn chưa thu hết", co_tien=True,
+         thieu_them=_thieu_xem_don, vai_can_xem=_module_don, canh_bao_xem="cannotSeeOrder",
+         chi_con_coc=_chi_con_coc,
          quyen_lap=("read", "create")),
     Khau("lap_phieu_chi", "Lập phiếu chi", "don_mua_hang", "phieu_chi", "phieu_chi", _phieu_chi,
          khi="Khi đơn mua đã duyệt còn cọc hoặc đợt hàng chưa trả đủ", co_tien=True),

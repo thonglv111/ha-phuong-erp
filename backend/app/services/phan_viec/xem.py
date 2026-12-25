@@ -99,6 +99,11 @@ def _thieu_quyen(db: Session, user: User, authz: AuthorizationService,
         k = khau_theo_khoa(v.khau)
         ra[v.id] = [_TEN_O.get(q, q) for q in (*k.quyen_lap, *them.get(v.id, ()))
                     if not authz.can(user, k.module_dich, q)]
+    for khoa in {v.khau for v in ds}:
+        k = khau_theo_khoa(khoa)
+        if k.thieu_them:
+            for i, o in k.thieu_them(db, user, authz, [v for v in ds if v.khau == khoa]).items():
+                ra[i] += o
     return ra
 
 
@@ -115,6 +120,11 @@ def _the(db: Session, user: User, authz: AuthorizationService, ds: list[PhanViec
     ten = repo.ten_nguoi(sorted({i for v in ds for i in (v.nguoi_id, v.nguoi_giao_id, v.nguoi_xong_id)
                                  if i is not None}))
     thieu = _thieu_quyen(db, user, authz, ds)
+    chi_coc: dict[str, set[int]] = {}
+    for khoa in {v.khau for v in ds}:
+        k = khau_theo_khoa(khoa)
+        if k.chi_con_coc:
+            chi_coc[khoa] = k.chi_con_coc(db, [v.nguon_id for v in ds if v.khau == khoa])
     vai = repo.ten_vai(sorted({v.vai_id for v in ds if v.vai_id is not None}))
     luc = datetime.now(timezone.utc)
     # Yêu cầu kho: nút làm phải nói nhập hay xuất.
@@ -164,6 +174,7 @@ def _the(db: Session, user: User, authz: AuthorizationService, ds: list[PhanViec
                 "done": da, "left": con, "uom": None if dong_so is None else dong_so.don_vi,
                 "drafts": [{"type": v.loai_dich, "id": i, "number": s} for i, s in phieu.items()],
                 "amount": dong_so.tien if duoc_tien and dong_so is not None else None,
+                "depositOnly": duoc_tien and v.nguon_id in chi_coc.get(v.khau, ()),
             },
         })
     return ra

@@ -298,6 +298,15 @@ class OrderRepository:
             return owner.department_id in dept_subtree_ids(self.db, actor.department_id)
         raise ValueError(f"Unknown scope: {scope!r}")
 
+    def loai_don(self, ids) -> dict[int, str]:
+        return dict(self.db.execute(select(Order.id, Order.source_type).where(Order.id.in_(ids))).all())
+
+    def id_trong_pham_vi(self, ids, *, scope: str, actor) -> set[int]:
+        """Bản theo lô của `can_access`."""
+        q = select(Order.id).where(Order.id.in_(ids))
+        dk = self._scope_condition(scope=scope, actor=actor)
+        return set(self.db.scalars(q if dk is None else q.where(dk)))
+
     def dieu_kien_pham_vi(self, *, scope: str, actor):
         """Điều kiện WHERE trên `Order` của một phạm vi (None = thấy hết), cho truy vấn ở bảng khác."""
         return self._scope_condition(scope=scope, actor=actor)
