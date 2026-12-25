@@ -1,7 +1,7 @@
 /** Màn PHIẾU GIAO HÀNG (docs/superpowers/specs/2026-12-24-phieu-giao-hang-design.md): tiêu đề → bốn tab có
  *  số và nút Đã hủy → ô tìm, thanh lọc chung, Cột, Xuất Excel → lưới đặc (điện thoại: mỗi phiếu một thẻ).
  *  Bấm dòng mở ngăn xem phiếu. Lọc, đếm, phân trang ở máy chủ. */
-import { Download, EyeOff } from "lucide-react";
+import { Download, EyeOff, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ApiError } from "../../../api/client";
@@ -9,6 +9,7 @@ import { phieuGiaoHangApi, type PhieuGiaoBoLoc, type PhieuGiaoDs } from "../../.
 import { useCan } from "../../../auth/permissions";
 import { useAuth } from "../../../auth/useAuth";
 import type { NavigateFn } from "../../../components/AppShell";
+import { Button } from "../../../components/Button";
 import { ChonCot, LocNhanhTrangThai, OTim, useCauHinhLuoi } from "../../../components/LuoiDs";
 import { useLaDienThoai } from "../../../utils/dienThoai";
 import { useKyKeToan } from "../../ke-toan/shared/kyKeToan";
@@ -19,6 +20,7 @@ import { BangPhieu, COT_PGH } from "./BangPhieu";
 import {
   LOC_TRONG, MAN, MOC, NHAN_TAB, dieuKienPhieu, locLenUrl, locTuUrl, soDieuKien, thamSoLoc, type LocPhieuGiao,
 } from "./loc";
+import { NganLapPhieu } from "./NganLapPhieu";
 import { NganPhieu } from "./NganPhieu";
 import { useMoDon } from "./moDon";
 import { TheDienThoai } from "./TheDienThoai";
@@ -48,6 +50,8 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0 }: { navigate?: Navi
   const [loiXuat, setLoiXuat] = useState<string | null>(null);
   const [dangXuat, setDangXuat] = useState(false);
   const [mo, setMo] = useState<number | null>(null);
+  // Ngăn lập phiếu: `id` null là phiếu mới, có số là sửa phiếu Nháp hoặc Bị trả lại.
+  const [lap, setLap] = useState<{ id: number | null } | null>(null);
   // Phiếu đã tick để xuất. Giữ qua các trang; đổi bộ lọc thì bỏ, không để phiếu đang khuất còn được tick.
   const [chon, setChon] = useState<ReadonlySet<number>>(new Set());
   const khoaLoc = JSON.stringify([loc.tab, loc.da_huy, loc.khach, loc.kho, loc.lap, loc.tt, timTre, ky]);
@@ -157,6 +161,13 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0 }: { navigate?: Navi
     <main className="kt-trang lds pgh-trang">
       <header className="lds-dau">
         <h1 className="lds-dau__ten">Phiếu giao hàng</h1>
+        {can("phieu_giao_hang", "create") && (
+          <span className="lds-dau__nut">
+            <Button variant="accent" onClick={() => setLap({ id: null })}>
+              <Plus size={15} aria-hidden="true" /> Phiếu mới
+            </Button>
+          </span>
+        )}
       </header>
 
       <div className="pgh-tab">
@@ -192,7 +203,20 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0 }: { navigate?: Navi
 
       {mo != null && (
         <NganPhieu key={mo} id={mo} eventTick={eventTick} navigate={navigate} len={len} xuong={xuong}
-          onDong={() => setMo(null)} onDoi={load} />
+          onDong={() => setMo(null)} onDoi={load}
+          onSua={(id) => {
+            setMo(null);
+            setLap({ id });
+          }} />
+      )}
+      {lap && (
+        <NganLapPhieu id={lap.id} navigate={navigate} onDong={() => setLap(null)}
+          onXong={(id) => {
+            setLap(null);
+            setMo(id);
+            load();
+            taiBoLoc();
+          }} />
       )}
     </main>
   );

@@ -172,6 +172,11 @@ def bo_loc(doc: Doc, authz: Authz, user: Reader) -> dict:
     return doc.bo_loc(actor=user, scope=_scope(authz, user))
 
 
+@router.get("/kho-xuat")
+def kho_xuat(svc: Service, user: Reader) -> dict:
+    return svc.kho_xuat()
+
+
 @router.get("/don-lay-duoc")
 def don_lay_duoc(svc: Service, authz: Authz, user: Reader, khach_id: int | None = None,
                  q: str | None = Query(None, max_length=100), trang: int = Query(1, ge=1)) -> dict:

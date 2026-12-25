@@ -5,13 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { dsMau } from "./mauPhieuGiao";
 
-const goi = vi.hoisted(() => ({ danhSach: vi.fn(), boLoc: vi.fn(), excel: vi.fn() }));
-const quyen = vi.hoisted(() => ({ tien: true }));
+const goi = vi.hoisted(() => ({ danhSach: vi.fn(), boLoc: vi.fn(), excel: vi.fn(), khoXuat: vi.fn() }));
+const quyen = vi.hoisted(() => ({ tien: true, lap: true }));
 
 vi.mock("../../../auth/useAuth", () => ({ useAuth: () => ({ token: "token-test", user: { id: 2 } }) }));
 vi.mock("../../../auth/permissions", async (goc) => ({
   ...(await goc<typeof import("../../../auth/permissions")>()),
-  useCan: () => (_m: string, viec: string) => viec !== "view_cost" || quyen.tien,
+  useCan: () => (_m: string, viec: string) => (viec !== "view_cost" || quyen.tien) && (viec !== "create" || quyen.lap),
 }));
 vi.mock("../../../api/phieuGiaoHang", () => ({ phieuGiaoHangApi: goi }));
 
@@ -23,6 +23,8 @@ const giaDienThoai = (dung: boolean) => vi.stubGlobal("matchMedia", (q: string) 
 
 beforeEach(() => {
   quyen.tien = true;
+  quyen.lap = true;
+  goi.khoXuat.mockReset().mockResolvedValue({ san_xuat: [], thuong_mai: [] });
   goi.danhSach.mockReset().mockImplementation(async () => dsMau(quyen.tien));
   goi.boLoc.mockReset().mockResolvedValue({ khach: [], kho: [], nguoi_lap: [] });
 });
@@ -77,6 +79,16 @@ describe("PhieuGiaoHangPage", () => {
       expect(ten.textContent).not.toBe("");
       unmount();
     }
+  });
+
+  it("nút Phiếu mới chỉ người có ô Lập phiếu thấy, bấm thì mở ngăn lập", async () => {
+    const { unmount } = render(<PhieuGiaoHangPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Phiếu mới" }));
+    expect(screen.getByRole("dialog", { name: "Phiếu giao mới" })).toBeInTheDocument();
+    unmount();
+    quyen.lap = false;
+    render(<PhieuGiaoHangPage />);
+    expect(screen.queryByRole("button", { name: "Phiếu mới" })).not.toBeInTheDocument();
   });
 
   it("không có Xem tiền thì không có cột tiền nào", async () => {

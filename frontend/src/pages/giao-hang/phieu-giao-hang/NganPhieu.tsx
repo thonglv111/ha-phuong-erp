@@ -1,7 +1,7 @@
 /** Ngăn XEM PHIẾU giao hàng (chỉ đọc), vỏ chung `NganPhai`: đầu ngăn số + trạng thái + In phiếu + Lập hóa
  *  đơn; cột trái khách và thông tin giao; cột phải ba tab Hàng giao, Sổ kho, Nhật ký.
  *  Nút chính là việc làm tiếp mà người xem có quyền. Không có nút nào chưa có màn. */
-import { FilePlus2, Phone, Printer } from "lucide-react";
+import { FilePlus2, Pencil, Phone, Printer } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError } from "../../../api/client";
@@ -33,7 +33,7 @@ import "./phieu-giao.css";
 const CON_GHI_DUOC = ["xuat_mot_phan", "cho_hoa_don", "hoa_don_mot_phan"];
 
 export function NganPhieu({
-  id, eventTick, navigate, len, xuong, onDong, onDoi,
+  id, eventTick, navigate, len, xuong, onDong, onDoi, onSua,
 }: {
   id: number;
   eventTick: number;
@@ -43,6 +43,8 @@ export function NganPhieu({
   onDong: () => void;
   /** Phiếu vừa đổi từ trong ngăn (ghi hóa đơn) — trang nạp lại bảng và số trên tab. */
   onDoi: () => void;
+  /** Mở lại màn lập để sửa phiếu Nháp hoặc Bị trả lại. */
+  onSua?: (id: number) => void;
 }) {
   const { token } = useAuth();
   const can = useCan();
@@ -96,6 +98,7 @@ export function NganPhieu({
   const inDuoc = !!p && p.dong.some((d) => d.so_xuat > 0);
   const lapHd = !!p && can("hoa_don_ban", "create") && CON_GHI_DUOC.includes(p.trang_thai_hien)
     && p.orders.some((o) => !o.chua_ghi_duoc_vi);
+  const suaDuoc = !!p && !!onSua && can("phieu_giao_hang", "update") && ["nhap", "bi_tra_lai"].includes(p.trang_thai);
   const xemKho = can("kho", "read");
 
   return (
@@ -106,8 +109,13 @@ export function NganPhieu({
         tieuDe={p?.ma ?? "Đang tải…"}
         the={p ? <TrangThaiPhieuGiao p={p} /> : undefined}
         // Không có nút thì phải là `undefined`: `false` vẫn dựng khung nút rỗng, chừa khoảng trống.
-        hanhDong={inDuoc || lapHd ? (
+        hanhDong={inDuoc || lapHd || suaDuoc ? (
           <>
+            {suaDuoc && (
+              <Button variant="accent" onClick={() => onSua!(id)}>
+                <Pencil size={15} aria-hidden="true" /> Sửa phiếu
+              </Button>
+            )}
             {inDuoc && (
               <Button variant={lapHd ? "secondary" : "accent"} onClick={() => setDangIn(true)}>
                 <Printer size={15} aria-hidden="true" /> In phiếu

@@ -97,6 +97,16 @@ class NguonPhieuKhoRepository:
             n.nguoi = dict(db.execute(select(User.id, User.name).where(User.id.in_(nguoi_ids))).all())
         return n
 
+    def don_theo_dong_phieu(self, ids) -> dict[int, str]:
+        """`{id dòng phiếu giao: số đơn}` — hai đơn cùng một món là hai dòng đề nghị, kho phải phân biệt được."""
+        ids = {int(i) for i in ids if i}
+        if not ids:
+            return {}
+        cau = (select(PhieuGiaoHangDong.id, Order.order_no)
+               .join(Order, Order.id == PhieuGiaoHangDong.order_id)
+               .where(PhieuGiaoHangDong.id.in_(ids)))
+        return dict(self.db.execute(cau).all())
+
     def giao_theo_phieu(self, ids) -> dict[int, tuple]:
         """Cùng hình với `giao_theo_chuyen`, cho đề nghị chung của phiếu giao hàng: mã phiếu đứng ở chỗ
         mã yêu cầu giao, các số đơn là một mảng."""

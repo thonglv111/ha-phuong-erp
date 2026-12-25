@@ -1,0 +1,132 @@
+/** Màn Phiếu mới: lấy từ nhiều đơn của một khách, tồn dùng chung, giao phần có, lưu nháp, xác nhận, quyền tiền. */
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const goi = vi.hoisted(() => ({
+  donLayDuoc: vi.fn(), hangCuaDon: vi.fn(), khoXuat: vi.fn(), chiTiet: vi.fn(),
+  lap: vi.fn(), sua: vi.fn(), xacNhan: vi.fn(),
+}));
+const quyen = vi.hoisted(() => ({ tien: true }));
+
+vi.mock("../../../auth/useAuth", () => ({ useAuth: () => ({ token: "token-test", user: { id: 2 } }) }));
+vi.mock("../../../auth/permissions", async (goc) => ({
+  ...(await goc<typeof import("../../../auth/permissions")>()),
+  useCan: () => (_m: string, viec: string) => viec !== "view_cost" || quyen.tien,
+}));
+vi.mock("../../../api/phieuGiaoHang", () => ({ phieuGiaoHangApi: goi }));
+
+import { ApiError } from "../../../api/client";
+import { NganLapPhieu } from "./NganLapPhieu";
+
+const don = (order_id: number, khach_id: number, khach_ten: string) => ({
+  order_id, order_no: `DH-${order_id}`, khach_id, khach_ten, po_khach: null, thuong_mai: false,
+  ngay_dat: "2026-12-01", ngay_hen: "2026-12-30", da_giao_pct: 0, khach_ma_so_thue: "0312", khach_dia_chi: "Lô C7",
+  dia_chi_giao: "99 Kho khách", nguoi_nhan: "Chị Lan", sdt_nguoi_nhan: "0900",
+});
+
+const hang = (order_id: number, con: number) => ({
+  order_id, order_no: `DH-${order_id}`, order_line_id: order_id * 10, ten: "Hộp chung", ma_hang: "TP-00001",
+  dvt: "hộp", con_phai_giao: con, giao_duoc: con, ton: 65, ton_khoa: "tp:5", ton_kha_dung: 65, he_so: 1,
+  ...(quyen.tien ? { don_gia: 1000 } : {}),
+});
+
+const onXong = vi.fn();
+const onDong = vi.fn();
+const mo = (id: number | null = null) => render(<NganLapPhieu id={id} onDong={onDong} onXong={onXong} />);
+
+async function layHaiDon() {
+  await userEvent.click(screen.getByRole("button", { name: "Lấy từ đơn bán" }));
+  await userEvent.click(await screen.findByRole("checkbox", { name: "Chọn đơn DH-1" }));
+  await userEvent.click(screen.getByRole("checkbox", { name: "Chọn đơn DH-2" }));
+  await userEvent.click(screen.getByRole("button", { name: "Lấy 2 đơn bán" }));
+  await screen.findByRole("textbox", { name: "Số lượng Hộp chung của DH-2" });
+}
+
+beforeEach(() => {
+  quyen.tien = true;
+  onXong.mockReset();
+  onDong.mockReset();
+  goi.khoXuat.mockReset().mockResolvedValue({ san_xuat: [{ id: 1, ten: "Kho thành phẩm" }], thuong_mai: [] });
+  goi.donLayDuoc.mockReset().mockResolvedValue({
+    items: [don(1, 7, "Đồng Tiến"), don(2, 7, "Đồng Tiến"), don(3, 8, "Khách khác")], total: 3, trang: 1,
+  });
+  goi.hangCuaDon.mockReset().mockImplementation(async (_t: string, ids: number[]) =>
+    ids.map((i) => hang(i, i === 1 ? 50 : 40)));
+  goi.lap.mockReset().mockResolvedValue({ id: 9, ma: "PGH0009", ban_sua: 1 });
+  goi.sua.mockReset().mockResolvedValue({ id: 9, ma: "PGH0009", ban_sua: 2 });
+  goi.xacNhan.mockReset().mockResolvedValue({ id: 9, ma: "PGH0009", ban_sua: 2 });
+});
+
+describe("NganLapPhieu", () => {
+  it("chọn một đơn thì đơn khách khác không tick được; hai đơn gộp chung số tồn và giao phần có", async () => {
+    mo();
+    await userEvent.click(screen.getByRole("button", { name: "Lấy từ đơn bán" }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Chọn đơn DH-1" }));
+    expect(screen.getByRole("checkbox", { name: "Chọn đơn DH-3" })).toBeDisabled();
+    expect(screen.getByText("Một phiếu chỉ giao cho một khách")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Chọn đơn DH-2" }));
+    await userEvent.click(screen.getByRole("button", { name: "Lấy 2 đơn bán" }));
+
+    expect(await screen.findByText("Hộp chung thiếu 25 hộp ở Kho thành phẩm.")).toBeInTheDocument();
+    expect(screen.getByText("2 mặt hàng")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xác nhận" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Giao 65, còn 25 giao sau" }));
+    expect(screen.getByRole("textbox", { name: "Số lượng Hộp chung của DH-1" })).toHaveValue("50");
+    expect(screen.getByRole("textbox", { name: "Số lượng Hộp chung của DH-2" })).toHaveValue("15");
+    expect(screen.queryByText(/thiếu 25/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xác nhận" })).toBeEnabled();
+  });
+
+  it("lưu nháp gửi đúng số từng đơn; bấm đúp chỉ gửi một lần", async () => {
+    mo();
+    await layHaiDon();
+    await userEvent.dblClick(screen.getByRole("button", { name: /Lưu nháp/ }));
+    await waitFor(() => expect(onXong).toHaveBeenCalledWith(9));
+    expect(goi.lap).toHaveBeenCalledTimes(1);
+    expect(goi.lap.mock.calls[0][1]).toMatchObject({
+      customer_id: 7, dia_chi: "99 Kho khách", nguoi_nhan: "Chị Lan",
+      dong: [{ order_id: 1, order_line_id: 10, so_luong: 50 }, { order_id: 2, order_line_id: 20, so_luong: 40 }],
+    });
+    expect(goi.xacNhan).not.toHaveBeenCalled();
+  });
+
+  it("xác nhận lỗi thì giữ màn, nói đã lưu nháp; bấm lại không lập thêm phiếu", async () => {
+    goi.xacNhan.mockRejectedValueOnce(new ApiError("Kho chỉ còn 65.", 400));
+    mo();
+    await layHaiDon();
+    await userEvent.click(screen.getByRole("button", { name: "Giao 65, còn 25 giao sau" }));
+    await userEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Đã lưu nháp PGH0009. Kho chỉ còn 65.");
+    await userEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
+    await waitFor(() => expect(onXong).toHaveBeenCalledWith(9));
+    expect(goi.lap).toHaveBeenCalledTimes(1);
+    expect(goi.sua).not.toHaveBeenCalled();
+    expect(goi.xacNhan).toHaveBeenLastCalledWith("token-test", 9, 1);
+  });
+
+  it("đã gõ thì Bỏ thay đổi hỏi lại", async () => {
+    mo();
+    await userEvent.type(screen.getByRole("textbox", { name: "Biển số xe" }), "61C");
+    await userEvent.click(screen.getByRole("button", { name: /Bỏ thay đổi/ }));
+    expect(screen.getByRole("dialog", { name: "Bỏ nội dung đang nhập?" })).toBeInTheDocument();
+    expect(onDong).not.toHaveBeenCalled();
+  });
+
+  it("không có Xem tiền thì không có cột tiền, không có tổng", async () => {
+    quyen.tien = false;
+    mo();
+    await layHaiDon();
+    const bang = screen.getByRole("table", { name: "Hàng giao" });
+    expect(within(bang).queryByText("Đơn giá")).not.toBeInTheDocument();
+    expect(within(bang).queryByText("Thành tiền")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tiền hàng/)).not.toBeInTheDocument();
+  });
+
+  it("tải phiếu nháp để sửa hỏng thì có câu lỗi và nút Thử lại", async () => {
+    goi.chiTiet.mockRejectedValue(new ApiError("Máy chủ bận.", 500));
+    mo(9);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Máy chủ bận.");
+    expect(screen.getByRole("button", { name: "Thử lại" })).toBeInTheDocument();
+  });
+});

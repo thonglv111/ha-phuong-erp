@@ -324,7 +324,9 @@ class OrderRepository:
             stmt = stmt.where(Order.customer_id == khach_id)
         if (q or "").strip():
             mau = f"%{q.strip()}%"
-            stmt = stmt.where(or_(Order.order_no.ilike(mau), Order.customer_po_no.ilike(mau)))
+            ten_khop = select(Customer.id).where(Customer.name.ilike(mau))
+            stmt = stmt.where(or_(Order.order_no.ilike(mau), Order.customer_po_no.ilike(mau),
+                                  Order.customer_id.in_(ten_khop)))
         return list(self.db.execute(stmt).scalars().all())
 
     def get_line(self, line_id: int) -> OrderLine | None:

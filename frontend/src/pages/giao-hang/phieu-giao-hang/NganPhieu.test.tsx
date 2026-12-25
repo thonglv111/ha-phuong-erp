@@ -61,6 +61,19 @@ describe("NganPhieu", () => {
     expect(screen.queryByText("Có hàng trả")).not.toBeInTheDocument();
   });
 
+  it("phiếu Nháp hoặc Bị trả lại có nút Sửa phiếu; phiếu đã gửi kho thì không", async () => {
+    const onSua = vi.fn();
+    goi.chiTiet.mockImplementation(async () => ({ ...chiTietMau(), trang_thai: "bi_tra_lai" }));
+    const { unmount } = render(<NganPhieu id={7} eventTick={0} onDong={() => {}} onDoi={() => {}} onSua={onSua} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Sửa phiếu" }));
+    expect(onSua).toHaveBeenCalledWith(7);
+    unmount();
+    goi.chiTiet.mockImplementation(async () => chiTietMau());
+    render(<NganPhieu id={7} eventTick={0} onDong={() => {}} onDoi={() => {}} onSua={onSua} />);
+    await screen.findByRole("tab", { name: /Hàng giao/ });
+    expect(screen.queryByRole("button", { name: "Sửa phiếu" })).not.toBeInTheDocument();
+  });
+
   it("không có Xem tiền: chỉ hai ô, không cột tiền, không dòng tổng", async () => {
     quyen.tien = false;
     quyen.lapHd = false;

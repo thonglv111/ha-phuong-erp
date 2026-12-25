@@ -80,13 +80,17 @@ class PhieuGiaoHangService:
         con = [o for o in orders if any(c_con > 0 for _dat, _da, c_con in so[o.id])]
         trang = max(1, int(trang or 1))
         cua_trang = con[(trang - 1) * _MOI_TRANG: trang * _MOI_TRANG]
-        khach = self.repo.ten_khach(o.customer_id for o in cua_trang)
+        khach = self.repo.khach_theo_id(o.customer_id for o in cua_trang)
         items = []
         for o in cua_trang:
             dat = sum(d for d, _da, _con in so[o.id])
             items.append({
                 "order_id": o.id, "order_no": o.order_no, "khach_id": o.customer_id,
-                "khach_ten": khach.get(o.customer_id), "po_khach": o.customer_po_no,
+                "khach_ten": getattr(khach.get(o.customer_id), "name", None), "po_khach": o.customer_po_no,
+                "khach_ma_so_thue": getattr(khach.get(o.customer_id), "tax_code", None),
+                "khach_dia_chi": getattr(khach.get(o.customer_id), "address", None),
+                "dia_chi_giao": o.delivery_address, "nguoi_nhan": o.delivery_contact_name,
+                "sdt_nguoi_nhan": o.delivery_contact_phone,
                 "thuong_mai": o.source_type == SOURCE_THUONG_MAI,
                 "ngay_dat": o.ordered_at or o.created_at, "ngay_hen": o.delivery_committed_date,
                 "da_giao_pct": round(100 * sum(da for _d, da, _con in so[o.id]) / dat) if dat else 0,
@@ -117,15 +121,25 @@ class PhieuGiaoHangService:
             cho[lid] = cho.get(lid, 0) + so
         return cho
 
+    def kho_xuat(self) -> dict:
+        """Kho chọn được trên phiếu: đơn sản xuất chỉ Kho thành phẩm, đơn thương mại là các kho thương mại."""
+        tp = id_kho_thanh_pham(self.db)
+        kho = self.db.get(KhoHang, tp) if tp is not None else None
+        return {"san_xuat": [{"id": kho.id, "ten": kho.ten}] if kho else [],
+                "thuong_mai": [{"id": i, "ten": ten} for i, ten in self.repo.kho_thuong_mai()]}
+
     def hang_cua_don(self, *, order_ids, actor, scope, kho_id=None, xem_tien=False) -> list[dict]:
         orders = [self._don_duoc_xem(i, actor=actor, scope=scope) for i in dict.fromkeys(order_ids)]
         for o in orders:
             self._chan_don_chua_giao_duoc(o)
         hang = self._hang(orders, kho_id=kho_id)
+        ma = self.repo.ma_mat_hang(h["hang_id"] for ds in hang.values() for h in ds)
         ra = []
         for o in orders:
             for h in hang[o.id]:
-                dong = {k: h[k] for k in ("order_line_id", "ten", "dvt", "con_phai_giao", "giao_duoc", "ton")}
+                dong = {k: h[k] for k in ("order_line_id", "ten", "dvt", "con_phai_giao", "giao_duoc", "ton",
+                                          "ton_khoa", "ton_kha_dung", "he_so")}
+                dong["ma_hang"] = ma.get(h["hang_id"])
                 dong.update(order_id=o.id, order_no=o.order_no)
                 if xem_tien:
                     dong["don_gia"] = _don_gia(h["cum"])
@@ -142,6 +156,9 @@ class PhieuGiaoHangService:
                 "cum": n["cum"], "order_line_id": n["cum"].dong_dau.id, "ten": n["cum"].ten,
                 "dvt": _dvt(n["cum"]), "dat": n["dat"], "da_giao": n["da_giao"],
                 "con_phai_giao": n["con_phai_giao"], "giao_duoc": n["giao_duoc"], "ton": n["ton_that"],
+                # Hai dòng cùng `ton_khoa` ăn chung một số tồn (đã trừ phần các yêu cầu giao đang giữ).
+                "hang_id": n["tp_id"], "ton_khoa": f"tp:{n['tp_id']}" if n["tp_id"] else None,
+                "ton_kha_dung": n["con_kho"], "he_so": 1,
             } for n in cac_cum]
         for o in orders:
             if o.source_type == SOURCE_THUONG_MAI:
@@ -162,7 +179,9 @@ class PhieuGiaoHangService:
             ra.append({"cum": c, "order_line_id": ln.id, "ten": c.ten, "dvt": _dvt(c),
                        "dat": int(ln.qty or 0), "da_giao": da_xuat.get(ln.id, 0),
                        "con_phai_giao": con, "giao_duoc": min(con, duoc),
-                       "ton": round(ton["ton"] / he_so, 3)})
+                       "ton": round(ton["ton"] / he_so, 3),
+                       "hang_id": int(ln.hang_thuong_mai_id), "ton_khoa": f"tm:{ln.hang_thuong_mai_id}",
+                       "ton_kha_dung": max(0.0, ton["ton"] - ton["giu"]), "he_so": he_so})
         return ra
 
     def _he_so_goc(self, order_line) -> float:

@@ -159,6 +159,8 @@ def _ten_map(db: Session, reqs) -> dict[str, dict[int, str]]:
             {getattr(r, "delivery_trip_id", None) for r in reqs}),
         "giao_phieu": NguonPhieuKhoRepository(db).giao_theo_phieu(
             {getattr(r, "phieu_giao_hang_id", None) for r in reqs}),
+        "giao_dong": NguonPhieuKhoRepository(db).don_theo_dong_phieu(
+            {getattr(ln, "phieu_giao_hang_dong_id", None) for r in reqs for ln in r.lines}),
         # Mặt hàng thành phẩm trên trang + id Kho thành phẩm: đề nghị có thành phẩm thì phiếu chỉ
         # lập ở kho đó (`kho_thanh_pham`) ⇒ `kho_bat_buoc_id`.
         "tp": hang_thanh_pham(db, {(ln.hang_loai, ln.hang_id) for r in reqs for ln in r.lines}),
@@ -361,6 +363,8 @@ def _serialize(req, *, db: Session, can_view_stock: bool, can_view_cost: bool,
     tp_set = ten_map.get("tp", set())
     for ln, ln_out in zip(req.lines, lines):
         ln_out.duoc_vuot = duoc_xuat_vuot(db, req, ln, thanh_pham=tp_set)
+        if getattr(ln, "phieu_giao_hang_dong_id", None):
+            ln_out.don_ban_ma = ten_map.get("giao_dong", {}).get(ln.phieu_giao_hang_dong_id)
     return StockRequestOut(
         id=req.id, ma=req.ma, loai=req.loai,
         duoc_xuat_vuot=any(x.duoc_vuot for x in lines),

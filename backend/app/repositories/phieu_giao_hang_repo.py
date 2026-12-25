@@ -13,6 +13,7 @@ from ..models.phieu_giao_hang import (
     PGH_BI_TRA_LAI, PGH_CHO_DUYET, PGH_NHAP, PhieuGiaoHang, PhieuGiaoHangDong,
 )
 from ..models.stock_request import REQ_CANCELLED, REQ_REJECTED, StockRequest, StockRequestLine
+from ..models.vat_lieu_kho import VatTuInAn
 from ..models.thuong_mai import (
     LXTM_CHO_XUAT, LuotXuatThuongMai, LuotXuatThuongMaiDong,
 )
@@ -48,6 +49,23 @@ class PhieuGiaoHangRepository:
         if not ids:
             return {}
         return dict(self.db.execute(select(Customer.id, Customer.name).where(Customer.id.in_(ids))).all())
+
+    def khach_theo_id(self, ids) -> dict[int, Customer]:
+        ids = {int(i) for i in ids if i is not None}
+        if not ids:
+            return {}
+        return {k.id: k for k in self.db.execute(select(Customer).where(Customer.id.in_(ids))).scalars()}
+
+    def ma_mat_hang(self, ids) -> dict[int, str]:
+        ids = {int(i) for i in ids if i is not None}
+        if not ids:
+            return {}
+        return dict(self.db.execute(select(VatTuInAn.id, VatTuInAn.ma).where(VatTuInAn.id.in_(ids))).all())
+
+    def kho_thuong_mai(self) -> list[tuple[int, str]]:
+        cau = (select(KhoHang.id, KhoHang.ten)
+               .where(KhoHang.la_kho_thuong_mai.is_(True), KhoHang.active.is_(True)).order_by(KhoHang.ten))
+        return [(i, ten) for i, ten in self.db.execute(cau).all()]
 
     def cap_ma(self) -> str:
         return DocumentSequenceRepository(self.db).cap_ma(
