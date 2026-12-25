@@ -21,7 +21,7 @@ export const TINH_TRANG_GUI: Record<string, { chu: string; mau: MauTT }> = {
 
 export const TINH_TRANG_XONG: Record<string, { chu: string; mau: MauTT }> = {
   approved: { chu: "Đã duyệt", mau: "la" },
-  rejected: { chu: "Từ chối, trả lại", mau: "do" },
+  rejected: { chu: "Từ chối hoặc trả lại", mau: "do" },
   transferred: { chu: "Đã chuyển", mau: "xam" },
   agreed: { chu: "Đã đồng ý", mau: "la" },
   disagreed: { chu: "Không đồng ý", mau: "cam" },

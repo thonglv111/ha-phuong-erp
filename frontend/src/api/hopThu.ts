@@ -100,6 +100,8 @@ export interface ChungTuCuaTin {
   number: string | null;
   open: { nav: string; params: Record<string, unknown> } | null;
   lines: { id: string; ten: string }[];
+  /** Các dòng chi tiết như ở ngăn người duyệt; trống khi không còn được xem chứng từ. */
+  facts?: { label: string; value: string; tone?: string | null }[];
 }
 
 /** Việc của mình đã đi tới đâu: ai quyết bước đó, duyệt hay trả, lúc nào. */

@@ -162,6 +162,9 @@ def test_dat_mua_theo_tung_mon(client):
     assert _mot("dat_mua", yc["id"]).trang_thai == VIEC_CHO  # còn món Kraft
     ncc2 = next(x for x in client.get("/api/suppliers", headers=h).json()["items"] if x["name"] == "NCC May Kraft")
     don2 = lap(ncc2["id"], yc["lines"][1]["id"], "Giấy Kraft", 200)
+    assert _mot("dat_mua", yc["id"]).trang_thai == VIEC_CHO  # còn đơn Nháp chưa gửi
+    for d in client.get("/api/purchase-requests", headers=h).json()["items"]:
+        assert client.post(f"/api/purchase-requests/{d['id']}/submit", headers=h).status_code == 200
     assert _mot("dat_mua", yc["id"]).trang_thai == VIEC_XONG
 
     r = client.post(f"/api/purchase-requests/{don2['id']}/cancel", json={"reason": "đổi ý"}, headers=h)

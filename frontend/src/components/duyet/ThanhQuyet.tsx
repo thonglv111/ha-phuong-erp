@@ -123,7 +123,7 @@ function Thanh({
     try {
       await duyetViecApi.lam(token, viec.taskId, hanhDong, than);
       // Những việc này kết thúc phần của mình: ẩn nút ngay, không đợi lượt đọc lại.
-      if (hanhDong === "reject" || hanhDong === "answer" || hanhDong === "transfer") ghiViecDaXong([viec.taskId]);
+      if (hanhDong === "reject" || hanhDong === "answer" || hanhDong === "transfer") ghiViecDaXong([viec.taskId], hanhDong);
       phatToast(xong, hanhDong === "reject" ? "info" : "ok");
       setYKien("");
       onThayDoi?.();

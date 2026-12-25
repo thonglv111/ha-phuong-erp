@@ -96,6 +96,9 @@ let dangCho: ReadonlySet<string> = new Set();
 /** Máy chủ đã nhận quyết định mà màn có thể chưa đọc lại. Việc đã quyết thì không bao giờ chờ lại, nên giữ
  *  luôn: nút không hiện lại trong lúc lượt đọc còn treo. */
 let daXong: ReadonlySet<string> = new Set();
+/** Việc đã quyết khác Duyệt được quyết kiểu gì, để dòng nói đúng ngay. Không có ở đây là Duyệt. */
+export type KieuQuyet = "reject" | "answer" | "transfer";
+let ketCuc: ReadonlyMap<string, KieuQuyet> = new Map();
 /** `dangCho` cộng `daXong`: những việc không được mời quyết nữa. */
 let daBam: ReadonlySet<string> = new Set();
 /** Các nhóm còn hoàn tác được, cho thông báo. */
@@ -121,7 +124,8 @@ function doiDangCho(them: readonly string[], bo: readonly string[]) {
 }
 
 /** Máy chủ đã nhận một quyết định (kể cả từ chối, chuyển): ẩn nút của việc đó cho tới khi màn đọc lại. */
-export function ghiViecDaXong(ids: readonly string[]) {
+export function ghiViecDaXong(ids: readonly string[], kieu: KieuQuyet) {
+  ketCuc = new Map([...ketCuc, ...ids.map((i) => [i, kieu] as const)]);
   daXong = new Set([...daXong, ...ids]);
   daBam = new Set([...dangCho, ...daXong]);
   bao();
@@ -329,6 +333,9 @@ const dangKy = (f: () => void) => {
 };
 
 /** Mã các việc đã bấm quyết: đang chờ gửi, hoặc máy chủ đã nhận mà màn có thể chưa đọc lại. */
+export function useKieuQuyet() {
+  return useSyncExternalStore(dangKy, () => ketCuc);
+}
 export function useDangChoDuyet(): ReadonlySet<string> {
   return useSyncExternalStore(dangKy, () => daBam);
 }

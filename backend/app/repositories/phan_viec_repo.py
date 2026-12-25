@@ -20,7 +20,7 @@ from ..models.department import Department
 from ..models.order import STATUS_DRAFT, STATUS_ORDERED, Order, OrderLine
 from ..models.phan_viec import PhanViec, PhanViecDoLai, PhanViecKhau, PhanViecKhauBan, PhanViecNhan, PhanViecSo
 from ..models.purchase import (
-    DPR_DONE, DPR_IN_PURCHASE, DPR_OPEN, PR_APPROVED, PR_CANCELLED, PR_PARTIALLY_RECEIVED, PR_PURCHASED,
+    DPR_DONE, DPR_IN_PURCHASE, DPR_OPEN, DPR_PENDING_APPROVAL, PR_APPROVED, PR_CANCELLED, PR_PARTIALLY_RECEIVED, PR_PURCHASED,
     PR_DRAFT, PR_PENDING, PR_RECEIVED, PR_REJECTED, DepartmentPurchaseRequest, DepartmentPurchaseRequestLine, PurchaseDelivery, PurchaseDeliveryLine,
     PurchaseRequest, PurchaseRequestLine, Supplier,
 )
@@ -37,7 +37,7 @@ _NGUON = {
     "bao_gia": (Quote.id, Quote.quote_number, Quote.status, (STATUS_ACCEPTED, STATUS_CONVERTED_TO_ORDER)),
     "don_hang_ban": (Order.id, Order.order_no, Order.status, (STATUS_ORDERED,)),
     "yeu_cau_mua_hang": (DepartmentPurchaseRequest.id, DepartmentPurchaseRequest.code,
-                         DepartmentPurchaseRequest.status, (DPR_OPEN, DPR_IN_PURCHASE, DPR_DONE)),
+                         DepartmentPurchaseRequest.status, (DPR_OPEN, DPR_PENDING_APPROVAL, DPR_IN_PURCHASE, DPR_DONE)),
     "don_mua_hang": (PurchaseRequest.id, PurchaseRequest.code, PurchaseRequest.status,
                      (PR_APPROVED, PR_PURCHASED, PR_PARTIALLY_RECEIVED, PR_RECEIVED)),
     "yeu_cau_kho": (StockRequest.id, StockRequest.ma, StockRequest.trang_thai,
@@ -50,7 +50,7 @@ _DO_DANG = {
     "bao_gia": (Quote.id, Quote.status, (STATUS_ACCEPTED,)),
     "don_hang_ban": (Order.id, Order.status, (STATUS_ORDERED,)),
     "yeu_cau_mua_hang": (DepartmentPurchaseRequest.id, DepartmentPurchaseRequest.status,
-                         (DPR_OPEN, DPR_IN_PURCHASE)),
+                         (DPR_OPEN, DPR_PENDING_APPROVAL, DPR_IN_PURCHASE)),
     "don_mua_hang": (PurchaseRequest.id, PurchaseRequest.status,
                      (PR_APPROVED, PR_PURCHASED, PR_PARTIALLY_RECEIVED, PR_RECEIVED)),
     "yeu_cau_kho": (StockRequest.id, StockRequest.trang_thai, tuple(REQUEST_FULFILLABLE)),
@@ -331,7 +331,7 @@ class PhanViecRepository:
                  .join(PurchaseRequestLine, PurchaseRequestLine.department_request_line_id == d.id)
                  .join(PurchaseRequest, PurchaseRequest.id == PurchaseRequestLine.purchase_request_id)
                  .where(d.department_request_id.in_(nguon_ids),
-                        PurchaseRequest.status.in_((PR_DRAFT, PR_PENDING, PR_REJECTED)))
+                        PurchaseRequest.status.in_((PR_DRAFT, PR_REJECTED)))
                  .order_by(PurchaseRequest.id.desc()))
         elif loai_dich == "phieu_kho":
             q = (select(StockVoucher.request_id, khong_dong, StockVoucher.id, StockVoucher.ma)

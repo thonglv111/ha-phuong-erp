@@ -39,6 +39,19 @@ describe("chuHang · khâu đếm theo dòng", () => {
   });
 });
 
+describe("chuHang · đơn mua chưa gửi", () => {
+  const the = (so: string[]) => ({
+    step: "dat_mua",
+    summary: { goods: ["Giấy Duplex"], goodsCount: 1, left: 500, done: 0, uom: "tờ", toSubmit: true,
+      drafts: so.map((number, id) => ({ type: "don_mua_hang", id, number })) },
+  }) as unknown as TheViec;
+
+  it("nói còn gửi duyệt đơn nào", () => {
+    expect(chuHang(the(["PMH-1"]))).toEqual({ ten: "Giấy Duplex", sl: "Còn gửi duyệt PMH-1", da: "", con: "" });
+    expect(chuHang(the(["PMH-2", "PMH-1", "PMH-0"])).sl).toBe("Còn gửi duyệt PMH-2 và 2 đơn nữa");
+  });
+});
+
 describe("chuThieuQuyen", () => {
   it("nói đúng ô còn thiếu", () => {
     expect(chuThieuQuyen(["Sửa ở Lệnh sản xuất"])).toBe("Bạn chưa làm được vì thiếu quyền Sửa ở Lệnh sản xuất");

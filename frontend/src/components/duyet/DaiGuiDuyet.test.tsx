@@ -78,6 +78,17 @@ describe("phiếu bị trả", () => {
     fireEvent.change(screen.getByLabelText("Nhắn Ngô Hồng Phúc (không bắt buộc)"), { target: { value: "Đã sửa" } });
     expect(nhan).toHaveBeenCalledWith("Đã sửa");
   });
+  it("bị từ chối chỉ hiện khi màn xin, không có ô nhắn; đơn xin hủy nói giữ nguyên đơn", () => {
+    const d = duong(vong({ status: "rejected", returned: { reason: "Chưa tới kỳ.", lineIds: [], at: "", by: nguoi("2", "Ngô Hồng Phúc") } }));
+    const { container, rerender } = render(<DaiTraLai duong={d} onLoiNhan={vi.fn()} />);
+    expect(container.textContent).toBe("");
+    rerender(<DaiTraLai duong={d} tuChoi="tam_ung" onLoiNhan={vi.fn()} />);
+    expect(screen.getByRole("alert").textContent).toContain("Ngô Hồng Phúc từ chối");
+    expect(screen.getByText("Chưa tới kỳ.")).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    rerender(<DaiTraLai duong={d} tuChoi="huy_nghi_phep" />);
+    expect(screen.getByRole("alert").textContent).toContain("Ngô Hồng Phúc giữ nguyên đơn");
+  });
   it("vòng đang chạy thì không hiện dải đỏ, chỉ kể phần đã sửa", () => {
     const d = duong(vong({ round: 2, status: "running", changes: { fields: [], lines: [
       { table: "lines", lineId: "a", position: 1, kind: "removed", fields: [] },

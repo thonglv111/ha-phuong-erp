@@ -9,7 +9,7 @@ import {
 import { useAuth } from "../../auth/useAuth";
 import type { NavParams } from "../../components/AppShell";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { duyetSau5Giay, useDangChoDuyet, useKhiDuyetXong } from "../../components/duyet/HoanDuyet";
+import { duyetSau5Giay, useDangChoDuyet, useKhiDuyetXong, useKieuQuyet } from "../../components/duyet/HoanDuyet";
 import { HopDuyetNhieu } from "../../components/duyet/HopDuyetNhieu";
 import { EmptyState } from "../../components/EmptyState";
 import { PopoverO } from "../../components/PopoverO";
@@ -105,6 +105,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
 
   const hep = useHep("(max-width: 1023px)");
   const dangCho = useDangChoDuyet();
+  const kieuQuyet = useKieuQuyet();
   const oTim = useRef<HTMLInputElement>(null);
   const danhSach = useRef<HTMLDivElement>(null);
   const cuoi = useRef<HTMLDivElement>(null);
@@ -693,6 +694,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
                         daTick={chon.has(d.key)}
                         dangTick={chon.size > 0}
                         daDuyet={d.kind === "task" && dangCho.has(d.taskId)}
+                        kieuQuyet={d.kind === "task" ? kieuQuyet.get(d.taskId) : undefined}
                         onChon={bamDong}
                         onTick={tick}
                         onDuyet={duyetNhanh}

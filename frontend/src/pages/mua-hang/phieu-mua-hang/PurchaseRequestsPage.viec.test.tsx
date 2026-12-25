@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { viecDuocGiaoApi, type DuongViec, type ViecDuocGiao } from "../../../api/viecDuocGiao";
 
-const goi = vi.hoisted(() => ({ yeuCau: vi.fn() }));
+const goi = vi.hoisted(() => ({ yeuCau: vi.fn(), donMua: vi.fn() }));
 
 vi.mock("../../../auth/useAuth", () => ({ useAuth: () => ({ token: "token-test", user: { id: 2 } }) }));
 vi.mock("../../../auth/permissions", async (goc) => ({
@@ -18,7 +18,8 @@ vi.mock("../../../api/client", async (goc) => {
     new Proxy(rieng, { get: (o, k: string) => o[k] ?? trong });
   return {
     ...(await goc<typeof import("../../../api/client")>()),
-    api: new Proxy({ departmentPurchaseRequests: nhom({ get: goi.yeuCau }) } as Record<string, unknown>,
+    api: new Proxy({ departmentPurchaseRequests: nhom({ get: goi.yeuCau }),
+      purchaseRequests: nhom({ list: goi.donMua }) } as Record<string, unknown>,
       { get: (o, k: string) => o[k] ?? nhom() }),
   };
 });
@@ -46,6 +47,7 @@ beforeEach(() => {
     id: 9, code: "YCMH-009", status: "open", needed_date: "2027-01-15", content: "Mua giấy", purpose: null,
     requesting_department_name: "Kho", lines: [mon(11, "Giấy Kraft"), mon(12, "Giấy Duplex")],
   });
+  goi.donMua.mockReset().mockResolvedValue({ items: [], total: 0, page: 1, size: 25, dem_theo_tab: {} });
   vi.spyOn(viecDuocGiaoApi, "xem").mockResolvedValue(viec);
   vi.spyOn(viecDuocGiaoApi, "duong").mockResolvedValue(duong);
 });
@@ -67,5 +69,18 @@ describe("PurchaseRequestsPage · mở từ việc Đặt mua", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Huỷ" }));
     await waitFor(() => expect(screen.queryByText("Đơn mua hàng mới")).toBeNull());
     expect(screen.queryByRole("region", { name: "Việc đang làm" })).toBeNull();
+  });
+
+  it("đơn đã lập mà chưa gửi thì lọc đúng đơn đó, không mở form đơn mới", async () => {
+    vi.spyOn(viecDuocGiaoApi, "xem").mockResolvedValue({
+      ...viec,
+      item: { ...viec.item, summary: { toSubmit: true,
+        drafts: [{ type: "don_mua_hang", id: 7, number: "PMH-007" }] } },
+    } as unknown as ViecDuocGiao);
+    render(<PurchaseRequestsPage navigate={vi.fn()} viecId={5} />);
+    await waitFor(() => expect(goi.donMua.mock.calls.some((c) => JSON.stringify(c).includes("PMH-007"))).toBe(true));
+    expect(screen.queryByText("Đơn mua hàng mới")).toBeNull();
+    expect(goi.yeuCau).not.toHaveBeenCalled();
+    expect(screen.getByRole("region", { name: "Việc đang làm" })).toBeInTheDocument();
   });
 });

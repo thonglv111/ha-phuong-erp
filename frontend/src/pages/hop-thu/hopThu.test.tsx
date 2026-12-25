@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Dong, DongViec } from "../../api/hopThu";
+import { ghiViecDaXong } from "../../components/duyet/HoanDuyet";
 import { moHopThu } from "../../lib/moHopThu";
 import { HopThuPage } from "./HopThuPage";
 
@@ -56,6 +57,17 @@ describe("Hộp thư", () => {
     const hop = await screen.findByRole("dialog");
     expect(within(hop).getByText("Bước này bắt ghi ý kiến.")).toBeTruthy();
     expect(within(hop).getByRole("button", { name: "Duyệt 1 đơn" })).toBeTruthy();
+  });
+
+  it("vừa từ chối xong: dòng nói Đã từ chối, hết chữ chờ duyệt và hết nút duyệt nhanh", async () => {
+    api.ds.mockResolvedValue(trang([viec(905, { returnTo: "end" })]));
+    render(<HopThuPage onMo={vi.fn()} />);
+    await screen.findByText("Đã hết.");
+    expect(screen.getByLabelText(/^Duyệt Đơn mua hàng PMH905/)).toBeTruthy();
+    act(() => ghiViecDaXong(["905"], "reject"));
+    expect(screen.getByText("Đã từ chối")).toBeTruthy();
+    expect(screen.getByText("Đơn mua hàng PMH905")).toBeTruthy();
+    expect(screen.queryByLabelText(/^Duyệt Đơn mua hàng PMH905/)).toBeNull();
   });
 
   it("phím J chọn dòng và đánh dấu đã đọc", async () => {

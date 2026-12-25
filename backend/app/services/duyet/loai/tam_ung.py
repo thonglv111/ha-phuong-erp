@@ -14,9 +14,11 @@ from ....models.payroll import (
 )
 from ....realtime import hub
 from ....repositories.audit_repo import AuditLogRepository
+from ....repositories.duyet_repo import DuyetRepository
 from ....repositories.employee_repo import EmployeeRepository
 from ....repositories.payroll_repo import PayrollRepository
-from ...thong_bao_man import bao, sau_commit
+from ...thong_bao_man import DUOI_CHI_CHAM, bao_nhieu, sau_commit
+from ...tin_don_nhan_su import da_co_tin_duyet
 from .. import dang_ky
 from ..dang_ky import BanGhiDuyet, LoiDuyet, TruongDuyet
 from ._don_nhan_su import TRANG_THAI_DON, LoaiDonNhanSu, sach
@@ -166,15 +168,23 @@ class TamUng(LoaiDonNhanSu):
         quyet = [c for c in cho if c[4] != ADV_CANCELLED]
         if quyet:
             nv = EmployeeRepository(db).map_by_ids({c[1] for c in quyet})
-            tin = [(e.user_id, "approved" if c[4] == ADV_APPROVED else "rejected", e.full_name)
+            tin = [(e.user_id, "approved" if c[4] == ADV_APPROVED else "rejected", e.full_name, c[0])
                    for c in quyet if (e := nv.get(c[1])) is not None and e.user_id is not None]
             if tin:
-                bao(db, kenh="luong", loai="tam_ung_quyet_dinh", actor_id=quyet[0][5],
-                    nguoi_nhan=[t[0] for t in tin], ma=str(quyet[0][0]) if len(quyet) == 1 else None,
-                    commit=False)
+                # Bộ máy đã báo người gửi và người đứng tên; dòng này chỉ còn để bật chấm đỏ menu. Phiếu
+                # không có lượt duyệt thì nó là tin duy nhất. Đọc lượt một lần cho cả lô.
+                luot = DuyetRepository(db).luot_moi_nhat(self.khoa, [t[3] for t in tin])
+                dong = {}  # mỗi người một dòng cho một lần quyết
+                for uid, _kq, _ten, ma in tin:
+                    x = luot.get(ma)
+                    duoi = DUOI_CHI_CHAM if x and da_co_tin_duyet(x, uid) else ""
+                    ma_dong = f"{ma}{duoi}" if len(quyet) == 1 else duoi or None
+                    dong[uid, duoi] = {"loai": "tam_ung_quyet_dinh", "nguoi_nhan": uid,
+                                       "actor_id": quyet[0][5], "ma": ma_dong}
+                bao_nhieu(db, kenh="luong", dong=list(dong.values()))
 
             def day() -> None:
-                for uid, ket_qua, ten in tin:
+                for uid, ket_qua, ten, _ma in tin:
                     hub.publish(uid, {"type": "advance_decision", "decision": ket_qua, "code": ten})
 
             sau_commit(db, day)

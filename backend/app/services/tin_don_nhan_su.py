@@ -12,12 +12,18 @@ from ..repositories.yeu_cau_huy_repo import YeuCauHuyRepository
 from .thong_bao_man import DUOI_CHI_CHAM
 
 
+def da_co_tin_duyet(luot, nguoi_nhan: int) -> bool:
+    """Lượt đã xong và bộ máy đã báo kết quả cho người này."""
+    return (luot.trang_thai in ("approved", "rejected", "returned")
+            and nguoi_nhan in (luot.nguoi_gui_id, luot.anh_chup.get("chu")))
+
+
 def ma_tin_don(db: Session, loai: str, don_id: int, *, huy: bool = False,
                nguoi_nhan: int | None = None) -> str:
     """`source_code` của tin cũ. `nguoi_nhan` None là tin "có đơn chờ duyệt", có giá trị là tin kết quả.
 
     Chỉ đánh dấu khi người nhận đã có tin duyệt: chờ duyệt thì lượt đang chạy (người duyệt đã được giao
-    việc), kết quả thì lượt đã xong và chính người nhận là người gửi (lập hộ thì người gửi là người khác).
+    việc), kết quả thì lượt đã xong và người nhận là người gửi hay người đứng tên (được lập hộ).
     """
     ma = str(don_id)
     khoa, ban_ghi = loai, don_id
@@ -30,6 +36,5 @@ def ma_tin_don(db: Session, loai: str, don_id: int, *, huy: bool = False,
     luot = DuyetRepository(db).luot_moi_nhat(khoa, [ban_ghi]).get(ban_ghi)
     if luot is None:
         return ma
-    da_bao = (luot.trang_thai == "running" if nguoi_nhan is None
-              else luot.trang_thai in ("approved", "rejected") and luot.nguoi_gui_id == nguoi_nhan)
+    da_bao = luot.trang_thai == "running" if nguoi_nhan is None else da_co_tin_duyet(luot, nguoi_nhan)
     return ma + DUOI_CHI_CHAM if da_bao else ma

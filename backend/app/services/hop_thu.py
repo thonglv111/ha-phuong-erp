@@ -366,10 +366,11 @@ def _chung_tu(db: Session, user, luot) -> dict | None:
         return None
     obj = loai.doc_dong(db, luot.ban_ghi_id)
     duoc_xem = obj is not None and loai.xem_duoc(db, user, obj)
+    tom = loai.tom_tat(db, obj, user) if duoc_xem else {}
     return {
         "type": loai.khoa, "typeTitle": loai.ten, "recordId": str(luot.ban_ghi_id), "runId": str(luot.id),
         "number": luot.so,
-        "open": loai.tom_tat(db, obj, user).get("open") if duoc_xem else None,
+        "open": tom.get("open"), "facts": tom.get("facts") or [],
         "lines": [{"id": str(d["id"]), "ten": str(d.get("ten") or "")} for d in loai.dong(db, obj)]
                  if duoc_xem else [],
     }

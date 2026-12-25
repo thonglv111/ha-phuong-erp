@@ -7,12 +7,14 @@ import pytest
 from app.db import SessionLocal
 from app.models.order import Order
 from app.models.quotation import Quote
-from app.models.phan_viec import CACH_AI_RANH, CACH_MOT_NGUOI
+from app.models.phan_viec import CACH_AI_RANH, CACH_MOT_NGUOI, VIEC_DA_GIAO, VIEC_XONG
+from app.models.purchase import PR_REJECTED, DepartmentPurchaseRequest, PurchaseRequest
 from app.models.role import RolePermission
 from app.models.stock_request import REQ_APPROVED, StockRequest, StockRequestLine
 from app.models.user import User
 from app.repositories.rbac_repo import RoleRepository
 from app.services.phan_viec import cau_hinh, xem
+from app.security import hash_password
 from app.services.rbac_service import AuthorizationService
 from tests.giao_hang_fixtures import giao_het
 from tests.test_payables_api import _headers, _needed_date, _supplier
@@ -171,10 +173,10 @@ def test_dat_mua_can_quyen_lap_don_mua_va_thay_duoc_yeu_cau(client):
     with SessionLocal() as db:
         db.add(RolePermission(role_id=vai, module_key="thu_mua", scope="own", can_read=True))
         db.commit()
-    assert _the_cua(viec.id, ai)["missing"] == ["Thêm ở Mua hàng", "Xem yêu cầu này ở Yêu cầu mua hàng"]
+    assert _the_cua(viec.id, ai)["missing"] == ["Thêm và Sửa ở Mua hàng", "Xem yêu cầu này ở Yêu cầu mua hàng"]
 
     with SessionLocal() as db:
-        db.query(RolePermission).filter_by(role_id=vai, module_key="thu_mua").update({"can_create": True})
+        db.query(RolePermission).filter_by(role_id=vai, module_key="thu_mua").update({"can_create": True, "can_update": True})
         db.add(RolePermission(role_id=vai, module_key="yeu_cau_mua_hang", scope="all", can_read=True))
         db.commit()
     assert _the_cua(viec.id, ai)["missing"] == [] and _lam_duoc(viec.id, ai)
@@ -187,3 +189,81 @@ def test_dai_viec_dat_mua_co_nguoi_lap_yeu_cau(client):
     r = client.get(f"/api/phan-viec/items/{viec.id}/road", headers=_headers(client))
     assert r.status_code == 200, r.text
     assert r.json()["source"]["made"]["kind"] == "create"
+
+
+def _nguoi_dat_mua(pham_vi: str = "own") -> tuple[int, int]:
+    ai, vai = _nguoi("tm4")
+    _nhan("don_mua_hang", vai, CACH_MOT_NGUOI, ai)
+    with SessionLocal() as db:
+        db.add(RolePermission(role_id=vai, module_key="thu_mua", scope=pham_vi,
+                              can_read=True, can_create=True, can_update=True))
+        db.add(RolePermission(role_id=vai, module_key="yeu_cau_mua_hang", scope="all", can_read=True))
+        db.commit()
+    return ai, vai
+
+
+def _lap_don_mua(client, yc: int) -> dict:
+    h = _headers(client)
+    dong = client.get(f"/api/department-purchase-requests/{yc}", headers=h).json()["lines"][0]["id"]
+    ncc = client.get("/api/suppliers", headers=h).json()["items"][0]["id"]
+    r = client.post("/api/purchase-requests", json={
+        "supplier_id": ncc, "source_request_ids": [yc], "purpose": "Mua giấy", "needed_date": _needed_date(),
+        "lines": [{"item_name": "Giấy Duplex", "unit": "tờ", "quantity": 500, "expected_unit_price": 2200,
+                   "department_request_line_id": dong}],
+    }, headers=h)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_don_con_nhap_thi_viec_dat_mua_con_mo_va_noi_con_gui_duyet(client):
+    ai, _vai = _nguoi_dat_mua("all")
+    yc = _yeu_cau_giay(client)
+    viec = _mot("dat_mua", yc)
+    assert _the_cua(viec.id, ai)["summary"]["toSubmit"] is False
+
+    don = _lap_don_mua(client, yc)
+    the = _the_cua(viec.id, ai)
+    assert (the["status"], the["summary"]["toSubmit"]) == ("assigned", True)
+    assert the["summary"]["drafts"] == [{"type": "don_mua_hang", "id": don["id"], "number": don["code"]}]
+
+    r = client.post(f"/api/purchase-requests/{don['id']}/submit", headers=_headers(client))
+    assert r.status_code == 200, r.text
+    assert _mot("dat_mua", yc).trang_thai == VIEC_XONG
+
+    _sua(PurchaseRequest, don["id"], status=PR_REJECTED)  # bị từ chối: hiện lại đúng người, không sinh việc mới
+    lai = _mot("dat_mua", yc)
+    assert (lai.id, lai.trang_thai, lai.nguoi_id) == (viec.id, VIEC_DA_GIAO, ai)
+    assert _the_cua(viec.id, ai)["summary"]["toSubmit"] is True
+
+    r = client.post(f"/api/purchase-requests/{don['id']}/cancel", json={"reason": "đổi ý"}, headers=_headers(client))
+    assert r.status_code == 200, r.text
+    the = _the_cua(viec.id, ai)
+    assert (the["status"], the["summary"]["toSubmit"], the["summary"]["drafts"]) == ("assigned", False, [])
+
+
+def test_don_nhap_cua_nguoi_khac_ngoai_pham_vi_thi_noi_thieu(client):
+    ai, _vai = _nguoi_dat_mua("own")
+    yc = _yeu_cau_giay(client)
+    viec = _mot("dat_mua", yc)
+    _lap_don_mua(client, yc)  # admin lập, người giữ việc chỉ thấy đơn của mình
+    assert _the_cua(viec.id, ai)["missing"] == ["Xem đơn này ở Mua hàng"]
+
+
+@pytest.mark.parametrize("phong_yeu_cau", ["khong_phong", "co_phong"])
+def test_thay_yeu_cau_dung_nhu_may_chu_yeu_cau_mua_hang(client, phong_yeu_cau):
+    ai, vai = _nguoi("tm5")
+    _nhan("don_mua_hang", vai, CACH_MOT_NGUOI, ai)
+    with SessionLocal() as db:
+        db.add(RolePermission(role_id=vai, module_key="thu_mua", scope="own",
+                              can_read=True, can_create=True, can_update=True))
+        db.commit()
+    yc = _yeu_cau_giay(client)
+    _sua(User, ai, department_id=None, password_hash=hash_password("matkhau123"))
+    if phong_yeu_cau == "khong_phong":
+        _sua(DepartmentPurchaseRequest, yc, requesting_department_id=None)
+    with SessionLocal() as db:
+        ten = db.get(User, ai).username
+    token = client.post("/api/auth/login", json={"username": ten, "password": "matkhau123"}).json()["access_token"]
+    may_chu = client.get(f"/api/department-purchase-requests/{yc}", headers={"Authorization": f"Bearer {token}"})
+
+    assert (_the_cua(_mot("dat_mua", yc).id, ai)["missing"] == []) is (may_chu.status_code == 200)
