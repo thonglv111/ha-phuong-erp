@@ -66,16 +66,18 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, 
   const [lap, setLap] = useState<{ id: number | null; donId?: number } | null>(null);
   useEffect(() => {
     if (moPhieu != null) setMo(moPhieu);
-    if (lapTuDon != null) setLap({ id: null, donId: lapTuDon });
-  }, [moPhieu, lapTuDon, navSeq]);
-  // Tải lại trang giữa chừng: địa chỉ còn mã việc thì mở lại phiếu mới của đơn đó.
-  const nguonViec = viec.du?.item.status === "assigned" ? viec.du.item.source : null;
-  const daMoViec = useRef(false);
+    // Mở từ việc được giao thì chờ đọc việc: đơn có thể đã có phiếu nháp để làm tiếp.
+    if (lapTuDon != null && !viecId) setLap({ id: null, donId: lapTuDon });
+  }, [moPhieu, lapTuDon, viecId, navSeq]);
+  // Đang làm một việc (cả khi tải lại trang): mở phiếu nháp của đơn nếu có, không thì phiếu mới.
+  const viecMo = viec.du?.item.status === "assigned" ? viec.du.item : null;
+  const daMoViec = useRef<number | null>(null);
   useEffect(() => {
-    if (!nguonViec || daMoViec.current) return;
-    daMoViec.current = true;
-    if (nguonViec.type === "don_hang_ban") setLap((cu) => cu ?? { id: null, donId: nguonViec.id });
-  }, [nguonViec]);
+    if (!viecMo || daMoViec.current === viecMo.id || viecMo.source.type !== "don_hang_ban") return;
+    daMoViec.current = viecMo.id;
+    const nhap = viecMo.summary.drafts?.[0];
+    setLap(nhap ? { id: nhap.id } : { id: null, donId: viecMo.source.id });
+  }, [viecMo]);
   // Phiếu đã tick để xuất. Giữ qua các trang; đổi bộ lọc thì bỏ, không để phiếu đang khuất còn được tick.
   const [chon, setChon] = useState<ReadonlySet<number>>(new Set());
   const khoaLoc = JSON.stringify([loc.tab, loc.da_huy, loc.khach, loc.kho, loc.lap, loc.tt, timTre, ky]);
@@ -235,9 +237,9 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, 
       )}
       {lap && (
         <NganLapPhieu id={lap.id} donId={lap.donId} navigate={navigate}
-          dauViec={viec.viecId && lap.id == null
+          dauViec={viec.viecId
             ? <DaiViec viec={viec} toiId={user?.id ?? null} onMo={navigate} /> : undefined}
-          traViec={viec.viecId && lap.id == null && token
+          traViec={viec.viecId && token
             ? <NutTraViec token={token} viec={viec} onXong={() => { viec.bo(); setLap(null); }} /> : undefined}
           onDong={() => { viec.bo(); setLap(null); }}
           onXong={(id) => {
