@@ -48,7 +48,6 @@ def _buyer_token() -> str:
             can_create=True,
             can_update=True,
             can_delete=False,
-            can_cancel=True,
             can_request=True,
             scope=SCOPE_ALL,
         )
@@ -976,11 +975,8 @@ def test_tu_TU_CHOI_phieu_cua_minh_van_duoc(client, auth_headers):
 
 
 def test_nguoi_chi_co_quyen_huy_chi_don_duoc_phieu_nhap_cua_minh(client, auth_headers):
-    """⭐ Huỷ phiếu ĐÃ GỬI DUYỆT là quyết định của người duyệt, không phải của thu mua.
-
-    Người chỉ có `cancel` (nhân viên mua hàng) được dọn phiếu nháp của CHÍNH MÌNH — giữ việc tự
-    dọn nháp — nhưng không giết được phiếu đang nằm trên bàn giám đốc, cũng không đụng phiếu của
-    người khác."""
+    """⭐ Không có ô "Hủy đơn đã duyệt": dọn được đơn nháp của CHÍNH MÌNH, không đụng đơn người khác,
+    đơn đang chờ duyệt thì phải Rút lại trước."""
     buyer_headers = {"Authorization": f"Bearer {_buyer_token()}"}
     supplier = _supplier(client, buyer_headers, name="NCC Huy")
 
@@ -1002,9 +998,14 @@ def test_nguoi_chi_co_quyen_huy_chi_don_duoc_phieu_nhap_cua_minh(client, auth_he
                        headers=buyer_headers).status_code == 200
     r = client.post(f"/api/purchase-requests/{da_gui['id']}/cancel",
                     json={"reason": "Đổi ý"}, headers=buyer_headers)
-    assert r.status_code == 403, r.text
+    assert r.status_code == 409, r.text
 
-    # d) Nhưng người CÓ quyền duyệt thì huỷ được phiếu đã gửi duyệt đó.
+    # d) Đang chờ duyệt thì có ô cũng không huỷ; rút lại rồi người có ô huỷ được đơn của người khác.
+    r = client.post(f"/api/purchase-requests/{da_gui['id']}/cancel",
+                    json={"reason": "Giám đốc dừng"}, headers=_h_duyet())
+    assert r.status_code == 409, r.text
+    r = client.post(f"/api/duyet/documents/don_mua_hang/{da_gui['id']}/withdraw", headers=buyer_headers)
+    assert r.status_code < 300, r.text
     r = client.post(f"/api/purchase-requests/{da_gui['id']}/cancel",
                     json={"reason": "Giám đốc dừng"}, headers=_h_duyet())
     assert r.status_code == 200, r.text
@@ -1147,7 +1148,7 @@ def test_seed_bo_phan_mua_hang_khong_co_quyen_duyet(client):
 
 
 def _ke_toan_token() -> str:
-    """Kế toán: có `ke_toan` scope ALL, KHÔNG có `thu_mua` gì cả."""
+    """Kế toán: có Phiếu chi, KHÔNG có `thu_mua` gì cả."""
     db = SessionLocal()
     try:
         users = UserRepository(db)
@@ -1157,7 +1158,7 @@ def _ke_toan_token() -> str:
         kt = DepartmentRepository(db).get_by_name("Kế toán")
         roles = RoleRepository(db)
         role = roles.create(name="Ke toan xem PMH", department_id=kt.id)
-        roles.set_permission(role_id=role.id, module_key="ke_toan",
+        roles.set_permission(role_id=role.id, module_key="phieu_chi",
                              can_read=True, can_create=True, scope=SCOPE_ALL)
         u = users.create(username="ke-toan-xem-pmh", name="Ke toan",
                          password_hash=hash_password("x"))
@@ -1238,21 +1239,19 @@ def test_nhan_vien_thu_mua_van_thay_YCMH_cua_moi_phong_ban(client, auth_headers)
 def test_ke_toan_van_thay_HET_don_mua_hang(client, auth_headers):
     """⭐ Vế dễ vỡ nhất khi thêm lọc phạm vi.
 
-    Kế toán KHÔNG có quyền `thu_mua` ⇒ nếu chỉ hỏi mỗi module đó thì `scope_for` trả None, bị co
-    về "của mình", và kế toán không đọc được đơn để lập phiếu chi cho ai.
-    `PURCHASE_REQUEST_READER_MODULES` là chỗ chặn nó."""
+    Kế toán KHÔNG có quyền `thu_mua`: mở đơn của người khác từ Phiếu chi vẫn phải được. Danh sách đơn
+    mua thuộc màn Mua hàng (màn Đơn mua hàng của Kế toán đã gỡ) nên không mở cho họ."""
     kt_headers = {"Authorization": f"Bearer {_ke_toan_token()}"}
     supplier = _supplier(client, auth_headers, name="NCC Ke Toan Nhin")
     cua_admin = _create_purchase_request(client, auth_headers, supplier["id"])
     assert client.post(f"/api/purchase-requests/{cua_admin['id']}/submit",
                        headers=auth_headers).status_code == 200
 
-    ds = client.get("/api/purchase-requests", headers=kt_headers)
-    assert ds.status_code == 200, ds.text
-    assert cua_admin["code"] in {r["code"] for r in ds.json()["items"]}
-    # Và đọc được chi tiết để lập phiếu chi.
-    assert client.get(f"/api/purchase-requests/{cua_admin['id']}",
-                      headers=kt_headers).status_code == 200
+    r = client.get(f"/api/purchase-requests/{cua_admin['id']}", headers=kt_headers)
+    assert r.status_code == 200, r.text
+    r = client.get(f"/api/purchase-requests/theo-ma/{cua_admin['code']}", headers=kt_headers)
+    assert r.status_code == 200, r.text
+    assert client.get("/api/purchase-requests", headers=kt_headers).status_code == 403
 
 
 def test_purchase_request_full_lifecycle(client, auth_headers):

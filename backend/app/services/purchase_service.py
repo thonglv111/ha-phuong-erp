@@ -927,6 +927,8 @@ class PurchaseService:
         self.departments = departments
         self.audit = audit
         self.authz = authz
+        #: Người đang xem, để tính cờ nút "Hủy phiếu" trên mọi bản trả ra (`deps.get_purchase_service`).
+        self.nguoi_xem = None
         # `VatLieuKhoService` — tra danh mục gốc + quy đổi đơn vị, để bảng giá NCC gắn được về
         # mặt hàng và so được giá. None → bỏ qua phần gắn (giữ tương thích với test cũ).
         self.hang = hang
@@ -4363,6 +4365,34 @@ class PurchaseService:
         )
         return self._to_request_out(saved)
 
+    def _loi_quyen_huy(self, row: PurchaseRequest, actor) -> PurchaseError | None:
+        """Ai huỷ được đơn ở trạng thái này (chủ chốt 26/12/2026). None = được.
+
+        Người lập có Thao tác Mua hàng tự huỷ đơn đang ở tay mình (nháp, bị trả lại, bị từ chối). Đơn đã
+        duyệt trở đi, và đơn của người khác, cần ô "Hủy đơn đã duyệt" (`thu_mua:cancel`). Đơn đang chờ
+        duyệt thì không ai huỷ: người gửi Rút lại trước."""
+        cua_minh = row.created_by_user_id == actor.id and self.authz.can(actor, "thu_mua", "update")
+        co_o = self.authz.can(actor, "thu_mua", "cancel")
+        if row.status == PR_PENDING:
+            if cua_minh or co_o:
+                return PurchaseConflict("Đơn đang chờ duyệt. Rút lại trước rồi mới huỷ được.")
+        elif co_o or (cua_minh and row.status in (PR_DRAFT, PR_REJECTED)):
+            return None
+        return PurchaseForbidden(
+            'Chỉ người lập huỷ được đơn khi còn nháp, bị trả lại hoặc bị từ chối. '
+            'Đơn đã duyệt cần ô "Hủy đơn đã duyệt".')
+
+    def _huy_duoc(self, row: PurchaseRequest) -> bool:
+        """Cờ cho nút "Hủy phiếu" — cùng các chốt với `cancel`, theo người đang xem."""
+        actor = self.nguoi_xem
+        if actor is None or row.status in (PR_RECEIVED, PR_PARTIALLY_RECEIVED, PR_CANCELLED):
+            return False
+        if self._loi_quyen_huy(row, actor) is not None:
+            return False
+        if any(v.status == PAYMENT_VOUCHER_PAID for v in row.khoan_chi):
+            return False
+        return not (row.deliveries and phieu_co_dong_hoa_don(self.requests.db, row.id))
+
     def cancel(self, request_id: int, *, reason: str | None, actor) -> dict:
         row = self._request_ghi(request_id, actor)
         if row.status in (PR_RECEIVED, PR_CANCELLED):
@@ -4373,21 +4403,9 @@ class PurchaseService:
             raise PurchaseConflict(
                 "Đơn đã nhận một phần — dùng 'Đóng đơn' để chốt theo số đã giao, không huỷ."
             )
-        # Huỷ phiếu ĐÃ GỬI DUYỆT là quyết định của người duyệt, không phải của thu mua (chủ chốt
-        # 04/08/2026). Người chỉ có `cancel` thì chỉ được dọn phiếu NHÁP DO CHÍNH MÌNH lập — giữ
-        # được việc tự dọn nháp mà không cho giết phiếu đang nằm trên bàn giám đốc.
-        #
-        # Phân biệt theo NĂNG LỰC (`approve`) chứ không theo tên vai: tên vai đổi lúc nào cũng
-        # được, mà đổi xong thì luật viết theo tên vai câm lặng thất hiệu.
-        # Huỷ phiếu ĐÃ GỬI DUYỆT là quyết định của NGƯỜI DUYỆT — mà ô duyệt nay nằm ở khoá
-        # `ke_toan` (dời 11/08/2026, nút Duyệt/Từ chối chỉ có ở màn Đơn mua hàng bên Kế toán).
-        # Người lập vẫn tự dọn được phiếu NHÁP của chính mình, không cần ô nào.
-        if not self.authz.can(actor, "ke_toan", "approve"):
-            if row.status != PR_DRAFT or row.created_by_user_id != actor.id:
-                raise PurchaseForbidden(
-                    "Chi huy duoc phieu nhap do chinh minh lap. "
-                    "Phieu da gui duyet thi nguoi duyet quyet."
-                )
+        loi = self._loi_quyen_huy(row, actor)
+        if loi is not None:
+            raise loi
         if any(voucher.status == PAYMENT_VOUCHER_PAID for voucher in row.khoan_chi):
             raise PurchaseConflict("Phiếu đã có chứng từ thanh toán nên không thể hủy.")
         self._chan_neu_phieu_da_co_hoa_don(row, "huỷ phiếu")
@@ -4815,6 +4833,7 @@ class PurchaseService:
                 getattr(row.supplier, "debt_cutoff_day", None) if row.supplier is not None else None
             ),
             "created_by_user_id": row.created_by_user_id,
+            "duoc_huy": self._huy_duoc(row),
             "created_by_name": self._user_name(row.created_by_user_id),
             "submitted_at": row.submitted_at,
             "approved_by_user_id": row.approved_by_user_id,

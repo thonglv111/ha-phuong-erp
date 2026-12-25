@@ -761,6 +761,8 @@ class PurchaseRequestOut(BaseModel):
     status: str
     #: Chờ duyệt mà không có lượt duyệt nào chạy: không ai quyết được, người lập rút về nháp.
     ket_duyet: bool = False
+    #: Người đang xem huỷ được đơn này (cùng luật `PurchaseService.cancel`): nút "Hủy phiếu" hiện theo cờ này.
+    duoc_huy: bool = False
     supplier_id: int | None = None
     supplier_name: str | None = None
     purpose: str | None = None

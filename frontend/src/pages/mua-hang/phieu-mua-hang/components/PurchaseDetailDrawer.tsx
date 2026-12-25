@@ -72,23 +72,9 @@ export function PurchaseDetailDrawer({
   setDeletingDelivery: Dispatch<SetStateAction<DeletingDeliveryState | null>>;
   setCloseModal: Dispatch<SetStateAction<CloseModalState | null>>;
 }) {
-  // `user` chỉ cần cho luật "Hủy phiếu" — luật đó đang ẩn (15/08/2026), bật lại thì lấy kèm.
-  const { token, user } = useAuth();
+  const { token } = useAuth();
   const can = useCan();
   const khongDuyet = useTat()("duyet_don_mua");
-  /* Luật hiện nút "Hủy phiếu" — BẬT LẠI 24/08/2026 (chủ chốt: "bật nút hủy lên"). Ẩn từ
-     15/08 tới 24/08; chữ dưới đây chép đúng luật của `PurchaseService.cancel`, đổi luật ở
-     máy chủ thì phải sửa cả đây, nếu không nút bày ra rồi bấm vào ăn 409. */
-  // Hủy phiếu ĐÃ GỬI DUYỆT là quyết định của NGƯỜI DUYỆT — ô duyệt nay nằm bên Kế toán.
-  const canDuyetChi = can("ke_toan", "approve");
-  const HUY_DUOC_TRANG_THAI = [
-    "draft", "pending_approval", "approved", "purchased", "rejected",
-  ];
-  const huyPhieuDuoc = (row: PurchaseRequestRow) =>
-    HUY_DUOC_TRANG_THAI.includes(row.status) &&
-    (canDuyetChi ||
-      (canUpdate && row.status === "draft" && row.created_by_user_id === user?.id));
-
   // "Nhập kho" nhảy sang màn Kho, tab Đề nghị nhập với form điền sẵn ⇒ hỏi đúng ô mở tab đó
   // (`kho:request`), KHÔNG phải `kho:create` — bộ phận mua hàng có `request` mà không có `create`.
   const coQuyenNhapKho = can("kho", "request");
@@ -119,10 +105,8 @@ export function PurchaseDetailDrawer({
             <Icon name="pencil" size={14} /> Sửa
           </Button>
         )}
-        {/* NÚT "HUỶ PHIẾU" — bày lại 24/08/2026 sau 9 ngày ẩn. Đây là van gỡ kẹt khi phiếu lập
-            nhầm: `POST /api/purchase-requests/{id}/cancel` chưa từng bị gỡ, chỉ là không có nút.
-            Luật hiện nút nằm ở `huyPhieuDuoc` phía trên, chép đúng `PurchaseService.cancel`. */}
-        {huyPhieuDuoc(row) && (
+        {/* Máy chủ quyết ai huỷ được, ở trạng thái nào (`PurchaseService.cancel`). */}
+        {row.duoc_huy && (
           <Button
             variant="ghost"
             loading={busy("cancel")}

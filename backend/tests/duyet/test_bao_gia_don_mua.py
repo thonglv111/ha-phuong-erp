@@ -242,8 +242,10 @@ def test_don_mua_huy_luc_cho_duyet_thi_dong_luot(client, admin, sep):
     _dat_luong(client, admin, "don_mua_hang", _so_do(uid))
     d = _don(client, admin)
     _dm(client, admin, d, "submit")
+    assert _dm(client, admin, d, "cancel", reason="thôi").status_code == 409  # rút lại trước đã
+    r = client.post(f"/api/duyet/documents/don_mua_hang/{d['id']}/withdraw", headers=admin)
+    assert r.status_code < 300, r.text
     assert _dm(client, admin, d, "cancel", reason="thôi").status_code == 200
-    assert [x.trang_thai for x in _luot("don_mua_hang", d["id"])] == ["cancelled"]
     with SessionLocal() as db:
         assert not db.scalars(select(DuyetViec).where(DuyetViec.trang_thai == "pending")).all()
         assert db.get(PurchaseRequest, d["id"]).status == "cancelled"

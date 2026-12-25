@@ -89,7 +89,6 @@ router = APIRouter(tags=["purchases"])
 MODULE = "thu_mua"            # màn Mua hàng (phiếu mua)
 MODULE_NCC = "nha_cung_cap"   # màn Nhà cung cấp
 MODULE_YCMH = "yeu_cau_mua_hang"  # màn Yêu cầu mua hàng
-MODULE_KE_TOAN = "ke_toan"    # ô DUYỆT / TỪ CHỐI / huỷ PMH đã gửi (màn Kế toán của nó đã gỡ)
 CHANNEL_PHIEU_CHI = "phieu_chi"  # đợt giao mới / sửa / xoá: chấm đỏ ở Phiếu chi (có khoản chờ chi)
 # Cổng quyền đọc YCMH dựng từ CHÍNH danh sách mà service dùng để quyết định có co danh sách về
 # phòng ban hay không — thêm/bớt một vai chỉ phải sửa một chỗ, không còn cảnh cấp quyền vào được
@@ -423,7 +422,7 @@ def cancel_department_purchase_request_line(
 
 #: Ai được XEM GIÁ của nhà cung cấp — cổng của bảng so giá (`/api/supplier-items/so-gia`), và cũng là
 #: điều kiện che giá ở danh sách nhà cung cấp (24/12/2026).
-_O_XEM_GIA_NCC = ((MODULE, "read"), (MODULE_NCC, "read"), ("ke_toan", "read"), ("kho", "view_cost"))
+_O_XEM_GIA_NCC = ((MODULE, "read"), (MODULE_NCC, "read"), ("kho", "view_cost"))
 
 
 def _xem_gia_ncc(authz: AuthorizationService, user: User) -> bool:
@@ -492,11 +491,9 @@ def list_suppliers(
         # mua hàng là phải CHỌN nhà cung cấp, mà ô chọn lấy dữ liệu từ chính endpoint này. Bắt cấp
         # thêm ô "Nhà cung cấp" chỉ để gợi ý được tên NCC là cấp thừa quyền — ô đó cho SỬA danh
         # mục, còn ở đây chỉ cần ĐỌC.
-        # Cùng lối với ngoại lệ `ke_toan` đã có sẵn: kế toán cũng chỉ đọc để đối chiếu phiếu chi.
         # Hóa đơn mua (24/12/2026): form ghi hóa đơn mở đầu bằng ô chọn nhà cung cấp này.
         # Ai không được xem giá thì vẫn chọn được NCC nhưng tiền bị che (`_che_gia_ncc`).
-        Depends(require_any_permission((MODULE_NCC, "read"), ("ke_toan", "read"),
-                                       (MODULE, "read"), ("yeu_cau_mua_hang", "read"),
+        Depends(require_any_permission((MODULE_NCC, "read"), (MODULE, "read"), ("yeu_cau_mua_hang", "read"),
                                        ("hoa_don_mua", "read"))),
     ],
     q: str | None = Query(default=None),
@@ -681,7 +678,7 @@ def list_purchase_requests(
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
     user: Annotated[
         User,
-        Depends(require_any_permission((MODULE, "read"), ("ke_toan", "read"))),
+        Depends(require_permission(MODULE, "read")),
     ],
     q: str | None = Query(default=None),
     status_: str | None = Query(default=None, alias="status"),
@@ -774,7 +771,7 @@ def purchase_notify_summary(
 
 
 #: Ai mở được MỘT đơn mua: màn Mua hàng và các màn Kế toán đứng trên đơn.
-_O_MO_DON = (MODULE, "ke_toan", *PurchaseService.O_KE_TOAN_XEM_DON)
+_O_MO_DON = (MODULE, *PurchaseService.O_KE_TOAN_XEM_DON)
 
 
 @router.get("/api/purchase-requests/theo-ma/{code}", response_model=PurchaseRequestOut)
@@ -921,7 +918,7 @@ def submit_purchase_request(
 def approve_purchase_request(
     request_id: int,
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
-    user: Annotated[User, Depends(require_permission(MODULE_KE_TOAN, "approve"))],
+    user: CurrentUser,
 ) -> PurchaseRequestOut:
     try:
         row = svc.approve(request_id, actor=user)
@@ -935,7 +932,7 @@ def reject_purchase_request(
     request_id: int,
     payload: ReasonIn,
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
-    user: Annotated[User, Depends(require_permission(MODULE_KE_TOAN, "approve"))],
+    user: CurrentUser,
 ) -> PurchaseRequestOut:
     try:
         row = svc.reject(request_id, reason=payload.reason, actor=user)
@@ -1017,13 +1014,11 @@ def cancel_purchase_request(
     request_id: int,
     payload: ReasonIn,
     svc: Annotated[PurchaseService, Depends(get_purchase_service)],
-    # Ô "Hủy PMH" (`thu_mua:cancel`) ĐÃ BỎ 12/08/2026 — chủ chốt test: "vô dụng". Đúng: tick nó
-    # lên cũng chẳng mở thêm gì, vì (a) KHÔNG màn nào gọi endpoint này, và (b) service còn một
-    # cửa nữa — `ke_toan:approve`, hoặc chính người lập khi phiếu còn NHÁP.
-    # Nay cổng router nói ĐÚNG luật đó thay vì đòi một ô thứ ba không ai cấp.
+    # Người lập có Thao tác Mua hàng tự huỷ đơn chưa duyệt của mình; đơn khác cần ô "Hủy đơn đã duyệt"
+    # (`thu_mua:cancel`). Luật theo trạng thái nằm ở `PurchaseService.cancel`.
     user: Annotated[
         User,
-        Depends(require_any_permission((MODULE, "update"), ("ke_toan", "approve"))),
+        Depends(require_any_permission((MODULE, "update"), (MODULE, "cancel"))),
     ],
 ) -> PurchaseRequestOut:
     try:
@@ -1160,7 +1155,7 @@ def get_purchase_supplier_credit(
 ) -> SupplierCreditOut:
     """Nợ hiện tại của NCC so với hạn mức — CẢNH BÁO MỀM, không chặn gì (Đ6)."""
     duyet = giu_viec_duyet(db, user, "don_mua_hang", request_id)
-    if not duyet and not any(authz.can(user, m, "read") for m in (MODULE, "ke_toan", "cong_no_phai_tra")):
+    if not duyet and not any(authz.can(user, m, "read") for m in (MODULE, "cong_no_phai_tra")):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Bạn không có quyền thực hiện thao tác này")
     try:
         row = svc.get_request(request_id, actor=None if duyet else user)

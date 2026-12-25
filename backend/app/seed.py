@@ -978,7 +978,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             # riêng mình — nhưng cũng không nhìn sang phiếu bộ phận khác.
             # `_full` bật sẵn `can_manage_status` = ô "Sửa / đảo trạng thái đơn sau khi nhận
             # hàng" (tách khỏi `can_approve` ngày 11/08/2026) — đúng việc của trưởng bộ phận.
-            "thu_mua": {**_full(SCOPE_ALL), "can_approve": False},
+            "thu_mua": {**_full(SCOPE_ALL), "can_approve": False, "can_cancel": False},
             # ⚠️ `_full` tự bật `can_approve` — ghi đè False cho khớp luật tách vai ở trên.
             "nha_cung_cap": {**_full(SCOPE_ALL), "can_approve": False},
             "yeu_cau_mua_hang": {**_full(SCOPE_ALL), "can_approve": False},
