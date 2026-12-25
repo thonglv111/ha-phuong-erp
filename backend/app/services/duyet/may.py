@@ -439,6 +439,7 @@ def _gui(db: Session, loai: LoaiDuyet, objs: dict, ban_ghi: dict[int, BanGhiDuye
         for i in ids:
             loai.khi_duyet(db, objs[i], nguoi=None, y_kien=None, nhap={})
         db.flush()
+        loai.sau_quyet(db)
         return dict.fromkeys(ids)
     luong, ban = dang_chay
     to_chuc = ToChuc(repo, _bay_gio())
@@ -479,6 +480,7 @@ def _gui(db: Session, loai: LoaiDuyet, objs: dict, ban_ghi: dict[int, BanGhiDuye
         thong_bao.ghi(db, tin)
         thong_bao.day(db, loai.khoa, ids, nguoi)
     db.flush()
+    loai.sau_quyet(db)
     return ra
 
 
@@ -564,6 +566,7 @@ def gui_duyet(db: Session, loai: str, ban_ghi_id: int, *, actor: User, tu_qua_bu
         khai.khi_gui(db, obj, nguoi=actor)
         khai.khi_duyet(db, obj, nguoi=None, y_kien=None, nhap={})
         db.flush()
+        khai.sau_quyet(db)
         return None
     return _gui(db, khai, {ban_ghi_id: obj}, {ban_ghi_id: khai.doc(db, obj)}, actor=actor,
                 tu_qua_buoc_dau=tu_qua_buoc_dau, loi_nhan=loi_nhan)[ban_ghi_id]
@@ -579,6 +582,7 @@ def gui_nhieu(db: Session, loai: str, ids: list[int], *, actor: User, tu_qua_buo
             khai.khi_gui(db, obj, nguoi=actor)
             khai.khi_duyet(db, obj, nguoi=None, y_kien=None, nhap={})
         db.flush()
+        khai.sau_quyet(db)
         return
     _gui(db, khai, objs, khai.doc_xet(db, objs), actor=actor, tu_qua_buoc_dau=tu_qua_buoc_dau,
          loi_nhan=None)
@@ -623,6 +627,7 @@ def _xong_viec(c: _Chay) -> DuyetLuot:
     c.db.flush()
     thong_bao.ghi(c.db, _tin_cua(c))
     thong_bao.day(c.db, c.loai.khoa, [c.luot.ban_ghi_id], _lien_quan(c))
+    c.loai.sau_quyet(c.db)
     return c.luot
 
 
@@ -688,16 +693,90 @@ def quyet_nhieu(db: Session, viec_ids: list[int], *, actor: User, duyet: bool,
     for i in viec_ids:
         khai = dang_ky.tim(co[i].loai) if i in co else None
         lo.setdefault(khai.khoa if khai and khai.tat_ca_hoac_khong else f"#{i}", []).append(i)
-    for nhom in lo.values():
+    for khoa, nhom in lo.items():
         try:
             with db.begin_nested():
-                for i in nhom:
-                    quyet(db, i, actor=actor, duyet=duyet, y_kien=y_kien)
+                if not khoa.startswith("#"):
+                    vuong = _quyet_lo(db, dang_ky.lay(khoa), nhom, actor=actor, duyet=duyet, y_kien=y_kien)
+                    if vuong:
+                        hong += vuong
+                        continue
+                else:
+                    for i in nhom:
+                        quyet(db, i, actor=actor, duyet=duyet, y_kien=y_kien)
         except LoiDuyet as e:
             hong += [(i, e.message) for i in nhom]
         else:
             xong += nhom
     return xong, hong
+
+
+def _quyet_lo(db: Session, khai: LoaiDuyet, viec_ids: list[int], *, actor: User, duyet: bool,
+              y_kien: str | None) -> list[tuple[int, str]]:
+    """Quyết cả lô của một loại `tat_ca_hoac_khong`, số câu SQL không tăng theo số việc. Kiểm hết trước;
+    còn một việc vướng thì không ghi gì và trả `(mã việc, câu vướng)` cho MỌI việc trong lô."""
+    repo = DuyetRepository(db)
+    y_kien = (y_kien or "").strip() or None
+    viec = repo.cac_viec(viec_ids)
+    loi: dict[int, str] = {i: _khong_thay_viec().message
+                           for i in viec_ids if i not in viec or viec[i].nguoi_id != actor.id}
+    if not duyet and not y_kien:
+        loi |= {i: "Ghi lý do từ chối." for i in viec_ids}
+    hop = [i for i in viec_ids if i not in loi]
+    objs = khai.khoa_nhieu(db, [viec[i].ban_ghi_id for i in hop])
+    luot = repo.khoa_cac_luot([viec[i].luot_id for i in hop])
+    cua_luot: dict[int, list[DuyetViec]] = {}
+    for v in repo.viec_cua_cac_luot(list(luot)):
+        cua_luot.setdefault(v.luot_id, []).append(v)
+    to_chuc = ToChuc(repo, _bay_gio())
+    chay: list[tuple[int, _Chay, DuyetViec, dict]] = []
+    for i in hop:
+        x, obj = luot.get(viec[i].luot_id), objs.get(viec[i].ban_ghi_id)
+        if x is None or obj is None:
+            loi[i] = _khong_thay_viec().message
+            continue
+        c = _Chay(db, khai, x, obj, to_chuc, cua_luot[x.id], actor)
+        v = next(y for y in c.viec if y.id == i)
+        b = c.buoc[v.buoc]
+        if x.trang_thai != "running" or v.trang_thai != "pending" or b["status"] != "active" or v.lan != b["pass"]:
+            loi[i] = _het_cho(c, v).message
+        elif v.kieu == "consult":
+            loi[i] = "Việc hỏi ý kiến thì trả lời Đồng ý hoặc Không đồng ý."
+        elif duyet and b["requireComment"] and not y_kien:
+            loi[i] = "Bước này bắt ghi ý kiến khi duyệt."
+        else:
+            chay.append((i, c, v, b))
+    vuong = khai.kiem_lo(db, {c.luot.ban_ghi_id: c.obj for _, c, _, _ in chay}, duyet=duyet)
+    loi |= {i: vuong[c.luot.ban_ghi_id] for i, c, _, _ in chay if c.luot.ban_ghi_id in vuong}
+    if loi:
+        return [(i, loi.get(i, "Chưa quyết phiếu này vì trong lô có phiếu vướng.")) for i in viec_ids]
+
+    ban_ghi = {} if duyet else khai.doc_nhieu(db, [c.luot.ban_ghi_id for _, c, _, _ in chay])
+    viec_moi: list[DuyetViec] = []
+    tin: list[dict] = []
+    nguoi: set[int] = set()
+    with db.no_autoflush:
+        for _, c, v, _b in chay:
+            c.gom = True
+            if not duyet:
+                c.anh["returned"] = {
+                    "byId": actor.id, "at": c.luc.isoformat(), "reason": y_kien, "lineIds": [],
+                    "snapshot": _anh_chup_dong(db, khai, c.obj, ban_ghi[c.luot.ban_ghi_id])}
+            _quyet_dinh(c, v, _b, duyet, y_kien)
+            _luu(c)
+            viec_moi += [y for y in c.viec if y.id is None]
+            tin += _tin_cua(c)
+            ket = thong_bao.KET_QUA_THEO_LUOT.get(c.luot.trang_thai)
+            if ket and c.luot.nguoi_gui_id != actor.id:
+                # Ghi thẳng loại tin theo kết quả, khỏi đọc lại từng lượt như đường quyết lẻ.
+                tin.append(thong_bao.tin(ket, c.luot.nguoi_gui_id, actor.id, thong_bao.ma_tin(khai, c.luot.so)))
+            nguoi |= _lien_quan(c)
+    repo.them_viec(viec_moi)
+    thong_bao.ghi(db, tin)
+    thong_bao.day(db, khai.khoa, [c.luot.ban_ghi_id for _, c, _, _ in chay], nguoi)
+    db.flush()
+    khai.sau_quyet(db)
+    return []
 
 
 def viec_cua(db: Session, loai: str, ban_ghi_ids: list[int], user_id: int) -> dict[int, int]:

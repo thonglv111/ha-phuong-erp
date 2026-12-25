@@ -425,6 +425,7 @@ _HD += _dong("nhan_su", "nhan_su", {
     "employee_link_account": "Nối hồ sơ nhân sự với tài khoản",
     "approve_profile_request": "Duyệt đề nghị sửa hồ sơ",
     "cancel_profile_request": "Huỷ đề nghị sửa hồ sơ",
+    "reject_profile_request": "Từ chối đề nghị sửa hồ sơ",
     # `employee_<sự kiện>` — mốc quá trình công tác.
     "employee_hired": "Vào làm",
     "employee_probation_ended": "Hết hạn thử việc",

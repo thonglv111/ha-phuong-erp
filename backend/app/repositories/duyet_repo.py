@@ -86,6 +86,11 @@ class DuyetRepository:
             select(DuyetLuot).where(DuyetLuot.id == luot_id).with_for_update()
             .execution_options(populate_existing=True)).first()
 
+    def khoa_cac_luot(self, luot_ids: list[int]) -> dict[int, DuyetLuot]:
+        return {x.id: x for x in self.db.scalars(
+            select(DuyetLuot).where(DuyetLuot.id.in_(luot_ids)).order_by(DuyetLuot.id).with_for_update()
+            .execution_options(populate_existing=True))}
+
     # --- Việc ------------------------------------------------------------------------------------
 
     def viec(self, viec_id: int) -> DuyetViec | None:

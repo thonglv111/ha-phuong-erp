@@ -22311,3 +22311,15 @@ def _migrate_luong_duyet_cham_cong(db: Session) -> None:
 
 
 MIGRATIONS.append(("0545_luong_duyet_cham_cong", _migrate_luong_duyet_cham_cong))
+
+
+def _migrate_luong_duyet_tam_ung_ho_so(db: Session) -> None:
+    """Luồng duyệt ban đầu cho Tạm ứng và Cập nhật hồ sơ (25/12/2026). Phiếu đang chờ được mở lượt ngay sau
+    migration lúc khởi động. Bản tắt Lương chỉ dựng Cập nhật hồ sơ."""
+    from .services.duyet.luong_ban_dau import dung_luong_tam_ung_ho_so
+
+    dung_luong_tam_ung_ho_so(db)
+    db.commit()
+
+
+MIGRATIONS.append(("0547_luong_duyet_tam_ung_ho_so", _migrate_luong_duyet_tam_ung_ho_so))

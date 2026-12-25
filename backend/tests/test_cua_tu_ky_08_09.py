@@ -12,6 +12,7 @@ from app.repositories.employee_repo import EmployeeRepository
 from app.repositories.rbac_repo import DepartmentRepository, RoleRepository
 from app.repositories.user_repo import UserRepository
 from app.security import create_access_token, hash_password
+from tests.duyet.luong_nhan_su import dung_luong_nhan_su
 from tests.test_duyet_dung_pham_vi_api import _emp, _lead_token
 from tests.test_lo_quyen_tang_ca import _noi_ho_so, _uid
 from tests.test_luong_api import _admin_token, _h
@@ -127,6 +128,7 @@ def test_KHONG_tu_duyet_tam_ung_va_yeu_cau_ho_so_cua_minh(client):
         "nhan_su": dict(can_read=True, can_update=True, can_approve=True, scope="department"),
     })
     me = _ho_so_cua(client, admin, name="Trưởng tổ duyệt ứng", dept="Sản xuất", uid=uid)
+    dung_luong_nhan_su()  # vai tạo sau lúc khởi động: đưa vào luồng duyệt
     r = client.post("/api/luong/advances/me", json={"period_year": 2026, "period_month": 9,
                     "advance_date": "2026-09-05", "amount": 5_000_000, "reason": "p"}, headers=_h(tok))
     assert r.status_code == 201, r.text

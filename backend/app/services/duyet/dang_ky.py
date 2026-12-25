@@ -128,6 +128,22 @@ class LoaiDuyet:
     def kiem(self, db, obj, *, luc_duyet: bool, nhap: dict) -> None:
         """Chạy lúc gửi và ở từng lần bấm Duyệt; vướng thì `raise LoiDuyet`."""
 
+    def kiem_lo(self, db, objs: dict, *, duyet: bool) -> dict[int, str]:
+        """Quyết cả lô (loại `tat_ca_hoac_khong`): `{mã chứng từ: câu vướng}`. Loại có kiểm phải hỏi DB thì
+        viết lại để hỏi một lượt cho cả lô."""
+        loi: dict[int, str] = {}
+        if duyet:
+            for i, o in objs.items():
+                try:
+                    self.kiem(db, o, luc_duyet=True, nhap={})
+                except LoiDuyet as e:
+                    loi[i] = e.message
+        return loi
+
+    def sau_quyet(self, db) -> None:
+        """Chạy một lần cuối mỗi thao tác gửi hay quyết, sau mọi `khi_*`: chỗ để loại gom nhật ký và tin của
+        cả lô thành một lượt ghi."""
+
     def khi_gui(self, db, obj, *, nguoi) -> None:
         """Chứng từ vừa được gửi, trước khi lượt chạy: đổi sang trạng thái chờ."""
 

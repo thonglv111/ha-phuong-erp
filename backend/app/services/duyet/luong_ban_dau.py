@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from sqlalchemy.orm import Session
 
 from ...models.duyet import DuyetLuong, DuyetLuongBan
-from ...phan_he import CHAM_CONG, DUYET_DON_MUA, THUONG_MAI, tat
+from ...phan_he import CHAM_CONG, DUYET_DON_MUA, LUONG, THUONG_MAI, tat
 from ...repositories import duyet_luong_ban_dau_repo as repo
 from ...repositories.duyet_repo import DuyetRepository
 
@@ -152,6 +152,21 @@ def dung_luong_cham_cong(db: Session) -> list[str]:
         if repo.co_bang_duyet(db, cot):
             vai = nguon_theo_o_quyen(db, "cham_cong", cot, tu_duyet=tu_duyet)
             so_do[loai] = so_do_mot_buoc(sorted(vai, key=lambda n: "scope" in n) or [NGUON_TRUONG_CUA_DON])
+    return [loai for loai, s in so_do.items() if ghi_luong(db, loai, s)]
+
+
+def dung_luong_tam_ung_ho_so(db: Session) -> list[str]:
+    """Luồng ban đầu cho Cập nhật hồ sơ và Tạm ứng, cùng khuôn đơn nhân sự: Trưởng đơn vị của người đứng tên,
+    rồi vai duyệt phạm vi Tất cả (được tự duyệt), rồi vai phạm vi phòng. Bản tắt Lương không dựng Tạm ứng.
+    Không commit."""
+    man = {"cap_nhat_ho_so": "nhan_su"}
+    if not tat(LUONG):
+        man["tam_ung"] = "luong"
+    so_do = {}
+    for loai, m in man.items():
+        if repo.co_bang_duyet(db, "can_approve"):
+            vai = nguon_theo_o_quyen(db, m, "can_approve", tu_duyet=("all",))
+            so_do[loai] = so_do_mot_buoc([NGUON_TRUONG_CUA_DON, *sorted(vai, key=lambda n: "scope" in n)])
     return [loai for loai, s in so_do.items() if ghi_luong(db, loai, s)]
 
 

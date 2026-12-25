@@ -419,32 +419,6 @@ def _cham_tam_ung_moi(employees: EmployeeRepository, outs, actor_id: int) -> Non
             phong_id=phong, ma=str(ds[0].id) if len(ds) == 1 else None)
 
 
-def _notify_advance_decisions(advs, employees: EmployeeRepository, decision: str,
-                              actor_id: int | None = None) -> None:
-    """Như `_notify_advance_decision` cho NHIỀU phiếu — nạp hồ sơ MỘT lần (sau commit, hồ sơ trong
-    phiên đã hết hạn: tra từng người là 1000 câu SELECT khi duyệt 1000 phiếu)."""
-    nv = employees.map_by_ids({a.employee_id for a in advs})
-    nhan: list[int] = []
-    for a in advs:
-        emp = nv.get(a.employee_id)
-        if emp is not None and emp.user_id is not None:
-            nhan.append(emp.user_id)
-            hub.publish(emp.user_id, {"type": "advance_decision", "decision": decision,
-                                      "code": emp.full_name})
-    bao(employees.db, kenh="luong", loai="tam_ung_quyet_dinh", actor_id=actor_id, nguoi_nhan=nhan)
-
-
-def _notify_advance_decision(a, employees: EmployeeRepository, decision: str,
-                             actor_id: int | None = None) -> None:
-    """Kế toán duyệt/từ chối → đẩy tới ĐÚNG nhân viên đề nghị (nếu tài khoản đã gắn hồ sơ)."""
-    emp = employees.get_by_id(a.employee_id)
-    if emp is not None and emp.user_id is not None:
-        hub.publish(emp.user_id, {"type": "advance_decision", "decision": decision,
-                                  "code": emp.full_name})
-        bao(employees.db, kenh="luong", loai="tam_ung_quyet_dinh", actor_id=actor_id,
-            nguoi_nhan=emp.user_id, ma=str(a.id))
-
-
 # --- cấu hình: params + quy tắc ---------------------------------------------
 
 
@@ -874,10 +848,6 @@ def decide_advances_bulk(body: AdvanceBulkDecisionIn, svc: Service, employees: E
                                         note=body.note, scope=_emp_scope_for(authz, user))
     except PayrollError as exc:
         _raise(exc)
-    # Mỗi người nhận ĐÚNG thông báo của phiếu mình (real-time), như duyệt lẻ.
-    _notify_advance_decisions(rows, employees, "approved" if body.approve else "rejected",
-                              user.id)
-    _notify_advance_pending()
     return AdvancesOut(items=_adv_out(rows, employees, departments))
 
 
@@ -890,8 +860,6 @@ def approve_advance(advance_id: int, body: AdvanceDecisionIn, svc: Service, empl
                                scope=_emp_scope_for(authz, user))
     except PayrollError as exc:
         _raise(exc)
-    _notify_advance_decision(a, employees, "approved", user.id)
-    _notify_advance_pending()   # kế toán đang mở tab Tạm ứng thấy phiếu chờ chi ngay
     return _adv_out([a], employees, departments)[0]
 
 
@@ -904,8 +872,6 @@ def reject_advance(advance_id: int, body: AdvanceDecisionIn, svc: Service, emplo
                                scope=_emp_scope_for(authz, user))
     except PayrollError as exc:
         _raise(exc)
-    _notify_advance_decision(a, employees, "rejected", user.id)
-    _notify_advance_pending()
     return _adv_out([a], employees, departments)[0]
 
 
