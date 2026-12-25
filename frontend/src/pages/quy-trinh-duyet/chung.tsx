@@ -71,6 +71,9 @@ export function DaiTab<T extends string>({ ds, chon, onChon, nhan }: {
   );
 }
 
+/** Một loại chứng từ cần duyệt khi luồng đang bật VÀ có ít nhất một bước; danh sách và trang luồng cùng dùng. */
+export const canDuyetKhi = (bat: boolean, soBuoc: number) => bat && soBuoc > 0;
+
 export function CongTac({ bat, onDoi, khoa, nhan }: { bat: boolean; onDoi: (v: boolean) => void; khoa?: boolean; nhan: string }) {
   return (
     <button type="button" role="switch" aria-checked={bat} disabled={khoa} className="qtd__gat"

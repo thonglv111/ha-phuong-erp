@@ -57,6 +57,17 @@ def test_khong_con_duong_xuat_hang_cu(client, h):
     assert r.status_code in (404, 405), r.text
 
 
+def test_tat_giao_hang_hp_thi_khong_con_duong_xuat_hang_hp(client, h):
+    kh = _khach()
+    a, la = _don(kh, ("Hop", 100, None), ton=200)
+    r = client.post("/api/giao-hang-hp/xuat-hang", headers=h, json={
+        "order_id": a, "ngay_can_giao": date.today().isoformat(),
+        "lines": [{"order_line_id": la[0], "qty": 10}], "phuong_thuc": {"loai": "khach_tu_lay"}})
+    assert r.status_code == 404, r.text
+    with SessionLocal() as db:
+        assert db.query(StockRequest).count() == 0
+
+
 def test_lay_dung_mot_don_de_chon_san(client, h):
     kh = _khach()
     a, _ = _don(kh, ("Hop", 100, None), ton=200)

@@ -104,6 +104,29 @@ class _Phieu:
         return {c.dong_dau.id: [od.id for od in c.dong] for c in cum_ban(self.orders.get_by_id(order_id))}
 
 
+def tra_cho_kho(db: Session, order_id: int) -> dict[tuple[int, str, int], tuple[int, list[str]]]:
+    """`{(dòng đơn, "trip"|"tm", lượt): (số khách trả đang chờ kho nhập lại, [số phiếu])}`. Phần này
+    chưa trừ khỏi số đã giao nhưng không được lập hóa đơn: kho nhập xong là số đã giao giảm đúng từng đó.
+    Kho từ chối hay hủy đề nghị thì không còn ở đây."""
+    repo = PhieuGiaoHangRepository(db)
+    ra: dict[tuple[int, str, int], tuple[int, list[str]]] = {}
+    for phieu in repo.phieu_dang_cho_nhap(order_id):
+        p = _Phieu(db, phieu)
+        lan = p.lan_giao(order_id)
+        if lan is None:
+            continue
+        so = so_kho(repo.de_nghi_cua_phieu(phieu.id))
+        cum = p.cum_cua(order_id)
+        for d in phieu.dong:
+            cho = int(round(so.get(d.id, SoDong()).cho_tra)) if d.order_id == order_id else 0
+            if cho <= 0:
+                continue
+            for lid in cum.get(d.order_line_id, [d.order_line_id]):
+                cu, ma = ra.get((lid,) + lan, (0, []))
+                ra[(lid,) + lan] = (cu + cho, ma if phieu.ma in ma else [*ma, phieu.ma])
+    return ra
+
+
 def kiem_hoa_don(p: _Phieu, dong: PhieuGiaoHangDong, so_moi: float) -> None:
     """Chặn hạ số khách nhận xuống dưới số đã ghi hóa đơn (`LoiSuaSoXuat`). Đơn chưa chốt thì thôi."""
     lan = p.lan_giao(dong.order_id)

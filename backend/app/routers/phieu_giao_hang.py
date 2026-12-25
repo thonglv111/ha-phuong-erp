@@ -20,8 +20,9 @@ from ..repositories.phieu_giao_hang_doc_repo import LocPhieu
 from ..repositories.rbac_repo import DepartmentRepository
 from ..repositories.user_repo import UserRepository
 from ..services.delivery_service import DeliveryService
+from ..services.duyet import may
 from ..services.phieu_giao_hang import (
-    PhieuGiaoHangConflict, PhieuGiaoHangError, PhieuGiaoHangNotFound, PhieuGiaoHangService,
+    LOAI_DUYET, PhieuGiaoHangConflict, PhieuGiaoHangError, PhieuGiaoHangNotFound, PhieuGiaoHangService,
 )
 from ..services.phieu_giao_hang.doc import PhieuGiaoHangDocService
 from ..services.phieu_giao_hang.kho import bao_doi
@@ -175,7 +176,7 @@ def bo_loc(doc: Doc, authz: Authz, user: Reader) -> dict:
 
 @router.get("/kho-xuat")
 def kho_xuat(svc: Service, user: Reader) -> dict:
-    return svc.kho_xuat()
+    return {**svc.kho_xuat(), "nhan_gui": may.nhan_gui(svc.db, LOAI_DUYET)}
 
 
 @router.get("/don-lay-duoc")
@@ -251,7 +252,8 @@ def sua(phieu_id: int, body: PhieuSuaIn, svc: Service, db: Db, authz: Authz, use
 @router.post("/{phieu_id}/xac-nhan")
 def xac_nhan(phieu_id: int, body: BanIn, svc: Service, db: Db, authz: Authz, user: Writer) -> dict:
     _p, req = _ghi(db, lambda: svc.xac_nhan(phieu_id, ban=body.ban, actor=user, scope=_scope(authz, user)))
-    svc.stock_requests.thong_bao_yeu_cau_moi(req)  # SAU commit, không thì kho chưa thấy đề nghị
+    if req is not None:  # None: phiếu sang chờ duyệt, duyệt xong mới gửi kho
+        svc.stock_requests.thong_bao_yeu_cau_moi(req)  # SAU commit, không thì kho chưa thấy đề nghị
     bao_doi()
     return _chi_tiet(svc, authz, user, phieu_id)
 

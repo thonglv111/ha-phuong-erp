@@ -89,10 +89,13 @@ export function XemDonMuaTheoMa({
  *  ngăn chỉ xem; không có mã thì đưa về màn người đó đang dùng được. */
 export function LienKetDonMuaCu({
   code,
+  openDonMuaId,
   coQuyen,
   navigate,
 }: {
   code: string | null;
+  /** Kèm id thì màn Mua hàng mở luôn ngăn đơn. */
+  openDonMuaId?: number;
   /** Các khoá quyền người dùng Xem được. */
   coQuyen: ReadonlySet<string>;
   navigate: NavigateFn;
@@ -107,8 +110,8 @@ export function LienKetDonMuaCu({
         : "cong-viec";
   const chuyenNgay = muaHang || !code;
   useEffect(() => {
-    if (chuyenNgay) navigate(veMan, muaHang && code ? { focusRequestCode: code } : undefined);
-  }, [chuyenNgay, veMan, muaHang, code, navigate]);
+    if (chuyenNgay) navigate(veMan, muaHang && code ? { focusRequestCode: code, openDonMuaId } : undefined);
+  }, [chuyenNgay, veMan, muaHang, code, openDonMuaId, navigate]);
   if (chuyenNgay || !code) return null;
   return <XemDonMuaTheoMa code={code} navigate={navigate} onDong={() => navigate(veMan)} />;
 }

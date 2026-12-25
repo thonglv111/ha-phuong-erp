@@ -75,12 +75,13 @@ Tệp: `frontend/src/pages/phieu-giao-hang/{PhieuGiaoHangPage,BangPhieu,NganPhie
 
 ### G7. Đơn hàng bán, duyệt, phân việc
 
-- [ ] Khối Giao trên đơn theo thiết kế; bỏ `FormYeuCau` nhánh xuất và hai đường `POST xuat-hang`; đơn thương mại xuất ngay thì tự có phiếu.
+- [ ] Khối Giao trên đơn theo thiết kế; bỏ `FormYeuCau` nhánh xuất và đường `POST /api/giao-hang/xuat-hang`; đơn thương mại xuất ngay thì tự có phiếu. Đường `POST /api/giao-hang-hp/xuat-hang` và nhánh Hà Phương của `FormYeuCau` giữ tới G8 (Hà Phương đang ẩn Phiếu giao hàng nên chưa có đường xuất nào khác); `giao_hang_hp` tắt thì máy chủ từ chối.
 - [ ] Khai `LoaiDuyet` `phieu_giao_hang`; nối hai khâu phân việc; tab Quy trình.
 
 ### G8. Hà Phương, tài liệu, bấm thử
 
 - [ ] Gộp sang Hà Phương. Cước một lần cho cả phiếu; hàng chờ chi hiện số phiếu và các đơn. Test tệp riêng của Hà Phương.
+- [ ] Thêm cách giao và cước trên phiếu, chuyển `tests/test_giao_hang_hp.py` sang lập bằng phiếu, bỏ đường `POST /api/giao-hang-hp/xuat-hang` cùng nhánh Hà Phương của `FormYeuCau`, gỡ cổng ẩn Phiếu giao hàng khi bật `giao_hang_hp` (`phan_he.module_bi_tat`).
 - [ ] Tài liệu Kinh doanh và Cấu hình, bộ riêng của Hà Phương, chụp lại ảnh.
 - [ ] Bấm thật cả hai bản, mỗi người một tài khoản: Trợ lý lập phiếu gộp hai đơn, thủ kho xuất thiếu rồi xuất đủ, kế toán lập hóa đơn từ phiếu, in hai mẫu, khách trả một phần, giao lại. Hà Phương thêm giao dịch vụ có cước và đơn thương mại.
 

@@ -110,6 +110,7 @@ describe("NganPhieu: khách trả hàng và hủy phiếu", () => {
   const daXuat = (them: object = {}) => {
     const p = chiTietMau();
     p.dong[0].con_tra = 10;
+    p.dong[0].tra_ngay = 10;
     return { ...p, ...them };
   };
   const chuaXuat = () => {
@@ -182,5 +183,33 @@ describe("NganPhieu: khách trả hàng và hủy phiếu", () => {
     const muc = screen.getByRole("menuitem", { name: /Hủy phiếu/ });
     expect(muc).toBeDisabled();
     expect(muc).toHaveTextContent("Dùng Khách trả hàng");
+  });
+
+  it("đã lập hóa đơn một phần: ghi số trả ngay được, gõ quá thì báo ngay trong hộp", async () => {
+    goi.chiTiet.mockImplementation(async () => {
+      const p = daXuat();
+      Object.assign(p.dong[0], { con_tra: 1000, tra_ngay: 400, da_ghi: 600 });
+      return p;
+    });
+    mo();
+    await userEvent.click(await screen.findByRole("button", { name: "Khách trả hàng" }));
+    const hop = screen.getByRole("alertdialog", { name: "Khách trả hàng" });
+    expect(within(hop).getByText("Trả ngay được 400 hộp")).toBeInTheDocument();
+    expect(within(hop).getByText("600 còn lại đã lập hóa đơn, phải điều chỉnh hóa đơn trước")).toBeInTheDocument();
+    expect(within(hop).queryByText(/Còn trả được/)).not.toBeInTheDocument();
+    await userEvent.type(within(hop).getByRole("textbox"), "401");
+    expect(within(hop).getByText("«Hộp giấy 11» của đơn DH-11 chỉ trả ngay được 400.")).toBeInTheDocument();
+    await userEvent.click(within(hop).getByRole("button", { name: "Gửi kho nhập lại" }));
+    expect(goi.traHang).not.toHaveBeenCalled();
+  });
+
+  it("đang chờ kho nhập lại thì cột Đã lập hóa đơn chỉ còn phần lập được", async () => {
+    goi.chiTiet.mockImplementation(async () => {
+      const p = daXuat();
+      Object.assign(p.dong[0], { da_ghi: 4, cho_tra: 3 });
+      return p;
+    });
+    mo();
+    expect(await screen.findByText("còn 3")).toBeInTheDocument();
   });
 });

@@ -17,7 +17,7 @@ from ...models.delivery import LG_DA_HUY, YC_DA_HUY
 from ...models.kho_hang import KhoHang
 from ...models.order import SOURCE_THUONG_MAI, STATUS_CANCELLED, STATUS_ORDERED, Order
 from ...models.phieu_giao_hang import (
-    PGH_BI_TRA_LAI, PGH_DA_GUI_KHO, PGH_DA_HUY, PGH_NHAP, PhieuGiaoHang,
+    PGH_BI_TRA_LAI, PGH_CHO_DUYET, PGH_DA_GUI_KHO, PGH_DA_HUY, PGH_NHAP, PhieuGiaoHang,
     PhieuGiaoHangDong,
 )
 from ...models.thuong_mai import LXTM_HUY
@@ -39,6 +39,11 @@ from .kho import SoDong, _Phieu, kiem_hoa_don, so_kho
 
 _SUA_DUOC = (PGH_NHAP, PGH_BI_TRA_LAI)
 _MOI_TRANG = 20
+LOAI_DUYET = "phieu_giao_hang"
+
+
+_CHUA_CO_HO_SO = ("Tài khoản của bạn chưa gắn hồ sơ nhân viên nên chưa xuất hàng được. "
+                  "Nhờ Nhân sự gắn hồ sơ rồi bấm lại.")
 
 
 class PhieuGiaoHangError(Exception):
@@ -331,7 +336,10 @@ class PhieuGiaoHangService:
 
     # ===================================================================== Xác nhận, gửi kho
     def xac_nhan(self, id, *, ban, actor, scope) -> tuple[PhieuGiaoHang, object]:
-        """Trả `(phiếu, đề nghị kho)`."""
+        """Trả `(phiếu, đề nghị kho)`. Loại đang bật duyệt thì phiếu sang chờ duyệt, đề nghị là None."""
+        from ..duyet import may
+        from ..duyet.dang_ky import LoiDuyet
+
         phieu = self._phieu_de_ghi(id, ban=ban, actor=actor, scope=scope)
         if phieu.trang_thai not in _SUA_DUOC:
             raise PhieuGiaoHangError("Phiếu này đã xác nhận hoặc đã hủy.")
@@ -344,12 +352,52 @@ class PhieuGiaoHangService:
         phieu.nguoi_xac_nhan_id = actor.id
         phieu.xac_nhan_luc = datetime.now(timezone.utc)
         phieu.ban_sua += 1
-        req = self.gui_kho(phieu, actor=actor)
-        self._nhat_ky(actor, "xac_nhan", phieu, f"Xác nhận phiếu {phieu.ma}, đề nghị xuất {req.ma}")
-        return phieu, req
+        self.db.flush()  # bộ máy duyệt khóa và đọc lại dòng phiếu
+        phieu._qua_xac_nhan = True  # báo kho do router làm sau commit, loại duyệt khỏi báo nữa
+        try:
+            may.gui_duyet(self.db, LOAI_DUYET, phieu.id, actor=actor)
+        except LoiDuyet as e:
+            raise PhieuGiaoHangError(e.message) from None
+        finally:
+            phieu._qua_xac_nhan = False
+        return phieu, phieu.__dict__.pop("_de_nghi", None)
 
-    def gui_kho(self, phieu: PhieuGiaoHang, *, actor):
-        """Một đề nghị xuất cho cả phiếu. Duyệt xong cũng gọi hàm này.
+    def kiem_gui(self, phieu: PhieuGiaoHang, *, actor) -> None:
+        """Kiểm lúc gửi ĐI DUYỆT: từ đó phiếu giữ hàng nên không được xin quá số còn lại hay quá tồn.
+        Gửi thẳng kho thì `gui_kho` kiểm bằng cách lập thật."""
+        orders = {d.order_id: self.orders.get_by_id(d.order_id) for d in phieu.dong}
+        self._chan_don(list(orders.values()), phieu.customer_id)
+        phieu.kho_id = self._kho_cua_phieu(list(orders.values()), phieu.kho_id)
+        try:
+            self.delivery._chan_ngay_qua_khu(phieu.ngay_giao)
+        except DeliveryError as e:
+            raise PhieuGiaoHangError(str(e)) from None
+        thuong_mai = next(iter(orders.values())).source_type == SOURCE_THUONG_MAI
+        if not thuong_mai and self.delivery.employees.get_by_user_id(actor.id) is None:
+            raise PhieuGiaoHangError(_CHUA_CO_HO_SO)
+        self.repo.khoa_khach(phieu.customer_id)
+        self.repo.khoa_kho(phieu.kho_id)
+        hang = self._hang(list(orders.values()), kho_id=phieu.kho_id)
+        theo_dong = {(oid, h["order_line_id"]): h for oid, ds in hang.items() for h in ds}
+        can: dict[str, list] = {}
+        for d in phieu.dong:
+            h, no = theo_dong[(d.order_id, d.order_line_id)], orders[d.order_id].order_no
+            if d.so_luong > h["con_phai_giao"]:
+                raise PhieuGiaoHangError(
+                    f"«{h['ten']}» của đơn {no} chỉ còn phải giao {so_vn(h['con_phai_giao'])}.")
+            if h["ton_khoa"] is None:
+                raise PhieuGiaoHangError(f"«{h['ten']}» của đơn {no} chưa có hàng trong kho.")
+            g = can.setdefault(h["ton_khoa"], [h["ten"], 0.0, h["ton_kha_dung"], h["he_so"]])
+            g[1] += d.so_luong * h["he_so"]
+        for ten, sl, con, he_so in can.values():
+            if sl > con + 1e-9:
+                raise PhieuGiaoHangError(
+                    f"Kho chỉ còn giao được {so_vn(int(max(0, con) / he_so + 1e-9))} «{ten}», "
+                    f"phiếu cần {so_vn(int(sl / he_so + 0.5))}.")
+
+    def gui_kho(self, phieu: PhieuGiaoHang, *, actor, sau_duyet: bool = False):
+        """Một đề nghị xuất cho cả phiếu. Duyệt xong cũng gọi hàm này (`sau_duyet`): qua ngày giao thì không
+        từ chối, ngày cần gửi kho là ngày muộn hơn giữa ngày giao và hôm nay, ngày trên phiếu giữ nguyên.
 
         Kiểm số bằng cách LẬP THẬT từng yêu cầu giao: đơn sau thấy phần đơn trước vừa giữ, nên hai đơn
         cùng mặt hàng không lấy quá tồn. Lỗi ở giữa thì người gọi rollback, không còn gì."""
@@ -361,13 +409,16 @@ class PhieuGiaoHangService:
         # Rời "chờ duyệt" TRƯỚC khi đếm, không thì phiếu tự giữ hàng của chính mình.
         phieu.trang_thai = PGH_DA_GUI_KHO
         self.db.flush()
+        ngay_can = max(phieu.ngay_giao, hom_nay_vn()) if sau_duyet else phieu.ngay_giao
         try:
-            self.delivery._chan_ngay_qua_khu(phieu.ngay_giao)
+            self.delivery._chan_ngay_qua_khu(ngay_can)
             thuong_mai = next(iter(orders.values())).source_type == SOURCE_THUONG_MAI
-            gom = self._lap_thuong_mai if thuong_mai else self._lap_san_xuat
-            lines, noi_lai = gom(phieu, orders, actor=actor)
+            if thuong_mai:
+                lines, noi_lai = self._lap_thuong_mai(phieu, orders, actor=actor)
+            else:
+                lines, noi_lai = self._lap_san_xuat(phieu, orders, actor=actor, ngay_can=ngay_can)
             req = self.stock_requests.create(
-                user=actor, loai="XUAT", lines=lines, kho_id=phieu.kho_id, ngay_can=phieu.ngay_giao,
+                user=actor, loai="XUAT", lines=lines, kho_id=phieu.kho_id, ngay_can=ngay_can,
                 ghi_chu=phieu.ghi_chu, phieu_giao_hang_id=phieu.id, commit=False)
             noi_lai(req)
         except (DeliveryError, DonThuongMaiError, StockRequestError) as e:
@@ -375,17 +426,16 @@ class PhieuGiaoHangService:
         self.db.flush()
         return req
 
-    def _lap_san_xuat(self, phieu, orders, *, actor):
+    def _lap_san_xuat(self, phieu, orders, *, actor, ngay_can):
         emp = self.delivery.employees.get_by_user_id(actor.id)
         if emp is None:
-            raise PhieuGiaoHangError("Tài khoản của bạn chưa gắn hồ sơ nhân viên nên chưa xuất hàng được. "
-                                     "Nhờ Nhân sự gắn hồ sơ rồi bấm lại.")
+            raise PhieuGiaoHangError(_CHUA_CO_HO_SO)
         lines, chuyen = [], []
         for oid, order in orders.items():
             dong = [d for d in phieu.dong if d.order_id == oid]
             # Quyền xem đơn đã kiểm ở `xac_nhan`; ở đây là việc của hệ (kể cả sau khi duyệt xong).
             yc = self.delivery.tao_yeu_cau(
-                order_id=oid, ngay_can_giao=phieu.ngay_giao, actor=actor, scope="all",
+                order_id=oid, ngay_can_giao=ngay_can, actor=actor, scope="all",
                 lines=[{"order_line_id": d.order_line_id, "qty": d.so_luong} for d in dong])["request"]
             yc.dia_chi, yc.nguoi_nhan, yc.sdt_nguoi_nhan = phieu.dia_chi, phieu.nguoi_nhan, phieu.sdt_nguoi_nhan
             yc.phieu_giao_hang_id = phieu.id
@@ -461,6 +511,8 @@ class PhieuGiaoHangService:
         ly_do = (ly_do or "").strip()[:500]
         if phieu.trang_thai == PGH_DA_HUY:
             raise PhieuGiaoHangError("Phiếu đã hủy rồi.")
+        if phieu.trang_thai == PGH_CHO_DUYET:
+            raise PhieuGiaoHangError("Phiếu đang chờ duyệt. Rút lại ở tab Quy trình rồi mới hủy được.")
         if not ly_do:
             raise PhieuGiaoHangError("Phải nhập lý do hủy.")
         if any(s.ra > 1e-9 for s in so_kho(self.repo.de_nghi_cua_phieu(phieu.id)).values()):
@@ -606,6 +658,9 @@ class PhieuGiaoHangService:
                   nguoi_lap_ten=getattr(lap, "name", None), dong=dong)
         if xem_tien:
             ra["tam_tinh"] = tong
+        from ..duyet import may
+
+        ra["nhan_gui"] = may.nhan_gui(self.db, LOAI_DUYET)
         from .doc import PhieuGiaoHangDocService
 
         return PhieuGiaoHangDocService(self).them_vao_chi_tiet(ra, p, hom_nay=hom_nay_vn(), xem_tien=xem_tien)

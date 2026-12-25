@@ -116,6 +116,8 @@ export interface PhieuGiaoHangDongCT {
   cho_tra: number;
   /** Số còn trả được (đã trừ phần đang chờ kho). */
   con_tra: number;
+  /** Phần của `con_tra` chưa lập hóa đơn: trả được ngay, không phải điều chỉnh hóa đơn trước. */
+  tra_ngay: number;
   lo: string[];
   gio_len_xe: string | null;
   don_gia?: number;

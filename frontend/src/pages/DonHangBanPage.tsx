@@ -19,7 +19,7 @@ import {
 import { useAuth } from "../auth/useAuth";
 import { useCan, useTat } from "../auth/permissions";
 import {
-  BangSanXuatMon, BuocGiaoHang, ChanKhung, TomTat, coHangCum, napTruocTienDo, tomTatTienDo, useTienDoDon,
+  BangSanXuatMon, BuocGiaoHang, ChanKhung, TomTat, coHangCum, napTruocTienDo, nhanDangMo, tomTatTienDo, useTienDoDon,
   viecTiepTheo,
 } from "./giao-hang/tien-do-don";
 import { duocHuyDon, trangThaiSanXuat } from "./don-hang-ban-dieu-kien";
@@ -151,6 +151,8 @@ function RowFlags({ o }: { o: OrderRow }) {
 interface Props {
   navigate?: (id: string, params?: Record<string, unknown>) => void;
   openOrderId?: number | null;   // deep-link từ Báo giá ("Xem đơn") → mở drawer đơn vừa tạo
+  /** Đổi theo mỗi lượt điều hướng: bấm lại cùng một đơn vẫn mở. */
+  navSeq?: number;
   /** Tick nhóm bán hàng + sản xuất + kho + giao hàng (kênh SSE chung của AppShell) — drawer đơn nạp
    *  lại tiến độ. Trước 28/09/2026 drawer tự mở kênh SSE riêng. */
   eventTick?: number;
@@ -163,7 +165,7 @@ interface Props {
   viecId?: number | null;
 }
 
-export function DonHangBanPage({ navigate, openOrderId, eventTick, loai, taoTuBaoGia, viecId }: Props) {
+export function DonHangBanPage({ navigate, openOrderId, navSeq, eventTick, loai, taoTuBaoGia, viecId }: Props) {
   const { token, user } = useAuth();
   const can = useCan();
   const tat = useTat();
@@ -290,7 +292,7 @@ export function DonHangBanPage({ navigate, openOrderId, eventTick, loai, taoTuBa
   useEffect(() => {
     if (token && openOrderId) openDetail(openOrderId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, openOrderId]);
+  }, [token, openOrderId, navSeq]);
 
   // Làm việc được giao: đơn đang dở của báo giá thì mở lại, chưa có thì lập (đơn nháp điền sẵn từ báo giá).
   // Ref chặn lập hai lần; tải lại trang thì đơn nháp đã có nên chỉ mở.
@@ -794,7 +796,9 @@ function OrderDrawer({
       : xh.conTong > 0 ? `còn ${soVN(xh.conTong)} chưa xuất` : "chờ kho xuất")
     : giaoDone ? "đã giao đủ"
     : td && tt.giaoPct > 0 ? `đủ ${soMonGiaoDu}/${tt.soMon} món`
-    : tt.soYeuCauMo > 0 ? `${tt.soYeuCauMo} ${tatGiao ? "lần xuất" : "yêu cầu"} mở`
+    // Chỉ toàn phiếu giao hàng thì nói "chờ kho"; còn lần kiểu cũ thì giữ chữ "mở".
+    : tt.soYeuCauMo > 0 ? `${nhanDangMo(tt.yeuCauMo, coPhieu, tatGiao ? "lần xuất" : "yêu cầu")} ${
+      coPhieu && tt.yeuCauMo.every((y) => y.phieu_giao_hang_id != null) ? "chờ kho" : "mở"}`
     : order.delivery_committed_date ? `hạn ${ngayNgan(order.delivery_committed_date)}` : "—";
 
   const chotSub = order.status === "cancelled" ? "đã hủy"

@@ -297,7 +297,7 @@ def test_tra_hang_roi_giao_lai(client, h):
     assert _da_giao(a, la) == 10
 
 
-def test_tra_hang_qua_so_da_giao_hay_da_ghi_hoa_don_bi_chan(client, h):
+def test_tra_hang_qua_so_da_giao_hay_da_ghi_hoa_don_bi_chan(client, h, monkeypatch):
     kh, (a, la), (b, _lb), p = _hai_don(client, h)
     _xuat(client, h, p, (a, 10))
     assert _tra(client, h, p, a, 11).status_code == 400
@@ -306,7 +306,11 @@ def test_tra_hang_qua_so_da_giao_hay_da_ghi_hoa_don_bi_chan(client, h):
     r = _tra(client, h, p, a, 8)  # 3 đang chờ về, chỉ còn 7
     assert r.status_code == 400 and "7" in r.json()["detail"], r.text
     # Ghi hóa đơn hết 10 trong lúc hàng chưa về ⇒ kho không ghi sổ nhập trả được.
-    assert ghi_chung_tu(client, h, kh, [(a, la, _chuyen(p, a).id, 10)], so="0009003").status_code == 201
+    assert ghi_chung_tu(client, h, kh, [(a, la, _chuyen(p, a).id, 10)], so="0009003").status_code == 422
+    # Dữ liệu đã lỡ ghi trước khi có lớp chặn ở hóa đơn: kho vẫn phải chặn.
+    with monkeypatch.context() as m:
+        m.setattr("app.services.phieu_giao_hang.kho.tra_cho_kho", lambda *_: {})
+        assert ghi_chung_tu(client, h, kh, [(a, la, _chuyen(p, a).id, 10)], so="0009003").status_code == 201
     r = _ghi_so(client, h, _nhap_tra(client, h, p, a, 3))
     assert r.status_code == 400 and "đã ghi hóa đơn" in r.json()["detail"], r.text
     r = _tra(client, h, p, a, 1)

@@ -113,6 +113,27 @@ describe("Bước Giao hàng · chỉ giao phần kho đã nhận", () => {
     expect(di).toHaveBeenLastCalledWith("phieu-giao-hang", { lapTuDon: 3 });
   });
 
+  it("đang chờ kho thì gọi là phiếu; lần xuất kiểu cũ giữ chữ cũ", () => {
+    const yc = (id: number, phieu: number | null) => ({
+      id, code: `YC${id}`, ngay_can_giao: "2026-12-26", trang_thai: "dang_thuc_hien" as const, ly_do_huy: null,
+      dia_chi: "Lô C3", nguoi_nhan: null, sdt_nguoi_nhan: null, ghi_chu: null, created_at: "2026-12-26T00:00:00",
+      dong: [{ order_line_id: 11, ten: "Hộp thuốc", qty: 10, da_giao: 0 }], chuyen: null, phieu_giao_hang_id: phieu,
+    });
+    const td = { ...TD, cum: [cum({ khoa: "hop", ten: "Hộp thuốc", dang_giu: 20 })] };
+    const cau = (ds: ReturnType<typeof yc>[], phieu: boolean) => viecTiepTheo({
+      trangThai: "ordered", canCoc: false, duCoc: true, thieuCoc: 0, chuyenSxLuc: "2026-12-01", gap: false,
+      hanGiao: null, td: { ...td, cum: [cum({ sx_xong: true, kho_da_nhan: 100, ton_that: 100, cho_kho: 0, dang_giu: 20, giao_duoc: 80 })], yeu_cau: ds },
+      xuat: true, phieu, boKcs: false,
+    })?.cau;
+    expect(cau([yc(5, 42)], true)).toBe("Kho đang xuất 1 phiếu");
+    expect(cau([yc(5, 42), yc(6, null)], true)).toBe("Kho đang xuất 1 phiếu và 1 lần xuất");
+    expect(cau([yc(6, null)], false)).toBe("Kho đang xuất 1 lần xuất");
+    stubApi();
+    ve({ ...td, yeu_cau: [yc(5, 42)] }, true);
+    expect(screen.getByText("1 phiếu")).toBeInTheDocument();
+    expect(screen.queryByText("1 lần xuất")).toBeNull();
+  });
+
   it("điền sẵn phần giao được, sản phẩm chưa có hàng không có ô, gửi đúng dòng đầu cụm", async () => {
     const posts = stubApi();
     ve();

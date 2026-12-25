@@ -8,11 +8,12 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..models.customer import Customer
 from ..models.delivery import LG_DANG_CHUAN_BI, DeliveryRequest, DeliveryTrip
+from ..models.duyet import DuyetLuot
 from ..models.kho_hang import KhoHang
 from ..models.phieu_giao_hang import (
     PGH_BI_TRA_LAI, PGH_CHO_DUYET, PGH_NHAP, PhieuGiaoHang, PhieuGiaoHangDong,
 )
-from ..models.stock_request import REQ_CANCELLED, REQ_REJECTED, StockRequest, StockRequestLine
+from ..models.stock_request import REQ_CANCELLED, REQ_DONE, REQ_REJECTED, StockRequest, StockRequestLine
 from ..models.vat_lieu_kho import VatTuInAn
 from ..models.thuong_mai import (
     LXTM_CHO_XUAT, LuotXuatThuongMai, LuotXuatThuongMaiDong,
@@ -31,6 +32,21 @@ class PhieuGiaoHangRepository:
         if khoa:
             q = q.with_for_update().execution_options(populate_existing=True)
         return self.db.execute(q).scalar_one_or_none()
+
+    def theo_ids(self, ids, *, khoa: bool = False) -> dict[int, PhieuGiaoHang]:
+        """`{id: phiếu kèm dòng}`; `khoa` là khóa dòng theo thứ tự id để hai người không khóa chéo nhau."""
+        q = (select(PhieuGiaoHang).options(selectinload(PhieuGiaoHang.dong))
+             .where(PhieuGiaoHang.id.in_(list(ids))).order_by(PhieuGiaoHang.id))
+        if khoa:
+            q = q.with_for_update().execution_options(populate_existing=True)
+        return {p.id: p for p in self.db.execute(q).scalars()}
+
+    def cho_duyet_chua_co_luot(self, loai: str) -> list[tuple[int, int | None]]:
+        dang_chay = select(DuyetLuot.ban_ghi_id).where(DuyetLuot.loai == loai, DuyetLuot.trang_thai == "running")
+        q = (select(PhieuGiaoHang.id, PhieuGiaoHang.nguoi_xac_nhan_id)
+             .where(PhieuGiaoHang.trang_thai == PGH_CHO_DUYET, PhieuGiaoHang.id.not_in(dang_chay))
+             .order_by(PhieuGiaoHang.id))
+        return [(i, u) for i, u in self.db.execute(q)]
 
     def khoa_khach(self, customer_id: int | None) -> None:
         """Hai người xác nhận phiếu của cùng khách xếp hàng ở đây, người sau kiểm số khi người trước
@@ -107,6 +123,16 @@ class PhieuGiaoHangRepository:
             .join(StockRequest, StockRequest.phieu_giao_hang_id == PhieuGiaoHang.id)
             .where(StockRequest.id == request_id)).first()
         return (r[0], r[1]) if r else None
+
+    def phieu_dang_cho_nhap(self, order_id: int) -> list[PhieuGiaoHang]:
+        """Phiếu có dòng của đơn `order_id` đang nằm trong đề nghị nhập lại mà kho chưa xong."""
+        q = (select(StockRequest.phieu_giao_hang_id)
+             .join(StockRequestLine, StockRequestLine.request_id == StockRequest.id)
+             .join(PhieuGiaoHangDong, PhieuGiaoHangDong.id == StockRequestLine.phieu_giao_hang_dong_id)
+             .where(PhieuGiaoHangDong.order_id == order_id, StockRequest.loai == "NHAP",
+                    StockRequest.trang_thai.notin_((REQ_DONE, REQ_CANCELLED, REQ_REJECTED))))
+        return list(self.db.execute(
+            select(PhieuGiaoHang).where(PhieuGiaoHang.id.in_(q)).order_by(PhieuGiaoHang.id)).scalars())
 
     def de_nghi_cua_phieu(self, phieu_id: int) -> list[StockRequest]:
         """Mọi đề nghị kho của phiếu (xuất và nhập trả), kể cả đã hủy: phần đã xuất vẫn là đã xuất."""

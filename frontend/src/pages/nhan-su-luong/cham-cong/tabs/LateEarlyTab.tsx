@@ -233,7 +233,7 @@ function cotDiMuon(showEmployee: boolean, coNut = false): (CotLuoi & { w?: numbe
     { key: "ngay", label: "Ngày công", w: 116 },
     { key: "kieu", label: "Kiểu vắng", w: 92 },
     { key: "vang", label: "Vắng mặt", w: 132 },
-    { key: "phut", label: "Thời lượng", w: 84 },
+    { key: "phut", label: "Thời lượng", w: 132 },
     { key: "phep", label: "Phép năm", w: 100 },
     { key: "tt", label: "Trạng thái", w: 112 },
     { key: "duyet", label: "Người duyệt", w: 114 },

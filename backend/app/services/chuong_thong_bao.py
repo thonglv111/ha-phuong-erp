@@ -164,6 +164,8 @@ def _dich(kenh: str, ma: str | None, tra_id: dict[tuple[str, str], int], loai: s
             params["timMa"] = ma  # bàn tổ lọc đúng lệnh đó
         elif kenh in ("thu_mua", "ke_toan"):
             params["focusRequestCode"] = ma  # màn tự chọn tab và lọc đúng mã
+            if ("don_mua", ma) in tra_id:
+                params["openDonMuaId"] = tra_id[("don_mua", ma)]  # và mở luôn ngăn đơn
         elif kenh == "bao_gia" and ("quote", ma) in tra_id:
             params["openQuoteId"] = tra_id[("quote", ma)]
         elif kenh == "don_hang_ban" and ("order", ma) in tra_id:
@@ -184,7 +186,10 @@ def dich_cu(link_loai: str | None, link_id: int | None) -> ChuongDich:
 def _tra_id(db: Session, dong: list[dict]) -> dict[tuple[str, str], int]:
     quotes = {d["source_code"] for d in dong if d["channel"] == "bao_gia" and d["source_code"]}
     orders = {d["source_code"] for d in dong if d["channel"] == "don_hang_ban" and d["source_code"]}
+    don_mua = {d["source_code"] for d in dong if d["channel"] in ("thu_mua", "ke_toan") and d["source_code"]}
     kq: dict[tuple[str, str], int] = {}
+    if don_mua:
+        kq.update({("don_mua", ma): i for ma, i in HopThuRepository(db).id_don_mua(don_mua).items()})
     if quotes:
         for i, ma in db.execute(select(Quote.id, Quote.quote_number).where(Quote.quote_number.in_(quotes))).all():
             kq[("quote", ma)] = i

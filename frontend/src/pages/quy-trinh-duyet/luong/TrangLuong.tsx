@@ -19,7 +19,7 @@ import {
   checkFlow, copyOfStep, insertCondition, insertParallel, insertStep, removeNode, stepCount,
   type FlowGraph, type FlowIssue, type Place, type StepNode, type WithinUnit,
 } from "../../../lib/so-do-duyet/index.ts";
-import { CongTac, DaiTab, IconPhanHe, ngayNgan, useTai } from "../chung";
+import { canDuyetKhi, CongTac, DaiTab, IconPhanHe, ngayNgan, useTai } from "../chung";
 import type { MucLuong } from "../QuyTrinhDuyetPage";
 import { BangCauHinh, type NguCanh, type TabBang } from "./BangCauHinh";
 import { dichTuChoi, dienTenBuoc, laDanhMuc, taoMoTa, type TenGoi } from "./chu";
@@ -115,6 +115,7 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
   const [dangLuu, setDangLuu] = useState(false);
   const [loiLuu, setLoiLuu] = useState<{ chu: string; taiLai: boolean } | null>(null);
   const [hoiBo, setHoiBo] = useState(false);
+  const [hoiKhongBuoc, setHoiKhongBuoc] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [tenNguoi, setTenNguoi] = useState<Record<string, string>>(() => {
     const ra: Record<string, string> = { ...flow.refs.users };
@@ -176,8 +177,17 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
   const doiSoDo = suaSet.size > 0;
   const doi = doiSoDo || bat !== flow.active;
   const chan = soLoi > 0 && (doiSoDo || (bat && !flow.active));
+  // Chưa có bước thì dù công tắc lưu đang bật, chứng từ gửi đi vẫn chốt luôn: đầu trang nói đúng như danh sách.
+  const soBuocCo = stepCount(graph);
+  const canDuyetLuong = canDuyetKhi(bat, soBuocCo);
 
-  const sua = useCallback((g: FlowGraph) => { setLoiLuu(null); setBao(null); ls.sua(g); }, [ls]);
+  // Thêm bước đầu tiên là muốn có người duyệt: bật luôn.
+  const sua = useCallback((g: FlowGraph) => {
+    setLoiLuu(null);
+    setBao(null);
+    if (stepCount(graph) === 0 && stepCount(g) > 0) setBat(true);
+    ls.sua(g);
+  }, [ls, graph]);
   const nut = chon?.split(":")[0];
   const conNut = Boolean(nut && graph.nodes.some((n) => n.id === nut));
   // "Thử với chứng từ": bảng bên phải đổi thành ô thử, sơ đồ tô đường đi; bấm một khối thì về cấu hình.
@@ -238,8 +248,28 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
     return n?.kind === "step" ? moTa.buoc(n, soBuoc(graph).get(id) ?? 0).title : "đã bỏ";
   };
 
-  const luu = async () => {
+  const doiCanDuyet = (v: boolean) => {
+    setLoiLuu(null);
+    const dau = graph.nodes.find((n) => n.kind === "start");
+    if (!v || soBuocCo > 0 || !dau) {
+      setBat(v);
+      return;
+    }
+    const ra = insertStep(graph, { from: dau.id });
+    if (!ra.id) return;
+    sua(ra.graph);
+    setDaVe(true);
+    setChon(ra.id);
+    setTab("ai");
+    onMuc("so-do");
+  };
+
+  const luu = async (daHoi = false) => {
     if (!doi || chan || dangLuu) return;
+    if (!daHoi && doiSoDo && soBuocCo === 0 && stepCount(flow.graph) > 0) {
+      setHoiKhongBuoc(true);
+      return;
+    }
     setDangLuu(true);
     setLoiLuu(null);
     try {
@@ -317,7 +347,7 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
   }, [daVe, chon, nut, zoom, muc]);
 
   const tenLoai = du.loai?.title ?? "Luồng duyệt";
-  const ghiChu = !bat ? "Chưa cần duyệt" : flow.version > 0 ? `Bản ${flow.version}` : "";
+  const ghiChu = canDuyetLuong && flow.version > 0 ? `Bản ${flow.version}` : "";
   const nodeTc = menuTc ? graph.nodes.find((n) => n.id === menuTc.id) : undefined;
   const nc: NguCanh = { token, loai, truong: du.truong, giu: du.giu, phong: du.phong, ten, nhoNguoi, nhoMuc, chiXem, ket: du.loai?.onEnd };
   const NutTrangThai = soLoi ? AlertCircle : soLuuY ? Info : CheckCircle2;
@@ -329,15 +359,16 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
           onClick={() => (doi ? setHoiBo(true) : onVe())}><ChevronLeft size={20} /></button>
         <IconPhanHe ten={du.loai?.subsystem ?? ""} />
         <h1>{tenLoai}</h1>
-        <CongTac nhan="Cần duyệt" bat={bat} khoa={chiXem} onDoi={(v) => { setLoiLuu(null); setBat(v); }} />
-        <span className="qtl__phu">{ghiChu}{bat && du.loai?.flow?.savedAt ? ` dùng từ ${ngayNgan(du.loai.flow.savedAt)}` : ""}</span>
+        <CongTac nhan={canDuyetLuong ? "Cần duyệt" : "Không cần duyệt"} bat={canDuyetLuong} khoa={chiXem}
+          onDoi={doiCanDuyet} />
+        <span className="qtl__phu">{ghiChu}{canDuyetLuong && du.loai?.flow?.savedAt ? ` dùng từ ${ngayNgan(du.loai.flow.savedAt)}` : ""}</span>
         {daVe && muc === "so-do" && (
           <div className="qtl__dau-phai">
-          <button type="button" className={`qtl__trang-thai${soLoi ? " is-loi" : ""}`}
+          {(soBuocCo > 0 || issues.length > 0) && <button type="button" className={`qtl__trang-thai${soLoi ? " is-loi" : ""}`}
             onClick={(e) => setMenuLoi(e.currentTarget)}>
             <NutTrangThai size={16} aria-hidden="true" />
             {soLoi ? `${soLoi} lỗi` : soLuuY ? `${soLuuY} lưu ý` : "Không có lỗi"}
-          </button>
+          </button>}
           <button type="button" className={`btn ${thuMo ? "btn--primary" : "btn--secondary"}`} aria-pressed={thuMo}
             onClick={() => { setDangThu(!thuMo); setChon(null); }}>
             <FlaskConical size={16} aria-hidden="true" />Thử với chứng từ
@@ -346,6 +377,13 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
         )}
       </header>
       <div className="qtl__muc"><DaiTab ds={MUC} chon={muc} onChon={onMuc} nhan="Mục của loại chứng từ" /></div>
+
+      {muc === "so-do" && soBuocCo === 0 && (
+        <p className="qtl__khong-buoc">
+          Chưa có bước duyệt nào, nên gửi là chốt luôn.
+          {!chiXem && (daVe ? " Muốn có người duyệt thì bấm dấu cộng để thêm bước." : " Muốn có người duyệt thì chọn một mẫu bên dưới.")}
+        </p>
+      )}
 
       {muc === "trang-thai" ? (
         <TrangThai token={token} loai={loai} onLuong={() => onMuc("so-do")} />
@@ -447,6 +485,9 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
           ))}
         </MenuNoi>
       )}
+      <ConfirmDialog open={hoiKhongBuoc} title="Lưu luồng không còn bước nào?"
+        message="Chứng từ loại này gửi đi là chốt luôn, không ai duyệt." confirmLabel="Lưu không có bước" cancelLabel="Ở lại"
+        onConfirm={() => { setHoiKhongBuoc(false); void luu(true); }} onCancel={() => setHoiKhongBuoc(false)} />
       <ConfirmDialog open={hoiBo || chanRoi.dangHoi} title="Bỏ thay đổi chưa lưu?" message="Luồng đang sửa sẽ giữ như bản đã lưu."
         confirmLabel="Bỏ thay đổi" cancelLabel="Ở lại" danger
         onConfirm={() => (chanRoi.dangHoi ? chanRoi.roi() : onVe())}

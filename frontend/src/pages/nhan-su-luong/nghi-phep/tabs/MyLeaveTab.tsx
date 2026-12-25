@@ -311,7 +311,7 @@ export function MyLeaveTab({ token, dau, onChanged, coQuyenGhi, coQuyenHuy, open
         title="Xin hủy đơn đã duyệt"
         message={
           xinHuyDon
-            ? `${xinHuyDon.leave_type_name ?? "Đơn nghỉ"} · ${fmtDate(xinHuyDon.start_date)}–${fmtDate(xinHuyDon.end_date)} (${xinHuyDon.days} ngày). Đơn vẫn hiệu lực cho tới khi người duyệt đồng ý hủy.${
+            ? `${xinHuyDon.leave_type_name ?? "Đơn nghỉ"} từ ${fmtDate(xinHuyDon.start_date)} đến ${fmtDate(xinHuyDon.end_date)} (${xinHuyDon.days} ngày). Đơn vẫn hiệu lực cho tới khi người duyệt đồng ý hủy.${
                 xinHuyDon.start_date <= homNayYmd()
                   ? " Bạn đang nghỉ dở: đồng ý thì giữ các ngày đã nghỉ trước hôm nay, hủy từ hôm nay trở đi."
                   : ""

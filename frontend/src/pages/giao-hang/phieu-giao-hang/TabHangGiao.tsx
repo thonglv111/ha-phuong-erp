@@ -80,8 +80,10 @@ function DaiTongQuan({ p, coTien, moDon }: { p: PhieuGiaoChiTiet; coTien: boolea
 
 function DaLapHoaDon({ d }: { d: PhieuGiaoHangDongCT }) {
   if (d.so_giao == null) return <span className="lds-mu">chưa chốt giao</span>;
-  const con = Math.max(0, d.so_giao - d.da_ghi);
-  const pt = d.so_giao > 0 ? Math.min(100, (d.da_ghi / d.so_giao) * 100) : 0;
+  // Hàng khách trả đang chờ kho nhập lại không còn lập được hóa đơn.
+  const lapDuoc = Math.max(0, d.so_giao - d.cho_tra);
+  const con = Math.max(0, lapDuoc - d.da_ghi);
+  const pt = lapDuoc > 0 ? Math.min(100, (d.da_ghi / lapDuoc) * 100) : 0;
   return (
     <span className="pgh-thanh">
       <span className="pgh-thanh__chu">
@@ -98,7 +100,7 @@ function SoTra({ d }: { d: PhieuGiaoHangDongCT }) {
   return (
     <>
       {d.so_giao != null && d.so_giao !== d.so_luong && <span className="pgh-phu">{`giao ${soVN(d.so_giao)}`}</span>}
-      {d.cho_tra > 0 && <span className="pgh-phu">{`chờ nhập lại ${soVN(d.cho_tra)}`}</span>}
+      {d.cho_tra > 0 && <span className="pgh-phu pgh-phu--mot">{`chờ nhập lại ${soVN(d.cho_tra)}`}</span>}
     </>
   );
 }
