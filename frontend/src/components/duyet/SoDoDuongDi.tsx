@@ -1,10 +1,10 @@
 // Đường đi của một chứng từ vẽ ngang: người lập, từng bước, chỗ rẽ kèm nhánh không đi, nơi đi tiếp. Khung hẹp
 // thì xếp dọc. Theo `road-diagram.tsx` của qt-mold (ảnh chu-02). Cột do `duongDi.ts` tính.
-import { Fragment } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight, GitBranch } from "lucide-react";
 
 import { AnhNguoi } from "./ChuoiNguoi";
-import type { Cot, ODuong } from "./duongDi";
+import { veNgang, type Cot, type ODuong } from "./duongDi";
 import "./duong-di.css";
 
 function O({ o }: { o: ODuong }) {
@@ -29,8 +29,19 @@ function O({ o }: { o: ODuong }) {
 const daQua = (c: Cot) => c.kieu === "re" || c.o.every((o) => o.trangThai === "xong");
 
 export function DuongDi({ cot }: { cot: readonly Cot[] }) {
+  const khung = useRef<HTMLDivElement>(null);
+  const [rong, setRong] = useState(0);
+  useLayoutEffect(() => {
+    const el = khung.current;
+    if (!el) return;
+    setRong(el.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    const xem = new ResizeObserver(() => setRong(el.clientWidth));
+    xem.observe(el);
+    return () => xem.disconnect();
+  }, []);
   return (
-    <div className="dy-duong">
+    <div ref={khung} className={`dy-duong${veNgang(rong, cot.length) ? " is-ngang" : ""}`}>
       <ol className="dy-duong__hang" aria-label="Đường đi của chứng từ">
         {cot.map((c, i) => (
           <Fragment key={c.key}>

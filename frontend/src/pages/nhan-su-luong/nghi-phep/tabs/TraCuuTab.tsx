@@ -1,5 +1,6 @@
 // Tab "Tất cả đơn": tra cứu mọi đơn trong phạm vi được xem. Quyết đơn ở ngăn (người đang giữ việc) hay ở
 // Công việc, không quyết ngay trên bảng.
+import { NutChoDuyet } from "../../don/NutChoDuyet";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type LeaveRequest } from "../../../../api/client";
 import { trangHopLe } from "../../../../components/Pager";
@@ -7,7 +8,7 @@ import { PhanTrangDayDu } from "../../../../components/PhanTrangDayDu";
 import { ThanhLoc } from "../../../thanh-loc/ThanhLoc";
 import { thamSoKy } from "../../../thanh-loc/ky-danh-sach";
 import { soDaAp } from "../../../thanh-loc/thanh-loc";
-import { dkTabDon, mucLocNhanh, tabTrangThai, useLocTab } from "../../dieu-kien-don";
+import { TAB_DON_HUY, dkTabDon, mucLocNhanh, tabTrangThai, useLocTab } from "../../dieu-kien-don";
 import { ChonCot, LocNhanhTrangThai, useCauHinhLuoi } from "../../../../components/LuoiDs";
 import {
   LOC_NP_TRONG,
@@ -23,16 +24,17 @@ import { fmtDate } from "../../../../utils/format";
 import { cotDonNghi, LeaveTable } from "../components/LeaveTable";
 import { PAGE_SIZE } from "../shared/constants";
 import { errMsg } from "../shared/helpers";
-import { LyDoDialog } from "../../xin-huy/XinHuy";
+import { LyDoDialog, dangXinHuy } from "../../xin-huy/XinHuy";
 import { useDonMo } from "../../don/donMo";
 import { NganDonNghi } from "../../don/NganDonNghi";
-import { Button } from "../../../../components/Button";
 
 /** Tóm tắt một đơn nghỉ cho hàng đợi xin hủy / hộp thoại. */
 const tomTat = (r: LeaveRequest) =>
   `${r.leave_type_name ?? "Nghỉ"} · ${fmtDate(r.start_date)}–${fmtDate(r.end_date)} (${r.days} ngày)`;
 
 // --- Tab: Tất cả đơn ----------------------------------------------------
+
+const LOAI_CHO = ["nghi_phep", "huy_nghi_phep"];
 
 export function TraCuuTab({ token, dau, onChanged, focusEmployeeId, openDonId, navSeq, onMoCongViec, eventTick }: {
   token: string; onChanged?: () => void; focusEmployeeId?: number;
@@ -113,15 +115,15 @@ export function TraCuuTab({ token, dau, onChanged, focusEmployeeId, openDonId, n
   }
   return (
     <>
-      {dau(onMoCongViec && <Button variant="secondary" onClick={onMoCongViec}>Đơn chờ bạn duyệt</Button>)}
+      {dau(onMoCongViec && <NutChoDuyet token={token} loai={LOAI_CHO} onMo={onMoCongViec} tick={items} />)}
       <section className="lds-loc">
-        <LocNhanhTrangThai dang={status} onChon={(tt) => setLocTab({ ...locTab, tt })} muc={mucLocNhanh(dem)} />
+        <LocNhanhTrangThai dang={status} onChon={(tt) => setLocTab({ ...locTab, tt })} muc={mucLocNhanh(dem, TAB_DON_HUY)} />
         <div className="lds-loc__thanh tl-thanh">
           <ThanhLoc
             ky={locTab.ky}
             moc={MOC_NP}
             onKy={(ky) => setLocTab({ ...locTab, ky })}
-            dieuKien={dkTabDon(dieuKien, tabTrangThai(dem))}
+            dieuKien={dkTabDon(dieuKien, tabTrangThai(dem, TAB_DON_HUY))}
             loc={locTab}
             onLoc={setLocTab}
           />
@@ -161,7 +163,7 @@ export function TraCuuTab({ token, dau, onChanged, focusEmployeeId, openDonId, n
       />
       {don && (
         <NganDonNghi token={token} don={don} onDong={dong} onThayDoi={daDoi}
-          nut={don.status === "approved" ? (_, choQuyet) => choQuyet ? null : (
+          nut={don.status === "approved" && !dangXinHuy(don.yeu_cau_huy) ? (_, choQuyet) => choQuyet ? null : (
             <button type="button" className="btn btn--secondary" onClick={() => { setHuyErr(null); setHuyDon(don); }}>
               Hủy đơn đã duyệt
             </button>

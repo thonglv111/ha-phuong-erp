@@ -61,6 +61,10 @@ export interface ChiTietViec {
     allowAdd: boolean;
     allowTransfer: boolean;
     requireComment: boolean;
+    /** Số người phải đồng ý ở bước "cần N người". */
+    quorum?: number | null;
+    /** Từ chối lúc này thì đơn dừng hay trả về ngay. `false`: còn đủ người khác quyết được. */
+    rejectEnds?: boolean;
   } | null;
   actions: HanhDongViec;
   returnTargets: readonly { index: number; title: string }[];

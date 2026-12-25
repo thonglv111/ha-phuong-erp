@@ -17,6 +17,7 @@ class DiMuon(LoaiDonGoc):
     model = LateEarlyRequest
     module = "cham_cong"
     quyen_xem = ("read", "approve_late_early")
+    quyen_ho = "approve_late_early"
     tien_to = "DM"
     man = "cham-cong"
     tham_so_mo = {"chamCongTab": "di-muon"}

@@ -60,9 +60,6 @@ export function LeaveRequestFormModal({
               <h2 id="leave-form-modal-title" className="cc-modal-header__title">
                 Tạo đơn xin nghỉ phép
               </h2>
-              <p className="cc-modal-header__subtitle">
-                Gửi đơn đến quản lý trực tiếp &amp; bộ phận nhân sự phê duyệt
-              </p>
             </div>
           </div>
           <button
@@ -115,10 +112,12 @@ export function LeaveRequestFormModal({
               {types.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name} {t.is_paid ? "(Có lương)" : "(Không lương)"}
-                  {t.annual_quota > 0 ? ` · Hạn mức ${t.annual_quota} ngày/năm` : ""}
                 </option>
               ))}
             </select>
+            {selectedType && selectedType.annual_quota > 0 && (
+              <span className="cc-form-hint">Hạn mức {selectedType.annual_quota} ngày mỗi năm</span>
+            )}
           </div>
 
           {/* Date range selector: Dual cards/inputs với duration live calculation */}

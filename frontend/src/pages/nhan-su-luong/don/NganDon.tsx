@@ -1,12 +1,12 @@
 // Ngăn một đơn nhân sự (nghỉ phép, tăng ca, đi muộn về sớm): tab Đơn và Quy trình, chip trạng thái, nút quyết
 // của người đang giữ việc, nút rút lại của người gửi. Đơn đang xin hủy thì nút quyết là của yêu cầu hủy.
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 
 import type { YeuCauHuy } from "../../../api/client";
 import { DaiTraLai } from "../../../components/duyet/DaiTraLai";
 import { NutDuyetChungTu, useDuyetChungTu, useManHep, type DuyetChungTu } from "../../../components/duyet/NutDuyetChungTu";
 import { TabQuyTrinh } from "../../../components/duyet/TabQuyTrinh";
-import { fmtDate, fmtDateTime } from "../../../utils/format";
+import { fmtDate, fmtDateTimePhut } from "../../../utils/format";
 import { NganPhai } from "../../ke-toan/shared/NganPhai";
 import "../../ke-toan/ke-toan.css";
 import "./don.css";
@@ -22,6 +22,18 @@ export const CHU_TRANG_THAI: Record<string, [string, "vang" | "la" | "do" | "sla
   rejected: ["Bị từ chối", "do"],
   cancelled: ["Đã hủy", "slate"],
 };
+
+/** Từ 1024 trở lên: thông tin bên trái, quy trình bên phải, nhìn một lần là đủ. */
+const RONG = "(min-width: 1024px)";
+const theoDoiRong = (f: () => void) => {
+  const m = window.matchMedia?.(RONG);
+  m?.addEventListener("change", f);
+  return () => m?.removeEventListener("change", f);
+};
+const useHaiCot = () => useSyncExternalStore(theoDoiRong, () => window.matchMedia?.(RONG).matches ?? false);
+
+/** Ngăn đơn ít chữ: mặc định vừa đủ hai cột, không chiếm gần hết màn. */
+const RONG_NGAN = { khoa: "don-ngan-rong", macDinh: 1060 };
 
 function Chip({ chu, mau }: { chu: string; mau: string }) {
   return <span className={`dy-chip dy-chip--${mau}`}>{chu}</span>;
@@ -51,7 +63,7 @@ export function NganDon({
   trangThai: string;
   thongTin: OThongTin[];
   /** Ai từ chối và vì sao, khi đơn bị từ chối. */
-  tuChoi?: { ai: string | null; lyDo: string | null } | null;
+  tuChoi?: { ai: string | null; lyDo: string | null; luc?: string | null } | null;
   /** Yêu cầu hủy mới nhất của đơn. */
   yc?: YeuCauHuy | null;
   /** Nút riêng của màn (Sửa, Xin hủy...). `rutDuoc`: đầu ngăn đã có nút Rút lại; `choQuyet`: đang có nút quyết. */
@@ -61,6 +73,7 @@ export function NganDon({
 }) {
   const [tab, setTab] = useState("don");
   const hep = useManHep();
+  const haiCot = useHaiCot();
   const coYc = !!yc && !yc.truc_tiep && yc.trang_thai !== "rut_lai" && loai !== "di_muon";
   const goc = useDuyetChungTu(token, loai, id, { onThayDoi });
   const huy = useDuyetChungTu(token, `huy_${loai}`, coYc ? yc!.id : null, { onThayDoi });
@@ -74,57 +87,68 @@ export function NganDon({
   const nutThem = nut?.(chon.rutDuoc, chon.choQuyet) || null;
   const cum = nutDuyet || nutThem ? <>{nutThem}{nutDuyet}</> : null;
 
+  const thongTinDon = (
+    <>
+      <DaiTraLai duong={goc.duong} />
+      {trangThai === "rejected" && tuChoi && (
+        <div className="don-bao don-bao--do" role="alert">
+          <span>{tuChoi.ai ?? "Người duyệt"} từ chối{tuChoi.luc ? ` lúc ${fmtDateTimePhut(tuChoi.luc)}` : ""}</span>
+          <span>{tuChoi.lyDo || "Không ghi lý do"}</span>
+        </div>
+      )}
+      <Dong o={thongTin} />
+      {yc && yc.trang_thai !== "rut_lai" && (
+        <section className="don-huy">
+          <h3>{yc.truc_tiep ? "Người duyệt đã hủy đơn" : "Yêu cầu hủy"}</h3>
+          <Dong o={[
+            { nhan: "Lý do", giaTri: yc.ly_do },
+            { nhan: "Hủy từ ngày", giaTri: yc.huy_tu_ngay ? fmtDate(yc.huy_tu_ngay) : "" },
+            { nhan: "Gửi lúc", giaTri: yc.truc_tiep || !yc.created_at ? "" : fmtDateTimePhut(yc.created_at) },
+            {
+              nhan: "Kết quả",
+              giaTri: yc.truc_tiep ? "" : yc.trang_thai === "cho" ? "Đang chờ, đơn vẫn còn hiệu lực"
+                : yc.trang_thai === "giu_nguyen" ? "Giữ nguyên đơn"
+                  : yc.den_ngay_cu ? `Đã rút ngắn (đơn gốc tới ${fmtDate(yc.den_ngay_cu)})` : "Đã hủy đơn",
+            },
+            { nhan: "Người quyết", giaTri: yc.decided_by_name },
+            { nhan: "Quyết lúc", giaTri: yc.decided_at ? fmtDateTimePhut(yc.decided_at) : "" },
+            { nhan: "Ý kiến", giaTri: yc.ly_do_quyet },
+          ]} />
+        </section>
+      )}
+    </>
+  );
+  const quyTrinh = (
+    <>
+      <TabQuyTrinh {...goc.tab} />
+      {coYc && (
+        <section className="don-huy">
+          <h3>Quy trình xin hủy</h3>
+          <TabQuyTrinh {...huy.tab} />
+        </section>
+      )}
+    </>
+  );
+
   return (
     <NganPhai
+      rong={RONG_NGAN}
+      lop="don-ngan"
       tieuDe={tieuDe}
       the={<><Chip {...chip} />{dangXin && <Chip chu="Đang xin hủy" mau="vang" />}</>}
       hanhDong={hep ? undefined : cum ?? undefined}
       chan={hep && cum ? <div className="don-chan">{cum}</div> : undefined}
-      tabs={[{ id: "don", nhan: "Đơn" }, { id: "quy-trinh", nhan: "Quy trình" }]}
+      tabs={haiCot ? undefined : [{ id: "don", nhan: "Đơn" }, { id: "quy-trinh", nhan: "Quy trình" }]}
       tab={tab}
       onTab={setTab}
       onDong={onDong}
     >
-      {tab === "don" ? (
-        <>
-          <DaiTraLai duong={goc.duong} />
-          {trangThai === "rejected" && tuChoi && (
-            <div className="don-bao don-bao--do" role="alert">
-              <span>{tuChoi.ai ?? "Người duyệt"} từ chối</span>
-              <span>{tuChoi.lyDo || "Không ghi lý do"}</span>
-            </div>
-          )}
-          <Dong o={thongTin} />
-          {yc && yc.trang_thai !== "rut_lai" && (
-            <section className="don-huy">
-              <h3>{yc.truc_tiep ? "Người duyệt đã hủy đơn" : "Yêu cầu hủy"}</h3>
-              <Dong o={[
-                { nhan: "Lý do", giaTri: yc.ly_do },
-                { nhan: "Hủy từ ngày", giaTri: yc.huy_tu_ngay ? fmtDate(yc.huy_tu_ngay) : "" },
-                { nhan: "Gửi lúc", giaTri: yc.truc_tiep || !yc.created_at ? "" : fmtDateTime(yc.created_at) },
-                {
-                  nhan: "Kết quả",
-                  giaTri: yc.truc_tiep ? "" : yc.trang_thai === "cho" ? "Đang chờ, đơn vẫn còn hiệu lực"
-                    : yc.trang_thai === "giu_nguyen" ? "Giữ nguyên đơn"
-                      : yc.den_ngay_cu ? `Đã rút ngắn (đơn gốc tới ${fmtDate(yc.den_ngay_cu)})` : "Đã hủy đơn",
-                },
-                { nhan: "Người quyết", giaTri: yc.decided_by_name },
-                { nhan: "Ý kiến", giaTri: yc.ly_do_quyet },
-              ]} />
-            </section>
-          )}
-        </>
-      ) : (
-        <>
-          <TabQuyTrinh {...goc.tab} />
-          {coYc && (
-            <section className="don-huy">
-              <h3>Quy trình xin hủy</h3>
-              <TabQuyTrinh {...huy.tab} />
-            </section>
-          )}
-        </>
-      )}
+      {haiCot ? (
+        <div className="don-hai">
+          <div className="don-hai__trai">{thongTinDon}</div>
+          <div className="don-hai__phai">{quyTrinh}</div>
+        </div>
+      ) : tab === "don" ? thongTinDon : quyTrinh}
     </NganPhai>
   );
 }

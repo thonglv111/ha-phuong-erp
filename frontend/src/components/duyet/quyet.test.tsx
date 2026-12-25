@@ -143,6 +143,13 @@ describe("thanh quyết", () => {
     expect(screen.queryByRole("group", { name: "Quyết định của bạn" })).toBeNull();
   });
 
+  it("bước cần nhiều người thì hộp Từ chối nói đơn chưa dừng", () => {
+    render(<ThanhQuyet token="t" viec={viec({ level: { index: 0, title: "B", returnTo: "end", allowAdd: false,
+      allowTransfer: false, requireComment: false, quorum: 2, rejectEnds: false } })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Từ chối" }));
+    expect(screen.getByText("Bước này cần 2 người đồng ý. Còn người khác quyết được nên đơn chưa dừng.")).toBeTruthy();
+  });
+
   it("trả lại phải ghi lý do, người khác quyết trước thì báo tên", async () => {
     const lam = vi.spyOn(duyetViecApi, "lam").mockRejectedValue(
       new ApiError("Lê Thị Thanh đã quyết việc này.", 409, { code: "TASK_NOT_PENDING" }),
@@ -153,8 +160,9 @@ describe("thanh quyết", () => {
     render(<ThanhQuyet token="t" viec={viec({ taskId: "51" })} dong={[{ id: "7", ten: "Giấy C300" }]} onThayDoi={doi} />);
     fireEvent.click(screen.getByRole("button", { name: "Trả lại" }));
     const gui = () => fireEvent.click(screen.getByRole("button", { name: "Trả lại cho Dương Quỳnh Trang" }));
+    // Chưa ghi lý do thì nút mờ, bấm không gửi.
+    expect((screen.getByRole("button", { name: "Trả lại cho Dương Quỳnh Trang" }) as HTMLButtonElement).disabled).toBe(true);
     gui();
-    expect(screen.getByText("Ghi lý do trả lại.")).toBeTruthy();
     expect(lam).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.change(screen.getByRole("textbox", { name: /Vì sao/ }), { target: { value: "sai giá" } });

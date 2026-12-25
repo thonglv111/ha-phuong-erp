@@ -5,6 +5,7 @@
 // Nguyên tắc (chốt với chủ 23/07/2026): phiếu = GIẤY PHÉP + MỨC TRẦN. Lượt bấm RA mới quyết tiền,
 // nên màn này KHÔNG nhập giờ làm thực — chỉ khai khoảng được phép tăng ca.
 // (tách từ pages/TangCaPage.tsx).
+import { NutChoDuyet } from "../don/NutChoDuyet";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type OvertimeRequest } from "../../../api/client";
 import { useCan, useSelfService } from "../../../auth/permissions";
@@ -16,7 +17,7 @@ import { ChonCot, LocNhanhTrangThai, useCauHinhLuoi } from "../../../components/
 import { ThanhLoc } from "../../thanh-loc/ThanhLoc";
 import { thamSoKy } from "../../thanh-loc/ky-danh-sach";
 import { soDaAp } from "../../thanh-loc/thanh-loc";
-import { dkTabDon, mucLocNhanh, nguoiLenUrl, nguoiTuUrl, tabTrangThai, thamSoNguoi, useLocTab } from "../dieu-kien-don";
+import { TAB_DON_HUY, dkTabDon, mucLocNhanh, nguoiLenUrl, nguoiTuUrl, tabTrangThai, thamSoNguoi, useLocTab } from "../dieu-kien-don";
 import { LOC_TC_TRONG, MAN_TANG_CA, MOC_TC, useDieuKienDuyetTangCa, type LocTangCa } from "./dieu-kien-tang-ca";
 import { RowActionButton } from "../../../components/RowActionButton";
 import { cotPhieuTc, RequestTable } from "./components/RequestTable";
@@ -37,6 +38,8 @@ import "../../nhan-su.css";
 import "../../tang-ca.css";
 
 // --- Màn chính ---------------------------------------------------------------
+
+const LOAI_CHO = ["tang_ca", "huy_tang_ca"];
 
 export function TangCaPage({
   onChanged,
@@ -262,7 +265,7 @@ export function TangCaPage({
             </Button>
           )}
           {tab === "approve" && canApprove && onMoCongViec && (
-            <Button variant="secondary" onClick={onMoCongViec}>Đơn chờ bạn duyệt</Button>
+            <NutChoDuyet token={token} loai={LOAI_CHO} onMo={onMoCongViec} tick={demQueue} />
           )}
           {tab === "approve" && canApprove && (
             <Button variant="accent" onClick={() => setCreating("for")}>
@@ -281,14 +284,14 @@ export function TangCaPage({
               <LocNhanhTrangThai
                 dang={locMine.tt}
                 onChon={(tt) => setLocMine({ ...locMine, tt })}
-                muc={mucLocNhanh(demMine)}
+                muc={mucLocNhanh(demMine, TAB_DON_HUY)}
               />
               <div className="lds-loc__thanh tl-thanh">
                 <ThanhLoc
                   ky={locMine.ky}
                   moc={MOC_TC}
                   onKy={(ky) => setLocMine({ ...locMine, ky })}
-                  dieuKien={dkTabDon<LocTangCa>([], tabTrangThai(demMine))}
+                  dieuKien={dkTabDon<LocTangCa>([], tabTrangThai(demMine, TAB_DON_HUY))}
                   loc={locMine}
                   onLoc={setLocMine}
                 />
@@ -330,7 +333,7 @@ export function TangCaPage({
                     <RowActionButton
                       dense
                       danger
-                      label="Hủy phiếu"
+                      label="Rút lại phiếu"
                       icon="x"
                       onClick={() => run(() => api.overtime.cancel(token, r.id))}
                     />
@@ -381,14 +384,14 @@ export function TangCaPage({
             <LocNhanhTrangThai
               dang={queueStatus}
               onChon={(tt) => setLocQueue({ ...locQueue, tt })}
-              muc={mucLocNhanh(demQueue)}
+              muc={mucLocNhanh(demQueue, TAB_DON_HUY)}
             />
             <div className="lds-loc__thanh tl-thanh">
               <ThanhLoc
                 ky={locQueue.ky}
                 moc={MOC_TC}
                 onKy={(ky) => setLocQueue({ ...locQueue, ky })}
-                dieuKien={dkTabDon(dieuKienDuyet, tabTrangThai(demQueue))}
+                dieuKien={dkTabDon(dieuKienDuyet, tabTrangThai(demQueue, TAB_DON_HUY))}
                 loc={locQueue}
                 onLoc={setLocQueue}
               />
@@ -410,7 +413,7 @@ export function TangCaPage({
                 : "Thợ gửi phiếu tăng ca thì phiếu sẽ hiện ở đây."
             }
             actions={(r) =>
-              r.status === "approved" ? (
+              r.status === "approved" && !dangXinHuy(r.yeu_cau_huy) ? (
                 // Người duyệt hủy thẳng phiếu ĐÃ DUYỆT — phải ghi lý do, thợ được báo ngay (23/09/2026).
                 <RowActionButton
                   dense
@@ -514,7 +517,7 @@ export function TangCaPage({
                 onRutLai={(r) => run(() => api.overtime.rutLaiXinHuy(token, r.yeu_cau_huy!.id))}
               />
             </>
-          ) : null) : don.status === "approved" && !choQuyet ? (
+          ) : null) : don.status === "approved" && !choQuyet && !dangXinHuy(don.yeu_cau_huy) ? (
             <button type="button" className="btn btn--secondary" onClick={() => { setHuyErr(null); setHuyPhieu(don); }}>
               Hủy phiếu đã duyệt
             </button>

@@ -16,7 +16,7 @@ from app.models.duyet import DuyetLuong, DuyetLuongBan, DuyetLuot, DuyetUyQuyen,
 from app.models.role import Role
 from app.models.user import User
 from app.repositories.duyet_repo import DuyetRepository
-from app.services.duyet import dang_ky, may
+from app.services.duyet import luot_chay, dang_ky, may
 from app.services.duyet.dang_ky import BanGhiDuyet, LoaiDuyet, LoiDuyet, TruongDuyet
 from app.services.duyet.nguon import ToChuc
 from app.services.duyet.so_do import chuan_hoa
@@ -1154,3 +1154,16 @@ def test_loi_nghiep_vu_trong_luot_quet_chi_ghi_mot_dong(db, loai, ct, caplog):
     [dong] = [r for r in caplog.records if r.name == "app.services.duyet.may"]
     assert dong.levelname == "INFO" and dong.exc_info is None
     assert str(viec) in dong.getMessage() and "Kỳ đã khóa." in dong.getMessage()
+
+
+def test_viec_noi_ro_tu_choi_co_lam_don_dung_khong(db, loai, ct):
+    """Hộp Từ chối đọc cờ này: bước cần 2 trong 3 người thì một người từ chối chưa dừng đơn."""
+    dat_luong(db, thang(buoc("s1", "", nguoi(ct.a, ct.b, ct.c), decide="quorum", quorum=2)))
+    gui(db, loai, ct)
+
+    def cap(u):
+        return luot_chay.mot_viec(db, u, str(cho(db)[u.id].id))["level"]
+
+    assert (cap(ct.a)["rejectEnds"], cap(ct.a)["quorum"]) == (False, 2)
+    assert quyet(db, ct, ct.a, duyet=False).trang_thai == "running"
+    assert cap(ct.b)["rejectEnds"] is True

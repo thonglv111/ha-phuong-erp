@@ -39,6 +39,7 @@ export function HopTraLai({
   dangGui,
   loi,
   chu,
+  conCho,
   onDong,
   onGui,
 }: {
@@ -57,6 +58,8 @@ export function HopTraLai({
   loi?: string | null;
   /** Chữ riêng cho tiêu đề và nút, vd "Giữ nguyên đơn" ở đơn xin hủy. */
   chu?: string | null;
+  /** Bước cần N người đồng ý và còn người khác quyết được: số N. Một lần từ chối chưa làm đơn dừng. */
+  conCho?: number | null;
   onDong: () => void;
   onGui: (than: GuiTraLai) => void;
 }) {
@@ -64,14 +67,12 @@ export function HopTraLai({
   const [lyDo, setLyDo] = useState(yKienSan);
   const [ve, setVe] = useState("submitter");
   const [chon, setChon] = useState<string[]>([]);
-  const [daThu, setDaThu] = useState(false);
   // Mỗi lần mở bắt đầu lại từ chữ mang theo, không giữ của lần trước.
   useEffect(() => {
     if (!mo) return;
     setLyDo(yKienSan);
     setVe("submitter");
     setChon([]);
-    setDaThu(false);
   }, [mo]); // eslint-disable-line react-hooks/exhaustive-deps
   const thieu = !lyDo.trim();
 
@@ -82,13 +83,13 @@ export function HopTraLai({
       title={chu ?? (ketThuc ? "Từ chối đơn này" : `Trả lại ${tenLoai.toLocaleLowerCase("vi-VN")}`)}
       confirmLabel={nut}
       cancelLabel="Thôi"
-      danger
+      danger={!chu}
+      confirmDisabled={thieu}
       busy={dangGui}
       error={loi}
       closeOnBackdrop={false}
       onCancel={onDong}
       onConfirm={() => {
-        setDaThu(true);
         if (thieu) return;
         onGui({
           reason: lyDo.trim(),
@@ -121,17 +122,15 @@ export function HopTraLai({
         </fieldset>
       )}
       <label className="dy-hop__nhom">
-        <span>Vì sao</span>
+        <span>Vì sao (bắt buộc)</span>
         <textarea
           className="input dy-hop__chu"
           autoFocus
           rows={4}
           maxLength={2000}
           value={lyDo}
-          aria-invalid={daThu && thieu}
           onChange={(e) => setLyDo(e.target.value)}
         />
-        {daThu && thieu && <span className="field__error" role="alert">Ghi lý do {ketThuc ? "từ chối" : "trả lại"}.</span>}
       </label>
       {returnTo === "choose" && dich.length > 0 ? (
         <div className="dy-hop__nhom">
@@ -148,7 +147,11 @@ export function HopTraLai({
           />
         </div>
       ) : (
-        <p className="dy-hop__goi">{chu && ketThuc ? "Đơn đã duyệt vẫn còn hiệu lực." : CAU_VE[returnTo] ?? CAU_VE.submitter}</p>
+        <p className="dy-hop__goi">{conCho
+          ? `Bước này cần ${conCho} người đồng ý. Còn người khác quyết được nên đơn chưa dừng.`
+          : chu && ketThuc
+          ? `Yêu cầu hủy không được chấp nhận, ${tenLoai.includes("tăng ca") ? "phiếu tăng ca" : "đơn nghỉ"} vẫn còn hiệu lực.`
+          : CAU_VE[returnTo] ?? CAU_VE.submitter}</p>
       )}
     </ConfirmDialog>
   );

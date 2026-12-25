@@ -1,5 +1,5 @@
-/* Đường đi ngang và bảng lịch sử của tab Quy trình (ảnh chu-02). Khung dưới 672px thì xếp dọc: đo theo bề rộng
-   khung chứa, không theo màn, vì ngăn chứng từ hẹp hơn màn nhiều. */
+/* Đường đi của chứng từ và bảng lịch sử của tab Quy trình (ảnh chu-02). Ngang hay dọc do `veNgang` đo theo bề
+   rộng thật của khung và số cột. */
 .dy-duong { container-type: inline-size; min-width: 0; }
 .dy-duong__hang {
   display: flex;
@@ -47,22 +47,22 @@
 .dy-bo__vach { height: 28px; border-left: 2px dashed var(--rule); }
 .dy-bo__hop { padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--rule); border-radius: var(--r-6); background: var(--paper); color: var(--ash); font-size: var(--fs-sm); line-height: 1.4; }
 
-/* Nối giữa hai cột: dọc là một vạch, ngang là mũi tên. */
+/* Nối giữa hai cột: dọc là một mũi tên ngắn liền từ thẻ trên xuống thẻ dưới, ngang là mũi tên sang phải. */
 .dy-noi { display: flex; flex: 0 0 auto; align-items: center; gap: var(--sp-2); padding-left: var(--sp-6); color: var(--ash-2); }
-.dy-noi__vach { width: 2px; height: 14px; background: var(--rule-soft); }
+.dy-noi__vach { position: relative; width: 2px; height: 22px; background: var(--rule); }
+.dy-noi__vach::after { content: ""; position: absolute; bottom: 0; left: -4px; border: 5px solid transparent; border-top-color: var(--rule); border-bottom: 0; }
 .dy-noi.is-xong .dy-noi__vach { background: var(--tt-la-dot); }
+.dy-noi.is-xong .dy-noi__vach::after { border-top-color: var(--tt-la-dot); }
 .dy-noi__nhan { color: var(--ink); font-size: var(--fs-xs); }
 .dy-noi__nhan ~ .dy-noi__ten, .dy-noi__ten { display: none; }
 
-@container (min-width: 672px) {
-  .dy-duong__hang { flex-direction: row; align-items: flex-start; overflow-x: auto; }
-  .dy-cot { min-width: 144px; flex: 1 1 auto; }
-  .dy-o, .dy-re { min-height: 96px; }
-  .dy-noi { height: 96px; min-width: 24px; flex-direction: column; justify-content: center; gap: 2px; padding: 0 2px; }
-  .dy-noi__vach { display: none; }
-  .dy-noi__nhan { padding: 0 var(--sp-1); white-space: nowrap; }
-  .dy-noi__nhan ~ .dy-noi__ten, .dy-noi__ten { display: block; }
-}
+.dy-duong.is-ngang .dy-duong__hang { flex-direction: row; align-items: flex-start; }
+.dy-duong.is-ngang .dy-cot { flex: 0 1 236px; min-width: 168px; }
+.dy-duong.is-ngang :is(.dy-o, .dy-re) { min-height: 96px; }
+.dy-duong.is-ngang .dy-noi { height: 96px; min-width: 28px; flex-direction: column; justify-content: center; gap: 2px; padding: 0 2px; }
+.dy-duong.is-ngang .dy-noi__vach { display: none; }
+.dy-duong.is-ngang .dy-noi__nhan { padding: 0 var(--sp-1); white-space: nowrap; }
+.dy-duong.is-ngang .dy-noi__ten { display: block; }
 
 /* ---- Tab Quy trình ---- */
 .dy-tab { display: flex; min-width: 0; flex-direction: column; gap: var(--sp-4); }

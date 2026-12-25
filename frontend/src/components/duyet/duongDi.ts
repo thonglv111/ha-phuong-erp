@@ -251,6 +251,13 @@ export function chuNutGui(xt: XemTruocDuong | null | undefined): { nhan: string;
   return ten ? { nhan: `Gửi ${ten} duyệt`, daGui: `Đã gửi ${ten} duyệt.` } : { nhan: "Gửi duyệt", daGui: "Đã gửi duyệt." };
 }
 
+/** Nút của hộp khai hộ: còn bước duyệt thì là gửi duyệt, không còn bước nào mới xong ngay. Chưa hỏi được
+ *  đường (chưa chọn người) thì không hứa gì. */
+export function chuNutKhaiHo(xt: XemTruocDuong | null | undefined): string {
+  if (!xt) return "Tạo phiếu";
+  return xt.blocked || xt.approval?.steps.some((b) => b.status !== "skipped") ? "Gửi duyệt" : "Tạo & duyệt luôn";
+}
+
 // --- Điều kiện nói bằng lời ------------------------------------------------------------------------
 
 const so = (n: number) => n.toLocaleString("vi-VN", { maximumFractionDigits: 6 });
@@ -494,4 +501,13 @@ export function chuQuyet(loai: string): { duyet: string; tuChoi: string | null }
   return loai.startsWith("huy_")
     ? { duyet: "Đồng ý hủy", tuChoi: "Giữ nguyên đơn" }
     : { duyet: "Duyệt", tuChoi: null };
+}
+
+/** Bề rộng nhỏ nhất của một cột thẻ và của mũi tên nối khi vẽ ngang (khớp `duong-di.css`). */
+export const RONG_THE = 168;
+export const RONG_NOI = 28;
+
+/** Khung đủ chỗ cho mọi cột thì vẽ ngang, không thì xếp dọc. Đo theo bề rộng thật của khung. */
+export function veNgang(rong: number, soCot: number): boolean {
+  return soCot > 0 && rong >= soCot * RONG_THE + (soCot - 1) * RONG_NOI;
 }

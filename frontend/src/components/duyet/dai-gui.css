@@ -7,7 +7,8 @@
 .dy-gui__duoi { color: var(--ash-2); font-size: var(--fs-sm); }
 .dy-gui__duoi.is-thay { color: var(--tt-vang-fg); }
 .dy-gui__noi { display: flex; color: var(--ash-2); font-size: var(--fs-sm); }
-.dy-gui__vach { width: 28px; height: 2px; background: var(--rule-soft); }
+.dy-gui__vach { color: var(--ash-2); }
+.dy-gui__ai { justify-self: start; padding: 0; border: 0; background: none; color: var(--tt-xanh-fg); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
 .dy-gui__nhanh { padding: 2px var(--sp-2); border-radius: var(--r-6); background: var(--tt-tim-bg); color: var(--tt-tim-fg); font-size: var(--fs-sm); }
 .dy-gui__thieu { width: 24px; height: 24px; flex: 0 0 auto; border: 2px dashed var(--tt-do-dot); border-radius: 50%; }
 .dy-gui__do { color: var(--tt-do-fg); }
@@ -52,3 +53,6 @@
 @media (pointer: coarse) {
   .dy-gui__xem, .dy-tra__nhan .input { min-height: 44px; }
 }
+
+/* Hộp lập đơn có dải người duyệt: tiêu đề để chữ thường. */
+.ns-modal__box:has(.dy-gui) :is(.ns-modal__head h2, .cc-modal-header__title) { font-weight: var(--fw-regular); }

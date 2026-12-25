@@ -343,3 +343,23 @@ def test_duyet_tu_choi_rut_ghi_dung_ma_nhat_ky(client, khoa):
     assert ma_moi(lambda: _db(lambda db: quyet(db, ma[0], True))) == {f"{dau}_approved"}
     assert ma_moi(lambda: _db(lambda db: quyet(db, ma[1], False))) == {f"{dau}_rejected"}
     assert ma_moi(rut) == {f"{dau}_withdrawn" if xin_huy else f"{dau}_cancelled"}
+
+
+def test_xem_truoc_khai_ho_theo_nguoi_duoc_khai(client):
+    """Người khai hộ có tên ở bước duyệt thì không còn ai phải hỏi; loại ngày tăng ca do máy chủ tính."""
+    token = _admin_token(client)
+    eid = _nv(client, token, "Thợ Ba")
+
+    def hoi(than):
+        return client.post("/api/duyet/route/preview", json=than, headers=_h(token))
+
+    r = hoi({"type": "tang_ca", "values": {"so_gio": 2, "ngay_cong": "2027-03-07"}, "employeeId": eid})
+    assert r.status_code == 200, r.text
+    buoc = r.json()["approval"]["steps"]
+    assert [(b["status"], b["reason"]) for b in buoc] == [("skipped", "onBehalf")]
+
+    r = hoi({"type": "tang_ca", "values": {"so_gio": 2, "ngay_cong": "2027-03-07"}})
+    assert r.json()["approval"]["steps"][0]["status"] == "waiting"
+
+    assert hoi({"type": "tang_ca", "values": {}, "employeeId": 999999}).status_code == 404
+    assert hoi({"type": "nghi_phep", "values": {}, "employeeId": eid}).status_code == 404

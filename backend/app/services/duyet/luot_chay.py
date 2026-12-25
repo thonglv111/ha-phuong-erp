@@ -149,6 +149,17 @@ def _viec_cua_toi(repo: DuyetRepository, user: User, chu: str) -> DuyetViec:
     return v
 
 
+def _tu_choi_la_dung(repo: DuyetRepository, x: DuyetLuot, b: dict, v: DuyetViec) -> bool:
+    """Người giữ việc này từ chối ngay lúc này thì bước có ngã ngũ là bị từ chối không. Bước "cần N người đồng ý"
+    còn đủ người khác thì chưa, hộp Từ chối phải nói đúng như vậy."""
+    viec = [t for t in repo.viec_cua_luot(x.id) if t.buoc == b["index"] and t.lan == b["pass"]]
+    theo_ma = {t.id: t for t in viec}
+    while v.nguoi_id not in b["members"] and v.cha_id in theo_ma:
+        v = theo_ma[v.cha_id]
+    quyet = ["rejected" if u == v.nguoi_id else may._quyet_cua(u, viec) for u in b["members"]]
+    return may._ket_cua_nhom(b, quyet) == "rejected"
+
+
 def mot_viec(db: Session, user: User, chu: str) -> dict:
     repo = DuyetRepository(db)
     v = _viec_cua_toi(repo, user, chu)
@@ -175,7 +186,8 @@ def mot_viec(db: Session, user: User, chu: str) -> dict:
         "recordId": str(v.ban_ghi_id), "number": x.so, "kind": v.kieu, "status": v.trang_thai, "comment": v.y_kien,
         "dueAt": iso(v.han_luc),
         "level": {"index": b["index"], "title": b["title"], "returnTo": b["returnTo"], "allowAdd": b["allowAdd"],
-                  "allowTransfer": b["allowTransfer"], "requireComment": b["requireComment"]},
+                  "allowTransfer": b["allowTransfer"], "requireComment": b["requireComment"],
+                  "quorum": b.get("quorum"), "rejectEnds": not cho or _tu_choi_la_dung(repo, x, b, v)},
         "actions": {
             "approve": cho and not hoi, "reject": cho and not hoi, "answer": cho and hoi, "consult": them,
             "addAfter": them, "addWith": them and thanh_vien,

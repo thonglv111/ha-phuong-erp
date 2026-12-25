@@ -14,7 +14,7 @@ import { PhanTrangDayDu } from "../../../../components/PhanTrangDayDu";
 import { ThanhLoc } from "../../../thanh-loc/ThanhLoc";
 import { thamSoKy } from "../../../thanh-loc/ky-danh-sach";
 import { soDaAp } from "../../../thanh-loc/thanh-loc";
-import { dkTabDon, mucLocNhanh, tabTrangThai, useLocTab } from "../../dieu-kien-don";
+import { TAB_DON_HUY, dkTabDon, mucLocNhanh, tabTrangThai, useLocTab } from "../../dieu-kien-don";
 import { ChonCot, LocNhanhTrangThai, useCauHinhLuoi } from "../../../../components/LuoiDs";
 import {
   LOC_NP_TRONG,
@@ -243,13 +243,13 @@ export function MyLeaveTab({ token, dau, onChanged, coQuyenGhi, coQuyenHuy, open
       </div>
 
       <section className="lds-loc">
-        <LocNhanhTrangThai dang={locTab.tt} onChon={(tt) => setLocTab({ ...locTab, tt })} muc={mucLocNhanh(dem)} />
+        <LocNhanhTrangThai dang={locTab.tt} onChon={(tt) => setLocTab({ ...locTab, tt })} muc={mucLocNhanh(dem, TAB_DON_HUY)} />
         <div className="lds-loc__thanh tl-thanh">
           <ThanhLoc
             ky={locTab.ky}
             moc={MOC_NP}
             onKy={(ky) => setLocTab({ ...locTab, ky })}
-            dieuKien={dkTabDon(dieuKien, tabTrangThai(dem))}
+            dieuKien={dkTabDon(dieuKien, tabTrangThai(dem, TAB_DON_HUY))}
             loc={locTab}
             onLoc={setLocTab}
           />

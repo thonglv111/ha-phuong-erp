@@ -41,6 +41,7 @@ class TangCa(LoaiDonGoc):
     su_kien = "ot_pending_changed"
     nhat_ky = "overtime"
     dich = "overtime_request"
+    quyen_ho = "approve"
     truong = (
         TruongDuyet("so_gio", "Số giờ", "decimal"),
         TruongDuyet("loai_ngay", "Loại ngày", "string", lua_chon=LOAI_NGAY),
@@ -50,6 +51,13 @@ class TangCa(LoaiDonGoc):
         le: dict = {}
         return {o.id: {"so_gio": round((o.to_minute - o.from_minute) / 60, 2),
                        "loai_ngay": loai_ngay(db, o.work_date, le)} for o in objs}
+
+    def suy_ra(self, db, gia_tri):
+        try:
+            ngay = date.fromisoformat(str(gia_tri.get("ngay_cong") or ""))
+        except ValueError:
+            return {}
+        return {"loai_ngay": loai_ngay(db, ngay)}
 
     def cac_dong_tom_tat(self, db, obj):
         return [("Ngày công", f"{obj.work_date:%d/%m/%Y}"),

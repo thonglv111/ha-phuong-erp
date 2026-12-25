@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { BuocTrenDuong, NhiemVuTrenDuong, SoDoChungTu, TruongLoai, VongTrenDuong } from "../../api/duyet";
 import { byAmount, graph, step, branch } from "../../lib/so-do-duyet/builders.ts";
-import { cacCot, cacO, lucChu, suKien, tenDaSua, type Cot } from "./duongDi";
+import { cacCot, cacO, lucChu, suKien, tenDaSua, veNgang, chuNutKhaiHo, type Cot } from "./duongDi";
 
 // Giờ máy chạy test là giờ địa phương: dựng mốc bằng `new Date(y, m, d, h, p)` để không lệch múi.
 const luc = (ngay: number, gio: number, phut = 0) => new Date(2026, 11, ngay, gio, phut).toISOString();
@@ -294,5 +294,25 @@ describe("tenDaSua", () => {
       matched: {},
     }, [TIEN], [{ name: "so_luong", title: "Số lượng", kind: "decimal" }]);
     expect(rows).toEqual(["Tổng cộng 250.000.000 đ → 244.200.000 đ", "Sửa dòng 1: Số lượng 10 → 8", "Thêm dòng 2"]);
+  });
+});
+
+describe("veNgang", () => {
+  it("vẽ ngang khi khung chứa đủ mọi cột, hết chỗ mới xếp dọc", () => {
+    expect(veNgang(662, 2)).toBe(true); // người lập + 1 bước trong ngăn đơn
+    expect(veNgang(662, 3)).toBe(true); // 2 bước
+    expect(veNgang(662, 5)).toBe(false); // 4 bước
+    expect(veNgang(1000, 5)).toBe(true);
+    expect(veNgang(332, 2)).toBe(false); // điện thoại
+    expect(veNgang(0, 1)).toBe(false); // chưa đo được
+  });
+});
+
+describe("chuNutKhaiHo", () => {
+  const xt = (status: string) => ({ blocked: false, approval: { steps: [{ status }] } }) as never;
+  it("chưa biết đường thì không hứa, còn bước duyệt là gửi, hết bước mới xong ngay", () => {
+    expect(chuNutKhaiHo(null)).toBe("Tạo phiếu");
+    expect(chuNutKhaiHo(xt("waiting"))).toBe("Gửi duyệt");
+    expect(chuNutKhaiHo(xt("skipped"))).toBe("Tạo & duyệt luôn");
   });
 });

@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 
 import type { LeaveRequest } from "../../../api/client";
-import { fmtDate, fmtDateTime } from "../../../utils/format";
+import { fmtDate, fmtDateTimePhut } from "../../../utils/format";
 import { NganDon } from "./NganDon";
 
 export function NganDonNghi({ token, don, nut, onDong, onThayDoi }: {
@@ -27,11 +27,12 @@ export function NganDonNghi({ token, don, nut, onDong, onThayDoi }: {
         { nhan: "Đến ngày", giaTri: fmtDate(don.end_date) },
         { nhan: "Số ngày", giaTri: `${don.days} ngày` },
         { nhan: "Lý do", giaTri: don.reason },
-        { nhan: "Gửi lúc", giaTri: don.created_at ? fmtDateTime(don.created_at) : "" },
-        { nhan: "Người duyệt", giaTri: don.decided_by_name },
+        { nhan: "Gửi lúc", giaTri: don.created_at ? fmtDateTimePhut(don.created_at) : "" },
+        { nhan: "Người duyệt", giaTri: don.status === "rejected" ? "" : don.decided_by_name },
+        { nhan: "Duyệt lúc", giaTri: don.decided_at && don.status !== "pending" && don.status !== "rejected" ? fmtDateTimePhut(don.decided_at) : "" },
         { nhan: "Ghi chú duyệt", giaTri: don.status === "rejected" ? "" : don.decision_note },
       ]}
-      tuChoi={{ ai: don.decided_by_name ?? null, lyDo: don.decision_note ?? null }}
+      tuChoi={{ luc: don.decided_at, ai: don.decided_by_name ?? null, lyDo: don.decision_note ?? null }}
       yc={don.yeu_cau_huy}
       nut={nut}
       onDong={onDong}

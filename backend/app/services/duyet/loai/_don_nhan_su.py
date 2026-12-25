@@ -129,6 +129,26 @@ class LoaiDonNhanSu(LoaiDuyet):
     def lap_duoc(self, db, user):
         return EmployeeRepository(db).get_by_user_id(user.id) is not None
 
+    #: Quyền khai hộ người khác. Trống: loại này không khai hộ.
+    quyen_ho = ""
+
+    def suy_ra(self, db, gia_tri) -> dict:
+        """Ô điều kiện máy chủ tự tính từ thứ người dùng đang gõ (ngày công...), đúng như lúc gửi."""
+        return {}
+
+    def ban_ghi_ho(self, db, user, employee_id: int, gia_tri) -> BanGhiDuyet | None:
+        """Phiếu khai hộ chưa lưu: người đứng tên, phòng là của người được khai. Không có quyền thì None."""
+        authz = AuthorizationService(RoleRepository(db))
+        employees = EmployeeRepository(db)
+        nv = employees.get_by_id(employee_id)
+        if (nv is None or not self.quyen_ho or not authz.can(user, self.module, self.quyen_ho)
+                or not employees.can_access(employee=nv, scope=authz.scope_for(user, self.module) or "own",
+                                            actor=user)):
+            return None
+        return BanGhiDuyet(gia_tri=dict(gia_tri), so=None, nguoi_lap_id=user.id,
+                           dung_ten_id=nv.user_id or -nv.id, phong_id=nv.department_id,
+                           doi_tac=nv.full_name, so_tien=None)
+
     # --- tóm tắt, mẫu ----------------------------------------------------------------------------
 
     def cac_dong_tom_tat(self, db, obj) -> list[tuple[str, str]]:

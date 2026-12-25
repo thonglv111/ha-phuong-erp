@@ -2,7 +2,7 @@
 // một câu, bấm "Xem quy trình" ra tấm trượt từ dưới lên. Ngăn chứng từ tự vẽ nút gửi, lấy chữ từ `chuNutGui`.
 import { Fragment, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Send } from "lucide-react";
+import { ArrowRight, Send } from "lucide-react";
 
 import { authed } from "../../api/client";
 import type { XemTruocDuong } from "../../api/duyet";
@@ -16,16 +16,18 @@ import "./dai-gui.css";
  * Hỏi đường của phiếu chưa gửi, 400 ms sau khi ngừng gõ; giữ câu trả lời cũ trong lúc đọc câu mới để màn không
  * nhảy. `giaTri` là ô đầu phiếu đang gõ, `id` là phiếu đã lưu. Không đọc được thì dải không hiện.
  */
-export function useXemTruoc(token: string, loai: string, { id, giaTri, nhip = 0, bat = true }: {
+export function useXemTruoc(token: string, loai: string, { id, giaTri, nhip = 0, bat = true, ho }: {
   id?: string | number | null;
   giaTri?: Readonly<Record<string, unknown>>;
   nhip?: unknown;
   bat?: boolean;
+  /** Khai hộ: mã nhân viên được khai. */
+  ho?: number | null;
 }): XemTruocDuong | null {
   const than = bat
-    ? JSON.stringify({ type: loai, ...(id != null ? { id: String(id) } : {}), ...(giaTri ? { values: giaTri } : {}) })
+    ? JSON.stringify({ type: loai, ...(id != null ? { id: String(id) } : {}), ...(giaTri ? { values: giaTri } : {}), ...(ho != null ? { employeeId: ho } : {}) })
     : "";
-  const khoa = bat ? `${loai}/${id ?? ""}` : "";
+  const khoa = bat ? `${loai}/${id ?? ""}/${ho ?? ""}` : "";
   const [co, setCo] = useState<{ khoa: string; xt: XemTruocDuong | null }>({ khoa: "", xt: null });
   useEffect(() => {
     if (!than) return;
@@ -60,6 +62,7 @@ export function DaiGuiDuyet({ xemTruoc, gui }: {
   gui?: { onGui: () => void; dangGui?: boolean };
 }) {
   const [mo, setMo] = useState(false);
+  const [xemAi, setXemAi] = useState<number | null>(null);
   const duyet = xemTruoc?.approval;
   const buoc = duyet?.steps.filter((b) => b.status !== "skipped") ?? [];
   // Không có ai để hỏi và không có gì chặn thì không vẽ đường.
@@ -83,7 +86,7 @@ export function DaiGuiDuyet({ xemTruoc, gui }: {
           <Fragment key={b.index}>
             {/* Hai bước cùng đứng sau một chỗ là song song. */}
             <li aria-hidden="true" className="dy-gui__noi">
-              {i > 0 && String(hoi[i - 1]!.b.after) === String(b.after) ? "và" : <span className="dy-gui__vach" />}
+              {i > 0 && String(hoi[i - 1]!.b.after) === String(b.after) ? "và" : <ArrowRight className="dy-gui__vach" size={16} />}
             </li>
             <li className="dy-gui__o">
               {nhanh.get(`level:${b.index}`) && <span className="dy-gui__nhanh">{nhanh.get(`level:${b.index}`)}</span>}
@@ -91,8 +94,16 @@ export function DaiGuiDuyet({ xemTruoc, gui }: {
               <span className="dy-gui__chu">
                 <span className={nguoi ? undefined : "dy-gui__do"}>{ten}</span>
                 <span className="dy-gui__duoi">{nguoi ? b.title : "Nhờ quản trị viên chọn"}</span>
-                {them.map((t, k) => (
-                  <span key={t} className={`dy-gui__duoi${thay && k === 0 ? " is-thay" : ""}`}>{t}</span>
+                {them.map((t, k) => {
+                  const lop = `dy-gui__duoi${thay && k === 0 ? " is-thay" : ""}`;
+                  // Dòng "Hoặc / Cùng N người" bấm xem được là ai.
+                  return /^(Hoặc|Cùng) \d/.test(t) ? (
+                    <button key={t} type="button" className={`${lop} dy-gui__ai`} aria-expanded={xemAi === b.index}
+                      onClick={() => setXemAi(xemAi === b.index ? null : b.index)}>{t}</button>
+                  ) : <span key={t} className={lop}>{t}</span>;
+                })}
+                {xemAi === b.index && (b.groups[0]?.members ?? []).slice(1).map((m) => (
+                  <span key={m.id} className="dy-gui__duoi">{m.name}</span>
                 ))}
               </span>
             </li>

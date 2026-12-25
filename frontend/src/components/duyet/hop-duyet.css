@@ -35,3 +35,7 @@
 .ht-lo__tong { font-variant-numeric: tabular-nums; }
 .ht-vuong { margin-top: 12px; padding: 8px 12px; border-radius: var(--r-4); background: var(--tt-vang-bg); color: var(--tt-vang-fg); font-size: var(--fs-sm); }
 .ht-vuong p { margin: 0; }
+
+/* Ô lý do chỉ một viền khi đang gõ; tiêu đề hộp để chữ thường. */
+.dy-hop__chu.input:focus-visible { outline: none; border-color: var(--ink); }
+.cdlg:has(.dy-hop__chu) .cdlg__title { font-weight: var(--fw-regular); }

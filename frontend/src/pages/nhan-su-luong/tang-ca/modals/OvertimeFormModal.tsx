@@ -9,6 +9,7 @@ import {
 import { Button } from "../../../../components/Button";
 import { ChonNgay } from "../../../../components/ChonNgay";
 import { DaiGuiDuyet, useXemTruoc } from "../../../../components/duyet/DaiGuiDuyet";
+import { chuNutKhaiHo } from "../../../../components/duyet/duongDi";
 import { fmtDateISO } from "../../../../utils/format";
 import { TRAN_NGUONG_VANG } from "../shared/constants";
 import {
@@ -68,11 +69,16 @@ export function OvertimeFormModal({
   const nextDay = fromMin != null && toMin != null && toMin <= fromMin;
   const toAbs = toMin == null ? null : toMin + (nextDay ? 1440 : 0);
   const minutes = fromMin != null && toAbs != null ? toAbs - fromMin : null;
-  // Phiếu của mình thì thấy trước sẽ đi qua ai. Tạo hộ thì người lập đã là người duyệt bước đầu.
+  // Thấy trước phiếu sẽ đi qua ai. Tạo hộ thì hỏi theo người được khai.
   const xemTruoc = useXemTruoc(token, "tang_ca", {
     id: editing?.id,
-    bat: !forEmployee,
-    giaTri: minutes != null && minutes > 0 ? { so_gio: Math.round((minutes / 60) * 100) / 100 } : {},
+    bat: !forEmployee || employeeId != null,
+    ho: forEmployee ? employeeId : null,
+    giaTri: {
+      ...(minutes != null && minutes > 0 ? { so_gio: Math.round((minutes / 60) * 100) / 100 } : {}),
+      // Loại ngày (thường, chủ nhật, lễ) máy chủ tính theo ngày công.
+      ...(workDate ? { ngay_cong: workDate } : {}),
+    },
   });
 
   // --- Trần giờ làm thêm THÁNG (Đ107) ---------------------------------------
@@ -308,8 +314,8 @@ export function OvertimeFormModal({
               placeholder="vd: chạy đơn gấp cho khách"
             />
           </label>
+          <DaiGuiDuyet xemTruoc={xemTruoc} />
         </div>
-        <DaiGuiDuyet xemTruoc={xemTruoc} />
         <footer className="ns-modal__foot">
           <button className="btn btn--ghost" onClick={onClose} disabled={busy}>
             Hủy
@@ -326,7 +332,7 @@ export function OvertimeFormModal({
             {busy
               ? "Đang lưu…"
               : forEmployee
-                ? "Tạo & duyệt luôn"
+                ? chuNutKhaiHo(xemTruoc)
                 : "Gửi phiếu"}
           </Button>
         </footer>

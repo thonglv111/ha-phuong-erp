@@ -13,7 +13,7 @@ import { ChipTT, CuonLuoi, rongLuoi, type CauHinhLuoi, type CotLuoi, type MauTT 
 import { RowActionButton } from "../../../../components/RowActionButton";
 // `fmtDate` DÙNG CHUNG (utils/format) — bản cục bộ cũ y hệt, chép lại chỉ tạo thêm một chỗ
 // phải nhớ sửa. Đừng viết lại.
-import { fmtDate, fmtDateTime } from "../../../../utils/format";
+import { fmtNgayVN, fmtDate, fmtDateTime } from "../../../../utils/format";
 import { dangXinHuy, homNayYmd, XinHuyNhan } from "../../xin-huy/XinHuy";
 
 /** Chip trạng thái — cùng sắc với chấm của hàng lọc nhanh (`mucLocNhanh`). */
@@ -132,7 +132,7 @@ export function LeaveTable({ items, showEmployee, onCancel, onApprove, onReject,
           </td>
         );
       case "tao":
-        return <td key={key} className="lds-mu" title={fmtDateTime(r.created_at)}>{r.created_at ? fmtDate(r.created_at) : "—"}</td>;
+        return <td key={key} className="lds-mu" title={fmtDateTime(r.created_at)}>{fmtNgayVN(r.created_at)}</td>;
       case "nut":
         return (
           <td key={key} className="lds-nut" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
@@ -146,7 +146,7 @@ export function LeaveTable({ items, showEmployee, onCancel, onApprove, onReject,
                 <RowActionButton dense danger label="Từ chối" icon="ban" onClick={() => onReject(r)} />
               )}
               {onCancel && r.status === "pending" && (
-                <RowActionButton dense danger label="Hủy đơn" icon="x" onClick={() => onCancel(r.id)} />
+                <RowActionButton dense danger label="Rút lại đơn" icon="x" onClick={() => onCancel(r.id)} />
               )}
               {/* Đơn ĐÃ DUYỆT (23/09/2026): người lao động chỉ XIN hủy, và chỉ khi đơn chưa qua
                   hết; người duyệt quyết. Đang có yêu cầu chờ thì thay bằng nút Rút lại. */}
@@ -156,7 +156,7 @@ export function LeaveTable({ items, showEmployee, onCancel, onApprove, onReject,
               {onRutLaiXinHuy && r.status === "approved" && dangXinHuy(r.yeu_cau_huy) && (
                 <RowActionButton dense label="Rút lại yêu cầu hủy" icon="rotateCcw" onClick={() => onRutLaiXinHuy(r)} />
               )}
-              {onHuyDaDuyet && r.status === "approved" && (
+              {onHuyDaDuyet && r.status === "approved" && !dangXinHuy(r.yeu_cau_huy) && (
                 <RowActionButton dense danger label="Hủy đơn đã duyệt" icon="x" onClick={() => onHuyDaDuyet(r)} />
               )}
             </div>

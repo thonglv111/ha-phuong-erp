@@ -7,10 +7,10 @@
 import type { ReactNode } from "react";
 import { type OvertimeRequest } from "../../../../api/client";
 import { EmptyRow } from "../../../../components/EmptyState";
-import { ChipTT, CuonLuoi, ngayVN, rongLuoi, type CauHinhLuoi, type CotLuoi, type MauTT } from "../../../../components/LuoiDs";
+import { ChipTT, CuonLuoi, rongLuoi, type CauHinhLuoi, type CotLuoi, type MauTT } from "../../../../components/LuoiDs";
 // `fmtDateISO` = bản dùng chung của `fmtYmd` cũ (ISO yyyy-mm-dd → dd/mm/yyyy, giữ số 0 đệm,
 // KHÔNG qua `new Date()` nên không lệch múi giờ). Đừng chép lại bản cục bộ.
-import { fmtDateISO, fmtDateTime } from "../../../../utils/format";
+import { fmtNgayVN, fmtDateISO, fmtDateTime } from "../../../../utils/format";
 import { minToHhmm } from "../shared/helpers";
 import { XinHuyNhan } from "../../xin-huy/XinHuy";
 
@@ -32,7 +32,7 @@ export function cotPhieuTc({ showEmployee }: { showEmployee: boolean }): CotPhie
   return [
     ...(showEmployee ? [{ key: "nv", label: "Nhân viên", coDinh: true, w: 160 }] : []),
     { key: "ngay", label: "Ngày công", w: 108 },
-    { key: "gio", label: "Giờ tăng ca", w: 124 },
+    { key: "gio", label: "Giờ tăng ca", w: 164 },
     { key: "so_gio", label: "Số giờ", n: true, w: 80 },
     { key: "tt", label: "Trạng thái", w: 136 },
     { key: "ly_do", label: "Lý do" }, // co giãn
@@ -116,7 +116,7 @@ export function RequestTable({
           </td>
         );
       case "tao":
-        return <td key={key} className="lds-mu" title={fmtDateTime(r.created_at)}>{ngayVN(r.created_at)}</td>;
+        return <td key={key} className="lds-mu" title={fmtDateTime(r.created_at)}>{fmtNgayVN(r.created_at)}</td>;
       case "nut":
         return (
           <td key={key} className="lds-nut" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>

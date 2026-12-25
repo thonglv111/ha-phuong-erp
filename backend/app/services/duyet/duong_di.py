@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ...models.user import User
 from ...repositories.duyet_repo import DuyetRepository
 from ..phan_viec import xem as viec_sau_duyet
-from . import dang_ky, luot_chay, may, thay_doi
+from . import dang_ky, luot_chay, may, so_do, thay_doi
 from .che import che_duong, che_so_do, cot_ra, truong_ra
 from .chung import bay_gio, iso, ma_so, xem_duoc
 from .dang_ky import BanGhiDuyet, LoaiDuyet, LoiDuyet
@@ -38,11 +38,35 @@ def _truong_doc(do_: Mapping) -> list[str]:
 
 # --- Xem trước ---------------------------------------------------------------------------------------
 
+def _qua_khi_lap_ho(buoc: list, nguoi_id: int) -> set[int]:
+    """Các bước coi như đã duyệt khi người khai hộ có tên: bước đầu (`may._lap_ho`), và bước sau mà một mình họ
+    quyết được vì đã duyệt ở bước trước."""
+    qua: set[int] = set()
+    for b in buoc:
+        if b["status"] != "waiting" or nguoi_id not in b["members"]:
+            continue
+        truoc = so_do.to_tien(buoc, b["index"])
+        if not all(t in qua or buoc[t]["status"] == "skipped" for t in truoc):
+            continue
+        mot_minh = ["approved" if u == nguoi_id else "none" for u in b["members"]]
+        if not truoc & qua or may._ket_cua_nhom(b, mot_minh) == "passed":
+            qua.add(b["index"])
+    return qua
+
+
 def _ban_ghi(db: Session, user: User, loai: LoaiDuyet, ban_ghi_id: str | None,
-             gia_tri: Mapping, an: set[str]) -> tuple[int | None, BanGhiDuyet]:
+             gia_tri: Mapping, an: set[str], ho: int | None = None) -> tuple[int | None, BanGhiDuyet]:
     ten = {t.ten for t in loai.cac_truong()}
     go = {k: v for k, v in gia_tri.items() if k in ten and k not in an}
+    if suy_ra := getattr(loai, "suy_ra", None):
+        go.update({k: v for k, v in suy_ra(db, gia_tri).items() if k not in an})
     if ban_ghi_id is None:
+        if ho is not None:
+            lap = getattr(loai, "ban_ghi_ho", None)
+            bg = lap(db, user, ho, go) if lap else None
+            if bg is None:
+                raise _khong_thay()
+            return None, bg
         if not loai.lap_duoc(db, user):
             raise _khong_thay()
         return None, BanGhiDuyet(gia_tri=go, so=None, nguoi_lap_id=user.id, dung_ten_id=None,
@@ -55,11 +79,12 @@ def _ban_ghi(db: Session, user: User, loai: LoaiDuyet, ban_ghi_id: str | None,
     return ma, replace(bg, gia_tri={**bg.gia_tri, **go})
 
 
-def xem_truoc(db: Session, user: User, khoa: str, ban_ghi_id: str | None, gia_tri: Mapping) -> dict:
+def xem_truoc(db: Session, user: User, khoa: str, ban_ghi_id: str | None, gia_tri: Mapping,
+              ho: int | None = None) -> dict:
     """"Gửi đi sẽ qua ai". Không ghi gì; chỗ Gửi duyệt sẽ từ chối thì liệt kê ở `problems`."""
     loai, repo = dang_ky.lay(khoa), DuyetRepository(db)
     an = loai.truong_an(db, user)
-    ma, bg = _ban_ghi(db, user, loai, ban_ghi_id, gia_tri, an)
+    ma, bg = _ban_ghi(db, user, loai, ban_ghi_id, gia_tri, an, ho)
     if ma is not None:
         an = loai.truong_an_cua(db, user, loai.doc_dong(db, ma))
     to_chuc = ToChuc(repo, bay_gio())
@@ -81,6 +106,9 @@ def xem_truoc(db: Session, user: User, khoa: str, ban_ghi_id: str | None, gia_tr
     loi: list[dict] = []
     buoc, duong, dung = may.lap_ke_hoach(repo, to_chuc, loai, bg, chu, truoc, ban, bao=loi)
     nut = {n["id"]: n for n in dung.so_do["nodes"]}
+    if ho is not None and ma is None:
+        for i in _qua_khi_lap_ho(buoc, user.id):
+            buoc[i] = {**buoc[i], "status": "skipped", "skipReason": "onBehalf"}
 
     def thanh_vien(uid: int) -> dict:
         u = to_chuc.uy_quyen_cua(loai.khoa, uid, chu)

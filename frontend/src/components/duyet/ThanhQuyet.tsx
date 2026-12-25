@@ -121,7 +121,7 @@ function Thanh({
     setLoi(null);
     try {
       await duyetViecApi.lam(token, viec.taskId, hanhDong, than);
-      phatToast(xong, "ok");
+      phatToast(xong, hanhDong === "reject" ? "info" : "ok");
       setYKien("");
       onThayDoi?.();
       return true;
@@ -314,6 +314,7 @@ function Thanh({
         tenLoai={viec.typeTitle}
         chu={chu.tuChoi}
         returnTo={viec.level?.returnTo ?? "submitter"}
+        conCho={viec.level?.rejectEnds === false ? viec.level.quorum : null}
         nguoiGui={viec.submitter?.name ?? null}
         dich={viec.returnTargets}
         dong={dong}
@@ -322,7 +323,8 @@ function Thanh({
         loi={loi}
         onDong={() => { setTraLai(false); setLoi(null); }}
         onGui={(than) =>
-          void gui("reject", than, chu.tuChoi ? "Đã chọn giữ nguyên đơn." : ketThuc ? "Đã từ chối." : "Đã trả lại.").then((ok) => { if (ok) setTraLai(false); })
+          void gui("reject", than, viec.level?.rejectEnds === false ? "Đã ghi ý kiến từ chối."
+          : chu.tuChoi ? "Đã chọn giữ nguyên đơn." : ketThuc ? "Đã từ chối." : "Đã trả lại.").then((ok) => { if (ok) setTraLai(false); })
         }
       />
       <HopChonNguoi

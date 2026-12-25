@@ -16,7 +16,8 @@ from ..models.leave import (
     LeaveType,
 )
 from ..models.role import SCOPE_ALL, SCOPE_DEPARTMENT, SCOPE_OWN
-from .loc_don_nhan_su import LocDon, dem_theo_trang_thai, dk_ky, dk_nguoi, lua_chon_nguoi_duyet, lua_chon_nhan_vien, lua_chon_phong
+from ..models.yeu_cau_huy import LOAI_NGHI_PHEP
+from .loc_don_nhan_su import LocDon, loc_trang_thai, dk_ky, dk_nguoi, lua_chon_nguoi_duyet, lua_chon_nhan_vien, lua_chon_phong
 from .org_scope import dept_subtree_ids
 
 COT_MOC = {"tao": (LeaveRequest.created_at, False)}
@@ -137,9 +138,7 @@ class LeaveRepository:
              offset: int) -> tuple[list[LeaveRequest], int, dict]:
         M = LeaveRequest
         dk = self._dk_loc(cond, loc)
-        dem = dem_theo_trang_thai(self.db, M, dk)
-        if status is not None:
-            dk.append(M.status == status)
+        dk, dem = loc_trang_thai(self.db, M, dk, status, LOAI_NGHI_PHEP)
         base = select(M).join(Employee, M.employee_id == Employee.id).where(*dk)
         total = int(self.db.execute(select(func.count()).select_from(base.subquery())).scalar_one())
         rows = list(self.db.execute(

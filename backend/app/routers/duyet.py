@@ -65,6 +65,8 @@ class XemTruoc(BaseModel):
     type: str
     id: str | None = None
     values: dict[str, Any] | None = None
+    #: Khai hộ: mã nhân viên được khai (chỉ loại đơn nhân sự).
+    employeeId: int | None = None
 
 
 class LamViec(BaseModel):
@@ -231,7 +233,7 @@ def duong_chung_tu(type: str, id: str, db: Db, user: CurrentUser):
 
 @router.post("/route/preview")
 def xem_truoc(than: XemTruoc, db: Db, user: CurrentUser):
-    return duong_di.xem_truoc(db, user, than.type, than.id, than.values or {})
+    return duong_di.xem_truoc(db, user, than.type, than.id, than.values or {}, than.employeeId)
 
 
 @router.get("/documents/{type}/{id}/summary")
