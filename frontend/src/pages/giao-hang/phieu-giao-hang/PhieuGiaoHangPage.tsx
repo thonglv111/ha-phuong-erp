@@ -19,6 +19,7 @@ import { BangPhieu, COT_PGH } from "./BangPhieu";
 import {
   LOC_TRONG, MAN, MOC, NHAN_TAB, dieuKienPhieu, locLenUrl, locTuUrl, soDieuKien, thamSoLoc, type LocPhieuGiao,
 } from "./loc";
+import { NganPhieu } from "./NganPhieu";
 import { useMoDon } from "./moDon";
 import { TheDienThoai } from "./TheDienThoai";
 import "../../ke-toan/ke-toan.css";
@@ -125,6 +126,10 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0 }: { navigate?: Navi
     datTim("");
   };
 
+  const viTri = mo == null ? -1 : rows.findIndex((r) => r.id === mo);
+  const len = viTri > 0 ? () => setMo(rows[viTri - 1].id) : undefined;
+  const xuong = viTri >= 0 && viTri < rows.length - 1 ? () => setMo(rows[viTri + 1].id) : undefined;
+
   const moDon = useMoDon(navigate);
 
   return (
@@ -162,6 +167,11 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0 }: { navigate?: Navi
         <BangPhieu cot={cotHien} luoi={luoi} rows={rows} loading={loading} loi={loi} onTaiLai={load} dangXem={mo}
           onMo={setMo} onMoDon={moDon} coLoc={coLoc} onBoLoc={boHetLoc}
           trang={trang} size={size} tong={tong} onTrang={datTrang} onSize={setSize} />
+      )}
+
+      {mo != null && (
+        <NganPhieu key={mo} id={mo} eventTick={eventTick} navigate={navigate} len={len} xuong={xuong}
+          onDong={() => setMo(null)} onDoi={load} />
       )}
     </main>
   );
