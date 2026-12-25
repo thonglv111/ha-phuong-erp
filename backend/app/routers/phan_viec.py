@@ -27,7 +27,7 @@ from ..services.duyet import dang_ky, luot_chay
 from ..services.duyet.chung import xem_duoc
 from ..services.purchase_service import PurchaseForbidden, PurchaseNotFound, PurchaseService
 from ..services.quyen_loai_chung_tu import module_cua_don_id
-from ..services.phan_viec import cau_hinh, may, xem
+from ..services.phan_viec import cau_hinh, may, xem, xem_bang
 from .kho_request import _require_visible
 
 MODULE = "quy_trinh_duyet"
@@ -80,6 +80,11 @@ class TachMon(BaseModel):
     lineIds: list[int] = Field(min_length=1)
 
 
+class GiaoMon(BaseModel):
+    lineId: int
+    userId: int
+
+
 class LuuKhau(BaseModel):
     enabled: bool = True
     dispatchDueHours: int | None = Field(default=None, ge=1, le=8760)
@@ -122,6 +127,24 @@ def danh_sach(db: Db, user: CurrentUser, authz: Quyen, view: str = "mine", unitI
               cursor: str | None = None):
     return xem.danh_sach(db, user, authz, cach_xem=view, vai=unitId, khau=step, tim=q, qua_han=overdue, sap=sort,
                          limit=limit, cursor=cursor)
+
+
+@router.get("/tabs")
+def cac_tab(db: Db, user: CurrentUser):
+    return xem_bang.tabs(db, user)
+
+
+@router.get("/table")
+def bang(db: Db, user: CurrentUser, authz: Quyen, view: str = "mine", unitId: int | None = None, q: str = "",
+         steps: str = "", overdue: bool = False, person: int | None = None, sort: str | None = None,
+         dir: Literal["asc", "desc"] = "asc", page: int = 1, pageSize: int = 25):
+    return xem_bang.trang(db, user, authz, cach_xem=view, vai=unitId, tim=q, khaus=[s for s in steps.split(",") if s],
+                          qua_han=overdue, nguoi=person, sap=sort, giam=dir == "desc", page=page, page_size=pageSize)
+
+
+@router.get("/items/{item_id}/lines")
+def cac_mon_cua_viec(item_id: int, db: Db, user: CurrentUser):
+    return {"lines": xem_bang.cac_dong(db, user, item_id)}
 
 
 @router.get("/items/{item_id}")
@@ -224,6 +247,12 @@ def tra_lai(item_id: int, than: TraLai, db: Db, user: CurrentUser):
 @router.post("/items/{item_id}/takeBack")
 def thu_lai(item_id: int, db: Db, user: CurrentUser):
     _lam(db, user, [item_id], lambda i: may.thu_lai(db, i, user.id))
+    return {"ok": True}
+
+
+@router.post("/items/{item_id}/giveLine")
+def giao_mot_mon(item_id: int, than: GiaoMon, db: Db, user: CurrentUser):
+    _lam(db, user, [item_id], lambda i: may.giao_mon(db, i, user.id, than.lineId, than.userId))
     return {"ok": True}
 
 

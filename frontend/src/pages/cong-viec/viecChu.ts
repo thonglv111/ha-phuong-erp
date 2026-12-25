@@ -1,0 +1,77 @@
+// Chữ và phép tính của hai bảng việc, theo `work/model.ts` của qt-mold.
+import type { TheViec } from "../../api/phanViec";
+import { moDeLam, moNguon, type ChoToi } from "../../components/phan-viec/lamViec";
+import { gio, ngayNgan } from "../hop-thu/chu";
+import { soVN } from "../../components/LuoiDs";
+
+const NUT: Record<string, string> = {
+  lap_don_ban: "Lập đơn",
+  lap_lenh_sx: "Lập lệnh",
+  lap_phieu_giao: "Lập phiếu giao",
+  lap_hoa_don_ban: "Lập hóa đơn",
+  dat_mua: "Đặt mua",
+  nhan_hang: "Nhận hàng",
+  ghi_hoa_don_mua: "Ghi hóa đơn",
+  lap_phieu_kho: "Cấp hàng",
+  lap_phieu_thu: "Lập phiếu thu",
+  lap_phieu_chi: "Lập phiếu chi",
+};
+
+/** Chữ trên nút làm: đang có phiếu dở thì làm tiếp, đã giao một phần thì giao tiếp. */
+export function chuNut(v: TheViec): string {
+  if (v.summary.drafts.length) return "Làm tiếp";
+  if (v.step === "lap_phieu_giao" && (v.summary.done ?? 0) > 0) return "Giao tiếp";
+  return NUT[v.step] ?? "Lập chứng từ";
+}
+
+const ngayCua = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+/** Ô "Hạn": trễ bao lâu, hôm nay, hay ngày. */
+export function chuHan(han: string | null, bayGio: number): { chu: string; tre: boolean } {
+  if (!han) return { chu: "Không hạn", tre: false };
+  const tre = bayGio - new Date(han).getTime();
+  if (tre > 0) {
+    const phut = Math.max(1, Math.floor(tre / 60_000));
+    if (phut < 60) return { chu: `Trễ ${phut} phút`, tre: true };
+    if (phut < 24 * 60) return { chu: `Trễ ${Math.floor(phut / 60)} giờ`, tre: true };
+    return { chu: `Trễ ${Math.floor(phut / 1440)} ngày`, tre: true };
+  }
+  const d = new Date(han);
+  return { chu: ngayCua(d) === ngayCua(new Date(bayGio)) ? "Hôm nay" : ngayNgan(han), tre: false };
+}
+
+/** "09:12" hôm nay, "hôm qua", hay ngày. */
+export function chuLuc(iso: string | null, bayGio: number): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (ngayCua(d) === ngayCua(new Date(bayGio))) return gio(iso);
+  if (ngayCua(d) === ngayCua(new Date(bayGio - 86_400_000))) return "hôm qua";
+  return ngayNgan(iso);
+}
+
+/** Bỏ "Công ty TNHH", "Cổ phần" cho tên khách vừa một dòng. */
+export const tenBen = (ten: string | null) =>
+  ten?.replace(/^\s*(công ty|cty)\s+(tnhh(\s+(mtv|một thành viên))?|cổ phần|cp)?\s*/i, "") || ten || "";
+
+export const tenNguoiGon = (ten: string) => ten.trim().split(/\s+/).slice(-2).join(" ");
+
+/** Phần "Hàng": tên món đầu, số còn lại, tiến độ. Trả từng mẩu, nơi vẽ tự xếp. */
+export function chuHang(v: TheViec): { ten: string; sl: string; da: string; con: string } {
+  const s = v.summary;
+  const dau = s.goods[0] ?? "";
+  const ten = s.goodsCount > 1 ? `${dau} và ${s.goodsCount - 1} món nữa` : dau;
+  const coSo = s.left !== null && !!s.uom;
+  if (coSo && (s.done ?? 0) > 0) {
+    return { ten, sl: "", da: `Đã làm ${soVN(s.done)} ${s.uom}`, con: `Còn ${soVN(s.left)} ${s.uom}` };
+  }
+  return { ten, sl: coSo ? `${soVN(s.left)} ${s.uom}` : "", da: "", con: "" };
+}
+
+/** "Mở" ở bảng Đã xong: chứng từ đã lập từ việc này; không mở thẳng được thì màn của khâu. */
+export function moDich(v: TheViec): ChoToi | null {
+  const d = v.downstream;
+  if (d?.type === "don_hang_ban") return { nav: "don-hang-ban", params: { openOrderId: d.id } };
+  const man = moDeLam(v.step, v.source);
+  if (man && !man.params.deLam) return { nav: man.nav, params: {} };
+  return moNguon(v.source);
+}

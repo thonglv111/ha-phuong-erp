@@ -22,7 +22,7 @@ import "./ngan-viec.css";
 
 const loiCua = (e: unknown) => (e instanceof Error ? e.message : "Chưa thực hiện được. Thử lại.");
 
-const BIEU_TUONG: Record<string, LucideIcon> = {
+export const BIEU_TUONG: Record<string, LucideIcon> = {
   lap_don_ban: ShoppingCart, lap_lenh_sx: ClipboardList, lap_phieu_giao: Truck, lap_hoa_don_ban: Receipt,
   dat_mua: ShoppingCart, nhan_hang: PackageCheck, ghi_hoa_don_mua: Receipt, lap_phieu_kho: PackageCheck,
   lap_phieu_thu: Wallet, lap_phieu_chi: Calculator,
@@ -42,7 +42,7 @@ const KHI_VE: Record<string, string> = {
   lap_phieu_chi: "Đơn mua hàng có khoản cần trả",
 };
 
-const TEN_DICH: Record<string, string> = {
+export const TEN_DICH: Record<string, string> = {
   don_hang_ban: "đơn hàng bán", lenh_san_xuat: "lệnh sản xuất", phieu_giao_hang: "phiếu giao hàng",
   hoa_don_ban: "hóa đơn bán", don_mua_hang: "đơn mua hàng", dot_nhan_hang: "đợt nhận hàng",
   hoa_don_mua: "hóa đơn mua", phieu_kho: "phiếu kho", phieu_thu: "phiếu thu", phieu_chi: "phiếu chi",

@@ -1,5 +1,6 @@
-// Công việc › Duyệt, theo `approvals-tab.tsx` của qt-mold: chờ tôi duyệt, tôi đã gửi, đã xong. Máy chủ lọc,
-// sắp và chia trang. Duyệt chờ 5 giây như mọi nơi. Khung tab chừa chỗ cho "Việc của tôi" và "Việc phòng".
+// Công việc, theo `work/index.tsx` của qt-mold: "Việc của tôi", "Duyệt", và mỗi vai người xem chia việc hay
+// nhận chung một tab "Việc {vai}". Tab Duyệt theo `approvals-tab.tsx`: chờ tôi duyệt, tôi đã gửi, đã xong.
+// Máy chủ lọc, sắp và chia trang. Duyệt chờ 5 giây như mọi nơi.
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Clock, MoreVertical, X } from "lucide-react";
 
@@ -9,6 +10,7 @@ import { duyetViecApi, type ChiTietViec } from "../../api/duyetViec";
 import {
   hopThuApi, type CheDoDuyet, type DongBang, type TrangBang, type VuongDuyet,
 } from "../../api/hopThu";
+import { viecBangApi, type TabViec } from "../../api/phanViec";
 import { useAuth } from "../../auth/useAuth";
 import type { NavParams } from "../../components/AppShell";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -39,10 +41,14 @@ import { UyQuyenCuaToi } from "../hop-thu/UyQuyenCuaToi";
 import {
   duyetDuoc, ghiDuongDi, luc, maDong, tenDong, TINH_TRANG_GUI, TINH_TRANG_XONG, treBaoLau, tuoi,
 } from "./chu";
+import { BangCuaToi } from "./BangCuaToi";
+import { BangPhong } from "./BangPhong";
 import { NganGui } from "./NganGui";
+import { useKhiViecDoi } from "./useBang";
 import "../../components/duyet/thanh-quyet.css";
 import "../hop-thu/hop-thu.css";
 import "./cong-viec.css";
+import "./viec.css";
 
 const MAN = "cong-viec-duyet";
 
@@ -97,6 +103,12 @@ const TRONG: Record<CheDoDuyet, string> = {
 
 const loiCua = (e: unknown) => (e instanceof Error ? e.message : "Chưa thực hiện được. Thử lại.");
 
+/** "Việc phòng Kho", "Việc tổ Bế": chữ đầu của tên đơn vị viết thường khi nó là loại đơn vị. */
+const tenTab = (ten: string) =>
+  `Việc ${/^(Phòng|Tổ|Ban|Bộ phận|Xưởng|Nhóm|Nhân viên|Trưởng)\b/.test(ten) ? ten[0]!.toLocaleLowerCase("vi") + ten.slice(1) : ten}`;
+
+const tabTrenDiaChi = () => docThamSoMan("cong-viec")?.get("tab") ?? null;
+
 export function CongViecPage({ onMo, viecMo, navSeq }: {
   onMo: (nav: string, params?: NavParams) => void;
   viecMo?: number;
@@ -108,7 +120,17 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
   const [viecId, setViecId] = useState<number | null>(
     () => viecMo ?? (Number(docThamSoMan("cong-viec")?.get("workItem")) || null));
   useEffect(() => { if (viecMo) setViecId(viecMo); }, [viecMo, navSeq]);
-  useDongBoUrl("cong-viec", { workItem: viecId ? String(viecId) : undefined });
+  // Tab đang xem: "mine", "approvals" hay "unit-{vai}"; `null` = chưa chọn, đợi biết số việc.
+  const [tab, setTab] = useState<string | null>(tabTrenDiaChi);
+  const [xemViec, setXemViec] = useState<"open" | "done">(
+    () => (docThamSoMan("cong-viec")?.get("view") === "done" ? "done" : "open"));
+  const [tabs, setTabs] = useState<TabViec | null>(null);
+  const [loiTab, setLoiTab] = useState<string | null>(null);
+  useDongBoUrl("cong-viec", {
+    workItem: viecId ? String(viecId) : undefined,
+    tab: tab ?? undefined,
+    view: xemViec === "done" && tab !== "approvals" ? "done" : undefined,
+  });
   const [che, setChe] = useState<CheDoDuyet>("waiting");
   const [q, setQ] = useState("");
   const qTre = useDebounced(q, 300);
@@ -140,6 +162,13 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
   const manHep = useManHep();
 
   const taiLai = useCallback(() => setNhip((n) => n + 1), []);
+  const taiTab = useCallback(() => {
+    viecBangApi.tabs(token)
+      .then((ra) => { setTabs(ra); setLoiTab(null); })
+      .catch((e: unknown) => setLoiTab(loiCua(e)));
+  }, [token]);
+  useEffect(taiTab, [taiTab]);
+  useKhiViecDoi(taiTab);
 
   useEffect(() => {
     let song = true;
@@ -171,6 +200,25 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
     return () => { clearTimeout(hen); window.removeEventListener(SU_KIEN_HOP_THU, doi); };
   }, [taiLai]);
   useKhiDuyetXong(() => nhacHopThu());
+
+  // Chọn tab lúc mở (một lần): có việc của tôi, rồi có đơn chờ duyệt, rồi vai có việc chờ chia.
+  const choDuyet = du?.counts.waiting;
+  useEffect(() => {
+    if (tab !== null || !tabs || (choDuyet === undefined && !loi)) return;
+    const cho = tabs.units.find((u) => u.queued > 0);
+    setTab(tabs.mine ? "mine" : choDuyet ? "approvals" : cho ? `unit-${cho.id}` : "mine");
+  }, [tab, tabs, choDuyet, loi]);
+  const donVi = tabs?.units.find((u) => tab === `unit-${u.id}`);
+  // Địa chỉ cũ trỏ tới vai mình không còn chia việc nữa.
+  useEffect(() => {
+    if (tab?.startsWith("unit-") && tabs && !donVi) setTab("mine");
+  }, [tab, tabs, donVi]);
+  const doiTab = (moi: string) => {
+    setTab(moi);
+    setXemViec("open");
+    setViecId(null);
+    setXem(null);
+  };
 
   const doiChe = (moi: CheDoDuyet) => {
     setChe(moi);
@@ -334,11 +382,29 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
         <h1 className="lds-dau__ten">Công việc</h1>
       </header>
       <div className="cv-tab" role="tablist" aria-label="Công việc">
-        <button type="button" role="tab" aria-selected="true">
-          Duyệt{dem?.waiting ? <span className="cv-tab__so">{dem.waiting}</span> : null}
-        </button>
+        {[
+          { key: "mine", chu: "Việc của tôi", so: tabs?.mine },
+          { key: "approvals", chu: "Duyệt", so: dem?.waiting },
+          ...(tabs?.units ?? []).map((u) => ({ key: `unit-${u.id}`, chu: tenTab(u.title), so: u.open })),
+        ].map((t) => (
+          <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => doiTab(t.key)}>
+            {t.chu}{t.so ? <span className="cv-tab__so">{t.so}</span> : null}
+          </button>
+        ))}
       </div>
 
+      {tab === null && (loiTab
+        ? <EmptyState trangThai="loi" tieuDeLoi="Không tải được danh sách" loi={loiTab} onThuLai={taiTab} />
+        : <EmptyState trangThai="dang-tai" />)}
+      {tab === "mine" && (
+        <BangCuaToi token={token} che={xemViec} dem={tabs?.mine} onChe={setXemViec} onViec={setViecId} onMo={onMo} />
+      )}
+      {donVi && (
+        <BangPhong key={donVi.id} token={token} toiId={auth.user?.id ?? null} donVi={donVi} che={xemViec}
+          onChe={setXemViec} onViec={setViecId} onMo={onMo} />
+      )}
+
+      {tab === "approvals" && (<>
       <section className="lds-loc">
         <LocNhanhTrangThai
           ariaLabel="Chế độ xem"
@@ -468,6 +534,8 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
             onSize={veDau(setSize)} loading={dangTai} donVi="đơn" ariaLabel="Phân trang danh sách duyệt" />
         )}
       </div>
+
+      </>)}
 
       {menu && (
         <PopoverO anchor={menu.anchor} role="menu" label="Thao tác" width={240} onDong={() => setMenu(null)}>

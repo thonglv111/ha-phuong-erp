@@ -57,3 +57,15 @@
   .nv-day .nv-nut { width: 100%; flex-direction: row; margin: 0; }
   .nv-nut .btn { width: auto; flex: 1 1 120px; margin: 0; justify-content: center; }
 }
+
+/* Ô "Người làm" trong bảng Việc phòng. */
+.nv-chon-bao { display: block; min-width: 0; }
+.nv-chon--o { width: 100%; max-width: 100%; min-height: 34px; margin-top: 0; border-color: transparent; background: transparent; }
+.nv-chon--o:hover:not(:disabled), .nv-chon--o[aria-expanded="true"] { border-color: var(--rule); background: var(--canvas); }
+.nv-chon--o.is-trong { border-color: var(--tt-cam-fg); color: var(--tt-cam-fg); }
+.nv-chon--o .nv-chon__ten { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nv-ds__toi button { justify-content: flex-start; }
+/* Điện thoại: danh sách người là tấm trượt ở đáy màn. */
+@media (max-width: 639px) {
+  :is(.popo[aria-label="Chọn người làm"], .popo[aria-label^="Giao "]) { top: auto !important; right: 0; bottom: 0; left: 0 !important; width: auto !important; max-height: 85svh; overflow-y: auto; border-radius: var(--r-4, 10px) var(--r-4, 10px) 0 0; }
+}

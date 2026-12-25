@@ -245,8 +245,13 @@ def nguoi_de_chia(db: Session, user: User, vai_id: int) -> dict:
         raise LoiPhanViec("khong_duoc", "Chỉ người chia việc làm được thao tác này.")
     _vai, nguoi = repo.vai_va_nguoi()
     cua_vai = [(i, ten) for i, ten, v in nguoi if v == vai_id]
-    mo = repo.dang_mo_theo_nguoi([i for i, _t in cua_vai]) if cua_vai else {}
-    return {"people": [{"id": i, "name": ten, "open": mo.get(i, 0)} for i, ten in cua_vai]}
+    ids = [i for i, _t in cua_vai]
+    mo = repo.dang_mo_theo_nguoi(ids) if cua_vai else {}
+    truong = repo.truong_phong(ids) if cua_vai else set()
+    chia = repo.nguoi_chia(vai_id)
+    return {"people": [{"id": i, "name": ten, "open": mo.get(i, 0),
+                        "role": "head" if i in truong else "dispatcher" if i in chia else "member"}
+                       for i, ten in cua_vai]}
 
 
 def cua_chung_tu(db: Session, user: User, authz: AuthorizationService, loai: str, nguon_id: int) -> dict:

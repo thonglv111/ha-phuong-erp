@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import DateTime, and_, exists, func, literal, or_, select, update
 from sqlalchemy.orm import Session, selectinload
@@ -522,3 +522,31 @@ class PhanViecRepository:
     def xoa(self, obj) -> None:
         self.db.delete(obj)
         self.db.flush()
+
+    # --- bảng Việc của tôi, Việc phòng ----------------------------------------------------------
+
+    def viec_cua_xem(self, *, khau: Sequence[str], cach_xem: str, user_id: int,
+                     vai: int | None) -> list[PhanViec]:
+        """Mọi việc của một kiểu xem (`mine`, `done`, `unit`, `unitDone`), chưa lọc chưa cắt."""
+        q = select(PhanViec).where(PhanViec.khau.in_(khau))
+        if cach_xem in ("mine", "done"):
+            tt = ("da_giao",) if cach_xem == "mine" else ("xong", "huy")
+            q = q.where(PhanViec.nguoi_id == user_id, PhanViec.trang_thai.in_(tt))
+        else:
+            tt = ("cho", "da_giao") if cach_xem == "unit" else ("xong", "huy")
+            q = q.where(PhanViec.vai_id == vai, PhanViec.trang_thai.in_(tt))
+        return list(self.db.scalars(q.order_by(PhanViec.id)))
+
+    def ngay_nguon(self, loai: str, ids: Sequence[int]) -> dict[int, date]:
+        """Ngày cần ghi trên chứng từ nguồn: giao đơn bán, cần mua, hàng về, cần cấp kho."""
+        cot_id, cot_ngay = {
+            "don_hang_ban": (Order.id, Order.delivery_committed_date),
+            "yeu_cau_mua_hang": (DepartmentPurchaseRequest.id, DepartmentPurchaseRequest.needed_date),
+            "don_mua_hang": (PurchaseRequest.id, PurchaseRequest.expected_receipt_date),
+            "yeu_cau_kho": (StockRequest.id, StockRequest.ngay_can),
+        }[loai]
+        return {i: d for i, d in self.db.execute(select(cot_id, cot_ngay).where(cot_id.in_(ids))) if d is not None}
+
+    def truong_phong(self, ids: Sequence[int]) -> set[int]:
+        """Trong `ids`, ai đang đứng tên trưởng phòng."""
+        return set(self.db.scalars(select(Department.head_user_id).where(Department.head_user_id.in_(ids))))

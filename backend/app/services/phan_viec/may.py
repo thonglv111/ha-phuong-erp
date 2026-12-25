@@ -450,3 +450,39 @@ def chia_theo_mon(db: Session, viec_id: int, actor_id: int, dong_ids: list[int],
     may.nho_so(moi, do)
     may.ket()
     return moi.id
+
+
+def giao_mon(db: Session, viec_id: int, actor_id: int, dong_id: int, nguoi_id: int) -> None:
+    """Một món cho một người: món rời phần đang giữ nó, phần còn lại vẫn ở người cũ."""
+    may = _May(db, actor_id)
+    v = may.tim(viec_id)
+    may.phai_la_nguoi_chia(v)
+    if v.trang_thai not in _DANG_MO:
+        raise LoiPhanViec("da_dong", "Việc này không còn mở.")
+    k = khau_theo_khoa(v.khau)
+    do = k.do_con_lai(db, [v.nguon_id])[v.nguon_id]
+    cac_dong = v.dong_ids or list(do.dong)
+    if dong_id not in cac_dong:
+        raise LoiPhanViec("dong_khong_hop_le", "Món này không còn thuộc việc đó.")
+    dich = v
+    if [d for d in cac_dong if do.dong.get(d, 0) > 0] != [dong_id]:
+        if not k.tach_dong:
+            raise LoiPhanViec("dong_khong_hop_le", "Khâu này không chia theo món được.")
+        if v.nguoi_id == nguoi_id:
+            return
+        cot = {c: getattr(v, c) for c in ("khau", "khau_ban_id", "loai_nguon", "nguon_id", "nguon_so",
+                                          "loai_dich", "vai_id", "den_luc")}
+        may.ghi(v, {"dong_ids": [d for d in cac_dong if d != dong_id], "seq": v.seq + 1}, None)
+        moi = may.repo.them(PhanViec(**cot, dong_ids=[dong_id], trang_thai=VIEC_CHO, hang_cho=CACH_CHIA, seq=0))
+        may.ap(moi, may.vao_hang(moi, v.vai_id, CACH_CHIA))
+        may.vet(v, "phan_viec_tach", "Tách 1 món thành việc riêng")
+        may.vet(moi, "phan_viec_tach", f"Tách từ việc số {viec_id}, 1 món")
+        may.nho_so(v, do)
+        may.nho_so(moi, do)
+        may.ket()
+        db.flush()
+        dich = moi
+    if nguoi_id == actor_id and not may._giu_duoc(nguoi_id, dich.vai_id):
+        tu_lam(db, dich.id, actor_id)
+    else:
+        chia(db, dich.id, actor_id, nguoi_id)

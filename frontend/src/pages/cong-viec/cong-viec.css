@@ -1,8 +1,9 @@
 .cv { padding: 14px 20px 24px; }
 
-/* Thanh tab: hiện chỉ có "Duyệt"; "Việc của tôi", "Việc phòng" thêm vào đây. */
-.cv-tab { display: flex; gap: 18px; border-bottom: 1px solid var(--rule-soft); }
-.cv-tab button { display: inline-flex; min-height: 36px; align-items: center; gap: 6px; margin-bottom: -1px; padding: 0 2px; border: 0; border-bottom: 2px solid var(--rust); background: none; color: var(--ink); font: inherit; font-weight: var(--fw-medium); }
+/* Thanh tab: hẹp thì xuống dòng, không cuộn ngang. */
+.cv-tab { display: flex; flex-wrap: wrap; gap: 0 18px; border-bottom: 1px solid var(--rule-soft); }
+.cv-tab button { display: inline-flex; min-height: 36px; align-items: center; gap: 6px; margin-bottom: -1px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ash-2); font: inherit; cursor: pointer; }
+.cv-tab button[aria-selected="true"] { border-bottom-color: var(--rust); color: var(--ink); }
 .cv-tab__so { color: var(--rust); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 
 .cv-chon { width: 180px; }
