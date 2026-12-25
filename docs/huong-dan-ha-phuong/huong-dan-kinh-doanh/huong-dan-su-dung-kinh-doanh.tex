@@ -79,7 +79,7 @@
 {\tieude\small\color{xamchu} ERP Hà Phương}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn sử dụng phòng Kinh doanh}\par\vspace{4pt}
 {\small Tính giá, báo giá, đơn hàng bán, theo dõi sản xuất, xuất hàng, hoá đơn}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 24/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 26/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu cho Trợ lý kinh doanh và Sale, dùng hằng ngày. Đi theo đúng đường một đơn hàng: khách hỏi giá, lập phiếu
@@ -206,7 +206,7 @@ hỏi lại giá hàng đã làm thì xem ở đây trước.
 
 Các tab còn lại: \oo{Chăm sóc} để hẹn gọi, gặp khách, \oo{Liên hệ} là người liên hệ của
 khách, \oo{Giao hàng} là các địa chỉ nhận hàng in lên phiếu xuất. Cuối tab \oo{Tổng quan} có thẻ \oo{Chính sách tài chính}: hạn mức
-công nợ và rào giá. Rào giá quyết định báo giá nào phải trình duyệt (mục \ref{dac-thu}). Cách đặt hai số này ở
+công nợ và rào giá. Rào giá quyết định báo giá nào phải gửi duyệt (mục \ref{dac-thu}). Cách đặt hai số này ở
 \kb{kinh-doanh-tai-chinh}{Chính sách tài chính của khách}.
 
 Hai tab lịch sử và các số ở \oo{Tổng quan} chỉ gồm loại hàng bạn có quyền xem: người chỉ có quyền hàng thương mại
@@ -626,8 +626,8 @@ tính giá mẫu}.
 
 \begin{boicanh}
 Báo giá lập từ phiếu tính giá, không lập tay. Nút \oo{Báo giá mới} ở màn \duong{Kinh doanh > Báo giá in ấn} cũng
-đưa về màn Tính giá để chọn phiếu. Báo giá đi qua các trạng thái: Nháp, (Chờ duyệt, Đã duyệt nếu là báo giá đặc
-thù), Đã gửi khách, Khách đồng ý hoặc Từ chối, Đã lên đơn.
+đưa về màn Tính giá để chọn phiếu. Báo giá đi qua các trạng thái: Nháp, (chờ duyệt rồi \oo{Đã duyệt} nếu phải
+duyệt), Đã gửi khách, Khách đồng ý hoặc Từ chối, Đã lên đơn.
 
 Chương này là báo giá hàng in. Báo giá hàng thương mại lập ở màn riêng, không cần phiếu tính giá, xem mục
 \ref{thuong-mai-bao-gia}.
@@ -655,7 +655,7 @@ cũng được, lợi nhuận tự tính lại.
 
 \so{6} \oo{Xem bản in}: xem trước bản báo giá gửi khách, in hoặc lưu PDF.
 
-\so{7} \oo{Gửi khách}. Báo giá đặc thù thì nút này là \oo{Trình duyệt} (mục \ref{dac-thu}).
+\so{7} \oo{Gửi khách}. Báo giá phải duyệt thì nút này là \oo{Gửi duyệt} (mục \ref{dac-thu}).
 
 Dưới mỗi sản phẩm có \oo{Sửa diễn giải} (dòng mô tả in trên báo giá) và \oo{Thêm ảnh minh họa}.
 
@@ -675,22 +675,50 @@ Phiếu tính giá sửa sau khi đã có báo giá thì báo giá hiện băng 
 phiếu}. Báo giá đã gửi khách thì bấm \oo{Tạo phiên bản mới theo phiếu}: bản khách đang cầm vẫn giữ trong
 \oo{Lịch sử phiên bản}.
 
+\Needspace*{22\baselineskip}
+\subsection{Báo giá phải duyệt thì gửi duyệt}\label{dac-thu}
+
+Báo giá nào phải duyệt và ai duyệt là do công ty khai ở \tl{Quy trình duyệt}, xem
+\kb{quy-trinh-duyet}{Quy trình duyệt}. Lúc mới cài, phải duyệt khi rơi vào một trong ba trường hợp: từ 1 tỷ trở lên
+(trước VAT), bán dưới giá vốn, hoặc chiết khấu, lợi nhuận nằm ngoài rào giá của khách; người duyệt là trưởng đơn vị
+của người đứng tên. Báo giá phải duyệt thì nút \oo{Gửi khách} đổi thành \oo{Gửi duyệt}, và đầu trang hiện trước
+đường đi. Ảnh dưới chụp ở một công ty khai thêm: báo giá từ 50 triệu qua giám đốc.
+
+\rong[0.9\linewidth]{kd-25-bg-gui-duyet.png}
+
+\so{1} Nhánh mà báo giá này rơi vào. \so{2} \oo{Xem quy trình}: cả sơ đồ. \so{3} Bấm \oo{Gửi duyệt}.
+
 \Needspace*{12\baselineskip}
-\subsection{Báo giá đặc thù phải trình duyệt}\label{dac-thu}
+\textbf{Đang chờ duyệt.}
 
-Báo giá là đặc thù khi rơi vào một trong ba trường hợp: từ 1 tỷ trở lên (trước VAT), bán dưới giá vốn, hoặc chiết
-khấu, lợi nhuận nằm ngoài rào giá của khách. Khi đó báo giá hiện một khối ở đầu trang, dưới tên và trạng thái,
-phía trên bảng giá, ghi lý do đặc thù, và nút \oo{Gửi khách} đổi thành \oo{Trình duyệt}.
+\rong[0.9\linewidth]{kd-26-bg-cho-duyet.png}
 
-\begin{enumerate}
-\item Bấm \oo{Trình duyệt}. Báo giá sang \oo{Chờ duyệt} và người duyệt nhận thông báo. Số trên quả chuông ở góc trên bên phải
-nhảy ngay; người duyệt bấm chuông, bấm dòng \q{Trình duyệt báo giá} là mở đúng báo giá đó. Muốn tắt số cho cả danh sách thì bấm
-\oo{Đánh dấu đã xem hết} trong bảng chuông.
-\item Người có quyền duyệt (thường là giám đốc) mở báo giá. Ô \oo{Lý do / ý kiến} và hai nút \oo{Duyệt},
-\oo{Từ chối} nằm ngay trong khối ở đầu trang đó; lý do bắt buộc ở cả hai nút.
-\item Được duyệt thì báo giá sang \oo{Đã duyệt}, bạn bấm \oo{Gửi khách}. Bị từ chối thì khối ở đầu trang ghi lý do,
-bấm \oo{Tạo phiên bản mới}, sửa giá rồi trình lại.
-\end{enumerate}
+\so{1} Đang chờ ai. \so{2} Tab \oo{Quy trình}: đã tới bước nào, ai đã làm gì. \so{3} \oo{Rút lại} khi cần sửa: bấm,
+xác nhận, báo giá về \oo{Nháp}, sửa xong \oo{Gửi duyệt} lại.
+
+Người duyệt nhận tin ở \duong{Tổng quan > Hộp thư} và \duong{Công việc} (chương \ref{hop-thu}). Được duyệt thì báo
+giá sang \oo{Đã duyệt}, bạn bấm \oo{Gửi khách}.
+
+\Needspace*{24\baselineskip}
+\textbf{Bị trả lại thì sửa rồi gửi lại.}
+
+\rong[0.9\linewidth]{kd-27-bg-tra-lai.png}
+
+\so{1} Chip \oo{Bị trả lại}. \so{2} Ai trả lại và vì sao. Sửa thẳng trên báo giá, số lưu ngay khi rời ô. \so{3} Bấm
+\oo{Gửi duyệt}. Người duyệt thấy bạn đã sửa những gì.
+
+\Needspace*{30\baselineskip}
+\rong[0.8\linewidth]{kd-28-bg-quy-trinh.png}
+
+\so{1} Tab \oo{Quy trình} giữ cả các lần gửi trước: ai duyệt, ai trả lại, ghi gì, lần gửi thứ mấy.
+
+\Needspace*{20\baselineskip}
+\textbf{Bị từ chối hẳn.} Tùy luồng, người duyệt có nút \oo{Trả lại} (sửa được như trên) hoặc \oo{Từ chối}. Lúc mới
+cài là \oo{Từ chối}: báo giá bị khóa.
+
+\rong[0.9\linewidth]{kd-29-bg-tu-choi.png}
+
+\so{1} Chip \oo{Bị từ chối}. \so{2} Bấm \oo{Tạo phiên bản mới}, sửa giá rồi gửi duyệt lại.
 
 \Needspace*{14\baselineskip}
 \subsection{Gửi khách và ghi kết quả}\label{bao-gia-ket-qua}
@@ -717,6 +745,60 @@ chọn.
 
 \so{1} Báo giá sang \oo{Khách đồng ý}. \so{2} Bấm \oo{Tạo đơn hàng} để lên đơn (chương \ref{don}). Mỗi báo giá chỉ
 ra một đơn. Đơn tạo xong thì nút đổi thành \oo{Xem đơn hàng}, như ảnh trên: BG26-0015 đã lên đơn DH007.
+
+% ============================================================
+\Needspace*{22\baselineskip}
+\section{Hộp thư và Công việc}\label{hop-thu}
+
+\begin{boicanh}
+Hai màn này ai cũng có, ở \duong{Tổng quan}. Hộp thư là tin báo. Công việc là thứ phải làm: chứng từ chờ duyệt và
+chứng từ phải lập tiếp.
+\end{boicanh}
+
+\subsection{Hộp thư}\label{hop-thu-doc}
+
+\canh{0.42}{kd-70-hop-thu.png}{%
+\raggedright
+Số đỏ cạnh \oo{Hộp thư} là tin chưa đọc. Tin tới ngay, không phải tải lại trang.
+
+\so{1} \oo{Tất cả}.
+
+\so{2} \oo{Cần duyệt}: chứng từ đang chờ bạn.
+
+\so{3} Bấm một tin để đọc, nội dung hiện bên phải.}
+
+Người duyệt sắp vắng đặt người thay ở nút ba chấm, \oo{Ủy quyền của tôi}, xem
+\kb{quy-trinh-duyet-uy-quyen}{Ủy quyền khi vắng}.
+
+\Needspace*{26\baselineskip}
+\subsection{Công việc: Duyệt}\label{cong-viec-duyet}
+
+\duong{Tổng quan > Công việc}, tab \oo{Duyệt}. Người duyệt làm ở \oo{Chờ tôi duyệt}: \oo{Mở} để xem rồi quyết. Người
+gửi theo dõi ở \oo{Tôi đã gửi}.
+
+\rong[0.9\linewidth]{kd-71-toi-da-gui.png}
+
+\so{1} \oo{Tôi đã gửi}. \so{2} Cột \oo{Tình trạng}. Cột \oo{Đi qua ai}: vòng xanh là đã qua, vòng đỏ là chỗ trả lại.
+\oo{Đã xong} là những việc bạn đã duyệt xong.
+
+\Needspace*{24\baselineskip}
+\subsection{Công việc: Việc của tôi}\label{viec-cua-toi}
+
+Nếu công ty bật phân việc cho phòng Kinh doanh thì khách vừa đồng ý báo giá, phần mềm sinh việc \oo{Lập đơn hàng
+bán}. Quản trị phần mềm khai ai nhận, xem \kb{phan-viec}{Tab Phân việc}. Công ty chưa bật thì tạo đơn từ báo giá như
+mục \ref{bao-gia-ket-qua}.
+
+\rong[0.9\linewidth]{kd-72-viec-vai.png}
+
+\so{1} Tab mang tên vai, ví dụ \oo{Việc NV Sales}: việc chưa ai nhận. \so{2} Bấm \oo{Nhận việc}. Việc được giao thẳng
+thì nằm sẵn ở \oo{Việc của tôi}.
+
+\Needspace*{14\baselineskip}
+\rong[0.9\linewidth]{kd-73-viec-cua-toi.png}
+
+\so{1} \oo{Việc của tôi}. \so{2} Bấm \oo{Lập đơn}: đơn nháp mở ra, lấy sẵn từ báo giá. Điền rồi chốt như mục
+\ref{don-chot}; số PO khách không bắt buộc. Không làm được thì bấm \oo{Trả lại việc} ở cuối ngăn đơn, ghi lý do.
+Đơn chốt xong thì việc tự sang \oo{Đã xong}.
 
 % ============================================================
 \Needspace*{16\baselineskip}
@@ -970,7 +1052,7 @@ khách, người nhận, địa chỉ giao, rồi bảng mặt hàng gồm \oo{N
 khấu, nên số lượng nhân đơn giá khớp thành tiền. Báo giá thương mại không có cột ảnh minh họa như báo giá in ấn.
 \item Chọn máy in để in giấy, hoặc chọn lưu PDF để gửi qua Zalo, email.
 \item Gửi xong thì bấm \oo{Gửi khách}. Báo giá sang \oo{Đã gửi khách} và khoá sửa. Báo giá thương mại không có bước
-trình duyệt.
+duyệt.
 \end{enumerate}
 
 Đang có thay đổi chưa lưu thì \oo{Xem bản in} và \oo{Gửi khách} mờ đi, để bản gửi khách luôn là bản đã lưu. Các nút
@@ -1193,8 +1275,8 @@ Mỗi phiếu ra một báo giá. Bấm \oo{Nhân bản} trên phiếu, sửa ph
 Báo giá đã gửi bị khoá. Bấm \oo{Khách từ chối} với lý do \q{xin giảm giá}, rồi \oo{Tạo phiên bản mới}, sửa giá và gửi
 lại. Các bản cũ xem ở \oo{Lịch sử phiên bản}, nút \oo{So sánh} đặt hai bản cạnh nhau.
 
-\item[Không thấy nút Gửi khách, chỉ có Trình duyệt.]
-Báo giá đặc thù (mục \ref{dac-thu}). Trình duyệt, chờ giám đốc duyệt rồi mới gửi khách được.
+\item[Không thấy nút Gửi khách, chỉ có Gửi duyệt.]
+Báo giá này phải duyệt (mục \ref{dac-thu}). Gửi duyệt, được duyệt rồi mới gửi khách được.
 
 \item[Không chốt được đơn.]
 Đọc các dòng đỏ trong ô \oo{Chốt đơn}: thường thiếu ngày giao cam kết. Bấm \oo{Sửa} để điền.
