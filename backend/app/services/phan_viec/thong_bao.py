@@ -200,7 +200,7 @@ def quet_han(db: Session, luc: datetime, gioi_han: int = 500) -> SimpleNamespace
     from . import may, nghe
 
     repo = PhanViecRepository(db)
-    for uid in repo.nguoi_giu_khong_con_duoc(gioi_han):
+    for uid in may.nguoi_khong_con_giu_duoc(db, gioi_han):
         _tung_cai(db, f"người {uid}", lambda uid=uid: may.ve_hang_nguoi_roi(db, {uid}))
     _tung_cai(db, "đo lại", lambda: nghe.quet_do_lai(db))
 

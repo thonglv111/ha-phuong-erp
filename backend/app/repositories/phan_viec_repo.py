@@ -259,13 +259,13 @@ class PhanViecRepository:
         return self.db.scalar(select(PhanViec).where(PhanViec.id == viec_id).with_for_update()
                               .execution_options(populate_existing=True))
 
-    def nguoi_giu_khong_con_duoc(self, gioi_han: int) -> list[int]:
-        """Người đang giữ việc mà đã nghỉ hoặc không còn giữ vai nhận việc."""
+    def viec_giu_lech_vai(self) -> list[PhanViec]:
+        """Việc đang giữ mà người giữ đã khóa hay khác vai nhận: chỗ CÓ THỂ phải về hàng. Còn được giữ hay
+        không do `may.khong_con_giu` quyết, nên không cắt số dòng ở đây."""
         return list(self.db.scalars(
-            select(PhanViec.nguoi_id).join(User, User.id == PhanViec.nguoi_id)
+            select(PhanViec).join(User, User.id == PhanViec.nguoi_id)
             .where(PhanViec.trang_thai == "da_giao",
-                   or_(User.is_active.is_(False), User.role_id.is_(None), User.role_id != PhanViec.vai_id))
-            .distinct().limit(gioi_han)))
+                   or_(User.is_active.is_(False), User.role_id.is_(None), User.role_id != PhanViec.vai_id))))
 
     def viec_cho_bao(self, khaus: Sequence[str], tu: datetime, den: datetime, gioi_han: int) -> list[int]:
         return list(self.db.scalars(

@@ -119,6 +119,37 @@ class _May:
         vai, con_lam = self.repo.nguoi([nguoi_id]).get(nguoi_id, (None, False))
         return con_lam and vai_id is not None and vai == vai_id
 
+    def khong_con_giu(self, viec: list[PhanViec]) -> list[PhanViec]:
+        """Trong các việc đang có người, việc nào người giữ không còn được giữ. Một luật cho lượt quét và cho
+        lúc người đổi vai, bị khóa; đọc theo lô, không đọc từng người.
+
+        Được giữ tiếp khi còn làm việc và: giữ vai nhận, hoặc là người đã có sẵn ở màn nghiệp vụ, hoặc tự
+        nhận việc (không ai giao) mà đang là người chia việc của vai đó."""
+        if not viec:
+            return []
+        nguoi = self.repo.nguoi(list({v.nguoi_id for v in viec}))
+        ra, lech = [], []
+        for v in viec:
+            vai, con_lam = nguoi.get(v.nguoi_id, (None, False))
+            if not con_lam:
+                ra.append(v)
+            elif vai != v.vai_id:
+                lech.append(v)
+        if not lech:
+            return ra
+        vai_tu_nhan = list({v.vai_id for v in lech if v.nguoi_giao_id is None and v.vai_id is not None})
+        chia = self.repo.nguoi_chia_nhieu(vai_tu_nhan) if vai_tu_nhan else {}
+        san_co: dict[str, dict] = {}
+        for khoa in {v.khau for v in lech}:
+            k = khau_theo_khoa(khoa)
+            if k.nguoi_san_co:
+                san_co[khoa] = k.nguoi_san_co(self.db, sorted({v.nguon_id for v in lech if v.khau == khoa}))
+        for v in lech:
+            tu_chia = v.nguoi_giao_id is None and v.nguoi_id in chia.get(v.vai_id, ())
+            if not tu_chia and san_co.get(v.khau, {}).get(v.nguon_id) != v.nguoi_id:
+                ra.append(v)
+        return ra
+
     def _nguoi_thay(self, nguoi_id: int, k: Khau) -> int:
         """Người được giao thay đang hiệu lực (một bậc), theo đúng luật của bộ máy duyệt."""
         if self._to_chuc is None:
@@ -207,7 +238,9 @@ class _May:
             elif not mo and con > 0 and sinh:  # mở lại: về đúng người cũ nếu người đó còn nhận được
                 cu = v.nguoi_id
                 vai_id = nhan.vai_id if nhan else v.vai_id
-                if san_co is None and cu is not None and self._giu_duoc(cu, vai_id):
+                tu_chia = (cu is not None and v.nguoi_giao_id is None and vai_id is not None
+                           and self.repo.nguoi([cu]).get(cu, (None, False))[1] and cu in self.repo.nguoi_chia(vai_id))
+                if san_co is None and cu is not None and (tu_chia or self._giu_duoc(cu, vai_id)):
                     self.ap(v, self.giao(v, cu, vai_id))
                 else:
                     self.dua_toi(v, k, nhan, san_co)
@@ -243,18 +276,12 @@ class _May:
     # --- người nghỉ, khóa, đổi vai --------------------------------------------------------------
 
     def ve_hang_nguoi_roi(self, user_ids: set[int]) -> None:
-        viec = self.repo.viec_dang_giu(list(user_ids))
+        viec = self.khong_con_giu(self.repo.viec_dang_giu(list(user_ids)))
         if not viec:
             return
-        nguoi, nhan = self.repo.nguoi(list(user_ids)), self.repo.nhan()
+        nhan = self.repo.nhan()
         for v in viec:
             cu = v.nguoi_id
-            vai, con_lam = nguoi.get(cu, (None, False))
-            if con_lam:
-                k = khau_theo_khoa(v.khau)
-                san_co = k.nguoi_san_co(self.db, [v.nguon_id]).get(v.nguon_id) if k.nguoi_san_co else None
-                if vai == v.vai_id or san_co == v.nguoi_id:
-                    continue
             n = nhan.get(v.loai_dich)
             kieu = CACH_AI_RANH if n is not None and n.cach == CACH_AI_RANH else CACH_CHIA
             self.ap(v, self.vao_hang(v, n.vai_id if n else v.vai_id, kieu))
@@ -295,6 +322,13 @@ def ve_hang_nguoi_roi(db: Session, user_ids: set[int]) -> None:
     may = _May(db)
     may.ve_hang_nguoi_roi(user_ids)
     may.ghi_lich_su()
+
+
+def nguoi_khong_con_giu_duoc(db: Session, gioi_han: int) -> list[int]:
+    """Người đang giữ ít nhất một việc mà không còn được giữ, cho lượt quét."""
+    may = _May(db)
+    viec = may.khong_con_giu(may.repo.viec_giu_lech_vai())
+    return sorted({v.nguoi_id for v in viec})[:gioi_han]
 
 
 def doi_nguoi_nhan(db: Session, loai_dich: str, actor_id: int) -> None:
