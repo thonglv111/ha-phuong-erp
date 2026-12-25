@@ -45,13 +45,13 @@ export function cotDonNghi({ selectable, showEmployee, nguoiDuyet }: {
 }): CotDonNghi[] {
   return [
     ...(selectable ? [{ key: "chon", label: "Chọn", coDinh: true, w: 40 }] : []),
-    ...(showEmployee ? [{ key: "nv", label: "Nhân viên", coDinh: true, w: 190 }] : []),
+    ...(showEmployee ? [{ key: "nv", label: "Nhân viên", coDinh: true, w: 168 }] : []),
     { key: "loai", label: "Loại nghỉ", w: 180 },
-    { key: "luong", label: "Lương", w: 112 },
-    { key: "ngay", label: "Ngày nghỉ", w: 150 },
-    { key: "so_ngay", label: "Số ngày", n: true, w: 84 },
+    { key: "luong", label: "Lương", w: 124 },
+    { key: "ngay", label: "Ngày nghỉ", w: 196 },
+    { key: "so_ngay", label: "Số ngày", n: true, w: 76 },
     { key: "tt", label: "Trạng thái", w: 150 },
-    { key: "duyet", label: "NV duyệt", w: 150 },
+    { key: "duyet", label: "NV duyệt", w: 132 },
     { key: "ly_do", label: "Lý do" }, // co giãn
     { key: "tao", label: "Ngày tạo", w: 108 },
     { key: "nut", label: "Thao tác", coDinh: true, w: nguoiDuyet ? 76 : 48 },
