@@ -528,14 +528,39 @@ class PhanViecRepository:
     def viec_cua_xem(self, *, khau: Sequence[str], cach_xem: str, user_id: int,
                      vai: int | None) -> list[PhanViec]:
         """Mọi việc của một kiểu xem (`mine`, `done`, `unit`, `unitDone`), chưa lọc chưa cắt."""
-        q = select(PhanViec).where(PhanViec.khau.in_(khau))
+        q = select(PhanViec).where(*self._cua_xem(khau, cach_xem, user_id, vai))
+        return list(self.db.scalars(q.order_by(PhanViec.id)))
+
+    @staticmethod
+    def _cua_xem(khau: Sequence[str], cach_xem: str, user_id: int, vai: int | None) -> list:
         if cach_xem in ("mine", "done"):
             tt = ("da_giao",) if cach_xem == "mine" else ("xong", "huy")
-            q = q.where(PhanViec.nguoi_id == user_id, PhanViec.trang_thai.in_(tt))
+            cua = PhanViec.nguoi_id == user_id
         else:
             tt = ("cho", "da_giao") if cach_xem == "unit" else ("xong", "huy")
-            q = q.where(PhanViec.vai_id == vai, PhanViec.trang_thai.in_(tt))
-        return list(self.db.scalars(q.order_by(PhanViec.id)))
+            cua = PhanViec.vai_id == vai
+        return [PhanViec.khau.in_(khau), cua, PhanViec.trang_thai.in_(tt)]
+
+    def trang_viec_xong(self, *, khau: Sequence[str], cach_xem: str, user_id: int, vai: int | None,
+                        chi_khau: Sequence[str], nguoi: int | None, moi_truoc: bool, bo_qua: int,
+                        lay: int) -> tuple[list[PhanViec], int]:
+        """Một trang của `done`/`unitDone` theo giờ xong, lọc và cắt ngay trong câu truy vấn, kèm tổng số dòng.
+        Lịch sử chỉ dài thêm nên không đọc hết lên rồi mới cắt."""
+        dk = self._cua_xem(khau, cach_xem, user_id, vai)
+        if chi_khau:
+            dk.append(PhanViec.khau.in_(chi_khau))
+        if nguoi is not None:
+            dk.append(PhanViec.nguoi_id == nguoi)
+        tong = self.db.scalar(select(func.count()).select_from(PhanViec).where(*dk)) or 0
+        luc = func.coalesce(PhanViec.xong_luc, PhanViec.sua_luc)
+        thu_tu = (luc.desc(), PhanViec.id.desc()) if moi_truoc else (luc.asc(), PhanViec.id.asc())
+        q = select(PhanViec).where(*dk).order_by(*thu_tu).offset(bo_qua).limit(lay)
+        return list(self.db.scalars(q)), tong
+
+    def khau_cua_xem(self, *, khau: Sequence[str], cach_xem: str, user_id: int, vai: int | None) -> list[str]:
+        """Những khâu đang có việc trong kiểu xem, cho bộ lọc "Loại việc"."""
+        return list(self.db.scalars(
+            select(PhanViec.khau).where(*self._cua_xem(khau, cach_xem, user_id, vai)).distinct()))
 
     def ngay_nguon(self, loai: str, ids: Sequence[int]) -> dict[int, date]:
         """Ngày cần ghi trên chứng từ nguồn: giao đơn bán, cần mua, hàng về, cần cấp kho."""

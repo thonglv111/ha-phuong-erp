@@ -1,21 +1,21 @@
 // Ô và hộp dùng chung cho "Việc của tôi" và "Việc phòng", theo `work/shared.tsx` và `work/filter.tsx` của qt-mold.
 import { useState, type ReactNode } from "react";
-import { FileText, ListFilter, MoreHorizontal } from "lucide-react";
+import { ListFilter, MoreHorizontal } from "lucide-react";
 
 import type { TheViec } from "../../api/phanViec";
 import type { NavParams } from "../../components/AppShell";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { AnhNguoi } from "../../components/duyet/ChuoiNguoi";
 import { moDeLam, moNguon, TEN_NGUON } from "../../components/phan-viec/lamViec";
-import { BIEU_TUONG } from "../../components/phan-viec/NganViecGiao";
+import { HINH_KHAC, HINH_KHAU } from "../../components/phan-viec/NganViecGiao";
 import { PopoverO } from "../../components/PopoverO";
 import { chuHang, chuHan, chuLuc, chuNut, moDich, tenBen, tenNguoiGon } from "./viecChu";
 
 export type MoMan = (nav: string, params?: NavParams) => void;
 
 export function BieuTuongViec({ buoc }: { buoc: string }) {
-  const I = BIEU_TUONG[buoc] ?? FileText;
-  return <span className="vc-hinh" aria-hidden="true"><I size={18} /></span>;
+  const { hinh: I, sac } = HINH_KHAU[buoc] ?? HINH_KHAC;
+  return <span className="vc-hinh" data-sac={sac} aria-hidden="true"><I size={18} /></span>;
 }
 
 /** Tên khâu, dưới là bên liên quan; bấm mở ngăn chi tiết. */

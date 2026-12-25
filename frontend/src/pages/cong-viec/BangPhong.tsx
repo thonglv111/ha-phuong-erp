@@ -141,9 +141,20 @@ export function BangPhong({ token, toiId, donVi, che, onChe, onViec, onMo }: {
   const tenTinh = (n: { id: number; name: string } | null) =>
     n ? <span className="cv-gui">{anh(n)}<span>{n.name}</span></span> : <span className="vc-mu">—</span>;
 
+  // Dòng đang chia theo món: dòng cha chỉ nói số món, món và số lượng nằm ở dòng con.
+  const soMon = (r: DongViecBang) =>
+    mo && (r.pieces.length > 1 || moRa.has(r.key)) ? mon.get(r.key)?.length ?? 0 : 0;
+  const oHang = (r: DongViecBang, kemGhi?: boolean) =>
+    soMon(r) ? (
+      <span className="vc-hang">
+        <span>{soMon(r)} món</span>
+        {kemGhi && <GhiTraLai v={r.item} />}
+      </span>
+    ) : <OHang v={r.item} kemGhi={kemGhi} />;
+
   function oNguoi(r: DongViecBang): ReactNode {
     const v = r.item;
-    if (mo && (r.pieces.length > 1 || mon.has(r.key) && moRa.has(r.key))) return <span className="vc-mu">Theo từng món</span>;
+    if (soMon(r)) return null;
     if (chiaViec && (v.status === "queued" || v.status === "assigned")) {
       return (
         <ChonNguoi gon nguoi={du ? ungVien : null} dang={v.assignee} traId={v.note ? v.returnedBy?.id ?? null : null}
@@ -204,9 +215,9 @@ export function BangPhong({ token, toiId, donVi, che, onChe, onViec, onMo }: {
       case "viec":
         return (
           <OViec v={v} onMo={() => onViec(v.id)}
-            phu={hep ? <><OHang v={v} /><GhiTraLai v={v} /></> : undefined} />
+            phu={hep ? <>{oHang(r)}<GhiTraLai v={v} /></> : undefined} />
         );
-      case "hang": return <OHang v={v} kemGhi />;
+      case "hang": return oHang(r, true);
       case "nguon": return <ONguon v={v} onMo={onMo} />;
       case "han": return <OHan v={v} xong={!mo} bayGio={bayGio} />;
       case "nguoi": return oNguoi(r);
@@ -294,9 +305,9 @@ export function BangPhong({ token, toiId, donVi, che, onChe, onViec, onMo }: {
                     {mo && <OHan v={v} bayGio={du.bayGio} />}
                     {menu(r)}
                   </div>
-                  <OHang v={v} kemGhi />
+                  {oHang(r, true)}
                   <ONguon v={v} onMo={onMo} />
-                  <div onClick={(e) => e.stopPropagation()}>{oNguoi(r)}</div>
+                  {!soMon(r) && <div onClick={(e) => e.stopPropagation()}>{oNguoi(r)}</div>}
                   {tung && cac?.map((m) => (
                     <div key={m.lineId} className="vc-the__mon" onClick={(e) => e.stopPropagation()}>
                       {oMon(m)}

@@ -2,8 +2,9 @@
 `unit-table.tsx` của qt-mold. Ở Việc phòng, các phần đã tách của cùng một chứng từ đứng chung một dòng nên
 `total` và số trên tab đếm theo dòng.
 
-Đọc hết việc của kiểu xem rồi lọc trong Python (tìm không dấu trên tên bên, tên hàng, số chứng từ); chỉ thẻ
-của trang đang xem mới dựng đầy đủ.
+Bảng đang mở: đọc hết việc của kiểu xem rồi lọc trong Python (tìm không dấu trên tên bên, tên hàng, số chứng
+từ); chỉ thẻ của trang đang xem mới dựng đầy đủ. Bảng Đã xong theo giờ xong thì lọc và cắt trang trong câu truy
+vấn; chỉ khi tìm chữ, lọc trễ hay sắp theo cột khác mới đọc hết lịch sử.
 """
 from __future__ import annotations
 
@@ -127,17 +128,14 @@ def tabs(db: Session, user: User) -> dict:
     return {"mine": len(cua_toi), "units": donvi}
 
 
-def trang(db: Session, user: User, authz: AuthorizationService, *, cach_xem: str, vai: int | None,
-          tim: str, khaus: list[str], qua_han: bool, nguoi: int | None, sap: str | None, giam: bool,
-          page: int, page_size: int) -> dict:
-    repo, cho = _cho_bang(db, user, cach_xem, vai)
-    mo = cach_xem in ("mine", "unit")
-    ds = repo.viec_cua_xem(khau=xem._cac_khau(), cach_xem=cach_xem, user_id=user.id, vai=vai)
-    loai_viec = sorted({v.khau for v in ds}, key=lambda k: khau_theo_khoa(k).ten)
+def _loc_va_sap(repo: PhanViecRepository, cua: dict, mo: bool, kim: list[str], khaus: list[str], qua_han: bool,
+                nguoi: int | None, sap: str | None, giam: bool):
+    """Đọc hết việc của kiểu xem, gom dòng, lọc và sắp. Trả `(khâu có việc, hạn, dòng)`."""
+    ds = repo.viec_cua_xem(**cua)
+    loai_viec = list({v.khau for v in ds})
     han = _han_cua(repo, ds)
-    nhom = _gom(ds, cach_xem == "unit")
+    nhom = _gom(ds, cua["cach_xem"] == "unit")
     luc = datetime.now(timezone.utc)
-    kim = bo_dau(tim).split() if tim.strip() else []
 
     ben: dict[tuple[str, int], str] = {}
     hang: dict[tuple[str, int], list[tuple[int, str]]] = {}
@@ -183,20 +181,40 @@ def trang(db: Session, user: User, authz: AuthorizationService, *, cach_xem: str
                 return (v.nguon_so or "", v.id)
             if sap == "assignee":
                 return (bo_dau(ten_nguoi.get(v.nguoi_id, "")), v.id)
-            return (moc(v), v.id)
+            return (moc(v), v.id) if mo else (_utc(v.xong_luc or v.sua_luc), v.id)
 
         dong.sort(key=khoa_sap, reverse=giam)
     elif not mo:  # đã xong: mới xong trước
         dong.sort(key=lambda x: (_utc(x[1].xong_luc or x[1].sua_luc), x[1].id), reverse=True)
-    elif cach_xem == "mine":
+    elif cua["cach_xem"] == "mine":
         dong.sort(key=lambda x: (moc(x[1]), _utc(x[1].den_luc), x[1].id))
     else:  # trễ trước, rồi việc chưa ai nhận, rồi hạn gần
         dong.sort(key=lambda x: (not (moc(x[1]) <= luc), x[1].trang_thai != VIEC_CHO, moc(x[1]),
                                  _utc(x[1].den_luc), x[1].id))
+    return loai_viec, han, dong
 
+
+def trang(db: Session, user: User, authz: AuthorizationService, *, cach_xem: str, vai: int | None,
+          tim: str, khaus: list[str], qua_han: bool, nguoi: int | None, sap: str | None, giam: bool,
+          page: int, page_size: int) -> dict:
+    repo, cho = _cho_bang(db, user, cach_xem, vai)
+    mo = cach_xem in ("mine", "unit")
     page_size = max(1, min(page_size, 100))
     page = max(1, page)
-    phan = dong[(page - 1) * page_size:page * page_size]
+    bo_qua = (page - 1) * page_size
+    kim = bo_dau(tim).split() if tim.strip() else []
+    cua = {"khau": xem._cac_khau(), "cach_xem": cach_xem, "user_id": user.id, "vai": vai}
+    # Bảng Đã xong theo giờ xong (mặc định, hay bấm cột "Xong lúc") không cần đọc hết lịch sử.
+    if not mo and not kim and not qua_han and sap in (None, "", "due"):
+        ds, tong = repo.trang_viec_xong(**cua, chi_khau=khaus, nguoi=nguoi, moi_truoc=giam or not sap,
+                                        bo_qua=bo_qua, lay=page_size)
+        loai_viec = repo.khau_cua_xem(**cua)
+        han = _han_cua(repo, ds)
+        phan = [(str(v.id), v, [v]) for v in ds]
+    else:
+        loai_viec, han, dong = _loc_va_sap(repo, cua, mo, kim, khaus, qua_han, nguoi, sap, giam)
+        tong = len(dong)
+        phan = dong[bo_qua:bo_qua + page_size]
     the = _the_bang(db, user, authz, [v for _k, _d, ps in phan for v in ps], han)
 
     nguoi_ra = None
@@ -204,8 +222,9 @@ def trang(db: Session, user: User, authz: AuthorizationService, *, cach_xem: str
         nguoi_ra = xem.nguoi_de_chia(db, user, vai)["people"]
     return {
         "rows": [{"key": k, "item": the[d.id], "pieces": [the[v.id] for v in ps]} for k, d, ps in phan],
-        "total": len(dong), "page": page, "pageSize": page_size,
-        "kinds": [{"step": k, "title": khau_theo_khoa(k).ten} for k in loai_viec],
+        "total": tong, "page": page, "pageSize": page_size,
+        "kinds": [{"step": k, "title": khau_theo_khoa(k).ten}
+                  for k in sorted(loai_viec, key=lambda k: khau_theo_khoa(k).ten)],
         "people": nguoi_ra,
     }
 

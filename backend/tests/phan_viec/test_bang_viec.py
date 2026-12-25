@@ -2,10 +2,13 @@
 món, người ngoài không thấy."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
+
+from sqlalchemy import event
 
 from app.db import SessionLocal
 from app.models.order import Order, OrderLine
+from app.models.phan_viec import PhanViec
 from tests.phan_viec.test_api_phan_viec import _ban, _get, _post, _quyen
 from tests.phan_viec.test_may_viec import _bao_gia, _dem_sql, _mot, _nhan, _sua
 from tests.test_sales_invoices_api import _sales_order
@@ -120,3 +123,38 @@ def test_chia_tung_mon_phan_con_lai_van_o_nguoi_cu_va_chung_mot_dong(client):
     assert u["open"] == ra["total"]
     for ai in ("a", "b"):
         assert _tabs(client, n[ai])["mine"] == 1
+
+
+def test_da_xong_cat_trang_trong_cau_truy_van(client):
+    """Lịch sử càng dài càng phải đọc ngần ấy dòng: chỉ đúng một trang."""
+    n = _ban()
+    for i in range(1, 13):
+        _bao_gia(f"BG-XONG-{i:02d}")
+    vai = _tabs(client, n["truong"])["units"][0]["id"]
+    with SessionLocal() as db:
+        for i, v in enumerate(db.query(PhanViec).order_by(PhanViec.id).all()):
+            v.trang_thai, v.nguoi_id = "xong", n["a"]
+            v.xong_luc = datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(hours=i)
+        db.commit()
+
+    doc: list[int] = []
+
+    def dem(obj, _ctx):
+        doc.append(obj.id)
+
+    so = lambda ra: [r["item"]["source"]["number"] for r in ra["rows"]]
+    event.listen(PhanViec, "load", dem)
+    try:
+        for ai, ts in ((n["a"], {"view": "done"}), (n["truong"], {"view": "unitDone", "unitId": vai})):
+            doc.clear()
+            ra = _bang(client, ai, **ts, pageSize=3, page=2)
+            assert len(set(doc)) == 3, doc
+            assert ra["total"] == 12 and so(ra) == ["BG-XONG-09", "BG-XONG-08", "BG-XONG-07"]
+            assert [k["step"] for k in ra["kinds"]] == ["lap_don_ban"]
+        doc.clear()
+        xuoi = _bang(client, n["a"], view="done", pageSize=2, sort="due", dir="asc")
+        assert so(xuoi) == ["BG-XONG-01", "BG-XONG-02"] and len(set(doc)) == 2
+        assert _bang(client, n["a"], view="done", steps="lap_phieu_thu")["total"] == 0
+        assert so(_bang(client, n["a"], view="done", q="xong-05")) == ["BG-XONG-05"]
+    finally:
+        event.remove(PhanViec, "load", dem)

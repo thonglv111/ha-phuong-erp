@@ -2,8 +2,8 @@
 // phận sau, và những gì người đang xem làm được ở bước này ghim ở chân (máy chủ quyết nút nào hiện).
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
-  Building2, Calculator, ClipboardList, ExternalLink, FileText, PackageCheck, Receipt, ShoppingCart, Truck,
-  Wallet, X, type LucideIcon,
+  Banknote, Building2, Download, ExternalLink, FileInput, FileText, Hammer, ReceiptText, ShoppingBasket, ShoppingCart,
+  Truck, Wallet, Warehouse, X, type LucideIcon,
 } from "lucide-react";
 
 import { viecDuocGiaoApi, type CachNhanViec, type DuongViec, type ViecDuocGiao } from "../../api/viecDuocGiao";
@@ -22,11 +22,20 @@ import "./ngan-viec.css";
 
 const loiCua = (e: unknown) => (e instanceof Error ? e.message : "Chưa thực hiện được. Thử lại.");
 
-export const BIEU_TUONG: Record<string, LucideIcon> = {
-  lap_don_ban: ShoppingCart, lap_lenh_sx: ClipboardList, lap_phieu_giao: Truck, lap_hoa_don_ban: Receipt,
-  dat_mua: ShoppingCart, nhan_hang: PackageCheck, ghi_hoa_don_mua: Receipt, lap_phieu_kho: PackageCheck,
-  lap_phieu_thu: Wallet, lap_phieu_chi: Calculator,
+/** Mỗi khâu một biểu tượng và một sắc riêng (`STEP_LOOK` của qt-mold, theo bảng màu `--tt-*`). */
+export const HINH_KHAU: Record<string, { hinh: LucideIcon; sac: string }> = {
+  lap_don_ban: { hinh: ShoppingCart, sac: "cam" },
+  lap_lenh_sx: { hinh: Hammer, sac: "vang" },
+  lap_phieu_giao: { hinh: Truck, sac: "ngoc" },
+  lap_hoa_don_ban: { hinh: ReceiptText, sac: "tim" },
+  dat_mua: { hinh: ShoppingBasket, sac: "xanh" },
+  nhan_hang: { hinh: Download, sac: "cyan" },
+  ghi_hoa_don_mua: { hinh: FileInput, sac: "cham" },
+  lap_phieu_kho: { hinh: Warehouse, sac: "xam" },
+  lap_phieu_thu: { hinh: Wallet, sac: "la" },
+  lap_phieu_chi: { hinh: Banknote, sac: "do" },
 };
+export const HINH_KHAC = { hinh: FileText, sac: "slate" };
 
 // Câu chữ theo `work-steps/vi-VN.ts` của qt-mold.
 const CACH: Record<CachNhanViec, string> = {
@@ -167,7 +176,7 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
   }
 
   const { item: v, actions: co, duong } = du;
-  const BieuTuong = BIEU_TUONG[v.step] ?? FileText;
+  const { hinh: BieuTuong, sac } = HINH_KHAU[v.step] ?? HINH_KHAC;
   const nguon = moNguon(v.source);
   const tenNguon = TEN_NGUON[v.source.type] ?? "Chứng từ";
   const tenDich = TEN_DICH[v.target.type] ?? "chứng từ";
@@ -189,7 +198,7 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
   return khung(
     <>
       <div className="nv-dau">
-        <span className="nv-dau__hinh" aria-hidden="true"><BieuTuong size={20} /></span>
+        <span className="nv-dau__hinh" data-sac={sac} aria-hidden="true"><BieuTuong size={20} /></span>
         <div className="nv-dau__ten">
           <h2>
             <span>{v.title}</span>

@@ -69,3 +69,16 @@
 @media (max-width: 639px) {
   :is(.popo[aria-label="Chọn người làm"], .popo[aria-label^="Giao "]) { top: auto !important; right: 0; bottom: 0; left: 0 !important; width: auto !important; max-height: 85svh; overflow-y: auto; border-radius: var(--r-4, 10px) var(--r-4, 10px) 0 0; }
 }
+
+/* Sắc của biểu tượng khâu, dùng ở bảng việc và đầu ngăn. */
+[data-sac="vang"][data-sac] { background: var(--tt-vang-bg); color: var(--tt-vang-fg); }
+[data-sac="cam"][data-sac] { background: var(--tt-cam-bg); color: var(--tt-cam-fg); }
+[data-sac="xanh"][data-sac] { background: var(--tt-xanh-bg); color: var(--tt-xanh-fg); }
+[data-sac="cyan"][data-sac] { background: var(--tt-cyan-bg); color: var(--tt-cyan-fg); }
+[data-sac="cham"][data-sac] { background: var(--tt-cham-bg); color: var(--tt-cham-fg); }
+[data-sac="tim"][data-sac] { background: var(--tt-tim-bg); color: var(--tt-tim-fg); }
+[data-sac="ngoc"][data-sac] { background: var(--tt-ngoc-bg); color: var(--tt-ngoc-fg); }
+[data-sac="la"][data-sac] { background: var(--tt-la-bg); color: var(--tt-la-fg); }
+[data-sac="do"][data-sac] { background: var(--tt-do-bg); color: var(--tt-do-fg); }
+[data-sac="xam"][data-sac] { background: var(--tt-xam-bg); color: var(--tt-xam-fg); }
+[data-sac="slate"][data-sac] { background: var(--tt-slate-bg); color: var(--tt-slate-fg); }
