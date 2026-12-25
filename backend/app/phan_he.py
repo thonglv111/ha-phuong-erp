@@ -135,8 +135,9 @@ def module_bi_tat(module_key: str) -> bool:
     tat_ = phan_he_tat()
     if module_key.startswith(_DONG_BO_KHI_BAT_XUONG) and SAN_XUAT_TAI_XUONG not in tat_:
         return True
-    # Phiếu giao hàng thay nút Xuất hàng: chỉ có ở bản cài TẮT màn Giao hàng (đối nhau).
-    if module_key == "phieu_giao_hang" and GIAO_HANG not in tat_:
+    # Phiếu giao hàng thay nút Xuất hàng: chỉ có ở bản cài TẮT màn Giao hàng (đối nhau). Bản dùng giao hàng
+    # kiểu Hà Phương (`giao_hang_hp`) cũng chưa có: phiếu này chưa làm xong cho luồng đó.
+    if module_key == "phieu_giao_hang" and (GIAO_HANG not in tat_ or GIAO_HANG_HP not in tat_):
         return True
     return any(module_key in ds for ph, ds in MODULE_CUA_PHAN_HE.items() if ph in tat_)
 

@@ -92,7 +92,8 @@ def test_tat_duyet_don_mua_thi_ma_tran_khong_bay_dong(client, monkeypatch):
     monkeypatch.setattr(settings, "phan_he_tat", "duyet_don_mua")
     assert "ke_toan" not in dong() and "phieu_chi" in dong()
     # Quyền đang có không mất: link mã đơn ở Phiếu chi vẫn mở được đơn mua.
-    assert client.get("/api/accounting/inbox", headers=h).status_code == 200
+    # Qua được cổng quyền nên mã không có thì 404, không phải 403.
+    assert client.get("/api/purchase-requests/theo-ma/DMH-KHONG-CO", headers=h).status_code == 404
 
 
 # --- 17: Thuê gia công --------------------------------------------------------------------------------

@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
+from .... import phan_he as cong_tac
 from ....models.role import SCOPE_ALL
 from ....doi_tuong_nhan import MAN_NHAN_SU
 from ....realtime import hub
@@ -71,6 +72,9 @@ class LoaiDonNhanSu(LoaiDuyet):
     #: Tham số điều hướng ngoài `openDonId` (màn có nhiều tab thì chỉ tab chứa đơn).
     tham_so_mo: dict = {}
     su_kien = ""
+
+    def dang_bat(self):
+        return not cong_tac.module_bi_tat(self.module)
 
     # --- đọc, khóa ------------------------------------------------------------------------------
 
