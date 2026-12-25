@@ -195,6 +195,8 @@ export interface NavParams {
   workItem?: number;
   /** Nút làm của một việc được giao: màn Công việc gắn `workItem` rồi mở màn lập điền sẵn. */
   deLam?: boolean;
+  /** Mở chứng từ ở tab Quy trình (kèm `openQuoteId`). */
+  quyTrinh?: boolean;
   /** Liên thông: mở Chấm công / Nghỉ phép / Lương lọc theo đúng nhân viên này. */
   focusEmployeeId?: number;
   /** Liên thông từ Hồ sơ NV, nút "Đặt ca nền" (bản rà E6, 07/09/2026): mở Chấm công ở tab
@@ -1432,7 +1434,7 @@ export function AppShell() {
     if (!allowed) {
       // Người chỉ giữ việc duyệt: mở đúng chứng từ được giao (máy chủ tự gác), không mở cả màn.
       if (baseId.startsWith("bao-gia") && navParams?.openQuoteId)
-        return <XemMotBaoGia id={navParams.openQuoteId} navigate={navigate} eventTick={tickCua("ban_hang")} />;
+        return <XemMotBaoGia id={navParams.openQuoteId} tabDau={navParams.quyTrinh ? "qt" : undefined} navigate={navigate} eventTick={tickCua("ban_hang")} />;
       if (baseId === "mua-hang" && navParams?.openDonMuaId)
         return <XemMotDonMua id={navParams.openDonMuaId} navigate={navigate} />;
       // Tài khoản chưa gán vai thì không có mục nào để về — nói đúng lý do, không chỉ nút dẫn về
@@ -1613,6 +1615,7 @@ export function AppShell() {
         return (
           <BaoGiaPage
             openQuoteId={navParams?.openQuoteId ?? null}
+            moQuyTrinh={navParams?.quyTrinh}
             navigate={navigate}
             eventTick={tickCua("ban_hang")}
           />
@@ -1625,6 +1628,7 @@ export function AppShell() {
             key={baseId}
             loai="thuong_mai"
             openQuoteId={navParams?.openQuoteId ?? null}
+            moQuyTrinh={navParams?.quyTrinh}
             navigate={navigate}
             eventTick={tickCua("ban_hang")}
           />

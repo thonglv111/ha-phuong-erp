@@ -1,15 +1,16 @@
-// Dải việc đầu một màn lập mở từ việc được giao (theo `work-form-bar.tsx` của qt-mold): chứng từ nguồn, ai
-// giao, ai làm, xong thì tới đâu; nút "Trả lại việc" đứng ở chân màn lập.
+// Dải việc đầu một màn lập mở từ việc được giao (theo `work-form-bar.tsx` của qt-mold): một chuỗi người nối
+// nhau từ lúc lập chứng từ nguồn tới bộ phận nhận tiếp; nút "Trả lại việc" đứng ở chân màn lập.
 import { useCallback, useEffect, useState } from "react";
 import { Undo2 } from "lucide-react";
 
 import { viecDuocGiaoApi, type DuongViec, type ViecDuocGiao } from "../../api/viecDuocGiao";
 import { nhacHopThu, SU_KIEN_HOP_THU } from "../../lib/demHopThu";
 import { phatToast } from "../../lib/toastNoi";
-import { fmtDateTimePhut } from "../../utils/format";
+import { fmtDate, fmtDateTimePhut } from "../../utils/format";
 import { docThamSoMan, useDongBoUrl } from "../../pages/ke-toan/shared/urlMan";
 import { ConfirmDialog } from "../ConfirmDialog";
-import { moNguon, TEN_NGUON } from "./lamViec";
+import { AnhNguoi } from "../duyet/ChuoiNguoi";
+import { moQuyTrinh, TEN_NGUON } from "./lamViec";
 import "./dai-viec.css";
 
 const loiCua = (e: unknown) => (e instanceof Error ? e.message : "Chưa thực hiện được. Thử lại.");
@@ -60,16 +61,37 @@ function hetViec(du: NonNullable<ViecTrenPhieu["du"]>, toiId: number | null): st
   return null;
 }
 
-function Muc({ nhan, gia, phu }: { nhan: string; gia: React.ReactNode; phu?: string }) {
-  return (
-    <div className="dv-muc">
-      <dt>{nhan}</dt>
-      <dd>
-        <span>{gia}</span>
-        {phu && <span className="dv-phu">{phu}</span>}
-      </dd>
-    </div>
-  );
+interface Moc {
+  key: string;
+  nguoi: { id: number; name: string } | null;
+  ten: string;
+  duoi: string;
+  nay?: boolean;
+}
+
+/** Chuỗi người của việc: lập chứng từ nguồn → từng người duyệt → người giao → người làm → bộ phận nhận tiếp. */
+function cacMoc({ item: v, duong }: NonNullable<ViecTrenPhieu["du"]>, het: boolean): Moc[] {
+  const ds: Moc[] = [];
+  const { made, approvals = [] } = duong.source;
+  if (made) {
+    const nguon = TEN_NGUON[v.source.type];
+    ds.push({
+      key: "lap", nguoi: made, ten: made.name,
+      duoi: made.kind === "confirm" ? `Chốt đơn ${fmtDate(made.at)}` : `Lập ${nguon ? nguon.toLowerCase() : "chứng từ"}`,
+    });
+  }
+  for (const d of approvals) ds.push({ key: `duyet-${d.id}`, nguoi: d, ten: d.name, duoi: `Duyệt ${fmtDate(d.at)}` });
+  // Máy giao hay tự nhận thì không có mốc người giao.
+  if (v.assignedBy && v.assignedBy.id !== v.assignee?.id) {
+    ds.push({ key: "giao", nguoi: v.assignedBy, ten: v.assignedBy.name,
+      duoi: v.assignedAt ? `Giao ${fmtDateTimePhut(v.assignedAt)}` : "Giao việc" });
+  }
+  if (v.assignee) ds.push({ key: "lam", nguoi: v.assignee, ten: v.assignee.name, duoi: v.title, nay: !het });
+  for (const b of duong.next) {
+    const moi = { key: `toi-${b.unit}-${b.title}`, nguoi: null, ten: b.unit ?? b.title, duoi: b.unit ? b.title : "Bước kế" };
+    if (!ds.some((m) => m.key === moi.key)) ds.push(moi);
+  }
+  return ds;
 }
 
 export function DaiViec({ viec, toiId, onMo }: {
@@ -85,26 +107,28 @@ export function DaiViec({ viec, toiId, onMo }: {
     );
   }
   if (!viec.du) return null;
-  const { item: v, duong } = viec.du;
-  const nguon = moNguon(v.source);
+  const quyTrinh = moQuyTrinh(viec.du.item.source);
   const het = hetViec(viec.du, toiId);
-  const giao = !v.assignedBy ? "Máy giao" : v.assignedBy.id === v.assignee?.id ? "Tự nhận" : v.assignedBy.name;
-  const sau = duong.next;
-  const boPhan = [...new Set(sau.flatMap((s) => (s.unit ? [s.unit] : [])))].join(" và ");
-  const buoc = [...new Set(sau.map((s) => s.title))].join(" và ");
   return (
     <section className="dv" aria-label="Việc đang làm">
       {het && <p className="dv__het" role="status">{het}</p>}
-      <dl className="dv__duong">
-        <Muc nhan={TEN_NGUON[v.source.type] ?? "Chứng từ"}
-          gia={nguon && onMo
-            ? <button type="button" className="dv-so" onClick={() => onMo(nguon.nav, { ...nguon.params })}>{v.source.number}</button>
-            : v.source.number}
-          phu={duong.source.approvers.length ? `${duong.source.approvers.join(" và ")} đã duyệt` : undefined} />
-        <Muc nhan="Người giao" gia={giao} phu={v.assignedAt ? fmtDateTimePhut(v.assignedAt) : undefined} />
-        <Muc nhan="Người làm" gia={v.assignee?.name ?? "Chưa có"} />
-        <Muc nhan="Xong thì tới" gia={boPhan || buoc || "Hết việc"} phu={boPhan ? buoc : undefined} />
-      </dl>
+      <ol className="dv__chuoi">
+        {cacMoc(viec.du, !!het).map((m, i) => (
+          <li key={m.key} className={m.nay ? "dv__moc is-nay" : "dv__moc"}>
+            {i > 0 && <span className="dv__noi" aria-hidden="true" />}
+            {m.nguoi && <AnhNguoi nguoi={{ id: String(m.nguoi.id), name: m.nguoi.name }} />}
+            <span className="dv__chu">
+              <span className="dv__ten">{m.ten}</span>
+              <span className="dv__duoi">{m.duoi}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {quyTrinh && onMo && (
+        <button type="button" className="dv__xem" onClick={() => onMo(quyTrinh.nav, { ...quyTrinh.params })}>
+          Xem quy trình
+        </button>
+      )}
     </section>
   );
 }

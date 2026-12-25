@@ -37,6 +37,12 @@ export function moNguon(n: NguonViec): ChoToi | null {
   }
 }
 
+/** "Xem quy trình": chứng từ nguồn ở tab Quy trình. Báo giá có tab đó; loại chưa có thì mở chứng từ. */
+export function moQuyTrinh(n: NguonViec): ChoToi | null {
+  const toi = moNguon(n);
+  return toi && n.type === "bao_gia" ? { nav: toi.nav, params: { ...toi.params, quyTrinh: true } } : toi;
+}
+
 /** Màn để làm từng khâu. Gói B nối phần điền sẵn chứng từ đích (J4) tại đây. */
 const MAN_LAM: Record<string, string> = {
   lap_don_ban: "don-hang-ban",

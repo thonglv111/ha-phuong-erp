@@ -1,8 +1,15 @@
 """`GET /api/phan-viec/items/{id}/road`: đường đi quanh một việc cho ngăn việc."""
 from __future__ import annotations
 
+from datetime import datetime
+
+from app.db import SessionLocal
+from app.models.duyet import DuyetLuot, DuyetViec
+from app.models.order import Order
+from app.models.quotation import Quote
 from tests.phan_viec.test_api_phan_viec import _ban, _get, _post
-from tests.phan_viec.test_may_viec import _bao_gia, _mot
+from tests.phan_viec.test_may_viec import _bao_gia, _mot, _nhan
+from tests.phan_viec.test_api_phan_viec import _sales_order
 
 
 def test_nguoi_tra_lai_khong_phai_nguoi_chia_thi_het_thay_con_nguoi_chia_thay_ai_tra_va_vi_sao(client):
@@ -12,7 +19,7 @@ def test_nguoi_tra_lai_khong_phai_nguoi_chia_thi_het_thay_con_nguoi_chia_thay_ai
 
     duong = _get(client, n["a"], f"/items/{v.id}/road")
     assert duong["mode"] == "dispatch" and duong["returned"] is None
-    assert duong["source"] == {"submitter": None, "approvers": [], "approvedAt": None}
+    assert duong["source"] == {"submitter": None, "approvers": [], "approvedAt": None, "made": None, "approvals": []}
 
     _post(client, n["a"], f"/items/{v.id}/return", {"reason": "thiếu địa chỉ"})
     _get(client, n["a"], f"/items/{v.id}", ma=404)
@@ -28,3 +35,49 @@ def test_nguoi_ngoai_khong_doc_duoc_duong(client):
     v = _mot("lap_don_ban", _bao_gia("BG-DUONG-2"))
     _get(client, n["ngoai"], f"/items/{v.id}/road", ma=404)
     assert _get(client, n["truong"], f"/items/{v.id}/road")["next"] is not None
+
+
+def test_duong_noi_ai_lap_va_tung_nguoi_duyet_luc_nao(client):
+    n = _ban()
+    bid = _bao_gia("BG-DUONG-3")
+    v = _mot("lap_don_ban", bid)
+    with SessionLocal() as db:
+        luot = DuyetLuot(loai="bao_gia", ban_ghi_id=bid, vong=1, anh_chup={}, trang_thai="approved",
+                         nguoi_gui_id=n["a"])
+        db.add(luot)
+        db.flush()
+        for buoc, ai, ngay in ((1, n["b"], 2), (2, n["truong"], 3)):
+            db.add(DuyetViec(luot_id=luot.id, loai="bao_gia", ban_ghi_id=bid, buoc=buoc, nguoi_id=ai,
+                             kieu="original", trang_thai="approved", quyet_luc=datetime(2026, 12, ngay, 8)))
+        db.commit()
+
+    nguon = _get(client, n["truong"], f"/items/{v.id}/road")["source"]
+    assert (nguon["made"]["id"], nguon["made"]["kind"]) == (n["a"], "submit")
+    assert [(a["id"], a["at"][:10]) for a in nguon["approvals"]] == [(n["b"], "2026-12-02"), (n["truong"], "2026-12-03")]
+    assert nguon["approvers"] == [a["name"] for a in nguon["approvals"]] and all(nguon["approvers"])
+
+
+def test_nguon_khong_qua_duyet_thi_nguoi_lap_lay_tu_chung_tu(client):
+    n = _ban()
+    bid = _bao_gia("BG-DUONG-4")
+    v = _mot("lap_don_ban", bid)
+    with SessionLocal() as db:
+        db.get(Quote, bid).created_by = n["b"]
+        db.commit()
+    nguon = _get(client, n["truong"], f"/items/{v.id}/road")["source"]
+    assert (nguon["made"]["id"], nguon["made"]["kind"], nguon["approvals"]) == (n["b"], "create", [])
+    assert nguon["made"]["name"] and nguon["made"]["at"]
+
+
+def test_don_hang_khong_ghi_nguoi_lap_thi_lay_nguoi_chot(client):
+    n = _ban()
+    _nhan("lenh_san_xuat", n["vai"])
+    don, _ = _sales_order(suffix="DUONG-DON")
+    with SessionLocal() as db:
+        d = db.get(Order, don)
+        d.ordered_by, d.ordered_at = n["a"], datetime(2026, 12, 5, 9)
+        d.san_xuat_released_at = datetime(2026, 12, 5, 10)
+        db.commit()
+    v = _mot("lap_lenh_sx", don)
+    made = _get(client, n["truong"], f"/items/{v.id}/road")["source"]["made"]
+    assert (made["id"], made["kind"], made["at"][:10]) == (n["a"], "confirm", "2026-12-05")

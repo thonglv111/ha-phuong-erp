@@ -11,14 +11,16 @@ import "../purchase.css";
 
 type DiToi = (id: string, params?: any) => void;
 
-export function XemMotBaoGia({ id, navigate, eventTick }: { id: number; navigate: DiToi; eventTick?: number }) {
+export function XemMotBaoGia({ id, navigate, eventTick, tabDau }: {
+  id: number; navigate: DiToi; eventTick?: number; tabDau?: "qt";
+}) {
   const { token } = useAuth();
   const [statuses, setStatuses] = useState<EnumOption[]>([]);
   useEffect(() => {
     if (token) api.quotations.enums(token).then((r) => setStatuses(r.statuses)).catch(() => {});
   }, [token]);
   return (
-    <QuotationDetailView quotationId={id} statuses={statuses} navigate={navigate} eventTick={eventTick}
+    <QuotationDetailView quotationId={id} tabDau={tabDau} statuses={statuses} navigate={navigate} eventTick={eventTick}
       onClose={() => navigate("cong-viec")} onChanged={() => {}} />
   );
 }

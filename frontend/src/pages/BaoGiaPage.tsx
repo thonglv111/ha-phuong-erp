@@ -162,11 +162,14 @@ function fmtDate(v: string | null): string {
 
 export function BaoGiaPage({
   openQuoteId = null,
+  moQuyTrinh = false,
   navigate,
   eventTick = 0,
   loai,
 }: {
   openQuoteId?: number | null;
+  /** Tới từ "Xem quy trình": báo giá `openQuoteId` mở thẳng tab Quy trình. */
+  moQuyTrinh?: boolean;
   navigate?: (id: string, params?: any) => void;
   /** Màn Báo giá thương mại (In Hà Phương, docs/design-ha-phuong-30-11-2026.md phần 3) dùng lại danh
    *  sách này với `loai="thuong_mai"`; vắng = báo giá in ấn. Bản cài tắt phân hệ thương mại thì bỏ qua. */
@@ -331,6 +334,7 @@ export function BaoGiaPage({
     return (
       <QuotationDetailView
         quotationId={openId}
+        tabDau={moQuyTrinh && openId === openQuoteId ? "qt" : undefined}
         statuses={statuses}
         navigate={navigate}
         onClose={() => setOpenId(null)}
@@ -844,6 +848,7 @@ function ThongBaoBaoGia({ d, coLuot, coTheTaoBanMoi, busy, onTaoBanMoi, onRutVeN
 
 export function QuotationDetailView({
   quotationId,
+  tabDau,
   statuses,
   navigate,
   onClose,
@@ -851,6 +856,7 @@ export function QuotationDetailView({
   eventTick = 0,
 }: {
   quotationId: number;
+  tabDau?: "qt";
   statuses: EnumOption[];
   navigate?: (id: string, params?: any) => void;
   onClose: () => void;
@@ -877,7 +883,7 @@ export function QuotationDetailView({
   const [d, setD] = useState<QuotationDetail | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [tabBg, setTabBg] = useState<"bg" | "qt">("bg");
+  const [tabBg, setTabBg] = useState<"bg" | "qt">(tabDau ?? "bg");
 
   // Số đang gõ dở (nháp, chưa lưu) theo từng dòng — bảng tính lại ngay. `ck` = chiết khấu, `ln` = lợi nhuận
   // (kiểu "pct" = % hoặc "so" = số tiền), `gia` = giá bán gõ tay. Dòng thuộc nhóm (ruột + bìa) gõ chiết

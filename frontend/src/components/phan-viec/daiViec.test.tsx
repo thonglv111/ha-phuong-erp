@@ -20,32 +20,82 @@ const item: ViecDuocGiao["item"] = {
   summary: { party: null, goods: [], goodsCount: 0, left: null, uom: null, amount: null },
 };
 const duong: DuongViec = {
-  source: { submitter: { id: 4, name: "Lan" }, approvers: ["Giám đốc"], approvedAt: null },
+  source: {
+    submitter: { id: 4, name: "Lan" }, approvers: ["Đạt", "Hà"], approvedAt: null,
+    made: { id: 4, name: "Lan", kind: "submit", at: "2026-12-20T02:00:00Z" },
+    approvals: [{ id: 5, name: "Đạt", at: "2026-12-21T02:00:00Z" }, { id: 6, name: "Hà", at: "2026-12-22T02:00:00Z" }],
+  },
   mode: "dispatch", returned: null, next: [{ title: "Lập lệnh sản xuất", unit: "Kế hoạch", mode: "pool" }],
 };
 
-function Thu({ toiId = 2, onXong = vi.fn() }: { toiId?: number; onXong?: () => void }) {
+/** Mỗi mốc của chuỗi: hai dòng chữ. */
+const moc = () => Array.from(document.querySelectorAll(".dv__moc"))
+  .map((m) => [m.querySelector(".dv__ten")!.textContent, m.querySelector(".dv__duoi")!.textContent]);
+
+function Thu({ toiId = 2, onXong = vi.fn(), onMo = vi.fn() }: {
+  toiId?: number; onXong?: () => void; onMo?: (nav: string, params?: Record<string, unknown>) => void;
+}) {
   const v = useViecTrenPhieu("t", "don-hang-ban", 7);
   return (
     <>
-      <DaiViec viec={v} toiId={toiId} onMo={vi.fn()} />
+      <DaiViec viec={v} toiId={toiId} onMo={onMo} />
       <NutTraViec token="t" viec={v} onXong={onXong} />
     </>
   );
 }
 
-function dung(viec: Partial<ViecDuocGiao["item"]> = {}, giveBack = true) {
+function dung(viec: Partial<ViecDuocGiao["item"]> = {}, giveBack = true, sua: Partial<DuongViec["source"]> = {}) {
   vi.spyOn(viecDuocGiaoApi, "xem").mockResolvedValue(
     { item: { ...item, ...viec }, lines: [], history: [], actions: { ...KHONG, create: giveBack, giveBack } });
-  vi.spyOn(viecDuocGiaoApi, "duong").mockResolvedValue(duong);
+  vi.spyOn(viecDuocGiaoApi, "duong").mockResolvedValue({ ...duong, source: { ...duong.source, ...sua } });
 }
 
-it("dải nói chứng từ nguồn, ai giao, ai làm, xong thì tới đâu, và giữ việc trên địa chỉ", async () => {
-  dung();
+it("chuỗi người theo đúng thứ tự: lập, từng người duyệt, giao, làm, bộ phận nhận tiếp", async () => {
+  dung({ assignedAt: "2026-12-23T02:26:00Z" });
   render(<Thu />);
-  expect(await screen.findByRole("button", { name: "BG-1" })).toBeTruthy();
-  for (const chu of ["Trang", "Phúc", "Kế hoạch", "Lập lệnh sản xuất"]) expect(screen.getByText(chu)).toBeTruthy();
+  await screen.findByText("Phúc");
+  expect(moc()).toEqual([
+    ["Lan", "Lập báo giá"],
+    ["Đạt", "Duyệt 21/12/2026"],
+    ["Hà", "Duyệt 22/12/2026"],
+    ["Trang", expect.stringMatching(/^Giao 09:26 23\/12\/2026$/)],
+    ["Phúc", "Lập đơn hàng bán"],
+    ["Kế hoạch", "Lập lệnh sản xuất"],
+  ]);
+  const ds = document.querySelectorAll(".dv__moc");
+  expect(ds[4]!.classList.contains("is-nay")).toBe(true);
+  expect(ds[4]!.querySelector(".dy-anh")).toBeTruthy();
+  expect(ds[5]!.querySelector(".dy-anh")).toBeNull();
   expect(window.location.search).toContain("workItem=7");
+});
+
+it.each([
+  ["máy giao", { assignedBy: null }],
+  ["tự nhận", { assignedBy: { id: 2, name: "Phúc" } }],
+] as const)("%s thì không có mốc người giao", async (_ten, viec) => {
+  dung(viec as Partial<ViecDuocGiao["item"]>);
+  render(<Thu />);
+  await screen.findByText("Lập đơn hàng bán");
+  expect(moc().map((m) => m[0])).toEqual(["Lan", "Đạt", "Hà", "Phúc", "Kế hoạch"]);
+});
+
+it("đơn không qua duyệt thì mốc đầu là người chốt đơn", async () => {
+  dung({ source: { type: "don_hang_ban", id: 9, number: "DH001" } }, true,
+    { made: { id: 4, name: "Lan", kind: "confirm", at: "2026-12-20T02:00:00Z" }, approvals: [] });
+  render(<Thu />);
+  await screen.findByText("Phúc");
+  expect(moc()[0]).toEqual(["Lan", "Chốt đơn 20/12/2026"]);
+});
+
+it.each([
+  [{ type: "bao_gia", id: 5, number: "BG-1" }, "bao-gia", { openQuoteId: 5, quyTrinh: true }],
+  [{ type: "don_hang_ban", id: 9, number: "DH001" }, "don-hang-ban", { openOrderId: 9 }],
+])("Xem quy trình mở chứng từ nguồn %o", async (source, nav, params) => {
+  dung({ source });
+  const mo = vi.fn();
+  render(<Thu onMo={mo} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Xem quy trình" }));
+  expect(mo).toHaveBeenCalledWith(nav, params);
 });
 
 it.each([
@@ -57,6 +107,7 @@ it.each([
   render(<Thu />);
   expect(await screen.findByText(chu, { exact: false })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Trả lại việc" })).toBeNull();
+  expect(document.querySelector(".dv__moc.is-nay")).toBeNull();
 });
 
 it("trả lại việc bắt ghi lý do", async () => {

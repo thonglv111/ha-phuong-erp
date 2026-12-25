@@ -36,7 +36,12 @@ export type CachNhanViec = "dispatch" | "pool" | "direct";
 
 /** Đường đi quanh một việc (`/items/{id}/road`). */
 export interface DuongViec {
-  source: { submitter: NguoiViec | null; approvers: string[]; approvedAt: string | null };
+  source: {
+    submitter: NguoiViec | null; approvers: string[]; approvedAt: string | null;
+    /** Người lập chứng từ nguồn: gửi duyệt, tạo, hoặc (đơn bán không qua duyệt) chốt. */
+    made?: (NguoiViec & { kind: "submit" | "create" | "confirm"; at: string | null }) | null;
+    approvals?: (NguoiViec & { at: string | null })[];
+  };
   mode: CachNhanViec | null;
   returned: { by: NguoiViec; reason: string; at: string } | null;
   next: { title: string; unit: string | null; mode: CachNhanViec | null }[];
