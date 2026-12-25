@@ -323,8 +323,16 @@ def _vuong(bao: list | None, code: str, cau: str, **o_dau) -> None:
     bao.append({"code": code, "message": cau, **o_dau})
 
 
+def _cau_khong_nguoi(ten_loai: str, nguon: list[dict]) -> str:
+    """Chỗ phải sửa khi không ai duyệt được: luồng của loại đơn, và trưởng đơn vị nếu bước dựa vào đó."""
+    cau = f"Quản trị khai người duyệt ở Quy trình duyệt, loại “{ten_loai}”"
+    if any(n["kind"] in ("head", "headChain") for n in nguon):
+        cau += ", hoặc khai trưởng đơn vị ở màn Phòng ban"
+    return cau + "."
+
+
 def _lap_duong(to_chuc: ToChuc, ban_ghi: BanGhiDuyet, chu: int, luong: dict, truoc: DuyetLuot | None,
-               tiep_tu: int | None, bao: list | None) -> tuple[list[dict], dict]:
+               tiep_tu: int | None, bao: list | None, ten_loai: str) -> tuple[list[dict], dict]:
     """Đường của một chứng từ và người duyệt từng bước. `tiep_tu`: giữ các bước đã qua của vòng trước."""
     ban_ghi = dang_ky.gia_tri_du(ban_ghi, chu)
     duong = so_do.duong_di(luong, ban_ghi.gia_tri, to_chuc.trong_phong)
@@ -359,13 +367,14 @@ def _lap_duong(to_chuc: ToChuc, ban_ghi: BanGhiDuyet, chu: int, luong: dict, tru
             continue
         thanh_vien = to_chuc.nguoi_cua_buoc(nut, ban_ghi, chu)
         if not thanh_vien and nut["whenEmpty"] == "error":
-            _vuong(bao, "APPROVERS_NOT_FOUND", f"Bước “{nut['title']}” không tìm được người duyệt.",
-                   level=i, node=nut["id"])
+            _vuong(bao, "APPROVERS_NOT_FOUND", f"Bước “{nut['title']}” không tìm được người duyệt. "
+                   + _cau_khong_nguoi(ten_loai, nut["who"]), level=i, node=nut["id"])
         buoc.append(_buoc_cua_luot(nut, i, e["after"], thanh_vien, tra_ve))
     for nhom in duong["parallels"]:
         trong = buoc[nhom["from"]:nhom["to"]]
         if trong and nhom["whenAllEmpty"] == "error" and all(b.get("skipReason") == "empty" for b in trong):
-            _vuong(bao, "APPROVERS_NOT_FOUND", "Không nhánh song song nào tìm được người duyệt.",
+            _vuong(bao, "APPROVERS_NOT_FOUND", "Không nhánh song song nào tìm được người duyệt. "
+                   + _cau_khong_nguoi(ten_loai, [n for e in duong["steps"][nhom["from"]:nhom["to"]] for n in e["node"]["who"]]),
                    node=nhom.get("node"))
     return buoc, {**duong["route"], **({"restartReason": lam_lai} if lam_lai else {})}
 
@@ -390,7 +399,7 @@ def lap_ke_hoach(repo: DuyetRepository, to_chuc: ToChuc, loai: LoaiDuyet, ban_gh
         dung = (ban_cu if ban_cu is not None else repo.cac_ban([truoc.luong_ban_id])).get(truoc.luong_ban_id)
     if dung is None:
         tu, dung = None, ban
-    buoc, duong = _lap_duong(to_chuc, ban_ghi, chu, dung.so_do, truoc, tu, bao)
+    buoc, duong = _lap_duong(to_chuc, ban_ghi, chu, dung.so_do, truoc, tu, bao, loai.ten)
     return buoc, duong, dung
 
 

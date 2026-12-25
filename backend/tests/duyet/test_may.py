@@ -516,6 +516,7 @@ def test_khong_tim_duoc_ai_thi_khong_cho_gui(db, loai, ct):
     e = loi(db, may.gui_duyet, LOAI, 1, actor=ct.lap)
     assert e.code == "APPROVERS_NOT_FOUND"
     assert "Trưởng phòng" in e.message
+    assert "Quy trình duyệt, loại “" in e.message  # nói rõ sửa ở đâu
 
 
 def test_khong_tim_duoc_ai_thi_bo_qua_buoc(db, loai, ct):

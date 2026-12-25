@@ -63,3 +63,37 @@ def test_truong_khong_o_duyet_quyet_duoc_nguoi_ngoai_403(client, hanh_dong, ket_
     r = client.post(f"/api/duyet/tasks/{viec}/{hanh_dong}", json=than, headers=truong)
     assert r.status_code == 200, r.text
     assert client.get(f"/api/leaves/{ma}", headers=_dang_nhap(client, "tho_in")).json()["status"] == ket_qua
+
+
+def test_khong_co_truong_thi_cau_bao_chi_cho_sua(client):
+    """DB trắng: không có trưởng, không vai nào có ô duyệt. Câu báo nói thiếu gì và sửa ở đâu."""
+    _bo_luong_va_quyen_duyet()
+    _to_chuc(co_vai=False)
+    with SessionLocal() as db:
+        luong_ban_dau.dung_luong_don_nhan_su(db)
+        from app.models.department import Department
+        for p in db.query(Department):
+            p.head_user_id = None
+        from app.models.leave import LeaveType
+        phep = LeaveType(name="Phép câu báo")
+        db.add(phep)
+        db.commit()
+        loai = phep.id
+    from app.models.role import RolePermission
+    with SessionLocal() as db:
+        for p in db.query(RolePermission).filter(RolePermission.module_key == "self_service"):
+            p.can_create = True
+        for p in db.query(RolePermission).filter(RolePermission.module_key == "nghi_phep"):
+            p.can_create = True
+        db.commit()
+    with SessionLocal() as db:
+        from app.models.user import User
+        from app.repositories.rbac_repo import RoleRepository
+        u = db.query(User).filter(User.username == "e2_tho_in").one()
+        RoleRepository(db).set_permission(role_id=u.role_id, module_key="nghi_phep", can_read=True,
+                                          can_create=True, scope="own")
+        db.commit()
+    r = client.post("/api/leaves", json={"leave_type_id": loai, "start_date": "2027-03-10", "end_date": "2027-03-10",
+                                         "reason": "bận"}, headers=_dang_nhap(client, "tho_in"))
+    assert r.status_code >= 400, r.text
+    assert "Quy trình duyệt, loại “Nghỉ phép”, hoặc khai trưởng đơn vị ở màn Phòng ban" in r.text
