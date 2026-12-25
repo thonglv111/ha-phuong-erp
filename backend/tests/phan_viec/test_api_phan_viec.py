@@ -17,7 +17,7 @@ from app.repositories.rbac_repo import RoleRepository, DepartmentRepository
 from app.security import create_access_token
 from app.services.phan_viec import khau as khau_mod
 from tests.phan_viec.test_may_viec import _bao_gia, _dem_sql, _mot, _nguoi, _nhan, _sua, _viec
-from tests.test_payables_api import _headers
+from tests.test_payables_api import _don, _headers, _phieu_chi, _supplier
 from tests.test_sales_invoices_api import _sales_order
 
 GOC = "/api/phan-viec"
@@ -397,3 +397,43 @@ def test_moi_khau_dang_dung_noi_viec_sinh_ra_luc_nao(client):
     r = client.get(f"{GOC}/steps", headers=_admin(client))
     cau = {k["id"]: k.get("when", "") for k in r.json()["steps"]}
     assert cau and all(c.startswith("Khi ") for c in cau.values()), cau
+
+
+def _co_so(x, so: tuple[int, ...]) -> bool:
+    """Có số tiền nào trong `so` nằm ở bất cứ đâu trong JSON không (cả số trần lẫn số viết trong chuỗi)."""
+    if isinstance(x, dict):
+        return any(_co_so(v, so) for v in x.values())
+    if isinstance(x, list):
+        return any(_co_so(v, so) for v in x)
+    if isinstance(x, str):
+        return any(str(s) in x or f"{s:,}".replace(",", ".") in x for s in so)
+    return not isinstance(x, bool) and x in so
+
+
+def test_tien_cua_viec_phieu_chi_chi_tra_cho_nguoi_xem_duoc_phieu_chi(client):
+    h = _headers(client)
+    chi, vai = _nguoi("chi", vai_ten="Thanh toán", phong="Phòng chi")
+    _nhan("phieu_chi", vai, CACH_AI_RANH)
+    don = _don(client, h, _supplier(client, h, name="NCC Giau Tien")["id"], coc=1_234_000)
+    v = _mot("lap_phieu_chi", don["id"])
+    _phieu_chi(client, h, don["id"], 1_000_000)  # còn 234.000
+    _post(client, chi, f"/items/{v.id}/claim")
+    so = (234_000,)
+
+    def cac_cho():
+        return {
+            "danh sach": _get(client, chi, "/items", view="mine"),
+            "bang": _get(client, chi, "/table", view="mine"),
+            "chi tiet": _get(client, chi, f"/items/{v.id}"),
+            "dai viec": _get(client, chi, f"/items/{v.id}/road"),
+        }
+
+    truoc = cac_cho()
+    assert truoc["danh sach"]["items"] and truoc["bang"]["rows"]
+    assert [ten for ten, ra in truoc.items() if _co_so(ra, so)] == []
+
+    _quyen(vai, "phieu_chi", can_read=True)
+    sau = cac_cho()
+    assert sau["chi tiet"]["item"]["summary"]["amount"] == 234_000
+    assert sau["danh sach"]["items"][0]["summary"]["amount"] == 234_000
+    assert _co_so(sau["bang"], so)
