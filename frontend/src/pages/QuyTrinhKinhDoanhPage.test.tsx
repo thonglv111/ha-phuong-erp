@@ -66,8 +66,8 @@ describe("Quy trình kinh doanh", () => {
     const s = soDo(true);
     expect(s.BO_PHAN.some((b) => b.key === "gh")).toBe(false);
     expect(s.BUOC.some((b) => b.boPhan === "gh" || b.man === "giao-hang")).toBe(false);
-    // Trợ lý kinh doanh bấm Xuất hàng (chủ dự án chốt 24/12/2026): bước nằm ở làn Kinh doanh, không có làn riêng.
-    expect(s.BUOC.find((b) => b.ten === "Xuất hàng")?.boPhan).toBe("kd");
+    // Trợ lý kinh doanh lập phiếu giao (chủ dự án chốt 24/12/2026): bước nằm ở làn Kinh doanh, không có làn riêng.
+    expect(s.BUOC.find((b) => b.stt === 13)?.boPhan).toBe("kd");
     expect(s.BO_PHAN.map((b) => b.nhan)).not.toContain("Kỹ thuật");
     const id = new Set(s.BUOC.map((b) => b.id));
     expect(s.NOI.every((n) => id.has(n.tu) && id.has(n.toi))).toBe(true);
@@ -137,4 +137,39 @@ describe("Quy trình kinh doanh", () => {
     expect(screen.queryByRole("radio", { name: "Hàng thương mại" })).toBeNull();
     expect(screen.getByRole("button", { name: "Bước 2: Lập phiếu tính giá" })).toBeTruthy();
   });
+
+  const moSoDo = (tat: PhanHe[], navigate = vi.fn()) => {
+    render(
+      <PermissionsProvider caps={buildCapabilities([])} phanHeTat={new Set<PhanHe>(tat)}>
+        <QuyTrinhKinhDoanhPage navigate={navigate} />
+      </PermissionsProvider>,
+    );
+    return navigate;
+  };
+
+  it("Sao Việt Nhật: bước 13 là Lập phiếu giao hàng, mở màn Phiếu giao hàng", async () => {
+    const navigate = moSoDo(["giao_hang", "giao_hang_hp", "thuong_mai"]);
+    expect(screen.queryByRole("button", { name: "Bước 13: Xuất hàng" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Bước 13: Lập phiếu giao hàng" }));
+    expect(screen.getByText(/gộp được nhiều đơn cùng khách/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /Mở Phiếu giao hàng/ }));
+    expect(navigate).toHaveBeenCalledWith("phieu-giao-hang");
+    expect(JSON.stringify(soDo(true).BUOC)).not.toMatch(/bấm Xuất hàng|lần xuất/);
+    expect(soDo(true).BUOC.find((b) => b.id === "xuatkho")?.moTa).toMatch(/theo phiếu giao/);
+    expect(soDo(true).BUOC.find((b) => b.id === "hoadon")?.moTa).toMatch(/từ phiếu giao hàng hoặc ở màn Hóa đơn bán/);
+  });
+
+  it("bản cài còn phân hệ giao_hang_hp (Hà Phương): bước 13 vẫn là Xuất hàng ở đơn", () => {
+    moSoDo(["giao_hang"]);
+    expect(screen.getByRole("button", { name: "Bước 13: Xuất hàng" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Bước 13: Lập phiếu giao hàng" })).toBeNull();
+  });
+
+  it.each([[["giao_hang", "giao_hang_hp", "thuong_mai"]], [["giao_hang"]]] as PhanHe[][][])(
+    "bước Làm báo giá không nêu tên vai duyệt (tắt: %j)", async (tat) => {
+      moSoDo(tat);
+      await userEvent.click(screen.getByRole("button", { name: "Bước 3: Làm báo giá" }));
+      expect(screen.getByText(/thuộc diện phải duyệt thì gửi duyệt trước khi gửi khách/)).toBeTruthy();
+      expect(screen.queryByText(/Giám đốc|Báo giá nào cũng/)).toBeNull();
+    });
 });
