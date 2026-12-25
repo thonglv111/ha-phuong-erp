@@ -12,6 +12,8 @@ from app.models.quotation import Quote
 from tests.phan_viec.test_api_phan_viec import _ban, _get, _post
 from tests.phan_viec.test_may_viec import _bao_gia, _mot, _nhan
 from tests.phan_viec.test_api_phan_viec import _sales_order
+from tests.test_hoa_don_mua_api import _dot_1000
+from tests.test_payables_api import _headers
 
 
 def test_nguoi_tra_lai_khong_phai_nguoi_chia_thi_het_thay_con_nguoi_chia_thay_ai_tra_va_vi_sao(client):
@@ -21,7 +23,7 @@ def test_nguoi_tra_lai_khong_phai_nguoi_chia_thi_het_thay_con_nguoi_chia_thay_ai
 
     duong = _get(client, n["a"], f"/items/{v.id}/road")
     assert duong["mode"] == "dispatch" and duong["returned"] is None
-    assert duong["source"] == {"customerId": None, "submitter": None, "approvers": [], "approvedAt": None, "made": None, "approvals": []}
+    assert duong["source"] == {"customerId": None, "supplierId": None, "submitter": None, "approvers": [], "approvedAt": None, "made": None, "approvals": []}
 
     _post(client, n["a"], f"/items/{v.id}/return", {"reason": "thiếu địa chỉ"})
     _get(client, n["a"], f"/items/{v.id}", ma=404)
@@ -123,3 +125,11 @@ def test_viec_phieu_kho_noi_chieu_nhap_hay_xuat_de_nut_ghi_dung_viec(client, loa
         yid = yc.id
     v = _mot("lap_phieu_kho", yid)
     assert _get(client, n["truong"], f"/items/{v.id}")["item"]["source"]["direction"] == chieu
+
+
+def test_nguon_la_dot_nhan_thi_co_nha_cung_cap_de_man_ghi_hoa_don_mua_chon_san(client):
+    n = _ban()
+    _nhan("hoa_don_mua", n["vai"])
+    ncc, _, dot, _ = _dot_1000(client, _headers(client), "NCC DUONG HDM")
+    v = _mot("ghi_hoa_don_mua", dot)
+    assert _get(client, n["truong"], f"/items/{v.id}/road")["source"]["supplierId"] == ncc["id"]

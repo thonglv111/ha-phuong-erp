@@ -31,7 +31,7 @@ export interface ViecDuocGiao {
     dueAt: string | null;
     overdue: boolean;
     summary: { party: string | null; goods: string[]; goodsCount: number; left: number | null; uom: string | null; amount: number | null;
-      drafts?: { id: number; number: string }[]; toSubmit?: boolean };
+      drafts?: { id: number; number: string }[]; toSubmit?: boolean; toOrder?: boolean };
   };
   lines: { id: number; position: number; name: string; left: number }[];
   history: { at: string; code: string; action: string; by: NguoiViec | null; detail: string | null }[];

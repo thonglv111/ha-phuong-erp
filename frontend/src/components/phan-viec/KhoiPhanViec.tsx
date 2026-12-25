@@ -20,6 +20,7 @@ const CANH_BAO: Record<CanhBaoNhan, string> = {
   noHead: "Phòng của vai này chưa có trưởng phòng nên người quản lý quy trình đang chia việc. Đặt trưởng phòng ở Phòng ban.",
   assigneeGone: "Người luôn nhận không còn giữ vai này. Chọn lại người nhận.",
   cannotCreate: "Vai này chưa có quyền lập chứng từ. Bật quyền Thêm ở Phòng ban, tab Vai trò & Quyền.",
+  cannotInvoice: "Vai này chưa đủ quyền ghi hóa đơn mua. Bật ô Xem và Thao tác của Hóa đơn mua ở Phòng ban, tab Vai trò & Quyền.",
   cannotSeeOrder: "Vai này chưa xem được Đơn hàng bán nên không lập được phiếu thu cọc. Bật quyền Xem Đơn hàng bán ở Phòng ban, tab Vai trò & Quyền.",
   cannotBuy: "Vai này chưa đủ quyền đặt mua. Bật quyền Xem, Thêm và Sửa của Mua hàng ở Phòng ban, tab Vai trò & Quyền.",
   cannotReceive: "Vai này chưa đủ quyền nhận hàng. Bật quyền Xem, Sửa và Ghi đợt giao của Mua hàng ở Phòng ban, tab Vai trò & Quyền.",
@@ -110,7 +111,7 @@ export function KhoiPhanViec({ pv, vaiId, khoa = false, onMoPhongBan }: {
                   </div>
                 )}
                 {nhan && vai && !vai.mayCreate.includes(d.type) && !d.canhBao.includes("cannotCreate")
-                  && !d.canhBao.includes("cannotBuy") && !d.canhBao.includes("cannotReceive") && !d.canhBao.includes("cannotDoOrder") && (
+                  && !d.canhBao.includes("cannotBuy") && !d.canhBao.includes("cannotReceive") && !d.canhBao.includes("cannotInvoice") && !d.canhBao.includes("cannotDoOrder") && (
                   <p className="pv__goi-y">Vai này cần quyền Thêm của màn tương ứng ở bảng phân quyền phía trên.</p>
                 )}
                 {nhan && <CanhBao d={d} />}

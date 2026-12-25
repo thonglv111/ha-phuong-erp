@@ -19,6 +19,8 @@ from app.services.rbac_service import AuthorizationService
 from tests.giao_hang_fixtures import giao_het
 from tests.test_payables_api import _headers, _needed_date, _supplier
 from tests.phan_viec.test_may_viec import _bao_gia, _don, _mot, _nguoi, _nhan, _sales_order, _sua
+from tests.test_hoa_don_mua_api import _dot_1000
+from tests.test_payables_api import _da_mua
 
 
 def _cap(vai_id: int, module: str, **o) -> None:
@@ -309,3 +311,44 @@ def test_nhan_hang_don_ngoai_pham_vi_thi_noi_thieu(client):
         db.commit()
     don = _don(client, _headers(client), _supplier(client, _headers(client), name="NCC Ngoai")["id"])  # admin lập
     assert _the_cua(_mot("nhan_hang", don["id"]).id, ai)["missing"] == ["Xem đơn này ở Mua hàng"]
+
+
+def test_ghi_hoa_don_mua_thieu_o_nao_noi_dung_o_tren_ma_tran_va_giau_tien(client):
+    """Ma trận quyền chỉ có hai ô Xem và Thao tác."""
+    h = _headers(client)
+    ai, vai = _nguoi("kt3")
+    _nhan("hoa_don_mua", vai, CACH_MOT_NGUOI, ai)
+    ncc, dong_dot, dot, _ = _dot_1000(client, h, "NCC Q HDM")
+    viec = _mot("ghi_hoa_don_mua", dot)
+
+    the = _the_cua(viec.id, ai)
+    assert the["missing"] == ["Xem và Thao tác ở Hóa đơn mua"] and not _lam_duoc(viec.id, ai)
+    assert (the["summary"]["amount"], the["summary"]["left"]) == (None, None)
+
+    def canh_bao() -> list[str]:
+        with SessionLocal() as db:
+            return next(m for m in cau_hinh.nguoi_nhan(db)["modules"] if m["type"] == "hoa_don_mua")["warnings"]
+
+    assert canh_bao() == ["cannotInvoice"]
+    _cap(vai, "hoa_don_mua", can_read=True)
+    assert _the_cua(viec.id, ai)["missing"] == ["Thao tác ở Hóa đơn mua"]
+    with SessionLocal() as db:
+        db.query(RolePermission).filter_by(role_id=vai, module_key="hoa_don_mua").update({"can_create": True})
+        db.commit()
+    assert canh_bao() == []
+    the = _the_cua(viec.id, ai)
+    assert the["missing"] == [] and _lam_duoc(viec.id, ai)
+    assert (the["summary"]["amount"], the["summary"]["left"]) == (2_200_000, 1000)
+
+
+def test_nhan_hang_don_chua_dat_nha_cung_cap_thi_the_noi_ro(client):
+    h = _headers(client)
+    ai, vai = _nguoi("nh")
+    _nhan("dot_nhan_hang", vai, CACH_MOT_NGUOI, ai)
+    ncc = _supplier(client, h, name="NCC Q Chua Dat")
+    don = _don(client, h, ncc["id"])
+    viec = _mot("nhan_hang", don["id"])
+
+    assert _the_cua(viec.id, ai)["summary"]["toOrder"] is True
+    _da_mua(client, h, don["id"])
+    assert _the_cua(viec.id, ai)["summary"]["toOrder"] is False

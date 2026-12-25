@@ -142,6 +142,11 @@ def _the(db: Session, user: User, authz: AuthorizationService, ds: list[PhanViec
         k = khau_theo_khoa(khoa)
         if k.cho_gui:
             cho_gui[khoa] = k.cho_gui(db, [v.nguon_id for v in ds if v.khau == khoa])
+    cho_dat: dict[str, set[int]] = {}
+    for khoa in {v.khau for v in ds}:
+        k = khau_theo_khoa(khoa)
+        if k.cho_dat:
+            cho_dat[khoa] = k.cho_dat(db, [v.nguon_id for v in ds if v.khau == khoa])
     vai = repo.ten_vai(sorted({v.vai_id for v in ds if v.vai_id is not None}))
     luc = datetime.now(timezone.utc)
     # Yêu cầu kho: nút làm phải nói nhập hay xuất.
@@ -192,6 +197,7 @@ def _the(db: Session, user: User, authz: AuthorizationService, ds: list[PhanViec
                 "drafts": [{"type": v.loai_dich, "id": i, "number": s} for i, s in phieu.items()],
                 "amount": dong_so.tien if duoc_tien and dong_so is not None else None,
                 "toSubmit": v.nguon_id in cho_gui.get(v.khau, ()),
+                "toOrder": v.nguon_id in cho_dat.get(v.khau, ()),
                 "depositOnly": duoc_tien and v.nguon_id in chi_coc.get(v.khau, ()),
             },
         })

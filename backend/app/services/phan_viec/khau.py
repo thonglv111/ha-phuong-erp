@@ -70,9 +70,10 @@ class Khau:
     quyen_lap: tuple[str, ...] = ()
     #: `(db, việc) -> {id việc: ô cần thêm ngoài quyen_lap}`: khâu mà ô cần có tùy phần còn lại của từng việc.
     quyen_theo_viec: Callable[[Session, Sequence[PhanViec]], dict[int, tuple[str, ...]]] | None = None
-    #: Vai được chọn nhận việc phải có đủ các ô này, thiếu thì tab Phân việc cảnh báo bằng mã `canh_bao_vai`.
-    #: `(phân hệ, ô, chữ trên ma trận)`: ô nằm ở phân hệ khác mà ma trận bày dưới màn của khâu.
+    #: `(phân hệ, ô, chữ trên ma trận)`: ô nằm ở phân hệ khác mà ma trận bày dưới màn của khâu, hoặc ô
+    #: mà ma trận gọi tên khác.
     quyen_ngoai: tuple[tuple[str, str, str], ...] = ()
+    #: Vai được chọn nhận việc phải có đủ các ô này, thiếu thì tab Phân việc cảnh báo bằng mã `canh_bao_vai`.
     #: Ô của `module_dich`; ô ở phân hệ khác ghi "phân_hệ:ô".
     quyen_vai: tuple[str, ...] = ("create",)
     canh_bao_vai: str = "cannotCreate"
@@ -85,6 +86,8 @@ class Khau:
     chi_con_coc: Callable[[Session, Sequence[int]], set[int]] | None = None
     #: Nguồn chỉ còn phiếu đã lập mà chưa gửi duyệt.
     cho_gui: Callable[[Session, Sequence[int]], set[int]] | None = None
+    #: Đơn mua đã duyệt mà chưa đặt nhà cung cấp: chưa ghi đợt nhận được.
+    cho_dat: Callable[[Session, Sequence[int]], set[int]] | None = None
 
 
 def _theo_dong(ids: Sequence[int], dong: dict[int, dict[int, float]], tien: dict[int, int] | None = None,
@@ -246,6 +249,12 @@ def _cho_gui(db: Session, ids: Sequence[int]) -> set[int]:
     for yc, _line, _phieu, tinh_trang in _mon_dat_mua(db, ids):
         cac.setdefault(yc.id, set()).add(tinh_trang)
     return {i for i, t in cac.items() if "cho_gui" in t and "cho_lap" not in t}
+
+
+def _cho_dat(db: Session, ids: Sequence[int]) -> set[int]:
+    from ...repositories.purchase_repo import PurchaseRequestRepository
+
+    return {po.id for po in PurchaseRequestRepository(db).list_theo_ids(list(ids)) if po.status == PR_APPROVED}
 
 
 def _nhan_hang(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
@@ -469,10 +478,12 @@ KHAU: tuple[Khau, ...] = (
          quyen_lap=("read", "update"), thieu_them=_thieu_nhan_hang,
          # Lưu đợt là tạo luôn yêu cầu nhập kho.
          quyen_ngoai=(("kho", "request", "Ghi đợt giao"),),
-         quyen_vai=("read", "update", "kho:request"), canh_bao_vai="cannotReceive"),
+         quyen_vai=("read", "update", "kho:request"), canh_bao_vai="cannotReceive", cho_dat=_cho_dat),
     Khau("ghi_hoa_don_mua", "Ghi hóa đơn mua", "dot_nhan_hang", "hoa_don_mua", "hoa_don_mua", _hoa_don_mua,
          khi="Khi đợt nhận hàng còn dòng chưa ghi hóa đơn",
-         co_tien=True),
+         # Ma trận gọi ô ghi của Hóa đơn mua là "Thao tác".
+         co_tien=True, quyen_lap=("read",), quyen_ngoai=(("hoa_don_mua", "create", "Thao tác"),),
+         quyen_vai=("read", "create"), canh_bao_vai="cannotInvoice"),
     Khau("lap_phieu_kho", "Lập phiếu kho", "yeu_cau_kho", "phieu_kho", "kho", _phieu_kho,
          khi="Khi yêu cầu kho đã duyệt còn hàng chưa nhập hoặc chưa xuất", quyen_lap=("read", "create")),
     Khau("lap_phieu_thu", "Lập phiếu thu", "don_hang_ban", "phieu_thu", "phieu_thu", _phieu_thu,

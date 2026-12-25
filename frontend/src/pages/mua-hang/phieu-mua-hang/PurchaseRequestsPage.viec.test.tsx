@@ -1,5 +1,5 @@
 /** Mở màn Mua hàng từ việc "Đặt mua": form đơn mở sẵn đúng món của việc, có dải việc và nút trả lại. */
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -88,7 +88,8 @@ describe("PurchaseRequestsPage · mở từ việc Đặt mua", () => {
 describe("PurchaseRequestsPage · mở từ việc Nhận hàng", () => {
   const don = (status: string) => ({
     id: 7, code: "DMH-007", status, supplier_name: "Giấy Tân Mai", supplier_credit_days: null,
-    supplier_debt_cutoff_day: null, deliveries: [],
+    supplier_debt_cutoff_day: null, deliveries: [], sources: [], mua_cho: [], loai_mua_cac: [], attachments: [],
+    contract_attachments: [], activity_history: [], payment_voucher_count: 0, paid_amount: 0, needed_date: "2027-01-15", created_at: "2026-12-25T08:00:00Z",
     lines: [{ id: 71, item_name: "Giấy Duplex", unit: "tờ", quantity: 500, expected_unit_price: 2200,
       hang_loai: null, hang_id: null, kho_rong: 0, kho_dai: 0, vat_percent: 0 }],
   });
@@ -111,10 +112,15 @@ describe("PurchaseRequestsPage · mở từ việc Nhận hàng", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Lưu đợt giao" })).toBeNull());
   });
 
-  it("đơn mới duyệt, chưa đặt hàng thì chỉ lọc đúng đơn, không mở hộp ghi đợt", async () => {
+  it("đơn chưa đặt hàng thì mở ngăn đơn có dải việc và nút trả lại ngay trong ngăn", async () => {
     goi.motDon.mockReset().mockResolvedValue(don("approved"));
+    goi.donMua.mockReset().mockResolvedValue({ items: [don("approved")], total: 1, page: 1, size: 25, dem_theo_tab: {} });
     render(<PurchaseRequestsPage navigate={vi.fn()} viecId={8} />);
-    await waitFor(() => expect(goi.donMua.mock.calls.some((c) => JSON.stringify(c).includes("DMH-007"))).toBe(true));
+    const dat = await screen.findByRole("button", { name: "Đã đặt hàng" });
+    const ngan = dat.closest(".kt-ngan") as HTMLElement;
+    expect(within(ngan).getByRole("region", { name: "Việc đang làm" })).toBeInTheDocument();
+    expect(within(ngan).getByRole("button", { name: /Trả lại việc/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("region", { name: "Việc đang làm" })).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Lưu đợt giao" })).toBeNull();
   });
 });

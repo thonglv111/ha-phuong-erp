@@ -356,7 +356,7 @@ export function DeliveryDialog({
     <>
       {viec?.nut}
       <span className="ycf-xt">
-        <b>{soDong} dòng</b> nhận đợt này
+        {soDong} dòng nhận đợt này
       </span>
       <span className="dfa-chan__nut">
         <Button variant="ghost" onClick={onClose} disabled={busy}>Huỷ</Button>
@@ -383,7 +383,7 @@ export function DeliveryDialog({
         <div className="kna-luoi">
           <div className="kna-cot">
             <div className="dfa-dau">
-              <h3>Hàng nhận đợt này</h3>
+              <h3 className="dfa-thuong">Hàng nhận đợt này</h3>
               <span className="dga-nut">
                 <Button
                   variant="ghost"
@@ -500,7 +500,7 @@ export function DeliveryDialog({
                             )}
                             {chia.du > 0 && (
                               <div className="dfa-duoi">
-                                {so(chia.tinhTien)} tính tiền, <b>{so(chia.du)} dư 0 đ</b>
+                                {so(chia.tinhTien)} tính tiền, {so(chia.du)} dư 0 đ
                               </div>
                             )}
                           </td>
@@ -621,7 +621,7 @@ export function DeliveryDialog({
             {/* TIỀN ĐỢT — CHỈ ĐỌC: máy tính từ phần TÍNH TIỀN × đơn giá/CK/VAT đã chốt trên đơn,
                 không ai gõ tay (chủ chốt 07/08/2026). */}
             <section className="kna-the">
-              <div className="kna-the__dau"><h3>Tiền đợt này</h3></div>
+              <div className="kna-the__dau"><h3 className="dfa-thuong">Tiền đợt này</h3></div>
               <div className="kna-the__than dfa-cs">
                 {row.lines.map((line) => {
                   const t = chiaDong[line.id]?.tinhTien ?? 0;
@@ -635,7 +635,7 @@ export function DeliveryDialog({
                 })}
                 <div className="dfa-cs__tong">
                   <span>Cộng đợt {suaDot ? delivery!.seq_no : row.deliveries.length + 1}</span>
-                  <b className="kna-so">{so(tienDot)} đ</b>
+                  <span className="kna-so">{so(tienDot)} đ</span>
                 </div>
                 {(cocTru > 0 || traRieng > 0) && (
                   <>
@@ -653,7 +653,7 @@ export function DeliveryDialog({
                     )}
                     <div className="dfa-cs__tong">
                       <span>Còn phải trả</span>
-                      <b className="kna-so">{so(Math.max(0, tienDot - cocTru - traRieng))} đ</b>
+                      <span className="kna-so">{so(Math.max(0, tienDot - cocTru - traRieng))} đ</span>
                     </div>
                   </>
                 )}

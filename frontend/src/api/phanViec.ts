@@ -4,7 +4,7 @@ import { authed } from "./client";
 const P = "/api/phan-viec";
 
 export type CachNhan = "dispatch" | "pool" | "direct";
-export type CanhBaoNhan = "noHolder" | "noHead" | "assigneeGone" | "cannotCreate" | "cannotDoOrder" | "cannotBuy" | "cannotReceive" | "cannotSeeOrder";
+export type CanhBaoNhan = "noHolder" | "noHead" | "assigneeGone" | "cannotCreate" | "cannotDoOrder" | "cannotBuy" | "cannotReceive" | "cannotInvoice" | "cannotSeeOrder";
 
 export interface Khau {
   id: string;
@@ -101,6 +101,7 @@ export interface TheViec {
     drafts: { type: string; id: number; number: string }[];
     /** Phiếu đã lập đủ, chỉ còn chưa gửi duyệt. */
     toSubmit?: boolean;
+    toOrder?: boolean;
     amount: number | null;
     /** Phiếu thu: chỉ còn phần cọc. */
     depositOnly?: boolean;

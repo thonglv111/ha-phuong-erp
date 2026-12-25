@@ -536,11 +536,9 @@ export function PurchaseRequestsPage({
       api.purchaseRequests.get(token, item.source.id)
         .then((don) => {
           soiDon(don.code, don.id);
+          setDonNhan(don.id);
           // Chưa đánh dấu đã đặt hàng thì chưa ghi đợt được: để người làm bấm trên đơn.
-          if (GHI_DOT_DUOC.includes(don.status)) {
-            setDonNhan(don.id);
-            setDeliveryModal({ row: don, delivery: null });
-          }
+          if (GHI_DOT_DUOC.includes(don.status)) setDeliveryModal({ row: don, delivery: null });
         })
         .catch((err) => setError(err instanceof ApiError ? err.message : "Không mở được đơn mua của việc này."));
       return;
@@ -574,6 +572,8 @@ export function PurchaseRequestsPage({
     : undefined;
 
   const dangNhan = donNhan != null && deliveryModal?.row.id === donNhan;
+  /** Ngăn đơn của việc đang mở: dải việc nằm trong ngăn, không để ngăn che dải của trang. */
+  const nganCuaViec = !dangNhan && donNhan != null && selectedId === donNhan && !!viec.du;
   const trongDot = dangNhan && token
     ? {
         dau: daiViec,
@@ -1079,7 +1079,7 @@ export function PurchaseRequestsPage({
 
   return (
     <main className="md-page acct-std pmh mh-trang lds">
-      {!lapViec && !dangNhan && (viec.du || viec.loi) && daiViec}
+      {!lapViec && !dangNhan && !(nganCuaViec && selected) && (viec.du || viec.loi) && daiViec}
       {/* Đầu màn theo khuôn danh sách Kinh doanh (`lds-dau`): tên màn + hai tab dạng nút đoạn. Tab
           không mang số đếm (luật chung) — số nằm ở dải lọc nhanh bên dưới; còn yêu cầu đã quá ngày
           cần hàng thì một chấm đỏ trên tab Yêu cầu chờ xử lý. */}
@@ -1190,6 +1190,10 @@ export function PurchaseRequestsPage({
           onMoLenh={moLenh}
           onMoNcc={can("nha_cung_cap", "read") ? (id) => navigate("nha-cung-cap", { openSupplierId: id }) : undefined}
           selected={selected}
+          viecLam={nganCuaViec && token ? {
+            dau: daiViec,
+            nut: <NutTraViec token={token} viec={viec} onXong={() => { setSelectedId(null); navigate?.("cong-viec"); }} />,
+          } : undefined}
           setSelectedId={setSelectedId}
           openYcmh={openYcmh}
           canUpdate={canUpdate}
