@@ -98,6 +98,8 @@ export function PurchaseRequestsPage({
   navigate,
   eventTick = 0,
   focusRequestCode = null,
+  openDonMuaId = null,
+  navSeq,
   viecId = null,
   lapDonTuYeuCau = false,
   onDataRefreshed,
@@ -108,6 +110,10 @@ export function PurchaseRequestsPage({
    *  Mã `PMH-…` = phiếu mua → tab "phieu"; mã `YCMH-…` = yêu cầu → tab "yeu-cau".
    *  Xem effect "BẪY LIÊN THÔNG" bên dưới trước khi đụng vào. */
   focusRequestCode?: string | null;
+  /** Mở thẳng ngăn của đơn này (Công việc, Hộp thư, chuông), kể cả khi đơn ngoài kỳ hay bộ lọc đang đặt. */
+  openDonMuaId?: number | null;
+  /** Đổi theo mỗi lượt điều hướng: bấm lại cùng một đơn vẫn mở. */
+  navSeq?: number;
   /** Việc "Đặt mua" được giao (`?workItem=`): mở sẵn đơn từ đúng yêu cầu của việc. */
   viecId?: number | null;
   /** Kèm mã YCMH: mở luôn form lập đơn cho yêu cầu đó khi nó nạp xong (nút ở chi tiết yêu cầu). */
@@ -223,6 +229,14 @@ export function PurchaseRequestsPage({
   const [demTien, setDemTien] = useState<Record<string, number> | null>(null);
   const [demYeuCau, setDemYeuCau] = useState<Record<string, number> | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [donRieng, setDonRieng] = useState<PurchaseRequestRow | null>(null);
+  const donRiengRef = useRef<number | null>(null);
+  const napDonRieng = useCallback((id: number) => {
+    if (!token) return;
+    api.purchaseRequests.get(token, id)
+      .then((r) => { if (donRiengRef.current === id) setDonRieng(r); })
+      .catch((e) => setListError(e instanceof ApiError ? e.message : "Không tải được đơn mua."));
+  }, [token]);
 
   const [sourceRows, setSourceRows] = useState<DepartmentPurchaseRequestRow[]>(
     [],
@@ -422,11 +436,14 @@ export function PurchaseRequestsPage({
         setTotal(res.total);
         setDemDon(res.dem_theo_tab ?? null);
         setDemTien(res.dem_theo_tien ?? null);
+        const rieng = donRiengRef.current;
         setSelectedId((current) =>
-          current != null && res.items.some((row) => row.id === current)
+          current != null && (current === rieng || res.items.some((row) => row.id === current))
             ? current
             : null,
         );
+        // Đơn mở riêng không nằm trong trang đang xem thì danh sách không làm tươi giùm: hỏi lại.
+        if (rieng != null && !res.items.some((row) => row.id === rieng)) napDonRieng(rieng);
         onDataRefreshed?.();
       })
       .catch((err) => {
@@ -495,6 +512,15 @@ export function PurchaseRequestsPage({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusRequestCode]);
+
+  // Chỉ chạy theo lượt điều hướng: nạp lại danh sách không mở lại ngăn đã đóng.
+  useEffect(() => {
+    if (openDonMuaId == null) return;
+    donRiengRef.current = openDonMuaId;
+    setTab("phieu");
+    setSelectedId(openDonMuaId);
+    napDonRieng(openDonMuaId);
+  }, [openDonMuaId, navSeq, napDonRieng]);
 
   // "Lập đơn mua cho N món" ở chi tiết yêu cầu: danh sách yêu cầu đã lọc theo mã (effect trên),
   // nạp xong là mở form một lần. Ref giữ mã đã mở để nạp lại danh sách không bật form lần nữa.
@@ -583,9 +609,17 @@ export function PurchaseRequestsPage({
     : undefined;
 
   const selected = useMemo(
-    () => rows.find((row) => row.id === selectedId) ?? null,
-    [rows, selectedId],
+    () => rows.find((row) => row.id === selectedId) ?? (donRieng?.id === selectedId ? donRieng : null),
+    [rows, selectedId, donRieng],
   );
+  // Đóng ngăn (hay chuyển sang đơn khác) là quên đơn mở riêng. So với lượt trước để không xóa nhầm ngay
+  // lúc vừa đặt, khi `selectedId` còn chưa kịp đổi.
+  const chonTruoc = useRef<number | null>(null);
+  useEffect(() => {
+    const rieng = donRiengRef.current;
+    if (rieng != null && chonTruoc.current === rieng && selectedId !== rieng) donRiengRef.current = null;
+    chonTruoc.current = selectedId;
+  }, [selectedId]);
 
   // Drawer chi tiết đơn: Esc để đóng (trước đây do DetailModal lo, nay drawer tự nghe).
   useEffect(() => {
@@ -622,6 +656,7 @@ export function PurchaseRequestsPage({
   // bảng, chọn dòng ở đây sẽ tự bung popup chi tiết. Popup đang mở thì `selected`
   // tự lấy lại dòng mới từ `rows`.
   function updateRow(next: PurchaseRequestRow) {
+    setDonRieng((cu) => (cu?.id === next.id ? next : cu));
     setRows((current) =>
       current.map((row) => (row.id === next.id ? next : row)),
     );

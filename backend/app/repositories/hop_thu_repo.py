@@ -17,6 +17,7 @@ from sqlalchemy.sql.functions import FunctionElement
 from ..models.duyet import DuyetLuot, DuyetViec
 from ..models.module_notification import ModuleNotification, ModuleNotificationRead, ThongBaoDaDoc
 from ..models.notification import Notification
+from ..models.purchase import PurchaseRequest
 from ..models.user import User
 from .module_notification_repo import DieuKienKenh, ModuleNotificationRepository
 from .notification_repo import NotificationRepository
@@ -316,6 +317,11 @@ class HopThuRepository:
     def so_cu_chua_doc(self, user_id: int, tu: datetime) -> int:
         cau, chua = self._nhom_cu(user_id, tu)
         return int(self.db.scalar(select(func.count()).select_from(cau.having(chua > 0).subquery())) or 0)
+
+    def id_don_mua(self, ma: set[str]) -> dict[str, int]:
+        """Mã đơn mua sang id, để tin chuông mở thẳng ngăn đơn."""
+        return dict(self.db.execute(
+            select(PurchaseRequest.code, PurchaseRequest.id).where(PurchaseRequest.code.in_(ma))).all())
 
     def ten_nguoi(self, ids: set[int]) -> dict[int, str]:
         if not ids:

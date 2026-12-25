@@ -195,3 +195,29 @@ def test_xoa_tin_cua_nguoi_khac_la_404_va_khong_xoa_gi(client):
     assert client.post("/api/hop-thu/xoa", json={"ids": [*ids, "moi:999999"]}, headers=ha).status_code == 404
     assert client.post("/api/hop-thu/xoa", json={"ids": ["cu:999999"]}, headers=ha).status_code == 404
     assert len(_ds(client, ha)) == 1
+
+
+def test_don_mua_dich_mo_dung_ngan_o_ca_hai_kenh(client):
+    """Chuông và Hộp thư: tin về đơn mua mang sẵn mã ngăn, không chỉ mã để lọc danh sách."""
+    from app.models.purchase import PurchaseRequest
+
+    _token(client)
+    tao_nguoi("chuong_mua", {"thu_mua": dict(can_read=True, scope=SCOPE_ALL),
+                             "ke_toan": dict(can_read=True, scope=SCOPE_ALL)})
+    h = dang_nhap(client, "chuong_mua")
+    db = SessionLocal()
+    try:
+        don = PurchaseRequest(code="PMH-CHUONG-1", status="draft")
+        db.add(don)
+        db.commit()
+        don_id = don.id
+    finally:
+        db.close()
+    _bao(kenh="thu_mua", loai="purchase_decision", actor_id=None, ma="PMH-CHUONG-1")
+    _bao(kenh="ke_toan", loai="purchase_pending", actor_id=None, ma="PMH-CHUONG-1")
+    _bao(kenh="thu_mua", loai="purchase_request_new", actor_id=None, ma="YCMH-1")
+    params = {(d["dich"]["kenh"], d["dich"]["params"].get("focusRequestCode")): d["dich"]["params"]
+              for d in _chuong(client, h)["dong"]}
+    assert params[("thu_mua", "PMH-CHUONG-1")]["openDonMuaId"] == don_id
+    assert params[("ke_toan", "PMH-CHUONG-1")]["openDonMuaId"] == don_id
+    assert "openDonMuaId" not in params[("thu_mua", "YCMH-1")]

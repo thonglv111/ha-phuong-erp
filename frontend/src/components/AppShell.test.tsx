@@ -11,7 +11,7 @@
 // nhiều fetch riêng của nó (đã canh riêng ở `LenhSanXuatPage.test.tsx`); mount `AppShell` thật đã
 // kéo theo hàng chục side-effect khác không liên quan (badge tổ/kho, kênh SSE...). Mock để cô lập
 // ĐÚNG khúc dây chuyền cần canh, không phải bắt nó thoả luôn thân từng trang con.
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Bản dò "Hồ sơ của tôi" (màn mở mặc định, ô quyền `self_service` mọi vai đều có) kèm một nút gọi `useReloadPermissions` — đứng thay cho màn Phòng ban (lưu vai
@@ -19,16 +19,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../pages/nhan-su-luong/ho-so-cua-toi", async () => {
   const { useReloadPermissions } = await import("../auth/permissions");
   return {
-    HoSoCuaToiPage: () => {
+    HoSoCuaToiPage: ({ navigate }: { navigate: (man: string, thamSo?: object) => void }) => {
       const reload = useReloadPermissions();
       return (
         <div data-testid="probe-ho-so-cua-toi">
           <button type="button" onClick={reload}>probe-tai-lai-quyen</button>
+          <button type="button" onClick={() => navigate("mua-hang", { focusRequestCode: "PMH-9", openDonMuaId: 9 })}>
+            probe-mo-don-mua
+          </button>
+          <button type="button" onClick={() => navigate("ke-toan-don-mua-hang", { focusRequestCode: "PMH-9", openDonMuaId: 9 })}>
+            probe-tin-ke-toan
+          </button>
         </div>
       );
     },
   };
 });
+
+vi.mock("../pages/mua-hang/phieu-mua-hang/PurchaseRequestsPage", () => ({
+  PurchaseRequestsPage: (p: { openDonMuaId?: number | null; navSeq?: number }) => (
+    <div data-testid="probe-mua-hang" data-don={String(p.openDonMuaId)} data-seq={String(p.navSeq)} />
+  ),
+}));
 
 vi.mock("../pages/nhan-su-luong/luong", () => ({ LuongPage: () => <div data-testid="probe-luong" /> }));
 
@@ -485,5 +497,25 @@ describe("AppShell · tin nổi chỉ tới người xem được màn", () => {
     await act(async () => { await Promise.resolve(); });
     act(() => kenh.phat!({ type: "ke_hoach_vat_tu_thay_doi" } as import("../api/client").QuoteEvent));
     expect(screen.queryAllByText("Kế hoạch vật tư vừa cập nhật.")).toHaveLength(so);
+  });
+});
+
+describe("AppShell · mở đơn mua từ Công việc, Hộp thư, chuông", () => {
+  it("người có màn Mua hàng: màn đó nhận mã đơn và lượt bấm", async () => {
+    window.location.hash = "";
+    stubApi({ modules: ["self_service", "thu_mua"] });
+    ve();
+    fireEvent.click(await screen.findByRole("button", { name: "probe-mo-don-mua" }));
+    const probe = await screen.findByTestId("probe-mua-hang");
+    expect(probe.dataset.don).toBe("9");
+    expect(Number(probe.dataset.seq)).toBeGreaterThan(0);
+  });
+
+  it("tin kênh Kế toán đi qua liên kết cũ vẫn mang mã đơn sang màn Mua hàng", async () => {
+    window.location.hash = "";
+    stubApi({ modules: ["self_service", "thu_mua"] });
+    ve();
+    fireEvent.click(await screen.findByRole("button", { name: "probe-tin-ke-toan" }));
+    expect((await screen.findByTestId("probe-mua-hang")).dataset.don).toBe("9");
   });
 });

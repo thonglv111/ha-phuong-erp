@@ -163,6 +163,7 @@ function fmtDate(v: string | null): string {
 export function BaoGiaPage({
   openQuoteId = null,
   moQuyTrinh = false,
+  navSeq,
   navigate,
   eventTick = 0,
   loai,
@@ -170,6 +171,8 @@ export function BaoGiaPage({
   openQuoteId?: number | null;
   /** Tới từ "Xem quy trình": báo giá `openQuoteId` mở thẳng tab Quy trình. */
   moQuyTrinh?: boolean;
+  /** Đổi theo mỗi lượt điều hướng: bấm lại cùng một báo giá vẫn mở. */
+  navSeq?: number;
   navigate?: (id: string, params?: any) => void;
   /** Màn Báo giá thương mại (In Hà Phương, docs/design-ha-phuong-30-11-2026.md phần 3) dùng lại danh
    *  sách này với `loai="thuong_mai"`; vắng = báo giá in ấn. Bản cài tắt phân hệ thương mại thì bỏ qua. */
@@ -222,7 +225,7 @@ export function BaoGiaPage({
   // Đi từ màn khác tới (phiếu tính giá, CRM, nhật ký): mở thẳng chi tiết.
   useEffect(() => {
     if (openQuoteId != null) setOpenId(openQuoteId);
-  }, [openQuoteId]);
+  }, [openQuoteId, navSeq]);
 
   const load = useCallback(() => {
     // Đang mở chi tiết thì danh sách không hiện — khỏi tải; đóng chi tiết là tải lại.

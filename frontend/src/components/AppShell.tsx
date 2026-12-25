@@ -1425,7 +1425,7 @@ export function AppShell() {
     // Màn "Đơn mua hàng" của Kế toán đã gỡ (25/12/2026): dấu trang, tin cũ trong Hộp thư và chuông còn
     // trỏ tới thì mở đúng đơn (chỉ xem) hoặc đưa về màn đang dùng được.
     if (baseId === "ke-toan-don-mua-hang") {
-      return <LienKetDonMuaCu code={navParams?.focusRequestCode ?? null} coQuyen={readable ?? new Set()} navigate={navigate} />;
+      return <LienKetDonMuaCu code={navParams?.focusRequestCode ?? null} openDonMuaId={navParams?.openDonMuaId} coQuyen={readable ?? new Set()} navigate={navigate} />;
     }
     chiXemRef.current = !allowed;
     if (!allowed) {
@@ -1620,6 +1620,7 @@ export function AppShell() {
           <BaoGiaPage
             openQuoteId={navParams?.openQuoteId ?? null}
             moQuyTrinh={navParams?.quyTrinh}
+            navSeq={navParams?.navSeq}
             navigate={navigate}
             eventTick={tickCua("ban_hang")}
           />
@@ -1633,6 +1634,7 @@ export function AppShell() {
             loai="thuong_mai"
             openQuoteId={navParams?.openQuoteId ?? null}
             moQuyTrinh={navParams?.quyTrinh}
+            navSeq={navParams?.navSeq}
             navigate={navigate}
             eventTick={tickCua("ban_hang")}
           />
@@ -1648,6 +1650,7 @@ export function AppShell() {
             loai={baseId === "don-hang-thuong-mai" ? "thuong_mai" : "san_xuat"}
             navigate={navigate}
             openOrderId={navParams?.openOrderId ?? null}
+            navSeq={navParams?.navSeq}
             taoTuBaoGia={navParams?.taoTuBaoGia ?? null}
             viecId={navParams?.workItem ?? null}
             eventTick={tickCua("ban_hang", "san_xuat", "kho", "giao_hang")}
@@ -1759,6 +1762,8 @@ export function AppShell() {
             navigate={navigate}
             eventTick={tickCua("mua_ke_toan")}
             focusRequestCode={navParams?.focusRequestCode ?? null}
+            openDonMuaId={navParams?.openDonMuaId ?? null}
+            navSeq={navParams?.navSeq}
             lapDonTuYeuCau={navParams?.lapDonTuYeuCau ?? false}
             viecId={navParams?.workItem ?? null}
             onDataRefreshed={markThuMuaNotificationsRead}

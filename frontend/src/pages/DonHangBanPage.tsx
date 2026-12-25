@@ -151,6 +151,8 @@ function RowFlags({ o }: { o: OrderRow }) {
 interface Props {
   navigate?: (id: string, params?: Record<string, unknown>) => void;
   openOrderId?: number | null;   // deep-link từ Báo giá ("Xem đơn") → mở drawer đơn vừa tạo
+  /** Đổi theo mỗi lượt điều hướng: bấm lại cùng một đơn vẫn mở. */
+  navSeq?: number;
   /** Tick nhóm bán hàng + sản xuất + kho + giao hàng (kênh SSE chung của AppShell) — drawer đơn nạp
    *  lại tiến độ. Trước 28/09/2026 drawer tự mở kênh SSE riêng. */
   eventTick?: number;
@@ -163,7 +165,7 @@ interface Props {
   viecId?: number | null;
 }
 
-export function DonHangBanPage({ navigate, openOrderId, eventTick, loai, taoTuBaoGia, viecId }: Props) {
+export function DonHangBanPage({ navigate, openOrderId, navSeq, eventTick, loai, taoTuBaoGia, viecId }: Props) {
   const { token, user } = useAuth();
   const can = useCan();
   const tat = useTat();
@@ -290,7 +292,7 @@ export function DonHangBanPage({ navigate, openOrderId, eventTick, loai, taoTuBa
   useEffect(() => {
     if (token && openOrderId) openDetail(openOrderId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, openOrderId]);
+  }, [token, openOrderId, navSeq]);
 
   // Làm việc được giao: đơn đang dở của báo giá thì mở lại, chưa có thì lập (đơn nháp điền sẵn từ báo giá).
   // Ref chặn lập hai lần; tải lại trang thì đơn nháp đã có nên chỉ mở.
