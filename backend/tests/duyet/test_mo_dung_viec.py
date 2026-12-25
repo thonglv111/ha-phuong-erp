@@ -90,22 +90,6 @@ def test_chuong_gop_tin_giong_nhau_nhu_hop_thu(w):
     assert _chuong(w, w.h_a)["chua_xem"] == _dem(w, w.h_a)["total"] == 1
 
 
-def test_chuong_gop_tin_giong_nhau_nhu_hop_thu(w):
-    for _ in range(3):
-        _tin(w.a, loai="kho_moi", kenh="kho")
-    _tin(w.a, loai="duyet_ket_qua_tra", ma="Chứng từ thử CT5")
-
-    chuong, hop = _chuong(w, w.h_a), _xem(w, w.h_a)["items"]
-    assert sorted((d["cau"], d["so_lan"], d["chua_xem"]) for d in chuong["dong"]) == sorted(
-        (d["title"], d["count"], d["unread"]) for d in hop)
-    assert [d["so_lan"] for d in chuong["dong"] if d["dich"]["kenh"] == "kho"] == [3]
-    assert chuong["chua_xem"] == _dem(w, w.h_a)["total"] == 2
-
-    [kho] = [d for d in chuong["dong"] if d["dich"]["kenh"] == "kho"]
-    _gui_len(w, w.h_a, "/da-doc", {"ids": kho["ma_tin"]})
-    assert _chuong(w, w.h_a)["chua_xem"] == _dem(w, w.h_a)["total"] == 1
-
-
 def test_loc_viec_duoc_giao_chi_con_tin_ve_viec(w):
     _tin(w.a, loai="phan_viec_giao", kenh="phan_viec", ma="Lập báo giá TG-1#7")
     _tin(w.a, loai="kho_moi", kenh="kho")
