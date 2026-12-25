@@ -58,10 +58,12 @@ describe("Tổng báo giá", () => {
 });
 
 const get = vi.fn();
+const authed = vi.fn((_duong: string) => Promise.reject(new Error("không mock")));
 vi.mock("../auth/useAuth", () => ({ useAuth: () => ({ token: "t" }) }));
 vi.mock("../auth/permissions", () => ({ useCan: () => () => false, useTat: () => () => false }));
 vi.mock("../api/client", async (goc) => ({
   ...(await goc<typeof import("../api/client")>()),
+  authed: (duong: string) => authed(duong),
   api: {
     quotations: {
       get: (...a: unknown[]) => get(...a),
@@ -112,6 +114,25 @@ describe("Chi tiết báo giá: lượt nạp về muộn không đè lượt m�
     traLuotDau({ ...chiTiet("draft"), code: "BG26-CU" });
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryAllByText(/BG26-CU/)).toHaveLength(0);
+  });
+});
+
+describe("Nút Rút lại", () => {
+  // Tin lượt duyệt về trước lượt nạp báo giá: đầu ngăn từng có cả "Rút lại" lẫn "Gửi duyệt".
+  it("chưa hiện khi báo giá trên màn còn là Nháp", async () => {
+    get.mockReset();
+    get.mockResolvedValue(chiTiet("draft"));
+    authed.mockImplementation((duong: string) => (duong.endsWith("/summary")
+      ? Promise.resolve({ taskId: null, canWithdraw: true }) : Promise.reject(new Error("không mock"))) as Promise<never>);
+    const p = { quotationId: 7, statuses: [], onClose: () => {}, onChanged: () => {} };
+    const { rerender } = render(<QuotationDetailView {...p} eventTick={0} />);
+    await screen.findAllByText(/BG26-0013/);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByRole("button", { name: "Rút lại" })).toBeNull();
+
+    get.mockResolvedValue(chiTiet("pending_approval"));
+    rerender(<QuotationDetailView {...p} eventTick={1} />);
+    expect(await screen.findByRole("button", { name: "Rút lại" })).toBeTruthy();
   });
 });
 

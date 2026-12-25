@@ -70,7 +70,10 @@ export function DaiGuiDuyet({ xemTruoc, gui }: {
   const cot = duyet ? cacCot(duyet.graph, duyet.route, cacOXemTruoc(xemTruoc), xemTruoc.fieldInfo ?? []) : [];
   const nhanh = nhanhTruocBuoc(cot);
   const hoi = buoc.map((b) => ({ b, ...nguoiDuocHoi(b) }));
-  const cau = hoi.length && !xemTruoc.blocked ? `Gửi ${hoi.map((x) => x.ten).join(" rồi ")}` : "";
+  // Một câu cho điện thoại: bước có nhiều người thì nói đủ, như dòng "Hoặc / Cùng N người" ở máy tính.
+  const kemNguoi = (them: string[]) =>
+    them.filter((t) => /^(Hoặc|Cùng) \d/.test(t)).map((t) => ` ${t[0]!.toLocaleLowerCase("vi-VN")}${t.slice(1)}`).join("");
+  const cau = hoi.length && !xemTruoc.blocked ? `Gửi ${hoi.map((x) => x.ten + kemNguoi(x.them)).join(" rồi ")}` : "";
 
   return (
     <div className={`dy-gui${xemTruoc.blocked ? " is-chan" : ""}`}>

@@ -1478,7 +1478,8 @@ export function QuotationDetailView({
           </div>
         </div>
         <div className="acts">
-          {duyet.coNut && viewingLatest && <NutDuyetChungTu duyet={duyet} />}
+          {/* Tin lượt duyệt về trước lượt nạp báo giá: còn Nháp thì chưa vẽ, kẻo "Rút lại" đứng cạnh "Gửi duyệt". */}
+          {duyet.coNut && viewingLatest && d.status !== "draft" && <NutDuyetChungTu duyet={duyet} />}
           {/* Bản Sao Việt Nhật: chỉ báo giá đã qua bước duyệt mới in được (máy chủ cũng chặn /pdf). */}
           {d.duoc_in !== false && (
             <Button variant="secondary" onClick={() => setShowPrint(true)}><Printer size={15} /> Xem bản in</Button>

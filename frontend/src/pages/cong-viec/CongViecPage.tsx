@@ -60,7 +60,7 @@ type Cot = CotLuoi & { w?: number; so?: boolean; sap?: string };
 const COT: Record<CheDoDuyet, Cot[]> = {
   waiting: [
     { key: "chungTu", label: "Chứng từ", coDinh: true, sap: "number" },
-    { key: "tien", label: "Tổng tiền", w: 116, so: true },
+    { key: "tien", label: "Tổng tiền", w: 144, so: true },
     { key: "nguoiGui", label: "Người gửi", w: 190, sap: "sender" },
     { key: "duong", label: "Đi qua ai", w: 256 },
     { key: "tuoi", label: "Đã chờ", w: 104, sap: "time" },
@@ -68,14 +68,14 @@ const COT: Record<CheDoDuyet, Cot[]> = {
   ],
   sent: [
     { key: "chungTu", label: "Chứng từ", coDinh: true, sap: "number" },
-    { key: "tien", label: "Tổng tiền", w: 116, so: true },
+    { key: "tien", label: "Tổng tiền", w: 144, so: true },
     { key: "duong", label: "Đi qua ai", w: 280 },
     { key: "tuoi", label: "Gửi lúc", w: 108, sap: "time" },
     { key: "tinhTrang", label: "Tình trạng", w: 120 },
   ],
   handled: [
     { key: "chungTu", label: "Chứng từ", coDinh: true, sap: "number" },
-    { key: "tien", label: "Tổng tiền", w: 116, so: true },
+    { key: "tien", label: "Tổng tiền", w: 144, so: true },
     { key: "nguoiGui", label: "Người gửi", w: 190, sap: "sender" },
     { key: "duong", label: "Đi qua ai", w: 280 },
     { key: "tuoi", label: "Xong lúc", w: 108, sap: "time" },
@@ -83,9 +83,10 @@ const COT: Record<CheDoDuyet, Cot[]> = {
   ],
 };
 
-/** Màn hẹp hơn 1200px: thu cột để không phải cuộn ngang mới thấy nút Duyệt; chữ thừa cắt đuôi. */
-const RONG_HEP: Record<string, number> = { tien: 112, nguoiGui: 174, duong: 200, tuoi: 100, quyet: 144, tinhTrang: 120 };
-const MQ_HEP = "(max-width: 1199px)";
+/** Màn hẹp hơn 1366px: thu cột để không phải cuộn ngang mới thấy nút Duyệt; chữ thừa cắt đuôi, riêng tiền thì không
+ *  (cột tiền đủ cho 99.999.999.999 đ). */
+const RONG_HEP: Record<string, number> = { tien: 144, nguoiGui: 174, duong: 200, tuoi: 100, quyet: 144, tinhTrang: 120 };
+const MQ_HEP = "(max-width: 1365px)";
 
 function useManHep(): boolean {
   return useSyncExternalStore(
