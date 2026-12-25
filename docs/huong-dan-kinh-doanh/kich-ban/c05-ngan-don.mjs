@@ -3,7 +3,7 @@
 //   kd-30, kd-32, kd-33 bằng tài khoản sale phụ trách khách; kd-50 bằng tài khoản Trợ lý kinh doanh (Xem đơn, ô Xuất hàng).
 // Chạy: node ../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs c05-ngan-don.mjs ../hinh
 // Chỉ MỞ và XEM. Biến môi trường (bỏ trống thì không chụp ảnh đó):
-//   DON_NHAP đơn nháp thiếu số PO và ngày giao, DON_COC đơn chờ cọc,
+//   DON_NHAP đơn nháp chưa có ngày giao (số PO không bắt buộc từ 25/12/2026), DON_COC đơn chờ cọc,
 //   (hai ảnh đầu khung 1240, hai ảnh sau có bảng rộng nên khung 1440: chạy hai lượt)
 //   DON_SX đơn có lệnh chưa xuống xưởng, DON_GIAO đơn đã xuất một phần.
 const { DON_NHAP, DON_COC, DON_SX, DON_GIAO } = process.env;
@@ -13,13 +13,6 @@ export default async ({ page, chup, khoanh, mo }) => {
   page.setDefaultTimeout(10000);
   const chu = (t) => page.getByText(t).first();
   const chang = (t) => page.locator(".dhb__path [role=tab]").filter({ hasText: t });
-  const hop = (b) => ({ first: () => ({ boundingBox: async () => b }) });
-  const gop = async (...ds) => {
-    const bs = [];
-    for (const d of ds) bs.push(await d.boundingBox());
-    const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y));
-    return hop({ x, y, width: Math.max(...bs.map((b) => b.x + b.width)) - x, height: Math.max(...bs.map((b) => b.y + b.height)) - y });
-  };
   const thanhChang = page.locator(".dhb__path");
   const moDon = async (ma) => {
     await mo("don-hang-ban");
@@ -45,7 +38,7 @@ export default async ({ page, chup, khoanh, mo }) => {
     await khoanh([
       { loc: page.getByRole("button", { name: "Sửa", exact: true }) },
       { loc: thanhChang },
-      { loc: await gop(chu("Thiếu số PO khách"), chu("Thiếu ngày giao cam kết")), pad: 6 },
+      { loc: chu("Thiếu ngày giao cam kết"), pad: 6 },
       { loc: page.getByRole("button", { name: "Chốt đơn" }).last() },
     ]);
     await cat("kd-30-dh-nhap", 590);

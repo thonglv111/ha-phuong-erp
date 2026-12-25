@@ -275,9 +275,7 @@ class OrderService:
                 blockers.append("Báo giá đã hết hạn — cần báo giá lại")
         # (b) CỌC KHÔNG còn là cổng chốt — Chốt = chốt THÔNG TIN; thu tiền cọc là bước SAU chốt
         # (kế toán thu → Sales "Chuyển xuống SX"). Chỉ cần đủ THÔNG TIN dưới đây để chốt.
-        # (c) đủ PO + ngày giao
-        if not order.customer_po_no:
-            blockers.append("Thiếu số PO khách")
+        # (c) ngày giao. Số PO khách không bắt buộc (chủ dự án 25/12/2026): nhiều khách không có PO.
         if not order.delivery_committed_date:
             blockers.append("Thiếu ngày giao cam kết")
         # còn dòng chưa định giá → tổng/cọc bị thiếu, chặn chốt
