@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from ....db import nho_trong_luot_doc
 from ....doi_tuong_nhan import MAN_KHVT, MAN_MUA_KE_TOAN, MAN_THEO_LENH, hop
 from ....models.purchase import (
     PR_DRAFT,
@@ -166,7 +167,8 @@ class DonMuaHang(LoaiDuyet):
         return {i: self.doc(db, r) for i, r in objs.items()}
 
     def dong(self, db, obj):
-        ten_dv = DonViDoRepository(db).ten_theo_ma()
+        # Tóm tắt nhiều đơn trong một lượt đọc chỉ tra danh mục đơn vị một lần.
+        ten_dv = nho_trong_luot_doc(db, ("ten_don_vi",), lambda: DonViDoRepository(db).ten_theo_ma())
         return [{"id": str(d.id), "ten": d.item_name, "so_luong": float(d.quantity),
                  "don_vi": nhan_don_vi(ten_dv, d.unit),
                  "don_gia": int(d.expected_unit_price or 0), "thanh_tien": _tien_dong(d)} for d in obj.lines]

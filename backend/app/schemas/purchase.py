@@ -780,6 +780,8 @@ class PurchaseRequestOut(BaseModel):
     content: str | None = None
     reject_reason: str | None = None
     status_history: list[StatusHistoryOut] = Field(default_factory=list)
+    # Trạng thái "rejected" vì người duyệt TỪ CHỐI (không phải trả lại để sửa).
+    bi_tu_choi: bool = False
     # Timeline này gồm đổi trạng thái VÀ các lần ghi/sửa/xóa đợt giao.
     activity_history: list[PurchaseActivityOut] = Field(default_factory=list)
     contract_number: str | None = None

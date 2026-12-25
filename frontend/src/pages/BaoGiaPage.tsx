@@ -613,7 +613,7 @@ function OBaoGia({
         r.status === "sent" && r.sent_at ? Math.floor((Date.now() - new Date(r.sent_at).getTime()) / 86_400_000) : null;
       return (
         <td title={sentDays != null && sentDays >= 0 ? `Đã gửi ${sentDays} ngày chưa có phản hồi` : undefined}>
-          <ChipTT mau={r.bi_tra_lai ? "do" : MAU_TRANG_THAI[r.status] ?? "slate"}>{r.bi_tra_lai ? "Bị trả lại" : labelOf(statuses, r.status)}</ChipTT>
+          <ChipTT mau={r.bi_tra_lai ? "do" : MAU_TRANG_THAI[r.status] ?? "slate"}>{r.bi_tra_lai ? "Bị trả lại" : r.bi_tu_choi ? "Bị từ chối" : labelOf(statuses, r.status)}</ChipTT>
           {sentDays != null && sentDays > 0 ? (
             <span className={`lds-u${sentDays >= 7 ? " lds-do" : ""}`}>{sentDays} ngày</span>
           ) : null}
@@ -700,12 +700,12 @@ const BADGE_TRANG_THAI: Record<string, string> = {
 function statusBadgeVariant(status: string): string {
   return BADGE_TRANG_THAI[status] ?? "tt-slate";
 }
-export function StatusPill({ status, statuses, biTra }: { status: string; statuses: EnumOption[]; biTra?: boolean }) {
+export function StatusPill({ status, statuses, biTra, tuChoi }: { status: string; statuses: EnumOption[]; biTra?: boolean; tuChoi?: boolean }) {
   // Bị trả lại: trạng thái vẫn là nháp, chỉ nhãn đổi cho tới khi trình lại.
   return (
     <span className={`badge ${biTra ? "tt-do" : statusBadgeVariant(status)}`}>
       <span className="d" />
-      {biTra ? "Bị trả lại" : labelOf(statuses, status)}
+      {biTra ? "Bị trả lại" : tuChoi ? "Bị từ chối" : labelOf(statuses, status)}
     </span>
   );
 }
@@ -1457,7 +1457,7 @@ export function QuotationDetailView({
             <span className="ver">v{d.version}</span>
             {d.status === "pending_approval" && duyet.chip
               ? <ChipDuyet duyet={duyet} />
-              : <StatusPill status={d.status} statuses={statuses} biTra={d.bi_tra_lai} />}
+              : <StatusPill status={d.status} statuses={statuses} biTra={d.bi_tra_lai} tuChoi={d.bi_tu_choi} />}
           </div>
           {/* Khách đã có ở dải ngay dưới — dòng phụ chỉ còn tên hàng + NV phụ trách. */}
           <div className="subline">

@@ -1067,8 +1067,13 @@ class QuotationService:
 
     def bi_tra_lai(self, quotes: list[Quote]) -> set[int]:
         """Báo giá đang nháp vì người duyệt trả lại: một câu cho cả trang."""
-        return may.bi_tra_ve(self.quotations.db, LOAI_DUYET,
-                             [q.id for q in quotes if q.status == STATUS_DRAFT])
+        return may.co_ket_cuc(self.quotations.db, LOAI_DUYET,
+                              [q.id for q in quotes if q.status == STATUS_DRAFT], "returned")
+
+    def bi_tu_choi(self, quotes: list[Quote]) -> set[int]:
+        """Báo giá "Từ chối" do người duyệt. Khách từ chối thì lượt duyệt gần nhất là đã duyệt."""
+        return may.co_ket_cuc(self.quotations.db, LOAI_DUYET,
+                              [q.id for q in quotes if q.status == STATUS_REJECTED], "rejected")
 
     def ket_duyet(self, quote: Quote) -> bool:
         """Chờ duyệt mà không có lượt duyệt nào (chờ từ trước khi có luồng và không mở được lượt)."""

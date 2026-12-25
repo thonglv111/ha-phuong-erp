@@ -13,7 +13,10 @@ from app.models.duyet import DuyetLuot, DuyetViec
 from app.models.quotation import Quote, QuoteApproval
 from app.models.purchase import PurchaseRequest
 from app.models.role import SCOPE_ALL
+from app.models.user import User
+from app.repositories.rbac_repo import RoleRepository
 from app.services.duyet import dang_ky
+from app.services.quyen_loai_chung_tu import module_cua_bao_gia_id
 from tests.che_do_cu import dung_lai_luong
 from tests.test_payables_api import _ve_hang
 from tests.test_purchases_api import _create_purchase_request, _nguoi_duyet_token, _supplier
@@ -414,8 +417,20 @@ def test_nguoi_lap_nhan_dung_mot_tin_ket_qua(client, admin, sep, khoa, tao, gui,
         assert [n.channel for n in moi] == ["duyet"], [(n.channel, n.event_type) for n in moi]
 
 
+def test_dong_don_mua_chi_doc_danh_muc_don_vi_mot_lan(client, admin):
+    ids = [_don(client, admin)["id"] for _ in range(3)]
+    loai = dang_ky.lay("don_mua_hang")
+    with SessionLocal() as db:
+        db.info["chi_doc"] = True  # như một lượt GET (Công việc, Hộp thư)
+        don = [db.get(PurchaseRequest, i) for i in ids]
+        for d in don:
+            assert d.lines  # nạp dòng trước, chỉ đếm phần tra đơn vị
+        assert _dem_cau(lambda: [loai.dong(db, d) for d in don]) == 1
+
+
 def test_bao_gia_thuong_mai_khong_co_quyen_gia_von_thi_khong_thay_lai(client, admin):
     # Người duyệt có ô Xem báo giá in ấn (thấy lãi ở in ấn), không có ô giá vốn của hàng thương mại.
+    # Người KHÔNG có ô Xem nào thì từ D3 không thấy lãi (test_nguoi_giu_viec), kể cả báo giá in ấn.
     uid = tao_nguoi("sep_in", {"bao_gia": {"can_read": True, "scope": "own"}})
     h = dang_nhap(client, "sep_in")
     _dat_luong(client, admin, "bao_gia",
@@ -438,3 +453,10 @@ def test_bao_gia_thuong_mai_khong_co_quyen_gia_von_thi_khong_thay_lai(client, ad
     su_that, truong, gia_tri = xem()
     assert "Lãi trên giá vốn" not in su_that and "Đặc thù" not in su_that
     assert not {"lai_tren_von", "duoi_von"} & truong and "lai_tren_von" not in gia_tri
+    # Cấp ô Xem giá vốn (đúng ô của báo giá này theo bản cài): thấy lại đủ.
+    with SessionLocal() as db:
+        vai = db.get(User, uid).role_id
+        RoleRepository(db).set_permission(role_id=vai, module_key=module_cua_bao_gia_id(db, q["id"]),
+                                          can_read=True, scope="own", can_view_cost=True)
+    _su_that, truong, gia_tri = xem()  # tóm tắt không có dòng lãi vì báo giá thử không có giá nhập bình quân
+    assert "lai_tren_von" in truong and "lai_tren_von" in gia_tri

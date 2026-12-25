@@ -5041,6 +5041,8 @@ export interface QuotationRow {
   code: string;
   /** Nháp vì người duyệt trả lại, chưa trình lại. */
   bi_tra_lai?: boolean;
+  /** "Từ chối" do người duyệt, không phải khách từ chối. */
+  bi_tu_choi?: boolean;
   version: number;
   customer_id: number | null;
   customer_name: string | null;
@@ -5188,6 +5190,7 @@ export interface QuotationDetail {
   id: number;
   code: string;
   bi_tra_lai?: boolean;
+  bi_tu_choi?: boolean;
   version: number;
   customer_id: number | null;
   customer: CustomerDisplay | null;
@@ -9147,6 +9150,8 @@ export interface SupplierCredit {
 
 export interface PurchaseRequestRow {
   id: number;
+  /** Trạng thái "rejected" vì người duyệt từ chối (không phải trả lại để sửa). */
+  bi_tu_choi?: boolean;
   code: string;
   status: PurchaseRequestStatus;
   /** Chờ duyệt mà không có lượt duyệt nào chạy: không ai quyết được, người lập rút về nháp. */

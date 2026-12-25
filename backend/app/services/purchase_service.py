@@ -4553,6 +4553,8 @@ class PurchaseService:
             "nhap": nhap,
             "ket_duyet": may.khong_co_luot(
                 self.requests.db, LOAI_DUYET, [r.id for r in rows if r.status == PR_PENDING]),
+            "tu_choi": may.co_ket_cuc(
+                self.requests.db, LOAI_DUYET, [r.id for r in rows if r.status == PR_REJECTED], "rejected"),
             "mua_cho": nap_mua_cho(
                 self.requests.db, [l.department_request_line_id for r in rows for l in r.lines]
             ),
@@ -4823,6 +4825,9 @@ class PurchaseService:
             "ket_duyet": row.status == PR_PENDING and row.id in (
                 nap["ket_duyet"] if nap is not None and "ket_duyet" in nap
                 else may.khong_co_luot(self.requests.db, LOAI_DUYET, [row.id])),
+            "bi_tu_choi": row.status == PR_REJECTED and row.id in (
+                nap["tu_choi"] if nap is not None and "tu_choi" in nap
+                else may.co_ket_cuc(self.requests.db, LOAI_DUYET, [row.id], "rejected")),
             "supplier_id": row.supplier_id,
             "supplier_name": row.supplier.name if row.supplier else None,
             "purpose": row.purpose,

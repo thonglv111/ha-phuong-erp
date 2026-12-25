@@ -212,8 +212,8 @@ export function NganDonMua({
           <div style={{ display: "block", width: "100%" }}>
             {nd && <div className="mh-mo" style={{ marginBottom: 8 }}>{nd}</div>}
             {huy && row.reject_reason && !daNoiTra && (
-              <div className="mh-canh" style={{ marginBottom: 8 }}>
-                <span className="mh-canh__nhan">{row.status === "cancelled" ? "Lý do hủy" : "Lý do trả lại"}</span>
+              <div className="mh-canh" style={{ marginBottom: 12 }}>
+                <span className="mh-canh__nhan">{row.status === "cancelled" ? "Lý do hủy" : row.bi_tu_choi ? "Lý do từ chối" : "Lý do trả lại"}</span>
                 <span>{row.reject_reason}</span>
               </div>
             )}
@@ -531,11 +531,11 @@ function CotPhai({
         {huy && moc && (
           <>
             <div className="mh-r">
-              <span>{row.status === "cancelled" ? "Hủy bởi" : "Trả lại bởi"}</span>
+              <span>{row.status === "cancelled" ? "Hủy bởi" : row.bi_tu_choi ? "Từ chối bởi" : "Trả lại bởi"}</span>
               <span>{moc.actor_name || <span className="mh-mo3">Không rõ</span>}</span>
             </div>
             <div className="mh-r">
-              <span>{row.status === "cancelled" ? "Hủy lúc" : "Trả lại lúc"}</span>
+              <span>{row.status === "cancelled" ? "Hủy lúc" : row.bi_tu_choi ? "Từ chối lúc" : "Trả lại lúc"}</span>
               <span>{fmtDateTimePhut(moc.created_at)}</span>
             </div>
           </>
@@ -1090,6 +1090,11 @@ function TabChungTu({
 
 function TabLichSu({ row }: { row: PurchaseRequestRow }) {
   const ten = (s: string | null) => (s ? TT_DON[s as keyof typeof TT_DON]?.label ?? s : "");
+  // Chỉ biết lần quyết gần nhất là từ chối, nên chỉ dòng đổi sang "rejected" mới nhất đổi chữ.
+  const lanTuChoi = row.bi_tu_choi
+    ? row.activity_history.filter((a) => a.event_type === "status" && a.to_status === "rejected")
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))[0]?.id
+    : undefined;
   return (
     <div className="lds-bang">
       <table className="lds-g">
@@ -1106,9 +1111,10 @@ function TabLichSu({ row }: { row: PurchaseRequestRow }) {
             <tr><td colSpan={3} className="lds-trong">Chưa ghi nhận hoạt động nào của đơn.</td></tr>
           )}
           {row.activity_history.map((a) => {
+            const toi = a.id === lanTuChoi ? "Bị từ chối" : ten(a.to_status);
             const viec =
               a.event_type === "status"
-                ? a.from_status ? `${ten(a.from_status)} sang ${ten(a.to_status)}` : `Lập đơn, ${ten(a.to_status)}`
+                ? a.from_status ? `${ten(a.from_status)} sang ${toi}` : `Lập đơn, ${toi}`
                 : a.title;
             const them = [a.detail, a.reason ? `Lý do: ${a.reason}` : null].filter(Boolean).join(". ");
             return (

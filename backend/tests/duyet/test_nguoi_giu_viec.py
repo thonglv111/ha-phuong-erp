@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from app.services.duyet import luong_ban_dau
 from tests.duyet.test_bao_gia_don_mua import (  # noqa: F401 (fixture)
     _bg, _dat_luong, _dm, _don, _so_do, _tr, _viec, admin, sep)
@@ -101,3 +103,27 @@ def test_bao_gia_bi_tra_lai_ghi_toi_khi_trinh_lai(client, admin, sep):
     r = client.post(f"/api/duyet/documents/bao_gia/{q['id']}/withdraw", headers=admin)
     assert r.status_code == 200, r.text
     assert bi_tra() == (False, False)
+
+
+@pytest.mark.parametrize("tra_ve,tu_choi", [("end", True), ("submitter", False)])
+def test_don_mua_va_bao_gia_ghi_dung_tu_choi_hay_tra_lai(client, admin, sep, tra_ve, tu_choi):
+    uid, h = sep
+    for loai in ("don_mua_hang", "bao_gia"):
+        _dat_luong(client, admin, loai, _so_do(uid, tra_ve=tra_ve))
+    d, q = _don(client, admin), _bg(client, admin)
+
+    def quyet(gui):
+        assert gui().status_code == 200
+        r = client.post(f"/api/duyet/tasks/{_viec(client, h)}/reject", json={"reason": "giá cao"}, headers=h)
+        assert r.status_code == 200, r.text
+
+    def doc(goc, i):
+        chi_tiet = client.get(f"{goc}/{i}", headers=admin).json()
+        dong = next(x for x in client.get(goc, headers=admin).json()["items"] if x["id"] == i)
+        return chi_tiet["status"], chi_tiet["bi_tu_choi"], dong["bi_tu_choi"]
+
+    quyet(lambda: _dm(client, admin, d, "submit"))
+    assert doc("/api/purchase-requests", d["id"]) == ("rejected", tu_choi, tu_choi)
+    quyet(lambda: _tr(client, admin, q, "pending_approval"))
+    assert doc("/api/quotations", q["id"]) == ("rejected" if tu_choi else "draft", tu_choi, tu_choi)
+

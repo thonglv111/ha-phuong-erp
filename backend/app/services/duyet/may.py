@@ -696,9 +696,10 @@ def so_viec_cho_toi(db: Session, loai: str, user_id: int) -> int:
     return DuyetRepository(db).dem_viec_cho(user_id, [loai], _bay_gio())[0]
 
 
-def bi_tra_ve(db: Session, loai: str, ids: list[int]) -> set[int]:
-    """Trong `ids`, chứng từ mà lần gửi gần nhất bị người duyệt trả lại (rút lại không tính)."""
-    return {i for i, x in DuyetRepository(db).luot_moi_nhat(loai, ids).items() if x.trang_thai == "returned"}
+def co_ket_cuc(db: Session, loai: str, ids: list[int], ket_cuc: str) -> set[int]:
+    """Trong `ids`, chứng từ mà lần gửi gần nhất kết thúc bằng `ket_cuc`: "returned" (trả lại) hay
+    "rejected" (từ chối). Người gửi tự rút không tính là cả hai."""
+    return {i for i, x in DuyetRepository(db).luot_moi_nhat(loai, ids).items() if x.trang_thai == ket_cuc}
 
 
 def khong_co_luot(db: Session, loai: str, ids: list[int]) -> set[int]:

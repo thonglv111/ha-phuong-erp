@@ -56,9 +56,14 @@ export function nacKhoDon(row: Pick<PurchaseRequestRow, "status" | "deliveries">
 }
 
 /** Nhãn HÀNG của đơn — đã về đủ thì nói nấc kho, còn lại theo `TT_DON`. */
-export function nhanHangDon(row: Pick<PurchaseRequestRow, "status" | "deliveries">): Nhan {
+export function nhanTrangThaiDon(row: Pick<PurchaseRequestRow, "status" | "bi_tu_choi">): Nhan {
+  // Người duyệt từ chối và trả lại cùng là trạng thái "rejected", chỉ khác chữ.
+  return row.status === "rejected" && row.bi_tu_choi ? { ...TT_DON.rejected, label: "Bị từ chối" } : TT_DON[row.status];
+}
+
+export function nhanHangDon(row: Pick<PurchaseRequestRow, "status" | "deliveries" | "bi_tu_choi">): Nhan {
   const nac = nacKhoDon(row);
-  return nac ? TT_KHO[nac] : TT_DON[row.status];
+  return nac ? TT_KHO[nac] : nhanTrangThaiDon(row);
 }
 
 /** Nhóm TIỀN của đơn — máy chủ xếp (`nhom_tien`), tách khỏi trạng thái hàng. */

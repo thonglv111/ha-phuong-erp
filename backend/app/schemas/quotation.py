@@ -121,6 +121,8 @@ class QuotationRow(BaseModel):
     loai: str = "in_an"
     # Nháp vì người duyệt trả lại, chưa trình lại.
     bi_tra_lai: bool = False
+    # "Từ chối" do người duyệt (không phải khách từ chối).
+    bi_tu_choi: bool = False
 
 
 class QuotationListOut(BaseModel):
@@ -201,6 +203,8 @@ class QuotationDetailOut(BaseModel):
     id: int
     code: str  # maps to quote_number
     bi_tra_lai: bool = False
+    # "Từ chối" do người duyệt (không phải khách từ chối).
+    bi_tu_choi: bool = False
     version: int  # maps to current version_number
     customer_id: int | None
     customer: CustomerDisplayOut | None = None
