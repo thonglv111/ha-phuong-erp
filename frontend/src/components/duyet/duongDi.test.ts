@@ -338,8 +338,8 @@ describe("chữ trên mũi tên của nhánh", () => {
   const nut = (ten: string) => ({
     id: "c", kind: "condition" as const, join: "j", rule: { kind: "rules" as const },
     branches: [
-      { key: "ngan", next: "j", label: ten, when: [{ field: "days", op: "lte" as const, value: 5 }] },
-      { key: "dai", next: "s1", label: "Trên 5 ngày" },
+      { key: "ngan", next: "j", label: ten, active: true, when: [{ field: "days", op: "lte" as const, value: 5 }] },
+      { key: "dai", next: "s1", label: "Trên 5 ngày", active: true },
     ],
   });
 
