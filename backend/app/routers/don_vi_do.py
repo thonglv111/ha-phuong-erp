@@ -88,8 +88,8 @@ def _dung_cap_rows(_svc, caps: list) -> list[CapRowOut]:
 _doc_don_vi = require_quyen_to("read", 
     (MODULE, "read"), ("kho", "read"), ("thu_mua", "read"),
     ("tinh_gia_thanh", "read"), ("san_xuat", "read"),
-    # Kế toán > Đơn mua hàng đọc tên đơn vị cho cột Đặt — thiếu ô này thì hiện mã trần `to`.
-    ("ke_toan", "read"),
+    # Ngăn đơn mua mở từ Kế toán đọc tên đơn vị cho cột Đặt — thiếu ô này thì hiện mã trần `to`.
+    ("ke_toan", "read"), ("phieu_chi", "read"), ("cong_no_phai_tra", "read"),
     # Hóa đơn mua: ô ĐVT của dòng hàng trong form ghi (24/12/2026).
     ("hoa_don_mua", "read"),
     # Các màn danh mục có ô ĐVT trong form: Giấy · Vật tư khác · Công đoạn (đơn vị năng suất) ·

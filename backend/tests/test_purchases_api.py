@@ -1239,22 +1239,16 @@ def test_ke_toan_van_thay_HET_don_mua_hang(client, auth_headers):
     """⭐ Vế dễ vỡ nhất khi thêm lọc phạm vi.
 
     Kế toán KHÔNG có quyền `thu_mua` ⇒ nếu chỉ hỏi mỗi module đó thì `scope_for` trả None, bị co
-    về "của mình", và màn Đơn mua hàng thành RỖNG — kế toán không lập được phiếu chi cho ai. Đúng
-    cái bẫy đã sập với YCMH sáng nay; `PURCHASE_REQUEST_READER_MODULES` là chỗ chặn nó."""
+    về "của mình", và kế toán không đọc được đơn để lập phiếu chi cho ai.
+    `PURCHASE_REQUEST_READER_MODULES` là chỗ chặn nó."""
     kt_headers = {"Authorization": f"Bearer {_ke_toan_token()}"}
     supplier = _supplier(client, auth_headers, name="NCC Ke Toan Nhin")
     cua_admin = _create_purchase_request(client, auth_headers, supplier["id"])
-
-    # Còn NHÁP thì hộp thư kế toán KHÔNG được có (chủ 04/08/2026) — thu mua còn đang sửa.
-    ds = client.get("/api/accounting/inbox", headers=kt_headers)
-    assert ds.status_code == 200, ds.text
-    assert cua_admin["code"] not in {r["code"] for r in ds.json()["items"]}, (
-        "đơn nháp lọt vào hộp thư kế toán")
-
-    # Gửi duyệt xong thì phải thấy — đây mới là vế "kế toán thấy HẾT, không bị co phạm vi".
     assert client.post(f"/api/purchase-requests/{cua_admin['id']}/submit",
                        headers=auth_headers).status_code == 200
-    ds = client.get("/api/accounting/inbox", headers=kt_headers)
+
+    ds = client.get("/api/purchase-requests", headers=kt_headers)
+    assert ds.status_code == 200, ds.text
     assert cua_admin["code"] in {r["code"] for r in ds.json()["items"]}
     # Và đọc được chi tiết để lập phiếu chi.
     assert client.get(f"/api/purchase-requests/{cua_admin['id']}",

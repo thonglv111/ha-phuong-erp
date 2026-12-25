@@ -108,8 +108,8 @@ const AccountingReceivablesPage = lazy(() =>
   import("../pages/ke-toan/cong-no-phai-thu").then((m) => ({ default: m.AccountingReceivablesPage })));
 const BaoCaoKeToanPage = lazy(() => import("../pages/ke-toan/bao-cao").then((m) => ({ default: m.BaoCaoKeToanPage })));
 const BaoCaoThuChiPage = lazy(() => import("../pages/bao-cao-thu-chi").then((m) => ({ default: m.BaoCaoThuChiPage })));
-const AccountingPurchaseInboxPage = lazy(() =>
-  import("../pages/ke-toan/don-mua-hang").then((m) => ({ default: m.AccountingPurchaseInboxPage })));
+const LienKetDonMuaCu = lazy(() =>
+  import("../pages/mua-hang/don-mua-chung/XemDonMuaTheoMa").then((m) => ({ default: m.LienKetDonMuaCu })));
 const PaymentVouchersPage = lazy(() =>
   import("../pages/ke-toan/phieu-chi").then((m) => ({ default: m.PaymentVouchersPage })));
 const PaymentReceiptsPage = lazy(() =>
@@ -631,10 +631,6 @@ export function AppShell() {
   );
   const markThuMuaNotificationsRead = useCallback(
     () => markModuleNotificationsRead("thu_mua"),
-    [markModuleNotificationsRead],
-  );
-  const markKeToanNotificationsRead = useCallback(
-    () => markModuleNotificationsRead("ke_toan"),
     [markModuleNotificationsRead],
   );
 
@@ -1422,14 +1418,16 @@ export function AppShell() {
   if (mucTo.length) dynamicItems["to-san-xuat"] = mucTo;
   // Mục "Kho" chỉ cần `kho:read`; tab "Phiếu từ đề nghị" (cần create/view_stock) tự ẩn trong KhoPage.
   const hiddenIds = new Set<string>();
-  // Bản cài không duyệt đơn mua (In Hà Phương): Mua hàng chốt đơn luôn, mục duyệt bên Kế toán ẩn. Màn vẫn
-  // mở được từ link mã đơn ở Phiếu chi, Công nợ phải trả để xem đơn.
-  if (phanHeTat.has("duyet_don_mua")) hiddenIds.add("ke-toan-don-mua-hang");
   // Điện thoại: bảng tra mục menu cho thanh dưới + chuông việc chờ + tên màn trên thanh trên.
   const mucDT = laDT && readable ? bangMuc(dynamicItems, itemChildren, readable, hiddenIds) : null;
 
 
   function renderContent() {
+    // Màn "Đơn mua hàng" của Kế toán đã gỡ (25/12/2026): dấu trang, tin cũ trong Hộp thư và chuông còn
+    // trỏ tới thì mở đúng đơn (chỉ xem) hoặc đưa về màn đang dùng được.
+    if (baseId === "ke-toan-don-mua-hang") {
+      return <LienKetDonMuaCu code={navParams?.focusRequestCode ?? null} coQuyen={readable ?? new Set()} navigate={navigate} />;
+    }
     chiXemRef.current = !allowed;
     if (!allowed) {
       // Người chỉ giữ việc duyệt: mở đúng chứng từ được giao (máy chủ tự gác), không mở cả màn.
@@ -1760,15 +1758,6 @@ export function AppShell() {
         return <SuppliersPage eventTick={tickCua("mua_ke_toan")} openSupplierId={navParams?.openSupplierId ?? null} />;
       // Nhóm con "Kế toán thu mua" đã BỎ ngày 12/08/2026 — ba màn của nó nay đứng ngang hàng với
       // Phiếu thu / Công nợ phải thu. Không còn id cha nên cũng không cần nhánh rơi-vào-con-đầu.
-      case "ke-toan-don-mua-hang":
-        return (
-          <AccountingPurchaseInboxPage
-            navigate={navigate}
-            eventTick={tickCua("mua_ke_toan")}
-            focusRequestCode={navParams?.focusRequestCode ?? null}
-            onDataRefreshed={markKeToanNotificationsRead}
-          />
-        );
       case "ke-toan-phieu-chi":
         return (
           <PaymentVouchersPage

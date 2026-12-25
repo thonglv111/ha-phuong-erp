@@ -200,18 +200,6 @@ export const NAV: NavSection[] = [
       //
       // Icon đi theo CẶP: hai phiếu cùng hình tờ tiền (mũi tên ra = chi, vào = thu).
       //
-      // "Đơn mua hàng" TRƯỚC ĐÂY mang nhãn "Yêu cầu mua hàng" — nhãn SAI: màn này hiển thị PHIẾU
-      // MUA HÀNG (`/api/accounting/inbox` trả `PurchaseRequestListOut`), không phải YCMH. Nhìn
-      // menu cũ tưởng có hai chỗ xem YCMH, thật ra một chỗ là PMH.
-      //
-      // Đây cũng là nơi DUYỆT đơn mua hàng (chủ 04/08/2026: "phải duyệt ở phần kế toán chứ") —
-      // màn Mua hàng bên Thu mua không còn nút duyệt nữa.
-      {
-        id: "ke-toan-don-mua-hang",
-        label: "Đơn mua hàng",
-        icon: "stamp",
-        module: "ke_toan",
-      },
       {
         id: "ke-toan-phieu-chi",
         label: VOUCHER_PAGE_LABEL,

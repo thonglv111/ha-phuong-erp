@@ -463,9 +463,8 @@ export function PurchaseRequestsPage({
 
   // ⚠️ ĐƯỜNG PHÒNG THỦ — HIỆN CHƯA CÓ AI GỌI, ĐỪNG GỠ.
   //
-  // Tình trạng thật (kiểm 08/08/2026): KHÔNG màn nào đang `navigate("mua-hang", …)` kèm mã. Các
-  // màn Kế toán / Công nợ bấm mã thì nhảy sang `ke-toan-don-mua-hang` hoặc `yeu-cau-mua-hang`,
-  // không vào đây. Nên đoạn dưới CHƯA chạy lần nào.
+  // Lối đang dùng: liên kết cũ tới màn "Đơn mua hàng" của Kế toán (đã gỡ) đưa người có quyền Mua
+  // hàng vào đây kèm mã đơn (`LienKetDonMuaCu`).
   //
   // Vì sao vẫn giữ: từ 08/08/2026 màn này mở mặc định ở tab "Yêu cầu chờ xử lý". Ngày nào có
   // người nối một đường nhảy vào đây kèm mã phiếu mà thiếu đoạn này, người dùng sẽ rơi vào tab

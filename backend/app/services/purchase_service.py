@@ -127,8 +127,7 @@ DEPARTMENT_REQUEST_READER_MODULES = (
 # Những module được cấp quyền ĐỌC phiếu mua hàng. Ai có scope `all` ở BẤT KỲ module nào trong đây
 # thì thấy phiếu của toàn công ty.
 #
-# ⚠️ Phải có `ke_toan`: màn Đơn mua hàng của kế toán (`/api/accounting/inbox`) gọi CHUNG
-# `list_requests`, mà kế toán KHÔNG có quyền `thu_mua` ⇒ `scope_for` trả None ⇒ bị co về "của
+# ⚠️ Phải có `ke_toan`: kế toán đọc chung `list_requests` / `get_request` mà KHÔNG có quyền `thu_mua` ⇒ `scope_for` trả None ⇒ bị co về "của
 # mình" ⇒ thấy RỖNG. Đúng cái bẫy đã sập với YCMH — đừng lặp lại.
 LOAI_DUYET = "don_mua_hang"
 
@@ -2730,13 +2729,26 @@ class PurchaseService:
             return row.created_by_user_id in set(self._nguoi_cung_phong(actor))
         return row.created_by_user_id == actor.id
 
+    #: Ô màn Kế toán đọc được mọi đơn đã rời nháp, kể cả không có ô Mua hàng: phiếu chi và công nợ
+    #: đứng trên chính các đơn đó (25/12/2026). Không mở cửa ghi nào.
+    O_KE_TOAN_XEM_DON = ("phieu_chi", "cong_no_phai_tra")
+
     def get_request(self, request_id: int, *, actor=None) -> dict:
         row = self._request(request_id)
         # Lọc ở DANH SÁCH mà để CHI TIẾT mở là vô nghĩa — biết id là đọc được hết. Báo 404 chứ
         # không 403: không xác nhận cho người ngoài biết phiếu đó có tồn tại hay không.
-        if actor is not None and not self._co_duoc_xem(row, actor):
+        if actor is not None and not self._co_duoc_xem(row, actor) and not (
+            row.status != PR_DRAFT
+            and any(self.authz.can(actor, k, "read") for k in self.O_KE_TOAN_XEM_DON)
+        ):
             raise PurchaseNotFound("Không tìm thấy phiếu yêu cầu mua hàng.")
         return self._to_request_out(row)
+
+    def id_theo_ma(self, code: str) -> int:
+        row = self.requests.get_by_code(code)
+        if row is None:
+            raise PurchaseNotFound("Không tìm thấy phiếu yêu cầu mua hàng.")
+        return row.id
 
     def _request(self, request_id: int) -> PurchaseRequest:
         """Tra phiếu theo id, KHÔNG kiểm phạm vi.

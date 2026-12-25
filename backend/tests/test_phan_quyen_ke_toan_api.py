@@ -15,7 +15,6 @@ from app.security import create_access_token, hash_password
 
 # Màn → (khoá quyền, một đường GET chỉ màn đó mở được).
 MAN_KE_TOAN = (
-    ("Đơn mua hàng", "ke_toan", "/api/accounting/inbox"),
     ("Phiếu chi", "phieu_chi", "/api/accounting/payment-vouchers"),
     ("Phiếu thu", "phieu_thu", "/api/accounting/payment-receipts"),
     ("Công nợ phải trả", "cong_no_phai_tra", "/api/accounting/payables"),
@@ -141,13 +140,13 @@ def test_duyet_pmh_doi_o_cua_man_don_mua_hang_ke_toan(client):
 
     co_o = _token_mot_man("ke_toan", "-duyet-moi", can_read=True, can_approve=True)
     r2 = client.post("/api/purchase-requests/1/approve", headers=_h(co_o))
-    assert r2.status_code != 403, "có ô Duyệt của màn Đơn mua hàng mà vẫn bị chặn quyền"
+    assert r2.status_code != 403, "có ô Duyệt đơn mua của Kế toán mà vẫn bị chặn quyền"
 
 
 def test_xem_don_mua_hang_khong_keo_theo_quyen_duyet(client):
-    """Xem hộp thư đơn mua ≠ được ký duyệt cho tiền đi tiếp."""
+    """Xem đơn mua ≠ được ký duyệt cho tiền đi tiếp."""
     chi_xem = _token_mot_man("ke_toan", "-chi-xem-duyet", can_read=True)
-    assert client.get("/api/accounting/inbox", headers=_h(chi_xem)).status_code == 200
+    assert client.get("/api/purchase-requests", headers=_h(chi_xem)).status_code == 200
     assert client.post("/api/purchase-requests/1/approve",
                        headers=_h(chi_xem)).status_code == 403
     assert client.post("/api/purchase-requests/1/reject", json={"reason": "x"},

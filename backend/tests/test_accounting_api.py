@@ -1072,7 +1072,7 @@ def test_accounting_approve_permission_also_allows_voucher_creation(client):
     reader_headers = {"Authorization": f"Bearer {_accounting_user_token(approve=False)}"}
     approver_headers = {"Authorization": f"Bearer {_accounting_user_token(approve=True)}"}
 
-    assert client.get("/api/accounting/inbox", headers=reader_headers).status_code == 200
+    assert client.get(f"/api/purchase-requests/{purchase['id']}", headers=reader_headers).status_code == 200
     assert (
         client.post(
             "/api/accounting/payment-vouchers",

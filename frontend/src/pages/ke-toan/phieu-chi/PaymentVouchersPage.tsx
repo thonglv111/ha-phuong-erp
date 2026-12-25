@@ -60,6 +60,7 @@ import {
 import { dieuKienPhieu, dkTrangThaiPhieu } from "../shared/locPhieu";
 import { useMucThuChi } from "../shared/OChonMuc";
 import { ThanhLoc } from "../../thanh-loc/ThanhLoc";
+import { XemDonMuaTheoMa } from "../../mua-hang/don-mua-chung/XemDonMuaTheoMa";
 import "../ke-toan.css";
 
 /** Mã màn — khoá nhớ kỳ và dấu `man` trên URL (đặc tả A.18). */
@@ -90,7 +91,8 @@ export function PaymentVouchersPage({
   const coHuy = can("phieu_chi", "cancel");
   const coIn = can("phieu_chi", "export");
   // Mở đơn mua / đọc số đợt giao cần ô Xem của màn Đơn mua hàng (Kế toán) — không mượn khoá khác.
-  const coXemDonMua = can("ke_toan", "read");
+  const coXemDonMua = can("phieu_chi", "read");
+  const [donXem, setDonXem] = useState<string | null>(null);
   const coXemHoaDon = can("hoa_don_mua", "read");
   const coXemTaiKhoan = can("tk_ngan_hang", "read");
   // Link mã yêu cầu mua nguồn trong ngăn — theo ô Xem của CHÍNH màn Yêu cầu mua hàng.
@@ -229,7 +231,7 @@ export function PaymentVouchersPage({
     },
   };
   const sp = useTrangPhieu(cauHinh, token, eventTick, focusQuery);
-  const moDonMua = coXemDonMua ? (code: string) => navigate("ke-toan-don-mua-hang", { focusRequestCode: code }) : undefined;
+  const moDonMua = coXemDonMua ? setDonXem : undefined;
   const moHoaDon = coXemHoaDon ? (ma: string) => navigate("ke-toan-hoa-don-mua", { moHoaDonMuaMa: ma }) : undefined;
   const { the, setThe, loc, rows, mo, setMo, load } = sp;
   // Link "Chi tiền ở Phiếu chi" từ ngăn Đơn mua hàng ⇒ đứng ngay ở tab Mua hàng chờ chi, ô tìm điền sẵn
@@ -407,6 +409,14 @@ export function PaymentVouchersPage({
           onMoPhieuThu={(code) => navigate("ke-toan-phieu-thu", { focusReceiptQuery: code })}
           onMoYeuCau={coXemYeuCau ? (code) => navigate("yeu-cau-mua-hang", { focusRequestCode: code }) : undefined}
         />
+      )}
+      {donXem && (
+        <XemDonMuaTheoMa code={donXem} navigate={navigate} tang={1} onDong={() => setDonXem(null)}
+          onMoChoChi={(code) => {
+            setMo(null);
+            setThe("mh");
+            setTimMh(code);
+          }} />
       )}
       {lapRoi && (
         <StandaloneVoucherDialog

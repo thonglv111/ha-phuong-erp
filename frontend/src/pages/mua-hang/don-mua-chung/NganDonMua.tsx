@@ -108,6 +108,7 @@ export function NganDonMua({
   phieuChiTick = 0,
   onMoLenh,
   coDuyet = false,
+  tang,
 }: {
   row: PurchaseRequestRow;
   duongDan: string;
@@ -132,6 +133,8 @@ export function NganDonMua({
   /** Tăng lên khi vừa lập phiếu chi — nạp lại danh sách phiếu chi của đơn. */
   phieuChiTick?: number;
   onMoLenh?: (l: MuaChoLenh) => void;
+  /** 1 = ngăn mở chồng lên ngăn khác (đơn mở từ phiếu chi, công nợ). */
+  tang?: number;
   /** Gắn bộ duyệt theo luồng: tab Quy trình, dải bị trả lại, chip và nút Trả lại, Duyệt, Rút lại. */
   coDuyet?: boolean;
 }) {
@@ -198,6 +201,7 @@ export function NganDonMua({
   return (
     <>
       <NganPhai
+        tang={tang}
         duongDan={duongDan}
         tieuDe={row.code}
         the={

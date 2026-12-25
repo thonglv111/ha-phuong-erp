@@ -63,7 +63,7 @@ _PREFIX_PERMISSION: dict[str, str] = {
 }
 
 # Thư mục mà màn KHÁC cũng liệt kê tệp ra cho người dùng của nó bấm mở (24/12/2026).
-_PREFIX_CHUNG: dict[str, tuple[str, ...]] = {"mua-hang": ("ke_toan",)}
+_PREFIX_CHUNG: dict[str, tuple[str, ...]] = {"mua-hang": ("ke_toan", "phieu_chi", "cong_no_phai_tra")}
 
 # Thư mục chứa ảnh của HAI màn khác ô quyền — khoá có dạng `<thư mục>/<loại phiếu>/...` nên soi
 # thêm đoạn thứ hai. Không làm bước này thì chỉ còn hai lựa chọn, cả hai đều dở: nới `ky-thuat-may`

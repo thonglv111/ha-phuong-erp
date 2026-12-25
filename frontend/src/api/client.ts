@@ -16762,6 +16762,10 @@ export const api = {
     get(token: string, id: number): Promise<PurchaseRequestRow> {
       return authed<PurchaseRequestRow>(`/api/purchase-requests/${id}`, token);
     },
+    /** Đơn theo mã — ngăn chỉ xem mở từ phiếu chi, công nợ. */
+    getTheoMa(token: string, code: string): Promise<PurchaseRequestRow> {
+      return authed<PurchaseRequestRow>(`/api/purchase-requests/theo-ma/${encodeURIComponent(code)}`, token);
+    },
     // Badge sidebar "Mua hàng". Rẻ (COUNT ở DB) nên gọi lại được sau mỗi sự kiện SSE.
     notifySummary(token: string): Promise<PurchaseNotifySummary> {
       return authed<PurchaseNotifySummary>("/api/purchase-requests/notify-summary", token);
@@ -17019,52 +17023,6 @@ export const api = {
     },
     muaHangChoChi(token: string, params: { q?: string; supplier_id?: number | null } = {}) {
       return authed<MuaHangChoChi[]>(`/api/accounting/mua-hang-cho-chi${qs(params)}`, token);
-    },
-    inbox(
-      token: string,
-      params: {
-        q?: string;
-        status?: string | null;
-        supplier_id?: number | null;
-        /** Kỳ của thanh lọc chung — `moc`: `tao` (Ngày tạo) | `can` (Ngày cần). */
-        tu_ngay?: string | null;
-        den_ngay?: string | null;
-        moc?: string | null;
-        deposit_status?: string | null;
-        tien?: NhomTien | null;
-        nv_yc_id?: number | null;
-        nv_mua_id?: number | null;
-        nv_duyet_id?: number | null;
-        sort?: string;
-        page?: number;
-        size?: number;
-      } = {},
-    ): Promise<PurchaseRequestListOut> {
-      const qs = new URLSearchParams();
-      if (params.q) qs.set("q", params.q);
-      if (params.status) qs.set("status", params.status);
-      if (params.tien) qs.set("tien", params.tien);
-      if (params.supplier_id != null) qs.set("supplier_id", String(params.supplier_id));
-      if (params.tu_ngay) qs.set("tu_ngay", params.tu_ngay);
-      if (params.den_ngay) qs.set("den_ngay", params.den_ngay);
-      if (params.moc) qs.set("moc", params.moc);
-      if (params.deposit_status) qs.set("deposit_status", params.deposit_status);
-      if (params.nv_yc_id != null) qs.set("nv_yc_id", String(params.nv_yc_id));
-      if (params.nv_mua_id != null) qs.set("nv_mua_id", String(params.nv_mua_id));
-      if (params.nv_duyet_id != null) qs.set("nv_duyet_id", String(params.nv_duyet_id));
-      if (params.sort) qs.set("sort", params.sort);
-      if (params.page) qs.set("page", String(params.page));
-      if (params.size) qs.set("size", String(params.size));
-      const suffix = qs.toString() ? `?${qs.toString()}` : "";
-      return authed<PurchaseRequestListOut>(`/api/accounting/inbox${suffix}`, token);
-    },
-    /** Ô "Nhà cung cấp" của thanh lọc hộp Đơn mua hàng: NCC đang có đơn trong hộp + số đơn. */
-    inboxLocNcc(token: string): Promise<LuaChonLoc[]> {
-      return authed<LuaChonLoc[]>("/api/accounting/inbox/loc-ncc", token);
-    },
-    /** Ô NV yêu cầu / NV mua hàng / NV duyệt của hộp Đơn mua hàng (không tính đơn nháp). */
-    inboxLocNguoi(token: string, vai: VaiNguoiDon): Promise<LuaChonLoc[]> {
-      return authed<LuaChonLoc[]>(`/api/accounting/inbox/loc-nguoi?vai=${vai}`, token);
     },
     /** Công nợ phải trả gom theo NCC. Không phân trang — cắt trang là ra TỔNG sai.
         `q` lọc ở SERVER: NCC đã trả hết và im lặng lâu thì không có dòng nào để lọc phía màn. */

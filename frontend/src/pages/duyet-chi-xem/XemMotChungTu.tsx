@@ -2,7 +2,7 @@
 // Máy chủ gác từng đường đọc; ở đây chỉ dựng lại ngăn của đơn mua và trang chi tiết báo giá.
 import { useCallback, useEffect, useState } from "react";
 
-import { ApiError, api, type EnumOption, type PurchaseRequestRow } from "../../api/client";
+import { ApiError, api, type EnumOption, type PurchaseRequestRow, type SupplierCredit } from "../../api/client";
 import { useAuth } from "../../auth/useAuth";
 import { QuotationDetailView } from "../BaoGiaPage";
 import { NganDonMua } from "../mua-hang/don-mua-chung/NganDonMua";
@@ -36,11 +36,16 @@ export function XemMotDonMua({ id, navigate }: { id: number; navigate: DiToi }) 
       .catch((e) => setLoi(e instanceof ApiError ? e.message : "Không tải được đơn mua."));
   }, [token, id]);
   useEffect(tai, [tai]);
+  // Vượt hạn mức nợ nhà cung cấp: người duyệt cần thấy ngay trên đơn. Chỉ nhắc, hỏng thì bỏ qua.
+  const [credit, setCredit] = useState<SupplierCredit | null>(null);
+  useEffect(() => {
+    if (token) api.purchaseRequests.supplierCredit(token, id).then(setCredit).catch(() => setCredit(null));
+  }, [token, id]);
   return (
     <main className="rdx-quote">
       {loi && <div className="banner banner--error" role="alert">{loi}</div>}
       {row && (
-        <NganDonMua row={row} duongDan="Đơn mua" tabDau="mh" suaDuoc={false} coDuyet
+        <NganDonMua row={row} duongDan="Đơn mua" tabDau="mh" suaDuoc={false} coDuyet credit={credit}
           onDoi={setRow} onLoi={setLoi} onDong={() => navigate("cong-viec")} />
       )}
     </main>
