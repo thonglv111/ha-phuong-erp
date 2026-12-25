@@ -45,6 +45,7 @@ export function ThanhQuyet({
   coViecKe = false,
   onDuyet,
   onThayDoi,
+  chiHop,
 }: {
   token: string;
   viec: ChiTietViec;
@@ -60,12 +61,14 @@ export function ThanhQuyet({
   onDuyet?: (sangViecKe: boolean) => void;
   /** Gọi sau khi một việc khác đã tới máy chủ, hoặc người khác đã quyết trước. */
   onThayDoi?: () => void;
+  /** Chỉ hộp xác nhận Duyệt (ô ý kiến, ô điền), mở sẵn: nút Duyệt trên dòng danh sách dùng. */
+  chiHop?: { onDong: () => void };
 }) {
   // Đổi việc thì bỏ chữ đang gõ và mọi hộp đang mở.
   return (
     <Thanh
       key={viec.taskId}
-      {...{ token, viec, kieu, truoc, dong, coViecKe, onDuyet, onThayDoi }}
+      {...{ token, viec, kieu: chiHop ? "dau" as const : kieu, truoc, dong, coViecKe, onDuyet, onThayDoi, chiHop }}
     />
   );
 }
@@ -79,6 +82,7 @@ function Thanh({
   coViecKe,
   onDuyet,
   onThayDoi,
+  chiHop,
 }: Parameters<typeof ThanhQuyet>[0] & { kieu: "day" | "dau"; coViecKe: boolean }) {
   const [yKien, setYKien] = useState("");
   const [nhap, setNhap] = useState<Record<string, unknown>>(
@@ -87,7 +91,7 @@ function Thanh({
   const [thieu, setThieu] = useState<{ yKien: boolean; o: string[] }>({ yKien: false, o: [] });
   const [traLai, setTraLai] = useState(false);
   const [chonNguoi, setChonNguoi] = useState<ViecChonNguoi | null>(null);
-  const [hopDuyet, setHopDuyet] = useState(false);
+  const [hopDuyet, setHopDuyet] = useState(!!chiHop);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [dangGui, setDangGui] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
@@ -198,6 +202,22 @@ function Thanh({
       </label>
     </>
   );
+
+  const hop = (
+    <ConfirmDialog
+      tieuDeNhe
+      open={hopDuyet}
+      title={`${chu.duyet} ${tenDon(viec)}`}
+      confirmLabel={chu.duyet}
+      cancelLabel="Thôi"
+      closeOnBackdrop={false}
+      onCancel={() => { setHopDuyet(false); chiHop?.onDong(); }}
+      onConfirm={() => duyet(false)}
+    >
+      {oGo}
+    </ConfirmDialog>
+  );
+  if (chiHop) return hop;
 
   return (
     <div className={`dy-quyet dy-quyet--${kieu}`} role="group" aria-label="Quyết định của bạn">
@@ -346,20 +366,7 @@ function Thanh({
           void gui(a, than, CHU_CHON_NGUOI[a].xong).then((ok) => { if (ok) setChonNguoi(null); });
         }}
       />
-      {!day && (
-        <ConfirmDialog
-          tieuDeNhe
-          open={hopDuyet}
-          title={`${chu.duyet} ${tenDon(viec)}`}
-          confirmLabel={chu.duyet}
-          cancelLabel="Thôi"
-          closeOnBackdrop={false}
-          onCancel={() => setHopDuyet(false)}
-          onConfirm={() => duyet(false)}
-        >
-          {oGo}
-        </ConfirmDialog>
-      )}
+      {!day && hop}
     </div>
   );
 }

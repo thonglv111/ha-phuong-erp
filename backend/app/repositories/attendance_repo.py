@@ -29,6 +29,7 @@ from ..models.attendance import (
     WorkShift,
 )
 from ..models.user import User
+from .nap_truoc import cat, co_san, nho
 from .loc_don_nhan_su import (
     LocDon,
     dem_theo_trang_thai,
@@ -384,6 +385,8 @@ class AttendanceRepository:
 
     def list_by_employee_in_range(self, employee_id: int, start, end) -> list[AttendanceLog]:
         """Punch của 1 NV trong [start,end) UTC, cũ→mới — cho 'ô biết nói' (chi tiết 1 ngày)."""
+        if co_san(self.db, ("khong_cham", employee_id)):
+            return []
         return list(
             self.db.execute(
                 select(AttendanceLog)
@@ -392,6 +395,16 @@ class AttendanceRepository:
                 .order_by(AttendanceLog.checked_at.asc(), AttendanceLog.id.asc())
             ).scalars()
         )
+
+    def nap_nguoi_khong_cham(self, ids: list[int], start, end) -> None:
+        """Ai trong lô KHÔNG có lượt chấm nào ở [start, end): khỏi hỏi từng người. Người có thì vẫn hỏi đúng
+        khoảng của mình, không lọc giờ ở Python (SQLite và Postgres trả múi giờ khác nhau)."""
+        co = set(self.db.scalars(select(AttendanceLog.employee_id).where(
+            AttendanceLog.employee_id.in_(ids), AttendanceLog.checked_at >= start,
+            AttendanceLog.checked_at < end).distinct()))
+        for i in ids:
+            if i not in co:
+                cat(self.db, ("khong_cham", i), True)
 
     def logs_in_range(self, start, end) -> list[AttendanceLog]:
         """All logs with checked_at in [start, end) (UTC), oldest first — for the monthly
@@ -599,9 +612,9 @@ class AttendanceRepository:
     # --- attendance_periods (Chốt công) ------------------------------------
 
     def get_period_by_ym(self, year: int, month: int) -> AttendancePeriod | None:
-        return self.db.execute(
+        return nho(self.db, ("ky_cong", year, month), lambda: self.db.execute(
             select(AttendancePeriod).where(AttendancePeriod.year == year, AttendancePeriod.month == month)
-        ).scalars().first()
+        ).scalars().first())
 
     def create_period(self, **fields) -> AttendancePeriod:
         p = AttendancePeriod(**fields)

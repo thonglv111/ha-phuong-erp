@@ -81,6 +81,8 @@ export interface VuongDuyet {
   number: string | null;
   typeTitle: string;
   reason: string;
+  /** Vướng vì còn phải gõ (ý kiến, ô điền): mở hộp cho gõ. Không thì máy chủ sẽ từ chối. */
+  input?: boolean;
 }
 
 const goi = <T>(token: string, path: string, body?: unknown) =>

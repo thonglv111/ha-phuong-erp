@@ -30,7 +30,9 @@
   :root:root .cv table.cv-g tr > :is(th, td) { padding-inline: 8px; }
 }
 .cv-tre { display: inline-flex; align-items: center; gap: 4px; color: var(--tt-do-fg); white-space: nowrap; }
-.cv-quyet { display: inline-flex; gap: 6px; }
+.cv-quyet { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.cv-khoa { flex-basis: 100%; max-width: 260px; margin-left: auto; color: var(--tt-vang-fg); font-size: var(--fs-xs); text-align: right; white-space: normal; }
+.btn.cv-duyet:disabled { opacity: 0.4; cursor: default; }
 .cv-quyet .btn { min-height: 30px; padding-inline: 14px; }
 .btn.cv-duyet { border-color: var(--rust); background: var(--canvas); color: var(--rust); }
 .btn.cv-duyet:hover:not(:disabled) { background: var(--rule-hair); }

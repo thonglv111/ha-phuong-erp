@@ -66,7 +66,9 @@ describe("NganGhi hóa đơn mua", () => {
     expect(screen.getByRole("checkbox", { name: giayIn })).not.toBeChecked();
     expect(screen.getByText("dải việc")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Trả lại việc" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Hồng Hà/ })).toBeDisabled();
+    // Khoá thì là chữ thường: không nút, không mũi tên mở danh sách.
+    expect(screen.queryByRole("button", { name: /Hồng Hà/ })).toBeNull();
+    expect(screen.getByText(NCC.name)).toBeInTheDocument();
   });
 
   it("một màn: mọi dòng tích sẵn, đơn vị hiện tên, không dải bước, chưa gõ gì thì không Lệch", async () => {

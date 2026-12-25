@@ -35,6 +35,9 @@ def _nguoi_lap(db: Session, loai: str, nguon_id: int) -> tuple[int, str, object]
     if loai == "yeu_cau_mua_hang":
         yc = next(iter(PhanViecRepository(db).yeu_cau_mua([nguon_id])), None)
         return (yc.requested_by_user_id, "create", yc.created_at) if yc and yc.requested_by_user_id else None
+    if loai == "dot_nhan_hang":
+        ai = PhanViecRepository(db).nguoi_nhan_dot(nguon_id)
+        return (ai[0], "receive", ai[1]) if ai else None
     return None
 
 

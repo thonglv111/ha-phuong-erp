@@ -18,7 +18,9 @@ import { AnhNguoi, ChuoiNguoi } from "../../components/duyet/ChuoiNguoi";
 import { cauDaQuyet } from "../../components/duyet/daQuyet";
 import { chuDaTuChoi } from "../../components/duyet/duongDi";
 import { baoChuaGui, duyetSau5Giay, ghiViecDaXong, useKhiDuyetXong } from "../../components/duyet/HoanDuyet";
+import { HopDuyetMot } from "../../components/duyet/HopDuyetMot";
 import { HopDuyetNhieu } from "../../components/duyet/HopDuyetNhieu";
+import { cauDau, lyDoKhoa, useVuongDuyet } from "../../components/duyet/vuongDuyet";
 import { HopTraLai, type DongCanSua } from "../../components/duyet/HopTraLai";
 import { EmptyState } from "../../components/EmptyState";
 import { NganViecGiao } from "../../components/phan-viec/NganViecGiao";
@@ -58,7 +60,7 @@ type Cot = CotLuoi & { w?: number; so?: boolean; sap?: string };
 const COT: Record<CheDoDuyet, Cot[]> = {
   waiting: [
     { key: "chungTu", label: "Chứng từ", coDinh: true, sap: "number" },
-    { key: "tien", label: "Tổng tiền", w: 116, so: true },
+    { key: "tien", label: "Tổng tiền", w: 144, so: true },
     { key: "nguoiGui", label: "Người gửi", w: 190, sap: "sender" },
     { key: "duong", label: "Đi qua ai", w: 256 },
     { key: "tuoi", label: "Đã chờ", w: 104, sap: "time" },
@@ -66,14 +68,14 @@ const COT: Record<CheDoDuyet, Cot[]> = {
   ],
   sent: [
     { key: "chungTu", label: "Chứng từ", coDinh: true, sap: "number" },
-    { key: "tien", label: "Tổng tiền", w: 116, so: true },
+    { key: "tien", label: "Tổng tiền", w: 144, so: true },
     { key: "duong", label: "Đi qua ai", w: 280 },
     { key: "tuoi", label: "Gửi lúc", w: 108, sap: "time" },
     { key: "tinhTrang", label: "Tình trạng", w: 120 },
   ],
   handled: [
     { key: "chungTu", label: "Chứng từ", coDinh: true, sap: "number" },
-    { key: "tien", label: "Tổng tiền", w: 116, so: true },
+    { key: "tien", label: "Tổng tiền", w: 144, so: true },
     { key: "nguoiGui", label: "Người gửi", w: 190, sap: "sender" },
     { key: "duong", label: "Đi qua ai", w: 280 },
     { key: "tuoi", label: "Xong lúc", w: 108, sap: "time" },
@@ -81,9 +83,10 @@ const COT: Record<CheDoDuyet, Cot[]> = {
   ],
 };
 
-/** Màn hẹp hơn 1200px: thu cột để không phải cuộn ngang mới thấy nút Duyệt; chữ thừa cắt đuôi. */
-const RONG_HEP: Record<string, number> = { tien: 112, nguoiGui: 174, duong: 200, tuoi: 100, quyet: 144, tinhTrang: 120 };
-const MQ_HEP = "(max-width: 1199px)";
+/** Màn hẹp hơn 1366px: thu cột để không phải cuộn ngang mới thấy nút Duyệt; chữ thừa cắt đuôi, riêng tiền thì không
+ *  (cột tiền đủ cho 99.999.999.999 đ). */
+const RONG_HEP: Record<string, number> = { tien: 144, nguoiGui: 174, duong: 200, tuoi: 100, quyet: 144, tinhTrang: 120 };
+const MQ_HEP = "(max-width: 1365px)";
 
 function useManHep(): boolean {
   return useSyncExternalStore(
@@ -239,6 +242,8 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
   const rows = (du?.items ?? []).filter((d) => che !== "waiting" || !daTru.has(d.taskId ?? ""));
   const chonDuoc = che === "waiting" ? rows.filter(duyetDuoc) : [];
   const daChon = chonDuoc.filter((d) => chon.has(maDong(d)));
+  const vuongDuyet = useVuongDuyet(token, chonDuoc.map((d) => d.taskId!), nhip);
+  const [hopMot, setHopMot] = useState<string | null>(null);
   const cotDay = COT[che];
   const cot = luoi.rongHien(luoi.xep(cotDay)
     .filter((c) => !luoi.an.has(c.key))
@@ -272,6 +277,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
       const { blocked, warnings = [] } = await hopThuApi.xemTruocDuyet(token, viec.map((d) => d.taskId!));
       const mot = viec.length === 1 ? viec[0]! : null;
       if (!mot || (!blocked[0] && warnings[0])) setHopDuyet({ viec, vuong: blocked, canhBao: warnings });
+      else if (blocked[0]?.input) setHopMot(mot.taskId!);
       else if (blocked[0]) {
         phatToast(`${tenDong(mot)}: ${blocked[0].reason}`, "warn");
         setXem(mot);
@@ -365,16 +371,19 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
           </span>
         );
       }
-      case "quyet":
+      case "quyet": {
+        const khoa = duyetDuoc(d) ? lyDoKhoa(vuongDuyet.get(d.taskId!)) : undefined;
         return (
           <span className="cv-quyet" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="btn btn--secondary" onClick={() => setXem(d)}>Mở</button>
             {duyetDuoc(d) && (
-              <button type="button" className="btn cv-duyet" onClick={() => void duyet([d])}>Duyệt</button>
+              <button type="button" className="btn cv-duyet" disabled={!!khoa} title={khoa} onClick={() => void duyet([d])}>Duyệt</button>
             )}
             {menuTrong && nutMenu(d)}
+            {khoa && <span className="cv-khoa">{cauDau(khoa)}</span>}
           </span>
         );
+      }
       default:
         return "";
     }
@@ -586,6 +595,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
           onMo={(nav, p) => onMo(nav, p?.deLam ? { ...p, workItem: viecId } : p)} />
       )}
 
+      <HopDuyetMot token={token} taskId={hopMot} onDong={() => setHopMot(null)} />
       <HopDuyetNhieu
         hop={hopDuyet && {
           viec: hopDuyet.viec.map((d) => ({ taskId: d.taskId!, ten: tenDong(d), amount: d.amount })),

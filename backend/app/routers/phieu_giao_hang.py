@@ -180,8 +180,13 @@ def kho_xuat(svc: Service, user: Reader) -> dict:
 
 @router.get("/don-lay-duoc")
 def don_lay_duoc(svc: Service, authz: Authz, user: Reader, khach_id: int | None = None,
-                 q: str | None = Query(None, max_length=100), trang: int = Query(1, ge=1)) -> dict:
-    return svc.don_lay_duoc(actor=user, scope=_scope(authz, user), khach_id=khach_id, q=q, trang=trang)
+                 q: str | None = Query(None, max_length=100), trang: int = Query(1, ge=1),
+                 order_id: int | None = None) -> dict:
+    try:
+        return svc.don_lay_duoc(actor=user, scope=_scope(authz, user), khach_id=khach_id, q=q, trang=trang,
+                                order_id=order_id)
+    except PhieuGiaoHangError as e:
+        raise _loi(e) from None
 
 
 @router.get("/hang-cua-don")

@@ -272,9 +272,9 @@ def test_sua_giam_cum_ban_moi_dong_ha_nhu_nhau(client, tat_giao_hang):
     _nap_ton(oid)
     from datetime import date
 
-    r = client.post("/api/giao-hang/xuat-hang", headers=h, json={
-        "order_id": oid, "ngay_can_giao": date.today().isoformat(),
-        "lines": [{"order_line_id": lid, "qty": 100}, {"order_line_id": tui, "qty": 50}]})
+    from tests.test_xuat_hang_don_ban import _xuat_nhieu
+
+    r = _xuat_nhieu(oid, [(lid, 100), (tui, 50)])
     assert r.status_code == 201, r.text
     trip = _chuyen_cua_yeu_cau(r.json()["request_code"])
     vid = _kho_lap_phieu(client, h, trip)

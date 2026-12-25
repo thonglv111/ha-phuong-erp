@@ -485,14 +485,16 @@ KHAU: tuple[Khau, ...] = (
          co_tien=True, quyen_lap=("read",), quyen_ngoai=(("hoa_don_mua", "create", "Thao tác"),),
          quyen_vai=("read", "create"), canh_bao_vai="cannotInvoice"),
     Khau("lap_phieu_kho", "Lập phiếu kho", "yeu_cau_kho", "phieu_kho", "kho", _phieu_kho,
-         khi="Khi yêu cầu kho đã duyệt còn hàng chưa nhập hoặc chưa xuất", quyen_lap=("read", "create")),
+         khi="Khi yêu cầu kho đã duyệt còn hàng chưa nhập hoặc chưa xuất", quyen_lap=("read", "create"),
+         canh_bao_vai="cannotIssue"),
     Khau("lap_phieu_thu", "Lập phiếu thu", "don_hang_ban", "phieu_thu", "phieu_thu", _phieu_thu,
          khi="Khi đơn bán còn cọc chưa thu đủ hoặc hóa đơn chưa thu hết", co_tien=True,
          thieu_them=_thieu_xem_don, vai_can_xem=_module_don, canh_bao_xem="cannotSeeOrder",
          chi_con_coc=_chi_con_coc,
          quyen_lap=("read", "create")),
     Khau("lap_phieu_chi", "Lập phiếu chi", "don_mua_hang", "phieu_chi", "phieu_chi", _phieu_chi,
-         khi="Khi đơn mua đã duyệt còn cọc hoặc đợt hàng chưa trả đủ", co_tien=True),
+         khi="Khi đơn mua đã duyệt còn cọc hoặc đợt hàng chưa trả đủ", co_tien=True,
+         quyen_lap=("read", "create")),
 )
 
 _THEO_KHOA = {k.khoa: k for k in KHAU}

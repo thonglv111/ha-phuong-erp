@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from ....models.overtime import OvertimeRequest
 from ....models.yeu_cau_huy import LOAI_TANG_CA, YeuCauHuy
+from ....repositories import don_nhan_su_repo as repo_lo
 from ....repositories.attendance_repo import AttendanceRepository
+from ....repositories.nap_truoc import cat
 from ....repositories.overtime_repo import OvertimeRepository
 from ...ky_cong_guard import ly_do_ky_cong_da_chot
 from .. import dang_ky
@@ -43,6 +45,11 @@ class HuyTangCa(LoaiXinHuy):
                 ("Giờ", f"{moc_gio(r.from_minute)} đến {moc_gio(r.to_minute)}" if r else ""),
                 ("Số giờ", gio_phut(r.to_minute - r.from_minute) if r else ""),
                 ("Lý do xin hủy", obj.ly_do)]
+
+    def nap_truoc(self, db, objs):
+        super().nap_truoc(db, objs)
+        don = repo_lo.doc(db, OvertimeRequest, [o.request_id for o in objs])
+        cat(db, ("giu_don",), don)  # identity map giữ yếu: không giữ tham chiếu là `db.get` hỏi lại
 
     def kiem(self, db, obj, *, luc_duyet, nhap):
         if not luc_duyet:

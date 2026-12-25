@@ -10,6 +10,7 @@ from app.repositories.delivery_repo import DeliveryRepository
 from app.repositories.phieu_giao_hang_repo import PhieuGiaoHangRepository
 from app.repositories.stock_request_repo import StockRequestRepository
 
+from tests.test_xuat_hang_don_ban import _xuat
 from tests.test_don_hang_khong_n_cong_1 import _so_cau
 from tests.test_don_thuong_mai import _hang
 from tests.test_luot_xuat_thuong_mai import _don_chot, _kho, _nhap
@@ -104,8 +105,7 @@ def test_duong_xuat_hang_cu_cung_khoa_khach_roi_kho(client, h, monkeypatch):
     _nhap(client, h, kho, hid, dv, 10, 3000)
     a = _don_chot(client, h, hid, dv, qty=2, kh="KH khoa")
     nhat_ky = _ghi_thu_tu(monkeypatch)
-    r = client.post("/api/giao-hang/xuat-hang", headers=h, json={
-        "order_id": o, "ngay_can_giao": date.today().isoformat(), "lines": [{"order_line_id": l, "qty": 5}]})
+    r = _xuat(client, h, o, l, 5)
     assert r.status_code == 201, r.text
     assert _thu_tu_khoa(nhat_ky)[:2] == ["khach", "kho"], nhat_ky
 

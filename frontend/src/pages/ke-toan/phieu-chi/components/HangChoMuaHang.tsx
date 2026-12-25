@@ -43,7 +43,7 @@ export type DongMuaHang =
 
 const khoaDong = (x: DongMuaHang) =>
   x.loai === "dv" ? `dv-${x.dv.purchase_invoice_id}` : x.loai === "coc" ? `coc-${x.r.don.id}` : `dot-${x.d.id}`;
-const khoanCua = (x: Exclude<DongMuaHang, { loai: "dv" }>): KhoanChi =>
+export const khoanCua = (x: Exclude<DongMuaHang, { loai: "dv" }>): KhoanChi =>
   x.loai === "coc" ? { coc: true } : { coc: false, dotId: x.d.id };
 const nhanKhoan = (x: DongMuaHang) => (x.loai === "dv" ? "Dịch vụ" : x.loai === "coc" ? "Cọc" : `Đợt ${x.d.seq_no}`);
 const khoaNcc = (x: DongMuaHang) =>

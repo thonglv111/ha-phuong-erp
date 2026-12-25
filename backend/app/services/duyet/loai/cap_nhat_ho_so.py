@@ -10,6 +10,7 @@ from ....realtime import hub
 from ....repositories import don_nhan_su_repo as repo
 from ....repositories.audit_repo import AuditLogRepository
 from ....repositories.employee_repo import EmployeeRepository
+from ....repositories.nap_truoc import nho
 from ....repositories.rbac_repo import DepartmentRepository, RoleRepository
 from ....repositories.user_repo import UserRepository
 from ...rbac_service import AuthorizationService
@@ -105,7 +106,8 @@ class CapNhatHoSo(LoaiDonNhanSu):
         from ...employee_service import SENSITIVE_FIELDS
 
         return (bool(set(obj.changes or {}) & set(SENSITIVE_FIELDS))
-                and not AuthorizationService(RoleRepository(db)).can(nguoi, "nhan_su", "edit_salary"))
+                and not nho(db, ("sua_luong", nguoi.id),
+                            lambda: AuthorizationService(RoleRepository(db)).can(nguoi, "nhan_su", "edit_salary")))
 
     def canh_bao_duyet(self, db, obj, user):
         return CAU_THIEU_O if self._thieu_o_sua_luong(db, obj, user) else None

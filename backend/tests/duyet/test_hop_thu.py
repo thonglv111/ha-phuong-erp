@@ -199,7 +199,7 @@ def test_noi_truoc_viec_khong_duyet_nhanh_duoc(w):
     _gui(w, 1)
     [d] = _xem(w, w.h_a)["items"]
     [vuong] = _gui_len(w, w.h_a, "/xem-truoc-duyet", {"taskIds": [d["taskId"]]}, 200)["blocked"]
-    assert (vuong["number"], vuong["reason"]) == ("CT1", "Bước này bắt ghi ý kiến.")
+    assert (vuong["number"], vuong["reason"], vuong["input"]) == ("CT1", "Bước này bắt ghi ý kiến.", True)
 
 
 def test_so_cau_sql_khong_tang_theo_so_dong(w):

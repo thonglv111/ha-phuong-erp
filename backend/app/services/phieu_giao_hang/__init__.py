@@ -80,8 +80,12 @@ class PhieuGiaoHangService:
         self.db.flush()
 
     # ===================================================================== Đọc để lập phiếu
-    def don_lay_duoc(self, *, actor, scope, khach_id=None, q=None, trang=1) -> dict:
-        orders = self.orders.da_chot_trong_pham_vi(scope=scope, actor=actor, khach_id=khach_id, q=q)
+    def don_lay_duoc(self, *, actor, scope, khach_id=None, q=None, trang=1, order_id=None) -> dict:
+        if order_id is not None:  # ngăn đơn bán mở phiếu mới với đúng đơn này
+            don = self._don_duoc_xem(order_id, actor=actor, scope=scope)
+            orders = [don] if don.status == STATUS_ORDERED else []
+        else:
+            orders = self.orders.da_chot_trong_pham_vi(scope=scope, actor=actor, khach_id=khach_id, q=q)
         so = self._so_giao_cua(orders)
         con = [o for o in orders if any(c_con > 0 for _dat, _da, c_con in so[o.id])]
         trang = max(1, int(trang or 1))
@@ -260,6 +264,19 @@ class PhieuGiaoHangService:
         self.db.flush()
         self._nhat_ky(actor, viec, phieu, f"{'Lập' if viec == 'lap' else 'Sửa'} phiếu {phieu.ma}")
         return phieu
+
+    def tu_lap_thuong_mai(self, order: Order, *, kho_id: int, actor) -> tuple[PhieuGiaoHang, object]:
+        """Đơn thương mại đặt "xuất ngay khi chốt": lập phiếu và xác nhận luôn, trả `(phiếu, đề nghị kho)`.
+
+        Việc của hệ sau khi người bán đã chốt đơn nên không đòi ô của Phiếu giao hàng. Tồn kiểm TRƯỚC khi
+        tạo đề nghị; thiếu thì người gọi rollback, không còn phiếu hay đề nghị treo. Không commit."""
+        phieu = self.luu(id=None, ban=None, actor=actor, scope="all", data={
+            "customer_id": order.customer_id, "ngay_giao": hom_nay_vn(), "kho_id": kho_id,
+            "dia_chi": order.delivery_address, "nguoi_nhan": order.delivery_contact_name,
+            "sdt_nguoi_nhan": order.delivery_contact_phone,
+            "dong": [{"order_id": order.id, "order_line_id": c.dong_dau.id, "so_luong": int(c.dong_dau.qty or 0)}
+                     for c in cum_ban(order)]})
+        return self.xac_nhan(phieu.id, ban=phieu.ban_sua, actor=actor, scope="all")
 
     def _gom_dong(self, orders: dict[int, Order], dong: list[dict]) -> list[tuple[int, CumBan, int]]:
         """Mỗi cụm bán một dòng (ruột và bìa là một). Gửi nhiều dòng của một cụm thì số phải bằng nhau."""

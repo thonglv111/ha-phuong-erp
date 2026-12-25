@@ -75,7 +75,10 @@ a.ht-dong__than { color: inherit; text-decoration: none; }
   display: inline-grid; width: 30px; height: 30px; place-items: center; padding: 0; border: 1px solid var(--rule-soft);
   border-radius: var(--r-3); background: var(--canvas); color: var(--ink); cursor: pointer;
 }
-.ht-dong__nut button:hover { border-color: var(--rust); color: var(--rust); }
+.ht-dong__nut button:hover:not(:disabled) { border-color: var(--rust); color: var(--rust); }
+.ht-dong__nut button:disabled { color: var(--ash); opacity: 0.4; cursor: default; }
+.ht-dong__phu:has(.ht-dong__khoa) { flex-wrap: wrap; row-gap: 2px; white-space: normal; }
+.ht-dong__khoa { flex-basis: 100%; color: var(--tt-vang-fg); }
 /* Chỉ dựng ở điện thoại. */
 .ht-dong__xem { display: inline-grid; width: 44px; height: 44px; flex: none; place-items: center; padding: 0; border: 0; background: transparent; color: var(--ash); cursor: pointer; }
 @media (hover: hover) {

@@ -66,6 +66,12 @@ class TangCa(LoaiDonGoc):
                 ("Loại ngày", dict(LOAI_NGAY)[loai_ngay(db, obj.work_date)]),
                 ("Lý do", obj.reason or "")]
 
+    def nap_truoc(self, db, objs):
+        super().nap_truoc(db, objs)
+        if objs:
+            LeaveRepository(db).nap_don_da_duyet(sorted({o.employee_id for o in objs}),
+                                                 tu=min(o.work_date for o in objs))
+
     def kiem(self, db, obj, *, luc_duyet, nhap):
         if not luc_duyet:
             return

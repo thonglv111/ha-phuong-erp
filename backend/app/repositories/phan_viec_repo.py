@@ -305,6 +305,13 @@ class PhanViecRepository:
     def so_cua(self, ids: Sequence[int]) -> dict[int, PhanViecSo]:
         return {d.viec_id: d for d in self.db.scalars(select(PhanViecSo).where(PhanViecSo.viec_id.in_(ids)))}
 
+    def nguoi_nhan_dot(self, delivery_id: int) -> tuple[int, object] | None:
+        """`(người ghi đợt nhận, lúc ghi)`."""
+        dong = self.db.execute(
+            select(PurchaseDelivery.created_by_user_id, PurchaseDelivery.created_at)
+            .where(PurchaseDelivery.id == delivery_id)).first()
+        return (dong[0], dong[1]) if dong and dong[0] else None
+
     def ncc_cua_dot(self, delivery_id: int) -> int | None:
         return self.db.scalar(
             select(PurchaseRequest.supplier_id)

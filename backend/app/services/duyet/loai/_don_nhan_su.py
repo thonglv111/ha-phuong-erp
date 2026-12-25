@@ -88,6 +88,12 @@ class LoaiDonNhanSu(LoaiDuyet):
     def doc_dong(self, db, ban_ghi_id):
         return repo.doc(db, self.model, [ban_ghi_id], loai=self.loai_yc).get(ban_ghi_id)
 
+    def doc_dong_nhieu(self, db, ids):
+        return repo.doc(db, self.model, ids, loai=self.loai_yc)
+
+    def nap_truoc(self, db, objs):
+        EmployeeRepository(db).nap_san(sorted({o.employee_id for o in objs}))
+
     def gia_tri_cua(self, db, objs: list, nguoi: dict) -> dict[int, dict]:
         """`{id đơn: {trường điều kiện: giá trị}}` cho cả lô."""
         raise NotImplementedError

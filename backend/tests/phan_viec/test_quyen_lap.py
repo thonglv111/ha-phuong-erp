@@ -3,6 +3,7 @@ from __future__ import annotations
 
 
 import pytest
+from types import SimpleNamespace
 
 from app.db import SessionLocal
 from app.models.order import Order
@@ -14,6 +15,7 @@ from app.models.stock_request import REQ_APPROVED, StockRequest, StockRequestLin
 from app.models.user import User
 from app.repositories.rbac_repo import RoleRepository
 from app.services.phan_viec import cau_hinh, xem
+from app.services.phan_viec.khau import KHAU
 from app.security import hash_password
 from app.services.rbac_service import AuthorizationService
 from tests.giao_hang_fixtures import giao_het
@@ -175,7 +177,7 @@ def test_dat_mua_can_quyen_lap_don_mua_va_thay_duoc_yeu_cau(client):
     with SessionLocal() as db:
         db.add(RolePermission(role_id=vai, module_key="thu_mua", scope="own", can_read=True))
         db.commit()
-    assert _the_cua(viec.id, ai)["missing"] == ["Thêm và Sửa ở Mua hàng", "Xem yêu cầu này ở Yêu cầu mua hàng"]
+    assert _the_cua(viec.id, ai)["missing"] == ["Thao tác ở Mua hàng", "Xem yêu cầu này ở Yêu cầu mua hàng"]
 
     with SessionLocal() as db:
         db.query(RolePermission).filter_by(role_id=vai, module_key="thu_mua").update({"can_create": True, "can_update": True})
@@ -289,7 +291,7 @@ def test_nhan_hang_can_o_sua_va_o_ghi_dot_giao(client):
     ai, vai = _nguoi_nhan_hang("all")
     don = _don(client, _headers(client), _supplier(client, _headers(client), name="NCC Nhan Hang")["id"])
     viec = _mot("nhan_hang", don["id"])
-    assert _the_cua(viec.id, ai)["missing"] == ["Sửa và Ghi đợt giao ở Mua hàng"] and not _lam_duoc(viec.id, ai)
+    assert _the_cua(viec.id, ai)["missing"] == ["Thao tác và Ghi đợt giao ở Mua hàng"] and not _lam_duoc(viec.id, ai)
     assert "cannotReceive" in _canh_bao_nhan_hang()
 
     with SessionLocal() as db:
@@ -352,3 +354,40 @@ def test_nhan_hang_don_chua_dat_nha_cung_cap_thi_the_noi_ro(client):
     assert _the_cua(viec.id, ai)["summary"]["toOrder"] is True
     _da_mua(client, h, don["id"])
     assert _the_cua(viec.id, ai)["summary"]["toOrder"] is False
+
+
+def test_lap_phieu_chi_can_o_xem_va_thao_tac_cua_phieu_chi(client):
+    ai, vai = _nguoi("chi5")
+    _nhan("phieu_chi", vai, CACH_MOT_NGUOI, ai)
+    h = _headers(client)
+    don = _don(client, h, _supplier(client, h, name="NCC Quyen Chi")["id"], coc=1_000_000)
+    viec = _mot("lap_phieu_chi", don["id"])
+    assert _the_cua(viec.id, ai)["missing"] == ["Xem và Thao tác ở Phiếu chi"] and not _lam_duoc(viec.id, ai)
+
+    _cap(vai, "phieu_chi", can_read=True, can_create=True)
+    assert _the_cua(viec.id, ai)["missing"] == [] and _lam_duoc(viec.id, ai)
+
+
+# Đúng tên ô người quản trị thấy trên ma trận (`PermissionMatrix.tsx`). Khâu Lập phiếu giao chờ phân hệ
+# Phiếu giao hàng nên chưa khai ô.
+CAU_THIEU_HET_QUYEN = {
+    "lap_don_ban": "Thao tác ở Đơn hàng bán",
+    "lap_lenh_sx": "Xem ở Lệnh sản xuất",
+    "lap_hoa_don_ban": "Xem và Thao tác ở Hóa đơn bán",
+    "dat_mua": "Xem và Thao tác ở Mua hàng",
+    "nhan_hang": "Xem, Thao tác và Ghi đợt giao ở Mua hàng",
+    "ghi_hoa_don_mua": "Xem và Thao tác ở Hóa đơn mua",
+    "lap_phieu_kho": "Xem và Tiếp nhận yêu cầu, lập phiếu ở Yêu cầu nhập xuất",
+    "lap_phieu_thu": "Xem và Thao tác ở Phiếu thu",
+    "lap_phieu_chi": "Xem và Thao tác ở Phiếu chi",
+}
+
+
+def test_cau_bao_thieu_quyen_cua_moi_khau_goi_dung_ten_o_tren_ma_tran(client):
+    assert {*CAU_THIEU_HET_QUYEN, "lap_phieu_giao"} == {k.khoa for k in KHAU}
+    ai, _ = _nguoi("trang")
+    viec = [SimpleNamespace(id=i, khau=khoa, nguon_id=0, dong_ids=[], nguoi_id=ai)
+            for i, khoa in enumerate(CAU_THIEU_HET_QUYEN, 1)]
+    with SessionLocal() as db:
+        ra = xem._thieu_quyen(db, db.get(User, ai), AuthorizationService(RoleRepository(db)), viec)
+    assert {v.khau: ra[v.id][0] for v in viec} == CAU_THIEU_HET_QUYEN

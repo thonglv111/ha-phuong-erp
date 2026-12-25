@@ -31,10 +31,37 @@ def _gan_ho_so_admin() -> None:
         db.close()
 
 
+class _KetQua:
+    def __init__(self, status_code: int, than: dict) -> None:
+        self.status_code, self._than, self.text = status_code, than, str(than)
+
+    def json(self) -> dict:
+        return self._than
+
+
 def _xuat(client, h, oid, lid, qty):
-    return client.post("/api/giao-hang/xuat-hang", headers=h, json={
-        "order_id": oid, "ngay_can_giao": date.today().isoformat(),
-        "lines": [{"order_line_id": lid, "qty": qty}], "ghi_chu": "Giao sáng mai"})
+    return _xuat_nhieu(oid, [(lid, qty)])
+
+
+def _xuat_nhieu(oid, lines):
+    """Lần xuất kiểu CŨ (nút Xuất hàng đã bỏ): dữ liệu kiểu này còn nằm ở máy thật và đường Hà Phương vẫn
+    gọi `DeliveryService.xuat_hang`. Đi thẳng service, lỗi nghiệp vụ trả 400 như đường cũ."""
+    from app.routers.delivery import _bao_kho, get_service
+    from app.services.delivery_service import DeliveryError
+    from app.services.stock_request_service import StockRequestError
+
+    with SessionLocal() as db:
+        svc = get_service(db)
+        try:
+            kq = svc.xuat_hang(order_id=oid, ngay_can_giao=date.today(), ghi_chu="Giao sáng mai", scope="all",
+                               lines=[{"order_line_id": lid, "qty": q} for lid, q in lines],
+                               actor=db.query(User).filter(User.username == "admin").one())
+        except (DeliveryError, StockRequestError) as e:
+            db.rollback()
+            return _KetQua(400, {"detail": str(e)})
+        db.commit()
+        _bao_kho(svc, [kq["phieu"]])
+        return _KetQua(201, {"request_code": kq["request"].code, "phieu_kho": getattr(kq["phieu"], "ma", None)})
 
 
 def _chuyen(code: str) -> DeliveryTrip:
@@ -48,10 +75,13 @@ def _chuyen(code: str) -> DeliveryTrip:
         db.close()
 
 
-def test_bat_giao_hang_thi_khong_xuat_thang(client):
+def test_khong_con_route_xuat_thang(client):
     h = _admin(client)
     oid, lid = _don_da_chot(suffix="XH0")
-    assert _xuat(client, h, oid, lid, 10).status_code == 400
+    r = client.post("/api/giao-hang/xuat-hang", headers=h, json={
+        "order_id": oid, "ngay_can_giao": date.today().isoformat(),
+        "lines": [{"order_line_id": lid, "qty": 10}]})
+    assert r.status_code in (404, 405)
 
 
 def test_chua_gan_ho_so_thi_bao_ro(client, tat_giao_hang):

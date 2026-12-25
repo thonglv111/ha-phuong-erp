@@ -18,7 +18,7 @@ from ..deps import (
     require_permission, require_quyen_bao_gia,
 )
 from ..models.user import User
-from ..phan_he import GIAO_HANG_HP, THUONG_MAI, chan_khi_tat, tat
+from ..phan_he import GIAO_HANG_HP, THUONG_MAI, chan_khi_tat, module_bi_tat, tat
 from ..schemas.giao_hang_hp import PhuongThucGiaoIn
 from ..schemas.order import OrderDetailOut
 from ..schemas.quotation import QuotationDetailOut
@@ -502,6 +502,35 @@ def ban_nhanh_don_nhap(
     return _ban_nhanh(body, svc, db, authz, user, order=_don_cua(svc, authz, user, order_id))
 
 
+def _xuat_bang_phieu(db: Session, order, xuat: XuatNgayIn, user: User, phieu_kho, do_dang) -> None:
+    """Lập phiếu giao hàng cho đơn vừa chốt rồi (nếu chọn) ghi sổ kho ngay."""
+    from ..services.stock_voucher_service import StockVoucherError
+    from ..services.phieu_giao_hang import PhieuGiaoHangError
+    from ..services.phieu_giao_hang.kho import bao_doi
+    from .kho_request import get_service as yeu_cau_service
+    from .phieu_giao_hang import get_service as giao_service
+
+    svc = giao_service(db)
+    try:
+        _p, req = svc.tu_lap_thuong_mai(order, kho_id=xuat.kho_id, actor=user)
+        db.commit()
+    except PhieuGiaoHangError as e:
+        raise do_dang("xuất hàng", e) from None
+    yc = yeu_cau_service(db)
+    loi = None
+    if xuat.ghi_so:
+        try:
+            LuotXuatService(db, request_service=yc, voucher_service=phieu_kho).ghi_so_ngay(req=req, actor=user)
+        except (DonThuongMaiError, StockVoucherError) as e:
+            db.rollback()
+            loi = str(e)
+    if loi or not xuat.ghi_so:
+        yc.thong_bao_yeu_cau_moi(db.get(type(req), req.id))
+    bao_doi()
+    if loi:
+        raise do_dang(f"ghi sổ kho (yêu cầu xuất {req.ma} đã gửi kho)", Exception(loi))
+
+
 def _ban_nhanh(body: BanNhanhIn, svc: OrderService, db: Session, authz: AuthorizationService, user: User,
                order=None, qsvc: QuotationService | None = None) -> OrderDetailOut:
     from ..models.customer import Customer
@@ -584,8 +613,10 @@ def _ban_nhanh(body: BanNhanhIn, svc: OrderService, db: Session, authz: Authoriz
     bao_hang_cho(db, svc.accounting_repo, actor_id=user.id, order_id=order.id,
                  order_code=order.order_no, coc_moi=body.thu is None)
 
-    # 3) Xuất hết hàng.
-    if body.xuat is not None:
+    # 3) Xuất hết hàng. Bản cài có Phiếu giao hàng thì đơn tự có phiếu đã xác nhận.
+    if body.xuat is not None and not module_bi_tat("phieu_giao_hang"):
+        _xuat_bang_phieu(db, svc.repo.get_with_lines(order.id), body.xuat, user, phieu, _do_dang)
+    elif body.xuat is not None:
         yc = yeu_cau_service(db)
         lx = LuotXuatService(db, request_service=yc, voucher_service=phieu)
         o = svc.repo.get_with_lines(order.id)

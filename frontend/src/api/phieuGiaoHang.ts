@@ -247,7 +247,7 @@ export const phieuGiaoHangApi = {
     const q = chuoiLoc(p);
     return (await fetchNhiPhan(`${GOC}/xuat-excel${q}${them ? `${q ? "&" : "?"}${them}` : ""}`, token)).blob();
   },
-  donLayDuoc(token: string, p: { q?: string; khach_id?: number; trang?: number }):
+  donLayDuoc(token: string, p: { q?: string; khach_id?: number; trang?: number; order_id?: number }):
     Promise<{ items: DonLayDuoc[]; total: number; trang: number }> {
     return authed(`${GOC}/don-lay-duoc${chuoiLoc(p)}`, token);
   },

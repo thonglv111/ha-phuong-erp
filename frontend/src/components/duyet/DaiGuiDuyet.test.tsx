@@ -55,6 +55,16 @@ describe("DaiGuiDuyet", () => {
     expect(screen.getByRole("alert").textContent).toContain("Chưa ai giữ vai Trưởng ca.");
     expect(screen.getByText("Nhờ quản trị viên chọn")).toBeTruthy();
   });
+  it("câu ngắn ở điện thoại kể đủ người của bước, cả khi ai cũng phải duyệt", () => {
+    const { container, rerender } = render(<DaiGuiDuyet xemTruoc={xemTruoc([buoc(0, "Duyệt", [PHUC, DAT])])} />);
+    const cau = () => container.querySelector(".dy-gui__cau")!.textContent;
+    expect(cau()).toBe("Gửi Ngô Hồng Phúc hoặc 1 người khác");
+    rerender(<DaiGuiDuyet xemTruoc={xemTruoc([
+      buoc(0, "Duyệt", [PHUC, DAT], { groups: [{ mode: "all", quorum: null, members: [PHUC, DAT] }] }),
+      buoc(1, "Giám đốc duyệt", [PHUC]),
+    ])} />);
+    expect(cau()).toBe("Gửi Ngô Hồng Phúc cùng 1 người nữa rồi Ngô Hồng Phúc");
+  });
   it("không có ai phải duyệt thì không vẽ gì", () => {
     const { container } = render(<DaiGuiDuyet xemTruoc={xemTruoc([])} />);
     expect(container.textContent).toBe("");

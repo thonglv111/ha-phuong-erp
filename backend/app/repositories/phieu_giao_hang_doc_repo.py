@@ -176,6 +176,10 @@ class PhieuGiaoHangDocRepository:
             dk.append(PhieuGiaoHang.trang_thai == PGH_NHAP)
         return dk
 
+    def phieu_cua_don(self, order_id: int) -> list[int]:
+        return list(self.db.execute(
+            select(PhieuGiaoHangDong.phieu_id).where(PhieuGiaoHangDong.order_id == order_id).distinct()).scalars())
+
     def dem(self, loc: LocPhieu, *, nguoi_xem: int, dk_don) -> int:
         return int(self.db.scalar(
             select(func.count(PhieuGiaoHang.id))

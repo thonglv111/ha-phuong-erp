@@ -15,11 +15,14 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from ..models.lsx import TT_DA_XUONG_XUONG, Lsx
+from ..phan_he import module_bi_tat
 from ..models.san_xuat import CV_HOAN_THANH
 from ..repositories.delivery_repo import DeliveryRepository
 from ..repositories.employee_repo import EmployeeRepository
+from ..repositories.loc_danh_sach import hom_nay_vn
 from ..repositories.order_repo import OrderRepository
 from .delivery_service import DeliveryService
+from .phieu_giao_hang.doc import cua_don
 
 
 def tien_do_don(db: Session, order) -> dict:
@@ -114,6 +117,7 @@ def tien_do_don(db: Session, order) -> dict:
         "ly_do": sorted(ly_do),
         "cum": cum_out,
         "yeu_cau": _yeu_cau(svc, order),
+        "phieu_giao": _phieu_giao(db, order),
         "noi_nhan": _noi_nhan(db, order),
         "dang_cho": tom.get("dang_cho", []),
     }
@@ -143,6 +147,13 @@ def _noi_nhan(db: Session, order) -> dict:
         "lien_he": [{"id": c.id, "ten": c.name, "chuc_vu": c.title, "sdt": c.phone,
                      "chinh": bool(c.is_primary)} for c in lh],
     }
+
+
+def _phieu_giao(db: Session, order) -> list[dict] | None:
+    """Phiếu giao hàng của đơn; None khi bản cài không có module này."""
+    if module_bi_tat("phieu_giao_hang"):
+        return None
+    return cua_don(db, order.id, hom_nay=hom_nay_vn())
 
 
 def _yeu_cau(svc: DeliveryService, order) -> list[dict]:
@@ -224,6 +235,8 @@ def _yeu_cau(svc: DeliveryService, order) -> list[dict]:
             "code": r.code,
             "ngay_can_giao": r.ngay_can_giao,
             "trang_thai": svc.trang_thai_yeu_cau(r, trips=trips, da_giao=da),
+            # None = lần xuất kiểu cũ; có số thì phiếu giao hàng đã nói thay lần này.
+            "phieu_giao_hang_id": trips[-1].phieu_giao_hang_id if trips else None,
             "ly_do_huy": r.ly_do_huy,
             "dia_chi": r.dia_chi,
             "nguoi_nhan": r.nguoi_nhan,

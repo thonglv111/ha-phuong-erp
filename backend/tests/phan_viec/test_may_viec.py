@@ -22,6 +22,7 @@ from app.models.user import User
 from app.repositories.rbac_repo import DepartmentRepository, RoleRepository
 from app.repositories.user_repo import UserRepository
 from app.services.phan_viec import may
+from app.services.phan_viec.khau import khau_theo_khoa
 from tests.giao_hang_fixtures import giao_het
 from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
 from tests.test_hoa_don_mua_api import _dot_1000, _hang, _tao
@@ -477,3 +478,27 @@ def test_viec_lap_phieu_thu_xong_khi_hoa_don_tron_don_da_thu_het_du_don_co_coc(c
     }, headers=h)
     assert r.status_code == 201, r.text
     assert _mot("lap_phieu_thu", don).trang_thai == VIEC_XONG
+
+
+def test_mot_phieu_chi_gop_tra_nhieu_don_thi_moi_viec_lien_quan_doi_theo(client):
+    h = _headers(client)
+    _, vai = _nguoi("chigop")
+    _nhan("phieu_chi", vai)
+    ncc = _supplier(client, h, name="NCC May Chi Gop")
+    mot, hai = (_don(client, h, ncc["id"], coc=1_000_000) for _ in range(2))
+    assert {_mot("lap_phieu_chi", d["id"]).trang_thai for d in (mot, hai)} == {VIEC_CHO}
+
+    r = client.post("/api/accounting/payment-vouchers/gop", headers=h, json={
+        "lines": [{"purchase_request_id": mot["id"], "amount": 1_000_000},
+                  {"purchase_request_id": hai["id"], "amount": 400_000}],
+        "voucher_type": "cash", "voucher_date": datetime.now().date().isoformat(), "cash_recipient_name": "Người nhận"})
+    assert r.status_code == 201, r.text
+    assert _mot("lap_phieu_chi", mot["id"]).trang_thai == VIEC_XONG
+    assert _mot("lap_phieu_chi", hai["id"]).trang_thai == VIEC_CHO
+    with SessionLocal() as db:
+        assert khau_theo_khoa("lap_phieu_chi").do_con_lai(db, [hai["id"]])[hai["id"]].tien == 600_000
+
+    huy = client.post(f"/api/accounting/payment-vouchers/{r.json()['id']}/cancel", headers=h,
+                      json={"reason": "lập nhầm"})
+    assert huy.status_code == 200, huy.text
+    assert {_mot("lap_phieu_chi", d["id"]).trang_thai for d in (mot, hai)} == {VIEC_CHO}

@@ -45,7 +45,7 @@ export interface DuongViec {
   source: {
     submitter: NguoiViec | null; approvers: string[]; approvedAt: string | null;
     /** Người lập chứng từ nguồn: gửi duyệt, tạo, hoặc (đơn bán không qua duyệt) chốt. */
-    made?: (NguoiViec & { kind: "submit" | "create" | "confirm"; at: string | null }) | null;
+    made?: (NguoiViec & { kind: "submit" | "create" | "confirm" | "receive"; at: string | null }) | null;
     approvals?: (NguoiViec & { at: string | null })[];
   };
   mode: CachNhanViec | null;

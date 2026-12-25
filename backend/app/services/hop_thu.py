@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from ..models.user import User
 from ..realtime import hub
+from ..repositories import nap_truoc
 from ..repositories.duyet_repo import DuyetRepository
 from ..repositories.hop_thu_repo import HopThuRepository, Moc
 from ..repositories.notification_repo import NotificationRepository
@@ -26,7 +27,7 @@ from ..repositories.tim_khong_dau import bo_dau
 from . import chuong_thong_bao as chuong
 from .duyet import dang_ky, thong_bao
 from .duyet.chung import GIO_VN, bang_ten, bay_gio, iso, loai_dang_bat, utc
-from .duyet.dang_ky import LoaiDuyet
+from .duyet.dang_ky import LoaiDuyet, LoiDuyet
 from .duyet.luot_chay import canh_bao_truoc_duyet
 from .thong_bao_man import KENH_VIEC, dieu_kien_cua
 
@@ -374,31 +375,55 @@ def _chung_tu(db: Session, user, luot) -> dict | None:
 
 def xem_truoc_duyet(db: Session, user, ids: list[str]) -> dict:
     """Việc nào KHÔNG duyệt nhanh được (một lượt không gửi kèm ý kiến hay ô điền) và vì sao, để nói trước khi
-    bấm chứ không phải sau 5 giây. `warnings`: duyệt được, nhưng sẽ ghi một điều người bấm phải biết trước."""
+    bấm chứ không phải sau 5 giây. `warnings`: duyệt được, nhưng sẽ ghi một điều người bấm phải biết trước.
+    `input` = vướng vì còn phải gõ (ý kiến, ô điền): màn mở hộp cho gõ. Không thì máy chủ sẽ từ chối, khóa nút."""
+    with nap_truoc.chi_doc(db):
+        return _xem_truoc(db, user, ids[:100])
+
+
+def _xem_truoc(db: Session, user, ids: list[str]) -> dict:
+    """Đọc theo lô: số câu SQL không được tăng theo số việc (`test_hop_thu_xem_truoc`)."""
+    repo, bat = DuyetRepository(db), loai_dang_bat()
+    cac = repo.cac_viec([int(c) for c in ids if c.isdigit()])
+    giu = [(c, v) for c in ids if c.isdigit() and (v := cac.get(int(c))) is not None
+           and v.nguoi_id == user.id and v.loai in bat and v.trang_thai == "pending"]
+    repo.nap_luot(sorted({v.luot_id for _, v in giu}))
+    dong = {}
+    for khoa in {v.loai for _, v in giu}:
+        dong[khoa] = bat[khoa].doc_dong_nhieu(db, sorted({v.ban_ghi_id for _, v in giu if v.loai == khoa}))
+        bat[khoa].nap_truoc(db, list(dong[khoa].values()))
+
     vuong, canh_bao = [], []
-    for chu in ids[:100]:
-        tim = _viec_dang_giu(db, user, chu)
-        if tim is None:
+    for chu, v in giu:
+        loai, obj = bat[v.loai], dong[v.loai].get(v.ban_ghi_id)
+        if obj is None:
             continue
-        repo, v, loai, obj = tim
         x = repo.luot(v.luot_id)
         b = x.anh_chup["levels"][v.buoc]
-        if v.trang_thai != "pending":
-            continue
-        ly_do = None
+        ly_do, go_duoc = None, False
+        da_nhap = x.anh_chup.get("nhap") or {}
         if v.kieu == "consult":
             ly_do = "Người ta hỏi ý kiến bạn: mở ra để trả lời."
-        elif b["requireComment"]:
-            ly_do = "Bước này bắt ghi ý kiến."
         else:
-            da_nhap = x.anh_chup.get("nhap") or {}
-            o = [i["label"] for i in loai.o_nhap(db, obj)
-                 if i.get("required") and da_nhap.get(i["key"], i.get("value")) in (None, "")]
-            if o:
-                ly_do = "Phải điền " + ", ".join(o) + "."
-        ly_do = ly_do or canh_bao_truoc_duyet(DuyetRepository(db), loai, db, obj, x, v, user)
+            # Điều chặn hẳn đứng trước điều còn phải gõ: gõ xong vẫn bị từ chối thì đừng mời gõ.
+            ly_do = canh_bao_truoc_duyet(repo, loai, db, obj, x, v, user)
+            if not ly_do:
+                try:
+                    loai.kiem(db, obj, luc_duyet=True, nhap=dict(da_nhap))
+                except LoiDuyet as e:
+                    # Lỗi vì ô chưa điền thì để hộp điền lo.
+                    if not any(i.get("required") for i in loai.o_nhap(db, obj)):
+                        ly_do = e.message
+            if not ly_do:
+                o = [i["label"] for i in loai.o_nhap(db, obj)
+                     if i.get("required") and da_nhap.get(i["key"], i.get("value")) in (None, "")]
+                if o:
+                    ly_do, go_duoc = "Phải điền " + ", ".join(o) + ".", True
+                elif b["requireComment"]:
+                    ly_do, go_duoc = "Bước này bắt ghi ý kiến.", True
         if ly_do:
-            vuong.append({"taskId": chu, "number": x.so, "typeTitle": loai.ten_cua(x.so), "reason": ly_do})
+            vuong.append({"taskId": chu, "number": x.so, "typeTitle": loai.ten_cua(x.so), "reason": ly_do,
+                          "input": go_duoc})
         elif (nhac := getattr(loai, "canh_bao_duyet_nhanh", lambda *_: None)(db, obj, x.anh_chup.get("nhap") or {})):
             canh_bao.append({"taskId": chu, **nhac})
     return {"blocked": vuong, "warnings": canh_bao}
