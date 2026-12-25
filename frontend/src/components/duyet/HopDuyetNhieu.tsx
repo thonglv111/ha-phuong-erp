@@ -10,6 +10,8 @@ export interface ViecDuyetNhieu {
   /** vd "Đơn mua hàng PMH-0001". */
   ten: string;
   amount: number | null;
+  /** Câu phân biệt hai đơn cùng loại, như trên dòng danh sách. */
+  moTa?: string | null;
 }
 
 export function HopDuyetNhieu({ hop, onDong, onDuyet }: {
@@ -18,6 +20,7 @@ export function HopDuyetNhieu({ hop, onDong, onDuyet }: {
   onDuyet: (viec: ViecDuyetNhieu[]) => void;
 }) {
   const seDuyet = hop ? hop.viec.filter((v) => !hop.vuong.some((x) => x.taskId === v.taskId)) : [];
+  const moTaCua = new Map((hop?.viec ?? []).map((v) => [v.taskId, v.moTa]));
   const nhac = new Map((hop?.canhBao ?? []).map((c) => [c.taskId, c]));
   const theoCau = new Map<string, number>();
   seDuyet.forEach((d) => {
@@ -43,7 +46,7 @@ export function HopDuyetNhieu({ hop, onDong, onDuyet }: {
         <ul className="ht-lo">
           {seDuyet.map((d) => (
             <li key={d.taskId}>
-              <span>{d.ten}{nhac.has(d.taskId) && <span className="ht-lo__nhac">{nhac.get(d.taskId)?.note}</span>}</span>
+              <span>{d.ten}{d.moTa && <span className="ht-lo__mota">{d.moTa}</span>}{nhac.has(d.taskId) && <span className="ht-lo__nhac">{nhac.get(d.taskId)?.note}</span>}</span>
               <span>{d.amount === null ? "" : money(d.amount)}</span>
             </li>
           ))}
@@ -61,7 +64,10 @@ export function HopDuyetNhieu({ hop, onDong, onDuyet }: {
           <ul>
             {hop.vuong.map((v) => (
               <li key={v.taskId}>
-                <span>{v.number ? `${v.typeTitle} ${v.number}` : v.typeTitle}</span>
+                <span>
+                  {v.number ? `${v.typeTitle} ${v.number}` : v.typeTitle}
+                  {moTaCua.get(v.taskId) && <span className="ht-lo__mota">{moTaCua.get(v.taskId)}</span>}
+                </span>
                 <span>{v.reason}</span>
               </li>
             ))}

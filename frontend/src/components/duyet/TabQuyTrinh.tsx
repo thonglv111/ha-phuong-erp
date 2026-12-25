@@ -81,13 +81,15 @@ function BangLichSu({ suKien: ds, bayGio }: { suKien: readonly SuKien[]; bayGio:
   );
 }
 
-export function TabQuyTrinh({ duong, dangTai, loi, onThuLai, sauDuyet, bayGio }: {
+export function TabQuyTrinh({ duong, dangTai, loi, onThuLai, sauDuyet, chuaGui, bayGio }: {
   duong: DuongNgan | null;
   dangTai?: boolean;
   loi?: boolean;
   onThuLai?: () => void;
   /** Nơi chứng từ đi tiếp khi ai cũng đồng ý. Để trống thì đọc `work`/`pending` của đường đi. */
   sauDuyet?: readonly SauDuyet[];
+  /** Câu thay cho "chưa gửi duyệt lần nào" khi loại chứng từ có đường không qua duyệt. */
+  chuaGui?: string;
   /** Cho test. */
   bayGio?: Date;
 }) {
@@ -119,7 +121,7 @@ export function TabQuyTrinh({ duong, dangTai, loi, onThuLai, sauDuyet, bayGio }:
     );
   }
   if (!ve.cot.length) {
-    return <div className="dy-tab__bao">Chứng từ chưa gửi duyệt lần nào. Gửi duyệt thì đường đi hiện ở đây.</div>;
+    return <div className="dy-tab__bao">{chuaGui ?? "Chứng từ chưa gửi duyệt lần nào. Gửi duyệt thì đường đi hiện ở đây."}</div>;
   }
   return (
     <div className="dy-tab">

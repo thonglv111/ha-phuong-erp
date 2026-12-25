@@ -5,10 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Clock, ExternalLink, Mail, MailOpen, Trash2 } from "lucide-react";
 
 import type { VongDuyet, VongTrenDuong } from "../../api/duyet";
-import { duyetViecApi, type ChiTietViec, type TomTat } from "../../api/duyetViec";
+import { duyetViecApi, type ChiTietViec } from "../../api/duyetViec";
 import { hopThuApi, type ChungTuCuaTin, type Dong, type DongTin, type DongViec } from "../../api/hopThu";
 import { DaiQuaAi, oTuVong } from "../../components/duyet/DaiQuaAi";
 import { DaiTraLai } from "../../components/duyet/DaiTraLai";
+import { TomTatChungTu } from "../../components/duyet/TomTatChungTu";
 import { ThanhQuyet } from "../../components/duyet/ThanhQuyet";
 import { EmptyState } from "../../components/EmptyState";
 import { navCuaKenh } from "../../lib/thongBaoMan";
@@ -118,17 +119,7 @@ export function NganViec({
             <dd>{viec.comment}</dd>
           </dl>
         )}
-        <BangDong tom={tom} />
-        {tom.facts.length > 0 && (
-          <dl className="ht-doc__dukien">
-            {tom.facts.map((f) => (
-              <div key={f.label}>
-                <dt>{f.label}</dt>
-                <dd className={f.tone ? `is-${f.tone}` : undefined}>{f.value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
+        <TomTatChungTu tom={tom} />
       </div>
       <ThanhQuyet
         token={token}
@@ -165,38 +156,6 @@ function NutDoiDoc({ chuaDoc, onClick }: { chuaDoc: boolean; onClick: () => void
     <button type="button" className="btn btn--secondary" title={chuDoiDoc({ unread: chuaDoc })} onClick={onClick}>
       <Hinh size={16} aria-hidden="true" /><span className="ht-chu-doc">{chuDoiDoc({ unread: chuaDoc })}</span>
     </button>
-  );
-}
-
-function BangDong({ tom }: { tom: TomTat }) {
-  if (tom.columns.length === 0 || tom.rows.length === 0) return null;
-  const so = (kind: string) => kind !== "text";
-  const chu = (kind: string, v: string | number | null | undefined) => {
-    if (v === null || v === undefined || v === "") return "";
-    if (typeof v !== "number") return v;
-    return kind === "money" ? money(v) : v.toLocaleString("vi-VN");
-  };
-  return (
-    <div className="ht-doc__bang">
-      <table>
-        <thead>
-          <tr>{tom.columns.map((c) => <th key={c.key} className={so(c.kind) ? "is-so" : undefined}>{c.label}</th>)}</tr>
-        </thead>
-        <tbody>
-          {tom.rows.map((r, i) => (
-            <tr key={i}>
-              {tom.columns.map((c) => (
-                <td key={c.key} data-nhan={c.label} className={so(c.kind) ? "is-so" : undefined}>
-                  {chu(c.kind, r[c.key])}
-                  {c.note && r[c.note] != null && r[c.note] !== "" && <span className="ht-doc__chu">{r[c.note]}</span>}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {tom.moreRows > 0 && <p className="ht-doc__them">Còn {tom.moreRows} dòng nữa</p>}
-    </div>
   );
 }
 

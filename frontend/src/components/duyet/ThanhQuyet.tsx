@@ -22,6 +22,7 @@ import { CHU_CHON_NGUOI, HopChonNguoi, type ViecChonNguoi } from "./HopChonNguoi
 import { chuQuyet } from "./duongDi";
 import { HopTraLai, type DongCanSua } from "./HopTraLai";
 import "./thanh-quyet.css";
+import { TomTatChungTu } from "./TomTatChungTu";
 
 const BIEU_TUONG: Record<ViecChonNguoi, typeof Users> = {
   consult: MessageCircleQuestion,
@@ -214,6 +215,13 @@ function Thanh({
       onCancel={() => { setHopDuyet(false); chiHop?.onDong(); }}
       onConfirm={() => duyet(false)}
     >
+      {/* Mở từ dòng danh sách thì không có ngăn bên cạnh: hộp phải tự nói đang duyệt gì. */}
+      {chiHop && (
+        <div className="dy-quyet__dang">
+          {viec.summary.party && <p>{viec.summary.party}</p>}
+          <TomTatChungTu tom={viec.summary} />
+        </div>
+      )}
       {oGo}
     </ConfirmDialog>
   );

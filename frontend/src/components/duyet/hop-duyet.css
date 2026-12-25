@@ -45,3 +45,4 @@
 .dy-hop__tt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; margin: 12px 0 0; font-size: var(--fs-sm); }
 .dy-hop__tt dt { color: var(--ash); }
 .dy-hop__tt dd { margin: 0; overflow-wrap: anywhere; color: var(--ink); }
+.ht-lo__mota { display: block; color: var(--ash-2); }

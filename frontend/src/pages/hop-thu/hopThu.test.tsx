@@ -88,6 +88,22 @@ describe("Hộp thư", () => {
     await waitFor(() => expect(nut().disabled).toBe(true), { timeout: 3000 });
   });
 
+  it("hai đơn cùng người khác nhau ở câu mô tả, cả trên dòng lẫn trong hộp duyệt nhiều đơn", async () => {
+    api.ds.mockResolvedValue(trang([viec(1, { note: "Chấm vào ngày 02/03/2027" }),
+      viec(2, { note: "Chấm ra ngày 02/03/2027" })]));
+    api.xemTruocDuyet.mockResolvedValue({
+      blocked: [{ taskId: "2", number: "PMH2", typeTitle: "Đơn mua hàng", reason: "Bước này bắt ghi ý kiến." }],
+    });
+    render(<HopThuPage onMo={vi.fn()} />);
+    expect(await screen.findByText("Chấm vào ngày 02/03/2027")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: /PMH1/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /PMH2/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Duyệt 2 đơn" }));
+    const hop = within(await screen.findByRole("dialog"));
+    expect(hop.getByText("Chấm vào ngày 02/03/2027")).toBeTruthy();
+    expect(hop.getByText("Chấm ra ngày 02/03/2027")).toBeTruthy();
+  });
+
   it("phím J chọn dòng và đánh dấu đã đọc", async () => {
     render(<HopThuPage onMo={vi.fn()} />);
     await screen.findByText("Đã hết.");
