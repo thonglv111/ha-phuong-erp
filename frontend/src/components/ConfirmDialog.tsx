@@ -15,6 +15,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   danger?: boolean;
   wide?: boolean;
+  /** Tiêu đề chữ thường (các hộp của luồng duyệt). */
+  tieuDeNhe?: boolean;
   busy?: boolean;
   error?: string | null;
   confirmDisabled?: boolean;
@@ -39,6 +41,7 @@ export function ConfirmDialog({
   cancelLabel = "Hủy",
   danger = false,
   wide = false,
+  tieuDeNhe = false,
   busy = false,
   error = null,
   confirmDisabled = false,
@@ -87,7 +90,7 @@ export function ConfirmDialog({
   return (
     <div className="cdlg-overlay" onMouseDown={() => closeOnBackdrop && !busy && onCancel()}>
       <div
-        className={`cdlg${wide ? " cdlg--wide" : ""}`}
+        className={`cdlg${wide ? " cdlg--wide" : ""}${tieuDeNhe ? " cdlg--tieu-de-nhe" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === "string" ? title : undefined}

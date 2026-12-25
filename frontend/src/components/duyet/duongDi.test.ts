@@ -232,6 +232,22 @@ describe("cacCot", () => {
     expect(cot2.at(-1)!.nhanVao).toBe("Nhà cung cấp khác Thép Đại Cát");
   });
 
+  it("rẽ nhánh đứng cuối mà nhánh đi không có bước thì thêm ô kết", () => {
+    const thap = { nodes: [], choices: { c: "thap" }, values: { total: 5_000_000 } };
+    const cot = cacCot(soDoTien(), thap, cacO([vong(1, [])], HOM_NAY), [TIEN]);
+    expect(cot.map(chu)).toEqual(["Người lập", "Xét tổng cộng", "Duyệt xong thì"]);
+    expect(cot.at(-1)).toMatchObject({ kieu: "o", o: [{ ten: "Không cần duyệt thêm", trangThai: "sau" }] });
+  });
+
+  it("có việc sau duyệt thì giữ ô đó, nhánh có bước thì không thêm ô kết", () => {
+    const thap = { nodes: [], choices: { c: "thap" }, values: { total: 5_000_000 } };
+    const coViec = cacO([vong(1, [])], HOM_NAY, [{ unit: { id: "9", title: "Thủ kho" }, title: "Nhận hàng" }]);
+    const cot = cacCot(soDoTien(), thap, coViec, [TIEN]);
+    expect(cot.at(-1)).toMatchObject({ kieu: "o", o: [{ ten: "Thủ kho" }] });
+    expect(cot).toHaveLength(3);
+    expect(cacCot(soDoTien(), duong, o(), [TIEN]).map(chu)).not.toContain("Duyệt xong thì");
+  });
+
   it("không có sơ đồ thì xếp các bước theo thứ tự", () => {
     expect(cacCot(null, null, o(), []).map(chu)).toEqual(["Người lập", "Trưởng phòng mua hàng duyệt", "Giám đốc"]);
   });

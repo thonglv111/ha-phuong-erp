@@ -88,6 +88,7 @@ export function HopChonNguoi({
     setChon((cu) => (cu.some((x) => x.id === n.id) ? cu.filter((x) => x.id !== n.id) : mot ? [n] : [...cu, n]));
   return (
     <ConfirmDialog
+      tieuDeNhe
       open
       title={chuDo.ten}
       message={chuDo.goi}

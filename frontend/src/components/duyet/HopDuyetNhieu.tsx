@@ -20,6 +20,7 @@ export function HopDuyetNhieu({ hop, onDong, onDuyet }: {
   const seDuyet = hop ? hop.viec.filter((v) => !hop.vuong.some((x) => x.taskId === v.taskId)) : [];
   return (
     <ConfirmDialog
+      tieuDeNhe
       open={hop !== null}
       title={seDuyet.length ? `Duyệt ${seDuyet.length} đơn?` : "Không đơn nào duyệt được một lượt"}
       message={seDuyet.length ? "Mỗi đơn được duyệt nguyên như hiện có, không kèm ý kiến. Bạn có 5 giây để hoàn tác." : undefined}
@@ -29,7 +30,6 @@ export function HopDuyetNhieu({ hop, onDong, onDuyet }: {
       onCancel={onDong}
       onConfirm={() => onDuyet(seDuyet)}
     >
-      <span className="dy-hop-nhe" hidden />
       {seDuyet.length > 0 && (
         <ul className="ht-lo">
           {seDuyet.map((d) => (

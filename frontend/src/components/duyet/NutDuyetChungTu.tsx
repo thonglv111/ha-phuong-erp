@@ -162,11 +162,9 @@ export function NutDuyetChungTu({ duyet, dong }: {
         </button>
       )}
       {duyet.rutLaHuy && (
-        <ConfirmDialog open={hoiRut} title={`Rút lại ${duyet.rutLaHuy}?`} message={cauRutLai(duyet.rutLaHuy)}
+        <ConfirmDialog tieuDeNhe open={hoiRut} title={`Rút lại ${duyet.rutLaHuy}?`} message={cauRutLai(duyet.rutLaHuy)}
           confirmLabel={`Rút lại ${duyet.rutLaHuy}`} cancelLabel="Giữ lại" danger busy={dangRut}
-          onCancel={() => setHoiRut(false)} onConfirm={rutNgay}>
-          <span className="dy-hop-nhe" hidden />
-        </ConfirmDialog>
+          onCancel={() => setHoiRut(false)} onConfirm={rutNgay} />
       )}
     </span>
   );

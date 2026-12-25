@@ -79,6 +79,7 @@ export function HopTraLai({
   const nut = chu ?? (ketThuc ? "Từ chối" : ve === "submitter" && nguoiGui ? `Trả lại cho ${nguoiGui}` : "Trả lại");
   return (
     <ConfirmDialog
+      tieuDeNhe
       open={mo}
       title={chu ?? (ketThuc ? "Từ chối đơn này" : `Trả lại ${tenLoai.toLocaleLowerCase("vi-VN")}`)}
       confirmLabel={nut}

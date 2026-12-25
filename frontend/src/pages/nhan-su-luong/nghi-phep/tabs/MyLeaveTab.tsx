@@ -330,6 +330,7 @@ export function MyLeaveTab({ token, dau, onChanged, coQuyenGhi, coQuyenHuy, open
 
       {/* Popup xác nhận hủy đơn xin nghỉ chuẩn hệ thống */}
       <ConfirmDialog
+        tieuDeNhe
         open={cancelTargetId !== null}
         title="Rút lại đơn?"
         message={cauRutLai("đơn")}
@@ -347,7 +348,7 @@ export function MyLeaveTab({ token, dau, onChanged, coQuyenGhi, coQuyenHuy, open
         onConfirm={handleConfirmCancel}
       >
         {cancelItem && (
-          <dl className="dy-hop__tt dy-hop-nhe">
+          <dl className="dy-hop__tt">
             <dt>Loại nghỉ</dt><dd>{cancelItem.leave_type_name ?? "Đơn xin nghỉ"}</dd>
             <dt>Số ngày</dt><dd>{cancelItem.days} ngày</dd>
             <dt>Từ ngày</dt><dd>{fmtDate(cancelItem.start_date)}</dd>

@@ -344,6 +344,7 @@ function Thanh({
       />
       {!day && (
         <ConfirmDialog
+          tieuDeNhe
           open={hopDuyet}
           title={`${chu.duyet} ${tenDon(viec)}`}
           confirmLabel={chu.duyet}
@@ -352,7 +353,6 @@ function Thanh({
           onCancel={() => setHopDuyet(false)}
           onConfirm={() => duyet(false)}
         >
-          <span className="dy-hop-nhe" hidden />
           {oGo}
         </ConfirmDialog>
       )}

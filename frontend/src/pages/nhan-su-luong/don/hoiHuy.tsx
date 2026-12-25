@@ -22,10 +22,8 @@ export function useHoiTruoc() {
     }
   };
   const hop = (
-    <ConfirmDialog open={ch !== null} title={ch?.tieuDe ?? ""} message={ch?.cau} confirmLabel={ch?.nut}
-      cancelLabel="Giữ lại" danger busy={dang} onCancel={() => !dang && setCh(null)} onConfirm={() => void lam()}>
-      <span className="dy-hop-nhe" hidden />
-    </ConfirmDialog>
+    <ConfirmDialog tieuDeNhe open={ch !== null} title={ch?.tieuDe ?? ""} message={ch?.cau} confirmLabel={ch?.nut}
+      cancelLabel="Giữ lại" danger busy={dang} onCancel={() => !dang && setCh(null)} onConfirm={() => void lam()} />
   );
   return { hoi: setCh, hop };
 }

@@ -440,7 +440,11 @@ export function cacCot(soDo: SoDoChungTu | null | undefined, duong: DuongDaDi | 
   if (nut.has("start") && (!o.buoc.length || o.buoc.some((x) => x.nut && nut.has(x.nut)))) di("start", undefined);
   else for (const x of o.buoc) them({ kieu: "o", key: x.key, o: [x] });
   if (o.cuoi) them({ kieu: "o", key: o.cuoi.key, o: [o.cuoi] });
-  else if (nhanVao) them({ kieu: "o", key: "het", o: [] });
+  // Chỗ rẽ đứng cuối mà nhánh đi không còn bước nào: phải có ô kế, không thì mũi tên chỉ vào khoảng trống.
+  else if (cot.at(-1)?.kieu === "re") them({ kieu: "o", key: "het", o: [{
+    key: "het", nut: null, nhan: "Duyệt xong thì", chu: "", nguoi: null, ten: "Không cần duyệt thêm",
+    ghiChu: [], trangThai: "sau",
+  }] });
   return cot;
 }
 
