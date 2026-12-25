@@ -87,6 +87,9 @@ class LoaiDonNhanSu(LoaiDuyet):
         """`{id đơn: {trường điều kiện: giá trị}}` cho cả lô."""
         raise NotImplementedError
 
+    def nguoi_lap_cua(self, o) -> int | None:
+        return o.created_by
+
     def _doc(self, db, objs: list) -> dict[int, BanGhiDuyet]:
         nguoi = EmployeeRepository(db).map_by_ids({o.employee_id for o in objs})
         gia_tri = self.gia_tri_cua(db, objs, nguoi)
@@ -95,7 +98,7 @@ class LoaiDonNhanSu(LoaiDuyet):
             nv = nguoi.get(o.employee_id)
             ra[o.id] = BanGhiDuyet(
                 gia_tri=gia_tri[o.id], so=f"{self.tien_to}{o.id}",
-                nguoi_lap_id=o.created_by or (nv.user_id if nv else None) or 0,
+                nguoi_lap_id=self.nguoi_lap_cua(o) or (nv.user_id if nv else None) or 0,
                 # Người đứng tên không có tài khoản: mã ÂM để bộ máy không lấy người GỬI làm người
                 # đứng tên (tổ trưởng lập hộ sẽ bị coi là tự duyệt đơn của mình).
                 dung_ten_id=(nv.user_id if nv and nv.user_id else -o.employee_id),
@@ -119,7 +122,7 @@ class LoaiDonNhanSu(LoaiDuyet):
         employees = EmployeeRepository(db)
         minh = employees.get_by_user_id(user.id)
         ra = {i for i, o in objs.items()
-              if o.created_by == user.id or (minh is not None and o.employee_id == minh.id)}
+              if self.nguoi_lap_cua(o) == user.id or (minh is not None and o.employee_id == minh.id)}
         authz = AuthorizationService(RoleRepository(db))
         if any(authz.can(user, self.module, q) for q in self.quyen_xem):
             scope = authz.scope_for(user, self.module) or "own"
@@ -302,7 +305,7 @@ def dong(db: Session, khoa: str, ban_ghi_id: int, ly_do: str) -> None:
 
 def quyet(db: Session, khoa: str, ban_ghi_id: int, *, actor, duyet: bool, y_kien: str | None,
           con_cho: bool, employee_id: int, scope: str | None,
-          het_cho: str = "Chỉ duyệt/từ chối được đơn đang chờ.") -> None:
+          het_cho: str = "Chỉ duyệt/từ chối được đơn đang chờ.", nhap: dict | None = None) -> None:
     """Nút Duyệt / Từ chối trên màn đơn. Người bấm phải đang giữ việc duyệt của đơn này."""
     viec = may.viec_cua(db, khoa, [ban_ghi_id], actor.id).get(ban_ghi_id)
     if viec is None:
@@ -315,4 +318,4 @@ def quyet(db: Session, khoa: str, ban_ghi_id: int, *, actor, duyet: bool, y_kien
         if minh is not None and minh.id == employee_id:
             raise LoiDuyet("SELF_APPROVAL", "Không tự duyệt đơn của chính mình — nhờ cấp trên duyệt.", 403)
         raise LoiDuyet("NOT_ALLOWED", "Đơn này không chờ bạn duyệt.", 403)
-    may.quyet(db, viec, actor=actor, duyet=duyet, y_kien=y_kien)
+    may.quyet(db, viec, actor=actor, duyet=duyet, y_kien=y_kien, nhap=nhap)

@@ -22,6 +22,10 @@ from functools import lru_cache
 import httpx
 
 from .. import phan_he
+from .duyet import may as duyet_may
+from .duyet.dang_ky import LoiDuyet
+from .duyet.loai import _don_nhan_su as don_duyet
+from .thong_bao_man import sau_commit
 from ..config import get_settings
 from . import anh_cham_cong
 from ..models.attendance import (
@@ -762,7 +766,7 @@ class AttendanceService:
             out.append((local, lg, wd))
         return out
 
-    def _tinh_lai_ngay_cong(self, emp, *mocs: datetime) -> None:
+    def _tinh_lai_ngay_cong(self, emp, *mocs: datetime, commit: bool = True) -> None:
         """Ghép lại cột `ngay_cong` cho các lượt quanh những mốc vừa đổi; chỉ ghi dòng lệch.
 
         Đọc rộng hơn phần ghi hai ngày để lượt đầu cửa sổ vẫn thấy lượt VÀO đã mở ca của nó."""
@@ -772,7 +776,7 @@ class AttendanceService:
         lech = [(lg, wd) for _, lg, wd in self._gan_ngay_cong(emp, logs)
                 if _as_utc(lg.checked_at) >= tu and lg.ngay_cong != wd]
         if lech:
-            self.attendance.ghi_ngay_cong(lech)
+            self.attendance.ghi_ngay_cong(lech, commit=commit)
 
     @staticmethod
     def _gio_lam(first_in: datetime, last_out: datetime, shift, wd: date) -> float:
@@ -3316,7 +3320,7 @@ class AttendanceService:
 
     def _create_manual_punch(self, *, actor, emp, the_day: date, check_type: str,
                              time_hhmm: str, reason: str, fault_party: str | None,
-                             next_day: bool = False, de_luot_cu: bool = True):
+                             next_day: bool = False, de_luot_cu: bool = True, commit: bool = True):
         """Ghi 1 punch điều chỉnh tay (dùng chung cho chấm bù trực tiếp & duyệt YC & xác nhận TC).
         `de_luot_cu` = chỉnh công thì ĐÈ lượt cũ (xem `luot_bi_de`); chỉ đường "tách phiên" của
         xác nhận TC theo phiếu tắt cờ này vì nó cố ý CHÈN lượt vào giữa một phiên dài.
@@ -3339,6 +3343,7 @@ class AttendanceService:
         ngay_that = the_day + timedelta(days=1) if next_day else the_day
         when_utc = datetime(ngay_that.year, ngay_that.month, ngay_that.day, hh, mm,
                             tzinfo=VN_TZ).astimezone(timezone.utc)
+        nguoi = actor.id if actor else None  # None: luồng không có bước duyệt
         punches = self._day_punches(emp, shift, the_day)
         cu = (luot_bi_de(punches, check_type, when_utc.astimezone(VN_TZ))
               if de_luot_cu else None)
@@ -3353,24 +3358,30 @@ class AttendanceService:
             moc_doi.append(cu.checked_at)
             gio_cu = _as_utc(cu.checked_at).astimezone(VN_TZ).strftime("%H:%M")
             log = self.attendance.update_log(
-                cu, checked_at=when_utc, within_range=True, is_manual=True,
-                adjust_reason=reason, fault_party=fault_party, created_by_user_id=actor.id,
+                cu, commit=commit, checked_at=when_utc, within_range=True, is_manual=True,
+                adjust_reason=reason, fault_party=fault_party, created_by_user_id=nguoi,
             )
         else:
             gio_cu = None
             log = self.attendance.create_log(
-                employee_id=emp.id, work_location_id=None, check_type=check_type,
+                commit=commit, employee_id=emp.id, work_location_id=None, check_type=check_type,
                 checked_at=when_utc, within_range=True, is_manual=True,
-                adjust_reason=reason, fault_party=fault_party, created_by_user_id=actor.id,
+                adjust_reason=reason, fault_party=fault_party, created_by_user_id=nguoi,
             )
-        self._tinh_lai_ngay_cong(emp, *moc_doi)
+        self._tinh_lai_ngay_cong(emp, *moc_doi, commit=commit)
         self.audit.create(
-            actor_user_id=actor.id, action="adjust_attendance",
+            commit=commit, actor_user_id=nguoi, action="adjust_attendance",
             target=f"attendance_log:{log.id}",
             detail=(f"{emp.code} {the_day.isoformat()} {time_hhmm}{' (+1)' if next_day else ''} "
                     f"{check_type}{f' (đè {gio_cu})' if gio_cu else ''} "
                     f"({fault_party or '-'}): {reason}"),
         )
+        return log
+
+    def ghi_luot_bu(self, **kw):
+        """Lượt chấm bù nằm trong giao dịch của người gọi (bộ máy duyệt): không commit."""
+        log = self._create_manual_punch(commit=False, **kw)
+        sau_commit(self.attendance.db, AuditLogRepository.bao_co_dong_moi)
         return log
 
     def _require_period_open(self, the_day: date, what: str) -> None:
@@ -3647,11 +3658,13 @@ class AttendanceService:
         if suggested_time:
             _hhmm_to_min(suggested_time)  # validate format
         r = self.attendance.create_request(
-            employee_id=emp.id, work_date=the_day, check_type=check_type,
+            commit=False, employee_id=emp.id, work_date=the_day, check_type=check_type,
             suggested_time=suggested_time or None, reason=reason,
             suggested_next_day=bool(suggested_next_day and suggested_time),
             status=REQ_PENDING, created_by_user_id=user.id,
         )
+        self._goi_duyet(don_duyet.gui, "chinh_cong", r.id, actor=user)
+        self.attendance.db.commit()
         return self._req_out(r, emp_name=emp.full_name)
 
     def my_requests(self, *, user) -> dict:
@@ -3673,6 +3686,7 @@ class AttendanceService:
             raise AttendanceNotFound("Không tìm thấy yêu cầu.")
         if r.status != REQ_PENDING:
             raise AttendanceValidationError("Chỉ hủy được yêu cầu đang chờ duyệt.")
+        duyet_may.dong_luot(self.attendance.db, "chinh_cong", r.id, ly_do="Người xin đã hủy yêu cầu.")
         self.attendance.update_request(r, status=REQ_CANCELLED)
         self.audit.create(actor_user_id=user.id, action="cancel_attendance_adjust_request",
                           target=f"attendance_adjust_request:{r.id}",
@@ -3710,20 +3724,11 @@ class AttendanceService:
         self._chan_tu_duyet(r.employee_id, scope=scope, actor=actor)
         if r.status != REQ_PENDING:
             raise AttendanceValidationError("Yêu cầu đã được xử lý.")
-        time_val = time_hhmm or r.suggested_time
-        if not time_val:
-            raise AttendanceValidationError("Cần nhập giờ cho punch chấm bù.")
-        nd = (bool(getattr(r, "suggested_next_day", False)) if next_day is None else bool(next_day))
-        log = self._create_manual_punch(
-            actor=actor, emp=emp, the_day=r.work_date, check_type=r.check_type,
-            time_hhmm=time_val, reason=f"[Duyệt YC #{r.id}] {r.reason}", fault_party=fault_party or r.fault_party,
-            next_day=nd,
-        )
-        self.attendance.update_request(
-            r, status=REQ_APPROVED, decided_by=actor.id, decided_at=datetime.now(timezone.utc),
-            decision_note=(note or "").strip() or None, resulting_log_id=log.id,
-            fault_party=fault_party or r.fault_party,
-        )
+        nhap = {k: v for k, v in (("gio", time_hhmm), ("sang_hom_sau", next_day), ("loi_do_ai", fault_party))
+                if v is not None}
+        self._goi_duyet(don_duyet.quyet, "chinh_cong", r.id, actor=actor, duyet=True, y_kien=note, con_cho=True,
+                  employee_id=r.employee_id, scope=scope, nhap=nhap)
+        self.attendance.db.commit()
         return self._req_out(r, emp_name=emp.full_name)
 
     def reject_request(self, *, actor, scope, request_id: int, note: str) -> dict:
@@ -3736,15 +3741,19 @@ class AttendanceService:
         note = (note or "").strip()
         if not note:
             raise AttendanceValidationError("Phải ghi lý do từ chối.")
-        self.attendance.update_request(
-            r, status=REQ_REJECTED, decided_by=actor.id, decided_at=datetime.now(timezone.utc),
-            decision_note=note,
-        )
-        # Từ chối / huỷ cũng phải có vết như duyệt (bản rà liên thông E7, 08/09/2026).
-        self.audit.create(actor_user_id=actor.id, action="reject_attendance_adjust_request",
-                          target=f"attendance_adjust_request:{r.id}",
-                          detail=f"{emp.code} {r.work_date} {r.check_type} · {note}")
+        self._goi_duyet(don_duyet.quyet, "chinh_cong", r.id, actor=actor, duyet=False, y_kien=note, con_cho=True,
+                  employee_id=r.employee_id, scope=scope)
+        self.attendance.db.commit()
         return self._req_out(r, emp_name=emp.full_name)
+
+    def _goi_duyet(self, ham, *a, **kw) -> None:
+        """Gọi bộ máy duyệt; lỗi của nó đổi sang lỗi của màn chấm công. Không commit."""
+        try:
+            ham(self.attendance.db, *a, **kw)
+        except LoiDuyet as e:
+            self.attendance.db.rollback()
+            loai = {403: AttendanceForbidden, 404: AttendanceNotFound, 409: AttendanceConflict}
+            raise loai.get(e.http, AttendanceValidationError)(e.message) from None
 
     # --- KPI giám sát hôm nay (HR) -----------------------------------------
 
@@ -3790,3 +3799,19 @@ class AttendanceService:
             "late_today": late_today,
             "pending_requests": self.attendance.count_pending_requests(employee_ids=allowed),
         }
+
+
+def dich_vu_tren_phien(db) -> AttendanceService:
+    """Dịch vụ chấm công dùng chung phiên DB của người gọi (bộ máy duyệt), lắp như `deps`."""
+    from ..repositories.calendar_repo import CalendarRepository
+    from ..repositories.late_early_repo import LateEarlyRepository
+    from ..repositories.leave_repo import LeaveRepository
+    from ..repositories.overtime_repo import OvertimeRepository
+    from ..repositories.payroll_repo import PayrollRepository
+    from .calendar_service import CalendarService
+
+    attendance, audit = AttendanceRepository(db), AuditLogRepository(db)
+    return AttendanceService(
+        attendance, EmployeeRepository(db), audit, leaves=LeaveRepository(db),
+        calendar=CalendarService(CalendarRepository(db), audit, attendance=attendance),
+        payroll=PayrollRepository(db), overtime=OvertimeRepository(db), late_early=LateEarlyRepository(db))

@@ -1,0 +1,331 @@
+"""Gói F1: Chỉnh công và Máy chấm công đi qua quy trình duyệt."""
+from __future__ import annotations
+
+import ast
+from datetime import date, timedelta
+from pathlib import Path
+
+import pytest
+from sqlalchemy import delete, select
+
+from app import db_migrations
+from app.config import get_settings
+from app.db import SessionLocal
+from app.models.attendance import (
+    AttendanceAdjustRequest, AttendanceDevice, AttendanceLog, AttendancePeriod,
+)
+from app.models.duyet import DuyetLuong, DuyetLuongBan, DuyetLuot, DuyetViec
+from app.models.employee import Employee
+from app.models.role import RolePermission
+from app.models.user import User
+from app.repositories.employee_repo import EmployeeRepository
+from app.repositories.rbac_repo import DepartmentRepository, RoleRepository
+from app.repositories.user_repo import UserRepository
+from app.security import hash_password
+from app.services.duyet import luong_ban_dau, may
+from app.services.rbac_service import AuthorizationService
+from tests.duyet.luong_nhan_su import dung_luong_nhan_su
+from tests.test_attendance_api import (
+    _admin_token, _dept_id, _h, _link_employee, _make_location, _make_worker, _shift_from_month_start, _vn_today_str,
+)
+from tests.test_may_cham_cong import _cho_duyet, _db_may
+
+APP = Path(__file__).resolve().parents[2] / "app"
+LOAI = ("chinh_cong", "may_cham_cong")
+
+
+def _ngay(lui: int = 0) -> str:
+    return (date.fromisoformat(_vn_today_str()) - timedelta(days=lui)).isoformat()
+
+
+@pytest.fixture
+def nen(client):
+    """Admin, một nhân viên có tài khoản, luồng đúng theo ô quyền."""
+    dung_luong_nhan_su()
+    admin = _admin_token(client)
+    _make_location(client, admin, lat=10.0, lng=106.0, radius=200)
+    uid = _make_worker("cc_tho", _dept_id("Hành chính nhân sự"))
+    emp = _link_employee(client, admin, full_name="Thợ Chỉnh Công", dept_id=_dept_id("Hành chính nhân sự"),
+                         user_id=uid)
+    _shift_from_month_start(client, admin, emp)
+    from app.security import create_access_token
+
+    return {"admin": admin, "emp": emp, "tho": create_access_token(str(uid)), "uid": uid}
+
+
+def _gui(client, nen, *, ngay: str, gio: str | None = "17:00", loai: str = "out") -> int:
+    r = client.post("/api/attendance/me/adjust-request",
+                    json={"date": ngay, "check_type": loai, "suggested_time": gio, "reason": "Quên chấm"},
+                    headers=_h(nen["tho"]))
+    assert r.status_code == 200, r.text
+    return r.json()["id"]
+
+
+def _viec(loai: str, ma: int) -> int:
+    with SessionLocal() as db:
+        return db.scalars(select(DuyetViec.id).join(DuyetLuot, DuyetLuot.id == DuyetViec.luot_id).where(
+            DuyetLuot.loai == loai, DuyetLuot.ban_ghi_id == ma, DuyetViec.trang_thai == "pending",
+            DuyetViec.nguoi_id == 1)).one()
+
+
+def _luot(loai: str, ma: int) -> str:
+    with SessionLocal() as db:
+        return db.scalars(select(DuyetLuot.trang_thai).where(DuyetLuot.loai == loai, DuyetLuot.ban_ghi_id == ma)).one()
+
+
+def _don(ma: int) -> AttendanceAdjustRequest:
+    with SessionLocal() as db:
+        return db.get(AttendanceAdjustRequest, ma)
+
+
+def _luot_bu(emp: int) -> list[tuple]:
+    with SessionLocal() as db:
+        return [(x.check_type, x.fault_party) for x in db.scalars(select(AttendanceLog).where(
+            AttendanceLog.employee_id == emp, AttendanceLog.is_manual.is_(True)))]
+
+
+def _quyet(client, nen, viec: int, hanh_dong: str = "approve", **than):
+    return client.post(f"/api/duyet/tasks/{viec}/{hanh_dong}", json=than, headers=_h(nen["admin"]))
+
+
+# --- Chỉnh công ----------------------------------------------------------------------------------------
+
+def test_o_nhap_dien_san_va_duyet_tu_cong_viec_sinh_dung_mot_luot(client, nen):
+    ma = _gui(client, nen, ngay=_ngay())
+    v = _viec("chinh_cong", ma)
+    o = {x["key"]: x for x in client.get(f"/api/duyet/tasks/{v}", headers=_h(nen["admin"])).json()["inputs"]}
+    assert (o["gio"]["value"], o["sang_hom_sau"]["value"], o["loi_do_ai"]["value"]) == ("17:00", False, "nv_quen")
+    r = _quyet(client, nen, v, inputs={"gio": "17:30", "loi_do_ai": "may_hong"})
+    assert r.status_code == 200, r.text
+    d = _don(ma)
+    assert (d.status, d.fault_party, d.decided_by) == ("approved", "may_hong", 1)
+    assert d.resulting_log_id and _luot_bu(nen["emp"]) == [("out", "may_hong")]
+    assert _quyet(client, nen, v, inputs={"gio": "17:30"}).status_code == 409
+    assert client.post(f"/api/attendance/adjust-requests/{ma}/approve", json={},
+                       headers=_h(nen["admin"])).status_code == 400
+    assert len(_luot_bu(nen["emp"])) == 1
+
+
+def test_thieu_gio_thi_chan_va_noi_thieu_gi(client, nen):
+    ma = _gui(client, nen, ngay=_ngay(), gio=None)
+    r = _quyet(client, nen, _viec("chinh_cong", ma))
+    assert r.status_code == 400 and "Giờ chấm bù" in r.json()["detail"]["message"] and "Thợ Chỉnh Công" in r.json()["detail"]["message"]
+    assert _don(ma).status == "pending" and _luot_bu(nen["emp"]) == []
+
+
+def test_duyet_gop_chi_nhan_don_du_so_don_con_lai_bao_ten(client, nen):
+    du, thieu = _gui(client, nen, ngay=_ngay()), _gui(client, nen, ngay=_ngay(1), gio=None)
+    viec = [_viec("chinh_cong", du), _viec("chinh_cong", thieu)]
+    r = client.post("/api/duyet/tasks/bulk", json={"taskIds": [str(v) for v in viec], "decision": "approve"},
+                    headers=_h(nen["admin"])).json()
+    assert r["done"] == [str(viec[0])]
+    assert [f["taskId"] for f in r["failed"]] == [str(viec[1])] and "Thợ Chỉnh Công" in r["failed"][0]["message"]
+    assert (_don(du).status, _don(thieu).status) == ("approved", "pending")
+    assert len(_luot_bu(nen["emp"])) == 1
+
+
+def test_ky_cong_da_chot_thi_chan_don_giu_nguyen(client, nen):
+    ma = _gui(client, nen, ngay=_ngay())
+    d = date.fromisoformat(_ngay())
+    with SessionLocal() as db:
+        db.add(AttendancePeriod(year=d.year, month=d.month, status="locked"))
+        db.commit()
+    r = _quyet(client, nen, _viec("chinh_cong", ma), inputs={"gio": "17:00"})
+    assert r.status_code == 400 and "đã chốt" in r.json()["detail"]["message"]
+    cu = client.post(f"/api/attendance/adjust-requests/{ma}/approve", json={}, headers=_h(nen["admin"]))
+    assert cu.status_code == 400 and "đã chốt" in cu.json()["detail"]
+    assert _don(ma).status == "pending" and _luot(*("chinh_cong", ma)) == "running" and _luot_bu(nen["emp"]) == []
+
+
+def test_tu_choi_va_huy_dong_luot(client, nen):
+    tu_choi, huy = _gui(client, nen, ngay=_ngay()), _gui(client, nen, ngay=_ngay(1))
+    assert _quyet(client, nen, _viec("chinh_cong", tu_choi), "reject", reason="Không đúng").status_code == 200
+    assert (_don(tu_choi).status, _don(tu_choi).decision_note) == ("rejected", "Không đúng")
+    r = client.post(f"/api/attendance/me/adjust-requests/{huy}/cancel", headers=_h(nen["tho"]))
+    assert r.status_code == 200
+    assert (_don(huy).status, _luot("chinh_cong", huy)) == ("cancelled", "cancelled")
+
+
+# --- Máy chấm công -------------------------------------------------------------------------------------
+
+def _may_tt(ma: int) -> str:
+    with SessionLocal() as db:
+        return db.get(AttendanceDevice, ma).trang_thai
+
+
+def test_duyet_may_moi_tu_cong_viec_thu_hoi_may_cu(client, nen):
+    cu = _db_may(nen["emp"], "may-cu")
+    moi = _db_may(nen["emp"], "may-moi", trang_thai="cho_duyet")
+    with SessionLocal() as db:
+        may.gui_duyet(db, "may_cham_cong", moi, actor=db.get(User, nen["uid"]))
+        db.commit()
+    r = _quyet(client, nen, _viec("may_cham_cong", moi))
+    assert r.status_code == 200, r.text
+    assert (_may_tt(cu), _may_tt(moi)) == ("thu_hoi", "dang_dung")
+
+
+def test_nhan_vien_huy_yeu_cau_may_thi_dong_luot(client, nen):
+    _, tok, ck, did = _cho_duyet(client, nen["admin"], "cc-may", "Thợ Đổi Máy")
+    r = client.post("/api/attendance/me/device/cancel", headers=_h(tok))
+    assert r.status_code == 200, r.text
+    assert (_may_tt(did), _luot("may_cham_cong", did)) == ("huy", "cancelled")
+
+
+# --- Luồng ban đầu -------------------------------------------------------------------------------------
+
+def _bo_luong_va_quyen() -> None:
+    with SessionLocal() as db:
+        ma = select(DuyetLuong.id).where(DuyetLuong.loai.in_(LOAI))
+        db.execute(delete(DuyetLuongBan).where(DuyetLuongBan.luong_id.in_(ma)))
+        db.execute(delete(DuyetLuong).where(DuyetLuong.loai.in_(LOAI)))
+        for p in db.scalars(select(RolePermission).where(RolePermission.module_key == "cham_cong")):
+            p.can_approve = p.can_approve_devices = False
+        db.commit()
+
+
+def _to_chuc() -> dict[str, int]:
+    with SessionLocal() as db:
+        phong_kho, vai_kho, nguoi_kho = DepartmentRepository(db), RoleRepository(db), UserRepository(db)
+        goc = phong_kho.create(name="Ban giám đốc F1")
+        sx = phong_kho.create(name="Sản xuất F1")
+        sx.parent_id = goc.id
+        to_in = phong_kho.create(name="Tổ In F1")
+        to_in.parent_id = sx.id
+        db.commit()
+        vai = {}
+        for ten, pham_vi in (("gd", "all"), ("tp", "department"), ("tt", "department"), ("nv", None)):
+            v = vai_kho.create(name=f"F1 {ten}", department_id=goc.id)
+            vai[ten] = v.id
+            if pham_vi:
+                vai_kho.set_permission(role_id=v.id, module_key="cham_cong", can_read=True, scope=pham_vi,
+                                       can_approve=True, can_approve_devices=True)
+        nguoi = {}
+        for i, (ten, ten_vai, phong) in enumerate((
+                ("giamdoc", "gd", goc), ("truongphong", "tp", sx), ("totruong", "tt", to_in),
+                ("tho_in", "nv", to_in), ("chua_phong", "nv", None))):
+            u = nguoi_kho.create(username=f"f1_{ten}", name=ten, password_hash=hash_password("x"))
+            nguoi_kho.set_assignment(u, department_id=phong.id if phong else None, role_id=vai[ten_vai],
+                                     is_active=True)
+            db.add(Employee(code=f"F1{i:03d}", full_name=ten, user_id=u.id,
+                            department_id=phong.id if phong else None))
+            nguoi[ten] = u.id
+        sx.head_user_id, to_in.head_user_id = nguoi["truongphong"], nguoi["totruong"]
+        db.commit()
+        return nguoi
+
+
+def _don_cho(loai: str, user_id: int) -> int:
+    with SessionLocal() as db:
+        nv = db.scalars(select(Employee).where(Employee.user_id == user_id)).one()
+        if loai == "chinh_cong":
+            obj = AttendanceAdjustRequest(employee_id=nv.id, work_date=date(2027, 3, 1), check_type="in",
+                                          reason="quên", status="pending", created_by_user_id=user_id)
+        else:
+            obj = AttendanceDevice(employee_id=nv.id, token_hash=f"f1-{user_id}".ljust(64, "0"),
+                                   ten_may="Máy F1", trang_thai="cho_duyet")
+        db.add(obj)
+        db.commit()
+        return obj.id
+
+
+def _duyet_cu(loai: str, chu: int) -> set[int]:
+    """Luật trước: có ô duyệt, người đứng tên trong phạm vi; chỉnh công thì ngoài phạm vi Tất cả không tự duyệt."""
+    o = "approve" if loai == "chinh_cong" else "approve_devices"
+    with SessionLocal() as db:
+        authz, kho = AuthorizationService(RoleRepository(db)), EmployeeRepository(db)
+        nv = kho.get_by_user_id(chu)
+        ra = set()
+        for u in db.scalars(select(User).where(User.is_active.is_(True))):
+            if not authz.can(u, "cham_cong", o):
+                continue
+            pham_vi = authz.scope_for(u, "cham_cong")
+            if kho.can_access(employee=nv, scope=pham_vi, actor=u) and (
+                    loai != "chinh_cong" or pham_vi == "all" or u.id != chu):
+                ra.add(u.id)
+        return ra
+
+
+def _nang_cap() -> None:
+    ham = dict(db_migrations.MIGRATIONS)["0545_luong_duyet_cham_cong"]
+    with SessionLocal() as db:
+        ham(db)
+    with SessionLocal() as db:
+        may.mo_luot_ton_dong(db)
+
+
+def _dang_giu(loai: str, ma: int) -> set[int]:
+    with SessionLocal() as db:
+        return set(db.scalars(select(DuyetViec.nguoi_id).join(DuyetLuot, DuyetLuot.id == DuyetViec.luot_id).where(
+            DuyetLuot.loai == loai, DuyetLuot.ban_ghi_id == ma, DuyetViec.trang_thai == "pending")))
+
+
+@pytest.mark.parametrize("chu", ["tho_in", "totruong", "truongphong", "giamdoc", "chua_phong"])
+@pytest.mark.parametrize("loai", LOAI)
+def test_don_cho_cu_co_dung_nguoi_duyet_nhu_truoc(client, loai, chu):
+    _bo_luong_va_quyen()
+    nguoi = _to_chuc()
+    ma = _don_cho(loai, nguoi[chu])
+    truoc = _duyet_cu(loai, nguoi[chu])
+    assert truoc
+    _nang_cap()
+    assert _dang_giu(loai, ma) == truoc
+
+
+def test_chay_hai_lan_khong_sinh_them(client):
+    _bo_luong_va_quyen()
+    nguoi = _to_chuc()
+    ma = _don_cho("chinh_cong", nguoi["tho_in"])
+    _nang_cap()
+    _nang_cap()
+    with SessionLocal() as db:
+        assert luong_ban_dau.dung_luong_cham_cong(db) == []
+        assert len(list(db.scalars(select(DuyetLuong).where(DuyetLuong.loai.in_(LOAI))))) == 2
+        assert len(list(db.scalars(select(DuyetLuot).where(DuyetLuot.ban_ghi_id == ma,
+                                                           DuyetLuot.loai == "chinh_cong")))) == 1
+
+
+def test_tat_cham_cong_thi_khong_dung_va_khong_hien(client, monkeypatch):
+    _bo_luong_va_quyen()
+    nguoi = _to_chuc()
+    ma = _don_cho("chinh_cong", nguoi["tho_in"])
+    monkeypatch.setattr(get_settings(), "phan_he_tat", "cham_cong")
+    _nang_cap()
+    with SessionLocal() as db:
+        assert list(db.scalars(select(DuyetLuong).where(DuyetLuong.loai.in_(LOAI)))) == []
+        assert list(db.scalars(select(DuyetLuot).where(DuyetLuot.ban_ghi_id == ma))) == []
+    admin = _admin_token(client)
+    r = client.get("/api/duyet/types", headers=_h(admin))
+    assert r.status_code == 200, r.text
+    assert not {"chinh_cong", "may_cham_cong"} & {t for t in _khoa_loai(r.json())}
+
+
+def _khoa_loai(du_lieu):
+    if isinstance(du_lieu, dict):
+        for k, v in du_lieu.items():
+            if k in ("key", "type") and isinstance(v, str):
+                yield v
+            yield from _khoa_loai(v)
+    elif isinstance(du_lieu, list):
+        for v in du_lieu:
+            yield from _khoa_loai(v)
+
+
+# --- Quét mã -------------------------------------------------------------------------------------------
+
+def test_chi_bo_may_moi_doi_ket_qua_duyet_cham_cong():
+    """Ngoài `services/duyet/loai/`: không chỗ nào duyệt hay từ chối yêu cầu chỉnh công, máy chờ duyệt."""
+    cam = {"REQ_APPROVED", "REQ_REJECTED", "DEV_TU_CHOI"}
+    vi_pham = []
+    for f in (APP / "services" / "attendance_service.py", APP / "services" / "may_cham_cong.py",
+              APP / "routers" / "attendance.py"):
+        for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if not isinstance(n, ast.Call):
+                continue
+            ten = n.func.attr if isinstance(n.func, ast.Attribute) else ""
+            if not ten.startswith(("create", "update")):
+                continue
+            for kw in n.keywords:
+                if kw.arg in ("status", "trang_thai") and any(
+                        isinstance(x, ast.Name) and x.id in cam for x in ast.walk(kw.value)):
+                    vi_pham.append(f"{f.name}:{n.lineno}")
+    assert vi_pham == []

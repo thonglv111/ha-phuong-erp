@@ -1,7 +1,7 @@
 """Đọc và khóa đơn nhân sự cho bộ máy duyệt (nghỉ phép, tăng ca, đi muộn, yêu cầu hủy)."""
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import null, select
 from sqlalchemy.orm import Session
 
 from ..models.duyet import DuyetLuot
@@ -34,11 +34,20 @@ def ma_yeu_cau_huy(db: Session, loai_yc: str, request_id: int) -> list[int]:
     return list(db.scalars(select(YeuCauHuy.id).where(YeuCauHuy.loai == loai_yc, YeuCauHuy.request_id == request_id)))
 
 
-def cho_duyet_chua_co_luot(db: Session, model, khoa: str, *, loai: str | None = None) -> list[tuple[int, int | None]]:
+_THEO_CREATED_BY = object()
+
+
+def cho_duyet_chua_co_luot(db: Session, model, khoa: str, *, loai: str | None = None, dang_cho=None,
+                           cot_nguoi_lap=_THEO_CREATED_BY) -> list[tuple[int, int | None]]:
     """`(mã, người lập)` của đơn đang chờ mà không có lượt duyệt nào đang chạy. Đọc đích danh cột."""
-    trang_thai = model.trang_thai == "cho" if loai is not None else model.status == "pending"
+    if dang_cho is None:
+        dang_cho = model.trang_thai == "cho" if loai is not None else model.status == "pending"
+    if cot_nguoi_lap is _THEO_CREATED_BY:
+        cot_nguoi_lap = model.created_by
+    elif cot_nguoi_lap is None:
+        cot_nguoi_lap = null()
     dang_chay = select(DuyetLuot.ban_ghi_id).where(DuyetLuot.loai == khoa, DuyetLuot.trang_thai == "running")
-    stmt = select(model.id, model.created_by).where(trang_thai, model.id.not_in(dang_chay))
+    stmt = select(model.id, cot_nguoi_lap).where(dang_cho, model.id.not_in(dang_chay))
     if loai is not None:
         stmt = stmt.where(model.loai == loai)
     return [(i, u) for i, u in db.execute(stmt.order_by(model.id))]

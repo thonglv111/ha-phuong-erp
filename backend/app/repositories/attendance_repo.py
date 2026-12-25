@@ -197,7 +197,7 @@ class AttendanceRepository:
 
     # --- attendance_logs ----------------------------------------------------
 
-    def create_log(self, *, truoc_commit=None, **fields) -> AttendanceLog:
+    def create_log(self, *, truoc_commit=None, commit: bool = True, **fields) -> AttendanceLog:
         """`truoc_commit(log)` chạy khi lượt đã có id mà CHƯA commit — để việc đi kèm (gửi so mặt)
         nằm chung một commit với lượt."""
         log = AttendanceLog(**fields)
@@ -205,6 +205,9 @@ class AttendanceRepository:
         if truoc_commit is not None:
             self.db.flush()
             truoc_commit(log)
+        if not commit:
+            self.db.flush()
+            return log
         self.db.commit()
         self.db.refresh(log)
         return log
@@ -228,9 +231,12 @@ class AttendanceRepository:
             ).scalars()
         )
 
-    def update_log(self, log: AttendanceLog, **fields) -> AttendanceLog:
+    def update_log(self, log: AttendanceLog, *, commit: bool = True, **fields) -> AttendanceLog:
         for k, v in fields.items():
             setattr(log, k, v)
+        if not commit:
+            self.db.flush()
+            return log
         self.db.commit()
         self.db.refresh(log)
         return log
@@ -262,10 +268,13 @@ class AttendanceRepository:
         self.db.commit()
         return kq.rowcount
 
-    def ghi_ngay_cong(self, lech: list[tuple[AttendanceLog, date]]) -> None:
+    def ghi_ngay_cong(self, lech: list[tuple[AttendanceLog, date]], *, commit: bool = True) -> None:
         for log, ngay in lech:
             log.ngay_cong = ngay
-        self.db.commit()
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
 
     # --- nhật ký theo ngày: một dòng = (nhân viên, ngày công) ----------------
 
@@ -421,9 +430,12 @@ class AttendanceRepository:
 
     # --- attendance_adjust_requests (yêu cầu chỉnh công) --------------------
 
-    def create_request(self, **fields) -> AttendanceAdjustRequest:
+    def create_request(self, *, commit: bool = True, **fields) -> AttendanceAdjustRequest:
         r = AttendanceAdjustRequest(**fields)
         self.db.add(r)
+        if not commit:
+            self.db.flush()
+            return r
         self.db.commit()
         self.db.refresh(r)
         return r
@@ -702,9 +714,12 @@ class AttendanceRepository:
         return self.db.execute(
             select(Department.name).where(Department.id == department_id)).scalar_one_or_none()
 
-    def create_device(self, **fields) -> AttendanceDevice:
+    def create_device(self, *, commit: bool = True, **fields) -> AttendanceDevice:
         dev = AttendanceDevice(**fields)
         self.db.add(dev)
+        if not commit:
+            self.db.flush()
+            return dev
         self.db.commit()
         self.db.refresh(dev)
         return dev

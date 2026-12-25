@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from sqlalchemy.orm import Session
 
 from ...models.duyet import DuyetLuong, DuyetLuongBan
-from ...phan_he import DUYET_DON_MUA, THUONG_MAI, tat
+from ...phan_he import CHAM_CONG, DUYET_DON_MUA, THUONG_MAI, tat
 from ...repositories import duyet_luong_ban_dau_repo as repo
 from ...repositories.duyet_repo import DuyetRepository
 
@@ -132,6 +132,26 @@ def dung_luong_don_nhan_su(db: Session) -> list[str]:
         if repo.co_bang_duyet(db, cot):
             vai = nguon_theo_o_quyen(db, man, cot, tu_duyet=("all",))
             so_do[loai] = so_do_mot_buoc([NGUON_TRUONG_CUA_DON, *sorted(vai, key=lambda n: "scope" in n)])
+    return [loai for loai, s in so_do.items() if ghi_luong(db, loai, s)]
+
+
+#: loại chấm công → (ô duyệt, phạm vi nào đang được duyệt của chính mình). Chỉnh công: chỉ phạm vi Tất cả
+#: (`_chan_tu_duyet`). Máy chấm công: trước nay không chặn tự duyệt.
+_CHAM_CONG = {"chinh_cong": ("can_approve", ("all",)),
+              "may_cham_cong": ("can_approve_devices", ("all", "department", "own"))}
+
+
+def dung_luong_cham_cong(db: Session) -> list[str]:
+    """Luồng ban đầu cho Chỉnh công và Máy chấm công: đúng những vai đang được tích ô duyệt. Không thêm Trưởng
+    đơn vị như đơn nhân sự: hai ô này quyết công và máy chấm, trưởng chưa được tích thì không tự có. Chưa vai
+    nào được tích thì để Trưởng đơn vị của người đứng tên. Bản tắt Chấm công không dựng gì. Không commit."""
+    if tat(CHAM_CONG):
+        return []
+    so_do = {}
+    for loai, (cot, tu_duyet) in _CHAM_CONG.items():
+        if repo.co_bang_duyet(db, cot):
+            vai = nguon_theo_o_quyen(db, "cham_cong", cot, tu_duyet=tu_duyet)
+            so_do[loai] = so_do_mot_buoc(sorted(vai, key=lambda n: "scope" in n) or [NGUON_TRUONG_CUA_DON])
     return [loai for loai, s in so_do.items() if ghi_luong(db, loai, s)]
 
 

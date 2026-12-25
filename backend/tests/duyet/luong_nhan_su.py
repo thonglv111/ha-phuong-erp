@@ -14,12 +14,13 @@ from app.models.role import RolePermission
 from app.models.user import User
 from app.services.duyet import dang_ky, may
 from app.services.duyet.so_do import chuan_hoa
-from app.services.duyet.loai import _don_nhan_su  # noqa: F401 — nạp là đăng ký năm loại đơn
+from app.services.duyet.loai import _don_nhan_su  # noqa: F401 — nạp là đăng ký các loại đơn
 
 QUYEN = {
     "nghi_phep": ("nghi_phep", "can_approve"), "huy_nghi_phep": ("nghi_phep", "can_approve"),
     "tang_ca": ("tang_ca", "can_approve"), "huy_tang_ca": ("tang_ca", "can_approve"),
     "di_muon": ("cham_cong", "can_approve_late_early"),
+    "chinh_cong": ("cham_cong", "can_approve"), "may_cham_cong": ("cham_cong", "can_approve_devices"),
 }
 
 

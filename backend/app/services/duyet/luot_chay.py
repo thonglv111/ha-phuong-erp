@@ -160,6 +160,11 @@ def _tu_choi_la_dung(repo: DuyetRepository, x: DuyetLuot, b: dict, v: DuyetViec)
     return may._ket_cua_nhom(b, quyet) == "rejected"
 
 
+def _o_nhap(loai, db: Session, obj, da_nhap: dict) -> list[dict]:
+    """Ô người duyệt nhập thêm. Người ở bước sau thấy đúng số người trước đã nhập."""
+    return [{**o, "value": da_nhap[o["key"]]} if o["key"] in da_nhap else o for o in loai.o_nhap(db, obj)]
+
+
 def mot_viec(db: Session, user: User, chu: str) -> dict:
     repo = DuyetRepository(db)
     v = _viec_cua_toi(repo, user, chu)
@@ -194,7 +199,8 @@ def mot_viec(db: Session, user: User, chu: str) -> dict:
             "transfer": cho and b["allowTransfer"] and thanh_vien,
         },
         "returnTargets": ve, "document": None, "fields": [],
-        "summary": loai.tom_tat(db, obj, user), "inputs": loai.o_nhap(db, obj) if cho and not hoi else [],
+        "summary": loai.tom_tat(db, obj, user),
+        "inputs": _o_nhap(loai, db, obj, x.anh_chup.get("nhap") or {}) if cho and not hoi else [],
     }
 
 

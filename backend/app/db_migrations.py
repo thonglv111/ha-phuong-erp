@@ -22299,3 +22299,15 @@ def _goi_lan_xuat_cu_thanh_phieu(db: Session, bang: set[str]) -> None:
 
 
 MIGRATIONS.append(("0544_phieu_giao_hang", _migrate_phieu_giao_hang))
+
+
+def _migrate_luong_duyet_cham_cong(db: Session) -> None:
+    """Luồng duyệt ban đầu cho Chỉnh công và Máy chấm công (25/12/2026), đúng những vai đang có ô duyệt. Yêu
+    cầu đang chờ được mở lượt ngay sau migration lúc khởi động. Bản tắt Chấm công không dựng gì."""
+    from .services.duyet.luong_ban_dau import dung_luong_cham_cong
+
+    dung_luong_cham_cong(db)
+    db.commit()
+
+
+MIGRATIONS.append(("0545_luong_duyet_cham_cong", _migrate_luong_duyet_cham_cong))

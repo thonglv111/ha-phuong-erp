@@ -1092,14 +1092,6 @@ def _notify_adjust_pending() -> None:
     hub.gui({"type": "adjust_pending_changed"}, quyen=MAN_NHAN_SU)
 
 
-def _notify_adjust_decision(svc, data: dict, decision: str) -> None:
-    emp = svc.employees.get_by_id(int(data.get("employee_id") or 0))
-    if emp is not None and emp.user_id is not None:
-        hub.publish(emp.user_id, {"type": "adjust_decision", "decision": decision,
-                                  "code": data.get("work_date")})
-    _notify_adjust_pending()
-
-
 @router.post("/me/adjust-request", response_model=AdjustRequestOut)
 def create_adjust_request(body: RequestAdjustIn, svc: Service, user: SelfWriter) -> AdjustRequestOut:
     try:
@@ -1188,7 +1180,6 @@ def approve_adjust_request(
                                    next_day=body.next_day)
     except AttendanceError as exc:
         _raise(exc)
-    _notify_adjust_decision(svc, data, "approved")
     return AdjustRequestOut(**data)
 
 
@@ -1204,7 +1195,6 @@ def reject_adjust_request(
         data = svc.reject_request(actor=user, scope=_scope_for(authz, user), request_id=request_id, note=body.note)
     except AttendanceError as exc:
         _raise(exc)
-    _notify_adjust_decision(svc, data, "rejected")
     return AdjustRequestOut(**data)
 
 
@@ -1260,7 +1250,6 @@ def approve_device(
         dev, emp = svc.may.duyet(actor=user, scope=_scope_for(authz, user), device_id=device_id)
     except AttendanceError as exc:
         _raise(exc)
-    _notify_device_decision(emp, "approved")
     return DeviceOut(**svc.may.ket_qua(dev, emp))
 
 
@@ -1274,7 +1263,6 @@ def reject_device(
                                    note=body.note)
     except AttendanceError as exc:
         _raise(exc)
-    _notify_device_decision(emp, "rejected", dev.decision_note)
     return DeviceOut(**svc.may.ket_qua(dev, emp))
 
 
