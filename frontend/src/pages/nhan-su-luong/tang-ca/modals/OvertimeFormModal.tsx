@@ -180,7 +180,7 @@ export function OvertimeFormModal({
 
   return (
     <div className="ns-modal" role="dialog" aria-modal="true">
-      <div className="ns-modal__box">
+      <div className="ns-modal__box tc-gui">
         <header className="ns-modal__head">
           <h2>
             {editing
@@ -197,8 +197,8 @@ export function OvertimeFormModal({
           {err && <div className="banner banner--error">{err}</div>}
           <div className="tc-note">
             <span>
-              Khai <b>khoảng được phép tăng ca</b>. Tiền trả theo{" "}
-              <b>giờ bấm ra thực tế</b>, không vượt quá phiếu — về sớm hơn thì
+              Khai khoảng được phép tăng ca. Tiền trả theo{" "}
+              giờ bấm ra thực tế, không vượt quá phiếu — về sớm hơn thì
               trả theo thực tế.
             </span>
           </div>
@@ -215,7 +215,7 @@ export function OvertimeFormModal({
                   Tháng {Number(thangKey.slice(5))}/{thangKey.slice(0, 4)}
                 </span>
                 <span className="tc-tran__dung">
-                  Đã đăng ký <strong>{gioPhut(tran.da_dung_phut)}</strong> /{" "}
+                  Đã đăng ký {gioPhut(tran.da_dung_phut)} /{" "}
                   {gioPhut(tran.tran_phut)}
                 </span>
                 <span className="tc-tran__pill">Còn {gioPhut(conLai)}</span>
@@ -279,7 +279,7 @@ export function OvertimeFormModal({
           <label className="ns-field" style={{ marginTop: 12 }}>
             <span className="ns-field__label">
               <input type="checkbox" checked={nextDay} readOnly disabled />{" "}
-              Giờ kết thúc rơi sang <b>hôm sau</b>{" "}
+              Giờ kết thúc rơi sang hôm sau{" "}
               <span className="tc-muted">
                 (tự suy: “đến giờ” nhỏ hơn hoặc bằng “từ giờ” là qua nửa đêm)
               </span>

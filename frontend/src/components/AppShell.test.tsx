@@ -470,3 +470,20 @@ describe("AppShell · tóm tắt chấm đỏ không gọi dồn", () => {
     expect(soLuot).toBe(2);
   });
 });
+
+describe("AppShell · tin nổi chỉ tới người xem được màn", () => {
+  it.each([
+    [["self_service", "san_xuat"], 0],
+    [["self_service", "ke_hoach_vat_tu"], 1],
+  ])("quyền %j thì thấy %i tin Kế hoạch vật tư", async (modules, so) => {
+    window.location.hash = "";
+    kenh.phat = null;
+    stubApi({ modules });
+    ve();
+    await screen.findByTestId("probe-ho-so-cua-toi");
+    await waitFor(() => expect(kenh.phat).not.toBeNull());
+    await act(async () => { await Promise.resolve(); });
+    act(() => kenh.phat!({ type: "ke_hoach_vat_tu_thay_doi" } as import("../api/client").QuoteEvent));
+    expect(screen.queryAllByText("Kế hoạch vật tư vừa cập nhật.")).toHaveLength(so);
+  });
+});

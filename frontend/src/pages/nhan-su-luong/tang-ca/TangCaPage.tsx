@@ -31,9 +31,9 @@ import { errText, minToHhmm } from "./shared/helpers";
 import { dangXinHuy, homNayYmd, LyDoDialog } from "../xin-huy/XinHuy";
 import { fmtDateISO } from "../../../utils/format";
 
-/** Tóm tắt một phiếu cho hộp thoại: "06/10/2026 · 18:00 → 20:00". */
+/** Tóm tắt một phiếu cho hộp thoại và hàng đợi: "ngày 06/10/2026 từ 18:00 đến 20:00". */
 const tomTat = (r: OvertimeRequest) =>
-  `${fmtDateISO(r.work_date)} · ${minToHhmm(r.from_minute)} → ${minToHhmm(r.to_minute)}`;
+  `ngày ${fmtDateISO(r.work_date)} từ ${minToHhmm(r.from_minute)} đến ${minToHhmm(r.to_minute)}`;
 import type { Tab } from "./shared/types";
 import "../../nhan-su.css";
 import "../../tang-ca.css";
@@ -449,7 +449,7 @@ export function TangCaPage({
         title="Hủy phiếu tăng ca đã duyệt"
         message={
           huyPhieu
-            ? `${huyPhieu.employee_name ?? `NV#${huyPhieu.employee_id}`} · ${tomTat(huyPhieu)}. Người lao động được báo ngay kèm lý do.`
+            ? `Phiếu tăng ca của ${huyPhieu.employee_name ?? `NV#${huyPhieu.employee_id}`} ${tomTat(huyPhieu)}. Người lao động được báo ngay kèm lý do.`
             : undefined
         }
         label="Lý do hủy"
@@ -466,7 +466,7 @@ export function TangCaPage({
         title="Xin hủy phiếu tăng ca đã duyệt"
         message={
           xinHuyPhieu
-            ? `${tomTat(xinHuyPhieu)}. Phiếu vẫn hiệu lực cho tới khi người duyệt đồng ý hủy.`
+            ? `Phiếu tăng ca ${tomTat(xinHuyPhieu)}. Phiếu vẫn hiệu lực cho tới khi người duyệt đồng ý hủy.`
             : undefined
         }
         label="Lý do xin hủy"

@@ -172,3 +172,6 @@
 /* Hai chip (trạng thái, đang xin hủy) không đủ chỗ thì xuống dòng, không đè sang cột bên. */
 .lds-g td.tc-g__tt { white-space: normal; height: auto; }
 .lds-g td.tc-g__tt > * { margin: 1px 4px 1px 0; }
+
+/* Hộp Gửi phiếu tăng ca: nhãn ô chữ thường (dự án không dùng chữ đậm). */
+.tc-gui .ns-field__label, .tc-gui .ns-field__label .tc-muted { font-weight: 400; }

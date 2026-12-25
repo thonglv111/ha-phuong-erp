@@ -30,7 +30,7 @@ import { NganDonNghi } from "../../don/NganDonNghi";
 
 /** Tóm tắt một đơn nghỉ cho hàng đợi xin hủy / hộp thoại. */
 const tomTat = (r: LeaveRequest) =>
-  `${r.leave_type_name ?? "Nghỉ"} · ${fmtDate(r.start_date)}–${fmtDate(r.end_date)} (${r.days} ngày)`;
+  `${r.leave_type_name ?? "Nghỉ"} từ ${fmtDate(r.start_date)} đến ${fmtDate(r.end_date)} (${r.days} ngày)`;
 
 // --- Tab: Tất cả đơn ----------------------------------------------------
 
@@ -151,7 +151,7 @@ export function TraCuuTab({ token, dau, onChanged, focusEmployeeId, openDonId, n
       <LyDoDialog
         open={huyDon !== null}
         title="Hủy đơn đã duyệt"
-        message={huyDon ? `${huyDon.employee_name ?? `NV#${huyDon.employee_id}`} · ${tomTat(huyDon)}. Người lao động được báo ngay kèm lý do.` : undefined}
+        message={huyDon ? `Đơn của ${huyDon.employee_name ?? `NV#${huyDon.employee_id}`}: ${tomTat(huyDon)}. Người lao động được báo ngay kèm lý do.` : undefined}
         label="Lý do hủy"
         placeholder="vd: tổ cần người, đã báo trực tiếp"
         confirmLabel="Hủy đơn"

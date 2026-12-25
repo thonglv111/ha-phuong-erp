@@ -826,7 +826,7 @@ export function AppShell() {
     // màn Kế hoạch vật tư tự tải lại; chỉ cần báo cho người đang mở màn khác biết số đã đổi.
     if (e.type === "ke_hoach_vat_tu_thay_doi") {
       const gio = Date.now();
-      if (gio - lastKhvtToast.current > 2000) {
+      if (readable.has("ke_hoach_vat_tu") && gio - lastKhvtToast.current > 2000) {
         lastKhvtToast.current = gio;
         pushToast("Kế hoạch vật tư vừa cập nhật.", "info");
       }
