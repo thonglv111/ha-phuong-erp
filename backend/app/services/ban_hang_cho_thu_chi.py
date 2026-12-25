@@ -13,7 +13,8 @@ from .coc import co_coc, coc_phai_thu
 
 
 def coc_cho_thu(svc, order_ids: list[int] | None = None) -> list[dict]:
-    """Đơn ĐÃ CHỐT có % cọc mà tiền cọc đã thu chưa đủ. Cùng công thức `OrderService._money`."""
+    """Đơn ĐÃ CHỐT có % cọc mà tiền cọc đã thu chưa đủ. Cùng công thức `OrderService._money`; `con_thieu` không
+    vượt phần giá trị đơn chưa thu và chưa thành nợ hoá đơn (`thu_theo_don`)."""
     return _coc_cho_thu(svc.repo, svc.repo.don_chot_co_coc(order_ids))
 
 
@@ -25,24 +26,54 @@ def coc_cho_thu_cua(repo, order_id: int) -> list[dict]:
     return _coc_cho_thu(repo, [o])
 
 
+def thu_theo_don(repo, ids: list[int]) -> dict[int, tuple[int, int]]:
+    """`{order_id: (còn nợ hoá đơn, giá trị đơn chưa thu)}`. Giá trị đơn chưa thu = tổng đơn gồm thuế (kể
+    cả chứng từ điều chỉnh) − mọi tiền khách đã đưa cho đơn (quỹ đơn + tiền thu đích danh trên hoá đơn).
+    Phần cọc còn đòi được không vượt hiệu của hai số: cọc đã nằm trong nợ hoá đơn thì không đòi lần nữa."""
+    from .accounting_service import quy_tien_don, receivable_rows
+
+    if not ids:
+        return {}
+    phan = repo.hoa_don_hieu_luc_cua_don(set(ids))
+    quy = quy_tien_don(repo, ids, phan=phan)
+    da_thu_hd: dict[int, int] = {}
+    con_no: dict[int, int] = {}
+    for r in receivable_rows(repo, invoices=phan, hoan=False):
+        oid = r["order_id"]
+        da_thu_hd[oid] = da_thu_hd.get(oid, 0) + min(r["direct_received_amount"], r["amount"])
+        con_no[oid] = con_no.get(oid, 0) + r["remaining_amount"]
+    dieu_chinh: dict[int, int] = {}
+    for p in phan:
+        dieu_chinh[p.order_id] = dieu_chinh.get(p.order_id, 0) + int(getattr(p, "dieu_chinh_vnd", 0))
+    tong = OrderRepository(repo.db).money_sums(ids)
+    return {
+        i: (con_no.get(i, 0), max(0, tong.get(i, {}).get("total_with_vat", 0) + dieu_chinh.get(i, 0)
+                                    - quy.get(i, 0) - da_thu_hd.get(i, 0)))
+        for i in ids
+    }
+
+
 def _coc_cho_thu(repo, don) -> list[dict]:
     ids = [o.id for o in don]
     tong = OrderRepository(repo.db).money_sums(ids)
     thu = repo.received_deposit_sums(ids)
+    theo_don = thu_theo_don(repo, ids)
     khach = repo.khach_nhe_theo_ids({o.customer_id for o in don if o.customer_id})
     ra = []
     for o in don:
         twv = tong.get(o.id, {}).get("total_with_vat", 0)
         can = coc_phai_thu(o.deposit_pct, o.deposit_amount, twv)
         da = thu.get(o.id, 0)
-        if can <= da:
+        con_no, chua_thu = theo_don[o.id]
+        con = min(can - da, chua_thu - con_no)
+        if con <= 0:
             continue
         k = khach.get(o.customer_id) if o.customer_id else None
         ra.append({
             "order_id": o.id, "order_code": o.order_no,
             "customer_id": o.customer_id, "customer_name": k.name if k else None,
             "deposit_pct": float(o.deposit_pct) if o.deposit_pct else None,
-            "deposit_amount": o.deposit_amount, "can_thu": can, "da_thu": da, "con_thieu": can - da,
+            "deposit_amount": o.deposit_amount, "can_thu": can, "da_thu": da, "con_thieu": con,
             "ordered_at": o.ordered_at,
         })
     return ra

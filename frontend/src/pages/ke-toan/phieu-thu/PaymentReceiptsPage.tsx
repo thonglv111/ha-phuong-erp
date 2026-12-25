@@ -355,7 +355,7 @@ export function PaymentReceiptsPage({
             order={{
               id: lapDh.r.order_id, order_no: lapDh.r.order_code, customer_id: lapDh.r.customer_id,
               customer_name: lapDh.r.customer_name ?? "", deposit_pct: lapDh.r.deposit_pct,
-              deposit_required: lapDh.r.can_thu, deposit_received: lapDh.r.da_thu,
+              deposit_required: lapDh.r.can_thu, deposit_received: lapDh.r.da_thu, con_thieu: lapDh.r.con_thieu,
             }}
             coTheTaiTep={coLap}
             onClose={() => { hetForm(); setLapDh(null); }}

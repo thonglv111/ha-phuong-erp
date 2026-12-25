@@ -26,6 +26,7 @@ import {
   type ReceivablesDetail,
 } from "../../../../api/client";
 import { useAuth } from "../../../../auth/useAuth";
+import { useCan } from "../../../../auth/permissions";
 import { money } from "../../../../utils/format";
 import { homNayVN, soNgay } from "../../../../utils/ky";
 import { PhanNhanBang, type DatOThu } from "../../phieu-thu/components/PhanNhanBang";
@@ -102,6 +103,8 @@ export function ThuTienHoaDon({
   coNganKhach?: boolean;
 }) {
   const { token } = useAuth();
+  // Danh bạ khách cần quyền xem Khách hàng; không có thì đừng gọi (máy chủ trả 403).
+  const xemKhach = useCan()("khach_hang", "read");
   const conNo = item.remaining_amount;
   const [form, setForm] = useState<PaymentReceiptInput>(() => ({
     payer_name: customerName,
@@ -139,14 +142,14 @@ export function ThuTienHoaDon({
       .receivablesDetail(token, customerId, true)
       .then((d) => song && setCt(d))
       .catch(() => song && setLoiCt(true));
-    api.customers
+    if (xemKhach) api.customers
       .contacts(token, customerId)
       .then((r) => song && setLienHe(r.items ?? []))
       .catch(() => song && setLienHe([]));
     return () => {
       song = false;
     };
-  }, [token, customerId]);
+  }, [token, xemKhach, customerId]);
 
   const lanTruoc = useMemo(
     () => (ct?.paid ?? []).filter((p) => p.sales_invoice_id === item.invoice_id && (p.order_id == null || p.order_id === item.order_id)),

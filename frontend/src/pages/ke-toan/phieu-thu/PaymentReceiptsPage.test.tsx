@@ -18,18 +18,20 @@ const goi = vi.hoisted(() => ({
   // Form "Thu tiền hoá đơn" nạp công nợ của khách — test chỉ cần form mở ra.
   receivablesDetail: vi.fn(() => new Promise(() => {})),
 }));
+const lienHe = vi.hoisted(() => vi.fn());
+const thieuQuyen = vi.hoisted(() => new Set<string>());
 
 vi.mock("../../../auth/useAuth", () => ({ useAuth: () => ({ token: "token-test", user: { id: 2 } }) }));
 vi.mock("../../../auth/permissions", async (goc) => ({
   ...(await goc<typeof import("../../../auth/permissions")>()),
-  useCan: () => () => true,
+  useCan: () => (module: string) => !thieuQuyen.has(module),
 }));
 vi.mock("../../../api/client", async (goc) => ({
   ...(await goc<typeof import("../../../api/client")>()),
   api: {
     accounting: goi,
     mucThuChi: { list: vi.fn().mockResolvedValue({ items: [] }) },
-    customers: { contacts: vi.fn().mockResolvedValue({ items: [] }) },
+    customers: { contacts: lienHe },
   },
 }));
 
@@ -44,6 +46,8 @@ const HD_ROW = phieuThu({
 const traVe = (the_loc = THE, items = [HD_ROW]) => ({ items, total: items.length, page: 1, size: 25, total_received_amount: 245_000_000, the_loc });
 
 beforeEach(() => {
+  thieuQuyen.clear();
+  lienHe.mockReset().mockResolvedValue({ items: [] });
   goi.receipts.mockReset();
   goi.receipts.mockImplementation(async () => traVe());
   goi.companyAccounts.mockResolvedValue([]);
@@ -261,5 +265,30 @@ describe("PaymentReceiptsPage — mở từ việc được giao", () => {
     expect(await screen.findByText("Việc này đã xong. Không cần lập nữa.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Lập phiếu thu 2 khoản" })).toBeNull();
     expect(screen.queryByText("Lập phiếu thu 2 khoản")).toBeNull();
+  });
+});
+
+describe("PaymentReceiptsPage — đơn chỉ còn một khoản, người lập thiếu quyền khách hàng", () => {
+  const coc = {
+    order_id: 40, order_code: "DH-0412", customer_id: 12, customer_name: "An Phát", deposit_pct: 30,
+    can_thu: 300_000, da_thu: 0, con_thieu: 200_000,
+  };
+
+  it("chỉ còn cọc: điền sẵn đúng số còn đòi được (không phải trọn cọc), không gọi danh bạ khách", async () => {
+    thieuQuyen.add("khach_hang");
+    viecThu("assigned");
+    goi.donHangChoThu.mockResolvedValue({ coc: [coc], hoa_don: [] });
+    render(<PaymentReceiptsPage navigate={() => {}} viecId={7} />);
+    await screen.findByRole("button", { name: "Trả lại việc" });
+    expect(screen.getByDisplayValue("200.000")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("300.000")).toBeNull();
+    expect(lienHe).not.toHaveBeenCalled();
+  });
+
+  it("có quyền khách hàng thì vẫn nạp danh bạ", async () => {
+    viecThu("assigned");
+    goi.donHangChoThu.mockResolvedValue({ coc: [coc], hoa_don: [] });
+    render(<PaymentReceiptsPage navigate={() => {}} viecId={7} />);
+    await waitFor(() => expect(lienHe).toHaveBeenCalled());
   });
 });

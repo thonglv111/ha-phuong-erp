@@ -14,6 +14,7 @@ const createSalesInvoiceReceipt = vi.fn();
 const receivablesDetail = vi.fn();
 const contacts = vi.fn();
 
+vi.mock("../../../../auth/permissions", () => ({ useCan: () => () => true }));
 vi.mock("../../../../auth/useAuth", () => ({ useAuth: () => ({ token: "token-test", user: { name: "Lê Thông" } }) }));
 vi.mock("../../../../api/client", async (g) => ({
   ...(await g<typeof import("../../../../api/client")>()),

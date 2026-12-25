@@ -3357,6 +3357,21 @@ class AccountingService:
         )
         return self._receipt_out(saved)
 
+    def _chan_thu_qua_don(self, dong: list[dict], con_no: dict[tuple[int, int], int]) -> None:
+        """Cọc thu chung phiếu với hoá đơn của CÙNG đơn: cộng lại không quá phần đơn còn phải thu (nợ hoá
+        đơn, hoặc giá trị đơn chưa thu nếu lớn hơn). Từng dòng hoá đơn đã có trần riêng ở trên."""
+        from .ban_hang_cho_thu_chi import thu_theo_don
+
+        don = {d["order"].id: d["order"] for d in dong if d["invoice"] is None
+               and any(x["invoice"] is not None and x["order"].id == d["order"].id for x in dong)}
+        if not don:
+            return
+        theo_don = thu_theo_don(self.repo, sorted(don))
+        for oid, order in don.items():
+            tran = max(sum(v for (_hd, i), v in con_no.items() if i == oid), theo_don[oid][1])
+            if sum(d["amount"] for d in dong if d["order"].id == oid) > tran:
+                raise AccountingValidationError(f"Đơn {order.order_no} chỉ còn thu được {so_vn(tran)} đ.")
+
     def create_receipt_gop(self, *, actor, lines: list[dict], shared: dict) -> dict:
         """MỘT phiếu thu cho NHIỀU khoản (hoá đơn, cọc, nhiều đơn) của CÙNG một khách (17/10/2026).
 
@@ -3427,6 +3442,7 @@ class AccountingService:
                     )
             dong.append({"invoice": invoice, "order": order, "amount": so})
 
+        self._chan_thu_qua_don(dong, con_no or {})
         nhan = [
             f"HĐ {d['invoice'].invoice_number or d['invoice'].ma}" if d["invoice"] is not None else f"cọc đơn {d['order'].order_no}"
             for d in dong

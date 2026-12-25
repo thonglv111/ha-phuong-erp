@@ -475,3 +475,20 @@ def test_chua_khai_vai_nhan_chi_ton_mot_lan_kiem_co_nho(client):
     lan1, lan2 = luu("mot"), luu("hai")
     assert sum("phan_viec" in c for c in lan1) == 1 and len(lan1) == len(lan2) + 1
     assert not any("phan_viec" in c for c in lan2)
+
+
+def test_viec_lap_phieu_thu_xong_khi_hoa_don_tron_don_da_thu_het_du_don_co_coc(client):
+    h = _headers(client)
+    _, vai = _nguoi("thu2")
+    _nhan("phieu_thu", vai)
+    don, _ = _sales_order(total=1_000_000, suffix="MV-CV")
+    _sua(Order, don, deposit_pct=30)
+    r = ghi_theo_payload_cu(client, h, _invoice_payload(don, number="MV-CV", amount=1_000_000))
+    assert r.status_code == 201, r.text
+    assert _mot("lap_phieu_thu", don).trang_thai == VIEC_CHO
+    r = client.post(f"/api/accounting/sales-invoices/{r.json()['id']}/receipts", json={
+        "payer_name": "Khách", "receipt_method": "cash", "receipt_date": datetime.now().date().isoformat(),
+        "amount": 1_000_000, "content": "Thu tiền hoá đơn",
+    }, headers=h)
+    assert r.status_code == 201, r.text
+    assert _mot("lap_phieu_thu", don).trang_thai == VIEC_XONG
