@@ -48,11 +48,7 @@ KHOA_KHONG_BAY_MA_TRAN: dict[str, str] = {}
 #:     máy hỏng' là TAB của màn 'Sửa chữa máy' ⇒ ô `ky_thuat_may` + ô chi tiết `can_request`.
 #:     Lý do cũ ("cửa thứ hai của cùng một màn") KHÔNG đủ để giữ một dòng ma trận: người đi cấp
 #:     quyền nhìn thanh bên đếm 2 mục mà ma trận bày 3 dòng thì họ không nối được với cái gì.
-KHOA_KHONG_CO_MUC_MENU: dict[str, str] = {
-    "ke_toan":
-        "Màn Kế toán > Đơn mua hàng đã bỏ (25/12/2026). Ô Xem còn gác đường mở đơn mua chỉ đọc từ "
-        "Phiếu chi và Công nợ.",
-}
+KHOA_KHONG_CO_MUC_MENU: dict[str, str] = {}
 
 
 #: Khoá mà NHÃN trong ma trận cố ý KHÁC chữ của mục menu — kèm lý do.

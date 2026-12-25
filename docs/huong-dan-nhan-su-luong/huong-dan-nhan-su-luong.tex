@@ -219,6 +219,8 @@ Ngày chưa tới và tháng đã chốt công thì không gửi được, khi �
 
 \so{4} \oo{Gửi phiếu}. Người duyệt nhận thông báo ngay.
 
+Ngay trên nút gửi ghi phiếu sẽ tới tay ai. Bấm \oo{Xem quy trình} để xem đủ các bước. Đơn nghỉ và phiếu tăng ca cũng vậy.
+
 Phiếu được duyệt thì không bị phạt số phút đã xin. Vắng nhiều hơn số phút đã xin thì phần dôi ra vẫn tính phạt.
 
 Mỗi ngày một phiếu. Nếu có ô tick trừ vào phép năm mà bạn tick, phần vắng được làm tròn lên nửa ngày phép.}
@@ -235,7 +237,7 @@ Mỗi ngày một phiếu. Nếu có ô tick trừ vào phép năm mà bạn tic
 
 \so{3} Lọc đơn theo trạng thái. Bấm vào một đơn để xem đơn đang chờ ai.
 
-Đơn còn Chờ duyệt thì bạn tự hủy được. Đơn đã duyệt thì phải xin hủy, xem mục \ref{xin-huy}.}
+Đơn còn Chờ duyệt thì bạn rút lại được, xem mục \ref{sau-khi-gui}. Đơn đã duyệt thì phải xin hủy, xem mục \ref{xin-huy}.}
 
 \Needspace*{26\baselineskip}
 \canh{0.3}{ns-06-don-nghi.png}{%
@@ -270,22 +272,38 @@ Thợ ăn lương khoán: khối Sản xuất không có tiền giờ tăng ca. 
 của tổ trong ngày (\kbn{nhan-su-luong-khoan}{Lương khoán}). Người ăn công nhật vẫn được trả theo giờ.}
 
 \Needspace*{26\baselineskip}
+\subsection{Sau khi gửi: xem đơn và rút lại}\label{sau-khi-gui}
+
+\canh{0.3}{ns-09-don-cho.png}{%
+Gửi xong, đơn mở ra ngay. Sau này muốn xem lại thì bấm vào đơn trong danh sách của mình.
+
+Dòng màu vàng ở đầu cho biết đơn đang chờ ai duyệt. Tab \oo{Đơn} là nội dung đã gửi, tab \oo{Quy trình} là ai đã duyệt,
+ai đang giữ.
+
+\so{1} \oo{Rút lại}: dùng khi gửi nhầm hoặc đổi ý, lúc chưa ai duyệt. Phần mềm hỏi lại một lần rồi mới rút.
+
+Đơn được duyệt hoặc bị từ chối thì bạn nhận thông báo ngay. Bị từ chối thì đơn ghi lý do, muốn xin lại thì gửi đơn mới.}
+
+\Needspace*{26\baselineskip}
 \subsection{Xin hủy đơn đã duyệt}\label{xin-huy}
 
-\canh{0.3}{ns-10-xin-huy.png}{%
 Dùng khi đơn nghỉ hoặc phiếu tăng ca đã được duyệt mà bạn đổi ý.
 
-\so{1} Bấm nút xin hủy ở đơn, ghi lý do, rồi bấm \oo{Gửi yêu cầu hủy}.
+\par\noindent
+\begin{minipage}[t]{0.23\linewidth}\vspace{0pt}\khung{\linewidth}{ns-10-xin-huy.png}\end{minipage}\hfill
+\begin{minipage}[t]{0.23\linewidth}\vspace{0pt}\khung{\linewidth}{ns-11-da-xin-huy.png}\end{minipage}\hfill
+\begin{minipage}[t]{0.49\linewidth}\vspace{0pt}\setlength{\parskip}{0.5em}%
+\oo{Ảnh bên trái}: bấm vào đơn đã duyệt. \so{1} Bấm \oo{Xin hủy đơn}, ghi lý do, rồi bấm \oo{Gửi yêu cầu hủy}.
 
-Đơn vẫn có hiệu lực cho tới khi người duyệt đồng ý. Trong lúc chờ, đơn hiện thêm nhãn \oo{Đang xin hủy} và bạn rút lại yêu
-cầu được.
+\oo{Ảnh bên phải}: đơn có thêm nhãn \oo{Đang xin hủy}. Đơn vẫn có hiệu lực cho tới khi người duyệt đồng ý. Muốn thôi xin
+hủy thì bấm \oo{Rút lại}.
 
 Đang nghỉ dở mà muốn đi làm sớm: cũng xin hủy như trên. Người duyệt đồng ý thì đơn rút ngắn lại, các ngày đã nghỉ giữ
 nguyên.
 
 Ngày trên đơn đã qua, hoặc đã chấm vào tăng ca, thì không xin hủy được nữa.
 
-Phiếu đi muộn về sớm thì không cần xin: bạn tự hủy được cả khi đã duyệt, miễn là tháng đó chưa chốt công.}
+Phiếu đi muộn về sớm thì không cần xin: bạn bấm \oo{Hủy phiếu đã duyệt}, miễn là tháng đó chưa chốt công.\end{minipage}\par\medskip
 
 \Needspace*{40\baselineskip}
 \subsection{Xem phiếu lương}\label{phieu-luong}
@@ -350,18 +368,47 @@ mở ra với số liệu đang có:
 \section{Duyệt đơn và phiếu}\label{duyet}
 
 \begin{boicanh}
-Tổ trưởng, trưởng phòng duyệt cho người trong tổ mình. Đơn của chính tổ trưởng thì do cấp
-trên hoặc Nhân sự duyệt. Có đơn mới thì phần mềm báo ngay và hiện chấm đỏ ở mục tương ứng trên thanh bên trái.
+Đơn gửi tới trưởng đơn vị của người xin, thường là tổ trưởng, trưởng phòng. Người có quyền duyệt như Nhân sự cũng duyệt
+được. Một người bấm là xong. Đơn của chính trưởng đơn vị thì lên cấp trên. Công ty đổi được các bước này ở màn Quy trình
+duyệt.
+
+Có đơn mới thì phần mềm báo ngay: hiện ở \oo{Hộp thư} và số đếm cạnh \oo{Công việc}.
 \end{boicanh}
 
+\Needspace*{22\baselineskip}
+\subsection{Duyệt ở Công việc}\label{duyet-o-dau}
+
+\duong{Công việc}, tab \oo{Duyệt}. Đơn nghỉ, phiếu tăng ca, phiếu đi muộn về sớm và yêu cầu hủy đang chờ bạn đều nằm ở đây.
+
+\rong{ns-20-viec-duyet.png}
+
+\so{1} Tab \oo{Duyệt}. \so{2} Tick nhiều đơn, rồi \so{3} duyệt một lượt. \so{4} \oo{Mở} để xem trước khi quyết. \so{5} Duyệt
+ngay đơn đó. Từ chối thì bấm dấu ba chấm cuối dòng.
+
+\Needspace*{22\baselineskip}
+\canh{0.42}{ns-24-ngan-viec.png}{%
+Bấm \oo{Mở} thì ngăn này hiện ra: ai gửi, xin gì, đang tới bước nào.
+
+\so{1} Ghi ý kiến nếu muốn.
+
+\so{2} \oo{Mở chứng từ}: sang đúng đơn để xem đầy đủ.
+
+\so{3} \oo{Từ chối}: bắt buộc ghi lý do để người gửi biết.
+
+\so{4} \oo{Duyệt}.}
+
+Cũng duyệt được ở \oo{Hộp thư}, tab \oo{Cần duyệt}: bấm vào một tin, đơn hiện bên phải kèm nút duyệt. Trên điện thoại, hai màn
+này nằm trong Menu.
+
+\Needspace*{18\baselineskip}
 \subsection{Duyệt nghỉ phép}\label{duyet-nghi}
 
-\duong{Nghỉ phép > Duyệt đơn}. Màn mở sẵn các đơn Chờ duyệt.
+\duong{Nghỉ phép > Tất cả đơn}. Tab này để tra mọi đơn trong tổ. Nút \oo{Đơn chờ bạn duyệt} ở góc trên đưa sang Công việc.
+Bấm vào một đơn đang chờ bạn thì duyệt được ngay trên đơn.
 
-\rong{ns-20-duyet-nghi.png}
+\rong[0.86\linewidth]{ns-25-ngan-don.png}
 
-\so{1} Tab \oo{Duyệt đơn}. \so{2} Tick nhiều đơn để duyệt hoặc từ chối một lượt. \so{3} Duyệt. \so{4} Từ chối, bắt buộc ghi lý do
-để nhân viên biết.
+\so{1} \oo{Từ chối}. \so{2} \oo{Duyệt}.
 
 Trước khi duyệt, mở tab \oo{Lịch nghỉ} xem hôm đó tổ còn đủ người không. Chữ P là đã duyệt nghỉ có lương, chấm cam là đơn
 đang chờ.
@@ -369,38 +416,54 @@ Trước khi duyệt, mở tab \oo{Lịch nghỉ} xem hôm đó tổ còn đủ 
 \rong[0.82\linewidth]{ns-34-lich-nghi.png}
 
 \Needspace*{16\baselineskip}
-\subsection{Duyệt tăng ca}\label{duyet-tang-ca}
+\subsection{Duyệt tăng ca, khai hộ}\label{duyet-tang-ca}
 
-\duong{Tăng ca > Duyệt phiếu}
+\duong{Tăng ca > Tất cả phiếu}
 
-\rong[0.9\linewidth]{ns-22-duyet-tang-ca.png}
+\rong[0.9\linewidth]{ns-22-tat-ca-tang-ca.png}
 
-\so{1} Tick các phiếu cần duyệt. \so{2} \oo{Duyệt tất cả} duyệt các phiếu đã tick, hoặc duyệt từng phiếu ở cuối dòng. \so{3}
-\oo{Khai hộ}: tổ trưởng lập phiếu cho người trong tổ, dùng khi cả tổ ở lại làm thêm.
+\so{1} Tab \oo{Tất cả phiếu}. \so{2} \oo{Đơn chờ bạn duyệt}: sang Công việc để duyệt. \so{3} \oo{Khai hộ}: lập phiếu cho
+người trong tổ, dùng khi cả tổ ở lại làm thêm. Phiếu khai hộ có hiệu lực ngay.
 
 Nên duyệt trước giờ tăng ca. Người đã được duyệt nghỉ ngày đó thì không lập phiếu tăng ca được.
 
 \Needspace*{20\baselineskip}
 \subsection{Duyệt đi muộn, về sớm}\label{duyet-di-muon}
 
-\duong{Chấm công > Đi muộn / về sớm / nghỉ nửa buổi}, tab \oo{Duyệt phiếu}.
+\duong{Chấm công > Đi muộn / về sớm / nghỉ nửa buổi}, tab \oo{Tất cả phiếu}.
 
 \rong[0.86\linewidth]{ns-23-duyet-vang.png}
 
-\so{1} Số trong ngoặc là số phiếu đang chờ. \so{2} \oo{Duyệt}, bên cạnh là \oo{Từ chối}. \so{3} \oo{Khai hộ}: dùng khi thợ gọi điện
-báo mà không gửi phiếu được. Phiếu khai hộ có hiệu lực ngay, không phải duyệt lại.
+\so{1} Tab \oo{Tất cả phiếu}. \so{2} \oo{Đơn chờ bạn duyệt}: số phiếu đang chờ bạn, bấm để sang Công việc. \so{3}
+\oo{Khai hộ}: dùng khi thợ gọi điện báo mà không gửi phiếu được. Phiếu khai hộ có hiệu lực ngay, không phải duyệt lại.
 
-\Needspace*{14\baselineskip}
+\Needspace*{24\baselineskip}
 \subsection{Trả lời yêu cầu hủy đơn}\label{duyet-huy}
 
-Có người xin hủy đơn nghỉ hoặc phiếu tăng ca đã duyệt thì khối này hiện ngay trên danh sách.
+Yêu cầu hủy tới Công việc như một đơn chờ duyệt, tên là Xin hủy nghỉ phép hoặc Xin hủy tăng ca. Mở đơn gốc thì thấy lý do
+xin hủy và hai nút ở đầu đơn.
 
 \rong[0.86\linewidth]{ns-21-xin-huy.png}
 
-\so{1} \oo{Giữ nguyên}: đơn vẫn như cũ, phải ghi lý do. \so{2} \oo{Đồng ý hủy}: đơn bị hủy, ngày phép trả lại cho nhân viên.
+\so{1} \oo{Giữ nguyên đơn}: đơn vẫn như cũ, phải ghi lý do. \so{2} \oo{Đồng ý hủy}: đơn bị hủy, ngày phép trả lại cho nhân
+viên.
 
-Trả lời sớm, vì trước khi bạn trả lời thì đơn vẫn còn hiệu lực. Người duyệt cũng hủy thẳng được một đơn đã duyệt, bắt buộc
-ghi lý do.
+Trả lời sớm, vì trước khi bạn trả lời thì đơn vẫn còn hiệu lực. Người duyệt cũng hủy thẳng được một đơn nghỉ đã duyệt: mở
+đơn ở \oo{Tất cả đơn}, bấm \oo{Hủy đơn đã duyệt}, bắt buộc ghi lý do.
+
+\Needspace*{14\baselineskip}
+\subsection{Đơn chờ mà không ai nhận được}\label{chua-co-nguoi-duyet}
+
+Đơn gửi lúc chưa tìm ra người duyệt, thường vì phòng chưa chỉ định trưởng đơn vị, sẽ nằm ở Chờ duyệt mà không ai nhận. Người
+quản trị xử lý:
+
+\begin{enumerate}
+\item Vào \duong{Quy trình duyệt}, tab \oo{Lượt chạy}. Có đơn kẹt thì đầu màn ghi \q{đơn đang chờ chưa có người duyệt}.
+\item Bấm \oo{Xem danh sách}, đọc cột \oo{Vì sao} rồi sửa đúng chỗ đó.
+\item Bấm \oo{Mở lại} từng đơn, hoặc \oo{Mở lại tất cả}.
+\end{enumerate}
+
+Lưu lại quy trình hoặc đổi trưởng đơn vị thì phần mềm tự mở lại các đơn này.
 
 % ============================================================
 \Needspace*{16\baselineskip}
@@ -773,6 +836,9 @@ chỉnh công và báo Nhân sự.
 
 \textit{Đã xin nghỉ nhưng hôm đó lại đi làm.} Xin hủy đơn trước khi vào làm (mục \ref{xin-huy}). Đơn chưa duyệt mà đã chấm công thì
 đơn không duyệt được nữa.
+
+\textit{Gửi đơn mấy hôm mà chưa ai duyệt.} Bấm vào đơn để xem đang chờ ai rồi nhắc người đó. Không ghi tên ai thì báo
+quản trị (mục \ref{chua-co-nguoi-duyet}).
 
 \textit{Đã duyệt tạm ứng mà bảng lương không trừ.} Chưa có phiếu chi. Kế toán lập phiếu chi rồi Nhân sự bấm Tính lại.
 

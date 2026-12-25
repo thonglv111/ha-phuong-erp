@@ -1,6 +1,6 @@
 // Việc của mỗi nhân viên, chụp cỡ điện thoại (CHUP_RONG=390 CHUP_CAO=844), đăng nhập thợ in.
 // GHI DỮ LIỆU THẬT: gửi đơn nghỉ, phiếu tăng ca, phiếu về sớm, yêu cầu chỉnh công, đề nghị tạm ứng.
-// BUOC=cham | cong | vang | nghi | tangca | tamung | huy (sau khi tổ trưởng duyệt) | phieu (sau khi công bố lương) | hoso | denghi
+// BUOC=cham | cong | vang | nghi | tangca | tamung | doncho (đơn nghỉ đang chờ) | huy (sau khi tổ trưởng duyệt) | phieu (sau khi công bố lương) | hoso | denghi
 const B = process.env.BUOC;
 export default async ({ page: p, chup, khoanh, mo }) => {
   const nut = (t) => p.getByRole("button", { name: t }).filter({ visible: true });
@@ -61,13 +61,17 @@ export default async ({ page: p, chup, khoanh, mo }) => {
     await khoanh([{ nhan: "Kỳ lương" }, { loc: tien }, { loc: hop.getByText(/đủ điều kiện/).first(), pad: 6 }, { loc: hop.getByRole("button", { name: "Gửi đề nghị" }) }]);
     await chup("ns-08-tam-ung"); await gui("Gửi đề nghị"); await chup("ns-09-tam-ung-da-gui");
   }
+  if (B === "doncho") {
+    await mo("nghi-phep"); await p.getByText("Đưa con đi khám").filter({ visible: true }).first().click(); await cho(2500);
+    await khoanh([{ loc: nut("Rút lại").last() }]); await chup("ns-09-don-cho");
+  }
   if (B === "huy") {
-    await mo("nghi-phep"); await nut(/Xin hủy đơn/).first().scrollIntoViewIfNeeded(); await cho();
-    await khoanh([{ loc: nut(/Xin hủy đơn/).first() }]); await chup("ns-10-xin-huy");
-    await nut(/Xin hủy đơn/).first().click(); await cho();
-    const h = p.locator("[role=dialog],[role=alertdialog]").last(); console.log((await h.innerText()).replace(/\n+/g, " | "));
-    await h.locator("textarea").fill("Lịch khám dời sang tháng sau"); await chup("ns-11-ly-do-huy");
-    await h.getByRole("button").last().click(); await cho(1500); console.log((await p.locator("body").innerText()).replace(/\n+/g, " | ").slice(330, 1100));
+    await mo("nghi-phep"); await p.getByText("Đưa con đi khám").filter({ visible: true }).first().click(); await cho(2500);
+    await khoanh([{ loc: nut(/Xin hủy/).last() }]); await chup("ns-10-xin-huy");
+    await nut(/Xin hủy/).last().click(); await cho();
+    const h = p.locator(".cdlg-overlay,[role=alertdialog],[role=dialog]").last(); console.log((await h.innerText()).replace(/\n+/g, " | ").slice(0, 400));
+    await h.locator("textarea").fill("Lịch khám dời sang tháng sau");
+    await h.getByRole("button", { name: /Gửi|Xin hủy/ }).last().click(); await cho(2000); await chup("ns-11-da-xin-huy");
   }
   if (B === "phieu") { await mo("luong"); await cho(1200); const c = p.getByTitle("Xem phiếu lương cá nhân"); if (await c.count()) await c.first().click(); await cho(1500); console.log((await p.locator("body").innerText()).replace(/\n+/g, " | ").slice(250, 2600)); await chup("ns-12-phieu-luong"); }
   if (B === "hoso") { await mo("ho-so-cua-toi"); await cho(1500); console.log((await p.locator("body").innerText()).replace(/\n+/g, " | ").slice(250, 1800)); await chup("ns-13-ho-so"); }
