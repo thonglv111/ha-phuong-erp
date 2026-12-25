@@ -11,6 +11,9 @@ from app.models.phieu_giao_hang import PhieuGiaoHang
 from app.services.duyet import dang_ky
 
 from tests.duyet.test_bao_gia_don_mua import _dat_luong, _luot, _so_do, _viec
+from tests.giao_hang_fixtures import giao_het
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
+from tests.test_sales_invoices_api import _invoice_payload
 from tests.thong_bao_helpers import dang_nhap, tao_nguoi
 from tests.phieu_giao_hang.test_g2_lap_xac_nhan import (  # noqa: F401 — `h` là fixture
     GOC, _de_nghi, _dem_yc_giao, _don, _khach, _lap, _xac_nhan, h,
@@ -161,3 +164,26 @@ def test_doc_ca_lo_khong_tang_so_cau_theo_so_phieu(client, h):
 
     for ham in (loai.doc_nhieu, loai.doc_dong_nhieu, loai.khoa_nhieu):
         assert so_cau(lambda db: ham(db, ids)) == so_cau(lambda db: ham(db, ids[:1])), ham.__name__
+
+
+def test_khach_co_hoa_don_qua_han_thi_o_dieu_kien_bat(client, h):
+    from app.models.accounting import SalesInvoice
+
+    kh = _khach()
+    a, (la,) = _don(kh)
+    b, (lb,) = _don(kh)
+    giao_het(a, {la: 10})
+    r = ghi_theo_payload_cu(client, h, _invoice_payload(a, number="PGH-QH", amount=5_000))
+    assert r.status_code == 201, r.text
+    p = _lap(client, h, kh, (b, lb, 10))
+    loai = dang_ky.lay(LOAI)
+
+    def o_qua_han() -> bool:
+        with SessionLocal() as db:
+            return loai.doc(db, loai.doc_dong(db, p["id"])).gia_tri["khach_no_qua_han"]
+
+    assert o_qua_han() is False  # hóa đơn chưa có hạn
+    with SessionLocal() as db:
+        db.query(SalesInvoice).update({"due_date": date.today() - timedelta(days=1)})
+        db.commit()
+    assert o_qua_han() is True
