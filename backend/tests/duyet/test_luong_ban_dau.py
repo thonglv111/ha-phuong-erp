@@ -128,6 +128,9 @@ def test_nguoi_duyet_truoc_va_sau_bang_nhau(client, admin, monkeypatch, chu):
             cu, moi = _duyet_cu(PurchaseRequest, d["id"]), _duyet_moi("don_mua_hang", d["id"])
             # Phạm vi phòng của đơn mua chỉ tính đúng phòng lập đơn, không tính phòng cấp trên.
             assert cu == moi
+            cung = {"own_to": "department_to", "own_khoi": "department_khoi", "department_khac": "department_khac"}[chu]
+            phong = {nguoi[f"department_{p}"] for p in ("to", "khoi", "khac")}
+            assert moi & phong == {nguoi[cung]}  # phòng cha (của own_to) và phòng con (của own_khoi) không vào
         else:
             # Hà Phương: chỉ báo giá đặc thù mới phải duyệt, ép đặc thù bằng giá trị.
             with SessionLocal() as db:
@@ -139,6 +142,38 @@ def test_nguoi_duyet_truoc_va_sau_bang_nhau(client, admin, monkeypatch, chu):
             _mo()
         assert _duyet_moi("bao_gia", q["id"]) == _duyet_cu(Quote, q["id"])
         assert _duyet_cu(Quote, q["id"]), "ca thử phải có người duyệt"
+
+
+@pytest.mark.parametrize("chu, pham_vi, duoc", [
+    # Phiếu của Tổ: department_to cùng phòng, department_khoi phòng cha.
+    ("own_to", "ownUnit", {"to"}), ("own_to", "unit", {"to", "khoi"}), ("own_to", None, {"to", "khoi", "khac"}),
+    # Phiếu của Khối: department_khoi cùng phòng, department_to phòng con.
+    ("own_khoi", "ownUnit", {"khoi"}), ("own_khoi", "unit", {"khoi"}), ("own_khoi", None, {"to", "khoi", "khac"}),
+])
+def test_thu_voi_chung_tu_tinh_dung_pham_vi_phong(client, admin, chu, pham_vi, duoc):
+    nguoi = _to_chuc()
+    d = _don(client, admin)
+    _cho(PurchaseRequest, d["id"], nguoi[chu])
+    with SessionLocal() as db:
+        vai = str(db.get(User, nguoi["department_to"]).role_id)
+        phong = db.get(User, nguoi[chu]).department_id
+    nguon = {"kind": "role", "role": vai, **({"scope": pham_vi} if pham_vi else {})}
+    so_do = luong_ban_dau.so_do_mot_buoc([nguon])
+    mong = {str(nguoi[f"department_{p}"]) for p in duoc}
+    # Thử với chứng từ đang có, rồi thử bằng ô "Phòng của đơn".
+    for than in ({"documentId": str(d["id"])}, {"values": {"phong_id": str(phong)}}):
+        r = client.post("/api/duyet/types/don_mua_hang/resolve", headers=admin, json={"definition": so_do, **than})
+        assert r.status_code == 200, r.text
+        assert {m["id"] for m in r.json()["steps"][0]["members"]} == mong, than
+    # Người giữ vai không lọc theo phạm vi.
+    r = client.get("/api/duyet/types/don_mua_hang/roleHolders", headers=admin)
+    assert r.json()[vai]["total"] == 3
+
+
+def test_pham_vi_phong_la_thi_so_do_bi_tu_choi(client, admin):
+    so_do = luong_ban_dau.so_do_mot_buoc([{"kind": "role", "role": "1", "scope": "phong"}])
+    r = client.post("/api/duyet/types/don_mua_hang/resolve", headers=admin, json={"definition": so_do})
+    assert r.status_code in (400, 422) and "scope" in r.text, r.text
 
 
 def test_mo_luot_khong_gui_chuong_va_chay_lai_khong_mo_them(client, admin):
