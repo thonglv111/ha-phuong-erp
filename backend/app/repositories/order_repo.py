@@ -63,8 +63,8 @@ def _tong_vat_x100():
 
 def _san_sang_chot(hom_nay: date):
     """Đơn NHÁP đã qua cổng chốt — bản SQL của `OrderService._confirm_gate` (sửa một nơi thì sửa
-    cả nơi kia): báo giá nguồn khách đã đồng ý và còn hạn, có số PO, có ngày giao cam kết, không
-    còn dòng chưa định giá. Cọc KHÔNG phải cổng chốt."""
+    cả nơi kia): báo giá nguồn khách đã đồng ý và còn hạn, có ngày giao cam kết, không còn dòng
+    chưa định giá. Cọc và số PO khách KHÔNG phải cổng chốt."""
     bao_gia_hop_le = Order.quotation_id.in_(
         select(Quote.id).where(
             Quote.status.in_(("accepted", "converted_to_order")),
@@ -79,8 +79,6 @@ def _san_sang_chot(hom_nay: date):
     return and_(
         Order.status == STATUS_DRAFT,
         or_(Order.source_type != SOURCE_BAO_GIA, bao_gia_hop_le),
-        Order.customer_po_no.is_not(None),
-        Order.customer_po_no != "",
         Order.delivery_committed_date.is_not(None),
         ~con_dong_chua_gia,
     )

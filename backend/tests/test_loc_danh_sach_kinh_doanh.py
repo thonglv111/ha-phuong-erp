@@ -205,8 +205,8 @@ def test_don_hang_tab_san_sang_chot_va_cho_coc_dem_o_may_chu(client, monkeypatch
 
         du = don("DH-DL1", status="draft", customer_po_no="PO1", delivery_committed_date=date(2026, 11, 5))
         db.add(OrderLine(order_id=du.id, description="Hộp", line_total=1_000_000, vat_pct_estimate=8))
-        thieu_po = don("DH-DL2", status="draft", delivery_committed_date=date(2026, 11, 5))
-        db.add(OrderLine(order_id=thieu_po.id, description="Hộp", line_total=1_000_000))
+        khong_po = don("DH-DL2", status="draft", delivery_committed_date=date(2026, 11, 5))
+        db.add(OrderLine(order_id=khong_po.id, description="Hộp", line_total=1_000_000))
         chua_gia = don("DH-DL3", status="draft", customer_po_no="PO3", delivery_committed_date=date(2026, 11, 5))
         db.add(OrderLine(order_id=chua_gia.id, description="Hộp", line_total=None))
         cho = don("DH-DL4", status="ordered", ordered_at=_vn(2026, 10, 2),
@@ -223,10 +223,11 @@ def test_don_hang_tab_san_sang_chot_va_cho_coc_dem_o_may_chu(client, monkeypatch
         assert r.status_code == 200, r.text
         return sorted(i["order_no"] for i in r.json()["items"])
 
-    assert ma({"status": "san_sang"}) == ["DH-DL1"]
+    # Số PO khách không bắt buộc: DH-DL2 không có PO vẫn sẵn sàng chốt.
+    assert ma({"status": "san_sang"}) == ["DH-DL1", "DH-DL2"]
     assert ma({"status": "cho_coc"}) == ["DH-DL4"]
     st = client.get("/api/orders/stats", params={"khach": kh}, headers=_h(t)).json()
-    assert (st["all"], st["draft"], st["ordered"], st["san_sang"], st["cho_coc"]) == (5, 3, 2, 1, 1)
+    assert (st["all"], st["draft"], st["ordered"], st["san_sang"], st["cho_coc"]) == (5, 3, 2, 2, 1)
 
     assert ma({"moc": "giao", "tu_ngay": "2026-10-01", "den_ngay": "2026-10-31"}) == ["DH-DL4"]
     assert ma({"moc": "chot", "tu_ngay": "2026-10-03", "den_ngay": "2026-10-03"}) == ["DH-DL5"]
