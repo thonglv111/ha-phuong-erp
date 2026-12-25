@@ -66,19 +66,24 @@ export function phamVi(scope: unknown): "all" | "unit" | "ownUnit" | null {
   return scope === "all" || scope === "unit" || scope === "ownUnit" ? scope : null;
 }
 
-/** Dòng hai của thẻ: đúng tên nếu ra một người, không thì phạm vi của nguồn. */
-export function ketQua(s: ApproverSource, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders): string {
+/** Dòng hai của thẻ: đúng tên nếu ra một người, không thì phạm vi của nguồn. Nguồn là vai mà tên bước không
+ *  nhắc tên vai thì dòng này nói vai nào, để nhìn sơ đồ là biết ai duyệt. */
+export function ketQua(s: ApproverSource, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders,
+  tenBuocHien = ""): string {
   switch (s.kind) {
     case "user": return s.userIds.length ? s.userIds.map(ten.nguoi).join(", ") : "Chưa chọn người duyệt";
     case "role": {
       if (!s.role) return "Chưa chọn vai trò";
       const pv = phamVi(s.scope);
-      if (pv === "unit") return "Chỉ duyệt đơn phòng họ quản lý";
-      if (pv === "ownUnit") return "Chỉ người ở đúng phòng của đơn";
       if (!pv) return "Phạm vi duyệt chưa nhận ra";
+      const vai = ten.vai(s.role);
+      const daNeu = tenBuocHien.toLocaleLowerCase("vi").includes(vai.toLocaleLowerCase("vi"));
+      if (pv === "unit") return daNeu ? "Chỉ duyệt đơn phòng họ quản lý" : `${vai} duyệt đơn phòng họ quản lý`;
+      if (pv === "ownUnit") return daNeu ? "Chỉ người ở đúng phòng của đơn" : `${vai} duyệt đơn đúng phòng mình`;
       const v = giu[s.role];
-      if (v?.total === 1 && v.people[0]) return v.people[0].name;
-      return v && v.total > 1 ? `${v.total} người giữ vai trò này` : "Theo vai trò";
+      if (v?.total === 1 && v.people[0]) return daNeu ? v.people[0].name : `${v.people[0].name} giữ vai ${vai}`;
+      if (v && v.total > 1) return daNeu ? `${v.total} người giữ vai trò này` : `${v.total} người giữ vai ${vai}`;
+      return daNeu ? "Theo vai trò" : `Theo vai ${vai}`;
     }
     case "head": {
       const cuoi = "người đứng tên chứng từ";
@@ -228,7 +233,7 @@ export function taoMoTa(
       const dau = node.who[0];
       const them = node.who.length > 1 ? ` và ${node.who.length - 1} nguồn khác` : "";
       const title = node.title || (dau ? nguonNgan(dau, truong, ten) + them : thu ? `Bước ${thu}` : "Bước mới");
-      const who = dau ? ketQua(dau, truong, ten, giu) + them : "Chưa chọn người duyệt";
+      const who = dau ? ketQua(dau, truong, ten, giu, title) + them : "Chưa chọn người duyệt";
       const dich = node.returnTo === "end" ? ket.short
         : node.returnTo === "step" ? `Bước ${tenBuoc(node.returnStep)}` : DICH_NGAN[node.returnTo];
       const lai = node.returnTo === "end" ? "" : node.resubmit === "resume" ? ", gửi lại: tiếp từ bước này" : ", gửi lại: từ đầu";

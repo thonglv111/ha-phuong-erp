@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { insertCondition, type FlowGraph, type StepNode } from "../../../lib/so-do-duyet/index.ts";
-import { dichTuChoi, dienTenBuoc, taoMoTa, type TenGoi } from "./chu";
+import { dichTuChoi, dienTenBuoc, ketQua, taoMoTa, type TenGoi } from "./chu";
 import { loiDauBang, soChoSua } from "./sua";
 import { duongDaTraLoi } from "./Thu";
 
@@ -49,5 +49,24 @@ describe("chữ và cách đếm của màn luồng duyệt", () => {
     const truoc = so();
     const sau = insertCondition(truoc, { from: "s" }).graph;
     expect(soChoSua(truoc, sau)).toBe(1);
+  });
+});
+
+describe("thẻ bước nêu tên vai", () => {
+  const vai: TenGoi = { ...ten, vai: () => "Tổ trưởng SX" };
+  const dong = (scope: string, tenHien: string, total = 6) =>
+    ketQua({ kind: "role", role: "3", scope } as never, [], vai,
+      { "3": { total, people: [{ id: "1", name: "Lê Trưởng" }] } } as never, tenHien);
+
+  it("tên bước không có tên vai thì dòng hai nói vai nào", () => {
+    expect(dong("unit", "Duyệt")).toBe("Tổ trưởng SX duyệt đơn phòng họ quản lý");
+    expect(dong("ownUnit", "Duyệt")).toBe("Tổ trưởng SX duyệt đơn đúng phòng mình");
+    expect(dong("all", "Duyệt")).toBe("6 người giữ vai Tổ trưởng SX");
+    expect(dong("all", "Duyệt", 1)).toBe("Lê Trưởng giữ vai Tổ trưởng SX");
+  });
+
+  it("tên bước đã có tên vai thì không nhắc lại", () => {
+    expect(dong("unit", "Tổ trưởng SX duyệt")).toBe("Chỉ duyệt đơn phòng họ quản lý");
+    expect(dong("all", "tổ trưởng sx")).toBe("6 người giữ vai trò này");
   });
 });
