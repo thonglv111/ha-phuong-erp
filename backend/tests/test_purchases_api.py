@@ -2128,35 +2128,6 @@ def test_chi_tiet_ycmh_phieu_khong_co_dot_giao_van_theo_luat_cu(client, auth_hea
     assert ff["ordered_quantity"] == 1000
 
 
-def _dot_giao_qua_han(client, headers, supplier_id: int) -> dict:
-    """Một đợt giao ĐÃ QUÁ HẠN trả và KHÔNG có phiếu chi nào ⇒ còn nợ nguyên."""
-    pr = _create_purchase_request(client, headers, supplier_id)
-    assert client.post(
-        f"/api/purchase-requests/{pr['id']}/submit", headers=headers
-    ).status_code == 200
-    assert client.post(
-        f"/api/purchase-requests/{pr['id']}/approve", headers=_h_duyet()
-    ).status_code == 200
-    assert client.post(
-        f"/api/purchase-requests/{pr['id']}/mark-purchased", headers=headers
-    ).status_code == 200
-    # Hạn do máy chụp theo điều khoản NCC (16/10/2026): giao 20 ngày trước, cho nợ 15 ngày.
-    from tests.test_payables_api import _han_bang_dieu_khoan_ncc
-
-    ngay_giao = date.today() - timedelta(days=20)
-    _han_bang_dieu_khoan_ncc(pr["id"], ngay_giao.isoformat(), (date.today() - timedelta(days=5)).isoformat())
-    r = client.post(
-        f"/api/purchase-requests/{pr['id']}/deliveries",
-        json={
-            "delivery_date": ngay_giao.isoformat(),
-            "lines": [{"purchase_request_line_id": pr["lines"][0]["id"], "quantity": 100}],
-        },
-        headers=headers,
-    )
-    assert r.status_code == 200, r.text
-    return r.json()
-
-
 def _ha_scope_thu_mua_ve_own(username: str) -> None:
     db = SessionLocal()
     try:
@@ -2167,21 +2138,18 @@ def _ha_scope_thu_mua_ve_own(username: str) -> None:
         db.close()
 
 
-def test_notify_summary_dem_dung_ba_con_so(client, auth_headers):
-    """Ba con số việc-phải-làm của Thu mua, dựng từ ca dữ liệu thật."""
+def test_notify_summary_dem_dung_tung_con_so(client, auth_headers):
+    """Các con số việc-phải-làm của Thu mua, dựng từ ca dữ liệu thật."""
     supplier = _supplier(client, auth_headers, name="NCC Badge Thu Mua")
 
     # a) Một YCMH để nguyên 'Chờ mua' — việc đang nằm trên bàn thu mua.
     _create_department_request(client, auth_headers)
     # b) Một PMH bị từ chối; YCMH nguồn vẫn bị giữ nên KHÔNG cộng vào hàng "chờ lập đơn".
     _pmh_bi_tu_choi(client, auth_headers, supplier["id"])
-    # c) Một đợt giao quá hạn còn nợ (YCMH nguồn của đơn này đã sang 'Đang mua', không đếm).
-    _dot_giao_qua_han(client, auth_headers, supplier["id"])
 
     assert _notify(client, auth_headers) == {
         "ycmh_cho_lap_phieu": 1,
         "pmh_bi_tu_choi": 1,
-        "dot_giao_qua_han": 1,
         # Đơn mua chờ TÔI duyệt: chưa gửi đơn nào đi duyệt nên bằng 0.
         "pmh_cho_toi_duyet": 0,
     }
@@ -2229,21 +2197,6 @@ def test_notify_summary_dem_theo_pham_vi_nguoi_xem(client, auth_headers):
         "nhân viên scope `own` đang đếm cả phiếu của người khác")
     assert cua_buyer["ycmh_cho_lap_phieu"] == cua_admin["ycmh_cho_lap_phieu"] == 0, (
         "hộp việc YCMH bị co theo scope phiếu mua ⇒ nhân viên thu mua nhìn badge 0 mà màn đầy việc")
-
-
-def test_notify_summary_khong_ro_cong_no_cho_nguoi_khong_co_ke_toan(client, auth_headers):
-    """⭐ RÀNG BUỘC SỐ 2 — `dot_giao_qua_han` là số CÔNG NỢ, chỉ người có `ke_toan:read` mới thấy.
-
-    Người chỉ có quyền thu mua nhận 0 (và vì FE cộng thẳng ba số, 0 nghĩa là không cộng vào badge
-    của họ)."""
-    buyer_headers = {"Authorization": f"Bearer {_buyer_token()}"}
-    supplier = _supplier(client, auth_headers, name="NCC Badge Cong No")
-    _dot_giao_qua_han(client, auth_headers, supplier["id"])
-
-    assert _notify(client, auth_headers)["dot_giao_qua_han"] == 1, (
-        "admin có `ke_toan:read` mà không thấy đợt quá hạn ⇒ test dưới đây rỗng")
-    assert _notify(client, buyer_headers)["dot_giao_qua_han"] == 0, (
-        "rò tình hình công nợ cho người chỉ có quyền thu mua")
 
 
 def test_notify_summary_can_quyen_thu_mua_read(client):

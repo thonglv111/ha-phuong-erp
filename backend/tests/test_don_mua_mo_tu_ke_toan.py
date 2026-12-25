@@ -6,6 +6,7 @@ import pytest
 from app.config import settings
 from app.db import SessionLocal
 from app.routers.files import _khoa_quyen
+from app.services.thong_bao_man import bao
 from tests.che_do_cu import dung_lai_luong
 from tests.test_purchases_api import _create_purchase_request, _supplier
 from tests.thong_bao_helpers import admin as _admin, dang_nhap, tao_nguoi
@@ -86,3 +87,23 @@ def test_ban_cai_khong_duyet_don_mua_phieu_chi_van_mo_duoc_don(client, admin, mo
 def test_tep_dinh_kem_don_mua_mo_duoc_bang_o_ke_toan(client, o):
     with SessionLocal() as db:
         assert o in _khoa_quyen(db, ["mua-hang", "1", "hop-dong.pdf"])
+
+
+def test_tin_cu_kenh_ke_toan_van_mo_dung_don_va_doc_duoc(client, admin):
+    """Tin ghi vào kênh `ke_toan` trước khi gỡ màn: còn đếm thì phải bấm tới đúng đơn và tắt được."""
+    d = _don(client, admin)
+    h = _nguoi(client, "kt_tin_cu", "ke_toan")
+    with SessionLocal() as db:
+        bao(db, kenh="ke_toan", loai="purchase_delivery_created", actor_id=None, ma=d["code"])
+
+    dong = [x for x in client.get("/api/module-notifications/chuong", headers=h).json()["dong"]
+            if x["dich"]["kenh"] == "ke_toan"]
+    assert [x["dich"]["params"] for x in dong] == [{"focusRequestCode": d["code"]}]
+    assert dong[0]["chua_xem"]
+    assert client.get(f"/api/purchase-requests/theo-ma/{d['code']}", headers=h).status_code == 200
+
+    assert client.post("/api/module-notifications/ke_toan/mark-read", headers=h).status_code == 204
+    assert "ke_toan" not in client.get("/api/module-notifications/summary", headers=h).text
+    sau = client.get("/api/module-notifications/chuong", headers=h).json()["dong"]
+    assert not any(x["chua_xem"] for x in sau if x["dich"]["kenh"] == "ke_toan")
+

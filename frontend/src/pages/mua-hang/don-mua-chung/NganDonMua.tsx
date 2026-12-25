@@ -611,7 +611,7 @@ function TabMatHang({ row, coHangVe, onMoLenh }: { row: PurchaseRequestRow; coHa
           )}
         </div>
       )}
-      <div className="lds-bang">
+      <div className="lds-bang dm-bang">
         <table className="lds-g">
           <colgroup>
             <col />
@@ -741,7 +741,7 @@ function TabDotGiao({ row, viecDot }: { row: PurchaseRequestRow; viecDot?: ViecD
   }
   return (
     <>
-      <div className="lds-bang">
+      <div className="lds-bang dm-bang">
         <table className="lds-g">
           <colgroup>
             <col style={{ width: 96 }} />
@@ -826,7 +826,7 @@ function TabDotGiao({ row, viecDot }: { row: PurchaseRequestRow; viecDot?: ViecD
                   {moRa && (
                     <tr>
                       <td colSpan={6}>
-                        <div className="lds-bang lds-bang--long">
+                        <div className="lds-bang lds-bang--long dm-bang">
                           <table className="lds-g">
                             <colgroup>
                               <col />
@@ -934,7 +934,7 @@ function TabThanhToan({
   }
   return (
     <>
-      <div className="lds-bang">
+      <div className="lds-bang dm-bang">
         <table className="lds-g">
           <colgroup>
             <col />
@@ -1037,7 +1037,7 @@ function TabChungTu({
     }
   }
   return (
-    <div className="lds-bang">
+    <div className="lds-bang dm-bang">
       <table className="lds-g">
         <colgroup>
           <col />
@@ -1100,7 +1100,7 @@ function TabLichSu({ row }: { row: PurchaseRequestRow }) {
         .sort((a, b) => b.created_at.localeCompare(a.created_at))[0]?.id
     : undefined;
   return (
-    <div className="lds-bang">
+    <div className="lds-bang dm-bang">
       <table className="lds-g">
         <colgroup>
           <col style={{ width: 140 }} />

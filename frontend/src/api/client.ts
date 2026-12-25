@@ -448,14 +448,11 @@ export interface AdvanceNotifySummary {
   pending_approval_count: number;
 }
 
-/** Badge Thu mua. Ba số đã lọc theo phạm vi người gọi ở SERVER — FE chỉ việc cộng.
- *  `dot_giao_qua_han` là số CÔNG NỢ: server trả 0 cho người không có `ke_toan:read`, nên đừng
- *  thêm luật che ở đây (hai nơi cùng giữ một luật là hai nơi lệch nhau). */
+/** Badge Thu mua. Ba số đã lọc theo phạm vi người gọi ở SERVER — FE chỉ việc cộng. */
 export interface PurchaseNotifySummary {
   ycmh_cho_lap_phieu: number;
   pmh_bi_tu_choi: number;
   pmh_cho_toi_duyet: number;
-  dot_giao_qua_han: number;
 }
 
 // Kênh chấm đỏ = khoá module của màn (danh sách ở máy chủ `services/thong_bao_man.py`); tổ SX

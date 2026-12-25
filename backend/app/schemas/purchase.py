@@ -858,8 +858,6 @@ class PurchaseNotifySummaryOut(BaseModel):
     pmh_bi_tu_choi: int = 0
     # Đơn mua người gọi đang giữ việc duyệt.
     pmh_cho_toi_duyet: int = 0
-    # Đợt giao quá hạn trả mà còn nợ. 0 với người KHÔNG có `ke_toan:read` — không rò công nợ.
-    dot_giao_qua_han: int = 0
 
 
 class ReasonIn(BaseModel):

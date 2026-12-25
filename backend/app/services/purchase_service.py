@@ -2656,38 +2656,6 @@ class PurchaseService:
 
     # --- badge thông báo Thu mua (notify-summary) --------------------------
 
-    def dem_dot_giao_qua_han(self) -> int:
-        """Số ĐỢT GIAO đã quá hạn trả mà CÒN NỢ.
-
-        ⚠️ Cố ý đếm bằng PYTHON, dù mọi con số khác của badge đều COUNT ở DB. `con_no` của một đợt
-        KHÔNG phải một cột: nó là kết quả của một chuỗi phép tính có trạng thái —
-        (1) giá trị đợt cộng từ SL nhận × đơn giá/CK/VAT trên dòng đặt (`phan_bo_du_dot`),
-        (2) phiếu chi không trỏ đợt nào là CỌC CHUNG, trả thừa một đợt chảy ngược vào cọc, tiền
-            nộp lại trừ vào cọc,
-        (3) cọc chiếu xuống các đợt theo thứ tự GIAO TRƯỚC BÙ TRƯỚC.
-        Viết lại bằng SQL là dựng nguồn sự thật THỨ HAI cho tiền — hai chỗ lệch nhau thì badge và
-        màn Công nợ nói hai kiểu, mà lệch tiền chỉ lòi ra lúc đối chiếu với NCC. Nên dùng lại đúng
-        `phan_bo_tien_dot` + `han_tra_dot` mà màn Công nợ đang dùng.
-
-        `list_for_payables` đã lọc hẹp ở SQL còn 4 trạng thái có thể nợ và eager-load sẵn quan hệ
-        (không N+1). Tập này vẫn lớn dần theo thời gian — khi nào chậm thì cắt bằng mốc ngày ở
-        repo, đừng bỏ phần Python này đi.
-
-        Đợt không có hạn (`han_tra_dot` trả None vì NCC chưa khai `credit_days`) KHÔNG vào đây —
-        đúng luật màn Công nợ; nó được canh bằng badge 'Chưa đặt hạn' ở màn đó.
-        """
-        hom_nay = _business_today()
-        so_dot = 0
-        for row in self.requests.list_for_payables():
-            phan_bo, _coc, _coc_du = phan_bo_tien_dot(row)
-            for m in phan_bo:
-                if m["con_no"] <= 0:
-                    continue
-                han = han_tra_dot(m["delivery"], row.supplier)
-                if han is not None and han < hom_nay:
-                    so_dot += 1
-        return so_dot
-
     def notify_summary(self, *, actor) -> dict:
         """Ba con số nuôi badge Thu mua trên sidebar. Mỗi con số ĐẾM THEO PHẠM VI NGƯỜI XEM.
 
@@ -2699,11 +2667,6 @@ class PurchaseService:
           trong khi màn YCMH của họ đầy việc.
         · `pmh_bi_tu_choi` theo `_purchase_scope` — đây đúng là PHIẾU MUA do chính họ lập, mà luật
           phiếu mua là "nhân viên chỉ thấy đơn của tôi, trưởng bộ phận/giám đốc mới thấy cả".
-
-        `dot_giao_qua_han` là số CÔNG NỢ: chỉ trả cho người có `ke_toan:read`. Người chỉ có quyền
-        thu mua nhận 0 — không rò tình hình nợ NCC cho người không được xem, và con số đó cũng
-        không cộng vào badge của họ (FE cộng thẳng ba số nên trả 0 là đủ, không cần luật riêng ở
-        giao diện). Đây cũng là lý do không gộp cả ba vào một câu đếm chung.
         """
         ycmh = self.department_requests.count_open(
             requesting_department_id=getattr(actor, "department_id", None),
@@ -2712,11 +2675,9 @@ class PurchaseService:
         pmh = self.requests.count_rejected_pending_correction(
             creator_ids=self._creator_ids_theo_scope(actor)
         )
-        qua_han = self.dem_dot_giao_qua_han() if self.authz.can(actor, "ke_toan", "read") else 0
         return {
             "ycmh_cho_lap_phieu": ycmh,
             "pmh_bi_tu_choi": pmh,
-            "dot_giao_qua_han": qua_han,
             # Đơn mua chờ TÔI duyệt: theo việc đang giữ, cùng nguồn với Công việc.
             "pmh_cho_toi_duyet": may.so_viec_cho_toi(self.requests.db, LOAI_DUYET, actor.id),
         }

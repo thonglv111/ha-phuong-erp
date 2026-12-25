@@ -29,7 +29,8 @@ export const COT_PHIEU_CHI: CotPhieuChi[] = [
   { key: "nguoi_nhan", label: "Người nhận tiền", w: 170 },
   { key: "ly_do", label: "Lý do chi", w: 220 },
   { key: "muc", label: "Mục chi", w: 160 },
-  { key: "chi_theo", label: "Chi theo", w: 190 },
+  // Đủ cho nhãn "Cọc đơn mua" + mã đơn: mã bị "…" nuốt thì không bấm được.
+  { key: "chi_theo", label: "Chi theo", w: 260 },
   { key: "hinh_thuc", label: "Hình thức", w: 112 },
   { key: "so_tien", label: "Số tiền", n: true, w: 136 },
   { key: "trang_thai", label: "Trạng thái", w: 112 },

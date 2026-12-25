@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kenhCuaNav, loiNhacCua, navCuaKenh } from "./thongBaoMan";
+import { kenhCuaNav, kenhDocKhiMo, loiNhacCua, navCuaKenh } from "./thongBaoMan";
 
 describe("thongBaoMan", () => {
   it("đổi kênh ↔ mục thanh bên", () => {
@@ -10,6 +10,12 @@ describe("thongBaoMan", () => {
     expect(kenhCuaNav("ke-hoach-sx")).toBe("san_xuat");
     expect(kenhCuaNav("thuc-hien-sx:12")).toBe("to_sx_12");
     expect(kenhCuaNav("dashboard")).toBeNull();
+  });
+  it("Phiếu chi và Công nợ đọc hộ tin cũ của màn Đơn mua hàng đã gỡ", () => {
+    expect(kenhDocKhiMo("ke-toan-phieu-chi")).toEqual(["phieu_chi", "ke_toan"]);
+    expect(kenhDocKhiMo("ke-toan-cong-no")).toEqual(["ke_toan"]);
+    expect(kenhDocKhiMo("luong")).toEqual(["luong"]);
+    expect(kenhDocKhiMo("dashboard")).toEqual([]);
   });
   it("lời nhắc tiếng Việt, loại đã có toast riêng thì im", () => {
     expect(loiNhacCua("nghi_phep_moi", null)).toBe("🔔 Có đơn nghỉ phép mới chờ duyệt");

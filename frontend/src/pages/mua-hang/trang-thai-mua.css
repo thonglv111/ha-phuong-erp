@@ -226,3 +226,10 @@
 .mh-dai-duyet { display: grid; gap: 12px; margin-top: 12px; }
 .mh-dai-duyet:empty { display: none; }
 .mh-dai-duyet .mh-tiep { margin-top: 0; }
+
+/* Ngăn đơn mua ở điện thoại: bảng thành thẻ (`mobile/the.css`) tô đậm tên hàng và tiền, ngăn này để chữ thường. */
+@media screen and (max-width: 768px) {
+  :root:root:root .dm-bang table[data-the][data-the] > :is(tbody, tfoot) > tr,
+  :root:root:root .dm-bang table[data-the][data-the] > :is(tbody, tfoot) > tr > td[data-vai],
+  :root:root:root .dm-bang table[data-the][data-the] > :is(tbody, tfoot) > tr > td[data-vai] * { font-weight: 400; }
+}

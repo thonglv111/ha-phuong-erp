@@ -27,7 +27,7 @@ import {
 import { nhanChang, nhanDonVi } from "../pages/lsxBuoc";
 import { soKetQuaKiemCuoi, toastKhoNhapThanhPham } from "../pages/kcs/kcsNhan";
 import { num } from "../pages/keHoachSxShared";
-import { kenhCuaNav, loiNhacCua, navCuaKenh } from "../lib/thongBaoMan";
+import { kenhDocKhiMo, loiNhacCua, navCuaKenh } from "../lib/thongBaoMan";
 import { toLaDauTien } from "../lib/banToLa";
 import { SU_KIEN_TOAST, type SacToast } from "../lib/toastNoi";
 import type { KhoNhapSeed } from "../pages/KhoDeNghiPage";
@@ -1276,10 +1276,10 @@ export function AppShell() {
   // Mở màn = đã xem bản ghi mới của kênh màn đó (chấm tắt ngay, mốc dời ở máy chủ).
   useEffect(() => {
     if (!token) return;
-    const kenh = kenhCuaNav(activeId);
-    if (!kenh) return;
-    const nav = navCuaKenh(kenh);
-    if (nav && badges[nav]) markModuleNotificationsRead(kenh);
+    for (const kenh of kenhDocKhiMo(activeId)) {
+      const nav = navCuaKenh(kenh);
+      if (nav && badges[nav]) markModuleNotificationsRead(kenh);
+    }
   }, [activeId, token, badges, markModuleNotificationsRead]);
   // Màn Kho mở ⇒ nạp số các tab bên trong (không nạp khi đứng ở màn khác).
   useEffect(() => {

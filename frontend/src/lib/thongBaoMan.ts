@@ -37,6 +37,14 @@ export function navCuaKenh(kenh: string): string | null {
   return KENH_NAV[kenh] ?? null;
 }
 
+/** Mở màn thì dời mốc "đã xem" của những kênh nào. Phiếu chi và Công nợ gánh luôn kênh `ke_toan` của màn
+ *  "Đơn mua hàng" đã gỡ: tin cũ còn trong máy chủ không còn màn nào khác đọc hộ. */
+export function kenhDocKhiMo(navId: string): string[] {
+  const kenh = kenhCuaNav(navId);
+  const kem = navId === "ke-toan-phieu-chi" || navId === "ke-toan-cong-no" ? ["ke_toan"] : [];
+  return kenh ? [kenh, ...kem] : kem;
+}
+
 export function kenhCuaNav(navId: string): string | null {
   if (navId.startsWith(NAV_TO)) return TIEN_TO_TO + navId.slice(NAV_TO.length);
   if (navId.startsWith(NAV_KH)) return TIEN_TO_KH + navId.slice(NAV_KH.length);

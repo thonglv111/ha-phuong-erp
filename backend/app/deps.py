@@ -579,7 +579,6 @@ O_QUYEN_DUOC_GAC: set[tuple[str, str]] = set()
 O_QUYEN_GAC_O_SERVICE: set[tuple[str, str]] = {
     ("yeu_cau_mua_hang", "create"),   # purchase_service.can_create_department_request
     ("ke_toan", "approve"),           # huỷ PMH đã gửi duyệt (purchase_service.cancel)
-    ("ke_toan", "read"),              # đếm đợt giao quá hạn cho badge Thu mua
     ("kcs", "read"),                  # san_xuat/kcs.xem_kcs — màn KCS, báo cáo mọi tổ, ảnh lỗi
     ("kcs", "create"),                # san_xuat/kcs.gate_kcs — ghi lần kiểm, gửi nhập kho, đóng đủ
     ("kcs", "close_short"),           # san_xuat/dong_lenh.duoc_dong_thieu
