@@ -8,6 +8,7 @@ import { hopThuApi } from "../../api/hopThu";
 import { SU_KIEN_TOAST } from "../../lib/toastNoi";
 import { chuDauTen } from "./ChuoiNguoi";
 import { oTuVong } from "./DaiQuaAi";
+import { chuTrangThaiViec } from "../../pages/hop-thu/chu";
 import { CHO_HOAN_TAC_MS, duyetSau5Giay, guiHetKhiRoi, hoanTac } from "./HoanDuyet";
 import { HopDuyetNhieu } from "./HopDuyetNhieu";
 import { ThanhQuyet } from "./ThanhQuyet";
@@ -69,6 +70,23 @@ describe("ảnh và dải", () => {
     expect(o.map((x) => x.trang)).toEqual(["done", "done", "current"]);
     expect(o[1]!.chu).toMatch(/^Duyệt \d\d:\d\d$/);
     expect(o[2]!.chu).toBe("Đang chờ");
+  });
+
+  it("bị từ chối thì ô ghi Từ chối, còn quay về mới là Trả lại", () => {
+    const vong = (status: string) => ({
+      status, submitter: null, submittedAt: "2026-12-24T10:00:00Z",
+      levels: [{ key: "b", title: "Giám đốc duyệt", status: "rejected", pass: 1,
+        groups: [{ members: [] }], tasks: [{ pass: 1, kind: "original", status: "rejected", assignee: null, decidedAt: null }] }],
+    }) as unknown as VongDuyet;
+    const chu = (status: string, loai = "") => oTuVong(vong(status), new Date(), loai)[1]!.chu;
+    expect(chu("rejected")).toBe("Từ chối");
+    expect(chu("returned")).toBe("Trả lại");
+    expect(chu("running")).toBe("Trả lại");
+    expect(chu("rejected", "huy_nghi_phep")).toBe("Giữ nguyên đơn");
+    expect(chuTrangThaiViec("rejected", "chinh_cong", "end")!.chu).toBe("Đã từ chối");
+    expect(chuTrangThaiViec("rejected", "chinh_cong", "submitter")!.chu).toBe("Đã trả lại");
+    expect(chuTrangThaiViec("rejected", "huy_nghi_phep", "end")!.chu).toBe("Đã giữ nguyên đơn");
+    expect(chuTrangThaiViec("approved", "chinh_cong", "end")!.chu).toBe("Đã duyệt");
   });
 });
 

@@ -16,6 +16,7 @@ import type { NavParams } from "../../components/AppShell";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { AnhNguoi, ChuoiNguoi } from "../../components/duyet/ChuoiNguoi";
 import { cauDaQuyet } from "../../components/duyet/daQuyet";
+import { chuDaTuChoi } from "../../components/duyet/duongDi";
 import { baoChuaGui, duyetSau5Giay, useKhiDuyetXong } from "../../components/duyet/HoanDuyet";
 import { HopDuyetNhieu } from "../../components/duyet/HopDuyetNhieu";
 import { HopTraLai, type DongCanSua } from "../../components/duyet/HopTraLai";
@@ -353,7 +354,10 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
         }
         return d.createdAt ? tuoi(d.createdAt, bayGio) : "";
       case "tinhTrang": {
-        const t = (che === "sent" ? TINH_TRANG_GUI : TINH_TRANG_XONG)[d.status];
+        const goc = (che === "sent" ? TINH_TRANG_GUI : TINH_TRANG_XONG)[d.status];
+        const t = che !== "sent" && d.status === "rejected" && goc
+          ? { ...goc, chu: chuDaTuChoi(d.type, typeof d.level === "object" ? d.level?.returnTo : undefined) }
+          : goc;
         return (
           <span className="cv-tt">
             {t && <ChipTT mau={t.mau}>{t.chu}</ChipTT>}

@@ -35,6 +35,8 @@ export interface DongViec extends DongChung {
   taskId: string;
   taskKind: string;
   status: string;
+  /** Đích trả của bước: "end" là từ chối hẳn. */
+  returnTo?: string;
   type: string;
   typeTitle: string;
   recordId: string;

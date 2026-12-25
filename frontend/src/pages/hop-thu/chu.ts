@@ -1,4 +1,5 @@
 // Ngày giờ và chữ dùng chung trong Hộp thư.
+import { chuDaTuChoi } from "../../components/duyet/duongDi";
 import type { Dong, DongViec, TabHopThu } from "../../api/hopThu";
 
 const hai = (n: number) => String(n).padStart(2, "0");
@@ -47,13 +48,19 @@ export const tenDong = (d: DongViec) => (d.number ? `${d.typeTitle} ${d.number}`
 
 export const CHU_TRANG_THAI_VIEC: Record<string, { chu: string; sac: string }> = {
   approved: { chu: "Đã duyệt", sac: "la" },
-  rejected: { chu: "Đã trả lại", sac: "do" },
+  rejected: { chu: "Đã từ chối", sac: "do" },
   transferred: { chu: "Đã chuyển", sac: "xam" },
   agreed: { chu: "Đã đồng ý", sac: "la" },
   disagreed: { chu: "Không đồng ý", sac: "cam" },
   notNeeded: { chu: "Không còn chờ bạn", sac: "xam" },
   cancelled: { chu: "Không còn chờ bạn", sac: "xam" },
 };
+
+/** Nhãn một việc đã quyết; "rejected" là từ chối hay trả lại tuỳ đích trả của bước. */
+export function chuTrangThaiViec(status: string, loai: string, returnTo?: string) {
+  const t = CHU_TRANG_THAI_VIEC[status];
+  return t && status === "rejected" ? { ...t, chu: chuDaTuChoi(loai, returnTo) } : t;
+}
 
 export const CAC_TAB: { id: TabHopThu; chu: string }[] = [
   { id: "all", chu: "Tất cả" },

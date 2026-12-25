@@ -372,3 +372,16 @@ def test_danh_dau_chua_doc_bang_notifications_va_viec_cho_duyet(w):
     assert _xem(w, w.h_a)["items"][0]["unread"]
     # việc chờ duyệt vốn đã nằm trong số trên chuông; chỉ tab Chưa đọc tăng
     assert _dem(w, w.h_a) == {"total": 1, "pending": 1, "overdue": 0, "unread": 1}
+
+
+@pytest.mark.parametrize("dich, tinh_trang_luot", [("end", "rejected"), ("submitter", "returned")])
+def test_dong_viec_da_tu_choi_noi_ro_dich_tra(w, dich, tinh_trang_luot):
+    """Màn phải phân biệt "Đã từ chối" với "Đã trả lại": dòng việc mang đích trả của bước."""
+    _luong(w, w.a, returnTo=dich)
+    _gui(w, 901)
+    [dong] = _xem(w, w.h_a, tab="todo")["items"]
+    r = w.c.post(f"/api/duyet/tasks/{dong['taskId']}/reject", headers=w.h_a, json={"comment": "Sai giờ"})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == tinh_trang_luot
+    [xong] = _xem(w, w.h_a, tab="done")["items"]
+    assert (xong["status"], xong["returnTo"]) == ("rejected", dich)

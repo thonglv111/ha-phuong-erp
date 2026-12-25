@@ -192,7 +192,8 @@ export function cauNguoiKhac(vong: VongTrenDuong | undefined, taskId: string): s
   if (vong.status === "withdrawn") return `${vong.submitter?.name ?? "Người gửi"} đã rút lại.`;
   const ho = moiNhat(buoc.tasks.filter((t) => daQuyet(t) && !t.auto && t.decidedAt));
   if (!ho) return "Việc này không còn ở bạn.";
-  return `${ho.assignee?.name ?? "Người khác"} đã ${ho.status === "rejected" ? "trả lại" : "duyệt"} bước này.`;
+  const lam = ho.status !== "rejected" ? "duyệt" : vong.status === "rejected" ? "từ chối" : "trả lại";
+  return `${ho.assignee?.name ?? "Người khác"} đã ${lam} bước này.`;
 }
 
 // --- Phiếu nháp: "Gửi đi sẽ qua ai" ---------------------------------------------------------------
@@ -520,6 +521,15 @@ export function tenDaSua(doi: PhanDaSua | null | undefined, truong: readonly Tru
     const chiTiet = l.kind === "changed" ? noi(l.fields, truongDong) : [];
     return `${CAU[l.kind]} ${l.position}${chiTiet.length ? `: ${chiTiet.join(" và ")}` : ""}`;
   })];
+}
+
+/**
+ * Chữ cho một việc đã từ chối ("rejected"): trả về cuối là chứng từ bị từ chối; quay về người lập hay bước
+ * trước là trả lại; đơn xin hủy thì đơn gốc được giữ nguyên. `returnTo` là đích trả của bước.
+ */
+export function chuDaTuChoi(loai: string, returnTo: string | undefined): string {
+  if (loai.startsWith("huy_")) return "Đã giữ nguyên đơn";
+  return returnTo === "end" ? "Đã từ chối" : "Đã trả lại";
 }
 
 /** Chữ trên nút quyết, ô sơ đồ và lịch sử theo loại đơn: xin hủy thì "Duyệt / Từ chối" đọc ngược nghĩa. */
