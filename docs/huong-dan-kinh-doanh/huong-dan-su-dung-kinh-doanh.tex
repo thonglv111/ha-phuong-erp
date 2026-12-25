@@ -79,7 +79,7 @@
 {\tieude\small\color{xamchu} ERP Sao Việt Nhật}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn sử dụng phòng Kinh doanh}\par\vspace{4pt}
 {\small Tính giá, báo giá, đơn hàng bán, theo dõi sản xuất, xuất hàng, tiền và hoa hồng}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 24/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 25/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu cho Trợ lý kinh doanh và Sale, dùng hằng ngày. Đi theo đúng đường một đơn hàng: khách hỏi giá, lập phiếu
@@ -196,7 +196,7 @@ hỏi lại giá hàng đã làm thì xem ở đây trước.
 
 Các tab còn lại: \oo{Chăm sóc} để hẹn gọi, gặp khách, \oo{Liên hệ} là người liên hệ của
 khách, \oo{Giao hàng} là các địa chỉ nhận hàng. Cuối tab \oo{Tổng quan} có thẻ \oo{Chính sách tài chính}: hạn mức
-công nợ và rào giá. Rào giá quyết định báo giá nào phải trình duyệt (mục \ref{dac-thu}). Cách đặt hai số này ở
+công nợ và rào giá. Rào giá quyết định báo giá nào là báo giá đặc thù (mục \ref{dac-thu}). Cách đặt hai số này ở
 \kb{kinh-doanh-tai-chinh}{Chính sách tài chính của khách}.
 
 % ============================================================
@@ -616,16 +616,19 @@ Báo giá nháp chỉ đi tiếp được bằng nút \oo{Trình duyệt}. Chưa
 khách hay ghi khách chốt được.
 
 \begin{enumerate}
-\item Bấm \oo{Trình duyệt}. Báo giá sang \oo{Chờ duyệt} và người duyệt nhận thông báo. Số trên quả chuông ở góc trên bên phải
-nhảy ngay; người duyệt bấm chuông, bấm dòng \q{Trình duyệt báo giá} là mở đúng báo giá đó. Muốn tắt số cho cả danh sách thì bấm
-\oo{Đánh dấu đã xem hết} trong bảng chuông.
-\item Người có quyền duyệt (thường là giám đốc) mở báo giá. Khối duyệt nằm ngay đầu trang, dưới tên và trạng
-thái, phía trên bảng giá: có ô \oo{Lý do / ý kiến} và hai nút \oo{Duyệt}, \oo{Từ chối}. Lý do bắt buộc ở cả hai
-nút. Người không có quyền duyệt chỉ thấy một dòng \oo{Đang chờ duyệt}.
-\item Được duyệt thì báo giá sang \oo{Đã duyệt}, khối đầu trang còn một dòng ghi ai duyệt, lúc nào, ý kiến gì.
-Nút \oo{Xem bản in} hiện ra, bạn bấm \oo{Gửi khách}. Bị từ chối thì khối đầu trang ghi ai từ chối và lý do, bấm
-\oo{Tạo phiên bản mới} ngay trong khối, sửa giá rồi trình lại.
+\item Bấm \oo{Trình duyệt}. Báo giá sang \oo{Chờ duyệt}. Người duyệt nhận thông báo \q{Chờ bạn duyệt: Báo giá
+\ldots} ở quả chuông, việc này cũng nằm trong \oo{Hộp thư} và \oo{Công việc} của họ. Bấm dòng thông báo thì
+\oo{Hộp thư} mở đúng báo giá đó.
+\item Người duyệt (thường là giám đốc) mở báo giá. Cạnh mã báo giá ghi \oo{Chờ bạn duyệt}, góc trên bên phải có
+\oo{Từ chối} và \oo{Duyệt}. Bấm nút nào cũng phải ghi ý kiến. Bấm \oo{Duyệt} rồi còn 5 giây để bấm
+\oo{Hoàn tác}. Người không duyệt thì thấy đang chờ ai, ví dụ \oo{Chờ Lê Minh Quang duyệt}.
+\item Được duyệt thì báo giá sang \oo{Đã duyệt}, nút \oo{Xem bản in} hiện ra, bạn bấm \oo{Gửi khách}. Bị từ chối thì
+báo giá bị khoá: đầu trang ghi ai từ chối và lý do, bấm \oo{Tạo phiên bản mới}, sửa giá rồi trình lại.
 \end{enumerate}
+
+Tab \oo{Quy trình} trên báo giá cho xem đã qua những ai, đang chờ ai và từng ý kiến. Đang chờ duyệt mà muốn sửa
+thì người đã gửi bấm \oo{Rút lại}, báo giá về \oo{Nháp}. Ai được duyệt do công ty khai ở
+\duong{Quản lý hệ thống > Quy trình duyệt}; ban đầu là những vai có ô \oo{Duyệt báo giá}.
 
 Báo giá là đặc thù khi rơi vào một trong ba trường hợp: từ 1 tỷ trở lên (trước VAT), bán dưới giá vốn, hoặc chiết
 khấu, lợi nhuận, kê nằm ngoài rào giá của khách. Báo giá đặc thù ngay từ lúc còn nháp đã hiện khối ở đầu trang
@@ -924,7 +927,7 @@ Báo giá đã gửi bị khoá. Bấm \oo{Khách từ chối} với lý do \q{x
 lại. Các bản cũ xem ở \oo{Lịch sử phiên bản}, nút \oo{So sánh} đặt hai bản cạnh nhau.
 
 \item[Không thấy nút Gửi khách hay Xem bản in, chỉ có Trình duyệt.]
-Báo giá nào cũng phải duyệt trước (mục \ref{dac-thu}). Trình duyệt, chờ người có ô \oo{Duyệt báo giá} duyệt rồi mới in và gửi khách được.
+Báo giá nào cũng phải duyệt trước (mục \ref{dac-thu}). Trình duyệt, chờ người duyệt đồng ý rồi mới in và gửi khách được.
 
 \item[Không chốt được đơn.]
 Đọc các dòng đỏ trong ô \oo{Chốt đơn}: thường thiếu ngày giao cam kết. Bấm \oo{Sửa} để điền.
