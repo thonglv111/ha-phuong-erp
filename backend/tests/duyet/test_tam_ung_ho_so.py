@@ -426,6 +426,58 @@ def test_buoc_dau_thieu_o_sua_luong_van_duyet_chi_buoc_cuoi_moi_doi(client):
     assert _trang_thai(ProfileUpdateRequest, ma) == "pending"
 
 
+def test_duyet_gop_o_hop_thu_noi_truoc_phieu_thieu_o(client):
+    nguoi = _dung(client)
+    thuong = _phieu_cho("cap_nhat_ho_so", nguoi["tho_in"])
+    so_tk = _phieu_cho("cap_nhat_ho_so", nguoi["tho_be"], changes={"bank_account": "0123456789"})
+    _nang_cap()
+    viec = [str(_viec("cap_nhat_ho_so", m, nguoi["nhansu"])) for m in (thuong, so_tk)]
+    r = client.post("/api/hop-thu/xem-truoc-duyet", json={"taskIds": viec}, headers=_dang_nhap(client, "nhansu"))
+    assert r.status_code == 200, r.text
+    assert [(x["taskId"], "Sửa lương" in x["reason"]) for x in r.json()["blocked"]] == [(viec[1], True)]
+
+
+def test_doc_mot_phieu_va_mot_de_nghi_cho_ngan_chi_tiet(client):
+    nguoi = _dung(client)
+    tu = _phieu_cho("tam_ung", nguoi["tho_in"])
+    hs = _phieu_cho("cap_nhat_ho_so", nguoi["tho_in"], changes={"bank_account": "0123456789"})
+    _nang_cap()
+
+    def doc(duong: str, ai: str):
+        return client.get(duong, headers=_dang_nhap(client, ai))
+
+    for ai in ("giamdoc", "tho_in"):
+        assert doc(f"/api/luong/advances/{tu}", ai).status_code == 200
+    assert doc(f"/api/luong/advances/{tu}", "tho_be").status_code == 404
+    assert doc(f"/api/employees/update-requests/{hs}", "tho_be").status_code == 404
+    assert doc(f"/api/employees/update-requests/{hs}", "nhansu").json()["changes"]["bank_account"] == "••••"
+    assert doc(f"/api/employees/update-requests/{hs}", "tho_in").json()["changes"]["bank_account"] == "0123456789"
+    loai = dang_ky.lay("cap_nhat_ho_so")
+    with SessionLocal() as db:
+        obj = loai.doc_dong(db, hs)
+        che = loai.tom_tat(db, obj, db.get(User, nguoi["nhansu"]))
+        cua_minh = loai.tom_tat(db, obj, db.get(User, nguoi["tho_in"]))
+    assert "Số đang che" in [f["label"] for f in che["facts"]]
+    assert che["open"]["nav"] == "nhan-su" and cua_minh["open"]["nav"] == "ho-so-cua-toi"
+
+    t = date.today()
+    ds = doc(f"/api/luong/advances?year={t.year}&month=8", "giamdoc")
+    ds = ds.json() if ds.status_code == 200 else ds.text
+    assert ds["ids_cho_toi"] == [tu], ds
+
+
+def test_duyet_de_nghi_doi_ngay_sinh_ghi_dung_kieu_ngay(client):
+    nguoi = _dung(client)
+    ma = _phieu_cho("cap_nhat_ho_so", nguoi["tho_in"], changes={"date_of_birth": "1991-06-02"})
+    _nang_cap()
+    r = client.post(f"/api/duyet/tasks/{_viec('cap_nhat_ho_so', ma, nguoi['giamdoc'])}/approve", json={},
+                    headers=_dang_nhap(client, "giamdoc"))
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        nv = db.scalars(select(Employee).where(Employee.user_id == nguoi["tho_in"])).one()
+        assert nv.date_of_birth == date(1991, 6, 2)
+
+
 def test_chi_loai_duyet_moi_doi_trang_thai_tam_ung_va_ho_so():
     """Quét mã: ngoài `services/duyet/loai/`, không chỗ nào gán duyệt, từ chối hay hủy cho hai loại này.
     `paid` là của phiếu chi, `pending` là lúc lập: không phải quyết định duyệt."""

@@ -47,7 +47,6 @@ class CapNhatHoSo(LoaiDonNhanSu):
     quyen_xem = ("read", "approve")
     tien_to = "HS"
     man = "nhan-su"
-    tham_so_mo = {"tab": "de-nghi"}
     su_kien = "profile_request_changed"
     truong = (
         TruongDuyet("doi_so_tai_khoan", "Đổi số tài khoản", "boolean"),
@@ -84,12 +83,20 @@ class CapNhatHoSo(LoaiDonNhanSu):
         return self._cac_dong(db, obj, che=True)
 
     def tom_tat(self, db, obj, user):
+        from ...employee_service import SENSITIVE_FIELDS
+
         xem = user is not None and AuthorizationService(RoleRepository(db)).can(user, "nhan_su", "view_salary")
         bg = self.doc(db, obj)
+        facts = [{"label": a, "value": b} for a, b in self._cac_dong(db, obj, che=not xem) if b]
+        if not xem and set(obj.changes or {}) & set(SENSITIVE_FIELDS):
+            facts.append({"label": "Số đang che", "value": "Bạn chưa có ô Xem lương ở Hồ sơ nhân sự."})
+        nv = EmployeeRepository(db).get_by_id(obj.employee_id)
+        cua_minh = user is not None and nv is not None and nv.user_id == user.id
         return {"title": self.ten, "number": bg.so, "party": bg.doi_tac, "amount": None,
                 "columns": [], "rows": [], "moreRows": 0,
-                "facts": [{"label": a, "value": b} for a, b in self._cac_dong(db, obj, che=not xem) if b],
-                "open": {"nav": self.man, "params": {**self.tham_so_mo, "openDonId": obj.id}}}
+                "facts": facts,
+                # Người đứng tên không có màn Nhân sự: đưa về Hồ sơ của tôi.
+                "open": {"nav": "ho-so-cua-toi" if cua_minh else self.man, "params": {"openDonId": obj.id}}}
 
     @staticmethod
     def _thieu_o_sua_luong(db, obj, nguoi) -> bool:

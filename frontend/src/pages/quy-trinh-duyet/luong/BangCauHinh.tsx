@@ -249,6 +249,9 @@ function BangBuoc(p: BangProps & { node: StepNode }) {
             <Select portal disabled={nc.chiXem} ariaLabel="Quá hạn thì" value={node.onOverdue} options={QUA_HAN}
               onChange={(onOverdue) => va({ onOverdue })} />
           </TruongBang>
+          {nc.loai === "cap_nhat_ho_so" && node.onOverdue === "approve" && (
+            <p className="qtd-canh" role="alert">Đề nghị đổi số tài khoản cũng sẽ tự được duyệt.</p>
+          )}
           <CongTac khoa={nc.chiXem} nhan="Cho thêm người duyệt" bat={node.allowAdd} onDoi={(allowAdd) => va({ allowAdd })} />
           <CongTac khoa={nc.chiXem} nhan="Cho chuyển người khác duyệt" bat={node.allowTransfer} onDoi={(allowTransfer) => va({ allowTransfer })} />
           <CongTac khoa={nc.chiXem} nhan="Bắt ghi ý kiến khi duyệt" bat={Boolean(node.requireComment)}

@@ -7186,6 +7186,8 @@ export interface TamUngDanhSach {
   ids_tab: number[];
   /** Id mọi phiếu khớp lọc của tab, mọi trang. */
   ids_loc: number[];
+  /** Phiếu đang chờ chính người xem quyết. */
+  ids_cho_toi?: number[];
 }
 /** Một kỳ NLĐ tra lại được. CHỈ nhãn tháng — không kèm tiền. */
 export interface KyXemDuoc {

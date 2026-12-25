@@ -25,6 +25,8 @@ export function TamUngHanhDong({
   pc,
   navigate,
   canApproveAdvance,
+  choToi,
+  onTuChoi,
   canLapPhieuChi,
   act,
   token,
@@ -35,6 +37,9 @@ export function TamUngHanhDong({
   pc: { id: number; code: string } | null;
   navigate?: NavigateFn;
   canApproveAdvance: boolean;
+  /** Phiếu này đang chờ chính người xem quyết. */
+  choToi: boolean;
+  onTuChoi: (a: SalaryAdvance) => void;
   canLapPhieuChi: boolean;
   act: (fn: () => Promise<unknown>) => void;
   token: string;
@@ -50,7 +55,7 @@ export function TamUngHanhDong({
         icon="printer"
         onClick={() => printAdvanceRequest(advPrintData(a))}
       />
-      {canApproveAdvance && a.status === "pending" && (
+      {canApproveAdvance && choToi && a.status === "pending" && (
         <>
           <RowActionButton
             dense
@@ -65,9 +70,7 @@ export function TamUngHanhDong({
             danger
             label="Từ chối"
             icon="x"
-            onClick={() =>
-              act(() => api.luong.rejectAdvance(token, a.id))
-            }
+            onClick={() => onTuChoi(a)}
           />
         </>
       )}

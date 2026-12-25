@@ -33,6 +33,10 @@ import { STATUS_LABEL } from "./shared/constants";
 import { errMsg, getAvatarClass } from "./shared/helpers";
 import { KpiStrip, StatusBadge } from "./components/badges";
 import { RequestQueueModal } from "./modals/RequestQueueModal";
+import { SU_KIEN_HOP_THU } from "../../../lib/demHopThu";
+import { useDonMo } from "../don/donMo";
+import type { UpdateRequest } from "../../../api/client";
+import { NganDonHoSo } from "../don/NganDonHoSo";
 import { EmployeeDetailPanel } from "./EmployeeDetailPanel";
 import { EmployeeWizard } from "./EmployeeWizard";
 import { ImportExcelDialog } from "../../../components/ImportExcelDialog";
@@ -63,7 +67,12 @@ const docLocMan = (p: URLSearchParams): LocMan => ({
 });
 const ghiLocMan = (t: LocMan) => ({ ...kyLenUrl(t.ky, "tao"), ...locNhanSuLenUrl(t.loc) });
 
-export function NhanSuPage({ navigate }: { navigate?: NavigateFn }) {
+export function NhanSuPage({ navigate, openDonId, navSeq }: {
+  navigate?: NavigateFn;
+  /** Mở sẵn ngăn của một đề nghị cập nhật hồ sơ (từ Hộp thư, Công việc). */
+  openDonId?: number;
+  navSeq?: number;
+}) {
   const { token } = useAuth();
   const tenNhom = useTenNhomNhanSu();
   const can = useCan();
@@ -130,7 +139,10 @@ export function NhanSuPage({ navigate }: { navigate?: NavigateFn }) {
   }, [token, canApprove]);
   useEffect(() => {
     loadReqs();
+    window.addEventListener(SU_KIEN_HOP_THU, loadReqs);
+    return () => window.removeEventListener(SU_KIEN_HOP_THU, loadReqs);
   }, [loadReqs]);
+  const deNghi = useDonMo<UpdateRequest>(token!, "employees/update-requests", openDonId, navSeq);
 
   /** Số thứ tự lượt tải danh sách. Đổi 2 bộ lọc liền tay là 2 request bay song song; phản hồi
    *  của lượt CŨ về sau đè lượt mới ⇒ bảng hiện sai bộ lọc đang chọn (test luồng 08/09/2026).
@@ -640,12 +652,13 @@ export function NhanSuPage({ navigate }: { navigate?: NavigateFn }) {
           token={token!}
           onClose={() => setReqOpen(false)}
           onCount={setReqCount}
-          // Duyệt là ghi vào hồ sơ (tên, phòng… đều là cột của bảng) ⇒ tải lại danh sách. Trước
-          // đây chỉ tải lại khi ĐANG mở một hồ sơ, nên duyệt từ màn danh sách thì bảng vẫn chữ cũ.
-          onDecided={(approved) => {
-            if (approved) load();
-          }}
+          onMo={(r) => { setReqOpen(false); deNghi.mo(r); }}
         />
+      )}
+      {deNghi.don && (
+        // Duyệt là ghi vào hồ sơ (tên, phòng… là cột của bảng) nên đọc lại cả danh sách.
+        <NganDonHoSo token={token!} don={deNghi.don} onDong={deNghi.dong}
+          onThayDoi={() => { load(); loadReqs(); deNghi.taiLai(); }} />
       )}
     </main>
   );

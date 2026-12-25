@@ -67,7 +67,7 @@ class TamUng(LoaiDonNhanSu):
     quyen_xem = ("read", "approve")
     quyen_ho = "create"
     man = "luong"
-    tham_so_mo = {"tab": "tam-ung"}
+    tham_so_mo = {"luongTab": "tam-ung"}
     su_kien = "advance_pending_changed"
     truong_tien = "so_tien"
     tat_ca_hoac_khong = True

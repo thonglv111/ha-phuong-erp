@@ -27,6 +27,7 @@ from . import chuong_thong_bao as chuong
 from .duyet import dang_ky, thong_bao
 from .duyet.chung import GIO_VN, bay_gio, iso, loai_dang_bat, utc
 from .duyet.dang_ky import LoaiDuyet
+from .duyet.luot_chay import canh_bao_truoc_duyet
 from .thong_bao_man import KENH_VIEC, dieu_kien_cua
 
 #: Giá trị lọc của nhãn "Việc được giao".
@@ -397,6 +398,7 @@ def xem_truoc_duyet(db: Session, user, ids: list[str]) -> dict:
                  if i.get("required") and da_nhap.get(i["key"], i.get("value")) in (None, "")]
             if o:
                 ly_do = "Phải điền " + ", ".join(o) + "."
+        ly_do = ly_do or canh_bao_truoc_duyet(DuyetRepository(db), loai, db, obj, x, v, user)
         if ly_do:
             vuong.append({"taskId": chu, "number": x.so, "typeTitle": loai.ten, "reason": ly_do})
         elif (nhac := getattr(loai, "canh_bao_duyet_nhanh", lambda *_: None)(db, obj, x.anh_chup.get("nhap") or {})):

@@ -811,6 +811,14 @@ class EmployeeService:
         )
         return [r for r in rows if r.employee_id in duoc_xem]
 
+    def mot_de_nghi(self, *, request_id: int, user):
+        """Một đề nghị cho ngăn chi tiết; không được xem thì như không có."""
+        from .duyet.luot_chay import duoc_xem_chung_tu
+
+        if not duoc_xem_chung_tu(self.employees.db, user, "cap_nhat_ho_so", request_id):
+            return None
+        return self.employees.get_update_request(request_id)
+
     def decide_update_request(self, *, request_id: int, actor, approve: bool, scope: str, note=None):
         """Nút Duyệt / Từ chối đề nghị sửa hồ sơ. Người bấm phải đang giữ việc duyệt (Quy trình duyệt)."""
         from .duyet import may
@@ -846,6 +854,10 @@ class EmployeeService:
         if emp is None:
             raise EmployeeNotFound("Không tìm thấy nhân viên.")
         clean = self._clean_fields({k: v for k, v in req.changes.items() if k in REQUESTABLE_FIELDS})
+        # Đề nghị lưu ngày dạng chuỗi ISO; cột ngày của hồ sơ cần đúng kiểu ngày.
+        for k in ("date_of_birth", "national_id_date"):
+            if isinstance(clean.get(k), str):
+                clean[k] = date.fromisoformat(clean[k][:10])
         self.employees.update(emp, commit=False, **clean)
         self._sync_user_from_employee(emp, commit=False)  # Đ1: duyệt đổi tên → đồng bộ tài khoản
         self.audit.create(

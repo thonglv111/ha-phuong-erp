@@ -23,6 +23,8 @@
 }
 
 .don-dong { cursor: pointer; }
+.don-ma { padding: 0; border: 0; background: none; color: var(--rust); font: inherit; white-space: nowrap; cursor: pointer; }
+@media (max-width: 767px) { .don-ma { min-height: 44px; } }
 
 /* Đơn không còn nút nào thì không vẽ chân ngăn trống. */
 .kt-ngan__chan:has(> .don-chan:empty) { display: none; }

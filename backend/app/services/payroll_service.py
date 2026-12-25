@@ -1462,6 +1462,20 @@ class PayrollService:
         self.payroll.commit()
         return self.payroll.get_advance(a.id)
 
+    def mot_phieu(self, *, advance_id: int, user) -> SalaryAdvance | None:
+        """Một phiếu cho ngăn chi tiết; không được xem thì như không có."""
+        from .duyet.luot_chay import duoc_xem_chung_tu
+
+        if not duoc_xem_chung_tu(self.payroll.db, user, "tam_ung", advance_id):
+            return None
+        return self.payroll.get_advance(advance_id)
+
+    def phieu_cho_toi(self, ids: list[int], user) -> list[int]:
+        """Trong các phiếu này, phiếu nào đang chờ CHÍNH người xem quyết."""
+        from .duyet import may
+
+        return sorted(may.viec_cua(self.payroll.db, "tam_ung", ids, user.id))
+
     @staticmethod
     def _vi_sao_khong_duyet(a, duoc_xem, toi) -> str:
         """Người này không giữ việc duyệt của phiếu: nói rõ vì sao."""

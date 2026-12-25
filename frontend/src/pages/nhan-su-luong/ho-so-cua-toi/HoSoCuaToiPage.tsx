@@ -8,6 +8,7 @@
 // (tách từ pages/HoSoCuaToiPage.tsx).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  authed,
   ApiError,
   api,
   assetUrl,
@@ -66,8 +67,11 @@ import {
 import "../../nhan-su.css";
 import "../../ho-so-cua-toi.css";
 
-export function HoSoCuaToiPage({ navigate, eventTick }: {
+export function HoSoCuaToiPage({ navigate, eventTick, openDonId, navSeq }: {
   navigate?: NavigateFn;
+  /** Mở sẵn một đề nghị cập nhật của chính mình (từ Hộp thư, Công việc). */
+  openDonId?: number;
+  navSeq?: number;
   /** Nhảy theo sự kiện nhóm nhân sự — có `phieu_luong_cong_bo` / `_thu_hoi` (L-SX-46). */
   eventTick?: number;
 }) {
@@ -148,6 +152,14 @@ export function HoSoCuaToiPage({ navigate, eventTick }: {
   // Danh sách đề nghị tải RIÊNG: đổi pill lọc hay lật trang chỉ gọi lại đúng nó, không kéo theo
   // hồ sơ · giấy tờ · quá trình công tác chạy lại cả loạt.
   useEffect(() => { loadReqs(); }, [loadReqs]);
+  useEffect(() => {
+    if (!openDonId || !token) return;
+    let bo = false;
+    authed<UpdateRequest>(`/api/employees/update-requests/${openDonId}`, token)
+      .then((r) => { if (!bo) setXemReq(r); })
+      .catch(() => {});
+    return () => { bo = true; };
+  }, [openDonId, navSeq, token]);
   const setLocReq = (t: LocManDeNghi) => { setLocReqGoc(t); setReqPage(1); };
   const dangLocReq = khoaReq !== JSON.stringify({ status: [], loc: {} });
 
@@ -763,7 +775,7 @@ export function HoSoCuaToiPage({ navigate, eventTick }: {
       {editing && <ContactModal token={token!} emp={emp} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); load(); }} />}
       {requesting && <RequestModal token={token!} emp={emp} onClose={() => setRequesting(false)} onSaved={() => { setRequesting(false); veDauDsReq(); }} />}
       {xemReq && (
-        <ReqDetailModal req={xemReq} emp={emp} onClose={() => setXemReq(null)}
+        <ReqDetailModal token={token!} req={xemReq} emp={emp} onClose={() => setXemReq(null)}
                         onHuy={() => { setHuyErr(null); setHuyReq(xemReq); }} />
       )}
       <ConfirmDialog

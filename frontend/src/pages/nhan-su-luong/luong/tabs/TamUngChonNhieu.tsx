@@ -93,7 +93,7 @@ export function TamUngChonNhieu({
       {daChon.length > 0 && (
         <>
           <span className="lg-tu-chon__dem">
-            Đã chọn <b>{daChon.length}</b> phiếu — tổng {money(tong)}đ
+            Đã chọn {daChon.length} phiếu — tổng {money(tong)}đ
             {biChe > 0 && (
               <span className="lg-tu-chon__che">
                 {" "}

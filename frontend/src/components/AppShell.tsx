@@ -271,7 +271,7 @@ export interface NavParams {
    *  chi tiết một bài ghép. */
   openBaiGhepId?: number;
   /** Liên thông Phòng ban → Lương: mở thẳng tab "Cấu hình lương" (bảng lương của tổ). */
-  luongTab?: "cauhinh" | "phieu";
+  luongTab?: "cauhinh" | "phieu" | "tam-ung";
   /** Deep-link QR tem kho: mở thẳng drawer lô + vị trí của đúng vật tư này trên màn Tồn kho. */
   /** Deep-link tem QR: khoá mặt hàng gốc dạng `"giay:12"`. */
   openMatHangKey?: string;
@@ -1562,9 +1562,10 @@ export function AppShell() {
       case "phong-ban":
         return <DepartmentsPage navigate={navigate} />;
       case "nhan-su":
-        return <NhanSuPage navigate={navigate} />;
+        return <NhanSuPage navigate={navigate} openDonId={navParams?.openDonId} navSeq={navParams?.navSeq} />;
       case "ho-so-cua-toi":
-        return <HoSoCuaToiPage navigate={navigate} eventTick={tickCua("nhan_su")} />;
+        return <HoSoCuaToiPage navigate={navigate} eventTick={tickCua("nhan_su")}
+          openDonId={navParams?.openDonId} navSeq={navParams?.navSeq} />;
       case "noi-quy":
         return <NoiQuyPage />;
       case "cham-cong":
@@ -1596,6 +1597,8 @@ export function AppShell() {
             focusEmployeeId={navParams?.focusEmployeeId}
             eventTick={tickCua("nhan_su")}
             openTab={navParams?.luongTab}
+            openDonId={navParams?.openDonId}
+            navSeq={navParams?.navSeq}
           />
         );
       case "khach-hang":

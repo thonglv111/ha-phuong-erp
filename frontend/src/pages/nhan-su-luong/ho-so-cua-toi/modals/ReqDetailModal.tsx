@@ -4,7 +4,7 @@ import type { EmployeeDetail, UpdateRequest } from "../../../../api/client";
 import { Button } from "../../../../components/Button";
 import { DetailModal } from "../../../../components/DetailModal";
 import { Icon } from "../../../../components/Icons";
-import { Timeline } from "../../../../components/Timeline";
+import { TabQuyTrinh, useDuongChungTu } from "../../../../components/duyet/TabQuyTrinh";
 import { REQ_FIELD_LABEL } from "../shared/constants";
 import { cfgReq, fmtDate, fmtDateTime, giaTriCu, giaTriMoi } from "../shared/helpers";
 
@@ -12,9 +12,10 @@ import { cfgReq, fmtDate, fmtDateTime, giaTriCu, giaTriMoi } from "../shared/hel
  *
  *  Mũi tên "cũ → mới" CHỈ vẽ khi còn `pending`: đơn đã duyệt thì hồ sơ đã mang giá trị mới, hai
  *  vế trùng nhau — vẽ mũi tên lúc đó là bịa dữ liệu. Ba trạng thái còn lại dùng bảng 2 cột. */
-export function ReqDetailModal({ req, emp, onClose, onHuy }: {
-  req: UpdateRequest; emp: EmployeeDetail; onClose: () => void; onHuy: () => void;
+export function ReqDetailModal({ token, req, emp, onClose, onHuy }: {
+  token: string; req: UpdateRequest; emp: EmployeeDetail; onClose: () => void; onHuy: () => void;
 }) {
+  const duong = useDuongChungTu(token, "cap_nhat_ho_so", req.id, req.status);
   const cho = req.status === "pending";
   const cfg = cfgReq(req.status);
   const entries = Object.entries(req.changes);
@@ -28,7 +29,7 @@ export function ReqDetailModal({ req, emp, onClose, onHuy }: {
     <DetailModal
       kicker="Đề nghị cập nhật hồ sơ"
       title={`Gửi ngày ${fmtDate(req.created_at)}`}
-      subtitle={`${entries.length} mục thông tin · ${fmtDateTime(req.created_at)}`}
+      subtitle={`${entries.length} mục thông tin, gửi lúc ${fmtDateTime(req.created_at)}`}
       badge={<span className={`badge-sem ${cfg.cls}`}><Icon name={cfg.icon} size={11} />{cfg.label}</span>}
       onClose={onClose}
       footer={
@@ -94,7 +95,7 @@ export function ReqDetailModal({ req, emp, onClose, onHuy }: {
           <Icon name="alert" size={14} />
           <div className="mine__reqreason-text">
             <div className={moTuChoi ? undefined : "mine__reqreason--clamp"}>
-              <strong>HCNS từ chối:</strong>{" "}
+              HCNS từ chối:{" "}
               {req.decision_note || "HCNS không ghi lý do. Liên hệ HCNS để biết thêm."}
             </div>
             <button type="button" className="mine__reqreason-more" onClick={() => setMoTuChoi((m) => !m)}>
@@ -105,20 +106,8 @@ export function ReqDetailModal({ req, emp, onClose, onHuy }: {
       )}
 
       <div>
-        <h5 className="mine__reqsec">Tiến trình xử lý</h5>
-        <Timeline items={[
-          { title: "Bạn gửi đề nghị", meta: fmtDateTime(req.created_at), accent: true, tone: "rust" },
-          cho
-            ? { title: "Đang chờ HCNS xem xét", meta: "—" }
-            : {
-                title: req.status === "approved" ? `HCNS phê duyệt · ${req.decided_by_name ?? "HCNS"}`
-                  : req.status === "rejected" ? `HCNS từ chối · ${req.decided_by_name ?? "HCNS"}`
-                  : "Bạn rút lại đề nghị",
-                meta: fmtDateTime(req.decided_at),
-                accent: true,
-                tone: req.status === "approved" ? "moss" : req.status === "rejected" ? "signal" : undefined,
-              },
-        ]} />
+        <h5 className="mine__reqsec">Quy trình duyệt</h5>
+        <TabQuyTrinh duong={duong.duong} dangTai={duong.dangTai} loi={duong.loi} onThuLai={duong.taiLai} />
       </div>
     </DetailModal>
   );

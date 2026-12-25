@@ -172,6 +172,19 @@ def _duyet_la_xong(repo: DuyetRepository, x: DuyetLuot, b: dict, v: DuyetViec) -
     return may._ket_cua_nhom(b, quyet) == "passed"
 
 
+def canh_bao_truoc_duyet(repo: DuyetRepository, loai, db: Session, obj, x: DuyetLuot, v: DuyetViec,
+                         user: User) -> str | None:
+    """Điều sẽ chặn người này ngay khi bấm Duyệt: chỉ hỏi khi lần đồng ý của họ làm chứng từ xong."""
+    b = x.anh_chup["levels"][v.buoc]
+    return loai.canh_bao_duyet(db, obj, user) if _duyet_la_xong(repo, x, b, v) else None
+
+
+def duoc_xem_chung_tu(db: Session, user: User, khoa: str, ma: int) -> bool:
+    """Người đã giữ việc, người gửi, hoặc người vốn xem được: cửa đọc một chứng từ mở từ Hộp thư, Công việc."""
+    loai = loai_cua(khoa)
+    return loai.doc_dong(db, ma) is not None and ma in xem_duoc(db, user, loai, [ma])
+
+
 def _o_nhap(loai, db: Session, obj, da_nhap: dict) -> list[dict]:
     """Ô người duyệt nhập thêm. Người ở bước sau thấy đúng số người trước đã nhập."""
     return [{**o, "value": da_nhap[o["key"]]} if o["key"] in da_nhap else o for o in loai.o_nhap(db, obj)]
@@ -212,8 +225,7 @@ def mot_viec(db: Session, user: User, chu: str) -> dict:
         },
         "returnTargets": ve, "document": None, "fields": [],
         "summary": loai.tom_tat(db, obj, user),
-        "approveWarning": (loai.canh_bao_duyet(db, obj, user)
-                           if cho and not hoi and _duyet_la_xong(repo, x, b, v) else None),
+        "approveWarning": canh_bao_truoc_duyet(repo, loai, db, obj, x, v, user) if cho and not hoi else None,
         "inputs": _o_nhap(loai, db, obj, x.anh_chup.get("nhap") or {}) if cho and not hoi else [],
     }
 
