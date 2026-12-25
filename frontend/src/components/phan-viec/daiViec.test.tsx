@@ -77,4 +77,5 @@ it("trả lại việc bắt ghi lý do", async () => {
 it("khâu đã điền sẵn được thì nút làm mang theo dấu để màn đích nhận việc", () => {
   const n = { type: "bao_gia", id: 1, number: "BG-1" };
   expect(moDeLam("lap_don_ban", n)).toEqual({ nav: "don-hang-ban", params: { deLam: true } });
+  expect(moDeLam("lap_lenh_sx", n)).toEqual({ nav: "ke-hoach-sx", params: { deLam: true } });
 });

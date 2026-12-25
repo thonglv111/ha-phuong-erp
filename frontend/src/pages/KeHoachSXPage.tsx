@@ -19,6 +19,8 @@ import {
 import { LsxDetailView } from "./LsxDetailView";
 import { useNapTenDonVi } from "./tenDonVi";
 import { useLocMan } from "./thanh-loc/useLocMan";
+import { DaiViec, NutTraViec, useViecTrenPhieu } from "../components/phan-viec/DaiViec";
+import { nhacHopThu } from "../lib/demHopThu";
 
 import "./ke-hoach-sx.css";
 
@@ -34,6 +36,7 @@ export function KeHoachSXPage({
   openLsxId,
   openBaiGhepId,
   openSeq,
+  viecId,
   eventTick = 0,
   dinhKemDem,
   onBadgeStale,
@@ -45,13 +48,15 @@ export function KeHoachSXPage({
   openBaiGhepId?: number | null;
   /** Tăng mỗi lượt điều hướng: bấm lại cùng một liên kết vẫn mở lại đúng lệnh, bài. */
   openSeq?: number | null;
+  /** Mở từ một việc "Lập lệnh sản xuất": lọc đúng đơn, tick sẵn dòng của việc, kèm dải việc. */
+  viecId?: number | null;
   /** Tăng mỗi lần có sự kiện thời gian thực: nạp lại. */
   eventTick?: number;
   /** Số lần tệp đính kèm đổi, đếm theo id lệnh: chỉ màn chi tiết đúng lệnh nạp lại danh sách tệp. */
   dinhKemDem?: Record<number, number>;
   onBadgeStale?: () => void;
 }) {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const laNguoiGiao = useCan()("san_xuat", "reassign");
   useNapTenDonVi();
 
@@ -64,6 +69,19 @@ export function KeHoachSXPage({
   const [cham, setCham] = useState({ cho: false, lenh: false });
   const [bao, setBao] = useState<string | null>(null);
   const [nguonTick, setNguonTick] = useState(0);
+  // Làm việc được giao: sang hàng chờ, chip "Chưa có lệnh", ô tìm là mã đơn, tick sẵn đúng dòng của việc.
+  const viec = useViecTrenPhieu(token, "ke-hoach-sx", viecId);
+  const duViec = viec.du?.item.source.type === "don_hang_ban" && viec.du.item.status === "assigned" ? viec.du : null;
+  const dongViec = duViec ? duViec.lines.map((l) => l.id) : null;
+  const maViec = duViec?.item.id;
+  useEffect(() => {
+    if (!duViec) return;
+    setTab("cho");
+    setView({ mode: "list" });
+    setXem((m) => ({ ...m, cho: { chip: "chua_co_lenh", q: duViec.item.source.number, trang: 1 } }));
+    // Chỉ khi đổi việc: đọc lại số liệu không được giật ô tìm người ta đang sửa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [maViec]);
   const [loc, setLoc] = useLocMan<LocKhsx>("ke-hoach-sx", LOC_KHSX_TRONG, locKhsxTuUrl, locKhsxLenUrl);
 
   const tick = eventTick + nguonTick;
@@ -185,11 +203,14 @@ export function KeHoachSXPage({
         )}
       </header>
 
+      <DaiViec viec={viec} toiId={user?.id ?? null} onMo={navigate} />
+
       <DanhSachLenh
         key={tab}
         tab={tab}
         dieuKien={{ chinh: tab === "cho" ? dkCho : dkLenh, chuaCo: dkChuaCo }}
-        locTab={loc[tab]}
+        locTab={dongViec ? LOC_KHSX_TRONG[tab] : loc[tab]}
+        tickSan={dongViec ?? undefined}
         onLocTab={(t) => setLoc({ ...loc, [tab]: t })}
         xem={xem[tab]}
         onXem={(x) => setXem((m) => ({ ...m, [tab]: x }))}
@@ -200,9 +221,13 @@ export function KeHoachSXPage({
         }}
         tick={eventTick}
         onMo={(d) => setView({ mode: d.loai, id: d.id })}
-        onDoi={doiDuLieu}
+        onDoi={() => {
+          doiDuLieu();
+          if (viec.viecId) nhacHopThu();
+        }}
         onBao={setBao}
       />
+      {token && <NutTraViec token={token} viec={viec} onXong={() => { viec.bo(); navigate?.("cong-viec"); }} />}
       {theBao}
     </main>
   );

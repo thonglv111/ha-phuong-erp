@@ -257,7 +257,7 @@ KHAU: tuple[Khau, ...] = (
          khi="Khi khách đã đồng ý báo giá mà đơn chưa chốt", quyen_lap=("create",)),
     Khau("lap_lenh_sx", "Lập lệnh sản xuất", "don_hang_ban", "lenh_san_xuat", "san_xuat", _lenh_sx,
          khi="Khi đơn bán đã chuyển sang sản xuất còn dòng chưa có lệnh",
-         tach_dong=True, nguoi_san_co=_nguoi_lam_lenh, bao_sau=True),
+         tach_dong=True, nguoi_san_co=_nguoi_lam_lenh, bao_sau=True, quyen_lap=("create", "reassign")),
     # Gói G: Phiếu giao hàng thành phân hệ riêng thì đổi `module_dich` của khâu này sang module mới.
     # `giao_hang` đang tắt ở cả hai bản nên hiện khâu này không sinh việc trên máy thật.
     Khau("lap_phieu_giao", "Lập phiếu giao hàng", "don_hang_ban", "phieu_giao_hang", "giao_hang", _phieu_giao,

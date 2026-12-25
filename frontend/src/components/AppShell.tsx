@@ -1657,6 +1657,7 @@ export function AppShell() {
             openLsxId={navParams?.openLsxId ?? null}
             openBaiGhepId={navParams?.openBaiGhepId ?? null}
             openSeq={navParams?.navSeq ?? null}
+            viecId={navParams?.workItem ?? null}
             eventTick={tickCua("san_xuat", "ban_hang", "khvt")}
             dinhKemDem={lsxDinhKemDem}
             onBadgeStale={reloadBadges}
