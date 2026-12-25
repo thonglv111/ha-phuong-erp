@@ -8,6 +8,7 @@ import pytest
 from app.services.duyet import luong_ban_dau
 from tests.duyet.test_bao_gia_don_mua import (  # noqa: F401 (fixture)
     _bg, _dat_luong, _dm, _don, _so_do, _tr, _viec, admin, sep)
+from tests.test_purchases_api import _create_department_request, _request_payload
 from tests.thong_bao_helpers import dang_nhap, tao_nguoi
 
 #: Khóa JSON mang giá vốn hoặc lãi.
@@ -127,3 +128,25 @@ def test_don_mua_va_bao_gia_ghi_dung_tu_choi_hay_tra_lai(client, admin, sep, tra
     quyet(lambda: _tr(client, admin, q, "pending_approval"))
     assert doc("/api/quotations", q["id"]) == ("rejected" if tu_choi else "draft", tu_choi, tu_choi)
 
+
+@pytest.mark.parametrize("tra_ve,tu_choi", [("end", True), ("submitter", False)])
+def test_man_yeu_cau_mua_ghi_dung_tu_choi_cua_don(client, admin, sep, tra_ve, tu_choi):
+    uid, h = sep
+    _dat_luong(client, admin, "don_mua_hang", _so_do(uid, tra_ve=tra_ve))
+    goc = "/api/department-purchase-requests"
+    goc_yc = _create_department_request(client, admin)
+    goi = _request_payload(_don(client, admin)["supplier_id"])
+    goi["source_request_ids"] = [goc_yc["id"]]
+    goi["lines"] = [{**goi["lines"][0], "department_request_line_id": goc_yc["lines"][0]["id"]}]
+    r = client.post("/api/purchase-requests", json=goi, headers=admin)
+    assert r.status_code == 201, r.text
+    d = r.json()
+    assert _dm(client, admin, d, "submit").status_code == 200
+    r = client.post(f"/api/duyet/tasks/{_viec(client, h)}/reject", json={"reason": "giá cao"}, headers=h)
+    assert r.status_code == 200, r.text
+    ycmh = goc_yc["id"]
+    chi_tiet = client.get(f"{goc}/{ycmh}", headers=admin).json()
+    dong = next(x for x in client.get(goc, headers=admin).json()["items"] if x["id"] == ycmh)
+    for ra in (chi_tiet, dong):
+        assert [p["bi_tu_choi"] for p in ra["purchase_requests"]] == [tu_choi]
+        assert {l["fulfilment"]["bi_tu_choi"] for l in ra["lines"] if l["fulfilment"]} == {tu_choi}

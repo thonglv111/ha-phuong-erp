@@ -43,7 +43,8 @@ export const TT_KHO: Record<NacKho, Nhan> = {
 /** Chip nhóm lọc Hàng: như `TT_DON` nhưng "Đã về đủ" tách thành ba nấc kho (máy chủ lọc + đếm). */
 export const TT_HANG_LOC: Record<string, Nhan> = Object.fromEntries(
   Object.entries(TT_DON).flatMap(([k, v]) =>
-    k === "received" ? Object.entries(TT_KHO) : [[k, v]],
+    // Mục lọc "rejected" gom cả đơn bị trả lại lẫn đơn bị từ chối.
+    k === "received" ? Object.entries(TT_KHO) : k === "rejected" ? [[k, { ...v, label: "Trả lại hoặc từ chối" }]] : [[k, v]],
   ),
 );
 
@@ -55,12 +56,12 @@ export function nacKhoDon(row: Pick<PurchaseRequestRow, "status" | "deliveries">
   return "da_nhap_kho";
 }
 
-/** Nhãn HÀNG của đơn — đã về đủ thì nói nấc kho, còn lại theo `TT_DON`. */
 export function nhanTrangThaiDon(row: Pick<PurchaseRequestRow, "status" | "bi_tu_choi">): Nhan {
   // Người duyệt từ chối và trả lại cùng là trạng thái "rejected", chỉ khác chữ.
   return row.status === "rejected" && row.bi_tu_choi ? { ...TT_DON.rejected, label: "Bị từ chối" } : TT_DON[row.status];
 }
 
+/** Nhãn HÀNG của đơn — đã về đủ thì nói nấc kho, còn lại theo `TT_DON`. */
 export function nhanHangDon(row: Pick<PurchaseRequestRow, "status" | "deliveries" | "bi_tu_choi">): Nhan {
   const nac = nacKhoDon(row);
   return nac ? TT_KHO[nac] : nhanTrangThaiDon(row);

@@ -4889,6 +4889,16 @@ class PurchaseService:
             "attachments": attachments,
         }
 
+    def _don_bi_tu_choi(self, rows) -> set[int]:
+        """Id đơn mua (con của các yêu cầu) đang "rejected" vì bị từ chối: một câu cho cả trang."""
+        ids = [
+            link.purchase_request.id
+            for r in rows
+            for link in getattr(r, "purchase_links", [])
+            if link.purchase_request is not None and link.purchase_request.status == PR_REJECTED
+        ]
+        return may.co_ket_cuc(self.requests.db, LOAI_DUYET, ids, "rejected") if ids else set()
+
     def _tinh_trang_tung_dong(self, row: DepartmentPurchaseRequest) -> dict[int, dict]:
         """Với mỗi DÒNG của yêu cầu: nó đã vào phiếu nào, của NCC nào, tới đâu rồi.
 
@@ -4948,6 +4958,7 @@ class PurchaseService:
         nap = {
             "lich_su": self.lich_su.cua_nhieu(DOC_YCMH, [r.id for r in rows]),
             "mua_cho": nap_mua_cho(self.requests.db, [ln.id for r in rows for ln in r.lines]),
+            "tu_choi": self._don_bi_tu_choi(rows),
         }
         # Định lượng dòng giấy — một lượt cho cả trang, không nạp lại theo từng yêu cầu (N+1).
         _giay = list({(ln.hang_loai, ln.hang_id) for r in rows for ln in r.lines
@@ -4965,6 +4976,12 @@ class PurchaseService:
         total = 0
         lines = []
         tinh_trang = self._tinh_trang_tung_dong(row)
+        tu_choi = (
+            nap["tu_choi"] if nap is not None and "tu_choi" in nap
+            else self._don_bi_tu_choi([row])
+        )
+        for tt in tinh_trang.values():
+            tt["bi_tu_choi"] = tt["purchase_status"] == PR_REJECTED and tt["purchase_request_id"] in tu_choi
         dang_giu = self._phieu_dang_giu_dong(row)
         mua_cho = (
             nap["mua_cho"] if nap is not None and "mua_cho" in nap
@@ -5087,6 +5104,8 @@ class PurchaseService:
                         "id": link.purchase_request.id,
                         "code": link.purchase_request.code,
                         "status": link.purchase_request.status,
+                        "bi_tu_choi": link.purchase_request.status == PR_REJECTED
+                        and link.purchase_request.id in tu_choi,
                         "supplier_name": (
                             link.purchase_request.supplier.name
                             if link.purchase_request.supplier

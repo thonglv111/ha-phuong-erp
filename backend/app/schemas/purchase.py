@@ -458,6 +458,7 @@ class LineFulfilmentOut(BaseModel):
     purchase_request_id: int
     purchase_code: str
     purchase_status: str
+    bi_tu_choi: bool = False
     supplier_name: str | None = None
     ordered_quantity: float
     ordered_unit: str
@@ -503,6 +504,7 @@ class DepartmentRequestPurchaseOut(BaseModel):
     id: int
     code: str
     status: str
+    bi_tu_choi: bool = False
     supplier_name: str | None = None
 
 

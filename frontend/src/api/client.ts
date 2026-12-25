@@ -8889,6 +8889,7 @@ export interface LineFulfilment {
   purchase_request_id: number;
   purchase_code: string;
   purchase_status: PurchaseRequestStatus;
+  bi_tu_choi?: boolean;
   supplier_name: string | null;
   ordered_quantity: number;
   ordered_unit: string;
@@ -8958,6 +8959,7 @@ export interface DepartmentRequestPurchaseRow {
   id: number;
   code: string;
   status: PurchaseRequestStatus;
+  bi_tu_choi?: boolean;
   supplier_name: string | null;
 }
 
