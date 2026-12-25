@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from ...models.phan_viec import VIEC_CHO, PhanViec
 from ...models.user import User
+from ...phan_he import chia_viec_bat
 from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.phan_viec_repo import PhanViecRepository
 from ...van_ban import bo_dau
@@ -123,7 +124,7 @@ def tabs(db: Session, user: User) -> dict:
         ds = repo.viec_cua_xem(khau=khau, cach_xem="unit", user_id=user.id, vai=i)
         donvi.append({
             "id": i, "title": ten.get(i, ""), "role": "dispatch" if i in cho.chia else "pool",
-            "open": len(_gom(ds, True)), "queued": sum(1 for v in ds if v.trang_thai == VIEC_CHO),
+            "open": len(_gom(ds, chia_viec_bat())), "queued": sum(1 for v in ds if v.trang_thai == VIEC_CHO),
         })
     return {"mine": len(cua_toi), "units": donvi}
 
@@ -134,7 +135,7 @@ def _loc_va_sap(repo: PhanViecRepository, cua: dict, mo: bool, kim: list[str], k
     ds = repo.viec_cua_xem(**cua)
     loai_viec = list({v.khau for v in ds})
     han = _han_cua(repo, ds)
-    nhom = _gom(ds, cua["cach_xem"] == "unit")
+    nhom = _gom(ds, cua["cach_xem"] == "unit" and chia_viec_bat())
     luc = datetime.now(timezone.utc)
 
     ben: dict[tuple[str, int], str] = {}

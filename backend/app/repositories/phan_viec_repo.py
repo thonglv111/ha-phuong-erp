@@ -10,6 +10,7 @@ from sqlalchemy import DateTime, and_, exists, func, literal, or_, select, updat
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import Base
+from ..phan_he import chia_viec_bat
 from ..models.accounting import (
     PAYMENT_RECEIPT_WAITING, PAYMENT_VOUCHER_WAITING, PaymentReceipt, PaymentVoucher,
 )
@@ -351,9 +352,10 @@ class PhanViecRepository:
 
     # --- đọc cho màn Công việc -----------------------------------------------------------------
 
-    def vai_dang_co_viec(self) -> set[int]:
+    def vai_dang_co_viec(self, *, chi_cho: bool = False) -> set[int]:
+        tt = ("cho",) if chi_cho else ("cho", "da_giao")
         return {v for v in self.db.scalars(
-            select(PhanViec.vai_id).where(PhanViec.trang_thai.in_(("cho", "da_giao"))).distinct()) if v is not None}
+            select(PhanViec.vai_id).where(PhanViec.trang_thai.in_(tt)).distinct()) if v is not None}
 
     def dem_viec(self, user_id: int, chia: Sequence[int], nhan: Sequence[int],
                  khau: Sequence[str]) -> tuple[int, int]:
@@ -367,9 +369,10 @@ class PhanViecRepository:
 
     @staticmethod
     def _hang_cho(chia: Sequence[int], nhan: Sequence[int]):
-        return and_(PhanViec.trang_thai == "cho",
-                    or_(PhanViec.vai_id.in_(chia),
-                        and_(PhanViec.vai_id.in_(nhan), PhanViec.hang_cho == "nhan")))
+        chung = PhanViec.vai_id.in_(nhan)
+        if chia_viec_bat():  # tắt thì hàng cũ ghi "chia" cũng là hàng chung
+            chung = and_(chung, PhanViec.hang_cho == "nhan")
+        return and_(PhanViec.trang_thai == "cho", or_(PhanViec.vai_id.in_(chia), chung))
 
     def trang_viec(self, *, khau: Sequence[str], cach_xem: str, user_id: int, chia: Sequence[int],
                    nhan: Sequence[int], vai: int | None, tim: str, qua_han: datetime | None, theo_han: bool,
@@ -537,7 +540,9 @@ class PhanViecRepository:
             tt = ("da_giao",) if cach_xem == "mine" else ("xong", "huy")
             cua = PhanViec.nguoi_id == user_id
         else:
-            tt = ("cho", "da_giao") if cach_xem == "unit" else ("xong", "huy")
+            # Không chia việc thì tab của vai chỉ là hàng chờ: ai nhận rồi là việc rời hàng.
+            mo = ("cho", "da_giao") if chia_viec_bat() else ("cho",)
+            tt = mo if cach_xem == "unit" else ("xong", "huy")
             cua = PhanViec.vai_id == vai
         return [PhanViec.khau.in_(khau), cua, PhanViec.trang_thai.in_(tt)]
 

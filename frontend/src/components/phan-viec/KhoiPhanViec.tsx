@@ -1,6 +1,7 @@
 // Khối khai phân việc. Không truyền `vaiId`: bảng đủ mọi khâu (tab Phân việc). Truyền `vaiId`: chỉ hỏi
 // vai đó nhận việc gì (ngăn vai trò ở Phòng ban). Cùng một bộ ô chọn người nhận cho cả hai.
 import type { CachNhan, CanhBaoNhan } from "../../api/phanViec";
+import { useTat } from "../../auth/permissions";
 import { CongTac } from "../../pages/quy-trinh-duyet/chung";
 import { EmptyState } from "../EmptyState";
 import { Select } from "../Select";
@@ -38,8 +39,10 @@ function CanhBao({ d, onMoPhongBan }: { d: DongPhanViec; onMoPhongBan?: () => vo
 }
 
 function ChonCach({ pv, d, khoa }: { pv: PhanViec; d: DongPhanViec; khoa: boolean }) {
+  const chiaViec = !useTat()("chia_viec");
   return (
-    <Select portal ariaLabel={`Cách nhận của ${d.ten}`} value={d.mode} options={CACH} disabled={khoa}
+    <Select portal ariaLabel={`Cách nhận của ${d.ten}`} value={d.mode} disabled={khoa}
+      options={chiaViec ? CACH : CACH.filter((c) => c.value !== "dispatch")}
       onChange={(mode) => pv.sua(d.type, { mode })} />
   );
 }
@@ -60,6 +63,8 @@ export function KhoiPhanViec({ pv, vaiId, khoa = false, onMoPhongBan }: {
   khoa?: boolean;
   onMoPhongBan?: () => void;
 }) {
+  const chiaViec = !useTat()("chia_viec");
+  const cotHan = chiaViec ? (["hanChia", "hanLam"] as const) : (["hanLam"] as const);
   if (pv.dangTai) return <EmptyState trangThai="dang-tai" inline />;
   if (pv.loi) {
     return (
@@ -121,7 +126,7 @@ export function KhoiPhanViec({ pv, vaiId, khoa = false, onMoPhongBan }: {
             <tr>
               <th>Việc</th>
               <th>Đang bật</th>
-              <th>Hạn chia (giờ)</th>
+              {chiaViec && <th>Hạn chia (giờ)</th>}
               <th>Hạn làm (giờ)</th>
               <th>Vai nhận</th>
               <th>Cách nhận</th>
@@ -141,7 +146,7 @@ export function KhoiPhanViec({ pv, vaiId, khoa = false, onMoPhongBan }: {
                   <CongTac bat={d.bat} khoa={khoa || !d.stepId} nhan={d.bat ? "Bật" : "Tắt"}
                     onDoi={(bat) => pv.sua(d.type, { bat })} />
                 </td>
-                {(["hanChia", "hanLam"] as const).map((o) => (
+                {cotHan.map((o) => (
                   <td key={o} data-nhan={o === "hanChia" ? "Hạn chia (giờ)" : "Hạn làm (giờ)"}>
                     <input className={`input pv__gio${d.roleId === null ? " pv__gio--mo" : ""}`} inputMode="numeric" value={d[o]} disabled={khoa || !d.stepId}
                       placeholder="Không đặt"
@@ -178,7 +183,7 @@ export function KhoiPhanViec({ pv, vaiId, khoa = false, onMoPhongBan }: {
               </tr>
               {d.canhBao.length > 0 && (
                 <tr className="pv__dong-canh-bao">
-                  <td colSpan={7}><CanhBao d={d} onMoPhongBan={onMoPhongBan} /></td>
+                  <td colSpan={chiaViec ? 7 : 6}><CanhBao d={d} onMoPhongBan={onMoPhongBan} /></td>
                 </tr>
               )}
             </tbody>

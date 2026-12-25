@@ -14,10 +14,12 @@ from types import SimpleNamespace
 from sqlalchemy.orm import Session
 
 from ...models.phan_viec import CACH_CHIA, VIEC_CHO, VIEC_DA_GIAO, VIEC_HUY, PhanViec
+from ...phan_he import chia_viec_bat
+from ...realtime import hub
 from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.module_notification_repo import ModuleNotificationRepository
 from ...repositories.phan_viec_repo import PhanViecRepository
-from ..thong_bao_man import KENH_VIEC, bao_nhieu
+from ..thong_bao_man import KENH_VIEC, bao_nhieu, sau_commit
 from .khau import KHAU, khau_theo_khoa
 
 log = logging.getLogger(__name__)
@@ -73,7 +75,7 @@ def _tin_ve_hang(repo: PhanViecRepository, ve: list[tuple[PhanViec, int]]) -> li
     gom: dict[tuple[int, int], list[PhanViec]] = {}
     for v, cu in ve:
         _, ai = _nguoi_cho(repo, v)
-        if v.hang_cho != CACH_CHIA and v.vai_id is not None:
+        if chia_viec_bat() and v.hang_cho != CACH_CHIA and v.vai_id is not None:
             ai = ai | repo.nguoi_chia(v.vai_id)
         for nguoi in ai - {None, cu}:
             gom.setdefault((nguoi, cu), []).append(v)
@@ -96,7 +98,7 @@ def _nguoi_cho(repo: PhanViecRepository, v: PhanViec) -> tuple[str, set[int]]:
         return GIAO, {v.nguoi_id}
     if v.vai_id is None:
         return CHO_CHIA, set()
-    if v.hang_cho == CACH_CHIA:
+    if chia_viec_bat() and v.hang_cho == CACH_CHIA:
         return CHO_CHIA, repo.nguoi_chia(v.vai_id)
     return CHO_NHAN, repo.nguoi_cua_vai(v.vai_id)
 
@@ -108,9 +110,27 @@ def _ghi(db: Session, ds: list[tuple[str, set[int], str]], actor_id: int | None)
         for loai, nguoi, ma in ds for ai in sorted(nguoi - {None, actor_id})])
 
 
+def _bao_man_doi(db: Session, vet: list) -> None:
+    """Việc đổi chỗ (kể cả "Nhận", vốn không sinh tin) thì bảng đang mở của người liên quan đọc lại ngay.
+    Sự kiện `duyet` chỉ làm mới, không rung chuông, không toast."""
+    repo = PhanViecRepository(db)
+    ai: set[int | None] = set()
+    theo_vai: dict[int, set[int]] = {}
+    for v, _hanh_dong, cu, _ly_do, _neu in vet:
+        ai |= {v.nguoi_id, cu}
+        if v.vai_id is not None:
+            if v.vai_id not in theo_vai:
+                chia = repo.nguoi_chia(v.vai_id) if chia_viec_bat() else set()
+                theo_vai[v.vai_id] = repo.nguoi_cua_vai(v.vai_id) | chia
+            ai |= theo_vai[v.vai_id]
+    if nguoi := sorted(ai - {None}):
+        sau_commit(db, lambda: hub.gui({"type": "duyet"}, nguoi=nguoi))
+
+
 def theo_vet(db: Session, vet: list, actor_id: int | None) -> None:
     """Tin của những lần việc đổi chỗ vừa ghi lịch sử: `vet` là `(việc, hành động, người cũ, lý do, người
     nêu trong dòng lịch sử)`."""
+    _bao_man_doi(db, vet)
     if db.info.get(IM):
         return
     repo, ds, ve = PhanViecRepository(db), [], []
@@ -122,7 +142,8 @@ def theo_vet(db: Session, vet: list, actor_id: int | None) -> None:
         if hanh_dong in ("phan_viec_tach", "phan_viec_nhan", "phan_viec_xong"):
             continue
         if hanh_dong == "phan_viec_huy":
-            ai = {v.nguoi_id} if v.nguoi_id is not None else repo.nguoi_chia(v.vai_id) if v.vai_id else set()
+            trong = repo.nguoi_chia if chia_viec_bat() else repo.nguoi_cua_vai
+            ai = {v.nguoi_id} if v.nguoi_id is not None else trong(v.vai_id) if v.vai_id else set()
             ds.append((HUY, ai, ma_tin(v)))
             continue
         if cu is not None and cu != v.nguoi_id:
@@ -166,9 +187,11 @@ def _nhac(db: Session, viec_id: int, luc: datetime) -> None:
         return
     v.nhac_luc = luc
     cho = v.trang_thai == VIEC_CHO
-    ai = (repo.nguoi_chia(v.vai_id) if v.vai_id else set()) if cho else {v.nguoi_id}
-    _ghi(db, [(HAN_CHIA if cho else HAN_LAM, ai, ma_tin(v))], None)
-    _vet_may(db, v, "phan_viec_qua_han", "Quá hạn chia" if cho else "Quá hạn làm")
+    chia = cho and chia_viec_bat()
+    trong = repo.nguoi_chia if chia else repo.nguoi_cua_vai
+    ai = (trong(v.vai_id) if v.vai_id else set()) if cho else {v.nguoi_id}
+    _ghi(db, [(HAN_CHIA if chia else HAN_LAM, ai, ma_tin(v))], None)
+    _vet_may(db, v, "phan_viec_qua_han", "Quá hạn chia" if chia else "Quá hạn làm")
 
 
 def _bao_tren(db: Session, viec_id: int, luc: datetime) -> None:
@@ -178,7 +201,10 @@ def _bao_tren(db: Session, viec_id: int, luc: datetime) -> None:
         return
     v.bao_cap_tren_luc, v.nhac_luc = luc, v.nhac_luc or luc
     cho = v.trang_thai == VIEC_CHO
-    ai = set() if v.vai_id is None else repo.cap_tren(v.vai_id) if cho else repo.nguoi_chia(v.vai_id)
+    if v.vai_id is None or (cho and not chia_viec_bat()):  # không ai phải chia thì không gọi cấp trên
+        ai = set()
+    else:
+        ai = repo.cap_tren(v.vai_id) if cho else repo.nguoi_chia(v.vai_id)
     _ghi(db, [(LEN_TREN, ai, ma_tin(v))], None)
     _vet_may(db, v, "phan_viec_bao_tren", "Quá hạn lâu, báo lên trên")
 

@@ -7,6 +7,7 @@ from ...models.phan_viec import (
     CACH_AI_RANH, CACH_CHIA, CACH_MOT_NGUOI, PhanViecKhau, PhanViecKhauBan, PhanViecNhan,
 )
 from ...models.user import User
+from ...phan_he import chia_viec_bat
 from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.phan_viec_repo import PhanViecRepository
 from . import may, nghe
@@ -91,7 +92,7 @@ def nguoi_nhan(db: Session) -> dict:
             giu = {p["id"] for p in cua_vai.get(n.vai_id, [])}
             if not giu:
                 canh_bao.append("noHolder")
-            elif n.cach == CACH_CHIA and not truong.get(n.vai_id):
+            elif chia_viec_bat() and n.cach == CACH_CHIA and not truong.get(n.vai_id):
                 canh_bao.append("noHead")
             if n.cach == CACH_MOT_NGUOI and n.nguoi_id not in giu:
                 canh_bao.append("assigneeGone")
@@ -101,7 +102,7 @@ def nguoi_nhan(db: Session) -> dict:
             "type": loai, "source": k.loai_nguon, "title": k.ten, "module": k.module_dich,
             "version": n.so_ban if n else 0,
             "receiver": None if n is None else {
-                "roleId": n.vai_id, "roleTitle": ten_vai.get(n.vai_id, ""), "mode": _CACH_RA[n.cach],
+                "roleId": n.vai_id, "roleTitle": ten_vai.get(n.vai_id, ""), "mode": _CACH_RA[n.cach if chia_viec_bat() or n.cach != CACH_CHIA else CACH_AI_RANH],
                 "assignee": None if n.nguoi_id is None else
                 {"id": n.nguoi_id, "name": ten_nguoi.get(n.nguoi_id, "")},
             },
@@ -133,6 +134,8 @@ def luu_nguoi_nhan(db: Session, actor: User, thay_doi: list[dict]) -> dict:
         if (dong.so_ban if dong else 0) != c["version"]:
             raise _da_doi()
         cu = ten_vai.get(dong.vai_id, "") if dong else None
+        if vai_id is not None and cach == "dispatch" and not chia_viec_bat():
+            raise LoiCauHinh("khong_hop_le", "Phần trưởng phòng chia việc đang tắt, chọn cách nhận khác.")
         if vai_id is None:
             if dong is None:
                 continue

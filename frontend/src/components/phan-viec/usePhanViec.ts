@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError } from "../../api/client";
+import { useTat } from "../../auth/permissions";
 import { phanViecApi, type CachNhan, type CanhBaoNhan, type Khau, type NguoiNhanVe, type VaiNhan } from "../../api/phanViec";
 
 export interface DongPhanViec {
@@ -43,6 +44,7 @@ const loiCua = (e: unknown) => (e instanceof Error && e.message ? e.message : "K
 
 /** `bat` = false thì không gọi gì (người không được xem). `coKhau` = nạp cả bật tắt và hạn. */
 export function usePhanViec(token: string | null, bat: boolean, coKhau: boolean) {
+  const chiaViec = !useTat()("chia_viec");
   const [goc, setGoc] = useState<Goc | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const [sua, setSua] = useState<Record<string, Sua>>({});
@@ -80,7 +82,7 @@ export function usePhanViec(token: string | null, bat: boolean, coKhau: boolean)
       hanChia: k?.dispatchDueHours ? String(k.dispatchDueHours) : "",
       hanLam: k?.workDueHours ? String(k.workDueHours) : "",
       roleId: m.receiver?.roleId ?? null,
-      mode: m.receiver?.mode ?? ("dispatch" as CachNhan),
+      mode: m.receiver?.mode ?? ((chiaViec ? "dispatch" : "pool") as CachNhan),
       assigneeId: m.receiver?.assignee?.id ?? null,
     };
     const moi = { ...cu, ...sua[m.type] };

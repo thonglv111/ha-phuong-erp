@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { ListFilter, MoreHorizontal } from "lucide-react";
 
 import type { TheViec } from "../../api/phanViec";
+import { useTat } from "../../auth/permissions";
 import type { NavParams } from "../../components/AppShell";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { AnhNguoi } from "../../components/duyet/ChuoiNguoi";
@@ -157,10 +158,11 @@ export function HopTraViec({ mo, ban, onDong, onGui }: {
   onDong: () => void;
   onGui: (lyDo: string) => void;
 }) {
+  const chiaViec = !useTat()("chia_viec");
   const [lyDo, setLyDo] = useState("");
   const dong = () => { setLyDo(""); onDong(); };
   return (
-    <ConfirmDialog open={mo} title="Trả lại việc" message="Việc quay về người chia kèm lý do."
+    <ConfirmDialog open={mo} title="Trả lại việc" message={chiaViec ? "Việc quay về người chia kèm lý do." : "Việc quay về hàng chờ của vai kèm lý do."}
       confirmLabel="Trả lại" cancelLabel="Thôi" tieuDeNhe busy={ban} confirmDisabled={!lyDo.trim()}
       closeOnBackdrop={false} onCancel={dong}
       onConfirm={() => { onGui(lyDo.trim()); setLyDo(""); }}>

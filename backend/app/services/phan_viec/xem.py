@@ -12,8 +12,9 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from ... import audit_registry
-from ...models.phan_viec import CACH_AI_RANH, VIEC_CHO, VIEC_DA_GIAO, VIEC_HUY, VIEC_XONG, PhanViec
+from ...models.phan_viec import CACH_AI_RANH, CACH_MOT_NGUOI, VIEC_CHO, VIEC_DA_GIAO, VIEC_HUY, VIEC_XONG, PhanViec
 from ...models.user import User
+from ...phan_he import chia_viec_bat
 from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.phan_viec_repo import PhanViecRepository
 from ..rbac_service import AuthorizationService
@@ -45,6 +46,12 @@ class Cho:
 
 def cho_dung(repo: PhanViecRepository, user: User) -> Cho:
     nhan = repo.nhan()
+    if not chia_viec_bat():
+        # Không ai chia. Người trong vai nhận chung thấy hàng chờ; vai "luôn giao một người" chỉ hiện khi có việc
+        # rơi về hàng (người đó trả lại, nghỉ, đổi vai).
+        chung = (any(n.vai_id == user.role_id and n.cach != CACH_MOT_NGUOI for n in nhan.values())
+                 or user.role_id in repo.vai_dang_co_viec(chi_cho=True))
+        return Cho(user.id, user.role_id, frozenset(), frozenset({user.role_id} if user.role_id and chung else ()))
     cac_vai = {n.vai_id for n in nhan.values()} | repo.vai_dang_co_viec()
     nguoi_chia = repo.nguoi_chia_nhieu(sorted(cac_vai)) if cac_vai else {}
     chia = frozenset(v for v, ds in nguoi_chia.items() if user.id in ds)
@@ -57,7 +64,7 @@ def thay_duoc(cho: Cho, v: PhanViec) -> bool:
     if cho.user_id in (v.nguoi_id, v.nguoi_xong_id) or v.vai_id in cho.chia:
         return True
     # Hàng chung: người bấm sau vẫn mở được việc để biết ai đã nhận trước.
-    return v.vai_id == cho.vai and v.trang_thai in _MO and (v.hang_cho == "nhan" or cho.vai in cho.nhan)
+    return v.vai_id == cho.vai and v.trang_thai in _MO and (v.hang_cho == "nhan" or cho.vai in cho.nhan or not chia_viec_bat())
 
 
 def viec_thay_duoc(repo: PhanViecRepository, cho: Cho, viec_id: int) -> PhanViec:
@@ -113,7 +120,7 @@ def _the(db: Session, user: User, authz: AuthorizationService, ds: list[PhanViec
         han = _iso(v.han_luc)
         ra.append({
             "id": v.id, "step": v.khau, "title": k.ten, "status": TRANG_THAI[v.trang_thai],
-            "queue": HANG.get(v.hang_cho),
+            "queue": HANG.get(v.hang_cho) if chia_viec_bat() or v.hang_cho is None else "pool",
             "unit": None if v.vai_id is None else {"id": v.vai_id, "title": vai.get(v.vai_id, "")},
             "assignee": nguoi(v.nguoi_id), "assignedBy": nguoi(v.nguoi_giao_id),
             "source": {"type": v.loai_nguon, "id": v.nguon_id, "number": v.nguon_so},
@@ -232,7 +239,7 @@ def mot_viec(db: Session, user: User, authz: AuthorizationService, viec_id: int)
             "dispatch": mo and la_chia,
             "selfAssign": cho_nhan and la_chia,
             "split": cho_nhan and la_chia and k.tach_dong and len(mon) > 1,
-            "claim": cho_nhan and v.hang_cho == "nhan" and v.vai_id == user.role_id,
+            "claim": cho_nhan and (v.hang_cho == "nhan" or not chia_viec_bat()) and v.vai_id == user.role_id,
             "takeBack": mo and la_chia and not (cho_nhan and v.hang_cho == "chia"),
         },
     }

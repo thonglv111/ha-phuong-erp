@@ -6,6 +6,7 @@ import {
   Truck, Wallet, Warehouse, X, type LucideIcon,
 } from "lucide-react";
 
+import { useTat } from "../../auth/permissions";
 import { viecDuocGiaoApi, type CachNhanViec, type DuongViec, type ViecDuocGiao } from "../../api/viecDuocGiao";
 import { nhacHopThu, SU_KIEN_HOP_THU } from "../../lib/demHopThu";
 import { phatToast } from "../../lib/toastNoi";
@@ -93,6 +94,7 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
   onDong: () => void;
   onMo: (nav: string, params?: NavParams) => void;
 }) {
+  const chiaViec = !useTat()("chia_viec");
   const [du, setDu] = useState<(ViecDuocGiao & { duong: DuongViec }) | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const [lan, setLan] = useState(0);
@@ -183,6 +185,7 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
   // Người chia việc thì giao đi chứ không làm ở đây; tự nhận về mới có nút làm.
   const deLam = co.create && !(co.dispatch && !co.giveBack) ? moDeLam(v.step, v.source) : null;
   // Việc đang chờ thì theo đúng hàng nó nằm (khai người nhận có thể đã đổi sau đó).
+  const tenCach = (c: CachNhanViec) => CACH[!chiaViec && c === "dispatch" ? "pool" : c];
   const cach = v.queue ?? duong.mode;
   const traId = duong.returned?.by.id ?? null;
   // Người đang xem không nằm trong danh sách để chọn: có dòng "Tôi tự làm" riêng.
@@ -240,7 +243,7 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
               <Buoc kieu="done" hinh={<Building2 size={16} />}
                 tren={`${KHI_VE[v.step] ?? tenNguon} thì việc ${v.title.toLocaleLowerCase("vi")} về`}
                 ten={v.unit.title}
-                duoi={cach && <span>Cách nhận: {CACH[cach]}</span>}
+                duoi={cach && <span>Cách nhận: {tenCach(cach)}</span>}
                 chu={v.arrivedAt && luc(v.arrivedAt)}
               />
             )}
@@ -287,7 +290,7 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
               <Buoc key={i} kieu="later"
                 tren={`Có ${tenDich} thì việc ${b.title.toLocaleLowerCase("vi")} về`}
                 ten={b.unit}
-                duoi={b.mode && <span>Cách nhận: {CACH[b.mode]}</span>}
+                duoi={b.mode && <span>Cách nhận: {tenCach(b.mode)}</span>}
               />
             ))}
           </ol>
