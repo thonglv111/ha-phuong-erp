@@ -366,7 +366,7 @@ def test_de_nghi_kho_ghi_nguon_la_so_phieu_va_khong_cho_xuat_vuot(client, h):
     _kh, (a, _la), (b, _lb), p = _hai_don(client, h)
     r = client.get(f"/api/kho/de-nghi/{_yc(p).id}", headers=h).json()
     assert r["giao_yeu_cau_ma"] == p["ma"] and r["giao_khach_ten"]
-    assert len(r["giao_don_ma"].split(", ")) == 2
+    assert len(r["giao_don_mas"]) == 2 and not any("," in x for x in r["giao_don_mas"])
     assert r["duoc_xuat_vuot"] is False
     ds = client.get("/api/kho/de-nghi", headers=h, params={"nguon": "giao_hang"}).json()
     assert [x["id"] for x in ds["items"]] == [r["id"]]

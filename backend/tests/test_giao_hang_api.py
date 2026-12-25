@@ -598,7 +598,7 @@ def test_13_len_don_TU_GUI_de_nghi_xuat_kho(client):
     dn = next(x for x in client.get("/api/kho/de-nghi", headers=h).json()["items"]
               if x["ma"] == phieu[0])
     assert dn["delivery_trip_id"] == trip
-    assert dn["giao_yeu_cau_ma"] == yc["code"] and dn["giao_don_ma"] == "DH-GH-13", dn
+    assert dn["giao_yeu_cau_ma"] == yc["code"] and dn["giao_don_mas"] == ["DH-GH-13"], dn
     assert dn["giao_luot_ma"] is None, dn          # chuyến lẻ — không thuộc lượt xe nào
 
 

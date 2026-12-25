@@ -91,7 +91,7 @@ describe("HoaDonBanPage", () => {
     render(<HoaDonBanPage viecId={7} />);
     expect(await screen.findByRole("checkbox", { name: "Lượt LUOT-A" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Lượt LUOT-B" })).not.toBeChecked();
-    expect(goi.luotChuaGhi).toHaveBeenCalledWith("token-test", 9);
+    expect(goi.luotChuaGhi).toHaveBeenCalledWith("token-test", 9, undefined);
     expect(screen.getByRole("button", { name: "Trả lại việc" })).toBeInTheDocument();
     expect(screen.getByText("Phúc")).toBeInTheDocument();
   });

@@ -100,6 +100,7 @@ export const NAV: NavSection[] = [
       { id: "bao-gia-thuong-mai", label: "Báo giá thương mại", icon: "fileText", module: "bao_gia_thuong_mai" },
       { id: "don-hang-ban", label: "Đơn hàng bán", icon: "receipt", module: "don_hang_ban" },
       { id: "don-hang-thuong-mai", label: "Đơn hàng thương mại", icon: "store", module: "don_ban_thuong_mai" },
+      { id: "phieu-giao-hang", label: "Phiếu giao hàng", icon: "clipboardCheck", module: "phieu_giao_hang" },
       // Giao hàng là khúc SAU của đơn hàng bán nên nằm ngay dưới nó, không dựng nhóm mới.
       // Gác bằng MỘT ô `giao_hang` — không có cửa phụ nào khác (bài học ô ma `self_service`).
       { id: "giao-hang", label: "Giao hàng", icon: "route", module: "giao_hang" },

@@ -138,7 +138,7 @@ def test_loc_tim_phan_trang_va_dem_o_may_chu(client, h):
     assert [d["id"] for d in _ds(client, h, tab="nhap")["items"]] == [nhap["id"]]
     assert [d["id"] for d in _ds(client, h, khach_id=kh2)["items"]] == [nhap["id"]]
     so_don = _theo_id(ds)[p["id"]]["orders"]
-    assert so_don == [{"id": o, "no": so_don[0]["no"]}]
+    assert so_don == [{"id": o, "no": so_don[0]["no"], "thuong_mai": False}]
     for q in (p["ma"], so_don[0]["no"].lower()):
         assert [d["id"] for d in _ds(client, h, q=q)["items"]] == [p["id"]], q
     assert [d["id"] for d in _ds(client, h, tu=str(date.today() + timedelta(days=1)))["items"]] == [mai["id"]]
