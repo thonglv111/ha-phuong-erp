@@ -220,14 +220,29 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
     return () => window.removeEventListener(SU_KIEN_MO_HOP_THU, f);
   }, [moDich]);
 
-  const moDong = useCallback(
+  // Mở từ chuông hay liên kết thì dòng đang xem có thể nằm ngoài khung: cuộn tới nó.
+  const khoaXem = xem?.key;
+  useEffect(() => {
+    document.querySelector(".ht-dong.is-xem")?.scrollIntoView?.({ block: "nearest" });
+  }, [khoaXem]);
+
+  // Người bấm vào dòng: tin về việc thì sang thẳng ngăn của việc đó (phím lên xuống thì chỉ xem).
+  const bamDong = useCallback(
     (d: Dong) => {
       chonDong(d);
+      if (d.kind === "notice" && d.target.params.workItem) onMo("cong-viec", d.target.params as NavParams);
+    },
+    [chonDong, onMo],
+  );
+
+  const moDong = useCallback(
+    (d: Dong) => {
+      bamDong(d);
       requestAnimationFrame(() => {
         document.querySelector<HTMLElement>(".ht-doc__ma:is(button), .ht-doc__day .btn")?.focus();
       });
     },
-    [chonDong],
+    [bamDong],
   );
 
   const tick = useCallback((d: Dong) => {
@@ -501,7 +516,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
                         daTick={chon.has(d.key)}
                         dangTick={chon.size > 0}
                         daDuyet={d.kind === "task" && dangCho.has(d.taskId)}
-                        onChon={chonDong}
+                        onChon={bamDong}
                         onTick={tick}
                         onDuyet={duyetNhanh}
                         onMo={moDong}

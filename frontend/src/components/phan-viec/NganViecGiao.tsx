@@ -62,7 +62,8 @@ export function NganViecGiao({ token, viecId, onDong, onMo }: {
     return () => window.removeEventListener("keydown", f);
   }, [onDong]);
 
-  async function lam(viec: () => Promise<unknown>, xong: string) {
+  /** `roiTay`: làm xong thì việc không còn là của mình (trả lại), đóng ngăn luôn. */
+  async function lam(viec: () => Promise<unknown>, xong: string, roiTay = false) {
     setDangGui(true);
     try {
       await viec();
@@ -70,6 +71,7 @@ export function NganViecGiao({ token, viecId, onDong, onMo }: {
       setHop(null);
       setLyDo("");
       setDong(new Set());
+      if (roiTay) onDong();
     } catch (e) {
       phatToast(loiCua(e), "warn");
     } finally {
@@ -182,7 +184,7 @@ export function NganViecGiao({ token, viecId, onDong, onMo }: {
             {hop && (
               <form className="nv-hop" onSubmit={(e) => {
                 e.preventDefault();
-                if (hop === "tra") void lam(() => viecDuocGiaoApi.traLai(token, v.id, lyDo.trim()), "Đã trả lại.");
+                if (hop === "tra") void lam(() => viecDuocGiaoApi.traLai(token, v.id, lyDo.trim()), "Đã trả lại.", true);
                 else if (hop === "chia") void lam(() => viecDuocGiaoApi.chia(token, v.id, Number(chon)), "Đã chia việc.");
                 else void lam(() => viecDuocGiaoApi.tachDong(token, v.id, [...dong]), "Đã tách thành việc riêng.");
               }}>

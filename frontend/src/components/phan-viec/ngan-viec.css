@@ -19,4 +19,8 @@
 @media (max-width: 767px) {
   .nv-day .btn, .nv-hop .btn { min-height: 44px; }
   .nv-su > div { grid-template-columns: 110px 1fr; }
+  /* Điện thoại: nút nguồn một hàng, các nút thao tác chia đều hàng dưới. */
+  .nv-day, .nv-hop { flex-direction: column; align-items: stretch; }
+  .nv-day .nv-nut, .nv-hop .nv-nut { width: 100%; flex-direction: row; margin: 0; }
+  .nv-nut .btn { width: auto; flex: 1 1 120px; margin: 0; justify-content: center; }
 }

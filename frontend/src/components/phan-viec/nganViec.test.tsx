@@ -23,7 +23,8 @@ it("người làm thấy đúng nút, trả lại phải ghi lý do, nút làm m
   vi.spyOn(viecDuocGiaoApi, "xem").mockResolvedValue(du);
   const tra = vi.spyOn(viecDuocGiaoApi, "traLai").mockResolvedValue({});
   const mo = vi.fn();
-  render(<NganViecGiao token="t" viecId={7} onDong={() => {}} onMo={mo} />);
+  const dong = vi.fn();
+  render(<NganViecGiao token="t" viecId={7} onDong={dong} onMo={mo} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Đặt mua" }));
   expect(mo).toHaveBeenCalledWith("mua-hang", { focusRequestCode: "YCMH-1" });
@@ -35,6 +36,7 @@ it("người làm thấy đúng nút, trả lại phải ghi lý do, nút làm m
   fireEvent.change(screen.getByRole("textbox"), { target: { value: " thiếu báo giá " } });
   fireEvent.click(gui);
   await waitFor(() => expect(tra).toHaveBeenCalledWith("t", 7, "thiếu báo giá"));
+  await waitFor(() => expect(dong).toHaveBeenCalled());
 });
 
 it("khâu lạ thì không có chỗ để làm", () => {
