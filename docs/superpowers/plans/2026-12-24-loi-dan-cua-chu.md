@@ -16,11 +16,11 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | 1 | Quy trình duyệt tự cấu hình trên màn, không còn viết cứng ai duyệt | A, B, D, E, F | | |
 | 1b | Đặt điều kiện rẽ nhánh trên màn như qt-mold: chia theo mốc và tự đặt điều kiện, đủ phép so, rồi chứng từ thật đi đúng nhánh | A, B | Đạt. Tự bấm 25/12: tự đặt điều kiện, chia theo mốc, Thử với chứng từ | Đạt. Tự bấm 26/12: tự đặt điều kiện, chia theo mốc rồi gửi đơn mua thật đi đúng nhánh |
 | 2 | Bước duyệt chọn được theo vai, và thiết lập được tổ trưởng chỉ duyệt tổ mình | A, B | Đạt. Tự bấm 25/12 | Đạt. Tự bấm 26/12: đặt vai Tổ trưởng SX, Đúng phòng mình; đơn của thợ Tổ In chỉ tới tổ trưởng In, tổ trưởng Bế không thấy |
-| 3 | Hộp thư: một chỗ nhận mọi thông báo | C | | |
-| 4 | Công việc, tab Duyệt: một chỗ duyệt mọi loại đơn | C | | |
+| 3 | Hộp thư: một chỗ nhận mọi thông báo | C | | Tự bấm 26/12: tin mới tới trong một giây, đọc và duyệt ngay trong Hộp thư, màn máy tính và điện thoại đạt; còn số cạnh Hộp thư chưa bằng số Chưa đọc, đang sửa |
+| 4 | Công việc, tab Duyệt: một chỗ duyệt mọi loại đơn | C | | Tự bấm 26/12: duyệt gộp hai đơn, Tôi đã gửi, Đã xong, điện thoại, đều đạt |
 | 5 | Công việc, Việc của tôi và việc theo vai làm cho xong hết, rồi ẩn phần Trưởng phòng chia việc | I, J | Tự bấm tới 26/12: đủ mười khâu đạt, phần chia việc đã ẩn | |
-| 6 | Tab Quy trình trong ngăn chứng từ | K | | |
-| 7 | Không có tab Chứng từ và tab Bình luận | K, G | | |
+| 6 | Tab Quy trình trong ngăn chứng từ | K | | Tự bấm 26/12 trên đơn mua: sơ đồ đường đi có nhánh, bảng lịch sử, điện thoại, đều đạt |
+| 7 | Không có tab Chứng từ và tab Bình luận | K, G | | Tự xem 26/12: ngăn đơn mua không có hai tab này; còn các ngăn khác |
 | 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | | Tự bấm 26/12: Báo giá và Đơn mua hàng (bật duyệt trên màn) gửi, trả lại, gửi lại, duyệt, bấm mã đơn mua ở Công việc mở đúng ngăn, đều đạt |
 | 9 | Bỏ màn Đơn mua hàng ở phân hệ Kế toán | D | | Tự bấm 26/12: thanh bên Kế toán không còn mục này |
 | 10 | Nghỉ phép, xin hủy phép, tăng ca, đi muộn về sớm, chỉnh công, máy chấm công, hồ sơ, tạm ứng nối vào quy trình duyệt | E, F | Tự bấm 25/12 và 26/12: tạm ứng, lương đợt 1, tăng ca, xin hủy tăng ca, đi muộn về sớm, nghỉ phép, xin hủy phép, cập nhật hồ sơ, máy chấm công, chỉnh công đều đạt | Tự bấm 26/12: cập nhật hồ sơ đạt, kể cả người được ủy quyền duyệt thay; các đơn khác không cài |
