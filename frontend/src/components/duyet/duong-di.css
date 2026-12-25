@@ -62,7 +62,8 @@
 .dy-duong.is-ngang .dy-cot > :first-child { min-height: var(--dy-cao, 96px); }
 .dy-duong.is-ngang .dy-noi { height: var(--dy-cao, 96px); min-width: 24px; flex-direction: column; justify-content: center; gap: 2px; padding: 0 2px; }
 .dy-duong.is-ngang .dy-noi__vach { display: none; }
-.dy-duong.is-ngang .dy-noi__nhan { max-width: 60px; line-height: 1.25; text-align: center; }
+/* Chữ ngắn vẫn hẹp như chữ của nó; chữ dài được rộng tới đây để không quá hai dòng. */
+.dy-duong.is-ngang .dy-noi__nhan { max-width: 116px; line-height: 1.25; text-align: center; }
 .dy-duong.is-ngang .dy-noi__ten { display: block; }
 
 /* ---- Tab Quy trình ---- */

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { BuocTrenDuong, NhiemVuTrenDuong, SoDoChungTu, TruongLoai, VongTrenDuong } from "../../api/duyet";
 import { byAmount, graph, step, branch } from "../../lib/so-do-duyet/builders.ts";
-import { cacCot, cacO, lucChu, suKien, tenDaSua, veNgang, chuNutKhaiHo, type Cot } from "./duongDi";
+import { cacCot, cacO, lucChu, suKien, tenDaSua, tenNhanhDi, veNgang, chuNutKhaiHo, type Cot } from "./duongDi";
 
 // Giờ máy chạy test là giờ địa phương: dựng mốc bằng `new Date(y, m, d, h, p)` để không lệch múi.
 const luc = (ngay: number, gio: number, phut = 0) => new Date(2026, 11, ngay, gio, phut).toISOString();
@@ -330,5 +330,26 @@ describe("chuNutKhaiHo", () => {
     expect(chuNutKhaiHo(null)).toBe("Tạo phiếu");
     expect(chuNutKhaiHo(xt("waiting"))).toBe("Gửi duyệt");
     expect(chuNutKhaiHo(xt("skipped"))).toBe("Tạo & duyệt luôn");
+  });
+});
+
+describe("chữ trên mũi tên của nhánh", () => {
+  const SO_NGAY: TruongLoai = { name: "days", title: "Số ngày", kind: "int", money: false };
+  const nut = (ten: string) => ({
+    id: "c", kind: "condition" as const, join: "j", rule: { kind: "rules" as const },
+    branches: [
+      { key: "ngan", next: "j", label: ten, when: [{ field: "days", op: "lte" as const, value: 5 }] },
+      { key: "dai", next: "s1", label: "Trên 5 ngày" },
+    ],
+  });
+
+  it("tên nhánh đã nói đủ điều kiện thì chỉ hiện tên", () => {
+    expect(tenNhanhDi(nut("Đến 5 ngày"), "ngan", [SO_NGAY], {})).toBe("Đến 5 ngày");
+    expect(tenNhanhDi(nut("Đến 5 ngày"), "dai", [SO_NGAY], {})).toBe("Trên 5 ngày");
+  });
+
+  it("tên nhánh nói chuyện khác thì giữ cả hai", () => {
+    expect(tenNhanhDi(nut("Nghỉ ngắn"), "ngan", [SO_NGAY], {})).toBe("Nghỉ ngắn: Số ngày đến 5");
+    expect(tenNhanhDi(nut("Đến 50 ngày"), "ngan", [SO_NGAY], {})).toBe("Đến 50 ngày: Số ngày đến 5");
   });
 });

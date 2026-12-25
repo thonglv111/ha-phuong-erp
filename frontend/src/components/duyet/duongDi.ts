@@ -309,6 +309,13 @@ function dieuKienChu(c: FlowCondition, truong: readonly TruongLoai[], ten: Reado
   return `${t.title} ${cau}`;
 }
 
+/** Tên nhánh đã nói đủ điều kiện: "Đến 5 ngày" đã gồm "Số ngày đến 5". */
+function daNoi(tenNhanh: string, cau: string, tieuDeTruong: string): boolean {
+  const gon = (s: string) => ` ${s.toLocaleLowerCase("vi").replace(/\s+/g, " ").trim()} `;
+  const cot = cau.startsWith(`${tieuDeTruong} `) ? cau.slice(tieuDeTruong.length) : cau;
+  return gon(tenNhanh).includes(gon(cot));
+}
+
 /** Số của trường này người xem không được thấy: máy chủ gửi về mốc rỗng. */
 const biChe = (n: ConditionNode) => n.rule.kind === "ranges" && !n.rule.bounds.length;
 
@@ -335,7 +342,14 @@ export function tenNhanhDi(n: ConditionNode, key: string, truong: readonly Truon
     if (test && truong.find((x) => x.name === test.field)?.ref === "unit") cau = "Phòng khác";
     else if (test && op) cau = dieuKienChu({ ...test, op }, truong, ten);
   }
-  if (b.label) return cau && !cau.startsWith(b.label) ? `${b.label}: ${cau}` : cau || b.label;
+  if (b.label) {
+    // Chỉ so khi một điều kiện: nhiều điều kiện thì tên nhánh khó gồm hết.
+    const phep = b.when?.length === 1 ? b.when[0] : undefined;
+    const truongPhep = truong.find((x) => x.name === (phep?.field ?? (n.rule.kind === "rules"
+      ? n.branches.find((x) => x !== b)?.when?.[0]?.field : n.rule.field)));
+    if (!cau || daNoi(b.label, cau, truongPhep?.title ?? "")) return b.label;
+    return cau.startsWith(b.label) ? cau : `${b.label}: ${cau}`;
+  }
   return cau || (i === n.branches.length - 1 ? "Còn lại" : `Nhánh ${i + 1}`);
 }
 
