@@ -23,8 +23,9 @@ def test_nhac_han_gop_vao_mot_dong_va_dan_toi_dung_viec(w):
     _gui_len(w, w.h_a, "/da-doc", {"ids": dong["ma_tin"]})
     assert [d["chua_xem"] for d in _chuong(w, w.h_a)["dong"]] == [False]
     assert _xem(w, w.h_a)["items"][0]["unread"] is False
-    # Đọc rồi việc vẫn chờ, số vẫn là 1 ở cả hai nơi.
-    assert _chuong(w, w.h_a)["chua_xem"] == _dem(w, w.h_a)["total"] == 1
+    # Đọc rồi việc vẫn chờ (số của nó ở Công việc), Hộp thư và chuông đều về 0.
+    assert _chuong(w, w.h_a)["chua_xem"] == _dem(w, w.h_a)["total"] == 0
+    assert _dem(w, w.h_a)["pending"] == 1
 
 
 def test_mo_thang_mot_viec_ke_ca_da_quyet_va_chi_cua_minh(w):

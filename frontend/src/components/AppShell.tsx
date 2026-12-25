@@ -1239,7 +1239,7 @@ export function AppShell() {
     };
     const them = moi.pending - truoc.pending;
     if (them > 0) baoMoi((d) => cauViecMoi(them, d), "todo");
-    else if (coTinDuyet.current && moi.total - moi.pending > truoc.total - truoc.pending
+    else if (coTinDuyet.current && moi.total - (moi.unreadTasks?.length ?? 0) > truoc.total - (truoc.unreadTasks?.length ?? 0)
       && Date.now() - lucNhacKetQua.current > 5000) {
       baoMoi((d) => (d ? lienSo(d.title) : "Bạn có tin mới trong Hộp thư"), "unread");
     }

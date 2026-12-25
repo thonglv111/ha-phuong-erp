@@ -8,11 +8,13 @@ const P = "/api/hop-thu";
 export type TabHopThu = "all" | "todo" | "unread" | "done";
 
 export interface DemHopThu {
-  /** Số cạnh Hộp thư và trên chuông: việc chờ duyệt cộng dòng tin chưa đọc. */
+  /** Số cạnh Hộp thư và trên chuông, bằng `unread`. Việc chờ đã đọc chỉ còn ở `pending` (số của Công việc). */
   total: number;
   pending: number;
   overdue: number;
   unread: number;
+  /** Mã các việc chờ còn tin chưa đọc, nằm trong `unread`. */
+  unreadTasks: string[];
 }
 
 interface DongChung {

@@ -37,16 +37,19 @@ SO_DONG = 30
 TAB = ("all", "todo", "unread", "done")
 
 
-def dem(db: Session, authz, user, *, now: datetime | None = None) -> dict[str, int]:
-    """`total` = số cạnh Hộp thư và trên chuông: việc chờ duyệt cộng dòng tin chưa đọc (một việc đếm một lần).
-    `unread` = số ở tab "Chưa đọc", gồm cả việc còn tin chưa đọc."""
+def dem(db: Session, authz, user, *, now: datetime | None = None) -> dict:
+    """`total` = số cạnh Hộp thư và trên chuông, bằng đúng `unread` = số ở tab "Chưa đọc": dòng tin chưa đọc
+    cộng việc chờ còn tin chưa đọc. Việc chờ đã đọc không tính ở đây, nó có số riêng (`pending`) ở Công việc.
+    `unreadTasks` là mã các việc đó, để trình duyệt trừ đúng khi một quyết định đang chờ gửi."""
     bat = loai_dang_bat()
     ten, repo = bang_ten(bat), HopThuRepository(db)
     cho, tre = DuyetRepository(db).dem_viec_cho(user.id, list(bat), bay_gio())
     tin = repo.so_tin_chua_doc(user.id, dieu_kien_cua(db, authz, user), ten)
     tin += repo.so_cu_chua_doc(user.id, chuong._tu(now))
-    return {"total": cho + tin, "pending": cho, "overdue": tre,
-            "unread": tin + repo.so_viec_chua_doc(user.id, ten)}
+    viec = repo.viec_chua_doc(user.id, ten)
+    chua_doc = tin + len(viec)
+    return {"total": chua_doc, "unread": chua_doc, "unreadTasks": [str(i) for i in viec],
+            "pending": cho, "overdue": tre}
 
 
 def _mo_con_tro(chu: str | None) -> Moc | None:
