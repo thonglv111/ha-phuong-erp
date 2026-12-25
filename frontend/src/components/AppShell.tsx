@@ -1475,6 +1475,8 @@ export function AppShell() {
           counts={khoCounts}
           onSeen={reloadBadges}
           openRequest={navParams?.khoOpenRequest}
+          viecId={navParams?.workItem ?? null}
+          navigate={navigate}
         />
       );
     }

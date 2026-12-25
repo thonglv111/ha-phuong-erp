@@ -130,4 +130,5 @@ it("khâu đã điền sẵn được thì nút làm mang theo dấu để màn 
   expect(moDeLam("lap_don_ban", n)).toEqual({ nav: "don-hang-ban", params: { deLam: true } });
   expect(moDeLam("lap_lenh_sx", n)).toEqual({ nav: "ke-hoach-sx", params: { deLam: true } });
   expect(moDeLam("lap_hoa_don_ban", n)).toEqual({ nav: "ke-toan-hoa-don-ban", params: { deLam: true } });
+  expect(moDeLam("lap_phieu_kho", n)).toEqual({ nav: "kho-main", params: { deLam: true } });
 });

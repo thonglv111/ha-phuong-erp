@@ -58,7 +58,7 @@ const MAN_LAM: Record<string, string> = {
 };
 
 /** Khâu đã mở thẳng được màn lập điền sẵn: `deLam` để nơi mở gắn thêm mã việc (`workItem`). */
-const DIEN_SAN = new Set(["lap_don_ban", "lap_lenh_sx", "lap_hoa_don_ban"]);
+const DIEN_SAN = new Set(["lap_don_ban", "lap_lenh_sx", "lap_hoa_don_ban", "lap_phieu_kho"]);
 
 export function moDeLam(khau: string, nguon: NguonViec): ChoToi | null {
   const nav = MAN_LAM[khau];
