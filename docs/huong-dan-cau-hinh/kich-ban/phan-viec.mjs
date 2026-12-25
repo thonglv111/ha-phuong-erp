@@ -11,12 +11,19 @@ export default async ({ page, chup, khoanh, mo }) => {
   await mo("quy-trinh-duyet");
   await page.getByRole("tab", { name: /Phân việc/ }).click();
   await cho(page);
-  await page.getByLabel("Hạn làm của Lập đơn hàng bán, tính bằng giờ").fill("24");
+  // Khoanh trên dòng Lập phiếu giao hàng: dòng này phải đã có vai nhận. Đổi thử cách nhận để hiện cột người, không lưu.
+  const dong = page.locator("tbody tr").filter({ hasText: "Lập phiếu giao hàng" });
+  const han = page.getByLabel("Hạn làm của Lập phiếu giao hàng, tính bằng giờ");
+  await han.fill("24");
+  await dong.getByText("Ai rảnh thì nhận").click();
+  await page.getByRole("option", { name: "Luôn giao một người" }).click();
   await page.waitForTimeout(600);
-  const dong = page.locator("tbody").filter({ hasText: "Lập lệnh sản xuất" });
+  await dong.locator("td").nth(5).locator("button, [role=combobox], input").first().click();
+  await page.getByRole("option", { name: /Nguyễn Thị Hạnh/ }).click();
+  await page.waitForTimeout(800);
   await khoanh([
-    { loc: page.locator("tbody").first().locator("td").nth(1).locator("label, button, [role=switch]").first(), so: 1 },
-    { loc: page.getByLabel("Hạn làm của Lập đơn hàng bán, tính bằng giờ"), so: 2 },
+    { loc: dong.locator("td").nth(1).locator("label, button, [role=switch]").first(), so: 1 },
+    { loc: han, so: 2 },
     { loc: dong.locator("td").nth(3), so: 3 },
     { loc: dong.locator("td").nth(4), so: 4 },
     { loc: dong.locator("td").nth(5), so: 5 },
