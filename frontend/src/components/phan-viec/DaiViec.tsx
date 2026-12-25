@@ -6,7 +6,7 @@ import { Undo2 } from "lucide-react";
 import { viecDuocGiaoApi, type DuongViec, type ViecDuocGiao } from "../../api/viecDuocGiao";
 import { nhacHopThu, SU_KIEN_HOP_THU } from "../../lib/demHopThu";
 import { phatToast } from "../../lib/toastNoi";
-import { luc } from "../../pages/cong-viec/chu";
+import { fmtDateTimePhut } from "../../utils/format";
 import { docThamSoMan, useDongBoUrl } from "../../pages/ke-toan/shared/urlMan";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { moNguon, TEN_NGUON } from "./lamViec";
@@ -60,9 +60,9 @@ function hetViec(du: NonNullable<ViecTrenPhieu["du"]>, toiId: number | null): st
   return null;
 }
 
-function Muc({ nhan, gia, phu, lop }: { nhan: string; gia: React.ReactNode; phu?: string; lop?: string }) {
+function Muc({ nhan, gia, phu }: { nhan: string; gia: React.ReactNode; phu?: string }) {
   return (
-    <div className={lop ? `dv-muc ${lop}` : "dv-muc"}>
+    <div className="dv-muc">
       <dt>{nhan}</dt>
       <dd>
         <span>{gia}</span>
@@ -101,8 +101,8 @@ export function DaiViec({ viec, toiId, onMo }: {
             ? <button type="button" className="dv-so" onClick={() => onMo(nguon.nav, { ...nguon.params })}>{v.source.number}</button>
             : v.source.number}
           phu={duong.source.approvers.length ? `${duong.source.approvers.join(" và ")} đã duyệt` : undefined} />
-        <Muc nhan="Người giao" gia={giao} phu={v.assignedAt ? luc(v.assignedAt) : undefined} />
-        <Muc nhan="Người làm" gia={v.assignee?.name ?? "Chưa có"} lop={het ? undefined : "dv-muc--minh"} />
+        <Muc nhan="Người giao" gia={giao} phu={v.assignedAt ? fmtDateTimePhut(v.assignedAt) : undefined} />
+        <Muc nhan="Người làm" gia={v.assignee?.name ?? "Chưa có"} />
         <Muc nhan="Xong thì tới" gia={boPhan || buoc || "Hết việc"} phu={boPhan ? buoc : undefined} />
       </dl>
     </section>

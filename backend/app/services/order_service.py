@@ -682,6 +682,7 @@ class OrderService:
             raise OrderNotFound("Không tìm thấy báo giá")
         if quote.status != STATUS_ACCEPTED:
             raise OrderValidationError("Báo giá chưa được khách đồng ý (accepted)")
+        self.repo.khoa_bao_gia(quote.id)
         if self.repo.active_order_for_quotation(quote.id) is not None:
             raise OrderConflict("Báo giá này đã có đơn (1 báo giá → 1 đơn)")
         version = next((v for v in quote.versions if v.id == quote.current_version_id), None)

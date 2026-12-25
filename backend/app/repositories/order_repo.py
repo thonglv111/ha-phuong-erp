@@ -959,6 +959,17 @@ class OrderRepository:
 
     # V5: Σ cọc đã thu chuyển sang AccountingRepository.received_deposit_sum (cọc = PaymentReceipt).
 
+    @staticmethod
+    def cau_khoa_bao_gia(quotation_id: int):
+        from ..models.quotation import Quote
+
+        return select(Quote.id).where(Quote.id == quotation_id).with_for_update()
+
+    def khoa_bao_gia(self, quotation_id: int) -> None:
+        """Giữ dòng báo giá tới lúc ghi xong đơn: hai người (hai thẻ) cùng lập thì người sau đợi rồi thấy đơn
+        của người trước. SQLite không khóa dòng (nó ghi tuần tự)."""
+        self.db.execute(self.cau_khoa_bao_gia(quotation_id))
+
     def active_order_for_quotation(self, quotation_id: int) -> Order | None:
         """Đơn CHƯA hủy đang tham chiếu báo giá này (guard 1 báo giá → 1 đơn)."""
         from ..models.order import STATUS_CANCELLED

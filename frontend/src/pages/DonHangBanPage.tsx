@@ -37,6 +37,7 @@ import { DepositReceiptDialog } from "./ke-toan/phieu-thu/modals/DepositReceiptD
 import { TraLaiTienKhachModal } from "./ke-toan/phieu-chi/modals/TraLaiTienKhachModal";
 import { batTatRongHet, docDoRong, ghiDoRong } from "./ke-toan/shared/doRongNgan";
 import { DaiViec, NutTraViec, useViecTrenPhieu } from "../components/phan-viec/DaiViec";
+import { donCuaViec } from "../components/phan-viec/donCuaViec";
 import { nhacHopThu } from "../lib/demHopThu";
 import { LOC_DH_TRONG, locDHLenUrl, locDHTuUrl, thamSoLocDH, useDieuKienDonHang, type LocDonHang } from "./loc-kinh-doanh/dieu-kien-don-hang";
 import { ThanhLoc } from "./thanh-loc/ThanhLoc";
@@ -300,10 +301,8 @@ export function DonHangBanPage({ navigate, openOrderId, eventTick, loai, taoTuBa
     const { item, actions } = duViec;
     if (item.source.type !== "bao_gia" || !actions.create || item.status !== "assigned") return;
     daLapViec.current = item.id;
-    const nhap = (item.summary as { drafts?: { id: number }[] }).drafts?.[0];
-    if (nhap) { openDetail(nhap.id); return; }
-    api.orders.create(token, { quotation_id: item.source.id })
-      .then((o) => { openDetail(o.id); load(); nhacHopThu(); })
+    donCuaViec(token, duViec)
+      .then(({ id, moi }) => { openDetail(id); if (moi) { load(); nhacHopThu(); } })
       .catch((e) => { setErr(String(e?.message ?? e)); nhacHopThu(); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, duViec]);
