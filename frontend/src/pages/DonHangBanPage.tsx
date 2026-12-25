@@ -282,7 +282,7 @@ export function DonHangBanPage({ navigate, openOrderId, eventTick, loai, taoTuBa
   function openDetail(id: number, dong?: OrderRow) {
     if (!token) return;
     napTruocTienDo(token, id, !!dong && dong.status !== "draft");
-    napTruocNganDon(token, id, dong);
+    napTruocNganDon(token, id, dong, can("san_xuat", "read"));
     api.orders.get(token, id).then(setSelected).catch((e) => setErr(String(e?.message ?? e)));
   }
 
@@ -746,14 +746,15 @@ function OrderDrawer({
   // lệnh → đang chạy. "Xong" thuộc pha THỰC THI (nhập kho thành phẩm) — chưa dựng nên luôn false,
   // đừng suy ra từ trạng thái lệnh ở lát này.
   const [lenhs, setLenhs] = useState<LsxListItem[]>([]);
+  const xemLenh = can("san_xuat", "read");
   useEffect(() => {
-    if (!token || order.status !== "ordered" || !order.san_xuat_released_at) {
+    if (!token || !xemLenh || order.status !== "ordered" || !order.san_xuat_released_at) {
       setLenhs([]);
       return;
     }
     (layLenhNapTruoc(order.id) || api.lsx.list(token, { order_id: order.id }))
       .then((r) => setLenhs(r.items)).catch(() => setLenhs([]));
-  }, [token, order.id, order.status, order.san_xuat_released_at]);
+  }, [token, xemLenh, order.id, order.status, order.san_xuat_released_at]);
   const sxReleased = !!order.san_xuat_released_at;
   // Tiến độ SX (gồm cả nhập kho) → Giao do máy chủ gộp theo sản phẩm (`/orders/{id}/tien-do`), tự tươi qua SSE.
   const { td, taiLai: taiTienDo } = useTienDoDon(order.id, order.status !== "draft" && !laTM, eventTick);

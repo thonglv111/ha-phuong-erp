@@ -54,9 +54,13 @@ class Khau:
     khi: str
     tach_dong: bool = False
     co_tien: bool = False
-    #: `(db, ids) -> {id nguồn: id người}`: màn nghiệp vụ đã có chỗ giao người thì việc theo người đó,
-    #: không tạo người giữ việc thứ hai.
-    nguoi_san_co: Callable[[Session, Sequence[int]], dict[int, int]] | None = None
+    #: `(db, ids) -> {id nguồn: {id dòng nguồn: id người | None}}`: màn nghiệp vụ đã có chỗ giao người thì
+    #: việc theo người đó, không tạo người giữ việc thứ hai. Dòng chưa có chỗ ghi người thì không có mặt.
+    nguoi_theo_dong: Callable[[Session, Sequence[int]], dict[int, dict[int, int | None]]] | None = None
+    #: `(db, id nguồn, id dòng | None, id người | None, id người làm)`: ghi người giữ việc sang màn nghiệp vụ.
+    ghi_nguoi: Callable[[Session, int, list[int] | None, int | None, int | None], None] | None = None
+    #: "Người xong" là người bấm thao tác làm việc hết, không phải người đang giữ.
+    xong_boi_nguoi_bam: bool = False
     #: Phần mềm thường tự làm xong ngay sau khi sinh: tin "việc mới" để lượt quét gửi nếu việc còn mở.
     bao_sau: bool = False
     #: Thao tác trên `module_dich` người làm phải có đủ thì nút làm mới hiện: màn lập đòi gì khai nấy.
@@ -78,22 +82,49 @@ def _bao_gia(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
 
 
 def _lenh_sx(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
-    """Dòng đơn chưa có lệnh — điều kiện của màn Lệnh sản xuất (`/api/lsx/chua-co-lenh`)."""
+    """Dòng đơn chưa có lệnh (điều kiện của `/api/lsx/chua-co-lenh`) hoặc có lệnh chưa xuống xưởng. Chốt đơn
+    đủ cọc thì lệnh Nháp tự sinh, nên đo riêng "chưa có lệnh" là việc đóng ngay lúc mở."""
     from ...repositories.lsx_repo import LsxRepository
 
     don = PhanViecRepository(db).don_ban(ids)
-    dong_ids = [ln.id for o in don for ln in o.lines]
+    repo = LsxRepository(db)
     ra: dict[int, dict[int, float]] = {}
-    for order_id, line_id in LsxRepository(db).dong_don_trong_pham_vi(dong_ids, owner_ids=None):
+    dong_ids = [ln.id for o in don for ln in o.lines]
+    for order_id, line_id in repo.dong_don_trong_pham_vi(dong_ids, owner_ids=None):
         ra.setdefault(order_id, {})[line_id] = 1
+    for x in repo.lenh_chua_xuong_cua_don(ids):
+        ra.setdefault(x.order_id, {})[x.order_line_id] = 1
     da = {o.id: {ln.id: 1 for ln in o.lines if ln.id not in ra.get(o.id, {})}
           for o in don if o.status == STATUS_ORDERED}
     return _theo_dong(ids, ra, da=da, dvt={o.id: {ln.id: "dòng" for ln in o.lines} for o in don})
 
 
-def _nguoi_lam_lenh(db: Session, ids: Sequence[int]) -> dict[int, int]:
-    """Người đã được giao làm lệnh trên đơn (màn Lệnh sản xuất, nút Giao)."""
-    return {o.id: o.nguoi_lam_lenh_id for o in PhanViecRepository(db).don_ban(ids) if o.nguoi_lam_lenh_id}
+def _nguoi_lam_lenh(db: Session, ids: Sequence[int]) -> dict[int, dict[int, int | None]]:
+    """Người phụ trách của lệnh chưa xuống xưởng (màn Lệnh sản xuất, nút Giao), theo dòng đơn."""
+    from ...repositories.lsx_repo import LsxRepository
+
+    ra: dict[int, dict[int, int | None]] = {}
+    for x in LsxRepository(db).lenh_chua_xuong_cua_don(ids):
+        ra.setdefault(x.order_id, {})[x.order_line_id] = x.nguoi_phu_trach_id
+    return ra
+
+
+def _ghi_nguoi_lam_lenh(db: Session, don_id: int, dong_ids: list[int] | None, nguoi_id: int | None,
+                        boi_id: int | None) -> None:
+    """Người giữ việc thành người phụ trách lệnh, qua đúng hàm giao lệnh; `None` là về chưa giao."""
+    from ...repositories.audit_repo import AuditLogRepository
+    from ...repositories.document_sequence_repo import DocumentSequenceRepository
+    from ...repositories.lsx_repo import LsxRepository
+    from ..lsx_giao import LsxGiaoService
+    from ..lsx_service import LsxService
+    from ..sequence_service import SequenceService
+
+    repo = LsxRepository(db)
+    lsx_ids = [x.id for x in repo.lenh_chua_xuong_cua_don([don_id])
+               if dong_ids is None or x.order_line_id in dong_ids]
+    if lsx_ids:
+        LsxGiaoService(LsxService(db, repo, AuditLogRepository(db), SequenceService(
+            DocumentSequenceRepository(db)))).dat_phu_trach(lsx_ids, nguoi_id, boi_id)
 
 
 def _phieu_giao(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
@@ -256,8 +287,9 @@ KHAU: tuple[Khau, ...] = (
     Khau("lap_don_ban", "Lập đơn hàng bán", "bao_gia", "don_hang_ban", "don_hang_ban", _bao_gia,
          khi="Khi khách đã đồng ý báo giá mà đơn chưa chốt", quyen_lap=("create",)),
     Khau("lap_lenh_sx", "Lập lệnh sản xuất", "don_hang_ban", "lenh_san_xuat", "san_xuat", _lenh_sx,
-         khi="Khi đơn bán đã chuyển sang sản xuất còn dòng chưa có lệnh",
-         tach_dong=True, nguoi_san_co=_nguoi_lam_lenh, bao_sau=True, quyen_lap=("create", "reassign")),
+         khi="Khi đơn bán đã chuyển sang sản xuất còn dòng chưa có lệnh hoặc lệnh chưa phát xuống xưởng",
+         tach_dong=True, nguoi_theo_dong=_nguoi_lam_lenh, ghi_nguoi=_ghi_nguoi_lam_lenh,
+         xong_boi_nguoi_bam=True, bao_sau=True, quyen_lap=("read",)),
     # Gói G: Phiếu giao hàng thành phân hệ riêng thì đổi `module_dich` của khâu này sang module mới.
     # `giao_hang` đang tắt ở cả hai bản nên hiện khâu này không sinh việc trên máy thật.
     Khau("lap_phieu_giao", "Lập phiếu giao hàng", "don_hang_ban", "phieu_giao_hang", "giao_hang", _phieu_giao,

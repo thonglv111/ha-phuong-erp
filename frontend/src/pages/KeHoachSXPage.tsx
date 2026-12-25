@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { X } from "lucide-react";
 
+import { api } from "../api/client";
 import { lsxGhepApi, type TabLenh } from "../api/lsxGhep";
 import { useCan } from "../auth/permissions";
 import { useAuth } from "../auth/useAuth";
@@ -20,6 +21,7 @@ import { LsxDetailView } from "./LsxDetailView";
 import { useNapTenDonVi } from "./tenDonVi";
 import { useLocMan } from "./thanh-loc/useLocMan";
 import { DaiViec, NutTraViec, useViecTrenPhieu } from "../components/phan-viec/DaiViec";
+import { moLenhTheoViec } from "./moLenhTheoViec";
 import { nhacHopThu } from "../lib/demHopThu";
 
 import "./ke-hoach-sx.css";
@@ -76,9 +78,24 @@ export function KeHoachSXPage({
   const maViec = duViec?.item.id;
   useEffect(() => {
     if (!duViec) return;
-    setTab("cho");
-    setView({ mode: "list" });
-    setXem((m) => ({ ...m, cho: { chip: "chua_co_lenh", q: duViec.item.source.number, trang: 1 } }));
+    const { id: donId, number } = duViec.item.source;
+    const hangCho = () => {
+      setTab("cho");
+      setView({ mode: "list" });
+      setXem((m) => ({ ...m, cho: { chip: "chua_co_lenh", q: number, trang: 1 } }));
+    };
+    if (!token) return;
+    // Lệnh thường đã tự sinh lúc chốt đơn: mở thẳng lệnh còn chờ phát.
+    api.lsx.list(token, { order_id: donId }).then((r) => {
+      const noi = moLenhTheoViec(r.items);
+      if (noi.kieu === "lenh") setView({ mode: "lenh", id: noi.id });
+      else if (noi.kieu === "chua-co-lenh") hangCho();
+      else {
+        setTab("lenh");
+        setView({ mode: "list" });
+        setXem((m) => ({ ...m, lenh: { ...XEM_DAU.lenh, q: number } }));
+      }
+    }).catch(hangCho);
     // Chỉ khi đổi việc: đọc lại số liệu không được giật ô tìm người ta đang sửa.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [maViec]);
@@ -135,6 +152,7 @@ export function KeHoachSXPage({
   if (view.mode === "lenh") {
     return (
       <main className="khsx">
+        <DaiViec viec={viec} toiId={user?.id ?? null} onMo={navigate} />
         <LsxDetailView
           key={view.id}
           lsxId={view.id}
@@ -146,6 +164,7 @@ export function KeHoachSXPage({
           eventTick={eventTick}
           dinhKemTick={dinhKemDem?.[view.id] ?? 0}
         />
+        {token && <NutTraViec token={token} viec={viec} onXong={() => { viec.bo(); navigate?.("cong-viec"); }} />}
         {theBao}
       </main>
     );

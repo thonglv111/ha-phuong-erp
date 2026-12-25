@@ -113,24 +113,6 @@ def test_lap_don_ban_theo_trang_thai_bao_gia_ke_ca_update_hang_loat(client):
     assert v.trang_thai == VIEC_HUY and v.huy_luc is not None
 
 
-def test_lap_lenh_giao_cho_nguoi_da_duoc_giao_san(client):
-    ai, vai = _nguoi("kt")
-    khac, _ = _nguoi("kt2", vai_ten="Vai khác")
-    _nhan("lenh_san_xuat", vai)
-    don, _ = _sales_order(suffix="MV-L")
-    assert _viec("lap_lenh_sx") == []  # chưa xuống sản xuất
-
-    _sua(Order, don, nguoi_lam_lenh_id=khac, san_xuat_released_at=datetime.now(timezone.utc))
-    v = _mot("lap_lenh_sx", don)
-    assert (v.trang_thai, v.nguoi_id) == (VIEC_DA_GIAO, khac)
-
-    _sua(Order, don, nguoi_lam_lenh_id=ai)  # đổi người ở màn Lệnh sản xuất thì việc đi theo
-    assert _mot("lap_lenh_sx", don).nguoi_id == ai
-
-    _sua(Order, don, status=STATUS_CANCELLED)
-    assert _mot("lap_lenh_sx", don).trang_thai == VIEC_HUY
-
-
 def test_lap_phieu_giao_va_hoa_don_ban(client):
     h = _headers(client)
     _, vai = _nguoi("gh")

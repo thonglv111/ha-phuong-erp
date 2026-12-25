@@ -17,3 +17,9 @@ describe("chuNut · phiếu kho", () => {
     expect(chuNut(the())).toBe("Lập phiếu kho");
   });
 });
+
+describe("chuNut · lập lệnh", () => {
+  it("lệnh đã tự sinh sẵn nên nút là mở lệnh để làm tiếp tới khi phát", () => {
+    expect(chuNut({ step: "lap_lenh_sx", summary: { drafts: [] }, source: {} } as unknown as TheViec)).toBe("Mở lệnh");
+  });
+});

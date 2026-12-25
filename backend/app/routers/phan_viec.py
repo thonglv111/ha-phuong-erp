@@ -15,9 +15,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_db
+from ..doi_tuong_nhan import NGHE_LENH
 from ..deps import CurrentUser, get_authorization_service, get_purchase_service, require_permission
 from ..models.role import SCOPE_OWN
 from ..models.user import User
+from ..realtime import hub
 from ..repositories.order_repo import OrderRepository
 from ..repositories.phan_viec_repo import PhanViecRepository
 from ..repositories.stock_request_repo import StockRequestRepository
@@ -215,6 +217,8 @@ def _lam(db: Session, user: User, item_ids: list[int], ham: Callable[[int], obje
     _phai_thay(db, user, item_ids)
     ra = [ham(i) for i in item_ids]  # hỏng một việc thì không commit việc nào
     db.commit()
+    if PhanViecRepository(db).co_viec_khau(item_ids, "lap_lenh_sx"):  # người phụ trách lệnh vừa đổi theo
+        hub.gui({"type": "lsx_changed"}, quyen=NGHE_LENH)
     return ra
 
 

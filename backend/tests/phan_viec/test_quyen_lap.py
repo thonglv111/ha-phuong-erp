@@ -42,16 +42,13 @@ def test_lap_don_ban_can_quyen_lap_don(client, quyen, duoc):
     assert _lam_duoc(viec.id, ai) is duoc
 
 
-@pytest.mark.parametrize("quyen,duoc", [
-    ({"can_create": True}, False),  # màn Lệnh sản xuất tạo lệnh cho dòng đơn đòi cả quyền giao
-    ({"can_create": True, "can_reassign": True}, True),
-])
-def test_lap_lenh_can_ca_quyen_giao(client, quyen, duoc):
+@pytest.mark.parametrize("quyen,duoc", [({"can_create": True}, False), ({"can_read": True}, True)])
+def test_lap_lenh_chi_can_xem_duoc_man_lenh(client, quyen, duoc):
     ai, vai = _nguoi("kt")
     _cap(vai, "san_xuat", **quyen)
-    _nhan("lenh_san_xuat", vai)
+    _nhan("lenh_san_xuat", vai, CACH_MOT_NGUOI, ai)
     don, _ = _sales_order(suffix="Q-L")
-    _sua(Order, don, nguoi_lam_lenh_id=ai, san_xuat_released_at=datetime.now(timezone.utc))
+    _sua(Order, don, san_xuat_released_at=datetime.now(timezone.utc))
 
     assert _lam_duoc(_mot("lap_lenh_sx", don).id, ai) is duoc
 

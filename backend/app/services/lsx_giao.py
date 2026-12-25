@@ -169,7 +169,17 @@ class LsxGiaoService:
                 or not all(any(_thay(x) for x in cua_bai.get(b.id, [])) for b in bai)):
             raise LsxConflict("Có lệnh không còn hoặc ngoài phạm vi của bạn — tải lại danh sách")
 
-        ten_moi = chon[nguoi_nhan_id]
+        kq = self._gan_nguoi(le, bai, cua_bai, nguoi_nhan_id, actor.id, ten_moi=chon[nguoi_nhan_id])
+        doi = kq.pop("doi")
+        self.repo.commit()
+        kq["lsx_ids"] = doi
+        return kq
+
+    def _gan_nguoi(self, le: list, bai: list, cua_bai: dict, nguoi_nhan_id: int | None,
+                   boi_id: int | None, *, ten_moi: str | None = None) -> dict:
+        """Gán người phụ trách cho lệnh lẻ và bài, ghi nhật ký. Không commit, không kiểm quyền."""
+        if ten_moi is None and nguoi_nhan_id is not None:
+            ten_moi = self.svc._user_names({nguoi_nhan_id}).get(nguoi_nhan_id, f"#{nguoi_nhan_id}")
         ten_cu = self.svc._user_names(
             {x.nguoi_phu_trach_id for x in le if x.nguoi_phu_trach_id}
             | {b.nguoi_phu_trach_id for b in bai if b.nguoi_phu_trach_id})
@@ -181,10 +191,10 @@ class LsxGiaoService:
             if x.nguoi_phu_trach_id == nguoi_nhan_id:
                 return False
             x.nguoi_phu_trach_id = nguoi_nhan_id
-            x.giao_luc = bay_gio
-            x.nguoi_giao_id = actor.id
+            x.giao_luc = bay_gio if nguoi_nhan_id else None
+            x.nguoi_giao_id = boi_id if nguoi_nhan_id else None
             # Tự giao cho mình thì không có gì "chưa mở" để báo.
-            x.phu_trach_mo_luc = bay_gio if nguoi_nhan_id == actor.id else None
+            x.phu_trach_mo_luc = bay_gio if nguoi_nhan_id and nguoi_nhan_id == boi_id else None
             doi.append(x.id)
             return True
 
@@ -192,8 +202,9 @@ class LsxGiaoService:
             lai = cu is not None
             kq["giao_lai" if lai else "da_giao"].append(ma)
             self.svc.audit.create(
-                actor_user_id=actor.id, action="giao_lai_lsx" if lai else "giao_lsx", target=dich,
-                detail=(f"Giao lại {ma} từ {ten_cu.get(cu, f'#{cu}')} sang {ten_moi}" if lai
+                actor_user_id=boi_id, action="giao_lai_lsx" if lai else "giao_lsx", target=dich,
+                detail=(f"Bỏ giao {ma}, trước do {ten_cu.get(cu, f'#{cu}')} phụ trách" if nguoi_nhan_id is None
+                        else f"Giao lại {ma} từ {ten_cu.get(cu, f'#{cu}')} sang {ten_moi}" if lai
                         else f"Giao {ma} cho {ten_moi} phụ trách"),
                 commit=False)
 
@@ -218,11 +229,18 @@ class LsxGiaoService:
             # Nhật ký của từng lệnh con: tab Lịch sử của lệnh phải kể được ai giao.
             for x, cu in doi_con:
                 self.svc.audit.create(
-                    actor_user_id=actor.id, action="giao_lsx" if cu is None else "giao_lai_lsx",
-                    target=f"lsx:{x.id}", detail=f"Giao theo bài {b.ma} cho {ten_moi}", commit=False)
-        self.repo.commit()
-        kq["lsx_ids"] = doi
+                    actor_user_id=boi_id, action="giao_lsx" if cu is None else "giao_lai_lsx",
+                    target=f"lsx:{x.id}", detail=f"Giao theo bài {b.ma} cho {ten_moi}" if nguoi_nhan_id else f"Bỏ giao theo bài {b.ma}", commit=False)
+        kq["doi"] = doi
         return kq
+
+    def dat_phu_trach(self, lsx_ids: list[int], nguoi_id: int | None, boi_id: int | None) -> None:
+        """Đặt người phụ trách từ phần Công việc: lệnh trong bài thì cả bài; `None` là về chưa giao. Người
+        nhận đã do phần Công việc kiểm theo vai nhận. KHÔNG commit."""
+        bai_cua = self.repo.bai_id_cua_lenh(lsx_ids)
+        le = self.repo.lenh_theo_ids_tran([i for i in lsx_ids if i not in bai_cua])
+        bai = self.repo.bai_theo_ids(sorted(set(bai_cua.values())))
+        self._gan_nguoi(le, bai, self.repo.lenh_cua_bai([b.id for b in bai]), nguoi_id, boi_id)
 
     def danh_dau_da_mo(self, lsx: Lsx, user_id: int) -> bool:
         """Người phụ trách mở lệnh ⇒ tắt chấm; lệnh trong bài thì tắt cả bài. True nếu có đổi."""

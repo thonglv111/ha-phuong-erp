@@ -114,7 +114,7 @@ viết công thức thứ hai. Còn lại bằng 0 thì việc tự xong; hủy 
 | Khâu | Từ | Việc | Đo còn lại bằng |
 | --- | --- | --- | --- |
 | Kinh doanh | Báo giá khách đồng ý | Lập đơn hàng bán | báo giá chưa lên đơn |
-| Kỹ thuật | Đơn hàng bán đã chốt | Lập lệnh sản xuất | dòng đơn chưa có lệnh (`/api/lsx/chua-co-lenh`) |
+| Kỹ thuật | Đơn hàng bán đã chốt | Lập lệnh sản xuất | dòng đơn chưa có lệnh, hoặc lệnh chưa phát xuống xưởng |
 | Giao hàng | Đơn hàng bán, kho có thành phẩm | Lập phiếu giao hàng | số còn phải giao của từng dòng (gói G) |
 | Kế toán | Phiếu giao hàng khách đã nhận | Lập hóa đơn bán | `hoa_don_ban/hang_cho.py` |
 | Thu mua | Yêu cầu mua hàng | Đặt mua | món chưa vào đơn mua |
@@ -128,7 +128,8 @@ viết công thức thứ hai. Còn lại bằng 0 thì việc tự xong; hủy 
   nhận, Luôn giao một người. Chưa khai thì khâu đó không sinh việc, các màn chạy như hôm nay. Hạn làm khai ở tab con Phân việc của loại chứng từ nguồn trong
   Quy trình duyệt.
 - **Quyền không đổi**: nhận việc không cho thêm quyền lập chứng từ. Người giữ việc mà thiếu quyền thì ô Làm ghi "Bạn chưa có quyền lập chứng từ này".
-- **Lập lệnh sản xuất đã có nút Giao** ở màn Lệnh sản xuất. Người được giao đọc và ghi vào đúng chỗ đang có, không tạo người giữ việc thứ hai.
+- **Lập lệnh sản xuất đã có nút Giao** ở màn Lệnh sản xuất. Người được giao đọc và ghi vào đúng chỗ đang có (người phụ trách của lệnh, lệnh trong bài ghép thì của cả bài), không tạo người giữ việc thứ hai.
+- **Vì sao khâu lập lệnh không đo "dòng chưa có lệnh"** (đổi 25/12/2026): chốt đơn đủ cọc thì phần mềm tự sinh lệnh Nháp cho mọi dòng, việc đo kiểu đó mở ra là tự đóng ngay và Kế hoạch không bao giờ thấy. Khâu chỉ xong khi lệnh đã xuống xưởng; người xong là người bấm phát lệnh.
 - **Tổ sản xuất vẫn dùng Việc của tổ**, không đưa việc xưởng vào đây.
 - Chứng từ đang dở lúc bật một khâu được tạo việc ngay lần lưu đó, để không bỏ sót.
 - Quá hạn thì nhắc người giữ việc, quá thêm một hạn nữa thì báo người chia. Người giữ việc nghỉ việc hoặc đổi phòng thì việc quay về hàng chờ chia.

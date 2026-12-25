@@ -67,6 +67,9 @@ class PhanViecRepository:
         return {i: s for i, s in self.db.execute(
             select(Quote.id, Quote.status).where(Quote.id.in_(ids))).all()}
 
+    def co_viec_khau(self, ids: Sequence[int], khau: str) -> bool:
+        return self.db.scalar(select(PhanViec.id).where(PhanViec.id.in_(ids), PhanViec.khau == khau).limit(1)) is not None
+
     def don_ban(self, ids: Sequence[int]) -> list[Order]:
         return list(self.db.scalars(
             select(Order).where(Order.id.in_(ids)).options(selectinload(Order.lines))))

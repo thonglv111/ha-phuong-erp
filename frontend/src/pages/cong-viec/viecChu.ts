@@ -6,7 +6,7 @@ import { soVN } from "../../components/LuoiDs";
 
 const NUT: Record<string, string> = {
   lap_don_ban: "Lập đơn",
-  lap_lenh_sx: "Lập lệnh",
+  lap_lenh_sx: "Mở lệnh",
   lap_phieu_giao: "Lập phiếu giao",
   lap_hoa_don_ban: "Lập hóa đơn",
   dat_mua: "Đặt mua",
