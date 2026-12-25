@@ -22,6 +22,7 @@ from ..repositories.module_notification_repo import ModuleNotificationRepository
 from ..repositories.notification_repo import NotificationRepository
 from ..schemas.chuong_thong_bao import ChuongDich, ChuongDong, ChuongOut
 from .duyet.chung import bang_ten, loai_dang_bat, utc
+from .tin_mo_duoc import LocDich
 from .thong_bao_man import KENH_VIEC, dieu_kien_cua
 
 SO_DONG = 30
@@ -234,6 +235,7 @@ def liet_ke(db: Session, authz, user, *, now: datetime | None = None) -> ChuongO
     tra_id = _tra_id(db, [{"channel": n.channel, "source_code": n.source_code} for n in nhom])
     ten = hop.ten_nguoi({d["actor_user_id"] for ds in cung_viec.values() for d in ds[:1] if d["actor_user_id"]}
                         | {n.nguoi_lam for n in nhom if n.nguoi_lam})
+    loc = LocDich(db, authz, user)
     dong: list[ChuongDong] = []
     for ma_nguon, cac in cung_viec.items():
         d = cac[0]
@@ -247,9 +249,9 @@ def liet_ke(db: Session, authz, user, *, now: datetime | None = None) -> ChuongO
             dich=dich,
         ))
     for n in nhom:
-        dich = _dich(n.channel, n.source_code, tra_id, n.event_type)
+        dich = loc(_dich(n.channel, n.source_code, tra_id, n.event_type))
         if n.channel == "duyet":
-            if n.event_type != "duyet_thieu_nguoi":  # tin này mở thẳng Quy trình duyệt
+            if dich.kenh and n.event_type != "duyet_thieu_nguoi":  # tin này mở thẳng Quy trình duyệt
                 dich.params = {"tin": f"moi:{n.ma}"}
         dong.append(ChuongDong(
             khoa=f"moi:{n.ma}", nguon="moi", id=n.ma, ma_tin=[f"moi:{i}" for i in str(n.cac_ma).split(",")],
@@ -260,7 +262,7 @@ def liet_ke(db: Session, authz, user, *, now: datetime | None = None) -> ChuongO
         dong.append(ChuongDong(
             khoa=f"cu:{n.ma}", nguon="cu", id=n.ma, ma_tin=[f"cu:{i}" for i in str(n.cac_ma).split(",")],
             so_lan=n.so_lan, cau=n.tieu_de, chi_tiet=n.noi_dung,
-            luc=utc(n.luc), chua_xem=bool(n.chua_doc), dich=dich_cu(n.link_loai, n.link_id),
+            luc=utc(n.luc), chua_xem=bool(n.chua_doc), dich=loc(dich_cu(n.link_loai, n.link_id)),
         ))
     dong.sort(key=lambda x: (x.luc, x.id), reverse=True)
     return ChuongOut(chua_xem=dem(db, authz, user, now=now), dong=dong[:SO_DONG])

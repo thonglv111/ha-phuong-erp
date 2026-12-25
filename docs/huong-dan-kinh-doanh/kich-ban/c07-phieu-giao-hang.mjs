@@ -46,6 +46,8 @@ export default async ({ page, chup, khoanh, mo }) => {
     await ctx.close();
   };
 
+  // Cắt sát hộp thoại hay ngăn phiếu (bỏ nền mờ và thanh bên) để chữ trong ảnh còn đọc được khi in.
+  const khungCat = (x, y, width, height) => ({ x, y, width, height });
   await rong(1440, 900);
 
   // kd-50: chặng Giao của đơn.
@@ -70,7 +72,7 @@ export default async ({ page, chup, khoanh, mo }) => {
     { loc: page.getByLabel("Chọn đơn DH-2612-018") },
     { loc: page.getByRole("button", { name: "Lấy 2 đơn bán" }) },
   ]);
-  await chup("kd-51-pgh-lay-don");
+  await chup("kd-51-pgh-lay-don", khungCat(318, 204, 804, 490));
   await page.getByRole("button", { name: "Lấy 2 đơn bán" }).click();
   await doi(2000);
   const conThieu = page.getByRole("button", { name: /^Giao .* còn .* giao sau$/ });
@@ -81,7 +83,7 @@ export default async ({ page, chup, khoanh, mo }) => {
     { loc: nut("Lưu nháp").or(page.getByRole("button", { name: /^Lưu nháp/ })).first() },
     { loc: page.getByRole("button", { name: /^Xác nhận/ }) },
   ]);
-  await chup("kd-52-pgh-lap");
+  await chup("kd-52-pgh-lap", khungCat(233, 0, 1207, 900));
   await conThieu.click();
   await doi(800);
   await page.getByRole("button", { name: /^Xác nhận/ }).click();
@@ -107,7 +109,7 @@ export default async ({ page, chup, khoanh, mo }) => {
     { loc: nut("Lập hóa đơn").or(nut("In phiếu")).last() },
     { loc: nut("Khách trả hàng") },
   ]);
-  await chup("kd-54-pgh-ngan");
+  await chup("kd-54-pgh-ngan", khungCat(262, 0, 1178, 640));
   await nut("In phiếu").click();
   await doi(2500);
   await khoanh([
@@ -115,7 +117,7 @@ export default async ({ page, chup, khoanh, mo }) => {
     { loc: page.getByText(/^Không giá/).first() },
     { loc: page.getByRole("button", { name: "In / Lưu PDF" }) },
   ]);
-  await chup("kd-55-pgh-in");
+  await chup("kd-55-pgh-in", khungCat(298, 12, 844, 815));
 
   // kd-56: khách trả hàng, kho nhập lại.
   await moPhieu("PGH0002");
@@ -127,7 +129,7 @@ export default async ({ page, chup, khoanh, mo }) => {
     { loc: page.getByLabel(/Số trả Tem nhãn hộp quà/) },
     { loc: nut("Gửi kho nhập lại") },
   ]);
-  await chup("kd-56-pgh-tra");
+  await chup("kd-56-pgh-tra", khungCat(428, 302, 584, 296));
   await nut("Gửi kho nhập lại").click();
   await doi(2500);
   await khoGhiSo();
@@ -153,7 +155,7 @@ export default async ({ page, chup, khoanh, mo }) => {
     { loc: page.getByPlaceholder("VD: Khách hẹn lại ngày nhận") },
     { loc: page.getByRole("button", { name: "Hủy phiếu", exact: true }).last() },
   ]);
-  await chup("kd-57-pgh-huy");
+  await chup("kd-57-pgh-huy", khungCat(262, 0, 1178, 765));
 
   // kd-53: danh sách.
   await moMan("phieu-giao-hang");
