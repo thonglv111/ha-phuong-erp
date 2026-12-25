@@ -9,6 +9,7 @@ import { errMsg, reqQuaDai } from "../shared/helpers";
 import { SU_KIEN_HOP_THU } from "../../../../lib/demHopThu";
 import { CAU_CHE, coSoChe, giaTriDeNghi } from "../../don/deNghiHoSo";
 import { useViecDangGiu } from "../../don/useViecDangGiu";
+import { DongLoiViecGiu } from "../../don/DongLoiViecGiu";
 
 export function RequestQueueModal({
   token,
@@ -62,7 +63,7 @@ export function RequestQueueModal({
           </button>
         </header>
         <div className="ns-modal__body">
-          {loiGiu && <EmptyState trangThai="loi" loi={loiGiu} onThuLai={thuLai} inline />}
+          {loiGiu && <DongLoiViecGiu onThuLai={thuLai} />}
           {!items && !listError && <EmptyState trangThai="dang-tai" inline />}
           {listError && (
             <EmptyState trangThai="loi" loi={listError} onThuLai={load} inline />

@@ -10,6 +10,7 @@ import { StatusTabs } from "../../../../components/StatusTabs";
 import { fmtDate, fmtDateISO, fmtDateTime } from "../../../../utils/format";
 import { ThanhLoc } from "../../../thanh-loc/ThanhLoc";
 import { useViecDangGiu } from "../../don/useViecDangGiu";
+import { DongLoiViecGiu } from "../../don/DongLoiViecGiu";
 import { thamSoKy } from "../../../thanh-loc/ky-danh-sach";
 import { dkTabDon, nguoiLenUrl, nguoiTuUrl, tabTrangThai, thamSoNguoi, useLocTab } from "../../dieu-kien-don";
 import {
@@ -114,7 +115,7 @@ export function AdjustRequestsTab({
         />
       </div>
 
-      {loiGiu && <EmptyState trangThai="loi" loi={loiGiu} onThuLai={thuLai} inline />}
+      {loiGiu && <DongLoiViecGiu onThuLai={thuLai} />}
 
       {!items ? (
         <EmptyState trangThai="dang-tai" inline />

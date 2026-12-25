@@ -4,12 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, Smartphone } from "lucide-react";
 import { api, type DeviceRow } from "../../../../api/client";
 import { ConfirmDialog } from "../../../../components/ConfirmDialog";
-import { EmptyRow, EmptyState } from "../../../../components/EmptyState";
+import { EmptyRow } from "../../../../components/EmptyState";
 import { RowActionButton } from "../../../../components/RowActionButton";
 import { PhanTrangDayDu } from "../../../../components/PhanTrangDayDu";
 import { StatusTabs } from "../../../../components/StatusTabs";
 import { useKhiTickDoi } from "../../../../hooks/useKhiTickDoi";
 import { useViecDangGiu } from "../../don/useViecDangGiu";
+import { DongLoiViecGiu } from "../../don/DongLoiViecGiu";
 import { useHep } from "../../../../lib/useHep";
 import { phatToast } from "../../../../lib/toastNoi";
 import { fmtDateTimePhut } from "../../../../utils/format";
@@ -345,7 +346,7 @@ export function MayChamCongTab({
         </div>
       )}
 
-      {loiGiu && <EmptyState trangThai="loi" loi={loiGiu} onThuLai={thuLai} inline />}
+      {loiGiu && <DongLoiViecGiu onThuLai={thuLai} />}
 
       <div className="cc-timesheet-scroll-container cc-may-khung">
         <div ref={cuonRef} className={`cc-may-cuon${tran ? " cc-may-cuon--tran" : ""}${coChon ? " cc-may-cuon--chon" : ""}`}>

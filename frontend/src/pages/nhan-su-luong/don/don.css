@@ -13,6 +13,10 @@
 .don-chan { display: flex; flex-wrap: wrap; gap: var(--sp-2); width: 100%; }
 .don-chan > .btn { flex: 1 1 0; justify-content: center; min-height: 44px; }
 
+/* Một dòng trên bảng khi chưa hỏi được việc đang giữ. */
+.don-loi-giu { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: var(--sp-2) 0; color: var(--tt-do-fg); }
+.don-loi-giu .btn { min-height: 36px; }
+
 /* Hàng lối tắt dưới đầu màn: sang Công việc để duyệt. */
 .don-tat { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .don-tat .btn { min-height: 36px; }
