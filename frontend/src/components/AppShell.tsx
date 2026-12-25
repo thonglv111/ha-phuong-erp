@@ -193,6 +193,8 @@ export interface NavParams {
   openDonId?: number;
   /** Mở sẵn ngăn của một việc được giao trên màn Công việc (`?workItem=`). */
   workItem?: number;
+  /** Nút làm của một việc được giao: màn Công việc gắn `workItem` rồi mở màn lập điền sẵn. */
+  deLam?: boolean;
   /** Liên thông: mở Chấm công / Nghỉ phép / Lương lọc theo đúng nhân viên này. */
   focusEmployeeId?: number;
   /** Liên thông từ Hồ sơ NV, nút "Đặt ca nền" (bản rà E6, 07/09/2026): mở Chấm công ở tab
@@ -1639,6 +1641,7 @@ export function AppShell() {
             navigate={navigate}
             openOrderId={navParams?.openOrderId ?? null}
             taoTuBaoGia={navParams?.taoTuBaoGia ?? null}
+            viecId={navParams?.workItem ?? null}
             eventTick={tickCua("ban_hang", "san_xuat", "kho", "giao_hang")}
           />
         );

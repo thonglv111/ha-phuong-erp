@@ -226,7 +226,8 @@ def mot_viec(db: Session, user: User, authz: AuthorizationService, viec_id: int)
         "lines": mon,
         "history": _lich_su(db, v.id),
         "actions": {
-            "create": cua_toi or (cho_nhan and la_chia),
+            "create": (cua_toi or (cho_nhan and la_chia))
+            and all(authz.can(user, k.module_dich, q) for q in k.quyen_lap),
             "giveBack": cua_toi,
             "dispatch": mo and la_chia,
             "selfAssign": cho_nhan and la_chia,

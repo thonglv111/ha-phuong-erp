@@ -51,9 +51,13 @@ const MAN_LAM: Record<string, string> = {
   lap_phieu_chi: "ke-toan-phieu-chi",
 };
 
+/** Khâu đã mở thẳng được màn lập điền sẵn: `deLam` để nơi mở gắn thêm mã việc (`workItem`). */
+const DIEN_SAN = new Set(["lap_don_ban"]);
+
 export function moDeLam(khau: string, nguon: NguonViec): ChoToi | null {
   const nav = MAN_LAM[khau];
   if (!nav) return null;
+  if (DIEN_SAN.has(khau)) return { nav, params: { deLam: true } };
   // Mua hàng lọc sẵn đúng mã; các màn khác tạm mở danh sách.
   return { nav, params: nav === "mua-hang" ? { focusRequestCode: maDau(nguon.number) } : {} };
 }

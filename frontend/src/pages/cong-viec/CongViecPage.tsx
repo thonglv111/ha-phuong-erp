@@ -509,7 +509,9 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
       )}
 
       {viecId !== null && (
-        <NganViecGiao key={viecId} token={token} toiId={auth.user?.id ?? null} viecId={viecId} onDong={() => setViecId(null)} onMo={onMo} />
+        <NganViecGiao key={viecId} token={token} toiId={auth.user?.id ?? null} viecId={viecId} onDong={() => setViecId(null)}
+          // Nút làm của khâu điền sẵn: màn đích nhận mã việc đang mở.
+          onMo={(nav, p) => onMo(nav, p?.deLam ? { ...p, workItem: viecId } : p)} />
       )}
 
       <HopDuyetNhieu

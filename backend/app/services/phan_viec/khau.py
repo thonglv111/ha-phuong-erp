@@ -59,6 +59,9 @@ class Khau:
     nguoi_san_co: Callable[[Session, Sequence[int]], dict[int, int]] | None = None
     #: Phần mềm thường tự làm xong ngay sau khi sinh: tin "việc mới" để lượt quét gửi nếu việc còn mở.
     bao_sau: bool = False
+    #: Thao tác trên `module_dich` người làm phải có đủ thì nút làm mới hiện: màn lập đòi gì khai nấy.
+    #: Trống là khâu chưa nối màn lập điền sẵn.
+    quyen_lap: tuple[str, ...] = ()
 
 
 def _theo_dong(ids: Sequence[int], dong: dict[int, dict[int, float]], tien: dict[int, int] | None = None,
@@ -251,7 +254,7 @@ def _phieu_chi(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
 
 KHAU: tuple[Khau, ...] = (
     Khau("lap_don_ban", "Lập đơn hàng bán", "bao_gia", "don_hang_ban", "don_hang_ban", _bao_gia,
-         khi="Khi khách đã đồng ý báo giá mà đơn chưa chốt"),
+         khi="Khi khách đã đồng ý báo giá mà đơn chưa chốt", quyen_lap=("create",)),
     Khau("lap_lenh_sx", "Lập lệnh sản xuất", "don_hang_ban", "lenh_san_xuat", "san_xuat", _lenh_sx,
          khi="Khi đơn bán đã chuyển sang sản xuất còn dòng chưa có lệnh",
          tach_dong=True, nguoi_san_co=_nguoi_lam_lenh, bao_sau=True),

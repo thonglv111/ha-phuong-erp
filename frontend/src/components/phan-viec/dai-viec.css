@@ -1,0 +1,31 @@
+/* Dải việc đầu màn lập: bốn mẩu (nguồn, ai giao, ai làm, xong thì tới đâu). */
+.dv { flex: none; margin-bottom: 12px; padding: 10px 16px; border: 1px solid var(--rule); border-radius: var(--r-3); background: var(--paper); }
+.dv--het, .dv__het { color: var(--tt-cam-fg); }
+.dv__het { margin: 0 0 8px; }
+.dv__duong { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0; }
+.dv-muc { min-width: 0; }
+.dv-muc dt { color: var(--ash-2); font-size: 12.5px; }
+.dv-muc dd { display: flex; flex-direction: column; margin: 0; }
+.dv-phu { color: var(--ash-2); font-size: 12.5px; }
+.dv-so { padding: 0; border: 0; background: none; color: var(--tt-xanh-fg); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.dv-tra { align-self: flex-start; }
+.dv-lydo { display: flex; flex-direction: column; gap: 4px; }
+.dv-lydo textarea { width: 100%; padding: 8px; border: 1px solid var(--rule); border-radius: var(--r-3); font: inherit; resize: vertical; }
+
+.dv-chan { display: flex; flex: none; padding: 10px 16px; border-top: 1px solid var(--rule); }
+/* Ngăn đơn cuộn cả khối: chân dính đáy để nút trả lại luôn thấy. */
+.dhb__drawer-content .dv-chan { position: sticky; bottom: 0; z-index: 2; background: var(--paper); }
+.dhb__drawer-content .dv { margin: 8px 16px 0; }
+
+/* Điện thoại: nhãn đứng cạnh giá trị, bỏ dòng phụ, gọn hai dòng. */
+@media (max-width: 767px) {
+  .dv { padding: 8px 12px; }
+  .dv__duong { align-items: center; gap: 2px 16px; }
+  .dv-muc { display: flex; align-items: baseline; gap: 6px; }
+  .dv-phu { display: none; }
+  /* Đang là việc của chính người xem thì tên mình không cần nhắc, để dải còn hai dòng. */
+  .dv-muc--minh { display: none; }
+  .dv { font-size: 13px; }
+  .dv .dv-so { min-height: 0; }
+  .dv-tra { min-height: 44px; width: 100%; justify-content: center; }
+}

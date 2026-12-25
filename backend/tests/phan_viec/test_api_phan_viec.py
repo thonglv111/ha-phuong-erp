@@ -83,6 +83,7 @@ def test_hang_cho_chia_cua_truong_phong_va_viec_cua_toi(client):
     phong = _get(client, n["truong"], "/items", view="unit", unitId=str(n["vai"]))["items"]
     assert [y["id"] for y in phong] == [v.id]
 
+    _quyen(n["vai"], "don_hang_ban", can_create=True)
     ct = _get(client, n["a"], f"/items/{v.id}")
     assert ct["actions"] == {"create": True, "giveBack": True, "dispatch": False, "selfAssign": False,
                              "split": False, "claim": False, "takeBack": False}
