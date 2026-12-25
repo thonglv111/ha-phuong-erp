@@ -25,6 +25,7 @@ import { OvertimeFormModal } from "./modals/OvertimeFormModal";
 import { useDonMo } from "../don/donMo";
 import { NganDonTangCa } from "../don/NganDonTangCa";
 import { NutDonCuaToi } from "../don/NutDonCuaToi";
+import { hoiRutLai, useHoiTruoc } from "../don/hoiHuy";
 import { PAGE_SIZE } from "./shared/constants";
 import { errText, minToHhmm } from "./shared/helpers";
 import { dangXinHuy, homNayYmd, LyDoDialog } from "../xin-huy/XinHuy";
@@ -186,6 +187,7 @@ export function TangCaPage({
     setQueuePage(1);
   };
 
+  const { hoi, hop: hopHoi } = useHoiTruoc();
   const { don, mo, dong, taiLai } = useDonMo<OvertimeRequest>(token, "overtime", openDonId, navSeq);
   useEffect(() => { taiLai(); }, [eventTick, taiLai]);
   // Mở một phiếu: người quản lý xem ở "Tất cả phiếu", còn lại ở "Phiếu của tôi".
@@ -243,6 +245,7 @@ export function TangCaPage({
     // tiêu đề phụ "Phiếu tăng ca của tôi" (nút chuyển đã nói), bỏ số đếm trên nút Duyệt phiếu (luật
     // không badge số trên tab — còn phiếu chờ thì chấm cam, số nằm ở "Chờ duyệt" của hàng lọc).
     <div className="ns lds tc-a">
+      {hopHoi}
       <header className="lds-dau">
         <h1 className="lds-dau__ten">Tăng ca</h1>
         {tuPhucVu && canApprove && (
@@ -269,7 +272,7 @@ export function TangCaPage({
           )}
           {tab === "approve" && canApprove && (
             <Button variant="accent" onClick={() => setCreating("for")}>
-              + Tạo hộ thợ
+              + Khai hộ
             </Button>
           )}
         </div>
@@ -335,7 +338,7 @@ export function TangCaPage({
                       danger
                       label="Rút lại phiếu"
                       icon="x"
-                      onClick={() => run(() => api.overtime.cancel(token, r.id))}
+                      onClick={() => hoi(hoiRutLai("phiếu", () => run(() => api.overtime.cancel(token, r.id))))}
                     />
                   </>
                 ) : r.status === "approved" && dangXinHuy(r.yeu_cau_huy) ? (
@@ -512,7 +515,7 @@ export function TangCaPage({
               )}
               <NutDonCuaToi
                 don={don} rutDuoc={rutDuoc} chuDon="phiếu" xinDuoc={don.work_date >= homNayYmd()}
-                onHuy={(r) => run(() => api.overtime.cancel(token, r.id))}
+                onHuy={(r) => hoi(hoiRutLai("phiếu", () => run(() => api.overtime.cancel(token, r.id))))}
                 onXinHuy={(r) => { setXinHuyErr(null); setXinHuyPhieu(r); }}
                 onRutLai={(r) => run(() => api.overtime.rutLaiXinHuy(token, r.yeu_cau_huy!.id))}
               />

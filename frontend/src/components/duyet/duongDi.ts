@@ -41,7 +41,8 @@ export interface SuKien {
   key: string;
   luc: string;
   ai: NguoiTen | null;
-  viec: "Gửi duyệt" | "Gửi lại" | "Duyệt" | "Tự duyệt" | "Trả lại" | "Từ chối" | "Tự trả lại" | "Rút lại";
+  viec: "Gửi duyệt" | "Gửi lại" | "Duyệt" | "Tự duyệt" | "Trả lại" | "Từ chối" | "Tự trả lại" | "Rút lại"
+    | "Đồng ý hủy" | "Giữ nguyên đơn";
   noiDung: string | null;
   lan: number;
 }
@@ -82,7 +83,8 @@ const LY_DO_TU_QUA: Record<string, string> = {
   overdue: "Quá hạn duyệt",
 };
 
-function oBuoc(vong: VongTrenDuong, cuHon: readonly VongTrenDuong[], b: BuocTrenDuong, bayGio: Date): ODuong {
+function oBuoc(vong: VongTrenDuong, cuHon: readonly VongTrenDuong[], b: BuocTrenDuong, bayGio: Date,
+  quyetChu: ReturnType<typeof chuQuyet>): ODuong {
   const viec = viecLuotNay(b);
   const thanhVien = b.groups[0]?.members ?? [];
   const cu = b.status === "carried" ? viecVongTruoc(cuHon, b.node) : undefined;
@@ -100,9 +102,9 @@ function oBuoc(vong: VongTrenDuong, cuHon: readonly VongTrenDuong[], b: BuocTren
   const boQua = b.status === "skipped";
   const chu =
     boQua ? "Bỏ qua"
-      : trangThai === "xong" ? `${quyet?.auto ? "Tự duyệt" : "Duyệt"} ${gio}`.trim()
+      : trangThai === "xong" ? `${quyet?.auto ? "Tự duyệt" : quyetChu.duyet} ${gio}`.trim()
         : trangThai === "dang" ? "Đang chờ"
-          : trangThai === "tra" ? (vong.status === "rejected" ? "Từ chối" : "Trả lại") : "";
+          : trangThai === "tra" ? (vong.status === "rejected" ? quyetChu.tuChoi ?? "Từ chối" : "Trả lại") : "";
   const ghiChu: string[] = [];
   if (quyet?.auto && LY_DO_TU_QUA[quyet.auto]) ghiChu.push(LY_DO_TU_QUA[quyet.auto]!);
   if (quyet?.delegatedFrom) ghiChu.push(`Duyệt thay ${quyet.delegatedFrom.name ?? ""}`.trim());
@@ -131,7 +133,8 @@ function oBuoc(vong: VongTrenDuong, cuHon: readonly VongTrenDuong[], b: BuocTren
 }
 
 /** Ô người lập, từng bước của vòng mới nhất, rồi nơi chứng từ đi tiếp khi ai cũng đồng ý. */
-export function cacO(rounds: readonly VongTrenDuong[], bayGio: Date = new Date(), sauDuyet: readonly SauDuyet[] = []): CacO {
+export function cacO(rounds: readonly VongTrenDuong[], bayGio: Date = new Date(), sauDuyet: readonly SauDuyet[] = [],
+  loai = ""): CacO {
   const [vong, ...cuHon] = rounds;
   const gui = vong ? `Gửi ${lucChu(vong.submittedAt, bayGio)}` : "";
   const dau: ODuong = {
@@ -143,7 +146,7 @@ export function cacO(rounds: readonly VongTrenDuong[], bayGio: Date = new Date()
   const phong = [...new Set(sauDuyet.map((x) => x.unit?.title).filter((x): x is string => !!x))];
   return {
     dau,
-    buoc: (vong?.levels ?? []).map((b) => oBuoc(vong!, cuHon, b, bayGio)),
+    buoc: (vong?.levels ?? []).map((b) => oBuoc(vong!, cuHon, b, bayGio, chuQuyet(loai))),
     cuoi: phong.length
       ? {
           key: "after", nut: null, nhan: "Duyệt xong thì", chu: "", nguoi: null, ten: phong.join(" và "),
@@ -444,7 +447,8 @@ export function cacCot(soDo: SoDoChungTu | null | undefined, duong: DuongDaDi | 
 // --- Bảng Lúc, Ai, Làm gì, Nội dung, Lần gửi ------------------------------------------------------
 
 /** Mọi lần gửi và mọi quyết định của mọi vòng, mới nhất trước. */
-export function suKien(rounds: readonly VongTrenDuong[]): SuKien[] {
+export function suKien(rounds: readonly VongTrenDuong[], loai = ""): SuKien[] {
+  const quyetChu = chuQuyet(loai);
   const ra: (SuKien & { thu: number })[] = [];
   let thu = 0;
   const them = (e: SuKien) => ra.push({ ...e, thu: (thu += 1) });
@@ -453,7 +457,9 @@ export function suKien(rounds: readonly VongTrenDuong[]): SuKien[] {
       key: `send:${v.runId}`, luc: v.submittedAt, ai: v.submitter, viec: v.round > 1 ? "Gửi lại" : "Gửi duyệt",
       noiDung: v.message, lan: v.round,
     });
-    for (const b of v.levels)
+    for (const b of v.levels) {
+      // Bước đặt "từ chối thì kết thúc": một người từ chối lúc người khác còn quyết được vẫn là "Từ chối".
+      const tuChoiLaHet = v.graph?.nodes.some((n) => n.id === b.node && n.kind === "step" && n.returnTo === "end");
       for (const t of b.tasks) {
         if (!t.decidedAt || !daQuyet(t)) continue;
         const quaHan = t.auto === "overdue";
@@ -464,11 +470,13 @@ export function suKien(rounds: readonly VongTrenDuong[]): SuKien[] {
         ].filter(Boolean).join(". ");
         them({
           key: t.taskId, luc: t.decidedAt, ai: quaHan ? null : t.assignee,
-          viec: tra ? (quaHan ? "Tự trả lại" : v.status === "rejected" ? "Từ chối" : "Trả lại")
-            : t.auto ? "Tự duyệt" : "Duyệt",
+          viec: tra ? (quaHan ? "Tự trả lại"
+            : v.status === "rejected" || tuChoiLaHet ? (quyetChu.tuChoi ?? "Từ chối") as SuKien["viec"] : "Trả lại")
+            : t.auto ? "Tự duyệt" : quyetChu.duyet as SuKien["viec"],
           noiDung: noi || null, lan: v.round,
         });
       }
+    }
     if (v.status === "withdrawn" && v.endedAt)
       them({ key: `withdraw:${v.runId}`, luc: v.endedAt, ai: v.submitter, viec: "Rút lại", noiDung: null, lan: v.round });
   }
@@ -496,7 +504,7 @@ export function tenDaSua(doi: PhanDaSua | null | undefined, truong: readonly Tru
   })];
 }
 
-/** Chữ trên nút quyết theo loại đơn: xin hủy thì "Duyệt / Từ chối" đọc ngược nghĩa. */
+/** Chữ trên nút quyết, ô sơ đồ và lịch sử theo loại đơn: xin hủy thì "Duyệt / Từ chối" đọc ngược nghĩa. */
 export function chuQuyet(loai: string): { duyet: string; tuChoi: string | null } {
   return loai.startsWith("huy_")
     ? { duyet: "Đồng ý hủy", tuChoi: "Giữ nguyên đơn" }

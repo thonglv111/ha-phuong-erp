@@ -27,6 +27,7 @@ import {
 import { statusText } from "../components/badges";
 import { fmtDateTime, isoToday, elErr } from "../shared/helpers";
 import { useDonMo } from "../../don/donMo";
+import { hoiRutLai, useHoiTruoc } from "../../don/hoiHuy";
 import { DaiGuiDuyet, useXemTruoc } from "../../../../components/duyet/DaiGuiDuyet";
 import { chuNutKhaiHo } from "../../../../components/duyet/duongDi";
 import { NganDonDiMuon } from "../../don/NganDonDiMuon";
@@ -563,7 +564,7 @@ function ElFormModal({
             {editing
               ? "Sửa phiếu đi muộn / về sớm"
               : forEmployee
-                ? "Khai hộ thợ — đi muộn / về sớm"
+                ? "Khai hộ — đi muộn / về sớm"
                 : "Xin đi muộn / về sớm"}
           </h2>
           <button className="ns-modal__x" onClick={onClose}>
@@ -875,7 +876,7 @@ export function LateEarlyTab({
   }, [token]);
 
   // Roster của chính module `di_muon` (gác bằng `di_muon:approve`, backend đã lọc theo scope,
-  // bỏ NV đã nghỉ và sắp theo tên). MỘT lời gọi nuôi cả dropdown "Khai hộ thợ" LẪN khung ca dùng
+  // bỏ NV đã nghỉ và sắp theo tên). MỘT lời gọi nuôi cả dropdown "Khai hộ" LẪN khung ca dùng
   // để suy kiểu vắng / vẽ mini-bar / tự điền giờ — khỏi phải mượn quyền `nhan_su:read`.
   useEffect(() => {
     if (!canApprove) return;
@@ -957,11 +958,22 @@ export function LateEarlyTab({
   // Máy chủ đã lọc sẵn (kể cả Kiểu vắng) — bảng hiện đúng trang máy chủ trả.
   const queueRows = queue;
 
+  const { hoi, hop: hopHoi } = useHoiTruoc();
   const { don, mo, dong, taiLai } = useDonMo<LateEarlyRequest>(token, "late-early", openDonId, navSeq);
   useEffect(() => { taiLai(); }, [eventTick, taiLai]);
   useEffect(() => {
     if (openDonId) setSub(canApprove ? "queue" : "mine");
   }, [openDonId, navSeq, canApprove]);
+
+  function hoiHuyPhieu(r: LateEarlyRequest) {
+    const lam = () => run(() => api.lateEarly.cancel(token, r.id), "mine");
+    hoi(r.status === "pending" ? hoiRutLai("phiếu", lam) : {
+      tieuDe: "Hủy phiếu đã duyệt?",
+      cau: "Phiếu chuyển sang Đã hủy, phần vắng không còn được chấp nhận. Không lấy lại được.",
+      nut: "Hủy phiếu đã duyệt",
+      lam,
+    });
+  }
 
   async function run(fn: () => Promise<unknown>, scope: "mine" | "queue") {
     const setErr = scope === "mine" ? setErrMine : setErrQueue;
@@ -1005,7 +1017,7 @@ export function LateEarlyTab({
               <NutChoDuyet token={token} loai={LOAI_CHO} onMo={onMoCongViec} tick={qDem} />
             )}
             <Button variant="accent" onClick={() => setCreating("for")}>
-              <Plus size={14} /> Khai hộ thợ
+              <Plus size={14} /> Khai hộ
             </Button>
           </div>
         )}
@@ -1063,8 +1075,8 @@ export function LateEarlyTab({
                     {r.status === "pending" && (
                       <RowActionButton dense label="Sửa phiếu" icon="pencil" onClick={() => setEditing(r)} />
                     )}
-                    <RowActionButton dense danger label={r.status === "pending" ? "Rút lại phiếu" : "Hủy phiếu"} icon="x"
-                      onClick={() => run(() => api.lateEarly.cancel(token, r.id), "mine")} />
+                    <RowActionButton dense danger label={r.status === "pending" ? "Rút lại phiếu" : "Hủy phiếu đã duyệt"} icon="x"
+                      onClick={() => hoiHuyPhieu(r)} />
                   </>
                 ) : null
               }
@@ -1158,6 +1170,7 @@ export function LateEarlyTab({
         />
       )}
 
+      {hopHoi}
       {don && (
         <NganDonDiMuon
           token={token}
@@ -1172,8 +1185,8 @@ export function LateEarlyTab({
               {/* Đầu ngăn đã có Rút lại thì không nhắc thêm nút hủy. */}
               {(don.status === "approved" || (don.status === "pending" && !rutDuoc)) && (
                 <button type="button" className="btn btn--secondary"
-                  onClick={() => run(() => api.lateEarly.cancel(token, don.id), "mine")}>
-                  Hủy phiếu
+                  onClick={() => hoiHuyPhieu(don)}>
+                  {don.status === "pending" ? "Rút lại phiếu" : "Hủy phiếu đã duyệt"}
                 </button>
               )}
             </>

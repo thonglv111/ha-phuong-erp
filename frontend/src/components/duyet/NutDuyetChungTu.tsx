@@ -14,6 +14,8 @@
 //
 // Không cần nối sự kiện real-time: hook tự nghe tín hiệu "duyet" khung app phát ra và tự nạp lại.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { cauRutLai } from "../../pages/nhan-su-luong/don/hoiHuy";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { Undo2 } from "lucide-react";
 
 import { ApiError, authed } from "../../api/client";
@@ -37,6 +39,8 @@ interface TomTatCuaToi {
   /** Việc mình từng giữ trên chứng từ này kể từ lúc mở ngăn. */
   tungGiu: string | null;
 }
+
+const LOAI_RUT_LA_HUY: Record<string, "đơn" | "phiếu"> = { nghi_phep: "đơn", tang_ca: "phiếu", di_muon: "phiếu" };
 
 export function useDuyetChungTu(token: string, loai: string, id: string | number | null,
   { onThayDoi }: { onThayDoi?: () => void } = {}) {
@@ -117,6 +121,8 @@ export function useDuyetChungTu(token: string, loai: string, id: string | number
     choQuyet,
     rutDuoc,
     rut,
+    /** Rút đơn nhân sự là hủy hẳn nên phải hỏi lại; chứng từ khác rút về nháp. */
+    rutLaHuy: LOAI_RUT_LA_HUY[loai],
     bao,
     chip: chipDuyet(vong, viec, daBam),
     /** Có gì để đặt ở cụm nút không. */
@@ -139,6 +145,8 @@ export function NutDuyetChungTu({ duyet, dong }: {
   dong?: readonly DongCanSua[];
 }) {
   const [dangRut, setDangRut] = useState(false);
+  const [hoiRut, setHoiRut] = useState(false);
+  const rutNgay = () => { setDangRut(true); void duyet.rut().finally(() => { setDangRut(false); setHoiRut(false); }); };
   if (!duyet.coNut) return null;
   return (
     <span className="dy-nut">
@@ -148,9 +156,14 @@ export function NutDuyetChungTu({ duyet, dong }: {
       )}
       {duyet.rutDuoc && (
         <button type="button" className="btn btn--secondary dy-nut__rut" disabled={dangRut}
-          onClick={() => { setDangRut(true); void duyet.rut().finally(() => setDangRut(false)); }}>
+          onClick={() => (duyet.rutLaHuy ? setHoiRut(true) : rutNgay())}>
           <Undo2 size={16} aria-hidden="true" />Rút lại
         </button>
+      )}
+      {duyet.rutLaHuy && (
+        <ConfirmDialog open={hoiRut} title={`Rút lại ${duyet.rutLaHuy}?`} message={cauRutLai(duyet.rutLaHuy)}
+          confirmLabel={`Rút lại ${duyet.rutLaHuy}`} cancelLabel="Giữ lại" danger busy={dangRut}
+          onCancel={() => setHoiRut(false)} onConfirm={rutNgay} />
       )}
     </span>
   );

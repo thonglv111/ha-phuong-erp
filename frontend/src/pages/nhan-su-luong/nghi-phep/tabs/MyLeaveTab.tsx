@@ -9,6 +9,7 @@ import {
 } from "../../../../api/client";
 import { Button } from "../../../../components/Button";
 import { ConfirmDialog } from "../../../../components/ConfirmDialog";
+import { cauRutLai } from "../../don/hoiHuy";
 import { trangHopLe } from "../../../../components/Pager";
 import { PhanTrangDayDu } from "../../../../components/PhanTrangDayDu";
 import { ThanhLoc } from "../../../thanh-loc/ThanhLoc";
@@ -329,9 +330,9 @@ export function MyLeaveTab({ token, dau, onChanged, coQuyenGhi, coQuyenHuy, open
       {/* Popup xác nhận hủy đơn xin nghỉ chuẩn hệ thống */}
       <ConfirmDialog
         open={cancelTargetId !== null}
-        title="Hủy đơn xin nghỉ phép"
-        message="Bạn có chắc chắn muốn hủy đơn xin nghỉ này không? Thao tác này không thể hoàn tác."
-        confirmLabel="Hủy đơn"
+        title="Rút lại đơn?"
+        message={cauRutLai("đơn")}
+        confirmLabel="Rút lại đơn"
         cancelLabel="Giữ lại"
         danger
         busy={canceling}

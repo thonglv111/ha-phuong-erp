@@ -14,6 +14,8 @@ import "./duong-di.css";
 export type DuongNgan = DuongChungTu & {
   fieldInfo?: readonly TruongLoai[];
   lineFieldInfo?: readonly TruongLoai[];
+  /** Loại chứng từ đã hỏi, để đơn xin hủy ghi "Đồng ý hủy", "Giữ nguyên đơn". */
+  loai?: string;
 };
 
 /**
@@ -28,7 +30,7 @@ export function useDuongChungTu(token: string, loai: string, id: string | number
     if (!khoa) return;
     let bo = false;
     authed<DuongNgan>(`/api/duyet/documents/${encodeURIComponent(loai)}/${encodeURIComponent(String(id))}/road`, token)
-      .then((duong) => !bo && setCo({ khoa, duong, loi: false }))
+      .then((duong) => !bo && setCo({ khoa, duong: { ...duong, loai }, loi: false }))
       // Nạp lại mà hỏng thì giữ cái đang xem.
       .catch(() => !bo && setCo((cu) => ({ khoa, duong: cu.khoa === khoa ? cu.duong : null, loi: true })));
     return () => { bo = true; };
@@ -46,6 +48,7 @@ export function useDuongChungTu(token: string, loai: string, id: string | number
 const MAU: Record<SuKien["viec"], "gui" | "duyet" | "tra" | "rut"> = {
   "Gửi duyệt": "gui", "Gửi lại": "gui", "Duyệt": "duyet", "Tự duyệt": "duyet",
   "Trả lại": "tra", "Từ chối": "tra", "Tự trả lại": "tra", "Rút lại": "rut",
+  "Đồng ý hủy": "duyet", "Giữ nguyên đơn": "tra",
 };
 
 function BangLichSu({ suKien: ds, bayGio }: { suKien: readonly SuKien[]; bayGio: Date }) {
@@ -94,8 +97,8 @@ export function TabQuyTrinh({ duong, dangTai, loi, onThuLai, sauDuyet, bayGio }:
     const sau = sauDuyet ?? ((duong?.work.length ? duong.work : duong?.pending ?? []) as readonly SauDuyet[]);
     const vong = rounds[0];
     return {
-      cot: vong ? cacCot(vong.graph, vong.route, cacO(rounds, bayGio ?? new Date(), sau), duong?.fieldInfo ?? []) : [],
-      suKien: suKien(rounds),
+      cot: vong ? cacCot(vong.graph, vong.route, cacO(rounds, bayGio ?? new Date(), sau, duong?.loai), duong?.fieldInfo ?? []) : [],
+      suKien: suKien(rounds, duong?.loai),
     };
   }, [duong, sauDuyet, bayGio]);
 

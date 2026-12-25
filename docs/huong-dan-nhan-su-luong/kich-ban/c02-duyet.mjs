@@ -33,7 +33,7 @@ export default async ({ page: p, chup, khoanh, mo }) => {
     await mo("tang-ca"); await tab("Duyệt phiếu").click(); await choBang();
     for (const t of ["Hoàng Anh Tú", "Đặng Quốc Bảo"]) await dong(t).locator("input[type=checkbox]").check();
     await cho(400); console.log((await chu(p.locator("body"))).split("Nội quy công ty").pop().slice(0, 600));
-    await khoanh([{ loc: dong("Hoàng Anh Tú").locator("input[type=checkbox]") }, { loc: nut("Duyệt tất cả") }, { loc: nut(/Tạo hộ thợ/) }]);
+    await khoanh([{ loc: dong("Hoàng Anh Tú").locator("input[type=checkbox]") }, { loc: nut("Duyệt tất cả") }, { loc: nut(/Khai hộ/) }]);
     await chup("ns-22-duyet-tang-ca", cat(380));
     await nut("Duyệt tất cả").click(); await cho(1500);
     if (await hop.count()) { console.log("hộp:", await chu(hop)); await hop.getByRole("button", { name: /Duyệt|Đồng ý|Xác nhận/ }).last().click(); await cho(1200); }
@@ -42,7 +42,7 @@ export default async ({ page: p, chup, khoanh, mo }) => {
   if (B === "vang") {
     await mo("cham-cong"); await tab(/Đi muộn/).click(); await choBang(); await tab(/Duyệt phiếu/).click(); await choBang();
     const d = dong("Hoàng Anh Tú");
-    await khoanh([{ loc: tab(/Duyệt phiếu/) }, { loc: d.getByRole("button", { name: "Duyệt" }), tren: true }, { loc: nut(/Khai hộ thợ/) }]);
+    await khoanh([{ loc: tab(/Duyệt phiếu/) }, { loc: d.getByRole("button", { name: "Duyệt" }), tren: true }, { loc: nut(/Khai hộ/) }]);
     await chup("ns-23-duyet-vang", cat(580));
     await d.getByRole("button", { name: "Duyệt" }).click(); await cho(1500);
     console.log("sau:", (await chu(p.locator("body"))).split("Nội quy công ty").pop().slice(0, 500));

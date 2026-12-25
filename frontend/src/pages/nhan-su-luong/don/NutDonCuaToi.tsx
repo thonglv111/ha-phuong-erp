@@ -18,7 +18,7 @@ export function NutDonCuaToi<T extends { status: string; yeu_cau_huy?: YeuCauHuy
   const nut = (chu: string, lam: () => void) => (
     <button type="button" className="btn btn--secondary" onClick={lam}>{chu}</button>
   );
-  if (don.status === "pending") return rutDuoc ? null : nut(`Hủy ${chuDon}`, () => onHuy(don));
+  if (don.status === "pending") return rutDuoc ? null : nut(`Rút lại ${chuDon}`, () => onHuy(don));
   if (don.status !== "approved") return null;
   if (dangXinHuy(don.yeu_cau_huy)) return rutDuoc ? null : nut("Rút lại yêu cầu hủy", () => onRutLai(don));
   return xinDuoc ? nut(`Xin hủy ${chuDon}`, () => onXinHuy(don)) : null;

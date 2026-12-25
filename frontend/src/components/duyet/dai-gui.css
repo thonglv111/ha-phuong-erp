@@ -19,9 +19,14 @@
 .dy-gui__xem:hover { text-decoration: underline; }
 .dy-gui__loi { display: flex; flex-basis: 100%; flex-direction: column; gap: 2px; color: var(--tt-do-fg); font-size: var(--fs-sm); }
 
-/* Hàng người phải xuống dòng thì bỏ vạch nối, không để vạch treo đầu cuối dòng. */
-@container (max-width: 639px) {
-  .dy-gui__noi:has(> .dy-gui__vach) { display: none; }
+/* Khung hẹp (hộp lập đơn): tới ba người đứng một hàng, mũi tên ngang; đông hơn thì xếp dọc, mũi tên xuống. */
+@container (min-width: 420px) and (max-width: 639px) {
+  .dy-gui__hang { flex-wrap: nowrap; }
+  .dy-gui__o { min-width: 0; }
+  .dy-gui__noi { flex: 0 0 auto; }
+  .dy-gui__hang:has(> li:nth-child(7)) { flex-direction: column; align-items: flex-start; }
+  .dy-gui__hang:has(> li:nth-child(7)) > .dy-gui__noi { padding-left: var(--sp-1); }
+  .dy-gui__hang:has(> li:nth-child(7)) .dy-gui__vach { transform: rotate(90deg); }
 }
 
 @container (max-width: 419px) {
