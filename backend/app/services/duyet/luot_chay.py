@@ -104,7 +104,7 @@ def dong_luot_gui(db: Session, bat: dict, user: User, trang: list, nguoi) -> lis
     bg = _ban_ghi(db, bat, trang)
     an = {k: bat[k].truong_an(db, user) for k in {x.loai for x in trang}}
     return [{
-        "runId": str(x.id), "type": x.loai, "typeTitle": bat[x.loai].ten, "recordId": str(x.ban_ghi_id),
+        "runId": str(x.id), "type": x.loai, "typeTitle": bat[x.loai].ten_cua(x.so), "recordId": str(x.ban_ghi_id),
         "number": x.so, "round": x.vong, "flowTitle": x.ten_luong, "status": x.trang_thai,
         "level": _cho_buoc(x)[0] if x.buoc_dang_cho else None, "active": _cho_buoc(x),
         "submittedAt": iso(x.gui_luc), "endedAt": iso(x.ket_thuc_luc), "waiting": x.trang_thai == "running",
@@ -123,7 +123,7 @@ def dong_viec_cua(db: Session, bat: dict, trang: list, nguoi, luc) -> list[dict]
         ban = bg.get((x.loai, x.ban_ghi_id))
         items.append({
             "taskId": str(v.id), "kind": v.kieu, "status": v.trang_thai, "type": v.loai,
-            "typeTitle": bat[v.loai].ten, "recordId": str(v.ban_ghi_id), "number": x.so, "round": x.vong,
+            "typeTitle": bat[v.loai].ten_cua(x.so), "recordId": str(v.ban_ghi_id), "number": x.so, "round": x.vong,
             "runStatus": x.trang_thai,
             "level": {"index": b["index"], "title": b["title"], "returnTo": b["returnTo"]},
             "submitter": nguoi(x.nguoi_gui_id), "delegatedFrom": nguoi(v.uy_quyen_tu_id),
@@ -210,7 +210,7 @@ def mot_viec(db: Session, user: User, chu: str) -> dict:
         ve = [{"index": o["index"], "title": o["title"]} for o in cac
               if o["index"] in truoc and o["status"] in so_do.DA_QUA]
     return {
-        "taskId": str(v.id), "runId": str(x.id), "type": v.loai, "typeTitle": loai.ten, "round": x.vong,
+        "taskId": str(v.id), "runId": str(x.id), "type": v.loai, "typeTitle": loai.ten_cua(x.so), "round": x.vong,
         "submitter": nguoi(x.nguoi_gui_id), "submittedAt": iso(x.gui_luc),
         "delegatedFrom": nguoi(v.uy_quyen_tu_id), "addedBy": nguoi(v.nguoi_them_id), "decidedAt": iso(v.quyet_luc),
         "recordId": str(v.ban_ghi_id), "number": x.so, "kind": v.kieu, "status": v.trang_thai, "comment": v.y_kien,
@@ -378,7 +378,7 @@ def _dong_luot_chay(x: DuyetLuot, viec: list[DuyetViec], to_chuc: ToChuc, bat: d
     tre = [utc(v.han_luc) for v in mo if v.han_luc and utc(v.han_luc) < to_chuc.luc]
     cho = [utc(v.tao_luc) for v in mo]
     return {
-        "id": str(x.id), "type": x.loai, "typeTitle": bat[x.loai].ten, "recordId": str(x.ban_ghi_id), "number": x.so,
+        "id": str(x.id), "type": x.loai, "typeTitle": bat[x.loai].ten_cua(x.so), "recordId": str(x.ban_ghi_id), "number": x.so,
         "status": x.trang_thai, "submitter": nguoi(x.nguoi_gui_id), "submittedAt": iso(x.gui_luc),
         "endedAt": iso(x.ket_thuc_luc),
         "active": [{**b, "people": [{

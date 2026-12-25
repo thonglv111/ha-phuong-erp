@@ -8,7 +8,7 @@ from ..repositories.duyet_repo import DuyetRepository
 from ..repositories.hop_thu_repo import HopThuRepository
 from ..repositories.tim_khong_dau import bo_dau
 from .duyet import luot_chay
-from .duyet.chung import bay_gio, loai_dang_bat
+from .duyet.chung import bang_ten, bay_gio, loai_dang_bat
 
 CHE_DO = ("waiting", "sent", "handled")
 SAP = ("time", "number", "sender")
@@ -18,7 +18,7 @@ def bang(db: Session, user, *, view: str, loai: str | None, tre: bool, q: str, t
          giam: bool, trang: int, co: int) -> dict:
     view = view if view in CHE_DO else "waiting"
     bat, repo, luc = loai_dang_bat(), HopThuRepository(db), bay_gio()
-    ten = {k: v.ten for k, v in bat.items()}
+    ten = bang_ten(bat)
     khoa = [k for k in bat if loai in (None, "", k)]
     co, trang = max(1, min(co, 100)), max(1, trang)
     chung = dict(tu_khoa=bo_dau(q).split(), sap=sap if sap in SAP else "time", giam=giam,
@@ -36,4 +36,4 @@ def bang(db: Session, user, *, view: str, loai: str | None, tre: bool, q: str, t
     cho, _tre = DuyetRepository(db).dem_viec_cho(user.id, list(bat), luc)
     return {"items": items, "total": tong, "page": trang, "size": co,
             "counts": {"waiting": cho, "sent": repo.so_luot_dang_chay(user.id, list(bat))},
-            "types": [{"type": k, "title": v} for k, v in ten.items()]}
+            "types": [{"type": k, "title": v.ten} for k, v in bat.items()]}

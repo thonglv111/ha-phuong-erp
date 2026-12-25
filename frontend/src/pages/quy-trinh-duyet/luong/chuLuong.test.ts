@@ -3,6 +3,7 @@ import { insertCondition, type FlowGraph, type StepNode } from "../../../lib/so-
 import { dichTuChoi, dienTenBuoc, ketQua, taoMoTa, type TenGoi } from "./chu";
 import { loiDauBang, soChoSua } from "./sua";
 import { duongDaTraLoi } from "./Thu";
+import { keTheoNhanh } from "./thayDoi";
 
 const ten: TenGoi = { nguoi: (i) => i, vai: (i) => i, phong: (i) => i, danhMuc: (_f, i) => i };
 const buoc = (level: number): StepNode => ({
@@ -43,6 +44,18 @@ describe("chữ và cách đếm của màn luồng duyệt", () => {
     const trong = { code: "field", level: "error", node: "c", message: "", params: { empty: true } } as never;
     const khac = { code: "noApprover", level: "error", node: "c", message: "" } as never;
     expect(loiDauBang([trong, khac])).toEqual([khac]);
+  });
+
+  it("nhật ký nói nhánh trống cùng chữ với sơ đồ", () => {
+    const ke = (truoc: FlowGraph) => {
+      const g = insertCondition(truoc, { from: "s" }).graph;
+      const re = g.nodes.find((n) => n.kind === "condition")!;
+      return keTheoNhanh({ op: "add", what: "condition", node: re.id } as never, g, [], ten)!.nhanh.join("\n");
+    };
+    expect(ke(so())).toContain(": không thêm bước duyệt");
+    expect(ke(so())).not.toContain("không cần duyệt");
+    const rong = { nodes: [{ id: "s", kind: "start", next: "e" }, { id: "e", kind: "end" }] } as unknown as FlowGraph;
+    expect(ke(rong)).toContain(": không cần duyệt");
   });
 
   it("thêm một điều kiện là sửa một chỗ", () => {

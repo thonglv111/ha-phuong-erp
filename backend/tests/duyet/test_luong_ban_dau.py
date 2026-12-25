@@ -235,6 +235,20 @@ def test_so_do_dung_ra_hop_le_voi_man_quy_trinh(client, admin, monkeypatch, ban)
         assert client.get(f"/api/duyet/types/{loai}/flow", headers=admin).json()["graph"] == so_do
 
 
+@pytest.mark.parametrize("ban,ten", [
+    ("sao_viet_nhat", []),
+    ("ha_phuong", ["Đơn thương mại", "Dưới 1.000.000.000, không dưới vốn, trong mức khách", "Còn lại"]),
+])
+def test_ten_nhanh_bao_gia_noi_dieu_kien(client, admin, monkeypatch, ban, ten):
+    _to_chuc()
+    _ban(monkeypatch, ban)
+    _dung(ghi_de=True)
+    so_do = client.get("/api/duyet/types/bao_gia/flow", headers=admin).json()["graph"]
+    assert [b["label"] for n in so_do["nodes"] if n["kind"] == "condition" for b in n["branches"]] == ten
+    if not ten:  # bản không có hàng thương mại: một bước thẳng
+        assert [n["kind"] for n in so_do["nodes"]] == ["start", "step", "end"]
+
+
 def test_gia_tri_cao_tinh_ca_phan_ke(client, admin, monkeypatch):
     """Mốc 1 tỷ soi số lên hoá đơn: giá bán trước VAT cộng phần kê, như cổng đặc thù."""
     q = _bg(client, admin)

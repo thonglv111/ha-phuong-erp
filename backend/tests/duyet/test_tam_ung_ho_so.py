@@ -588,3 +588,41 @@ def test_quyet_xong_thi_tom_tat_ho_so_chi_ghi_gia_tri_de_nghi(client, quyet):
     r = client.post(f"/api/duyet/tasks/{viec}/{quyet}", json={"comment": "sai giấy tờ"}, headers=h)
     assert r.status_code == 200, r.text
     assert dong() == ["12 Lê Lợi"]
+
+
+def test_luong_dot_1_goi_dung_ten_o_moi_cho(client):
+    """Cùng luồng Tạm ứng, nhưng phiếu mã L1- ở việc, tin, ngăn đều là "Lương đợt 1"; màn cấu hình kể cả hai."""
+    nguoi = _dung(client)
+    _nang_cap()
+    with SessionLocal() as db:
+        nv = db.scalars(select(Employee).where(Employee.user_id == nguoi["tho_in"])).one()
+        rows = [SalaryAdvance(code=ma, employee_id=nv.id, period_year=2026, period_month=8,
+                              advance_date=date(2026, 8, 10), amount=700_000, status="pending", kind=loai,
+                              created_by=nguoi["tho_in"])
+                for ma, loai in (("L1-F2-1", "luong_dot_1"), ("TU-F2-1", "tam_ung"))]
+        db.add_all(rows)
+        db.commit()
+        may.gui_nhieu(db, "tam_ung", [rows[0].id], actor=db.get(User, nguoi["tho_in"]))
+        may.gui_nhieu(db, "tam_ung", [rows[1].id], actor=db.get(User, nguoi["tho_in"]))
+        db.commit()
+    h, h_lap = _dang_nhap(client, "giamdoc"), _dang_nhap(client, "tho_in")
+    dung = {"L1-F2-1": "Lương đợt 1", "TU-F2-1": "Tạm ứng"}
+
+    hop = client.get("/api/hop-thu", headers=h).json()
+    viec = {d["number"]: d for d in hop["items"] if d["kind"] == "task"}
+    assert {k: v["typeTitle"] for k, v in viec.items()} == dung
+    assert viec["L1-F2-1"]["title"] == "Lương đợt 1 L1-F2-1 chờ bạn duyệt"
+    assert "Tạm ứng, lương đợt 1" in [t["title"] for t in hop["types"]]
+    chuong = [d["cau"] for d in client.get("/api/module-notifications/chuong", headers=h).json()["dong"]]
+    assert len(chuong) == 2 and any("Lương đợt 1 L1-F2-1" in c for c in chuong), chuong
+
+    chi_tiet = client.get(f"/api/duyet/tasks/{viec['L1-F2-1']['taskId']}", headers=h).json()
+    assert chi_tiet["typeTitle"] == chi_tiet["summary"]["title"] == "Lương đợt 1"
+    assert {"label": "Loại", "value": "Lương đợt 1"} in chi_tiet["summary"]["facts"]
+    tim = client.get("/api/hop-thu/duyet", params={"q": "lương đợt"}, headers=h).json()["items"]
+    assert [d["number"] for d in tim] == ["L1-F2-1"]
+
+    for d in viec.values():
+        assert client.post(f"/api/duyet/tasks/{d['taskId']}/approve", json={}, headers=h).status_code == 200
+    tin = client.get("/api/hop-thu", headers=h_lap).json()["items"]
+    assert sorted(d["title"].split(" đã")[0] for d in tin) == sorted(f"{v} {k}" for k, v in dung.items()), tin

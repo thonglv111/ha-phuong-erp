@@ -25,7 +25,7 @@ from ..repositories.notification_repo import NotificationRepository
 from ..repositories.tim_khong_dau import bo_dau
 from . import chuong_thong_bao as chuong
 from .duyet import dang_ky, thong_bao
-from .duyet.chung import GIO_VN, bay_gio, iso, loai_dang_bat, utc
+from .duyet.chung import GIO_VN, bang_ten, bay_gio, iso, loai_dang_bat, utc
 from .duyet.dang_ky import LoaiDuyet
 from .duyet.luot_chay import canh_bao_truoc_duyet
 from .thong_bao_man import KENH_VIEC, dieu_kien_cua
@@ -36,15 +36,11 @@ SO_DONG = 30
 TAB = ("all", "todo", "unread", "done")
 
 
-def _ten_loai(bat: dict[str, LoaiDuyet]) -> dict[str, str]:
-    return {k: v.ten for k, v in bat.items()}
-
-
 def dem(db: Session, authz, user, *, now: datetime | None = None) -> dict[str, int]:
     """`total` = số cạnh Hộp thư và trên chuông: việc chờ duyệt cộng dòng tin chưa đọc (một việc đếm một lần).
     `unread` = số ở tab "Chưa đọc", gồm cả việc còn tin chưa đọc."""
     bat = loai_dang_bat()
-    ten, repo = _ten_loai(bat), HopThuRepository(db)
+    ten, repo = bang_ten(bat), HopThuRepository(db)
     cho, tre = DuyetRepository(db).dem_viec_cho(user.id, list(bat), bay_gio())
     tin = repo.so_tin_chua_doc(user.id, dieu_kien_cua(db, authz, user), ten)
     tin += repo.so_cu_chua_doc(user.id, chuong._tu(now))
@@ -76,7 +72,7 @@ def liet_ke(db: Session, authz, user, *, tab: str = "all", loai: str | None = No
     tab = tab if tab in TAB else "all"
     limit = max(1, min(limit, 100))
     bat, luc = loai_dang_bat(), now or bay_gio()
-    ten, repo = _ten_loai(bat), HopThuRepository(db)
+    ten, repo = bang_ten(bat), HopThuRepository(db)
     moc, tu_khoa = _mo_con_tro(con_tro), bo_dau(tim or "").split()
     chua_doc = tab == "unread"
 
@@ -109,7 +105,7 @@ def liet_ke(db: Session, authz, user, *, tab: str = "all", loai: str | None = No
     for _v, x in cac_viec:
         theo.setdefault(x.loai, set()).add(x.ban_ghi_id)
     ban_ghi = {(k, i): bg for k, ids in theo.items() for i, bg in bat[k].doc_nhieu(db, sorted(ids)).items()}
-    khoa_viec = {v.id: f"{ten[x.loai]} {x.so or ''}".strip()[:64] for v, x in cac_viec}
+    khoa_viec = {v.id: f"{bat[x.loai].ten_cua(x.so)} {x.so or ''}".strip()[:64] for v, x in cac_viec}
     tin_kem: dict[str, list[tuple[int, bool]]] = {}
     for i, ma, chua in repo.tin_cua_cac_viec(user.id, list(set(khoa_viec.values()))):
         tin_kem.setdefault(ma, []).append((i, chua))
@@ -138,14 +134,14 @@ def liet_ke(db: Session, authz, user, *, tab: str = "all", loai: str | None = No
                 target={"kenh": dich.kenh, "params": dich.params}))
     cuoi = trang[-1] if len(ung_vien) > limit else None
     return {"items": items, "nextCursor": _dong_con_tro(*cuoi[:3]) if cuoi else None,
-            "types": [{"type": k, "title": v} for k, v in ten.items()]
+            "types": [{"type": k, "title": v.ten} for k, v in bat.items()]
             + [{"type": LOC_VIEC, "title": "Việc được giao"}]}
 
 
 def _dong_viec(v, x, bat, ban_ghi, nguoi, tin: list[tuple[int, bool]], luc: datetime) -> dict:
     loai = bat[x.loai]
     ban = ban_ghi.get((x.loai, x.ban_ghi_id))
-    ten_so = f"{loai.ten} {x.so or ''}".strip()
+    ten_so = f"{loai.ten_cua(x.so)} {x.so or ''}".strip()
     cho = v.trang_thai == "pending"
     if cho:
         ten_so += " chờ bạn cho ý kiến" if v.kieu == "consult" else " chờ bạn duyệt"
@@ -158,7 +154,7 @@ def _dong_viec(v, x, bat, ban_ghi, nguoi, tin: list[tuple[int, bool]], luc: date
         "unread": any(c for _i, c in tin), "noticeIds": [f"moi:{i}" for i, _c in tin], "count": 1,
         "amount": None if so_tien is None else float(so_tien),
         "dueAt": iso(v.han_luc), "overdue": cho and v.han_luc is not None and utc(v.han_luc) < luc,
-        "taskId": str(v.id), "taskKind": v.kieu, "status": v.trang_thai, "type": x.loai, "typeTitle": loai.ten,
+        "taskId": str(v.id), "taskKind": v.kieu, "status": v.trang_thai, "type": x.loai, "typeTitle": loai.ten_cua(x.so),
         "returnTo": x.anh_chup["levels"][v.buoc]["returnTo"],
         "recordId": str(x.ban_ghi_id), "number": x.so, "party": doi_tac, "submitter": nguoi_gui,
     }
@@ -241,7 +237,7 @@ def xoa(db: Session, authz, user, ids: list[str]) -> None:
         raise KhongCoTin()
     if cu and len(repo.cu_cua_toi(user.id, cu)) < len(cu):
         raise KhongCoTin()
-    if moi and repo.tin_viec_dang_cho(user.id, moi, _ten_loai(loai_dang_bat())):
+    if moi and repo.tin_viec_dang_cho(user.id, moi, bang_ten(loai_dang_bat())):
         raise ViecDangCho()
     if moi:
         repo.xoa_tin(user.id, moi)
@@ -309,7 +305,7 @@ def mot_dong(db: Session, authz, user, *, viec: str | None = None, tin: str | No
     """Đúng một dòng Hộp thư, cho đường mở thẳng từ chuông, thông báo nổi hay đường dẫn: việc đã quyết hay
     nằm ở trang sau vẫn mở được. Chỉ việc và tin của chính người gọi."""
     bat = loai_dang_bat()
-    ten, repo = _ten_loai(bat), HopThuRepository(db)
+    ten, repo = bang_ten(bat), HopThuRepository(db)
     if viec:
         duyet = DuyetRepository(db)
         v = duyet.viec(int(viec)) if viec.isdigit() else None
@@ -317,7 +313,7 @@ def mot_dong(db: Session, authz, user, *, viec: str | None = None, tin: str | No
         if x is None or x.loai not in bat:
             return None
         ban_ghi = {(x.loai, i): bg for i, bg in bat[x.loai].doc_nhieu(db, [x.ban_ghi_id]).items()}
-        khoa = f"{ten[x.loai]} {x.so or ''}".strip()[:64]
+        khoa = f"{bat[x.loai].ten_cua(x.so)} {x.so or ''}".strip()[:64]
         gio = utc(v.tao_luc if v.trang_thai == "pending" else v.quyet_luc or v.tao_luc)
         return {"at": iso(gio), "day": _ngay(gio)} | _dong_viec(
             v, x, bat, ban_ghi, repo.ten_nguoi({x.nguoi_gui_id}),
@@ -346,7 +342,7 @@ def chung_tu_cua_tin(db: Session, user, tin_id: int) -> dict | None:
     if tin is None or tin.event_type not in thong_bao.TIN_KET_QUA or not tin.source_code:
         return None
     han = utc(tin.created_at) + timedelta(seconds=5)
-    luot = next((x for x in repo.luot_cua_tin(user.id, tin.source_code, _ten_loai(loai_dang_bat()))
+    luot = next((x for x in repo.luot_cua_tin(user.id, tin.source_code, bang_ten(loai_dang_bat()))
                  if utc(x.ket_thuc_luc) <= han
                  and tin.event_type in (thong_bao.KET_QUA, thong_bao.KET_QUA_THEO_LUOT.get(x.trang_thai))), None)
     return _chung_tu(db, user, luot) if luot else None
@@ -368,7 +364,7 @@ def _chung_tu(db: Session, user, luot) -> dict | None:
     duoc_xem = obj is not None and loai.xem_duoc(db, user, obj)
     tom = loai.tom_tat(db, obj, user) if duoc_xem else {}
     return {
-        "type": loai.khoa, "typeTitle": loai.ten, "recordId": str(luot.ban_ghi_id), "runId": str(luot.id),
+        "type": loai.khoa, "typeTitle": loai.ten_cua(luot.so), "recordId": str(luot.ban_ghi_id), "runId": str(luot.id),
         "number": luot.so,
         "open": tom.get("open"), "facts": tom.get("facts") or [],
         "lines": [{"id": str(d["id"]), "ten": str(d.get("ten") or "")} for d in loai.dong(db, obj)]
@@ -402,7 +398,7 @@ def xem_truoc_duyet(db: Session, user, ids: list[str]) -> dict:
                 ly_do = "Phải điền " + ", ".join(o) + "."
         ly_do = ly_do or canh_bao_truoc_duyet(DuyetRepository(db), loai, db, obj, x, v, user)
         if ly_do:
-            vuong.append({"taskId": chu, "number": x.so, "typeTitle": loai.ten, "reason": ly_do})
+            vuong.append({"taskId": chu, "number": x.so, "typeTitle": loai.ten_cua(x.so), "reason": ly_do})
         elif (nhac := getattr(loai, "canh_bao_duyet_nhanh", lambda *_: None)(db, obj, x.anh_chup.get("nhap") or {})):
             canh_bao.append({"taskId": chu, **nhac})
     return {"blocked": vuong, "warnings": canh_bao}

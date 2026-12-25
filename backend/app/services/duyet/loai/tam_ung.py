@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 from .... import phan_he
 from ....doi_tuong_nhan import MAN_NHAN_SU
 from ....models.payroll import (
-    ADV_APPROVED, ADV_CANCELLED, ADV_KIND_LUONG_DOT_1, ADV_KIND_TAM_UNG, ADV_REJECTED, SalaryAdvance,
+    ADV_APPROVED, ADV_CANCELLED, ADV_KIND_LUONG_DOT_1, ADV_KIND_TAM_UNG, ADV_REJECTED, ADV_TIEN_TO,
+    SalaryAdvance,
 )
 from ....realtime import hub
 from ....repositories.audit_repo import AuditLogRepository
@@ -63,7 +64,9 @@ def _loi_khoa(db, nam: int, thang: int) -> str | None:
 
 class TamUng(LoaiDonNhanSu):
     khoa = "tam_ung"
-    ten = "Tạm ứng"
+    ten = "Tạm ứng, lương đợt 1"
+    ten_don = "Tạm ứng"
+    ten_theo_tien_to = ((f"{ADV_TIEN_TO[ADV_KIND_LUONG_DOT_1]}-", "Lương đợt 1"),)
     model = SalaryAdvance
     module = "luong"
     quyen_xem = ("read", "approve")
@@ -97,7 +100,7 @@ class TamUng(LoaiDonNhanSu):
             nv = nguoi.get(o.employee_id)
             tien = float(o.amount or 0)
             ra[o.id] = BanGhiDuyet(
-                gia_tri={"so_tien": tien, "loai": o.kind or ADV_KIND_TAM_UNG}, so=o.code or f"TU{o.id}",
+                gia_tri={"so_tien": tien, "loai": o.kind or ADV_KIND_TAM_UNG}, so=o.code or f"{ADV_TIEN_TO.get(o.kind, 'TU')}-{o.id}",
                 nguoi_lap_id=o.created_by or (nv.user_id if nv else None) or 0,
                 dung_ten_id=(nv.user_id if nv and nv.user_id else -o.employee_id),
                 phong_id=nv.department_id if nv else None,

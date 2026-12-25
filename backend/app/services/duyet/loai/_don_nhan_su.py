@@ -172,7 +172,7 @@ class LoaiDonNhanSu(LoaiDuyet):
 
     def tom_tat(self, db, obj, user):
         bg = self.doc(db, obj)
-        return {"title": self.ten, "number": bg.so, "party": bg.doi_tac, "amount": None,
+        return {"title": self.ten_cua(bg.so), "number": bg.so, "party": bg.doi_tac, "amount": None,
                 "columns": [], "rows": [], "moreRows": 0,
                 "facts": [{"label": a, "value": b} for a, b in self.cac_dong_tom_tat(db, obj) if b],
                 "open": {"nav": self.man, "params": {**self.tham_so_mo, "openDonId": self.ma_don(obj)}}}

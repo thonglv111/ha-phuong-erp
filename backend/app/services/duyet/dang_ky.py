@@ -78,6 +78,10 @@ class LoaiDuyet:
     ket_tu_choi: tuple[str, str] = ("Chứng từ bị từ chối", "chứng từ bị từ chối")
     #: Người đứng tên khác người gửi (lập hộ) cũng nhận tin kết quả của bộ máy.
     bao_dung_ten: bool = False
+    #: Tên của MỘT phiếu khi khác `ten` (tên ở màn cấu hình, lọc): loại gộp nhiều thứ thì `ten` kể đủ.
+    ten_don: str = ""
+    #: `((đầu mã, tên), ...)`: phiếu có mã bắt đầu như vậy thì gọi tên đó.
+    ten_theo_tien_to: tuple[tuple[str, str], ...] = ()
     tat_ca_hoac_khong: bool = False
     #: Cột của `dong()`.
     cot_dong: tuple[CotDong, ...] = ()
@@ -94,6 +98,10 @@ class LoaiDuyet:
 
     def dang_bat(self) -> bool:
         return True
+
+    def ten_cua(self, so: str | None) -> str:
+        """Tên gọi phiếu mang mã `so` ở dòng việc, tin, ngăn."""
+        return next((t for p, t in self.ten_theo_tien_to if (so or "").startswith(p)), self.ten_don or self.ten)
 
     def khoa_dong(self, db, ban_ghi_id: int) -> Any:
         """Đọc và khóa dòng chứng từ (`SELECT ... FOR UPDATE`), None nếu không có."""
