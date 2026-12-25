@@ -13,6 +13,8 @@ import type { NavigateFn } from "../../../components/AppShell";
 import { Button } from "../../../components/Button";
 import { ChonNgay } from "../../../components/ChonNgay";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
+import { DaiGuiDuyet, useXemTruoc } from "../../../components/duyet/DaiGuiDuyet";
+import { chuNutGui } from "../../../components/duyet/duongDi";
 import { soVN } from "../../../components/LuoiDs";
 import { OGoDinhDang } from "../../../components/OGoDinhDang";
 import { useLaDienThoai } from "../../../utils/dienThoai";
@@ -315,6 +317,13 @@ export function NganLapPhieu({ id, donId, navigate, onDong, onXong }: {
     ? donCon.filter((d) => !!d.dia_chi_giao?.trim() && d.dia_chi_giao.trim() !== tt.dia_chi.trim())
     : [];
   const tong = dong.reduce((t, d) => t + soCua(d) * (d.don_gia ?? 0), 0);
+  // Loại đang bật duyệt thì hỏi trước phiếu này sẽ qua ai. Người không xem tiền thì không gửi tạm tính.
+  const xemTruoc = useXemTruoc(token ?? "", "phieu_giao_hang", {
+    id: daLuu?.id,
+    giaTri: { so_don: donTrenPhieu.length, ...(coTien ? { tong: Math.round(tong) } : {}) },
+    bat: kho?.nhan_gui === "submit" && coDong,
+  });
+  const chuGui = xemTruoc ? chuNutGui(xemTruoc).nhan : kho?.nhan_gui === "submit" ? "Gửi duyệt" : "Xác nhận";
   const tenKho = thuongMai
     ? kho?.thuong_mai.find((k) => k.id === tt.kho_id)?.ten
     : kho?.san_xuat[0]?.ten;
@@ -367,8 +376,9 @@ export function NganLapPhieu({ id, donId, navigate, onDong, onXong }: {
             <button type="button" className="lds-btn" onClick={() => void gui(false)} disabled={!coDong || dangGui}>
               Lưu nháp <kbd className="pgh-kbd">Ctrl S</kbd>
             </button>
-            <Button variant="accent" onClick={() => void gui(true)} disabled={!xacNhanDuoc || dangGui}>
-              Xác nhận
+            <Button variant="accent" onClick={() => void gui(true)}
+              disabled={!xacNhanDuoc || dangGui || !!xemTruoc?.blocked}>
+              {chuGui}
             </Button>
           </>
         )}
@@ -562,6 +572,7 @@ export function NganLapPhieu({ id, donId, navigate, onDong, onXong }: {
                   <span>{`${soVN(tong)} đ`}</span>
                 </div>
               )}
+              <DaiGuiDuyet xemTruoc={xemTruoc} />
             </div>
           </div>
         )}

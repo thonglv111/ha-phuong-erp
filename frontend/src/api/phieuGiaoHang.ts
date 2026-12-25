@@ -212,6 +212,8 @@ export interface HangCuaDon {
 export interface KhoXuat {
   san_xuat: { id: number; ten: string }[];
   thuong_mai: { id: number; ten: string }[];
+  /** "submit": loại đang bật duyệt, nút là Gửi duyệt. */
+  nhan_gui?: "submit" | "confirm";
 }
 
 export interface PhieuGiaoLapIn {
