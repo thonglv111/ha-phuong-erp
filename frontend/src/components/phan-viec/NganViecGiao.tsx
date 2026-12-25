@@ -11,7 +11,7 @@ import { viecDuocGiaoApi, type CachNhanViec, type DuongViec, type ViecDuocGiao }
 import { nhacHopThu, SU_KIEN_HOP_THU } from "../../lib/demHopThu";
 import { phatToast } from "../../lib/toastNoi";
 import { luc } from "../../pages/cong-viec/chu";
-import { chuThieuQuyen } from "../../pages/cong-viec/viecChu";
+import { chuNut, chuThieuQuyen } from "../../pages/cong-viec/viecChu";
 import { money } from "../../utils/format";
 import type { NavParams } from "../AppShell";
 import { ConfirmDialog } from "../ConfirmDialog";
@@ -343,7 +343,7 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
             )}
             {deLam && (
               <button type="button" className="btn btn--accent" onClick={() => onMo(deLam.nav, deLam.params)}>
-                {v.title}
+                {chuNut(v)}
               </button>
             )}
           </div>

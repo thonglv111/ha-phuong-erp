@@ -18,7 +18,7 @@ export interface ViecDuocGiao {
     unit: { id: number; title: string } | null;
     assignee: NguoiViec | null;
     assignedBy: NguoiViec | null;
-    source: { type: string; id: number; number: string };
+    source: { type: string; id: number; number: string; direction?: "nhap" | "xuat" | null };
     target: { type: string; module: string };
     arrivedAt: string | null;
     assignedAt: string | null;
@@ -30,7 +30,7 @@ export interface ViecDuocGiao {
     lineIds?: number[] | null;
     dueAt: string | null;
     overdue: boolean;
-    summary: { party: string | null; goods: string[]; goodsCount: number; left: number | null; uom: string | null; amount: number | null;
+    summary: { party: string | null; goods: string[]; goodsCount: number; left: number | null; uom: string | null; amount: number | null; done?: number | null;
       drafts?: { id: number; number: string }[]; toSubmit?: boolean; toOrder?: boolean };
   };
   lines: { id: number; position: number; name: string; left: number }[];

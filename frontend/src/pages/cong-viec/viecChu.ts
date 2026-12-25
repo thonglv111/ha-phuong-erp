@@ -18,9 +18,16 @@ const NUT: Record<string, string> = {
   lap_phieu_chi: "Lập phiếu chi",
 };
 
+/** Phần của một việc mà chữ trên nút cần: dòng ở bảng và ngăn việc được giao đều có đủ. */
+type ViecCoNut = {
+  step: string;
+  source: { direction?: "nhap" | "xuat" | null };
+  summary: { drafts?: readonly unknown[]; toOrder?: boolean; done?: number | null };
+};
+
 /** Chữ trên nút làm: đang có phiếu dở thì làm tiếp, đã giao một phần thì giao tiếp. */
-export function chuNut(v: TheViec): string {
-  if (v.summary.drafts.length) return "Làm tiếp";
+export function chuNut(v: ViecCoNut): string {
+  if (v.summary.drafts?.length) return "Làm tiếp";
   if (v.summary.toOrder) return "Đặt hàng";
   if (v.step === "lap_phieu_giao" && (v.summary.done ?? 0) > 0) return "Giao tiếp";
   if (v.step === "lap_phieu_kho" && v.source.direction) return v.source.direction === "nhap" ? "Nhập kho" : "Xuất kho";
