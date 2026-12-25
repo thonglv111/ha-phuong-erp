@@ -18419,8 +18419,9 @@ export const api = {
       return authed<HoaDonBan>(`/api/hoa-don-ban/${id}`, token);
     },
     /** Lượt khách đã nhận còn phần chưa ghi của một khách (bước 1 của màn ghi). */
-    luotChuaGhi(token: string, customerId: number): Promise<HoaDonBanLuot[]> {
-      return authed<HoaDonBanLuot[]>(`/api/hoa-don-ban/luot-chua-ghi${qs({ customer_id: customerId })}`, token);
+    luotChuaGhi(token: string, customerId: number, phieuGiaoHangId?: number): Promise<HoaDonBanLuot[]> {
+      return authed<HoaDonBanLuot[]>(
+        `/api/hoa-don-ban/luot-chua-ghi${qs({ customer_id: customerId, phieu_giao_hang_id: phieuGiaoHangId })}`, token);
     },
     /** Hàng chờ "Đã giao chưa ghi": mỗi khách một dòng. */
     hangCho(token: string): Promise<HoaDonBanHangCho[]> {
@@ -19548,6 +19549,10 @@ export interface HoaDonBanLuot {
   gia_tri: number;
   gia_tri_con: number;
   dong: HoaDonBanDongGoiY[];
+  /** Lượt thuộc phiếu giao hàng nào; `cua_phieu` = đúng phiếu đang mở để lập hóa đơn. */
+  phieu_giao_hang_id?: number | null;
+  phieu_giao_hang_ma?: string | null;
+  cua_phieu?: boolean;
 }
 
 export interface HoaDonBanHangCho {

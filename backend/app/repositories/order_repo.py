@@ -298,6 +298,10 @@ class OrderRepository:
             return owner.department_id in dept_subtree_ids(self.db, actor.department_id)
         raise ValueError(f"Unknown scope: {scope!r}")
 
+    def dieu_kien_pham_vi(self, *, scope: str, actor):
+        """Điều kiện WHERE trên `Order` của một phạm vi (None = thấy hết), cho truy vấn ở bảng khác."""
+        return self._scope_condition(scope=scope, actor=actor)
+
     def da_chot_trong_pham_vi(self, *, scope: str, actor, khach_id: int | None = None,
                               q: str | None = None) -> list[Order]:
         """Đơn đã chốt trong phạm vi, mới trước — nguồn của hộp "Lấy từ đơn bán" ở phiếu giao hàng."""

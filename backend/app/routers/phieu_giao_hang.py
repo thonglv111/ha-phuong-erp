@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -14,13 +14,17 @@ from ..models.role import SCOPE_OWN
 from ..models.user import User
 from ..repositories.delivery_repo import DeliveryRepository
 from ..repositories.employee_repo import EmployeeRepository
+from ..repositories.loc_danh_sach import hom_nay_vn
 from ..repositories.order_repo import OrderRepository
+from ..repositories.phieu_giao_hang_doc_repo import LocPhieu
 from ..repositories.rbac_repo import DepartmentRepository
 from ..repositories.user_repo import UserRepository
 from ..services.delivery_service import DeliveryService
 from ..services.phieu_giao_hang import (
     PhieuGiaoHangConflict, PhieuGiaoHangError, PhieuGiaoHangNotFound, PhieuGiaoHangService,
 )
+from ..services.phieu_giao_hang.doc import PhieuGiaoHangDocService
+from ..services.phieu_xuat_ban_hang import PhieuXuatChuaCo
 from ..services.rbac_service import AuthorizationService
 from .delivery import _stock_request_service
 
@@ -114,6 +118,49 @@ def _chi_tiet(svc, authz, user, phieu_id: int) -> dict:
         raise _loi(e) from None
 
 
+def _doc(svc: Service) -> PhieuGiaoHangDocService:
+    return PhieuGiaoHangDocService(svc)
+
+
+Doc = Annotated[PhieuGiaoHangDocService, Depends(_doc)]
+
+
+def _loc(tab: str | None = Query(None, pattern="^(tat_ca|hom_nay|cho_hoa_don|nhap)$"),
+         q: str | None = Query(None, max_length=100), khach_id: int | None = None, kho_id: int | None = None,
+         nguoi_lap_id: int | None = None, tu: date | None = None, den: date | None = None,
+         trang_thai: str | None = Query(None, max_length=30), da_huy: bool = False) -> LocPhieu:
+    return LocPhieu(hom_nay=hom_nay_vn(), tab=None if tab == "tat_ca" else tab, q=q, khach_id=khach_id,
+                    kho_id=kho_id, nguoi_lap_id=nguoi_lap_id, tu=tu, den=den, trang_thai=trang_thai,
+                    da_huy=da_huy)
+
+
+Loc = Annotated[LocPhieu, Depends(_loc)]
+
+
+def _doc_mot(lam):
+    try:
+        return lam()
+    except PhieuGiaoHangError as e:
+        raise _loi(e) from None
+
+
+# Route tĩnh khai TRƯỚC `/{phieu_id}` để không bị nuốt.
+@router.get("")
+def danh_sach(doc: Doc, loc: Loc, authz: Authz, user: Reader, trang: int = Query(1, ge=1),
+              moi_trang: int = Query(20, ge=1, le=100)) -> dict:
+    return doc.danh_sach(loc, actor=user, scope=_scope(authz, user),
+                         xem_tien=authz.can(user, MODULE, "view_cost"), trang=trang, moi_trang=moi_trang)
+
+
+@router.get("/xuat-excel")
+def xuat_excel(doc: Doc, loc: Loc, authz: Authz, user: Reader) -> Response:
+    noi_dung = doc.excel(loc, actor=user, scope=_scope(authz, user),
+                         xem_tien=authz.can(user, MODULE, "view_cost"))
+    return Response(
+        content=noi_dung, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="phieu-giao-hang.xlsx"'})
+
+
 @router.get("/don-lay-duoc")
 def don_lay_duoc(svc: Service, authz: Authz, user: Reader, khach_id: int | None = None,
                  q: str | None = Query(None, max_length=100), trang: int = Query(1, ge=1)) -> dict:
@@ -140,6 +187,36 @@ def lap(body: PhieuIn, svc: Service, db: Db, authz: Authz, user: Writer) -> dict
 @router.get("/{phieu_id}")
 def chi_tiet(phieu_id: int, svc: Service, authz: Authz, user: Reader) -> dict:
     return _chi_tiet(svc, authz, user, phieu_id)
+
+
+@router.get("/{phieu_id}/so-kho")
+def so_kho(phieu_id: int, doc: Doc, authz: Authz, user: Reader) -> list[dict]:
+    return _doc_mot(lambda: doc.so_kho(phieu_id, actor=user, scope=_scope(authz, user)))
+
+
+@router.get("/{phieu_id}/nhat-ky")
+def nhat_ky(phieu_id: int, doc: Doc, authz: Authz, user: Reader) -> list[dict]:
+    return _doc_mot(lambda: doc.nhat_ky(phieu_id, actor=user, scope=_scope(authz, user)))
+
+
+@router.get("/{phieu_id}/du-lieu-in")
+def du_lieu_in(phieu_id: int, doc: Doc, authz: Authz, user: Reader) -> dict:
+    try:
+        return _doc_mot(lambda: doc.du_lieu_in(phieu_id, actor=user, scope=_scope(authz, user),
+                                               xem_tien=authz.can(user, MODULE, "view_cost")))
+    except PhieuXuatChuaCo as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from None
+
+
+class InIn(BaseModel):
+    mau: str = Field(pattern="^(co_gia|khong_gia)$")
+
+
+@router.post("/{phieu_id}/in", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
+def da_in(phieu_id: int, body: InIn, doc: Doc, db: Db, authz: Authz, user: Reader):
+    if body.mau == "co_gia" and not authz.can(user, MODULE, "view_cost"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Bạn không có quyền in mẫu có giá")
+    _ghi(db, lambda: doc.ghi_in(phieu_id, mau=body.mau, actor=user, scope=_scope(authz, user)))
 
 
 @router.put("/{phieu_id}")

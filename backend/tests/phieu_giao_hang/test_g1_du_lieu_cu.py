@@ -52,6 +52,12 @@ def _don_ruot_bia(qty: int = 50) -> tuple[int, int, int]:
     return oid, a, b
 
 
+def _bo_nhan(luot: list[dict]) -> list[dict]:
+    """Số phiếu trên lượt là nhãn chỉ có sau khi dữ liệu cũ thành phiếu, không phải con số."""
+    nhan = ("phieu_giao_hang_id", "phieu_giao_hang_ma", "cua_phieu")
+    return [{x: y for x, y in d.items() if x not in nhan} for d in luot]
+
+
 def _so_lieu(client, h, don: list[int], khach: list[int]) -> dict:
     """Mọi con số mà màn đơn và màn hóa đơn đang đọc: đã giao, còn phải giao/đang giữ, còn phải ghi hóa đơn."""
     with SessionLocal() as db:
@@ -67,7 +73,7 @@ def _so_lieu(client, h, don: list[int], khach: list[int]) -> dict:
     for k in khach:
         r = client.get("/api/hoa-don-ban/luot-chua-ghi", headers=h, params={"customer_id": k})
         assert r.status_code == 200, r.text
-        ra[f"chua_ghi_{k}"] = r.json()
+        ra[f"chua_ghi_{k}"] = _bo_nhan(r.json())
     return ra
 
 
@@ -181,7 +187,8 @@ def test_luot_xuat_thuong_mai_thanh_phieu(client, monkeypatch):
 
     khach = d["customer_id"]
     xem = lambda: (client.get(f"/api/thuong-mai/don/{d['id']}/xuat", headers=h).json(),
-                   client.get("/api/hoa-don-ban/luot-chua-ghi", headers=h, params={"customer_id": khach}).json())
+                   _bo_nhan(client.get("/api/hoa-don-ban/luot-chua-ghi", headers=h,
+                                       params={"customer_id": khach}).json()))
     truoc = xem()
     _chay()
     _chay()

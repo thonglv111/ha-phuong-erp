@@ -250,12 +250,22 @@ class HoaDonBanService:
                                if hd.loai == LOAI_CT_DIEU_CHINH else []),
         }
 
-    def luot_chua_ghi(self, customer_id: int) -> list[dict]:
+    def luot_chua_ghi(self, customer_id: int, phieu_giao_hang_id: int | None = None) -> list[dict]:
         from .hang_cho import luot_chua_ghi
 
         if self.repo.khach(customer_id) is None:
             raise HoaDonBanNotFound("Không tìm thấy khách hàng.")
-        return luot_chua_ghi(self.repo, customer_id)
+        from ...repositories.phieu_giao_hang_doc_repo import PhieuGiaoHangDocRepository
+
+        ra = luot_chua_ghi(self.repo, customer_id)
+        # Lượt nào thuộc phiếu giao hàng thì hiện số phiếu; lượt của phiếu đang mở thì màn tick sẵn.
+        phieu = PhieuGiaoHangDocRepository(self.repo.db).phieu_theo_luot(
+            [(r["kind_luot"], r["luot_id"]) for r in ra])
+        for r in ra:
+            pid, ma = phieu.get((r["kind_luot"], r["luot_id"]), (None, None))
+            r.update(phieu_giao_hang_id=pid, phieu_giao_hang_ma=ma,
+                     cua_phieu=pid is not None and pid == phieu_giao_hang_id)
+        return ra
 
     def hang_cho(self) -> list[dict]:
         from .hang_cho import hang_cho

@@ -106,6 +106,7 @@ _HD += _dong("kinh_doanh", "phieu_giao_hang", {
     "phieu_giao_hang_xac_nhan": "Xác nhận phiếu giao hàng, gửi kho",
     "phieu_giao_hang_huy": "Huỷ phiếu giao hàng",
     "phieu_giao_hang_tra_hang": "Khách trả hàng",
+    "phieu_giao_hang_in": "In phiếu",
 })
 # Đơn vị vận chuyển (13/11/2026, chỉ In Hà Phương): thêm, bỏ ngay ở hộp Xuất hàng.
 _HD += _dong("kinh_doanh", "don_hang_ban", {

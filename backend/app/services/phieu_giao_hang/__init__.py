@@ -23,6 +23,7 @@ from ...models.phieu_giao_hang import (
 from ...models.thuong_mai import LXTM_HUY
 from ...models.user import User
 from ...repositories.audit_repo import AuditLogRepository
+from ...repositories.loc_danh_sach import hom_nay_vn
 from ...repositories.phieu_giao_hang_repo import PhieuGiaoHangRepository
 from ...repositories.stock_lot_repo import StockLotRepository, goc_cua
 from ...repositories.thuong_mai_repo import ThuongMaiRepository
@@ -533,7 +534,9 @@ class PhieuGiaoHangService:
                   nguoi_lap_ten=getattr(lap, "name", None), dong=dong)
         if xem_tien:
             ra["tam_tinh"] = tong
-        return ra
+        from .doc import PhieuGiaoHangDocService
+
+        return PhieuGiaoHangDocService(self).them_vao_chi_tiet(ra, p, hom_nay=hom_nay_vn())
 
     def _ten_khach(self, khach_id) -> str | None:
         kh = self.db.get(Customer, khach_id) if khach_id else None

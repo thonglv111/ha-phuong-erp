@@ -30,12 +30,14 @@ const chiSo = (v: string) => v.replace(/\D/g, "");
 const khoaCua = (l: HoaDonBanLuot) => khoaLuot(l.kind_luot, l.luot_id);
 
 export function NganGhi({
-  khachSan, donSan, dauPhieu, nutTra, onDong, onDaGhi,
+  khachSan, donSan, phieuGiaoHangId, dauPhieu, nutTra, onDong, onDaGhi,
 }: {
   /** Mở từ hàng chờ: khách chọn sẵn. */
   khachSan?: KhachDaChon | null;
   /** Mở từ việc được giao: lúc đầu chỉ tích lượt của đơn này. */
   donSan?: number;
+  /** Mở từ phiếu giao hàng: lúc đầu chỉ tích các lượt của phiếu này. */
+  phieuGiaoHangId?: number;
   /** Dải việc đầu ngăn và nút trả việc ở chân. */
   dauPhieu?: ReactNode;
   nutTra?: ReactNode;
@@ -76,13 +78,16 @@ export function NganGhi({
     let conHieuLuc = true;
     setLuot(null);
     setLoiLuot(null);
-    api.hoaDonBan.luotChuaGhi(token, khachId)
-      .then((r) => {
+    api.hoaDonBan.luotChuaGhi(token, khachId, phieuGiaoHangId)
+      .then((ds) => {
         if (!conHieuLuc) return;
+        // Lượt của phiếu giao hàng hiện số phiếu thay cho mã lượt.
+        const r = ds.map((l) => (l.phieu_giao_hang_ma ? { ...l, ma: l.phieu_giao_hang_ma } : l));
         setLuot(r);
-        if (donSan != null && !daTichTheoDon.current) {
+        if ((donSan != null || phieuGiaoHangId != null) && !daTichTheoDon.current) {
           daTichTheoDon.current = true;
-          setBoTich(new Set(r.filter((l) => l.order_id !== donSan).map(khoaCua)));
+          const giu = (l: HoaDonBanLuot) => (phieuGiaoHangId != null ? !!l.cua_phieu : l.order_id === donSan);
+          setBoTich(new Set(r.filter((l) => !giu(l)).map(khoaCua)));
         }
         // Nạp lại (đổi phiên đăng nhập) không được đè số người ghi đã sửa. Đổi khách thì `dong` đã rỗng.
         setDong((cu) => [
@@ -98,7 +103,7 @@ export function NganGhi({
     return () => {
       conHieuLuc = false;
     };
-  }, [token, khachId, donSan]);
+  }, [token, khachId, donSan, phieuGiaoHangId]);
 
   const theoDon = useMemo(() => {
     const ra = new Map<number, { ma: string; ds: HoaDonBanLuot[] }>();
