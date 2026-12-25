@@ -135,3 +135,25 @@ def test_bao_gia_dich_mo_dung_bao_gia_va_cau_khong_co_tien(client):
     assert d["nguoi_lam"]  # tên người trình lấy từ tài khoản
     assert "đ" not in d["cau"] and "VND" not in d["cau"]  # câu không chứa số tiền
     _bao(kenh="bao_gia", loai="bao_gia_quyet_dinh", actor_id=None, ma=q["code"])
+
+
+def test_tin_cho_to_co_ma_lenh_va_mo_dung_lenh():
+    from app.services import chuong_thong_bao as chuong
+
+    assert chuong.cau_cua("to_sx_3", "ban_giao_den", "LSX2612-0001") == "Lệnh LSX2612-0001 bàn giao hàng tới tổ"
+    assert chuong.cau_cua("to_sx_3", "kcs_bao_loi", None) == "KCS báo lỗi về tổ"
+    assert chuong._dich("to_sx_3", "LSX2612-0001", {}, "ban_giao_den").params == {"timMa": "LSX2612-0001"}
+
+
+def test_mot_dong_hop_thu_mo_duoc_tin_moi_kenh_nhung_chi_cua_minh(client):
+    """Liên kết mở ở thẻ mới trỏ vào một tin: tin ngoài quy trình duyệt cũng phải tra ra."""
+    _token(client)
+    a = tao_nguoi("chuong_m", {"kho": dict(can_read=True, scope=SCOPE_ALL)})
+    tao_nguoi("chuong_n", {})
+    _bao(kenh="kho", loai="kho_phan_hoi", actor_id=None, nguoi_nhan=a, ma="K7")
+    h = dang_nhap(client, "chuong_m")
+    tin = client.get("/api/hop-thu?tab=all", headers=h).json()["items"][0]["noticeIds"][0]
+    r = client.get(f"/api/hop-thu/dong?tin={tin}", headers=h)
+    assert r.status_code == 200, r.text
+    assert r.json()["target"]["kenh"] == "kho"
+    assert client.get(f"/api/hop-thu/dong?tin={tin}", headers=dang_nhap(client, "chuong_n")).status_code == 404

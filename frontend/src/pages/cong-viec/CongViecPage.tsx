@@ -27,6 +27,7 @@ import { PhanTrangDayDu } from "../../components/PhanTrangDayDu";
 import { PopoverO } from "../../components/PopoverO";
 import { Select } from "../../components/Select";
 import { nhacHopThu, SU_KIEN_HOP_THU } from "../../lib/demHopThu";
+import { useBackDong } from "../../lib/lichSuNgan";
 import { mocDuyet, useViecDaTru } from "../../lib/duyetDaTru";
 import { phatToast } from "../../lib/toastNoi";
 import { useLaDienThoai } from "../../utils/dienThoai";
@@ -124,6 +125,8 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
   const [bayGio, setBayGio] = useState(() => Date.now());
   const [chon, setChon] = useState<ReadonlySet<string>>(new Set());
   const [xem, setXem] = useState<DongBang | null>(null);
+  // Nút lùi đóng ngăn đang mở, không rời Công việc.
+  useBackDong(viecId !== null || xem !== null, () => { setViecId(null); setXem(null); });
   const [menu, setMenu] = useState<{ anchor: HTMLElement; dong: DongBang } | null>(null);
   const [hopDuyet, setHopDuyet] = useState<{ viec: DongBang[]; vuong: VuongDuyet[] } | null>(null);
   const [tra, setTra] = useState<{ viec: ChiTietViec; dong: DongCanSua[] } | null>(null);

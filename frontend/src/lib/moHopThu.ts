@@ -7,6 +7,8 @@ export interface DichHopThu {
   viec?: string;
   /** Mã tin, dạng "moi:12". */
   tin?: string;
+  /** Mở thẳng chứng từ của dòng đó (liên kết mở ở thẻ mới). */
+  mo?: boolean;
 }
 
 export const SU_KIEN_MO_HOP_THU = "svn:mo-hop-thu";
@@ -24,13 +26,13 @@ export function dichDangCho(): DichHopThu | null {
   const p = docThamSoMan("hop-thu");
   const viec = p?.get("viec") ?? undefined;
   const tin = p?.get("tin") ?? undefined;
-  return viec || tin ? { viec, tin } : null;
+  return viec || tin ? { viec, tin, ...(p?.get("mo") === "1" ? { mo: true } : {}) } : null;
 }
 
 /** Đã mở (hoặc máy chủ báo không có): bỏ đích, tải lại trang không mở lại. */
 export function xongDich(): void {
   cho = null;
-  const moi = ghiThamSoMan(window.location.search, "hop-thu", { viec: null, tin: null });
+  const moi = ghiThamSoMan(window.location.search, "hop-thu", { viec: null, tin: null, mo: null });
   if (docThamSoMan("hop-thu") && moi !== window.location.search) {
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${moi}${window.location.hash}`);
   }

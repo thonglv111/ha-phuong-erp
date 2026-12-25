@@ -31,6 +31,11 @@
 
 /* --- Danh sách ---------------------------------------------------------------------------------- */
 .ht-cuon { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+a.ht-dong__than { color: inherit; text-decoration: none; }
+/* Băng "N tin mới": nổi trên danh sách, không đẩy dòng nào. */
+.ht-moi { position: sticky; z-index: 3; top: 8px; display: flex; height: 0; justify-content: center; }
+.ht-moi button { height: 32px; flex: none; box-shadow: var(--shadow-2, 0 4px 12px rgb(0 0 0 / 0.16)); }
+@media (pointer: coarse) { .ht-moi button { height: 44px; } }
 .ht-ngay header { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px 4px; }
 .ht-ngay h3 { margin: 0; color: var(--ash-2); font-size: var(--fs-xs); font-weight: var(--fw-regular); }
 .ht-ngay header button, .ht-chua__phim { padding: 0; border: 0; background: transparent; color: var(--rust); font: inherit; font-size: var(--fs-xs); cursor: pointer; }

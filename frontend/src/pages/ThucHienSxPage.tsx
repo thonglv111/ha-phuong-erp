@@ -117,6 +117,8 @@ export function ThucHienSxPage({
   dinhKemDem,
   onXemCongViec,
   onBadgeStale,
+  timMa,
+  navSeq,
 }: {
   teamId: number;
   tenTo?: string;
@@ -137,6 +139,9 @@ export function ThucHienSxPage({
   /** Báo lên AppShell việc đang mở drawer, để nó khỏi bắn toast cho chính việc đó. */
   onXemCongViec?: (id: number | null) => void;
   onBadgeStale?: () => void;
+  /** Mã lệnh tới từ tin báo: điền sẵn vào ô tìm. `navSeq` để bấm lại cùng tin vẫn điền. */
+  timMa?: string;
+  navSeq?: number;
 }) {
   const { token } = useAuth();
   // Bàn tổ hiện TÊN đơn vị lấy từ danh mục ("tờ", "bản kẽm") chứ không hiện MÃ ("to", "kem") —
@@ -228,7 +233,8 @@ export function ThucHienSxPage({
   const [view, setView] = useState<ThsxView>(readView);
   useEffect(() => { localStorage.setItem(VIEW_KEY, view); }, [view]);
 
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(timMa ?? "");
+  useEffect(() => { if (timMa) setQ(timMa); }, [timMa, navSeq]);
   const qd = useDebounced(q, 200);
   // Cột của lưới bước (view Bảng): ẩn / đổi chỗ nhớ theo máy người xem, dùng chung mọi lệnh.
   const luoi = useCauHinhLuoi("thsx-ds");

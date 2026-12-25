@@ -232,6 +232,11 @@ class HopThuRepository:
         return self.db.scalar(select(N).where(N.id == tin_id, N.recipient_user_id == user_id,
                                               N.channel == KENH_DUYET))
 
+    def tin_thay_duoc(self, user_id: int, tin_id: int, dieu_kien: list[DieuKienKenh]) -> ModuleNotification | None:
+        """Một tin bất kỳ kênh, miễn người này được thấy nó trong danh sách."""
+        return self.db.scalar(select(N).where(
+            N.id == tin_id, ModuleNotificationRepository._dieu_kien_thay(user_id, dieu_kien)))
+
     # --- Dòng chuông -----------------------------------------------------------------------------
 
     def _loc_tin(self, user_id: int, dieu_kien: list[DieuKienKenh], ten_loai: dict[str, str]):

@@ -6,7 +6,7 @@ import { Clock, ExternalLink } from "lucide-react";
 
 import type { VongDuyet, VongTrenDuong } from "../../api/duyet";
 import { duyetViecApi, type ChiTietViec, type TomTat } from "../../api/duyetViec";
-import { hopThuApi, type ChungTuCuaTin, type DongTin, type DongViec } from "../../api/hopThu";
+import { hopThuApi, type ChungTuCuaTin, type Dong, type DongTin, type DongViec } from "../../api/hopThu";
 import { DaiQuaAi, oTuVong } from "../../components/duyet/DaiQuaAi";
 import { DaiTraLai } from "../../components/duyet/DaiTraLai";
 import { ThanhQuyet } from "../../components/duyet/ThanhQuyet";
@@ -188,6 +188,18 @@ const TIN_KET_QUA = new Set(["duyet_ket_qua", "duyet_ket_qua_duyet", "duyet_ket_
 /** Mã tin mới nhất trong một dòng gộp: lượt nó nói tới là lượt mới nhất. */
 const tinMoiNhat = (ids: readonly string[]) =>
   String(Math.max(...ids.filter((i) => i.startsWith("moi:")).map((i) => Number(i.slice(4)))));
+
+/** Màn và tham số của chứng từ mà một dòng nói tới; không có đích thì null. */
+export async function timChungTu(token: string, d: Dong): Promise<{ nav: string; params: NavParams } | null> {
+  let mo: { nav: string; params: Record<string, unknown> } | null = null;
+  if (d.kind === "task") mo = (await duyetViecApi.chiTiet(token, d.taskId)).summary.open ?? null;
+  else {
+    if (d.event && TIN_KET_QUA.has(d.event)) mo = (await hopThuApi.chungTu(token, tinMoiNhat(d.noticeIds))).open;
+    const nav = d.target.kenh ? navCuaKenh(d.target.kenh) : null;
+    if (!mo && nav) mo = { nav, params: d.target.params };
+  }
+  return mo ? { nav: mo.nav, params: mo.params as NavParams } : null;
+}
 
 export function NganTin({ token, dong, onMo }: { token: string; dong: DongTin; onMo: MoMan }) {
   const nav = dong.target.kenh ? navCuaKenh(dong.target.kenh) : null;

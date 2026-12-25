@@ -266,10 +266,12 @@ def mot_dong(db: Session, authz, user, *, viec: str | None = None, tin: str | No
             v, x, bat, ban_ghi, repo.ten_nguoi({x.nguoi_gui_id}),
             [i for i, _ma in repo.tin_cua_cac_viec(user.id, [khoa])], bay_gio())
     nguon, _, ma = (tin or "").partition(":")
-    n = repo.tin_cua_toi(user.id, int(ma)) if nguon == "moi" and ma.isdigit() else None
+    n = (repo.tin_thay_duoc(user.id, int(ma), chuong.dieu_kien_cua(db, authz, user))
+         if nguon == "moi" and ma.isdigit() else None)
     if n is None:
         return None
-    dich = chuong._dich(n.channel, n.source_code, {}, n.event_type)
+    tra_id = chuong._tra_id(db, [{"channel": n.channel, "source_code": n.source_code}])
+    dich = chuong._dich(n.channel, n.source_code, tra_id, n.event_type)
     gio = utc(n.created_at)
     d = SimpleNamespace(ma=n.id, cac_ma=str(n.id), so_lan=1, chua_doc=True)
     nguoi = repo.ten_nguoi({n.actor_user_id}) if n.actor_user_id else {}

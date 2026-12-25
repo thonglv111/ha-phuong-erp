@@ -150,10 +150,16 @@ def _phat_sse(res: dict) -> None:
 
 
 
-def _cham_to(db: Session, to_id: int | None, loai: str, actor_id: int) -> None:
+def _cham_to(db: Session, to_id: int | None, loai: str, actor_id: int, ma: str | None = None) -> None:
     """Chấm đỏ trên mục bàn của tổ `to_id` (kênh `to_sx_<id>`)."""
     if to_id:
-        bao(db, kenh=kenh_to(to_id), loai=loai, actor_id=actor_id)
+        bao(db, kenh=kenh_to(to_id), loai=loai, actor_id=actor_id, ma=ma)
+
+
+def _cham_ban_giao(db: Session, bg: dict, actor_id: int) -> None:
+    """Báo tổ nhận có hàng bàn giao tới, kèm mã lệnh."""
+    _cham_to(db, bg.get("dich_department_id"), "ban_giao_den", actor_id,
+             ban_giao.ma_lenh(db, bg.get("dich_cong_viec_id")))
 
 
 def _cham_kcs(db: Session, res: dict, actor_id: int) -> None:
@@ -162,7 +168,7 @@ def _cham_kcs(db: Session, res: dict, actor_id: int) -> None:
     if (res.get("so_loi_cua_to", res.get("so_loi")) or 0) > 0:
         to_loi.add(res.get("department_id"))
     for to in sorted(t for t in to_loi if t):
-        _cham_to(db, to, "kcs_bao_loi", actor_id)
+        _cham_to(db, to, "kcs_bao_loi", actor_id, res.get("lsx_ma"))
 
 
 def _phat_sse_kcs(res: dict) -> None:
@@ -856,7 +862,7 @@ def tao_batch(
     bg = res.get("ban_giao")
     if bg:
         phat_ban_giao(bg)
-        _cham_to(db, bg.get("dich_department_id"), "ban_giao_den", user.id)
+        _cham_ban_giao(db, bg, user.id)
     return res
 
 
@@ -894,7 +900,7 @@ def sua_so_me(
     if bg:
         phat_ban_giao(bg)
         if bg.get("notify_user_ids"):
-            _cham_to(db, bg.get("dich_department_id"), "ban_giao_den", user.id)
+            _cham_ban_giao(db, bg, user.id)
     return res
 
 
@@ -928,7 +934,7 @@ def de_xuat_ban_giao(
         dich_cong_viec_id=body.dich_cong_viec_id, don_vi=body.don_vi, batch_ids=body.batch_ids,
     ))
     phat_ban_giao(res)
-    _cham_to(db, res.get("dich_department_id"), "ban_giao_den", user.id)
+    _cham_ban_giao(db, res, user.id)
     return res
 
 
@@ -945,7 +951,7 @@ def sua_ban_giao(
         batch_ids=body.batch_ids, expected_version=body.expected_version,
     ))
     phat_ban_giao(res)
-    _cham_to(db, res.get("dich_department_id"), "ban_giao_den", user.id)
+    _cham_ban_giao(db, res, user.id)
     return res
 
 

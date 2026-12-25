@@ -74,8 +74,8 @@ NHAN_LOAI: dict[str, str] = {
     "purchase_delivery_deleted": "Đợt giao của đơn mua hàng {ma} đã bị xóa",
     "payment_voucher_created": "Kế toán đã lập phiếu chi cho đơn mua {ma}",
     "payment_voucher_cancelled": "Kế toán đã hủy phiếu chi của đơn mua {ma}",
-    "ban_giao_den": "Có hàng bàn giao tới tổ",
-    "kcs_bao_loi": "KCS báo lỗi về tổ",
+    "ban_giao_den": "Lệnh {ma} bàn giao hàng tới tổ",
+    "kcs_bao_loi": "KCS báo lỗi ở lệnh {ma} về tổ",
     # Quy trình duyệt: `ma` là "tên loại + mã chứng từ".
     "duyet_viec_moi": "Chờ bạn duyệt: {ma}",
     "duyet_nhac_han": "Nhắc hạn duyệt: {ma}",
@@ -123,6 +123,10 @@ NHAN_KENH: dict[str, str] = {
 }
 
 
+# Tin không kèm mã (bài ghép, tin cũ): bỏ chữ "lệnh" đi thì câu cụt, nên có câu riêng.
+CAU_KHONG_MA = {"ban_giao_den": "Có hàng bàn giao tới tổ", "kcs_bao_loi": "KCS báo lỗi về tổ"}
+
+
 def _ten_man(kenh: str) -> str:
     if kenh in NHAN_KENH:
         return NHAN_KENH[kenh]
@@ -139,6 +143,8 @@ def cau_cua(kenh: str, loai: str, ma: str | None) -> str:
         ma = ma.rsplit("#", 1)[0]
     if mau is None:
         return f"Có việc mới ở {_ten_man(kenh)}"
+    if not ma and loai in CAU_KHONG_MA:
+        return CAU_KHONG_MA[loai]
     if "{ma}" in mau:
         return mau.format(ma=ma) if ma else mau.replace(" {ma}", "").replace("{ma} ", "")
     return mau
@@ -151,7 +157,9 @@ def _dich(kenh: str, ma: str | None, tra_id: dict[tuple[str, str], int], loai: s
     if kenh == KENH_VIEC and ma and (duoi := ma.rsplit("#", 1)[-1]).isdigit():
         params["workItem"] = int(duoi)
     if ma:
-        if kenh in ("thu_mua", "ke_toan"):
+        if kenh.startswith("to_sx_"):
+            params["timMa"] = ma  # bàn tổ lọc đúng lệnh đó
+        elif kenh in ("thu_mua", "ke_toan"):
             params["focusRequestCode"] = ma  # màn tự chọn tab và lọc đúng mã
         elif kenh == "bao_gia" and ("quote", ma) in tra_id:
             params["openQuoteId"] = tra_id[("quote", ma)]

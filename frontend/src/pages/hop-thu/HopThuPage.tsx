@@ -1,7 +1,7 @@
 // Hộp thư: việc duyệt và thông báo chung một danh sách, đọc ngay bên phải. Theo `inbox-page.tsx` của qt-mold.
 // Dưới 1024px nội dung mở bằng ngăn. Máy chủ lọc, gộp và cắt trang; màn này chỉ vẽ.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CheckCheck, ChevronLeft, ChevronRight, Inbox, ListFilter, MoreHorizontal, Search, X } from "lucide-react";
+import { ArrowUp, CheckCheck, ChevronLeft, ChevronRight, Inbox, ListFilter, MoreHorizontal, Search, X } from "lucide-react";
 
 import {
   hopThuApi, type Dong, type DongViec, type LocHopThu, type TabHopThu, type TrangHopThu, type VuongDuyet,
@@ -14,14 +14,16 @@ import { HopDuyetNhieu } from "../../components/duyet/HopDuyetNhieu";
 import { EmptyState } from "../../components/EmptyState";
 import { PopoverO } from "../../components/PopoverO";
 import { nhacHopThu, SU_KIEN_HOP_THU, useDemHopThu } from "../../lib/demHopThu";
+import { useBackDong } from "../../lib/lichSuNgan";
 import { useHep } from "../../lib/useHep";
+import { daKhoiPhuc, nhoViTri, viTriCu, type ViTriHopThu } from "../../lib/veHopThu";
 import { phatToast } from "../../lib/toastNoi";
 import { money } from "../../utils/format";
 import { useDebounced } from "../../utils/useDebounced";
 import { dichDangCho, SU_KIEN_MO_HOP_THU, xongDich } from "../../lib/moHopThu";
 import { CAC_TAB, duyetDuoc, tenDong, tenNgay, TRONG } from "./chu";
 import { DongHopThu } from "./DongHopThu";
-import { NganTin, NganViec } from "./NganDoc";
+import { NganTin, NganViec, timChungTu } from "./NganDoc";
 import { UyQuyenCuaToi } from "./UyQuyenCuaToi";
 import "./hop-thu.css";
 
@@ -38,6 +40,16 @@ const PHIM: [string, string][] = [
   ["Esc", "Đóng, bỏ chọn"],
 ];
 
+/** Địa chỉ để mở chứng từ của một dòng ở thẻ mới; dòng không có đích thì không có. */
+function lienKetCua(d: Dong): string | null {
+  if (d.kind === "task") return `?man=hop-thu&viec=${encodeURIComponent(d.taskId)}&mo=1`;
+  const tin = d.noticeIds.find((i) => i.startsWith("moi:"));
+  return tin && d.target.kenh ? `?man=hop-thu&tin=${encodeURIComponent(tin)}&mo=1` : null;
+}
+
+/** Cuộn quá mức này thì tin mới chờ ở băng, không chen vào dưới mắt người đọc. */
+const DANG_DOC_PX = 80;
+
 const loiCua = (e: unknown) => (e instanceof Error && e.message ? e.message : "Kiểm tra kết nối rồi thử lại.");
 
 export function HopThuPage({ onMo }: { onMo: (nav: string, params?: NavParams) => void }) {
@@ -47,7 +59,10 @@ export function HopThuPage({ onMo }: { onMo: (nav: string, params?: NavParams) =
 
 function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: NavParams) => void }) {
   const dem = useDemHopThu(token);
-  const [tabChon, setTab] = useState<TabHopThu | null>(null);
+  // Vừa từ chứng từ quay về thì dựng lại đúng chỗ cũ.
+  const [cu] = useState(viTriCu);
+  useEffect(daKhoiPhuc, []);
+  const [tabChon, setTab] = useState<TabHopThu | null>(cu?.tab ?? null);
   // Chưa bấm tab nào: còn việc chờ thì mở "Cần duyệt", hết thì "Tất cả". Chốt một lần, không nhảy theo số.
   const [tabDau, setTabDau] = useState<TabHopThu | null>(null);
   useEffect(() => {
@@ -55,10 +70,10 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
   }, [dem, tabDau]);
   const tab = tabChon ?? tabDau;
 
-  const [loai, setLoai] = useState("");
-  const [quaHan, setQuaHan] = useState(false);
-  const [hienTim, setHienTim] = useState(false);
-  const [q, setQ] = useState("");
+  const [loai, setLoai] = useState(cu?.loai ?? "");
+  const [quaHan, setQuaHan] = useState(cu?.quaHan ?? false);
+  const [hienTim, setHienTim] = useState(cu?.hienTim ?? false);
+  const [q, setQ] = useState(cu?.q ?? "");
   const qTre = useDebounced(q.trim(), 300);
 
   const [items, setItems] = useState<Dong[] | null>(null);
@@ -66,7 +81,9 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
   const [cacLoai, setCacLoai] = useState<TrangHopThu["types"]>([]);
   const [loi, setLoi] = useState<string | null>(null);
   const [dangThem, setDangThem] = useState(false);
-  const [dangXem, setDangXem] = useState<Dong | null>(null);
+  const [dangXem, setDangXem] = useState<Dong | null>(cu?.dong ?? null);
+  /** Danh sách đã có tin mới, đang chờ người đọc bấm băng mới chèn. */
+  const [cho, setCho] = useState<{ items: Dong[]; conTro: string | null; so: number } | null>(null);
   const [chon, setChon] = useState<ReadonlySet<string>>(new Set());
   const [phien, setPhien] = useState(0);
   const [menu, setMenu] = useState<{ o: "loc" | "them"; neo: HTMLElement } | null>(null);
@@ -87,14 +104,19 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
   // Câu trả lời của bộ lọc cũ về muộn thì bỏ.
   const lan = useRef(0);
   const soDong = useRef(0);
-  soDong.current = items?.length ?? 0;
+  soDong.current = items?.length ?? cu?.soDong ?? 0;
+  const dsRef = useRef<Dong[]>([]);
+  dsRef.current = items ?? [];
+  const khoiPhuc = useRef<ViTriHopThu | null>(cu);
 
   const nap = useCallback(
     async (lamMoi: boolean) => {
       if (!loc) return;
       const cua = ++lan.current;
+      const ve = khoiPhuc.current;
       if (!lamMoi) {
         setItems(null);
+        setCho(null);
         setLoi(null);
       }
       try {
@@ -102,16 +124,33 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
         let them = ra.items;
         let tro = ra.nextCursor;
         // Đọc lại thì giữ đủ số dòng đang hiện, khỏi nhảy về trang đầu.
-        while (lamMoi && tro && them.length < soDong.current) {
+        while ((lamMoi && tro && them.length < soDong.current) || (ve && tro && them.length < ve.soDong)) {
           const sau = await hopThuApi.ds(token, loc, tro);
           them = [...them, ...sau.items];
           tro = sau.nextCursor;
         }
         if (cua !== lan.current) return;
-        setItems(them);
-        setConTro(tro);
+        const dangHien = dsRef.current;
+        const moc = dangHien[0]?.at;
+        const tinMoi = lamMoi && moc ? them.filter((d) => d.at > moc).length : 0;
+        if (tinMoi > 0 && (danhSach.current?.scrollTop ?? 0) > DANG_DOC_PX) {
+          // Dòng đang hiện vẫn tươi (đã đọc, đã duyệt); tin mới thì đợi.
+          const theoKhoa = new Map(them.map((d) => [d.key, d]));
+          setItems(dangHien.map((d) => (theoKhoa.get(d.key)?.at === d.at ? theoKhoa.get(d.key)! : d)));
+          setCho({ items: them, conTro: tro, so: tinMoi });
+        } else {
+          setItems(them);
+          setConTro(tro);
+          setCho(null);
+        }
         setCacLoai(ra.types);
         setLoi(null);
+        if (ve) {
+          khoiPhuc.current = null;
+          requestAnimationFrame(() => {
+            if (danhSach.current) danhSach.current.scrollTop = ve.cuon;
+          });
+        }
       } catch (e) {
         if (cua !== lan.current || lamMoi) return;
         setItems([]);
@@ -193,6 +232,21 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
     [daDoc],
   );
 
+  // Điện thoại và màn hẹp: nút lùi đóng ngăn đang đọc, không rời Hộp thư.
+  useBackDong(hep && dangXem !== null, () => setDangXem(null));
+
+  // Rời sang chứng từ thì nhớ chỗ đang đứng.
+  const chup = useRef<ViTriHopThu | null>(null);
+  chup.current = { tab, loai, quaHan, q, hienTim, dong: xem, soDong: items?.length ?? 0, cuon: 0 };
+  const moSang = useCallback(
+    (nav: string, params?: NavParams, dong?: Dong | null) => {
+      const v = chup.current!;
+      nhoViTri({ ...v, dong: dong === undefined ? v.dong : dong, cuon: danhSach.current?.scrollTop ?? 0 });
+      onMo(nav, params);
+    },
+    [onMo],
+  );
+
   // Tới từ chuông, thông báo nổi hay đường dẫn: mở đúng việc hay tin đó, kể cả khi đã có người quyết.
   const dangMoDich = useRef("");
   const moDich = useCallback(async () => {
@@ -206,13 +260,19 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
       setQuaHan(false);
       setQ("");
       chonDong(d);
+      const chungTu = dich.mo ? await timChungTu(token, d) : null;
+      if (chungTu) {
+        // Gỡ mã khỏi địa chỉ TRƯỚC khi rời màn: còn để lại thì quay về là chứng từ tự mở lần nữa.
+        xongDich();
+        moSang(chungTu.nav, chungTu.params, hep ? null : d);
+      }
     } catch (e) {
       phatToast(loiCua(e), "warn");
     } finally {
       xongDich();
       dangMoDich.current = "";
     }
-  }, [token, chonDong]);
+  }, [token, chonDong, moSang, hep]);
   useEffect(() => {
     void moDich();
     const f = () => void moDich();
@@ -230,9 +290,9 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
   const bamDong = useCallback(
     (d: Dong) => {
       chonDong(d);
-      if (d.kind === "notice" && d.target.params.workItem) onMo("cong-viec", d.target.params as NavParams);
+      if (d.kind === "notice" && d.target.params.workItem) moSang("cong-viec", d.target.params as NavParams, hep ? null : d);
     },
-    [chonDong, onMo],
+    [chonDong, moSang, hep],
   );
 
   const moDong = useCallback(
@@ -354,10 +414,10 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
           }
         }}
         onThayDoi={nhacHopThu}
-        onMo={onMo}
+        onMo={moSang}
       />
     ) : (
-      <NganTin key={xem.key} token={token} dong={xem} onMo={onMo} />
+      <NganTin key={xem.key} token={token} dong={xem} onMo={moSang} />
     )
   ) : null;
 
@@ -478,6 +538,22 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
         )}
 
         <div className="ht-cuon" ref={danhSach}>
+          {cho && (
+            <div className="ht-moi">
+              <button
+                type="button"
+                className="btn btn--accent"
+                onClick={() => {
+                  setItems(cho.items);
+                  setConTro(cho.conTro);
+                  setCho(null);
+                  if (danhSach.current) danhSach.current.scrollTop = 0;
+                }}
+              >
+                <ArrowUp size={16} aria-hidden="true" />{cho.so} tin mới
+              </button>
+            </div>
+          )}
           {items === null ? (
             <EmptyState trangThai="dang-tai" />
           ) : loi ? (
@@ -520,6 +596,8 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
                         onTick={tick}
                         onDuyet={duyetNhanh}
                         onMo={moDong}
+                        onTheo={daDoc}
+                        lienKet={lienKetCua(d)}
                       />
                     ))}
                   </ul>

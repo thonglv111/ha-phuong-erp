@@ -1,6 +1,6 @@
 // Một dòng của danh sách (theo `pane-row.tsx` của qt-mold): chấm chưa đọc, ô biểu tượng (rê chuột hay đang
 // tick thì thành ô chọn), tiêu đề, dòng phụ kèm tiền và hạn, giờ; rê chuột ra nút duyệt nhanh và mở.
-import { memo } from "react";
+import { memo, type ElementType, type MouseEvent } from "react";
 import { ArrowUpRight, Bell, Check, ClipboardCheck, Clock } from "lucide-react";
 
 import type { Dong } from "../../api/hopThu";
@@ -17,6 +17,8 @@ export const DongHopThu = memo(function DongHopThu({
   onTick,
   onDuyet,
   onMo,
+  onTheo,
+  lienKet,
 }: {
   dong: Dong;
   dangXem: boolean;
@@ -29,12 +31,17 @@ export const DongHopThu = memo(function DongHopThu({
   onTick: (dong: Dong) => void;
   onDuyet: (dong: Dong) => void;
   onMo: (dong: Dong) => void;
+  /** Liên kết được mở ở thẻ mới: tính là đã đọc. */
+  onTheo: (dong: Dong) => void;
+  /** Địa chỉ mở thẳng chứng từ; dòng không có đích thì là nút thường. */
+  lienKet: string | null;
 }) {
   const viec = dong.kind === "task" ? dong : null;
   const tickDuoc = duyetDuoc(dong) && !daDuyet;
   const han = chuHan(dong);
   const trangThai = viec && viec.status !== "pending" ? CHU_TRANG_THAI_VIEC[viec.status] : null;
   const Hinh = viec ? ClipboardCheck : Bell;
+  const Than = (lienKet ? "a" : "button") as ElementType;
   return (
     <li
       className={`ht-dong${dangXem ? " is-xem" : ""}${dong.unread ? " is-moi" : ""}${daTick || dangTick ? " is-tick" : ""}`}
@@ -51,7 +58,18 @@ export const DongHopThu = memo(function DongHopThu({
           </label>
         )}
       </span>
-      <button type="button" className="ht-dong__than" aria-current={dangXem ? "true" : undefined} onClick={() => onChon(dong)}>
+      <Than
+        {...(lienKet ? { href: lienKet } : { type: "button" })}
+        className="ht-dong__than"
+        aria-current={dangXem ? "true" : undefined}
+        onClick={(e: MouseEvent) => {
+          // Ctrl-bấm, Shift-bấm: để trình duyệt mở thẻ mới; bấm thường vẫn đọc tại chỗ.
+          if (lienKet && (e.ctrlKey || e.metaKey || e.shiftKey)) return onTheo(dong);
+          e.preventDefault();
+          onChon(dong);
+        }}
+        onAuxClick={(e: MouseEvent) => { if (lienKet && e.button === 1) onTheo(dong); }}
+      >
         <span className="ht-dong__tieude">
           {dong.unread && <span className="ht-an">Chưa đọc. </span>}
           {dong.title}
@@ -71,7 +89,7 @@ export const DongHopThu = memo(function DongHopThu({
             </span>
           )}
         </span>
-      </button>
+      </Than>
       <span className="ht-dong__cuoi">
         <span className="ht-dong__gio">
           <time dateTime={dong.at}>{gio(dong.at)}</time>

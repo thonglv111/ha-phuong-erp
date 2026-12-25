@@ -35,6 +35,7 @@ import type { KhoNhapSeed } from "../pages/KhoDeNghiPage";
 // (`REBUILD_CONFIGS[baseId]`) nên phải có ngay, không chờ được.
 import { REBUILD_CONFIGS } from "../pages/rebuildCatalogConfigs";
 import { boManDangMo, datManDangMo, manTrenUrl } from "../pages/ke-toan/shared/urlMan";
+import { laMucChungTu, roiHopThu, thoiCanhDong } from "../lib/veHopThu";
 import {
   MOI_NHOM,
   nhomCua,
@@ -252,6 +253,8 @@ export interface NavParams {
   purchaseSeedNguon?: CanDoiKhoaDong[];
   /** Liên thông Đơn hàng → bàn Kế hoạch SX: mở thẳng đơn này ở hàng chờ / danh sách lệnh. */
   openSxOrderId?: number;
+  /** Mã lệnh điền sẵn vào ô tìm của bàn tổ (bấm tin báo cho tổ). */
+  timMa?: string;
   /** Liên thông sơ đồ Bài ghép → Kế hoạch SX: mở thẳng chi tiết một lệnh. */
   openLsxId?: number;
   /** Liên thông lệnh → Bài ghép (dòng chỉ đọc "đi chung bài ghép" của gia công ngoài): mở thẳng
@@ -423,7 +426,11 @@ export function AppShell() {
   // identical to such an effect. `navSeq` below exists to break that tie when a screen
   // needs "navigated again" to count as a change even with unchanged params (Task 14,
   // lỗi N1: quét lại đúng QR vừa đóng thì không mở lại gì).
+  const chiXemRef = useRef(false);
   const navigate = useCallback<NavigateFn>((id, params) => {
+    // Đóng chứng từ chỉ-xem (nó tự về Công việc) mà tới từ Hộp thư thì lùi về Hộp thư.
+    if (chiXemRef.current && id === "cong-viec" && !params && laMucChungTu()) return window.history.back();
+    thoiCanhDong();
     // Chọn xong một mục thì đóng ngăn kéo — không thì ở điện thoại nó che hết màn vừa mở.
     setNavOpen(false);
     const di = () => {
@@ -1415,6 +1422,7 @@ export function AppShell() {
 
 
   function renderContent() {
+    chiXemRef.current = !allowed;
     if (!allowed) {
       // Tài khoản chưa gán vai thì không có mục nào để về — nói đúng lý do, không chỉ nút dẫn về
       // chính trang 403 (#75). Nút "Về Hồ sơ của tôi" chỉ khi người đó vào được Hồ sơ và đang ở chỗ khác.
@@ -1492,6 +1500,8 @@ export function AppShell() {
         <ThucHienSxPage
           key={`thsx-${teamId}`}
           teamId={teamId}
+          timMa={navParams?.timMa}
+          navSeq={navParams?.navSeq}
           tenTo={t?.ten}
           laTho={t?.la_tho ?? false}
           // Tắt lương thì hộp chỉ còn Báo máy hỏng ⇒ cần ô Báo hỏng (tắt sửa chữa là mất ô này).
@@ -1791,7 +1801,7 @@ export function AppShell() {
           />
         );
       case "hop-thu":
-        return <HopThuPage onMo={(id, params) => navigate(id, params)} />;
+        return <HopThuPage onMo={(id, params) => { navigate(id, params); roiHopThu(() => navigate("hop-thu")); }} />;
       case "cong-viec":
         return <CongViecPage onMo={(id, params) => navigate(id, params)} viecMo={navParams?.workItem} navSeq={navParams?.navSeq} />;
       case "quy-trinh-duyet":
