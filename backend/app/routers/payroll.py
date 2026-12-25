@@ -34,6 +34,7 @@ from ..models.user import User
 from ..models.role import SCOPE_ALL
 from ..doi_tuong_nhan import MAN_NHAN_SU
 from ..realtime import hub
+from ..services.tin_don_nhan_su import ma_tin_cho
 from ..services.thong_bao_man import bao
 from ._tra_json import tra_json
 from ..services.payroll_component_service import (
@@ -416,7 +417,7 @@ def _cham_tam_ung_moi(employees: EmployeeRepository, outs, actor_id: int) -> Non
         theo_phong.setdefault(o.department_id, []).append(o)
     for phong, ds in theo_phong.items():
         bao(employees.db, kenh="luong", loai="tam_ung_moi", actor_id=actor_id, quyen="approve",
-            phong_id=phong, ma=str(ds[0].id) if len(ds) == 1 else None)
+            phong_id=phong, ma=ma_tin_cho(employees.db, "tam_ung", [o.id for o in ds]))
 
 
 # --- cấu hình: params + quy tắc ---------------------------------------------

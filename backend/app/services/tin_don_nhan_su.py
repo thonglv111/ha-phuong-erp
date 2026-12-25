@@ -18,12 +18,22 @@ def da_co_tin_duyet(luot, nguoi_nhan: int) -> bool:
             and nguoi_nhan in (luot.nguoi_gui_id, luot.anh_chup.get("chu")))
 
 
+def ma_tin_cho(db: Session, loai: str, ids: list[int]) -> str | None:
+    """Như `ma_tin_don` cho một dòng "có đơn chờ duyệt" nói về nhiều đơn lập cùng lúc."""
+    luot = DuyetRepository(db).luot_moi_nhat(loai, ids)
+    ma = str(ids[0]) if len(ids) == 1 else ""
+    if all(i in luot for i in ids):
+        ma += DUOI_CHI_CHAM
+    return ma or None
+
+
 def ma_tin_don(db: Session, loai: str, don_id: int, *, huy: bool = False,
                nguoi_nhan: int | None = None) -> str:
     """`source_code` của tin cũ. `nguoi_nhan` None là tin "có đơn chờ duyệt", có giá trị là tin kết quả.
 
-    Chỉ đánh dấu khi người nhận đã có tin duyệt: chờ duyệt thì lượt đang chạy (người duyệt đã được giao
-    việc), kết quả thì lượt đã xong và người nhận là người gửi hay người đứng tên (được lập hộ).
+    Chỉ đánh dấu khi người nhận đã có tin duyệt: chờ duyệt thì đơn đã có lượt (đang chạy là người duyệt
+    đã được giao việc, đã xong là không còn gì chờ), kết quả thì lượt đã xong và người nhận là người gửi
+    hay người đứng tên (được lập hộ).
     """
     ma = str(don_id)
     khoa, ban_ghi = loai, don_id
@@ -36,5 +46,5 @@ def ma_tin_don(db: Session, loai: str, don_id: int, *, huy: bool = False,
     luot = DuyetRepository(db).luot_moi_nhat(khoa, [ban_ghi]).get(ban_ghi)
     if luot is None:
         return ma
-    da_bao = luot.trang_thai == "running" if nguoi_nhan is None else da_co_tin_duyet(luot, nguoi_nhan)
+    da_bao = nguoi_nhan is None or da_co_tin_duyet(luot, nguoi_nhan)
     return ma + DUOI_CHI_CHAM if da_bao else ma
