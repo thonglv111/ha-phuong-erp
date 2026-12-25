@@ -18,7 +18,7 @@ from app.models.stock_request import REQ_APPROVED, REQ_CANCELLED, StockRequest, 
 from app.models.stock_voucher import StockVoucher, StockVoucherLine
 from app.repositories.audit_repo import AuditLogRepository
 from app.services.phan_viec import may, nghe
-from tests.phan_viec.test_may_viec import _bao_gia, _lam, _mot, _nguoi, _nhan, _sua, _viec
+from tests.phan_viec.test_may_viec import _bao_gia, _co_hang, _lam, _mot, _nguoi, _nhan, _sua, _viec
 from tests.test_payables_api import _don, _headers, _phieu_chi, _supplier
 from tests.test_sales_invoices_api import _sales_order
 
@@ -146,6 +146,7 @@ def test_lich_su_nhan_tach_mon_va_ve_hang(client):
         db.add(OrderLine(**{c.name: getattr(mau, c.name) for c in OrderLine.__table__.columns if c.name != "id"}))
         db.commit()
         d2 = db.get(Order, don).lines[-1].id
+    _co_hang(don)
     w = _mot("lap_phieu_giao", don)
     moi = _lam(may.chia_theo_mon, w.id, truong, [d2])
     assert _lich_su(w.id)[-1][:2] == ("phan_viec_tach", truong)

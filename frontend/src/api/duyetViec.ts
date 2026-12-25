@@ -68,6 +68,8 @@ export interface ChiTietViec {
   } | null;
   actions: HanhDongViec;
   returnTargets: readonly { index: number; title: string }[];
+  /** Từ chối ở bước kết thúc mà người gửi còn sửa rồi gửi duyệt lại được. */
+  canResubmit?: boolean;
   summary: TomTat;
   /** Câu nói trước khi bấm: lần duyệt này sẽ bị máy chủ chặn. */
   approveWarning?: string | null;

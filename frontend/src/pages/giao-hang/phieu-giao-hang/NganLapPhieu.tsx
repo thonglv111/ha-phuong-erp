@@ -13,6 +13,8 @@ import type { NavigateFn } from "../../../components/AppShell";
 import { Button } from "../../../components/Button";
 import { ChonNgay } from "../../../components/ChonNgay";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
+import { DaiGuiDuyet, useXemTruoc } from "../../../components/duyet/DaiGuiDuyet";
+import { chuNutGui } from "../../../components/duyet/duongDi";
 import { soVN } from "../../../components/LuoiDs";
 import { OGoDinhDang } from "../../../components/OGoDinhDang";
 import { useLaDienThoai } from "../../../utils/dienThoai";
@@ -70,12 +72,15 @@ function O({ nhan, batBuoc, children }: { nhan: string; batBuoc?: boolean; child
   );
 }
 
-export function NganLapPhieu({ id, donId, navigate, onDong, onXong }: {
+export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, onXong }: {
   /** null = phiếu mới. */
   id: number | null;
   /** Phiếu mới mở từ ngăn đơn bán: khách và hàng của đơn này có sẵn. */
   donId?: number;
   navigate?: NavigateFn;
+  /** Mở từ việc được giao: dải việc ở đầu ngăn, nút Trả lại việc ở chân. */
+  dauViec?: ReactNode;
+  traViec?: ReactNode;
   onDong: () => void;
   /** Đã lưu hoặc xác nhận xong: trang nạp lại bảng và mở phiếu. */
   onXong: (id: number) => void;
@@ -315,6 +320,13 @@ export function NganLapPhieu({ id, donId, navigate, onDong, onXong }: {
     ? donCon.filter((d) => !!d.dia_chi_giao?.trim() && d.dia_chi_giao.trim() !== tt.dia_chi.trim())
     : [];
   const tong = dong.reduce((t, d) => t + soCua(d) * (d.don_gia ?? 0), 0);
+  // Loại đang bật duyệt thì hỏi trước phiếu này sẽ qua ai. Người không xem tiền thì không gửi tạm tính.
+  const xemTruoc = useXemTruoc(token ?? "", "phieu_giao_hang", {
+    id: daLuu?.id,
+    giaTri: { so_don: donTrenPhieu.length, ...(coTien ? { tong: Math.round(tong) } : {}) },
+    bat: kho?.nhan_gui === "submit" && coDong,
+  });
+  const chuGui = xemTruoc ? chuNutGui(xemTruoc).nhan : kho?.nhan_gui === "submit" ? "Gửi duyệt" : "Xác nhận";
   const tenKho = thuongMai
     ? kho?.thuong_mai.find((k) => k.id === tt.kho_id)?.ten
     : kho?.san_xuat[0]?.ten;
@@ -360,15 +372,19 @@ export function NganLapPhieu({ id, donId, navigate, onDong, onXong }: {
         chanDong={() => doi}
         cauHoiBo="Bỏ nội dung đang nhập?"
         rong={{ khoa: "pgh-lap-rong", macDinh: 1280 }}
+        canhBao={dauViec}
         chan={dangTai || loiTai ? undefined : (
           <>
+            {traViec}
             <span className="kt-ngan__xt" />
             <NutBo />
             <button type="button" className="lds-btn" onClick={() => void gui(false)} disabled={!coDong || dangGui}>
               Lưu nháp <kbd className="pgh-kbd">Ctrl S</kbd>
             </button>
-            <Button variant="accent" onClick={() => void gui(true)} disabled={!xacNhanDuoc || dangGui}>
-              Xác nhận
+            <Button variant="accent" onClick={() => void gui(true)}
+              disabled={!xacNhanDuoc || dangGui || !!xemTruoc?.blocked}>
+              {/* Màn hẹp: tên người duyệt làm nút tràn khỏi chân ngăn. */}
+              {dienThoai && chuGui.startsWith("Gửi ") ? "Gửi duyệt" : chuGui}
             </Button>
           </>
         )}
@@ -562,6 +578,7 @@ export function NganLapPhieu({ id, donId, navigate, onDong, onXong }: {
                   <span>{`${soVN(tong)} đ`}</span>
                 </div>
               )}
+              <DaiGuiDuyet xemTruoc={xemTruoc} />
             </div>
           </div>
         )}

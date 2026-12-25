@@ -76,6 +76,8 @@ class LoaiDuyet:
     truong: tuple[TruongDuyet, ...] = ()
     truong_tien: str | None = None
     tra_ve_nguoi_lap: bool = False
+    #: Bị từ chối ở bước kết thúc thì người gửi còn sửa chính chứng từ đó rồi gửi duyệt lại được không.
+    sua_gui_lai: bool = True
     #: Luồng từ chối tới hết thì chứng từ ra sao, nói đúng việc `khi_tu_choi` làm: (nhãn ngắn, câu đầy đủ).
     ket_tu_choi: tuple[str, str] = ("Chứng từ bị từ chối", "chứng từ bị từ chối")
     #: Người đứng tên khác người gửi (lập hộ) cũng nhận tin kết quả của bộ máy.
@@ -100,6 +102,9 @@ class LoaiDuyet:
 
     def dang_bat(self) -> bool:
         return True
+
+    def gui_lai_duoc(self, obj) -> bool:
+        return self.sua_gui_lai
 
     def ten_cua(self, so: str | None) -> str:
         """Tên gọi phiếu mang mã `so` ở dòng việc, tin, ngăn."""

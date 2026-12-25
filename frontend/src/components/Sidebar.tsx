@@ -423,7 +423,7 @@ interface SidebarProps {
   dynamicItems?: Record<string, NavItem[]>;
   /** Badge số (đỏ) theo item id — vd "nghi-phep": số đơn chờ duyệt. Ẩn khi ≤0/absent. */
   badges?: Record<string, number>;
-  /** Mục in SỐ thay cho chấm đỏ (Hộp thư: việc chờ cộng tin chưa đọc). */
+  /** Mục in SỐ thay cho chấm đỏ (Hộp thư: số chưa đọc). */
   counts?: Record<string, number>;
   /** Item ẩn hẳn dù có quyền Read module — cho mục cần quyền CHI TIẾT (vd "Hộp yêu cầu kho"
    *  cần `can_create`/`can_view_stock`). Sidebar không biết ma trận quyền nên AppShell tính sẵn. */

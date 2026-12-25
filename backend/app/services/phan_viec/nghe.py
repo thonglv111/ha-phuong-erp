@@ -59,7 +59,9 @@ LEN = {
                                "purchase_delivery_line_id": "purchase_delivery_lines",
                                "purchase_request_id": "purchase_requests"},
     "stock_requests": {"luot_xuat_tm_id": "luot_xuat_thuong_mai", "delivery_trip_id": "delivery_trips"},
-    "stock_request_lines": {"request_id": "stock_requests"},
+    # `lsx_id`: thành phẩm của lệnh nhập kho thì đơn của lệnh đo lại (khâu Lập phiếu giao chờ kho có hàng).
+    "stock_request_lines": {"request_id": "stock_requests", "lsx_id": "lsx"},
+    "phieu_giao_hang_dong": {"order_id": "orders", "phieu_id": "phieu_giao_hang"},
     "stock_vouchers": {"request_id": "stock_requests"},
     "stock_voucher_lines": {"voucher_id": "stock_vouchers", "request_line_id": "stock_request_lines"},
 }
@@ -73,6 +75,7 @@ XUONG = {
     "purchase_invoices": (("purchase_invoice_lines", "purchase_invoice_id"),),
     "payment_receipts": (("payment_receipt_lines", "payment_receipt_id"),),
     "payment_vouchers": (("payment_voucher_lines", "payment_voucher_id"),),
+    "phieu_giao_hang": (("phieu_giao_hang_dong", "phieu_id"),),
 }
 
 _BANG = frozenset(NGUON) | frozenset(LEN) | frozenset(XUONG)

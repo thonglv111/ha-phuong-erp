@@ -47,7 +47,7 @@ export function moQuyTrinh(n: NguonViec): ChoToi | null {
 const MAN_LAM: Record<string, string> = {
   lap_don_ban: "don-hang-ban",
   lap_lenh_sx: "ke-hoach-sx",
-  lap_phieu_giao: "giao-hang",
+  lap_phieu_giao: "phieu-giao-hang",
   lap_hoa_don_ban: "ke-toan-hoa-don-ban",
   dat_mua: "mua-hang",
   nhan_hang: "mua-hang",
@@ -64,6 +64,8 @@ const DIEN_SAN = new Set(["lap_don_ban", "lap_lenh_sx", "lap_hoa_don_ban", "lap_
 export function moDeLam(khau: string, nguon: NguonViec): ChoToi | null {
   const nav = MAN_LAM[khau];
   if (!nav) return null;
+  // Phiếu giao mở phiếu mới với đơn chọn sẵn.
+  if (khau === "lap_phieu_giao") return { nav, params: { deLam: true, lapTuDon: nguon.id } };
   if (DIEN_SAN.has(khau)) return { nav, params: { deLam: true } };
   // Mua hàng lọc sẵn đúng mã; các màn khác tạm mở danh sách.
   return { nav, params: nav === "mua-hang" ? { focusRequestCode: maDau(nguon.number) } : {} };

@@ -90,7 +90,8 @@ _TEN_O_RIENG = {("kho", "create"): "Tiếp nhận yêu cầu, lập phiếu", ("
 #: Tên màn (đúng chữ trên thanh bên) của phân hệ phải lập chứng từ.
 _TEN_MAN = {"don_hang_ban": "Đơn hàng bán", "san_xuat": "Lệnh sản xuất", "giao_hang": "Giao hàng",
             "hoa_don_ban": "Hóa đơn bán", "thu_mua": "Mua hàng", "hoa_don_mua": "Hóa đơn mua",
-            "kho": "Yêu cầu nhập xuất", "phieu_thu": "Phiếu thu", "phieu_chi": "Phiếu chi"}
+            "kho": "Yêu cầu nhập xuất", "phieu_giao_hang": "Phiếu giao hàng",
+            "phieu_thu": "Phiếu thu", "phieu_chi": "Phiếu chi"}
 
 
 def _ghep(o: list[str]) -> str:

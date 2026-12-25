@@ -1,10 +1,11 @@
 // Người đang giữ (hoặc đã giữ) việc duyệt mà không có quyền xem cả màn: mở đúng MỘT chứng từ, chỉ xem.
-// Máy chủ gác từng đường đọc; ở đây chỉ dựng lại ngăn của đơn mua và trang chi tiết báo giá.
+// Máy chủ gác từng đường đọc; ở đây chỉ dựng lại ngăn của đơn mua, phiếu giao và trang chi tiết báo giá.
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError, api, type EnumOption, type PurchaseRequestRow, type SupplierCredit } from "../../api/client";
 import { useAuth } from "../../auth/useAuth";
 import { QuotationDetailView } from "../BaoGiaPage";
+import { NganPhieu } from "../giao-hang/phieu-giao-hang/NganPhieu";
 import { NganDonMua } from "../mua-hang/don-mua-chung/NganDonMua";
 import "../accounting.css";
 import "../purchase.css";
@@ -48,6 +49,14 @@ export function XemMotDonMua({ id, navigate }: { id: number; navigate: DiToi }) 
         <NganDonMua row={row} duongDan="Đơn mua" tabDau="mh" suaDuoc={false} coDuyet credit={credit}
           onDoi={setRow} onLoi={setLoi} onDong={() => navigate("cong-viec")} />
       )}
+    </main>
+  );
+}
+
+export function XemMotPhieuGiao({ id, navigate, eventTick = 0 }: { id: number; navigate: DiToi; eventTick?: number }) {
+  return (
+    <main className="rdx-quote">
+      <NganPhieu chiXem id={id} eventTick={eventTick} onDong={() => navigate("cong-viec")} onDoi={() => {}} />
     </main>
   );
 }

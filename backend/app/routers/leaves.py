@@ -26,6 +26,7 @@ from ..doi_tuong_nhan import MAN_NHAN_SU
 from ..realtime import hub
 from ..repositories.employee_repo import EmployeeRepository
 from ..repositories.loc_don_nhan_su import LocDon
+from ..repositories.yeu_cau_huy_repo import YeuCauHuyRepository
 from ..schemas.loc_danh_sach import LuaChonLoc
 from ..schemas.leave import (
     HuyDonIn,
@@ -49,7 +50,7 @@ from ..schemas.leave import (
     MyLeaveOut,
 )
 from ..services.duyet.loai._don_nhan_su import duoc_xem, la_cua_toi
-from ..services.thong_bao_man import bao
+from ..services.thong_bao_man import bao, bao_nguoi_giu_viec
 from ..services.tin_don_nhan_su import ma_tin_don
 from ..services.leave_service import (
     LeaveError,
@@ -172,11 +173,17 @@ def _notify_pending_changed() -> None:
 
 
 def _cham_cho_duyet(r, employees: EmployeeRepository, loai: str, actor_id: int) -> None:
-    """Chấm đỏ Nghỉ phép cho người DUYỆT trong phạm vi phòng của người đứng tên đơn."""
-    emp = employees.get_by_id(r.employee_id)
-    bao(employees.db, kenh="nghi_phep", loai=loai, actor_id=actor_id, quyen="approve",
-        phong_id=emp.department_id if emp else None,
-        ma=ma_tin_don(employees.db, "nghi_phep", r.id, huy=loai == "nghi_phep_xin_huy"))
+    """Chấm đỏ Nghỉ phép cho người đang giữ việc duyệt đơn (hay yêu cầu hủy) này."""
+    huy = loai == "nghi_phep_xin_huy"
+    ban_ghi = r.id
+    if huy:
+        yc = YeuCauHuyRepository(employees.db).moi_nhat_theo_don("nghi_phep", [r.id]).get(r.id)
+        if yc is None:
+            return
+        ban_ghi = yc.id
+    bao_nguoi_giu_viec(employees.db, kenh="nghi_phep", o_mo_man="approve", loai_tin=loai,
+                       loai_duyet="huy_nghi_phep" if huy else "nghi_phep", ban_ghi_ids=[ban_ghi], actor_id=actor_id,
+                       ma=lambda _: ma_tin_don(employees.db, "nghi_phep", r.id, huy=huy))
 
 
 def _notify_decision(r, employees: EmployeeRepository, decision: str,

@@ -14,6 +14,9 @@ import { useAuth } from "../../../auth/useAuth";
 import type { NavigateFn } from "../../../components/AppShell";
 import { Button } from "../../../components/Button";
 import { ChungTuKhoNoi } from "../../../components/ChungTuKhoNoi";
+import { DaiDaSua, DaiTraLai } from "../../../components/duyet/DaiTraLai";
+import { ChipDuyet, NutDuyetChungTu, useDuyetChungTu, useManHep } from "../../../components/duyet/NutDuyetChungTu";
+import { TabQuyTrinh } from "../../../components/duyet/TabQuyTrinh";
 import { ngayVN, soVN } from "../../../components/LuoiDs";
 import { useLaDienThoai } from "../../../utils/dienThoai";
 import { NganGhi } from "../../ke-toan/hoa-don-ban/NganGhi";
@@ -35,7 +38,7 @@ import "./phieu-giao.css";
 const CON_GHI_DUOC = ["xuat_mot_phan", "cho_hoa_don", "hoa_don_mot_phan"];
 
 export function NganPhieu({
-  id, eventTick, navigate, len, xuong, onDong, onDoi, onSua,
+  id, eventTick, navigate, len, xuong, onDong, onDoi, onSua, chiXem = false,
 }: {
   id: number;
   eventTick: number;
@@ -47,6 +50,8 @@ export function NganPhieu({
   onDoi: () => void;
   /** Mở lại màn lập để sửa phiếu Nháp hoặc Bị trả lại. */
   onSua?: (id: number) => void;
+  /** Người duyệt không có ô Xem Phiếu giao hàng: chỉ đọc, chỉ còn nút duyệt. */
+  chiXem?: boolean;
 }) {
   const { token } = useAuth();
   const can = useCan();
@@ -72,7 +77,19 @@ export function NganPhieu({
   };
   const huy = useHuyPhieu(
     token && p ? (lyDo) => phieuGiaoHangApi.huy(token, id, p.ban_sua, lyDo) : null, vuaDoi);
-  const tabHien = tab === "kho" || tab === "nk" ? tab : "hang";
+  const duyet = useDuyetChungTu(token ?? "", "phieu_giao_hang", id, {
+    onThayDoi: () => {
+      setLamMoi((n) => n + 1);
+      onDoi();
+    },
+  });
+  const hep = useManHep();
+  // Tab Quy trình chỉ có khi phiếu đã từng đi duyệt.
+  const coQuyTrinh = !!duyet.duong?.rounds.length;
+  const tabHien = tab === "kho" || tab === "nk" || (tab === "qt" && coQuyTrinh) ? tab : "hang";
+  const dongDuyet = p?.dong.map((d) => ({ id: `${d.order_id}-${d.order_line_id}`, ten: d.ten }));
+  const nutDuyet = duyet.coNut ? <NutDuyetChungTu duyet={duyet} dong={dongDuyet} /> : null;
+  const dangDuyet = p?.trang_thai === "cho_duyet" || p?.trang_thai === "bi_tra_lai";
 
   const baoLoi = useCallback((e: unknown, cau: string) => setLoi(e instanceof ApiError ? e.message : cau), []);
 
@@ -107,13 +124,13 @@ export function NganPhieu({
       .catch((e) => baoLoi(e, "Không ghi được."));
   };
 
-  const inDuoc = !!p && p.dong.some((d) => d.so_xuat > 0);
-  const lapHd = !!p && can("hoa_don_ban", "create") && CON_GHI_DUOC.includes(p.trang_thai_hien)
+  const inDuoc = !chiXem && !!p && p.dong.some((d) => d.so_xuat > 0);
+  const lapHd = !chiXem && !!p && can("hoa_don_ban", "create") && CON_GHI_DUOC.includes(p.trang_thai_hien)
     && p.orders.some((o) => !o.chua_ghi_duoc_vi);
-  const suaDuoc = !!p && !!onSua && can("phieu_giao_hang", "update") && ["nhap", "bi_tra_lai"].includes(p.trang_thai);
+  const suaDuoc = !chiXem && !!p && !!onSua && can("phieu_giao_hang", "update") && ["nhap", "bi_tra_lai"].includes(p.trang_thai);
   const xemKho = can("kho", "read");
-  const traDuoc = !!p && can("phieu_giao_hang", "handover") && p.dong.some((d) => d.con_tra > 0);
-  const menuHuy = !!p && can("phieu_giao_hang", "update") && p.trang_thai !== "da_huy";
+  const traDuoc = !chiXem && !!p && can("phieu_giao_hang", "handover") && p.dong.some((d) => d.con_tra > 0);
+  const menuHuy = !chiXem && !!p && can("phieu_giao_hang", "update") && p.trang_thai !== "da_huy";
   const daRaKho = !!p && p.dong.some((d) => d.so_xuat > 0);
 
   return (
@@ -122,18 +139,20 @@ export function NganPhieu({
         lop="pgh-ngan"
         duongDan="Phiếu giao hàng"
         tieuDe={p?.ma ?? "Đang tải…"}
-        the={p ? <TrangThaiPhieuGiao p={p} /> : undefined}
+        the={p ? (dangDuyet && duyet.chip ? <ChipDuyet duyet={duyet} /> : <TrangThaiPhieuGiao p={p} />) : undefined}
         // Không có nút thì phải là `undefined`: `false` vẫn dựng khung nút rỗng, chừa khoảng trống.
-        hanhDong={inDuoc || lapHd || suaDuoc || traDuoc || menuHuy ? (
+        hanhDong={inDuoc || lapHd || suaDuoc || traDuoc || menuHuy || (!hep && nutDuyet) ? (
           <>
+            {!hep && nutDuyet}
             {menuHuy && (
               <MenuThaoTac muc={[{
                 nhan: "Hủy phiếu",
                 phu: daRaKho ? "Kho đã xuất hàng nên không hủy được. Dùng Khách trả hàng."
+                  : p.trang_thai === "cho_duyet" ? "Đang chờ duyệt. Rút lại trước rồi mới hủy được."
                   : p.trang_thai === "da_gui_kho" ? "Đề nghị kho hủy theo, hàng trở lại đơn"
                     : "Phiếu còn trong danh sách với dấu Đã hủy",
                 nguy: true,
-                khoa: daRaKho,
+                khoa: daRaKho || p.trang_thai === "cho_duyet",
                 onChon: huy.moKhung,
               }]} />
             )}
@@ -159,6 +178,7 @@ export function NganPhieu({
             )}
           </>
         ) : undefined}
+        chan={hep && nutDuyet ? nutDuyet : undefined}
         len={len}
         xuong={xuong}
         onDong={onDong}
@@ -166,6 +186,7 @@ export function NganPhieu({
         cauHoiBo="Bỏ lý do đang gõ?"
       >
         {loi && <p className="lds-do" role="alert">{loi}</p>}
+        {coQuyTrinh && <><DaiTraLai duong={duyet.duong} dong={dongDuyet} /><DaiDaSua duong={duyet.duong} /></>}
         {p && huy.mo && (
           <KhungHuyPhieu ma={p.ma} huy={huy} goiY="VD: Khách hẹn lại ngày nhận"
             ghi="Đề nghị kho của phiếu hủy theo và hàng trở lại còn phải giao của đơn. Cần giao lại thì lập phiếu mới." />
@@ -199,6 +220,7 @@ export function NganPhieu({
             <div className="pgh-phai">
               <div className="kt-ngan__tab" role="tablist">
                 {([["hang", "Hàng giao", p.dong.length], ["kho", "Sổ kho", soKho?.length],
+                  ...(coQuyTrinh ? [["qt", "Quy trình", undefined] as const] : []),
                   ["nk", "Nhật ký", nhatKy?.length]] as const).map(([k, nhan, dem]) => (
                   <button key={k} type="button" role="tab" aria-selected={k === tabHien}
                     className={k === tabHien ? "on" : undefined} onClick={() => setTab(k)}>
@@ -210,7 +232,7 @@ export function NganPhieu({
 
               {tabHien === "hang" && (
                 <TabHangGiao p={p} coTien={coTien} moDon={moDon} dienThoai={dienThoai}
-                  onLenXe={can("phieu_giao_hang", "update") && ["xuat_mot_phan", "cho_hoa_don"].includes(p.trang_thai_hien)
+                  onLenXe={!chiXem && can("phieu_giao_hang", "update") && ["xuat_mot_phan", "cho_hoa_don"].includes(p.trang_thai_hien)
                     ? lenXe : undefined} />
               )}
 
@@ -251,6 +273,8 @@ export function NganPhieu({
                   </table>
                 </div>
               )}
+
+              {tabHien === "qt" && <TabQuyTrinh {...duyet.tab} />}
 
               {tabHien === "nk" && (
                 <div className="lds-sheet pgh-cuon">

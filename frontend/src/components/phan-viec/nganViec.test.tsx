@@ -77,3 +77,27 @@ it("nhận việc thì giữ ngăn và chỉ đọc lại một lần", async ()
 it("khâu lạ thì không có chỗ để làm", () => {
   expect(moDeLam("khong_co", { type: "bao_gia", id: 1, number: "BG-1" })).toBeNull();
 });
+
+// Nút chính của ngăn nói cùng một chữ với nút trên dòng ở bảng việc (`chuNut`), đủ mười khâu.
+const MUOI_KHAU: [string, string, string, Partial<ViecDuocGiao["item"]["summary"]>, ("nhap" | "xuat")?][] = [
+  ["lap_don_ban", "Lập đơn bán", "Lập đơn", {}],
+  ["lap_lenh_sx", "Lập lệnh sản xuất", "Mở lệnh", {}],
+  ["lap_phieu_giao", "Lập phiếu giao hàng", "Lập phiếu giao", {}],
+  ["lap_hoa_don_ban", "Lập hóa đơn bán", "Lập hóa đơn", {}],
+  ["dat_mua", "Đặt mua", "Đặt mua", {}],
+  ["nhan_hang", "Nhận hàng", "Nhận hàng", {}],
+  ["ghi_hoa_don_mua", "Ghi hóa đơn mua", "Ghi hóa đơn", {}],
+  ["lap_phieu_kho", "Lập phiếu kho", "Nhập kho", {}, "nhap"],
+  ["lap_phieu_thu", "Lập phiếu thu", "Lập phiếu thu", {}],
+  ["lap_phieu_chi", "Lập phiếu chi", "Lập phiếu chi", {}],
+  ["lap_phieu_giao", "Lập phiếu giao hàng", "Làm tiếp", { drafts: [{ id: 1, number: "PGH-1" }] }],
+  ["lap_phieu_giao", "Lập phiếu giao hàng", "Giao tiếp", { done: 5 }],
+  ["dat_mua", "Đặt mua", "Đặt hàng", { toOrder: true }],
+];
+
+it.each(MUOI_KHAU)("khâu %s (%s): nút làm ghi %s", async (step, title, chu, summary, direction) => {
+  dung({ step, title, source: { ...item.source, direction }, summary: { ...item.summary, drafts: [], ...summary } },
+    { create: true });
+  const nut = await screen.findByRole("button", { name: chu });
+  expect(nut.className).toContain("btn--accent");
+});

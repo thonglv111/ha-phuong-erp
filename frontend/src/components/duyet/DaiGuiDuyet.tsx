@@ -9,7 +9,7 @@ import type { XemTruocDuong } from "../../api/duyet";
 import { DetailModal } from "../DetailModal";
 import { AnhNguoi } from "./ChuoiNguoi";
 import { DuongDi } from "./SoDoDuongDi";
-import { cacCot, cacOXemTruoc, chuNutGui, nguoiDuocHoi, type Cot } from "./duongDi";
+import { cacCot, cacOXemTruoc, chuNutGui, nguoiDuocHoi, tenBuocRieng, type Cot } from "./duongDi";
 import "./dai-gui.css";
 
 /**
@@ -96,7 +96,9 @@ export function DaiGuiDuyet({ xemTruoc, gui }: {
               {nguoi ? <AnhNguoi nguoi={nguoi} co={24} /> : <span className="dy-gui__thieu" aria-hidden="true" />}
               <span className="dy-gui__chu">
                 <span className={nguoi ? undefined : "dy-gui__do"}>{ten}</span>
-                <span className="dy-gui__duoi">{nguoi ? b.title : "Nhờ quản trị viên chọn"}</span>
+                {(!nguoi || tenBuocRieng(b.title, b.groups[0]?.members ?? [])) && (
+                  <span className="dy-gui__duoi">{nguoi ? b.title : "Nhờ quản trị viên chọn"}</span>
+                )}
                 {them.map((t, k) => {
                   const lop = `dy-gui__duoi${thay && k === 0 ? " is-thay" : ""}`;
                   // Dòng "Hoặc / Cùng N người" bấm xem được là ai.

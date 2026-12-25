@@ -59,9 +59,14 @@ export function useDemHopThu(tokenMoi: string | null): (DemHopThu & { mayChu: De
     for (const f of nghe) f();
     if (tokenMoi) henHoi(0);
   }, [tokenMoi]);
-  const tru = useViecDaTru(mocCuaDem).size;
-  return useMemo(
-    () => so && { ...so, total: Math.max(0, so.total - tru), pending: Math.max(0, so.pending - tru), mayChu: so },
-    [so, tru],
-  );
+  const tru = useViecDaTru(mocCuaDem);
+  return useMemo(() => {
+    if (!so) return so;
+    // Việc đang chờ gửi rời số việc chờ; số chưa đọc chỉ giảm nếu việc đó còn chưa đọc.
+    const chuaDoc = (so.unreadTasks ?? []).filter((id) => tru.has(id)).length;
+    return {
+      ...so, pending: Math.max(0, so.pending - tru.size),
+      total: Math.max(0, so.total - chuaDoc), unread: Math.max(0, so.unread - chuaDoc), mayChu: so,
+    };
+  }, [so, tru]);
 }

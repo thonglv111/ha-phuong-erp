@@ -215,7 +215,7 @@ class _May:
                         if v.trang_thai in _DANG_MO:
                             self._huy(v)
                 elif i not in cua:
-                    if do[i].con > 0:
+                    if do[i].con > 0 and not do[i].cho_hang:
                         cua[i] = [self._sinh(k, n, i, song[i], ban_id)]
                 else:
                     self._cap_nhat(k, n, cua[i], do[i], sinh)

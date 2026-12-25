@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import type { BuocTrenDuong, VongDuyet } from "../../api/duyet";
 import { AnhNguoi, type NguoiAnh, type TrangBuoc } from "./ChuoiNguoi";
-import { chuQuyet } from "./duongDi";
+import { chuQuyet, tenBuocRieng } from "./duongDi";
 import "./dai-qua-ai.css";
 
 export interface ODai {
@@ -50,7 +50,7 @@ function oBuoc(b: BuocTrenDuong, bayGio: Date, chuTra: string): ODai {
   const luc = chon?.decidedAt ? ` ${gioDuyet(chon.decidedAt, bayGio)}` : "";
   return {
     key: b.key,
-    nhan: b.title,
+    nhan: tenBuocRieng(b.title, thanhVien) || "Duyệt",
     chu:
       trang === "done" ? `Duyệt${luc}` : trang === "rejected" ? `${chuTra}${luc}` : trang === "current" ? "Đang chờ" : undefined,
     nguoi,

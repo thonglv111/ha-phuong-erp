@@ -1,15 +1,15 @@
-// Chương Đơn hàng và Xuất hàng: bốn ảnh ngăn đơn kd-30-dh-nhap, kd-32-dh-coc, kd-33-dh-sx, kd-50-giao.
+// Chương Đơn hàng: ba ảnh ngăn đơn kd-30-dh-nhap, kd-32-dh-coc, kd-33-dh-sx. Ảnh chương Giao hàng ở c07.
 // Chụp lại 24/12/2026: đơn đã chốt thì vai Kinh doanh không còn nút Hủy đơn, bút chì. Mỗi ảnh chụp bằng đúng vai làm bước đó:
-//   kd-30, kd-32, kd-33 bằng tài khoản sale phụ trách khách; kd-50 bằng tài khoản Trợ lý kinh doanh (Xem đơn, ô Xuất hàng).
+//   kd-30, kd-32, kd-33 bằng tài khoản sale phụ trách khách.
 // Chạy: node ../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs c05-ngan-don.mjs ../hinh
 // Chỉ MỞ và XEM. Biến môi trường (bỏ trống thì không chụp ảnh đó):
 //   DON_NHAP đơn nháp chưa có ngày giao (số PO không bắt buộc từ 25/12/2026), DON_COC đơn chờ cọc,
 //   (hai ảnh đầu khung 1240, hai ảnh sau có bảng rộng nên khung 1440: chạy hai lượt)
-//   DON_SX đơn có lệnh chưa xuống xưởng, DON_GIAO đơn đã xuất một phần.
-const { DON_NHAP, DON_COC, DON_SX, DON_GIAO } = process.env;
+//   DON_SX đơn có lệnh chưa xuống xưởng.
+const { DON_NHAP, DON_COC, DON_SX } = process.env;
 
 export default async ({ page, chup, khoanh, mo }) => {
-  await page.setViewportSize({ width: DON_SX || DON_GIAO ? 1440 : 1240, height: 900 });
+  await page.setViewportSize({ width: DON_SX ? 1440 : 1240, height: 900 });
   page.setDefaultTimeout(10000);
   const chu = (t) => page.getByText(t).first();
   const chang = (t) => page.locator(".dhb__path [role=tab]").filter({ hasText: t });
@@ -59,20 +59,5 @@ export default async ({ page, chup, khoanh, mo }) => {
       { loc: page.locator(".dhb__viec-cau") },
     ]);
     await cat("kd-33-dh-sx", 730);
-  }
-  if (DON_GIAO) {
-    await moDon(DON_GIAO);
-    await chang("Giao").click();
-    await page.waitForTimeout(1200);
-    const bang = page.locator("table").filter({ hasText: "Xuất được ngay" }).first();
-    const lan = page.locator("table").filter({ hasText: "Lần xuất" }).first();
-    await khoanh([
-      { loc: chang("Giao") },
-      { loc: bang, pad: 6 },
-      { loc: chu(/Xuất được tối đa/), pad: 6 },
-      { loc: page.getByRole("button", { name: "Xuất hàng" }).last() },
-      { loc: lan, pad: 6 },
-    ]);
-    await cat("kd-50-giao", 700);
   }
 };

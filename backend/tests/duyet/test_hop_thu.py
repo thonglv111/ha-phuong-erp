@@ -68,7 +68,11 @@ def _xem(w, h, **tham_so) -> dict:
 
 
 def _dem(w, h) -> dict:
-    return w.c.get("/api/hop-thu/dem", headers=h).json()
+    """Bốn con số. Luôn đúng: số cạnh Hộp thư và trên chuông (`total`) là số ở tab Chưa đọc."""
+    ra = w.c.get("/api/hop-thu/dem", headers=h).json()
+    assert ra["total"] == ra["unread"]
+    assert len(ra.pop("unreadTasks")) <= ra["pending"]
+    return ra
 
 
 def _gui_len(w, h, path, body=None, ma=204):
@@ -105,8 +109,12 @@ def test_viec_va_tin_cua_no_la_mot_dong(w):
     # Chuông lấy cùng con số.
     assert w.c.get("/api/module-notifications/chuong/dem", headers=w.h_a).json() == {"chua_xem": 1}
 
+    assert w.c.get("/api/hop-thu/dem", headers=w.h_a).json()["unreadTasks"] == [d["taskId"]]
+
+    # Đọc rồi việc vẫn chờ: số ở Công việc còn, số Hộp thư và chuông hết.
     _gui_len(w, w.h_a, "/da-doc", {"ids": d["noticeIds"]})
-    assert _dem(w, w.h_a) == {"total": 1, "pending": 1, "overdue": 0, "unread": 0}
+    assert _dem(w, w.h_a) == {"total": 0, "pending": 1, "overdue": 0, "unread": 0}
+    assert w.c.get("/api/module-notifications/chuong/dem", headers=w.h_a).json() == {"chua_xem": 0}
 
     assert w.c.post(f"/api/duyet/tasks/{d['taskId']}/approve", headers=w.h_a, json={}).status_code == 200
     assert _xem(w, w.h_a)["items"] == []
@@ -178,7 +186,7 @@ def test_phan_trang_tron_ba_nguon_khong_lap_khong_sot(w):
     assert [d["at"] for d in thay] == sorted((d["at"] for d in thay), reverse=True)
 
     _gui_len(w, w.h_a, "/da-doc-het")
-    assert _dem(w, w.h_a) == {"total": 3, "pending": 3, "overdue": 0, "unread": 0}
+    assert _dem(w, w.h_a) == {"total": 0, "pending": 3, "overdue": 0, "unread": 0}
 
 
 def test_tim_loc_loai_va_qua_han(w):
@@ -370,8 +378,10 @@ def test_danh_dau_chua_doc_bang_notifications_va_viec_cho_duyet(w):
     assert not v["unread"] and v["noticeIds"]
     _gui_len(w, w.h_a, "/chua-doc", {"ids": v["noticeIds"]})
     assert _xem(w, w.h_a)["items"][0]["unread"]
-    # việc chờ duyệt vốn đã nằm trong số trên chuông; chỉ tab Chưa đọc tăng
     assert _dem(w, w.h_a) == {"total": 1, "pending": 1, "overdue": 0, "unread": 1}
+    assert _chuong_so(w, w.h_a) == 1
+    _gui_len(w, w.h_a, "/da-doc-het")
+    assert _dem(w, w.h_a) == {"total": 0, "pending": 1, "overdue": 0, "unread": 0} and _chuong_so(w, w.h_a) == 0
 
 
 @pytest.mark.parametrize("dich, tinh_trang_luot", [("end", "rejected"), ("submitter", "returned")])

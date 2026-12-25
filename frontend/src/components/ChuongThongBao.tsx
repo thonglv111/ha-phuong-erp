@@ -1,5 +1,5 @@
 // Quả chuông thông báo ở góc phải thanh đầu, ngay trái ô tài khoản, có ở mọi màn.
-// Số = số của Hộp thư (việc chờ duyệt cộng tin chưa đọc, `lib/demHopThu`) — không tự đếm riêng. Bấm chuông: các dòng gần nhất, mới trên cùng. Bấm một dòng: mở đúng chứng từ và đánh dấu
+// Số = số chưa đọc của Hộp thư, bằng số ở tab "Chưa đọc" (`lib/demHopThu`) — không tự đếm riêng. Bấm chuông: các dòng gần nhất, mới trên cùng. Bấm một dòng: mở đúng chứng từ và đánh dấu
 // đã xem theo KÊNH (chấm đỏ của kênh đó tắt cùng lúc). Tự nạp lại khi `nhacChuong()` được gọi (SSE).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authed } from "../api/client";

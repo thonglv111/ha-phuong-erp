@@ -15,6 +15,18 @@ vi.mock("../../../auth/permissions", async (goc) => ({
 }));
 vi.mock("../../../api/phieuGiaoHang", () => ({ phieuGiaoHangApi: goi }));
 
+const viec = vi.hoisted(() => ({ gia: null as unknown }));
+vi.mock("../../../components/phan-viec/DaiViec", () => ({
+  useViecTrenPhieu: () => viec.gia ?? { viecId: null, du: null, loi: false, bo: () => {} },
+  DaiViec: () => null,
+  NutTraViec: () => null,
+}));
+vi.mock("./NganLapPhieu", () => ({
+  NganLapPhieu: ({ id, donId }: { id: number | null; donId?: number }) => (
+    <div role="dialog" aria-label="Phiếu giao mới">{`lập id=${id} đơn=${donId}`}</div>
+  ),
+}));
+
 import { PhieuGiaoHangPage } from "./PhieuGiaoHangPage";
 
 const giaDienThoai = (dung: boolean) => vi.stubGlobal("matchMedia", (q: string) => ({
@@ -24,6 +36,7 @@ const giaDienThoai = (dung: boolean) => vi.stubGlobal("matchMedia", (q: string) 
 beforeEach(() => {
   quyen.tien = true;
   quyen.lap = true;
+  viec.gia = null;
   goi.khoXuat.mockReset().mockResolvedValue({ san_xuat: [], thuong_mai: [] });
   goi.danhSach.mockReset().mockImplementation(async () => dsMau(quyen.tien));
   goi.boLoc.mockReset().mockResolvedValue({ khach: [], kho: [], nguoi_lap: [] });
@@ -107,5 +120,19 @@ describe("PhieuGiaoHangPage", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(within(the).getByRole("link", { name: "Gọi người nhận" })).toHaveAttribute("href", "tel:0900000000");
     expect(within(the).getByRole("button", { name: "Mở phiếu" })).toBeInTheDocument();
+  });
+
+  it("mở từ việc được giao: chưa có nháp thì phiếu mới của đơn, có nháp thì mở đúng nháp đó", async () => {
+    const lam = (drafts: { id: number; number: string }[]) => ({
+      viecId: 5, loi: false, bo: () => {},
+      du: { item: { id: 5, status: "assigned", source: { type: "don_hang_ban", id: 3 }, summary: { drafts } } },
+    });
+    viec.gia = lam([]);
+    const { unmount } = render(<PhieuGiaoHangPage lapTuDon={3} viecId={5} />);
+    expect(await screen.findByText("lập id=null đơn=3")).toBeInTheDocument();
+    unmount();
+    viec.gia = lam([{ id: 9, number: "PGH0009" }]);
+    render(<PhieuGiaoHangPage lapTuDon={3} viecId={5} />);
+    expect(await screen.findByText("lập id=9 đơn=undefined")).toBeInTheDocument();
   });
 });

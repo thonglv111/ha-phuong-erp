@@ -174,13 +174,15 @@ class HopThuRepository:
         xep = (cot.desc(), ma.desc()) if giam else (cot.asc(), ma.asc())
         return list(self.db.execute(cau.order_by(*xep).offset(bo_qua).limit(limit))), tong
 
-    def so_viec_chua_doc(self, user_id: int, ten_loai: dict[tuple[str, str], str]) -> int:
+    def viec_chua_doc(self, user_id: int, ten_loai: dict[tuple[str, str], str]) -> list[int]:
+        """Việc đang chờ người này mà còn tin chưa đọc."""
         if not ten_loai:
-            return 0
-        return int(self.db.scalar(
-            select(func.count()).select_from(DuyetViec).join(DuyetLuot, DuyetLuot.id == DuyetViec.luot_id)
+            return []
+        return list(self.db.scalars(
+            select(DuyetViec.id).join(DuyetLuot, DuyetLuot.id == DuyetViec.luot_id)
             .where(DuyetViec.nguoi_id == user_id, DuyetViec.trang_thai == "pending",
-                   DuyetViec.loai.in_([k for k, _p in ten_loai]), self._co_tin_chua_doc(user_id, ten_loai))) or 0)
+                   DuyetViec.loai.in_([k for k, _p in ten_loai]), self._co_tin_chua_doc(user_id, ten_loai))
+            .order_by(DuyetViec.id)))
 
     def tin_cua_cac_viec(self, user_id: int, khoa: list[str]) -> list[tuple[int, str, bool]]:
         """Tin đi kèm các việc trên trang: `(mã tin, source_code, còn chưa đọc)`."""

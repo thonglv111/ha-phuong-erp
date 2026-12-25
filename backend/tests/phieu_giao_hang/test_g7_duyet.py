@@ -11,6 +11,9 @@ from app.models.phieu_giao_hang import PhieuGiaoHang
 from app.services.duyet import dang_ky
 
 from tests.duyet.test_bao_gia_don_mua import _dat_luong, _luot, _so_do, _viec
+from tests.giao_hang_fixtures import giao_het
+from tests.helpers_hoa_don_ban import ghi_theo_payload_cu
+from tests.test_sales_invoices_api import _invoice_payload
 from tests.thong_bao_helpers import dang_nhap, tao_nguoi
 from tests.phieu_giao_hang.test_g2_lap_xac_nhan import (  # noqa: F401 — `h` là fixture
     GOC, _de_nghi, _dem_yc_giao, _don, _khach, _lap, _xac_nhan, h,
@@ -161,3 +164,49 @@ def test_doc_ca_lo_khong_tang_so_cau_theo_so_phieu(client, h):
 
     for ham in (loai.doc_nhieu, loai.doc_dong_nhieu, loai.khoa_nhieu):
         assert so_cau(lambda db: ham(db, ids)) == so_cau(lambda db: ham(db, ids[:1])), ham.__name__
+
+
+def test_khach_co_hoa_don_qua_han_thi_o_dieu_kien_bat(client, h):
+    from app.models.accounting import SalesInvoice
+
+    kh = _khach()
+    a, (la,) = _don(kh)
+    b, (lb,) = _don(kh)
+    giao_het(a, {la: 10})
+    r = ghi_theo_payload_cu(client, h, _invoice_payload(a, number="PGH-QH", amount=5_000))
+    assert r.status_code == 201, r.text
+    p = _lap(client, h, kh, (b, lb, 10))
+    loai = dang_ky.lay(LOAI)
+
+    def o_qua_han() -> bool:
+        with SessionLocal() as db:
+            return loai.doc(db, loai.doc_dong(db, p["id"])).gia_tri["khach_no_qua_han"]
+
+    assert o_qua_han() is False  # hóa đơn chưa có hạn
+    with SessionLocal() as db:
+        db.query(SalesInvoice).update({"due_date": date.today() - timedelta(days=1)})
+        db.commit()
+    assert o_qua_han() is True
+
+
+def test_nguoi_giu_viec_khong_co_o_xem_doc_duoc_dung_phieu_va_thay_gia_ban(client, h, sep):
+    uid, hs = sep
+    _bat(client, h, uid)
+    _kh, _a, _la, p = _phieu(client, h)
+    _kh2, _a2, _la2, khac = _phieu(client, h)
+    # Chưa giữ việc nào thì vẫn bị chặn.
+    assert client.get(f"{GOC}/{p['id']}", headers=hs).status_code == 403
+    assert _xac_nhan(client, h, p).status_code == 200
+    ct = client.get(f"{GOC}/{p['id']}", headers=hs)
+    assert ct.status_code == 200, ct.text
+    ct = ct.json()
+    assert ct["tam_tinh"] > 0 and ct["dong"][0]["don_gia"] > 0
+    # Giá bán của phiếu, không phải tiền hóa đơn và tiền thu.
+    assert "thu" not in ct["tong_quan"] and "tien_da_ghi" not in ct["tong_quan"]["hoa_don"]
+    for duong in ("so-kho", "nhat-ky"):
+        assert client.get(f"{GOC}/{p['id']}/{duong}", headers=hs).status_code == 200
+    # Chỉ đúng phiếu được giao, không mở danh sách, không mở ghi.
+    assert client.get(f"{GOC}/{khac['id']}", headers=hs).status_code == 403
+    assert client.get(GOC, headers=hs).status_code == 403
+    assert client.post(f"{GOC}/{p['id']}/huy", json={"ban": ct["ban_sua"], "ly_do": "x"},
+                       headers=hs).status_code == 403

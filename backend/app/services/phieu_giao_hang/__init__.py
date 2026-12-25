@@ -162,6 +162,10 @@ class PhieuGiaoHangService:
                 ra.append(dong)
         return ra
 
+    def hang_de_giao(self, orders: list[Order]) -> dict[int, list[dict]]:
+        """Số còn phải giao và giao được của từng đơn (mọi kho), cho khâu phân việc."""
+        return self._hang(orders, kho_id=None)
+
     def _hang(self, orders: list[Order], *, kho_id) -> dict[int, list[dict]]:
         """`{order_id: [cụm]}` — đặt, đã giao, còn phải giao, giao được, tồn. Đơn sản xuất đọc đúng
         luật của màn đơn (`nguon_giao_theo_cum_nhieu`)."""
@@ -631,7 +635,9 @@ class PhieuGiaoHangService:
         return ra
 
     # ===================================================================== Đọc một phiếu
-    def chi_tiet(self, id, *, actor, scope, xem_tien: bool) -> dict:
+    def chi_tiet(self, id, *, actor, scope, xem_tien: bool, gia_ban: bool = False) -> dict:
+        """`gia_ban`: thấy giá bán của phiếu dù không có ô xem tiền (không kèm tiền hóa đơn, tiền thu)."""
+        gia = xem_tien or gia_ban
         p = self._phieu(id, actor=actor, scope=scope)
         kho = self.db.get(KhoHang, p.kho_id) if p.kho_id else None
         lap = self.db.get(User, p.nguoi_lap_id) if p.nguoi_lap_id else None
@@ -646,7 +652,7 @@ class PhieuGiaoHangService:
                   "order_line_id": d.order_line_id, "ten": c.ten if c else "",
                   "dvt": _dvt(c) if c else None, "so_luong": d.so_luong,
                   "gio_len_xe": d.gio_len_xe}
-            if xem_tien and c:
+            if gia and c:
                 thanh_tien = round(_thanh_tien_cum(c) * d.so_luong / c.so_luong) if c.so_luong else 0
                 ra.update(don_gia=_don_gia(c), thanh_tien=thanh_tien)
                 tong += thanh_tien
@@ -656,7 +662,7 @@ class PhieuGiaoHangService:
             "bien_so_xe", "ghi_chu", "in_khong_tien", "trang_thai", "ly_do_huy", "nguoi_lap_id", "ban_sua")}
         ra.update(khach_ten=self._ten_khach(p.customer_id), kho_ten=getattr(kho, "ten", None),
                   nguoi_lap_ten=getattr(lap, "name", None), dong=dong)
-        if xem_tien:
+        if gia:
             ra["tam_tinh"] = tong
         from ..duyet import may
 

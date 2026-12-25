@@ -41,6 +41,7 @@ from ..repositories.rbac_repo import DepartmentRepository
 from ..repositories.user_repo import UserRepository
 from ..repositories.loc_danh_sach import hom_nay_vn
 from ..schemas.loc_danh_sach import LuaChonLoc
+from ..services.phieu_giao_hang.dung import dung_yeu_cau_kho as _stock_request_service
 from ..services.san_xuat.vat_tu_de_nghi import can_luc_hien_thi
 
 from ..phan_he import GIAO_HANG, chan_khi_tat, tat
@@ -121,30 +122,6 @@ router = APIRouter(prefix="/api/giao-hang", tags=["giao-hang"],
                    dependencies=[Depends(_bao_giao_hang_doi)])
 MODULE = "giao_hang"
 MODULE_KHO = "kho"
-
-
-def _stock_request_service(db: Session):
-    """Service YÊU CẦU KHO của chính họ — dựng đúng như `routers/kho_request.py` đang dựng.
-
-    Giao hàng KHÔNG tự đẻ chứng từ; nó gọi đúng cửa mà mọi bộ phận khác gọi. Nhờ vậy luật kho
-    (mặt hàng có thật, đơn vị đổi được, tạo là duyệt luôn) áp cho giao hàng miễn phí.
-    """
-    from ..repositories.don_vi_do_repo import DonViDoRepository
-    from ..repositories.document_sequence_repo import DocumentSequenceRepository
-    from ..repositories.stock_lot_repo import StockLotRepository, StockThresholdRepository
-    from ..repositories.stock_request_repo import StockRequestRepository
-    from ..repositories.vat_lieu_kho_repo import VatLieuKhoRepository
-    from ..services.sequence_service import SequenceService
-    from ..services.stock_request_service import StockRequestService
-    from ..services.vat_lieu_kho_service import VatLieuKhoService
-
-    return StockRequestService(
-        StockRequestRepository(db),
-        StockLotRepository(db),
-        StockThresholdRepository(db),
-        SequenceService(DocumentSequenceRepository(db)),
-        hang=VatLieuKhoService(VatLieuKhoRepository(db), DonViDoRepository(db)),
-    )
 
 
 def _stock_voucher_service(db: Session):

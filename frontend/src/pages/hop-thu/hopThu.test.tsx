@@ -34,7 +34,7 @@ const trang = (items: Dong[]) => ({ items, nextCursor: null, types: [] });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  api.dem.mockResolvedValue({ total: 2, pending: 2, overdue: 0, unread: 2 });
+  api.dem.mockResolvedValue({ total: 2, pending: 2, overdue: 0, unread: 2, unreadTasks: [] });
   api.ds.mockResolvedValue(trang([viec(1), viec(2)]));
 });
 

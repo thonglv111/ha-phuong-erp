@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { BuocTrenDuong, NhiemVuTrenDuong, SoDoChungTu, TruongLoai, VongTrenDuong } from "../../api/duyet";
 import { byAmount, graph, step, branch } from "../../lib/so-do-duyet/builders.ts";
-import { cacCot, cacO, lucChu, suKien, tenDaSua, tenNhanhDi, veNgang, chuNutKhaiHo, type Cot } from "./duongDi";
+import { cacCot, cacO, lucChu, suKien, tenBuocRieng, tenDaSua, tenNhanhDi, veNgang, chuNutKhaiHo, type Cot } from "./duongDi";
 
 // Giờ máy chạy test là giờ địa phương: dựng mốc bằng `new Date(y, m, d, h, p)` để không lệch múi.
 const luc = (ngay: number, gio: number, phut = 0) => new Date(2026, 11, ngay, gio, phut).toISOString();
@@ -358,5 +358,21 @@ describe("chữ trên mũi tên của nhánh", () => {
   it("tên nhánh nói chuyện khác thì giữ cả hai", () => {
     expect(tenNhanhDi(nut("Nghỉ ngắn"), "ngan", [SO_NGAY], {})).toBe("Nghỉ ngắn: Số ngày đến 5");
     expect(tenNhanhDi(nut("Đến 50 ngày"), "ngan", [SO_NGAY], {})).toBe("Đến 50 ngày: Số ngày đến 5");
+  });
+});
+
+describe("tên bước chỉ là danh sách người duyệt thì không nói lại", () => {
+  const hai = [ADMIN, PHUC];
+  const ten = `${ADMIN.name}, ${PHUC.name}`;
+
+  it("tên bước trùng người duyệt là rỗng, tên đặt riêng thì giữ", () => {
+    expect(tenBuocRieng(ten, hai)).toBe("");
+    expect(tenBuocRieng(ADMIN.name, hai)).toBe("");
+    expect(tenBuocRieng("Kế toán duyệt", hai)).toBe("Kế toán duyệt");
+  });
+
+  it("ô trên đường đi ghi Duyệt thay cho danh sách người", () => {
+    const o = cacO([vong(1, [buoc(0, "a", ten, "active", [viec(ADMIN), viec(PHUC)])])], HOM_NAY);
+    expect(o.buoc[0]).toMatchObject({ nhan: "Duyệt", ten: ADMIN.name, ghiChu: ["Hoặc 1 người khác"] });
   });
 });

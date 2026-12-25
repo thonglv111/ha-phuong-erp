@@ -21,6 +21,14 @@ import { NganPhieu } from "./NganPhieu";
 const giaDienThoai = () => vi.stubGlobal("matchMedia", (q: string) => ({
   matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {},
 }));
+const duyet = vi.hoisted(() => ({ gia: null as unknown }));
+vi.mock("../../../components/duyet/NutDuyetChungTu", () => ({
+  useDuyetChungTu: () => duyet.gia ?? { duong: null, coNut: false, chip: null, tab: {} },
+  useManHep: () => false,
+  ChipDuyet: () => null,
+  NutDuyetChungTu: () => null,
+}));
+vi.mock("../../../components/duyet/DaiTraLai", () => ({ DaiTraLai: () => null, DaiDaSua: () => null }));
 const mo = () => render(<NganPhieu id={7} eventTick={0} onDong={() => {}} onDoi={() => {}} />);
 
 beforeEach(() => {
@@ -211,5 +219,26 @@ describe("NganPhieu: khách trả hàng và hủy phiếu", () => {
     });
     mo();
     expect(await screen.findByText("còn 3")).toBeInTheDocument();
+  });
+
+  it("phiếu đi duyệt có tab Quy trình và nút của người đang giữ việc; không đi duyệt thì không", async () => {
+    goi.chiTiet.mockImplementation(async () => ({ ...chiTietMau(), trang_thai: "cho_duyet", trang_thai_hien: "cho_duyet" }));
+    duyet.gia = { duong: { rounds: [{ status: "running" }] }, coNut: false, chip: null, tab: {} };
+    const { unmount } = mo();
+    expect(await screen.findByRole("tab", { name: "Quy trình" })).toBeInTheDocument();
+    unmount();
+    duyet.gia = { duong: { rounds: [] }, coNut: false, chip: null, tab: {} };
+    mo();
+    await screen.findAllByRole("tab", { name: /Hàng giao/ });
+    expect(screen.queryByRole("tab", { name: "Quy trình" })).toBeNull();
+  });
+
+  it("chỉ xem cho người duyệt: thấy giá bán dù không có ô xem tiền, không nút ghi, không tiền hóa đơn", async () => {
+    quyen.tien = false;
+    goi.chiTiet.mockImplementation(async () => chiTietMau(true));
+    render(<NganPhieu chiXem id={7} eventTick={0} onDong={() => {}} onDoi={() => {}} />);
+    expect(await screen.findByRole("columnheader", { name: "Đơn giá" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Hóa đơn" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /In phiếu|Lập hóa đơn|Sửa|Khách trả|Thao tác/ })).not.toBeInTheDocument();
   });
 });

@@ -61,7 +61,7 @@ def test_moi_khau_tra_du_id_da_hoi(client):
 def test_phan_he_tat_thi_khau_khong_dung(monkeypatch):
     from app.config import get_settings
 
-    monkeypatch.setattr(get_settings(), "phan_he_tat", "giao_hang")
+    monkeypatch.setattr(get_settings(), "phan_he_tat", "")  # bản còn màn Giao hàng: không có phiếu giao
     khoa = [k.khoa for k in khau_dang_dung()]
     assert "lap_phieu_giao" not in khoa and len(khoa) == len(MUOI_KHAU) - 1
 

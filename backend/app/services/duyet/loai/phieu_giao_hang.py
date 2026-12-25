@@ -33,9 +33,9 @@ SO_DONG_TOM_TAT = 5
 
 
 def _dich_vu(db):
-    from ....routers.phieu_giao_hang import get_service
+    from ...phieu_giao_hang.dung import dung_dich_vu
 
-    return get_service(db)
+    return dung_dich_vu(db)
 
 
 def _khach(db, tim: str, ids) -> list[tuple[str, str]]:
@@ -43,22 +43,13 @@ def _khach(db, tim: str, ids) -> list[tuple[str, str]]:
 
 
 def _no_qua_han(db, customer_id: int) -> bool:
-    """Khách còn khoản quá hạn: đúng số màn Công nợ phải thu."""
-    from ....deps import get_accounting_service
+    """Khách còn khoản quá hạn: cùng luật màn Công nợ phải thu (còn nợ và đã qua hạn)."""
     from ....repositories.accounting_repo import AccountingRepository
-    from ....repositories.audit_repo import AuditLogRepository
-    from ....repositories.employee_repo import EmployeeRepository
-    from ....repositories.payroll_repo import PayrollRepository
-    from ....repositories.purchase_repo import PurchaseRequestRepository, SupplierRepository
-    from ....repositories.user_repo import UserRepository
     from ...accounting_service import receivable_rows
 
-    ke_toan = get_accounting_service(
-        AccountingRepository(db), PurchaseRequestRepository(db), SupplierRepository(db), UserRepository(db),
-        AuditLogRepository(db), None, PayrollRepository(db), EmployeeRepository(db))
     hom_nay = hom_nay_vn()
-    return any(ke_toan._no_theo_han(r, r["remaining_amount"], hom_nay)[0] > 0
-               for r in receivable_rows(ke_toan.repo, customer_id=customer_id))
+    return any(r["remaining_amount"] > 0 and r["due_date"] is not None and r["due_date"] < hom_nay
+               for r in receivable_rows(AccountingRepository(db), customer_id=customer_id))
 
 
 class PhieuGiaoHangDuyet(LoaiDuyet):

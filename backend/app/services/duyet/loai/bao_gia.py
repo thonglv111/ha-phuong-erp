@@ -74,6 +74,10 @@ class BaoGia(LoaiDuyet):
         CotDong("thanh_tien", "Thành tiền", "money", tien=True),
     )
 
+    def gui_lai_duoc(self, obj) -> bool:
+        # Báo giá thương mại bị từ chối thì khoá hẳn: không sửa, không tạo phiên bản mới.
+        return obj.loai != THUONG_MAI
+
     # --- đọc ------------------------------------------------------------------------------------
 
     def khoa_dong(self, db, ban_ghi_id):

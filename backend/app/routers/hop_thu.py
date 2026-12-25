@@ -38,7 +38,7 @@ def liet_ke(db: Db, authz: Authz, user: CurrentUser, tab: str = "all", loai: str
 
 
 @router.get("/dem")
-def dem(db: Db, authz: Authz, user: CurrentUser) -> dict[str, int]:
+def dem(db: Db, authz: Authz, user: CurrentUser) -> dict:
     return hop_thu.dem(db, authz, user)
 
 

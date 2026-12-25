@@ -5055,7 +5055,7 @@ export interface QuotationRow {
   updated_at?: string | null;
   salesperson_name?: string | null;
   created_at?: string | null;
-  /** Cột "Người duyệt": `cho` (nguoi = ai có thể duyệt, luc = lúc trình), `da_duyet` / `tu_choi`
+  /** Cột "Người duyệt": `cho` (nguoi = ai đang giữ việc duyệt, luc = lúc trình), `da_duyet` / `tu_choi`
    *  (nguoi = người quyết, luc = lúc quyết), `khong_can` (báo giá thường). null = để trống. */
   duyet?: {
     trang_thai: "cho" | "da_duyet" | "tu_choi" | "khong_can";

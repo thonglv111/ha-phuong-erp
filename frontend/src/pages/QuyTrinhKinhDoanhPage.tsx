@@ -47,7 +47,7 @@ export const BUOC: Buoc[] = [
   { id: "tinhgia", stt: 2, ten: "Lập phiếu tính giá", boPhan: "kd", hang: 2, man: "tinh-gia", tenMan: "Tính giá",
     moTa: "Chọn quy cách, giấy và các công đoạn từ In trở đi; phần mềm tính ra giá vốn và giá bán." },
   { id: "baogia", stt: 3, ten: "Làm báo giá", boPhan: "kd", hang: 3, man: "bao-gia", tenMan: "Báo giá in ấn",
-    moTa: "Một phiếu tính giá ra đúng một báo giá. Báo giá đặc thù phải trình Giám đốc Kinh doanh duyệt." },
+    moTa: "Một phiếu tính giá ra đúng một báo giá. Báo giá thuộc diện phải duyệt thì gửi duyệt trước khi gửi khách." },
   { id: "guikhach", stt: 4, ten: "Gửi khách, ghi kết quả", boPhan: "kd", hang: 4, man: "bao-gia", tenMan: "Báo giá in ấn",
     moTa: "Gửi báo giá cho khách rồi ghi lại khách đồng ý hay từ chối. Khách từ chối thì dừng ở đây." },
   { id: "chotdon", stt: 5, ten: "Lên đơn, chốt đơn", boPhan: "kd", hang: 5, man: "don-hang-ban", tenMan: "Đơn hàng bán",
@@ -209,9 +209,8 @@ export const NOI_TM: Noi[] = [
   { tu: "thutm", toi: "cuoitm", nhan: "thu đủ" },
 ];
 
-/** Bản cài tắt giao hàng (Hà Phương): không có làn Giao hàng, Trợ lý kinh doanh bấm Xuất hàng
- *  ở đơn (ô quyền riêng từ 24/12/2026, ngoài việc đó Kinh doanh chỉ thao tác đơn nháp), kho xuất là xong
- *  (docs/prd-tat-phan-he-theo-ban-cai.md, mục Xuất hàng ở đơn bán). */
+/** Bản cài tắt giao hàng: không có làn Giao hàng, Trợ lý kinh doanh lo việc giao, kho xuất là xong. Sơ đồ này là
+ *  của bản cài còn `giao_hang_hp` (Hà Phương): bấm Xuất hàng ở đơn (docs/prd-tat-phan-he-theo-ban-cai.md). */
 const BUOC_XUAT: Buoc[] = [
   ...BUOC.filter((b) => b.stt == null || b.stt <= 12).filter((b) => b.id !== "cuoi"),
   { id: "ycgiao", stt: 13, ten: "Xuất hàng", boPhan: "kd", hang: 8, man: "don-hang-ban", tenMan: "Đơn hàng bán",
@@ -224,6 +223,22 @@ const BUOC_XUAT: Buoc[] = [
     moTa: "Theo dõi khoản phải thu của từng khách, lập phiếu thu khi khách trả." },
   { id: "cuoi", ten: "Đơn hoàn tất", boPhan: "kt", hang: 11, loai: "cuoi" },
 ];
+
+/** Sao Việt Nhật: lập Phiếu giao hàng thay cho nút Xuất hàng ở đơn. */
+// TODO(phiên A, G8): Hà Phương chuyển sang Phiếu giao hàng thì gỡ BUOC_XUAT và điều kiện `giao_hang_hp`.
+const BUOC_PHIEU_GIAO: Buoc[] = BUOC_XUAT.map((b) => {
+  if (b.id === "ycgiao") {
+    return { ...b, ten: "Lập phiếu giao hàng", man: "phieu-giao-hang", tenMan: "Phiếu giao hàng",
+      moTa: "Trợ lý kinh doanh lập phiếu cho phần kho đã nhận, gộp được nhiều đơn cùng khách. Xác nhận (phiếu phải duyệt thì duyệt xong) là đề nghị xuất sang kho." };
+  }
+  if (b.id === "xuatkho") {
+    return { ...b, moTa: "Thủ kho lập phiếu xuất theo phiếu giao rồi ghi sổ. Ghi sổ xong thì đơn tính là đã giao số kho xuất." };
+  }
+  if (b.id === "hoadon") {
+    return { ...b, moTa: "Ghi số hóa đơn đã xuất bên MISA theo phần đã giao, từ phiếu giao hàng hoặc ở màn Hóa đơn bán (số để trống điền sau được). Có hóa đơn mới phát sinh công nợ." };
+  }
+  return b;
+});
 
 const NOI_XUAT: Noi[] = [
   ...NOI.slice(0, NOI.findIndex((n) => n.tu === "nhapkho") + 1),
@@ -270,17 +285,11 @@ function boKcsBuoc(ds: Buoc[], taiXuong: boolean): Buoc[] {
 const boKcsNoi = (ds: Noi[]): Noi[] => ds.map((n) =>
   n.toi === "kcs" ? { ...n, toi: "guikho" } : n.tu === "kcs" ? { tu: "guikho", toi: n.toi } : n);
 
-export function soDo(tatGiaoHang: boolean, boKcs = false, taiXuong = false) {
+export function soDo(tatGiaoHang: boolean, boKcs = false, taiXuong = false, xuatTaiDon = false) {
   const lan = BO_PHAN.filter((b) => !(tatGiaoHang && b.key === "gh") && !(boKcs && b.key === "kcs"));
-  const [buoc, noi] = tatGiaoHang ? [BUOC_XUAT, NOI_XUAT] : [BUOC, NOI];
+  const [buoc, noi] = tatGiaoHang ? [xuatTaiDon ? BUOC_XUAT : BUOC_PHIEU_GIAO, NOI_XUAT] : [BUOC, NOI];
   return boKcs ? dung(lan, boKcsBuoc(buoc, taiXuong), boKcsNoi(noi)) : dung(lan, buoc, noi);
 }
-const SO_DO_DU = soDo(false);
-const SO_DO_XUAT = soDo(true);
-const SO_DO_DU_BO_KCS = soDo(false, true);
-const SO_DO_XUAT_BO_KCS = soDo(true, true);
-const SO_DO_DU_TAI_XUONG = soDo(false, true, true);
-const SO_DO_XUAT_TAI_XUONG = soDo(true, true, true);
 export const SO_DO_TM = dung(BO_PHAN_TM, BUOC_TM, NOI_TM, NHOM_TM);
 
 export function QuyTrinhKinhDoanhPage({
@@ -294,19 +303,12 @@ export function QuyTrinhKinhDoanhPage({
   const laDT = useLaDienThoai();
   const tat = useTat();
   const coTM = !tat("thuong_mai");
-  // Sao Việt Nhật (không có thương mại): báo giá nào cũng phải trình duyệt; Hà Phương chỉ báo giá đặc thù.
-  const moTaCua = (b: Buoc) =>
-    (b.id === "baogia" && tat("thuong_mai")
-      ? "Một phiếu tính giá ra đúng một báo giá. Báo giá nào cũng phải trình duyệt, được duyệt mới in và gửi khách."
-      : b.moTa);
   const [loaiQT, setLoaiQT] = useState<"sx" | "tm">(docLoai);
   const xemTM = coTM && loaiQT === "tm";
   // Bật thương mại thì thanh bên gọi đơn còn lại là "Đơn hàng sản xuất": nút mở màn gọi theo đúng tên đó.
   const nhanMan = (t?: string) => (coTM && t === "Đơn hàng bán" ? "Đơn hàng sản xuất" : t);
   const { NHOM, BO_PHAN, BUOC, NOI, theoId, lanCua, SO_HANG } = xemTM ? SO_DO_TM
-    : tat("kcs") && !tat("san_xuat_tai_xuong") ? (tat("giao_hang") ? SO_DO_XUAT_TAI_XUONG : SO_DO_DU_TAI_XUONG)
-    : tat("kcs") ? (tat("giao_hang") ? SO_DO_XUAT_BO_KCS : SO_DO_DU_BO_KCS)
-    : tat("giao_hang") ? SO_DO_XUAT : SO_DO_DU;
+    : soDo(tat("giao_hang"), tat("kcs"), tat("kcs") && !tat("san_xuat_tai_xuong"), !tat("giao_hang_hp"));
   const [locLuu, setLoc] = useState<BoPhan | "all">(docLoc);
   // Lọc bộ phận không có làn trong sơ đồ đang xem (vd Mua hàng khi xem đơn sản xuất) ⇒ coi như xem tất cả.
   const loc = locLuu !== "all" && BO_PHAN.some((b) => b.key === locLuu) ? locLuu : "all";
@@ -443,7 +445,7 @@ export function QuyTrinhKinhDoanhPage({
                     {BO_PHAN.find((x) => x.key === b.boPhan)!.nhan}
                   </span>
                   <strong className="qtkd-dt__ten">{b.ten}</strong>
-                  {moTaCua(b) && <p className="qtkd-dt__mota">{moTaCua(b)}</p>}
+                  {b.moTa && <p className="qtkd-dt__mota">{b.moTa}</p>}
                   {b.man && (moDuoc(b.man) ? (
                     <button type="button" className="qtkd-dt__mo" onClick={() => navigate(b.man!)}>
                       Mở {nhanMan(b.tenMan)}
@@ -574,7 +576,7 @@ export function QuyTrinhKinhDoanhPage({
                 </button>
               </div>
               <h3 className="qtkd__the-ten">{nutChon.stt}. {nutChon.ten}</h3>
-              <p className="qtkd__the-mota">{moTaCua(nutChon)}</p>
+              <p className="qtkd__the-mota">{nutChon.moTa}</p>
               {nutChon.man && (moDuoc(nutChon.man) ? (
                 <button type="button" className="qtkd__mo" onClick={() => navigate(nutChon.man!)}>
                   Mở {nhanMan(nutChon.tenMan)}

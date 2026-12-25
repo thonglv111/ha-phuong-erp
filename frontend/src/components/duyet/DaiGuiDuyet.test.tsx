@@ -99,6 +99,13 @@ describe("phiếu bị trả", () => {
     rerender(<DaiTraLai duong={d} tuChoi="huy_nghi_phep" />);
     expect(screen.getByRole("alert").textContent).toContain("Ngô Hồng Phúc giữ nguyên đơn");
   });
+  it.each([["running", true], ["returned", false], ["approved", false]] as const)(
+    "dải đã sửa: vòng %s thì hiện = %s", (status, hien) => {
+      render(<DaiDaSua duong={duong(vong({ round: 2, status, changes: { fields: [], lines: [
+        { table: "lines", lineId: "a", position: 1, kind: "removed", fields: [] },
+      ], matched: {} } }))} />);
+      expect(Boolean(screen.queryByText("Dương Quỳnh Trang đã sửa và gửi lại"))).toBe(hien);
+    });
   it("vòng đang chạy thì không hiện dải đỏ, chỉ kể phần đã sửa", () => {
     const d = duong(vong({ round: 2, status: "running", changes: { fields: [], lines: [
       { table: "lines", lineId: "a", position: 1, kind: "removed", fields: [] },
