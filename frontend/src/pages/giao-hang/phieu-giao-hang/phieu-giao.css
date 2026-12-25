@@ -141,7 +141,7 @@ textarea.pgh-o { resize: vertical; }
 .pgh-da-bo__ds { display: flex; flex-direction: column; gap: 2px; }
 .pgh-gon { white-space: nowrap; }
 .pgh-ton { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
-.pgh-ton__chu { display: flex; justify-content: space-between; gap: 8px; color: var(--ash); white-space: nowrap; }
+.pgh-ton__chu { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 8px; color: var(--ash); white-space: nowrap; }
 .pgh-ton__ray { display: block; height: 4px; border-radius: 4px; background: var(--rule-soft); overflow: hidden; }
 .pgh-ton__ray span { display: block; height: 100%; background: var(--success, #15803d); }
 .pgh-ton.is-thieu .pgh-ton__chu span:last-child { color: var(--danger, #dc2626); }

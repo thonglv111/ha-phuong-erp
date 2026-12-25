@@ -173,6 +173,39 @@ describe("NganLapPhieu", () => {
     expect(screen.getByRole("textbox", { name: "Điện thoại" })).toHaveValue("0911");
   });
 
+  const haiNoi = (ton: number) => async (_t: string, ids: number[]) => ids.map((i) => ({
+    ...hang(i, 10), ton_kha_dung: ton,
+    dia_chi_giao: i === 1 ? "99 Kho khách" : "Kho 2, Bình Dương",
+    nguoi_nhan: i === 1 ? "Chị Lan" : "Anh Hải", sdt_nguoi_nhan: i === 1 ? "0900" : "0911",
+  }));
+
+  it.each([
+    ["Giao phần có", /^Giao 10, còn/],
+    ["thùng rác", "Bỏ dòng Hộp chung của DH-2"],
+  ])("đơn cho nơi giao rời phiếu bằng %s thì vẫn báo ở phiếu còn một đơn", async (_ten, nut) => {
+    goi.hangCuaDon.mockImplementation(haiNoi(10));
+    mo();
+    await layHaiDon();
+    await userEvent.click(screen.getByRole("button", { name: "Dùng nơi của DH-2" }));
+    await userEvent.click(screen.getByRole("button", { name: nut }));
+    expect(screen.queryByRole("textbox", { name: "Số lượng Hộp chung của DH-2" })).not.toBeInTheDocument();
+    expect(screen.getByText("Đơn DH-1 ghi nơi giao khác: 99 Kho khách")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Dùng nơi của DH-1" }));
+    expect(screen.getByRole("textbox", { name: "Người nhận" })).toHaveValue("Chị Lan");
+    expect(screen.queryByText(/ghi nơi giao khác/)).not.toBeInTheDocument();
+  });
+
+  it("phiếu một đơn mà người lập tự gõ địa chỉ khác thì không báo", async () => {
+    goi.hangCuaDon.mockImplementation(haiNoi(65));
+    mo();
+    await layHaiDon();
+    await userEvent.click(screen.getByRole("button", { name: "Bỏ dòng Hộp chung của DH-2" }));
+    const o = screen.getByRole("textbox", { name: "Địa chỉ giao" });
+    await userEvent.clear(o);
+    await userEvent.type(o, "Cổng sau");
+    expect(screen.queryByText(/ghi nơi giao khác/)).not.toBeInTheDocument();
+  });
+
   it("tải phiếu nháp để sửa hỏng thì có câu lỗi và nút Thử lại", async () => {
     goi.chiTiet.mockRejectedValue(new ApiError("Máy chủ bận.", 500));
     mo(9);

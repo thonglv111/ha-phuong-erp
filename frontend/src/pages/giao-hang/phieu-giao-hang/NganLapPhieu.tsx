@@ -103,6 +103,8 @@ export function NganLapPhieu({ id, navigate, onDong, onXong }: {
   const [khongThay, setKhongThay] = useState<string | null>(null);
   const [hoiMoDon, setHoiMoDon] = useState<{ id: number; no: string; thuong_mai: boolean } | null>(null);
   const khoaGui = useRef(false);
+  /** Nơi giao của mọi đơn đã từng nằm trên phiếu, kể cả đơn đã bỏ ra. */
+  const noiDaThay = useRef(new Map<number, string>());
   const bangRef = useRef<HTMLDivElement>(null);
 
   const cauLoi = (e: unknown, macDinh: string) => (e instanceof ApiError ? e.message : macDinh);
@@ -287,10 +289,14 @@ export function NganLapPhieu({ id, navigate, onDong, onXong }: {
 
   const donTrenPhieu = [...new Map(dong.map((d) => [d.order_id, d.order_no]))];
   const nhieuDon = donTrenPhieu.length > 1;
-  // Đơn nào ghi nơi giao khác nơi đang điền trên phiếu (chỉ đáng nói khi gộp nhiều đơn).
-  const noiKhac = nhieuDon
-    ? [...new Map(dong.map((d) => [d.order_id, d])).values()]
-      .filter((d) => !!d.dia_chi_giao?.trim() && d.dia_chi_giao.trim() !== tt.dia_chi.trim())
+  // Đơn nào ghi nơi giao khác nơi đang điền trên phiếu. Đáng nói khi gộp nhiều đơn, hoặc khi phiếu còn
+  // một đơn mà nơi đang điền là của đơn đã rời phiếu; người lập tự gõ nơi khác thì không nhắc.
+  for (const d of dong) if (d.dia_chi_giao?.trim()) noiDaThay.current.set(d.order_id, d.dia_chi_giao.trim());
+  const donCon = [...new Map(dong.map((d) => [d.order_id, d])).values()];
+  const noiCuaDonDaRoi = [...noiDaThay.current].some(
+    ([oid, noi]) => noi === tt.dia_chi.trim() && !donCon.some((d) => d.order_id === oid));
+  const noiKhac = nhieuDon || noiCuaDonDaRoi
+    ? donCon.filter((d) => !!d.dia_chi_giao?.trim() && d.dia_chi_giao.trim() !== tt.dia_chi.trim())
     : [];
   const tong = dong.reduce((t, d) => t + soCua(d) * (d.don_gia ?? 0), 0);
   const tenKho = thuongMai
