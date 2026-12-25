@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Undo2 } from "lucide-react";
 
+import { useCan } from "../../auth/permissions";
 import { viecDuocGiaoApi, type DuongViec, type ViecDuocGiao } from "../../api/viecDuocGiao";
 import { nhacHopThu, SU_KIEN_HOP_THU } from "../../lib/demHopThu";
 import { phatToast } from "../../lib/toastNoi";
@@ -12,6 +13,12 @@ import { ConfirmDialog } from "../ConfirmDialog";
 import { AnhNguoi } from "../duyet/ChuoiNguoi";
 import { moQuyTrinh, TEN_NGUON } from "./lamViec";
 import "./dai-viec.css";
+
+/** Phân hệ của chứng từ nguồn: thiếu quyền Xem thì không đưa nút mở. */
+const PHAN_HE_NGUON: Record<string, string> = {
+  bao_gia: "bao_gia", don_hang_ban: "don_hang_ban", yeu_cau_kho: "kho",
+  yeu_cau_mua_hang: "yeu_cau_mua_hang", don_mua_hang: "thu_mua", dot_nhan_hang: "thu_mua",
+};
 
 const loiCua = (e: unknown) => (e instanceof Error ? e.message : "Chưa thực hiện được. Thử lại.");
 
@@ -77,7 +84,7 @@ function cacMoc({ item: v, duong }: NonNullable<ViecTrenPhieu["du"]>, het: boole
     const nguon = TEN_NGUON[v.source.type];
     ds.push({
       key: "lap", nguoi: made, ten: made.name,
-      duoi: made.kind === "confirm" ? `Chốt đơn ${fmtDate(made.at)}` : `Lập ${nguon ? nguon.toLowerCase() : "chứng từ"}`,
+      duoi: made.kind === "confirm" ? (made.at ? `Chốt đơn ${fmtDate(made.at)}` : "Chốt đơn") : `Lập ${nguon ? nguon.toLowerCase() : "chứng từ"}`,
     });
   }
   for (const d of approvals) ds.push({ key: `duyet-${d.id}`, nguoi: d, ten: d.name, duoi: `Duyệt ${fmtDate(d.at)}` });
@@ -99,6 +106,7 @@ export function DaiViec({ viec, toiId, onMo }: {
   toiId: number | null;
   onMo?: (nav: string, params?: Record<string, unknown>) => void;
 }) {
+  const can = useCan();
   if (viec.loi) {
     return (
       <div className="dv dv--het" role="status">
@@ -108,7 +116,7 @@ export function DaiViec({ viec, toiId, onMo }: {
   }
   if (!viec.du) return null;
   const { source } = viec.du.item;
-  const quyTrinh = moQuyTrinh(source);
+  const quyTrinh = can(PHAN_HE_NGUON[source.type] ?? source.type, "read") ? moQuyTrinh(source) : null;
   // Chỉ gọi "Xem quy trình" khi thật sự mở đúng tab đó; nguồn không có tab thì gọi tên chứng từ.
   const chuMo = quyTrinh?.params.quyTrinh ? "Xem quy trình" : `Xem ${TEN_NGUON[source.type]?.toLowerCase() ?? "chứng từ"}`;
   const het = hetViec(viec.du, toiId);

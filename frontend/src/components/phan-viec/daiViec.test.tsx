@@ -5,8 +5,15 @@ import { viecDuocGiaoApi, type DuongViec, type ViecDuocGiao } from "../../api/vi
 import { DaiViec, NutTraViec, useViecTrenPhieu } from "./DaiViec";
 import { moDeLam } from "./lamViec";
 
+const quyenXem = vi.hoisted(() => ({ co: true }));
+vi.mock("../../auth/permissions", async (goc) => ({
+  ...(await goc<typeof import("../../auth/permissions")>()),
+  useCan: () => () => quyenXem.co,
+}));
+
 afterEach(() => {
   cleanup();
+  quyenXem.co = true;
   vi.restoreAllMocks();
   window.history.replaceState(null, "", "/");
 });
@@ -132,4 +139,19 @@ it("khâu đã điền sẵn được thì nút làm mang theo dấu để màn 
   expect(moDeLam("lap_hoa_don_ban", n)).toEqual({ nav: "ke-toan-hoa-don-ban", params: { deLam: true } });
   expect(moDeLam("lap_phieu_kho", n)).toEqual({ nav: "kho-main", params: { deLam: true } });
   expect(moDeLam("lap_phieu_thu", n)).toEqual({ nav: "ke-toan-phieu-thu", params: { deLam: true } });
+});
+
+it("không có quyền xem chứng từ nguồn thì không có nút mở (bấm vào chỉ gặp màn cấm)", async () => {
+  quyenXem.co = false;
+  dung();
+  render(<Thu />);
+  await screen.findByText("Phúc");
+  expect(screen.queryByRole("button", { name: /^Xem/ })).toBeNull();
+});
+
+it("chứng từ không ghi ngày chốt thì mốc chỉ nói Chốt đơn, không in gạch", async () => {
+  dung({}, true, { made: { id: 4, name: "Lan", kind: "confirm", at: null } as unknown as DuongViec["source"]["made"] });
+  render(<Thu />);
+  await screen.findByText("Phúc");
+  expect(moc()[0]).toEqual(["Lan", "Chốt đơn"]);
 });
