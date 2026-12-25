@@ -1135,7 +1135,7 @@ class QuotationService:
         quote = self.get_quotation(quotation_id=quotation_id, scope=scope, actor=actor)
         if quote.status != STATUS_PENDING_APPROVAL:
             raise QuotationValidationError(
-                "Chỉ duyệt khi báo giá đang 'Chờ duyệt' (Sales phải TRÌNH DUYỆT trước)."
+                "Chỉ duyệt khi báo giá đang 'Chờ duyệt'. Báo giá này chưa được gửi duyệt."
             )
         # Người duyệt PHẢI phản hồi lý do — dù đồng ý hay từ chối (redesign-bao-gia §10, chủ đầu tư chốt).
         if not note or not note.strip():
