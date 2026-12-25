@@ -132,6 +132,7 @@ from .delivery import (
 )
 from .thuong_mai import LuotXuatThuongMai, LuotXuatThuongMaiDong
 from .giao_hang_hp import PhieuChiCuocGiao, PhuongThucGiaoHp, XeGiaoHang
+from .phieu_giao_hang import PhieuGiaoHang, PhieuGiaoHangDong
 from .xe import MucKhoanKm, MucKhoanKmBac, Xe
 from .stock_request import StockRequest, StockRequestLine
 from .stock_lot import StockLot, StockThreshold
@@ -408,6 +409,8 @@ __all__ = [
     "LuotXuatThuongMai",
     "LuotXuatThuongMaiDong",
     "XeGiaoHang",
+    "PhieuGiaoHang",
+    "PhieuGiaoHangDong",
     "PhuongThucGiaoHp",
     "PhieuChiCuocGiao",
 ]

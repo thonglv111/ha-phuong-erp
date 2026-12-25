@@ -576,6 +576,11 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
       hint: "Cho phép thêm, sửa, xoá các loại nghỉ (phép năm, ốm, không lương…).",
     },
   ],
+  // Phiếu giao hàng (24/12/2026) — chỉ bản cài tắt Giao hàng. Lập phiếu, sửa và hủy nằm ở công tắc Chỉnh sửa.
+  phieu_giao_hang: [
+    { key: "can_handover", label: "Khách trả hàng", hint: "Cho phép ghi số khách trả và gửi đề nghị nhập lại kho." },
+    { key: "can_view_cost", label: "Xem tiền", hint: "Xem đơn giá bán, thành tiền, tạm tính và in mẫu có giá. Không bật thì chỉ in được mẫu không giá." },
+  ],
   // Giao hàng (19/08/2026) — MỘT Ô = MỘT TAB, cùng luật với Chấm công và Lương.
   giao_hang: [
     {
@@ -740,6 +745,8 @@ const MODULE_HINTS: Record<string, string> = {
     "Xem: báo giá. Thao tác: tạo, sửa, gửi khách, ghi kết quả, huỷ báo giá; tải PDF gửi khách.",
   bao_gia_thuong_mai:
     "Xem: báo giá hàng thương mại. Thao tác: tạo, sửa nháp, gửi khách, ghi kết quả, huỷ báo giá.",
+  phieu_giao_hang:
+    "Xem: phiếu giao hàng. Chỉnh sửa: lập phiếu, xác nhận gửi kho, sửa và hủy phiếu. Khách trả hàng và Xem tiền là hai ô chi tiết riêng.",
   don_ban_thuong_mai:
     "Xem: đơn hàng thương mại. Chỉnh sửa: tạo, sửa, chốt, huỷ đơn; xuất hàng.",
   don_hang_ban:
@@ -927,6 +934,8 @@ const MODULE_GROUPS: {
       "bao_gia_thuong_mai",
       "don_hang_ban",
       "don_ban_thuong_mai",
+      // Chỉ bản cài tắt Giao hàng; bản bật thì máy chủ không trả dòng này.
+      "phieu_giao_hang",
       "giao_hang",
       "khach_hang",
     ],
@@ -1446,7 +1455,7 @@ export function PermissionMatrix({
   const tat = useTat();
   const moduleTat = new Set([
     ...(tat("luong") ? ["luong"] : []),
-    ...(tat("giao_hang") ? ["giao_hang", "dm_xe"] : []),
+    ...(tat("giao_hang") ? ["giao_hang", "dm_xe"] : ["phieu_giao_hang"]),
     ...(tat("tai_san") ? ["tai_san"] : []),
     ...(tat("cham_cong") ? ["cham_cong", "yeu_cau_chinh_cong", "nghi_phep", "tang_ca", "di_muon"] : []),
     ...(tat("sua_chua") ? ["ky_thuat_may", "phieu_bao_tri"] : []),

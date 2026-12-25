@@ -6392,6 +6392,7 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 | `quyet_dinh_xem_luc` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Người TẠO đã xem QUYẾT ĐỊNH (duyệt/từ chối/kho hủy) lúc nào — NULL = chưa xem ⇒ nuôi badge "yêu cầu của tôi vừa được quyết" (so `duyet_luc > coalesce(quyet_dinh_xem_luc, epoch)`). Mirror `decision_seen_at` báo giá. Thêm qua mig `0188`. |
 | `created_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Khi tạo. |
 | `updated_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now/onupdate | Sửa lần cuối. |
+| `phieu_giao_hang_id` | `Integer` → `INTEGER` | **IX** | yes | — | Đề nghị của phiếu giao hàng (soft ref, mg 0544): một đề nghị xuất chung cho mọi đơn trong phiếu. |
 
 **Keys & indexes**
 
@@ -6595,6 +6596,7 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 | `ghi_chu` | `String(500)` → `VARCHAR(500)` | — | yes | — | Ghi chú. |
 | `created_at` | `DateTime(timezone=True)` → `TIMESTAMPTZ` | — | no | now (UTC) | Khi lập. |
 | `xuat_luc` | `DateTime(timezone=True)` → `TIMESTAMPTZ` | — | yes | — | Lúc lượt sang `da_xuat`. |
+| `phieu_giao_hang_id` | `Integer` → `INTEGER` | **IX** | yes | — | Phiếu giao hàng chứa lượt này (soft ref, mg 0544). |
 
 **Relationships:** một lượt có nhiều `luot_xuat_thuong_mai_dong`. Do `create_all` dựng.
 
@@ -6687,7 +6689,7 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 | Column | Type | Keys | Null | Default | Description |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `Integer` → `INTEGER` | **PK** | no | auto | Khoá. |
-| `order_id` | `Integer` → `INTEGER` | **FK→orders.id** (CASCADE), **IX** | no | — | Đơn bán của lần xuất. |
+| `order_id` | `Integer` → `INTEGER` | **FK→orders.id** (CASCADE), **IX** | yes | — | Đơn bán của lần xuất. Trống khi cách giao ghi cho cả phiếu giao hàng nhiều đơn (mg 0544). |
 | `stock_request_id` | `Integer` → `INTEGER` | **IX** | yes | — | Đơn sản xuất: yêu cầu XUẤT kho của lần xuất (soft ref). |
 | `luot_xuat_tm_id` | `Integer` → `INTEGER` | **IX** | yes | — | Đơn thương mại: lượt xuất (soft ref → `luot_xuat_thuong_mai.id`). |
 | `ma_lan_xuat` | `String(40)` → `VARCHAR(40)` | — | yes | — | Mã lần xuất hiện cho người dùng (mã yêu cầu kho hoặc mã lượt), chép lúc ghi. |
@@ -6699,6 +6701,7 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 | `ma_van_don` | `String(64)` → `VARCHAR(64)` | — | yes | — | Giao dịch vụ: mã vận đơn, không bắt buộc. |
 | `nguoi_chon_id` | `Integer` → `INTEGER` | **FK→users.id** (CASCADE) | yes | — | Người chọn cách giao, máy chủ ghi từ tài khoản. |
 | `created_at` | `DateTime(timezone=True)` → `TIMESTAMPTZ` | — | no | now (UTC) | Khi ghi. |
+| `phieu_giao_hang_id` | `Integer` → `INTEGER` | **IX** | yes | — | Phiếu giao hàng của lần giao (soft ref, mg 0544). Cước ghi một lần cho cả phiếu. |
 
 **Tất cả cột:** `id`, `order_id`, `stock_request_id`, `luot_xuat_tm_id`, `ma_lan_xuat`, `loai`, `nguoi_giao_id`, `xe_id`, `don_vi_vc_id`, `tien_cuoc`, `ma_van_don`, `nguoi_chon_id`, `created_at`.
 
@@ -6751,6 +6754,7 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 | `kho_dai` | `Integer` → `INTEGER` | — | no | `0` | **Khổ** mm (mg 0349): cạnh DÀI của tờ; cuộn luôn 0. 0 = không có. |
 | `lo_goc_id` | `Integer` → `INTEGER` | — | yes | — | **Lô gốc của hàng khách trả về** (mg 0401): yêu cầu nhập trả của Giao hàng tách dòng theo lô gốc đã xuất; ghi sổ chép sang `stock_lots.lo_goc_id` ⇒ lô trả về thuộc họ lô gốc, nhận giá gốc kế toán gõ sau. Soft ref `stock_lots.id`. NULL với mọi yêu cầu khác. |
 | `quy_doi` | `Numeric(16,6)` → `NUMERIC(16, 6)` | — | yes | — | **Tỷ lệ quy đổi khai lúc mua** (mg 0522): 1 `dvt` (thùng) = `quy_doi` đơn vị gốc (kg). Chỉ dòng yêu cầu NHẬP sinh từ đợt giao của vật tư khác mua theo đơn vị không đổi được về ĐVT chính; chép từ `purchase_request_lines.quy_doi`. NULL = chưa khai, thủ kho gõ số nhập kho lúc lập phiếu. |
+| `phieu_giao_hang_dong_id` | `Integer` → `INTEGER` | **IX** | yes | — | Dòng phiếu giao hàng mà dòng này xuất cho (soft ref `phieu_giao_hang_dong.id`, mg 0544). Trống ở đề nghị không qua phiếu giao. |
 
 **Keys & indexes**
 
@@ -6992,6 +6996,46 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 > đúng quy trình xưởng đang chạy. Bản đầu dựng bảng `delivery_issue_requests` song song với
 > nút *Duyệt* riêng, ĐÃ XOÁ: kho không có bước duyệt (bỏ 06/08/2026), họ **lập phiếu**.
 
+### `phieu_giao_hang`
+
+**Purpose:** đầu phiếu giao hàng (bản cài tắt Giao hàng): gộp nhiều đơn cùng khách, cùng kho, một đề nghị xuất. Bên dưới mỗi đơn vẫn một yêu cầu giao và một chuyến (đơn thương mại: một lượt xuất). Chỉ lưu trạng thái phiếu tự sở hữu; trạng thái sau khi gửi kho tính từ phiếu kho và hóa đơn. Mg 0544 tạo một phiếu cho mỗi lần xuất đã có.
+
+| Column | Type | Keys | Null | Default | Description |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` | **PK** | no | auto | Khoá. |
+| `ma` | `String(30)` → `VARCHAR(30)` | **U**, **IX** | no | — | Số phiếu `PGH…`. |
+| `customer_id` | `Integer` → `INTEGER` | **IX** | yes | — | Khách (soft ref). Một phiếu một khách; trống ở dữ liệu cũ không gắn khách. |
+| `kho_id` | `Integer` → `INTEGER` | **FK→kho_hang.id**, **IX** | yes | — | Kho xuất. Một phiếu một kho; trống ở dữ liệu cũ chưa ghi kho. |
+| `ngay_giao` | `Date` → `DATE` | **IX** | no | — | Ngày giao. |
+| `dia_chi` | `String(500)` → `VARCHAR(500)` | — | no | `''` | Địa chỉ giao, chụp lại lúc lập. |
+| `nguoi_nhan` | `String(255)` → `VARCHAR(255)` | — | yes | — | Người nhận. |
+| `sdt_nguoi_nhan` | `String(30)` → `VARCHAR(30)` | — | yes | — | Số điện thoại người nhận. |
+| `bien_so_xe` | `String(30)` → `VARCHAR(30)` | — | yes | — | Biển số xe. |
+| `ghi_chu` | `String(1000)` → `VARCHAR(1000)` | — | yes | — | Ghi chú cho kho. |
+| `in_khong_tien` | `Boolean` → `BOOLEAN` | — | no | `false` | Bản in mở sẵn mẫu không giá. |
+| `trang_thai` | `String(16)` → `VARCHAR(16)` | **IX** | no | `nhap` | `nhap` · `cho_duyet` · `bi_tra_lai` · `da_gui_kho` · `da_huy`. Có CHECK. |
+| `ly_do_huy` | `String(500)` → `VARCHAR(500)` | — | yes | — | Lý do hủy. |
+| `nguoi_lap_id` | `Integer` → `INTEGER` | **FK→users.id** (CASCADE), **IX** | yes | — | Người lập, máy chủ ghi từ tài khoản. |
+| `nguoi_xac_nhan_id` | `Integer` → `INTEGER` | **FK→users.id** (CASCADE) | yes | — | Người bấm xác nhận. |
+| `xac_nhan_luc` | `DateTime(timezone=True)` → `TIMESTAMPTZ` | — | yes | — | Giờ xác nhận. |
+| `ban_sua` | `Integer` → `INTEGER` | — | no | `1` | Số bản sửa: lưu bằng bản cũ thì bị báo. |
+| `created_at` | `DateTime(timezone=True)` → `TIMESTAMPTZ` | — | no | now (UTC) | Khi lập. |
+| `updated_at` | `DateTime(timezone=True)` → `TIMESTAMPTZ` | — | no | now/onupdate | Sửa lần cuối. |
+
+### `phieu_giao_hang_dong`
+
+**Purpose:** một mặt hàng giao của phiếu. Ruột và bìa của một sản phẩm là một dòng, đứng tên dòng đầu cụm.
+
+| Column | Type | Keys | Null | Default | Description |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` | **PK** | no | auto | Khoá. |
+| `phieu_id` | `Integer` → `INTEGER` | **FK→phieu_giao_hang.id** (CASCADE), **IX** | no | — | Phiếu. |
+| `order_id` | `Integer` → `INTEGER` | **FK→orders.id**, **IX** | no | — | Đơn bán. |
+| `order_line_id` | `Integer` → `INTEGER` | **FK→order_lines.id**, **IX** | no | — | Dòng đơn đầu cụm. |
+| `so_luong` | `Integer` → `INTEGER` | — | no | — | Số giao, > 0. |
+| `thu_tu` | `Integer` → `INTEGER` | — | no | `0` | Thứ tự dòng trên phiếu. |
+| `gio_len_xe` | `DateTime(timezone=True)` → `TIMESTAMPTZ` | — | yes | — | Lúc tick đã lên xe. |
+
 ### `delivery_requests`
 
 **Purpose:** Yêu cầu giao hàng — MỘT ĐỢT giao của một đơn hàng bán. Một đơn đẻ nhiều yêu cầu.
@@ -7013,6 +7057,7 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 | `created_by` | `Integer` → `INTEGER` | **FK→users.id**, **IX** | yes | — | Người lập yêu cầu. |
 | `created_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | `utcnow()` | Thời điểm tạo. |
 | `updated_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | `utcnow()` (onupdate) | Lần sửa cuối. |
+| `phieu_giao_hang_id` | `Integer` → `INTEGER` | **IX** | yes | — | Phiếu giao hàng chứa yêu cầu này (soft ref `phieu_giao_hang.id`, mg 0544). Chỉ có ở bản cài tắt Giao hàng. |
 
 ### `delivery_request_lines`
 
@@ -7064,6 +7109,7 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 | `created_by` | `Integer` → `INTEGER` | **FK→users.id**, **IX** | yes | — | Người lên kế hoạch chuyến này. |
 | `created_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | `utcnow()` | Thời điểm lập kế hoạch. |
 | `updated_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | `utcnow()` (onupdate) | Lần sửa cuối. |
+| `phieu_giao_hang_id` | `Integer` → `INTEGER` | **IX** | yes | — | Phiếu giao hàng của chuyến (soft ref, mg 0544). |
 
 ### `delivery_trip_lines`
 

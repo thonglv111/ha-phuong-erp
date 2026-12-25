@@ -628,6 +628,8 @@ O_CHET_DA_XAC_MINH: set[tuple[str, str]] = {
     # trận ngày 12/08/2026 (xem `PermissionMatrix.tsx`), mà danh sách này chỉ dùng để TẮT những ô
     # còn bày ra. Khai thêm chỉ làm guard đi soi một ô không tồn tại.
     ("nha_cung_cap", "delete"),
+    # Phiếu giao hàng không xóa, chỉ hủy (ô Sửa và hủy).
+    ("phieu_giao_hang", "delete"),
     ("ke_toan", "create"), ("ke_toan", "update"), ("ke_toan", "delete"),
     ("phieu_chi", "update"), ("phieu_chi", "delete"),
     ("phieu_thu", "update"), ("phieu_thu", "delete"),

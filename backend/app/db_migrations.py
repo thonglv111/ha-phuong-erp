@@ -22125,3 +22125,168 @@ def _migrate_hop_thu_chua_doc(db: Session) -> None:
 
 
 MIGRATIONS.append(("0543_hop_thu_chua_doc", _migrate_hop_thu_chua_doc))
+
+
+def _migrate_phieu_giao_hang(db: Session) -> None:
+    """0544 (24/12/2026) — Phiếu giao hàng (bản cài tắt Giao hàng). Bảng mới do `create_all` dựng.
+
+    1) Cột nối `phieu_giao_hang_id` ở năm bảng, `phieu_giao_hang_dong_id` ở dòng đề nghị kho; cước Hà Phương
+       được để trống đơn (SQLite không đổi được ràng buộc cột, DB SQLite dựng mới đã đúng sẵn).
+    2) Quyền: vai đang bật ô Xuất hàng của Đơn hàng bán được Xem, Lập phiếu, Sửa và hủy cùng phạm vi; Xem tiền
+       khi vai đó đang xem được đơn. Không vai nào khác được thêm gì. Ô Xuất hàng cũ giữ tới khi bỏ nút trên đơn.
+       Vai đã có dòng quyền của module thì để nguyên ⇒ chạy lại không cấp lại quyền đã gỡ.
+    3) Mỗi lần xuất đã có (yêu cầu giao có chuyến, lượt xuất thương mại) thành một phiếu. Chỉ thêm đầu phiếu
+       và cột nối, không đổi số lượng, trạng thái hay hóa đơn nào."""
+    bang = set(inspect(db.get_bind()).get_table_names())
+    noi = ("delivery_requests", "delivery_trips", "luot_xuat_thuong_mai", "stock_requests", "phuong_thuc_giao_hp")
+    them = [(b, "phieu_giao_hang_id") for b in noi] + [("stock_request_lines", "phieu_giao_hang_dong_id")]
+    thieu = [(b, c) for b, c in them if b in bang and c not in _existing_columns(inspect(db.get_bind()), b)]
+    cuoc_bat_buoc = "phuong_thuc_giao_hp" in bang and any(
+        c["name"] == "order_id" and not c["nullable"]
+        for c in inspect(db.get_bind()).get_columns("phuong_thuc_giao_hp"))
+    co_quyen = {"modules", "role_permissions"} <= bang and {
+        "can_request", "can_view_cost", "can_handover"} <= _existing_columns(inspect(db.get_bind()), "role_permissions")
+    # Đọc xong cột và bảng mới được ghi.
+    for b, c in thieu:
+        db.execute(text(f"ALTER TABLE {b} ADD COLUMN {c} INTEGER"))
+        db.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{b}_{c} ON {b} ({c})"))
+    if cuoc_bat_buoc and db.get_bind().dialect.name == "postgresql":
+        db.execute(text("ALTER TABLE phuong_thuc_giao_hp ALTER COLUMN order_id DROP NOT NULL"))
+    if co_quyen:
+        db.execute(text(
+            "INSERT INTO modules (key, label, created_at) SELECT 'phieu_giao_hang', 'Phiếu giao hàng', CURRENT_TIMESTAMP"
+            " WHERE NOT EXISTS (SELECT 1 FROM modules WHERE key = 'phieu_giao_hang')"))
+        db.execute(text(
+            "INSERT INTO role_permissions (role_id, module_key, can_read, can_create, can_update, can_delete,"
+            " can_handover, can_view_cost, can_request, scope)"
+            " SELECT role_id, 'phieu_giao_hang', TRUE, TRUE, TRUE, FALSE, FALSE, can_read, FALSE, scope"
+            " FROM role_permissions WHERE module_key = 'don_hang_ban' AND can_request AND role_id NOT IN ("
+            "SELECT role_id FROM role_permissions WHERE module_key = 'phieu_giao_hang')"))
+    if {"phieu_giao_hang", "phieu_giao_hang_dong", "orders", "order_lines", "delivery_requests",
+            "delivery_trips", "stock_requests", "stock_request_lines"} <= bang:
+        _goi_lan_xuat_cu_thanh_phieu(db, bang)
+    db.commit()
+
+
+def _goi_lan_xuat_cu_thanh_phieu(db: Session, bang: set[str]) -> None:
+    """Phần dữ liệu của 0544. Chỉ xét lần xuất CHƯA có phiếu nên chạy lại không sinh thêm."""
+    from types import SimpleNamespace
+
+    from .services.thanh_pham_khai_bao import cum_ban
+
+    def doc(cau: str, **kw):
+        return db.execute(text(cau), kw).mappings().all()
+
+    cum_cua_don: dict[int, dict[int, int]] = {}
+
+    def dau_cum(order_id: int) -> dict[int, int]:
+        """{dòng đơn: dòng đầu cụm của nó} — cùng luật gom cụm của màn đơn."""
+        if order_id not in cum_cua_don:
+            dong = [SimpleNamespace(**r) for r in doc(
+                "SELECT id, nhom, qty, dvt_nhom, don_vi_tinh, description, line_total"
+                " FROM order_lines WHERE order_id = :o", o=order_id)]
+            cum_cua_don[order_id] = {ln.id: c.dong_dau.id for c in cum_ban(SimpleNamespace(lines=dong))
+                                     for ln in c.dong}
+        return cum_cua_don[order_id]
+
+    def them_phieu(dau: dict, order_id: int, dong: list) -> tuple[int, dict[int, int]]:
+        """Tạo đầu phiếu + dòng. `dong` = [(dòng đơn, số)]. Trả (id phiếu, {dòng đầu cụm: id dòng phiếu})."""
+        so = db.execute(text("SELECT COALESCE(MAX(id), 0) + 1 FROM phieu_giao_hang")).scalar_one()
+        ma = f"PGH{so:04d}"
+        cot = ", ".join(dau)
+        db.execute(text(
+            f"INSERT INTO phieu_giao_hang (ma, {cot}, in_khong_tien, ban_sua, updated_at)"
+            f" VALUES (:ma, {', '.join(':' + k for k in dau)}, FALSE, 1, :created_at)"), {"ma": ma, **dau})
+        phieu_id = db.execute(text("SELECT id FROM phieu_giao_hang WHERE ma = :ma"), {"ma": ma}).scalar_one()
+        cum = dau_cum(order_id)
+        gom: dict[int, int] = {}
+        for lid, so_luong in dong:
+            dau_id = cum.get(lid, lid)
+            # Các phần của một cụm mang CÙNG số ⇒ lấy số của dòng đầu, không cộng.
+            if lid == dau_id or dau_id not in gom:
+                gom[dau_id] = int(so_luong)
+        ids: dict[int, int] = {}
+        for tt, (dau_id, so_luong) in enumerate((k, v) for k, v in gom.items() if v > 0):
+            db.execute(text(
+                "INSERT INTO phieu_giao_hang_dong (phieu_id, order_id, order_line_id, so_luong, thu_tu)"
+                " VALUES (:p, :o, :l, :s, :t)"),
+                {"p": phieu_id, "o": order_id, "l": dau_id, "s": so_luong, "t": tt})
+            ids[dau_id] = db.execute(text(
+                "SELECT id FROM phieu_giao_hang_dong WHERE phieu_id = :p AND order_line_id = :l"),
+                {"p": phieu_id, "l": dau_id}).scalar_one()
+        return phieu_id, ids
+
+    def noi(b: str, dieu_kien: str, phieu_id: int, **kw) -> None:
+        if b in bang:
+            db.execute(text(f"UPDATE {b} SET phieu_giao_hang_id = :p WHERE {dieu_kien}"), {"p": phieu_id, **kw})
+
+    def noi_dong(dong_de_nghi_id: int, dong_phieu_id: int | None) -> None:
+        if dong_phieu_id:
+            db.execute(text("UPDATE stock_request_lines SET phieu_giao_hang_dong_id = :d WHERE id = :i"),
+                       {"d": dong_phieu_id, "i": dong_de_nghi_id})
+
+    # ── Yêu cầu giao có chuyến ──
+    for r in doc("SELECT * FROM delivery_requests WHERE phieu_giao_hang_id IS NULL"
+                 " AND id IN (SELECT request_id FROM delivery_trips) ORDER BY id"):
+        dong_yc = doc("SELECT order_line_id, qty, hang_loai, hang_id FROM delivery_request_lines"
+                      " WHERE request_id = :r ORDER BY id", r=r["id"])
+        chuyen = "SELECT id FROM delivery_trips WHERE request_id = :r"
+        de_nghi = doc(f"SELECT id, loai, kho_id FROM stock_requests WHERE delivery_trip_id IN ({chuyen}) ORDER BY id",
+                      r=r["id"])
+        huy = r["trang_thai"] == "da_huy"
+        phieu_id, ids = them_phieu({
+            "customer_id": r["customer_id"],
+            "kho_id": next((y["kho_id"] for y in de_nghi if y["loai"] == "XUAT" and y["kho_id"]), None),
+            "ngay_giao": r["ngay_can_giao"], "dia_chi": r["dia_chi"] or "", "nguoi_nhan": r["nguoi_nhan"],
+            "sdt_nguoi_nhan": r["sdt_nguoi_nhan"], "ghi_chu": r["ghi_chu"],
+            "trang_thai": "da_huy" if huy else "da_gui_kho",
+            "ly_do_huy": (r["ly_do_huy"] or "Đã hủy trước khi có phiếu giao hàng") if huy else None,
+            "nguoi_lap_id": r["created_by"], "created_at": r["created_at"],
+        }, r["order_id"], [(d["order_line_id"], d["qty"]) for d in dong_yc])
+        noi("delivery_requests", "id = :r", phieu_id, r=r["id"])
+        noi("delivery_trips", "request_id = :r", phieu_id, r=r["id"])
+        noi("stock_requests", f"delivery_trip_id IN ({chuyen})", phieu_id, r=r["id"])
+        if de_nghi:
+            noi("phuong_thuc_giao_hp", f"stock_request_id IN (SELECT id FROM stock_requests"
+                f" WHERE delivery_trip_id IN ({chuyen}))", phieu_id, r=r["id"])
+        # Dòng đề nghị kho chỉ mang mặt hàng ⇒ khớp theo mặt hàng, hai dòng đơn trùng mã thì theo thứ tự.
+        cum = dau_cum(r["order_id"])
+        for y in de_nghi:
+            cho: dict[tuple, list[int]] = {}
+            for d in dong_yc:
+                if d["hang_id"] is not None:
+                    cho.setdefault((d["hang_loai"], d["hang_id"]), []).append(
+                        ids.get(cum.get(d["order_line_id"], d["order_line_id"])))
+            for ln in doc("SELECT id, hang_loai, hang_id FROM stock_request_lines WHERE request_id = :y ORDER BY id",
+                          y=y["id"]):
+                con = cho.get((ln["hang_loai"], ln["hang_id"]))
+                if con:
+                    noi_dong(ln["id"], con.pop(0) if len(con) > 1 else con[0])
+
+    # ── Lượt xuất đơn thương mại ──
+    if not {"luot_xuat_thuong_mai", "luot_xuat_thuong_mai_dong"} <= bang:
+        return
+    for l in doc("SELECT * FROM luot_xuat_thuong_mai WHERE phieu_giao_hang_id IS NULL ORDER BY id"):
+        dong_luot = doc("SELECT order_line_id, qty, stock_request_line_id FROM luot_xuat_thuong_mai_dong"
+                        " WHERE luot_id = :l ORDER BY id", l=l["id"])
+        don = doc("SELECT customer_id, delivery_address, delivery_contact_name, delivery_contact_phone"
+                  " FROM orders WHERE id = :o", o=l["order_id"])[0]
+        huy = l["trang_thai"] == "huy"
+        phieu_id, ids = them_phieu({
+            "customer_id": don["customer_id"], "kho_id": l["kho_id"], "ngay_giao": str(l["created_at"])[:10],
+            "dia_chi": don["delivery_address"] or "", "nguoi_nhan": don["delivery_contact_name"],
+            "sdt_nguoi_nhan": don["delivery_contact_phone"], "ghi_chu": l["ghi_chu"],
+            "trang_thai": "da_huy" if huy else "da_gui_kho",
+            "ly_do_huy": "Đã hủy trước khi có phiếu giao hàng" if huy else None,
+            "nguoi_lap_id": l["nguoi_lap_id"], "created_at": l["created_at"],
+        }, l["order_id"], [(d["order_line_id"], d["qty"]) for d in dong_luot])
+        noi("luot_xuat_thuong_mai", "id = :l", phieu_id, l=l["id"])
+        noi("stock_requests", "id = :y", phieu_id, y=l["stock_request_id"])
+        noi("phuong_thuc_giao_hp", "luot_xuat_tm_id = :l", phieu_id, l=l["id"])
+        cum = dau_cum(l["order_id"])
+        for d in dong_luot:
+            if d["stock_request_line_id"]:
+                noi_dong(d["stock_request_line_id"], ids.get(cum.get(d["order_line_id"], d["order_line_id"])))
+
+
+MIGRATIONS.append(("0544_phieu_giao_hang", _migrate_phieu_giao_hang))
