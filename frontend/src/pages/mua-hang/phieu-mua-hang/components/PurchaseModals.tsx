@@ -77,14 +77,14 @@ export function PurchaseModals({
       <ConfirmDialog
         open={Boolean(reasonModal)}
         // Hộp thoại này nay CHỈ dùng cho một việc: HUỶ PHIẾU.
-        title="Huỷ phiếu mua hàng?"
+        title="Hủy phiếu mua hàng?"
         message={
           reasonModal
             ? `Phiếu ${reasonModal.row.code} sẽ dừng hẳn, và yêu cầu của bộ phận quay lại hàng chờ để lập phiếu khác. Không hoàn tác được.`
             : undefined
         }
         danger
-        confirmLabel="Huỷ phiếu"
+        confirmLabel="Hủy phiếu"
         busy={
           reasonModal
             ? actionBusy === `${reasonModal.kind}:${reasonModal.row.id}`
@@ -96,7 +96,7 @@ export function PurchaseModals({
       >
         <label className="purchase__field">
           <span>
-            Lý do huỷ (bắt buộc)
+            Lý do hủy (bắt buộc)
           </span>
           <textarea
             className="input purchase__textarea"
@@ -150,7 +150,7 @@ export function PurchaseModals({
                 deletingDelivery.delivery.delivery_date,
               )} — trị giá ${money(deletingDelivery.delivery.amount)}. Công nợ của đơn sẽ giảm đúng số này.${
                 deletingDelivery.delivery.stock_request_ma
-                  ? ` Yêu cầu nhập kho ${deletingDelivery.delivery.stock_request_ma} cũng bị huỷ theo.`
+                  ? ` Yêu cầu nhập kho ${deletingDelivery.delivery.stock_request_ma} cũng bị hủy theo.`
                   : ""
               }`
             : undefined

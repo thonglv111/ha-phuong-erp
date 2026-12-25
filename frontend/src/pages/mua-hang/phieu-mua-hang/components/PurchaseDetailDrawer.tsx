@@ -70,14 +70,14 @@ export function PurchaseDetailDrawer({
   setDeletingDelivery: Dispatch<SetStateAction<DeletingDeliveryState | null>>;
   setCloseModal: Dispatch<SetStateAction<CloseModalState | null>>;
 }) {
-  // `user` chỉ cần cho luật "Huỷ phiếu" — luật đó đang ẩn (15/08/2026), bật lại thì lấy kèm.
+  // `user` chỉ cần cho luật "Hủy phiếu" — luật đó đang ẩn (15/08/2026), bật lại thì lấy kèm.
   const { token, user } = useAuth();
   const can = useCan();
   const khongDuyet = useTat()("duyet_don_mua");
-  /* Luật hiện nút "Huỷ phiếu" — BẬT LẠI 24/08/2026 (chủ chốt: "bật nút hủy lên"). Ẩn từ
+  /* Luật hiện nút "Hủy phiếu" — BẬT LẠI 24/08/2026 (chủ chốt: "bật nút hủy lên"). Ẩn từ
      15/08 tới 24/08; chữ dưới đây chép đúng luật của `PurchaseService.cancel`, đổi luật ở
      máy chủ thì phải sửa cả đây, nếu không nút bày ra rồi bấm vào ăn 409. */
-  // Huỷ phiếu ĐÃ GỬI DUYỆT là quyết định của NGƯỜI DUYỆT — ô duyệt nay nằm bên Kế toán.
+  // Hủy phiếu ĐÃ GỬI DUYỆT là quyết định của NGƯỜI DUYỆT — ô duyệt nay nằm bên Kế toán.
   const canDuyetChi = can("ke_toan", "approve");
   const HUY_DUOC_TRANG_THAI = [
     "draft", "pending_approval", "approved", "purchased", "rejected",
@@ -100,7 +100,7 @@ export function PurchaseDetailDrawer({
   const credit = useHanMucNcc(token, selected);
 
   // Cụm nút đầu ngăn — cùng kiểu với ngăn Yêu cầu mua: nút thường có icon, VIỆC TIẾP THEO của đơn
-  // (Đã đặt hàng / Ghi đợt giao) tô màu và đứng cuối bên phải; In, Sửa, Huỷ để trơn.
+  // (Đã đặt hàng / Ghi đợt giao) tô màu và đứng cuối bên phải; In, Sửa, Hủy để trơn.
   // Trước 11/10/2026 dùng `RowActionButton` (nút cỡ ô bảng, padding 2px) nên đầu ngăn trông lép.
   function actionButtons(row: PurchaseRequestRow) {
     const busy = (key: string) => actionBusy === `${key}:${row.id}`;
@@ -128,7 +128,7 @@ export function PurchaseDetailDrawer({
               setReasonModal({ kind: "cancel", row, reason: "", error: null })
             }
           >
-            <Icon name="ban" size={14} /> Huỷ phiếu
+            <Icon name="ban" size={14} /> Hủy phiếu
           </Button>
         )}
         {/* "Đóng đơn" chỉ có nghĩa khi còn hàng chưa về: nhà cung cấp báo không giao nốt. Server đòi

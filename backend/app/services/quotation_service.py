@@ -1065,6 +1065,11 @@ class QuotationService:
         """Theo luồng duyệt đang chạy, báo giá này có phải trình duyệt trước khi gửi khách không."""
         return may.phai_qua_duyet(self.quotations.db, LOAI_DUYET, quote)
 
+    def bi_tra_lai(self, quotes: list[Quote]) -> set[int]:
+        """Báo giá đang nháp vì người duyệt trả lại: một câu cho cả trang."""
+        return may.bi_tra_ve(self.quotations.db, LOAI_DUYET,
+                             [q.id for q in quotes if q.status == STATUS_DRAFT])
+
     def ket_duyet(self, quote: Quote) -> bool:
         """Chờ duyệt mà không có lượt duyệt nào (chờ từ trước khi có luồng và không mở được lượt)."""
         return quote.status == STATUS_PENDING_APPROVAL and bool(

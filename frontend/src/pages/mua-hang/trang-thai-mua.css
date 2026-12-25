@@ -221,3 +221,8 @@
 
 /* Bảng lịch sử của tab Quy trình trong ngăn đơn mua: chữ thường như bảng Mặt hàng, không theo đầu bảng in hoa của ke-toan.css. */
 .mh-ngan__trai .dy-su th { font-size: var(--fs-sm); font-weight: var(--fw-regular); text-transform: none; letter-spacing: 0; }
+
+/* Các dải ở đầu ngăn đơn mua cách nhau và cách hàng thông tin đều 12px; không có dải nào thì không chừa chỗ. */
+.mh-dai-duyet { display: grid; gap: 12px; margin-top: 12px; }
+.mh-dai-duyet:empty { display: none; }
+.mh-dai-duyet .mh-tiep { margin-top: 0; }

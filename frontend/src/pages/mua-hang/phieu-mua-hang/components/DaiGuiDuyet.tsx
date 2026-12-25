@@ -69,7 +69,7 @@ export function DaiGuiDuyet({
   }
 
   return (
-    <div style={{ display: "grid", gap: 8 }}>
+    <div style={{ display: "grid", gap: 12 }}>
     <section className="mh-tiep" aria-label={choDuyet ? "Đơn đang chờ duyệt" : khongDuyet ? "Việc tiếp theo: chốt đơn" : "Việc tiếp theo: gửi duyệt"}>
       <span className="mh-tiep__nhan">
         {choDuyet ? "Đang chờ duyệt" : khongDuyet ? "Tiếp theo: chốt đơn"

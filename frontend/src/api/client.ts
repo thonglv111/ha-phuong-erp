@@ -5039,6 +5039,8 @@ export interface PhieuTinhGiaKhachHangPatch {
 export interface QuotationRow {
   id: number;
   code: string;
+  /** Nháp vì người duyệt trả lại, chưa trình lại. */
+  bi_tra_lai?: boolean;
   version: number;
   customer_id: number | null;
   customer_name: string | null;
@@ -5185,6 +5187,7 @@ export interface QuoteAttachment {
 export interface QuotationDetail {
   id: number;
   code: string;
+  bi_tra_lai?: boolean;
   version: number;
   customer_id: number | null;
   customer: CustomerDisplay | null;

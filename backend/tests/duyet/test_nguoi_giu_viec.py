@@ -5,7 +5,7 @@ import json
 
 from app.services.duyet import luong_ban_dau
 from tests.duyet.test_bao_gia_don_mua import (  # noqa: F401 (fixture)
-    _bg, _dat_luong, _dm, _don, _so_do, _tr, admin, sep)
+    _bg, _dat_luong, _dm, _don, _so_do, _tr, _viec, admin, sep)
 from tests.thong_bao_helpers import dang_nhap, tao_nguoi
 
 #: Khóa JSON mang giá vốn hoặc lãi.
@@ -78,3 +78,26 @@ def test_so_cho_toi_duyet_dem_theo_viec_dang_giu(client, admin):
     assert so() == (1, 1)
     # Người có ô duyệt nhưng không giữ việc nào thì không bị đếm.
     assert client.get("/api/quotations/pending-approval-count", headers=admin).json()["count"] == 0
+
+
+def test_bao_gia_bi_tra_lai_ghi_toi_khi_trinh_lai(client, admin, sep):
+    uid, h = sep
+    _dat_luong(client, admin, "bao_gia", _so_do(uid, tra_ve="submitter"))
+    q = _bg(client, admin)
+
+    def bi_tra():
+        chi_tiet = client.get(f"/api/quotations/{q['id']}", headers=admin).json()
+        dong = next(x for x in client.get("/api/quotations", headers=admin).json()["items"] if x["id"] == q["id"])
+        return chi_tiet["bi_tra_lai"], dong["bi_tra_lai"]
+
+    assert bi_tra() == (False, False)
+    _tr(client, admin, q, "pending_approval")
+    r = client.post(f"/api/duyet/tasks/{_viec(client, h)}/reject", json={"reason": "giá cao"}, headers=h)
+    assert r.status_code == 200, r.text
+    assert bi_tra() == (True, True)
+    _tr(client, admin, q, "pending_approval")
+    assert bi_tra() == (False, False)
+    # Người gửi tự rút về thì là nháp thường.
+    r = client.post(f"/api/duyet/documents/bao_gia/{q['id']}/withdraw", headers=admin)
+    assert r.status_code == 200, r.text
+    assert bi_tra() == (False, False)

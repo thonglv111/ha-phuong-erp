@@ -696,6 +696,11 @@ def so_viec_cho_toi(db: Session, loai: str, user_id: int) -> int:
     return DuyetRepository(db).dem_viec_cho(user_id, [loai], _bay_gio())[0]
 
 
+def bi_tra_ve(db: Session, loai: str, ids: list[int]) -> set[int]:
+    """Trong `ids`, chứng từ mà lần gửi gần nhất bị người duyệt trả lại (rút lại không tính)."""
+    return {i for i, x in DuyetRepository(db).luot_moi_nhat(loai, ids).items() if x.trang_thai == "returned"}
+
+
 def khong_co_luot(db: Session, loai: str, ids: list[int]) -> set[int]:
     """Trong các chứng từ đang chờ duyệt `ids`, cái nào không có lượt nào chạy: kẹt, không ai quyết được,
     người dùng phải rút về nháp. Một câu cho cả trang danh sách."""

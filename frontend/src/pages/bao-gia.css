@@ -1443,6 +1443,9 @@ select.input {
 .rdx-quote .subline { color: var(--ash); font-size: 13px; margin-top: 9px; }
 .rdx-quote .acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .rdx-quote .acts .btn { white-space: nowrap; }
+/* Các dải duyệt cách nhau và cách khối dưới như mọi khối của trang; không có dải nào thì không chừa chỗ. */
+.rdx-quote .bg-dai-duyet { display: grid; gap: 16px; margin-bottom: 16px; }
+.rdx-quote .bg-dai-duyet:empty { display: none; }
 
 /* ---- DETAIL: grids --------------------------------------------------------- */
 /* MỘT nhịp cột cho cả trang: nội dung | cột phụ. Trước đây khu dưới đổi sang lưới 1fr|1fr rồi

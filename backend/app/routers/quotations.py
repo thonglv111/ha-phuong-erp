@@ -196,6 +196,7 @@ def _row(
     duyet: dict | None = None,
     don_hang: tuple[int, str, str] | None = None,
     xem_von: bool = True,
+    bi_tra: bool = False,
 ) -> QuotationRow:
     active_version = None
     for v in q.versions:
@@ -251,6 +252,7 @@ def _row(
         don_hang_ma=don_hang[1] if don_hang else None,
         don_hang_trang_thai=don_hang[2] if don_hang else None,
         loai=q.loai or "in_an",
+        bi_tra_lai=bi_tra,
     )
 
 
@@ -358,6 +360,7 @@ def _detail(
     _contact = svc.effective_contact(q)
     return QuotationDetailOut(
         id=q.id,
+        bi_tra_lai=q.id in svc.bi_tra_lai([q]),
         code=q.quote_number,
         version=active_version.version_number if active_version else 1,
         salesperson_id=q.salesperson_id,
@@ -469,10 +472,11 @@ def list_quotations(
     user_names = svc.user_names(user_ids)
     duyet = svc.tom_tat_duyet(rows)
     don_hang = svc.don_hang_cua(rows)
+    bi_tra = svc.bi_tra_lai(rows)
 
     return QuotationListOut(
         items=[_row(r, names.get(r.id), user_names, duyet.get(r.id), don_hang.get(r.id),
-                    xem_von=_xem_von(authz, user, r)) for r in rows],
+                    xem_von=_xem_von(authz, user, r), bi_tra=r.id in bi_tra) for r in rows],
         total=total,
         tong_gia_ban=tong_gia_ban,
         page=page,

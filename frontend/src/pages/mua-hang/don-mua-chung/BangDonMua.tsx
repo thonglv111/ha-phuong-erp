@@ -258,7 +258,7 @@ export function BangDonMua({
                         case "tong":
                           return (
                             <td key={c.key} className="n">
-                              <span className={huy ? "mh-gach" : undefined}>{soVN(row.total_estimate)}</span>
+                              <span className={row.status === "cancelled" ? "mh-gach" : undefined}>{soVN(row.total_estimate)}</span>
                             </td>
                           );
                         case "coc":

@@ -414,8 +414,10 @@ def test_nguoi_lap_nhan_dung_mot_tin_ket_qua(client, admin, sep, khoa, tao, gui,
         assert [n.channel for n in moi] == ["duyet"], [(n.channel, n.event_type) for n in moi]
 
 
-def test_bao_gia_thuong_mai_khong_co_quyen_gia_von_thi_khong_thay_lai(client, admin, sep):
-    uid, h = sep
+def test_bao_gia_thuong_mai_khong_co_quyen_gia_von_thi_khong_thay_lai(client, admin):
+    # Người duyệt có ô Xem báo giá in ấn (thấy lãi ở in ấn), không có ô giá vốn của hàng thương mại.
+    uid = tao_nguoi("sep_in", {"bao_gia": {"can_read": True, "scope": "own"}})
+    h = dang_nhap(client, "sep_in")
     _dat_luong(client, admin, "bao_gia",
                _so_do(uid, dieu_kien={"field": "lai_tren_von", "op": "lt", "value": 999}))
     q = _bg(client, admin)

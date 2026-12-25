@@ -29,7 +29,7 @@ export const TT_DON: Record<PurchaseRequestStatus, Nhan> = {
   purchased: { label: "Chờ hàng về", mau: "cyan" },
   partially_received: { label: "Về một phần", mau: "cam" },
   received: { label: "Đã về đủ", mau: "la" },
-  cancelled: { label: "Đã huỷ", mau: "xam" },
+  cancelled: { label: "Đã hủy", mau: "xam" },
 };
 
 /** Ba nấc KHO thay cho "Đã về đủ" (11/10/2026): nhìn từ danh sách biết việc còn ở mua hàng (chưa

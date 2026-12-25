@@ -213,7 +213,7 @@ export function NganDonMua({
             {nd && <div className="mh-mo" style={{ marginBottom: 8 }}>{nd}</div>}
             {huy && row.reject_reason && !daNoiTra && (
               <div className="mh-canh" style={{ marginBottom: 8 }}>
-                <span className="mh-canh__nhan">{row.status === "cancelled" ? "Lý do huỷ" : "Lý do trả lại"}</span>
+                <span className="mh-canh__nhan">{row.status === "cancelled" ? "Lý do hủy" : "Lý do trả lại"}</span>
                 <span>{row.reject_reason}</span>
               </div>
             )}
@@ -244,7 +244,7 @@ export function NganDonMua({
         }
         canhBao={
           credit?.vuot_han_muc || canhBao || tiepTheo || coQuyTrinh ? (
-            <div style={{ display: "grid", gap: 8 }}>
+            <div className="mh-dai-duyet">
               {coQuyTrinh && <><DaiTraLai duong={duyet.duong} dong={row.lines.map((l) => ({ id: String(l.id), ten: l.item_name }))} />
                 <DaiDaSua duong={duyet.duong} /></>}
               {tiepTheo}
@@ -410,7 +410,7 @@ function CotPhai({
         <div className="mh-r"><span>Thuế GTGT</span><span>{so(tienVat)}</span></div>
         <div className="mh-r mh-r--lon mh-r--tong">
           <span>Tổng đơn</span>
-          <span className={huy ? "mh-gach" : undefined}>{so(row.total_estimate)} đ</span>
+          <span className={row.status === "cancelled" ? "mh-gach" : undefined}>{so(row.total_estimate)} đ</span>
         </div>
         {coNo && (
           <>
@@ -531,11 +531,11 @@ function CotPhai({
         {huy && moc && (
           <>
             <div className="mh-r">
-              <span>{row.status === "cancelled" ? "Huỷ bởi" : "Trả lại bởi"}</span>
+              <span>{row.status === "cancelled" ? "Hủy bởi" : "Trả lại bởi"}</span>
               <span>{moc.actor_name || <span className="mh-mo3">Không rõ</span>}</span>
             </div>
             <div className="mh-r">
-              <span>{row.status === "cancelled" ? "Huỷ lúc" : "Trả lại lúc"}</span>
+              <span>{row.status === "cancelled" ? "Hủy lúc" : "Trả lại lúc"}</span>
               <span>{fmtDateTimePhut(moc.created_at)}</span>
             </div>
           </>
@@ -807,13 +807,13 @@ function TabDotGiao({ row, viecDot }: { row: PurchaseRequestRow; viecDot?: ViecD
                       )}
                       {viecDot?.ghiDuoc && khoa && (
                         <span className="mh-mo3" style={{ marginLeft: 12 }}
-                          title="Đợt đã có phiếu chi, huỷ phiếu chi trước rồi mới sửa hoặc xoá được.">
+                          title="Đợt đã có phiếu chi, hủy phiếu chi trước rồi mới sửa hoặc xoá được.">
                           Đã chi, khoá sửa
                         </span>
                       )}
                       {viecDot?.ghiDuoc && khoaKho && (
                         <span className="mh-mo3" style={{ marginLeft: 12 }}
-                          title="Kho đã lập phiếu nhập cho đợt này, huỷ phiếu bên kho trước rồi mới sửa hoặc xoá được.">
+                          title="Kho đã lập phiếu nhập cho đợt này, hủy phiếu bên kho trước rồi mới sửa hoặc xoá được.">
                           Kho đã lập phiếu, khoá sửa
                         </span>
                       )}
@@ -906,7 +906,7 @@ function TabThanhToan({
         <span className={v.status === "cancelled" ? "mh-gach" : undefined}>{v.code}</span>
         <span className="mh-mo" style={{ marginLeft: 8 }}>{LOAI_PHIEU[v.voucher_type] ?? v.voucher_type}</span>
         {v.created_by_name && <span className="mh-mo3" style={{ marginLeft: 8 }}>{v.created_by_name}</span>}
-        {v.status === "cancelled" && <span className="mh-tag">Đã huỷ</span>}
+        {v.status === "cancelled" && <span className="mh-tag">Đã hủy</span>}
         {gop && (
           <span className="mh-mo3" style={{ marginLeft: 8 }} title="Một phiếu chi trả nhiều khoản, số bên phải là phần của khoản này">
             {`phiếu gộp ${so(v.amount_vnd)}`}

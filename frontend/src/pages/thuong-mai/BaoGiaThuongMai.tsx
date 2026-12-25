@@ -248,7 +248,7 @@ export function TrangBaoGiaThuongMai({ quotationId, statuses, navigate, onClose,
           <button type="button" className="back" onClick={onClose} disabled={dang}><ChevronLeft size={15} /> Danh sách</button>
           <div className="titleline">
             <h1>{d ? d.code : "Báo giá thương mại mới"}</h1>
-            {d && <StatusPill status={d.status} statuses={statuses} />}
+            {d && <StatusPill status={d.status} statuses={statuses} biTra={d.bi_tra_lai} />}
           </div>
           {/* Số mặt hàng đã nằm ở đầu bảng Mặt hàng — dòng phụ chỉ còn NV phụ trách. */}
           {d?.salesperson_name && (

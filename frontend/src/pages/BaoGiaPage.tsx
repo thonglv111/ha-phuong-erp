@@ -613,7 +613,7 @@ function OBaoGia({
         r.status === "sent" && r.sent_at ? Math.floor((Date.now() - new Date(r.sent_at).getTime()) / 86_400_000) : null;
       return (
         <td title={sentDays != null && sentDays >= 0 ? `Đã gửi ${sentDays} ngày chưa có phản hồi` : undefined}>
-          <ChipTT mau={MAU_TRANG_THAI[r.status] ?? "slate"}>{labelOf(statuses, r.status)}</ChipTT>
+          <ChipTT mau={r.bi_tra_lai ? "do" : MAU_TRANG_THAI[r.status] ?? "slate"}>{r.bi_tra_lai ? "Bị trả lại" : labelOf(statuses, r.status)}</ChipTT>
           {sentDays != null && sentDays > 0 ? (
             <span className={`lds-u${sentDays >= 7 ? " lds-do" : ""}`}>{sentDays} ngày</span>
           ) : null}
@@ -700,11 +700,12 @@ const BADGE_TRANG_THAI: Record<string, string> = {
 function statusBadgeVariant(status: string): string {
   return BADGE_TRANG_THAI[status] ?? "tt-slate";
 }
-export function StatusPill({ status, statuses }: { status: string; statuses: EnumOption[] }) {
+export function StatusPill({ status, statuses, biTra }: { status: string; statuses: EnumOption[]; biTra?: boolean }) {
+  // Bị trả lại: trạng thái vẫn là nháp, chỉ nhãn đổi cho tới khi trình lại.
   return (
-    <span className={`badge ${statusBadgeVariant(status)}`}>
+    <span className={`badge ${biTra ? "tt-do" : statusBadgeVariant(status)}`}>
       <span className="d" />
-      {labelOf(statuses, status)}
+      {biTra ? "Bị trả lại" : labelOf(statuses, status)}
     </span>
   );
 }
@@ -1456,7 +1457,7 @@ export function QuotationDetailView({
             <span className="ver">v{d.version}</span>
             {d.status === "pending_approval" && duyet.chip
               ? <ChipDuyet duyet={duyet} />
-              : <StatusPill status={d.status} statuses={statuses} />}
+              : <StatusPill status={d.status} statuses={statuses} biTra={d.bi_tra_lai} />}
           </div>
           {/* Khách đã có ở dải ngay dưới — dòng phụ chỉ còn tên hàng + NV phụ trách. */}
           <div className="subline">
@@ -1543,7 +1544,7 @@ export function QuotationDetailView({
         />
       </div>
       {/* Khoảng cách giữa các dải duyệt; dải nào không hiện thì không chiếm chỗ. */}
-      <div style={{ display: "grid", gap: 8, marginBottom: 8 }}>
+      <div className="bg-dai-duyet">
         <DaiTraLai duong={duyet.duong} />
         <DaiDaSua duong={duyet.duong} />
         {tabBg === "bg" && sapTrinh && viewingLatest && <DaiGuiDuyet xemTruoc={xemTruoc} />}

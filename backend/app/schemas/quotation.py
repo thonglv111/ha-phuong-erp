@@ -119,6 +119,8 @@ class QuotationRow(BaseModel):
     don_hang_trang_thai: str | None = None
     # "in_an" | "thuong_mai" (docs/design-ha-phuong-30-11-2026.md phần 3, chỉ In Hà Phương).
     loai: str = "in_an"
+    # Nháp vì người duyệt trả lại, chưa trình lại.
+    bi_tra_lai: bool = False
 
 
 class QuotationListOut(BaseModel):
@@ -198,6 +200,7 @@ class QuotationDetailOut(BaseModel):
 
     id: int
     code: str  # maps to quote_number
+    bi_tra_lai: bool = False
     version: int  # maps to current version_number
     customer_id: int | None
     customer: CustomerDisplayOut | None = None

@@ -3001,7 +3001,7 @@ class PurchaseService:
 
     def _ten_don_vi(self, ma: str) -> str:
         if not hasattr(self, "_ten_dv_nap"):
-            self._ten_dv_nap = self.hang.don_vi.ten_theo_ma()
+            self._ten_dv_nap = DonViDoRepository(self.requests.db).ten_theo_ma()
         return nhan_don_vi(self._ten_dv_nap, ma)
 
     def _nap_so_kho(self, lines, hmap) -> dict[int, dict]:
@@ -4598,7 +4598,6 @@ class PurchaseService:
             else nap_mua_cho(self.requests.db, [l.department_request_line_id for l in row.lines])
         )
         so_kho = self._nap_so_kho(list(row.lines), _hmap)
-        ten_dv = DonViDoRepository(self.requests.db).ten_theo_ma()
         for line in row.lines:
             mc = mua_cho.get(line.department_request_line_id) if line.department_request_line_id else None
             sk = so_kho.get(line.id) or {}
@@ -4619,7 +4618,7 @@ class PurchaseService:
                     "item_name": line.item_name,
                     "unit": line.unit,
                     # Tên đơn vị để người chỉ giữ việc duyệt (không đọc được danh mục) khỏi thấy mã.
-                    "unit_label": nhan_don_vi(ten_dv, line.unit),
+                    "unit_label": self._ten_don_vi(line.unit),
                     "quantity": qty,
                     "received_quantity": (
                         None if line.received_quantity is None else float(line.received_quantity)
