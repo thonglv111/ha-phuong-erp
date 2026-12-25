@@ -9,10 +9,12 @@ from app.db import SessionLocal
 from app.models.order import Order
 from app.models.phan_viec import CACH_MOT_NGUOI
 from app.models.role import RolePermission
+from app.models.stock_request import REQ_APPROVED, StockRequest, StockRequestLine
 from app.models.user import User
 from app.repositories.rbac_repo import RoleRepository
 from app.services.phan_viec import xem
 from app.services.rbac_service import AuthorizationService
+from tests.giao_hang_fixtures import giao_het
 from tests.phan_viec.test_may_viec import _bao_gia, _mot, _nguoi, _nhan, _sales_order, _sua
 
 
@@ -52,3 +54,43 @@ def test_lap_lenh_can_ca_quyen_giao(client, quyen, duoc):
     _sua(Order, don, nguoi_lam_lenh_id=ai, san_xuat_released_at=datetime.now(timezone.utc))
 
     assert _lam_duoc(_mot("lap_lenh_sx", don).id, ai) is duoc
+
+
+def _nguon_hoa_don() -> int:
+    don, _ = _sales_order(total=1_000_000, suffix="Q-HD")
+    with SessionLocal() as db:
+        dong = db.get(Order, don).lines[0].id
+    giao_het(don, {dong: 100})
+    return don
+
+
+def _nguon_phieu_kho() -> int:
+    with SessionLocal() as db:
+        yc = StockRequest(ma="YC-Q-1", loai="XUAT", trang_thai=REQ_APPROVED, nguoi_tao_id=1)
+        yc.lines.append(StockRequestLine(hang_loai="vat_tu", hang_id=1, dvt="kg", sl_de_nghi=10, sl_duyet=8))
+        db.add(yc)
+        db.commit()
+        return yc.id
+
+
+def _nguon_phieu_thu() -> int:
+    don, _ = _sales_order(total=1_000_000, suffix="Q-PT")
+    _sua(Order, don, deposit_pct=30)
+    return don
+
+
+@pytest.mark.parametrize("khau,loai,module,tao_nguon", [
+    ("lap_hoa_don_ban", "hoa_don_ban", "hoa_don_ban", _nguon_hoa_don),
+    ("lap_phieu_kho", "phieu_kho", "kho", _nguon_phieu_kho),
+    ("lap_phieu_thu", "phieu_thu", "phieu_thu", _nguon_phieu_thu),
+])
+@pytest.mark.parametrize("quyen,duoc", [
+    ({"can_create": True}, False),  # màn lập đọc dữ liệu của chính phân hệ: thiếu quyền xem là 403
+    ({"can_read": True, "can_create": True}, True),
+])
+def test_lap_chung_tu_can_quyen_xem_va_lap(client, khau, loai, module, tao_nguon, quyen, duoc):
+    ai, vai = _nguoi("kt3")
+    _cap(vai, module, **quyen)
+    _nhan(loai, vai, CACH_MOT_NGUOI, ai)
+
+    assert _lam_duoc(_mot(khau, tao_nguon()).id, ai) is duoc
