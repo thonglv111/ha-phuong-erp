@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+import pytest
 from app.db import SessionLocal
 from app.models.duyet import DuyetLuot, DuyetViec
 from app.models.order import Order
@@ -108,3 +109,17 @@ def test_yeu_cau_kho_thi_nguoi_lap_la_nguoi_tao_yeu_cau(client):
     v = _mot("lap_phieu_kho", yid)
     made = _get(client, n["truong"], f"/items/{v.id}/road")["source"]["made"]
     assert (made["id"], made["kind"]) == (n["b"], "create") and made["at"]
+
+
+@pytest.mark.parametrize("loai,chieu", [("NHAP", "nhap"), ("XUAT", "xuat")])
+def test_viec_phieu_kho_noi_chieu_nhap_hay_xuat_de_nut_ghi_dung_viec(client, loai, chieu):
+    n = _ban()
+    _nhan("phieu_kho", n["vai"])
+    with SessionLocal() as db:
+        yc = StockRequest(ma=f"YC-CHIEU-{loai}", loai=loai, trang_thai=REQ_APPROVED, nguoi_tao_id=n["b"])
+        yc.lines.append(StockRequestLine(hang_loai="vat_tu", hang_id=1, dvt="kg", sl_de_nghi=10, sl_duyet=8))
+        db.add(yc)
+        db.commit()
+        yid = yc.id
+    v = _mot("lap_phieu_kho", yid)
+    assert _get(client, n["truong"], f"/items/{v.id}")["item"]["source"]["direction"] == chieu

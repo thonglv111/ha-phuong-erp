@@ -274,7 +274,7 @@ KHAU: tuple[Khau, ...] = (
          khi="Khi đợt nhận hàng còn dòng chưa ghi hóa đơn",
          co_tien=True),
     Khau("lap_phieu_kho", "Lập phiếu kho", "yeu_cau_kho", "phieu_kho", "kho", _phieu_kho,
-         khi="Khi yêu cầu kho đã duyệt còn hàng chưa cấp", quyen_lap=("read", "create")),
+         khi="Khi yêu cầu kho đã duyệt còn hàng chưa nhập hoặc chưa xuất", quyen_lap=("read", "create")),
     Khau("lap_phieu_thu", "Lập phiếu thu", "don_hang_ban", "phieu_thu", "phieu_thu", _phieu_thu,
          khi="Khi đơn bán còn cọc chưa thu đủ hoặc hóa đơn chưa thu hết", co_tien=True,
          quyen_lap=("read", "create")),

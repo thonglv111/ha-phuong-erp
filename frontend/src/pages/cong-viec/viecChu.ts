@@ -12,7 +12,7 @@ const NUT: Record<string, string> = {
   dat_mua: "Đặt mua",
   nhan_hang: "Nhận hàng",
   ghi_hoa_don_mua: "Ghi hóa đơn",
-  lap_phieu_kho: "Cấp hàng",
+  lap_phieu_kho: "Lập phiếu kho",
   lap_phieu_thu: "Lập phiếu thu",
   lap_phieu_chi: "Lập phiếu chi",
 };
@@ -21,6 +21,7 @@ const NUT: Record<string, string> = {
 export function chuNut(v: TheViec): string {
   if (v.summary.drafts.length) return "Làm tiếp";
   if (v.step === "lap_phieu_giao" && (v.summary.done ?? 0) > 0) return "Giao tiếp";
+  if (v.step === "lap_phieu_kho" && v.source.direction) return v.source.direction === "nhap" ? "Nhập kho" : "Xuất kho";
   return NUT[v.step] ?? "Lập chứng từ";
 }
 

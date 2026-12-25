@@ -95,6 +95,9 @@ def _the(db: Session, user: User, authz: AuthorizationService, ds: list[PhanViec
     ten = repo.ten_nguoi(sorted({i for v in ds for i in (v.nguoi_id, v.nguoi_giao_id) if i is not None}))
     vai = repo.ten_vai(sorted({v.vai_id for v in ds if v.vai_id is not None}))
     luc = datetime.now(timezone.utc)
+    # Yêu cầu kho: nút làm phải nói nhập hay xuất.
+    chieu = {y.id: y.loai.lower() for y in repo.yeu_cau_kho(
+        sorted({v.nguon_id for v in ds if v.loai_nguon == "yeu_cau_kho"}))}
 
     def nguoi(i: int | None) -> dict | None:
         return None if i is None else {"id": i, "name": ten.get(i, "")}
@@ -123,7 +126,8 @@ def _the(db: Session, user: User, authz: AuthorizationService, ds: list[PhanViec
             "queue": HANG.get(v.hang_cho) if chia_viec_bat() or v.hang_cho is None else "pool",
             "unit": None if v.vai_id is None else {"id": v.vai_id, "title": vai.get(v.vai_id, "")},
             "assignee": nguoi(v.nguoi_id), "assignedBy": nguoi(v.nguoi_giao_id),
-            "source": {"type": v.loai_nguon, "id": v.nguon_id, "number": v.nguon_so},
+            "source": {"type": v.loai_nguon, "id": v.nguon_id, "number": v.nguon_so,
+                       "direction": chieu.get(v.nguon_id) if v.loai_nguon == "yeu_cau_kho" else None},
             "target": {"type": v.loai_dich, "module": k.module_dich},
             "downstream": None if v.phieu_id is None else {"type": v.phieu_loai, "id": v.phieu_id},
             "lineIds": v.dong_ids, "splitLines": k.tach_dong,

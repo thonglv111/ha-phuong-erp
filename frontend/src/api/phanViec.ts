@@ -74,7 +74,8 @@ export interface TheViec {
   queue: "dispatch" | "pool" | null;
   assignee: NguoiGon | null;
   assignedBy: NguoiGon | null;
-  source: { type: string; id: number; number: string };
+  /** `direction` chỉ có ở yêu cầu kho. */
+  source: { type: string; id: number; number: string; direction?: "nhap" | "xuat" | null };
   target: { type: string; module: string };
   downstream: { type: string; id: number } | null;
   lineIds: number[] | null;
