@@ -23,6 +23,7 @@ Biến `BUOC` chọn đoạn của kịch bản (đọc chú thích đầu từn
 | c08-ke-hoach-bo-phan.mjs | Kế hoạch của bộ phận (Tổ in: thanh bên, Bảng việc, khay Giao đổi máy có lý do rồi Hủy, Kanban chọn việc, Giao vào máy theo báo giá, ngăn, cuối cùng Rút lại; Tổ Cán màng: tích hai việc, khay Giao nhiều việc rồi Hủy). `BUOC=bang` chỉ chụp Bảng việc và giao nhiều việc, không ghi dữ liệu; `LENH` chọn lệnh mẫu ở Tổ in, bỏ trống thì lấy việc Chưa giao đầu bảng | khsx-48, 48a, 48b, 48c, 48d, 48e, 49 |
 | c06-gia-cong.mjs | Thuê gia công. GHI DỮ LIỆU THẬT, chỉ chạy trên DB thử, lần lượt `BUOC=1` (đặt trọn gói `TRON` và `GIAY`), `2` (đặt nhà, mang đi, nhận về), `2b` (ngăn chi tiết, hộp Lập phiếu chi, chỉ xem), `3` (khối trên lệnh, chỉ xem) | khsx-50 đến 58 |
 | c07-theo-doi.mjs | 7 Theo dõi (`BUOC=1` theo đơn, `2` hồ sơ lệnh) | khsx-60 đến 64 |
+| c09-hop-thu-cong-viec.mjs | Hộp thư và Công việc. Chỉ chạy trên DB thử có sẵn tin chưa đọc và một việc Lập lệnh chờ nhận (đọc chú thích đầu file) | ht-01, ht-02, viec-03 |
 
 `xuat-so-do.mjs <html> <png>` xuất sơ đồ archify ra `khsx-00-luong.png`. `kiem-lien-ket.py <thư mục docs>`
 kiểm mọi liên kết sang PDF Cấu hình và Kinh doanh trỏ tới mục có thật (cần `pip install pypdf`).
