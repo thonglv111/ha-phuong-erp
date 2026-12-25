@@ -169,17 +169,6 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
   // nên ngoài admin không ai tải được. Quyền chi tiết DUY NHẤT
   // còn lại = DUYỆT BÁO GIÁ ĐẶC THÙ (biên thấp / giá trị cao): chỉ vai bật cờ này mới duyệt được đơn trình lên.
   bao_gia: [
-    {
-      key: "can_approve_exception",
-      label: "Duyệt báo giá đặc thù",
-      hint: "Cho phép duyệt, từ chối báo giá đặc thù: từ 1 tỷ trở lên (trước VAT); bán dưới giá vốn; chiết khấu / biên lợi nhuận (trên giá vốn) ngoài mức của khách. Lưu ý: không bật thì không duyệt được các báo giá này.",
-      // Sao Việt Nhật (phân hệ thương mại tắt): MỌI báo giá phải duyệt mới in và gửi khách được.
-      khiTat: {
-        phanHe: "thuong_mai",
-        label: "Duyệt báo giá",
-        hint: "Cho phép duyệt hoặc từ chối báo giá Sale trình lên. Báo giá nào cũng phải được duyệt thì mới in và gửi khách được. Chỉ duyệt được báo giá của Sale nằm trong phạm vi xem của vai.",
-      },
-    },
     // Ô SOI (13/10/2026): nút "Tạo đơn hàng" trên báo giá khách đã đồng ý hỏi Đơn hàng bán → Thêm —
     // bày ngay ở đây để người cấp quyền báo giá thấy, không phải đoán sang dòng khác.
     {
@@ -458,11 +447,6 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
       label: "Điều chuyển & đổi chức danh",
       hint: "Cho phép chuyển nhân viên sang phòng / tổ khác và đổi chức danh.",
     },
-    {
-      key: "can_approve",
-      label: "Duyệt yêu cầu cập nhật",
-      hint: "Cho phép duyệt, từ chối đề nghị sửa thông tin mà nhân viên gửi từ “Hồ sơ của tôi”.",
-    },
     { key: "can_export", label: "Xuất Excel danh sách", hint: "Cho phép tải toàn bộ hồ sơ nhân viên trong phạm vi ra file Excel. Lưu ý: cột lương chỉ có khi được xem lương." },
     // BỐN Ô DƯỚI ĐÂY dời từ khoá `nguoi_dung` (gỡ 24/09/2026, mg `0331`) — chủ chốt: *"gộp luôn
     // người dùng vào hồ sơ nhân sự đi"*. Chúng gác tab "Tài khoản & Quyền" CỦA CHÍNH màn này, tên
@@ -502,8 +486,8 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
     },
     {
       key: "can_approve_late_early",
-      label: "Duyệt phiếu đi muộn / về sớm / nghỉ nửa buổi",
-      hint: "Cho phép duyệt, từ chối phiếu đi muộn / về sớm của người khác và khai hộ. Tự xin cho mình thì không cần.",
+      label: "Quản lý phiếu đi muộn, về sớm",
+      hint: "Cho phép xem phiếu đi muộn, về sớm, nghỉ nửa buổi trong phạm vi và khai hộ. Ai được duyệt thì khai ở Quy trình duyệt. Tự xin cho mình thì không cần.",
     },
     {
       key: "can_manage_locations",
@@ -524,13 +508,13 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
       // (`attendance.py` /adjust-requests) và màn hiện tab theo nó, nhưng ma trận không bày ô ⇒
       // nhân viên gửi yêu cầu xong không ai ngoài admin duyệt được.
       key: "can_approve",
-      label: "Duyệt yêu cầu chỉnh công",
-      hint: "Cho phép: mở tab Yêu cầu chỉnh công; duyệt, từ chối yêu cầu sửa giờ chấm của người khác trong phạm vi. Lưu ý: tự gửi yêu cầu cho mình chỉ cần Thao tác.",
+      label: "Xem yêu cầu chỉnh công",
+      hint: "Cho phép mở tab Yêu cầu chỉnh công và xem yêu cầu sửa giờ chấm trong phạm vi. Ai được duyệt thì khai ở Quy trình duyệt. Tự gửi yêu cầu cho mình chỉ cần Thao tác.",
     },
     {
       key: "can_approve_devices",
-      label: "Duyệt máy chấm công",
-      hint: "Mở tab Máy chấm công: duyệt, từ chối, thu hồi máy chấm công của nhân viên.",
+      label: "Quản lý máy chấm công",
+      hint: "Cho phép mở tab Máy chấm công, xem và thu hồi máy của nhân viên. Ai được duyệt máy mới thì khai ở Quy trình duyệt.",
     },
     {
       key: "can_view_face",
@@ -541,7 +525,7 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
     {
       key: "can_adjust",
       label: "Chấm bù / sửa công",
-      hint: "Cho phép: chấm bù; xoá lượt chấm tay; xác nhận tăng ca theo phiếu. Lưu ý: duyệt yêu cầu chỉnh công là ô riêng.",
+      hint: "Cho phép: chấm bù; xoá lượt chấm tay; xác nhận tăng ca theo phiếu. Lưu ý: xem yêu cầu chỉnh công là ô riêng.",
     },
     {
       key: "can_lock",
@@ -557,8 +541,8 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
   nghi_phep: [
     {
       key: "can_approve",
-      label: "Duyệt đơn nghỉ phép",
-      hint: "Cho phép duyệt, từ chối đơn nghỉ của người khác. Phạm vi “Cả phòng” là trong tổ mình, “Tất cả” là cả công ty. Lưu ý: có ô này thì cũng huỷ hộ được đơn của người khác.",
+      label: "Quản lý đơn nghỉ",
+      hint: "Cho phép mở tab Tất cả đơn và Lịch nghỉ, huỷ đơn đã duyệt của người khác. Ai được duyệt thì khai ở Quy trình duyệt. Phạm vi “Cả phòng” là trong tổ mình, “Tất cả” là cả công ty.",
     },
     {
       // THÊM 05/10/2026: máy chủ đòi `nghi_phep:cancel` (hoặc ô Duyệt) cho huỷ / xin huỷ / rút lại
@@ -603,8 +587,8 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
   tang_ca: [
     {
       key: "can_approve",
-      label: "Duyệt phiếu tăng ca",
-      hint: "Cho phép duyệt, từ chối phiếu tăng ca của người khác và tạo hộ. Phạm vi “Cả phòng” là trong tổ mình, “Tất cả” là cả công ty.",
+      label: "Quản lý tăng ca",
+      hint: "Cho phép xem phiếu của người khác, lập hộ, xem danh sách thợ, huỷ phiếu đã duyệt. Ai được duyệt thì khai ở Quy trình duyệt. Phạm vi “Cả phòng” là trong tổ mình, “Tất cả” là cả công ty.",
     },
   ],
   // "Lương khoán" (`can_manage_piece_rates`) ĐÃ GỠ 05/10/2026: ô chết — không route nào, không màn
@@ -634,8 +618,8 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
     },
     {
       key: "can_approve",
-      label: "Duyệt tạm ứng",
-      hint: "Cho phép: mở tab Tạm ứng; lập thay, duyệt, từ chối, huỷ đề nghị tạm ứng và lương đợt 1 của người khác. Người có ô Tạo ở Phiếu chi cũng thấy tab này, nhưng chỉ để lập phiếu chi.",
+      label: "Quản lý tạm ứng",
+      hint: "Cho phép: mở tab Tạm ứng; lập thay, huỷ đề nghị tạm ứng và lương đợt 1 của người khác. Ai được duyệt thì khai ở Quy trình duyệt. Người có ô Tạo ở Phiếu chi cũng thấy tab này, nhưng chỉ để lập phiếu chi.",
     },
     {
       key: "can_export",
@@ -665,21 +649,15 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
       label: "Ghi đợt giao",
       hint: "Cho phép ghi, sửa, xoá đợt giao. Lưu đợt là tự tạo yêu cầu nhập kho cho đợt đó; kho chưa lập phiếu thì sửa hoặc xoá đợt sẽ sửa hoặc huỷ yêu cầu theo. Lưu ý: thiếu ô này thì không ghi được đợt giao; bật ô này là bật luôn Thao tác ở Yêu cầu nhập xuất, tắt cũng vậy.",
     },
-    // ĐÃ BỎ 12/08/2026 (chủ chốt test rồi quyết) — hai ô này không đáng tồn tại:
+    // ĐÃ BỎ 12/08/2026 (chủ chốt test rồi quyết) — ô này không đáng tồn tại:
     //   • "Sửa / đảo trạng thái đơn sau khi nhận hàng" (`can_manage_status`): ba việc nó gác
     //     (sửa số nhận · mở lại đơn · đóng đơn) là việc thường ngày của chính người lập phiếu,
     //     nay gộp vào ô "Thao tác". Migration `0191` đổ quyền cũ về `can_update`.
-    //   • "Hủy PMH" (`can_cancel`): CHƯA BAO GIỜ được đọc. `purchase_service.cancel` gác bằng
-    //     `ke_toan:approve` (hoặc chính người lập, khi phiếu còn nháp) — ô này bật hay tắt đều
-    //     không đổi gì. Đã khai vào `deps.O_CHET_DA_XAC_MINH`.
-  ],
-  // Màn Đơn mua hàng của Kế toán đã gỡ (24/12/2026). Ô còn gác huỷ đơn đã gửi duyệt và là nguồn dựng
-  // luồng duyệt Đơn mua hàng ban đầu; người duyệt thật do Quy trình duyệt quyết.
-  ke_toan: [
+    // Cột `can_cancel` dùng lại từ 26/12/2026: thay ô "Duyệt đơn mua hàng" của dòng Kế toán đã gỡ.
     {
-      key: "can_approve",
-      label: "Duyệt đơn mua hàng",
-      hint: "Cho phép huỷ đơn mua đã gửi duyệt. Vai có ô này được đưa vào luồng duyệt Đơn mua hàng ban đầu; đổi người duyệt về sau thì sửa ở Quy trình duyệt.",
+      key: "can_cancel",
+      label: "Hủy đơn đã duyệt",
+      hint: "Cho phép huỷ đơn mua đã duyệt hoặc đã đặt hàng, và đơn nháp, bị trả lại của người khác trong phạm vi. Người lập tự huỷ đơn chưa duyệt của mình thì không cần ô này.",
     },
   ],
   // Phân hệ Kế toán tách mỗi màn một khoá (10/08/2026). Ô "Lập phiếu" nay là cột **Thêm** của
@@ -722,15 +700,15 @@ const MODULE_HINTS: Record<string, string> = {
   nhan_su:
     "Xem: hồ sơ nhân viên. Thao tác: thêm, sửa hồ sơ; gán ca; đính kèm giấy tờ; tạo tài khoản đăng nhập; nhập Excel. Lưu ý: không có xoá hồ sơ.",
   cham_cong:
-    "Xem: mở màn, xem công của mình. Thao tác: tự bấm giờ; xin đi muộn / về sớm; gửi yêu cầu chỉnh công. Lưu ý: Xem và Thao tác luôn bật cho mọi nhân viên; xem công người khác cần ô Bảng công tháng; duyệt yêu cầu chỉnh công cần ô Duyệt yêu cầu chỉnh công.",
+    "Xem: mở màn, xem công của mình. Thao tác: tự bấm giờ; xin đi muộn / về sớm; gửi yêu cầu chỉnh công. Lưu ý: Xem và Thao tác luôn bật cho mọi nhân viên; xem công người khác cần ô Bảng công tháng; xem yêu cầu chỉnh công của người khác cần ô Xem yêu cầu chỉnh công.",
   noi_quy:
     "Xem: đọc nội quy. Thao tác: thêm, xoá tài liệu.",
   nghi_phep:
-    "Xem: mở màn, xem đơn nghỉ của mình. Thao tác: gửi đơn nghỉ. Lưu ý: Xem và Thao tác luôn bật cho mọi nhân viên; huỷ đơn của mình cần ô Huỷ đơn nghỉ của mình; duyệt đơn người khác cần ô Duyệt đơn nghỉ phép.",
+    "Xem: mở màn, xem đơn nghỉ của mình. Thao tác: gửi đơn nghỉ. Lưu ý: Xem và Thao tác luôn bật cho mọi nhân viên; huỷ đơn của mình cần ô Huỷ đơn nghỉ của mình; quản đơn của người khác cần ô Quản lý đơn nghỉ.",
   tang_ca:
-    "Xem: mở màn, xem phiếu tăng ca của mình. Thao tác: gửi phiếu tăng ca. Lưu ý: Xem và Thao tác luôn bật cho mọi nhân viên; duyệt phiếu người khác cần ô Duyệt phiếu tăng ca.",
+    "Xem: mở màn, xem phiếu tăng ca của mình. Thao tác: gửi phiếu tăng ca. Lưu ý: Xem và Thao tác luôn bật cho mọi nhân viên; quản phiếu của người khác cần ô Quản lý tăng ca.",
   luong:
-    "Xem: mở màn Lương, thấy phiếu lương và tạm ứng của mình. Thao tác: gửi đề nghị tạm ứng; lập tạm ứng hộ; sửa mức lương; tính lại, sửa dòng bảng lương; thêm, xoá khoản thu nhập; sửa cấu hình lương. Lưu ý: Xem luôn bật cho mọi nhân viên; Thao tác gồm cả sửa lương của mọi người trong phạm vi đang chọn.",
+    "Xem: mở màn Lương, thấy phiếu lương và tạm ứng của mình. Thao tác: gửi đề nghị tạm ứng; sửa mức lương; tính lại, sửa dòng bảng lương; thêm, xoá khoản thu nhập; sửa cấu hình lương. Lưu ý: Xem luôn bật cho mọi nhân viên; Thao tác gồm cả sửa lương của mọi người trong phạm vi đang chọn. Lập tạm ứng hộ cần thêm ô Quản lý tạm ứng.",
   thu_mua:
     "Xem: phiếu mua hàng. Thao tác: lập, sửa, gửi duyệt, đánh dấu đã mua / đã nhận. Lưu ý: ai có màn này đều thấy mọi phiếu mua của công ty.",
   // Hai chú giải dưới bổ sung 21/08/2026: trước đó hai màn này KHÔNG có dòng nào, người cấp quyền
@@ -769,8 +747,6 @@ const MODULE_HINTS: Record<string, string> = {
     "Xem: phiếu bảo trì và lịch đến hạn. Thao tác: tạo phiếu, đánh dấu hạng mục, dời lịch, xác nhận xong, huỷ phiếu.",
   phong_ban:
     "Xem: cây phòng ban, nhân sự và vai trò. Thao tác: thêm, sửa, xoá phòng ban và vai trò.",
-  ke_toan:
-    "Xem: đơn mua đã gửi duyệt, mở chỉ xem từ Phiếu chi và Công nợ phải trả. Ai duyệt đơn khai ở Quy trình duyệt.",
   phieu_chi:
     "Xem: phiếu chi. Chỉnh sửa: lập phiếu chi. Lưu ý: bật Chỉnh sửa là bật luôn Trả lại cọc ở Đơn hàng bán, tắt cũng vậy.",
   hoa_don_ban:
@@ -877,6 +853,8 @@ const MODULE_DA_NGUNG = new Set([
   // hai mục thì nhóm "Tổng quan" ở đây cũng phải có hai dòng. Ô này được `rbac_repo.O_MAC_DINH`
   // cấp sẵn cho vai MỚI, nhưng cấp sẵn ≠ không được xem: quản trị vẫn cần thấy vai nào đang có.
   "di_muon", "yeu_cau_chinh_cong",
+  // "Đơn mua hàng" của Kế toán (26/12/2026): màn đã gỡ, không route nào còn hỏi ô này để mở việc.
+  "ke_toan",
   // `dashboard` (Trang chủ) — 05/10/2026 chủ bỏ hẳn mục menu; mở app vào thẳng "Hồ sơ của tôi".
   "dashboard",
 ]);

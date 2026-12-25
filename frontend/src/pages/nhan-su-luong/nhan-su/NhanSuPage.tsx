@@ -77,7 +77,7 @@ export function NhanSuPage({ navigate, openDonId, navSeq }: {
   const tenNhom = useTenNhomNhanSu();
   const can = useCan();
   const canCreate = can("nhan_su", "create");
-  const canApprove = can("nhan_su", "approve");
+  const xemYeuCau = can("nhan_su", "read");
   const canSalary = can("nhan_su", "edit_salary"); // có quyền khai lương → hiện bước "Lương" khi thêm NV
   // Ô "Xuất Excel danh sách". Trước 11/08/2026 nút render TRẦN, không hỏi quyền gì — nên ô đó
   // trong ma trận chưa bao giờ có tác dụng. Máy chủ cũng đã siết sang `nhan_su:export`.
@@ -131,12 +131,12 @@ export function NhanSuPage({ navigate, openDonId, navSeq }: {
   const [reqCount, setReqCount] = useState(0);
 
   const loadReqs = useCallback(() => {
-    if (!token || !canApprove) return;
+    if (!token || !xemYeuCau) return;
     api.employees
       .updateRequests(token, "pending")
       .then((r) => setReqCount(r.items.length))
       .catch(() => setReqCount(0));
-  }, [token, canApprove]);
+  }, [token, xemYeuCau]);
   useEffect(() => {
     loadReqs();
     window.addEventListener(SU_KIEN_HOP_THU, loadReqs);
@@ -247,7 +247,7 @@ export function NhanSuPage({ navigate, openDonId, navSeq }: {
           {/* Vai PHỤ → ghost. Cùng hệ `.btn` với nút cam bên cạnh nên hai nút bằng chiều cao;
               trước đây nút này cao 40px (`ns-btn-secondary`) còn nút kia 40px tự chế — đổi một
               cái sang `.btn` mà giữ cái kia là lệch hàng ngay. */}
-          {canApprove && (
+          {xemYeuCau && (
             <Button
               type="button"
               variant="ghost"
