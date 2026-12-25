@@ -74,6 +74,8 @@ class LoaiDuyet:
     truong: tuple[TruongDuyet, ...] = ()
     truong_tien: str | None = None
     tra_ve_nguoi_lap: bool = False
+    #: Luồng từ chối tới hết thì chứng từ ra sao, nói đúng việc `khi_tu_choi` làm: (nhãn ngắn, câu đầy đủ).
+    ket_tu_choi: tuple[str, str] = ("Chứng từ bị từ chối", "chứng từ bị từ chối")
     tat_ca_hoac_khong: bool = False
     #: Cột của `dong()`.
     cot_dong: tuple[CotDong, ...] = ()

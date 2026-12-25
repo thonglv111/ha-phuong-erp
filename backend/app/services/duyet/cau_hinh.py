@@ -64,6 +64,9 @@ def _tom_tat_luong(do_: Mapping, loai: LoaiDuyet) -> dict:
     return ra
 
 
+TEN_PHAN_HE = {"ban_hang": "Bán hàng", "mua_hang": "Mua hàng", "nhan_su": "Nhân sự"}
+
+
 def danh_sach_loai(db: Session) -> list[dict]:
     """Số câu đọc không đổi theo số loại: một câu lấy mọi luồng, tổ chức đọc một lần."""
     repo = DuyetRepository(db)
@@ -71,7 +74,8 @@ def danh_sach_loai(db: Session) -> list[dict]:
     vai = _vai(repo, ToChuc(repo, bay_gio())) if luong else {}
     ra = []
     for loai in sorted(loai_dang_bat().values(), key=lambda x: (x.phan_he, x.ten)):
-        dong = {"type": loai.khoa, "title": loai.ten, "subsystem": loai.phan_he, "flow": None}
+        dong = {"type": loai.khoa, "title": loai.ten, "subsystem": TEN_PHAN_HE.get(loai.phan_he, loai.phan_he), "flow": None,
+                "onEnd": {"short": loai.ket_tu_choi[0], "sentence": loai.ket_tu_choi[1]}}
         co, ban = luong.get(loai.khoa, (None, None))
         if ban is not None:
             loi = so_do.kiem_so_do(ban.so_do, loai.cac_truong(), vai)

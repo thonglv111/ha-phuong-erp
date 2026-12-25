@@ -52,6 +52,7 @@ class BaoGia(LoaiDuyet):
     khoa = "bao_gia"
     ten = "Báo giá"
     phan_he = "ban_hang"
+    ket_tu_choi = ("Khóa báo giá", "báo giá bị khóa, người lập tạo phiên bản mới để sửa")
     truong_tien = "tong"
     truong = (
         TruongDuyet("tong", "Tổng tiền", "decimal", tien=True),

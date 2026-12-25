@@ -60,10 +60,13 @@ export const TRONG: Record<TabHopThu, { title: string; sub: string }> = {
   done: { title: "Chưa xử lý việc nào", sub: "Việc bạn đã quyết sẽ hiện ở đây." },
 };
 
+/** Khoá chỗ ngắt dòng ở dấu gạch nối (U+2060): số chứng từ đứng liền một dòng trong lời nhắc nổi hẹp. */
+export const lienSo = (chu: string) => chu.replace(/-/g, "\u2060-\u2060");
+
 /** Lời nhắc nổi khi có việc duyệt mới: một chứng từ thì nói ai gửi cái gì, nhiều thì nói số. */
 export function cauViecMoi(so: number, d: Dong | null): string {
   if (so > 1) return `Có ${so} chứng từ mới chờ bạn duyệt`;
   if (d?.kind !== "task") return "Có chứng từ mới chờ bạn duyệt";
-  const ten = d.number ? `${d.typeTitle} ${d.number}` : d.typeTitle;
+  const ten = d.number ? `${d.typeTitle} ${lienSo(d.number)}` : d.typeTitle;
   return d.submitter ? `${d.submitter} gửi ${ten} chờ bạn duyệt` : `${ten} chờ bạn duyệt`;
 }

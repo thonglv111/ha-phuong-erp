@@ -18,6 +18,8 @@ export interface FlowRow {
   type: string;
   title: string;
   subsystem: string;
+  /** Luồng từ chối tới hết thì chứng từ ra sao, theo khai báo của loại. */
+  onEnd?: { short: string; sentence: string };
   processVersion?: number;
   flow: {
     active: boolean;

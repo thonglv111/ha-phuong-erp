@@ -58,6 +58,7 @@ def moc_gio(phut: int) -> str:
 
 class LoaiDonNhanSu(LoaiDuyet):
     phan_he = "nhan_su"
+    ket_tu_choi = ("Đơn bị từ chối", "đơn bị từ chối")
     model = None
     #: Chỉ loại xin hủy: giá trị cột `yeu_cau_huy.loai`.
     loai_yc: str | None = None
@@ -204,6 +205,7 @@ class LoaiXinHuy(LoaiDonNhanSu):
 
     nhat_ky = ""
     dich = ""
+    ket_tu_choi = ("Giữ nguyên đơn", "đơn gốc được giữ nguyên")
     #: Model của đơn gốc.
     model_goc = None
 

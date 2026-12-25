@@ -16,20 +16,20 @@ import { phatToast } from "../../../lib/toastNoi";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { EmptyState } from "../../../components/EmptyState";
 import {
-  checkFlow, copyOfStep, insertCondition, insertParallel, insertStep, removeNode, routeOf, stepCount,
+  checkFlow, copyOfStep, insertCondition, insertParallel, insertStep, removeNode, stepCount,
   type FlowGraph, type FlowIssue, type Place, type StepNode, type WithinUnit,
 } from "../../../lib/so-do-duyet/index.ts";
 import { CongTac, DaiTab, IconPhanHe, ngayNgan, useTai } from "../chung";
 import type { MucLuong } from "../QuyTrinhDuyetPage";
 import { BangCauHinh, type NguCanh, type TabBang } from "./BangCauHinh";
-import { DICH_TU_CHOI, laDanhMuc, taoMoTa, type TenGoi } from "./chu";
+import { dichTuChoi, dienTenBuoc, laDanhMuc, taoMoTa, type TenGoi } from "./chu";
 import { LuongTrong } from "./LuongTrong";
 import { MenuNoi, MucMenu } from "./Menu";
 import { SoDo } from "./SoDo";
-import { cacChoSua, soBuoc, themBuocTrong, thieuGiaTri, useLichSu } from "./sua";
+import { cacChoSua, soBuoc, soChoSua, themBuocTrong, thieuGiaTri, useLichSu } from "./sua";
 import { MenuTuChoi } from "./MenuTuChoi";
 import { NhatKy } from "./NhatKy";
-import { Thu, THU_TRONG, useThu, type TrangThu } from "./Thu";
+import { duongDaTraLoi, Thu, THU_TRONG, useThu, type TrangThu } from "./Thu";
 import { TrangThai } from "./TrangThai";
 import "./luong.css";
 
@@ -160,7 +160,7 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
     danhMuc: (field, id) => tenMuc[`${field}:${id}`] ?? "…",
   }), [tenNguoi, tenMuc, du, flow]);
   const nhoNguoi = useCallback((id: string, name: string) => setTenNguoi((c) => ({ ...c, [id]: name })), []);
-  const moTa = useMemo(() => taoMoTa(graph, du.truong, ten, du.giu), [graph, du, ten]);
+  const moTa = useMemo(() => taoMoTa(graph, du.truong, ten, du.giu, du.loai?.onEnd), [graph, du, ten]);
   const issues = useMemo<readonly FlowIssue[]>(() => {
     if (!daVe) return [];
     const fields = Object.fromEntries(du.truong.map((t) =>
@@ -224,13 +224,9 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
     return false;
   }, [du]);
   const thuMo = dangThu && muc === "so-do" && daVe;
-  const dap = useThu(token, loai, graph, thu, thuMo);
-  const route = thuMo ? dap.kq?.route : undefined;
-  const duong = useMemo(() => {
-    if (route) return new Set(route.nodes);
-    if (!thuMo) return undefined;
-    try { return new Set(routeOf(graph, thu.record, within).route.nodes); } catch { return undefined; }
-  }, [route, thuMo, graph, thu.record, within]);
+  const dap = useThu(token, loai, dienTenBuoc(graph, moTa), thu, thuMo);
+  const route = thuMo && !dap.cu ? dap.kq?.route : undefined;
+  const duong = useMemo(() => duongDaTraLoi(thuMo, dap), [thuMo, dap.cu, dap.kq]); // eslint-disable-line react-hooks/exhaustive-deps
   // Danh sách dọc trên điện thoại: cuộn tới nhánh chứng từ thử đi vào.
   useEffect(() => {
     khung.current?.querySelector(".qtl__ds .qtl__nhanh.is-di")?.scrollIntoView({ block: "start" });
@@ -240,23 +236,13 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
     return n?.kind === "step" ? moTa.buoc(n, soBuoc(graph).get(id) ?? 0).title : "đã bỏ";
   };
 
-  // Máy chủ bắt bước phải có tên; để trống thì gửi đúng tên đang hiện trên thẻ.
-  const datTen = (g: typeof graph) => {
-    const so = soBuoc(g);
-    return {
-      ...g,
-      nodes: g.nodes.map((n) => (n.kind === "step" && !n.title.trim()
-        ? { ...n, title: moTa.buoc(n, so.get(n.id) ?? 0).title.slice(0, 200) } : n)),
-    };
-  };
-
   const luu = async () => {
     if (!doi || chan || dangLuu) return;
     setDangLuu(true);
     setLoiLuu(null);
     try {
       const kq = await duyetApi.saveFlow(token, loai, {
-        ...(doiSoDo ? { definition: datTen(graph) } : {}),
+        ...(doiSoDo ? { definition: dienTenBuoc(graph, moTa) } : {}),
         ...(bat !== flow.active ? { active: bat } : {}),
         expectedVersion: flow.version,
       });
@@ -331,7 +317,7 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
   const tenLoai = du.loai?.title ?? "Luồng duyệt";
   const ghiChu = !bat ? "Chưa cần duyệt" : flow.version > 0 ? `Bản ${flow.version}` : "";
   const nodeTc = menuTc ? graph.nodes.find((n) => n.id === menuTc.id) : undefined;
-  const nc: NguCanh = { token, loai, truong: du.truong, giu: du.giu, phong: du.phong, ten, nhoNguoi, nhoMuc, chiXem };
+  const nc: NguCanh = { token, loai, truong: du.truong, giu: du.giu, phong: du.phong, ten, nhoNguoi, nhoMuc, chiXem, ket: du.loai?.onEnd };
   const NutTrangThai = soLoi ? AlertCircle : soLuuY ? Info : CheckCircle2;
 
   return (
@@ -414,7 +400,7 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
               : !doi ? <span className="qtl__phu">Luồng có {stepCount(graph)} bước, chưa có thay đổi</span>
                 : (
                   <>
-                    Đã sửa {Math.max(suaSet.size, 1)} chỗ.{" "}
+                    Đã sửa {Math.max(soChoSua(flow.graph, graph), 1)} chỗ.{" "}
                     {soLoi ? <span className="is-loi">Còn {soLoi} lỗi.</span> : <span className="qtl__phu">Chứng từ đã gửi vẫn đi luồng cũ.</span>}
                   </>
                 )}
@@ -444,7 +430,7 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
         </MenuNoi>
       )}
       {menuTc && nodeTc?.kind === "step" && (
-        <MenuTuChoi neo={menuTc.neo} graph={graph} node={nodeTc} moTa={moTa} dich={DICH_TU_CHOI}
+        <MenuTuChoi neo={menuTc.neo} graph={graph} node={nodeTc} moTa={moTa} dich={dichTuChoi(moTa.ket)}
           ten={nodeTc.title || moTa.buoc(nodeTc, soBuoc(graph).get(nodeTc.id) ?? 0).title}
           sua={sua} onDong={() => setMenuTc(null)} />
       )}

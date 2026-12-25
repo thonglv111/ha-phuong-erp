@@ -13,12 +13,12 @@ import {
   type ReturnTarget, type StepNode,
 } from "../../../lib/so-do-duyet/index.ts";
 import { CongTac, DaiTab, ngayNgan } from "../chung";
-import { DICH_TU_CHOI, giaiThichCachDuyet, homNay, laNgay, laSo, tenNhanh, type MoTa, type TenGoi } from "./chu";
+import { dichTuChoi, giaiThichCachDuyet, type KetTuChoi, homNay, laNgay, laSo, tenNhanh, type MoTa, type TenGoi } from "./chu";
 import { DieuKien, OTien } from "./DieuKien";
 import { MenuNoi, MucMenu } from "./Menu";
 import { NguonDuyet } from "./NguonDuyet";
 import { OSo } from "./OSo";
-import { loiTai, sangMoc, soBuoc } from "./sua";
+import { loiDauBang, loiTai, sangMoc, soBuoc } from "./sua";
 
 export interface NguCanh {
   token: string;
@@ -31,6 +31,7 @@ export interface NguCanh {
   nhoNguoi: (id: string, name: string) => void;
   nhoMuc: (field: string, id: string, name: string) => void;
   chiXem: boolean;
+  ket?: KetTuChoi;
 }
 
 export type TabBang = "ai" | "tu-choi" | "nhanh" | "khac";
@@ -139,9 +140,9 @@ export function BangCauHinh(p: BangProps) {
           )}
         </MenuNoi>
       )}
-      {loi.length > 0 && (
+      {loiDauBang(loi).length > 0 && (
         <ul className="qtl__ds-loi">
-          {loi.map((i, o) => <li key={o} className={i.level === "error" ? "is-loi" : "is-luu-y"}>{p.moTa.cauLoi(i)}</li>)}
+          {loiDauBang(loi).map((i, o) => <li key={o} className={i.level === "error" ? "is-loi" : "is-luu-y"}>{p.moTa.cauLoi(i)}</li>)}
         </ul>
       )}
       {node.kind === "step" ? <BangBuoc {...p} node={node} />
@@ -264,8 +265,8 @@ function TuChoi({ graph, node, nc, moTa, sua }: BangProps & { node: StepNode }) 
     <>
       <TruongBang nhan="Từ chối thì chuyển về">
         <Select portal disabled={nc.chiXem} ariaLabel="Từ chối thì chuyển về" value={node.returnTo}
-          options={(Object.keys(DICH_TU_CHOI) as ReturnTarget[]).filter((k) => k !== "step" || tren.length > 0)
-            .map((k) => ({ value: k, label: DICH_TU_CHOI[k] }))}
+          options={(Object.keys(dichTuChoi()) as ReturnTarget[]).filter((k) => k !== "step" || tren.length > 0)
+            .map((k) => ({ value: k, label: dichTuChoi(nc.ket)[k] }))}
           onChange={(k) => dat(k, k === "step" ? node.returnStep ?? tren.at(-1) : undefined)} />
       </TruongBang>
       {node.returnTo === "step" && (

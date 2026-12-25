@@ -140,7 +140,7 @@ import { useTheHoaBang } from "./luoiThe";
 import { GoiYBang } from "./LuoiDs";
 import { coQuyenBanTo, khoaBanTo } from "./appShellRealtime";
 import { nhacHopThu, useDemHopThu } from "../lib/demHopThu";
-import { cauViecMoi } from "../pages/hop-thu/chu";
+import { cauViecMoi, lienSo } from "../pages/hop-thu/chu";
 import type { Dong } from "../api/hopThu";
 import { moHopThu } from "../lib/moHopThu";
 import { hopThuApi } from "../api/hopThu";
@@ -1230,7 +1230,7 @@ export function AppShell() {
     if (them > 0) baoMoi((d) => cauViecMoi(them, d), "todo");
     else if (coTinDuyet.current && moi.total - moi.pending > truoc.total - truoc.pending
       && Date.now() - lucNhacKetQua.current > 5000) {
-      baoMoi((d) => d?.title ?? "Bạn có tin mới trong Hộp thư", "unread");
+      baoMoi((d) => (d ? lienSo(d.title) : "Bạn có tin mới trong Hộp thư"), "unread");
     }
     coTinDuyet.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps

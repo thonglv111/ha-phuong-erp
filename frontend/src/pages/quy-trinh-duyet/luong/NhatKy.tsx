@@ -175,7 +175,7 @@ function CauThayDoi({ c, nc, version, graph }: { c: FlowChange; nc: NguCanh; ver
   const tai = useTai<VersionDetail>(!graph && canSoDo(c) ? `ban:${nc.loai}:${can}` : null,
     () => duyetApi.version(nc.token, nc.loai, can));
   const ke = keTheoNhanh(c, graph ?? tai.data?.graph, nc.truong, nc.ten);
-  if (!ke) return <>{cauThayDoi(c, nc.truong)}</>;
+  if (!ke) return <>{cauThayDoi(c, nc.truong, nc.ket)}</>;
   return (
     <>
       {ke.dau}
@@ -287,7 +287,7 @@ function Ban({ nc, version, soVoi, onSo, onDong }: {
                 </div>
               )}
               <div ref={khung} className="qtl__ban-so">
-                <SoDo graph={graph!} issues={[]} moTa={taoMoTa(graph!, nc.truong, ten, nc.giu)} chon={chon}
+                <SoDo graph={graph!} issues={[]} moTa={taoMoTa(graph!, nc.truong, ten, nc.giu, nc.ket)} chon={chon}
                   sua={KHONG_SUA} dau={cap ? dauSo : undefined} tuChoiCua={null}
                   zoom={window.innerWidth >= 1024 ? 0.9 : 0.7} chiXem onChon={setChon} onRe={khong} />
               </div>

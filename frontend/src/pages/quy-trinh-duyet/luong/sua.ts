@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useReducer, useRef } from "react";
 
 import {
-  indexNodes, locate, type ConditionNode, type FlowGraph, type FlowIssue, type StepNode,
+  diffFlows, indexNodes, locate, type ConditionNode, type FlowGraph, type FlowIssue, type StepNode,
 } from "../../../lib/so-do-duyet/index.ts";
 
 interface LichSu {
@@ -87,6 +87,16 @@ export function cacChoSua(cu: FlowGraph, moi: FlowGraph): ReadonlySet<string> {
   for (const n of moi.nodes) if (truoc.get(n.id) !== JSON.stringify(n)) sua.add(n.id);
   for (const id of truoc.keys()) if (!moi.nodes.some((n) => n.id === id)) sua.add(`-${id}`);
   return sua;
+}
+
+/** Số chỗ đã sửa đúng như nhật ký kể: thêm một điều kiện là một chỗ, dù đổi ba nút. */
+export function soChoSua(cu: FlowGraph, moi: FlowGraph): number {
+  return diffFlows(cu, moi).length;
+}
+
+/** Ô giá trị còn trống đã báo ngay dưới nhánh, đầu bảng không nhắc lại. */
+export function loiDauBang(loi: readonly FlowIssue[]): readonly FlowIssue[] {
+  return loi.filter((i) => !i.params?.empty);
 }
 
 /** Lỗi và lưu ý của một nút, lỗi đứng trước. */

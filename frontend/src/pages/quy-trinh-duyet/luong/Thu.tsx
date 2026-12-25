@@ -12,7 +12,7 @@ import {
 } from "../../../lib/so-do-duyet/index.ts";
 import { useTai } from "../chung";
 import type { NguCanh } from "./BangCauHinh";
-import { cauDieuKien, giaTriChu, laDanhMuc, laNgay, laSo, tenNhanh, tenTruong } from "./chu";
+import { cauDieuKien, giaTriChu, KET_MAC_DINH, laDanhMuc, laNgay, laSo, tenNhanh, tenTruong } from "./chu";
 import { ChonDanhMuc, OTien } from "./DieuKien";
 import { ChonNhieuNguoi } from "./NguonDuyet";
 import { OSo } from "./OSo";
@@ -107,6 +107,11 @@ export function useThu(token: string, loai: string, graph: FlowGraph, state: Tra
     return () => { song = false; window.clearTimeout(hen); };
   }, [hoi, mo]); // eslint-disable-line react-hooks/exhaustive-deps -- `hoi` đại diện cho sơ đồ và giá trị
   return { cu: dap.hoi !== hoi, kq: dap.kq, loi: dap.loi };
+}
+
+/** Đường được tô: chỉ khi máy chủ đã trả lời cho đúng bản đang sửa. */
+export function duongDaTraLoi(mo: boolean, dap: DapThu): ReadonlySet<string> | undefined {
+  return mo && !dap.cu && dap.kq ? new Set(dap.kq.route.nodes) : undefined;
 }
 
 export function Thu({ graph, nc, dap, within, tenBuocCua, state, onDoi, onDong }: {
@@ -236,7 +241,7 @@ export function Thu({ graph, nc, dap, within, tenBuocCua, state, onDoi, onDong }
           {kq?.rejected && (
             <p className="qtl__loi-o">
               {kq.rejected.target === "submitter" || kq.rejected.target === "start" ? "Từ chối ở đây thì chứng từ về người lập."
-                : kq.rejected.target === "end" ? "Từ chối ở đây thì chứng từ bị hủy."
+                : kq.rejected.target === "end" ? `Từ chối ở đây thì ${(nc.ket ?? KET_MAC_DINH).sentence}.`
                   : kq.rejected.target === "choose" ? "Từ chối ở đây thì người từ chối chọn bước quay về."
                     : `Từ chối ở đây thì quay về bước ${tenBuocCua(kq.rejected.target)}.`}
               {kq.rejected.target === "end" ? "" : kq.rejected.resubmit === "restart" ? " Gửi lại thì duyệt từ đầu." : " Gửi lại thì duyệt tiếp từ bước đó."}

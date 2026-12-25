@@ -323,7 +323,7 @@ export function SoDo(props: SoDoProps) {
         <span className="qtl__ds-moc"><Send size={14} aria-hidden="true" />Người lập gửi duyệt</span>
         {chuoi("start", undefined, { from: "start" })}
         <span className="qtl__ds-moc"><CheckCircle2 size={14} aria-hidden="true" />Đã duyệt<ArrowRight size={14} aria-hidden="true" />Xong</span>
-        <span className="qtl__ds-moc"><XCircle size={14} aria-hidden="true" />Bị từ chối thì chứng từ hủy</span>
+        <span className="qtl__ds-moc"><XCircle size={14} aria-hidden="true" />Bị từ chối thì {moTa.ket.sentence}</span>
       </div>
     );
   }
@@ -381,7 +381,7 @@ export function SoDo(props: SoDoProps) {
                   </div>
                   <div className="qtl__bi-tu-choi" style={{ left: x + BI_TU_CHOI_O, top: n.y, width: BI_TU_CHOI_RONG }}>
                     <span><XCircle size={14} aria-hidden="true" />Bị từ chối</span>
-                    <span>Chứng từ hủy</span>
+                    <span>{moTa.ket.short}</span>
                   </div>
                 </div>
               );

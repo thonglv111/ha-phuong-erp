@@ -54,6 +54,6 @@ it("trừ ngay, hoàn tác cộng lại, máy chủ lỗi cộng lại, được
 
 it("lời nhắc nổi nói rõ chứng từ và người gửi, nhiều cái thì nói số", () => {
   const d = { kind: "task", typeTitle: "Đơn mua hàng", number: "DMH-1", submitter: "Hùng" } as unknown as Dong;
-  expect(cauViecMoi(1, d)).toBe("Hùng gửi Đơn mua hàng DMH-1 chờ bạn duyệt");
+  expect(cauViecMoi(1, d)).toBe("Hùng gửi Đơn mua hàng DMH\u2060-\u20601 chờ bạn duyệt");
   expect(cauViecMoi(3, d)).toBe("Có 3 chứng từ mới chờ bạn duyệt");
 });

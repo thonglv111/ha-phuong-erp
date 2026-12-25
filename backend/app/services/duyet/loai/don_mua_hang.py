@@ -93,6 +93,7 @@ class DonMuaHang(LoaiDuyet):
     khoa = "don_mua_hang"
     ten = "Đơn mua hàng"
     phan_he = "mua_hang"
+    ket_tu_choi = ("Trả lại để sửa", "đơn mua được trả lại người lập để sửa rồi gửi lại")
     truong_tien = "tong"
     truong = (
         TruongDuyet("tong", "Tổng tiền", "decimal", tien=True),
