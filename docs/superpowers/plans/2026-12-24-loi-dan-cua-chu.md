@@ -24,9 +24,9 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | | Tự bấm 26/12: Báo giá và Đơn mua hàng (bật duyệt trên màn) gửi, trả lại, gửi lại, duyệt đều đạt; còn sửa chỗ bấm mã đơn mua ở Công việc chưa mở ngăn, cả hai bản |
 | 9 | Bỏ màn Đơn mua hàng ở phân hệ Kế toán | D | | Tự bấm 26/12: thanh bên Kế toán không còn mục này |
 | 10 | Nghỉ phép, xin hủy phép, tăng ca, đi muộn về sớm, chỉnh công, máy chấm công, hồ sơ, tạm ứng nối vào quy trình duyệt | E, F | Tự bấm 25/12 và 26/12: tạm ứng, lương đợt 1, tăng ca, xin hủy tăng ca, đi muộn về sớm, nghỉ phép, xin hủy phép, cập nhật hồ sơ, máy chấm công, chỉnh công đều đạt | |
-| 11 | Phiếu giao hàng là module riêng, gộp nhiều đơn cùng khách | G | | |
-| 12 | Lập hóa đơn từ phiếu giao hàng | G | | |
-| 13 | In từ phiếu giao hàng, chọn một trong hai mẫu | G | | |
+| 11 | Phiếu giao hàng là module riêng, gộp nhiều đơn cùng khách | G | Tự bấm tới 26/12: lập phiếu gộp hai đơn, lập từ đơn bán, kho xuất, khách trả, hủy đều đạt; còn nối quy trình duyệt | |
+| 12 | Lập hóa đơn từ phiếu giao hàng | G | Tự bấm 26/12: đạt, phần khách trả đang chờ kho nhập không lập được hóa đơn | |
+| 13 | In từ phiếu giao hàng, chọn một trong hai mẫu | G | Tự bấm và in thử hai mẫu 26/12: đạt | |
 | 14 | Trợ lý bấm Xuất hàng bằng ô quyền riêng; Kinh doanh chỉ thao tác đơn nháp | G, H | | |
 | 15 | In Hà Phương không cho tồn kho âm | G, H | | Tự bấm 26/12: đơn thương mại xuất quá tồn bị chặn; còn đơn sản xuất, hai người xuất cùng lúc |
 | 16 | Giao diện dễ dùng, dễ hiểu, sát qt-mold, module đặt đúng chỗ trên thanh bên | mọi gói | | |
