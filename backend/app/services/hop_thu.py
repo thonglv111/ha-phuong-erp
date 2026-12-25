@@ -373,10 +373,10 @@ def _chung_tu(db: Session, user, luot) -> dict | None:
     }
 
 
-def xem_truoc_duyet(db: Session, user, ids: list[str]) -> list[dict]:
+def xem_truoc_duyet(db: Session, user, ids: list[str]) -> dict:
     """Việc nào KHÔNG duyệt nhanh được (một lượt không gửi kèm ý kiến hay ô điền) và vì sao, để nói trước khi
-    bấm chứ không phải sau 5 giây."""
-    vuong = []
+    bấm chứ không phải sau 5 giây. `warnings`: duyệt được, nhưng sẽ ghi một điều người bấm phải biết trước."""
+    vuong, canh_bao = [], []
     for chu in ids[:100]:
         tim = _viec_dang_giu(db, user, chu)
         if tim is None:
@@ -392,9 +392,13 @@ def xem_truoc_duyet(db: Session, user, ids: list[str]) -> list[dict]:
         elif b["requireComment"]:
             ly_do = "Bước này bắt ghi ý kiến."
         else:
-            o = [i["label"] for i in loai.o_nhap(db, obj) if i.get("required")]
+            da_nhap = x.anh_chup.get("nhap") or {}
+            o = [i["label"] for i in loai.o_nhap(db, obj)
+                 if i.get("required") and da_nhap.get(i["key"], i.get("value")) in (None, "")]
             if o:
                 ly_do = "Phải điền " + ", ".join(o) + "."
         if ly_do:
             vuong.append({"taskId": chu, "number": x.so, "typeTitle": loai.ten, "reason": ly_do})
-    return vuong
+        elif (nhac := getattr(loai, "canh_bao_duyet_nhanh", lambda *_: None)(db, obj, x.anh_chup.get("nhap") or {})):
+            canh_bao.append({"taskId": chu, "label": nhac})
+    return {"blocked": vuong, "warnings": canh_bao}

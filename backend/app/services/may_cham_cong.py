@@ -24,7 +24,6 @@ from ..models.attendance import (
 from ..phan_he import APP_DIEN_THOAI, tat
 from .app_cham_cong import ThongTinApp, la_ua_dien_thoai, phien_ban_nho_hon
 from ..repositories.rbac_repo import RoleRepository
-from .duyet import dang_ky
 from .duyet import may as duyet_may
 from .duyet import thong_bao as duyet_tin
 from .duyet.dang_ky import LoiDuyet
@@ -426,7 +425,8 @@ class MayChamCong:
                 don_duyet.gui(self.repo.db, "may_cham_cong", dev.id, actor=user)
         except LoiDuyet as e:
             db = self.repo.db
-            ma = duyet_tin.ma_tin(dang_ky.lay("may_cham_cong"), f"MCC{dev.id}")
+            nv = self.employees.get_by_id(dev.employee_id)
+            ma = f"máy của {nv.full_name} ({dev.ten_may})"[:64]  # người đọc không hiểu mã MCC
             duyet_tin.ghi(db, [duyet_tin.tin(duyet_tin.THIEU_NGUOI, u, user.id, ma)
                                for u in RoleRepository(db).user_ids_co_o("quy_trinh_duyet", "can_update")])
             return e.message
@@ -476,17 +476,33 @@ class MayChamCong:
             o = self.out(d, e, phong=phong, ten_nguoi_duyet=ten_duyet)
             # Chỉ có nghĩa ở dòng chờ duyệt: "đổi máy" khi người đó đang có máy khác.
             o["may_dang_dung_cu"] = dang_theo_nv[e.id] if d.trang_thai == DEV_CHO_DUYET else None
+            khoa = (d.van_tay, e.id, d.loai, d.ma_thiet_bi if d.loai == LOAI_APP else None)
             if d.trang_thai in (DEV_CHO_DUYET, DEV_DANG_DUNG) and d.van_tay:  # luật N
-                khoa = (d.van_tay, e.id, d.loai, d.ma_thiet_bi if d.loai == LOAI_APP else None)
                 if khoa not in trung_theo:
-                    # Hai máy app khác mã điện thoại chắc chắn là hai điện thoại: không báo trùng.
-                    kia = [(m, n) for m, n in self.repo.may_trung_van_tay(d.van_tay, tru_employee_id=e.id)
-                           if not (d.loai == LOAI_APP and m.loai == LOAI_APP
-                                   and m.ma_thiet_bi != d.ma_thiet_bi)]
-                    trung_theo[khoa] = kia[0][1].full_name if kia else None
+                    trung_theo[khoa] = self.trung_voi(d)
                 o["trung_voi"] = trung_theo[khoa]
             items.append(o)
         return items, total, dem
+
+    def trung_voi(self, d) -> str | None:
+        """Tên người khác có máy cùng vân tay. Hai máy app khác mã điện thoại chắc chắn là hai điện
+        thoại: không báo trùng."""
+        kia = [(m, n) for m, n in self.repo.may_trung_van_tay(d.van_tay, tru_employee_id=d.employee_id)
+               if not (d.loai == LOAI_APP and m.loai == LOAI_APP and m.ma_thiet_bi != d.ma_thiet_bi)]
+        return kia[0][1].full_name if kia else None
+
+    def mot(self, device_id: int) -> dict | None:
+        """Một máy cho ngăn chi tiết; quyền xem do router gác."""
+        dev = self.repo.get_device(device_id)
+        if dev is None:
+            return None
+        o = self.ket_qua(dev, self.employees.get_by_id(dev.employee_id))
+        if dev.trang_thai == DEV_CHO_DUYET:
+            dang = self.repo.devices_of_employee(dev.employee_id, DEV_DANG_DUNG)
+            o["may_dang_dung_cu"] = dang[0].ten_may if dang else None
+        if dev.trang_thai in (DEV_CHO_DUYET, DEV_DANG_DUNG) and dev.van_tay:
+            o["trung_voi"] = self.trung_voi(dev)
+        return o
 
     def dem_cho_duyet(self, *, scope, actor) -> int:
         return self.repo.count_devices_cho_duyet(employee_ids=self.svc._allowed_employee_ids(scope, actor))

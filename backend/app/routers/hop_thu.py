@@ -132,4 +132,4 @@ def chung_tu_da_gui(run_id: str, db: Db, user: CurrentUser) -> dict:
 
 @router.post("/xem-truoc-duyet")
 def xem_truoc_duyet(payload: XemTruocIn, db: Db, user: CurrentUser) -> dict:
-    return {"blocked": hop_thu.xem_truoc_duyet(db, user, payload.taskIds)}
+    return hop_thu.xem_truoc_duyet(db, user, payload.taskIds)

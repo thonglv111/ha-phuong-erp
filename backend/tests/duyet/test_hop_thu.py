@@ -138,7 +138,7 @@ def test_nguoi_khac_khong_thay(w):
     assert _dem(w, w.h_a)["total"] == 2 and all(d["unread"] for d in _xem(w, w.h_a)["items"])
     r = w.c.get(f"/api/hop-thu/viec/{viec['taskId']}/dong", headers=w.h_b)
     assert r.status_code == 404
-    assert _gui_len(w, w.h_b, "/xem-truoc-duyet", {"taskIds": [viec["taskId"]]}, 200) == {"blocked": []}
+    assert _gui_len(w, w.h_b, "/xem-truoc-duyet", {"taskIds": [viec["taskId"]]}, 200) == {"blocked": [], "warnings": []}
 
 
 def test_tin_khong_mang_so_tien(w):

@@ -352,7 +352,8 @@ def test_may_khong_co_nguoi_duyet_thi_bao_nguoi_gui_va_nguoi_sua_quy_trinh(clien
                                                        DuyetLuot.loai == "may_cham_cong"))) == []
         tin = list(db.scalars(select(ModuleNotification).where(
             ModuleNotification.event_type == "duyet_thieu_nguoi")))
-        assert [(t.recipient_user_id, t.source_code) for t in tin] == [(1, f"Máy chấm công MCC{dev.id}")]
+        assert [t.recipient_user_id for t in tin] == [1]
+        assert tin[0].source_code.startswith("máy của Thợ Không Ai (")
 
 
 def _hong(*_a, **_kw):
@@ -396,3 +397,34 @@ def test_dieu_kien_re_nhanh_chinh_cong_theo_phong_va_vao_hay_ra(client, nen):
         db.commit()
     ra, vao = _gui(client, nen, ngay=_ngay(), loai="out"), _gui(client, nen, ngay=_ngay(1), gio="08:00", loai="in")
     assert (_don(ra).status, _don(vao).status) == ("approved", "pending")
+
+
+def test_duyet_gop_bao_don_thieu_gio_va_don_se_ghi_nv_quen_cham(client, nen):
+    co, thieu = _gui(client, nen, ngay=_ngay()), _gui(client, nen, ngay=_ngay(1), gio=None)
+    viec = [str(_viec("chinh_cong", co)), str(_viec("chinh_cong", thieu))]
+    r = client.post("/api/hop-thu/xem-truoc-duyet", json={"taskIds": viec}, headers=_h(nen["admin"]))
+    assert r.status_code == 200, r.text
+    assert [v["taskId"] for v in r.json()["blocked"]] == [viec[1]]
+    assert r.json()["warnings"] == [{"taskId": viec[0], "label": "NV quên chấm"}]
+    client.post("/api/duyet/tasks/bulk", json={"taskIds": viec[:1], "decision": "approve"}, headers=_h(nen["admin"]))
+    assert (_don(co).status, _don(co).fault_party) == ("approved", "nv_quen")
+
+
+def test_nguoi_giu_viec_doc_duoc_mot_yeu_cau_nguoi_ngoai_thi_khong(client, nen):
+    did = _gui(client, nen, ngay=_ngay())
+    assert client.get(f"/api/attendance/adjust-requests/{did}", headers=_h(nen["admin"])).json()["id"] == did
+    assert client.get("/api/attendance/adjust-requests/999999", headers=_h(nen["admin"])).status_code == 404
+
+
+def test_tin_thieu_nguoi_duyet_bam_mo_quy_trinh_o_chuong_va_hop_thu(client):
+    admin = _setup_cham(client)
+    _emp, tok, _ck, _cu = _chu_hop_le(client, admin, "cc-chuong", "Thợ Bấm Chuông")
+    with SessionLocal() as db:
+        dat_luong(db, "may_cham_cong", [{"kind": "role", "role": "999999"}])
+        db.commit()
+    assert _cham(client, tok, cookie="ma-khac").status_code == 200
+    dich = {"quyTrinhLoai": "may_cham_cong"}
+    chuong = client.get("/api/module-notifications/chuong", headers=_h(admin)).json()["dong"]
+    assert [d["dich"]["params"] for d in chuong if d["cau"].startswith("Chưa có người duyệt")] == [dich]
+    hop = client.get("/api/hop-thu", headers=_h(admin)).json()["items"]
+    assert [d["target"]["params"] for d in hop if d["title"].startswith("Chưa có người duyệt")] == [dich]

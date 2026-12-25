@@ -96,6 +96,7 @@ from ..schemas.attendance import (
     WorkShiftOut,
     WorkShiftsOut,
 )
+from ..services.duyet.loai._don_nhan_su import duoc_xem
 from ..services.bang_cong_excel import MEDIA_XLSX, loc_nhan_vien, xuat_bang_cong
 from ..services.rbac_service import AuthorizationService
 from ..services.app_cham_cong import MIME_APK, doc_thong_tin_app, doc_van_tay_header
@@ -1166,6 +1167,15 @@ def loc_adjust_requests(
             svc.lua_chon_requests(truong, scope=_scope_for(authz, user), actor=user)]
 
 
+@router.get("/adjust-requests/{request_id:int}", response_model=AdjustRequestOut)
+def get_adjust_request(request_id: int, svc: Service, user: SelfUser) -> AdjustRequestOut:
+    """Một yêu cầu cho ngăn chi tiết (mở từ Hộp thư, Công việc, hay bấm dòng): người giữ việc cũng xem được."""
+    r = svc.mot_request(request_id) if duoc_xem(svc.employees.db, user, "chinh_cong", request_id) else None
+    if r is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy yêu cầu.")
+    return AdjustRequestOut(**r)
+
+
 @router.post("/adjust-requests/{request_id}/approve", response_model=AdjustRequestOut)
 def approve_adjust_request(
     request_id: int,
@@ -1239,6 +1249,14 @@ def list_devices(
                                           trang_thai=trang_thai, q=q, page=page, size=size)
     return DevicesOut(items=[DeviceOut(**r) for r in items], total=total, page=page, size=size,
                       dem_theo_tab=dem)
+
+
+@router.get("/devices/{device_id:int}", response_model=DeviceOut)
+def get_device(device_id: int, svc: Service, user: SelfUser) -> DeviceOut:
+    r = svc.may.mot(device_id) if duoc_xem(svc.employees.db, user, "may_cham_cong", device_id) else None
+    if r is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy máy chấm công.")
+    return DeviceOut(**r)
 
 
 @router.post("/devices/{device_id}/approve", response_model=DeviceOut)

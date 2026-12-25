@@ -3707,6 +3707,16 @@ class AttendanceService:
             out.append(self._req_out(r, emp_name=emp.full_name if emp else None))
         return out, total, dem
 
+    def mot_request(self, request_id: int) -> dict | None:
+        """Một yêu cầu cho ngăn chi tiết; quyền xem do router gác."""
+        r = self.attendance.get_request(request_id)
+        if r is None:
+            return None
+        emp = self.employees.get_by_id(r.employee_id)
+        nd = self.employees.get_by_user_id(r.decided_by) if r.decided_by else None
+        return self._req_out(r, emp_name=emp.full_name if emp else None,
+                             decider_name=nd.full_name if nd else None)
+
     def lua_chon_requests(self, truong: str, *, scope, actor) -> list[dict]:
         return self.attendance.lua_chon_requests(
             truong, employee_ids=self._allowed_employee_ids(scope, actor))

@@ -155,6 +155,8 @@ def _dich(kenh: str, ma: str | None, tra_id: dict[tuple[str, str], int], loai: s
     """Đích bấm: màn của kênh (điều hướng dựng ở FE theo kênh), thêm tham số mở thẳng chứng từ khi
     máy chủ tra được id từ mã."""
     params: dict = {}
+    if loai == "duyet_thieu_nguoi":  # chỉ máy chấm công phát tin này; bấm vào là mở luồng của nó
+        return ChuongDich(kenh=kenh, params={"quyTrinhLoai": "may_cham_cong"})
     if kenh == KENH_VIEC and ma and (duoi := ma.rsplit("#", 1)[-1]).isdigit():
         params["workItem"] = int(duoi)
     if ma:
@@ -242,7 +244,8 @@ def liet_ke(db: Session, authz, user, *, now: datetime | None = None) -> ChuongO
     for n in nhom:
         dich = _dich(n.channel, n.source_code, tra_id, n.event_type)
         if n.channel == "duyet":
-            dich.params = {"tin": f"moi:{n.ma}"}
+            if n.event_type != "duyet_thieu_nguoi":  # tin này mở thẳng Quy trình duyệt
+                dich.params = {"tin": f"moi:{n.ma}"}
         dong.append(ChuongDong(
             khoa=f"moi:{n.ma}", nguon="moi", id=n.ma, ma_tin=[f"moi:{i}" for i in str(n.cac_ma).split(",")],
             so_lan=n.so_lan, cau=cau_cua(n.channel, n.event_type, n.source_code),

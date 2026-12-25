@@ -59,7 +59,10 @@ class MayMoi(LoaiDonNhanSu):
         if luc.tzinfo is None:
             luc = luc.replace(tzinfo=timezone.utc)
         dang = AttendanceRepository(db).devices_of_employee(obj.employee_id, DEV_DANG_DUNG)
-        return [("Máy mới", obj.ten_may),
+        from ...attendance_service import dich_vu_tren_phien
+        trung = dich_vu_tren_phien(db).may.trung_voi(obj) if obj.van_tay else None
+        return [("Lưu ý", f"Có thể cùng một điện thoại với máy chấm công của {trung}." if trung else ""),
+                ("Máy mới", obj.ten_may),
                 ("Cách chấm", "Trình duyệt" if obj.loai == LOAI_WEB else "App"),
                 ("Gửi lúc", f"{luc.astimezone(ZoneInfo('Asia/Ho_Chi_Minh')):%H:%M %d/%m/%Y}"),
                 ("Máy đang dùng", dang[-1].ten_may if dang else "Chưa có")]
