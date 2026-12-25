@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from .kho_giay import DON_VI_TO_KHO, chuan_kho, co_don_vi_goc, khoa_dong, khoa_ton_cua
-from .thong_bao_man import bao
+from .thong_bao_man import DUOI_CHI_CHAM, bao
 from ..models.document_sequence import (
     SEQ_DOC_TYPE_STOCK_REQUEST_IN,
     SEQ_DOC_TYPE_STOCK_REQUEST_OUT,
@@ -879,9 +879,9 @@ class StockRequestService:
             return
         if not req.nguoi_tao_id:
             return
-        # Chấm đỏ mục Kho của người tạo (phản hồi kho) — đi chung commit của chuông bên dưới.
+        # Chấm đỏ mục Kho của người tạo, CHỈ chấm: chuông và Hộp thư đã có dòng nói rõ kết quả bên dưới.
         bao(self.requests.db, kenh="kho", loai="kho_phan_hoi", actor_id=None,
-            nguoi_nhan=req.nguoi_tao_id, ma=req.ma, commit=False)
+            nguoi_nhan=req.nguoi_tao_id, ma=f"{req.ma}{DUOI_CHI_CHAM}", commit=False)
         NotificationRepository(self.requests.db).add(
             user_id=req.nguoi_tao_id, loai=loai,
             tieu_de=tieu_de, noi_dung=req.ma,

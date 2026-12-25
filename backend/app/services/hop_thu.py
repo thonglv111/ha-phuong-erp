@@ -30,6 +30,7 @@ from .duyet.chung import GIO_VN, bang_ten, bay_gio, iso, loai_dang_bat, utc
 from .duyet.dang_ky import LoaiDuyet, LoiDuyet
 from .duyet.luot_chay import canh_bao_truoc_duyet
 from .thong_bao_man import KENH_VIEC, dieu_kien_cua
+from .tin_mo_duoc import LocDich
 
 #: Giá trị lọc của nhãn "Việc được giao".
 LOC_VIEC = "viec_duoc_giao"
@@ -119,20 +120,20 @@ def liet_ke(db: Session, authz, user, *, tab: str = "all", loai: str | None = No
     nguoi = repo.ten_nguoi({x.nguoi_gui_id for _v, x in cac_viec}
                            | {d.nguoi_lam for _l, h, _m, d in trang if h == 1 and d.nguoi_lam})
 
-    items = []
+    items, loc = [], LocDich(db, authz, user)
     for gio, hang, _ma, d in trang:
         chung = {"at": iso(gio), "day": _ngay(gio)}
         if hang == 0:
             v, x = d
             items.append(chung | _dong_viec(v, x, bat, ban_ghi, nguoi, tin_kem.get(khoa_viec[v.id], []), luc))
         elif hang == 1:
-            dich = chuong._dich(d.channel, d.source_code, tra_id, d.event_type)
+            dich = loc(chuong._dich(d.channel, d.source_code, tra_id, d.event_type))
             items.append(chung | _dong_tin(
                 "moi", d, title=chuong.cau_cua(d.channel, d.event_type, d.source_code),
                 sub=nguoi.get(d.nguoi_lam), channel=d.channel, event=d.event_type,
                 target={"kenh": dich.kenh, "params": dich.params}))
         else:
-            dich = chuong.dich_cu(d.link_loai, d.link_id)
+            dich = loc(chuong.dich_cu(d.link_loai, d.link_id))
             items.append(chung | _dong_tin(
                 "cu", d, title=d.tieu_de, sub=d.noi_dung, channel=dich.kenh, event=None,
                 target={"kenh": dich.kenh, "params": dich.params}))
@@ -329,7 +330,7 @@ def mot_dong(db: Session, authz, user, *, viec: str | None = None, tin: str | No
     if n is None:
         return None
     tra_id = chuong._tra_id(db, [{"channel": n.channel, "source_code": n.source_code}])
-    dich = chuong._dich(n.channel, n.source_code, tra_id, n.event_type)
+    dich = LocDich(db, authz, user)(chuong._dich(n.channel, n.source_code, tra_id, n.event_type))
     gio = utc(n.created_at)
     d = SimpleNamespace(ma=n.id, cac_ma=str(n.id), so_lan=1, chua_doc=True)
     nguoi = repo.ten_nguoi({n.actor_user_id}) if n.actor_user_id else {}

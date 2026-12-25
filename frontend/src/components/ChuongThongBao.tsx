@@ -98,7 +98,7 @@ export function ChuongThongBao({ token, onMo }: Props) {
     setMo(false);
     // Tắt ngay trên màn: mọi dòng cùng kênh (hoặc đúng dòng cũ) thành đã xem; số lấy lại từ máy chủ.
     setDong((ds) => ds && ds.map((x) =>
-      (d.nguon === "cu" || d.dich.kenh === "duyet" ? x.khoa === d.khoa : x.nguon === "moi" && x.dich.kenh === d.dich.kenh)
+      (d.nguon === "cu" || d.dich.kenh === "duyet" || !d.dich.kenh ? x.khoa === d.khoa : x.nguon === "moi" && x.dich.kenh === d.dich.kenh)
         ? { ...x, chua_xem: false } : x));
     // Tin duyệt đọc riêng từng dòng (không tắt cả kênh) và mở đúng việc ở Hộp thư.
     if (d.dich.kenh === "duyet") {
@@ -111,9 +111,10 @@ export function ChuongThongBao({ token, onMo }: Props) {
       onMo("hop-thu");
       return;
     }
-    const xong = d.nguon === "cu"
-      ? hopThuApi.daDoc(token, d.ma_tin ?? [`cu:${d.id}`])
-      : d.dich.kenh ? goi.docKenh(token, d.dich.kenh) : Promise.resolve();
+    // Không có kênh = người này không mở được màn đích: đọc đúng dòng đó, không nhảy đi đâu.
+    const xong = d.nguon === "cu" || !d.dich.kenh
+      ? hopThuApi.daDoc(token, d.ma_tin ?? [`${d.nguon}:${d.id}`])
+      : goi.docKenh(token, d.dich.kenh);
     void xong.catch(() => {}).finally(nhacChuong);
     const nav = d.dich.kenh ? navCuaKenh(d.dich.kenh) : null;
     if (nav) onMo(nav, d.dich.params as NavParams);

@@ -1,5 +1,7 @@
 """Chuông mở đúng việc trong Hộp thư: nhắc hạn không làm một việc hiện hai lần, việc đã quyết vẫn mở được."""
 from app.db import SessionLocal
+from app.models.user import User
+from app.repositories.rbac_repo import RoleRepository
 from app.models.module_notification import ModuleNotification
 from test_hop_thu import _dem, _gui, _gui_len, _luong, _tin, _xem, w  # noqa: F401
 from test_may import LOAI
@@ -9,6 +11,17 @@ def _chuong(w, h) -> dict:
     r = w.c.get("/api/module-notifications/chuong", headers=h)
     assert r.status_code == 200, r.text
     return r.json()
+
+
+def _cho_xem(user_id: int, module: str) -> None:
+    """Tin chỉ kèm đích mở khi người đọc Xem được màn đó."""
+    db = SessionLocal()
+    try:
+        RoleRepository(db).set_permission(role_id=db.get(User, user_id).role_id, module_key=module,
+                                          can_read=True, scope="all")
+        db.commit()
+    finally:
+        db.close()
 
 
 def test_nhac_han_gop_vao_mot_dong_va_dan_toi_dung_viec(w):
@@ -76,6 +89,7 @@ def test_tin_ket_qua_luu_bang_ma_cu_van_doc_va_mo_duoc(w):
 
 
 def test_chuong_gop_tin_giong_nhau_nhu_hop_thu(w):
+    _cho_xem(w.a, "kho")
     for _ in range(3):
         _tin(w.a, loai="kho_moi", kenh="kho")
     _tin(w.a, loai="duyet_ket_qua_tra", ma="Chứng từ thử CT5")
@@ -103,6 +117,7 @@ def test_loc_viec_duoc_giao_chi_con_tin_ve_viec(w):
 
 
 def test_tin_mua_hang_noi_ro_viec_va_mo_dung_chung_tu(w):
+    _cho_xem(w.a, "thu_mua")
     _tin(w.a, loai="department_purchase_request_created", kenh="thu_mua", ma="YCMH-1")
     _tin(w.a, loai="purchase_delivery_created", kenh="ke_toan", ma="DMH-2")
 
