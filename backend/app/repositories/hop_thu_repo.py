@@ -334,6 +334,36 @@ class HopThuRepository:
         self.db.execute(chen(ThongBaoDaDoc).from_select(["user_id", "thong_bao_id"], chon)
                         .on_conflict_do_nothing())
 
+    # --- Xóa (ẩn với riêng người bấm) --------------------------------------------------------------
+
+    def thay_duoc(self, user_id: int, ids: list[int], dieu_kien: list[DieuKienKenh]) -> set[int]:
+        """Mã tin chuông người này được thấy, kể cả tin họ đã xóa (xóa lại lần nữa không phải lỗi)."""
+        return set(self.db.scalars(select(N.id).where(
+            N.id.in_(ids), ModuleNotificationRepository._dieu_kien_thay(user_id, dieu_kien, ke_ca_da_xoa=True))))
+
+    def tin_viec_dang_cho(self, user_id: int, ids: list[int], ten_loai: dict[str, str]) -> set[int]:
+        """Trong các mã này, tin nào thuộc một việc duyệt người này còn phải làm."""
+        if not ten_loai:
+            return set()
+        cua_viec = (select(khoa_tin_cua_viec(ten_loai)).select_from(DuyetViec)
+                    .join(DuyetLuot, DuyetLuot.id == DuyetViec.luot_id)
+                    .where(DuyetViec.nguoi_id == user_id, DuyetViec.trang_thai == "pending"))
+        return set(self.db.scalars(select(N.id).where(
+            N.id.in_(ids), N.channel == KENH_DUYET, N.event_type.in_(TIN_CUA_VIEC),
+            N.recipient_user_id == user_id, func.coalesce(N.source_code, "").in_(cua_viec))))
+
+    def xoa_tin(self, user_id: int, ids: list[int]) -> None:
+        chen = postgresql.insert if self.db.get_bind().dialect.name == "postgresql" else sqlite.insert
+        cau = chen(ThongBaoDaDoc).values([{"user_id": user_id, "thong_bao_id": i, "da_xoa": True} for i in ids])
+        self.db.execute(cau.on_conflict_do_update(index_elements=["user_id", "thong_bao_id"], set_={"da_xoa": True}))
+
+    def cu_cua_toi(self, user_id: int, ids: list[int]) -> set[int]:
+        return set(self.db.scalars(select(C.id).where(C.id.in_(ids), C.user_id == user_id)))
+
+    def xoa_cu(self, user_id: int, ids: list[int]) -> None:
+        self.db.query(C).filter(C.user_id == user_id, C.id.in_(ids)).update(
+            {C.da_xoa: True}, synchronize_session=False)
+
     def doc_cu(self, user_id: int, luc: datetime, *, ids: list[int] | None = None,
                ngay: str | None = None) -> None:
         loc = C.id.in_(ids) if ids is not None else (_NgayVN(C.created_at) == ngay if ngay else false())

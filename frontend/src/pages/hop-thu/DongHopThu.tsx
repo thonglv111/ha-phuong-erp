@@ -1,7 +1,7 @@
 // Một dòng của danh sách (theo `pane-row.tsx` của qt-mold): chấm chưa đọc, ô biểu tượng (rê chuột hay đang
 // tick thì thành ô chọn), tiêu đề, dòng phụ kèm tiền và hạn, giờ; rê chuột ra nút duyệt nhanh và mở.
 import { memo, type ElementType, type MouseEvent } from "react";
-import { ArrowUpRight, Bell, Check, ClipboardCheck, Clock } from "lucide-react";
+import { ArrowUpRight, Bell, Check, ClipboardCheck, Clock, Info } from "lucide-react";
 
 import type { Dong } from "../../api/hopThu";
 import { money } from "../../utils/format";
@@ -19,6 +19,7 @@ export const DongHopThu = memo(function DongHopThu({
   onMo,
   onTheo,
   lienKet,
+  onXem,
 }: {
   dong: Dong;
   dangXem: boolean;
@@ -35,9 +36,12 @@ export const DongHopThu = memo(function DongHopThu({
   onTheo: (dong: Dong) => void;
   /** Địa chỉ mở thẳng chứng từ; dòng không có đích thì là nút thường. */
   lienKet: string | null;
+  /** Điện thoại: bấm dòng vào thẳng chứng từ, nút này mới mở nội dung tin. */
+  onXem: ((dong: Dong) => void) | null;
 }) {
   const viec = dong.kind === "task" ? dong : null;
-  const tickDuoc = duyetDuoc(dong) && !daDuyet;
+  const tickDuoc = !daDuyet;
+  const duyetNgay = duyetDuoc(dong) && !daDuyet;
   const han = chuHan(dong);
   const trangThai = viec && viec.status !== "pending" ? CHU_TRANG_THAI_VIEC[viec.status] : null;
   const Hinh = viec ? ClipboardCheck : Bell;
@@ -96,7 +100,7 @@ export const DongHopThu = memo(function DongHopThu({
           {dong.count > 1 && <span>{dong.count} lần</span>}
         </span>
         <span className="ht-dong__nut">
-          {tickDuoc && (
+          {duyetNgay && (
             <button type="button" title="Duyệt" aria-label={`Duyệt ${dong.title}`} onClick={() => onDuyet(dong)}>
               <Check size={16} aria-hidden="true" />
             </button>
@@ -105,6 +109,11 @@ export const DongHopThu = memo(function DongHopThu({
             <ArrowUpRight size={16} aria-hidden="true" />
           </button>
         </span>
+        {onXem && (
+          <button type="button" className="ht-dong__xem" aria-label={`Xem nội dung ${dong.title}`} title="Xem nội dung" onClick={() => onXem(dong)}>
+            <Info size={18} aria-hidden="true" />
+          </button>
+        )}
       </span>
     </li>
   );

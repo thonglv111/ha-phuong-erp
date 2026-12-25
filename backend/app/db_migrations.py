@@ -22085,3 +22085,17 @@ def _migrate_phan_viec_so_da_lam(db: Session) -> None:
 
 
 MIGRATIONS.append(("0540_phan_viec_so_da_lam", _migrate_phan_viec_so_da_lam))
+
+
+def _migrate_hop_thu_xoa_tin(db: Session) -> None:
+    """0542 (25/12/2026) — cột `da_xoa` ở `thong_bao_da_doc` và `notifications`: xóa tin trong Hộp thư là ẩn
+    với riêng người bấm. DB chưa có bảng thì `create_all` dựng đủ cột. Idempotent."""
+    co_bang = set(inspect(db.get_bind()).get_table_names())
+    thieu = [b for b in ("thong_bao_da_doc", "notifications")
+             if b in co_bang and "da_xoa" not in {c["name"] for c in inspect(db.get_bind()).get_columns(b)}]
+    for bang in thieu:
+        db.execute(text(f"ALTER TABLE {bang} ADD COLUMN da_xoa BOOLEAN NOT NULL DEFAULT FALSE"))
+    db.commit()
+
+
+MIGRATIONS.append(("0542_hop_thu_xoa_tin", _migrate_hop_thu_xoa_tin))

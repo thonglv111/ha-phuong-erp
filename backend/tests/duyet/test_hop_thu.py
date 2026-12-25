@@ -291,3 +291,13 @@ def test_tin_ket_qua_noi_ro_va_mo_dung_vong(w):
     assert set(theo) == {"Chứng từ thử CT1 bị trả lại", "Chứng từ thử CT1 đã được duyệt"}
     vong = [w.c.get(f"/api/hop-thu/tin/{i}/chung-tu", headers=w.h_lap).json()["runId"] for i in theo.values()]
     assert len(set(vong)) == 2
+
+
+def test_khong_xoa_duoc_tin_cua_viec_con_cho(w):
+    _luong(w, w.a)
+    _gui(w, 1)
+    d = _xem(w, w.h_a)["items"][0]
+    assert d["kind"] == "task" and d["noticeIds"]
+    r = w.c.post("/api/hop-thu/xoa", headers=w.h_a, json={"ids": d["noticeIds"]})
+    assert r.status_code == 409, r.text
+    assert _xem(w, w.h_a)["items"][0]["noticeIds"] == d["noticeIds"]

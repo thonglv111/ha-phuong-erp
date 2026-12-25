@@ -1,7 +1,7 @@
 // Hộp thư: việc duyệt và thông báo chung một danh sách, đọc ngay bên phải. Theo `inbox-page.tsx` của qt-mold.
 // Dưới 1024px nội dung mở bằng ngăn. Máy chủ lọc, gộp và cắt trang; màn này chỉ vẽ.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, CheckCheck, ChevronLeft, ChevronRight, Inbox, ListFilter, MoreHorizontal, Search, X } from "lucide-react";
+import { ArrowUp, CheckCheck, ChevronLeft, ChevronRight, Inbox, ListFilter, MoreHorizontal, Search, Trash2, X } from "lucide-react";
 
 import {
   hopThuApi, type Dong, type DongViec, type LocHopThu, type TabHopThu, type TrangHopThu, type VuongDuyet,
@@ -16,13 +16,16 @@ import { PopoverO } from "../../components/PopoverO";
 import { nhacHopThu, SU_KIEN_HOP_THU, useDemHopThu } from "../../lib/demHopThu";
 import { useBackDong } from "../../lib/lichSuNgan";
 import { useHep } from "../../lib/useHep";
+import { useLaDienThoai } from "../../utils/dienThoai";
+import { useDongBoUrl } from "../ke-toan/shared/urlMan";
 import { daKhoiPhuc, nhoViTri, viTriCu, type ViTriHopThu } from "../../lib/veHopThu";
 import { phatToast } from "../../lib/toastNoi";
 import { money } from "../../utils/format";
 import { useDebounced } from "../../utils/useDebounced";
 import { dichDangCho, SU_KIEN_MO_HOP_THU, xongDich } from "../../lib/moHopThu";
-import { CAC_TAB, duyetDuoc, tenDong, tenNgay, TRONG } from "./chu";
+import { CAC_TAB, duyetDuoc, tenDong, tenNgay, TRONG, xoaDuoc } from "./chu";
 import { DongHopThu } from "./DongHopThu";
+import { locLucMo, nhoLoc } from "./locNho";
 import { NganTin, NganViec, timChungTu } from "./NganDoc";
 import { UyQuyenCuaToi } from "./UyQuyenCuaToi";
 import "./hop-thu.css";
@@ -34,6 +37,7 @@ const PHIM: [string, string][] = [
   ["Enter", "Mở"],
   ["X", "Chọn"],
   ["E", "Duyệt"],
+  ["Delete", "Xoá tin"],
   ["U", "Đánh dấu đã đọc"],
   ["/", "Tìm"],
   ["?", "Phím tắt"],
@@ -62,7 +66,8 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
   // Vừa từ chứng từ quay về thì dựng lại đúng chỗ cũ.
   const [cu] = useState(viTriCu);
   useEffect(daKhoiPhuc, []);
-  const [tabChon, setTab] = useState<TabHopThu | null>(cu?.tab ?? null);
+  const [dau] = useState(locLucMo);
+  const [tabChon, setTab] = useState<TabHopThu | null>(cu?.tab ?? dau.tab);
   // Chưa bấm tab nào: còn việc chờ thì mở "Cần duyệt", hết thì "Tất cả". Chốt một lần, không nhảy theo số.
   const [tabDau, setTabDau] = useState<TabHopThu | null>(null);
   useEffect(() => {
@@ -70,11 +75,18 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
   }, [dem, tabDau]);
   const tab = tabChon ?? tabDau;
 
-  const [loai, setLoai] = useState(cu?.loai ?? "");
-  const [quaHan, setQuaHan] = useState(cu?.quaHan ?? false);
-  const [hienTim, setHienTim] = useState(cu?.hienTim ?? false);
-  const [q, setQ] = useState(cu?.q ?? "");
+  const [loai, setLoai] = useState(cu?.loai ?? dau.loai);
+  const [quaHan, setQuaHan] = useState(cu?.quaHan ?? dau.quaHan);
+  const [hienTim, setHienTim] = useState(cu?.hienTim ?? dau.q !== "");
+  const [q, setQ] = useState(cu?.q ?? dau.q);
   const qTre = useDebounced(q.trim(), 300);
+  useDongBoUrl("hop-thu", {
+    muc: tabChon ?? undefined,
+    loaitin: loai || undefined,
+    quahan: quaHan ? "1" : undefined,
+    tim: qTre || undefined,
+  });
+  const dienThoai = useLaDienThoai();
 
   const [items, setItems] = useState<Dong[] | null>(null);
   const [conTro, setConTro] = useState<string | null>(null);
@@ -182,11 +194,17 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
 
   // Dòng đang xem theo bản mới nhất; rời khỏi danh sách (đã đọc ở tab Chưa đọc) thì vẫn đọc tiếp được.
   const xem = dangXem ? (items?.find((d) => d.key === dangXem.key) ?? dangXem) : null;
+  const xemRef = useRef<Dong | null>(null);
+  xemRef.current = xem;
   const ds = items ?? [];
   const viTri = xem ? ds.findIndex((d) => d.key === xem.key) : -1;
   const viecKe = (sau: number) => ds.slice(sau + 1).find((d) => duyetDuoc(d) && !dangCho.has(d.taskId)) ?? null;
   const coViecKe = viTri >= 0 && viecKe(viTri) !== null;
-  const daChon = ds.filter((d): d is DongViec => chon.has(d.key) && duyetDuoc(d) && !dangCho.has(d.taskId));
+  const daChon = ds.filter((d) => chon.has(d.key) && !(d.kind === "task" && dangCho.has(d.taskId)));
+  const viecChon = daChon.filter((d): d is DongViec => duyetDuoc(d));
+  // Nút chỉ hiện khi làm được cho CẢ nhóm đang chọn.
+  const duyetCaNhom = daChon.length > 0 && viecChon.length === daChon.length;
+  const xoaCaNhom = daChon.length > 0 && daChon.every(xoaDuoc);
 
   async function taiThem() {
     if (!loc || !conTro || dangThem) return;
@@ -286,13 +304,62 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
     document.querySelector(".ht-dong.is-xem")?.scrollIntoView?.({ block: "nearest" });
   }, [khoaXem]);
 
+  /** Ẩn tin khỏi Hộp thư của mình. Đang đọc dòng bị xóa thì sang dòng kế. */
+  const xoa = useCallback(
+    (cac: readonly Dong[]) => {
+      const bo = cac.filter(xoaDuoc);
+      if (!bo.length) return;
+      const khoa = new Set(bo.map((d) => d.key));
+      const con = (d: Dong) => !khoa.has(d.key);
+      const nay = dsRef.current;
+      if (xemRef.current && khoa.has(xemRef.current.key)) {
+        const i = nay.findIndex((d) => d.key === xemRef.current!.key);
+        const ke = nay.slice(i + 1).find(con) ?? nay.slice(0, Math.max(i, 0)).reverse().find(con);
+        if (ke) chonDong(ke);
+        else setDangXem(null);
+      }
+      setItems((cu) => cu?.filter(con) ?? cu);
+      setCho((c) => c && { ...c, items: c.items.filter(con) });
+      setChon((cu) => new Set([...cu].filter((k) => !khoa.has(k))));
+      hopThuApi.xoa(token, bo.flatMap((d) => d.noticeIds))
+        .catch((e) => {
+          phatToast(loiCua(e), "warn");
+          void nap(true);
+        })
+        .finally(nhacHopThu);
+    },
+    [token, chonDong, nap],
+  );
+
+  // Điện thoại: bấm dòng vào thẳng chứng từ; việc còn chờ duyệt và tin không có đích thì mở ngăn đọc.
+  const vaoThang = useCallback(
+    async (d: Dong) => {
+      try {
+        const ct = await timChungTu(token, d);
+        if (ct) {
+          daDoc(d);
+          moSang(ct.nav, ct.params, null);
+          return;
+        }
+      } catch {
+        // Chứng từ không còn hay mất mạng: vẫn đọc được trong ngăn.
+      }
+      chonDong(d);
+    },
+    [token, daDoc, chonDong, moSang],
+  );
+
   // Người bấm vào dòng: tin về việc thì sang thẳng ngăn của việc đó (phím lên xuống thì chỉ xem).
   const bamDong = useCallback(
     (d: Dong) => {
+      if (dienThoai && !(d.kind === "task" && d.status === "pending")) {
+        void vaoThang(d);
+        return;
+      }
       chonDong(d);
       if (d.kind === "notice" && d.target.params.workItem) moSang("cong-viec", d.target.params as NavParams, hep ? null : d);
     },
-    [chonDong, moSang, hep],
+    [chonDong, moSang, hep, dienThoai, vaoThang],
   );
 
   const moDong = useCallback(
@@ -334,7 +401,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
   );
 
   async function hoiDuyetNhieu() {
-    const viec = daChon;
+    const viec = viecChon;
     try {
       const { blocked } = await hopThuApi.xemTruocDuyet(token, viec.map((d) => d.taskId));
       setHopDuyet({ viec, vuong: blocked });
@@ -369,7 +436,8 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
         danhSach.current?.querySelector(`[data-key="${d.key}"]`)?.scrollIntoView?.({ block: "nearest" });
       }
     } else if (k === "enter" && xem && !dich?.closest?.("button, a")) moDong(xem);
-    else if (k === "x" && xem && duyetDuoc(xem)) tick(xem);
+    else if (k === "x" && xem) tick(xem);
+    else if ((k === "delete" || k === "backspace") && xem && xoaDuoc(xem)) xoa([xem]);
     else if (k === "e" && xem && duyetDuoc(xem) && !dangCho.has(xem.taskId)) void duyetNhanh(xem);
     else if (k === "u" && xem) daDoc(xem);
     else if (k === "/") {
@@ -397,7 +465,9 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
   }
   const dangLoc = loai !== "" || quaHan;
   const soTab: Partial<Record<TabHopThu, number>> = { todo: dem?.pending, unread: dem?.unread };
-  const tong = daChon.every((d) => d.amount !== null) ? daChon.reduce((s, d) => s + (d.amount ?? 0), 0) : null;
+  const tong = duyetCaNhom && viecChon.every((d) => d.amount !== null)
+    ? viecChon.reduce((s, d) => s + (d.amount ?? 0), 0)
+    : null;
 
   const noiDung = xem ? (
     xem.kind === "task" ? (
@@ -417,7 +487,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
         onMo={moSang}
       />
     ) : (
-      <NganTin key={xem.key} token={token} dong={xem} onMo={moSang} />
+      <NganTin key={xem.key} token={token} dong={xem} onMo={moSang} onXoa={() => xoa([xem])} />
     )
   ) : null;
 
@@ -428,9 +498,11 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
           <div className="ht-dau ht-dau--chon" role="toolbar" aria-label="Các dòng đã chọn">
             <span>Đã chọn {daChon.length}</span>
             {tong !== null && <span className="ht-chip">{money(tong)}</span>}
-            <button type="button" className="btn btn--accent" onClick={() => void hoiDuyetNhieu()}>
-              Duyệt {daChon.length} đơn
-            </button>
+            {duyetCaNhom && (
+              <button type="button" className="btn btn--accent" onClick={() => void hoiDuyetNhieu()}>
+                Duyệt {daChon.length} đơn
+              </button>
+            )}
             <button
               type="button"
               className="ht-nut"
@@ -440,6 +512,11 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
             >
               <CheckCheck size={18} aria-hidden="true" />
             </button>
+            {xoaCaNhom && (
+              <button type="button" className="ht-nut" aria-label="Xoá tin đã chọn" title="Xoá" onClick={() => xoa(daChon)}>
+                <Trash2 size={18} aria-hidden="true" />
+              </button>
+            )}
             <button type="button" className="ht-nut" aria-label="Bỏ chọn" title="Bỏ chọn" onClick={() => setChon(new Set())}>
               <X size={18} aria-hidden="true" />
             </button>
@@ -454,7 +531,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
                   role="tab"
                   aria-selected={tab === t.id}
                   className={tab === t.id ? "is-on" : ""}
-                  onClick={() => { setTab(t.id); setDangXem(null); }}
+                  onClick={() => { setTab(t.id); nhoLoc({ tab: t.id }); setDangXem(null); }}
                 >
                   {t.chu}
                   {!!soTab[t.id] && <span className="ht-tab__so">{soTab[t.id]}</span>}
@@ -523,13 +600,13 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
         {dangLoc && (
           <div className="ht-dangloc">
             {loai && (
-              <button type="button" className="ht-chip" onClick={() => setLoai("")}>
+              <button type="button" className="ht-chip" onClick={() => { setLoai(""); nhoLoc({ loai: "" }); }}>
                 {cacLoai.find((x) => x.type === loai)?.title ?? "Loại đã chọn"}
                 <X size={12} aria-label="Bỏ lọc loại" />
               </button>
             )}
             {quaHan && (
-              <button type="button" className="ht-chip ht-chip--do" onClick={() => setQuaHan(false)}>
+              <button type="button" className="ht-chip ht-chip--do" onClick={() => { setQuaHan(false); nhoLoc({ quaHan: false }); }}>
                 Quá hạn
                 <X size={12} aria-label="Bỏ lọc quá hạn" />
               </button>
@@ -565,7 +642,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
                 title={qTre ? `Không có tin khớp “${qTre}”` : "Không có tin khớp bộ lọc này"}
                 sub="Xoá bộ lọc để xem lại tất cả."
                 action={
-                  <button type="button" className="btn btn--secondary" onClick={() => { setQ(""); setLoai(""); setQuaHan(false); }}>
+                  <button type="button" className="btn btn--secondary" onClick={() => { setQ(""); setLoai(""); setQuaHan(false); nhoLoc({ loai: "", quaHan: false }); }}>
                     Xoá bộ lọc
                   </button>
                 }
@@ -598,6 +675,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
                         onMo={moDong}
                         onTheo={daDoc}
                         lienKet={lienKetCua(d)}
+                        onXem={dienThoai && lienKetCua(d) && !(d.kind === "task" && d.status === "pending") ? chonDong : null}
                       />
                     ))}
                   </ul>
@@ -660,14 +738,14 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
                 <legend>Loại</legend>
                 {[{ type: "", title: "Mọi loại" }, ...cacLoai].map((x) => (
                   <label key={x.type}>
-                    <input type="radio" name="ht-loai" checked={loai === x.type} onChange={() => setLoai(x.type)} />
+                    <input type="radio" name="ht-loai" checked={loai === x.type} onChange={() => { setLoai(x.type); nhoLoc({ loai: x.type }); }} />
                     <span>{x.title}</span>
                   </label>
                 ))}
               </fieldset>
             )}
             <label>
-              <input type="checkbox" checked={quaHan} onChange={(e) => setQuaHan(e.target.checked)} />
+              <input type="checkbox" checked={quaHan} onChange={(e) => { setQuaHan(e.target.checked); nhoLoc({ quaHan: e.target.checked }); }} />
               <span>Chỉ việc quá hạn</span>
             </label>
           </div>
@@ -676,6 +754,9 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
       {menu?.o === "them" && (
         <PopoverO anchor={menu.neo} role="menu" label="Thêm thao tác" width={220} onDong={() => setMenu(null)}>
           <div className="ht-menu">
+            {xem && xoaDuoc(xem) && (
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); xoa([xem]); }}>Xoá tin đang xem</button>
+            )}
             <button type="button" role="menuitem" onClick={() => { setMenu(null); setHopUyQuyen(true); }}>Ủy quyền của tôi</button>
             <button type="button" role="menuitem" onClick={() => { setMenu(null); setHopPhim(true); }}>Phím tắt</button>
           </div>

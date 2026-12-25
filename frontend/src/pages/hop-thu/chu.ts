@@ -34,6 +34,9 @@ export function chuHan(d: { dueAt: string | null; overdue: boolean }): string | 
 export const duyetDuoc = (d: Dong): d is DongViec =>
   d.kind === "task" && d.status === "pending" && d.taskKind !== "consult";
 
+/** Chỉ tin mới xóa được: việc duyệt là chứng từ đang chạy hoặc đã quyết, không phải tin. */
+export const xoaDuoc = (d: Dong): boolean => d.kind === "notice";
+
 export const tenDong = (d: DongViec) => (d.number ? `${d.typeTitle} ${d.number}` : d.typeTitle);
 
 export const CHU_TRANG_THAI_VIEC: Record<string, { chu: string; sac: string }> = {

@@ -6563,6 +6563,7 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 | `link_loai` | `String(40)` → `VARCHAR(40)` | — | yes | — | Đích điều hướng: `kho_inbox` (Hộp yêu cầu/thủ kho) · `kho_mine` (màn Yêu cầu/người tạo). NULL = không nhảy. |
 | `link_id` | `Integer` → `INTEGER` | — | yes | — | Id đối tượng đích (request_id). |
 | `read_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | yes | — | Thời điểm ĐỌC (bấm vào). NULL = chưa đọc ⇒ tính vào badge chuông. |
+| `da_xoa` | `Boolean` → `BOOLEAN` | — | no | `false` | Người nhận đã xóa khỏi Hộp thư và chuông (mg 0542). |
 | `created_at` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | **IX** | no | now (UTC) | Khi tạo. Sắp mới nhất trước. |
 
 **Keys & indexes**
@@ -7299,12 +7300,13 @@ mọi người thấy được, lọc theo ô quyền + phòng; dòng đích dan
 
 ### `thong_bao_da_doc`
 
-**Purpose:** dòng thông báo một người đã đọc RIÊNG trong Hộp thư, ngoài mốc đã xem theo kênh ở `module_notification_reads`. Chưa đọc = mới hơn mốc của kênh và không có dòng ở bảng này.
+**Purpose:** dòng thông báo một người đã đọc RIÊNG trong Hộp thư, ngoài mốc đã xem theo kênh ở `module_notification_reads`. Chưa đọc = mới hơn mốc của kênh và không có dòng ở bảng này. Dòng có `da_xoa` là tin người đó đã xóa.
 
 | Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
 | --- | --- | --- | --- | --- | --- |
 | `user_id` | `Integer` → `INTEGER` | **PK**, **FK→users.id** | no | — | Người đã đọc. |
 | `thong_bao_id` | `Integer` → `INTEGER` | **PK**, **FK→module_notifications.id** | no | — | Dòng thông báo đã đọc. |
+| `da_xoa` | `Boolean` → `BOOLEAN` | — | no | `false` | Người này đã xóa tin: ẩn khỏi Hộp thư, chuông và số chưa đọc của riêng họ; người khác vẫn thấy (mg 0542). |
 
 **Keys & indexes**
 

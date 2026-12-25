@@ -82,7 +82,8 @@ describe("Hộp thư", () => {
     expect(api.motDong).toHaveBeenCalledTimes(1);
     expect(api.motDong.mock.calls[0]![1]).toEqual({ viec: "9", tin: undefined });
     await waitFor(() => expect(api.daDoc).toHaveBeenCalledWith("t", ["moi:9"]));
-    expect(window.location.search).toBe("?man=hop-thu");
+    // Tab đang đứng được ghi vào địa chỉ; còn `viec` thì đã gỡ.
+    await waitFor(() => expect(window.location.search).toBe("?man=hop-thu&muc=done"));
   });
 
   it("đang ở Hộp thư mà bấm chuông thì vẫn mở đúng việc", async () => {

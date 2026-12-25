@@ -70,11 +70,12 @@ class ModuleNotificationRepository:
         ).first() is not None
 
     @staticmethod
-    def _dieu_kien_thay(user_id: int, dieu_kien: list[DieuKienKenh]):
+    def _dieu_kien_thay(user_id: int, dieu_kien: list[DieuKienKenh], *, ke_ca_da_xoa: bool = False):
         """MỘT luật "người gọi được thấy dòng nào": đích danh cho mình, hoặc dòng phát rộng khớp
         kênh + ô quyền + phạm vi phòng; không bao giờ thấy dòng chính mình gây ra. Chấm đỏ, số trên
-        chuông và danh sách chuông cùng dùng hàm này — không có luật thứ hai."""
-        N = ModuleNotification
+        chuông và danh sách chuông cùng dùng hàm này — không có luật thứ hai. Dòng người này đã xóa thì
+        coi như không có."""
+        N, D = ModuleNotification, ThongBaoDaDoc
         # Gom kênh cùng (quyền, phạm vi phòng) vào MỘT `channel IN (…)`: mỗi kênh một nhánh AND là
         # ~56 phép so sánh dựng lại mỗi request (~20 ms CPU, đo 30/09/2026) — endpoint này nằm trong
         # chùm badge mọi người gọi giữa ca. Nghĩa y hệt: OR các nhánh cùng điều kiện phụ = IN.
@@ -95,7 +96,9 @@ class ModuleNotificationRepository:
                 )
             ve.append(and_(*c))
         phat_rong = and_(N.recipient_user_id.is_(None), or_(*ve)) if ve else false()
+        con = () if ke_ca_da_xoa else (~exists().where(D.user_id == user_id, D.thong_bao_id == N.id, D.da_xoa),)
         return and_(
+            *con,
             or_(N.actor_user_id.is_(None), N.actor_user_id != user_id),
             or_(N.recipient_user_id == user_id, phat_rong),
         )

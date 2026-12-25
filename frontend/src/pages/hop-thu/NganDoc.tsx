@@ -2,7 +2,7 @@
 // `pane-bodies.tsx` của qt-mold: tiêu đề, mã, tiền lớn, hạn, dải đã qua ai, bảng dòng hàng, dữ kiện; đáy là
 // thanh quyết.
 import { useCallback, useEffect, useState } from "react";
-import { Clock, ExternalLink } from "lucide-react";
+import { Clock, ExternalLink, Trash2 } from "lucide-react";
 
 import type { VongDuyet, VongTrenDuong } from "../../api/duyet";
 import { duyetViecApi, type ChiTietViec, type TomTat } from "../../api/duyetViec";
@@ -201,7 +201,7 @@ export async function timChungTu(token: string, d: Dong): Promise<{ nav: string;
   return mo ? { nav: mo.nav, params: mo.params as NavParams } : null;
 }
 
-export function NganTin({ token, dong, onMo }: { token: string; dong: DongTin; onMo: MoMan }) {
+export function NganTin({ token, dong, onMo, onXoa }: { token: string; dong: DongTin; onMo: MoMan; onXoa: () => void }) {
   const nav = dong.target.kenh ? navCuaKenh(dong.target.kenh) : null;
   const tinId = dong.event && TIN_KET_QUA.has(dong.event) ? tinMoiNhat(dong.noticeIds) : null;
   const [ct, setCt] = useState<{ tin: string; chung: ChungTuCuaTin; vong: VongTrenDuong | null } | null>(null);
@@ -243,21 +243,22 @@ export function NganTin({ token, dong, onMo }: { token: string; dong: DongTin; o
           </dl>
         )}
       </div>
-      {mo && (
-        <div className="ht-doc__day">
+      <div className="ht-doc__day">
+        <button type="button" className="btn btn--secondary" onClick={onXoa}>
+          <Trash2 size={16} aria-hidden="true" />Xoá
+        </button>
+        {mo && (
           <button type="button" className="btn btn--accent" onClick={() => onMo(mo.nav, mo.params as NavParams)}>
             <ExternalLink size={16} aria-hidden="true" />Mở chứng từ
           </button>
-        </div>
-      )}
-      {!mo && nav && (
-        <div className="ht-doc__day">
+        )}
+        {!mo && nav && (
           <button type="button" className="btn btn--accent" onClick={() => onMo(nav, dong.target.params as NavParams)}>
             <ExternalLink size={16} aria-hidden="true" />
             {dong.target.params.workItem ? "Mở việc" : Object.keys(dong.target.params).length ? "Mở chứng từ" : "Mở trang liên quan"}
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

@@ -194,6 +194,38 @@ def doc(db: Session, authz, user, ids: list[str]) -> None:
     _bao_chinh_minh(user.id)
 
 
+class KhongCoTin(LookupError):
+    """Có mã không phải tin của người gọi."""
+
+
+class ViecDangCho(ValueError):
+    """Tin của một việc còn chờ người gọi quyết."""
+
+
+def xoa(db: Session, authz, user, ids: list[str]) -> None:
+    """Ẩn tin với riêng người gọi: tin kênh nhiều người cùng đọc nên không xóa dòng. Một mã sai thì không xóa gì."""
+    theo: dict[str, list[int]] = {"moi": [], "cu": []}
+    for chu in ids[:1000]:
+        nguon, _, ma = chu.partition(":")
+        if nguon not in theo or not ma.isdigit():
+            raise KhongCoTin(chu)
+        theo[nguon].append(int(ma))
+    repo = HopThuRepository(db)
+    moi, cu = sorted(set(theo["moi"])), sorted(set(theo["cu"]))
+    if moi and len(repo.thay_duoc(user.id, moi, dieu_kien_cua(db, authz, user))) < len(moi):
+        raise KhongCoTin()
+    if cu and len(repo.cu_cua_toi(user.id, cu)) < len(cu):
+        raise KhongCoTin()
+    if moi and repo.tin_viec_dang_cho(user.id, moi, _ten_loai(loai_dang_bat())):
+        raise ViecDangCho()
+    if moi:
+        repo.xoa_tin(user.id, moi)
+    if cu:
+        repo.xoa_cu(user.id, cu)
+    db.commit()
+    _bao_chinh_minh(user.id)
+
+
 def doc_ngay(db: Session, authz, user, ngay: date) -> None:
     repo = HopThuRepository(db)
     repo.doc_tin(user.id, dieu_kien_cua(db, authz, user), ngay=ngay.isoformat())

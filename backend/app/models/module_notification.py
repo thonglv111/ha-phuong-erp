@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..db import Base
@@ -75,3 +75,5 @@ class ThongBaoDaDoc(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     thong_bao_id: Mapped[int] = mapped_column(
         ForeignKey("module_notifications.id", ondelete="CASCADE"), primary_key=True)
+    # Người này đã xóa tin khỏi Hộp thư và chuông của mình; người khác vẫn thấy.
+    da_xoa: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())

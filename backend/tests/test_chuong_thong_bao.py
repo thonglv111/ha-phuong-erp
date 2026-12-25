@@ -157,3 +157,41 @@ def test_mot_dong_hop_thu_mo_duoc_tin_moi_kenh_nhung_chi_cua_minh(client):
     assert r.status_code == 200, r.text
     assert r.json()["target"]["kenh"] == "kho"
     assert client.get(f"/api/hop-thu/dong?tin={tin}", headers=dang_nhap(client, "chuong_n")).status_code == 404
+
+
+def _ds(client, h, tab="all"):
+    return client.get(f"/api/hop-thu?tab={tab}", headers=h).json()["items"]
+
+
+def test_xoa_tin_chi_an_voi_nguoi_xoa_va_so_chuong_giam(client):
+    _token(client)
+    quyen = {"kho": dict(can_read=True, scope=SCOPE_ALL)}
+    tao_nguoi("xoa_a", quyen)
+    tao_nguoi("xoa_b", quyen)
+    for _ in range(3):  # tin gộp "3 lần": xóa cả nhóm
+        _bao(kenh="kho", loai="kho_yeu_cau_moi", actor_id=None, ma="X1")
+    _bao(kenh="kho", loai="kho_yeu_cau_moi", actor_id=None, ma="X2")
+    a, b = dang_nhap(client, "xoa_a"), dang_nhap(client, "xoa_b")
+    gop = next(d for d in _ds(client, a) if d["count"] == 3)
+    assert _chuong(client, a)["chua_xem"] == 2  # chuông đếm theo nhóm
+    assert client.post("/api/hop-thu/xoa", json={"ids": gop["noticeIds"]}, headers=a).status_code == 204
+    assert [d["count"] for d in _ds(client, a)] == [1]
+    assert _chuong(client, a)["chua_xem"] == 1 and len(_chuong(client, a)["dong"]) == 1
+    assert client.get("/api/hop-thu/dem", headers=a).json()["unread"] == 1
+    assert client.get(f"/api/hop-thu/dong?tin={gop['noticeIds'][0]}", headers=a).status_code == 404
+    assert _chuong(client, b)["chua_xem"] == 2 and len(_ds(client, b)) == 2
+    # xóa lại (cửa sổ thứ hai) không phải lỗi
+    assert client.post("/api/hop-thu/xoa", json={"ids": gop["noticeIds"]}, headers=a).status_code == 204
+
+
+def test_xoa_tin_cua_nguoi_khac_la_404_va_khong_xoa_gi(client):
+    _token(client)
+    a = tao_nguoi("xoa_c", {})
+    tao_nguoi("xoa_d", {})
+    _bao(kenh="kho", loai="kho_phan_hoi", actor_id=None, nguoi_nhan=a, ma="X3")
+    ha, hd = dang_nhap(client, "xoa_c"), dang_nhap(client, "xoa_d")
+    ids = _ds(client, ha)[0]["noticeIds"]
+    assert client.post("/api/hop-thu/xoa", json={"ids": ids}, headers=hd).status_code == 404
+    assert client.post("/api/hop-thu/xoa", json={"ids": [*ids, "moi:999999"]}, headers=ha).status_code == 404
+    assert client.post("/api/hop-thu/xoa", json={"ids": ["cu:999999"]}, headers=ha).status_code == 404
+    assert len(_ds(client, ha)) == 1
