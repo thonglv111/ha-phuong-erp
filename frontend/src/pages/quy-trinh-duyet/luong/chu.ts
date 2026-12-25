@@ -67,7 +67,7 @@ export function phamVi(scope: unknown): "all" | "unit" | "ownUnit" | null {
 }
 
 /** Dòng hai của thẻ: đúng tên nếu ra một người, không thì phạm vi của nguồn. */
-function ketQua(s: ApproverSource, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders): string {
+export function ketQua(s: ApproverSource, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders): string {
   switch (s.kind) {
     case "user": return s.userIds.length ? s.userIds.map(ten.nguoi).join(", ") : "Chưa chọn người duyệt";
     case "role": {

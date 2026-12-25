@@ -4,6 +4,7 @@ Hình dạng trả về theo `frontend/src/api/duyet.ts`. Không hàm nào tự 
 """
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping
 from datetime import date, datetime
 
@@ -46,10 +47,29 @@ def _vai(repo: DuyetRepository, to_chuc: ToChuc) -> dict[str, dict]:
     return vai
 
 
+def _ten_cho_bang(who: list[dict], loai: LoaiDuyet, to_chuc: ToChuc, vai: dict[str, dict],
+                  ten_phong: dict[int, str]) -> dict:
+    """Tên mà cột "Ai duyệt" cần, lấy từ những gì đã đọc theo lô cho cả bảng. Mã không có trong này là vai,
+    người hay đơn vị không còn."""
+    ma_vai = {str(s[k]) for s in who for k in ("role", "alsoRole") if s.get(k)}
+    trung = Counter(v["name"] for v in vai.values())
+    nguoi = {str(i) for s in who for i in s.get("userIds", [])}
+    phong = {str(s["unitId"]) for s in who if s.get("unitId")}
+    o = {s["field"] for s in who if s.get("field")}
+    return {
+        # Nhiều phòng đặt vai trùng tên thì kèm tên phòng, như trên thẻ bước.
+        "roles": {i: {"name": f"{v['name']} ({v['unit']})" if trung[v["name"]] > 1 else v["name"], "total": v["total"]}
+                  for i in sorted(ma_vai) if (v := vai.get(i))},
+        "users": {i: to_chuc.ten(int(i)) for i in sorted(nguoi) if i.isdigit() and to_chuc.con_lam(int(i))},
+        "units": {i: ten_phong[int(i)] for i in sorted(phong) if i.isdigit() and int(i) in ten_phong},
+        "fields": [{"name": t.ten, "title": t.nhan} for t in loai.cac_truong() if t.ten in o] if o else [],
+    }
+
+
 def _tom_tat_luong(do_: Mapping, loai: LoaiDuyet) -> dict:
     theo_ma = {n["id"]: n for n in do_["nodes"]}
     re = next((n for n in do_["nodes"] if n["kind"] in ("condition", "parallel")), None)
-    ra = {"kind": "none", "titles": [], "field": None, "fieldTitle": None, "branches": 0}
+    ra = {"kind": "none", "chain": [], "field": None, "fieldTitle": None, "branches": 0}
     if re:
         ra["kind"], ra["branches"] = "branched", len(re["branches"])
         truong = re.get("rule", {}).get("field")
@@ -59,7 +79,7 @@ def _tom_tat_luong(do_: Mapping, loai: LoaiDuyet) -> dict:
     ma = theo_ma["start"]["next"]
     while theo_ma[ma]["kind"] == "step":
         ra["kind"] = "chain"
-        ra["titles"].append(theo_ma[ma]["title"])
+        ra["chain"].append({"title": theo_ma[ma]["title"], "who": theo_ma[ma].get("who", [])})
         ma = theo_ma[ma]["next"]
     return ra
 
@@ -71,7 +91,9 @@ def danh_sach_loai(db: Session) -> list[dict]:
     """Số câu đọc không đổi theo số loại: một câu lấy mọi luồng, tổ chức đọc một lần."""
     repo = DuyetRepository(db)
     luong = repo.cac_luong()
-    vai = _vai(repo, ToChuc(repo, bay_gio())) if luong else {}
+    to_chuc = ToChuc(repo, bay_gio())
+    vai = _vai(repo, to_chuc) if luong else {}
+    ten_phong = {i: t for i, t, _c, _h in repo.cay_phong()} if luong else {}
     ra = []
     for loai in sorted(loai_dang_bat().values(), key=lambda x: (x.phan_he, x.ten)):
         dong = {"type": loai.khoa, "title": loai.ten, "subsystem": TEN_PHAN_HE.get(loai.phan_he, loai.phan_he), "flow": None,
@@ -79,9 +101,11 @@ def danh_sach_loai(db: Session) -> list[dict]:
         co, ban = luong.get(loai.khoa, (None, None))
         if ban is not None:
             loi = so_do.kiem_so_do(ban.so_do, loai.cac_truong(), vai)
+            tom = _tom_tat_luong(ban.so_do, loai)
+            tom["names"] = _ten_cho_bang([s for b in tom["chain"] for s in b["who"]], loai, to_chuc, vai, ten_phong)
             dong["flow"] = {
                 "active": co.bat, "version": ban.so_ban, "steps": len(_buoc(ban.so_do)),
-                "summary": _tom_tat_luong(ban.so_do, loai),
+                "summary": tom,
                 "issues": {"errors": sum(x["level"] == "error" for x in loi),
                            "warnings": sum(x["level"] == "warning" for x in loi)},
                 "savedAt": iso(ban.luu_luc),

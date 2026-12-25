@@ -1,6 +1,6 @@
 // Tab "Luồng duyệt": mọi loại chứng từ, gom theo phân hệ, ai duyệt nói một dòng, kết quả soát lỗi.
 // Một lần gọi (`GET /duyet/types`) cho cả bảng.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
 
 import { duyetApi, type FlowRow } from "../../api/duyet";
@@ -9,6 +9,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { ChonCot, useCauHinhLuoi, type CotLuoi } from "../../components/LuoiDs";
 import { khopGanDung } from "../../utils/timGanDung";
 import { Chip, IconPhanHe, useTai } from "./chung";
+import { ketQua, nguonNgan, type TenGoi } from "./luong/chu";
 
 type Loc = "tat-ca" | "can" | "khong" | "loi";
 
@@ -23,6 +24,30 @@ const COT: Cot[] = [
 
 const canDuyet = (r: FlowRow) => Boolean(r.flow?.active && r.flow.steps > 0);
 
+type Tom = NonNullable<FlowRow["flow"]>["summary"];
+
+/** Tên bước người đặt thì giữ; còn tên chung "Duyệt" hay để trống thì nói ai duyệt, bằng chữ của thẻ bước. */
+function chuBuoc(buoc: Tom["chain"][number], ten_: Tom["names"]): string {
+  const tenBuoc = buoc.title.trim();
+  if (tenBuoc && tenBuoc.toLocaleLowerCase("vi") !== "duyệt") return tenBuoc;
+  const ten: TenGoi = {
+    nguoi: (id) => ten_.users[id] ?? "Người đã nghỉ",
+    vai: (id) => {
+      const v = ten_.roles[id];
+      if (!v) return "Vai trò không còn";
+      return v.total ? v.name : `${v.name} (chưa ai giữ)`;
+    },
+    phong: (id) => ten_.units[id] ?? "đơn vị không còn",
+    danhMuc: () => "…",
+  };
+  const [dau, ...con] = buoc.who;
+  if (!dau) return "Chưa chọn người duyệt";
+  let chu = nguonNgan(dau, ten_.fields, ten);
+  if (dau.kind === "head" || dau.kind === "headChain") chu = ketQua(dau, ten_.fields, ten, {});
+  if (con.length) chu += ` và ${con.length} ${buoc.who.every((s) => s.kind === "role") ? "vai" : "nguồn"} khác`;
+  return chu;
+}
+
 function AiDuyet({ r }: { r: FlowRow }) {
   if (!canDuyet(r) || !r.flow) return null;
   const s = r.flow.summary;
@@ -34,13 +59,14 @@ function AiDuyet({ r }: { r: FlowRow }) {
       </span>
     );
   }
+  const chu = s.chain.map((b) => chuBuoc(b, s.names));
   return (
-    <span className="qtd__ai">
-      {s.titles.map((t, i) => (
-        <span key={i} className="qtd__ai-buoc">
+    <span className="qtd__ai qtd__ai--chuoi" title={chu.join(" → ")}>
+      {chu.map((t, i) => (
+        <Fragment key={i}>
           {i > 0 && <ArrowRight size={13} aria-label="rồi tới" />}
-          <span>{t}</span>
-        </span>
+          {t}
+        </Fragment>
       ))}
     </span>
   );

@@ -152,8 +152,9 @@ def test_luu_luong_phien_ban_va_nhat_ky(w):
 
     dong = next(d for d in _goi(w, "GET", "/types", w.h_qt) if d["type"] == LOAI)["flow"]
     assert (dong["active"], dong["version"], dong["steps"]) == (True, 2, 2)
-    assert dong["summary"] == {"kind": "chain", "titles": ["Bước 1", "Bước 2"], "field": None,
-                               "fieldTitle": None, "branches": 0}
+    tom = dong["summary"]
+    assert (tom["kind"], [b["title"] for b in tom["chain"]], tom["branches"]) == ("chain", ["Bước 1", "Bước 2"], 0)
+    assert set(tom["names"]["users"]) == {u for b in tom["chain"] for s in b["who"] for u in s["userIds"]}
     assert dong["issues"] == {"errors": 0, "warnings": 0} and dong["savedAt"]
     ds = _goi(w, "GET", f"/types/{LOAI}/flowVersions", w.h_qt)
     assert [(v["version"], v["steps"], v["savedByName"]) for v in ds] == [(2, 2, "api_qt"), (1, 1, "api_qt")]

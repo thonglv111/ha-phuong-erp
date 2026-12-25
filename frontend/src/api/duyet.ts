@@ -1,13 +1,21 @@
 // API — Quy trình duyệt (`/api/duyet`). Hình dạng theo hợp đồng ở
 // docs/superpowers/plans/2026-12-24-quy-trinh-duyet.md, giống qt-mold từng trường.
 import { authed } from "./client";
-import type { FlowGraph, FlowIssue } from "../lib/so-do-duyet/index.ts";
+import type { ApproverSource, FlowGraph, FlowIssue } from "../lib/so-do-duyet/index.ts";
 
 const P = "/api/duyet";
 
 export interface TomTatLuong {
   kind: "none" | "chain" | "branched";
-  titles: readonly string[];
+  /** Các bước khi luồng không chia nhánh: tên bước và nguồn người duyệt. */
+  chain: readonly { title: string; who: readonly ApproverSource[] }[];
+  /** Tên mà nguồn người duyệt nhắc tới. Mã không có ở đây là thứ không còn. */
+  names: {
+    roles: Record<string, { name: string; total: number }>;
+    users: Record<string, string>;
+    units: Record<string, string>;
+    fields: readonly TruongLoai[];
+  };
   field: string | null;
   fieldTitle?: string | null;
   branches: number;
