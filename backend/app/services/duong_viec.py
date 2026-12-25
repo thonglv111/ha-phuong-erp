@@ -8,12 +8,12 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from ..models.order import Order
-from ..models.quotation import Quote
 from ..models.user import User
 from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.duyet_repo import DuyetRepository
+from ..repositories.order_repo import OrderRepository
 from ..repositories.phan_viec_repo import PhanViecRepository
+from ..repositories.quotation_repo import QuotationRepository
 from .duyet.chung import iso
 from .phan_viec import cau_hinh, xem
 from .phan_viec.khau import khau_theo_khoa
@@ -24,10 +24,10 @@ _LY_DO = "Lý do: "
 def _nguoi_lap(db: Session, loai: str, nguon_id: int) -> tuple[int, str, object] | None:
     """Nguồn không qua duyệt: người lập ghi trên chứng từ. Đơn bán không ghi người lập nên lấy người chốt."""
     if loai == "bao_gia":
-        bg = db.get(Quote, nguon_id)
+        bg = QuotationRepository(db).get_by_id(nguon_id)
         return (bg.created_by, "create", bg.created_at) if bg and bg.created_by else None
     if loai == "don_hang_ban":
-        don = db.get(Order, nguon_id)
+        don = OrderRepository(db).get_by_id(nguon_id)
         return (don.ordered_by, "confirm", don.ordered_at) if don and don.ordered_by else None
     return None
 

@@ -107,7 +107,10 @@ export function DaiViec({ viec, toiId, onMo }: {
     );
   }
   if (!viec.du) return null;
-  const quyTrinh = moQuyTrinh(viec.du.item.source);
+  const { source } = viec.du.item;
+  const quyTrinh = moQuyTrinh(source);
+  // Chỉ gọi "Xem quy trình" khi thật sự mở đúng tab đó; nguồn không có tab thì gọi tên chứng từ.
+  const chuMo = quyTrinh?.params.quyTrinh ? "Xem quy trình" : `Xem ${TEN_NGUON[source.type]?.toLowerCase() ?? "chứng từ"}`;
   const het = hetViec(viec.du, toiId);
   return (
     <section className="dv" aria-label="Việc đang làm">
@@ -126,7 +129,7 @@ export function DaiViec({ viec, toiId, onMo }: {
       </ol>
       {quyTrinh && onMo && (
         <button type="button" className="dv__xem" onClick={() => onMo(quyTrinh.nav, { ...quyTrinh.params })}>
-          Xem quy trình
+          {chuMo}
         </button>
       )}
     </section>

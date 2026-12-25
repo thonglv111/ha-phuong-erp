@@ -88,13 +88,13 @@ it("đơn không qua duyệt thì mốc đầu là người chốt đơn", async
 });
 
 it.each([
-  [{ type: "bao_gia", id: 5, number: "BG-1" }, "bao-gia", { openQuoteId: 5, quyTrinh: true }],
-  [{ type: "don_hang_ban", id: 9, number: "DH001" }, "don-hang-ban", { openOrderId: 9 }],
-])("Xem quy trình mở chứng từ nguồn %o", async (source, nav, params) => {
+  ["Xem quy trình", { type: "bao_gia", id: 5, number: "BG-1" }, "bao-gia", { openQuoteId: 5, quyTrinh: true }],
+  ["Xem đơn hàng bán", { type: "don_hang_ban", id: 9, number: "DH001" }, "don-hang-ban", { openOrderId: 9 }],
+])("nút %s mở chứng từ nguồn", async (chu, source, nav, params) => {
   dung({ source });
   const mo = vi.fn();
   render(<Thu onMo={mo} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Xem quy trình" }));
+  fireEvent.click(await screen.findByRole("button", { name: chu }));
   expect(mo).toHaveBeenCalledWith(nav, params);
 });
 
