@@ -39,7 +39,7 @@ export function AdjustRequestsTab({
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(50);
   const [dangTai, setDangTai] = useState(true);
-  const dangGiu = useViecDangGiu(token, "chinh_cong", eventTick);
+  const { ds: dangGiu, loi: loiGiu, thuLai } = useViecDangGiu(token, "chinh_cong", (items ?? []).map((r) => r.id), eventTick);
 
   // Kỳ (Ngày tạo / Ngày công) + trạng thái (thanh tab có số) + Nhân viên, Phòng ban — lọc, đếm,
   // phân trang ở MÁY CHỦ (06/10/2026). Trước đó tải tối đa 200 yêu cầu, không phân trang.
@@ -113,6 +113,8 @@ export function AdjustRequestsTab({
           onChange={(tt) => setLocTab({ ...locTab, tt })}
         />
       </div>
+
+      {loiGiu && <EmptyState trangThai="loi" loi={loiGiu} onThuLai={thuLai} inline />}
 
       {!items ? (
         <EmptyState trangThai="dang-tai" inline />

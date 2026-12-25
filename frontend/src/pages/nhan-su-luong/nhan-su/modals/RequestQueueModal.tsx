@@ -26,7 +26,7 @@ export function RequestQueueModal({
   const onCountRef = useRef(onCount);
   onCountRef.current = onCount;
   const [items, setItems] = useState<UpdateRequest[] | null>(null);
-  const choToi = useViecDangGiu(token, "cap_nhat_ho_so");
+  const { ds: choToi, loi: loiGiu, thuLai } = useViecDangGiu(token, "cap_nhat_ho_so", (items ?? []).map((r) => r.id));
   /** Lỗi TẢI hàng đợi. Trước đây `.catch` nuốt lỗi rồi `setItems([])` ⇒ máy chủ chết mà bảng
    *  vẫn in "không có yêu cầu": HCNS tưởng sạch việc và đóng màn. */
   const [listError, setListError] = useState<string | null>(null);
@@ -62,6 +62,7 @@ export function RequestQueueModal({
           </button>
         </header>
         <div className="ns-modal__body">
+          {loiGiu && <EmptyState trangThai="loi" loi={loiGiu} onThuLai={thuLai} inline />}
           {!items && !listError && <EmptyState trangThai="dang-tai" inline />}
           {listError && (
             <EmptyState trangThai="loi" loi={listError} onThuLai={load} inline />

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, Smartphone } from "lucide-react";
 import { api, type DeviceRow } from "../../../../api/client";
 import { ConfirmDialog } from "../../../../components/ConfirmDialog";
-import { EmptyRow } from "../../../../components/EmptyState";
+import { EmptyRow, EmptyState } from "../../../../components/EmptyState";
 import { RowActionButton } from "../../../../components/RowActionButton";
 import { PhanTrangDayDu } from "../../../../components/PhanTrangDayDu";
 import { StatusTabs } from "../../../../components/StatusTabs";
@@ -74,7 +74,7 @@ export function MayChamCongTab({
   const [err, setErr] = useState<string | null>(null);
   const [moCaiDat, setMoCaiDat] = useState(false);
   const tat = useTat();
-  const dangGiu = useViecDangGiu(token, "may_cham_cong", eventTick);
+  const { ds: dangGiu, loi: loiGiu, thuLai } = useViecDangGiu(token, "may_cham_cong", (items ?? []).map((r) => r.id), eventTick);
 
   const [tuChoi, setTuChoi] = useState<DeviceRow | null>(null);
   const [thuHoi, setThuHoi] = useState<DeviceRow | null>(null);
@@ -344,6 +344,8 @@ export function MayChamCongTab({
           {err}
         </div>
       )}
+
+      {loiGiu && <EmptyState trangThai="loi" loi={loiGiu} onThuLai={thuLai} inline />}
 
       <div className="cc-timesheet-scroll-container cc-may-khung">
         <div ref={cuonRef} className={`cc-may-cuon${tran ? " cc-may-cuon--tran" : ""}${coChon ? " cc-may-cuon--chon" : ""}`}>

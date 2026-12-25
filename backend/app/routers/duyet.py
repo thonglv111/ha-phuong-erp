@@ -197,6 +197,13 @@ def hop_thu(db: Db, user: CurrentUser, view: str = "pending", type: str | None =
     return luot_chay.hop_thu(db, user, view=view, loai=type, tre=overdue, tim=q, limit=limit, con_tro=cursor)
 
 
+@router.get("/tasks/holding")
+def dang_giu(db: Db, user: CurrentUser, type: str, ids: Annotated[str, Query(max_length=6000)] = ""):
+    """Trong các chứng từ đang hiện trên màn, cái nào đang chờ chính người xem quyết. Một câu cho cả trang."""
+    ds = [int(x) for x in ids.split(",") if x.isdigit()]
+    return {"recordIds": sorted(may.viec_cua(db, type, ds, user.id))}
+
+
 @router.post("/tasks/bulk")
 def lam_nhieu(than: LamNhieu, db: Db, user: CurrentUser):
     if than.decision not in ("approve", "reject"):

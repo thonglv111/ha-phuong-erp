@@ -469,3 +469,24 @@ def test_nguoi_dung_ten_co_quyen_duyet_may_van_khong_thay_cau_trung_tren_may_cua
     dong = client.get("/api/attendance/devices?size=100&trang_thai=all", headers=_h(admin)).json()["items"]
     assert [d["trung_voi"] for d in dong if d["id"] == ma] == [None]
     assert [d["trung_voi"] for d in dong if d["id"] != ma] == ["Quản Đốc"]
+
+
+def test_hoi_viec_dang_giu_theo_dong_dang_hien_qua_100_viec(client, nen):
+    with SessionLocal() as db:
+        don = [AttendanceAdjustRequest(employee_id=nen["emp"], work_date=date.fromisoformat(_ngay(1)), check_type="out", reason="Quên chấm",
+                                       status="pending") for _ in range(105)]
+        db.add_all(don)
+        db.commit()
+        ids = [d.id for d in don]
+        for i in ids:
+            may.gui_duyet(db, "chinh_cong", i, actor=db.get(User, nen["uid"]))
+        db.commit()
+    chuoi = ",".join(map(str, ids))
+
+    def hoi(token):
+        r = client.get(f"/api/duyet/tasks/holding?type=chinh_cong&ids={chuoi}", headers=_h(token))
+        assert r.status_code == 200, r.text
+        return r.json()["recordIds"]
+
+    assert hoi(nen["admin"]) == ids
+    assert hoi(nen["tho"]) == []
