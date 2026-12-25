@@ -59,6 +59,16 @@ async function dienVaGhi(u: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("NganGhi hóa đơn mua", () => {
+  it("mở từ việc: chỉ tích dòng của đợt đó, khoá nhà cung cấp, bày dải việc và nút ở chân", async () => {
+    render(<NganGhi nccSan={NCC} dotSan={32} dauPhieu={<p>dải việc</p>} nutTra={<button type="button">Trả lại việc</button>}
+      onDong={() => {}} onDaGhi={() => {}} />);
+    expect(await screen.findByRole("checkbox", { name: nep })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: giayIn })).not.toBeChecked();
+    expect(screen.getByText("dải việc")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Trả lại việc" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Hồng Hà/ })).toBeDisabled();
+  });
+
   it("một màn: mọi dòng tích sẵn, đơn vị hiện tên, không dải bước, chưa gõ gì thì không Lệch", async () => {
     await mo(userEvent.setup());
     expect(screen.getByRole("checkbox", { name: giayIn })).toBeChecked();

@@ -391,8 +391,8 @@ def test_dieu_kien_re_nhanh_chinh_cong_theo_phong_va_vao_hay_ra(client, nen):
     with SessionLocal() as db:  # lượt RA của phòng này không cần duyệt
         so_do = luong_ban_dau.so_do_mot_buoc(
             [{"kind": "role", "role": "1", "allowSelf": True}],
-            [[{"field": "phong_id", "op": "within", "value": phong},
-              {"field": "loai_cham", "op": "eq", "value": "out"}]])
+            [("Lượt ra của phòng này", [{"field": "phong_id", "op": "within", "value": phong},
+                                        {"field": "loai_cham", "op": "eq", "value": "out"}])])
         luong_ban_dau.ghi_luong(db, "chinh_cong", so_do, ghi_de=True)
         db.commit()
     ra, vao = _gui(client, nen, ngay=_ngay(), loai="out"), _gui(client, nen, ngay=_ngay(1), gio="08:00", loai="in")

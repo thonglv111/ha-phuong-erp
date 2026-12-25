@@ -57,14 +57,15 @@ def _buoc(nguon: list[dict], tiep: str, bat_y_kien: bool) -> dict:
             "allowTransfer": False}
 
 
-def so_do_mot_buoc(nguon: list[dict], bo_qua: list[list[dict]] = (), *, bat_y_kien: bool = False) -> dict:
-    """Một bước duyệt. `bo_qua`: mỗi phần tử là một bộ điều kiện mà thỏa thì không cần duyệt."""
+def so_do_mot_buoc(nguon: list[dict], bo_qua: list[tuple[str, list[dict]]] = (), *, bat_y_kien: bool = False) -> dict:
+    """Một bước duyệt. `bo_qua`: mỗi phần tử là `(tên nhánh, bộ điều kiện)` mà thỏa thì không cần duyệt;
+    tên nói điều kiện để nhìn sơ đồ biết nhánh nào là gì."""
     dau, cuoi = {"id": "start", "kind": "start", "next": "s1"}, {"id": "end", "kind": "end"}
     if not bo_qua:
         return {"schema": 2, "nodes": [dau, _buoc(nguon, "end", bat_y_kien), cuoi]}
-    nhanh = [{"key": f"bo_qua_{i}", "label": "Không cần duyệt", "active": True, "when": dk, "next": "j"}
-             for i, dk in enumerate(bo_qua, 1)]
-    nhanh.append({"key": "con_lai", "label": "Cần duyệt", "active": True, "next": "s1"})
+    nhanh = [{"key": f"bo_qua_{i}", "label": ten, "active": True, "when": dk, "next": "j"}
+             for i, (ten, dk) in enumerate(bo_qua, 1)]
+    nhanh.append({"key": "con_lai", "label": "Còn lại", "active": True, "next": "s1"})
     return {"schema": 2, "nodes": [
         {**dau, "next": "c"},
         {"id": "c", "kind": "condition", "join": "j", "rule": {"kind": "rules"}, "branches": nhanh},
@@ -78,12 +79,15 @@ KHONG_DUYET = {"schema": 2, "nodes": [{"id": "start", "kind": "start", "next": "
 
 
 def _bao_gia(db: Session) -> dict:
-    thuong_mai = [{"field": "loai_don", "op": "eq", "value": "thuong_mai"}]
-    bo_qua = [thuong_mai]
-    if not tat(THUONG_MAI):  # Hà Phương: chỉ báo giá đặc thù mới phải duyệt
-        bo_qua.append([{"field": "truoc_vat", "op": "lt", "value": NGUONG_GIA_TRI_CAO},
-                       {"field": "duoi_von", "op": "eq", "value": "false"},
-                       {"field": "ngoai_muc", "op": "eq", "value": "false"}])
+    bo_qua = []
+    if not tat(THUONG_MAI):  # Hà Phương: đơn thương mại không duyệt, còn lại chỉ báo giá đặc thù mới duyệt
+        # Bản tắt phân hệ thương mại không đường nào tạo được báo giá thương mại, nên không dựng nhánh đó.
+        bo_qua.append(("Đơn thương mại", [{"field": "loai_don", "op": "eq", "value": "thuong_mai"}]))
+        nguong = f"{NGUONG_GIA_TRI_CAO:,}".replace(",", ".")
+        bo_qua.append((f"Dưới {nguong}, không dưới vốn, trong mức khách",
+                       [{"field": "truoc_vat", "op": "lt", "value": NGUONG_GIA_TRI_CAO},
+                        {"field": "duoi_von", "op": "eq", "value": "false"},
+                        {"field": "ngoai_muc", "op": "eq", "value": "false"}]))
     # Người duyệt báo giá phải ghi ý kiến dù đồng ý hay không (chủ chốt); đơn mua thì không.
     return so_do_mot_buoc(nguon_theo_o_quyen(db, "bao_gia", "can_approve_exception"), bo_qua, bat_y_kien=True)
 

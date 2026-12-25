@@ -48,7 +48,7 @@ def danh_sach(db: Session) -> list[dict]:
             bg = khai.doc(db, obj)
             gui = nguoi_lap or bg.dung_ten_id
             ra.append({
-                "type": khai.khoa, "typeTitle": khai.ten, "id": ma, "number": bg.so,
+                "type": khai.khoa, "typeTitle": khai.ten_cua(bg.so), "id": ma, "number": bg.so,
                 "submitterName": to_chuc.ten(gui) if gui and gui > 0 else bg.doi_tac,
                 "sentAt": iso(getattr(obj, "submitted_at", None) or getattr(obj, "created_at", None)),
                 "reason": _vi_sao(repo, to_chuc, khai, obj, bg),

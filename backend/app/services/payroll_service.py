@@ -39,6 +39,7 @@ from ..models.payroll import (
     ADV_CANCELLED,
     ADV_KIND_LUONG_DOT_1,
     ADV_KIND_TAM_UNG,
+    ADV_TIEN_TO,
     ADV_PAID,
     ADV_PENDING,
     ADV_REJECTED,
@@ -1108,7 +1109,7 @@ class PayrollService:
 
     @staticmethod
     def _advance_code_head(advance_date, kind) -> str:
-        pre = "L1" if kind == ADV_KIND_LUONG_DOT_1 else "TU"
+        pre = ADV_TIEN_TO.get(kind, "TU")
         d = advance_date
         if isinstance(d, str):
             try:

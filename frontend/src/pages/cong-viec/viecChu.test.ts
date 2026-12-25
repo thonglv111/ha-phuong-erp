@@ -2,6 +2,7 @@ import { money } from "../../utils/format";
 import { describe, expect, it } from "vitest";
 
 import type { TheViec } from "../../api/phanViec";
+import { moDeLam } from "../../components/phan-viec/lamViec";
 import { chuNut, chuHang, chuThieuQuyen } from "./viecChu";
 
 const the = (direction?: "nhap" | "xuat") => ({
@@ -75,4 +76,25 @@ describe("chuHang · khâu thu chi tiền", () => {
   it("máy chủ không trả tiền thì không hiện", () => {
     expect(chuHang(the("lap_phieu_thu", null)).sl).toBe("");
   });
+});
+
+describe("việc Nhận hàng mà đơn chưa đặt nhà cung cấp", () => {
+  const v = { step: "nhan_hang", summary: { goods: ["Giấy Duplex"], goodsCount: 1, left: 500, uom: "tờ", done: 0,
+    amount: null, drafts: [], toOrder: true } } as unknown as TheViec;
+
+  it("nói chưa đặt nhà cung cấp và nút là Đặt hàng", () => {
+    expect(chuHang(v).sl).toBe("Chưa đặt nhà cung cấp");
+    expect(chuNut(v)).toBe("Đặt hàng");
+  });
+
+  it("việc hóa đơn mua mở thẳng ngăn ghi kèm mã việc", () => {
+    expect(moDeLam("ghi_hoa_don_mua", { type: "dot_nhan_hang", id: 3, number: "DMH-1 đợt 1" }))
+      .toEqual({ nav: "ke-toan-hoa-don-mua", params: { deLam: true } });
+  });
+});
+
+it("làm hết rồi thì không ghi Còn 0", () => {
+  const v = { step: "ghi_hoa_don_mua", summary: { goods: ["Giấy Duplex"], goodsCount: 1, left: 0, uom: "tờ", done: 600,
+    amount: null, drafts: [] } } as unknown as TheViec;
+  expect(chuHang(v)).toMatchObject({ da: "Đã làm 600 tờ", con: "" });
 });

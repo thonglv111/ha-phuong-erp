@@ -1,7 +1,8 @@
 /** Ngăn XEM PHIẾU giao hàng (chỉ đọc), vỏ chung `NganPhai`: đầu ngăn số + trạng thái + In phiếu + Lập hóa
  *  đơn; cột trái khách và thông tin giao; cột phải ba tab Hàng giao, Sổ kho, Nhật ký.
- *  Nút chính là việc làm tiếp mà người xem có quyền. Không có nút nào chưa có màn. */
-import { FilePlus2, Pencil, Phone, Printer } from "lucide-react";
+ *  Menu ⋯ có Hủy phiếu; Khách trả hàng khi còn số trả được. Nút chính là việc làm tiếp mà người xem có
+ *  quyền. */
+import { FilePlus2, Pencil, Phone, Printer, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError } from "../../../api/client";
@@ -18,7 +19,8 @@ import { useLaDienThoai } from "../../../utils/dienThoai";
 import { NganGhi } from "../../ke-toan/hoa-don-ban/NganGhi";
 import { ngayGio } from "../../ke-toan/shared/dinhDang";
 import { NganPhai } from "../../ke-toan/shared/NganPhai";
-import { Dong, useTabNho } from "../../ke-toan/shared/NganPhieu";
+import { Dong, KhungHuyPhieu, MenuThaoTac, useHuyPhieu, useTabNho } from "../../ke-toan/shared/NganPhieu";
+import { HopKhachTra } from "./HopKhachTra";
 import { useMoDon } from "./moDon";
 import { PhieuGiaoHangPrint } from "./PhieuGiaoHangPrint";
 import { TabHangGiao } from "./TabHangGiao";
@@ -60,6 +62,16 @@ export function NganPhieu({
   const [dangGhiHd, setDangGhiHd] = useState(false);
   const [phieuKho, setPhieuKho] = useState<number | null>(null);
   const [lamMoi, setLamMoi] = useState(0);
+  const [dangTra, setDangTra] = useState(false);
+  /** Phiếu vừa đổi từ trong ngăn: nạp lại ngăn (sổ kho, nhật ký) và bảng bên dưới. */
+  const vuaDoi = (moi: PhieuGiaoChiTiet) => {
+    setP(moi);
+    setLoi(null);
+    setLamMoi((n) => n + 1);
+    onDoi();
+  };
+  const huy = useHuyPhieu(
+    token && p ? (lyDo) => phieuGiaoHangApi.huy(token, id, p.ban_sua, lyDo) : null, vuaDoi);
   const tabHien = tab === "kho" || tab === "nk" ? tab : "hang";
 
   const baoLoi = useCallback((e: unknown, cau: string) => setLoi(e instanceof ApiError ? e.message : cau), []);
@@ -100,6 +112,9 @@ export function NganPhieu({
     && p.orders.some((o) => !o.chua_ghi_duoc_vi);
   const suaDuoc = !!p && !!onSua && can("phieu_giao_hang", "update") && ["nhap", "bi_tra_lai"].includes(p.trang_thai);
   const xemKho = can("kho", "read");
+  const traDuoc = !!p && can("phieu_giao_hang", "handover") && p.dong.some((d) => d.con_tra > 0);
+  const menuHuy = !!p && can("phieu_giao_hang", "update") && p.trang_thai !== "da_huy";
+  const daRaKho = !!p && p.dong.some((d) => d.so_xuat > 0);
 
   return (
     <>
@@ -109,8 +124,19 @@ export function NganPhieu({
         tieuDe={p?.ma ?? "Đang tải…"}
         the={p ? <TrangThaiPhieuGiao p={p} /> : undefined}
         // Không có nút thì phải là `undefined`: `false` vẫn dựng khung nút rỗng, chừa khoảng trống.
-        hanhDong={inDuoc || lapHd || suaDuoc ? (
+        hanhDong={inDuoc || lapHd || suaDuoc || traDuoc || menuHuy ? (
           <>
+            {menuHuy && (
+              <MenuThaoTac muc={[{
+                nhan: "Hủy phiếu",
+                phu: daRaKho ? "Kho đã xuất hàng nên không hủy được. Dùng Khách trả hàng."
+                  : p.trang_thai === "da_gui_kho" ? "Đề nghị kho hủy theo, hàng trở lại đơn"
+                    : "Phiếu còn trong danh sách với dấu Đã hủy",
+                nguy: true,
+                khoa: daRaKho,
+                onChon: huy.moKhung,
+              }]} />
+            )}
             {suaDuoc && (
               <Button variant="accent" onClick={() => onSua!(id)}>
                 <Pencil size={15} aria-hidden="true" /> Sửa phiếu
@@ -119,6 +145,11 @@ export function NganPhieu({
             {inDuoc && (
               <Button variant={lapHd ? "secondary" : "accent"} onClick={() => setDangIn(true)}>
                 <Printer size={15} aria-hidden="true" /> In phiếu
+              </Button>
+            )}
+            {traDuoc && (
+              <Button variant="secondary" onClick={() => setDangTra(true)}>
+                <Undo2 size={15} aria-hidden="true" /> Khách trả hàng
               </Button>
             )}
             {lapHd && (
@@ -131,8 +162,14 @@ export function NganPhieu({
         len={len}
         xuong={xuong}
         onDong={onDong}
+        chanDong={huy.goDo}
+        cauHoiBo="Bỏ lý do đang gõ?"
       >
         {loi && <p className="lds-do" role="alert">{loi}</p>}
+        {p && huy.mo && (
+          <KhungHuyPhieu ma={p.ma} huy={huy} goiY="VD: Khách hẹn lại ngày nhận"
+            ghi="Đề nghị kho của phiếu hủy theo và hàng trở lại còn phải giao của đơn. Cần giao lại thì lập phiếu mới." />
+        )}
         {p && (
           <div className="pgh-ngan__than">
             <aside className="pgh-trai" aria-label="Thông tin giao">
@@ -238,6 +275,13 @@ export function NganPhieu({
         )}
       </NganPhai>
       {dangIn && <PhieuGiaoHangPrint phieuId={id} coTien={coTien} onClose={() => { setDangIn(false); setLamMoi((n) => n + 1); }} />}
+      {dangTra && p && token && (
+        <HopKhachTra p={p} token={token} onDong={() => setDangTra(false)}
+          onXong={(moi) => {
+            setDangTra(false);
+            vuaDoi(moi);
+          }} />
+      )}
       {dangGhiHd && p && (
         <NganGhi
           khachSan={p.customer_id != null ? { id: p.customer_id, name: p.khach_ten ?? "" } : null}

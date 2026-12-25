@@ -112,6 +112,10 @@ export interface PhieuGiaoHangDongCT {
   /** Số khách thực nhận đã chốt; null = đơn chưa chốt. */
   so_giao: number | null;
   da_ghi: number;
+  /** Khách đã trả, đang chờ kho ghi sổ phiếu nhập. */
+  cho_tra: number;
+  /** Số còn trả được (đã trừ phần đang chờ kho). */
+  con_tra: number;
   lo: string[];
   gio_len_xe: string | null;
   don_gia?: number;
@@ -271,6 +275,15 @@ export const phieuGiaoHangApi = {
   },
   nhatKy(token: string, id: number): Promise<PhieuGiaoNhatKy[]> {
     return authed<PhieuGiaoNhatKy[]>(`${GOC}/${id}/nhat-ky`, token);
+  },
+  huy(token: string, id: number, ban: number, ly_do: string): Promise<PhieuGiaoChiTiet> {
+    return authed<PhieuGiaoChiTiet>(`${GOC}/${id}/huy`, token, { method: "POST", body: JSON.stringify({ ban, ly_do }) });
+  },
+  traHang(token: string, id: number, ban: number, dong: { dong_id: number; so_luong: number }[]):
+    Promise<PhieuGiaoChiTiet> {
+    return authed<PhieuGiaoChiTiet>(`${GOC}/${id}/tra-hang`, token, {
+      method: "POST", body: JSON.stringify({ ban, dong }),
+    });
   },
   lenXe(token: string, id: number, dong_id: number, len_xe: boolean): Promise<PhieuGiaoChiTiet> {
     return authed<PhieuGiaoChiTiet>(`${GOC}/${id}/len-xe`, token, {

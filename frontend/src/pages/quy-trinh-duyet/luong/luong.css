@@ -126,6 +126,8 @@ button.qtl__tu-choi:hover { text-decoration: underline; }
 }
 .qtl__ben { flex: none; width: 360px; overflow: auto; background: var(--canvas); box-shadow: -1px 0 0 var(--rule-soft); }
 .qtl__bang { display: grid; gap: 12px; align-content: start; padding: 12px 16px 24px; }
+/* Cột lưới bị khóa theo bề ngang bảng: để `auto` thì tên vai dài kéo cột rộng ra và cắt mép phải. */
+.qtl__bang, .qtl__bang-than, .qtl__bang-than div.qtl__truong, .qtl__hang-nguon > div { grid-template-columns: minmax(0, 1fr); }
 .qtl__bang-dau { display: flex; align-items: flex-start; gap: 4px; }
 .qtl__bang-dau > div { flex: 1; min-width: 0; }
 .qtl__bang-dau h2 { flex: 1; margin: 0; font-size: 15px; font-weight: 400; }

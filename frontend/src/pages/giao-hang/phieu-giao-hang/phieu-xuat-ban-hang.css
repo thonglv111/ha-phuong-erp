@@ -58,3 +58,13 @@
   .ps-dialog:has(.mx, .mx-tai) .ps-chon-mau button { white-space: nowrap; }
   .ps-dialog:has(.mx, .mx-tai) .ps-dialog-head { flex-wrap: wrap; }
 }
+
+/* Đầu khung và hàng nút đứng yên, chỉ tờ giấy cuộn (khung .ps-dialog vẫn là chỗ cuộn, xem print-sheet.css). */
+@media screen {
+  /* Tờ giấy không co theo khung: co thì hàng nút nằm giữa trang và trôi theo lúc cuộn. */
+  .ps-dialog:has(.mx, .mx-tai) > * { flex-shrink: 0; }
+  .ps-dialog:has(.mx, .mx-tai) .ps-dialog-head,
+  .ps-dialog:has(.mx, .mx-tai) .ps-dialog-actions { position: sticky; z-index: 1; background: #fff; }
+  .ps-dialog:has(.mx, .mx-tai) .ps-dialog-head { top: 0; }
+  .ps-dialog:has(.mx, .mx-tai) .ps-dialog-actions { bottom: 0; }
+}

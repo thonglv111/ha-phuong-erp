@@ -1,6 +1,6 @@
 // Ngăn CHI TIẾT ĐƠN MUA ở màn Mua hàng — phương án 3 (07/10/2026): thân ngăn là `NganDonMua` dùng
 // CHUNG với Kế toán; ở đây chỉ còn cụm nút đầu ngăn và các việc trên đợt giao của Thu mua.
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import {
   api,
   type MuaChoLenh,
@@ -43,7 +43,9 @@ export function PurchaseDetailDrawer({
   setDeliveryModal,
   setDeletingDelivery,
   setCloseModal,
+  viecLam,
 }: {
+  viecLam?: { dau: ReactNode; nut: ReactNode };
   selected: PurchaseRequestRow;
   setSelectedId: Dispatch<SetStateAction<number | null>>;
   /** Thiếu = không có ô Xem màn Yêu cầu mua hàng ⇒ mã chỉ hiện dạng chữ. */
@@ -213,6 +215,7 @@ export function PurchaseDetailDrawer({
       onMoLenh={onMoLenh}
       credit={credit}
       coDuyet
+      viecLam={viecLam}
       viecDot={{
         ghiDuoc: ghiDotDuoc(selected),
         nhapKhoDuoc: canUpdate && coQuyenNhapKho,

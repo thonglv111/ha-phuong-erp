@@ -2,6 +2,7 @@
 import type { TruongLoai } from "../../../api/duyet";
 import { indexNodes, rangeOf, type FlowChange, type FlowGraph } from "../../../lib/so-do-duyet/index.ts";
 import { dichTuChoi, type KetTuChoi, laNgay, ngayChu, soVi, tenNhanh, tenTruong, type TenGoi } from "./chu";
+import { nhanhTrong } from "./sua";
 
 const TEN_CAI_DAT: Record<string, string> = {
   who: "người duyệt", decide: "cách quyết", due: "hạn duyệt", overdue: "cách xử lý khi quá hạn", reject: "nơi trả về",
@@ -55,7 +56,9 @@ export function keTheoNhanh(
       return n?.kind === "step" ? [n.title || "bước chưa đặt tên"] : [];
     });
     const dau = re.kind === "condition" ? tenNhanh(re, i, truong, ten) : b.label || `Nhánh ${i + 1}`;
-    return `${dau}: ${buoc.length ? buoc.join(", rồi ") : "không cần duyệt"}`;
+    // Cùng chữ với sơ đồ: nhánh không có bước mà luồng còn bước khác thì đơn vẫn có người duyệt.
+    const trong = (re.kind === "condition" ? nhanhTrong(graph, re, re.branches[i]) : null) ?? "Không thêm bước duyệt";
+    return `${dau}: ${buoc.length ? buoc.join(", rồi ") : trong.toLowerCase()}`;
   });
   return { dau: `${dong} ${theo}${noi ? ` trong nhánh ${noi}` : ""}`, nhanh };
 }

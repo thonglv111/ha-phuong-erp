@@ -24,6 +24,7 @@ from ..services.phieu_giao_hang import (
     PhieuGiaoHangConflict, PhieuGiaoHangError, PhieuGiaoHangNotFound, PhieuGiaoHangService,
 )
 from ..services.phieu_giao_hang.doc import PhieuGiaoHangDocService
+from ..services.phieu_giao_hang.kho import bao_doi
 from ..services.phieu_xuat_ban_hang import PhieuXuatChuaCo
 from ..services.rbac_service import AuthorizationService
 from .delivery import _stock_request_service
@@ -246,6 +247,7 @@ def sua(phieu_id: int, body: PhieuSuaIn, svc: Service, db: Db, authz: Authz, use
 def xac_nhan(phieu_id: int, body: BanIn, svc: Service, db: Db, authz: Authz, user: Writer) -> dict:
     _p, req = _ghi(db, lambda: svc.xac_nhan(phieu_id, ban=body.ban, actor=user, scope=_scope(authz, user)))
     svc.stock_requests.thong_bao_yeu_cau_moi(req)  # SAU commit, không thì kho chưa thấy đề nghị
+    bao_doi()
     return _chi_tiet(svc, authz, user, phieu_id)
 
 
@@ -254,6 +256,7 @@ def tra_hang(phieu_id: int, body: TraHangIn, svc: Service, db: Db, authz: Authz,
     _p, req = _ghi(db, lambda: svc.tra_hang(phieu_id, dong=[d.model_dump() for d in body.dong], ban=body.ban,
                                              actor=user, scope=_scope(authz, user)))
     svc.stock_requests.thong_bao_yeu_cau_moi(req)
+    bao_doi()
     return _chi_tiet(svc, authz, user, phieu_id)
 
 
@@ -272,4 +275,5 @@ def len_xe(phieu_id: int, body: LenXeIn, svc: Service, db: Db, authz: Authz, use
 @router.post("/{phieu_id}/huy")
 def huy(phieu_id: int, body: HuyIn, svc: Service, db: Db, authz: Authz, user: Editor) -> dict:
     _ghi(db, lambda: svc.huy(phieu_id, ly_do=body.ly_do, ban=body.ban, actor=user, scope=_scope(authz, user)))
+    bao_doi()
     return _chi_tiet(svc, authz, user, phieu_id)

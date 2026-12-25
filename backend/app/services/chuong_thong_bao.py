@@ -21,7 +21,7 @@ from ..repositories.hop_thu_repo import TIN_CUA_VIEC, HopThuRepository
 from ..repositories.module_notification_repo import ModuleNotificationRepository
 from ..repositories.notification_repo import NotificationRepository
 from ..schemas.chuong_thong_bao import ChuongDich, ChuongDong, ChuongOut
-from .duyet.chung import loai_dang_bat, utc
+from .duyet.chung import bang_ten, loai_dang_bat, utc
 from .thong_bao_man import KENH_VIEC, dieu_kien_cua
 
 SO_DONG = 30
@@ -210,7 +210,7 @@ def liet_ke(db: Session, authz, user, *, now: datetime | None = None) -> ChuongO
     repo = ModuleNotificationRepository(db)
     dk = dieu_kien_cua(db, authz, user)
     hop = HopThuRepository(db)
-    ten_loai = {k: v.ten for k, v in loai_dang_bat().items()}
+    ten_loai = bang_ten(loai_dang_bat())
     # Tin chờ duyệt của một việc: việc đó chỉ một dòng, các lần nhắc hạn gộp vào tin mới nhất.
     cua_viec = [d for d in repo.gan_day(user.id, dk, tu=tu, gioi_han=SO_DONG * 3)
                 if d["channel"] == "duyet" and d["event_type"] in TIN_CUA_VIEC and d["source_code"]]

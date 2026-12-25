@@ -41,6 +41,12 @@ def ma_so(chu, code: str = "NOT_FOUND", cau: str = "Không tìm thấy.") -> int
         raise LoiDuyet(code, cau, 404) from None
 
 
+def bang_ten(bat: dict) -> dict[tuple[str, str], str]:
+    """`{(loại, đầu mã): tên}` của một phiếu, đầu mã cụ thể đứng trước đầu mã rỗng: cho câu SQL tính đúng
+    như `ten_cua`."""
+    return {(k, p): t for k, v in bat.items() for p, t in (*v.ten_theo_tien_to, ("", v.ten_don or v.ten))}
+
+
 def loai_dang_bat() -> dict[str, LoaiDuyet]:
     return {x.khoa: x for x in dang_ky.tat_ca() if x.dang_bat()}
 

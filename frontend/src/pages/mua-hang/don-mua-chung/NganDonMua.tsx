@@ -109,6 +109,7 @@ export function NganDonMua({
   onMoLenh,
   coDuyet = false,
   tang,
+  viecLam,
 }: {
   row: PurchaseRequestRow;
   duongDan: string;
@@ -133,6 +134,8 @@ export function NganDonMua({
   /** Tăng lên khi vừa lập phiếu chi — nạp lại danh sách phiếu chi của đơn. */
   phieuChiTick?: number;
   onMoLenh?: (l: MuaChoLenh) => void;
+  /** Ngăn mở từ việc được giao: dải việc ở đầu, nút "Trả lại việc" ở chân. */
+  viecLam?: { dau: ReactNode; nut: ReactNode };
   /** 1 = ngăn mở chồng lên ngăn khác (đơn mở từ phiếu chi, công nợ). */
   tang?: number;
   /** Gắn bộ duyệt theo luồng: tab Quy trình, dải bị trả lại, chip và nút Trả lại, Duyệt, Rút lại. */
@@ -211,7 +214,7 @@ export function NganDonMua({
           </span>
         }
         hanhDong={!hep && nutDuyet ? <>{nutDuyet}{hanhDong}</> : hanhDong}
-        chan={hep && nutDuyet ? nutDuyet : undefined}
+        chan={viecLam || (hep && nutDuyet) ? <>{viecLam?.nut}{hep && nutDuyet}</> : undefined}
         phuDe={
           <div style={{ display: "block", width: "100%" }}>
             {nd && <div className="mh-mo" style={{ marginBottom: 8 }}>{nd}</div>}
@@ -247,8 +250,9 @@ export function NganDonMua({
           </div>
         }
         canhBao={
-          credit?.vuot_han_muc || canhBao || tiepTheo || coQuyTrinh ? (
+          credit?.vuot_han_muc || canhBao || tiepTheo || coQuyTrinh || viecLam ? (
             <div className="mh-dai-duyet">
+              {viecLam?.dau}
               {coQuyTrinh && <><DaiTraLai duong={duyet.duong} dong={row.lines.map((l) => ({ id: String(l.id), ten: l.item_name }))} />
                 <DaiDaSua duong={duyet.duong} /></>}
               {tiepTheo}

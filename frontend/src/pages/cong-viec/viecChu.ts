@@ -21,6 +21,7 @@ const NUT: Record<string, string> = {
 /** Chữ trên nút làm: đang có phiếu dở thì làm tiếp, đã giao một phần thì giao tiếp. */
 export function chuNut(v: TheViec): string {
   if (v.summary.drafts.length) return "Làm tiếp";
+  if (v.summary.toOrder) return "Đặt hàng";
   if (v.step === "lap_phieu_giao" && (v.summary.done ?? 0) > 0) return "Giao tiếp";
   if (v.step === "lap_phieu_kho" && v.source.direction) return v.source.direction === "nhap" ? "Nhập kho" : "Xuất kho";
   return NUT[v.step] ?? "Lập chứng từ";
@@ -64,6 +65,7 @@ export function chuHang(v: TheViec): { ten: string; sl: string; da: string; con:
   const ten = s.goodsCount > 1 ? `${dau} và ${s.goodsCount - 1} món nữa` : dau;
   // Khâu đếm theo dòng: tên đã nói "và n món nữa", nhắc số dòng là nói hai lần.
   // Khâu tiền: người thu chi cần biết còn bao nhiêu; không có ô xem tiền thì máy chủ không trả `amount`.
+  if (s.toOrder) return { ten, sl: "Chưa đặt nhà cung cấp", da: "", con: "" };
   if (s.toSubmit && s.drafts.length) {
     const them = s.drafts.length > 1 ? ` và ${s.drafts.length - 1} đơn nữa` : "";
     return { ten, sl: `Còn gửi duyệt ${s.drafts[0].number}${them}`, da: "", con: "" };
@@ -74,7 +76,7 @@ export function chuHang(v: TheViec): { ten: string; sl: string; da: string; con:
   }
   const coSo = s.left !== null && !!s.uom && s.uom !== "dòng";
   if (coSo && (s.done ?? 0) > 0) {
-    return { ten, sl: "", da: `Đã làm ${soVN(s.done)} ${s.uom}`, con: `Còn ${soVN(s.left)} ${s.uom}` };
+    return { ten, sl: "", da: `Đã làm ${soVN(s.done)} ${s.uom}`, con: s.left ? `Còn ${soVN(s.left)} ${s.uom}` : "" };
   }
   return { ten, sl: coSo ? `${soVN(s.left)} ${s.uom}` : "", da: "", con: "" };
 }

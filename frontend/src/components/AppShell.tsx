@@ -1804,7 +1804,14 @@ export function AppShell() {
           />
         );
       case "ke-toan-hoa-don-mua":
-        return <HoaDonMuaPage eventTick={tickCua("mua_ke_toan", "khvt")} moMa={navParams?.moHoaDonMuaMa ?? null} />;
+        return (
+          <HoaDonMuaPage
+            navigate={navigate}
+            eventTick={tickCua("mua_ke_toan", "khvt")}
+            moMa={navParams?.moHoaDonMuaMa ?? null}
+            viecId={navParams?.workItem ?? null}
+          />
+        );
       case "ke-toan-phieu-thu":
         return (
           <PaymentReceiptsPage

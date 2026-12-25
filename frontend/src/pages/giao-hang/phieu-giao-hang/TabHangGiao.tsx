@@ -93,11 +93,21 @@ function DaLapHoaDon({ d }: { d: PhieuGiaoHangDongCT }) {
   );
 }
 
+/** Số khách thực nhận khi khác số giao, và phần khách trả đang chờ kho nhập lại. */
+function SoTra({ d }: { d: PhieuGiaoHangDongCT }) {
+  return (
+    <>
+      {d.so_giao != null && d.so_giao !== d.so_luong && <span className="pgh-phu">{`giao ${soVN(d.so_giao)}`}</span>}
+      {d.cho_tra > 0 && <span className="pgh-phu">{`chờ nhập lại ${soVN(d.cho_tra)}`}</span>}
+    </>
+  );
+}
+
 function SoLuong({ d }: { d: PhieuGiaoHangDongCT }) {
   return (
     <>
       <span>{soVN(d.so_luong)}</span>
-      {d.so_giao != null && d.so_giao !== d.so_luong && <span className="pgh-phu">{`giao ${soVN(d.so_giao)}`}</span>}
+      <SoTra d={d} />
     </>
   );
 }
@@ -138,7 +148,7 @@ export function TabHangGiao({
               {dong.map((d) => (
                 <li key={d.id} className="pgh-mon__dong">
                   <span>{d.ten}</span>
-                  <span className="pgh-mon__so">{`${soVN(d.so_luong)} ${d.dvt ?? ""}`}</span>
+                  <span className="pgh-mon__so">{`${soVN(d.so_luong)} ${d.dvt ?? ""}`}<SoTra d={d} /></span>
                   {onLenXe ? (
                     <label className="pgh-len">
                       <input type="checkbox" className="lds-cb" checked={!!d.gio_len_xe} onChange={(e) => onLenXe(d.id, e.target.checked)}

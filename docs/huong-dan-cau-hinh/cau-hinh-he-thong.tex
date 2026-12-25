@@ -1583,7 +1583,7 @@ thứ đó.
 
 \so{2} Lọc theo loại có cần duyệt hay không.
 
-\so{3} Mỗi dòng là một loại đơn. Cột \oo{Ai duyệt} tóm tắt người duyệt, cột \oo{Kiểm tra} báo luồng còn lỗi hay
+\so{3} Mỗi dòng là một loại đơn. Dòng \oo{Tạm ứng, lương đợt 1} là một luồng dùng cho cả hai loại phiếu. Cột \oo{Ai duyệt} tóm tắt người duyệt, cột \oo{Kiểm tra} báo luồng còn lỗi hay
 còn chỗ cần lưu ý. Bấm vào dòng để mở luồng.
 
 \Needspace*{20\baselineskip}
@@ -1614,8 +1614,8 @@ Bấm \oo{Thêm nguồn} để gộp nhiều người cùng duyệt một bướ
 \oo{Đúng phòng mình}.
 
 \so{3} \oo{Cách duyệt}: một người là đủ, tất cả cùng duyệt, lần lượt từng người, hoặc đủ số người thì qua (gõ
-thêm \oo{Số người cần duyệt}). Cách nào thì một người từ chối cũng làm đơn dừng, riêng cách một người là đủ thì
-ai quyết trước theo người đó.}
+thêm \oo{Số người cần duyệt}). Một người từ chối là đơn dừng. Riêng cách \oo{Một người duyệt là đủ} thì ai bấm
+trước tính theo người đó.}
 
 Muốn tổ trưởng chỉ duyệt đơn của tổ mình, chọn một trong hai:
 
@@ -1651,10 +1651,10 @@ cấp trên, tự duyệt hoặc tự từ chối.
 \Needspace*{22\baselineskip}
 \subsection{Chia nhánh theo số tiền hay điều kiện}\label{qt-dieu-kien}
 
-Ví dụ: tạm ứng nào cũng do trưởng đơn vị duyệt, từ 1.000.000 đ trở lên thì Nhân sự duyệt thêm.
+Ví dụ: tạm ứng và lương đợt 1 đều do trưởng đơn vị duyệt, từ 1.000.000 đ trở lên thì Nhân sự duyệt thêm.
 
 \begin{enumerate}
-\item Mở luồng \oo{Tạm ứng}, bước đầu chọn \oo{Trưởng đơn vị của người đứng tên}, đặt tên
+\item Mở luồng \oo{Tạm ứng, lương đợt 1}, bước đầu chọn \oo{Trưởng đơn vị của người đứng tên}, đặt tên
 \q{Trưởng đơn vị duyệt}.
 \item Bấm dấu cộng dưới bước đó, chọn \oo{Điều kiện}.
 \end{enumerate}
@@ -1692,7 +1692,7 @@ Sửa xong, thanh dưới cùng ghi số chỗ đã sửa. Còn lỗi thì nút 
 luồng cũ.
 
 Tab \oo{Trạng thái} cho thấy đơn đi qua những trạng thái nào. Tab \oo{Nhật ký} ghi ai đổi gì, lúc nào, và cho
-xem lại hoặc so hai bản. Ở đây chữ \q{không cần duyệt} sau một nhánh nghĩa là nhánh đó không thêm bước.
+xem lại hoặc so hai bản.
 
 \rong[0.86\linewidth]{qt-08-trang-thai.png}
 \rong[0.86\linewidth]{qt-09-nhat-ky.png}
@@ -1752,8 +1752,7 @@ Hai luồng này do chủ công ty tự đặt, cách làm như trên. Luồng c
 
 \begin{itemize}
 \item \oo{Báo giá}: một bước gồm những vai có ô \oo{Duyệt báo giá} (chương \ref{kinh-doanh}), bắt ghi ý kiến, từ
-chối thì khóa báo giá. Nhánh \q{Không cần duyệt} dành cho đơn hàng thương mại, ở Sao Việt Nhật không có loại
-này, nên báo giá nào cũng phải duyệt.
+chối thì khóa báo giá. Luồng không rẽ nhánh nên báo giá nào cũng phải duyệt.
 \item \oo{Đơn mua hàng}: một bước gồm những vai có quyền duyệt đơn mua ở phân hệ Kế toán.
 \end{itemize}
 

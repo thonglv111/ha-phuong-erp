@@ -305,6 +305,12 @@ class PhanViecRepository:
     def so_cua(self, ids: Sequence[int]) -> dict[int, PhanViecSo]:
         return {d.viec_id: d for d in self.db.scalars(select(PhanViecSo).where(PhanViecSo.viec_id.in_(ids)))}
 
+    def ncc_cua_dot(self, delivery_id: int) -> int | None:
+        return self.db.scalar(
+            select(PurchaseRequest.supplier_id)
+            .join(PurchaseDelivery, PurchaseDelivery.purchase_request_id == PurchaseRequest.id)
+            .where(PurchaseDelivery.id == delivery_id))
+
     def dong_dot(self, delivery_ids: Sequence[int]) -> list[tuple[int, int, float, str]]:
         """`(id đợt, id dòng đợt, số nhận, đơn vị)`."""
         return [(d, i, float(so), dvt) for d, i, so, dvt in self.db.execute(

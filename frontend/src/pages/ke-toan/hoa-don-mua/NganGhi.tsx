@@ -9,7 +9,7 @@
  *  Truyền `sua` thì sửa hóa đơn đó: dòng của hóa đơn tích sẵn, dòng còn lại của nhà cung cấp hiện nhưng không
  *  tích. Tiền ở màn này là số tạm; máy chủ chốt khi lưu. Lỗi 409 và 422 hiện nguyên câu ở chân ngăn. */
 import { CircleAlert } from "lucide-react";
-import { Fragment, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import {
   ApiError, api, type HoaDonMua, type HoaDonMuaDongChuaGhi, type HoaDonMuaDong,
@@ -88,12 +88,16 @@ function giayBanDau(sua: HoaDonMua | null): SoGiay {
 }
 
 export function NganGhi({
-  sua = null, nccSan = null, onDong, onDaGhi,
+  sua = null, nccSan = null, dotSan, dauPhieu, nutTra, onDong, onDaGhi,
 }: {
   /** Hóa đơn đang sửa (đã nạp đủ dòng). Trống = ghi mới. */
   sua?: HoaDonMua | null;
   /** Ghi mới với nhà cung cấp chọn sẵn (mở từ hàng chờ). */
   nccSan?: NccDaChon | null;
+  /** Mở từ việc: chỉ tích dòng của đợt này và khoá nhà cung cấp. */
+  dotSan?: number;
+  dauPhieu?: ReactNode;
+  nutTra?: ReactNode;
   onDong: () => void;
   onDaGhi: (hd: HoaDonMua) => void;
 }) {
@@ -155,7 +159,8 @@ export function NganGhi({
         // Nạp lại (đổi phiên đăng nhập) không được đè số người ghi đã sửa.
         if (daNapCho.current === nccId) return;
         daNapCho.current = nccId;
-        setTich(new Set(sua ? hangCu.map((l) => l.purchase_delivery_line_id!) : tatCa.map((g) => g.purchase_delivery_line_id)));
+        const cuaViec = dotSan == null ? tatCa : tatCa.filter((g) => g.delivery_id === dotSan);
+        setTich(new Set(sua ? hangCu.map((l) => l.purchase_delivery_line_id!) : cuaViec.map((g) => g.purchase_delivery_line_id)));
         setDong((cu) => [
           ...tatCa.map((g) => {
             const daGhi = hangCu.find((l) => l.purchase_delivery_line_id === g.purchase_delivery_line_id);
@@ -470,6 +475,7 @@ export function NganGhi({
             {loiMayChu && <Loi chu={loiMayChu} />}
           </span>
           <span className="hdb-chan-phai">
+            {nutTra}
             <NutDong />
             <button type="submit" form={idForm} className="kt-btn kt-btn--chinh" disabled={dangGhi || dongGhiVao.length === 0}>
               {dangGhi ? "Đang lưu…" : sua ? "Lưu" : "Ghi hóa đơn mua"}
@@ -478,9 +484,10 @@ export function NganGhi({
         </>
       )}
     >
+      {dauPhieu}
       <form id={idForm} className="hdb-ghi" noValidate onSubmit={(e) => void ghi(e)}>
         <div className="hdb-ghi__khach">
-          <ChonNcc value={ncc} onChange={doiNcc} khoa={sua != null} />
+          <ChonNcc value={ncc} onChange={doiNcc} khoa={sua != null || dotSan != null} />
         </div>
         {ncc && nguon === null && !loiDs && <p className="lds-mu">Đang tìm các đợt giao chưa ghi…</p>}
         {loiDs && <p className="kt-o__loi" role="alert"><CircleAlert size={14} aria-hidden="true" />{loiDs}</p>}

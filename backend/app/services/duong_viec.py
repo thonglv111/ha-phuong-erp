@@ -75,6 +75,7 @@ def duong(db: Session, user: User, viec_id: int) -> dict:
     return {
         "source": {
             "customerId": None if don is None else don.customer_id,
+            "supplierId": repo.ncc_cua_dot(v.nguon_id) if v.loai_nguon == "dot_nhan_hang" else None,
             "submitter": None if luot is None or not luot.nguoi_gui_id
             else {"id": luot.nguoi_gui_id, "name": ten.get(luot.nguoi_gui_id, "")},
             "approvers": [ten.get(i, "") for i in nguoi_duyet],

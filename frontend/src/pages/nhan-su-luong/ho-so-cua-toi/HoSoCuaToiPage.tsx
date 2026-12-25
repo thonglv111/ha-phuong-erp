@@ -232,10 +232,22 @@ export function HoSoCuaToiPage({ navigate, eventTick, openDonId, navSeq }: {
     napLuong();
   }, [emp, napPhep, napCong, napLuong, tatChamCong]);
 
+  // Đề nghị được duyệt thì hồ sơ đã đổi ở máy chủ. Hỏi lại êm, giống cũ thì giữ nguyên để các thẻ
+  // phép, công, lương không chớp "đang tải".
+  const napHoSo = () => {
+    if (!token) return;
+    api.employees.me(token)
+      .then((r) => {
+        setHasEmp(r.has_employee);
+        setEmp((cu) => (JSON.stringify(cu) === JSON.stringify(r.employee) ? cu : r.employee));
+      })
+      .catch(() => {});
+  };
+
   // Công bố / thu hồi phiếu tới thì thẻ "Phiếu lương gần nhất" tự đổi, không chờ mở lại màn. HCNS
-  // duyệt / từ chối đề nghị thì khối Đề nghị cập nhật cũng tự đổi (L-VAI-21).
+  // duyệt / từ chối đề nghị thì khối Đề nghị cập nhật (L-VAI-21) và hồ sơ cũng tự đổi.
   useEffect(() => {
-    if (emp && eventTick) { napLuong(); loadReqs(); }
+    if (emp && eventTick) { napLuong(); loadReqs(); napHoSo(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventTick]);
 

@@ -66,9 +66,10 @@ def _sau(cot_luc, cot_ma, hang: int, moc: Moc | None):
     return or_(cot_luc < moc.luc, and_(cot_luc == moc.luc, cot_ma < moc.ma))
 
 
-def khoa_tin_cua_viec(ten_loai: dict[str, str], cot_loai=DuyetViec.loai):
+def khoa_tin_cua_viec(ten_loai: dict[tuple[str, str], str], cot_loai=DuyetViec.loai):
     """Biểu thức SQL dựng `source_code` của tin từ một việc: "tên loại + số", cắt 64 ký tự (khớp `ma_tin`)."""
-    ten = case(*[(cot_loai == k, v) for k, v in ten_loai.items()], else_="")
+    ten = case(*[(and_(cot_loai == k, DuyetLuot.so.like(f"{p}%")) if p else cot_loai == k, v)
+                 for (k, p), v in ten_loai.items()], else_="")
     return func.substr(func.trim(ten.concat(literal(" ")).concat(func.coalesce(DuyetLuot.so, ""))), 1, 64)
 
 
@@ -83,7 +84,7 @@ class HopThuRepository:
 
     # --- Việc duyệt ------------------------------------------------------------------------------
 
-    def _co_tin_chua_doc(self, user_id: int, ten_loai: dict[str, str]):
+    def _co_tin_chua_doc(self, user_id: int, ten_loai: dict[tuple[str, str], str]):
         """Việc đang xét còn tin "chờ bạn duyệt" chưa đọc."""
         return exists(
             select(N.id)
@@ -93,7 +94,7 @@ class HopThuRepository:
                    ModuleNotificationRepository.chua_doc(user_id))
             .correlate(DuyetViec, DuyetLuot))
 
-    def _cau_viec(self, user_id: int, ten_loai: dict[str, str], *, da_xong: bool, loai: list[str],
+    def _cau_viec(self, user_id: int, ten_loai: dict[tuple[str, str], str], *, da_xong: bool, loai: list[str],
                   tre_luc: datetime | None, tu_khoa: list[str]):
         cau = (select(DuyetViec, DuyetLuot).join(DuyetLuot, DuyetLuot.id == DuyetViec.luot_id)
                .where(DuyetViec.nguoi_id == user_id, DuyetViec.loai.in_(loai)))
@@ -105,16 +106,17 @@ class HopThuRepository:
             cau = cau.where(DuyetViec.han_luc < tre_luc)
         return self._tim_luot(cau, DuyetViec.loai, ten_loai, tu_khoa)
 
-    def _tim_luot(self, cau, cot_loai, ten_loai: dict[str, str], tu_khoa: list[str]):
+    def _tim_luot(self, cau, cot_loai, ten_loai: dict[tuple[str, str], str], tu_khoa: list[str]):
         """Mỗi từ phải khớp số chứng từ, tên loại hoặc tên người gửi."""
         for tu in tu_khoa:
-            loai_khop = [k for k, v in ten_loai.items() if tu in bo_dau(v)]
+            loai_khop = [and_(cot_loai == k, DuyetLuot.so.like(f"{p}%")) if p else cot_loai == k
+                         for (k, p), v in ten_loai.items() if tu in bo_dau(v)]
             cau = cau.where(or_(
-                _khop(DuyetLuot.so, tu), cot_loai.in_(loai_khop),
+                _khop(DuyetLuot.so, tu), *loai_khop,
                 DuyetLuot.nguoi_gui_id.in_(select(User.id).where(_khop(User.name, tu)))))
         return cau
 
-    def viec(self, user_id: int, ten_loai: dict[str, str], *, da_xong: bool, loai: list[str],
+    def viec(self, user_id: int, ten_loai: dict[tuple[str, str], str], *, da_xong: bool, loai: list[str],
              tre_luc: datetime | None, chi_chua_doc: bool, tu_khoa: list[str], moc: Moc | None,
              limit: int) -> list[tuple[DuyetViec, DuyetLuot]]:
         if not loai:
@@ -130,7 +132,7 @@ class HopThuRepository:
 
     # --- Bảng Công việc › Duyệt: chia trang theo số, sắp theo cột --------------------------------
 
-    def viec_trang(self, user_id: int, ten_loai: dict[str, str], *, da_xong: bool, loai: list[str],
+    def viec_trang(self, user_id: int, ten_loai: dict[tuple[str, str], str], *, da_xong: bool, loai: list[str],
                    tre_luc: datetime | None, tu_khoa: list[str], tinh_trang: str, sap: str, giam: bool,
                    bo_qua: int, limit: int) -> tuple[list[tuple[DuyetViec, DuyetLuot]], int]:
         if not loai:
@@ -142,7 +144,7 @@ class HopThuRepository:
         dong, tong = self._cat_trang(cau, cot, DuyetViec.id, sap, giam, bo_qua, limit)
         return [tuple(d) for d in dong], tong
 
-    def luot_trang(self, user_id: int, ten_loai: dict[str, str], *, loai: list[str], tu_khoa: list[str],
+    def luot_trang(self, user_id: int, ten_loai: dict[tuple[str, str], str], *, loai: list[str], tu_khoa: list[str],
                    tinh_trang: str, sap: str, giam: bool, bo_qua: int, limit: int) -> tuple[list[DuyetLuot], int]:
         """Lượt do người này gửi."""
         if not loai:
@@ -171,13 +173,13 @@ class HopThuRepository:
         xep = (cot.desc(), ma.desc()) if giam else (cot.asc(), ma.asc())
         return list(self.db.execute(cau.order_by(*xep).offset(bo_qua).limit(limit))), tong
 
-    def so_viec_chua_doc(self, user_id: int, ten_loai: dict[str, str]) -> int:
+    def so_viec_chua_doc(self, user_id: int, ten_loai: dict[tuple[str, str], str]) -> int:
         if not ten_loai:
             return 0
         return int(self.db.scalar(
             select(func.count()).select_from(DuyetViec).join(DuyetLuot, DuyetLuot.id == DuyetViec.luot_id)
             .where(DuyetViec.nguoi_id == user_id, DuyetViec.trang_thai == "pending",
-                   DuyetViec.loai.in_(list(ten_loai)), self._co_tin_chua_doc(user_id, ten_loai))) or 0)
+                   DuyetViec.loai.in_([k for k, _p in ten_loai]), self._co_tin_chua_doc(user_id, ten_loai))) or 0)
 
     def tin_cua_cac_viec(self, user_id: int, khoa: list[str]) -> list[tuple[int, str, bool]]:
         """Tin đi kèm các việc trên trang: `(mã tin, source_code, còn chưa đọc)`."""
@@ -189,7 +191,7 @@ class HopThuRepository:
             .where(N.channel == KENH_DUYET, N.recipient_user_id == user_id, N.event_type.in_(TIN_CUA_VIEC),
                    N.source_code.in_(khoa)))]
 
-    def tin_cua_viec_da_quyet(self, user_id: int, ten_loai: dict[str, str], ids: list[int]) -> set[int]:
+    def tin_cua_viec_da_quyet(self, user_id: int, ten_loai: dict[tuple[str, str], str], ids: list[int]) -> set[int]:
         """Trong các mã tin này, tin của một việc người này đã quyết xong (không còn gì để đọc)."""
         if not ids or not ten_loai:
             return set()
@@ -204,7 +206,7 @@ class HopThuRepository:
                                N.recipient_user_id == user_id, N.source_code.in_(cua()),
                                N.source_code.not_in(cua(DuyetViec.trang_thai == "pending")))))
 
-    def viec_theo_ma_tin(self, user_id: int, ten_loai: dict[str, str], mas: list[str]) -> dict[str, int]:
+    def viec_theo_ma_tin(self, user_id: int, ten_loai: dict[tuple[str, str], str], mas: list[str]) -> dict[str, int]:
         """`source_code` của tin → việc của người này mà tin nói tới: đang chờ trước, rồi mới nhất."""
         if not ten_loai or not mas:
             return {}
@@ -219,7 +221,7 @@ class HopThuRepository:
 
     # --- Tin kết quả -----------------------------------------------------------------------------
 
-    def luot_cua_tin(self, nguoi_nhan_id: int, ma: str, ten_loai: dict[str, str]) -> list[DuyetLuot]:
+    def luot_cua_tin(self, nguoi_nhan_id: int, ma: str, ten_loai: dict[tuple[str, str], str]) -> list[DuyetLuot]:
         """Các lượt đã xong mà tin mang mã `ma` có thể nói tới, mới nhất trước: lượt người nhận tự gửi, hay
         lượt người khác lập hộ họ. Mã chứng từ là của một bản ghi nên số lượt rất ít."""
         if not ten_loai:
@@ -241,7 +243,7 @@ class HopThuRepository:
 
     # --- Dòng chuông -----------------------------------------------------------------------------
 
-    def _loc_tin(self, user_id: int, dieu_kien: list[DieuKienKenh], ten_loai: dict[str, str]):
+    def _loc_tin(self, user_id: int, dieu_kien: list[DieuKienKenh], ten_loai: dict[tuple[str, str], str]):
         """Dòng chuông người này được thấy, trừ tin đã nằm trong một dòng việc của họ."""
         # "#cham": dòng chỉ để bật chấm đỏ menu, sự việc đã có tin duyệt (`services/tin_don_nhan_su`).
         dk = [ModuleNotificationRepository._dieu_kien_thay(user_id, dieu_kien),
@@ -254,7 +256,7 @@ class HopThuRepository:
                             N.recipient_user_id == user_id, func.coalesce(N.source_code, "").in_(cua_viec)))
         return dk
 
-    def _nhom_tin(self, user_id: int, dieu_kien: list[DieuKienKenh], ten_loai: dict[str, str]):
+    def _nhom_tin(self, user_id: int, dieu_kien: list[DieuKienKenh], ten_loai: dict[tuple[str, str], str]):
         """Tin giống nhau trong cùng ngày là một dòng."""
         ngay = _NgayVN(N.created_at)
         chua = func.sum(case((ModuleNotificationRepository.chua_doc(user_id), 1), else_=0))
@@ -267,7 +269,7 @@ class HopThuRepository:
                .group_by(ngay, N.channel, N.event_type, N.source_code))
         return cau, chua
 
-    def tin(self, user_id: int, dieu_kien: list[DieuKienKenh], ten_loai: dict[str, str], *, chi_chua_doc: bool,
+    def tin(self, user_id: int, dieu_kien: list[DieuKienKenh], ten_loai: dict[tuple[str, str], str], *, chi_chua_doc: bool,
             tu_khoa: list[tuple[str, list[str]]], moc: Moc | None, limit: int, kenh: str | None = None) -> list:
         """`tu_khoa`: mỗi từ kèm các loại tin có câu chữ chứa từ đó (dịch vụ tính từ bảng nhãn)."""
         cau, chua = self._nhom_tin(user_id, dieu_kien, ten_loai)
@@ -283,7 +285,7 @@ class HopThuRepository:
         return list(self.db.execute(cau.order_by(func.max(N.created_at).desc(), func.max(N.id).desc())
                                     .limit(limit)))
 
-    def so_tin_chua_doc(self, user_id: int, dieu_kien: list[DieuKienKenh], ten_loai: dict[str, str]) -> int:
+    def so_tin_chua_doc(self, user_id: int, dieu_kien: list[DieuKienKenh], ten_loai: dict[tuple[str, str], str]) -> int:
         cau, chua = self._nhom_tin(user_id, dieu_kien, ten_loai)
         return int(self.db.scalar(select(func.count()).select_from(cau.having(chua > 0).subquery())) or 0)
 
@@ -360,7 +362,7 @@ class HopThuRepository:
         return set(self.db.scalars(select(N.id).where(
             N.id.in_(ids), ModuleNotificationRepository._dieu_kien_thay(user_id, dieu_kien, ke_ca_da_xoa=True))))
 
-    def tin_viec_dang_cho(self, user_id: int, ids: list[int], ten_loai: dict[str, str]) -> set[int]:
+    def tin_viec_dang_cho(self, user_id: int, ids: list[int], ten_loai: dict[tuple[str, str], str]) -> set[int]:
         """Trong các mã này, tin nào thuộc một việc duyệt người này còn phải làm."""
         if not ten_loai:
             return set()
