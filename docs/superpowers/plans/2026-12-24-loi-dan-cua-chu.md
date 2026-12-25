@@ -21,8 +21,8 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | 5 | Công việc, Việc của tôi và việc theo vai làm cho xong hết, rồi ẩn phần Trưởng phòng chia việc | I, J | Tự bấm tới 26/12: chín khâu đạt, phần chia việc đã ẩn; còn Lập phiếu giao hàng | |
 | 6 | Tab Quy trình trong ngăn chứng từ | K | | |
 | 7 | Không có tab Chứng từ và tab Bình luận | K, G | | |
-| 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | | Tự bấm 26/12: gửi và trả lại Báo giá đạt; còn Đơn mua hàng |
-| 9 | Bỏ màn Đơn mua hàng ở phân hệ Kế toán | D | | |
+| 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | | Tự bấm 26/12: Báo giá và Đơn mua hàng (bật duyệt trên màn) gửi, trả lại, gửi lại, duyệt đều đạt; còn sửa chỗ bấm mã đơn mua ở Công việc chưa mở ngăn, cả hai bản |
+| 9 | Bỏ màn Đơn mua hàng ở phân hệ Kế toán | D | | Tự bấm 26/12: thanh bên Kế toán không còn mục này |
 | 10 | Nghỉ phép, xin hủy phép, tăng ca, đi muộn về sớm, chỉnh công, máy chấm công, hồ sơ, tạm ứng nối vào quy trình duyệt | E, F | Tự bấm 25/12 và 26/12: tạm ứng, lương đợt 1, tăng ca, xin hủy tăng ca, đi muộn về sớm, nghỉ phép, xin hủy phép, cập nhật hồ sơ, máy chấm công, chỉnh công đều đạt | |
 | 11 | Phiếu giao hàng là module riêng, gộp nhiều đơn cùng khách | G | | |
 | 12 | Lập hóa đơn từ phiếu giao hàng | G | | |
