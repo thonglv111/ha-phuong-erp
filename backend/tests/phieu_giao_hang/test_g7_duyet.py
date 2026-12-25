@@ -187,3 +187,26 @@ def test_khach_co_hoa_don_qua_han_thi_o_dieu_kien_bat(client, h):
         db.query(SalesInvoice).update({"due_date": date.today() - timedelta(days=1)})
         db.commit()
     assert o_qua_han() is True
+
+
+def test_nguoi_giu_viec_khong_co_o_xem_doc_duoc_dung_phieu_va_thay_gia_ban(client, h, sep):
+    uid, hs = sep
+    _bat(client, h, uid)
+    _kh, _a, _la, p = _phieu(client, h)
+    _kh2, _a2, _la2, khac = _phieu(client, h)
+    # Chưa giữ việc nào thì vẫn bị chặn.
+    assert client.get(f"{GOC}/{p['id']}", headers=hs).status_code == 403
+    assert _xac_nhan(client, h, p).status_code == 200
+    ct = client.get(f"{GOC}/{p['id']}", headers=hs)
+    assert ct.status_code == 200, ct.text
+    ct = ct.json()
+    assert ct["tam_tinh"] > 0 and ct["dong"][0]["don_gia"] > 0
+    # Giá bán của phiếu, không phải tiền hóa đơn và tiền thu.
+    assert "thu" not in ct["tong_quan"] and "tien_da_ghi" not in ct["tong_quan"]["hoa_don"]
+    for duong in ("so-kho", "nhat-ky"):
+        assert client.get(f"{GOC}/{p['id']}/{duong}", headers=hs).status_code == 200
+    # Chỉ đúng phiếu được giao, không mở danh sách, không mở ghi.
+    assert client.get(f"{GOC}/{khac['id']}", headers=hs).status_code == 403
+    assert client.get(GOC, headers=hs).status_code == 403
+    assert client.post(f"{GOC}/{p['id']}/huy", json={"ban": ct["ban_sua"], "ly_do": "x"},
+                       headers=hs).status_code == 403

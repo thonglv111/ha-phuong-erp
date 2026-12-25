@@ -126,7 +126,9 @@ export function TabHangGiao({
 }) {
   const nhieuDon = p.orders.length > 1;
   const nhom = p.orders.map((o) => ({ o, dong: p.dong.filter((d) => d.order_id === o.id) }));
-  const soCot = coTien ? 8 : 6;
+  // Người giữ việc duyệt thấy giá bán của phiếu dù không có ô xem tiền: máy chủ trả số thì mới có cột.
+  const coGia = p.tam_tinh != null;
+  const soCot = coGia ? 8 : 6;
   let stt = 0;
 
   const dauDon = (o: PhieuGiaoChiTiet["orders"][number]) => (
@@ -140,7 +142,9 @@ export function TabHangGiao({
     <div className="pgh-hang">
       <DaiTongQuan p={p} coTien={coTien} moDon={moDon} />
       {!nhieuDon && p.orders[0]?.chua_ghi_duoc_vi && (
-        <p className="pgh-vi">{`Chưa lập hóa đơn được: ${p.orders[0].chua_ghi_duoc_vi}`}</p>
+        <p className="pgh-vi">
+          {`Chưa lập hóa đơn được: ${p.orders[0].chua_ghi_duoc_vi.replace(/^./, (c) => c.toLocaleLowerCase("vi-VN"))}`}
+        </p>
       )}
       {dienThoai ? (
         <ul className="pgh-mon">
@@ -174,8 +178,8 @@ export function TabHangGiao({
                 <th className="n pgh-c-sl">Số lượng</th>
                 <th className="pgh-c-dvt">ĐVT</th>
                 <th className="pgh-c-hd">Đã lập hóa đơn</th>
-                {coTien && <th className="n pgh-c-tien">Đơn giá</th>}
-                {coTien && <th className="n pgh-c-tien">Thành tiền</th>}
+                {coGia && <th className="n pgh-c-tien">Đơn giá</th>}
+                {coGia && <th className="n pgh-c-tien">Thành tiền</th>}
               </tr>
             </thead>
             <tbody>
@@ -190,8 +194,8 @@ export function TabHangGiao({
                       <td className="n"><SoLuong d={d} /></td>
                       <td>{d.dvt}</td>
                       <td><DaLapHoaDon d={d} /></td>
-                      {coTien && <td className="n">{soVN(d.don_gia)}</td>}
-                      {coTien && <td className="n">{soVN(d.thanh_tien)}</td>}
+                      {coGia && <td className="n">{soVN(d.don_gia)}</td>}
+                      {coGia && <td className="n">{soVN(d.thanh_tien)}</td>}
                     </tr>
                   ))}
                 </Fragment>
@@ -200,7 +204,7 @@ export function TabHangGiao({
           </table>
         </div>
       )}
-      {coTien && p.tam_tinh != null && (
+      {p.tam_tinh != null && (
         <div className="pgh-tong">
           <span>Tiền hàng, chưa gồm thuế</span>
           <span className="pgh-tong__so">{`${soVN(p.tam_tinh)} đ`}</span>

@@ -178,10 +178,10 @@ def _quyen_lam_lenh(db: Session, ds: Sequence[PhanViec]) -> dict[int, tuple[str,
 def _phieu_giao(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     """Đúng số màn lập phiếu giao đang bày (`hang_de_giao`): đặt trừ đã giao trừ đang giữ cho phiếu đã gửi
     kho hay đang chờ duyệt. Kho chưa có món nào thì `cho_hang`."""
-    from ...routers.phieu_giao_hang import get_service
+    from ..phieu_giao_hang.dung import dung_dich_vu
 
     don = [o for o in PhanViecRepository(db).don_ban(ids) if o.status == STATUS_ORDERED]
-    hang = get_service(db).hang_de_giao(don)
+    hang = dung_dich_vu(db).hang_de_giao(don)
     dong = {o: {c["order_line_id"]: c["con_phai_giao"] for c in ds if c["con_phai_giao"] > 0}
             for o, ds in hang.items()}
     da = {o: {c["order_line_id"]: c["da_giao"] for c in ds} for o, ds in hang.items()}

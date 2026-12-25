@@ -33,9 +33,9 @@ SO_DONG_TOM_TAT = 5
 
 
 def _dich_vu(db):
-    from ....routers.phieu_giao_hang import get_service
+    from ...phieu_giao_hang.dung import dung_dich_vu
 
-    return get_service(db)
+    return dung_dich_vu(db)
 
 
 def _khach(db, tim: str, ids) -> list[tuple[str, str]]:

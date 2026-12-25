@@ -232,4 +232,13 @@ describe("NganPhieu: khách trả hàng và hủy phiếu", () => {
     await screen.findAllByRole("tab", { name: /Hàng giao/ });
     expect(screen.queryByRole("tab", { name: "Quy trình" })).toBeNull();
   });
+
+  it("chỉ xem cho người duyệt: thấy giá bán dù không có ô xem tiền, không nút ghi, không tiền hóa đơn", async () => {
+    quyen.tien = false;
+    goi.chiTiet.mockImplementation(async () => chiTietMau(true));
+    render(<NganPhieu chiXem id={7} eventTick={0} onDong={() => {}} onDoi={() => {}} />);
+    expect(await screen.findByRole("columnheader", { name: "Đơn giá" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Hóa đơn" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /In phiếu|Lập hóa đơn|Sửa|Khách trả|Thao tác/ })).not.toBeInTheDocument();
+  });
 });

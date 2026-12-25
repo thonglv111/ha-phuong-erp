@@ -59,6 +59,7 @@ const QuyTrinhDuyetPage = lazy(() =>
 const BaoGiaPage = lazy(() => import("../pages/BaoGiaPage").then((m) => ({ default: m.BaoGiaPage })));
 const XemMotBaoGia = lazy(() => import("../pages/duyet-chi-xem/XemMotChungTu").then((m) => ({ default: m.XemMotBaoGia })));
 const XemMotDonMua = lazy(() => import("../pages/duyet-chi-xem/XemMotChungTu").then((m) => ({ default: m.XemMotDonMua })));
+const XemMotPhieuGiao = lazy(() => import("../pages/duyet-chi-xem/XemMotChungTu").then((m) => ({ default: m.XemMotPhieuGiao })));
 const XemMotTamUng = lazy(() => import("../pages/duyet-chi-xem/XemMotTamUng").then((m) => ({ default: m.XemMotTamUng })));
 const DonHangBanPage = lazy(() => import("../pages/DonHangBanPage").then((m) => ({ default: m.DonHangBanPage })));
 const BaoCaoKinhDoanhPage = lazy(() =>
@@ -1434,6 +1435,8 @@ export function AppShell() {
         return <XemMotBaoGia id={navParams.openQuoteId} tabDau={navParams.quyTrinh ? "qt" : undefined} navigate={navigate} eventTick={tickCua("ban_hang")} />;
       if (baseId === "mua-hang" && navParams?.openDonMuaId)
         return <XemMotDonMua id={navParams.openDonMuaId} navigate={navigate} />;
+      if (baseId === "phieu-giao-hang" && navParams?.openPhieuGiaoId)
+        return <XemMotPhieuGiao id={navParams.openPhieuGiaoId} eventTick={tickCua("ban_hang")} navigate={navigate} />;
       if (baseId === "luong" && navParams?.luongTab === "tam-ung" && navParams.openDonId)
         return <XemMotTamUng key={navParams.openDonId} id={navParams.openDonId} navSeq={navParams.navSeq} navigate={navigate} />;
       // Tài khoản chưa gán vai thì không có mục nào để về — nói đúng lý do, không chỉ nút dẫn về

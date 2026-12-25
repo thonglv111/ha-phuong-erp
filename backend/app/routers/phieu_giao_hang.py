@@ -9,26 +9,21 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import get_authorization_service, require_permission
+from ..deps import CurrentUser, get_authorization_service, require_permission
 from ..models.role import SCOPE_OWN
 from ..models.user import User
-from ..repositories.delivery_repo import DeliveryRepository
-from ..repositories.employee_repo import EmployeeRepository
 from ..repositories.loc_danh_sach import hom_nay_vn
-from ..repositories.order_repo import OrderRepository
 from ..repositories.phieu_giao_hang_doc_repo import LocPhieu
-from ..repositories.rbac_repo import DepartmentRepository
-from ..repositories.user_repo import UserRepository
-from ..services.delivery_service import DeliveryService
 from ..services.duyet import may
 from ..services.phieu_giao_hang import (
     LOAI_DUYET, PhieuGiaoHangConflict, PhieuGiaoHangError, PhieuGiaoHangNotFound, PhieuGiaoHangService,
 )
 from ..services.phieu_giao_hang.doc import PhieuGiaoHangDocService
+from ..services.phieu_giao_hang.dung import dung_dich_vu
 from ..services.phieu_giao_hang.kho import bao_doi
 from ..services.phieu_xuat_ban_hang import PhieuXuatChuaCo
 from ..services.rbac_service import AuthorizationService
-from .delivery import _stock_request_service
+from ..repositories.duyet_repo import DuyetRepository
 
 MODULE = "phieu_giao_hang"
 
@@ -36,10 +31,7 @@ router = APIRouter(prefix="/api/phieu-giao-hang", tags=["phieu-giao-hang"])
 
 
 def get_service(db: Annotated[Session, Depends(get_db)]) -> PhieuGiaoHangService:
-    # DeliveryService KHÔNG nối kho: lên chuyến không tự gửi kho, phiếu gom thành một đề nghị.
-    delivery = DeliveryService(DeliveryRepository(db), OrderRepository(db), EmployeeRepository(db),
-                               UserRepository(db), DepartmentRepository(db))
-    return PhieuGiaoHangService(db, delivery=delivery, stock_requests=_stock_request_service(db))
+    return dung_dich_vu(db)
 
 
 Service = Annotated[PhieuGiaoHangService, Depends(get_service)]
@@ -49,6 +41,17 @@ Reader = Annotated[User, Depends(require_permission(MODULE, "read"))]
 Writer = Annotated[User, Depends(require_permission(MODULE, "create"))]
 Editor = Annotated[User, Depends(require_permission(MODULE, "update"))]
 Returner = Annotated[User, Depends(require_permission(MODULE, "handover"))]
+
+
+def _doc_phieu(phieu_id: int, user: CurrentUser, db: Db, authz: Authz) -> tuple[User, bool]:
+    """Cổng đọc MỘT phiếu: có ô Xem, hoặc đã giữ việc duyệt chính phiếu đó (chỉ đọc)."""
+    giu = DuyetRepository(db).da_giu_viec(user.id, MODULE, phieu_id)
+    if not giu and not authz.can(user, MODULE, "read"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Bạn không có quyền thực hiện thao tác này")
+    return user, giu
+
+
+NguoiDoc = Annotated[tuple[User, bool], Depends(_doc_phieu)]
 
 
 class DongIn(BaseModel):
@@ -112,10 +115,11 @@ def _ghi(db: Session, lam):
     return ra
 
 
-def _chi_tiet(svc, authz, user, phieu_id: int) -> dict:
+def _chi_tiet(svc, authz, user, phieu_id: int, *, giu: bool = False) -> dict:
+    # Người giữ việc duyệt đọc được phiếu ngoài phạm vi đơn của mình và thấy giá bán của chính phiếu.
     try:
-        return svc.chi_tiet(phieu_id, actor=user, scope=_scope(authz, user),
-                            xem_tien=authz.can(user, MODULE, "view_cost"))
+        return svc.chi_tiet(phieu_id, actor=user, scope="all" if giu else _scope(authz, user),
+                            xem_tien=authz.can(user, MODULE, "view_cost"), gia_ban=giu)
     except PhieuGiaoHangError as e:
         raise _loi(e) from None
 
@@ -208,18 +212,23 @@ def lap(body: PhieuIn, svc: Service, db: Db, authz: Authz, user: Writer) -> dict
 
 
 @router.get("/{phieu_id}")
-def chi_tiet(phieu_id: int, svc: Service, authz: Authz, user: Reader) -> dict:
-    return _chi_tiet(svc, authz, user, phieu_id)
+def chi_tiet(phieu_id: int, svc: Service, authz: Authz, doc: NguoiDoc) -> dict:
+    user, giu = doc
+    return _chi_tiet(svc, authz, user, phieu_id, giu=giu)
 
 
 @router.get("/{phieu_id}/so-kho")
-def so_kho(phieu_id: int, doc: Doc, authz: Authz, user: Reader) -> list[dict]:
-    return _doc_mot(lambda: doc.so_kho(phieu_id, actor=user, scope=_scope(authz, user)))
+def so_kho(phieu_id: int, doc: Doc, authz: Authz, nguoi: NguoiDoc) -> list[dict]:
+    user, giu = nguoi
+    scope = "all" if giu else _scope(authz, user)
+    return _doc_mot(lambda: doc.so_kho(phieu_id, actor=user, scope=scope))
 
 
 @router.get("/{phieu_id}/nhat-ky")
-def nhat_ky(phieu_id: int, doc: Doc, authz: Authz, user: Reader) -> list[dict]:
-    return _doc_mot(lambda: doc.nhat_ky(phieu_id, actor=user, scope=_scope(authz, user)))
+def nhat_ky(phieu_id: int, doc: Doc, authz: Authz, nguoi: NguoiDoc) -> list[dict]:
+    user, giu = nguoi
+    scope = "all" if giu else _scope(authz, user)
+    return _doc_mot(lambda: doc.nhat_ky(phieu_id, actor=user, scope=scope))
 
 
 @router.get("/{phieu_id}/du-lieu-in")

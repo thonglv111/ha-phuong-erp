@@ -301,6 +301,12 @@ class DuyetRepository:
             DuyetLuot.loai == loai, DuyetLuot.ban_ghi_id.in_(ban_ghi_ids), DuyetLuot.nguoi_gui_id == user_id)
         return set(self.db.scalars(viec.union(luot)))
 
+    def da_giu_viec(self, user_id: int, loai: str, ban_ghi_id: int) -> bool:
+        """Đang hoặc đã giữ một việc trên chứng từ này (người chỉ gửi không tính)."""
+        return self.db.scalar(select(DuyetViec.id).where(
+            DuyetViec.loai == loai, DuyetViec.ban_ghi_id == ban_ghi_id,
+            DuyetViec.nguoi_id == user_id).limit(1)) is not None
+
     def co_lien_quan(self, user_id: int, loai: str) -> bool:
         """Đã gửi duyệt hoặc đã giữ việc ở ít nhất một chứng từ loại này."""
         viec = select(DuyetViec.id).where(DuyetViec.loai == loai, DuyetViec.nguoi_id == user_id).limit(1)

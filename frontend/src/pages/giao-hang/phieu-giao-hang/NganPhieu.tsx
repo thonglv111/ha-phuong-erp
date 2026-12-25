@@ -38,7 +38,7 @@ import "./phieu-giao.css";
 const CON_GHI_DUOC = ["xuat_mot_phan", "cho_hoa_don", "hoa_don_mot_phan"];
 
 export function NganPhieu({
-  id, eventTick, navigate, len, xuong, onDong, onDoi, onSua,
+  id, eventTick, navigate, len, xuong, onDong, onDoi, onSua, chiXem = false,
 }: {
   id: number;
   eventTick: number;
@@ -50,6 +50,8 @@ export function NganPhieu({
   onDoi: () => void;
   /** Mở lại màn lập để sửa phiếu Nháp hoặc Bị trả lại. */
   onSua?: (id: number) => void;
+  /** Người duyệt không có ô Xem Phiếu giao hàng: chỉ đọc, chỉ còn nút duyệt. */
+  chiXem?: boolean;
 }) {
   const { token } = useAuth();
   const can = useCan();
@@ -122,13 +124,13 @@ export function NganPhieu({
       .catch((e) => baoLoi(e, "Không ghi được."));
   };
 
-  const inDuoc = !!p && p.dong.some((d) => d.so_xuat > 0);
-  const lapHd = !!p && can("hoa_don_ban", "create") && CON_GHI_DUOC.includes(p.trang_thai_hien)
+  const inDuoc = !chiXem && !!p && p.dong.some((d) => d.so_xuat > 0);
+  const lapHd = !chiXem && !!p && can("hoa_don_ban", "create") && CON_GHI_DUOC.includes(p.trang_thai_hien)
     && p.orders.some((o) => !o.chua_ghi_duoc_vi);
-  const suaDuoc = !!p && !!onSua && can("phieu_giao_hang", "update") && ["nhap", "bi_tra_lai"].includes(p.trang_thai);
+  const suaDuoc = !chiXem && !!p && !!onSua && can("phieu_giao_hang", "update") && ["nhap", "bi_tra_lai"].includes(p.trang_thai);
   const xemKho = can("kho", "read");
-  const traDuoc = !!p && can("phieu_giao_hang", "handover") && p.dong.some((d) => d.con_tra > 0);
-  const menuHuy = !!p && can("phieu_giao_hang", "update") && p.trang_thai !== "da_huy";
+  const traDuoc = !chiXem && !!p && can("phieu_giao_hang", "handover") && p.dong.some((d) => d.con_tra > 0);
+  const menuHuy = !chiXem && !!p && can("phieu_giao_hang", "update") && p.trang_thai !== "da_huy";
   const daRaKho = !!p && p.dong.some((d) => d.so_xuat > 0);
 
   return (
@@ -230,7 +232,7 @@ export function NganPhieu({
 
               {tabHien === "hang" && (
                 <TabHangGiao p={p} coTien={coTien} moDon={moDon} dienThoai={dienThoai}
-                  onLenXe={can("phieu_giao_hang", "update") && ["xuat_mot_phan", "cho_hoa_don"].includes(p.trang_thai_hien)
+                  onLenXe={!chiXem && can("phieu_giao_hang", "update") && ["xuat_mot_phan", "cho_hoa_don"].includes(p.trang_thai_hien)
                     ? lenXe : undefined} />
               )}
 

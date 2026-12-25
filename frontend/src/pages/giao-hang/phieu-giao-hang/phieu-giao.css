@@ -193,3 +193,6 @@ textarea.pgh-o { resize: vertical; }
 .pgh-tra__ten { min-width: 0; overflow-wrap: anywhere; }
 .pgh-tra .pgh-o--so { flex: none; }
 @media (max-width: 639px) { .pgh-tra .pgh-o { min-height: 44px; font-size: 16px; } }
+
+/* Dải việc đứng tách khỏi tiêu đề ngăn. */
+.pgh-lap .dv { margin-top: var(--sp-3); }

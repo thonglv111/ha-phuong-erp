@@ -383,7 +383,8 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
             </button>
             <Button variant="accent" onClick={() => void gui(true)}
               disabled={!xacNhanDuoc || dangGui || !!xemTruoc?.blocked}>
-              {chuGui}
+              {/* Màn hẹp: tên người duyệt làm nút tràn khỏi chân ngăn. */}
+              {dienThoai && chuGui.startsWith("Gửi ") ? "Gửi duyệt" : chuGui}
             </Button>
           </>
         )}
