@@ -4,7 +4,7 @@ import { authed } from "./client";
 const P = "/api/phan-viec";
 
 export type CachNhan = "dispatch" | "pool" | "direct";
-export type CanhBaoNhan = "noHolder" | "noHead" | "assigneeGone" | "cannotCreate" | "cannotDoOrder" | "cannotBuy" | "cannotReceive" | "cannotInvoice" | "cannotSeeOrder";
+export type CanhBaoNhan = "noHolder" | "noHead" | "assigneeGone" | "cannotCreate" | "cannotDoOrder" | "cannotBuy" | "cannotReceive" | "cannotInvoice" | "cannotIssue" | "cannotSeeOrder";
 
 export interface Khau {
   id: string;

@@ -7,6 +7,7 @@ import pytest
 from app.db import SessionLocal
 from app.models.duyet import DuyetLuot, DuyetViec
 from app.models.order import Order
+from app.models.purchase import PurchaseDelivery
 from app.models.stock_request import REQ_APPROVED, StockRequest, StockRequestLine
 from app.models.quotation import Quote
 from tests.phan_viec.test_api_phan_viec import _ban, _get, _post
@@ -133,3 +134,15 @@ def test_nguon_la_dot_nhan_thi_co_nha_cung_cap_de_man_ghi_hoa_don_mua_chon_san(c
     ncc, _, dot, _ = _dot_1000(client, _headers(client), "NCC DUONG HDM")
     v = _mot("ghi_hoa_don_mua", dot)
     assert _get(client, n["truong"], f"/items/{v.id}/road")["source"]["supplierId"] == ncc["id"]
+
+
+def test_viec_ghi_hoa_don_mua_noi_ai_nhan_hang(client):
+    n = _ban()
+    _nhan("hoa_don_mua", n["vai"])
+    _, _, dot, _ = _dot_1000(client, _headers(client), "NCC DUONG NHAN")
+    with SessionLocal() as db:
+        db.get(PurchaseDelivery, dot).created_by_user_id = n["b"]
+        db.commit()
+    v = _mot("ghi_hoa_don_mua", dot)
+    made = _get(client, n["truong"], f"/items/{v.id}/road")["source"]["made"]
+    assert (made["id"], made["kind"]) == (n["b"], "receive") and made["name"] and made["at"]

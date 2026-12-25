@@ -90,7 +90,8 @@ function cacMoc({ item: v, duong }: NonNullable<ViecTrenPhieu["du"]>, het: boole
     const nguon = TEN_NGUON[v.source.type];
     ds.push({
       key: "lap", nguoi: made, ten: made.name,
-      duoi: made.kind === "confirm" ? (made.at ? `Chốt đơn ${fmtDate(made.at)}` : "Chốt đơn") : `Lập ${nguon ? nguon.toLowerCase() : "chứng từ"}`,
+      duoi: made.kind === "confirm" ? (made.at ? `Chốt đơn ${fmtDate(made.at)}` : "Chốt đơn")
+        : made.kind === "receive" ? "Nhận hàng" : `Lập ${nguon ? nguon.toLowerCase() : "chứng từ"}`,
     });
   }
   for (const d of approvals) ds.push({ key: `duyet-${d.id}`, nguoi: d, ten: d.name, duoi: `Duyệt ${fmtDate(d.at)}` });

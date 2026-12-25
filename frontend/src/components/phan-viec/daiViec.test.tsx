@@ -94,6 +94,14 @@ it("đơn không qua duyệt thì mốc đầu là người chốt đơn", async
   expect(moc()[0]).toEqual(["Lan", "Chốt đơn 20/12/2026"]);
 });
 
+it("việc ghi hóa đơn mua thì mốc đầu là người nhận hàng", async () => {
+  dung({ source: { type: "dot_nhan_hang", id: 9, number: "PMH26-0009" } }, true,
+    { made: { id: 4, name: "Lan", kind: "receive", at: "2026-12-20T02:00:00Z" }, approvals: [] });
+  render(<Thu />);
+  await screen.findByText("Phúc");
+  expect(moc()[0]).toEqual(["Lan", "Nhận hàng"]);
+});
+
 it.each([
   ["Xem quy trình", { type: "bao_gia", id: 5, number: "BG-1" }, "bao-gia", { openQuoteId: 5, quyTrinh: true }],
   ["Xem đơn hàng bán", { type: "don_hang_ban", id: 9, number: "DH001" }, "don-hang-ban", { openOrderId: 9 }],
@@ -140,6 +148,7 @@ it("khâu đã điền sẵn được thì nút làm mang theo dấu để màn 
   expect(moDeLam("lap_phieu_kho", n)).toEqual({ nav: "kho-main", params: { deLam: true } });
   expect(moDeLam("lap_phieu_thu", n)).toEqual({ nav: "ke-toan-phieu-thu", params: { deLam: true } });
   expect(moDeLam("dat_mua", n)).toEqual({ nav: "mua-hang", params: { deLam: true } });
+  expect(moDeLam("lap_phieu_chi", n)).toEqual({ nav: "ke-toan-phieu-chi", params: { deLam: true } });
 });
 
 it("không có quyền xem chứng từ nguồn thì không có nút mở (bấm vào chỉ gặp màn cấm)", async () => {

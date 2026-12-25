@@ -83,7 +83,10 @@ def _cac_khau(cho_khau: str | None = None) -> list[str]:
 
 
 #: Chữ của từng ô trên bảng Vai trò & Quyền.
-_TEN_O = {"read": "Xem", "create": "Thêm", "update": "Sửa", "reassign": "Giao lệnh"}
+#: Đúng tên ô trên ma trận phân quyền: Thêm và Sửa chung một công tắc "Thao tác".
+_TEN_O = {"read": "Xem", "create": "Thao tác", "update": "Thao tác", "reassign": "Giao lệnh"}
+#: Riêng Yêu cầu nhập xuất: "Thao tác" là tạo yêu cầu, lập phiếu nằm ở ô riêng.
+_TEN_O_RIENG = {("kho", "create"): "Tiếp nhận yêu cầu, lập phiếu", ("kho", "request"): "Thao tác"}
 #: Tên màn (đúng chữ trên thanh bên) của phân hệ phải lập chứng từ.
 _TEN_MAN = {"don_hang_ban": "Đơn hàng bán", "san_xuat": "Lệnh sản xuất", "giao_hang": "Giao hàng",
             "hoa_don_ban": "Hóa đơn bán", "thu_mua": "Mua hàng", "hoa_don_mua": "Hóa đơn mua",
@@ -105,9 +108,10 @@ def _thieu_quyen(db: Session, user: User, authz: AuthorizationService,
     ra = {}
     for v in ds:
         k = khau_theo_khoa(v.khau)
-        o = [_TEN_O.get(q, q) for q in (*k.quyen_lap, *them.get(v.id, ()))
+        o = [_TEN_O_RIENG.get((k.module_dich, q)) or _TEN_O.get(q, q) for q in (*k.quyen_lap, *them.get(v.id, ()))
              if not authz.can(user, k.module_dich, q)]
         o += [chu for phan_he, q, chu in k.quyen_ngoai if not authz.can(user, phan_he, q)]
+        o = list(dict.fromkeys(o))  # Thêm và Sửa là một ô
         # Nhiều ô cùng một màn thì nói tên màn một lần.
         man = _TEN_MAN.get(k.module_dich, k.module_dich)
         ra[v.id] = [f"{_ghep(o)} ở {man}"] if o else []

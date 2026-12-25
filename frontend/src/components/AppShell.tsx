@@ -1772,6 +1772,7 @@ export function AppShell() {
             eventTick={tickCua("mua_ke_toan", "ban_hang")}
             focusQuery={navParams?.focusVoucherQuery ?? null}
             focusChoChi={navParams?.focusChoChiCode ?? null}
+            viecId={navParams?.workItem ?? null}
           />
         );
       case "ke-toan-cong-no":
