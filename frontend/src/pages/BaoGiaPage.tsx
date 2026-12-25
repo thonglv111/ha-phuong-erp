@@ -713,6 +713,7 @@ const ACT_META: Record<string, [LucideIcon, string, string]> = {
   update_quote: [Pencil, "steel", "Cập nhật báo giá"],
   change_order: [GitBranch, "rust", "Tạo phiên bản mới"],
   transition_pending_approval: [ArrowUpFromLine, "amber", "Trình duyệt"],
+  transition_draft: [Undo2, "ash", "Rút về nháp"],
   quote_exception_approved: [Check, "moss", "Duyệt báo giá"],
   quote_exception_rejected: [X, "signal", "Từ chối duyệt"],
   transition_sent: [Send, "steel", "Gửi khách"],
@@ -767,7 +768,7 @@ function gomDongTheoNhom(items: QuoteItemDetail[]): NodeBaoGia[] {
 
 /** Khối duyệt báo giá ở đầu trang chi tiết. Chờ duyệt: người có quyền thấy ô lý do + Duyệt/Từ chối, người khác chỉ
  *  thấy một dòng. Đã duyệt / Bị từ chối: một dòng ai, lúc nào, lý do. Trạng thái khác: không hiện. */
-function KhoiDuyetBaoGia({ d, acts, coQuyenDuyet, coTheTaoBanMoi, ghiChu, doiGhiChu, dangLuu, busy, onQuyetDinh, onTaoBanMoi }: {
+function KhoiDuyetBaoGia({ d, acts, coQuyenDuyet, coTheTaoBanMoi, ghiChu, doiGhiChu, dangLuu, busy, onQuyetDinh, onTaoBanMoi, onRutVeNhap }: {
   d: QuotationDetail;
   acts: QuotationActivity[];
   coQuyenDuyet: boolean;
@@ -778,6 +779,8 @@ function KhoiDuyetBaoGia({ d, acts, coQuyenDuyet, coTheTaoBanMoi, ghiChu, doiGhi
   busy: boolean;
   onQuyetDinh: (quyetDinh: "approved" | "rejected") => void;
   onTaoBanMoi: () => void;
+  /** Có khi người này được sửa báo giá: đường ra cho báo giá kẹt Chờ duyệt. */
+  onRutVeNhap?: () => void;
 }) {
   const ten = (v: string | null | undefined) => (v ?? "").replace(/\s*\([^)]*\)$/, "");
   const trinh = acts.find((a) => a.action === "transition_pending_approval");
@@ -796,6 +799,19 @@ function KhoiDuyetBaoGia({ d, acts, coQuyenDuyet, coTheTaoBanMoi, ghiChu, doiGhi
           {d.markup_pct != null && <span className="duyet-chip duyet-chip--xam">Lợi nhuận {d.markup_pct}%</span>}
           <span className="duyet-chip duyet-chip--xam">Tổng {numf(d.total)} đ</span>
         </div>
+      </div>
+    );
+  }
+  // Chờ duyệt mà không có lượt duyệt nào chạy (máy chủ mở đường "draft"): không ai duyệt được.
+  if (d.status === "pending_approval" && d.allowed_transitions.includes("draft")) {
+    return (
+      <div className="duyet-khoi" role="region" aria-label="Duyệt báo giá">
+        <div className="duyet-khoi__dong">Báo giá này không nằm trong lượt duyệt nào nên chưa ai duyệt được. Rút về nháp rồi gửi lại.</div>
+        {onRutVeNhap && (
+          <div className="duyet-khoi__nut">
+            <Button variant="secondary" disabled={busy} onClick={onRutVeNhap}><Undo2 size={15} /> Rút về nháp</Button>
+          </div>
+        )}
       </div>
     );
   }
@@ -1573,6 +1589,7 @@ export function QuotationDetailView({
         dangLuu={apprSaving}
         busy={busy}
         onQuyetDinh={submitQuoteApproval}
+        onRutVeNhap={canRequote && viewingLatest ? () => doTransition("draft") : undefined}
         onTaoBanMoi={openRequote}
       />
 

@@ -29,6 +29,7 @@ export function DaiGuiDuyet({
   guiBusy,
   onGui,
   onDoi,
+  onRut,
   onMoNcc,
 }: {
   row: PurchaseRequestRow;
@@ -36,6 +37,7 @@ export function DaiGuiDuyet({
   guiBusy: boolean;
   onGui: (coc: number) => void;
   onDoi: (next: PurchaseRequestRow) => void;
+  onRut: () => void;
   onMoNcc?: (supplierId: number) => void;
 }) {
   const { token } = useAuth();
@@ -118,8 +120,16 @@ export function DaiGuiDuyet({
           Vượt hạn mức nợ {money(credit.vuot_bao_nhieu)}
         </span>
       )}
+      {khongDuyet && row.ket_duyet && (
+        <span className="mh-tiep__o" role="status">Đơn gửi duyệt từ trước, nay không cần duyệt. Bấm Chốt đơn để đi tiếp.</span>
+      )}
       <span className="mh-gian" />
-      {choDuyet ? (
+      {choDuyet && row.ket_duyet ? (
+        <>
+          <span className="mh-tiep__o" role="status">Đơn không nằm trong lượt duyệt nào, rút về nháp rồi gửi lại.</span>
+          <Button variant="secondary" loading={guiBusy} disabled={busy} onClick={onRut}>Rút về nháp</Button>
+        </>
+      ) : choDuyet ? (
         cocDoi && (
           <button type="button" className="mh-nut" disabled={busy || cocVuot}
             onClick={() => void luuCoc(soCoc)}>

@@ -9144,6 +9144,8 @@ export interface PurchaseRequestRow {
   id: number;
   code: string;
   status: PurchaseRequestStatus;
+  /** Chờ duyệt mà không có lượt duyệt nào chạy: không ai quyết được, người lập rút về nháp. */
+  ket_duyet?: boolean;
   supplier_id: number | null;
   supplier_name: string | null;
   /** Các loại mua có trong đơn (đơn gom nhiều yêu cầu có thể trộn) + lệnh gộp của mọi dòng. */
@@ -16774,6 +16776,10 @@ export const api = {
       return authed<void>(`/api/purchase-requests/${id}`, token, { method: "DELETE" });
     },
     /** Gửi duyệt. `deposit_expected` = cọc chốt cùng lần gửi; bỏ trống = giữ cọc đang có. */
+    rutVeNhap(token: string, id: number): Promise<PurchaseRequestRow> {
+      return authed<PurchaseRequestRow>(`/api/purchase-requests/${id}/rut-ve-nhap`, token, { method: "POST" });
+    },
+
     submit(token: string, id: number, input?: { deposit_expected?: number }): Promise<PurchaseRequestRow> {
       return authed<PurchaseRequestRow>(`/api/purchase-requests/${id}/submit`, token, {
         method: "POST",

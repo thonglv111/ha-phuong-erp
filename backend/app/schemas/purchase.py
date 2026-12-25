@@ -756,6 +756,8 @@ class PurchaseRequestOut(BaseModel):
     id: int
     code: str
     status: str
+    #: Chờ duyệt mà không có lượt duyệt nào chạy: không ai quyết được, người lập rút về nháp.
+    ket_duyet: bool = False
     supplier_id: int | None = None
     supplier_name: str | None = None
     purpose: str | None = None

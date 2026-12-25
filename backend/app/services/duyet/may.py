@@ -502,6 +502,8 @@ def mo_luot_ton_dong(db: Session) -> int:
             try:
                 obj = khai.khoa_dong(db, ma)
                 if not phai_qua_duyet(db, khai.khoa, obj):
+                    if khai.tu_di_tiep(db, obj):
+                        db.commit()
                     continue
                 bg = khai.doc(db, obj)
                 actor = db.get(User, nguoi_lap or bg.dung_ten_id or 0)
@@ -687,6 +689,27 @@ def dang_cho_duyet(db: Session, loai: str, ban_ghi_id: int) -> bool:
     """Chứng từ đang có lượt chạy (quyết bằng việc trong lượt, không quyết thẳng)."""
     x = DuyetRepository(db).luot_moi_nhat(loai, [ban_ghi_id]).get(ban_ghi_id)
     return x is not None and x.trang_thai == "running"
+
+
+def khong_co_luot(db: Session, loai: str, ids: list[int]) -> set[int]:
+    """Trong các chứng từ đang chờ duyệt `ids`, cái nào không có lượt nào chạy: kẹt, không ai quyết được,
+    người dùng phải rút về nháp. Một câu cho cả trang danh sách."""
+    if not ids:
+        return set()
+    luot = DuyetRepository(db).luot_moi_nhat(loai, ids)
+    return {i for i in ids if i not in luot or luot[i].trang_thai != "running"}
+
+
+def rut_ket(db: Session, loai: str, ban_ghi_id: int, *, actor: User) -> None:
+    """Rút về nháp một chứng từ chờ duyệt mà không có lượt. Người gọi đã kiểm quyền và trạng thái."""
+    khai = dang_ky.lay(loai)
+    obj = khai.khoa_dong(db, ban_ghi_id)
+    if obj is None:
+        raise _khong_thay_chung_tu()
+    if dang_cho_duyet(db, loai, ban_ghi_id):
+        raise LoiDuyet("NOT_ALLOWED", "Chứng từ đang chạy theo luồng duyệt.", 409)
+    khai.khi_rut(db, obj, nguoi=actor)
+    db.flush()
 
 
 # --- Thêm người, hỏi ý kiến, chuyển ------------------------------------------------------------------

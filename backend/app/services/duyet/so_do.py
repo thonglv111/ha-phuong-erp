@@ -274,8 +274,10 @@ def chuan_hoa_nguon(raw: Any, truong: Mapping, path: str) -> dict:
         return {"kind": kind, "userIds": sach, **them}
     if kind == "role":
         role = _chu_bat_buoc(raw.get("role"), f"{path}.role", 64)
-        if _mot_trong(raw.get("scope"), f"{path}.scope", ("all", "unit"), "all") == "unit":
-            them = {"scope": "unit", **them}
+        # unit: phòng của đơn hoặc phòng cấp trên; ownUnit: đúng phòng của đơn.
+        pham_vi = _mot_trong(raw.get("scope"), f"{path}.scope", ("all", "unit", "ownUnit"), "all")
+        if pham_vi != "all":
+            them = {"scope": pham_vi, **them}
         return {"kind": kind, "role": role, **them}
     if kind == "field":
         field = _chu_bat_buoc(raw.get("field"), f"{path}.field", 64)

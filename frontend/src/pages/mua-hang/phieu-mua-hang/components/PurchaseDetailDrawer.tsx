@@ -203,6 +203,7 @@ export function PurchaseDetailDrawer({
               )
             }
             onDoi={updateRow}
+            onRut={() => runAction(selected, "submit", () => api.purchaseRequests.rutVeNhap(token!, selected.id))}
             onMoNcc={onMoNcc}
           />
         ) : undefined

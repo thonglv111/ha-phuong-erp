@@ -313,8 +313,17 @@ def phieu_mau(db: Session, khoa: str, user: User, limit: int) -> list[dict]:
     # Lấy dư rồi mới lọc theo quyền xem, để người xem được ít loại chứng từ vẫn có đủ phiếu mẫu.
     mau = loai.mau_thu(db, 50)
     duoc = xem_duoc(db, user, loai, [int(m["id"]) for m in mau])
-    return [{**m, "values": {k: v for k, v in m["values"].items() if k not in an}} if "values" in m else m
-            for m in mau if int(m["id"]) in duoc][:max(1, min(limit, 20))]
+    chon = [m for m in mau if int(m["id"]) in duoc][:max(1, min(limit, 20))]
+    return [_kem_gia_tri(db, loai, user, m, an) for m in chon]
+
+
+def _kem_gia_tri(db: Session, loai, user: User, mau: dict, an: set[str]) -> dict:
+    """Loại có giá trị tính nặng thì `mau_thu` để trống, chỉ đọc cho đúng những dòng được trả."""
+    if "values" not in mau:
+        obj = loai.doc_dong(db, int(mau["id"]))
+        an = loai.truong_an_cua(db, user, obj)
+        mau = {**mau, "values": loai.doc(db, obj).gia_tri}
+    return {**mau, "values": {k: v for k, v in mau["values"].items() if k not in an}}
 
 
 def trang_thai(khoa: str) -> dict:

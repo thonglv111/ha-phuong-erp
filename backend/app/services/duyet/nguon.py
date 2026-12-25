@@ -123,6 +123,8 @@ class ToChuc:
             if nguon.get("scope") == "unit":
                 chuoi = set(self.day_len(ban_ghi.phong_id))
                 ds = [i for i in ds if self.phong_cua(i) in chuoi]
+            elif nguon.get("scope") == "ownUnit":  # không tính phòng cấp trên
+                ds = [i for i in ds if ban_ghi.phong_id is not None and self.phong_cua(i) == ban_ghi.phong_id]
             return ds
         if kind == "field":
             i = _ma(ban_ghi.gia_tri.get(nguon["field"]))

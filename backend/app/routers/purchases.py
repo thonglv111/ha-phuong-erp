@@ -856,6 +856,20 @@ def delete_purchase_request(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.post("/api/purchase-requests/{request_id}/rut-ve-nhap", response_model=PurchaseRequestOut)
+def rut_purchase_request_ve_nhap(
+    request_id: int,
+    svc: Annotated[PurchaseService, Depends(get_purchase_service)],
+    user: Annotated[User, Depends(require_permission(MODULE, "update"))],
+) -> PurchaseRequestOut:
+    try:
+        row = svc.rut_ve_nhap(request_id, actor=user)
+    except PurchaseError as exc:
+        raise _map_error(exc) from None
+    _notify_purchase_changed()
+    return PurchaseRequestOut(**row)
+
+
 @router.post("/api/purchase-requests/{request_id}/submit", response_model=PurchaseRequestOut)
 def submit_purchase_request(
     request_id: int,

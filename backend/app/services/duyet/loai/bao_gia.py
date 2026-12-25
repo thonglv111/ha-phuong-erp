@@ -81,6 +81,18 @@ class BaoGia(LoaiDuyet):
     def khoa_nhieu(self, db, ids):
         return repo.doc(db, Quote, ids, khoa=True)
 
+    def tu_di_tiep(self, db, obj) -> bool:
+        """Về nháp để gửi khách thẳng: không sinh quyết định duyệt giả, không giá vốn, công nợ hay tin."""
+        dich_vu = _dich_vu(db)
+        dich_vu.ghi_tra_ve_nhap(obj)
+        dich_vu.audit.create(actor_user_id=None, action="transition_draft", target=f"quote:{obj.id}",
+                             detail=f"{obj.quote_number}: luồng duyệt mới không bắt duyệt, trả về nháp để gửi khách")
+        return True
+
+    def mau_thu(self, db, limit):
+        return [{"id": str(i), "number": so, "createdAt": luc.isoformat() if luc else None, "createdByName": ten or ""}
+                for i, so, luc, ten in repo.moi_nhat(db, Quote, Quote.quote_number, Quote.created_by, limit)]
+
     def cho_san(self, db):
         return repo_dung.chua_co_luot_chay(db, Quote, self.khoa, STATUS_PENDING_APPROVAL)
 

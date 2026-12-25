@@ -3391,6 +3391,16 @@ class PurchaseService:
         row.submitted_at = None
         self._suy_lai_ycmh(row)
 
+    def rut_ve_nhap(self, request_id: int, *, actor) -> dict:
+        """Đơn KẸT Chờ duyệt (không lượt duyệt nào chạy) thì rút về nháp. Đang có lượt thì quyết theo luồng."""
+        row = self._request_ghi(request_id, actor)
+        if row.status != PR_PENDING or may.dang_cho_duyet(self.requests.db, LOAI_DUYET, row.id):
+            raise PurchaseConflict("Đơn đang chạy theo luồng duyệt hoặc không còn chờ duyệt.")
+        self._qua_bo_may(lambda db: may.rut_ket(db, LOAI_DUYET, row.id, actor=actor))
+        self._ghi_nhat_ky_duyet(row, actor, "withdraw_purchase_request")
+        saved = self.requests.save(row)
+        return self._to_request_out(saved)
+
     def mark_purchased(self, request_id: int, *, actor) -> dict:
         row = self._request_ghi(request_id, actor)
         if row.status != PR_APPROVED:
@@ -4539,6 +4549,8 @@ class PurchaseService:
             ),
             "hang": self.hang.map_theo_cap(cap) if (cap and self.hang is not None) else {},
             "nhap": nhap,
+            "ket_duyet": may.khong_co_luot(
+                self.requests.db, LOAI_DUYET, [r.id for r in rows if r.status == PR_PENDING]),
             "mua_cho": nap_mua_cho(
                 self.requests.db, [l.department_request_line_id for r in rows for l in r.lines]
             ),
@@ -4804,6 +4816,9 @@ class PurchaseService:
             "id": row.id,
             "code": row.code,
             "status": row.status,
+            "ket_duyet": row.status == PR_PENDING and row.id in (
+                nap["ket_duyet"] if nap is not None and "ket_duyet" in nap
+                else may.khong_co_luot(self.requests.db, LOAI_DUYET, [row.id])),
             "supplier_id": row.supplier_id,
             "supplier_name": row.supplier.name if row.supplier else None,
             "purpose": row.purpose,

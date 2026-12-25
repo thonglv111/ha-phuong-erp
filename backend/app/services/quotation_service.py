@@ -1069,6 +1069,11 @@ class QuotationService:
         """Theo luồng duyệt đang chạy, báo giá này có phải trình duyệt trước khi gửi khách không."""
         return may.phai_qua_duyet(self.quotations.db, LOAI_DUYET, quote)
 
+    def ket_duyet(self, quote: Quote) -> bool:
+        """Chờ duyệt mà không có lượt duyệt nào (chờ từ trước khi có luồng và không mở được lượt)."""
+        return quote.status == STATUS_PENDING_APPROVAL and bool(
+            may.khong_co_luot(self.quotations.db, LOAI_DUYET, [quote.id]))
+
     def da_qua_duyet(self, quote: Quote) -> bool:
         """Được in / xuất PDF hay chưa. Luồng không bắt duyệt ⇒ luôn được. Bắt duyệt ⇒ chỉ khi đã qua bước
         duyệt: Đã duyệt, Đã gửi, Khách chốt, Lên đơn; Hết hạn thì phải từng được duyệt. Nháp, Chờ duyệt,
@@ -1504,6 +1509,12 @@ class QuotationService:
                 may.gui_duyet(self.quotations.db, LOAI_DUYET, quote.id, actor=actor)
             except LoiDuyet as e:
                 raise QuotationValidationError(e.message) from None
+
+        elif to_status == STATUS_DRAFT:
+            # Rút về nháp: chỉ báo giá KẸT Chờ duyệt (không lượt nào chạy). Đang có lượt thì quyết theo luồng.
+            if not self.ket_duyet(quote):
+                raise QuotationConflict("Báo giá đang chạy theo luồng duyệt hoặc không còn chờ duyệt.")
+            may.rut_ket(self.quotations.db, LOAI_DUYET, quote.id, actor=actor)
 
         elif to_status == STATUS_SENT:
             # Gửi khách (SALE tự gửi): từ Nháp (báo giá THƯỜNG) HOẶC từ "Đã duyệt" (đặc thù đã được

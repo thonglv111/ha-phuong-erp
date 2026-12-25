@@ -61,3 +61,10 @@ def ten_nha_cung_cap(db: Session, ids: set[int]) -> dict[int, str]:
 
 def phong_cua_nguoi(db: Session, ids: set[int]) -> dict[int, int | None]:
     return dict(db.execute(select(User.id, User.department_id).where(User.id.in_(ids))).all())
+
+
+def moi_nhat(db: Session, model, cot_so, cot_nguoi_lap, limit: int) -> list[tuple]:
+    """`(mã, số, giờ lập, tên người lập)` của chứng từ mới nhất, cho ô "Chứng từ mẫu"."""
+    return list(db.execute(select(model.id, cot_so, model.created_at, User.name)
+                           .outerjoin(User, User.id == cot_nguoi_lap)
+                           .order_by(model.created_at.desc(), model.id.desc()).limit(limit)))

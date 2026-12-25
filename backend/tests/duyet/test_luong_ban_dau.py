@@ -1,6 +1,8 @@
 """Gói D2: luồng ban đầu dựng đúng bằng cách đang duyệt, chứng từ đang chờ được mở lượt."""
 from __future__ import annotations
 
+import json
+
 import pytest
 from sqlalchemy import func, select
 
@@ -124,9 +126,8 @@ def test_nguoi_duyet_truoc_va_sau_bang_nhau(client, admin, monkeypatch, chu):
             _cho(PurchaseRequest, d["id"], nguoi[chu])
             _mo()
             cu, moi = _duyet_cu(PurchaseRequest, d["id"]), _duyet_moi("don_mua_hang", d["id"])
-            # Khác duy nhất: phạm vi phòng của đơn mua cũ chỉ tính đúng phòng, bộ máy tính cả phòng cấp trên.
-            them = {nguoi["department_khoi"]} if chu == "own_to" else set()
-            assert cu <= moi and moi - cu == them
+            # Phạm vi phòng của đơn mua chỉ tính đúng phòng lập đơn, không tính phòng cấp trên.
+            assert cu == moi
         else:
             # Hà Phương: chỉ báo giá đặc thù mới phải duyệt, ép đặc thù bằng giá trị.
             with SessionLocal() as db:
@@ -207,3 +208,86 @@ def test_gia_tri_cao_tinh_ca_phan_ke(client, admin, monkeypatch):
                         lambda self, quote: that(self, quote) | {"subtotal": 900_000_000, "ke_amount": 200_000_000.0})
     with SessionLocal() as db:
         assert dang_ky.lay("bao_gia").doc(db, db.get(Quote, q["id"])).gia_tri["truoc_vat"] == 1_100_000_000
+
+
+_KET = {"bao_gia": (Quote, _bg), "don_mua_hang": (PurchaseRequest, _don)}
+
+
+def _trang_thai_va_ket(client, h, khoa, ma) -> tuple[str, bool]:
+    duong = f"/api/quotations/{ma}" if khoa == "bao_gia" else f"/api/purchase-requests/{ma}"
+    r = client.get(duong, headers=h).json()
+    return r["status"], ("draft" in r["allowed_transitions"]) if khoa == "bao_gia" else r["ket_duyet"]
+
+
+def _rut_ve(client, h, khoa, ma):
+    if khoa == "bao_gia":
+        return client.post(f"/api/quotations/{ma}/transition", json={"to_status": "draft"}, headers=h)
+    return client.post(f"/api/purchase-requests/{ma}/rut-ve-nhap", headers=h)
+
+
+def _gui_di(client, h, khoa, ma):
+    if khoa == "bao_gia":
+        return client.post(f"/api/quotations/{ma}/transition", json={"to_status": "pending_approval"}, headers=h)
+    return client.post(f"/api/purchase-requests/{ma}/submit", headers=h)
+
+
+@pytest.mark.parametrize("ca", ["khong_ai_duyet", "khong_con_nguoi_lap"])
+@pytest.mark.parametrize("khoa", ["bao_gia", "don_mua_hang"])
+def test_ket_cho_duyet_khong_mo_duoc_luot_thi_rut_ve_nhap(client, admin, khoa, ca):
+    """Chờ duyệt từ trước mà lúc nâng cấp không mở được lượt: người dùng rút về nháp rồi gửi lại."""
+    _dung(ghi_de=True)
+    model, tao = _KET[khoa]
+    ma = tao(client, admin)["id"]
+    with SessionLocal() as db:
+        chu = db.scalar(select(User.id).where(User.username == "admin"))
+    _cho(model, ma, chu)
+    with SessionLocal() as db:
+        if ca == "khong_con_nguoi_lap":
+            obj = db.get(model, ma)
+            if model is Quote:
+                obj.created_by = obj.salesperson_id = obj.customer_id = None
+            else:
+                obj.created_by_user_id = None
+        else:  # người duyệt duy nhất trong luồng đã nghỉ
+            nghi = UserRepository(db).create(username="nghi_viec", name="Nghỉ", password_hash=hash_password("x"))
+            nghi.is_active = False
+            ban = db.scalars(select(DuyetLuongBan).join(DuyetLuong, DuyetLuong.id == DuyetLuongBan.luong_id)
+                             .where(DuyetLuong.loai == khoa).order_by(DuyetLuongBan.so_ban.desc())).first()
+            so_do = json.loads(json.dumps(ban.so_do))
+            for nut in so_do["nodes"]:
+                if nut["kind"] == "step":
+                    nut["who"] = [{"kind": "user", "userIds": [str(nghi.id)]}]
+            ban.so_do = so_do
+        db.commit()
+    _mo()
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(DuyetLuot)) == 0
+
+    assert _trang_thai_va_ket(client, admin, khoa, ma) == ("pending_approval", True)
+    assert _rut_ve(client, admin, khoa, ma).status_code == 200
+    assert _trang_thai_va_ket(client, admin, khoa, ma) == ("draft", False)
+
+    _dung(ghi_de=True)
+    r = _gui_di(client, admin, khoa, ma)
+    assert r.status_code == 200, r.text
+    assert _trang_thai_va_ket(client, admin, khoa, ma) == ("pending_approval", False)
+    assert _rut_ve(client, admin, khoa, ma).status_code == 409  # đang có lượt: quyết theo luồng
+
+
+def test_ha_phuong_cho_duyet_ma_luong_moi_khong_can_duyet_thi_van_di_tiep_duoc(client, admin, monkeypatch):
+    """Bản Hà Phương: chứng từ đang chờ mà luồng không có bước. Báo giá tự về nháp (không sinh giá vốn, công nợ, tin) để gửi khách; đơn mua có cọc sẽ lên hàng chờ chi nên giữ
+    nguyên, người lập bấm Chốt đơn."""
+    _ban(monkeypatch, "ha_phuong")
+    _dung(ghi_de=True)
+    with SessionLocal() as db:
+        chu = db.scalar(select(User.id).where(User.username == "admin"))
+    q, d = _bg(client, admin)["id"], _don(client, admin)["id"]
+    _cho(Quote, q, chu)
+    _cho(PurchaseRequest, d, chu)
+    _mo()
+    assert _trang_thai_va_ket(client, admin, "bao_gia", q) == ("draft", False)
+    assert _trang_thai_va_ket(client, admin, "don_mua_hang", d) == ("pending_approval", True)
+    r = client.post(f"/api/quotations/{q}/transition", json={"to_status": "sent"}, headers=admin)
+    assert r.status_code == 200, r.text
+    r = _gui_di(client, admin, "don_mua_hang", d)
+    assert r.status_code == 200 and r.json()["status"] == "approved", r.text

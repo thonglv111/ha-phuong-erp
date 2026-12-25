@@ -119,6 +119,10 @@ class DonMuaHang(LoaiDuyet):
     def khoa_nhieu(self, db, ids):
         return repo.doc(db, PurchaseRequest, ids, khoa=True)
 
+    def mau_thu(self, db, limit):
+        return [{"id": str(i), "number": so, "createdAt": luc.isoformat() if luc else None, "createdByName": ten or ""}
+                for i, so, luc, ten in repo.moi_nhat(db, PurchaseRequest, PurchaseRequest.code, PurchaseRequest.created_by_user_id, limit)]
+
     def cho_san(self, db):
         return repo_dung.chua_co_luot_chay(db, PurchaseRequest, self.khoa, PR_PENDING)
 

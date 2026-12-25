@@ -162,6 +162,11 @@ class LoaiDuyet:
         """Như `truong_an` cho một chứng từ cụ thể: loại giấu theo từng phiếu thì viết lại."""
         return self.truong_an(db, user)
 
+    def tu_di_tiep(self, db, obj) -> bool:
+        """Chứng từ chờ duyệt từ trước mà luồng nay không cần duyệt: đưa đi tiếp ngay lúc khởi động, CHỈ khi
+        không sinh tiền, công nợ hay tin cho ai. False = giữ nguyên, người lập tự gửi lại trên màn."""
+        return False
+
     def cho_san(self, db) -> list[tuple[int, int | None]]:
         """`(mã, người lập)` của chứng từ đang chờ duyệt mà chưa có lượt (chờ từ trước khi có luồng)."""
         return []

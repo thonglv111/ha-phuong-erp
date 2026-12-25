@@ -172,8 +172,10 @@ def _ra(svc: QuotationService, q: Quote, scope: str, authz: AuthorizationService
 _REQUOTE_FROM = {"rejected"}
 
 
-def _allowed_transitions(current_status: str, phai_duyet: bool = False) -> list[str]:
+def _allowed_transitions(current_status: str, phai_duyet: bool = False, ket: bool = False) -> list[str]:
     trans = [to for (frm, to) in TRANSITIONS if frm == current_status]
+    if ket:
+        trans.append("draft")  # kẹt Chờ duyệt, không lượt nào chạy: rút về nháp
     if phai_duyet and current_status == "draft":
         # Công tắc "mọi báo giá phải duyệt": Nháp chỉ còn đường Trình duyệt (và Huỷ); gửi khách / khách
         # chốt phải đi qua Đã duyệt. KHỚP với svc.transition.
@@ -382,7 +384,7 @@ def _detail(
         total=total,
         versions=versions_out,
         items=items_out,
-        allowed_transitions=_allowed_transitions(q.status, svc.phai_duyet_moi(q)),
+        allowed_transitions=_allowed_transitions(q.status, svc.phai_duyet_moi(q), svc.ket_duyet(q)),
         order_id=linked_order.id if linked_order else None,
         order_no=linked_order.order_no if linked_order else None,
         **_gate_fields(svc, q, can_approve_exception),

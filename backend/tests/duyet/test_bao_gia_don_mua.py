@@ -128,6 +128,22 @@ def test_luong_ban_dau_thi_nguoi_co_quyen_cu_van_duyet_bang_nut_cu(client, admin
     assert _dm(client, admin, d, "approve").json()["status"] == "approved"
 
 
+def test_luong_ban_dau_bao_gia_bat_ghi_y_kien_khi_duyet_don_mua_thi_khong(client, admin):
+    """Nút duyệt cũ của báo giá bắt ghi ý kiến: duyệt ở màn Công việc, Hộp thư cũng phải vậy."""
+    dung_lai_luong()
+    q = _bg(client, admin)
+    _tr(client, admin, q, "pending_approval")
+    r = client.post(f"/api/duyet/tasks/{_viec(client, admin)}/approve", json={}, headers=admin)
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "REASON_REQUIRED", r.text
+    assert _bg_tt(client, admin, q) == "pending_approval"
+    _quyet_bg(client, admin, q)
+
+    d = _don(client, admin)
+    _dm(client, admin, d, "submit")
+    r = client.post(f"/api/duyet/tasks/{_viec(client, admin)}/approve", json={}, headers=admin)
+    assert r.status_code == 200, r.text
+
+
 # --- Có luồng -----------------------------------------------------------------------------------------
 
 def test_bao_gia_di_theo_luong_nguoi_giu_viec_doc_duoc_khong_sua_duoc(client, admin, sep):
@@ -325,6 +341,39 @@ def test_doc_nhieu_so_cau_khong_theo_so_dong(client, admin, khoa, tao):
     cot = ("so", "doi_tac", "so_tien", "phong_id", "dung_ten_id", "nguoi_lap_id")
     assert {i: [getattr(b, c) for c in cot] for i, b in ra.items()} == \
            {i: [getattr(b, c) for c in cot] for i, b in du.items()}
+
+
+@pytest.mark.parametrize("duong,tao,gui", [
+    ("/api/quotations?size=100", _bg, lambda c, h, x: _tr(c, h, x, "pending_approval")),
+    ("/api/purchase-requests?size=100", _don, lambda c, h, x: _dm(c, h, x, "submit")),
+])
+def test_danh_sach_khong_doc_luong_theo_tung_dong(client, admin, duong, tao, gui):
+    dung_lai_luong()
+
+    def them(n):
+        for _ in range(n):
+            assert gui(client, admin, tao(client, admin)).status_code == 200
+
+    def doc():
+        r = client.get(duong, headers=admin)
+        assert r.status_code == 200, r.text
+
+    them(5)
+    doc()  # lần đầu nạp bộ đệm quyền
+    nam = _dem_cau(doc)
+    them(45)
+    assert _dem_cau(doc) == nam
+
+
+@pytest.mark.parametrize("khoa,tao", [("bao_gia", _bg), ("don_mua_hang", _don)])
+def test_chung_tu_mau_de_thu_luong(client, admin, khoa, tao):
+    cu, moi = tao(client, admin), tao(client, admin)
+    r = client.get(f"/api/duyet/types/{khoa}/sampleDocuments?limit=5", headers=admin)
+    assert r.status_code == 200, r.text
+    mau = r.json()
+    assert [m["id"] for m in mau[:2]] == [str(moi["id"]), str(cu["id"])]
+    assert mau[0]["number"] == moi["code"] and mau[0]["createdByName"] and mau[0]["createdAt"]
+    assert mau[0]["values"]["tong"] > 0
 
 
 def test_vuot_han_muc_tinh_dung_mot_nha_cung_cap(client, admin):

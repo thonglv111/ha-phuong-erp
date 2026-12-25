@@ -28,11 +28,13 @@ NGUON_TRUONG_DON_VI = {"kind": "head", "level": 1, "allowSelf": True}
 
 
 def nguon_theo_o_quyen(db: Session, module: str, cot: str, *, module_pham_vi: tuple[str, ...] | None = None,
-                       tu_duyet: Iterable[str] = ("all", "department", "own")) -> list[dict]:
+                       tu_duyet: Iterable[str] = ("all", "department", "own"),
+                       pham_vi_phong: str = "unit") -> list[dict]:
     """Mỗi vai đang được tích ô duyệt thành một nguồn người duyệt, giữ đúng phạm vi đang có.
 
     `module_pham_vi`: phạm vi lấy rộng nhất trên các màn đó thay vì trên dòng quyền của ô duyệt.
-    `tu_duyet`: phạm vi nào được duyệt chứng từ của chính mình."""
+    `tu_duyet`: phạm vi nào được duyệt chứng từ của chính mình.
+    `pham_vi_phong`: vai phạm vi phòng duyệt cả phòng cấp dưới (`unit`) hay đúng phòng mình (`ownUnit`)."""
     nguon = []
     for vai, pham_vi in repo.vai_co_o(db, module, cot):
         if module_pham_vi:
@@ -41,31 +43,32 @@ def nguon_theo_o_quyen(db: Session, module: str, cot: str, *, module_pham_vi: tu
         if pham_vi == "all":
             nguon.append({"kind": "role", "role": str(vai), **tu})
         elif pham_vi == "department":
-            nguon.append({"kind": "role", "role": str(vai), "scope": "unit", **tu})
+            nguon.append({"kind": "role", "role": str(vai), "scope": pham_vi_phong, **tu})
         elif tu:  # "của tôi": người đứng tên, nếu giữ vai này
             nguon.append({"kind": "field", "field": "nguoi_dung_ten", "alsoRole": str(vai), **tu})
     return nguon
 
 
-def _buoc(nguon: list[dict], tiep: str) -> dict:
-    return {"id": "s1", "kind": "step", "next": tiep, "title": "Duyệt", "who": nguon or [NGUON_TRUONG_DON_VI],
+def _buoc(nguon: list[dict], tiep: str, bat_y_kien: bool) -> dict:
+    return {**({"requireComment": True} if bat_y_kien else {}),
+            "id": "s1", "kind": "step", "next": tiep, "title": "Duyệt", "who": nguon or [NGUON_TRUONG_DON_VI],
             "decide": "one", "whenEmpty": "error", "remindAfterHours": None, "dueAfterHours": None,
             "onOverdue": "none", "returnTo": "end", "resubmit": "restart", "allowAdd": False,
             "allowTransfer": False}
 
 
-def so_do_mot_buoc(nguon: list[dict], bo_qua: list[list[dict]] = ()) -> dict:
+def so_do_mot_buoc(nguon: list[dict], bo_qua: list[list[dict]] = (), *, bat_y_kien: bool = False) -> dict:
     """Một bước duyệt. `bo_qua`: mỗi phần tử là một bộ điều kiện mà thỏa thì không cần duyệt."""
     dau, cuoi = {"id": "start", "kind": "start", "next": "s1"}, {"id": "end", "kind": "end"}
     if not bo_qua:
-        return {"schema": 2, "nodes": [dau, _buoc(nguon, "end"), cuoi]}
+        return {"schema": 2, "nodes": [dau, _buoc(nguon, "end", bat_y_kien), cuoi]}
     nhanh = [{"key": f"bo_qua_{i}", "label": "Không cần duyệt", "active": True, "when": dk, "next": "j"}
              for i, dk in enumerate(bo_qua, 1)]
     nhanh.append({"key": "con_lai", "label": "Cần duyệt", "active": True, "next": "s1"})
     return {"schema": 2, "nodes": [
         {**dau, "next": "c"},
         {"id": "c", "kind": "condition", "join": "j", "rule": {"kind": "rules"}, "branches": nhanh},
-        _buoc(nguon, "j"),
+        _buoc(nguon, "j", bat_y_kien),
         {"id": "j", "kind": "join", "of": "c", "next": "end"},
         cuoi]}
 
@@ -81,13 +84,15 @@ def _bao_gia(db: Session) -> dict:
         bo_qua.append([{"field": "truoc_vat", "op": "lt", "value": NGUONG_GIA_TRI_CAO},
                        {"field": "duoi_von", "op": "eq", "value": "false"},
                        {"field": "ngoai_muc", "op": "eq", "value": "false"}])
-    return so_do_mot_buoc(nguon_theo_o_quyen(db, "bao_gia", "can_approve_exception"), bo_qua)
+    # Người duyệt báo giá phải ghi ý kiến dù đồng ý hay không (chủ chốt); đơn mua thì không.
+    return so_do_mot_buoc(nguon_theo_o_quyen(db, "bao_gia", "can_approve_exception"), bo_qua, bat_y_kien=True)
 
 
 def _don_mua(db: Session) -> dict:
     if tat(DUYET_DON_MUA):
         return KHONG_DUYET
-    return so_do_mot_buoc(nguon_theo_o_quyen(db, "ke_toan", "can_approve", module_pham_vi=MAN_DOC_DON_MUA))
+    return so_do_mot_buoc(nguon_theo_o_quyen(db, "ke_toan", "can_approve", module_pham_vi=MAN_DOC_DON_MUA,
+                                             pham_vi_phong="ownUnit"))
 
 
 #: loại → (cột ô duyệt cần có trong `role_permissions`, hàm dựng sơ đồ)
