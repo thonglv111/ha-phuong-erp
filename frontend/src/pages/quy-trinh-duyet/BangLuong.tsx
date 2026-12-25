@@ -8,7 +8,7 @@ import { useAuth } from "../../auth/useAuth";
 import { EmptyState } from "../../components/EmptyState";
 import { ChonCot, useCauHinhLuoi, type CotLuoi } from "../../components/LuoiDs";
 import { khopGanDung } from "../../utils/timGanDung";
-import { Chip, IconPhanHe, useTai } from "./chung";
+import { Chip, IconPhanHe, useTai, canDuyetKhi } from "./chung";
 import { ketQua, nguonNgan, type TenGoi } from "./luong/chu";
 
 type Loc = "tat-ca" | "can" | "khong" | "loi";
@@ -22,7 +22,7 @@ const COT: Cot[] = [
   { key: "kiem", label: "Kiểm tra", w: 130 },
 ];
 
-const canDuyet = (r: FlowRow) => Boolean(r.flow?.active && r.flow.steps > 0);
+const canDuyet = (r: FlowRow) => canDuyetKhi(Boolean(r.flow?.active), r.flow?.steps ?? 0);
 
 type Tom = NonNullable<FlowRow["flow"]>["summary"];
 
