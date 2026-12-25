@@ -1555,11 +1555,9 @@ select.input {
 
 /* ---- DETAIL: version history ----------------------------------------------- */
 .rdx-quote .vh { padding: 8px 14px 12px; }
-.rdx-quote .vrow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--rule-soft); border-radius: var(--r-3); margin-top: 8px; background: var(--paper); cursor: pointer; }
+.rdx-quote .vrow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--rule-soft); border-radius: var(--r-3); margin-top: 8px; background: var(--paper); }
 .rdx-quote .vrow:first-child { margin-top: 2px; }
-.rdx-quote .vrow { transition: border-color 0.14s ease, background 0.14s ease; }
 .rdx-quote .vrow.cur { border-color: var(--rust); background: var(--rule-hair); }
-.rdx-quote .vrow:not(.cur):hover { border-color: var(--rust); background: var(--rule-hair); }
 .rdx-quote .vnow { font-size: 10px; font-weight: 600; letter-spacing: 0.03em; color: var(--paper); background: var(--rust); padding: 2px 7px; border-radius: var(--r-pill); text-transform: uppercase; white-space: nowrap; }
 .rdx-quote .vtag { font-family: var(--ff-sans); font-weight: 700; font-size: 12px; color: #fff; background: var(--rust); min-width: 32px; height: 28px; display: grid; place-items: center; border-radius: var(--r-2); flex: none; }
 .rdx-quote .vrow.old .vtag { background: var(--ash-2); }

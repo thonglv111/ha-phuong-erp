@@ -1969,8 +1969,6 @@ export function QuotationDetailView({
                   <div
                     key={v.id}
                     className={`vrow${active ? " cur" : ""}${!isCur ? " old" : ""}`}
-                    onClick={() => v.id !== d.id && reload(v.id)}
-                    title={active ? "Đang xem phiên bản này" : "Bấm để xem phiên bản này"}
                   >
                     <span className="vtag">v{v.version}</span>
                     {active && <span className="vnow">Đang xem</span>}
