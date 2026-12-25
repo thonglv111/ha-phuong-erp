@@ -132,9 +132,11 @@ class BaoGia(LoaiDuyet):
 
     def truong_an_cua(self, db, user, obj):
         """Báo giá thương mại: không có quyền xem giá vốn thì không thấy lãi. In ấn: như màn báo giá."""
-        if obj is None or obj.loai != THUONG_MAI:
+        if obj is None:
             return set()
-        co = AuthorizationService(RoleRepository(db)).can(user, module_cua_bao_gia_id(db, obj.id), "view_cost")
+        # In ấn: như màn báo giá, có ô Xem là thấy lãi; người chỉ giữ việc duyệt thì không.
+        viec = "view_cost" if obj.loai == THUONG_MAI else "read"
+        co = AuthorizationService(RoleRepository(db)).can(user, module_cua_bao_gia_id(db, obj.id), viec)
         return set() if co else {"lai_tren_von", "duoi_von"}
 
     def dong(self, db, obj):

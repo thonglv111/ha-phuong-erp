@@ -29,6 +29,7 @@ from ..doi_tuong_nhan import nap_quyen_nhan
 from ..db import SessionLocal, get_db
 from ..models.role import SCOPE_ALL
 from ..deps import (
+    da_dinh_duyet,
     giu_viec_duyet,
     O_QUYEN_DUOC_GAC,
     CurrentUser,
@@ -155,8 +156,11 @@ def _cong_loai(action: str):
 
 def _xem_von(authz: AuthorizationService, user: User, q) -> bool:
     """Giá vốn và lãi của báo giá THƯƠNG MẠI chỉ người có ô Xem giá vốn của Báo giá thương mại mới
-    nhận (giá nhập bình quân là tiền mua hàng). Báo giá in ấn giữ như cũ: Sale tự gõ markup nên thấy vốn."""
-    return getattr(q, "loai", None) != "thuong_mai" or authz.can(user, BAO_GIA_THUONG_MAI, "view_cost")
+    nhận (giá nhập bình quân là tiền mua hàng). Báo giá in ấn: ai có ô Xem màn thì thấy như cũ (Sale tự gõ
+    markup); người chỉ giữ việc duyệt, không có ô Xem, thì không nhận."""
+    if getattr(q, "loai", None) == "thuong_mai":
+        return authz.can(user, BAO_GIA_THUONG_MAI, "view_cost")
+    return authz.can(user, module_cua_bao_gia(q), "read")
 
 
 def _ra(svc: QuotationService, q: Quote, scope: str, authz: AuthorizationService,
@@ -387,25 +391,27 @@ def _detail(
         allowed_transitions=_allowed_transitions(q.status, svc.phai_duyet_moi(q), svc.ket_duyet(q)),
         order_id=linked_order.id if linked_order else None,
         order_no=linked_order.order_no if linked_order else None,
-        **_gate_fields(svc, q, can_approve_exception),
+        **_gate_fields(svc, q, xem_von),
     )
 
 
-def _gate_fields(svc: QuotationService, q: Quote, can_see_numbers: bool = True) -> dict:
-    """Khối 'báo giá đặc thù' cho detail. Số markup (`markup_pct`, % trên GIÁ VỐN) HIỆN cho mọi vai
-    đọc được báo giá: NV Sales tự gõ markup khi soạn nên không còn giấu con số (redesign-bao-gia §10,
-    cập nhật sau P7). Giữ tham số cũ để không phải sửa toàn bộ call-site."""
-    del can_see_numbers  # không còn strip theo vai
-    return svc.quote_gate(q)
+def _gate_fields(svc: QuotationService, q: Quote, xem_von: bool = True) -> dict:
+    """Khối 'báo giá đặc thù' cho detail. `markup_pct` (% trên GIÁ VỐN) và nhãn lý do (có thể nêu số lãi)
+    đi cùng giá vốn: người không được xem vốn thì không nhận."""
+    ra = svc.quote_gate(q)
+    return ra if xem_von else {**ra, "markup_pct": None, "exceptions": []}
 
 
 # --- enums + Tính giá picker (SEAM-13) ----------------------------------------
 
 @router.get("/enums", response_model=QuotationEnumsOut)
 def quotation_enums(
-    _: Annotated[User, Depends(require_any_permission((BAO_GIA_SAN_XUAT, "read"),
-                                                       (BAO_GIA_THUONG_MAI, "read")))],
+    user: CurrentUser, authz: Authz, db: Annotated[Session, Depends(get_db)],
 ) -> QuotationEnumsOut:
+    # Chỉ là nhãn trạng thái: người giữ việc duyệt một báo giá cũng cần để mở đúng báo giá đó.
+    if not (any(authz.can(user, m, "read") for m in (BAO_GIA_SAN_XUAT, BAO_GIA_THUONG_MAI))
+            or da_dinh_duyet(db, user, "bao_gia")):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Bạn không có quyền thực hiện thao tác này")
     return QuotationEnumsOut(
         statuses=[
             EnumOption(value=v, label=STATUS_LABELS.get(v, v))
@@ -531,14 +537,10 @@ def list_nguoi_phu_trach(
 @router.get("/pending-approval-count")
 def pending_approval_count(
     svc: Service,
-    authz: Authz,
     user: Annotated[User, Depends(require_permission(MODULE, "read"))],
 ) -> dict:
-    """Badge nav 'Báo giá in ấn' = số báo giá 'Chờ duyệt' trong phạm vi — CHỈ ai có quyền duyệt
-    đặc thù mới có số (người khác = 0). Sidebar gọi để hiển thị con số 'chờ tôi duyệt'."""
-    scope = _scope_for(authz, user)
-    can_approve = authz.can(user, MODULE, "approve_exception")
-    return {"count": svc.pending_approval_count(scope=scope, actor=user, can_approve=can_approve)}
+    """Số 'chờ tôi duyệt' của báo giá: theo việc duyệt đang giữ, không giữ việc nào thì 0."""
+    return {"count": svc.pending_approval_count(actor=user)}
 
 
 # --- Real-time luồng gửi duyệt (SSE) — CLAUDE.md "gửi nội bộ = real-time" ------
@@ -546,15 +548,12 @@ def pending_approval_count(
 @router.get("/notify-summary")
 def notify_summary(
     svc: Service,
-    authz: Authz,
     user: Annotated[User, Depends(require_permission(MODULE, "read"))],
 ) -> dict:
     """Số nuôi badge/toast real-time (SSE snapshot khi connect + REST fallback khi có event):
     `pending_approval_count` (chờ TÔI duyệt) + `my_decided_unseen` (quyết định cho báo giá của TÔI
     chưa xem)."""
-    scope = _scope_for(authz, user)
-    can_approve = authz.can(user, MODULE, "approve_exception")
-    return svc.notify_summary(scope=scope, actor=user, can_approve=can_approve)
+    return svc.notify_summary(actor=user)
 
 
 @router.post("/decisions/seen")

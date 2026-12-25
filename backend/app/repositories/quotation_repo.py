@@ -195,16 +195,6 @@ class QuotationRepository:
             return chu.in_(dept_sales)
         raise ValueError(f"Unknown scope: {scope!r}")
 
-    def count_pending_approval(self, *, scope: str, actor) -> int:
-        """Số báo giá đang 'Chờ duyệt' TRONG PHẠM VI của người duyệt (badge nav 'chờ tôi duyệt')."""
-        stmt = select(func.count()).select_from(Quote).where(
-            Quote.status == STATUS_PENDING_APPROVAL
-        )
-        cond = self._scope_condition(scope=scope, actor=actor)
-        if cond is not None:
-            stmt = stmt.where(cond)
-        return int(self.db.execute(stmt).scalar_one())
-
     # --- Real-time "gửi duyệt": quyết định GĐ chưa xem phía Sale ---------------
     _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 

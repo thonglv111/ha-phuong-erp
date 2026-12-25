@@ -57,6 +57,8 @@ const CongViecPage = lazy(() => import("../pages/cong-viec/CongViecPage").then((
 const QuyTrinhDuyetPage = lazy(() =>
   import("../pages/quy-trinh-duyet/QuyTrinhDuyetPage").then((m) => ({ default: m.QuyTrinhDuyetPage })));
 const BaoGiaPage = lazy(() => import("../pages/BaoGiaPage").then((m) => ({ default: m.BaoGiaPage })));
+const XemMotBaoGia = lazy(() => import("../pages/duyet-chi-xem/XemMotChungTu").then((m) => ({ default: m.XemMotBaoGia })));
+const XemMotDonMua = lazy(() => import("../pages/duyet-chi-xem/XemMotChungTu").then((m) => ({ default: m.XemMotDonMua })));
 const DonHangBanPage = lazy(() => import("../pages/DonHangBanPage").then((m) => ({ default: m.DonHangBanPage })));
 const BaoCaoKinhDoanhPage = lazy(() =>
   import("../pages/bao-cao-kinh-doanh/BaoCaoKinhDoanhPage").then((m) => ({ default: m.BaoCaoKinhDoanhPage })));
@@ -169,6 +171,8 @@ export interface NavParams {
   customer?: PinnedCustomer;
   /** Open this quotation's detail on the Báo giá screen. */
   openQuoteId?: number;
+  /** Mở ngăn đơn mua này cho người chỉ giữ việc duyệt (không có ô Xem màn Mua hàng). */
+  openDonMuaId?: number;
   /** Open this order's detail on the Đơn hàng bán screen. */
   openOrderId?: number;
   /** Mở Hóa đơn bán (04/12/2026) lọc sẵn theo đơn này: dải "Đơn …" có nút bỏ lọc, kỳ để Tất cả. `ma` có
@@ -1424,6 +1428,11 @@ export function AppShell() {
   function renderContent() {
     chiXemRef.current = !allowed;
     if (!allowed) {
+      // Người chỉ giữ việc duyệt: mở đúng chứng từ được giao (máy chủ tự gác), không mở cả màn.
+      if (baseId.startsWith("bao-gia") && navParams?.openQuoteId)
+        return <XemMotBaoGia id={navParams.openQuoteId} navigate={navigate} eventTick={tickCua("ban_hang")} />;
+      if (baseId === "mua-hang" && navParams?.openDonMuaId)
+        return <XemMotDonMua id={navParams.openDonMuaId} navigate={navigate} />;
       // Tài khoản chưa gán vai thì không có mục nào để về — nói đúng lý do, không chỉ nút dẫn về
       // chính trang 403 (#75). Nút "Về Hồ sơ của tôi" chỉ khi người đó vào được Hồ sơ và đang ở chỗ khác.
       const chuaCoVai = readable != null && readable.size === 0;

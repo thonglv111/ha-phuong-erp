@@ -18,6 +18,7 @@ from ....models.user import User
 from ....realtime import hub
 from ....repositories import duyet_luong_ban_dau_repo as repo_dung
 from ....repositories import duyet_mua_ban_repo as repo
+from ....repositories.don_vi_do_repo import DonViDoRepository, nhan_don_vi
 from ....repositories.duyet_repo import DuyetRepository
 from ....repositories.module_notification_repo import CHANNEL_THU_MUA
 from ....repositories.rbac_repo import RoleRepository
@@ -165,7 +166,9 @@ class DonMuaHang(LoaiDuyet):
         return {i: self.doc(db, r) for i, r in objs.items()}
 
     def dong(self, db, obj):
-        return [{"id": str(d.id), "ten": d.item_name, "so_luong": float(d.quantity), "don_vi": d.unit,
+        ten_dv = DonViDoRepository(db).ten_theo_ma()
+        return [{"id": str(d.id), "ten": d.item_name, "so_luong": float(d.quantity),
+                 "don_vi": nhan_don_vi(ten_dv, d.unit),
                  "don_gia": int(d.expected_unit_price or 0), "thanh_tien": _tien_dong(d)} for d in obj.lines]
 
     def tom_tat(self, db, obj, user):
@@ -181,7 +184,7 @@ class DonMuaHang(LoaiDuyet):
             "title": self.ten, "number": bg.so, "party": bg.doi_tac, "amount": int(bg.so_tien or 0),
             "columns": [{"key": c.ten, "label": c.nhan, "kind": c.kieu} for c in self.cot_dong],
             "rows": dong[:SO_DONG_TOM_TAT], "moreRows": max(0, len(dong) - SO_DONG_TOM_TAT),
-            "facts": su_that, "open": {"nav": "mua-hang", "params": {"focusRequestCode": obj.code}},
+            "facts": su_that, "open": {"nav": "mua-hang", "params": {"focusRequestCode": obj.code, "openDonMuaId": obj.id}},
         }
 
     def trang_thai(self):

@@ -8,7 +8,7 @@ import {
   type PurchaseRequestRow,
 } from "../../../../api/client";
 import { useAuth } from "../../../../auth/useAuth";
-import { useCan } from "../../../../auth/permissions";
+import { useCan, useTat } from "../../../../auth/permissions";
 import { Button } from "../../../../components/Button";
 import { Icon } from "../../../../components/Icons";
 import { NganDonMua } from "../../don-mua-chung/NganDonMua";
@@ -73,6 +73,7 @@ export function PurchaseDetailDrawer({
   // `user` chỉ cần cho luật "Huỷ phiếu" — luật đó đang ẩn (15/08/2026), bật lại thì lấy kèm.
   const { token, user } = useAuth();
   const can = useCan();
+  const khongDuyet = useTat()("duyet_don_mua");
   /* Luật hiện nút "Huỷ phiếu" — BẬT LẠI 24/08/2026 (chủ chốt: "bật nút hủy lên"). Ẩn từ
      15/08 tới 24/08; chữ dưới đây chép đúng luật của `PurchaseService.cancel`, đổi luật ở
      máy chủ thì phải sửa cả đây, nếu không nút bày ra rồi bấm vào ăn 409. */
@@ -154,9 +155,8 @@ export function PurchaseDetailDrawer({
               <Icon name="pencil" size={14} /> Sửa số nhận
             </Button>
           )}
-        {/* KHÔNG có nút Duyệt / Từ chối ở màn Mua hàng (chủ 04/08/2026: "phải duyệt ở phần kế
-            toán chứ"). Duyệt đơn mua là quyết định CHI TIỀN — nằm ở Kế toán thu mua → Đơn mua.
-            Nút GỬI DUYỆT dời xuống dải "Tiếp theo: gửi duyệt" (15/10/2026) để đi cùng ô cọc. */}
+        {/* Nút Trả lại, Duyệt, Rút lại nằm ở bộ duyệt theo luồng (`coDuyet` của `NganDonMua`), chỉ hiện cho
+            người đang giữ việc. Nút GỬI DUYỆT nằm ở dải "Tiếp theo: gửi duyệt" để đi cùng ô cọc. */}
         {canUpdate && row.status === "approved" && (
           <Button
             variant="accent"
@@ -192,7 +192,9 @@ export function PurchaseDetailDrawer({
       tabDau="mh"
       hanhDong={actionButtons(selected)}
       tiepTheo={
-        canUpdate && ["draft", "rejected", "pending_approval"].includes(selected.status) ? (
+        // Chờ duyệt thì khoá (muốn sửa cọc phải Rút lại); còn dải chỉ khi đơn kẹt hay bản cài không duyệt.
+        canUpdate && (["draft", "rejected"].includes(selected.status)
+          || (selected.status === "pending_approval" && (khongDuyet || selected.ket_duyet))) ? (
           <DaiGuiDuyet
             row={selected}
             credit={credit}
@@ -202,7 +204,6 @@ export function PurchaseDetailDrawer({
                 api.purchaseRequests.submit(token!, selected.id, { deposit_expected: coc }),
               )
             }
-            onDoi={updateRow}
             onRut={() => runAction(selected, "submit", () => api.purchaseRequests.rutVeNhap(token!, selected.id))}
             onMoNcc={onMoNcc}
           />
@@ -211,6 +212,7 @@ export function PurchaseDetailDrawer({
       openYcmh={openYcmh}
       onMoLenh={onMoLenh}
       credit={credit}
+      coDuyet
       viecDot={{
         ghiDuoc: ghiDotDuoc(selected),
         nhapKhoDuoc: canUpdate && coQuyenNhapKho,

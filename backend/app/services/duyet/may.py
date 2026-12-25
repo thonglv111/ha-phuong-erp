@@ -691,6 +691,11 @@ def dang_cho_duyet(db: Session, loai: str, ban_ghi_id: int) -> bool:
     return x is not None and x.trang_thai == "running"
 
 
+def so_viec_cho_toi(db: Session, loai: str, user_id: int) -> int:
+    """Số việc duyệt người này đang giữ ở một loại: cùng nguồn với Công việc > Duyệt."""
+    return DuyetRepository(db).dem_viec_cho(user_id, [loai], _bay_gio())[0]
+
+
 def khong_co_luot(db: Session, loai: str, ids: list[int]) -> set[int]:
     """Trong các chứng từ đang chờ duyệt `ids`, cái nào không có lượt nào chạy: kẹt, không ai quyết được,
     người dùng phải rút về nháp. Một câu cho cả trang danh sách."""

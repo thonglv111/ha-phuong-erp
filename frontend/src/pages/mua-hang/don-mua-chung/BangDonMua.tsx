@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import type { MuaChoLenh, PurchaseRequestRow } from "../../../api/client";
 import { CuonLuoi, ngayVN, rongLuoi, soCotGhim, soVN } from "../../../components/LuoiDs";
 import { PhanTrangDayDu } from "../../../components/PhanTrangDayDu";
-import { fmtDate, fmtDateTime } from "../../../utils/format";
+import { fmtDate, fmtDateTime, fmtDateTimePhut } from "../../../utils/format";
 import { OMuaCho } from "../mua-cho/OMuaCho";
 import { ChipNhan, DongRong, type CotBang, type CotMH } from "../luoi-mua-hang";
 import { ChamTT, TT_TIEN, nhanHangDon } from "../trang-thai-mua";
@@ -186,7 +186,7 @@ export function BangDonMua({
                         case "ma":
                           return <td key={c.key}>{row.code}</td>;
                         case "ngay":
-                          return <td key={c.key} title={fmtDateTime(row.created_at)}>{ngayVN(row.created_at)}</td>;
+                          return <td key={c.key} title={fmtDateTime(row.created_at)}>{fmtDateTimePhut(row.created_at).split(" ").pop()}</td>;
                         case "can":
                           return (
                             <td key={c.key} title={row.needed_date ? fmtDate(row.needed_date) : undefined}>
@@ -218,7 +218,7 @@ export function BangDonMua({
                         case "nguoi_duyet":
                           // Chưa duyệt thì để trống — trạng thái Hàng đã nói đơn đang ở bước nào.
                           return (
-                            <td key={c.key} title={row.approved_at ? fmtDateTime(row.approved_at) : undefined}>
+                            <td key={c.key} title={row.approved_at ? fmtDateTimePhut(row.approved_at) : undefined}>
                               {row.approved_by_name ?? ""}
                             </td>
                           );

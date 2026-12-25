@@ -1,0 +1,46 @@
+// Người đang giữ (hoặc đã giữ) việc duyệt mà không có quyền xem cả màn: mở đúng MỘT chứng từ, chỉ xem.
+// Máy chủ gác từng đường đọc; ở đây chỉ dựng lại ngăn của đơn mua và trang chi tiết báo giá.
+import { useCallback, useEffect, useState } from "react";
+
+import { ApiError, api, type EnumOption, type PurchaseRequestRow } from "../../api/client";
+import { useAuth } from "../../auth/useAuth";
+import { QuotationDetailView } from "../BaoGiaPage";
+import { NganDonMua } from "../mua-hang/don-mua-chung/NganDonMua";
+import "../accounting.css";
+import "../purchase.css";
+
+type DiToi = (id: string, params?: any) => void;
+
+export function XemMotBaoGia({ id, navigate, eventTick }: { id: number; navigate: DiToi; eventTick?: number }) {
+  const { token } = useAuth();
+  const [statuses, setStatuses] = useState<EnumOption[]>([]);
+  useEffect(() => {
+    if (token) api.quotations.enums(token).then((r) => setStatuses(r.statuses)).catch(() => {});
+  }, [token]);
+  return (
+    <QuotationDetailView quotationId={id} statuses={statuses} navigate={navigate} eventTick={eventTick}
+      onClose={() => navigate("cong-viec")} onChanged={() => {}} />
+  );
+}
+
+export function XemMotDonMua({ id, navigate }: { id: number; navigate: DiToi }) {
+  const { token } = useAuth();
+  const [row, setRow] = useState<PurchaseRequestRow | null>(null);
+  const [loi, setLoi] = useState<string | null>(null);
+  const tai = useCallback(() => {
+    if (!token) return;
+    api.purchaseRequests.get(token, id)
+      .then((r) => { setRow(r); setLoi(null); })
+      .catch((e) => setLoi(e instanceof ApiError ? e.message : "Không tải được đơn mua."));
+  }, [token, id]);
+  useEffect(tai, [tai]);
+  return (
+    <main className="rdx-quote">
+      {loi && <div className="banner banner--error" role="alert">{loi}</div>}
+      {row && (
+        <NganDonMua row={row} duongDan="Đơn mua" tabDau="mh" suaDuoc={false} coDuyet
+          onDoi={setRow} onLoi={setLoi} onDong={() => navigate("cong-viec")} />
+      )}
+    </main>
+  );
+}

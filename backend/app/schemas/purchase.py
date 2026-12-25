@@ -409,6 +409,7 @@ class PurchaseRequestLineOut(BaseModel):
     id: int
     item_name: str
     unit: str
+    unit_label: str | None = None
     quantity: float
     # None = chưa khai lúc nhận hàng ⇒ hiểu là nhận đủ `quantity`.
     received_quantity: float | None = None
@@ -851,6 +852,8 @@ class PurchaseNotifySummaryOut(BaseModel):
     ycmh_cho_lap_phieu: int = 0
     # PMH bị từ chối đang chờ Thu mua sửa và gửi lại chính phiếu đó. Dễ bị bỏ quên nhất.
     pmh_bi_tu_choi: int = 0
+    # Đơn mua người gọi đang giữ việc duyệt.
+    pmh_cho_toi_duyet: int = 0
     # Đợt giao quá hạn trả mà còn nợ. 0 với người KHÔNG có `ke_toan:read` — không rò công nợ.
     dot_giao_qua_han: int = 0
 

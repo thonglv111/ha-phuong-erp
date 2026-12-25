@@ -2188,6 +2188,8 @@ def test_notify_summary_dem_dung_ba_con_so(client, auth_headers):
         "ycmh_cho_lap_phieu": 1,
         "pmh_bi_tu_choi": 1,
         "dot_giao_qua_han": 1,
+        # Đơn mua chờ TÔI duyệt: chưa gửi đơn nào đi duyệt nên bằng 0.
+        "pmh_cho_toi_duyet": 0,
     }
 
 

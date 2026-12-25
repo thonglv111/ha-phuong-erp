@@ -454,6 +454,7 @@ export interface AdvanceNotifySummary {
 export interface PurchaseNotifySummary {
   ycmh_cho_lap_phieu: number;
   pmh_bi_tu_choi: number;
+  pmh_cho_toi_duyet: number;
   dot_giao_qua_han: number;
 }
 
@@ -8838,6 +8839,7 @@ export interface PurchaseRequestLineOut {
   id: number;
   item_name: string;
   unit: string;
+  unit_label?: string | null;
   quantity: number;
   /** `null` = chưa khai lúc nhận hàng ⇒ hiểu là nhận đủ `quantity`. */
   received_quantity: number | null;
@@ -16775,11 +16777,11 @@ export const api = {
     remove(token: string, id: number): Promise<void> {
       return authed<void>(`/api/purchase-requests/${id}`, token, { method: "DELETE" });
     },
-    /** Gửi duyệt. `deposit_expected` = cọc chốt cùng lần gửi; bỏ trống = giữ cọc đang có. */
     rutVeNhap(token: string, id: number): Promise<PurchaseRequestRow> {
       return authed<PurchaseRequestRow>(`/api/purchase-requests/${id}/rut-ve-nhap`, token, { method: "POST" });
     },
 
+    /** Gửi duyệt. `deposit_expected` = cọc chốt cùng lần gửi; bỏ trống = giữ cọc đang có. */
     submit(token: string, id: number, input?: { deposit_expected?: number }): Promise<PurchaseRequestRow> {
       return authed<PurchaseRequestRow>(`/api/purchase-requests/${id}/submit`, token, {
         method: "POST",

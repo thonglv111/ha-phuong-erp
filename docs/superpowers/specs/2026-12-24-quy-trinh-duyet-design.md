@@ -223,6 +223,8 @@ Migration dựng luồng ban đầu đúng bằng hiện trạng, để chủ d�
   phòng của đơn". Xin hủy dùng chung người với đơn gốc. Sau đó đổi ở màn Quy trình duyệt, không cần sửa code.
 - Hà Phương tắt Lương và Chấm công nên chỉ còn Cập nhật hồ sơ; loại của phân hệ tắt không hiện trong danh sách.
 - Chứng từ đang chờ duyệt lúc nâng cấp được mở sẵn một lượt duyệt.
+- Hai chỗ lệch hiện trạng, đã chấp nhận: người có ô duyệt phạm vi phòng mà chưa được xếp phòng nào trước đây tự duyệt được đơn mua
+  của mình, nay không; người duyệt báo giá phạm vi "của tôi" trước đây duyệt được báo giá thấy qua nhóm dùng chung, nay không.
 
 Sau đó gỡ công tắc `duyet_don_mua` và `bao_gia_phai_duyet()`; mốc 1 tỷ thành con số trong luồng.
 

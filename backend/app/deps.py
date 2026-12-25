@@ -765,6 +765,13 @@ def giu_viec_duyet(db: Session, user: User, loai: str, ban_ghi_id: int) -> bool:
     return bool(DuyetRepository(db).lien_quan_trong(user.id, loai, [ban_ghi_id]))
 
 
+def da_dinh_duyet(db: Session, user: User, loai: str) -> bool:
+    """Người này đã gửi hay đã giữ việc duyệt ít nhất một chứng từ loại đó."""
+    from .repositories.duyet_repo import DuyetRepository
+
+    return DuyetRepository(db).co_lien_quan(user.id, loai)
+
+
 def require_quyen_bao_gia(action: str, *, hoac_nguoi_duyet: bool = False):
     """Cổng của route có `quotation_id`: báo giá thương mại đi `bao_gia_thuong_mai`, báo giá in ấn đi
     `bao_gia` (cùng luật `require_quyen_don`). Bản cài không tách thì mọi báo giá đi `bao_gia`."""

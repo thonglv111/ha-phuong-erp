@@ -96,7 +96,7 @@ from .duyet.loai import don_mua_hang as _loai_duyet  # noqa: F401  (đăng ký l
 from .duyet import may
 from .duyet.dang_ky import LoiDuyet
 from .kho_giay import chuan_kho, co_don_vi_goc, co_kho, don_vi_khai
-from ..repositories.don_vi_do_repo import nhan_don_vi
+from ..repositories.don_vi_do_repo import DonViDoRepository, nhan_don_vi
 from .rbac_service import AuthorizationService
 from .stock_request_service import StockRequestConflict, StockRequestError
 
@@ -2718,6 +2718,8 @@ class PurchaseService:
             "ycmh_cho_lap_phieu": ycmh,
             "pmh_bi_tu_choi": pmh,
             "dot_giao_qua_han": qua_han,
+            # Đơn mua chờ TÔI duyệt: theo việc đang giữ, cùng nguồn với Công việc.
+            "pmh_cho_toi_duyet": may.so_viec_cho_toi(self.requests.db, LOAI_DUYET, actor.id),
         }
 
     def _co_duoc_xem(self, row: PurchaseRequest, actor) -> bool:
@@ -4596,6 +4598,7 @@ class PurchaseService:
             else nap_mua_cho(self.requests.db, [l.department_request_line_id for l in row.lines])
         )
         so_kho = self._nap_so_kho(list(row.lines), _hmap)
+        ten_dv = DonViDoRepository(self.requests.db).ten_theo_ma()
         for line in row.lines:
             mc = mua_cho.get(line.department_request_line_id) if line.department_request_line_id else None
             sk = so_kho.get(line.id) or {}
@@ -4615,6 +4618,8 @@ class PurchaseService:
                     "id": line.id,
                     "item_name": line.item_name,
                     "unit": line.unit,
+                    # Tên đơn vị để người chỉ giữ việc duyệt (không đọc được danh mục) khỏi thấy mã.
+                    "unit_label": nhan_don_vi(ten_dv, line.unit),
                     "quantity": qty,
                     "received_quantity": (
                         None if line.received_quantity is None else float(line.received_quantity)

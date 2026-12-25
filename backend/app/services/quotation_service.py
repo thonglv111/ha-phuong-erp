@@ -662,20 +662,16 @@ class QuotationService:
     def dem_theo_nguoi(self, *, scope: str, actor) -> dict[int, int]:
         return self.quotations.dem_theo_nguoi(scope=scope, actor=actor)
 
-    def pending_approval_count(self, *, scope: str, actor, can_approve: bool) -> int:
-        """Badge 'chờ tôi duyệt': CHỈ người có quyền duyệt đặc thù mới có số; người khác = 0."""
-        if not can_approve:
-            return 0
-        return self.quotations.count_pending_approval(scope=scope, actor=actor)
+    def pending_approval_count(self, *, actor) -> int:
+        """Số 'chờ tôi duyệt' = số việc duyệt báo giá người này đang giữ, cùng nguồn với Công việc."""
+        return may.so_viec_cho_toi(self.quotations.db, LOAI_DUYET, actor.id)
 
-    def notify_summary(self, *, scope: str, actor, can_approve: bool) -> dict:
+    def notify_summary(self, *, actor) -> dict:
         """Số nuôi real-time badge/toast luồng gửi duyệt (SSE snapshot + REST fallback):
-        - `pending_approval_count`: số chờ TÔI duyệt (chỉ người duyệt mới có số).
-        - `my_decided_unseen`: số báo giá của TÔI (người soạn) vừa được GĐ quyết mà tôi chưa xem."""
+        - `pending_approval_count`: số việc duyệt báo giá TÔI đang giữ.
+        - `my_decided_unseen`: số báo giá của TÔI (người soạn) vừa được quyết mà tôi chưa xem."""
         return {
-            "pending_approval_count": self.pending_approval_count(
-                scope=scope, actor=actor, can_approve=can_approve
-            ),
+            "pending_approval_count": self.pending_approval_count(actor=actor),
             "my_decided_unseen": self.quotations.count_my_decided_unseen(actor.id),
         }
 

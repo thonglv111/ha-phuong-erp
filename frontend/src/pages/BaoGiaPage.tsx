@@ -93,6 +93,12 @@ import {
   Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { fmtDateTimePhut } from "../utils/format";
+import { StatusTabs } from "../components/StatusTabs";
+import { DaiGuiDuyet, useXemTruoc } from "../components/duyet/DaiGuiDuyet";
+import { DaiDaSua, DaiTraLai } from "../components/duyet/DaiTraLai";
+import { ChipDuyet, NutDuyetChungTu, useDuyetChungTu } from "../components/duyet/NutDuyetChungTu";
+import { TabQuyTrinh } from "../components/duyet/TabQuyTrinh";
 import "./bao-gia.css";
 import { TrangBaoGiaThuongMai } from "./thuong-mai/BaoGiaThuongMai";
 import { BangInBaoGiaTM } from "./thuong-mai/BangInBaoGiaTM";
@@ -728,15 +734,6 @@ const ACT_META: Record<string, [LucideIcon, string, string]> = {
   quote_item_image_clear: [X, "ash", "Gỡ ảnh minh họa bản in"],
 };
 
-// Ngày + giờ cho feed Hoạt động ("ai làm gì · khi nào").
-function fmtDateTime(v: string | null): string {
-  if (!v) return "—";
-  const dt = new Date(v);
-  return isNaN(dt.getTime()) ? "—" : dt.toLocaleString("vi-VN", {
-    day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
-  });
-}
-
 /** Node bảng báo giá: 1 nhóm gộp (in ra khách 1 dòng) hoặc 1 dòng lẻ. */
 type NodeBaoGia =
   | { kind: "don"; key: string; it: QuoteItemDetail }
@@ -766,39 +763,35 @@ function gomDongTheoNhom(items: QuoteItemDetail[]): NodeBaoGia[] {
 
 
 
-/** Khối duyệt báo giá ở đầu trang chi tiết. Chờ duyệt: người có quyền thấy ô lý do + Duyệt/Từ chối, người khác chỉ
- *  thấy một dòng. Đã duyệt / Bị từ chối: một dòng ai, lúc nào, lý do. Trạng thái khác: không hiện. */
-function KhoiDuyetBaoGia({ d, acts, coQuyenDuyet, coTheTaoBanMoi, ghiChu, doiGhiChu, dangLuu, busy, onQuyetDinh, onTaoBanMoi, onRutVeNhap }: {
+/** Điều người xem cần biết ở đầu trang mà bộ duyệt theo luồng không nói: vì sao báo giá đặc thù, báo giá kẹt
+ *  Chờ duyệt, ai từ chối. Nút Duyệt, Trả lại và đường đi nằm ở đầu trang và tab Quy trình. */
+function ThongBaoBaoGia({ d, coLuot, coTheTaoBanMoi, busy, onTaoBanMoi, onRutVeNhap }: {
   d: QuotationDetail;
-  acts: QuotationActivity[];
-  coQuyenDuyet: boolean;
+  /** Báo giá đã có lượt duyệt theo luồng: ai duyệt, lúc nào đã nằm ở tab Quy trình. */
+  coLuot: boolean;
   coTheTaoBanMoi: boolean;
-  ghiChu: string;
-  doiGhiChu: (v: string) => void;
-  dangLuu: boolean;
   busy: boolean;
-  onQuyetDinh: (quyetDinh: "approved" | "rejected") => void;
   onTaoBanMoi: () => void;
   /** Có khi người này được sửa báo giá: đường ra cho báo giá kẹt Chờ duyệt. */
   onRutVeNhap?: () => void;
 }) {
   const ten = (v: string | null | undefined) => (v ?? "").replace(/\s*\([^)]*\)$/, "");
-  const trinh = acts.find((a) => a.action === "transition_pending_approval");
-  const trinhBoi = trinh?.actor_name ? `Trình bởi ${ten(trinh.actor_name)}${trinh.at ? ` lúc ${fmtDateTime(trinh.at)}` : ""}.` : "";
   const quyet = d.exception_decided_by_name
-    ? `${ten(d.exception_decided_by_name)}${d.exception_decided_at ? ` lúc ${fmtDateTime(d.exception_decided_at)}` : ""}`
+    ? `${ten(d.exception_decided_by_name)}${d.exception_decided_at ? ` lúc ${fmtDateTimePhut(d.exception_decided_at)}` : ""}`
     : "";
+  const lyDo = (
+    <div className="duyet-khoi__chips">
+      {d.exceptions.map((e) => <span key={e.key} className="duyet-chip duyet-chip--vang">{e.label}</span>)}
+      {d.markup_pct != null && <span className="duyet-chip duyet-chip--xam">Lợi nhuận {d.markup_pct}%</span>}
+      <span className="duyet-chip duyet-chip--xam">Tổng {numf(d.total)} đ</span>
+    </div>
+  );
 
   if (d.status === "draft" && d.exception_required) {
-    // Nháp đặc thù: cho Sale biết VÌ SAO phải trình duyệt. Không ô gõ, không nút: Trình duyệt đã ở thanh nút.
     return (
       <div className="duyet-khoi" role="region" aria-label="Báo giá đặc thù">
         <div className="duyet-khoi__dong">Báo giá đặc thù, phải trình duyệt trước khi gửi khách.</div>
-        <div className="duyet-khoi__chips">
-          {d.exceptions.map((e) => <span key={e.key} className="duyet-chip duyet-chip--vang">{e.label}</span>)}
-          {d.markup_pct != null && <span className="duyet-chip duyet-chip--xam">Lợi nhuận {d.markup_pct}%</span>}
-          <span className="duyet-chip duyet-chip--xam">Tổng {numf(d.total)} đ</span>
-        </div>
+        {lyDo}
       </div>
     );
   }
@@ -815,39 +808,10 @@ function KhoiDuyetBaoGia({ d, acts, coQuyenDuyet, coTheTaoBanMoi, ghiChu, doiGhi
       </div>
     );
   }
-  if (d.status === "pending_approval") {
-    return (
-      <div className="duyet-khoi" role="region" aria-label="Duyệt báo giá">
-        <div className="duyet-khoi__dong">
-          {coQuyenDuyet ? "Báo giá này đang chờ bạn duyệt." : "Đang chờ duyệt."} {trinhBoi}
-        </div>
-        {coQuyenDuyet && d.exception_required && (
-          <div className="duyet-khoi__chips">
-            {d.exceptions.map((e) => <span key={e.key} className="duyet-chip duyet-chip--vang">{e.label}</span>)}
-            {d.markup_pct != null && <span className="duyet-chip duyet-chip--xam">Lợi nhuận {d.markup_pct}%</span>}
-            <span className="duyet-chip duyet-chip--xam">Tổng {numf(d.total)} đ</span>
-          </div>
-        )}
-        {coQuyenDuyet && (
-          <div className="duyet-khoi__nhap">
-            <textarea
-              className="duyet-khoi__o"
-              value={ghiChu}
-              onChange={(e) => doiGhiChu(e.target.value)}
-              placeholder="Lý do / ý kiến (bắt buộc, cả khi duyệt lẫn từ chối)"
-              aria-label="Lý do / ý kiến"
-              rows={2}
-            />
-            <div className="duyet-khoi__nut">
-              <Button variant="primary" disabled={dangLuu} onClick={() => onQuyetDinh("approved")}>{dangLuu ? "Đang ghi…" : "Duyệt"}</Button>
-              <Button variant="secondary" disabled={dangLuu} onClick={() => onQuyetDinh("rejected")}>Từ chối</Button>
-            </div>
-          </div>
-        )}
-      </div>
-    );
+  if (d.status === "pending_approval" && d.exception_required && d.exceptions.length > 0) {
+    return <div className="duyet-khoi" role="region" aria-label="Báo giá đặc thù">{lyDo}</div>;
   }
-  if (d.status === "approved") {
+  if (d.status === "approved" && !coLuot) {
     return (
       <div className="duyet-khoi" role="region" aria-label="Duyệt báo giá">
         <div className="duyet-khoi__dong">
@@ -903,9 +867,8 @@ export function QuotationDetailView({
   // "Gửi khách" biến mất với mọi vai khác dù đã bật đủ quyền Kinh doanh (bug 26/08/2026).
   // State machine (`change_order`) vẫn chặn đúng trạng thái.
   const canRequote = useCan()("bao_gia", "update");
+  const suaTM = useCan()("bao_gia_thuong_mai", "update");
   // Lưu ý: layout 2 cột (main) không còn nút Hủy báo giá — quyền `cancel` vẫn chặn ở backend.
-  // BG-2: duyệt "báo giá đặc thù" — CHỈ Giám đốc. Người có quyền này cũng thấy số markup.
-  const canApproveException = useCan()("bao_gia", "approve_exception");
   // Lên đơn từ báo giá đã chốt → cần quyền TẠO ở module Đơn hàng bán (nút chỉ hiện khi có).
   const canCreateOrder = useCan()("don_hang_ban", "create");
   // Bản cài tắt kê (In Hà Phương): bỏ hai cột Kê + Giá bán sau kê, giá bán là giá cuối.
@@ -913,8 +876,7 @@ export function QuotationDetailView({
   const [d, setD] = useState<QuotationDetail | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [apprNote, setApprNote] = useState("");
-  const [apprSaving, setApprSaving] = useState(false);
+  const [tabBg, setTabBg] = useState<"bg" | "qt">("bg");
 
   // Số đang gõ dở (nháp, chưa lưu) theo từng dòng — bảng tính lại ngay. `ck` = chiết khấu, `ln` = lợi nhuận
   // (kiểu "pct" = % hoặc "so" = số tiền), `gia` = giá bán gõ tay. Dòng thuộc nhóm (ruột + bìa) gõ chiết
@@ -995,6 +957,15 @@ export function QuotationDetailView({
   // "Chờ duyệt" kèm nút cũ tới khi về danh sách mở lại.
   useKhiTickDoi(eventTick, () => reload(quotationId, true));
 
+  // Bộ duyệt theo luồng: nút Trả lại, Duyệt, Rút lại, chip và tab Quy trình.
+  const duyet = useDuyetChungTu(token ?? "", "bao_gia", d?.id ?? null, {
+    onThayDoi: () => { if (d) { void reload(d.id, true); onChanged(); } },
+  });
+  // "Gửi đi sẽ qua ai": chỉ hỏi khi còn trình duyệt được.
+  const sapTrinh = !!d && d.status === "draft" && !!(d.exception_required || d.phai_duyet)
+    && d.allowed_transitions.includes("pending_approval") && canRequote;
+  const xemTruoc = useXemTruoc(token ?? "", "bao_gia", { id: d?.id, nhip: d?.total, bat: sapTrinh });
+
   if (!d) {
     return (
       <main className="rdx-quote bgv">
@@ -1007,13 +978,15 @@ export function QuotationDetailView({
 
   const latestVer = Math.max(...d.versions.map((v) => v.version));
   const viewingLatest = d.version === latestVer;
-  const editable = d.status === "draft" && viewingLatest;
+  // Người chỉ giữ việc duyệt (không ô Sửa) thì bản nháp bị trả lại cũng chỉ xem.
+  const editable = d.status === "draft" && viewingLatest && (canRequote || suaTM);
   const multi = d.items.length > 1;
 
   // ---- Tính toán sống (áp số đang gõ nếu có) -------------------------------
   // Giá bán = giá vốn + tiền chiết khấu + tiền lợi nhuận. Chiết khấu % tính trên GIÁ BÁN TRƯỚC KÊ
   // (chủ chốt 23/10/2026, đúng sổ DS BÁN RA cột T); lợi nhuận % tính trên (giá vốn + chiết khấu). Giá bán
   // lại gồm CK ⇒ giải kín vốn × (1 + m) ÷ (1 − p × (1 + m)). Khớp backend `calculate_pricing`.
+  const anVon = d.items.some((it) => it.total_cost_snapshot == null);
   function calcItem(it: QuoteItemDetail) {
     const cost = it.total_cost_snapshot;
     const n = nhap[it.id];
@@ -1027,6 +1000,7 @@ export function QuotationDetailView({
     const lnSo = n?.ln && n.ln.k !== "pct" ? Math.max(0, n.ln.v) : null;
     let selling: number;
     if (n?.gia != null) selling = n.gia;                                   // giá gõ tay: lợi nhuận là phần còn lại
+    else if (anVon) selling = it.selling_price;
     else if (ckPct != null && !(it.gia_go_tay && !n?.ln)) {
       // CK theo %: giải kín; mẫu số ≤ 0 thì giữ giá đang có (máy chủ sẽ báo lỗi lúc lưu)
       const mau = lnSo != null ? 1 - ckPct : 1 - ckPct * (1 + (lnPct ?? 0));
@@ -1427,26 +1401,6 @@ export function QuotationDetailView({
     }
   }
 
-  async function submitQuoteApproval(decision: "approved" | "rejected") {
-    if (!token || !d) return;
-    if (!apprNote.trim()) {
-      setErr("Nhập lý do/ý kiến — bắt buộc khi duyệt HOẶC từ chối báo giá.");
-      return;
-    }
-    setApprSaving(true);
-    setErr(null);
-    try {
-      await api.quotations.recordApproval(token, d.id, { decision, note: apprNote.trim() || null });
-      setApprNote("");
-      await reload(d.id);
-      onChanged();
-    } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Ghi duyệt không thành công.");
-    } finally {
-      setApprSaving(false);
-    }
-  }
-
   function openRequote() {
     setRequoteNote("");
     setErr(null);
@@ -1500,7 +1454,9 @@ export function QuotationDetailView({
           <div className="titleline">
             <h1>{d.code}</h1>
             <span className="ver">v{d.version}</span>
-            <StatusPill status={d.status} statuses={statuses} />
+            {d.status === "pending_approval" && duyet.chip
+              ? <ChipDuyet duyet={duyet} />
+              : <StatusPill status={d.status} statuses={statuses} />}
           </div>
           {/* Khách đã có ở dải ngay dưới — dòng phụ chỉ còn tên hàng + NV phụ trách. */}
           <div className="subline">
@@ -1509,6 +1465,7 @@ export function QuotationDetailView({
           </div>
         </div>
         <div className="acts">
+          {duyet.coNut && viewingLatest && <NutDuyetChungTu duyet={duyet} />}
           {/* Bản Sao Việt Nhật: chỉ báo giá đã qua bước duyệt mới in được (máy chủ cũng chặn /pdf). */}
           {d.duoc_in !== false && (
             <Button variant="secondary" onClick={() => setShowPrint(true)}><Printer size={15} /> Xem bản in</Button>
@@ -1578,17 +1535,26 @@ export function QuotationDetailView({
           )}
         </div>
       )}
-      {/* Khối duyệt ở ĐẦU trang (15/12/2026): chờ duyệt / đã duyệt / bị từ chối. Trạng thái khác: không hiện. */}
-      <KhoiDuyetBaoGia
+      <div style={{ margin: "12px 0" }}>
+        <StatusTabs
+          tabs={[{ key: "bg", label: "Báo giá" }, { key: "qt", label: "Quy trình" }]}
+          active={tabBg}
+          onChange={(k) => setTabBg(k as "bg" | "qt")}
+        />
+      </div>
+      {/* Khoảng cách giữa các dải duyệt; dải nào không hiện thì không chiếm chỗ. */}
+      <div style={{ display: "grid", gap: 8, marginBottom: 8 }}>
+        <DaiTraLai duong={duyet.duong} />
+        <DaiDaSua duong={duyet.duong} />
+        {tabBg === "bg" && sapTrinh && viewingLatest && <DaiGuiDuyet xemTruoc={xemTruoc} />}
+      </div>
+      {tabBg === "qt" && <TabQuyTrinh {...duyet.tab} />}
+      {tabBg === "bg" && (<>
+      <ThongBaoBaoGia
         d={d}
-        acts={acts}
-        coQuyenDuyet={canApproveException && viewingLatest}
+        coLuot={!!duyet.duong?.rounds.length}
         coTheTaoBanMoi={canRequote && viewingLatest && d.allowed_transitions.includes("change_order")}
-        ghiChu={apprNote}
-        doiGhiChu={setApprNote}
-        dangLuu={apprSaving}
         busy={busy}
-        onQuyetDinh={submitQuoteApproval}
         onRutVeNhap={canRequote && viewingLatest ? () => doTransition("draft") : undefined}
         onTaoBanMoi={openRequote}
       />
@@ -1634,7 +1600,7 @@ export function QuotationDetailView({
               mất cột Sản phẩm hoặc Giá bán sau kê. */}
           <div className="panel bg-dong-panel">
             <div className="panel__hd">
-              <h3><Table size={16} /> {multi ? "Báo giá nhiều dòng" : "Giá vốn"}</h3>
+              <h3><Table size={16} /> {multi ? "Báo giá nhiều dòng" : anVon ? "Sản phẩm" : "Giá vốn"}</h3>
               {/* Đếm DÒNG, không phải phiếu — 1 phiếu tính giá đẻ nhiều dòng là chuyện thường. */}
               <span className="tag">{multi ? `${d.items.length} dòng` : "Khóa từ PTG"}</span>
             </div>
@@ -1673,9 +1639,9 @@ export function QuotationDetailView({
               <thead>
                 <tr>
                   {/* Giá bán = giá vốn + chiết khấu + lợi nhuận: các cột đi đúng thứ tự công thức. */}
-                  <th>Sản phẩm</th><th className="num">SL</th><th className="num">Giá vốn</th>
+                  <th>Sản phẩm</th><th className="num">SL</th>{!anVon && <th className="num">Giá vốn</th>}
                   <th className="num">Chiết khấu</th>
-                  <th className="num">Lợi nhuận</th>
+                  {!anVon && <th className="num">Lợi nhuận</th>}
                   {/* Đơn giá = giá bán ÷ SL (08/11/2026). Gõ được, quy về giá bán gõ tay. */}
                   <th className="num">Đơn giá</th>
                   <th className="num">Giá bán</th>
@@ -1752,12 +1718,12 @@ export function QuotationDetailView({
                           </span>
                         )}
                       </td>
-                      <td className="num muted">{numf(c.cost)}</td>
+                      {!anVon && <td className="num muted">{numf(c.cost)}</td>}
                       {/* Phần con của nhóm: chiết khấu gõ ở dải nhóm phía trên, ở đây chỉ hiện số tiền của phần này. */}
                       <td className={con ? "num muted" : "num"}>
                         {con ? (c.ck > 0 ? numf(c.ck) : "—") : oChietKhau([it], it.product_name)}
                       </td>
-                      <td className="num">
+                      {!anVon && <td className="num">
                         <div className="markcell">
                           {editable ? (
                             <OHaiTab
@@ -1776,7 +1742,7 @@ export function QuotationDetailView({
                           )}
                           {priceOverridden && <span className="meta">suy ra từ giá gõ tay</span>}
                         </div>
-                      </td>
+                      </td>}
                       <td className="num">
                         <div className="pricecell pricecell--dg">
                           {!editable || it.quantity <= 0 ? (it.quantity > 0 ? donGiaf(donGia) : "—") : <ONhapSo
@@ -1848,9 +1814,9 @@ export function QuotationDetailView({
                         {oAnhCum(node.members[0], node.ten)}
                       </td>
                       <td className="num">{node.members[0].quantity.toLocaleString("vi-VN")}</td>
-                      <td className="num muted">{numf(tongVon)}</td>
+                      {!anVon && <td className="num muted">{numf(tongVon)}</td>}
                       <td className="num">{oChietKhau(node.members, node.ten)}</td>
-                      <td className="num muted">{tongGoc > 0 ? `${pctf(((tongBan / tongGoc) - 1) * 100)} %` : "—"}</td>
+                      {!anVon && <td className="num muted">{tongGoc > 0 ? `${pctf(((tongBan / tongGoc) - 1) * 100)} %` : "—"}</td>}
                       {/* Đơn giá cụm = giá bán cả cụm ÷ SL phần đầu — đúng con số khách thấy trên bản in. */}
                       <td className="num muted">
                         {node.members[0].quantity > 0 ? donGiaf(tongBan / node.members[0].quantity) : "—"}
@@ -2013,7 +1979,7 @@ export function QuotationDetailView({
                       <tr><th>Chỉ tiêu</th>{d.versions.slice().sort((a, b) => a.version - b.version).map((v) => <th key={v.id}>v{v.version}</th>)}</tr>
                     </thead>
                     <tbody>
-                      <tr><td>Giá vốn (khóa)</td>{d.versions.slice().sort((a, b) => a.version - b.version).map((v) => <td key={v.id}>{v.total_cost != null ? vnd(v.total_cost) : "—"}</td>)}</tr>
+                      {!anVon && <tr><td>Giá vốn (khóa)</td>{d.versions.slice().sort((a, b) => a.version - b.version).map((v) => <td key={v.id}>{v.total_cost != null ? vnd(v.total_cost) : "—"}</td>)}</tr>}
                       <tr><td>Giá bán (đã VAT)</td>{d.versions.slice().sort((a, b) => a.version - b.version).map((v) => <td key={v.id}>{vnd(v.total ?? 0)}</td>)}</tr>
                       <tr>
                         <td>Chênh lệch</td>
@@ -2044,19 +2010,19 @@ export function QuotationDetailView({
           <div className="dk">
             <div className="dk__hd"><div className="dk__eyebrow"><DollarSign size={13} /> Giá bán đề xuất <span className="dk__ver">v{d.version}</span></div></div>
             <div className="dk__big">{numf(grandT)}<span className="u">đ</span></div>
-            <div className="dk__meter">
+            {!anVon && <div className="dk__meter">
               <div className="lbl"><span>Lợi nhuận bình quân</span><b>{marginPctDisp}%</b></div>
               <div className="mbar"><span className="p" style={{ width: `${meterW}%` }} /></div>
-            </div>
+            </div>}
             <div className="dk__rows">
-              <div className="drow"><span className="k">Giá vốn (khóa)</span><span className="v">{numf(costT)} đ</span></div>
+              {!anVon && <div className="drow"><span className="k">Giá vốn (khóa)</span><span className="v">{numf(costT)} đ</span></div>}
               <div className="drow">
                 {/* Chỉ cộng tổng — gõ riêng từng sản phẩm ở cột Chiết khấu trong bảng. Khoản này nằm TRONG
                     giá bán và sẽ hoàn lại khách. */}
                 <span className="k">Chiết khấu (chi lại khách)</span>
                 <span className="v">{discountT > 0 ? `+${numf(discountT)} đ` : "0 đ"}</span>
               </div>
-              <div className="drow profit"><span className="k">Lợi nhuận</span><span className="v">{profitT >= 0 ? "+" : ""}{numf(profitT)} đ</span></div>
+              {!anVon && <div className="drow profit"><span className="k">Lợi nhuận</span><span className="v">{profitT >= 0 ? "+" : ""}{numf(profitT)} đ</span></div>}
               <div className="drow"><span className="k">Giá bán (chưa VAT)</span><span className="v">{numf(netT)} đ</span></div>
               {/* Kê giá (20/10/2026): cộng sau giá bán, VAT tính trên cả kê. Gõ ở cột Kê trong bảng. */}
               {keT > 0 && (
@@ -2122,7 +2088,7 @@ export function QuotationDetailView({
                         {a.actor_name ? (
                           <><span className="who" title={a.actor_name}>{a.actor_name.replace(/\s*\([^)]*\)$/, "")}</span>{" "}</>
                         ) : null}
-                        <span>{fmtDateTime(a.at)}</span>
+                        <span>{fmtDateTimePhut(a.at)}</span>
                       </div>
                     </div>
                   </div>
@@ -2132,7 +2098,7 @@ export function QuotationDetailView({
           </div>
         </div>
       </div>
-
+      </>)}
 
       {requoteOpen && (
         <div className="bg__overlay" onClick={() => setRequoteOpen(false)}>
