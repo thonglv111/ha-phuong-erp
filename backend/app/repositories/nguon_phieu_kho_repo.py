@@ -99,7 +99,7 @@ class NguonPhieuKhoRepository:
 
     def giao_theo_phieu(self, ids) -> dict[int, tuple]:
         """Cùng hình với `giao_theo_chuyen`, cho đề nghị chung của phiếu giao hàng: mã phiếu đứng ở chỗ
-        mã yêu cầu giao, các số đơn nối bằng dấu phẩy."""
+        mã yêu cầu giao, các số đơn là một mảng."""
         ids = {int(i) for i in ids if i}
         if not ids:
             return {}
@@ -116,7 +116,7 @@ class NguonPhieuKhoRepository:
             dau[pid] = (ma, khach, xe)
             if so_don not in don.setdefault(pid, []):
                 don[pid].append(so_don)
-        return {pid: (None, ma, ", ".join(don[pid]), khach, xe, None) for pid, (ma, khach, xe) in dau.items()}
+        return {pid: (None, ma, don[pid], khach, xe, None) for pid, (ma, khach, xe) in dau.items()}
 
     def giao_theo_chuyen(self, trip_ids: set[int]) -> dict[int, tuple]:
         """`{chuyến: (mã lượt xe, mã yêu cầu giao, số đơn, tên khách, biển số xe, tên tài xế)}` — ô
@@ -141,4 +141,4 @@ class NguonPhieuKhoRepository:
             .outerjoin(LuotXe, LuotXe.id == LuotXeDiem.luot_xe_id)
             .where(DeliveryTrip.id.in_(ids))
         )
-        return {int(r[0]): tuple(r[1:]) for r in self.db.execute(q).all()}
+        return {int(r[0]): (r[1], r[2], [r[3]] if r[3] else [], *r[4:]) for r in self.db.execute(q).all()}

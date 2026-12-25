@@ -18,6 +18,7 @@ from ..models.phieu_giao_hang import (
     PGH_DA_GUI_KHO, PGH_DA_HUY, PGH_NHAP, PhieuGiaoHang, PhieuGiaoHangDong,
 )
 from ..models.stock_request import REQ_CANCELLED, REQ_REJECTED, StockRequest, StockRequestLine
+from ..models.stock_lot import StockLot
 from ..models.stock_voucher import VOUCHER_POSTED, StockVoucher, StockVoucherLine
 from ..models.thuong_mai import LXTM_CHO_XUAT, LXTM_DA_XUAT, LuotXuatThuongMai, LuotXuatThuongMaiDong
 from ..models.user import User
@@ -66,14 +67,7 @@ def _cac_so():
     da_ghi = func.coalesce(
         select(func.sum(SalesInvoiceLine.qty))
         .join(SalesInvoice, SalesInvoice.id == SalesInvoiceLine.sales_invoice_id)
-        .where(SalesInvoice.status == TRANG_THAI_SINH_NO, SalesInvoice.loai.in_(LOAI_TINH_TRAN),
-               SalesInvoiceLine.kind == DONG_CT_HANG,
-               or_(SalesInvoiceLine.delivery_trip_id.in_(
-                       select(DeliveryTrip.id).where(DeliveryTrip.phieu_giao_hang_id == p)
-                       .correlate(PhieuGiaoHang)),
-                   SalesInvoiceLine.luot_xuat_tm_id.in_(
-                       select(LuotXuatThuongMai.id).where(LuotXuatThuongMai.phieu_giao_hang_id == p)
-                       .correlate(PhieuGiaoHang))))
+        .where(*_dong_hoa_don(p))
         .correlate(PhieuGiaoHang).scalar_subquery(), 0)
     # Kho xuất thiếu: có dòng ra ít hơn số xin. Đề nghị bị hủy mà chưa ra gì thì không tính.
     r2 = aliased(StockRequestLine)
@@ -84,6 +78,17 @@ def _cac_so():
             .correlate(StockRequest)))
     co_tra = dong_kho("NHAP", StockRequestLine.sl_da_ung > 0)
     return cho_xuat, da_ra, da_giao, da_ghi, thieu, co_tra
+
+
+def _dong_hoa_don(phieu) -> tuple:
+    """Điều kiện: dòng hàng của hóa đơn còn hiệu lực, thuộc các lần giao của `phieu` (id hoặc cột)."""
+    trip = select(DeliveryTrip.id).where(DeliveryTrip.phieu_giao_hang_id == phieu)
+    luot = select(LuotXuatThuongMai.id).where(LuotXuatThuongMai.phieu_giao_hang_id == phieu)
+    if not isinstance(phieu, int):
+        trip, luot = trip.correlate(PhieuGiaoHang), luot.correlate(PhieuGiaoHang)
+    return (SalesInvoice.status == TRANG_THAI_SINH_NO, SalesInvoice.loai.in_(LOAI_TINH_TRAN),
+            SalesInvoiceLine.kind == DONG_CT_HANG,
+            or_(SalesInvoiceLine.delivery_trip_id.in_(trip), SalesInvoiceLine.luot_xuat_tm_id.in_(luot)))
 
 
 def _sql_trang_thai():
@@ -185,6 +190,35 @@ class PhieuGiaoHangDocRepository:
         """`(cho_xuat, da_ra, da_giao, da_ghi, giao_thieu, co_hang_tra)` của một phiếu."""
         return tuple(self.db.execute(select(*_cac_so()).where(PhieuGiaoHang.id == phieu_id)).one())
 
+    def bo_loc(self, *, nguoi_xem: int, dk_don) -> dict[str, list[tuple[int, str]]]:
+        """Khách, kho, người lập đang có phiếu trong phạm vi người xem (kể cả phiếu đã hủy)."""
+        dk = self._dieu_kien(LocPhieu(hom_nay=date.min, da_huy=True), nguoi_xem=nguoi_xem, dk_don=dk_don)
+        ra = {}
+        for khoa, model, cot, noi in (
+                ("khach", Customer, Customer.name, PhieuGiaoHang.customer_id),
+                ("kho", KhoHang, KhoHang.ten, PhieuGiaoHang.kho_id),
+                ("nguoi_lap", User, User.name, PhieuGiaoHang.nguoi_lap_id)):
+            ra[khoa] = self.db.execute(
+                select(model.id, cot).join(PhieuGiaoHang, noi == model.id).where(*dk)
+                .distinct().order_by(cot)).all()
+        return ra
+
+    def dong_hoa_don(self, phieu_id: int) -> list:
+        """`(id hóa đơn, mã, order_id, order_line_id, số lượng)` đã ghi cho các lần giao của phiếu."""
+        return self.db.execute(
+            select(SalesInvoice.id, SalesInvoice.ma, SalesInvoiceLine.order_id,
+                   SalesInvoiceLine.order_line_id, func.coalesce(func.sum(SalesInvoiceLine.qty), 0),
+                   func.coalesce(func.sum(SalesInvoiceLine.thanh_tien), 0))
+            .join(SalesInvoiceLine, SalesInvoiceLine.sales_invoice_id == SalesInvoice.id)
+            .where(*_dong_hoa_don(phieu_id))
+            .group_by(SalesInvoice.id, SalesInvoice.ma, SalesInvoiceLine.order_id, SalesInvoiceLine.order_line_id)
+            .order_by(SalesInvoice.id)).all()
+
+    def hoa_don(self, ids) -> list:
+        return list(self.db.execute(
+            select(SalesInvoice).options(selectinload(SalesInvoice.parts))
+            .where(SalesInvoice.id.in_(list(ids)))).scalars()) if ids else []
+
     # --- nạp theo lô cho một trang ------------------------------------------------------------
 
     def dong_va_don(self, phieu_ids) -> list:
@@ -225,6 +259,9 @@ class PhieuGiaoHangDocRepository:
             .join(StockRequest, StockRequest.id == StockRequestLine.request_id)
             .where(StockRequest.phieu_giao_hang_id == phieu_id, StockVoucher.trang_thai == VOUCHER_POSTED)
             .order_by(StockVoucher.ghi_so_luc, StockVoucher.id, StockVoucherLine.id)).all()
+
+    def ma_lo(self, ids) -> dict[int, str]:
+        return self.ten(StockLot, StockLot.ma_lo, ids)
 
     def dong_de_nghi_cua_don(self, phieu_id: int, order_id: int) -> set[int]:
         """Id dòng đề nghị kho thuộc một đơn trong đề nghị chung của phiếu."""

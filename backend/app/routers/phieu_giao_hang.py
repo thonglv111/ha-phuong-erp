@@ -161,6 +161,11 @@ def xuat_excel(doc: Doc, loc: Loc, authz: Authz, user: Reader) -> Response:
         headers={"Content-Disposition": 'attachment; filename="phieu-giao-hang.xlsx"'})
 
 
+@router.get("/bo-loc")
+def bo_loc(doc: Doc, authz: Authz, user: Reader) -> dict:
+    return doc.bo_loc(actor=user, scope=_scope(authz, user))
+
+
 @router.get("/don-lay-duoc")
 def don_lay_duoc(svc: Service, authz: Authz, user: Reader, khach_id: int | None = None,
                  q: str | None = Query(None, max_length=100), trang: int = Query(1, ge=1)) -> dict:
@@ -238,6 +243,18 @@ def tra_hang(phieu_id: int, body: TraHangIn, svc: Service, db: Db, authz: Authz,
     _p, req = _ghi(db, lambda: svc.tra_hang(phieu_id, dong=[d.model_dump() for d in body.dong], ban=body.ban,
                                              actor=user, scope=_scope(authz, user)))
     svc.stock_requests.thong_bao_yeu_cau_moi(req)
+    return _chi_tiet(svc, authz, user, phieu_id)
+
+
+class LenXeIn(BaseModel):
+    dong_id: int
+    len_xe: bool
+
+
+@router.post("/{phieu_id}/len-xe")
+def len_xe(phieu_id: int, body: LenXeIn, svc: Service, db: Db, authz: Authz, user: Editor) -> dict:
+    _ghi(db, lambda: svc.len_xe(phieu_id, dong_id=body.dong_id, len_xe=body.len_xe, actor=user,
+                                scope=_scope(authz, user)))
     return _chi_tiet(svc, authz, user, phieu_id)
 
 

@@ -22,6 +22,12 @@ def _khoa5(hang: tuple) -> tuple[str, int, int, int, str]:
     return (h[0], int(h[1]), 0, 0, "")
 
 
+def _ten_viec_giao(so_don: list[str]) -> str:
+    if len(so_don) == 1:
+        return f"Giao đơn {so_don[0]}"
+    return f"Giao {len(so_don)} đơn" if so_don else "Giao hàng"
+
+
 class DuBaoTonService:
     def __init__(self, kh, giu) -> None:
         self.kh = kh
@@ -111,7 +117,7 @@ class DuBaoTonService:
             if x is None:
                 out[khoa][req.id] = {
                     "ma": req.ma, "lsx_id": None, "bai_ghep_id": None, "de_nghi_id": req.id,
-                    "ten_viec": (f"Giao đơn {g[2]}" if g and g[2] else "Giao hàng") if g else None,
+                    "ten_viec": _ten_viec_giao(g[2]) if g else None,
                     "khach_ten": None,
                     "han_giao": req.ngay_can.isoformat() if req.ngay_can else None,
                     "can": float(sl), "da_giu": 0.0,
