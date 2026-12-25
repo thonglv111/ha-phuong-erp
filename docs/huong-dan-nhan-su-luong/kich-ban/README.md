@@ -20,4 +20,7 @@ THẬT (gửi đơn, duyệt, chốt công, chốt lương, lập phiếu chi), 
 Thứ tự chạy: `c01` gửi phiếu rồi `c01 doncho`, `c02` lần lượt `viec`, `tangca`, `vang`, `lich`, `duyet`, rồi `c01 huy`,
 `c02 huy`, `c03`, `c05`, `c04`, cuối cùng `c01 phieu`. Cần bật luồng duyệt đơn nhân sự và chỉ định trưởng đơn vị.
 
+Ảnh ns-15, ns-16, ns-31, ns-35 (25/12/2026) chụp tay, chưa có trong kịch bản. Đoạn chụp ns-31 trong `c03-cong.mjs` còn bấm
+ô chọn nguyên nhân và nút Từ chối ngay trên dòng, hai thứ này đã chuyển vào ngăn đơn và hộp Duyệt.
+
 `kiem-lien-ket.py <thư mục docs>` kiểm mọi liên kết sang PDF Cấu hình trỏ tới mục có thật (cần `pip install pypdf`).

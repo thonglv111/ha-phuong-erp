@@ -190,7 +190,7 @@ Lịch tháng ghi công từng ngày: 1 là đủ công, P là nghỉ phép, 0 l
 
 \so{2} Bấm \oo{Xin chỉnh công ngày này}.
 
-Yêu cầu đã gửi nằm ngay bên dưới. Còn Chờ duyệt thì bấm \oo{Hủy} để rút lại được.
+Yêu cầu đã gửi nằm ngay bên dưới, bấm vào để xem đang chờ ai duyệt. Còn Chờ duyệt thì bấm \oo{Hủy} để rút lại.
 
 Mỗi tháng được xin chỉnh công tối đa 5 ngày (công ty đổi được số này). Gửi nhiều lần cho cùng một ngày chỉ tính một lượt.
 Ngày chưa tới và tháng đã chốt công thì không gửi được, khi đó báo thẳng cho Nhân sự.}
@@ -203,7 +203,8 @@ Ngày chưa tới và tháng đã chốt công thì không gửi được, khi �
 
 \so{3} Bấm lý do có sẵn, hoặc gõ lý do khác vào ô.
 
-\so{4} \oo{Gửi nhân sự duyệt}. Duyệt xong, công của ngày đó tự tính lại và bạn nhận thông báo.}
+\so{4} \oo{Gửi nhân sự duyệt}. Duyệt xong, công của ngày đó tự tính lại và bạn nhận thông báo. Bị từ chối thì yêu cầu ghi
+ai từ chối và vì sao.}
 
 \Needspace*{26\baselineskip}
 \subsection{Đi muộn, về sớm, nghỉ nửa buổi}\label{di-muon}
@@ -282,7 +283,18 @@ ai đang giữ.
 
 \so{1} \oo{Rút lại}: dùng khi gửi nhầm hoặc đổi ý, lúc chưa ai duyệt. Phần mềm hỏi lại một lần rồi mới rút.
 
-Đơn được duyệt hoặc bị từ chối thì bạn nhận thông báo ngay. Bị từ chối thì đơn ghi lý do, muốn xin lại thì gửi đơn mới.}
+Đơn được duyệt hoặc bị từ chối thì bạn nhận thông báo ngay. Bị từ chối thì đơn ghi ai từ chối và vì sao, muốn xin lại thì
+gửi đơn mới.}
+
+Ví dụ một phiếu tạm ứng bị từ chối: khung đỏ ghi ai từ chối và lý do, bên phải là các bước đơn đã đi qua.
+
+\rong[0.86\linewidth]{ns-16-bi-tu-choi.png}
+
+\Needspace*{24\baselineskip}
+Muốn xem một lượt mọi thứ mình đã gửi (nghỉ phép, tăng ca, chỉnh công, tạm ứng, đề nghị sửa hồ sơ\ldots) thì vào
+\duong{Công việc}, tab \oo{Duyệt}, mục \oo{Tôi đã gửi}. Trên điện thoại, \oo{Công việc} nằm trong Menu.
+
+\rong[0.86\linewidth]{ns-15-toi-da-gui.png}
 
 \Needspace*{26\baselineskip}
 \subsection{Xin hủy đơn đã duyệt}\label{xin-huy}
@@ -342,8 +354,8 @@ Bấm \oo{+ Đề nghị tạm ứng} hoặc \oo{+ Xin lương đợt 1}.
 
 \so{4} \oo{Gửi đề nghị}.
 
-Phiếu đi qua ba bước: Chờ duyệt, Chờ phiếu chi, Đã chi. Bấm vào mã phiếu để xem ai đang giữ phiếu và vì sao bị từ
-chối. Bấm hình máy in ở phiếu để in giấy đề nghị và ký.
+Phiếu đi qua ba bước: Chờ duyệt, Chờ phiếu chi, Đã chi. Bấm vào mã phiếu để xem ai đang giữ phiếu. Bị từ chối thì
+phiếu ghi ai từ chối và vì sao. Bấm hình máy in ở phiếu để in giấy đề nghị và ký.
 
 Chỉ khoản đã chi mới trừ vào lương. Lương tháng không đủ trừ thì phần còn lại chuyển sang tháng sau.}
 
@@ -371,17 +383,19 @@ Muốn biết đề nghị đang tới đâu thì bấm vào đề nghị ở kh
 \section{Duyệt đơn và phiếu}\label{duyet}
 
 \begin{boicanh}
-Đơn gửi tới trưởng đơn vị của người xin, thường là tổ trưởng, trưởng phòng. Người có quyền duyệt như Nhân sự cũng duyệt
-được. Một người bấm là xong. Đơn của chính trưởng đơn vị thì lên cấp trên. Công ty đổi được các bước này ở màn Quy trình
-duyệt.
+Đơn nghỉ, phiếu tăng ca, phiếu đi muộn về sớm gửi tới trưởng đơn vị của người xin, thường là tổ trưởng, trưởng phòng.
+Đơn của chính trưởng đơn vị thì lên cấp trên. Chỉnh công, máy chấm công mới, đề nghị sửa hồ sơ, tạm ứng gửi tới người
+được bật quyền duyệt, thường là Nhân sự. Một người bấm là xong. Công ty có thể đặt thêm bước: tab \oo{Quy trình} trên đơn
+cho biết đơn đi qua ai.
 
-Có đơn mới thì phần mềm báo ngay: hiện ở \oo{Hộp thư} và số đếm cạnh \oo{Công việc}.
+Có đơn mới thì phần mềm báo ngay: hiện ở \oo{Hộp thư} và số đếm cạnh \oo{Công việc}. Mỗi đơn chờ duyệt chỉ hiện một dòng.
 \end{boicanh}
 
 \Needspace*{22\baselineskip}
 \subsection{Duyệt ở Công việc}\label{duyet-o-dau}
 
-\duong{Công việc}, tab \oo{Duyệt}. Đơn nghỉ, phiếu tăng ca, phiếu đi muộn về sớm và yêu cầu hủy đang chờ bạn đều nằm ở đây.
+\duong{Công việc}, tab \oo{Duyệt}, mục \oo{Chờ tôi duyệt}. Mọi đơn đang chờ bạn đều nằm ở đây: nghỉ phép, tăng ca, đi muộn
+về sớm, yêu cầu hủy, chỉnh công, máy chấm công, sửa hồ sơ, tạm ứng.
 
 \rong{ns-20-viec-duyet.png}
 
@@ -396,12 +410,14 @@ Bấm \oo{Mở} thì ngăn này hiện ra: ai gửi, xin gì, đang tới bướ
 
 \so{2} \oo{Mở chứng từ}: sang đúng đơn để xem đầy đủ.
 
-\so{3} \oo{Từ chối}: bắt buộc ghi lý do để người gửi biết.
+\so{3} \oo{Từ chối}: bắt buộc ghi lý do, người gửi đọc được tên bạn và lý do đó.
 
 \so{4} \oo{Duyệt}.}
 
 Cũng duyệt được ở \oo{Hộp thư}, tab \oo{Cần duyệt}: bấm vào một tin, đơn hiện bên phải kèm nút duyệt. Trên điện thoại, hai màn
-này nằm trong Menu.
+này nằm trong Menu. Duyệt hay từ chối xong, dòng đó đổi trạng thái ngay.
+
+Duyệt yêu cầu chỉnh công và máy chấm công từ đây cũng được, không cần sang màn Chấm công.
 
 \Needspace*{18\baselineskip}
 \subsection{Duyệt nghỉ phép}\label{duyet-nghi}
@@ -457,16 +473,8 @@ Trả lời sớm, vì trước khi bạn trả lời thì đơn vẫn còn hi�
 \Needspace*{14\baselineskip}
 \subsection{Đơn chờ mà không ai nhận được}\label{chua-co-nguoi-duyet}
 
-Đơn gửi lúc chưa tìm ra người duyệt, thường vì phòng chưa chỉ định trưởng đơn vị, sẽ nằm ở Chờ duyệt mà không ai nhận. Người
-quản trị xử lý:
-
-\begin{enumerate}
-\item Vào \duong{Quy trình duyệt}, tab \oo{Lượt chạy}. Có đơn kẹt thì đầu màn ghi \q{đơn đang chờ chưa có người duyệt}.
-\item Bấm \oo{Xem danh sách}, đọc cột \oo{Vì sao} rồi sửa đúng chỗ đó.
-\item Bấm \oo{Mở lại} từng đơn, hoặc \oo{Mở lại tất cả}.
-\end{enumerate}
-
-Lưu lại quy trình hoặc đổi trưởng đơn vị thì phần mềm tự mở lại các đơn này.
+Đơn gửi lúc chưa tìm ra người duyệt, thường vì phòng chưa chỉ định trưởng đơn vị, sẽ nằm ở Chờ duyệt mà không ai nhận.
+Báo người quản trị phần mềm: họ sửa chỗ thiếu và mở lại đơn, bạn không phải gửi lại.
 
 % ============================================================
 \Needspace*{16\baselineskip}
@@ -532,10 +540,19 @@ Nên xem ảnh mỗi ngày: ảnh khớp mặt chỉ giữ 45 ngày, ảnh có n
 
 \rong[0.86\linewidth]{ns-31-yeu-cau-chinh-cong.png}
 
-\so{1} Chọn nguyên nhân: nhân viên quên chấm, máy hỏng hay mất điện, được duyệt (công tác, họp), hoặc khác. \so{2} \oo{Duyệt}:
-phần mềm thêm lượt bấm và tính lại công ngày đó. \so{3} \oo{Từ chối} phải ghi lý do.
+\so{1} Tab \oo{Yêu cầu chỉnh công}. \so{2} Bấm \oo{Duyệt} ở dòng đang chờ bạn để mở yêu cầu. Đọc xong thì bấm \oo{Duyệt}
+hoặc \oo{Từ chối} trên ngăn đó. Từ chối phải ghi lý do.
 
-Yêu cầu để trống giờ thì phải điền giờ rồi mới duyệt được. Hỏi tổ trưởng hoặc xem camera cổng trước khi điền.
+\Needspace*{22\baselineskip}
+\canh{0.42}{ns-35-duyet-chinh-cong.png}{%
+Bấm \oo{Duyệt} thì hiện hộp nhỏ trước khi ghi:
+
+\so{1} \oo{Giờ chấm bù}. Yêu cầu để trống giờ thì phải điền giờ mới duyệt được. Hỏi tổ trưởng hoặc xem camera cổng trước
+khi điền.
+
+\so{2} \oo{Lỗi do ai}: nhân viên quên chấm, máy hỏng hay mất điện, được duyệt (công tác, họp), hoặc khác.
+
+\so{3} \oo{Duyệt}: phần mềm thêm lượt bấm và tính lại công ngày đó.}
 
 \Needspace*{22\baselineskip}
 \subsection{Chấm bù cho một người}\label{cham-bu}
@@ -733,7 +750,7 @@ Hai loại phiếu đi cùng một đường: lập, duyệt, lập phiếu chi.
 \oo{Lập phiếu}: Nhân sự lập thay cho nhiều người.
 
 Nút Duyệt và Từ chối chỉ hiện ở phiếu đang chờ chính bạn. Từ chối thì bắt buộc ghi lý do. Bấm vào mã phiếu để xem chi tiết và
-các bước duyệt.
+các bước duyệt. Phiếu đã bị từ chối ghi rõ ai từ chối và vì sao. Duyệt ở \oo{Công việc} hay \oo{Hộp thư} cũng được.
 
 Duyệt hay từ chối nhiều phiếu một lượt thì phần mềm chỉ gửi phiếu đang chờ chính bạn. Phiếu đang chờ người khác hoặc đã
 quyết được bỏ qua, hộp xác nhận nói rõ mấy phiếu. Phiếu bị người khác xử lý đúng lúc hộp đang mở thì cả lượt không đổi:
@@ -825,7 +842,8 @@ Nút \oo{Yêu cầu cập nhật} ở góc trên màn Hồ sơ nhân sự, số 
 
 \rong[0.7\linewidth]{ns-64-yeu-cau-cap-nhat.png}
 
-Bảng so số hiện tại với số đề nghị mới. \so{1} \oo{Mở để duyệt}. Người không giữ đề nghị thì thấy nút \oo{Xem quy trình}.
+Bảng so số hiện tại với số đề nghị mới. \so{1} \oo{Mở để duyệt}. Người không giữ đề nghị thì thấy nút \oo{Xem quy trình}. Đề
+nghị cũng hiện ở \oo{Công việc} và \oo{Hộp thư} của người duyệt.
 
 \Needspace*{16\baselineskip}
 \rong[0.86\linewidth]{ns-65-ngan-ho-so.png}
