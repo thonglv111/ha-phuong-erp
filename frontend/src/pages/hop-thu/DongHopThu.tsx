@@ -4,6 +4,7 @@ import { memo, type ElementType, type MouseEvent } from "react";
 import { ArrowUpRight, Bell, Check, ClipboardCheck, Clock, Info } from "lucide-react";
 
 import type { Dong } from "../../api/hopThu";
+import type { KieuQuyet } from "../../components/duyet/HoanDuyet";
 import { money } from "../../utils/format";
 import { chuTrangThaiViec, chuHan, duyetDuoc, gio } from "./chu";
 
@@ -13,6 +14,7 @@ export const DongHopThu = memo(function DongHopThu({
   daTick,
   dangTick,
   daDuyet,
+  kieuQuyet,
   onChon,
   onTick,
   onDuyet,
@@ -28,6 +30,8 @@ export const DongHopThu = memo(function DongHopThu({
   dangTick: boolean;
   /** Đã bấm Duyệt, đang trong 5 giây chờ. */
   daDuyet: boolean;
+  /** Quyết khác Duyệt mà máy chủ đã nhận, màn chưa đọc lại. */
+  kieuQuyet?: KieuQuyet;
   onChon: (dong: Dong) => void;
   onTick: (dong: Dong) => void;
   onDuyet: (dong: Dong) => void;
@@ -42,7 +46,14 @@ export const DongHopThu = memo(function DongHopThu({
   const viec = dong.kind === "task" ? dong : null;
   const tickDuoc = !daDuyet;
   const duyetNgay = duyetDuoc(dong) && !daDuyet;
-  const han = chuHan(dong);
+  // Vừa quyết: dòng đổi cùng lúc với ngăn, không đợi danh sách đọc lại.
+  const sauQuyet = !daDuyet || !viec ? null
+    : kieuQuyet === "reject" ? chuTrangThaiViec("rejected", viec.type, viec.returnTo)
+    : kieuQuyet === "answer" ? { chu: "Đã trả lời", sac: "xam" }
+    : kieuQuyet === "transfer" ? { chu: "Đã chuyển", sac: "xam" }
+    : { chu: "Đã duyệt", sac: "la" };
+  const tieuDe = daDuyet ? dong.title.replace(/ chờ bạn (duyệt|cho ý kiến)$/, "") : dong.title;
+  const han = daDuyet ? null : chuHan(dong);
   const trangThai = viec && viec.status !== "pending" ? chuTrangThaiViec(viec.status, viec.type, viec.returnTo) : null;
   const Hinh = viec ? ClipboardCheck : Bell;
   const Than = (lienKet ? "a" : "button") as ElementType;
@@ -76,11 +87,11 @@ export const DongHopThu = memo(function DongHopThu({
       >
         <span className="ht-dong__tieude">
           {dong.unread && <span className="ht-an">Chưa đọc. </span>}
-          {dong.title}
+          {tieuDe}
         </span>
         <span className="ht-dong__phu">
-          {daDuyet ? (
-            <span className="ht-chip ht-chip--la">Đã duyệt</span>
+          {sauQuyet ? (
+            <span className={`ht-chip ht-chip--${sauQuyet.sac}`}>{sauQuyet.chu}</span>
           ) : (
             trangThai && <span className={`ht-chip ht-chip--${trangThai.sac}`}>{trangThai.chu}</span>
           )}
@@ -105,7 +116,7 @@ export const DongHopThu = memo(function DongHopThu({
               <Check size={16} aria-hidden="true" />
             </button>
           )}
-          <button type="button" title="Mở" aria-label={`Mở ${dong.title}`} onClick={() => onMo(dong)}>
+          <button type="button" title="Mở" aria-label={`Mở ${tieuDe}`} onClick={() => onMo(dong)}>
             <ArrowUpRight size={16} aria-hidden="true" />
           </button>
         </span>

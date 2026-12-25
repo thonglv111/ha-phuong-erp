@@ -241,9 +241,6 @@ export function NganTin({ token, dong, onMo, onXoa, onDoiDoc }: {
 
   const co = ct && ct.tin === tinId ? ct : null;
   const mo = co?.chung.open ?? null;
-  const tuChoi = co?.vong?.status === "rejected"
-    ? co.vong.levels.flatMap((b) => b.tasks).find((t) => t.status === "rejected")
-    : undefined;
   return (
     <div className="ht-doc">
       <div className="ht-doc__than">
@@ -254,13 +251,8 @@ export function NganTin({ token, dong, onMo, onXoa, onDoiDoc }: {
           {dong.count > 1 && <span className="ht-doc__ghi">Đã gửi {dong.count} lần trong ngày</span>}
         </div>
         {co?.vong && (
-          <DaiTraLai duong={{ rounds: [co.vong], work: [], pending: [], next: [] }} dong={co.chung.lines} />
-        )}
-        {tuChoi?.comment && (
-          <dl className="ht-doc__kien">
-            <dt>{tuChoi.assignee?.name ?? "Người duyệt"} từ chối vì</dt>
-            <dd>{tuChoi.comment}</dd>
-          </dl>
+          <DaiTraLai duong={{ rounds: [co.vong], work: [], pending: [], next: [] }} dong={co.chung.lines}
+            tuChoi={co.chung.type} />
         )}
       </div>
       <div className="ht-doc__day">

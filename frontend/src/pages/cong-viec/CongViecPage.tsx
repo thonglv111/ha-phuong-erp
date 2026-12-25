@@ -616,7 +616,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
               .then(() => {
                 // Dòng rời danh sách và nút của việc này ẩn ngay, không đợi lượt đọc lại.
                 ghiDaDuyet([tra.viec.taskId]);
-                ghiViecDaXong([tra.viec.taskId]);
+                ghiViecDaXong([tra.viec.taskId], "reject");
                 phatToast(tra.viec.level?.returnTo === "end" ? "Đã từ chối." : "Đã trả lại.", "ok");
                 setTra(null);
                 nhacHopThu();

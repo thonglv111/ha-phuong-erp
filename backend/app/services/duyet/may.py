@@ -295,6 +295,12 @@ def _tin_cua(c: _Chay) -> list[dict]:
     # Vừa gửi đã xong, hay chính người gửi bấm quyết, thì họ đang nhìn kết quả rồi.
     if c.chuyen and not c.gom and nguoi_quyet != nguoi_gui:
         ds.append(thong_bao.tin(thong_bao.KET_QUA, nguoi_gui, nguoi_quyet, ma))
+    # Lập hộ: người đứng tên cũng cần biết kết quả, kể cả khi phiếu được duyệt ngay lúc gửi. Mã âm là
+    # người không có tài khoản.
+    chu = c.chu if c.loai.bao_dung_ten else 0
+    ket = thong_bao.KET_QUA_THEO_LUOT.get(c.luot.trang_thai)
+    if c.chuyen and ket and chu > 0 and chu not in (nguoi_gui, nguoi_quyet):
+        ds.append(thong_bao.tin(ket, chu, nguoi_quyet, ma))
     return ds
 
 

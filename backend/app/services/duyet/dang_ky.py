@@ -76,6 +76,8 @@ class LoaiDuyet:
     tra_ve_nguoi_lap: bool = False
     #: Luồng từ chối tới hết thì chứng từ ra sao, nói đúng việc `khi_tu_choi` làm: (nhãn ngắn, câu đầy đủ).
     ket_tu_choi: tuple[str, str] = ("Chứng từ bị từ chối", "chứng từ bị từ chối")
+    #: Người đứng tên khác người gửi (lập hộ) cũng nhận tin kết quả của bộ máy.
+    bao_dung_ten: bool = False
     tat_ca_hoac_khong: bool = False
     #: Cột của `dong()`.
     cot_dong: tuple[CotDong, ...] = ()

@@ -219,14 +219,16 @@ class HopThuRepository:
 
     # --- Tin kết quả -----------------------------------------------------------------------------
 
-    def luot_cua_tin(self, nguoi_gui_id: int, ma: str, ten_loai: dict[str, str]) -> list[DuyetLuot]:
-        """Các lượt đã xong của người gửi mà tin mang mã `ma` có thể nói tới, mới nhất trước."""
+    def luot_cua_tin(self, nguoi_nhan_id: int, ma: str, ten_loai: dict[str, str]) -> list[DuyetLuot]:
+        """Các lượt đã xong mà tin mang mã `ma` có thể nói tới, mới nhất trước: lượt người nhận tự gửi, hay
+        lượt người khác lập hộ họ. Mã chứng từ là của một bản ghi nên số lượt rất ít."""
         if not ten_loai:
             return []
-        return list(self.db.scalars(
-            select(DuyetLuot).where(DuyetLuot.nguoi_gui_id == nguoi_gui_id, DuyetLuot.ket_thuc_luc.is_not(None),
+        luot = self.db.scalars(
+            select(DuyetLuot).where(DuyetLuot.ket_thuc_luc.is_not(None),
                                     khoa_tin_cua_viec(ten_loai, DuyetLuot.loai) == ma)
-            .order_by(DuyetLuot.ket_thuc_luc.desc(), DuyetLuot.id.desc()).limit(10)))
+            .order_by(DuyetLuot.ket_thuc_luc.desc(), DuyetLuot.id.desc()).limit(50))
+        return [x for x in luot if nguoi_nhan_id in (x.nguoi_gui_id, x.anh_chup.get("chu"))][:10]
 
     def tin_cua_toi(self, user_id: int, tin_id: int) -> ModuleNotification | None:
         return self.db.scalar(select(N).where(N.id == tin_id, N.recipient_user_id == user_id,

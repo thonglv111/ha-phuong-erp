@@ -9,7 +9,7 @@ import type { NguCanh } from "./BangCauHinh";
 
 afterEach(cleanup);
 
-const ten: TenGoi = { nguoi: (i) => i, vai: (i) => i, phong: (i) => i, danhMuc: (_f, i) => i };
+const ten: TenGoi = { nguoi: (i) => i, vai: (i) => (i === "3" ? "Trưởng ca" : i), phong: (i) => i, danhMuc: (_f, i) => i };
 const nc = { truong: [], giu: {}, phong: [], ten, chiXem: false } as unknown as NguCanh;
 const vai = (scope?: string) => ({ kind: "role", role: "3", ...(scope ? { scope } : {}) }) as unknown as ApproverSource;
 const dangChon = () => screen.getByRole("group", { name: "Duyệt đơn của" })
@@ -48,7 +48,7 @@ describe("phạm vi duyệt của người giữ vai trò", () => {
       dueAfterHours: null, onOverdue: "escalate",
     } as unknown as StepNode;
     const graph = { schema: 2, nodes: [{ id: "start", kind: "start", next: "a" }, buoc, { id: "end", kind: "end" }] } as unknown as FlowGraph;
-    expect(taoMoTa(graph, [], ten, {}).buoc(buoc, 1).who).toBe("Chỉ người ở đúng phòng của đơn");
+    expect(taoMoTa(graph, [], ten, {}).buoc(buoc, 1).who).toBe("Trưởng ca duyệt đơn đúng phòng mình");
     const sau = normalizeGraph(graph, { typeKey: "don_mua_hang", fields: {} });
     expect((sau.nodes.find((n) => n.id === "a") as StepNode).who[0]).toMatchObject({ scope: "ownUnit" });
   });

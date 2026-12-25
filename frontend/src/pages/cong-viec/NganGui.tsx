@@ -7,8 +7,11 @@ import { hopThuApi, type ChungTuCuaTin, type DongBang } from "../../api/hopThu";
 import type { NavParams } from "../../components/AppShell";
 import { DaiQuaAi, oTuVong } from "../../components/duyet/DaiQuaAi";
 import { DaiTraLai } from "../../components/duyet/DaiTraLai";
+import { chuQuyet } from "../../components/duyet/duongDi";
 import { EmptyState } from "../../components/EmptyState";
+import { ChipTT } from "../../components/LuoiDs";
 import { money } from "../../utils/format";
+import { TINH_TRANG_GUI } from "./chu";
 
 export function NganGui({ token, dong, onMo }: {
   token: string;
@@ -35,6 +38,10 @@ export function NganGui({ token, dong, onMo }: {
   if (loi) return <EmptyState trangThai="loi" tieuDeLoi="Không mở được đơn này" loi={loi} onThuLai={() => setLan(lan + 1)} />;
   if (!du) return <EmptyState trangThai="dang-tai" />;
   const mo = du.chung.open;
+  const facts = du.chung.facts ?? [];
+  const tt = TINH_TRANG_GUI[dong.status];
+  // Đơn xin hủy bị từ chối nghĩa là đơn gốc còn nguyên.
+  const chuTT = dong.status === "rejected" ? (chuQuyet(dong.type).tuChoi ?? tt?.chu) : tt?.chu;
 
   return (
     <div className="ht-doc">
@@ -42,13 +49,27 @@ export function NganGui({ token, dong, onMo }: {
         <div className="ht-doc__dau">
           <div className="ht-doc__ten">
             <h2>{dong.typeTitle}</h2>
+            {tt && <span><ChipTT mau={tt.mau}>{chuTT}</ChipTT></span>}
             <span className="ht-doc__ma ht-doc__ma--chu">{dong.number}</span>
             {dong.party && <span className="ht-doc__doitac">{dong.party}</span>}
           </div>
           {dong.amount !== null && <p className="ht-doc__tien">{money(dong.amount)}</p>}
         </div>
-        {du.vong && <DaiTraLai duong={{ rounds: [du.vong], work: [], pending: [], next: [] }} dong={du.chung.lines} />}
+        {du.vong && (
+          <DaiTraLai duong={{ rounds: [du.vong], work: [], pending: [], next: [] }} dong={du.chung.lines}
+            tuChoi={dong.type} />
+        )}
         {du.vong && <DaiQuaAi o={oTuVong(du.vong, new Date(), dong.type)} />}
+        {facts.length > 0 && (
+          <dl className="ht-doc__dukien">
+            {facts.map((f) => (
+              <div key={f.label}>
+                <dt>{f.label}</dt>
+                <dd className={f.tone ? `is-${f.tone}` : undefined}>{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </div>
       {mo && (
         <div className="ht-doc__day">
