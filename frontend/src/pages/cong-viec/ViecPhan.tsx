@@ -46,12 +46,15 @@ export function GhiTraLai({ v }: { v: TheViec }) {
 
 export function OHang({ v, kemGhi }: { v: TheViec; kemGhi?: boolean }) {
   const h = chuHang(v);
+  // "Còn gửi duyệt <số đơn>": số đơn đi liền một khối.
+  const so = v.summary.toSubmit ? v.summary.drafts[0]?.number : undefined;
+  const [truoc, sau] = so ? h.sl.split(so) : [h.sl, ""];
   return (
     <span className="vc-hang">
       {h.ten && <span className="vc-cat2">{h.ten}</span>}
       {(h.sl || h.da) && (
         <span className="vc-hang__so vc-mu">
-          {h.sl && <span>{h.sl}</span>}
+          {h.sl && <span>{truoc}{so && <span className="vc-so">{so}</span>}{sau}</span>}
           {h.da && <span>{h.da}</span>}
           {h.con && <span>{h.con}</span>}
         </span>

@@ -28,12 +28,12 @@ type Cot = CotLuoi & { w?: number; sap?: string };
 const COT: Cot[] = [
   { key: "viec", label: "Việc", coDinh: true, sap: "work" },
   { key: "hang", label: "Hàng", w: 250, sap: "goods" },
-  { key: "nguon", label: "Theo chứng từ", w: 148, sap: "source" },
+  { key: "nguon", label: "Theo chứng từ", w: 168, sap: "source" },
   { key: "han", label: "Hạn", w: 104, sap: "due" },
   { key: "nguoi", label: "Người làm", w: 232, sap: "assignee" },
 ];
 const COT_HEP = ["viec", "han", "nguoi"];
-const RONG_VUA: Record<string, number> = { hang: 170, nguon: 128, han: 108, nguoi: 208 };
+const RONG_VUA: Record<string, number> = { hang: 170, nguon: 160, han: 108, nguoi: 208 };
 
 export interface DonVi {
   id: number;

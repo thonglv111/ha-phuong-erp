@@ -33,7 +33,8 @@ button.vc-viec__ten { cursor: pointer; }
 button.vc-viec__ten:hover { text-decoration: underline; }
 .vc-hang { display: flex; min-width: 0; flex-direction: column; gap: 1px; }
 .vc-hang__so { display: flex; flex-wrap: wrap; gap: 0 12px; }
-.vc-nguon { overflow-wrap: anywhere; text-align: left; }
+/* Số chứng từ không ngắt giữa dấu gạch. */
+.vc-nguon, .vc-so { white-space: nowrap; text-align: left; }
 .vc-giao { display: flex; min-width: 0; flex-direction: column; }
 .vc-nut { min-height: 30px; max-width: 100%; padding-inline: 12px; }
 .vc-khongquyen { display: block; }

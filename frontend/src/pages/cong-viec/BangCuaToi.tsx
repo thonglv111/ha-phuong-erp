@@ -24,14 +24,14 @@ type Cot = CotLuoi & { w?: number; sap?: string };
 const COT: Cot[] = [
   { key: "viec", label: "Việc", coDinh: true, sap: "work" },
   { key: "hang", label: "Hàng", w: 240, sap: "goods" },
-  { key: "nguon", label: "Theo chứng từ", w: 148, sap: "source" },
+  { key: "nguon", label: "Theo chứng từ", w: 168, sap: "source" },
   { key: "giao", label: "Người giao", w: 164 },
   { key: "han", label: "Hạn", w: 104, sap: "due" },
   { key: "lam", label: "Làm", w: 156 },
 ];
 /** Màn hẹp (chưa tới điện thoại): hàng gộp vào ô Việc; bỏ chứng từ và người giao như bản mẫu. */
 const COT_HEP = ["viec", "han", "lam"];
-const RONG_VUA: Record<string, number> = { hang: 180, nguon: 128, giao: 136, han: 108, lam: 140 };
+const RONG_VUA: Record<string, number> = { hang: 180, nguon: 160, giao: 136, han: 108, lam: 140 };
 
 export function BangCuaToi({ token, che, dem, onChe, onViec, onMo }: {
   token: string;
