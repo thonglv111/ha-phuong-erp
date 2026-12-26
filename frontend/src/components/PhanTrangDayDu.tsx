@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { laDienThoai } from "../utils/dienThoai";
+import { Select } from "./Select";
 import "./phan-trang-day-du.css";
 
 /** Dãy ô trang để vẽ "1 · 2 · 3 … n": luôn giữ trang ĐẦU và trang CUỐI, cộng một cửa sổ quanh
@@ -96,12 +97,12 @@ export function PhanTrangDayDu({
 
       <div className="ptdd__nav">
         {onSize && (
-          <label className="ptdd__size">
+          <div className="ptdd__size">
             <span>Dòng/trang:</span>
-            <select value={size} onChange={(e) => onSize(Number(e.target.value))}>
-              {luaChon.map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </label>
+            {/* `portal`: chân bảng hay nằm trong khung cắt tràn, danh sách treo ở body mới không bị che. */}
+            <Select portal dropUp ariaLabel="Dòng/trang" className="ptdd__chon" value={size} onChange={onSize}
+              options={luaChon.map((n) => ({ value: n, label: String(n) }))} />
+          </div>
         )}
 
         <nav className="ptdd__btns" aria-label={ariaLabel}>
