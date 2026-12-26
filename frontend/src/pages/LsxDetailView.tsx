@@ -41,6 +41,7 @@ import { donViChuoi, nhanDonVi, nhanPhanThieu, themKhuonVaoLenh, tickConLaCuaNgu
 import { bangKeVatTu, giayVaVatTuQuyCach } from "./lsxVatTu";
 import { useNapTenDonVi } from "./tenDonVi";
 import { useDanhMucBuoc } from "./lenh-san-xuat/danhMucBuoc";
+import { ChipPtg } from "./lenh-san-xuat/ChipPtg";
 import { nhanGiay } from "./lenh-san-xuat/nhanGiay";
 import {
   BangLoi,
@@ -845,15 +846,7 @@ export function LsxDetailView({
               {d.quote_version_number ? ` v${d.quote_version_number}` : ""}
             </span>
           )}
-          {d.ptg_ma && (
-            <button
-              type="button"
-              className="khsx-chip-btn khsx-chip-btn--accent"
-              onClick={() => navigate?.("tinh-gia", { focusPhieuId: d.ptg_id })}
-            >
-              <Icon name="clipboard" size={13} /> {d.ptg_ma}
-            </button>
-          )}
+          {d.ptg_ma && <ChipPtg ma={d.ptg_ma} onMo={() => navigate?.("tinh-gia", { focusPhieuId: d.ptg_id })} />}
         </div>
       </header>
 
