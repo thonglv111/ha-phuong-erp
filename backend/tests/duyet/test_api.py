@@ -11,7 +11,7 @@ from app.models.audit import AuditLog
 from app.models.duyet import DuyetLuong, DuyetLuongBan, DuyetLuot, DuyetViec
 from app.models.role import SCOPE_ALL
 from app.models.user import User
-from app.services.duyet import dang_ky, may
+from app.services.duyet import dang_ky, luot_chay, may
 from app.services.duyet.chung import GIO_VN
 from app.services.duyet.dang_ky import CotDong, TruongDuyet
 from tests.thong_bao_helpers import dang_nhap, phong_id, tao_nguoi
@@ -354,6 +354,30 @@ def test_luot_chay(w):
     assert _goi(w, "GET", "/admin/lockedApprovers", w.h_qt) == [{"userId": str(w.a), "name": "api_a"}]
 
 
+def test_so_dem_luot_chay_khop_bang_cua_tung_nguoi(w, monkeypatch):
+    """Số Đang chờ, số Kẹt và dòng gợi ý chỉ tính lượt người đó xem được, cùng luật với bảng."""
+    _luu(w, _so_do(w.a))
+    for i in (1, 2, 3, 4, 5):
+        _gui(w, i)
+    with SessionLocal() as db:
+        viec = {v.ban_ghi_id: v for v in db.scalars(select(DuyetViec))}
+        viec[2].nguoi_id = viec[3].nguoi_id = w.xem  # người này chỉ xem được CT2, CT3 (đang giữ việc)
+        viec[4].nguoi_id = w.b
+        viec[2].han_luc = viec[2].qua_han_xu_ly_luc = datetime.now(timezone.utc) - timedelta(days=1)
+        db.get(User, w.a).is_active = False  # CT1, CT5 kẹt vì người duyệt bị khóa
+        db.commit()
+    for h, cho, ket in ((w.h_qt, 5, 3), (w.h_xem, 2, 1)):
+        dem = _goi(w, "GET", "/runs/counts", h)
+        assert (dem["waiting"], dem["stuck"]) == (cho, ket)
+        assert (len(_so(w, "/runs?view=waiting", h)), len(_so(w, "/runs?view=stuck", h))) == (cho, ket)
+        assert dem["waitingCapped"] is False and dem["stuckCapped"] is False
+    assert _goi(w, "GET", "/runs/counts", w.h_qt)["hint"]["count"] == 2
+    assert _goi(w, "GET", "/runs/counts", w.h_xem)["hint"] is None
+    monkeypatch.setattr(luot_chay, "_QUET_KET", 3)  # chạm trần quét: số chỉ là "ít nhất"
+    dem = _goi(w, "GET", "/runs/counts", w.h_qt)
+    assert (dem["waiting"], dem["waitingCapped"], dem["stuckCapped"]) == (3, True, True)
+
+
 def test_uy_quyen(w):
     _luu(w, _so_do(w.a))
     _gui(w)
@@ -454,7 +478,7 @@ def test_chi_thay_luot_cua_chung_tu_minh_xem_duoc(w):
     loi = _goi(w, "POST", f"/types/{LOAI}/resolve", w.h_qt, 404, json={"documentId": "2"})
     assert loi["detail"]["code"] == "DOCUMENT_NOT_FOUND"
     _goi(w, "POST", f"/types/{LOAI}/resolve", w.h_xem, 404, json={"documentId": "1"})
-    assert _goi(w, "GET", "/runs/counts", w.h_xem)["waiting"] == 5  # số đếm giữ nguyên
+    assert _goi(w, "GET", "/runs/counts", w.h_xem)["waiting"] == 0  # số đếm chỉ tính lượt xem được, như bảng
     # Người đang giữ việc của lượt thì xem được, dù vốn không xem được chứng từ.
     w.loai.cam = {1, 2, 3, 4, 5}
     with SessionLocal() as db:

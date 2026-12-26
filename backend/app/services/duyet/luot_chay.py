@@ -466,20 +466,22 @@ def luot_chay(db: Session, user: User, *, view: str, loai: str | None, tim: str,
             "nextCursor": dong_con_tro(moc[0].isoformat(), moc[1]) if moc else None}
 
 
-def dem_luot_chay(db: Session) -> dict:
+def dem_luot_chay(db: Session, user: User) -> dict:
+    """Số trên tab và dòng gợi ý: chỉ lượt người xem đọc được, cùng luật với bảng. Chạm trần quét thì là "ít nhất"."""
     repo, bat = DuyetRepository(db), loai_dang_bat()
     ds = repo.trang_luot(loai=list(bat), dang_chay=True, limit=_QUET_KET)
-    xet = _Xet(repo, ds)
+    thay = [x for i in range(0, len(ds), _LO) for x in _loc_xem_duoc(db, user, bat, ds[i:i + _LO])]
+    xet = _Xet(repo, thay)
     nhom: dict[tuple[str, str, str, str], int] = {}
-    ket = [(x, k) for x in ds if (k := xet.ket(x))]
+    ket = [(x, k) for x in thay if (k := xet.ket(x))]
     for x, k in ket:
         khoa = (x.loai, k["code"], x.anh_chup["levels"][k["level"]]["node"], k["title"])
         nhom[khoa] = nhom.get(khoa, 0) + 1
     hint = None
     if nhom and (dau := max(nhom, key=nhom.get)) and nhom[dau] > 1:
         hint = {"type": dau[0], "code": dau[1], "node": dau[2], "title": dau[3], "count": nhom[dau], "of": len(ket)}
-    return {"waiting": repo.dem_luot_dang_chay(list(bat)), "stuck": len(ket),
-            "stuckCapped": len(ds) >= _QUET_KET, "hint": hint}
+    cham_tran = len(ds) >= _QUET_KET
+    return {"waiting": len(thay), "waitingCapped": cham_tran, "stuck": len(ket), "stuckCapped": cham_tran, "hint": hint}
 
 
 #: Màn của chứng từ → kênh của luật "ai mở được" (`tin_mo_duoc`); màn không liệt kê thì trùng tên, đổi "-" thành "_".

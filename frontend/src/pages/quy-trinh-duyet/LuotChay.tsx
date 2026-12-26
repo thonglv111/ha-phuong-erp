@@ -100,9 +100,9 @@ export function LuotChay({ suaDuoc, luot, onLuot, onMoLoai, onMo }: {
     giaTri: (cacLoai.data ?? []).map((l) => ({ value: l.type, nhan: l.title })),
     doc: (l) => l, ghi: (_l, v) => v,
   }];
-  const CAC: { id: RunView; ten: string; so?: number }[] = [
-    { id: "waiting", ten: "Đang chờ", so: dem.data?.waiting },
-    { id: "stuck", ten: "Kẹt", so: dem.data?.stuck },
+  const CAC: { id: RunView; ten: string; so?: number; itNhat?: boolean }[] = [
+    { id: "waiting", ten: "Đang chờ", so: dem.data?.waiting, itNhat: dem.data?.waitingCapped },
+    { id: "stuck", ten: "Kẹt", so: dem.data?.stuck, itNhat: dem.data?.stuckCapped },
     { id: "done", ten: "Đã xong" },
     { id: "all", ten: "Tất cả" },
   ];
@@ -154,7 +154,9 @@ export function LuotChay({ suaDuoc, luot, onLuot, onMoLoai, onMo }: {
           {CAC.map((c) => (
             <button key={c.id} type="button" className={`seg${view === c.id ? " is-active" : ""}`} aria-pressed={view === c.id}
               onClick={() => { setView(c.id); veDau(); }}>
-              {c.ten}{c.so !== undefined && <span className="chip-count">{c.so}</span>}
+              {c.ten}{c.so !== undefined && (
+                <span className="chip-count" title={c.itNhat ? `Ít nhất ${c.so} lượt` : undefined}>{c.so}{c.itNhat && "+"}</span>
+              )}
             </button>
           ))}
         </div>

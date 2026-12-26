@@ -262,10 +262,6 @@ class DuyetRepository:
             cau = cau.where(or_(moc < sau[0], and_(moc == sau[0], ma < sau[1])))
         return cau.order_by(moc.desc(), ma.desc()).limit(limit)
 
-    def dem_luot_dang_chay(self, loai: list[str]) -> int:
-        return int(self.db.scalar(select(func.count()).select_from(DuyetLuot)
-                                  .where(DuyetLuot.trang_thai == "running", DuyetLuot.loai.in_(loai))) or 0)
-
     def viec_mo_cua(self, luot_ids: list[int]) -> dict[int, list[DuyetViec]]:
         ra: dict[int, list[DuyetViec]] = {}
         if luot_ids:
