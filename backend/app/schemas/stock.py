@@ -186,6 +186,8 @@ class StockRequestOut(BaseModel):
     loai: str
     nguoi_tao_id: int
     nguoi_tao_ten: str | None = None
+    # Chỉ có ở đề nghị xuất của phiếu giao hàng: người nhận ghi trên phiếu (trống thì tên khách).
+    nguoi_giao_nhan: str | None = None
     bo_phan_id: int | None = None
     # Ô "Bộ phận" trên mẫu 01-VT/02-VT + cột Bộ phận ở Hộp yêu cầu.
     bo_phan_ten: str | None = None

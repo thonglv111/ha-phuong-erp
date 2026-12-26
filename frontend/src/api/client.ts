@@ -10560,6 +10560,8 @@ export interface StockRequest {
   loai: StockRequestKind;
   nguoi_tao_id: number;
   nguoi_tao_ten: string | null;
+  /** Chỉ đề nghị xuất của phiếu giao hàng: người nhận ghi trên phiếu giao. */
+  nguoi_giao_nhan?: string | null;
   bo_phan_id: number | null;
   bo_phan_ten: string | null;
   kho_id: number | null;

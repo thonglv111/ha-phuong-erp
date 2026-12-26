@@ -159,6 +159,8 @@ def _ten_map(db: Session, reqs) -> dict[str, dict[int, str]]:
             {getattr(r, "delivery_trip_id", None) for r in reqs}),
         "giao_phieu": NguonPhieuKhoRepository(db).giao_theo_phieu(
             {getattr(r, "phieu_giao_hang_id", None) for r in reqs}),
+        "nguoi_nhan": NguonPhieuKhoRepository(db).nguoi_nhan_theo_phieu(
+            {r.phieu_giao_hang_id for r in reqs if r.loai == "XUAT"}),
         "giao_dong": NguonPhieuKhoRepository(db).don_theo_dong_phieu(
             {getattr(ln, "phieu_giao_hang_dong_id", None) for r in reqs for ln in r.lines}),
         # Mặt hàng thành phẩm trên trang + id Kho thành phẩm: đề nghị có thành phẩm thì phiếu chỉ
@@ -375,6 +377,8 @@ def _serialize(req, *, db: Session, can_view_stock: bool, can_view_cost: bool,
         duoc_xuat_vuot=any(x.duoc_vuot for x in lines),
         nguoi_tao_id=req.nguoi_tao_id,
         nguoi_tao_ten=ten_map["user"].get(req.nguoi_tao_id),
+        nguoi_giao_nhan=(ten_map.get("nguoi_nhan", {}).get(req.phieu_giao_hang_id)
+                         if req.loai == "XUAT" else None),
         bo_phan_id=req.bo_phan_id, bo_phan_ten=ten_map["dept"].get(req.bo_phan_id),
         kho_id=req.kho_id, kho_ten=ten_map["kho"].get(req.kho_id),
         ngay_can=req.ngay_can, uu_tien=req.uu_tien,

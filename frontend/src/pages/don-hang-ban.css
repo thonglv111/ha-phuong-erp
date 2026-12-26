@@ -1950,3 +1950,17 @@
 .dhb__coc-tab button { border: 0; background: transparent; padding: 3px 12px; font: inherit; font-size: 12px; cursor: pointer; color: var(--ink); }
 .dhb__coc-tab button + button { border-left: 1px solid var(--rule-soft, #e2e8f0); }
 .dhb__coc-tab button.is-on { background: var(--charcoal, #1e293b); color: #fff; }
+
+/* Cột Hàng của danh sách: tên dài cắt ba chấm, nhãn số mặt hàng còn lại luôn hiện trọn. */
+.dhb-hang { display: flex; align-items: center; min-width: 0; }
+.dhb-hang__ten { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dhb-hang > .lds-tag { flex: none; }
+
+/* Lưới đơn: đệm ngang hẹp hơn để đủ chỗ cho ngày và tiền; ô hai dòng giữ nguyên độ cao hàng. */
+.dhb-container .lds-g thead tr th, .dhb-container .lds-g tbody tr td { padding-left: 8px; padding-right: 8px; }
+.dhb-hai { display: inline-flex; flex-direction: column; vertical-align: middle; line-height: 1.1; }
+.dhb-hai__phu { font-size: 11px; color: var(--ash-2); }
+.dhb-hai__phu.lds-cam { color: var(--tt-cam-fg); }
+.lds-g tbody tr td:has(> .dhb-hai) { padding-top: 1px; padding-bottom: 1px; }
+/* Mã PO của khách dài thì xuống dòng, không cắt. */
+.dhb-container .lds-g tbody tr td.dhb-po { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; padding-top: 1px; padding-bottom: 1px; }

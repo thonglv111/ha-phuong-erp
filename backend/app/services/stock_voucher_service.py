@@ -37,6 +37,7 @@ from ..models.stock_voucher import (
 from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.kho_khoa_so_repo import KhoKhoaSoRepository
 from ..repositories.kho_ky_ton_repo import KhoKyTonRepository
+from ..repositories.nguon_phieu_kho_repo import NguonPhieuKhoRepository
 from ..repositories.stock_lot_repo import goc_cua
 from .kho_xuat_vuot import duoc_xuat_vuot
 from .kho_giay import DON_VI_TO_KHO, chuan_kho, co_don_vi_goc, co_kho, khoa_dong, khoa_ton, nhan_kho
@@ -439,6 +440,10 @@ class StockVoucherService:
             tx = self.vouchers.db.get(Employee, trip.employee_id) if trip is not None else None
             if tx is not None:
                 header["nguoi_giao_nhan"] = tx.full_name
+        # Xuất của PHIẾU GIAO HÀNG: người nhận là người ghi trên phiếu giao, không phải người lập.
+        if loai == VOUCHER_XUAT and req.phieu_giao_hang_id:
+            nhan = NguonPhieuKhoRepository(self.vouchers.db).nguoi_nhan_theo_phieu([req.phieu_giao_hang_id])
+            header["nguoi_giao_nhan"] = nhan.get(req.phieu_giao_hang_id) or header["nguoi_giao_nhan"]
         voucher = self.vouchers.create(
             ma=ma_clean, loai=loai, request_id=req.id, nguoi_lap_id=user.id,
             kho_id=kho_id, ngay=ngay or date.today(), lines=prepared, **header
