@@ -195,7 +195,7 @@ export function BangDonMua({
                           );
                         case "ncc":
                           return (
-                            <td key={c.key} title={row.supplier_name ?? undefined}>
+                            <td key={c.key} className="lds-xuong" title={row.supplier_name ?? undefined}>
                               {row.supplier_name || <span className="lds-mu3">Chưa chọn</span>}
                             </td>
                           );
@@ -203,7 +203,7 @@ export function BangDonMua({
                           // Đơn gom món của nhiều yêu cầu ⇒ có thể nhiều người: hiện người đầu, còn lại "+N".
                           const ten = [...new Set(row.sources.map((s) => s.requested_by_name).filter((t): t is string => !!t))];
                           return (
-                            <td key={c.key} title={ten.join(", ") || undefined}>
+                            <td key={c.key} className="lds-xuong" title={ten.join(", ") || undefined}>
                               {ten[0] ?? ""}
                               {ten.length > 1 && <span className="lds-mu3"> +{ten.length - 1}</span>}
                             </td>
@@ -211,14 +211,14 @@ export function BangDonMua({
                         }
                         case "nguoi_lap":
                           return (
-                            <td key={c.key} title={row.created_by_name ?? undefined}>
+                            <td key={c.key} className="lds-xuong" title={row.created_by_name ?? undefined}>
                               {row.created_by_name || <span className="lds-mu3">Không rõ</span>}
                             </td>
                           );
                         case "nguoi_duyet":
                           // Chưa duyệt thì để trống — trạng thái Hàng đã nói đơn đang ở bước nào.
                           return (
-                            <td key={c.key} title={coNguoiDuyet(row) && row.approved_at ? fmtDateTimePhut(row.approved_at) : undefined}>
+                            <td key={c.key} className="lds-xuong" title={coNguoiDuyet(row) && row.approved_at ? fmtDateTimePhut(row.approved_at) : undefined}>
                               {coNguoiDuyet(row) ? row.approved_by_name : ""}
                             </td>
                           );

@@ -104,6 +104,8 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; height: 34px; text-align: left;
   font-weight: 400; color: var(--ink); vertical-align: middle; }
 .lds-g th:last-child, .lds-g td:last-child { border-right: 0; }
+/* Ô mang tên (khách, sản phẩm, người): dài thì xuống dòng chứ không cắt đuôi. */
+.lds-g td.lds-xuong { white-space: normal; overflow-wrap: anywhere; line-height: 18px; }
 .lds-g th { background: var(--paper); color: var(--ash-2); font-weight: 500; font-size: 12px; border-bottom: 1px solid var(--rule-soft); height: 32px; }
 .lds-g th.n, .lds-g td.n { text-align: right; font-variant-numeric: tabular-nums; }
 .lds-g th.c, .lds-g td.c { text-align: center; }

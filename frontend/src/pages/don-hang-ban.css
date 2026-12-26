@@ -1803,6 +1803,7 @@
 /* Cột Hàng của danh sách: tên dài cắt ba chấm, nhãn số mặt hàng còn lại luôn hiện trọn. */
 .dhb-hang { display: flex; align-items: center; min-width: 0; }
 .dhb-hang__ten { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lds-g td.lds-xuong .dhb-hang__ten { white-space: normal; overflow: visible; }
 .dhb-hang > .lds-tag { flex: none; }
 
 /* Lưới đơn: đệm ngang hẹp hơn để đủ chỗ cho ngày và tiền; ô hai dòng giữ nguyên độ cao hàng. */
