@@ -18,16 +18,16 @@ vi.mock("../api/client", async (goc) => ({
 
 import { QuotationDetailView } from "./BaoGiaPage";
 
-async function moHan(han: string | null) {
+async function moHan(han: string | null, status = "sent") {
   get.mockResolvedValue({
     id: 7, code: "BG26-0013", version: 1, customer_id: null, customer: null,
-    phieu_tinh_gia_id: null, phieu_tinh_gia_ma: null, valid_until: han, status: "sent",
+    phieu_tinh_gia_id: null, phieu_tinh_gia_ma: null, valid_until: han, status,
     cancel_reason: null, terms_text: null, delivery_address: null, contact_name_snapshot: null,
     contact_phone_snapshot: null, contact_title_snapshot: null, contact_email_snapshot: null,
     customer_note: null, internal_note: null, total_cost: 0, subtotal_amount: 0, discount_amount: 0,
     vat_amount: 0, total: 0, allowed_transitions: [],
     // Bản tạo từ lâu: số ngày không được tính theo mốc này.
-    versions: [{ version: 1, status: "sent", created_at: "2026-10-01T00:00:00Z" }],
+    versions: [{ version: 1, status, created_at: "2026-10-01T00:00:00Z" }],
     items: [], exception_required: false, exception_status: "none", exception_cleared: false,
     exceptions: [], exception_note: null, markup_pct: null,
   });
@@ -61,6 +61,20 @@ describe("Chip Hạn hiệu lực báo giá", () => {
     const chip = await moHan("2026-12-26");
     expect(chip()?.textContent).toBe("Đã hết hạn");
     expect(chip()?.classList.contains("validity-tag--qua")).toBe(true);
+  });
+
+  it.each(["accepted", "converted_to_order", "rejected", "cancelled", "expired"])(
+    "báo giá đã kết thúc (%s): chỉ hiện ngày, không hiện chip",
+    async (status) => {
+      const chip = await moHan("2026-11-30", status);
+      expect(chip()).toBeNull();
+      expect(screen.getByText("30/11/2026")).toBeTruthy();
+    },
+  );
+
+  it.each(["draft", "pending_approval", "approved"])("còn đang chạy (%s): có chip", async (status) => {
+    const chip = await moHan("2026-12-30", status);
+    expect(chip()?.textContent).toBe("Còn 3 ngày");
   });
 
   it("chưa có hạn thì không hiện chip", async () => {
