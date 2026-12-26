@@ -162,6 +162,7 @@ export default async ({ page, chup, khoanh, mo }) => {
     await khoanh([
       { loc: ngan.getByText("Đường đi", { exact: true }), so: 1 },
       { loc: ngan.getByText("Nhật ký", { exact: true }), so: 2 },
+      { loc: ngan.getByRole("button", { name: "Mở chứng từ" }), so: 3 },
     ]);
     const n = await ngan.boundingBox();
     await chup("qt-luot-ngan", n);

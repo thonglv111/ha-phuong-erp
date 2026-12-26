@@ -553,6 +553,8 @@ Các kiểu ở ô \oo{Người duyệt}:
 chương \ref{phong-ban}. \oo{Cấp trên của trưởng đơn vị} và \oo{Cấp trên nữa} đi lên thêm một, hai cấp.
 \item \oo{Người giữ vai trò}: mọi người đang giữ vai đó.
 \item \oo{Người cụ thể}: chọn tên từng người.
+\item \oo{Người ghi trên chứng từ}: người được chọn ở một ô trên chứng từ, ví dụ người đứng tên. Loại chứng từ không có
+ô chọn người thì không hiện mục này.
 \item \oo{Khác}: trưởng đơn vị cố định, đi lên lần lượt nhiều cấp, chỉ người đồng thời giữ một vai.
 \end{itemize}
 
@@ -771,7 +773,8 @@ Tab \oo{Lượt chạy} liệt kê mọi chứng từ đã gửi duyệt.
 
 \rong[0.62\linewidth]{qt-luot-ngan.png}
 
-\so{1} \oo{Đường đi}: sơ đồ kèm ai đã duyệt, lúc nào. \so{2} \oo{Nhật ký}.
+\so{1} \oo{Đường đi}: sơ đồ kèm ai đã duyệt, lúc nào. \so{2} \oo{Nhật ký}. \so{3} \oo{Mở chứng từ}: bấm để mở chính
+chứng từ đó; người không được xem chứng từ thì không thấy nút.
 
 Dòng \oo{Kẹt} là chứng từ không đi tiếp được, ví dụ không còn ai để duyệt, người duyệt đã bị khóa tài khoản, hay
 người lập chưa thuộc đơn vị nào. Sửa nguyên nhân hoặc sửa bước đó trong luồng.
@@ -1345,7 +1348,7 @@ trưởng phòng hoặc giám đốc.
 \oo{Hóa đơn bán} của phân hệ Kế toán (mục \ref{ke-toan-quyen-hoa-don}).
 
 \oo{Phiếu giao hàng}: \oo{Xem} mở màn và xem phiếu, \oo{Thao tác} là lập phiếu, xác nhận gửi kho, sửa và hủy phiếu.
-Công ty giao việc lập phiếu cho trợ lý kinh doanh thì tạo vai cho họ rồi bật \oo{Thao tác}; vai sale chỉ để \oo{Xem}. \so{4} \oo{Khách
+Người lập phiếu giao hàng là trợ lý kinh doanh: tạo vai cho họ rồi bật \oo{Thao tác}; vai sale chỉ để \oo{Xem}. \so{4} \oo{Khách
 trả hàng}: ghi số khách trả và gửi đề nghị nhập lại kho. \so{5} \oo{Xem tiền}: xem đơn giá, thành tiền, tạm tính và
 in mẫu có giá; không bật thì chỉ in được mẫu không giá. Phạm vi \oo{Xem} quyết định người đó thấy phiếu nào, làm cho
 mọi sale thì để \oo{Tất cả}. Tài khoản của người xác nhận phiếu phải gắn hồ sơ nhân viên (mục
