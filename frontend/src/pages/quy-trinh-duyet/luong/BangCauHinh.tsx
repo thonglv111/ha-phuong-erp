@@ -1,9 +1,8 @@
 // Bảng bên phải của một nút: bước duyệt, điều kiện hay song song. Theo `flow/panel.tsx` của qt-mold.
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Copy, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 
-import type { ThieuNguoiDuyet } from "../../../api/duyet";import { ArrowDown, ArrowUp, Copy, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
-
-import type { PhongChon, RoleHolders, TruongLoai } from "../../../api/duyet";
+import type { PhongChon, RoleHolders, ThieuNguoiDuyet, TruongLoai } from "../../../api/duyet";
 import { ChonNgay } from "../../../components/ChonNgay";
 import { Select } from "../../../components/Select";
 import {

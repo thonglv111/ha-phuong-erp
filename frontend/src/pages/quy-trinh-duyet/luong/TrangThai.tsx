@@ -84,7 +84,7 @@ export function TrangThai({ token, loai, thieu = [], onLuong }: {
               ref={(e) => { if (e) khoi.current.set(s.key, e); else khoi.current.delete(s.key); }}>
               <header>
                 <Chip sac={s.tone as SacChip} cham>{s.label}</Chip>
-                {s.key === "cho_duyet" && (
+                {s.key === d.cho_duyet && (
                   <button type="button" className="qtl__link" onClick={onLuong}>Ai duyệt: xem Luồng duyệt</button>
                 )}
               </header>

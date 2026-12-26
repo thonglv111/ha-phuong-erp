@@ -17,6 +17,7 @@ from ..dang_ky import LoiDuyet
 from ._don_nhan_su import LoaiDonNhanSu, sach
 
 TRANG_THAI_MAY = {
+    "cho_duyet": DEV_CHO_DUYET,
     "states": [{"key": DEV_CHO_DUYET, "label": "Chờ duyệt", "tone": "warning"},
                {"key": DEV_DANG_DUNG, "label": "Đang dùng", "tone": "success"},
                {"key": DEV_TU_CHOI, "label": "Từ chối", "tone": "danger"},

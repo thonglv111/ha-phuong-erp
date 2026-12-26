@@ -6,9 +6,9 @@ import {
   UserCheck, ZoomIn, ZoomOut,
 } from "lucide-react";
 
-import { type ThieuNguoiDuyet,
-  duyetApi, maLoiDuyet, type FlowRow, type PhongChon, type RoleHolders, type Suggestion, type TruongLoai,
-  type TypeFlow,
+import {
+  duyetApi, maLoiDuyet, type FlowRow, type PhongChon, type RoleHolders, type Suggestion, type ThieuNguoiDuyet,
+  type TruongLoai, type TypeFlow,
 } from "../../../api/duyet";
 import { useAuth } from "../../../auth/useAuth";
 import { useChanRoiTrang } from "../../../lib/chanRoiTrang";

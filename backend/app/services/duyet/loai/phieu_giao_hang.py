@@ -159,6 +159,7 @@ class PhieuGiaoHangDuyet(LoaiDuyet):
 
     def trang_thai(self):
         return {
+            "cho_duyet": PGH_CHO_DUYET,
             "states": [{"key": PGH_NHAP, "label": "Nháp", "tone": "neutral"},
                        {"key": PGH_CHO_DUYET, "label": "Chờ duyệt", "tone": "warning"},
                        {"key": "da_gui_kho", "label": "Chờ kho xuất", "tone": "success"},
