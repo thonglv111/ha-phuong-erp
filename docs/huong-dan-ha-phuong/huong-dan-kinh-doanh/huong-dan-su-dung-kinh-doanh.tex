@@ -1162,6 +1162,11 @@ báo giá chỉ ra một đơn. Ở ngăn đơn, dòng \oo{Nguồn} dẫn ngư�
 \duong{Kinh doanh > Đơn hàng thương mại}, bấm \oo{Tạo đơn thương mại} ở đầu màn. Nút chỉ hiện với người có quyền
 thêm ở Đơn hàng thương mại.
 
+\rong[0.85\linewidth]{kd-90-tm-tao-don.png}
+
+Trang tạo đơn khi xuất ngay và có giao hàng: \so{1} cách giao, \so{2} \oo{Địa chỉ giao}, \so{3} nút chính (chữ trên nút
+đổi theo lựa chọn Xuất hàng và Thanh toán).
+
 \begin{itemize}
 \item \oo{Khách hàng}: bắt buộc. Gõ tên, mã hoặc số điện thoại để tìm. Khách mua lẻ không lấy tên thì chọn khách
 \q{Khách lẻ} (người quản trị khai một lần ở màn Khách hàng, phần mềm không tự tạo).
@@ -1173,12 +1178,18 @@ công nợ theo người (chương \ref{tien}).
 \oo{CK} là chiết khấu của dòng, có hai nút ngay trong ô: \oo{\%} gõ phần trăm (được số lẻ, 2,5), \oo{Số} gõ
 số tiền chiết khấu cho cả dòng. Dưới ô hiện số theo cách kia (gõ 5\% thì thấy ra bao nhiêu đồng, gõ số tiền thì
 thấy bằng bao nhiêu phần trăm). Đổi nút thì số đang có được quy sang cách kia. Để trống là không chiết khấu. Tiền
-chiết khấu không được lớn hơn số lượng $\times$ đơn giá của dòng. Gõ \oo{VAT} của dòng. \oo{Thêm mặt hàng} để
-thêm dòng.
+chiết khấu không được lớn hơn số lượng $\times$ đơn giá của dòng. Gõ \oo{VAT} của dòng. Thêm dòng bằng ô
+\q{Gõ mã hoặc tên để thêm hàng} ở cuối bảng.
 \item \oo{Thành tiền} của dòng = số lượng $\times$ đơn giá $\times$ (100 $-$ CK) \%, hoặc số lượng $\times$ đơn
 giá $-$ tiền chiết khấu khi gõ theo \oo{Số}. VAT tính trên thành tiền đã trừ chiết khấu. Ví dụ 2 ram giá 155.000,
 CK 12,5\%, VAT 10\%: thành tiền 271.250, tổng gồm VAT 298.375. Cùng đơn đó gõ CK theo \oo{Số} 38.750 thì ra đúng
 các số trên.
+\item \oo{Địa chỉ giao}: chọn \oo{Xuất ngay} và cách giao là \oo{Giao nội bộ} hoặc \oo{Thuê vận chuyển} thì hiện ô
+này, điền sẵn địa chỉ giao mặc định ở thẻ \oo{Giao hàng} trong hồ sơ khách (mục \ref{khach}), sửa được. Khách chưa lưu địa chỉ thì
+bạn gõ; chưa gõ thì nút chính (ví dụ \oo{Tạo, chốt và xuất hàng}) bị khóa và chân trang ghi \q{Gõ địa chỉ giao}.
+Chọn \oo{Không cần giao} thì không có ô này. Đổi khách thì địa chỉ điền lại theo khách mới, chữ đang gõ cho khách cũ
+bị bỏ; đổi cách giao thì giữ nguyên chữ. Địa chỉ này đi theo sang \oo{Phiếu giao hàng} của đơn, và \oo{Lưu nháp} rồi mở lại
+vẫn còn.
 \item \oo{Tiền cọc}: để trống là không cọc.
 \item \oo{Ghi chú}.
 \end{itemize}
@@ -1205,7 +1216,7 @@ mục đích \q{Mua hàng cho đơn TM\ldots} và mã đơn ở ô chứng từ 
 
 Dưới bảng có \oo{Tổng gồm VAT}. Ở ngăn đơn, tab \oo{Hàng hoá} có cột \oo{CK} (hiện phần
 trăm hoặc số tiền, theo cách đã gõ) và dòng \oo{Chiết khấu đã trừ} (tổng
-tiền chiết khấu các dòng) ngay trên \oo{Cộng trước VAT}. Bấm \oo{Tạo đơn}. Đơn mở ở \oo{Nháp}. Đơn còn nháp thì bấm \oo{Sửa} ở ngăn
+tiền chiết khấu các dòng) ngay trên \oo{Cộng trước VAT}. Chưa muốn chốt thì bấm \oo{Lưu nháp}, đơn mở ở \oo{Nháp}. Đơn còn nháp thì bấm \oo{Sửa} ở ngăn
 đơn: trang \oo{Sửa đơn} mở lại đúng trang tạo đơn, sửa được mặt hàng, khách, xuất hàng, thanh toán, cọc và ghi chú.
 Đổi khách thì người phụ trách đổi theo khách mới. \oo{Lưu nháp} giữ đơn ở nháp và giữ luôn các lựa chọn Xuất
 hàng (xuất ngay hay xuất sau, kho xuất, cách giao, người giao, xe, đơn vị vận chuyển, tiền cước) và Thanh toán
