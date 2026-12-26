@@ -184,7 +184,8 @@ def _phieu_giao(db: Session, ids: Sequence[int]) -> dict[int, ConLai]:
     hang = dung_dich_vu(db).hang_de_giao(don)
     dong = {o: {c["order_line_id"]: c["con_phai_giao"] for c in ds if c["con_phai_giao"] > 0}
             for o, ds in hang.items()}
-    da = {o: {c["order_line_id"]: c["da_giao"] for c in ds} for o, ds in hang.items()}
+    # "Đã làm" của việc này là số đã lên phiếu (đã giao hay còn chờ kho), phần bù của "Còn".
+    da = {o: {c["order_line_id"]: max(c["dat"] - c["con_phai_giao"], 0) for c in ds} for o, ds in hang.items()}
     dvt = {o: {c["order_line_id"]: c["dvt"] for c in ds} for o, ds in hang.items()}
     ra = _theo_dong(ids, dong, da=da, dvt=dvt)
     for o, ds in hang.items():
