@@ -1191,6 +1191,9 @@ export function OrderDrawer({
                 </TheBen>
 
                 {/* Đơn thương mại còn nháp: Xuất hàng + Thanh toán đã chọn lúc Lưu nháp (14/11/2026). */}
+                {laTM && !isDraft && (order.delivery_contact_name || order.delivery_contact_phone || order.delivery_address) && (
+                  <TheBen tieuDe="Giao tới"><NguoiNhanTM order={order} /></TheBen>
+                )}
                 {laTM && isDraft && (() => {
                   const dk = duKienCua(order);
                   const pt = dk?.phuong_thuc;
@@ -1215,6 +1218,7 @@ export function OrderDrawer({
                           )}
                         </>
                       )}
+                      <NguoiNhanTM order={order} />
                     </TheBen>
                   );
                 })()}
@@ -1459,6 +1463,17 @@ function DongBen({ k, v }: { k: string; v: React.ReactNode }) {
   return <div className="dhb__ben-kv"><span>{k}</span><span>{v}</span></div>;
 }
 
+/** Người nhận của đơn thương mại (thẻ "Giao tới" là của đơn sản xuất). Chưa ghi thì không có dòng. */
+function NguoiNhanTM({ order }: { order: OrderDetail }) {
+  return (
+    <>
+      {order.delivery_contact_name && <DongBen k="Người nhận" v={order.delivery_contact_name} />}
+      {order.delivery_contact_phone && <DongBen k="Điện thoại" v={<span className="dhb__mono">{order.delivery_contact_phone}</span>} />}
+      {order.delivery_address && <DongBen k="Địa chỉ giao" v={order.delivery_address} />}
+    </>
+  );
+}
+
 function CancelDialog({ order, onClose, onSaved }: { order: OrderDetail; onClose: () => void; onSaved: (d: OrderDetail) => void }) {
   const { token } = useAuth();
   const isOrdered = order.status === "ordered";
@@ -1696,7 +1711,8 @@ function EditDialog({ order, onCancel, onSaved }: { order: OrderDetail; onCancel
       </Field>
       <Field label="Người nhận">
         <div className="dhb__pick-echo">
-          {[order.delivery_contact_name, order.delivery_contact_phone].filter(Boolean).join(" · ") || "—"}
+          <div>{order.delivery_contact_name || (order.delivery_contact_phone ? null : "—")}</div>
+          {order.delivery_contact_phone && <div>{order.delivery_contact_phone}</div>}
         </div>
       </Field>
       <Field label="Lưu ý sản xuất"><textarea value={productionNote} onChange={(e) => setProductionNote(e.target.value)} placeholder="Dặn tổ in / xưởng (canh màu, cấn bế, gia công…)" className="dhb__input" style={{ minHeight: 56, resize: "vertical" }} /></Field>
