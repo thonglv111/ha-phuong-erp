@@ -81,8 +81,8 @@ export default async ({ page, chup, khoanh, mo }) => {
     await moDon(donCoc);
     await khoanh([
       { loc: thanhChang },
-      { loc: page.locator(".dhb__viec-cau") },
-      { loc: page.getByText("Chờ kế toán thu cọc.", { exact: true }).last(), pad: 6 },
+      { loc: page.locator(".dhb__viec-cau"), ngoai: true },
+      { loc: page.getByText("Chờ kế toán thu cọc.", { exact: true }).last(), pad: 6, ngoai: true },
     ]);
     await cat("kd-32-dh-coc", 590);
   }
