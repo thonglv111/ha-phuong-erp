@@ -84,7 +84,7 @@
 {\tieude\small\color{xamchu} ERP Hà Phương}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn cấu hình hệ thống}\par\vspace{4pt}
 {\small Phòng ban, phân quyền, tài khoản, quy trình duyệt, danh mục dùng chung và danh mục của từng phòng}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 26/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 27/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu này gom mọi việc khai báo ban đầu của phần mềm vào một chỗ. Người làm là quản trị phần mềm và người
@@ -214,7 +214,8 @@ Ma trận quyền không quyết ai duyệt. Ai duyệt từng loại chứng t�
 \subsection{Mở ma trận quyền}\label{phan-quyen-ma-tran}
 
 \begin{boicanh}
-Mỗi phòng tự có danh sách vai của mình. Ví dụ phòng Kinh doanh có vai Trưởng phòng KD và vai NV Sales.
+Mỗi phòng tự có danh sách vai của mình. Bản cài mới chỉ có sẵn vai của Ban giám đốc, vai của các phòng khác do
+quản trị tự tạo. Ví dụ phòng Kinh doanh tạo vai Trưởng phòng KD và vai NV Sales.
 Làm mục này khi phòng mới lập, khi cần thêm vai, hoặc khi muốn mở thêm hay thu bớt quyền
 của một vai. Sửa ma trận là sửa cho mọi người đang giữ vai đó.
 \end{boicanh}
@@ -268,7 +269,7 @@ Phạm vi cho biết người đó thấy dữ liệu của ai: \oo{Của tôi} 
 \end{boicanh}
 
 Ở khối Kinh doanh, khách và phiếu tính giá, báo giá, đơn của khách đó đều tính theo \oo{NV phụ trách} của
-khách. Cấu hình đang dùng ở phòng Kinh Doanh:
+khách. Ví dụ cách đặt cho hai vai của phòng Kinh doanh:
 
 \begin{itemize}
 \item NV Sales để \oo{Của tôi}: chỉ thấy khách mình phụ trách.
@@ -1331,7 +1332,7 @@ của khách. \oo{Tạo đơn hàng} là ô chung với \oo{Thao tác} của dò
 
 \rong[0.7\linewidth]{73-quyen-don-ban.png}
 
-Ảnh trên là vai Trợ lý kinh doanh. Dòng \oo{Đơn hàng sản xuất}: \oo{Thao tác} gồm tạo, sửa, chốt, hủy đơn khi đơn
+Ảnh trên là một vai Trợ lý kinh doanh do công ty tự tạo, bản cài mới chưa có vai này. Dòng \oo{Đơn hàng sản xuất}: \oo{Thao tác} gồm tạo, sửa, chốt, hủy đơn khi đơn
 còn nháp. Đơn đã chốt thì Kinh doanh chỉ xem, ai làm tiếp thì bật thêm ở \so{1}:
 
 \begin{itemize}
@@ -1344,7 +1345,7 @@ trưởng phòng hoặc giám đốc.
 \oo{Hóa đơn bán} của phân hệ Kế toán (mục \ref{ke-toan-quyen-hoa-don}).
 
 \oo{Phiếu giao hàng}: \oo{Xem} mở màn và xem phiếu, \oo{Thao tác} là lập phiếu, xác nhận gửi kho, sửa và hủy phiếu.
-Người lập phiếu là Trợ lý kinh doanh, nên bật \oo{Thao tác} cho vai Trợ lý; sale chỉ để \oo{Xem}. \so{4} \oo{Khách
+Công ty giao việc lập phiếu cho trợ lý kinh doanh thì tạo vai cho họ rồi bật \oo{Thao tác}; vai sale chỉ để \oo{Xem}. \so{4} \oo{Khách
 trả hàng}: ghi số khách trả và gửi đề nghị nhập lại kho. \so{5} \oo{Xem tiền}: xem đơn giá, thành tiền, tạm tính và
 in mẫu có giá; không bật thì chỉ in được mẫu không giá. Phạm vi \oo{Xem} quyết định người đó thấy phiếu nào, làm cho
 mọi sale thì để \oo{Tất cả}. Tài khoản của người xác nhận phiếu phải gắn hồ sơ nhân viên (mục
@@ -1583,11 +1584,12 @@ dòng \oo{Sản xuất tại xưởng}. Ai được làm gì ở màn này do ma
 \end{boicanh}
 
 Màn \duong{Sản xuất > Sản xuất tại xưởng} có dòng \oo{Sản xuất tại xưởng} ở nhóm Sản xuất của ma trận quyền (mở như mục
-\ref{phan-quyen-ma-tran}). Bốn ô chi tiết của dòng này đổi tên theo màn:
+\ref{phan-quyen-ma-tran}). Dòng này có bốn ô: hai công tắc \oo{Xem}, \oo{Thao tác} và hai ô trong chip chi tiết.
+Ở màn này công tắc \oo{Thao tác} là quyền điều hành xưởng.
 
 \so{1} \oo{Xem}: mở màn, xem danh sách lệnh và chi tiết từng lệnh. Không bật ô này thì mục không hiện trên thanh bên.
 
-\so{2} \oo{Điều hành}: Bắt đầu, Tạm dừng, Kết thúc một công đoạn, nhận và trả khuôn, đổi máy. Gán cho quản đốc.
+\so{2} \oo{Thao tác} (điều hành): Bắt đầu, Tạm dừng, Kết thúc một công đoạn, nhận và trả khuôn, đổi máy. Gán cho quản đốc.
 
 \so{3} \oo{Ghi sản lượng}: nhập số làm được theo từng ngày từ phiếu giấy của xưởng và chuyển sang bước sau; ở công đoạn
 cuối thì gửi thành phẩm nhập kho. Gán cho kế toán nhập liệu. Chưa ai có ô này thì không ai gửi được thành phẩm sang
@@ -1595,7 +1597,7 @@ kho: đơn bán đứng mãi ở dòng \q{Chờ gửi nhập kho}, kho không c�
 thấy ô nhập số lượng nghĩa là vai của tài khoản chưa bật ô này: bấm chip \oo{chi tiết} của dòng để mở ra và bật.
 
 \so{4} \oo{Xin vật tư}: xin cấp, xin bổ sung, nhập lại, trả kho cho một công đoạn. Xin kho xuất khuôn và trả khuôn về kho
-cũng cần ô này cùng với \oo{Điều hành}. Gán cho quản đốc.
+cũng cần ô này cùng với \oo{Thao tác}. Gán cho quản đốc.
 
 Quản đốc và kế toán nhập liệu cùng dùng một màn nhưng chỉ thấy các nút của ô mình có: quản đốc thấy Bắt đầu, Tạm dừng,
 Kết thúc, Yêu cầu cấp vật tư; kế toán thấy Ghi sản lượng và Gửi nhập kho. Người nhận thông báo bàn giao giữa hai công đoạn là mọi tài khoản
