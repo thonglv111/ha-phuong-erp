@@ -17,7 +17,7 @@ import { ApiError, api, type KyXem, type SoChiTietCongNo, type SoChiTietDong } f
 import { useAuth } from "../../../auth/useAuth";
 import { PrintSheet } from "../../../components/PrintSheet";
 import { LOAI_KY, homNayVN, loiKhoang, tinhKy, type LoaiKy } from "../../../utils/ky";
-import { ngay, vietSo } from "./dinhDang";
+import { khoangNgay, ngay, vietSo } from "./dinhDang";
 
 export type BenCongNo = "receivables" | "payables";
 
@@ -285,10 +285,10 @@ export function TabSaoKe({
     <>
       <div className="kt-hang-loc">
         <select className="kt-sk__chon" aria-label="Kỳ sao kê" value={chon} onChange={(e) => setChon(e.target.value as ChonKy)}>
-          <option value="trang">{`Kỳ đang xem ${ngay(kyTrang.tu)} đến ${ngay(kyTrang.den)}`}</option>
+          <option value="trang">{`Đang xem ${khoangNgay(kyTrang.tu, kyTrang.den)}`}</option>
           {LOAI_KY.map(([l, t]) => (
             <option key={l} value={l}>
-              {l === "tuy" ? "Tuỳ chọn…" : `${t} ${ngay(tinhKy(l, homNay).tu)} đến ${ngay(tinhKy(l, homNay).den)}`}
+              {l === "tuy" ? "Tuỳ chọn…" : `${t} ${khoangNgay(tinhKy(l, homNay).tu, tinhKy(l, homNay).den)}`}
             </option>
           ))}
         </select>

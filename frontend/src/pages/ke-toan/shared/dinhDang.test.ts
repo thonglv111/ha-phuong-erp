@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { doiSo, ngay, tien, trieu } from "./dinhDang";
+import { khoangNgay, doiSo, ngay, tien, trieu } from "./dinhDang";
 
 describe("dinhDang", () => {
   it("tiền có dấu chấm và chữ đ, rỗng thành gạch", () => {
@@ -39,5 +39,14 @@ describe("dinhDang", () => {
     // Làm tròn ra 0% thì là "bằng" — khớp `soCungKy` của Thống kê khách hàng.
     expect(doiSo(1001, 1000)).toEqual({ huong: "bang", phanTram: 0 });
     expect(doiSo(999, 1000)).toEqual({ huong: "bang", phanTram: 0 });
+  });
+});
+
+describe("khoangNgay — chữ kỳ trong ô chọn của Sao kê (phải vừa màn 390px)", () => {
+  it("cùng năm thì chỉ ghi năm ở cuối", () => {
+    expect(khoangNgay("2026-12-01", "2026-12-31")).toBe("01/12 đến 31/12/2026");
+  });
+  it("khác năm thì ghi đủ hai đầu", () => {
+    expect(khoangNgay("2025-10-01", "2026-03-31")).toBe("01/10/2025 đến 31/03/2026");
   });
 });
