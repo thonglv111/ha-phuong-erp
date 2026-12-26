@@ -1,6 +1,7 @@
 // Bảng bên phải của một nút: bước duyệt, điều kiện hay song song. Theo `flow/panel.tsx` của qt-mold.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Copy, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
+
+import type { ThieuNguoiDuyet } from "../../../api/duyet";import { ArrowDown, ArrowUp, Copy, MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 
 import type { PhongChon, RoleHolders, TruongLoai } from "../../../api/duyet";
 import { ChonNgay } from "../../../components/ChonNgay";
@@ -41,6 +42,7 @@ export interface BangProps {
   /** Id nút, hoặc `nút:nhánh` khi bấm vào tên nhánh. */
   chon: string;
   issues: readonly FlowIssue[];
+  thieu?: readonly ThieuNguoiDuyet[];
   nc: NguCanh;
   moTa: MoTa;
   tab: TabBang;
@@ -95,7 +97,9 @@ export function BangCauHinh(p: BangProps) {
   const [menu, setMenu] = useState<{ neo: HTMLElement; con: boolean } | null>(null);
   useEffect(() => setMenu(null), [p.chon]);
   if (!node || (node.kind !== "step" && node.kind !== "condition" && node.kind !== "parallel")) return null;
-  const loi = loiTai(p.issues, node.id);
+  const nhac = p.thieu?.find((x) => x.node === node.id);
+  // Câu nhắc của máy chủ nói rõ hơn lưu ý "vai chưa có người" nên thay chỗ nó.
+  const loi = loiTai(p.issues, node.id).filter((i) => !(nhac && i.code === "roleEmpty"));
   const tieuDe = node.kind === "step" ? node.title || `Bước ${soBuoc(p.graph).get(node.id) ?? ""}` : p.moTa.re(node).title;
   const loaiNut = node.kind === "step" ? "Bước duyệt" : node.kind === "condition" ? "Điều kiện" : "Song song";
   return (
@@ -147,6 +151,7 @@ export function BangCauHinh(p: BangProps) {
           {loiDauBang(loi).map((i, o) => <li key={o} className={i.level === "error" ? "is-loi" : "is-luu-y"}>{p.moTa.cauLoi(i)}</li>)}
         </ul>
       )}
+      {nhac && <p className={`qtl__nhac${nhac.skip ? " is-bo-qua" : ""}`}>{nhac.message}</p>}
       {node.kind === "step" ? <BangBuoc {...p} node={node} />
         : node.kind === "condition" ? <BangDieuKien {...p} node={node} nhanhChon={nhanh} />
           : <BangSongSong {...p} node={node} />}

@@ -3,12 +3,14 @@
 // thái nên cột phải chỉ có chip, người duyệt và các bước đi tiếp. Sơ đồ vẽ bằng SVG, không thư viện.
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { duyetApi, type TrangThaiLoai } from "../../../api/duyet";
+import { duyetApi, type ThieuNguoiDuyet, type TrangThaiLoai } from "../../../api/duyet";
 import { EmptyState } from "../../../components/EmptyState";
 import { Chip, useTai, type SacChip } from "../chung";
 import { CAO, RONG, thanhNet, xepTrangThai } from "./xepTrangThai";
 
-export function TrangThai({ token, loai, onLuong }: { token: string; loai: string; onLuong: () => void }) {
+export function TrangThai({ token, loai, thieu = [], onLuong }: {
+  token: string; loai: string; thieu?: readonly ThieuNguoiDuyet[]; onLuong: () => void;
+}) {
   const tai = useTai<TrangThaiLoai>(`trang-thai:${loai}`, () => duyetApi.states(token, loai));
   const [sang, setSang] = useState<string | null>(null);
   const khoi = useRef(new Map<string, HTMLElement>());
@@ -72,6 +74,9 @@ export function TrangThai({ token, loai, onLuong }: { token: string; loai: strin
       </section>
       <section className="qtl__tt-cot" aria-label="Theo trạng thái">
         <h2>Theo trạng thái</h2>
+        {thieu.map((n) => (
+          <p key={n.node} className={`qtl__nhac${n.skip ? " is-bo-qua" : ""}`}>{`Bước ${n.title}: ${n.message}`}</p>
+        ))}
         {d.states.map((s) => {
           const tiep = d.moves.filter((m) => m.from === s.key);
           return (

@@ -136,6 +136,10 @@ button.qtl__tu-choi:hover { text-decoration: underline; }
 .qtl__ds-loi { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .qtl__ds-loi .is-loi, .qtl__ds-loi.is-loi, .qtl__luu .is-loi { color: var(--tt-do-fg); }
 .qtl__ds-loi .is-luu-y { color: var(--tt-vang-fg); }
+/* Bước đang không ra người duyệt: nhắc màu lưu ý; bước đặt bỏ qua thì chữ thường. */
+.qtl__nhac { margin: 0; font-size: 12px; line-height: 16px; color: var(--tt-vang-fg); overflow-wrap: anywhere; }
+.qtl__nhac.is-bo-qua { color: var(--ash-2); }
+.qtl__tt-cot > .qtl__nhac { padding: 10px 16px 0; font-size: 13px; }
 .qtl__truong { display: grid; gap: 4px; font-size: 13px; color: var(--ash-2); }
 .qtl__truong > :not(span) { color: var(--ink); }
 .qtl__bang .input, .qtl__bang .sel__trigger { width: 100%; min-width: 0; }
@@ -338,7 +342,7 @@ li.is-doi { color: var(--tt-vang-fg); }
 
 /* Điện thoại: sơ đồ là danh sách dọc; nhánh thụt 16px có vạch dọc; mọi chỗ bấm từ 44px. */
 .qtl__ds { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; padding: 12px; }
-.qtl__ds .qtl__the { position: static; width: 100%; height: auto; min-height: 48px; }
+.qtl__ds .qtl__the { position: static; flex-shrink: 0; width: 100%; height: auto; min-height: 48px; }
 .qtl__ds .qtl__ten { font-size: 15px; }
 .qtl__ds .qtl__ai, .qtl__ds .qtl__tu-choi { font-size: 13px; }
 .shell__content .qtd .qtl__ds button.qtl__tu-choi { min-height: 44px; }

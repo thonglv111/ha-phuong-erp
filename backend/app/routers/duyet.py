@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import CurrentUser, require_permission
 from ..models.user import User
-from ..services.duyet import cau_hinh, chua_mo, duong_di, luot_chay, may
+from ..services.duyet import cau_hinh, chua_mo, duong_di, luot_chay, may, nhac_thieu
 from ..services.duyet.dang_ky import LoiDuyet
 
 MODULE = "quy_trinh_duyet"
@@ -167,6 +167,12 @@ def nhat_ky(type: str, db: Db, _u: Doc, cursor: str | None = None, limit: int = 
 def thu(type: str, than: Thu, db: Db, user: Doc):
     return cau_hinh.thu(db, type, user, dinh_nghia=than.definition, gia_tri=than.values or {},
                         ban_ghi_id=than.documentId, tu_choi_o=than.rejectAt)
+
+
+@router.post("/types/{type}/vacancies")
+def thieu_nguoi_duyet(type: str, than: Thu, db: Db, _u: Doc):
+    """Bước đang không ra người duyệt, tính trên sơ đồ đang sửa (chưa cần lưu)."""
+    return nhac_thieu.thieu_nguoi(db, type, than.definition)
 
 
 @router.get("/suggestions")

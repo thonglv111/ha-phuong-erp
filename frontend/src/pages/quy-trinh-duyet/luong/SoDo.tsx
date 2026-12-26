@@ -1,6 +1,7 @@
 // Sơ đồ luồng: thẻ HTML đặt tuyệt đối trên một lớp SVG vẽ đường, vị trí lấy từ `layoutFlow`. Không thư
 // viện đồ thị. Chuyển từ `flow/canvas.tsx` của qt-mold.
 import { Fragment, useMemo, useRef, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import type { ThieuNguoiDuyet } from "../../../api/duyet";
 import { AlertCircle, ArrowRight, CheckCircle2, GitBranch, Plus, Send, Split, UserCheck, XCircle } from "lucide-react";
 
 import {
@@ -15,6 +16,8 @@ import { loiTai, nhanhTrong, soBuoc } from "./sua";
 export interface SoDoProps {
   graph: FlowGraph;
   issues: readonly FlowIssue[];
+  /** Bước đang không ra người duyệt. */
+  thieu?: readonly ThieuNguoiDuyet[];
   moTa: MoTa;
   chon: string | null;
   sua: ReadonlySet<string>;
@@ -129,21 +132,23 @@ function useHep(): boolean {
 
 export function SoDo(props: SoDoProps) {
   const hep = useHep();
-  const { graph, moTa, zoom, issues, tinhTrang } = props;
+  const { graph, moTa, zoom, issues, tinhTrang, thieu } = props;
   const byId = useMemo(() => indexNodes(graph), [graph]);
   const so = useMemo(() => soBuoc(graph), [graph]);
   // Lỗi chặn lưu thay chỗ dòng "ai duyệt", nên thẻ được đo theo đúng chữ đó.
   const the = useMemo(() => {
-    const ra = new Map<string, { title: string; who: string; reject: string; loi: boolean }>();
+    const ra = new Map<string, { title: string; who: string; reject: string; loi: boolean; nhac?: string; boQua?: boolean }>();
     for (const node of graph.nodes) {
       if (node.kind !== "step") continue;
       const chu = moTa.buoc(node, so.get(node.id) ?? 0);
       const loi = loiTai(issues, node.id).find((i) => i.level === "error");
       const tt = tinhTrang?.get(node.id);
-      ra.set(node.id, loi ? { ...chu, who: moTa.cauLoi(loi), loi: true } : { ...chu, who: tt?.chu ?? chu.who, loi: false });
+      const n = thieu?.find((x) => x.node === node.id);
+      ra.set(node.id, loi ? { ...chu, who: moTa.cauLoi(loi), loi: true }
+        : { ...chu, who: tt?.chu ?? chu.who, loi: false, nhac: n?.message, boQua: n?.skip });
     }
     return ra;
-  }, [graph, moTa, so, issues, tinhTrang]);
+  }, [graph, moTa, so, issues, tinhTrang, thieu]);
   const layout = useMemo(() => layoutFlow(graph, {
     nodeWidth: CO.rong, stepHeight: CO.buoc, forkHeight: CO.re, forkGap: CO.hoRe,
     joinGap: CO.ho, gapY: CO.ho, gapX: 32, labelHeight: CO.nhan,
@@ -232,6 +237,7 @@ export function SoDo(props: SoDoProps) {
             {chu.loi && <AlertCircle size={14} aria-hidden="true" />}<span title={chu.who}>{chu.who}</span>
           </span>
         )}
+        {chu.nhac && <span className={`qtl__nhac${chu.boQua ? " is-bo-qua" : ""}`}>{chu.nhac}</span>}
         {props.chiXem || !props.onTuChoi ? <span className="qtl__tu-choi">{chu.reject}</span> : (
           <button type="button" className="qtl__tu-choi"
             onClick={(e) => { e.stopPropagation(); props.onTuChoi?.(id, e.currentTarget); }}
