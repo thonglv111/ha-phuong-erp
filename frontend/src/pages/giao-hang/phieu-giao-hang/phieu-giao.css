@@ -107,6 +107,8 @@
 .pgh-o { width: 100%; min-width: 0; min-height: 34px; padding: 6px 8px; border: 1px solid var(--rule-soft); border-radius: 8px;
   background: var(--canvas); color: var(--ink); font: inherit; }
 textarea.pgh-o { resize: vertical; }
+/* Ô chọn: mũi tên nét như các mục xổ khác, không dùng mũi tên của trình duyệt. */
+select.pgh-o { appearance: none; padding-right: 28px; background: var(--canvas) no-repeat right 10px center / 12px 8px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%236b7280' stroke-width='1.6'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E"); }
 .pgh-o.is-sai { border-color: var(--danger, #dc2626); }
 .pgh-o--so { width: 96px; text-align: right; font-variant-numeric: tabular-nums; }
 .pgh-nhap-ds { gap: 8px; }
@@ -215,7 +217,7 @@ textarea.pgh-o { resize: vertical; }
 .pgh-so .pgh-c-lo { width: 124px; }
 .pgh-so .pgh-c-ngay { width: 100px; }
 .pgh-so .pgh-c-sl { width: 68px; }
-.pgh-so .pgh-c-dvt { width: 48px; }
+.pgh-so .pgh-c-dvt { width: 68px; }
 
 /* Bốn tab của ngăn phải vừa bề ngang điện thoại, không để mép cắt mất số đếm của Nhật ký. */
 @media (max-width: 639px) { .pgh-ngan__than .pgh-phai .kt-ngan__tab.kt-ngan__tab { gap: 8px; } }
