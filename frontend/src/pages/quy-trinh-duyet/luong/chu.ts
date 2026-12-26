@@ -1,3 +1,4 @@
+import type { SacChip } from "../chung";
 // Cách sơ đồ nói bằng lời: chữ trên thẻ, tên nhánh, câu của từng lỗi. Không để lộ mã hay tên trường.
 import { haChuDau } from "../../../components/duyet/duongDi";
 import type { RoleHolders, TruongLoai } from "../../../api/duyet";
@@ -287,3 +288,7 @@ export function taoMoTa(
     },
   };
 }
+
+/** Máy chủ gọi tông theo nghĩa (success, warning, danger), chip của màn gọi theo màu. */
+const SAC_TONG: Record<string, SacChip> = { success: "la", warning: "vang", danger: "do" };
+export const sacTrangThai = (tone: string): SacChip => SAC_TONG[tone] ?? "xam";

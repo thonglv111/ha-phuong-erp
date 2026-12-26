@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TruongLoai } from "../../../api/duyet";
-import { giaiThichCachDuyet, taoMoTa } from "./chu";
+import { giaiThichCachDuyet, sacTrangThai, taoMoTa } from "./chu";
 
 describe("giaiThichCachDuyet", () => {
   it("nói đúng luật kết thúc của từng cách duyệt", () => {
@@ -26,5 +26,11 @@ describe("Tên khối rẽ nhánh theo mốc", () => {
 
   it("từ đầu là chữ viết tắt thì không hạ", () => {
     expect(xet("VAT của đơn")).toBe("Xét VAT của đơn");
+  });
+});
+
+describe("màu trạng thái chứng từ", () => {
+  it("đổi tên tông của máy chủ sang màu chip của màn", () => {
+    expect(["neutral", "warning", "success", "danger", "la-hoac"].map(sacTrangThai)).toEqual(["xam", "vang", "la", "do", "xam"]);
   });
 });
