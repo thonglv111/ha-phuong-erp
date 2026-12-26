@@ -846,6 +846,9 @@ function ThongBaoBaoGia({ d, coLuot, coTheTaoBanMoi, busy, onTaoBanMoi, onRutVeN
 }
 
 
+// Báo giá còn đang chạy mới cần đếm hạn; đã đồng ý, lên đơn, từ chối, huỷ, hết hiệu lực thì chỉ hiện ngày.
+const TT_CON_CHAY = new Set(["draft", "pending_approval", "approved", "sent"]);
+
 /** Đếm từ hôm nay (ngày ở Việt Nam) tới ngày hạn đang chọn. */
 function NhanConHan({ han }: { han: string }) {
   const con = soNgay(homNayVN(), han.slice(0, 10));
@@ -1913,7 +1916,7 @@ export function QuotationDetailView({
                           {validUntilEdit ? fmtDate(validUntilEdit) : "Cho đến khi có thông báo mới"}
                         </span>
                       )}
-                      {validUntilEdit && <NhanConHan han={validUntilEdit} />}
+                      {validUntilEdit && d && TT_CON_CHAY.has(d.status) && <NhanConHan han={validUntilEdit} />}
                     </div>
                   </div>
                 </div>

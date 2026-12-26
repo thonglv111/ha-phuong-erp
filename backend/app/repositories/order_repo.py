@@ -18,7 +18,7 @@ from ..models.customer import Customer
 from ..models.giao_hang_hp import PhuongThucGiaoHp
 from ..models.phieu_giao_hang import PGH_DA_GUI_KHO, PhieuGiaoHang, PhieuGiaoHangDong
 from ..models.order import (
-    SOURCE_BAO_GIA, SOURCE_THUONG_MAI, STATUS_CANCELLED, STATUS_DRAFT, STATUS_ORDERED, Order, OrderLine,
+    SOURCE_BAO_GIA, SOURCE_THUONG_MAI, STATUS_CANCELLED, STATUS_DRAFT, STATUS_ORDERED, Order, OrderAttachment, OrderLine,
 )
 from ..models.quotation import Quote
 from ..models.role import SCOPE_ALL, SCOPE_DEPARTMENT, SCOPE_OWN
@@ -280,6 +280,9 @@ class OrderRepository:
             dept_sales = select(User.id).where(User.department_id.in_(dept_ids))
             return chu.in_(dept_sales)
         raise ValueError(f"Unknown scope: {scope!r}")
+
+    def don_co_tep(self, url: str) -> set[int]:
+        return set(self.db.scalars(select(OrderAttachment.order_id).where(OrderAttachment.file_url == url)))
 
     def can_access(self, *, order: Order, scope: str, actor) -> bool:
         """Whether `actor` may see this one order under `scope` (detail/edit guard)."""

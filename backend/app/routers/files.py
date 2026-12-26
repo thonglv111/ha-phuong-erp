@@ -24,10 +24,18 @@ from sqlalchemy.orm import Session
 from .. import phan_he
 from ..db import get_db
 from ..deps import FileUser, get_authorization_service
-from ..models.role import SCOPE_ALL
+from ..models.role import SCOPE_ALL, SCOPE_OWN
+from ..repositories.customer_repo import CustomerRepository
+from ..repositories.delivery_repo import DeliveryRepository
 from ..repositories.employee_repo import EmployeeRepository
+from ..repositories.order_repo import OrderRepository
+from ..repositories.quotation_repo import QuotationRepository
+from ..repositories.rbac_repo import DepartmentRepository
+from ..repositories.user_repo import UserRepository
 from ..services import anh_cham_cong, anh_nho
-from ..services.quyen_loai_chung_tu import module_cua_bao_gia_id, module_cua_don_id
+from ..services.delivery_service import DeliveryError, DeliveryService
+from ..services.quyen_loai_chung_tu import (module_cua_bao_gia, module_cua_bao_gia_id, module_cua_don,
+                                            module_cua_don_id)
 from ..services.quyen_to import VIEC_XEM, quyen_to_cua
 from ..services.rbac_service import AuthorizationService
 from ..config import settings
@@ -119,6 +127,57 @@ def _ho_so_trong_pham_vi(db: Session, authz: AuthorizationService, doan: list[st
     return ho_so is not None and repo.can_access(employee=ho_so, scope=pham_vi, actor=user)
 
 
+def _ban_ghi_trong_pham_vi(db: Session, authz: AuthorizationService, doan: list[str], key: str, user) -> bool:
+    """Tệp của khách hàng, báo giá, đơn bán, chuyến giao: phải mở được CHÍNH bản ghi, cùng luật với route chi
+    tiết của nó. Bản ghi tra theo đường dẫn đã lưu (một ảnh có thể được nhiều báo giá dùng), không còn dòng
+    nào trỏ tới thì theo mã trên địa chỉ tệp."""
+    thu_muc = doan[0]
+    if thu_muc not in ("crm", "bao-gia", "don-hang", "giao-hang"):
+        return True
+    url = url_from_key(key)
+    ma = {int(doan[1])} if len(doan) > 2 and doan[1].isascii() and doan[1].isdigit() else set()
+
+    if thu_muc == "crm":
+        repo = CustomerRepository(db)
+        pham_vi = authz.scope_for(user, "khach_hang") or SCOPE_OWN
+        rows = (repo.get_by_id(i) for i in repo.khach_co_tep(url) or ma)
+        return pham_vi == SCOPE_ALL or any(
+            r is not None and repo.can_access(customer=r, scope=pham_vi, actor=user) for r in rows)
+
+    if thu_muc == "giao-hang":
+        chuyen = DeliveryRepository(db)
+        svc = DeliveryService(chuyen, OrderRepository(db), EmployeeRepository(db), UserRepository(db),
+                              DepartmentRepository(db))
+        pham_vi = authz.scope_for(user, "giao_hang") or SCOPE_OWN
+        if pham_vi == SCOPE_ALL:
+            return True
+        for i in chuyen.chuyen_co_tep(url) or ma:
+            try:
+                svc.dinh_kem_cua_trip(i, actor=user, scope=pham_vi)
+                return True
+            except DeliveryError:
+                continue
+        return False
+
+    don = thu_muc == "don-hang"
+    repo = OrderRepository(db) if don else QuotationRepository(db)
+    ids = (repo.don_co_tep(url) if don else repo.bao_gia_co_tep(url)) or ma
+    con = [r for r in (repo.get_by_id(i) for i in ids) if r is not None]
+    if not con:
+        # Bản ghi đã xoá: chỉ người xem được mọi bản ghi mới mở được tệp còn sót.
+        mod = (module_cua_don_id if don else module_cua_bao_gia_id)(db, next(iter(ma), 0))
+        return authz.scope_for(user, mod) == SCOPE_ALL
+    for r in con:
+        mod = module_cua_don(r) if don else module_cua_bao_gia(r)
+        if not authz.can(user, mod, "read"):
+            continue
+        pham_vi = authz.scope_for(user, mod) or SCOPE_OWN
+        if pham_vi == SCOPE_ALL or repo.can_access(
+                scope=pham_vi, actor=user, **{"order" if don else "quote": r}):
+            return True
+    return False
+
+
 def _xem_ban_to(db: Session, thu_muc: str, user) -> bool:
     """Ảnh của Bàn tổ (`san-xuat/…`, ảnh lỗi KCS) còn mở cho người XEM được một tổ theo dòng quyền
     theo tổ (mg 0302) — thợ/tổ trưởng không nhất thiết có ô tĩnh `san_xuat`. Người có Xem ở dòng
@@ -200,6 +259,8 @@ def download_file(
     duoc = not khoa or any(authz.can(user, m, "read") for m in khoa)
     if duoc and doan[0] == "hr":
         duoc = _ho_so_trong_pham_vi(db, authz, doan, user)
+    elif duoc:
+        duoc = _ban_ghi_trong_pham_vi(db, authz, doan, key, user)
     if not duoc and not (
             _xem_ban_to(db, doan[0], user) or _tep_ho_so_cua_toi(db, key, user)):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Bạn không có quyền xem tệp này")
