@@ -6,10 +6,10 @@
 }
 .pv__bao--loi { background: var(--tt-do-bg); color: var(--tt-do-fg); }
 /* Độ rộng đặt theo lớp: cột ẩn hiện được, đếm thứ tự thì lệch. */
-.pv .pv__bang th.pv__c-viec { width: 22%; }
+.pv .pv__bang th.pv__c-viec { width: 30%; }
 .pv .pv__bang th.pv__c-bat { width: 8%; }
 .pv .pv__bang th.pv__c-han { width: 10%; }
-.pv .pv__bang th.pv__c-vai, .pv .pv__bang th.pv__c-nguoi { width: 20%; }
+.pv .pv__bang th.pv__c-vai, .pv .pv__bang th.pv__c-nguoi { width: 18%; }
 .pv .pv__bang th, .pv .pv__bang td { padding-left: var(--sp-2); padding-right: var(--sp-2); }
 .pv .pv__bang .pv__gio { padding-left: var(--sp-2); padding-right: 4px; }
 .pv .pv__bang th { white-space: normal; }

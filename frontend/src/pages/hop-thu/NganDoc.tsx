@@ -95,7 +95,7 @@ export function NganViec({
               ) : (
                 <span className="ht-doc__ma ht-doc__ma--chu">{viec.number}</span>
               ))}
-            {tom.party && <span className="ht-doc__doitac">{tom.party}</span>}
+            {tom.party && tom.party !== viec.submitter?.name && <span className="ht-doc__doitac">{tom.party}</span>}
           </div>
           {dong.amount !== null && <p className="ht-doc__tien">{money(dong.amount)}</p>}
         </div>
@@ -119,7 +119,7 @@ export function NganViec({
             <dd>{viec.comment}</dd>
           </dl>
         )}
-        <TomTatChungTu tom={tom} />
+        <TomTatChungTu tom={tom} daNoi={[viec.typeTitle, dong.amount === null ? null : money(dong.amount)]} />
       </div>
       <ThanhQuyet
         token={token}

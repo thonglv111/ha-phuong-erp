@@ -12,6 +12,7 @@ import { Chip, useTai, type SacChip } from "./chung";
 import { taoMoTa, type TenGoi } from "./luong/chu";
 import { gomNhanh, NHANH_KHAC, taiTenDanhMuc } from "./luong/duongChay";
 import { SoDo } from "./luong/SoDo";
+import { money } from "../../utils/format";
 import { daCho, lucGui, trangLuot, VI_KET } from "./LuotChay";
 import "./luong/luong.css";
 import "../ke-toan/ke-toan.css";
@@ -52,7 +53,7 @@ function tinhTrangBuoc(d: RunDetail) {
       const mo = b.people.filter((p) => p.status === "pending" || p.status === "queued");
       ra.set(b.node, ket
         ? { chu: `Kẹt ${daCho(ket.since ?? d.run.waitingSince)}: ${KET_GON[ket.code]}`, loai: "ket" }
-        : { chu: `Đang chờ ${ten(mo) || "người duyệt"}, ${daCho(mo[0]?.createdAt ?? d.run.waitingSince)}`, loai: "cho" });
+        : { chu: `Đang chờ ${ten(mo) || "người duyệt"} đã ${daCho(mo[0]?.createdAt ?? d.run.waitingSince)}`, loai: "cho" });
     } else {
       ra.set(b.node, b.status === "skipped" ? { chu: "Bỏ qua", loai: "chua" } : { chu: "Chưa tới", loai: "chua" });
     }
@@ -133,7 +134,7 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai }: {
               <dl className="qtd__dl">
                 <div><dt>Loại</dt><dd>{run.typeTitle ?? du.run.flow.title}</dd></div>
                 <div><dt>Người lập</dt><dd>{run.submitter.name ?? "Người đã nghỉ"}</dd></div>
-                {tien && <div><dt>{tien.title}</dt><dd>{Number(tien.value).toLocaleString("vi-VN")}</dd></div>}
+                {tien && <div><dt>{tien.title}</dt><dd>{money(Number(tien.value))}</dd></div>}
                 <div><dt>Gửi lúc</dt><dd>{lucGui(run.submittedAt)}</dd></div>
               </dl>
               {run.stuck ? (
@@ -144,10 +145,9 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai }: {
                       onClick={() => onMoLoai(run.type, du.run.levels[run.stuck!.level]?.node ?? undefined)}>Sửa bước này</button>
                   )}
                 </div>
-              ) : run.status === "running" && dung ? (
+              ) : run.status === "running" && dung && !graph ? (
                 <p className="qtd__mo">
                   Đang chờ ở bước {dung.title} được {daCho(run.waitingSince ?? run.submittedAt)}.
-                  {run.active.length > 1 ? ` Còn ${run.active.length - 1} bước chạy song song.` : ""}
                 </p>
               ) : run.endedAt ? <p className="qtd__mo">{trang!.ten} lúc {lucGui(run.endedAt)}.</p> : null}
 
@@ -168,8 +168,9 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai }: {
                           <span className="qtd__buoc-dau"><span>{b.title}</span><Chip sac={t.sac}>{t.ten}</Chip></span>
                           {b.people.map((p, i) => (
                             <span key={i} className="qtd__mo">
-                              {p.name ?? "Người đã nghỉ"} {b.status === "waiting" ? "sẽ duyệt" : TRANG_NGUOI[p.status] ?? p.status}
-                              {p.delegatedFrom ? `, duyệt thay ${p.delegatedFrom}` : ""}
+                              {p.name ?? "Người đã nghỉ"}
+                              {b.status === "waiting" ? " sẽ duyệt" : b.status === "active" && p.status === "pending" ? "" : ` ${TRANG_NGUOI[p.status] ?? p.status}`}
+                              {p.delegatedFrom ? ` duyệt thay ${p.delegatedFrom}` : ""}
                             </span>
                           ))}
                           {b.status === "skipped" && <span className="qtd__mo">Không tìm ra người duyệt</span>}

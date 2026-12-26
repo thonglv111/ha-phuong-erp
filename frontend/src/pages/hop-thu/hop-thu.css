@@ -253,3 +253,6 @@ body:has(.ht) .apx-toastwrap { top: auto !important; bottom: 16px !important; ri
 @media (max-width: 768px) {
   body:has(.ht) .apx-toastwrap { bottom: 200px !important; right: 12px !important; left: 12px !important; }
 }
+
+/* Ô tick cùng màu với phần còn lại của Hộp thư, kể cả hộp Ủy quyền. */
+.ht input[type="checkbox"], .ht-uq input[type="checkbox"] { accent-color: var(--rust); }
