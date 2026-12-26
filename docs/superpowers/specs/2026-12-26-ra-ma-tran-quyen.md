@@ -620,3 +620,38 @@ Chưa kiểm: chưa bấm Duyệt hay Từ chối; ở mỗi mục chỉ bấm m
 ### Quản trị cân nhắc khi cài mới
 
 - Thủ kho mẫu có toàn quyền ba danh mục kho nên thấy và sửa được đơn giá. Không muốn thì tắt Thao tác của Giấy, Vật tư khác ở vai Thủ kho.
+
+## Hà Phương
+
+Rà trên mã đã commit `f4fe9bc3` của Hà Phương (26/12), máy thử SQLite dựng riêng, đúng bộ phân hệ bật tắt trong `docker-compose.yml`.
+
+### Ô quyền, máy chủ và nút
+
+Đối chiếu ma trận đang hiện với chỗ gác ở máy chủ, chỉ phân hệ đang bật. Các ô riêng của Hà Phương (Báo giá thương mại, Đơn hàng thương mại, Phiếu giao hàng, Xe giao hàng, Hàng thương mại, Sản xuất tại xưởng, chuyển kho hai bước, lọc theo liên hệ) đều có chỗ gác, nút ở giao diện hỏi cùng ô.
+
+| Chỗ lệch | Chi tiết | Xử lý |
+|---|---|---|
+| `POST /api/giao-hang-hp/xuat-hang` gác bằng `don_hang_ban:request` | Ma trận đã ẩn ô đó, giao diện không còn gọi đường này. Trên bản cài mới chỉ Giám đốc giữ ô | Chưa sửa: route giao hàng đang người khác giữ. Nên gỡ cả đường |
+| Ghi chú ô "Tiếp nhận yêu cầu, lập phiếu" của Yêu cầu nhập xuất | Vẫn ghi chuyển kho là cộng ngay, không có bước kho nhận; nhắc ô ở "Đơn hàng bán". Hà Phương chuyển hai bước, có người quản lý kho, ô nằm ở Đơn hàng thương mại | Đã sửa ở Hà Phương, commit `e14f463b` |
+
+### Số tiền
+
+Gọi thật bằng tài khoản dò: có Xem mọi dòng trừ Phiếu chi, Phiếu thu, hai Công nợ, hai Hóa đơn, hai Báo cáo thu chi và công nợ, Tài khoản ngân hàng, Lương; không ô chi tiết nào. Quét các đường đọc (GET), so với tài khoản quản trị trên cùng dữ liệu có đơn thương mại, phiếu giao có cước, nhập kho có giá và một lượt chuyển kho.
+
+| Đường | Người không có ô xem tiền |
+|---|---|
+| Phiếu giao hàng: danh sách, chi tiết, bản in, sổ kho, nhật ký, file Excel | không thấy tiền |
+| Cách giao của đơn, lần giao mới nhất | không thấy cước |
+| Cước chờ chi | 403 |
+| Kho: phiếu, yêu cầu, báo cáo dòng và nhập xuất tồn, file Excel phiếu nhập | không thấy giá vốn |
+| Kho: xuất Excel hàng tồn của một kho | 403 |
+| Danh mục Hàng thương mại | không thấy giá bán |
+| Báo giá thương mại | không thấy lãi; giá bán thì thấy |
+| Công nợ phải thu lọc theo liên hệ | 403 |
+
+Vẫn thấy tiền chỉ với ô Xem, đúng thiết kế chung với Sao Việt Nhật (không có ô xem tiền riêng): đơn hàng và báo giá (giá bán, cọc đã thu), danh sách hóa đơn bán của một đơn, Khách hàng (doanh số, công nợ), Báo cáo kinh doanh, Mua hàng, bảng giá nhà cung cấp, tổng giá vốn ở phiếu tính giá.
+
+Lỗi gặp khi dò, chưa sửa: `GET /api/kho/bao-cao/nxt/export.xlsx` trả 500 với người không có ô xem giá thành (quản trị tải được). `_build_nxt_xlsx` trong `routers/kho_baocao.py` cộng dồn số tiền đã bị che thành `None`. Có ở cả Sao Việt Nhật. Không lộ số, nhưng người đó không tải được file.
+
+Chưa kiểm: phản hồi của đường ghi (POST, PUT), đường đẩy sự kiện, đường tải tệp, và đường đọc cần tham số riêng mà phép quét không đoán được. Chưa đăng nhập thử từng vai (lượt sau).
+
