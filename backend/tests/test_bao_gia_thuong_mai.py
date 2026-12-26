@@ -221,3 +221,124 @@ def test_quyen_bao_gia_tach_theo_loai(client, bat_tm):
 
     assert ids(ca_hai) == {tm, sx}
     assert ids(chi_sx_kh) == {sx}
+
+
+# --- Người nhận lấy từ HỒ SƠ khách (khách chưa có dòng danh bạ nào) ---------------------------
+
+def _khach_chi_co_ho_so(client, h, ten: str) -> int:
+    from app.models.customer import Customer, CustomerContact
+
+    kh = _khach(client, h, ten)
+    with SessionLocal() as db:
+        db.query(CustomerContact).filter(CustomerContact.customer_id == kh).delete()
+        c = db.get(Customer, kh)
+        c.contact_name, c.phone = "Chị Ngọc", "0908123456"
+        db.commit()
+    return kh
+
+
+def _da_luu(qid: int) -> tuple:
+    """Đọc thẳng DB: chi tiết báo giá tự lấy tạm liên hệ của khách khi cột trống nên không chứng minh gì."""
+    with SessionLocal() as db:
+        q = db.get(Quote, qid)
+        return q.contact_id, q.contact_name_snapshot, q.contact_phone_snapshot
+
+
+def _dong_y(client, h, qid: int) -> dict:
+    client.post(f"/api/quotations/{qid}/transition", headers=h, json={"to_status": "sent"})
+    client.post(f"/api/quotations/{qid}/transition", headers=h, json={"to_status": "accepted"})
+    r = client.get(f"/api/thuong-mai/bao-gia/{qid}/khung-don", headers=h)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_nguoi_nhan_tu_ho_so_khach_duoc_luu_va_theo_sang_don(client, bat_tm):
+    h = _admin(client)
+    hid, dv = _hang(client, h, "TM-NN1")
+    kh = _khach_chi_co_ho_so(client, h, "KH chỉ có hồ sơ")
+    dong = [{"hang_id": hid, "dvt": dv, "qty": 2}]
+    # Màn gửi contact_id null vì không có ai trong danh bạ, trong khi ô đang hiện tên ở hồ sơ.
+    r = client.post("/api/thuong-mai/bao-gia", headers=h,
+                    json={"customer_id": kh, "lines": dong, "contact_id": None})
+    assert r.status_code == 201, r.text
+    bg = r.json()
+    assert _da_luu(bg["id"]) == (None, "Chị Ngọc", "0908123456")
+    # Sửa lại cũng không xoá mất.
+    r = client.put(f"/api/thuong-mai/bao-gia/{bg['id']}", headers=h,
+                   json={"customer_id": kh, "lines": dong, "contact_id": None})
+    assert _da_luu(bg["id"]) == (None, "Chị Ngọc", "0908123456")
+    k = _dong_y(client, h, bg["id"])
+    assert (k["contact_name"], k["contact_phone"]) == ("Chị Ngọc", "0908123456")
+    r = client.post("/api/thuong-mai/don", headers=h, json={
+        "customer_id": kh, "quotation_id": bg["id"], "lines": k["lines"], "contact_id": None})
+    assert r.status_code == 201, r.text
+    assert (r.json()["delivery_contact_name"], r.json()["delivery_contact_phone"]) == ("Chị Ngọc", "0908123456")
+    # Lưu nháp lại từ trang Sửa đơn vẫn giữ.
+    r = client.put(f"/api/thuong-mai/don/{r.json()['id']}", headers=h,
+                   json={"customer_id": kh, "lines": k["lines"], "contact_id": None})
+    assert r.status_code == 200, r.text
+    assert r.json()["delivery_contact_name"] == "Chị Ngọc"
+
+
+def test_co_y_bo_nguoi_nhan_thi_don_de_trong(client, bat_tm):
+    h = _admin(client)
+    hid, dv = _hang(client, h, "TM-NN2")
+    kh = _khach_chi_co_ho_so(client, h, "KH bỏ người nhận")
+    r = client.post("/api/thuong-mai/bao-gia", headers=h, json={
+        "customer_id": kh, "lines": [{"hang_id": hid, "dvt": dv, "qty": 2}], "contact_id": None})
+    bg = r.json()
+    k = _dong_y(client, h, bg["id"])
+    r = client.post("/api/thuong-mai/don", headers=h, json={
+        "customer_id": kh, "quotation_id": bg["id"], "lines": k["lines"], "contact_id": None,
+        "bo_nguoi_nhan": True})
+    assert r.status_code == 201, r.text
+    o = r.json()
+    assert o["delivery_contact_name"] is None and o["delivery_contact_phone"] is None
+
+
+def test_bao_gia_cu_cot_trong_thi_don_lay_dung_nguoi_dang_hien(client, bat_tm):
+    h = _admin(client)
+    hid, dv = _hang(client, h, "TM-NN4")
+    kh = _khach_chi_co_ho_so(client, h, "KH báo giá cũ")
+    bg = client.post("/api/thuong-mai/bao-gia", headers=h, json={
+        "customer_id": kh, "lines": [{"hang_id": hid, "dvt": dv, "qty": 2}], "contact_id": None}).json()
+    with SessionLocal() as db:
+        q = db.get(Quote, bg["id"])
+        q.contact_name_snapshot = q.contact_phone_snapshot = None
+        db.commit()
+    k = _dong_y(client, h, bg["id"])
+    assert (k["contact_name"], k["contact_phone"]) == ("Chị Ngọc", "0908123456")
+    r = client.post("/api/thuong-mai/don", headers=h, json={
+        "customer_id": kh, "quotation_id": bg["id"], "lines": k["lines"], "contact_id": None})
+    assert r.status_code == 201, r.text
+    assert r.json()["delivery_contact_name"] == "Chị Ngọc"
+
+
+def test_bo_chon_nguoi_trong_danh_ba_thi_bao_gia_de_trong(client, bat_tm):
+    h = _admin(client)
+    hid, dv = _hang(client, h, "TM-NN3")
+    kh = _khach(client, h, "KH có danh bạ")
+    r = client.post(f"/api/customers/{kh}/contacts", headers=h, json={"name": "Anh Danh Bạ", "is_primary": True})
+    assert r.status_code in (200, 201), r.text
+    r = client.post("/api/thuong-mai/bao-gia", headers=h, json={
+        "customer_id": kh, "lines": [{"hang_id": hid, "dvt": dv, "qty": 2}], "contact_id": None})
+    assert r.status_code == 201, r.text
+    assert _da_luu(r.json()["id"]) == (None, None, None)
+
+
+def test_doi_khach_tren_don_nhap_thi_bo_ten_cua_khach_cu(client, bat_tm):
+    h = _admin(client)
+    hid, dv = _hang(client, h, "TM-NN5")
+    kh = _khach_chi_co_ho_so(client, h, "KH cũ")
+    bg = client.post("/api/thuong-mai/bao-gia", headers=h, json={
+        "customer_id": kh, "lines": [{"hang_id": hid, "dvt": dv, "qty": 2}], "contact_id": None}).json()
+    k = _dong_y(client, h, bg["id"])
+    don = client.post("/api/thuong-mai/don", headers=h, json={
+        "customer_id": kh, "quotation_id": bg["id"], "lines": k["lines"], "contact_id": None}).json()
+    moi = _khach(client, h, "KH mới chưa có ai")
+    r = client.put(f"/api/thuong-mai/don/{don['id']}", headers=h,
+                   json={"customer_id": moi, "lines": k["lines"], "contact_id": None})
+    if r.status_code == 200:   # đơn từ báo giá có thể không cho đổi khách
+        assert r.json()["delivery_contact_name"] is None
+    else:
+        assert r.status_code == 400, r.text

@@ -77,6 +77,8 @@ class DonThuongMaiIn(BaseModel):
     # Người liên hệ của khách cho đơn (được để trống). Vắng: đơn từ báo giá lấy người của báo giá, sửa đơn
     # thì giữ người cũ (docs/design-ha-phuong-30-11-2026.md phần 2).
     contact_id: int | None = None
+    # Người dùng bấm "Không ghi người nhận" khi đơn đang có tên không nằm trong danh bạ.
+    bo_nguoi_nhan: bool = False
     # Nơi giao gõ ở trang đơn (ô "Địa chỉ giao" hiện khi cách giao đưa hàng tới nơi). Vắng: giữ số cũ.
     dia_chi_giao: str | None = Field(None, max_length=500)
     deposit_pct: float | None = None
@@ -140,11 +142,23 @@ def _kiem_lien_he_truoc(db: Session, body: DonThuongMaiIn, order=None) -> None:
         kiem_lien_he(db, body.customer_id, body.contact_id, cu=order.contact_id if order is not None else None)
 
 
-def _gan_lien_he(db: Session, order, body: DonThuongMaiIn, quote) -> None:
-    """Ghi `contact_id` và nơi giao lên đơn (chưa commit)."""
+def _gan_lien_he(db: Session, order, body: DonThuongMaiIn, quote, khach_cu: int | None = None) -> None:
+    """Ghi `contact_id` và nơi giao lên đơn (chưa commit). `quote` chỉ truyền lúc tạo đơn từ báo giá."""
     cu = order.contact_id
     _gan_contact_id(db, order, body, quote)
-    _gan_noi_giao(db, order, body, doi_nguoi_nhan=order.contact_id != cu)
+    doi_khach = khach_cu is not None and khach_cu != order.customer_id
+    _gan_noi_giao(db, order, body, doi_nguoi_nhan=doi_khach or order.contact_id != cu)
+    if order.contact_id is not None:
+        return
+    if body.bo_nguoi_nhan:
+        order.delivery_contact_name = order.delivery_contact_phone = None
+    elif quote is not None and quote.contact_id is None and not order.delivery_contact_name:
+        # Người nhận của báo giá không nằm trong danh bạ (khách chưa có danh bạ): chép tên và số.
+        from ..services.ptg_khach_hang_service import _qs
+
+        nguoi = _qs(db).effective_contact(quote)
+        order.delivery_contact_name = nguoi["name"]
+        order.delivery_contact_phone = nguoi["phone"]
 
 
 def _gan_contact_id(db: Session, order, body: DonThuongMaiIn, quote) -> None:
@@ -249,6 +263,7 @@ def sua_don(
 
     order = _don_cua(svc, authz, user, order_id)
     _kiem_lien_he_truoc(db, body, order)
+    khach_cu = order.customer_id
     tm = DonThuongMaiService(db, svc.repo, svc.audit)
     try:
         tm.sua_don(order=order, actor=user, customer_id=body.customer_id,
@@ -258,7 +273,7 @@ def sua_don(
     except (DonThuongMaiError, DonThuongMaiNotFound) as e:
         db.rollback()
         raise _loi(e) from None
-    _gan_lien_he(db, order, body, None)
+    _gan_lien_he(db, order, body, None, khach_cu)
     db.commit()
     _order_changed(order.order_no)
     return svc._detail(svc.repo.get_with_lines(order_id))
@@ -659,6 +674,7 @@ def _ban_nhanh(body: BanNhanhIn, svc: OrderService, db: Session, authz: Authoriz
     # 2) Tạo (hoặc lưu trọn đơn nháp có sẵn) + chốt.
     tm = DonThuongMaiService(db, svc.repo, svc.audit)
     co_san = order is not None
+    khach_cu = order.customer_id if co_san else None
     try:
         kw = dict(actor=user, customer_id=body.customer_id, lines=[ln.model_dump() for ln in body.lines],
                   deposit_pct=(None if body.thu else body.deposit_pct),
@@ -667,7 +683,7 @@ def _ban_nhanh(body: BanNhanhIn, svc: OrderService, db: Session, authz: Authoriz
     except (DonThuongMaiError, DonThuongMaiNotFound) as e:
         db.rollback()
         raise _loi(e) from None
-    _gan_lien_he(db, order, body, quote)
+    _gan_lien_he(db, order, body, quote, khach_cu)
     db.commit()
     _gan_bao_gia(db, qsvc, quote, order, user)
     scope = _scope(authz, user)
@@ -830,6 +846,9 @@ class KhungDonOut(BaseModel):
     customer_id: int | None
     customer_name: str | None = None
     contact_id: int | None = None
+    # Người màn báo giá đang hiện; khách chưa có danh bạ thì chỉ có tên và số, không có `contact_id`.
+    contact_name: str | None = None
+    contact_phone: str | None = None
     lines: list[DongThuongMaiIn]
 
 

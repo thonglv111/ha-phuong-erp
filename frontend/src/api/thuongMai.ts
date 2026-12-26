@@ -123,6 +123,8 @@ export interface KhungDonTuBaoGia {
   customer_id: number | null;
   customer_name: string | null;
   contact_id?: number | null;
+  contact_name?: string | null;
+  contact_phone?: string | null;
   lines: DongThuongMaiInput[];
 }
 
@@ -138,7 +140,8 @@ export const thuongMaiApi = {
   },
   taoDon(token: string, body: { customer_id: number; lines: DongThuongMaiInput[]; deposit_pct?: number | null;
     deposit_amount?: number | null; ghi_chu?: string | null; du_kien?: DuKienThuongMaiInput | null;
-    quotation_id?: number | null; contact_id?: number | null; dia_chi_giao?: string | null }): Promise<OrderDetail> {
+    quotation_id?: number | null; contact_id?: number | null; dia_chi_giao?: string | null;
+    bo_nguoi_nhan?: boolean }): Promise<OrderDetail> {
     return authed<OrderDetail>("/api/thuong-mai/don", token, { method: "POST", body: JSON.stringify(body) });
   },
   suaDong(token: string, orderId: number, lines: DongThuongMaiInput[]): Promise<OrderDetail> {
@@ -156,6 +159,7 @@ export const thuongMaiApi = {
    *  Có `orderId` (trang Sửa đơn) = lưu trọn đơn nháp đó rồi chốt / xuất / thu trên chính nó. */
   banNhanh(token: string, body: { customer_id: number; lines: DongThuongMaiInput[]; deposit_amount?: number | null;
     ghi_chu?: string | null; quotation_id?: number | null; contact_id?: number | null; dia_chi_giao?: string | null;
+    bo_nguoi_nhan?: boolean;
     thu?: { receipt_method: "cash" | "bank_transfer"; amount: number; company_bank_account_id?: number | null;
       bank_reference?: string | null } | null;
     xuat?: { kho_id: number; ghi_so: boolean; phuong_thuc?: CachGiaoInput } | null }, orderId?: number): Promise<OrderDetail> {

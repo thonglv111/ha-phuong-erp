@@ -90,6 +90,12 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
   // Người liên hệ của khách (chỉ khi bật `loc_theo_lien_he`), được để trống.
   const coLienHe = !tat("loc_theo_lien_he");
   const [lienHe, setLienHe] = useState<number | null>(order?.contact_id ?? null);
+  // Người nhận không nằm trong danh bạ (khách chỉ có liên hệ ở hồ sơ): theo đơn đang sửa hoặc báo giá.
+  const [tenSan, setTenSan] = useState<{ khach: number; name: string; phone: string | null } | null>(
+    order?.customer_id && order.contact_id == null && order.delivery_contact_name
+      ? { khach: order.customer_id, name: order.delivery_contact_name, phone: order.delivery_contact_phone ?? null }
+      : null);
+  const [boNguoiNhan, setBoNguoiNhan] = useState(false);
   const [dong, setDong] = useState<Dong[]>([dongMoi()]);
   const [ghiChu, setGhiChu] = useState(order?.delivery_note ?? "");
   // Thanh toán
@@ -204,6 +210,8 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
       setBaoGia({ id: k.quotation_id, ma: k.quote_number });
       if (k.customer_id) setKhach({ id: k.customer_id, name: k.customer_name ?? "" });
       setLienHe(k.contact_id ?? null);
+      if (k.customer_id && k.contact_id == null && k.contact_name)
+        setTenSan({ khach: k.customer_id, name: k.contact_name, phone: k.contact_phone ?? null });
       setDong(k.lines.map((l) => ({ ...dongMoi(), hang: theoId.get(l.hang_id) ?? null, dvt: l.dvt, qty: String(l.qty),
         gia: l.don_gia != null ? String(Math.round(l.don_gia)) : "", vat: String(l.vat_pct ?? 0), ...ckTuDong(l) })));
     }).catch((e) => setErr(loi(e, "Không tải được báo giá.")));
@@ -284,7 +292,7 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
     setErr(null);
     try {
       const body = { customer_id: khach.id, lines, quotation_id: order ? null : baoGia?.id ?? null,
-        ...(coLienHe ? { contact_id: lienHe } : {}), ...diaChiGui,
+        ...(coLienHe ? { contact_id: lienHe, bo_nguoi_nhan: boNguoiNhan } : {}), ...diaChiGui,
         deposit_amount: !traNgay && coc ? Number(coc) : null, ghi_chu: ghiChu.trim() || null,
         // Giữ Xuất hàng + Thanh toán đang chọn để mở Sửa thấy đúng, ngăn đơn hiện ra (14/11/2026).
         du_kien: {
@@ -370,7 +378,7 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
     try {
       onSaved(await thuongMaiApi.banNhanh(token, {
         customer_id: khach.id, lines, ghi_chu: ghiChu.trim() || null, quotation_id: order ? null : baoGia?.id ?? null,
-        ...(coLienHe ? { contact_id: lienHe } : {}), ...diaChiGui,
+        ...(coLienHe ? { contact_id: lienHe, bo_nguoi_nhan: boNguoiNhan } : {}), ...diaChiGui,
         deposit_amount: !traNgay && coc ? Number(coc) : null,
         thu: traNgay ? { receipt_method: cachNhan, amount: phieuGhi,
           company_bank_account_id: cachNhan === "bank_transfer" ? tkId : null,
@@ -576,6 +584,8 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
           }} />
           {coLienHe && (
             <OChonLienHe customerId={khach?.id ?? null} value={lienHe} onChange={setLienHe} choTrong
+              tenSan={tenSan && tenSan.khach === khach?.id ? tenSan : null}
+              onBoTrong={() => { setTenSan(null); setBoNguoiNhan(true); }}
               giuNguyenLanDau={!!order} />
           )}
 
