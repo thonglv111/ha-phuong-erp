@@ -35,6 +35,8 @@ import { GiaCongChoVe } from "./thue-gia-cong/GiaCongChoVe";
 
 // ============================ hợp đồng hành động (controller cấp) ============================
 export interface ThsxExec {
+  /** Câu máy chủ vừa từ chối, để form mở đè lên bàn tổ tự nói lại (toast nằm đè chân form ở 390). */
+  loiVuaRoi?: () => string | null;
   // Đổi máy giữa chừng (§7.2 mở rộng 31/08/2026) — CHẠY thì đóng phiên máy cũ + mở phiên mới
   // CÙNG mốc (giờ máy cũ không mất); TẠM DỪNG thì chỉ đổi máy phân công, không mở phiên.
   doiMay: (mayId: number, lyDo?: string | null) => Promise<boolean>;
@@ -1834,9 +1836,8 @@ export function VatTuSection({
     } else {
       ok = await exec.deNghiVatTu(cvId, { can_luc: p.can_luc, ghi_chu: p.ghi_chu, lines });
     }
-    // Lỗi máy chủ đã hiện ở toast của bàn tổ (`exec` không trả câu lỗi) — ngăn phải ở lại, không đóng
-    // như đã gửi.
-    if (!ok) throw new ApiError("Chưa gửi được. Xem thông báo lỗi ở góc dưới màn hình.", 0);
+    // Ngăn phải ở lại và nói câu máy chủ vừa từ chối, không đóng như đã gửi.
+    if (!ok) throw new ApiError(exec.loiVuaRoi?.() ?? "Chưa gửi được. Xem thông báo lỗi ở góc dưới màn hình.", 0);
   }
 
   return (

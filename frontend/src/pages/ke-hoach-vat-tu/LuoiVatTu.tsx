@@ -509,7 +509,7 @@ export function LuoiVatTu({
 }
 
 // ============================================================================
-function NhomDong({
+export function NhomDong({
   n, xem, mo, onDoi, chon, onChon, canMua, coGiu, ban, onGiu, onNha, moPhieu, onMoLenh, onMoHang,
 }: {
   n: LuoiOut["items"][number];
@@ -555,7 +555,8 @@ function NhomDong({
                     {ban === `giu:${l.ma}` ? "Đang giữ…" : "Giữ hàng"}
                   </button>
                 )}
-                {coGiu && conGiu && (
+                {/* Còn cờ giữ thì còn nút, kể cả đang giữ 0: cờ đó chặn ghép bài và câu báo chỉ tới nút này. */}
+                {coGiu && (l.bat || conGiu) && (
                   <button type="button" className="lvt-btn lvt-btn--xs" onClick={() => onNha(l)}
                     title="Nhả hàng đang giữ cho lệnh khác dùng">
                     Nhả hàng
