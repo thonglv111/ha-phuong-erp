@@ -572,3 +572,47 @@ Chờ quyết (thêm hoặc bớt quyền, chưa sửa):
 2. Tổ trưởng SX không tự chấm công được.
 3. Tổ trưởng SX không ghi được sản lượng ở tổ mình trên bản cài mới.
 4. NV Sales xem được Phiếu giao hàng còn Trưởng phòng KD thì không.
+
+### Đã quyết sau đợt 1
+
+Chỉ sửa vai mẫu của bản cài mới, không viết migration, không đụng vai đang chạy.
+
+1. Thợ và Tổ trưởng thấy cả 5 tổ: giữ. Vai mẫu dùng chung cho mọi tổ, quản trị bỏ tích tổ khác khi chia vai theo tổ.
+2. Tổ trưởng tự chấm công được: đã sửa vai mẫu (`86630802`).
+3. Tổ trưởng không ghi được sản lượng: giữ, vì vai mẫu không biết tổ nào là của họ, bật là ghi được cả 5 tổ. Bản cài mới phải tích Thực hiện, Giao việc, Xác nhận ở dòng tổ của từng tổ trưởng.
+4. Trưởng phòng KD xem được Phiếu giao hàng ở phạm vi phòng, không có Thao tác: đã sửa vai mẫu (`86630802`). Sale mẫu không có Xem tiền nên không thêm.
+
+## Đi từng vai trên trình duyệt, đợt 2 (26/12/2026)
+
+Mã đã commit ở `86630802`, SQLite tạm, vai mẫu, không tích thêm ô. Để Công việc và Hộp thư có dữ liệu, máy thử được khai thêm: tài khoản Trợ lý, phân việc theo vai, thành phẩm đã nhập kho, đơn mua chờ duyệt và đã duyệt có cọc, đơn xin nghỉ chờ duyệt.
+
+| Vai | Mục | Thấy gì | Đúng hay lệch |
+|---|---|---|---|
+| Trợ lý KD | 13 mục thanh bên | Mở được, không 403 | Đúng |
+| Trợ lý KD | Đơn đã chốt | Chỉ xem, thêm nút Lập phiếu giao hàng | Đúng |
+| Trợ lý KD | Công việc | Nhận việc, lập và xác nhận được PGH0001, phiếu sang Chờ kho xuất | Đúng quyền |
+| Trợ lý KD | Ngăn khách hàng | Có nút "Sửa thông tin" dù chỉ có ô Xem | Lệch, đã sửa: ẩn nút |
+| Thủ kho | 26 mục thanh bên | Mở được, không 403 | Đúng |
+| Thủ kho | Công việc, Hộp thư | Nhận việc, lập phiếu xuất và ghi sổ được; tin mở đúng chỗ | Đúng quyền, xem mục chờ quyết 1 |
+| Thủ kho | Giấy, Vật tư khác | Thấy và sửa được đơn giá danh mục | Chờ quyết (mục 2) |
+| Thu mua | 13 mục thanh bên | Mở được, không 403 | Đúng |
+| Thu mua | Công việc "Đặt mua" | Nhận việc, sang Mua hàng, lập đơn mở được | Đúng |
+| Thu mua | Hộp thư, tin "Có việc chờ nhận" của việc đã xong | Màn báo "Không thấy việc này" (404) | Lệch, chưa sửa (mục 4) |
+| Kế toán tổng hợp | 21 mục thanh bên | Mở được, không 403 | Đúng |
+| Kế toán tổng hợp | Ngăn nhà cung cấp | Có "Lưu" và "Ngừng hợp tác" dù chỉ có ô Xem | Lệch, đã sửa: chỉ còn "Đóng" |
+| Kế toán tổng hợp | Công việc, Duyệt, Hộp thư | Lập được phiếu chi từ việc; đơn xin nghỉ và việc lập hóa đơn mở được | Đúng |
+| Kế toán tổng hợp | Tài khoản ngân hàng | Tạo được tài khoản mới | Chờ quyết (mục 3) |
+| Giám đốc | 58 mục thanh bên, ngăn một dòng | Không 403 | Đúng |
+| Giám đốc | Phòng ban, tab Vai trò & Quyền | Mở vai, thấy ma trận và các nút | Đúng |
+| Giám đốc | Công việc, Hộp thư | Đơn xin nghỉ mở được, có Duyệt và Từ chối | Đúng |
+| Mọi vai không tải được nội quy | Nội quy công ty, bảng rỗng | Câu nhắc bấm "Thêm tài liệu" mà không có nút | Lệch, đã sửa câu chữ |
+
+Chưa kiểm: chưa bấm Duyệt hay Từ chối; ở mỗi mục chỉ bấm một phần nút chính, không phải mọi nút.
+
+Chờ quyết hoặc cần người giữ phần đó sửa:
+
+1. Thủ kho mẫu ghi sổ được phiếu kho, trong khi ghi chú ở `seed.py` nói Thủ kho không ghi sổ.
+2. Thủ kho mẫu thấy đơn giá Giấy và Vật tư (do toàn quyền danh mục).
+3. Máy chủ cho tạo tài khoản ngân hàng bằng ô Chỉnh sửa (`update`), trong khi ghi chú ở `seed.py` nói Kế toán không tự mở tài khoản.
+4. Tin việc đã xong dẫn vào màn "Không thấy việc này", vì chỉ người làm và người chia việc xem được việc đã đóng.
+5. Đơn hàng không có địa chỉ giao thì không xác nhận được phiếu giao, kể cả đã gõ địa chỉ trên phiếu; máy chủ lấy địa chỉ của đơn trước rồi mới chép địa chỉ của phiếu (`delivery_service._noi_nhan`). Câu báo lỗi bảo thêm ở hồ sơ khách, nhưng Trợ lý không có ô sửa khách và thêm ở đó cũng không đổi địa chỉ của đơn. Máy thử phải điền địa chỉ thẳng vào đơn mới đi tiếp được.

@@ -649,7 +649,7 @@ export function SuppliersPage({
           // (chân ngăn là khối riêng của vỏ) nên gắn vào form bằng thuộc tính `form`.
           chan={
             <>
-              {mode === "edit" && selected && (
+              {mode === "edit" && selected && canUpdate && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -661,10 +661,13 @@ export function SuppliersPage({
                   {selected.status === "active" ? "Ngừng hợp tác" : "Mở lại hợp tác"}
                 </Button>
               )}
-              <NutHuyNgan disabled={saving} />
-              <Button type="submit" form="ncc-form" variant="accent" loading={saving}>
-                Lưu
-              </Button>
+              {/* Vai chỉ xem: không bày nút ghi (bấm Lưu thì form bỏ qua, người dùng không biết vì sao). */}
+              <NutHuyNgan disabled={saving} chu={mode === "edit" && !canUpdate ? "Đóng" : "Huỷ"} />
+              {(mode !== "edit" || canUpdate) && (
+                <Button type="submit" form="ncc-form" variant="accent" loading={saving}>
+                  Lưu
+                </Button>
+              )}
             </>
           }
         >
@@ -724,12 +727,12 @@ export function SuppliersPage({
 }
 
 /** Nút Huỷ ở chân ngăn: đóng qua vỏ ngăn — đang gõ dở thì vỏ hỏi trước khi bỏ. */
-function NutHuyNgan({ disabled }: { disabled: boolean }) {
+function NutHuyNgan({ disabled, chu }: { disabled: boolean; chu: string }) {
   const dong = useDongNgan();
   return (
     <button type="button" className="btn btn--ghost" onClick={dong} disabled={disabled}
       style={{ marginLeft: "auto" }}>
-      Huỷ
+      {chu}
     </button>
   );
 }
