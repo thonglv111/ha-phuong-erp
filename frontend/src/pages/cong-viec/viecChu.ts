@@ -29,7 +29,7 @@ type ViecCoNut = {
 export function chuNut(v: ViecCoNut): string {
   if (v.summary.drafts?.length) return "Làm tiếp";
   if (v.summary.toOrder) return "Đặt hàng";
-  if (v.step === "lap_phieu_giao" && (v.summary.done ?? 0) > 0) return "Giao tiếp";
+  if (v.step === "lap_phieu_giao" && (v.summary.done ?? 0) > 0) return "Giao nốt";
   if (v.step === "lap_phieu_kho" && v.source.direction) return v.source.direction === "nhap" ? "Nhập kho" : "Xuất kho";
   return NUT[v.step] ?? "Lập chứng từ";
 }

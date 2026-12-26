@@ -91,7 +91,7 @@ const MUOI_KHAU: [string, string, string, Partial<ViecDuocGiao["item"]["summary"
   ["lap_phieu_thu", "Lập phiếu thu", "Lập phiếu thu", {}],
   ["lap_phieu_chi", "Lập phiếu chi", "Lập phiếu chi", {}],
   ["lap_phieu_giao", "Lập phiếu giao hàng", "Làm tiếp", { drafts: [{ id: 1, number: "PGH-1" }] }],
-  ["lap_phieu_giao", "Lập phiếu giao hàng", "Giao tiếp", { done: 5 }],
+  ["lap_phieu_giao", "Lập phiếu giao hàng", "Giao nốt", { done: 5 }],
   ["dat_mua", "Đặt mua", "Đặt hàng", { toOrder: true }],
 ];
 
