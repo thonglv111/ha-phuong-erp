@@ -167,3 +167,14 @@ def test_noi_giao_theo_pham_vi_xem_khach(client, hp):
     assert goi(dang_nhap(client, "sale_ngoai")) == 404
     assert goi(dang_nhap(client, "sale_khong_xem")) == 403
     assert goi(h) == 200
+
+
+def test_luot_xuat_sinh_tu_phieu_giao_tra_so_phieu(client, hp):
+    h = _admin(client)
+    b = _ban(client, h, "DC11")
+    r = client.post(f"{GOC}/ban-nhanh", headers=h, json=_xuat(b, {"loai": "khong_giao"}))
+    assert r.status_code == 201, r.text
+    luot = client.get(f"{GOC}/don/{r.json()['id']}/xuat", headers=h).json()["luot"]
+    with SessionLocal() as db:
+        p = db.query(PhieuGiaoHang).one()
+        assert [(x["phieu_giao_hang_id"], x["phieu_giao_hang_ma"]) for x in luot] == [(p.id, p.ma)]

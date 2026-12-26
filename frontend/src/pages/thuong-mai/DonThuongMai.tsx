@@ -564,6 +564,16 @@ export function TheXuatHang({ order, canUpdate, xh, tick, navigate }: {
                   {i === 0 && (
                     <td rowSpan={l.dong.length}>
                       {l.ma}
+                      {l.phieu_giao_hang_ma && (
+                        <small className="dtm__phu">
+                          {navigate && can("phieu_giao_hang", "read")
+                            ? <button type="button" className="dhb__td-link dhb__mono"
+                                onClick={() => navigate("phieu-giao-hang", { openPhieuGiaoId: l.phieu_giao_hang_id })}>
+                                {l.phieu_giao_hang_ma}
+                              </button>
+                            : <span className="dhb__mono">{l.phieu_giao_hang_ma}</span>}
+                        </small>
+                      )}
                       <small className="dtm__phu dtm__phu--gio">{fmtDateTimePhut(l.xuat_luc ?? l.created_at)}</small>
                     </td>
                   )}
