@@ -655,3 +655,34 @@ Lỗi gặp khi dò, chưa sửa: `GET /api/kho/bao-cao/nxt/export.xlsx` trả 5
 
 Chưa kiểm: phản hồi của đường ghi (POST, PUT), đường đẩy sự kiện, đường tải tệp, và đường đọc cần tham số riêng mà phép quét không đoán được. Chưa đăng nhập thử từng vai (lượt sau).
 
+
+## Sau lượt rà Hà Phương: xuất Excel kho và đi từng vai (26/12/2026)
+
+### Xuất Excel kho
+
+Lỗi 500 của bản Nhập xuất tồn đã sửa ở Sao Việt Nhật (commit 457691f3): người không có ô xem giá thành tải được tệp, tệp chỉ còn các cột Số lượng. Chưa gộp sang Hà Phương.
+
+Các đường xuất khác đã tải thử bằng tài khoản không có ô xem tiền nào đều không lỗi: phiếu kho nhập và xuất, chuyển kho, mẫu Excel các danh mục, Kế hoạch vật tư, Khách hàng, Hồ sơ nhân sự, mẫu vật tư nhà cung cấp. Ba tệp phiếu kho (nhập, xuất, chuyển kho) là mẫu nhập MISA cố định cột, nên người không xem giá vẫn thấy tiêu đề Đơn giá và Thành tiền với ô trống. Giữ nguyên để tệp còn nhập được vào MISA; muốn bỏ cột thì chủ quyết.
+
+### Đi từng vai ở Hà Phương
+
+Máy thử dựng từ mã đã commit, dữ liệu mẫu. Đã đăng nhập Trợ lý, Sale, Trưởng phòng kinh doanh, Nhân viên mua hàng, Trưởng bộ phận mua hàng, Thủ kho, Quản lý kho, Kế toán bán hàng, Kế toán tổng hợp, Giám đốc, tổ trưởng tổ in, thợ tổ in. Mỗi vai mở hết mục trên thanh bên và bấm nút tạo ở màn việc hằng ngày: không mục nào lỗi, không nút nào ra 403. Ảnh ở `.tham-khao-qt-mold/anh-cua-minh/quyen/hp/`.
+
+Duyệt và Từ chối trong Hộp thư chạy đúng ở Trưởng phòng kinh doanh (báo giá), tổ trưởng, Trưởng bộ phận mua hàng, Quản lý kho, Kế toán tổng hợp, Giám đốc (cập nhật hồ sơ). Trợ lý, Sale, Thủ kho, Kế toán bán hàng, thợ không được giao việc duyệt. Để có đơn chờ duyệt, trên máy thử đã khai trưởng đơn vị cho các phòng và hạ ngưỡng duyệt báo giá.
+
+### Tiền ở phản hồi đường ghi
+
+Gọi bằng tài khoản có ô ghi nhưng không có ô xem tiền. Phiếu yêu cầu và phiếu kho, đánh dấu lên xe: không trả tiền. Các đường ghi Phiếu giao hàng đều trả qua cùng một hàm đã che theo ô xem giá. Báo giá thương mại, đơn thương mại, bán nhanh trả giá bán (đúng thiết kế: xem được đơn thì xem được giá bán), không trả giá vốn hay lãi.
+
+Chưa kiểm: đường đẩy sự kiện, đường tải tệp đính kèm, đường xuất hàng của đơn thương mại, tạo và sửa phiếu giao hàng bằng lời gọi thật (mới đọc mã).
+
+### Chủ cần quyết
+
+| Việc | Hiện trạng ở bản cài mới |
+| --- | --- |
+| Ai dùng Sản xuất tại xưởng | chỉ Giám đốc; tổ trưởng, thợ, Kế hoạch, Quản lý sản xuất không có chỗ ghi sản lượng |
+| Ai dùng Báo giá thương mại, Đơn hàng thương mại, Hàng thương mại | chỉ Giám đốc; Sale và Trưởng phòng kinh doanh không thấy |
+| Trưởng đơn vị của Kinh doanh, Kho, Kế toán, Mua hàng, Giao hàng | để trống nên đơn của các phòng này không tìm được người duyệt cho tới khi quản trị khai |
+| Đơn giá ở danh mục Giấy | Thủ kho và Quản lý kho thấy vì có ô Xem danh mục |
+
+Không sửa mã hay quyền ở Hà Phương trong lượt đi vai này. Chưa thấy lỗi giao diện trong phần quyền.
