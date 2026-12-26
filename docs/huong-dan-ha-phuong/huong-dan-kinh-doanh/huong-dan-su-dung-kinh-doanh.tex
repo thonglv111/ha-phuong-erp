@@ -776,6 +776,9 @@ Người duyệt sắp vắng đặt người thay ở nút ba chấm, \oo{Ủy 
 \duong{Tổng quan > Công việc}, tab \oo{Duyệt}. Người duyệt làm ở \oo{Chờ tôi duyệt}: \oo{Mở} để xem rồi quyết. Người
 gửi theo dõi ở \oo{Tôi đã gửi}.
 
+Từ chối hay trả lại thì luôn phải ghi lý do. Duyệt thì phải ghi ý kiến khi bước duyệt bật \oo{Bắt ghi ý kiến khi
+duyệt} (báo giá bật sẵn).
+
 \rong[0.78\linewidth]{kd-71-toi-da-gui.png}
 
 \so{1} \oo{Tôi đã gửi}. \so{2} Cột \oo{Tình trạng}. Cột \oo{Đi qua ai}: vòng xanh là đã qua, vòng đỏ là chỗ trả lại.
@@ -1194,6 +1197,9 @@ vẫn còn.
 \item \oo{Ghi chú}.
 \end{itemize}
 
+Còn thiếu gì thì nút chính mờ và chân trang nhắc đúng một ô, theo thứ tự trên trang: mặt hàng, xuất hàng, khách hàng,
+thanh toán. Điền xong ô đó thì câu nhắc chuyển sang ô kế tiếp.
+
 Đơn nhiều mặt hàng thì nhập bằng Excel. Ba nút ở đầu bảng mặt hàng:
 \begin{itemize}
 \item \oo{Tải mẫu}: file Excel kẻ sẵn bảy cột Mã hàng, Tên hàng, Đơn vị, Số lượng, VAT~\%, CK~\%, CK~(đ). Trang thứ hai
@@ -1233,7 +1239,7 @@ Thanh chặng của đơn thương mại có \oo{Chốt}, \oo{Cọc}, \oo{Xuất
 đơn không đòi báo giá, số PO hay ngày giao, chỉ cần có khách, có mặt hàng và dòng nào cũng có giá. Đơn thương mại không xuống Kế hoạch sản xuất. Thu đủ cọc không kích hoạt
 gì thêm. Hàng chưa đủ tồn vẫn chốt và thu cọc được, ví dụ khách đặt trước rồi hàng về sau.
 
-Chặng \oo{Xuất hàng} liệt kê các lần xuất: \oo{Lần xuất} (mã kiểu TM001-X1, bên dưới là ngày giờ), \oo{Kho},
+Chặng \oo{Xuất hàng} liệt kê các lần xuất: \oo{Lần xuất} (mã kiểu TM001-X1, bên dưới là số phiếu giao, bấm vào là mở đúng phiếu, rồi ngày giờ), \oo{Kho},
 \oo{Mặt hàng}, \oo{Số lượng}, \oo{Trạng thái} (\oo{Chờ kho xuất}, \oo{Đã xuất}, \oo{Đã huỷ}) và \oo{Cách giao}. Lần
 \oo{Đã xuất} ghi số kho thực xuất. Dòng nhắc dưới bảng ghi còn bao nhiêu chưa xuất.
 
@@ -1356,7 +1362,7 @@ mềm chuyển sang \oo{Bảng} đã lọc đúng phần đó.
 
 \begin{description}[style=nextline,leftmargin=0pt,font=\normalfont\tieude\small]
 \item[Nút Báo giá trên phiếu tính giá bị mờ.]
-Phiếu chưa chọn khách hoặc chưa lưu. Chọn khách, bấm \oo{Tính giá \& lưu} rồi bấm lại.
+Phiếu chưa chọn khách hoặc chưa lưu. Chọn khách, bấm \oo{Tính giá \& lưu} (phiếu đã lưu thì nút ghi \oo{Tính giá}) rồi bấm lại.
 
 \item[Khách muốn báo hai phương án cho cùng một hàng.]
 Mỗi phiếu ra một báo giá. Bấm \oo{Nhân bản} trên phiếu, sửa phương án hai trên bản sao, rồi ra báo giá thứ hai.
@@ -1393,7 +1399,8 @@ Nhóm \q{Hàng của khách khác} chỉ hiện khi đã gõ chữ, và chỉ c�
 \ref{tinh-gia-chep}). Sale không thấy hàng của khách do sale khác phụ trách.
 
 \item[Khách của mình đứng tên người khác.]
-Báo trưởng phòng dùng chức năng \oo{Điều chuyển} ở màn Khách hàng để chuyển khách về đúng người, xem
+Báo trưởng phòng chuyển khách về đúng người ở màn Khách hàng: tích đúng các khách đó rồi bấm \oo{Chuyển hàng loạt}.
+Nút \oo{Điều chuyển} trên đầu màn chuyển toàn bộ khách của một người sang người khác, xem
 \kb{kinh-doanh-dieu-chuyen}{Đổi người phụ trách}.
 \end{description}
 
