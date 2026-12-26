@@ -701,7 +701,7 @@ function LichSu({ ds }: { ds: { luc: string | null; chu: string }[] }) {
 }
 
 // ============================================================================
-function NganLenh({
+export function NganLenh({
   chu, hoiNhaNgay, eventTick, coGiu, coHuy, moPhieu, onOpenLsx, onDong, onDoi,
 }: {
   chu: { lsx_id: number | null; bai_ghep_id: number | null };
@@ -936,7 +936,9 @@ function NganLenh({
             </div>
           </>
         )}
-        <p className="lvt-hop">Lệnh khác cần sớm hơn sẽ giữ phần vừa nhả, giữ lại sau có thể không còn.</p>
+        {dangGiu.length > 0 && (
+          <p className="lvt-hop">Lệnh khác cần sớm hơn sẽ giữ phần vừa nhả, giữ lại sau có thể không còn.</p>
+        )}
       </ConfirmDialog>
       <HopHuyPhieu p={huy} onHuy={() => setHuy(null)} onXong={() => { setHuy(null); onDoi(); }} />
     </NganPhai>
