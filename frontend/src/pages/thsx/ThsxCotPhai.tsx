@@ -124,10 +124,15 @@ export function ThsxCotPhai({
   const choLam = !done && tt !== "running";
   const cauVuong: { key: string; noi: ReactNode }[] = [];
   const maKhuon = cv.khuons.map((k) => k.ma).filter(Boolean).join(" ");
-  // Cùng điều kiện với nút ở dòng Khuôn: khuôn còn trong kho thì phải xin xuất, không có thì tích nhận.
-  const tenNutKhuon = cv.khuons.some((k) => k.trong_kho) && onYeuCauXuatKhuon
-    ? "Yêu cầu xuất khuôn"
-    : cv.khuons.length > 1 ? "Đã nhận đủ khuôn" : "Đã nhận khuôn";
+  // Nút ở dòng Khuôn theo đúng cổng máy chủ: khuôn còn trong kho thì xin xuất bằng quyền Kho, không thì tích
+  // nhận bằng Thực hiện lệnh; khuôn lấy từ kho thì trả cũng bằng quyền Kho.
+  const coQuyenKho = !!chiTiet.quyen?.warehouse;
+  const khuonTrongKho = cv.khuons.some((k) => k.trong_kho);
+  const choXuat = cv.khuon_yeu_cau?.loai === "XUAT";
+  const duocXinXuat = khuonTrongKho && coQuyenKho && !!onYeuCauXuatKhuon;
+  const duocNhan = !khuonTrongKho && canAssign;
+  const duocTra = cv.khuon_tra_can_kho ? coQuyenKho : canAssign;
+  const tenNutKhuon = khuonTrongKho ? "Yêu cầu xuất khuôn" : cv.khuons.length > 1 ? "Đã nhận đủ khuôn" : "Đã nhận khuôn";
   if (choLam) {
     // Thiếu quyền chạy lệnh thì nút Bắt đầu xám mà không có câu nào nói vì sao — nói ở đây, trước
     // các chỗ vướng khác (đủ quyền rồi các chỗ đó mới có nghĩa). Không đổi luật quyền, chỉ nói ra.
@@ -153,8 +158,12 @@ export function ThsxCotPhai({
         key: "khuon",
         // Gọi đúng tên nút + dòng có nút. Thiếu quyền thì nút không có — nói lý do thay vì bảo đi tìm.
         noi: <>Chưa nhận khuôn{maKhuon ? ` ${maKhuon}` : ""} —{" "}
-          {canAssign
+          {choXuat
+            ? `đang chờ kho xuất theo yêu cầu ${cv.khuon_yeu_cau?.ma}.`
+            : duocXinXuat || duocNhan
             ? `bấm “${tenNutKhuon}” ở dòng Khuôn bên dưới rồi mới Bắt đầu.`
+            : khuonTrongKho
+            ? "nhờ người có quyền Kho ở tổ này bấm “Yêu cầu xuất khuôn”."
             : chuaGiaoChoToi
               ? "việc chưa giao cho bạn, mà quyền của bạn ở tổ này là “Của tôi”."
               : "cần quyền Thực hiện lệnh ở tổ này mới xác nhận được."}</>,
@@ -370,9 +379,9 @@ export function ThsxCotPhai({
                       : `Đã gửi yêu cầu nhập lại khuôn ${cv.khuon_yeu_cau.ma}, chờ kho nhập.`}
                   </small>
                 )}
-                {!cv.khuon_da_nhan && canAssign && cv.khuon_yeu_cau?.loai !== "XUAT" && (
+                {!cv.khuon_da_nhan && (duocXinXuat || duocNhan) && !choXuat && (
                   <div className="thsx-b-dd-nut">
-                    {cv.khuons.some((k) => k.trong_kho) && onYeuCauXuatKhuon ? (
+                    {duocXinXuat ? (
                       <Button variant="secondary" onClick={onYeuCauXuatKhuon} disabled={busy}>
                         Yêu cầu xuất khuôn
                       </Button>
@@ -385,14 +394,16 @@ export function ThsxCotPhai({
                 )}
                 {/* Thiếu quyền thì nói ra, đừng để dòng trống trơn: người xem tưởng hệ thống không có
                     chỗ tích nhận (16/09/2026). */}
-                {!cv.khuon_da_nhan && !canAssign && (
+                {!cv.khuon_da_nhan && !choXuat && !duocXinXuat && !duocNhan && (
                   <small>
-                    {chuaGiaoChoToi
+                    {khuonTrongKho
+                      ? "Khuôn còn trong kho, cần quyền Kho ở tổ này mới yêu cầu xuất được."
+                      : chuaGiaoChoToi
                       ? "Việc này chưa giao cho bạn — quyền Thực hiện lệnh của bạn ở tổ này là “Của tôi”, chỉ áp cho việc được giao."
                       : "Cần quyền Thực hiện lệnh ở tổ này mới xác nhận nhận khuôn được."}
                   </small>
                 )}
-                {cv.khuon_da_nhan && !cv.khuon_da_tra && done && canAssign && (
+                {cv.khuon_da_nhan && !cv.khuon_da_tra && done && duocTra && (
                   <div className="thsx-b-dd-nut">
                     <button type="button" className="thsx-b-lk" onClick={onTraKhuon} disabled={busy}>Trả khuôn</button>
                   </div>

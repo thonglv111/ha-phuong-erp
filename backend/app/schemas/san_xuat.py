@@ -159,6 +159,8 @@ class WorkItemOut(BaseModel):
     khuon_da_tra: bool = False
     #: Yêu cầu xuất / trả khuôn đang mở của việc: `{ma, loai, trang_thai}` hoặc None.
     khuon_yeu_cau: dict | None = None
+    #: Khuôn đã xuất từ kho cho việc này: trả khuôn đòi quyền Kho thay vì Thực hiện lệnh.
+    khuon_tra_can_kho: bool = False
     # Người xem giữ Thực hiện lệnh trên việc này (máy chủ tính theo dòng quyền tổ) — nút chạy nhanh
     # trên dòng bảng hiện theo cờ này.
     chay_duoc: bool = False

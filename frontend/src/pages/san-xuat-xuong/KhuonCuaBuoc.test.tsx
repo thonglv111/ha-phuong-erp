@@ -19,7 +19,7 @@ vi.mock("../../api/client", async (goc) => {
 
 type Cv = Partial<SxWorkItemChiTiet["cong_viec"]>;
 const KB = { id: 12, ma: "KB-0012", ten: "Hộp kem 50g", dai_cm: 30, rong_cm: 20.5, dang_o: "", trong_kho: false };
-const QUAN_DOC = { run_order: true };
+const QUAN_DOC = { run_order: true, warehouse: true };
 const CHI_GHI = { confirm_output: true };
 
 function Man({ tt = "released", cv = {}, quyen = QUAN_DOC, ct = {} }: {
@@ -97,6 +97,28 @@ describe("Khuôn của bước đang chọn", () => {
     expect(screen.getByText("Đã trả")).toBeInTheDocument();
     expect(screen.queryByText("Đã nhận")).toBeNull();
     expect(hang()!.querySelector("button")).toBeNull();
+  });
+
+  it("khuôn trong kho mà thiếu quyền Xin vật tư: không bày nút, nói cần nhờ ai", () => {
+    render(<Man quyen={{ run_order: true }} cv={{ khuons: [{ ...KB, trong_kho: true }] }} />);
+    expect(hang()!.querySelector("button")).toBeNull();
+    expect(screen.getByText("Chưa nhận")).toBeInTheDocument();
+    expect(screen.getByRole("status").textContent)
+      .toBe("Chưa nhận khuôn. Nhờ người có quyền Xin vật tư bấm Yêu cầu xuất khuôn.");
+  });
+
+  it("chỉ có Xin vật tư: vẫn yêu cầu xuất và trả được khuôn lấy từ kho", () => {
+    const q = { warehouse: true };
+    const { rerender } = render(<Man quyen={q} cv={{ khuons: [{ ...KB, trong_kho: true }] }} />);
+    expect(screen.getByRole("button", { name: "Yêu cầu xuất khuôn" })).toBeInTheDocument();
+    rerender(<Man quyen={q} tt="completed" cv={{ khuon_da_nhan: true, khuon_tra_can_kho: true }} />);
+    expect(screen.getByRole("button", { name: "Trả khuôn" })).toBeInTheDocument();
+  });
+
+  it("khuôn lấy từ kho: thiếu Xin vật tư thì không có Trả khuôn", () => {
+    render(<Man quyen={{ run_order: true }} tt="completed" cv={{ khuon_da_nhan: true, khuon_tra_can_kho: true }} />);
+    expect(hang()!.querySelector("button")).toBeNull();
+    expect(screen.getByText("Đã nhận")).toBeInTheDocument();
   });
 
   it("lý do vật tư đứng trước lý do khuôn; nhiều khuôn thì Đã nhận đủ khuôn; không có khuôn thì không vẽ", () => {

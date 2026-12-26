@@ -81,6 +81,7 @@ describe("ThsxDrawer · khuôn chưa nhận", () => {
 
   it("khuôn còn trong kho: cảnh báo gọi đúng tên nút Yêu cầu xuất khuôn", () => {
     const ct = chiTiet(true);
+    ct.quyen.warehouse = true;
     (ct.cong_viec.khuons as { trong_kho?: boolean }[])[0].trong_kho = true;
     render(
       <ThsxDrawer chiTiet={ct} loading={false} candidates={[]} hoTroUngVien={[]}
