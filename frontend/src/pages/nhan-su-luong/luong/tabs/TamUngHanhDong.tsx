@@ -120,7 +120,7 @@ export function TamUngHanhDong({
           disabled={pc != null}
           label={
             pc
-              ? `Đã lập phiếu chi ${pc.code} — huỷ phiếu chi trước`
+              ? `Đã lập phiếu chi ${pc.code} — hủy phiếu chi trước`
               : "Hủy phiếu đã duyệt"
           }
           icon="ban"

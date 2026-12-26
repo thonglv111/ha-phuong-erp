@@ -1167,7 +1167,7 @@ class PayrollService:
                 f"Kỳ lương {int(month):02d}/{int(year)} đã "
                 + ("CHI" if da_chi else "chốt")
                 + f" — số đã khoá nên không {viec} nữa. "
-                + ("Huỷ 'đã chi' rồi mở lại kỳ lương" if da_chi else "Mở lại kỳ lương")
+                + ("Hủy 'đã chi' rồi mở lại kỳ lương" if da_chi else "Mở lại kỳ lương")
                 + " trước, sửa xong nhớ bấm “Tính lại”."
             )
 
@@ -1576,12 +1576,12 @@ class PayrollService:
             pc = self._vouchers.get_voucher_by_salary_advance(a.id)
             if pc is not None:
                 raise PayrollValidationError(
-                    f"Phiếu tạm ứng này đã lập phiếu chi {pc.code} — huỷ phiếu chi trước rồi mới huỷ được."
+                    f"Phiếu tạm ứng này đã lập phiếu chi {pc.code} — hủy phiếu chi trước rồi mới hủy được."
                 )
         if a.status not in (ADV_PENDING, ADV_APPROVED):
             raise PayrollValidationError("Không thể hủy đề nghị này.")
         self._chan_neu_ky_luong_da_khoa(
-            a.period_year, a.period_month, "huỷ phiếu tạm ứng của kỳ đó")
+            a.period_year, a.period_month, "hủy phiếu tạm ứng của kỳ đó")
         self.chan_ngoai_pham_vi(employee_id=a.employee_id, scope=scope, actor=actor)
         try:
             may.dong_luot(self.payroll.db, "tam_ung", a.id, ly_do="Phiếu tạm ứng đã hủy.")
@@ -2876,7 +2876,7 @@ class PayrollService:
             raise PayrollValidationError(
                 "Hoa hồng do hệ thống tự tính theo hoá đơn bán trong kỳ — gỡ ở đây không có tác "
                 "dụng, tính lại là hiện lại. Không muốn tính nữa thì bỏ % hoa hồng của nhân viên "
-                "ở Lương → Thiết lập lương (chỉ ăn vào đơn chốt từ đó trở đi), hoặc huỷ hoá đơn."
+                "ở Lương → Thiết lập lương (chỉ ăn vào đơn chốt từ đó trở đi), hoặc hủy hoá đơn."
             )
         if row.source != COMPONENT_SOURCE_LINE:
             raise PayrollValidationError(
@@ -3090,7 +3090,7 @@ class PayrollService:
         if cho_chi:
             return (f"Còn {cho_chi} phiếu tạm ứng/lương đợt 1 tháng {month:02d}/{year} đã duyệt nhưng kế "
                     "toán CHƯA LẬP PHIẾU CHI — chỉ phiếu đã chi mới trừ vào lương. Lập phiếu chi (hoặc "
-                    "huỷ phiếu) rồi bấm “Tính lại”.")
+                    "hủy phiếu) rồi bấm “Tính lại”.")
 
         period_som = self.payroll.get_period_by_ym(year, month)
         if period_som is not None:
@@ -3135,7 +3135,7 @@ class PayrollService:
                           if d is not None and _as_utc(d) > _as_utc(tinh_luc))
                 if sau:
                     return (f"Có {sau} phiếu tạm ứng/lương đợt 1 tháng {month:02d}/{year} được duyệt "
-                            "hoặc huỷ SAU lần “Tính lại” gần nhất — bấm “Tính lại” để số tạm ứng trên "
+                            "hoặc hủy SAU lần “Tính lại” gần nhất — bấm “Tính lại” để số tạm ứng trên "
                             "bảng lương đúng, rồi mới chốt.")
                 # L15 (bản rà liên thông E5, 08/09/2026) — HỒ SƠ LƯƠNG / THAM SỐ / KHOẢN đổi SAU lần
                 # Tính lại cuối: HCNS sửa mức lương ngay trước khi bấm Chốt (chuyện thường) thì dòng
