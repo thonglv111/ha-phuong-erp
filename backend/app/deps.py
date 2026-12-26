@@ -763,6 +763,26 @@ def require_quyen_huy_don():
     return dependency
 
 
+def require_quyen_don_da_chot():
+    """Cổng của thao tác tay trên đơn ĐÃ CHỐT: ô "Sửa, hủy đơn đã chốt" (`o_huy_don_da_chot`)."""
+    O_QUYEN_DUOC_GAC.update({("don_hang_ban", "approve_exception"), ("don_ban_thuong_mai", "update")})
+
+    def dependency(
+        order_id: int,
+        user: CurrentUser,
+        db: Annotated[Session, Depends(get_db)],
+        authz: Annotated[AuthorizationService, Depends(get_authorization_service)],
+    ) -> User:
+        from .services.quyen_loai_chung_tu import o_huy_don_da_chot
+
+        if not authz.can(user, *o_huy_don_da_chot(db, order_id)):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                                detail="Bạn không có quyền thực hiện thao tác này")
+        return user
+
+    return dependency
+
+
 def giu_viec_duyet(db: Session, user: User, loai: str, ban_ghi_id: int) -> bool:
     """Người đã gửi hay đã giữ việc duyệt chứng từ thì ĐỌC được nó, kể cả không có ô quyền. Không mở ghi."""
     from .repositories.duyet_repo import DuyetRepository
