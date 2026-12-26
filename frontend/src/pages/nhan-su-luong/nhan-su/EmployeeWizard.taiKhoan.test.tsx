@@ -3,9 +3,9 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { EmployeeWizard } from "./EmployeeWizard";
 
-const create = vi.fn(async () => ({ employee: { id: 7 } }));
+const create = vi.fn(async (_x: unknown) => ({ employee: { id: 7 } }));
 vi.mock("../../../auth/permissions", () => ({ useTat: () => () => true }));
-vi.mock("../../../api/client", () => ({ api: { employees: { create: (_t: string, x: unknown) => create(x as never) } } }));
+vi.mock("../../../api/client", () => ({ api: { employees: { create: (_t: string, x: unknown) => create(x) } } }));
 
 afterEach(() => { cleanup(); create.mockClear(); });
 
@@ -38,5 +38,5 @@ it("bỏ tick thì lưu bình thường, không gửi tài khoản", async () =>
   fireEvent.click(screen.getByRole("checkbox", { name: /Tạo tài khoản đăng nhập/ }));
   fireEvent.click(luu());
   await waitFor(() => expect(create).toHaveBeenCalled());
-  expect((create.mock.calls[0] as unknown[])[0]).not.toHaveProperty("account");
+  expect(create.mock.calls[0][0]).not.toHaveProperty("account");
 });
