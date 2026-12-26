@@ -274,13 +274,14 @@ function OThsx({ cot, l, w, cho }: { cot: string; l: SxLenhNhom; w: SxWorkItem; 
       );
     }
     case "sl": {
-      const can = w.muc_tieu ?? w.so_luong_ra;
+      // Bước không mang số lượng (ghi kẽm…) về 0: coi như không có mốc, không in "0 / 0".
+      const can = (w.muc_tieu ?? w.so_luong_ra) || null;
       const dv = nhanChangLenh(w.don_vi_ra || (w.ngoai_dong ? w.don_vi_vao : null), w.don_vi_tinh);
       const td = tienDoThucTe(w);
       const pct = td ? td.pct : can ? Math.min(100, Math.round(((w.da_lam ?? 0) / can) * 100)) : null;
       return (
         <td className="n">
-          <span>{can != null ? num(w.da_lam ?? 0) : slTot(w)}</span>
+          {can != null || w.da_lam ? <span>{can != null ? num(w.da_lam ?? 0) : slTot(w)}</span> : <span className="lds-mu3">—</span>}
           {can != null && <span className="thsx-g2__can"> / {num(can)}{dv ? ` ${dv}` : ""}</span>}
           {pct != null && <span className="thsx-g2__pb" aria-hidden="true"><i style={{ width: `${pct}%` }} /></span>}
         </td>

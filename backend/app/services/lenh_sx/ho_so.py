@@ -1193,9 +1193,26 @@ def ngan(db: Session, lsx_id: int, *, sale_ids: set[int] | None, bay_gio: dateti
         ra["tron_goi"] = {
             "nha_cung_cap": tron[lsx_id],
             "xong": lsx.trang_thai == _DONG or ra["tien_do"]["khau"] != trang_thai.KHAU_DANG_SX,
+            **_da_nhan_tron_goi(db, lsx_id),
         }
     ra["quy_cach"], ra["dai_duoi"] = _cua_ban_to(db, lsx_id)
     return ra
+
+
+def _da_nhan_tron_goi(db: Session, lsx_id: int) -> dict:
+    """Số ĐẠT đã nhận về của lệnh trọn gói (phiếu nhận còn sống). Xưởng không ghi mẻ nào cho lệnh
+    này nên đây là số "Làm ra" duy nhất có thật."""
+    from ...repositories.thue_gia_cong_repo import ThueGiaCongRepository
+    from ..thue_gia_cong import nhan_dv_chang
+
+    repo = ThueGiaCongRepository(db)
+    viec = repo.tron_goi_cua_lenh([lsx_id])[lsx_id]
+    cap = repo.dong_song_cua_nhieu_viec([viec.id]).get(viec.id)
+    if cap is None:
+        return {"da_nhan": 0.0, "don_vi_ten": None}
+    dong = cap[0]
+    return {"da_nhan": sum(_f(x.sl_dat) for x in repo.nhan_dong_song([dong.id])),
+            "don_vi_ten": nhan_dv_chang(DonViDoRepository(db).ten_theo_ma(), dong.don_vi) or None}
 
 
 def _cua_ban_to(db: Session, lsx_id: int) -> tuple[dict | None, dict | None]:
