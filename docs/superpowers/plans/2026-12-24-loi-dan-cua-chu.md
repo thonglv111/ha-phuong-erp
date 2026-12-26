@@ -19,8 +19,8 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | 3 | Hộp thư: một chỗ nhận mọi thông báo | C | Đạt. Tự bấm 26/12: số cạnh Hộp thư, trên chuông và tab Chưa đọc luôn khớp; kho xuất xong báo đúng một dòng, người không có quyền xem kho thì không có nút mở chứng từ | Đạt. Tự bấm 26/12: tin tới trong một giây, đọc và duyệt ngay trong Hộp thư, số luôn khớp, kho xuất xong báo đúng một dòng, điện thoại |
 | 4 | Công việc, tab Duyệt: một chỗ duyệt mọi loại đơn | C | Đạt. Tự bấm 26/12: duyệt gộp hai đơn, Tôi đã gửi, Đã xong, điện thoại; các loại đơn khác bấm ở dòng 8, 10, 11 | Đạt. Tự bấm 26/12: duyệt gộp hai đơn, Tôi đã gửi, Đã xong, điện thoại |
 | 5 | Công việc, Việc của tôi và việc theo vai làm cho xong hết, rồi ẩn phần Trưởng phòng chia việc | I, J | Tự bấm tới 26/12: đủ mười khâu đạt, phần chia việc đã ẩn | |
-| 6 | Tab Quy trình trong ngăn chứng từ | K | Tự bấm 26/12 trên đơn mua, báo giá, phiếu giao hàng: đạt | Tự bấm 26/12 trên đơn mua: sơ đồ đường đi có nhánh, bảng lịch sử, điện thoại, đều đạt; báo giá có nhánh theo điều kiện, đạt; còn phiếu giao hàng |
-| 7 | Không có tab Chứng từ và tab Bình luận | K, G | Tự xem 26/12: ngăn đơn mua không có hai tab này, báo giá có hai tab Báo giá và Quy trình, phiếu giao hàng có Hàng giao, Sổ kho, Quy trình, Nhật ký; mã nguồn không còn hai tab này ở đâu: đạt | Tự xem 26/12: đơn mua và báo giá không có hai tab này; còn các ngăn khác |
+| 6 | Tab Quy trình trong ngăn chứng từ | K | Đạt. Tự bấm 26/12 trên đơn mua, báo giá, phiếu giao hàng | Đạt. Tự bấm 26/12 trên đơn mua, báo giá (sơ đồ có nhánh), phiếu giao hàng: duyệt xong người lập thấy đổi ngay không tải lại, điện thoại |
+| 7 | Không có tab Chứng từ và tab Bình luận | K, G | Đạt. Tự xem 26/12: ngăn đơn mua không có hai tab này, báo giá có hai tab Báo giá và Quy trình, phiếu giao hàng có Hàng giao, Sổ kho, Quy trình, Nhật ký; mã nguồn không còn hai tab này ở đâu | Đạt. Tự xem 26/12: đơn mua, báo giá, phiếu giao hàng, đơn hàng sản xuất không có hai tab này; mã nguồn cũng không còn |
 | 8 | Báo giá và Đơn mua hàng đi qua quy trình duyệt, chủ dự án tự đặt luồng | D | Tự bấm 26/12: Đơn mua đổi cách từ chối trên màn, từ chối, trả lại hai lần, gửi lại, duyệt; Báo giá gửi và duyệt có ý kiến, đều đạt. Đơn bị trả lại rồi hủy ghi đúng người trả lại, người hủy và lý do: đạt | Tự bấm 26/12: Báo giá và Đơn mua hàng (bật duyệt trên màn) gửi, trả lại, gửi lại, duyệt, bấm mã đơn mua ở Công việc mở đúng ngăn, đều đạt |
 | 9 | Bỏ màn Đơn mua hàng ở phân hệ Kế toán | D | Đạt. Tự bấm 26/12: thanh bên Kế toán không còn mục này; ma trận quyền cũng không còn dòng này | Đạt. Tự bấm 26/12: thanh bên Kế toán và ma trận quyền đều không còn |
 | 10 | Nghỉ phép, xin hủy phép, tăng ca, đi muộn về sớm, chỉnh công, máy chấm công, hồ sơ, tạm ứng nối vào quy trình duyệt | E, F | Tự bấm 25/12 và 26/12: tạm ứng, lương đợt 1, tăng ca, xin hủy tăng ca, đi muộn về sớm, nghỉ phép, xin hủy phép, cập nhật hồ sơ, máy chấm công, chỉnh công đều đạt | Tự bấm 26/12: cập nhật hồ sơ đạt, kể cả người được ủy quyền duyệt thay; các đơn khác không cài |
@@ -28,7 +28,7 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | 12 | Lập hóa đơn từ phiếu giao hàng | G | Tự bấm 26/12: đạt, phần khách trả đang chờ kho nhập không lập được hóa đơn | |
 | 13 | In từ phiếu giao hàng, chọn một trong hai mẫu | G | Tự bấm và in thử hai mẫu 26/12: đạt | |
 | 14 | Trợ lý bấm Xuất hàng bằng ô quyền riêng; Kinh doanh chỉ thao tác đơn nháp | G, H | Tự bấm 26/12: Sale mở đơn đã chốt chỉ xem, đơn nháp thì sửa và hủy được; Trợ lý có nút Lập phiếu giao hàng; vai mẫu cho cài mới đã có Trợ lý kinh doanh với đủ ô | |
-| 15 | In Hà Phương không cho tồn kho âm | G, H | | Tự bấm 26/12: đơn thương mại xuất quá tồn bị chặn; phiếu giao hàng lấy đơn thiếu tồn hiện "Tồn 0, thiếu 50" và khóa nút Xác nhận; hai người cùng xác nhận trên Postgres thì một phiếu bị chặn; còn đơn sản xuất, và gộp bản sửa lỗi sai tồn khi hai thủ kho ghi sổ cùng lúc (sửa xong ở SVN, đã thử trên Postgres) |
+| 15 | In Hà Phương không cho tồn kho âm | G, H | | Tự bấm 26/12: đơn thương mại xuất quá tồn bị chặn; phiếu giao hàng lấy đơn thiếu tồn hiện "Tồn 0, thiếu 50" và khóa nút Xác nhận; hai người cùng xác nhận trên Postgres thì một phiếu bị chặn; đơn sản xuất đòi 100 trên tồn 30 bị khóa nút, giao 30 thì đơn ghi còn 70; còn gộp hai bản khóa kho `1701a44b` (đã sang) và `54212542` |
 | 16 | Giao diện dễ dùng, dễ hiểu, sát qt-mold, module đặt đúng chỗ trên thanh bên | mọi gói | | |
 | 17 | Kiểm và sửa lại ma trận phân quyền sau khi xong hết | H | Tới 26/12: đổi tên sáu ô, gỡ ô duyệt cũ, luật hủy đơn mua đều đạt; vai mẫu cài mới đã sửa; khối "Vai này đang duyệt" ở trang vai đã có, còn lần kiểm cuối | |
 | 18 | Tài liệu hướng dẫn khớp với phần mềm mới | H | | |
@@ -89,9 +89,10 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
   cùng duyệt, hay một duyệt một từ chối, thì một người được, người kia nhận câu báo ai đã quyết; nhận việc, lập đơn từ một báo giá, xác nhận
   phiếu giao cũng vậy; hai khách cùng lấy 5 trên tồn 7 chỉ một phiếu qua. Migration từ DB trắng chạy đủ, lượt hai không làm gì. LỖI THẬT: hai thủ kho
   cùng ghi sổ hai phiếu xuất trên một lô còn 10, mỗi phiếu 5, có vòng sổ còn 5 thay vì 0 (có từ trước đợt này). K đã sửa: khóa lô rồi đọc lại
-  số mới. Thử lại trên Postgres: mười vòng đều đúng, người sau chờ rồi trừ từ số mới, thiếu thì báo không đủ. Đã commit `1701a44b`, còn gộp sang Hà Phương.
-  Cùng loại: hai phiếu của một yêu cầu kho ghi sổ cùng lúc mất một lần cộng số đã xuất. K sửa thêm khóa yêu cầu; thử trên Postgres bốn vòng đều đúng. Còn chờ commit.
-- Tin chuông hiện ngay trên màn thật, không phải tải lại trang.
+  số mới. Thử lại trên Postgres: mười vòng đều đúng, người sau chờ rồi trừ từ số mới, thiếu thì báo không đủ. Đã commit `1701a44b`, đã sang Hà Phương (`bafe382d`).
+  Cùng loại: hai phiếu của một yêu cầu kho ghi sổ cùng lúc mất một lần cộng số đã xuất. K sửa thêm khóa yêu cầu; thử trên Postgres bốn vòng đều đúng. Đã commit `54212542`, còn gộp sang Hà Phương.
+- Tin chuông hiện ngay trên màn thật, không phải tải lại trang: Hà Phương đạt 26/12, còn xem ở Sao Việt Nhật.
+- Tài khoản lập Phiếu giao hàng phải gắn hồ sơ nhân viên, chưa gắn thì xác nhận bị từ chối. Trước khi bàn giao phải kiểm tài khoản Trợ lý ở cả hai bản.
 - Dữ liệu giả `frontend/src/pages/quy-trinh-duyet/__thu__/` và cờ `VITE_DUYET_THU`: đã gỡ, rà lại 26/12 không còn.
 - Các gói D, E, F: mỗi loại chứng từ tự viết `doc_dong` không khóa, `khoa_nhieu` và `doc_nhieu` đọc theo lô, khai `trang_thai()` để tab Trạng thái không trống.
 - Tài liệu hướng dẫn của cả hai bản sửa cùng lượt với chức năng.
