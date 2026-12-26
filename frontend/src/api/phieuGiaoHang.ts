@@ -170,6 +170,11 @@ export interface PhieuGiaoSoKho {
   ten: string | null;
   dvt: string | null;
   so_luong: number;
+  kho_id: number;
+  kho_ten: string | null;
+  ma_lo: string | null;
+  /** Tồn của mặt hàng ở kho đó ngay sau khi dòng được ghi sổ, theo `dvt`. */
+  ton_sau: number;
 }
 
 export interface PhieuGiaoNhatKy {

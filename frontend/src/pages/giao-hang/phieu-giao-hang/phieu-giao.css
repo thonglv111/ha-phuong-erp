@@ -63,7 +63,9 @@
 /* Bảng trong ngăn: cuộn ngang khi ngăn hẹp, tên hàng xuống dòng chứ không bị cắt. */
 .pgh-cuon { overflow-x: auto; }
 .pgh-ct { min-width: 640px; }
-.pgh-so { min-width: 620px; }
+.pgh-so { min-width: 760px; }
+.pgh-so .pgh-c-sl { width: 80px; }
+.pgh-so .pgh-c-don { width: 112px; }
 .pgh-nk { min-width: 520px; }
 .pgh-ct td, .pgh-so td, .pgh-nk td { vertical-align: top; }
 .lds-g td.pgh-ten { white-space: normal; overflow-wrap: anywhere; }

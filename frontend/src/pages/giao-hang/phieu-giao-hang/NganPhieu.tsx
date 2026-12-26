@@ -125,6 +125,8 @@ export function NganPhieu({
       .catch((e) => baoLoi(e, "Không ghi được."));
   };
 
+  // Cột trái đã ghi Kho xuất: chỉ khi các dòng nằm ở hơn một kho mới cần nói từng dòng.
+  const nhieuKho = new Set(soKho?.map((r) => r.kho_id)).size > 1;
   const inDuoc = !chiXem && !!p && p.dong.some((d) => d.so_xuat > 0);
   const lapHd = !chiXem && !!p && can("hoa_don_ban", "create") && CON_GHI_DUOC.includes(p.trang_thai_hien)
     && p.orders.some((o) => !o.chua_ghi_duoc_vi);
@@ -259,14 +261,17 @@ export function NganPhieu({
                         {p.orders.length > 1 && <th className="pgh-c-don">Đơn bán</th>}
                         <th className="pgh-c-don">Phiếu kho</th>
                         <th className="pgh-c-ngay">Ngày</th>
+                        {nhieuKho && <th className="pgh-c-don">Kho</th>}
+                        <th className="pgh-c-lo">Lô</th>
                         <th className="n pgh-c-sl">Nhập</th>
                         <th className="n pgh-c-sl">Xuất</th>
+                        <th className="n pgh-c-sl">Tồn sau</th>
                         <th className="pgh-c-dvt">ĐVT</th>
                       </tr>
                     </thead>
                     <tbody>
                       {soKho?.length === 0 && (
-                        <tr><td className="lds-trong" colSpan={p.orders.length > 1 ? 7 : 6}>Kho chưa ghi sổ dòng nào cho phiếu này.</td></tr>
+                        <tr><td className="lds-trong" colSpan={8 + (p.orders.length > 1 ? 1 : 0)}>Kho chưa ghi sổ dòng nào cho phiếu này.</td></tr>
                       )}
                       {soKho?.map((r, i) => (
                         <tr key={`${r.voucher_id}-${i}`}>
@@ -278,8 +283,11 @@ export function NganPhieu({
                               : r.phieu_ma}
                           </td>
                           <td>{ngayVN(r.ngay)}</td>
+                          {nhieuKho && <td>{r.kho_ten}</td>}
+                          <td className="pgh-ten">{r.ma_lo}</td>
                           <td className="n">{r.loai === "NHAP" ? soVN(r.so_luong) : null}</td>
                           <td className="n">{r.loai === "XUAT" ? soVN(r.so_luong) : null}</td>
+                          <td className="n">{soVN(r.ton_sau)}</td>
                           <td>{r.dvt}</td>
                         </tr>
                       ))}

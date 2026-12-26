@@ -48,6 +48,7 @@ from ..services.kho_gia_goc_service import (
     chan_chot_khi_xuat_am,
 )
 from ..services.kho_giay import chuan_kho, co_don_vi_goc, co_kho, nhan_kho
+from ..services.kho_giay import khoa_ton_dong as _kho_nxt
 from ..services.rbac_service import AuthorizationService
 from ..services.vat_lieu_kho_service import VatLieuKhoService
 from ..schemas.stock import (
@@ -657,16 +658,6 @@ def bao_cao_chuyen_kho(
 # CHÍNH XÁC từng kỳ. Chưa có snapshot kỳ trước (kỳ đầu tiên) → đầu kỳ dựng từ luỹ kế trước `tu`
 # (định giá BQ gộp lịch sử trước — chỉ dùng cho lần bootstrap). SL khớp tồn thật (Σ nhập − Σ xuất);
 # GT là bản dựng theo BQ. BAO GỒM điều chuyển (nhập/xuất thật của từng kho).
-
-def _kho_nxt(ln) -> tuple[int, int, str]:
-    """(rộng, dài, đơn vị gốc) của dòng phiếu trong N-X-T: giấy tách dòng theo khổ + đơn vị gốc, vật tư
-    theo đơn vị gốc (cùng khoá tồn — tờ với kg, thùng với kg khác thang nên không bao giờ chung một
-    dòng); hàng khác (0, 0, "") gom theo mã."""
-    if co_kho(ln.hang_loai):
-        kr, kd = chuan_kho(ln.kho_rong, ln.kho_dai)
-        return (kr, kd, (ln.don_vi_goc or "").strip().lower())
-    return (0, 0, "")
-
 
 def _cuoi_ky_khi_am(dau_sl: float, dau_gt: int, nhap_sl: float, nhap_gt: float,
                     xuat_sl: float) -> tuple[float | None, int] | None:
