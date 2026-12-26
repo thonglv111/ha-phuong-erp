@@ -72,6 +72,7 @@ def _dem(w, h) -> dict:
     ra = w.c.get("/api/hop-thu/dem", headers=h).json()
     assert ra["total"] == ra["unread"]
     assert len(ra.pop("unreadTasks")) <= ra["pending"]
+    ra.pop("mine"), ra.pop("unclaimed")  # phần của màn Công việc, kiểm ở tests/phan_viec
     return ra
 
 

@@ -15,6 +15,9 @@ export interface DemHopThu {
   unread: number;
   /** Mã các việc chờ còn tin chưa đọc, nằm trong `unread`. */
   unreadTasks: string[];
+  /** Việc đang giao cho tôi và việc chờ trong hàng tôi làm: hai phần còn lại của số "Công việc". */
+  mine: number;
+  unclaimed: number;
 }
 
 interface DongChung {

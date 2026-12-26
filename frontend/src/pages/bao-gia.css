@@ -2202,3 +2202,8 @@ select.input {
 
 /* Đầu ngăn báo giá: tên người phụ trách là chữ thường, không viết hoa đậm. */
 .rdx-quote .subline .tag { font-weight: 400; letter-spacing: 0; text-transform: none; }
+/* Ngăn báo giá: nhãn bốn ô khách, tiêu đề cột, tên khách và tên sản phẩm là chữ thường, không đậm. */
+.rdx-quote:not(.bgtm) .dkh__k { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.rdx-quote:not(.bgtm) .dkh__v { font-weight: 400; }
+.rdx-quote:not(.bgtm) .bg-dong thead th { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.rdx-quote:not(.bgtm) .bg-dong .pname { font-weight: 400; }

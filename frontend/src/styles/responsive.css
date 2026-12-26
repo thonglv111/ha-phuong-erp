@@ -1154,16 +1154,22 @@
     row-gap: 8px;
     padding: var(--sp-4);
   }
+  /* Hàng đầu là tiêu đề cùng nút ×; các nút còn lại xuống hàng dưới. */
   .dhb__drawer-header .dhb__drawer-headmain {
-    flex: 1 1 100%;
+    flex: 1 1 calc(100% - 64px);
+    min-width: 0;
+  }
+  .dhb__drawer-header > .btn {
+    order: 1;
   }
   .dhb__drawer-header .dhb__drawer-cust {
     min-width: 0;
     align-items: flex-start;
     overflow-wrap: break-word;
   }
-  /* Nút × về mép phải hàng nút, các nút còn lại dồn trái. */
   .dhb__drawer-header > .btn--ghost:last-child {
+    order: 0;
+    align-self: flex-start;
     margin-left: auto;
   }
 }

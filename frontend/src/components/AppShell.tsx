@@ -1867,7 +1867,7 @@ export function AppShell() {
           itemChildren={itemChildren}
           dynamicItems={dynamicItems}
           badges={badges}
-          counts={{ "hop-thu": demHopThu?.total ?? 0, "cong-viec": demHopThu?.pending ?? 0 }}
+          counts={{ "hop-thu": demHopThu?.total ?? 0, "cong-viec": demHopThu?.congViec ?? 0 }}
           hiddenIds={hiddenIds}
           onClose={() => setNavOpen(false)}
         />

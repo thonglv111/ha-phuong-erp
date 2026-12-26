@@ -1,5 +1,5 @@
-// Mọi con số của Hộp thư (menu, chuông, tab) lấy từ MỘT lượt hỏi `/api/hop-thu/dem` ở đây, không chỗ nào
-// tự đếm. `nhacHopThu()` báo "có thể đã đổi": khung app gọi khi SSE tới, màn Hộp thư gọi sau khi thao tác.
+// Mọi con số của Hộp thư (menu, chuông, tab) và số cạnh Công việc lấy từ MỘT lượt hỏi `/api/hop-thu/dem`
+// ở đây, không chỗ nào tự đếm. `nhacHopThu()` báo "có thể đã đổi": khung app gọi khi SSE tới, màn Hộp thư gọi sau khi thao tác.
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 
 import { hopThuApi, type DemHopThu } from "../api/hopThu";
@@ -48,8 +48,9 @@ const dangKy = (f: () => void) => {
   return () => void nghe.delete(f);
 };
 
-/** `mayChu` là số đúng như máy chủ trả, chưa trừ việc đang chờ gửi: để biết có gì MỚI tới hay không. */
-export function useDemHopThu(tokenMoi: string | null): (DemHopThu & { mayChu: DemHopThu }) | null {
+/** `congViec` là số cạnh Công việc: việc của tôi, việc chưa ai nhận và đơn chờ tôi duyệt.
+ *  `mayChu` là số đúng như máy chủ trả, chưa trừ việc đang chờ gửi: để biết có gì MỚI tới hay không. */
+export function useDemHopThu(tokenMoi: string | null): (DemHopThu & { congViec: number; mayChu: DemHopThu }) | null {
   const so = useSyncExternalStore(dangKy, () => dem);
   useEffect(() => {
     if (tokenMoi === token) return;
@@ -64,8 +65,9 @@ export function useDemHopThu(tokenMoi: string | null): (DemHopThu & { mayChu: De
     if (!so) return so;
     // Việc đang chờ gửi rời số việc chờ; số chưa đọc chỉ giảm nếu việc đó còn chưa đọc.
     const chuaDoc = (so.unreadTasks ?? []).filter((id) => tru.has(id)).length;
+    const pending = Math.max(0, so.pending - tru.size);
     return {
-      ...so, pending: Math.max(0, so.pending - tru.size),
+      ...so, pending, congViec: pending + (so.mine ?? 0) + (so.unclaimed ?? 0),
       total: Math.max(0, so.total - chuaDoc), unread: Math.max(0, so.unread - chuaDoc), mayChu: so,
     };
   }, [so, tru]);

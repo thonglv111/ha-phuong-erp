@@ -130,6 +130,22 @@ def test_hang_ai_ranh_nguoi_sau_biet_ai_da_nhan(client):
     assert loi["code"] == "ITEM_TAKEN" and "A đã nhận" in loi["message"]
 
 
+def test_so_canh_cong_viec_di_kem_so_hop_thu(client):
+    """Thanh bên lấy ba phần của số "Công việc" từ đúng lượt hỏi số Hộp thư, khớp với `/badge`."""
+    n = _ban(CACH_AI_RANH)
+    v = _mot("lap_don_ban", _bao_gia("BG-API-SO"))
+
+    def so(ai: int) -> tuple[int, int, int]:
+        hop = client.get("/api/hop-thu/dem", headers=_h(ai)).json()
+        badge = _get(client, ai, "/badge")
+        assert (hop["mine"], hop["unclaimed"], hop["pending"]) == (badge["mine"], badge["unclaimed"], badge["approvals"])
+        return hop["mine"], hop["unclaimed"], hop["pending"]
+
+    assert so(n["b"]) == (0, 1, 0)
+    _post(client, n["a"], f"/items/{v.id}/claim")
+    assert (so(n["a"]), so(n["b"])) == ((1, 0, 0), (0, 0, 0))
+
+
 def test_nhieu_viec_mot_viec_hong_thi_khong_viec_nao_doi(client):
     n = _ban()
     v1 = _mot("lap_don_ban", _bao_gia("BG-API-4"))
