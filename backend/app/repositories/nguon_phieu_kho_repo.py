@@ -128,6 +128,16 @@ class NguonPhieuKhoRepository:
                 don[pid].append(so_don)
         return {pid: (None, ma, don[pid], khach, xe, None) for pid, (ma, khach, xe) in dau.items()}
 
+    def nguoi_nhan_theo_phieu(self, ids) -> dict[int, str]:
+        """Người nhận hàng của phiếu giao hàng: người ghi trên phiếu, trống thì tên khách."""
+        ids = {int(i) for i in ids if i}
+        if not ids:
+            return {}
+        cau = (select(PhieuGiaoHang.id, PhieuGiaoHang.nguoi_nhan, Customer.name)
+               .outerjoin(Customer, Customer.id == PhieuGiaoHang.customer_id)
+               .where(PhieuGiaoHang.id.in_(ids)))
+        return {pid: (nhan or "").strip() or khach for pid, nhan, khach in self.db.execute(cau).all()}
+
     def giao_theo_chuyen(self, trip_ids: set[int]) -> dict[int, tuple]:
         """`{chuyến: (mã lượt xe, mã yêu cầu giao, số đơn, tên khách, biển số xe, tên tài xế)}` — ô
         "Nguồn" và khối "Giao hàng" của yêu cầu kho do Giao hàng lập (đề nghị xuất giao khách, đề

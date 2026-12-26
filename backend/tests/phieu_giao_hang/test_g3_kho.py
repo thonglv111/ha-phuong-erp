@@ -484,3 +484,23 @@ def test_cap_nhat_phieu_loi_thi_kho_khong_nhap_hang_tra(client, h, monkeypatch):
     assert _trang_thai_phieu_kho(client, h, vid) == "draft" and _ton(rl) == 10 and _da_giao(a, la) == 10
     assert _ghi_so(client, h, vid).status_code == 200
     assert _da_giao(a, la) == 6 and _ton(rl) == 14
+
+
+def test_phieu_kho_ghi_nguoi_nhan_cua_phieu_giao_trong_thi_ten_khach(client, h):
+    """Người nhận hàng ở cửa kho là người ghi trên phiếu giao, không phải người lập yêu cầu."""
+    from app.models.customer import Customer
+    from app.models.stock_voucher import StockVoucher
+
+    for nguoi_nhan in ("Chi Lan", None):
+        kh = _khach()
+        a, (la,) = _don(kh)
+        p = _gui(client, h, kh, (a, la, 2))
+        with SessionLocal() as db:
+            db.get(PhieuGiaoHang, p["id"]).nguoi_nhan = nguoi_nhan
+            db.commit()
+            mong = nguoi_nhan or db.get(Customer, kh).name
+        yc = client.get(f"/api/kho/de-nghi/{_yc(p).id}", headers=h).json()
+        assert yc["nguoi_giao_nhan"] == mong
+        vid = _lap_phieu_kho(client, h, p, (_dong_yc(p, a), 2, None))
+        with SessionLocal() as db:
+            assert db.get(StockVoucher, vid).nguoi_giao_nhan == mong

@@ -1896,8 +1896,8 @@ function VoucherCreateDrawer({
   // Câu máy chủ hỏi khi ghi sổ phải xuất quá tồn mà người dùng chưa thấy ở hộp xác nhận.
   const [hoiAm, setHoiAm] = useState<{ id: number; cau: string } | null>(null);
   const [loiHoiAm, setLoiHoiAm] = useState<string | null>(null);
-  // Người giao/nhận hàng = NGƯỜI YÊU CẦU, khoá cứng — server tự chốt từ tài khoản người tạo yêu cầu.
-  const nguoiGiaoNhan = request.nguoi_tao_ten ?? "";
+  // Người giao/nhận hàng khoá cứng, server chốt: người yêu cầu; đề nghị của phiếu giao hàng thì người nhận trên phiếu.
+  const nguoiGiaoNhan = request.nguoi_giao_nhan ?? request.nguoi_tao_ten ?? "";
   // ĐIỀU CHUYỂN: ghi chú phiếu nhập đích LẤY SẴN từ ghi chú điều chuyển (đã gắn vào yêu cầu); sửa được.
   const [ghiChu, setGhiChu] = useState(request.dieu_chuyen ? (request.ghi_chu ?? "") : "");
   // Chứng từ (ảnh/PDF) chọn SẴN lúc tạo — giữ client-side, upload sau khi có voucher_id.
@@ -2562,7 +2562,8 @@ function VoucherCreateDrawer({
                   <label className="kna-o-truong">
                     <span>{isNhap ? "Người giao hàng" : "Người nhận hàng"}</span>
                     <input className="kna-o kna-o--khoa" value={nguoiGiaoNhan} readOnly
-                      title="Luôn là người yêu cầu, lấy theo tài khoản nên không sửa được." />
+                      title={request.nguoi_giao_nhan ? "Người nhận ghi trên phiếu giao hàng, không sửa được ở đây."
+                        : "Luôn là người yêu cầu, lấy theo tài khoản nên không sửa được."} />
                   </label>
                   <label className="kna-o-truong">
                     <span>Ghi chú</span>
