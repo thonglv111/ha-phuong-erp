@@ -233,16 +233,26 @@ a.ht-dong__than { color: inherit; text-decoration: none; }
   }
 }
 
-/* Chân màn đọc một hàng: chỗ hẹp thì "Đánh dấu chưa đọc", rồi "Mở chứng từ" chỉ còn biểu tượng
-   (chữ vẫn nằm đó cho trình đọc màn hình, rê chuột có chú thích). Điện thoại giữ nguyên. */
+/* Chân màn đọc: chỗ hẹp thì "Đánh dấu chưa đọc" chỉ còn biểu tượng; "Mở chứng từ" giữ chữ khi hàng còn chỗ
+   (chữ đã ẩn vẫn nằm đó cho trình đọc màn hình, rê chuột có chú thích). Điện thoại giữ nguyên. */
 @media (min-width: 768px) {
   .ht-doc .dy-quyet__hang { container: chan-doc / inline-size; }
   .ht-doc .dy-quyet__truoc { flex-wrap: nowrap; }
   @container chan-doc (max-width: 860px) {
     .ht-doc .ht-chu-doc { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
+  /* Đủ nút thì ép bớt đệm ngang để còn một hàng. */
   @container chan-doc (max-width: 730px) {
-    .ht-doc .ht-chu-mo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .ht-doc .dy-quyet__hang .btn { min-width: 40px; justify-content: center; padding-inline: 8px; white-space: nowrap; }
+  }
+  /* Có "Duyệt và sang việc kế tiếp" mà một hàng không đủ: nút xem chứng từ một hàng, nút quyết một hàng. */
+  @container chan-doc (max-width: 650px) {
+    .ht-doc .dy-quyet__hang:has(> .dy-quyet__ke) > .dy-quyet__truoc { flex: 1 0 100%; }
+  }
+  /* Ngăn rất hẹp: nút quyết cũng không đủ một hàng thì nút kế tiếp kéo hết bề ngang, như điện thoại. */
+  @container chan-doc (max-width: 500px) {
+    .ht-doc .dy-quyet__hang > .dy-quyet__ke { flex: 1 0 100%; justify-content: center; }
+    .ht-doc .dy-quyet__hang:not(:has(> .dy-quyet__ke)) .ht-chu-mo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
   /* Không còn gì để quyết thì chân còn rộng: hai nút hiện chữ như ngăn tin thường. */
   .ht-doc .dy-quyet__hang > .dy-quyet__truoc:only-child :is(.ht-chu-mo, .ht-chu-doc) { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
