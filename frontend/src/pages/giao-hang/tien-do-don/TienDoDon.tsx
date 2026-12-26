@@ -471,13 +471,16 @@ export function BuocGiaoHang({
   // có khỏi mặt hàng có ở kho nhưng đã bị giữ. Câu cũ "Chưa có hàng của đơn này ở kho nào" nói cả
   // phần đã giữ cho lần xuất đang chờ, nên hàng nằm sẵn trong kho vẫn bị báo là không có (04/11/2026).
   const choXuat = td.cum.filter((c) => c.con_phai_giao > 0);
-  const tenCac = (cs: DonTienDoCum[]) => (td.cum.length === 1 ? "hàng của đơn" : cs.map((c) => c.ten).join(" và "));
+  // Từ ba món trở lên thì đếm: nối tên bằng "và" thành mấy dòng chữ không đọc nổi.
+  const tenCac = (cs: DonTienDoCum[]) => (td.cum.length === 1 ? "hàng của đơn"
+    : cs.length >= 3 ? `${cs.length} mặt hàng` : cs.map((c) => c.ten).join(" và "));
   const chuaCo = choXuat.filter((c) => c.ton_that <= 0);
   const biGiu = choXuat.filter((c) => c.ton_that > 0);
   const lenhCho = chuaCo.flatMap((c) => c.lenh.map((l) => l.ma)).filter((m, i, a) => a.indexOf(m) === i);
   const cauChuaXuatDuoc = [
-    chuaCo.length > 0 && `Kho chưa có ${tenCac(chuaCo)}.${lenhCho.length > 0
-      ? ` Kho nhận hàng từ ${lenhCho.join(" và ")} xong là ${xuat ? "xuất" : "giao"} được.` : ""}`,
+    chuaCo.length > 0 && `Kho chưa có ${tenCac(chuaCo)}${chuaCo.length >= 3 ? " của đơn này" : ""}.${
+      lenhCho.length === 0 ? "" : ` ${lenhCho.length >= 3 ? `${lenhCho.length} lệnh sản xuất nhập kho`
+        : `Kho nhận hàng từ ${lenhCho.join(" và ")}`} xong là ${xuat ? "xuất" : "giao"} được.`}`,
     biGiu.length > 0 && `${hoaDau(tenCac(biGiu))} có ở kho nhưng đã giữ hết cho ${
       biGiu.some((c) => (c.giu_don_khac ?? 0) > 0) ? "đơn khác của khách" : xuat ? "lần xuất đang chờ" : "yêu cầu đang chờ"}.`,
   ].filter(Boolean).join(" ");
@@ -501,7 +504,10 @@ export function BuocGiaoHang({
     // Chỉ nói chuyện hàng giữ cho đơn khác khi chính nó làm giao được thấp hơn phần còn phải giao —
     // tồn dư đủ cho phần còn lại thì câu đó là nhiễu (13/10/2026).
     if (giu > 0 && c.giao_duoc < c.con_phai_giao) return `${so(giu)} trong ${so(ton)}${c.don_vi ? ` ${c.don_vi}` : ""} ở kho đang giữ cho đơn khác`;
-    if (c.giao_duoc > 0) return (c.ton_kho ?? []).map((r) => r.kho_ten).join(" và ");
+    if (c.giao_duoc > 0) {
+      const kho = c.ton_kho ?? [];
+      return kho.length >= 3 ? `${kho.length} kho` : kho.map((r) => r.kho_ten).join(" và ");
+    }
     if (c.con_phai_giao <= 0) return undefined;
     return c.co_lenh ? "kho chưa nhận hàng" : "kho không còn hàng";
   };
@@ -641,7 +647,7 @@ export function BuocGiaoHang({
       )}
 
       {order.status === "ordered" && conPhai ? (
-        <ChanKhung chu={!canWrite ? (xuat ? "Chỉ xem: vai của bạn chưa được bật ô Lập phiếu ở Phiếu giao hàng."
+        <ChanKhung chu={!canWrite ? (xuat ? "Chỉ xem: vai của bạn chưa có ô Thao tác ở Phiếu giao hàng."
             : "Chỉ xem: vai của bạn chưa được bật ô Thao tác ở màn Giao hàng.")
           : tongGiaoDuoc > 0 ? `${xuat ? "Xuất" : "Giao"} được tối đa ${so(tongGiaoDuoc)}${motDv}.`
           : cauChuaXuatDuoc}>
