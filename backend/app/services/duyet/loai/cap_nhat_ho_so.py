@@ -96,15 +96,15 @@ class CapNhatHoSo(LoaiDonNhanSu):
         return self._cac_dong(db, obj, che=True)
 
     def tom_tat(self, db, obj, user):
-        from ...employee_service import SENSITIVE_FIELDS
-
         xem = user is not None and AuthorizationService(RoleRepository(db)).can(user, "nhan_su", "view_salary")
         bg = self.doc(db, obj)
         so_moi = not xem and self.thay_so_moi(db, obj, user)
-        facts = [{"label": a, "value": b} for a, b in self._cac_dong(db, obj, che=not xem, so_moi=so_moi) if b]
-        if not xem and set(obj.changes or {}) & set(SENSITIVE_FIELDS):
+        dong = self._cac_dong(db, obj, che=not xem, so_moi=so_moi)
+        facts = [{"label": a, "value": b} for a, b in dong if b]
+        # Dòng cuối là lý do người gửi gõ, không tính. Ô cũ trống mà thấy số mới thì không có gì bị che.
+        if any(CHE in b for _, b in dong[:-1]):
             # Bản tắt lương không có ô Xem lương để mà xin.
-            ly_do = ("Số đang có được che." if tat(LUONG)
+            ly_do = ("Số tài khoản đang có được che." if tat(LUONG)
                      else "Bạn chưa có ô Xem lương ở Hồ sơ nhân sự.")
             facts.append({"label": "Số đang che", "value": ly_do})
         nv = EmployeeRepository(db).get_by_id(obj.employee_id)

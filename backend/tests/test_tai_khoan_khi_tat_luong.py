@@ -121,3 +121,25 @@ def test_chi_nguoi_dang_giu_viec_thay_so_moi(client, monkeypatch, tat):
             assert r.json()["current"]["bank_account"] == "••••"
     ds = client.get("/api/employees/update-requests", headers=dang_nhap(client, "tk_giu")).json()
     assert [x["changes"]["bank_account"] for x in ds["items"]] == ["••••"]
+
+
+@pytest.mark.parametrize("cu, dong_che", [(None, None), ("111", "Số tài khoản đang có được che.")])
+def test_chi_bao_dang_che_khi_co_so_bi_che(client, monkeypatch, cu, dong_che):
+    monkeypatch.setattr(settings, "phan_he_tat", "luong")
+    admin(client)
+    nv = _nhan_vien(client)
+    uid = tao_nguoi("tk_giu", {"nhan_su": THAO_TAC}, phong="Phòng thử tài khoản")
+    with SessionLocal() as db:
+        db.get(Employee, nv).bank_account = cu
+        yc = ProfileUpdateRequest(employee_id=nv, changes={"bank_account": "333"})
+        db.add(yc)
+        db.commit()
+        luot = DuyetLuot(loai=LOAI.khoa, ban_ghi_id=yc.id, so="HS-T", vong=1, trang_thai="running",
+                         anh_chup={"levels": []}, nguoi_gui_id=uid, gui_luc=bay_gio())
+        db.add(luot)
+        db.flush()
+        db.add(DuyetViec(luot_id=luot.id, loai=LOAI.khoa, ban_ghi_id=yc.id, buoc=0, lan=1,
+                         nguoi_id=uid, kieu="original", trang_thai="pending", tao_luc=bay_gio()))
+        db.commit()
+        the = LOAI.tom_tat(db, db.get(ProfileUpdateRequest, yc.id), db.get(User, uid))
+    assert {f["label"]: f["value"] for f in the["facts"]}.get("Số đang che") == dong_che

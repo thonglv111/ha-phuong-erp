@@ -126,7 +126,7 @@ export function KhoiPhanViec({ pv, vaiId, khoa = false, onMoPhongBan }: {
               {chiaViec && <th className="pv__c-han">Hạn chia (giờ)</th>}
               <th className="pv__c-han">Hạn làm (giờ)</th>
               <th className="pv__c-vai">Vai nhận</th>
-              <th>Cách nhận</th>
+              <th className="pv__c-cach">Cách nhận</th>
               {coNguoi && <th className="pv__c-nguoi">Người nhận</th>}
             </tr>
           </thead>
