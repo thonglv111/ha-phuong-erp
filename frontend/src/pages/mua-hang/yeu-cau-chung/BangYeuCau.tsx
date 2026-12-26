@@ -5,7 +5,7 @@
 // thanh lọc của màn; mỗi màn một khoá nhớ.
 import { useEffect, useRef } from "react";
 import type { DepartmentPurchaseRequestRow, MuaChoLenh } from "../../../api/client";
-import { CuonLuoi, ngayVN, soCotGhim, rongLuoi } from "../../../components/LuoiDs";
+import { CuonLuoi, ngayVN, soCotGhim, rongLuoi, OXuong } from "../../../components/LuoiDs";
 import { PhanTrangDayDu } from "../../../components/PhanTrangDayDu";
 import { fmtDateTime } from "../../../utils/format";
 import { OMuaCho } from "../mua-cho/OMuaCho";
@@ -192,15 +192,15 @@ export function BangYeuCau({
                           return <td key={c.key}><OCanHang ngay={row.needed_date} xong={XONG.has(row.workflow_status)} /></td>;
                         case "bo_phan":
                           return (
-                            <td key={c.key} className="lds-xuong" title={row.requesting_department_name ?? undefined}>
+                            <OXuong key={c.key} title={row.requesting_department_name ?? undefined}>
                               {row.requesting_department_name || <span className="lds-mu3">Nội bộ</span>}
-                            </td>
+                            </OXuong>
                           );
                         case "nd":
                           return (
-                            <td key={c.key} className="lds-xuong" title={nd || undefined}>
+                            <OXuong key={c.key} title={nd || undefined}>
                               {nd || <span className="lds-mu3">Chưa ghi nội dung</span>}
-                            </td>
+                            </OXuong>
                           );
                         case "mua_cho":
                           return (
@@ -224,9 +224,9 @@ export function BangYeuCau({
                           return <td key={c.key}><ChipNhan nhan={TT_YEU_CAU[row.workflow_status]} /></td>;
                         case "nguoi":
                           return (
-                            <td key={c.key} className="lds-xuong" title={row.requested_by_name || SOURCE_TYPE_LABELS[row.source_type]}>
+                            <OXuong key={c.key} title={row.requested_by_name || SOURCE_TYPE_LABELS[row.source_type]}>
                               {row.requested_by_name || SOURCE_TYPE_LABELS[row.source_type]}
-                            </td>
+                            </OXuong>
                           );
                         default:
                           return <td key={c.key} />;

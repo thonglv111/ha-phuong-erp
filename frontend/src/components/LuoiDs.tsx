@@ -16,6 +16,19 @@ export function ChipTT({ mau, vuong, title, children }: { mau: MauTT; vuong?: bo
   );
 }
 
+/** Ô mang tên trong lưới: xuống dòng, tối đa hai dòng rồi cắt "…" (rê vào xem đủ qua `title`).
+ *  `kem` = chip đứng ngay sau tên, không bị kẹp theo. */
+export function OXuong({ title, className, kem, children }: { title?: string; className?: string; kem?: ReactNode; children: ReactNode }) {
+  return (
+    <td className={className ? `lds-xuong ${className}` : "lds-xuong"} title={title}>
+      <span className="lds-ten">
+        <span className="lds-2d">{children}</span>
+        {kem}
+      </span>
+    </td>
+  );
+}
+
 export interface MucLocNhanh {
   key: string;
   label: string;
