@@ -30,7 +30,7 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | 14 | Trợ lý bấm Xuất hàng bằng ô quyền riêng; Kinh doanh chỉ thao tác đơn nháp | G, H | Tự bấm 26/12: Sale mở đơn đã chốt chỉ xem, đơn nháp thì sửa và hủy được; Trợ lý có nút Lập phiếu giao hàng; vai mẫu cho cài mới đã có Trợ lý kinh doanh với đủ ô | |
 | 15 | In Hà Phương không cho tồn kho âm | G, H | | Tự bấm 26/12: đơn thương mại xuất quá tồn bị chặn; phiếu giao hàng lấy đơn thiếu tồn hiện "Tồn 0, thiếu 50" và khóa nút Xác nhận; hai người cùng xác nhận trên Postgres thì một phiếu bị chặn; còn đơn sản xuất, và gộp bản sửa lỗi sai tồn khi hai thủ kho ghi sổ cùng lúc (sửa xong ở SVN, đã thử trên Postgres) |
 | 16 | Giao diện dễ dùng, dễ hiểu, sát qt-mold, module đặt đúng chỗ trên thanh bên | mọi gói | | |
-| 17 | Kiểm và sửa lại ma trận phân quyền sau khi xong hết | H | Tới 26/12: đổi tên sáu ô, gỡ ô duyệt cũ, luật hủy đơn mua đều đạt; vai mẫu cài mới đã sửa; còn khối "Vai này đang duyệt", lần kiểm cuối | |
+| 17 | Kiểm và sửa lại ma trận phân quyền sau khi xong hết | H | Tới 26/12: đổi tên sáu ô, gỡ ô duyệt cũ, luật hủy đơn mua đều đạt; vai mẫu cài mới đã sửa; khối "Vai này đang duyệt" ở trang vai đã có, còn lần kiểm cuối | |
 | 18 | Tài liệu hướng dẫn khớp với phần mềm mới | H | | |
 
 ## Lời dặn gốc của từng mục tiêu
