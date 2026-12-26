@@ -1,4 +1,4 @@
-// Ảnh ma trận quyền bản Hà Phương: 20, 21, 21b, 30, 31, 70, 71, 72, 73, 79, qt-quyen. Không lưu gì.
+// Ảnh ma trận quyền bản Hà Phương: 20, 21, 21c, 30, 31, 40, 70, 71, 72, 73, 79, qt-quyen. Không lưu gì.
 //   CHUP_BASE=<frontend thử> node ../../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs quyen-hp.mjs ../hinh
 // 79-quyen-kho chỉ giữ khi đổi dòng cuối nhóm danh mục; kịch bản này khoanh dòng Khuôn & phim.
 export default async ({ page, chup, khoanh, mo }) => {
@@ -39,6 +39,21 @@ export default async ({ page, chup, khoanh, mo }) => {
   await motDong("30-quyen-phong-ban", "Phòng ban", 62);
   await motDong("31-quyen-nhan-su", "Hồ sơ nhân sự");
   {
+    await moChip(page, "Giấy");
+    await hang(page, "Giấy").evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await nghi(500);
+    await khoanh([
+      { loc: hang(page, "Đơn vị & quy đổi").locator(".rdx-perm__cell--act").nth(1).locator(".switch"), so: 1 },
+      { loc: hang(page, "Giấy").locator(".rdx-perm__finechip"), so: 2 },
+      { loc: chiTiet(page, "Giấy"), so: 3 },
+    ]);
+    const g = await page.locator(".rdx-perm__group", { has: hang(page, "Giấy") }).first().boundingBox();
+    const a = await hang(page, "Đơn vị & quy đổi").boundingBox();
+    const y0 = Math.max(0, a.y - 130), y1 = Math.min(1000, a.y + 330);
+    await chup("40-quyen-danh-muc", { x: g.x - 10, y: y0, width: g.width + 20, height: y1 - y0 });
+    await moChip(page, "Giấy");
+  }
+  {
     const kho = hang(page, "Khai báo kho");
     await kho.evaluate((e) => e.scrollIntoView({ block: "center" }));
     await nghi(400);
@@ -75,23 +90,15 @@ export default async ({ page, chup, khoanh, mo }) => {
     const x = (await page.getByRole("button", { name: "Xóa vai trò" }).boundingBox()).x - 40;
     await chup("20-vai-tro", { x, y: a.y - 50, width: 1440 - x - 20, height: l.y + l.height + 16 - a.y + 50 });
 
-    {
-      const nhan = page.locator("main p.eyebrow", { hasText: "Việc vai này nhận" });
-      const khoi = nhan.locator("xpath=following-sibling::*[1]");
-      await nhan.evaluate((e) => e.scrollIntoView({ block: "center" }));
-      await nghi(500);
-      await khoi.locator("li").first().waitFor();
-      const dong = khoi.locator("li", { hasText: "Lập đơn hàng bán" });
-      await dong.locator("xpath=./*[1]").click();
-      await nghi(800);
-      await khoanh([
-        { loc: dong.locator("xpath=./*[1]"), so: 1 },
-        ...((await dong.locator(".pv__hai-o").count()) ? [{ loc: dong.locator(".pv__hai-o > *").first(), so: 2 }] : []),
-      ]);
-      const a = await nhan.boundingBox(), b = await khoi.boundingBox();
-      await page.screenshot({ path: `${process.argv[3]}/21b-viec-vai-nhan.png`, clip: { x: a.x - 14, y: a.y - 14, width: 520, height: 440 } });
-      await page.evaluate(() => document.querySelectorAll(".__khoanh").forEach((e) => e.remove()));
-    }
+    // Ba kiểu của công tắc Thao tác trên ba dòng liền nhau. Vai NV Sales trong CSDL thử để dòng Khách hàng
+    // bật Thêm mà tắt Sửa (công tắc bật một phần).
+    await page.evaluate(() => document.querySelectorAll(".__khoanh").forEach((e) => e.remove()));
+    await hang(page, "Đơn hàng sản xuất").evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await nghi(500);
+    const ct = (t) => hang(page, t).locator(".rdx-perm__cell--act").nth(1).locator(".switch");
+    await khoanh([{ loc: ct("Đơn hàng sản xuất"), so: 1 }, { loc: ct("Phiếu giao hàng"), so: 2 }, { loc: ct("Khách hàng"), so: 3 }]);
+    await cat("21c-ba-kieu-cong-tac", hang(page, "Đơn hàng sản xuất"), hang(page, "Khách hàng"), 14, 14);
+    await page.evaluate(() => document.querySelectorAll(".__khoanh").forEach((e) => e.remove()));
 
     await moChip(page, "Tính giá");
     const r = hang(page, "Tính giá");
