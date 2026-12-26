@@ -32,6 +32,7 @@
 \titleformat{\section}{\tieude\Large}{Chương \thesection.}{0.4em}{}[{\color{black!25}\titlerule[0.4pt]}]
 \titlespacing*{\section}{0pt}{1.2em}{0.6em}
 \titleformat{\subsection}{\tieude\large}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\tieude\normalsize}{}{0pt}{}
 \titlespacing*{\subsection}{0pt}{1.1em}{0.3em}
 \renewcommand{\cftsecpresnum}{Chương }
 \setlength{\cftsecnumwidth}{5.9em}
@@ -961,7 +962,7 @@ Có hai đường vào cùng một form: bấm \oo{Lập phiếu giao hàng} ở
 
 \so{1} Bấm chặng \oo{Giao} trên thanh chặng của đơn. Bảng ghi khách đặt, đã giao, còn phải giao, \oo{Đang có ở kho}
 (số đang nằm ở Kho thành phẩm, kể cả phần đã giữ cho lần xuất đang chờ) và \oo{Xuất được ngay}: số nhỏ hơn giữa còn
-phải giao và phần ở kho chưa ai giữ. Đơn đã có phiếu thì dưới bảng còn liệt kê từng phiếu, bấm số phiếu là mở.
+phải giao và phần ở kho chưa ai giữ. Đơn đã có phiếu thì dưới bảng còn liệt kê từng phiếu, bấm số phiếu là mở (người không có ô \oo{Xem} ở Phiếu giao hàng chỉ thấy chữ).
 \so{2} \oo{Lập phiếu giao hàng} mở màn lập phiếu với hàng của đơn điền sẵn. Nút chỉ hiện với người được lập phiếu.
 
 \canh{0.52}{kd-84-pgh-lay-don.png}{%
@@ -1145,7 +1146,7 @@ còn lại ở đầu trang:
 \begin{itemize}
 \item \oo{Khách đồng ý} hoặc \oo{Khách từ chối}: ghi kết quả sau khi khách trả lời. Khách chốt ngay tại cửa hàng thì
 bấm \oo{Khách đồng ý} lúc còn nháp cũng được.
-\item \oo{Huỷ báo giá}: gõ lý do rồi bấm lại \oo{Huỷ báo giá}.
+\item \oo{Hủy báo giá}: gõ lý do rồi bấm lại \oo{Hủy báo giá}.
 \end{itemize}
 
 Khung \oo{Lịch sử} dưới điều khoản ghi ai lập, ai gửi khách, ai ghi kết quả. Báo giá đã lưu và không còn thay đổi chờ
@@ -1159,105 +1160,131 @@ VAT). Bạn còn sửa được, ghi cọc, chọn xuất ngay hay xuất sau r�
 giá sang \oo{Đã lên đơn}, ô \oo{Đơn hàng} ở thẻ \oo{Báo giá} thành đường dẫn tới đơn và nút tạo đơn không còn. Một
 báo giá chỉ ra một đơn. Ở ngăn đơn, dòng \oo{Nguồn} dẫn ngược về báo giá.
 
-\Needspace*{12\baselineskip}
+\Needspace*{16\baselineskip}
 \subsection{Lập đơn}\label{thuong-mai-lap}
 
-\duong{Kinh doanh > Đơn hàng thương mại}, bấm \oo{Tạo đơn thương mại} ở đầu màn. Nút chỉ hiện với người có quyền
-thêm ở Đơn hàng thương mại.
+\duong{Kinh doanh > Đơn hàng thương mại}, bấm \oo{Tạo đơn thương mại} ở đầu màn (người có quyền thêm mới thấy nút).
+Trên một trang, bạn nhập hàng, chọn khách, chọn cách xuất, ghi tiền, rồi lưu nháp hoặc chốt.
 
-\rong[0.85\linewidth]{kd-90-tm-tao-don.png}
-
-Trang tạo đơn khi xuất ngay và có giao hàng: \so{1} cách giao, \so{2} \oo{Địa chỉ giao}, \so{3} nút chính (chữ trên nút
-đổi theo lựa chọn Xuất hàng và Thanh toán).
+\subsubsection{Nhập hàng}
 
 \begin{itemize}
-\item \oo{Khách hàng}: bắt buộc. Gõ tên, mã hoặc số điện thoại để tìm. Khách mua lẻ không lấy tên thì chọn khách
-\q{Khách lẻ} (người quản trị khai một lần ở màn Khách hàng, phần mềm không tự tạo).
-\item \oo{Người nhận}: chọn khách xong thì tự điền người liên hệ chính của khách. Bấm để đổi người, hoặc chọn
-\oo{Không ghi người nhận}. Người liên hệ của đơn dùng để lọc số liệu ở hồ sơ khách (mục \ref{khach-lien-he}) và chia
-công nợ theo người (chương \ref{tien}).
-\item Bảng mặt hàng: gõ mã hoặc tên hàng ở ô \oo{Mặt hàng}, chọn \oo{Đơn vị}, gõ \oo{Số lượng}. Ô \oo{Đơn giá}
-(chưa VAT) tự lấy giá bán khai cho đơn vị đó, gõ đè được. Đơn vị chưa khai giá thì ô trống, bạn gõ giá. Ô
-\oo{CK} là chiết khấu của dòng, có hai nút ngay trong ô: \oo{\%} gõ phần trăm (được số lẻ, 2,5), \oo{Số} gõ
-số tiền chiết khấu cho cả dòng. Dưới ô hiện số theo cách kia (gõ 5\% thì thấy ra bao nhiêu đồng, gõ số tiền thì
-thấy bằng bao nhiêu phần trăm). Đổi nút thì số đang có được quy sang cách kia. Để trống là không chiết khấu. Tiền
-chiết khấu không được lớn hơn số lượng $\times$ đơn giá của dòng. Gõ \oo{VAT} của dòng. Thêm dòng bằng ô
-\q{Gõ mã hoặc tên để thêm hàng} ở cuối bảng.
-\item \oo{Thành tiền} của dòng = số lượng $\times$ đơn giá $\times$ (100 $-$ CK) \%, hoặc số lượng $\times$ đơn
-giá $-$ tiền chiết khấu khi gõ theo \oo{Số}. VAT tính trên thành tiền đã trừ chiết khấu. Ví dụ 2 ram giá 155.000,
-CK 12,5\%, VAT 10\%: thành tiền 271.250, tổng gồm VAT 298.375. Cùng đơn đó gõ CK theo \oo{Số} 38.750 thì ra đúng
-các số trên.
-\item \oo{Địa chỉ giao}: chọn \oo{Xuất ngay} và cách giao là \oo{Giao nội bộ} hoặc \oo{Thuê vận chuyển} thì hiện ô
-này, điền sẵn địa chỉ giao mặc định ở thẻ \oo{Giao hàng} trong hồ sơ khách (mục \ref{khach}), sửa được. Khách chưa lưu địa chỉ thì
-bạn gõ; chưa gõ thì nút chính (ví dụ \oo{Tạo, chốt và xuất hàng}) bị khóa và chân trang ghi \q{Gõ địa chỉ giao}.
-Chọn \oo{Không cần giao} thì không có ô này. Đổi khách thì địa chỉ điền lại theo khách mới, chữ đang gõ cho khách cũ
-bị bỏ; đổi cách giao thì giữ nguyên chữ. Địa chỉ này đi theo sang \oo{Phiếu giao hàng} của đơn, và \oo{Lưu nháp} rồi mở lại
-vẫn còn.
-\item \oo{Tiền cọc}: để trống là không cọc.
-\item \oo{Ghi chú}.
+\item Gõ mã hoặc tên vào ô cuối bảng để thêm hàng, chọn \oo{Đơn vị}, gõ \oo{Số lượng}.
+\item \oo{Đơn giá} (chưa VAT) tự lấy giá bán khai cho đơn vị đó, gõ đè được. Đơn vị chưa khai giá thì bạn tự gõ.
+\item \oo{CK} là chiết khấu của dòng. Nút \oo{\%} để gõ phần trăm (được số lẻ), nút \oo{Số} để gõ số tiền cho cả
+dòng. Dưới ô hiện số quy đổi theo cách kia. Để trống là không chiết khấu.
+\item Gõ \oo{VAT} của dòng. \oo{Thành tiền} = số lượng $\times$ đơn giá, trừ chiết khấu. VAT tính trên số đã trừ.
+Ví dụ 2 ram giá 155.000, CK 12,5\%, VAT 10\%: thành tiền 271.250, tổng gồm VAT 298.375.
 \end{itemize}
 
-Còn thiếu gì thì nút chính mờ và chân trang nhắc đúng một ô, theo thứ tự trên trang: mặt hàng, xuất hàng, khách hàng,
-thanh toán. Điền xong ô đó thì câu nhắc chuyển sang ô kế tiếp.
+Đơn nhiều mặt hàng thì nhập bằng Excel:
 
-Đơn nhiều mặt hàng thì nhập bằng Excel. Ba nút ở đầu bảng mặt hàng:
 \begin{itemize}
-\item \oo{Tải mẫu}: file Excel kẻ sẵn bảy cột Mã hàng, Tên hàng, Đơn vị, Số lượng, VAT~\%, CK~\%, CK~(đ). Trang thứ hai
-\q{Danh mục hàng} liệt kê mọi hàng thương mại đang bán cùng đơn vị của nó. Ô Mã hàng chọn được từ danh sách đó, gõ
-mã xong thì Tên hàng tự hiện (mã sai hiện \q{Không có mã này}). File không có cột đơn giá.
-\item \oo{Nhập Excel}: chọn file đã điền. Mỗi dòng một mặt hàng; mã hàng không phân biệt chữ hoa chữ thường,
-\oo{Đơn vị} bỏ trống là đơn vị chính, \oo{VAT~\%} và \oo{CK~\%} bỏ trống là 0, CK~\% gõ số lẻ bằng dấu
-phẩy hoặc chấm, từ 0 tới 100. Chiết khấu bằng số tiền cho cả dòng thì điền cột \oo{CK~(đ)}; một dòng chỉ điền
-một trong hai cột CK. Đơn giá lấy giá bán đã khai cho đơn vị đó; đơn vị
-chưa khai giá thì ô đơn giá trống, bạn gõ trên trang. Các dòng nhập thêm vào sau những dòng đang có trên trang,
-chưa lưu gì. File có dòng sai (mã không có trong danh mục, đơn vị chưa khai, số lượng không
-phải số nguyên\ldots) thì không nhập dòng nào, chân trang báo đủ các dòng sai để bạn sửa file rồi nhập lại.
+\item \oo{Tải mẫu}: file kẻ sẵn các cột Mã hàng, Tên hàng, Đơn vị, Số lượng, VAT~\%, CK~\%, CK~(đ). Trang thứ hai là
+danh mục hàng đang bán, ô Mã hàng chọn được từ đó. File không có cột đơn giá.
+\item \oo{Nhập Excel}: đơn vị bỏ trống là đơn vị chính. Mỗi dòng chỉ điền một trong hai cột CK. Có dòng sai thì không
+nhập dòng nào, chân trang liệt kê đủ để bạn sửa file rồi nhập lại.
 \item \oo{Xuất Excel}: tải các dòng đang có trên trang ra file cùng mẫu.
 \end{itemize}
 
-Số lượng vượt tồn thì ô \oo{Số lượng} tô vàng và dưới bảng hiện dải \q{N mặt hàng thiếu tồn ở kho \ldots} (kho
-xuất đang chọn; chọn xuất sau thì so với tồn mọi kho). Người có quyền tạo yêu cầu mua hàng thấy nút \oo{Lưu nháp và
-tạo yêu cầu mua}: phần mềm lưu nháp đơn rồi mở form Tạo yêu cầu mua hàng đã điền sẵn phần thiếu của từng mặt hàng,
-mục đích \q{Mua hàng cho đơn TM\ldots} và mã đơn ở ô chứng từ liên quan. Bạn chọn ngày cần hàng rồi gửi.
+Số lượng vượt tồn thì ô \oo{Số lượng} tô vàng, dưới bảng hiện dải \q{N mặt hàng thiếu tồn}. Người có quyền tạo yêu cầu
+mua hàng bấm \oo{Lưu nháp và tạo yêu cầu mua}: đơn được lưu nháp, form yêu cầu mua mở ra đã điền sẵn phần thiếu. Bạn
+chọn ngày cần hàng rồi gửi.
 
-Dưới bảng có \oo{Tổng gồm VAT}. Ở ngăn đơn, tab \oo{Hàng hoá} có cột \oo{CK} (hiện phần
-trăm hoặc số tiền, theo cách đã gõ) và dòng \oo{Chiết khấu đã trừ} (tổng
-tiền chiết khấu các dòng) ngay trên \oo{Cộng trước VAT}. Chưa muốn chốt thì bấm \oo{Lưu nháp}, đơn mở ở \oo{Nháp}. Đơn còn nháp thì bấm \oo{Sửa} ở ngăn
-đơn: trang \oo{Sửa đơn} mở lại đúng trang tạo đơn, sửa được mặt hàng, khách, xuất hàng, thanh toán, cọc và ghi chú.
-Đổi khách thì người phụ trách đổi theo khách mới. \oo{Lưu nháp} giữ đơn ở nháp và giữ luôn các lựa chọn Xuất
-hàng (xuất ngay hay xuất sau, kho xuất, cách giao, người giao, xe, đơn vị vận chuyển, tiền cước) và Thanh toán
-(trả ngay hay thanh toán sau, tiền mặt hay chuyển khoản, tài khoản nhận). Ngăn đơn nháp hiện các lựa chọn này ở
-thẻ \oo{Xuất hàng và thanh toán}, mở \oo{Sửa} thấy đúng như đã chọn. Đơn có ghi người nhận thì thẻ này có thêm
-\oo{Người nhận}, \oo{Điện thoại} và \oo{Địa chỉ giao}; đơn đã chốt thì ba dòng đó nằm ở thẻ \oo{Giao tới}. Đây chỉ là dự kiến: cách giao thật vẫn ghi
-theo từng lần xuất, phiếu thu thật lập lúc thu. Nút chính (\oo{Lưu và chốt đơn},
-\oo{Lưu, chốt, xuất hàng và thu tiền}\ldots) lưu rồi chốt, xuất, thu ngay trên chính đơn đó, không sinh đơn mới.
-Chọn \oo{Xuất ngay} thì phần mềm tự lập và xác nhận phiếu giao hàng cho trọn số lượng, không cần quyền ở màn
-Phiếu giao hàng. Công ty bật duyệt phiếu giao thì phiếu đó chờ duyệt rồi mới sang kho.
+\subsubsection{Chọn khách}
+
+\oo{Khách hàng} bắt buộc, tìm theo tên, mã hoặc số điện thoại. Khách mua lẻ không lấy tên thì chọn \q{Khách lẻ}
+(người quản trị khai một lần ở màn Khách hàng). \oo{Người nhận} tự điền người liên hệ chính, bấm để đổi hoặc chọn
+\oo{Không ghi người nhận}. Người liên hệ của đơn dùng để lọc số liệu (mục \ref{khach-lien-he}) và chia công nợ
+(chương \ref{tien}).
+
+\subsubsection{Chọn cách giao}
+
+\Needspace*{18\baselineskip}
+\rong[0.86\linewidth]{kd-91-tm-xuat-hang.png}
+
+\so{1} \oo{Xuất ngay}: xuất hết số lượng của đơn. \oo{Xuất sau}: chốt đơn trước, xuất ở ngăn đơn; muốn xuất một
+phần cũng chọn cách này.
+
+\so{2} \oo{Kho xuất}.
+
+\so{3} \oo{Cách giao} (mục \ref{giao-cach}).
+
+\so{4} \oo{Người giao} khi giao nội bộ; \oo{Xe} tự điền theo người giao. Thuê vận chuyển thì chỗ này là đơn vị vận
+chuyển và tiền cước.
+
+\so{5} \oo{Địa chỉ giao} tự điền địa chỉ mặc định trong hồ sơ khách (mục \ref{khach}), sửa được. Đổi khách thì điền
+lại theo khách mới. Khách tự lấy hàng thì không có ô này.
+
+\subsubsection{Thu tiền}
+
+\Needspace*{18\baselineskip}
+\rong[0.86\linewidth]{kd-92-tm-thanh-toan.png}
+
+\so{1} \oo{Khách trả ngay} (người có quyền lập phiếu thu mới thấy) hoặc \oo{Thanh toán sau}. Thanh toán sau thì ghi
+\oo{Tiền cọc}, không cọc thì để trống.
+
+\so{2} \oo{Tiền mặt} hoặc \oo{Chuyển khoản}. Chuyển khoản thì chọn \oo{Tài khoản nhận} và gõ \oo{Mã giao dịch}.
+
+\so{3} \oo{Tiền khách đưa}, hoặc bấm một mức gợi ý bên dưới.
+
+\so{4} \oo{Trả lại khách}, số \oo{Phiếu thu ghi} và \oo{Còn phải thu}. Phần còn thiếu thu sau ở chặng \oo{Thu tiền}
+của đơn.
+
+\subsubsection{Lưu hay chốt}
+
+\begin{itemize}
+\item \oo{Lưu nháp}: chỉ cần khách và mặt hàng. Đơn giữ cả các lựa chọn xuất hàng và thanh toán.
+\item Nút chính (ví dụ \oo{Tạo, chốt, xuất hàng và thu tiền}, chữ đổi theo lựa chọn của bạn): lưu rồi chốt, xuất, thu
+ngay trên đơn đó. Nút mờ thì chân trang nhắc ô còn thiếu.
+\item Đơn nháp muốn sửa thì bấm \oo{Sửa} ở ngăn đơn, trang mở lại đúng như đã chọn. Đổi khách thì người phụ trách
+đổi theo.
+\end{itemize}
+
+Chọn \oo{Xuất ngay} thì phần mềm tự lập và xác nhận phiếu giao hàng, bạn không cần quyền ở màn Phiếu giao hàng. Công
+ty bật duyệt phiếu giao thì phiếu chờ duyệt rồi mới sang kho.
+
+Ở ngăn đơn, tab \oo{Hàng hoá} có cột \oo{CK} và dòng \oo{Chiết khấu đã trừ}. Đơn nháp hiện lựa chọn xuất hàng, thanh
+toán và người nhận ở thẻ \oo{Xuất hàng và thanh toán}; đơn đã chốt thì người nhận ở thẻ \oo{Giao tới}. Đây là dự kiến:
+cách giao thật ghi theo từng lần xuất, phiếu thu lập lúc thu.
 
 \subsection{Chốt, cọc và xuất hàng}\label{thuong-mai-xuat}
 
-Thanh chặng của đơn thương mại có \oo{Chốt}, \oo{Cọc}, \oo{Xuất hàng}, không có chặng Sản xuất và không có chặng Hóa đơn. Đơn không đặt cọc thì thanh chặng hiện \oo{Thu tiền} thay chỗ \oo{Cọc}. Chốt
-đơn không đòi báo giá, số PO hay ngày giao, chỉ cần có khách, có mặt hàng và dòng nào cũng có giá. Đơn thương mại không xuống Kế hoạch sản xuất. Thu đủ cọc không kích hoạt
-gì thêm. Hàng chưa đủ tồn vẫn chốt và thu cọc được, ví dụ khách đặt trước rồi hàng về sau.
+Thanh chặng của đơn thương mại có \oo{Chốt}, \oo{Cọc}, \oo{Xuất hàng}. Đơn không đặt cọc thì \oo{Thu tiền} đứng thay
+\oo{Cọc}.
 
-Chặng \oo{Xuất hàng} liệt kê các lần xuất: \oo{Lần xuất} (mã kiểu TM001-X1, bên dưới là số phiếu giao, bấm vào là mở đúng phiếu, rồi ngày giờ), \oo{Kho},
-\oo{Mặt hàng}, \oo{Số lượng}, \oo{Trạng thái} (\oo{Chờ kho xuất}, \oo{Đã xuất}, \oo{Đã huỷ}) và \oo{Cách giao}. Lần
-\oo{Đã xuất} ghi số kho thực xuất. Dòng nhắc dưới bảng ghi còn bao nhiêu chưa xuất.
+\subsubsection{Chốt và thu cọc}
 
-Đơn chọn \oo{Xuất sau}, hoặc giao chưa hết, thì còn nút \oo{Lập phiếu giao hàng} (người có ô \oo{Thao tác} ở Phiếu giao
-hàng). Phiếu mở ra lấy sẵn các dòng của đơn, làm như chương \ref{giao}. Kho xuất chỉ liệt kê kho được đánh dấu
-\oo{Kho hàng thương mại} ở danh mục Khai báo kho, thường là kho \q{Cửa hàng}; chưa kho nào được đánh dấu thì nhờ
-người quản trị đánh dấu.
+Chốt đơn chỉ cần khách, mặt hàng và giá ở mọi dòng. Không cần báo giá, số PO hay ngày giao. Đơn thương mại không
+xuống Kế hoạch sản xuất. Hàng chưa đủ tồn vẫn chốt và thu cọc được, ví dụ khách đặt trước, hàng về sau.
 
-Phiếu xuất vượt tồn bị kho chặn như mọi phiếu xuất. Kho huỷ yêu cầu thì lần xuất chuyển \oo{Đã huỷ}. Kho sửa giảm
-phiếu đã ghi sổ thì số đã xuất giảm theo, chặn khi đã ghi hóa đơn nhiều hơn số mới: Kế toán sửa chứng từ bán trước.
+\subsubsection{Xuất hàng}
 
-Đơn còn \oo{Nháp} thì người có ô \oo{Thao tác} ở Đơn hàng thương mại, thường là người lập đơn, bấm \oo{Hủy đơn} và ghi
-lý do. Đơn đã chốt thì chỉ người có ô \oo{Sửa, hủy đơn đã chốt} mới hủy được, người khác không thấy nút; khi hủy phải
-ghi lý do và chọn \oo{Lỗi tại ai}. Đơn đã xuất hàng thì không huỷ được. Đơn còn lần xuất \oo{Chờ kho xuất} thì hủy phiếu
-giao trước rồi mới huỷ đơn.
+Chặng \oo{Xuất hàng} liệt kê từng lần xuất:
 
-\subsection{Hoá đơn và báo cáo}\label{thuong-mai-hoa-don}
+\begin{itemize}
+\item \oo{Lần xuất}: mã (kiểu TM001-X1), số phiếu giao và giờ. Bấm số phiếu để mở phiếu; người không có ô \oo{Xem} ở
+Phiếu giao hàng chỉ thấy chữ.
+\item \oo{Trạng thái}: \oo{Chờ kho xuất}, \oo{Đã xuất} (ghi số kho thực xuất) hoặc \oo{Đã hủy}.
+\item \oo{Kho}, \oo{Mặt hàng}, \oo{Số lượng}, \oo{Cách giao}.
+\end{itemize}
+
+Còn hàng chưa xuất thì người có ô \oo{Thao tác} ở Phiếu giao hàng bấm \oo{Lập phiếu giao hàng}, làm như chương
+\ref{giao}. Kho xuất chỉ gồm kho được đánh dấu \oo{Kho hàng thương mại} ở danh mục Khai báo kho; chưa có thì nhờ người
+quản trị đánh dấu.
+
+Kho chặn phiếu xuất vượt tồn. Kho hủy yêu cầu thì lần xuất chuyển \oo{Đã hủy}. Kho sửa giảm phiếu đã ghi sổ thì số đã
+xuất giảm theo; đã ghi hóa đơn nhiều hơn số mới thì Kế toán phải sửa chứng từ bán trước.
+
+\subsubsection{Hủy đơn}
+
+\begin{itemize}
+\item Đơn nháp: người có ô \oo{Thao tác} ở Đơn hàng thương mại bấm \oo{Hủy đơn} và ghi lý do.
+\item Đơn đã chốt: cần ô \oo{Sửa, hủy đơn đã chốt}; ghi lý do và chọn \oo{Lỗi tại ai}.
+\item Đơn đã xuất hàng thì không hủy được. Còn lần xuất \oo{Chờ kho xuất} thì hủy phiếu giao trước.
+\end{itemize}
+
+\subsection{Hóa đơn và báo cáo}\label{thuong-mai-hoa-don}
 
 Lần xuất \oo{Đã xuất} của đơn thương mại tự vào hàng chờ \oo{Đã giao chưa ghi chứng từ} ở \duong{Kế toán > Hóa đơn
 bán}. Kế toán ghi chứng từ từ đó rồi thu tiền như đơn sản xuất (chương \ref{tien}); ngăn đơn không có khối hóa đơn. Báo cáo

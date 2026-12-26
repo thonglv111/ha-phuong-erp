@@ -9,6 +9,8 @@ const SP = process.env.SP || "Thân hộp";
 export default async ({ page, chup, khoanh, mo }) => {
   await mo("tinh-gia");
   await page.addStyleTag({ content: "[data-sonner-toaster]{display:none!important}" }).catch(() => {});
+  await page.getByPlaceholder(/Tìm mã phiếu/).fill(PHIEU);
+  await page.waitForTimeout(1500);
   await page.getByText(PHIEU, { exact: true }).first().click();
   await page.getByText(SP, { exact: true }).first().waitFor({ timeout: 20000 });
   await page.waitForTimeout(1500);
