@@ -311,7 +311,7 @@ class RoleService:
         không gác thì chết" — bản đầu làm vậy và khoá nhầm hàng loạt ô chỉ thi hành ở giao diện
         (In/xuất phiếu · Đặt trưởng phòng · Xem lương…). Xem `deps.O_CHET_DA_XAC_MINH`.
         """
-        from ..deps import O_CHET_DA_XAC_MINH
+        from ..deps import O_CHET_DA_XAC_MINH, o_quyen_co_tac_dung
         from ..repositories.quyen_kho_repo import QuyenKhoRepository
         from .quyen_kho import khoa_kho, la_khoa_kho
         from .quyen_loai_chung_tu import tach_loai
@@ -365,6 +365,8 @@ class RoleService:
                     "label": ("Đơn hàng sản xuất" if m.key == "don_hang_ban" and tach_loai()
                               else m.label),
                     "viec_chet": sorted(a for (k, a) in O_CHET_DA_XAC_MINH if k == m.key),
+                    "viec_ghi": [v for v in ("create", "update", "delete")
+                                 if (m.key, v) in o_quyen_co_tac_dung() and (m.key, v) not in O_CHET_DA_XAC_MINH],
                 })
             else:
                 i, dept_id, cap = vi_tri

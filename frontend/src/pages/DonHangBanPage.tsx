@@ -1504,11 +1504,13 @@ function CancelDialog({ order, onClose, onSaved }: { order: OrderDetail; onClose
     <div onClick={onClose} className="dhb__modal-overlay" style={{ zIndex: 70 }}>
       <div onClick={(e) => e.stopPropagation()} className="dhb__modal-content" style={{ width: 440 }}>
         <h3 className="dhb__modal-title" style={{ fontSize: 18 }}>Hủy đơn {order.order_no}</h3>
-        <p style={{ color: "var(--ash)", fontSize: 13, marginTop: 0, marginBottom: 12 }}>
-          {isOrdered
-            ? "Đơn đã chốt — báo giá KHÔNG mở lại; cọc giữ nguyên, trả lại khách bằng nút Trả lại cọc trên đơn đã huỷ."
-            : "Đơn nháp — hủy xong báo giá vẫn dùng lại được."}
-        </p>
+        {(isOrdered || order.quotation_id != null) && (
+          <p style={{ color: "var(--ash)", fontSize: 13, marginTop: 0, marginBottom: 12 }}>
+            {isOrdered
+              ? `Đơn đã chốt.${order.quotation_id != null ? " Báo giá không mở lại." : ""} Cọc giữ nguyên, trả lại khách bằng nút Trả lại cọc trên đơn đã huỷ.`
+              : "Đơn nháp. Hủy xong báo giá vẫn dùng lại được."}
+          </p>
+        )}
         {isOrdered && (
           <Field label="Lỗi tại ai">
             <select value={fault} onChange={(e) => setFault(e.target.value)} className="dhb__select" style={{ width: "100%" }}>

@@ -1162,6 +1162,26 @@ const cotThaoTac = (moduleKey: string): ActionKey[] =>
           ? ["can_set_threshold"]
           : WRITE_ACTIONS;
 
+/** Trong các cột của công tắc Thao tác, cột nào được TÍNH vào trạng thái: cột máy chủ gác ở module đó
+ *  (`viec_ghi`). Vai tạo, sửa được mà thiếu một cột không ai gác thì vẫn là bật đủ. Công tắc một cột
+ *  riêng (Kho, KCS…) giữ nguyên; máy chủ không gác cột nào thì xét cả. */
+export function cotTinh(cot: ActionKey[], viecGhi?: string[]): ActionKey[] {
+  const gac = cot.filter((k) => viecGhi?.includes(k.slice("can_".length)));
+  return gac.length ? gac : cot;
+}
+
+export function trangThaiGhi(
+  row: PermissionRow,
+  cot: ActionKey[],
+  viecGhi?: string[],
+): "bat" | "mot_phan" | "tat" {
+  const tinh = cotTinh(cot, viecGhi);
+  const bat = tinh.filter((k) => row[k]).length;
+  return bat === tinh.length ? "bat" : bat > 0 ? "mot_phan" : "tat";
+}
+
+const TEN_COT: Partial<Record<ActionKey, string>> = { can_create: "Thêm", can_update: "Sửa", can_delete: "Xóa" };
+
 const NHAN_THAO_TAC: Record<string, string> = {
   noi_quy: "Thao tác (thêm, xóa)",
   kho: "Thao tác (tạo yêu cầu)",
@@ -1258,11 +1278,11 @@ export function defaultMatrix(modules: ModuleDef[]): PermissionRow[] {
 }
 
 /** Một module có "quyền" nào không (để đếm N/M ở đầu nhóm + quyết định nhóm nào mở sẵn). */
-function rowHasAny(row: PermissionRow): boolean {
+function rowHasAny(row: PermissionRow, viecGhi?: string[]): boolean {
   // Dòng có ô LUÔN BẬT là có quyền — kể cả ở form "Thêm vai trò", nơi giá trị chưa nạp từ máy chủ
   // (máy chủ tự bật lúc tạo vai) mà công tắc đã hiện bật. Không tính thì đầu nhóm ghi "0/7".
   if (XEM_CO_DINH.has(row.module_key)) return true;
-  if (row.can_read || cotThaoTac(row.module_key).some((k) => row[k])) return true;
+  if (row.can_read || trangThaiGhi(row, cotThaoTac(row.module_key), viecGhi) !== "tat") return true;
   // Ô soi (`mod`) là quyền của dòng khác — không tính dòng này "có quyền".
   const fine = fineCua(row.module_key);
   return fine ? fine.some((a) => !a.mod && row[a.key]) : false;
@@ -1388,13 +1408,14 @@ function TickTatCa({
   nhan,
   onClick,
 }: {
-  o: { on: boolean }[];
+  o: { on: boolean; ngoai?: boolean }[];
   nhan: string;
   onClick: () => void;
 }) {
   const ref = useRef<HTMLInputElement | null>(null);
-  const soBat = o.filter((x) => x.on).length;
-  const du = soBat === o.length;
+  const tinh = o.filter((x) => !x.ngoai);
+  const soBat = tinh.filter((x) => x.on).length;
+  const du = soBat === tinh.length;
   const motPhan = soBat > 0 && !du;
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = motPhan;
@@ -1421,6 +1442,9 @@ export function PermissionMatrix({
 }: PermissionMatrixProps) {
   const moduleLabel = new Map(modules.map((m) => [m.key, m.label]));
   const moduleDef = new Map(modules.map((m) => [m.key, m]));
+  /** Ô soi gộp Thêm, Sửa, Xóa của màn khác cũng chỉ xét cột máy chủ gác ở màn đó. */
+  const cotCuaO = (khoa: string, keys: ActionKey[]) =>
+    keys.every((k) => WRITE_ACTIONS.includes(k)) ? cotTinh(keys, moduleDef.get(khoa)?.viec_ghi) : keys;
   // Máy chủ khai những ô ĐÃ XÁC MINH là chết (`/api/rbac/modules` → `viec_chet`). Chỉ tắt + khoá
   // đúng mấy ô đó.
   //
@@ -1539,7 +1563,8 @@ export function PermissionMatrix({
   //: Tắt hết" của dòng và của cả nhóm. Bỏ qua đúng những ô mà người dùng cũng không bấm được bằng tay:
   //: ô chết, Xem cố định của Nội quy, và ô đòi phạm vi "Tất cả" khi dòng chưa ở "Tất cả".
   const oCuaDong = (row: PermissionRow, noWrite: boolean) => {
-    const out: { khoa: string; key: ActionKey; on: boolean }[] = [];
+    //: `ngoai` = cột không máy chủ nào gác: vẫn bật, tắt theo dòng nhưng không tính vào trạng thái.
+    const out: { khoa: string; key: ActionKey; on: boolean; ngoai?: boolean }[] = [];
     const khoa = row.module_key;
     if (!XEM_CO_DINH.has(khoa) && oSong(khoa, "read")) {
       out.push({ khoa, key: "can_read", on: row.can_read });
@@ -1547,7 +1572,8 @@ export function PermissionMatrix({
     if (!noWrite && !THAO_TAC_CO_DINH.has(khoa)) {
       const ks = cotThaoTac(khoa);
       if (ks.some((k) => oSong(khoa, k.replace("can_", "")))) {
-        ks.forEach((k) => out.push({ khoa, key: k, on: !!row[k] }));
+        const tinh = cotTinh(ks, moduleDef.get(khoa)?.viec_ghi);
+        ks.forEach((k) => out.push({ khoa, key: k, on: !!row[k], ngoai: !tinh.includes(k) }));
       }
     }
     for (const a of fineCua(khoa) ?? []) {
@@ -1563,9 +1589,9 @@ export function PermissionMatrix({
   };
   //: Đang bật hết thì tắt hết, còn thiếu ô nào thì bật hết. Bật Xem/Thao tác TRƯỚC rồi mới tới ô chi
   //: tiết; khi tắt thì ngược lại — `applyPermissionDependency` của màn cha tự kéo theo phần còn lại.
-  const batTat = (o: { khoa: string; key: ActionKey; on: boolean }[]) => {
+  const batTat = (o: { khoa: string; key: ActionKey; on: boolean; ngoai?: boolean }[]) => {
     if (o.length === 0) return;
-    const bat = !o.every((x) => x.on);
+    const bat = !o.filter((x) => !x.ngoai).every((x) => x.on);
     (bat ? o : [...o].reverse()).forEach((x) => {
       if (x.on !== bat) onToggle(x.khoa, x.key, bat);
     });
@@ -1578,7 +1604,7 @@ export function PermissionMatrix({
         const rowsCoQuyen = g.key === "to_san_xuat"
           ? g.rows.filter((r) => !cayTo.laCuaNhom.has(r.module_key))
           : g.rows;
-        const granted = rowsCoQuyen.filter(rowHasAny).length;
+        const granted = rowsCoQuyen.filter((r) => rowHasAny(r, moduleDef.get(r.module_key)?.viec_ghi)).length;
         const open = groupOverride.has(g.key) ? groupOverride.get(g.key)! : granted > 0;
         const oNhom = rowsCoQuyen.flatMap((r) => oCuaDong(r, g.noWrite));
         return (
@@ -1689,7 +1715,15 @@ export function PermissionMatrix({
                   // ép bật lúc lưu — `role_service.KHOA_LUON_XEM`, mg 0410).
                   const xemCoDinh = XEM_CO_DINH.has(row.module_key);
                   const actionKeys = cotThaoTac(row.module_key);
-                  const canWrite = actionKeys.every((k) => row[k]);
+                  const viecGhi = moduleDef.get(row.module_key)?.viec_ghi;
+                  const ttGhi = trangThaiGhi(row, actionKeys, viecGhi);
+                  const canWrite = ttGhi === "bat";
+                  const tinhGhi = cotTinh(actionKeys, viecGhi);
+                  const tenCot = (bat: boolean) =>
+                    tinhGhi.filter((k) => !!row[k] === bat).map((k) => TEN_COT[k]).join(", ");
+                  const goiYMotPhan = ttGhi === "mot_phan"
+                    ? `Đang có: ${tenCot(true)}. Thiếu: ${tenCot(false)}. Bấm để bật đủ, bấm lần nữa để tắt hết.`
+                    : undefined;
                   // Khoá ô chi tiết bắt buộc bám "CÓ ĐƯỜNG GHI NÀO KHÔNG", KHÔNG bám `canWrite`.
                   // `canWrite` đòi đủ cả thêm+sửa+xóa nên vai thêm+sửa (không xóa) vẫn lọt: quản
                   // trị tắt được ô, rồi người đó bấm Lưu phiếu là ăn 403 từ máy chủ.
@@ -1718,7 +1752,7 @@ export function PermissionMatrix({
                   // Công tắc gộp (`keys`): bật = TẤT CẢ cột bật.
                   const fineOn = (a: FineAction) => {
                     const r = dongCua(a);
-                    const cot = a.keys ? a.keys.every((k) => r[k]) : !!r[a.key];
+                    const cot = a.keys ? cotCuaO(khoaCua(a), a.keys).every((k) => r[k]) : !!r[a.key];
                     return cot && (!a.phamVi || r.scope === a.phamVi);
                   };
                   const fineGranted = fineActs ? fineActs.filter(fineOn).length : 0;
@@ -1803,10 +1837,11 @@ export function PermissionMatrix({
                         ) : (
                         <input
                           type="checkbox"
-                          className="switch"
+                          className={`switch${goiYMotPhan && ghiSong ? " switch--mot-phan" : ""}`}
                           checked={canWrite && ghiSong}
                           disabled={readOnly || !ghiSong}
-                          title={ghiSong ? undefined : CANH_BAO_O_CHET}
+                          title={ghiSong ? goiYMotPhan : CANH_BAO_O_CHET}
+                          aria-checked={goiYMotPhan && ghiSong ? "mixed" : undefined}
                           aria-label={`${nhanThaoTac(row.module_key)} — ${label}`}
                           onChange={(e) => {
                             actionKeys.forEach((k) =>
