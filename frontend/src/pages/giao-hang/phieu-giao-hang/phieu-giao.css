@@ -216,3 +216,6 @@ textarea.pgh-o { resize: vertical; }
 .pgh-so .pgh-c-ngay { width: 100px; }
 .pgh-so .pgh-c-sl { width: 68px; }
 .pgh-so .pgh-c-dvt { width: 48px; }
+
+/* Bốn tab của ngăn phải vừa bề ngang điện thoại, không để mép cắt mất số đếm của Nhật ký. */
+@media (max-width: 639px) { .pgh-ngan__than .pgh-phai .kt-ngan__tab.kt-ngan__tab { gap: 8px; } }

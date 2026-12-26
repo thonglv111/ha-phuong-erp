@@ -8,7 +8,7 @@ import { ToPhieuXuat, type DuLieuToIn } from "./ToPhieuXuat";
 export function duLieuToCuaPhieu(p: PhieuGiaoDuLieuIn): DuLieuToIn {
   const nhieuDon = p.orders.length > 1;
   return {
-    soPhieu: p.so_phieu.join(", "), ngay: p.ngay, nguoiMua: p.nguoi_mua,
+    soPhieu: p.so_phieu.join(", "), phieuGiao: p.ma, ngay: p.ngay, nguoiMua: p.nguoi_mua,
     khach: p.khach_ten ?? "", khachDiaChi: p.khach_dia_chi, khachDienThoai: p.khach_dien_thoai,
     khachMaSoThue: p.khach_ma_so_thue,
     dienGiai: p.orders.map((o) => `${o.no}${o.po ? ` - PO ${o.po}` : ""}`).join(", "),

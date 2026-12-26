@@ -2,6 +2,7 @@
 // hàng (một yêu cầu giao) và phiếu giao hàng (một hay nhiều đơn).
 import { useEffect, useState } from "react";
 import { PrintSheet } from "../../../components/PrintSheet";
+import { useLaDienThoai } from "../../../utils/dienThoai";
 import { COMPANY } from "../../../constants/company";
 import { amountInWords } from "../../../utils/format";
 import "./phieu-xuat-ban-hang.css";
@@ -29,6 +30,8 @@ export interface DongToIn {
 
 export interface DuLieuToIn {
   soPhieu: string;
+  /** Mã phiếu giao hàng, để tờ khách ký đối được với phiếu giao. */
+  phieuGiao?: string | null;
   ngay: string | null;
   nguoiMua: string | null;
   khach: string;
@@ -89,11 +92,24 @@ export function ToPhieuXuat({
   const [chon, setMau] = useState<Mau | null>(null);
   const mau: Mau = coTien ? (chon ?? mauDau) : "khong_gia";
   const coGia = mau === "co_gia";
-  const chonMau = coTien ? (
-    <div className="ps-chon-mau" role="group" aria-label="Chọn mẫu in">
-      <button type="button" aria-pressed={coGia} onClick={() => setMau("co_gia")}>Có giá</button>
-      <button type="button" aria-pressed={!coGia} onClick={() => setMau("khong_gia")}>Không giá (02-VT)</button>
-    </div>
+  // Điện thoại thu cả tờ A4 cho vừa bề ngang nên chữ rất nhỏ: cho phóng to để đọc (giấy in không đổi).
+  const dienThoai = useLaDienThoai();
+  const [to, setTo] = useState(false);
+  const lopTo = to ? " is-to" : "";
+  const chonMau = coTien || dienThoai ? (
+    <>
+      {coTien && (
+        <div className="ps-chon-mau" role="group" aria-label="Chọn mẫu in">
+          <button type="button" aria-pressed={coGia} onClick={() => setMau("co_gia")}>Có giá</button>
+          <button type="button" aria-pressed={!coGia} onClick={() => setMau("khong_gia")}>Không giá (02-VT)</button>
+        </div>
+      )}
+      {dienThoai && (
+        <div className="ps-chon-mau">
+          <button type="button" onClick={() => setTo((x) => !x)}>{to ? "Thu nhỏ" : "Phóng to"}</button>
+        </div>
+      )}
+    </>
   ) : undefined;
   const tieuDe = coGia ? "PHIẾU XUẤT KHO BÁN HÀNG" : "PHIẾU XUẤT KHO";
 
@@ -128,12 +144,13 @@ export function ToPhieuXuat({
     <PrintSheet title={tieuDe} docNo={soPhieu} onClose={onClose} chonMau={chonMau} boDauTrang
       onPrint={() => onIn?.(mau)}>
       {coGia ? (
-        <div className="mx">
+        <div className={`mx${lopTo}`}>
           {congTy}
           <div className="mx-tieu-de">
             <h1>PHIẾU XUẤT KHO BÁN HÀNG</h1>
             <div className="mx-ngay">{ngayChu(du.ngay)}</div>
             <div className="mx-so">Số: {soPhieu}</div>
+            {du.phieuGiao && <div className="mx-so">Phiếu giao: {du.phieuGiao}</div>}
           </div>
           <div className="mx-dau">
             <div className="mx-dong-tt">
@@ -216,7 +233,7 @@ export function ToPhieuXuat({
           </div>
         </div>
       ) : (
-        <div className="mx">
+        <div className={`mx${lopTo}`}>
           <div className="mx-dau-02">
             {congTy}
             <div className="mx-mau-so">
@@ -227,6 +244,7 @@ export function ToPhieuXuat({
           <div className="mx-tieu-de mx-tieu-de--02">
             <h1>PHIẾU XUẤT KHO</h1>
             <div className="mx-ngay">{ngayChu(du.ngay)}</div>
+            {du.phieuGiao && <div className="mx-ngay">Phiếu giao: {du.phieuGiao}</div>}
             <div className="mx-so-02">
               <span>Số: {soPhieu}</span>
               <span className="mx-no-co-02">Nợ: ..........<br />Có: ..........</span>

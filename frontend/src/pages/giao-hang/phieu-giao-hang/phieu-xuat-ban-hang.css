@@ -55,8 +55,12 @@
 /* Điện thoại: thu cả tờ A4 cho vừa bề ngang khi XEM TRƯỚC (giấy in không đổi), nút In không bị đẩy xuống xa. */
 @media screen and (max-width: 639px) {
   .ps-dialog .psheet:has(.mx) { zoom: 0.42; }
+  /* Bấm Phóng to: tờ đúng cỡ chữ, kéo ngang trong khung để đọc. */
+  .ps-dialog .psheet:has(.mx.is-to) { zoom: 1; width: 640px; max-width: none; align-self: flex-start; }
   .ps-dialog:has(.mx, .mx-tai) .ps-chon-mau button { white-space: nowrap; }
   .ps-dialog:has(.mx, .mx-tai) .ps-dialog-head { flex-wrap: wrap; }
+  /* Đủ ba nút thì hàng đầu xuống dòng: nút đóng đứng yên ở góc phải trên cùng. */
+  .ps-dialog:has(.mx, .mx-tai) .ps-dialog-head > button:last-child { position: absolute; top: 8px; right: 10px; }
 }
 
 /* Đầu khung và hàng nút đứng yên, chỉ tờ giấy cuộn (khung .ps-dialog vẫn là chỗ cuộn, xem print-sheet.css). */

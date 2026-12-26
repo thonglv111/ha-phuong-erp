@@ -52,6 +52,8 @@ describe("Hộp In phiếu giao", () => {
     await moHopIn();
     expect(await screen.findByRole("heading", { name: "PHIẾU XUẤT KHO BÁN HÀNG" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Hộp giấy (DH-11)" })).toBeInTheDocument();
+    // Khách ký tờ này: phải đối được với phiếu giao chứ không chỉ số phiếu kho.
+    expect(screen.getByText("Phiếu giao: PGH0007")).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Hộp giấy (DH-12)" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "In / Lưu PDF" }));
     expect(goi.daIn).toHaveBeenCalledWith("token-test", 7, "co_gia");
@@ -62,6 +64,7 @@ describe("Hộp In phiếu giao", () => {
     goi.duLieuIn.mockImplementation(async () => duLieuIn(true));
     await moHopIn();
     expect(await screen.findByRole("heading", { name: "PHIẾU XUẤT KHO" })).toBeInTheDocument();
+    expect(screen.getByText("Phiếu giao: PGH0007")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Có giá" }));
     expect(screen.getByRole("heading", { name: "PHIẾU XUẤT KHO BÁN HÀNG" })).toBeInTheDocument();
   });
@@ -91,5 +94,17 @@ describe("Hộp In phiếu giao", () => {
     expect(screen.queryByText("Xem trước bản in")).not.toBeInTheDocument();
     expect(onDong).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "In phiếu" })).toBeInTheDocument();
+  });
+
+  it("điện thoại: tờ in thu nhỏ, bấm Phóng to thì xem đúng cỡ", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({
+      matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {},
+    }));
+    await moHopIn();
+    await userEvent.click(await screen.findByRole("button", { name: "Phóng to" }));
+    expect(document.querySelector(".mx.is-to")).not.toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Thu nhỏ" }));
+    expect(document.querySelector(".mx.is-to")).toBeNull();
+    vi.unstubAllGlobals();
   });
 });
