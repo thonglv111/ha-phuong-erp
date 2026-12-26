@@ -135,7 +135,7 @@ export const thuongMaiApi = {
   },
   taoDon(token: string, body: { customer_id: number; lines: DongThuongMaiInput[]; deposit_pct?: number | null;
     deposit_amount?: number | null; ghi_chu?: string | null; du_kien?: DuKienThuongMaiInput | null;
-    quotation_id?: number | null; contact_id?: number | null }): Promise<OrderDetail> {
+    quotation_id?: number | null; contact_id?: number | null; dia_chi_giao?: string | null }): Promise<OrderDetail> {
     return authed<OrderDetail>("/api/thuong-mai/don", token, { method: "POST", body: JSON.stringify(body) });
   },
   suaDong(token: string, orderId: number, lines: DongThuongMaiInput[]): Promise<OrderDetail> {
@@ -146,18 +146,22 @@ export const thuongMaiApi = {
   /** Lưu nháp ở trang Sửa đơn: sửa trọn khách, dòng, cọc, ghi chú của đơn còn nháp (14/11/2026). */
   suaDon(token: string, orderId: number, body: { customer_id: number; lines: DongThuongMaiInput[];
     deposit_amount?: number | null; ghi_chu?: string | null; du_kien?: DuKienThuongMaiInput | null;
-    contact_id?: number | null }): Promise<OrderDetail> {
+    contact_id?: number | null; dia_chi_giao?: string | null }): Promise<OrderDetail> {
     return authed<OrderDetail>(`/api/thuong-mai/don/${orderId}`, token, { method: "PUT", body: JSON.stringify(body) });
   },
   /** Trang Tạo đơn: tạo + chốt, kèm xuất hết hàng (`xuat`) và/hoặc phiếu thu theo đơn (`thu`).
    *  Có `orderId` (trang Sửa đơn) = lưu trọn đơn nháp đó rồi chốt / xuất / thu trên chính nó. */
   banNhanh(token: string, body: { customer_id: number; lines: DongThuongMaiInput[]; deposit_amount?: number | null;
-    ghi_chu?: string | null; quotation_id?: number | null; contact_id?: number | null;
+    ghi_chu?: string | null; quotation_id?: number | null; contact_id?: number | null; dia_chi_giao?: string | null;
     thu?: { receipt_method: "cash" | "bank_transfer"; amount: number; company_bank_account_id?: number | null;
       bank_reference?: string | null } | null;
     xuat?: { kho_id: number; ghi_so: boolean; phuong_thuc?: CachGiaoInput } | null }, orderId?: number): Promise<OrderDetail> {
     return authed<OrderDetail>(orderId != null ? `/api/thuong-mai/don/${orderId}/ban-nhanh` : "/api/thuong-mai/ban-nhanh",
       token, { method: "POST", body: JSON.stringify(body) });
+  },
+  /** Địa chỉ giao mặc định của khách, điền sẵn ở trang đơn. */
+  noiGiao(token: string, customerId: number): Promise<{ dia_chi: string | null }> {
+    return authed<{ dia_chi: string | null }>(`/api/thuong-mai/noi-giao?customer_id=${customerId}`, token);
   },
   /** Kho chọn được ở khối Xuất hàng của trang Tạo đơn. */
   khoXuat(token: string): Promise<KhoXuat[]> {

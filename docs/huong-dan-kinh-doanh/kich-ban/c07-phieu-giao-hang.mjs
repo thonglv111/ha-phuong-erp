@@ -50,15 +50,16 @@ export default async ({ page, chup, khoanh, mo }) => {
   const khungCat = (x, y, width, height) => ({ x, y, width, height });
   await rong(1440, 900);
 
-  // kd-50: chặng Giao của đơn.
+  // kd-50: chặng Giao của đơn. Chỉ chụp lại riêng ảnh này: DON_GIAO=<đơn đã chốt trên màn, kho có hàng> CHI_KD50=1.
   await moMan("don-hang-ban");
-  await page.locator("tbody tr", { hasText: "DH-2612-018" }).first().locator("td").nth(1).click();
+  await page.locator("tbody tr", { hasText: process.env.DON_GIAO || "DH-2612-018" }).first().locator("td").nth(1).click();
   await doi(2500);
   const chang = page.locator(".dhb__path [role=tab]").filter({ hasText: "Giao" });
   await chang.click();
   await doi();
   await khoanh([{ loc: chang }, { loc: nut("Lập phiếu giao hàng").last() }]);
   await chup("kd-50-giao", { x: 260, y: 0, width: 1180, height: 700 });
+  if (process.env.CHI_KD50) return;
 
   // kd-51, kd-52: lập phiếu gộp hai đơn cùng khách.
   await moMan("phieu-giao-hang");

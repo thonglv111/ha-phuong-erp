@@ -1,12 +1,13 @@
-// Chương Đơn hàng: ba ảnh ngăn đơn kd-30-dh-nhap, kd-32-dh-coc, kd-33-dh-sx. Ảnh chương Giao hàng ở c07.
-// Chụp lại 24/12/2026: đơn đã chốt thì vai Kinh doanh không còn nút Hủy đơn, bút chì. Mỗi ảnh chụp bằng đúng vai làm bước đó:
-//   kd-30, kd-32, kd-33 bằng tài khoản sale phụ trách khách.
-// Chạy: node ../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs c05-ngan-don.mjs ../hinh
-// Chỉ MỞ và XEM. Biến môi trường (bỏ trống thì không chụp ảnh đó):
-//   DON_NHAP đơn nháp chưa có ngày giao (số PO không bắt buộc từ 25/12/2026), DON_COC đơn chờ cọc,
-//   (hai ảnh đầu khung 1240, hai ảnh sau có bảng rộng nên khung 1440: chạy hai lượt)
+// Chương Đơn hàng: ảnh ngăn đơn kd-30-dh-nhap, kd-31-dh-sua, kd-32-dh-coc, kd-33-dh-sx. Ảnh chặng Giao kd-50 ở c07.
+// Chụp lại 26/12/2026 sau khi ngăn đơn dùng vỏ ngăn chung (nút lên xuống, mở rộng, đóng).
+// Chạy bằng tài khoản sale phụ trách khách:
+//   node ../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs c05-ngan-don.mjs ../hinh
+// Biến môi trường (bỏ trống thì không chụp ảnh đó):
+//   DON_NHAP đơn nháp vừa tạo từ báo giá (bấm Tạo đơn hàng), chưa có ngày giao. KỊCH BẢN GHI DỮ LIỆU:
+//     chụp kd-30, kd-31 rồi điền ngày giao, cọc 30%, Lưu, Chốt đơn và chụp kd-32. Chỉ chạy trên CSDL thử.
+//   DON_COC đơn đang chờ cọc (bỏ trống thì dùng DON_NHAP sau khi chốt).
 //   DON_SX đơn có lệnh chưa xuống xưởng.
-const { DON_NHAP, DON_COC, DON_SX } = process.env;
+const { DON_NHAP, DON_SX } = process.env;
 
 export default async ({ page, chup, khoanh, mo }) => {
   await page.setViewportSize({ width: DON_SX ? 1440 : 1240, height: 900 });
@@ -41,10 +42,43 @@ export default async ({ page, chup, khoanh, mo }) => {
       { loc: chu("Thiếu ngày giao cam kết"), pad: 6 },
       { loc: page.getByRole("button", { name: "Chốt đơn" }).last() },
     ]);
-    await cat("kd-30-dh-nhap", 590);
+    await cat("kd-30-dh-nhap", 640);
+
+    await page.getByRole("button", { name: "Sửa", exact: true }).click();
+    const tieuDeSua = page.getByRole("heading", { name: `Sửa đơn ${DON_NHAP}` });
+    await tieuDeSua.waitFor();
+    await page.waitForTimeout(800);
+    const hop = await tieuDeSua.evaluate((el) => {
+      let p = el.parentElement;
+      while (p && getComputedStyle(p).backgroundColor === "rgba(0, 0, 0, 0)") p = p.parentElement;
+      const r = p.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    });
+    const hopThoai = tieuDeSua.locator("xpath=..");
+    await khoanh([
+      { nhan: "Số PO khách" },
+      { nhan: "Cọc phải thu" },
+      { nhan: "Ngày giao cam kết" },
+      { nhan: "Lưu ý sản xuất" },
+      { loc: page.getByText("Hàng gấp (ưu tiên sản xuất)") },
+      { loc: hopThoai.getByRole("button", { name: "Lưu", exact: true }) },
+    ]);
+    await chup("kd-31-dh-sua", hop);
+
+    const ngay = page.getByRole("textbox", { name: "Ngày giao cam kết" });
+    await ngay.fill("15/01/2027");
+    await ngay.press("Tab");
+    await page.getByPlaceholder("vd 30").fill("30");
+    await page.getByRole("button", { name: "Lưu", exact: true }).click();
+    await page.getByText("Đủ điều kiện chốt").waitFor();
+    await page.getByRole("button", { name: "Chốt đơn" }).last().click();
+    await page.waitForTimeout(1200);
+    // Chốt xong đơn chờ cọc (đơn có cọc 30%), không có hộp hỏi lại.
+    await page.getByText("Chờ kế toán thu cọc.", { exact: true }).last().waitFor();
   }
-  if (DON_COC) {
-    await moDon(DON_COC);
+  const donCoc = process.env.DON_COC || DON_NHAP;
+  if (donCoc) {
+    await moDon(donCoc);
     await khoanh([
       { loc: thanhChang },
       { loc: page.locator(".dhb__viec-cau") },

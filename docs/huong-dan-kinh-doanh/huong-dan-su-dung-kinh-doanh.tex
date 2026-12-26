@@ -706,6 +706,9 @@ Chốt đơn xong thì việc tự xong, không phải đánh dấu gì. Xem l�
 \so{1} \oo{Sửa}: mở form thông tin đơn. \so{2} Thanh bốn chặng, đơn nháp đứng ở \oo{Chốt}. \so{3} Những thứ còn
 thiếu để chốt, mỗi dòng một chữ đỏ. \so{4} \oo{Chốt đơn} chỉ bấm được khi không còn dòng đỏ.
 
+Góc trên bên phải ngăn đơn có nút mở rộng và nút đóng, bấm \oo{Esc} cũng đóng. Danh sách có nhiều đơn thì thêm mũi
+tên lên, xuống để sang đơn liền trên hay liền dưới mà không phải đóng ngăn.
+
 \canh{0.45}{kd-31-dh-sua.png}{%
 \so{1} \oo{Số PO khách}: không bắt buộc, khách có gửi số PO thì ghi vào.
 
@@ -719,7 +722,7 @@ thiếu để chốt, mỗi dòng một chữ đỏ. \so{4} \oo{Chốt đơn} ch
 
 \so{6} \oo{Lưu}.
 
-Địa chỉ giao và người nhận lấy từ báo giá. Muốn đổi thì sửa ở báo giá hoặc hồ sơ khách trước khi lên đơn.}
+Địa chỉ giao và người nhận lấy từ báo giá. Muốn đổi thì sửa ở báo giá hoặc hồ sơ khách trước khi lên đơn. Giao tới nơi khác thì gõ trên phiếu giao hàng (mục \ref{giao}).}
 
 Lưu xong, ô \oo{Chốt đơn} báo \oo{Đủ điều kiện chốt}. Bấm \oo{Chốt đơn}. Đơn sang \oo{Đã chốt}.
 
@@ -796,15 +799,16 @@ Cột \oo{Đang vướng} ghi lý do, ví dụ \q{Đã quá hạn giao}, \q{Thi�
 
 \rong[0.85\linewidth]{kd-40-theo-doi.png}
 
-\so{1} Từng mặt hàng: số đặt, số đã nhập kho, số đang có hàng, số đã giao.
+\so{1} Từng mặt hàng: số đặt, số đã nhập kho, số đang có hàng, số đã giao. Dưới tên là bước đang làm. Bấm vào dòng
+để mở lệnh của mặt hàng đó.
 
-\so{2} Lệnh sản xuất của mặt hàng và bước đang làm. Ví dụ trên là lệnh gia công trọn gói ở nhà gia công ngoài.
+\so{2} Lệnh sản xuất của mặt hàng, đang ở đâu, bước mấy trên mấy, đã được bao nhiêu trên số đặt.
 
-\so{3} \oo{Đang vướng}: lý do đơn chậm. \q{Làm thiếu} nghĩa là lệnh đã xong mà số
-vào kho ít hơn số đặt, Kế hoạch sản xuất quyết định làm bù hay không. Hỏi Kế hoạch sản xuất trước khi hẹn lại ngày giao
-với khách.
+\so{3} \oo{Giao hàng}: từng mặt hàng còn bao nhiêu chưa xuất. Phía trên là hạn giao và ngày giao xưởng.
 
-\so{4} \oo{Giao hàng}: còn bao nhiêu chưa giao.
+Đơn có vướng thì cột phải có thêm mục \oo{Đang vướng} ghi lý do. \q{Làm thiếu} nghĩa là lệnh đã xong mà số vào kho
+ít hơn số đặt, Kế hoạch sản xuất quyết định làm bù hay không. Hỏi Kế hoạch sản xuất trước khi hẹn lại ngày giao với
+khách. Lệnh gia công ngoài thì dòng lệnh ghi tên nhà gia công.
 
 Muốn xem sâu hơn từng bước của một lệnh thì mở \duong{Sản xuất > Hồ sơ lệnh sản xuất}, tìm theo mã lệnh hoặc mã đơn.
 
@@ -847,7 +851,8 @@ khác bị mờ đi. \so{2} Bấm \oo{Lấy \ldots{} đơn bán}.
 \rong[0.8\linewidth]{kd-52-pgh-lap.png}
 
 Bên trái là khách, ngày giao, kho xuất, biển số xe, người nhận, điện thoại, địa chỉ giao, ghi chú cho kho và công tắc
-\oo{In không có tiền}. Người nhận, điện thoại, địa chỉ điền sẵn từ đơn, sửa được. Bật \oo{In không có tiền} thì bản in
+\oo{In không có tiền}. Người nhận, điện thoại, địa chỉ điền sẵn từ đơn, sửa được. Địa chỉ giao bắt buộc: đơn chưa có thì gõ ngay trên
+phiếu. Chữ ghi trên phiếu là nơi nhận của lượt giao đó. Bật \oo{In không có tiền} thì bản in
 mở ra sẵn ở mẫu không giá. Bên phải là hàng giao.
 
 \so{1} \oo{Lấy từ đơn bán}: lấy thêm đơn cùng khách. \so{2} Gõ tên hàng hoặc quét mã rồi Enter để nhảy tới dòng đó.

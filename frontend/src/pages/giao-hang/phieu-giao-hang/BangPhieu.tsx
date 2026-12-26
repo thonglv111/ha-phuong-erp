@@ -6,7 +6,7 @@ import { NHAN_CACH_GIAO } from "../../../api/giaoHangHp";
 import type { DonCuaPhieuGiao, PhieuGiaoDong } from "../../../api/phieuGiaoHang";
 import { EmptyRow } from "../../../components/EmptyState";
 import {
-  CuonLuoi, ngayVN, rongLuoi, soCotGhim, soVN, TieuDeSapXep, type CauHinhLuoi, type CotLuoi,
+  CuonLuoi, ngayVN, rongLuoi, soCotGhim, soVN, tenKhachGon, TieuDeSapXep, type CauHinhLuoi, type CotLuoi,
 } from "../../../components/LuoiDs";
 import { PhanTrangDayDu } from "../../../components/PhanTrangDayDu";
 import { PopoverO } from "../../../components/PopoverO";
@@ -34,13 +34,13 @@ export const COT_PGH: CotPGH[] = [
   { key: "ma", label: "Số", coDinh: true, w: 88, sx: "ma" },
   { key: "khach", label: "Khách hàng" },
   { key: "tam_tinh", label: "Tạm tính chưa thuế", n: true, tien: true, w: 148, sx: "tam_tinh" },
-  { key: "trang_thai", label: "Trạng thái", w: 184, sx: "trang_thai" },
+  { key: "trang_thai", label: "Trạng thái", w: 164, sx: "trang_thai" },
   { key: "ngay_giao", label: "Ngày giao", w: 104, sx: "ngay_giao" },
   { key: "kho", label: "Kho xuất", w: 132 },
-  { key: "don", label: "Đơn bán", w: 164 },
+  { key: "don", label: "Đơn bán", w: 160 },
   { key: "cach_giao", label: "Cách giao", w: 132, hp: true },
   { key: "nguoi_giao", label: "Người giao", w: 120, hp: true },
-  { key: "nguoi_lap", label: "Người lập", w: 132 },
+  { key: "nguoi_lap", label: "Người lập", w: 110 },
 ];
 
 /** Số đơn đầu bấm được; còn đơn nữa thì nút "+n đơn" mở đủ danh sách. */
@@ -84,7 +84,7 @@ function O({ cot, p, onMoDon }: { cot: string; p: PhieuGiaoDong; onMoDon?: MoDon
     case "ma":
       return <td>{p.ma}</td>;
     case "khach":
-      return <td className="pgh-o-khach"><span className="pgh-khach" title={p.khach_ten ?? undefined}>{p.khach_ten}</span></td>;
+      return <td className="pgh-o-khach"><span className="pgh-khach" title={p.khach_ten ?? undefined}>{tenKhachGon(p.khach_ten)}</span></td>;
     case "tam_tinh":
       return <td className="n">{soVN(p.tam_tinh)}</td>;
     case "trang_thai":
@@ -143,7 +143,7 @@ export function BangPhieu({
   return (
     <div className="lds-sheet" aria-busy={loading || undefined}>
       <CuonLuoi ghim={soCotGhim(cotBang, luoi?.ghim)}>
-        <table className="lds-g pgh-bang" style={{ minWidth: rongLuoi(cotBang) }}>
+        <table className="lds-g pgh-bang" style={{ minWidth: rongLuoi(cotBang, 200) }}>
           <colgroup>
             {cotBang.map((c) => <col key={c.key} style={c.w ? { width: c.w } : undefined} />)}
           </colgroup>

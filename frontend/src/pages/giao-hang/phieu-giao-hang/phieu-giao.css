@@ -19,7 +19,7 @@
 .pgh-don__ds { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 12px; }
 
 /* Thẻ trên điện thoại. */
-/* Khách nào cũng mở đầu "Công ty Cổ phần": cho tên xuống hai dòng, quá mới cắt. */
+/* Tên khách đã bỏ đầu loại hình công ty; tên còn dài thì xuống hai dòng, quá mới cắt. */
 .pgh-bang td.pgh-o-khach { white-space: normal; }
 .pgh-khach { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; min-width: 0; }
 .pgh-the-ds { display: flex; flex-direction: column; gap: 8px; }
