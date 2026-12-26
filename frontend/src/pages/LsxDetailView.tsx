@@ -743,7 +743,7 @@ export function LsxDetailView({
 
         <div className="khsx-detail__titlebox">
           <div className="khsx-detail__titlerow">
-            <span className="eyebrow">SẢN XUẤT · LỆNH SẢN XUẤT</span>
+            <span className="khsx-detail__nhan">Lệnh sản xuất</span>
             <div className="khsx-detail__mabox">
               <h1 className="khsx-detail__ma">{d.ma}</h1>
               <TrangThaiPill tt={d.trang_thai} lg />

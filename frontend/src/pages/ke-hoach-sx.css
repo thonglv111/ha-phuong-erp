@@ -34,6 +34,10 @@
   font-size: 12px;
   letter-spacing: 0.04em;
 }
+.khsx .khsx-detail__nhan {
+  font-size: 12px;
+  color: var(--ash);
+}
 
 /* --- Đầu trang + dải tab (khuôn lưới chung `lds`) -------------------------- */
 /* Hai tab thật cạnh tên màn: nền xám nhạt, tab đang mở nền trắng viền đủ cạnh, chữ thường (không đậm). */
