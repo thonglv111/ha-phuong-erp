@@ -481,6 +481,25 @@ describe("ThsxDrawer · thẻ Quy cách chạy máy", () => {
     expect(screen.getByText("Khối lượng").nextElementSibling?.textContent).toBe(chu);
   });
 
+  const A = "2026-10-20T08:00:00+07:00", B = "2026-10-20T10:00:00+07:00";
+  it.each([
+    [null, null, /^—$/],
+    [A, null, /^từ (?!.*đến)/],
+    [null, B, /^đến /],
+    [A, B, /^(?!từ )\d.* đến \d/],
+  ])("mục Kế hoạch, dự kiến %s tới %s", (du_kien_bat_dau, du_kien_ket_thuc, chu) => {
+    const ct = chiTiet(true, true);
+    Object.assign(ct.cong_viec, { du_kien_bat_dau, du_kien_ket_thuc });
+    render(
+      <ThsxDrawer chiTiet={ct} loading={false} candidates={[]} hoTroUngVien={[]}
+        mayOptions={[]} exec={{} as ThsxExec} busy={false} onGiao={vi.fn()} onRut={vi.fn()}
+        onBatDau={vi.fn()} onNhanKhuon={vi.fn()} onTraKhuon={vi.fn()} onTamDung={vi.fn()}
+        onKetThuc={vi.fn()} onClose={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: /Quy cách/ }));
+    expect(screen.getByText("Dự kiến").nextElementSibling?.textContent).toMatch(chu);
+  });
+
   it("số đặt của đơn trên thẻ có dấu chấm nghìn", () => {
     const the = moQuyCach({ so_luong: 20000 });
     expect(within(the).getByText("SL đặt của đơn").nextElementSibling?.textContent).toBe("20.000");
