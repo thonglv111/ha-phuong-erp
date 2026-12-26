@@ -1950,3 +1950,8 @@
 .dhb__coc-tab button { border: 0; background: transparent; padding: 3px 12px; font: inherit; font-size: 12px; cursor: pointer; color: var(--ink); }
 .dhb__coc-tab button + button { border-left: 1px solid var(--rule-soft, #e2e8f0); }
 .dhb__coc-tab button.is-on { background: var(--charcoal, #1e293b); color: #fff; }
+
+/* Cột Hàng của danh sách: tên dài cắt ba chấm, nhãn số mặt hàng còn lại luôn hiện trọn. */
+.dhb-hang { display: flex; align-items: center; min-width: 0; }
+.dhb-hang__ten { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dhb-hang > .lds-tag { flex: none; }

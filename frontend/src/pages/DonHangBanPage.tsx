@@ -565,8 +565,12 @@ function ODon({ cot, o, mocNgay, cg }: { cot: string; o: OrderRow; mocNgay: "tao
     case "hang":
       return (
         <td title={o.first_line_desc ?? undefined}>
-          {o.first_line_desc ?? mu}
-          {o.line_count > 1 ? <span className="lds-tag">+{o.line_count - 1}</span> : null}
+          {o.line_count > 1 ? (
+            <span className="dhb-hang">
+              <span className="dhb-hang__ten">{o.first_line_desc ?? mu}</span>
+              <span className="lds-tag">+{o.line_count - 1}</span>
+            </span>
+          ) : o.first_line_desc ?? mu}
         </td>
       );
     case "lien_he":
