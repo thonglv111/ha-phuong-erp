@@ -130,3 +130,15 @@ def test_co_view_cost_mo_phieu_thay_du(client):
     r = client.get(f"/api/phieu-tinh-gia/{p_id}", headers=_h(token))
     assert r.status_code == 200
     assert "result" in r.json()
+
+
+def test_nguoi_xem_duoc_lenh_san_xuat_thi_binh_bai_duoc(client):
+    """Tổ trưởng, kế hoạch, kho mở lệnh cần sơ đồ bình khổ; đường này chỉ trả hình học."""
+    token = _user_with_role("tt_xem_lenh", "san_xuat", can_read=True)
+    r = client.post("/api/tinh-gia/binh-bai", headers=_h(token), json=_BINH_BAI)
+    assert r.status_code == 200, r.text
+    assert r.json()["con"] > 0
+    assert not [k for k in r.json() if "tien" in k or "don_gia" in k or "gia_von" in k]
+    # Đường bày giá vốn vẫn đòi ô Xem giá.
+    r = client.post("/api/tinh-gia/preview", headers=_h(token), json={"ten_san_pham": "Thử"})
+    assert r.status_code == 403

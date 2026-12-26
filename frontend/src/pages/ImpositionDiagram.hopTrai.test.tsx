@@ -5,7 +5,6 @@ import type { BinhBaiOut } from "../api/client";
 
 let tra: BinhBaiOut;
 vi.mock("../auth/useAuth", () => ({ useAuth: () => ({ token: "token-test" }) }));
-vi.mock("../auth/permissions", () => ({ useCan: () => () => true }));
 vi.mock("../api/client", async (goc) => ({
   ...((await goc()) as object),
   api: { tinhGia: { binhBai: () => Promise.resolve(tra) } },
