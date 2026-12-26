@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from app.db import SessionLocal
 from app.models.customer import Customer, CustomerAttachment
+from app.models.duyet import DuyetLuot, DuyetViec
 from app.models.order import Order, OrderAttachment
+from app.models.purchase import PurchaseAttachment, PurchaseRequest
 from app.models.quotation import Quote, QuoteAttachment, QuoteItem, QuoteVersion
 from app.models.role import SCOPE_ALL, SCOPE_OWN
 from app.storage import get_storage, url_from_key
@@ -71,3 +73,46 @@ def test_anh_dung_chung_voi_ban_sao_trong_pham_vi_van_mo_duoc(client):
         db.commit()
     assert client.get(f"/api/files/{key}", headers=dang_nhap(client, "sale_nhan")).status_code == 200
     assert client.get(f"/api/files/{key}", headers=dang_nhap(client, "sale_ngoai")).status_code == 403
+
+
+def _giu_viec(loai: str, ban_ghi_id: int, nguoi_id: int):
+    with SessionLocal() as db:
+        luot = DuyetLuot(loai=loai, ban_ghi_id=ban_ghi_id, vong=nguoi_id, anh_chup={}, trang_thai="cho",
+                         nguoi_gui_id=nguoi_id + 1000)
+        db.add(luot)
+        db.flush()
+        db.add(DuyetViec(luot_id=luot.id, loai=loai, ban_ghi_id=ban_ghi_id, buoc=0, nguoi_id=nguoi_id,
+                         kieu="duyet", trang_thai="cho"))
+        db.commit()
+
+
+def test_nguoi_giu_viec_duyet_mo_duoc_tep_cua_dung_chung_tu(client):
+    """Route chi tiết báo giá và đơn mua cho người giữ việc duyệt đọc dù ngoài phạm vi hay không có ô Xem:
+    tệp của chính chứng từ đó cũng phải mở được, chứng từ khác thì không."""
+    _, bg_id, khoa = _dung()
+    with SessionLocal() as db:
+        don_mua = PurchaseRequest(code="DM-TEP", status="pending_approval")
+        db.add(don_mua)
+        db.flush()
+        tep_mua = f"mua-hang/{don_mua.id}/ee_hop_dong.pdf"
+        db.add(PurchaseAttachment(purchase_request_id=don_mua.id, file_name="d.pdf", file_url=_tep(tep_mua)))
+        db.commit()
+        don_mua_id = don_mua.id
+    tep_bg = khoa[2]
+
+    ngoai_pham_vi = tao_nguoi("duyet_ngoai", _quyen(SCOPE_OWN))
+    khong_o = tao_nguoi("duyet_khong_o", {})
+    tao_nguoi("khong_giu", {})
+    for nguoi in (ngoai_pham_vi, khong_o):
+        _giu_viec("bao_gia", bg_id, nguoi)
+        _giu_viec("don_mua_hang", don_mua_id, nguoi)
+
+    for ten in ("duyet_ngoai", "duyet_khong_o"):
+        h = dang_nhap(client, ten)
+        for k in (tep_bg, tep_mua):
+            assert client.get(f"/api/files/{k}", headers=h).status_code == 200, (ten, k)
+        for k in (khoa[0], khoa[1]):
+            assert client.get(f"/api/files/{k}", headers=h).status_code == 403, (ten, k)
+    h = dang_nhap(client, "khong_giu")
+    for k in (tep_bg, tep_mua):
+        assert client.get(f"/api/files/{k}", headers=h).status_code == 403, k
