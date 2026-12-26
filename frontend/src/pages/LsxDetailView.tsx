@@ -262,7 +262,7 @@ export function LsxDetailView({
     Promise.all([
       api.lsx.get(token, lsxId),
       // Khối thuê gia công hỏng thì lệnh vẫn mở được — khối tự nạp lại theo tick SSE sau.
-      tgcApi.cuaLenh(token, lsxId).catch(() => null),
+      coTgc ? tgcApi.cuaLenh(token, lsxId).catch(() => null) : null,
     ])
       .then(([r, ds]) => {
         denChoD.current = r;
@@ -273,18 +273,18 @@ export function LsxDetailView({
       })
       .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : String(e)))
       .finally(() => setLoading(false));
-  }, [token, lsxId]);
+  }, [token, lsxId, coTgc]);
 
   useEffect(() => load(), [load]);
 
   // Khối thuê gia công CHỈ ĐỌC nên tự nạp theo tick SSE (không có ô nhập nào để mất) — khác phần
   // còn lại của màn chờ nút "Làm mới".
   useEffect(() => {
-    if (!token || !eventTick) return;
+    if (!token || !eventTick || !coTgc) return;
     let song = true;
     tgcApi.cuaLenh(token, lsxId).then((ds) => { if (song) setTgcDs(ds); }).catch(() => {});
     return () => { song = false; };
-  }, [token, lsxId, eventTick]);
+  }, [token, lsxId, eventTick, coTgc]);
 
   // Vào thẳng một bước: mở tab Công đoạn và ngăn của bước đó, đúng một lần.
   const canMoBuoc = useRef(moBuoc);
