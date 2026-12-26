@@ -253,7 +253,9 @@ cả ma trận. Ví dụ dưới là dòng Tính giá của vai Trợ lý kinh d
 \begin{enumerate}[leftmargin=2.2em,labelsep=0.5em,itemsep=2pt]
 \item[\so{1}] Ô tick: bật hay tắt cả màn với vai này.
 \item[\so{2}] \oo{Xem}: mở màn và xem dữ liệu. Tắt Xem thì Thao tác cũng tắt theo.
-\item[\so{3}] \oo{Thao tác}: thêm, sửa, xoá. Bật Thao tác thì Xem tự bật theo.
+\item[\so{3}] \oo{Thao tác}: thêm, sửa, xoá. Bật Thao tác thì Xem tự bật theo. Công tắc này có ba kiểu: tắt, bật
+một phần (nút nằm giữa) và bật đủ. Bật một phần là vai mới có vài việc trong số đó; rê chuột vào thấy đang có gì, thiếu
+gì, ví dụ \q{Đang có: Thêm. Thiếu: Sửa}. Ở kiểu này bấm một lần là bật đủ, bấm lần nữa là tắt hết.
 \item[\so{4}] \oo{Phạm vi}: thấy dữ liệu của ai, giải thích ở mục \ref{phan-quyen-pham-vi}.
 \item[\so{5}] Chip \oo{N/M chi tiết}: bấm để mở quyền chi tiết. Màn không có quyền chi tiết thì không có chip.
 \item[\so{6}] Quyền chi tiết. Ở Tính giá là \oo{Xem chi tiết giá vốn}: tắt thì chỉ thấy giá vốn tổng.
@@ -716,7 +718,7 @@ trên đơn giá giờ của mức nền. Các ô còn lại trong khối:
 \begin{itemize}[nosep,leftmargin=1.2em]
 \item \oo{Trần giờ tăng ca / tháng}: hết trần thì không tạo được phiếu tăng ca nữa, phiếu đang chờ duyệt cũng
 tính. 0 là tắt trần. \oo{Trần giờ một phiếu tăng ca}: độ dài tối đa một phiếu.
-\item \oo{Làm nguyên công - ngày nghỉ tuần}, \oo{Làm nguyên công - ngày lễ}: đi làm trọn ngày vào ngày nghỉ
+\item \oo{Làm nguyên công --- ngày nghỉ tuần}, \oo{Làm nguyên công --- ngày lễ}: đi làm trọn ngày vào ngày nghỉ
 tuần, ngày lễ thì được trả theo hệ số này thay cho tăng ca.
 \item \oo{Tiền một suất cơm tăng ca} (0 là tắt) và \oo{Tăng ca bao nhiêu phút thì được một suất cơm}. Cơm tăng
 ca tính riêng, không đụng cơm ca.
@@ -1649,6 +1651,11 @@ Công tắc \oo{Cho duyệt chứng từ của chính mình} bật lên thì ng�
 
 Khi không tìm ra người duyệt, nên chọn \oo{Không cho gửi duyệt}: người lập được báo ngay, đơn không bị lọt qua.
 Bước mới thêm đang để \oo{Bỏ qua bước}, nhớ chọn lại.
+
+Bước đang không tìm ra người duyệt thì thẻ bước trên sơ đồ, ngăn cài đặt bước và tab \oo{Trạng thái} có dòng
+nhắc: đơn vị nào chưa có trưởng đơn vị (khai ở màn Phòng ban), hoặc vai nào chưa có người (gán ở màn Phòng ban, tab
+Nhân sự). Bước đặt \oo{Bỏ qua bước} thì dòng nhắc ghi thêm \q{Bước này sẽ được bỏ qua}. Dòng nhắc chỉ để biết,
+không chặn lưu luồng hay bật công tắc.
 
 \Needspace*{24\baselineskip}
 \subsection{Từ chối, hạn duyệt, ý kiến}\label{qt-tu-choi}
