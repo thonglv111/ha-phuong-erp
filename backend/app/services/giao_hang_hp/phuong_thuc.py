@@ -105,6 +105,12 @@ def kiem_phieu(db: Session, phieu_id: int) -> None:
         ("loai", "nguoi_giao_id", "xe_id", "don_vi_vc_id", "tien_cuoc", "ma_van_don")})
 
 
+def can_dia_chi(db: Session, phieu_id: int) -> bool:
+    """Cách giao của phiếu có đưa hàng tới nơi không."""
+    row = GiaoHangHpRepository(db).cua_phieu(phieu_id)
+    return row is not None and row.loai != PT_KHONG_GIAO
+
+
 def cua_phieu(db: Session, phieu_id: int, *, xem_tien: bool) -> dict | None:
     """Cách giao của phiếu kèm tên để hiện."""
     repo = GiaoHangHpRepository(db)

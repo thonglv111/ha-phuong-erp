@@ -304,6 +304,13 @@ class PhieuGiaoHangService:
         except cach_giao.PhuongThucLoi as e:
             raise PhieuGiaoHangError(str(e)) from None
 
+    def _chan_thieu_dia_chi(self, phieu: PhieuGiaoHang, *, thuong_mai: bool) -> None:
+        """Địa chỉ lấy ở PHIẾU. Khách tự lấy hàng (không cần giao) thì không đòi; bản cài không ghi
+        cách giao thì đơn sản xuất luôn đi giao."""
+        can = not thuong_mai if tat(GIAO_HANG_HP) else cach_giao.can_dia_chi(self.db, phieu.id)
+        if can and not (phieu.dia_chi or "").strip():
+            raise PhieuGiaoHangError("Gõ địa chỉ giao trên phiếu.")
+
     def tu_lap_thuong_mai(self, order: Order, *, kho_id: int, actor,
                           phuong_thuc: dict | None = None) -> tuple[PhieuGiaoHang, object]:
         """Đơn thương mại đặt "xuất ngay khi chốt": lập phiếu và xác nhận luôn, trả `(phiếu, đề nghị kho)`.
@@ -409,6 +416,7 @@ class PhieuGiaoHangService:
         except DeliveryError as e:
             raise PhieuGiaoHangError(str(e)) from None
         thuong_mai = next(iter(orders.values())).source_type == SOURCE_THUONG_MAI
+        self._chan_thieu_dia_chi(phieu, thuong_mai=thuong_mai)
         if not thuong_mai and self.delivery.employees.get_by_user_id(actor.id) is None:
             raise PhieuGiaoHangError(_CHUA_CO_HO_SO)
         self.repo.khoa_khach(phieu.customer_id)
@@ -451,6 +459,8 @@ class PhieuGiaoHangService:
         try:
             self.delivery._chan_ngay_qua_khu(ngay_can)
             thuong_mai = next(iter(orders.values())).source_type == SOURCE_THUONG_MAI
+            if not sau_duyet:
+                self._chan_thieu_dia_chi(phieu, thuong_mai=thuong_mai)
             if thuong_mai:
                 lines, noi_lai = self._lap_thuong_mai(phieu, orders, actor=actor)
             else:
@@ -474,8 +484,8 @@ class PhieuGiaoHangService:
             # Quyền xem đơn đã kiểm ở `xac_nhan`; ở đây là việc của hệ (kể cả sau khi duyệt xong).
             yc = self.delivery.tao_yeu_cau(
                 order_id=oid, ngay_can_giao=ngay_can, actor=actor, scope="all",
-                lines=[{"order_line_id": d.order_line_id, "qty": d.so_luong} for d in dong])["request"]
-            yc.dia_chi, yc.nguoi_nhan, yc.sdt_nguoi_nhan = phieu.dia_chi, phieu.nguoi_nhan, phieu.sdt_nguoi_nhan
+                lines=[{"order_line_id": d.order_line_id, "qty": d.so_luong} for d in dong],
+                noi_nhan=(phieu.dia_chi or "", phieu.nguoi_nhan, phieu.sdt_nguoi_nhan))["request"]
             yc.phieu_giao_hang_id = phieu.id
             trip = self.delivery.len_ke_hoach(
                 request_id=yc.id, employee_id=emp.id, actor=actor,

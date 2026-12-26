@@ -158,6 +158,18 @@ describe("NganLapPhieu", () => {
     expect(onDong).not.toHaveBeenCalled();
   });
 
+  it("đơn không ghi địa chỉ: phiếu nhắc ngay ở ô địa chỉ, gõ xong mới xác nhận được", async () => {
+    goi.donLayDuoc.mockResolvedValue({ items: [{ ...don(1, 7, "Đồng Tiến"), dia_chi_giao: null }], total: 1, trang: 1 });
+    render(<NganLapPhieu id={null} donId={1} onDong={onDong} onXong={onXong} />);
+    await screen.findByRole("textbox", { name: "Số lượng Hộp chung của DH-1" });
+    const nut = screen.getByRole("button", { name: "Xác nhận" });
+    expect(nut).toBeDisabled();
+    expect(screen.getByText("Gõ địa chỉ giao")).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("textbox", { name: /Địa chỉ giao/ }), "12 Lê Lợi");
+    expect(screen.queryByText("Gõ địa chỉ giao")).not.toBeInTheDocument();
+    expect(nut).toBeEnabled();
+  });
+
   it("CK và thuế từng dòng chỉ xem, lấy từ đơn; dòng có CK thì Đơn giá là giá trước CK", async () => {
     goi.hangCuaDon.mockImplementation(async (_t: string, ids: number[]) => ids.map((i) => ({
       ...hang(i, 10), don_gia: 900, ...(i === 1
