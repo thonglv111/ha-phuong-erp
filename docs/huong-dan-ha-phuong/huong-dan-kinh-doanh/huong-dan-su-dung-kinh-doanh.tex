@@ -921,9 +921,10 @@ Cột \oo{Đang vướng} ghi lý do, ví dụ \q{Đã quá hạn giao}, \q{Thi�
 
 \so{1} Từng mặt hàng: số đặt, số đã nhập kho, số đang có hàng, số đã giao.
 
-\so{2} Bước đang làm của mặt hàng, ví dụ Hộp quà bồi cứng đang Cán màng, bước 3 trên 7.
+\so{2} Lệnh sản xuất của mặt hàng: đang ở bước nào, bước mấy trên mấy, đã làm được bao nhiêu, ví dụ Hộp A đang In
+offset, bước 1 trên 1, được 5.000 trên 20.000 cái.
 
-\so{3} Hạn giao, ngày dự kiến xong và lúc đơn xuống xưởng. Đơn chậm thì có thêm dòng \oo{Đang vướng} nói lý do.
+\so{3} Hạn giao và lúc đơn xuống xưởng. Đơn trễ hạn hoặc vướng thì dưới đó có thêm mục \oo{Đang vướng} nói lý do.
 Hàng hỏng xưởng ghi riêng, không tính vào số làm được, nên đơn có thể thiếu; Kế hoạch sản xuất quyết định làm bù hay
 không. Hỏi Kế hoạch sản xuất trước khi hẹn lại ngày giao với khách.
 
@@ -951,6 +952,14 @@ mềm báo ngay và không xuất được.
 
 Có hai đường vào cùng một form: bấm \oo{Lập phiếu giao hàng} ở chặng \oo{Giao} (đơn sản xuất) hoặc \oo{Xuất hàng}
 (đơn thương mại) của đơn; hoặc ở màn Phiếu giao hàng bấm \oo{Phiếu mới} rồi \oo{Lấy từ đơn bán}.
+
+\Needspace*{22\baselineskip}
+\rong[0.85\linewidth]{kd-34-dh-giao.png}
+
+\so{1} Bấm chặng \oo{Giao} trên thanh chặng của đơn. Bảng ghi khách đặt, đã giao, còn phải giao, \oo{Đang có ở kho}
+(số đang nằm ở Kho thành phẩm, kể cả phần đã giữ cho lần xuất đang chờ) và \oo{Xuất được ngay}: số nhỏ hơn giữa còn
+phải giao và phần ở kho chưa ai giữ. Đơn đã có phiếu thì dưới bảng còn liệt kê từng phiếu, bấm số phiếu là mở.
+\so{2} \oo{Lập phiếu giao hàng} mở màn lập phiếu với hàng của đơn điền sẵn. Nút chỉ hiện với người được lập phiếu.
 
 \canh{0.52}{kd-84-pgh-lay-don.png}{%
 \raggedright
@@ -1252,7 +1261,7 @@ còn hiệu lực theo bộ lọc đang chọn. Một chứng từ gộp đượ
 lượt giao, ngày nhận sớm nhất và giá trị chưa ghi. Lượt ghi đủ thì rụng khỏi hàng chờ. Đơn thương mại vào hàng chờ khi
 kho ghi sổ xuất. Đơn sản xuất giao theo cách Hà Phương cũng vậy.
 
-Bấm \oo{Ghi} ở một khách thì ngăn \oo{Ghi chứng từ bán} mở, mọi thứ trên một màn. Bảng hàng gom theo lượt xuất (mã và
+Bấm \oo{Ghi} ở một khách thì ngăn \oo{Ghi chứng từ bán} mở, mọi thứ trên một màn. Bảng hàng gom theo lượt xuất (mã là số phiếu giao như PGH0001, lượt không qua phiếu thì là mã lần xuất như TM001-X1, kèm
 ngày khách nhận), lượt nào cũng tích sẵn, gồm số lượng, đơn giá, VAT và thành tiền. Cột phải là tổng tiền, ngày chứng
 từ, ký hiệu, số và ngày hóa đơn. Đối chiếu \oo{Tổng thanh toán} với tờ hóa đơn thật rồi bấm \oo{Ghi chứng từ}. Bán
 không xuất hóa đơn thì để trống ký hiệu, số và ngày hóa đơn; chứng từ vẫn sinh công nợ phải thu.
