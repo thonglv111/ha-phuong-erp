@@ -157,7 +157,7 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai, onMo }: {
               </dl>
               {run.stuck ? (
                 <div className="qtd__ket" role="status">
-                  <span>Kẹt {daCho(run.stuck.since)} {oBuoc(run.stuck.level, " ở bước ")}. {VI_KET[run.stuck.code]}.</span>
+                  <span>Kẹt {daCho(run.stuck.since)}{oBuoc(run.stuck.level, " ở bước ")}. {VI_KET[run.stuck.code]}.</span>
                   {suaDuoc && (
                     <button type="button" className="btn btn--primary"
                       onClick={() => onMoLoai(run.type, du.run.levels[run.stuck!.level]?.node ?? undefined)}>Sửa bước này</button>

@@ -5,10 +5,11 @@ import { NganLuot, tinhTrangBuoc } from "./NganLuot";
 
 let mo: unknown = null;
 let cacBuoc: unknown[] = [];
+let ket: unknown = null;
 const run = () => ({
   run: { id: "1", type: "bao_gia", typeTitle: "Báo giá", recordId: "7", number: "BG-1", status: "running",
     submitter: { id: "2", name: "An" }, submittedAt: "2026-12-26T10:00:00Z", endedAt: null, active: [],
-    waitingSince: null, overdueSince: null, stuck: null },
+    waitingSince: null, overdueSince: null, stuck: ket },
   flow: { id: null, title: "Luồng", version: 1 }, graph: null, route: null, levels: cacBuoc, amount: null, open: mo,
 });
 vi.mock("../../auth/useAuth", () => ({ useAuth: () => ({ token: "t", user: { id: 1 } }) }));
@@ -62,4 +63,19 @@ it.each([
   const people = ["Admin", "tro_ly_2"].map((name) => ({ name, status: "pending", createdAt: new Date().toISOString() }));
   const d = { run: { stuck: null, waitingSince: null }, levels: [{ node: "a", title, status: "active", people }] };
   expect(tinhTrangBuoc(d as never).get("a")?.chu).toBe(`${dau}0 phút`);
+});
+
+it.each([
+  ["Admin, tro_ly_2", ""],
+  ["Giám đốc duyệt", " ở bước Giám đốc duyệt"],
+])("câu kẹt không thừa dấu cách: bước %s", async (title, doan) => {
+  mo = null;
+  ket = { code: "locked", level: 0, title, since: new Date().toISOString() };
+  cacBuoc = [{ index: 0, node: "a", title, status: "active",
+    people: ["Admin", "tro_ly_2"].map((name) => ({ name, status: "pending", decidedAt: null, delegatedFrom: null })) }];
+  ve();
+  await screen.findByText("Người lập");
+  expect(document.querySelector(".qtd__ket span")?.textContent).toContain(`Kẹt 0 phút${doan}. Người duyệt đã bị khóa tài khoản.`);
+  ket = null;
+  cacBuoc = [];
 });
