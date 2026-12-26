@@ -1840,7 +1840,7 @@ export function AppShell() {
       case "cong-viec":
         return <CongViecPage onMo={(id, params) => navigate(id, params)} viecMo={navParams?.workItem} navSeq={navParams?.navSeq} />;
       case "quy-trinh-duyet":
-        return <QuyTrinhDuyetPage onMo={(id) => navigate(id)} loaiMo={navParams?.quyTrinhLoai} navSeq={navParams?.navSeq} />;
+        return <QuyTrinhDuyetPage onMo={(id, params) => navigate(id, params)} loaiMo={navParams?.quyTrinhLoai} navSeq={navParams?.navSeq} />;
       case "nhat-ky":
         return <ActivityLogPage navigate={navigate} eventTick={nhatKyTick} />;
       default:

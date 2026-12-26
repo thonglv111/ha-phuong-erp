@@ -14,6 +14,7 @@ import type { DieuKien } from "../thanh-loc/thanh-loc";
 import { Chip, useTai, type SacChip } from "./chung";
 import { ChuaMo } from "./ChuaMo";
 import { NganLuot } from "./NganLuot";
+import type { NavParams } from "../../components/AppShell";
 
 export const VI_KET: Record<StuckCode, string> = {
   nobody: "Không còn ai để duyệt",
@@ -57,11 +58,12 @@ const COT: Cot[] = [
   { key: "gui", label: "Gửi lúc", w: 150 },
 ];
 
-export function LuotChay({ suaDuoc, luot, onLuot, onMoLoai }: {
+export function LuotChay({ suaDuoc, luot, onLuot, onMoLoai, onMo }: {
   suaDuoc: boolean;
   luot: string | null;
   onLuot: (id: string | null) => void;
   onMoLoai: (loai: string, buoc?: string) => void;
+  onMo?: (man: string, params?: NavParams) => void;
 }) {
   const token = useAuth().token!;
   const [view, setView] = useState<RunView>("waiting");
@@ -200,7 +202,7 @@ export function LuotChay({ suaDuoc, luot, onLuot, onMoLoai }: {
           onSize={(s) => { setSize(s); veDau(); }} donVi="lượt" />
       )}
 
-      {luot && <NganLuot key={luot} id={luot} suaDuoc={suaDuoc} onDong={() => onLuot(null)} onMoLoai={onMoLoai} />}
+      {luot && <NganLuot key={luot} id={luot} suaDuoc={suaDuoc} onDong={() => onLuot(null)} onMoLoai={onMoLoai} onMo={onMo} />}
     </div>
   );
 }

@@ -207,6 +207,8 @@ export interface LocNhatKy { cursor?: string; actorId?: string; from?: string; t
 
 export interface RunDetail {
   run: RunRow;
+  /** Đích mở chứng từ của người đang xem; máy chủ trả null khi họ không mở được. */
+  open: { nav: string; params?: Record<string, unknown> } | null;
   flow: { id: string | null; title: string | null; version: number | null };
   graph: SoDoChungTu | null;
   route: { nodes: readonly string[]; choices: Record<string, string>; values: Record<string, unknown> } | null;
