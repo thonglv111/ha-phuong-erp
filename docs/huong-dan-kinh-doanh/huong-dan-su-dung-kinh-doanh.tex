@@ -207,8 +207,8 @@ công nợ và rào giá. Rào giá quyết định báo giá nào là báo giá
 Phiếu tính giá ra giá vốn của từng sản phẩm từ quy cách, giấy, máy in và chuỗi công đoạn. Đây là việc của Trợ lý
 kinh doanh. Một phiếu có thể nhiều sản phẩm, và một phiếu chỉ ra được một báo giá.
 
-Thứ tự làm: chọn khách, thêm sản phẩm, điền sáu khối của form, bấm \oo{Xong}, bấm \oo{Tính giá \& lưu}, đọc giá
-vốn, rồi bấm \oo{Báo giá →}.
+Thứ tự làm: chọn khách, thêm sản phẩm, điền sáu khối của form, bấm \oo{Xong} (phần mềm tự tính và lưu phiếu),
+đọc giá vốn, rồi bấm \oo{Báo giá →}.
 \end{boicanh}
 
 Phiếu tính giá không có ô đơn giá nào để gõ tay. Mọi con số đều lấy từ danh mục: giá giấy, máy in, công thức tính
@@ -232,7 +232,8 @@ nhận lấy theo khách, bấm vào để đổi. Khách chưa có thì tạo t
 từng đặt thì gõ tên rồi chọn trong gợi ý. Phần mềm hỏi \oo{Nạp cấu hình tái bản?}, đồng ý thì cả quy cách, giấy,
 máy, công đoạn của lần trước được điền sẵn, chỉ cần sửa số lượng.
 
-\so{3} \oo{Tính giá \& lưu}: tính lại và lưu phiếu.
+\so{3} \oo{Tính giá \& lưu}: tính lại và lưu phiếu. Phiếu đã lưu thì nút ghi \oo{Tính giá}. Đóng form sản phẩm
+có sửa đổi cũng tự tính và lưu như vậy.
 
 \so{4} \oo{Báo giá →}: lập báo giá từ phiếu này (chương \ref{bao-gia}).
 
@@ -473,7 +474,7 @@ Kéo cột phải xuống cuối:
 
 \so{5} \oo{Giá vốn sản phẩm} 34.743.844 đ, chia 2.000 cuốn ra 17.372 đ/cuốn.}
 
-Xong thì bấm \oo{Xong}, về phiếu bấm \oo{Tính giá \& lưu}.
+Xong thì bấm \oo{Xong}: form đóng, phần mềm tự tính lại và lưu phiếu.
 
 \Needspace*{18\baselineskip}
 \subsection{Đọc kết quả trên phiếu}\label{tinh-gia-ket-qua}
@@ -617,8 +618,8 @@ Báo giá nháp chỉ đi tiếp được bằng nút \oo{Gửi duyệt}. Chưa 
 khách hay ghi khách chốt được.
 
 \begin{enumerate}
-\item Xem dải dưới đầu trang: nó cho biết gửi đi thì ai duyệt. Bấm \oo{Gửi duyệt}. Báo giá sang \oo{Chờ duyệt}. Người duyệt nhận thông báo \q{Chờ bạn duyệt: Báo giá
-\ldots} ở quả chuông, việc này cũng nằm trong \oo{Hộp thư} và \oo{Công việc} của họ. Bấm dòng thông báo thì
+\item Xem dải dưới đầu trang: nó cho biết gửi đi thì ai duyệt. Bấm \oo{Gửi duyệt}. Cạnh mã báo giá ghi đang chờ ai, ví dụ \oo{Chờ Lê Minh Quang duyệt}. Người duyệt nhận thông báo \q{Báo giá
+\ldots{} chờ bạn duyệt} ở quả chuông, việc này cũng nằm trong \oo{Hộp thư} và \oo{Công việc} của họ. Bấm dòng thông báo thì
 \oo{Hộp thư} mở đúng báo giá đó.
 \item Người duyệt (thường là giám đốc) mở báo giá. Cạnh mã báo giá ghi \oo{Chờ bạn duyệt}, góc trên bên phải có
 \oo{Từ chối} và \oo{Duyệt}. Bấm nút nào cũng phải ghi ý kiến. Bấm \oo{Duyệt} rồi còn 5 giây để bấm
@@ -905,7 +906,8 @@ Người duyệt thấy phiếu ở \duong{Hộp thư}:
 
 \rong[0.85\linewidth]{kd-62-pgh-duyet.png}
 
-\so{1} Ghi ý kiến. \so{2} \oo{Trả lại} để người lập sửa. \so{3} \oo{Duyệt}. Trên điện thoại cũng hai nút đó nằm ở chân
+\so{1} Ghi ý kiến. \so{2} \oo{Trả lại} để người lập sửa: phần mềm mở hộp, bắt ghi lý do ở ô \oo{Vì sao}, tích
+thêm được món cần sửa, rồi bấm \oo{Trả lại cho \ldots}. \so{3} \oo{Duyệt}. Trên điện thoại cũng hai nút đó nằm ở chân
 màn:
 
 \rong[0.34\linewidth]{kd-65-pgh-duyet-dt.png}
@@ -1059,7 +1061,7 @@ bằng cách thay thế. \oo{Điều chỉnh} ghi thêm một chứng từ cộn
 trong hai), chứng từ gốc vẫn còn hiệu lực và công nợ của khách đổi theo số điều chỉnh. \oo{Hủy chứng từ} chỉ để gỡ chứng từ nhập
 nhầm trong phần mềm. Ngăn chi tiết chỉ để một nút bên ngoài, tên nút nói rõ còn sửa được gì (\oo{Sửa}, \oo{Điền số hóa
 đơn} hoặc \oo{Sửa số hóa đơn}); \oo{Thay thế}, \oo{Điều chỉnh} và \oo{Hủy chứng từ} nằm trong menu \oo{Thao tác khác},
-mỗi mục ghi một câu hệ quả.
+mỗi mục ghi một câu hệ quả. Mục nào không đủ quyền thì menu không hiện, ví dụ \oo{Hủy chứng từ}.
 
 Cột \oo{Cọc} và \oo{Giao khách} ở danh sách \duong{Kinh doanh > Đơn hàng bán} cho thấy nhanh đơn nào đủ cọc, giao
 tới đâu. Khách nợ quá hạn hay vượt hạn mức thì Kế toán thấy ở màn Công nợ phải thu.
@@ -1109,7 +1111,8 @@ mềm chuyển sang \oo{Bảng} đã lọc đúng phần đó.
 
 \begin{description}[style=nextline,leftmargin=0pt,font=\normalfont\tieude\small]
 \item[Nút Báo giá trên phiếu tính giá bị mờ.]
-Phiếu chưa chọn khách hoặc chưa lưu. Chọn khách, bấm \oo{Tính giá \& lưu} rồi bấm lại.
+Phiếu chưa chọn khách hoặc chưa lưu. Chọn khách, bấm \oo{Tính giá \& lưu} (phiếu đã lưu thì nút ghi \oo{Tính giá})
+rồi bấm lại.
 
 \item[Khách muốn báo hai phương án cho cùng một hàng.]
 Mỗi phiếu ra một báo giá. Bấm \oo{Nhân bản} trên phiếu, sửa phương án hai trên bản sao, rồi ra báo giá thứ hai.
