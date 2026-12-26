@@ -184,9 +184,12 @@ def test_luot_xuat_thuong_mai_thanh_phieu(client, monkeypatch):
                        json={"ly_do": "Hết hàng"}).status_code == 200
 
     khach = d["customer_id"]
-    xem = lambda: (client.get(f"/api/thuong-mai/don/{d['id']}/xuat", headers=h).json(),
-                   _bo_nhan(client.get("/api/hoa-don-ban/luot-chua-ghi", headers=h,
-                                       params={"customer_id": khach}).json()))
+    def xem():
+        don = client.get(f"/api/thuong-mai/don/{d['id']}/xuat", headers=h).json()
+        don["luot"] = _bo_nhan(don["luot"])
+        return don, _bo_nhan(client.get("/api/hoa-don-ban/luot-chua-ghi", headers=h,
+                                        params={"customer_id": khach}).json())
+
     truoc = xem()
     _chay()
     _chay()
@@ -197,6 +200,8 @@ def test_luot_xuat_thuong_mai_thanh_phieu(client, monkeypatch):
         ph = [db.get(PhieuGiaoHang, x.phieu_giao_hang_id) for x in luot]
         assert [p.trang_thai for p in ph] == ["da_gui_kho", "da_huy"]
         assert ph[1].ngay_giao == date(2026, 3, 10)
+        tren_don = client.get(f"/api/thuong-mai/don/{d['id']}/xuat", headers=h).json()["luot"]
+        assert {(x["phieu_giao_hang_id"], x["phieu_giao_hang_ma"]) for x in tren_don} == {(p.id, p.ma) for p in ph}
         assert all(p.kho_id == kho and p.customer_id == khach for p in ph)
         for x, p in zip(luot, ph):
             (dong,) = db.query(PhieuGiaoHangDong).filter_by(phieu_id=p.id).all()
