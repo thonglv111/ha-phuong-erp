@@ -82,12 +82,25 @@ it("thiếu ô bắt buộc nào thì nút khóa và chân trang ghi đúng th�
   vi.spyOn(thuongMaiApi, "noiGiao").mockResolvedValue({ dia_chi: "5 Nguyễn Huệ" });
   render(<TaoDonThuongMai onClose={() => {}} onSaved={() => {}} onDoDang={() => {}} />);
   const chan = () => screen.getByRole("contentinfo").textContent;
-  const thieu = (cau: string) => { expect(chan()).toContain(cau); expect(nut().disabled).toBe(true); };
-  thieu("Chọn khách hàng");
-  expect((screen.getByRole("button", { name: "Lưu nháp" }) as HTMLButtonElement).disabled).toBe(false);
-  fireEvent.click(screen.getByText("Khách một"));
+  // Còn thiếu: chữ phụ xám. Gõ sai: đỏ.
+  const thieu = (cau: string, sai = false) => {
+    expect(chan()).toContain(cau);
+    expect(screen.getByText(cau, { exact: false, selector: ".tdtm__chan span" }).className)
+      .toBe(sai ? "tdtm__loi" : "tdtm__nhac");
+    expect(nut().disabled).toBe(true);
+  };
   thieu("Chọn ít nhất một mặt hàng");
+  expect((screen.getByRole("button", { name: "Lưu nháp" }) as HTMLButtonElement).disabled).toBe(false);
   fireEvent.click(await screen.findByText("Thêm hàng"));
+  // Theo thứ tự trang: mặt hàng, xuất hàng, khách, thanh toán.
+  thieu("Chọn khách hàng cho đơn");
+  fireEvent.click(screen.getByText("Chưa chọn người"));
+  thieu("Chọn người giao");
+  fireEvent.click(screen.getByText("Tự lấy"));
+  fireEvent.click(screen.getByText("Khách một"));
+  const sl = () => screen.getAllByRole("textbox", { name: "Số lượng" })[0];
+  fireEvent.change(sl(), { target: { value: "0" } });
+  thieu("Số lượng của «Giấy A4»", true);
   fireEvent.change(screen.getAllByRole("textbox", { name: "Số lượng" })[0], { target: { value: "" } });
   thieu("Số lượng của «Giấy A4»");
   fireEvent.change(screen.getAllByRole("textbox", { name: "Số lượng" })[0], { target: { value: "2" } });
