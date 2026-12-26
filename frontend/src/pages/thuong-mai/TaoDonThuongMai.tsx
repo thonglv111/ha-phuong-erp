@@ -131,7 +131,12 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
         diaChiCua.current = khachId;
         setDiaChi(r.dia_chi ?? "");
       })
-      .catch((e) => { if (!bo) setErr(loi(e, "Không tải được địa chỉ của khách.")); });
+      .catch((e) => {
+        // Khách ngoài phạm vi xem (đơn từ báo giá của người khác): để trống cho người bán tự gõ.
+        if (!bo && !(e instanceof ApiError && (e.status === 403 || e.status === 404))) {
+          setErr(loi(e, "Không tải được địa chỉ của khách."));
+        }
+      });
     return () => { bo = true; };
   }, [token, khachId, canDiaChi]);
   const thieuDiaChi = canDiaChi && !diaChi.trim() ? "Gõ địa chỉ giao" : null;
@@ -543,7 +548,11 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
 
         <div className="tdtm__cot">
           {/* Ô tự làm thẻ, nhãn Khách hàng nằm trong ô nên không thêm tiêu đề thẻ. */}
-          <OChonKhach value={khach} onChange={(k) => { setKhach(k); setErr(null); }} />
+          <OChonKhach value={khach} onChange={(k) => {
+            // Địa chỉ đang gõ là của khách cũ: đổi khách thì bỏ, điền lại theo khách mới.
+            if (k.id !== khachId) { diaChiDaGo.current = false; diaChiCua.current = null; setDiaChi(""); }
+            setKhach(k); setErr(null);
+          }} />
           {coLienHe && (
             <OChonLienHe customerId={khach?.id ?? null} value={lienHe} onChange={setLienHe} choTrong
               giuNguyenLanDau={!!order} />

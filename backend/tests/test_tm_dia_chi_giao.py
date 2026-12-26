@@ -10,6 +10,7 @@ from app.db import SessionLocal
 from app.models.order import Order
 from app.models.phieu_giao_hang import PhieuGiaoHang
 from tests.test_don_thuong_mai import _admin, _hang, _khach
+from tests.thong_bao_helpers import dang_nhap, tao_nguoi
 from tests.test_giao_hang_hp import _nguoi_giao
 from tests.test_luot_xuat_thuong_mai import _kho, _nhap
 
@@ -126,3 +127,43 @@ def test_sua_don_doi_khach_thi_bo_dia_chi_khach_cu(client, hp):
     r = client.put(f"{GOC}/don/{oid}", headers=h, json={**b["than"], "customer_id": _khach(client, h, "Khách khác DC7")})
     assert r.status_code == 200, r.text
     assert r.json()["delivery_address"] is None
+
+
+def test_sua_don_khong_doi_nguoi_nhan_thi_giu_so_dang_co(client, hp):
+    h = _admin(client)
+    b = _ban(client, h, "DC8")
+    oid = client.post(f"{GOC}/don", headers=h, json=b["than"]).json()["id"]
+    with SessionLocal() as db:
+        o = db.get(Order, oid)
+        o.delivery_contact_name, o.delivery_contact_phone = "Bac Ba", "0988"
+        db.commit()
+    r = client.put(f"{GOC}/don/{oid}", headers=h, json={**b["than"], "dia_chi_giao": "1 Tran Phu", "contact_id": None})
+    assert (r.json()["delivery_contact_name"], r.json()["delivery_contact_phone"]) == ("Bac Ba", "0988")
+    # Đổi khách: số của khách cũ không còn đúng.
+    r = client.put(f"{GOC}/don/{oid}", headers=h, json={**b["than"], "customer_id": _khach(client, h, "Khách khác DC8")})
+    assert (r.json()["delivery_contact_name"], r.json()["delivery_contact_phone"]) == (None, None)
+
+
+def test_doi_nguoi_nhan_thi_doi_theo(client, hp):
+    h = _admin(client)
+    b = _ban(client, h, "DC9")
+    lh = [client.post(f"/api/customers/{b['khach']}/contacts", headers=h, json={"name": n, "phone": p}).json()["id"]
+          for n, p in (("Chi Mot", "01"), ("Anh Hai", "02"))]
+    oid = client.post(f"{GOC}/don", headers=h, json={**b["than"], "contact_id": lh[0]}).json()["id"]
+    r = client.put(f"{GOC}/don/{oid}", headers=h, json={**b["than"], "contact_id": lh[1]})
+    assert (r.json()["delivery_contact_name"], r.json()["delivery_contact_phone"]) == ("Anh Hai", "02")
+    r = client.put(f"{GOC}/don/{oid}", headers=h, json={**b["than"], "contact_id": None})
+    assert r.json()["delivery_contact_name"] is None
+
+
+def test_noi_giao_theo_pham_vi_xem_khach(client, hp):
+    h = _admin(client)
+    khach = _khach(client, h, "Khách của admin DC10")
+    xem = {"can_read": True, "scope": "own"}
+    tao = {"can_read": True, "can_create": True, "scope": "all"}
+    tao_nguoi("sale_ngoai", {"don_ban_thuong_mai": tao, "khach_hang": xem})
+    tao_nguoi("sale_khong_xem", {"don_ban_thuong_mai": tao})
+    goi = lambda ai: client.get(f"{GOC}/noi-giao", headers=ai, params={"customer_id": khach}).status_code
+    assert goi(dang_nhap(client, "sale_ngoai")) == 404
+    assert goi(dang_nhap(client, "sale_khong_xem")) == 403
+    assert goi(h) == 200
