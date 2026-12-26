@@ -477,3 +477,59 @@ Các mục này thay cho phần "cần chủ quyết" ở trên; gói H1 làm th
 4. Route `release-production` không màn nào có nút: đổi cổng sang ô "Sửa, hủy đơn đã chốt". Đơn đủ cọc vẫn tự chuyển như cũ, có test giữ đường này.
 
 Chấm đỏ ở màn nghiệp vụ (Báo giá, Nghỉ phép, Tăng ca, Chấm công, Lương) gửi đích danh người đang giữ việc và mở được tab đơn chờ, không còn đi theo ô duyệt. Cột "Người duyệt" của danh sách báo giá lấy người đang giữ việc.
+
+## Kiểm cuối bản Sao Việt Nhật, bước 1 (26/12/2026)
+
+Cách kiểm: đối chiếu ma trận với mã (53 dòng, 157 ô, 1.144 đường), rồi gọi thử 1.137 đường bằng một tài khoản không bật ô nào, trên bản sao DB thử (SQLite). Đường luồng sự kiện `/api/quotations/events` không gọi, chỉ đọc mã.
+
+### Lộ tiền
+
+Không thấy đường nào trả tiền của người khác cho tài khoản không có ô. Giới hạn: DB thử ít dữ liệu, phạm vi "Của tôi" ở chấm công, nghỉ phép, tăng ca, tạm ứng kiểm bằng đọc mã.
+
+Màn mới: Phiếu giao hàng bỏ số ở máy chủ theo ô xem tiền (danh sách, chi tiết, Excel, bản in). Công việc chỉ trả tiền cho người xem được chứng từ đích. Lượt chạy che theo từng loại. Tab Quy trình không có trường tiền (ý kiến là chữ tự gõ). Hộp thư chỉ trả tiền trên việc duyệt giao cho chính người đó, kể cả việc đã xử lý xong.
+
+Phần đã ghi ở mục "Số tiền" (Thuê gia công, Mua hàng, Kế toán, Đơn bán: Xem là thấy tiền) vẫn vậy.
+
+### Ô và nút, hai chiều
+
+| Loại | Kết quả |
+|---|---|
+| Ô có trên ma trận mà không đường nào dùng | Không thấy thêm ngoài các ô đã ghi ở trên |
+| Máy chủ đòi mà ma trận không bày | `phieu_thu:manage_status` (mục dưới); `don_hang_ban:request` (chỉ tính năng Hà Phương); `legacy_readonly:read` (đường đọc cũ, không ai có) |
+| Chỉ giao diện hỏi | `phieu_chi:export`, `phieu_thu:export` (nút In), `quy_trinh_kinh_doanh:read` (mục thanh bên) |
+| Nút hiện mà máy chủ chặn, nút ẩn mà máy chủ cho | 57 test canh (`test_giao_dien_khop_may_chu`, `test_o_quyen_*`, `test_ma_tran_quyen_khop_thanh_ben`, hai test phạm vi duyệt) đều qua |
+
+Chiều nút mới dựa vào các test canh, chưa bấm từng nút; bước đăng nhập từng vai sẽ soi tiếp.
+
+### Đường không có cổng mà trả dữ liệu
+
+| Đường | Trả gì |
+|---|---|
+| Hồ sơ, chấm công, nghỉ phép, tăng ca, đi muộn, tạm ứng, phiếu lương dạng `…/me` | Của chính người đăng nhập |
+| `…/summary`, `…/notify-summary`, `…/mark-seen`, thông báo, Hộp thư, việc duyệt, Phân việc | Số đếm và dòng của chính người đó |
+| `GET /api/duyet/userOptions` | Tên người trong công ty, để chọn người duyệt |
+| `GET /api/bien-cong-thuc`, `GET /api/danh-muc/dang-ky`, `GET /api/department-purchase-requests/can-create` | Tên biến công thức, danh sách danh mục, một cờ; không có tiền |
+| `GET /api/quotations/events` | Cần đăng nhập; tin lọc theo quyền, chỉ mang mã chứng từ |
+
+Qua được cổng vì ô cố định ai cũng có (Xem Lương, Chấm công, Nghỉ phép, Tăng ca, Nội quy): `GET /api/luong/periods` (trạng thái kỳ, không có tiền), `GET /api/luong/advances` (lọc theo phạm vi), `GET /api/xe` và file mẫu Excel. Danh sách xe mở cho mọi người vì cổng nhận cả ô Xem Lương; không có tiền, chỉ có biển số, tải trọng, mã mức khoán. Chờ quyết có bỏ vế "Xem Lương" hay không.
+
+### Đường ghi không có cổng ở router
+
+| Nhóm | Ai chặn |
+|---|---|
+| Ảnh đại diện, hồ sơ của mình, đánh dấu đã đọc, xóa tin | Chỉ đụng dữ liệu của mình |
+| Duyệt, từ chối đơn chấm công, nghỉ, tăng ca, đi muộn, tạm ứng, cập nhật hồ sơ, máy chấm công, đơn mua, việc duyệt | Service, theo người giữ việc hoặc phạm vi |
+| Ngưỡng tồn, xóa và nhập Excel hàng tồn | Kiểm ô của đúng kho ngay đầu hàm |
+| Ảnh và đơn vị chuyển đổi của mặt hàng | Kiểm ô Sửa của danh mục đó |
+| Nhận về gia công, chia việc và nhận việc | Service |
+| `POST /api/accounting/sales-invoices` | Đã đóng (410) |
+
+Nhóm do service chặn: đọc mã thấy quyền được truyền xuống; lượt gọi thử dùng thân rỗng và mã 1 nên không chứng minh được gì thêm.
+
+### Ô "Đã thu" của Phiếu thu
+
+Máy chủ hỏi `phieu_thu:manage_status` (`POST …/payment-receipts/{id}/mark-received`), giao diện cũng hỏi để hiện nút, ma trận không bày ô. Gỡ ô ngày 27/08 vì phiếu thu lập ra là đã thu; nay không đường nào tạo phiếu ở trạng thái chờ, nên nút chỉ hiện với phiếu cũ còn chờ. Vai Kế toán mẫu vẫn bật ô này dưới nền. Chờ quyết: để nguyên, hay bày lại ô.
+
+### Lỗi đã sửa
+
+`GET /api/attendance/adjust-requests/{id}` và `GET /api/attendance/devices/{id}` trả lỗi 500 cho người không được xem đơn, vì hàm xét quyền đi tìm loại "hủy đơn" không tồn tại. Nay trả 404 (`tests/test_mo_don_nguoi_ngoai.py`). Ai xem được thì không đổi.

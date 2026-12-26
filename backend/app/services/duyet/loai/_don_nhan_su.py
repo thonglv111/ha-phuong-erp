@@ -288,10 +288,10 @@ def duoc_xem(db: Session, user, khoa: str, ban_ghi_id: int) -> bool:
         return False
     if ban_ghi_id in xem_duoc(db, user, loai, [ban_ghi_id]):
         return True
-    if khoa == "di_muon":
-        return False
     # Người giữ việc duyệt yêu cầu hủy của đơn cũng phải mở được đơn gốc.
-    huy = dang_ky.lay(f"huy_{khoa}")
+    huy = dang_ky.tim(f"huy_{khoa}")
+    if huy is None:  # loại không có luồng hủy riêng: router trả 404
+        return False
     ma = repo.ma_yeu_cau_huy(db, huy.loai_yc, ban_ghi_id)
     return bool(ma and DuyetRepository(db).lien_quan_trong(user.id, huy.khoa, ma))
 
