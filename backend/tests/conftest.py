@@ -122,13 +122,17 @@ def _sqlite_that() -> sqlite3.Connection:
 
 def _anh_da_seed() -> sqlite3.Connection:
     if "da_seed" not in _ANH:
-        Base.metadata.drop_all(bind=engine)
+        # Dán một DB rỗng đè lên, KHÔNG `drop_all`: nó chỉ xoá bảng của model, còn sổ
+        # `schema_migrations` (raw SQL) thì ở lại. Test chạy trước đã gọi `run_migrations` trên engine
+        # chung ⇒ migrations bị bỏ qua lúc chụp, ảnh nền của cả tiến trình thiếu kho KHO-TP…
+        rong = sqlite3.connect(":memory:")
+        rong.backup(_sqlite_that())
+        rong.close()
         Base.metadata.create_all(bind=engine)
         s = SessionLocal()
         try:
-            # `schema_migrations` do raw SQL tạo nên `drop_all` không đụng tới — trước đây nghĩa là
-            # từ test thứ HAI trở đi migrations bị bỏ qua. Ảnh chụp giữ luôn cả bảng đó, nên mọi
-            # test giờ đều đứng trên cùng một lượt migrations đã chạy thật.
+            # Ảnh chụp giữ luôn `schema_migrations`, nên mọi test đứng trên cùng một lượt migrations
+            # đã chạy thật.
             run_migrations(s)
             # Bộ NỀN tối thiểu cho test (phòng ban · vai · admin · máy · đơn vị…). Gọi thẳng vì
             # khởi động app với SEED_DEMO=false KHÔNG seed gì — xem `app.seed.seed_all`.
