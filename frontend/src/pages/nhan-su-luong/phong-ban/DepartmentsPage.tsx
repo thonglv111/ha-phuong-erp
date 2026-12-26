@@ -18,6 +18,7 @@ import {
 } from "../../../api/client";
 import { useAuth } from "../../../auth/useAuth";
 import { useCan, useReloadPermissions, useTat, useTenNhomNhanSu } from "../../../auth/permissions";
+import { useTiLeThuViec } from "./useTiLeThuViec";
 import { VaiDangDuyet } from "../../../components/phan-quyen/VaiDangDuyet";
 import { KhoiPhanViec } from "../../../components/phan-viec/KhoiPhanViec";
 import { usePhanViec } from "../../../components/phan-viec/usePhanViec";
@@ -365,9 +366,7 @@ export function DepartmentsPage({
   const [editParentId, setEditParentId] = useState<number | null>(null);
   // Tỷ lệ thử việc là quy định CHUNG toàn công ty (payroll_params) — chỉ HIỂN THỊ ở form
   // phòng, khai thật ở Lương → Cấu hình lương. null = chưa tải được (thiếu quyền luong).
-  const [companyProbationRatio, setCompanyProbationRatio] = useState<
-    number | null
-  >(null);
+  const companyProbationRatio = useTiLeThuViec(token);
   const [editLaSanXuat, setEditLaSanXuat] = useState(false);
   // Khối KINH DOANH — nền cho danh sách "NV phụ trách" ở màn Khách hàng (cả cây con kế thừa).
   const [editLaKinhDoanh, setEditLaKinhDoanh] = useState(false);
@@ -695,14 +694,6 @@ export function DepartmentsPage({
     };
   }, [departments, khoiSanXuat, khoiKinhDoanh]);
 
-  // Tỷ lệ thử việc chung toàn công ty — chỉ để HIỂN THỊ (read-only) ở form phòng.
-  useEffect(() => {
-    if (!token || tat("luong")) return;
-    api.luong
-      .getParams(token)
-      .then((p) => setCompanyProbationRatio(p.probation_ratio))
-      .catch(() => setCompanyProbationRatio(null));
-  }, [token, tat]);
 
   // Lọc ở MÁY CHỦ: có điều kiện thì hỏi `/api/departments` kèm tham số — máy chủ trả phòng KHỚP
   // (`khop`) cùng tổ tiên của chúng. Danh sách hiện phẳng các phòng khớp; sơ đồ giữ cả tổ tiên để
