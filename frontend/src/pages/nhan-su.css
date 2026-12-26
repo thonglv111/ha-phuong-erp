@@ -2204,6 +2204,11 @@ button.ns__kpi {
     grid-template-columns: 1fr;
   }
   
+  /* `1fr` trơn còn nở theo nội dung: danh sách Vai trò có câu dài đẩy cả cột ra ngoài màn. */
+  .ns-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  
   .ns-modal__box--wide,
   .ns-detail-modal-box {
     width: 100%;
