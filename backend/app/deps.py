@@ -591,6 +591,12 @@ O_QUYEN_GAC_O_SERVICE: set[tuple[str, str]] = {
 }
 
 
+#: Chỗ router hỏi thêm một quyền GHI ngay trong thân hàm, ngoài cổng `require_*` nên registry không thấy.
+O_QUYEN_GAC_TRONG_ROUTER: set[tuple[str, str]] = {
+    ("san_xuat", "create"),  # routers/lsx.py tạo lệnh từ dòng đơn (cổng router đòi reassign)
+}
+
+
 #: Ô ĐÃ XÁC MINH là chết — ma trận tắt sẵn + khoá + hover cảnh báo.
 #:
 #: ⚠️ VÌ SAO LÀ DANH SÁCH ĐEN CHỨ KHÔNG PHẢI "cái gì không có trong registry thì chết":
@@ -691,7 +697,7 @@ O_CHET_DA_XAC_MINH: set[tuple[str, str]] = {
 def o_quyen_co_tac_dung() -> set[tuple[str, str]]:
     """Tập (màn, việc) mà MÁY CHỦ gác. KHÔNG phải "tập ô còn sống" — nhiều ô chỉ thi hành ở giao
     diện vẫn có tác dụng thật. Dùng cho test đối chiếu, đừng dùng để suy ra ô chết."""
-    return O_QUYEN_DUOC_GAC | O_QUYEN_GAC_O_SERVICE
+    return O_QUYEN_DUOC_GAC | O_QUYEN_GAC_O_SERVICE | O_QUYEN_GAC_TRONG_ROUTER
 
 
 def require_permission(module_key: str, action: str):

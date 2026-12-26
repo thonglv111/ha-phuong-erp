@@ -16,6 +16,9 @@ class ModuleOut(BaseModel):
     #: cảnh báo đúng mấy ô này, KHÔNG suy ngược từ "cái gì máy chủ không gác thì chết": rất nhiều ô
     #: được thi hành ở giao diện (ẩn/hiện nút) nên máy chủ không thấy mà vẫn có tác dụng thật.
     viec_chet: list[str] = []
+    #: Cột Thêm / Sửa / Xóa mà MÁY CHỦ thật sự gác ở module này. Công tắc Thao tác của ma trận chỉ xét
+    #: những cột này: thiếu một cột không ai gác thì dòng vẫn là bật đủ. Rỗng thì ma trận xét cả ba.
+    viec_ghi: list[str] = []
     #: Dòng quyền THEO TỔ (`to_sx_<id>`, mg 0302): phòng ban của dòng + cấp trong cây khối Sản xuất
     #: (ma trận thụt lề theo cây). Module tĩnh để trống.
     department_id: int | None = None

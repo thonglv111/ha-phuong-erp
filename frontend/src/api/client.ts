@@ -3666,6 +3666,8 @@ export interface ModuleDef {
    *  khoá + hover cảnh báo đúng mấy ô đó. Mặc định coi mọi ô còn sống: thà để thừa một ô vô hại
    *  còn hơn khoá nhầm một ô đang dùng. */
   viec_chet?: string[];
+  /** Cột Thêm / Sửa / Xóa máy chủ thật sự gác ở màn này — công tắc Thao tác chỉ xét những cột đó. */
+  viec_ghi?: string[];
   key: string;
   label: string;
   /** Dòng quyền THEO TỔ (`to_sx_<id>`, mg 0302): phòng ban mà dòng gắn vào + cấp trong cây khối
