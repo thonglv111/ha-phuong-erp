@@ -1858,6 +1858,12 @@ select.input {
   border-radius: 10px;
 }
 
+.rdx-quote .validity-tag.validity-tag--qua {
+  color: var(--tt-do-fg);
+  background: var(--tt-do-bg);
+  border-color: var(--tt-do-dot);
+}
+
 /* Internal Note Box */
 .rdx-quote .internal-note-box {
   margin-top: 12px;

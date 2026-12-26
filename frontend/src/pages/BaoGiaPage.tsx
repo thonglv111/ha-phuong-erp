@@ -99,6 +99,7 @@ import { DaiGuiDuyet, useXemTruoc } from "../components/duyet/DaiGuiDuyet";
 import { DaiDaSua, DaiTraLai } from "../components/duyet/DaiTraLai";
 import { ChipDuyet, NutDuyetChungTu, useDuyetChungTu } from "../components/duyet/NutDuyetChungTu";
 import { TabQuyTrinh } from "../components/duyet/TabQuyTrinh";
+import { homNayVN, soNgay } from "../utils/ky";
 import "./bao-gia.css";
 import { TrangBaoGiaThuongMai } from "./thuong-mai/BaoGiaThuongMai";
 import { BangInBaoGiaTM } from "./thuong-mai/BangInBaoGiaTM";
@@ -849,6 +850,16 @@ function ThongBaoBaoGia({ d, coLuot, coTheTaoBanMoi, busy, onTaoBanMoi, onRutVeN
 }
 
 
+/** Đếm từ hôm nay (ngày ở Việt Nam) tới ngày hạn đang chọn. */
+function NhanConHan({ han }: { han: string }) {
+  const con = soNgay(homNayVN(), han.slice(0, 10));
+  return (
+    <span className={`validity-tag${con < 0 ? " validity-tag--qua" : ""}`}>
+      {con > 0 ? `Còn ${con} ngày` : con === 0 ? "Hết hạn hôm nay" : "Đã hết hạn"}
+    </span>
+  );
+}
+
 export function QuotationDetailView({
   quotationId,
   tabDau,
@@ -908,7 +919,6 @@ export function QuotationDetailView({
 
   // Điều khoản chỉnh tại chỗ (nháp) — 1 khối text, mỗi dòng = 1 điều khoản.
   const [termsText, setTermsText] = useState(DEFAULT_TERMS);
-  const [validity, setValidity] = useState<number>(30);
   const [validUntilEdit, setValidUntilEdit] = useState<string>("");   // ngày hết hạn (editable)
   const [verNote, setVerNote] = useState("");
 
@@ -950,15 +960,6 @@ export function QuotationDetailView({
         setTermsText(det.terms_text ?? DEFAULT_TERMS);
         setVerNote((det as any).change_reason ?? "");
         setValidUntilEdit(det.valid_until ?? "");
-        // Hiệu lực (ngày) suy từ valid_until so với ngày tạo bản hiện tại.
-        const vr = det.versions.find((v) => v.version === det.version);
-        const created = vr?.created_at ?? null;
-        if (det.valid_until && created) {
-          const days = Math.round(
-            (new Date(det.valid_until).getTime() - new Date(created).getTime()) / 86_400_000,
-          );
-          setValidity(days > 0 ? days : 30);
-        } else setValidity(30);
       } catch {
         if (conMoi()) setErr("Không tải được chi tiết báo giá.");
       }
@@ -1916,11 +1917,7 @@ export function QuotationDetailView({
                           {validUntilEdit ? fmtDate(validUntilEdit) : "Cho đến khi có thông báo mới"}
                         </span>
                       )}
-                      {validUntilEdit && (
-                        <span className="validity-tag">
-                          {validity > 0 ? `Còn ${validity} ngày` : "Đã hết hạn"}
-                        </span>
-                      )}
+                      {validUntilEdit && <NhanConHan han={validUntilEdit} />}
                     </div>
                   </div>
                 </div>
