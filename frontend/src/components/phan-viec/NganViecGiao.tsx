@@ -285,6 +285,11 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
                 )}
               </Buoc>
             )}
+            {/* Người làm xong không phải người giữ việc (hoặc việc đóng khi chưa ai nhận). */}
+            {v.status === "done" && v.doneBy && v.doneBy.id !== v.assignee?.id && (
+              <Buoc kieu="done" hinh={anh(v.doneBy)} tren="Người làm xong" ten={v.doneBy.name}
+                chu={<>Đã xong{v.doneAt && ` lúc ${luc(v.doneAt)}`}</>} />
+            )}
             {v.status === "cancelled" && !v.assignee && <Buoc kieu="done" tren="Việc đã hủy" />}
             {v.status !== "cancelled" && duong.next.map((b, i) => (
               <Buoc key={i} kieu="later"

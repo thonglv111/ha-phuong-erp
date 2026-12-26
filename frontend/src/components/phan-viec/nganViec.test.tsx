@@ -107,3 +107,10 @@ it("việc đã xong: đầu ngăn ghi số đã làm, không ghi số còn lạ
   expect(await screen.findByText("Đã làm 50 hop")).toBeTruthy();
   expect(screen.queryByText("0 hop")).toBeNull();
 });
+
+it("việc đóng do người không giữ việc làm xong: ngăn vẫn ghi ai làm và lúc nào, không có nút thao tác", async () => {
+  dung({ status: "done", assignee: null, doneAt: "2026-12-23T03:00:00Z", doneBy: { id: 9, name: "Ngô Hồng Phúc" } }, {});
+  expect(await screen.findByText("Ngô Hồng Phúc")).toBeTruthy();
+  expect(screen.getByText(/Đã xong lúc/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Nhận việc|Trả lại|Thu lại|Chia/ })).toBeNull();
+});

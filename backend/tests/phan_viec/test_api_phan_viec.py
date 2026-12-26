@@ -3,13 +3,15 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
 from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.models.accounting import PaymentReceipt
 from app.models.audit import AuditLog
 from app.models.order import STATUS_DRAFT, Order
-from app.models.phan_viec import CACH_AI_RANH, CACH_CHIA, VIEC_CHO, VIEC_HUY
+from app.models.phan_viec import CACH_AI_RANH, CACH_CHIA, VIEC_CHO, VIEC_HUY, VIEC_XONG
 from app.models.quotation import Quote
 from app.models.role import RolePermission
 from app.models.stock_request import REQ_APPROVED, StockRequest, StockRequestLine
@@ -128,6 +130,23 @@ def test_hang_ai_ranh_nguoi_sau_biet_ai_da_nhan(client):
     _post(client, n["a"], f"/items/{v.id}/claim")
     loi = _post(client, n["b"], f"/items/{v.id}/claim", ma=409)["detail"]
     assert loi["code"] == "ITEM_TAKEN" and "A đã nhận" in loi["message"]
+
+
+@pytest.mark.parametrize("ket", [VIEC_XONG, VIEC_HUY])
+def test_viec_da_dong_nguoi_trong_vai_nhan_mo_duoc_chi_xem(client, ket):
+    """Tin "Có việc chờ nhận" còn trong Hộp thư sau khi việc đã đóng: bấm vào phải thấy ai làm, không phải
+    "Không thấy việc này"."""
+    n = _ban(CACH_AI_RANH)
+    v = _mot("lap_don_ban", _bao_gia(f"BG-DONG-{ket}"))
+    truoc = _get(client, n["b"], f"/items/{v.id}")
+    _post(client, n["a"], f"/items/{v.id}/claim")
+    _sua(type(v), v.id, trang_thai=ket, nguoi_xong_id=n["a"] if ket == VIEC_XONG else None)
+    ct = _get(client, n["b"], f"/items/{v.id}")
+    assert not any(ct["actions"].values()) and ct["lines"] == []
+    assert ct["item"]["assignee"]["id"] == n["a"]
+    assert ct["item"]["summary"]["amount"] == truoc["item"]["summary"]["amount"]
+    _get(client, n["b"], f"/items/{v.id}/road")
+    _get(client, n["ngoai"], f"/items/{v.id}", ma=404)
 
 
 def test_so_canh_cong_viec_di_kem_so_hop_thu(client):
