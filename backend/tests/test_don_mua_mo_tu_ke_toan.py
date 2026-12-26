@@ -37,7 +37,7 @@ def test_api_hop_don_mua_cua_ke_toan_da_go(client, admin):
         assert client.get(f"/api/accounting/inbox{duong}", headers=admin).status_code == 404
 
 
-@pytest.mark.parametrize("o", ["phieu_chi", "cong_no_phai_tra", "ke_toan"])
+@pytest.mark.parametrize("o", ["phieu_chi", "cong_no_phai_tra"])
 def test_co_o_ke_toan_thi_mo_xem_duoc_don_va_khong_sua_duoc(client, admin, o):
     d = _don(client, admin)
     _gui(client, admin, d)
@@ -49,7 +49,8 @@ def test_co_o_ke_toan_thi_mo_xem_duoc_don_va_khong_sua_duoc(client, admin, o):
     assert client.get(f"/api/purchase-requests/{d['id']}/supplier-credit", headers=h).status_code in (200, 403)
     for viec, than in (("submit", None), ("approve", None), ("reject", {"reason": "x"}), ("cancel", {"reason": "x"})):
         r = client.post(f"/api/purchase-requests/{d['id']}/{viec}", json=than, headers=h)
-        assert r.status_code == 403, (viec, r.status_code, r.text)
+        # Duyệt, trả lại chỉ hỏi người đang giữ việc: người khác nhận 404.
+        assert r.status_code == (404 if viec in ("approve", "reject") else 403), (viec, r.status_code, r.text)
 
 
 @pytest.mark.parametrize("o", ["phieu_chi", "cong_no_phai_tra"])
@@ -83,22 +84,31 @@ def test_ban_cai_khong_duyet_don_mua_phieu_chi_van_mo_duoc_don(client, admin, mo
     assert r.json()["status"] == "approved"
 
 
-@pytest.mark.parametrize("o", ["ke_toan", "phieu_chi", "cong_no_phai_tra"])
+@pytest.mark.parametrize("o", ["phieu_chi", "cong_no_phai_tra"])
 def test_tep_dinh_kem_don_mua_mo_duoc_bang_o_ke_toan(client, o):
     with SessionLocal() as db:
         assert o in _khoa_quyen(db, ["mua-hang", "1", "hop-dong.pdf"])
 
 
+def test_o_don_mua_hang_cu_cua_ke_toan_thoi_tac_dung(client, admin):
+    """Dòng quyền "Đơn mua hàng" đã gỡ: chỉ còn ô đó thì không mở được đơn."""
+    d = _don(client, admin)
+    _gui(client, admin, d)
+    h = _nguoi(client, "kt_o_cu", "ke_toan")
+    for duong in (f"{d['id']}", f"theo-ma/{d['code']}"):
+        assert client.get(f"/api/purchase-requests/{duong}", headers=h).status_code == 403
+
+
 def test_tin_cu_kenh_ke_toan_van_mo_dung_don_va_doc_duoc(client, admin):
     """Tin ghi vào kênh `ke_toan` trước khi gỡ màn: còn đếm thì phải bấm tới đúng đơn và tắt được."""
     d = _don(client, admin)
-    h = _nguoi(client, "kt_tin_cu", "ke_toan")
+    h = _nguoi(client, "kt_tin_cu", "ke_toan", "phieu_chi")  # vai cũ còn dòng ke_toan trong DB
     with SessionLocal() as db:
         bao(db, kenh="ke_toan", loai="purchase_delivery_created", actor_id=None, ma=d["code"])
 
     dong = [x for x in client.get("/api/module-notifications/chuong", headers=h).json()["dong"]
             if x["dich"]["kenh"] == "ke_toan"]
-    assert [x["dich"]["params"] for x in dong] == [{"focusRequestCode": d["code"]}]
+    assert [x["dich"]["params"]["focusRequestCode"] for x in dong] == [d["code"]]
     assert dong[0]["chua_xem"]
     assert client.get(f"/api/purchase-requests/theo-ma/{d['code']}", headers=h).status_code == 200
 

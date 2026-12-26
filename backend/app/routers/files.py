@@ -47,7 +47,7 @@ _PREFIX_PERMISSION: dict[str, str] = {
     "san-xuat": "san_xuat",
     "kho": "kho",  # đính kèm phiếu kho (chứng từ nhập/xuất) — chỉ người có quyền đọc kho xem được
     # Hợp đồng / hoá đơn / biên bản giao nhận của phiếu mua (06/08/2026).
-    # Màn Đơn mua hàng của Kế toán xem cùng bộ chứng từ này, nên `_PREFIX_CHUNG` mở thêm `ke_toan`.
+    # Người xem Phiếu chi, Công nợ phải trả mở được đơn mua chỉ xem, nên `_PREFIX_CHUNG` mở thêm hai ô đó.
     "mua-hang": "thu_mua",
     # Scan hoá đơn mua (04/12/2026) — có số tiền và NCC, phải gác (bảng này fail-MỞ).
     "hoa-don-mua": "hoa_don_mua",

@@ -127,7 +127,7 @@ def test_ncc_khong_co_quyen_gia_thi_che_tien(client, khoa):
     assert d["items"][0]["unit_price"] is None and d["items"][0]["gia_quy_doi"] is None
 
 
-@pytest.mark.parametrize("khoa", ["nha_cung_cap", "thu_mua", "ke_toan"])
+@pytest.mark.parametrize("khoa", ["nha_cung_cap", "thu_mua"])
 def test_ncc_co_quyen_gia_thay_du(client, khoa):
     _ncc()
     d = _doc_ncc(client, _chi(f"ncc-du-{khoa}", khoa))
@@ -301,11 +301,13 @@ def test_so_gia_mat_hang_khong_co_bao_loi_ro(client):
     assert r.status_code == 404, r.text
 
 
-def test_tep_don_mua_ke_toan_mo_duoc(client, tep):
+def test_tep_don_mua_mo_theo_ai_xem_duoc_don(client, tep):
+    """Ai mở được đơn mua (kể cả ngăn chỉ xem từ Phiếu chi, Công nợ) thì mở được tệp của đơn.
+    Ô `ke_toan` đã thôi có tác dụng ở đây."""
     k = tep("mua-hang/7/dd44_hop-dong.pdf")
-    assert _mo(client, _nguoi("tep-kt", {"ke_toan": {"can_read": True}}), k) == 200
-    assert _mo(client, _nguoi("tep-tm", {"thu_mua": {"can_read": True}}), k) == 200
-    assert _mo(client, _nguoi("tep-khac", {"phieu_chi": {"can_read": True}}), k) == 403
+    for ten, o, ma in (("tep-kt", "ke_toan", 403), ("tep-tm", "thu_mua", 200), ("tep-pc", "phieu_chi", 200),
+                       ("tep-cn", "cong_no_phai_tra", 200), ("tep-khac", "phieu_thu", 403)):
+        assert _mo(client, _nguoi(ten, {o: {"can_read": True}}), k) == ma, o
 
 
 def test_tep_don_va_bao_gia_theo_loai_chung_tu(client, tep, monkeypatch):

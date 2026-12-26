@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from .catalog_registry import MODULES_SEED
 from .config import settings
+from .phan_he import module_bi_tat
 from .models.role import SCOPE_ALL, SCOPE_DEPARTMENT, SCOPE_OWN
 from .models.work_calendar import KIND_OFF, SpecialDay
 from .repositories.calendar_repo import CalendarRepository
@@ -553,7 +554,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
         "Kế hoạch SX",
         {
             "dashboard": _read(SCOPE_OWN),
-            "san_xuat": _rcu(SCOPE_ALL),
+            "san_xuat": {**_rcu(SCOPE_ALL), "can_reassign": True},  # can_reassign = Giao lệnh
             # Điều độ lập lệnh thì phải xem được lệnh (Lệnh SX) và tiến độ (Theo dõi SX) — scope
             # ALL vì `san_xuat` của vai này đã là ALL, không có `don_hang_ban` để so bì.
             "lenh_san_xuat": _read(SCOPE_ALL),
@@ -691,8 +692,8 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "quy_trinh_kinh_doanh": _read(SCOPE_ALL),
             # TP KD DUYỆT được "báo giá đặc thù" (cùng Giám đốc Kinh doanh) — chủ đầu tư chốt sau P7.
             "bao_gia": _full(SCOPE_DEPARTMENT, can_approve_exception=True),
-            # Đơn hàng bán: TP KD duyệt đơn đặc thù + hủy đơn đã chốt (cùng GĐ KD).
-            "don_hang_ban": {**_full(SCOPE_DEPARTMENT, can_approve_exception=True), "can_request": False},
+            # KHÔNG có "Sửa, hủy đơn đã chốt" (chủ chốt 26/12/2026): kinh doanh chỉ thao tác đơn còn nháp.
+            "don_hang_ban": {**_full(SCOPE_DEPARTMENT), "can_request": False},
             "bao_cao_kinh_doanh": _read(SCOPE_DEPARTMENT),
             # Xem lệnh SX của ĐƠN trong phòng mình: cùng phạm vi với đơn hàng, không rộng hơn
             # (vai này không có `san_xuat` để so bì).
@@ -712,9 +713,8 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             **{k: _full(SCOPE_ALL) for k in KD_MODULE_KEYS},
             "quy_trinh_kinh_doanh": _read(SCOPE_ALL),
             "bao_gia": _full(SCOPE_ALL, can_approve_exception=True),
-            # Ô Xuất hàng dành cho Trợ lý kinh doanh (seed chưa có vai này, quản trị tự tích);
-            # Trưởng phòng, Giám đốc Kinh doanh và Sale không được cấp (24/12/2026).
-            "don_hang_ban": {**_full(SCOPE_ALL, can_approve_exception=True), "can_request": False},
+            # Không có "Sửa, hủy đơn đã chốt" (26/12/2026). Xuất hàng là việc của Trợ lý kinh doanh.
+            "don_hang_ban": {**_full(SCOPE_ALL), "can_request": False},
             "bao_cao_kinh_doanh": _read(SCOPE_ALL),
             # Xem lệnh SX của MỌI đơn: cùng phạm vi ALL với đơn hàng.
             "lenh_san_xuat": _read(SCOPE_ALL),
@@ -740,6 +740,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             # Đơn hàng bán: NV KD lập/sửa/chốt đơn CỦA MÌNH (_rcu own — chốt đi theo Sửa từ
             # 05/10/2026, không còn ô riêng). Ghi cọc = Kế toán (P2).
             "don_hang_ban": _rcu(SCOPE_OWN),
+            "phieu_giao_hang": _read(SCOPE_OWN),  # chỉ theo dõi; lập phiếu là Trợ lý kinh doanh
             "bao_cao_kinh_doanh": _read(SCOPE_OWN),
             # Xem lệnh SX của ĐƠN mình phụ trách: cùng phạm vi với đơn hàng, không rộng hơn.
             "lenh_san_xuat": _read(SCOPE_OWN),
@@ -753,6 +754,21 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             # Giao hàng (PRD §14): NV Sales tạo yêu cầu giao cho đơn CỦA MÌNH + theo dõi chuyến,
             # phạm vi "Của tôi". Không lên kế hoạch, không phân công tài xế, không huỷ chuyến.
             "giao_hang": {**_read(SCOPE_OWN), "can_create": True},
+            "nghi_phep": _leave_self(),
+        },
+    ),
+    # Trợ lý kinh doanh: lập Phiếu giao hàng cho đơn đã chốt của mọi sale, ghi khách trả hàng.
+    (
+        "Kinh doanh",
+        "Trợ lý kinh doanh",
+        {
+            "dashboard": _read(SCOPE_OWN),
+            "khach_hang": _read(SCOPE_ALL),
+            "don_hang_ban": _read(SCOPE_ALL),
+            # Luật chung: vai đọc được đơn bán thì xem được lệnh và tiến độ của đơn, cùng phạm vi.
+            "lenh_san_xuat": _read(SCOPE_ALL),
+            "theo_doi_san_xuat": _read(SCOPE_ALL),
+            "phieu_giao_hang": {**_rcu(SCOPE_ALL), "can_view_cost": True, "can_handover": True},
             "nghi_phep": _leave_self(),
         },
     ),
@@ -821,6 +837,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "don_hang_ban": _read(SCOPE_ALL),
             "phieu_thu": _rcu(SCOPE_ALL),
             "hoa_don_ban": _rcu(SCOPE_ALL),
+            "phieu_giao_hang": {**_read(SCOPE_ALL), "can_view_cost": True},
             "bao_cao_kinh_doanh": _read(SCOPE_ALL),
             # Xem lệnh SX của MỌI đơn: cùng phạm vi ALL với đơn hàng.
             "lenh_san_xuat": _read(SCOPE_ALL),
@@ -982,6 +999,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             # ⚠️ `_full` tự bật `can_approve` — ghi đè False cho khớp luật tách vai ở trên.
             "nha_cung_cap": {**_full(SCOPE_ALL), "can_approve": False},
             "yeu_cau_mua_hang": {**_full(SCOPE_ALL), "can_approve": False},
+            "hoa_don_mua": {**_rcu(SCOPE_ALL), "can_cancel": True},
         },
     ),
     # === Khối GIAO HÀNG (docs/prd-giao-hang.md §3 personas · §14 bản đồ ô quyền) =========
@@ -1121,6 +1139,9 @@ def seed_roles(db: Session, *, chi_phong: str | None = None) -> None:
         # nhất của bộ test. Chốt MỘT lần sau vòng lặp ngoài.
         for module_key, perm in du.items():
             for khoa in _bung_khoa(db, module_key):
+                # Phân hệ đang tắt: không cấp cho vai mẫu (Giám đốc vẫn đủ ô để bật lại là dùng được).
+                if role_name != ADMIN_ROLE and module_bi_tat(khoa):
+                    continue
                 roles.set_permission(role_id=role.id, module_key=khoa, commit=False, **perm)
     db.commit()
 

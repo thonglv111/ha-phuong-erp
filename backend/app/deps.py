@@ -611,6 +611,10 @@ O_CHET_DA_XAC_MINH: set[tuple[str, str]] = {
     ("hoa_don_mua", "delete"),
     # Quy trình kinh doanh: BẢN ĐỒ LUỒNG tĩnh, vẽ bằng SVG ở trình duyệt — không endpoint nào,
     # không dữ liệu nào để thêm/sửa/xoá. Chỉ ô Xem (mở mục menu) là có nghĩa.
+    # Nhật ký: chỉ có Xem và Xuất CSV, không endpoint nào thêm, sửa, xóa được dòng nhật ký.
+    ("activity_log", "create"),
+    ("activity_log", "update"),
+    ("activity_log", "delete"),
     ("quy_trinh_kinh_doanh", "create"),
     ("quy_trinh_kinh_doanh", "update"),
     ("quy_trinh_kinh_doanh", "delete"),

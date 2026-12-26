@@ -209,9 +209,7 @@ def test_moi_khoa_module_may_chu_gac_deu_co_cho_dung_o_giao_dien():
 NUT_NGUY_HIEM: list[tuple[str, str, str, tuple[str, ...]]] = [
     # (mô tả, module, action, thư mục màn giao diện)
     ("Chốt kỳ công / Mở lại kỳ", "cham_cong", "lock", MAN_CHAM_CONG),
-    # Màn "Đơn mua hàng" bên Kế toán đã bỏ: Duyệt và Trả lại đi theo luồng duyệt (ca ngay dưới),
-    # còn ô `ke_toan:approve` ở giao diện giữ quyền huỷ đơn đã gửi duyệt.
-    ("Huỷ đơn mua đã gửi duyệt", "ke_toan", "approve", MAN_MUA_HANG_PHIEU),
+    # Duyệt, Trả lại đi theo luồng duyệt (ca ngay dưới); Hủy đơn mua đi theo cờ `duoc_huy` máy chủ trả.
     # Gộp về ô "Thao tác" 12/08/2026 — ô riêng `manage_status` đã bỏ khỏi ma trận.
     ("Sửa số nhận · Mở lại đơn · Đóng đơn", "thu_mua", "update", MAN_MUA_HANG_PHIEU),
     # GỘP VỀ MÀN CHẤM CÔNG 15/08/2026 (mg 0194) — hai tab này vốn nằm trong màn đó, không phải
