@@ -3,13 +3,17 @@
 import type { TomTat } from "../../api/duyetViec";
 import { money } from "../../utils/format";
 
-export function TomTatChungTu({ tom }: { tom: TomTat }) {
+/** `daNoi`: chữ đã nằm ở đầu ngăn (loại đơn, số tiền lớn); ô dữ kiện lặp lại đúng chữ đó thì bỏ. */
+export function TomTatChungTu({ tom, daNoi = [] }: { tom: TomTat; daNoi?: readonly (string | null)[] }) {
+  const gon = (s: string) => s.replace(/\s/g, "");
+  const bo = new Set(daNoi.filter((s): s is string => !!s).map(gon));
+  const duKien = tom.facts.filter((f) => !bo.has(gon(f.value)));
   return (
     <>
       <BangDong tom={tom} />
-      {tom.facts.length > 0 && (
+      {duKien.length > 0 && (
         <dl className="ht-doc__dukien">
-          {tom.facts.map((f) => (
+          {duKien.map((f) => (
             <div key={f.label}>
               <dt>{f.label}</dt>
               <dd className={f.tone ? `is-${f.tone}` : undefined}>{f.value}</dd>

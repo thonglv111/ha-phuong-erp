@@ -12,7 +12,7 @@ import { PhanTrangDayDu } from "../../../components/PhanTrangDayDu";
 import { fmtDate, fmtDateTime, fmtDateTimePhut } from "../../../utils/format";
 import { OMuaCho } from "../mua-cho/OMuaCho";
 import { ChipNhan, DongRong, type CotBang, type CotMH } from "../luoi-mua-hang";
-import { ChamTT, TT_TIEN, nhanHangDon } from "../trang-thai-mua";
+import { ChamTT, TT_TIEN, nhanHangDon, coNguoiDuyet } from "../trang-thai-mua";
 import "../trang-thai-mua.css";
 
 /** Cột của lưới Đơn mua: Mã → Ngày → Nhà cung cấp → NV yêu cầu, NV mua hàng, NV duyệt → chứng từ nguồn → Mua cho → Tiền (tổng, cọc, nợ) → Hàng → Tiền (trả). */
@@ -218,8 +218,8 @@ export function BangDonMua({
                         case "nguoi_duyet":
                           // Chưa duyệt thì để trống — trạng thái Hàng đã nói đơn đang ở bước nào.
                           return (
-                            <td key={c.key} title={row.approved_at ? fmtDateTimePhut(row.approved_at) : undefined}>
-                              {row.approved_by_name ?? ""}
+                            <td key={c.key} title={coNguoiDuyet(row) && row.approved_at ? fmtDateTimePhut(row.approved_at) : undefined}>
+                              {coNguoiDuyet(row) ? row.approved_by_name : ""}
                             </td>
                           );
                         case "yc":

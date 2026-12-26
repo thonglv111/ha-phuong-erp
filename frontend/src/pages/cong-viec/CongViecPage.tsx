@@ -47,9 +47,11 @@ import {
 import { BangCuaToi } from "./BangCuaToi";
 import { BangPhong } from "./BangPhong";
 import { NganGui } from "./NganGui";
+import { IconLoai } from "../../components/duyet/IconLoai";
 import { useKhiViecDoi } from "./useBang";
 import "../../components/duyet/thanh-quyet.css";
 import "../hop-thu/hop-thu.css";
+import "../quy-trinh-duyet/qtd.css";
 import "./cong-viec.css";
 import "./viec.css";
 
@@ -84,8 +86,8 @@ const COT: Record<CheDoDuyet, Cot[]> = {
 };
 
 /** Màn hẹp hơn 1366px: thu cột để không phải cuộn ngang mới thấy nút Duyệt; chữ thừa cắt đuôi, riêng tiền thì không
- *  (cột tiền đủ cho 99.999.999.999 đ). */
-const RONG_HEP: Record<string, number> = { tien: 144, nguoiGui: 174, duong: 200, tuoi: 100, quyet: 144, tinhTrang: 120 };
+ *  (cột tiền đủ cho 99.999.999.999 đ; cột Chứng từ còn chừng 190px ở 1280). */
+const RONG_HEP: Record<string, number> = { tien: 132, nguoiGui: 172, duong: 176, tuoi: 84, quyet: 156, tinhTrang: 120 };
 const MQ_HEP = "(max-width: 1365px)";
 
 function useManHep(): boolean {
@@ -111,7 +113,11 @@ const loiCua = (e: unknown) => (e instanceof Error ? e.message : "Chưa thực h
 const tenTab = (ten: string) =>
   `Việc ${/^(Phòng|Tổ|Ban|Bộ phận|Xưởng|Nhóm|Nhân viên|Trưởng)\b/.test(ten) ? ten[0]!.toLocaleLowerCase("vi") + ten.slice(1) : ten}`;
 
-const tabTrenDiaChi = () => docThamSoMan("cong-viec")?.get("tab") ?? null;
+/** Tab ghi trên địa chỉ; chữ lạ thì coi như chưa chọn, không để màn trắng. */
+const tabTrenDiaChi = () => {
+  const t = docThamSoMan("cong-viec")?.get("tab") ?? "";
+  return t === "mine" || t === "approvals" || /^unit-\d+$/.test(t) ? t : null;
+};
 
 export function CongViecPage({ onMo, viecMo, navSeq }: {
   onMo: (nav: string, params?: NavParams) => void;
@@ -249,7 +255,10 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
     .filter((c) => !luoi.an.has(c.key))
     .map((c) => {
       // Ngoài tab Chờ tôi duyệt không có ô tick và cột Quyết định, nên dải người được rộng hơn.
-      const hep = manHep ? (c.key === "duong" && che !== "waiting" ? (che === "sent" ? 280 : 256) : RONG_HEP[c.key]) : undefined;
+      // Cột thời gian ở hai tab kia là giờ kèm ngày, dài hơn số giờ đã chờ.
+      const hep = !manHep ? undefined
+        : che === "waiting" ? RONG_HEP[c.key]
+        : c.key === "duong" ? (che === "sent" ? 280 : 256) : c.key === "tuoi" ? 108 : RONG_HEP[c.key];
       return hep ? { ...c, w: hep } : c;
     }));
   // Điện thoại: nút ba chấm đứng chung ô với Mở, Duyệt (hoặc với chip trạng thái), không chiếm một hàng.
@@ -324,19 +333,25 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
 
   function o(d: DongBang, key: string): ReactNode {
     switch (key) {
-      case "chungTu":
+      case "chungTu": {
+        // Đơn đứng tên chính người gửi thì không nhắc lại: tên họ đã ở cột Người gửi, còn tab Tôi đã gửi là mình.
+        const doiTac = d.party === (d.submitter?.name ?? (che === "sent" ? auth.user?.name : null)) ? null : d.party;
         return (
+          <div className="cv-ct-o">
+          <IconLoai type={d.type} />
           <div className="cv-ct">
-            <span className="cv-ct__ten" title={[d.typeTitle, d.party].filter(Boolean).join(" ")}>
+            <span className="cv-ct__ten" title={[d.typeTitle, doiTac].filter(Boolean).join(" ")}>
               <span>{d.typeTitle}</span>
-              {d.party && <span className="cv-ct__ai">{d.party}</span>}
+              {doiTac && <span className="cv-ct__ai">{doiTac}</span>}
             </span>
             {d.note && <span className="cv-ct__mota">{d.note}</span>}
             <button type="button" className="cv-ma" onClick={(e) => { e.stopPropagation(); void moChungTu(d); }}>
               {d.number ?? "Mở chứng từ"}
             </button>
           </div>
+          </div>
         );
+      }
       case "tien":
         return d.amount === null ? "" : money(d.amount);
       case "nguoiGui":

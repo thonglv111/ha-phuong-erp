@@ -6,10 +6,10 @@
 }
 .pv__bao--loi { background: var(--tt-do-bg); color: var(--tt-do-fg); }
 /* Độ rộng đặt theo lớp: cột ẩn hiện được, đếm thứ tự thì lệch. */
-.pv .pv__bang th.pv__c-viec { width: 22%; }
+.pv .pv__bang th.pv__c-viec { width: 30%; }
 .pv .pv__bang th.pv__c-bat { width: 8%; }
 .pv .pv__bang th.pv__c-han { width: 10%; }
-.pv .pv__bang th.pv__c-vai, .pv .pv__bang th.pv__c-nguoi { width: 20%; }
+.pv .pv__bang th.pv__c-vai, .pv .pv__bang th.pv__c-nguoi { width: 18%; }
 .pv .pv__bang th, .pv .pv__bang td { padding-left: var(--sp-2); padding-right: var(--sp-2); }
 .pv .pv__bang .pv__gio { padding-left: var(--sp-2); padding-right: 4px; }
 .pv .pv__bang th { white-space: normal; }
@@ -67,3 +67,7 @@
   .pv__mo, .pv__vai .qtd__gat { min-height: 44px; }
   .pv__chan .btn { min-height: 44px; flex: 1 1 auto; justify-content: center; }
 }
+
+/* Mũi tên ô chọn: chữ "▾" nhỏ gần như không thấy, vẽ lại thành mũi tên nét như các mục xổ khác. */
+.pv .sel__caret { width: 7px; height: 7px; margin: 0 3px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; font-size: 0 !important; transform: translateY(-2px) rotate(45deg); }
+.pv .sel__trigger.is-open .sel__caret { transform: translateY(2px) rotate(225deg); }

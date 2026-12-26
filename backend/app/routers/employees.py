@@ -42,10 +42,13 @@ from ..models.profile_request import REQUEST_STATUSES
 # dùng lại được y nguyên, khỏi đẻ một kiểu kết quả thứ hai chỉ khác cái tên.
 from .catalog_base import ImportExcelLoi, ImportExcelOut
 from ..models.user import User
+from ..phan_he import LUONG, tat
 from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.rbac_repo import DepartmentRepository, RoleRepository
 from ..repositories.user_repo import UserRepository
 from ..schemas.employee import (
+    TaiKhoanCoChua,
+    TaiKhoanMoi,
     AccountIn,
     AssignShiftBulkIn,
     AssignShiftBulkOut,
@@ -80,8 +83,10 @@ from ..schemas.employee import (
     UpdateRequestsOut,
 )
 from ..services import employee_excel as excel_nhan_su
+from ..services.duyet.loai.cap_nhat_ho_so import LOAI as CAP_NHAT_HO_SO
 from ..services.catalog_excel import ExcelSaiMan
 from ..services.employee_service import (
+    O_TAI_KHOAN,
     EmployeeError,
     EmployeeForbidden,
     EmployeeNotFound,
@@ -675,7 +680,10 @@ def get_request(request_id: int, svc: Service, users: Users, authz: Authz,
     emps = svc.employees.map_by_ids({req.employee_id})
     cua_minh = getattr(emps.get(req.employee_id), "user_id", None) == user.id
     che = not cua_minh and not authz.can(user, MODULE, "view_salary")
-    return _req_out(req, emps, _actor_names(users, {req.decided_by}), che_nhay_cam=che)
+    out = _req_out(req, emps, _actor_names(users, {req.decided_by}), che_nhay_cam=che)
+    if che and CAP_NHAT_HO_SO.thay_so_moi(svc.employees.db, req, user):
+        out.changes = {**out.changes, **{k: v for k, v in (req.changes or {}).items() if k in O_TAI_KHOAN}}
+    return out
 
 
 @router.post("/update-requests/{request_id}/approve", response_model=UpdateRequestOut)
@@ -720,6 +728,42 @@ def get_employee(
                 che_luong=not authz.can(user, MODULE, "view_salary"))
     out.current_shift_id, out.current_shift_name = svc.current_shift(employee)
     return out
+
+
+def _chi_khi_tat_luong() -> None:
+    """Phân hệ lương bật thì tài khoản ngân hàng đi theo hồ sơ (ô Xem lương, Sửa lương): cửa này đóng."""
+    if not tat(LUONG):
+        raise HTTPException(status_code=404, detail="Không tìm thấy.")
+
+
+def _co_tai_khoan(employee) -> TaiKhoanCoChua:
+    return TaiKhoanCoChua(co_so_tai_khoan=bool(employee.bank_account), co_ngan_hang=bool(employee.bank_name))
+
+
+@router.get("/{employee_id}/tai-khoan", response_model=TaiKhoanCoChua,
+            dependencies=[Depends(_chi_khi_tat_luong)])
+def tai_khoan_co_chua(employee_id: int, svc: Service, authz: Authz,
+                      user: Annotated[User, Depends(require_permission(MODULE, "update"))]) -> TaiKhoanCoChua:
+    """Chỉ nói đã có hay chưa, không trả số."""
+    try:
+        employee = svc.get_employee(employee_id=employee_id, scope=_scope_for(authz, user), actor=user)
+    except EmployeeError as exc:
+        _raise(exc)
+    return _co_tai_khoan(employee)
+
+
+@router.put("/{employee_id}/tai-khoan", response_model=TaiKhoanCoChua,
+            dependencies=[Depends(_chi_khi_tat_luong)])
+def doi_tai_khoan(employee_id: int, body: TaiKhoanMoi, svc: Service, authz: Authz,
+                  user: Annotated[User, Depends(require_permission(MODULE, "update"))]) -> TaiKhoanCoChua:
+    """Gõ số tài khoản, ngân hàng MỚI. Ô để trống giữ nguyên; lưu xong không trả số về."""
+    try:
+        employee, _, _ = svc.update_employee(
+            employee_id=employee_id, scope=_scope_for(authz, user), actor=user,
+            fields=body.model_dump(exclude_unset=True), can_edit_salary=False)
+    except EmployeeError as exc:
+        _raise(exc)
+    return _co_tai_khoan(employee)
 
 
 @router.put("/{employee_id}", response_model=EmployeeUpdateOut)

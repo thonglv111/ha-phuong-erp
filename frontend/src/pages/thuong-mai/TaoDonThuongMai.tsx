@@ -31,6 +31,10 @@ export function mucGoiY(tong: number): number[] {
   return [tong, len(10_000), len(100_000), len(500_000)].filter((v, i, a) => a.indexOf(v) === i);
 }
 
+/** Máy chủ đã tạo (hoặc lưu) đơn rồi mới hỏng ở bước chốt, xuất hay thu: gửi lại nữa là thêm một đơn. */
+export const daTaoDon = (e: unknown): boolean =>
+  e instanceof ApiError && e.status === 409 && /^Đã (tạo|lưu) đơn /.test(e.message);
+
 /** Chữ nút chính theo hai lựa chọn Thanh toán và Xuất hàng. */
 export function nhanNutChinh(traNgay: boolean, xuatNgay: boolean): string {
   if (traNgay && xuatNgay) return "Tạo, chốt, xuất hàng và thu tiền";
@@ -114,6 +118,8 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
 
   const [luu, setLuu] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // Đơn đã tạo mà bước sau hỏng ⇒ khoá form, chỉ còn Đóng; làm tiếp ở ngăn đơn.
+  const [daTao, setDaTao] = useState(false);
   // Báo giá nguồn (mã hiện ở đầu trang); null = đơn lập thẳng.
   const [baoGia, setBaoGia] = useState<{ id: number; ma: string } | null>(null);
 
@@ -325,12 +331,15 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
     } catch (e) {
       setErr(loi(e, order ? "Không lưu được đơn." : "Không tạo được đơn."));
       if (e instanceof ApiError && e.status === 409) onDoDang();
+      if (daTaoDon(e)) setDaTao(true);
     } finally {
       setLuu(false);
     }
   }
 
-  const nut = (
+  const nut = daTao ? (
+    <button type="button" className="btn btn--secondary" onClick={onClose}>Đóng</button>
+  ) : (
     <>
       <button type="button" className="btn btn--secondary" onClick={onClose} disabled={luu}>Hủy</button>
       <button type="button" className="btn btn--secondary" onClick={luuNhap} disabled={luu}>Lưu nháp</button>

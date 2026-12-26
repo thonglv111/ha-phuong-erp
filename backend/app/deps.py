@@ -611,6 +611,10 @@ O_CHET_DA_XAC_MINH: set[tuple[str, str]] = {
     ("hoa_don_mua", "delete"),
     # Quy trình kinh doanh: BẢN ĐỒ LUỒNG tĩnh, vẽ bằng SVG ở trình duyệt — không endpoint nào,
     # không dữ liệu nào để thêm/sửa/xoá. Chỉ ô Xem (mở mục menu) là có nghĩa.
+    # Nhật ký: chỉ có Xem và Xuất CSV, không endpoint nào thêm, sửa, xóa được dòng nhật ký.
+    ("activity_log", "create"),
+    ("activity_log", "update"),
+    ("activity_log", "delete"),
     ("quy_trinh_kinh_doanh", "create"),
     ("quy_trinh_kinh_doanh", "update"),
     ("quy_trinh_kinh_doanh", "delete"),
@@ -752,6 +756,26 @@ def require_quyen_huy_don():
         o = ((module_cua_don_id(db, order_id), "update") if don is None or don.status == STATUS_DRAFT
              else o_huy_don_da_chot(db, order_id))
         if not authz.can(user, *o):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                                detail="Bạn không có quyền thực hiện thao tác này")
+        return user
+
+    return dependency
+
+
+def require_quyen_don_da_chot():
+    """Cổng của thao tác tay trên đơn ĐÃ CHỐT: ô "Sửa, hủy đơn đã chốt" (`o_huy_don_da_chot`)."""
+    O_QUYEN_DUOC_GAC.update({("don_hang_ban", "approve_exception"), ("don_ban_thuong_mai", "update")})
+
+    def dependency(
+        order_id: int,
+        user: CurrentUser,
+        db: Annotated[Session, Depends(get_db)],
+        authz: Annotated[AuthorizationService, Depends(get_authorization_service)],
+    ) -> User:
+        from .services.quyen_loai_chung_tu import o_huy_don_da_chot
+
+        if not authz.can(user, *o_huy_don_da_chot(db, order_id)):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
                                 detail="Bạn không có quyền thực hiện thao tác này")
         return user

@@ -313,6 +313,14 @@ class DuyetRepository:
         luot = select(DuyetLuot.id).where(DuyetLuot.loai == loai, DuyetLuot.nguoi_gui_id == user_id).limit(1)
         return self.db.scalar(viec) is not None or self.db.scalar(luot) is not None
 
+    def dang_giu_viec_cua(self, loai: str, ban_ghi_id: int, user_id: int, kieu: tuple[str, ...]) -> bool:
+        """Người này có đang giữ một việc chờ của đúng chứng từ này không."""
+        return self.db.scalar(
+            select(DuyetViec.id)
+            .where(DuyetViec.loai == loai, DuyetViec.ban_ghi_id == ban_ghi_id, DuyetViec.nguoi_id == user_id,
+                   DuyetViec.kieu.in_(kieu), DuyetViec.trang_thai == "pending")
+            .limit(1)) is not None
+
     def nguoi_dang_giu_viec(self, loai: list[str], kieu: tuple[str, ...], tru: int, limit: int) -> list[int]:
         """Người đang có việc chờ ở các loại này, nhiều việc xếp trước."""
         return list(self.db.scalars(

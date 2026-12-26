@@ -3956,6 +3956,17 @@ export interface Role {
   department_id: number;
 }
 
+export interface TaiKhoanCoChua {
+  co_so_tai_khoan: boolean;
+  co_ngan_hang: boolean;
+}
+
+/** Bước duyệt mà một vai là nguồn, theo bản luồng đang chạy. */
+export interface VaiDuyet {
+  dong: { loai: string; tenLoai: string; buoc: string }[];
+  coTruongNguoiGui: boolean;
+}
+
 export interface PermissionRow {
   module_key: string;
   can_read: boolean;
@@ -13467,6 +13478,9 @@ export const api = {
         }),
       });
     },
+    vaiDuyet(token: string, roleId: number): Promise<VaiDuyet> {
+      return authed<VaiDuyet>(`/api/roles/${roleId}/duyet`, token);
+    },
     permissions(token: string, roleId: number): Promise<PermissionRow[]> {
       return authed<PermissionRow[]>(`/api/roles/${roleId}/permissions`, token);
     },
@@ -14003,6 +14017,16 @@ export const api = {
       return authed<EmployeeCreateOut>("/api/employees", token, {
         method: "POST",
         body: JSON.stringify(ngayRongThanhNull(input, NGAY_HO_SO)),
+      });
+    },
+    /** Chỉ bản tắt lương: hồ sơ đã có số tài khoản, ngân hàng chưa. Không trả số. */
+    taiKhoan(token: string, id: number): Promise<TaiKhoanCoChua> {
+      return authed<TaiKhoanCoChua>(`/api/employees/${id}/tai-khoan`, token);
+    },
+    doiTaiKhoan(token: string, id: number, moi: { bank_account: string; bank_name: string }): Promise<TaiKhoanCoChua> {
+      return authed<TaiKhoanCoChua>(`/api/employees/${id}/tai-khoan`, token, {
+        method: "PUT",
+        body: JSON.stringify(moi),
       });
     },
     update(token: string, id: number, input: EmployeeInput): Promise<EmployeeUpdateOut> {

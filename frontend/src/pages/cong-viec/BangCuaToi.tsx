@@ -31,7 +31,7 @@ const COT: Cot[] = [
 ];
 /** Màn hẹp (chưa tới điện thoại): hàng gộp vào ô Việc; bỏ chứng từ và người giao như bản mẫu. */
 const COT_HEP = ["viec", "han", "lam"];
-const RONG_VUA: Record<string, number> = { hang: 180, nguon: 160, giao: 136, han: 108, lam: 140 };
+const RONG_VUA: Record<string, number> = { hang: 170, nguon: 148, giao: 128, han: 96, lam: 136 };
 
 export function BangCuaToi({ token, che, dem, onChe, onViec, onMo }: {
   token: string;
@@ -55,7 +55,7 @@ export function BangCuaToi({ token, che, dem, onChe, onViec, onMo }: {
   }, setPage);
   const laDT = useLaDienThoai();
   const hep = useRong(HEP);
-  const vua = useRong("(max-width: 1279px)");
+  const vua = useRong("(max-width: 1365px)");
   const luoi = useCauHinhLuoi("cong-viec-cua-toi");
   const cot = luoi.rongHien(luoi.xep(COT)
     .filter((c) => !luoi.an.has(c.key) && (!hep || COT_HEP.includes(c.key)))

@@ -19,7 +19,8 @@ import {
   checkFlow, copyOfStep, insertCondition, insertParallel, insertStep, removeNode, stepCount,
   type FlowGraph, type FlowIssue, type Place, type StepNode, type WithinUnit,
 } from "../../../lib/so-do-duyet/index.ts";
-import { canDuyetKhi, CongTac, DaiTab, IconPhanHe, ngayNgan, useTai } from "../chung";
+import { canDuyetKhi, CongTac, DaiTab, ngayNgan, useTai } from "../chung";
+import { IconLoai } from "../../../components/duyet/IconLoai";
 import type { MucLuong } from "../QuyTrinhDuyetPage";
 import { BangCauHinh, type NguCanh, type TabBang } from "./BangCauHinh";
 import { dichTuChoi, dienTenBuoc, laDanhMuc, taoMoTa, type TenGoi } from "./chu";
@@ -357,7 +358,7 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
       <header className="qtl__dau">
         <button type="button" className="qtl__nut-icon" aria-label="Về danh sách loại chứng từ"
           onClick={() => (doi ? setHoiBo(true) : onVe())}><ChevronLeft size={20} /></button>
-        <IconPhanHe ten={du.loai?.subsystem ?? ""} />
+        <IconLoai type={loai} />
         <h1>{tenLoai}</h1>
         <CongTac nhan={canDuyetLuong ? "Cần duyệt" : "Không cần duyệt"} bat={canDuyetLuong} khoa={chiXem}
           onDoi={doiCanDuyet} />

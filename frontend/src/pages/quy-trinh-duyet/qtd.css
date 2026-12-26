@@ -101,7 +101,7 @@
 .qtd__gat:disabled { cursor: default; color: var(--ash-2); }
 .qtd__gat-ray { width: 34px; height: 20px; border-radius: var(--r-pill); background: var(--rule); position: relative; transition: background var(--duration-fast) var(--easing-standard); }
 .qtd__gat-num { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--canvas); transition: transform var(--duration-fast) var(--easing-standard); }
-.qtd__gat[aria-checked="true"] .qtd__gat-ray { background: var(--tt-xanh-dot); }
+.qtd__gat[aria-checked="true"] .qtd__gat-ray { background: var(--rust); }
 .qtd__gat[aria-checked="true"] .qtd__gat-num { transform: translateX(14px); }
 .qtd__gat:disabled .qtd__gat-ray { opacity: 0.5; }
 .qtd__gat:focus-visible .qtd__gat-ray { box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.45); }

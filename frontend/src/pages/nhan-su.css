@@ -3095,3 +3095,8 @@ input:checked + .cc-slider:before {
   .ns2__toolbar.tl-thanh > .ns2__loc { flex: 1 1 100%; }
   .ns2__toolbar.tl-thanh > .ns2__filters { margin-left: 0; }
 }
+
+/* Ô gõ tài khoản mới ở tab Thông tin (bản tắt lương) */
+.ns2-taikhoan {
+  margin-top: 16px;
+}

@@ -9,6 +9,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { ChonCot, useCauHinhLuoi, type CotLuoi } from "../../components/LuoiDs";
 import { khopGanDung } from "../../utils/timGanDung";
 import { Chip, IconPhanHe, useTai, canDuyetKhi } from "./chung";
+import { IconLoai } from "../../components/duyet/IconLoai";
 import { ketQua, nguonNgan, type TenGoi } from "./luong/chu";
 
 type Loc = "tat-ca" | "can" | "khong" | "loi";
@@ -80,8 +81,8 @@ function KiemTra({ r }: { r: FlowRow }) {
     : <Chip sac="vang">{v.warnings} lưu ý</Chip>;
 }
 
-function oCot(key: string, r: FlowRow, phanHe: string) {
-  if (key === "ten") return <span className="qtd__ten-loai"><IconPhanHe ten={phanHe} />{r.title}</span>;
+function oCot(key: string, r: FlowRow) {
+  if (key === "ten") return <span className="qtd__ten-loai"><IconLoai type={r.type} />{r.title}</span>;
   if (key === "duyet") return canDuyet(r) ? <Chip sac="xanh">Cần duyệt</Chip> : <Chip sac="slate">Không cần duyệt</Chip>;
   if (key === "ai") return <AiDuyet r={r} />;
   return <KiemTra r={r} />;
@@ -186,7 +187,7 @@ export function BangLuong({ onMo }: { onMo: (type: string) => void }) {
               {hang.map((r) => (
                 <tr key={r.type} className="qtd__dong" tabIndex={0} onClick={() => onMo(r.type)}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onMo(r.type); } }}>
-                  {cot.map((c) => <td key={c.key} className={`qtd__o-${c.key}`}>{oCot(c.key, r, ten)}</td>)}
+                  {cot.map((c) => <td key={c.key} className={`qtd__o-${c.key}`}>{oCot(c.key, r)}</td>)}
                 </tr>
               ))}
             </tbody>

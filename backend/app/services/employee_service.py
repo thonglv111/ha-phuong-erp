@@ -51,6 +51,7 @@ from ..models.employee import (
 )
 from ..models.profile_request import REQ_PENDING
 from ..config import settings
+from ..phan_he import LUONG, tat
 from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.employee_repo import EmployeeRepository
 from ..repositories.rbac_repo import DepartmentRepository
@@ -141,6 +142,21 @@ SENSITIVE_FIELDS = (
     # `pit_mode` quyết định TIỀN THUẾ của người đó ⇒ chỉ người có quyền sửa lương mới được đổi.
     "pit_mode",
 )
+
+#: Phần "tài khoản ngân hàng" trong nhóm trên.
+O_TAI_KHOAN = ("bank_account", "bank_name")
+
+
+def bo_o_khong_duoc_ghi(fields: dict, can_edit_salary: bool) -> dict:
+    """Bỏ các ô người này không được ghi.
+
+    Phân hệ lương tắt thì ô "Sửa lương" bị ẩn, không cấp được cho ai: tài khoản ngân hàng đi theo ô
+    Thao tác của Hồ sơ nhân sự (route đã gác). Số đang bị che với người đó nên để trống KHÔNG phải là xóa."""
+    if can_edit_salary:
+        return fields
+    mo = tat(LUONG)
+    return {k: v for k, v in fields.items()
+            if k not in SENSITIVE_FIELDS or (mo and k in O_TAI_KHOAN and str(v or "").strip())}
 
 
 class EmployeeError(Exception):
@@ -444,8 +460,7 @@ class EmployeeService:
         status = self._validate_status(status)
         code = self._validate_code(code)
         # N5: thiếu quyền edit_salary → bỏ field lương/BHXH ngay khi tạo (không lưu lén).
-        if not can_edit_salary:
-            fields = {k: v for k, v in fields.items() if k not in SENSITIVE_FIELDS}
+        fields = bo_o_khong_duoc_ghi(fields, can_edit_salary)
         clean = self._clean_fields(fields)
         clean["full_name"] = self._validate_name(clean.get("full_name"))
         self._bat_buoc_ngay_het_thu_viec(status, clean.get("probation_end_date"))
@@ -511,8 +526,7 @@ class EmployeeService:
         if clean.get("pit_mode") is None:
             clean.pop("pit_mode", None)
         # N5: thiếu quyền edit_salary → bỏ field lương/BHXH khỏi bản ghi (không chặn cả request).
-        if not can_edit_salary:
-            clean = {k: v for k, v in clean.items() if k not in SENSITIVE_FIELDS}
+        clean = bo_o_khong_duoc_ghi(clean, can_edit_salary)
         clean = self._clean_fields(clean)
         if "full_name" in clean:
             clean["full_name"] = self._validate_name(clean["full_name"])

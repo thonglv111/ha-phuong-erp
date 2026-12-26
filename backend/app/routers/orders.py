@@ -23,6 +23,7 @@ from ..deps import (
     require_any_permission,
     require_permission,
     require_quyen_don,
+    require_quyen_don_da_chot,
     require_quyen_huy_don,
 )
 from ..db import get_db
@@ -411,7 +412,8 @@ def update_production_hint(
 @router.post("/{order_id}/release-production", response_model=OrderDetailOut)
 def release_production(
     order_id: int,
-    user: Annotated[User, Depends(require_quyen_don("update"))],
+    # Đơn đủ cọc tự xuống; bấm tay trên đơn đã chốt đi ô "Sửa, hủy đơn đã chốt" (26/12/2026).
+    user: Annotated[User, Depends(require_quyen_don_da_chot())],
     svc: Service,
     authz: Authz,
     db: Annotated[Session, Depends(get_db)],

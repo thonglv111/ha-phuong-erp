@@ -51,7 +51,7 @@ export function NganGui({ token, dong, onMo }: {
             <h2>{dong.typeTitle}</h2>
             {tt && <span><ChipTT mau={tt.mau}>{chuTT}</ChipTT></span>}
             <span className="ht-doc__ma ht-doc__ma--chu">{dong.number}</span>
-            {dong.party && <span className="ht-doc__doitac">{dong.party}</span>}
+            {dong.party && dong.party !== dong.submitter?.name && <span className="ht-doc__doitac">{dong.party}</span>}
           </div>
           {dong.amount !== null && <p className="ht-doc__tien">{money(dong.amount)}</p>}
         </div>

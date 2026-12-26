@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chuCk, ckGui, ckQuaTien, ckTuDong, goCk, thanhTienDong, tongGomVat } from "./DonThuongMai";
-import { mucGoiY, nhanNutChinh } from "./TaoDonThuongMai";
+import { ApiError } from "../../api/client";
+import { daTaoDon, mucGoiY, nhanNutChinh } from "./TaoDonThuongMai";
 
 describe("trang Tạo đơn thương mại", () => {
   it("mức gợi ý tiền khách đưa: đúng số, chục nghìn, trăm nghìn, năm trăm nghìn, bỏ trùng", () => {
@@ -42,5 +43,15 @@ describe("CK % dòng đơn thương mại", () => {
     expect(ckTuDong({ ck_pct: 5, ck_tien: null })).toEqual({ ck: "5", ckKieu: "pct" });
     expect(ckQuaTien({ ck: "10001", ckKieu: "so" }, 10_000, 1)).toBe(true);
     expect(ckQuaTien({ ck: "100", ckKieu: "pct" }, 10_000, 1)).toBe(false);
+  });
+});
+
+describe("đơn đã tạo nhưng bước sau hỏng", () => {
+  it("máy chủ báo đã tạo hay đã lưu đơn thì không cho gửi lại, lỗi khác vẫn gửi lại được", () => {
+    expect(daTaoDon(new ApiError("Đã tạo đơn TM002 nhưng chưa xuất hàng: kho chỉ còn 9.", 409))).toBe(true);
+    expect(daTaoDon(new ApiError("Đã lưu đơn TM002 nhưng chưa chốt được: thiếu cọc.", 409))).toBe(true);
+    expect(daTaoDon(new ApiError("Khách đã vượt hạn mức nợ.", 409))).toBe(false);
+    expect(daTaoDon(new ApiError("Chọn khách hàng cho đơn.", 400))).toBe(false);
+    expect(daTaoDon(new Error("mạng"))).toBe(false);
   });
 });

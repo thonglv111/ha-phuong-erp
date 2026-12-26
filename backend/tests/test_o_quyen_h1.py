@@ -4,7 +4,7 @@ import pytest
 from app.db import SessionLocal
 from app.db_migrations import _migrate_o_huy_don_mua
 from app.models.purchase import PurchaseRequest
-from app.models.role import RolePermission
+from app.models.role import Role, RolePermission
 from app.repositories.rbac_repo import DepartmentRepository, RoleRepository
 from app.repositories.user_repo import UserRepository
 
@@ -138,3 +138,54 @@ def test_migration_0548_tung_vai(client):
             assert _o(db, chi_xem)["thu_mua"] == (True, False, "all")
             assert _o(db, yeu_cau) == {**_o(db, yeu_cau), "yeu_cau_mua_hang": (True, True, "own")}
             assert "thu_mua" not in _o(db, yeu_cau)
+
+
+def test_don_bi_tu_choi_roi_huy_van_biet_la_tu_choi(client, quan_tri):
+    """Ngăn đơn đã hủy phải ghi đúng "Từ chối bởi" hay "Trả lại bởi": cờ giữ cả sau khi hủy."""
+    from app.models.duyet import DuyetLuot
+
+    uid = tao_nguoi("h1_lap", NGUOI["h1_lap"])
+    pid = _don(client, quan_tri, trang_thai="cancelled", nguoi_lap=uid)
+    h = dang_nhap(client, "h1_lap")
+    assert client.get(f"/api/purchase-requests/{pid}", headers=h).json()["bi_tu_choi"] is False
+    with SessionLocal() as db:
+        db.add(DuyetLuot(loai="don_mua_hang", ban_ghi_id=pid, trang_thai="rejected", nguoi_gui_id=uid, vong=1, anh_chup={}))
+        db.commit()
+    assert client.get(f"/api/purchase-requests/{pid}", headers=h).json()["bi_tu_choi"] is True
+
+
+def test_vai_mau_luc_cai_moi(client, monkeypatch):
+    """Vai mẫu theo gói H1 bước 3, với bản cài tắt Giao hàng, Tài sản, KCS như Sao Việt Nhật."""
+    from app.config import settings
+    from app.seed import seed_roles
+
+    monkeypatch.setattr(settings, "phan_he_tat", "giao_hang,tai_san,kcs")
+    with SessionLocal() as db:
+        db.query(RolePermission).delete()
+        db.commit()
+        seed_roles(db)
+        roles, depts = RoleRepository(db), DepartmentRepository(db)
+
+        def o(phong: str, ten: str) -> dict[str, RolePermission]:
+            r = roles.get_by_name_and_department(ten, depts.get_by_name(phong).id)
+            return {p.module_key: p for p in db.query(RolePermission).filter_by(role_id=r.id)}
+
+        tro_ly = o("Kinh doanh", "Trợ lý kinh doanh")
+        pgh = tro_ly["phieu_giao_hang"]
+        assert (pgh.can_read, pgh.can_create, pgh.can_update, pgh.can_view_cost, pgh.can_handover, pgh.scope) == (
+            True, True, True, True, True, "all")
+        assert not tro_ly["don_hang_ban"].can_update and not tro_ly["khach_hang"].can_update
+        sale = o("Kinh doanh", "NV Sales")["phieu_giao_hang"]
+        assert (sale.can_read, sale.can_update, sale.scope) == (True, False, "own")
+        for ten in ("Trưởng phòng KD", "Giám đốc Kinh doanh"):
+            assert not o("Kinh doanh", ten)["don_hang_ban"].can_approve_exception, ten
+        assert o("Sản xuất", "Kế hoạch SX")["san_xuat"].can_reassign
+        assert o("Mua hàng", "Trưởng bộ phận mua hàng")["hoa_don_mua"].can_create
+        kt = o("Kế toán", "Kế toán bán hàng")["phieu_giao_hang"]
+        assert (kt.can_read, kt.can_view_cost, kt.can_update) == (True, True, False)
+
+        # Phân hệ đang tắt: vai mẫu không có ô nào; Giám đốc vẫn đủ.
+        vai_khac = db.query(RolePermission).join(Role, Role.id == RolePermission.role_id).filter(
+            Role.name != "Giám đốc", RolePermission.module_key.in_(("giao_hang", "tai_san", "kcs")))
+        assert vai_khac.count() == 0
+        assert o("Ban giám đốc", "Giám đốc")["giao_hang"].can_read
