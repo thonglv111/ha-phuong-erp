@@ -91,9 +91,9 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
   cùng ghi sổ hai phiếu xuất trên một lô còn 10, mỗi phiếu 5, có vòng sổ còn 5 thay vì 0 (có từ trước đợt này). K đã sửa: khóa lô rồi đọc lại
   số mới. Thử lại trên Postgres: mười vòng đều đúng, người sau chờ rồi trừ từ số mới, thiếu thì báo không đủ. Đã commit `1701a44b`, đã sang Hà Phương (`bafe382d`).
   Cùng loại: hai phiếu của một yêu cầu kho ghi sổ cùng lúc mất một lần cộng số đã xuất. K sửa thêm khóa yêu cầu; thử trên Postgres bốn vòng đều đúng. Đã commit `54212542`, đã sang Hà Phương (`e89c1386`).
-- Tin chuông hiện ngay trên màn thật, không phải tải lại trang: Hà Phương đạt 26/12, còn xem ở Sao Việt Nhật.
+- Tin chuông hiện ngay trên màn thật, không phải tải lại trang: đạt ở cả hai bản 26/12 (Sao Việt Nhật: người duyệt đang đứng ở Đơn hàng bán, chuông nhảy sau 0,9 giây, bấm tin mở đúng đơn).
 - Lượt test máy chủ Hà Phương 26/12 trên `e89c1386` (81 tệp và ba thư mục): 5308 đạt, 4 đỏ. Ba ca là test cũ chưa theo luật mới (người giữ việc mới duyệt được,
-  đơn chờ duyệt phải rút rồi mới hủy), đỏ cả ở Sao Việt Nhật, A đang sửa test; một ca chỉ đỏ vì bảng mã chữ Windows. Phải xanh hết trước khi đẩy lên.
+  đơn chờ duyệt phải rút rồi mới hủy), đỏ cả ở Sao Việt Nhật, đã sửa test ở `d5307d96` và chạy lại xanh; một ca chỉ đỏ vì bảng mã chữ Windows. Phải xanh hết trước khi đẩy lên.
 - Tài khoản lập Phiếu giao hàng phải gắn hồ sơ nhân viên, chưa gắn thì xác nhận bị từ chối. Trước khi bàn giao phải kiểm tài khoản Trợ lý ở cả hai bản.
 - Dữ liệu giả `frontend/src/pages/quy-trinh-duyet/__thu__/` và cờ `VITE_DUYET_THU`: đã gỡ, rà lại 26/12 không còn.
 - Các gói D, E, F: mỗi loại chứng từ tự viết `doc_dong` không khóa, `khoa_nhieu` và `doc_nhieu` đọc theo lô, khai `trang_thai()` để tab Trạng thái không trống.
