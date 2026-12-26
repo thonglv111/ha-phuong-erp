@@ -87,7 +87,7 @@
 {\tieude\small\color{xamchu} ERP Sao Việt Nhật}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn sử dụng Lệnh sản xuất}\par\vspace{4pt}
 {\small Tạo lệnh, giao lệnh, ghép bài, lo vật tư, phát lệnh tới các bộ phận, gia công ngoài, theo dõi hàng}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 26/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 27/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu cho người lên lệnh sản xuất, dùng hằng ngày. Đi theo đúng đường một lệnh: tạo lệnh từ đơn hàng,
@@ -240,8 +240,8 @@ mềm tự giao.
 \Needspace*{20\baselineskip}
 \rong[0.92\linewidth]{viec-02-man-lenh.png}
 
-Màn Lệnh sản xuất mở ra, lọc sẵn các lệnh của đơn đó. \so{1} Dải việc: ai chốt đơn, ai đang làm. Nút bên phải mở
-đơn hàng bán. \so{2} \oo{Trả lại việc}: ghi lý do (bắt buộc), việc về hàng chung cho người khác nhận.
+Đơn chỉ còn một lệnh Nháp thì mở thẳng lệnh đó. Nhiều lệnh thì mở danh sách lọc sẵn theo đơn. \so{1} Dải việc: ai
+chốt đơn, ai đang làm. Nút bên phải mở đơn hàng bán, chỉ hiện với người xem được Đơn hàng bán. \so{2} \oo{Trả lại việc}: ghi lý do (bắt buộc), việc về hàng chung cho người khác nhận.
 
 Nhận việc thì bạn thành người phụ trách các lệnh đó. Giao lệnh cho người khác ở mục \ref{giao-don} thì việc cũng
 chuyển theo. Mọi dòng của đơn có lệnh và lệnh đã Sẵn sàng thì việc tự xong, xem lại ở tab \oo{Đã xong}.
@@ -283,7 +283,8 @@ Mặt hàng đã sang sản xuất mà không có lệnh, vì lệnh đã bị x
 và ô Thao tác.
 
 Lệnh dựng sai từ gốc, ví dụ phiếu tính giá sai quy cách, thì xoá rồi tạo lại: tick lệnh Nháp, bấm \oo{Xoá}, sửa phiếu tính
-giá, rồi tạo lại ở chip Chưa có lệnh. Lệnh đã xoá không lấy lại được, lệnh tạo lại mang mã mới.
+giá, rồi tạo lại ở chip Chưa có lệnh. Lệnh đã xoá không lấy lại được, lệnh tạo lại mang mã mới. Nút Xoá chỉ hiện với
+người có ô Xoá ở dòng Lệnh sản xuất.
 
 \Needspace*{16\baselineskip}
 \subsection{Hàng chờ tiếp nhận}\label{hang-cho}
@@ -302,7 +303,7 @@ nhau. Hạn giao đỏ là đã quá hạn, vàng là sắp tới hạn. Lệnh 
 phụ trách, đơn hàng. Ô tìm nhận mã lệnh, mã đơn, tên sản phẩm, gõ không dấu cũng được.
 
 Kéo lưới sang phải có cột \oo{Có sẵn trong kho}: kho thành phẩm đang có bao nhiêu mặt hàng này. Đủ hàng rồi thì khỏi
-làm, tick lệnh rồi bấm \oo{Xoá}.
+làm, người có ô Xoá tick lệnh rồi bấm \oo{Xoá}.
 
 Lệnh đã giao mà còn Nháp vẫn nằm ở Hàng chờ tiếp nhận để người giao đổi người khi cần. Người làm bấm Sẵn sàng thì lệnh
 rời tab này.
@@ -367,7 +368,8 @@ bước cũng được (mục \ref{chon-khuon}).
 \so{6} \oo{Xoá lệnh}: chỉ có ở lệnh Nháp chưa giữ chỗ vật tư, và chỉ hiện với người có quyền Xoá ở Sản xuất. Mặt hàng
 quay về chip Chưa có lệnh để tạo lại (mục \ref{tao-lenh}). Lệnh Sẵn sàng phải bấm Mở lại để sửa trước rồi mới xoá.
 
-Chip dưới mã lệnh dẫn về đơn, khách, PO, báo giá, phiếu tính giá. Có người khác vừa sửa lệnh thì nút \oo{Làm mới}
+Chip dưới mã lệnh dẫn về đơn, khách, PO, báo giá, phiếu tính giá. Mã phiếu tính giá chỉ bấm được khi bạn có quyền
+xem Tính giá. Có người khác vừa sửa lệnh thì nút \oo{Làm mới}
 báo \q{Có thay đổi mới}, bấm mới nạp lại. Sửa ở tab nào mà chưa lưu thì đầu trang hiện \oo{Hoàn tác} và
 \oo{Lưu thay đổi}.
 
@@ -636,7 +638,7 @@ còn thiếu bao nhiêu, đang mua tới đâu.
 
 \rong{khsx-30-vat-tu-truoc.png}
 
-\so{1} Chip lọc theo tình trạng, số cạnh chip là số dòng.
+\so{1} Chip lọc theo tình trạng, số cạnh chip là số dòng. Chip \oo{Có ghi chú} lọc những dòng có ghi chú.
 \so{2} \oo{Xem theo} Lệnh (mỗi lệnh một nhóm) hoặc Mặt hàng (mỗi món một nhóm, gom mọi lệnh cần món đó). Ô tìm nhận mã
 lệnh, tên món, mã phiếu mua.
 \so{3} \oo{Giữ hàng} trên dòng nhóm của lệnh.
@@ -664,6 +666,9 @@ Lệnh đang giữ hàng thì khoá sửa số lượng, con/tờ, vật liệu 
 \oo{Nhả hàng}, phần mềm hỏi lại một lần, nhả rồi không hoàn tác được. Chưa giữ đủ hàng trong kho thì lệnh không đẩy được ở Xếp lịch:
 phải giữ đủ rồi mới tick và đẩy được.
 
+Kho chưa còn gì để giữ thì bấm Giữ hàng xong nút trên dòng ẩn đi, lệnh vẫn chờ giữ bù. Muốn thôi chờ thì mở ngăn
+của lệnh, bấm \oo{Nhả hàng đã giữ}.
+
 \Needspace*{16\baselineskip}
 \subsection{Đề nghị mua}\label{de-nghi-mua}
 
@@ -681,7 +686,9 @@ Form \oo{Tạo yêu cầu mua hàng} mở ra, điền sẵn gần hết:
 \so{1} Ngày cần hàng: bắt buộc. Gõ ngày hoặc bấm nút nhanh \so{2} Hôm nay, +3, +7, +14 ngày.
 \so{3} Nội dung điền sẵn \q{Mua vật tư còn thiếu để chạy lệnh ...}, sửa được.
 \so{4} Loại mua là \q{Cho lệnh SX}, không đổi được.
-\so{5} Số lượng mua lấy bằng số còn thiếu, sửa được, kèm khổ của giấy.
+\so{5} Số lượng mua điền sẵn phần còn thiếu sau khi trừ hàng kho chưa ai giữ, sửa được, kèm khổ của giấy.
+
+Kho còn hàng thì bấm Giữ hàng để lệnh giữ phần đó. Chưa giữ thì cột Ghi chú báo phiếu mua còn thiếu.
 
 Bấm Gửi yêu cầu. Thu mua nhận yêu cầu, chọn nhà cung cấp, lập đơn mua. Phần đó thuộc tài liệu Thu mua và Kho.
 
@@ -710,7 +717,8 @@ tick lệnh rồi bấm đẩy.
 \so{1} Hai tab \oo{Chờ đẩy} và \oo{Đã đẩy}. Chờ đẩy là lệnh Sẵn sàng chưa đẩy.
 \so{2} Hàng chip lọc kèm số lệnh: \oo{Tất cả}, \oo{Đẩy được}, \oo{Thiếu vật tư}, \oo{Chưa giữ chỗ}, \oo{Chờ lệnh cùng
 cụm}, \oo{Quá hạn giao}.
-\so{3} Cột \oo{Tình trạng} nói lệnh đẩy được chưa: \q{Đẩy được}, \q{Thiếu N món}, \q{Chưa giữ chỗ}, \q{Chờ cùng cụm}.
+\so{3} Cột \oo{Tình trạng} nói lệnh đẩy được chưa: \q{Đẩy được}, \q{Thiếu N món}, \q{Chưa giữ chỗ}, \q{Chờ cùng cụm}, \q{Chưa quy đổi}
+(chưa tính được số cần).
 \so{4} Cột \oo{Còn vướng} ghi món còn thiếu và số còn thiếu. Thiếu nhiều món thì thẻ \q{+N} gom các món sau, rê chuột để
 đọc. Lệnh đủ vật tư mà chờ lệnh khác thì ghi chờ lệnh nào.
 \so{5} Cột \oo{Hàng về}: ngày món cuối cùng về kho theo phiếu mua, chữ đỏ khi về sau hạn giao, chưa có phiếu mua thì ghi

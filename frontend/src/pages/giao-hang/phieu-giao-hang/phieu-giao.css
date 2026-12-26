@@ -221,3 +221,10 @@ select.pgh-o { appearance: none; padding-right: 28px; background: var(--canvas) 
 
 /* Bốn tab của ngăn phải vừa bề ngang điện thoại, không để mép cắt mất số đếm của Nhật ký. */
 @media (max-width: 639px) { .pgh-ngan__than .pgh-phai .kt-ngan__tab.kt-ngan__tab { gap: 8px; } }
+
+/* Điện thoại: Sổ kho và Nhật ký thành thẻ (styles/mobile/the.css). Mỗi thẻ đã có viền nên bỏ khung bảng;
+   chữ thường như thẻ ở tab Hàng giao. */
+@media (max-width: 639px) {
+  .lds-sheet.pgh-cuon:has(> table[data-the]) { border: 0; background: transparent; }
+  :root:root:root table:is(.pgh-so, .pgh-nk)[data-the][data-the] > tbody > tr > td { font-weight: 400; }
+}

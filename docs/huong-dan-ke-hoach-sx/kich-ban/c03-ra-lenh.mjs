@@ -36,7 +36,7 @@ export default async ({ page, chup, khoanh, xoaKhoanh, mo }) => {
       await page.waitForTimeout(6000);
     }
     await khoanh([
-      { loc: page.getByText(/^Sẵn sàng$/).first().locator("xpath=..") },
+      { loc: page.getByText(/^Sẵn sàng$/).first() },
       { loc: page.getByText(/Chưa giữ chỗ vật tư/).first() },
       { loc: nut(/Mở lại để sửa/) },
     ]);

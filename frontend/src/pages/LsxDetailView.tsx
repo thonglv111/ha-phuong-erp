@@ -1582,7 +1582,7 @@ export function LsxDetailView({
                   <div className="khsx-spec__card-icon">
                     <Icon name="workflow" size={16} />
                   </div>
-                  <h4 className="khsx-spec__title">Công đoạn sản xuất (Routing)</h4>
+                  <h4 className="khsx-spec__title">Công đoạn sản xuất</h4>
                 </div>
                 <div className="khsx-spec__card-body">
                   <LsxRoutingTable
