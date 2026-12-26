@@ -743,7 +743,8 @@ không có sẵn ô này, quản trị tự tích khi cần. Người này đổ
 \oo{Lưu ý sản xuất}, dấu hàng gấp, và hủy đơn. Khi hủy phải ghi lý do và chọn \oo{Lỗi tại ai}: khách hàng hay xưởng
 in. Tiền cọc giữ nguyên, Kế toán trả lại khách bằng nút \oo{Trả lại cọc}.
 
-Đơn đã giao hàng cho khách, dù mới một phần, thì không hủy được: khách trả hàng thì Kế toán ghi hóa đơn rồi lập hóa đơn điều chỉnh. Đơn còn hóa đơn
+Đơn đã giao hàng cho khách, dù mới một phần, thì không hủy được: khách trả hàng thì ghi ở phiếu giao (mục \ref{giao-tra}), phần đã lập hóa đơn thì Kế toán điều chỉnh hoặc thay thế
+hóa đơn trước. Đơn còn hóa đơn
 đang hiệu lực, hoặc đơn còn nằm trên phiếu giao hàng nháp hay đang chờ kho xuất, thì phải xử lý các chứng từ đó trước.
 
 Hủy đơn thì các lệnh sản xuất còn đang lập của đơn (\oo{Nháp}, \oo{Sẵn sàng}) tự bị xoá theo, lệnh đang nằm trong bài ghép
@@ -833,7 +834,7 @@ lời khách, không lập được. Người lập cần ô \oo{Thao tác} ở 
 \so{1} Bấm chặng \oo{Giao} trên thanh chặng của đơn. Bảng từng mặt hàng ghi khách đặt, đã giao, chờ kho xuất, còn
 phải giao, \oo{Đang có ở kho} (số đang nằm ở Kho thành phẩm, kể cả phần đã giữ cho lần xuất đang chờ) và
 \oo{Xuất được ngay}. Xuất được ngay là số nhỏ hơn giữa còn phải giao và phần ở kho chưa ai giữ, nên có thể bằng 0
-dù kho vẫn có hàng. Đơn đã có phiếu thì dưới bảng còn liệt kê từng phiếu, bấm số phiếu là mở.
+dù kho vẫn có hàng. Đơn đã có phiếu thì dưới bảng còn liệt kê từng phiếu, bấm số phiếu là mở (người không có ô \oo{Xem} ở Phiếu giao hàng chỉ thấy chữ).
 
 \so{2} \oo{Lập phiếu giao hàng} mở màn lập phiếu với hàng của đơn điền sẵn. Nút chỉ hiện với người được lập phiếu. Kho
 chưa có hàng vẫn lập được nháp, tồn kho chỉ được kiểm lúc bấm \oo{Xác nhận}.

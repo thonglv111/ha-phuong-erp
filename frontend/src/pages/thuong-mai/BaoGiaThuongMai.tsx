@@ -42,7 +42,7 @@ const NHAN_HOAT_DONG: Record<string, string> = {
   transition_sent: "Gửi khách",
   transition_accepted: "Khách đồng ý",
   transition_rejected: "Khách từ chối",
-  transition_cancelled: "Huỷ báo giá",
+  transition_cancelled: "Hủy báo giá",
   transition_converted_to_order: "Lên đơn",
 };
 
@@ -274,7 +274,7 @@ export function TrangBaoGiaThuongMai({ quotationId, statuses, navigate, onClose,
                 <Printer size={15} /> Xem bản in
               </Button>
               {suaDuoc && di.includes("cancelled") && (
-                <Button variant="secondary" onClick={() => setLyDoHuy("")} disabled={dang}><Ban size={15} /> Huỷ báo giá</Button>
+                <Button variant="secondary" onClick={() => setLyDoHuy("")} disabled={dang}><Ban size={15} /> Hủy báo giá</Button>
               )}
               {suaDuoc && di.includes("rejected") && (
                 <Button variant="secondary" onClick={() => void chuyen("rejected")} disabled={dang}><X size={15} /> Khách từ chối</Button>
@@ -311,7 +311,7 @@ export function TrangBaoGiaThuongMai({ quotationId, statuses, navigate, onClose,
           Bấm Xem bản in để in hoặc lưu PDF gửi khách, gửi xong bấm Gửi khách để ghi lại.
         </div>
       )}
-      {d?.cancel_reason && <div className="banner banner--error" role="status" style={{ marginBottom: "14px" }}>Lý do huỷ: {d.cancel_reason}</div>}
+      {d?.cancel_reason && <div className="banner banner--error" role="status" style={{ marginBottom: "14px" }}>Lý do hủy: {d.cancel_reason}</div>}
 
       <DaiKhachHang
         giaTri={khach}
@@ -516,12 +516,12 @@ export function TrangBaoGiaThuongMai({ quotationId, statuses, navigate, onClose,
         <div className="bg__overlay" onClick={() => setLyDoHuy(null)}>
           <div className="card bg__dialog" style={{ maxWidth: "460px" }} onClick={(e) => e.stopPropagation()}>
             <div className="bg__dialog-head">
-              <h2>Huỷ báo giá {d.code}</h2>
+              <h2>Hủy báo giá {d.code}</h2>
               <button type="button" className="bg__close" onClick={() => setLyDoHuy(null)} aria-label="Đóng"><X size={18} /></button>
             </div>
             <div style={{ padding: "16px 20px" }}>
               <label className="dtm__o">
-                <span>Lý do huỷ</span>
+                <span>Lý do hủy</span>
                 <textarea className="dhb__input" autoFocus maxLength={500} rows={3} value={lyDoHuy}
                   onChange={(e) => setLyDoHuy(e.target.value)} />
               </label>
@@ -529,7 +529,7 @@ export function TrangBaoGiaThuongMai({ quotationId, statuses, navigate, onClose,
             <div className="bg__dialog-actions" style={{ padding: "0 20px 16px" }}>
               <Button variant="ghost" onClick={() => setLyDoHuy(null)} disabled={dang}>Thôi</Button>
               <Button variant="danger" disabled={dang || !lyDoHuy.trim()} onClick={() => void chuyen("cancelled", lyDoHuy.trim())}>
-                Huỷ báo giá
+                Hủy báo giá
               </Button>
             </div>
           </div>
