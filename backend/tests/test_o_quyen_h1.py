@@ -174,7 +174,13 @@ def test_vai_mau_luc_cai_moi(client, monkeypatch):
         pgh = tro_ly["phieu_giao_hang"]
         assert (pgh.can_read, pgh.can_create, pgh.can_update, pgh.can_view_cost, pgh.can_handover, pgh.scope) == (
             True, True, True, True, True, "all")
-        assert not tro_ly["don_hang_ban"].can_update and not tro_ly["khach_hang"].can_update
+        assert not tro_ly["khach_hang"].can_update
+        # Trợ lý lập phiếu tính giá, báo giá, đơn hộ mọi sale và thấy giá vốn (sách Kinh doanh, mục Trợ lý và Sale).
+        for man in ("tinh_gia_thanh", "bao_gia", "don_hang_ban"):
+            p = tro_ly[man]
+            assert (p.can_read, p.can_create, p.can_update, p.scope) == (True, True, True, "all"), man
+        assert tro_ly["tinh_gia_thanh"].can_view_cost and tro_ly["quy_trinh_kinh_doanh"].can_read
+        assert not tro_ly["bao_gia"].can_approve_exception and not tro_ly["don_hang_ban"].can_request
         sale = o("Kinh doanh", "NV Sales")["phieu_giao_hang"]
         assert (sale.can_read, sale.can_update, sale.scope) == (True, False, "own")
         for ten in ("Trưởng phòng KD", "Giám đốc Kinh doanh"):

@@ -140,7 +140,7 @@ def _hoi() -> set[tuple[str, str]]:
 #: Máy chủ hỏi mà ma trận KHÔNG bày — ghi lý do.
 GIU_KHONG_BAY: dict[tuple[str, str], str] = {
     ("phieu_thu", "manage_status"):
-        "Nút Đã thu chỉ còn nghĩa với phiếu cũ đang chờ (phiếu lập mới là đã thu). Chủ chốt 26/12: "
+        "Nút Đã thu chỉ còn nghĩa với phiếu cũ đang chờ (phiếu lập mới là đã thu). Điều phối chốt 26/12: "
         "giữ, không bày lại ô.",
 }
 

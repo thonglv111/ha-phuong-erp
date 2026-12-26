@@ -786,14 +786,18 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "hang_thuong_mai": _hang_tm_chon(),
         },
     ),
-    # Trợ lý kinh doanh: lập Phiếu giao hàng cho đơn đã chốt của mọi sale, ghi khách trả hàng.
+    # Trợ lý kinh doanh: lập phiếu tính giá, báo giá, đơn hộ mọi sale (thấy giá vốn); lập Phiếu giao hàng cho
+    # đơn đã chốt, ghi khách trả hàng. Không duyệt, không "Sửa, hủy đơn đã chốt".
     (
         "Kinh doanh",
         "Trợ lý kinh doanh",
         {
             "dashboard": _read(SCOPE_OWN),
+            "quy_trinh_kinh_doanh": _read(SCOPE_ALL),
             "khach_hang": _read(SCOPE_ALL),
-            "don_hang_ban": _read(SCOPE_ALL),
+            "tinh_gia_thanh": {**_rcu(SCOPE_ALL), "can_view_cost": True},
+            "bao_gia": _full(SCOPE_ALL),
+            "don_hang_ban": _rcu(SCOPE_ALL),
             # Luật chung: vai đọc được đơn bán thì xem được lệnh và tiến độ của đơn, cùng phạm vi.
             "lenh_san_xuat": _read(SCOPE_ALL),
             "theo_doi_san_xuat": _read(SCOPE_ALL),
