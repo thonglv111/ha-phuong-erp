@@ -127,6 +127,13 @@ const xemGiaKho = (hint: string): FineAction => ({ key: "can_view_cost", label: 
 const NHAN_BAN_HINT =
   "Cho phép tạo mục mới bằng cách chép toàn bộ thông tin của một mục có sẵn. Lưu ý: bản chép mang tên “… (bản sao)” và mã mới; soát lại trước khi dùng.";
 
+/** Ô của đơn đã chốt, dùng chung cho đơn sản xuất và đơn thương mại. */
+const O_DON_DA_CHOT = {
+  key: "can_approve_exception" as const,
+  label: "Sửa, hủy đơn đã chốt",
+  hint: "Cho phép sửa lưu ý sản xuất, đánh dấu hàng gấp và hủy đơn sau khi đã chốt. Không bật thì chỉ thao tác được lúc đơn còn nháp.",
+};
+
 const FINE_ACTIONS: Record<string, FineAction[]> = {
   // Nhật ký (25/09/2026): XEM và TẢI VỀ là hai việc khác nhau. Trước đó ai mở được màn là bấm
   // "Xuất CSV" mang toàn bộ nhật ký ra ngoài được, và bản thân việc mang đi KHÔNG để lại vết.
@@ -197,6 +204,8 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
       hint: "Cho phép tạo đơn thương mại từ báo giá khách đã đồng ý. Lưu ý: bật ô này là bật luôn Thêm ở Đơn hàng thương mại, tắt cũng vậy.",
     },
   ],
+  // Đơn thương mại đã chốt theo đúng luật đơn sản xuất (26/12/2026).
+  don_ban_thuong_mai: [O_DON_DA_CHOT],
   // Đơn hàng bán: mọi việc dính TIỀN trên ngăn đơn đi theo quyền của màn kế toán (13/10/2026) — ở đây
   // chỉ SOI các ô đó lên (`mod`), không có cột riêng. "Ghi phiếu thu cọc" (`can_record_deposit`) đã gỡ
   // (mg 0407): thu cọc được mà không lập được phiếu thu là lệch.
@@ -208,11 +217,7 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
       label: "Xuất hàng",
       hint: "Cho phép bấm Xuất hàng ở đơn đã chốt để gửi đề nghị xuất sang kho. Thường cấp cho Trợ lý kinh doanh. Lưu ý: phạm vi Xem quyết định thấy đơn nào; Cả phòng là đơn của các sale trong phòng, làm cho nhiều phòng thì chọn Tất cả.",
     },
-    {
-      key: "can_approve_exception",
-      label: "Sửa, hủy đơn đã chốt",
-      hint: "Cho phép sửa lưu ý sản xuất, đánh dấu hàng gấp và hủy đơn sau khi đã chốt. Không bật thì chỉ thao tác được lúc đơn còn nháp.",
-    },
+    O_DON_DA_CHOT,
     // Hai ô "chung ô Phiếu thu" (Thu cọc và ghi hoá đơn, Huỷ hoá đơn) ĐÃ GỠ 04/12/2026: hoá đơn không
     // còn ghi trên ngăn đơn, ghi và huỷ ở module Hoá đơn bán (ô riêng `hoa_don_ban`).
     {
@@ -726,7 +731,7 @@ const MODULE_HINTS: Record<string, string> = {
   phieu_giao_hang:
     "Xem: phiếu giao hàng. Chỉnh sửa: lập phiếu, xác nhận gửi kho, sửa và hủy phiếu. Khách trả hàng và Xem tiền là hai ô chi tiết riêng.",
   don_ban_thuong_mai:
-    "Xem: đơn hàng thương mại. Chỉnh sửa: tạo, sửa, chốt, hủy đơn; xuất hàng.",
+    "Xem: đơn hàng thương mại. Chỉnh sửa: tạo đơn; sửa, chốt, hủy đơn còn nháp; xuất hàng. Đơn đã chốt thì không hủy được, trừ khi được cấp ô chi tiết bên dưới.",
   don_hang_ban:
     "Xem: đơn hàng bán. Chỉnh sửa: tạo đơn; sửa, chốt, hủy đơn còn nháp. Đơn đã chốt thì chỉ xem, trừ khi được cấp ô chi tiết bên dưới. Lưu ý: bật Chỉnh sửa là bật luôn Tạo đơn hàng ở Báo giá, tắt cũng vậy.",
   // 6 dòng dưới đây gác 6 MÀN RIÊNG (tách 17/08/2026). Trước đó `san_xuat` mở 4 màn và

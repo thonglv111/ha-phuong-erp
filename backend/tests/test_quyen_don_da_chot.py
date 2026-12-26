@@ -1,5 +1,5 @@
 """Đơn hàng bán đã chốt (24/12/2026): Kinh doanh chỉ thao tác lúc nháp. Xuất hàng đi ô Lập phiếu giao hàng (Trợ lý kinh doanh),
-lưu ý sản xuất và hủy đơn đi ô `approve_exception`; đơn thương mại (In Hà Phương) vẫn theo ô Chỉnh sửa."""
+lưu ý sản xuất và hủy đơn đi ô `approve_exception`. Đơn thương mại cùng luật (`test_don_thuong_mai_da_chot.py`)."""
 from __future__ import annotations
 
 from datetime import date
@@ -12,7 +12,7 @@ from app.config import settings
 from app.db import SessionLocal
 from app.db_migrations import MIGRATIONS, _migrate_o_xuat_hang_don_ban
 from app.models.employee import Employee
-from app.models.order import SOURCE_THUONG_MAI, STATUS_DRAFT, Order
+from app.models.order import STATUS_DRAFT, Order
 
 from tests.test_giao_hang_api import _don_da_chot
 from tests.test_phan_quyen_24_12 import _h, _nguoi
@@ -102,15 +102,6 @@ def test_o_sua_huy_don_da_chot(client, tat_giao_hang):
     nhap, _ = _don_da_chot(suffix="QDC5", nap_ton=False)
     _doi(nhap, status=STATUS_DRAFT)
     assert _huy(client, h, nhap).status_code == 403
-
-
-def test_don_thuong_mai_van_theo_o_chinh_sua(client, monkeypatch):
-    monkeypatch.setattr(settings, "phan_he_bat", "thuong_mai")
-    oid, _ = _don_da_chot(suffix="QDC6", nap_ton=False)
-    _doi(oid, source_type=SOURCE_THUONG_MAI)
-    h = _h(_nguoi("qdc-tm", {"don_ban_thuong_mai": GHI}))
-    r = _huy(client, h, oid)
-    assert r.status_code == 200, r.text
 
 
 def test_xuat_hang_ha_phuong_cung_o(client, monkeypatch):

@@ -741,7 +741,7 @@ def require_quyen_don(action: str):
 def require_quyen_huy_don():
     """Cổng của nút Hủy đơn: đơn nháp đi ô Sửa, đơn đã chốt đi ô riêng (`o_huy_don_da_chot`)."""
     O_QUYEN_DUOC_GAC.update({("don_hang_ban", "update"), ("don_hang_ban", "approve_exception"),
-                             ("don_ban_thuong_mai", "update")})
+                             ("don_ban_thuong_mai", "update"), ("don_ban_thuong_mai", "approve_exception")})
 
     def dependency(
         order_id: int,
@@ -765,7 +765,7 @@ def require_quyen_huy_don():
 
 def require_quyen_don_da_chot():
     """Cổng của thao tác tay trên đơn ĐÃ CHỐT: ô "Sửa, hủy đơn đã chốt" (`o_huy_don_da_chot`)."""
-    O_QUYEN_DUOC_GAC.update({("don_hang_ban", "approve_exception"), ("don_ban_thuong_mai", "update")})
+    O_QUYEN_DUOC_GAC.update({("don_hang_ban", "approve_exception"), ("don_ban_thuong_mai", "approve_exception")})
 
     def dependency(
         order_id: int,
