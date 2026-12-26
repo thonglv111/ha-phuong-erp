@@ -298,6 +298,19 @@ thiếu thì bấm lưu sẽ bị báo. Mỗi việc chỉ một vai nhận, vi�
 Bật tắt từng việc và đặt hạn làm thì vào \duong{Quy trình duyệt > tab Phân việc} (mục \ref{phan-viec}). Ở đó
 cũng khai được vai nhận và cách nhận.
 
+\Needspace*{12\baselineskip}
+\subsection{Vai này đang duyệt}\label{phan-quyen-dang-duyet}
+
+Cuối trang vai có khối \oo{Vai này đang duyệt}, liệt kê từng loại đơn và bước mà luồng duyệt gọi tên vai này. Khối
+này chỉ để đọc, không có ô tích. Muốn đổi ai duyệt thì sửa luồng ở \duong{Quy trình duyệt}: người xem được màn đó bấm
+vào một dòng là mở đúng luồng.
+
+\begin{itemize}
+\item \q{Vai này chưa duyệt bước nào.}: không luồng nào gọi tên vai.
+\item \q{Chưa tính các bước do trưởng đơn vị của người gửi duyệt.}: có luồng giao cho trưởng đơn vị của người gửi.
+Người giữ vai này mà là trưởng đơn vị thì vẫn duyệt các đơn đó, dù khối không liệt kê.
+\end{itemize}
+
 \subsection{Nhóm dùng chung}\label{phan-quyen-nhom}
 
 Chỉ cần khi muốn một người thấy khách của vài sale chứ không phải cả phòng. Người để \oo{Của tôi} thấy thêm
@@ -1858,7 +1871,9 @@ Số tiền của việc chỉ hiện với người được xem chứng từ t
 
 \begin{boicanh}
 Phần này cho mọi người dùng. Đơn chờ bạn duyệt và tin báo nằm ở \duong{Hộp thư}. Việc được giao cho bạn, đơn
-cần duyệt và đơn bạn đã gửi nằm ở \duong{Công việc}. Cả hai có trên thanh bên trái, số đỏ là việc còn chờ.
+cần duyệt và đơn bạn đã gửi nằm ở \duong{Công việc}. Cả hai có trên thanh bên trái. Số cạnh \oo{Hộp thư} là số tin
+chưa đọc. Số cạnh \oo{Công việc} gồm ba phần: việc đã giao cho bạn chưa xong, việc còn nằm ở hàng chung chưa ai nhận
+mà vai của bạn nhận được, và đơn đang chờ bạn duyệt.
 \end{boicanh}
 
 \Needspace*{22\baselineskip}
