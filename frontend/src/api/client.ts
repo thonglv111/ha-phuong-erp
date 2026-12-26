@@ -1619,6 +1619,8 @@ export interface SxWorkItem {
   khuon_da_tra: boolean;
   /** Yêu cầu xuất / trả khuôn đang mở của việc, hoặc null. */
   khuon_yeu_cau?: { ma: string; loai: "XUAT" | "NHAP"; trang_thai: string } | null;
+  /** Khuôn đã xuất từ kho cho việc này: trả khuôn đòi quyền Kho thay vì Thực hiện lệnh. */
+  khuon_tra_can_kho?: boolean;
   /** Người xem giữ Thực hiện lệnh trên việc này (máy chủ tính theo dòng quyền tổ, mức "Của tôi" chỉ
    *  bật trên việc đang giao cho mình) — nút chạy nhanh trên dòng bảng hiện theo cờ này. */
   chay_duoc: boolean;

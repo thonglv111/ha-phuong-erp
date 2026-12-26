@@ -684,9 +684,10 @@ def sua_so_me(
         sl_bg_cu = float(bg.so_luong)
         bg.so_luong = round(max(0.0, sl_bg_cu + moi - cu), 3)
         bg.version += 1
-        # Đã xác nhận ⇒ bên nhận xác nhận lại số mới; trừ cùng tổ và bước thuê gia công (không tổ nào nhận).
+        # Đã xác nhận ⇒ bên nhận xác nhận lại số mới; trừ cùng tổ, bước thuê gia công (không tổ nào nhận) và
+        # xưởng (một người nhập hộ, bàn giao luôn tự xác nhận như lần ghi đầu).
         cho_nhan_lai = (bg.trang_thai == BG_XAC_NHAN and not bg.cung_to and dich_cv is not None
-                        and dich_cv.tgc_viec_id is None)
+                        and dich_cv.tgc_viec_id is None and not quyen_xuong.dang_bat())
         if cho_nhan_lai:
             bg.xac_nhan_by_id = None
             bg.xac_nhan_luc = None

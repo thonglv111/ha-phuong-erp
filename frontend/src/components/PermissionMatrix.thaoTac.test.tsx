@@ -51,3 +51,14 @@ describe("Công tắc Thao tác chỉ xét cột máy chủ gác", () => {
     }
   });
 });
+
+describe("Dòng Sản xuất tại xưởng", () => {
+  it("chú giải không nhắc tạm dừng: màn không có nút đó", () => {
+    const row = dong({ module_key: "san_xuat_xuong", scope: "all" });
+    const modules: ModuleDef[] = [{ key: "san_xuat_xuong", label: "Sản xuất tại xưởng", viec_ghi: ["update"] }];
+    const { container } = render(
+      <PermissionMatrix modules={modules} matrix={[row]} onToggle={() => undefined} onScope={() => undefined} />);
+    expect(container.innerHTML).toContain("Điều hành");
+    expect(container.innerHTML.toLowerCase()).not.toContain("tạm dừng");
+  });
+});

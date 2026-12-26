@@ -313,7 +313,7 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
     {
       key: "can_request",
       label: "Xin vật tư",
-      hint: "Cho phép gửi yêu cầu xin vật tư cho công đoạn và trả lại vật tư thừa về kho.",
+      hint: "Cho phép gửi yêu cầu xin vật tư cho công đoạn và trả lại vật tư thừa về kho; xin kho xuất khuôn và trả khuôn đã lấy từ kho.",
     },
     {
       key: "can_manage_status",
@@ -691,7 +691,7 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
 /** Lời thay cho `MODULE_HINTS` khi bản cài không dùng KCS. */
 const MODULE_HINTS_BO_KCS: Record<string, string> = {
   san_xuat_xuong:
-    "Xem: danh sách lệnh đang làm ở xưởng và chuỗi công đoạn của từng lệnh. Điều hành: bắt đầu, tạm dừng, kết thúc công đoạn. Ghi sản lượng và Xin vật tư là hai ô riêng bên cạnh.",
+    "Xem: danh sách lệnh đang làm ở xưởng và chuỗi công đoạn của từng lệnh. Điều hành: bắt đầu, kết thúc công đoạn, nhận và trả khuôn. Ghi sản lượng và Xin vật tư là hai ô riêng bên cạnh.",
 };
 
 // Giải thích NGẮN cho từng module: bật "Xem" / "Chỉnh sửa" thì người dùng làm được gì. Hiện qua
@@ -741,7 +741,7 @@ const MODULE_HINTS: Record<string, string> = {
   thue_gia_cong:
     "Xem: danh sách việc thuê gia công (có tiền công). Thao tác: đặt nhà, mang đi, sửa giá và hẹn về, tách việc theo bước.",
   san_xuat_xuong:
-    "Xem: danh sách lệnh đang làm ở xưởng và chuỗi công đoạn của từng lệnh. Điều hành: bắt đầu, tạm dừng, kết thúc công đoạn. Ghi sản lượng, Xin vật tư, Đã xem lỗi KCS là ba ô riêng bên cạnh.",
+    "Xem: danh sách lệnh đang làm ở xưởng và chuỗi công đoạn của từng lệnh. Điều hành: bắt đầu, kết thúc công đoạn, nhận và trả khuôn. Ghi sản lượng, Xin vật tư, Đã xem lỗi KCS là ba ô riêng bên cạnh.",
   ke_hoach_vat_tu:
     "Xem: bảng cân đối vật tư (không có giá). Thao tác: giữ hàng, nhả hàng cho lệnh. Lưu ý: lập yêu cầu mua từ dòng thiếu là ô chi tiết Đề nghị mua.",
   xep_lich:
@@ -1186,7 +1186,7 @@ const NHAN_THAO_TAC: Record<string, string> = {
   noi_quy: "Thao tác (thêm, xóa)",
   kho: "Thao tác (tạo yêu cầu)",
   kcs: "Thao tác (kiểm, gửi nhập kho, đóng lệnh)",
-  san_xuat_xuong: "Điều hành (bắt đầu, tạm dừng, kết thúc)",
+  san_xuat_xuong: "Điều hành (bắt đầu, kết thúc)",
 };
 const nhanThaoTac = (moduleKey: string) =>
   NHAN_THAO_TAC[moduleKey] ??

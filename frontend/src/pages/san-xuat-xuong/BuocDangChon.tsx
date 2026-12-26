@@ -164,12 +164,13 @@ function HangNhapKho({ congViecId, nhapKho, donVi, duocGui, phu, hd }: {
   );
 }
 
-/** Hàng Khuôn của bước, cùng luật với Việc của tổ (`thsx/ThsxCotPhai`): chưa nhận thì "Đã nhận khuôn", khuôn còn
- *  trong kho thì "Yêu cầu xuất khuôn", bước xong thì "Trả khuôn". Không có quyền Điều hành thì chỉ thấy trạng thái. */
-function HangKhuon({ cv, xong, duocLam, hd }: {
+/** Hàng Khuôn của bước, cùng luật với Việc của tổ (`thsx/ThsxCotPhai`) và đúng cổng máy chủ: "Đã nhận khuôn" cần
+ *  Điều hành, "Yêu cầu xuất khuôn" cần Xin vật tư, "Trả khuôn" cần Xin vật tư nếu khuôn lấy từ kho. */
+function HangKhuon({ cv, xong, dieuHanh, kho, hd }: {
   cv: SxWorkItemChiTiet["cong_viec"];
   xong: boolean;
-  duocLam: boolean;
+  dieuHanh: boolean;
+  kho: boolean;
   hd: HanhDongXuong;
 }) {
   const ds = cv.khuons ?? [];
@@ -177,11 +178,13 @@ function HangKhuon({ cv, xong, duocLam, hd }: {
   const yc = cv.khuon_yeu_cau;
   const choXuat = !cv.khuon_da_nhan && yc?.loai === "XUAT";
   let nut: { chu: string; lam: (cvId: number) => Promise<boolean> } | null = null;
-  if (duocLam && !cv.khuon_da_nhan && !choXuat) {
-    nut = ds.some((k) => k.trong_kho)
-      ? { chu: "Yêu cầu xuất khuôn", lam: hd.yeuCauXuatKhuon }
-      : { chu: ds.length > 1 ? "Đã nhận đủ khuôn" : "Đã nhận khuôn", lam: hd.nhanKhuon };
-  } else if (duocLam && cv.khuon_da_nhan && !cv.khuon_da_tra && xong) {
+  if (!cv.khuon_da_nhan && !choXuat) {
+    if (ds.some((k) => k.trong_kho)) {
+      if (kho) nut = { chu: "Yêu cầu xuất khuôn", lam: hd.yeuCauXuatKhuon };
+    } else if (dieuHanh) {
+      nut = { chu: ds.length > 1 ? "Đã nhận đủ khuôn" : "Đã nhận khuôn", lam: hd.nhanKhuon };
+    }
+  } else if (cv.khuon_da_nhan && !cv.khuon_da_tra && xong && (cv.khuon_tra_can_kho ? kho : dieuHanh)) {
     nut = { chu: "Trả khuôn", lam: hd.traKhuon };
   }
   const tt = cv.khuon_da_tra ? "Đã trả" : cv.khuon_da_nhan ? "Đã nhận" : choXuat || nut ? null : "Chưa nhận";
@@ -276,7 +279,11 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
   const hienGhi = !!ct && !!q.confirm_output && (dangChay || tamDung);
   // Khuôn đứng sau vật tư và hàng chưa nhận; máy chủ chặn cả khi Tiếp tục nên không bỏ qua lúc tạm dừng.
   const chuaKhuon = (ct?.cong_viec.khuons?.length ?? 0) > 0 && !ct?.cong_viec.khuon_da_nhan;
-  const lyDoChan = (!tamDung && chan) || (chuaKhuon ? "Chưa nhận khuôn" : null);
+  // Khuôn còn trong kho mà người đang xem không xin xuất được thì phải nói nhờ ai, không bỏ lửng.
+  const nhoXuat = !q.warehouse && ct?.cong_viec.khuon_yeu_cau?.loai !== "XUAT"
+    && !!ct?.cong_viec.khuons?.some((k) => k.trong_kho);
+  const lyDoKhuon = nhoXuat ? "Chưa nhận khuôn. Nhờ người có quyền Xin vật tư bấm Yêu cầu xuất khuôn." : "Chưa nhận khuôn";
+  const lyDoChan = (!tamDung && chan) || (chuaKhuon ? lyDoKhuon : null);
   const khoaBatDau = hd.busy || !!lyDoChan;
   const lyBatDau = hienBatDau ? lyDoChan : null;
   const choQuanDoc = !!ct && !!q.confirm_output && !q.run_order && chuaBatDau;
@@ -352,7 +359,7 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
             {m.nguoi && <span className="sxx-luuy__ng">{m.nguoi}{m.luc ? ` lúc ${mocNgayGio(m.luc) ?? m.luc}` : ""}</span>}
           </p>
         ))}
-        {ct && <HangKhuon cv={ct.cong_viec} xong={xong} duocLam={!!q.run_order} hd={hd} />}
+        {ct && <HangKhuon cv={ct.cong_viec} xong={xong} dieuHanh={!!q.run_order} kho={!!q.warehouse} hd={hd} />}
         {buoc.in_chung && <KhoiInChung c={buoc.in_chung} dv={ra} />}
         {hienGhi && ct ? (
           <div className="sxx-gn__khung">
@@ -432,7 +439,7 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
         </p>
       ))}
 
-      {ct && <HangKhuon cv={ct.cong_viec} xong={xong} duocLam={!!q.run_order} hd={hd} />}
+      {ct && <HangKhuon cv={ct.cong_viec} xong={xong} dieuHanh={!!q.run_order} kho={!!q.warehouse} hd={hd} />}
 
       {buoc.in_chung && <KhoiInChung c={buoc.in_chung} dv={ra} />}
 
