@@ -730,6 +730,21 @@ Hai bản, vai mẫu của máy cài mới, dữ liệu mẫu trên máy thử S
 - Thủ kho và Quản lý kho được cấp Xem giá ở danh mục Giấy.
 - Dữ liệu mẫu không có đơn thương mại, thuê gia công, phiếu giao nên phép dò không phủ số liệu của ba mảng này (đã phủ bằng test riêng và lượt rà trước).
 
+### Dò tiền bù: đơn thương mại, phiếu giao, thuê gia công, hóa đơn (bước 3c)
+
+Chạy trên bản chép hai cơ sở dữ liệu thử có số liệu (Hà Phương: 9 đơn thương mại, 3 phiếu giao; SVN: 52 đơn, 13 phiếu giao), quyền đặt lại đúng vai mẫu hiện tại, mỗi bản 23 vai, khoảng 90 mẫu đường, mỗi mẫu gọi vài mã. Không thấy đường nào trả tiền trái luật đang chạy.
+
+| Vai | Đường đọc | Trường tiền thấy được | Kết luận |
+| --- | --- | --- | --- |
+| Kế toán bán hàng, Trợ lý kinh doanh | Phiếu giao hàng (chi tiết, dữ liệu in, hàng của đơn) | đơn giá, thành tiền, tiền đã ghi, tiền cước | Đúng: ô xem tiền của phiếu. Giám đốc Kinh doanh, Trưởng phòng KD, hai vai Giao hàng không thấy |
+| Kế toán tổng hợp (Hà Phương) | Cách giao của đơn, cước chờ chi | tiền cước | Đúng: tiền cước gác bằng ô Xem Phiếu chi |
+| Kế toán bán hàng, Kế toán tổng hợp | Hóa đơn bán, đơn chờ thu | số tiền, đơn giá, còn nợ | Đúng: việc của kế toán |
+| Kế toán tổng hợp, Nhân viên và Trưởng bộ phận mua hàng | Hóa đơn mua | đơn giá, thành tiền, tổng tiền | Đúng: ô Xem hóa đơn mua |
+| Vai có ô Xem đơn (Kinh doanh, hai vai Kế toán, Quản lý giao hàng) | Đơn hàng, hóa đơn của đơn, đơn của khách | tổng giá trị, cọc, đơn giá dòng | Đúng theo luật Xem đơn là thấy tiền. Quản lý giao hàng đã có ô này từ trước: chữ "không thấy tiền" ở quyết định chỉ áp cho ô Phiếu giao hàng vừa thêm |
+| Chỉ Giám đốc | Xuất hàng đơn thương mại | giá vốn | Đúng |
+
+Chưa phủ bằng số liệu: thuê gia công (cả hai bản chép đều trống). Đường của mảng này không gác ô xem giá theo ngoại lệ 27/09, gác bằng ô module; trạng thái gia công nhìn từ lệnh không trả trường tiền.
+
 ### Vai mẫu lưu không đổi
 
 `tests/test_vai_mau_luu_khong_doi.py`: cả 33 vai ở cả hai bản mở rồi Lưu, quyền y nguyên. Đã sửa: quyền ở dòng tổ cha được đẩy xuống tổ lá ngay lúc seed; Chấm công, Nghỉ phép, Tăng ca khai đủ như máy chủ ép. Trên SQLite các cột quyền chi tiết từng mặc định thành chữ `'false'` (đọc ra là bật) làm máy thử hiện thừa quyền; Postgres không bị.
