@@ -458,7 +458,8 @@ export function VouchersDrawer({
                       </thead>
                       <tbody>
                         <tr>
-                          <td className="n"><OSo so={dot?.amount} /></td>
+                          {/* data-vai-the="": thẻ điện thoại giữ nhãn "Giá trị đợt", không lấy số này làm tiêu đề. */}
+                          <td className="n" data-vai-the=""><OSo so={dot?.amount} /></td>
                           <td className="n"><OSo so={dot?.coc_bu} /></td>
                           <td className="n"><OSo so={phieu.truoc_do} /></td>
                           <td className="n">{vietSo(phieu.amount_vnd)}</td>

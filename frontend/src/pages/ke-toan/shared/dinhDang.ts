@@ -35,6 +35,12 @@ export function ngay(iso: string | null | undefined): string {
   return ngayDeDoc(iso && mocUtc(iso));
 }
 
+/** "01/12 đến 31/12/2026" — cùng năm thì năm ghi một lần, để ô chọn kỳ không cụt chữ trên điện thoại. */
+export function khoangNgay(tu: string, den: string): string {
+  const dau = ngay(tu);
+  return `${tu.slice(0, 4) === den.slice(0, 4) ? dau.slice(0, 5) : dau} đến ${ngay(den)}`;
+}
+
 /** "05/10/2026 10:02" — mốc máy chủ (UTC, có hoặc không hậu tố Z) đọc theo giờ Việt Nam. */
 export function ngayGio(moc: string | null | undefined): string {
   if (!moc) return "—";
