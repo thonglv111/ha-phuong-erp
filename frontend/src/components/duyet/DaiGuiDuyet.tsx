@@ -16,14 +16,20 @@ import "./dai-gui.css";
  * Hỏi đường của phiếu chưa gửi, 400 ms sau khi ngừng gõ; giữ câu trả lời cũ trong lúc đọc câu mới để màn không
  * nhảy. `giaTri` là ô đầu phiếu đang gõ, `id` là phiếu đã lưu. Không đọc được thì dải không hiện.
  */
-export function useXemTruoc(token: string, loai: string, { id, giaTri, nhip = 0, bat = true, ho }: {
+export function useXemTruoc(token: string, loai: string, o: Parameters<typeof useXemTruocCho>[2]): XemTruocDuong | null {
+  return useXemTruocCho(token, loai, o).xemTruoc;
+}
+
+/** Như `useXemTruoc`, thêm `dangCho`: đã hỏi mà chưa có câu trả lời nào (được hay hỏng) cho phiếu này.
+ *  Nút gửi dùng để không hiện chữ "Xác nhận" khi chưa biết phiếu có phải qua duyệt không. */
+export function useXemTruocCho(token: string, loai: string, { id, giaTri, nhip = 0, bat = true, ho }: {
   id?: string | number | null;
   giaTri?: Readonly<Record<string, unknown>>;
   nhip?: unknown;
   bat?: boolean;
   /** Khai hộ: mã nhân viên được khai. */
   ho?: number | null;
-}): XemTruocDuong | null {
+}): { xemTruoc: XemTruocDuong | null; dangCho: boolean } {
   const than = bat
     ? JSON.stringify({ type: loai, ...(id != null ? { id: String(id) } : {}), ...(giaTri ? { values: giaTri } : {}), ...(ho != null ? { employeeId: ho } : {}) })
     : "";
@@ -39,7 +45,7 @@ export function useXemTruoc(token: string, loai: string, { id, giaTri, nhip = 0,
     }, 400);
     return () => { bo = true; window.clearTimeout(hen); };
   }, [token, than, khoa, nhip]);
-  return co.khoa === khoa ? co.xt : null;
+  return { xemTruoc: co.khoa === khoa ? co.xt : null, dangCho: bat && co.khoa !== khoa };
 }
 
 /** Nhãn nhánh đứng trước bước nào. */

@@ -1,14 +1,17 @@
 /** Màn Phiếu mới: lấy từ nhiều đơn của một khách, tồn dùng chung, giao phần có, lưu nháp, xác nhận, quyền tiền. */
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const goi = vi.hoisted(() => ({
-  donLayDuoc: vi.fn(), hangCuaDon: vi.fn(), khoXuat: vi.fn(), chiTiet: vi.fn(),
+  donLayDuoc: vi.fn(), hangCuaDon: vi.fn(), khoXuat: vi.fn(), chiTiet: vi.fn(), authed: vi.fn(),
   lap: vi.fn(), sua: vi.fn(), xacNhan: vi.fn(),
 }));
 const quyen = vi.hoisted(() => ({ tien: true }));
 
+vi.mock("../../../api/client", async (g) => ({
+  ...(await g<typeof import("../../../api/client")>()), authed: goi.authed,
+}));
 vi.mock("../../../auth/useAuth", () => ({ useAuth: () => ({ token: "token-test", user: { id: 2 } }) }));
 vi.mock("../../../auth/permissions", async (goc) => ({
   ...(await goc<typeof import("../../../auth/permissions")>()),
@@ -197,6 +200,28 @@ describe("NganLapPhieu", () => {
       expect(hien).toEqual(thuTu);
       vi.unstubAllGlobals();
     });
+
+  it("chưa biết đường duyệt thì nút xác nhận mờ; hỏi hỏng thì vẫn bấm được", async () => {
+    let hong: (e: Error) => void = () => {};
+    goi.authed.mockReturnValue(new Promise((_r, rej) => { hong = rej; }));
+    goi.khoXuat.mockResolvedValue({ san_xuat: [{ id: 1, ten: "Kho thành phẩm" }], thuong_mai: [], nhan_gui: "submit" });
+    goi.donLayDuoc.mockResolvedValue({ items: [don(1, 7, "Đồng Tiến")], total: 1, trang: 1 });
+    render(<NganLapPhieu id={null} donId={1} onDong={onDong} onXong={onXong} />);
+    await screen.findByRole("textbox", { name: "Số lượng Hộp chung của DH-1" });
+    const nut = screen.getByRole("button", { name: "Đang tải…" });
+    expect(nut).toBeDisabled();
+    await vi.waitFor(() => expect(goi.authed).toHaveBeenCalled());
+    await act(async () => hong(new Error("mất mạng")));
+    expect(screen.getByRole("button", { name: "Gửi duyệt" })).toBeEnabled();
+  });
+
+  it("chưa đọc xong kho xuất thì chưa cho xác nhận", async () => {
+    goi.khoXuat.mockReturnValue(new Promise(() => {}));
+    mo();
+    await layHaiDon();
+    expect(screen.queryByRole("button", { name: "Xác nhận" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Đang tải…" })).toBeDisabled();
+  });
 
   it("không có Xem tiền thì không có cột tiền, không có tổng", async () => {
     quyen.tien = false;
