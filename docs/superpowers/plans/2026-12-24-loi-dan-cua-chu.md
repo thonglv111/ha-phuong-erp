@@ -89,7 +89,7 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
   cùng duyệt, hay một duyệt một từ chối, thì một người được, người kia nhận câu báo ai đã quyết; nhận việc, lập đơn từ một báo giá, xác nhận
   phiếu giao cũng vậy; hai khách cùng lấy 5 trên tồn 7 chỉ một phiếu qua. Migration từ DB trắng chạy đủ, lượt hai không làm gì. LỖI THẬT: hai thủ kho
   cùng ghi sổ hai phiếu xuất trên một lô còn 10, mỗi phiếu 5, có vòng sổ còn 5 thay vì 0 (có từ trước đợt này). K đã sửa: khóa lô rồi đọc lại
-  số mới. Thử lại trên Postgres: mười vòng đều đúng, người sau chờ rồi trừ từ số mới, thiếu thì báo không đủ. Còn chờ commit và gộp sang Hà Phương.
+  số mới. Thử lại trên Postgres: mười vòng đều đúng, người sau chờ rồi trừ từ số mới, thiếu thì báo không đủ. Đã commit `1701a44b`, còn gộp sang Hà Phương.
 - Tin chuông hiện ngay trên màn thật, không phải tải lại trang.
 - Dữ liệu giả `frontend/src/pages/quy-trinh-duyet/__thu__/` và cờ `VITE_DUYET_THU`: đã gỡ, rà lại 26/12 không còn.
 - Các gói D, E, F: mỗi loại chứng từ tự viết `doc_dong` không khóa, `khoa_nhieu` và `doc_nhieu` đọc theo lô, khai `trang_thai()` để tab Trạng thái không trống.
