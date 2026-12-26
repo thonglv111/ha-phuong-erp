@@ -13,7 +13,7 @@ import type { NavigateFn } from "../../../components/AppShell";
 import { Button } from "../../../components/Button";
 import { ChonNgay } from "../../../components/ChonNgay";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
-import { DaiGuiDuyet, useXemTruoc } from "../../../components/duyet/DaiGuiDuyet";
+import { DaiGuiDuyet, useXemTruocCho } from "../../../components/duyet/DaiGuiDuyet";
 import { chuNutGui } from "../../../components/duyet/duongDi";
 import { soVN } from "../../../components/LuoiDs";
 import { OGoDinhDang } from "../../../components/OGoDinhDang";
@@ -106,6 +106,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
   const [thuongMai, setThuongMai] = useState(false);
   const [dong, setDong] = useState<DongLap[]>([]);
   const [kho, setKho] = useState<KhoXuat | null>(null);
+  const [khoLoi, setKhoLoi] = useState(false);
   const [daLuu, setDaLuu] = useState<{ id: number; ban: number; ma: string } | null>(null);
   const [doi, setDoi] = useState(false);
   /** Dòng "Giao phần có" đã bỏ khỏi phiếu, giữ để lấy lại được. */
@@ -134,7 +135,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
 
   const tai = useCallback(async () => {
     if (!token) return;
-    phieuGiaoHangApi.khoXuat(token).then(setKho).catch(() => undefined);
+    phieuGiaoHangApi.khoXuat(token).then(setKho).catch(() => setKhoLoi(true));
     if (id == null) return;
     setDangTai(true);
     setLoiTai(null);
@@ -351,11 +352,13 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
     : [];
   const tong = dong.reduce((t, d) => t + soCua(d) * (d.don_gia ?? 0), 0);
   // Loại đang bật duyệt thì hỏi trước phiếu này sẽ qua ai. Người không xem tiền thì không gửi tạm tính.
-  const xemTruoc = useXemTruoc(token ?? "", "phieu_giao_hang", {
+  const { xemTruoc, dangCho } = useXemTruocCho(token ?? "", "phieu_giao_hang", {
     id: daLuu?.id,
     giaTri: { so_don: donTrenPhieu.length, ...(coTien ? { tong: Math.round(tong) } : {}) },
     bat: kho?.nhan_gui === "submit" && coDong,
   });
+  // Chưa biết kho bắt duyệt hay không, hoặc đang hỏi đường duyệt: nút mờ, chưa hứa "Xác nhận" hay "Gửi".
+  const choDuong = (!kho && !khoLoi) || dangCho;
   const chuGui = xemTruoc ? chuNutGui(xemTruoc).nhan : kho?.nhan_gui === "submit" ? "Gửi duyệt" : "Xác nhận";
   const tenKho = thuongMai
     ? kho?.thuong_mai.find((k) => k.id === tt.kho_id)?.ten
@@ -613,9 +616,9 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
               Lưu nháp <kbd className="pgh-kbd">Ctrl S</kbd>
             </button>
             <Button variant="accent" onClick={() => void gui(true)}
-              disabled={!xacNhanDuoc || dangGui || !!xemTruoc?.blocked}>
+              disabled={!xacNhanDuoc || choDuong || dangGui || !!xemTruoc?.blocked}>
               {/* Màn hẹp: tên người duyệt làm nút tràn khỏi chân ngăn. */}
-              {dienThoai && chuGui.startsWith("Gửi ") ? "Gửi duyệt" : chuGui}
+              {choDuong ? "Đang tải…" : dienThoai && chuGui.startsWith("Gửi ") ? "Gửi duyệt" : chuGui}
             </Button>
           </>
         )}

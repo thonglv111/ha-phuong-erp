@@ -336,6 +336,18 @@ def _dm_full() -> dict:
     )
 
 
+# Vai mẫu cho phân hệ chỉ-bật-khi-khai (In Hà Phương, 26/12/2026). Khai thẳng trong `ROLES`: phân hệ tắt thì
+# `seed_roles` bỏ qua các khoá này (`module_bi_tat`), nên bản không bật y nguyên.
+def _xuong_ghi() -> dict:
+    """Sản xuất tại xưởng: Xem, Điều hành, Ghi sản lượng. Có Điều hành vì chỉ ghi được cho việc đã Bắt đầu."""
+    return dict(can_read=True, can_update=True, can_record_output=True, scope=SCOPE_ALL)
+
+
+def _hang_tm_chon() -> dict:
+    """Chọn hàng thương mại khi lập đơn, thấy giá (ô "Chọn hàng thương mại, thấy giá bán")."""
+    return dict(can_read=True, can_view_cost=True, scope=SCOPE_ALL)
+
+
 def _rcu(scope: str) -> dict:
     return dict(can_read=True, can_create=True, can_update=True, can_delete=False, scope=scope)
 
@@ -585,6 +597,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "nghi_phep": _leave_self(),
             "tang_ca": _ot_self(),
             "cham_cong": _cham_cong_self(),
+            "san_xuat_xuong": _read(SCOPE_ALL),
         },
     ),
     # Tổ trưởng SX. Thao tác ở Bàn tổ KHÔNG còn nằm ở đây: nó do dòng quyền theo tổ `to_sx_<id>` quyết
@@ -629,6 +642,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             # (26/12/2026) + ô duyệt phiếu của tổ. KHÔNG cấp `can_view_timesheet` — bảng công
             # cả tổ là việc của HCNS, tổ trưởng chỉ duyệt phiếu.
             "cham_cong": {**_cham_cong_self(SCOPE_DEPARTMENT), "can_approve_late_early": True},
+            "san_xuat_xuong": _xuong_ghi(),
         },
     ),
     # Thợ sửa chữa (12/08/2026): vai DUY NHẤT thao tác module Kỹ thuật máy — ghi nhận máy hỏng, ghi
@@ -663,7 +677,8 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
          # nhận / đóng phiếu sửa chữa vẫn là việc của tổ kỹ thuật.
          "ky_thuat_may": {**_read(SCOPE_ALL), "can_request": True},
          "nghi_phep": _leave_self(), "tang_ca": _ot_self(), "di_muon": _el_self(),
-         "cham_cong": _cham_cong_self()},
+         "cham_cong": _cham_cong_self(),
+         "san_xuat_xuong": _xuong_ghi()},
     ),
     # QC: xem mọi tổ (scope all) để soi công đoạn bất kỳ; làm KCS (Xem + Thao tác, không Đóng lệnh
     # thiếu — ô đó để trưởng KCS / quản lý bật riêng).
@@ -701,6 +716,10 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "theo_doi_san_xuat": _read(SCOPE_DEPARTMENT),
             "giao_hang": {**_read(SCOPE_DEPARTMENT), "can_create": True, "can_cancel": True},
             "nghi_phep": _leave_self(),
+            # Thương mại: cùng mức với báo giá, đơn sản xuất ở trên.
+            "bao_gia_thuong_mai": _full(SCOPE_DEPARTMENT),
+            "don_ban_thuong_mai": {**_full(SCOPE_DEPARTMENT), "can_request": False},
+            "hang_thuong_mai": _hang_tm_chon(),
         },
     ),
     # Giám đốc Kinh doanh: toàn quyền KD scope Tất cả + DUYỆT "báo giá / đơn ĐẶC THÙ" (BG-2 + A2)
@@ -755,6 +774,10 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             # phạm vi "Của tôi". Không lên kế hoạch, không phân công tài xế, không huỷ chuyến.
             "giao_hang": {**_read(SCOPE_OWN), "can_create": True},
             "nghi_phep": _leave_self(),
+            # Thương mại: cùng mức với báo giá, đơn sản xuất ở trên.
+            "bao_gia_thuong_mai": _full(SCOPE_OWN),
+            "don_ban_thuong_mai": _rcu(SCOPE_OWN),
+            "hang_thuong_mai": _hang_tm_chon(),
         },
     ),
     # Trợ lý kinh doanh: lập Phiếu giao hàng cho đơn đã chốt của mọi sale, ghi khách trả hàng.
@@ -770,6 +793,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "theo_doi_san_xuat": _read(SCOPE_ALL),
             "phieu_giao_hang": {**_rcu(SCOPE_ALL), "can_view_cost": True, "can_handover": True},
             "nghi_phep": _leave_self(),
+            "don_ban_thuong_mai": _read(SCOPE_ALL),
         },
     ),
     # === Vai trò tiếp cận Kho (BRD Module Kho §1.4/§1.5 · spec-kho-de-nghi §9.2) ==========
@@ -951,6 +975,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "ky_thuat_may": _read(SCOPE_ALL),
             "phieu_bao_tri": _read(SCOPE_ALL),
             "yeu_cau_mua_hang": _ycmh_lap(SCOPE_DEPARTMENT),
+            "san_xuat_xuong": _read(SCOPE_ALL),
         },
     ),
     # Nhân viên mua hàng: đề nghị NHẬP khi tồn chạm ngưỡng (nguồn của phiếu nhập mua NCC).

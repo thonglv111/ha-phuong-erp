@@ -210,3 +210,9 @@ textarea.pgh-o { resize: vertical; }
 .pgh-lap .pgh-bang-lap td .pgh-o--so { width: 76px; }
 .pgh-lap .pgh-bang-lap td .pgh-ton { width: 100px; }
 .pgh-lap .pgh-bang-lap td:first-child { min-width: 120px; }
+/* Phiếu có dòng ở hai kho thì thêm cột Kho: thu các cột cố định để tên mặt hàng không bị bóp. */
+.pgh-so .pgh-c-don { width: 104px; }
+.pgh-so .pgh-c-lo { width: 124px; }
+.pgh-so .pgh-c-ngay { width: 100px; }
+.pgh-so .pgh-c-sl { width: 68px; }
+.pgh-so .pgh-c-dvt { width: 48px; }

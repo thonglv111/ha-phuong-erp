@@ -283,7 +283,7 @@ export function NganPhieu({
                               : r.phieu_ma}
                           </td>
                           <td>{ngayVN(r.ngay)}</td>
-                          {nhieuKho && <td>{r.kho_ten}</td>}
+                          {nhieuKho && <td className="pgh-ten">{r.kho_ten}</td>}
                           <td className="pgh-ten">{r.ma_lo}</td>
                           <td className="n">{r.loai === "NHAP" ? soVN(r.so_luong) : null}</td>
                           <td className="n">{r.loai === "XUAT" ? soVN(r.so_luong) : null}</td>
