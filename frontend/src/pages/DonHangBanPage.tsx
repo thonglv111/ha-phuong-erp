@@ -190,8 +190,10 @@ export function DonHangBanPage({ navigate, openOrderId, navSeq, eventTick, loai,
   const coCachGiao = !tat("giao_hang_hp");
   // Người liên hệ của đơn + tìm theo tên / số điện thoại (chỉ In Hà Phương, cờ `loc_theo_lien_he`).
   const coLienHe = !tat("loc_theo_lien_he");
-  const cotDs = COT_DH.filter((c) => ((c.key !== "cach_giao" && c.key !== "nguoi_giao") || coCachGiao)
+  const cotLoc = COT_DH.filter((c) => ((c.key !== "cach_giao" && c.key !== "nguoi_giao") || coCachGiao)
     && (c.key !== "lien_he" || coLienHe));
+  // Đơn thương mại: chia lại độ rộng để ngày, tiền, cọc và cách giao hiện trọn.
+  const cotDs = loaiMan === "thuong_mai" ? cotLoc.map((c) => ({ ...c, w: W_TM[c.key] ?? c.w })) : cotLoc;
   // Thu cọc = lập phiếu thu ⇒ hỏi Phiếu thu → Tạo (13/10/2026, trước đó là ô riêng của Đơn hàng bán).
   const canRecordDeposit = can("phieu_thu", "create");
 
@@ -208,7 +210,9 @@ export function DonHangBanPage({ navigate, openOrderId, navSeq, eventTick, loai,
   // Bản giao hàng kiểu Hà Phương có thêm Cách giao + Người giao: ẩn sẵn PO khách để bảng vừa màn 1600px
   // (chỉ áp cho người chưa tự chỉnh cột lần nào; bật lại ở nút Cột).
   const khoaMan = loaiMan === "thuong_mai" ? "don-hang-thuong-mai" : "don-hang-ban";
-  const anSan = [...(coCachGiao ? ["po"] : []), ...(coLienHe ? ["lien_he"] : [])];
+  // Đơn thương mại không có ngày hẹn và không xuống xưởng nên Hẹn giao, Giao khách luôn trống: ẩn sẵn.
+  const anSan = [...(coCachGiao ? ["po"] : []), ...(coLienHe ? ["lien_he"] : []),
+    ...(loaiMan === "thuong_mai" ? ["hen", "giao"] : [])];
   const luoi = useCauHinhLuoi(khoaMan, anSan.length ? anSan : undefined);
   const viec = useViecTrenPhieu(token, khoaMan, viecId);
   const [loading, setLoading] = useState(false);
@@ -504,6 +508,11 @@ const COT_DH: (CotLuoi & { w?: number; n?: boolean; sx?: string })[] = [
   { key: "nguoi_giao", label: "Người giao", w: 115 },
   { key: "nv", label: "Phụ trách", w: 75 },
 ];
+
+/** Độ rộng riêng của danh sách Đơn hàng thương mại, vừa khung ở màn 1440 (≈1145px). */
+const W_TM: Record<string, number> = {
+  ma: 75, ngay: 105, khach: 133, hang: 133, gia: 124, tt: 95, coc: 150, cach_giao: 135, nguoi_giao: 105, nv: 85,
+};
 
 // Chấm màu hàng lọc nhanh = sắc chip trạng thái trên dòng.
 const MAU_TAB: Record<string, MauTT | undefined> = {
