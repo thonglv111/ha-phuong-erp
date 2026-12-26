@@ -498,7 +498,7 @@ export function FormDonThuongMai({ order, onClose, onSaved }: {
 }
 
 const NHAN_LUOT: Record<string, [string, MauTT]> = {
-  cho_xuat: ["Chờ kho xuất", "cam"], da_xuat: ["Đã xuất", "la"], huy: ["Đã huỷ", "slate"],
+  cho_xuat: ["Chờ kho xuất", "cam"], da_xuat: ["Đã xuất", "la"], huy: ["Đã hủy", "slate"],
 };
 
 /** Lượt xuất + phần còn xuất được của đơn thương mại; nạp lại khi `tick` đổi (SSE đơn bán / kho). */
@@ -600,7 +600,7 @@ export function TheXuatHang({ order, canUpdate, xh, tick, navigate }: {
         </div>
       )}
       {cg.loi && <div className="banner banner--error" role="alert">{cg.loi}</div>}
-      <ChanKhung chu={!daChot ? "Đơn đã huỷ." : conTong > 0 ? `Còn ${soVN(conTong)} chưa xuất.`
+      <ChanKhung chu={!daChot ? "Đơn đã hủy." : conTong > 0 ? `Còn ${soVN(conTong)} chưa xuất.`
         : xh.xong ? "Đã xuất hết hàng của đơn." : "Đã gửi kho hết, chờ kho xuất."}>
         {daChot && conTong > 0 && (coPhieu ? (
           navigate && can("phieu_giao_hang", "create") && (
