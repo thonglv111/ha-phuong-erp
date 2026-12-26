@@ -81,11 +81,16 @@ export function chuHang(v: TheViec): { ten: string; sl: string; da: string; con:
     const chu = v.step === "lap_phieu_chi" ? "Còn chi" : s.depositOnly ? "Còn thu cọc" : "Còn thu";
     return { ten, sl: s.amount ? `${chu} ${money(s.amount)}` : "", da: "", con: "" };
   }
+  return { ten, ...chuSo(s) };
+}
+
+/** Số lượng của việc, cho dòng ở bảng và đầu ngăn: đã làm (kèm còn lại), chưa làm gì thì số phải làm. */
+export function chuSo(s: { left: number | null; done?: number | null; uom: string | null }) {
   const coSo = s.left !== null && !!s.uom && s.uom !== "dòng";
   if (coSo && (s.done ?? 0) > 0) {
-    return { ten, sl: "", da: `Đã làm ${soVN(s.done)} ${s.uom}`, con: s.left ? `Còn ${soVN(s.left)} ${s.uom}` : "" };
+    return { sl: "", da: `Đã làm ${soVN(s.done)} ${s.uom}`, con: s.left ? `Còn ${soVN(s.left)} ${s.uom}` : "" };
   }
-  return { ten, sl: coSo ? `${soVN(s.left)} ${s.uom}` : "", da: "", con: "" };
+  return { sl: coSo && s.left ? `${soVN(s.left)} ${s.uom}` : "", da: "", con: "" };
 }
 
 /** "Mở" ở bảng Đã xong: chứng từ đã lập từ việc này; không mở thẳng được thì màn của khâu. */

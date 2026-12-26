@@ -11,7 +11,7 @@ import { viecDuocGiaoApi, type CachNhanViec, type DuongViec, type ViecDuocGiao }
 import { nhacHopThu, SU_KIEN_HOP_THU } from "../../lib/demHopThu";
 import { phatToast } from "../../lib/toastNoi";
 import { luc } from "../../pages/cong-viec/chu";
-import { chuNut, chuThieuQuyen } from "../../pages/cong-viec/viecChu";
+import { chuNut, chuSo, chuThieuQuyen } from "../../pages/cong-viec/viecChu";
 import { money } from "../../utils/format";
 import type { NavParams } from "../AppShell";
 import { ConfirmDialog } from "../ConfirmDialog";
@@ -198,6 +198,7 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
   const han = (v.status === "queued" || v.status === "assigned") && v.dueAt ? v.dueAt : null;
   const hanChu = han && !v.overdue ? <span>Hạn {luc(han)}</span> : null;
   const hangKhac = v.summary.goodsCount - 1;
+  const so = chuSo(v.summary);
 
   return khung(
     <>
@@ -212,9 +213,7 @@ export function NganViecGiao({ token, viecId, toiId, onDong, onMo }: {
             <p className="nv-mu">
               <span>{v.summary.goods[0]}</span>
               {hangKhac > 0 && <span>và {hangKhac} món nữa</span>}
-              {hangKhac <= 0 && v.summary.left !== null && v.summary.uom && v.summary.uom !== "dòng" && (
-                <span>{v.summary.left.toLocaleString("vi-VN")} {v.summary.uom}</span>
-              )}
+              {hangKhac <= 0 && [so.sl, so.da, so.con].filter(Boolean).map((chu) => <span key={chu}>{chu}</span>)}
             </p>
           )}
         </div>

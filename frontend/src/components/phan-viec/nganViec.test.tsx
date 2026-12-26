@@ -101,3 +101,9 @@ it.each(MUOI_KHAU)("khâu %s (%s): nút làm ghi %s", async (step, title, chu, s
   const nut = await screen.findByRole("button", { name: chu });
   expect(nut.className).toContain("btn--accent");
 });
+
+it("việc đã xong: đầu ngăn ghi số đã làm, không ghi số còn lại bằng không", async () => {
+  dung({ status: "done", summary: { ...item.summary, goods: ["Hộp bánh"], goodsCount: 1, left: 0, done: 50, uom: "hop" } }, {});
+  expect(await screen.findByText("Đã làm 50 hop")).toBeTruthy();
+  expect(screen.queryByText("0 hop")).toBeNull();
+});
