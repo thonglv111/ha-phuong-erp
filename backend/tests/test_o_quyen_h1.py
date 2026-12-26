@@ -138,3 +138,17 @@ def test_migration_0548_tung_vai(client):
             assert _o(db, chi_xem)["thu_mua"] == (True, False, "all")
             assert _o(db, yeu_cau) == {**_o(db, yeu_cau), "yeu_cau_mua_hang": (True, True, "own")}
             assert "thu_mua" not in _o(db, yeu_cau)
+
+
+def test_don_bi_tu_choi_roi_huy_van_biet_la_tu_choi(client, quan_tri):
+    """Ngăn đơn đã hủy phải ghi đúng "Từ chối bởi" hay "Trả lại bởi": cờ giữ cả sau khi hủy."""
+    from app.models.duyet import DuyetLuot
+
+    uid = tao_nguoi("h1_lap", NGUOI["h1_lap"])
+    pid = _don(client, quan_tri, trang_thai="cancelled", nguoi_lap=uid)
+    h = dang_nhap(client, "h1_lap")
+    assert client.get(f"/api/purchase-requests/{pid}", headers=h).json()["bi_tu_choi"] is False
+    with SessionLocal() as db:
+        db.add(DuyetLuot(loai="don_mua_hang", ban_ghi_id=pid, trang_thai="rejected", nguoi_gui_id=uid, vong=1, anh_chup={}))
+        db.commit()
+    assert client.get(f"/api/purchase-requests/{pid}", headers=h).json()["bi_tu_choi"] is True

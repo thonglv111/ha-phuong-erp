@@ -38,7 +38,7 @@ export function ConfirmDialog({
   icon,
   message,
   confirmLabel = "Xác nhận",
-  cancelLabel = "Hủy",
+  cancelLabel,
   danger = false,
   wide = false,
   tieuDeNhe = false,
@@ -83,6 +83,9 @@ export function ConfirmDialog({
 
   if (!open) return null;
 
+  // Nút xác nhận đã là "Hủy …" thì nút kia không được ghi "Hủy" nữa: hai nút cùng chữ rất dễ bấm nhầm.
+  const nhanThoi = cancelLabel ?? (/^(Hủy|Huỷ)/.test(confirmLabel.normalize("NFC")) ? "Đóng" : "Hủy");
+
   const counting = remaining > 0;
   const isConfirmDisabled = confirmDisabled || counting;
   const shownLabel = counting ? `${confirmLabel} (${remaining}s)` : confirmLabel;
@@ -123,7 +126,7 @@ export function ConfirmDialog({
         </div>
         <div className="cdlg__foot">
           <button type="button" className="btn btn--ghost" onClick={onCancel} disabled={busy}>
-            {cancelLabel}
+            {nhanThoi}
           </button>
           {hideConfirm ? null : danger ? (
             <button

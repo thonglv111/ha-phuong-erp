@@ -30,7 +30,7 @@ import { NganPhai } from "../../ke-toan/shared/NganPhai";
 import { tenDonVi } from "../../tenDonVi";
 import { lineTotal } from "../phieu-mua-hang/shared/helpers";
 import { OMuaCho, khoaMuaCho } from "../mua-cho/OMuaCho";
-import { ChipTT, TT_DON, TT_KHO, TT_TIEN, nhanHangDon } from "../trang-thai-mua";
+import { ChipTT, TT_DON, TT_KHO, TT_TIEN, nhanHangDon, coNguoiDuyet, lanTraTruocKhiHuy } from "../trang-thai-mua";
 import { Icon } from "../../../components/Icons";
 import { hanGanNhat } from "./BangDonMua";
 import { moTaHanTra } from "./hanTra";
@@ -218,9 +218,13 @@ export function NganDonMua({
         phuDe={
           <div style={{ display: "block", width: "100%" }}>
             {nd && <div className="mh-mo" style={{ marginBottom: 8 }}>{nd}</div>}
-            {huy && row.reject_reason && !daNoiTra && (
+            {huy && row.reject_reason && (row.status === "cancelled" || !daNoiTra) && (
               <div className="mh-canh" style={{ marginBottom: 12 }}>
-                <span className="mh-canh__nhan">{row.status === "cancelled" ? "Lý do hủy" : row.bi_tu_choi ? "Lý do từ chối" : "Lý do trả lại"}</span>
+                <span className="mh-canh__nhan">
+                  {row.status === "cancelled"
+                    ? moc?.actor_name ? `${moc.actor_name} hủy đơn` : "Lý do hủy"
+                    : row.bi_tu_choi ? "Lý do từ chối" : "Lý do trả lại"}
+                </span>
                 <span>{row.reject_reason}</span>
               </div>
             )}
@@ -253,7 +257,7 @@ export function NganDonMua({
           credit?.vuot_han_muc || canhBao || tiepTheo || coQuyTrinh || viecLam ? (
             <div className="mh-dai-duyet">
               {viecLam?.dau}
-              {coQuyTrinh && <><DaiTraLai duong={duyet.duong} dong={row.lines.map((l) => ({ id: String(l.id), ten: l.item_name }))} />
+              {coQuyTrinh && row.status !== "cancelled" && <><DaiTraLai duong={duyet.duong} dong={row.lines.map((l) => ({ id: String(l.id), ten: l.item_name }))} />
                 <DaiDaSua duong={duyet.duong} /></>}
               {tiepTheo}
               {/* Vượt hạn mức nợ NCC: chỉ nhắc, không chặn. Đặt ở đây để ngăn Mua hàng lẫn Kế toán
@@ -409,6 +413,7 @@ function CotPhai({
   const han = hanGanNhat(row);
   const hanTra = moTaHanTra(row.supplier_credit_days, row.supplier_debt_cutoff_day);
   const henGiao = ["approved", "purchased", "partially_received"].includes(row.status);
+  const traRoiHuy = lanTraTruocKhiHuy(row);
   return (
     <aside className="mh-ngan__phai" aria-label="Tiền, điều khoản và người">
       <div className="mh-sb">
@@ -463,7 +468,7 @@ function CotPhai({
                 <span className="mh-mo3">Không cọc</span>
               )}
               {row.status === "pending_approval" && row.deposit_expected > 0 && <small className="mh-r__phu">chờ người duyệt đồng ý</small>}
-              {row.approved_at && !["draft", "pending_approval", "rejected"].includes(row.status) && (
+              {row.approved_at && !["draft", "pending_approval", "rejected"].includes(row.status) && !lanTraTruocKhiHuy(row) && (
                 <span
                   className="mh-khoa-coc"
                   title={`Chốt khi duyệt${row.approved_by_name ? `: ${row.approved_by_name}` : ""} lúc ${fmtDateTimePhut(row.approved_at)}. Không đổi được nữa.`}
@@ -527,13 +532,25 @@ function CotPhai({
               <span>Gửi duyệt</span>
               <span>{row.submitted_at ? fmtDateTimePhut(row.submitted_at) : <span className="mh-mo3">Chưa gửi</span>}</span>
             </div>
-            {/* Bị trả lại thì người quyết đã nằm ở dòng "Trả lại bởi". */}
-            {row.approved_by_name && row.status !== "rejected" && (
+            {/* Bị trả lại, từ chối thì người quyết nằm ở dòng "Trả lại bởi", "Từ chối bởi". */}
+            {coNguoiDuyet(row) && (
               <>
                 <div className="mh-r"><span>NV duyệt</span><span>{row.approved_by_name}</span></div>
                 {row.approved_at && <div className="mh-r"><span>Duyệt lúc</span><span>{fmtDateTimePhut(row.approved_at)}</span></div>}
               </>
             )}
+          </>
+        )}
+        {traRoiHuy && (
+          <>
+            <div className="mh-r">
+              <span>{row.bi_tu_choi ? "Từ chối bởi" : "Trả lại bởi"}</span>
+              <span>{traRoiHuy.actor_name || <span className="mh-mo3">Không rõ</span>}</span>
+            </div>
+            <div className="mh-r">
+              <span>{row.bi_tu_choi ? "Từ chối lúc" : "Trả lại lúc"}</span>
+              <span>{fmtDateTimePhut(traRoiHuy.created_at)}</span>
+            </div>
           </>
         )}
         {huy && moc && (

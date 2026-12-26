@@ -131,3 +131,18 @@ export function NacTienDo({ n }: { n: number }) {
     </span>
   );
 }
+
+/** Lần đơn bị trả lại hay từ chối rồi mới hủy, nếu đó là lần quyết gần nhất. Lúc ấy `approved_by_*` là
+ *  người trả lại chứ không phải người duyệt. */
+export function lanTraTruocKhiHuy(row: Pick<PurchaseRequestRow, "status" | "activity_history">) {
+  if (row.status !== "cancelled") return undefined;
+  const quyet = (row.activity_history ?? [])
+    .filter((a) => a.event_type === "status" && ["approved", "rejected", "pending_approval"].includes(a.to_status ?? ""))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at) || Number(b.id) - Number(a.id))[0];
+  return quyet?.to_status === "rejected" ? quyet : undefined;
+}
+
+/** Đơn có người duyệt thật để ghi (không phải người trả lại, từ chối). */
+export function coNguoiDuyet(row: Pick<PurchaseRequestRow, "status" | "activity_history" | "approved_by_name">) {
+  return !!row.approved_by_name && row.status !== "rejected" && !lanTraTruocKhiHuy(row);
+}
