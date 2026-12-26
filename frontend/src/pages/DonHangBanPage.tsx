@@ -1,7 +1,7 @@
 // Đơn hàng bán — redesign-don-hang-ban.md (P1: list + chi tiết + sửa thông tin đặt-hàng).
 // Cọc/chốt/hủy = P2–P5. Icon dùng bộ Icon nhà (không emoji).
 // Màn này KHÔNG tạo đơn: đơn sinh từ màn Báo giá khi khách chốt. Luồng duyệt đơn đặc thù đã gỡ.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Plus } from "lucide-react";
 import { OGoDinhDang } from "../components/OGoDinhDang";
 
@@ -32,10 +32,12 @@ import {
   type OrderStatsOut,
   type LoaiDon,
 } from "../api/client";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PhieuXuatBanHangPrint } from "./giao-hang/phieu-giao-hang";
+import { NganPhai } from "./ke-toan/shared/NganPhai";
+import "./ke-toan/ke-toan.css";
 import { DepositReceiptDialog } from "./ke-toan/phieu-thu/modals/DepositReceiptDialog";
 import { TraLaiTienKhachModal } from "./ke-toan/phieu-chi/modals/TraLaiTienKhachModal";
-import { batTatRongHet, docDoRong, ghiDoRong } from "./ke-toan/shared/doRongNgan";
 import { DaiViec, NutTraViec, useViecTrenPhieu } from "../components/phan-viec/DaiViec";
 import { donCuaViec } from "../components/phan-viec/donCuaViec";
 import { nhacHopThu } from "../lib/demHopThu";
@@ -283,6 +285,12 @@ export function DonHangBanPage({ navigate, openOrderId, navSeq, eventTick, loai,
     setPage(1);
   }, [tab, q, nguoi, khoaLoc]);
 
+  const donKe = (buoc: number) => {
+    const i = rows.findIndex((o) => o.id === selected?.id);
+    const ke = i < 0 ? undefined : rows[i + buoc];
+    return ke && (() => openDetail(ke.id, ke));
+  };
+
   const coLoc = !!q.trim() || khoaLoc !== "{}" || nguoi != null || tab !== "all";
 
   // `trangThai` biết từ dòng danh sách: đơn nháp không có tiến độ nên khỏi bắn trước. Mở qua liên
@@ -480,6 +488,8 @@ export function DonHangBanPage({ navigate, openOrderId, navSeq, eventTick, loai,
           chanPhieu={viecTrongNgan ? nutTra : null}
           navigate={navigate}
           eventTick={eventTick}
+          len={donKe(-1)}
+          xuong={donKe(1)}
         />
       )}
     </main>
@@ -655,45 +665,13 @@ function ODon({ cot, o, mocNgay, cg }: { cot: string; o: OrderRow; mocNgay: "tao
   }
 }
 
-// --- Drawer chi tiết ----------------------------------------------------------
-/** Thanh kéo mép trái của ngăn đơn — dùng CHUNG độ rộng `--kt-ngan-w` với mọi ngăn mở từ bên phải
- *  (mặc định 1180px, nhớ trong localStorage): kéo ngăn này thì ngăn Kế toán cũng theo và ngược lại.
- *  Bấm đúp bật/tắt rộng hết. (06/10/2026 — trước đó ngăn đơn cố định 50vw.) */
-function ThanhKeoNgan() {
-  const dangKeo = useRef(false);
-  const [keo, setKeo] = useState(false);
-  useLayoutEffect(() => {
-    const dat = () => document.documentElement.style.setProperty("--kt-ngan-w", `${docDoRong()}px`);
-    dat();
-    window.addEventListener("resize", dat);
-    return () => window.removeEventListener("resize", dat);
-  }, []);
-  return (
-    <div
-      className={`dhb__drawer-keo${keo ? " is-keo" : ""}`}
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Kéo để đổi độ rộng"
-      title="Kéo để nới rộng. Bấm đúp để mở rộng hết."
-      onPointerDown={(e) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        dangKeo.current = true;
-        setKeo(true);
-        try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* jsdom */ }
-      }}
-      onPointerMove={(e) => { if (dangKeo.current) ghiDoRong(window.innerWidth - e.clientX); }}
-      onPointerUp={() => { dangKeo.current = false; setKeo(false); }}
-      onPointerCancel={() => { dangKeo.current = false; setKeo(false); }}
-      onDoubleClick={() => batTatRongHet()}
-    />
-  );
-}
-
-function OrderDrawer({
+export function OrderDrawer({
   order, canUpdate, canRecordDeposit, onClose, onSaved, navigate,
-  eventTick, onSuaHangTM, dauPhieu, chanPhieu,
+  eventTick, onSuaHangTM, dauPhieu, chanPhieu, len, xuong,
 }: {
+  /** Mở đơn đứng trước / sau trên lưới (nút ↑ ↓ của vỏ ngăn). */
+  len?: () => void;
+  xuong?: () => void;
   order: OrderDetail;
   /** Dải việc và nút trả lại khi đơn mở từ một việc được giao. */
   dauPhieu?: React.ReactNode;
@@ -891,54 +869,66 @@ function OrderDrawer({
   const phieuCuoi = order.deposits.length > 0
     ? order.deposits.reduce((a, d) => (d.created_at > a.created_at ? d : a))
     : null;
+  // Hộp đang mở giữ phím Esc: chưa gõ gì thì đóng hộp, đã gõ thì hỏi. Bắt ở pha capture để vỏ ngăn bỏ qua.
+  const [daGo, setDaGo] = useState(false);
+  const [hoiBo, setHoiBo] = useState(false);
+  const dongHop = () => {
+    setEditing(false);
+    setCancelling(false);
+    setTraCoc(false);
+    setInYc(null);
+    setDaGo(false);
+    setHoiBo(false);
+  };
+  useEffect(() => {
+    if (!(editing || cancelling || traCoc || inYc != null)) {
+      setDaGo(false);
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".cdlg-overlay")) return;
+      e.preventDefault();
+      if (daGo) setHoiBo(true);
+      else dongHop();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  });
   const moBaoGia = () => navigate?.(laTM ? "bao-gia-thuong-mai" : "bao-gia", { openQuoteId: order.quotation_id });
 
   return (
-    <div
-      onClick={onClose}
-      className="dhb__drawer-overlay"
-    >
-      <aside
-        onClick={(e) => e.stopPropagation()}
-        className="dhb__drawer-content"
-      >
-        <ThanhKeoNgan />
-        <header className="dhb__drawer-header">
-          <div className="dhb__drawer-headmain">
-            <div className="dhb__drawer-headtop">
-              <h2 className="dhb__drawer-title">{order.order_no}</h2>
-              <StatusBadge status={order.status} />
-              <RowFlags o={order} />
-            </div>
-            <div className="dhb__drawer-cust">
-              <span className="dhb__drawer-khach">{order.customer_name ?? "—"}</span>
-              {order.sale_name && <span>{order.sale_name} phụ trách</span>}
-            </div>
-          </div>
+    <>
+      <NganPhai
+        duongDan="Đơn hàng bán"
+        tieuDe={order.order_no}
+        the={<><StatusBadge status={order.status} /><RowFlags o={order} /></>}
+        hanhDong={<>
           {isDraft && canUpdate && (
             <button className="btn btn--secondary" style={{ height: 32 }} onClick={() => (laTM && onSuaHangTM ? onSuaHangTM(order) : setEditing(true))}>Sửa</button>
           )}
           {canCancel && (
             <button className="btn btn--secondary" style={{ height: 32 }} onClick={() => setCancelling(true)}>Hủy đơn</button>
           )}
-          <button className="btn btn--ghost" style={{ height: 32 }} onClick={onClose} aria-label="Đóng"><Icon name="x" size={16} /></button>
-        </header>
-
+        </>}
+        phuDe={<div className="dhb__drawer-cust">
+          <span className="dhb__drawer-khach">{order.customer_name ?? "—"}</span>
+          {order.sale_name && <span>{order.sale_name} phụ trách</span>}
+        </div>}
+        tabs={([
+          ["overview", "Tổng quan", null],
+          ["commercial", "Hàng hoá", order.lines.length],
+          ["files", "Tệp đính kèm", order.consent_attachments.length],
+          ["history", "Nhật ký", acts.length],
+        ] as const).map(([id, nhan, dem]) => ({ id, nhan, dem: dem ?? undefined }))}
+        tab={drawerTab}
+        onTab={(k) => setDrawerTab(k as typeof drawerTab)}
+        len={len}
+        xuong={xuong}
+        chan={chanPhieu || undefined}
+        onDong={onClose}
+        lop="dhb__ngan"
+      >
         {dauPhieu}
-
-        <div className="dhb__drawer-tabs" role="tablist">
-          {([
-            ["overview", "Tổng quan", null],
-            ["commercial", "Hàng hoá", order.lines.length],
-            ["files", "Tệp đính kèm", order.consent_attachments.length],
-            ["history", "Nhật ký", acts.length],
-          ] as const).map(([k, nhan, dem]) => (
-            <button key={k} role="tab" aria-selected={drawerTab === k} onClick={() => setDrawerTab(k)}
-              className={`dhb__drawer-tab ${drawerTab === k ? "is-active" : ""}`}>
-              {nhan}{dem != null && <span className="dhb__drawer-tab-dem">{dem}</span>}
-            </button>
-          ))}
-        </div>
 
         <div className="dhb__drawer-body">
           {drawerTab === "overview" && (
@@ -1402,6 +1392,9 @@ function OrderDrawer({
             </section>
           )}
         </div>
+      </NganPhai>
+      {/* Hộp thoại đứng ngoài vỏ ngăn: bấm trong hộp không tính là bấm vào ngăn. */}
+      <div onChange={() => setDaGo(true)}>
         {editing && laTM && (
           <FormDonThuongMai order={order} onClose={() => setEditing(false)}
             onSaved={(d) => { setEditing(false); onSaved(d); }} />
@@ -1434,9 +1427,10 @@ function OrderDrawer({
           />
         )}
         {inYc && <PhieuXuatBanHangPrint d={order} yc={inYc} onClose={() => setInYc(null)} />}
-        {chanPhieu}
-      </aside>
-    </div>
+      </div>
+      <ConfirmDialog open={hoiBo} title="Bỏ nội dung đang nhập?" message="Những gì đã gõ sẽ mất."
+        cancelLabel="Nhập tiếp" confirmLabel="Bỏ" danger onCancel={() => setHoiBo(false)} onConfirm={dongHop} />
+    </>
   );
 }
 
