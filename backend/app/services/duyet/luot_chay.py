@@ -396,7 +396,7 @@ def _dong_luot_chay(x: DuyetLuot, viec: list[DuyetViec], to_chuc: ToChuc, bat: d
         "id": str(x.id), "type": x.loai, "typeTitle": bat[x.loai].ten_cua(x.so), "recordId": str(x.ban_ghi_id), "number": x.so,
         "status": x.trang_thai, "submitter": nguoi(x.nguoi_gui_id), "submittedAt": iso(x.gui_luc),
         "endedAt": iso(x.ket_thuc_luc),
-        "active": [{**b, "people": [{
+        "active": [{**b, "members": [to_chuc.ten(u) for u in x.anh_chup["levels"][b["index"]]["members"]], "people": [{
             "id": str(v.nguoi_id), "name": to_chuc.ten(v.nguoi_id),
             "delegatedFrom": to_chuc.ten(v.uy_quyen_tu_id) if v.uy_quyen_tu_id else None,
         } for v in mo if v.buoc == b["index"]]} for b in _cho_buoc(x)],

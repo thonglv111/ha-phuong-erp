@@ -5,6 +5,7 @@ import { FileText, Search } from "lucide-react";
 
 import { duyetApi, type FlowRow, type RunCounts, type RunRow, type RunsPage, type RunView, type StuckCode } from "../../api/duyet";
 import { useAuth } from "../../auth/useAuth";
+import { tenBuocRieng } from "../../components/duyet/duongDi";
 import { EmptyState } from "../../components/EmptyState";
 import { ChonCot, useCauHinhLuoi, type CotLuoi } from "../../components/LuoiDs";
 import { PhanTrangDayDu } from "../../components/PhanTrangDayDu";
@@ -120,7 +121,8 @@ export function LuotChay({ suaDuoc, luot, onLuot, onMoLoai, onMo }: {
         <span className="qtd__hai-dong">
           {r.active.map((a) => (
             <span key={a.index} className="qtd__dang-o">
-              <span>{a.title}</span>
+              {/* Bước chưa đặt tên lưu tên là danh sách người: nhãn người bên dưới đã nói đủ. */}
+              {(!a.people.length || tenBuocRieng(a.title, a.members?.map((name) => ({ name })) ?? a.people)) && <span>{a.title}</span>}
               <span>{a.people.length ? a.people.map((p) => <span key={p.id} className="qtd__the">{p.name ?? "Người đã nghỉ"}</span>) : "Chưa có người"}</span>
             </span>
           ))}
