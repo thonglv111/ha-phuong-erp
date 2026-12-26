@@ -37,6 +37,9 @@ def test_vai_mau_theo_quyet_dinh(client, monkeypatch):
             p = vai[("Giao hàng", ten)]["phieu_giao_hang"]
             assert (p.can_read, p.can_view_cost, p.can_create, p.can_update, p.scope) == (
                 True, False, False, False, "all"), ten
+        # Không bước giao hàng nào cần doanh số khách hay báo cáo kinh doanh.
+        for man in ("khach_hang", "bao_cao_kinh_doanh"):
+            assert not _xem(vai[("Giao hàng", "Quản lý giao hàng")], man)[0], man
         gd = vai[("Kinh doanh", "Giám đốc Kinh doanh")]["phieu_giao_hang"]
         assert (gd.can_read, gd.can_view_cost, gd.can_update, gd.scope) == (True, False, False, "all")
 
@@ -50,11 +53,11 @@ def test_vai_mau_theo_quyet_dinh(client, monkeypatch):
 
         assert to, "bộ mẫu phải có tổ"
         for tid, ten_to in to.items():
-            for ten, chi_tiet in (("Tổ trưởng SX", (True, True)), ("Thợ SX", (True, False))):
+            for ten, chi_tiet in (("Tổ trưởng SX", (True, True, True)), ("Thợ SX", (True, False, False))):
                 dong = {k: p for k, p in vai[(ten_to, ten)].items() if k.startswith("to_sx_") and p.can_read}
                 assert list(dong) == [f"to_sx_{tid}"], (ten_to, ten)
                 p = dong[f"to_sx_{tid}"]
-                assert (p.can_run_order, p.can_confirm_output, p.can_warehouse) == (*chi_tiet, False), (ten_to, ten)
+                assert (p.can_run_order, p.can_confirm_output, p.can_warehouse) == chi_tiet, (ten_to, ten)
         # Vai ở phòng cha giữ như cũ: thấy mọi tổ.
         assert sum(k.startswith("to_sx_") and p.can_read
                    for k, p in vai[("Sản xuất", "Tổ trưởng SX")].items()) == len(to)

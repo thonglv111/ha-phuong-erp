@@ -23,12 +23,13 @@ from sqlalchemy.orm import Session
 
 from .. import phan_he
 from ..db import get_db
-from ..deps import FileUser, get_authorization_service
+from ..deps import FileUser, get_authorization_service, giu_viec_duyet
 from ..models.role import SCOPE_ALL, SCOPE_OWN
 from ..repositories.customer_repo import CustomerRepository
 from ..repositories.delivery_repo import DeliveryRepository
 from ..repositories.employee_repo import EmployeeRepository
 from ..repositories.order_repo import OrderRepository
+from ..repositories.purchase_repo import PurchaseRequestRepository
 from ..repositories.quotation_repo import QuotationRepository
 from ..repositories.rbac_repo import DepartmentRepository
 from ..repositories.user_repo import UserRepository
@@ -178,6 +179,18 @@ def _ban_ghi_trong_pham_vi(db: Session, authz: AuthorizationService, doan: list[
     return False
 
 
+def _tep_cua_viec_duyet(db: Session, doan: list[str], key: str, user) -> bool:
+    """Tệp của đúng báo giá, đơn mua mà người này đã gửi hay đã giữ việc duyệt: route chi tiết cho họ đọc
+    chứng từ dù ngoài phạm vi hay không có ô quyền (`giu_viec_duyet`), tệp đi theo cùng luật."""
+    if doan[0] == "bao-gia":
+        loai, tra = "bao_gia", QuotationRepository(db).bao_gia_co_tep
+    elif doan[0] == "mua-hang":
+        loai, tra = "don_mua_hang", PurchaseRequestRepository(db).don_co_tep
+    else:
+        return False
+    return any(giu_viec_duyet(db, user, loai, i) for i in tra(url_from_key(key)))
+
+
 def _xem_ban_to(db: Session, thu_muc: str, user) -> bool:
     """Ảnh của Bàn tổ (`san-xuat/…`, ảnh lỗi KCS) còn mở cho người XEM được một tổ theo dòng quyền
     theo tổ (mg 0302) — thợ/tổ trưởng không nhất thiết có ô tĩnh `san_xuat`. Người có Xem ở dòng
@@ -262,7 +275,8 @@ def download_file(
     elif duoc:
         duoc = _ban_ghi_trong_pham_vi(db, authz, doan, key, user)
     if not duoc and not (
-            _xem_ban_to(db, doan[0], user) or _tep_ho_so_cua_toi(db, key, user)):
+            _xem_ban_to(db, doan[0], user) or _tep_ho_so_cua_toi(db, key, user)
+            or _tep_cua_viec_duyet(db, doan, key, user)):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Bạn không có quyền xem tệp này")
 
     # Kiểm quyền ở TRÊN đã chạy xong: 304 chỉ nói "bản bạn đang giữ vẫn đúng", nhưng người mất

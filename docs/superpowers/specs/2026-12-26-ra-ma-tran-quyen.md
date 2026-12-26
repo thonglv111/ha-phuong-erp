@@ -6,7 +6,9 @@ Giới hạn của lần rà: không mở trình duyệt, không đọc DB thậ
 
 ## Kết luận ngắn
 
-1. Bản cài mới của SVN không có vai mẫu nào ngoài Giám đốc dùng được Phiếu giao hàng, và không có vai Trợ lý kinh doanh.
+Vai mẫu ngoài Ban giám đốc chỉ được dựng ở máy dùng dữ liệu mẫu (`SEED_DEMO=true`). Bản cài thật chạy `khoi_tao_admin`, chỉ có vai của Ban giám đốc, quản trị tự lập các vai còn lại. Mọi chỗ nói "vai mẫu" trong bản rà này là vai của máy dùng dữ liệu mẫu.
+
+1. Máy dùng dữ liệu mẫu của SVN không có vai mẫu nào ngoài Giám đốc dùng được Phiếu giao hàng, và không có vai Trợ lý kinh doanh.
 2. Các ô "Duyệt" không còn quyết định ai duyệt. Tên và gợi ý của chúng chưa đổi theo thiết kế, nên người cấp quyền dễ tưởng bật ô là duyệt được.
 3. Cột người đang duyệt trên danh sách báo giá và chấm báo ở thanh bên vẫn đi theo ô, không theo người đang giữ việc.
 4. Ô còn bấm được mà không có tác dụng: Nhật ký "Chỉnh sửa", Xếp lịch "Chỉnh sửa".
@@ -90,13 +92,13 @@ Khi gỡ ô phải xử lý trước các chỗ còn đọc ô: `services/duyet/
 
 ## Phiếu giao hàng và đơn bán
 
-Lập và xác nhận gửi kho đi ô `phieu_giao_hang:create` (`phieu_giao_hang.py:203,252`), không có luật nào theo phòng Kỹ thuật. DB đã chạy: migration `_migrate_phieu_giao_hang` (`db_migrations.py:22149`) chép Xem, Lập, Sửa và Xem tiền sang những vai đang có `don_hang_ban:request`, để `handover` tắt. Bản cài mới: `seed.py` không có vai Trợ lý kinh doanh và không vai nào ngoài Giám đốc có dòng này.
+Lập và xác nhận gửi kho đi ô `phieu_giao_hang:create` (`phieu_giao_hang.py:203,252`), không có luật nào theo phòng Kỹ thuật. DB đã chạy: migration `_migrate_phieu_giao_hang` (`db_migrations.py:22149`) chép Xem, Lập, Sửa và Xem tiền sang những vai đang có `don_hang_ban:request`, để `handover` tắt. Vai mẫu: `seed.py` không có vai Trợ lý kinh doanh và không vai nào ngoài Giám đốc có dòng này.
 
 Kinh doanh sau khi chốt đơn: sửa đơn, đính kèm, gia hạn báo giá đều chặn khi đơn không còn nháp (`order_service.py`). Sửa lưu ý sản xuất và hủy đơn đã chốt đi ô `approve_exception` (`orders.py:386`). NV Sales không có ô này, nên đúng là chỉ xem. Vai mẫu Trưởng phòng KD và Giám đốc Kinh doanh đang được bật ô này, tức hai vai đó vẫn thao tác được sau khi chốt. Ngoại lệ còn lại là route chuyển sản xuất ở bảng trên.
 
 Ô "Xuất hàng" cũ: chỉ hiện ở HP.
 
-Khách trả hàng (`phieu_giao_hang:handover`): trên DB đã chạy migration để tắt cho mọi vai chép sang; bản cài mới chỉ Giám đốc có (vì được cấp mọi ô).
+Khách trả hàng (`phieu_giao_hang:handover`): trên DB đã chạy migration để tắt cho mọi vai chép sang; trong vai mẫu chỉ Giám đốc có (vì được cấp mọi ô).
 
 ## Ô phải bật cùng nhau trong Phân việc
 
@@ -125,9 +127,9 @@ Còn trả tiền mà không hỏi ô xem tiền nào:
 
 Lần kiểm này dò theo tên trường tiền trong router, không đối chiếu từng schema trả ra.
 
-## Vai mẫu lúc cài mới
+## Vai mẫu của máy dùng dữ liệu mẫu
 
-Hai bản cùng một `seed.py` (chỉ khác tên xưởng demo). Mọi vai còn có: Hồ sơ của tôi, Nội quy (Xem), Chấm công, Nghỉ phép, Tăng ca (Xem, Thao tác), Lương (Xem và gửi tạm ứng của mình). Vai mẫu chỉ dùng khi seed; DB thật do người quản trị tự chỉnh.
+Hai bản cùng một `seed.py` (chỉ khác tên xưởng demo). Mọi vai còn có: Hồ sơ của tôi, Nội quy (Xem), Chấm công, Nghỉ phép, Tăng ca (Xem, Thao tác), Lương (Xem và gửi tạm ứng của mình). Vai mẫu chỉ dùng khi seed; DB thật do người quản trị tự chỉnh. Bảng dưới chụp trước các đổi ở bước 3c, phần đã đổi xem mục "Vai mẫu đã đổi".
 
 | Phòng, vai mẫu | Ô đang bật (ngoài phần mọi người đều có) |
 |---|---|
@@ -449,7 +451,7 @@ Cột "Bản": SVN hoặc HP là chỉ bản đó hiện dòng; "tắt cả hai"
 
 Nặng (chặn việc hoặc hiện sai người):
 
-1. Vai mẫu bản cài mới chưa dùng được Phiếu giao hàng: thêm vai Trợ lý kinh doanh, cấp Khách trả hàng. `backend/app/seed.py`. DB đang chạy: người quản trị tự bật Khách trả hàng trên ma trận.
+1. Vai mẫu chưa dùng được Phiếu giao hàng: thêm vai Trợ lý kinh doanh, cấp Khách trả hàng. `backend/app/seed.py`. DB đang chạy: người quản trị tự bật Khách trả hàng trên ma trận.
 2. Danh sách báo giá ghi "người đang duyệt" theo ô `approve_exception` thay vì người đang giữ việc. `backend/app/repositories/quotation_repo.py:527-560`.
 3. Chấm báo thanh bên của Báo giá, Nghỉ phép, Tăng ca, Đi muộn, Lương đi theo ô Duyệt. `backend/app/services/thong_bao_man.py`.
 
@@ -528,7 +530,7 @@ Nhóm do service chặn: đọc mã thấy quyền được truyền xuống; l�
 
 ### Ô "Đã thu" của Phiếu thu
 
-Máy chủ hỏi `phieu_thu:manage_status` (`POST …/payment-receipts/{id}/mark-received`), giao diện cũng hỏi để hiện nút, ma trận không bày ô. Gỡ ô ngày 27/08 vì phiếu thu lập ra là đã thu; nay không đường nào tạo phiếu ở trạng thái chờ, nên nút chỉ hiện với phiếu cũ còn chờ. Đã quyết 26/12: giữ nguyên, không bày lại ô. Lý do: phiếu thu lập ra là đã thu nên nút chỉ còn ý nghĩa với phiếu cũ đang chờ. Trên bản cài mới, hai vai còn bấm được là Giám đốc và Kế toán tổng hợp (vai nào trên DB đang chạy còn mang ô này thì vẫn bấm được).
+Máy chủ hỏi `phieu_thu:manage_status` (`POST …/payment-receipts/{id}/mark-received`), giao diện cũng hỏi để hiện nút, ma trận không bày ô. Gỡ ô ngày 27/08 vì phiếu thu lập ra là đã thu; nay không đường nào tạo phiếu ở trạng thái chờ, nên nút chỉ hiện với phiếu cũ còn chờ. Đã quyết 26/12: giữ nguyên, không bày lại ô. Lý do: phiếu thu lập ra là đã thu nên nút chỉ còn ý nghĩa với phiếu cũ đang chờ. Trong vai mẫu, hai vai còn bấm được là Giám đốc và Kế toán tổng hợp (vai nào trên DB đang chạy còn mang ô này thì vẫn bấm được).
 
 ### Lỗi đã sửa
 
@@ -536,7 +538,7 @@ Máy chủ hỏi `phieu_thu:manage_status` (`POST …/payment-receipts/{id}/mark
 
 ## Đi từng vai trên trình duyệt, đợt 1 (26/12/2026)
 
-Cách thử: mã đã commit ở `54212542`, SQLite tạm seed dữ liệu mẫu, vai mẫu của bản cài mới, không tích thêm ô. Đăng nhập thật bằng từng vai, bắt mọi lượt gọi trả lỗi ở sự kiện response. Ảnh ở `.tham-khao-qt-mold/anh-cua-minh/quyen/`.
+Cách thử: mã đã commit ở `54212542`, SQLite tạm seed dữ liệu mẫu, vai mẫu, không tích thêm ô. Đăng nhập thật bằng từng vai, bắt mọi lượt gọi trả lỗi ở sự kiện response. Ảnh ở `.tham-khao-qt-mold/anh-cua-minh/quyen/`.
 
 | Vai | Mục | Thấy gì | Đúng hay lệch |
 |---|---|---|---|
@@ -570,16 +572,16 @@ Chờ quyết (thêm hoặc bớt quyền, chưa sửa):
 
 1. Thợ và Tổ trưởng thấy màn của cả 5 tổ.
 2. Tổ trưởng SX không tự chấm công được.
-3. Tổ trưởng SX không ghi được sản lượng ở tổ mình trên bản cài mới.
+3. Tổ trưởng SX không ghi được sản lượng ở tổ mình với vai mẫu.
 4. NV Sales xem được Phiếu giao hàng còn Trưởng phòng KD thì không.
 
 ### Đã quyết sau đợt 1
 
-Chỉ sửa vai mẫu của bản cài mới, không viết migration, không đụng vai đang chạy.
+Chỉ sửa vai mẫu, không viết migration, không đụng vai đang chạy.
 
 1. Thợ và Tổ trưởng thấy cả 5 tổ: giữ. Vai mẫu dùng chung cho mọi tổ, quản trị bỏ tích tổ khác khi chia vai theo tổ.
 2. Tổ trưởng tự chấm công được: đã sửa vai mẫu (`86630802`).
-3. Tổ trưởng không ghi được sản lượng: giữ, vì vai mẫu không biết tổ nào là của họ, bật là ghi được cả 5 tổ. Bản cài mới phải tích Thực hiện, Giao việc, Xác nhận ở dòng tổ của từng tổ trưởng.
+3. Tổ trưởng không ghi được sản lượng: giữ, vì vai mẫu không biết tổ nào là của họ, bật là ghi được cả 5 tổ. Người lập vai phải tích Thực hiện, Giao việc, Xác nhận ở dòng tổ của từng tổ trưởng.
 4. Trưởng phòng KD xem được Phiếu giao hàng ở phạm vi phòng, không có Thao tác: đã sửa vai mẫu (`86630802`). Sale mẫu không có Xem tiền nên không thêm.
 
 ## Đi từng vai trên trình duyệt, đợt 2 (26/12/2026)
@@ -612,12 +614,12 @@ Chưa kiểm: chưa bấm Duyệt hay Từ chối; ở mỗi mục chỉ bấm m
 Đã quyết sau đợt 2:
 
 1. Thủ kho mẫu ghi sổ được phiếu kho: giữ, vận hành đã bỏ tách lập và ghi sổ. Đã sửa ghi chú cũ ở `seed.py`.
-2. Thủ kho mẫu thấy và sửa đơn giá Giấy, Vật tư khác: giữ. Xem mục cân nhắc khi cài mới.
+2. Thủ kho mẫu thấy và sửa đơn giá Giấy, Vật tư khác: giữ. Xem mục cân nhắc khi lập vai.
 3. Tạo tài khoản ngân hàng bằng ô Thao tác: giữ, ma trận chỉ có một công tắc cho cả tạo và sửa; mô tả ô đã ghi "thêm, sửa, ngừng dùng". Đã sửa ghi chú ở `seed.py`.
 4. Tin việc đã xong dẫn vào màn "Không thấy việc này" (chỉ người làm và người chia việc xem được việc đã đóng): giao người khác sửa.
 5. Đơn không có địa chỉ giao thì không xác nhận được phiếu giao dù đã gõ địa chỉ trên phiếu (`delivery_service._noi_nhan` lấy địa chỉ của đơn trước): giao người khác sửa.
 
-### Quản trị cân nhắc khi cài mới
+### Quản trị cân nhắc khi lập vai
 
 - Thủ kho mẫu có toàn quyền ba danh mục kho nên thấy và sửa được đơn giá. Không muốn thì tắt Thao tác của Giấy, Vật tư khác ở vai Thủ kho.
 
@@ -631,7 +633,7 @@ Rà trên mã đã commit `f4fe9bc3` của Hà Phương (26/12), máy thử SQLi
 
 | Chỗ lệch | Chi tiết | Xử lý |
 |---|---|---|
-| `POST /api/giao-hang-hp/xuat-hang` gác bằng `don_hang_ban:request` | Ma trận đã ẩn ô đó, giao diện không còn gọi đường này. Trên bản cài mới chỉ Giám đốc giữ ô | Chưa sửa: route giao hàng đang người khác giữ. Nên gỡ cả đường |
+| `POST /api/giao-hang-hp/xuat-hang` gác bằng `don_hang_ban:request` | Ma trận đã ẩn ô đó, giao diện không còn gọi đường này. Trong vai mẫu chỉ Giám đốc giữ ô | Chưa sửa: route giao hàng đang người khác giữ. Nên gỡ cả đường |
 | Ghi chú ô "Tiếp nhận yêu cầu, lập phiếu" của Yêu cầu nhập xuất | Vẫn ghi chuyển kho là cộng ngay, không có bước kho nhận; nhắc ô ở "Đơn hàng bán". Hà Phương chuyển hai bước, có người quản lý kho, ô nằm ở Đơn hàng thương mại | Đã sửa ở Hà Phương, commit `e14f463b` |
 
 ### Số tiền
@@ -678,7 +680,7 @@ Chưa kiểm: đường đẩy sự kiện, đường tải tệp đính kèm, �
 
 ### Chủ cần quyết
 
-| Việc | Hiện trạng ở bản cài mới |
+| Việc | Hiện trạng với vai mẫu |
 | --- | --- |
 | Ai dùng Sản xuất tại xưởng | chỉ Giám đốc; tổ trưởng, thợ, Kế hoạch, Quản lý sản xuất không có chỗ ghi sản lượng |
 | Ai dùng Báo giá thương mại, Đơn hàng thương mại, Hàng thương mại | chỉ Giám đốc; Sale và Trưởng phòng kinh doanh không thấy |
@@ -687,7 +689,7 @@ Chưa kiểm: đường đẩy sự kiện, đường tải tệp đính kèm, �
 
 Không sửa mã hay quyền ở Hà Phương trong lượt đi vai này. Chưa thấy lỗi giao diện trong phần quyền.
 
-### Vai mẫu theo phân hệ (chỉ bản cài mới)
+### Vai mẫu theo phân hệ (chỉ máy dùng dữ liệu mẫu)
 
 Sửa trong `app/seed.py`. Phân hệ tắt thì `seed_roles` bỏ qua các dòng này nên Sao Việt Nhật y nguyên. Không có migration, quyền của cơ sở dữ liệu đang chạy có `SEED_DEMO=false` không đổi; máy chạy `SEED_DEMO=true` thì vai mẫu được ghi lại mỗi lần khởi động như trước.
 
@@ -710,7 +712,7 @@ Trưởng đơn vị của Kinh doanh, Kho, Kế toán, Mua hàng, Giao hàng (m
 
 ## Kiểm cuối ma trận quyền (26/12/2026, bước 3b)
 
-Hai bản, vai mẫu của máy cài mới, dữ liệu mẫu trên máy thử SQLite.
+Hai bản, vai mẫu, dữ liệu mẫu trên máy thử SQLite.
 
 ### Đối chiếu hai chiều
 
@@ -719,7 +721,7 @@ Hai bản, vai mẫu của máy cài mới, dữ liệu mẫu trên máy thử S
 ### Đường đẩy sự kiện, tệp đính kèm, xuất hàng, phiếu giao
 
 - Đẩy sự kiện (đọc mã): mọi lượt gửi đều có lọc theo màn, tổ hoặc người nhận; không tin nào mang số tiền.
-- Tệp đính kèm: phải đăng nhập, có ô Xem của màn chứa tệp, và (bước 3c) mở được chính bản ghi. Khách hàng, báo giá, đơn bán cả thương mại, chuyến giao lọc theo phạm vi như route chi tiết; ảnh minh họa mà bản sao báo giá dùng lại thì người mở được bản sao vẫn xem được. Bản ghi đã xoá thì chỉ người phạm vi Tất cả mở được tệp sót. Thư mục `giao-hang` vẫn gác bằng ô `giao_hang` vì route chuyến giao còn mở theo ô này dù phân hệ tắt (chỉ các route khoán km bị chặn), và không màn nào khác liệt kê tệp của chuyến. Test: `tests/test_tep_theo_pham_vi.py`.
+- Tệp đính kèm: phải đăng nhập, có ô Xem của màn chứa tệp, và (bước 3c) mở được chính bản ghi. Khách hàng, báo giá, đơn bán cả thương mại, chuyến giao lọc theo phạm vi như route chi tiết; ảnh minh họa mà bản sao báo giá dùng lại thì người mở được bản sao vẫn xem được. Bản ghi đã xoá thì chỉ người phạm vi Tất cả mở được tệp sót. Người đã gửi hay đã giữ việc duyệt báo giá, đơn mua mở được tệp của đúng chứng từ đó dù ngoài phạm vi hay không có ô Xem, cùng luật với route chi tiết; các loại còn lại trong Quy trình duyệt (cập nhật hồ sơ, chỉnh công, đi muộn, tạm ứng, nghỉ phép, tăng ca, phiếu giao hàng, máy chấm công) không lưu tệp nào. Thư mục `giao-hang` vẫn gác bằng ô `giao_hang` vì route chuyến giao còn mở theo ô này dù phân hệ tắt (chỉ các route khoán km bị chặn), và không màn nào khác liệt kê tệp của chuyến. Test: `tests/test_tep_theo_pham_vi.py`.
 - Xuất hàng đơn thương mại và lập, sửa, xác nhận phiếu giao (gọi thật, `tests/test_quyen_xuat_hang_phieu_giao.py`): thiếu ô hoặc ngoài phạm vi đều bị chặn; phản hồi xuất hàng không mang giá vốn. Đơn thương mại xuất hàng theo ô Chỉnh sửa, ghi sổ cần thêm ô của kho.
 
 ### Tiền theo từng vai mẫu
@@ -751,23 +753,24 @@ Chưa phủ bằng số liệu: thuê gia công (cả hai bản chép đều tr�
 
 ### Vai mẫu đã đổi (bước 3c, điều phối chốt 26/12/2026)
 
-Chỉ bản cài mới, không migration. Test: `tests/test_vai_mau_quyet_3c.py`.
+Chỉ máy dùng dữ liệu mẫu, không migration. Test: `tests/test_vai_mau_quyet_3c.py`.
 
 | Vai mẫu | Đổi |
 | --- | --- |
 | Quản lý giao hàng, Nhân viên giao hàng | thêm Xem Phiếu giao hàng, phạm vi Tất cả, không thấy tiền. Nhân viên cũng Tất cả vì phiếu giao chỉ lọc theo người lập và chủ đơn: để "Của tôi" thì người đi giao không thấy phiếu nào |
+| Quản lý giao hàng | bỏ Khách hàng và Báo cáo kinh doanh: không bước giao hàng nào cần, mà hai màn này bày doanh số khách. Màn Tiến độ đơn chỉ mất đường bấm sang hồ sơ khách |
 | Giám đốc Kinh doanh | thêm Xem Phiếu giao hàng, không thấy tiền (như Trưởng phòng KD) |
 | Kế toán bán hàng | thêm Xem Công nợ phải thu, Khách hàng, Đơn hàng thương mại |
 | Kế toán tổng hợp | thêm Xem Đơn hàng thương mại, Báo cáo công nợ, Báo cáo thu chi |
-| Tổ trưởng SX của một tổ | chỉ còn dòng tổ mình: Xem, Thực hiện lệnh, Xác nhận sản lượng |
+| Tổ trưởng SX của một tổ | chỉ còn dòng tổ mình: Xem, Thực hiện lệnh, Xác nhận sản lượng, Kho |
 | Thợ SX của một tổ | chỉ còn dòng tổ mình: Xem, Thực hiện lệnh |
 | Thủ kho, Quản lý kho | bỏ mọi dòng tổ và Xếp lịch: các đường nhập xuất, phiếu kho không hỏi hai thứ này |
 
-Giữ nguyên: Kế hoạch SX, Nhân viên HCNS, Tổ trưởng và Thợ ở phòng cha Sản xuất. Ô Kho ở dòng tổ (xin lĩnh, nhập lại vật tư, khuôn) không nằm trong quyết định nên tổ trưởng mẫu chưa có. Ở Hà Phương dòng theo tổ không có tác dụng, quyền xưởng đi theo Sản xuất tại xưởng.
+Giữ nguyên: Kế hoạch SX, Nhân viên HCNS, Tổ trưởng và Thợ ở phòng cha Sản xuất. Ô Kho ở dòng tổ (xin lĩnh, nhập lại vật tư, khuôn) chỉ tổ trưởng có, thợ không. Ở Hà Phương dòng theo tổ không có tác dụng, quyền xưởng đi theo Sản xuất tại xưởng.
 
 ### Trợ lý kinh doanh (bổ sung 26/12/2026)
 
-Vai mẫu lệch sách Kinh doanh mục Trợ lý và Sale khác nhau ở đâu. Thêm vào vai mẫu, phạm vi mọi sale, chỉ bản cài mới (không migration, cơ sở dữ liệu đang chạy không đổi):
+Vai mẫu lệch sách Kinh doanh mục Trợ lý và Sale khác nhau ở đâu. Thêm vào vai mẫu, phạm vi mọi sale, chỉ máy dùng dữ liệu mẫu (không migration, cơ sở dữ liệu đang chạy không đổi):
 
 | Màn | Ô |
 | --- | --- |
@@ -787,14 +790,14 @@ Gộp các vai thấy giống nhau; bỏ vai Giám đốc (đủ quyền). Số 
 | Giám đốc Kinh doanh, Trưởng phòng KD | Báo giá | giá bán, giá vốn, biên, VAT | Đúng: ô Xem báo giá, phạm vi của vai |
 | Giám đốc Kinh doanh, Trưởng phòng KD | Phiếu tính giá | giá vốn đơn, tổng giá vốn, đơn giá dòng | Đúng: ô Xem chi tiết giá vốn |
 | Giám đốc Kinh doanh, Trưởng phòng KD, Trợ lý, Kế toán bán hàng, Kế toán tổng hợp, Quản lý giao hàng | Đơn hàng bán, hóa đơn của một đơn | tổng giá trị, cọc, số chưa xuất hóa đơn | Đúng: ô Xem đơn là thấy tiền; hóa đơn của đơn gác theo phạm vi đơn |
-| Giám đốc Kinh doanh, Trưởng phòng KD, Trợ lý, Quản lý giao hàng | Khách hàng | doanh số, tổng giá trị báo giá, tiền đơn đã chốt | Đúng: ô Xem khách hàng. Quản lý giao hàng có cần thấy doanh số không là việc nên xem lại |
-| Giám đốc Kinh doanh, Trưởng phòng KD, Kế toán bán hàng, Kế toán tổng hợp, Quản lý giao hàng | Báo cáo kinh doanh | đơn giá, thành tiền, cọc theo khách | Đúng: ô Xem báo cáo. Quản lý giao hàng nên xem lại |
+| Giám đốc Kinh doanh, Trưởng phòng KD, Trợ lý | Khách hàng | doanh số, tổng giá trị báo giá, tiền đơn đã chốt | Đúng: ô Xem khách hàng. Quản lý giao hàng đã bỏ ô này |
+| Giám đốc Kinh doanh, Trưởng phòng KD, Kế toán bán hàng, Kế toán tổng hợp | Báo cáo kinh doanh | đơn giá, thành tiền, cọc theo khách | Đúng: ô Xem báo cáo. Quản lý giao hàng đã bỏ ô này |
 | Kế toán bán hàng, Kế toán tổng hợp | Phiếu thu | số tiền phiếu và từng khoản | Đúng: việc của kế toán |
 | Kế toán tổng hợp, Trưởng phòng HCNS | Lương, tạm ứng | lương cơ bản, số tạm ứng | Đúng: ô lương đã cấp |
 | Kế hoạch SX, Kế toán tổng hợp, Nhân viên và Trưởng bộ phận mua hàng | Yêu cầu mua hàng, Nhà cung cấp | đơn giá mua, VAT | Đúng: ô Xem mua hàng là thấy tiền |
 | Kế toán kho (cùng Kế hoạch SX, Kế toán tổng hợp, mua hàng) | So giá nhà cung cấp | đơn giá, giá quy đổi | Đúng: cùng luật mua hàng |
 | NV Sales, Trưởng phòng KD, Giám đốc Kinh doanh | Danh mục Giấy, Vật tư khác | đơn giá mua | Đúng theo L-SX-39: ô Xem chi tiết giá vốn của Tính giá |
-| Thủ kho, Quản lý kho | Danh mục Giấy, Vật tư khác | đơn giá mua và các phiên bản | Đúng theo ô đã cấp (Giấy: Xem giá; Vật tư dùng chung). Ghi chú trong seed lại nói thủ kho không xem giá vốn: chủ dự án cần chọn |
+| Thủ kho, Quản lý kho | Danh mục Giấy, Vật tư khác | đơn giá mua và các phiên bản | Đúng theo ô đã cấp (Giấy: Xem giá; Vật tư dùng chung). Đã chốt giữ: thủ kho không xem giá vốn tồn kho, còn đơn giá mua ở danh mục thì thấy |
 | Kế toán kho | Danh sách lô tồn | đơn giá nhập | Đúng: ô Xem giá thành. Thủ kho, Quản lý kho chỉ thấy số lượng |
 | NV Sales, Trưởng phòng KD, Giám đốc Kinh doanh, Kế hoạch SX | Danh mục Công đoạn | đơn giá nằm trong ô Ghi chú tự gõ | Không phải trường tiền; chữ người khai tự viết trong dữ liệu mẫu |
 

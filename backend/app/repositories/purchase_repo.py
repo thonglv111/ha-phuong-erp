@@ -33,6 +33,7 @@ from ..models.purchase import (
     SAO_THAP_NHAT,
     SUPPLIER_ACTIVE,
     TRANG_THAI_TINH_SAO,
+    PurchaseAttachment,
     PurchaseDelivery,
     PurchaseRequest,
     PurchaseRequestLine,
@@ -1251,6 +1252,11 @@ class PurchaseRequestRepository:
             )
             .where(PurchaseRequest.id == request_id)
         ).scalars().first()
+
+    def don_co_tep(self, url: str) -> set[int]:
+        """Đơn mua có tệp đính kèm này."""
+        return set(self.db.scalars(select(PurchaseAttachment.purchase_request_id).where(
+            PurchaseAttachment.file_url == url, PurchaseAttachment.purchase_request_id.is_not(None))))
 
     def get_by_code(self, code: str) -> PurchaseRequest | None:
         return self.db.execute(

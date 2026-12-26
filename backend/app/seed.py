@@ -493,6 +493,8 @@ def _el_lead(scope: str = SCOPE_DEPARTMENT) -> dict:
 
 # Roles: (department_name, role_name, {module_key: permission}). The minimal default
 # role ("Nhân viên") is Read-only on Dashboard, scope own.
+# Vai ngoài Ban giám đốc chỉ được dựng ở máy dùng dữ liệu mẫu (`SEED_DEMO=true`). Bản cài thật chạy
+# `khoi_tao_admin`, chỉ có vai của Ban giám đốc: quản trị tự lập các vai còn lại.
 ROLES: list[tuple[str, str, dict[str, dict]]] = [
     (
         ADMIN_DEPARTMENT,
@@ -813,7 +815,8 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
     # 24/09/2026 hai cột "xem tồn · khai ngưỡng" rời sang module `ton_kho` (mg `0334`), nên vai
     # làm kho nào cũng phải cấp KÈM khoá đó. Người đề nghị scope `own` (chỉ đèn tín hiệu, không
     # thấy tồn/giá) ⇒ KHÔNG cấp `ton_kho`.
-    # Thủ kho: LẬP PHIẾU + GHI SỔ + XEM KHO (tồn/ngưỡng; KHÔNG xem giá vốn — chỉ kế toán). Vận hành đã bỏ tách
+    # Thủ kho: LẬP PHIẾU + GHI SỔ + XEM KHO (tồn/ngưỡng; KHÔNG xem giá vốn tồn kho — chỉ kế toán;
+    # đơn giá mua ở danh mục Giấy, Vật tư khác thì thấy, theo ô danh mục đã cấp). Vận hành đã bỏ tách
     # người lập với người ghi sổ. Khai rõ create/update/delete để công tắc "Lập phiếu" trên ma trận hiện ĐÚNG là bật.
     (
         "Kho",
@@ -840,7 +843,8 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "yeu_cau_mua_hang": _ycmh_lap(SCOPE_ALL),
         },
     ),
-    # Quản lý kho: LẬP PHIẾU + Quản lý kho (ghi sổ + xem tồn + ngưỡng; KHÔNG xem giá vốn — chỉ kế toán). KHÔNG duyệt đề nghị
+    # Quản lý kho: LẬP PHIẾU + Quản lý kho (ghi sổ + xem tồn + ngưỡng; KHÔNG xem giá vốn tồn kho — chỉ kế toán,
+    # đơn giá mua ở danh mục Giấy, Vật tư khác thì thấy). KHÔNG duyệt đề nghị
     # (việc của quản lý bộ phận đề nghị) và KHÔNG tự tạo đề nghị (kho cấp phát, không xin).
     (
         "Kho",
@@ -1065,11 +1069,9 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             },
             # Điều phối cần biết đơn giao cho ai, địa chỉ ở đâu — CHỈ TRA, không sửa đơn/khách.
             "don_hang_ban": _read(SCOPE_ALL),
-            "bao_cao_kinh_doanh": _read(SCOPE_ALL),
             # Xem lệnh SX của MỌI đơn: cùng phạm vi ALL với đơn hàng.
             "lenh_san_xuat": _read(SCOPE_ALL),
             "theo_doi_san_xuat": _read(SCOPE_ALL),
-            "khach_hang": _read(SCOPE_ALL),
             "phieu_giao_hang": _read(SCOPE_ALL),  # không thấy tiền
             "nghi_phep": _leave_self(),
         },
@@ -1224,7 +1226,7 @@ def cap_moi_kho_theo_mau(db: Session) -> None:
 def quyen_to_vai_mau(db: Session) -> None:
     """Ô theo tổ của vai mẫu, chạy sau khi đã chép quyền `san_xuat` sang các tổ. Tổ trưởng, Thợ của một tổ
     chỉ có ô ở ĐÚNG tổ mình (theo phòng ban chứa vai, không theo tên tổ): Xem, Thực hiện lệnh, tổ trưởng
-    thêm Xác nhận sản lượng. Vai ở phòng cha "Sản xuất" giữ nguyên. Thủ kho, Quản lý kho không cần ô tổ:
+    thêm Xác nhận sản lượng và Kho (xin lĩnh, nhập lại vật tư). Vai ở phòng cha "Sản xuất" giữ nguyên. Thủ kho, Quản lý kho không cần ô tổ:
     không bước nhập xuất nào hỏi tới."""
     from sqlalchemy import delete
 
@@ -1239,7 +1241,7 @@ def quyen_to_vai_mau(db: Session) -> None:
             RolePermission.role_id == role_id, RolePermission.module_key.startswith("to_sx_")))
 
     for to in depts.to_san_xuat():
-        for ten, xac_nhan in (("Tổ trưởng SX", True), ("Thợ SX", False)):
+        for ten, to_truong in (("Tổ trưởng SX", True), ("Thợ SX", False)):
             vai = roles.get_by_name_and_department(ten, to.id)
             if vai is None or to.name == "Sản xuất":
                 continue
@@ -1247,7 +1249,7 @@ def quyen_to_vai_mau(db: Session) -> None:
             roles.set_permission(
                 role_id=vai.id, module_key=khoa_to(to.id), commit=False, can_read=True, can_create=False,
                 can_update=False, can_delete=False, scope=SCOPE_ALL, can_run_order=True,
-                can_confirm_output=xac_nhan)
+                can_confirm_output=to_truong, can_warehouse=to_truong)
     kho = depts.get_by_name("Kho")
     for ten in ("Thủ kho", "Quản lý kho"):
         vai = roles.get_by_name_and_department(ten, kho.id) if kho else None
