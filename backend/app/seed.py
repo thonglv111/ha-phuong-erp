@@ -625,11 +625,10 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             # chủ chốt hai thứ đó để bên nhân sự duyệt.
             "nghi_phep": _leave_lead(SCOPE_DEPARTMENT),
             "tang_ca": _ot_lead(SCOPE_DEPARTMENT),
-            # Đi muộn/về sớm GỘP về màn Chấm công (mg 0194): tổ trưởng mở màn (can_read = ba tab
-            # của chính mình) + ô duyệt phiếu của tổ. KHÔNG cấp `can_view_timesheet` — bảng công
+            # Đi muộn/về sớm GỘP về màn Chấm công (mg 0194): tổ trưởng tự chấm công như mọi thợ
+            # (26/12/2026) + ô duyệt phiếu của tổ. KHÔNG cấp `can_view_timesheet` — bảng công
             # cả tổ là việc của HCNS, tổ trưởng chỉ duyệt phiếu.
-            "cham_cong": {"can_read": True, "can_approve_late_early": True,
-                          "scope": SCOPE_DEPARTMENT},
+            "cham_cong": {**_cham_cong_self(SCOPE_DEPARTMENT), "can_approve_late_early": True},
         },
     ),
     # Thợ sửa chữa (12/08/2026): vai DUY NHẤT thao tác module Kỹ thuật máy — ghi nhận máy hỏng, ghi
@@ -695,6 +694,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             # KHÔNG có "Sửa, hủy đơn đã chốt" (chủ chốt 26/12/2026): kinh doanh chỉ thao tác đơn còn nháp.
             "don_hang_ban": {**_full(SCOPE_DEPARTMENT), "can_request": False},
             "bao_cao_kinh_doanh": _read(SCOPE_DEPARTMENT),
+            "phieu_giao_hang": _read(SCOPE_DEPARTMENT),  # theo dõi phiếu của phòng, như NV Sales
             # Xem lệnh SX của ĐƠN trong phòng mình: cùng phạm vi với đơn hàng, không rộng hơn
             # (vai này không có `san_xuat` để so bì).
             "lenh_san_xuat": _read(SCOPE_DEPARTMENT),
