@@ -196,6 +196,7 @@ export interface UnopenedDoc {
 export interface RunCounts {
   waiting: number;
   stuck: number;
+  waitingCapped?: boolean;
   stuckCapped?: boolean;
   hint?: RunHint | null;
 }

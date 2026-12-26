@@ -272,8 +272,8 @@ def cac_luot(db: Db, user: Doc, view: str = "waiting", type: str | None = None, 
 
 
 @router.get("/runs/counts")
-def dem_luot(db: Db, _u: Doc):
-    return luot_chay.dem_luot_chay(db)
+def dem_luot(db: Db, user: Doc):
+    return luot_chay.dem_luot_chay(db, user)
 
 
 @router.get("/runs/{run_id}")
