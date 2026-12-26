@@ -736,16 +736,16 @@ Hai bản, vai mẫu của máy cài mới, dữ liệu mẫu trên máy thử S
 
 ### Vai mẫu có mục thừa hoặc thiếu (chưa đổi, chờ chủ quyết)
 
-Đọc từ thanh bên của từng vai.
+Đọc từ thanh bên của từng vai ở cả hai bản. Ba dòng về tổ sản xuất chỉ đúng với Sao Việt Nhật (Hà Phương dùng Sản xuất tại xưởng, vai tổ đã có ô ở đó).
 
 | Vai mẫu | Thấy |
 | --- | --- |
-| Quản lý giao hàng, Nhân viên giao hàng | không có Phiếu giao hàng |
+| Quản lý giao hàng, Nhân viên giao hàng | không có Phiếu giao hàng (ở Hà Phương đây là việc hằng ngày của hai vai này; Nhân viên giao hàng chỉ còn Nội quy và các mục của mình) |
 | Tổ trưởng SX | ở dòng tổ chỉ có Xem, không có Thực hiện lệnh, Xác nhận sản lượng, Kho |
 | Tổ trưởng SX, Thợ SX | xem được mọi tổ; có Kế hoạch vật tư, Xếp lịch |
 | Thủ kho, Quản lý kho | có đủ các tổ sản xuất, Xếp lịch |
 | Kế toán bán hàng | không có Công nợ phải thu, Khách hàng |
 | Kế toán tổng hợp | không có Báo cáo công nợ, Báo cáo thu chi |
 | Giám đốc Kinh doanh | không có Phiếu giao hàng trong khi Trưởng phòng KD và NV Sales có |
-| Kế hoạch SX (SVN) | có Phòng ban |
+| Kế hoạch SX | có Phòng ban |
 | Hành chính nhân sự: Nhân viên | không có Hồ sơ nhân sự |
