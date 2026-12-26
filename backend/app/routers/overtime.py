@@ -266,8 +266,10 @@ def tran_thang(svc: Service, employees: Employees, authz: Authz, user: SelfUser,
     người trong tầm duyệt của mình (kiểm thật từ 07/09/2026 — trước đó docstring nói vậy mà handler
     nhận mọi `employee_id`). Rẻ: 1 câu SUM."""
     if employee_id is None:
-        emp = svc._employee_for_user(user)
-        employee_id = emp.id
+        try:
+            employee_id = svc._employee_for_user(user).id
+        except NoLinkedEmployee as exc:
+            _raise(exc)
     else:
         emp = employees.get_by_id(employee_id)
         me = employees.get_by_user_id(user.id)

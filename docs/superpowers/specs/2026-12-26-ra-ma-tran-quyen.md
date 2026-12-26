@@ -734,21 +734,21 @@ Hai bản, vai mẫu của máy cài mới, dữ liệu mẫu trên máy thử S
 
 `tests/test_vai_mau_luu_khong_doi.py`: cả 33 vai ở cả hai bản mở rồi Lưu, quyền y nguyên. Đã sửa: quyền ở dòng tổ cha được đẩy xuống tổ lá ngay lúc seed; Chấm công, Nghỉ phép, Tăng ca khai đủ như máy chủ ép. Trên SQLite các cột quyền chi tiết từng mặc định thành chữ `'false'` (đọc ra là bật) làm máy thử hiện thừa quyền; Postgres không bị.
 
-### Vai mẫu có mục thừa hoặc thiếu (chưa đổi, chờ chủ quyết)
+### Vai mẫu đã đổi (bước 3c, điều phối chốt 26/12/2026)
 
-Đọc từ thanh bên của từng vai ở cả hai bản. Ba dòng về tổ sản xuất chỉ đúng với Sao Việt Nhật (Hà Phương dùng Sản xuất tại xưởng, vai tổ đã có ô ở đó).
+Chỉ bản cài mới, không migration. Test: `tests/test_vai_mau_quyet_3c.py`.
 
-| Vai mẫu | Thấy |
+| Vai mẫu | Đổi |
 | --- | --- |
-| Quản lý giao hàng, Nhân viên giao hàng | không có Phiếu giao hàng (ở Hà Phương đây là việc hằng ngày của hai vai này; Nhân viên giao hàng chỉ còn Nội quy và các mục của mình) |
-| Tổ trưởng SX | ở dòng tổ chỉ có Xem, không có Thực hiện lệnh, Xác nhận sản lượng, Kho |
-| Tổ trưởng SX, Thợ SX | xem được mọi tổ; có Kế hoạch vật tư, Xếp lịch |
-| Thủ kho, Quản lý kho | có đủ các tổ sản xuất, Xếp lịch |
-| Kế toán bán hàng | không có Công nợ phải thu, Khách hàng |
-| Kế toán tổng hợp | không có Báo cáo công nợ, Báo cáo thu chi |
-| Giám đốc Kinh doanh | không có Phiếu giao hàng trong khi Trưởng phòng KD và NV Sales có |
-| Kế hoạch SX | có Phòng ban |
-| Hành chính nhân sự: Nhân viên | không có Hồ sơ nhân sự |
+| Quản lý giao hàng, Nhân viên giao hàng | thêm Xem Phiếu giao hàng, phạm vi Tất cả, không thấy tiền. Nhân viên cũng Tất cả vì phiếu giao chỉ lọc theo người lập và chủ đơn: để "Của tôi" thì người đi giao không thấy phiếu nào |
+| Giám đốc Kinh doanh | thêm Xem Phiếu giao hàng, không thấy tiền (như Trưởng phòng KD) |
+| Kế toán bán hàng | thêm Xem Công nợ phải thu, Khách hàng, Đơn hàng thương mại |
+| Kế toán tổng hợp | thêm Xem Đơn hàng thương mại, Báo cáo công nợ, Báo cáo thu chi |
+| Tổ trưởng SX của một tổ | chỉ còn dòng tổ mình: Xem, Thực hiện lệnh, Xác nhận sản lượng |
+| Thợ SX của một tổ | chỉ còn dòng tổ mình: Xem, Thực hiện lệnh |
+| Thủ kho, Quản lý kho | bỏ mọi dòng tổ và Xếp lịch: các đường nhập xuất, phiếu kho không hỏi hai thứ này |
+
+Giữ nguyên: Kế hoạch SX, Nhân viên HCNS, Tổ trưởng và Thợ ở phòng cha Sản xuất. Ô Kho ở dòng tổ (xin lĩnh, nhập lại vật tư, khuôn) không nằm trong quyết định nên tổ trưởng mẫu chưa có. Ở Hà Phương dòng theo tổ không có tác dụng, quyền xưởng đi theo Sản xuất tại xưởng.
 
 ### Trợ lý kinh doanh (bổ sung 26/12/2026)
 
