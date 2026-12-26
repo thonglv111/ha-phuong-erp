@@ -591,8 +591,10 @@ class StockVoucherService:
 
     def _lo_cung_khoa(self, kho_id: int, hang: tuple[str, int], goc: str, kr: int, kd: int) -> list:
         """Lô xuất được ĐÚNG khoá (đơn vị gốc + khổ, kể cả khổ trống) — không khớp lỏng theo khổ."""
-        return [lo for lo in self.lots.issuable_lots(hang, kho_id, goc=goc, kho_rong=kr, kho_dai=kd)
-                if (int(lo.kho_rong or 0), int(lo.kho_dai or 0)) == (kr, kd)]
+        lo_hop = [lo for lo in self.lots.issuable_lots(hang, kho_id, goc=goc, kho_rong=kr, kho_dai=kd)
+                  if (int(lo.kho_rong or 0), int(lo.kho_dai or 0)) == (kr, kd)]
+        self.lots.khoa_nhieu(lo.id for lo in lo_hop)
+        return lo_hop
 
     def _ke_hoach_xuat_am(self, v: StockVoucher, req) -> list[tuple]:
         """Tính TRONG BỘ NHỚ cách ghi sổ phiếu xuất khi được phép âm, chưa sửa gì.
@@ -828,6 +830,14 @@ class StockVoucherService:
         ke_hoach_am = None
         xuat_am = (v.loai == VOUCHER_XUAT and not tat(XUAT_KHO_AM)
                    and not (v.dieu_chuyen or req.dieu_chuyen))
+        if v.loai == VOUCHER_XUAT:
+            # KHOÁ mọi lô có thể bị trừ, MỘT lượt, trước khi đọc số: hai phiếu khác nhau cùng ăn một lô
+            # thì lượt sau chờ lượt trước commit. Được xuất âm thì phần thiếu lấy thêm lô khác của món.
+            lo_ids = {ln.lot_id for ln in v.lines if ln.lot_id}
+            if xuat_am:
+                for hang in {(ln.hang_loai, ln.hang_id) for ln in v.lines}:
+                    lo_ids |= {lo.id for lo in self.lots.issuable_lots(hang, v.kho_id)}
+            self.lots.khoa_nhieu(lo_ids)
         if xuat_am:
             # XUẤT QUÁ TỒN: tính hết trong bộ nhớ, hỏi (409) khi chưa được đồng ý — chưa ghi gì.
             ke_hoach_am = self._ke_hoach_xuat_am(v, req)
@@ -1137,6 +1147,7 @@ class StockVoucherService:
             for _grp, rl, tong_cu, moi in ke_hoach if tong_cu - moi > 1e-9
         }
         ap_khach_nhan = self._kiem_so_khach_nhan(req, moi_theo_dong, actor=user)
+        self.lots.khoa_nhieu(ln.lot_id for ln in v.lines)   # sau phiếu kho và phiếu giao, trước khi trả lô
 
         # --- Pha 2: ghi + gom tóm tắt thay đổi (nhật ký đọc được: "tên: tổng cũ → tổng mới") ---
         changes: list[str] = []
@@ -1493,7 +1504,12 @@ class StockVoucherService:
             # HAI BƯỚC (In Hà Phương, design 30/11 phần 5): ghi sổ NGAY phiếu xuất kho đi (trừ tồn kho đi),
             # phiếu nhập kho nhận để nháp = "Chờ nhận" — người quản lý kho nhận đếm hàng rồi nhập
             # (`nhan_dieu_chuyen`). Trong lúc chờ, hàng "Đang chuyển": không thuộc tồn kho nào.
-            src_req_post = self._apply_post(xuat, user)
+            try:
+                src_req_post = self._apply_post(xuat, user)
+            except StockVoucherError:
+                self.vouchers.db.rollback()
+                self.huy_dieu_chuyen(dest_req.id, "Chuyển kho không ghi sổ được", user)
+                raise
             self._nhat_ky(user, "kho_phieu_ghi_so", xuat, them=f"xuất điều chuyển, chờ kho nhận {dest_req.ma}",
                           commit=False)
             self.vouchers.db.commit()
@@ -1582,6 +1598,10 @@ class StockVoucherService:
             raise StockVoucherError(
                 "Điều chuyển đã ghi sổ — không hủy được, hãy điều chuyển ngược lại."
             )
+        # Khoá rồi hỏi lại: hai lượt huỷ (hoặc huỷ và nhận) cùng lúc thì lượt sau không trả lô lần nữa.
+        self.vouchers.lock_for_update(dest_v_id)
+        if self.vouchers.draft_ids_by_request([dest_req.id]).get(dest_req.id) != dest_v_id:
+            raise StockVoucherError("Điều chuyển này đã nhập hoặc đã huỷ.")
         dest_v = self.vouchers.get(dest_v_id)
         src_v = self.vouchers.get(dest_req.xuat_voucher_id) if dest_req.xuat_voucher_id else None
         # Hai bước (In Hà Phương): kho đi huỷ hoặc kho nhận từ chối — người quản lý của một trong hai kho.
@@ -1597,6 +1617,7 @@ class StockVoucherService:
             src_v = self.vouchers.get_with_lines(src_v.id)
             src_req_tra = self.requests.get_with_lines(src_v.request_id)
             rl_by_id = {rl.id: rl for rl in (src_req_tra.lines if src_req_tra else [])}
+            self.lots.khoa_nhieu(ln.lot_id for ln in src_v.lines)
             for ln in src_v.lines:
                 lot = self.lots.get(ln.lot_id) if ln.lot_id else None
                 if lot is not None:
