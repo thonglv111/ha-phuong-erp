@@ -747,6 +747,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             # Giao hàng: người bán theo dõi hàng của khách mình tới đâu (PRD §3, persona "Bộ phận
             # Bán hàng"). Xem + thao tác + huỷ yêu cầu; KHÔNG lên kế hoạch, KHÔNG soi tài xế.
             "giao_hang": {**_read(SCOPE_ALL), "can_create": True, "can_cancel": True},
+            "phieu_giao_hang": _read(SCOPE_ALL),  # theo dõi phiếu, cùng mức với Trưởng phòng KD
             "nghi_phep": _leave_self(),
         },
     ),
@@ -835,7 +836,6 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             # Giữ nguyên mức cũ khi tách khoá (17/08/2026). Kho là bên đọc Kế hoạch vật tư nhiều
             # nhất — bảng cân đối nói hôm nào phải có giấy gì, đúng việc của người giữ kho.
             "ke_hoach_vat_tu": _read(SCOPE_ALL),
-            "xep_lich": _read(SCOPE_ALL),
             # Kho là nơi phát hiện tồn chạm ngưỡng ⇒ nơi đề nghị mua bù.
             "yeu_cau_mua_hang": _ycmh_lap(SCOPE_ALL),
         },
@@ -858,7 +858,6 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "lenh_san_xuat": _read(SCOPE_ALL),
             "theo_doi_san_xuat": _read(SCOPE_ALL),
             "ke_hoach_vat_tu": _read(SCOPE_ALL),
-            "xep_lich": _read(SCOPE_ALL),
             "yeu_cau_mua_hang": _ycmh_lap(SCOPE_ALL),
         },
     ),
@@ -873,6 +872,10 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "hoa_don_ban": _rcu(SCOPE_ALL),
             "phieu_giao_hang": {**_read(SCOPE_ALL), "can_view_cost": True},
             "bao_cao_kinh_doanh": _read(SCOPE_ALL),
+            # Đối chiếu khi ghi hóa đơn, thu tiền: công nợ phải thu, hồ sơ khách, đơn thương mại — chỉ Xem.
+            "cong_no_phai_thu": _read(SCOPE_ALL),
+            "khach_hang": _read(SCOPE_ALL),
+            "don_ban_thuong_mai": _read(SCOPE_ALL),
             # Xem lệnh SX của MỌI đơn: cùng phạm vi ALL với đơn hàng.
             "lenh_san_xuat": _read(SCOPE_ALL),
             "theo_doi_san_xuat": _read(SCOPE_ALL),
@@ -900,6 +903,9 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "hoa_don_ban": {**_rcu(SCOPE_ALL), "can_cancel": True},
             "hoa_don_mua": {**_rcu(SCOPE_ALL), "can_cancel": True},
             "cong_no_phai_thu": _read(SCOPE_ALL),
+            "bao_cao_cong_no": _read(SCOPE_ALL),
+            "bao_cao_thu_chi": _read(SCOPE_ALL),
+            "don_ban_thuong_mai": _read(SCOPE_ALL),
             # Tài khoản ngân hàng: ô Thao tác trên ma trận là MỘT công tắc cho cả thêm, sửa, ngừng dùng
             # (máy chủ gác cả việc thêm bằng `update`). Không có xoá.
             "tk_ngan_hang": {**_read(SCOPE_ALL), "can_update": True},
@@ -1064,6 +1070,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "lenh_san_xuat": _read(SCOPE_ALL),
             "theo_doi_san_xuat": _read(SCOPE_ALL),
             "khach_hang": _read(SCOPE_ALL),
+            "phieu_giao_hang": _read(SCOPE_ALL),  # không thấy tiền
             "nghi_phep": _leave_self(),
         },
     ),
@@ -1076,6 +1083,9 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
         {
             "dashboard": _read(SCOPE_OWN),
             "giao_hang": {**_read(SCOPE_OWN), "can_create": True},
+            # Phạm vi Tất cả vì phiếu giao chỉ lọc theo người lập phiếu và chủ đơn, không theo người đi
+            # giao: để "Của tôi" thì người đi giao không thấy phiếu nào. Không thấy tiền.
+            "phieu_giao_hang": _read(SCOPE_ALL),
             # Tự phục vụ như thợ xưởng (không phải giờ hành chính): xin nghỉ, khai tăng ca
             # cho chuyến chạy tối, xem công của mình.
             "nghi_phep": _leave_self(),
@@ -1208,6 +1218,41 @@ def cap_moi_kho_theo_mau(db: Session) -> None:
             continue
         for khoa in _bung_khoa(db, MOI_KHO):
             roles.set_permission(role_id=role.id, module_key=khoa, commit=False, **perms[MOI_KHO])
+    db.commit()
+
+
+def quyen_to_vai_mau(db: Session) -> None:
+    """Ô theo tổ của vai mẫu, chạy sau khi đã chép quyền `san_xuat` sang các tổ. Tổ trưởng, Thợ của một tổ
+    chỉ có ô ở ĐÚNG tổ mình (theo phòng ban chứa vai, không theo tên tổ): Xem, Thực hiện lệnh, tổ trưởng
+    thêm Xác nhận sản lượng. Vai ở phòng cha "Sản xuất" giữ nguyên. Thủ kho, Quản lý kho không cần ô tổ:
+    không bước nhập xuất nào hỏi tới."""
+    from sqlalchemy import delete
+
+    from .models.role import RolePermission
+    from .services.quyen_to import khoa_to
+
+    depts = DepartmentRepository(db)
+    roles = RoleRepository(db)
+
+    def bo_o_to(role_id: int) -> None:
+        db.execute(delete(RolePermission).where(
+            RolePermission.role_id == role_id, RolePermission.module_key.startswith("to_sx_")))
+
+    for to in depts.to_san_xuat():
+        for ten, xac_nhan in (("Tổ trưởng SX", True), ("Thợ SX", False)):
+            vai = roles.get_by_name_and_department(ten, to.id)
+            if vai is None or to.name == "Sản xuất":
+                continue
+            bo_o_to(vai.id)
+            roles.set_permission(
+                role_id=vai.id, module_key=khoa_to(to.id), commit=False, can_read=True, can_create=False,
+                can_update=False, can_delete=False, scope=SCOPE_ALL, can_run_order=True,
+                can_confirm_output=xac_nhan)
+    kho = depts.get_by_name("Kho")
+    for ten in ("Thủ kho", "Quản lý kho"):
+        vai = roles.get_by_name_and_department(ten, kho.id) if kho else None
+        if vai is not None:
+            bo_o_to(vai.id)
     db.commit()
 
 
@@ -3325,6 +3370,7 @@ def seed_du_lieu(db: Session, *, demo: bool) -> None:
         # Hàm trên đặt quyền ở nút đang giữ quyền cũ, kể cả tổ CHA. Tổ cha chỉ là nhóm (lưu ma
         # trận là trắng dòng đó) nên đẩy xuống tổ lá ngay (cùng luật với migration 0387).
         day_quyen_nhom_xuong_to_la(db)
+        quyen_to_vai_mau(db)
         # Khối VĂN PHÒNG: mỗi vai trò có một người thật cầm (tài khoản + hồ sơ + lương). Cũng
         # phải chạy TRƯỚC `backfill_employee_profiles` vì lý do y hệt hàm trên.
         seed_van_phong_staff(db)
