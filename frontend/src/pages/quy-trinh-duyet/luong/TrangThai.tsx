@@ -5,8 +5,9 @@ import { useCallback, useMemo, useRef, useState } from "react";
 
 import { duyetApi, type ThieuNguoiDuyet, type TrangThaiLoai } from "../../../api/duyet";
 import { EmptyState } from "../../../components/EmptyState";
-import { Chip, useTai, type SacChip } from "../chung";
+import { Chip, useTai } from "../chung";
 import { CAO, RONG, thanhNet, xepTrangThai } from "./xepTrangThai";
+import { sacTrangThai } from "./chu";
 
 export function TrangThai({ token, loai, thieu = [], onLuong }: {
   token: string; loai: string; thieu?: readonly ThieuNguoiDuyet[]; onLuong: () => void;
@@ -63,7 +64,7 @@ export function TrangThai({ token, loai, thieu = [], onLuong }: {
             const o = so.cho.get(s.key)!;
             return (
               <button key={s.key} type="button" aria-pressed={sang === s.key}
-                className={`qtl__tt-o qtd__chip--${s.tone as SacChip}${sang === s.key ? " is-chon" : ""}`}
+                className={`qtl__tt-o qtd__chip--${sacTrangThai(s.tone)}${sang === s.key ? " is-chon" : ""}`}
                 style={{ left: o.x - RONG / 2, top: o.y, width: RONG, height: CAO }} onClick={() => chon(s.key)}>
                 {s.label}
               </button>
@@ -83,7 +84,7 @@ export function TrangThai({ token, loai, thieu = [], onLuong }: {
             <article key={s.key} className={sang === s.key ? "is-chon" : undefined} onClick={() => setSang(s.key)}
               ref={(e) => { if (e) khoi.current.set(s.key, e); else khoi.current.delete(s.key); }}>
               <header>
-                <Chip sac={s.tone as SacChip} cham>{s.label}</Chip>
+                <Chip sac={sacTrangThai(s.tone)} cham>{s.label}</Chip>
                 {s.key === d.cho_duyet && (
                   <button type="button" className="qtl__link" onClick={onLuong}>Ai duyệt: xem Luồng duyệt</button>
                 )}

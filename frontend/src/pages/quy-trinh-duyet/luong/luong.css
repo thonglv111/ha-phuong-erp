@@ -378,3 +378,7 @@ li.is-doi { color: var(--tt-vang-fg); }
 
 /* Câu nói rõ luồng chưa có bước thì gửi là chốt luôn. */
 .qtl__khong-buoc { margin: 0; padding: 8px 16px; font-size: 13px; color: var(--ash); }
+
+/* Mũi tên ô chọn vẽ nét như ở Công việc, chữ "▾" nhỏ gần như không thấy. */
+.qtl .sel__caret, .qtd .sel__caret { width: 7px; height: 7px; margin: 0 3px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; font-size: 0 !important; transform: translateY(-2px) rotate(45deg); }
+.qtl .sel__trigger.is-open .sel__caret, .qtd .sel__trigger.is-open .sel__caret { transform: translateY(2px) rotate(225deg); }
