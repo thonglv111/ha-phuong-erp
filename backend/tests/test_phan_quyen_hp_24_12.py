@@ -81,7 +81,8 @@ def test_xem_cach_giao_theo_loai_don(client, hp):
 
 # --- 14: dòng Đơn mua hàng của Kế toán ----------------------------------------------------------------
 def test_tat_duyet_don_mua_thi_ma_tran_khong_bay_dong(client, monkeypatch):
-    h = _h(_nguoi("dm", {"phong_ban": {"can_read": True}, "ke_toan": {"can_read": True}}))
+    h = _h(_nguoi("dm", {"phong_ban": {"can_read": True}, "ke_toan": {"can_read": True},
+                         "phieu_chi": {"can_read": True}}))
 
     def dong():
         r = client.get("/api/rbac/modules", headers=h)
@@ -91,7 +92,7 @@ def test_tat_duyet_don_mua_thi_ma_tran_khong_bay_dong(client, monkeypatch):
     assert "ke_toan" in dong()
     monkeypatch.setattr(settings, "phan_he_tat", "duyet_don_mua")
     assert "ke_toan" not in dong() and "phieu_chi" in dong()
-    # Quyền đang có không mất: link mã đơn ở Phiếu chi vẫn mở được đơn mua.
+    # Link mã đơn ở Phiếu chi vẫn mở được đơn mua, nhờ ô Xem của Phiếu chi (ô Kế toán cũ không còn mở đơn).
     # Qua được cổng quyền nên mã không có thì 404, không phải 403.
     assert client.get("/api/purchase-requests/theo-ma/DMH-KHONG-CO", headers=h).status_code == 404
 

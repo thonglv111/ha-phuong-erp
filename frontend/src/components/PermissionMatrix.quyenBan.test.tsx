@@ -54,9 +54,9 @@ describe("Ma trận quyền: bán hàng thương mại", () => {
 });
 
 describe("Ma trận quyền: dòng Đơn mua hàng của Kế toán", () => {
-  it("còn duyệt đơn mua thì có dòng, tắt thì ẩn", () => {
+  it("dòng đã bỏ khỏi ma trận, bật hay tắt duyệt đơn mua đều không có", () => {
     dung(["ke_toan", "phieu_chi"]);
-    expect(screen.queryByText("Đơn mua hàng", { selector: ".rdx-perm__mod" })).not.toBeNull();
+    expect(screen.queryByText("Đơn mua hàng", { selector: ".rdx-perm__mod" })).toBeNull();
     cleanup();
     tatDs = ["duyet_don_mua"];
     dung(["ke_toan", "phieu_chi"]);
