@@ -174,6 +174,9 @@ textarea.pgh-o { resize: vertical; }
   /* Làm theo việc được giao thì nút Trả lại việc đứng riêng một hàng. */
   .pgh-lap .kt-ngan__chan:has(.dv-tra) { flex-wrap: wrap; }
   .pgh-lap .kt-ngan__chan > .dv-tra { flex: 1 0 100%; }
+  /* Câu nhắc còn thiếu gì đứng riêng một hàng, không chen giữa các nút. */
+  .pgh-lap .kt-ngan__chan:has(> .pgh-phu) { flex-wrap: wrap; }
+  .pgh-lap .kt-ngan__chan > .pgh-phu { flex: 1 0 100%; }
   /* Bốn tab thấy đủ, hết chỗ thì xuống hàng (hàng tab chung của hệ thì cuộn ngang). */
   .pgh-tab .lds-flt.lds-flt { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0 !important; }
   .pgh-tab .lds-flt.lds-flt button { flex: 1 1 auto; }

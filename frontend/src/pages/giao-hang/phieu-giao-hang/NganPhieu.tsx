@@ -148,7 +148,8 @@ export function NganPhieu({
             {menuHuy && (
               <MenuThaoTac muc={[{
                 nhan: "Hủy phiếu",
-                phu: daRaKho ? "Kho đã xuất hàng nên không hủy được. Dùng Khách trả hàng."
+                phu: daRaKho ? `Kho đã xuất hàng nên không hủy được. ${can("phieu_giao_hang", "handover")
+                  ? "Dùng Khách trả hàng." : "Khách trả hàng thì nhờ người có ô Khách trả hàng."}`
                   : p.trang_thai === "cho_duyet" ? "Đang chờ duyệt. Rút lại trước rồi mới hủy được."
                   : p.trang_thai === "da_gui_kho" ? "Đề nghị kho hủy theo, hàng trở lại đơn"
                     : "Phiếu còn trong danh sách với dấu Đã hủy",

@@ -193,6 +193,15 @@ describe("NganPhieu: khách trả hàng và hủy phiếu", () => {
     expect(muc).toHaveTextContent("Dùng Khách trả hàng");
   });
 
+  it("người không có ô Khách trả hàng thì câu khóa không bảo họ tự dùng nút đó", async () => {
+    quyen.tra = false;
+    mo();
+    await userEvent.click(await screen.findByRole("button", { name: "Thao tác khác" }));
+    const muc = screen.getByRole("menuitem", { name: /Hủy phiếu/ });
+    expect(muc).toHaveTextContent("nhờ người có ô Khách trả hàng");
+    expect(muc).not.toHaveTextContent("Dùng Khách trả hàng");
+  });
+
   it("đã lập hóa đơn một phần: ghi số trả ngay được, gõ quá thì báo ngay trong hộp", async () => {
     goi.chiTiet.mockImplementation(async () => {
       const p = daXuat();
