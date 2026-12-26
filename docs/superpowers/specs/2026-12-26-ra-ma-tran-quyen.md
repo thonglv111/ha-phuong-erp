@@ -762,3 +762,25 @@ Vai mẫu lệch sách Kinh doanh mục Trợ lý và Sale khác nhau ở đâu.
 | Đơn hàng bán | Xem, Thao tác (không xóa), không có Sửa, hủy đơn đã chốt |
 
 Đơn thương mại vẫn chỉ Xem. NV Sales giữ nguyên.
+
+### Bảng kết quả dò tiền theo vai
+
+Gộp các vai thấy giống nhau; bỏ vai Giám đốc (đủ quyền). Số đo trước khi thêm ô cho Trợ lý kinh doanh: từ nay Trợ lý thấy thêm giá vốn, giá báo giá như Giám đốc Kinh doanh, đúng ô mới cấp. Hà Phương không có cặp vai, đường đọc nào thêm.
+
+| Vai | Màn (đường đọc) | Trường tiền thấy được | Kết luận |
+| --- | --- | --- | --- |
+| Giám đốc Kinh doanh, Trưởng phòng KD | Báo giá | giá bán, giá vốn, biên, VAT | Đúng: ô Xem báo giá, phạm vi của vai |
+| Giám đốc Kinh doanh, Trưởng phòng KD | Phiếu tính giá | giá vốn đơn, tổng giá vốn, đơn giá dòng | Đúng: ô Xem chi tiết giá vốn |
+| Giám đốc Kinh doanh, Trưởng phòng KD, Trợ lý, Kế toán bán hàng, Kế toán tổng hợp, Quản lý giao hàng | Đơn hàng bán, hóa đơn của một đơn | tổng giá trị, cọc, số chưa xuất hóa đơn | Đúng: ô Xem đơn là thấy tiền; hóa đơn của đơn gác theo phạm vi đơn |
+| Giám đốc Kinh doanh, Trưởng phòng KD, Trợ lý, Quản lý giao hàng | Khách hàng | doanh số, tổng giá trị báo giá, tiền đơn đã chốt | Đúng: ô Xem khách hàng. Quản lý giao hàng có cần thấy doanh số không là việc nên xem lại |
+| Giám đốc Kinh doanh, Trưởng phòng KD, Kế toán bán hàng, Kế toán tổng hợp, Quản lý giao hàng | Báo cáo kinh doanh | đơn giá, thành tiền, cọc theo khách | Đúng: ô Xem báo cáo. Quản lý giao hàng nên xem lại |
+| Kế toán bán hàng, Kế toán tổng hợp | Phiếu thu | số tiền phiếu và từng khoản | Đúng: việc của kế toán |
+| Kế toán tổng hợp, Trưởng phòng HCNS | Lương, tạm ứng | lương cơ bản, số tạm ứng | Đúng: ô lương đã cấp |
+| Kế hoạch SX, Kế toán tổng hợp, Nhân viên và Trưởng bộ phận mua hàng | Yêu cầu mua hàng, Nhà cung cấp | đơn giá mua, VAT | Đúng: ô Xem mua hàng là thấy tiền |
+| Kế toán kho (cùng Kế hoạch SX, Kế toán tổng hợp, mua hàng) | So giá nhà cung cấp | đơn giá, giá quy đổi | Đúng: cùng luật mua hàng |
+| NV Sales, Trưởng phòng KD, Giám đốc Kinh doanh | Danh mục Giấy, Vật tư khác | đơn giá mua | Đúng theo L-SX-39: ô Xem chi tiết giá vốn của Tính giá |
+| Thủ kho, Quản lý kho | Danh mục Giấy, Vật tư khác | đơn giá mua và các phiên bản | Đúng theo ô đã cấp (Giấy: Xem giá; Vật tư dùng chung). Ghi chú trong seed lại nói thủ kho không xem giá vốn: chủ dự án cần chọn |
+| Kế toán kho | Danh sách lô tồn | đơn giá nhập | Đúng: ô Xem giá thành. Thủ kho, Quản lý kho chỉ thấy số lượng |
+| NV Sales, Trưởng phòng KD, Giám đốc Kinh doanh, Kế hoạch SX | Danh mục Công đoạn | đơn giá nằm trong ô Ghi chú tự gõ | Không phải trường tiền; chữ người khai tự viết trong dữ liệu mẫu |
+
+Loại khỏi bảng vì tên giống tiền mà không phải: số lượng còn lại, số ngày còn lại, hệ số, số báo giá, bậc bù hao.
