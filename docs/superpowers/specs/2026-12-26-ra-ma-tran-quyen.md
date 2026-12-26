@@ -707,3 +707,45 @@ Sửa trong `app/seed.py`. Phân hệ tắt thì `seed_roles` bỏ qua các dòn
 ### Phải khai trước khi dùng
 
 Trưởng đơn vị của Kinh doanh, Kho, Kế toán, Mua hàng, Giao hàng (màn Phòng ban). Để trống thì đơn của các phòng này không gửi duyệt được ở những bước "Trưởng đơn vị"; lỗi chỉ hiện lúc gửi. Màn Quy trình duyệt chưa cảnh báo trước trên thẻ bước hay tab Trạng thái, mới có chữ "Chưa khai trưởng" trong ô chọn đơn vị.
+
+## Kiểm cuối ma trận quyền (26/12/2026, bước 3b)
+
+Hai bản, vai mẫu của máy cài mới, dữ liệu mẫu trên máy thử SQLite.
+
+### Đối chiếu hai chiều
+
+`tests/test_o_quyen_hai_chieu.py` quét cả `require_*`, `authz.can(...)` trong thân hàm, `can(...)` ở giao diện và thanh bên. Một ô lệch được giữ: `phieu_thu:manage_status` (nút Đã thu cho phiếu cũ còn chờ, đã quyết không bày lại). Không có ô bày ra mà không đâu hỏi, ngoài các ô đã khóa xám.
+
+### Đường đẩy sự kiện, tệp đính kèm, xuất hàng, phiếu giao
+
+- Đẩy sự kiện (đọc mã): mọi lượt gửi đều có lọc theo màn, tổ hoặc người nhận; không tin nào mang số tiền.
+- Tệp đính kèm: phải đăng nhập và có ô Xem của màn chứa tệp. Tên tệp có 8 ký tự ngẫu nhiên nên không đoán được địa chỉ. Chỉ Hồ sơ nhân sự và ảnh khuôn mặt lọc theo phạm vi: tệp của khách hàng, báo giá, đơn bán ngoài phạm vi vẫn tải được nếu đã biết đúng địa chỉ. Giữ, chưa sửa.
+- Xuất hàng đơn thương mại và lập, sửa, xác nhận phiếu giao (gọi thật, `tests/test_quyen_xuat_hang_phieu_giao.py`): thiếu ô hoặc ngoài phạm vi đều bị chặn; phản hồi xuất hàng không mang giá vốn. Đơn thương mại xuất hàng theo ô Chỉnh sửa, ghi sổ cần thêm ô của kho.
+
+### Tiền theo từng vai mẫu
+
+Đăng nhập cả 33 vai, gọi 579 đường đọc ở mỗi bản, dò trường tiền trong JSON. Không thấy đường nào trả tiền trái luật đang chạy (Xem đơn, mua hàng, kế toán là thấy tiền; kho và danh mục theo ô xem giá). Ba chỗ nên biết:
+
+- Ghi chú công đoạn là chữ tự gõ, dữ liệu mẫu có ghi đơn giá trong đó nên người không có ô xem giá vẫn đọc được.
+- Thủ kho và Quản lý kho được cấp Xem giá ở danh mục Giấy.
+- Dữ liệu mẫu không có đơn thương mại, thuê gia công, phiếu giao nên phép dò không phủ số liệu của ba mảng này (đã phủ bằng test riêng và lượt rà trước).
+
+### Vai mẫu lưu không đổi
+
+`tests/test_vai_mau_luu_khong_doi.py`: cả 33 vai ở cả hai bản mở rồi Lưu, quyền y nguyên. Đã sửa: quyền ở dòng tổ cha được đẩy xuống tổ lá ngay lúc seed; Chấm công, Nghỉ phép, Tăng ca khai đủ như máy chủ ép. Trên SQLite các cột quyền chi tiết từng mặc định thành chữ `'false'` (đọc ra là bật) làm máy thử hiện thừa quyền; Postgres không bị.
+
+### Vai mẫu có mục thừa hoặc thiếu (chưa đổi, chờ chủ quyết)
+
+Đọc từ thanh bên của từng vai.
+
+| Vai mẫu | Thấy |
+| --- | --- |
+| Quản lý giao hàng, Nhân viên giao hàng | không có Phiếu giao hàng |
+| Tổ trưởng SX | ở dòng tổ chỉ có Xem, không có Thực hiện lệnh, Xác nhận sản lượng, Kho |
+| Tổ trưởng SX, Thợ SX | xem được mọi tổ; có Kế hoạch vật tư, Xếp lịch |
+| Thủ kho, Quản lý kho | có đủ các tổ sản xuất, Xếp lịch |
+| Kế toán bán hàng | không có Công nợ phải thu, Khách hàng |
+| Kế toán tổng hợp | không có Báo cáo công nợ, Báo cáo thu chi |
+| Giám đốc Kinh doanh | không có Phiếu giao hàng trong khi Trưởng phòng KD và NV Sales có |
+| Kế hoạch SX (SVN) | có Phòng ban |
+| Hành chính nhân sự: Nhân viên | không có Hồ sơ nhân sự |
