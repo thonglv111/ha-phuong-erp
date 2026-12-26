@@ -80,3 +80,25 @@ def test_ke_toan_xem_don_thuong_mai(client, monkeypatch):
             q = vai[("Kế toán", ten)]
             assert _xem(q, "don_ban_thuong_mai") == (True, "all"), ten
             assert not q["don_ban_thuong_mai"].can_update, ten
+
+
+def test_to_truong_cua_bo_phan_giao_viec_o_ke_hoach_bo_phan_minh(client):
+    """Mỗi bộ phận tự chọn máy và nhóm thợ (07/11): vai mẫu phải có người bấm được Giao việc, không
+    thì ngoài Giám đốc chẳng ai đi tiếp được sau khi phát lệnh."""
+    from app.services.quyen_to import doc_cay
+    from app.services.san_xuat.bo_phan import danh_sach_bo_phan
+
+    with SessionLocal() as db:
+        seed_du_lieu(db, demo=True)
+        vai = _vai(db)
+        cay = doc_cay(db)
+        bo_phan = danh_sach_bo_phan(cay)
+        assert bo_phan
+        for bp in bo_phan:
+            ten = cay.ten[bp]
+            dong = {k: p for k, p in vai[(ten, "Tổ trưởng SX")].items()
+                    if k.startswith("ke_hoach_bp_") and p.can_read}
+            assert list(dong) == [f"ke_hoach_bp_{bp}"], ten
+            assert dong[f"ke_hoach_bp_{bp}"].can_update, ten
+            assert not [k for k, p in vai[(ten, "Thợ SX")].items()
+                        if k.startswith("ke_hoach_bp_") and (p.can_read or p.can_update)], ten
