@@ -78,3 +78,8 @@ button.vc-viec__ten:hover { text-decoration: underline; }
   .vc-the .cv-ma { align-self: flex-start; padding: 0; }
   .vc-the .nv-chon { width: 100%; max-width: none; }
 }
+
+/* Điện thoại: thẻ việc đã có viền, không lồng thêm khung bảng bên ngoài. */
+@media (max-width: 639px) {
+  .lds-sheet:has(> .vc-the) { border: 0; background: transparent; }
+}

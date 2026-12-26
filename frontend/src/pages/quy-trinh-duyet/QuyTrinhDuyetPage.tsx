@@ -1,6 +1,6 @@
 // Màn Quy trình duyệt (Quản lý hệ thống): bốn tab Luồng duyệt, Ủy quyền, Lượt chạy, Phân việc; bấm một loại chứng từ
 // thì mở trang luồng riêng của nó. Tab, loại và lượt đang mở ghi lên URL để tải lại hay gửi link vẫn đúng chỗ.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useCan } from "../../auth/permissions";
 import { chanRoiTrang } from "../../lib/chanRoiTrang";
@@ -50,6 +50,17 @@ export function QuyTrinhDuyetPage({ onMo, loaiMo, navSeq }: {
   }, [loaiMo, navSeq]);
   // "Sửa bước này" mở trang luồng với đúng bước đó đang chọn.
   const [buocMo, setBuocMo] = useState<string | null>(null);
+  // Bấm lại mục "Quy trình duyệt" khi đang ở trong một luồng: về danh sách luồng. Đang sửa dở thì `navigate`
+  // đã hỏi trước (`chanRoiTrang`), tới đây là người dùng đã đồng ý. Lần mở đầu giữ nguyên chỗ trên địa chỉ.
+  const seqCu = useRef(navSeq);
+  useEffect(() => {
+    if (navSeq === seqCu.current) return;
+    seqCu.current = navSeq;
+    if (loaiMo || !loai) return;
+    setLoai(null);
+    setBuocMo(null);
+    setTab("luong");
+  }, [navSeq, loaiMo, loai]);
   useDongBoUrl(MAN, {
     tab: tab === "luong" ? undefined : tab,
     loai: loai ?? undefined,
