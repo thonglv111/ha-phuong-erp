@@ -418,9 +418,10 @@ export function ThsxDrawer({
                         <dt>Khối lượng</dt><dd>{slText(cv)}</dd>
                         <dt>Dự kiến</dt>
                         <dd>
-                          {cv.du_kien_bat_dau ? ngayGio(cv.du_kien_bat_dau) : "—"}
-                          {" đến "}
-                          {cv.du_kien_ket_thuc ? ngayGio(cv.du_kien_ket_thuc) : "—"}
+                          {[
+                            cv.du_kien_bat_dau && `${cv.du_kien_ket_thuc ? "" : "từ "}${ngayGio(cv.du_kien_bat_dau)}`,
+                            cv.du_kien_ket_thuc && `đến ${ngayGio(cv.du_kien_ket_thuc)}`,
+                          ].filter(Boolean).join(" ") || "—"}
                         </dd>
                         {phutChay && <><dt>Chạy máy</dt><dd>{phutChay}</dd></>}
                         {/* Máy không lặp ở đây — cột phải (tab Tổng quan trên điện thoại) đã ghi. */}
