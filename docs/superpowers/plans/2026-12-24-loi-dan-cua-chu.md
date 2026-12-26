@@ -28,7 +28,7 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | 12 | Lập hóa đơn từ phiếu giao hàng | G | Tự bấm 26/12: đạt, phần khách trả đang chờ kho nhập không lập được hóa đơn | |
 | 13 | In từ phiếu giao hàng, chọn một trong hai mẫu | G | Tự bấm và in thử hai mẫu 26/12: đạt | |
 | 14 | Trợ lý bấm Xuất hàng bằng ô quyền riêng; Kinh doanh chỉ thao tác đơn nháp | G, H | Tự bấm 26/12: Sale mở đơn đã chốt chỉ xem, đơn nháp thì sửa và hủy được; Trợ lý có nút Lập phiếu giao hàng; còn vai mẫu cho cài mới | |
-| 15 | In Hà Phương không cho tồn kho âm | G, H | | Tự bấm 26/12: đơn thương mại xuất quá tồn bị chặn; còn đơn sản xuất, hai người xuất cùng lúc |
+| 15 | In Hà Phương không cho tồn kho âm | G, H | | Tự bấm 26/12: đơn thương mại xuất quá tồn bị chặn; hai người cùng xác nhận trên Postgres thì một phiếu bị chặn; còn đơn sản xuất, hai thủ kho ghi sổ cùng lúc |
 | 16 | Giao diện dễ dùng, dễ hiểu, sát qt-mold, module đặt đúng chỗ trên thanh bên | mọi gói | | |
 | 17 | Kiểm và sửa lại ma trận phân quyền sau khi xong hết | H | Tới 26/12: đổi tên sáu ô, gỡ ô duyệt cũ, luật hủy đơn mua đều đạt; còn vai mẫu, khối "Vai này đang duyệt", lần kiểm cuối | |
 | 18 | Tài liệu hướng dẫn khớp với phần mềm mới | H | | |
@@ -85,9 +85,11 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
 
 ## Việc phải nhớ kiểm trước khi báo xong
 
-- Hai người bấm duyệt cùng lúc trên Postgres (pytest chạy SQLite nên chưa kiểm được).
+- Hai người bấm cùng lúc trên Postgres: đã thử 26/12 trên một Postgres 18 tạm, mỗi ca ba tới bốn vòng. Gửi duyệt ba lần chỉ ra một lượt; hai người
+  cùng duyệt, hay một duyệt một từ chối, thì một người được, người kia nhận câu báo ai đã quyết; nhận việc, lập đơn từ một báo giá, xác nhận
+  phiếu giao cũng vậy; hai khách cùng lấy 5 trên tồn 7 chỉ một phiếu qua. Migration từ DB trắng chạy đủ, lượt hai không làm gì. Còn: hai thủ kho cùng ghi sổ.
 - Tin chuông hiện ngay trên màn thật, không phải tải lại trang.
-- Gỡ dữ liệu giả `frontend/src/pages/quy-trinh-duyet/__thu__/` và cờ `VITE_DUYET_THU`.
+- Dữ liệu giả `frontend/src/pages/quy-trinh-duyet/__thu__/` và cờ `VITE_DUYET_THU`: đã gỡ, rà lại 26/12 không còn.
 - Các gói D, E, F: mỗi loại chứng từ tự viết `doc_dong` không khóa, `khoa_nhieu` và `doc_nhieu` đọc theo lô, khai `trang_thai()` để tab Trạng thái không trống.
 - Tài liệu hướng dẫn của cả hai bản sửa cùng lượt với chức năng.
 - 25/12, chủ hỏi: "tài liệu phần chấm công sao không liên quan gì với khuôn mặt vậy hả". Cuốn Nhân sự và lương chỉ có hai câu, phần đủ nằm ở cuốn Cấu
