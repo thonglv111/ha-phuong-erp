@@ -44,24 +44,36 @@ def _xuat(client, h, oid, lid, qty):
 
 
 def _xuat_nhieu(oid, lines):
-    """Lần xuất kiểu CŨ (nút Xuất hàng đã bỏ): dữ liệu kiểu này còn nằm ở máy thật và đường Hà Phương vẫn
-    gọi `DeliveryService.xuat_hang`. Đi thẳng service, lỗi nghiệp vụ trả 400 như đường cũ."""
+    """Dựng lần xuất kiểu CŨ (nút Xuất hàng đã gỡ): yêu cầu + một chuyến ẩn không xe, người bấm đứng tên,
+    lên đơn là gửi kho. Dữ liệu kiểu này còn ở máy thật; lỗi nghiệp vụ trả 400."""
+    from app.repositories.phieu_giao_hang_repo import PhieuGiaoHangRepository
     from app.routers.delivery import _bao_kho, get_service
     from app.services.delivery_service import DeliveryError
     from app.services.stock_request_service import StockRequestError
+    from app.services.kho_thanh_pham import id_kho_thanh_pham
 
     with SessionLocal() as db:
         svc = get_service(db)
+        actor = db.query(User).filter(User.username == "admin").one()
         try:
-            kq = svc.xuat_hang(order_id=oid, ngay_can_giao=date.today(), ghi_chu="Giao sáng mai", scope="all",
-                               lines=[{"order_line_id": lid, "qty": q} for lid, q in lines],
-                               actor=db.query(User).filter(User.username == "admin").one())
+            emp = svc.employees.get_by_user_id(actor.id)
+            if emp is None:
+                raise DeliveryError("Tài khoản của bạn chưa gắn hồ sơ nhân viên.")
+            khoa = PhieuGiaoHangRepository(db)
+            khoa.khoa_khach(svc.orders.get_by_id(oid).customer_id)
+            khoa.khoa_kho(id_kho_thanh_pham(db))
+            yc = svc.tao_yeu_cau(order_id=oid, ngay_can_giao=date.today(), actor=actor, scope="all",
+                                 lines=[{"order_line_id": lid, "qty": q} for lid, q in lines])["request"]
+            phieu = svc.len_ke_hoach(request_id=yc.id, employee_id=emp.id, actor=actor,
+                                     ghi_chu_phan_cong="Xuất hàng tại đơn bán", scope="all", bao=False)["phieu"]
         except (DeliveryError, StockRequestError) as e:
             db.rollback()
             return _KetQua(400, {"detail": str(e)})
+        if phieu is not None:
+            phieu.ghi_chu = "Giao sáng mai"
         db.commit()
-        _bao_kho(svc, [kq["phieu"]])
-        return _KetQua(201, {"request_code": kq["request"].code, "phieu_kho": getattr(kq["phieu"], "ma", None)})
+        _bao_kho(svc, [phieu])
+        return _KetQua(201, {"request_code": yc.code, "phieu_kho": getattr(phieu, "ma", None)})
 
 
 def _chuyen(code: str) -> DeliveryTrip:

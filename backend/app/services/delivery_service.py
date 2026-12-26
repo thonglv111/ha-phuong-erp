@@ -38,7 +38,6 @@ from datetime import date, datetime, time, timedelta, timezone
 from .stock_request_service import StockRequestService
 from .hoa_don_ban.gia_tri_luot import KIND_TRIP
 from .hoa_don_ban.sua_xuat import so_khach_nhan_moi
-from .kho_thanh_pham import id_kho_thanh_pham
 from .thanh_pham_khai_bao import cum_ban, khai_mot_dong
 from ..realtime import hub
 from ..repositories.loc_danh_sach import ngay_vn
@@ -1352,32 +1351,6 @@ class DeliveryService:
         if bao:
             self.bao_tai_xe(trip, "Bạn được phân một chuyến giao mới.", viec="phan_chuyen")
         return {"trip": trip, "canh_bao": canh_bao, "phieu": phieu}
-
-    def xuat_hang(self, *, order_id, ngay_can_giao, lines, actor, scope: str,
-                  ghi_chu=None, dia_chi_id=None, lien_he_id=None) -> dict:
-        """XUẤT HÀNG ở đơn bán — bản cài tắt giao hàng (`app.phan_he`, In Hà Phương).
-
-        Không có màn Giao hàng, nhưng mọi chỗ đọc "đã giao" (đơn, tiến độ, lệnh SX, hoá đơn theo lần,
-        sợi nối kho ↔ đơn) đều đọc chuyến ⇒ vẫn lập yêu cầu + MỘT chuyến ẨN: người bấm đứng tên chuyến,
-        không xe, không lượt. Lên đơn = gửi kho luôn như đường thường; kho lập phiếu, ghi sổ đủ ⇒
-        `sau_ghi_so_xuat` tự chốt chuyến thành công. Không commit."""
-        emp = self.employees.get_by_user_id(getattr(actor, "id", 0) or 0)
-        if emp is None:
-            raise DeliveryError("Tài khoản của bạn chưa gắn hồ sơ nhân viên nên chưa xuất hàng được. "
-                                "Nhờ Nhân sự gắn hồ sơ rồi bấm lại.")
-        # Cùng khóa với phiếu giao hàng (khách → kho), không thì hai cửa cùng giữ quá tồn.
-        khoa = PhieuGiaoHangRepository(self.deliveries.db)
-        order = self.orders.get_by_id(order_id)
-        khoa.khoa_khach(getattr(order, "customer_id", None))
-        khoa.khoa_kho(id_kho_thanh_pham(self.deliveries.db))
-        kq = self.tao_yeu_cau(order_id=order_id, ngay_can_giao=ngay_can_giao, lines=lines,
-                              actor=actor, scope=scope, dia_chi_id=dia_chi_id,
-                              lien_he_id=lien_he_id)
-        ke = self.len_ke_hoach(request_id=kq["request"].id, employee_id=emp.id, actor=actor,
-                               ghi_chu_phan_cong="Xuất hàng tại đơn bán", scope=scope, bao=False)
-        if ke["phieu"] is not None and (ghi_chu or "").strip():
-            ke["phieu"].ghi_chu = ghi_chu.strip()[:1000]
-        return {"request": kq["request"], "trip": ke["trip"], "phieu": ke["phieu"]}
 
     def _tu_gui_kho(self, trip, *, actor, scope):
         """Đề nghị xuất kho của chuyến vừa lên đơn. Không ghi chú tự sinh nữa (12/10/2026): khách,
