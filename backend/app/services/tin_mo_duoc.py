@@ -18,11 +18,14 @@ _MAN: dict[str, tuple[str, ...]] = {
 }
 # Màn "Đơn mua hàng" của Kế toán đã gỡ: liên kết cũ mở đơn ở một trong các màn này.
 _MAN["ke_toan"] = ("thu_mua", "phieu_chi", "cong_no_phai_tra")
+# Màn mở từ ngăn một lượt chạy mà không kênh tin nào trỏ tới.
+_MAN |= {"phieu_giao_hang": ("phieu_giao_hang",), "nhan_su": ("nhan_su",), "ho_so_cua_toi": ("self_service",)}
 
 #: Tham số mở thẳng một chứng từ duyệt → các loại duyệt của chứng từ đó (khớp ngăn chỉ xem ở AppShell).
 _CHUNG_TU: dict[str, tuple[str, ...]] = {
     "openQuoteId": ("bao_gia",),
     "openDonMuaId": ("don_mua_hang",),
+    "openPhieuGiaoId": ("phieu_giao_hang",),
 }
 
 

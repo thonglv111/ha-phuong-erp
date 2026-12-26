@@ -12,6 +12,7 @@ import { PhanViecTab } from "./PhanViecTab";
 import { TrangLuong } from "./luong/TrangLuong";
 import { UyQuyen } from "./UyQuyen";
 import "./qtd.css";
+import type { NavParams } from "../../components/AppShell";
 
 const MAN = "quy-trinh-duyet";
 
@@ -26,7 +27,7 @@ const TABS: { id: TabChinh; ten: string }[] = [
 ];
 
 export function QuyTrinhDuyetPage({ onMo, loaiMo, navSeq }: {
-  onMo?: (man: string) => void;
+  onMo?: (man: string, params?: NavParams) => void;
   /** Tới từ thông báo: mở thẳng trang luồng của loại này. */
   loaiMo?: string;
   navSeq?: number;
@@ -80,7 +81,7 @@ export function QuyTrinhDuyetPage({ onMo, loaiMo, navSeq }: {
           onMoPhongBan={onMo && (() => onMo("phong-ban"))} />
       )}
       {tab === "luot-chay" && (
-        <LuotChay suaDuoc={suaDuoc} luot={luot} onLuot={setLuot}
+        <LuotChay suaDuoc={suaDuoc} luot={luot} onLuot={setLuot} onMo={onMo}
           onMoLoai={(t, buoc) => { setLuot(null); setMuc("so-do"); setBuocMo(buoc ?? null); setLoai(t); }} />
       )}
     </main>

@@ -1,5 +1,6 @@
 // Ngăn một lượt chạy: ai gửi gì lúc nào, đang đứng ở đâu (kẹt thì nói vì sao và lối ra), đường đã đi trên
 // sơ đồ và nhật ký từng người duyệt. Theo `run-detail.tsx` của qt-mold.
+import { ExternalLink } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import {
@@ -12,6 +13,7 @@ import { Chip, useTai, type SacChip } from "./chung";
 import { taoMoTa, type TenGoi } from "./luong/chu";
 import { gomNhanh, NHANH_KHAC, taiTenDanhMuc } from "./luong/duongChay";
 import { SoDo } from "./luong/SoDo";
+import type { NavParams } from "../../components/AppShell";
 import { money } from "../../utils/format";
 import { daCho, lucGui, trangLuot, VI_KET } from "./LuotChay";
 import "./luong/luong.css";
@@ -66,11 +68,12 @@ interface Du { run: RunDetail; truong: TruongLoai[]; giu: RoleHolders; phong: Ph
 const KHONG_SUA: ReadonlySet<string> = new Set();
 const khong = () => {};
 
-export function NganLuot({ id, suaDuoc, onDong, onMoLoai }: {
+export function NganLuot({ id, suaDuoc, onDong, onMoLoai, onMo }: {
   id: string;
   suaDuoc: boolean;
   onDong: () => void;
   onMoLoai: (loai: string, buoc?: string) => void;
+  onMo?: (man: string, params?: NavParams) => void;
 }) {
   const token = useAuth().token!;
   const [tab, setTab] = useState("duong");
@@ -122,6 +125,12 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai }: {
   const tien = du?.run.amount;
   const trang = run ? trangLuot(run.status) : null;
   const dung = run?.active[0];
+  const mo = du?.run.open;
+  const nutMo = mo && onMo && (
+    <button type="button" className="btn btn--secondary" onClick={() => onMo(mo.nav, mo.params as NavParams)}>
+      <ExternalLink size={16} aria-hidden="true" />Mở chứng từ
+    </button>
+  );
 
   return (
     <NganPhai tieuDe={run?.number ?? "Lượt duyệt"} onDong={onDong}
@@ -144,12 +153,14 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai }: {
                     <button type="button" className="btn btn--primary"
                       onClick={() => onMoLoai(run.type, du.run.levels[run.stuck!.level]?.node ?? undefined)}>Sửa bước này</button>
                   )}
+                  {nutMo}
                 </div>
               ) : run.status === "running" && dung && !graph ? (
                 <p className="qtd__mo">
                   Đang chờ ở bước {dung.title} được {daCho(run.waitingSince ?? run.submittedAt)}.
                 </p>
               ) : run.endedAt ? <p className="qtd__mo">{trang!.ten} lúc {lucGui(run.endedAt)}.</p> : null}
+              {!run.stuck && nutMo && <div>{nutMo}</div>}
 
               {tab === "duong" ? (
                 <>

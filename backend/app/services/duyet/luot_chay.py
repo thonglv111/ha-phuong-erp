@@ -14,6 +14,10 @@ from ...models.duyet import DuyetLuot, DuyetUyQuyen, DuyetViec
 from ...models.user import User
 from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.duyet_repo import VIEC_MO, DuyetRepository
+from ...repositories.rbac_repo import RoleRepository
+from ...schemas.chuong_thong_bao import ChuongDich
+from ..rbac_service import AuthorizationService
+from ..tin_mo_duoc import LocDich
 from . import may, so_do
 from .che import che_duong, che_so_do
 from .chung import (GIO_VN, bay_gio, dong_con_tro, iso, loai_cua, loai_dang_bat, ma_so, mo_con_tro, utc,
@@ -478,6 +482,21 @@ def dem_luot_chay(db: Session) -> dict:
             "stuckCapped": len(ds) >= _QUET_KET, "hint": hint}
 
 
+#: Màn của chứng từ → kênh của luật "ai mở được" (`tin_mo_duoc`); màn không liệt kê thì trùng tên, đổi "-" thành "_".
+_KENH_CUA_MAN = {"bao-gia-thuong-mai": "bao_gia", "mua-hang": "thu_mua"}
+
+
+def _dich_mo(db: Session, user: User, loai: LoaiDuyet, obj) -> dict | None:
+    """Đích "Mở chứng từ" của người đang xem; không mở được thì None."""
+    mo = loai.tom_tat(db, obj, user).get("open")
+    if not mo:
+        return None
+    nav = mo["nav"]
+    dich = LocDich(db, AuthorizationService(RoleRepository(db)), user)(
+        ChuongDich(kenh=_KENH_CUA_MAN.get(nav, nav.replace("-", "_")), params=mo.get("params") or {}))
+    return None if dich.kenh is None else {"nav": nav, "params": dich.params}
+
+
 def chi_tiet_luot(db: Session, user: User, chu: str) -> dict:
     repo, bat = DuyetRepository(db), loai_dang_bat()
     khong = LoiDuyet("RUN_NOT_FOUND", "Không tìm thấy lượt chạy.", 404)
@@ -488,7 +507,8 @@ def chi_tiet_luot(db: Session, user: User, chu: str) -> dict:
     xet = _Xet(repo, [x])
     to_chuc = xet.to_chuc
     tat_ca = [v for v in repo.viec_cua_luot(x.id) if v.kieu != "consult" and v.trang_thai != "transferred"]
-    an = loai.truong_an_cua(db, user, loai.doc_dong(db, x.ban_ghi_id))
+    obj = loai.doc_dong(db, x.ban_ghi_id)
+    an = loai.truong_an_cua(db, user, obj)
     tien = None
     if loai.truong_tien and loai.truong_tien not in an:
         bg = loai.doc_nhieu(db, [x.ban_ghi_id]).get(x.ban_ghi_id)
@@ -515,6 +535,7 @@ def chi_tiet_luot(db: Session, user: User, chu: str) -> dict:
             } for v in tat_ca if v.buoc == b["index"] and v.lan == b["pass"]],
         } for b in x.anh_chup["levels"]],
         "amount": tien,
+        "open": None if obj is None else _dich_mo(db, user, loai, obj),
     }
 
 
