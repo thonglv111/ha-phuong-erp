@@ -45,8 +45,8 @@
 .qtd__khung { background: var(--canvas); border: 1px solid var(--rule); border-radius: var(--r-5); overflow-x: auto; }
 .qtd__bang { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .qtd__bang thead th {
-  text-align: left; font-size: var(--fs-2xs); font-weight: 500; text-transform: uppercase;
-  letter-spacing: 0.06em; color: var(--ash); background: var(--paper);
+  text-align: left; font-size: var(--fs-sm); font-weight: var(--fw-regular);
+  color: var(--ash); background: var(--paper);
   border-bottom: 1.5px solid var(--rule); padding: 9px 14px; white-space: nowrap;
 }
 .qtd__bang td { padding: 6px 14px; height: 36px; border-bottom: 1px solid var(--rule-hair); vertical-align: middle; }
@@ -165,6 +165,8 @@
   .qtd, .qtd__bang-khoi, .qtd__thanh { min-width: 0; max-width: 100%; }
   .qtd__segs { flex-wrap: nowrap; overflow-x: auto; min-width: 0; max-width: 100%; scrollbar-width: none; }
   .qtd__segs .seg { min-height: 44px; flex: 0 0 auto; white-space: nowrap; }
+  /* Điện thoại không rê chuột được: chuỗi người duyệt xuống dòng cho đủ. */
+  .qtd__ai--chuoi { white-space: normal; }
   .qtd__cot-nut { display: none; }
   .qtd__bang { min-width: 0; }
   .qtd__bang colgroup { display: none; }
