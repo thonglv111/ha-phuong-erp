@@ -22,6 +22,7 @@ from app.services.san_xuat import ban_giao
 from app.services.thue_gia_cong import don as don_svc
 from app.services.thue_gia_cong import phieu_giao as pg_svc
 from app.services.thue_gia_cong import phieu_nhan as pn_svc
+from app.services.lenh_sx import ho_so
 from app.services.thue_gia_cong.giao_thang import _ngay_vn
 from app.services.thue_gia_cong.tron_goi import dat as dat_tron_goi
 from tests.gia_cong_fixtures import (
@@ -145,6 +146,19 @@ def test_tron_goi_nhan_vuot_sl_dat_canh_bao(sess, orders, lsx_svc, admin, custom
     assert p2.id and len(cb2) == 1 and "vượt số đặt" in cb2[0] and "Vẫn lưu được" in cb2[0]
     (dong,) = pn_svc.du_lieu_moi(sess, d.id, user=nhan, co_quyen_module=True)["dong"]
     assert "vượt số đặt" in (dong["canh_bao"] or "")
+
+
+def test_ngan_lenh_tron_goi_ghi_so_da_nhan_ve(sess, orders, lsx_svc, admin, customer, nhan):
+    """Lệnh trọn gói không có mẻ nào ở xưởng: "Làm ra" là số ĐẠT đã nhận về từ nhà gia công."""
+    lenh = lenh_chua_phat(sess, orders, lsx_svc, admin, customer)
+    v = dat_tron_goi(sess, user=admin, lsx_id=lenh.id, sl_can=5000, xuong_cap_giay=False)
+    d = don_svc.tao(sess, user=admin, nha_cung_cap_id=ncc(sess, "In Tân Phát").id, ngay_dat=date.today(),
+                    dong=[{"viec_id": v.id, "sl_dat": 5000, "don_gia": 1200}])
+    assert ho_so.ngan(sess, lenh.id, sale_ids=None)["tron_goi"]["da_nhan"] == 0
+    _nhan(sess, nhan, d, dat=3000, noi=NOI_VE_KHO)
+    _nhan(sess, nhan, d, dat=2000, hong=20, noi=NOI_VE_KHO)
+    tg = ho_so.ngan(sess, lenh.id, sale_ids=None)["tron_goi"]
+    assert tg["da_nhan"] == 5000 and tg["don_vi_ten"]
 
 
 def test_nguoi_mang_di_nhan_ve_duoc(sess, admin, mot_phan):

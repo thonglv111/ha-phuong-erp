@@ -383,7 +383,15 @@ export function LenhSxNgan({
           </div>
           <div>
             <div className="lsa-so__l">Làm ra</div>
-            {d.tron_goi || !cuoi ? (
+            {d.tron_goi?.da_nhan ? (
+              <>
+                <div className="lsa-so__v">
+                  {so(d.tron_goi.da_nhan)}
+                  {d.tron_goi.don_vi_ten && <small>{d.tron_goi.don_vi_ten}</small>}
+                </div>
+                <div className="lsa-so__p">nhận về từ nhà gia công</div>
+              </>
+            ) : d.tron_goi || !cuoi ? (
               <div className="lsa-so__v lsa-mu">—</div>
             ) : (
               <>

@@ -512,6 +512,9 @@ class TronGoiOut(BaseModel):
 
     nha_cung_cap: str | None = None
     xong: bool = False
+    # Số đạt đã nhận về — xưởng không ghi mẻ cho lệnh trọn gói.
+    da_nhan: float = 0.0
+    don_vi_ten: str | None = None
 
 
 class KcsCuoiNhomOut(BaseModel):

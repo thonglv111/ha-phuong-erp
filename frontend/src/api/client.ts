@@ -12032,7 +12032,7 @@ export interface LenhSxNganOut {
   kho: LenhSxKho;
   phien_ban: number | null;
   /** Lệnh gia công trọn gói ⇒ ngăn bày MỘT bước mang tên nhà gia công. */
-  tron_goi: { nha_cung_cap: string | null; xong: boolean } | null;
+  tron_goi: { nha_cung_cap: string | null; xong: boolean; da_nhan?: number; don_vi_ten?: string | null } | null;
   /** KCS cuối của THÀNH PHẨM — cấp nhóm như `kho` (lệnh Bìa đọc được KCS cuối nằm ở lệnh Ruột).
    *  `so_lan = 0` ⇒ chưa kiểm. */
   kcs_cuoi: { so_lan: number; nhan: number; dat: number; khong_dat: number };
