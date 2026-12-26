@@ -81,7 +81,7 @@
 {\tieude\small\color{xamchu} ERP Sao Việt Nhật}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn sử dụng Nhân sự và lương}\par\vspace{4pt}
 {\small Chấm công, xin nghỉ, tăng ca, duyệt phiếu, chốt công, bảng lương, tạm ứng, thay đổi nhân sự}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 25/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 27/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu dạy các việc hằng ngày và hằng tháng, chia theo người làm. Nhân viên đọc chương \ref{nhan-vien}. Tổ trưởng,
@@ -185,6 +185,7 @@ ngay. Nếu nhầm thì gửi yêu cầu chỉnh công cho ngày đó, xem mục
 \duong{Chấm công > Công của tôi}
 
 Lịch tháng ghi công từng ngày: 1 là đủ công, P là nghỉ phép, 0 là ngày thiếu lượt bấm.
+Dấu $\times$ là ngày làm đã qua mà không chấm lượt nào.
 
 \so{1} Bấm vào ngày bị thiếu. Trong ảnh, ngày 22 có giờ vào 07:28 mà không có giờ ra nên công bằng 0.
 
@@ -252,13 +253,13 @@ trừ phép.
 Xin quá số ngày còn lại thì phần mềm không cho gửi. Đơn đang chờ duyệt cũng được đếm vào số ngày đã dùng. Hết phép năm
 thì chọn loại nghỉ không lương.
 
-Ngày đã chấm công thì đơn nghỉ của ngày đó không duyệt được.}
+Ngày đã chấm công thì đơn nghỉ của ngày đó không duyệt được. Tháng đã chốt công thì không gửi được đơn của tháng đó.}
 
 \Needspace*{26\baselineskip}
 \subsection{Gửi phiếu tăng ca}\label{tang-ca}
 
 \canh{0.3}{ns-07-tang-ca.png}{%
-\duong{Menu > Tăng ca}, tab \oo{Phiếu của tôi}, bấm \oo{+ Gửi phiếu}.
+\duong{Menu > Tăng ca}, bấm \oo{+ Gửi phiếu}.
 
 \so{1} Ngày công.
 
@@ -424,6 +425,11 @@ này nằm trong Menu. Duyệt hay từ chối xong, dòng đó đổi trạng t
 Duyệt yêu cầu chỉnh công và máy chấm công từ đây cũng được, không cần sang màn Chấm công.
 Dòng chỉnh công ghi rõ xin chấm vào hay chấm ra, của ngày nào. Đơn nào còn phải điền thêm hoặc bắt ghi ý kiến thì bấm
 \oo{Duyệt} sẽ mở một hộp: phía trên tóm tắt đơn đang duyệt, phía dưới là ô cần điền.
+Yêu cầu chỉnh công đã có giờ thì phần mềm hỏi lại và ghi sẵn lỗi \q{NV quên chấm}. Muốn ghi lỗi khác thì bấm
+\oo{Thôi}, rồi bấm \oo{Mở} để duyệt từng đơn.
+
+Bấm duyệt hay đồng ý hủy xong, cuối màn hiện nút \oo{Hoàn tác} trong 5 giây. Bấm nhầm thì bấm ngay nút đó, hết
+5 giây thì quyết định được gửi đi. Từ chối thì gửi ngay.
 
 \Needspace*{18\baselineskip}
 \subsection{Duyệt nghỉ phép}\label{duyet-nghi}
@@ -704,6 +710,7 @@ Lý do & Cách xử lý \\
 \midrule
 Kỳ công chưa chốt & Chốt công tháng (mục \ref{chot-cong}) \\
 Có lượt bấm hoặc đổi ca sau khi chốt công & Mở lại kỳ công, xem lại, chốt lại, rồi Tính lại \\
+Có hồ sơ nhân viên vào sổ sau khi chốt công & Mở lại kỳ công, chốt lại, rồi Tính lại \\
 Còn phiếu tạm ứng chưa duyệt & Duyệt hoặc từ chối hết (mục \ref{duyet-tam-ung}), rồi Tính lại \\
 Phiếu tạm ứng đã duyệt chưa lập phiếu chi & Kế toán lập phiếu chi (mục \ref{phieu-chi}), rồi Tính lại \\
 Có người có công mà chưa khai mức lương & Khai ở tab Lương nhân viên, rồi Tính lại \\
@@ -799,7 +806,7 @@ Excel} trước, file theo mẫu lô lương của MBBank.
 \canh{0.52}{ns-53-phieu-chi.png}{%
 Chọn hình thức chi và ngày chứng từ. Bấm dấu x ở cuối dòng để bỏ một người ra khỏi lượt này.
 
-\so{1} \oo{Lập phiếu chi}. Cả lượt ra một phiếu chi, số tiền bằng tổng các phiếu. Bảng kê tên từng người in ở \duong{Kế toán >
+\so{1} \oo{Lập phiếu chi}, nút ghi kèm số phiếu, ví dụ \oo{Lập 1 phiếu chi}. Cả lượt ra một phiếu chi, số tiền bằng tổng các phiếu. Bảng kê tên từng người in ở \duong{Kế toán >
 Phiếu chi}.
 
 Lập xong, các phiếu chuyển sang tab \oo{Đã chi}.}

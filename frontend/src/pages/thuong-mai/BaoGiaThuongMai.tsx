@@ -519,14 +519,14 @@ export function TrangBaoGiaThuongMai({ quotationId, statuses, navigate, onClose,
               <h2>Hủy báo giá {d.code}</h2>
               <button type="button" className="bg__close" onClick={() => setLyDoHuy(null)} aria-label="Đóng"><X size={18} /></button>
             </div>
-            <div style={{ padding: "16px 20px" }}>
+            <div className="bg__dialog-body">
               <label className="dtm__o">
                 <span>Lý do hủy</span>
                 <textarea className="dhb__input" autoFocus maxLength={500} rows={3} value={lyDoHuy}
                   onChange={(e) => setLyDoHuy(e.target.value)} />
               </label>
             </div>
-            <div className="bg__dialog-actions" style={{ padding: "0 20px 16px" }}>
+            <div className="bg__dialog-actions">
               <Button variant="ghost" onClick={() => setLyDoHuy(null)} disabled={dang}>Thôi</Button>
               <Button variant="danger" disabled={dang || !lyDoHuy.trim()} onClick={() => void chuyen("cancelled", lyDoHuy.trim())}>
                 Hủy báo giá
