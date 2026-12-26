@@ -183,8 +183,13 @@ def viec_nhan_ve_moi(
     authz: Authz,
     viec_id: ViecIds,
 ) -> dict:
-    return _chay(lambda: thao_tac.nhan_ve_moi(db, viec_id, user=user,
-                                              co_quyen_module=authz.can(user, MODULE, "handover")))
+    kq = _chay(lambda: thao_tac.nhan_ve_moi(db, viec_id, user=user,
+                                            co_quyen_module=authz.can(user, MODULE, "handover")))
+    # Đơn giá gia công chỉ cho người xem được màn (ngoại lệ 27/09). Tổ bước sau nhận hàng không cần số này.
+    if not authz.can(user, MODULE, "read"):
+        for v in kq["viec"]:
+            v["don_gia"] = None
+    return kq
 
 
 @router.post("/viec/nhan-ve", response_model=KetQuaOut)

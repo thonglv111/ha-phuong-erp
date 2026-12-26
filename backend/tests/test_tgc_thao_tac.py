@@ -16,6 +16,7 @@ from app.services.thue_gia_cong import thao_tac as tt
 from app.services.thue_gia_cong import trang_thai_lenh
 from app.services.thue_gia_cong.tron_goi import dat as dat_tron_goi
 from tests.gia_cong_fixtures import cv_ten, dung_lenh_gia_cong, ghi_me, giao_sang, lenh_chua_phat, ncc
+from tests.thong_bao_helpers import dang_nhap, tao_nguoi
 from tests.lenh_sx_fixtures import admin, customer, orders, lsx_svc, sess  # noqa: F401
 from tests.test_tgc_phieu_chi import _chi, _h
 from tests.test_tgc_phieu_giao import _vat_tu_buoc_thue
@@ -321,3 +322,21 @@ def test_sua_gia_ap_cho_lan_nhan_chua_tra_tien(client, sess, admin, viec):
     assert vid not in {x["viec_id"] for x in ds.danh_sach(sess, size=200)["items"]}
     assert ds.danh_sach(sess, tinh_trang="xong", tu_ngay=hom_nay_vn(), den_ngay=hom_nay_vn())["total"] == 1
     assert ds.danh_sach(sess, tinh_trang="xong", den_ngay=hom_nay_vn() - timedelta(days=1))["total"] == 0
+
+
+def test_hop_nhan_ve_khong_tra_don_gia_cho_to_buoc_sau(client, sess, admin, viec):
+    """Tổ trưởng của tổ bước sau mở hộp Nhận về (quyền đi theo ô Xác nhận của tổ) nhưng không có ô Xem
+    Thuê gia công: máy chủ không trả đơn giá. Hộp này không hiện đơn giá, ngoại lệ 27/09 chỉ cho người xem
+    được màn."""
+    a, vid = viec
+    _mang(sess, admin, vid)
+    to_id = cv_ten(sess, a, "Bế").department_id
+    tao_nguoi("to_truong_sau", {f"to_sx_{to_id}": dict(can_read=True, can_confirm_output=True, scope="all")})
+    tao_nguoi("ke_hoach_tgc", {"thue_gia_cong": dict(can_read=True, can_handover=True, scope="all")})
+    url = f"/api/thue-gia-cong/viec/nhan-ve/moi?viec_id={vid}"
+
+    r = client.get(url, headers=dang_nhap(client, "to_truong_sau"))
+    assert r.status_code == 200, r.text
+    assert r.json()["viec"][0]["don_gia"] is None
+    r = client.get(url, headers=dang_nhap(client, "ke_hoach_tgc"))
+    assert r.json()["viec"][0]["don_gia"] == 600

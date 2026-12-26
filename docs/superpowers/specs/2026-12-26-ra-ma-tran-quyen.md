@@ -745,7 +745,18 @@ Chạy trên bản chép hai cơ sở dữ liệu thử có số liệu (Hà Ph�
 | Vai có ô Xem đơn (Kinh doanh, hai vai Kế toán, Quản lý giao hàng) | Đơn hàng, hóa đơn của đơn, đơn của khách | tổng giá trị, cọc, đơn giá dòng | Đúng theo luật Xem đơn là thấy tiền. Quản lý giao hàng đã có ô này từ trước: chữ "không thấy tiền" ở quyết định chỉ áp cho ô Phiếu giao hàng vừa thêm |
 | Chỉ Giám đốc | Xuất hàng đơn thương mại | giá vốn | Đúng |
 
-Chưa phủ bằng số liệu: thuê gia công (cả hai bản chép đều trống). Đường của mảng này không gác ô xem giá theo ngoại lệ 27/09, gác bằng ô module; trạng thái gia công nhìn từ lệnh không trả trường tiền.
+#### Thuê gia công
+
+Dựng trên bản chép SVN ba việc: chưa đặt nhà, đang ở ngoài, đã nhận về (đơn giá 613). Dò bằng Giám đốc, Thủ kho, ba vai Kế toán, Tổ trưởng, Thợ, Kế hoạch SX ở phòng Sản xuất, và Tổ trưởng, Thợ của tổ bước sau. Hà Phương tắt phân hệ này.
+
+| Vai | Thấy tiền gia công ở | Vì ô nào |
+| --- | --- | --- |
+| Giám đốc, Kế hoạch SX | Danh sách việc, chi tiết việc, hộp Nhận về, Chờ trả tiền (đơn giá, tiền công) | Xem Thuê gia công |
+| Kế toán tổng hợp | Chờ trả tiền (đơn giá) | Xem Phiếu chi |
+| Tổ trưởng SX của tổ bước sau | Trước lượt này: đơn giá trong phản hồi hộp Nhận về, dù màn không hiện. Nay không còn | Xác nhận sản lượng ở dòng tổ, không có ô Xem Thuê gia công |
+| Thủ kho, Kế toán bán hàng, Kế toán kho, Tổ trưởng và Thợ khác | Không thấy. Trạng thái gia công nhìn từ lệnh không trả trường tiền | |
+
+Đã sửa: `GET /api/thue-gia-cong/viec/nhan-ve/moi` bỏ đơn giá với người không có ô Xem Thuê gia công. Ngoại lệ 27/09 (tiền gia công không gác ô xem giá) chỉ nói về người xem được màn. Test: `tests/test_tgc_thao_tac.py`.
 
 ### Vai mẫu lưu không đổi
 
