@@ -66,7 +66,7 @@
 {\tieude\small\color{xamchu} ERP Hà Phương}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn Sản xuất tại xưởng}\par\vspace{4pt}
 {\small Dành cho quản đốc và kế toán nhập liệu ở xưởng}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 26/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 27/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Màn \duong{Sản xuất > Sản xuất tại xưởng} dành cho xưởng làm việc ngay trên một lệnh sản xuất: quản đốc bắt đầu và
@@ -140,7 +140,8 @@ có hàng mà chưa bắt đầu, không có thì công đoạn đang làm; tài
 \so{4} Phần của công đoạn đang chọn nằm ngay dưới tuyến, không có hàng tên riêng vì tên đã ở trên tuyến. Công đoạn
 đang làm thì cả phần này dành cho việc nhập số: ô ngày và danh sách người ở bên trái, \oo{Các lần ghi} ở bên phải,
 nút \oo{Kết thúc} của quản đốc ở mép phải. Lúc này không hiện tổ, số đã nhận và giờ bắt đầu vì khi đang gõ số không cần
-đến. Công đoạn chưa bắt đầu hoặc đã xong thì hiện các dòng \oo{Tổ} làm công đoạn theo quy trình, \oo{Đã nhận} (đúng đơn vị
+đến. Tài khoản không có quyền \oo{Ghi sản lượng} thì không có ô gõ số, công đoạn đang làm vẫn hiện các dòng đó.
+Công đoạn chưa bắt đầu hoặc đã xong thì hiện các dòng \oo{Tổ} làm công đoạn theo quy trình, \oo{Đã nhận} (đúng đơn vị
 đầu vào của công đoạn), \oo{Bắt đầu} và \oo{Kết thúc} (khi đã có), kèm nút \oo{Bắt đầu} của quản đốc (\oo{Tiếp tục} khi
 công đoạn đang tạm dừng). Nút \oo{Bắt đầu} bị chặn thì mờ đi, lý do đứng ngay cạnh: vật tư chưa sẵn sàng hoặc chưa
 nhận khuôn. Công đoạn trước chưa ghi sản lượng thì vẫn bắt đầu công đoạn sau được. Công đoạn đầu chuỗi không có ai giao
@@ -192,8 +193,9 @@ sách lúc đầu trống, bấm \oo{Thêm người}.
 
 \so{5} Dòng cuối danh sách tự cộng số của mọi người ở hai cột và cho biết \oo{Còn ghi được} bao nhiêu. Tổng
 \oo{Sản lượng} vượt số này thì dòng chuyển đỏ, báo \q{Vượt N} kèm đơn vị và nút ghi khoá lại. Số \oo{Lỗi} không tính
-vào số còn ghi được. Công đoạn trước chưa ghi sản lượng thì không có \oo{Còn ghi được} và ghi bao nhiêu cũng được;
-công đoạn trước ghi rồi thì chỉ ghi tới số đó.
+vào số còn ghi được. Công đoạn đầu chuỗi chỉ ghi tới số ở \oo{Kế hoạch nhận}. Các công đoạn sau: công đoạn trước
+chưa ghi sản lượng thì không có \oo{Còn ghi được} và ghi bao nhiêu cũng được; công đoạn trước ghi rồi thì chỉ ghi tới
+số đó.
 
 \so{6} Nút \oo{Ghi chú} mở ô gõ ghi chú cho lần ghi; không bấm thì không có ô này. Bấm \oo{Ghi sản lượng} một lần là
 lưu hết mọi người có số. Máy chủ kiểm lần cuối;
@@ -226,13 +228,13 @@ tại chỗ.
 \section{Phiếu giấy và quét mã}\label{phieu-giay}
 
 \begin{boicanh}
-Phiếu công nghệ in ra đã có sẵn tên người của tổ dưới từng công đoạn: xưởng viết số cạnh tên, kế toán nhập liệu quét mã
+Phiếu công nghệ in ra đã có sẵn tên người dưới từng công đoạn, đúng danh sách của màn ghi: xưởng viết số cạnh tên, kế toán nhập liệu quét mã
 trên phiếu rồi chép lên phần mềm.
 \end{boicanh}
 
-\textbf{In phiếu.} Mở lệnh rồi bấm \oo{In phiếu công nghệ} ở đầu lệnh (hoặc in ở màn \duong{Sản xuất > Lệnh sản
-xuất}); tài khoản cần quyền \oo{Xem} của \oo{Lệnh sản xuất}. Phiếu in đúng người đang thuộc tổ vào ngày in. Công đoạn
-làm sang ngày khác thì in thêm một phiếu.
+\textbf{In phiếu.} Mở lệnh rồi bấm \oo{In phiếu công nghệ} ở đầu lệnh (hoặc in ở màn \duong{Sản xuất > Hồ sơ lệnh sản xuất}); tài khoản cần quyền \oo{Xem}
+của \oo{Hồ sơ lệnh sản xuất}. Tên trên phiếu lấy theo ngày in: người đang thuộc tổ, rồi người tổ khác đã từng ghi ở
+công đoạn đó. Công đoạn làm sang ngày khác thì in thêm một phiếu.
 
 \needspace{20\baselineskip}
 \rong[0.78\linewidth]{09-phieu-giay.png}
@@ -259,7 +261,7 @@ tại xưởng. Chọn công đoạn, chọn đúng \oo{Ngày làm} ghi trên ph
 \begin{itemize}
 \item Phiếu in trước khi lệnh được phát hành cập nhật thì đầu trang lệnh báo \q{Phiếu giấy là bản 1, lệnh nay là bản 2.
 In lại phiếu trước khi ghi.} Số người làm trên tờ cũ vẫn chép được; in phiếu mới cho xưởng dùng tiếp.
-\item Quét mã mà ra màn Lệnh sản xuất chứ không phải Sản xuất tại xưởng là tài khoản chưa có quyền \oo{Xem} của
+\item Quét mã mà ra màn Hồ sơ lệnh sản xuất chứ không phải Sản xuất tại xưởng là tài khoản chưa có quyền \oo{Xem} của
 \oo{Sản xuất tại xưởng}. Muốn nhập số còn cần quyền \oo{Ghi sản lượng}.
 \end{itemize}
 
