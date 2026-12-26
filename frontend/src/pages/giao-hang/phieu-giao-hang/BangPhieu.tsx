@@ -98,7 +98,7 @@ function O({ cot, p, onMoDon }: { cot: string; p: PhieuGiaoDong; onMoDon?: MoDon
     case "cach_giao":
       return <td>{p.cach_giao ? NHAN_CACH_GIAO[p.cach_giao] : ""}</td>;
     case "nguoi_giao":
-      return <td title={p.nguoi_giao_ten ?? undefined}>{p.nguoi_giao_ten}</td>;
+      return <td className="pgh-ten">{p.nguoi_giao_ten}</td>;
     case "nguoi_lap":
       return <td className="pgh-ten">{p.nguoi_lap_ten}</td>;
     default:

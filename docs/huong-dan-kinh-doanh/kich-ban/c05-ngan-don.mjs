@@ -90,7 +90,7 @@ export default async ({ page, chup, khoanh, mo }) => {
     await moDon(DON_SX);
     await khoanh([
       { loc: page.locator(".dhb__the-bang tbody tr").first().locator("td").nth(1).getByText(/^LSX/).first() },
-      { loc: page.locator(".dhb__viec-cau") },
+      { loc: page.locator(".dhb__viec-cau"), ngoai: true },
     ]);
     await cat("kd-33-dh-sx", 730);
   }

@@ -31,6 +31,7 @@ if (await mk.waitFor({ timeout: 10000 }).then(() => true, () => false)) {
 }
 
 // Khoanh đỏ: list [{ loc, so, pad }] — loc là Locator của Playwright.
+// `ngoai: true` đặt số hẳn bên trái khung, dùng khi khung ôm sát chữ để số không đè chữ đầu dòng.
 async function khoanh(ds) {
   const hop = [];
   for (const [i, k] of ds.entries()) {
@@ -68,7 +69,7 @@ async function khoanh(ds) {
       b = await loc.first().boundingBox();
     }
     if (!b) { console.error("KHÔNG THẤY", k.ten ?? i); continue; }
-    hop.push({ ...b, so: "so" in k ? k.so : i + 1, pad: k.pad ?? 4, tren: k.tren });
+    hop.push({ ...b, so: "so" in k ? k.so : i + 1, pad: k.pad ?? 4, tren: k.tren, ngoai: k.ngoai });
   }
   await page.evaluate((hop) => {
     for (const h of hop) {
@@ -80,7 +81,7 @@ async function khoanh(ds) {
       if (h.so !== null) {
         const n = document.createElement("div");
         n.textContent = h.so;
-        Object.assign(n.style, { position: "absolute", left: h.tren ? "-2px" : "-14px", top: h.tren ? "-27px" : "-14px", width: "24px", height: "24px",
+        Object.assign(n.style, { position: "absolute", left: h.ngoai ? "-29px" : h.tren ? "-2px" : "-14px", top: h.ngoai ? "calc(50% - 12px)" : h.tren ? "-27px" : "-14px", width: "24px", height: "24px",
           borderRadius: "50%", background: "#e11d1d", color: "#fff", font: "bold 14px/24px Arial", textAlign: "center" });
         d.appendChild(n);
       }

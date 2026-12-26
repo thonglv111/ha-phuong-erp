@@ -37,7 +37,7 @@ export default async ({ page, chup, khoanh, mo }) => {
   });
   await khoanh([
     { loc: dong },
-    ...(lenh ? [{ loc: page.locator("[data-chup=lenh]") }] : []),
+    ...(lenh ? [{ loc: page.locator("[data-chup=lenh]"), ngoai: true }] : []),
     { loc: page.locator("[data-chup=giao]") },
   ]);
   const x = await tieuDe.evaluate((el) => {
