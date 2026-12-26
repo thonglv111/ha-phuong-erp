@@ -227,16 +227,15 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
   // Sửa đơn nháp: đơn đã có nên nút nói "Lưu" thay cho "Tạo".
   const nutChinh = order ? nhanNutChinh(traNgay, xuatNgay).replace(/^Tạo/, "Lưu") : nhanNutChinh(traNgay, xuatNgay);
 
-  /** Dòng gửi đi, hoặc câu nói ô mặt hàng còn thiếu / sai đầu tiên. */
-  function kiemDong(): { lines: DongThuongMaiInput[] } | { loi: string } {
-    if (!khach) return { loi: "Chọn khách hàng cho đơn." };
+  /** Dòng gửi đi, hoặc câu nói ô mặt hàng còn thiếu / sai đầu tiên (`sai` = đã gõ nhưng sai). */
+  function kiemDong(): { lines: DongThuongMaiInput[] } | { loi: string; sai?: boolean } {
     const lines: DongThuongMaiInput[] = [];
     for (const d of dong) {
       if (!d.hang) continue; // dòng trống cuối bảng để gõ món tiếp
       const sl = Number(d.qty);
-      if (!Number.isInteger(sl) || sl <= 0) return { loi: `Số lượng của «${d.hang.ten}» phải là số nguyên lớn hơn 0.` };
+      if (!Number.isInteger(sl) || sl <= 0) return { loi: `Số lượng của «${d.hang.ten}» phải là số nguyên lớn hơn 0.`, sai: d.qty !== "" };
       if (giaDong(d) == null) return { loi: `«${d.hang.ten}» chưa có giá bán theo đơn vị này, gõ đơn giá.` };
-      if (ckQuaTien(d, giaDong(d)!, sl)) return { loi: `Tiền CK của «${d.hang.ten}» lớn hơn thành tiền của dòng.` };
+      if (ckQuaTien(d, giaDong(d)!, sl)) return { loi: `Tiền CK của «${d.hang.ten}» lớn hơn thành tiền của dòng.`, sai: true };
       lines.push({ hang_id: d.hang.id, dvt: d.dvt, qty: sl, don_gia: d.gia !== "" ? Number(d.gia) : null, vat_pct: Number(d.vat) || 0,
         ...ckGui(d) });
     }
@@ -245,21 +244,28 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
   }
 
   function dongGui(): DongThuongMaiInput[] | null {
+    if (!khach) { setErr("Chọn khách hàng cho đơn."); return null; }
     const r = kiemDong();
     if ("loi" in r) { setErr(r.loi); return null; }
     return r.lines;
   }
 
-  /** Ô bắt buộc còn thiếu đầu tiên của nút chính, theo thứ tự trên trang. Lưu nháp không đòi phần này. */
-  function thieuO(): string | null {
+  /** Ô bắt buộc còn thiếu đầu tiên của nút chính, theo thứ tự trên trang: mặt hàng, xuất hàng, khách,
+   *  thanh toán. Lưu nháp không đòi phần này. */
+  function thieuO(): { cau: string; sai?: boolean } | null {
     const r = kiemDong();
-    if ("loi" in r) return r.loi.replace(/\.$/, "");
+    if ("loi" in r) return { cau: r.loi.replace(/\.$/, ""), sai: r.sai };
+    const cau = thieuSauDong();
+    return cau ? { cau } : null;
+  }
+  function thieuSauDong(): string | null {
     if (xuatNgay) {
       if (!khoId) return "Chọn kho xuất";
       const thieuCach = coCachGiao ? loiCachGiao(cach) : null;
       if (thieuCach) return thieuCach;
       if (canDiaChi && !diaChi.trim()) return "Gõ địa chỉ giao";
     }
+    if (!khach) return "Chọn khách hàng cho đơn";
     if (traNgay) {
       if (phieuGhi <= 0) return cachNhan === "cash" ? "Gõ số tiền khách đưa" : "Gõ số tiền nhận";
       if (cachNhan === "bank_transfer" && !tkId) return "Chọn tài khoản nhận tiền";
@@ -651,7 +657,7 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
       {/* Một bộ nút duy nhất, dính đáy màn hình; lỗi hiện ngay cạnh nút vừa bấm. */}
       <footer className="tdtm__chan">
         {err && <span className="tdtm__loi" role="alert">{err}</span>}
-        {!daTao && thieu && <span className="tdtm__loi">{thieu}</span>}
+        {!daTao && !err && thieu && <span className={thieu.sai ? "tdtm__loi" : "tdtm__nhac"}>{thieu.cau}</span>}
         {nut}
       </footer>
     </main>

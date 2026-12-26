@@ -217,7 +217,7 @@ div.mine__stat { cursor: default; }
 .mine__stat-val--money { font-size: 16.5px; }
 .mine__stat-val--none { font-family: var(--ff-sans); font-size: 15px; font-weight: var(--fw-medium); color: var(--ash-2); }
 .mine__stat-unit { font-family: var(--ff-sans); font-size: 12px; font-weight: var(--fw-medium); color: var(--ash); line-height: 1; }
-.mine__stat-sub { font-size: 12px; line-height: 1.35; color: var(--ash); }
+.mine__stat-sub { display: flex; flex-wrap: wrap; column-gap: 10px; font-size: 12px; line-height: 1.35; color: var(--ash); }
 .mine__stat-sub--err { color: var(--signal); }
 .mine__stat-go { position: absolute; top: var(--sp-3); right: var(--sp-3); color: var(--ash-2); opacity: 0; transition: opacity var(--duration-fast) var(--easing-standard); }
 .mine__stat:hover .mine__stat-go, .mine__stat:focus-visible .mine__stat-go { opacity: .7; }

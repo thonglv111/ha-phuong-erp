@@ -1,5 +1,6 @@
 // "Việc của tôi", theo `work/mine-table.tsx` của qt-mold: việc tôi đang cầm, mỗi dòng một nút làm.
 import { useState, type ReactNode } from "react";
+import { CheckCircle2 } from "lucide-react";
 
 import { viecBangApi, type DongViecBang, type TheViec } from "../../api/phanViec";
 import { EmptyState } from "../../components/EmptyState";
@@ -139,7 +140,12 @@ export function BangCuaToi({ token, che, dem, onChe, onViec, onMo }: {
                 Không có việc nào khớp bộ lọc.{" "}
                 <button type="button" className="lds-lk" onClick={() => veDau(setLoc)(KHONG_LOC)}>Bỏ lọc</button>
               </>
-            ) : xong ? "Chưa có việc nào xong." : "Bạn đã làm hết việc."}
+            ) : xong ? "Chưa có việc nào xong." : (
+              <>
+                <CheckCircle2 className="cv-trong__hinh" size={32} strokeWidth={1.5} aria-hidden="true" />
+                Bạn đã làm hết việc.
+              </>
+            )}
           </div>
         ) : laDT ? (
           the(du.rows, du.bayGio)

@@ -298,6 +298,9 @@ class LuotXuatOut(BaseModel):
     trang_thai: str
     stock_request_id: int | None = None
     stock_request_ma: str | None = None
+    # Lần xuất sinh từ Phiếu giao hàng: số phiếu, để ngăn đơn mở đúng phiếu.
+    phieu_giao_hang_id: int | None = None
+    phieu_giao_hang_ma: str | None = None
     nguoi_lap: str | None = None
     created_at: str
     xuat_luc: str | None = None
@@ -330,6 +333,7 @@ def _ghi_so_duoc(db: Session, authz: AuthorizationService, user: User, kho_id: i
 
 def _luot_out(db: Session, luots, order, xem_gia: bool) -> list[LuotXuatOut]:
     from ..models.kho_hang import KhoHang
+    from ..models.phieu_giao_hang import PhieuGiaoHang
     from ..models.stock_request import StockRequest
 
     ten_dong = {ln.id: (ln.description, ln.don_vi_tinh) for ln in order.lines}
@@ -338,10 +342,12 @@ def _luot_out(db: Session, luots, order, xem_gia: bool) -> list[LuotXuatOut]:
         kho = db.get(KhoHang, l.kho_id)
         req = db.get(StockRequest, l.stock_request_id) if l.stock_request_id else None
         nguoi = db.get(User, l.nguoi_lap_id) if l.nguoi_lap_id else None
+        phieu = db.get(PhieuGiaoHang, l.phieu_giao_hang_id) if l.phieu_giao_hang_id else None
         ra.append(LuotXuatOut(
             id=l.id, ma=l.ma, kho_id=l.kho_id, kho_ten=(kho.ten if kho else None),
             trang_thai=l.trang_thai, stock_request_id=l.stock_request_id,
             stock_request_ma=(req.ma if req else None),
+            phieu_giao_hang_id=(phieu.id if phieu else None), phieu_giao_hang_ma=(phieu.ma if phieu else None),
             nguoi_lap=(nguoi.name or nguoi.username) if nguoi else None,
             created_at=l.created_at.isoformat(), xuat_luc=(l.xuat_luc.isoformat() if l.xuat_luc else None),
             ghi_chu=l.ghi_chu,

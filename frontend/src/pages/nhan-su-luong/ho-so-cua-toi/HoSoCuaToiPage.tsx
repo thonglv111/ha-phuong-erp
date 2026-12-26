@@ -262,7 +262,7 @@ export function HoSoCuaToiPage({ navigate, eventTick, openDonId, navSeq }: {
       title: ev.event_type === "promoted" && ev.field === "job_grade"
         ? "Đổi bậc tay nghề (đã gỡ)"
         : (EVENT_LABEL[ev.event_type] ?? ev.event_type),
-      meta: [fmtDate(ev.effective_date), ev.note || null].filter(Boolean).join(" · "),
+      meta: ev.note ? <><span>{fmtDate(ev.effective_date)}</span><span>{ev.note}</span></> : fmtDate(ev.effective_date),
       accent: tone === "moss" || tone === "rust", tone,
     };
   });
@@ -507,7 +507,7 @@ export function HoSoCuaToiPage({ navigate, eventTick, openDonId, navSeq }: {
         {!tatChamCong && <StatChip
           nhan="Phép năm còn lại" icon="calendar" tt={phep}
           giaTri={(d) => ({ so: fmtSo(d.con_lai), donVi: "ngày" })}
-          phu={(d) => `Đã dùng ${fmtSo(d.da_dung)}/${fmtSo(d.han_muc)} ngày${d.them > 0 ? ` · +${d.them} loại khác` : ""}`}
+          phu={(d) => <><span>Đã dùng {fmtSo(d.da_dung)}/{fmtSo(d.han_muc)} ngày</span>{d.them > 0 && <span>+{d.them} loại khác</span>}</>}
           tone={(d) => (d.con_lai >= 3 ? "ok" : d.con_lai >= 0.5 ? "warn" : "low")}
           doc={(d) => `Phép năm còn lại ${d.con_lai} ngày, đã dùng ${d.da_dung} trên ${d.han_muc}. Mở màn Nghỉ phép.`}
           onGo={() => navigate?.("nghi-phep")} onThuLai={napPhep} moTaGo="Mở màn Nghỉ phép"
@@ -515,7 +515,7 @@ export function HoSoCuaToiPage({ navigate, eventTick, openDonId, navSeq }: {
         {!tatChamCong && <StatChip
           nhan={`Công tháng ${new Date().getMonth() + 1}`} icon="clock" tt={cong}
           giaTri={(d) => ({ so: fmtSo(d.cong), donVi: "công" })}
-          phu={(d) => `${d.chuan != null ? `Chuẩn ${fmtSo(d.chuan)} công · ` : ""}${fmtSo(d.ngay)} ngày có mặt`}
+          phu={(d) => <>{d.chuan != null && <span>Chuẩn {fmtSo(d.chuan)} công</span>}<span>{fmtSo(d.ngay)} ngày có mặt</span></>}
           tone={() => "info"}
           doc={(d) => `Công tháng ${d.thang}: ${d.cong} công, ${d.ngay} ngày có mặt. Mở màn Chấm công.`}
           onGo={() => navigate?.("cham-cong")} onThuLai={() => napCong(emp.id)} moTaGo="Mở màn Chấm công"
@@ -559,8 +559,9 @@ export function HoSoCuaToiPage({ navigate, eventTick, openDonId, navSeq }: {
                 </div>
                 <span className="mine__nudge-sub">
                   Còn {missingCount} mục chưa khai
-                  {thieu.tu.length > 0 ? ` (${thieu.tu.length} mục bạn tự sửa` : ""}
-                  {thieu.hcns.length > 0 ? `${thieu.tu.length > 0 ? " · " : " ("}${thieu.hcns.length} mục do HCNS)` : ")"}
+                  {thieu.tu.length > 0 && thieu.hcns.length > 0
+                    ? `, trong đó ${thieu.tu.length} mục bạn tự sửa và ${thieu.hcns.length} mục do HCNS`
+                    : thieu.hcns.length > 0 ? ", đều do HCNS" : ", bạn tự sửa được"}
                 </span>
               </div>
             </div>
@@ -620,7 +621,7 @@ export function HoSoCuaToiPage({ navigate, eventTick, openDonId, navSeq }: {
         <div className="mine__card">
           <h4 className="ns-info-card__title mine__cardtitle">
             <span className="mine__card-icon"><Icon name="calculator" size={14} /></span>
-            Ngân hàng · Thuế · BHXH
+            Ngân hàng, thuế và BHXH
             <LockChip onClick={() => setRequesting(true)} />
           </h4>
           <Row k="Số tài khoản" v={emp.bank_account} />

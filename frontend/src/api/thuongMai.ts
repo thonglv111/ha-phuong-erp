@@ -60,6 +60,9 @@ export interface LuotXuatThuongMai {
   created_at: string;
   xuat_luc: string | null;
   ghi_chu: string | null;
+  /** Lần xuất sinh từ Phiếu giao hàng thì có số phiếu. */
+  phieu_giao_hang_id?: number | null;
+  phieu_giao_hang_ma?: string | null;
   dong: DongLuotXuat[];
 }
 

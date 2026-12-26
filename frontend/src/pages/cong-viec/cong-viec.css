@@ -43,6 +43,7 @@
 .cv-ba { display: inline-flex; width: 30px; height: 30px; align-items: center; justify-content: center; border: 0; border-radius: var(--r-3); background: none; color: var(--ash); cursor: pointer; }
 .cv-ba:hover { background: var(--rule-hair); }
 .cv-trong { padding: 32px 16px; text-align: center; }
+.cv-trong__hinh { display: block; margin: 0 auto 8px; color: var(--ash-2); }
 .cv-phu { position: fixed; z-index: 399; inset: 0; background: rgba(15, 23, 42, 0.18); }
 
 @media (max-width: 767px) {
