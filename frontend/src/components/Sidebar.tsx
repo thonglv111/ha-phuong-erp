@@ -459,9 +459,14 @@ function docGap(): Set<string> {
   }
 }
 
+/** Tên mục theo bản cài, dùng chung cho thanh bên và điện thoại. Bật phân hệ thương mại thì đơn còn
+ *  lại gọi là "Đơn hàng sản xuất" cho khỏi lẫn với đơn thương mại. */
+export function mucTheoBanCai<T extends { id: string; label: string }>(muc: T, tachThuongMai: boolean): T {
+  return tachThuongMai && muc.id === "don-hang-ban" ? { ...muc, label: "Đơn hàng sản xuất" } : muc;
+}
+
 export function Sidebar({ activeId, onSelect, readable, itemChildren, dynamicItems, badges, counts, hiddenIds, onClose }: SidebarProps) {
   const tenNhomNhanSu = useTenNhomNhanSu();
-  // Bật phân hệ thương mại thì đơn còn lại gọi là "Đơn hàng sản xuất" cho khỏi lẫn với đơn thương mại.
   const tachThuongMai = !useTat()("thuong_mai");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -492,7 +497,7 @@ export function Sidebar({ activeId, onSelect, readable, itemChildren, dynamicIte
           AUTHENTICATED_NAV_IDS.has(i.id) ||
           (i.modules ?? [i.module]).some((module) => readable.has(module)),
         )
-        .map((i) => (tachThuongMai && i.id === "don-hang-ban" ? { ...i, label: "Đơn hàng sản xuất" } : i))
+        .map((i) => mucTheoBanCai(i, tachThuongMai))
         .map((i) => {
           const dyn = itemChildren?.[i.id];
           if (dyn && dyn.length) return { ...i, children: dyn };
