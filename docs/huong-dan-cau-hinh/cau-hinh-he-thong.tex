@@ -89,7 +89,7 @@
 {\tieude\small\color{xamchu} ERP Sao Việt Nhật}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn cấu hình hệ thống}\par\vspace{4pt}
 {\small Phòng ban, phân quyền, tài khoản, danh mục, quy trình duyệt, Hộp thư và Công việc}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 26/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 27/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu này gom mọi việc khai báo ban đầu của phần mềm vào một chỗ. Người làm là quản trị phần mềm và người
@@ -221,7 +221,8 @@ giao duyệt mà không có ô thì duyệt ở \oo{Công việc} và \oo{Hộp 
 \subsection{Mở ma trận quyền}\label{phan-quyen-ma-tran}
 
 \begin{boicanh}
-Mỗi phòng tự có danh sách vai của mình. Ví dụ Phòng Kinh Doanh có ba vai: Trợ lý kinh doanh, sale và Trưởng
+Mỗi phòng tự có danh sách vai của mình. Bản cài mới chỉ có sẵn vai của Ban giám đốc, các vai còn lại quản trị
+tự lập. Ảnh trong tài liệu là công ty đã lập ở Phòng Kinh Doanh ba vai: Trợ lý kinh doanh, sale và Trưởng
 phòng kinh doanh. Làm mục này khi phòng mới lập, khi cần thêm vai, hoặc khi muốn mở thêm hay thu bớt quyền
 của một vai. Sửa ma trận là sửa cho mọi người đang giữ vai đó.
 \end{boicanh}
@@ -865,7 +866,7 @@ Bước 5 \oo{Tài khoản}:
 
 \so{1} Tick ô \oo{Tạo tài khoản đăng nhập}. Không tick thì chỉ tạo hồ sơ.
 
-\so{2} \oo{Tên đăng nhập}.
+\so{2} \oo{Tên đăng nhập}. Đã tick tạo tài khoản mà để trống ô này thì màn báo ngay dưới ô và không cho lưu.
 
 \so{3} \oo{Mật khẩu tạm}: đưa cho nhân viên để đăng nhập lần đầu.
 
@@ -1392,7 +1393,7 @@ làm tiếp thì bật thêm ở \so{1}:
 
 \begin{itemize}
 \item \so{2} \oo{Sửa, hủy đơn đã chốt}: đổi lưu ý sản xuất, dấu hàng gấp, hủy đơn sau khi chốt. Chỉ nên bật cho
-trưởng phòng hoặc giám đốc. Vai mẫu cài mới không bật sẵn, ai cần thì quản trị tự tích.
+trưởng phòng hoặc giám đốc.
 \item \so{3} \oo{Trả lại cọc}: chung ô với Phiếu chi, dành cho Kế toán.
 \end{itemize}
 
@@ -1400,8 +1401,8 @@ Với vai Kinh doanh thì để ô \so{2} tắt như ảnh. Đơn không còn gh
 \oo{Hóa đơn bán} và \oo{Hóa đơn mua} của phân hệ Kế toán (mục \ref{ke-toan-quyen-hoa-don}).
 
 \oo{Phiếu giao hàng} (dòng dưới trong ảnh): \oo{Xem} mở màn và xem phiếu,
-\oo{Thao tác} là lập phiếu, xác nhận gửi kho, sửa và hủy phiếu. Người lập phiếu là Trợ lý kinh doanh, nên bật
-\oo{Thao tác} cho vai Trợ lý. Sale chỉ để \oo{Xem}. \so{4} \oo{Khách trả hàng}: ghi số khách trả và gửi đề nghị nhập
+\oo{Thao tác} là lập phiếu, xác nhận gửi kho, sửa và hủy phiếu. Người lập phiếu giao hàng là trợ lý kinh
+doanh: lập vai cho họ rồi bật \oo{Thao tác}, vai sale chỉ để \oo{Xem}. \so{4} \oo{Khách trả hàng}: ghi số khách trả và gửi đề nghị nhập
 lại kho. \so{5} \oo{Xem tiền}: xem đơn giá, thành tiền, tạm tính và in mẫu có giá, không bật thì chỉ in được mẫu không
 giá. Phạm vi \oo{Xem} quyết định người đó thấy phiếu nào, làm cho nhiều phòng thì để \oo{Tất cả}. Kế toán lập hóa đơn
 từ phiếu cần thêm quyền ghi ở \oo{Hóa đơn bán}. Thủ kho không cần dòng này, đề nghị xuất hiện ở
@@ -1611,6 +1612,32 @@ thứ đó.
 \so{3} Mỗi dòng là một loại đơn. Dòng \oo{Tạm ứng, lương đợt 1} là một luồng dùng cho cả hai loại phiếu. Cột \oo{Ai duyệt} tóm tắt người duyệt, cột \oo{Kiểm tra} báo luồng còn lỗi hay
 còn chỗ cần lưu ý. Bấm vào dòng để mở luồng.
 
+\Needspace*{18\baselineskip}
+Ảnh là công ty đã đặt luồng riêng. Bản cài mới thì các loại đơn như sau:
+
+{\small
+\begin{longtable}{@{}p{0.30\linewidth}p{0.64\linewidth}@{}}
+\toprule
+\tieude Loại đơn & \tieude Lúc mới cài\\
+\midrule
+\endhead
+Báo giá & Một bước, trưởng đơn vị của người đứng tên duyệt. Phải ghi ý kiến, từ chối thì khóa báo giá.\\
+Phiếu giao hàng & Không cần duyệt.\\
+Đơn mua hàng & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
+Nghỉ phép, Xin hủy nghỉ phép & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
+Tăng ca, Xin hủy tăng ca & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
+Đi muộn, về sớm & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
+Chỉnh công & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
+Máy chấm công & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
+Cập nhật hồ sơ & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
+Tạm ứng, lương đợt 1 & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
+\bottomrule
+\end{longtable}}
+
+Ở Báo giá và Đơn mua hàng, người lập là trưởng đơn vị thì tự duyệt được. Các loại còn lại thì không: đơn của
+trưởng đơn vị lên đơn vị cấp trên. Công ty dùng phần mềm từ trước khi có màn này thì người duyệt ban đầu là
+các vai đang được duyệt lúc nâng cấp, mở từng luồng để xem.
+
 \Needspace*{20\baselineskip}
 \subsection{Mở một luồng, bật tắt duyệt}\label{qt-mo-luong}
 
@@ -1618,7 +1645,8 @@ còn chỗ cần lưu ý. Bấm vào dòng để mở luồng.
 
 Luồng đọc từ trên xuống: người lập gửi duyệt, qua từng bước, cuối là \oo{Đã duyệt} hoặc \oo{Bị từ chối}. Bấm vào
 ô một bước để cài đặt, bấm dấu cộng để thêm. Trên cùng có công tắc. Loại đơn chưa có bước nào thì công tắc tắt và ghi
-\oo{Không cần duyệt}, bật lên là phần mềm thêm luôn bước 1 để chọn người. Đang có bước mà tắt công tắc rồi bấm
+\oo{Không cần duyệt}, bật lên là phần mềm thêm luôn bước 1 để chọn người. Trang đó cũng bày sẵn vài mẫu,
+bấm một mẫu là có luồng. Đang có bước mà tắt công tắc rồi bấm
 \oo{Lưu luồng} thì đơn loại đó gửi đi là được duyệt ngay, không ai phải bấm. Bỏ hết bước rồi lưu thì phần mềm hỏi lại,
 bấm \oo{Lưu không có bước} mới lưu.
 
@@ -1633,6 +1661,8 @@ bấm \oo{Lưu không có bước} mới lưu.
 \item \oo{Cấp trên của trưởng đơn vị}.
 \item \oo{Người giữ vai trò}: ai đang giữ vai thì duyệt, đổi người không phải sửa luồng.
 \item \oo{Người cụ thể}: gọi đích danh.
+\item \oo{Người ghi trên chứng từ}: người được chọn ở một ô trên chứng từ, ví dụ người đứng tên. Loại chứng từ
+không có ô chọn người thì không hiện mục này.
 \end{itemize}
 
 Bấm \oo{Thêm nguồn} để gộp nhiều người cùng duyệt một bước.
@@ -1750,7 +1780,8 @@ khi bấm, việc này không hoàn tác bằng một nút được.
 \Needspace*{22\baselineskip}
 \subsection{Đơn bị kẹt}\label{qt-luot-chay}
 
-Tab \oo{Lượt chạy} cho thấy mọi đơn đang đi duyệt, đang ở bước nào, chờ ai. Đơn không đi tiếp được có nhãn
+Tab \oo{Lượt chạy} cho thấy các đơn đang đi duyệt, đang ở bước nào, chờ ai. Bạn chỉ thấy đơn mình được
+xem, đơn mình đã gửi và đơn mình được giao duyệt. Đơn không đi tiếp được có nhãn
 \oo{Kẹt}, bấm \oo{Kẹt} ở đầu bảng để lọc riêng.
 
 \rong[0.9\linewidth]{qt-12-luot-chay.png}
@@ -1759,7 +1790,9 @@ Bấm vào đơn để đọc lý do.
 
 \rong[0.86\linewidth]{qt-13-ket.png}
 
-\so{1} Lý do kẹt, ở bước nào. \so{2} \oo{Sửa bước này} mở luồng đúng bước đó. Luồng sửa xong chỉ áp cho đơn gửi
+\so{1} Lý do kẹt, ở bước nào. \so{2} \oo{Sửa bước này} mở luồng đúng bước đó. \so{3} \oo{Mở chứng từ} mở
+chính đơn đó, đơn không kẹt cũng có nút này. Người được giao duyệt mở được đơn kể cả khi vai không vào được
+màn của đơn. Luồng sửa xong chỉ áp cho đơn gửi
 sau, còn đơn đang kẹt thì xử theo lý do:
 
 \begin{itemize}
@@ -1778,16 +1811,13 @@ luồng hoặc đổi trưởng đơn vị thì phần mềm cũng tự mở l�
 \Needspace*{22\baselineskip}
 \subsection{Báo giá và Đơn mua hàng}\label{qt-bao-gia-mua}
 
-Hai luồng này do chủ công ty tự đặt, cách làm như trên. Luồng có sẵn lúc đầu:
+Hai luồng này do chủ công ty tự đặt, cách làm như trên. Luồng lúc mới cài xem bảng ở mục
+\ref{qt-bang-loai}.
 
 \rong[0.86\linewidth]{qt-14-bao-gia.png}
 
-\begin{itemize}
-\item \oo{Báo giá}: một bước duyệt (trong ảnh là vai Giám đốc), bắt ghi ý kiến, từ
-chối thì khóa báo giá. Luồng không rẽ nhánh nên báo giá nào cũng phải duyệt.
-\item \oo{Đơn mua hàng}: một bước duyệt. Lúc cài đặt phần mềm đưa vào đó các vai đang duyệt đơn mua, chưa có vai
-nào thì là trưởng đơn vị của người lập. Mở luồng để xem đang là ai.
-\end{itemize}
+Ảnh là luồng \oo{Báo giá} đã giao cho vai Giám đốc: một bước duyệt, bắt ghi ý kiến, từ chối thì khóa báo giá.
+Luồng không rẽ nhánh nên báo giá nào cũng phải duyệt.
 
 Đổi theo ý mình thì mở luồng và sửa. Ví dụ báo giá đặc thù phải thêm Giám đốc: thêm \oo{Điều kiện}, nhánh
 \oo{Báo giá đặc thù} là Có, trong nhánh thêm bước duyệt. Đơn mua lớn thì chia mốc theo \oo{Tổng tiền}. Người duyệt chỉ đổi ở màn này, ma trận quyền
@@ -1900,8 +1930,8 @@ mà vai của bạn nhận được, và đơn đang chờ bạn duyệt.
 \rong[0.9\linewidth]{ht-02-doc.png}
 
 \so{1} Bấm một tin, nội dung hiện bên phải. \so{2} Gõ ý kiến (có loại đơn bắt buộc). \so{3} \oo{Từ chối},
-\oo{Duyệt}, hoặc \oo{Duyệt và sang việc kế tiếp} để duyệt liền một mạch. Hai nút nhỏ bên trái mở hẳn đơn và
-đánh dấu chưa đọc.
+\oo{Duyệt}, hoặc \oo{Duyệt và sang việc kế tiếp} để duyệt liền một mạch. Bên trái là \oo{Mở chứng từ} để mở
+hẳn đơn, cạnh đó là nút phong bì để đánh dấu chưa đọc.
 
 \canh{0.45}{ht-03-chon-nhieu.png}{%
 Duyệt nhiều đơn một lúc: rê chuột vào tin, tích ô ở đầu dòng, rồi bấm \oo{Duyệt \ldots{} đơn}. Bên cạnh có nút

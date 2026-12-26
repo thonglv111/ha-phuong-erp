@@ -171,6 +171,12 @@ def loi_quy_doi(db: Session, *, tu_dv: str, sang_dv: str, cv, tp, dich: str) -> 
 def _he_so_cho_nhap(db: Session, hang, tp, don_vi_kcs: str, cv=None) -> float:
     """Hệ số quy số đạt (đơn vị ra công đoạn) sang đơn vị của món — lỗi nói bằng lời nghiệp vụ."""
     if not (tp.don_vi_gia or "").strip():
+        dvt = getattr(tp, "dvt_vua_de", None)
+        if dvt:
+            raise ValueError(
+                f"Đơn vị «{dvt}» của dòng đơn «{tp.ten}» chưa có trong danh mục nên chưa nhập kho được. "
+                f"Thêm đơn vị «{dvt}» ở Cấu hình danh mục ▸ Đơn vị & quy đổi rồi làm lại."
+            )
         raise ValueError(
             f"Thành phẩm {tp.ma} chưa khai đơn vị — khai ở Cấu hình danh mục ▸ Thành phẩm rồi gửi lại."
         )
