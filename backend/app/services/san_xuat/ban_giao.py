@@ -236,9 +236,9 @@ def de_xuat(
             "Bước cuối của lệnh không bàn giao — thành phẩm vào kho qua KCS kiểm và đề nghị nhập kho."
         )
     if not dich_cong_viec_id:
-        raise ValueError("Bước này còn chặng sau theo routing — phải giao cho chặng sau.")
+        raise ValueError("Bước này còn chặng sau trong lệnh — phải giao cho chặng sau.")
     if dich_cong_viec_id not in chang_sau:
-        raise ValueError("Đích bàn giao không phải chặng sau của bước này theo routing.")
+        raise ValueError("Đích bàn giao không phải chặng sau của bước này trong lệnh.")
     dich_cv = chang_sau[dich_cong_viec_id]
 
     chon, sl = _so_theo_me(repo, nguon_cv, batch_ids)

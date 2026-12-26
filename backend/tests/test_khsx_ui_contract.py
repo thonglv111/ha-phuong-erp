@@ -278,7 +278,7 @@ def test_lenh_giu_cho_vat_tu_thi_bang_routing_khoa_va_noi_ra() -> None:
     # Có câu khoá của server thì băng đó nói thay, băng giữ chỗ nhường để khỏi nói hai lần.
     assert "{canUpdate && !khoa && giuCho && !trongBai && (" in source
     assert "khsx-ghep-bang--khoa" in source
-    assert "Nhả chỗ" in source
+    assert "Nhả hàng" in source
 
     # Cha phải THẬT SỰ truyền cờ xuống, không thì bảng luôn nghĩ là không giữ chỗ.
     assert "giuCho={d.giu_cho_bat}" in DETAIL.read_text(encoding="utf-8")

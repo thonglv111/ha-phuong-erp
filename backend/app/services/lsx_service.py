@@ -3916,8 +3916,8 @@ class LsxService:
         """
         if getattr(lsx, "giu_cho_bat", False):
             raise LsxConflict(
-                f"Lệnh {lsx.ma} đang giữ chỗ vật tư — nhả chỗ ở màn Kế hoạch vật tư trước khi sửa "
-                "số lượng, số con/tờ, quy cách, routing hoặc xoá lệnh."
+                f"Lệnh {lsx.ma} đang giữ hàng nên chưa sửa được số lượng, số con/tờ, quy cách, công đoạn "
+                f"và chưa xoá được. Mở Kế hoạch vật tư, xem theo Lệnh, bấm Nhả hàng ở dòng {lsx.ma} rồi làm lại."
             )
 
     # --- Danh mục đổi dưới chân lệnh -----------------------------------------
@@ -3949,7 +3949,8 @@ class LsxService:
         if order is not None and order.status == STATUS_CANCELLED:
             return "Đơn đã hủy — không cập nhật được"
         if getattr(lsx, "giu_cho_bat", False):
-            return ("Lệnh đang giữ chỗ vật tư — nhả chỗ ở màn Kế hoạch vật tư trước khi lấy số mới")
+            return (f"Lệnh {lsx.ma} đang giữ hàng nên chưa lấy được số mới. Mở Kế hoạch vật tư, xem theo Lệnh, "
+                    f"bấm Nhả hàng ở dòng {lsx.ma} rồi làm lại.")
         return None
 
     def _soi_danh_muc(self, lsx: Lsx) -> list[dict]:
@@ -4106,11 +4107,11 @@ class LsxService:
                         commit: bool = True) -> Lsx:
         lsx = self.get(lsx_id)
         if lsx.trang_thai == TT_DA_LAP_KE_HOACH:
-            raise LsxConflict("Lệnh đã lập kế hoạch — gỡ kế hoạch trước khi sửa routing")
-        self._chan_da_xuong_xuong(lsx, "sửa routing")
+            raise LsxConflict("Lệnh đã lập kế hoạch — gỡ kế hoạch trước khi sửa công đoạn")
+        self._chan_da_xuong_xuong(lsx, "sửa công đoạn")
         order = self.db.get(Order, lsx.order_id)
         if order is not None and order.status == STATUS_CANCELLED:
-            raise LsxConflict("Đơn đã hủy — không thể sửa routing")
+            raise LsxConflict("Đơn đã hủy — không thể sửa công đoạn")
         self._chan_dang_giu_cho(lsx)
         self._chan_bo_khau_chuan_bi_giay(lsx, rows_in)
         truoc = len(lsx.cong_doans)
@@ -4418,7 +4419,7 @@ class LsxService:
         kq_thieu = self.kiem_thieu(lsx)
         self.tinh_lai_trang_thai(lsx, thieu=kq_thieu[0])
         # §10: routing lệch bài tính giá thì phải lưu NGƯỜI xác nhận (audit đã có) + LÝ DO.
-        detail = f"Sửa routing lệnh {lsx.ma}: {truoc} → {len(rows)} công đoạn"
+        detail = f"Sửa công đoạn lệnh {lsx.ma}: {truoc} → {len(rows)} công đoạn"
         if (ly_do or "").strip():
             detail += f" — lý do: {ly_do.strip()}"
         self.audit.create(

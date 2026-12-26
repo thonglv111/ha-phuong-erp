@@ -1612,27 +1612,14 @@ thứ đó.
 \so{3} Mỗi dòng là một loại đơn. Dòng \oo{Tạm ứng, lương đợt 1} là một luồng dùng cho cả hai loại phiếu. Cột \oo{Ai duyệt} tóm tắt người duyệt, cột \oo{Kiểm tra} báo luồng còn lỗi hay
 còn chỗ cần lưu ý. Bấm vào dòng để mở luồng.
 
-\Needspace*{18\baselineskip}
-Ảnh là công ty đã đặt luồng riêng. Bản cài mới thì các loại đơn như sau:
+\Needspace*{8\baselineskip}
+Ảnh là công ty đã đặt luồng riêng. Bản cài mới thì:
 
-{\small
-\begin{longtable}{@{}p{0.30\linewidth}p{0.64\linewidth}@{}}
-\toprule
-\tieude Loại đơn & \tieude Lúc mới cài\\
-\midrule
-\endhead
-Báo giá & Một bước, trưởng đơn vị của người đứng tên duyệt. Phải ghi ý kiến, từ chối thì khóa báo giá.\\
-Phiếu giao hàng & Không cần duyệt.\\
-Đơn mua hàng & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
-Nghỉ phép, Xin hủy nghỉ phép & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
-Tăng ca, Xin hủy tăng ca & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
-Đi muộn, về sớm & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
-Chỉnh công & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
-Máy chấm công & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
-Cập nhật hồ sơ & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
-Tạm ứng, lương đợt 1 & Một bước, trưởng đơn vị của người đứng tên duyệt.\\
-\bottomrule
-\end{longtable}}
+\begin{itemize}
+\item \oo{Phiếu giao hàng} không cần duyệt.
+\item Mọi loại còn lại có một bước, trưởng đơn vị của người đứng tên duyệt.
+\item Riêng \oo{Báo giá} phải ghi ý kiến, từ chối thì khóa báo giá.
+\end{itemize}
 
 Ở Báo giá và Đơn mua hàng, người lập là trưởng đơn vị thì tự duyệt được. Các loại còn lại thì không: đơn của
 trưởng đơn vị lên đơn vị cấp trên. Công ty dùng phần mềm từ trước khi có màn này thì người duyệt ban đầu là
@@ -1811,7 +1798,7 @@ luồng hoặc đổi trưởng đơn vị thì phần mềm cũng tự mở l�
 \Needspace*{22\baselineskip}
 \subsection{Báo giá và Đơn mua hàng}\label{qt-bao-gia-mua}
 
-Hai luồng này do chủ công ty tự đặt, cách làm như trên. Luồng lúc mới cài xem bảng ở mục
+Hai luồng này do chủ công ty tự đặt, cách làm như trên. Luồng lúc mới cài xem mục
 \ref{qt-bang-loai}.
 
 \rong[0.86\linewidth]{qt-14-bao-gia.png}

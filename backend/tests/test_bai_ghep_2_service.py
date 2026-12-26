@@ -192,7 +192,7 @@ def test_bai_dang_giu_cho_chan_doi_cau_truc_vat_tu_nhung_khong_chan_metadata(
     bg.giu_cho_bat = True
     db.commit()
 
-    with pytest.raises(BaiGhepConflict, match="đang giữ chỗ"):
+    with pytest.raises(BaiGhepConflict, match="đang giữ hàng"):
         svc.sua(bai_ghep_id=bg.id, patch={"giay_id": 999}, actor=admin)
 
     # Tên/hạn/gấp/phụ trách/ghi chú không đổi lượng vật tư nên vẫn sửa được khi đang giữ.
@@ -211,7 +211,7 @@ def test_bai_dang_giu_cho_chan_doi_cau_truc_vat_tu_nhung_khong_chan_metadata(
     bg.giu_cho_bat = True
     db.commit()
 
-    with pytest.raises(BaiGhepConflict, match="đang giữ chỗ"):
+    with pytest.raises(BaiGhepConflict, match="đang giữ hàng"):
         svc.lap_ke_hoach_buoc_chung(
             bai_ghep_id=bg.id,
             gang_step_key=chung.step_key,

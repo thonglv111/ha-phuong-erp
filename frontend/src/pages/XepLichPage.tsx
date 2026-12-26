@@ -36,7 +36,7 @@ const TAB: { id: XlTab; ten: string }[] = [
 const LOC_NHANH: { key: XlLoc; label: string; mau: MucLocNhanh["mau"] }[] = [
   { key: "day_duoc", label: "Đẩy được", mau: "la" },
   { key: "thieu", label: "Thiếu vật tư", mau: "do" },
-  { key: "chua_giu", label: "Chưa giữ chỗ", mau: "vang" },
+  { key: "chua_giu", label: "Chưa giữ hàng", mau: "vang" },
   { key: "cho_cum", label: "Chờ lệnh cùng cụm", mau: "tim" },
   { key: "qua_han", label: "Quá hạn giao", mau: "cam" },
 ];
@@ -465,7 +465,7 @@ export function XepLichPage({
         title={prompt === "thu_hoi" ? `Thu hồi ${ngan?.dau.ma ?? "lệnh"}` : `Đẩy cập nhật ${ngan?.dau.ma ?? "lệnh"}`}
         icon={prompt === "thu_hoi" ? <RotateCcw size={20} /> : <Send size={20} />}
         message={prompt === "thu_hoi"
-          ? "Lệnh và các lệnh đẩy cùng cụm về tab Chờ đẩy. Giữ chỗ vật tư vẫn còn."
+          ? "Lệnh và các lệnh đẩy cùng cụm về tab Chờ đẩy. Hàng đang giữ vẫn còn."
           : `${goi?.so_chua_bat_dau ?? 0} việc chưa bắt đầu nhận bản mới, ${goi?.so_da_bat_dau ?? 0} việc đã chạy giữ nguyên.`}
         confirmLabel={dangGhi ? "Đang xử lý" : prompt === "thu_hoi" ? "Thu hồi" : "Đẩy cập nhật"}
         cancelLabel="Huỷ"

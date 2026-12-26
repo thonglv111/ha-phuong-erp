@@ -31,7 +31,7 @@ export function chipTinhTrang(d: XlDongBan): { mau: MauTT; chu: string } {
       const n = d.thieu?.length ?? 0;
       return { mau: "do", chu: n > 0 ? `Thiếu ${n} món` : "Thiếu vật tư" };
     }
-    case "chua_giu": return { mau: "vang", chu: "Chưa giữ chỗ" };
+    case "chua_giu": return { mau: "vang", chu: "Chưa giữ hàng" };
     case "khong_ro": return { mau: "xam", chu: "Chưa quy đổi" };
     default: return { mau: "tim", chu: "Chờ cùng cụm" };
   }

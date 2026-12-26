@@ -233,7 +233,7 @@ def _dong_bo_mot(db: Session, audit: AuditLogRepository, tgc: ThueGiaCongReposit
     _tra_ve_xuong(mo_coi, cd_by_step)
     db.flush()
     for v in bo:
-        _xoa_viec(db, audit, v, uid, "Phát hành cập nhật — routing đổi, gom lại việc.")
+        _xoa_viec(db, audit, v, uid, "Phát hành cập nhật — công đoạn đổi, gom lại việc.")
 
 
 def dong_bo_khi_cap_nhat(db: Session, *, lsx_ids: set[int], bai_ghep_ids: set[int] | None = None,

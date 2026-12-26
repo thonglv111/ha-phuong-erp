@@ -804,9 +804,9 @@ export function LsxDetailView({
               giuCho ? (
                 <span
                   className="khsx-khoa-chip"
-                  title="Nhả chỗ ở Kế hoạch vật tư › Theo lệnh sản xuất rồi mới xoá được lệnh."
+                  title="Mở Kế hoạch vật tư, xem theo Lệnh, bấm Nhả hàng ở dòng lệnh này rồi mới xoá được."
                 >
-                  <Icon name="lock" size={13} /> Giữ chỗ vật tư — chưa xoá được
+                  <Icon name="lock" size={13} /> Đang giữ hàng — chưa xoá được
                 </span>
               ) : (
                 <Button variant="ghost" className="khsx-btn--danger" onClick={() => setAskDelete(true)}>

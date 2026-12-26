@@ -66,7 +66,7 @@ export function khoaCuaBai(d: { trang_thai: string; giu_cho_bat: boolean }): Kho
     return { chu: "Bài đã nằm trong kế hoạch nên chỉ xem được. Muốn sửa thì gỡ bài ở Xếp lịch trước.", man: "xep-lich", nut: "Mở Xếp lịch" };
   }
   if (d.giu_cho_bat) {
-    return { chu: "Bài đang giữ chỗ vật tư nên chỉ xem được. Muốn sửa thì nhả chỗ ở Kế hoạch vật tư trước.", man: "ke-hoach-vat-tu", nut: "Mở Kế hoạch vật tư" };
+    return { chu: "Bài đang giữ hàng nên chỉ xem được. Muốn sửa thì mở Kế hoạch vật tư, xem theo Lệnh, bấm Nhả hàng ở dòng của bài này.", man: "ke-hoach-vat-tu", nut: "Mở Kế hoạch vật tư" };
   }
   return null;
 }

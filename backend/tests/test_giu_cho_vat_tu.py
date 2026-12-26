@@ -458,7 +458,7 @@ def test_xuat_kho_KHONG_lan_vao_cho_lenh_khac_giu(db, svc, customer):
 
     # Người khác đòi lĩnh 10 kg — tự do chỉ còn ~3,2.
     loi = svc.kiem_xuat(hang=_giay_hang(g), so_luong=10)
-    assert loi and "đang được lệnh khác giữ chỗ" in loi
+    assert loi and "đang giữ cho lệnh khác" in loi
 
     # CHÍNH lệnh đang giữ thì lấy được — không thì giữ chỗ tự khoá chân người giữ.
     assert svc.kiem_xuat(hang=_giay_hang(g), so_luong=10, lsx_id=a.id) is None
@@ -511,7 +511,7 @@ def test_lenh_dang_giu_cho_thi_KHONG_ghep_bai_duoc(db, svc, customer):
     db.commit()
 
     bg_svc = BaiGhepService(db, BaiGhepRepository(db), AuditLogRepository(db), None)
-    with pytest.raises(BaiGhepConflict, match="đang giữ chỗ"):
+    with pytest.raises(BaiGhepConflict, match="đang giữ hàng"):
         bg_svc.them_thanh_vien(bai_ghep_id=bg.id, lsx_ids=[a.id], actor=None)
 
     svc.tat(lsx_id=a.id)                       # ĐƯỜNG LÙI: nhả rồi ghép được
@@ -540,9 +540,9 @@ def test_bai_dang_giu_cho_thi_KHONG_rut_thanh_vien_hay_pha_bai(db, svc, customer
 
     bg_svc = BaiGhepService(db, BaiGhepRepository(db), AuditLogRepository(db), None)
     tv_id = db.get(BaiGhep, bg.id).thanh_viens[0].id
-    with pytest.raises(BaiGhepConflict, match="đang giữ chỗ"):
+    with pytest.raises(BaiGhepConflict, match="đang giữ hàng"):
         bg_svc.bo_thanh_vien(bai_ghep_id=bg.id, thanh_vien_id=tv_id, actor=None)
-    with pytest.raises(BaiGhepConflict, match="đang giữ chỗ"):
+    with pytest.raises(BaiGhepConflict, match="đang giữ hàng"):
         bg_svc.xoa(bai_ghep_id=bg.id, actor=None)
 
 
@@ -1369,7 +1369,7 @@ def test_sua_so_luong_dat_khi_dang_giu_cho_bi_chan(db, svc, customer):
     lsx_svc = _lsx_svc(db)
     payload = type("P", (), {"model_dump": lambda self, exclude_unset=True: {"so_luong_dat": 2000}})()
     admin = db.query(__import__("app.models.user", fromlist=["User"]).User).first()
-    with pytest.raises(LsxConflict, match="giữ chỗ"):
+    with pytest.raises(LsxConflict, match="giữ hàng"):
         lsx_svc.update(lsx_id=a.id, payload=payload, actor=admin)
 
 
@@ -1383,7 +1383,7 @@ def test_xoa_lsx_khi_dang_giu_cho_bi_chan(db, svc, customer):
 
     lsx_svc = _lsx_svc(db)
     admin = db.query(__import__("app.models.user", fromlist=["User"]).User).first()
-    with pytest.raises(LsxConflict, match="giữ chỗ"):
+    with pytest.raises(LsxConflict, match="giữ hàng"):
         lsx_svc.xoa(lsx_id=a.id, actor=admin)
 
 
@@ -1400,9 +1400,9 @@ def test_sua_routing_khi_dang_giu_cho_bi_chan(db, svc, customer):
 
     lsx_svc = _lsx_svc(db)
     admin = db.query(__import__("app.models.user", fromlist=["User"]).User).first()
-    with pytest.raises(LsxConflict, match="giữ chỗ"):
+    with pytest.raises(LsxConflict, match="giữ hàng"):
         lsx_svc.replace_routing(lsx_id=a.id, rows_in=[], actor=admin)
-    with pytest.raises(LsxConflict, match="giữ chỗ"):
+    with pytest.raises(LsxConflict, match="giữ hàng"):
         lsx_svc.replace_routing(lsx_id=a.id, rows_in=[], actor=admin, commit=False)
 
 
@@ -1723,7 +1723,7 @@ def test_kiem_xuat_so_dung_kho(db, svc, customer):
 
     assert svc.kiem_xuat(hang=_giay_hang(g, KHO_KHAC), so_luong=10) is None
     loi = svc.kiem_xuat(hang=_giay_hang(g), so_luong=10)
-    assert loi and "đang được lệnh khác giữ chỗ" in loi
+    assert loi and "đang giữ cho lệnh khác" in loi
 
 
 def test_hang_ve_dung_kho_tu_giu(db, svc, customer):
