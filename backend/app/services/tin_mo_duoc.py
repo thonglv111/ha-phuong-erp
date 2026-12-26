@@ -14,7 +14,7 @@ from ..schemas.chuong_thong_bao import ChuongDich
 _MAN: dict[str, tuple[str, ...]] = {
     k: (k,) for k in ("thu_mua", "luong", "nghi_phep", "tang_ca", "cham_cong", "bao_gia", "don_hang_ban",
                       "san_xuat", "xep_lich", "kho", "phieu_chi", "phieu_thu", "hoa_don_ban", "hoa_don_mua",
-                      "ky_thuat_may", "phieu_bao_tri", "khach_hang")
+                      "ky_thuat_may", "phieu_bao_tri", "khach_hang", "thue_gia_cong", "giao_hang")
 }
 # Màn "Đơn mua hàng" của Kế toán đã gỡ: liên kết cũ mở đơn ở một trong các màn này.
 _MAN["ke_toan"] = ("thu_mua", "phieu_chi", "cong_no_phai_tra")
@@ -47,6 +47,9 @@ class LocDich:
 
     def _mo_man(self, dich: ChuongDich) -> bool:
         kenh = dich.kenh
+        # Công của tôi, Phiếu lương của tôi: ô tự phục vụ, không đòi ô Xem màn quản lý.
+        if dich.params.get("chamCongTab") in ("me", "my-timesheet") or dich.params.get("luongTab") == "phieu":
+            return self.authz.can(self.user, "self_service", "read")
         if kenh == "duyet":  # mở ở Hộp thư; riêng tin thiếu người duyệt mở trang luồng
             return "quyTrinhLoai" not in dich.params or self.authz.can(self.user, "quy_trinh_duyet", "read")
         if kenh == "phan_viec":

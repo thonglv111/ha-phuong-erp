@@ -97,6 +97,7 @@ from ..schemas.san_xuat import (
     WorkItemsOut,
 )
 from ..services.rbac_service import AuthorizationService
+from ..services import tin_dich_danh
 from ..services.san_xuat import (
     ban_giao,
     board,
@@ -156,6 +157,12 @@ def _cham_to(db: Session, to_id: int | None, loai: str, actor_id: int, ma: str |
         bao(db, kenh=kenh_to(to_id), loai=loai, actor_id=actor_id, ma=ma)
 
 
+def _phat_ban_giao(db: Session, res: dict, actor_id: int) -> None:
+    """Tin nổi bàn giao, rồi giữ lại ở Hộp thư những tin chưa có dòng nào."""
+    phat_ban_giao(res)
+    tin_dich_danh.ban_giao(db, res, actor_id=actor_id)
+
+
 def _cham_ban_giao(db: Session, bg: dict, actor_id: int) -> None:
     """Báo tổ nhận có hàng bàn giao tới, kèm mã lệnh."""
     _cham_to(db, bg.get("dich_department_id"), "ban_giao_den", actor_id,
@@ -169,6 +176,7 @@ def _cham_kcs(db: Session, res: dict, actor_id: int) -> None:
         to_loi.add(res.get("department_id"))
     for to in sorted(t for t in to_loi if t):
         _cham_to(db, to, "kcs_bao_loi", actor_id, res.get("lsx_ma"))
+    tin_dich_danh.kcs_dat(db, res, actor_id=actor_id)
 
 
 def _phat_sse_kcs(res: dict) -> None:
@@ -861,7 +869,7 @@ def tao_batch(
     # Ghi xong tự đề xuất giao sang chặng sau — báo bên nhận như bấm Đề xuất giao.
     bg = res.get("ban_giao")
     if bg:
-        phat_ban_giao(bg)
+        _phat_ban_giao(db, bg, user.id)
         _cham_ban_giao(db, bg, user.id)
     return res
 
@@ -898,7 +906,7 @@ def sua_so_me(
     _phat_sse(res)
     bg = res.get("ban_giao")
     if bg:
-        phat_ban_giao(bg)
+        _phat_ban_giao(db, bg, user.id)
         if bg.get("notify_user_ids"):
             _cham_ban_giao(db, bg, user.id)
     return res
@@ -933,7 +941,7 @@ def de_xuat_ban_giao(
         db, user=user, nguon_cong_viec_id=cong_viec_id,
         dich_cong_viec_id=body.dich_cong_viec_id, don_vi=body.don_vi, batch_ids=body.batch_ids,
     ))
-    phat_ban_giao(res)
+    _phat_ban_giao(db, res, user.id)
     _cham_ban_giao(db, res, user.id)
     return res
 
@@ -950,7 +958,7 @@ def sua_ban_giao(
         db, user=user, ban_giao_id=ban_giao_id,
         batch_ids=body.batch_ids, expected_version=body.expected_version,
     ))
-    phat_ban_giao(res)
+    _phat_ban_giao(db, res, user.id)
     _cham_ban_giao(db, res, user.id)
     return res
 
@@ -966,7 +974,7 @@ def xac_nhan_ban_giao(
     res = _chay(lambda: ban_giao.xac_nhan(
         db, user=user, ban_giao_id=ban_giao_id, expected_version=body.expected_version,
     ))
-    phat_ban_giao(res)
+    _phat_ban_giao(db, res, user.id)
     return res
 
 

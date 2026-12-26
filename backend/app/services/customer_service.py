@@ -54,6 +54,7 @@ from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.customer_repo import CustomerRepository
 from ..repositories.org_scope import nhom_dung_chung_user_ids
 from ..storage import get_storage, key_from_url
+from . import tin_dich_danh
 
 # MST is 10 digits (doanh nghiệp) or 13 digits (đơn vị trực thuộc: 10 + '-' + 3, but we
 # store digits only) — suy luận theo chuẩn VN, chưa xác nhận với người giao.
@@ -423,8 +424,7 @@ class CustomerService:
         self._bao_hen_di_theo(hen, den_sale=to_sale_user_id, actor=actor)
         return len(moved), skipped
 
-    @staticmethod
-    def _bao_hen_di_theo(hen: dict[int, int], *, den_sale: int | None, actor) -> None:
+    def _bao_hen_di_theo(self, hen: dict[int, int], *, den_sale: int | None, actor) -> None:
         """Hẹn mở đi theo khách lúc điều chuyển (đã commit): người NHẬN được ting (toast + số đỏ nút
         "Lịch hẹn"), người MẤT hẹn chỉ nạp lại im lặng. Không ting chính người bấm điều chuyển."""
         tong = sum(hen.values())
@@ -432,6 +432,7 @@ class CustomerService:
             return
         if den_sale != actor.id:
             hub.publish(den_sale, {"type": "care_moved", "so": tong, "nhan": True})
+            tin_dich_danh.hen_chuyen_toi(self.customers.db, den_sale, tong, actor_id=actor.id)
         for uid, so in hen.items():
             if uid != actor.id:
                 hub.publish(uid, {"type": "care_moved", "so": so, "nhan": False})

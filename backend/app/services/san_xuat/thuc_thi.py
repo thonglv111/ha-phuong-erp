@@ -44,7 +44,7 @@ from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.san_xuat_san_luong_repo import SanXuatSanLuongRepository
 from ...repositories.san_xuat_thuc_thi_repo import SanXuatThucThiRepository
 from ..bai_ghep_service import BaiGhepService
-from .. import may_to
+from .. import may_to, tin_dich_danh
 from ..may_trang_thai import NHAN as NHAN_TT_MAY
 from ..may_trang_thai import TT_RANH, trang_thai_may
 from ..quyen_to import VIEC_THUC_HIEN, gate_to
@@ -137,6 +137,14 @@ def _ket_qua(cv: SanXuatCongViec, *, notify_user_id: int | None = None) -> dict:
     }
 
 
+def _luu_tin_giao_viec(db: Session, cv: SanXuatCongViec, user_id: int | None, user) -> None:
+    """Giữ tin "được giao việc" ở Hộp thư của thợ: tin nổi chỉ tới người đang mở phần mềm."""
+    from .ban_giao import ma_lenh
+
+    tin_dich_danh.giao_viec(db, user_id=user_id, department_id=cv.department_id,
+                            lsx_ma=ma_lenh(db, cv.id), actor_id=getattr(user, "id", None))
+
+
 # --- Phân công (§7.1) -----------------------------------------------------------------------
 def giao_ca_to(db: Session, cv: SanXuatCongViec) -> None:
     """Lúc PHÁT HÀNH: giao mọi người còn làm của tổ vào việc, như tổ bấm Giao người cho từng người
@@ -217,6 +225,7 @@ def phan_cong(
     cv.version += 1
     _audit(db, user, "san_xuat_phan_cong", cv, detail=f"employee_id={employee_id}")
     db.commit()
+    _luu_tin_giao_viec(db, cv, emp.user_id, user)
     return _ket_qua(cv, notify_user_id=emp.user_id)
 
 

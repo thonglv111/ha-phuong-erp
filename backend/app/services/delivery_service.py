@@ -39,6 +39,7 @@ from .stock_request_service import StockRequestService
 from .hoa_don_ban.gia_tri_luot import KIND_TRIP
 from .hoa_don_ban.sua_xuat import so_khach_nhan_moi
 from .thanh_pham_khai_bao import cum_ban, khai_mot_dong
+from . import tin_dich_danh
 from ..realtime import hub
 from ..repositories.loc_danh_sach import ngay_vn
 from ..repositories.phieu_giao_hang_repo import PhieuGiaoHangRepository
@@ -1397,6 +1398,7 @@ class DeliveryService:
             "khach": getattr(req, "customer_name", None),
             "message": message,
         })
+        tin_dich_danh.giao_hang(self.employees.db, int(uid), message, link_loai="giao_hang", link_id=trip.id)
 
     def thong_ke_thang(self, employee_id: int, *, ngay: date | None = None) -> dict:
         """Số chuyến hoàn thành + tổng km trong THÁNG chứa `ngay` (tab Nhân viên giao hàng).

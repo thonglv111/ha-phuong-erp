@@ -77,6 +77,21 @@ NHAN_LOAI: dict[str, str] = {
     "payment_voucher_cancelled": "Kế toán đã hủy phiếu chi của đơn mua {ma}",
     "ban_giao_den": "Lệnh {ma} bàn giao hàng tới tổ",
     "kcs_bao_loi": "KCS báo lỗi ở lệnh {ma} về tổ",
+    # Tin nổi đích danh được giữ lại (`services/tin_dich_danh`).
+    "attendance_day_revoked": "Công ngày {ma} của bạn đã bị thu hồi",
+    "attendance_day_restored": "Công ngày {ma} của bạn đã được khôi phục",
+    "may_cham_cong_thu_hoi": "Máy chấm công của bạn đã bị thu hồi",
+    "phieu_luong_cong_bo": "Phiếu lương {ma} đã công bố",
+    "phieu_luong_thu_hoi": "Phiếu lương {ma} đã được thu hồi để sửa",
+    "cham_soc_chuyen_toi": "Bạn nhận {ma} hẹn chăm sóc do điều chuyển khách",
+    "bao_hong_lai": "Tổ báo thêm về máy đang có phiếu {ma}",
+    "bao_hong_tiep_nhan": "Báo hỏng {ma} đã được lập phiếu",
+    "bao_hong_tu_choi": "Báo hỏng {ma} không lập phiếu",
+    "viec_duoc_giao": "Bạn được giao việc ở lệnh {ma}",
+    "ban_giao_xac_nhan": "Tổ nhận đã xác nhận bàn giao của lệnh {ma}",
+    "ban_giao_gia_cong": "Lệnh {ma} đã có hàng, mang đi gia công được",
+    "kcs_ket_qua": "KCS đã kiểm đạt ở lệnh {ma}",
+    "may_hu_to_khac": "Máy tổ đang chạy việc vừa bị tổ khác báo hư, phiếu {ma}",
     # Quy trình duyệt: `ma` là "tên loại + mã chứng từ".
     "duyet_viec_moi": "Chờ bạn duyệt: {ma}",
     "duyet_nhac_han": "Nhắc hạn duyệt: {ma}",
@@ -122,11 +137,13 @@ NHAN_KENH: dict[str, str] = {
     "khach_hang": "Khách hàng",
     "duyet": "Duyệt",
     "phan_viec": "Công việc",
+    "thue_gia_cong": "Thuê gia công",
 }
 
 
 # Tin không kèm mã (bài ghép, tin cũ): bỏ chữ "lệnh" đi thì câu cụt, nên có câu riêng.
-CAU_KHONG_MA = {"ban_giao_den": "Có hàng bàn giao tới tổ", "kcs_bao_loi": "KCS báo lỗi về tổ"}
+CAU_KHONG_MA = {"ban_giao_den": "Có hàng bàn giao tới tổ", "kcs_bao_loi": "KCS báo lỗi về tổ",
+                "viec_duoc_giao": "Bạn được giao việc sản xuất mới"}
 
 
 def _ten_man(kenh: str) -> str:
@@ -158,6 +175,17 @@ def _dich(kenh: str, ma: str | None, tra_id: dict[tuple[str, str], int], loai: s
     params: dict = {}
     if loai == "duyet_thieu_nguoi":  # chỉ máy chấm công phát tin này; bấm vào là mở luồng của nó
         return ChuongDich(kenh=kenh, params={"quyTrinhLoai": "may_cham_cong"})
+    # Tin về việc của chính người nhận: mở mục tự phục vụ, đúng kỳ của tin. `ma` là ngày hoặc kỳ.
+    if loai in ("attendance_day_revoked", "attendance_day_restored", "phieu_luong_cong_bo",
+                "phieu_luong_thu_hoi", "may_cham_cong_thu_hoi"):
+        if loai == "may_cham_cong_thu_hoi":
+            return ChuongDich(kenh=kenh, params={"chamCongTab": "me"})
+        cong = kenh == "cham_cong"
+        params = {"chamCongTab": "my-timesheet"} if cong else {"luongTab": "phieu"}
+        phan = (ma or "").split("/")  # "dd/mm/yyyy" hoặc "mm/yyyy"
+        if len(phan) >= 2:
+            params["thang" if cong else "ky"] = f"{phan[-1]}-{phan[-2]}"
+        return ChuongDich(kenh=kenh, params=params)
     if kenh == KENH_VIEC and ma and (duoi := ma.rsplit("#", 1)[-1]).isdigit():
         params["workItem"] = int(duoi)
     if ma:
@@ -179,6 +207,10 @@ def dich_cu(link_loai: str | None, link_id: int | None) -> ChuongDich:
     if link_loai in ("kho_inbox", "kho_mine"):
         view = "denghi" if link_loai == "kho_inbox" else "yeucau"
         return ChuongDich(kenh="kho", params={"khoOpenRequest": {"id": link_id, "view": view}} if link_id else {})
+    if link_loai == "phieu_giao_hang":
+        return ChuongDich(kenh="phieu_giao_hang", params={"openPhieuGiaoId": link_id} if link_id else {})
+    if link_loai == "giao_hang":
+        return ChuongDich(kenh="giao_hang")
     if link_loai == "bai_ghep":
         return ChuongDich(kenh="san_xuat", params={"openBaiGhepId": link_id})
     return ChuongDich()
