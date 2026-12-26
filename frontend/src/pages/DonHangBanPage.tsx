@@ -487,26 +487,26 @@ export function DonHangBanPage({ navigate, openOrderId, navSeq, eventTick, loai,
 // --- Lưới danh sách (phương án A, 07/10/2026) --------------------------------------------------
 // Thứ tự: Mã, Ngày tạo, Khách, Hàng, PO khách, Giá trị, Trạng thái, rồi các khâu theo luồng (Hẹn giao,
 // Cọc, Sản xuất, Giao khách), cuối là Phụ trách.
-// Độ rộng mặc định chia để các cột vừa khung bảng ở màn 1600px (≈1290px) không phải cuộn ngang
-// (09/11/2026; bản Hà Phương ẩn sẵn PO khách): ngày, giá trị, trạng thái đủ chỗ; tên khách, hàng,
-// "còn N ngày", người giao dài thì bị cắt, rê chuột xem đủ, cột nào cần rộng thì kéo mép.
+// Độ rộng mặc định: ngày, tiền, cọc, trạng thái hiện trọn, chỉ tên khách và tên hàng được cắt ba chấm
+// (rê chuột xem đủ). Bản Sao Việt Nhật vừa khung ở màn 1440; bản Hà Phương thêm Cách giao + Người giao
+// nên cuộn ngang. Hẹn giao và Cọc xếp chữ phụ xuống dòng dưới để không phải nới cột.
 const COT_DH: (CotLuoi & { w?: number; n?: boolean; sx?: string })[] = [
-  { key: "ma", label: "Mã đơn", coDinh: true, w: 85, sx: "order_no" },
-  { key: "ngay", label: "Ngày tạo", w: 95, sx: "created_at" },
-  { key: "khach", label: "Khách hàng", w: 115 },
-  { key: "hang", label: "Hàng", w: 115 },
+  { key: "ma", label: "Mã đơn", coDinh: true, w: 108, sx: "order_no" },
+  { key: "ngay", label: "Ngày tạo", w: 100, sx: "created_at" },
+  { key: "khach", label: "Khách hàng", w: 100 },
+  { key: "hang", label: "Hàng", w: 92 },
   // Chỉ bản cài bật `loc_theo_lien_he` (In Hà Phương), ẩn sẵn — bật ở nút Cột.
   { key: "lien_he", label: "Người liên hệ", w: 130 },
-  { key: "po", label: "PO khách", w: 65 },
-  { key: "gia", label: "Giá trị", w: 100, n: true },
-  { key: "tt", label: "Trạng thái", w: 95, sx: "status" },
+  { key: "po", label: "PO khách", w: 108 },
+  { key: "gia", label: "Giá trị", w: 120, n: true },
+  { key: "tt", label: "Trạng thái", w: 96, sx: "status" },
   { key: "hen", label: "Hẹn giao", w: 100, sx: "delivery_committed_date" },
-  { key: "coc", label: "Cọc", w: 85 },
-  { key: "giao", label: "Giao khách", w: 90 },
+  { key: "coc", label: "Cọc", w: 110 },
+  { key: "giao", label: "Giao khách", w: 132 },
   // Chỉ bản cài bật giao hàng kiểu Hà Phương (`giao_hang_hp`) — bản khác lọc cột này đi.
-  { key: "cach_giao", label: "Cách giao", w: 115 },
-  { key: "nguoi_giao", label: "Người giao", w: 115 },
-  { key: "nv", label: "Phụ trách", w: 75 },
+  { key: "cach_giao", label: "Cách giao", w: 130 },
+  { key: "nguoi_giao", label: "Người giao", w: 130 },
+  { key: "nv", label: "Phụ trách", w: 80 },
 ];
 
 /** Độ rộng riêng của danh sách Đơn hàng thương mại, vừa khung ở màn 1440 (≈1145px). */
@@ -581,7 +581,7 @@ function ODon({ cot, o, mocNgay, cg }: { cot: string; o: OrderRow; mocNgay: "tao
         </td>
       ) : <td>{mu}</td>;
     case "po":
-      return <td title={o.customer_po_no ?? undefined}>{o.customer_po_no ?? mu}</td>;
+      return <td className="dhb-po" title={o.customer_po_no ?? undefined}>{o.customer_po_no ?? mu}</td>;
     case "gia":
       return <td className="n">{soVN(o.total_with_vat)}</td>;
     case "tt": {
@@ -592,10 +592,12 @@ function ODon({ cot, o, mocNgay, cg }: { cot: string; o: OrderRow; mocNgay: "tao
       const con = conNgayGiao(o);
       return (
         <td>
-          {o.delivery_committed_date ? ngayVN(o.delivery_committed_date) : mu}
           {con != null ? (
-            <span className={`lds-u${con <= 3 ? " lds-cam" : ""}`}>{con === 0 ? "hôm nay" : `còn ${con} ngày`}</span>
-          ) : null}
+            <span className="dhb-hai">
+              <span>{ngayVN(o.delivery_committed_date)}</span>
+              <span className={`dhb-hai__phu${con <= 3 ? " lds-cam" : ""}`}>{con === 0 ? "hôm nay" : `còn ${con} ngày`}</span>
+            </span>
+          ) : o.delivery_committed_date ? ngayVN(o.delivery_committed_date) : mu}
         </td>
       );
     }
@@ -606,7 +608,9 @@ function ODon({ cot, o, mocNgay, cg }: { cot: string; o: OrderRow; mocNgay: "tao
         const daNhan = o.tien_khach_da_nhan ?? o.deposit_received;
         const conGiu = o.tien_khach_con_giu ?? 0;
         if (conGiu > 0) {
-          return <td title={`Đã nhận ${vnd(daNhan)}`}><ChipTT mau="cam" vuong>Còn giữ {soVN(conGiu)}</ChipTT></td>;
+          return <td title={`Đã nhận ${vnd(daNhan)}`}>
+              <span className="dhb-hai"><ChipTT mau="cam" vuong>Còn giữ</ChipTT><span className="dhb-hai__phu">{soVN(conGiu)}</span></span>
+            </td>;
         }
         return <td>{daNhan > 0 ? <span className="lds-mu3">Đã trả lại</span> : <span className="lds-mu3">Không cọc</span>}</td>;
       }
@@ -615,8 +619,10 @@ function ODon({ cot, o, mocNgay, cg }: { cot: string; o: OrderRow; mocNgay: "tao
         <td title={`Đã thu ${vnd(o.deposit_received)}`}><ChipTT mau="la" vuong>Đủ cọc</ChipTT></td>
       ) : (
         <td title={`Cần cọc ${vnd(o.deposit_required)}`}>
-          <span className="lds-vang">{soVN(o.deposit_received)}</span>
-          <span className="lds-u">/ {soVN(o.deposit_required)}</span>
+          <span className="dhb-hai">
+            <span className="lds-vang">{soVN(o.deposit_received)}</span>
+            <span className="dhb-hai__phu">/ {soVN(o.deposit_required)}</span>
+          </span>
         </td>
       );
     }
