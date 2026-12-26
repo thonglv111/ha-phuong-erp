@@ -305,7 +305,7 @@ export function ThsxCotPhai({
                 {roster.map((p) => (
                   <li key={p.id} className="thsx-b-tho__the">
                     <AnhNguoi ten={p.ho_ten} url={p.avatar_url} size={22} />
-                    <span>{p.ho_ten}</span>
+                    <span title={p.ho_ten}>{p.ho_ten}</span>
                     {canAssign && !done && (
                       <button type="button" className="thsx-b-x" onClick={() => onRut(p.id)} disabled={busy}
                         title="Rút khỏi công việc" aria-label={`Rút ${p.ho_ten} khỏi công việc`}>

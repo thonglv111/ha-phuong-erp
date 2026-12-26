@@ -1,7 +1,7 @@
 // Chương Rà một lệnh (màn 23/12/2026). Đoạn nhap chỉ xem, không lưu gì.
 //   BUOC=nhap    lệnh Nháp LENH còn thiếu khuôn ở bước BUOC_KHUON: khsx-20, 21, 22, 22b, 23.
 //                CHI_KHUON=1 chỉ chụp các ảnh có khuôn (22, 22b, 23), bỏ 20 và 21.
-//   BUOC=sansang lệnh LENH không nằm trong bài, chưa giữ chỗ: khsx-24. Còn Nháp mà đủ dữ liệu thì BẤM Sẵn sàng thật.
+//   BUOC=sansang lệnh LENH không nằm trong bài, chưa giữ hàng: khsx-24. Còn Nháp mà đủ dữ liệu thì BẤM Sẵn sàng thật.
 const { LENH = "LSX26-0021", BUOC_KHUON = "Bế thành phẩm", BUOC = "nhap", CHI_KHUON } = process.env;
 export const moLenh = async (page, mo, ma) => {
   await mo("ke-hoach-sx");
@@ -37,7 +37,7 @@ export default async ({ page, chup, khoanh, xoaKhoanh, mo }) => {
     }
     await khoanh([
       { loc: page.getByText(/^Sẵn sàng$/).first() },
-      { loc: page.getByText(/Chưa giữ chỗ vật tư/).first() },
+      { loc: page.getByText(/Chưa giữ hàng/).first() },
       { loc: nut(/Mở lại để sửa/) },
     ]);
     return dauLenh("khsx-24-san-sang");
