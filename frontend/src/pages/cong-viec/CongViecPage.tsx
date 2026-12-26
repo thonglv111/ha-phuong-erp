@@ -63,8 +63,8 @@ const COT: Record<CheDoDuyet, Cot[]> = {
   waiting: [
     { key: "chungTu", label: "Chứng từ", coDinh: true, sap: "number" },
     { key: "tien", label: "Tổng tiền", w: 144, so: true },
-    { key: "nguoiGui", label: "Người gửi", w: 190, sap: "sender" },
-    { key: "duong", label: "Đi qua ai", w: 256 },
+    { key: "nguoiGui", label: "Người gửi", w: 160, sap: "sender" },
+    { key: "duong", label: "Đi qua ai", w: 224 },
     { key: "tuoi", label: "Đã chờ", w: 104, sap: "time" },
     { key: "quyet", label: "Quyết định", w: 148 },
   ],

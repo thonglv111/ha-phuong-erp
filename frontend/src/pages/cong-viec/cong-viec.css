@@ -19,9 +19,9 @@
 .cv-ct-o { display: flex; min-width: 0; align-items: center; gap: 10px; }
 .cv-ct-o > .cv-ct { flex: 1; }
 .cv input[type="checkbox"], .cv input[type="radio"] { accent-color: var(--rust); }
-.cv-ct__ten { display: flex; min-width: 0; max-width: 100%; gap: 8px; }
+.cv-ct__ten { display: flex; flex-wrap: wrap; min-width: 0; max-width: 100%; column-gap: 8px; }
 .cv-ct__ten > span:first-child { flex: none; }
-.cv-ct__ai { min-width: 0; overflow: hidden; color: var(--ash-2); text-overflow: ellipsis; white-space: nowrap; }
+.cv-ct__ai { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; color: var(--ash-2); white-space: normal; overflow-wrap: anywhere; }
 .cv-ma { padding: 0; border: 0; background: none; color: var(--tt-xanh-fg); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 .cv-ma:hover { text-decoration: underline; }
 .cv-duong { display: flex; min-width: 0; align-items: center; gap: 10px; }
