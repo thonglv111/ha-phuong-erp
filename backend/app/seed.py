@@ -1231,7 +1231,9 @@ def quyen_to_vai_mau(db: Session) -> None:
     from sqlalchemy import delete
 
     from .models.role import RolePermission
-    from .services.quyen_to import khoa_to
+    from .services.quyen_ke_hoach import khoa_ke_hoach
+    from .services.quyen_to import doc_cay, khoa_to
+    from .services.san_xuat.bo_phan import danh_sach_bo_phan
 
     depts = DepartmentRepository(db)
     roles = RoleRepository(db)
@@ -1250,6 +1252,14 @@ def quyen_to_vai_mau(db: Session) -> None:
                 role_id=vai.id, module_key=khoa_to(to.id), commit=False, can_read=True, can_create=False,
                 can_update=False, can_delete=False, scope=SCOPE_ALL, can_run_order=True,
                 can_confirm_output=to_truong, can_warehouse=to_truong)
+    # Kế hoạch bộ phận (07/11): mỗi bộ phận tự chọn máy và nhóm thợ rồi giao — ô của Tổ trưởng chính bộ
+    # phận đó. Bộ phận có nhóm con thì vai tổ trưởng nằm ở nhóm, không đoán nhóm nào làm kế hoạch.
+    for bp in danh_sach_bo_phan(doc_cay(db)):
+        vai = roles.get_by_name_and_department("Tổ trưởng SX", bp)
+        if vai is not None and not module_bi_tat(khoa_ke_hoach(bp)):
+            roles.set_permission(
+                role_id=vai.id, module_key=khoa_ke_hoach(bp), commit=False, can_read=True, can_create=False,
+                can_update=True, can_delete=False, scope=SCOPE_ALL)
     kho = depts.get_by_name("Kho")
     for ten in ("Thủ kho", "Quản lý kho"):
         vai = roles.get_by_name_and_department(ten, kho.id) if kho else None
