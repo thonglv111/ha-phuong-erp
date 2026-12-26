@@ -172,6 +172,20 @@ describe("NganLapPhieu", () => {
     expect(within(bang).getAllByText("9.000")).toHaveLength(2);
   });
 
+  it.each([[true, ["Khách hàng", "Lấy từ đơn bán", "Người nhận"]], [false, ["Khách hàng", "Người nhận", "Lấy từ đơn bán"]]])(
+    "điện thoại %s: thứ tự khách hàng, hàng giao, thông tin giao", async (dienThoai, thuTu) => {
+      vi.stubGlobal("matchMedia", (q: string) => ({ matches: dienThoai, media: q, addEventListener: () => {}, removeEventListener: () => {} }));
+      mo();
+      const o = {
+        "Khách hàng": screen.getByText("Khách hàng"),
+        "Lấy từ đơn bán": screen.getByRole("button", { name: "Lấy từ đơn bán" }),
+        "Người nhận": screen.getByText("Người nhận"),
+      } as Record<string, HTMLElement>;
+      const hien = Object.keys(o).sort((x, y) => (o[x].compareDocumentPosition(o[y]) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+      expect(hien).toEqual(thuTu);
+      vi.unstubAllGlobals();
+    });
+
   it("không có Xem tiền thì không có cột tiền, không có tổng", async () => {
     quyen.tien = false;
     mo();
