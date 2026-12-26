@@ -749,3 +749,16 @@ Hai bản, vai mẫu của máy cài mới, dữ liệu mẫu trên máy thử S
 | Giám đốc Kinh doanh | không có Phiếu giao hàng trong khi Trưởng phòng KD và NV Sales có |
 | Kế hoạch SX | có Phòng ban |
 | Hành chính nhân sự: Nhân viên | không có Hồ sơ nhân sự |
+
+### Trợ lý kinh doanh (bổ sung 26/12/2026)
+
+Vai mẫu lệch sách Kinh doanh mục Trợ lý và Sale khác nhau ở đâu. Thêm vào vai mẫu, phạm vi mọi sale, chỉ bản cài mới (không migration, cơ sở dữ liệu đang chạy không đổi):
+
+| Màn | Ô |
+| --- | --- |
+| Quy trình kinh doanh | Xem |
+| Tính giá | Xem, Thao tác (không xóa), Xem chi tiết giá vốn |
+| Báo giá | Xem, Thao tác như NV Sales, không có ô duyệt |
+| Đơn hàng bán | Xem, Thao tác (không xóa), không có Sửa, hủy đơn đã chốt |
+
+Đơn thương mại vẫn chỉ Xem. NV Sales giữ nguyên.
