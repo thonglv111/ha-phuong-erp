@@ -33,7 +33,7 @@ import "./mua-hang/phieu-mua-hang/components/don-form-a.css";
 import { InboxRequestDrawer, VoucherDrawer } from "./KhoYeuCauPage";
 import { NguonA, TienDoA, canLucCua } from "./khoNganA";
 import { useAuth } from "../auth/useAuth";
-import { useCan } from "../auth/permissions";
+import { useCan, useDuocHoiTon } from "../auth/permissions";
 import { Button } from "../components/Button";
 import { Icon } from "../components/Icons";
 import { DonViChonTheoHang, MaterialCombobox } from "../components/MaterialCombobox";
@@ -1164,11 +1164,13 @@ export function TaoYeuCauP2({
   const [dirty, setDirty] = useState(false);
   // Tồn toàn xưởng theo khoá dạng + khổ, nạp một lần mỗi mã. `null` = không có quyền xem tồn ⇒ ẩn cột.
   const [ton, setTon] = useState<Record<string, TonKhoaRow[] | null>>({});
+  const duocHoiTon = useDuocHoiTon();
   const khoaHang = [...new Set(lines.filter((l) => l.hang_loai && l.hang_id).map((l) => `${l.hang_loai}:${l.hang_id}`))];
   useEffect(() => {
     for (const k of khoaHang) {
       if (k in ton) continue;
       const [hl, id] = k.split(":");
+      if (!duocHoiTon) { setTon((c) => ({ ...c, [k]: null })); continue; }
       setTon((c) => ({ ...c, [k]: [] }));
       api.kho.phieu
         .tonKhoa(token, hl as HangLoai, Number(id))
@@ -1176,7 +1178,7 @@ export function TaoYeuCauP2({
         .catch(() => setTon((c) => ({ ...c, [k]: null })));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, khoaHang.join("|")]);
+  }, [token, khoaHang.join("|"), duocHoiTon]);
   // Nhập lại vật tư thừa (mở từ công việc, chiều NHAP) không có cột Tồn — mockup #vat-tu chỉ 3 cột.
   const coTon = !Object.values(ton).some((v) => v === null) && !(cv && loai === "NHAP");
   const coNen = !!cv?.cotNen;

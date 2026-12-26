@@ -14,6 +14,7 @@ import type {
   HangLoai,
   TonKhoaRow,
 } from "../../../../api/client";
+import { useDuocHoiTon } from "../../../../auth/permissions";
 import { api } from "../../../../api/client";
 import { useAuth } from "../../../../auth/useAuth";
 import { Button } from "../../../../components/Button";
@@ -48,6 +49,7 @@ const CHON_NHANH: { nhan: string; ngay: number }[] = [
 /** Tồn toàn xưởng theo khoá của từng mặt hàng — nạp một lần mỗi mã. `null` = không có quyền xem. */
 function useTonKhoa(token: string | null, lines: DepartmentPurchaseRequestLineInput[]) {
   const [ton, setTon] = useState<Record<string, TonKhoaRow[] | null>>({});
+  const duoc = useDuocHoiTon();
   const khoa = useMemo(
     () => [...new Set(lines.filter((l) => l.hang_loai && l.hang_id).map((l) => `${l.hang_loai}:${l.hang_id}`))],
     [lines],
@@ -57,6 +59,7 @@ function useTonKhoa(token: string | null, lines: DepartmentPurchaseRequestLineIn
     for (const k of khoa) {
       if (k in ton) continue;
       const [loai, id] = k.split(":");
+      if (!duoc) { setTon((c) => ({ ...c, [k]: null })); continue; }
       setTon((c) => ({ ...c, [k]: [] }));
       api.kho.phieu
         .tonKhoa(token, loai as "giay" | "vat_tu", Number(id))
@@ -65,7 +68,7 @@ function useTonKhoa(token: string | null, lines: DepartmentPurchaseRequestLineIn
     }
     // `ton` cố ý vắng: chỉ nạp mã mới thêm.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, khoa]);
+  }, [token, khoa, duoc]);
   return ton;
 }
 

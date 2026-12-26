@@ -1,6 +1,7 @@
 // Permission context (spec-09): exposes `can(module, action)` so any screen can hide/disable
 // write actions the current user's role doesn't grant. Backend remains the real gate (403);
 // this only improves UX. AppShell loads the matrix once and provides it here.
+import { laKhoaTonKho } from "./quyenKho";
 import { createContext, useCallback, useContext, type ReactNode } from "react";
 import type { ModuleCapability, Scope } from "../api/client";
 import { datAppBat } from "../lib/appVo";
@@ -73,6 +74,8 @@ interface PermissionsCtx {
   scopeOf: (moduleKey: string) => Scope | null;
   /** Hỏi lại máy chủ bộ quyền của CHÍNH người đang đăng nhập (menu + `can`). */
   reload: () => void;
+  /** Có Xem ở ít nhất một dòng quyền theo kho (`ton_kho_<id>`). */
+  xemKhoNao: boolean;
   /** Phân hệ TẮT theo bản cài (`PHAN_HE_TAT` ở máy chủ, docs/prd-tat-phan-he-theo-ban-cai.md). */
   phanHeTat: ReadonlySet<PhanHe>;
 }
@@ -118,6 +121,7 @@ const PermissionsContext = createContext<PermissionsCtx>({
   scopeOf: () => null,
   reload: () => {},
   phanHeTat: PHAN_HE_TAT_MAC_DINH,
+  xemKhoNao: false,
 });
 
 export function buildCapabilities(rows: ModuleCapability[]): Capabilities {
@@ -155,10 +159,20 @@ export function PermissionsProvider({
     return caps.get(moduleKey)?.scope ?? null;
   }
   return (
-    <PermissionsContext.Provider value={{ can, scopeOf, reload: onReload ?? (() => {}), phanHeTat }}>
+    <PermissionsContext.Provider value={{ can, scopeOf, reload: onReload ?? (() => {}), phanHeTat,
+      xemKhoNao: [...caps].some(([k, r]) => laKhoaTonKho(k) && !!r.can_read) }}>
       {children}
     </PermissionsContext.Provider>
   );
+}
+
+/** Có được đọc SỐ tồn để điền form không. Khớp cửa của máy chủ (`/api/kho/phieu/lo/ton-khoa`): hỏi khi
+ *  không có quyền chỉ nhận về 403. Trả boolean nên đặt được vào mảng phụ thuộc của effect. */
+export function useDuocHoiTon(): boolean {
+  const can = useCan();
+  const coDongKho = useContext(PermissionsContext).xemKhoNao;
+  return can("san_xuat_xuong", "request") || coDongKho
+    || (can("kho", "read") && (can("kho", "create") || can("bao_cao_kho", "read")));
 }
 
 /** Có ô TỰ PHỤC VỤ hay không — việc người lao động làm với hồ sơ của CHÍNH MÌNH: tự chấm công,
