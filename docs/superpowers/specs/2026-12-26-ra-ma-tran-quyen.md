@@ -686,3 +686,24 @@ Chưa kiểm: đường đẩy sự kiện, đường tải tệp đính kèm, �
 | Đơn giá ở danh mục Giấy | Thủ kho và Quản lý kho thấy vì có ô Xem danh mục |
 
 Không sửa mã hay quyền ở Hà Phương trong lượt đi vai này. Chưa thấy lỗi giao diện trong phần quyền.
+
+### Vai mẫu theo phân hệ (chỉ bản cài mới)
+
+Sửa trong `app/seed.py`. Phân hệ tắt thì `seed_roles` bỏ qua các dòng này nên Sao Việt Nhật y nguyên. Không có migration, quyền của cơ sở dữ liệu đang chạy có `SEED_DEMO=false` không đổi; máy chạy `SEED_DEMO=true` thì vai mẫu được ghi lại mỗi lần khởi động như trước.
+
+| Phân hệ | Vai mẫu | Ô được cấp |
+| --- | --- | --- |
+| Sản xuất tại xưởng | Tổ trưởng SX, Thợ SX | Xem, Điều hành, Ghi sản lượng. Có Điều hành vì chỉ ghi được cho việc đã Bắt đầu. Không có Xin vật tư |
+| Sản xuất tại xưởng | Quản lý sản xuất, Kế hoạch SX | Xem |
+| Thương mại | NV Sales, Trưởng phòng KD | Báo giá và đơn thương mại cùng mức với báo giá, đơn sản xuất (Của tôi, Phòng); Hàng thương mại: Xem, thấy giá |
+| Thương mại | Trợ lý kinh doanh | Xem đơn thương mại (Tất cả); ô Phiếu giao hàng đã có sẵn |
+
+Còn lệch, cần chủ quyết:
+
+- Đơn thương mại đã chốt: nút Hủy và thao tác tay đi ô Chỉnh sửa (quyết 24/12), nên Sale và Trưởng phòng kinh doanh hủy được đơn đã chốt, khác đơn sản xuất. Sửa nội dung đơn đã chốt thì máy chủ vẫn chặn.
+- Ô "thấy giá" của Hàng thương mại hiện cả giá nhập gần nhất. Vai kinh doanh cũng đã có Xem giá vốn ở báo giá thương mại (cùng mức báo giá in ấn).
+- Giám đốc Kinh doanh chưa được cấp mục thương mại vì yêu cầu không nhắc tới.
+
+### Phải khai trước khi dùng
+
+Trưởng đơn vị của Kinh doanh, Kho, Kế toán, Mua hàng, Giao hàng (màn Phòng ban). Để trống thì đơn của các phòng này không gửi duyệt được ở những bước "Trưởng đơn vị"; lỗi chỉ hiện lúc gửi. Màn Quy trình duyệt chưa cảnh báo trước trên thẻ bước hay tab Trạng thái, mới có chữ "Chưa khai trưởng" trong ô chọn đơn vị.
