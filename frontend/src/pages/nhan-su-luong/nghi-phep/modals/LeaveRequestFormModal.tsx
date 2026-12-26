@@ -1,5 +1,6 @@
 // Modal tạo đơn xin nghỉ phép (tách từ pages/NghiPhepPage.tsx).
 import type React from "react";
+import { useState } from "react";
 import type { LeaveType } from "../../../../api/client";
 import { Button } from "../../../../components/Button";
 import { ChonNgay } from "../../../../components/ChonNgay";
@@ -39,6 +40,22 @@ export function LeaveRequestFormModal({
   }
 
   const selectedType = types.find((t) => t.id === form.leave_type_id);
+  // Ô bắt buộc để trống: báo ngay tại ô và chưa gửi. Để máy chủ trả 422 thì người dùng đọc tên trường.
+  const [daBam, setDaBam] = useState(false);
+  const thieu = {
+    loai: form.leave_type_id === "" ? "Chọn loại nghỉ" : null,
+    tu: !form.start_date ? "Chọn ngày bắt đầu nghỉ" : null,
+    den: !form.end_date ? "Chọn ngày kết thúc nghỉ" : null,
+  };
+  const loiO = (cau: string | null) => daBam && cau && <span className="cc-form-loi" role="alert">{cau}</span>;
+  function bamGui() {
+    const dau = thieu.loai ? "leave-type-select" : thieu.tu ? "leave-start-date" : thieu.den ? "leave-end-date" : null;
+    if (!dau) return onSubmit();
+    setDaBam(true);
+    const o = document.getElementById(dau);
+    o?.scrollIntoView?.({ block: "center" });
+    o?.focus({ preventScroll: true });
+  }
   // Đơn sẽ đi qua ai, thấy trước khi gửi.
   const xemTruoc = useXemTruoc(token, "nghi_phep", {
     giaTri: {
@@ -118,6 +135,7 @@ export function LeaveRequestFormModal({
             {selectedType && selectedType.annual_quota > 0 && (
               <span className="cc-form-hint">Hạn mức {selectedType.annual_quota} ngày mỗi năm</span>
             )}
+            {loiO(thieu.loai)}
           </div>
 
           {/* Date range selector: Dual cards/inputs với duration live calculation */}
@@ -154,6 +172,7 @@ export function LeaveRequestFormModal({
                     });
                   }}
                 />
+                {loiO(thieu.tu)}
               </div>
 
               <div className="cc-date-card">
@@ -170,6 +189,7 @@ export function LeaveRequestFormModal({
                   xoaDuoc={false}
                   onChange={(v) => setForm({ ...form, end_date: v })}
                 />
+                {loiO(thieu.den)}
               </div>
             </div>
 
@@ -228,7 +248,7 @@ export function LeaveRequestFormModal({
           </button>
           <Button
             variant="accent"
-            onClick={onSubmit}
+            onClick={bamGui}
             loading={busy}
             disabled={busy || ngayNguoc}
             className="cc-modal-btn-submit"

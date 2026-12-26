@@ -173,13 +173,13 @@ class GhepBaiService(BaiGhep2Service):
         ).scalars())
         if tron_goi:
             raise BaiGhepValidationError(
-                f"LSX {', '.join(tron_goi)} đang thuê gia công trọn gói nên không ghép bài được")
+                f"{', '.join(tron_goi)} đang thuê gia công trọn gói nên không ghép bài được")
         self._validate_them(ids, lsx_map)
         self._chan_lenh_dang_giu_cho(ids)
         if yc := self._yeu_cau_xuat_con_hieu_luc(lsx_ids=ids):
             ma, lsx_id = yc[0]
             raise BaiGhepConflict(
-                f"LSX {lsx_map[lsx_id].ma} đã có yêu cầu xuất kho {ma} còn hiệu lực — "
+                f"{lsx_map[lsx_id].ma} đã có yêu cầu xuất kho {ma} còn hiệu lực — "
                 "huỷ yêu cầu đó rồi mới ghép")
 
     def _chon_nguoi(self, lsxs, nguoi_phu_trach_id: int | None, actor, duoc_giao: bool) -> int | None:
@@ -248,7 +248,7 @@ class GhepBaiService(BaiGhep2Service):
             ma = sorted({theo_buoc[k] for c in vong.nhan_chung for k in (c.truoc, c.sau)
                          if k in theo_buoc})
             raise BaiGhepConflict(
-                f"LSX {', '.join(ma)} phụ thuộc nhau nên không in chung được. {vong.thong_diep}")
+                f"{', '.join(ma)} phụ thuộc nhau nên không in chung được. {vong.thong_diep}")
 
     def ghep(self, *, lsx_ids: list[int], bai_ghep_id: int | None,
              nguoi_phu_trach_id: int | None, actor, duoc_giao: bool,

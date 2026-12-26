@@ -271,11 +271,11 @@ class BaiGhepService:
             if l is None:
                 raise BaiGhepValidationError(f"LSX #{i} không tồn tại")
             if l.trang_thai != LSX_SAN_SANG:
-                raise BaiGhepValidationError(f"LSX {l.ma} chưa sẵn sàng lập kế hoạch")
+                raise BaiGhepValidationError(f"{l.ma} chưa sẵn sàng lập kế hoạch")
             # §5(b): KHÔNG bắt phải có bước IN — bài chỉ gộp CTP/cán vẫn hợp lệ (mô hình gộp đa
             # công đoạn). Chỉ chặn lệnh KHÔNG có công đoạn nào (không ghép được gì với ai).
             if not l.cong_doans:
-                raise BaiGhepValidationError(f"LSX {l.ma} chưa có công đoạn nào để ghép")
+                raise BaiGhepValidationError(f"{l.ma} chưa có công đoạn nào để ghép")
             # Ruột sách: một cuốn 10 tay = 10 TỜ IN KHÁC NHAU, mỗi tay một bộ kẽm. Mô hình bài ghép
             # giả định mỗi thành viên góp ĐÚNG MỘT bố cục tờ (`so_con_tren_to`), nên không diễn tả
             # nổi — cho vào là ra số vô nghĩa chứ không phải số xấp xỉ. BÌA sách vẫn ghép bình
@@ -283,7 +283,7 @@ class BaiGhepService:
             # lọc HIỂN THỊ, API vẫn gọi thẳng được.
             if la_nhieu_to_roi(l.quy_cach_json):
                 raise BaiGhepValidationError(
-                    f"LSX {l.ma}: sản phẩm nhiều tờ mỗi cuốn không ghép bài được — mỗi sản phẩm "
+                    f"{l.ma}: sản phẩm nhiều tờ mỗi cuốn không ghép bài được — mỗi sản phẩm "
                     f"cần nhiều tờ in riêng nên không xếp chung một tờ với lệnh khác."
                 )
             if self._la_sach_khong_ghep_duoc(l.quy_cach_json):
@@ -292,7 +292,7 @@ class BaiGhepService:
                     so_trang=(l.quy_cach_json or {}).get("so_trang"),
                 )
                 raise BaiGhepValidationError(
-                    f"LSX {l.ma} là sách gấp tay ({tay} tay/cuốn) — mỗi tay là một tờ in riêng nên "
+                    f"{l.ma} là sách gấp tay ({tay} tay/cuốn) — mỗi tay là một tờ in riêng nên "
                     f"không ghép chung tờ được. Bìa sách thì ghép bình thường."
                 )
         da = self.repo.lsx_da_ghep(lsx_ids)

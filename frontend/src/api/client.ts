@@ -263,7 +263,7 @@ async function safeDetail(resp: Response): Promise<{ text: string | null; raw: u
       if (ds.length > 0) {
         // Cắt ở 3: một form sai chục ô thì banner dài hơn cả form. Ba cái đầu đủ để biết đi đâu sửa.
         const text =
-          ds.slice(0, 3).join(" · ") + (ds.length > 3 ? ` (+${ds.length - 3} lỗi nữa)` : "");
+          ds.slice(0, 3).join(". ") + (ds.length > 3 ? `. Còn ${ds.length - 3} lỗi nữa` : "");
         return { text, raw: detail };
       }
     }

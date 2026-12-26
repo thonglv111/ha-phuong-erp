@@ -36,6 +36,7 @@ import { CO_NHIN, NhanKhoang, khoangTheoCo, laCoNhin, soTuan, type CoNhin } from
 import { dauTuan, gioChu, soNgayGiua, themNgay } from "./xlShared";
 import { COT_THSX, ThsxDanhSach } from "./ThsxDanhSach";
 import { ChipKcs, ChipKhuon, ChipLoaiBuoc, chipKhuonTuDs } from "../components/ChipBuoc";
+import { LoiGhiContext } from "./thsx/ThsxHop";
 import { ThsxTamDungHop } from "./thsx/ThsxTamDungHop";
 import { ThsxDrawer, type ThsxDrawerTab } from "./ThsxDrawer";
 import { type ThsxExec } from "./ThsxExecPanels";
@@ -259,6 +260,10 @@ export function ThucHienSxPage({
 
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [loiGhi, setLoiGhi] = useState<string | null>(null);
+  const xoaLoiGhi = useCallback(() => setLoiGhi(null), []);
+  const loiGhiRef = useRef<string | null>(null);
+  const loiGhiCtx = useMemo(() => ({ loi: loiGhi, xoa: xoaLoiGhi }), [loiGhi, xoaLoiGhi]);
   const [reason, setReason] = useState<Reason | null>(null);
   const [moDungMay, setMoDungMay] = useState(false);
   const dungMayExec = useMemo<DungMayExec>(() => ({
@@ -559,18 +564,21 @@ export function ThucHienSxPage({
 
   // ---- ghi (khoá lạc quan) ----
   const handleErr = useCallback((e: unknown) => {
+    // Toast cho thao tác bấm thẳng; hộp đang mở thì đọc `loiGhi` (CSS giấu toast lúc đó).
+    const baoLoi = (cau: string) => { loiGhiRef.current = cau; setToast(cau); setLoiGhi(cau); };
     if (e instanceof ApiError) {
-      if (e.isForbidden) { setToast("Ngoài phạm vi — bạn không thao tác được việc này."); return; }
-      setToast(e.message || "Không lưu được — đã tải lại bản mới.");
+      if (e.isForbidden) { baoLoi("Ngoài phạm vi, bạn không thao tác được việc này."); return; }
+      baoLoi(e.message || "Không lưu được, đã tải lại bản mới.");
       void loadChiTiet(selectedId);
       return;
     }
-    setToast("Lỗi mạng — thử lại.");
+    baoLoi("Lỗi mạng, thử lại.");
   }, [loadChiTiet, selectedId]);
 
   const mutate = useCallback(async <T,>(run: () => Promise<T>, ok: string): Promise<T | null> => {
     if (!token || selectedId == null) return null;
     setBusy(true);
+    setLoiGhi(null);
     // Mốc đặt TRƯỚC cả `run()`: BE gọi `hub.broadcast(...)` TRƯỚC khi `return`, nên gói SSE của
     // chính cú bấm này có thể tới trình duyệt SỚM HƠN lúc `run()` resolve. Mốc đặt sau `run()` là
     // đã muộn — tín hiệu cần chặn đã đi qua cửa rồi.
@@ -706,6 +714,7 @@ export function ThucHienSxPage({
   const exec = useMemo<ThsxExec>(() => {
     const ok = (p: Promise<unknown | null>) => p.then((r) => r != null);
     return {
+      loiVuaRoi: () => loiGhiRef.current,
       doiMay: onDoiMay,
       taoBatch: (b) => mutate(() => api.sanXuat.taoBatch(token!, selectedId!, b), "Đã ghi sản lượng.")
         .then((r) => (r ? r.ket_qua_lsx ?? [] : null)),
@@ -882,6 +891,7 @@ export function ThucHienSxPage({
 
   // ============================ render =======================================
   return (
+    <LoiGhiContext.Provider value={loiGhiCtx}>
     <div className="thsx">
       {/* Thanh trên */}
       <div className="thsx-top">
@@ -1063,6 +1073,7 @@ export function ThucHienSxPage({
       )}
       {toast && <div className="thsx-toast" role="status">{toast}</div>}
     </div>
+    </LoiGhiContext.Provider>
   );
 }
 

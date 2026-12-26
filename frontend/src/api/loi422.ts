@@ -28,6 +28,17 @@ const NHAN_TRUONG: Record<string, string> = {
   kho_id: "Kho xuất",
   dong: "Mặt hàng",
   order_ids: "Đơn bán",
+  // Đơn từ (nghỉ phép, tăng ca, đi muộn, chỉnh công, tạm ứng).
+  leave_type_id: "Loại nghỉ",
+  start_date: "Từ ngày",
+  end_date: "Đến ngày",
+  work_date: "Ngày công",
+  date: "Ngày",
+  from_minute: "Giờ bắt đầu",
+  to_minute: "Giờ kết thúc",
+  advance_date: "Ngày ứng",
+  amount: "Số tiền",
+  reason: "Lý do",
 };
 
 const so = (v: unknown): string => (typeof v === "number" ? v.toLocaleString("vi-VN") : String(v));

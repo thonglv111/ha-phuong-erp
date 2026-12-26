@@ -712,7 +712,7 @@ class XepLichVanDeService:
         for lid in thanh_phan.lsx_ids:
             lsx = self.xl.lsx_repo.get(lid)
             if lsx is not None and lsx.trang_thai not in (LSX_DA_LAP, LSX_DA_PHAT_HANH):
-                chua_san_sang.append(f"LSX {lsx.ma}")
+                chua_san_sang.append(lsx.ma)
         for bid in thanh_phan.bai_ghep_ids:
             bg = self.xl.bg_repo.get(bid)
             if bg is not None and bg.trang_thai not in (BG_DA_LAP, BG_DA_PHAT_HANH):

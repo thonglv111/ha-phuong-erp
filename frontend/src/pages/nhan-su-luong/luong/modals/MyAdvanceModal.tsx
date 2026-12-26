@@ -74,6 +74,10 @@ export function MyAdvanceModal({
       setErr("Nhập số tiền > 0.");
       return;
     }
+    if (!dateStr) {
+      setErr("Chọn ngày ứng.");
+      return;
+    }
     if (kyNgoaiKhoang) {
       setErr(
         `Kỳ lương chỉ chọn được từ ${ymLabel(kyRange.min)} đến ${ymLabel(kyRange.max)}.`,

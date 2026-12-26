@@ -1499,6 +1499,9 @@
   box-shadow: var(--shadow-lg);
   font-size: var(--fs-sm);
 }
+/* Hộp đang hiện câu lỗi ngay trên nút thì không nói lại lần nữa ở toast. */
+body:has(.thsx-hop__loi) .thsx-toast,
+body:has(.thsx-ngan-kho .kna-canh--do) .thsx-toast { display: none; }
 
 /* ---------------- Trạng thái tải / rỗng ----------------------------------- */
 .thsx-centerempty {
