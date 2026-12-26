@@ -13,7 +13,7 @@ from app.models.order import STATUS_ORDERED, Order, OrderLine
 from app.models.phieu_giao_hang import PhieuGiaoHang
 from app.models.role import Role, RolePermission
 
-from tests.helpers_hoa_don_ban import ghi_chung_tu
+from tests.helpers_hoa_don_ban import ghi_chung_tu, ghi_hoa_don_don
 from tests.phieu_giao_hang.test_g2_lap_xac_nhan import (  # noqa: F401 — `h` là fixture
     GOC, _don, _khach, _lap, _nguoi, h,
 )
@@ -341,3 +341,15 @@ def test_ban_in_lay_dien_thoai_dia_chi_cua_phieu_khi_khach_chua_khai(client, h):
         khach.address, khach.phone = "Lo C7", "02873000000"
         db.commit()
     assert hai_duong() == [("Lo C7", "02873000000")] * 2
+
+
+def test_ngan_hoa_don_ghi_so_phieu_giao_thay_ma_luot(client, h):
+    kh = _khach()
+    a, (la,) = _don(kh)
+    p = _gui(client, h, kh, (a, la, 10))
+    _xuat(client, h, p, (a, 10))
+    r = ghi_hoa_don_don(client, h, a, number="PGH-LUOT-1")
+    assert r.status_code == 201, r.text
+    xem = client.get(f"/api/hoa-don-ban/{r.json()['id']}", headers=h)
+    assert xem.status_code == 200, xem.text
+    assert [d["luot_ma"] for d in xem.json()["lines"]] == [p["ma"]]

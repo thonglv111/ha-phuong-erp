@@ -7,6 +7,7 @@ import {
   type LeaveRequest,
   type LeaveType,
 } from "../../../../api/client";
+import { duyetApi } from "../../../../api/duyet";
 import { Button } from "../../../../components/Button";
 import { ConfirmDialog } from "../../../../components/ConfirmDialog";
 import { cauRutLai } from "../../../../components/duyet/rutLai";
@@ -162,7 +163,9 @@ export function MyLeaveTab({ token, dau, onChanged, coQuyenGhi, coQuyenHuy, open
     setCanceling(true);
     setCancelError(null);
     try {
-      await api.leaves.cancel(token, cancelTargetId);
+      // Thiếu ô Hủy thì đi đường rút của Quy trình duyệt, như nút ở đầu ngăn.
+      if (coQuyenHuy) await api.leaves.cancel(token, cancelTargetId);
+      else await duyetApi.rut(token, "nghi_phep", cancelTargetId);
       setCancelTargetId(null);
       daDoi();
     } catch (e) {
@@ -263,7 +266,8 @@ export function MyLeaveTab({ token, dau, onChanged, coQuyenGhi, coQuyenHuy, open
         items={items}
         showEmployee={false}
         luoi={luoi}
-        onCancel={coQuyenHuy ? cancel : undefined}
+        onCancel={cancel}
+        chiRutDuoc={!coQuyenHuy}
         onXinHuy={coQuyenHuy ? (r) => { setXinHuyErr(null); setXinHuyDon(r); } : undefined}
         onRutLaiXinHuy={coQuyenHuy ? rutLai : undefined}
         onRowClick={mo}

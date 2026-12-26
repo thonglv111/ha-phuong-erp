@@ -316,6 +316,20 @@ class PhieuGiaoHangDocRepository:
             .where(StockRequest.phieu_giao_hang_id == phieu_id, StockVoucher.trang_thai == VOUCHER_POSTED)
             .order_by(StockVoucher.ghi_so_luc, StockVoucher.id, StockVoucherLine.id)).all()
 
+    def lo_cua_hang(self, kho_ids: set[int], hang_ids: set[int]) -> list[StockLot]:
+        """Mọi lô (kể cả đã hết, đang chờ KCS) của các mặt hàng ở các kho — cộng `sl_con_lai` ra tồn thật."""
+        return list(self.db.execute(
+            select(StockLot).where(StockLot.kho_id.in_(kho_ids), StockLot.hang_id.in_(hang_ids))).scalars())
+
+    def phat_sinh_tu(self, kho_ids: set[int], hang_ids: set[int], tu) -> list:
+        """`(voucher, dòng)` đã ghi sổ từ lúc `tu` trở đi của các mặt hàng ở các kho, theo thứ tự ghi."""
+        return self.db.execute(
+            select(StockVoucher, StockVoucherLine)
+            .join(StockVoucherLine, StockVoucherLine.voucher_id == StockVoucher.id)
+            .where(StockVoucher.trang_thai == VOUCHER_POSTED, StockVoucher.ghi_so_luc >= tu,
+                   StockVoucher.kho_id.in_(kho_ids), StockVoucherLine.hang_id.in_(hang_ids))
+            .order_by(StockVoucher.ghi_so_luc, StockVoucher.id, StockVoucherLine.id)).all()
+
     def ma_lo(self, ids) -> dict[int, str]:
         return self.ten(StockLot, StockLot.ma_lo, ids)
 

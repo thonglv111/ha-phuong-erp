@@ -158,6 +158,34 @@ describe("NganLapPhieu", () => {
     expect(onDong).not.toHaveBeenCalled();
   });
 
+  it("CK và thuế từng dòng chỉ xem, lấy từ đơn; dòng có CK thì Đơn giá là giá trước CK", async () => {
+    goi.hangCuaDon.mockImplementation(async (_t: string, ids: number[]) => ids.map((i) => ({
+      ...hang(i, 10), don_gia: 900, ...(i === 1
+        ? { don_gia_goc: 1000, ck_pct: 2.5, ck_tien: null, vat_pct: 8 }
+        : { don_gia_goc: 950, ck_pct: null, ck_tien: 5000, vat_pct: 10 }),
+    })));
+    mo();
+    await layHaiDon();
+    const bang = screen.getByRole("table", { name: "Hàng giao" });
+    for (const chu of ["CK %", "Thuế", "2,5%", "8%", "10%", "5.000 đ", "1.000", "950"])
+      expect(within(bang).getByText(chu)).toBeInTheDocument();
+    expect(within(bang).getAllByText("9.000")).toHaveLength(2);
+  });
+
+  it.each([[true, ["Khách hàng", "Lấy từ đơn bán", "Người nhận"]], [false, ["Khách hàng", "Người nhận", "Lấy từ đơn bán"]]])(
+    "điện thoại %s: thứ tự khách hàng, hàng giao, thông tin giao", async (dienThoai, thuTu) => {
+      vi.stubGlobal("matchMedia", (q: string) => ({ matches: dienThoai, media: q, addEventListener: () => {}, removeEventListener: () => {} }));
+      mo();
+      const o = {
+        "Khách hàng": screen.getByText("Khách hàng"),
+        "Lấy từ đơn bán": screen.getByRole("button", { name: "Lấy từ đơn bán" }),
+        "Người nhận": screen.getByText("Người nhận"),
+      } as Record<string, HTMLElement>;
+      const hien = Object.keys(o).sort((x, y) => (o[x].compareDocumentPosition(o[y]) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+      expect(hien).toEqual(thuTu);
+      vi.unstubAllGlobals();
+    });
+
   it("không có Xem tiền thì không có cột tiền, không có tổng", async () => {
     quyen.tien = false;
     mo();
@@ -165,6 +193,7 @@ describe("NganLapPhieu", () => {
     const bang = screen.getByRole("table", { name: "Hàng giao" });
     expect(within(bang).queryByText("Đơn giá")).not.toBeInTheDocument();
     expect(within(bang).queryByText("Thành tiền")).not.toBeInTheDocument();
+    expect(within(bang).queryByText(/^(CK %|Thuế)$/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Tiền hàng/)).not.toBeInTheDocument();
   });
 

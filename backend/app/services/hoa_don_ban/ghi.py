@@ -177,7 +177,11 @@ class HoaDonBanService:
         for oid, don in self.repo.don_theo_id(don_ids).items():
             for (kind, luot_id), ma in ma_luot_cua_don(self.repo, don).items():
                 ra[(oid, kind, luot_id)] = ma
-        return ra
+        # Lượt thuộc phiếu giao hàng thì ghi số phiếu thay mã lượt, như ở form ghi.
+        from ...repositories.phieu_giao_hang_doc_repo import PhieuGiaoHangDocRepository
+
+        phieu = PhieuGiaoHangDocRepository(self.repo.db).phieu_theo_luot([(k, i) for _o, k, i in ra])
+        return {(o, k, i): phieu[(k, i)][1] if (k, i) in phieu else ma for (o, k, i), ma in ra.items()}
 
     def _ra(self, hd: SalesInvoice, *, day_du: bool = False, canh_bao: list[str] | None = None) -> dict:
         ten = self.repo.ten_nguoi([hd.created_by_user_id, hd.cancelled_by_user_id])

@@ -5,12 +5,15 @@ Không ghi gì (trừ dòng nhật ký "đã in"). Số tiền chỉ được d�
 """
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import replace
 import math
 from datetime import datetime
 from io import BytesIO
 
 from ...models.customer import Customer
+from ...models.kho_hang import KhoHang
+from ...models.stock_voucher import VOUCHER_NHAP
 from ...models.order import SOURCE_THUONG_MAI
 from ...models.phieu_giao_hang import (
     PGH_BI_TRA_LAI, PGH_CHO_DUYET, PGH_DA_GUI_KHO, PGH_DA_HUY, PGH_NHAP,
@@ -24,6 +27,7 @@ from ...repositories.phieu_giao_hang_doc_repo import (
     CHO_HOA_DON, CHO_KHO, DA_TRA_HANG, HOA_DON_MOT_PHAN, HOAN_THANH, XUAT_MOT_PHAN, LocPhieu,
     PhieuGiaoHangDocRepository,
 )
+from ..kho_giay import khoa_ton_dong
 from ..thanh_pham_khai_bao import cum_ban
 from .kho import _DA_CHOT, so_kho
 
@@ -227,12 +231,44 @@ class PhieuGiaoHangDocService:
         dong = {d.id: d for d in p.dong}
         ten = self._ten_dong(p)
         ra = []
-        for v, ln, loai, dong_id in self.repo.so_kho(p.id):
+        cua_phieu = self.repo.so_kho(p.id)
+        ton_sau = self._ton_sau([(v, ln) for v, ln, _loai, _d in cua_phieu])
+        ma_lo = self.repo.ma_lo(ln.lot_id for _v, ln, _loai, _d in cua_phieu)
+        ten_kho = self.repo.ten(KhoHang, KhoHang.ten, (v.kho_id for v, _ln, _loai, _d in cua_phieu))
+        for v, ln, loai, dong_id in cua_phieu:
             d = dong.get(dong_id)
             ra.append({"voucher_id": v.id, "phieu_ma": v.ma, "loai": loai, "ngay": v.ngay,
+                       "kho_id": v.kho_id, "kho_ten": ten_kho.get(v.kho_id), "ma_lo": ma_lo.get(ln.lot_id),
+                       "ton_sau": ton_sau[ln.id],
                        "order_id": d.order_id if d else None,
                        "order_no": ten[dong_id][0] if d else None, "ten": ten[dong_id][1] if d else None,
                        "dvt": ten[dong_id][2] if d else None, "so_luong": float(ln.so_luong)})
+        return ra
+
+    def _ton_sau(self, dong_so: list) -> dict[int, float]:
+        """`{id dòng phiếu kho: tồn của mặt hàng ở kho đó ngay sau khi dòng được ghi sổ}`, theo đơn vị của
+        dòng. Sổ không lưu tồn luỹ kế nên lùi từ tồn thật hiện tại (tổng `sl_con_lai` các lô) qua mọi dòng
+        ghi SAU nó. Không cộng xuôi từ các phiếu vì lô tồn đầu kỳ có thể không có phiếu nhập."""
+        if not dong_so:
+            return {}
+        kho_ids = {v.kho_id for v, _ln in dong_so}
+        hang_ids = {ln.hang_id for _v, ln in dong_so}
+
+        def khoa(kho_id, x):
+            return (kho_id, x.hang_loai, x.hang_id, *khoa_ton_dong(x))
+
+        ton: dict[tuple, float] = defaultdict(float)
+        for lo in self.repo.lo_cua_hang(kho_ids, hang_ids):
+            ton[khoa(lo.kho_id, lo)] += float(lo.sl_con_lai)
+        can = {ln.id for _v, ln in dong_so}
+        ra: dict[int, float] = {}
+        # Đi ngược từ lần ghi mới nhất: `ton` đang là số ngay SAU dòng đang xét.
+        for v, ln in reversed(self.repo.phat_sinh_tu(kho_ids, hang_ids, min(v.ghi_so_luc for v, _ln in dong_so))):
+            k = khoa(v.kho_id, ln)
+            goc = float(ln.sl_goc)
+            if ln.id in can:
+                ra[ln.id] = round(ton[k] * float(ln.so_luong) / goc, 4)
+            ton[k] -= goc if v.loai == VOUCHER_NHAP else -goc
         return ra
 
     def _ten_dong(self, p) -> dict[int, tuple]:

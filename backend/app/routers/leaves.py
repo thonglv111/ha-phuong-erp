@@ -49,6 +49,7 @@ from ..schemas.leave import (
     LeaveTypesOut,
     MyLeaveOut,
 )
+from ..services.duyet import luot_chay
 from ..services.duyet.loai._don_nhan_su import duoc_xem, la_cua_toi
 from ..services.thong_bao_man import bao, bao_nguoi_giu_viec
 from ..services.tin_don_nhan_su import ma_tin_don
@@ -301,8 +302,12 @@ def my_requests(svc: Service, employees: Employees,
     emp = employees.get_by_user_id(user.id)
     name = emp.full_name if emp is not None else None
     quotas = svc.my_quotas(user=user, year=date.today().year)
+    items = _resolve(svc, employees, reqs)
+    rut = luot_chay.rut_duoc_nhieu(employees.db, user, "nghi_phep", [r.id for r in reqs if r.status == "pending"])
+    for dong in items:
+        dong.rut_duoc = dong.id in rut
     return MyLeaveOut(has_employee=True, employee_name=name,
-                      items=_resolve(svc, employees, reqs), quotas=quotas,
+                      items=items, quotas=quotas,
                       total=total, page=page, size=size, dem_theo_tab=dem)
 
 

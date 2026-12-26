@@ -395,3 +395,13 @@ def khoa_ton_cua(obj) -> tuple:
         return (loai, hid)
     return khoa_ton(loai, hid, goc=getattr(obj, "don_vi_goc", "") or "",
                     kho_rong=getattr(obj, "kho_rong", 0) or 0, kho_dai=getattr(obj, "kho_dai", 0) or 0)
+
+
+def khoa_ton_dong(ln) -> tuple[int, int, str]:
+    """(rộng, dài, đơn vị gốc) của một dòng phiếu kho hoặc một lô: giấy tách theo khổ + đơn vị gốc, vật tư
+    theo đơn vị gốc (cùng khoá tồn — tờ với kg, thùng với kg khác thang nên không bao giờ chung một
+    dòng); hàng khác (0, 0, "") gom theo mã."""
+    if co_kho(ln.hang_loai):
+        kr, kd = chuan_kho(ln.kho_rong, ln.kho_dai)
+        return (kr, kd, (ln.don_vi_goc or "").strip().lower())
+    return (0, 0, "")

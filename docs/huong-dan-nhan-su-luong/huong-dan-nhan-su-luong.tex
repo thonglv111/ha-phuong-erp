@@ -144,7 +144,7 @@ thử lại.
 \so{2} Bấm nút tròn để chấm. Chưa vào ca thì nút ghi CHẤM VÀO, đã vào ca thì ghi CHẤM RA.
 
 \so{3} Điện thoại dùng để chấm công. Lần chấm đầu, phần mềm ghi nhận máy này là máy của bạn. Từ đó luôn chấm bằng đúng điện thoại và trình
-duyệt đó. Đổi máy thì phải chờ Nhân sự duyệt máy mới (\kbn{nhan-su-may-cham-cong}{Máy chấm công}).
+duyệt đó. Đổi máy thì phải chờ duyệt máy mới, lúc đầu là Nhân sự duyệt (\kbn{nhan-su-may-cham-cong}{Máy chấm công}).
 
 \so{4} \oo{Lịch sử chấm công}: các lượt bạn đã bấm.
 
@@ -203,7 +203,7 @@ Ngày chưa tới và tháng đã chốt công thì không gửi được, khi �
 
 \so{3} Bấm lý do có sẵn, hoặc gõ lý do khác vào ô.
 
-\so{4} \oo{Gửi nhân sự duyệt}. Duyệt xong, công của ngày đó tự tính lại và bạn nhận thông báo. Bị từ chối thì yêu cầu ghi
+\so{4} \oo{Gửi duyệt}. Duyệt xong, công của ngày đó tự tính lại và bạn nhận thông báo. Bị từ chối thì yêu cầu ghi
 ai từ chối và vì sao.}
 
 \Needspace*{26\baselineskip}
@@ -284,7 +284,9 @@ ai đang giữ.
 \so{1} \oo{Rút lại}: dùng khi gửi nhầm hoặc đổi ý, lúc chưa ai duyệt. Phần mềm hỏi lại một lần rồi mới rút.
 
 Đơn được duyệt hoặc bị từ chối thì bạn nhận thông báo ngay. Bị từ chối thì đơn ghi ai từ chối và vì sao, muốn xin lại thì
-gửi đơn mới.}
+gửi đơn mới.
+
+Nút \oo{Rút lại} trên đơn và ở \oo{Công việc} không cần thêm quyền: người gửi tự rút được đơn chưa ai duyệt.}
 
 Ví dụ một phiếu tạm ứng bị từ chối: khung đỏ ghi ai từ chối và lý do, bên phải là các bước đơn đã đi qua.
 
@@ -305,7 +307,7 @@ Dùng khi đơn nghỉ hoặc phiếu tăng ca đã được duyệt mà bạn �
 \begin{minipage}[t]{0.23\linewidth}\vspace{0pt}\khung{\linewidth}{ns-10-xin-huy.png}\end{minipage}\hfill
 \begin{minipage}[t]{0.23\linewidth}\vspace{0pt}\khung{\linewidth}{ns-11-da-xin-huy.png}\end{minipage}\hfill
 \begin{minipage}[t]{0.49\linewidth}\vspace{0pt}\setlength{\parskip}{0.5em}%
-\oo{Ảnh bên trái}: bấm vào đơn đã duyệt. \so{1} Bấm \oo{Xin hủy đơn}, ghi lý do, rồi bấm \oo{Gửi yêu cầu hủy}.
+\oo{Ảnh bên trái}: bấm vào đơn đã duyệt. Với đơn nghỉ, nút chỉ hiện khi vai của bạn có ô \oo{Hủy đơn nghỉ của mình}. \so{1} Bấm \oo{Xin hủy đơn}, ghi lý do, rồi bấm \oo{Gửi yêu cầu hủy}.
 
 \oo{Ảnh bên phải}: đơn có thêm nhãn \oo{Đang xin hủy}. Đơn vẫn có hiệu lực cho tới khi người duyệt đồng ý. Muốn thôi xin
 hủy thì bấm \oo{Rút lại}.
@@ -383,11 +385,12 @@ Muốn biết đề nghị đang tới đâu thì bấm vào đề nghị ở kh
 \section{Duyệt đơn và phiếu}\label{duyet}
 
 \begin{boicanh}
-Đơn nghỉ, phiếu tăng ca, phiếu đi muộn về sớm gửi tới trưởng đơn vị của người xin, thường là tổ trưởng, trưởng phòng.
-Đơn của chính trưởng đơn vị thì lên cấp trên. Chỉnh công, máy chấm công mới, đề nghị sửa hồ sơ, tạm ứng gửi tới người
-Quy trình duyệt giao, lúc đầu thường là Nhân sự. Được giao duyệt mà không thấy tab \oo{Tất cả} thì duyệt ở
+Ai duyệt đơn nào là do luồng đặt ở màn \oo{Quy trình duyệt}. Luồng cài sẵn: đơn nghỉ, phiếu tăng ca, phiếu đi muộn về sớm
+gửi tới trưởng đơn vị của người xin (đơn của chính trưởng đơn vị thì lên cấp trên); chỉnh công, máy chấm công mới, đề nghị
+sửa hồ sơ, tạm ứng thường do Nhân sự. Được giao duyệt mà không thấy tab \oo{Tất cả} thì duyệt ở
 \oo{Công việc}. Một người bấm là xong. Công ty có thể đặt thêm bước: tab \oo{Quy trình} trên đơn
 cho biết đơn đi qua ai.
+Đơn từ không có bản nháp để sửa lại: đơn bị trả về tức là bị từ chối.
 
 Có đơn mới thì phần mềm báo ngay: hiện ở \oo{Hộp thư} và số đếm cạnh \oo{Công việc}. Mỗi đơn chờ duyệt chỉ hiện một dòng.
 \end{boicanh}
@@ -409,7 +412,7 @@ Bấm \oo{Mở} thì ngăn này hiện ra: ai gửi, xin gì, đang tới bướ
 
 \so{1} Ghi ý kiến nếu muốn.
 
-\so{2} \oo{Mở chứng từ}: sang đúng đơn để xem đầy đủ.
+\so{2} Nút mũi tên (\oo{Mở chứng từ}): sang đúng đơn để xem đầy đủ.
 
 \so{3} \oo{Từ chối}: bắt buộc ghi lý do, người gửi đọc được tên bạn và lý do đó.
 

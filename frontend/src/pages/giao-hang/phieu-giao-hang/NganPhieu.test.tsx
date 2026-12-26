@@ -40,7 +40,7 @@ beforeEach(() => {
   goi.chiTiet.mockReset().mockImplementation(async () => chiTietMau(quyen.tien));
   goi.soKho.mockReset().mockResolvedValue([{
     voucher_id: 5, phieu_ma: "PXK-1", loai: "XUAT", ngay: "2026-12-20", order_id: 11, order_no: "DH-11",
-    ten: "Hộp giấy 11", dvt: "hộp", so_luong: 10,
+    ten: "Hộp giấy 11", dvt: "hộp", so_luong: 10, kho_id: 1, kho_ten: "Kho thành phẩm", ma_lo: "LO-7", ton_sau: 90,
   }]);
   goi.nhatKy.mockReset().mockResolvedValue([{ luc: "2026-12-20T02:00:00", nguoi: "Lan", noi_dung: "Lập phiếu" }]);
   goi.lenXe.mockReset().mockImplementation(async () => chiTietMau());
@@ -61,6 +61,24 @@ describe("NganPhieu", () => {
     expect(screen.getByRole("button", { name: "PXK-1" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: /Nhật ký/ }));
     expect(screen.getByText("Lập phiếu")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: /Hàng giao/ }));
+  });
+
+  it("Sổ kho có Lô và Tồn sau; một kho thì không có cột Kho, hai kho thì có", async () => {
+    const dau = () => screen.getAllByRole("columnheader").map((c) => c.textContent);
+    const { unmount } = mo();
+    await userEvent.click(await screen.findByRole("tab", { name: /Sổ kho/ }));
+    expect(dau()).toEqual(["Mặt hàng", "Đơn bán", "Phiếu kho", "Ngày", "Lô", "Nhập", "Xuất", "Tồn sau", "ĐVT"]);
+    expect(screen.getByRole("cell", { name: "LO-7" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "90" })).toBeInTheDocument();
+    unmount();
+    const dong = (await goi.soKho())[0];
+    goi.soKho.mockResolvedValue([dong, { ...dong, voucher_id: 6, phieu_ma: "PXK-2", kho_id: 2, kho_ten: "Kho Hải Phòng" }]);
+    mo();
+    await userEvent.click(await screen.findByRole("tab", { name: /Sổ kho/ }));
+    expect(dau()).toContain("Kho");
+    expect(screen.getByRole("cell", { name: "Kho Hải Phòng" })).toBeInTheDocument();
+    // Ngăn nhớ tab đang xem: trả về Hàng giao cho các ca sau.
     await userEvent.click(screen.getByRole("tab", { name: /Hàng giao/ }));
   });
 

@@ -34,13 +34,13 @@ export const COT_PGH: CotPGH[] = [
   { key: "ma", label: "Số", coDinh: true, w: 88, sx: "ma" },
   { key: "khach", label: "Khách hàng" },
   { key: "tam_tinh", label: "Tạm tính chưa thuế", n: true, tien: true, w: 148, sx: "tam_tinh" },
-  { key: "trang_thai", label: "Trạng thái", w: 200, sx: "trang_thai" },
+  { key: "trang_thai", label: "Trạng thái", w: 184, sx: "trang_thai" },
   { key: "ngay_giao", label: "Ngày giao", w: 104, sx: "ngay_giao" },
   { key: "kho", label: "Kho xuất", w: 132 },
   { key: "don", label: "Đơn bán", w: 164 },
   { key: "cach_giao", label: "Cách giao", w: 132, hp: true },
   { key: "nguoi_giao", label: "Người giao", w: 120, hp: true },
-  { key: "nguoi_lap", label: "Người lập", w: 92 },
+  { key: "nguoi_lap", label: "Người lập", w: 132 },
 ];
 
 /** Số đơn đầu bấm được; còn đơn nữa thì nút "+n đơn" mở đủ danh sách. */
@@ -100,7 +100,7 @@ function O({ cot, p, onMoDon }: { cot: string; p: PhieuGiaoDong; onMoDon?: MoDon
     case "nguoi_giao":
       return <td title={p.nguoi_giao_ten ?? undefined}>{p.nguoi_giao_ten}</td>;
     case "nguoi_lap":
-      return <td title={p.nguoi_lap_ten ?? undefined}>{p.nguoi_lap_ten}</td>;
+      return <td className="pgh-ten">{p.nguoi_lap_ten}</td>;
     default:
       return <td />;
   }

@@ -75,6 +75,10 @@ function O({ nhan, batBuoc, children }: { nhan: string; batBuoc?: boolean; child
   );
 }
 
+/** CK của dòng đơn: theo % hoặc theo số tiền cho cả dòng. Không CK thì để trống. */
+const chuCk = (d: { ck_pct?: number | null; ck_tien?: number | null }) =>
+  d.ck_pct != null ? `${String(d.ck_pct).replace(".", ",")}%` : d.ck_tien != null ? `${soVN(d.ck_tien)} đ` : "";
+
 export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, onXong }: {
   /** null = phiếu mới. */
   id: number | null;
@@ -383,6 +387,205 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
   const vuot = (d: DongLap) =>
     vuotConPhaiGiao(d) && <span className="pgh-sai">{`Chỉ còn phải giao ${soVN(d.con_phai_giao)}`}</span>;
 
+  const theKhach = (
+    <>
+      <div className="pgh-khoi">
+        <span className="pgh-khoi__nhan">Khách hàng</span>
+        {khach ? (
+          <>
+            <span>{khach.ten}</span>
+            {khach.mst && <span className="pgh-phu">{`Mã số thuế ${khach.mst}`}</span>}
+            {khach.dia_chi && <span className="pgh-phu">{khach.dia_chi}</span>}
+            <span className="pgh-don">
+              {donTrenPhieu.map(([oid, no]) => {
+                const o = { id: oid, no, thuong_mai: thuongMai };
+                return moDon.duoc(o)
+                  ? (
+                    <button key={oid} type="button" className="lds-lk"
+                      onClick={() => (doi ? setHoiMoDon(o) : moDon.mo(o))}>{no}</button>
+                  )
+                  : <span key={oid}>{no}</span>;
+              })}
+            </span>
+          </>
+        ) : (
+          <span className="pgh-phu">Lấy hàng từ đơn bán thì phiếu nhận khách của đơn.</span>
+        )}
+      </div>
+    </>
+  );
+  const thongTinGiao = (
+    <>
+      <div className="pgh-khoi pgh-nhap-ds">
+        <O nhan="Ngày giao" batBuoc>
+          <ChonNgay value={tt.ngay_giao} min={homNayVN()} aria-label="Ngày giao" required
+            onChange={(v) => sua({ ngay_giao: v })} />
+        </O>
+        <O nhan="Kho xuất">
+          {thuongMai ? (
+            <select className="pgh-o" value={tt.kho_id ?? ""} onChange={(e) => void doiKho(Number(e.target.value))}>
+              <option value="" disabled>Chọn kho</option>
+              {kho?.thuong_mai.map((k) => <option key={k.id} value={k.id}>{k.ten}</option>)}
+            </select>
+          ) : (
+            <span className="pgh-co-dinh">{tenKho}</span>
+          )}
+        </O>
+        {/* Bản cài Hà Phương: biển số đi theo xe chọn ở Cách giao, không gõ tay. */}
+        {!coCachGiao && (
+          <O nhan="Biển số xe">
+            <input className="pgh-o" maxLength={30} value={tt.bien_so_xe}
+              onChange={(e) => sua({ bien_so_xe: e.target.value })} />
+          </O>
+        )}
+        <O nhan="Người nhận">
+          <input className="pgh-o" maxLength={255} value={tt.nguoi_nhan}
+            onChange={(e) => sua({ nguoi_nhan: e.target.value })} />
+        </O>
+        <O nhan="Điện thoại">
+          <input className="pgh-o" maxLength={30} inputMode="tel" value={tt.sdt_nguoi_nhan}
+            onChange={(e) => sua({ sdt_nguoi_nhan: e.target.value })} />
+        </O>
+        <O nhan="Địa chỉ giao">
+          <textarea className="pgh-o" rows={2} maxLength={500} value={tt.dia_chi}
+            onChange={(e) => sua({ dia_chi: e.target.value })} />
+        </O>
+        {noiKhac.map((d) => (
+          <div key={d.order_id} className="pgh-noi-khac">
+            <span>{`Đơn ${d.order_no} ghi nơi giao khác: ${d.dia_chi_giao}`}</span>
+            <button type="button" className="lds-lk"
+              onClick={() => sua({
+                dia_chi: d.dia_chi_giao ?? "", nguoi_nhan: d.nguoi_nhan ?? "",
+                sdt_nguoi_nhan: d.sdt_nguoi_nhan ?? "",
+              })}>{`Dùng nơi của ${d.order_no}`}</button>
+          </div>
+        ))}
+        <O nhan="Ghi chú cho kho">
+          <textarea className="pgh-o" rows={2} maxLength={1000} value={tt.ghi_chu}
+            onChange={(e) => sua({ ghi_chu: e.target.value })} />
+        </O>
+      </div>
+      {coCachGiao && (
+        <div className="pgh-khoi">
+          <ChonCachGiao value={cach} oInput="pgh-o" onChange={(v) => { setCach(v); setDoi(true); }} />
+        </div>
+      )}
+      <label className="pgh-khoi pgh-gat">
+        <span>In không có tiền</span>
+        <input type="checkbox" role="switch" checked={tt.in_khong_tien}
+          onChange={(e) => sua({ in_khong_tien: e.target.checked })} />
+      </label>
+    </>
+  );
+  const hangGiao = (
+    <>
+      <div className="pgh-phai">
+        <div className="pgh-hang-dau">
+          <h3>Hàng giao</h3>
+          <span className="pgh-phu">{`${dong.length} mặt hàng`}</span>
+          {soDongThieu > 0 && <span className="pgh-sai">{`${soDongThieu} còn thiếu`}</span>}
+          <input className="pgh-o pgh-quet" value={quet} onChange={(e) => setQuet(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && nhayToi()} aria-label="Gõ hoặc quét mã hàng"
+            placeholder="Gõ hoặc quét mã hàng rồi Enter" disabled={!dong.length} />
+          <button type="button" className="lds-btn" onClick={() => setHopDon(true)}>
+            <PackagePlus size={15} aria-hidden="true" /> Lấy từ đơn bán
+          </button>
+        </div>
+        {khongThay && <p className="pgh-phu" role="status">{`Không có mặt hàng "${khongThay}" trên phiếu.`}</p>}
+        {thieu.map((m) => (
+          <div key={m.khoa ?? m.ten} className="pgh-dai-do">
+            <span>{`${m.ten} thiếu ${soVN(m.thieu)} ${m.dvt} ở ${tenKho ?? "kho"}.`}</span>
+            <button type="button" className="lds-btn" onClick={() => giaoPhan(m.khoa)}>
+              {m.co > 0 ? `Giao ${soVN(m.co)}, còn ${soVN(m.thieu)} giao sau` : "Bỏ khỏi phiếu, giao sau"}
+            </button>
+          </div>
+        ))}
+        {daBo && (
+          <div className="pgh-da-bo" role="status">
+            <span className="pgh-da-bo__ds">
+              {daBo.ds.map((b) => (
+                <span key={`${b.dong.order_id}:${b.dong.order_line_id}`}>
+                  {`Đã bỏ ${b.dong.ten} của đơn ${b.dong.order_no}`}
+                </span>
+              ))}
+            </span>
+            <button type="button" className="lds-btn" onClick={layLai}>Lấy lại</button>
+          </div>
+        )}
+
+        {!dong.length ? (
+          <p className="pgh-khoi pgh-trong">Chưa có mặt hàng nào. Bấm Lấy từ đơn bán để thêm hàng.</p>
+        ) : dienThoai ? (
+          <div className="pgh-lmon-ds" ref={bangRef}>
+            {dong.map((d) => (
+              <div key={`${d.order_id}:${d.order_line_id}`} className="pgh-lmon">
+                <div className="pgh-lmon__dau">
+                  <span>{d.ten}</span>
+                  {nutXoa(d)}
+                </div>
+                {nhieuDon && <span className="pgh-phu">{d.order_no}</span>}
+                <span className="pgh-phu">{`Còn phải giao ${soVN(d.con_phai_giao)} ${d.dvt ?? ""}`}</span>
+                <label className="pgh-nhap">
+                  <span>Số lượng giao</span>
+                  {oSo(d)}
+                </label>
+                {vuot(d)}
+                {tonCua(d)}
+                {coTien && chuCk(d) && <span className="pgh-phu">{`CK ${chuCk(d)}`}</span>}
+                {coTien && d.vat_pct != null && <span className="pgh-phu">{`Thuế ${d.vat_pct}%`}</span>}
+                {coTien && <span className="pgh-phu">{`Thành tiền ${soVN(soCua(d) * (d.don_gia ?? 0))}`}</span>}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="pgh-cuon-lap" ref={bangRef}>
+            <table className="pgh-bang-lap" aria-label="Hàng giao">
+              <thead>
+                <tr>
+                  <th>Mặt hàng</th>
+                  {nhieuDon && <th>Đơn bán</th>}
+                  <th className="n">Còn phải giao</th>
+                  <th className="n">Số lượng</th>
+                  <th>ĐVT</th>
+                  <th className="pgh-c-ton">Tồn sau khi giao</th>
+                  {coTien && <th className="n">Đơn giá</th>}
+                  {coTien && <th className="n">CK %</th>}
+                  {coTien && <th className="n">Thuế</th>}
+                  {coTien && <th className="n">Thành tiền</th>}
+                  <th aria-label="Bỏ dòng" />
+                </tr>
+              </thead>
+              <tbody>
+                {dong.map((d) => (
+                  <tr key={`${d.order_id}:${d.order_line_id}`}>
+                    <td><span className="pgh-ten-mon">{d.ten}</span></td>
+                    {nhieuDon && <td className="pgh-gon">{d.order_no}</td>}
+                    <td className="n">{soVN(d.con_phai_giao)}</td>
+                    <td className="n">{oSo(d)}{vuot(d)}</td>
+                    <td>{d.dvt}</td>
+                    <td>{tonCua(d)}</td>
+                    {coTien && <td className="n">{soVN(d.don_gia_goc ?? d.don_gia ?? 0)}</td>}
+                    {coTien && <td className="n">{chuCk(d)}</td>}
+                    {coTien && <td className="n">{d.vat_pct != null ? `${d.vat_pct}%` : ""}</td>}
+                    {coTien && <td className="n">{soVN(soCua(d) * (d.don_gia ?? 0))}</td>}
+                    <td>{nutXoa(d)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {coTien && dong.length > 0 && (
+          <div className="pgh-khoi pgh-tong">
+            <span className="pgh-phu">Tiền hàng, chưa gồm thuế</span>
+            <span>{`${soVN(tong)} đ`}</span>
+          </div>
+        )}
+        <DaiGuiDuyet xemTruoc={xemTruoc} />
+      </div>
+    </>
+  );
+
   return (
     <>
       <NganPhai
@@ -425,190 +628,13 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
         )}
         {!dangTai && !loiTai && (
           <div className="pgh-ngan__than">
-            <aside className="pgh-trai" aria-label="Thông tin giao">
-              <div className="pgh-khoi">
-                <span className="pgh-khoi__nhan">Khách hàng</span>
-                {khach ? (
-                  <>
-                    <span>{khach.ten}</span>
-                    {khach.mst && <span className="pgh-phu">{`Mã số thuế ${khach.mst}`}</span>}
-                    {khach.dia_chi && <span className="pgh-phu">{khach.dia_chi}</span>}
-                    <span className="pgh-don">
-                      {donTrenPhieu.map(([oid, no]) => {
-                        const o = { id: oid, no, thuong_mai: thuongMai };
-                        return moDon.duoc(o)
-                          ? (
-                            <button key={oid} type="button" className="lds-lk"
-                              onClick={() => (doi ? setHoiMoDon(o) : moDon.mo(o))}>{no}</button>
-                          )
-                          : <span key={oid}>{no}</span>;
-                      })}
-                    </span>
-                  </>
-                ) : (
-                  <span className="pgh-phu">Lấy hàng từ đơn bán thì phiếu nhận khách của đơn.</span>
-                )}
-              </div>
-
-              <div className="pgh-khoi pgh-nhap-ds">
-                <O nhan="Ngày giao" batBuoc>
-                  <ChonNgay value={tt.ngay_giao} min={homNayVN()} aria-label="Ngày giao" required
-                    onChange={(v) => sua({ ngay_giao: v })} />
-                </O>
-                <O nhan="Kho xuất">
-                  {thuongMai ? (
-                    <select className="pgh-o" value={tt.kho_id ?? ""} onChange={(e) => void doiKho(Number(e.target.value))}>
-                      <option value="" disabled>Chọn kho</option>
-                      {kho?.thuong_mai.map((k) => <option key={k.id} value={k.id}>{k.ten}</option>)}
-                    </select>
-                  ) : (
-                    <span className="pgh-co-dinh">{tenKho}</span>
-                  )}
-                </O>
-                {/* Bản cài Hà Phương: biển số đi theo xe chọn ở Cách giao, không gõ tay. */}
-                {!coCachGiao && (
-                  <O nhan="Biển số xe">
-                    <input className="pgh-o" maxLength={30} value={tt.bien_so_xe}
-                      onChange={(e) => sua({ bien_so_xe: e.target.value })} />
-                  </O>
-                )}
-                <O nhan="Người nhận">
-                  <input className="pgh-o" maxLength={255} value={tt.nguoi_nhan}
-                    onChange={(e) => sua({ nguoi_nhan: e.target.value })} />
-                </O>
-                <O nhan="Điện thoại">
-                  <input className="pgh-o" maxLength={30} inputMode="tel" value={tt.sdt_nguoi_nhan}
-                    onChange={(e) => sua({ sdt_nguoi_nhan: e.target.value })} />
-                </O>
-                <O nhan="Địa chỉ giao">
-                  <textarea className="pgh-o" rows={2} maxLength={500} value={tt.dia_chi}
-                    onChange={(e) => sua({ dia_chi: e.target.value })} />
-                </O>
-                {noiKhac.map((d) => (
-                  <div key={d.order_id} className="pgh-noi-khac">
-                    <span>{`Đơn ${d.order_no} ghi nơi giao khác: ${d.dia_chi_giao}`}</span>
-                    <button type="button" className="lds-lk"
-                      onClick={() => sua({
-                        dia_chi: d.dia_chi_giao ?? "", nguoi_nhan: d.nguoi_nhan ?? "",
-                        sdt_nguoi_nhan: d.sdt_nguoi_nhan ?? "",
-                      })}>{`Dùng nơi của ${d.order_no}`}</button>
-                  </div>
-                ))}
-                <O nhan="Ghi chú cho kho">
-                  <textarea className="pgh-o" rows={2} maxLength={1000} value={tt.ghi_chu}
-                    onChange={(e) => sua({ ghi_chu: e.target.value })} />
-                </O>
-              </div>
-              {coCachGiao && (
-                <div className="pgh-khoi">
-                  <ChonCachGiao value={cach} oInput="pgh-o" onChange={(v) => { setCach(v); setDoi(true); }} />
-                </div>
-              )}
-              <label className="pgh-khoi pgh-gat">
-                <span>In không có tiền</span>
-                <input type="checkbox" role="switch" checked={tt.in_khong_tien}
-                  onChange={(e) => sua({ in_khong_tien: e.target.checked })} />
-              </label>
+            {/* Điện thoại: khách, rồi hàng giao, rồi mới tới thông tin giao. Máy tính: hai cột. */}
+            <aside className="pgh-trai" aria-label={dienThoai ? "Khách hàng" : "Thông tin giao"}>
+              {theKhach}
+              {!dienThoai && thongTinGiao}
             </aside>
-
-            <div className="pgh-phai">
-              <div className="pgh-hang-dau">
-                <h3>Hàng giao</h3>
-                <span className="pgh-phu">{`${dong.length} mặt hàng`}</span>
-                {soDongThieu > 0 && <span className="pgh-sai">{`${soDongThieu} còn thiếu`}</span>}
-                <input className="pgh-o pgh-quet" value={quet} onChange={(e) => setQuet(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && nhayToi()} aria-label="Gõ hoặc quét mã hàng"
-                  placeholder="Gõ hoặc quét mã hàng rồi Enter" disabled={!dong.length} />
-                <button type="button" className="lds-btn" onClick={() => setHopDon(true)}>
-                  <PackagePlus size={15} aria-hidden="true" /> Lấy từ đơn bán
-                </button>
-              </div>
-              {khongThay && <p className="pgh-phu" role="status">{`Không có mặt hàng "${khongThay}" trên phiếu.`}</p>}
-              {thieu.map((m) => (
-                <div key={m.khoa ?? m.ten} className="pgh-dai-do">
-                  <span>{`${m.ten} thiếu ${soVN(m.thieu)} ${m.dvt} ở ${tenKho ?? "kho"}.`}</span>
-                  <button type="button" className="lds-btn" onClick={() => giaoPhan(m.khoa)}>
-                    {m.co > 0 ? `Giao ${soVN(m.co)}, còn ${soVN(m.thieu)} giao sau` : "Bỏ khỏi phiếu, giao sau"}
-                  </button>
-                </div>
-              ))}
-              {daBo && (
-                <div className="pgh-da-bo" role="status">
-                  <span className="pgh-da-bo__ds">
-                    {daBo.ds.map((b) => (
-                      <span key={`${b.dong.order_id}:${b.dong.order_line_id}`}>
-                        {`Đã bỏ ${b.dong.ten} của đơn ${b.dong.order_no}`}
-                      </span>
-                    ))}
-                  </span>
-                  <button type="button" className="lds-btn" onClick={layLai}>Lấy lại</button>
-                </div>
-              )}
-
-              {!dong.length ? (
-                <p className="pgh-khoi pgh-trong">Chưa có mặt hàng nào. Bấm Lấy từ đơn bán để thêm hàng.</p>
-              ) : dienThoai ? (
-                <div className="pgh-lmon-ds" ref={bangRef}>
-                  {dong.map((d) => (
-                    <div key={`${d.order_id}:${d.order_line_id}`} className="pgh-lmon">
-                      <div className="pgh-lmon__dau">
-                        <span>{d.ten}</span>
-                        {nutXoa(d)}
-                      </div>
-                      {nhieuDon && <span className="pgh-phu">{d.order_no}</span>}
-                      <span className="pgh-phu">{`Còn phải giao ${soVN(d.con_phai_giao)} ${d.dvt ?? ""}`}</span>
-                      <label className="pgh-nhap">
-                        <span>Số lượng giao</span>
-                        {oSo(d)}
-                      </label>
-                      {vuot(d)}
-                      {tonCua(d)}
-                      {coTien && <span className="pgh-phu">{`Thành tiền ${soVN(soCua(d) * (d.don_gia ?? 0))}`}</span>}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="pgh-cuon-lap" ref={bangRef}>
-                  <table className="pgh-bang-lap" aria-label="Hàng giao">
-                    <thead>
-                      <tr>
-                        <th>Mặt hàng</th>
-                        {nhieuDon && <th>Đơn bán</th>}
-                        <th className="n">Còn phải giao</th>
-                        <th className="n">Số lượng</th>
-                        <th>ĐVT</th>
-                        <th className="pgh-c-ton">Tồn sau khi giao</th>
-                        {coTien && <th className="n">Đơn giá</th>}
-                        {coTien && <th className="n">Thành tiền</th>}
-                        <th aria-label="Bỏ dòng" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {dong.map((d) => (
-                        <tr key={`${d.order_id}:${d.order_line_id}`}>
-                          <td><span className="pgh-ten-mon">{d.ten}</span></td>
-                          {nhieuDon && <td className="pgh-gon">{d.order_no}</td>}
-                          <td className="n">{soVN(d.con_phai_giao)}</td>
-                          <td className="n">{oSo(d)}{vuot(d)}</td>
-                          <td>{d.dvt}</td>
-                          <td>{tonCua(d)}</td>
-                          {coTien && <td className="n">{soVN(d.don_gia ?? 0)}</td>}
-                          {coTien && <td className="n">{soVN(soCua(d) * (d.don_gia ?? 0))}</td>}
-                          <td>{nutXoa(d)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {coTien && dong.length > 0 && (
-                <div className="pgh-khoi pgh-tong">
-                  <span className="pgh-phu">Tiền hàng, chưa gồm thuế</span>
-                  <span>{`${soVN(tong)} đ`}</span>
-                </div>
-              )}
-              <DaiGuiDuyet xemTruoc={xemTruoc} />
-            </div>
+            {hangGiao}
+            {dienThoai && <aside className="pgh-trai" aria-label="Thông tin giao">{thongTinGiao}</aside>}
           </div>
         )}
       </NganPhai>

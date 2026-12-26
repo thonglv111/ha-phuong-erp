@@ -63,7 +63,9 @@
 /* Bảng trong ngăn: cuộn ngang khi ngăn hẹp, tên hàng xuống dòng chứ không bị cắt. */
 .pgh-cuon { overflow-x: auto; }
 .pgh-ct { min-width: 640px; }
-.pgh-so { min-width: 620px; }
+.pgh-so { min-width: 760px; }
+.pgh-so .pgh-c-sl { width: 80px; }
+.pgh-so .pgh-c-don { width: 112px; }
 .pgh-nk { min-width: 520px; }
 .pgh-ct td, .pgh-so td, .pgh-nk td { vertical-align: top; }
 .lds-g td.pgh-ten { white-space: normal; overflow-wrap: anywhere; }
@@ -75,7 +77,7 @@
 .pgh-c-tien { width: 104px; }
 .pgh-c-don { width: 130px; }
 .pgh-c-ngay { width: 100px; }
-.pgh-c-luc { width: 140px; }
+.pgh-c-luc { width: 164px; }
 .pgh-phu { display: block; font-size: 12px; color: var(--ash); overflow-wrap: anywhere; }
 .pgh-ct td .pgh-phu, .pgh-mon .pgh-phu { white-space: normal; }
 .pgh-ct td .pgh-phu--mot, .pgh-mon .pgh-phu--mot { white-space: nowrap; }
