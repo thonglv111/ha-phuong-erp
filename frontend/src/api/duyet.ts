@@ -268,6 +268,9 @@ async function goi<T>(path: string, token: string, init?: { method?: string; bod
   });
 }
 
+/** Bước đang không ra người duyệt: thiếu gì, khai ở đâu (máy chủ viết sẵn câu). */
+export interface ThieuNguoiDuyet { node: string; title: string; skip: boolean; message: string }
+
 /** Mảng trả thẳng hay bọc `{data}` đều đọc được. */
 function boc<T>(x: unknown): T {
   if (x && typeof x === "object" && !Array.isArray(x) && "data" in x && !("meta" in x)) {
@@ -300,6 +303,8 @@ export const duyetApi = {
   roleHolders: (t: string, type: string) => lay<RoleHolders>(`${loai(type)}/roleHolders`, t),
   users: (t: string, search: string) => lay<NguoiChon[]>(`/userOptions${query({ search })}`, t),
   units: (t: string) => lay<PhongChon[]>("/unitOptions", t),
+  vacancies: async (t: string, type: string, definition: unknown) =>
+    boc<ThieuNguoiDuyet[]>(await goi<unknown>(`${loai(type)}/vacancies`, t, { method: "POST", body: { definition } })),
   suggestions: (t: string, type: string) => lay<Suggestion[]>(`/suggestions${query({ type })}`, t),
   versions: (t: string, type: string) => lay<FlowVersionRow[]>(`${loai(type)}/flowVersions`, t),
   version: (t: string, type: string, v: number) => lay<VersionDetail>(`${loai(type)}/flowVersions/${v}`, t),

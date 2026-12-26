@@ -40,11 +40,12 @@ function soDong(chu: string, font: string, rong: number): number {
   return dong;
 }
 
-export function caoBuoc(c: { title: string; who: string; reject: string }): number {
+export function caoBuoc(c: { title: string; who: string; reject: string; nhac?: string }): number {
   const a = Math.max(1, soDong(c.title, "400 14px", CHU_TEN));
   const b = Math.max(1, soDong(c.who, "400 12px", CHU_DONG));
   const d = soDong(c.reject, "400 12px", CHU_DONG);
-  return Math.max(CO.buoc, 18 + a * 20 + b * 16 + d * 16 + 4);
+  const e = soDong(c.nhac ?? "", "400 12px", CHU_DONG);
+  return Math.max(CO.buoc, 18 + a * 20 + b * 16 + d * 16 + e * 16 + 4);
 }
 
 export function caoRe(c: { title: string; sub: string }): number {

@@ -6,7 +6,7 @@ import {
   UserCheck, ZoomIn, ZoomOut,
 } from "lucide-react";
 
-import {
+import { type ThieuNguoiDuyet,
   duyetApi, maLoiDuyet, type FlowRow, type PhongChon, type RoleHolders, type Suggestion, type TruongLoai,
   type TypeFlow,
 } from "../../../api/duyet";
@@ -172,6 +172,16 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
       fields, facts: { roleHolders, goneUsers: flow.refs.goneUsers, unitIds: du.phong.map((p) => p.id) },
     }))];
   }, [graph, du, daVe]);
+  // Máy chủ tính trên sơ đồ đang sửa. Chỉ nhắc, hỏi hỏng thì thôi.
+  const [thieu, setThieu] = useState<readonly ThieuNguoiDuyet[]>([]);
+  useEffect(() => {
+    if (!daVe || !stepCount(graph)) { setThieu([]); return undefined; }
+    let con = true;
+    const hen = window.setTimeout(() => {
+      Promise.resolve(duyetApi.vacancies?.(token, loai, graph)).then((ds) => { if (con) setThieu(ds ?? []); }).catch(() => {});
+    }, 250);
+    return () => { con = false; window.clearTimeout(hen); };
+  }, [token, loai, graph, daVe]);
   const soLoi = issues.filter((i) => i.level === "error").length;
   const soLuuY = issues.length - soLoi;
   const suaSet = useMemo(() => cacChoSua(flow.graph, graph), [flow, graph]);
@@ -387,7 +397,7 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
       )}
 
       {muc === "trang-thai" ? (
-        <TrangThai token={token} loai={loai} onLuong={() => onMuc("so-do")} />
+        <TrangThai token={token} loai={loai} thieu={thieu} onLuong={() => onMuc("so-do")} />
       ) : muc === "nhat-ky" ? (
         <NhatKy nc={nc} onDung={() => onMuc("so-do")} />
       ) : !daVe && !chiXem ? (
@@ -396,7 +406,7 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
         <div className={`qtl__than${conNut || thuMo ? " co-bang" : ""}${thuMo ? " dang-thu" : ""}`}>
           <div className="qtl__vung">
             <div ref={khung} className="qtl__cuon" onPointerDown={(e) => { if (e.target === e.currentTarget) setChon(null); }}>
-              <SoDo graph={graph} issues={issues} moTa={moTa} chon={chon} sua={suaSet} zoom={zoom} chiXem={chiXem}
+              <SoDo graph={graph} issues={issues} thieu={thieu} moTa={moTa} chon={chon} sua={suaSet} zoom={zoom} chiXem={chiXem}
                 tuChoiCua={menuTc?.id ?? re ?? (graph.nodes.some((n) => n.id === chon && n.kind === "step") ? chon : null)}
                 duong={duong} nhanhDi={route?.choices} onChon={chonNut} onRe={setRe}
                 onThem={(cho, neo) => setThem({ cho, neo })}
@@ -418,7 +428,7 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
             </aside>
           ) : conNut && chon && (
             <aside className="qtl__ben">
-              <BangCauHinh graph={graph} chon={chon} issues={issues} nc={nc} moTa={moTa} tab={tab} onTab={setTab}
+              <BangCauHinh graph={graph} chon={chon} issues={issues} thieu={thieu} nc={nc} moTa={moTa} tab={tab} onTab={setTab}
                 sua={sua} onDong={() => setChon(null)} onChep={chepBuoc} onXoa={xoa} onChon={setChon} />
             </aside>
           )}
