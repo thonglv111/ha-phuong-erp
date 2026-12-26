@@ -11,6 +11,8 @@ export default async ({ page, chup, khoanh, mo }) => {
   await page.getByText(MA, { exact: true }).first().waitFor({ timeout: 30000 });
   await page.mouse.move(5, 900);
   await page.waitForTimeout(1200);
+  // Thanh bên dài hơn khung nhìn: cuộn cho thấy tên tổ rồi mới khoanh.
+  await page.locator("nav, aside").getByText(TEN, { exact: true }).first().scrollIntoViewIfNeeded();
   const xem = page.getByRole("button", { name: /^Bảng$/ }).locator("..");
   await khoanh([
     { loc: page.locator("nav, aside").getByText(TEN, { exact: true }).first(), so: 1 },
