@@ -743,7 +743,7 @@ const MODULE_HINTS: Record<string, string> = {
   san_xuat_xuong:
     "Xem: danh sách lệnh đang làm ở xưởng và chuỗi công đoạn của từng lệnh. Điều hành: bắt đầu, tạm dừng, kết thúc công đoạn. Ghi sản lượng, Xin vật tư, Đã xem lỗi KCS là ba ô riêng bên cạnh.",
   ke_hoach_vat_tu:
-    "Xem: bảng cân đối vật tư (không có giá). Thao tác: giữ chỗ, nhả giữ chỗ vật tư cho lệnh. Lưu ý: lập yêu cầu mua từ dòng thiếu là ô chi tiết Đề nghị mua.",
+    "Xem: bảng cân đối vật tư (không có giá). Thao tác: giữ hàng, nhả hàng cho lệnh. Lưu ý: lập yêu cầu mua từ dòng thiếu là ô chi tiết Đề nghị mua.",
   xep_lich:
     "Xem: lịch xưởng. Xếp, dời giờ, phát hành và thu hồi là ô chi tiết Phát hành lịch. Thao tác: khóa, mở khóa vùng giờ của máy, hiện chưa màn nào có nút này.",
   ky_thuat_may:

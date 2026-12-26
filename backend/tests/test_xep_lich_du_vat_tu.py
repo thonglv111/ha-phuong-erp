@@ -263,7 +263,7 @@ def test_chua_bat_giu_cho_cung_bi_chan(mt):
     _ton(s, _giay_hang(g), 100)
     a = _lenh(s, c, ma="LSX-CHUA", giay_id=g.id, so_to_nguyen=200)
     r = client.post(f"{GOC}/phat-hanh/{a.id}", headers=h)
-    assert r.status_code == 409 and "chưa giữ chỗ" in r.json()["detail"]
+    assert r.status_code == 409 and "chưa giữ hàng" in r.json()["detail"]
     assert _trang_thai_lenh(s, a.id) == "san_sang"
 
 

@@ -98,7 +98,7 @@ def _den_vat_tu(tt: dict, lsx_id: int) -> dict:
         return _den(MUC_OK, "Vật tư của các bước đã dùng xong")
     if not tt.get("bat"):
         # Lệnh không ra được nhu cầu nào cũng rơi vào đây (`du` cần `bool(can)`).
-        return _den(MUC_DO, "Chưa giữ chỗ vật tư", MAN_VAT_TU, lsx_id)
+        return _den(MUC_DO, "Chưa giữ hàng", MAN_VAT_TU, lsx_id)
     if tt.get("chua_co_nhu_cau"):
         # ĐANG giữ chỗ mà không ra món nào ⇒ chắc chắn là chưa ai khai. Từ 08/09/2026 giấy chỉ vào
         # bảng qua dòng vật tư của bước, nên đây là ca thường gặp — chỉ thẳng việc phải làm thay vì
@@ -263,7 +263,7 @@ def den_vat_tu_va_bang(db: Session, lsx_ids: list[int]) -> tuple[dict[int, dict]
     ncc_lo = {i for i, g in tron_goi.items() if not g.xuong_cap_giay}
     # Trọn gói mà xưởng cấp giấy: giữ chỗ cũng đã tắt, giấy đi bằng ĐỀ NGHỊ XUẤT của phiếu giao
     # thuê gia công, không bằng giữ chỗ. Đèn đọc đề nghị đó, không đọc giữ chỗ — trước
-    # 05/11/2026 lệnh loại này đứng đỏ "Chưa giữ chỗ vật tư" mãi dù đề nghị xuất đã gửi.
+    # 05/11/2026 lệnh loại này đứng đỏ "Chưa giữ hàng" mãi dù đề nghị xuất đã gửi.
     xuong_cap = {i: g for i, g in tron_goi.items() if g.xuong_cap_giay}
     co_dnx = set(gcn_repo.dong_xuat_giay_cua_lenh(list(xuong_cap)))
     # Bước chạy xong thì dòng vật tư của nó rụng khỏi bảng cân đối — lệnh đã phát hành có khai vật

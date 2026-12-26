@@ -830,9 +830,9 @@ export function LsxRoutingTable({
         <div className="khsx-ghep-bang khsx-ghep-bang--khoa">
           <Icon name="lock" size={14} />
           <span>
-            Lệnh <strong>đang giữ chỗ vật tư</strong> nên công đoạn khoá lại — sửa được số nào thì
-            phần giữ chỗ cũng không hay biết. Vào <strong>Kế hoạch vật tư › Theo lệnh sản xuất</strong>{" "}
-            bấm <strong>Nhả chỗ</strong>, sửa công đoạn xong rồi <strong>Giữ chỗ</strong> lại.
+            Lệnh <strong>đang giữ hàng</strong> nên công đoạn khoá lại — sửa được số nào thì
+            phần hàng đã giữ cũng không đổi theo. Mở <strong>Kế hoạch vật tư</strong>, xem theo <strong>Lệnh</strong>,{" "}
+            bấm <strong>Nhả hàng</strong> ở dòng lệnh này, sửa công đoạn xong rồi <strong>Giữ hàng</strong> lại.
           </span>
         </div>
       )}

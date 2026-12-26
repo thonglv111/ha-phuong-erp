@@ -295,7 +295,8 @@ def test_huy_don_bai_dang_giu_cho_thi_lenh_nam_lai_va_bao_nguoi_phu_trach(client
     assert r.status_code == 200, r.text
     assert _con([a, b]) == [True, True]
     assert r.json()["canh_bao_huy"] == [
-        f"{ma} còn trong {bai['ma']}. Bài đang giữ chỗ vật tư, nhả chỗ rồi rút lệnh."
+        f"{ma} còn trong {bai['ma']}. Bài đang giữ hàng: mở Kế hoạch vật tư, xem theo Lệnh, "
+        f"bấm Nhả hàng ở dòng {bai['ma']} rồi rút lệnh."
         for ma in ("LSX-GB-1", "LSX-GB-2")]
     # Bấm dòng báo ở chuông là mở thẳng bài đang vướng.
     chuong = client.get("/api/module-notifications/chuong", headers=h).json()["dong"]

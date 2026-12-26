@@ -271,7 +271,7 @@ export function RequestFormDrawer({
               </span>
               <span className="ycf3-loai__goi">
                 {form.loai_mua === "mua_ton"
-                  ? "Hàng về vào kho chung, lệnh nào cần thì giữ chỗ"
+                  ? "Hàng về vào kho chung, lệnh nào cần thì giữ hàng"
                   : "Mua theo nhu cầu của bộ phận, không gắn lệnh sản xuất"}
               </span>
             </>

@@ -37,7 +37,7 @@ describe("lưới Xếp lịch", () => {
       dong({ can_tick: false, tinh_trang_day: "khong_ro" }),
       dong({ can_tick: false, tinh_trang_day: "du", ly_do_khong_tick: "Chờ LSX-002 đủ vật tư" }),
     ].map(chipTinhTrang);
-    expect(ca.map((c) => c.chu)).toEqual(["Đẩy được", "Thiếu 2 món", "Chưa giữ chỗ", "Chưa quy đổi", "Chờ cùng cụm"]);
+    expect(ca.map((c) => c.chu)).toEqual(["Đẩy được", "Thiếu 2 món", "Chưa giữ hàng", "Chưa quy đổi", "Chờ cùng cụm"]);
     expect(new Set(ca.map((c) => c.mau)).size).toBe(5);
   });
 
