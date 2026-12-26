@@ -6275,6 +6275,8 @@ export interface LeaveRequest {
   yeu_cau_huy?: YeuCauHuy | null;
   /** false = người đang xem không duyệt được (đơn của chính mình, phạm vi khác Tất cả). */
   duyet_duoc?: boolean | null;
+  /** Chỉ ở "Đơn của tôi": rút được theo Quy trình duyệt (mình gửi, chưa ai quyết). */
+  rut_duoc?: boolean;
 }
 
 /** Yêu cầu HỦY đơn nghỉ / phiếu tăng ca ĐÃ DUYỆT (chủ chốt 23/09/2026): người lao động chỉ XIN,

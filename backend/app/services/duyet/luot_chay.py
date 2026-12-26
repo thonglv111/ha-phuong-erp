@@ -284,6 +284,16 @@ def _rut_duoc(luot: DuyetLuot | None, viec: list[DuyetViec], user: User) -> bool
         v.trang_thai in ("approved", "rejected") and v.tu_dong != "onBehalf" for v in viec))
 
 
+def rut_duoc_nhieu(db: Session, user: User, khoa: str, ban_ghi_ids: list[int]) -> set[int]:
+    """Chứng từ người này rút được, cho danh sách: hai câu truy vấn cho cả trang."""
+    repo = DuyetRepository(db)
+    luot = repo.luot_moi_nhat(khoa, ban_ghi_ids)
+    theo: dict[int, list[DuyetViec]] = {}
+    for v in repo.viec_cua_cac_luot([x.id for x in luot.values()]):
+        theo.setdefault(v.luot_id, []).append(v)
+    return {i for i, x in luot.items() if _rut_duoc(x, theo.get(x.id, []), user)}
+
+
 def tom_tat_chung_tu(db: Session, user: User, khoa: str, chu: str) -> dict:
     _loai, ma = _chung_tu(db, user, khoa, chu)
     repo = DuyetRepository(db)

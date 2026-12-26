@@ -58,13 +58,14 @@ export function cotDonNghi({ selectable, showEmployee, nguoiDuyet }: {
   ];
 }
 
-export function LeaveTable({ items, showEmployee, onCancel, onApprove, onReject,
+export function LeaveTable({ items, showEmployee, onCancel, chiRutDuoc, onApprove, onReject,
   onXinHuy, onRutLaiXinHuy, onHuyDaDuyet,
   selectable, selected, onToggle, onToggleAll, allPendingCount, onRowClick,
   loading, listError, onRetry, emptyTitle, emptySub, chan, luoi }: {
   items: LeaveRequest[]; showEmployee: boolean;
   /** Hủy THẲNG — chỉ đơn ĐANG CHỜ (đơn đã duyệt thì người lao động phải xin hủy, 23/09/2026). */
-  onCancel?: (id: number) => void; onApprove?: (id: number) => void; onReject?: (r: LeaveRequest) => void;
+  onCancel?: (id: number) => void; /** Người xem thiếu ô Hủy: nút chỉ ở đơn máy chủ cho rút. */
+  chiRutDuoc?: boolean; onApprove?: (id: number) => void; onReject?: (r: LeaveRequest) => void;
   /** Người lao động XIN hủy đơn ĐÃ DUYỆT chưa qua. */
   onXinHuy?: (r: LeaveRequest) => void;
   /** Rút lại yêu cầu hủy đang chờ. */
@@ -145,7 +146,7 @@ export function LeaveTable({ items, showEmployee, onCancel, onApprove, onReject,
               {onReject && r.status === "pending" && r.duyet_duoc !== false && (
                 <RowActionButton dense danger label="Từ chối" icon="ban" onClick={() => onReject(r)} />
               )}
-              {onCancel && r.status === "pending" && (
+              {onCancel && r.status === "pending" && (!chiRutDuoc || r.rut_duoc) && (
                 <RowActionButton dense danger label="Rút lại đơn" icon="x" onClick={() => onCancel(r.id)} />
               )}
               {/* Đơn ĐÃ DUYỆT (23/09/2026): người lao động chỉ XIN hủy, và chỉ khi đơn chưa qua

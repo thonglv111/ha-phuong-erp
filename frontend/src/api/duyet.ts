@@ -288,6 +288,9 @@ const lay = async <T,>(path: string, token: string) => boc<T>(await goi<unknown>
 
 export const duyetApi = {
   types: (t: string) => lay<FlowRow[]>("/types", t),
+  /** Người gửi rút lại chứng từ chưa ai quyết. */
+  rut: (t: string, type: string, id: number) =>
+    goi<unknown>(`/documents/${enc(type)}/${id}/withdraw`, t, { method: "POST", body: {} }),
   flow: (t: string, type: string) => lay<TypeFlow>(`${loai(type)}/flow`, t),
   saveFlow: (t: string, type: string, body: { definition?: FlowGraph; active?: boolean; expectedVersion: number }) =>
     goi<{ version?: number }>(`${loai(type)}/flow`, t, { method: "PUT", body }),
