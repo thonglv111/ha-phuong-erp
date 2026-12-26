@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../../../api/client";
 import { phieuGiaoHangApi, type DonLayDuoc } from "../../../api/phieuGiaoHang";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
-import { ngayVN } from "../../../components/LuoiDs";
+import { ngayVN, tenKhachGon } from "../../../components/LuoiDs";
 import { PhanTrangDayDu } from "../../../components/PhanTrangDayDu";
+import { useLaDienThoai } from "../../../utils/dienThoai";
 import { useTimTre } from "../../ke-toan/shared/trangPhieu";
 
 const MOI_TRANG = 20;
@@ -17,6 +18,7 @@ export function HopLayDon({ token, khoa, onThoi, onLay }: {
   onThoi: () => void;
   onLay: (don: DonLayDuoc[]) => void;
 }) {
+  const dienThoai = useLaDienThoai();
   const { tim, setTim, timTre } = useTimTre("");
   const [trang, setTrang] = useState(1);
   const [ds, setDs] = useState<{ items: DonLayDuoc[]; total: number } | null>(null);
@@ -86,7 +88,7 @@ export function HopLayDon({ token, khoa, onThoi, onLay }: {
                         onChange={(e) => tick(d, e.target.checked)} />
                     </td>
                     <td className="pgh-gon">{d.order_no}</td>
-                    <td><span className="pgh-khach" title={d.khach_ten ?? undefined}>{d.khach_ten}</span></td>
+                    <td><span className="pgh-khach" title={d.khach_ten ?? undefined}>{dienThoai ? d.khach_ten : tenKhachGon(d.khach_ten)}</span></td>
                     <td>{d.po_khach}</td>
                     <td>{d.ngay_dat ? ngayVN(d.ngay_dat) : null}</td>
                     <td>{d.ngay_hen ? ngayVN(d.ngay_hen) : null}</td>
