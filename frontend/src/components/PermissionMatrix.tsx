@@ -381,8 +381,8 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
       label: "Tiếp nhận yêu cầu, lập phiếu",
       hint: "Cho phép: tiếp nhận yêu cầu; lập, ghi sổ, hủy phiếu nhập / xuất; từ chối yêu cầu có lý do; điều chỉnh phiếu xuất; chuyển kho: bấm là kho đi bị trừ, kho nhận được cộng ngay, không có bước kho nhận xác nhận, chuyển nhầm thì chuyển ngược; sửa vị trí lô. Lưu ý: đây là việc của thủ kho; người kho nên để phạm vi “Tất cả” để thấy mọi yêu cầu gửi tới. Người có ô này chuyển được hàng giữa mọi kho mình thấy.",
       hintKhiBat: {
-        phanHe: "thuong_mai",
-        hint: "Cho phép: tiếp nhận yêu cầu; lập, ghi sổ, hủy phiếu nhập / xuất; từ chối yêu cầu có lý do; điều chỉnh phiếu xuất; chuyển kho: bấm là kho đi bị trừ, kho nhận được cộng ngay, không có bước kho nhận xác nhận, chuyển nhầm thì chuyển ngược; sửa vị trí lô. Lưu ý: đây là việc của thủ kho; người kho nên để phạm vi “Tất cả” để thấy mọi yêu cầu gửi tới. Người có ô này chuyển được hàng giữa mọi kho mình thấy. Bật, tắt cùng ô Xuất kho ngay khi bán ở Đơn hàng bán.",
+        phanHe: "dieu_chuyen_hai_buoc",
+        hint: "Cho phép: tiếp nhận yêu cầu; lập, ghi sổ, hủy phiếu nhập / xuất; từ chối yêu cầu có lý do; điều chỉnh phiếu xuất; chuyển kho: bấm Chuyển là kho đi bị trừ, hàng nằm ở “Đang chuyển” tới khi kho nhận đếm và nhập; sửa vị trí lô. Lưu ý: đây là việc của thủ kho; người kho nên để phạm vi “Tất cả” để thấy mọi yêu cầu gửi tới. Kho đã khai người quản lý thì chỉ người đó lập, ghi sổ và nhận hàng ở kho đó. Bật, tắt cùng ô Xuất kho ngay khi bán ở Đơn hàng thương mại.",
       },
     },
     xemGiaKho(
