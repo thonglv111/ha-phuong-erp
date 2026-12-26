@@ -59,3 +59,25 @@ describe("Ngăn đơn bán", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe("Ngăn đơn thương mại ghi người nhận", () => {
+  const tm = (them: object) => ({ ...(don as object), order_no: "TM009", source_type: "thuong_mai", ...them }) as never;
+  const ve = (d: never) => render(
+    <OrderDrawer order={d} canUpdate canRecordDeposit onClose={() => {}} onSaved={() => {}} xuong={() => {}} />,
+  );
+  const nguoi = { delivery_contact_name: "Chị Ngọc", delivery_contact_phone: "0908 123 456", delivery_address: "5 Nguyễn Huệ" };
+
+  it.each(["draft", "ordered"])("đơn %s hiện người nhận, điện thoại, địa chỉ giao mỗi thứ một dòng", (status) => {
+    ve(tm({ status, ...nguoi }));
+    expect(screen.getByText("Người nhận").nextSibling?.textContent).toBe("Chị Ngọc");
+    expect(screen.getByText("Điện thoại").nextSibling?.textContent).toBe("0908 123 456");
+    expect(screen.getByText("Địa chỉ giao").nextSibling?.textContent).toBe("5 Nguyễn Huệ");
+  });
+
+  it("đơn chưa ghi ai thì không có dòng nào", () => {
+    ve(tm({ status: "ordered" }));
+    expect(screen.queryByText("Người nhận")).not.toBeInTheDocument();
+    expect(screen.queryByText("Địa chỉ giao")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Giao tới" })).not.toBeInTheDocument();
+  });
+});
