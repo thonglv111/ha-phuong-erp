@@ -331,7 +331,7 @@ class NhanVeMoiViecOut(BaseModel):
     lenh: list[ThongTinLenhOut] = []
     sl_dat: float
     don_vi: str | None = None
-    don_gia: float = 0
+    don_gia: float | None = None
     da_giao: float = 0
     don_vi_giao: str | None = None
     giao_quy_doi: float = 0

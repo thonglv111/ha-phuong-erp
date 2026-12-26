@@ -190,7 +190,8 @@ export interface TgcNhanVeViec {
   lenh: TgcLenh[];
   sl_dat: number;
   don_vi: string | null;
-  don_gia: number;
+  /** null với người không có ô Xem Thuê gia công (tổ bước sau nhận hàng). */
+  don_gia: number | null;
   da_giao: number;
   don_vi_giao: string | null;
   giao_quy_doi: number;
