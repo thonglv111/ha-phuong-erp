@@ -6,7 +6,7 @@
 // Khuôn lưới `lds` (08/10/2026): cột do màn cha giữ (`useCotBang`), mỗi màn một khoá nhớ.
 import { useEffect, useRef } from "react";
 import type { MuaChoLenh, YeuCauMonRow } from "../../../api/client";
-import { CuonLuoi, rongLuoi, soCotGhim, soVN } from "../../../components/LuoiDs";
+import { CuonLuoi, rongLuoi, soCotGhim, soVN, OXuong } from "../../../components/LuoiDs";
 import { PhanTrangDayDu } from "../../../components/PhanTrangDayDu";
 import { fmtDateTime } from "../../../utils/format";
 import { tenDonVi } from "../../tenDonVi";
@@ -193,10 +193,10 @@ export function BangMonYeuCau({
                           );
                         case "vat_tu":
                           return (
-                            <td key={c.key} className="lds-xuong" title={r.note ? `${r.item_name}\n${r.note}` : r.item_name}>
+                            <OXuong key={c.key} title={r.note ? `${r.item_name}\n${r.note}` : r.item_name}>
                               {r.item_name}
                               {r.note && <span className="lds-mu" style={{ marginLeft: 8 }}>{r.note}</span>}
-                            </td>
+                            </OXuong>
                           );
                         case "yc":
                           return (
@@ -212,9 +212,9 @@ export function BangMonYeuCau({
                           );
                         case "nv":
                           return (
-                            <td key={c.key} className="lds-xuong" title={r.requesting_department_name ?? undefined}>
+                            <OXuong key={c.key} title={[r.requested_by_name, r.requesting_department_name].filter(Boolean).join("\n") || undefined}>
                               {r.requested_by_name || <span className="lds-mu3">Không rõ</span>}
-                            </td>
+                            </OXuong>
                           );
                         case "can":
                           return (

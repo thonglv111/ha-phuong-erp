@@ -1800,12 +1800,6 @@
 .dhb__coc-tab button + button { border-left: 1px solid var(--rule-soft, #e2e8f0); }
 .dhb__coc-tab button.is-on { background: var(--charcoal, #1e293b); color: #fff; }
 
-/* Cột Hàng của danh sách: tên dài cắt ba chấm, nhãn số mặt hàng còn lại luôn hiện trọn. */
-.dhb-hang { display: flex; align-items: center; min-width: 0; }
-.dhb-hang__ten { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.lds-g td.lds-xuong .dhb-hang__ten { white-space: normal; overflow: visible; }
-.dhb-hang > .lds-tag { flex: none; }
-
 /* Lưới đơn: đệm ngang hẹp hơn để đủ chỗ cho ngày và tiền; ô hai dòng giữ nguyên độ cao hàng. */
 .dhb-container .lds-g thead tr th, .dhb-container .lds-g tbody tr td { padding-left: 8px; padding-right: 8px; }
 .dhb-hai { display: inline-flex; flex-direction: column; vertical-align: middle; line-height: 1.1; }

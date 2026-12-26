@@ -15,6 +15,7 @@ import { PhanTrangDayDu } from "../components/PhanTrangDayDu";
 import {
   CuonLuoi,
   ChipTT, ChonCot, LocNhanhTrangThai, OTim, rongLuoi, TieuDeSapXep, ngayVN, soVN, tenKhachGon, useCauHinhLuoi, type CotLuoi, type MauTT,
+  OXuong,
 } from "../components/LuoiDs";
 import { useAuth } from "../auth/useAuth";
 import { tenManDon } from "../components/Sidebar";
@@ -500,18 +501,18 @@ export function DonHangBanPage({ navigate, openOrderId, navSeq, eventTick, loai,
 // --- Lưới danh sách (phương án A, 07/10/2026) --------------------------------------------------
 // Thứ tự: Mã, Ngày tạo, Khách, Hàng, PO khách, Giá trị, Trạng thái, rồi các khâu theo luồng (Hẹn giao,
 // Cọc, Sản xuất, Giao khách), cuối là Phụ trách.
-// Độ rộng mặc định: ngày, tiền, cọc, trạng thái hiện trọn, chỉ tên khách và tên hàng được cắt ba chấm
-// (rê chuột xem đủ). Bản Sao Việt Nhật vừa khung ở màn 1440; bản Hà Phương thêm Cách giao + Người giao
-// nên cuộn ngang. Hẹn giao và Cọc xếp chữ phụ xuống dòng dưới để không phải nới cột.
+// Độ rộng mặc định: ngày, tiền, cọc, trạng thái hiện trọn. Tên khách và tên hàng rộng 180px, tối đa hai
+// dòng rồi mới cắt ba chấm (rê chuột xem đủ); thiếu chỗ thì lưới cuộn ngang. Hẹn giao và Cọc xếp chữ
+// phụ xuống dòng dưới để không phải nới cột.
 const COT_DH: (CotLuoi & { w?: number; n?: boolean; sx?: string })[] = [
   { key: "ma", label: "Mã đơn", coDinh: true, w: 108, sx: "order_no" },
-  { key: "ngay", label: "Ngày tạo", w: 100, sx: "created_at" },
-  { key: "khach", label: "Khách hàng", w: 100 },
-  { key: "hang", label: "Hàng", w: 150 },
+  { key: "ngay", label: "Ngày tạo", w: 104, sx: "created_at" },
+  { key: "khach", label: "Khách hàng", w: 180 },
+  { key: "hang", label: "Hàng", w: 180 },
   // Chỉ bản cài bật `loc_theo_lien_he` (In Hà Phương), ẩn sẵn — bật ở nút Cột.
   { key: "lien_he", label: "Người liên hệ", w: 130 },
-  { key: "po", label: "PO khách", w: 108 },
-  { key: "gia", label: "Giá trị", w: 120, n: true },
+  { key: "po", label: "PO khách", w: 118 },
+  { key: "gia", label: "Giá trị", w: 110, n: true },
   { key: "tt", label: "Trạng thái", w: 96, sx: "status" },
   { key: "hen", label: "Hẹn giao", w: 100, sx: "delivery_committed_date" },
   { key: "coc", label: "Cọc", w: 110 },
@@ -522,9 +523,9 @@ const COT_DH: (CotLuoi & { w?: number; n?: boolean; sx?: string })[] = [
   { key: "nv", label: "Phụ trách", w: 80 },
 ];
 
-/** Độ rộng riêng của danh sách Đơn hàng thương mại, vừa khung ở màn 1440 (≈1145px). */
+/** Độ rộng riêng của danh sách Đơn hàng thương mại; tên khách và hàng giữ 180px, thiếu chỗ thì cuộn ngang. */
 const W_TM: Record<string, number> = {
-  ma: 75, ngay: 105, khach: 133, hang: 133, gia: 124, tt: 95, coc: 150, cach_giao: 135, nguoi_giao: 105, nv: 85,
+  ma: 75, ngay: 105, khach: 180, hang: 180, gia: 124, tt: 95, coc: 150, cach_giao: 135, nguoi_giao: 105, nv: 85,
 };
 
 // Chấm màu hàng lọc nhanh = sắc chip trạng thái trên dòng.
@@ -574,27 +575,25 @@ function ODon({ cot, o, mocNgay, cg }: { cot: string; o: OrderRow; mocNgay: "tao
     case "ngay":
       return <td>{ngayVN(mocNgay === "chot" ? o.ordered_at : o.created_at)}</td>;
     case "khach":
-      return o.customer_name ? <td className="lds-xuong" title={o.customer_name}>{tenKhachGon(o.customer_name)}</td> : <td>{mu}</td>;
+      return o.customer_name ? <OXuong title={o.customer_name}>{tenKhachGon(o.customer_name)}</OXuong> : <td>{mu}</td>;
     case "hang":
       return (
-        <td className="lds-xuong" title={o.first_line_desc ?? undefined}>
-          {o.line_count > 1 ? (
-            <span className="dhb-hang">
-              <span className="dhb-hang__ten">{o.first_line_desc ?? mu}</span>
-              <span className="lds-tag">+{o.line_count - 1}</span>
-            </span>
-          ) : o.first_line_desc ?? mu}
-        </td>
+        <OXuong
+          title={o.first_line_desc ?? undefined}
+          kem={o.line_count > 1 ? <span className="lds-tag">+{o.line_count - 1}</span> : null}
+        >
+          {o.first_line_desc ?? mu}
+        </OXuong>
       );
     case "lien_he":
       return o.lien_he_ten || o.lien_he_sdt ? (
         <td className="lds-xuong" title={[o.lien_he_ten, o.lien_he_sdt].filter(Boolean).join(" - ")}>
-          {o.lien_he_ten ?? mu}
+          <span className={o.lien_he_sdt ? "lds-1d" : "lds-2d"}>{o.lien_he_ten ?? mu}</span>
           {o.lien_he_sdt ? <span className="lds-u2">{o.lien_he_sdt}</span> : null}
         </td>
       ) : <td>{mu}</td>;
     case "po":
-      return <td className="dhb-po lds-xuong" title={o.customer_po_no ?? undefined}>{o.customer_po_no ?? mu}</td>;
+      return <OXuong className="dhb-po" title={o.customer_po_no ?? undefined}>{o.customer_po_no ?? mu}</OXuong>;
     case "gia":
       return <td className="n">{soVN(o.total_with_vat)}</td>;
     case "tt": {
@@ -657,10 +656,10 @@ function ODon({ cot, o, mocNgay, cg }: { cot: string; o: OrderRow; mocNgay: "tao
     case "nguoi_giao": {
       // Nhân viên giao (giao nội bộ) hoặc đơn vị vận chuyển (thuê ngoài) của lần xuất gần nhất.
       const phu = cg ? nhanCachGiao(cg).phu : null;
-      return phu ? <td className="lds-xuong" title={phu}>{phu}</td> : <td>{mu}</td>;
+      return phu ? <OXuong title={phu}>{phu}</OXuong> : <td>{mu}</td>;
     }
     case "nv":
-      return <td className="lds-xuong" title={o.sale_name ?? undefined}>{o.sale_name ? tenGoi(o.sale_name) : mu}</td>;
+      return <OXuong title={o.sale_name ?? undefined}>{o.sale_name ? tenGoi(o.sale_name) : mu}</OXuong>;
     default:
       return <td />;
   }

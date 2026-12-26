@@ -41,6 +41,7 @@ import {
   useCauHinhLuoi,
   type CotLuoi,
   type MauTT,
+  OXuong,
 } from "../components/LuoiDs";
 import { LocNguoiPhuTrach } from "../components/LocNguoiPhuTrach";
 import { PhanTrangDayDu } from "../components/PhanTrangDayDu";
@@ -591,17 +592,19 @@ function OBaoGia({
       return <td>{ngayVN(mocNgay === "gui" ? r.sent_at ?? null : r.created_at ?? null)}</td>;
     case "khach":
       return r.customer_name ? (
-        <td className="lds-xuong" title={r.customer_name}>{tenKhachGon(r.customer_name)}</td>
+        <OXuong title={r.customer_name}>{tenKhachGon(r.customer_name)}</OXuong>
       ) : (
         <td className="lds-mu3">{r.customer_id != null ? `KH #${r.customer_id}` : "Chưa chọn khách"}</td>
       );
     case "sp": {
       const ten = r.san_pham ?? r.product_summary ?? null;
       return (
-        <td className="lds-xuong" title={r.product_summary ?? undefined}>
+        <OXuong
+          title={r.product_summary ?? ten ?? undefined}
+          kem={(r.so_sp_khac ?? 0) > 0 ? <span className="lds-tag">+{r.so_sp_khac}</span> : null}
+        >
           {ten ?? <span className="lds-mu3">—</span>}
-          {(r.so_sp_khac ?? 0) > 0 ? <span className="lds-tag">+{r.so_sp_khac}</span> : null}
-        </td>
+        </OXuong>
       );
     }
     case "gia":
@@ -649,7 +652,7 @@ function OBaoGia({
         </td>
       );
     case "nguoi":
-      return <td className="lds-xuong">{r.salesperson_name ?? <span className="lds-mu3">—</span>}</td>;
+      return <OXuong title={r.salesperson_name ?? undefined}>{r.salesperson_name ?? <span className="lds-mu3">—</span>}</OXuong>;
     default:
       return <td />;
   }
@@ -677,11 +680,11 @@ function ODuyetGon({ duyet }: { duyet: QuotationRow["duyet"] }) {
     .filter(Boolean)
     .join("\n");
   return (
-    <td title={chuThich} className={`lds-xuong${duyet.trang_thai === "tu_choi" ? " lds-do" : duyet.trang_thai === "cho" ? " lds-vang" : ""}`}>
+    <OXuong title={chuThich} className={duyet.trang_thai === "tu_choi" ? "lds-do" : duyet.trang_thai === "cho" ? "lds-vang" : undefined}>
       {duyet.trang_thai === "cho" ? "Chờ " : ""}
       {dau ?? "chưa có người duyệt"}
       {con.length > 0 ? <span className="lds-u">và {con.length} người</span> : null}
-    </td>
+    </OXuong>
   );
 }
 
