@@ -156,7 +156,7 @@ def bo_o_khong_duoc_ghi(fields: dict, can_edit_salary: bool) -> dict:
         return fields
     mo = tat(LUONG)
     return {k: v for k, v in fields.items()
-            if k not in SENSITIVE_FIELDS or (mo and k in O_TAI_KHOAN and v not in (None, ""))}
+            if k not in SENSITIVE_FIELDS or (mo and k in O_TAI_KHOAN and str(v or "").strip())}
 
 
 class EmployeeError(Exception):

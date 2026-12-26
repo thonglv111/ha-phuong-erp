@@ -10,12 +10,14 @@ from ....models.profile_request import REQ_CANCELLED, ProfileUpdateRequest
 from ....realtime import hub
 from ....repositories import don_nhan_su_repo as repo
 from ....repositories.audit_repo import AuditLogRepository
+from ....repositories.duyet_repo import DuyetRepository
 from ....repositories.employee_repo import EmployeeRepository
 from ....repositories.nap_truoc import nho
 from ....repositories.rbac_repo import DepartmentRepository, RoleRepository
 from ....repositories.user_repo import UserRepository
 from ...rbac_service import AuthorizationService
 from ...thong_bao_man import sau_commit
+from ..may import THANH_VIEN
 from .. import dang_ky
 from ..dang_ky import LoiDuyet, TruongDuyet
 from ._don_nhan_su import TRANG_THAI_DON, LoaiDonNhanSu, sach
@@ -65,21 +67,28 @@ class CapNhatHoSo(LoaiDonNhanSu):
         return {o.id: {"doi_so_tai_khoan": "bank_account" in (o.changes or {}),
                        "doi_nguoi_phu_thuoc": "dependents_count" in (o.changes or {})} for o in objs}
 
-    def _cac_dong(self, db, obj, *, che: bool) -> list[tuple[str, str]]:
-        from ...employee_service import SENSITIVE_FIELDS
+    def thay_so_moi(self, db, obj, user) -> bool:
+        """Phân hệ lương tắt thì không ai có ô Xem lương: người ĐANG giữ việc duyệt của đúng đề nghị này được
+        thấy số tài khoản MỚI để đối chiếu. Số đang có vẫn che."""
+        if user is None or obj.status != "pending" or not tat(LUONG):
+            return False
+        return DuyetRepository(db).dang_giu_viec_cua(self.khoa, obj.id, user.id, THANH_VIEN)
+
+    def _cac_dong(self, db, obj, *, che: bool, so_moi: bool = False) -> list[tuple[str, str]]:
+        from ...employee_service import O_TAI_KHOAN, SENSITIVE_FIELDS
 
         nv = EmployeeRepository(db).get_by_id(obj.employee_id)
 
-        def chu(o: str, v) -> str:
+        def chu(o: str, v, *, moi: bool = False) -> str:
             if v in (None, ""):
                 return "Trống"
-            if che and o in SENSITIVE_FIELDS:
+            if che and o in SENSITIVE_FIELDS and not (moi and so_moi and o in O_TAI_KHOAN):
                 return CHE
             return _ngay(v) if o in O_NGAY else str(v)
 
         # Đã quyết thì chỉ ghi giá trị đề nghị: duyệt xong hồ sơ đã mang giá trị mới, đọc "cũ" ra hai vế trùng nhau.
         cho = obj.status == "pending"
-        ra = [(NHAN.get(o, o), f"{chu(o, getattr(nv, o, None))} thành {chu(o, v)}" if cho else chu(o, v))
+        ra = [(NHAN.get(o, o), f"{chu(o, getattr(nv, o, None))} thành {chu(o, v, moi=True)}" if cho else chu(o, v))
               for o, v in (obj.changes or {}).items()]
         return [*ra, ("Lý do", obj.reason or "")]
 
@@ -91,9 +100,13 @@ class CapNhatHoSo(LoaiDonNhanSu):
 
         xem = user is not None and AuthorizationService(RoleRepository(db)).can(user, "nhan_su", "view_salary")
         bg = self.doc(db, obj)
-        facts = [{"label": a, "value": b} for a, b in self._cac_dong(db, obj, che=not xem) if b]
+        so_moi = not xem and self.thay_so_moi(db, obj, user)
+        facts = [{"label": a, "value": b} for a, b in self._cac_dong(db, obj, che=not xem, so_moi=so_moi) if b]
         if not xem and set(obj.changes or {}) & set(SENSITIVE_FIELDS):
-            facts.append({"label": "Số đang che", "value": "Bạn chưa có ô Xem lương ở Hồ sơ nhân sự."})
+            # Bản tắt lương không có ô Xem lương để mà xin.
+            ly_do = ("Số đang có được che." if tat(LUONG)
+                     else "Bạn chưa có ô Xem lương ở Hồ sơ nhân sự.")
+            facts.append({"label": "Số đang che", "value": ly_do})
         nv = EmployeeRepository(db).get_by_id(obj.employee_id)
         cua_minh = user is not None and nv is not None and nv.user_id == user.id
         return {"title": self.ten, "number": bg.so, "party": bg.doi_tac, "amount": None,
