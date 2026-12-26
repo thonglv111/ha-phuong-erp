@@ -35,10 +35,11 @@ def hang_cho_chi(db) -> list[dict]:
         if con <= 0 or (o is not None and o.status == "cancelled"):
             continue
         n = dvvc.get(pt.don_vi_vc_id)
-        don = don_cua_phieu.get(p.id, []) if p is not None else [o.order_no]
+        don = don_cua_phieu.get(p.id, []) if p is not None else [(o.id, o.order_no)]
         ra.append({
             "phuong_thuc_giao_hp_id": pt.id, "order_id": None if o is None else o.id,
-            "order_no": None if o is None else o.order_no, "don": don,
+            "order_no": None if o is None else o.order_no,
+            "don": [so for _, so in don], "don_ids": [i for i, _ in don],
             "phieu_giao_hang_id": None if p is None else p.id, "phieu_ma": None if p is None else p.ma,
             "customer_name": khach.get((o or p).customer_id),
             "ma_lan_xuat": pt.ma_lan_xuat if p is None else p.ma,

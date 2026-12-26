@@ -229,17 +229,18 @@ class GiaoHangHpRepository:
                    PhieuGiaoHang.id.in_(con_song))).all()]
         return sorted(theo_don + theo_phieu, key=lambda h: h[0].id)
 
-    def so_don_cua_phieu(self, phieu_ids: Iterable[int]) -> dict[int, list[str]]:
+    def so_don_cua_phieu(self, phieu_ids: Iterable[int]) -> dict[int, list[tuple[int, str]]]:
+        """`{phiếu: [(id đơn, số đơn)]}` theo thứ tự dòng trên phiếu."""
         ids = sorted({int(i) for i in phieu_ids})
-        ra: dict[int, list[str]] = {}
+        ra: dict[int, list[tuple[int, str]]] = {}
         if ids:
-            for pid, so in self.db.execute(
-                    select(PhieuGiaoHangDong.phieu_id, Order.order_no)
+            for pid, oid, so in self.db.execute(
+                    select(PhieuGiaoHangDong.phieu_id, Order.id, Order.order_no)
                     .join(Order, Order.id == PhieuGiaoHangDong.order_id)
                     .where(PhieuGiaoHangDong.phieu_id.in_(ids))
                     .order_by(PhieuGiaoHangDong.phieu_id, PhieuGiaoHangDong.thu_tu)).all():
-                if so not in ra.setdefault(pid, []):
-                    ra[pid].append(so)
+                if (oid, so) not in ra.setdefault(pid, []):
+                    ra[pid].append((oid, so))
         return ra
 
     def yeu_cau_giao_theo_yc_kho(self, ids: Iterable[int | None]) -> dict[int, int]:

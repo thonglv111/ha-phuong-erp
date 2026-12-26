@@ -102,8 +102,9 @@ def du_lieu_in_phieu_xuat(db: Session, order, yeu_cau_id: int) -> dict:
         # Người ký nhận ở dòng "Người mua": người nhận thực tế, chưa giao thì người nhận ghi trên yêu cầu.
         "nguoi_mua": (getattr(t, "nguoi_nhan_thuc_te", None) or getattr(req, "nguoi_nhan", None)),
         "khach_ma_so_thue": getattr(kh, "tax_code", None),
-        "khach_dia_chi": getattr(kh, "address", None),
-        "khach_dien_thoai": getattr(kh, "phone", None),
+        # Khách chưa khai thì lấy của chứng từ giao, để bản in không trống.
+        "khach_dia_chi": getattr(kh, "address", None) or req.dia_chi or None,
+        "khach_dien_thoai": getattr(kh, "phone", None) or req.sdt_nguoi_nhan,
         "tai_xe": getattr(tx, "full_name", None),
         "phu_xe": getattr(phu, "full_name", None),
         "xe": getattr(xe, "ma", None),

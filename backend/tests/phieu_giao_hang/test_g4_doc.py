@@ -313,3 +313,31 @@ def test_in_phieu_mot_don_ra_cung_so_voi_in_o_don_ban(client, h):
     assert (dong["so_luong"], dong["so_xuat"], dong["ma_hang"]) == (tx["so_luong"], tx["so_xuat"], tx["ma_hang"])
     # Ruột và bìa in một dòng, tên và đơn vị như mẫu đang in (theo nhãn gộp), tiền của cả cụm.
     assert (dong["ten"], dong["dvt"], dong["thanh_tien"]) == ("Cuon sach", "cuon", 40_000)
+
+
+def test_ban_in_lay_dien_thoai_dia_chi_cua_phieu_khi_khach_chua_khai(client, h):
+    from app.db import SessionLocal
+    from app.models.customer import Customer
+    from app.models.delivery import DeliveryRequest
+    from app.models.phieu_giao_hang import PhieuGiaoHang
+
+    kh = _khach()
+    o, (la,) = _don(kh)
+    p = _gui(client, h, kh, (o, la, 5))
+    _xuat(client, h, p, (o, 5))
+    with SessionLocal() as db:
+        for chung_tu in (db.get(PhieuGiaoHang, p["id"]), db.get(DeliveryRequest, _yc_giao(p, o))):
+            chung_tu.dia_chi, chung_tu.sdt_nguoi_nhan = "12 Le Loi", "0901234567"
+        db.commit()
+
+    def hai_duong() -> list:
+        cu = client.get(f"/api/orders/{o}/yeu-cau-giao/{_yc_giao(p, o)}/phieu-xuat", headers=h).json()
+        moi = client.get(f"{GOC}/{p['id']}/du-lieu-in", headers=h).json()
+        return [(x["khach_dia_chi"], x["khach_dien_thoai"]) for x in (moi, cu)]
+
+    assert hai_duong() == [("12 Le Loi", "0901234567")] * 2
+    with SessionLocal() as db:
+        khach = db.get(Customer, kh)
+        khach.address, khach.phone = "Lo C7", "02873000000"
+        db.commit()
+    assert hai_duong() == [("Lo C7", "02873000000")] * 2

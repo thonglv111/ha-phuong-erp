@@ -119,6 +119,22 @@ describe("NganLapPhieu", () => {
     expect(goi.xacNhan).toHaveBeenLastCalledWith("token-test", 9, 1);
   });
 
+  it("bị từ chối vì người khác vừa lấy mất tồn thì nạp lại tồn, nút Xác nhận khóa", async () => {
+    goi.xacNhan.mockImplementationOnce(async () => {
+      goi.hangCuaDon.mockImplementation(async (_t: string, ids: number[]) =>
+        ids.map((i) => ({ ...hang(i, i === 1 ? 50 : 40), ton_kha_dung: 3 })));
+      throw new ApiError("Kho chỉ còn 3.", 400);
+    });
+    mo();
+    await layHaiDon();
+    await userEvent.click(screen.getByRole("button", { name: "Giao 65, còn 25 giao sau" }));
+    await userEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
+    expect(await screen.findByRole("button", { name: "Giao 3, còn 62 giao sau" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xác nhận" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Số lượng Hộp chung của DH-1" })).toHaveValue("50");
+    expect(screen.getByRole("alert")).toHaveTextContent("Kho chỉ còn 3.");
+  });
+
   it("đã gõ thì Bỏ thay đổi hỏi lại", async () => {
     mo();
     await userEvent.type(screen.getByRole("textbox", { name: "Biển số xe" }), "61C");

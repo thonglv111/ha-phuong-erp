@@ -129,7 +129,12 @@ def test_thieu_ton_thi_khong_de_lai_de_nghi_treo(client, h):
     _nhap(client, h, kho, hid, dv, 1, 6000)
     truoc = _dem_de_nghi()
     r = _ban_nhanh(client, h, _khach("TM"), hid, dv, kho, qty=3, ghi_so=False)
-    assert r.status_code == 409 and "chỉ còn" in r.json()["detail"], r.text
+    assert r.status_code == 409, r.text
+    ct = r.json()["detail"]
+    # Giao diện nhận ra "đơn đã tạo" bằng loại, không đọc câu chữ.
+    don = client.get(f"/api/orders/{ct['order_id']}", headers=h).json()
+    assert ct["loai"] == "don_da_luu" and don["order_no"] == ct["ma_don"] and don["status"] == "ordered"
+    assert "chỉ còn" in ct["message"] and ct["ma_don"] in ct["message"]
     with SessionLocal() as db:
         assert db.query(PhieuGiaoHang).count() == 0
     assert _dem_de_nghi() == truoc

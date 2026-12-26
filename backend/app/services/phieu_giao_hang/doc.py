@@ -319,7 +319,9 @@ class PhieuGiaoHangDocService:
             "so_phieu": [v.ma for v in phieu_kho], "ngay": phieu_kho[-1].ngay,
             "nguoi_lap": getattr(lap, "name", None), "nguoi_mua": nhan_thuc or p.nguoi_nhan,
             "khach_ten": getattr(kh, "name", None), "khach_ma_so_thue": getattr(kh, "tax_code", None),
-            "khach_dia_chi": getattr(kh, "address", None), "khach_dien_thoai": getattr(kh, "phone", None),
+            # Khách chưa khai thì lấy của phiếu, cùng cách với bản in ở đơn bán.
+            "khach_dia_chi": getattr(kh, "address", None) or p.dia_chi or None,
+            "khach_dien_thoai": getattr(kh, "phone", None) or p.sdt_nguoi_nhan,
             "orders": [{"id": i, "no": o.order_no, "po": o.customer_po_no,
                         "sale_name": sale.get(o.sale_user_id)} for i, o in don.items()],
             "dong": dong,

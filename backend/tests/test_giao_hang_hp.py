@@ -196,6 +196,9 @@ def test_cuoc_mot_lan_cho_ca_phieu_nhieu_don(client, hp):
     r = client.post(f"{GOC}/{p['id']}/xac-nhan", headers=h, json={"ban": p["ban_sua"]})
     assert r.status_code == 200, r.text
     cho = client.get("/api/giao-hang-hp/cuoc-cho-chi", headers=h).json()["items"]
+    # Mỗi số đơn đi kèm id để Kế toán bấm mở.
+    for c in cho:
+        assert [client.get(f"/api/orders/{i}", headers=h).json()["order_no"] for i in c["don_ids"]] == c["don"]
     assert [(c["phieu_ma"], c["don"], c["con"], c["order_id"]) for c in cho] == [
         (p["ma"], ["DH-GH-HPG1", "DH-GH-HPG2"], 70000, None)]
     for oid in (a, b):

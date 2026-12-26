@@ -119,6 +119,7 @@ class CuocChoChiRow(BaseModel):
     order_id: int | None = None
     order_no: str | None = None
     don: list[str] = []
+    don_ids: list[int] = []
     phieu_giao_hang_id: int | None = None
     phieu_ma: str | None = None
     customer_name: str | None = None

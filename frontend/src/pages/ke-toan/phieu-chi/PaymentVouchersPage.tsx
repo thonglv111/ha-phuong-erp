@@ -389,7 +389,9 @@ export function PaymentVouchersPage({
         <HangChoCkKe key={lanCk} rows={ck} loi={ckLoi} onLap={coLap ? setLapCk : undefined} onMoDon={moDon} luoi={luoiCk} />
       ) : the === "cuoc" ? (
         <HangChoCuocGiao key={lanCuoc} rows={cuoc} loi={cuocLoi} onLap={coLap ? setLapCuoc : undefined}
-          onMoDon={moDon} luoi={luoiCuoc} />
+          onMoDon={moDon} luoi={luoiCuoc}
+          onMoPhieu={can("phieu_giao_hang", "read")
+            ? (id) => navigate("phieu-giao-hang", { openPhieuGiaoId: id }) : undefined} />
       ) : the === "mh" ? (
         <HangChoMuaHang
           key={lanGop}
