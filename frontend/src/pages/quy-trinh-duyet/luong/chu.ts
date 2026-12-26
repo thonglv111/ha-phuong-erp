@@ -242,7 +242,7 @@ export function taoMoTa(
     },
     re: (node) => ({
       title: node.kind === "parallel" ? "Song song"
-        : node.rule.kind === "ranges" && node.rule.field ? `Xét ${tenTruong(truong, node.rule.field)}`
+        : node.rule.kind === "ranges" && node.rule.field ? `Xét ${tenTruong(truong, node.rule.field).toLocaleLowerCase("vi")}`
           : "Theo điều kiện",
       sub: `${node.branches.length} nhánh`,
     }),
