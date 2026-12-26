@@ -714,7 +714,7 @@ Hai bản, vai mẫu của máy cài mới, dữ liệu mẫu trên máy thử S
 
 ### Đối chiếu hai chiều
 
-`tests/test_o_quyen_hai_chieu.py` quét cả `require_*`, `authz.can(...)` trong thân hàm, `can(...)` ở giao diện và thanh bên. Một ô lệch được giữ: `phieu_thu:manage_status` (nút Đã thu cho phiếu cũ còn chờ, đã quyết không bày lại). Không có ô bày ra mà không đâu hỏi, ngoài các ô đã khóa xám.
+`tests/test_o_quyen_hai_chieu.py` quét cả `require_*`, `authz.can(...)` trong thân hàm, `can(...)` ở giao diện và thanh bên. Một ô lệch được giữ: `phieu_thu:manage_status` (nút Đã thu cho phiếu cũ còn chờ, điều phối chốt 26/12 không bày lại). Không có ô bày ra mà không đâu hỏi, ngoài các ô đã khóa xám.
 
 ### Đường đẩy sự kiện, tệp đính kèm, xuất hàng, phiếu giao
 
