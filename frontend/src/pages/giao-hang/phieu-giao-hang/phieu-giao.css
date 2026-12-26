@@ -77,7 +77,7 @@
 .pgh-c-tien { width: 104px; }
 .pgh-c-don { width: 130px; }
 .pgh-c-ngay { width: 100px; }
-.pgh-c-luc { width: 140px; }
+.pgh-c-luc { width: 164px; }
 .pgh-phu { display: block; font-size: 12px; color: var(--ash); overflow-wrap: anywhere; }
 .pgh-ct td .pgh-phu, .pgh-mon .pgh-phu { white-space: normal; }
 .pgh-ct td .pgh-phu--mot, .pgh-mon .pgh-phu--mot { white-space: nowrap; }
