@@ -22323,3 +22323,31 @@ def _migrate_luong_duyet_tam_ung_ho_so(db: Session) -> None:
 
 
 MIGRATIONS.append(("0547_luong_duyet_tam_ung_ho_so", _migrate_luong_duyet_tam_ung_ho_so))
+
+
+def _migrate_o_huy_don_mua(db: Session) -> None:
+    """Gỡ dòng quyền "Đơn mua hàng" của Kế toán: vai nào đang huỷ được đơn mua đã gửi (`ke_toan.can_approve`)
+    được ô "Hủy đơn đã duyệt" (`thu_mua.can_cancel`). KHÔNG chép ô Xem; vai chưa có dòng thu_mua thì tạo
+    dòng trắng chỉ bật ô huỷ, cùng phạm vi. Cột cũ giữ nguyên cho `luong_ban_dau`.
+
+    `thu_mua.can_cancel` từng là ô "Hủy PMH" không ai đọc, giá trị cũ còn nằm trong DB (seed, lần lưu
+    ma trận trước 12/08). Dùng lại cột thì phải xoá giá trị cũ, không thì các vai đó tự có quyền mới."""
+    if "role_permissions" not in set(inspect(db.get_bind()).get_table_names()):
+        return
+    nguon = "SELECT role_id FROM role_permissions WHERE module_key = 'ke_toan' AND can_approve"
+    db.execute(text(
+        "UPDATE role_permissions SET can_cancel = FALSE WHERE module_key = 'thu_mua' AND can_cancel"
+        f" AND role_id NOT IN ({nguon})"))
+    db.execute(text(
+        "UPDATE role_permissions SET can_cancel = TRUE WHERE module_key = 'thu_mua' AND NOT can_cancel"
+        f" AND role_id IN ({nguon})"))
+    db.execute(text(
+        "INSERT INTO role_permissions (role_id, module_key, can_read, can_create, can_update, can_delete,"
+        " can_cancel, scope)"
+        " SELECT role_id, 'thu_mua', FALSE, FALSE, FALSE, FALSE, TRUE, scope FROM role_permissions"
+        " WHERE module_key = 'ke_toan' AND can_approve AND role_id NOT IN ("
+        "SELECT role_id FROM role_permissions WHERE module_key = 'thu_mua')"))
+    db.commit()
+
+
+MIGRATIONS.append(("0548_o_huy_don_mua", _migrate_o_huy_don_mua))

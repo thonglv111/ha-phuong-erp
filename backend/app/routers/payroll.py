@@ -759,10 +759,20 @@ def list_advances(svc: Service, employees: Employees, departments: Departments, 
                           if a.status in ("approved", "paid")))
 
 
+def _chan_lap_ho(authz: AuthorizationService, user: User, employees, ids: list[int]) -> None:
+    """Lập tạm ứng đứng tên người khác đòi ô "Quản lý tạm ứng"; tự xin cho mình thì ô Thao tác là đủ."""
+    if authz.can(user, MODULE, "approve"):
+        return
+    minh = employees.get_by_user_id(user.id)
+    if minh is None or any(i != minh.id for i in ids):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Lập tạm ứng hộ người khác cần ô Quản lý tạm ứng.")
+
+
 @router.post("/advances", response_model=AdvanceOut, status_code=status.HTTP_201_CREATED)
 def create_advance(body: AdvanceIn, svc: Service, employees: Employees, departments: Departments,
                    authz: Authz,
                    user: Annotated[User, Depends(require_permission(MODULE, "create"))]) -> AdvanceOut:
+    _chan_lap_ho(authz, user, employees, [body.employee_id])
     try:
         a = svc.create_advance(employee_id=body.employee_id, actor=user, period_year=body.period_year,
                                scope=_emp_scope_for(authz, user),
@@ -785,6 +795,8 @@ def ung_vien_tam_ung(svc: Service, authz: Authz, departments: Departments,
                      advance_date: date = Query(...),
                      kind: str = Query(default="tam_ung", pattern="^(tam_ung|luong_dot_1)$"),
                      ) -> UngVienTamUngListOut:
+    if not authz.can(user, MODULE, "approve"):  # danh sách này chỉ để lập hộ
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Lập tạm ứng hộ người khác cần ô Quản lý tạm ứng.")
     try:
         out = UngVienTamUngListOut(**svc.ung_vien_tam_ung(
             period_year=year, period_month=month, advance_date=advance_date, kind=kind,
@@ -802,6 +814,7 @@ def create_advances_bulk(body: AdvanceBulkIn, svc: Service, employees: Employees
                          departments: Departments, authz: Authz,
                          user: Annotated[User, Depends(require_permission(MODULE, "create"))]
                          ) -> AdvancesOut:
+    _chan_lap_ho(authz, user, employees, [i.employee_id for i in body.items])
     try:
         rows = svc.create_advances_bulk(
             actor=user, scope=_emp_scope_for(authz, user), period_year=body.period_year,

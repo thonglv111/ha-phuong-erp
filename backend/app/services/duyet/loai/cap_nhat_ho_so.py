@@ -45,7 +45,7 @@ class CapNhatHoSo(LoaiDonNhanSu):
     ten = "Cập nhật hồ sơ"
     model = ProfileUpdateRequest
     module = "nhan_su"
-    quyen_xem = ("read", "approve")
+    quyen_xem = ("read",)
     tien_to = "HS"
     man = "nhan-su"
     su_kien = "profile_request_changed"

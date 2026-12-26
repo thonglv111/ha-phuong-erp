@@ -6,7 +6,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BUOC, NOI, QuyTrinhKinhDoanhPage, SO_DO_TM, soDo } from "./QuyTrinhKinhDoanhPage";
+import { BUOC, NOI, QuyTrinhKinhDoanhPage, SO_DO_TM, soDo, viTriThe } from "./QuyTrinhKinhDoanhPage";
 import { PermissionsProvider, buildCapabilities, type PhanHe } from "../auth/permissions";
 import { NAV } from "../components/Sidebar";
 
@@ -159,10 +159,10 @@ describe("Quy trình kinh doanh", () => {
     expect(soDo(true).BUOC.find((b) => b.id === "hoadon")?.moTa).toMatch(/từ phiếu giao hàng hoặc ở màn Hóa đơn bán/);
   });
 
-  it("bản cài còn phân hệ giao_hang_hp (Hà Phương): bước 13 vẫn là Xuất hàng ở đơn", () => {
+  it("bản cài còn phân hệ giao_hang_hp (Hà Phương): bước 13 cũng là Lập phiếu giao hàng", () => {
     moSoDo(["giao_hang"]);
-    expect(screen.getByRole("button", { name: "Bước 13: Xuất hàng" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Bước 13: Lập phiếu giao hàng" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Bước 13: Lập phiếu giao hàng" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Bước 13: Xuất hàng" })).toBeNull();
   });
 
   it.each([[["giao_hang", "giao_hang_hp", "thuong_mai"]], [["giao_hang"]]] as PhanHe[][][])(
@@ -172,4 +172,24 @@ describe("Quy trình kinh doanh", () => {
       expect(screen.getByText(/thuộc diện phải duyệt thì gửi duyệt trước khi gửi khách/)).toBeTruthy();
       expect(screen.queryByText(/Giám đốc|Báo giá nào cũng/)).toBeNull();
     });
+});
+
+describe("hàng thương mại đi qua Phiếu giao hàng", () => {
+  it("bước 9, 10, 11 không còn nút Xuất hàng ở đơn", () => {
+    const b = (id: string) => SO_DO_TM.BUOC.find((x) => x.id === id)!;
+    expect(b("xuattm")).toMatchObject({ ten: "Lập phiếu giao hàng", man: "phieu-giao-hang" });
+    expect(b("ghisotm").moTa).toMatch(/Xác nhận phiếu/);
+    expect(b("hoadontm")).toMatchObject({ man: "ke-toan-hoa-don-ban" });
+    expect(JSON.stringify(SO_DO_TM.BUOC)).not.toMatch(/Bấm Xuất hàng|lần xuất/);
+  });
+});
+
+describe("thẻ chi tiết nằm trọn trong sơ đồ", () => {
+  it.each([
+    ["còn chỗ thì nằm dưới ô", 100, 200, 900, 152],
+    ["sát đáy thì lật lên trên ô", 700, 200, 900, 492],
+    ["trên dưới đều thiếu thì ép sát đáy", 150, 250, 380, 124],
+  ])("%s", (_ten, yNut, cao, H, mong) => {
+    expect(viTriThe(yNut, cao, H)).toBe(mong);
+  });
 });

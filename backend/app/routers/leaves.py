@@ -400,7 +400,7 @@ def rut_lai_xin_huy(yc_id: int, svc: Service, employees: Employees,
 @router.post("/xin-huy/{yc_id}/quyet", response_model=LeaveRequestOut)
 def quyet_xin_huy(yc_id: int, body: QuyetXinHuyIn, svc: Service, employees: Employees,
                   authz: Authz,
-                  user: Annotated[User, Depends(require_permission(MODULE, "approve"))]
+                  user: CurrentUser
                   ) -> LeaveRequestOut:
     try:
         r, yc = svc.quyet_xin_huy(actor=user, yc_id=yc_id, dong_y=body.dong_y,
@@ -464,7 +464,7 @@ def loc_lua_chon(truong: Annotated[str, Path(pattern="^(nhan_vien|phong|nguoi_du
 @router.post("/{request_id}/approve", response_model=LeaveRequestOut)
 def approve_request(request_id: int, body: LeaveDecisionIn, svc: Service, employees: Employees,
                     authz: Authz,
-                    user: Annotated[User, Depends(require_permission(MODULE, "approve"))]) -> LeaveRequestOut:
+                    user: CurrentUser) -> LeaveRequestOut:
     try:
         r = svc.approve(actor=user, request_id=request_id, note=body.note,
                         scope=_scope(authz, user))
@@ -477,7 +477,7 @@ def approve_request(request_id: int, body: LeaveDecisionIn, svc: Service, employ
 @router.post("/{request_id}/reject", response_model=LeaveRequestOut)
 def reject_request(request_id: int, body: LeaveDecisionIn, svc: Service, employees: Employees,
                    authz: Authz,
-                   user: Annotated[User, Depends(require_permission(MODULE, "approve"))]) -> LeaveRequestOut:
+                   user: CurrentUser) -> LeaveRequestOut:
     try:
         r = svc.reject(actor=user, request_id=request_id, note=body.note,
                        scope=_scope(authz, user))
@@ -489,7 +489,7 @@ def reject_request(request_id: int, body: LeaveDecisionIn, svc: Service, employe
 
 @router.post("/bulk-approve", response_model=LeaveBulkResultOut)
 def bulk_approve(body: LeaveBulkIn, svc: Service, employees: Employees, authz: Authz,
-                 user: Annotated[User, Depends(require_permission(MODULE, "approve"))]) -> LeaveBulkResultOut:
+                 user: CurrentUser) -> LeaveBulkResultOut:
     res = svc.bulk_approve(actor=user, ids=body.ids, scope=_scope(authz, user))
     for rid in res["done"]:
         r = svc.get_request(rid)
@@ -500,7 +500,7 @@ def bulk_approve(body: LeaveBulkIn, svc: Service, employees: Employees, authz: A
 
 @router.post("/bulk-reject", response_model=LeaveBulkResultOut)
 def bulk_reject(body: LeaveBulkRejectIn, svc: Service, employees: Employees, authz: Authz,
-                user: Annotated[User, Depends(require_permission(MODULE, "approve"))]) -> LeaveBulkResultOut:
+                user: CurrentUser) -> LeaveBulkResultOut:
     try:
         res = svc.bulk_reject(actor=user, ids=body.ids, note=body.note,
                               scope=_scope(authz, user))

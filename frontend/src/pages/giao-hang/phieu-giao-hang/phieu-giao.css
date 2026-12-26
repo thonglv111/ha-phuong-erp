@@ -196,3 +196,6 @@ textarea.pgh-o { resize: vertical; }
 
 /* Dải việc đứng tách khỏi tiêu đề ngăn. */
 .pgh-lap .dv { margin-top: var(--sp-3); }
+
+/* Cột trái hẹp: ba cách giao và các ô của nó xếp một cột. */
+.pgh-trai .ccg__loai, .pgh-trai .ccg__luoi { grid-template-columns: minmax(0, 1fr); }

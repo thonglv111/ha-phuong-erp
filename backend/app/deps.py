@@ -578,7 +578,7 @@ O_QUYEN_DUOC_GAC: set[tuple[str, str]] = set()
 #: registry ở trên không thấy. Khai tay — và có test đối chiếu với mã nguồn để không sót.
 O_QUYEN_GAC_O_SERVICE: set[tuple[str, str]] = {
     ("yeu_cau_mua_hang", "create"),   # purchase_service.can_create_department_request
-    ("ke_toan", "approve"),           # huỷ PMH đã gửi duyệt (purchase_service.cancel)
+    ("thu_mua", "cancel"),            # huỷ đơn mua đã duyệt (purchase_service.cancel)
     ("kcs", "read"),                  # san_xuat/kcs.xem_kcs — màn KCS, báo cáo mọi tổ, ảnh lỗi
     ("kcs", "create"),                # san_xuat/kcs.gate_kcs — ghi lần kiểm, gửi nhập kho, đóng đủ
     ("kcs", "close_short"),           # san_xuat/dong_lenh.duoc_dong_thieu
@@ -964,6 +964,7 @@ def get_purchase_service(
         PurchaseStatusHistoryRepository, Depends(get_purchase_status_history_repository)
     ],
     db: Annotated[Session, Depends(get_db)] = None,  # type: ignore[assignment]
+    user: Annotated[User, Depends(get_current_user)] = None,  # type: ignore[assignment]
 ) -> PurchaseService:
     # `hang` = danh mục gốc (Giấy + Vật tư khác): bảng giá NCC gắn về mặt hàng và so giá qua đó.
     from .repositories.bai_ghep_repo import BaiGhepRepository
@@ -1000,10 +1001,12 @@ def get_purchase_service(
         StockRequestRepository(db), StockLotRepository(db), StockThresholdRepository(db),
         SequenceService(DocumentSequenceRepository(db)), hang=hang,
     )
-    return PurchaseService(
+    svc = PurchaseService(
         suppliers, department_requests, requests, users, departments, audit, authz, lich_su,
         hang=hang, giu_cho=GiuChoService(db, kh_vt), stock_requests=yeu_cau_kho,
     )
+    svc.nguoi_xem = user
+    return svc
 
 
 def get_accounting_repository(

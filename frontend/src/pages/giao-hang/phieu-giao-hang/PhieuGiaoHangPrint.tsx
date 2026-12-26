@@ -13,6 +13,7 @@ export function duLieuToCuaPhieu(p: PhieuGiaoDuLieuIn): DuLieuToIn {
     khachMaSoThue: p.khach_ma_so_thue,
     dienGiai: p.orders.map((o) => `${o.no}${o.po ? ` - PO ${o.po}` : ""}`).join(", "),
     banHang: [...new Set(p.orders.map((o) => o.sale_name).filter(Boolean))].join(", "),
+    bienSoXe: p.bien_so_xe,
     dong: p.dong.map((d) => ({
       key: `${d.order_id}-${d.order_line_id}`,
       maHang: d.ma_hang ?? "",

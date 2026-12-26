@@ -11,12 +11,13 @@ import pytest
 from app.config import settings
 from app.db import SessionLocal
 from app.models.quotation import DEFAULT_TERMS_THUONG_MAI, Quote
+from tests.che_do_cu import che_do_ha_phuong  # noqa: F401
 from tests.test_don_thuong_mai import _admin, _hang, _khach
 
 
 @pytest.fixture
-def bat_tm(monkeypatch):
-    monkeypatch.setattr(settings, "phan_he_bat", "thuong_mai")
+def bat_tm(che_do_ha_phuong):
+    """Bản cài có thương mại: bật cờ rồi dựng lại luồng duyệt theo bản cài đó (tests/che_do_cu.py)."""
 
 
 def _nguoi(username: str, quyen: dict[str, dict]) -> dict[str, str]:

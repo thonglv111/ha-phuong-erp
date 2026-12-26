@@ -1,8 +1,10 @@
 % Hướng dẫn sử dụng cho tổ sản xuất (tổ trưởng, thợ), ERP Sao Việt Nhật.
 % Biên dịch: xelatex huong-dan-viec-cua-to.tex (chạy hai lần cho mục lục).
 % Người đọc: docs/personas/to-san-xuat.md. Khai báo nằm ở
-% ../huong-dan-cau-hinh/cau-hinh-he-thong.tex, phần lên lệnh ở ../huong-dan-ke-hoach-sx/huong-dan-ke-hoach-san-xuat.tex.
-% Ảnh chụp bằng kịch bản chạy lại được (kich-ban/chup-ui.mjs + c02..c09), dữ liệu dựng bằng thao tác thật trên dev.
+% ../huong-dan-cau-hinh/cau-hinh-he-thong.tex, phần lên lệnh ở ../huong-dan-ke-hoach-sx/huong-dan-ke-hoach-san-xuat.tex,
+% phần đơn từ ở ../huong-dan-nhan-su-luong/huong-dan-nhan-su-luong.tex.
+% Ảnh chụp bằng kịch bản chạy lại được (kich-ban/chup-ui.mjs + c02..c08), dữ liệu dựng bằng thao tác thật trên dev;
+% riêng chương Hộp thư và Công việc (c08) chụp trên app thử SQLite.
 \documentclass[11pt,a4paper]{article}
 \usepackage{fontspec}
 \usepackage[vietnamese]{babel}
@@ -78,6 +80,9 @@
 \definecolor{lienket}{HTML}{1E40AF}
 \newcommand{\kbn}[2]{\href{\cauhinh\##1}{\textcolor{lienket}{#2}}}
 \newcommand{\kb}[2]{\tl{Hướng dẫn cấu hình hệ thống}, mục \kbn{#1}{#2}}
+\newcommand{\nhansu}{../huong-dan-nhan-su-luong/huong-dan-nhan-su-luong.pdf}
+\newcommand{\nsn}[2]{\href{\nhansu\##1}{\textcolor{lienket}{#2}}}
+\newcommand{\ns}[2]{\tl{Hướng dẫn Nhân sự và lương}, mục \nsn{#1}{#2}}
 \newcommand{\khn}[2]{\href{\kehoach\##1}{\textcolor{lienket}{#2}}}
 \newcommand{\kh}[2]{\tl{Hướng dẫn sử dụng Lệnh sản xuất}, mục \khn{#1}{#2}}
 
@@ -87,7 +92,7 @@
 {\tieude\small\color{xamchu} ERP Sao Việt Nhật}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn sử dụng Việc của tổ}\par\vspace{4pt}
 {\small Nhận việc, bắt đầu, ghi sản lượng, giao tổ sau, gửi thành phẩm vào kho}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 23/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 26/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu cho người dưới xưởng: tổ trưởng và thợ của các tổ in, cán, bồi, bế, gỡ, dán, thành phẩm, cắt.
@@ -111,7 +116,7 @@ hoặc bấm bị từ chối. Quản trị bật quyền ở \kb{phan-quyen-ma-
 
 Ảnh chụp từ phần mềm thật, dữ liệu là lệnh LSX26-0007 (Folder A4 cán mờ ép kim, 1.000 cái, khách Café Katinat)
 chạy đủ bảy bước. Ảnh màn Việc của tổ, ngăn việc và gửi nhập kho chụp trên lệnh khác. Ảnh chụp bằng tài khoản quản trị nên đầu màn ghi tên Admin và có thể hiện
-nhiều nút hơn màn của một thợ. Ô đỏ đánh số là chỗ cần bấm hoặc cần đọc, số khớp với lời giải thích bên cạnh.
+nhiều nút hơn màn của một thợ. Riêng chương \ref{hop-thu} chụp bằng tài khoản tổ trưởng Ngô Văn An và thợ Lê Anh Tuấn. Ô đỏ đánh số là chỗ cần bấm hoặc cần đọc, số khớp với lời giải thích bên cạnh.
 
 \bigskip
 \tableofcontents
@@ -475,6 +480,71 @@ ngày nếu có, chia cho người hưởng theo tỷ lệ lương bù lỗ (\kb
 Bấm \oo{Gửi tổ sửa chữa}. Phiếu sửa chữa hiện ngay ở dòng Máy trong cột phải của các việc chạy máy đó.}
 
 Gửi phiếu sửa chữa cần ô Yêu cầu của màn Kỹ thuật máy. Thợ chưa có ô này thì nhờ tổ trưởng gửi.
+
+% ============================================================
+\Needspace*{48\baselineskip}
+\section{Hộp thư và Công việc}\label{hop-thu}
+
+Việc sản xuất vẫn xem ở màn \oo{Việc của tổ}. \oo{Hộp thư} báo cho biết có gì mới, \oo{Công việc} là chỗ tổ trưởng
+duyệt đơn của người trong tổ. Cả hai nằm đầu thanh bên, trên điện thoại thì nằm trong \oo{Menu}.
+
+\subsection{Đọc tin ở Hộp thư}\label{doc-tin}
+
+\rong{vtt-70-hop-thu.png}
+
+\so{1} Số cạnh \oo{Hộp thư} là số tin chưa đọc, \so{2} bằng đúng số ở thẻ \oo{Chưa đọc}. \so{3} Tin của tổ. \so{4} Đơn
+đang chờ bạn duyệt. Bấm một tin thì nội dung hiện bên phải và tin tính là đã đọc. Nút ở dưới đưa tới đúng màn: tin của tổ
+là \oo{Mở trang liên quan}, tin gắn với một chứng từ là \oo{Mở chứng từ}.
+
+Tin hay tới với thợ và tổ trưởng:
+
+\begin{itemize}
+\item \oo{Tổ có việc mới}: bộ phận vừa giao việc xuống tổ.
+\item \oo{Lệnh \dots{} bàn giao hàng tới tổ}: tổ trước đề xuất giao, vào tab Giao và nhận (chương \ref{giao-nhan}).
+\item \oo{Yêu cầu kho \dots{} có phản hồi}: kho vừa làm gì đó với phiếu vật tư của tổ.
+\item \oo{Yêu cầu đã hoàn tất}: yêu cầu do chính mình gửi đã được kho làm xong. Mỗi yêu cầu chỉ báo một dòng.
+\item Đơn của mình đã được duyệt hay bị từ chối (nghỉ phép, tăng ca, đi muộn về sớm), ghi tên người quyết.
+\end{itemize}
+
+Người không được xem màn kho thì tin kho không có nút mở chứng từ. Ảnh dưới, \so{1} là tin kho, \so{2} ở dưới chỉ
+có \oo{Xoá} và \oo{Đánh dấu chưa đọc}.
+
+\rong[0.86\linewidth]{vtt-71-tin-kho.png}
+
+\Needspace*{26\baselineskip}
+\subsection{Tổ trưởng duyệt đơn của người trong tổ}\label{cong-viec}
+
+Đơn nghỉ phép, phiếu tăng ca, phiếu đi muộn về sớm gửi tới trưởng đơn vị của người xin. Ai duyệt đơn nào là do Quy trình
+duyệt đặt (\kb{quy-trinh-duyet}{Quy trình duyệt}). Chỉnh công lúc đầu thường tới Nhân sự; quy trình chưa có vai nào thì tới
+trưởng đơn vị. Có đơn thì nó hiện ở Hộp thư và số đếm cạnh \oo{Công việc}.
+
+\rong[0.9\linewidth]{vtt-72-duyet.png}
+
+\so{1} Tab \oo{Duyệt} của màn Công việc, \so{2} mục \oo{Chờ tôi duyệt}. \so{3} Tick nhiều đơn để duyệt một lượt.
+\so{4} \oo{Mở} để xem đơn, \oo{Duyệt} để duyệt ngay; từ chối ở dấu ba chấm cuối dòng.
+
+\Needspace*{24\baselineskip}
+\canh{0.4}{vtt-73-chinh-cong.png}{%
+Bấm \oo{Mở} trên đơn chỉnh công thì ngăn này hiện ra, có ngày công, chấm vào hay ra và lý do thợ ghi.
+
+\so{1} \oo{Giờ chấm bù}: giờ sẽ ghi bù. Đơn để trống giờ thì phải điền mới duyệt được.
+
+\so{2} \oo{Lỗi do ai}, không bắt buộc.
+
+\so{3} \oo{Duyệt}. \so{4} \oo{Từ chối}: bắt ghi lý do.
+
+Cách duyệt từng loại đơn và xin hủy đơn đã duyệt viết ở \ns{duyet}{Duyệt đơn và phiếu}. Thợ xin đơn xem
+\ns{nhan-vien}{Việc của mỗi nhân viên}.}
+
+Tab \oo{Việc của tôi} của Công việc không phải chỗ xem việc sản xuất: người ở tổ mở ra thường thấy \q{Bạn đã làm hết
+việc.}, còn việc trên máy vẫn ở màn \oo{Việc của tổ}.
+
+\Needspace*{24\baselineskip}
+\canh{0.28}{vtt-74-dt-duyet.png}{%
+Trên điện thoại, mở \oo{Menu} rồi chọn \oo{Công việc}. Mỗi đơn là một thẻ: loại đơn, người gửi, đã chờ bao lâu, dưới cùng
+là \oo{Mở}, \oo{Duyệt} và dấu ba chấm.
+
+\oo{Hộp thư} trên điện thoại cũng mở từ \oo{Menu}.}
 
 % ============================================================
 \Needspace*{10\baselineskip}

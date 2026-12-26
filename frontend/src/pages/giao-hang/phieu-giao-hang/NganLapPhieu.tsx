@@ -7,7 +7,7 @@ import { ApiError } from "../../../api/client";
 import {
   phieuGiaoHangApi, type DonLayDuoc, type HangCuaDon, type KhoXuat, type PhieuGiaoLapIn,
 } from "../../../api/phieuGiaoHang";
-import { useCan } from "../../../auth/permissions";
+import { useCan, useTat } from "../../../auth/permissions";
 import { useAuth } from "../../../auth/useAuth";
 import type { NavigateFn } from "../../../components/AppShell";
 import { Button } from "../../../components/Button";
@@ -19,6 +19,9 @@ import { soVN } from "../../../components/LuoiDs";
 import { OGoDinhDang } from "../../../components/OGoDinhDang";
 import { useLaDienThoai } from "../../../utils/dienThoai";
 import { homNayVN } from "../../../utils/ky";
+import {
+  CACH_GIAO_TRONG, cachDeLuu, cachTuDaGhi, ChonCachGiao, loiCachGiao, type CachGiao,
+} from "../../giao-hang-hp/ChonCachGiao";
 import { NganPhai, useDongNgan } from "../../ke-toan/shared/NganPhai";
 import { HopLayDon } from "./HopLayDon";
 import {
@@ -90,6 +93,9 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
   const coTien = can("phieu_giao_hang", "view_cost");
   const dienThoai = useLaDienThoai();
   const moDon = useMoDon(navigate);
+  // Bản cài Hà Phương: phiếu ghi thêm cách giao và cước.
+  const coCachGiao = !useTat()("giao_hang_hp");
+  const [cach, setCach] = useState<CachGiao>(CACH_GIAO_TRONG);
 
   const [tt, setTt] = useState<ThongTin>(thongTinTrong);
   const [khach, setKhach] = useState<Khach | null>(null);
@@ -142,6 +148,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
         sdt_nguoi_nhan: p.sdt_nguoi_nhan ?? "", dia_chi: p.dia_chi ?? "", ghi_chu: p.ghi_chu ?? "",
         in_khong_tien: p.in_khong_tien,
       });
+      setCach(cachTuDaGhi(p.cach_giao));
       setDaLuu({ id: p.id, ban: p.ban_sua, ma: p.ma });
       setDoi(false);
     } catch (e) {
@@ -242,7 +249,8 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
   const thieu = cacMonThieu(dong);
   const soDongThieu = dong.filter((d) => thieuTon(dong, d)).length;
   const coDong = !!khach && dong.length > 0 && dong.every((d) => soCua(d) > 0) && (!thuongMai || tt.kho_id != null);
-  const xacNhanDuoc = coDong && !thieu.length && !dong.some(vuotConPhaiGiao);
+  const thieuCach = coCachGiao ? loiCachGiao(cach) : null;
+  const xacNhanDuoc = coDong && !thieu.length && !dong.some(vuotConPhaiGiao) && !thieuCach;
 
   const gui = async (xacNhan: boolean) => {
     if (!token || !khach || khoaGui.current || (xacNhan ? !xacNhanDuoc : !coDong)) return;
@@ -253,7 +261,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
     try {
       if (!luu || doi) {
         const than: PhieuGiaoLapIn = {
-          customer_id: khach.id, ...tt,
+          customer_id: khach.id, ...tt, ...(coCachGiao ? { phuong_thuc: cachDeLuu(cach) } : {}),
           dong: dong.map((d) => ({ order_id: d.order_id, order_line_id: d.order_line_id, so_luong: soCua(d) })),
         };
         const r = luu
@@ -377,6 +385,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
           <>
             {traViec}
             <span className="kt-ngan__xt" />
+            {coDong && thieuCach && <span className="pgh-phu">{thieuCach}</span>}
             <NutBo />
             <button type="button" className="lds-btn" onClick={() => void gui(false)} disabled={!coDong || dangGui}>
               Lưu nháp <kbd className="pgh-kbd">Ctrl S</kbd>
@@ -443,10 +452,13 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
                     <span className="pgh-co-dinh">{tenKho}</span>
                   )}
                 </O>
-                <O nhan="Biển số xe">
-                  <input className="pgh-o" maxLength={30} value={tt.bien_so_xe}
-                    onChange={(e) => sua({ bien_so_xe: e.target.value })} />
-                </O>
+                {/* Bản cài Hà Phương: biển số đi theo xe chọn ở Cách giao, không gõ tay. */}
+                {!coCachGiao && (
+                  <O nhan="Biển số xe">
+                    <input className="pgh-o" maxLength={30} value={tt.bien_so_xe}
+                      onChange={(e) => sua({ bien_so_xe: e.target.value })} />
+                  </O>
+                )}
                 <O nhan="Người nhận">
                   <input className="pgh-o" maxLength={255} value={tt.nguoi_nhan}
                     onChange={(e) => sua({ nguoi_nhan: e.target.value })} />
@@ -474,7 +486,11 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
                     onChange={(e) => sua({ ghi_chu: e.target.value })} />
                 </O>
               </div>
-              {/* G8 (Hà Phương): cách giao, đơn vị vận chuyển, cước đặt ở đây. */}
+              {coCachGiao && (
+                <div className="pgh-khoi">
+                  <ChonCachGiao value={cach} oInput="pgh-o" onChange={(v) => { setCach(v); setDoi(true); }} />
+                </div>
+              )}
               <label className="pgh-khoi pgh-gat">
                 <span>In không có tiền</span>
                 <input type="checkbox" role="switch" checked={tt.in_khong_tien}

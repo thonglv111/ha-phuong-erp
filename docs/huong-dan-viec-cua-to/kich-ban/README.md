@@ -22,6 +22,7 @@ Nhiều đoạn GHI dữ liệu thật, chạy lại sẽ ghi thêm vào DB, nê
 | c06-vat-tu.mjs | 6 Vật tư (chỉ chụp) | vtt-50 đến 52 |
 | c07-dung-ket-thuc.mjs (`BUOC=1` chụp, `2` Kết thúc) | 7 Tạm dừng, kết thúc, đổi máy, báo dừng máy | vtt-60 đến 63 |
 | c05b-gui-nhap-kho.mjs (`GHI=1` bấm Gửi nhập kho) | 5 Bước cuối: gửi nhập kho | vtt-44 |
+| c08-hop-thu.mjs (`BUOC=1` tổ trưởng, `2` thợ, `3` kèm `DT=1`; chỉ chụp) | 8 Hộp thư và Công việc | vtt-70 đến 74 |
 
 Thứ tự đã chạy để dựng dữ liệu: c03 (1, 2), c04 (1, 2, 3), c05 (1), c06, c07 (1, 2), rồi `chay-buoc.mjs` cho
 từng bước còn lại của lệnh, xen c05 (2, 4, 3) ở bước Ép kim và c03b ở bước Khuôn hộp. c02 và c02b chụp
@@ -36,6 +37,10 @@ Các kịch bản nhận `BASE` (địa chỉ app), `TO` (id tổ), `MA` (mã l�
 Ảnh 21, 23, 24, 25, 26, 31b, 32, 40, 41, 43, 50, 61b, 62 là ảnh chụp cả ngăn rồi cắt lấy phần nói tới trong bài
 (bỏ hàng tab). Chụp lại thì cắt theo đúng phần đó. Ảnh 10, 13 và 44 chụp ngày 23/12/2026 với `TO=13 TEN="Tổ Dán"
 MA=LSX26-0012`, riêng ảnh 13 với `MA=LSX26-0008 CAO=820`.
+
+Ảnh 70 đến 74 chụp ngày 26/12/2026 trên app thử SQLite (không phải dev): tổ Tổ in có hai lệnh mẫu, thợ gửi đơn
+nghỉ phép, tăng ca, đi muộn, chỉnh công và một yêu cầu cấp vật tư được kho xuất đủ. Đăng nhập tổ trưởng hoặc thợ
+bằng `CHUP_USER`, `CHUP_MK`; `BASE` trỏ tới app thử.
 
 `xuat-so-do.mjs <html> <png>` xuất sơ đồ archify (`.archify/workflow-luong-viec-cua-to-*/`) ra
 `vtt-00-luong.png`. `kiem-lien-ket.py <thư mục docs>` kiểm mọi liên kết sang PDF Cấu hình và Kế hoạch SX trỏ

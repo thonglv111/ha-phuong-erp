@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..models.customer import Customer
 from ..models.giao_hang_hp import PhuongThucGiaoHp
+from ..models.phieu_giao_hang import PGH_DA_GUI_KHO, PhieuGiaoHang, PhieuGiaoHangDong
 from ..models.order import (
     SOURCE_BAO_GIA, SOURCE_THUONG_MAI, STATUS_CANCELLED, STATUS_DRAFT, STATUS_ORDERED, Order, OrderLine,
 )
@@ -636,7 +637,12 @@ class OrderRepository:
         elif loc.ban == "san_xuat":
             conditions.append(_LA_DON_SX)
         if loc.cach_giao or loc.nguoi_giao is not None or loc.don_vi_vc is not None:
-            dk_giao = [PhuongThucGiaoHp.order_id == Order.id]
+            qua_phieu = (select(PhieuGiaoHang.id)
+                         .join(PhieuGiaoHangDong, PhieuGiaoHangDong.phieu_id == PhieuGiaoHang.id)
+                         .where(PhieuGiaoHang.trang_thai == PGH_DA_GUI_KHO, PhieuGiaoHangDong.order_id == Order.id)
+                         .correlate(Order))
+            dk_giao = [or_(PhuongThucGiaoHp.order_id == Order.id,
+                           PhuongThucGiaoHp.phieu_giao_hang_id.in_(qua_phieu))]
             if loc.cach_giao:
                 dk_giao.append(PhuongThucGiaoHp.loai == loc.cach_giao)
             if loc.nguoi_giao is not None:

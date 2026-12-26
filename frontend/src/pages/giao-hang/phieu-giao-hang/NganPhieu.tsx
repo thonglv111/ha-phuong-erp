@@ -6,6 +6,7 @@ import { FilePlus2, Pencil, Phone, Printer, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError } from "../../../api/client";
+import { NHAN_CACH_GIAO } from "../../../api/giaoHangHp";
 import {
   phieuGiaoHangApi, type PhieuGiaoChiTiet, type PhieuGiaoNhatKy, type PhieuGiaoSoKho,
 } from "../../../api/phieuGiaoHang";
@@ -206,6 +207,18 @@ export function NganPhieu({
                 <Dong nhan="Người nhận">{p.nguoi_nhan}</Dong>
                 <Dong nhan="Điện thoại">{p.sdt_nguoi_nhan}</Dong>
                 <Dong nhan="Biển số xe">{p.bien_so_xe}</Dong>
+                {p.cach_giao && (
+                  <>
+                    <Dong nhan="Cách giao">{NHAN_CACH_GIAO[p.cach_giao.loai]}</Dong>
+                    <Dong nhan="Người giao">{p.cach_giao.nguoi_giao_ten}</Dong>
+                    <Dong nhan="Xe giao">{p.cach_giao.xe_ten}</Dong>
+                    <Dong nhan="Vận chuyển">{p.cach_giao.don_vi_vc_ten}</Dong>
+                    <Dong nhan="Tiền cước">
+                      {p.cach_giao.tien_cuoc == null ? null : `${soVN(p.cach_giao.tien_cuoc)} đ`}
+                    </Dong>
+                    <Dong nhan="Mã vận đơn">{p.cach_giao.ma_van_don}</Dong>
+                  </>
+                )}
                 <Dong nhan="Địa chỉ giao">{p.dia_chi}</Dong>
                 <Dong nhan="Ghi chú">{p.ghi_chu}</Dong>
                 <Dong nhan="Người lập">{p.nguoi_lap_ten}</Dong>

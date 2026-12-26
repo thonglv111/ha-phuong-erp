@@ -331,7 +331,7 @@ def loc_lua_chon(truong: Annotated[str, Path(pattern="^(nhan_vien|phong)$")], sv
 
 @router.post("/bulk-approve", response_model=LateEarlyBulkResultOut)
 def bulk_approve(body: LateEarlyBulkIn, svc: Service, employees: Employees, authz: Authz,
-                 user: Annotated[User, Depends(require_permission(MODULE_CHAM_CONG, "approve_late_early"))]):
+                 user: CurrentUser):
     done = svc.bulk_approve(actor=user, request_ids=body.ids, scope=_scope(authz, user))
     for r in done:
         _notify_decision(r, employees, "approved", user.id)
@@ -341,7 +341,7 @@ def bulk_approve(body: LateEarlyBulkIn, svc: Service, employees: Employees, auth
 
 @router.post("/bulk-reject", response_model=LateEarlyBulkResultOut)
 def bulk_reject(body: LateEarlyBulkRejectIn, svc: Service, employees: Employees, authz: Authz,
-                user: Annotated[User, Depends(require_permission(MODULE_CHAM_CONG, "approve_late_early"))]):
+                user: CurrentUser):
     try:
         done = svc.bulk_reject(actor=user, request_ids=body.ids, note=body.note,
                                scope=_scope(authz, user))
@@ -356,7 +356,7 @@ def bulk_reject(body: LateEarlyBulkRejectIn, svc: Service, employees: Employees,
 @router.post("/{request_id}/approve", response_model=LateEarlyRequestOut)
 def approve(request_id: int, body: LateEarlyDecisionIn, svc: Service, employees: Employees,
             leaves: Leaves, authz: Authz,
-            user: Annotated[User, Depends(require_permission(MODULE_CHAM_CONG, "approve_late_early"))]):
+            user: CurrentUser):
     try:
         r = svc.approve(actor=user, request_id=request_id, note=body.note,
                         scope=_scope(authz, user))
@@ -369,7 +369,7 @@ def approve(request_id: int, body: LateEarlyDecisionIn, svc: Service, employees:
 @router.post("/{request_id}/reject", response_model=LateEarlyRequestOut)
 def reject(request_id: int, body: LateEarlyRejectIn, svc: Service, employees: Employees,
            leaves: Leaves, authz: Authz,
-           user: Annotated[User, Depends(require_permission(MODULE_CHAM_CONG, "approve_late_early"))]):
+           user: CurrentUser):
     try:
         r = svc.reject(actor=user, request_id=request_id, note=body.note,
                        scope=_scope(authz, user))

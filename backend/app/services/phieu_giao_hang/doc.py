@@ -16,8 +16,10 @@ from ...models.phieu_giao_hang import (
     PGH_BI_TRA_LAI, PGH_CHO_DUYET, PGH_DA_GUI_KHO, PGH_DA_HUY, PGH_NHAP,
 )
 from ...models.user import User
+from ...phan_he import GIAO_HANG_HP, tat
 from ...models.vat_lieu_kho import VatTuInAn
 from ...repositories.audit_repo import AuditLogRepository
+from ...repositories.giao_hang_hp_repo import GiaoHangHpRepository
 from ...repositories.phieu_giao_hang_doc_repo import (
     CHO_HOA_DON, CHO_KHO, DA_TRA_HANG, HOA_DON_MOT_PHAN, HOAN_THANH, XUAT_MOT_PHAN, LocPhieu,
     PhieuGiaoHangDocRepository,
@@ -84,6 +86,12 @@ class PhieuGiaoHangDocService:
                 if oid not in cum:
                     cum[oid] = {c.dong_dau.id: c for c in cum_ban(order)}
                 tien[pid] = tien.get(pid, 0) + _tien_dong(cum[oid].get(lid), so_luong)
+        giao = {}
+        if not tat(GIAO_HANG_HP):
+            hp = GiaoHangHpRepository(self.db)
+            theo = hp.theo_phieu(p.id for p in phieu)
+            ten = hp.ten_nguoi(r.nguoi_giao_id for r in theo.values())
+            giao = {pid: (r.loai, ten.get(r.nguoi_giao_id)) for pid, r in theo.items()}
         ra = []
         for p, *so in hang:
             d = {"id": p.id, "ma": p.ma, "customer_id": p.customer_id, "khach_ten": khach.get(p.customer_id),
@@ -93,6 +101,8 @@ class PhieuGiaoHangDocService:
                  "nguoi_nhan": p.nguoi_nhan, "sdt_nguoi_nhan": p.sdt_nguoi_nhan,
                  "orders": [{"id": i, "no": no, "thuong_mai": tm} for i, (no, tm) in don.get(p.id, {}).items()],
                  **_so_hien(p, *so, hom_nay=loc.hom_nay)}
+            if not tat(GIAO_HANG_HP):
+                d["cach_giao"], d["nguoi_giao_ten"] = giao.get(p.id, (None, None))
             if xem_tien:
                 d["tam_tinh"] = tien.get(p.id, 0)
             ra.append(d)
@@ -304,6 +314,8 @@ class PhieuGiaoHangDocService:
         nhan_thuc = next((t.nguoi_nhan_thuc_te for t in chuyen.values() if t.nguoi_nhan_thuc_te), None)
         return {
             "ma": p.ma, "in_khong_tien": p.in_khong_tien,
+            # Hai mẫu in chỉ thêm dòng biển số ở bản cài Hà Phương.
+            "bien_so_xe": None if tat(GIAO_HANG_HP) else p.bien_so_xe,
             "so_phieu": [v.ma for v in phieu_kho], "ngay": phieu_kho[-1].ngay,
             "nguoi_lap": getattr(lap, "name", None), "nguoi_mua": nhan_thuc or p.nguoi_nhan,
             "khach_ten": getattr(kh, "name", None), "khach_ma_so_thue": getattr(kh, "tax_code", None),

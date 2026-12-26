@@ -1135,7 +1135,7 @@ class QuotationService:
         quote = self.get_quotation(quotation_id=quotation_id, scope=scope, actor=actor)
         if quote.status != STATUS_PENDING_APPROVAL:
             raise QuotationValidationError(
-                "Chỉ duyệt khi báo giá đang 'Chờ duyệt' (Sales phải TRÌNH DUYỆT trước)."
+                "Chỉ duyệt khi báo giá đang 'Chờ duyệt'. Báo giá này chưa được gửi duyệt."
             )
         # Người duyệt PHẢI phản hồi lý do — dù đồng ý hay từ chối (redesign-bao-gia §10, chủ đầu tư chốt).
         if not note or not note.strip():
@@ -1495,8 +1495,9 @@ class QuotationService:
         cancel_reason: str | None = None,
         accepted_item_ids: list[int] | None = None,
     ) -> Quote:
-        """Chuyển trạng thái báo giá (redesign-bao-gia §3). Báo giá ĐẶC THÙ KHÔNG được gửi/khách-duyệt
-        thẳng — phải TRÌNH DUYỆT (draft→pending_approval) rồi Giám đốc Kinh doanh duyệt (qua /approval).
+        """Chuyển trạng thái báo giá (redesign-bao-gia §3). Báo giá mà Quy trình duyệt bắt duyệt thì KHÔNG
+        được gửi hay khách chốt thẳng: phải gửi duyệt (draft→pending_approval) và được duyệt trước.
+        Ai duyệt do luồng đang chạy quyết.
 
         `accepted_item_ids` (chỉ khi to_status="accepted"): khách chốt MỘT PHẦN — id các dòng khách ƯNG;
         None = ưng tất cả. Đơn hàng sau đó chỉ kéo dòng accepted=True."""
@@ -1504,12 +1505,12 @@ class QuotationService:
         version = self.quotations.db.get(QuoteVersion, quote.current_version_id)
 
         if to_status == STATUS_PENDING_APPROVAL:
-            # Trình duyệt: CHỈ báo giá đặc thù, từ Nháp.
+            # Gửi duyệt: chỉ báo giá mà luồng đang chạy bắt duyệt, từ Nháp.
             if quote.status != STATUS_DRAFT:
                 raise QuotationConflict(f"Không thể gửi duyệt từ trạng thái {quote.status}.")
             if not self.phai_duyet_moi(quote):
                 raise QuotationValidationError(
-                    "Báo giá không thuộc diện đặc thù — gửi khách thẳng, không cần gửi duyệt."
+                    "Báo giá này không phải gửi duyệt, gửi khách thẳng."
                 )
             try:
                 may.gui_duyet(self.quotations.db, LOAI_DUYET, quote.id, actor=actor)
@@ -1523,16 +1524,11 @@ class QuotationService:
             may.rut_ket(self.quotations.db, LOAI_DUYET, quote.id, actor=actor)
 
         elif to_status == STATUS_SENT:
-            # Gửi khách (SALE tự gửi): từ Nháp (báo giá THƯỜNG) HOẶC từ "Đã duyệt" (đặc thù đã được
-            # Giám đốc Kinh doanh DUYỆT). Freeze snapshot tại mốc gửi này.
+            # Gửi khách (người lập tự gửi): từ Nháp khi luồng không bắt duyệt, hoặc từ "Đã duyệt".
+            # Freeze snapshot tại mốc gửi này.
             if quote.status == STATUS_DRAFT:
                 if self.phai_duyet_moi(quote):
-                    raise QuotationValidationError(
-                        "Báo giá thuộc diện đặc thù — phải TRÌNH DUYỆT để Giám đốc Kinh doanh duyệt "
-                        "trước khi gửi khách."
-                        if self.exception_eval(quote)["triggers"]
-                        else "Báo giá phải TRÌNH DUYỆT và được duyệt trước khi gửi khách."
-                    )
+                    raise QuotationValidationError("Báo giá phải gửi duyệt và được duyệt trước khi gửi khách.")
             elif quote.status != STATUS_APPROVED:
                 raise QuotationConflict(f"Không thể chuyển trạng thái {quote.status} -> sent")
             self._apply_send(quote, version)

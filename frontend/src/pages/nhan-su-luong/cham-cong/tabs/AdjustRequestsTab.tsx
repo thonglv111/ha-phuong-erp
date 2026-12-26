@@ -20,6 +20,7 @@ import {
   useDieuKienChinhCong,
   type LocChinhCong,
 } from "../dieu-kien-cham-cong";
+import { gioCuaDon } from "./gioCuaDon";
 
 // --- Tab: Yêu cầu chỉnh công (HCNS duyệt) -----------------------------------
 
@@ -170,8 +171,8 @@ export function AdjustRequestsTab({
                       fontFamily: "var(--ff-sans)",
                     }}
                   >
-                    {r.suggested_time ?? "Chưa ghi"}
-                    {r.suggested_next_day ? (
+                    {gioCuaDon(r).gio}
+                    {gioCuaDon(r).homSau ? (
                       <span title="Sáng hôm sau (ca đêm)"> (+1)</span>
                     ) : null}
                   </td>

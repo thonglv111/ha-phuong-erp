@@ -1493,8 +1493,8 @@ export function QuotationDetailView({
               <Button variant="primary" disabled={busy || !d.allowed_transitions.includes("accepted")} onClick={openAcceptPicker}><Check size={15} /> Khách chốt</Button>
             </>
           )}
-          {/* Nháp: báo giá ĐẶC THÙ phải TRÌNH DUYỆT (→ Chờ duyệt → GĐ Kinh doanh duyệt); báo giá
-              THƯỜNG gửi khách thẳng. Backend chặn cứng 2 đường (redesign-bao-gia §3). */}
+          {/* Nháp: báo giá mà Quy trình duyệt bắt duyệt thì gửi duyệt trước (→ Chờ duyệt), ai duyệt do
+              luồng quyết; còn lại gửi khách thẳng. Backend chặn cứng 2 đường (redesign-bao-gia §3). */}
           {canRequote && viewingLatest && d.status === "draft" && (d.exception_required || d.phai_duyet) &&
             d.allowed_transitions.includes("pending_approval") && (
             <Button
@@ -1504,7 +1504,7 @@ export function QuotationDetailView({
               onClick={() => doTransition("pending_approval")}
             ><ArrowUpFromLine size={15} /> Gửi duyệt</Button>
           )}
-          {/* Gửi khách (SALE tự gửi): báo giá THƯỜNG từ Nháp, HOẶC đặc thù ĐÃ ĐƯỢC GĐ DUYỆT (approved). */}
+          {/* Gửi khách (người lập tự gửi): từ Nháp khi không phải duyệt, hoặc khi đã duyệt (approved). */}
           {canRequote && viewingLatest && d.allowed_transitions.includes("sent") &&
             ((d.status === "draft" && !d.exception_required && !d.phai_duyet) || d.status === "approved") && (
             <Button

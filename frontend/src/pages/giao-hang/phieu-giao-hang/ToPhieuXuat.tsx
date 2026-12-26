@@ -37,6 +37,8 @@ export interface DuLieuToIn {
   khachMaSoThue: string | null;
   dienGiai: string;
   banHang: string;
+  /** Chỉ bản cài Hà Phương gửi; có thì in ở cả hai mẫu. */
+  bienSoXe?: string | null;
   dong: DongToIn[];
 }
 
@@ -142,6 +144,7 @@ export function ToPhieuXuat({
               <div><span>Mã số thuế:</span><span>{du.khachMaSoThue ?? ""}</span></div>
               <div><span>Diễn giải:</span><span>{du.dienGiai}</span></div>
               <div><span>Nhân viên bán hàng:</span><span>{du.banHang}</span></div>
+              {du.bienSoXe && <div><span>Biển số xe:</span><span>{du.bienSoXe}</span></div>}
             </div>
             <div className="mx-no-co">
               <div>Nợ: ..........</div>
@@ -233,6 +236,7 @@ export function ToPhieuXuat({
             <div><span>- Họ tên người nhận hàng:</span><span>{khach}</span></div>
             <div><span>- Địa chỉ (bộ phận):</span><span>{du.khachDiaChi ?? ""}</span></div>
             <div><span>- Lý do xuất kho:</span><span>Xuất kho bán hàng {khach}</span></div>
+            {du.bienSoXe && <div><span>- Biển số xe:</span><span>{du.bienSoXe}</span></div>}
           </div>
           <table className="mx-bang">
             <colgroup>

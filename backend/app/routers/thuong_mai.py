@@ -505,6 +505,7 @@ def ban_nhanh_don_nhap(
 def _xuat_bang_phieu(db: Session, order, xuat: XuatNgayIn, user: User, phieu_kho, do_dang) -> None:
     """Lập phiếu giao hàng cho đơn vừa chốt rồi (nếu chọn) ghi sổ kho ngay."""
     from ..services.stock_voucher_service import StockVoucherError
+    from ..services.giao_hang_hp.phuong_thuc import bao_nguoi_giao_phieu
     from ..services.phieu_giao_hang import PhieuGiaoHangError
     from ..services.phieu_giao_hang.kho import bao_doi
     from .kho_request import get_service as yeu_cau_service
@@ -512,13 +513,17 @@ def _xuat_bang_phieu(db: Session, order, xuat: XuatNgayIn, user: User, phieu_kho
 
     svc = giao_service(db)
     try:
-        _p, req = svc.tu_lap_thuong_mai(order, kho_id=xuat.kho_id, actor=user)
+        p, req = svc.tu_lap_thuong_mai(
+            order, kho_id=xuat.kho_id, actor=user,
+            phuong_thuc=xuat.phuong_thuc.model_dump() if xuat.phuong_thuc else None)
         db.commit()
     except PhieuGiaoHangError as e:
         raise do_dang("xuất hàng", e) from None
     if req is None:  # loại Phiếu giao hàng đang bật duyệt: duyệt xong mới có đề nghị để kho ghi sổ
         bao_doi()
         return
+    if not tat(GIAO_HANG_HP):
+        bao_nguoi_giao_phieu(db, p.id)
     yc = yeu_cau_service(db)
     loi = None
     if xuat.ghi_so:
@@ -682,6 +687,9 @@ def xuat_hang(
     from .kho_voucher import get_service as phieu_service
 
     order = _don_cua(svc, authz, user, order_id)
+    if not tat(GIAO_HANG_HP) and not module_bi_tat("phieu_giao_hang"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="Đơn này xuất bằng Phiếu giao hàng. Lập phiếu từ đơn rồi xác nhận.")
     if body.ghi_so and not _ghi_so_duoc(db, authz, user, body.kho_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
                             detail="Bạn chưa có quyền ghi sổ kho này — bỏ chọn ghi sổ để gửi yêu cầu cho kho.")

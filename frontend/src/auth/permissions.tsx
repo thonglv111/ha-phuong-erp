@@ -110,7 +110,7 @@ export type PhanHe = "luong" | "khoan" | "hoa_hong" | "giao_hang" | "tai_san" | 
 export const PHAN_HE_TAT_MAC_DINH: ReadonlySet<PhanHe> = new Set<PhanHe>([
   "sap_xep_giay", "chuyen_kho_tp", "san_luong_tung_nguoi", "chep_hang_khach_khac", "loc_theo_lien_he",
   "dieu_chuyen_hai_buoc", "app_dien_thoai", "khuon_mat",
-  "nhan_mat_gia", "xuat_kho_am", "chia_viec",
+  "nhan_mat_gia", "xuat_kho_am", "chia_viec", "giao_hang_hp",
 ]);
 
 const PermissionsContext = createContext<PermissionsCtx>({

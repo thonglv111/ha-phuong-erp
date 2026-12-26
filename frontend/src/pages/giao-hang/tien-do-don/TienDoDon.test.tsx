@@ -82,11 +82,11 @@ function ve(td: DonTienDo = TD, xuat = false, coXuat = true, navigate?: (id: str
 beforeEach(() => vi.unstubAllGlobals());
 
 describe("Bước Giao hàng · chỉ giao phần kho đã nhận", () => {
-  it("phiếu giao hàng: Kinh doanh không có ô Lập phiếu thì không thấy nút", () => {
+  it("phiếu giao hàng: Kinh doanh không có ô Thao tác thì không thấy nút", () => {
     stubApi();
     ve(TD, true, false);
     expect(screen.queryByRole("button", { name: "Lập phiếu giao hàng" })).toBeNull();
-    expect(screen.getByText("Chỉ xem: vai của bạn chưa được bật ô Lập phiếu ở Phiếu giao hàng.")).toBeInTheDocument();
+    expect(screen.getByText("Chỉ xem: vai của bạn chưa có ô Thao tác ở Phiếu giao hàng.")).toBeInTheDocument();
   });
 
   it("phiếu giao hàng: liệt kê phiếu của đơn, bấm mở đúng phiếu, lập phiếu mới mang theo đơn", async () => {
@@ -214,6 +214,26 @@ describe("Bước Giao hàng · chỉ giao phần kho đã nhận", () => {
     ve({ ...TD, cum: TD.cum.map((c) => ({ ...c, giao_duoc: 0, ton_that: 0 })) });
     expect(screen.getByRole("button", { name: "Tạo yêu cầu giao hàng" })).toBeDisabled();
     expect(screen.getByText("Kho chưa có Hộp thuốc và Tờ hướng dẫn.")).toBeInTheDocument();
+  });
+
+  it("từ ba mặt hàng và ba lệnh trở lên thì chân bảng đếm, không liệt kê", () => {
+    stubApi();
+    const mon = [1, 2, 3].map((i) => cum({
+      khoa: `m${i}`, ten: `Món ${i}`, order_line_ids: [20 + i], dat: 10, con_phai_giao: 10, ton_that: 0, giao_duoc: 0,
+      lenh: [{ id: i, ma: `LSX26-000${i}` } as DonTienDoCum["lenh"][number]],
+    }));
+    ve({ ...TD, cum: mon }, true);
+    expect(screen.getByText(
+      "Kho chưa có 3 mặt hàng của đơn này. 3 lệnh sản xuất nhập kho xong là xuất được.")).toBeInTheDocument();
+  });
+
+  it("từ ba mặt hàng bị giữ hết thì cũng đếm", () => {
+    stubApi();
+    const mon = [1, 2, 3].map((i) => cum({
+      khoa: `g${i}`, ten: `Món ${i}`, order_line_ids: [30 + i], dat: 10, con_phai_giao: 10, ton_that: 10, giao_duoc: 0,
+    }));
+    ve({ ...TD, cum: mon }, true);
+    expect(screen.getByText("3 mặt hàng có ở kho nhưng đã giữ hết cho lần xuất đang chờ.")).toBeInTheDocument();
   });
 
   it("bảng mặt hàng có cột Đang có ở kho, đọc tồn thật của Kho thành phẩm", () => {

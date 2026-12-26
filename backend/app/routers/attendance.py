@@ -1184,7 +1184,7 @@ def approve_adjust_request(
     body: ApproveRequestIn,
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "approve"))],
+    user: CurrentUser,
 ) -> AdjustRequestOut:
     try:
         data = svc.approve_request(actor=user, scope=_scope_for(authz, user), request_id=request_id,
@@ -1201,7 +1201,7 @@ def reject_adjust_request(
     body: RejectRequestIn,
     svc: Service,
     authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "approve"))],
+    user: CurrentUser,
 ) -> AdjustRequestOut:
     try:
         data = svc.reject_request(actor=user, scope=_scope_for(authz, user), request_id=request_id, note=body.note)
@@ -1264,7 +1264,7 @@ def get_device(device_id: int, svc: Service, user: SelfUser) -> DeviceOut:
 @router.post("/devices/{device_id}/approve", response_model=DeviceOut)
 def approve_device(
     device_id: int, svc: Service, authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
+    user: CurrentUser,
 ) -> DeviceOut:
     try:
         dev, emp = svc.may.duyet(actor=user, scope=_scope_for(authz, user), device_id=device_id)
@@ -1276,7 +1276,7 @@ def approve_device(
 @router.post("/devices/{device_id}/reject", response_model=DeviceOut)
 def reject_device(
     device_id: int, body: RejectDeviceIn, svc: Service, authz: Authz,
-    user: Annotated[User, Depends(require_permission(MODULE, "approve_devices"))],
+    user: CurrentUser,
 ) -> DeviceOut:
     try:
         dev, emp = svc.may.tu_choi(actor=user, scope=_scope_for(authz, user), device_id=device_id,

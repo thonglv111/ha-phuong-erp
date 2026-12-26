@@ -87,11 +87,11 @@
 {\tieude\small\color{xamchu} ERP Sao Việt Nhật}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn sử dụng Lệnh sản xuất}\par\vspace{4pt}
 {\small Tạo lệnh, giao lệnh, ghép bài, lo vật tư, phát lệnh tới các bộ phận, gia công ngoài, theo dõi hàng}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 24/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 26/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu cho người lên lệnh sản xuất, dùng hằng ngày. Đi theo đúng đường một lệnh: tạo lệnh từ đơn hàng,
-giao lệnh, rà lệnh cho đủ số, ghép bài, lo vật tư, phát lệnh tới các bộ phận, đưa hàng đi gia công ngoài, rồi theo dõi tới
+nhận tin và việc, giao lệnh, rà lệnh cho đủ số, ghép bài, lo vật tư, phát lệnh tới các bộ phận, đưa hàng đi gia công ngoài, rồi theo dõi tới
 lúc thành phẩm vào kho. Người đọc đã biết nghề in nên tài liệu không giải nghĩa tay sách, bù hao hay khổ tờ, chỉ nói
 phần mềm làm gì với chúng.
 
@@ -116,7 +116,7 @@ mục bên tài liệu đó.
 
 Ảnh chụp từ phần mềm thật, dữ liệu là đơn DH003 của khách Café Katinat với ba lệnh LSX26-0007, 0008, 0009. Ảnh của
 phần đổi ngày 07/11 và 08/11/2026 (bảng công đoạn, ngăn bước, phát lệnh, Kế hoạch của bộ phận) chụp lệnh LSX26-0005 và
-LSX26-0011. Ảnh các chương Tạo lệnh, Rà lệnh, Ghép bài và Xếp lịch chụp lại ngày 23/12/2026 trên dữ liệu mẫu. Ô đỏ đánh số là chỗ cần bấm hoặc cần đọc, số khớp với lời giải thích bên cạnh.
+LSX26-0011. Ảnh các chương Tạo lệnh, Rà lệnh, Ghép bài và Xếp lịch chụp lại ngày 23/12/2026 trên dữ liệu mẫu, ảnh Hộp thư và tab của vai chụp ngày 26/12/2026. Ô đỏ đánh số là chỗ cần bấm hoặc cần đọc, số khớp với lời giải thích bên cạnh.
 
 \bigskip
 \tableofcontents
@@ -175,6 +175,82 @@ việc vừa tới, rồi giao xuống tổ (chương \ref{ke-hoach-bo-phan}).
 
 Kế hoạch không làm bốn việc: gửi thành phẩm vào kho (tổ làm bước cuối), tạm dừng việc (tổ bấm ở Việc của tổ), lập đơn mua (Thu mua), xuất
 nhập kho (thủ kho).
+
+% ============================================================
+\Needspace*{16\baselineskip}
+\section{Hộp thư và Công việc}\label{hop-thu-kh}
+
+Tin báo tới \duong{Hộp thư}. Việc phần mềm giao cho bạn nằm ở \duong{Công việc}. Cả hai ở đầu thanh bên trái.
+
+\Needspace*{24\baselineskip}
+\subsection{Hộp thư}\label{hop-thu-tin}
+
+\canh{0.52}{ht-01-hop-thu.png}{%
+\so{1} Số cạnh \oo{Hộp thư} là số tin chưa đọc.
+
+\so{2} Tab \oo{Chưa đọc} đếm đúng số đó. Tin chưa đọc có chấm xanh ở đầu dòng.}
+
+\Needspace*{14\baselineskip}
+Các tin của người làm kế hoạch:
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.46\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Tin & Tới ai, khi nào \\
+\midrule
+Đơn hàng DH\ldots{} chuyển sang sản xuất & Người có ô Giao lệnh, khi có đơn mới vào hàng chờ. \\
+Có việc chờ nhận: Lập lệnh sản xuất DH\ldots{} & Người của vai nhận việc, sau vài phút mà việc chưa ai giữ. \\
+Bạn được giao việc: Lập lệnh sản xuất DH\ldots{} & Người được giao lệnh của đơn đó. \\
+Lệnh sản xuất LSX\ldots{} được giao cho bạn & Người được giao lệnh. \\
+Lệnh LSX\ldots{} vào hàng chờ xếp lịch & Người xem được Xếp lịch. \\
+Bộ phận có việc mới chờ giao & Người lập kế hoạch của bộ phận nhận bước. \\
+Yêu cầu đã hoàn tất, bị từ chối hoặc đã bị hủy & Người lập yêu cầu kho, ví dụ đề nghị nhập lập khi bấm
+\oo{Nhận về} ở Thuê gia công. Dòng dưới là mã yêu cầu. \\
+\bottomrule
+\end{tabularx}
+
+\Needspace*{20\baselineskip}
+Bấm một tin thì nội dung hiện bên phải và tin thành đã đọc.
+
+\rong[0.8\linewidth]{ht-02-doc-tin.png}
+
+\so{1} Nút mở trang hoặc chứng từ của tin. Bấm tin về một việc thì mở thẳng ngăn việc đó ở Công việc.
+
+Kho làm xong một yêu cầu thì báo đúng một dòng. Vai không có quyền xem Kho thì tin đó không có nút mở chứng từ, chỉ
+có \oo{Xoá} và \oo{Đánh dấu chưa đọc}. Ủy quyền khi nghỉ và phím tắt xem \kb{hop-thu-doc}{Hộp thư}.
+
+\Needspace*{20\baselineskip}
+\subsection{Việc Lập lệnh sản xuất}\label{viec-lap-lenh}
+
+Phần mềm chỉ tự giao cho Kế hoạch sản xuất một loại việc là \oo{Lập lệnh sản xuất}. Xếp lịch, thuê gia công và vật
+tư không sinh việc, làm ngay ở màn của chúng. Việc này có khi quản trị đã khai người nhận (\kb{phan-viec}{Tab Phân
+việc}) và đơn bán đã chuyển sang sản xuất.
+
+Việc chưa có người nằm ở tab mang tên vai của bạn:
+
+\rong[0.92\linewidth]{viec-03-tab-vai.png}
+
+\so{1} Mở tab của vai. \so{2} Bấm \oo{Nhận việc}, việc chuyển sang \oo{Việc của tôi}.
+
+\Needspace*{20\baselineskip}
+\rong[0.92\linewidth]{viec-01-lap-lenh.png}
+
+\so{1} \oo{Việc của tôi}. \so{2} Bấm \oo{Mở lệnh} hoặc \oo{Làm tiếp}. \q{Máy giao} ở cột Người giao nghĩa là phần
+mềm tự giao.
+
+\Needspace*{20\baselineskip}
+\rong[0.92\linewidth]{viec-02-man-lenh.png}
+
+Màn Lệnh sản xuất mở ra, lọc sẵn các lệnh của đơn đó. \so{1} Dải việc: ai chốt đơn, ai đang làm. Nút bên phải mở
+đơn hàng bán. \so{2} \oo{Trả lại việc}: ghi lý do (bắt buộc), việc về hàng chung cho người khác nhận.
+
+Nhận việc thì bạn thành người phụ trách các lệnh đó. Giao lệnh cho người khác ở mục \ref{giao-don} thì việc cũng
+chuyển theo. Mọi dòng của đơn có lệnh và lệnh đã Sẵn sàng thì việc tự xong, xem lại ở tab \oo{Đã xong}.
+
+\Needspace*{8\baselineskip}
+\subsection{Duyệt}\label{viec-duyet}
+
+Tab \oo{Duyệt} ở Công việc giữ đơn chờ bạn duyệt, đơn bạn đã gửi đang chờ ai và đơn đã xong. Đơn nào tới bạn là do
+luồng đặt ở \kb{quy-trinh-duyet}{Quy trình duyệt}. Cách dùng tab xem \kb{cong-viec}{Công việc}.
 
 % ============================================================
 \Needspace*{16\baselineskip}
@@ -248,7 +324,7 @@ chọn cả trang.
 \so{3} Bấm \oo{Giao}.
 
 Giao xong, màn báo \q{Đã giao N lệnh cho ...}. Lệnh chuyển sang Đã giao và hiện ở tab Lệnh sản xuất. Người được giao
-nhận thông báo ngay, tab Lệnh sản xuất của họ có chấm đỏ.
+có tin ngay ở Hộp thư (mục \ref{hop-thu-tin}), mục Lệnh sản xuất của họ có chấm đỏ.
 
 Lệnh đang giao cho người khác thì hộp hỏi lại, ví dụ \q{1 lệnh đang giao cho X sẽ chuyển sang Y}. Bấm \oo{Chuyển}. Giao
 một bài ghép là giao mọi lệnh trong bài.
@@ -272,26 +348,6 @@ Tab này lọc theo người phụ trách, đọc phạm vi ở dòng Lệnh s�
 \end{itemize}
 
 Người không có ô Giao lệnh thì vào màn là thấy luôn danh sách này, không có tab nào để chọn.
-
-\Needspace*{20\baselineskip}
-\subsection{Việc Lập lệnh sản xuất ở Công việc}\label{viec-lap-lenh}
-
-Khi quản trị đã khai người nhận (\kb{phan-viec}{Tab Phân việc}), đơn bán chuyển sang sản xuất thì việc
-\oo{Lập lệnh sản xuất} hiện ở \duong{Công việc}.
-
-\rong[0.92\linewidth]{viec-01-lap-lenh.png}
-
-\so{1} \oo{Việc của tôi}. Việc chưa có người thì nằm ở tab mang tên vai của bạn, bấm \oo{Nhận việc}.
-\so{2} Bấm \oo{Mở lệnh} hoặc \oo{Làm tiếp}. \q{Máy giao} ở cột Người giao nghĩa là phần mềm tự giao.
-
-\Needspace*{20\baselineskip}
-\rong[0.92\linewidth]{viec-02-man-lenh.png}
-
-Màn Lệnh sản xuất mở ra, lọc sẵn các lệnh của đơn đó. \so{1} Dải việc: ai chốt đơn, ai đang làm. Nút bên phải mở
-đơn hàng bán. \so{2} \oo{Trả lại việc}: ghi lý do (bắt buộc), việc về hàng chung cho người khác nhận.
-
-Nhận việc thì bạn thành người phụ trách các lệnh đó. Giao lệnh cho người khác ở mục \ref{giao-don} thì việc cũng
-chuyển theo. Mọi dòng của đơn có lệnh và lệnh đã Sẵn sàng thì việc tự xong, xem lại ở tab \oo{Đã xong}.
 
 % ============================================================
 \Needspace*{16\baselineskip}

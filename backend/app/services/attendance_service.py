@@ -107,7 +107,10 @@ def _chuan_ot_days(v) -> dict[str, dict[int, int]]:
 
 def gio_da_ghi(repo, r) -> tuple[str | None, bool]:
     """(HH:MM giờ VN, có sang hôm sau) của lượt chấm bù sinh ra khi duyệt yêu cầu chỉnh công."""
-    log = repo.get_log(r.resulting_log_id) if r.resulting_log_id else None
+    return _gio_cua_luot(repo.get_log(r.resulting_log_id) if r.resulting_log_id else None, r)
+
+
+def _gio_cua_luot(log, r) -> tuple[str | None, bool]:
     if log is None:
         return None, False
     luc = _as_utc(log.checked_at).astimezone(VN_TZ)
@@ -3684,9 +3687,11 @@ class AttendanceService:
         emp = self._employee_for_user(user)
         # Giờ VN, không phải giờ máy chủ — cuối tháng lệch múi giờ là hạn mức nhảy sai tháng.
         today = datetime.now(timezone.utc).astimezone(VN_TZ).date()
+        don = self.attendance.requests_by_employee(emp.id)
+        luot = self._luot_da_ghi(don)
         return {
-            "items": [self._req_out(r, emp_name=emp.full_name)
-                      for r in self.attendance.requests_by_employee(emp.id)],
+            "items": [self._req_out(r, emp_name=emp.full_name,
+                                    da_ghi=_gio_cua_luot(luot.get(r.resulting_log_id), r)) for r in don],
             "quota": self.adjust_quota(emp.id, today.year, today.month),
         }
 
@@ -3712,11 +3717,17 @@ class AttendanceService:
         rows, total, dem = self.attendance.loc_requests(
             status=status, employee_ids=allowed, loc=loc, limit=size,
             offset=max(0, (page - 1) * size))
+        luot = self._luot_da_ghi(rows)
         out = []
         for r in rows:
             emp = self.employees.get_by_id(r.employee_id)
-            out.append(self._req_out(r, emp_name=emp.full_name if emp else None))
+            out.append(self._req_out(r, emp_name=emp.full_name if emp else None,
+                                     da_ghi=_gio_cua_luot(luot.get(r.resulting_log_id), r)))
         return out, total, dem
+
+    def _luot_da_ghi(self, don) -> dict:
+        """Lượt chấm bù của cả danh sách đơn, đọc MỘT lần."""
+        return self.attendance.logs_theo_ids([r.resulting_log_id for r in don if r.resulting_log_id])
 
     def mot_request(self, request_id: int) -> dict | None:
         """Một yêu cầu cho ngăn chi tiết; quyền xem do router gác."""

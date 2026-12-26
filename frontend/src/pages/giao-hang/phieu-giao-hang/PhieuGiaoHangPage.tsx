@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ApiError } from "../../../api/client";
 import { phieuGiaoHangApi, type PhieuGiaoBoLoc, type PhieuGiaoDs } from "../../../api/phieuGiaoHang";
-import { useCan } from "../../../auth/permissions";
+import { useCan, useTat } from "../../../auth/permissions";
 import { useAuth } from "../../../auth/useAuth";
 import type { NavigateFn } from "../../../components/AppShell";
 import { Button } from "../../../components/Button";
@@ -168,7 +168,9 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, 
   const rows = ds?.items ?? [];
   const tong = ds?.tong ?? 0;
   const luoi = useCauHinhLuoi(MAN);
-  const cotDu = useMemo(() => COT_PGH.filter((c) => coTien || !c.tien), [coTien]);
+  const coCachGiao = !useTat()("giao_hang_hp");
+  const cotDu = useMemo(() => COT_PGH.filter((c) => (coTien || !c.tien) && (coCachGiao || !c.hp)),
+    [coTien, coCachGiao]);
   const cotHien = luoi.rongHien(luoi.xep(cotDu).filter((c) => !luoi.an.has(c.key)));
   const dieuKien = useMemo(() => dieuKienPhieu(boLoc), [boLoc]);
   const coLoc = !!timTre.trim() || soDieuKien(loc) > 0;
