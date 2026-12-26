@@ -325,7 +325,7 @@ def test_ban_nhanh_xuat_ngay_ghi_cach_giao_len_phieu(client, hp):
         db.commit()
         khach = k.id
     uid = _nguoi_giao("N")
-    than = {"customer_id": khach, "lines": [{"hang_id": hid, "dvt": dv, "qty": 2}],
+    than = {"customer_id": khach, "lines": [{"hang_id": hid, "dvt": dv, "qty": 2}], "dia_chi_giao": "12 Le Loi",
             "xuat": {"kho_id": kho, "ghi_so": False, "phuong_thuc": {"loai": "noi_bo"}}}
     r = client.post("/api/thuong-mai/ban-nhanh", headers=h, json=than)
     assert r.status_code == 400 and "người giao" in r.json()["detail"]

@@ -76,6 +76,8 @@ class DonThuongMaiIn(BaseModel):
     # Người liên hệ của khách cho đơn (được để trống). Vắng: đơn từ báo giá lấy người của báo giá, sửa đơn
     # thì giữ người cũ (docs/design-ha-phuong-30-11-2026.md phần 2).
     contact_id: int | None = None
+    # Nơi giao gõ ở trang đơn (ô "Địa chỉ giao" hiện khi cách giao đưa hàng tới nơi). Vắng: giữ số cũ.
+    dia_chi_giao: str | None = Field(None, max_length=500)
     deposit_pct: float | None = None
     deposit_amount: int | None = Field(None, ge=0)
     ghi_chu: str | None = Field(None, max_length=1000)
@@ -150,6 +152,30 @@ def _gan_lien_he(db: Session, order, body: DonThuongMaiIn, quote) -> None:
     elif order.contact_id is not None and CustomerRepository(db).lien_he_cua(
             order.customer_id, order.contact_id) is None:
         order.contact_id = None   # đổi khách: người của khách cũ không còn đúng
+    _gan_noi_giao(db, order, body)
+
+
+def _gan_noi_giao(db: Session, order, body: DonThuongMaiIn) -> None:
+    """Địa chỉ gõ ở trang đơn, người nhận và điện thoại theo "Người nhận" đã chọn: phiếu giao đọc ở đơn."""
+    from ..repositories.customer_repo import CustomerRepository
+
+    if "dia_chi_giao" in body.model_fields_set:
+        order.delivery_address = (body.dia_chi_giao or "").strip() or None
+    lh = (None if order.contact_id is None
+          else CustomerRepository(db).lien_he_cua(order.customer_id, order.contact_id))
+    order.delivery_contact_name = lh.name if lh else None
+    order.delivery_contact_phone = lh.phone if lh else None
+
+
+def _thieu_dia_chi(body: DonThuongMaiIn, order, pt: dict | None) -> bool:
+    """Cách giao đưa hàng tới nơi mà chưa có địa chỉ: chặn TRƯỚC khi tạo và chốt đơn."""
+    from ..services.giao_hang_hp.phuong_thuc import PT_KHONG_GIAO
+
+    if pt is None or pt["loai"] == PT_KHONG_GIAO:
+        return False
+    cu = order.delivery_address if order is not None and order.customer_id == body.customer_id else None
+    moi = body.dia_chi_giao if "dia_chi_giao" in body.model_fields_set else cu
+    return not (moi or "").strip()
 
 
 def _gan_bao_gia(db: Session, qsvc: QuotationService, quote, order, user: User) -> None:
@@ -335,6 +361,19 @@ def _state(db: Session, authz: AuthorizationService, user: User, order) -> XuatH
         kho=sorted([KhoXuatOut(id=k.id, ma=k.ma, ten=k.ten, ghi_so_duoc=_ghi_so_duoc(db, authz, user, k.id))
                     for k in khos], key=lambda k: (k.id not in duoc, k.ten)),
     )
+
+
+class NoiGiaoOut(BaseModel):
+    dia_chi: str | None = None
+
+
+@router.get("/noi-giao", response_model=NoiGiaoOut)
+def noi_giao(
+    customer_id: int, qsvc: QSvc,
+    user: Annotated[User, Depends(require_permission(MODULE, "create"))],
+) -> NoiGiaoOut:
+    """Địa chỉ giao mặc định của khách, điền sẵn ở trang đơn — cùng luật với báo giá."""
+    return NoiGiaoOut(dia_chi=qsvc._customer_defaults(customer_id)["delivery_address"])
 
 
 @router.get("/kho-xuat", response_model=list[KhoXuatOut])
@@ -584,6 +623,8 @@ def _ban_nhanh(body: BanNhanhIn, svc: OrderService, db: Session, authz: Authoriz
                     pt_cot = pt_svc.kiem(db, body.xuat.phuong_thuc.model_dump() if body.xuat.phuong_thuc else None)
                 except pt_svc.PhuongThucLoi as e:
                     raise DonThuongMaiError(str(e)) from None
+                if _thieu_dia_chi(body, order, pt_cot):
+                    raise DonThuongMaiError("Gõ địa chỉ giao.")
             if body.xuat.ghi_so:
                 bn.kiem_ton(phieu.hang, phieu, body.xuat.kho_id, dong,
                             [ma_don_vi(db, d["don_vi_tinh"]) or "" for d in dong],

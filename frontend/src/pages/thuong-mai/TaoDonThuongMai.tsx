@@ -114,6 +114,28 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
     tienCuoc: ptDk.tien_cuoc != null ? String(ptDk.tien_cuoc) : "", maVanDon: ptDk.ma_van_don ?? "",
   } : { ...CACH_GIAO_TRONG, loai: "khong_giao" });
   const kho = khos.find((k) => k.id === khoId) ?? null;
+  // Địa chỉ giao: hiện khi cách giao đưa hàng tới nơi; điền theo địa chỉ mặc định của khách cho tới khi
+  // người bán tự gõ. Đơn nháp đã lưu địa chỉ thì giữ cho đúng khách đó.
+  const canDiaChi = xuatNgay && coCachGiao && cach.loai !== "" && cach.loai !== "khong_giao";
+  const [diaChi, setDiaChi] = useState(order?.delivery_address ?? "");
+  const diaChiDaGo = useRef(false);
+  const diaChiCua = useRef(order?.delivery_address ? order.customer_id : null);
+  const khachId = khach?.id ?? null;
+  useEffect(() => {
+    if (!token || khachId == null || !canDiaChi || diaChiDaGo.current || diaChiCua.current === khachId) return;
+    let bo = false;
+    setDiaChi("");
+    thuongMaiApi.noiGiao(token, khachId)
+      .then((r) => {
+        if (bo || diaChiDaGo.current) return;
+        diaChiCua.current = khachId;
+        setDiaChi(r.dia_chi ?? "");
+      })
+      .catch((e) => { if (!bo) setErr(loi(e, "Không tải được địa chỉ của khách.")); });
+    return () => { bo = true; };
+  }, [token, khachId, canDiaChi]);
+  const thieuDiaChi = canDiaChi && !diaChi.trim() ? "Gõ địa chỉ giao" : null;
+  const diaChiGui = canDiaChi ? { dia_chi_giao: diaChi.trim() } : {};
   // Tồn từng dòng theo ĐVT của dòng: khoá `${hang_id}|${dvt}`. Nhớ kèm kho đã hỏi để
   // lúc vừa đổi kho không hiện tên kho mới với số của kho cũ.
   const [tonHoi, setTonHoi] = useState<{ kho: number | null; so: Record<string, number> }>({ kho: null, so: {} });
@@ -226,7 +248,7 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
     setErr(null);
     try {
       const body = { customer_id: khach.id, lines, quotation_id: order ? null : baoGia?.id ?? null,
-        ...(coLienHe ? { contact_id: lienHe } : {}),
+        ...(coLienHe ? { contact_id: lienHe } : {}), ...diaChiGui,
         deposit_amount: !traNgay && coc ? Number(coc) : null, ghi_chu: ghiChu.trim() || null,
         // Giữ Xuất hàng + Thanh toán đang chọn để mở Sửa thấy đúng, ngăn đơn hiện ra (14/11/2026).
         du_kien: {
@@ -322,7 +344,7 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
     try {
       onSaved(await thuongMaiApi.banNhanh(token, {
         customer_id: khach.id, lines, ghi_chu: ghiChu.trim() || null, quotation_id: order ? null : baoGia?.id ?? null,
-        ...(coLienHe ? { contact_id: lienHe } : {}),
+        ...(coLienHe ? { contact_id: lienHe } : {}), ...diaChiGui,
         deposit_amount: !traNgay && coc ? Number(coc) : null,
         thu: traNgay ? { receipt_method: cachNhan, amount: phieuGhi,
           company_bank_account_id: cachNhan === "bank_transfer" ? tkId : null,
@@ -356,7 +378,7 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
     <>
       <button type="button" className="btn btn--secondary" onClick={onClose} disabled={luu}>Hủy</button>
       <button type="button" className="btn btn--secondary" onClick={luuNhap} disabled={luu}>Lưu nháp</button>
-      <button type="button" className="btn btn--primary" onClick={taoVaChot} disabled={luu}>{luu ? "Đang lưu…" : nutChinh}</button>
+      <button type="button" className="btn btn--primary" onClick={taoVaChot} disabled={luu || !!thieuDiaChi}>{luu ? "Đang lưu…" : nutChinh}</button>
     </>
   );
 
@@ -506,6 +528,13 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
                   )}
                 </div>
                 {coCachGiao && <ChonCachGiao value={cach} onChange={setCach} oInput="dhb__input" />}
+                {canDiaChi && (
+                  <label className="dtm__o">
+                    <span>Địa chỉ giao <b>*</b></span>
+                    <textarea className="dhb__input tdtm__ghi-chu" rows={2} maxLength={500} value={diaChi}
+                      onChange={(e) => { diaChiDaGo.current = true; setDiaChi(e.target.value); }} />
+                  </label>
+                )}
                 <p className="dtm__lead">Xuất ngay là xuất hết số lượng của đơn. Muốn xuất một phần thì chọn Xuất sau.</p>
               </>
             )}
@@ -598,6 +627,7 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
       {/* Một bộ nút duy nhất, dính đáy màn hình; lỗi hiện ngay cạnh nút vừa bấm. */}
       <footer className="tdtm__chan">
         {err && <span className="tdtm__loi" role="alert">{err}</span>}
+        {!daTao && thieuDiaChi && <span className="tdtm__loi">{thieuDiaChi}</span>}
         {nut}
       </footer>
     </main>

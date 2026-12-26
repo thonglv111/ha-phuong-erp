@@ -33,10 +33,10 @@ export interface CotPGH extends CotLuoi {
 export const COT_PGH: CotPGH[] = [
   { key: "ma", label: "Số", coDinh: true, w: 88, sx: "ma" },
   { key: "khach", label: "Khách hàng" },
-  { key: "tam_tinh", label: "Tạm tính chưa thuế", n: true, tien: true, w: 132, sx: "tam_tinh" },
+  { key: "tam_tinh", label: "Tạm tính chưa thuế", n: true, tien: true, w: 148, sx: "tam_tinh" },
   { key: "trang_thai", label: "Trạng thái", w: 164, sx: "trang_thai" },
-  { key: "ngay_giao", label: "Ngày giao", w: 96, sx: "ngay_giao" },
-  { key: "kho", label: "Kho xuất", w: 124 },
+  { key: "ngay_giao", label: "Ngày giao", w: 104, sx: "ngay_giao" },
+  { key: "kho", label: "Kho xuất", w: 132 },
   { key: "don", label: "Đơn bán", w: 160 },
   { key: "cach_giao", label: "Cách giao", w: 132, hp: true },
   { key: "nguoi_giao", label: "Người giao", w: 120, hp: true },
@@ -143,7 +143,7 @@ export function BangPhieu({
   return (
     <div className="lds-sheet" aria-busy={loading || undefined}>
       <CuonLuoi ghim={soCotGhim(cotBang, luoi?.ghim)}>
-        <table className="lds-g pgh-bang" style={{ minWidth: rongLuoi(cotBang, 236) }}>
+        <table className="lds-g pgh-bang" style={{ minWidth: rongLuoi(cotBang, 200) }}>
           <colgroup>
             {cotBang.map((c) => <col key={c.key} style={c.w ? { width: c.w } : undefined} />)}
           </colgroup>
