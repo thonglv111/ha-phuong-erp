@@ -24,8 +24,19 @@ vi.mock("../giao-hang-hp/ChonCachGiao", async (goc) => ({
     <>
       <button type="button" onClick={() => onChange({ ...value, loai: "noi_bo", nguoiGiaoId: "3" })}>Đi giao</button>
       <button type="button" onClick={() => onChange({ ...value, loai: "khong_giao" })}>Tự lấy</button>
+      <button type="button" onClick={() => onChange({ ...value, loai: "noi_bo", nguoiGiaoId: "" })}>Chưa chọn người</button>
+      <button type="button" onClick={() => onChange({ ...value, loai: "dich_vu", donViVcId: "", tienCuoc: "" })}>Thuê</button>
+      <button type="button" onClick={() => onChange({ ...value, loai: "dich_vu", donViVcId: "2", tienCuoc: "" })}>Chọn đơn vị</button>
     </>
   ),
+}));
+
+vi.mock("./DonThuongMai", async (goc) => ({
+  ...(await goc<typeof import("./DonThuongMai")>()),
+  ChonHang: ({ value, onChange }: { value: unknown; onChange: (h: object, dvt: string) => void }) => (value ? null : (
+    <button type="button" onClick={() => onChange({ id: 7, ma: "A4", ten: "Giấy A4", don_vi_gia: "bai",
+      don_vi_them: null, gia_ban_theo_dvt: { bai: 5000 }, ton_theo_dvt: {} }, "bai")}>Thêm hàng</button>
+  )),
 }));
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -38,6 +49,7 @@ it("địa chỉ giao chỉ hiện khi đi giao, theo khách đến khi người
   vi.spyOn(thuongMaiApi, "noiGiao").mockImplementation(async (_t, id) => ({ dia_chi: id === 1 ? "5 Nguyễn Huệ" : "8 Pasteur" }));
   render(<TaoDonThuongMai onClose={() => {}} onSaved={() => {}} onDoDang={() => {}} />);
   fireEvent.click(screen.getByText("Khách một"));
+  fireEvent.click(screen.getByText("Thêm hàng"));
   expect(o()).toBeNull();
   fireEvent.click(await screen.findByText("Đi giao"));
   await waitFor(() => expect(o()?.value).toBe("5 Nguyễn Huệ"));
@@ -63,4 +75,27 @@ it("địa chỉ giao chỉ hiện khi đi giao, theo khách đến khi người
   fireEvent.click(screen.getByText("Khách hai"));
   fireEvent.click(screen.getByText("Đi giao"));
   await waitFor(() => expect(o()?.value).toBe("8 Pasteur"));
+});
+
+it("thiếu ô bắt buộc nào thì nút khóa và chân trang ghi đúng thứ đó, Lưu nháp không đòi", async () => {
+  vi.spyOn(thuongMaiApi, "khoXuat").mockResolvedValue([{ id: 5, ma: "K", ten: "Kho", ghi_so_duoc: true }]);
+  vi.spyOn(thuongMaiApi, "noiGiao").mockResolvedValue({ dia_chi: "5 Nguyễn Huệ" });
+  render(<TaoDonThuongMai onClose={() => {}} onSaved={() => {}} onDoDang={() => {}} />);
+  const chan = () => screen.getByRole("contentinfo").textContent;
+  const thieu = (cau: string) => { expect(chan()).toContain(cau); expect(nut().disabled).toBe(true); };
+  thieu("Chọn khách hàng");
+  expect((screen.getByRole("button", { name: "Lưu nháp" }) as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(screen.getByText("Khách một"));
+  thieu("Chọn ít nhất một mặt hàng");
+  fireEvent.click(await screen.findByText("Thêm hàng"));
+  fireEvent.change(screen.getAllByRole("textbox", { name: "Số lượng" })[0], { target: { value: "" } });
+  thieu("Số lượng của «Giấy A4»");
+  fireEvent.change(screen.getAllByRole("textbox", { name: "Số lượng" })[0], { target: { value: "2" } });
+  await waitFor(() => expect(nut().disabled).toBe(false));
+  fireEvent.click(screen.getByText("Chưa chọn người"));
+  thieu("Chọn người giao");
+  fireEvent.click(screen.getByText("Thuê"));
+  thieu("Chọn đơn vị vận chuyển");
+  fireEvent.click(screen.getByText("Chọn đơn vị"));
+  thieu("Gõ tiền cước");
 });
