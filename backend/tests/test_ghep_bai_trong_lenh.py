@@ -231,7 +231,7 @@ def _sua(model, id_, **cot):
     ("phat_hanh", "đã lập kế hoạch hoặc phát hành"),
     ("nhieu_to", "nhiều tờ"),
     ("sach", "gấp tay"),
-    ("giu_cho", "giữ chỗ"),
+    ("giu_cho", "giữ hàng"),
     ("tron_goi", "trọn gói"),
     ("yeu_cau_kho", "DNX-GB-1"),
 ])
@@ -542,3 +542,15 @@ def test_tu_ghep_ve_minh_thi_khong_bao(client, monkeypatch):
     c, d = _lsx(ids, 3, ai="giao"), _lsx(ids, 4, ai="lam")
     _ok(_ghep(client, _login(client, "gb_giao"), [c, d], nguoi_phu_trach_id=ids["giao"]))
     assert "lsx_giao" not in gui, "tự nhận về mình thì không báo"
+
+
+def test_tu_choi_ghep_vi_giu_hang_noi_ro_lenh_nao_va_bam_gi(client):
+    ids = _nen()
+    a, b = _lsx(ids, 1), _lsx(ids, 2)
+    _sua(Lsx, b, giu_cho_bat=True)
+    r = _ghep(client, _login(client, "gb_lam"), [a, b])
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"] == (
+        "LSX-GB-2 đang giữ hàng nên chưa ghép được. Mở Kế hoạch vật tư, xem theo Lệnh, "
+        "bấm Nhả hàng ở dòng LSX-GB-2 rồi ghép lại."
+    )

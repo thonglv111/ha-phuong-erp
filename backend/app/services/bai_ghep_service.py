@@ -239,8 +239,8 @@ class BaiGhepService:
         """
         if getattr(bg, "giu_cho_bat", False):
             raise BaiGhepConflict(
-                f"Bài ghép {bg.ma} đang giữ chỗ vật tư — nhả chỗ ở màn Kế hoạch vật tư trước, "
-                "vì đổi thành viên là đổi luôn số giấy cả bài cần."
+                f"Bài ghép {bg.ma} đang giữ hàng nên chưa đổi được lệnh trong bài. Mở Kế hoạch vật tư, "
+                f"xem theo Lệnh, bấm Nhả hàng ở dòng {bg.ma} rồi làm lại."
             )
 
     def _chan_lenh_dang_giu_cho(self, lsx_ids: list[int]) -> None:
@@ -259,8 +259,8 @@ class BaiGhepService:
             return
         ten = ", ".join(sorted(l.ma for l in dang))
         raise BaiGhepConflict(
-            f"{ten} đang giữ chỗ vật tư — nhả chỗ ở màn Kế hoạch vật tư trước khi ghép bài. "
-            "Ghép xong số giấy cần sẽ ÍT HƠN (đó là chỗ ghép bài tiết kiệm), nên phải giữ lại."
+            f"{ten} đang giữ hàng nên chưa ghép được. Mở Kế hoạch vật tư, xem theo Lệnh, "
+            f"bấm Nhả hàng ở dòng {ten} rồi ghép lại."
         )
 
     # ================= TẠO / SỬA THÀNH VIÊN =================
