@@ -6,7 +6,6 @@ import "./ImpositionDiagram.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, type BinhBaiOut } from "../api/client";
 import { useAuth } from "../auth/useAuth";
-import { useCan } from "../auth/permissions";
 
 interface Props {
   khoInDai: number; // ② mm
@@ -129,9 +128,8 @@ export function ImpositionDiagram({
   dvCon = "con", dvTo = "tờ",
 }: Props) {
   const { token } = useAuth();
-  // Bình bài live đòi ô Xem giá của Tính giá; người khác (mở lệnh sản xuất) khỏi gọi cho nhận 403.
-  const can = useCan();
-  const duocTinh = can("tinh_gia_thanh", "view_cost");
+  // Máy chủ từ chối (403) thì nói ra, không vẽ tờ in trắng.
+  const [tuChoi, setTuChoi] = useState(false);
   const [lay, setLay] = useState<BinhBaiOut | null>(null);
   const [pending, setPending] = useState(false);
   const seq = useRef(0);
@@ -141,7 +139,7 @@ export function ImpositionDiagram({
   const ready = khoInDai > 0 && khoInRong > 0 && daiTP > 0 && rongTP > 0;
 
   useEffect(() => {
-    if (!token || !ready || !duocTinh) {
+    if (!token || !ready) {
       setLay(null);
       return;
     }
@@ -163,11 +161,13 @@ export function ImpositionDiagram({
         .then((res) => {
           if (my === seq.current) {
             setLay(res);
+            setTuChoi(false);
             setPending(false);
           }
         })
-        .catch(() => {
+        .catch((e) => {
           if (my === seq.current) {
+            setTuChoi((e as { status?: number } | null)?.status === 403);
             setLay(null);
             setPending(false);
           }
@@ -177,7 +177,7 @@ export function ImpositionDiagram({
     // `chuaTho` là object → so bằng CHUỖI, không thì mỗi lần render lại là một tham chiếu mới và
     // effect bắn liên tục (debounce 300ms không cứu nổi).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, ready, duocTinh, khoInDai, khoInRong, daiTP, rongTP, caoTP, chuaMm, chuaDai, chuaRong,
+  }, [token, ready, khoInDai, khoInRong, daiTP, rongTP, caoTP, chuaMm, chuaDai, chuaRong,
       JSON.stringify(chuaTho ?? null)]);
 
   useLayoutEffect(() => {
@@ -200,6 +200,15 @@ export function ImpositionDiagram({
       <div className="tg-imp tg-imp--empty">
         <ImpIcon />
         <p className="tg-imp__hint">Nhập khổ tờ in và khổ thành phẩm để xem sơ đồ bình bài.</p>
+      </div>
+    );
+  }
+
+  if (tuChoi) {
+    return (
+      <div className="tg-imp tg-imp--empty">
+        <ImpIcon />
+        <p className="tg-imp__hint">Bạn không có quyền xem sơ đồ bình khổ.</p>
       </div>
     );
   }

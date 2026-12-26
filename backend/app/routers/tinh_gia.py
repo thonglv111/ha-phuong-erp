@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..deps import require_permission
+from ..deps import require_any_permission, require_permission
 from ..models.phieu_tinh_gia import PhieuTinhGia
 from ..models.user import User
 from ..schemas.phieu_tinh_gia import PhieuTinhGiaCreate
@@ -23,9 +23,10 @@ from .phieu_tinh_gia import _build_thanh_phan
 
 router = APIRouter(prefix="/api/tinh-gia", tags=["tinh-gia"])
 MODULE = "tinh_gia_thanh"
-#: Cả hai đường ở đây đều bày RUỘT GIÁ (bình bài trả số con/layout; preview trả `result`
-#: đầy đủ từng dòng), nên gác bằng ô chi tiết "Xem chi tiết giá vốn" chứ không phải `read`:
-#: vai chỉ được xem giá vốn TỔNG mà gọi thẳng /preview là lấy lại đúng phần vừa bị giấu.
+#: /preview trả `result` đầy đủ từng dòng tức là RUỘT GIÁ, nên gác bằng ô chi tiết "Xem chi tiết giá
+#: vốn" chứ không phải `read`: vai chỉ được xem giá vốn TỔNG mà gọi thẳng /preview là lấy lại đúng phần
+#: vừa bị giấu. /binh-bai chỉ nhận khổ và trả hình học, không có số tiền, nên thêm người xem được lệnh
+#: sản xuất (cùng ô `san_xuat:read` mà GET /api/lsx/{id} đòi) để xưởng thấy sơ đồ bình khổ.
 
 
 class BinhBaiIn(BaseModel):
@@ -51,7 +52,7 @@ class BinhBaiIn(BaseModel):
 @router.post("/binh-bai")
 def binh_bai(
     payload: BinhBaiIn,
-    _: Annotated[User, Depends(require_permission(MODULE, "view_cost"))],
+    _: Annotated[User, Depends(require_any_permission((MODULE, "view_cost"), ("san_xuat", "read")))],
 ) -> dict:
     """Bình bài live: trả số con + LAYOUT (cols/rows/rotated/usable) để FE vẽ sơ đồ đúng engine + hiệu suất."""
     chua_d, chua_r = payload.chua_dai_mm, payload.chua_rong_mm
