@@ -233,8 +233,7 @@ class StockVoucherService:
                ngay: date | None = None, ma: str | None = None,
                _dc_dest: bool = False, ghi_so: bool = False, **header) -> StockVoucher:
         # Khóa trước khi đọc trạng thái: người gửi có thể đang hủy đề nghị đúng lúc này.
-        self.requests.lock_for_update(request_id)
-        req = self.requests.get_with_lines(request_id)
+        req = self.requests.khoa_nhieu([request_id]).get(int(request_id))
         if req is None:
             raise StockVoucherError("Không tìm thấy yêu cầu.")
         # Phiếu nhập đích của điều chuyển do hệ dựng thay kho nhận — người kho đi không cần quản lý kho nhận.
@@ -1030,6 +1029,9 @@ class StockVoucherService:
             if cand.trang_thai == VOUCHER_DRAFT:
                 src_v = cand  # sẽ ghi sổ CÙNG LÚC (trừ nguồn); đã posted thì bỏ qua (nguồn đã trừ).
 
+        # Sau phiếu kho và phiếu giao, trước mọi lô: hai phiếu cùng một yêu cầu xếp hàng ở đây.
+        self.requests.khoa_nhieu([v.request_id, src_v.request_id if src_v is not None else None])
+
         src_req = self._apply_post(src_v, user) if src_v is not None else None  # trừ nguồn
         req = self._apply_post(v, user, cho_am)                                  # cộng đích
         # Nhật ký cùng giao dịch với sổ kho: phiếu đã vào sổ thì dòng này có, rollback thì mất theo.
@@ -1093,7 +1095,10 @@ class StockVoucherService:
             raise StockVoucherError("Chỉ điều chỉnh được phiếu XUẤT.")
         if v.trang_thai != VOUCHER_POSTED:
             raise StockVoucherError("Chỉ điều chỉnh được phiếu đã ghi sổ.")
-        req = self.requests.get_with_lines(v.request_id)
+        from .phieu_giao_hang import kho as pgh
+
+        pgh.khoa_theo_de_nghi(self.vouchers.db, v.request_id)
+        req = self.requests.khoa_nhieu([v.request_id]).get(v.request_id)
         if req is None:
             raise StockVoucherError("Không tìm thấy yêu cầu của phiếu.")
         # Điều chuyển: vế xuất nguồn là bút toán nội bộ cặp đôi (trừ nguồn ↔ cộng đích) — sửa lệch một
@@ -1505,6 +1510,8 @@ class StockVoucherService:
             # phiếu nhập kho nhận để nháp = "Chờ nhận" — người quản lý kho nhận đếm hàng rồi nhập
             # (`nhan_dieu_chuyen`). Trong lúc chờ, hàng "Đang chuyển": không thuộc tồn kho nào.
             try:
+                self.vouchers.lock_for_update(nhap.id)   # cùng khoá với huỷ và nhận điều chuyển
+                self.requests.khoa_nhieu([xuat.request_id])
                 src_req_post = self._apply_post(xuat, user)
             except StockVoucherError:
                 self.vouchers.db.rollback()
@@ -1615,7 +1622,7 @@ class StockVoucherService:
             # nguyên giá vốn, HSD; yêu cầu xuất nội bộ lùi số đã cấp. Kỳ của phiếu xuất phải còn mở.
             self._assert_period_open(src_v.kho_id, src_v.ngay or date.today())
             src_v = self.vouchers.get_with_lines(src_v.id)
-            src_req_tra = self.requests.get_with_lines(src_v.request_id)
+            src_req_tra = self.requests.khoa_nhieu([src_v.request_id, dest_req.id]).get(src_v.request_id)
             rl_by_id = {rl.id: rl for rl in (src_req_tra.lines if src_req_tra else [])}
             self.lots.khoa_nhieu(ln.lot_id for ln in src_v.lines)
             for ln in src_v.lines:
@@ -1674,6 +1681,7 @@ class StockVoucherService:
         v_id = self.vouchers.draft_ids_by_request([dest_req.id]).get(dest_req.id)
         if v_id is None:
             raise StockVoucherError("Điều chuyển này đã nhập hoặc đã huỷ.")
+        self.vouchers.lock_for_update(v_id)
         v = self.vouchers.get_with_lines(v_id)
         nhom: dict[int, list] = {}
         for ln in v.lines:
