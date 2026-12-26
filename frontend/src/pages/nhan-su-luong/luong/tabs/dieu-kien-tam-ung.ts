@@ -19,7 +19,7 @@ export const TAB_TRANG_THAI: { key: TabTrangThai; nhan: string }[] = [
   { key: "cho_duyet", nhan: "Chờ duyệt" },
   { key: "cho_chi", nhan: "Chờ chi" },
   { key: "da_chi", nhan: "Đã chi" },
-  { key: "tu_choi", nhan: "Từ chối / Huỷ" },
+  { key: "tu_choi", nhan: "Từ chối / Hủy" },
 ];
 
 export const CO_TRANG = 50;

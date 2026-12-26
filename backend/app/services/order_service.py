@@ -1138,13 +1138,14 @@ class OrderService:
                    else DeliveryRepository(self.db).da_giao_theo_dong(order.id))
         if any(sl > 0 for sl in da_giao.values()):
             raise OrderConflict(
-                "Đơn đã giao hàng cho khách nên không huỷ được. "
-                "Khách trả hàng thì ghi hóa đơn rồi lập hóa đơn điều chỉnh.")
+                "Đơn đã giao hàng cho khách nên không hủy được. "
+                "Khách trả hàng thì bấm Khách trả hàng ở phiếu giao hàng; "
+                "phần đã ghi hóa đơn thì Kế toán điều chỉnh hoặc thay thế hóa đơn trước.")
         if la_tm:
             cho = [l.ma for l in tm.luot_cua_don(order.id) if l.trang_thai == LXTM_CHO_XUAT]
             if cho:
                 raise OrderConflict(
-                    f"Đơn còn lượt xuất đang chờ kho: {', '.join(cho)}. Huỷ yêu cầu xuất ở kho trước.")
+                    f"Đơn còn lượt xuất đang chờ kho: {', '.join(cho)}. Hủy yêu cầu xuất ở kho trước.")
 
     # --- Tệp đính kèm của đơn (chỉ thêm/xoá khi nháp) ----
     def _load_editable_draft(self, order_id: int, actor, scope: str) -> Order:

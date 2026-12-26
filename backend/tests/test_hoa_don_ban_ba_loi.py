@@ -98,8 +98,9 @@ def test_huy_don_thuong_mai_da_xuat_bi_chan(client, bat_tm):
     r = _huy(client, h, oid)
     assert r.status_code == 409, r.text
     assert r.json()["detail"] == (
-        "Đơn đã giao hàng cho khách nên không huỷ được. "
-        "Khách trả hàng thì ghi hóa đơn rồi lập hóa đơn điều chỉnh.")
+        "Đơn đã giao hàng cho khách nên không hủy được. "
+        "Khách trả hàng thì bấm Khách trả hàng ở phiếu giao hàng; "
+        "phần đã ghi hóa đơn thì Kế toán điều chỉnh hoặc thay thế hóa đơn trước.")
     assert _trang_thai(oid) == STATUS_ORDERED
 
 
@@ -109,7 +110,7 @@ def test_huy_don_thuong_mai_cho_kho_bi_chan_roi_huy_duoc(client, bat_tm):
     luot = _tm_xuat(client, h, oid, ol, kho, 3, ghi_so=False)
     r = _huy(client, h, oid)
     assert r.status_code == 409, r.text
-    assert r.json()["detail"] == f"Đơn còn lượt xuất đang chờ kho: {luot['ma']}. Huỷ yêu cầu xuất ở kho trước."
+    assert r.json()["detail"] == f"Đơn còn lượt xuất đang chờ kho: {luot['ma']}. Hủy yêu cầu xuất ở kho trước."
     assert _trang_thai(oid) == STATUS_ORDERED
 
     r = client.post(f"/api/kho/de-nghi/{luot['stock_request_id']}/huy-kho", headers=h, json={"ly_do": "Hoãn"})

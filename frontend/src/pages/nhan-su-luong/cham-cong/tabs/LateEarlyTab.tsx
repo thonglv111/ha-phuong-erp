@@ -52,6 +52,7 @@ import {
   useDieuKienDiMuon,
   type LocDiMuon,
 } from "../dieu-kien-cham-cong";
+import { cauSauGuiPhieu } from "./cauSauGuiPhieu";
 
 // --- Tab: Đi muộn / về sớm / nghỉ nửa buổi (module `di_muon`) ----------------
 // Phiếu CHẤM CÔNG ngoại lệ — KHÔNG phải đơn nghỉ phép. 1 phiếu/ngày, khai khoảng VẮNG MẶT,
@@ -528,18 +529,18 @@ function ElFormModal({
     setBusy(true);
     try {
       if (editing) {
-        await api.lateEarly.updateMine(token, editing.id, input);
-        onSaved("Đã lưu phiếu, đang chờ duyệt.");
+        const r = await api.lateEarly.updateMine(token, editing.id, input);
+        onSaved(cauSauGuiPhieu(r.status, { sua: true }));
       } else if (forEmployee) {
         const r = await api.lateEarly.createFor(token, {
           ...input,
           employee_id: employeeId as number,
         });
         const ten = pickedEmp?.full_name ?? "thợ";
-        onSaved(r.status === "approved" ? `Đã tạo và duyệt phiếu cho ${ten}.` : `Đã gửi phiếu của ${ten} đi duyệt.`);
+        onSaved(cauSauGuiPhieu(r.status, { sua: false, hoCho: ten }));
       } else {
-        await api.lateEarly.createMine(token, input);
-        onSaved("Đã gửi phiếu, đang chờ duyệt.");
+        const r = await api.lateEarly.createMine(token, input);
+        onSaved(cauSauGuiPhieu(r.status, { sua: false }));
       }
     } catch (e) {
       setErr(elErr(e)); // NGUYÊN VĂN `detail` của backend — đã tiếng Việt và khớp nhãn UI.
