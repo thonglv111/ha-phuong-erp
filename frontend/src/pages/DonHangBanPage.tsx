@@ -707,8 +707,8 @@ export function OrderDrawer({
   const tienDaNhan = order.tien_khach_da_nhan ?? order.deposit_received;
   const coTienHd = tienDaNhan > order.deposit_received;
   // Đơn đã chốt: Kinh doanh thôi thao tác. Lưu ý sản xuất và Hủy đơn đi ô riêng, Xuất hàng đi ô Xuất hàng
-  // (24/12/2026). Đơn thương mại (In Hà Phương) bán hàng có sẵn, vẫn theo ô Chỉnh sửa.
-  const suaDaChot = laTM ? canUpdate : can("don_hang_ban", "approve_exception");
+  // (24/12/2026). Đơn thương mại theo đúng luật đó, ở dòng quyền của nó (26/12/2026).
+  const suaDaChot = can(laTM ? "don_ban_thuong_mai" : "don_hang_ban", "approve_exception");
   const canCancel = duocHuyDon(order.status, canUpdate, suaDaChot);
 
   async function upConsent(f: File) { if (token) onSaved(await api.orders.uploadConsent(token, order.id, f)); }

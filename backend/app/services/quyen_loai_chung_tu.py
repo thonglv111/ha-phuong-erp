@@ -41,10 +41,9 @@ def module_cua_don_id(db: Session, order_id: int) -> str:
 
 
 def o_huy_don_da_chot(db: Session, order_id: int) -> tuple[str, str]:
-    """Ô (dòng, cột) cho hủy đơn ĐÃ CHỐT. Đơn sản xuất chốt rồi thì Kinh doanh thôi thao tác, cần ô riêng
-    (24/12/2026); đơn thương mại (In Hà Phương) bán hàng có sẵn, vẫn đi ô Chỉnh sửa như trước."""
-    module = module_cua_don_id(db, order_id)
-    return module, ("update" if module == DON_THUONG_MAI else "approve_exception")
+    """Ô (dòng, cột) cho thao tác trên đơn ĐÃ CHỐT. Đơn chốt rồi thì Kinh doanh thôi thao tác, cả đơn sản xuất
+    lẫn đơn thương mại, cần ô riêng "Sửa, hủy đơn đã chốt" (chủ chốt 26/12/2026, mg `0549`)."""
+    return module_cua_don_id(db, order_id), "approve_exception"
 
 
 def module_cua_loai_bao_gia(loai: str | None) -> str:

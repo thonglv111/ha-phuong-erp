@@ -508,6 +508,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             # Đơn hàng bán: GĐ duyệt "đơn đặc thù" + hủy đơn đã chốt. Ghi cọc = Phiếu thu → Tạo (GĐ
             # có sẵn qua `_full` của mọi khoá).
             "don_hang_ban": _full(SCOPE_ALL, can_approve_exception=True),
+            "don_ban_thuong_mai": _full(SCOPE_ALL, can_approve_exception=True),
             "bao_cao_kinh_doanh": _read(SCOPE_ALL),
         },
     ),
@@ -734,6 +735,10 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "bao_gia": _full(SCOPE_ALL, can_approve_exception=True),
             # Không có "Sửa, hủy đơn đã chốt" (26/12/2026). Xuất hàng là việc của Trợ lý kinh doanh.
             "don_hang_ban": {**_full(SCOPE_ALL), "can_request": False},
+            # Thương mại: cùng mức với báo giá, đơn sản xuất ở trên.
+            "bao_gia_thuong_mai": _full(SCOPE_ALL),
+            "don_ban_thuong_mai": {**_full(SCOPE_ALL), "can_request": False},
+            "hang_thuong_mai": _hang_tm_chon(),
             "bao_cao_kinh_doanh": _read(SCOPE_ALL),
             # Xem lệnh SX của MỌI đơn: cùng phạm vi ALL với đơn hàng.
             "lenh_san_xuat": _read(SCOPE_ALL),

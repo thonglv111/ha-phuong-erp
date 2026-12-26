@@ -67,3 +67,12 @@ def test_vai_mau_bat_dau_va_ghi_duoc_san_luong(db, orders, lsx_svc, admin, custo
     db.commit()
     thuc_thi.bat_dau(db, user=u, cong_viec_id=cv.id)
     assert san_luong.tao_batch(db, user=u, cong_viec_id=cv.id, tong=5, tot=5, hong=0, tu_giao=False)["batch_id"]
+
+
+def test_o_don_thuong_mai_da_chot_theo_don_san_xuat(db, monkeypatch):
+    vai = _dung_vai(db, monkeypatch, "thuong_mai")
+    for ten in ("NV Sales", "Trưởng phòng KD", "Giám đốc Kinh doanh", seed.ADMIN_ROLE):
+        q = vai[ten]
+        assert q["don_ban_thuong_mai"].can_approve_exception == q["don_hang_ban"].can_approve_exception, ten
+    assert vai[seed.ADMIN_ROLE]["don_ban_thuong_mai"].can_approve_exception
+    assert not vai["NV Sales"]["don_ban_thuong_mai"].can_approve_exception

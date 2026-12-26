@@ -698,11 +698,11 @@ Sửa trong `app/seed.py`. Phân hệ tắt thì `seed_roles` bỏ qua các dòn
 | Thương mại | NV Sales, Trưởng phòng KD | Báo giá và đơn thương mại cùng mức với báo giá, đơn sản xuất (Của tôi, Phòng); Hàng thương mại: Xem, thấy giá |
 | Thương mại | Trợ lý kinh doanh | Xem đơn thương mại (Tất cả); ô Phiếu giao hàng đã có sẵn |
 
-Còn lệch, cần chủ quyết:
+Đã chốt (26/12/2026):
 
-- Đơn thương mại đã chốt: nút Hủy và thao tác tay đi ô Chỉnh sửa (quyết 24/12), nên Sale và Trưởng phòng kinh doanh hủy được đơn đã chốt, khác đơn sản xuất. Sửa nội dung đơn đã chốt thì máy chủ vẫn chặn.
-- Ô "thấy giá" của Hàng thương mại hiện cả giá nhập gần nhất. Vai kinh doanh cũng đã có Xem giá vốn ở báo giá thương mại (cùng mức báo giá in ấn).
-- Giám đốc Kinh doanh chưa được cấp mục thương mại vì yêu cầu không nhắc tới.
+- Đơn thương mại đã chốt theo đúng luật đơn sản xuất: hủy đi ô "Sửa, hủy đơn đã chốt" ở dòng Đơn hàng thương mại. Đơn nháp vẫn đi ô Chỉnh sửa, nên Xuất ngay ở quầy không đổi. Migration `0549_o_don_thuong_mai_da_chot` chép ô này cho vai đang có Chỉnh sửa để không ai mất quyền trên cơ sở dữ liệu đang chạy; quản trị tự bỏ tích ở vai kinh doanh.
+- Ô "thấy giá" của Hàng thương mại hiện cả giá nhập gần nhất: giữ như đã cấp.
+- Giám đốc Kinh doanh có các mục thương mại cùng mức với đơn sản xuất của chính vai đó. NV Sales, Trưởng phòng Kinh doanh và Giám đốc Kinh doanh đều không có ô "Sửa, hủy đơn đã chốt"; chỉ vai quản trị Giám đốc có sẵn.
 
 ### Phải khai trước khi dùng
 

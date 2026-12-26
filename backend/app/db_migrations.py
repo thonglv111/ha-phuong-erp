@@ -22351,3 +22351,18 @@ def _migrate_o_huy_don_mua(db: Session) -> None:
 
 
 MIGRATIONS.append(("0548_o_huy_don_mua", _migrate_o_huy_don_mua))
+
+
+def _migrate_o_don_thuong_mai_da_chot(db: Session) -> None:
+    """Đơn thương mại đã chốt chuyển từ ô Chỉnh sửa sang ô "Sửa, hủy đơn đã chốt" như đơn sản xuất (26/12/2026).
+    Vai đang có ô Chỉnh sửa ở `don_ban_thuong_mai` được chép sang để không ai mất quyền; quản trị tự bỏ tích ở
+    vai kinh doanh."""
+    if "role_permissions" not in set(inspect(db.get_bind()).get_table_names()):
+        return
+    db.execute(text(
+        "UPDATE role_permissions SET can_approve_exception = TRUE"
+        " WHERE module_key = 'don_ban_thuong_mai' AND can_update AND NOT can_approve_exception"))
+    db.commit()
+
+
+MIGRATIONS.append(("0549_o_don_thuong_mai_da_chot", _migrate_o_don_thuong_mai_da_chot))
