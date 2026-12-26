@@ -773,7 +773,7 @@ Chỉ máy dùng dữ liệu mẫu, không migration. Test: `tests/test_vai_mau_
 | Giám đốc Kinh doanh | thêm Xem Phiếu giao hàng, không thấy tiền (như Trưởng phòng KD) |
 | Kế toán bán hàng | thêm Xem Công nợ phải thu, Khách hàng, Đơn hàng thương mại |
 | Kế toán tổng hợp | thêm Xem Đơn hàng thương mại, Báo cáo công nợ, Báo cáo thu chi |
-| Tổ trưởng SX của một tổ | chỉ còn dòng tổ mình: Xem, Thực hiện lệnh, Xác nhận sản lượng, Kho |
+| Tổ trưởng SX của một tổ | chỉ còn dòng tổ mình: Xem, Thực hiện lệnh, Xác nhận sản lượng, Kho. Tổ là một bộ phận thì thêm Kế hoạch của chính bộ phận đó: Xem, Giao việc (27/12), vì trước đó ngoài Giám đốc không vai mẫu nào giao được việc sau khi phát lệnh |
 | Thợ SX của một tổ | chỉ còn dòng tổ mình: Xem, Thực hiện lệnh |
 | Thủ kho, Quản lý kho | bỏ mọi dòng tổ và Xếp lịch: các đường nhập xuất, phiếu kho không hỏi hai thứ này |
 

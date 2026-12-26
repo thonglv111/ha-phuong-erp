@@ -47,12 +47,14 @@ from ...repositories.don_vi_do_repo import DonViDoRepository, nhan_don_vi
 from ...repositories.kho_hang_repo import KhoHangRepository
 from ...repositories.order_repo import OrderRepository
 from ...repositories.san_xuat_kcs_repo import SanXuatKcsRepository
+from ...repositories.rbac_repo import RoleRepository
 from ...repositories.san_xuat_repo import SanXuatRepository
 from ...repositories.san_xuat_san_luong_repo import SanXuatSanLuongRepository
 from ...repositories.stock_lot_repo import StockLotRepository
 from ...repositories.stock_request_repo import StockRequestRepository
 from ..dong_giay import TRAM_MAC_DINH, tram_cua
 from ..kho_thanh_pham import id_kho_thanh_pham, ton_o_kho_thanh_pham
+from ..rbac_service import AuthorizationService
 from ..stock_request_service import StockRequestError, StockRequestService
 from ..thanh_pham_khai_bao import CumBan, cum_ban, gia_ban_cum, khai_cum, thanh_pham_cua_cum
 from ..vat_lieu_kho_service import VatLieuKhoError
@@ -168,14 +170,17 @@ def loi_quy_doi(db: Session, *, tu_dv: str, sang_dv: str, cv, tp, dich: str) -> 
     )
 
 
-def _he_so_cho_nhap(db: Session, hang, tp, don_vi_kcs: str, cv=None) -> float:
+def _he_so_cho_nhap(db: Session, hang, tp, don_vi_kcs: str, cv=None, user=None) -> float:
     """Hệ số quy số đạt (đơn vị ra công đoạn) sang đơn vị của món — lỗi nói bằng lời nghiệp vụ."""
     if not (tp.don_vi_gia or "").strip():
         dvt = getattr(tp, "dvt_vua_de", None)
         if dvt:
+            # Chỉ đường tới màn Đơn vị & quy đổi khi người bấm vào được nó; người khác thì nhờ.
+            tu_them = user is None or AuthorizationService(RoleRepository(db)).can(user, "dm_don_vi", "create")
             raise ValueError(
                 f"Đơn vị «{dvt}» của dòng đơn «{tp.ten}» chưa có trong danh mục nên chưa nhập kho được. "
-                f"Thêm đơn vị «{dvt}» ở Cấu hình danh mục ▸ Đơn vị & quy đổi rồi làm lại."
+                + (f"Thêm đơn vị «{dvt}» ở Cấu hình danh mục ▸ Đơn vị & quy đổi rồi làm lại." if tu_them
+                   else f"Nhờ người quản lý danh mục thêm đơn vị «{dvt}» rồi làm lại.")
             )
         raise ValueError(
             f"Thành phẩm {tp.ma} chưa khai đơn vị — khai ở Cấu hình danh mục ▸ Thành phẩm rồi gửi lại."
@@ -407,7 +412,7 @@ def lap_yeu_cau_nhap_tp(
     theo_ma: dict[int, dict] = {}
     for cum, sl_kcs in zip(nguon.cums, _chia_theo_cum(so_kcs, nguon.cums)):
         tp = khai_cum(db, nguon.order, cum)
-        sl = round(sl_kcs * _he_so_cho_nhap(db, hang, tp, don_vi_kcs, cv), 2)
+        sl = round(sl_kcs * _he_so_cho_nhap(db, hang, tp, don_vi_kcs, cv, user), 2)
         if sl <= 0:
             continue
         d = theo_ma.setdefault(tp.id, {"tp": tp, "sl": 0.0, "tien": 0.0, "du_gia": True})
