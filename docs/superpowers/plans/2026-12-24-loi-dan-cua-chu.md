@@ -13,7 +13,7 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 
 | # | Mục tiêu | Gói | SVN | HP |
 | --- | --- | --- | --- | --- |
-| 1 | Quy trình duyệt tự cấu hình trên màn, không còn viết cứng ai duyệt | A, B, D, E, F | Rà mã 26/12: mọi nút và đường duyệt cũ đều chỉ cho người đang giữ việc theo luồng quyết; câu báo gửi báo giá cho khách đã thôi ghi cứng người duyệt; còn tên ô quyền Duyệt đang đổi ở dòng 17 | |
+| 1 | Quy trình duyệt tự cấu hình trên màn, không còn viết cứng ai duyệt | A, B, D, E, F | Đạt. Rà mã 26/12: mọi nút và đường duyệt cũ đều chỉ cho người đang giữ việc theo luồng quyết; câu báo gửi báo giá cho khách đã thôi ghi cứng người duyệt; tên ô quyền Duyệt đã đổi | Đạt. Rà mã 26/12: phần duyệt giống hệt bản Sao Việt Nhật, chỗ lệch chỉ là thương hiệu và quyền xem đơn thương mại; đặt luồng rồi chạy chứng từ thật đã bấm ở dòng 1b, 2, 8, 10, 11 |
 | 1b | Đặt điều kiện rẽ nhánh trên màn như qt-mold: chia theo mốc và tự đặt điều kiện, đủ phép so, rồi chứng từ thật đi đúng nhánh | A, B | Đạt. Tự bấm 25/12: tự đặt điều kiện, chia theo mốc, Thử với chứng từ | Đạt. Tự bấm 26/12: tự đặt điều kiện, chia theo mốc rồi gửi đơn mua thật đi đúng nhánh |
 | 2 | Bước duyệt chọn được theo vai, và thiết lập được tổ trưởng chỉ duyệt tổ mình | A, B | Đạt. Tự bấm 25/12 | Đạt. Tự bấm 26/12: đặt vai Tổ trưởng SX, Đúng phòng mình; đơn của thợ Tổ In chỉ tới tổ trưởng In, tổ trưởng Bế không thấy |
 | 3 | Hộp thư: một chỗ nhận mọi thông báo | C | Đạt. Tự bấm 26/12: số cạnh Hộp thư, trên chuông và tab Chưa đọc luôn khớp; kho xuất xong báo đúng một dòng, người không có quyền xem kho thì không có nút mở chứng từ | Đạt. Tự bấm 26/12: tin tới trong một giây, đọc và duyệt ngay trong Hộp thư, số luôn khớp, kho xuất xong báo đúng một dòng, điện thoại |
@@ -28,7 +28,7 @@ session không tính. Còn một dòng chưa Đạt thì chưa báo xong. Phân 
 | 12 | Lập hóa đơn từ phiếu giao hàng | G | Đạt. Tự bấm 26/12, phần khách trả đang chờ kho nhập không lập được hóa đơn | Đạt. Tự bấm 26/12: kế toán lập từ phiếu, phiếu sang Hoàn thành; khách trả 7 thì chỉ còn lập được 93 |
 | 13 | In từ phiếu giao hàng, chọn một trong hai mẫu | G | Đạt. Tự bấm và in thử hai mẫu 26/12 | Đạt. Tự bấm xem trước hai mẫu 26/12, có biển số xe và nhân viên bán hàng |
 | 14 | Trợ lý bấm Xuất hàng bằng ô quyền riêng; Kinh doanh chỉ thao tác đơn nháp | G, H | Tự bấm 26/12: Sale mở đơn đã chốt chỉ xem, đơn nháp thì sửa và hủy được; Trợ lý có nút Lập phiếu giao hàng; vai mẫu cho cài mới đã có Trợ lý kinh doanh với đủ ô | Tự bấm 26/12: Trợ lý lập và xác nhận phiếu, Sale mở đơn đã chốt chỉ xem, không có nút lập phiếu; Sale sửa ngày giao đơn nháp, chốt xong thì nút Sửa và Hủy đơn mất. Còn soát ô quyền ở lần kiểm cuối |
-| 15 | In Hà Phương không cho tồn kho âm | G, H | | Tự bấm 26/12: đơn thương mại xuất quá tồn bị chặn; phiếu giao hàng lấy đơn thiếu tồn hiện "Tồn 0, thiếu 50" và khóa nút Xác nhận; hai người cùng xác nhận trên Postgres thì một phiếu bị chặn; đơn sản xuất đòi 100 trên tồn 30 bị khóa nút, giao 30 thì đơn ghi còn 70; hai bản khóa kho đã gộp sang (`e89c1386`), còn chờ kết quả test ở Hà Phương |
+| 15 | In Hà Phương không cho tồn kho âm | G, H | không yêu cầu | Đạt. Tự bấm 26/12: đơn thương mại xuất quá tồn bị chặn; phiếu giao hàng lấy đơn thiếu tồn hiện "Tồn 0, thiếu 50" và khóa nút Xác nhận; hai người cùng xác nhận trên Postgres thì một phiếu bị chặn; đơn sản xuất đòi 100 trên tồn 30 bị khóa nút, giao 30 thì đơn ghi còn 70; hai bản khóa kho đã gộp sang (`e89c1386`), test kho ở Hà Phương xanh hết |
 | 16 | Giao diện dễ dùng, dễ hiểu, sát qt-mold, module đặt đúng chỗ trên thanh bên | mọi gói | | |
 | 17 | Kiểm và sửa lại ma trận phân quyền sau khi xong hết | H | Tới 26/12: đổi tên sáu ô, gỡ ô duyệt cũ, luật hủy đơn mua đều đạt; vai mẫu cài mới đã sửa; khối "Vai này đang duyệt" ở trang vai đã có, còn lần kiểm cuối | |
 | 18 | Tài liệu hướng dẫn khớp với phần mềm mới | H | | |
@@ -92,6 +92,8 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
   số mới. Thử lại trên Postgres: mười vòng đều đúng, người sau chờ rồi trừ từ số mới, thiếu thì báo không đủ. Đã commit `1701a44b`, đã sang Hà Phương (`bafe382d`).
   Cùng loại: hai phiếu của một yêu cầu kho ghi sổ cùng lúc mất một lần cộng số đã xuất. K sửa thêm khóa yêu cầu; thử trên Postgres bốn vòng đều đúng. Đã commit `54212542`, đã sang Hà Phương (`e89c1386`).
 - Tin chuông hiện ngay trên màn thật, không phải tải lại trang: Hà Phương đạt 26/12, còn xem ở Sao Việt Nhật.
+- Lượt test máy chủ Hà Phương 26/12 trên `e89c1386` (81 tệp và ba thư mục): 5308 đạt, 4 đỏ. Ba ca là test cũ chưa theo luật mới (người giữ việc mới duyệt được,
+  đơn chờ duyệt phải rút rồi mới hủy), đỏ cả ở Sao Việt Nhật, A đang sửa test; một ca chỉ đỏ vì bảng mã chữ Windows. Phải xanh hết trước khi đẩy lên.
 - Tài khoản lập Phiếu giao hàng phải gắn hồ sơ nhân viên, chưa gắn thì xác nhận bị từ chối. Trước khi bàn giao phải kiểm tài khoản Trợ lý ở cả hai bản.
 - Dữ liệu giả `frontend/src/pages/quy-trinh-duyet/__thu__/` và cờ `VITE_DUYET_THU`: đã gỡ, rà lại 26/12 không còn.
 - Các gói D, E, F: mỗi loại chứng từ tự viết `doc_dong` không khóa, `khoa_nhieu` và `doc_nhieu` đọc theo lô, khai `trang_thai()` để tab Trạng thái không trống.
