@@ -49,6 +49,13 @@ export interface SuKien {
 
 const hai = (n: number) => String(n).padStart(2, "0");
 
+/** Tên trường đứng giữa câu: hạ chữ cái đầu. Từ đầu viết tắt ("VAT", "NV") thì giữ nguyên. */
+export function haChuDau(ten: string): string {
+  const dau = ten.split(" ")[0] ?? "";
+  if (dau.length > 1 && dau === dau.toLocaleUpperCase("vi")) return ten;
+  return ten.charAt(0).toLocaleLowerCase("vi") + ten.slice(1);
+}
+
 /** Hôm nay chỉ ghi giờ, ngày khác ghi ngày; `du` giữ cả hai (bảng lịch sử). */
 export function lucChu(at: string | null, bayGio: Date = new Date(), du = false): string {
   if (!at) return "";
@@ -430,7 +437,7 @@ export function cacCot(soDo: SoDoChungTu | null | undefined, duong: DuongDaDi | 
             : giaTriChu(t, field ? duong?.values[field] : undefined, ten, false);
           them({
             kieu: "re", key: n.id,
-            tieuDe: t ? `Xét ${t.title.toLocaleLowerCase("vi")}` : "Theo điều kiện",
+            tieuDe: t ? `Xét ${haChuDau(t.title)}` : "Theo điều kiện",
             giaTri: thay || tenChon,
             nhanh: tenChon,
             khongDi: n.branches.filter((b) => b !== chon && b.active).map((b) => {

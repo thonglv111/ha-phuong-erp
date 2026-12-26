@@ -1,4 +1,5 @@
 // Cách sơ đồ nói bằng lời: chữ trên thẻ, tên nhánh, câu của từng lỗi. Không để lộ mã hay tên trường.
+import { haChuDau } from "../../../components/duyet/duongDi";
 import type { RoleHolders, TruongLoai } from "../../../api/duyet";
 import type {
   ApproverSource, ConditionNode, DecisionMode, FlowCondition, FlowGraph, FlowIssue, ParallelNode, ReturnTarget, StepNode,
@@ -242,7 +243,7 @@ export function taoMoTa(
     },
     re: (node) => ({
       title: node.kind === "parallel" ? "Song song"
-        : node.rule.kind === "ranges" && node.rule.field ? `Xét ${tenTruong(truong, node.rule.field).toLocaleLowerCase("vi")}`
+        : node.rule.kind === "ranges" && node.rule.field ? `Xét ${haChuDau(tenTruong(truong, node.rule.field))}`
           : "Theo điều kiện",
       sub: `${node.branches.length} nhánh`,
     }),

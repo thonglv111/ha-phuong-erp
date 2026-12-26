@@ -239,6 +239,13 @@ describe("cacCot", () => {
     expect(cot2.at(-1)!.nhanVao).toBe("Nhà cung cấp khác Thép Đại Cát");
   });
 
+  it("tên trường ở khối rẽ: chỉ hạ chữ cái đầu, giữ chữ viết tắt", () => {
+    const thap = { nodes: [], choices: { c: "thap" }, values: { total: 5_000_000 } };
+    const re = (title: string) => cacCot(soDoTien(), thap, cacO([vong(1, [])], HOM_NAY), [{ ...TIEN, title }])[1];
+    expect(re("Giá trị trước VAT")).toMatchObject({ tieuDe: "Xét giá trị trước VAT" });
+    expect(re("VAT của đơn")).toMatchObject({ tieuDe: "Xét VAT của đơn" });
+  });
+
   it("rẽ nhánh đứng cuối mà nhánh đi không có bước thì thêm ô kết", () => {
     const thap = { nodes: [], choices: { c: "thap" }, values: { total: 5_000_000 } };
     const cot = cacCot(soDoTien(), thap, cacO([vong(1, [])], HOM_NAY), [TIEN]);
