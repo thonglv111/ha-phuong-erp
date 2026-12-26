@@ -71,9 +71,10 @@ export function slText(w: SxWorkItem): string {
     const dv = nhanChangLenh(w.don_vi_ra || w.don_vi_vao, w.don_vi_tinh);
     return w.so_luong_ra ? `${num(w.so_luong_ra)}${dv ? ` ${dv}` : ""}` : "—";
   }
-  const vao = `${num(w.so_luong_vao)}${w.don_vi_vao ? ` ${nhanChangLenh(w.don_vi_vao, w.don_vi_tinh)}` : ""}`;
-  const ra = `${num(w.so_luong_ra)}${w.don_vi_ra ? ` ${nhanChangLenh(w.don_vi_ra, w.don_vi_tinh)}` : ""}`;
-  return `${vao} → ${ra}`;
+  // Bên không mang số lượng (0 / trống) thì bỏ, không ghi "0 con → 0 cái".
+  const ben = (so: number | null | undefined, dv: string | null | undefined) =>
+    so ? `${num(so)}${dv ? ` ${nhanChangLenh(dv, w.don_vi_tinh)}` : ""}` : "";
+  return [ben(w.so_luong_vao, w.don_vi_vao), ben(w.so_luong_ra, w.don_vi_ra)].filter(Boolean).join(" → ") || "—";
 }
 
 /** Ô khối lượng trên bảng / lịch của tổ — luật 27/09/2026: NHẬN bao nhiêu, TỐT bao nhiêu, bấm

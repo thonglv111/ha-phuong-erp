@@ -52,7 +52,7 @@ export function dongQuyCach(qc: SxQuyCachThe): [string, string, string][] {
     } else if (k === "cach_in" && typeof v === "string") {
       out.push([k, nhan, nhanCachIn(v) ?? v]);
     } else if (v != null) {
-      out.push([k, nhan, `${v}${duoi}`]);
+      out.push([k, nhan, `${typeof v === "number" ? v.toLocaleString("vi-VN") : v}${duoi}`]);
     }
   }
   return out;

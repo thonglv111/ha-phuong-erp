@@ -463,6 +463,29 @@ describe("ThsxDrawer · thẻ Quy cách chạy máy", () => {
     );
     return screen.getByRole("heading", { name: "Quy cách" }).closest(".thsx-b-qc") as HTMLElement;
   }
+  it.each([
+    [0, 0, "—"],
+    [1200, 0, "1.200 con"],
+    [null, 500, "500 cái"],
+    [1200, 500, "1.200 con → 500 cái"],
+  ])("mục Kế hoạch, khối lượng vào %s ra %s", (so_luong_vao, so_luong_ra, chu) => {
+    const ct = chiTiet(true, true);
+    Object.assign(ct.cong_viec, { so_luong_vao, so_luong_ra, don_vi_vao: "con", don_vi_ra: "cai", don_vi_tinh: "cái" });
+    render(
+      <ThsxDrawer chiTiet={ct} loading={false} candidates={[]} hoTroUngVien={[]}
+        mayOptions={[]} exec={{} as ThsxExec} busy={false} onGiao={vi.fn()} onRut={vi.fn()}
+        onBatDau={vi.fn()} onNhanKhuon={vi.fn()} onTraKhuon={vi.fn()} onTamDung={vi.fn()}
+        onKetThuc={vi.fn()} onClose={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: /Quy cách/ }));
+    expect(screen.getByText("Khối lượng").nextElementSibling?.textContent).toBe(chu);
+  });
+
+  it("số đặt của đơn trên thẻ có dấu chấm nghìn", () => {
+    const the = moQuyCach({ so_luong: 20000 });
+    expect(within(the).getByText("SL đặt của đơn").nextElementSibling?.textContent).toBe("20.000");
+  });
+
   // Ngăn B: nhãn trên, giá trị dưới, không dấu ":" — đọc giá trị ngay sau nhãn.
   const giaTri = (the: HTMLElement, nhan: string) => within(the).getByText(nhan).nextElementSibling?.textContent;
 
