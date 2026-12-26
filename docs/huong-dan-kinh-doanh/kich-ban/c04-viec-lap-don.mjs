@@ -8,7 +8,10 @@ const cho = async (page, ms = 1500) => { await page.waitForLoadState("networkidl
 const nut = (page, ten) => page.getByRole("button", { name: ten, exact: true });
 
 export default async ({ page, chup, khoanh, mo }) => {
+  // Chụp lại riêng viec-02: CHI_DAI=1, đăng nhập người đang giữ việc, VIEC=<tên khách hay số chứng từ của việc>.
+  const chiDai = !!process.env.CHI_DAI;
   await mo("cong-viec");
+  if (!chiDai) {
   await page.getByRole("tab", { name: /^Việc nhân viên/ }).click();
   await cho(page);
   await khoanh([
@@ -18,9 +21,10 @@ export default async ({ page, chup, khoanh, mo }) => {
   await chup("viec-01-nhan", TRANG(330));
   await nut(page, "Nhận việc").first().click();
   await cho(page);
+  }
   await page.getByRole("tab", { name: /^Việc của tôi/ }).click();
   await cho(page);
-  await page.locator("tbody tr button.vc-nut").first().click();
+  await page.locator("tbody tr").filter({ hasText: process.env.VIEC || "" }).first().locator("button.vc-nut").click();
   await cho(page, 2000);
   await khoanh([
     { loc: page.getByRole("region", { name: "Việc đang làm" }), so: 1 },
@@ -29,6 +33,7 @@ export default async ({ page, chup, khoanh, mo }) => {
     { loc: page.getByRole("button", { name: /Trả lại việc/ }), so: 4 },
   ]);
   await chup("viec-02-dai", { x: 260, y: 0, width: 1180, height: 900 });
+  if (chiDai) return;
   // Điền ngày giao rồi chốt: việc tự xong, lộ ra ở tab Đã xong (kịch bản c04b).
   await nut(page, "Sửa").click();
   await page.getByPlaceholder("dd/mm/yyyy").fill("20/01/2027");
