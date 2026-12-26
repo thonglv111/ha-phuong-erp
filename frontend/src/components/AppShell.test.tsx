@@ -42,6 +42,15 @@ vi.mock("../pages/mua-hang/phieu-mua-hang/PurchaseRequestsPage", () => ({
   ),
 }));
 
+// Liên kết cũ "Đơn mua hàng" của Kế toán đi qua `LienKetDonMuaCu` (giữ THẬT: nó là khúc đang kiểm). Cùng
+// tệp đó còn ngăn đơn mua và CSS của nó, nạp mất nhiều giây trên máy chậm làm bài đỏ oan ⇒ thay phần nặng.
+vi.mock("../pages/mua-hang/don-mua-chung/NganDonMua", () => ({ NganDonMua: () => null }));
+vi.mock("../pages/ke-toan/shared/NganPhai", () => ({ NganPhai: () => null }));
+vi.mock("../pages/mua-hang/mua-cho/OMuaCho", () => ({ useMoLenh: () => undefined }));
+vi.mock("../pages/accounting.css", () => ({}));
+vi.mock("../pages/purchase.css", () => ({}));
+vi.mock("../pages/ke-toan/ke-toan.css", () => ({}));
+
 vi.mock("../pages/nhan-su-luong/luong", () => ({ LuongPage: () => <div data-testid="probe-luong" /> }));
 
 vi.mock("../pages/LenhSanXuatPage", () => ({
@@ -85,6 +94,8 @@ vi.mock("../pages/san-xuat-xuong/SanXuatXuongPage", () => ({
   ),
 }));
 
+// Nạp sẵn khúc chuyển hướng lúc gom bài (không tính giờ): để `lazy` nạp giữa bài thì máy chậm đỏ oan.
+import "../pages/mua-hang/don-mua-chung/XemDonMuaTheoMa";
 import { AppShell } from "./AppShell";
 import { AuthContext, type AuthState } from "../auth/AuthContext";
 
