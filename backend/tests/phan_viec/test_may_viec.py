@@ -176,6 +176,10 @@ def test_dat_mua_theo_tung_mon(client):
         assert client.post(f"/api/purchase-requests/{d['id']}/submit", headers=h).status_code == 200
     assert _mot("dat_mua", yc["id"]).trang_thai == VIEC_XONG
 
+    # Đơn đang chờ duyệt: rút về nháp trước rồi mới huỷ được. Vừa rút, đơn còn Nháp nên việc đã mở lại.
+    r = client.post(f"/api/duyet/documents/don_mua_hang/{don2['id']}/withdraw", headers=h)
+    assert r.status_code == 200, r.text
+    assert _mot("dat_mua", yc["id"]).trang_thai == VIEC_CHO
     r = client.post(f"/api/purchase-requests/{don2['id']}/cancel", json={"reason": "đổi ý"}, headers=h)
     assert r.status_code == 200, r.text
     assert _mot("dat_mua", yc["id"]).trang_thai == VIEC_CHO

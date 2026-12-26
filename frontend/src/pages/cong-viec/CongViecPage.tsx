@@ -429,7 +429,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
         <BangCuaToi token={token} che={xemViec} dem={tabs?.mine} onChe={setXemViec} onViec={setViecId} onMo={onMo} />
       )}
       {donVi && (
-        <BangPhong key={donVi.id} token={token} toiId={auth.user?.id ?? null} donVi={donVi} che={xemViec}
+        <BangPhong key={`bang-${donVi.id}`} token={token} toiId={auth.user?.id ?? null} donVi={donVi} che={xemViec}
           onChe={setXemViec} onViec={setViecId} onMo={onMo} />
       )}
 
@@ -606,7 +606,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
       )}
 
       {viecId !== null && (
-        <NganViecGiao key={viecId} token={token} toiId={auth.user?.id ?? null} viecId={viecId} onDong={() => setViecId(null)}
+        <NganViecGiao key={`viec-${viecId}`} token={token} toiId={auth.user?.id ?? null} viecId={viecId} onDong={() => setViecId(null)}
           // Nút làm của khâu điền sẵn: màn đích nhận mã việc đang mở.
           onMo={(nav, p) => onMo(nav, p?.deLam ? { ...p, workItem: viecId } : p)} />
       )}

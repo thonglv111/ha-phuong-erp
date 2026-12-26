@@ -193,7 +193,9 @@ export function DonHangBanPage({ navigate, openOrderId, navSeq, eventTick, loai,
   const cotLoc = COT_DH.filter((c) => ((c.key !== "cach_giao" && c.key !== "nguoi_giao") || coCachGiao)
     && (c.key !== "lien_he" || coLienHe));
   // Đơn thương mại: chia lại độ rộng để ngày, tiền, cọc và cách giao hiện trọn.
-  const cotDs = loaiMan === "thuong_mai" ? cotLoc.map((c) => ({ ...c, w: W_TM[c.key] ?? c.w })) : cotLoc;
+  // Bản Hà Phương (có Cách giao) vốn đã cuộn ngang nên cột Mã đơn rộng hẳn để mã và nhãn Gấp chung một dòng.
+  const cotDs = loaiMan === "thuong_mai" ? cotLoc.map((c) => ({ ...c, w: W_TM[c.key] ?? c.w }))
+    : coCachGiao ? cotLoc.map((c) => (c.key === "ma" ? { ...c, w: 156 } : c)) : cotLoc;
   // Thu cọc = lập phiếu thu ⇒ hỏi Phiếu thu → Tạo (13/10/2026, trước đó là ô riêng của Đơn hàng bán).
   const canRecordDeposit = can("phieu_thu", "create");
 
@@ -553,7 +555,7 @@ function ODon({ cot, o, mocNgay, cg }: { cot: string; o: OrderRow; mocNgay: "tao
   switch (cot) {
     case "ma":
       return (
-        <td title={o.quotation_code ? `Từ báo giá ${o.quotation_code}` : undefined}>
+        <td className="dhb-ma" title={o.quotation_code ? `Từ báo giá ${o.quotation_code}` : undefined}>
           {o.order_no}
           {o.is_rush ? <span className="lds-tag lds-do">Gấp</span> : null}
         </td>

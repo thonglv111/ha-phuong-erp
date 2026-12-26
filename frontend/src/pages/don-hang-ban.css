@@ -1964,3 +1964,5 @@
 .lds-g tbody tr td:has(> .dhb-hai) { padding-top: 1px; padding-bottom: 1px; }
 /* Mã PO của khách dài thì xuống dòng, không cắt. */
 .dhb-container .lds-g tbody tr td.dhb-po { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; padding-top: 1px; padding-bottom: 1px; }
+/* Mã đơn kèm nhãn Gấp không đủ chỗ thì nhãn xuống dòng dưới, không bao giờ bị cắt mất. */
+.dhb-container .lds-g tbody tr td.dhb-ma { white-space: normal; line-height: 1.15; padding-top: 1px; padding-bottom: 1px; }

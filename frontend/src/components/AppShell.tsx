@@ -1419,7 +1419,7 @@ export function AppShell() {
   // Mục "Kho" chỉ cần `kho:read`; tab "Phiếu từ đề nghị" (cần create/view_stock) tự ẩn trong KhoPage.
   const hiddenIds = new Set<string>();
   // Điện thoại: bảng tra mục menu cho thanh dưới + chuông việc chờ + tên màn trên thanh trên.
-  const mucDT = laDT && readable ? bangMuc(dynamicItems, itemChildren, readable, hiddenIds) : null;
+  const mucDT = laDT && readable ? bangMuc(dynamicItems, itemChildren, readable, hiddenIds, !phanHeTat.has("thuong_mai")) : null;
 
 
   function renderContent() {

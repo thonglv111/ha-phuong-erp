@@ -8,6 +8,7 @@ from app.db import SessionLocal
 from app.models.lsx import Lsx
 from app.models.order import Order
 from app.models.phan_viec import VIEC_CHO, VIEC_XONG
+from app.repositories.phan_viec_repo import PhanViecRepository
 from app.repositories.rbac_repo import RoleRepository
 from app.models.user import User
 from app.models.role import RolePermission
@@ -60,6 +61,21 @@ def test_kho_co_hang_thi_sinh_viec_gui_kho_het_thi_xong(client, h, vai):
         assert PhanViecRepository(db).phieu_nhap("phieu_giao_hang", [oid]) == {oid: [(None, p["id"], p["ma"])]}
     assert _xac_nhan(client, h, p).status_code == 200
     assert _mot(KHAU, oid).trang_thai == VIEC_XONG
+
+
+def test_so_da_lam_tinh_ca_so_da_gui_kho_nen_viec_xong_ghi_du(client, h, vai):
+    """"Đã làm" của khâu lập phiếu là số đã lên phiếu, kho chưa xuất cũng tính: cộng "Còn" bằng số đặt."""
+    kh = _khach()
+    oid, (lid,) = _don(kh)
+    assert _xac_nhan(client, h, _lap(client, h, kh, (oid, lid, 30))).status_code == 200
+    ra = _do(KHAU, oid)[oid]
+    assert (ra.da, ra.con) == ({lid: 30}, 70)
+    assert _xac_nhan(client, h, _lap(client, h, kh, (oid, lid, 70))).status_code == 200
+    viec = _mot(KHAU, oid)
+    assert viec.trang_thai == VIEC_XONG
+    with SessionLocal() as db:
+        so = PhanViecRepository(db).so_cua([viec.id])[viec.id]
+        assert (float(so.da), float(so.con)) == (100, 0)
 
 
 def test_viec_dang_mo_ma_kho_het_hang_thi_khong_tinh_la_xong(client, h, vai):
