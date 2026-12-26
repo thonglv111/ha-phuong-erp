@@ -41,6 +41,7 @@ import { donViChuoi, nhanDonVi, nhanPhanThieu, themKhuonVaoLenh, tickConLaCuaNgu
 import { bangKeVatTu, giayVaVatTuQuyCach } from "./lsxVatTu";
 import { useNapTenDonVi } from "./tenDonVi";
 import { useDanhMucBuoc } from "./lenh-san-xuat/danhMucBuoc";
+import { nhanGiay } from "./lenh-san-xuat/nhanGiay";
 import {
   BangLoi,
   ChipGap,
@@ -1354,7 +1355,7 @@ export function LsxDetailView({
                   {/* "Khổ giấy nguyên" là kích thước TỜ GIẤY MUA VỀ — thuộc tính của giấy trong
                       danh mục, không phải đơn vị đếm của routing, nên giữ nguyên chữ. Còn "tờ in"
                       chính là đơn vị bước in đang đếm ⇒ lấy tên từ danh mục. */}
-                  <h4 className="khsx-spec__title">Giấy &amp; {dvTo}</h4>
+                  <h4 className="khsx-spec__title">{nhanGiay(dvTo).tieuDe}</h4>
                   {/* Ảnh chụp từ phiếu tính giá và GIỮ NGUYÊN như ảnh chụp: cụm này là thứ đã tính
                       ra giá và đã báo cho khách. Nhãn nói thẳng "chỉ xem" — vì ngay khối dưới là số
                       máy tự tính cũng không sửa được; hai khối cùng "chỉ xem" mà không nói lý do
@@ -1410,7 +1411,7 @@ export function LsxDetailView({
                       )}
                       <KV k="Cách in" v={nhanCachIn(form.qc.quy_cach_in ?? "mot_mat")} />
                       <KVKho k="Khổ tờ nguyên" dai={form.qc.kho_nguyen_dai} rong={form.qc.kho_nguyen_rong} />
-                      <KVKho k={`Khổ ${dvTo}`} dai={form.qc.kho_in_dai} rong={form.qc.kho_in_rong} />
+                      <KVKho k={nhanGiay(dvTo).kho} dai={form.qc.kho_in_dai} rong={form.qc.kho_in_rong} />
                       <KVKho k="Khổ thành phẩm" dai={form.qc.dai_thanh_pham} rong={form.qc.rong_thanh_pham} cao={form.qc.cao_thanh_pham} />
                       {/* Hai ô này CHỈ có nghĩa với hàng NHIỀU TRANG. Thẻ, tờ rơi, hộp thì cả hai
                           luôn là 1/1 — bày ra chỉ tổ chiếm chỗ và mời người ta gõ một số vô nghĩa.

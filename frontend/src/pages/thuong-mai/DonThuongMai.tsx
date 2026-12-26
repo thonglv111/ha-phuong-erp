@@ -547,7 +547,7 @@ export function TheXuatHang({ order, canUpdate, xh, tick, navigate }: {
         <p className="dhb__td-note">Chưa xuất lần nào.</p>
       ) : (
         <div className="dhb__the-bang">
-          <table className="dhb__g">
+          <table className="dhb__g dtm__luot">
             <thead>
               <tr>
                 <th>Lần xuất</th>
