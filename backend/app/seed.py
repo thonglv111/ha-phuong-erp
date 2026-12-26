@@ -21,6 +21,7 @@ from .models.work_calendar import KIND_OFF, SpecialDay
 from .repositories.calendar_repo import CalendarRepository
 from .repositories.customer_repo import CustomerRepository
 from .repositories.rbac_repo import (
+    O_LUON_BAT,
     DepartmentRepository,
     ModuleRepository,
     RoleRepository,
@@ -1173,7 +1174,9 @@ def seed_roles(db: Session, *, chi_phong: str | None = None) -> None:
                 # Phân hệ đang tắt: không cấp cho vai mẫu (Giám đốc vẫn đủ ô để bật lại là dùng được).
                 if role_name != ADMIN_ROLE and module_bi_tat(khoa):
                     continue
-                roles.set_permission(role_id=role.id, module_key=khoa, commit=False, **perm)
+                # Ô LUÔN BẬT: khai đúng như lúc Lưu ma trận sẽ ép, để mở vai rồi Lưu không đổi gì.
+                luon_bat = {k: True for k in O_LUON_BAT.get(khoa, ())}
+                roles.set_permission(role_id=role.id, module_key=khoa, commit=False, **{**perm, **luon_bat})
     db.commit()
 
 
@@ -3311,10 +3314,13 @@ def seed_du_lieu(db: Session, *, demo: bool) -> None:
         seed_vai_theo_to(db)
         # Cây tổ vừa dựng ⇒ dòng quyền theo tổ + chép quyền `san_xuat` của các vai sang đó (cùng
         # luật với migration 0302 — DB trắng chạy migration TRƯỚC khi có tổ nên nó không làm gì).
-        from .db_migrations import chuyen_quyen_san_xuat_sang_to
+        from .db_migrations import chuyen_quyen_san_xuat_sang_to, day_quyen_nhom_xuong_to_la
         from .services.quyen_to import dong_bo_dong_quyen_to
         dong_bo_dong_quyen_to(db)
         chuyen_quyen_san_xuat_sang_to(db)
+        # Hàm trên đặt quyền ở nút đang giữ quyền cũ, kể cả tổ CHA. Tổ cha chỉ là nhóm (lưu ma
+        # trận là trắng dòng đó) nên đẩy xuống tổ lá ngay (cùng luật với migration 0387).
+        day_quyen_nhom_xuong_to_la(db)
         # Khối VĂN PHÒNG: mỗi vai trò có một người thật cầm (tài khoản + hồ sơ + lương). Cũng
         # phải chạy TRƯỚC `backfill_employee_profiles` vì lý do y hệt hàm trên.
         seed_van_phong_staff(db)
