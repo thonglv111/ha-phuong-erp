@@ -21,10 +21,10 @@ import { NganPhieu } from "./NganPhieu";
 const giaDienThoai = () => vi.stubGlobal("matchMedia", (q: string) => ({
   matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {},
 }));
-const duyet = vi.hoisted(() => ({ gia: null as unknown }));
+const duyet = vi.hoisted(() => ({ gia: null as unknown, hep: false }));
 vi.mock("../../../components/duyet/NutDuyetChungTu", () => ({
   useDuyetChungTu: () => duyet.gia ?? { duong: null, coNut: false, chip: null, tab: {} },
-  useManHep: () => false,
+  useManHep: () => duyet.hep,
   ChipDuyet: () => null,
   NutDuyetChungTu: () => null,
 }));
@@ -122,6 +122,25 @@ describe("NganPhieu", () => {
     mo();
     expect(await screen.findByText("Hộp giấy 11")).toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: /Đã lên xe/ })).not.toBeInTheDocument();
+  });
+
+  it("màn hẹp: nút Lập hóa đơn nằm ở chân ngăn", async () => {
+    duyet.hep = true;
+    mo();
+    const nut = await screen.findByRole("button", { name: "Lập hóa đơn" });
+    duyet.hep = false;
+    expect(nut.closest(".kt-ngan__chan")).not.toBeNull();
+  });
+
+  it("số khách nhận khác số giao thì ghi rõ là khách nhận", async () => {
+    goi.chiTiet.mockImplementation(async () => {
+      const p = chiTietMau();
+      p.dong[0].so_luong = 12;
+      p.dong[0].so_giao = 9;
+      return p;
+    });
+    mo();
+    expect(await screen.findByText("khách nhận 9")).toBeInTheDocument();
   });
 
   it("điện thoại: tick một món đã lên xe thì gửi đúng dòng", async () => {

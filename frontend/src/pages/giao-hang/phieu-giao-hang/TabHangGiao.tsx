@@ -99,7 +99,7 @@ function DaLapHoaDon({ d }: { d: PhieuGiaoHangDongCT }) {
 function SoTra({ d }: { d: PhieuGiaoHangDongCT }) {
   return (
     <>
-      {d.so_giao != null && d.so_giao !== d.so_luong && <span className="pgh-phu">{`giao ${soVN(d.so_giao)}`}</span>}
+      {d.so_giao != null && d.so_giao !== d.so_luong && <span className="pgh-phu">{`khách nhận ${soVN(d.so_giao)}`}</span>}
       {d.cho_tra > 0 && <span className="pgh-phu pgh-phu--mot">{`chờ nhập lại ${soVN(d.cho_tra)}`}</span>}
     </>
   );

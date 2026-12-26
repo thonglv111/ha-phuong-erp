@@ -38,6 +38,9 @@ import "./phieu-giao.css";
 /** Trạng thái còn hàng khách đã nhận chưa ghi hóa đơn hết. */
 const CON_GHI_DUOC = ["xuat_mot_phan", "cho_hoa_don", "hoa_don_mot_phan"];
 
+/** Ô cuối của đường duyệt: phiếu giao duyệt xong thì đi sang kho. */
+const SAU_DUYET = [{ unit: { id: "kho", title: "Gửi kho xuất" }, title: null }];
+
 export function NganPhieu({
   id, eventTick, navigate, len, xuong, onDong, onDoi, onSua, chiXem = false,
 }: {
@@ -130,6 +133,12 @@ export function NganPhieu({
   const inDuoc = !chiXem && !!p && p.dong.some((d) => d.so_xuat > 0);
   const lapHd = !chiXem && !!p && can("hoa_don_ban", "create") && CON_GHI_DUOC.includes(p.trang_thai_hien)
     && p.orders.some((o) => !o.chua_ghi_duoc_vi);
+  // Một nút, hai chỗ đứng: đầu ngăn trên máy tính, chân ngăn khi màn hẹp.
+  const nutLapHd = lapHd ? (
+    <Button variant="accent" onClick={() => setDangGhiHd(true)}>
+      <FilePlus2 size={15} aria-hidden="true" /> Lập hóa đơn
+    </Button>
+  ) : null;
   const suaDuoc = !chiXem && !!p && !!onSua && can("phieu_giao_hang", "update") && ["nhap", "bi_tra_lai"].includes(p.trang_thai);
   const xemKho = can("kho", "read");
   const traDuoc = !chiXem && !!p && can("phieu_giao_hang", "handover") && p.dong.some((d) => d.con_tra > 0);
@@ -175,14 +184,10 @@ export function NganPhieu({
                 <Undo2 size={15} aria-hidden="true" /> Khách trả hàng
               </Button>
             )}
-            {lapHd && (
-              <Button variant="accent" onClick={() => setDangGhiHd(true)}>
-                <FilePlus2 size={15} aria-hidden="true" /> Lập hóa đơn
-              </Button>
-            )}
+            {!hep && nutLapHd}
           </>
         ) : undefined}
-        chan={hep && nutDuyet ? nutDuyet : undefined}
+        chan={hep && (nutDuyet || nutLapHd) ? <>{nutDuyet}{nutLapHd}</> : undefined}
         len={len}
         xuong={xuong}
         onDong={onDong}
@@ -296,7 +301,7 @@ export function NganPhieu({
                 </div>
               )}
 
-              {tabHien === "qt" && <TabQuyTrinh {...duyet.tab} />}
+              {tabHien === "qt" && <TabQuyTrinh {...duyet.tab} sauDuyet={SAU_DUYET} />}
 
               {tabHien === "nk" && (
                 <div className="lds-sheet pgh-cuon">

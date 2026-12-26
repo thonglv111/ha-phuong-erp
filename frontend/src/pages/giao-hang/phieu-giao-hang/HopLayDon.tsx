@@ -104,7 +104,7 @@ export function HopLayDon({ token, khoa, onThoi, onLay }: {
         <PhanTrangDayDu trang={trang} size={MOI_TRANG} tong={ds.total} soDong={ds.items.length}
           onTrang={setTrang} donVi="đơn" />
       )}
-      {gioi && <p className="pgh-phu">Một phiếu chỉ giao cho một khách</p>}
+      <p className="pgh-phu">Một phiếu chỉ giao cho một khách</p>
     </ConfirmDialog>
   );
 }
