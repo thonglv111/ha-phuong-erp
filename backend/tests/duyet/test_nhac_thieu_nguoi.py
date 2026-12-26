@@ -76,7 +76,7 @@ def test_vai_chua_co_nguoi_va_buoc_bo_qua(w):
     vai = str(_sua(them))
     ra = _nhac(w, _so_do([{"kind": "role", "role": vai}], khi_trong="skip"))
     assert ra[0]["skip"] is True
-    assert "Vai Kiểm soát viên chưa có người" in ra[0]["message"] and "màn Phân quyền" in ra[0]["message"]
+    assert "Vai Kiểm soát viên chưa có người" in ra[0]["message"] and "màn Phòng ban, tab Nhân sự" in ra[0]["message"]
     assert "Bước này sẽ được bỏ qua" in ra[0]["message"]
 
     _sua(lambda db: setattr(db.get(User, w.a), "role_id", int(vai)))

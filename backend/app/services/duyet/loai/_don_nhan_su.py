@@ -25,6 +25,7 @@ from ..chung import xem_duoc
 from ..dang_ky import BanGhiDuyet, LoaiDuyet, LoiDuyet
 
 TRANG_THAI_DON = {
+    "cho_duyet": "pending",
     "states": [{"key": "pending", "label": "Chờ duyệt", "tone": "warning"},
                {"key": "approved", "label": "Đã duyệt", "tone": "success"},
                {"key": "rejected", "label": "Từ chối", "tone": "danger"},
@@ -34,6 +35,7 @@ TRANG_THAI_DON = {
               {"from": "pending", "to": "cancelled", "label": "Hủy đơn"}],
 }
 TRANG_THAI_HUY = {
+    "cho_duyet": "cho",
     "states": [{"key": "cho", "label": "Chờ duyệt", "tone": "warning"},
                {"key": "dong_y", "label": "Đã đồng ý hủy", "tone": "success"},
                {"key": "giu_nguyen", "label": "Giữ nguyên đơn", "tone": "danger"},

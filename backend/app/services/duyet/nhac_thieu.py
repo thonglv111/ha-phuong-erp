@@ -34,7 +34,7 @@ def _cau(nguon: Mapping, don_vi: list[str], vai: dict[str, str], phong: dict[int
         if ten is None:  # vai đã bị xóa: lỗi của sơ đồ, màn đã báo riêng
             return None
         dau = f"{_ke(don_vi)} chưa có người giữ vai {ten}" if nguon.get("scope") else f"Vai {ten} chưa có người"
-        return f"{dau}. Gán ở màn Phân quyền."
+        return f"{dau}. Gán ở màn Phòng ban, tab Nhân sự."
     if kind not in ("head", "headChain", "unitHead"):
         return None
     if kind == "unitHead":
@@ -43,7 +43,7 @@ def _cau(nguon: Mapping, don_vi: list[str], vai: dict[str, str], phong: dict[int
             return None
         don_vi = [ten_don_vi]
     if them:
-        return f"Trưởng đơn vị của {_ke(don_vi)} chưa giữ vai {them}. Gán ở màn Phân quyền."
+        return f"Trưởng đơn vị của {_ke(don_vi)} chưa giữ vai {them}. Gán ở màn Phòng ban, tab Nhân sự."
     return f"{_ke(don_vi)} chưa có trưởng đơn vị. Khai ở màn Phòng ban."
 
 

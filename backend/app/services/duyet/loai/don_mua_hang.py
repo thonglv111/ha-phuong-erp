@@ -195,6 +195,7 @@ class DonMuaHang(LoaiDuyet):
 
     def trang_thai(self):
         return {
+            "cho_duyet": "pending_approval",
             "states": [{"key": "draft", "label": "Nháp", "tone": "neutral"},
                        {"key": "pending_approval", "label": "Chờ duyệt", "tone": "warning"},
                        {"key": "approved", "label": "Đã duyệt", "tone": "success"},

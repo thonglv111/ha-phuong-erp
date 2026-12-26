@@ -8,7 +8,7 @@ vi.mock("../../../api/duyet", async (goc) => ({
   ...(await goc<typeof import("../../../api/duyet")>()),
   duyetApi: {
     flow: goi.flow, saveFlow: goi.luu, vacancies: goi.thieu,
-    states: () => Promise.resolve({ states: [{ key: "pending", label: "Chờ duyệt", tone: "warning" }], moves: [] }),
+    states: () => Promise.resolve({ states: [{ key: "pending", label: "Chờ duyệt", tone: "warning" }], moves: [], cho_duyet: "pending" }),
     types: () => Promise.resolve([{ type: "don_mua_hang", title: "Đơn mua hàng", subsystem: "Thu mua" }]),
     fields: () => Promise.resolve([]), roleHolders: () => Promise.resolve({}), units: () => Promise.resolve([]),
     users: () => Promise.resolve([]), suggestions: () => Promise.resolve([]), options: () => Promise.resolve([]),
@@ -65,5 +65,6 @@ describe("bước không ra người duyệt", () => {
     goi.thieu.mockResolvedValue(thieu());
     render(<TrangLuong loai="don_mua_hang" suaDuoc muc="trang-thai" onMuc={vi.fn()} onVe={vi.fn()} />);
     expect(await screen.findByText(`Bước Duyệt: ${CAU}`)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ai duyệt: xem Luồng duyệt" })).toBeTruthy();
   });
 });

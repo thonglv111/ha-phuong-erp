@@ -20,7 +20,7 @@ import "../trang-thai-mua.css";
 export const COT_MON: CotMH[] = [
   { key: "chon", label: "Chọn", coDinh: true, w: 40 },
   { key: "vat_tu", label: "Vật tư", coDinh: true, w: 260 },
-  { key: "yc", label: "Yêu cầu", w: 150 },
+  { key: "yc", label: "Yêu cầu", w: 172 },
   { key: "nv", label: "NV yêu cầu", w: 160 },
   { key: "can", label: "Cần hàng", w: 200 },
   { key: "kho", label: "Khổ", w: 120 },
@@ -193,7 +193,7 @@ export function BangMonYeuCau({
                           );
                         case "vat_tu":
                           return (
-                            <td key={c.key} title={r.note ? `${r.item_name}\n${r.note}` : r.item_name}>
+                            <td key={c.key} className="lds-xuong" title={r.note ? `${r.item_name}\n${r.note}` : r.item_name}>
                               {r.item_name}
                               {r.note && <span className="lds-mu" style={{ marginLeft: 8 }}>{r.note}</span>}
                             </td>
@@ -212,7 +212,7 @@ export function BangMonYeuCau({
                           );
                         case "nv":
                           return (
-                            <td key={c.key} title={r.requesting_department_name ?? undefined}>
+                            <td key={c.key} className="lds-xuong" title={r.requesting_department_name ?? undefined}>
                               {r.requested_by_name || <span className="lds-mu3">Không rõ</span>}
                             </td>
                           );

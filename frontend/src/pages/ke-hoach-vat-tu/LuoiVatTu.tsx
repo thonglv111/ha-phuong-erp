@@ -145,11 +145,11 @@ function CungKhoKhac({ ds }: { ds: CungKhoKhacDonVi[] | undefined }) {
   );
 }
 
-function GhiChu({ ds }: { ds: string[] }) {
+export function GhiChu({ ds }: { ds: string[] }) {
   if (!ds.length) return null;
   return (
     <span className="lvt-ghichu">
-      {ds.map((g) => (
+      {[...new Set(ds)].map((g) => (
         <span key={g} className="lvt-warn">
           <AlertTriangle size={12} aria-hidden="true" />
           {g}

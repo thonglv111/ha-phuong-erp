@@ -534,7 +534,7 @@ const COT_BG: (CotLuoi & { w?: number; n?: boolean; sx?: string })[] = [
   { key: "lai", label: "Lãi", w: 60, n: true },
   { key: "tt", label: "Trạng thái", w: 150, sx: "status" },
   { key: "duyet", label: "Người duyệt", w: 120 },
-  { key: "han", label: "Hiệu lực", w: 100, sx: "valid_until" },
+  { key: "han", label: "Hiệu lực", w: 108, sx: "valid_until" },
   { key: "don", label: "Đơn hàng", w: 90 },
   { key: "nguoi", label: "NV phụ trách" },
 ];
@@ -590,14 +590,14 @@ function OBaoGia({
       return <td>{ngayVN(mocNgay === "gui" ? r.sent_at ?? null : r.created_at ?? null)}</td>;
     case "khach":
       return r.customer_name ? (
-        <td title={r.customer_name}>{tenKhachGon(r.customer_name)}</td>
+        <td className="lds-xuong" title={r.customer_name}>{tenKhachGon(r.customer_name)}</td>
       ) : (
         <td className="lds-mu3">{r.customer_id != null ? `KH #${r.customer_id}` : "Chưa chọn khách"}</td>
       );
     case "sp": {
       const ten = r.san_pham ?? r.product_summary ?? null;
       return (
-        <td title={r.product_summary ?? undefined}>
+        <td className="lds-xuong" title={r.product_summary ?? undefined}>
           {ten ?? <span className="lds-mu3">—</span>}
           {(r.so_sp_khac ?? 0) > 0 ? <span className="lds-tag">+{r.so_sp_khac}</span> : null}
         </td>
@@ -648,7 +648,7 @@ function OBaoGia({
         </td>
       );
     case "nguoi":
-      return <td>{r.salesperson_name ?? <span className="lds-mu3">—</span>}</td>;
+      return <td className="lds-xuong">{r.salesperson_name ?? <span className="lds-mu3">—</span>}</td>;
     default:
       return <td />;
   }
@@ -676,7 +676,7 @@ function ODuyetGon({ duyet }: { duyet: QuotationRow["duyet"] }) {
     .filter(Boolean)
     .join("\n");
   return (
-    <td title={chuThich} className={duyet.trang_thai === "tu_choi" ? "lds-do" : duyet.trang_thai === "cho" ? "lds-vang" : undefined}>
+    <td title={chuThich} className={`lds-xuong${duyet.trang_thai === "tu_choi" ? " lds-do" : duyet.trang_thai === "cho" ? " lds-vang" : ""}`}>
       {duyet.trang_thai === "cho" ? "Chờ " : ""}
       {dau ?? "chưa có người duyệt"}
       {con.length > 0 ? <span className="lds-u">và {con.length} người</span> : null}

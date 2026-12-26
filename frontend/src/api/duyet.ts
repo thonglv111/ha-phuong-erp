@@ -137,6 +137,8 @@ export interface SampleDoc {
 export interface TrangThaiLoai {
   states: readonly { key: string; label: string; tone: string }[];
   moves: readonly { from: string; to: string; label: string }[];
+  /** Khoá của trạng thái đang chờ duyệt, mỗi loại chứng từ một khác. */
+  cho_duyet?: string;
 }
 
 export interface LogLine {
