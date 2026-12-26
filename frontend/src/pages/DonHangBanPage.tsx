@@ -17,6 +17,7 @@ import {
   ChipTT, ChonCot, LocNhanhTrangThai, OTim, rongLuoi, TieuDeSapXep, ngayVN, soVN, tenKhachGon, useCauHinhLuoi, type CotLuoi, type MauTT,
 } from "../components/LuoiDs";
 import { useAuth } from "../auth/useAuth";
+import { tenManDon } from "../components/Sidebar";
 import { useCan, useTat } from "../auth/permissions";
 import {
   BangSanXuatMon, BuocGiaoHang, ChanKhung, TomTat, coHangCum, napTruocTienDo, nhanDangMo, tomTatTienDo, useTienDoDon,
@@ -693,6 +694,7 @@ export function OrderDrawer({
   const coCachGiao = !useTat()("giao_hang_hp");
   // Đơn thương mại (chỉ In Hà Phương): không sản xuất, không giao hàng — chặng Xuất hàng đọc lượt xuất.
   const laTM = order.source_type === "thuong_mai";
+  const tenMan = tenManDon(order.source_type, !useTat()("thuong_mai"));
   const xh = useXuatHangTM(order, eventTick);
   const [editing, setEditing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -899,7 +901,7 @@ export function OrderDrawer({
   return (
     <>
       <NganPhai
-        duongDan="Đơn hàng bán"
+        duongDan={tenMan}
         tieuDe={order.order_no}
         the={<><StatusBadge status={order.status} /><RowFlags o={order} /></>}
         hanhDong={<>

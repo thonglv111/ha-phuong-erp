@@ -465,6 +465,13 @@ export function mucTheoBanCai<T extends { id: string; label: string }>(muc: T, t
   return tachThuongMai && muc.id === "don-hang-ban" ? { ...muc, label: "Đơn hàng sản xuất" } : muc;
 }
 
+/** Tên màn của một đơn theo loại, đúng chữ đang hiện trên thanh bên — ngăn đơn ghi ở dòng trên cùng. */
+export function tenManDon(sourceType: string | null | undefined, tachThuongMai: boolean): string {
+  const id = sourceType === "thuong_mai" ? "don-hang-thuong-mai" : "don-hang-ban";
+  const muc = NAV.flatMap((s) => s.items).find((i) => i.id === id)!;
+  return mucTheoBanCai(muc, tachThuongMai).label;
+}
+
 export function Sidebar({ activeId, onSelect, readable, itemChildren, dynamicItems, badges, counts, hiddenIds, onClose }: SidebarProps) {
   const tenNhomNhanSu = useTenNhomNhanSu();
   const tachThuongMai = !useTat()("thuong_mai");
