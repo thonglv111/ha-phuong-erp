@@ -7,6 +7,7 @@ import {
   duyetApi, type PhongChon, type RoleHolders, type RunDetail, type TruongLoai, type TypeFlow,
 } from "../../api/duyet";
 import { useAuth } from "../../auth/useAuth";
+import { tenBuocRieng } from "../../components/duyet/duongDi";
 import { EmptyState } from "../../components/EmptyState";
 import { NganPhai } from "../ke-toan/shared/NganPhai";
 import { Chip, useTai, type SacChip } from "./chung";
@@ -39,23 +40,25 @@ const KET_GON: Record<string, string> = {
 const gioNgan = (iso: string) => lucGui(iso).replace(/\/\d{4}$/, "");
 
 /** Dòng hai và viền của từng bước trên sơ đồ của một lượt. */
-function tinhTrangBuoc(d: RunDetail) {
+export function tinhTrangBuoc(d: RunDetail) {
   const ra = new Map<string, { chu: string; loai: "qua" | "cho" | "ket" | "chua" }>();
   for (const b of d.levels) {
     if (!b.node) continue;
-    const ten = (ds: typeof b.people) => ds.map((p) => p.name ?? "Người đã nghỉ").join(", ");
+    // Tên bước là chính danh sách người (bước chưa đặt tên) thì dòng hai không kê lại cả danh sách đó.
+    const tenDaNeu = !tenBuocRieng(b.title, b.people);
+    const ten = (ds: typeof b.people) => tenDaNeu && ds.length === b.people.length ? "" : ds.map((p) => p.name ?? "Người đã nghỉ").join(", ");
     if (b.status === "passed" || b.status === "carried") {
       const xong = b.people.filter((p) => p.status === "approved");
       const luc = xong.map((p) => p.decidedAt).filter(Boolean).sort().at(-1);
-      ra.set(b.node, { chu: `Đã duyệt${xong.length ? `: ${ten(xong)}` : ""}${luc ? ` ${gioNgan(luc)}` : ""}`, loai: "qua" });
+      ra.set(b.node, { chu: `Đã duyệt${ten(xong) ? `: ${ten(xong)}` : ""}${luc ? ` ${gioNgan(luc)}` : ""}`, loai: "qua" });
     } else if (b.status === "rejected") {
-      ra.set(b.node, { chu: `Từ chối: ${ten(b.people.filter((p) => p.status === "rejected"))}`, loai: "ket" });
+      ra.set(b.node, { chu: ["Từ chối", ten(b.people.filter((p) => p.status === "rejected"))].filter(Boolean).join(": "), loai: "ket" });
     } else if (b.status === "active") {
       const ket = d.run.stuck?.level === b.index ? d.run.stuck : null;
       const mo = b.people.filter((p) => p.status === "pending" || p.status === "queued");
       ra.set(b.node, ket
         ? { chu: `Kẹt ${daCho(ket.since ?? d.run.waitingSince)}: ${KET_GON[ket.code]}`, loai: "ket" }
-        : { chu: `Đang chờ ${ten(mo) || "người duyệt"} đã ${daCho(mo[0]?.createdAt ?? d.run.waitingSince)}`, loai: "cho" });
+        : { chu: `${tenDaNeu && mo.length === b.people.length ? "Đã chờ" : `Đang chờ ${ten(mo) || "người duyệt"} đã`} ${daCho(mo[0]?.createdAt ?? d.run.waitingSince)}`, loai: "cho" });
     } else {
       ra.set(b.node, b.status === "skipped" ? { chu: "Bỏ qua", loai: "chua" } : { chu: "Chưa tới", loai: "chua" });
     }
@@ -125,6 +128,12 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai, onMo }: {
   const tien = du?.run.amount;
   const trang = run ? trangLuot(run.status) : null;
   const dung = run?.active[0];
+  // Bước chưa đặt tên lưu tên là danh sách người: chỗ nào đã kê người thì không nói lại tên đó.
+  const oBuoc = (i: number | undefined, chu: string) => {
+    const b = du?.run.levels.find((x) => x.index === i);
+    const ten = b ? tenBuocRieng(b.title, b.people) : "";
+    return ten ? `${chu}${ten}` : "";
+  };
   const mo = du?.run.open;
   const nutMo = mo && onMo && (
     <button type="button" className="btn btn--secondary" onClick={() => onMo(mo.nav, mo.params as NavParams)}>
@@ -148,7 +157,7 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai, onMo }: {
               </dl>
               {run.stuck ? (
                 <div className="qtd__ket" role="status">
-                  <span>Kẹt {daCho(run.stuck.since)} ở bước {run.stuck.title}. {VI_KET[run.stuck.code]}.</span>
+                  <span>Kẹt {daCho(run.stuck.since)} {oBuoc(run.stuck.level, " ở bước ")}. {VI_KET[run.stuck.code]}.</span>
                   {suaDuoc && (
                     <button type="button" className="btn btn--primary"
                       onClick={() => onMoLoai(run.type, du.run.levels[run.stuck!.level]?.node ?? undefined)}>Sửa bước này</button>
@@ -157,7 +166,7 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai, onMo }: {
                 </div>
               ) : run.status === "running" && dung && !graph ? (
                 <p className="qtd__mo">
-                  Đang chờ ở bước {dung.title} được {daCho(run.waitingSince ?? run.submittedAt)}.
+                  Đang chờ{oBuoc(dung.index, " ở bước ")} được {daCho(run.waitingSince ?? run.submittedAt)}.
                 </p>
               ) : run.endedAt ? <p className="qtd__mo">{trang!.ten} lúc {lucGui(run.endedAt)}.</p> : null}
               {!run.stuck && nutMo && <div>{nutMo}</div>}
@@ -176,7 +185,7 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai, onMo }: {
                       const t = TRANG_BUOC[b.status] ?? { ten: b.status, sac: "xam" as SacChip };
                       return (
                         <li key={b.index}>
-                          <span className="qtd__buoc-dau"><span>{b.title}</span><Chip sac={t.sac}>{t.ten}</Chip></span>
+                          <span className="qtd__buoc-dau"><span>{tenBuocRieng(b.title, b.people) || "Duyệt"}</span><Chip sac={t.sac}>{t.ten}</Chip></span>
                           {b.people.map((p, i) => (
                             <span key={i} className="qtd__mo">
                               {p.name ?? "Người đã nghỉ"}
@@ -208,8 +217,9 @@ function nhatKy(d: RunDetail): { luc: string; cau: string }[] {
   const ra = [{ luc: d.run.submittedAt, cau: `${d.run.submitter.name ?? "Người lập"} gửi duyệt` }];
   for (const b of d.levels) {
     if (!b.node) continue;
+    const ten = tenBuocRieng(b.title, b.people);
     for (const p of b.people) {
-      if (p.decidedAt) ra.push({ luc: p.decidedAt, cau: `${p.name ?? "Người đã nghỉ"} ${TRANG_NGUOI[p.status] ?? p.status} bước ${b.title}` });
+      if (p.decidedAt) ra.push({ luc: p.decidedAt, cau: `${p.name ?? "Người đã nghỉ"} ${TRANG_NGUOI[p.status] ?? p.status}${ten ? ` bước ${ten}` : ""}` });
     }
   }
   if (d.run.endedAt) ra.push({ luc: d.run.endedAt, cau: trangLuot(d.run.status).ten });

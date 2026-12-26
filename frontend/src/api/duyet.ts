@@ -172,6 +172,8 @@ export interface RunRow {
   active: readonly {
     index: number;
     title: string;
+    /** Tên mọi người của bước, kể cả người đã quyết. */
+    members?: readonly (string | null)[];
     people: readonly { id: string; name: string | null; delegatedFrom: string | null }[];
   }[];
   waitingSince: string | null;

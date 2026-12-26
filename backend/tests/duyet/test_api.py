@@ -341,6 +341,7 @@ def test_luot_chay(w):
     [r] = _goi(w, "GET", "/runs?view=stuck", w.h_qt)["items"]
     assert r["stuck"]["code"] == "locked" and r["number"] == "CT1" and r["typeTitle"] == "Chứng từ thử"
     assert r["active"][0]["people"] == [{"id": str(w.a), "name": "api_a", "delegatedFrom": None}]
+    assert r["active"][0]["members"] == ["api_a"]
     assert _goi(w, "GET", "/runs?view=waiting&q=ct1", w.h_qt)["items"]
     assert not _goi(w, "GET", "/runs?view=done", w.h_qt)["items"]
     dem = _goi(w, "GET", "/runs/counts", w.h_qt)
