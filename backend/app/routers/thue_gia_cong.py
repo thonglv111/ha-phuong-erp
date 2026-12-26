@@ -30,6 +30,7 @@ from ..schemas.thue_gia_cong import (
 )
 from ..services.quyen_kho import kho_duoc
 from ..services.rbac_service import AuthorizationService
+from ..services import tin_dich_danh
 from ..services.thue_gia_cong import TgcXungDot, danh_sach_viec, thao_tac, tron_goi
 from ..services.thue_gia_cong import don as don_svc
 from ..services.thue_gia_cong import cho_tra_tien as ctt_svc
@@ -110,10 +111,11 @@ def nha_gia_cong_bo(
 
 
 # --- Danh sách việc và bốn thao tác ------------------------------------------------------------
-def _phat(kq: dict) -> dict:
+def _phat(db: Session, kq: dict, actor_id: int) -> dict:
     """Phát cho màn Thuê gia công, màn theo lệnh, kho, và tổ được giao / nhận hàng."""
     for res in kq["ban_giao"]:
         phat_ban_giao(res)
+        tin_dich_danh.ban_giao(db, res, actor_id=actor_id)
     phat_doi(kq["lsx_ids"], viec_ids=kq["viec_ids"])
     return kq
 
@@ -147,9 +149,9 @@ def viec_dat_nha(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(require_permission(MODULE, "create"))],
 ) -> dict:
-    return _phat(_chay(lambda: thao_tac.dat_nha(
+    return _phat(db, _chay(lambda: thao_tac.dat_nha(
         db, user=user, nha_cung_cap_id=body.nha_cung_cap_id, ngay_hen_ve=body.ngay_hen_ve,
-        viec=[x.model_dump() for x in body.viec])))
+        viec=[x.model_dump() for x in body.viec])), user.id)
 
 
 @router.get("/viec/mang-di/moi", response_model=MangDiMoiOut)
@@ -171,7 +173,7 @@ def viec_mang_di(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(require_permission(MODULE, "create"))],
 ) -> dict:
-    return _phat(_chay(lambda: thao_tac.mang_di(db, user=user, viec=[x.model_dump() for x in body.viec])))
+    return _phat(db, _chay(lambda: thao_tac.mang_di(db, user=user, viec=[x.model_dump() for x in body.viec])), user.id)
 
 
 # Nhận về mở cho người có ô `handover` HOẶC người Xác nhận sản lượng ở tổ bước sau (tổ bế nhận hàng cán
@@ -199,9 +201,9 @@ def viec_nhan_ve(
     user: CurrentUser,
     authz: Authz,
 ) -> dict:
-    kq = _phat(_chay(lambda: thao_tac.nhan_ve(
+    kq = _phat(db, _chay(lambda: thao_tac.nhan_ve(
         db, user=user, co_quyen_module=authz.can(user, MODULE, "handover"),
-        viec=[x.model_dump() for x in body.viec])))
+        viec=[x.model_dump() for x in body.viec])), user.id)
     phat_cho_tra_tien()
     return kq
 
@@ -224,8 +226,8 @@ def viec_sua(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(require_permission(MODULE, "update"))],
 ) -> dict:
-    kq = _phat(_chay(lambda: thao_tac.sua(db, user=user, viec_id=viec_id, phien_ban=body.phien_ban,
-                                          don_gia=body.don_gia, ngay_hen_ve=body.ngay_hen_ve)))
+    kq = _phat(db, _chay(lambda: thao_tac.sua(db, user=user, viec_id=viec_id, phien_ban=body.phien_ban,
+                                          don_gia=body.don_gia, ngay_hen_ve=body.ngay_hen_ve)), user.id)
     phat_cho_tra_tien()
     return kq
 
@@ -237,8 +239,8 @@ def viec_huy_lan_cuoi(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(require_permission(MODULE, "cancel"))],
 ) -> dict:
-    kq = _phat(_chay(lambda: thao_tac.huy_lan_cuoi(db, user=user, viec_id=viec_id, phien_ban=body.phien_ban,
-                                                   ly_do=body.ly_do)))
+    kq = _phat(db, _chay(lambda: thao_tac.huy_lan_cuoi(db, user=user, viec_id=viec_id, phien_ban=body.phien_ban,
+                                                   ly_do=body.ly_do)), user.id)
     if kq["loai"] in (thao_tac.LAN_NHAN, thao_tac.LAN_XONG):
         phat_cho_tra_tien()
     return kq

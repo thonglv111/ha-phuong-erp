@@ -1324,7 +1324,7 @@ def test_KHO_GHI_SO_day_realtime_toi_tai_xe(client, monkeypatch):
     day = _bat_day(monkeypatch)
     _kho_xuat(client, h, trip)
 
-    viec = [e["viec"] for uid, e in day if uid == _uid_cua(nv)]
+    viec = [e["viec"] for uid, e in day if uid == _uid_cua(nv) and e["type"] == "giao_hang_chuyen"]
     assert "da_xuat_kho" in viec, f"không báo tài xế lúc kho ghi sổ: {day}"
 
 

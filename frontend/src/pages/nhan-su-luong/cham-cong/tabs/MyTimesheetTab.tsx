@@ -94,12 +94,16 @@ function ChiTietNgay({
   );
 }
 
-export function MyTimesheetTab({ token, eventTick = 0, onMoDon }: {
+export function MyTimesheetTab({ token, eventTick = 0, onMoDon, thangMo, navSeq }: {
   token: string;
+  /** Mở từ một tin (ngày công bị thu hồi…): tháng "YYYY-MM" cần xem. */
+  thangMo?: string;
+  navSeq?: number;
   eventTick?: number;
   onMoDon: (id: number) => void;
 }) {
   const [ym, setYm] = useState(() => {
+    if (thangMo) return thangMo;
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   });
@@ -109,6 +113,9 @@ export function MyTimesheetTab({ token, eventTick = 0, onMoDon }: {
   const [quota, setQuota] = useState<AdjustQuota | null>(null);
   const [reqDate, setReqDate] = useState<string | null>(null); // ngày đang xin chỉnh (mở modal)
   const [year, month] = ym.split("-").map(Number);
+  useEffect(() => {
+    if (thangMo) setYm(thangMo);
+  }, [thangMo, navSeq]);
   // Điện thoại: lịch 7 cột chỉ đủ chỗ cho số ngày + số công ⇒ chạm ô là CHỌN ngày, chi tiết ngày
   // hiện ở thẻ dưới lịch (kèm nút xin chỉnh công). Máy lớn giữ nếp cũ: chạm ô là mở form xin chỉnh.
   const laDT = useLaDienThoai();

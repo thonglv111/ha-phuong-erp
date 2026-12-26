@@ -47,6 +47,7 @@ from ..realtime import hub
 from ..repositories.notification_repo import NotificationRepository
 from ..repositories.rbac_repo import DepartmentRepository, RoleRepository
 from ..repositories.user_repo import UserRepository
+from . import tin_dich_danh
 
 
 class StockRequestError(Exception):
@@ -752,6 +753,11 @@ class StockRequestService:
             for uid in {req.nguoi_tao_id, req.nguoi_duyet_id}:
                 if uid and uid != bo_qua:
                     hub.publish(uid, event)
+            # Từ chối, hủy, hoàn tất đã có dòng riêng (`_notif_nguoi_tao`); các nấc giữa thì giữ ở đây.
+            if (req.trang_thai in (REQ_APPROVED, REQ_RECEIVED, REQ_PREPARING, REQ_PARTIAL)
+                    and req.nguoi_tao_id and req.nguoi_tao_id != bo_qua):
+                tin_dich_danh.kho_tien_do(self.requests.db, user_id=req.nguoi_tao_id, request_id=req.id,
+                                          ma=req.ma, cau=message)
         # Tín hiệu 'danh sách chờ đổi' + chiều → FE refetch số đếm; toast "việc mới" khi số TĂNG.
         # ĐẨY THEO PHẠM VI (không broadcast toàn hệ): chỉ tới người XỬ LÝ kho mà PHÒNG của yêu
         # cầu nằm trong scope của họ (all → mọi phòng; department → khớp phòng; own → người tạo).

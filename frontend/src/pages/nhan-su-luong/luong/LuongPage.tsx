@@ -37,6 +37,7 @@ export function LuongPage({
   focusEmployeeId,
   eventTick,
   openTab,
+  kyMo,
   openDonId,
   navSeq,
 }: {
@@ -47,6 +48,8 @@ export function LuongPage({
   eventTick?: number;
   /** Liên thông từ màn Phòng ban ("Sửa ở Cấu hình lương") → mở thẳng tab cấu hình. */
   openTab?: "cauhinh" | "phieu" | "tam-ung";
+  /** Kỳ "YYYY-MM" của Phiếu lương của tôi khi mở từ một tin. */
+  kyMo?: string;
   /** Mở sẵn ngăn của một phiếu tạm ứng. */
   openDonId?: number;
   navSeq?: number;
@@ -115,7 +118,7 @@ export function LuongPage({
     if (openTab === "cauhinh" && canReadConfig) setTab("cauhinh");
     // Ô "Phiếu lương" ở thanh dưới điện thoại.
     else if (openTab === "phieu" && tuPhucVu) setTab("phieu");
-  }, [openTab, canReadConfig, tuPhucVu]);
+  }, [openTab, canReadConfig, tuPhucVu, navSeq]);
   // Mở một phiếu tạm ứng: người duyệt vào tab Tạm ứng, người đứng tên vào tab của mình.
   useEffect(() => {
     if (openTab === "tam-ung") setTab(canOpenTamUng ? "tamung" : "tamung-me");
@@ -254,7 +257,7 @@ export function LuongPage({
           onDirtyChange={setCfgDirty}
         />
       )}
-      {tab === "phieu" && tuPhucVu && <PhieuLuongTab token={token!} eventTick={eventTick} />}
+      {tab === "phieu" && tuPhucVu && <PhieuLuongTab token={token!} eventTick={eventTick} kyMo={kyMo} navSeq={navSeq} />}
       {tab === "tamung-me" && tuPhucVu && (
         <TamUngCuaToiTab token={token!} eventTick={eventTick} canCreate={canCreateAdvance}
           openDonId={openDonId} navSeq={navSeq} />

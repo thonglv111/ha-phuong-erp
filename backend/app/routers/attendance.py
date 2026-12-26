@@ -100,6 +100,7 @@ from ..services.duyet import may as duyet_may
 from ..services.duyet.loai._don_nhan_su import duoc_xem
 from ..services.bang_cong_excel import MEDIA_XLSX, loc_nhan_vien, xuat_bang_cong
 from ..services.rbac_service import AuthorizationService
+from ..services import tin_dich_danh
 from ..services.app_cham_cong import MIME_APK, doc_thong_tin_app, doc_van_tay_header
 from ..services.may_cham_cong import COOKIE_MAX_AGE, COOKIE_MAY, COOKIE_PATH
 from ..storage import LuongTep
@@ -762,10 +763,11 @@ def nhat_ky_ngay(
                          total=total, page=page, size=size, facets=facets)
 
 
-def _bao_ngay_cong(emp, loai: str, ngay: date, **them) -> None:
+def _bao_ngay_cong(db, emp, loai: str, ngay: date, *, actor_id: int, **them) -> None:
     """Người có ngày công bị đổi biết ngay (còn gửi yêu cầu chỉnh công nếu không đúng)."""
     if emp.user_id is not None:
         hub.publish(emp.user_id, {"type": loai, "code": f"{ngay:%d/%m/%Y}", **them})
+        tin_dich_danh.ngay_cong(db, emp.user_id, loai, ngay, actor_id=actor_id)
 
 
 @router.post("/ngay-cong/thu-hoi", response_model=NgayChamCongOut, dependencies=_CO_KHUON_MAT)
@@ -776,7 +778,7 @@ def thu_hoi_ngay_cong(body: ThuHoiNgayIn, svc: Service, authz: Authz, employees:
                                employee_id=body.employee_id, ngay=body.ngay, ly_do=body.ly_do)
     except AttendanceError as exc:
         _raise(exc)
-    _bao_ngay_cong(emp, "attendance_day_revoked", body.ngay, note=body.ly_do)
+    _bao_ngay_cong(employees.db, emp, "attendance_day_revoked", body.ngay, actor_id=user.id, note=body.ly_do)
     return _dong_ra(svc.dong_ngay_cong([(emp.id, body.ngay)]), svc, employees, xem_mat=True)[0]
 
 
@@ -788,7 +790,7 @@ def khoi_phuc_ngay_cong(body: NgayCongIn, svc: Service, authz: Authz, employees:
                                  employee_id=body.employee_id, ngay=body.ngay)
     except AttendanceError as exc:
         _raise(exc)
-    _bao_ngay_cong(emp, "attendance_day_restored", body.ngay)
+    _bao_ngay_cong(employees.db, emp, "attendance_day_restored", body.ngay, actor_id=user.id)
     return _dong_ra(svc.dong_ngay_cong([(emp.id, body.ngay)]), svc, employees, xem_mat=True)[0]
 
 
@@ -1298,6 +1300,8 @@ def revoke_device(
     except AttendanceError as exc:
         _raise(exc)
     _notify_device_decision(emp, "revoked", dev.decision_note)
+    if emp is not None:
+        tin_dich_danh.may_bi_thu_hoi(svc.attendance.db, emp.user_id, actor_id=user.id)
     return DeviceOut(**svc.may.ket_qua(dev, emp))
 
 

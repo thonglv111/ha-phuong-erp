@@ -21,6 +21,9 @@ const KENH_NAV: Record<string, string> = {
   ky_thuat_may: "sua-chua-may",
   phieu_bao_tri: "phieu-bao-tri",
   khach_hang: "khach-hang",
+  thue_gia_cong: "thue-gia-cong",
+  giao_hang: "giao-hang",
+  phieu_giao_hang: "phieu-giao-hang",
 };
 const NAV_KENH: Record<string, string> = Object.fromEntries(
   Object.entries(KENH_NAV).map(([k, n]) => [n, k]),

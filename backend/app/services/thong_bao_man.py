@@ -44,6 +44,7 @@ KENH: dict[str, tuple[str, ...]] = {
     "ky_thuat_may": (),
     "phieu_bao_tri": (),
     "khach_hang": (),
+    "thue_gia_cong": (),
 }
 TIEN_TO_TO = "to_sx_"
 

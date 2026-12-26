@@ -209,7 +209,10 @@ export interface NavParams {
   /** Liên thông từ Hồ sơ NV, nút "Đặt ca nền" (bản rà E6, 07/09/2026): mở Chấm công ở tab
    *  Khai ca, lưới Phân ca tháng lọc sẵn + mở form ca nền cho đúng `focusEmployeeId`. Không có
    *  nó thì `focusEmployeeId` mở tab Nhật ký như cũ. */
-  chamCongTab?: "khai-ca" | "my-timesheet" | "di-muon" | "yeu-cau" | "may";
+  chamCongTab?: "me" | "khai-ca" | "my-timesheet" | "di-muon" | "yeu-cau" | "may";
+  /** Tin về chính mình: tháng công / kỳ phiếu lương "YYYY-MM" cần mở. */
+  thang?: string;
+  ky?: string;
   /** Mở thẳng trang luồng của một loại chứng từ ở Quy trình duyệt. */
   quyTrinhLoai?: string;
   /** Liên thông: mở màn Yêu cầu mua hàng (YCMH) lọc + tô sáng đúng mã phiếu này. */
@@ -1578,6 +1581,7 @@ export function AppShell() {
             navigate={navigate}
             focusEmployeeId={navParams?.focusEmployeeId}
             openTab={navParams?.chamCongTab}
+            thangMo={navParams?.thang}
             openDonId={navParams?.openDonId}
             navSeq={navParams?.navSeq}
             onChanged={reloadBadges}
@@ -1599,6 +1603,7 @@ export function AppShell() {
             focusEmployeeId={navParams?.focusEmployeeId}
             eventTick={tickCua("nhan_su")}
             openTab={navParams?.luongTab}
+            kyMo={navParams?.ky}
             openDonId={navParams?.openDonId}
             navSeq={navParams?.navSeq}
           />

@@ -44,6 +44,7 @@ export function ChamCongPage({
   navigate,
   focusEmployeeId,
   openTab,
+  thangMo,
   openDonId,
   navSeq,
   onChanged,
@@ -52,7 +53,9 @@ export function ChamCongPage({
   navigate?: NavigateFn;
   focusEmployeeId?: number;
   /** Mở thẳng tab Khai ca (nút "Đặt ca nền" ở hồ sơ NV) — xem `NavParams.chamCongTab`. */
-  openTab?: "khai-ca" | "my-timesheet" | "di-muon" | "yeu-cau" | "may";
+  openTab?: "me" | "khai-ca" | "my-timesheet" | "di-muon" | "yeu-cau" | "may";
+  /** Tháng "YYYY-MM" của tab Công của tôi khi mở từ một tin. */
+  thangMo?: string;
   /** Mở sẵn ngăn của đơn này: phiếu đi muộn, yêu cầu chỉnh công hay máy chấm công tùy `openTab`. */
   openDonId?: number;
   navSeq?: number;
@@ -131,8 +134,12 @@ export function ChamCongPage({
       setTab("my-timesheet");
       return;
     }
+    if (openTab === "me") {
+      setTab("me");
+      return;
+    }
     if (focusEmployeeId && canViewLog) setTab("logs");
-  }, [focusEmployeeId, canViewLog, openTab, canKhaiCa, tuPhucVu]);
+  }, [focusEmployeeId, canViewLog, openTab, canKhaiCa, tuPhucVu, navSeq]);
   useEffect(() => {
     if (openTab === "di-muon") setTab("di-muon");
     if (openTab === "yeu-cau" && canViewYcch) setTab("yeu-cau");
@@ -264,7 +271,8 @@ export function ChamCongPage({
         />
       )}
       {tab === "my-timesheet" && tuPhucVu && (
-        <MyTimesheetTab token={token!} eventTick={tickDon} onMoDon={chinhCong.moTheoMa} />
+        <MyTimesheetTab token={token!} eventTick={tickDon} onMoDon={chinhCong.moTheoMa}
+          thangMo={openTab === "my-timesheet" ? thangMo : undefined} navSeq={navSeq} />
       )}
       {tab === "di-muon" && (
         <LateEarlyTab

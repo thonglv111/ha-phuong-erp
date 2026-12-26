@@ -12,6 +12,7 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Session
 
 from ...doi_tuong_nhan import MAN_BAN_HANG, MAN_GIAO_HANG, hop
@@ -28,6 +29,7 @@ from ...repositories.employee_repo import EmployeeRepository
 from ...repositories.order_repo import OrderRepository
 from ...repositories.phieu_giao_hang_repo import PhieuGiaoHangRepository
 from ...repositories.stock_request_repo import StockRequestRepository
+from .. import tin_dich_danh
 from ..delivery_service import DeliveryService
 from ..hoa_don_ban.phan import KIND_TM, KIND_TRIP
 from ..hoa_don_ban.sua_xuat import so_khach_nhan_moi
@@ -309,6 +311,10 @@ def bao_sau_commit(db: Session, req, *, phieu_da_huy_truoc: bool = False) -> Non
                        f"đã xuất.{ly_do}")
             if nguoi:
                 hub.publish(int(nguoi), {"type": "giao_hang_chuyen", "viec": "kho_huy", "message": tin})
+                st = sa_inspect(req, raiseerr=False)
+                if st is not None and st.session is not None:
+                    tin_dich_danh.giao_hang(st.session, int(nguoi), tin,
+                                            link_loai="phieu_giao_hang", link_id=phieu.id)
         bao_doi()
         hub.gui({"type": "order_pending_changed"}, quyen=MAN_BAN_HANG)
     except Exception:
