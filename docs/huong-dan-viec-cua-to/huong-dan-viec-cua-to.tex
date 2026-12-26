@@ -103,15 +103,21 @@ không giải nghĩa tờ in, con, khuôn bế, chỉ nói phần mềm làm gì
 Mỗi tổ là một dòng trong ma trận quyền, nhóm Tổ sản xuất, có bốn ô:
 
 \begin{itemize}
-\item \oo{Xem}: thấy tổ ở thanh bên, mở được màn Việc của tổ.
-\item \oo{Thực hiện lệnh}: giao người, bắt đầu, tạm dừng, kết thúc, ghi sản lượng, nhận và trả khuôn, đề xuất giao,
-gửi thành phẩm vào kho, yêu cầu cấp vật tư.
-\item \oo{Xác nhận sản lượng}: xác nhận đã nhận hàng của tổ trước, sửa số một lần ghi.
-\item \oo{Kho}: yêu cầu nhập kho phần vật tư còn dư.
+\item \oo{Xem}: thấy tổ ở thanh bên, mở được màn Việc của tổ. Phạm vi \oo{Của tôi} thì chỉ thấy việc mình được giao.
+\item \oo{Thực hiện lệnh}: giao người, bắt đầu, tạm dừng, đổi máy, kết thúc, nhận khuôn, ghi sản lượng, gửi thành phẩm
+vào kho.
+\item \oo{Xác nhận sản lượng}: đề xuất giao sang tổ sau, xác nhận đã nhận hàng, sửa số một lần ghi.
+\item \oo{Kho}: xin cấp vật tư, yêu cầu xuất và trả khuôn, nhập lại vật tư còn dư.
 \end{itemize}
 
-Vai thợ có Xem và Thực hiện lệnh. Vai tổ trưởng có thêm Xác nhận sản lượng. Thiếu ô nào thì nút tương ứng không hiện
-hoặc bấm bị từ chối. Quản trị bật quyền ở \kb{phan-quyen-ma-tran}{Mở ma trận quyền} và gán vai ở mục
+Vai \oo{Thợ SX} và \oo{Tổ trưởng SX} cài sẵn mới bật ô Xem, trên mọi tổ: lúc mới cài thấy đủ các tổ ở thanh bên mà chưa
+làm được gì. Quản trị bỏ Xem ở tổ không thuộc về, rồi tích Thực hiện lệnh cho thợ, tổ trưởng thêm Xác nhận sản lượng và Kho.
+Thiếu ô nào thì nút tương ứng không hiện hoặc bấm bị từ chối.
+
+Ngoài \oo{Việc của tổ}, hai vai này còn mở được Lệnh sản xuất, Hồ sơ lệnh sản xuất, Theo dõi sản xuất, Kế hoạch vật tư và
+Xếp lịch ở mức chỉ xem, không có đơn giá hay thành tiền; báo được máy hỏng và làm được đơn từ của mình.
+
+Quản trị bật quyền ở \kb{phan-quyen-ma-tran}{Mở ma trận quyền} và gán vai ở mục
 \kbn{phan-quyen-gan-vai}{Gán vai và lập nhóm}. Chữ màu xanh là liên kết, bấm vào mở đúng mục bên tài liệu đó.
 
 Ảnh chụp từ phần mềm thật, dữ liệu là lệnh LSX26-0007 (Folder A4 cán mờ ép kim, 1.000 cái, khách Café Katinat)
@@ -479,7 +485,8 @@ ngày nếu có, chia cho người hưởng theo tỷ lệ lương bù lỗ (\kb
 
 Bấm \oo{Gửi tổ sửa chữa}. Phiếu sửa chữa hiện ngay ở dòng Máy trong cột phải của các việc chạy máy đó.}
 
-Gửi phiếu sửa chữa cần ô Yêu cầu của màn Kỹ thuật máy. Thợ chưa có ô này thì nhờ tổ trưởng gửi.
+Báo máy hư cần ô \oo{Báo máy hỏng} ở dòng Sửa chữa máy của ma trận (vai Thợ SX, Tổ trưởng SX cài sẵn đã có) hoặc ô
+Xác nhận sản lượng của tổ. Ghi ngày dừng vì hết hàng thì cần ô Xác nhận sản lượng.
 
 % ============================================================
 \Needspace*{48\baselineskip}
@@ -522,6 +529,7 @@ trưởng đơn vị. Có đơn thì nó hiện ở Hộp thư và số đếm c
 
 \so{1} Tab \oo{Duyệt} của màn Công việc, \so{2} mục \oo{Chờ tôi duyệt}. \so{3} Tick nhiều đơn để duyệt một lượt.
 \so{4} \oo{Mở} để xem đơn, \oo{Duyệt} để duyệt ngay; từ chối ở dấu ba chấm cuối dòng.
+Đơn từ không trả về để sửa: không đồng ý thì Từ chối, người gửi làm đơn mới.
 
 \Needspace*{24\baselineskip}
 \canh{0.4}{vtt-73-chinh-cong.png}{%
