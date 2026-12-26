@@ -609,10 +609,14 @@ Mã đã commit ở `86630802`, SQLite tạm, vai mẫu, không tích thêm ô. 
 
 Chưa kiểm: chưa bấm Duyệt hay Từ chối; ở mỗi mục chỉ bấm một phần nút chính, không phải mọi nút.
 
-Chờ quyết hoặc cần người giữ phần đó sửa:
+Đã quyết sau đợt 2:
 
-1. Thủ kho mẫu ghi sổ được phiếu kho, trong khi ghi chú ở `seed.py` nói Thủ kho không ghi sổ.
-2. Thủ kho mẫu thấy đơn giá Giấy và Vật tư (do toàn quyền danh mục).
-3. Máy chủ cho tạo tài khoản ngân hàng bằng ô Chỉnh sửa (`update`), trong khi ghi chú ở `seed.py` nói Kế toán không tự mở tài khoản.
-4. Tin việc đã xong dẫn vào màn "Không thấy việc này", vì chỉ người làm và người chia việc xem được việc đã đóng.
-5. Đơn hàng không có địa chỉ giao thì không xác nhận được phiếu giao, kể cả đã gõ địa chỉ trên phiếu; máy chủ lấy địa chỉ của đơn trước rồi mới chép địa chỉ của phiếu (`delivery_service._noi_nhan`). Câu báo lỗi bảo thêm ở hồ sơ khách, nhưng Trợ lý không có ô sửa khách và thêm ở đó cũng không đổi địa chỉ của đơn. Máy thử phải điền địa chỉ thẳng vào đơn mới đi tiếp được.
+1. Thủ kho mẫu ghi sổ được phiếu kho: giữ, vận hành đã bỏ tách lập và ghi sổ. Đã sửa ghi chú cũ ở `seed.py`.
+2. Thủ kho mẫu thấy và sửa đơn giá Giấy, Vật tư khác: giữ. Xem mục cân nhắc khi cài mới.
+3. Tạo tài khoản ngân hàng bằng ô Thao tác: giữ, ma trận chỉ có một công tắc cho cả tạo và sửa; mô tả ô đã ghi "thêm, sửa, ngừng dùng". Đã sửa ghi chú ở `seed.py`.
+4. Tin việc đã xong dẫn vào màn "Không thấy việc này" (chỉ người làm và người chia việc xem được việc đã đóng): giao người khác sửa.
+5. Đơn không có địa chỉ giao thì không xác nhận được phiếu giao dù đã gõ địa chỉ trên phiếu (`delivery_service._noi_nhan` lấy địa chỉ của đơn trước): giao người khác sửa.
+
+### Quản trị cân nhắc khi cài mới
+
+- Thủ kho mẫu có toàn quyền ba danh mục kho nên thấy và sửa được đơn giá. Không muốn thì tắt Thao tác của Giấy, Vật tư khác ở vai Thủ kho.

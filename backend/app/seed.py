@@ -778,8 +778,8 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
     # 24/09/2026 hai cột "xem tồn · khai ngưỡng" rời sang module `ton_kho` (mg `0334`), nên vai
     # làm kho nào cũng phải cấp KÈM khoá đó. Người đề nghị scope `own` (chỉ đèn tín hiệu, không
     # thấy tồn/giá) ⇒ KHÔNG cấp `ton_kho`.
-    # Thủ kho: LẬP PHIẾU + XEM KHO (tồn/ngưỡng; KHÔNG xem giá vốn — chỉ kế toán) — KHÔNG ghi sổ (SoD: QL kho / Kế toán kho
-    # chốt tồn). Khai rõ create/update/delete để công tắc "Lập phiếu" trên ma trận hiện ĐÚNG là bật.
+    # Thủ kho: LẬP PHIẾU + GHI SỔ + XEM KHO (tồn/ngưỡng; KHÔNG xem giá vốn — chỉ kế toán). Vận hành đã bỏ tách
+    # người lập với người ghi sổ. Khai rõ create/update/delete để công tắc "Lập phiếu" trên ma trận hiện ĐÚNG là bật.
     (
         "Kho",
         "Thủ kho",
@@ -866,7 +866,8 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "hoa_don_ban": {**_rcu(SCOPE_ALL), "can_cancel": True},
             "hoa_don_mua": {**_rcu(SCOPE_ALL), "can_cancel": True},
             "cong_no_phai_thu": _read(SCOPE_ALL),
-            # Tài khoản ngân hàng: sửa số dư / ghi chú, KHÔNG tự mở hay xoá tài khoản.
+            # Tài khoản ngân hàng: ô Thao tác trên ma trận là MỘT công tắc cho cả thêm, sửa, ngừng dùng
+            # (máy chủ gác cả việc thêm bằng `update`). Không có xoá.
             "tk_ngan_hang": {**_read(SCOPE_ALL), "can_update": True},
             # Sổ tài sản + CCDC: lập phiếu, chạy khấu hao, CHỐT KỲ (dùng lại `can_close_book`
             # của kho — chốt sổ là cùng một loại quyền, không đẻ cột mới). Xoá được vì phiếu
