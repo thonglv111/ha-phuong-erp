@@ -3956,6 +3956,12 @@ export interface Role {
   department_id: number;
 }
 
+/** Bước duyệt mà một vai là nguồn, theo bản luồng đang chạy. */
+export interface VaiDuyet {
+  dong: { loai: string; tenLoai: string; buoc: string }[];
+  coTruongNguoiGui: boolean;
+}
+
 export interface PermissionRow {
   module_key: string;
   can_read: boolean;
@@ -13466,6 +13472,9 @@ export const api = {
           department_id: opts?.departmentId ?? null,
         }),
       });
+    },
+    vaiDuyet(token: string, roleId: number): Promise<VaiDuyet> {
+      return authed<VaiDuyet>(`/api/roles/${roleId}/duyet`, token);
     },
     permissions(token: string, roleId: number): Promise<PermissionRow[]> {
       return authed<PermissionRow[]>(`/api/roles/${roleId}/permissions`, token);

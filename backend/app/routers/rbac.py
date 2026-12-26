@@ -9,6 +9,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import StreamingResponse
 
+from sqlalchemy.orm import Session
+
+from ..db import get_db
 from ..deps import (
     get_activity_service,
     get_audit_repository,
@@ -66,6 +69,7 @@ from ..services.department_service import (
 )
 from ..services.department_service import DepartmentNotFound as DeptNotFound
 from ..services.department_service import DepartmentService
+from ..services.duyet.vai_duyet import vai_dang_duyet
 from ..services.employee_service import (
     EmployeeNotFound,
     EmployeeService,
@@ -859,6 +863,16 @@ def get_role_permissions(
         return svc.get_matrix(role_id)
     except RoleNotFound as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from None
+
+
+@router.get("/roles/{role_id}/duyet")
+def get_role_duyet(
+    role_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[object, Depends(require_permission("phong_ban", "read"))],
+) -> dict:
+    """Khối "Vai này đang duyệt" ở trang vai: chỉ đọc, sửa ai duyệt thì ở Quy trình duyệt."""
+    return vai_dang_duyet(db, role_id)
 
 
 @router.put("/roles/{role_id}/permissions", response_model=list[PermissionRow])

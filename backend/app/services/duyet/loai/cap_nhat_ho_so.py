@@ -1,10 +1,11 @@
 """Đề nghị cập nhật hồ sơ. Duyệt xong áp thay đổi, đồng bộ tài khoản, nhật ký và trạng thái trong một giao
 dịch. Đề nghị có ô lương hay tài khoản ngân hàng mà người duyệt thiếu ô Sửa lương thì chặn, không lặng lẽ
-bỏ phần đó. Người thiếu ô Xem lương chỉ thấy số che."""
+bỏ phần đó (phân hệ lương tắt thì không đòi ô này). Người thiếu ô Xem lương chỉ thấy số che."""
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
 
+from ....phan_he import LUONG, tat
 from ....models.profile_request import REQ_CANCELLED, ProfileUpdateRequest
 from ....realtime import hub
 from ....repositories import don_nhan_su_repo as repo
@@ -105,6 +106,9 @@ class CapNhatHoSo(LoaiDonNhanSu):
     def _thieu_o_sua_luong(db, obj, nguoi) -> bool:
         from ...employee_service import SENSITIVE_FIELDS
 
+        # Phân hệ lương tắt thì không cấp được ô này: ai duyệt do Quy trình duyệt quyết.
+        if tat(LUONG):
+            return False
         return (bool(set(obj.changes or {}) & set(SENSITIVE_FIELDS))
                 and not nho(db, ("sua_luong", nguoi.id),
                             lambda: AuthorizationService(RoleRepository(db)).can(nguoi, "nhan_su", "edit_salary")))

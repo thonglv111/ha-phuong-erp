@@ -18,6 +18,7 @@ import {
 } from "../../../api/client";
 import { useAuth } from "../../../auth/useAuth";
 import { useCan, useReloadPermissions, useTat, useTenNhomNhanSu } from "../../../auth/permissions";
+import { VaiDangDuyet } from "../../../components/phan-quyen/VaiDangDuyet";
 import { KhoiPhanViec } from "../../../components/phan-viec/KhoiPhanViec";
 import { usePhanViec } from "../../../components/phan-viec/usePhanViec";
 import { chanRoiTrang, useChanRoiTrang } from "../../../lib/chanRoiTrang";
@@ -2689,6 +2690,16 @@ export function DepartmentsPage({
                             onToggle={toggleEditRole}
                             onScope={scopeEditRole}
                             readOnly={!canManagePerms}
+                          />
+                        )}
+
+                        {editRoleId !== null && (
+                          <VaiDangDuyet
+                            token={token}
+                            vaiId={editRoleId}
+                            onMo={xemPhanViec && navigate
+                              ? (loai) => roiVai(() => navigate("quy-trinh-duyet", { quyTrinhLoai: loai }))
+                              : undefined}
                           />
                         )}
 
