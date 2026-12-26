@@ -216,8 +216,12 @@ export interface HangCuaDon {
   he_so: number;
   /** Nơi giao đơn bán ghi. */
   dia_chi_giao?: string | null; nguoi_nhan?: string | null; sdt_nguoi_nhan?: string | null;
-  /** Chỉ có khi người xem có Xem tiền. */
+  /** Chỉ có khi người xem có Xem tiền. `don_gia` là giá sau CK; `don_gia_goc` chỉ có khi dòng có CK. */
   don_gia?: number;
+  don_gia_goc?: number | null;
+  vat_pct?: number;
+  ck_pct?: number | null;
+  ck_tien?: number | null;
 }
 
 export interface KhoXuat {

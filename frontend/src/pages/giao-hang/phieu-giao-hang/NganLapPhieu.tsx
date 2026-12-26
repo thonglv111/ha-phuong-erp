@@ -75,6 +75,10 @@ function O({ nhan, batBuoc, children }: { nhan: string; batBuoc?: boolean; child
   );
 }
 
+/** CK của dòng đơn: theo % hoặc theo số tiền cho cả dòng. Không CK thì để trống. */
+const chuCk = (d: { ck_pct?: number | null; ck_tien?: number | null }) =>
+  d.ck_pct != null ? `${String(d.ck_pct).replace(".", ",")}%` : d.ck_tien != null ? `${soVN(d.ck_tien)} đ` : "";
+
 export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, onXong }: {
   /** null = phiếu mới. */
   id: number | null;
@@ -563,6 +567,8 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
                       </label>
                       {vuot(d)}
                       {tonCua(d)}
+                      {coTien && chuCk(d) && <span className="pgh-phu">{`CK ${chuCk(d)}`}</span>}
+                      {coTien && d.vat_pct != null && <span className="pgh-phu">{`Thuế ${d.vat_pct}%`}</span>}
                       {coTien && <span className="pgh-phu">{`Thành tiền ${soVN(soCua(d) * (d.don_gia ?? 0))}`}</span>}
                     </div>
                   ))}
@@ -579,6 +585,8 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
                         <th>ĐVT</th>
                         <th className="pgh-c-ton">Tồn sau khi giao</th>
                         {coTien && <th className="n">Đơn giá</th>}
+                        {coTien && <th className="n">CK %</th>}
+                        {coTien && <th className="n">Thuế</th>}
                         {coTien && <th className="n">Thành tiền</th>}
                         <th aria-label="Bỏ dòng" />
                       </tr>
@@ -592,7 +600,9 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
                           <td className="n">{oSo(d)}{vuot(d)}</td>
                           <td>{d.dvt}</td>
                           <td>{tonCua(d)}</td>
-                          {coTien && <td className="n">{soVN(d.don_gia ?? 0)}</td>}
+                          {coTien && <td className="n">{soVN(d.don_gia_goc ?? d.don_gia ?? 0)}</td>}
+                          {coTien && <td className="n">{chuCk(d)}</td>}
+                          {coTien && <td className="n">{d.vat_pct != null ? `${d.vat_pct}%` : ""}</td>}
                           {coTien && <td className="n">{soVN(soCua(d) * (d.don_gia ?? 0))}</td>}
                           <td>{nutXoa(d)}</td>
                         </tr>

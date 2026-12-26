@@ -162,7 +162,7 @@ class PhieuGiaoHangService:
                 dong.update(order_id=o.id, order_no=o.order_no, dia_chi_giao=o.delivery_address,
                             nguoi_nhan=o.delivery_contact_name, sdt_nguoi_nhan=o.delivery_contact_phone)
                 if xem_tien:
-                    dong["don_gia"] = _don_gia(h["cum"])
+                    dong.update(_tien_form(h["cum"]))
                 ra.append(dong)
         return ra
 
@@ -747,6 +747,16 @@ def _dvt(cum: CumBan) -> str | None:
 
 def _thanh_tien_cum(cum: CumBan) -> int:
     return sum(int(getattr(ln, "line_total", 0) or 0) for ln in cum.dong)
+
+
+def _tien_form(cum: CumBan) -> dict:
+    """Cột tiền của form lập phiếu, chép nguyên từ dòng đơn. `don_gia` là giá sau CK (để nhân ra thành
+    tiền); `don_gia_goc` chỉ có khi dòng có CK, để cột Đơn giá đứng cạnh cột CK không bị hiểu trừ hai lần."""
+    ln = cum.dong_dau
+    ck_pct = float(ln.ck_pct) if ln.ck_pct else None
+    ck_tien = int(ln.ck_tien) if ln.ck_tien else None
+    return {"don_gia": _don_gia(cum), "don_gia_goc": ln.unit_price_snapshot if ck_pct or ck_tien else None,
+            "vat_pct": int(ln.vat_pct_estimate or 0), "ck_pct": ck_pct, "ck_tien": ck_tien}
 
 
 def _don_gia(cum: CumBan) -> int:
