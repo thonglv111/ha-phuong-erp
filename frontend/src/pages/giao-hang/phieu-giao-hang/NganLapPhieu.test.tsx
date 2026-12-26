@@ -135,6 +135,21 @@ describe("NganLapPhieu", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Kho chỉ còn 3.");
   });
 
+  it("lưu hay xác nhận bị từ chối thì cuộn tới câu lỗi và đặt tiêu điểm vào đó", async () => {
+    const cuon = vi.fn();
+    Element.prototype.scrollIntoView = cuon;
+    goi.xacNhan.mockRejectedValue(new ApiError("Tài khoản chưa gắn hồ sơ nhân viên.", 400));
+    mo();
+    await layHaiDon();
+    await userEvent.click(screen.getByRole("button", { name: "Giao 65, còn 25 giao sau" }));
+    for (const lan of [1, 2]) {
+      await userEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
+      await waitFor(() => expect(cuon).toHaveBeenCalledTimes(lan));
+      expect(screen.getByRole("alert")).toHaveFocus();
+    }
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
   it("đã gõ thì Bỏ thay đổi hỏi lại", async () => {
     mo();
     await userEvent.type(screen.getByRole("textbox", { name: "Biển số xe" }), "61C");

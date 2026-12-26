@@ -118,6 +118,13 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
   /** Nơi giao của mọi đơn đã từng nằm trên phiếu, kể cả đơn đã bỏ ra. */
   const noiDaThay = useRef(new Map<number, string>());
   const bangRef = useRef<HTMLDivElement>(null);
+  /* Câu lỗi nằm đầu form, người bấm thường đang cuộn ở dưới: cuộn tới và đặt tiêu điểm vào đó. */
+  const loiRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!loi) return;
+    loiRef.current?.scrollIntoView?.({ block: "center" });
+    loiRef.current?.focus({ preventScroll: true });
+  }, [loi]);
 
   const cauLoi = (e: unknown, macDinh: string) => (e instanceof ApiError ? e.message : macDinh);
 
@@ -411,7 +418,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
           </p>
         )}
         {loi && (
-          <p className="pgh-dai-do" role="alert">
+          <p className="pgh-dai-do" role="alert" tabIndex={-1} ref={loiRef}>
             {loi.cau}{" "}
             {loi.nguoiKhacSua && <button type="button" className="lds-lk" onClick={() => void tai()}>Tải lại</button>}
           </p>
