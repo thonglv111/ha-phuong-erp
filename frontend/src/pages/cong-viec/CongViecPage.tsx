@@ -47,7 +47,7 @@ import {
 import { BangCuaToi } from "./BangCuaToi";
 import { BangPhong } from "./BangPhong";
 import { NganGui } from "./NganGui";
-import { IconPhanHe } from "../quy-trinh-duyet/chung";
+import { IconLoai } from "../../components/duyet/IconLoai";
 import { useKhiViecDoi } from "./useBang";
 import "../../components/duyet/thanh-quyet.css";
 import "../hop-thu/hop-thu.css";
@@ -112,9 +112,6 @@ const loiCua = (e: unknown) => (e instanceof Error ? e.message : "Chưa thực h
 /** "Việc phòng Kho", "Việc tổ Bế": chữ đầu của tên đơn vị viết thường khi nó là loại đơn vị. */
 const tenTab = (ten: string) =>
   `Việc ${/^(Phòng|Tổ|Ban|Bộ phận|Xưởng|Nhóm|Nhân viên|Trưởng)\b/.test(ten) ? ten[0]!.toLocaleLowerCase("vi") + ten.slice(1) : ten}`;
-
-/** Biểu tượng theo phân hệ của loại đơn, như cột Chứng từ của qt-mold; loại còn lại đều là đơn nhân sự. */
-const PHAN_HE_LOAI: Record<string, string> = { bao_gia: "bán", don_mua_hang: "mua", phieu_giao_hang: "giao" };
 
 /** Tab ghi trên địa chỉ; chữ lạ thì coi như chưa chọn, không để màn trắng. */
 const tabTrenDiaChi = () => {
@@ -341,7 +338,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
         const doiTac = d.party === (d.submitter?.name ?? (che === "sent" ? auth.user?.name : null)) ? null : d.party;
         return (
           <div className="cv-ct-o">
-          <IconPhanHe ten={PHAN_HE_LOAI[d.type] ?? "nhân sự"} />
+          <IconLoai type={d.type} />
           <div className="cv-ct">
             <span className="cv-ct__ten" title={[d.typeTitle, doiTac].filter(Boolean).join(" ")}>
               <span>{d.typeTitle}</span>

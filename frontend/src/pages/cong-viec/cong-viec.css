@@ -16,7 +16,7 @@
 .cv-g th.cv-tick, .cv-g td.cv-tick, .cv-g td.cv-menu { padding: 0; overflow: visible; text-align: center; text-overflow: clip; }
 .cv-ct { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 2px; }
 .cv-ct__mota { color: var(--ink); white-space: normal; }
-.cv-ct-o { display: flex; min-width: 0; align-items: flex-start; gap: 10px; }
+.cv-ct-o { display: flex; min-width: 0; align-items: center; gap: 10px; }
 .cv-ct-o > .cv-ct { flex: 1; }
 .cv input[type="checkbox"], .cv input[type="radio"] { accent-color: var(--rust); }
 .cv-ct__ten { display: flex; min-width: 0; max-width: 100%; gap: 8px; }
@@ -50,7 +50,8 @@
   .cv-chon { width: auto; min-width: 140px; flex: 1 1 140px; }
   .cv-quyet .btn, .cv-ba, .cv-loc-tre, .cv-lo .btn, .cv-tab button { min-height: 44px; }
   .cv-ba { width: 44px; }
-  .cv-ma { min-height: 44px; }
+  /* Vùng chạm vẫn 44px, lề âm để mã đứng sát tên loại thành một khối hai dòng. */
+  .cv-ma { min-height: 44px; margin-block: -11px; }
   .cv-ct__ten { flex-direction: column; gap: 0; }
   .cv-ct__ai { white-space: normal; }
   .cv-duong { flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; }
@@ -61,3 +62,7 @@
 .cv .cv-g td .cv-ct span, .cv .cv-g td .cv-ct button { font-weight: 400; }
 .cv .cv-g td .cv-ct__ten > span:first-child { color: var(--ink); }
 .cv .cv-g td .cv-ct__ten > .cv-ct__ai { color: var(--ash-2); }
+
+/* Mũi tên ô chọn: chữ "▾" nhỏ gần như không thấy, vẽ lại thành mũi tên nét như các mục xổ khác. */
+.cv .sel__caret { width: 7px; height: 7px; margin: 0 3px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; font-size: 0 !important; transform: translateY(-2px) rotate(45deg); }
+.cv .sel__trigger.is-open .sel__caret { transform: translateY(2px) rotate(225deg); }

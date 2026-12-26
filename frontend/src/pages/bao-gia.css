@@ -2199,3 +2199,6 @@ select.input {
 .bgv .duyet-khoi__nhap { display: flex; flex-direction: column; gap: 8px; }
 .bgv .duyet-khoi__o { width: 100%; resize: vertical; font: inherit; font-size: 13px; padding: 7px 9px; border-radius: 6px; border: 1px solid var(--rule); background: #fff; color: var(--ink); }
 .bgv .duyet-khoi__nut { display: flex; gap: 8px; }
+
+/* Đầu ngăn báo giá: tên người phụ trách là chữ thường, không viết hoa đậm. */
+.rdx-quote .subline .tag { font-weight: 400; letter-spacing: 0; text-transform: none; }
