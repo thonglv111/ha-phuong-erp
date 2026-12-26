@@ -198,6 +198,21 @@ class StockRequestRepository:
             select(StockRequest.id).where(StockRequest.id == request_id).with_for_update()
         ).first()
 
+    @staticmethod
+    def cau_khoa(ids):
+        """SELECT … FOR UPDATE nhiều yêu cầu theo thứ tự id, đọc đè số mới lên cả yêu cầu lẫn dòng."""
+        return (select(StockRequest).options(selectinload(StockRequest.lines))
+                .where(StockRequest.id.in_(ids)).order_by(StockRequest.id)
+                .with_for_update().execution_options(populate_existing=True))
+
+    def khoa_nhieu(self, ids) -> dict[int, StockRequest]:
+        """KHOÁ các yêu cầu sắp kiểm trần / cộng trừ `sl_da_ung` rồi đọc lại số. Khoá giữ tới khi commit."""
+        ids = sorted({int(i) for i in ids if i})
+        if not ids:
+            return {}
+        self.db.flush()   # `populate_existing` đè lên bản trong phiên
+        return {y.id: y for y in self.db.execute(self.cau_khoa(ids)).scalars()}
+
     def co_voucher(self, request_id: int | None) -> bool:
         """Yêu cầu đã có BẤT KỲ phiếu nào chưa — kể cả nháp, kể cả đã huỷ. Dùng để chặn sửa/hủy
         từ tầng sản xuất (`StockRequestService.dong_bo_tu_san_xuat`/`huy_tu_san_xuat`) khi kho đã

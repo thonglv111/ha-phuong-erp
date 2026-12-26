@@ -29,6 +29,7 @@ from .duyet import dang_ky, thong_bao
 from .duyet.chung import GIO_VN, bang_ten, bay_gio, iso, loai_dang_bat, utc
 from .duyet.dang_ky import LoaiDuyet, LoiDuyet
 from .duyet.luot_chay import canh_bao_truoc_duyet
+from .phan_viec import xem as phan_viec
 from .thong_bao_man import KENH_VIEC, dieu_kien_cua
 from .tin_mo_duoc import LocDich
 
@@ -41,7 +42,9 @@ TAB = ("all", "todo", "unread", "done")
 def dem(db: Session, authz, user, *, now: datetime | None = None) -> dict:
     """`total` = số cạnh Hộp thư và trên chuông, bằng đúng `unread` = số ở tab "Chưa đọc": dòng tin chưa đọc
     cộng việc chờ còn tin chưa đọc. Việc chờ đã đọc không tính ở đây, nó có số riêng (`pending`) ở Công việc.
-    `unreadTasks` là mã các việc đó, để trình duyệt trừ đúng khi một quyết định đang chờ gửi."""
+    `unreadTasks` là mã các việc đó, để trình duyệt trừ đúng khi một quyết định đang chờ gửi.
+    `mine` và `unclaimed` là hai phần còn lại của số "Công việc" (cùng `pending`), đi kèm ở đây để thanh bên
+    không phải hỏi thêm một lượt."""
     bat = loai_dang_bat()
     ten, repo = bang_ten(bat), HopThuRepository(db)
     cho, tre = DuyetRepository(db).dem_viec_cho(user.id, list(bat), bay_gio())
@@ -49,8 +52,9 @@ def dem(db: Session, authz, user, *, now: datetime | None = None) -> dict:
     tin += repo.so_cu_chua_doc(user.id, chuong._tu(now))
     viec = repo.viec_chua_doc(user.id, ten)
     chua_doc = tin + len(viec)
+    giao = phan_viec.dem(db, user)
     return {"total": chua_doc, "unread": chua_doc, "unreadTasks": [str(i) for i in viec],
-            "pending": cho, "overdue": tre}
+            "pending": cho, "overdue": tre, "mine": giao["assigned"], "unclaimed": giao["queue"]}
 
 
 def _mo_con_tro(chu: str | None) -> Moc | None:

@@ -78,6 +78,15 @@ def _ghi_thu_tu(monkeypatch) -> list:
     nghe(PhieuGiaoHangRepository, "get", "phieu")
     nghe(PhieuGiaoHangRepository, "khoa_kho", "kho")
     nghe(StockRequestRepository, "lock_for_update", "de_nghi")
+    # Lập phiếu và ghi sổ khóa đề nghị qua `khoa_nhieu` (nhiều id một lượt): ghi từng id vào cùng nhật ký.
+    khoa_nhieu = StockRequestRepository.khoa_nhieu
+
+    def nhieu(self, ids):
+        ids = list(ids)
+        nhat_ky.extend(("de_nghi", i) for i in ids if i)
+        return khoa_nhieu(self, ids)
+
+    monkeypatch.setattr(StockRequestRepository, "khoa_nhieu", nhieu)
     nghe(DeliveryRepository, "yeu_cau_kho_da_co_phieu", "xem_phieu_kho")
     return nhat_ky
 

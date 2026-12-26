@@ -14,12 +14,14 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from . import khoi_dong
 from .bat_loi_chung import BatLoiChung
 from .config import assert_secure_config, settings
 from .cong_dong_thoi import CongDongThoi, gioi_han_mac_dinh
 from .db import SessionLocal
+from .loi_ghi_cung_luc import loi_ghi_cung_luc
 from .services import su_kien_danh_muc  # noqa: F401 — đăng ký listener SSE "danh mục đã đổi"
 from .services.phan_viec import nghe as _nghe_phan_viec  # noqa: F401 — đổi chứng từ thì việc đổi theo
 from .routers import (
@@ -169,6 +171,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.add_exception_handler(DBAPIError, loi_ghi_cung_luc)
 
 # Vết người gọi (IP + thiết bị) cho nhật ký + cổng giới hạn số request chạy cùng lúc — xem
 # `app/cong_dong_thoi.py`. Khai TRƯỚC CORS để CORS nằm NGOÀI cùng: câu 503 "máy chủ đang bận" vẫn

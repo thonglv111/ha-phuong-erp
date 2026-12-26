@@ -611,8 +611,10 @@ def _ban_nhanh(body: BanNhanhIn, svc: OrderService, db: Session, authz: Authoriz
     def _do_dang(buoc: str, e: Exception) -> HTTPException:
         db.rollback()
         _order_changed(order.order_no)
-        return HTTPException(status_code=status.HTTP_409_CONFLICT,
-                             detail=f"Đã {'lưu' if co_san else 'tạo'} đơn {order.order_no} nhưng chưa {buoc}: {e}")
+        # `loai` cho giao diện biết đơn đã nằm trong DB (gửi lại là thêm đơn) mà không phải đọc câu chữ.
+        return HTTPException(status_code=status.HTTP_409_CONFLICT, detail={
+            "loai": "don_da_luu", "order_id": order.id, "ma_don": order.order_no,
+            "message": f"Đã {'lưu' if co_san else 'tạo'} đơn {order.order_no} nhưng chưa {buoc}: {e}"})
 
     try:
         svc.confirm(order_id=order.id, actor=user, scope=scope)

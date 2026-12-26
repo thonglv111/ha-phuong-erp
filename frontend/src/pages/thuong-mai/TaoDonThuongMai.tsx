@@ -2,7 +2,7 @@
 // Khuôn trang Tạo đơn hàng của Sapo: trái là Mặt hàng + Xuất hàng, phải là Khách hàng + Thanh toán kiểu
 // quầy + Ghi chú. Một lần bấm: tạo, chốt, xuất hết hàng, lập phiếu thu theo đơn (`POST /api/thuong-mai/ban-nhanh`).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, type OrderDetail } from "../../api/client";
+import { api, ApiError, type OrderDetail } from "../../api/client";
 import { duKienCua, thuongMaiApi, type DongThuongMaiInput, type KhoXuat } from "../../api/thuongMai";
 import { useAuth } from "../../auth/useAuth";
 import { useCan, useTat } from "../../auth/permissions";
@@ -32,8 +32,10 @@ export function mucGoiY(tong: number): number[] {
 }
 
 /** Máy chủ đã tạo (hoặc lưu) đơn rồi mới hỏng ở bước chốt, xuất hay thu: gửi lại nữa là thêm một đơn. */
-export const daTaoDon = (e: unknown): boolean =>
-  e instanceof ApiError && e.status === 409 && /^Đã (tạo|lưu) đơn /.test(e.message);
+export function donDaLuu(e: unknown): { orderId: number; ma: string } | null {
+  const d = e instanceof ApiError ? e.detail as { loai?: string; order_id?: number; ma_don?: string } | null : null;
+  return d?.loai === "don_da_luu" ? { orderId: d.order_id!, ma: d.ma_don! } : null;
+}
 
 /** Chữ nút chính theo hai lựa chọn Thanh toán và Xuất hàng. */
 export function nhanNutChinh(traNgay: boolean, xuatNgay: boolean): string {
@@ -118,8 +120,8 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
 
   const [luu, setLuu] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  // Đơn đã tạo mà bước sau hỏng ⇒ khoá form, chỉ còn Đóng; làm tiếp ở ngăn đơn.
-  const [daTao, setDaTao] = useState(false);
+  // Đơn đã tạo mà bước sau hỏng ⇒ bỏ nút gửi, làm tiếp ở ngăn đơn.
+  const [daTao, setDaTao] = useState<{ orderId: number; ma: string } | null>(null);
   // Báo giá nguồn (mã hiện ở đầu trang); null = đơn lập thẳng.
   const [baoGia, setBaoGia] = useState<{ id: number; ma: string } | null>(null);
 
@@ -331,14 +333,25 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
     } catch (e) {
       setErr(loi(e, order ? "Không lưu được đơn." : "Không tạo được đơn."));
       if (e instanceof ApiError && e.status === 409) onDoDang();
-      if (daTaoDon(e)) setDaTao(true);
+      setDaTao(donDaLuu(e));
     } finally {
       setLuu(false);
     }
   }
 
+  const moDon = async (id: number) => {
+    try {
+      onSaved(await api.orders.get(token!, id));
+    } catch (e) {
+      setErr(loi(e, "Không mở được đơn."));
+    }
+  };
+
   const nut = daTao ? (
-    <button type="button" className="btn btn--secondary" onClick={onClose}>Đóng</button>
+    <>
+      <button type="button" className="btn btn--secondary" onClick={onClose}>Đóng</button>
+      <button type="button" className="btn btn--primary" onClick={() => void moDon(daTao.orderId)}>Mở đơn {daTao.ma}</button>
+    </>
   ) : (
     <>
       <button type="button" className="btn btn--secondary" onClick={onClose} disabled={luu}>Hủy</button>

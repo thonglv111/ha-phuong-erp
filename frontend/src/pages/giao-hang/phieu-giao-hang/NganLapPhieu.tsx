@@ -118,6 +118,13 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
   /** Nơi giao của mọi đơn đã từng nằm trên phiếu, kể cả đơn đã bỏ ra. */
   const noiDaThay = useRef(new Map<number, string>());
   const bangRef = useRef<HTMLDivElement>(null);
+  /* Câu lỗi nằm đầu form, người bấm thường đang cuộn ở dưới: cuộn tới và đặt tiêu điểm vào đó. */
+  const loiRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!loi) return;
+    loiRef.current?.scrollIntoView?.({ block: "center" });
+    loiRef.current?.focus({ preventScroll: true });
+  }, [loi]);
 
   const cauLoi = (e: unknown, macDinh: string) => (e instanceof ApiError ? e.message : macDinh);
 
@@ -216,15 +223,19 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
       .catch((e) => setLoi({ cau: cauLoi(e, "Không lấy được hàng của đơn.") }));
   }, [token, id, donId, kho]);
 
+  /** Đọc lại tồn và số còn phải giao của các dòng, giữ số người lập đã gõ. */
+  const napLaiTon = async (khoId: number | null) => {
+    if (!token || !dong.length) return;
+    const hang = await phieuGiaoHangApi.hangCuaDon(token, [...new Set(dong.map((d) => d.order_id))], khoId);
+    setDong((cu) => cu.map((d) => {
+      const h = hang.find((x) => x.order_id === d.order_id && x.order_line_id === d.order_line_id);
+      return h ? { ...d, ...h, so: d.so } : d;
+    }));
+  };
   const doiKho = async (khoId: number) => {
     sua({ kho_id: khoId });
-    if (!token || !dong.length) return;
     try {
-      const hang = await phieuGiaoHangApi.hangCuaDon(token, [...new Set(dong.map((d) => d.order_id))], khoId);
-      setDong((cu) => cu.map((d) => {
-        const h = hang.find((x) => x.order_id === d.order_id && x.order_line_id === d.order_line_id);
-        return h ? { ...d, ...h, so: d.so } : d;
-      }));
+      await napLaiTon(khoId);
     } catch (e) {
       setLoi({ cau: cauLoi(e, "Không đọc được tồn của kho này.") });
     }
@@ -278,6 +289,8 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
       const cau = cauLoi(e, "Không lưu được phiếu.");
       // Lưu xong mới hỏng ở bước xác nhận: nói rõ nháp đã còn đó.
       setLoi({ cau: xacNhan && luu && luu !== daLuu ? `Đã lưu nháp ${luu.ma}. ${cau}` : cau, nguoiKhacSua });
+      // Bị từ chối có thể vì người khác vừa lấy mất tồn: cột tồn phải nói đúng số mới.
+      void napLaiTon(thuongMai ? tt.kho_id : null).catch(() => undefined);
     } finally {
       khoaGui.current = false;
       setDangGui(false);
@@ -405,7 +418,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
           </p>
         )}
         {loi && (
-          <p className="pgh-dai-do" role="alert">
+          <p className="pgh-dai-do" role="alert" tabIndex={-1} ref={loiRef}>
             {loi.cau}{" "}
             {loi.nguoiKhacSua && <button type="button" className="lds-lk" onClick={() => void tai()}>Tải lại</button>}
           </p>

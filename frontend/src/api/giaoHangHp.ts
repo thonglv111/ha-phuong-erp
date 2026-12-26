@@ -72,6 +72,8 @@ export interface CuocChoChi {
   order_id: number | null;
   order_no: string | null;
   don: string[];
+  /** Id của từng đơn trong `don`, cùng thứ tự. */
+  don_ids: number[];
   phieu_giao_hang_id: number | null;
   phieu_ma: string | null;
   customer_name: string | null;

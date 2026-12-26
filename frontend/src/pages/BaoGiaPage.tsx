@@ -1701,7 +1701,8 @@ export function QuotationDetailView({
                           />
                         ) : it.dien_giai ? (
                           <ul className="dg-list">
-                            {it.dien_giai.split("\n").filter(Boolean).map((ln, k) => <li key={k}>{ln}</li>)}
+                            {/* Phần nối bằng "·" tách mỗi ý một dòng; chữ lưu trong phiếu và bản in không đổi. */}
+                            {it.dien_giai.split(/\n| · /).filter(Boolean).map((ln, k) => <li key={k}>{ln}</li>)}
                             {editable && (
                               <li className="dg-edit">
                                 <button type="button" onClick={() => { setDgDraft(it.dien_giai ?? ""); setDgOpen(it.id); }}>

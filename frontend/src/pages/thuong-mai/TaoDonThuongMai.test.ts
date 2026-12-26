@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chuCk, ckGui, ckQuaTien, ckTuDong, goCk, thanhTienDong, tongGomVat } from "./DonThuongMai";
 import { ApiError } from "../../api/client";
-import { daTaoDon, mucGoiY, nhanNutChinh } from "./TaoDonThuongMai";
+import { donDaLuu, mucGoiY, nhanNutChinh } from "./TaoDonThuongMai";
 
 describe("trang Tạo đơn thương mại", () => {
   it("mức gợi ý tiền khách đưa: đúng số, chục nghìn, trăm nghìn, năm trăm nghìn, bỏ trùng", () => {
@@ -47,11 +47,11 @@ describe("CK % dòng đơn thương mại", () => {
 });
 
 describe("đơn đã tạo nhưng bước sau hỏng", () => {
-  it("máy chủ báo đã tạo hay đã lưu đơn thì không cho gửi lại, lỗi khác vẫn gửi lại được", () => {
-    expect(daTaoDon(new ApiError("Đã tạo đơn TM002 nhưng chưa xuất hàng: kho chỉ còn 9.", 409))).toBe(true);
-    expect(daTaoDon(new ApiError("Đã lưu đơn TM002 nhưng chưa chốt được: thiếu cọc.", 409))).toBe(true);
-    expect(daTaoDon(new ApiError("Khách đã vượt hạn mức nợ.", 409))).toBe(false);
-    expect(daTaoDon(new ApiError("Chọn khách hàng cho đơn.", 400))).toBe(false);
-    expect(daTaoDon(new Error("mạng"))).toBe(false);
+  it("đọc loại và mã đơn máy chủ trả, không đọc câu chữ", () => {
+    const detail = { loai: "don_da_luu", order_id: 7, ma_don: "TM002", message: "câu nào cũng được" };
+    expect(donDaLuu(new ApiError("câu nào cũng được", 409, detail))).toEqual({ orderId: 7, ma: "TM002" });
+    expect(donDaLuu(new ApiError("Đã tạo đơn TM002 nhưng chưa xuất hàng", 409, "Đã tạo đơn TM002 nhưng chưa xuất hàng"))).toBeNull();
+    expect(donDaLuu(new ApiError("Chọn khách hàng cho đơn.", 400))).toBeNull();
+    expect(donDaLuu(new Error("mạng"))).toBeNull();
   });
 });

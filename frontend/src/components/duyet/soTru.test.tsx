@@ -9,7 +9,7 @@ import { useDemHopThu } from "../../lib/demHopThu";
 import { cauViecMoi } from "../../pages/hop-thu/chu";
 import { CHO_HOAN_TAC_MS, duyetSau5Giay, hoanTac } from "./HoanDuyet";
 
-const SO = { total: 2, pending: 2, overdue: 0, unread: 2, unreadTasks: ["1"] };
+const SO = { total: 2, pending: 2, overdue: 0, unread: 2, unreadTasks: ["1"], mine: 0, unclaimed: 0 };
 let cho = 2;
 
 beforeEach(() => {

@@ -72,6 +72,8 @@ button.vc-viec__ten:hover { text-decoration: underline; }
   .vc-the .vc-nut, .vc-the .cv-ba, .vc-the .nv-chon, .vc-the .cv-ma, .vc-nhieu, .vc-lo .btn { min-height: 44px; }
   .vc-the .cv-ba { width: 44px; }
   .vc-the .vc-nut { width: auto; }
+  /* Nhận việc nằm trong khung bọc nên không tự giãn: cho rộng bằng Làm tiếp. */
+  .vc-the__muc > div > .vc-nut { width: 100%; }
   .vc-the__dau .vc-viec__ten { min-height: 32px; }
   .vc-the .cv-ma { align-self: flex-start; padding: 0; }
   .vc-the .nv-chon { width: 100%; max-width: none; }
