@@ -19,9 +19,9 @@
 .kna-chot .dv-tra { flex: 1 0 100%; justify-content: center; }
 .dv-chan { display: flex; flex: none; padding: var(--sp-3) var(--sp-6); border-top: 1px solid var(--rule); }
 /* Ngăn đơn cuộn cả khối: chân dính đáy để nút trả lại luôn thấy. */
-.dhb__drawer-content .dv-chan { position: sticky; bottom: 0; z-index: 2; background: var(--paper); }
+.dhb__ngan .dv-chan { position: sticky; bottom: 0; z-index: 2; background: var(--paper); }
 /* Trong ngăn đơn: cùng lề với nội dung, cách đầu ngăn và hàng tab bằng nhau. */
-.dhb__drawer-content .dv { margin: var(--sp-4) var(--sp-6); }
+.dhb__ngan .dv { margin: 0; }
 
 /* Điện thoại: chuỗi xếp dọc, mỗi mốc một dòng, không vạch nối. */
 @media (max-width: 767px) {
@@ -30,7 +30,7 @@
   /* Mốc bộ phận không có ảnh: thụt bằng ảnh để chữ thẳng cột. */
   .dv__moc:not(:has(.dy-anh)) { padding-left: calc(24px + var(--sp-2)); }
   .dv__xem { min-height: 44px; }
-  .dhb__drawer-content .dv { margin: var(--sp-3); }
+  .dhb__ngan .dv { margin: 0; }
   .dv-chan { padding: var(--sp-3); }
   .dv-tra { min-height: 44px; width: 100%; justify-content: center; }
 }

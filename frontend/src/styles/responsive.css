@@ -1128,52 +1128,6 @@
   }
 }
 
-/* ===== §37. ĐƠN HÀNG BÁN: NGĂN KÉO RỘNG 580px TRÊN MÀN 375px ==============
-   Thao tác thật: mở một đơn ở 375px thì ngăn kéo che kín màn KỂ CẢ nút mở menu, và không có
-   cách nào đóng — nút × nằm ngoài màn, Escape thì màn này không nghe.
-   Đo/đọc CSS: `.dhb__drawer-content` khai `width: 50vw; min-width: 580px; max-width: 95vw`.
-   Theo CSS, `min-width` THẮNG `max-width`, nên ở 375px ngăn kéo vẫn 580px — 205px thò ra ngoài,
-   mà nút × lại là phần tử CUỐI trên hàng header nên rơi đúng vào phần thò ra.
-   `min-width: 580px` sinh ra để laptop 13" không bị bóp (ghi chú tại chỗ) — chỉ gỡ ở màn hẹp.
-   Kèm `flex-wrap` cho hàng header: 375px không đủ cho tiêu đề + "Xem bản in" + "Sửa" + "Hủy" + ×
-   trên một hàng; cho xuống dòng để nút nào cũng chạm được. */
-@media screen and (max-width: 768px) {
-  .dhb__drawer-content {
-    min-width: 0;
-    width: 100%;
-    max-width: 100%;
-  }
-  /* Hàng header: tiêu đề + "Xem bản in" + "Sửa" + "Hủy" + × không thể cùng một hàng ở 375px.
-     Cho xuống dòng, VÀ ép khối tiêu đề chiếm trọn hàng đầu. Nếu chỉ `flex-wrap` không thôi thì
-     `.dhb__drawer-headmain { flex: 1; min-width: 0 }` co xuống ~35px trong khi 4 nút giữ
-     nguyên bề ngang — đã chụp thấy tên "Công ty TNHH An Phát" rơi dọc mỗi dòng một chữ.
-     Bộ chọn có tiền tố `.dhb__drawer-header`: don-hang-ban.css nạp SAU file này (theo trang), cùng
-     độ đặc hiệu thì `flex: 1` của nó thắng — 05/10/2026 lại thấy tên khách rơi dọc vì thế. */
-  .dhb__drawer-content .dhb__drawer-header {
-    flex-wrap: wrap;
-    row-gap: 8px;
-    padding: var(--sp-4);
-  }
-  /* Hàng đầu là tiêu đề cùng nút ×; các nút còn lại xuống hàng dưới. */
-  .dhb__drawer-header .dhb__drawer-headmain {
-    flex: 1 1 calc(100% - 64px);
-    min-width: 0;
-  }
-  .dhb__drawer-header > .btn {
-    order: 1;
-  }
-  .dhb__drawer-header .dhb__drawer-cust {
-    min-width: 0;
-    align-items: flex-start;
-    overflow-wrap: break-word;
-  }
-  .dhb__drawer-header > .btn--ghost:last-child {
-    order: 0;
-    align-self: flex-start;
-    margin-left: auto;
-  }
-}
-
 /* ===== §38. HỒ SƠ KHÁCH HÀNG (NGĂN KÉO) — 4 CHỖ NHÌN THẤY TRÊN ẢNH CHỤP =======
    Chụp thật ở 375px, mở "Công ty TNHH An Phát", đi hết 9 tab của ngăn kéo. */
 

@@ -63,8 +63,13 @@ def cho_dung(repo: PhanViecRepository, user: User) -> Cho:
 def thay_duoc(cho: Cho, v: PhanViec) -> bool:
     if cho.user_id in (v.nguoi_id, v.nguoi_xong_id) or v.vai_id in cho.chia:
         return True
-    # Hàng chung: người bấm sau vẫn mở được việc để biết ai đã nhận trước.
-    return v.vai_id == cho.vai and v.trang_thai in _MO and (v.hang_cho == "nhan" or cho.vai in cho.nhan or not chia_viec_bat())
+    if v.vai_id is None or v.vai_id != cho.vai:
+        return False
+    # Hàng chung: người bấm sau vẫn mở được việc để biết ai đã nhận trước, kể cả khi việc đã xong hay đã hủy
+    # (tin "Có việc chờ nhận" còn trong Hộp thư). Việc đóng không còn `hang_cho` và không có nút nào.
+    if cho.vai in cho.nhan or not chia_viec_bat():
+        return True
+    return v.trang_thai in _MO and v.hang_cho == "nhan"
 
 
 def viec_thay_duoc(repo: PhanViecRepository, cho: Cho, viec_id: int) -> PhanViec:

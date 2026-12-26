@@ -562,7 +562,9 @@ class DeliveryService:
         return dia_chi, nguoi, sdt
 
     def tao_yeu_cau(self, *, order_id, ngay_can_giao, lines, actor, scope: str,
-                    dia_chi_id=None, lien_he_id=None) -> dict:
+                    dia_chi_id=None, lien_he_id=None, noi_nhan: tuple | None = None) -> dict:
+        """`noi_nhan` = (địa chỉ, người nhận, SĐT) đã ghi và đã kiểm trên chứng từ sinh ra yêu cầu
+        (phiếu giao hàng): dùng nguyên, không đọc nơi giao của đơn hay sổ địa chỉ khách."""
         order = self.orders.get_by_id(order_id)
         # Đơn phải trong phạm vi người lập — cùng cổng xem đơn bán (chủ khách + nhóm dùng chung +
         # cây phòng); ngoài phạm vi = 404 như màn đơn, không để tài xế "Của tôi" lập cho đơn người khác.
@@ -608,7 +610,7 @@ class DeliveryService:
         # khỏi kho thì không có gì để nhập bù. Ngày quá khứ ở đây chỉ có thể là gõ nhầm, mà gõ
         # nhầm thì kéo lệch cả hàng chờ giao lẫn thống kê trễ hạn.
         self._chan_ngay_qua_khu(ngay_can_giao)
-        dia_chi, nguoi_nhan, sdt_nguoi_nhan = self._noi_nhan(order, dia_chi_id, lien_he_id)
+        dia_chi, nguoi_nhan, sdt_nguoi_nhan = noi_nhan or self._noi_nhan(order, dia_chi_id, lien_he_id)
         canh_bao: list[str] = []
 
         code = self._sinh_ma("YCGH", self.deliveries.get_request_by_code)
