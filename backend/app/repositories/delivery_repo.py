@@ -1020,6 +1020,10 @@ class DeliveryRepository:
         self.db.flush()
         return row
 
+    def chuyen_co_tep(self, url: str) -> set[int]:
+        return set(self.db.scalars(
+            select(DeliveryTripAttachment.trip_id).where(DeliveryTripAttachment.file_url == url)))
+
     def dinh_kem_cua_trip(self, trip_id: int) -> list[DeliveryTripAttachment]:
         return list(self.db.execute(
             select(DeliveryTripAttachment)

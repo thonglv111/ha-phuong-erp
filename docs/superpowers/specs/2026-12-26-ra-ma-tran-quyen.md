@@ -719,7 +719,7 @@ Hai bản, vai mẫu của máy cài mới, dữ liệu mẫu trên máy thử S
 ### Đường đẩy sự kiện, tệp đính kèm, xuất hàng, phiếu giao
 
 - Đẩy sự kiện (đọc mã): mọi lượt gửi đều có lọc theo màn, tổ hoặc người nhận; không tin nào mang số tiền.
-- Tệp đính kèm: phải đăng nhập và có ô Xem của màn chứa tệp. Tên tệp có 8 ký tự ngẫu nhiên nên không đoán được địa chỉ. Chỉ Hồ sơ nhân sự và ảnh khuôn mặt lọc theo phạm vi: tệp của khách hàng, báo giá, đơn bán ngoài phạm vi vẫn tải được nếu đã biết đúng địa chỉ. Giữ, chưa sửa.
+- Tệp đính kèm: phải đăng nhập, có ô Xem của màn chứa tệp, và (bước 3c) mở được chính bản ghi. Khách hàng, báo giá, đơn bán cả thương mại, chuyến giao lọc theo phạm vi như route chi tiết; ảnh minh họa mà bản sao báo giá dùng lại thì người mở được bản sao vẫn xem được. Bản ghi đã xoá thì chỉ người phạm vi Tất cả mở được tệp sót. Thư mục `giao-hang` vẫn gác bằng ô `giao_hang` vì route chuyến giao còn mở theo ô này dù phân hệ tắt (chỉ các route khoán km bị chặn), và không màn nào khác liệt kê tệp của chuyến. Test: `tests/test_tep_theo_pham_vi.py`.
 - Xuất hàng đơn thương mại và lập, sửa, xác nhận phiếu giao (gọi thật, `tests/test_quyen_xuat_hang_phieu_giao.py`): thiếu ô hoặc ngoài phạm vi đều bị chặn; phản hồi xuất hàng không mang giá vốn. Đơn thương mại xuất hàng theo ô Chỉnh sửa, ghi sổ cần thêm ô của kho.
 
 ### Tiền theo từng vai mẫu

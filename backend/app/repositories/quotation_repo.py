@@ -539,6 +539,14 @@ class QuotationRepository:
             .order_by(QuoteAttachment.id.desc())
         ).scalars())
 
+    def bao_gia_co_tep(self, url: str) -> set[int]:
+        """Báo giá có tệp này, kể cả ảnh minh họa của dòng (bản sao báo giá trỏ lại tệp của bản gốc)."""
+        dinh_kem = select(QuoteAttachment.quote_id).where(QuoteAttachment.file_url == url)
+        anh = (select(QuoteVersion.quote_id)
+               .join(QuoteItem, QuoteItem.quote_version_id == QuoteVersion.id)
+               .where(QuoteItem.anh_minh_hoa == url))
+        return set(self.db.scalars(dinh_kem)) | set(self.db.scalars(anh))
+
     def get_attachment(self, attachment_id: int) -> QuoteAttachment | None:
         return self.db.get(QuoteAttachment, attachment_id)
 
