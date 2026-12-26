@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import (
-    get_authorization_service, get_order_service, get_quotation_service,
+    get_authorization_service, get_customer_service, get_order_service, get_quotation_service,
     require_permission, require_quyen_bao_gia,
 )
 from ..models.user import User
@@ -22,6 +22,7 @@ from ..phan_he import GIAO_HANG_HP, THUONG_MAI, chan_khi_tat, module_bi_tat, tat
 from ..schemas.giao_hang_hp import PhuongThucGiaoIn
 from ..schemas.order import OrderDetailOut
 from ..schemas.quotation import QuotationDetailOut
+from ..services.customer_service import CustomerForbidden, CustomerNotFound, CustomerService
 from ..services.order_service import OrderService
 from ..services.quotation_service import QuotationForbidden, QuotationNotFound, QuotationService
 from ..services.rbac_service import AuthorizationService
@@ -140,7 +141,14 @@ def _kiem_lien_he_truoc(db: Session, body: DonThuongMaiIn, order=None) -> None:
 
 
 def _gan_lien_he(db: Session, order, body: DonThuongMaiIn, quote) -> None:
-    """Ghi `contact_id` lên đơn (chưa commit). Gửi thì kiểm người thuộc khách của đơn và còn dùng; vắng
+    """Ghi `contact_id` và nơi giao lên đơn (chưa commit)."""
+    cu = order.contact_id
+    _gan_contact_id(db, order, body, quote)
+    _gan_noi_giao(db, order, body, doi_nguoi_nhan=order.contact_id != cu)
+
+
+def _gan_contact_id(db: Session, order, body: DonThuongMaiIn, quote) -> None:
+    """Gửi thì kiểm người thuộc khách của đơn và còn dùng; vắng
     thì đơn từ báo giá lấy người của báo giá, còn lại giữ nguyên."""
     from ..repositories.customer_repo import CustomerRepository
     from ..services.ptg_khach_hang_service import kiem_lien_he
@@ -152,19 +160,20 @@ def _gan_lien_he(db: Session, order, body: DonThuongMaiIn, quote) -> None:
     elif order.contact_id is not None and CustomerRepository(db).lien_he_cua(
             order.customer_id, order.contact_id) is None:
         order.contact_id = None   # đổi khách: người của khách cũ không còn đúng
-    _gan_noi_giao(db, order, body)
 
 
-def _gan_noi_giao(db: Session, order, body: DonThuongMaiIn) -> None:
-    """Địa chỉ gõ ở trang đơn, người nhận và điện thoại theo "Người nhận" đã chọn: phiếu giao đọc ở đơn."""
+def _gan_noi_giao(db: Session, order, body: DonThuongMaiIn, *, doi_nguoi_nhan: bool) -> None:
+    """Địa chỉ gõ ở trang đơn, người nhận và điện thoại theo "Người nhận" đã chọn: phiếu giao đọc ở đơn.
+    Không đổi Người nhận thì giữ tên và số đơn đang có (chỉ điền khi còn trống)."""
     from ..repositories.customer_repo import CustomerRepository
 
     if "dia_chi_giao" in body.model_fields_set:
         order.delivery_address = (body.dia_chi_giao or "").strip() or None
     lh = (None if order.contact_id is None
           else CustomerRepository(db).lien_he_cua(order.customer_id, order.contact_id))
-    order.delivery_contact_name = lh.name if lh else None
-    order.delivery_contact_phone = lh.phone if lh else None
+    if doi_nguoi_nhan or (lh is not None and not order.delivery_contact_name):
+        order.delivery_contact_name = lh.name if lh else None
+        order.delivery_contact_phone = lh.phone if lh else None
 
 
 def _thieu_dia_chi(body: DonThuongMaiIn, order, pt: dict | None) -> bool:
@@ -369,10 +378,18 @@ class NoiGiaoOut(BaseModel):
 
 @router.get("/noi-giao", response_model=NoiGiaoOut)
 def noi_giao(
-    customer_id: int, qsvc: QSvc,
-    user: Annotated[User, Depends(require_permission(MODULE, "create"))],
+    customer_id: int, qsvc: QSvc, authz: Authz,
+    khach: Annotated[CustomerService, Depends(get_customer_service)],
+    user: Annotated[User, Depends(require_permission("khach_hang", "read"))],
 ) -> NoiGiaoOut:
-    """Địa chỉ giao mặc định của khách, điền sẵn ở trang đơn — cùng luật với báo giá."""
+    """Địa chỉ giao mặc định của khách, điền sẵn ở trang đơn — cùng luật với báo giá. Phạm vi xem khách
+    như ô tìm khách: ngoài phạm vi thì như không có."""
+    if not authz.can(user, MODULE, "create"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Bạn chưa có quyền tạo đơn thương mại.")
+    try:
+        khach.get_customer(customer_id=customer_id, scope=authz.scope_for(user, "khach_hang") or "own", actor=user)
+    except (CustomerNotFound, CustomerForbidden):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy khách hàng.") from None
     return NoiGiaoOut(dia_chi=qsvc._customer_defaults(customer_id)["delivery_address"])
 
 

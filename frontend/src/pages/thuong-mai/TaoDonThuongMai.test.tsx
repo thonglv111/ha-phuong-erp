@@ -48,10 +48,19 @@ it("địa chỉ giao chỉ hiện khi đi giao, theo khách đến khi người
   expect(screen.getByRole("contentinfo").textContent).toContain("Gõ địa chỉ giao");
   fireEvent.change(o()!, { target: { value: "12 Lê Lợi" } });
   expect(nut().disabled).toBe(false);
-  fireEvent.click(screen.getByText("Khách một"));
-  await new Promise((r) => setTimeout(r, 20));
-  expect(o()?.value).toBe("12 Lê Lợi");
+  // Đổi cách giao qua lại trên cùng khách: chữ đã gõ còn nguyên.
   fireEvent.click(screen.getByText("Tự lấy"));
   expect(o()).toBeNull();
   expect(nut().disabled).toBe(false);
+  fireEvent.click(screen.getByText("Đi giao"));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(o()?.value).toBe("12 Lê Lợi");
+  // Đổi khách: địa chỉ gõ cho khách cũ không theo sang khách mới, kể cả khi đang chọn khách tự lấy.
+  fireEvent.click(screen.getByText("Khách một"));
+  await waitFor(() => expect(o()?.value).toBe("5 Nguyễn Huệ"));
+  fireEvent.change(o()!, { target: { value: "gõ cho Minh An" } });
+  fireEvent.click(screen.getByText("Tự lấy"));
+  fireEvent.click(screen.getByText("Khách hai"));
+  fireEvent.click(screen.getByText("Đi giao"));
+  await waitFor(() => expect(o()?.value).toBe("8 Pasteur"));
 });
