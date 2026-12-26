@@ -528,8 +528,47 @@ Nhóm do service chặn: đọc mã thấy quyền được truyền xuống; l�
 
 ### Ô "Đã thu" của Phiếu thu
 
-Máy chủ hỏi `phieu_thu:manage_status` (`POST …/payment-receipts/{id}/mark-received`), giao diện cũng hỏi để hiện nút, ma trận không bày ô. Gỡ ô ngày 27/08 vì phiếu thu lập ra là đã thu; nay không đường nào tạo phiếu ở trạng thái chờ, nên nút chỉ hiện với phiếu cũ còn chờ. Vai Kế toán mẫu vẫn bật ô này dưới nền. Chờ quyết: để nguyên, hay bày lại ô.
+Máy chủ hỏi `phieu_thu:manage_status` (`POST …/payment-receipts/{id}/mark-received`), giao diện cũng hỏi để hiện nút, ma trận không bày ô. Gỡ ô ngày 27/08 vì phiếu thu lập ra là đã thu; nay không đường nào tạo phiếu ở trạng thái chờ, nên nút chỉ hiện với phiếu cũ còn chờ. Đã quyết 26/12: giữ nguyên, không bày lại ô. Lý do: phiếu thu lập ra là đã thu nên nút chỉ còn ý nghĩa với phiếu cũ đang chờ. Trên bản cài mới, hai vai còn bấm được là Giám đốc và Kế toán tổng hợp (vai nào trên DB đang chạy còn mang ô này thì vẫn bấm được).
 
 ### Lỗi đã sửa
 
 `GET /api/attendance/adjust-requests/{id}` và `GET /api/attendance/devices/{id}` trả lỗi 500 cho người không được xem đơn, vì hàm xét quyền đi tìm loại "hủy đơn" không tồn tại. Nay trả 404 (`tests/test_mo_don_nguoi_ngoai.py`). Ai xem được thì không đổi.
+
+## Đi từng vai trên trình duyệt, đợt 1 (26/12/2026)
+
+Cách thử: mã đã commit ở `54212542`, SQLite tạm seed dữ liệu mẫu, vai mẫu của bản cài mới, không tích thêm ô. Đăng nhập thật bằng từng vai, bắt mọi lượt gọi trả lỗi ở sự kiện response. Ảnh ở `.tham-khao-qt-mold/anh-cua-minh/quyen/`.
+
+| Vai | Mục | Thấy gì | Đúng hay lệch |
+|---|---|---|---|
+| Thợ SX | Màn của 5 tổ | Máy chủ trả 403 khi tải danh sách người hỗ trợ cho người chỉ có ô Xem | Lệch, đã sửa: chỉ hỏi khi ghi được việc đang mở; bấm lại không còn 403 |
+| Thợ SX | Thanh bên | Hộp thư, Công việc, Hồ sơ, 4 màn sản xuất và kế hoạch, 5 tổ, Sửa chữa máy, nhân sự của mình | Chờ quyết: thấy cả 5 tổ và các màn Lệnh sản xuất, Theo dõi, Kế hoạch vật tư, Xếp lịch |
+| Thợ SX | Lệnh sản xuất, Hồ sơ lệnh sản xuất | Mở được, bảng trống (dữ liệu mẫu chưa có lệnh đã phát) | Đúng quyền |
+| Thợ SX | Xin nghỉ phép, Gửi phiếu tăng ca, ngăn phiếu sửa chữa, ngăn Theo dõi | Mở được, không 403 | Đúng |
+| Thợ SX | Tiền | Màn và JSON không có đơn giá, thành tiền, lương của người khác | Đúng |
+| Tổ trưởng SX | Thiết bị & Máy móc | Chỉ có ô Xem mà ngăn vẫn hiện "Lưu thay đổi", bấm thì 403 | Lệch, đã sửa: chỉ còn "Đóng" (áp cho mọi danh mục chỉ xem) |
+| Tổ trưởng SX | Màn của 5 tổ | 403 người hỗ trợ như thợ | Lệch, đã sửa |
+| Tổ trưởng SX | Chấm công | "Tài khoản của bạn chưa được cấp quyền chấm công" | Chờ quyết: vai mẫu có Xem và duyệt đi muộn, không có ô Chỉnh sửa |
+| Tổ trưởng SX | Tổ mình | Không ghi sản lượng, xác nhận hay làm kho được | Chờ quyết: vai mẫu không bật ô Giao việc, Xác nhận, Kho trên dòng tổ nào |
+| Tổ trưởng SX | Yêu cầu mua hàng, Yêu cầu nhập xuất, Nghỉ phép, Tăng ca, Báo dừng máy | Nút chính mở được, không 403 | Đúng |
+| Tổ trưởng SX | Tiền | Màn và JSON không có đơn giá, thành tiền | Đúng |
+| Trưởng phòng HCNS | Thanh bên | Nhân sự, chấm công, nghỉ, tăng ca, lương, nội quy, nhật ký | Đúng |
+| Trưởng phòng HCNS | Thêm nhân viên, Nhập Excel, các tab Chấm công và Lương, Khởi tạo bảng lương, ngăn hồ sơ | Không 403; thấy số lương theo ô Xem lương | Đúng |
+| Trưởng phòng HCNS | Nhật ký | Báo có dòng bị ẩn vì không có quyền xem màn sinh ra chúng | Đúng thiết kế |
+| NV Sales | Thanh bên | Kinh doanh, Hồ sơ lệnh, Theo dõi, Báo cáo kinh doanh, nhân sự của mình | Đúng; chờ quyết việc có Phiếu giao hàng (chỉ xem) trong khi Trưởng phòng không có |
+| NV Sales | Đơn hàng bán, đơn đã chốt | Chỉ có các tab và đường dẫn báo giá, không nút sửa, hủy | Đúng |
+| NV Sales | Phiếu giao hàng | Danh sách trống, không nút lập phiếu | Đúng |
+| NV Sales | Tính giá, Báo giá, Khách hàng, Báo cáo | Lập phiếu tính giá, Báo giá mới, Tạo khách hàng, ngăn khách mở được, không 403 | Đúng |
+| Trưởng phòng KD | Thanh bên | Như Sale, không có Phiếu giao hàng | Chờ quyết (xem dòng NV Sales) |
+| Trưởng phòng KD | Đơn đã chốt và đơn nháp | Đã chốt chỉ xem; nháp có Sửa, Hủy đơn, Gia hạn, Chốt (khóa) | Đúng |
+| Trưởng phòng KD | Điều chuyển, Tạo khách hàng, Xuất Excel báo cáo, chi tiết báo giá | Mở và tải được, không 403 | Đúng |
+
+Về tiền: ô "Xem tiền" trên ma trận chỉ có ở Phiếu giao hàng, nên giá bán ở Đơn hàng bán, Khách hàng, Báo cáo kinh doanh đi theo ô Xem của màn.
+
+Chưa kiểm được: Công việc và Hộp thư của cả năm vai đều trống trên dữ liệu mẫu nên chưa mở thử được việc nào; tab Vai trò của Phòng ban chưa bấm.
+
+Chờ quyết (thêm hoặc bớt quyền, chưa sửa):
+
+1. Thợ và Tổ trưởng thấy màn của cả 5 tổ.
+2. Tổ trưởng SX không tự chấm công được.
+3. Tổ trưởng SX không ghi được sản lượng ở tổ mình trên bản cài mới.
+4. NV Sales xem được Phiếu giao hàng còn Trưởng phòng KD thì không.

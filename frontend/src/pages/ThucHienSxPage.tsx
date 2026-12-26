@@ -343,12 +343,14 @@ export function ThucHienSxPage({
   }, [token, toCuaViec, ungVienTick]);
 
   // Ứng viên HỖ TRỢ CHÉO (§9) — thợ tổ SX khác đang làm; đổi tổ → dọn cache lý do (danh mục chung, giữ được).
+  // Chỉ hỏi khi mở một việc mà mình ghi được: máy chủ trả 403 cho người chỉ xem tổ.
+  const ghiDuoc = chiTiet?.quyen_muc?.run_order != null;
   useEffect(() => {
-    if (!token) return;
+    if (!token || !ghiDuoc) { setHoTroUngVien([]); return; }
     api.sanXuat.hoTroUngVien(token, toCuaViec)
       .then((r) => setHoTroUngVien(r.nhan_vien))
       .catch(() => setHoTroUngVien([]));
-  }, [token, toCuaViec, ungVienTick]);
+  }, [token, ghiDuoc, toCuaViec, ungVienTick]);
 
   // Máy chọn được cho "Đổi máy" §7.2 — endpoint hẹp `may-chon` (KHÔNG dùng `mayThietBi.list`: đòi
   // quyền `dm_thiet_bi` mà thợ đứng máy không có). Danh mục máy CHUNG toàn hệ thống, không theo tổ.
