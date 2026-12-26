@@ -204,3 +204,9 @@ textarea.pgh-o { resize: vertical; }
 
 /* Cột trái hẹp: ba cách giao và các ô của nó xếp một cột. */
 .pgh-trai .ccg__loai, .pgh-trai .ccg__luoi { grid-template-columns: minmax(0, 1fr); }
+/* Người xem tiền có 11 cột: tiêu đề được xuống dòng, ô số và thanh tồn hẹp lại để vừa khung ở 1440. */
+.pgh-lap .pgh-bang-lap th { white-space: normal; vertical-align: bottom; }
+.pgh-lap .pgh-bang-lap th, .pgh-lap .pgh-bang-lap td { padding-left: 4px; padding-right: 4px; }
+.pgh-lap .pgh-bang-lap td .pgh-o--so { width: 76px; }
+.pgh-lap .pgh-bang-lap td .pgh-ton { width: 100px; }
+.pgh-lap .pgh-bang-lap td:first-child { min-width: 120px; }

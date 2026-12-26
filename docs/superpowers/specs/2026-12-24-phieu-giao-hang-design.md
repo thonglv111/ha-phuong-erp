@@ -141,3 +141,6 @@ Trợ lý lập phiếu và bấm Xuất hàng (chủ dự án sửa lại tối
 | Quét sê-ri | không | hàng in không có sê-ri |
 | Bộ lọc đã lưu | không | cả phần mềm chưa có, làm riêng một màn thì lạc |
 | Tab Chứng từ, tab Bình luận | không | chủ dự án bỏ 24/12 |
+| Chọn kho xuất trên phiếu | Sao Việt Nhật cố định Kho thành phẩm | thành phẩm chỉ vào ra kho này |
+| Nhật ký có bộ lọc | không | một phiếu giao chỉ vài dòng |
+| Cột #, Thêm mô tả, nút chép dòng trên phiếu | không | hàng lấy từ đơn, không thêm dòng tay |

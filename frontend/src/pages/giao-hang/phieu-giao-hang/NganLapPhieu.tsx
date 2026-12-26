@@ -265,7 +265,12 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
   const soDongThieu = dong.filter((d) => thieuTon(dong, d)).length;
   const coDong = !!khach && dong.length > 0 && dong.every((d) => soCua(d) > 0) && (!thuongMai || tt.kho_id != null);
   const thieuCach = coCachGiao ? loiCachGiao(cach) : null;
-  const xacNhanDuoc = coDong && !thieu.length && !dong.some(vuotConPhaiGiao) && !thieuCach;
+  // Địa chỉ lấy ở phiếu. Khách tự lấy hàng thì không đòi; bản cài không ghi cách giao thì đơn sản xuất
+  // luôn đi giao (máy chủ kiểm lại y hệt).
+  const canDiaChi = coCachGiao ? cach.loai !== "" && cach.loai !== "khong_giao" : !thuongMai;
+  const thieuDiaChi = canDiaChi && !tt.dia_chi.trim() ? "Gõ địa chỉ giao" : null;
+  const thieuGi = thieuCach ?? thieuDiaChi;
+  const xacNhanDuoc = coDong && !thieu.length && !dong.some(vuotConPhaiGiao) && !thieuGi;
 
   const gui = async (xacNhan: boolean) => {
     if (!token || !khach || khoaGui.current || (xacNhan ? !xacNhanDuoc : !coDong)) return;
@@ -446,10 +451,11 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
           <input className="pgh-o" maxLength={30} inputMode="tel" value={tt.sdt_nguoi_nhan}
             onChange={(e) => sua({ sdt_nguoi_nhan: e.target.value })} />
         </O>
-        <O nhan="Địa chỉ giao">
-          <textarea className="pgh-o" rows={2} maxLength={500} value={tt.dia_chi}
-            onChange={(e) => sua({ dia_chi: e.target.value })} />
+        <O nhan="Địa chỉ giao" batBuoc={canDiaChi}>
+          <textarea className={`pgh-o${coDong && thieuDiaChi ? " is-sai" : ""}`} rows={2} maxLength={500}
+            value={tt.dia_chi} onChange={(e) => sua({ dia_chi: e.target.value })} />
         </O>
+        {coDong && thieuDiaChi && <span className="pgh-sai">{thieuDiaChi}</span>}
         {noiKhac.map((d) => (
           <div key={d.order_id} className="pgh-noi-khac">
             <span>{`Đơn ${d.order_no} ghi nơi giao khác: ${d.dia_chi_giao}`}</span>
@@ -549,7 +555,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
                   <th>ĐVT</th>
                   <th className="pgh-c-ton">Tồn sau khi giao</th>
                   {coTien && <th className="n">Đơn giá</th>}
-                  {coTien && <th className="n">CK %</th>}
+                  {coTien && <th className="n">{"CK\u00a0%"}</th>}
                   {coTien && <th className="n">Thuế</th>}
                   {coTien && <th className="n">Thành tiền</th>}
                   <th aria-label="Bỏ dòng" />

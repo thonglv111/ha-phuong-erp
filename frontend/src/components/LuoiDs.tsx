@@ -573,7 +573,7 @@ export function OTim({
 /** Tên khách hiện trên lưới: bỏ tiền tố loại hình công ty (tên đủ để ở title). */
 export function tenKhachGon(ten: string | null | undefined): string {
   if (!ten) return "";
-  return ten.replace(/^\s*(CÔNG TY|Công ty|công ty)\s+(CỔ PHẦN|Cổ phần|cổ phần|CP|TNHH|Tnhh|tnhh)\s+/u, "").trim() || ten;
+  return ten.replace(/^\s*công ty\s+(cổ phần|cp|trách nhiệm hữu hạn|tnhh)(\s+(một thành viên|mtv))?\s+/iu, "").trim() || ten;
 }
 
 export const soVN = (v: number | null | undefined): string =>
