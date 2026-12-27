@@ -101,6 +101,8 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
 - Lượt test máy chủ 27/12 trên `db176157` và Hà Phương `322dd1a3`: Sao Việt Nhật 511 tệp, 9952 đạt; Hà Phương 512 tệp, 9956 đạt; không ca nào đỏ
   (một ca từng đỏ vì bản chép thiếu `.github`, chạy lại đạt), mỗi bản 3 ca do test tự bỏ qua. Tôi đã đối chiếu log. Còn 264 tệp ngoài danh sách đó và
   phần đổi sau hai mốc, C đang chạy từ 14:14. Sau đó còn test giao diện trên mốc cuối của hai bản.
+  16:08 Sao Việt Nhật xong phần này trên `2b65e888`: 293 tệp, 2293 đạt, 0 đỏ, 5 ca tự bỏ qua (nối phân hệ chưa xây), tôi đã cộng lại từ log;
+  `test_bao_gia_thuong_mai` trên mốc mới nhất đạt ở cả hai bản theo C. Hà Phương tới lát 11/17, chưa đỏ.
 - Test giao diện cả hai bản (362 và 363 tệp) trên `96e2eff4` và Hà Phương `56c51030`: giao B chạy từ 14:37 27/12. Máy khởi động lại lúc 15:23, B và C chạy
   tiếp từ lát dở. Ba tệp bản đồ chấm công (ChamCongPage.datDiem, LocationMapPicker, LocationsTab.tamDiem) không nạp được trong bản chép
   vì Vite chặn maplibre-gl nằm ngoài thư mục, phải chạy ở thư mục gốc mỗi bản. Tôi chạy lại ở đó 15:52: ba tệp,
@@ -110,6 +112,8 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
   chủ trả lời "tiếp đi", tôi hiểu là làm theo đề xuất đó. Giao A lúc 15:15; xong thì K sửa sách, rồi soát lại dòng 8, 17, 18.
   15:55 đọc bản đầu của A, trả lại: lý do đọc giấy hiện tại của phiếu nên báo giá đang chờ duyệt mất lý do khi có người chọn giấy ở phiếu,
   dù giá vốn trên báo giá vẫn thiếu. Phải lưu cờ trên dòng báo giá cùng lúc chụp giá vốn (migration 0550).
+  16:00 A đã sửa theo, tôi đọc diff thấy đúng; chưa commit, chưa bấm thử. Test cũ đỏ vì phiếu mẫu không có giấy: khi A commit phải soát
+  A chỉ thêm giấy vào dữ liệu mẫu, không nới điều kiện kiểm. Xong thì chạy lại test báo giá và duyệt ở cả hai bản.
 - Đèn vật tư của lệnh trong bài ghép (`b47cd1d1`) tính cả phần bài giữ, gồm hàng đang về; cột Đẩy được ở Xếp lịch chỉ tính hàng trong kho. Hai chỗ khác
   nhau khi hàng đang về là đúng luật chốt 07/10/2026, không phải lỗi.
 - Tài khoản lập Phiếu giao hàng phải gắn hồ sơ nhân viên, chưa gắn thì xác nhận bị từ chối. Trước khi bàn giao phải kiểm tài khoản Trợ lý ở cả hai bản.
