@@ -697,7 +697,7 @@
 .lds-bang .lds-g.kt-ghim-nut tbody tr.lds-cong > td:last-child { background: var(--paper); }
 /* Bảng Còn nợ đệm ô 6px (lưới chung 10px) để 9 cột vừa cột trái của ngăn. */
 .lds-bang .lds-g.kt-ncn-conno th, .lds-bang .lds-g.kt-ncn-conno tbody td:not(.lds-nut) { padding-left: 6px; padding-right: 6px; }
-/* Ngăn công nợ phải thu: cột thuộc tính 184px để bảng hoá đơn vừa cột trái ở màn 1440 (27/12/2026). */
+/* Ngăn công nợ (phải thu, phải trả): cột thuộc tính 184px để cột tiền nằm trọn cột trái ở màn 1440 (27/12/2026). */
 @media (min-width: 901px) {
   .kt-ngan--conno .kt-ngan__than.kt-ngan__than--hai { grid-template-columns: minmax(0, 1fr) 184px; }
   .kt-ngan--conno .kt-ngan__cot { padding-left: 12px; padding-right: 12px; }
@@ -705,10 +705,16 @@
 .kt-ncn-vang { color: var(--tt-vang-fg); }
 .kt-ray .kt-lk { font-weight: 400; }
 .kt-hang-loc.kt-ncn-loc { margin-bottom: 10px; }
+/* Ô cần xuống dòng thay vì "…": khoản dịch vụ ở bảng đợt, Chứng từ và Diễn giải ở sao kê phải trả. */
+.lds-bang .lds-g tbody td.kt-xuong, .lds-g.kt-sk-tra tbody td:not(.n) { white-space: normal; height: auto; overflow-wrap: anywhere; }
+.lds-g.kt-sk-tra th, .lds-g.kt-sk-tra tbody td { padding-left: 6px; padding-right: 6px; }
 /* Ô chọn người liên hệ trong ngăn công nợ khách (In Hà Phương). */
 .kt-hang-loc.kt-ncn-lh { margin-bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .kt-ncn-lh__nhan { color: var(--ash); font-size: 12.5px; }
-.kt-ncn-lh__dai button { display: inline-flex; align-items: baseline; gap: 6px; }
+/* Điện thoại: tên và số xuống dòng được, chữ đứng giữa nút cao. */
+.kt-ncn-lh__dai { min-width: 0; max-width: 100%; }
+.kt-ncn-lh__dai button { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; max-width: 100%;
+  white-space: normal; text-align: left; }
 .kt-ncn-lh__no { color: var(--ash); font-variant-numeric: tabular-nums; font-size: 12px; }
 .kt-ncn-lh__dai button.on .kt-ncn-lh__no { color: var(--ink); }
 /* Tên người liên hệ của đơn ở dòng nhóm / dưới mã đơn trong bảng Còn nợ. */
