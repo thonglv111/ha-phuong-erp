@@ -119,8 +119,8 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
   16:29 A commit `6a24b3aa`, Hà Phương `11235e1c`; tôi đọc hết diff, tự chạy 55 ca đạt. Tự bấm ở Sao Việt Nhật tới 17:15, 1440 và 390: báo giá
   thiếu giấy hiện lý do lúc nháp và lúc chờ duyệt, ngăn duyệt ở Công việc có dòng Đặc thù, chọn giấy ở phiếu lúc chờ duyệt thì lý do còn nguyên,
   duyệt kèm ý kiến xong mới có Xem bản in và Gửi khách; điều kiện rẽ nhánh có trường "Thiếu giấy". CÒN HỞ: chọn giấy mà bỏ trống Dài nguyên,
-  Rộng nguyên thì tiền giấy ra 0đ, phiếu không cảnh báo, báo giá hết nhắc. Hà Phương bấm 17:20, luồng ban đầu mới:
-  thiếu giấy thì phải gửi duyệt, đủ giấy dưới 1 tỷ thì gửi khách thẳng, đúng; nhưng ca bỏ trống khổ thì lọt duyệt. 17:25 giao A sửa: tiền giấy ra 0đ
+  Rộng nguyên thì tiền giấy ra 0đ, phiếu không cảnh báo, báo giá hết nhắc. Hà Phương bấm 17:15, luồng ban đầu mới:
+  thiếu giấy thì phải gửi duyệt, đủ giấy dưới 1 tỷ thì gửi khách thẳng, đúng; nhưng ca bỏ trống khổ thì lọt duyệt. 17:17 giao A sửa: tiền giấy ra 0đ
   là thiếu, nhãn đổi thành "Giá vốn chưa có tiền giấy: <sản phẩm>", phiếu tính giá báo rõ thiếu gì, không tự điền khổ. K viết sách song song, chờ A
   xong mới commit. Sau đó: tôi đọc diff, bấm lại hai bản, chạy lại test báo giá và duyệt.
 - Đèn vật tư của lệnh trong bài ghép (`b47cd1d1`) tính cả phần bài giữ, gồm hàng đang về; cột Đẩy được ở Xếp lịch chỉ tính hàng trong kho. Hai chỗ khác
