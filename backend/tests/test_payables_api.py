@@ -324,6 +324,7 @@ def ghi_hoa_don(client, headers, supplier_id: int, dong_dot: list[dict], *, so_h
             "invoice_symbol": ky_hieu,
             "invoice_number": so_hd,
             "invoice_date": ngay_hd,
+            "tien_truoc_thue_go": 0, "tien_thue_go": 0, "tong_go": 0,
             "lines": [
                 {"kind": "hang", "purchase_delivery_line_id": d["id"], "qty": d["quantity"]}
                 for d in dong_dot

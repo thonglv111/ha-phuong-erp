@@ -827,7 +827,7 @@ def test_loc_co_dot_giao_chua_ghi_hoa_don(client):
     assert r.status_code == 200, r.text
     dot = r.json()["deliveries"][0]
     hd = client.post("/api/hoa-don-mua", json={
-        "supplier_id": du["id"], "invoice_number": "0001234", "invoice_date": _hom_nay().isoformat(),
+        "supplier_id": du["id"], "invoice_number": "0001234", "invoice_date": _hom_nay().isoformat(), "tien_truoc_thue_go": 0, "tien_thue_go": 0, "tong_go": 0,
         "lines": [{"kind": "hang", "purchase_delivery_line_id": dot["lines"][0]["id"], "qty": 400}],
     }, headers=h)
     assert hd.status_code == 201, hd.text
