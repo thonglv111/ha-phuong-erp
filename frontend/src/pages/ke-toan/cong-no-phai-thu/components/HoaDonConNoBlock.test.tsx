@@ -142,6 +142,17 @@ describe("HoaDonConNoBlock — xếp theo hạn", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Hạn thu" }));
     const i = [...container.querySelectorAll("thead th")].findIndex((th) => th.textContent === "Đơn bán");
-    expect(parseInt(container.querySelectorAll("col")[i].style.width, 10)).toBeGreaterThanOrEqual(92);
+    expect(parseInt(container.querySelectorAll("col")[i].style.width, 10)).toBeGreaterThanOrEqual(88);
+  });
+
+  it("số hàng tỷ và mã đơn dài: cả bảng vẫn vừa cột trái 953px của ngăn ở màn 1440", async () => {
+    const ty = 1_250_000_000;
+    const { container } = render(
+      <HoaDonConNoBlock items={[{ ...PHAN, order_code: "DH-G2-201", amount: ty, deposit_offset_amount: ty, remaining_amount: ty }]}
+        homNay="2026-12-04" khachChuaDatHan={false} dangLoc={false} coThu onThu={() => {}} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Hạn thu" }));
+    const rong = [...container.querySelectorAll("col")].map((c) => parseInt((c as HTMLElement).style.width || "104", 10));
+    expect(rong.reduce((t, w) => t + w, 0)).toBeLessThanOrEqual(953);
   });
 });
