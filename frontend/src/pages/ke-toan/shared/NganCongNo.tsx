@@ -216,7 +216,7 @@ export function NganCongNo({
   chuThieu: string;
   onTaiLai: () => void;
   children: ReactNode;
-} & Pick<ComponentProps<typeof NganPhai>, "tabs" | "tab" | "onTab" | "len" | "xuong" | "onDong" | "chan" | "chanToi" | "chanDong" | "cot">) {
+} & Pick<ComponentProps<typeof NganPhai>, "tabs" | "tab" | "onTab" | "len" | "xuong" | "onDong" | "chan" | "chanToi" | "chanDong" | "cot" | "lop" | "rong">) {
   return (
     <NganPhai
       {...vo}

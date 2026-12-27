@@ -17,8 +17,8 @@
 // Khách chưa đặt cho nợ thì Hạn thu là gạch mờ: cột thuộc tính đã nói "chưa đặt", không lặp chữ ở từng
 // dòng. Dòng Cộng cuối bảng.
 //
-// Bề rộng: xem `rong` trong thân (đo font thật 08/10, siết lại 17/10); Hoá đơn co giãn có chỗ tối thiểu. Khung
-// cột trái của ngăn ở độ rộng mặc định là 820px; hẹp hơn tổng tối thiểu thì khung `.lds-bang` cuộn ngang.
+// Bề rộng: xem `rong` trong thân; Mã co giãn có chỗ tối thiểu. Ngăn này rộng tới sát thanh bên với cột
+// thuộc tính 208px; hẹp hơn tổng tối thiểu thì khung `.lds-bang` cuộn ngang, cột nút ghim mép phải.
 import { Fragment, useState, type ReactNode } from "react";
 
 import type { ReceivableItemRow } from "../../../../api/client";
@@ -30,7 +30,7 @@ import { chuHanDu, HangXep, OTien } from "../../shared/NganCongNo";
 
 type Xep = "don" | "han";
 
-const CO_GIAN = 96;
+const CO_GIAN = 104;
 
 type CotTien = "amount" | "hoan_khong_don" | "deposit_offset_amount" | "direct_received_amount" | "remaining_amount";
 
@@ -94,24 +94,20 @@ export function HoaDonConNoBlock({
     return <p className="kt-mo">{dangLoc ? "Không có hoá đơn nào còn nợ ở mục này." : "Không còn hoá đơn nào nợ."}</p>;
   }
 
-  // Đo 08/10 với đệm ô 9px: ngày 82px ⇒ 102; nút Thu 62 ⇒ 64; Hạn thu gọn ("còn 14") 152; Trừ cọc 92 (đủ
-  // 99 triệu), Giá trị / Đã thu 100 (đủ trăm triệu), Còn nợ 112. Lưới lds-g đệm ô 10px ⇒ mỗi cột +2px (nút
-  // Thu giữ 64: ô nút đệm 8px). Số hoá đơn co giãn; mã đơn 96.
-  // Siết 17/10 cho vừa khung 820px (đo chữ thật trên ngăn): bảng này đệm ô 8px (`.kt-ncn-conno`); Hạn thu chỉ
-  // còn ngày ("28/08/2026" 81 ⇒ 98, nới 102 cho "chưa đặt hạn" 84 + viền); tiêu đề "Số hoá đơn" 67 ⇒ 84; Ký hiệu
-  // ("1C26TSV") 58 ⇒ 76; tiền giữ đúng sức chứa cũ (Giá trị / Đã thu / Còn nợ ~82px chữ, Trừ cọc ~74px). Tổng 808px.
-  // 27/12: cột tiền rộng theo số rộng nhất trong mọi dòng hoá đơn, dòng trả ngoài đơn, dòng nhóm và dòng Cộng.
-  // Bảng rộng hơn khung thì `.lds-bang` cuộn ngang, cột nút ghim mép phải (`.kt-ghim-nut`). Ngày đọc đủ ⇒ 100px.
+  // Mã co giãn, tối thiểu 104 (ô tick + "HDB00002"), Số hoá đơn 87, Ngày 96 (ngày đọc đủ), Hạn thu 100 ("chưa đặt hạn"), nút Thu 64. Cột tiền
+  // rộng theo số rộng nhất trong mọi dòng hoá đơn, dòng trả ngoài đơn, dòng nhóm và dòng Cộng.
   const theoHan = xep === "han";
   const nhomDon = [...new Set(items.map((r) => r.order_id))].map((id) => items.filter((r) => r.order_id === id));
   const cacTap = [...nhomDon, items];
   const cotTien = (k: CotTien) => [...items.map((r) => r[k] ?? 0), ...cacTap.map((ds) => cong(ds, k))];
+  // Đệm ô bảng này 6px hai bên (`.kt-ncn-conno`).
+  const rongTien = (so: (number | string)[], toiThieu: number) => rongCotTien(so, toiThieu, 12);
   const rong: (number | null)[] = [
-    null, 87, ...(theoHan ? [96] : []), 100, 100,
-    rongCotTien([...items.map((r) => r.amount), ...items.map((r) => `+${vietSo(r.hoan_khong_don ?? 0)}`),
+    null, 87, ...(theoHan ? [96] : []), 96, 100,
+    rongTien([...items.map((r) => r.amount), ...items.map((r) => `+${vietSo(r.hoan_khong_don ?? 0)}`),
       ...cacTap.map(congGiaTri)], 96),
-    rongCotTien(cotTien("deposit_offset_amount"), 90), rongCotTien(cotTien("direct_received_amount"), 90),
-    rongCotTien(cotTien("remaining_amount"), 96),
+    rongTien(cotTien("deposit_offset_amount"), 90), rongTien(cotTien("direct_received_amount"), 90),
+    rongTien(cotTien("remaining_amount"), 96),
     ...(coThu ? [64] : []),
   ];
   // Ô nhãn của dòng nhóm / dòng Cộng trải hết các cột trước Giá trị: Mã, Số, [Đơn bán], Ngày, Hạn thu.

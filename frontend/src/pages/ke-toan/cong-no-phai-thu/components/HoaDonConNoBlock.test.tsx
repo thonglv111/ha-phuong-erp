@@ -84,8 +84,8 @@ describe("HoaDonConNoBlock — ô tiền đủ chỗ", () => {
     // "10.800.000" rộng 74px, ô đệm 8px hai bên.
     expect(rong[tieuDe.indexOf("Trừ cọc")]).toBeGreaterThanOrEqual(90);
     expect(rong[tieuDe.indexOf("Đã thu")]).toBeGreaterThanOrEqual(90);
-    // Khung ngăn 820px: vượt là cột Thu bị đẩy ra ngoài.
-    expect(parseInt(container.querySelector("table")!.style.minWidth, 10)).toBeLessThanOrEqual(820);
+    // Cột trái của ngăn này ở màn 1366 là 853px, ở màn 1440 là 927px.
+    expect(parseInt(container.querySelector("table")!.style.minWidth, 10)).toBeLessThanOrEqual(853);
   });
 });
 
@@ -129,7 +129,7 @@ describe("HoaDonConNoBlock — dòng rộng hơn tổng", () => {
     );
     const tieuDe = [...container.querySelectorAll("thead th")].map((th) => th.textContent);
     const cot = [...container.querySelectorAll("col")].map((c) => parseInt((c as HTMLElement).style.width || "0", 10));
-    expect(cot[tieuDe.indexOf("Còn nợ")]).toBeGreaterThanOrEqual(113);
-    expect(cot[tieuDe.indexOf("Giá trị")]).toBeGreaterThanOrEqual(113);
+    expect(cot[tieuDe.indexOf("Còn nợ")]).toBeGreaterThanOrEqual(105);
+    expect(cot[tieuDe.indexOf("Giá trị")]).toBeGreaterThanOrEqual(105);
   });
 });
