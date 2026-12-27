@@ -44,6 +44,7 @@ from ..services.exception_gate import (
     evaluate as _exc_evaluate,
     evaluate_quote as _exc_evaluate_quote,
 )
+from ..services.thanh_phan_engine import co_tien_giay
 from ..services.sequence_service import SequenceService
 from .duyet.loai import bao_gia as _loai_duyet  # noqa: F401  (đăng ký loại chứng từ)
 from .duyet import may
@@ -341,6 +342,23 @@ class QuotationService:
     def _sp_phieu(ptg) -> list:
         return sorted(ptg.thanh_phans, key=lambda t: (t.thu_tu or 0, t.id or 0))
 
+    def _thieu_giay_theo_phieu(self, ptg) -> dict[int, bool]:
+        """{sản phẩm phiếu: giá vốn đang lưu của nó thiếu tiền giấy}, để chụp cờ cùng lúc với giá vốn.
+
+        Đọc từ ảnh chụp kết quả tính (`co_giay` engine ghi cùng lượt ra `gia_von_tp`): giá giấy khai sau mà
+        phiếu chưa tính lại thì giá vốn vẫn thiếu. Phiếu tính từ trước chưa có khoá này ⇒ hỏi giấy đang chọn."""
+        from ..models.vat_lieu_kho import GiayNguyen
+
+        comps = ((ptg.result_json or {}).get("meta") or {}).get("components") or []
+        kq: dict[int, bool] = {}
+        for pos, tp in enumerate(self._sp_phieu(ptg)):
+            co = comps[pos].get("co_giay") if pos < len(comps) else None
+            if co is None:
+                giay = self.quotations.db.get(GiayNguyen, tp.giay_id) if tp.giay_id is not None else None
+                co = giay is not None and co_tien_giay(giay.don_gia, giay.cong_thuc_gia)
+            kq[tp.id] = not co
+        return kq
+
     @staticmethod
     def _sl_sp(tp, ptg) -> int:
         return int(tp.so_luong) or int(ptg.so_luong) or 1     # 0 = lấy SL mặc định phiếu
@@ -451,6 +469,7 @@ class QuotationService:
             version.items.remove(it)       # delete-orphan xoá dòng
         _giay = self._nap_giay([tp for tp in tps if tp.id not in hien])  # noqa: F841 — giữ trong identity map
         vat_mac_dinh = next((float(i.vat_percent) for i in version.items), 10.0)
+        thieu_giay = self._thieu_giay_theo_phieu(ptg)
         for pos, tp in enumerate(tps):
             qty, cost = self._sl_sp(tp, ptg), float(tp.gia_von_tp or 0)
             it = hien.get(tp.id)
@@ -467,6 +486,7 @@ class QuotationService:
             elif int(it.quantity) != qty or abs(float(it.total_cost_snapshot or 0) - cost) > 0.5:
                 self._gia_dong(it, cost=cost, qty=qty)
             it.line_no = pos + 1
+            it.thieu_giay = thieu_giay[tp.id]
             it.product_type = tp.loai_thanh_phan or "san_pham"
             it.product_name = tp.ten or ptg.ten_san_pham or f"Sản phẩm {pos + 1}"
             it.product_spec_text = _kho_tp(tp)
@@ -510,6 +530,7 @@ class QuotationService:
                 unit=item.unit,
                 dvt_nhom=item.dvt_nhom,
                 total_cost_snapshot=item.total_cost_snapshot,
+                thieu_giay=item.thieu_giay,
                 margin_percent=item.margin_percent,
                 selling_price=item.selling_price,
                 gia_go_tay=item.gia_go_tay,
@@ -900,6 +921,7 @@ class QuotationService:
         (thu_tu, id) cho ổn định — khớp cách engine sắp xếp."""
         tps = self._sp_phieu(ptg)
         _giay = self._nap_giay(tps)  # noqa: F841 — giữ trong identity map
+        thieu_giay = self._thieu_giay_theo_phieu(ptg)
         for pos, tp in enumerate(tps):
             i = pos + 1
             qty = int(tp.so_luong) or int(ptg.so_luong) or 1     # 0 = lấy SL mặc định phiếu
@@ -928,6 +950,7 @@ class QuotationService:
                 unit=_dvt_dong(tp),
                 dvt_nhom=_dvt_nhom_dong(tp),
                 total_cost_snapshot=cost,
+                thieu_giay=thieu_giay[tp.id],
                 margin_percent=margin,
                 selling_price=pricing["selling_price"],
                 unit_price=pricing["unit_price"],
@@ -1057,6 +1080,8 @@ class QuotationService:
             ln["ban"] = ln.get("ban", 0.0) + float(it.selling_price or 0)   # rào kê: % trên GIÁ BÁN
             ln["ke"] = ln.get("ke", 0.0) + float(it.ke_gia or 0)
         return _exc_evaluate_quote(
+            thieu_giay=list(dict.fromkeys(
+                it.product_name for it in sorted(version.items, key=lambda x: x.line_no) if it.thieu_giay)),
             subtotal=subtotal_net, total_gross=total_gross, cost=cost,
             discount_amount=discount, subtotal_gross=subtotal_net,   # gốc %CK = giá bán trước kê
             discount_lines=list(sp.values()),
@@ -1111,7 +1136,7 @@ class QuotationService:
         row = self.quotations.latest_approval(quote.id)
         latest = None if row is None else {
             "decision": row.decision, "total": row.total, "subtotal": row.subtotal,
-            "cost": row.cost, "note": row.note, "decided_at": row.decided_at,
+            "cost": row.cost, "note": row.note, "decided_at": row.decided_at, "triggers": row.triggers_json,
         }
         return _exc_approval_status(exc, latest)
 

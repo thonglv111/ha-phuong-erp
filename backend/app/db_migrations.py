@@ -22366,3 +22366,40 @@ def _migrate_o_don_thuong_mai_da_chot(db: Session) -> None:
 
 
 MIGRATIONS.append(("0549_o_don_thuong_mai_da_chot", _migrate_o_don_thuong_mai_da_chot))
+
+
+def _migrate_bao_gia_co_thieu_giay(db: Session) -> None:
+    """0550 (27/12/2026) — `quote_items.thieu_giay`: giá vốn của dòng chưa có tiền giấy, chụp cùng giá vốn.
+
+    Điền cho báo giá in ấn còn soi được: đang Nháp (luôn khớp phiếu) theo giấy đang chọn ở phiếu; đang Chờ
+    duyệt chỉ khi giá vốn dòng còn khớp `gia_von_tp` của phiếu. Báo giá đã qua hai trạng thái đó để trống,
+    không bị kéo lại. Idempotent."""
+    from .services.thanh_phan_engine import co_tien_giay
+
+    kiem = inspect(db.get_bind())
+    bang = set(kiem.get_table_names())
+    if "quote_items" not in bang:
+        return
+    co_cot = "thieu_giay" in {c["name"] for c in kiem.get_columns("quote_items")}
+    du_bang = {"quotes", "phieu_thanh_phan", "giay_nguyen"} <= bang
+    if not co_cot:
+        db.execute(text("ALTER TABLE quote_items ADD COLUMN thieu_giay BOOLEAN NOT NULL DEFAULT FALSE"))
+    if du_bang:
+        dong = db.execute(text(
+            "SELECT i.id, q.status, i.total_cost_snapshot, tp.gia_von_tp, g.don_gia, g.cong_thuc_gia"
+            " FROM quote_items i"
+            " JOIN quotes q ON q.current_version_id = i.quote_version_id"
+            " JOIN phieu_thanh_phan tp ON tp.id = i.phieu_thanh_phan_id"
+            " LEFT JOIN giay_nguyen g ON g.id = tp.giay_id"
+            " WHERE COALESCE(q.loai, 'in_an') <> 'thuong_mai' AND q.status IN ('draft', 'pending_approval')")).all()
+        thieu = [
+            {"id": i} for i, trang_thai, von, von_phieu, gia, cong_thuc in dong
+            if not co_tien_giay(gia, cong_thuc)
+            and (trang_thai == "draft" or abs(float(von or 0) - float(von_phieu or 0)) <= 0.5)
+        ]
+        if thieu:
+            db.execute(text("UPDATE quote_items SET thieu_giay = TRUE WHERE id = :id"), thieu)
+    db.commit()
+
+
+MIGRATIONS.append(("0550_bao_gia_co_thieu_giay", _migrate_bao_gia_co_thieu_giay))

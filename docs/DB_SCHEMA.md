@@ -693,6 +693,7 @@ Phiếu tính giá nguồn** (báo giá không soạn tay). Giá vốn đóng b�
 | `margin_percent` | `Numeric(5,2)` | — | no | `0` | % biên lợi nhuận dòng. |
 | `selling_price` | `Numeric(15,2)` | — | no | `0` | Giá bán dòng (trước VAT). |
 | `gia_go_tay` | `Boolean` | — | no | `false` | Giá bán do sale GÕ TAY, không theo markup (migration `0364`). Màn báo giá giữ trạng thái "Gõ tay" + nút "Về theo markup" sau khi tải lại; sửa markup dòng đó là về false. Tạo phiên bản mới chép theo. |
+| `thieu_giay` | `Boolean` | — | no | `false` | Giá vốn của dòng chưa có tiền giấy, chụp cùng lúc với `total_cost_snapshot` (migration `0550`). Cổng duyệt báo giá đọc cờ này nên phiếu tính giá sửa sau không đổi lý do của báo giá đã qua nháp. Báo giá thương mại luôn false. |
 | `unit_price` | `Numeric(15,2)` | — | no | `0` | Đơn giá bán /sp. |
 | `discount_amount` | `Numeric(15,2)` | — | no | `0` | Chiết khấu dòng. |
 | `discount_percent` | `Numeric(7,4)` | — | yes | — | % chiết khấu người soạn GÕ, trên giá bán trước kê (migration `0440`, 23/10/2026). > 0 ⇒ gõ tay giá bán, đổi markup, đổi vốn/SL thì CK chạy theo %; 0 ⇒ CK gõ số tiền, giữ nguyên tiền; NULL = dòng trước 0440, suy % từ `discount_amount ÷ selling_price`. Tạo phiên bản mới chép theo. |

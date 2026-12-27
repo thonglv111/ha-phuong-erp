@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from ....doi_tuong_nhan import MAN_BAN_HANG
 from ....models.customer import Customer
+from ....models.order import EXC_THIEU_GIAY
 from ....models.quotation import (
     STATUS_DRAFT,
     STATUS_PENDING_APPROVAL,
@@ -62,6 +63,7 @@ class BaoGia(LoaiDuyet):
         TruongDuyet("chiet_khau", "Chiết khấu (%)", "decimal"),
         TruongDuyet("duoi_von", "Bán dưới giá vốn", "boolean"),
         TruongDuyet("ngoai_muc", "Ngoài mức cho phép của khách", "boolean"),
+        TruongDuyet("thieu_giay", "Thiếu giấy", "boolean"),
         TruongDuyet("dac_thu", "Báo giá đặc thù", "boolean"),
         TruongDuyet("khach", "Khách hàng", "string", danh_muc=_khach),
         TruongDuyet("loai_don", "Loại báo giá", "string",
@@ -118,7 +120,7 @@ class BaoGia(LoaiDuyet):
         gia_tri = {
             "tong": tong, "truoc_vat": (exc["subtotal"] + Decimal(str(exc.get("ke_amount") or 0))) or truoc_vat, "lai_tren_von": exc["markup_pct"],
             "chiet_khau": exc.get("disc_pct"), "duoi_von": "below_cost" in khoa,
-            "ngoai_muc": bool(khoa & _NGOAI_MUC), "dac_thu": bool(khoa),
+            "ngoai_muc": bool(khoa & _NGOAI_MUC), "dac_thu": bool(khoa), "thieu_giay": EXC_THIEU_GIAY in khoa,
             "khach": str(obj.customer_id) if obj.customer_id else None, "loai_don": obj.loai,
         }
         return BanGhiDuyet(

@@ -10,7 +10,7 @@ KHÔNG phải biên trên giá bán (chủ đầu tư chốt 29/08/2026).
 """
 from __future__ import annotations
 
-from tests.khach_phieu_fixtures import gan_khach_phieu, khach_mac_dinh
+from tests.khach_phieu_fixtures import gan_khach_phieu, khach_mac_dinh, giay_mau
 from app.db import SessionLocal
 from app.models.phieu_tinh_gia import PhieuThanhPhan, PhieuTinhGia
 from app.repositories.rbac_repo import DepartmentRepository, RoleRepository
@@ -56,7 +56,7 @@ def _seed_ptg(*, gia_von_tp: int, so_luong=1_000, cua: str | None = None) -> int
                          tong_gia_von=gia_von_tp, gia_von_don=0, ktv="KTV", created_by=created_by)
         db.add(p)
         db.flush()
-        db.add(PhieuThanhPhan(phieu_id=p.id, thu_tu=0, ten="SP", so_luong=so_luong,
+        db.add(PhieuThanhPhan(giay_id=giay_mau(db), phieu_id=p.id, thu_tu=0, ten="SP", so_luong=so_luong,
                               gia_von_tp=gia_von_tp, loai_thanh_phan="to_roi"))
         db.commit()
         return p.id

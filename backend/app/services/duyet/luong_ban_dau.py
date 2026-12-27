@@ -84,10 +84,11 @@ def _bao_gia(db: Session) -> dict:
         # Bản tắt phân hệ thương mại không đường nào tạo được báo giá thương mại, nên không dựng nhánh đó.
         bo_qua.append(("Đơn thương mại", [{"field": "loai_don", "op": "eq", "value": "thuong_mai"}]))
         nguong = f"{NGUONG_GIA_TRI_CAO:,}".replace(",", ".")
-        bo_qua.append((f"Dưới {nguong}, không dưới vốn, trong mức khách",
+        bo_qua.append((f"Dưới {nguong}, không dưới vốn, trong mức khách, đủ giấy",
                        [{"field": "truoc_vat", "op": "lt", "value": NGUONG_GIA_TRI_CAO},
                         {"field": "duoi_von", "op": "eq", "value": "false"},
-                        {"field": "ngoai_muc", "op": "eq", "value": "false"}]))
+                        {"field": "ngoai_muc", "op": "eq", "value": "false"},
+                        {"field": "thieu_giay", "op": "eq", "value": "false"}]))
     # Người duyệt báo giá phải ghi ý kiến dù đồng ý hay không (chủ chốt); đơn mua thì không.
     return so_do_mot_buoc(nguon_theo_o_quyen(db, "bao_gia", "can_approve_exception"), bo_qua, bat_y_kien=True)
 

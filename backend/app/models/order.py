@@ -322,6 +322,7 @@ EXC_NO_COST = "no_cost"            # nhập tay không giá vốn (luôn cần d
 EXC_DISCOUNT_OUT = "discount_out"
 EXC_MARKUP_OUT = "markup_out"    # markup (lợi nhuận/GIÁ VỐN) ngoài rào của khách — cổng BÁO GIÁ
 EXC_KE_OUT = "ke_out"            # kê giá (% trên giá bán) ngoài rào của khách — cổng BÁO GIÁ
+EXC_THIEU_GIAY = "thieu_giay"      # có sản phẩm chưa có tiền giấy trong giá vốn — cổng BÁO GIÁ IN
 
 
 class OrderApproval(Base):
