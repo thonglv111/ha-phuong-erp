@@ -31,7 +31,8 @@ def _dong_nhac(client, headers, *ma: str) -> list[str]:
 
 def _doi_nguoi_tao(yc_id: int) -> dict:
     """Người gửi kho khác người lập phiếu giao."""
-    uid = tao_nguoi("tin_nguoi_gui_kho", {"kho": dict(can_read=True, scope=SCOPE_OWN)})
+    uid = tao_nguoi("tin_nguoi_gui_kho", {m: dict(can_read=True, scope=SCOPE_OWN)
+                                          for m in ("kho", "phieu_giao_hang")})
     with SessionLocal() as db:
         db.get(StockRequest, yc_id).nguoi_tao_id = uid
         db.commit()
@@ -73,7 +74,7 @@ def test_kho_huy_nguoi_lap_cung_la_nguoi_gui_chi_mot_dong(client, h, cach, loai)
     # Danh sách cắt đuôi tiêu đề: số phiếu và việc xảy ra phải đọc trọn, phần kho nằm ở dòng phụ.
     d = json.loads(dong[0])
     if loai == "NHAP":
-        tieu_de, phu = f"Phiếu giao hàng {p['ma']} bị từ chối hàng trả", f"Kho hủy đề nghị nhập {ma_yc}."
+        tieu_de, phu = f"Kho không nhận hàng trả của phiếu {p['ma']}", f"Kho hủy đề nghị nhập {ma_yc}."
     else:
         tieu_de, phu = f"Phiếu giao hàng {p['ma']} đã hủy", f"Kho hủy đề nghị xuất {ma_yc}."
     assert d["title"] == tieu_de and len(tieu_de) <= 48
@@ -122,3 +123,34 @@ def test_kho_nhan_hang_tra_noi_so_phieu_o_tieu_de(client, h):
     ma_yc = _yc(p, "NHAP").ma
     _ghi_so(client, h, _nhap_tra(client, h, p, a, 10))
     assert _cau(client, h, ma_yc) == [(f"Phiếu giao hàng {p['ma']} đã nhập hàng trả", f"Đề nghị nhập {ma_yc}")]
+
+
+@pytest.mark.parametrize("nguoi_nhan", ["nguoi_lap", "nguoi_gui_khac"])
+def test_qua_bon_nac_chi_mot_dong_va_bam_mo_dung_phieu(client, h, nguoi_nhan):
+    p, a = _phieu(client, h, "XUAT")
+    yc = _yc(p)
+    xem = h if nguoi_nhan == "nguoi_lap" else _doi_nguoi_tao(yc.id)
+    dich = {"kenh": "phieu_giao_hang", "params": {"openPhieuGiaoId": p["id"]}}
+
+    def kiem(viec: str) -> None:
+        dong = [json.loads(c) for c in _dong_nhac(client, xem, yc.ma)]
+        assert [(d["title"], d["sub"], d["target"]) for d in dong] == [
+            (f"Phiếu giao hàng {p['ma']} {viec}", f"Đề nghị xuất {yc.ma}", dich)]
+
+    for duong, viec in (("tiep-nhan", "kho đã tiếp nhận"), ("chuan-bi", "kho đang soạn hàng")):
+        r = client.post(f"/api/kho/de-nghi/{yc.id}/{duong}", headers=h)
+        assert r.status_code == 200, r.text
+        kiem(viec)
+    _xuat(client, h, p, (a, 6))
+    kiem("đã xuất một phần")
+    _xuat(client, h, p, (a, 4))
+    kiem("đã xuất đủ")
+
+
+def test_tiep_nhan_roi_kho_huy_dong_tien_do_rung(client, h):
+    p, _ = _phieu(client, h, "XUAT")
+    yc = _yc(p)
+    assert client.post(f"/api/kho/de-nghi/{yc.id}/tiep-nhan", headers=h).status_code == 200
+    _kho_huy(client, h, p)
+    assert _cau(client, h, yc.ma) == [(f"Phiếu giao hàng {p['ma']} đã hủy",
+                                       f"Kho hủy đề nghị xuất {yc.ma}. Lý do: Het hang")]

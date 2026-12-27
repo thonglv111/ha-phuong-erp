@@ -766,8 +766,9 @@ class StockRequestService:
             if (req.trang_thai in (REQ_APPROVED, REQ_RECEIVED, REQ_PREPARING, REQ_PARTIAL)
                     and req.nguoi_tao_id and req.nguoi_tao_id != bo_qua):
                 tin_dich_danh.kho_tien_do(self.requests.db, user_id=req.nguoi_tao_id, request_id=req.id,
-                                          ma=cau_phieu[1] if cau_phieu else req.ma,
-                                          cau=cau_phieu[0] if cau_phieu else message)
+                                          ma=req.ma, cau=cau_phieu[0] if cau_phieu else message,
+                                          phu=cau_phieu[1] if cau_phieu else None,
+                                          phieu_giao_id=req.phieu_giao_hang_id if cau_phieu else None)
         # Tín hiệu 'danh sách chờ đổi' + chiều → FE refetch số đếm; toast "việc mới" khi số TĂNG.
         # ĐẨY THEO PHẠM VI (không broadcast toàn hệ): chỉ tới người XỬ LÝ kho mà PHÒNG của yêu
         # cầu nằm trong scope của họ (all → mọi phòng; department → khớp phòng; own → người tạo).
@@ -902,12 +903,13 @@ class StockRequestService:
         if req.nguoi_tao_id == da_bao:  # người này đã có dòng của phiếu giao hàng (số phiếu, lý do)
             self.requests.db.commit()
         else:
-            tin_dich_danh.bo_tien_do(self.requests.db, user_id=req.nguoi_tao_id, request_id=req.id)
+            tin_dich_danh.bo_tien_do(self.requests.db, user_id=req.nguoi_tao_id, request_id=req.id, ma=req.ma)
             cau = self._cau_phieu_giao(req) if loai == "kho_hoan_tat" else None
             NotificationRepository(self.requests.db).add(
                 user_id=req.nguoi_tao_id, loai=loai,
                 tieu_de=cau[0] if cau else tieu_de, noi_dung=cau[1] if cau else req.ma,
-                link_loai="kho_mine", link_id=req.id,
+                link_loai="phieu_giao_hang" if cau else "kho_mine",
+                link_id=req.phieu_giao_hang_id if cau else req.id,
             )
         hub.publish(req.nguoi_tao_id, {"type": "notification_new"})
 

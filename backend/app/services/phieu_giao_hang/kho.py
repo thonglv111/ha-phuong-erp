@@ -327,14 +327,14 @@ def bao_sau_commit(db: Session, req, *, phieu_da_huy_truoc: bool = False) -> int
         if req.trang_thai == REQ_CANCELLED and not phieu_da_huy_truoc:
             # Tiêu đề mở bằng số phiếu, ngắn để danh sách Hộp thư không cắt mất; phần kho ở dòng phụ.
             if req.loai == "NHAP":
-                nguoi, viec = req.nguoi_tao_id, "bị từ chối hàng trả"
+                nguoi, viec = req.nguoi_tao_id, f"Kho không nhận hàng trả của phiếu {phieu.ma}"
                 phu = f"Kho hủy đề nghị nhập {req.ma}."
             elif phieu.trang_thai == PGH_DA_HUY:
-                nguoi, viec, phu = phieu.nguoi_lap_id, "đã hủy", f"Kho hủy đề nghị xuất {req.ma}."
+                nguoi, viec = phieu.nguoi_lap_id, f"Phiếu giao hàng {phieu.ma} đã hủy"
+                phu = f"Kho hủy đề nghị xuất {req.ma}."
             else:
-                nguoi, viec = phieu.nguoi_lap_id, "chốt số đã xuất"
+                nguoi, viec = phieu.nguoi_lap_id, f"Phiếu giao hàng {phieu.ma} chốt số đã xuất"
                 phu = f"Kho hủy phần còn lại của {req.ma}."
-            viec = f"Phiếu giao hàng {phieu.ma} {viec}"
             if req.ly_do_huy:
                 phu = f"{phu} Lý do: {req.ly_do_huy}"
             tin = f"{viec}. {phu}"
@@ -342,7 +342,7 @@ def bao_sau_commit(db: Session, req, *, phieu_da_huy_truoc: bool = False) -> int
                 hub.publish(int(nguoi), {"type": "giao_hang_chuyen", "viec": "kho_huy", "message": tin})
                 st = sa_inspect(req, raiseerr=False)
                 if st is not None and st.session is not None:
-                    tin_dich_danh.bo_tien_do(st.session, user_id=int(nguoi), request_id=req.id)
+                    tin_dich_danh.bo_tien_do(st.session, user_id=int(nguoi), request_id=req.id, ma=req.ma)
                     tin_dich_danh.giao_hang(st.session, int(nguoi), viec, phu,
                                             link_loai="phieu_giao_hang", link_id=phieu.id)
                     da_ghi = int(nguoi)

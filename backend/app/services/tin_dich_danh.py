@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import date
 
-from sqlalchemy import delete
+from sqlalchemy import and_, delete, or_
 from sqlalchemy.orm import Session
 
 from ..models.notification import Notification
@@ -152,17 +152,24 @@ def may_hu_to_khac(db: Session, department_ids: Iterable[int], ma: str | None) -
         bao(db, kenh=kenh_to(to), loai="may_hu_to_khac", actor_id=None, ma=ma)
 
 
-def bo_tien_do(db: Session, *, user_id: int, request_id: int) -> None:
-    """Bỏ dòng "đang tới đâu" của yêu cầu: dòng mới hơn về cùng yêu cầu sắp thay nó. Không commit."""
+def bo_tien_do(db: Session, *, user_id: int, request_id: int, ma: str) -> None:
+    """Bỏ dòng "đang tới đâu" của yêu cầu: dòng mới hơn về cùng yêu cầu sắp thay nó. Không commit.
+
+    Dòng của yêu cầu kho trỏ tới chính yêu cầu; dòng của đề nghị thuộc phiếu giao trỏ tới phiếu, nên
+    nhận ra nó bằng mã đề nghị ở cuối dòng phụ (một phiếu có thể có nhiều đề nghị)."""
     db.execute(delete(Notification).where(
         Notification.user_id == user_id, Notification.loai == KHO_TIEN_DO,
-        Notification.link_id == request_id))
+        or_(and_(Notification.link_loai == "kho_mine", Notification.link_id == request_id),
+            and_(Notification.link_loai == "phieu_giao_hang", Notification.noi_dung.like(f"% {ma}")))))
 
 
-def kho_tien_do(db: Session, *, user_id: int, request_id: int, ma: str, cau: str) -> None:
-    bo_tien_do(db, user_id=user_id, request_id=request_id)
-    NotificationRepository(db).add(user_id=user_id, loai=KHO_TIEN_DO, tieu_de=cau, noi_dung=ma,
-                                   link_loai="kho_mine", link_id=request_id)
+def kho_tien_do(db: Session, *, user_id: int, request_id: int, ma: str, cau: str,
+                phu: str | None = None, phieu_giao_id: int | None = None) -> None:
+    """`phieu_giao_id`: đề nghị thuộc phiếu giao hàng ⇒ bấm dòng mở phiếu đó (`phu` kết bằng mã)."""
+    bo_tien_do(db, user_id=user_id, request_id=request_id, ma=ma)
+    NotificationRepository(db).add(
+        user_id=user_id, loai=KHO_TIEN_DO, tieu_de=cau, noi_dung=phu or ma,
+        link_loai="phieu_giao_hang" if phieu_giao_id else "kho_mine", link_id=phieu_giao_id or request_id)
     hub.publish(user_id, {"type": "notification_new"})
 
 
