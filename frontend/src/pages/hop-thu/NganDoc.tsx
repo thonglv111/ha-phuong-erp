@@ -166,6 +166,13 @@ const TIN_KET_QUA = new Set(["duyet_ket_qua", "duyet_ket_qua_duyet", "duyet_ket_
 const tinMoiNhat = (ids: readonly string[]) =>
   String(Math.max(...ids.filter((i) => i.startsWith("moi:")).map((i) => Number(i.slice(4)))));
 
+/** Dòng có chứng từ để đi thẳng tới (`timChungTu` sẽ tìm được đích), xét được ngay không cần gọi máy chủ. */
+export function coDich(d: Dong): boolean {
+  if (d.kind === "task") return true;
+  if (d.event && TIN_KET_QUA.has(d.event)) return true;
+  return !!d.target.kenh && navCuaKenh(d.target.kenh, d.target.params) !== null;
+}
+
 /** Màn và tham số của chứng từ mà một dòng nói tới; không có đích thì null. */
 export async function timChungTu(token: string, d: Dong): Promise<{ nav: string; params: NavParams } | null> {
   let mo: { nav: string; params: Record<string, unknown> } | null = null;

@@ -297,6 +297,6 @@ def test_lenh_dong_ghi_mot_dong_cho_nguoi_phu_trach_don(client, monkeypatch):
         db.close()
     (d,) = _chuong(client, _h_uid(sale))
     assert d["cau"] == "Lệnh LSX-7, LSX-8 đã đóng" and d["so_lan"] == 1
-    assert d["chi_tiet"] == "Đơn DH-TIN-1, đạt 3.000/3.000 cái"
+    assert d["chi_tiet"] == "Đơn DH-TIN-1 đạt 3.000/3.000 cái"
     assert d["dich"]["kenh"] == "don_hang_ban" and d["dich"]["params"]["openOrderId"]
     assert _chuong(client, _h_uid(ngoai)) == []

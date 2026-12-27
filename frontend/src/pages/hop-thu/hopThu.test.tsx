@@ -153,3 +153,33 @@ describe("Hộp thư", () => {
     await waitFor(() => expect(api.daDoc).toHaveBeenCalledWith("t", ["moi:2"]));
   });
 });
+
+const tin = (khoa: string, them: Record<string, unknown> = {}): Dong => ({
+  key: `notice:${khoa}`, kind: "notice", at: "2026-12-24T08:00:00+07:00", day: "2026-12-24", title: `Tin ${khoa}`,
+  sub: "Lý do: hết hàng", unread: true, noticeIds: [khoa], count: 1, event: null,
+  target: { kenh: "kho", params: {} }, ...them,
+} as unknown as Dong);
+
+describe("Hộp thư trên điện thoại", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} }));
+    return () => { vi.unstubAllGlobals(); };
+  });
+
+  it.each([["bảng tin cũ", "cu:12"], ["bảng tin mới", "moi:12"]])(
+    "tin %s bấm dòng là vào chứng từ, nên có nút Xem nội dung để xoá hay đánh dấu chưa đọc",
+    async (_loai, id) => {
+      api.ds.mockResolvedValue(trang([tin(id)]));
+      render(<HopThuPage onMo={vi.fn()} />);
+      fireEvent.click(await screen.findByRole("button", { name: `Xem nội dung Tin ${id}` }));
+      expect(await screen.findByRole("heading", { name: `Tin ${id}` })).toBeTruthy();
+    },
+  );
+
+  it("tin không có đích thì không cần nút: bấm dòng đã mở nội dung", async () => {
+    api.ds.mockResolvedValue(trang([tin("cu:13", { target: { kenh: null, params: {} } })]));
+    render(<HopThuPage onMo={vi.fn()} />);
+    await screen.findByText("Tin cu:13");
+    expect(screen.queryByRole("button", { name: /^Xem nội dung/ })).toBeNull();
+  });
+});

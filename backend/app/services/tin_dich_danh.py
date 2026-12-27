@@ -133,7 +133,7 @@ def lenh_dong(db: Session, res: dict, *, actor_id: int | None) -> None:
         so = _so(res["da_dat"])
         if res.get("muc_tieu") is not None:
             so += f"/{_so(res['muc_tieu'])}"
-        phu += f", đạt {so} {res.get('don_vi') or ''}".rstrip()
+        phu += f" đạt {so} {res.get('don_vi') or ''}".rstrip()
     NotificationRepository(db).add(
         user_id=uid, loai="lenh_mo_lai" if mo_lai else "lenh_dong",
         tieu_de=f"Lệnh {ma} {'đã được mở lại' if mo_lai else 'đã đóng'}"[:200], noi_dung=phu[:500],
