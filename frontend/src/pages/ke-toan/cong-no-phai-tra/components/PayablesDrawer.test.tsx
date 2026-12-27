@@ -148,13 +148,13 @@ describe("PayablesDrawer — NPT-2", () => {
     expect(muc("Hạn sớm nhất")).toHaveTextContent("18/08/2026trễ 48 ngày");
     expect(within(muc("Hạn sớm nhất")).getByText("trễ 48 ngày")).toHaveClass("kt-do");
     // Vượt hạn mức: phần trăm đỏ, câu giải thích ở tooltip — không thẻ / dải cảnh báo nào khác.
-    expect(muc("Hạn mức")).toHaveTextContent("80.000.000 đđã dùng 121%");
+    expect(muc("Hạn mức")).toHaveTextContent("80.000.000 đ đã dùng 121%");
     const pt = within(muc("Hạn mức")).getByText("đã dùng 121%");
     expect(pt).toHaveClass("kt-do");
     expect(pt).toHaveAttribute("title", "Chỉ là cảnh báo, vẫn đặt mua được.");
     expect(document.querySelector(".kt-canh")).toBeNull();
     expect(muc("Cho nợ")).toHaveTextContent("30 ngày sau mỗi đợt giao");
-    expect(muc("Người liên hệ")).toHaveTextContent("Trần Văn Minh0903 123 456");
+    expect(muc("Người liên hệ")).toHaveTextContent("Trần Văn Minh 0903 123 456");
     expect(muc("Tài khoản nhận tiền")).toHaveTextContent("Techcombank 19028765432019");
     // Số còn nợ nói MỘT lần: không lặp ở thân tab.
     expect(screen.getAllByText("96.500.000 đ")).toHaveLength(1);
@@ -322,7 +322,7 @@ describe("PayablesDrawer — NPT-2", () => {
     const cot = screen.getByRole("complementary", { name: "Thuộc tính" });
     expect(within(cot).queryByText("Hạn mức")).toBeNull();
     expect(within(cot).queryByText("Cho nợ")).toBeNull();
-    expect(within(cot).getByText("Hạn mức và cho nợ").nextElementSibling).toHaveTextContent("chưa đặtĐặt trong hồ sơ");
+    expect(within(cot).getByText("Hạn mức và cho nợ").nextElementSibling).toHaveTextContent("chưa đặt Đặt trong hồ sơ");
     await userEvent.click(within(cot).getByRole("button", { name: "Đặt trong hồ sơ" }));
     expect(onClose).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith("nha-cung-cap", { openSupplierId: 7 });

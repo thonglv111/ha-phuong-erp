@@ -133,3 +133,15 @@ describe("HoaDonConNoBlock — dòng rộng hơn tổng", () => {
     expect(cot[tieuDe.indexOf("Giá trị")]).toBeGreaterThanOrEqual(105);
   });
 });
+
+describe("HoaDonConNoBlock — xếp theo hạn", () => {
+  it("cột Đơn bán nới theo mã đơn dài nhất", async () => {
+    const { container } = render(
+      <HoaDonConNoBlock items={[{ ...PHAN, order_code: "DH-G2-201" }]} homNay="2026-12-04" khachChuaDatHan={false}
+        dangLoc={false} coThu onThu={() => {}} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Hạn thu" }));
+    const i = [...container.querySelectorAll("thead th")].findIndex((th) => th.textContent === "Đơn bán");
+    expect(parseInt(container.querySelectorAll("col")[i].style.width, 10)).toBeGreaterThanOrEqual(92);
+  });
+});
