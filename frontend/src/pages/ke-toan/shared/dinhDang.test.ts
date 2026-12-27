@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { khoangNgay, doiSo, ngay, tien, trieu } from "./dinhDang";
+import { rongCotTien, khoangNgay, doiSo, ngay, tien, trieu } from "./dinhDang";
 
 describe("dinhDang", () => {
   it("tiền có dấu chấm và chữ đ, rỗng thành gạch", () => {
@@ -48,5 +48,14 @@ describe("khoangNgay — chữ kỳ trong ô chọn của Sao kê (phải vừa 
   });
   it("khác năm thì ghi đủ hai đầu", () => {
     expect(khoangNgay("2025-10-01", "2026-03-31")).toBe("01/10/2025 đến 31/03/2026");
+  });
+});
+
+describe("rongCotTien", () => {
+  it("không hẹp hơn mức tối thiểu, đủ chỗ cho số đo thật trên ngăn", () => {
+    expect(rongCotTien(0, 90)).toBe(90);
+    expect(rongCotTien(10_800_000, 90)).toBe(90);
+    // "2.434.320.000" đo được 99px, ô đệm 8px hai bên.
+    expect(rongCotTien(2_434_320_000, 90)).toBeGreaterThanOrEqual(115);
   });
 });
