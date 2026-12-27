@@ -16,9 +16,9 @@ export const COT_CUOC_GIAO: (CotLuoi & { w?: number; n?: boolean })[] = [
   { key: "don", label: "Đơn hàng", w: 140 },
   { key: "khach", label: "Khách hàng", w: 200 },
   { key: "van_don", label: "Mã vận đơn", w: 130 },
-  { key: "cuoc", label: "Tiền cước", n: true, w: 132 },
-  { key: "da_chi", label: "Đã chi", n: true, w: 132 },
-  { key: "con", label: "Còn phải chi", n: true, w: 132 },
+  { key: "cuoc", label: "Tiền cước", n: true, w: 140 },
+  { key: "da_chi", label: "Đã chi", n: true, w: 140 },
+  { key: "con", label: "Còn phải chi", n: true, w: 140 },
   { key: "nut", label: "Thao tác", coDinh: true, w: 140 },
 ];
 
