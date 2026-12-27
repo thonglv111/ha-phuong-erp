@@ -147,11 +147,11 @@ describe("Các lần ghi theo từng người", () => {
     expect(screen.getByRole("button", { name: "Lưu" })).toBeEnabled();
   });
 
-  it("Huỷ trả về như cũ", async () => {
+  it("Hủy trả về như cũ", async () => {
     dung();
     await moSua();
     await userEvent.type(o("Nguyễn Văn An", "Sản lượng"), "1");
-    await userEvent.click(screen.getByRole("button", { name: "Huỷ" }));
+    await userEvent.click(screen.getByRole("button", { name: "Hủy" }));
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(dongLan()).toHaveFocus();
     expect(screen.getByText("Nguyễn Văn An").closest(".sxx-h")?.textContent).toContain("400");
@@ -206,11 +206,11 @@ describe("Các lần ghi theo từng người", () => {
     expect(o("Nguyễn Văn An", "Sản lượng")).toHaveValue("410");
   });
 
-  it("Huỷ rồi Sửa lại thì lấy số và version mới", async () => {
+  it("Hủy rồi Sửa lại thì lấy số và version mới", async () => {
     const r = dung();
     await moSua();
     napLai(r);
-    await userEvent.click(screen.getByRole("button", { name: "Huỷ" }));
+    await userEvent.click(screen.getByRole("button", { name: "Hủy" }));
     await userEvent.click(screen.getByRole("button", { name: "Sửa" }));
     expect(o("Đỗ Thị Hoa", "Sản lượng")).toHaveValue("41");
     await userEvent.click(screen.getByRole("button", { name: "Lưu" }));

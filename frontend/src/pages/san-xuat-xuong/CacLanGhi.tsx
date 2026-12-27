@@ -263,7 +263,7 @@ function SuaLanGhi({ lan: lanDangCo, congViecId, donVi, donViTinhLenh, tran, hd,
         <ThemNguoi ungVien={(ds ?? []).filter((n) => !co.has(n.employee_id))} dangBay={nguoi} disabled={!ds}
           onChon={(n) => { choVao.current = n.employee_id; setThem((c) => [...c, n]); }} />
         <i className="sxx-gian" />
-        <button type="button" className="sxx-nut" onClick={onXong}>Huỷ</button>
+        <button type="button" className="sxx-nut" onClick={onXong}>Hủy</button>
         <button ref={nutLuu} type="submit" className="sxx-nut sxx-nut--toi" disabled={!duocLuu}>
           {hd.busy ? "Đang lưu…" : "Lưu"}
         </button>
