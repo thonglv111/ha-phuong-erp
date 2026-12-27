@@ -509,7 +509,7 @@ export function TrangBaoGiaThuongMai({ quotationId, statuses, navigate, onClose,
               {tongVon != null && (
                 <div className="drow profit"><span className="k">Lãi trước VAT</span><span className="v">{lai == null ? "—" : `${lai >= 0 ? "+" : ""}${soVN(lai)} đ`}</span></div>
               )}
-              {thieuVon && <p className="dtm__lead">Thiếu giá vốn của hàng chưa nhập.</p>}
+              {thieuVon && <div className="drow"><span className="k">Thiếu giá vốn của hàng chưa nhập.</span></div>}
             </div>
           </div>
         </div>

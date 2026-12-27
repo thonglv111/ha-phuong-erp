@@ -52,10 +52,16 @@ describe("khoangNgay — chữ kỳ trong ô chọn của Sao kê (phải vừa 
 });
 
 describe("rongCotTien", () => {
-  it("không hẹp hơn mức tối thiểu, đủ chỗ cho số đo thật trên ngăn", () => {
+  // Đệm ô 10px hai bên, dư 6px: chữ "648.000.000" đo trên màn khoảng 87px.
+  it("số nhỏ giữ mức tối thiểu, số lớn nới đủ chữ, đệm và phần dư", () => {
     expect(rongCotTien(0, 90)).toBe(90);
-    expect(rongCotTien(10_800_000, 90)).toBe(90);
-    // "2.434.320.000" đo được 99px, ô đệm 8px hai bên.
-    expect(rongCotTien(2_434_320_000, 90)).toBeGreaterThanOrEqual(115);
+    expect(rongCotTien(648_000_000, 90)).toBeGreaterThanOrEqual(87 + 20 + 6);
+    expect(rongCotTien(2_434_320_000, 90)).toBeGreaterThanOrEqual(98 + 20 + 6);
+  });
+  it("lấy số rộng nhất, không lấy số lớn nhất", () => {
+    expect(rongCotTien([711_111_111, 648_000_000], 90)).toBe(rongCotTien(648_000_000, 90));
+  });
+  it("tính cả dấu trước số", () => {
+    expect(rongCotTien("−648.000.000", 90)).toBeGreaterThan(rongCotTien(648_000_000, 90));
   });
 });

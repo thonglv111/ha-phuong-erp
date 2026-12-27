@@ -119,3 +119,17 @@ describe("HoaDonConNoBlock — cột tiền rộng theo số dài nhất", () =>
     expect(t.rong("Còn nợ")).toBeGreaterThanOrEqual(110);
   });
 });
+
+describe("HoaDonConNoBlock — dòng rộng hơn tổng", () => {
+  it("tổng 711.111.111 hẹp hơn dòng 648.000.000: cột theo dòng", () => {
+    const { container } = render(
+      <HoaDonConNoBlock items={[{ ...PHAN, amount: 648_000_000, remaining_amount: 648_000_000 },
+        { ...PHAN_HAI, amount: 63_111_111, remaining_amount: 63_111_111 }]} homNay="2026-12-04"
+        khachChuaDatHan={false} dangLoc={false} coThu onThu={() => {}} />,
+    );
+    const tieuDe = [...container.querySelectorAll("thead th")].map((th) => th.textContent);
+    const cot = [...container.querySelectorAll("col")].map((c) => parseInt((c as HTMLElement).style.width || "0", 10));
+    expect(cot[tieuDe.indexOf("Còn nợ")]).toBeGreaterThanOrEqual(113);
+    expect(cot[tieuDe.indexOf("Giá trị")]).toBeGreaterThanOrEqual(113);
+  });
+});

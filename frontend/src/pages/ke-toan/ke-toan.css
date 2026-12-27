@@ -691,6 +691,10 @@
 .kt-ncn-ben { margin-left: 6px; }
 /* Dòng phụ "Trả lại khách ngoài đơn" dưới hoá đơn được cộng nợ lại — số mờ, dính vào hoá đơn phía trên. */
 .lds-g tr.kt-ncn-phu td { color: var(--ash-2); }
+/* Cột nút "Thu" ghim mép phải: bảng rộng hơn khung thì cuộn ngang mà nút vẫn thấy trọn (27/12/2026). */
+.lds-bang .lds-g.kt-ghim-nut tr > :last-child { position: sticky; right: 0; z-index: 1; background: var(--canvas, #fff); }
+.lds-bang .lds-g.kt-ghim-nut thead tr > :last-child,
+.lds-bang .lds-g.kt-ghim-nut tbody tr.lds-cong > td:last-child { background: var(--paper); }
 /* Bảng Còn nợ đệm ô 8px (lưới chung 10px) để 9 cột vừa khung 820px của ngăn ở độ rộng mặc định. */
 .lds-bang .lds-g.kt-ncn-conno th, .lds-bang .lds-g.kt-ncn-conno tbody td:not(.lds-nut) { padding-left: 8px; padding-right: 8px; }
 .kt-ncn-vang { color: var(--tt-vang-fg); }

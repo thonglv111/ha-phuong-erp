@@ -20,16 +20,17 @@ export function vietSo(n: number): string {
   return n.toLocaleString("vi-VN");
 }
 
-// Chữ số của phông rộng không đều (đo trên ngăn 27/12/2026, px): "1" hẹp bằng nửa "4".
+/** Bề rộng từng chữ số ở phông của ô, đo trên màn (chữ số không đều, `tabular-nums` không ăn). */
 const RONG_CHU: Record<string, number> = {
   "0": 8.8, "1": 5.1, "2": 8.5, "3": 8.6, "4": 9.3, "5": 8.6, "6": 8.9, "7": 7.9, "8": 8.3, "9": 8.9, ".": 3.5,
 };
 
-/** Bề rộng cột tiền của lưới `.lds-g` đủ chứa `so`, `dem` là tổng đệm hai bên ô. Không hẹp hơn `toiThieu`.
- *  Số tiền không được cắt đuôi "…". */
-export function rongCotTien(so: number, toiThieu: number, dem = 16): number {
-  const chu = [...vietSo(so)].reduce((t, c) => t + (RONG_CHU[c] ?? 8), 0);
-  return Math.max(toiThieu, Math.ceil(chu) + dem);
+/** Bề rộng cột tiền: đủ cho số RỘNG NHẤT trong `so` (chữ số không đều nên số lớn nhất chưa chắc rộng nhất),
+ *  cộng đệm ô 10px hai bên và dư 6px; không hẹp hơn `toiThieu`. Truyền chuỗi khi ô có dấu "+" hay "−". */
+export function rongCotTien(so: number | string | (number | string)[], toiThieu: number): number {
+  const rong = (x: number | string) =>
+    [...(typeof x === "number" ? vietSo(x) : x)].reduce((t, c) => t + (RONG_CHU[c] ?? 9.3), 0);
+  return Math.max(toiThieu, Math.ceil(Math.max(0, ...(Array.isArray(so) ? so : [so]).map(rong))) + 26);
 }
 
 /** Số tiền rút gọn theo triệu cho ô hẹp (hạn mức): "100 tr", "96,5 tr"; dưới 1 triệu giữ số đủ. */
