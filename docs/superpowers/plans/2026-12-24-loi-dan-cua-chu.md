@@ -123,6 +123,11 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
   thiếu giấy thì phải gửi duyệt, đủ giấy dưới 1 tỷ thì gửi khách thẳng, đúng; nhưng ca bỏ trống khổ thì lọt duyệt. 17:17 giao A sửa: tiền giấy ra 0đ
   là thiếu, nhãn đổi thành "Giá vốn chưa có tiền giấy: <sản phẩm>", phiếu tính giá báo rõ thiếu gì, không tự điền khổ. K viết sách song song, chờ A
   xong mới commit. Sau đó: tôi đọc diff, bấm lại hai bản, chạy lại test báo giá và duyệt.
+  17:55 ca bỏ trống khổ giấy đã kín: A sửa ở `589d9c7c` (migration 0551) và `f4cc9849`, Hà Phương `7b369ad3`, `ecf0b414`. Tôi đọc diff và tự bấm:
+  Sao Việt Nhật bằng quản trị ở 1440 và 390, Hà Phương bằng quản trị ở 1440 và bằng Sale ở 390. Bỏ trống khổ thì báo giá nhắc và chỉ có nút Gửi duyệt;
+  gõ khổ, tính giá lại thì hết nhắc, Hà Phương mới có Gửi khách. Phiếu tính giá hiện thẳng lý do dưới tên sản phẩm. Báo giá thương mại: dữ liệu thử
+  không có, chỉ đọc mã và dựa vào test. Test máy chủ Sao Việt Nhật 1334 đạt, 0 đỏ. Đang chạy: Hà Phương (A), phần còn sót và migration hai bản (C),
+  giao diện hai bản (B). K đang chụp lại hai ảnh và commit sách. Còn lại: đối chiếu bốn kết quả này, soát lại dòng 17, 18.
 - Đèn vật tư của lệnh trong bài ghép (`b47cd1d1`) tính cả phần bài giữ, gồm hàng đang về; cột Đẩy được ở Xếp lịch chỉ tính hàng trong kho. Hai chỗ khác
   nhau khi hàng đang về là đúng luật chốt 07/10/2026, không phải lỗi.
 - Tài khoản lập Phiếu giao hàng phải gắn hồ sơ nhân viên, chưa gắn thì xác nhận bị từ chối. Trước khi bàn giao phải kiểm tài khoản Trợ lý ở cả hai bản.
