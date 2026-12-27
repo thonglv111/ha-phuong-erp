@@ -94,7 +94,7 @@ export function HoaDonConNoBlock({
     return <p className="kt-mo">{dangLoc ? "Không có hoá đơn nào còn nợ ở mục này." : "Không còn hoá đơn nào nợ."}</p>;
   }
 
-  // Mã co giãn, tối thiểu 104 (ô tick + "HDB00002"), Số hoá đơn 87, Ngày 96 (ngày đọc đủ), Hạn thu 100 ("chưa đặt hạn"), nút Thu 64. Cột tiền
+  // Mã co giãn, tối thiểu 104 (ô tick + "HDB00002"), Số hoá đơn 80, Ngày 96 (ngày đọc đủ), Hạn thu 96 ("chưa đặt hạn"), nút Thu 64. Cột tiền
   // rộng theo số rộng nhất trong mọi dòng hoá đơn, dòng trả ngoài đơn, dòng nhóm và dòng Cộng.
   const theoHan = xep === "han";
   const nhomDon = [...new Set(items.map((r) => r.order_id))].map((id) => items.filter((r) => r.order_id === id));
@@ -103,7 +103,7 @@ export function HoaDonConNoBlock({
   // Đệm ô bảng này 6px hai bên (`.kt-ncn-conno`).
   const rongTien = (so: (number | string)[], toiThieu: number) => rongCotTien(so, toiThieu, 12);
   const rong: (number | null)[] = [
-    null, 87, ...(theoHan ? [96] : []), 96, 100,
+    null, 80, ...(theoHan ? [84] : []), 96, 96,
     rongTien([...items.map((r) => r.amount), ...items.map((r) => `+${vietSo(r.hoan_khong_don ?? 0)}`),
       ...cacTap.map(congGiaTri)], 96),
     rongTien(cotTien("deposit_offset_amount"), 90), rongTien(cotTien("direct_received_amount"), 90),
