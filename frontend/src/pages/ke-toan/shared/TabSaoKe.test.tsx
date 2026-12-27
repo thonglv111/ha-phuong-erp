@@ -28,3 +28,14 @@ describe("BangSaoKe — cột tiền rộng theo số dài nhất", () => {
     expect(giam).toBe(104);
   });
 });
+
+describe("BangSaoKe phải trả — chứng từ không lặp ký hiệu", () => {
+  it("ký hiệu đã có cột riêng thì Chứng từ chỉ ghi số, vẫn bấm mở được", () => {
+    const dong = { ngay: "2026-12-04", luc: null, loai: "dot_giao", so_ct: "1C26TAA MUA-002", ky_hieu: "1C26TAA",
+      so_hoa_don: "MUA-002", don_ma: "PMH-0015", dien_giai: "Hàng đã nhận", no: 0, co: 1_000_000, luy_ke_no: 0, luy_ke_co: 1_000_000 };
+    const { getByRole } = render(
+      <BangSaoKe ben="payables" so={{ ...so(0), dong: [dong] } as unknown as SoChiTietCongNo} onMoDonMua={() => {}} />,
+    );
+    expect(getByRole("button", { name: "MUA-002" })).toBeInTheDocument();
+  });
+});

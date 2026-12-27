@@ -171,23 +171,24 @@ describe("PayablesDrawer — NPT-2", () => {
     const bang = screen.getByRole("table", { name: "Các đợt còn nợ" });
     expect(document.querySelectorAll(".kt-ngan__chinh table.lds-g")).toHaveLength(1);
     expect(within(bang).getAllByRole("columnheader").map((c) => c.textContent)).toEqual(
-      ["", "Đợt", "Ngày nhận hàng", "Số hoá đơn", "Ký hiệu", "Ngày hoá đơn", "Hạn trả", "Giá trị", "Trừ cọc", "Đã trả", "Còn nợ"]);
+      ["", "Đợt", "Hạn trả", "Giá trị", "Trừ cọc", "Đã trả", "Còn nợ", "Ngày nhận hàng", "Số hoá đơn", "Ký hiệu", "Ngày hoá đơn"]);
     // Ngày nhận hàng và ngày hoá đơn là hai cột riêng; ký hiệu đứng cạnh số hoá đơn.
     const dot2 = within(bang).getByText("0001234").closest("tr")!;
-    expect([...dot2.querySelectorAll("td")].slice(1, 6).map((c) => c.textContent)).toEqual(
-      ["Đợt 2", "19/07/2026", "0001234", "1C26TBM", "21/07/2026"]);
+    expect(dot2.querySelectorAll("td")[1]).toHaveTextContent("Đợt 2");
+    expect([...dot2.querySelectorAll("td")].slice(7).map((c) => c.textContent)).toEqual(
+      ["19/07/2026", "0001234", "1C26TBM", "21/07/2026"]);
     const nhom = within(bang).getByRole("button", { name: "PMH-0012" }).closest("tr")!;
     expect(nhom).toHaveClass("lds-nhom");
     const o = nhom.querySelectorAll("td");
     expect(o[1]).toHaveTextContent("PMH-00122 đợtcọc còn 10.000.000");
     expect(within(nhom).getByText("cọc còn 10.000.000")).toHaveClass("lds-mu");
-    expect([...o].slice(2).map((c) => c.textContent)).toEqual(["56.500.000", "30.000.000", "–", "26.500.000"]);
+    expect([...o].slice(2, 6).map((c) => c.textContent)).toEqual(["56.500.000", "30.000.000", "–", "26.500.000"]);
     // Ô chọn cả đơn nằm ở dòng nhóm, không ở ô đầu cột.
     expect(within(nhom).getByRole("checkbox", { name: "Chọn mọi đợt còn nợ của PMH-0012" })).toBeInTheDocument();
     expect(bang.querySelector("th input")).toBeNull();
     expect(within(bang).getByText("trễ 48")).toHaveClass("lds-do");
     const cong = within(bang).getByText("Cộng 4 đợt").closest("tr")!;
-    expect([...cong.querySelectorAll("td")].slice(2).map((c) => c.textContent)).toEqual(
+    expect([...cong.querySelectorAll("td")].slice(2, 6).map((c) => c.textContent)).toEqual(
       ["126.500.000", "30.000.000", "–", "96.500.000"]);
     const ngan = screen.getByRole("dialog", { name: "Giấy Bình Minh" });
     expect(ngan.textContent).not.toMatch(/[·•]/);
@@ -492,9 +493,9 @@ describe("Khoản dịch vụ ở Công nợ phải trả (04/12/2026)", () => {
     const dong = within(bang).getByRole("checkbox", { name: "Chọn Dịch vụ của AA/26E 0004571" }).closest("tr")!;
     expect(dong).toHaveTextContent("Dịch vụ");
     expect(dong).toHaveTextContent("Xăng dầu tháng 11");
-    // Ký hiệu và số đứng hai cột riêng, diễn giải nằm ở ô Đợt tràn sang cột Ngày nhận hàng (không bị cắt).
+    // Ký hiệu và số đứng hai cột riêng; diễn giải nằm ở ô Đợt, cột co giãn.
     expect(within(dong).getByText("0004571").closest("td")).not.toBe(within(dong).getByText("AA/26E").closest("td"));
-    expect(within(dong).getByText("Xăng dầu tháng 11").closest("td")).toHaveAttribute("colspan", "2");
+    expect(within(dong).getByText("Xăng dầu tháng 11").closest("td")).toBe(dong.querySelectorAll("td")[1]);
     expect(dong).toHaveTextContent("2.000.000");
     // Nhóm riêng "Dịch vụ", không có link mở đơn mua.
     const nhom = within(bang).getByRole("checkbox", { name: "Chọn mọi đợt còn nợ của Dịch vụ" }).closest("tr")!;
@@ -542,5 +543,18 @@ describe("PayablesDrawer — dòng rộng hơn tổng", () => {
     const cot = [...bang.querySelectorAll("col")].map((c) => parseInt((c as HTMLElement).style.width || "0", 10));
     expect(cot[tieuDe.indexOf("Còn nợ")]).toBeGreaterThanOrEqual(124);
     expect(cot[tieuDe.indexOf("Giá trị")]).toBeGreaterThanOrEqual(124);
+  });
+});
+
+describe("PayablesDrawer — Còn nợ thấy ngay không cuộn", () => {
+  it.each(["Đơn mua", "Hạn trả"])("xếp theo %s: tổng bề rộng tới hết cột Còn nợ nằm trong cột trái của ngăn", async (kieu) => {
+    await moTabNo();
+    await userEvent.click(screen.getByRole("button", { name: kieu }));
+    const bang = screen.getByRole("table", { name: "Các đợt còn nợ" });
+    const tieuDe = [...bang.querySelectorAll("thead th")].map((th) => th.textContent);
+    const cot = [...bang.querySelectorAll("col")].map((c) => parseInt((c as HTMLElement).style.width || "0", 10));
+    // Cột co giãn (Đợt) không đặt bề rộng: chỗ tối thiểu của nó là 58 (Đơn mua) hoặc 194 (Hạn trả).
+    const rong = cot.slice(0, tieuDe.indexOf("Còn nợ") + 1).reduce((t, w) => t + w, 0) + (kieu === "Đơn mua" ? 58 : 194);
+    expect(rong).toBeLessThanOrEqual(900);
   });
 });
