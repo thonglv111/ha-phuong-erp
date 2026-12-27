@@ -364,3 +364,21 @@ def test_hang_chua_co_gia_von_thi_khong_tinh_lai(client, bat_tm):
     # Người không có ô Xem giá vốn không được biết gì về giá vốn, kể cả việc thiếu.
     row = dong_ds(_nguoi("bg_tm_thieu_von", {"bao_gia_thuong_mai": _GHI}))
     assert row["margin_percent"] is None and row["thieu_gia_von"] is False
+
+
+def test_cong_duyet_khong_mang_lai_cua_bao_gia_thuong_mai(client, bat_tm):
+    """Quy trình duyệt rẽ nhánh theo "Lãi trên giá vốn": báo giá thương mại (thiếu vốn hay đủ vốn) không
+    được mang con số lãi nào vào cổng, không thì dòng thiếu vốn làm lãi ảo và đi sai nhánh."""
+    from app.services.duyet.loai.bao_gia import BaoGia
+
+    h = _admin(client)
+    co, dv = _hang(client, h, "TM-CONG1", gia=5000)
+    chua, dv2 = _hang(client, h, "TM-CONG2", gia=900000)
+    kh = _khach(client, h, "KH cổng duyệt")
+    _lo(co, dv, 100, 3000)
+    r = client.post("/api/thuong-mai/bao-gia", headers=h, json={"customer_id": kh, "lines": [
+        {"hang_id": co, "dvt": dv, "qty": 10}, {"hang_id": chua, "dvt": dv2, "qty": 10}]})
+    assert r.status_code == 201, r.text
+    with SessionLocal() as db:
+        gia_tri = BaoGia().doc(db, db.get(Quote, r.json()["id"])).gia_tri
+    assert gia_tri["lai_tren_von"] is None and gia_tri["duoi_von"] is False
