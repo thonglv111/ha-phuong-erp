@@ -702,6 +702,14 @@
   .kt-ngan--conno .kt-ngan__than.kt-ngan__than--hai { grid-template-columns: minmax(0, 1fr) 184px; }
   .kt-ngan--conno .kt-ngan__cot { padding-left: 12px; padding-right: 12px; }
 }
+/* Dưới 1440 (màn 1366): cột trái không đủ chỗ cho bảng, cột thuộc tính lên thành một dải phía trên. */
+@media (min-width: 901px) and (max-width: 1439px) {
+  .kt-ngan--conno .kt-ngan__than.kt-ngan__than--hai { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .kt-ngan--conno .kt-ngan__cot { order: -1; padding: 8px 24px; border-bottom: 1px solid var(--rule-soft); }
+  .kt-ngan--conno .kt-ngan__cot .kt-ray { display: flex; flex-wrap: wrap; column-gap: 32px; }
+  .kt-ngan--conno .kt-ngan__cot .kt-ray__o { border-bottom: 0; }
+  .kt-ngan--conno .kt-ngan__chinh { border-right: 0; }
+}
 .kt-ncn-vang { color: var(--tt-vang-fg); }
 .kt-ray .kt-lk { font-weight: 400; }
 .kt-hang-loc.kt-ncn-loc { margin-bottom: 10px; }
