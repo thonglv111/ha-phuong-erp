@@ -491,8 +491,8 @@ Lúc mới cài, bốn loại như sau:
 \toprule
 \textbf{Loại chứng từ} & \textbf{Luồng đang chạy} \\
 \midrule
-Báo giá & Chia ba nhánh. Báo giá thương mại không cần duyệt. Báo giá dưới 1 tỷ, không dưới vốn và trong mức của khách
-không cần duyệt. Còn lại: trưởng đơn vị của người đứng tên duyệt, phải ghi ý kiến, từ chối thì khóa báo giá. \\
+Báo giá & Chia ba nhánh. Báo giá thương mại không cần duyệt. Báo giá dưới 1 tỷ, không dưới vốn, trong mức của khách
+và đủ tiền giấy không cần duyệt. Còn lại: trưởng đơn vị của người đứng tên duyệt, phải ghi ý kiến, từ chối thì khóa báo giá. \\
 Phiếu giao hàng & Không cần duyệt. Người lập bấm \oo{Xác nhận} là đề nghị xuất sang kho. \\
 Đơn mua hàng & Không cần duyệt. Sơ đồ không có bước nào, người mua bấm \oo{Chốt đơn} là xong. \\
 Cập nhật hồ sơ & Một bước: trưởng đơn vị của người đứng tên duyệt. Từ chối thì đơn bị từ chối. \\
@@ -605,7 +605,7 @@ Bấm khối \oo{Theo điều kiện}. Ngăn bên phải có hai tab \oo{Nhánh}
 \so{1} \oo{Tên nhánh}. Gạt \oo{Bật} để tạm tắt nhánh.
 
 \so{2} \oo{Trường}: chọn thứ cần so, ví dụ \oo{Giá trị trước VAT}, \oo{Bán dưới giá vốn}, \oo{Ngoài mức cho phép
-của khách}, \oo{Loại báo giá}. Rồi chọn phép so và giá trị.
+của khách}, \oo{Giá vốn thiếu tiền giấy}, \oo{Loại báo giá}. Rồi chọn phép so và giá trị.
 
 \so{3} Nút chọn nhanh số tiền.
 
@@ -644,14 +644,15 @@ Lưu xong, đầu trang đổi thành \q{Bản 2 dùng từ} kèm ngày. Bản m
 \Needspace*{22\baselineskip}
 \subsection{Ví dụ làm trọn: báo giá từ 50 triệu qua giám đốc}\label{quy-trinh-duyet-vi-du}
 
-Muốn: báo giá dưới 50 triệu, không dưới vốn, trong mức của khách thì gửi khách luôn. Còn lại giám đốc duyệt. Báo giá
+Muốn: báo giá dưới 50 triệu, không dưới vốn, trong mức của khách, đủ tiền giấy thì gửi khách luôn. Còn lại giám đốc duyệt. Báo giá
 thương mại vẫn không cần duyệt.
 
 \textbf{Khai luồng.} Làm trên luồng \oo{Báo giá}:
 
 \begin{enumerate}
 \item Bấm khối \oo{Theo điều kiện}, tìm thẻ nhánh thứ hai. Ở ô \oo{Giá trị trước VAT}, bấm nút \oo{50 triệu}.
-\item Sửa \oo{Tên nhánh} thành \q{Dưới 50 triệu, không dưới vốn, trong mức khách}.
+\item Sửa \oo{Tên nhánh} thành \q{Dưới 50 triệu, không dưới vốn, trong mức khách}. Các điều kiện còn lại giữ
+nguyên, trong đó \oo{Giá vốn thiếu tiền giấy} là Không.
 \item Bấm bước duyệt ở nhánh \oo{Còn lại}. Ở \oo{Người duyệt}, chọn \oo{Người giữ vai trò} rồi chọn
 \q{Giám đốc (Ban giám đốc)}. Sửa \oo{Tên bước} thành \q{Giám đốc duyệt}.
 \item Bấm \oo{Lưu luồng}.
@@ -1330,8 +1331,8 @@ bật thì chỉ thấy giá vốn tổng. Có \oo{Thao tác} thì ô này tự 
 
 \oo{Báo giá in ấn}: \oo{Thao tác} gồm tạo, sửa, gửi khách, ghi kết quả, huỷ, tải PDF. Dòng này không có ô
 duyệt: ai duyệt báo giá xem chương \ref{quy-trinh-duyet}. Luồng
-mặc định bắt duyệt báo giá từ 1 tỷ trở lên (trước VAT), bán dưới giá vốn, hoặc chiết khấu, biên lợi nhuận ngoài rào
-của khách. \oo{Tạo đơn hàng} là ô chung với \oo{Thao tác} của dòng
+mặc định bắt duyệt báo giá từ 1 tỷ trở lên (trước VAT), bán dưới giá vốn, chiết khấu, biên lợi nhuận ngoài rào
+của khách, hoặc giá vốn chưa có tiền giấy. \oo{Tạo đơn hàng} là ô chung với \oo{Thao tác} của dòng
 Đơn hàng sản xuất: bật một chỗ thì chỗ kia bật theo.
 
 \rong[0.7\linewidth]{73-quyen-don-ban.png}
