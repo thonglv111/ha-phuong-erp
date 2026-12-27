@@ -715,11 +715,12 @@
 .kt-hang-loc.kt-ncn-loc { margin-bottom: 10px; }
 /* Ô cần xuống dòng thay vì "…": khoản dịch vụ ở bảng đợt, Chứng từ và Diễn giải ở sao kê phải trả. */
 .lds-bang .lds-g tbody td.kt-xuong, .lds-g.kt-sk-tra tbody td:not(.n) { white-space: normal; height: auto; overflow-wrap: anywhere; }
-.lds-g.kt-sk-tra tbody td .kt-lk { text-align: left; }
+.lds-g.kt-sk-tra tbody td .kt-lk { text-align: left; white-space: nowrap; }
 /* Dòng Cộng của Hóa đơn bán: nhãn xuống dòng, không đè lên số khi cột phía trước hẹp. */
 .lds-g tbody tr.lds-cong td.lead.kt-xuong { white-space: normal; height: auto; }
 .lds-g tbody tr.lds-cong td.lead.kt-xuong .lds-dinh-trai { flex-wrap: wrap; max-width: 100%; row-gap: 0; }
-.lds-g.kt-sk-tra th, .lds-g.kt-sk-tra tbody td { padding-left: 6px; padding-right: 6px; }
+/* `thead th` kèm `.lds-bang`: thắng luật đệm tiêu đề của lưới chung, kẻo tiêu đề lệch 4px so với chữ ô. */
+.lds-bang .lds-g.kt-sk-tra thead th, .lds-g.kt-sk-tra tbody td { padding-left: 6px; padding-right: 6px; }
 /* Ô chọn người liên hệ trong ngăn công nợ khách (In Hà Phương). */
 .kt-hang-loc.kt-ncn-lh { margin-bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .kt-ncn-lh__nhan { color: var(--ash); font-size: 12.5px; }
