@@ -63,7 +63,7 @@ class BaoGia(LoaiDuyet):
         TruongDuyet("chiet_khau", "Chiết khấu (%)", "decimal"),
         TruongDuyet("duoi_von", "Bán dưới giá vốn", "boolean"),
         TruongDuyet("ngoai_muc", "Ngoài mức cho phép của khách", "boolean"),
-        TruongDuyet("thieu_giay", "Thiếu giấy", "boolean"),
+        TruongDuyet("thieu_giay", "Giá vốn thiếu tiền giấy", "boolean"),
         TruongDuyet("dac_thu", "Báo giá đặc thù", "boolean"),
         TruongDuyet("khach", "Khách hàng", "string", danh_muc=_khach),
         TruongDuyet("loai_don", "Loại báo giá", "string",

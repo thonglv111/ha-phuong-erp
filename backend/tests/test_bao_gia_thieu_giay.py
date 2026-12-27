@@ -4,6 +4,7 @@ Luật "có giấy" là của engine tính giá (giấy cấp sản phẩm phả
 """
 from __future__ import annotations
 
+import copy
 from datetime import date, timedelta
 
 import pytest
@@ -76,7 +77,7 @@ def _bo_giay(phieu_id: int) -> None:
 def test_thieu_giay_neu_dung_ten_san_pham_va_bat_duyet(client):
     h = _h(_token(client))
     q = _lap(client, h, _phieu({"ten": "Hộp A", "giay_id": _giay("G1")}, {"ten": "Hộp B"}, {"ten": "Hộp C"}))
-    assert _ly_do(q) == ["Chưa chọn giấy, giá vốn chưa có tiền giấy: Hộp B, Hộp C"]
+    assert _ly_do(q) == ["Giá vốn chưa có tiền giấy: Hộp B, Hộp C"]
     assert q["exception_required"] is True and q["exception_status"] == "pending"
     assert _chuyen(client, h, q, "sent").status_code == 422
     assert _gia_tri(q)["thieu_giay"] is True and _gia_tri(q)["dac_thu"] is True
@@ -103,7 +104,7 @@ def test_theo_dung_luat_giay_cua_engine(client, don_gia, cong_thuc, thieu):
 def test_chi_co_giay_song_van_la_thieu_giay(client):
     h = _h(_token(client))
     q = _lap(client, h, _phieu({"ten": "Thùng", "song_id": _giay("S1")}))
-    assert _ly_do(q) == ["Chưa chọn giấy, giá vốn chưa có tiền giấy: Thùng"]
+    assert _ly_do(q) == ["Giá vốn chưa có tiền giấy: Thùng"]
 
 
 def _than(giay_id: int | None) -> dict:
@@ -193,7 +194,7 @@ def test_phien_ban_moi_chep_tu_ban_cu_giu_co(client):
     r = client.post(f"/api/quotations/{q['id']}/requote", headers=h, json={"change_reason": "giá mới"})
     assert r.status_code == 201, r.text
     d = _doc(client, h, q)
-    assert d["status"] == "draft" and _ly_do(d) == ["Chưa chọn giấy, giá vốn chưa có tiền giấy: Hộp A"]
+    assert d["status"] == "draft" and _ly_do(d) == ["Giá vốn chưa có tiền giấy: Hộp A"]
 
 
 def test_migration_dien_co_cho_nhap_va_cho_duyet_con_khop(client):
@@ -286,3 +287,121 @@ def test_ha_phuong_thieu_giay_thi_phai_duyet(client, che_do_ha_phuong, co_giay, 
 
 def test_truong_thieu_giay_khai_cho_quy_trinh_duyet():
     assert [(t.ten, t.kieu) for t in BaoGia.truong if t.ten == KHOA] == [(KHOA, "boolean")]
+
+
+# --- Cờ theo TIỀN: chọn giấy rồi mà tiền giấy vẫn ra 0đ cũng là thiếu ---
+KHO_DU = {"kho_nguyen_dai": 790, "kho_nguyen_rong": 1090}
+CT_CAN = "dinh_luong * dai_nguyen * rong_nguyen * to_nguyen * don_gia_giay"
+
+
+def _giay_day_du(**khai) -> int:
+    with SessionLocal() as db:
+        g = GiayNguyen(ma=f"T{db.query(GiayNguyen).count()}", ten="Giấy 79x109", kho_dai=1090, kho_rong=790, **khai)
+        db.add(g)
+        db.commit()
+        return g.id
+
+
+def _phieu_kho(client, h, giay_id: int, **kho) -> dict:
+    with SessionLocal() as db:
+        kh = khach_mac_dinh(db)
+        db.commit()
+    tp = {"ten": "Hộp A", "so_luong": 1000, "dai_thanh_pham": 20, "rong_thanh_pham": 10, "giay_id": giay_id,
+          "phi_giao_hang": 500000} | kho
+    r = client.post("/api/phieu-tinh-gia", headers=h,
+                    json={"customer_id": kh, "ten_san_pham": "SP", "so_luong": 1000, "thanh_phans": [tp]})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+@pytest.mark.parametrize("khai, kho, cau", [
+    (dict(don_gia=20000, don_vi_gia="kg", gsm=150), {}, "chưa nhập Dài nguyên, Rộng nguyên, tiền giấy ra 0đ"),
+    (dict(don_gia=20000, don_vi_gia="kg", gsm=150, cong_thuc_gia=CT_CAN), {},
+     "chưa nhập Dài nguyên, Rộng nguyên, tiền giấy ra 0đ"),
+    (dict(don_gia=20000, don_vi_gia="kg"), KHO_DU, "chưa khai định lượng"),
+    (dict(don_gia=1000, cong_thuc_gia="don_gia_giay * so_luong / cao_tp"), KHO_DU, "lỗi công thức giấy"),
+    (dict(don_gia=0, cong_thuc_gia="don_gia_giay * to_nguyen"), KHO_DU, "giấy chưa khai đơn giá"),
+    (dict(don_gia=0), KHO_DU, "giấy chưa khai đơn giá"),
+    (dict(don_gia=1000, cong_thuc_gia="to_nguyen * 0"), KHO_DU, "tiền giấy tính ra 0đ"),
+])
+def test_chon_giay_ma_tien_giay_ra_0_thi_van_thieu_va_phieu_noi_ro_mot_cau(client, khai, kho, cau):
+    h = _h(_token(client))
+    p = _phieu_kho(client, h, _giay_day_du(**khai), **kho)
+    canh_bao = [w for w in p["result"]["warnings"] if "giấy" in w]
+    assert len(canh_bao) == 1 and cau in canh_bao[0], canh_bao
+    assert p["result"]["meta"]["components"][0]["co_giay"] is False
+    q = _lap(client, h, p["id"])
+    assert _ly_do(q) == ["Giá vốn chưa có tiền giấy: Hộp A"] and q["exception_required"] is True
+
+
+def test_nhap_kho_nguyen_xong_thi_het_nhac(client):
+    h = _h(_token(client))
+    gid = _giay_day_du(don_gia=20000, don_vi_gia="kg", gsm=150)
+    p = _phieu_kho(client, h, gid)
+    q = _lap(client, h, p["id"])
+    assert _ly_do(q)
+    tp = p["thanh_phans"][0]
+    than = {"customer_id": p["customer_id"], "ten_san_pham": "SP", "so_luong": 1000,
+            "thanh_phans": [{"id": tp["id"], "ten": "Hộp A", "so_luong": 1000, "dai_thanh_pham": 20,
+                             "rong_thanh_pham": 10, "giay_id": gid, "phi_giao_hang": 500000} | KHO_DU]}
+    r = client.put(f"/api/phieu-tinh-gia/{p['id']}", headers=h, json=than)
+    assert r.status_code == 200, r.text
+    d = _doc(client, h, q)
+    assert _ly_do(d) == [] and d["exception_required"] is False
+
+
+def _bo_khoa_co_giay(phieu_id: int) -> None:
+    """Phiếu tính từ trước: ảnh chụp kết quả chưa có `co_giay`."""
+    with SessionLocal() as db:
+        p = db.get(PhieuTinhGia, phieu_id)
+        kq = copy.deepcopy(p.result_json)
+        for c in kq["meta"]["components"]:
+            c.pop("co_giay")
+        for g in kq["groups"]:          # và dòng trước 03/10 chưa có `san_pham`
+            for r in g["rows"]:
+                r.pop("san_pham", None)
+        p.result_json = kq
+        db.commit()
+
+
+@pytest.mark.parametrize("kho, thieu", [({}, True), (KHO_DU, False)])
+def test_phieu_cu_khong_co_co_giay_thi_suy_tu_dong_tien_giay_da_luu(client, kho, thieu):
+    h = _h(_token(client))
+    gid = _giay_day_du(don_gia=20000, don_vi_gia="kg", gsm=150)
+    p = _phieu_kho(client, h, gid, **kho)
+    _bo_khoa_co_giay(p["id"])
+    with SessionLocal() as db:  # danh mục đổi sau khi tính: số đã lưu mới là số đúng
+        db.get(GiayNguyen, gid).gsm = None if not thieu else 150
+        db.commit()
+    assert bool(_ly_do(_lap(client, h, p["id"]))) is thieu
+
+
+@pytest.mark.parametrize("kho, thieu", [({}, True), (KHO_DU, False)])
+def test_phieu_chua_co_ket_qua_luu_thi_tinh_thu_tu_kho_va_gia(client, kho, thieu):
+    h = _h(_token(client))
+    gid = _giay_day_du(don_gia=20000, don_vi_gia="kg", gsm=150)
+    q = _lap(client, h, _phieu({"ten": "Hộp A", "giay_id": gid} | kho))
+    assert bool(_ly_do(q)) is thieu
+
+
+def test_migration_0551_dien_co_theo_tien_cho_bao_gia_con_nhap(client):
+    from app.db_migrations import MIGRATIONS
+    from app.models.quotation import QuoteItem, QuoteVersion
+
+    h = _h(_token(client))
+    gid = _giay_day_du(don_gia=20000, don_vi_gia="kg", gsm=150)
+    bg = {}
+    for ten, kho in (("thieu", {}), ("du", KHO_DU), ("gui", {})):
+        bg[ten] = _lap(client, h, _phieu_kho(client, h, gid, **kho)["id"])
+    with SessionLocal() as db:
+        db.get(Quote, bg["gui"]["id"]).status = "sent"
+        db.query(QuoteItem).update({QuoteItem.thieu_giay: False})
+        db.commit()
+    chay = dict(MIGRATIONS)["0551_bao_gia_co_thieu_giay_theo_tien"]
+    for _ in range(2):
+        with SessionLocal() as db:
+            chay(db)
+    with SessionLocal() as db:
+        co = {ten: db.get(QuoteVersion, db.get(Quote, q["id"]).current_version_id).items[0].thieu_giay
+              for ten, q in bg.items()}
+    assert co == {"thieu": True, "du": False, "gui": False}

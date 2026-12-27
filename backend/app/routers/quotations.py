@@ -406,7 +406,7 @@ def _detail(
 
 def _gate_fields(svc: QuotationService, q: Quote, xem_von: bool = True) -> dict:
     """Khối 'báo giá đặc thù' cho detail. `markup_pct` (% trên GIÁ VỐN) và nhãn lý do (có thể nêu số lãi)
-    đi cùng giá vốn: người không được xem vốn thì không nhận. Riêng "chưa chọn giấy" không nói số tiền nào nên vẫn
+    đi cùng giá vốn: người không được xem vốn thì không nhận. Riêng "chưa có tiền giấy" không nói số tiền nào nên vẫn
     hiện: người lập cần biết vì sao phải trình duyệt."""
     ra = svc.quote_gate(q)
     if xem_von:

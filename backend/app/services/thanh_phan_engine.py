@@ -1023,8 +1023,8 @@ def _chia_duoc(dan: str) -> bool:
 
 
 def co_tien_giay(don_gia, cong_thuc: str | None) -> bool:
-    """Sản phẩm có tiền giấy trong giá vốn hay không: giấy cấp SẢN PHẨM phải ra đơn giá hoặc công thức.
-    Sóng và dòng vật tư của bước không tính là giấy. Cổng duyệt báo giá hỏi lại đúng hàm này."""
+    """Giấy cấp SẢN PHẨM có đủ để engine lập dòng tiền giấy không (đơn giá hoặc công thức). Sóng và
+    vật tư của bước không tính là giấy. Dòng lập rồi vẫn có thể ra 0đ: xem `co_giay` ở `_compute_one`."""
     return _f(don_gia) > 0 or bool((cong_thuc or "").strip())
 
 
@@ -1044,6 +1044,7 @@ def _step_cost_safe(cd: dict, ctx: dict, warnings: list[str], ten: str) -> tuple
 # Công thức tiền giấy / sóng có dùng biến định lượng không — định lượng không bắt buộc (mg 0475) nên
 # thiếu mà công thức cần thì báo ở cảnh báo của phiếu, không lặng lẽ ra 0đ.
 _CAN_DINH_LUONG = re.compile(r"\bdinh_luong\b")
+_CAN_KHO_NGUYEN = re.compile(r"\b(dai_nguyen|rong_nguyen)\b")
 
 
 def _dong_song(song: dict, *, chain: list[dict], buoc: dict, to_sau_in: float, ten_tp: str, sl: int,
@@ -1384,7 +1385,10 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
     # engine KHÔNG đọc nữa — mọi thành phần đều tính tiền giấy theo công thức.
     giay_cap_sp = co_tien_giay(tp.get("don_gia_giay"), tp.get("cong_thuc_gia"))
     if not giay_cap_sp:
-        warnings.append(f"Thành phần '{name}': chưa chọn giấy — chưa tính tiền giấy.")
+        if tp.get("giay_ten"):   # đã chọn giấy mà danh mục chưa có đơn giá lẫn công thức
+            warnings.append(f"Thành phần '{name}': giấy chưa khai đơn giá, tiền giấy ra 0đ.")
+        else:
+            warnings.append(f"Thành phần '{name}': chưa chọn giấy — chưa tính tiền giấy.")
     don_gia_giay = _f(tp.get("don_gia_giay"))
     don_vi = tp.get("don_gia_don_vi", "to")
     giay_ten = tp.get("giay_ten") or tp.get("kho_nguyen") or "Giấy"
@@ -1396,7 +1400,8 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
         else:                          # to | ram | cai → tính theo tờ
             formula = "don_gia_giay * to_nguyen"
 
-    if giay_cap_sp and _CAN_DINH_LUONG.search(formula) and not _f(tp.get("gsm")):
+    thieu_dinh_luong = bool(_CAN_DINH_LUONG.search(formula)) and not _f(tp.get("gsm"))
+    if giay_cap_sp and thieu_dinh_luong:
         warnings.append(f"Thành phần '{name}': giấy chưa khai định lượng — phần tiền tính theo định lượng ra 0đ.")
     eval_ctx = dict(ctx_vars)
     # Hệ số quy về giá MỘT tờ (hoặc một kg với giấy bán theo cân) do tầng service tra bằng cặp
@@ -1406,11 +1411,27 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
     eval_ctx["don_gia_giay"] = (don_gia_giay * float(he_so) if he_so is not None
                                 else _don_gia_co_so(don_gia_giay, don_vi))
 
+    loi_cong_thuc = False
     try:
         gia_giay = safe_eval(formula, eval_ctx)
     except Exception as e:
         warnings.append(f"Thành phần '{name}': lỗi công thức giấy ({e}) — tính 0đ.")
-        gia_giay = 0.0
+        gia_giay, loi_cong_thuc = 0.0, True
+
+    # Có tiền giấy là TIỀN ra lớn hơn 0, không phải "đã chọn giấy": cổng duyệt báo giá đọc cờ này.
+    co_giay = giay_cap_sp and _r(gia_giay) > 0
+    # Chọn giấy rồi mà ra 0đ thì nói đúng một câu về nguyên nhân (lỗi công thức và thiếu định lượng đã nói ở trên).
+    if giay_cap_sp and not co_giay and not loi_cong_thuc:
+        if _CAN_KHO_NGUYEN.search(formula) and (kho_ng_d <= 0 or kho_ng_r <= 0):
+            ly_do = "chưa nhập Dài nguyên, Rộng nguyên, tiền giấy ra 0đ"
+        elif thieu_dinh_luong:
+            ly_do = None
+        elif don_gia_giay <= 0:
+            ly_do = "giấy chưa khai đơn giá, tiền giấy ra 0đ"
+        else:
+            ly_do = "tiền giấy tính ra 0đ, xem lại công thức của giấy trong danh mục"
+        if ly_do:
+            warnings.append(f"Thành phần '{name}': {ly_do}.")
 
     rows["nvl"].extend([] if not giay_cap_sp else [{
         # Nhóm `nvl` trộn GIẤY với vật tư (mực/màng/keo) trong cùng một danh sách. Panel số tờ của
@@ -1738,7 +1759,7 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
         "chi_phi_khac_dong": chi_phi_khac_dong,
         "chi_phi_khac": _r(sum(_f(d["thanh_tien"]) for d in chi_phi_khac_dong)),
         "total": _r(total),
-        "co_giay": giay_cap_sp,
+        "co_giay": co_giay,
         "meta": {
             "so_luong": sl, "gia_von_don": _r(total / sl) if sl > 0 else 0.0,
             "con": con, "con_auto": bool(con_auto), "so_manh_xa": xa,
