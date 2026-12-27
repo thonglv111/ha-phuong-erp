@@ -32,7 +32,8 @@ type Xep = "don" | "han";
  *  cột trái ở màn 1440. */
 function cacCot(coChon: boolean, xep: Xep, coHoan: boolean, tien: number[][]): { rong: (number | null)[]; toiThieu: number } {
   // Xếp theo hạn: ô Đợt mang cả mã đơn ("DMH-261007-VBF4 đợt 1" đo 189px).
-  const dot = xep === "don" ? 58 : 194;
+  // Đơn mua: 170 để diễn giải khoản dịch vụ không bị bẻ vụn.
+  const dot = xep === "don" ? 170 : 194;
   // Cột "NCC hoàn" chỉ khi có khoản hoàn (#73). Cột tiền nới theo số rộng nhất trong mọi dòng đợt, dòng đơn
   // và dòng Cộng.
   const [gt, coc, tra, hoan, no] = tien;

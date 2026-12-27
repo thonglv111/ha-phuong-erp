@@ -168,7 +168,7 @@ export function BangHoaDonBan({
             {/* Dòng Cộng: Σ tổng thanh toán của MỌI chứng từ còn hiệu lực khớp bộ lọc (máy chủ cộng). */}
             {rows.length > 0 && tongTien != null && soHieuLuc != null && soHieuLuc > 0 && (
               <tr className="lds-cong lds-nhom">
-                <td className="lead" colSpan={viTriTien > 0 ? viTriTien : cot.length}>
+                <td className="lead kt-xuong" colSpan={viTriTien > 0 ? viTriTien : cot.length}>
                   <span className="lds-dinh-trai">
                     {`Cộng ${soVN(soHieuLuc)} chứng từ còn hiệu lực`}
                     {viTriTien < 0 ? <span>{soVN(tongTien)}</span> : null}
