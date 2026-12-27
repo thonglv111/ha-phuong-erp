@@ -561,7 +561,7 @@ export function LenhSxNgan({
         tt ? (
           <span className="lsn-phu">
             {tt.order_no &&
-              (tt.order_id != null && onMoDon ? (
+              (tt.order_id != null && onMoDon && can("don_hang_ban", "read") ? (
                 <button type="button" className="lds-lk" onClick={() => onMoDon(tt.order_id as number)}>
                   Đơn {tt.order_no}
                 </button>
