@@ -2222,7 +2222,7 @@ export function PhieuTinhGiaDetailView({ id, khachMoi, onBack, onMoPhieu, naviga
                           // gọn KHÔNG trả các field đó, nên cảnh báo sẽ đỏ oan mọi dòng.
                           const thieu = xemRuotGia
                             ? lyDoThieu(c, meta?.co_giay, result?.warnings ?? [])
-                            : null;
+                            : [];
                           return (
                             <tr
                               key={c.uid}
@@ -2245,12 +2245,13 @@ export function PhieuTinhGiaDetailView({ id, khachMoi, onBack, onMoPhieu, naviga
                               <td className="mono">{i + 1}</td>
                               <td>
                                 <span className="pname">{c.ten || "(chưa đặt tên)"}</span>
-                                {thieu && (
-                                  <span
-                                    className="tg-warn-chip"
-                                    title={thieu}
-                                  >
-                                    <WarnIcon /> thiếu khổ/giấy
+                                {thieu.length > 0 && (
+                                  <span className="tg-thieu">
+                                    {thieu.map((ly) => (
+                                      <span key={ly} className="tg-warn-chip">
+                                        <WarnIcon /> {ly}
+                                      </span>
+                                    ))}
                                   </span>
                                 )}
                               </td>
