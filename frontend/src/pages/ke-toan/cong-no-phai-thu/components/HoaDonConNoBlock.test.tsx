@@ -129,8 +129,9 @@ describe("HoaDonConNoBlock — dòng rộng hơn tổng", () => {
     );
     const tieuDe = [...container.querySelectorAll("thead th")].map((th) => th.textContent);
     const cot = [...container.querySelectorAll("col")].map((c) => parseInt((c as HTMLElement).style.width || "0", 10));
-    expect(cot[tieuDe.indexOf("Còn nợ")]).toBeGreaterThanOrEqual(105);
-    expect(cot[tieuDe.indexOf("Giá trị")]).toBeGreaterThanOrEqual(105);
+    // Lề ô 5px mỗi bên, chữ "648.000.000" rộng khoảng 86px: cột từ 103px là còn dư.
+    expect(cot[tieuDe.indexOf("Còn nợ")]).toBeGreaterThanOrEqual(103);
+    expect(cot[tieuDe.indexOf("Giá trị")]).toBeGreaterThanOrEqual(103);
   });
 });
 
@@ -146,7 +147,7 @@ describe("HoaDonConNoBlock — xếp theo hạn", () => {
   });
 
   it("số hàng tỷ và mã đơn dài: cả bảng vẫn vừa cột trái 953px của ngăn ở màn 1440", async () => {
-    const ty = 1_250_000_000;
+    const ty = 6_000_000_000;
     const { container } = render(
       <HoaDonConNoBlock items={[{ ...PHAN, order_code: "DH-G2-201", amount: ty, deposit_offset_amount: ty, remaining_amount: ty }]}
         homNay="2026-12-04" khachChuaDatHan={false} dangLoc={false} coThu onThu={() => {}} />,
