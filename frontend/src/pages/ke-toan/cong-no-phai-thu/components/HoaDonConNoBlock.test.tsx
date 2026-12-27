@@ -72,3 +72,19 @@ describe("HoaDonConNoBlock — khoá theo phần", () => {
     expect(screen.getByRole("table")).not.toHaveTextContent("01/12/2026");
   });
 });
+
+describe("HoaDonConNoBlock — ô tiền đủ chỗ", () => {
+  it("cột Trừ cọc và Đã thu chứa được chục triệu mà bảng vẫn vừa ngăn", () => {
+    const { container } = render(
+      <HoaDonConNoBlock items={[PHAN]} homNay="2026-12-04" khachChuaDatHan={false} dangLoc={false}
+        coThu onThu={() => {}} />,
+    );
+    const tieuDe = [...container.querySelectorAll("thead th")].map((th) => th.textContent);
+    const rong = [...container.querySelectorAll("col")].map((c) => parseInt((c as HTMLElement).style.width || "0", 10));
+    // "10.800.000" rộng 74px, ô đệm 8px hai bên.
+    expect(rong[tieuDe.indexOf("Trừ cọc")]).toBeGreaterThanOrEqual(90);
+    expect(rong[tieuDe.indexOf("Đã thu")]).toBeGreaterThanOrEqual(90);
+    // Khung ngăn 820px: vượt là cột Thu bị đẩy ra ngoài.
+    expect(parseInt(container.querySelector("table")!.style.minWidth, 10)).toBeLessThanOrEqual(820);
+  });
+});

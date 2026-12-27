@@ -100,8 +100,9 @@ export function HoaDonConNoBlock({
   // Siết 17/10 cho vừa khung 820px (đo chữ thật trên ngăn): bảng này đệm ô 8px (`.kt-ncn-conno`); Hạn thu chỉ
   // còn ngày ("28/08/2026" 81 ⇒ 98, nới 102 cho "chưa đặt hạn" 84 + viền); tiêu đề "Số hoá đơn" 67 ⇒ 84; Ký hiệu
   // ("1C26TSV") 58 ⇒ 76; tiền giữ đúng sức chứa cũ (Giá trị / Đã thu / Còn nợ ~82px chữ, Trừ cọc ~74px). Tổng 808px.
+  // 27/12: cọc 10.800.000 (74px) bị cắt ở cột 82. Trừ cọc / Đã thu 90 (đủ 99.999.999), bớt ở Số hoá đơn và Ngày ⇒ 819px.
   const theoHan = xep === "han";
-  const rong: (number | null)[] = [null, 90, ...(theoHan ? [96] : []), 94, 96, 96, 82, 82, 96, ...(coThu ? [60] : [])];
+  const rong: (number | null)[] = [null, 87, ...(theoHan ? [96] : []), 92, 96, 96, 90, 90, 96, ...(coThu ? [60] : [])];
   // Ô nhãn của dòng nhóm / dòng Cộng trải hết các cột trước Giá trị: Mã, Số, [Đơn bán], Ngày, Hạn thu.
   const cotDau = theoHan ? 5 : 4;
   const toiThieu = rong.reduce<number>((t, w) => t + (w ?? CO_GIAN), 0);
