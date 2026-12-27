@@ -22403,3 +22403,47 @@ def _migrate_bao_gia_co_thieu_giay(db: Session) -> None:
 
 
 MIGRATIONS.append(("0550_bao_gia_co_thieu_giay", _migrate_bao_gia_co_thieu_giay))
+
+
+def _migrate_bao_gia_thieu_giay_theo_tien(db: Session) -> None:
+    """0551 (27/12/2026) — cờ `quote_items.thieu_giay` tính theo TIỀN: chọn giấy mà tiền giấy bằng 0 cũng thiếu.
+
+    Chỉ BẬT thêm cờ cho báo giá in ấn đang Nháp, và đang Chờ duyệt khi giá vốn dòng còn khớp phiếu (như
+    0550). Đọc dòng tiền giấy trong ảnh chụp kết quả của phiếu; phiếu không có ảnh chụp thì để nguyên.
+    Idempotent."""
+    import json
+
+    from .services.tinh_gia_service import co_tien_giay_tung_sp
+
+    kiem = inspect(db.get_bind())
+    if not {"quote_items", "quotes", "phieu_thanh_phan", "phieu_tinh_gia"} <= set(kiem.get_table_names()):
+        return
+    if "thieu_giay" not in {c["name"] for c in kiem.get_columns("quote_items")}:
+        return
+    dong = db.execute(text(
+        "SELECT i.id, q.status, i.total_cost_snapshot, tp.gia_von_tp, tp.id, tp.phieu_id"
+        " FROM quote_items i"
+        " JOIN quotes q ON q.current_version_id = i.quote_version_id"
+        " JOIN phieu_thanh_phan tp ON tp.id = i.phieu_thanh_phan_id"
+        " WHERE COALESCE(q.loai, 'in_an') <> 'thuong_mai' AND q.status IN ('draft', 'pending_approval')"
+        " AND NOT i.thieu_giay")).all()
+    theo_phieu: dict[int, dict[int, bool]] = {}
+    thieu = []
+    for item_id, trang_thai, von, von_phieu, tp_id, phieu_id in dong:
+        if trang_thai != "draft" and abs(float(von or 0) - float(von_phieu or 0)) > 0.5:
+            continue
+        if phieu_id not in theo_phieu:
+            tho = db.execute(text("SELECT result_json FROM phieu_tinh_gia WHERE id = :id"), {"id": phieu_id}).scalar()
+            kq = (json.loads(tho) if isinstance(tho, str) else tho) or {}
+            tps = db.execute(text(
+                "SELECT id FROM phieu_thanh_phan WHERE phieu_id = :id ORDER BY COALESCE(thu_tu, 0), id"),
+                {"id": phieu_id}).scalars().all()
+            theo_phieu[phieu_id] = {t: not co for t, co in zip(tps, co_tien_giay_tung_sp(kq))}
+        if theo_phieu[phieu_id].get(tp_id):
+            thieu.append({"id": item_id})
+    if thieu:
+        db.execute(text("UPDATE quote_items SET thieu_giay = TRUE WHERE id = :id"), thieu)
+    db.commit()
+
+
+MIGRATIONS.append(("0551_bao_gia_co_thieu_giay_theo_tien", _migrate_bao_gia_thieu_giay_theo_tien))

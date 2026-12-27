@@ -11,6 +11,7 @@ import BuocVatTu, {
   chipsCua, khoaVatTu, soOChipTrong, type BuocVatTuDong, type DinhMuc,
 } from "./BuocVatTu";
 import { OGiaySong } from "./OGiaySong";
+import { lyDoThieu } from "./phieu-tinh-gia-thieu";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   api,
@@ -833,9 +834,6 @@ export function fromComponent(c: ThanhPhanOut): EditableComponent {
     tai_ban: c.tai_ban_thanh_pham ?? null,
   };
 }
-
-/** Sản phẩm đã có giấy chưa — giấy chọn ở sản phẩm (mục Giấy nguyên). */
-const coGiay = (c: EditableComponent): boolean => c.giay_id != null;
 
 export function toThanhPhanIn(c: EditableComponent): ThanhPhanIn {
   return {
@@ -2222,9 +2220,9 @@ export function PhieuTinhGiaDetailView({ id, khachMoi, onBack, onMoPhieu, naviga
                           const sl = c.so_luong > 0 ? c.so_luong : phieuSL;
                           // Không có ruột giá thì cũng không có giấy/khổ để mà thiếu — bản rút
                           // gọn KHÔNG trả các field đó, nên cảnh báo sẽ đỏ oan mọi dòng.
-                          const thieu =
-                            xemRuotGia &&
-                            (!coGiay(c) || c.dai_thanh_pham <= 0 || c.rong_thanh_pham <= 0);
+                          const thieu = xemRuotGia
+                            ? lyDoThieu(c, meta?.co_giay, result?.warnings ?? [])
+                            : null;
                           return (
                             <tr
                               key={c.uid}
@@ -2250,7 +2248,7 @@ export function PhieuTinhGiaDetailView({ id, khachMoi, onBack, onMoPhieu, naviga
                                 {thieu && (
                                   <span
                                     className="tg-warn-chip"
-                                    title="Chưa đủ khổ thành phẩm hoặc chưa chọn giấy — số con/giá vốn chưa chính xác."
+                                    title={thieu}
                                   >
                                     <WarnIcon /> thiếu khổ/giấy
                                   </span>

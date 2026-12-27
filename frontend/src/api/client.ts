@@ -4553,6 +4553,7 @@ export interface TinhGiaComponentMeta {
   idx: number;
   name: string;
   gia_von_tp: number;
+  co_giay?: boolean; // false = tiền giấy của sản phẩm ra 0đ (ảnh chụp cũ không có khoá này)
   so_luong: number; // SL dùng cho sản phẩm này (0 = lấy SL mặc định phiếu)
   gia_von_don: number; // giá vốn / SL của sản phẩm này (đơn giá riêng)
   con: number; // ④ con/tờ engine chốt

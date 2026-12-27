@@ -37,7 +37,7 @@ _LABELS = {
     EXC_DISCOUNT_OUT: "Chiết khấu ngoài mức cho phép của khách",
     EXC_MARKUP_OUT: "Biên lợi nhuận ngoài mức cho phép của khách",
     EXC_KE_OUT: "Kê ngoài mức cho phép của khách",
-    EXC_THIEU_GIAY: "Chưa chọn giấy, giá vốn chưa có tiền giấy",
+    EXC_THIEU_GIAY: "Giá vốn chưa có tiền giấy",
 }
 
 
