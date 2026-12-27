@@ -237,7 +237,7 @@ def test_so_do_dung_ra_hop_le_voi_man_quy_trinh(client, admin, monkeypatch, ban)
 
 @pytest.mark.parametrize("ban,ten", [
     ("sao_viet_nhat", []),
-    ("ha_phuong", ["Đơn thương mại", "Dưới 1.000.000.000, không dưới vốn, trong mức khách", "Còn lại"]),
+    ("ha_phuong", ["Đơn thương mại", "Dưới 1.000.000.000, không dưới vốn, trong mức khách, đủ giấy", "Còn lại"]),
 ])
 def test_ten_nhanh_bao_gia_noi_dieu_kien(client, admin, monkeypatch, ban, ten):
     _to_chuc()

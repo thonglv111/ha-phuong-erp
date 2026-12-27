@@ -2206,7 +2206,7 @@ select.input {
 .bgv .duyet-khoi { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; padding: 12px 14px; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r-2); font-size: 13px; color: var(--ink); }
 .bgv .duyet-khoi__dong { line-height: 1.5; }
 .bgv .duyet-khoi__chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.bgv .duyet-chip { display: inline-block; font-size: 12px; font-weight: 400; padding: 2px 8px; border-radius: 6px; }
+.bgv .duyet-chip { display: inline-block; font-size: 12px; font-weight: 400; padding: 2px 8px; border-radius: 6px; max-width: 100%; line-height: 1.5; overflow-wrap: anywhere; }
 .bgv .duyet-chip--vang { background: var(--tt-vang-bg); color: var(--tt-vang-fg); }
 .bgv .duyet-chip--xam { background: var(--tt-xam-bg); color: var(--tt-xam-fg); }
 .bgv .duyet-khoi__nhap { display: flex; flex-direction: column; gap: 8px; }

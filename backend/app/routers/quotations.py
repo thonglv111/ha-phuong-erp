@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from ..cong_dong_thoi import chay_ngoai_cong
 from ..doi_tuong_nhan import nap_quyen_nhan
 from ..db import SessionLocal, get_db
+from ..models.order import EXC_THIEU_GIAY
 from ..models.role import SCOPE_ALL
 from ..deps import (
     da_dinh_duyet,
@@ -405,9 +406,12 @@ def _detail(
 
 def _gate_fields(svc: QuotationService, q: Quote, xem_von: bool = True) -> dict:
     """Khối 'báo giá đặc thù' cho detail. `markup_pct` (% trên GIÁ VỐN) và nhãn lý do (có thể nêu số lãi)
-    đi cùng giá vốn: người không được xem vốn thì không nhận."""
+    đi cùng giá vốn: người không được xem vốn thì không nhận. Riêng "chưa chọn giấy" không nói số tiền nào nên vẫn
+    hiện: người lập cần biết vì sao phải trình duyệt."""
     ra = svc.quote_gate(q)
-    return ra if xem_von else {**ra, "markup_pct": None, "exceptions": []}
+    if xem_von:
+        return ra
+    return {**ra, "markup_pct": None, "exceptions": [e for e in ra["exceptions"] if e["key"] == EXC_THIEU_GIAY]}
 
 
 # --- enums + Tính giá picker (SEAM-13) ----------------------------------------

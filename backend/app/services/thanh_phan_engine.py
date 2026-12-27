@@ -1022,6 +1022,12 @@ def _chia_duoc(dan: str) -> bool:
     return "đ/sp" not in dan and "thiếu" not in dan and "lỗi" not in dan
 
 
+def co_tien_giay(don_gia, cong_thuc: str | None) -> bool:
+    """Sản phẩm có tiền giấy trong giá vốn hay không: giấy cấp SẢN PHẨM phải ra đơn giá hoặc công thức.
+    Sóng và dòng vật tư của bước không tính là giấy. Cổng duyệt báo giá hỏi lại đúng hàm này."""
+    return _f(don_gia) > 0 or bool((cong_thuc or "").strip())
+
+
 def _step_cost_safe(cd: dict, ctx: dict, warnings: list[str], ten: str) -> tuple[float, str]:
     """Tiền 1 công đoạn theo compute_step_cost, KHÔNG crash. Ghi chú = diễn giải `số × đơn giá`."""
     try:
@@ -1376,7 +1382,7 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
     # tờ nguyên của cả chuỗi. Bước không mang giấy nữa (khâu chuẩn bị giấy do lệnh tự dựng).
     # GỠ 2026-08-09 (Đợt 4 · K): nhánh "khách cấp giấy → 0đ". Cột `nguon_giay` còn trong DB nhưng
     # engine KHÔNG đọc nữa — mọi thành phần đều tính tiền giấy theo công thức.
-    giay_cap_sp = _f(tp.get("don_gia_giay")) > 0 or bool((tp.get("cong_thuc_gia") or "").strip())
+    giay_cap_sp = co_tien_giay(tp.get("don_gia_giay"), tp.get("cong_thuc_gia"))
     if not giay_cap_sp:
         warnings.append(f"Thành phần '{name}': chưa chọn giấy — chưa tính tiền giấy.")
     don_gia_giay = _f(tp.get("don_gia_giay"))
@@ -1732,6 +1738,7 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
         "chi_phi_khac_dong": chi_phi_khac_dong,
         "chi_phi_khac": _r(sum(_f(d["thanh_tien"]) for d in chi_phi_khac_dong)),
         "total": _r(total),
+        "co_giay": giay_cap_sp,
         "meta": {
             "so_luong": sl, "gia_von_don": _r(total / sl) if sl > 0 else 0.0,
             "con": con, "con_auto": bool(con_auto), "so_manh_xa": xa,
@@ -1805,6 +1812,8 @@ def compute_phieu(*, so_luong: int, thanh_phans: list[dict], warnings: list[str]
             grouped[idx].extend(one["rows"][idx])
         components.append({
             "idx": i, "name": one["name"], "gia_von_tp": one["total"],
+            # Giá vốn trên có tiền giấy không: báo giá chụp cùng lúc với con số (`quote_items.thieu_giay`).
+            "co_giay": one["co_giay"],
             # ⚠️ Phí khuôn ĐÃ NẰM TRONG `gia_von_tp` — nó là một dòng tiền của nhóm Công đoạn
             # (xem `_compute_one`) nên `total` cộng rồi. Hai khoá dưới chỉ để BÀY RA "trong giá vốn
             # có bao nhiêu tiền dao"; cộng thêm lần nữa là tính hai lần, mà báo giá lấy thẳng

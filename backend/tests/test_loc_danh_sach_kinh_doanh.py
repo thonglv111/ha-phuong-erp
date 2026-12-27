@@ -13,6 +13,7 @@ from app.models.customer import Customer
 from app.models.order import Order, OrderLine
 from app.models.phieu_tinh_gia import PhieuThanhPhan, PhieuTinhGia
 from app.models.quotation import Quote, QuoteVersion
+from tests.khach_phieu_fixtures import giay_mau
 
 from .test_quotation_approval import _h, _make_high_value_quote, _seed_ptg, _token
 
@@ -267,7 +268,7 @@ def test_ptg_loc_ky_khach_gia_von_va_da_len_bao_gia(client):
                              tong_gia_von=gv, gia_von_don=0)
             db.add(p)
             db.flush()
-            db.add(PhieuThanhPhan(phieu_id=p.id, thu_tu=0, ten="SP", so_luong=1, loai_thanh_phan="to_roi"))
+            db.add(PhieuThanhPhan(giay_id=giay_mau(db), phieu_id=p.id, thu_tu=0, ten="SP", so_luong=1, loai_thanh_phan="to_roi"))
             if co_bg:
                 db.add(Quote(quote_number=f"BG-PL{i}", phieu_tinh_gia_id=p.id, status="draft"))
         db.commit()
