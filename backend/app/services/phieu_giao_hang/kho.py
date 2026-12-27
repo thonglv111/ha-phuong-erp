@@ -292,8 +292,10 @@ def bao_doi() -> None:
             quyen=hop(MAN_GIAO_HANG, MAN_BAN_HANG, ("phieu_giao_hang",)))
 
 
-def bao_sau_commit(db: Session, req, *, phieu_da_huy_truoc: bool = False) -> None:
-    """Đẩy realtime SAU commit. Chỉ báo, không ghi gì; hỏng thì ghi log."""
+def bao_sau_commit(db: Session, req, *, phieu_da_huy_truoc: bool = False) -> int | None:
+    """Báo SAU commit; hỏng thì ghi log. Trả id người đã có dòng Hộp thư về việc này, để yêu cầu kho
+    khỏi ghi thêm một dòng nữa cho chính người đó."""
+    da_ghi: int | None = None
     try:
         phieu = PhieuGiaoHangRepository(db).get(req.phieu_giao_hang_id)
         if phieu is None:
@@ -301,21 +303,24 @@ def bao_sau_commit(db: Session, req, *, phieu_da_huy_truoc: bool = False) -> Non
         if req.trang_thai == REQ_CANCELLED and not phieu_da_huy_truoc:
             ly_do = f" Lý do: {req.ly_do_huy}" if req.ly_do_huy else ""
             if req.loai == "NHAP":
-                nguoi, tin = req.nguoi_tao_id, f"Kho không nhận hàng trả của phiếu {phieu.ma}.{ly_do}"
+                nguoi, viec = req.nguoi_tao_id, f"Kho không nhận hàng trả của phiếu {phieu.ma}"
             elif phieu.trang_thai == PGH_DA_HUY:
                 nguoi = phieu.nguoi_lap_id
-                tin = f"Kho đã hủy đề nghị xuất {req.ma}, phiếu giao hàng {phieu.ma} đã hủy.{ly_do}"
+                viec = f"Kho đã hủy đề nghị xuất {req.ma}, phiếu giao hàng {phieu.ma} đã hủy"
             else:
                 nguoi = phieu.nguoi_lap_id
-                tin = (f"Kho đã hủy phần còn lại của {req.ma}, phiếu giao hàng {phieu.ma} chốt theo số "
-                       f"đã xuất.{ly_do}")
+                viec = f"Kho đã hủy phần còn lại của {req.ma}, phiếu giao hàng {phieu.ma} chốt theo số đã xuất"
+            tin = f"{viec}.{ly_do}"
             if nguoi:
                 hub.publish(int(nguoi), {"type": "giao_hang_chuyen", "viec": "kho_huy", "message": tin})
                 st = sa_inspect(req, raiseerr=False)
                 if st is not None and st.session is not None:
-                    tin_dich_danh.giao_hang(st.session, int(nguoi), tin,
+                    tin_dich_danh.bo_tien_do(st.session, user_id=int(nguoi), request_id=req.id)
+                    tin_dich_danh.giao_hang(st.session, int(nguoi), viec, ly_do.strip(),
                                             link_loai="phieu_giao_hang", link_id=phieu.id)
+                    da_ghi = int(nguoi)
         bao_doi()
         hub.gui({"type": "order_pending_changed"}, quyen=MAN_BAN_HANG)
     except Exception:
         logger.exception("Không báo được thay đổi của phiếu giao hàng từ đề nghị %s", req.id)
+    return da_ghi

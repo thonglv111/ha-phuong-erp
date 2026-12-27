@@ -767,7 +767,7 @@ def _bao_ngay_cong(db, emp, loai: str, ngay: date, *, actor_id: int, **them) -> 
     """Người có ngày công bị đổi biết ngay (còn gửi yêu cầu chỉnh công nếu không đúng)."""
     if emp.user_id is not None:
         hub.publish(emp.user_id, {"type": loai, "code": f"{ngay:%d/%m/%Y}", **them})
-        tin_dich_danh.ngay_cong(db, emp.user_id, loai, ngay, actor_id=actor_id)
+        tin_dich_danh.ngay_cong(db, emp.user_id, loai, ngay, actor_id=actor_id, ly_do=them.get("note"))
 
 
 @router.post("/ngay-cong/thu-hoi", response_model=NgayChamCongOut, dependencies=_CO_KHUON_MAT)
@@ -1301,7 +1301,7 @@ def revoke_device(
         _raise(exc)
     _notify_device_decision(emp, "revoked", dev.decision_note)
     if emp is not None:
-        tin_dich_danh.may_bi_thu_hoi(svc.attendance.db, emp.user_id, actor_id=user.id)
+        tin_dich_danh.may_bi_thu_hoi(svc.attendance.db, emp.user_id, actor_id=user.id, ly_do=dev.decision_note)
     return DeviceOut(**svc.may.ket_qua(dev, emp))
 
 

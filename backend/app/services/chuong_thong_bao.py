@@ -207,6 +207,16 @@ def dich_cu(link_loai: str | None, link_id: int | None) -> ChuongDich:
     if link_loai in ("kho_inbox", "kho_mine"):
         view = "denghi" if link_loai == "kho_inbox" else "yeucau"
         return ChuongDich(kenh="kho", params={"khoOpenRequest": {"id": link_id, "view": view}} if link_id else {})
+    if link_loai == "cong_ngay":  # `link_id` = YYYYMM
+        nam, thang = divmod(link_id or 0, 100)
+        params = {"chamCongTab": "my-timesheet", **({"thang": f"{nam}-{thang:02d}"} if nam else {})}
+        return ChuongDich(kenh="cham_cong", params=params)
+    if link_loai == "don_hang":
+        return ChuongDich(kenh="don_hang_ban", params={"openOrderId": link_id} if link_id else {})
+    if link_loai == "may_cham_cong":
+        return ChuongDich(kenh="cham_cong", params={"chamCongTab": "me"})
+    if link_loai == "bao_hong":
+        return ChuongDich(kenh="ky_thuat_may")
     if link_loai == "phieu_giao_hang":
         return ChuongDich(kenh="phieu_giao_hang", params={"openPhieuGiaoId": link_id} if link_id else {})
     if link_loai == "giao_hang":

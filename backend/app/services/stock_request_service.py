@@ -666,10 +666,11 @@ class StockRequestService:
             except pgh.LoiDongBoPhieu as e:
                 raise StockRequestError(str(e)) from None
         req = self.requests.save(req)  # save() tự cập nhật updated_at = mốc phản hồi cho badge người tạo
+        da_bao = None
         if phieu is not None:
-            pgh.bao_sau_commit(self.requests.db, req, phieu_da_huy_truoc=da_huy_truoc)
+            da_bao = pgh.bao_sau_commit(self.requests.db, req, phieu_da_huy_truoc=da_huy_truoc)
         self._notify(req, "Yêu cầu đã bị hủy")
-        self._notif_nguoi_tao(req, loai="kho_huy", tieu_de="Yêu cầu đã bị hủy")
+        self._notif_nguoi_tao(req, loai="kho_huy", tieu_de="Yêu cầu đã bị hủy", da_bao=da_bao)
         return req
 
     # --- Tồn & đèn tín hiệu -------------------------------------------------
@@ -868,7 +869,8 @@ class StockRequestService:
         ).filter(SanXuatVatTuDeNghi.stock_request_id == req.id,
                  SanXuatVatTuDeNghi.tu_lap.is_(True)).scalar()
 
-    def _notif_nguoi_tao(self, req: StockRequest, *, loai: str, tieu_de: str) -> None:
+    def _notif_nguoi_tao(self, req: StockRequest, *, loai: str, tieu_de: str,
+                         da_bao: int | None = None) -> None:
         """Lưu thông báo phản hồi kho cho NGƯỜI TẠO (hoàn tất/hủy/từ chối) + đẩy SSE. Bấm → mở màn
         Yêu cầu tại đúng yêu cầu (link_loai='kho_mine').
 
@@ -888,11 +890,15 @@ class StockRequestService:
         # Chấm đỏ mục Kho của người tạo, CHỈ chấm: chuông và Hộp thư đã có dòng nói rõ kết quả bên dưới.
         bao(self.requests.db, kenh="kho", loai="kho_phan_hoi", actor_id=None,
             nguoi_nhan=req.nguoi_tao_id, ma=f"{req.ma}{DUOI_CHI_CHAM}", commit=False)
-        NotificationRepository(self.requests.db).add(
-            user_id=req.nguoi_tao_id, loai=loai,
-            tieu_de=tieu_de, noi_dung=req.ma,
-            link_loai="kho_mine", link_id=req.id,
-        )
+        if req.nguoi_tao_id == da_bao:  # người này đã có dòng của phiếu giao hàng (số phiếu, lý do)
+            self.requests.db.commit()
+        else:
+            tin_dich_danh.bo_tien_do(self.requests.db, user_id=req.nguoi_tao_id, request_id=req.id)
+            NotificationRepository(self.requests.db).add(
+                user_id=req.nguoi_tao_id, loai=loai,
+                tieu_de=tieu_de, noi_dung=req.ma,
+                link_loai="kho_mine", link_id=req.id,
+            )
         hub.publish(req.nguoi_tao_id, {"type": "notification_new"})
 
     def notify_low_stock(self, *, user_ids: list[int], material_name: str,

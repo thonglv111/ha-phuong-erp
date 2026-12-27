@@ -71,6 +71,8 @@ def test_thu_hoi_va_khoi_phuc_ngay_cong(client, monkeypatch):
     assert f"Công ngày {ngay} của bạn đã được khôi phục" in dong
     assert thu["dich"] == {"kenh": "cham_cong", "nav": None,
                            "params": {"chamCongTab": "my-timesheet", "thang": f"{NAM}-{THANG:02d}"}}
+    # Ngăn đọc phải nói vì sao: người nhận cần lý do mới biết làm gì tiếp.
+    assert thu["chi_tiet"].startswith("Lý do: ") and len(thu["chi_tiet"]) > len("Lý do: ")
 
 
 def test_may_cham_cong_bi_thu_hoi(client):
@@ -85,6 +87,17 @@ def test_may_cham_cong_bi_thu_hoi(client):
     d = _chuong(client, dang_nhap(client, "tin_may"))[0]
     assert d["cau"] == "Máy chấm công của bạn đã bị thu hồi"
     assert d["dich"] == {"kenh": "cham_cong", "nav": None, "params": {"chamCongTab": "me"}}
+    assert d["chi_tiet"] is None
+
+    db = SessionLocal()
+    try:
+        tin_dich_danh.may_bi_thu_hoi(db, uid, actor_id=None, ly_do="Máy đã bàn giao người khác")
+    finally:
+        db.close()
+    d = _chuong(client, dang_nhap(client, "tin_may"))[0]
+    assert d["cau"] == "Máy chấm công của bạn đã bị thu hồi"
+    assert d["chi_tiet"] == "Lý do: Máy đã bàn giao người khác"
+    assert d["dich"]["params"] == {"chamCongTab": "me"}
 
 
 def test_khong_co_quyen_tu_phuc_vu_thi_khong_co_nut_mo(client):
@@ -140,8 +153,9 @@ def test_ket_qua_bao_hong_toi_nguoi_bao_va_bao_lai_toi_to_sua(client):
         svc.bao_lai_phieu(SimpleNamespace(id=1, ma="SC-1", may_id=may.id), nguoi_bao="A", may_dung=True)
     finally:
         db.close()
-    cau = {d["cau"] for d in _chuong(client, dang_nhap(client, "tin_bao_hong"))}
-    assert cau == {"Báo hỏng BH-1 đã được lập phiếu", "Báo hỏng BH-1 không lập phiếu"}
+    cua_bao = {d["cau"]: d for d in _chuong(client, dang_nhap(client, "tin_bao_hong"))}
+    assert set(cua_bao) == {"Báo hỏng BH-1 đã được lập phiếu", "Báo hỏng BH-1 không lập phiếu"}
+    assert cua_bao["Báo hỏng BH-1 không lập phiếu"]["chi_tiet"] == "Lý do: hết việc"
     d = _chuong(client, dang_nhap(client, "tin_to_sua"))[0]
     assert d["cau"] == "Tổ báo thêm về máy đang có phiếu SC-1"
     assert d["dich"]["kenh"] == "ky_thuat_may"
@@ -248,11 +262,41 @@ def test_tin_giao_hang_toi_nguoi_nhan_mo_dung_man(client):
     uid = tao_nguoi("tin_tai_xe", {"giao_hang": dict(can_read=True, scope=SCOPE_OWN)})
     db = SessionLocal()
     try:
-        tin_dich_danh.giao_hang(db, uid, "Kho đã hủy đề nghị xuất YC1, phiếu giao hàng PGH1 đã hủy.",
-                                link_loai="giao_hang", link_id=5)
+        tin_dich_danh.giao_hang(db, uid, "Kho đã hủy đề nghị xuất YC1, phiếu giao hàng PGH1 đã hủy",
+                                "Lý do: Hết hàng", link_loai="giao_hang", link_id=5)
     finally:
         db.close()
     d = _chuong(client, dang_nhap(client, "tin_tai_xe"))[0]
-    assert d["cau"] == "Giao hàng"
-    assert d["chi_tiet"].startswith("Kho đã hủy đề nghị xuất YC1")
+    # Tiêu đề nói chuyện gì xảy ra, dòng phụ nói vì sao.
+    assert d["cau"] == "Kho đã hủy đề nghị xuất YC1, phiếu giao hàng PGH1 đã hủy"
+    assert d["chi_tiet"] == "Lý do: Hết hàng"
     assert d["dich"]["kenh"] == "giao_hang"
+
+
+# --- Lệnh sản xuất đóng ---------------------------------------------------------------------------
+
+def test_lenh_dong_ghi_mot_dong_cho_nguoi_phu_trach_don(client, monkeypatch):
+    from app.models.order import Order
+    from app.routers import san_xuat as router
+
+    sale = tao_nguoi("tin_sale_don", {"don_hang_ban": dict(can_read=True, scope=SCOPE_OWN)})
+    ngoai = tao_nguoi("tin_sale_khong_nhan", {})
+    db = SessionLocal()
+    try:
+        don = Order(order_no="DH-TIN-1", sale_user_id=sale)
+        khac = Order(order_no="DH-TIN-2", sale_user_id=ngoai)
+        db.add_all([don, khac])
+        db.commit()
+        ket = {"order_id": don.id, "kieu": "dong", "lenh_ma": ["LSX-7", "LSX-8"], "da_dat": 3000.0,
+               "muc_tieu": 3000.0, "don_vi": "cái"}
+        router._phat_dong_lenh(db, ket, actor_id=None)
+        # Người phụ trách tự bấm, hay người không nhận tin nổi: không ghi.
+        router._phat_dong_lenh(db, ket, actor_id=sale)
+        router._phat_dong_lenh(db, {**ket, "order_id": khac.id}, actor_id=None)
+    finally:
+        db.close()
+    (d,) = _chuong(client, _h_uid(sale))
+    assert d["cau"] == "Lệnh LSX-7, LSX-8 đã đóng" and d["so_lan"] == 1
+    assert d["chi_tiet"] == "Đơn DH-TIN-1, đạt 3.000/3.000 cái"
+    assert d["dich"]["kenh"] == "don_hang_ban" and d["dich"]["params"]["openOrderId"]
+    assert _chuong(client, _h_uid(ngoai)) == []
