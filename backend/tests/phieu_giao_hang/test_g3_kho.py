@@ -463,7 +463,7 @@ def test_kho_khong_nhan_hang_tra_thi_bao_nguoi_xin_va_so_tra_duoc_tro_lai(client
         assert r.status_code == 200, r.text
     nguoi = _yc(p, "NHAP").nguoi_tao_id
     (tin,) = [s["message"] for uid, s in nhan
-              if uid == nguoi and "không nhận hàng trả" in str(s.get("message", ""))]
+              if uid == nguoi and "bị từ chối hàng trả" in str(s.get("message", ""))]
     assert p["ma"] in tin and "Het hang" in tin
     assert _da_giao(a, la) == 10 and _xem(client, h, p)["trang_thai"] == "da_gui_kho"
     assert _tra(client, h, p, a, 10).status_code == 200

@@ -262,14 +262,14 @@ def test_tin_giao_hang_toi_nguoi_nhan_mo_dung_man(client):
     uid = tao_nguoi("tin_tai_xe", {"giao_hang": dict(can_read=True, scope=SCOPE_OWN)})
     db = SessionLocal()
     try:
-        tin_dich_danh.giao_hang(db, uid, "Kho đã hủy đề nghị xuất YC1, phiếu giao hàng PGH1 đã hủy",
-                                "Lý do: Hết hàng", link_loai="giao_hang", link_id=5)
+        tin_dich_danh.giao_hang(db, uid, "Phiếu giao hàng PGH1 đã hủy",
+                                "Kho hủy đề nghị xuất YC1. Lý do: Hết hàng", link_loai="giao_hang", link_id=5)
     finally:
         db.close()
     d = _chuong(client, dang_nhap(client, "tin_tai_xe"))[0]
     # Tiêu đề nói chuyện gì xảy ra, dòng phụ nói vì sao.
-    assert d["cau"] == "Kho đã hủy đề nghị xuất YC1, phiếu giao hàng PGH1 đã hủy"
-    assert d["chi_tiet"] == "Lý do: Hết hàng"
+    assert d["cau"] == "Phiếu giao hàng PGH1 đã hủy"
+    assert d["chi_tiet"] == "Kho hủy đề nghị xuất YC1. Lý do: Hết hàng"
     assert d["dich"]["kenh"] == "giao_hang"
 
 

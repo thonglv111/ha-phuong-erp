@@ -66,13 +66,18 @@ def test_kho_huy_nguoi_lap_cung_la_nguoi_gui_chi_mot_dong(client, h, cach, loai)
     p, _ = _phieu(client, h, loai)
     ma_yc = _yc(p, loai).ma
     _huy(client, h, p, cach, loai)
+    # Dòng nào nói về yêu cầu vừa hủy đều mang mã của nó (dòng phụ).
     dong = _dong_nhac(client, h, ma_yc)
-    if not dong:  # dòng của phiếu giao khi không nhận hàng trả nói số phiếu, không nói số yêu cầu
-        dong = _dong_nhac(client, h, p["ma"])
-    else:
-        dong = _dong_nhac(client, h, ma_yc, p["ma"])
     assert len(dong) == 1, dong
     assert p["ma"] in dong[0] and "Het hang" in dong[0]
+    # Danh sách cắt đuôi tiêu đề: số phiếu và việc xảy ra phải đọc trọn, phần kho nằm ở dòng phụ.
+    d = json.loads(dong[0])
+    if loai == "NHAP":
+        tieu_de, phu = f"Phiếu giao hàng {p['ma']} bị từ chối hàng trả", f"Kho hủy đề nghị nhập {ma_yc}."
+    else:
+        tieu_de, phu = f"Phiếu giao hàng {p['ma']} đã hủy", f"Kho hủy đề nghị xuất {ma_yc}."
+    assert d["title"] == tieu_de and len(tieu_de) <= 48
+    assert d["sub"].startswith(f"{phu} Lý do: ") and "Het hang" in d["sub"]
 
 
 @pytest.mark.parametrize("loai", ["XUAT", "NHAP"])
@@ -89,14 +94,18 @@ def test_kho_huy_hai_nguoi_khac_nhau_moi_nguoi_mot_dong(client, h, loai):
     assert len(cua_lap) == (1 if loai == "XUAT" else 0), cua_lap
 
 
+def _cau(client, headers, ma: str) -> list[tuple[str, str]]:
+    return [(d["title"], d["sub"]) for d in (json.loads(c) for c in _dong_nhac(client, headers, ma))]
+
+
 def test_cap_mot_phan_roi_hoan_tat_chi_con_mot_dong(client, h):
     p, a = _phieu(client, h, "XUAT")
     ma_yc = _yc(p).ma
     _xuat(client, h, p, (a, 6))
-    assert len(_dong_nhac(client, h, ma_yc)) == 1
+    phu = f"Đề nghị xuất {ma_yc}"
+    assert _cau(client, h, ma_yc) == [(f"Phiếu giao hàng {p['ma']} đã xuất một phần", phu)]
     _xuat(client, h, p, (a, 4))
-    dong = _dong_nhac(client, h, ma_yc)
-    assert len(dong) == 1 and "hoàn tất" in dong[0], dong
+    assert _cau(client, h, ma_yc) == [(f"Phiếu giao hàng {p['ma']} đã xuất đủ", phu)]
 
 
 def test_cap_mot_phan_roi_kho_huy_chi_con_mot_dong(client, h):
@@ -104,4 +113,12 @@ def test_cap_mot_phan_roi_kho_huy_chi_con_mot_dong(client, h):
     ma_yc = _yc(p).ma
     _xuat(client, h, p, (a, 6))
     _kho_huy(client, h, p)
-    assert len(_dong_nhac(client, h, ma_yc, p["ma"])) == 1
+    assert _cau(client, h, ma_yc) == [(f"Phiếu giao hàng {p['ma']} chốt số đã xuất",
+                                       f"Kho hủy phần còn lại của {ma_yc}. Lý do: Het hang")]
+
+
+def test_kho_nhan_hang_tra_noi_so_phieu_o_tieu_de(client, h):
+    p, a = _phieu(client, h, "NHAP")
+    ma_yc = _yc(p, "NHAP").ma
+    _ghi_so(client, h, _nhap_tra(client, h, p, a, 10))
+    assert _cau(client, h, ma_yc) == [(f"Phiếu giao hàng {p['ma']} đã nhập hàng trả", f"Đề nghị nhập {ma_yc}")]

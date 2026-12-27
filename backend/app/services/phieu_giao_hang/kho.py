@@ -21,7 +21,8 @@ from ...models.delivery import (
 )
 from ...models.order import SOURCE_THUONG_MAI
 from ...models.phieu_giao_hang import PGH_DA_GUI_KHO, PGH_DA_HUY, PhieuGiaoHang, PhieuGiaoHangDong
-from ...models.stock_request import REQ_CANCELLED, REQ_DONE, REQ_REJECTED
+from ...models.stock_request import (REQ_CANCELLED, REQ_DONE, REQ_PARTIAL, REQ_PREPARING, REQ_RECEIVED,
+                                    REQ_REJECTED)
 from ...models.thuong_mai import LXTM_CHO_XUAT, LXTM_HUY
 from ...realtime import hub
 from ...repositories.delivery_repo import DeliveryRepository
@@ -292,6 +293,29 @@ def bao_doi() -> None:
             quyen=hop(MAN_GIAO_HANG, MAN_BAN_HANG, ("phieu_giao_hang",)))
 
 
+# Nấc tiến độ kho của đề nghị thuộc phiếu giao: trạng thái → (đề nghị XUẤT, đề nghị NHẬP hàng trả).
+_NAC_KHO = {
+    REQ_RECEIVED: ("kho đã tiếp nhận", "kho đã nhận yêu cầu trả"),
+    REQ_PREPARING: ("kho đang soạn hàng", "kho đang nhận hàng trả"),
+    REQ_PARTIAL: ("đã xuất một phần", "đã nhập trả một phần"),
+    REQ_DONE: ("đã xuất đủ", "đã nhập hàng trả"),
+}
+
+
+def cau_tien_do(db: Session, req) -> tuple[str, str] | None:
+    """(tiêu đề, dòng phụ) cho tin tiến độ kho của một đề nghị thuộc phiếu giao hàng: tiêu đề nói phiếu
+    nào, việc gì. Đề nghị khác, hay nấc không có câu riêng, trả None để giữ câu của yêu cầu kho."""
+    nac = _NAC_KHO.get(req.trang_thai)
+    if nac is None or not req.phieu_giao_hang_id:
+        return None
+    phieu = PhieuGiaoHangRepository(db).get(req.phieu_giao_hang_id)
+    if phieu is None:
+        return None
+    nhap = req.loai == "NHAP"
+    return (f"Phiếu giao hàng {phieu.ma} {nac[1 if nhap else 0]}",
+            f"Đề nghị {'nhập' if nhap else 'xuất'} {req.ma}")
+
+
 def bao_sau_commit(db: Session, req, *, phieu_da_huy_truoc: bool = False) -> int | None:
     """Báo SAU commit; hỏng thì ghi log. Trả id người đã có dòng Hộp thư về việc này, để yêu cầu kho
     khỏi ghi thêm một dòng nữa cho chính người đó."""
@@ -301,22 +325,25 @@ def bao_sau_commit(db: Session, req, *, phieu_da_huy_truoc: bool = False) -> int
         if phieu is None:
             return
         if req.trang_thai == REQ_CANCELLED and not phieu_da_huy_truoc:
-            ly_do = f" Lý do: {req.ly_do_huy}" if req.ly_do_huy else ""
+            # Tiêu đề mở bằng số phiếu, ngắn để danh sách Hộp thư không cắt mất; phần kho ở dòng phụ.
             if req.loai == "NHAP":
-                nguoi, viec = req.nguoi_tao_id, f"Kho không nhận hàng trả của phiếu {phieu.ma}"
+                nguoi, viec = req.nguoi_tao_id, "bị từ chối hàng trả"
+                phu = f"Kho hủy đề nghị nhập {req.ma}."
             elif phieu.trang_thai == PGH_DA_HUY:
-                nguoi = phieu.nguoi_lap_id
-                viec = f"Kho đã hủy đề nghị xuất {req.ma}, phiếu giao hàng {phieu.ma} đã hủy"
+                nguoi, viec, phu = phieu.nguoi_lap_id, "đã hủy", f"Kho hủy đề nghị xuất {req.ma}."
             else:
-                nguoi = phieu.nguoi_lap_id
-                viec = f"Kho đã hủy phần còn lại của {req.ma}, phiếu giao hàng {phieu.ma} chốt theo số đã xuất"
-            tin = f"{viec}.{ly_do}"
+                nguoi, viec = phieu.nguoi_lap_id, "chốt số đã xuất"
+                phu = f"Kho hủy phần còn lại của {req.ma}."
+            viec = f"Phiếu giao hàng {phieu.ma} {viec}"
+            if req.ly_do_huy:
+                phu = f"{phu} Lý do: {req.ly_do_huy}"
+            tin = f"{viec}. {phu}"
             if nguoi:
                 hub.publish(int(nguoi), {"type": "giao_hang_chuyen", "viec": "kho_huy", "message": tin})
                 st = sa_inspect(req, raiseerr=False)
                 if st is not None and st.session is not None:
                     tin_dich_danh.bo_tien_do(st.session, user_id=int(nguoi), request_id=req.id)
-                    tin_dich_danh.giao_hang(st.session, int(nguoi), viec, ly_do.strip(),
+                    tin_dich_danh.giao_hang(st.session, int(nguoi), viec, phu,
                                             link_loai="phieu_giao_hang", link_id=phieu.id)
                     da_ghi = int(nguoi)
         bao_doi()

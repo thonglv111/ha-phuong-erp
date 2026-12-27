@@ -732,6 +732,13 @@ class StockRequestService:
 
     # --- Đẩy realtime -------------------------------------------------------
 
+    def _cau_phieu_giao(self, req: StockRequest) -> tuple[str, str] | None:
+        if not getattr(req, "phieu_giao_hang_id", None):
+            return None
+        from .phieu_giao_hang import kho as pgh
+
+        return pgh.cau_tien_do(self.requests.db, req)
+
     def _notify(self, req: StockRequest, message: str, *, targeted: bool = True,
                 bo_qua: int | None = None) -> None:
         """Đẩy real-time (badge nhảy + toast ngay). Kèm `loai` để FE toast đúng chiều nhập/xuất.
@@ -742,6 +749,7 @@ class StockRequestService:
         Các bước này KHÔNG làm tăng số 'chờ cấp' nên broadcast không toast lại → vẫn 1 toast."""
         # Yêu cầu tự lập lúc phát hành: người bấm phát hành chỉ đứng tên (tạo lẫn duyệt), không chờ
         # kho trả lời — tổ nghe tin qua bàn tổ (`phat_su_kien_kho`) và chuông tổ (`_notif_nguoi_tao`).
+        cau_phieu = self._cau_phieu_giao(req) if targeted else None
         if targeted and self._to_tu_lap(req) is None:
             event = {
                 "type": "stock_request",
@@ -749,7 +757,7 @@ class StockRequestService:
                 "ma": req.ma,
                 "trang_thai": req.trang_thai,
                 "loai": req.loai,
-                "message": message,
+                "message": ". ".join(cau_phieu) if cau_phieu else message,
             }
             for uid in {req.nguoi_tao_id, req.nguoi_duyet_id}:
                 if uid and uid != bo_qua:
@@ -758,7 +766,8 @@ class StockRequestService:
             if (req.trang_thai in (REQ_APPROVED, REQ_RECEIVED, REQ_PREPARING, REQ_PARTIAL)
                     and req.nguoi_tao_id and req.nguoi_tao_id != bo_qua):
                 tin_dich_danh.kho_tien_do(self.requests.db, user_id=req.nguoi_tao_id, request_id=req.id,
-                                          ma=req.ma, cau=message)
+                                          ma=cau_phieu[1] if cau_phieu else req.ma,
+                                          cau=cau_phieu[0] if cau_phieu else message)
         # Tín hiệu 'danh sách chờ đổi' + chiều → FE refetch số đếm; toast "việc mới" khi số TĂNG.
         # ĐẨY THEO PHẠM VI (không broadcast toàn hệ): chỉ tới người XỬ LÝ kho mà PHÒNG của yêu
         # cầu nằm trong scope của họ (all → mọi phòng; department → khớp phòng; own → người tạo).
@@ -894,9 +903,10 @@ class StockRequestService:
             self.requests.db.commit()
         else:
             tin_dich_danh.bo_tien_do(self.requests.db, user_id=req.nguoi_tao_id, request_id=req.id)
+            cau = self._cau_phieu_giao(req) if loai == "kho_hoan_tat" else None
             NotificationRepository(self.requests.db).add(
                 user_id=req.nguoi_tao_id, loai=loai,
-                tieu_de=tieu_de, noi_dung=req.ma,
+                tieu_de=cau[0] if cau else tieu_de, noi_dung=cau[1] if cau else req.ma,
                 link_loai="kho_mine", link_id=req.id,
             )
         hub.publish(req.nguoi_tao_id, {"type": "notification_new"})
