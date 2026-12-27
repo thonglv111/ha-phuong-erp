@@ -103,7 +103,7 @@ export function HoaDonConNoBlock({
   // Đệm ô bảng này 6px hai bên (`.kt-ncn-conno`).
   const rongTien = (so: (number | string)[], toiThieu: number) => rongCotTien(so, toiThieu, 12);
   const rong: (number | null)[] = [
-    null, 80, ...(theoHan ? [84] : []), 96, 96,
+    null, 80, ...(theoHan ? [rongTien(items.map((r) => r.order_code), 84)] : []), 96, 96,
     rongTien([...items.map((r) => r.amount), ...items.map((r) => `+${vietSo(r.hoan_khong_don ?? 0)}`),
       ...cacTap.map(congGiaTri)], 96),
     rongTien(cotTien("deposit_offset_amount"), 90), rongTien(cotTien("direct_received_amount"), 90),
