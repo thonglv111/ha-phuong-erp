@@ -1383,8 +1383,8 @@ bật thì chỉ thấy giá vốn tổng. Có \oo{Thao tác} thì ô này tự 
 \rong[0.7\linewidth]{72-quyen-bao-gia.png}
 
 \oo{Báo giá in ấn}: \oo{Thao tác} gồm tạo, sửa, gửi khách, ghi kết quả, huỷ, tải PDF. Dòng này không có ô duyệt: ai
-duyệt báo giá xem mục \ref{qt-bao-gia-mua}. Ở Sao Việt Nhật báo giá nào cũng phải được duyệt thì mới in và gửi khách được. Báo giá từ 1 tỷ trở lên (trước VAT), bán dưới giá vốn, hoặc chiết khấu, biên lợi nhuận, kê ngoài rào của
-khách là báo giá đặc thù, màn báo giá ghi rõ lý do cho người duyệt cân nhắc. \oo{Tạo đơn hàng} là ô chung với \oo{Thao tác} của dòng
+duyệt báo giá xem mục \ref{qt-bao-gia-mua}. Ở Sao Việt Nhật báo giá nào cũng phải được duyệt thì mới in và gửi khách được. Báo giá từ 1 tỷ trở lên (trước VAT), bán dưới giá vốn, chiết khấu, biên lợi nhuận, kê ngoài rào của
+khách, hoặc giá vốn chưa có tiền giấy là báo giá đặc thù, màn báo giá ghi rõ lý do cho người duyệt cân nhắc. \oo{Tạo đơn hàng} là ô chung với \oo{Thao tác} của dòng
 Đơn hàng bán: bật một chỗ thì chỗ kia bật theo.
 
 \rong[0.7\linewidth]{73-quyen-don-ban.png}
@@ -1448,7 +1448,7 @@ từ MISA nhập ở màn \oo{Báo cáo công nợ}, nút \oo{Nhập số dư MI
 
 \begin{boicanh}
 Khách mới tạo chưa có hạn mức và rào giá. Người có quyền \oo{Thiết lập chính sách tài chính} (thường là trưởng
-phòng hoặc kế toán) đặt cho từng khách. Rào giá quyết định báo giá nào là báo giá đặc thù.
+phòng hoặc kế toán) đặt cho từng khách. Rào giá là một căn cứ để xếp báo giá vào loại đặc thù.
 \end{boicanh}
 
 \rong[0.7\linewidth]{77-kh-taichinh.png}
@@ -1624,7 +1624,8 @@ còn chỗ cần lưu ý. Bấm vào dòng để mở luồng.
 
 Ở Báo giá và Đơn mua hàng, người lập là trưởng đơn vị thì tự duyệt được. Các loại còn lại thì không: đơn của
 trưởng đơn vị lên đơn vị cấp trên. Công ty dùng phần mềm từ trước khi có màn này thì người duyệt ban đầu là
-các vai đang được duyệt lúc nâng cấp, mở từng luồng để xem.
+các vai đang có quyền duyệt lúc nâng cấp, chưa vai nào có mới là trưởng đơn vị. Riêng nghỉ phép, tăng ca, đi muộn
+vẫn là trưởng đơn vị, kèm thêm các vai đó. Mở từng luồng để xem.
 
 \Needspace*{20\baselineskip}
 \subsection{Mở một luồng, bật tắt duyệt}\label{qt-mo-luong}
@@ -1808,7 +1809,8 @@ Hai luồng này do chủ công ty tự đặt, cách làm như trên. Luồng l
 Luồng không rẽ nhánh nên báo giá nào cũng phải duyệt.
 
 Đổi theo ý mình thì mở luồng và sửa. Ví dụ báo giá đặc thù phải thêm Giám đốc: thêm \oo{Điều kiện}, nhánh
-\oo{Báo giá đặc thù} là Có, trong nhánh thêm bước duyệt. Đơn mua lớn thì chia mốc theo \oo{Tổng tiền}. Người duyệt chỉ đổi ở màn này, ma trận quyền
+\oo{Báo giá đặc thù} là Có, trong nhánh thêm bước duyệt. Muốn rẽ riêng báo giá thiếu tiền giấy thì chọn
+điều kiện \oo{Giá vốn thiếu tiền giấy}. Đơn mua lớn thì chia mốc theo \oo{Tổng tiền}. Người duyệt chỉ đổi ở màn này, ma trận quyền
 không đổi được.
 
 \paragraph{Hủy đơn mua.} Người lập có \oo{Thao tác} ở Mua hàng tự bấm \oo{Hủy phiếu} được đơn của mình khi còn nháp,

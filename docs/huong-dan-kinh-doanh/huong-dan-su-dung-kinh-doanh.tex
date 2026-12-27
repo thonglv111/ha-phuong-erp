@@ -297,7 +297,10 @@ giá (mục \ref{tinh-gia-gop}).
 \subsection{Khối 2: giấy nguyên}\label{tinh-gia-giay}
 
 Khối 2 là phần dưới khối 1 ở ảnh trên. Chọn \oo{Giấy} và, nếu là hàng sóng, chọn thêm \oo{Sóng}. Một sản phẩm có tối đa một Giấy và
-một Sóng. Gõ \oo{Dài nguyên} và \oo{Rộng nguyên} là khổ tờ giấy mua về, ví dụ 1090 × 790 mm.
+một Sóng. Gõ \oo{Dài nguyên} và \oo{Rộng nguyên} là khổ tờ giấy mua về, ví dụ 1090 × 790 mm. Chọn giấy xong
+nên gõ đủ hai ô này. Tiền giấy tính theo khổ nguyên (thường là giấy bán theo kg) mà bỏ trống hai ô thì ra 0 đ.
+Sản phẩm còn thiếu gì thì bảng \oo{Sản phẩm trong phiếu} có nhãn ghi lý do ngay dưới tên, như
+\q{Chưa chọn giấy}, \q{Chưa nhập Dài nguyên, Rộng nguyên} hay \q{Giấy chưa khai đơn giá}.
 
 Đơn giá hiện ngay dưới ô chọn giấy, ví dụ \q{26.000 đ / kg}. Số này lấy từ danh mục, không sửa trên phiếu. Giá giấy
 đổi thì báo người khai danh mục sửa ở \kb{danh-muc-giay}{Giấy}. Ở đó cũng có định lượng và công thức tính tiền giấy
@@ -635,10 +638,16 @@ thì người đã gửi bấm \oo{Rút lại} khi chưa ai quyết, báo giá v
 giá bị khoá. Nếu công ty đổi luồng cho trả lại thay vì từ chối, nút ghi \oo{Trả lại}: báo giá về \oo{Nháp} mang
 nhãn \oo{Bị trả lại}, người lập sửa rồi bấm \oo{Gửi duyệt} lần nữa.
 
-Báo giá là đặc thù khi rơi vào một trong ba trường hợp: từ 1 tỷ trở lên (trước VAT), bán dưới giá vốn, hoặc chiết
-khấu, lợi nhuận, kê nằm ngoài rào giá của khách. Báo giá đặc thù ngay từ lúc còn nháp đã hiện khối ở đầu trang
+Báo giá là đặc thù khi rơi vào một trong bốn trường hợp: từ 1 tỷ trở lên (trước VAT), bán dưới giá vốn, chiết
+khấu, lợi nhuận, kê nằm ngoài rào giá của khách, hoặc giá vốn chưa có tiền giấy. Báo giá đặc thù ngay từ lúc còn nháp đã hiện khối ở đầu trang
 ghi rõ phải gửi duyệt trước khi gửi khách, kèm các lý do, lợi nhuận và tổng tiền; khối này chỉ để đọc, nút
 \oo{Gửi duyệt} vẫn ở góc trên bên phải. Báo giá thường vẫn phải duyệt, chỉ không có khối này ở bản nháp.
+
+Báo giá in ấn mà giá vốn chưa có tiền giấy thì phần mềm vẫn cho lập, nhưng nhắc và bắt duyệt. Đó là khi một sản
+phẩm ra tiền giấy 0 đ, thường vì chưa chọn giấy, giấy chưa có giá, hoặc công thức của giấy cần \oo{Dài nguyên},
+\oo{Rộng nguyên} hay định lượng mà còn thiếu. Đầu báo giá lúc nháp và lúc chờ duyệt, cùng dòng \oo{Đặc thù} trong ngăn duyệt ở
+\oo{Công việc}, ghi \q{Giá vốn chưa có tiền giấy:} kèm tên sản phẩm. Báo giá còn nháp thì bổ sung giấy, khổ ở phiếu
+tính giá rồi lưu là hết nhắc. Đã gửi duyệt thì lý do giữ nguyên, vì giá vốn trên báo giá vẫn là số cũ.
 
 \Needspace*{14\baselineskip}
 \subsection{Gửi khách và ghi kết quả}\label{bao-gia-ket-qua}
