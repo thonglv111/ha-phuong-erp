@@ -101,10 +101,14 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
 - Lượt test máy chủ 27/12 trên `db176157` và Hà Phương `322dd1a3`: Sao Việt Nhật 511 tệp, 9952 đạt; Hà Phương 512 tệp, 9956 đạt; không ca nào đỏ
   (một ca từng đỏ vì bản chép thiếu `.github`, chạy lại đạt), mỗi bản 3 ca do test tự bỏ qua. Tôi đã đối chiếu log. Còn 264 tệp ngoài danh sách đó và
   phần đổi sau hai mốc, C đang chạy từ 14:14. Sau đó còn test giao diện trên mốc cuối của hai bản.
-- Test giao diện cả hai bản (362 và 363 tệp) trên `96e2eff4` và Hà Phương `56c51030`: giao B chạy từ 14:37 27/12.
+- Test giao diện cả hai bản (362 và 363 tệp) trên `96e2eff4` và Hà Phương `56c51030`: giao B chạy từ 14:37 27/12. Máy khởi động lại lúc 15:23, B và C chạy
+  tiếp từ lát dở. Ba tệp bản đồ chấm công (ChamCongPage.datDiem, LocationMapPicker, LocationsTab.tamDiem) không nạp được trong bản chép
+  vì Vite chặn maplibre-gl nằm ngoài thư mục, phải chạy ở thư mục gốc mỗi bản.
 - Báo giá in ấn thiếu giấy (A tìm ra 27/12, tôi chạy thử lại trên SQLite thấy đúng, có từ trước đợt này, chưa sửa): phiếu tính giá có sản phẩm chưa chọn giấy vẫn lưu và lập báo giá được, giá vốn
   thiếu tiền giấy nên "Bán dưới giá vốn" và "Lãi trên giá vốn" ở bước duyệt tính trên số thiếu. Tôi đề xuất nhắc trên báo giá và bắt duyệt, không chặn; 27/12 lúc 15:12
   chủ trả lời "tiếp đi", tôi hiểu là làm theo đề xuất đó. Giao A lúc 15:15; xong thì K sửa sách, rồi soát lại dòng 8, 17, 18.
+  15:55 đọc bản đầu của A, trả lại: lý do đọc giấy hiện tại của phiếu nên báo giá đang chờ duyệt mất lý do khi có người chọn giấy ở phiếu,
+  dù giá vốn trên báo giá vẫn thiếu. Phải lưu cờ trên dòng báo giá cùng lúc chụp giá vốn (migration 0550).
 - Đèn vật tư của lệnh trong bài ghép (`b47cd1d1`) tính cả phần bài giữ, gồm hàng đang về; cột Đẩy được ở Xếp lịch chỉ tính hàng trong kho. Hai chỗ khác
   nhau khi hàng đang về là đúng luật chốt 07/10/2026, không phải lỗi.
 - Tài khoản lập Phiếu giao hàng phải gắn hồ sơ nhân viên, chưa gắn thì xác nhận bị từ chối. Trước khi bàn giao phải kiểm tài khoản Trợ lý ở cả hai bản.
