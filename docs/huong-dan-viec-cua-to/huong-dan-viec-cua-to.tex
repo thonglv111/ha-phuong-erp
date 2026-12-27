@@ -114,8 +114,9 @@ Mở được màn \oo{Việc của tổ} mà không có nút làm việc nào t
 quản trị tích đúng ô, ở đúng tổ. Tổ trưởng cần thêm ô \oo{Xác nhận sản lượng} và \oo{Kho}. Thiếu ô nào thì nút tương ứng
 không hiện hoặc bấm bị từ chối.
 
-Ngoài \oo{Việc của tổ}, hai vai này còn mở được Lệnh sản xuất, Hồ sơ lệnh sản xuất, Theo dõi sản xuất, Kế hoạch vật tư và
-Xếp lịch ở mức chỉ xem, không có đơn giá hay thành tiền; báo được máy hỏng và làm được đơn từ của mình.
+Ngoài \oo{Việc của tổ}, nếu vai được bật thì thợ và tổ trưởng còn mở được Lệnh sản xuất, Hồ sơ lệnh sản xuất, Theo dõi sản
+xuất, Kế hoạch vật tư và Xếp lịch ở mức chỉ xem (không có đơn giá hay thành tiền), báo được máy hỏng và làm được đơn từ
+của mình.
 
 Quản trị bật quyền ở \kb{phan-quyen-ma-tran}{Mở ma trận quyền} và gán vai ở mục
 \kbn{phan-quyen-gan-vai}{Gán vai và lập nhóm}. Chữ màu xanh là liên kết, bấm vào mở đúng mục bên tài liệu đó.
@@ -521,9 +522,8 @@ Tin hay tới với thợ và tổ trưởng:
 \item \oo{Tổ nhận đã xác nhận bàn giao của lệnh \dots}: tới người có ô Xác nhận sản lượng ở tổ giao.
 \item \oo{Máy tổ đang chạy việc vừa bị tổ khác báo hư, phiếu \dots}: xem lại việc đang chạy trên máy đó.
 \item \oo{Báo hỏng \dots{} đã được lập phiếu} hoặc \oo{không lập phiếu}: tổ sửa chữa vừa trả lời người đã báo.
-\item \oo{Yêu cầu đã được duyệt}, \oo{Kho đã tiếp nhận yêu cầu}, \oo{Kho đang chuẩn bị hàng},
-\oo{Kho đã lập phiếu --- đang chuẩn bị}, \oo{Kho đã cấp một phần}: tới người lập yêu cầu. Mỗi yêu cầu giữ một dòng, đổi
-theo nấc mới nhất.
+\item Tiến độ yêu cầu kho, từ \oo{Yêu cầu đã được duyệt} tới \oo{Kho đã cấp một phần}: tới người lập yêu cầu. Mỗi yêu
+cầu giữ một dòng, đổi theo nấc mới nhất.
 \end{itemize}
 
 Người không được xem màn kho thì tin kho không có nút mở chứng từ. Ảnh dưới, \so{1} là tin kho, \so{2} ở dưới chỉ
