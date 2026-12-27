@@ -26,11 +26,11 @@ const RONG_CHU: Record<string, number> = {
 };
 
 /** Bề rộng cột tiền: đủ cho số RỘNG NHẤT trong `so` (chữ số không đều nên số lớn nhất chưa chắc rộng nhất),
- *  cộng đệm ô 10px hai bên và dư 6px; không hẹp hơn `toiThieu`. Truyền chuỗi khi ô có dấu "+" hay "−". */
-export function rongCotTien(so: number | string | (number | string)[], toiThieu: number): number {
+ *  cộng tổng đệm hai bên ô `dem` (mặc định 10px mỗi bên) và dư 6px; không hẹp hơn `toiThieu`. Truyền chuỗi khi ô có dấu "+" hay "−". */
+export function rongCotTien(so: number | string | (number | string)[], toiThieu: number, dem = 20): number {
   const rong = (x: number | string) =>
     [...(typeof x === "number" ? vietSo(x) : x)].reduce((t, c) => t + (RONG_CHU[c] ?? 9.3), 0);
-  return Math.max(toiThieu, Math.ceil(Math.max(0, ...(Array.isArray(so) ? so : [so]).map(rong))) + 26);
+  return Math.max(toiThieu, Math.ceil(Math.max(0, ...(Array.isArray(so) ? so : [so]).map(rong))) + dem + 6);
 }
 
 /** Số tiền rút gọn theo triệu cho ô hẹp (hạn mức): "100 tr", "96,5 tr"; dưới 1 triệu giữ số đủ. */
