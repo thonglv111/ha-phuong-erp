@@ -114,15 +114,26 @@ def _giay_cac_buoc(tp) -> list[int]:
     return [g for g in (getattr(tp, "giay_id", None), getattr(tp, "song_id", None)) if g is not None]
 
 
+def _dong_tinh_lai(items, status: str) -> list:
+    da_chot = status in (STATUS_ACCEPTED, STATUS_CONVERTED_TO_ORDER)
+    return [i for i in items if i.accepted] if da_chot and any(i.accepted for i in items) else list(items)
+
+
+def thieu_gia_von(items, status: str) -> bool:
+    """Báo giá thương mại có dòng chưa có giá vốn (hàng chưa từng nhập, lưu 0): không tính lãi, vì lấy
+    0 để tính thì ra hàng nghìn phần trăm."""
+    return any(i.product_type == "thuong_mai" and not float(i.total_cost_snapshot or 0)
+               for i in _dong_tinh_lai(items, status))
+
+
 def markup_binh_quan(items, status: str) -> float | None:
     """Markup bình quân của báo giá = lợi nhuận ÷ (giá vốn + chiết khấu), cộng số đã làm tròn từng
     dòng — ĐÚNG công thức khối "Giá bán đề xuất" ở chi tiết (`bao-gia-tong.ts`). Cột "Lãi" của danh
     sách dùng hàm này (#11, 18/10/2026: trước đó lấy markup dòng đầu, trước chiết khấu).
 
     Khách chốt một phần ⇒ chỉ dòng khách lấy; chưa chốt, hoặc chốt trước khi có cờ, ⇒ mọi dòng."""
-    da_chot = status in (STATUS_ACCEPTED, STATUS_CONVERTED_TO_ORDER)
-    dong = [i for i in items if i.accepted] if da_chot and any(i.accepted for i in items) else list(items)
-    if not dong:
+    dong = _dong_tinh_lai(items, status)
+    if not dong or thieu_gia_von(items, status):
         return None
     cost = sum(round(float(i.total_cost_snapshot or 0)) for i in dong)
     ck = sum(round(float(i.discount_amount or 0)) for i in dong)

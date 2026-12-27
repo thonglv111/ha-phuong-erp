@@ -86,7 +86,7 @@ from ..services.quotation_service import (
     QuotationNotFound,
     QuotationService,
     QuotationValidationError,
-    markup_binh_quan,
+    markup_binh_quan, thieu_gia_von,
 )
 from ..services.quotation_state import TRANSITIONS
 from ..schemas.customer import SaleOption
@@ -240,6 +240,7 @@ def _row(
         version_count=len(q.versions),
         sent_at=active_version.sent_at if active_version else None,
         margin_percent=markup_binh_quan(items, q.status) if xem_von else None,
+        thieu_gia_von=thieu_gia_von(items, q.status) if xem_von else False,
         product_summary=product_summary,
         updated_at=q.updated_at,
         salesperson_name=(user_names or {}).get(q.salesperson_id),

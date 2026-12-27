@@ -103,6 +103,7 @@ class QuotationRow(BaseModel):
     version_count: int = 1
     sent_at: datetime | None = None          # tính tuổi phiếu "đã gửi N ngày"
     margin_percent: float | None = None      # % biên dòng đầu (hiển thị markup)
+    thieu_gia_von: bool = False             # báo giá thương mại có hàng chưa có giá vốn (chỉ người xem vốn)
     product_summary: str | None = None       # "Catalogue A4 + 2 SP khác"
     updated_at: datetime | None = None
     salesperson_name: str | None = None
