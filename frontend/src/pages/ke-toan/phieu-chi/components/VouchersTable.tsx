@@ -31,8 +31,9 @@ export const COT_PHIEU_CHI: CotPhieuChi[] = [
   { key: "muc", label: "Mục chi", w: 130 },
   // Đủ cho nhãn "Cọc đơn mua" + mã đơn: mã bị "…" nuốt thì không bấm được.
   { key: "chi_theo", label: "Chi theo", w: 230 },
-  { key: "hinh_thuc", label: "Hình thức", w: 112 },
+  // Số tiền đứng trước Hình thức để không vắt qua mép khung ở màn 1366 (27/12/2026).
   { key: "so_tien", label: "Số tiền", n: true, w: 136 },
+  { key: "hinh_thuc", label: "Hình thức", w: 112 },
   { key: "trang_thai", label: "Trạng thái", w: 112 },
   { key: "ngay_tao", label: "Ngày tạo" },
 ];
