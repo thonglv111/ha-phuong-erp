@@ -20,6 +20,14 @@ export function vietSo(n: number): string {
   return n.toLocaleString("vi-VN");
 }
 
+/** Bề rộng cột tiền của lưới `.lds-g` (đệm ô 8px hai bên) đủ chứa `so`: chữ số đều nhau 8,2px, dấu 4px.
+ *  Không hẹp hơn `toiThieu`. Số tiền không được cắt đuôi "…". */
+export function rongCotTien(so: number, toiThieu: number): number {
+  const chu = vietSo(so);
+  const soChu = chu.replace(/\D/g, "").length;
+  return Math.max(toiThieu, Math.ceil(soChu * 8.2 + (chu.length - soChu) * 4) + 16);
+}
+
 /** Số tiền rút gọn theo triệu cho ô hẹp (hạn mức): "100 tr", "96,5 tr"; dưới 1 triệu giữ số đủ. */
 export function trieu(n: number): string {
   return n >= 1_000_000 ? `${(n / 1_000_000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} tr` : vietSo(n);
