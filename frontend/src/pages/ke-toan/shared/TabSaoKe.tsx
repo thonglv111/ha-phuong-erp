@@ -114,7 +114,7 @@ export function BangSaoKe({ ben, so, onMoPhieu, onMoDon, onMoDonMua, inAn }: {
     // Bề rộng tối thiểu trên ngăn = tổng cột cố định + 160 cho Diễn giải: ngăn hẹp thì khung cuộn ngang,
     // không ép Diễn giải về 0px (phải trả có thêm ba cột hoá đơn từ 13/10/2026).
     <table className={inAn ? `ps-tbl kt-sk-in${coHdMua ? " kt-sk-in--tra" : ""}` : `lds-g${coHdMua ? " kt-sk-tra" : ""}`}
-      style={inAn ? undefined : { minWidth: (coKyHieu ? 102 + 150 + 80 : 94 + 136 + 94 + 80 + 108) + rongTien.reduce((t, w) => t + w, 0) + 90 }}>
+      style={inAn ? undefined : { minWidth: (coKyHieu ? 102 + 150 + 80 : 94 + 142 + 94 + 80 + 108) + rongTien.reduce((t, w) => t + w, 0) + 76 }}>
       {inAn ? (
         // Bản in (vùng chữ A4 = 160mm, 10pt): Ký hiệu "1C26TSV" ~14mm + đệm — 9–11% từng làm gãy mã;
         // Chứng từ "PT-261007-FSAE" ~28mm + đệm ⇒ 20%, ở 16% số phiếu lấn sang cột bên. Diễn giải xuống dòng được.
@@ -150,7 +150,7 @@ export function BangSaoKe({ ben, so, onMoPhieu, onMoDon, onMoDonMua, inAn }: {
         // nên các cột chữ hẹp và xuống dòng được (`.kt-sk-tra`). Diễn giải co giãn.
         <colgroup>
           <col style={{ width: coKyHieu ? 102 : 94 }} />
-          <col style={{ width: coKyHieu ? 150 : 136 }} />
+          <col style={{ width: coKyHieu ? 150 : 142 }} />
           {coKyHieu && <col style={{ width: 80 }} />}
           {coHdMua && (
             <>

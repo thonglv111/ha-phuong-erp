@@ -28,11 +28,11 @@ export const COT_PHIEU_THU: CotPhieuThu[] = [
   { key: "so", label: "Số phiếu", coDinh: true, w: 100 },
   { key: "ngay_thu", label: "Ngày thu", w: 104 },
   { key: "nguoi_nop", label: "Người nộp tiền", w: 150 },
+  // Số tiền đứng ngay sau người: thấy trọn ở mọi cỡ màn (27/12/2026).
+  { key: "so_tien", label: "Số tiền", n: true, w: 136 },
   { key: "ly_do", label: "Lý do nộp", w: 170 },
   { key: "muc", label: "Mục thu", w: 130 },
   { key: "thu_theo", label: "Thu theo", w: 190 },
-  // Số tiền đứng trước Hình thức để không vắt qua mép khung ở màn 1366 (27/12/2026).
-  { key: "so_tien", label: "Số tiền", n: true, w: 136 },
   { key: "hinh_thuc", label: "Hình thức", w: 112 },
   { key: "trang_thai", label: "Trạng thái", w: 112 },
   { key: "ngay_tao", label: "Ngày tạo" },
