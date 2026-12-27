@@ -163,6 +163,12 @@ def _phat_ban_giao(db: Session, res: dict, actor_id: int) -> None:
     tin_dich_danh.ban_giao(db, res, actor_id=actor_id)
 
 
+def _phat_dong_lenh(db: Session, res: dict, actor_id: int | None) -> None:
+    """Tin nổi lệnh đóng / mở lại, rồi giữ một dòng cho người phụ trách đơn."""
+    phat_dong_lenh(res)
+    tin_dich_danh.lenh_dong(db, res, actor_id=actor_id)
+
+
 def _cham_ban_giao(db: Session, bg: dict, actor_id: int) -> None:
     """Báo tổ nhận có hàng bàn giao tới, kèm mã lệnh."""
     _cham_to(db, bg.get("dich_department_id"), "ban_giao_den", actor_id,
@@ -1358,7 +1364,7 @@ def dong_lenh_nhom(
     """Người KCS đóng mọi lệnh của nhóm. Ranh giới thật là `gate_kcs` ở service (403)."""
     res = _chay(lambda: dong_lenh.dong(
         db, user=user, nhom_id=nhom_id, expected_version=body.expected_version))
-    phat_dong_lenh(res)
+    _phat_dong_lenh(db, res, user.id)
     return res
 
 
@@ -1371,5 +1377,5 @@ def mo_lai_lenh_nhom(
 ) -> dict:
     res = _chay(lambda: dong_lenh.mo_lai(
         db, user=user, nhom_id=nhom_id, expected_version=body.expected_version))
-    phat_dong_lenh(res)
+    _phat_dong_lenh(db, res, user.id)
     return res

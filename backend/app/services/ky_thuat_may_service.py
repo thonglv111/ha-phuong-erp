@@ -552,7 +552,7 @@ class KyThuatMayService:
         })
         tin_dich_danh.bao_hong_ket_qua(
             self.db, yc.nguoi_bao_id, yc.ma, da_lap_phieu=ket_qua == TT_YC_DA_TAO_PHIEU,
-            actor_id=getattr(yc, "xu_ly_id", None))
+            actor_id=getattr(yc, "xu_ly_id", None), ly_do=getattr(yc, "ly_do_tu_choi", None))
 
     def tao_yeu_cau(self, data: dict, *, actor_id: int | None = None,
                     cong_viec_id: int | None = None, lsx_id: int | None = None,
