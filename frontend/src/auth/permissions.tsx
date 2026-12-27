@@ -1,9 +1,10 @@
 // Permission context (spec-09): exposes `can(module, action)` so any screen can hide/disable
 // write actions the current user's role doesn't grant. Backend remains the real gate (403);
 // this only improves UX. AppShell loads the matrix once and provides it here.
-import { laKhoaTonKho } from "./quyenKho";
-import { createContext, useCallback, useContext, type ReactNode } from "react";
+import { khoaTonKho, laKhoaTonKho } from "./quyenKho";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { ModuleCapability, Scope } from "../api/client";
+import { crud } from "../api/rebuildCatalog";
 import { datAppBat } from "../lib/appVo";
 
 export type PermAction =
@@ -167,12 +168,23 @@ export function PermissionsProvider({
 }
 
 /** Có được đọc SỐ tồn để điền form không. Khớp cửa của máy chủ (`/api/kho/phieu/lo/ton-khoa`): hỏi khi
- *  không có quyền chỉ nhận về 403. Trả boolean nên đặt được vào mảng phụ thuộc của effect. */
-export function useDuocHoiTon(): boolean {
+ *  không có quyền chỉ nhận về 403. Trả boolean nên đặt được vào mảng phụ thuộc của effect.
+ *  Số đó gộp mọi kho: người đi theo ô Xem của từng kho phải xem được MỌI kho đang dùng. */
+export function useDuocHoiTon(token: string | null): boolean {
   const can = useCan();
   const coDongKho = useContext(PermissionsContext).xemKhoNao;
-  return can("san_xuat_xuong", "request") || coDongKho
+  const sanCo = can("san_xuat_xuong", "request")
     || (can("kho", "read") && (can("kho", "create") || can("bao_cao_kho", "read")));
+  const canNapKho = !sanCo && coDongKho;
+  const [idKho, setIdKho] = useState<number[]>([]);
+  useEffect(() => {
+    if (!token || !canNapKho) return;
+    crud("/api/kho")
+      .list(token, { active: true })
+      .then((r) => setIdKho(r.items.map((w) => Number(w.id))))
+      .catch(() => setIdKho([]));
+  }, [token, canNapKho]);
+  return sanCo || (canNapKho && idKho.length > 0 && idKho.every((id) => can(khoaTonKho(id), "read")));
 }
 
 /** Có ô TỰ PHỤC VỤ hay không — việc người lao động làm với hồ sơ của CHÍNH MÌNH: tự chấm công,

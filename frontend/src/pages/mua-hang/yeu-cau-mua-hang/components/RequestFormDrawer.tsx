@@ -49,7 +49,7 @@ const CHON_NHANH: { nhan: string; ngay: number }[] = [
 /** Tồn toàn xưởng theo khoá của từng mặt hàng — nạp một lần mỗi mã. `null` = không có quyền xem. */
 function useTonKhoa(token: string | null, lines: DepartmentPurchaseRequestLineInput[]) {
   const [ton, setTon] = useState<Record<string, TonKhoaRow[] | null>>({});
-  const duoc = useDuocHoiTon();
+  const duoc = useDuocHoiTon(token);
   const khoa = useMemo(
     () => [...new Set(lines.filter((l) => l.hang_loai && l.hang_id).map((l) => `${l.hang_loai}:${l.hang_id}`))],
     [lines],
@@ -57,7 +57,7 @@ function useTonKhoa(token: string | null, lines: DepartmentPurchaseRequestLineIn
   useEffect(() => {
     if (!token) return;
     for (const k of khoa) {
-      if (k in ton) continue;
+      if (k in ton && !(duoc && ton[k] === null)) continue; // quyền tới muộn (nạp xong danh sách kho) thì hỏi lại
       const [loai, id] = k.split(":");
       if (!duoc) { setTon((c) => ({ ...c, [k]: null })); continue; }
       setTon((c) => ({ ...c, [k]: [] }));

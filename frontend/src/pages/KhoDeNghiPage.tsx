@@ -1164,11 +1164,11 @@ export function TaoYeuCauP2({
   const [dirty, setDirty] = useState(false);
   // Tồn toàn xưởng theo khoá dạng + khổ, nạp một lần mỗi mã. `null` = không có quyền xem tồn ⇒ ẩn cột.
   const [ton, setTon] = useState<Record<string, TonKhoaRow[] | null>>({});
-  const duocHoiTon = useDuocHoiTon();
+  const duocHoiTon = useDuocHoiTon(token);
   const khoaHang = [...new Set(lines.filter((l) => l.hang_loai && l.hang_id).map((l) => `${l.hang_loai}:${l.hang_id}`))];
   useEffect(() => {
     for (const k of khoaHang) {
-      if (k in ton) continue;
+      if (k in ton && !(duocHoiTon && ton[k] === null)) continue; // quyền tới muộn (nạp xong danh sách kho) thì hỏi lại
       const [hl, id] = k.split(":");
       if (!duocHoiTon) { setTon((c) => ({ ...c, [k]: null })); continue; }
       setTon((c) => ({ ...c, [k]: [] }));

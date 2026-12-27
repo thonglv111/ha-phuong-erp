@@ -8,11 +8,16 @@ import { emptyRequest } from "../shared/helpers";
 import { RequestFormDrawer } from "./RequestFormDrawer";
 
 const tonKhoa = vi.fn(async (..._a: unknown[]) => []);
+const dsKho = vi.fn(async () => ({ items: [{ id: 3 }] }));
 vi.mock("../../../../api/client", async (goc) => {
   const that = await goc<typeof import("../../../../api/client")>();
   return { ...that, api: { ...that.api, kho: { ...that.api.kho, phieu: { ...that.api.kho.phieu, tonKhoa: (...a: unknown[]) => tonKhoa(...a) } } } };
 });
-afterEach(() => { cleanup(); tonKhoa.mockClear(); });
+vi.mock("../../../../api/rebuildCatalog", async (goc) => ({
+  ...(await goc<typeof import("../../../../api/rebuildCatalog")>()),
+  crud: () => ({ list: dsKho }),
+}));
+afterEach(() => { cleanup(); tonKhoa.mockClear(); dsKho.mockClear(); });
 
 const AUTH: AuthState = {
   status: "authenticated", user: null, token: "t",
@@ -45,4 +50,12 @@ it.each([
 ])("vai xem được tồn thì gọi: %j", async (o) => {
   dung(o as never);
   await waitFor(() => expect(tonKhoa).toHaveBeenCalledWith("t", "giay", 5));
+});
+
+it("chỉ xem được một trong hai kho thì không gọi", async () => {
+  dsKho.mockResolvedValueOnce({ items: [{ id: 3 }, { id: 4 }] });
+  dung({ ton_kho_3: { can_read: true } });
+  await waitFor(() => expect(dsKho).toHaveBeenCalled());
+  await Promise.resolve();
+  expect(tonKhoa).not.toHaveBeenCalled();
 });
