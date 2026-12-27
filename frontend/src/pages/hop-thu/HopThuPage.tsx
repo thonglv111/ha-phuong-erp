@@ -28,7 +28,7 @@ import { dichDangCho, SU_KIEN_MO_HOP_THU, xongDich } from "../../lib/moHopThu";
 import { CAC_TAB, chuDoiDoc, doiDocDuoc, duyetDuoc, tenDong, tenNgay, TRONG, xoaDuoc } from "./chu";
 import { DongHopThu } from "./DongHopThu";
 import { locLucMo, nhoLoc } from "./locNho";
-import { NganTin, NganViec, timChungTu } from "./NganDoc";
+import { coDich, NganTin, NganViec, timChungTu } from "./NganDoc";
 import { UyQuyenCuaToi } from "./UyQuyenCuaToi";
 import "./hop-thu.css";
 
@@ -710,7 +710,7 @@ function Trang({ token, onMo }: { token: string; onMo: (nav: string, params?: Na
                         onMo={moDong}
                         onTheo={daDoc}
                         lienKet={lienKetCua(d)}
-                        onXem={dienThoai && lienKetCua(d) && !(d.kind === "task" && d.status === "pending") ? chonDong : null}
+                        onXem={dienThoai && coDich(d) && !(d.kind === "task" && d.status === "pending") ? chonDong : null}
                       />
                     ))}
                   </ul>
