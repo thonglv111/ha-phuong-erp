@@ -697,8 +697,11 @@
 .lds-bang .lds-g.kt-ghim-nut tbody tr.lds-cong > td:last-child { background: var(--paper); }
 /* Bảng Còn nợ đệm ô 6px (lưới chung 10px) để 9 cột vừa cột trái của ngăn. */
 .lds-bang .lds-g.kt-ncn-conno th, .lds-bang .lds-g.kt-ncn-conno tbody td:not(.lds-nut) { padding-left: 6px; padding-right: 6px; }
-/* Ngăn công nợ phải thu: cột thuộc tính 208px để bảng hoá đơn vừa cột trái ở màn 1440 (27/12/2026). */
-@media (min-width: 901px) { .kt-ngan--conno .kt-ngan__than.kt-ngan__than--hai { grid-template-columns: minmax(0, 1fr) 208px; } }
+/* Ngăn công nợ phải thu: cột thuộc tính 184px để bảng hoá đơn vừa cột trái ở màn 1440 (27/12/2026). */
+@media (min-width: 901px) {
+  .kt-ngan--conno .kt-ngan__than.kt-ngan__than--hai { grid-template-columns: minmax(0, 1fr) 184px; }
+  .kt-ngan--conno .kt-ngan__cot { padding-left: 12px; padding-right: 12px; }
+}
 .kt-ncn-vang { color: var(--tt-vang-fg); }
 .kt-ray .kt-lk { font-weight: 400; }
 .kt-hang-loc.kt-ncn-loc { margin-bottom: 10px; }
