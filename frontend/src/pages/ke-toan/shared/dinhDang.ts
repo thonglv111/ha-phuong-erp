@@ -20,12 +20,16 @@ export function vietSo(n: number): string {
   return n.toLocaleString("vi-VN");
 }
 
-/** Bề rộng cột tiền của lưới `.lds-g` (đệm ô 8px hai bên) đủ chứa `so`: chữ số đều nhau 8,2px, dấu 4px.
- *  Không hẹp hơn `toiThieu`. Số tiền không được cắt đuôi "…". */
-export function rongCotTien(so: number, toiThieu: number): number {
-  const chu = vietSo(so);
-  const soChu = chu.replace(/\D/g, "").length;
-  return Math.max(toiThieu, Math.ceil(soChu * 8.2 + (chu.length - soChu) * 4) + 16);
+// Chữ số của phông rộng không đều (đo trên ngăn 27/12/2026, px): "1" hẹp bằng nửa "4".
+const RONG_CHU: Record<string, number> = {
+  "0": 8.8, "1": 5.1, "2": 8.5, "3": 8.6, "4": 9.3, "5": 8.6, "6": 8.9, "7": 7.9, "8": 8.3, "9": 8.9, ".": 3.5,
+};
+
+/** Bề rộng cột tiền của lưới `.lds-g` đủ chứa `so`, `dem` là tổng đệm hai bên ô. Không hẹp hơn `toiThieu`.
+ *  Số tiền không được cắt đuôi "…". */
+export function rongCotTien(so: number, toiThieu: number, dem = 16): number {
+  const chu = [...vietSo(so)].reduce((t, c) => t + (RONG_CHU[c] ?? 8), 0);
+  return Math.max(toiThieu, Math.ceil(chu) + dem);
 }
 
 /** Số tiền rút gọn theo triệu cho ô hẹp (hạn mức): "100 tr", "96,5 tr"; dưới 1 triệu giữ số đủ. */
