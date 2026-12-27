@@ -316,11 +316,11 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
     {
       key: "can_record_output",
       label: "Ghi sản lượng",
-      hint: "Cho phép nhập số làm được, số hỏng của từng công đoạn từ tờ giấy xưởng gửi lên, chọn ngày làm, và thêm lô đầu vào. Lưu ý: số ghi vẫn bị chặn theo số đã nhận từ công đoạn trước.",
+      hint: "Cho phép nhập số làm được, số lỗi của từng công đoạn từ tờ giấy xưởng gửi lên, chọn ngày làm, và sửa lần đã ghi. Lưu ý: số ghi vẫn bị chặn theo số đã nhận từ công đoạn trước.",
       khiTat: {
         phanHe: "kcs",
         label: "Ghi sản lượng",
-        hint: "Cho phép nhập số làm được, số hỏng của từng công đoạn từ tờ giấy xưởng gửi lên, chọn ngày làm, thêm lô đầu vào, và gửi thành phẩm của công đoạn cuối sang kho. Lưu ý: số ghi vẫn bị chặn theo số đã nhận từ công đoạn trước.",
+        hint: "Cho phép nhập số làm được, số lỗi của từng công đoạn từ tờ giấy xưởng gửi lên, chọn ngày làm, sửa lần đã ghi, và gửi thành phẩm của công đoạn cuối sang kho. Lưu ý: số ghi vẫn bị chặn theo số đã nhận từ công đoạn trước.",
       },
     },
     {

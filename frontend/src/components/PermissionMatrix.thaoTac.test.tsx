@@ -61,4 +61,15 @@ describe("Dòng Sản xuất tại xưởng", () => {
     expect(container.innerHTML).toContain("Điều hành");
     expect(container.innerHTML.toLowerCase()).not.toContain("tạm dừng");
   });
+
+  it("chú giải ô Ghi sản lượng chỉ tả việc màn làm được", () => {
+    const row = dong({ module_key: "san_xuat_xuong", scope: "all" });
+    const modules: ModuleDef[] = [{ key: "san_xuat_xuong", label: "Sản xuất tại xưởng", viec_ghi: ["update"] }];
+    const { container } = render(
+      <PermissionMatrix modules={modules} matrix={[row]} onToggle={() => undefined} onScope={() => undefined} />);
+    fireEvent.click(screen.getByRole("button", { name: /chi tiết/ }));
+    const chu = container.innerHTML + [...container.querySelectorAll("[title]")].map((e) => e.getAttribute("title")).join(" ");
+    expect(chu).toContain("sửa lần đã ghi");
+    expect(chu).not.toContain("lô đầu vào");
+  });
 });
