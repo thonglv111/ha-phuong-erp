@@ -16,8 +16,8 @@ const tien = (no: number) => {
 };
 
 describe("BangSaoKe — cột tiền rộng theo số dài nhất", () => {
-  it("số nhỏ giữ 116", () => {
-    expect(tien(10_800_000)).toEqual([116, 116, 116]);
+  it("số nhỏ giữ 104", () => {
+    expect(tien(10_800_000)).toEqual([104, 104, 104]);
   });
 
   it("hàng tỷ thì nới", () => {
@@ -25,6 +25,6 @@ describe("BangSaoKe — cột tiền rộng theo số dài nhất", () => {
     expect(tang).toBeGreaterThanOrEqual(120);
     expect(du).toBeGreaterThanOrEqual(120);
     // Cột không có số lớn thì giữ mức cũ.
-    expect(giam).toBe(116);
+    expect(giam).toBe(104);
   });
 });

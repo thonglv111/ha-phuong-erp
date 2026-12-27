@@ -18,7 +18,7 @@ import { FileText } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { assetUrl, type PayableItemRow, type PayablesDetail } from "../../../../api/client";
-import { ngay, vietSo } from "../../shared/dinhDang";
+import { ngay, rongCotTien, vietSo } from "../../shared/dinhDang";
 import { LienHoaDon } from "../../shared/LienHoaDon";
 import { ChuHan, chuHanDu, HangXep, OTien } from "../../shared/NganCongNo";
 import { gomTheoDon, khoaChon, khoaDong, laDichVu, tenKhoan } from "../shared/helpers";
@@ -32,7 +32,7 @@ type Xep = "don" | "han";
  *  thiểu ≤818px: vừa cột trái của ngăn ở độ rộng mặc định (~840px, trừ thanh cuộn dọc) — không cuộn ngang;
  *  hẹp hơn (dưới 760px) thì khung cuộn. Cột tiền 114px (đủ 9,99 tỷ), Còn nợ 122px (tổng ở dòng Cộng),
  *  Hạn trả 154px (vừa "22/10/2026 còn 14", chữ đủ ở title). Số đã tính đệm ô 10px của lds-g. */
-function cacCot(coChon: boolean, xep: Xep, coHoan = false): { rong: (number | null)[]; toiThieu: number } {
+function cacCot(coChon: boolean, xep: Xep, coHoan: boolean, tien: number[][]): { rong: (number | null)[]; toiThieu: number } {
   // Xếp theo hạn: ô Đợt mang cả mã đơn ("PMH-0012 đợt 2") nên rộng hơn, Hoá đơn nhường lại.
   // Đo 08/10 (Be Vietnam Pro 13px): "22/10/2026 còn 14" (ChuHan gọn) ⇒ Hạn trả 152; Trừ cọc 104 (đủ
   // trăm triệu). Tổng ≤ 818 để vừa khung cột trái đo được 820px (824 cũ luôn hiện thanh cuộn).
@@ -44,7 +44,11 @@ function cacCot(coChon: boolean, xep: Xep, coHoan = false): { rong: (number | nu
   // Tiêu đề "Ngày nhận hàng" / "Ngày hoá đơn" đo ~100px + đệm ⇒ 120 / 114; số hoá đơn co giãn, tối thiểu 112.
   const coGian = 112;
   // Cột "NCC hoàn" chỉ khi có khoản hoàn (#73) — không có thì bảng giữ bề rộng cũ.
-  const rong = [...(coChon ? [38] : []), dot, 120, null, 88, 114, 154, 114, 106, 114, ...(coHoan ? [106] : []), 122];
+  // 27/12/2026: cột tiền nới theo số rộng nhất trong mọi dòng đợt, dòng đơn và dòng Cộng.
+  const [gt, coc, tra, hoan, no] = tien;
+  const o = rongCotTien;
+  const rong = [...(coChon ? [38] : []), dot, 120, null, 88, 114, 154, o(gt, 114), o(coc, 106), o(tra, 114),
+    ...(coHoan ? [o(hoan, 106)] : []), o(no, 122)];
   return { rong, toiThieu: rong.reduce<number>((t, w) => t + (w ?? coGian), 0) };
 }
 
@@ -142,7 +146,12 @@ export function DotConNoBlock({
   // NCC hoàn tiền không gắn đơn cộng nợ lại vào đợt hạn muộn nhất (#36). Có khoản đó thì phải có
   // cột riêng, không thì "Giá trị − Trừ cọc − Đã trả" không ra Còn nợ (#73).
   const coHoan = khoanNo.some((r) => (r.hoan_ncc ?? 0) > 0);
-  const { rong, toiThieu } = cacCot(coChon, xep, coHoan);
+  const { rong, toiThieu } = cacCot(coChon, xep, coHoan,
+    (["amount", "coc_bu", "paid", "hoan_ncc", "con_no"] as const).map((k) => [
+      ...khoanNo.map((d) => d[k] ?? 0), cong(khoanNo, k),
+      ...[...new Set(khoanNo.map((d) => d.purchase_request_id))]
+        .map((id) => cong(khoanNo.filter((d) => d.purchase_request_id === id), k)),
+    ]));
   const soCot = rong.length;
 
   function dao(ids: number[], bat: boolean) {

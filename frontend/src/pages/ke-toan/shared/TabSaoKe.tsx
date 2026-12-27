@@ -99,7 +99,8 @@ export function BangSaoKe({ ben, so, onMoPhieu, onMoDon, onMoDonMua, inAn }: {
   // Bản xem trên ngăn dùng lưới lds-g (lớp căn `n`, dòng mốc `lds-cong`); bản in giữ bảng `ps-tbl` cũ (lớp `r`).
   const lopSo = inAn ? "r" : "n";
   const lopMoc = inAn ? "kt-sk__moc" : "lds-cong";
-  // Trên ngăn: ba cột tiền rộng theo số dài nhất của chính cột đó (đệm ô 10px hai bên), tối thiểu 116.
+  // Trên ngăn: ba cột tiền rộng theo số rộng nhất của chính cột đó (kể cả dấu "−"), tối thiểu 104. Diễn giải
+  // và Ký hiệu để hẹp cho cột Số dư thấy trọn ở ngăn 820px khi số tới trăm triệu.
   const chieu = so.dong.map((d) => {
     const s0 = chieuCongNo(ben, d);
     return LOAI_HOAN.has(d.loai) ? { ...s0, tang: 0, giam: -s0.tang } : s0;
@@ -108,12 +109,12 @@ export function BangSaoKe({ ben, so, onMoPhieu, onMoDon, onMoDonMua, inAn }: {
     [tongTang, ...chieu.map((x) => x.tang)],
     [tongGiam, ...chieu.map((x) => x.giam)],
     [dau, cuoi, ...chieu.map((x) => x.du)],
-  ].map((cot) => Math.max(...cot.map((n) => rongCotTien(n, 116, 20))));
+  ].map((cot) => rongCotTien(cot.map(amDuong), 104));
   return (
     // Bề rộng tối thiểu trên ngăn = tổng cột cố định + 160 cho Diễn giải: ngăn hẹp thì khung cuộn ngang,
     // không ép Diễn giải về 0px (phải trả có thêm ba cột hoá đơn từ 13/10/2026).
     <table className={inAn ? `ps-tbl kt-sk-in${coHdMua ? " kt-sk-in--tra" : ""}` : "lds-g"}
-      style={inAn ? undefined : { minWidth: (coKyHieu ? 102 + 150 + 92 : 102 + 190 + 112 + 88 + 114) + rongTien.reduce((t, w) => t + w, 0) + 160 }}>
+      style={inAn ? undefined : { minWidth: (coKyHieu ? 102 + 150 + 80 : 102 + 190 + 112 + 80 + 114) + rongTien.reduce((t, w) => t + w, 0) + 100 }}>
       {inAn ? (
         // Bản in (vùng chữ A4 = 160mm, 10pt): Ký hiệu "1C26TSV" ~14mm + đệm — 9–11% từng làm gãy mã;
         // Chứng từ "PT-261007-FSAE" ~28mm + đệm ⇒ 20%, ở 16% số phiếu lấn sang cột bên. Diễn giải xuống dòng được.
@@ -150,11 +151,11 @@ export function BangSaoKe({ ben, so, onMoPhieu, onMoDon, onMoDonMua, inAn }: {
         <colgroup>
           <col style={{ width: 102 }} />
           <col style={{ width: coKyHieu ? 150 : 190 }} />
-          {coKyHieu && <col style={{ width: 92 }} />}
+          {coKyHieu && <col style={{ width: 80 }} />}
           {coHdMua && (
             <>
               <col style={{ width: 112 }} />
-              <col style={{ width: 88 }} />
+              <col style={{ width: 80 }} />
               <col style={{ width: 114 }} />
             </>
           )}

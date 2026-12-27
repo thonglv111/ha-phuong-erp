@@ -30,7 +30,7 @@ import { chuHanDu, HangXep, OTien } from "../../shared/NganCongNo";
 
 type Xep = "don" | "han";
 
-const CO_GIAN = 112;
+const CO_GIAN = 96;
 
 type CotTien = "amount" | "hoan_khong_don" | "deposit_offset_amount" | "direct_received_amount" | "remaining_amount";
 
@@ -100,14 +100,19 @@ export function HoaDonConNoBlock({
   // Siết 17/10 cho vừa khung 820px (đo chữ thật trên ngăn): bảng này đệm ô 8px (`.kt-ncn-conno`); Hạn thu chỉ
   // còn ngày ("28/08/2026" 81 ⇒ 98, nới 102 cho "chưa đặt hạn" 84 + viền); tiêu đề "Số hoá đơn" 67 ⇒ 84; Ký hiệu
   // ("1C26TSV") 58 ⇒ 76; tiền giữ đúng sức chứa cũ (Giá trị / Đã thu / Còn nợ ~82px chữ, Trừ cọc ~74px). Tổng 808px.
-  // 27/12: cột tiền rộng theo số dài nhất (dòng Cộng, không dòng nào dài hơn), mức tối thiểu là 96 và 90. Số tới
-  // 99 triệu thì tổng 819px; lớn hơn thì khung `.lds-bang` cuộn ngang, không cắt số.
+  // 27/12: cột tiền rộng theo số rộng nhất trong mọi dòng hoá đơn, dòng trả ngoài đơn, dòng nhóm và dòng Cộng.
+  // Bảng rộng hơn khung thì `.lds-bang` cuộn ngang, cột nút ghim mép phải (`.kt-ghim-nut`). Ngày đọc đủ ⇒ 100px.
   const theoHan = xep === "han";
+  const nhomDon = [...new Set(items.map((r) => r.order_id))].map((id) => items.filter((r) => r.order_id === id));
+  const cacTap = [...nhomDon, items];
+  const cotTien = (k: CotTien) => [...items.map((r) => r[k] ?? 0), ...cacTap.map((ds) => cong(ds, k))];
   const rong: (number | null)[] = [
-    null, 87, ...(theoHan ? [96] : []), 92, 96,
-    rongCotTien(congGiaTri(items), 96), rongCotTien(cong(items, "deposit_offset_amount"), 90),
-    rongCotTien(cong(items, "direct_received_amount"), 90), rongCotTien(cong(items, "remaining_amount"), 96),
-    ...(coThu ? [60] : []),
+    null, 87, ...(theoHan ? [96] : []), 100, 100,
+    rongCotTien([...items.map((r) => r.amount), ...items.map((r) => `+${vietSo(r.hoan_khong_don ?? 0)}`),
+      ...cacTap.map(congGiaTri)], 96),
+    rongCotTien(cotTien("deposit_offset_amount"), 90), rongCotTien(cotTien("direct_received_amount"), 90),
+    rongCotTien(cotTien("remaining_amount"), 96),
+    ...(coThu ? [64] : []),
   ];
   // Ô nhãn của dòng nhóm / dòng Cộng trải hết các cột trước Giá trị: Mã, Số, [Đơn bán], Ngày, Hạn thu.
   const cotDau = theoHan ? 5 : 4;
@@ -220,7 +225,7 @@ export function HoaDonConNoBlock({
         onDoi={setXep}
       />
       <div className="lds-bang">
-        <table className="lds-g kt-ncn-conno" style={{ minWidth: toiThieu }} aria-label="Hoá đơn còn nợ">
+        <table className={coThu ? "lds-g kt-ncn-conno kt-ghim-nut" : "lds-g kt-ncn-conno"} style={{ minWidth: toiThieu }} aria-label="Hoá đơn còn nợ">
           <colgroup>
             {rong.map((w, i) => <col key={i} style={w ? { width: w } : undefined} />)}
           </colgroup>

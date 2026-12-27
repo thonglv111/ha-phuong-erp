@@ -25,10 +25,10 @@ export const COT_MUA_HANG: (CotLuoi & { w?: number; n?: boolean })[] = [
   { key: "khoan", label: "Khoản chi", w: 96 },
   { key: "nguon", label: "Nguồn", w: 220 },
   { key: "han", label: "Hạn chi", w: 104 },
-  { key: "phai_chi", label: "Phải chi", n: true, w: 124 },
-  { key: "coc_tru", label: "Cọc trừ", n: true, w: 124 },
-  { key: "da_chi", label: "Đã chi", n: true, w: 124 },
-  { key: "con", label: "Còn phải chi", n: true, w: 124 },
+  { key: "phai_chi", label: "Phải chi", n: true, w: 132 },
+  { key: "coc_tru", label: "Cọc trừ", n: true, w: 132 },
+  { key: "da_chi", label: "Đã chi", n: true, w: 132 },
+  { key: "con", label: "Còn phải chi", n: true, w: 132 },
   { key: "nut", label: "Thao tác", coDinh: true, w: 130 },
 ];
 

@@ -302,8 +302,9 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
   const hopKetThuc = (
     <ConfirmDialog open={hoiKetThuc === buoc.cong_viec_id} title={`Kết thúc ${buoc.ten}?`} confirmLabel="Kết thúc" busy={hd.busy}
       onConfirm={() => void ketThuc()} onCancel={() => setHoiKetThuc(null)}>
-      <p>{daGhi ? `${buoc.in_chung ? "Cả bài đã ghi" : "Đã ghi"} ${num(daGhi)} ${nhanChangLenh(buoc.don_vi, donViTinhLenh)}.` : "Chưa ghi sản lượng."}</p>
-      <p>Kết thúc rồi thì không mở lại được.</p>
+      <p>{daGhi ? `${buoc.in_chung ? "Cả bài đã ghi" : "Đã ghi"} ${num(daGhi)} ${nhanChangLenh(buoc.don_vi, donViTinhLenh)}.` : "Chưa ghi sản lượng."}
+        <br />
+        Kết thúc rồi thì không mở lại được.</p>
     </ConfirmDialog>
   );
   const vao = nhanChangLenh(buoc.don_vi_vao ?? buoc.don_vi, donViTinhLenh);

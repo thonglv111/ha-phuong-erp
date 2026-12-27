@@ -515,3 +515,32 @@ describe("Khoản dịch vụ ở Công nợ phải trả (04/12/2026)", () => {
     expect(lines).toEqual([{ purchase_invoice_id: 31, amount: 2_000_000 }]);
   });
 });
+
+describe("PayablesDrawer — số hàng tỷ", () => {
+  it("cột tiền của bảng đợt còn nợ nới theo số ở dòng Cộng", async () => {
+    const goc = chiTiet();
+    payablesDetail.mockImplementation(async () =>
+      chiTiet({ items: goc.items.map((d) => (d.delivery_id === 103 ? { ...d, amount: 3_392_500_000, con_no: 3_392_500_000 } : d)) }));
+    await moTabNo();
+    const bang = (await screen.findAllByRole("table"))[0];
+    const tieuDe = [...bang.querySelectorAll("thead th")].map((th) => th.textContent);
+    const cot = [...bang.querySelectorAll("col")].map((c) => parseInt((c as HTMLElement).style.width || "0", 10));
+    expect(cot[tieuDe.indexOf("Giá trị")]).toBeGreaterThanOrEqual(118);
+    expect(cot[tieuDe.indexOf("Còn nợ")]).toBeGreaterThanOrEqual(122);
+  });
+});
+
+describe("PayablesDrawer — dòng rộng hơn tổng", () => {
+  it("tổng 7.111.111.111 hẹp hơn đợt 6.480.000.000: cột theo đợt", async () => {
+    const goc = chiTiet();
+    payablesDetail.mockImplementation(async () => chiTiet({
+      items: goc.items.slice(1, 3).map((d, i) => ({ ...d, amount: i ? 631_111_111 : 6_480_000_000, con_no: i ? 631_111_111 : 6_480_000_000, coc_bu: 0 })),
+    }));
+    await moTabNo();
+    const bang = (await screen.findAllByRole("table"))[0];
+    const tieuDe = [...bang.querySelectorAll("thead th")].map((th) => th.textContent);
+    const cot = [...bang.querySelectorAll("col")].map((c) => parseInt((c as HTMLElement).style.width || "0", 10));
+    expect(cot[tieuDe.indexOf("Còn nợ")]).toBeGreaterThanOrEqual(124);
+    expect(cot[tieuDe.indexOf("Giá trị")]).toBeGreaterThanOrEqual(124);
+  });
+});
