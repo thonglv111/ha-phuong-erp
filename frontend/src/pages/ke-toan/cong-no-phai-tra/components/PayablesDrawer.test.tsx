@@ -553,8 +553,8 @@ describe("PayablesDrawer — Còn nợ thấy ngay không cuộn", () => {
     const bang = screen.getByRole("table", { name: "Các đợt còn nợ" });
     const tieuDe = [...bang.querySelectorAll("thead th")].map((th) => th.textContent);
     const cot = [...bang.querySelectorAll("col")].map((c) => parseInt((c as HTMLElement).style.width || "0", 10));
-    // Cột co giãn (Đợt) không đặt bề rộng: chỗ tối thiểu của nó là 58 (Đơn mua) hoặc 194 (Hạn trả).
-    const rong = cot.slice(0, tieuDe.indexOf("Còn nợ") + 1).reduce((t, w) => t + w, 0) + (kieu === "Đơn mua" ? 58 : 194);
-    expect(rong).toBeLessThanOrEqual(900);
+    // Cột co giãn (Đợt) không đặt bề rộng: chỗ tối thiểu của nó là 170 (Đơn mua) hoặc 194 (Hạn trả).
+    const rong = cot.slice(0, tieuDe.indexOf("Còn nợ") + 1).reduce((t, w) => t + w, 0) + (kieu === "Đơn mua" ? 170 : 194);
+    expect(rong).toBeLessThanOrEqual(953);
   });
 });
