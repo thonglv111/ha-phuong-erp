@@ -347,7 +347,9 @@ export function BaoGiaPage({
   const mocNgay = locMan.ky.moc === "gui" ? "gui" : "tao";
   const nhanNgay = mocNgay === "gui" ? "Ngày gửi khách" : "Ngày tạo";
   const hien = (k: string) => !luoi.an.has(k);
-  const cotHien = luoi.rongHien(luoi.xep(COT_BG).filter((c) => hien(c.key)).map((c) => (c.key === "ngay" ? { ...c, label: nhanNgay } : c)));
+  const cotHien = luoi.rongHien(luoi.xep(COT_BG).filter((c) => hien(c.key)).map((c) => (c.key === "ngay" ? { ...c, label: nhanNgay }
+    // Báo giá thương mại: ô Lãi có thể là chữ "Thiếu giá vốn", 60px thì bị cắt.
+    : c.key === "lai" && laTM ? { ...c, w: 112 } : c)));
   const viTriGia = cotHien.findIndex((c) => c.key === "gia");
   const muc = tabTrangThai.map((t) => ({ ...t, mau: t.key ? MAU_TRANG_THAI[t.key] : undefined }));
   // Sao Việt Nhật (mọi báo giá phải duyệt): thanh chip chỉ còn "Chờ duyệt", bấm lần nữa thì bỏ lọc. Các
@@ -610,7 +612,12 @@ function OBaoGia({
     case "gia":
       return <td className="n">{r.total != null ? soVN(r.total) : <span className="lds-mu3">—</span>}</td>;
     case "lai":
-      return <td className="n">{r.margin_percent != null ? `${Math.round(r.margin_percent)}%` : <span className="lds-mu3">—</span>}</td>;
+      return (
+        <td className="n">
+          {r.margin_percent != null ? `${Math.round(r.margin_percent)}%`
+            : <span className="lds-mu3" title={r.thieu_gia_von ? "Thiếu giá vốn" : undefined}>{r.thieu_gia_von ? "Thiếu giá vốn" : "—"}</span>}
+        </td>
+      );
     case "tt": {
       // Tuổi phiếu: đã gửi N ngày chưa phản hồi → nhắc gọi lại khách (≥ 7 ngày tô đỏ).
       const sentDays =

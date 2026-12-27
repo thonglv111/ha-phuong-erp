@@ -7,6 +7,7 @@ import { ApiError, api, type SxWorkItemChiTiet } from "../../api/client";
 import type { BuocXuong, InChungBuoc, NhapKhoBuoc } from "../../api/sanXuatXuong";
 import { useTat } from "../../auth/permissions";
 import { useAuth } from "../../auth/useAuth";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Icon } from "../../components/Icons";
 import { chuKichThuoc } from "../../lib/loaiKhuon";
 import { num } from "../keHoachSxShared";
@@ -250,6 +251,7 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
   const tat = useTat();
   const boKcs = tat("kcs");
   const tungNguoi = !tat("san_luong_tung_nguoi");
+  const [hoiKetThuc, setHoiKetThuc] = useState<number | null>(null);
   const q = (ct?.quyen ?? {}) as Record<string, boolean | undefined>;
   const luuY = buoc.luu_y.filter((m) => m.noi_dung);
   const lan = ct?.san_luong.batches ?? [];
@@ -289,11 +291,21 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
   const choQuanDoc = !!ct && !!q.confirm_output && !q.run_order && chuaBatDau;
 
   const batDau = () => { if (ct) void hd.batDau(buoc.cong_viec_id, ct.version, tamDung); };
+  // Kết thúc rồi không mở lại được nên hỏi lại trước (27/12/2026). Không thêm điều kiện chặn.
   const ketThuc = async () => {
+    setHoiKetThuc(null);
     if (!ct) return;
     if (await hd.ketThuc(buoc.cong_viec_id, ct.version)) onDaKetThuc();
   };
 
+  const daGhi = buoc.in_chung ? buoc.in_chung.da_ghi : buoc.da_lam;
+  const hopKetThuc = (
+    <ConfirmDialog open={hoiKetThuc === buoc.cong_viec_id} title={`Kết thúc ${buoc.ten}?`} confirmLabel="Kết thúc" busy={hd.busy}
+      onConfirm={() => void ketThuc()} onCancel={() => setHoiKetThuc(null)}>
+      <p>{daGhi ? `${buoc.in_chung ? "Cả bài đã ghi" : "Đã ghi"} ${num(daGhi)} ${nhanChangLenh(buoc.don_vi, donViTinhLenh)}.` : "Chưa ghi sản lượng."}</p>
+      <p>Kết thúc rồi thì không mở lại được.</p>
+    </ConfirmDialog>
+  );
   const vao = nhanChangLenh(buoc.don_vi_vao ?? buoc.don_vi, donViTinhLenh);
   const ra = nhanChangLenh(buoc.don_vi, donViTinhLenh);
   const k = kieuThe(buoc);
@@ -329,7 +341,7 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
           </button>
         )}
         {hienKetThuc && (
-          <button type="button" className={`sxx-nut${toi}`} disabled={hd.busy} onClick={() => void ketThuc()}
+          <button type="button" className={`sxx-nut${toi}`} disabled={hd.busy} onClick={() => setHoiKetThuc(buoc.cong_viec_id)}
             aria-label={`Kết thúc ${buoc.ten}`}>
             <span>Kết thúc</span>
           </button>
@@ -350,6 +362,7 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
     ) : null;
     return (
       <div className="sxx-gn">
+        {hopKetThuc}
         <h3 className="sxx-an">{buoc.ten}</h3>
         {luuY.map((m) => (
           <p key={m.loai} className="sxx-luuy">
@@ -394,6 +407,7 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
   // thì hai cột cạnh nhau để không bỏ trống nửa phải.
   return (
     <div className="sxx-pb">
+      {hopKetThuc}
       <div className="sxx-pb__dau">
         <div className="sxx-pb__ten">
           <h3>{buoc.ten}</h3>
@@ -421,7 +435,7 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
               </button>
             )}
             {hienKetThuc && (
-              <button type="button" className={`sxx-nut${hienGhi ? "" : " sxx-nut--toi"}`} disabled={hd.busy} onClick={() => void ketThuc()}
+              <button type="button" className={`sxx-nut${hienGhi ? "" : " sxx-nut--toi"}`} disabled={hd.busy} onClick={() => setHoiKetThuc(buoc.cong_viec_id)}
                 aria-label={`Kết thúc ${buoc.ten}`}>
                 <Icon name="badgeCheck" size={15} /><span>Kết thúc</span>
               </button>

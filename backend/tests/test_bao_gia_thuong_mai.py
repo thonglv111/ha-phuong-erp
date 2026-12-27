@@ -342,3 +342,25 @@ def test_doi_khach_tren_don_nhap_thi_bo_ten_cua_khach_cu(client, bat_tm):
         assert r.json()["delivery_contact_name"] is None
     else:
         assert r.status_code == 400, r.text
+
+
+def test_hang_chua_co_gia_von_thi_khong_tinh_lai(client, bat_tm):
+    """27/12/2026: hàng chưa từng nhập mà tính vốn 0 thì cột Lãi ra hàng nghìn phần trăm."""
+    h = _admin(client)
+    co, dv = _hang(client, h, "TM-VON1", gia=5000)
+    chua, dv2 = _hang(client, h, "TM-VON2", gia=900000)
+    kh = _khach(client, h, "KH thiếu vốn")
+    _lo(co, dv, 100, 3000)
+    r = client.post("/api/thuong-mai/bao-gia", headers=h, json={"customer_id": kh, "lines": [
+        {"hang_id": co, "dvt": dv, "qty": 10}, {"hang_id": chua, "dvt": dv2, "qty": 10}]})
+    assert r.status_code == 201, r.text
+
+    def dong_ds(headers):
+        ds = client.get("/api/quotations?loai=thuong_mai&size=50", headers=headers).json()["items"]
+        return next(x for x in ds if x["id"] == r.json()["id"])
+
+    row = dong_ds(h)
+    assert row["margin_percent"] is None and row["thieu_gia_von"] is True
+    # Người không có ô Xem giá vốn không được biết gì về giá vốn, kể cả việc thiếu.
+    row = dong_ds(_nguoi("bg_tm_thieu_von", {"bao_gia_thuong_mai": _GHI}))
+    assert row["margin_percent"] is None and row["thieu_gia_von"] is False

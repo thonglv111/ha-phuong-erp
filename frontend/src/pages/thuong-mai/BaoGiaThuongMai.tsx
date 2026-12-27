@@ -239,7 +239,9 @@ export function TrangBaoGiaThuongMai({ quotationId, statuses, navigate, onClose,
   const soDong = nhap ? dong.filter((x) => x.hang).length : d?.items.length ?? 0;
   const dieuKhoanDoc = dieuKhoan.split("\n").map((s) => s.trim()).filter(Boolean);
   const khoaVi = doi ? "Lưu thay đổi trước đã" : undefined;
-  const lai = tongVon != null ? tong.truoc - tongVon : null;
+  // Hàng chưa từng nhập lưu vốn 0: lấy 0 để trừ thì lãi bằng cả giá bán, nên tổng để trống (27/12/2026).
+  const thieuVon = tongVon != null && !!d?.items.some((it) => !it.total_cost_snapshot);
+  const lai = tongVon != null && !thieuVon ? tong.truoc - tongVon : null;
 
   return (
     <main className="rdx-quote bgv bgtm" aria-label={d ? `Báo giá ${d.code}` : "Tạo báo giá thương mại"}>
@@ -503,10 +505,11 @@ export function TrangBaoGiaThuongMai({ quotationId, statuses, navigate, onClose,
               {tong.ck > 0 && <div className="drow"><span className="k">Chiết khấu</span><span className="v">−{soVN(tong.ck)} đ</span></div>}
               <div className="drow"><span className="k">Trước VAT</span><span className="v">{soVN(tong.truoc)} đ</span></div>
               <div className="drow"><span className="k">VAT</span><span className="v">{soVN(tong.vat)} đ</span></div>
-              {tongVon != null && <div className="drow"><span className="k">Giá vốn</span><span className="v">{soVN(tongVon)} đ</span></div>}
-              {lai != null && (
-                <div className="drow profit"><span className="k">Lãi trước VAT</span><span className="v">{lai >= 0 ? "+" : ""}{soVN(lai)} đ</span></div>
+              {tongVon != null && <div className="drow"><span className="k">Giá vốn</span><span className="v">{thieuVon ? "—" : `${soVN(tongVon)} đ`}</span></div>}
+              {tongVon != null && (
+                <div className="drow profit"><span className="k">Lãi trước VAT</span><span className="v">{lai == null ? "—" : `${lai >= 0 ? "+" : ""}${soVN(lai)} đ`}</span></div>
               )}
+              {thieuVon && <p className="dtm__lead">Thiếu giá vốn của hàng chưa nhập.</p>}
             </div>
           </div>
         </div>

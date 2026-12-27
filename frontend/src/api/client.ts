@@ -5066,6 +5066,8 @@ export interface QuotationRow {
   version_count?: number;
   sent_at?: string | null;
   margin_percent?: number | null;
+  /** Báo giá thương mại có hàng chưa có giá vốn nên không tính Lãi. */
+  thieu_gia_von?: boolean;
   product_summary?: string | null;
   updated_at?: string | null;
   salesperson_name?: string | null;
