@@ -88,3 +88,34 @@ describe("HoaDonConNoBlock — ô tiền đủ chỗ", () => {
     expect(parseInt(container.querySelector("table")!.style.minWidth, 10)).toBeLessThanOrEqual(820);
   });
 });
+
+describe("HoaDonConNoBlock — cột tiền rộng theo số dài nhất", () => {
+  const ve = (p: Partial<ReceivableItemRow>, q: Partial<ReceivableItemRow> = {}) => {
+    const { container } = render(
+      <HoaDonConNoBlock items={[{ ...PHAN, ...p }, { ...PHAN_HAI, ...q }]} homNay="2026-12-04" khachChuaDatHan={false}
+        dangLoc={false} coThu onThu={() => {}} />,
+    );
+    const tieuDe = [...container.querySelectorAll("thead th")].map((th) => th.textContent);
+    const cot = [...container.querySelectorAll("col")].map((c) => parseInt((c as HTMLElement).style.width || "0", 10));
+    return {
+      rong: (ten: string) => cot[tieuDe.indexOf(ten)],
+      bang: parseInt(container.querySelector("table")!.style.minWidth, 10),
+    };
+  };
+
+  it("trăm triệu ở Trừ cọc và Đã thu: hai cột nới ra", () => {
+    const t = ve({ amount: 400_000_000, deposit_offset_amount: 150_000_000, direct_received_amount: 150_000_000,
+      remaining_amount: 100_000_000 });
+    expect(t.rong("Trừ cọc")).toBeGreaterThanOrEqual(98);
+    expect(t.rong("Đã thu")).toBeGreaterThanOrEqual(98);
+    expect(t.bang).toBeGreaterThan(820);
+  });
+
+  it("hàng tỷ chỉ hiện ở dòng Cộng thì cột cũng nới theo", () => {
+    const t = ve({ amount: 650_000_000, remaining_amount: 650_000_000 },
+      { amount: 600_000_000, remaining_amount: 600_000_000 });
+    // Cộng 1.250.000.000.
+    expect(t.rong("Giá trị")).toBeGreaterThanOrEqual(110);
+    expect(t.rong("Còn nợ")).toBeGreaterThanOrEqual(110);
+  });
+});
