@@ -1911,6 +1911,8 @@ export interface SxLotVao {
 }
 export interface SxBatch {
   id: number;
+  /** Lần giao bài ghép tự chia từ lần ghi này (không nằm trong `batch_ids` của lần giao). */
+  ban_giao_toa?: number[];
   bat_dau: string;
   ket_thuc: string;
   /** Ngày làm ghi tay (Sản xuất tại xưởng); null = lần ghi thường. Giờ bắt đầu/kết thúc chỉ là giờ nhập thật. */
@@ -2095,6 +2097,8 @@ export interface SxBanGiao {
 export interface SxBanGiaoChangSau {
   cong_viec_id: number;
   ten_cong_doan: string;
+  /** Chỉ có ở việc của bài ghép. */
+  lsx_ma?: string | null;
   to_id: number | null;
   to_ten: string | null;
   du_kien_bat_dau: string | null;

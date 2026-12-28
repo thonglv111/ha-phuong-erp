@@ -760,6 +760,7 @@ class BatchOut(BaseModel):
     # Mẻ đã đi theo một lần bàn giao chưa (`san_xuat_ban_giao_batch`) — form bàn giao chỉ liệt kê
     # mẻ chưa giao.
     da_ban_giao: bool = False
+    ban_giao_toa: list[int] = []
     # VIỆC KHOÁN của mẻ + ảnh chụp lúc ghi (mg `0318`). `viec_khoan_id = None` = mẻ ghi TRƯỚC
     # 18/09/2026 — bày "chưa khai việc khoán", KHÔNG đoán hộ.
     viec_khoan_id: int | None = None
@@ -823,6 +824,7 @@ class BanGiaoOut(BaseModel):
 
 
 class BanGiaoChangSauOut(BaseModel):
+    lsx_ma: str | None = None
     """CHẶNG SAU theo routing lệnh — đích bàn giao hợp lệ duy nhất (§11.2). Nhiều dòng khi bước
     sau tách lần chạy hoặc routing rẽ nhánh; rỗng = bước cuối lệnh (không bàn giao — thành phẩm qua KCS)."""
     cong_viec_id: int

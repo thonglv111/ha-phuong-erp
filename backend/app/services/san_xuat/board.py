@@ -1491,6 +1491,7 @@ def chi_tiet_cong_viec(
     chang_sau = sl.cong_viec_chang_sau(cv)
     chang_sau_to_ten = repo.to_ten_nhan({c.department_id for c in chang_sau if c.department_id})
     ncc_sau = nha_theo_cong_viec(db, chang_sau)
+    lsx_sau = (repo.lsx_nhan({c.lsx_id for c in chang_sau if c.lsx_id}) if cv.bai_ghep_id else {})
     # Mẻ nào đã đi theo lần giao nào — form bàn giao chỉ tick sẵn mẻ chưa giao.
     me_map = sl.me_cua_ban_giao_nhieu([b.id for b in bg_di] + [b.id for b in bg_den])
     me_da_giao = sl.batch_da_giao_ids(cv.id)
@@ -1673,6 +1674,10 @@ def chi_tiet_cong_viec(
                     "nguoi_tham_gia": (nguoi_me := _nguoi_me(b.id)),
                     "so_nguoi": len(nguoi_me),
                     "da_ban_giao": b.id in me_da_giao,
+                    # Điểm toả của bài ghép: lần giao tự chia không nối mẻ qua `batch_ids` mà qua kết
+                    # quả nhánh — không trả ra thì ngăn ghi "Chưa giao" cho mẻ đã giao xong.
+                    "ban_giao_toa": ([k.ban_giao_id for k in sl.ket_qua_nhanh_cua_batch(b.id) if k.ban_giao_id]
+                                     if cv.bai_ghep_id else []),
                     # Việc khoán của mẻ = ẢNH CHỤP lúc ghi, KHÔNG tra danh mục sống: mẻ là chứng
                     # từ, phải đọc lại đúng bối cảnh của nó. Danh mục đổi thì băng dưới nói, và
                     # chỉ đổi khi NGƯỜI bấm (§7.2b).
@@ -1745,6 +1750,8 @@ def chi_tiet_cong_viec(
             {
                 "cong_viec_id": c.id,
                 "ten_cong_doan": c.ten_cong_doan,
+                # Bài ghép toả sang nhiều lệnh: nơi nhận trùng tên công đoạn, phải kèm mã lệnh.
+                "lsx_ma": lsx_sau.get(c.lsx_id, (None,))[0],
                 "to_id": c.department_id,
                 "to_ten": chang_sau_to_ten.get(c.department_id) if c.department_id else None,
                 "du_kien_bat_dau": lich_hien_thi(c.du_kien_bat_dau),

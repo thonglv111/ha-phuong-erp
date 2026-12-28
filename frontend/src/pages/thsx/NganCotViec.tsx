@@ -16,6 +16,9 @@ import "../ke-hoach-sx.css";
 
 /** Khuôn của việc được làm gì — đúng cổng máy chủ: khuôn còn trong kho thì xin xuất bằng quyền Kho,
  *  không thì tích nhận bằng Thực hiện lệnh; khuôn lấy từ kho thì trả cũng bằng quyền Kho. */
+/** Bài ghép: máy chủ ghép tên nhiều khách bằng dấu chấm giữa — ngăn bày mỗi khách một mẩu. */
+export const tachKhach = (s: string | null | undefined) => (s ? s.split(" · ") : []);
+
 export function khuonCuaViec(chiTiet: SxWorkItemChiTiet, canAssign: boolean, coYeuCauXuat: boolean) {
   const cv = chiTiet.cong_viec;
   const coQuyenKho = !!chiTiet.quyen?.warehouse;
@@ -205,7 +208,7 @@ export function NganCotViec({
           {hep && cv.khach_hang && (
             <>
               <dt>Khách</dt>
-              <dd>{cv.khach_hang}</dd>
+              <dd>{tachKhach(cv.khach_hang).map((k) => <span key={k} className="nv-khach">{k}</span>)}</dd>
             </>
           )}
         </dl>

@@ -27,10 +27,11 @@ function gioGhi(b: SxBatch): string {
   return `${String(bd.getDate()).padStart(2, "0")}/${String(bd.getMonth() + 1).padStart(2, "0")}`;
 }
 
-function trangThaiGiao(g: SxBanGiao | null): { txt: string; mau: MauTT } {
-  if (!g) return { txt: "Chưa giao", mau: "xam" };
-  if (choXacNhanLai(g)) return { txt: "Chờ nhận lại", mau: "cam" };
-  return choBenNhan(g) ? { txt: "Chờ nhận", mau: "vang" } : { txt: "Đã nhận", mau: "la" };
+/** Một lần ghi thường đi theo một lần giao; bài ghép tự chia thì mỗi lệnh một lần giao. */
+function trangThaiGiao(ds: SxBanGiao[]): { txt: string; mau: MauTT } {
+  if (ds.length === 0) return { txt: "Chưa giao", mau: "xam" };
+  if (ds.some(choXacNhanLai)) return { txt: "Chờ nhận lại", mau: "cam" };
+  return ds.some(choBenNhan) ? { txt: "Chờ nhận", mau: "vang" } : { txt: "Đã nhận", mau: "la" };
 }
 
 export function NganSanLuong({
@@ -118,13 +119,13 @@ export function NganSanLuong({
       )}
 
       {chiTiet.chia_sang_lenh && (
-        <p className="nv-ghi">Việc này là bài ghép, mỗi lần ghi tự chia sang các lệnh trong bài theo số con trên tờ.</p>
+        <p className="nv-ghi">Việc này là bài ghép, mỗi lần ghi tự giao sang từng lệnh trong bài.</p>
       )}
       {ketQua && ketQua.length > 0 && (
         <div className="thsx-bao thsx-bao--xanh thsx-b-toa nv-toa">
           <div className="thsx-b-toa__dau">
-            <span>Đã chia cho các lệnh trong bài</span>
-            <button type="button" className="thsx-b-x" aria-label="Đóng thông báo chia" onClick={onDongKetQua}>
+            <span>Đã giao cho các lệnh trong bài</span>
+            <button type="button" className="thsx-b-x" aria-label="Đóng thông báo giao" onClick={onDongKetQua}>
               <Icon name="x" size={12} />
             </button>
           </div>
@@ -154,7 +155,8 @@ export function NganSanLuong({
             {ds.map((b) => {
               const dangMo = mo === b.id;
               const g = giaoCua(b);
-              const st = trangThaiGiao(g);
+              const st = trangThaiGiao(g ? [g]
+                : (chiTiet.ban_giao_di ?? []).filter((x) => b.ban_giao_toa?.includes(x.id)));
               const nguoi = dangMo || b.nguoi_tham_gia.length <= NGUOI_GON + 1
                 ? b.nguoi_tham_gia : b.nguoi_tham_gia.slice(0, NGUOI_GON);
               const meSua = g ? sl.batches.filter((x) => x.tot > 0 && (!x.da_ban_giao || g.batch_ids.includes(x.id))) : [];

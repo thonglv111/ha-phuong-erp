@@ -243,14 +243,14 @@ function SanLuongSection({
 
       {chiTiet.chia_sang_lenh && (
         <div className="thsx-bao thsx-bao--xanh thsx-b-bao">
-          Việc này là bài ghép, mỗi lần ghi tự chia sang các lệnh trong bài theo số con trên tờ.
+          Việc này là bài ghép, mỗi lần ghi tự giao sang từng lệnh trong bài.
         </div>
       )}
 
       {ketQuaToa && ketQuaToa.length > 0 && (
         <div className="thsx-bao thsx-bao--xanh thsx-b-bao thsx-b-toa">
           <div className="thsx-b-toa__dau">
-            <span>Đã chia cho các lệnh trong bài</span>
+            <span>Đã giao cho các lệnh trong bài</span>
             <button type="button" className="thsx-b-x" aria-label="Đóng" onClick={() => setKetQuaToa(null)}>
               <Icon name="x" size={12} />
             </button>

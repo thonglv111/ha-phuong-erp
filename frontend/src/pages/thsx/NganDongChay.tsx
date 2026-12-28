@@ -53,6 +53,19 @@ export function NganDongChay({ chiTiet, busy, exec, tenTo, moSanNhan = false, kh
   const sauNhan = di.filter((g) => !choBenNhan(g));
   const conLai = Math.max(0, chiTiet.san_luong.tong_tot - chiTiet.san_luong.da_giao);
   const dauLenh = truoc.length === 0;
+  // Bài ghép toả ra: các lệnh nhận cùng một lô tờ, cộng lại là đếm trùng — ghi số theo từng nơi nhận.
+  const theoNoiNhan = !!chiTiet.chia_sang_lenh;
+  const soCuaNoi = (id: number) => {
+    const cua = di.filter((g) => g.doi_tac_cong_viec_id === id);
+    const cho = cua.filter(choBenNhan);
+    const xong = cua.filter((g) => !choBenNhan(g));
+    return (
+      <>
+        {cho.length > 0 && <span className="nv-canh">{voiDv(tong(cho), cho[0].don_vi)} chờ tổ sau nhận</span>}
+        {xong.length > 0 && <span className="nv-xong">Đã nhận {voiDv(tong(xong), xong[0].don_vi)}</span>}
+      </>
+    );
+  };
 
   const dai = chiTiet.routing ?? [];
   const viTri = viTriHang(dai, cv.id, cv.step_key);
@@ -132,8 +145,10 @@ export function NganDongChay({ chiTiet, busy, exec, tenTo, moSanNhan = false, kh
           ) : chang.map((c) => (
             <div key={c.cong_viec_id} className="nv-o__muc">
               <span>{c.ten_cong_doan}</span>
+              {c.lsx_ma && <span className="nv-mo">{c.lsx_ma}</span>}
               {lanChay(c.phan_doan_so, c.phan_doan_tong) && <span className="nv-mo">{lanChay(c.phan_doan_so, c.phan_doan_tong)}</span>}
               {noiChangSau(c) && <span className="nv-mo">{noiChangSau(c)}</span>}
+              {theoNoiNhan && soCuaNoi(c.cong_viec_id)}
             </div>
           ))}
           <div className="nv-o__duoi">
@@ -159,12 +174,17 @@ export function NganDongChay({ chiTiet, busy, exec, tenTo, moSanNhan = false, kh
                     Giao {voiDv(conLai, dvRa)}
                   </Button>
                 ) : <span className="nv-canh">{voiDv(conLai, dvRa)} chưa giao</span>)}
-                {choSau.length > 0 && (
+                {theoNoiNhan && di.length > 0 && (
+                  <button type="button" className="nv-lk" aria-expanded={moGiao} onClick={() => setMoGiao((o) => !o)}>
+                    Xem lần giao
+                  </button>
+                )}
+                {!theoNoiNhan && choSau.length > 0 && (
                   <button type="button" className="nv-lk nv-canh" aria-expanded={moGiao} onClick={() => setMoGiao((o) => !o)}>
                     {voiDv(tong(choSau), choSau[0].don_vi)} chờ tổ sau nhận
                   </button>
                 )}
-                {sauNhan.length > 0 && (
+                {!theoNoiNhan && sauNhan.length > 0 && (
                   <button type="button" className="nv-lk nv-xong" aria-expanded={moGiao} onClick={() => setMoGiao((o) => !o)}>
                     Đã nhận {voiDv(tong(sauNhan), sauNhan[0].don_vi)}
                   </button>

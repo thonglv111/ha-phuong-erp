@@ -2,6 +2,7 @@
    Không chữ đậm, không hồng nhạt, không viền một cạnh. */
 
 .nv-hd { align-items: center; }
+.nv-khach { display: block; }
 .nv-hd__ma { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 13px; color: var(--ash-2); }
 .nv-hd__ten { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 2px; }
 .nv-hd__ten h2 { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.35; }

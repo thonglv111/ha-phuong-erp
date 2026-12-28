@@ -34,6 +34,11 @@ class BaiGhepRepository:
 
     # --- reads ---------------------------------------------------------------
 
+    def id_cua_lenh(self, lsx_id: int) -> int | None:
+        """Bài ghép chứa lệnh này — None là lệnh không ghép."""
+        return self.db.scalar(
+            select(BaiGhepThanhVien.bai_ghep_id).where(BaiGhepThanhVien.lsx_id == lsx_id))
+
     def get(self, bai_ghep_id: int) -> BaiGhep | None:
         return self.db.execute(
             select(BaiGhep)

@@ -776,10 +776,10 @@ describe("ThsxDrawer · nội dung các tab (ngăn B)", () => {
 
   it("Câu chia mẻ sang các lệnh chỉ hiện ở bước là điểm tách của bài ghép", () => {
     moTab("sl", { chia_sang_lenh: true }, { nguon_loai: "bai_ghep" });
-    expect(screen.getByText(/mỗi lần ghi tự chia sang các lệnh trong bài theo số con trên tờ/)).toBeTruthy();
+    expect(screen.getByText(/mỗi lần ghi tự giao sang từng lệnh trong bài/)).toBeTruthy();
     cleanup();
     moTab("sl", { chia_sang_lenh: false }, { nguon_loai: "bai_ghep" });
-    expect(screen.queryByText(/mỗi lần ghi tự chia/)).toBeNull();
+    expect(screen.queryByText(/mỗi lần ghi tự giao/)).toBeNull();
   });
 
   it("còn hàng chưa giao: ô Giao sang gọi tên nơi nhận kèm nút Giao đúng số; không còn Hỗ trợ chéo", () => {
@@ -839,6 +839,29 @@ describe("ThsxDrawer · nội dung các tab (ngăn B)", () => {
     expect(screen.getByRole("button", { name: "Sửa số" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Chọn lại lần giao" }));
     expect(screen.getByRole("dialog", { name: "Chọn lại sản lượng của lần giao" })).toBeTruthy();
+  });
+
+  it("bài ghép đã giao đủ mọi lệnh: lần ghi ghi Đã nhận, số theo từng lệnh không cộng, mã nói một lần", () => {
+    const noi = (id: number, lsx_ma: string, ten: string) => ({ ...chang[0], cong_viec_id: id, ten_cong_doan: ten, lsx_ma });
+    const lan = (id: number, dich: number) => ({
+      id, doi_tac_cong_viec_id: dich, doi_tac_ten: "Cán", cung_to: false, so_luong: 1500, don_vi: "to",
+      trang_thai: "confirmed", version: 1, batch_ids: [], nguoi_de_xuat: "A", de_xuat_luc: null,
+      nguoi_xac_nhan: "A", xac_nhan_luc: "2026-12-28T13:00:00",
+    });
+    moTab("lv", {
+      chia_sang_lenh: true,
+      ban_giao_chang_sau: [noi(20, "LSX26-0036", "Cán màng bóng"), noi(21, "LSX26-0038", "Cán màng metalize")],
+      ban_giao_di: [lan(26, 20), lan(27, 21)],
+      san_luong: { tong_tot: 1500, da_giao: 1500, batches: [{ ...me(1, "08:00"), tot: 1500, ban_giao_toa: [26, 27] }], don_vi: "to" },
+    }, { nguon_loai: "bai_ghep", nguon_ma: "GB26-0003", nguon_ten: "Bài ghép GB26-0003", khach_hang: "Khách A · Khách B" });
+    expect(khoi("Sản lượng").querySelector(".nv-lan__dong")!.textContent).toContain("Đã nhận");
+    expect(khoi("Sản lượng").textContent).not.toContain("Chưa giao");
+    const o = within(khoi("Nhận và giao"));
+    expect(o.getAllByText("Đã nhận 1.500 to")).toHaveLength(2);
+    expect(khoi("Nhận và giao").textContent).not.toContain("3.000");
+    for (const chu of ["LSX26-0036", "LSX26-0038"]) expect(o.getByText(chu)).toBeTruthy();
+    const dau = document.querySelector(".nv-hd__ma")!;
+    expect(dau.textContent).toBe("Bài ghép GB26-0003Khách AKhách B");
   });
 
   it("lệnh chưa có số kế hoạch: nói thẳng, không có thanh tiến độ và Còn phải làm", () => {

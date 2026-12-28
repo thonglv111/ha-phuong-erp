@@ -140,9 +140,26 @@ class _SoPhatHanh:
                 from ...repositories.bai_ghep_repo import so_con_cua_lenh
 
                 rieng = {"so_con": so_con_cua_lenh(self.db, lsx_id)}
-            self._the[khoa] = the_quy_cach(
+            the = the_quy_cach(
                 {**self.quy_cach(lsx_id=lsx_id, bai_ghep_id=bai_ghep_id), **rieng})
+            if lsx_id and not bai_ghep_id:
+                the = self._theo_giay_bai(the, lsx_id)
+            self._the[khoa] = the
         return self._the[khoa]
+
+    def _theo_giay_bai(self, the: dict | None, lsx_id: int) -> dict | None:
+        """Lệnh trong bài ghép chạy trên TỜ của bài: bước riêng của nó ghi giấy và khổ của bài, không
+        phải giấy khai ở lệnh. Bài chưa chọn giấy thì giữ của lệnh."""
+        from ...repositories.bai_ghep_repo import BaiGhepRepository
+
+        bg_id = BaiGhepRepository(self.db).id_cua_lenh(lsx_id)
+        if bg_id is None or not self._giay_cua_bai(bg_id):
+            return the
+        cua_bai = self.the(bai_ghep_id=bg_id) or {}
+        khoa_giay = ("giay", "dinh_luong", "kho_nguyen", "kho_in")
+        ra = {k: v for k, v in (the or {}).items() if k not in khoa_giay}
+        ra.update({k: cua_bai[k] for k in khoa_giay if k in cua_bai})
+        return ra or None
 
     def _giay_cua_bai(self, bg_id: int) -> dict:
         from ...models.bai_ghep import BaiGhep

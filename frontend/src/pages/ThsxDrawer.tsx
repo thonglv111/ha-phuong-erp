@@ -24,7 +24,7 @@ import { ThsxDoiMay } from "./ThsxDoiMay";
 import { BatchForm, choBenNhan, GHI_DUOC, ThsxExecPanels, type ThsxExec } from "./ThsxExecPanels";
 import type { SxChoCuaViec } from "./thsxChoXacNhan";
 import { ThsxKetQuaKcs } from "./ThsxKetQuaKcs";
-import { khuonCuaViec, NganCotViec } from "./thsx/NganCotViec";
+import { khuonCuaViec, NganCotViec, tachKhach } from "./thsx/NganCotViec";
 import { NganDongChay } from "./thsx/NganDongChay";
 import { ThanhKeoNgan, useCuaSoHep, useDoRongNganChung, useNganHep } from "./thsx/nganKhung";
 import { NganSanLuong } from "./thsx/NganSanLuong";
@@ -337,9 +337,10 @@ function NganViecCuaTo({
           {cv ? (
             <>
               <div className="nv-hd__ma">
-                <span>{cv.nguon_ma}</span>
+                {/* Tên bài ghép đã chứa mã ("Bài ghép GB…") — mã nói một lần. */}
+                {!cv.nguon_ten?.includes(cv.nguon_ma) && <span>{cv.nguon_ma}</span>}
                 {cv.nguon_ten && <span>{cv.nguon_ten}</span>}
-                {cv.khach_hang && !hep && <span>{cv.khach_hang}</span>}
+                {!hep && tachKhach(cv.khach_hang).map((k) => <span key={k}>{k}</span>)}
               </div>
               <div className="nv-hd__ten">
                 <h2>{cv.ten_cong_doan}</h2>
