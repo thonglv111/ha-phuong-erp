@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..models.bai_ghep import BaiGhep, BaiGhepThanhVien
 from ..models.bai_ghep_cong_doan import BaiGhepCongDoan, BaiGhepCongDoanMap
-from ..models.lsx import Lsx
+from ..models.lsx import Lsx, LsxCongDoanVatTu
+from ..models.vat_lieu_kho import HANG_GIAY
 
 NHOM_PRINT = "print"
 
@@ -81,6 +82,18 @@ class BaiGhepRepository:
                 .order_by(BaiGhep.created_at.desc())
             ).scalars()
         )
+
+    def vat_tu_may_tinh(self, buoc_ids: list[int]) -> list[LsxCongDoanVatTu]:
+        """Dòng vật tư MÁY tính (chưa ai gõ định mức) của nhiều bước lệnh — một câu cho cả bài."""
+        if not buoc_ids:
+            return []
+        return list(self.db.scalars(
+            select(LsxCongDoanVatTu)
+            .where(LsxCongDoanVatTu.lsx_cong_doan_id.in_(buoc_ids), LsxCongDoanVatTu.hang_loai != HANG_GIAY,
+                   LsxCongDoanVatTu.tu_dong.is_(True), LsxCongDoanVatTu.sua_tay.is_(False),
+                   LsxCongDoanVatTu.vat_tu_id.is_not(None))
+            .order_by(LsxCongDoanVatTu.id)
+        ))
 
     def lsx_by_ids(self, lsx_ids: list[int]) -> dict[int, Lsx]:
         """id → LSX (kèm công đoạn) cho các LSX được chọn/đang là thành viên."""

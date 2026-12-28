@@ -52,7 +52,7 @@ from ..models.purchase import (
     PR_PENDING,
 )
 from ..models.stock_request import REQ_DONE
-from ..models.vat_lieu_kho import HANG_GIAY
+from ..models.vat_lieu_kho import HANG_GIAY, GiayNguyen
 from ..repositories.ke_hoach_vat_tu_repo import KeHoachVatTuRepository
 from ..repositories.purchase_repo import DepartmentPurchaseRequestRepository
 from .bien_cong_thuc import quy_cach_bien_bai
@@ -1233,16 +1233,21 @@ class KeHoachVatTuService:
 
         neo_bai = buoc_lay_giay_bai_lo(
             self.db, {bg.id: list(self._buoc_chung(bg.id)) for bg in bais if bg.giay_id})
+        vt_bang: dict[int, float] = {}          # vật tư bước riêng theo số của bài
+        co_giay_bai: set[int] = set()           # lệnh mà giấy đã tính ở dòng của bài
+        dong_may = self.bai_ghep_repo.vat_tu_may_tinh(
+            [c.id for i in tv_ids if (l := lenh_map.get(i) or ngoai.get(i)) for c in l.cong_doans])
         for bg in bais:
             ids = [tv.lsx_id for tv in bg.thanh_viens]
             lsx_map = {i: lenh_map[i] if i in lenh_map else ngoai[i]
                        for i in ids if i in lenh_map or i in ngoai}
             self._bai_ctx[bg.id] = lsx_map
-            if not bg.giay_id:
-                continue
             if not all(int(tv.so_con_tren_to or 0) > 0 for tv in bg.thanh_viens):
                 continue    # chưa đủ số con thì chưa có số giấy nào để cân đối
             so_to_dict = self._tinh_so_to(bg, lsx_map)
+            vt_bang.update(self._bg().vat_tu_theo_bang(bg, lsx_map, so_to_dict, dong_may))
+            if not bg.giay_id:
+                continue
             # Khổ + số tờ của giấy bài (spec §4.2), cùng luật với dòng giấy của lệnh: khổ nguyên của
             # bài với `to_nguyen_can`; thiếu khổ nguyên thì khổ tờ in của bài với `tong_to`. Dẫn xuất,
             # không có cột: khổ in sửa ở bài, khổ nguyên đi theo thành viên.
@@ -1265,6 +1270,7 @@ class KeHoachVatTuService:
                 d["ly_do_loi"] = (gy.get("ly_do")
                                   or "Bài ghép chưa tính được khối lượng giấy khổ rộng.")
                 tho.append(d)
+                co_giay_bai.update(ids)
                 continue
             so_to = _f(gy["so_luong"]) or (_f(so_to_dict.get("to_nguyen_can")) if to else 0.0)
             if so_to <= 0:
@@ -1275,6 +1281,7 @@ class KeHoachVatTuService:
                                self._dv_to() if to else gy["don_vi"], so_to, neo)
             d["ly_do_chua_kho"] = "Bài ghép chưa có khổ giấy — khai khổ tờ in của bài."
             tho.append(d)
+            co_giay_bai.update(ids)
 
         # --- vật tư khai tay ở bước lệnh ------------------------------------
         buoc_map = {cd.id: (cd, l) for l in lenh for cd in l.cong_doans}
@@ -1306,7 +1313,12 @@ class KeHoachVatTuService:
             buoc_dau = self._buoc_dau_giay(vts, buoc_map)
             for vt in vts:
                 cd, l = buoc_map[vt.lsx_cong_doan_id]
-                if cd.step_key in bi_buoc_chung_de or _f(vt.so_luong) <= 0:
+                sl = vt_bang.get(vt.id, _f(vt.so_luong))
+                if cd.step_key in bi_buoc_chung_de or sl <= 0:
+                    continue
+                # Giấy của bài chỉ tính một lần, ở dòng của bài. Sóng vẫn theo từng lệnh.
+                if (vt.hang_loai == HANG_GIAY and l.id in co_giay_bai
+                        and getattr(self.db.get(GiayNguyen, vt.vat_tu_id), "loai", None) != "song"):
                     continue
                 if l.id in tron_goi and not (l.id in cap_mo and vt.hang_loai == HANG_GIAY
                                              and l.id not in giay_theo_de_nghi):
@@ -1320,7 +1332,7 @@ class KeHoachVatTuService:
                 hang = khoa_ton(vt.hang_loai, vt.vat_tu_id,
                                 goc=getattr(vt, "don_vi_goc", None) or "",
                                 kho_rong=vt.kho_rong or 0, kho_dai=vt.kho_dai or 0)
-                d = self._dong_lenh(l, hang, vt.don_vi_snapshot, _f(vt.so_luong), cd)
+                d = self._dong_lenh(l, hang, vt.don_vi_snapshot, sl, cd)
                 tho.append(d)
                 if vt.hang_loai == HANG_GIAY:
                     co_giay_buoc.add(l.id)

@@ -81,7 +81,7 @@ from ..models.don_vi_do import DonViDo
 from ..services.kho_giay import (
     DON_VI_TO_KHO, GocMatHang, chuan_kho, don_vi_khai, dong_giay_theo_dau_vao, khoa_ton,
 )
-from ..services.bien_cong_thuc import MAC_DINH_TANG_LENH, ngu_canh_lenh, quy_cach_bien
+from ..services.bien_cong_thuc import MAC_DINH_TANG_LENH, ngu_canh_lenh, quy_cach_bien, thanh_vien_cung_giay
 from ..services.don_vi_do_service import cong_thuc_chu, cong_thuc_the_so
 from ..services.lsx_danh_muc_doi import vat_tu_lech
 from ..services.quy_doi_service import (
@@ -2211,8 +2211,8 @@ class LsxService:
             (ghep and ghep[1].so_con_tren_to) or lsx.so_con
         )
         xa = _f(qc.get("so_manh_xa"))
-        if ghep is not None and (xa_bai := self._manh_xa_theo_bai(qc, ghep[0])):
-            xa = xa_bai
+        if ghep is not None:
+            xa = self._manh_xa_cua_bai(qc, ghep[0]) or xa
         # Cầu `to → cai` KHÔNG phải lúc nào cũng là số con: sách gấp tay thì nhiều TỜ mới gom
         # thành MỘT cuốn (hệ số `1/so_tay`, nhỏ hơn 1), và `con` không vào công thức giấy.
         # Dùng chung hàm với engine tính giá — trước đây tầng này trả thẳng `con` nên lệnh sách
@@ -2272,9 +2272,21 @@ class LsxService:
         nho[lsx.id] = (self.db.get_transaction(), kq)
         return kq
 
+    def _manh_xa_cua_bai(self, qc: dict, bg) -> int | None:
+        """Số mảnh xả của TỜ GIẤY BÀI, chung cho mọi lệnh trong bài (28/12/2026): khổ nguyên lấy ở lệnh
+        in đúng giấy của bài. Không lệnh nào in giấy đó ⇒ 1 (lấy thẳng tờ khổ in). Lệnh đó chưa khai
+        khổ nguyên ⇒ None, giữ số đang có."""
+        lenh = [l for tv in bg.thanh_viens if (l := self.db.get(Lsx, tv.lsx_id)) is not None]
+        cung = thanh_vien_cung_giay(bg, lenh)
+        if not cung:
+            return 1
+        nguon = next((l.quy_cach_json for l in cung
+                      if (l.quy_cach_json or {}).get("kho_nguyen_dai")), qc)
+        return self._manh_xa_theo_bai(nguon or {}, bg)
+
     @staticmethod
     def _manh_xa_theo_bai(qc: dict, bg) -> int | None:
-        """Số mảnh xả tính lại theo KHỔ TỜ IN CỦA BÀI (giấy nguyên vẫn của lệnh).
+        """Số mảnh xả tính lại theo KHỔ TỜ IN CỦA BÀI từ khổ nguyên trong `qc`.
 
         Ghép bài đổi khổ tờ in mà giữ nguyên `so_manh_xa` của bài tính giá thì số giấy nguyên
         phải mua sai theo. Xếp thử cả hai hướng, lấy nhiều hơn — giống `_fit` bên engine tính giá.
@@ -2677,7 +2689,8 @@ class LsxService:
             dong_giay[0].thu_tu <= in_.thu_tu)
 
     def _dung_khau_chuan_bi(self, lsx: Lsx, nguon: NguonChon | None,
-                            phan: tuple[str, ...] = ("giay", "song")) -> list[LsxCongDoan]:
+                            phan: tuple[str, ...] = ("giay", "song"),
+                            dv_bai: DauVaoGiay | None = None) -> list[LsxCongDoan]:
         """Chèn Cắt giấy cuộn / Tề giấy in ngay trước In (theo `nguon`) và Tề sóng ngay trước bước bồi (có sóng
         + có bước bồi), gắn giấy vào bước đầu khâu, sóng vào Tề sóng, ghi `lsx.nguon_giay`. KHÔNG commit.
 
@@ -2692,6 +2705,8 @@ class LsxService:
         qc = lsx.quy_cach_json or {}
         in_ = self._buoc_in(buoc)
         dv = self._dau_vao_giay(lsx, in_.so_luong_vao) if in_ is not None else None
+        # Lệnh trong bài ghép: khổ quyết định khâu là của TỜ GIẤY BÀI, mã giấy trên dòng vẫn của lệnh.
+        dv_khau = dv_bai if dv_bai is not None and dv is not None else dv
         # Phiếu kiểu cũ đã tự khai bước chuẩn bị giấy trước In (xả/cắt tờ): chèn thêm là chia mảnh xả
         # hai lần. Giữ nguyên tuyến, giấy gắn vào bước đầu dòng giấy, lệnh đi luật cũ (`nguon_giay` NULL).
         tram = self._tram()
@@ -2704,7 +2719,7 @@ class LsxService:
         lam_giay = "giay" in phan
         if lam_giay:
             lsx.nguon_giay = nguon.nguon if (nguon is not None and dv is not None) else None
-        khau = [b for ma in (ma_buoc_giay(lsx.nguon_giay, dv) if (lam_giay and lsx.nguon_giay) else [])
+        khau = [b for ma in (ma_buoc_giay(lsx.nguon_giay, dv_khau) if (lam_giay and lsx.nguon_giay) else [])
                 if (b := self._them_buoc_he_thong(lsx, ma)) is not None]
         ts = next((c for c in buoc if self._la_te_song(c)), None)
         boi = next((c for c in buoc if c.cong_doan_id in self._id_boi()), None)
@@ -2739,7 +2754,7 @@ class LsxService:
                 for v in [v for v in c.vat_tus if v.hang_loai == HANG_GIAY and v.vat_tu_id == dv.giay_id]:
                     c.vat_tus.remove(v)
             self.db.flush()
-            self._gan_giay(khau[0] if khau else in_, dv.giay_id, dong_giay_buoc_dau(nguon, dv, 0))
+            self._gan_giay(khau[0] if khau else in_, dv.giay_id, dong_giay_buoc_dau(nguon, dv_khau, 0))
         elif tu_khai and dv is not None and not any(
                 v.hang_loai == HANG_GIAY and v.vat_tu_id == dv.giay_id for v in dong_giay[0].vat_tus):
             self._gan_giay(dong_giay[0], dv.giay_id, {"don_vi_goc": "", "kho_rong": 0, "kho_dai": 0})
@@ -3333,7 +3348,7 @@ class LsxService:
             **{f"don_vi_{k}": v for k, v in don_vi_chuoi(lsx.cong_doans, self._tram()).items()},
             # Lệnh đang ghép chung tờ với ai — màn lệnh trước đây MÙ hoàn toàn, người kế hoạch
             # sửa máy in ở đây mà không biết máy thật nằm ở bài.
-            "bai_ghep": self._bai_ghep_dict(lsx),
+            "bai_ghep": self._bai_ghep_len_buoc(lsx, buoc_dicts),
             # Danh mục Công đoạn đã đổi sau lúc lệnh chụp ảnh — None khi còn khớp hết. Cùng tinh
             # thần `so_luong_*_moi` ngay trên: MÁY ĐỀ XUẤT, NGƯỜI QUYẾT. Không tự đè, chỉ phơi ra.
             "danh_muc_doi": self.danh_muc_doi(lsx),
@@ -3348,7 +3363,19 @@ class LsxService:
         ds = tieu_chi_kcs_lech(self.db, lsx.id)
         return {"so_cong_doan": len(ds), "cong_doans": ds} if ds else None
 
-    def _bai_ghep_dict(self, lsx: Lsx) -> dict | None:
+    def _bai_ghep_len_buoc(self, lsx: Lsx, buoc_dicts: list[dict]) -> dict | None:
+        """Khối bài ghép của lệnh; lệnh trong bài thì ngăn bước hiện lượng vật tư theo số của bài."""
+        theo_bang: dict[int, float] = {}
+        co_so: dict[int, float] = {}
+        bai = self._bai_ghep_dict(lsx, vat_tu_theo_bang=theo_bang, co_so=co_so)
+        for b in buoc_dicts if theo_bang else []:
+            b["sl_vao_bai"] = co_so.get(b["id"])
+            for v in b["vat_tus"]:
+                v["so_luong"] = theo_bang.get(v["id"], v["so_luong"])
+        return bai
+
+    def _bai_ghep_dict(self, lsx: Lsx, vat_tu_theo_bang: dict[int, float] | None = None,
+                       co_so: dict[int, float] | None = None) -> dict | None:
         """Khối bài ghép của lệnh (None nếu in riêng) — DẪN XUẤT, đọc sống từ bài."""
         ghep = self._ghep_cua(lsx)
         if ghep is None:
@@ -3401,6 +3428,8 @@ class LsxService:
         self._nap_cd(self._cd_nap_ids | {
             c.cong_doan_id for x in lsx_map.values() for c in x.cong_doans if c.cong_doan_id})
         so_to = bsvc.tinh_so_to(bg, lsx_map)
+        if vat_tu_theo_bang is not None:
+            vat_tu_theo_bang.update(bsvc.vat_tu_theo_bang(bg, lsx_map, so_to, co_so=co_so))
         return {
             "id": bg.id, "ma": bg.ma, "trang_thai": bg.trang_thai,
             "may_id": may_id, "may_ten": self._may_names({may_id}).get(may_id) if may_id else None,

@@ -49,13 +49,11 @@ const ZOOM_MAX = 2.5;
 
 const kepZoom = (z: number) => Math.min(Math.max(z, ZOOM_MIN), ZOOM_MAX);
 
-/** Sàn RIÊNG của phép TỰ căn vừa khung khi màn hẹp (≤768px). KHÁC `ZOOM_MIN`: người dùng chủ động
- *  bấm "−" vẫn xuống được tới `ZOOM_MIN` để nhìn toàn cảnh — chỉ cấm MÁY tự thu quá tay.
- *  Dưới 0,55 chữ trên thẻ không đọc được. Đổi lại sơ đồ không lọt trọn khung ở 375px, phải vuốt. */
-const SAN_CAN_VUA_HEP = 0.55;
-const MAN_HEP_PX = 768;
-const sanCanVua = () =>
-  typeof window !== "undefined" && window.innerWidth <= MAN_HEP_PX ? SAN_CAN_VUA_HEP : ZOOM_MIN;
+/** Sàn của phép TỰ căn lúc mở: dưới mức này chữ trên thẻ không đọc được, nên sơ đồ dài thì cuộn
+ *  ngang. Toàn cảnh (tới `ZOOM_MIN`) chỉ khi người dùng bấm "Căn vừa" hay "−". */
+const SAN_TU_CAN = 0.75;
+/** Phần cửa sổ dành cho đầu trang khi "Căn vừa" tính chiều cao (khung cao theo nội dung). */
+const CHUA_DAU_TRANG = 220;
 
 /** Biên nội dung theo toạ độ CHƯA nhân zoom. Dùng cho cả phép căn vừa lẫn kích thước vùng cuộn —
  *  mặt vẽ cố định thì thanh cuộn sẽ kéo vào hàng nghìn pixel trắng. */
@@ -230,6 +228,7 @@ export function BaiGhepDagCanvas({
   // gọi hook này thì chưa ai nạp bảng ⇒ thẻ in mã trần "to"/"cai" (E2E 27/09/2026).
   useNapTenDonVi();
   const containerRef = useRef<HTMLDivElement>(null);
+  const khungRef = useRef<HTMLDivElement>(null);
 
   // Viewport State — vị trí do scrollLeft/scrollTop của vùng cuộn quyết, KHÔNG còn state `pan`.
   const [zoom, setZoom] = useState(0.92);
@@ -363,19 +362,20 @@ export function BaiGhepDagCanvas({
     return { w: b.w, h: maxY };
   }, [positions, sd.gop, caoGop]);
 
-  /** Căn vừa THẬT: đo khung, đo nội dung, chọn tỉ lệ nhỏ hơn giữa hai chiều rồi cuộn về góc.
-   *  Không phóng quá 100% — bài nhỏ mà kéo giãn ra thì thẻ vỡ nét.
-   *  `clientWidth/Height` ĐÃ GỒM đệm của vùng cuộn, phải trừ ra mới đúng chỗ vẽ được. */
-  const canVua = useCallback(() => {
+  /** `toanCanh`: thu cho lọt cả hai chiều (nút "Căn vừa"). Không thì chỉ thu theo bề ngang và giữ
+   *  sàn đọc được; chiều cao do khung nở theo nội dung. Không phóng quá 100%.
+   *  `clientWidth` ĐÃ GỒM đệm của vùng cuộn, phải trừ ra mới đúng chỗ vẽ được. */
+  const canVua = useCallback((toanCanh = false) => {
     const el = containerRef.current;
     if (!el || bien.w <= PAD_BIEN || bien.h <= PAD_BIEN) return;
     const cs = getComputedStyle(el);
     const rong = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    const cao = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    if (rong <= 0 || cao <= 0) return;
-    // Sàn `sanCanVua()` chỉ chặn phép TỰ căn; `Math.min(…, 1)` vẫn giữ luật không phóng quá 100%.
-    setZoom(kepZoom(Math.max(Math.min(rong / bien.w, cao / bien.h, 1), sanCanVua())));
-    el.scrollTo({ left: 0, top: 0 });
+    if (!(rong > 0)) return;
+    const caoKhung = document.fullscreenElement ? el.clientHeight : window.innerHeight - CHUA_DAU_TRANG;
+    const cao = caoKhung - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const ti = toanCanh && cao > 0 ? Math.min(rong / bien.w, cao / bien.h) : rong / bien.w;
+    setZoom(kepZoom(Math.max(Math.min(ti, 1), toanCanh ? ZOOM_MIN : SAN_TU_CAN)));
+    el.scrollTo?.({ left: 0, top: 0 });
   }, [bien]);
 
   const handleResetLayout = () => {
@@ -385,8 +385,9 @@ export function BaiGhepDagCanvas({
   };
 
   const handleFitView = () => {
-    tuChinhZoomRef.current = false;
-    canVua();
+    // Đã chủ động xem toàn cảnh thì khung đổi cao theo đó không được tự căn đè lại.
+    tuChinhZoomRef.current = true;
+    canVua(true);
   };
 
   const doiZoom = (tinh: (z: number) => number) => {
@@ -411,16 +412,17 @@ export function BaiGhepDagCanvas({
     return () => ro.disconnect();
   }, [canVua]);
 
+  // Cả khung (gồm thanh công cụ) vào toàn màn hình; trạng thái nút đi theo trình duyệt vì người dùng
+  // thoát được bằng Esc mà không bấm nút.
   const handleToggleFullscreen = () => {
-    if (!containerRef.current) return;
-    if (!isFullscreen) {
-      if (containerRef.current.requestFullscreen) containerRef.current.requestFullscreen();
-      setIsFullscreen(true);
-    } else {
-      if (document.exitFullscreen) document.exitFullscreen();
-      setIsFullscreen(false);
-    }
+    if (document.fullscreenElement) void document.exitFullscreen?.();
+    else void khungRef.current?.requestFullscreen?.();
   };
+  useEffect(() => {
+    const doi = () => setIsFullscreen(!!khungRef.current && document.fullscreenElement === khungRef.current);
+    document.addEventListener("fullscreenchange", doi);
+    return () => document.removeEventListener("fullscreenchange", doi);
+  }, []);
 
   // Lăn thường / Shift+lăn để cho chính vùng cuộn lo (cuộn hết mới nhả sang trang). Ctrl/Cmd+lăn thì
   // thu phóng — phải gắn tay với passive:false, vì onWheel của React là listener thụ động nên
@@ -527,7 +529,7 @@ export function BaiGhepDagCanvas({
   );
 
   return (
-    <div className={`bgsd-canvas-wrap ${showGrid ? "has-dot-grid" : ""}`}>
+    <div ref={khungRef} className={`bgsd-canvas-wrap ${showGrid ? "has-dot-grid" : ""}`}>
       <div className="bgsd-canvas__toolbar">
         <button type="button" className="bgsd-tb-btn" onClick={() => doiZoom((z) => z - 0.12)} title="Thu nhỏ" aria-label="Thu nhỏ sơ đồ">
           <Icon name="minus" size={14} />
@@ -560,7 +562,7 @@ export function BaiGhepDagCanvas({
           type="button"
           className="bgsd-tb-btn"
           onClick={handleToggleFullscreen}
-          title="Toàn màn hình"
+          title={isFullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
           aria-label={isFullscreen ? "Thoát toàn màn hình" : "Xem sơ đồ toàn màn hình"}
         >
           <Icon name="fullscreen" size={14} />

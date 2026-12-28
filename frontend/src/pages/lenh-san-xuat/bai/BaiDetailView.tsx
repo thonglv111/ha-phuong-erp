@@ -515,7 +515,7 @@ export function BaiDetailView({
             />
           </div>
 
-          <div className="bi-doi">
+          <div className={`bi-doi${soDo ? " is-so-do" : ""}`}>
             <div className="bi-the bi-cot">
               <div className="bi-tieu">
                 <h2>Công đoạn</h2>

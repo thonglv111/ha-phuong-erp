@@ -36,6 +36,7 @@ import {
   nhanGiayTheoDauVao,
   patchLoaiBuoc,
   tenBuoc,
+  type SoBai,
 } from "./lsxBuoc";
 
 // Bước THUÊ NGOÀI: nhà gia công lo máy, người, vật tư, thời gian. Lệnh chỉ gắn cờ (13/11/2026):
@@ -98,6 +99,7 @@ export function LsxBuocDrawer({
   tenKhach,
   onTaoKhuon,
   napGoiY,
+  soBai,
   vatTuRefs,
   giayRefs,
   phuThuocRefs,
@@ -143,6 +145,9 @@ export function LsxBuocDrawer({
   onTaoKhuon: (input: import("../api/client").KhuonMoiInput) => Promise<import("../api/client").KhuonChonDuoc>;
   /** Lượng gợi ý từng món cho bước đã lưu (`row.id`) — hỏi khi mở ngăn, không đi kèm chi tiết lệnh. */
   napGoiY?: (buocId: number) => Promise<EditRow["vat_tu_goi_y"]>;
+  /** Lệnh đang nằm trong bài ghép và đang xem ở trang bài: số vào–ra của bước theo BÀI (đúng số
+   *  bảng đang hiện, kể cả khi đang gõ chưa lưu). `null` hai ô = bài chưa đủ số con. */
+  soBai?: SoBai;
   vatTuRefs: RefRow[] | null;
   giayRefs: RefRow[] | null;
   phuThuocRefs: import("../api/client").LsxPhuThuocOption[];
@@ -211,6 +216,11 @@ export function LsxBuocDrawer({
   // thức chung nào ở danh mục nói hộ — số bản kẽm đổi theo số màu/số mặt/số bài của TỪNG đơn. Nên
   // đây là chỗ DUY NHẤT khai được, và khai xong thì danh mục thôi kéo lại (`tu_khai_don_vi` ở BE).
   const laNgoaiDong = row.tren_dong_giay === false;
+  // Bước trên dòng giấy của lệnh trong bài: số của lệnh rời (lúc chưa ghép) không còn đúng.
+  const theoBai = !deLen && !laNgoaiDong ? soBai : undefined;
+  const slVao = deLen ? deLen.so_luong_vao : theoBai ? theoBai.vao : Number(row.so_luong_vao || 0);
+  const slRa = deLen ? deLen.so_luong_ra : theoBai ? theoBai.ra : Number(row.so_luong_ra || 0);
+  const soHien = (v: number | null | undefined) => (v == null ? "—" : num(v));
   const khaiTay = laNgoaiDong && canUpdate;
   // Hao THẬT = vào − ra quy về đơn vị vào. `hao_hut` chỉ là phần tờ CỐ ĐỊNH (bậc % cho ra 0 ở đây),
   // in thẳng nó thì bước hao 3% hiện "0 tờ (+3%)" trong khi máy đã cộng 77 tờ vào số vào.
@@ -219,8 +229,10 @@ export function LsxBuocDrawer({
   const haoPct = Number(row.hao_hut_pct || 0);
   const haoThat = laNgoaiDong
     ? haoCoDinh
+    : theoBai && (theoBai.vao == null || theoBai.ra == null) ? 0
     : Math.max(0, Math.round(
-        Number(row.so_luong_vao || 0) - Number(row.so_luong_ra || 0) / (Number(row.he_so_quy_doi) || 1),
+        Number((theoBai ? theoBai.vao : row.so_luong_vao) || 0)
+          - Number((theoBai ? theoBai.ra : row.so_luong_ra) || 0) / (Number(row.he_so_quy_doi) || 1),
       ));
   const dvOpts = useMemo<SelectOption<string>[]>(() => {
     const ds = donViOptions();
@@ -682,13 +694,13 @@ export function LsxBuocDrawer({
                         </div>
                       ) : (
                         <>
-                          <span className="khsx-flow-node__val">{num(deLen ? deLen.so_luong_vao : Number(row.so_luong_vao || 0))}</span>
+                          <span className="khsx-flow-node__val">{soHien(slVao)}</span>
                           <span className="khsx-unit-pill">{dvNhan(row.don_vi_vao)}</span>
                         </>
                       )}
                     </div>
                     <span className="khsx-flow-node__hint">
-                      {deLen ? `Số của bài ghép ${baiGhep?.ma}` : khaiTay ? "Bước ngoài dòng giấy — kế hoạch tự khai" : "Đầu vào công đoạn"}
+                      {deLen ? `Số của bài ghép ${baiGhep?.ma}` : theoBai ? "Số theo bài ghép" : khaiTay ? "Bước ngoài dòng giấy — kế hoạch tự khai" : "Đầu vào công đoạn"}
                       {nutTuTinh("so_luong_vao")}
                     </span>
                   </div>
@@ -737,7 +749,7 @@ export function LsxBuocDrawer({
                     </div>
 
                     <div className="khsx-flow-node__val-row">
-                      {laBuocCuoi ? (
+                      {laBuocCuoi && !theoBai ? (
                         <div className="khsx-flow-input-wrap">
                           <input
                             type="number"
@@ -776,13 +788,27 @@ export function LsxBuocDrawer({
                         </div>
                       ) : (
                         <>
-                          <span className="khsx-flow-node__val">{num(deLen ? deLen.so_luong_ra : Number(row.so_luong_ra || 0))}</span>
+                          <span className="khsx-flow-node__val">{soHien(slRa)}</span>
                           <span className="khsx-unit-pill">{dvNhan(row.don_vi_ra)}</span>
                         </>
                       )}
                     </div>
                     <span className="khsx-flow-node__hint">
-                      {laBuocCuoi
+                      {laBuocCuoi && theoBai ? (
+                        <label>
+                          Giao khách{" "}
+                          <input
+                            type="number"
+                            min={1}
+                            className="khsx-flow-editable-input"
+                            aria-label="Số thành phẩm giao khách"
+                            value={slRaCuoi}
+                            disabled={!canUpdate}
+                            onChange={(e) => setSlRaCuoi(e.target.value)}
+                            onBlur={() => onPatchLsx?.({ so_luong_dat: Math.max(0, Number(slRaCuoi) || 0) })}
+                          />
+                        </label>
+                      ) : laBuocCuoi
                         ? "Số thành phẩm giao khách"
                         : khaiTay
                           ? `Gõ số rồi bấm ${nutLuu} — số này xuống thẳng thẻ việc của tổ`

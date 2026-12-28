@@ -4,7 +4,7 @@
 // bên pytest — grep chuỗi trên mã nguồn. Nó chứng minh KÝ TỰ tồn tại, không chứng minh render:
 // đổi `n.buoc.map(...)` thành `n.buoc.filter(...).map(...)` là đỏ dù đúng, còn để nguyên chuỗi đó
 // trong một comment thì xanh dù đã xoá sạch UI.
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 // Nhãn chặng/đơn vị nạp qua `useNapTenDonVi` (cần token + `authed`) — giả hai bảng nhỏ.
@@ -121,5 +121,25 @@ describe("xếp hàng & xếp cột", () => {
       ],
     });
     expect(tinhCot(sd).hoiTu).toBe(false);
+  });
+});
+
+describe("toàn màn hình", () => {
+  it("cả khung gồm thanh công cụ vào toàn màn hình, thoát bằng Esc thì nút đổi theo", () => {
+    let dang: Element | null = null;
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => dang });
+    const xin = vi.fn(function (this: Element) { dang = this; fireEvent(document, new Event("fullscreenchange")); });
+    Object.defineProperty(HTMLElement.prototype, "requestFullscreen", { configurable: true, value: xin });
+    render(<BaiGhepDagCanvas sd={soDo({ nhanh: [nhanh({ lsx_id: 1, buoc: [buoc({ step_key: "a", ten: "Bế" })] })] })}
+      chon={null} onChon={() => {}} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Xem sơ đồ toàn màn hình" }));
+    const khung = xin.mock.contexts[0] as HTMLElement;
+    expect(khung.contains(screen.getByRole("button", { name: "Phóng to sơ đồ" }))).toBe(true);
+    expect(screen.getByRole("button", { name: "Thoát toàn màn hình" })).toBeInTheDocument();
+
+    dang = null;
+    fireEvent(document, new Event("fullscreenchange"));
+    expect(screen.getByRole("button", { name: "Xem sơ đồ toàn màn hình" })).toBeInTheDocument();
   });
 });
