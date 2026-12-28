@@ -373,7 +373,8 @@ export function BaiGhepDagCanvas({
     if (!(rong > 0)) return;
     const caoKhung = document.fullscreenElement ? el.clientHeight : window.innerHeight - CHUA_DAU_TRANG;
     const cao = caoKhung - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    const ti = toanCanh && cao > 0 ? Math.min(rong / bien.w, cao / bien.h) : rong / bien.w;
+    // Chừa bề rộng một thanh cuộn: khung cao theo nội dung nên thanh dọc hiện sau phép đo.
+    const ti = toanCanh && cao > 0 ? Math.min((rong - 12) / bien.w, cao / bien.h) : rong / bien.w;
     setZoom(kepZoom(Math.max(Math.min(ti, 1), toanCanh ? ZOOM_MIN : SAN_TU_CAN)));
     el.scrollTo?.({ left: 0, top: 0 });
   }, [bien]);

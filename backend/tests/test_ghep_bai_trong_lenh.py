@@ -447,6 +447,11 @@ def test_mot_lan_luu_bai(client):
     assert [t["so_con_tren_to"] for t in sau["thanh_vien"]] == [4, 6]
     assert sau["ghi_chu"] == "bình tay"
 
+    with SessionLocal() as db:
+        cau = db.query(AuditLog).filter_by(action="sua_bai_ghep").order_by(AuditLog.id.desc()).first().detail
+    ma = {t["lsx_id"]: t["lsx_ma"] for t in sau["thanh_vien"]}
+    assert f"Con trên tờ: {ma[a]} trống → 4, {ma[b]} trống → 6" in cau
+
     r = client.put(f"{API}/{bai['id']}", headers=h, json={"ghi_chu": "đè", "updated_at": cu})
     assert r.status_code == 409 and "tải lại" in r.json()["detail"], r.text
 

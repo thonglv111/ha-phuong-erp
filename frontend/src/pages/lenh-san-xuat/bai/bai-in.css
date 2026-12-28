@@ -19,6 +19,9 @@
 .bi .bi-tabs button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 11px 12px;
   font: 500 13.5px var(--ff-sans); color: var(--ash-2); cursor: pointer; border-radius: 0; box-shadow: none; white-space: nowrap; }
 .bi .bi-tabs button[aria-selected="true"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--rust); }
+/* Dải tab cuộn ngang nên viền tiêu điểm bên ngoài bị xén còn hai vạch dọc: vẽ vào trong, chỉ khi dùng phím. */
+.bi .bi-tabs button:focus:not(:focus-visible) { outline: none; }
+.bi .bi-tabs button:focus-visible { outline: 2px solid var(--rust); outline-offset: -2px; }
 .bi-thieu-cau { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; color: #92400e; }
 .bi-loi { margin: 0; font-size: 13px; color: #b45309; }
 .bi-loi.bi-trong { padding: 10px 18px 0; }
@@ -48,7 +51,7 @@
 .bi-ql__sp { min-width: 112px; }
 @media (min-width: 721px) { .bi .bi-ql td[data-n="Giấy"] { min-width: 112px; } }
 /* Ba cột số đứng sát nhau đọc thành một cụm. */
-@media (min-width: 721px) { .bi .bi-ql th:nth-last-child(2), .bi .bi-ql td[data-n="Dư"] { padding-left: 16px; padding-right: 12px; } }
+@media (min-width: 721px) { .bi .bi-ql th:nth-last-child(2), .bi .bi-ql td[data-n="Dư"] { padding-left: 12px; padding-right: 8px; } }
 .bi .bi-ql .bi-ql__bai td { background: #f8fafc; border-top: 1px solid var(--rule); }
 .bi-ql__tong { padding-right: 11px; }
 .bi input.bi-o { width: 56px; height: 34px; min-height: 0; border: 1px solid var(--rule); border-radius: 8px; text-align: right;
@@ -177,7 +180,10 @@
 }
 .bi .bai-vl { padding: 14px 16px; }
 .bi .bai-vl .khsx-vl__tieu-de { font-size: 14.5px; font-weight: 500; color: var(--ink); }
-@media (max-width: 720px) { .bi .bai-vl { overflow-x: auto; } }
+@media (max-width: 720px) {
+  .bi .bai-vl { overflow-x: auto; }
+  .bi .bai-vl .khsx-vl__khung { border: 0; border-radius: 0; }
+}
 .bi .bi-to__anh { display: block; width: 100%; max-height: 320px; object-fit: contain; }
 .bi .bi-to__chu { margin: 4px 0; font-size: 12.5px; color: var(--ash); }
 .bi .bi-so__con { padding-left: 14px; font-size: 12.5px; color: var(--ash); }

@@ -679,11 +679,18 @@ class GhepBaiService(BaiGhep2Service):
             if doi_so & set(data):
                 self._chan_dang_giu_cho(bg)
             kho_cu = self.kho_lay_bai(bg)
+            con_cu = {tv.lsx_id: tv.so_con_tren_to for tv in bg.thanh_viens}
             self._ap_du_lieu(bg, data, actor)
             bg.updated_at = datetime.now(timezone.utc)
             self.db.flush()
             self.theo_bai(bg)
             cau = f"Cập nhật bài ghép {bg.ma}"
+            doi_con = [(tv.lsx_id, con_cu.get(tv.lsx_id), tv.so_con_tren_to) for tv in bg.thanh_viens
+                       if con_cu.get(tv.lsx_id) != tv.so_con_tren_to]
+            if doi_con:
+                lsx_map = self._lsx_map(bg)
+                cau += ". Con trên tờ: " + ", ".join(
+                    f"{lsx_map[i].ma} {cu or 'trống'} → {moi or 'trống'}" for i, cu, moi in doi_con)
             if (kho_moi := self.kho_lay_bai(bg)) != kho_cu:
                 cau += f". Giấy lấy kho: {_nhan_kho_lay(kho_cu)} → {_nhan_kho_lay(kho_moi)}"
             self.audit.create(
