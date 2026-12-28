@@ -1113,6 +1113,8 @@ export interface BaiGhep2VatTuNhom {
   hang_id: number;
   hang_ma: string | null;
   hang_ten: string | null;
+  kho_rong?: number;
+  kho_dai?: number;
   don_vi_goc: string | null;
   tong_can: number;
   dong: BaiGhep2VatTuDong[];

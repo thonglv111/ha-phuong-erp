@@ -14,23 +14,22 @@ import { Button } from "../../../components/Button";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { EmptyState } from "../../../components/EmptyState";
 import { Icon } from "../../../components/Icons";
-import { keVatTuBaiGhep } from "../../baiGhep2VatTu";
 import { BangLoi, TrangThaiPill } from "../../keHoachSxShared";
-import { LsxVatTuPanel } from "../../LsxVatTuPanel";
-import { bangKeVatTu } from "../../lsxVatTu";
 import { nhanPhanThieu, themKhuonVaoLenh } from "../../lsxBuoc";
 import { useNapTenDonVi } from "../../tenDonVi";
 import { useDanhMucBuoc } from "../danhMucBuoc";
 import {
-  bodyLuuBai, chuKyGop, goiYCon, khoaCuaBai, nhapTuBai, oCuaThieu, tachKhiTick, vatTuPhanBai, type NhapBai,
+  bodyLuuBai, chuKyGop, goiYCon, khoaCuaBai, nhapTuBai, oCuaThieu, tachKhiTick, type NhapBai,
 } from "./bai";
 import { BangCongDoan } from "./BangCongDoan";
 import type { NhapLenh } from "./KhoiBuocLenh";
 import { bodyBuoc, nhapTuBuoc, type NhapBuoc } from "./nhapBuoc";
 import { QuyCachBang } from "./QuyCachBang";
 import { ToInChung, useCoTam } from "./ToInChung";
-import { DauLenh, NhatKyBai, TepCuaLenh } from "./TabTepNhatKy";
+import { NhatKyBai, TepCuaLenh } from "./TabTepNhatKy";
+import { TabVatTu } from "./TabVatTu";
 import { useThayDoiMoi } from "./useThayDoiMoi";
+import { monCuaBai } from "./vatTuBai";
 import "../../bai-ghep.css";
 import "./bai-in.css";
 
@@ -597,25 +596,18 @@ export function BaiDetailView({
           </div>
         </div>
 
-        {tab === "vattu" && (
-          <>
-            <div className="khsx-spec__card">
-              <div className="khsx-spec__card-head"><h4 className="khsx-spec__title">Vật tư của bước làm chung</h4></div>
-              <div className="khsx-spec__card-body">
-                {vt ? <LsxVatTuPanel ke={keVatTuBaiGhep(sd, vatTuPhanBai(vt))} />
-                  : <EmptyState icon="box" inline title="Chưa tải được vật tư của bài" />}
-              </div>
-            </div>
-            {lenhs.map((l) => (
-              <div key={l.id} className="khsx-spec__card">
-                <div className="khsx-spec__card-head"><DauLenh lenh={l} mau={mauLenh(l.id)} onMo={moLenh} /></div>
-                <div className="khsx-spec__card-body">
-                  <LsxVatTuPanel ke={bangKeVatTu({ congDoans: rieng(l) })} />
-                </div>
-              </div>
-            ))}
-          </>
-        )}
+        {tab === "vattu" && (vt ? (
+          <TabVatTu
+            mons={monCuaBai(vt, sd, lenhs, rieng)}
+            lenhs={lenhs}
+            mau={mauLenh}
+            du={d.thanh_vien.every((t) => t.so_con_tren_to > 0)}
+            chuaLuu={!!thayDoi}
+            onMoLenh={moLenh}
+            onMoKeHoach={navigate && d.trang_thai !== "nhap" && can("ke_hoach_vat_tu", "read")
+              ? () => roi(() => navigate("ke-hoach-vat-tu", { focusLsxMa: d.ma })) : null}
+          />
+        ) : <EmptyState icon="box" inline title="Chưa tải được vật tư của bài" />)}
 
         {/* Giữ nguyên khi đổi tab để hàng chờ tải tệp chạy tiếp. */}
         {daMoTep && (
