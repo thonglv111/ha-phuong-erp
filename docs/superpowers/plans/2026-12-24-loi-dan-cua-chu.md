@@ -144,3 +144,13 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
   Chốt đơn, phần mềm không tự chốt.
 - G8: hộp Xuất hàng của Hà Phương điền sẵn số quá tồn, không hiện tồn, bấm xuất thì sinh yêu cầu treo ở kho. Phiếu giao hàng thay hộp này phải hiện tồn và chặn trước khi
   tạo yêu cầu.
+
+## Sách hướng dẫn: để sau
+
+28/12/2026 chủ dặn "ẩn luôn lượt chạy đi", rồi "cái việc sửa tài liệu thì note lại để sau đi". Mã đã ẩn tab Lượt chạy, tab Phân việc và khối "Việc vai này nhận" ở Phòng ban;
+các sách dưới đây còn tả ba chỗ đó, chờ chủ gọi mới sửa:
+
+- Cấu hình, bản Sao Việt Nhật (`docs/huong-dan-cau-hinh`): mục Việc vai này nhận, câu "Bốn tab", mục Đơn bị kẹt (`qt-luot-chay`), mục Tab Phân việc (`phan-viec`, `phan-viec-quyen`), ảnh `21b`, `qt-01`, `qt-12`, `qt-13`, `pv-01`.
+- Kinh doanh, bản Sao Việt Nhật: `viec-lap-don`, `giao-viec`. Kế hoạch sản xuất: `viec-lap-lenh`.
+- Hà Phương: Cấu hình (`quy-trinh-duyet-luot`, `phan-viec`, câu kể các tab, khối ở vai trò), Kinh doanh (hai đoạn "bật phân việc").
+- Đơn kẹt không còn chỗ xem chung: viết lại lối xử lý theo tab Ủy quyền và Luồng duyệt.

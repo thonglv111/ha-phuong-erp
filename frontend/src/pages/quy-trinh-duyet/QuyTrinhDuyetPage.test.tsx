@@ -77,4 +77,13 @@ describe("Quy trình duyệt: bấm lại mục đang mở", () => {
     render(<Vo />);
     expect(screen.getByText("Trang luồng bao_gia")).toBeTruthy();
   });
+
+  it.each(["luot-chay", "phan-viec"])("tab %s đang ẩn: không có trên dải tab, địa chỉ cũ về Luồng duyệt", (tab) => {
+    window.history.replaceState(null, "", `/?man=quy-trinh-duyet&tab=${tab}`);
+    render(<Vo />);
+    expect(screen.queryByText("Lượt chạy")).toBeNull();
+    expect(screen.queryByText("Phân việc")).toBeNull();
+    expect(screen.getByText("Ủy quyền")).toBeTruthy();
+    expect(screen.getByText("Mở luồng Báo giá")).toBeTruthy();
+  });
 });

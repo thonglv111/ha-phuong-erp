@@ -169,7 +169,7 @@ export function TabHangGiao({
         </ul>
       ) : (
         <div className="lds-sheet pgh-cuon">
-          <table className="lds-g pgh-ct">
+          <table className={coGia ? "lds-g pgh-ct pgh-ct--gia" : "lds-g pgh-ct"}>
             <thead>
               <tr>
                 <th className="c pgh-c-stt">#</th>
