@@ -142,7 +142,7 @@ export function bangKeVatTu(args: {
       to: c.department_ten ?? null,
       may: c.may_ten ?? null,
       tren_dong_giay: c.tren_dong_giay !== false,
-      sl_vao: soHoac0(c.so_luong_vao),
+      sl_vao: soHoac0(c.sl_vao_bai ?? c.so_luong_vao),
       dv_vao: nhanChang(c.don_vi_vao),
       sl_ra: soHoac0(c.so_luong_ra),
       dv_ra: nhanChang(c.don_vi_ra),

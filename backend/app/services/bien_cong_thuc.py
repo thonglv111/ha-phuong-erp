@@ -549,6 +549,15 @@ def quy_cach_bien(lsx) -> dict:
 # 8 con/tờ. Hỏi "bài này số lượng đặt bao nhiêu" là câu hỏi sai — không có đáp án đúng để điền.
 BIEN_KHONG_CO_O_BAI: tuple[str, ...] = ("so_luong", "so_con", "dai_tp", "rong_tp", "cao_tp")
 
+def thanh_vien_cung_giay(bai, thanh_vien) -> list:
+    """Lệnh thành viên in đúng giấy của bài. Bài chưa chọn giấy ⇒ mọi lệnh (chưa có gì để so)."""
+    giay = getattr(bai, "giay_id", None)
+    if not giay:
+        return list(thanh_vien)
+    return [l for l in thanh_vien
+            if int((getattr(l, "quy_cach_json", None) or {}).get("giay_id") or 0) == int(giay)]
+
+
 def quy_cach_bien_bai(bai, *, thanh_vien=(), so_to=None, muc=None) -> dict:
     """Như `quy_cach_bien` nhưng cho BÀI GHÉP — nguồn số thứ ba của cùng bộ biến.
 
@@ -574,10 +583,11 @@ def quy_cach_bien_bai(bai, *, thanh_vien=(), so_to=None, muc=None) -> dict:
     trạng của lệnh.
     """
     tv = [x for x in (thanh_vien or []) if x is not None]
+    cung_giay = thanh_vien_cung_giay(bai, tv)
 
-    def _tu_thanh_vien(*khoa: str):
+    def _tu_thanh_vien(*khoa: str, trong=tv):
         """Giá trị đầu tiên khai được trong các thành viên — quy cách chung nên lấy cái nào cũng thế."""
-        for lenh in tv:
+        for lenh in trong:
             q = getattr(lenh, "quy_cach_json", None) or {}
             for k in khoa:
                 if q.get(k):
@@ -587,9 +597,10 @@ def quy_cach_bien_bai(bai, *, thanh_vien=(), so_to=None, muc=None) -> dict:
     qc: dict = {
         "kho_in_dai": getattr(bai, "kho_in_dai", None),
         "kho_in_rong": getattr(bai, "kho_in_rong", None),
-        "kho_nguyen_dai": _tu_thanh_vien("kho_nguyen_dai", "kho_dai"),
-        "kho_nguyen_rong": _tu_thanh_vien("kho_nguyen_rong", "kho_rong"),
-        "gsm": _tu_thanh_vien("gsm"),
+        # Khổ nguyên + định lượng là của TỜ GIẤY bài đang chạy, không mượn của lệnh in giấy khác.
+        "kho_nguyen_dai": _tu_thanh_vien("kho_nguyen_dai", "kho_dai", trong=cung_giay),
+        "kho_nguyen_rong": _tu_thanh_vien("kho_nguyen_rong", "kho_rong", trong=cung_giay),
+        "gsm": _tu_thanh_vien("gsm", trong=cung_giay),
         "quy_cach_in": _tu_thanh_vien("quy_cach_in"),
     }
     st = so_to or {}

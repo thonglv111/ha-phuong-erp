@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { KhuonChonDuoc, KhuonMoiInput, LsxBaiGhep, LsxCongDoan } from "../api/client";
-import { LsxRoutingTable } from "./LsxRoutingTable";
+import { LsxRoutingTable, type HopBuocLenh } from "./LsxRoutingTable";
 
 vi.mock("./tenDonVi", async (goc) => ({
   ...(await goc<typeof import("./tenDonVi")>()), useNapTenDonVi: () => undefined,
@@ -183,5 +183,34 @@ describe("LsxRoutingTable — khuôn ngay trên dòng bước", () => {
     render(<Trang onDirty={vi.fn()} khoa="Lệnh đã phát hành" />);
     expect(screen.getByText("chưa chốt khuôn")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Chọn khuôn/ })).toBeNull();
+  });
+});
+
+describe("Ngăn bước của lệnh trong bài, mở từ trang bài", () => {
+  const moNgan = async (so: Record<string, { vao: number | null; ra: number | null }>) => {
+    let hop: HopBuocLenh | null = null;
+    render(
+      <LsxRoutingTable
+        trongBai={{ onNhap: vi.fn(), so, an: { onRows: vi.fn(), dieuKhien: (h) => { hop = h; } } }}
+        congDoans={[buoc({ step_key: "can", ten: "Cán", so_luong_vao: 1000, so_luong_ra: 1000 })]}
+        soLuongDat={1000} leadTime={null} baiGhep={null} congDoanRefs={[]} toRefs={[]} mayRefs={[]}
+        khuonRefs={[]} tenSanPham="Hộp" tenKhach="" onTaoKhuon={vi.fn()} vatTuRefs={[]} giayRefs={[]}
+        phuThuocRefs={[]} canUpdate giuCho={false} saving={false} onSave={vi.fn()} onPatchLsx={vi.fn()}
+        onMacDinhBuoc={vi.fn()} onXemTruocBuoc={vi.fn().mockResolvedValue({})}
+        onXemTruocRouting={vi.fn()} onDirtyChange={vi.fn()} dvChuoi={{ to: "tờ", tp: "con" } as never}
+        giayId={1} songId={null}
+      />,
+    );
+    await waitFor(() => expect(hop).not.toBeNull());
+    act(() => hop!.moNgan("can"));
+    return [...document.querySelectorAll(".khsx-flow-node__val")].map((x) => x.textContent);
+  };
+
+  it("hiện số của bài, không phải số lúc lệnh còn rời", async () => {
+    expect(await moNgan({ can: { vao: 2000, ra: 2000 } })).toEqual(["2.000", "2.000"]);
+  });
+
+  it("bài chưa đủ số con thì để trống", async () => {
+    expect(await moNgan({})).toEqual(["—", "—"]);
   });
 });

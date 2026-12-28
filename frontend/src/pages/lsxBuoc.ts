@@ -872,3 +872,6 @@ export function nhanPhanThieu(cu: LsxDetail, moi: LsxDetail): LsxDetail {
   if (cu.id !== moi.id) return cu;
   return { ...cu, thieu: moi.thieu, thieu_buoc: moi.thieu_buoc, trang_thai: moi.trang_thai, updated_at: moi.updated_at };
 }
+
+/** Số vào–ra của một bước theo BÀI ghép; null = bài chưa đủ số con. */
+export interface SoBai { vao: number | null; ra: number | null }

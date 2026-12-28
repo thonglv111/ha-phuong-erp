@@ -45,6 +45,7 @@ import {
   tenBuoc,
   toBody,
   toEdit,
+  type SoBai,
 } from "./lsxBuoc";
 import { lamSau, nhanhCuaBuoc } from "./nhanhBuoc";
 import "./dag-routing.css";
@@ -183,6 +184,8 @@ export function LsxRoutingTable({
    *  Bản đang sửa đẩy lên trang bài qua `onNhap` (null = chưa sửa gì) để một nút lưu gửi cả trang.
    *  Hàm phải giữ nguyên giữa các lần vẽ. */
   trongBai?: {
+    /** Số vào–ra theo bài của từng bước (khoá `step_key`), cho ngăn bước. */
+    so?: Record<string, SoBai>;
     onNhap: (nhap: NhapCongDoan | null) => void;
     /** Trang bài vẽ bảng gộp nhiều lệnh: ở đây chỉ còn hộp sửa, ngăn bước và dải báo. */
     an?: { onRows: (rows: EditRow[]) => void; dieuKhien: (h: HopBuocLenh | null) => void };
@@ -1332,6 +1335,7 @@ export function LsxRoutingTable({
           tenKhach={tenKhach}
           onTaoKhuon={taoKhuon}
           napGoiY={napGoiY}
+          soBai={trongBai?.so ? trongBai.so[rows[moBuoc].key] ?? { vao: null, ra: null } : undefined}
           vatTuRefs={vatTuRefs}
           giayRefs={giayRefs}
           phuThuocRefs={phuThuocRefs}

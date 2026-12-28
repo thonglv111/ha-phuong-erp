@@ -1,5 +1,4 @@
 // Phần tính thuần của trang bài ghép: không dính React để kiểm được riêng.
-import type { BaiGhep2VatTuHieuLuc } from "../../../api/client";
 import type { BaiThieu, BaiTrongLenh, BuocDoan } from "../../../api/lsxGhep";
 
 export interface NhapBai {
@@ -67,7 +66,7 @@ export interface HangCongDoan {
  *  riêng của từng lệnh; các bước đã gộp thành một bước chung thì là một dòng. */
 export function gopHang(
   lenh: { lsxId: number; buoc: { key: string; congDoanId: number | null }[] }[],
-  gop: { step_key: string; thanh_vien: { lsx_step_key: string }[] }[],
+  gop: { step_key: string; thanh_vien: { lsx_id?: number; lsx_step_key: string }[] }[],
 ): HangCongDoan[] {
   const chung = new Map(gop.flatMap((g) => g.thanh_vien.map((t) => [t.lsx_step_key, g.step_key] as const)));
   const hang = lenh.map((l) => ({
@@ -81,7 +80,15 @@ export function gopHang(
   const ra: HangCongDoan[] = [];
   for (;;) {
     const dau = hang.filter((h) => h.ds.length).map((h) => h.ds[0]);
-    if (!dau.length) return ra;
+    if (!dau.length) {
+      // Bản tính thử có thể thêm bước mà lệnh đã lưu chưa có (bài cần tề giấy): vẫn là làm chung.
+      for (const x of ra) {
+        for (const t of gop.find((g) => g.step_key === x.chung)?.thanh_vien ?? []) {
+          if (t.lsx_id != null && hang.some((h) => h.lsxId === t.lsx_id)) x.o[t.lsx_id] ??= t.lsx_step_key;
+        }
+      }
+      return ra;
+    }
     // Lấy bước đầu hàng mà không lệnh nào còn phải làm việc khác trước nó.
     const chon = dau.find((d) => !hang.some((h) => h.ds.findIndex((x) => x.nhom === d.nhom) > 0)) ?? dau[0];
     const o: Record<number, string> = {};
@@ -146,17 +153,6 @@ export function oCuaThieu(t: BaiThieu): string | null {
   if (t.ma === "thieu_giay") return "gb-giay";
   if (t.ma === "thieu_kho_in") return "gb-kho";
   return null;
-}
-
-/** Chỉ phần vật tư của bước làm chung, số cần cộng lại theo đúng phần đó. */
-export function vatTuPhanBai(vt: BaiGhep2VatTuHieuLuc): BaiGhep2VatTuHieuLuc {
-  return {
-    ...vt,
-    items: vt.items.flatMap((i) => {
-      const dong = i.dong.filter((x) => x.pham_vi === "bai_ghep");
-      return dong.length ? [{ ...i, dong, tong_can: dong.reduce((s, x) => s + (Number(x.nhu_cau) || 0), 0) }] : [];
-    }),
-  };
 }
 
 export interface OXep { lsxId: number; con: number; w: number; h: number }

@@ -5,7 +5,7 @@ import {
   api, type KhuonChonDuoc, type KhuonMoiInput, type LsxDetail, type LsxPhuThuocOption, type LsxXemTruocRoutingRow,
 } from "../../../api/client";
 import { LsxRoutingTable, type HopBuocLenh, type NhapCongDoan } from "../../LsxRoutingTable";
-import { donViChuoi, type EditRow } from "../../lsxBuoc";
+import { donViChuoi, type EditRow, type SoBai } from "../../lsxBuoc";
 import type { DanhMucBuoc } from "../danhMucBuoc";
 
 export interface NhapLenh {
@@ -14,11 +14,13 @@ export interface NhapLenh {
 }
 
 export function KhoiBuocLenh({
-  lenh, token, danhMuc, canUpdate, mo, onDaMo, onNhap, onKhuonMoi, deLen, onRows, onHop,
+  lenh, token, danhMuc, canUpdate, mo, onDaMo, onNhap, onKhuonMoi, deLen, so, onRows, onHop,
 }: {
   /** Bước đang chạy chung theo bản đang hiện (có thể chưa lưu). */
   deLen: NonNullable<LsxDetail["bai_ghep"]>["buoc_bi_de"];
   onRows: (lsxId: number, rows: EditRow[]) => void;
+  /** Số vào–ra theo bài của từng bước, đúng số bảng đang hiện (bước chưa đủ số thì vắng). */
+  so: Record<string, SoBai>;
   onHop: (lsxId: number, hop: HopBuocLenh | null) => void;
   lenh: LsxDetail;
   token: string;
@@ -57,13 +59,12 @@ export function KhoiBuocLenh({
     onNhap(id, congDoan || doiSl != null ? { congDoan, soLuongDat: doiSl } : null);
   }, [onNhap, id, congDoan, soLuongDat, lenh.so_luong_dat]);
 
-  const trongBai = useMemo(() => ({
-    onNhap: setCongDoan,
-    an: {
-      onRows: (rows: EditRow[]) => onRows(id, rows),
-      dieuKhien: (h: HopBuocLenh | null) => onHop(id, h),
-    },
+  // `an` giữ nguyên danh tính: đổi theo số của bài là bảng ẩn đẩy `rows` lên lại, lặp vô tận.
+  const an = useMemo(() => ({
+    onRows: (rows: EditRow[]) => onRows(id, rows),
+    dieuKhien: (h: HopBuocLenh | null) => onHop(id, h),
   }), [id, onRows, onHop]);
+  const trongBai = useMemo(() => ({ onNhap: setCongDoan, an, so }), [an, so]);
   const baiGhep = useMemo(
     () => lenh.bai_ghep && { ...lenh.bai_ghep, buoc_bi_de: deLen }, [lenh.bai_ghep, deLen]);
   const xemTruocBuoc = useCallback(

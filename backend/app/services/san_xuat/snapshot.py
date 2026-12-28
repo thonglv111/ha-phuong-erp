@@ -57,6 +57,21 @@ class _SoPhatHanh:
         self._qc_bai: dict[int, dict] = {}
         self._the: dict[tuple, dict | None] = {}
         self._cay = None
+        self._vt_bai: dict[int, dict[int, float]] = {}
+
+    def vat_tu_theo_bang(self, lsx_id: int | None) -> dict[int, float]:
+        """Lệnh trong bài: định mức vật tư bước riêng theo số của bài (`vat_tu_theo_bang`)."""
+        if lsx_id is None:
+            return {}
+        if lsx_id not in self._vt_bai:
+            from ...models.lsx import Lsx
+
+            lsx = self.db.get(Lsx, lsx_id)
+            theo_bang: dict[int, float] = {}
+            if lsx is not None:
+                self._lsx_svc()._bai_ghep_dict(lsx, vat_tu_theo_bang=theo_bang)
+            self._vt_bai[lsx_id] = theo_bang
+        return self._vt_bai[lsx_id]
 
     def bo_phan(self, dept_id: int | None) -> int | None:
         """Bộ phận nhận của bước (07/11/2026). Bước mới lưu thẳng bộ phận; bước cũ còn trỏ nhóm
@@ -314,6 +329,7 @@ def _hanh_ly(so: _SoPhatHanh, cd, *, lsx_id: int | None, bai_ghep_id: int | None
         "don_vi_ra": cd.don_vi_ra,
         "ngoai_dong": not tren_dong_giay(cd.don_vi_vao, cd.don_vi_ra, tram),
         "thoi_luong": so.thoi_luong(cd, qc),
+        "vat_tu_theo_bang": so.vat_tu_theo_bang(lsx_id),
         # Dặn dò của người lập kế hoạch (ô "Ghi chú kỹ thuật cho thợ"). KHÔNG chụp
         # `yeu_cau_ky_thuat`: câu đó viết cho NHÀ GIA CÔNG, không phải cho tổ trong xưởng.
         "ghi_chu": (getattr(cd, "ghi_chu", None) or "").strip() or None,
@@ -349,7 +365,7 @@ def _khuon(db, cd) -> list[dict] | None:
     return ra or None
 
 
-def _vat_tu(cd) -> list[dict]:
+def _vat_tu(cd, theo_bang: dict[int, float] | None = None) -> list[dict]:
     """Ảnh danh sách vật tư của bước (đọc quan hệ `.vat_tus` — đã snapshot mã/tên/đơn vị từ trước)."""
     out: list[dict] = []
     for vt in getattr(cd, "vat_tus", []) or []:
@@ -358,7 +374,7 @@ def _vat_tu(cd) -> list[dict]:
             "ma": vt.vat_tu_ma_snapshot,
             "ten": vt.vat_tu_ten_snapshot,
             "don_vi": vt.don_vi_snapshot,
-            "so_luong": _num(vt.so_luong),
+            "so_luong": _num((theo_bang or {}).get(vt.id, vt.so_luong)),
         })
     return out
 
@@ -507,7 +523,7 @@ def _cong_viec_theo_phan_doan(
             # / trên một lượt), chia nữa là chia hai lần. Sản lượng đã mang phần của phân đoạn —
             # và ba số PHÚT CHẠY thì có, vì chúng là tổng chứ không phải định mức (xem `_dinh_muc`).
             dinh_muc_json=_dinh_muc(cd, hanh_ly, ty_le),
-            vat_tu_json=_vat_tu(cd),
+            vat_tu_json=_vat_tu(cd, hanh_ly["vat_tu_theo_bang"]),
             # Dặn dò + thẻ quy cách: chụp CÙNG LÚC với vật tư, cùng lý do — thẻ việc phải tự đủ.
             ghi_chu=hanh_ly["ghi_chu"], quy_cach_json=hanh_ly["quy_cach_json"],
             # Con dao: chụp CÙNG LÚC với vật tư, cùng một lý do — bàn tổ và các màn theo dõi phải tự

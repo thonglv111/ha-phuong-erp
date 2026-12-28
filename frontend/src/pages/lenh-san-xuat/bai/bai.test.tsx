@@ -88,6 +88,11 @@ describe("trang bài ghép", () => {
       ],
       [{ step_key: "g", thanh_vien: [{ lsx_step_key: "a1" }, { lsx_step_key: "b1" }] }],
     );
+    // Bản tính thử thêm bước tề cho lệnh chưa có: dòng chung vẫn tính đủ hai lệnh.
+    expect(gopHang(
+      [{ lsxId: 11, buoc: [b("a1", 5)] }, { lsxId: 12, buoc: [] }],
+      [{ step_key: "g", thanh_vien: [{ lsx_id: 11, lsx_step_key: "a1" }, { lsx_id: 12, lsx_step_key: "moi" }] }],
+    ).map((h) => h.o)).toEqual([{ 11: "a1", 12: "moi" }]);
     expect(hang.map((h) => [h.chung, h.o])).toEqual([
       ["g", { 11: "a1", 12: "b1" }],
       [null, { 11: "a2" }],

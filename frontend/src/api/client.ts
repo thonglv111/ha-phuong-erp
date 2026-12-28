@@ -1113,6 +1113,8 @@ export interface BaiGhep2VatTuNhom {
   hang_id: number;
   hang_ma: string | null;
   hang_ten: string | null;
+  kho_rong?: number;
+  kho_dai?: number;
   don_vi_goc: string | null;
   tong_can: number;
   dong: BaiGhep2VatTuDong[];
@@ -3078,6 +3080,8 @@ export interface LsxCongDoan {
   /** Số ĐÚNG RA phải là theo danh mục HIỆN TẠI, chỉ có khi KHÁC số đã lưu. null = không lệch.
    *  Lệnh là ảnh chụp nên server không tự đè — màn gạch số cũ rồi mời bấm Lưu. */
   so_luong_vao_moi: number | null;
+  /** Lệnh trong bài ghép: số tờ vào mà định mức vật tư của bước đang tính theo. */
+  sl_vao_bai?: number | null;
   so_luong_ra_moi: number | null;
 }
 export interface LsxCongDoanBody {

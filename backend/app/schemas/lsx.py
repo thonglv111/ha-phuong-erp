@@ -343,6 +343,8 @@ class LsxCongDoanOut(BaseModel):
     # Số ĐÚNG RA phải là theo danh mục HIỆN TẠI, khi nó KHÁC số đã lưu (None = không lệch).
     # Lệnh là ẢNH CHỤP nên server không tự đè — chỉ phơi ra để màn gạch số cũ + mời "Tính lại".
     so_luong_vao_moi: float | None = None
+    # Lệnh trong bài ghép: số tờ vào mà định mức vật tư của bước đang tính theo (số của bài).
+    sl_vao_bai: float | None = None
     so_luong_ra_moi: float | None = None
     phu_thuoc_step_keys: list[str] = Field(default_factory=list)
     vat_tus: list[LsxBuocVatTuOut] = Field(default_factory=list)
