@@ -2,16 +2,15 @@
 (spec 2026-12-23 mục 6.5)."""
 from __future__ import annotations
 
-import pytest
 from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.models.bai_ghep import TT_DA_PHAT_HANH, BaiGhep
 from app.models.bai_ghep_cong_doan import BaiGhepCongDoan
 from app.models.cong_doan import CongDoan
-from app.models.vat_lieu_kho import GiayNguyen, VatTuInAn
+from app.models.vat_lieu_kho import GiayNguyen
 from tests.test_duong_nong import _login
-from tests.test_ghep_bai_dong_bo import _lay, _luu, _step_keys
+from tests.test_ghep_bai_dong_bo import _lay, _luu
 from tests.test_lenh_chuan_bi_giay import _ton
 from tests.test_ghep_bai_trong_lenh import API, _ghep, _lsx, _nen, _ok
 
@@ -82,78 +81,39 @@ def test_de_trong_thi_y_nhu_truoc(client):
     assert _giay(client, h, bai["id"]) == 200
 
 
-@pytest.mark.parametrize("bu_hao, vao_xa", [(0, 125), (30, 140), (31, 141)])
-def test_go_tay_thay_het_hao_buoc_chung_va_nam_o_in(client, bu_hao, vao_xa):
-    ids, h, _, bai = _bai(client, hao_xa=7)
-    sau = _luu(client, h, bai["id"], bu_hao=bu_hao)
-    can = 250 + bu_hao
-    st = sau["so_to"]
-    assert (st["tong_to"], st["to_nguyen_can"]) == (can, vao_xa)
-    assert st["hao_de_xuat"] == bai["so_to"]["hao_de_xuat"], "số máy đề xuất vẫn để đối chiếu"
-    ghi = _so_buoc(bai["id"])
-    assert ghi["Xả giấy"][0] == vao_xa and ghi["Xả giấy"][2] == 0
-    assert ghi["In offset"] == (can, 250, bu_hao)
-    assert ghi["Cán màng"] == (250, 250, 0)
-    assert _so_do(client, h, bai["id"]) == ghi
-    assert _giay(client, h, bai["id"]) == vao_xa
-    # Xoá số gõ tay thì về đúng số máy tính ban đầu.
-    lai = _luu(client, h, bai["id"], bu_hao=None)
-    assert lai["so_to"]["tong_to"] == bai["so_to"]["tong_to"]
-
-
-def test_doan_chung_khong_co_in_thi_nam_o_buoc_cuoi_tren_dong_giay(client):
-    ids, h, _, bai = _bai(client)
+def _go_tay_cu(bai_id: int, hao: int, trang_thai: str | None = None) -> None:
+    """Số gõ tay còn nằm trong DB từ trước khi bỏ ô nhập."""
     db = SessionLocal()
     try:
-        # Đoạn chung do máy gộp luôn có In; bỏ nhóm In để đi nhánh dự phòng.
-        for c in db.scalars(select(BaiGhepCongDoan).where(
-                BaiGhepCongDoan.bai_ghep_id == bai["id"], BaiGhepCongDoan.nhom == "print")):
-            c.nhom = "finishing"
-        db.get(BaiGhep, bai["id"]).hao_hut_setup = 30
-        db.get(BaiGhep, bai["id"]).hao_hut_chay = 0
+        bg = db.get(BaiGhep, bai_id)
+        bg.hao_hut_setup, bg.hao_hut_chay = hao, 0
+        if trang_thai:
+            bg.trang_thai = trang_thai
         db.commit()
     finally:
         db.close()
-    so = _so_do(client, h, bai["id"])
-    assert so == {"Xả giấy": (140, 280, 0), "In offset": (280, 280, 0), "Cán màng": (280, 250, 30)}
 
 
-def test_doi_bu_hao_tinh_lai_vat_tu_dinh_muc(client):
+def test_bai_chua_phat_hanh_tinh_theo_danh_muc_du_con_so_go_tay_cu(client):
     ids, h, _, bai = _bai(client)
-    db = SessionLocal()
-    try:
-        vt = VatTuInAn(ma="VT-BH", ten="Mực", don_vi_gia="kg", cong_thuc_dinh_muc="sl_vao / 100")
-        db.add(vt)
-        db.commit()
-        vt_id = vt.id
-    finally:
-        db.close()
-    _ok(client.put(f"{API}/{bai['id']}/buoc/{_step_keys(bai['id'])['In offset']}", headers=h,
-                   json={"vat_tus": [{"vat_tu_id": vt_id, "so_luong": 1, "nguon_so_luong": "dinh_muc"}]}))
+    truoc = _so_buoc(bai["id"])
+    _go_tay_cu(bai["id"], 30)
 
-    def luong():
-        db = SessionLocal()
-        try:
-            c = db.scalar(select(BaiGhepCongDoan).where(
-                BaiGhepCongDoan.bai_ghep_id == bai["id"], BaiGhepCongDoan.nhom == "print"))
-            return float(c.vat_tus[0].so_luong)
-        finally:
-            db.close()
-    assert luong() == 4.0
-    _luu(client, h, bai["id"], bu_hao=0)
-    assert luong() == 2.5
+    sau = _luu(client, h, bai["id"], ghi_chu="x", bu_hao=5)       # `bu_hao` gửi lên bị bỏ qua
+
+    assert sau["so_to"]["hao_ap_dung"] == bai["so_to"]["hao_de_xuat"] == 150
+    assert sau["so_to"]["tong_to"] == bai["so_to"]["tong_to"]
+    assert _so_buoc(bai["id"]) == truoc
 
 
 def test_bai_da_phat_hanh_giu_so_da_giao_cho_xuong(client):
     ids, h, _, bai = _bai(client)
     truoc = _so_buoc(bai["id"])
-    db = SessionLocal()
-    try:
-        bg = db.get(BaiGhep, bai["id"])
-        bg.hao_hut_setup, bg.hao_hut_chay, bg.trang_thai = 0, 0, TT_DA_PHAT_HANH
-        db.commit()
-    finally:
-        db.close()
+    _go_tay_cu(bai["id"], 30, TT_DA_PHAT_HANH)
+
+    st = _ok(client.get(f"{API}/{bai['id']}", headers=h))["so_to"]
+
+    assert (st["hao_ap_dung"], st["tong_to"]) == (30, 280)
     assert _so_do(client, h, bai["id"]) == truoc == _so_buoc(bai["id"])
 
 

@@ -119,16 +119,16 @@ def test_tinh_thu_tra_so_moi_ma_khong_ghi(client):
     ids, h, (a, b), bai = _bai(client, BUOC_HOP, BUOC_HOP)
     truoc = _anh_db()
     so_con = [{"lsx_id": a, "so_con_tren_to": 2}, {"lsx_id": b, "so_con_tren_to": 4}]
-    thu = _ok(_tinh_thu(client, h, bai["id"], so_con=so_con, bu_hao=30,
+    thu = _ok(_tinh_thu(client, h, bai["id"], so_con=so_con,
                         tach_sau_cong_doan_id=ids["GB-CAN"]))
     assert [t["so_con_tren_to"] for t in thu["bai"]["thanh_vien"]] == [2, 4]
     assert thu["bai"]["so_to"]["so_to_tot"] == 500
-    assert thu["bai"]["so_to"]["tong_to"] == 530
+    assert thu["bai"]["so_to"]["tong_to"] == 500 + thu["bai"]["so_to"]["hao_de_xuat"]
     assert [g["ten"] for g in thu["so_do"]["gop"]] == ["Ghi kẽm", "In offset", "Cán màng"]
     assert thu["bai"]["updated_at"] == bai["updated_at"]
     assert _anh_db() == truoc
     # Lưu đúng các ô đó thì ra đúng số đã xem.
-    sau = _luu(client, h, bai["id"], so_con=so_con, bu_hao=30, tach_sau_cong_doan_id=ids["GB-CAN"])
+    sau = _luu(client, h, bai["id"], so_con=so_con, tach_sau_cong_doan_id=ids["GB-CAN"])
     assert sau["so_to"]["tong_to"] == thu["bai"]["so_to"]["tong_to"]
     assert [t["du"] for t in sau["thanh_vien"]] == [t["du"] for t in thu["bai"]["thanh_vien"]]
 
@@ -139,5 +139,5 @@ def test_tinh_thu_chan_nguoi_ngoai_pham_vi(client):
     bai = _ok(_ghep(client, _login(client, "gb_lam"), [a, b]))
     h = _login(client, "gb_ngoai")     # đăng nhập cũng ghi nhật ký: chụp sau đó
     truoc = _anh_db()
-    assert _tinh_thu(client, h, bai["id"], bu_hao=1).status_code == 404
+    assert _tinh_thu(client, h, bai["id"], ghi_chu="x").status_code == 404
     assert _anh_db() == truoc

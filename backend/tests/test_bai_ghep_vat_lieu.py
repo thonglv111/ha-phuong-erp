@@ -63,3 +63,17 @@ def test_lenh_trong_bai_khong_con_dong_giay(client):
     _, h, (a, _), bai = _bai(client)
     vl = _ok(client.get(f"/api/lsx/{a}/vat-lieu-dau-vao", headers=h))
     assert vl["giay"] is None
+
+
+def test_tep_binh_cua_bai_them_xem_xoa(client):
+    _, h, _, bai = _bai(client)
+    url = f"{API}/{bai['id']}/dinh-kem"
+
+    r = client.post(url, headers=h, files={"file": ("binh.png", b"\x89PNG", "image/png")})
+    assert r.status_code == 201, r.text
+    tep = r.json()
+
+    assert tep["file_url"].startswith("/api/files/san-xuat/bai-ghep/")
+    assert [t["ten_tep"] for t in _ok(client.get(url, headers=h))["items"]] == ["binh.png"]
+    assert client.delete(f"{url}/{tep['id']}", headers=h).status_code == 204
+    assert _ok(client.get(url, headers=h))["items"] == []

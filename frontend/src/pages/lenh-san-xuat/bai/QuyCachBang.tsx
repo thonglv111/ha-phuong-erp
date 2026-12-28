@@ -43,7 +43,7 @@ function Muc({ a, b }: { a: string[]; b: string[] }) {
 }
 
 export function QuyCachBang({
-  d, lenhs, n, danhMuc, canSua, coRut, dangRut, du, goiY, onSua, onMoLenh, onRut, onMoDon,
+  d, lenhs, n, danhMuc, canSua, coRut, dangRut, du, onSua, onMoLenh, onRut, onMoDon,
 }: {
   d: BaiTrongLenh;
   lenhs: LsxDetail[];
@@ -55,7 +55,6 @@ export function QuyCachBang({
   dangRut: number | null;
   /** Đủ số con thì mới có số tờ, số dư. */
   du: boolean;
-  goiY: Record<number, number> | null;
   onSua: (p: Partial<NhapBai>) => void;
   onMoLenh: (id: number) => void;
   onRut: (lsxId: number, ma: string) => void;
@@ -169,7 +168,6 @@ export function QuyCachBang({
                       maxLength={3}
                       autoComplete="off"
                       aria-label={`Số con của ${t.lsx_ma} trên một tờ in`}
-                      placeholder={goiY?.[t.lsx_id] ? String(goiY[t.lsx_id]) : ""}
                       value={con}
                       onChange={(e) => {
                         const v = e.target.value.trim();

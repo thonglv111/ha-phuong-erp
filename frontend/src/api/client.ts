@@ -1059,7 +1059,7 @@ export interface BaiGhepSoTo {
   /** T1: hao THẬT đang áp (tôn trọng khai tay/khai 0) + tỷ lệ hao/tốt (cảnh báo makeready nuốt sản lượng). */
   hao_ap_dung: number; ty_le_hao: number;
   /** T4: breakdown hao đề xuất per bước chung — để tooltip "Giấy lĩnh kho" nối tổng với thẻ. */
-  hao_theo_buoc: { ten: string; hao: number }[];
+  hao_theo_buoc: { ten: string; hao: number; don_vi?: string | null }[];
   to_nguyen_can: number; so_buoc_chung: number;
   rows: { thanh_vien_id: number; lsx_id: number; can: number; con: number; co_gop: boolean;
           toa_step_key: string | null;

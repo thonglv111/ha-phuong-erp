@@ -319,8 +319,6 @@ class LuuBaiIn(BaseModel):
     giay_id: int | None = None
     kho_in_dai: int | None = Field(default=None, ge=0)
     kho_in_rong: int | None = Field(default=None, ge=0)
-    #: Một ô bù hao: null = máy tính, 0 = không bù.
-    bu_hao: int | None = Field(default=None, ge=0)
     tach_sau_cong_doan_id: int | None = None
     so_con: list[SoConBaiIn] | None = None
     #: Khổ giấy lấy ở kho người chọn; null = về phương án điểm cao nhất.

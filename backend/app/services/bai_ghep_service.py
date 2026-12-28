@@ -40,6 +40,7 @@ from .chuan_bi_giay import (
 )
 from ._may_fit import LY_DO_GSM, LY_DO_KHO, LY_DO_SO_MAU, kiem_kha_nang
 from .bu_hao_engine import chuoi_nguoc_dv, hao_buoc
+from .lsx_dinh_kem import don_kho
 from ..models.don_vi_do import TRAM_CAI, TRAM_CON, TRAM_TAY, TRAM_TO, TRAM_TO_NGUYEN
 from .dong_giay import ban_do_tram, don_vi_chuoi, tram_cua, tren_dong_giay
 from .thanh_phan_engine import (
@@ -454,25 +455,22 @@ class BaiGhepService:
         return self._get(bg.id)
 
     _SUA_DUOC_BAI = (
-        "giay_id", "kho_in_dai", "kho_in_rong", "may_id", "hao_hut_setup",
-        "hao_hut_chay", "ghi_chu",
+        "giay_id", "kho_in_dai", "kho_in_rong", "may_id", "ghi_chu",
     )
 
     def sua(self, *, bai_ghep_id: int, patch: dict, actor) -> BaiGhep:
         bg = self._get(bai_ghep_id)
         self._chan_da_lap(bg)
-        if {
-            "giay_id", "kho_in_dai", "kho_in_rong", "hao_hut_setup", "hao_hut_chay",
-        } & set(patch):
+        if {"giay_id", "kho_in_dai", "kho_in_rong"} & set(patch):
             self._chan_dang_giu_cho(bg)
         for field in self._SUA_DUOC_BAI:
             if field in patch:
                 setattr(bg, field, patch[field])
-        # Khổ tờ in đổi → số mảnh xả của thành viên đổi theo. Hao khai tay đổi → số tờ cấp đổi.
+        # Khổ tờ in đổi → số mảnh xả của thành viên đổi theo.
         if {"giay_id", "kho_in_dai", "kho_in_rong"} & set(patch):
             self._dung_khau_chuan_bi_bai(bg, chon_lai=True)
             self._sap_lai_thu_tu(bg)
-        if {"giay_id", "kho_in_dai", "kho_in_rong", "hao_hut_setup", "hao_hut_chay"} & set(patch):
+        if {"giay_id", "kho_in_dai", "kho_in_rong"} & set(patch):
             self._tinh_lai(bg)
         self.audit.create(
             actor_user_id=getattr(actor, "id", None), action="sua_bai_ghep",
@@ -1077,7 +1075,11 @@ class BaiGhepService:
 
     @staticmethod
     def _hao_go_tay(bg: BaiGhep) -> int | None:
-        """Bù hao người lập lệnh gõ cho cả bài, đếm bằng tờ in. None = để trống, máy tính."""
+        """Số bù hao gõ tay của bài ĐÃ PHÁT HÀNH (đếm bằng tờ in): giữ đúng số đã giao cho xưởng.
+
+        Từ 28/12/2026 bỏ ô nhập: bài chưa phát hành luôn tính theo bù hao khai ở công đoạn (None)."""
+        if bg.trang_thai != TT_DA_PHAT_HANH:
+            return None
         if bg.hao_hut_setup is None and bg.hao_hut_chay is None:
             return None
         return int(bg.hao_hut_setup or 0) + int(bg.hao_hut_chay or 0)
@@ -1249,7 +1251,7 @@ class BaiGhepService:
             chay_i = max(_f(h["hao"]) - fixed, 0.0)
             hao_setup += fixed
             hao_chay += chay_i
-            hao_theo_buoc.append({"ten": c.ten, "hao": int(round(fixed + chay_i))})
+            hao_theo_buoc.append({"ten": c.ten, "hao": int(round(fixed + chay_i)), "don_vi": c.don_vi_vao})
         hao_de_xuat = hao_setup + hao_chay
         # NULL = chưa ai khai → lấy số máy đề xuất. Khai rồi (kể cả khai 0) → tôn trọng đúng số
         # người gõ: "chạy đúng số, không bù" là một quyết định hợp lệ, trước đây `or hao_de_xuat`
@@ -2086,6 +2088,7 @@ class BaiGhepService:
             self.db.delete(v)
         self.db.flush()
         lsx_ids = [tv.lsx_id for tv in bg.thanh_viens]
+        tep = [t.file_url for t in bg.dinh_kems]
         self.repo.delete(bg)  # cascade xoá thành viên → LSX tự do lại
         self.db.flush()
         self._tra_khau_rieng(lsx_ids)    # phá bài ⇒ mỗi lệnh dựng lại khâu theo tồn của chính nó
@@ -2094,6 +2097,7 @@ class BaiGhepService:
             target=f"bai_ghep:{bai_ghep_id}", detail=f"Xoá bài ghép {ma}",
         )
         self.repo.commit()
+        don_kho(tep)
 
     # ================= DTO cho router =================
 

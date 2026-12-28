@@ -109,6 +109,8 @@ class BaiGhep(Base):
 
     # Để SQLAlchemy tự xoá thành viên khi xoá bài (đúng trên cả SQLite lẫn Postgres); `ondelete`
     # dưới FK là lớp chặn cuối ở DB. KHÔNG `passive_deletes` (SQLite dev mặc định tắt PRAGMA FK).
+    dinh_kems: Mapped[list["BaiGhepDinhKem"]] = relationship(
+        "BaiGhepDinhKem", cascade="all, delete-orphan", order_by="BaiGhepDinhKem.id")
     thanh_viens: Mapped[list["BaiGhepThanhVien"]] = relationship(
         "BaiGhepThanhVien",
         back_populates="bai_ghep",
@@ -148,3 +150,22 @@ class BaiGhepThanhVien(Base):
     buoc_in_step_key: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     bai_ghep: Mapped["BaiGhep"] = relationship("BaiGhep", back_populates="thanh_viens")
+
+
+class BaiGhepDinhKem(Base):
+    """Tệp đính kèm của MỘT bài ghép, trước hết là file bình thật do người bình bài làm.
+
+    Cùng luật tệp với `lsx_dinh_kem`; bytes nằm ở `san-xuat/bai-ghep/<bai_ghep_id>/…`."""
+
+    __tablename__ = "bai_ghep_dinh_kem"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    bai_ghep_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("bai_ghep.id", ondelete="CASCADE"), index=True, nullable=False)
+    ten_tep: Mapped[str] = mapped_column(String(255), nullable=False)
+    file_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    content_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    kich_thuoc: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Soft → users.id. Máy chủ chốt từ tài khoản đang đăng nhập.
+    nguoi_tai_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tai_luc: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)

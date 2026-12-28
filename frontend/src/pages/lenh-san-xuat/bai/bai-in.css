@@ -171,3 +171,8 @@
 .bi .bai-vl { padding: 14px 16px; }
 .bi .bai-vl .khsx-vl__tieu-de { font-size: 14.5px; font-weight: 500; color: var(--ink); }
 @media (max-width: 720px) { .bi .bai-vl { overflow-x: auto; } }
+.bi .bi-to__anh { display: block; width: 100%; max-height: 320px; object-fit: contain; }
+.bi .bi-to__chu { margin: 4px 0; font-size: 12.5px; color: var(--ash); }
+.bi .bi-so__con { padding-left: 14px; font-size: 12.5px; color: var(--ash); }
+.bi .bi-so__chu { margin: 2px 0 6px; font-size: 12.5px; color: var(--ash); }
+.bi .bi-to__tep { margin-top: 12px; }

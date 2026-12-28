@@ -997,15 +997,10 @@ def _keys_cua_cong_doan(lsx_svc, created, cd_id: int) -> list[str]:
     ]
 
 
-def test_khai_hao_0_thi_bai_khong_tu_thay_bang_de_xuat(
+def test_so_go_tay_cu_chi_con_hieu_luc_voi_bai_da_phat_hanh(
     db, orders, lsx_svc, bg_svc, admin, customer,
 ):
-    """"Chạy đúng số, không bù" là quyết định hợp lệ — máy không được đè lên nó.
-
-    Hai cột hao từng `NOT NULL DEFAULT 0` nên "chưa ai khai" và "khai 0" là CÙNG một giá trị, mà
-    engine đọc bằng `int(setup) + int(chay) or hao_de_xuat`: ai gõ 0 vẫn bị cộng hao máy, và
-    không có đường nào khai không-bù-hao.
-    """
+    """Bỏ ô nhập bù hao (28/12/2026): bài chưa phát hành theo danh mục, bài đã phát hành giữ số đã giao."""
     created = _hai_lsx_san_sang(db, orders, lsx_svc, admin, customer)
     # Công đoạn in của seed không khai quy tắc bù hao → đề xuất = 0, test sẽ rỗng nghĩa.
     cd_in = db.get(CongDoan, sorted(
@@ -1021,16 +1016,17 @@ def test_khai_hao_0_thi_bai_khong_tu_thay_bang_de_xuat(
     # CHƯA KHAI (NULL) → vẫn dùng số máy đề xuất, y như trước khi sửa.
     assert chua_khai["tong_to"] == chua_khai["so_to_tot"] + chua_khai["hao_de_xuat"]
 
-    bg_svc.sua(bai_ghep_id=bg.id, patch={"hao_hut_setup": 0, "hao_hut_chay": 0}, actor=admin)
-    khai_0 = bg_svc.detail_dict(bg_svc._get(bg.id))["so_to"]
-    assert khai_0["hao_de_xuat"] == chua_khai["hao_de_xuat"], "đề xuất vẫn hiện để còn đối chiếu"
-    assert khai_0["tong_to"] == khai_0["so_to_tot"], "khai 0 mà vẫn cộng hao là đè lên ý người dùng"
-    assert khai_0["to_nguyen_can"] == khai_0["so_to_tot"]
+    row = bg_svc._get(bg.id)
+    row.hao_hut_setup, row.hao_hut_chay = 0, 0
+    db.commit()
+    so_to = bg_svc.detail_dict(bg_svc._get(bg.id))["so_to"]
+    assert so_to["tong_to"] == so_to["so_to_tot"] + 250
 
-    # Xoá khai báo (None) → quay về đề xuất, không kẹt ở 0.
-    bg_svc.sua(bai_ghep_id=bg.id, patch={"hao_hut_setup": None, "hao_hut_chay": None}, actor=admin)
-    lai = bg_svc.detail_dict(bg_svc._get(bg.id))["so_to"]
-    assert lai["tong_to"] == lai["so_to_tot"] + lai["hao_de_xuat"]
+    row = bg_svc._get(bg.id)
+    row.trang_thai = "da_phat_hanh"
+    db.commit()
+    so_to = bg_svc.detail_dict(bg_svc._get(bg.id))["so_to"]
+    assert so_to["tong_to"] == so_to["so_to_tot"] == so_to["to_nguyen_can"]
 
 
 def test_tong_to_va_to_nguyen_can_dung_chung_mot_co_so_hao(

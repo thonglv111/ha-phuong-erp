@@ -5,8 +5,9 @@ import type { BaiGhepSoDo, LsxDetail } from "../../../api/client";
 import { api } from "../../../api/client";
 import { lsxGhepApi, type BaiTrongLenh } from "../../../api/lsxGhep";
 import { BaiDetailView } from "./BaiDetailView";
-import { bodyLuuBai, goiYCon, gopHang, khoaCuaBai, nhapTuBai, oCuaThieu, tachKhiTick } from "./bai";
+import { bodyLuuBai, gopHang, khoaCuaBai, nhapTuBai, oCuaThieu, tachKhiTick } from "./bai";
 import { QuyCachBang } from "./QuyCachBang";
+import { ToInChung } from "./ToInChung";
 
 vi.mock("../../../auth/useAuth", () => ({ useAuth: () => ({ token: "t" }) }));
 vi.mock("../../../auth/permissions", () => ({ useCan: () => () => true }));
@@ -48,25 +49,15 @@ const lenh = (id: number) => ({
 
 const ve = (canSua: boolean, dangRut: number | null = null) => render(
   <QuyCachBang d={bai} lenhs={[lenh(11), lenh(12)]} n={nhapTuBai(bai)} danhMuc={{ giayRefs: [] } as never}
-    canSua={canSua} coRut={canSua || dangRut != null} dangRut={dangRut} du={false} goiY={{ 11: 2, 12: 2 }}
+    canSua={canSua} coRut={canSua || dangRut != null} dangRut={dangRut} du={false}
     onSua={vi.fn()} onMoLenh={vi.fn()} onRut={vi.fn()} onMoDon={null} />);
 
 describe("trang bài ghép", () => {
-  it("số con bằng 0 thì ô trống, gợi ý chỉ là số mờ", () => {
+  it("số con bằng 0 thì ô trống, không gợi ý số", () => {
     ve(true);
     const o = screen.getByLabelText("Số con của LSX-11 trên một tờ in") as HTMLInputElement;
-    expect([o.value, o.placeholder]).toEqual(["", "2"]);
+    expect([o.value, o.placeholder]).toEqual(["", ""]);
     expect((screen.getByLabelText("Số con của LSX-12 trên một tờ in") as HTMLInputElement).value).toBe("4");
-  });
-
-  it("gợi ý xếp mọi lệnh chung một tờ", () => {
-    const hop = (lsxId: number, can: number) => ({ lsxId, can, w: 330, h: 470 });
-    expect(goiYCon([hop(11, 1000), hop(12, 1000)], 720, 1020)).toEqual({ 11: 2, 12: 2 });
-    // Lệnh đặt nhiều hơn được thêm con trước.
-    const nho = (lsxId: number, can: number) => ({ lsxId, can, w: 200, h: 300 });
-    const r = goiYCon([nho(11, 3000), nho(12, 1000)], 720, 1020)!;
-    expect(r[11]).toBeGreaterThan(r[12]);
-    expect(goiYCon([hop(11, 1), hop(12, 1)], 320, 450)).toBeNull();
   });
 
   it("tick là làm chung tới bước đó, bỏ tick là tách từ bước đó", () => {
@@ -121,8 +112,8 @@ describe("trang bài ghép", () => {
   it("lưu chỉ gửi trường đã đổi", () => {
     const n = nhapTuBai(bai);
     expect(bodyLuuBai(bai, n)).toBeNull();
-    expect(bodyLuuBai(bai, { ...n, bu_hao: "0", so_con: { ...n.so_con, 11: "2" } }))
-      .toEqual({ bu_hao: 0, so_con: [{ lsx_id: 11, so_con_tren_to: 2 }] });
+    expect(bodyLuuBai(bai, { ...n, ghi_chu: "a", so_con: { ...n.so_con, 11: "2" } }))
+      .toEqual({ ghi_chu: "a", so_con: [{ lsx_id: 11, so_con_tren_to: 2 }] });
   });
 
   it("mục thiếu dẫn tới đúng ô của đúng lệnh", () => {
@@ -200,5 +191,30 @@ describe("trang bài ghép", () => {
     fireEvent.click(screen.getByRole("button", { name: "Hoàn tác" }));
     await waitFor(() => expect(tinh).toHaveBeenLastCalledWith("t", 1, {}));
     expect(bodyLuuBai(coVl, { ...nhapTuBai(coVl), giay_kho: null })).toBeNull();
+  });
+});
+
+describe("khối tờ in chung", () => {
+  const coHao = { ...bai, so_to: { ...bai.so_to, so_to_tot: 500, hao_de_xuat: 150, hao_ap_dung: 150, tong_to: 650,
+    hao_theo_buoc: [{ ten: "In", hao: 100, don_vi: "to" }, { ten: "Cán", hao: 50, don_vi: "to" }] } } as unknown as BaiTrongLenh;
+
+  it("bù hao chỉ xem, liệt kê theo công đoạn; không có ô nhập", async () => {
+    vi.spyOn(lsxGhepApi, "dinhKem").mockResolvedValue({ items: [] });
+    render(<ToInChung d={coHao} n={nhapTuBai(coHao)} coTam={{}} du token="t" canSuaTep={false} />);
+    expect(screen.getByText("150 tờ")).toBeTruthy();
+    expect(screen.getByText(/^100 /)).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByText(/không vừa tờ in/)).toBeNull();
+  });
+
+  it("chưa khai bù hao thì nói rõ; có ảnh bình thì hiện ảnh", async () => {
+    vi.spyOn(lsxGhepApi, "dinhKem").mockResolvedValue({ items: [{
+      id: 1, ten_tep: "binh.png", file_url: "/api/files/san-xuat/bai-ghep/1/binh.png", content_type: "image/png",
+      kich_thuoc: 4, nguoi_tai_ten: null, tai_luc: "2026-12-28T00:00:00Z",
+    }] });
+    const khong = { ...coHao, so_to: { ...coHao.so_to, hao_de_xuat: 0, hao_ap_dung: 0, hao_theo_buoc: [] } };
+    render(<ToInChung d={khong} n={nhapTuBai(khong)} coTam={{}} du token="t" canSuaTep={false} />);
+    expect(screen.getByText("Các công đoạn làm chung chưa khai bù hao")).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "File bình binh.png" })).toBeTruthy();
   });
 });

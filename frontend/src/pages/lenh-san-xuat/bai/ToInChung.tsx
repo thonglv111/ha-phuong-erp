@@ -1,9 +1,12 @@
 // Khối "Tờ in chung": hình xếp các con trên một tờ (chỉ để minh hoạ), số tờ, bù hao, giấy lấy kho, kẽm.
-import { useEffect, useState } from "react";
-import { api, type LsxDetail } from "../../../api/client";
-import type { BaiTrongLenh } from "../../../api/lsxGhep";
+import { useCallback, useEffect, useState } from "react";
+import { ApiError, api, assetUrl, type LsxDetail, type LsxDinhKem } from "../../../api/client";
+import { lsxGhepApi, type BaiTrongLenh } from "../../../api/lsxGhep";
+import { DinhKemTep } from "../../../components/DinhKemTep";
 import { mauNhanh } from "../../../components/BaiGhepDagCanvas";
 import { num } from "../../keHoachSxShared";
+import { nhanDonVi } from "../../lsxBuoc";
+import { DINH_KEM_MAX_BYTES } from "../../LsxDetailView";
 import { xepTo, type NhapBai } from "./bai";
 
 export type CoTam = Record<number, { w: number; h: number }>;
@@ -37,14 +40,25 @@ export function useCoTam(lenhs: LsxDetail[], token: string | null, dai: number, 
   }));
 }
 
-export function ToInChung({ d, n, coTam, du, canSua, onSua }: {
+const laAnh = (t: LsxDinhKem) => !!t.content_type?.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(t.ten_tep);
+
+export function ToInChung({ d, n, coTam, du, token, canSuaTep }: {
   d: BaiTrongLenh;
   n: NhapBai;
   coTam: CoTam;
   du: boolean;
-  canSua: boolean;
-  onSua: (p: Partial<NhapBai>) => void;
+  token: string;
+  canSuaTep: boolean;
 }) {
+  const [tep, setTep] = useState<LsxDinhKem[] | null>(null);
+  const [loiTep, setLoiTep] = useState<string | null>(null);
+  const napTep = useCallback(() => {
+    setLoiTep(null);
+    lsxGhepApi.dinhKem(token, d.id).then((r) => setTep(r.items))
+      .catch((e: unknown) => setLoiTep(e instanceof ApiError ? e.message : "Không tải được danh sách tệp"));
+  }, [token, d.id]);
+  useEffect(() => napTep(), [napTep]);
+  const anhBinh = tep?.find(laAnh);
   const W = Math.min(n.kho_in_dai ?? 0, n.kho_in_rong ?? 0);
   const H = Math.max(n.kho_in_dai ?? 0, n.kho_in_rong ?? 0);
   const dong = d.thanh_vien.map((t, i) => ({
@@ -59,7 +73,9 @@ export function ToInChung({ d, n, coTam, du, canSua, onSua }: {
   const to = (v: number) => (du && v > 0 ? `${num(v)} tờ` : "");
   return (
     <div className="bi-to">
-      {manh ? (
+      {anhBinh ? (
+        <img className="bi-to__anh" src={assetUrl(anhBinh.file_url) ?? undefined} alt={`File bình ${anhBinh.ten_tep}`} />
+      ) : manh ? (
         // Vẽ tờ nằm ngang: trục dài của tờ đi theo chiều rộng khung.
         <svg viewBox={`${-le} ${-le} ${H + 2 * le} ${W + 2 * le}`} role="img"
           aria-label={`Sơ đồ ${manh.length} con trên một tờ in`}>
@@ -81,29 +97,24 @@ export function ToInChung({ d, n, coTam, du, canSua, onSua }: {
       ) : (
         <div className="bi-to__trong">
           {!W || !H ? "Chọn khổ tờ in để thấy cách xếp"
-            : !co.length ? "Nhập số con để thấy cách xếp trên tờ in"
-              : biet ? "Cách xếp này không vừa tờ in" : ""}
+            : !co.length ? "Nhập số con để thấy cách xếp trên tờ in" : ""}
         </div>
       )}
+      {!anhBinh && manh && <p className="bi-to__chu">Hình minh hoạ</p>}
       <dl className="bi-so">
         <div><dt>Đủ hàng cho mọi lệnh</dt><dd>{to(st.so_to_tot)}</dd></div>
         <div>
           <dt>Bù hao</dt>
-          <dd>
-            {canSua ? (
-              <input
-                className="bi-o bi-o--hao"
-                inputMode="numeric"
-                maxLength={6}
-                autoComplete="off"
-                aria-label="Bù hao của bài"
-                placeholder={String(st.hao_de_xuat)}
-                value={n.bu_hao}
-                onChange={(e) => /^\d*$/.test(e.target.value) && onSua({ bu_hao: e.target.value })}
-              />
-            ) : to(st.hao_ap_dung)}
-          </dd>
+          <dd>{du ? `${num(st.hao_ap_dung)} tờ` : ""}</dd>
         </div>
+        {du && st.hao_ap_dung > 0 && st.hao_ap_dung === st.hao_de_xuat && st.hao_theo_buoc
+          .filter((h) => h.hao > 0).map((h) => (
+            <div key={h.ten} className="bi-so__con">
+              <dt>{h.ten}</dt>
+              <dd>{num(h.hao)} {h.don_vi ? nhanDonVi(h.don_vi) : "tờ"}</dd>
+            </div>
+          ))}
+        {du && st.hao_ap_dung === 0 && <p className="bi-so__chu">Các công đoạn làm chung chưa khai bù hao</p>}
         <div className="bi-so__vao"><dt>Vào máy in</dt><dd>{to(st.tong_to)}</dd></div>
         <div>
           <dt>
@@ -115,6 +126,25 @@ export function ToInChung({ d, n, coTam, du, canSua, onSua }: {
         </div>
         <div><dt>Kẽm</dt><dd>{d.so_kem > 0 ? `${num(d.so_kem)} bản` : ""}</dd></div>
       </dl>
+      <div className="bi-to__tep">
+        <div className="bi-to__chu">File bình</div>
+        <DinhKemTep
+          items={tep}
+          loiNap={loiTep}
+          onNapLai={napTep}
+          canEdit={canSuaTep}
+          maxBytes={DINH_KEM_MAX_BYTES}
+          moTa="File bình thật của bài. Có ảnh thì ảnh hiện thay cho hình minh hoạ."
+          taiLen={async (file) => {
+            const moi = await lsxGhepApi.taiDinhKem(token, d.id, file);
+            setTep((ds) => [moi, ...(ds ?? []).filter((x) => x.id !== moi.id)]);
+          }}
+          xoa={async (t) => {
+            await lsxGhepApi.xoaDinhKem(token, d.id, t.id);
+            setTep((ds) => (ds ?? []).filter((x) => x.id !== t.id));
+          }}
+        />
+      </div>
     </div>
   );
 }

@@ -438,12 +438,12 @@ def test_mot_lan_luu_bai(client):
     cu = bai["updated_at"]
 
     sau = _ok(client.put(f"{API}/{bai['id']}", headers=h, json={
-        "giay_id": None, "kho_in_dai": 650, "kho_in_rong": 430, "bu_hao": 0,
+        "giay_id": None, "kho_in_dai": 650, "kho_in_rong": 430,
         "so_con": [{"lsx_id": a, "so_con_tren_to": 4}, {"lsx_id": b, "so_con_tren_to": 6}],
         "ghi_chu": "bình tay", "updated_at": cu,
     }))
     assert (sau["giay_id"], sau["kho_in_dai"], sau["kho_in_rong"]) == (None, 650, 430)
-    assert (sau["hao_hut_setup"], sau["hao_hut_chay"]) == (0, 0)
+    assert (sau["hao_hut_setup"], sau["hao_hut_chay"]) == (None, None)
     assert [t["so_con_tren_to"] for t in sau["thanh_vien"]] == [4, 6]
     assert sau["ghi_chu"] == "bình tay"
 
@@ -451,9 +451,8 @@ def test_mot_lan_luu_bai(client):
     assert r.status_code == 409 and "tải lại" in r.json()["detail"], r.text
 
     r = client.put(f"{API}/{bai['id']}", headers=h, json={
-        "bu_hao": None, "nguoi_phu_trach_id": ids["lam2"]})
+        "nguoi_phu_trach_id": ids["lam2"]})
     assert r.status_code == 200, r.text
-    assert (r.json()["hao_hut_setup"], r.json()["hao_hut_chay"]) == (None, None)
     assert r.json()["nguoi_phu_trach_id"] == ids["lam"], "PUT bài không đổi người phụ trách"
 
     r = client.put(f"{API}/{bai['id']}", headers=h, json={"so_con": [{"lsx_id": 999, "so_con_tren_to": 1}]})

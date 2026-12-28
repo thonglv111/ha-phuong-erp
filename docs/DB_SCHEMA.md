@@ -5003,6 +5003,25 @@ Dòng GIẤY (`hang_loai='giay'`) ghi mã + khổ + số tờ nguyên, không c�
 
 ---
 
+### `bai_ghep_dinh_kem`
+
+**Purpose:** Tệp đính kèm của MỘT bài ghép, trước hết là file bình thật (28/12/2026). Bytes nằm trong kho file (`san-xuat/bai-ghep/<bai_ghep_id>/…`), đọc qua `/api/files` có kiểm quyền `san_xuat`. Bảng mới, `create_all` tự tạo.
+
+| Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` / `SERIAL` | **PK** | no | auto | Surrogate PK. |
+| `bai_ghep_id` | `Integer` → `INTEGER` | FK→`bai_ghep.id` (CASCADE), IX | no | — | Bài sở hữu tệp. Xoá bài ⇒ xoá dòng và dọn object trong kho. |
+| `ten_tep` | `String(255)` → `VARCHAR(255)` | — | no | — | Tên đã làm sạch để hiện. |
+| `file_url` | `String(500)` → `VARCHAR(500)` | — | no | — | `/api/files/san-xuat/bai-ghep/…`. |
+| `content_type` | `String(100)` → `VARCHAR(100)` | — | yes | — | Kiểu trình duyệt gửi lên, để màn biết tệp nào là ảnh. |
+| `kich_thuoc` | `Integer` → `INTEGER` | — | no | `0` | Số byte, tối đa 50MB/tệp. |
+| `nguoi_tai_id` | `Integer` → `INTEGER` | — | yes | — | Soft → `users.id`, máy chủ chốt từ tài khoản. |
+| `tai_luc` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Lúc tải lên. |
+
+**Tất cả cột:** `id`, `bai_ghep_id`, `ten_tep`, `file_url`, `content_type`, `kich_thuoc`, `nguoi_tai_id`, `tai_luc`.
+
+---
+
 ### `vat_tu_giu_cho`
 
 **Purpose:** GIỮ CHỖ vật tư — phần tồn kho đã có **chủ**, chưa xuất nhưng không ai khác lấy được. Chủ dự án chốt 17/08/2026: *lệnh phải giữ được vật tư thì mới được xếp lịch.*

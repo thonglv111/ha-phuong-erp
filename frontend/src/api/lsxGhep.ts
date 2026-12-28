@@ -2,7 +2,7 @@
 // Máy chủ: `routers/lsx.py` (danh sách trộn, giao) và `routers/lsx_bai_ghep.py` (bài). Không trả tiền.
 import {
   authed, type BaiGhep2Activity, type BaiGhep2Detail, type BaiGhep2VatTuHieuLuc, type BaiGhepSoDo,
-  type GiaoDonOut, type KhuonChonDuoc, type LuaChonLoc, type LsxTrangThai, type NguoiLamLenh, type ThamSoLoc, type VatLieuDauVao,
+  type GiaoDonOut, type KhuonChonDuoc, type LuaChonLoc, type LsxDinhKem, type LsxTrangThai, type NguoiLamLenh, type ThamSoLoc, type VatLieuDauVao,
 } from "./client";
 
 export type TabLenh = "cho" | "lenh";
@@ -110,6 +110,14 @@ function duoi(loc: ThamSoLoc): string {
 const gui = (body: unknown, method = "POST") => ({ method, body: JSON.stringify(body) });
 
 export const lsxGhepApi = {
+  dinhKem: (t: string, id: number) => authed<{ items: LsxDinhKem[] }>(`/api/lsx/bai-ghep/${id}/dinh-kem`, t),
+  taiDinhKem: (t: string, id: number, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return authed<LsxDinhKem>(`/api/lsx/bai-ghep/${id}/dinh-kem`, t, { method: "POST", body: form });
+  },
+  xoaDinhKem: (t: string, id: number, tepId: number) =>
+    authed<void>(`/api/lsx/bai-ghep/${id}/dinh-kem/${tepId}`, t, { method: "DELETE" }),
   danhSach: (t: string, tab: TabLenh, loc: ThamSoLoc) =>
     authed<DanhSachLsx>(`/api/lsx/danh-sach${duoi({ ...loc, tab })}`, t),
   oLoc: (t: string, o: "khach" | "phu-trach" | "don", tab: TabLenh) =>

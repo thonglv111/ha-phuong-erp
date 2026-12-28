@@ -675,7 +675,7 @@ class GhepBaiService(BaiGhep2Service):
             bg = self._get(bai_ghep_id)
             self._chan_da_lap(bg)
             self._kiem_moc(bg, data)
-            doi_so = self._DOI_PHAN_CHUNG | {"bu_hao", "so_con", "giay_kho"}
+            doi_so = self._DOI_PHAN_CHUNG | {"so_con", "giay_kho"}
             if doi_so & set(data):
                 self._chan_dang_giu_cho(bg)
             kho_cu = self.kho_lay_bai(bg)
@@ -708,12 +708,6 @@ class GhepBaiService(BaiGhep2Service):
         for field in self._LUU_THANG:
             if field in data:
                 setattr(bg, field, data[field])
-        doi_hao = False
-        if "bu_hao" in data:
-            # Một ô: trống = máy tính, gõ số = lấy số đó, 0 = không bù.
-            moi = (None, None) if data["bu_hao"] is None else (int(data["bu_hao"]), 0)
-            doi_hao = moi != (bg.hao_hut_setup, bg.hao_hut_chay)
-            bg.hao_hut_setup, bg.hao_hut_chay = moi
         doi_con = False
         theo_lsx = {tv.lsx_id: tv for tv in bg.thanh_viens}
         for dong in data.get("so_con") or []:
@@ -729,7 +723,7 @@ class GhepBaiService(BaiGhep2Service):
         # Bài nháp: mọi lần ghi đều đưa bước chung về đúng luật đang hiện trên trang.
         if doi_chung or (bg.trang_thai == TT_NHAP and not bg.giu_cho_bat):
             self._dong_bo(bg, actor, chon_lai=doi_chung)
-        elif doi_hao or doi_con:
+        elif doi_con:
             self._tinh_lai(bg)
 
     def _chon_tay_kho(self, bg: BaiGhep, chon: dict | None) -> None:

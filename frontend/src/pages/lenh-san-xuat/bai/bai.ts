@@ -5,8 +5,6 @@ export interface NhapBai {
   giay_id: number | null;
   kho_in_dai: number | null;
   kho_in_rong: number | null;
-  /** Chữ trong ô: trống = máy tính, 0 = không bù. */
-  bu_hao: string;
   /** null = máy tự làm chung tới hết bước ra con. */
   tach_sau_cong_doan_id: number | null;
   ghi_chu: string;
@@ -17,13 +15,10 @@ export interface NhapBai {
 }
 
 export function nhapTuBai(d: BaiTrongLenh): NhapBai {
-  const hao = d.hao_hut_setup == null && d.hao_hut_chay == null
-    ? "" : String((d.hao_hut_setup ?? 0) + (d.hao_hut_chay ?? 0));
   return {
     giay_id: d.giay_id,
     kho_in_dai: d.kho_in_dai,
     kho_in_rong: d.kho_in_rong,
-    bu_hao: hao,
     tach_sau_cong_doan_id: d.tach_sau_cong_doan_id,
     ghi_chu: d.ghi_chu ?? "",
     so_con: Object.fromEntries(d.thanh_vien.map((t) => [t.lsx_id, t.so_con_tren_to ? String(t.so_con_tren_to) : ""])),
@@ -37,7 +32,6 @@ export function bodyLuuBai(d: BaiTrongLenh, n: NhapBai): Record<string, unknown>
   for (const k of ["giay_id", "kho_in_dai", "kho_in_rong", "tach_sau_cong_doan_id"] as const) {
     if (n[k] !== goc[k]) body[k] = n[k];
   }
-  if (n.bu_hao !== goc.bu_hao) body.bu_hao = n.bu_hao === "" ? null : Number(n.bu_hao);
   if (n.ghi_chu !== goc.ghi_chu) body.ghi_chu = n.ghi_chu || null;
   const con = d.thanh_vien
     .filter((t) => (n.so_con[t.lsx_id] ?? "") !== goc.so_con[t.lsx_id])
@@ -111,23 +105,6 @@ export function gopHang(
 /** Cấu trúc bước chung, để biết bản đang lưu có khác với bản đang hiện hay không. */
 export function chuKyGop(gop: { thanh_vien: { lsx_step_key: string }[] }[]): string {
   return gop.map((g) => g.thanh_vien.map((t) => t.lsx_step_key).sort().join()).sort().join("|");
-}
-
-/** Gợi ý số con khi mọi lệnh CHUNG một tờ: mỗi lệnh 1 con, rồi lần lượt thêm cho lệnh đang cần nhiều tờ
- *  nhất chừng nào còn xếp vừa. null = mỗi lệnh một con cũng không vừa. */
-export function goiYCon(
-  items: { lsxId: number; can: number; w: number; h: number }[], W: number, H: number,
-): Record<number, number> | null {
-  const con: Record<number, number> = Object.fromEntries(items.map((x) => [x.lsxId, 1]));
-  const vua = (c: Record<number, number>) => xepTo(items.map((x) => ({ ...x, con: c[x.lsxId] })), W, H) != null;
-  if (!items.length || items.some((x) => !(x.w > 0 && x.h > 0)) || !vua(con)) return null;
-  for (;;) {
-    const thu = [...items]
-      .sort((a, b) => b.can / con[b.lsxId] - a.can / con[a.lsxId])
-      .find((x) => con[x.lsxId] < 999 && vua({ ...con, [x.lsxId]: con[x.lsxId] + 1 }));
-    if (!thu) return con;
-    con[thu.lsxId] += 1;
-  }
 }
 
 export interface KhoaBai {
