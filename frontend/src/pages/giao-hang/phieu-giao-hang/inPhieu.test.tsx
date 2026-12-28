@@ -1,4 +1,4 @@
-/** Hộp In của phiếu giao: mẫu mở sẵn theo phiếu, ẩn tiền, nhiều đơn ghi số đơn, Esc đóng mà ngăn vẫn còn. */
+/** Hộp In của phiếu giao: mở sẵn mẫu có giá, ẩn tiền, nhiều đơn ghi số đơn, Esc đóng mà ngăn vẫn còn. */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,8 +23,8 @@ const dongIn = (order_id: number) => ({
   order_id, order_no: `DH-${order_id}`, order_line_id: order_id * 10, ten: "Hộp giấy", dvt: "hộp", ma_hang: null,
   so_luong: 10, so_xuat: 10, ...(quyen.tien ? { thanh_tien: 10_000, tien_vat: 800, vat_pct: 8 } : {}),
 });
-const duLieuIn = (in_khong_tien: boolean) => ({
-  ma: "PGH0007", in_khong_tien, so_phieu: ["PXK-1"], ngay: "2026-12-20", nguoi_lap: "Lan", nguoi_mua: "Anh Bình",
+const duLieuIn = () => ({
+  ma: "PGH0007", so_phieu: ["PXK-1"], ngay: "2026-12-20", nguoi_lap: "Lan", nguoi_mua: "Anh Bình",
   khach_ten: "Công ty Đồng Tiến", khach_ma_so_thue: "0312", khach_dia_chi: "Lô C7", khach_dien_thoai: "0900",
   orders: [{ id: 11, no: "DH-11", po: null, sale_name: "Hà" }, { id: 12, no: "DH-12", po: null, sale_name: "Hà" }],
   dong: [dongIn(11), dongIn(12)],
@@ -42,7 +42,7 @@ beforeEach(() => {
   goi.chiTiet.mockReset().mockImplementation(async () => chiTietMau(quyen.tien));
   goi.soKho.mockReset().mockResolvedValue([]);
   goi.nhatKy.mockReset().mockResolvedValue([]);
-  goi.duLieuIn.mockReset().mockImplementation(async () => duLieuIn(false));
+  goi.duLieuIn.mockReset().mockImplementation(async () => duLieuIn());
   goi.daIn.mockReset().mockResolvedValue(undefined);
 });
 
@@ -60,17 +60,17 @@ describe("Hộp In phiếu giao", () => {
     vi.unstubAllGlobals();
   });
 
-  it("phiếu chọn In không có tiền thì mở sẵn mẫu 02-VT, vẫn đổi được", async () => {
-    goi.duLieuIn.mockImplementation(async () => duLieuIn(true));
+  it("bấm Không giá thì sang mẫu 02-VT, đổi lại Có giá được", async () => {
     await moHopIn();
-    expect(await screen.findByRole("heading", { name: "PHIẾU XUẤT KHO" })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: /Không giá/ }));
+    expect(screen.getByRole("heading", { name: "PHIẾU XUẤT KHO" })).toBeInTheDocument();
     expect(screen.getByText("Phiếu giao: PGH0007")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Có giá" }));
     expect(screen.getByRole("heading", { name: "PHIẾU XUẤT KHO BÁN HÀNG" })).toBeInTheDocument();
   });
 
   it("phiếu có biển số xe thì cả hai mẫu đều in", async () => {
-    goi.duLieuIn.mockImplementation(async () => ({ ...duLieuIn(false), bien_so_xe: "29C-555.55" }));
+    goi.duLieuIn.mockImplementation(async () => ({ ...duLieuIn(), bien_so_xe: "29C-555.55" }));
     await moHopIn();
     await screen.findByRole("heading", { name: "PHIẾU XUẤT KHO BÁN HÀNG" });
     expect(screen.getByText("29C-555.55")).toBeInTheDocument();

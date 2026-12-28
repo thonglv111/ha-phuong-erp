@@ -61,7 +61,6 @@ export function PhieuGiaoHangPrint({
       loi={loi}
       onClose={onClose}
       coTien={coTien}
-      mauDau={p?.in_khong_tien ? "khong_gia" : "co_gia"}
       // Nhật ký "đã in" hỏng thì vẫn in được.
       onIn={(mau) => { if (token) void phieuGiaoHangApi.daIn(token, phieuId, mau).catch(() => {}); }}
     />

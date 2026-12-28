@@ -349,7 +349,7 @@ class PhieuGiaoHangDocService:
         lap = self.db.get(User, phieu_kho[-1].nguoi_lap_id) if phieu_kho[-1].nguoi_lap_id else None
         nhan_thuc = next((t.nguoi_nhan_thuc_te for t in chuyen.values() if t.nguoi_nhan_thuc_te), None)
         return {
-            "ma": p.ma, "in_khong_tien": p.in_khong_tien,
+            "ma": p.ma,
             # Hai mẫu in chỉ thêm dòng biển số ở bản cài Hà Phương.
             "bien_so_xe": None if tat(GIAO_HANG_HP) else p.bien_so_xe,
             "so_phieu": [v.ma for v in phieu_kho], "ngay": phieu_kho[-1].ngay,

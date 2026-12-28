@@ -126,8 +126,8 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
   17:55 ca bỏ trống khổ giấy đã kín: A sửa ở `589d9c7c` (migration 0551) và `f4cc9849`, Hà Phương `7b369ad3`, `ecf0b414`. Tôi đọc diff và tự bấm:
   Sao Việt Nhật bằng quản trị ở 1440 và 390, Hà Phương bằng quản trị ở 1440 và bằng Sale ở 390. Bỏ trống khổ thì báo giá nhắc và chỉ có nút Gửi duyệt;
   gõ khổ, tính giá lại thì hết nhắc, Hà Phương mới có Gửi khách. Phiếu tính giá hiện thẳng lý do dưới tên sản phẩm. Báo giá thương mại: dữ liệu thử
-  không có, chỉ đọc mã và dựa vào test. Test máy chủ hai bản mỗi bản 1334 đạt, 0 đỏ. Đang chạy: phần còn sót và migration hai bản (C), tới 18:14 Sao Việt Nhật bảy lát 1321 đạt, 0 đỏ;
-  giao diện hai bản (B) xong 18:09, mỗi bản 52 tệp, 625 đạt, 0 đỏ, kiểm kiểu sạch, tôi đã cộng lại từ log. Còn lại: đối chiếu kết quả của C. A báo 17:51 thêm một chỗ có từ trước, tôi đọc mã thấy đúng: công đoạn không tính được tiền thì ra 0đ, báo giá không nhắc. Đã hỏi chủ có làm giống tiền giấy không, chưa trả lời thì chưa làm.
+  không có, chỉ đọc mã và dựa vào test. Test máy chủ hai bản mỗi bản 1334 đạt, 0 đỏ. Phần còn sót và migration hai bản (C) xong 18:40, mỗi bản 151 tệp, 1668 đạt, 0 đỏ, tôi đã cộng lại từ log;
+  giao diện hai bản (B) xong 18:09, mỗi bản 52 tệp, 625 đạt, 0 đỏ, kiểm kiểu sạch, tôi đã cộng lại từ log. A báo 17:51 thêm một chỗ có từ trước, tôi đọc mã thấy đúng: công đoạn không tính được tiền thì ra 0đ, báo giá không nhắc. Đã hỏi chủ có làm giống tiền giấy không, chưa trả lời thì chưa làm.
 - Đèn vật tư của lệnh trong bài ghép (`b47cd1d1`) tính cả phần bài giữ, gồm hàng đang về; cột Đẩy được ở Xếp lịch chỉ tính hàng trong kho. Hai chỗ khác
   nhau khi hàng đang về là đúng luật chốt 07/10/2026, không phải lỗi.
 - Tài khoản lập Phiếu giao hàng phải gắn hồ sơ nhân viên, chưa gắn thì xác nhận bị từ chối. Trước khi bàn giao phải kiểm tài khoản Trợ lý ở cả hai bản.
@@ -137,7 +137,8 @@ Làm cho cả Sao Việt Nhật và In Hà Phương.
 - 25/12, chủ hỏi: "tài liệu phần chấm công sao không liên quan gì với khuôn mặt vậy hả". Cuốn Nhân sự và lương chỉ có hai câu, phần đủ nằm ở cuốn Cấu
   hình mục `nhan-su-anh-cham-cong`. Đã đề xuất thêm cho nhân viên (cách chụp) và cho Nhân sự (lọc, so ảnh, thu hồi) kèm ảnh; chủ bảo "chỉnh đi chứ",
   đã thêm mục 2.2 và 4.2 ngày 25/12.
-- Chờ chủ cho phép: đẩy lên, kể cả bản sửa CI `dec7a228` của Hà Phương; bật ô Xuất hàng cho vai Trợ lý trên bản thử.
+- 27/12 lúc 18:31 chủ bảo "Đẩy dev cả hai": đã đẩy dev Sao Việt Nhật `d758f4b3` 18:35, Hà Phương `0bf3eb74` 18:42 (gồm `dec7a228`). CI xanh hết, bản thử Sao Việt Nhật lên 19:02, Hà Phương 19:06: máy chủ khỏe, đủ 13 bước cập nhật cơ sở dữ liệu, không lỗi trong log; chưa đăng nhập bấm trên bản thử. Chưa được bảo đưa lên main. Bản thử Hà Phương còn đơn mua `DMH-261029-VE5Q` chờ duyệt kiểu cũ, người mua phải bấm Chốt đơn.
+- Chờ chủ cho phép: bật ô Thao tác Phiếu giao hàng cho vai Trợ lý trên bản thử Sao Việt Nhật (ba tài khoản, đều đã gắn hồ sơ). Bản thử Hà Phương vai Trợ lý đã có ô này nhưng chưa tài khoản nào giữ vai.
 - 25/12, chủ dặn: "phần nhập PO không phải bắt buộc nữa nhé". Chốt đơn hàng bán không đòi số PO khách, cả hai bản; ngày giao cam kết vẫn bắt buộc.
 - Trước khi đưa bản mới lên Hà Phương: chạy câu chỉ đọc `SELECT code FROM purchase_requests WHERE status='pending_approval'`; đơn mua nào còn chờ thì người mua phải vào bấm
   Chốt đơn, phần mềm không tự chốt.

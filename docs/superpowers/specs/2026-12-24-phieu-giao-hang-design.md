@@ -74,7 +74,7 @@ rộng, ghim cột như các bảng khác. Phiếu trong ngày và phiếu chờ
 
 ### Phiếu mới (`gh-09`, `gh-10`, `gh-11`, `gh-12`)
 
-Cột trái: thẻ khách (tên, mã số thuế, địa chỉ, các đơn đã lấy bấm được), rồi Ngày giao, Kho xuất, Biển số xe, Người nhận, Địa chỉ giao, Ghi chú cho kho, công tắc In không có tiền. Hà Phương có thêm Cách giao
+Cột trái: thẻ khách (tên, mã số thuế, địa chỉ, các đơn đã lấy bấm được), rồi Ngày giao, Kho xuất, Biển số xe, Người nhận, Địa chỉ giao, Ghi chú cho kho. Hà Phương có thêm Cách giao
 (không cần giao, nội bộ, dịch vụ kèm đơn vị vận chuyển, cước, mã vận đơn) dùng lại phần đang có.
 
 Cột phải: "Hàng giao, 12 mặt hàng, 6 còn thiếu", ô gõ hoặc quét mã hàng để nhảy tới dòng, nút Lấy từ đơn bán. Bảng: Mặt hàng, Đơn bán (khi lấy từ hai đơn trở lên), Còn phải giao, Số lượng, ĐVT, Tồn sau khi giao (thanh xanh,
@@ -95,7 +95,7 @@ Chân màn: Bỏ thay đổi (Esc), Lưu nháp (Ctrl S), Xác nhận. Bật duy�
 
 ### In (`gh-07`, `gh-08`)
 
-Hộp xem trước, chọn Có giá (phiếu xuất kho bán hàng) hoặc Không giá (02-VT), giữ nguyên hai mẫu đang dùng. Công tắc In không có tiền quyết định mẫu mở sẵn. Phiếu nhiều đơn in chung một tờ, cột tên hàng ghi thêm số
+Hộp xem trước, chọn Có giá (phiếu xuất kho bán hàng) hoặc Không giá (02-VT), giữ nguyên hai mẫu đang dùng. Luôn mở sẵn mẫu Có giá (công tắc In không có tiền bỏ ngày 28/12/2026). Phiếu nhiều đơn in chung một tờ, cột tên hàng ghi thêm số
 đơn. Mẫu có giá in theo giá bán, không theo giá vốn như qt-mold.
 
 ### Trên Đơn hàng bán
