@@ -127,3 +127,6 @@ class PermissionsOut(BaseModel):
     permissions: list[ModuleCapability] = []
     # Phân hệ tắt theo bản cài (`app.phan_he`) — giao diện ẩn phần nằm trong màn khác.
     phan_he_tat: list[str] = []
+    # Gọi sản phẩm trên tờ in là "bát" (`phan_he.CHU_BAT`). Nói RÕ là bật, không suy từ việc tên cờ vắng
+    # trong `phan_he_tat`: máy chủ còn mã cũ không nhắc tới cờ thì màn phải giữ chữ "con".
+    chu_bat: bool = False

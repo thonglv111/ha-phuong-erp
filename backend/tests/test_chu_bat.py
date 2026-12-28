@@ -153,3 +153,12 @@ def test_quet_giao_dien_khong_viet_cung_chu_con():
             if _CUNG.search(re.sub(r"(^|[^:\"'])//.*$", r"\1", dong)):
                 loi.append(f"{tep.relative_to(src).as_posix()}:{so}: {dong.strip()[:80]}")
     assert not loi, 'Dùng chuCon() / chuConHoa() thay chữ "con":\n' + "\n".join(loi)
+
+
+@pytest.mark.parametrize("bat", [False, True])
+def test_may_chu_noi_ro_co_chu_bat(client, monkeypatch, bat):
+    """Giao diện chỉ hiện "bát" khi `/api/auth/permissions` trả `chu_bat` = true."""
+    _dat(monkeypatch, bat)
+    token = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"}).json()["access_token"]
+    r = client.get("/api/auth/permissions", headers={"Authorization": f"Bearer {token}"})
+    assert r.json()["chu_bat"] is bat

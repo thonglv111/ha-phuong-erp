@@ -108,16 +108,14 @@ export type PhanHe = "luong" | "khoan" | "hoa_hong" | "giao_hang" | "tai_san" | 
   // ở màn Sản xuất tại xưởng. Sao Việt Nhật bật.
   | "kcs"
   // Trưởng phòng chia việc (25/12/2026): mặc định ẨN, bật bằng PHAN_HE_BAT.
-  | "chia_viec"
-  // Chỉ In Hà Phương (28/12/2026): gọi sản phẩm trên tờ in là "bát", không phải "con".
-  | "chu_bat";
+  | "chia_viec";
 // Khi chưa có danh sách từ máy chủ (test dựng màn không bọc quyền), mấy phân hệ CHỈ In Hà Phương
 // mới thêm 18/11/2026 coi như tắt — đúng mặc định máy chủ (`phan_he.CHI_BAT_KHI_KHAI`), để màn Sao
 // Việt Nhật không tự đổi dáng. Thực tế danh sách luôn tới từ máy chủ nên dòng này không đổi gì.
 export const PHAN_HE_TAT_MAC_DINH: ReadonlySet<PhanHe> = new Set<PhanHe>([
   "sap_xep_giay", "chuyen_kho_tp", "san_luong_tung_nguoi", "chep_hang_khach_khac", "loc_theo_lien_he",
   "dieu_chuyen_hai_buoc", "app_dien_thoai", "khuon_mat",
-  "nhan_mat_gia", "xuat_kho_am", "chia_viec", "giao_hang_hp", "chu_bat",
+  "nhan_mat_gia", "xuat_kho_am", "chia_viec", "giao_hang_hp",
 ]);
 
 const PermissionsContext = createContext<PermissionsCtx>({
@@ -136,16 +134,19 @@ export function PermissionsProvider({
   caps,
   onReload,
   phanHeTat = PHAN_HE_TAT_MAC_DINH,
+  chuBat = false,
   children,
 }: {
   caps: Capabilities;
   onReload?: () => void;
   phanHeTat?: ReadonlySet<PhanHe>;
+  /** Gọi sản phẩm trên tờ in là "bát" — CHỈ khi máy chủ nói rõ là bật (In Hà Phương). */
+  chuBat?: boolean;
   children: ReactNode;
 }) {
   // Báo cho lớp cầu nối app biết phân hệ app điện thoại bật hay tắt.
   datAppBat(!phanHeTat.has("app_dien_thoai"));
-  datChuBat(!phanHeTat.has("chu_bat"));
+  datChuBat(chuBat);
   function can(moduleKey: string, action: PermAction): boolean {
     // TRA THẲNG theo tên cờ, KHÔNG liệt kê từng động từ nữa (15/08/2026).
     //

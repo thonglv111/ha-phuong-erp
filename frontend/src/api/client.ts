@@ -13218,8 +13218,8 @@ export const api = {
    *  thành viên một phòng ban "Tổ KCS" (mg 0306) — không phải ô quyền của vai. */
   myAccess(
     token: string,
-  ): Promise<{ modules: string[]; permissions: ModuleCapability[]; phan_he_tat?: string[] }> {
-    return authed<{ modules: string[]; permissions: ModuleCapability[]; phan_he_tat?: string[] }>(
+  ): Promise<{ modules: string[]; permissions: ModuleCapability[]; phan_he_tat?: string[]; chu_bat?: boolean }> {
+    return authed<{ modules: string[]; permissions: ModuleCapability[]; phan_he_tat?: string[]; chu_bat?: boolean }>(
       "/api/auth/permissions",
       token,
     );

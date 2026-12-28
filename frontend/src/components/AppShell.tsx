@@ -335,6 +335,7 @@ export function AppShell() {
   const [readable, setReadable] = useState<Set<string> | null>(null);
   const [caps, setCaps] = useState<Capabilities>(new Map());
   const [phanHeTat, setPhanHeTat] = useState<ReadonlySet<PhanHe>>(PHAN_HE_TAT_MAC_DINH);
+  const [chuBat, setChuBat] = useState(false);
   // Chấm đỏ theo nav id (1 = có bản ghi mới chưa xem). Nguồn DUY NHẤT: tóm tắt thông báo
   // (`napThongBao`) — Sidebar chỉ vẽ chấm, không in số.
   const [badges, setBadges] = useState<Record<string, number>>({});
@@ -555,6 +556,7 @@ export function AppShell() {
         setReadable(new Set(acc.modules));
         setCaps(buildCapabilities(acc.permissions));
         setPhanHeTat(new Set((acc.phan_he_tat ?? []) as PhanHe[]));
+        setChuBat(acc.chu_bat === true);
         dichQr.current = manCuaDeepLink(new Set(acc.modules), new Set(acc.phan_he_tat ?? []));
         moQr();          // cùng lượt vẽ với quyền: màn mặc định không kịp mount trước đích của mã
         if (baoNeuDoi && !lanDau) pushToast("Quyền của bạn vừa được cập nhật.", "info");
@@ -1858,7 +1860,7 @@ export function AppShell() {
   }
 
   return (
-    <PermissionsProvider caps={caps} onReload={taiLaiQuyenTuMan} phanHeTat={phanHeTat}>
+    <PermissionsProvider caps={caps} onReload={taiLaiQuyenTuMan} phanHeTat={phanHeTat} chuBat={chuBat}>
       <div className={`shell${navOpen ? " is-nav-open" : ""}`}>
         {/* Màn che sau ngăn kéo — chỉ tồn tại khi ngăn kéo mở (màn hẹp). */}
         {navOpen && (
