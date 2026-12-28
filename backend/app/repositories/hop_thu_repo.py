@@ -163,6 +163,16 @@ class HopThuRepository:
         return int(self.db.scalar(select(func.count()).select_from(DuyetLuot).where(
             DuyetLuot.nguoi_gui_id == user_id, DuyetLuot.loai.in_(loai), DuyetLuot.trang_thai == "running")) or 0)
 
+    def co_gi_o_duyet(self, user_id: int, loai: list[str]) -> bool:
+        """Người này có dòng nào ở ba tab Duyệt không: đơn chờ mình, mình đã quyết hay mình đã gửi. Việc đã hủy,
+        chưa tới lượt hay tự qua không hiện ở tab nào nên không tính."""
+        viec = select(DuyetViec.id).where(
+            DuyetViec.nguoi_id == user_id, DuyetViec.loai.in_(loai),
+            or_(DuyetViec.trang_thai == "pending",
+                and_(DuyetViec.trang_thai.in_(DA_XU_LY), DuyetViec.tu_dong.is_(None))))
+        luot = select(DuyetLuot.id).where(DuyetLuot.nguoi_gui_id == user_id, DuyetLuot.loai.in_(loai))
+        return bool(self.db.scalar(select(or_(viec.exists(), luot.exists()))))
+
     def luot_toi_gui(self, user_id: int, luot_id: int) -> DuyetLuot | None:
         return self.db.scalar(select(DuyetLuot).where(DuyetLuot.id == luot_id, DuyetLuot.nguoi_gui_id == user_id))
 

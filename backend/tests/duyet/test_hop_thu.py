@@ -73,6 +73,7 @@ def _dem(w, h) -> dict:
     assert ra["total"] == ra["unread"]
     assert len(ra.pop("unreadTasks")) <= ra["pending"]
     ra.pop("mine"), ra.pop("unclaimed")  # phần của màn Công việc, kiểm ở tests/phan_viec
+    ra.pop("coDuyet")  # kiểm riêng ở test_co_duyet_*
     return ra
 
 
@@ -396,3 +397,32 @@ def test_dong_viec_da_tu_choi_noi_ro_dich_tra(w, dich, tinh_trang_luot):
     assert r.json()["status"] == tinh_trang_luot
     [xong] = _xem(w, w.h_a, tab="done")["items"]
     assert (xong["status"], xong["returnTo"]) == ("rejected", dich)
+
+
+def _co_duyet(w, h) -> bool:
+    return w.c.get("/api/hop-thu/dem", headers=h).json()["coDuyet"]
+
+
+def test_co_duyet_nguoi_la_thi_khong_nguoi_duyet_va_nguoi_gui_thi_co(w):
+    assert [_co_duyet(w, h) for h in (w.h_a, w.h_b, w.h_lap)] == [False, False, False]
+    _luong(w, w.a)
+    _gui(w, 1)
+    # Đơn đang chờ a, do lap gửi; b không dính gì.
+    assert [_co_duyet(w, h) for h in (w.h_a, w.h_b, w.h_lap)] == [True, False, True]
+    [d] = _xem(w, w.h_a)["items"]
+    assert w.c.post(f"/api/duyet/tasks/{d['taskId']}/approve", headers=w.h_a, json={}).status_code == 200
+    # Quyết rồi và đơn đã xong: cả hai còn dòng để xem.
+    assert [_co_duyet(w, h) for h in (w.h_a, w.h_b, w.h_lap)] == [True, False, True]
+
+
+def test_co_duyet_viec_da_huy_thi_khong_tinh(w):
+    """Đơn bị rút lại trước khi a quyết: không tab nào của a còn dòng, người gửi thì còn."""
+    _luong(w, w.a)
+    _gui(w, 1)
+    assert _co_duyet(w, w.h_a)
+    r = w.c.post(f"/api/duyet/documents/{LOAI}/1/withdraw", headers=w.h_lap, json={})
+    assert r.status_code == 200, r.text
+    for che in ("waiting", "handled", "sent"):
+        assert w.c.get("/api/hop-thu/duyet", headers=w.h_a, params={"view": che}).json()["items"] == []
+    assert [_co_duyet(w, h) for h in (w.h_a, w.h_lap)] == [False, True]
+

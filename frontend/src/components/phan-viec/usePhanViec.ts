@@ -5,8 +5,7 @@ import { ApiError } from "../../api/client";
 import { useTat } from "../../auth/permissions";
 import { phanViecApi, type CachNhan, type CanhBaoNhan, type Khau, type NguoiNhanVe, type VaiNhan } from "../../api/phanViec";
 
-/** Chủ chốt 28/12/2026: ẩn mọi chỗ khai phân việc (khối ở ngăn vai trò; tab ở `QuyTrinhDuyetPage.TAB_AN`), mã giữ nguyên. */
-export const AN_KHAI_PHAN_VIEC: boolean = true;
+export { AN_KHAI_PHAN_VIEC } from "./anPhanViec";
 
 export interface DongPhanViec {
   type: string;

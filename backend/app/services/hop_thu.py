@@ -44,7 +44,7 @@ def dem(db: Session, authz, user, *, now: datetime | None = None) -> dict:
     cộng việc chờ còn tin chưa đọc. Việc chờ đã đọc không tính ở đây, nó có số riêng (`pending`) ở Công việc.
     `unreadTasks` là mã các việc đó, để trình duyệt trừ đúng khi một quyết định đang chờ gửi.
     `mine` và `unclaimed` là hai phần còn lại của số "Công việc" (cùng `pending`), đi kèm ở đây để thanh bên
-    không phải hỏi thêm một lượt."""
+    không phải hỏi thêm một lượt. `coDuyet`: người này có đơn để xem ở Công việc, không có thì mục đó ẩn."""
     bat = loai_dang_bat()
     ten, repo = bang_ten(bat), HopThuRepository(db)
     cho, tre = DuyetRepository(db).dem_viec_cho(user.id, list(bat), bay_gio())
@@ -54,7 +54,8 @@ def dem(db: Session, authz, user, *, now: datetime | None = None) -> dict:
     chua_doc = tin + len(viec)
     giao = phan_viec.dem(db, user)
     return {"total": chua_doc, "unread": chua_doc, "unreadTasks": [str(i) for i in viec],
-            "pending": cho, "overdue": tre, "mine": giao["assigned"], "unclaimed": giao["queue"]}
+            "pending": cho, "overdue": tre, "mine": giao["assigned"], "unclaimed": giao["queue"],
+            "coDuyet": repo.co_gi_o_duyet(user.id, list(bat))}
 
 
 def _mo_con_tro(chu: str | None) -> Moc | None:
