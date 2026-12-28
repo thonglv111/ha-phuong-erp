@@ -172,4 +172,33 @@ describe("trang bài ghép", () => {
       tach_sau_cong_doan_id: 5, so_con: [{ lsx_id: 11, so_con_tren_to: 2 }],
     }));
   });
+
+  it("chọn khổ lấy kho: đi qua tính thử, Hoàn tác bỏ được, về đúng khổ đã lưu thì không gửi", async () => {
+    const pa = (rong: number, dai: number, buoc: string[]) => ({
+      dang: "to", rong, dai, so_manh: 1, buoc, can: 500, don_vi: "to", ton: 900, diem: 80,
+    });
+    const to = pa(790, 1090, ["Tề giấy in"]);
+    const vua = pa(720, 1020, []);
+    const coVl = { ...bai, giay_kho_tay: false, vat_lieu: { khoa: null, song: null, giay: {
+      ten_hang: "Couche 300", kho_can: [720, 1020], so_to_can: 1000, vao_buoc: "In", dang_lay: to,
+      ds: [to, vua], tot_nhat: true, tu_khai: false,
+    } } } as unknown as BaiTrongLenh;
+    const sd = { nhanh: [], gop: [] } as unknown as BaiGhepSoDo;
+    vi.spyOn(lsxGhepApi, "bai").mockResolvedValue(coVl);
+    vi.spyOn(lsxGhepApi, "soDo").mockResolvedValue(sd);
+    vi.spyOn(lsxGhepApi, "vatTu").mockRejectedValue(new Error("không cần"));
+    const tinh = vi.spyOn(lsxGhepApi, "tinhThu").mockResolvedValue({ bai: coVl, so_do: sd });
+    vi.spyOn(api.lsx, "get").mockImplementation(async (_t, id) => lenh(id));
+
+    render(<BaiDetailView baiId={1} onBack={vi.fn()} onTan={vi.fn()} onMoLenh={vi.fn()} onDaMo={vi.fn()}
+      onChanged={vi.fn()} onBao={vi.fn()} />);
+    const nut = await screen.findByRole("button", { name: "Khổ giấy in lấy ở kho" });
+    fireEvent.click(nut);
+    fireEvent.click(screen.getAllByRole("option")[1]);
+    await waitFor(() => expect(tinh).toHaveBeenLastCalledWith("t", 1, { giay_kho: { rong: 720, dai: 1020 } }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Hoàn tác" }));
+    await waitFor(() => expect(tinh).toHaveBeenLastCalledWith("t", 1, {}));
+    expect(bodyLuuBai(coVl, { ...nhapTuBai(coVl), giay_kho: null })).toBeNull();
+  });
 });

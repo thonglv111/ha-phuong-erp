@@ -35,7 +35,9 @@ from ..models.vat_lieu_kho import HANG_GIAY, HANG_VAT_TU, GiayNguyen, VatTuInAn
 from .bai_ghep_graph import Buoc as GBuoc, CanhGoc as GCanh, co_do_thi
 from ..repositories.cong_doan_repo import id_cong_doan_he_thong
 from .bien_cong_thuc import quy_cach_bien, quy_cach_bien_bai
-from .chuan_bi_giay import DauVaoGiay, NguonChon, ma_buoc_giay
+from .chuan_bi_giay import (
+    DauVaoGiay, KhoLay, NguonChon, kho_nguyen_cua, ma_buoc_giay, nguon_dan_xuat, phuong_an_lay, so_manh,
+)
 from ._may_fit import LY_DO_GSM, LY_DO_KHO, LY_DO_SO_MAU, kiem_kha_nang
 from .bu_hao_engine import chuoi_nguoc_dv, hao_buoc
 from ..models.don_vi_do import TRAM_CAI, TRAM_CON, TRAM_TAY, TRAM_TO, TRAM_TO_NGUYEN
@@ -272,7 +274,7 @@ class BaiGhepService:
             if l is None:
                 raise BaiGhepValidationError(f"LSX #{i} không tồn tại")
             if l.trang_thai != LSX_SAN_SANG:
-                raise BaiGhepValidationError(f"{l.ma} chưa sẵn sàng lập kế hoạch")
+                raise BaiGhepValidationError(f"{l.ma} chưa Sẵn sàng")
             # §5(b): KHÔNG bắt phải có bước IN — bài chỉ gộp CTP/cán vẫn hợp lệ (mô hình gộp đa
             # công đoạn). Chỉ chặn lệnh KHÔNG có công đoạn nào (không ghép được gì với ai).
             if not l.cong_doans:
@@ -546,11 +548,13 @@ class BaiGhepService:
             so_to = self.tinh_so_to(bg, lsx_map, ca_khi_thieu_con=True)
         qc = quy_cach_bien_bai(bg, thanh_vien=lsx_map.values(), so_to=so_to)
         giay = self.db.get(GiayNguyen, int(bg.giay_id))
-        kn = (int(_f(qc.get("kho_nguyen_rong"))), int(_f(qc.get("kho_nguyen_dai"))))
+        kho_in = (int(_f(bg.kho_in_rong)), int(_f(bg.kho_in_dai)))
+        kn = (kho_nguyen_cua(bg.giay_kho_rong, bg.giay_kho_dai, kho_in)
+              or (int(_f(qc.get("kho_nguyen_rong"))), int(_f(qc.get("kho_nguyen_dai")))))
         xa = int(round(_f(self._cau_quy_doi(bg, lsx_map).get((TRAM_TO_NGUYEN, TRAM_TO)))))
         return DauVaoGiay(
             giay_id=int(bg.giay_id), gsm=_f(getattr(giay, "gsm", None)),
-            kho_in=(int(_f(bg.kho_in_rong)), int(_f(bg.kho_in_dai))),
+            kho_in=kho_in,
             kho_nguyen=kn if all(kn) else None,
             so_to_in=int(_f(so_to.get("tong_to"))), so_manh_xa=xa or None)
 
@@ -579,6 +583,54 @@ class BaiGhepService:
                 svc._ap_chuoi_nguoc(lsx)
                 self._dung_lai_khau_lenh(lsx, svc._chon_giay_tot_nhat(lsx))
 
+    @staticmethod
+    def kho_lay_bai(bg: BaiGhep) -> KhoLay | None:
+        if not bg.giay_kho_rong:
+            return None
+        dai = int(bg.giay_kho_dai or 0)
+        return KhoLay("to" if dai else "cuon", int(bg.giay_kho_rong), dai)
+
+    def vat_lieu_bai(self, bg: BaiGhep) -> dict:
+        """Khối Vật liệu đầu vào của trang bài: giấy của bài, cùng hình với khối của lệnh."""
+        out: dict = {"khoa": None, "giay": None, "song": None}
+        lsx_map = self._lsx_map(bg)
+        dv = self.dau_vao_giay_bai(bg, lsx_map)
+        if dv is None or not all(dv.kho_in):
+            return out
+        ds = self.phuong_an_giay_bai(dv)
+        lay = self.kho_lay_bai(bg)
+        if lay is None and bg.nguon_giay:       # bài lập trước mg 0552: đọc theo khâu đang có
+            rong = next((r for l in lsx_map.values() if (r := self._rong_cuon_lenh(l))), None)
+            if bg.nguon_giay == "cuon":
+                lay = KhoLay("cuon", rong, 0) if rong else None
+            elif bg.nguon_giay == "to_in" or not dv.kho_nguyen:
+                lay = KhoLay("to", *sorted(dv.kho_in))
+            else:
+                lay = KhoLay("to", *sorted(dv.kho_nguyen))
+        giay = self.db.get(GiayNguyen, dv.giay_id)
+        out["giay"] = self._lsx_svc()._vat_lieu_mot(
+            "giay", tuple(sorted(dv.kho_in)), dv.so_to_in, dv.gsm, ds, lay,
+            ten_hang=getattr(giay, "ten", None) or "", vao_buoc="In")
+        return out
+
+    def phuong_an_giay_bai(self, dv: DauVaoGiay) -> list:
+        """Phương án lấy giấy của bài — `phuong_an_lay` của lệnh, trên tồn tự do."""
+        return phuong_an_lay("giay", dv.kho_in, dv.so_to_in, dv.gsm,
+                             self._lsx_svc()._ton_tu_do_theo_kho(dv.giay_id))
+
+    def _chon_kho_bai(self, bg: BaiGhep, dv: DauVaoGiay | None) -> None:
+        """Ghi khổ đang lấy của bài: giữ khổ người chọn tay nếu còn cắt được, không thì phương án đứng đầu."""
+        cu = self.kho_lay_bai(bg)
+        if dv is None or not all(dv.kho_in):
+            chon, bg.giay_kho_tay = None, False
+        elif bg.giay_kho_tay and cu is not None and so_manh(cu, dv.kho_in)[0] > 0:
+            chon = cu
+        else:
+            bg.giay_kho_tay = False
+            ds = self.phuong_an_giay_bai(dv)
+            chon = ds[0].kho if ds else None
+        bg.giay_kho_rong, bg.giay_kho_dai = (chon.rong, chon.dai) if chon else (None, None)
+
     def _can_khau_thanh_vien(self, bg: BaiGhep, *, chon_lai: bool) -> None:
         """Mọi lệnh trong bài cùng MỘT khâu chuẩn bị, theo giấy + khổ in + nguồn giấy của BÀI (tờ in là
         tờ chung, khổ riêng của lệnh không còn nghĩa). Lệnh đã đúng thì để yên, giữ tổ/máy người đã
@@ -588,11 +640,20 @@ class BaiGhepService:
         dv = self.dau_vao_giay_bai(bg, lsx_map)
         rong = next((r for l in lsx_map.values() if (r := self._rong_cuon_lenh(l))), None)
         nguon = None
-        if not chon_lai and bg.nguon_giay and (bg.nguon_giay != "cuon" or rong):
-            nguon = NguonChon(bg.nguon_giay, rong if bg.nguon_giay == "cuon" else None, None)
-        elif chon_lai or bg.nguon_giay:
-            nguon = self._lsx_svc()._chon_nguon_theo_ton(dv) if dv is not None else None
-            bg.nguon_giay = nguon.nguon if nguon is not None else None
+        nhap = bg.trang_thai == TT_NHAP and not bg.giu_cho_bat
+        if chon_lai or bg.nguon_giay:
+            if chon_lai or nhap:
+                # Cùng cách chấm điểm với lệnh, theo giấy + khổ in + số tờ vào In của BÀI.
+                self._chon_kho_bai(bg, dv)
+                dv = self.dau_vao_giay_bai(bg, lsx_map)     # khổ nguyên + mảnh xả theo khổ vừa chọn
+            if bg.giay_kho_rong and dv is not None:
+                kho = self.kho_lay_bai(bg)
+                nguon = NguonChon(nguon_dan_xuat(kho, dv.kho_in), kho.rong if kho.dang == "cuon" else None, None)
+                bg.nguon_giay = nguon.nguon
+            elif dv is not None and bg.nguon_giay and (bg.nguon_giay != "cuon" or rong):
+                nguon = NguonChon(bg.nguon_giay, rong if bg.nguon_giay == "cuon" else None, None)
+            else:
+                bg.nguon_giay = None
         if nguon is None or dv is None:
             return
         rong_can = nguon.rong_cuon if nguon.nguon == "cuon" else None

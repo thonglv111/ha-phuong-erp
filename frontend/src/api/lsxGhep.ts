@@ -2,7 +2,7 @@
 // Máy chủ: `routers/lsx.py` (danh sách trộn, giao) và `routers/lsx_bai_ghep.py` (bài). Không trả tiền.
 import {
   authed, type BaiGhep2Activity, type BaiGhep2Detail, type BaiGhep2VatTuHieuLuc, type BaiGhepSoDo,
-  type GiaoDonOut, type KhuonChonDuoc, type LuaChonLoc, type LsxTrangThai, type NguoiLamLenh, type ThamSoLoc,
+  type GiaoDonOut, type KhuonChonDuoc, type LuaChonLoc, type LsxTrangThai, type NguoiLamLenh, type ThamSoLoc, type VatLieuDauVao,
 } from "./client";
 
 export type TabLenh = "cho" | "lenh";
@@ -84,6 +84,10 @@ export interface BaiTrongLenh extends Omit<BaiGhep2Detail, "thieu"> {
   thieu: BaiThieu[];
   updated_at: string;
   giu_cho_bat: boolean;
+  /** Người đã chọn tay khổ giấy lấy ở kho. */
+  giay_kho_tay: boolean;
+  /** Khối Vật liệu đầu vào của bài (chỉ có giấy). */
+  vat_lieu: VatLieuDauVao | null;
   /** null = máy tự làm chung tới hết bước đầu tiên ra con. */
   tach_sau_cong_doan_id: number | null;
   /** Công đoạn mà luật tự động làm chung tới. */

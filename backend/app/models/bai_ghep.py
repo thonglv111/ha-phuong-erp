@@ -88,6 +88,13 @@ class BaiGhep(Base):
     # Nguồn giấy của BÀI (mg 0447, spec 2026-10-24-chuan-bi-giay §8): cùng bốn giá trị `lsx.nguon_giay`,
     # chọn theo tồn trên giấy + khổ của bài; lệnh thành viên dựng khâu chuẩn bị theo nguồn này.
     nguon_giay: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    # Khổ giấy đang lấy ở kho của bài (mg 0552): tờ = rộng × dài, cuộn = rộng cuộn với dài 0; NULL = chưa
+    # chọn (bài cũ, đọc theo khổ nguyên của lệnh thành viên). `tay` = người chọn, máy không tự đổi.
+    giay_kho_rong: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    giay_kho_dai: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    giay_kho_tay: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=sa_false(), default=False
+    )
     # Công đoạn cuối còn chạy chung (spec 2026-12-23 mục 6.2 luật 6). NULL = tự động: chung tới hết
     # bước đầu tiên đổi từ tờ sang con; chọn tách ngay sau In thì ghi mã công đoạn In.
     tach_sau_cong_doan_id: Mapped[int | None] = mapped_column(Integer, nullable=True)

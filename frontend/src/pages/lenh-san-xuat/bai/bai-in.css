@@ -168,3 +168,6 @@
   .bi .bi-vt td { height: auto; }
   .bi .bi-vt .bi-vt__o { border: 0; min-width: 0; background: none; }
 }
+.bi .bai-vl { padding: 14px 16px; }
+.bi .bai-vl .khsx-vl__tieu-de { font-size: 14.5px; font-weight: 500; color: var(--ink); }
+@media (max-width: 720px) { .bi .bai-vl { overflow-x: auto; } }

@@ -22447,3 +22447,20 @@ def _migrate_bao_gia_thieu_giay_theo_tien(db: Session) -> None:
 
 
 MIGRATIONS.append(("0551_bao_gia_co_thieu_giay_theo_tien", _migrate_bao_gia_thieu_giay_theo_tien))
+
+
+def _migrate_bai_ghep_kho_giay(db: Session) -> None:
+    """0552 (28/12/2026) — `bai_ghep.giay_kho_rong/dai/tay`: khổ giấy bài đang lấy ở kho và cờ người chọn
+    tay. Bài cũ để rỗng: bài nháp máy chọn lại ở lần lưu sau, bài khác giữ nguyên. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "bai_ghep" not in set(insp.get_table_names()):
+        return
+    co = {c["name"] for c in insp.get_columns("bai_ghep")}
+    for cot, kieu in (("giay_kho_rong", "INTEGER"), ("giay_kho_dai", "INTEGER"),
+                      ("giay_kho_tay", "BOOLEAN NOT NULL DEFAULT FALSE")):
+        if cot not in co:
+            db.execute(text(f"ALTER TABLE bai_ghep ADD COLUMN {cot} {kieu}"))
+    db.commit()
+
+
+MIGRATIONS.append(("0552_bai_ghep_kho_giay", _migrate_bai_ghep_kho_giay))

@@ -603,6 +603,12 @@ def quy_cach_bien_bai(bai, *, thanh_vien=(), so_to=None, muc=None) -> dict:
         "gsm": _tu_thanh_vien("gsm", trong=cung_giay),
         "quy_cach_in": _tu_thanh_vien("quy_cach_in"),
     }
+    if getattr(bai, "giay_kho_rong", None):     # khổ bài đang lấy ở kho thắng khổ của lệnh thành viên
+        from .chuan_bi_giay import kho_nguyen_cua
+
+        kho_in = (int(_f(qc["kho_in_rong"])), int(_f(qc["kho_in_dai"])))
+        if kn := kho_nguyen_cua(bai.giay_kho_rong, bai.giay_kho_dai, kho_in):
+            qc["kho_nguyen_rong"], qc["kho_nguyen_dai"] = kn
     st = so_to or {}
     if _f(st.get("tong_to")) > 0:
         qc["to_dau_vao"] = _f(st["tong_to"])

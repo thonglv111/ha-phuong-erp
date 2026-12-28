@@ -12,6 +12,7 @@ from app.models.cong_doan import CongDoan
 from app.models.vat_lieu_kho import GiayNguyen, VatTuInAn
 from tests.test_duong_nong import _login
 from tests.test_ghep_bai_dong_bo import _lay, _luu, _step_keys
+from tests.test_lenh_chuan_bi_giay import _ton
 from tests.test_ghep_bai_trong_lenh import API, _ghep, _lsx, _nen, _ok
 
 HAO_IN, HAO_CAN = 100, 50
@@ -34,6 +35,7 @@ def _bai(client, *, hao_xa=0, buoc=BUOC, tach="GB-CAN", don_vi_be="cai"):
         db.get(CongDoan, ids["GB-BE"]).don_vi_ra = don_vi_be
         db.get(CongDoan, ids["GB-DAN"]).don_vi_vao = don_vi_be
         db.commit()
+        _ton(db, "G-BH", 790, 1090, "to", 999_999)     # kho có khổ nguyên ⇒ bài lấy tờ to, xả 2
         ids["GB-XA"], ids["giay"] = xa.id, giay.id
     finally:
         db.close()

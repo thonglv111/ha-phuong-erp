@@ -36,7 +36,9 @@ from ..bai_ghep_service import (
     NHOM_PRINT, TT_DA_LAP_KE_HOACH, TT_DA_PHAT_HANH,
     BaiGhepConflict, BaiGhepError, BaiGhepNotFound, BaiGhepValidationError,
 )
-from ..lsx_service import can_chot_khuon
+from ..chuan_bi_giay import KhoLay, nguon_dan_xuat
+from ..kho_giay import chuan_kho
+from ..lsx_service import _nhan_kho_lay, can_chot_khuon
 from .dong_bo import dong_bo_buoc_chung, khoa_khop, phan_tich
 
 
@@ -673,16 +675,20 @@ class GhepBaiService(BaiGhep2Service):
             bg = self._get(bai_ghep_id)
             self._chan_da_lap(bg)
             self._kiem_moc(bg, data)
-            doi_so = self._DOI_PHAN_CHUNG | {"bu_hao", "so_con"}
+            doi_so = self._DOI_PHAN_CHUNG | {"bu_hao", "so_con", "giay_kho"}
             if doi_so & set(data):
                 self._chan_dang_giu_cho(bg)
+            kho_cu = self.kho_lay_bai(bg)
             self._ap_du_lieu(bg, data, actor)
             bg.updated_at = datetime.now(timezone.utc)
             self.db.flush()
             self.theo_bai(bg)
+            cau = f"Cập nhật bài ghép {bg.ma}"
+            if (kho_moi := self.kho_lay_bai(bg)) != kho_cu:
+                cau += f". Giấy lấy kho: {_nhan_kho_lay(kho_cu)} → {_nhan_kho_lay(kho_moi)}"
             self.audit.create(
                 actor_user_id=actor.id, action="sua_bai_ghep", target=f"bai_ghep:{bg.id}",
-                detail=f"Cập nhật bài ghép {bg.ma}", commit=False)
+                detail=cau, commit=False)
             self.repo.commit()
         except BaiGhepError:
             self.db.rollback()
@@ -718,11 +724,33 @@ class GhepBaiService(BaiGhep2Service):
                 tv.so_con_tren_to = dong["so_con_tren_to"]
                 doi_con = True
         self.db.flush()
+        if "giay_kho" in data:
+            self._chon_tay_kho(bg, data["giay_kho"])
         # Bài nháp: mọi lần ghi đều đưa bước chung về đúng luật đang hiện trên trang.
         if doi_chung or (bg.trang_thai == TT_NHAP and not bg.giu_cho_bat):
             self._dong_bo(bg, actor, chon_lai=doi_chung)
         elif doi_hao or doi_con:
             self._tinh_lai(bg)
+
+    def _chon_tay_kho(self, bg: BaiGhep, chon: dict | None) -> None:
+        """Người chọn khổ lấy kho (`{rong, dai}`, cuộn `dai` = 0); null = về phương án điểm cao nhất."""
+        if bg.trang_thai != TT_NHAP:
+            raise BaiGhepConflict(f"Bài {bg.ma} không còn ở trạng thái nháp — không đổi giấy lấy kho.")
+        if chon is None:
+            bg.giay_kho_tay = False
+            return
+        dv = self.dau_vao_giay_bai(bg, self._lsx_map(bg))
+        if dv is None or not all(dv.kho_in):
+            raise BaiGhepValidationError("Bài chưa có giấy hoặc khổ tờ in — không có gì để chọn.")
+        kho = (KhoLay("to", *chuan_kho(chon["rong"], chon["dai"])) if chon["dai"]
+               else KhoLay("cuon", chon["rong"], 0))
+        if kho == self.kho_lay_bai(bg) and bg.giay_kho_tay:
+            return
+        if kho not in [p.kho for p in self.phuong_an_giay_bai(dv)]:
+            raise BaiGhepValidationError("Khổ này không còn trong danh sách phương án — tải lại để chọn lại.")
+        bg.giay_kho_rong, bg.giay_kho_dai, bg.giay_kho_tay = kho.rong, kho.dai, True
+        bg.nguon_giay = nguon_dan_xuat(kho, dv.kho_in)
+        self.db.flush()
 
     def tinh_thu(self, *, bai_ghep_id: int, data: dict, actor, dong_goi):
         """Số của bài nếu lưu các ô đang gõ. Chạy đúng đường của Lưu rồi HOÀN TÁC, không ghi gì.
@@ -754,6 +782,8 @@ class GhepBaiService(BaiGhep2Service):
         row = super().detail_dict(bg)
         row["updated_at"] = bg.updated_at
         row["giu_cho_bat"] = bool(bg.giu_cho_bat)
+        row["giay_kho_tay"] = bool(bg.giay_kho_tay)
+        row["vat_lieu"] = self.vat_lieu_bai(bg)
         row["tach_sau_cong_doan_id"] = bg.tach_sau_cong_doan_id
         kq = phan_tich(self, bg, self._lsx_map(bg))
         row["doan_chung"] = kq.doan_chung

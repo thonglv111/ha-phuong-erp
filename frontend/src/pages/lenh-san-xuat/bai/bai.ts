@@ -12,6 +12,8 @@ export interface NhapBai {
   ghi_chu: string;
   /** `lsx_id` → chữ trong ô. 0 hiện thành ô trống. */
   so_con: Record<number, string>;
+  /** Khổ giấy lấy ở kho vừa chọn trên trang: chưa đụng = không có; null = về phương án tốt nhất. */
+  giay_kho?: { rong: number; dai: number } | null;
 }
 
 export function nhapTuBai(d: BaiTrongLenh): NhapBai {
@@ -41,6 +43,13 @@ export function bodyLuuBai(d: BaiTrongLenh, n: NhapBai): Record<string, unknown>
     .filter((t) => (n.so_con[t.lsx_id] ?? "") !== goc.so_con[t.lsx_id])
     .map((t) => ({ lsx_id: t.lsx_id, so_con_tren_to: Number(n.so_con[t.lsx_id] || 0) }));
   if (con.length) body.so_con = con;
+  if (n.giay_kho !== undefined) {
+    const dang = d.vat_lieu?.giay?.dang_lay;
+    const nhuCu = n.giay_kho === null
+      ? !d.giay_kho_tay
+      : d.giay_kho_tay && dang?.rong === n.giay_kho.rong && dang.dai === n.giay_kho.dai;
+    if (!nhuCu) body.giay_kho = n.giay_kho;
+  }
   return Object.keys(body).length ? body : null;
 }
 
