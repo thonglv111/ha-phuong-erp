@@ -128,6 +128,13 @@ function NganViecCuaTo({
   useEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [tab]);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  // Menu ⋯ đang mở thì Esc chỉ đóng menu: bắt ở pha capture, trước trình nghe đóng ngăn của trang.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setMenuOpen(false); } };
+    document.addEventListener("keydown", esc, true);
+    return () => document.removeEventListener("keydown", esc, true);
+  }, [menuOpen]);
   const [doiMayOpen, setDoiMayOpen] = useState(false);
   const [giaoOpen, setGiaoOpen] = useState(false);
   const [ghiOpen, setGhiOpen] = useState(false);

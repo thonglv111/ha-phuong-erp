@@ -108,7 +108,7 @@ export function ThsxTabLichSu({ congViecId, tick, nap }: {
             items={dong.map((x) => ({
               title: x.cau,
               tags: x.ly_do ? [...x.ct, `Lý do: ${x.ly_do}`] : x.ct,
-              meta: `${x.nguoi || "—"} lúc ${ngayGio(x.luc)}`,
+              meta: x.nguoi ? `${x.nguoi} lúc ${ngayGio(x.luc)}` : ngayGio(x.luc),
               tone: TONE[x.mau as keyof typeof TONE],
             }))}
           />

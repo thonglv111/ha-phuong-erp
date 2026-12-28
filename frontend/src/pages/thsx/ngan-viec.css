@@ -103,6 +103,10 @@
   .nv-lenh__ten > span { display: inline; margin-right: 8px; }
 }
 
+/* Nhắc hàng đang ở nhà gia công: cùng lề với các khối của ngăn. */
+.nv-khoi .tgc-cho-ve { padding: 10px 16px; border-top: 1px solid var(--rule-soft); }
+.nv-khoi .tgc-cho-ve .tgc-u { white-space: normal; }
+
 .nv-lan { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .nv-lan th { font-weight: 400; font-size: 13px; color: var(--ash-2); text-align: left; background: var(--paper);
   border-top: 1px solid var(--rule-soft); }

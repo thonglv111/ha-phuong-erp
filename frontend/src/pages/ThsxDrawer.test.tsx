@@ -796,6 +796,19 @@ describe("ThsxDrawer · nội dung các tab (ngăn B)", () => {
     expect(screen.queryByRole("table", { name: "Các lệnh trong bài" })).toBeNull();
   });
 
+  it("menu ⋯ đang mở: Esc chỉ đóng menu, không lọt xuống trình đóng ngăn", () => {
+    moTab("sl", {}, { loai_buoc: "may" });
+    const dongNgan = vi.fn();
+    const nghe = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) dongNgan(); };
+    document.addEventListener("keydown", nghe);
+    fireEvent.click(screen.getByRole("button", { name: "Thêm thao tác" }));
+    expect(screen.getByRole("menu")).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(dongNgan).not.toHaveBeenCalled();
+    document.removeEventListener("keydown", nghe);
+  });
+
   it("còn hàng chưa giao: ô Giao sang gọi tên nơi nhận kèm nút Giao đúng số; không còn Hỗ trợ chéo", () => {
     moTab("gn", { ban_giao_chang_sau: chang, san_luong: { tong_tot: 80, da_giao: 0, batches: [], don_vi: "to" } });
     const o = within(khoi("Nhận và giao"));
