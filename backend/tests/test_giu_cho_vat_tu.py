@@ -868,6 +868,16 @@ def test_router_theo_lenh_va_bat_giu_cho_chay_that(client):
     assert r.status_code == 200, r.text
     assert r.json()["bat"] is False
 
+    from app.models.audit import AuditLog
+    s = SessionLocal()
+    try:
+        nk = [(a.action, a.detail) for a in s.query(AuditLog)
+              .filter(AuditLog.action.in_(("giu_cho_bat", "giu_cho_tat"))).order_by(AuditLog.id)]
+    finally:
+        s.close()
+    # Nhật ký nói bằng MÃ lệnh, không phải số nội bộ.
+    assert nk == [("giu_cho_bat", "Lệnh sản xuất LSX-API"), ("giu_cho_tat", "Lệnh sản xuất LSX-API")]
+
 
 def test_router_giu_cho_CHAN_thieu_hoac_thua_chu_the(client):
     """Cả hai cùng trống ⇒ dòng mồ côi trừ tồn của mọi người mà không tra ngược ra ai giữ.
