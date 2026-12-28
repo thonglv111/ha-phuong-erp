@@ -46,7 +46,7 @@ const ROW_H = 190;
 const PAD = 32;
 /** Đệm quanh nội dung khi căn vừa, để node ngoài cùng không dính mép khung. */
 const PAD_BIEN = 48;
-const ZOOM_MIN = 0.35;
+const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 2.5;
 
 const kepZoom = (z: number) => Math.min(Math.max(z, ZOOM_MIN), ZOOM_MAX);
