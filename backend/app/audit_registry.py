@@ -143,6 +143,8 @@ _HD += _dong("san_xuat", "san_xuat", {
     "doi_vat_lieu_dau_vao": "Đổi vật liệu đầu vào của lệnh",
     "lsx_dinh_kem_them": "Đính kèm tệp vào lệnh",
     "lsx_dinh_kem_xoa": "Xoá tệp đính kèm lệnh",
+    "bai_ghep_dinh_kem_them": "Đính kèm tệp vào bài ghép",
+    "bai_ghep_dinh_kem_xoa": "Xoá tệp đính kèm bài ghép",
     "gia_cong_ngoai_dat": "Đặt gia công ngoài",
     "gia_cong_ngoai_mang_di": "Mang hàng đi gia công ngoài",
     "gia_cong_ngoai_chot": "Chốt số gia công ngoài",
