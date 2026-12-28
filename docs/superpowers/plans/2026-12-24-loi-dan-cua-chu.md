@@ -154,3 +154,11 @@ các sách dưới đây còn tả ba chỗ đó, chờ chủ gọi mới sửa:
 - Kinh doanh, bản Sao Việt Nhật: `viec-lap-don`, `giao-viec`. Kế hoạch sản xuất: `viec-lap-lenh`.
 - Hà Phương: Cấu hình (`quy-trinh-duyet-luot`, `phan-viec`, câu kể các tab, khối ở vai trò), Kinh doanh (hai đoạn "bật phân việc").
 - Đơn kẹt không còn chỗ xem chung: viết lại lối xử lý theo tab Ủy quyền và Luồng duyệt.
+
+28/12/2026 chủ dặn tiếp "ẩn luôn logic việc của tôi đi, check quyền tương ứng". Công việc chỉ còn phần Duyệt, không có dải tab, và mục menu chỉ hiện cho người có đơn chờ mình, đã quyết hay đã gửi. Các chỗ còn nói "Việc của tôi", "Nhận việc", tab mang tên vai, hay coi ai cũng có mục Công việc:
+
+- Cấu hình, bản Sao Việt Nhật: cách nhận "Ai rảnh thì nhận" (mục Tab Phân việc), câu giải thích hai tab Duyệt và Việc của tôi, mục `viec-cua-toi` (Nhận việc, Làm việc).
+- Kế hoạch sản xuất: `viec-lap-lenh` (Nhận việc, Việc của tôi, Mở lệnh, Làm tiếp).
+- Kinh doanh, bản Sao Việt Nhật: `viec-lap-don`, `giao-viec`.
+- Việc của tổ: câu "Tab Việc của tôi của Công việc không phải chỗ xem việc sản xuất". Chữ "Nhận việc" ở trang bìa sách này là việc của tổ, giữ nguyên.
+- Hà Phương (`docs/huong-dan-ha-phuong`): Cấu hình (cách nhận ở tab Phân việc, mục `viec-cua-toi`, câu nhắc Tab Việc của tôi ở phần sau), Kinh doanh (mục `viec-cua-toi`).

@@ -148,6 +148,7 @@ import { useTheHoaBang } from "./luoiThe";
 import { GoiYBang } from "./LuoiDs";
 import { coQuyenBanTo, khoaBanTo } from "./appShellRealtime";
 import { nhacHopThu, useDemHopThu } from "../lib/demHopThu";
+import { AN_KHAI_PHAN_VIEC } from "./phan-viec/anPhanViec";
 import { cauViecMoi, lienSo } from "../pages/hop-thu/chu";
 import type { Dong } from "../api/hopThu";
 import { moHopThu } from "../lib/moHopThu";
@@ -1422,6 +1423,8 @@ export function AppShell() {
   if (mucTo.length) dynamicItems["to-san-xuat"] = mucTo;
   // Mục "Kho" chỉ cần `kho:read`; tab "Phiếu từ đề nghị" (cần create/view_stock) tự ẩn trong KhoPage.
   const hiddenIds = new Set<string>();
+  // Công việc chỉ còn Duyệt: ai không có đơn nào để xem thì không có mục này, đơn đầu tiên tới là mục hiện ra.
+  if (AN_KHAI_PHAN_VIEC && !demHopThu?.coDuyet) hiddenIds.add("cong-viec");
   // Điện thoại: bảng tra mục menu cho thanh dưới + chuông việc chờ + tên màn trên thanh trên.
   const mucDT = laDT && readable ? bangMuc(dynamicItems, itemChildren, readable, hiddenIds, !phanHeTat.has("thuong_mai")) : null;
 
@@ -1885,7 +1888,7 @@ export function AppShell() {
             onOpenProfile={() => navigate("ho-so-cua-toi")}
             onToggleNav={() => setNavOpen((v) => !v)}
             navOpen={navOpen}
-            tieuDe={mucDT?.get(activeId)?.label}
+            tieuDe={mucDT?.get(activeId)?.label ?? (activeId === "cong-viec" ? "Công việc" : undefined)}
             chuong={token ? <ChuongThongBao token={token} onMo={(id, params) => navigate(id, params)} /> : null}
           />
           <div className="shell__content">

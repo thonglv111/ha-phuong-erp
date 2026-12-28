@@ -1,6 +1,7 @@
-// Công việc, theo `work/index.tsx` của qt-mold: "Việc của tôi", "Duyệt", và mỗi vai người xem chia việc hay
-// nhận chung một tab "Việc {vai}". Tab Duyệt theo `approvals-tab.tsx`: chờ tôi duyệt, tôi đã gửi, đã xong.
-// Máy chủ lọc, sắp và chia trang. Duyệt chờ 5 giây như mọi nơi.
+// Công việc, theo `work/index.tsx` của qt-mold. Phần Duyệt theo `approvals-tab.tsx`: chờ tôi duyệt, tôi đã gửi,
+// đã xong. "Việc của tôi" và tab "Việc {vai}" (vai người xem chia việc hay nhận chung) đang ẩn theo
+// `AN_KHAI_PHAN_VIEC`: cờ bật thì màn chỉ còn Duyệt, không có dải tab. Máy chủ lọc, sắp và chia trang.
+// Duyệt chờ 5 giây như mọi nơi.
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Clock, MoreVertical, X } from "lucide-react";
 
@@ -23,6 +24,7 @@ import { HopDuyetNhieu } from "../../components/duyet/HopDuyetNhieu";
 import { cauDau, lyDoKhoa, useVuongDuyet } from "../../components/duyet/vuongDuyet";
 import { HopTraLai, type DongCanSua } from "../../components/duyet/HopTraLai";
 import { EmptyState } from "../../components/EmptyState";
+import { AN_KHAI_PHAN_VIEC } from "../../components/phan-viec/anPhanViec";
 import { NganViecGiao } from "../../components/phan-viec/NganViecGiao";
 import {
   ChipTT, ChonCot, CuonLuoi, LocNhanhTrangThai, OTim, rongLuoi, TieuDeSapXep, useCauHinhLuoi,
@@ -115,6 +117,7 @@ const tenTab = (ten: string) =>
 
 /** Tab ghi trên địa chỉ; chữ lạ thì coi như chưa chọn, không để màn trắng. */
 const tabTrenDiaChi = () => {
+  if (AN_KHAI_PHAN_VIEC) return "approvals";
   const t = docThamSoMan("cong-viec")?.get("tab") ?? "";
   return t === "mine" || t === "approvals" || /^unit-\d+$/.test(t) ? t : null;
 };
@@ -138,7 +141,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
   const [loiTab, setLoiTab] = useState<string | null>(null);
   useDongBoUrl("cong-viec", {
     workItem: viecId ? String(viecId) : undefined,
-    tab: tab ?? undefined,
+    tab: AN_KHAI_PHAN_VIEC ? undefined : tab ?? undefined,
     view: xemViec === "done" && tab !== "approvals" ? "done" : undefined,
   });
   const [che, setChe] = useState<CheDoDuyet>("waiting");
@@ -173,6 +176,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
 
   const taiLai = useCallback(() => setNhip((n) => n + 1), []);
   const taiTab = useCallback(() => {
+    if (AN_KHAI_PHAN_VIEC) return;
     viecBangApi.tabs(token)
       .then((ra) => { setTabs(ra); setLoiTab(null); })
       .catch((e: unknown) => setLoiTab(loiCua(e)));
@@ -410,7 +414,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
       <header className="lds-dau">
         <h1 className="lds-dau__ten">Công việc</h1>
       </header>
-      <div className="cv-tab" role="tablist" aria-label="Công việc">
+      {!AN_KHAI_PHAN_VIEC && <div className="cv-tab" role="tablist" aria-label="Công việc">
         {[
           { key: "mine", chu: "Việc của tôi", so: tabs?.mine },
           { key: "approvals", chu: "Duyệt", so: dem?.waiting },
@@ -420,7 +424,7 @@ export function CongViecPage({ onMo, viecMo, navSeq }: {
             {t.chu}{t.so ? <span className="cv-tab__so">{t.so}</span> : null}
           </button>
         ))}
-      </div>
+      </div>}
 
       {tab === null && (loiTab
         ? <EmptyState trangThai="loi" tieuDeLoi="Không tải được danh sách" loi={loiTab} onThuLai={taiTab} />

@@ -18,6 +18,8 @@ export interface DemHopThu {
   /** Việc đang giao cho tôi và việc chờ trong hàng tôi làm: hai phần còn lại của số "Công việc". */
   mine: number;
   unclaimed: number;
+  /** Có đơn chờ tôi duyệt, tôi đã quyết hay tôi đã gửi. Không có thì mục Công việc ẩn. */
+  coDuyet: boolean;
 }
 
 interface DongChung {

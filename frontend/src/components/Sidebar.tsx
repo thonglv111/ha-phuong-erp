@@ -50,7 +50,8 @@ export const SELF_SERVICE_MODULE = "self_service";
 // Thêm id mới vào đây = tạo lại đúng cái luật ngầm vừa dọn. Muốn "ai cũng vào được" thì cấp ô đó
 // cho mọi vai (xem `RoleRepository.O_MAC_DINH`), đừng bỏ qua cổng quyền.
 // Ngoại lệ có chủ ý: "Hộp thư" và "Công việc" ai cũng có (thiết kế quy trình duyệt 24/12), vì người duyệt là
-// bất kỳ ai được luồng chỉ tên và mỗi người chỉ thấy việc, tin của chính mình.
+// bất kỳ ai được luồng chỉ tên và mỗi người chỉ thấy việc, tin của chính mình. Từ 28/12 AppShell ẩn "Công việc"
+// với người không có đơn duyệt nào để xem.
 export const AUTHENTICATED_NAV_IDS: ReadonlySet<string> = new Set(["hop-thu", "cong-viec"]);
 
 interface NavSection {

@@ -16,7 +16,11 @@ vi.mock("../../components/phan-viec/NganViecGiao", () => ({
   NganViecGiao: ({ onDong }: { onDong: () => void }) => <button type="button" onClick={onDong}>Đóng ngăn</button>,
 }));
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+// Cờ ẩn phân việc: ca đầu soi màn khi phân việc còn hiện, các ca sau soi màn chỉ còn Duyệt.
+const co = vi.hoisted(() => ({ an: false }));
+vi.mock("../../components/phan-viec/anPhanViec", () => ({ get AN_KHAI_PHAN_VIEC() { return co.an; } }));
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); co.an = false; window.history.replaceState(null, "", "/"); });
 
 it("vai và việc trùng số: mở rồi đóng ngăn vẫn chỉ có một bảng", async () => {
   vi.spyOn(viecBangApi, "tabs").mockResolvedValue(
@@ -34,3 +38,19 @@ it("vai và việc trùng số: mở rồi đóng ngăn vẫn chỉ có một b�
   fireEvent.click(screen.getByRole("tab", { name: "Việc của tôi" }));
   expect(screen.queryByTestId("bang-vai")).toBeNull();
 });
+
+it.each(["mine", "unit-3"])("ẩn phân việc: địa chỉ cũ tab=%s ra phần Duyệt, không có dải tab", async (tab) => {
+  co.an = true;
+  window.history.replaceState(null, "", `/?man=cong-viec&tab=${tab}&view=done`);
+  const tabs = vi.spyOn(viecBangApi, "tabs");
+  vi.spyOn(hopThuApi, "bang").mockResolvedValue(
+    { items: [], total: 0, counts: { waiting: 0, sent: 0 }, types: [] } as never);
+  render(<CongViecPage onMo={vi.fn()} />);
+
+  expect(await screen.findByText("Không có đơn nào chờ bạn duyệt.")).toBeTruthy();
+  expect(screen.queryByRole("tab", { name: /^Việc/ })).toBeNull();
+  expect(screen.queryByRole("tablist", { name: "Công việc" })).toBeNull();
+  expect(window.location.search).toBe("?man=cong-viec");
+  expect(tabs).not.toHaveBeenCalled();
+});
+
