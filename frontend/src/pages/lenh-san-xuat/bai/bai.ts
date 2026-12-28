@@ -85,6 +85,18 @@ export function gopHang(
     const dau = hang.filter((h) => h.ds.length).map((h) => h.ds[0]);
     if (!dau.length) {
       // Bản tính thử có thể thêm bước mà lệnh đã lưu chưa có (bài cần tề giấy): vẫn là làm chung.
+      // Bước chung không lệnh nào đã lưu thì thêm dòng, đứng trước bước chung kế sau nó.
+      gop.forEach((g, k) => {
+        if (ra.some((x) => x.chung === g.step_key)) return;
+        const o: Record<number, string> = {};
+        for (const t of g.thanh_vien) {
+          if (t.lsx_id != null && hang.some((h) => h.lsxId === t.lsx_id)) o[t.lsx_id] = t.lsx_step_key;
+        }
+        if (!Object.keys(o).length) return;
+        const sau = new Set(gop.slice(k + 1).map((v) => v.step_key));
+        const i = ra.findIndex((x) => x.chung != null && sau.has(x.chung));
+        ra.splice(i < 0 ? 0 : i, 0, { id: `g:${g.step_key}`, chung: g.step_key, o });
+      });
       for (const x of ra) {
         for (const t of gop.find((g) => g.step_key === x.chung)?.thanh_vien ?? []) {
           if (t.lsx_id != null && hang.some((h) => h.lsxId === t.lsx_id)) x.o[t.lsx_id] ??= t.lsx_step_key;

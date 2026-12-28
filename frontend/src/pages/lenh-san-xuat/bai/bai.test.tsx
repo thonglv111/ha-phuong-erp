@@ -60,6 +60,16 @@ describe("trang bài ghép", () => {
     expect((screen.getByLabelText("Số con của LSX-12 trên một tờ in") as HTMLInputElement).value).toBe("4");
   });
 
+  it("bước chung mới của bản tính thử, chưa lệnh nào lưu, vẫn có dòng trước In", () => {
+    const hang = gopHang(
+      [{ lsxId: 11, buoc: [{ key: "a1", congDoanId: 5 }] }, { lsxId: 12, buoc: [{ key: "b1", congDoanId: 5 }] }],
+      [{ step_key: "te", thanh_vien: [{ lsx_id: 11, lsx_step_key: "a0" }, { lsx_id: 12, lsx_step_key: "b0" }] },
+        { step_key: "in", thanh_vien: [{ lsx_id: 11, lsx_step_key: "a1" }, { lsx_id: 12, lsx_step_key: "b1" }] }],
+    );
+    expect(hang.map((h) => h.chung)).toEqual(["te", "in"]);
+    expect(hang[0].o).toEqual({ 11: "a0", 12: "b0" });
+  });
+
   it("tick là làm chung tới bước đó, bỏ tick là tách từ bước đó", () => {
     const doan = bai.doan_chung;
     // Bỏ tick Bế: tách ngay sau In.
