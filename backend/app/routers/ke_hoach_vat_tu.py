@@ -234,9 +234,11 @@ def _mot_chu_the(payload: GiuChoIn) -> tuple[int | None, int | None]:
 
 
 def _ghi_giu(giu, user, action: str, lsx_id: int | None, bai_ghep_id: int | None) -> None:
-    target = f"lsx:{lsx_id}" if lsx_id else f"bai_ghep:{bai_ghep_id}"
-    ten = f"Lệnh sản xuất #{lsx_id}" if lsx_id else f"Bài ghép #{bai_ghep_id}"
-    ghi_thao_tac(giu.db, user, action, target, ten, commit=True)
+    if lsx_id:
+        target, ten, row = f"lsx:{lsx_id}", "Lệnh sản xuất", LsxRepository(giu.db).get(lsx_id)
+    else:
+        target, ten, row = f"bai_ghep:{bai_ghep_id}", "Bài ghép", BaiGhepRepository(giu.db).get(bai_ghep_id)
+    ghi_thao_tac(giu.db, user, action, target, f"{ten} {row.ma}" if row is not None else ten, commit=True)
 
 
 @router.post("/giu-cho/bat", response_model=TheoLenhRow)
