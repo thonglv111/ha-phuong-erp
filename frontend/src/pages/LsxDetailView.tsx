@@ -22,6 +22,7 @@ import {
   type LsxXemTruocRoutingRow,
 } from "../api/client";
 import { useAuth } from "../auth/useAuth";
+import { chuCon } from "../lib/chuCon";
 import { useCan, useTat } from "../auth/permissions";
 import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -521,7 +522,7 @@ export function LsxDetailView({
   const soToMoiSp = Math.max(so("so_to_per_sp") || 1, 1);
   const sp = d.don_vi_tinh || "sản phẩm";
   const giaiThich = trangMoiTay > 1
-    ? `Sách gấp tay: giấy tính theo ${num(soTay)} ${dv.to} cho 1 ${d.don_vi_tinh || "cuốn"}, số con chỉ để kiểm khổ.`
+    ? `Sách gấp tay: giấy tính theo ${num(soTay)} ${dv.to} cho 1 ${d.don_vi_tinh || "cuốn"}, số ${chuCon()} chỉ để kiểm khổ.`
     : soToMoiSp > 1
       ? `Tờ rời nhiều trang: 1 ${sp} gồm ${num(soToMoiSp)} ${dv.to}.`
       : undefined;

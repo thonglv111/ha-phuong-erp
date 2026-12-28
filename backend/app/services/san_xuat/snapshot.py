@@ -13,7 +13,7 @@ KHÔNG commit (người gọi — `release.py` — chủ giao dịch).
 """
 from __future__ import annotations
 
-from ...phan_he import SAN_XUAT_TAI_XUONG, tat as _phan_he_tat
+from ...phan_he import SAN_XUAT_TAI_XUONG, tat as _phan_he_tat, chu_con, chu_he_thong
 from ...models.san_xuat import (
     BUOC_MAY,
     BUOC_THUE_NGOAI,
@@ -870,13 +870,13 @@ def dung_diem_toa(
         theo_ty_le = tram_ra in dem_con and tram_vao in dem_con
         he_so_chia = con / tong_con[bai_id] if theo_ty_le else (1.0 if cung_dv else float(con))
         if theo_ty_le:
-            quy_tac = (f"Điểm toả bài ghép: số ra chung chia theo tỷ lệ con, lệnh này {con}/"
+            quy_tac = (f"Điểm toả bài ghép: số ra chung chia theo tỷ lệ {chu_con()}, lệnh này {con}/"
                        f"{tong_con[bai_id]}")
         elif cung_dv:
-            quy_tac = f"Điểm toả bài ghép: giao nguyên {don_vi_ra} chung, mỗi {don_vi_ra} cho {con} con của lệnh"
+            quy_tac = f"Điểm toả bài ghép: giao nguyên {chu_he_thong(don_vi_ra)} chung, mỗi {chu_he_thong(don_vi_ra)} cho {con} {chu_con()} của lệnh"
         else:
-            quy_tac = (f"Điểm toả bài ghép: 1 {don_vi_ra or '?'} chung → {con} "
-                       f"{don_vi_vao or '?'} riêng của lệnh")
+            quy_tac = (f"Điểm toả bài ghép: 1 {chu_he_thong(don_vi_ra or '?')} chung → {con} "
+                       f"{chu_he_thong(don_vi_vao or '?')} riêng của lệnh")
         # Bước riêng nhận TỜ GHÉP chạy qua mấy bước tờ → tờ rồi mới đổi ra con: mỗi bước ấy nhận đủ số
         # tờ của bài, còn bước đổi (Cắt / Bế) phải theo số con CỦA LỆNH TRONG BÀI, dù đứng sau mấy bước.
         viec_to = [cv_by_step[dich_cd.step_key]]

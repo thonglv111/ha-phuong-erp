@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .phan_he import chu_he_thong
 from .catalog_registry import DANH_MUC
 
 
@@ -850,7 +851,7 @@ _TRUONG_LSX = {
 def nhan_truong_lsx(cot: list[str]) -> str:
     """`["is_rush", "quy_cach.so_mau"]` → "hàng gấp, quy cách". Mọi cột quy cách gộp làm một."""
     nhan = (_TRUONG_LSX.get(c, "quy cách" if c.startswith("quy_cach.") else c) for c in cot)
-    return ", ".join(dict.fromkeys(nhan))
+    return chu_he_thong(", ".join(dict.fromkeys(nhan)))
 
 
 def nhan_doi_tuong(target: str | None) -> str | None:

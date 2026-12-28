@@ -1,6 +1,7 @@
 // Khối "Tờ in chung": hình xếp các con trên một tờ (chỉ để minh hoạ), số tờ, bù hao, giấy lấy kho, kẽm.
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, assetUrl, type LsxDetail, type LsxDinhKem } from "../../../api/client";
+import { chuCon } from "../../../lib/chuCon";
 import { lsxGhepApi, type BaiTrongLenh } from "../../../api/lsxGhep";
 import { DinhKemTep } from "../../../components/DinhKemTep";
 import { mauNhanh } from "../../../components/BaiGhepDagCanvas";
@@ -78,7 +79,7 @@ export function ToInChung({ d, n, coTam, du, token, canSuaTep }: {
       ) : manh ? (
         // Vẽ tờ nằm ngang: trục dài của tờ đi theo chiều rộng khung.
         <svg viewBox={`${-le} ${-le} ${H + 2 * le} ${W + 2 * le}`} role="img"
-          aria-label={`Sơ đồ ${manh.length} con trên một tờ in`}>
+          aria-label={`Sơ đồ ${manh.length} ${chuCon()} trên một tờ in`}>
           <rect className="bi-to__to" x={0} y={0} width={H} height={W} />
           {manh.map((p, i) => {
             const x = dong.find((v) => v.id === p.lsxId)!;
@@ -97,7 +98,7 @@ export function ToInChung({ d, n, coTam, du, token, canSuaTep }: {
       ) : (
         <div className="bi-to__trong">
           {!W || !H ? "Chọn khổ tờ in để thấy cách xếp"
-            : !co.length ? "Nhập số con để thấy cách xếp trên tờ in" : ""}
+            : !co.length ? `Nhập số ${chuCon()} để thấy cách xếp trên tờ in` : ""}
         </div>
       )}
       {!anhBinh && manh && <p className="bi-to__chu">Hình minh hoạ</p>}

@@ -4,6 +4,7 @@
 // Mọi ô số giữ dạng CHUỖI: ô trống ("") khác 0 — trống nghĩa là "chưa khai, dùng gợi ý", còn 0 là
 // người dùng cố tình khai bằng 0. Ép sang number quá sớm sẽ xoá mất sự khác nhau đó.
 import { nhanTram, tenDonVi } from "./tenDonVi";
+import { chuCon } from "../lib/chuCon";
 import type {
   LsxBoPhanChon,
   LsxCongDoan,
@@ -740,7 +741,9 @@ export function phut(v: number): string {
  *  Dùng cho ĐƠN VỊ THẬT: vật tư, kho, ĐVT sản phẩm, đơn giá khoán. Cột `don_vi_vao`/`don_vi_ra`
  *  của công đoạn / bước / công việc tổ KHÔNG đi qua đây — chúng giữ mã CHẶNG, dùng `nhanChang`. */
 export function nhanDonVi(dv: string | null | undefined): string {
-  return dv ? tenDonVi(dv) ?? dv : "";
+  const ten = dv ? tenDonVi(dv) ?? dv : "";
+  // Mã `con` chưa nạp được tên vẫn nói đúng chữ của bản cài.
+  return ten === "con" ? chuCon() : ten;
 }
 
 /** Mã CHẶNG dòng giấy → nhãn ("to" → "tờ in", "cai" → "thành phẩm"). Cho mọi cột kế thừa

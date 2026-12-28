@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BaiGhepSoDo as SoDo } from "../api/client";
+import { chuCon } from "../lib/chuCon";
 import { LSX_LOAI_BUOC_META } from "../api/client";
 import "../pages/dag-routing.css";
 import { Icon, type IconName } from "./Icons";
@@ -882,8 +883,8 @@ export function BaiGhepDagCanvas({
                         {n.lsx_ma}
                       </button>
                       {/* Khoá chia mọi thứ sau điểm toả: sản lượng và giấy đều chia theo con. */}
-                      <span className="bgsd-branch__ups" title="Số con xếp trên tờ ghép — khoá chia sản lượng và giấy">
-                        {n.so_con_tren_to} con/tờ
+                      <span className="bgsd-branch__ups" title={`Số ${chuCon()} xếp trên tờ ghép — khoá chia sản lượng và giấy`}>
+                        {n.so_con_tren_to} {chuCon()}/tờ
                       </span>
                     </div>
                     <div className="bgsd-card-branch__cust">
@@ -898,7 +899,7 @@ export function BaiGhepDagCanvas({
                           cần {num(n.nhu_cau_to)} tờ
                         </span>
                       ) : (
-                        <span className="bgsd-branch__can is-warn" title="Chưa xếp con nào lên tờ">chưa xếp con</span>
+                        <span className="bgsd-branch__can is-warn" title={`Chưa xếp ${chuCon()} nào lên tờ`}>chưa xếp {chuCon()}</span>
                       )}
                       {!n.toa_step_key && (
                         <span className="bgsd-branch__du" title="Lệnh chưa gộp bước nào — chưa chung tờ với bài">
@@ -911,7 +912,7 @@ export function BaiGhepDagCanvas({
                         <span
                           className="bgsd-branch__giay"
                           title={`Phần giấy lệnh này gánh: ${num(n.phan_giay_to)} tờ nguyên `
-                            + `(${n.ty_le_giay}% diện tích tờ, chia theo con)`}
+                            + `(${n.ty_le_giay}% diện tích tờ, chia theo ${chuCon()})`}
                         >
                           giấy {num(n.phan_giay_to)} tờ ({n.ty_le_giay}%)
                         </span>
@@ -1041,7 +1042,7 @@ export function BaiGhepDagCanvas({
                       )}
                       {n.du > 0 ? (
                         <span className="bgsd-pill-status is-surplus">
-                          <Icon name="check" size={12} /> dư +{num(n.du)} con
+                          <Icon name="check" size={12} /> dư +{num(n.du)} {chuCon()}
                         </span>
                       ) : (
                         <span className="bgsd-pill-status is-exact">vừa đủ</span>

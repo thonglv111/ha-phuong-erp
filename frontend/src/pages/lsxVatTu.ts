@@ -18,6 +18,7 @@
 // tư thì ngược lại, PHẢI cộng — mỗi bước ăn một phần thật, nhìn riêng từng bước sẽ mua thiếu.
 // (Có thật ngay ở lệnh đầu tiên: màng cán bóng khai ở 2 bước, mỗi bước 5.200 m² ⇒ tổng 10.400 m².)
 import type { LsxCongDoan } from "../api/client";
+import { chuCon } from "../lib/chuCon";
 import { nhanTram, tenDonVi } from "./tenDonVi";
 import { nhanKho } from "../lib/khoGiay";
 
@@ -78,7 +79,8 @@ export interface BangKeVatTu {
  *  Đừng dựng bảng nhãn cứng ở đây — xem bài học ở `tenDonVi.ts`. */
 function nhanDv(ma: string | null | undefined): string {
   const k = (ma ?? "").trim();
-  return k ? (tenDonVi(k) ?? k) : "";
+  const ten = k ? (tenDonVi(k) ?? k) : "";
+  return ten === "con" ? chuCon() : ten;
 }
 
 /** Nhãn CHẶNG dòng giấy cho `don_vi_vao/ra` của bước — bảng RIÊNG, không tra danh mục Đơn vị:

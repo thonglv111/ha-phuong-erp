@@ -1,6 +1,7 @@
 // Quy cách của một lệnh: một bảng một dòng, chỉ xem, cùng cột và cùng cách vẽ với Quy cách từng lệnh
 // của bài ghép. Muốn đổi thì sửa ở phiếu tính giá rồi tạo lại lệnh.
 import type { LsxDetail } from "../../../api/client";
+import { chuConHoa } from "../../../lib/chuCon";
 import { classHan, ngay, nhanCachIn, num } from "../../keHoachSxShared";
 import { nhanDonVi } from "../../lsxBuoc";
 import { MucCham } from "../bai/QuyCachBang";
@@ -55,7 +56,7 @@ export function QuyCachLenh({ d, soLuong, giays, songs, giaiThich, onMoDon }: {
             <th scope="col">Màu và cách in</th>
             <th scope="col" className="p lenh-qc__sl">Số lượng</th>
             <th scope="col">Hạn giao</th>
-            <th scope="col" className="p">Con trên tờ</th>
+            <th scope="col" className="p">{chuConHoa()} trên tờ</th>
           </tr>
         </thead>
         <tbody>
@@ -113,7 +114,7 @@ export function QuyCachLenh({ d, soLuong, giays, songs, giaiThich, onMoDon }: {
                 {d.han_giao_khach && <small>{conNgay(d.han_giao_khach)}</small>}
               </span>
             </td>
-            <td className="p" data-n="Con trên tờ" title={giaiThich}>{con > 0 ? num(con) : d.bai_ghep && <span className="khsx-muted">Nhập ở bài ghép</span>}</td>
+            <td className="p" data-n={`${chuConHoa()} trên tờ`} title={giaiThich}>{con > 0 ? num(con) : d.bai_ghep && <span className="khsx-muted">Nhập ở bài ghép</span>}</td>
           </tr>
         </tbody>
       </table>

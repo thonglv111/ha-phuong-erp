@@ -21,10 +21,11 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, aliased, selectinload
 
 from ..audit_registry import nhan_truong_lsx
-from ..phan_he import KCS, tat
+from ..phan_he import KCS, tat, chu_con
 from ..models.bai_ghep import BaiGhep, BaiGhepThanhVien
 from ..models.bai_ghep_cong_doan import BaiGhepCongDoan, BaiGhepCongDoanMap
 from ..models.cong_doan import (
+    cong_doan_he_thong,
     CD_BOI, CD_CAT_CUON, CD_HE_THONG, CD_TE_GIAY_IN, CD_TE_SONG, CongDoan, CongDoanMay,
 )
 from ..models.customer import Customer
@@ -2980,7 +2981,7 @@ class LsxService:
     @staticmethod
     def _pa_dict(p) -> dict:
         return {"dang": p.kho.dang, "rong": p.kho.rong, "dai": p.kho.dai, "so_manh": p.so_manh,
-                "buoc": [CD_HE_THONG[m]["ten"] for m in p.ma_buoc], "can": p.can, "don_vi": p.don_vi,
+                "buoc": [cong_doan_he_thong(m)["ten"] for m in p.ma_buoc], "can": p.can, "don_vi": p.don_vi,
                 "ton": round(p.ton, 2), "diem": p.diem}
 
     def _vat_lieu_mot(self, vl: str, kc: tuple[int, int], so_to: int, gsm: float, ds: list, lay: KhoLay | None,
@@ -3962,7 +3963,7 @@ class LsxService:
         """
         if getattr(lsx, "giu_cho_bat", False):
             raise LsxConflict(
-                f"Lệnh {lsx.ma} đang giữ hàng nên chưa sửa được số lượng, số con/tờ, quy cách, công đoạn "
+                f"Lệnh {lsx.ma} đang giữ hàng nên chưa sửa được số lượng, số {chu_con()}/tờ, quy cách, công đoạn "
                 f"và chưa xoá được. Mở Kế hoạch vật tư, xem theo Lệnh, bấm Nhả hàng ở dòng {lsx.ma} rồi làm lại."
             )
 

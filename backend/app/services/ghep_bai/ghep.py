@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from sqlalchemy import event, select
 from sqlalchemy.exc import IntegrityError
 
+from ...phan_he import chu_con, chu_he_thong
 from ...models.bai_ghep import BaiGhep, BaiGhepThanhVien
 from ...models.bai_ghep_cong_doan import BaiGhepCongDoan
 from ...models.cong_doan import CongDoan
@@ -382,7 +383,7 @@ class GhepBaiService(BaiGhep2Service):
             ra.append(_muc("thieu_kho_in", "Chưa có khổ tờ in chung"))
         for tv in bg.thanh_viens:
             if int(tv.so_con_tren_to or 0) <= 0 and tv.lsx_id in lsx_map:
-                ra.append(_muc("thieu_ups", f"{lsx_map[tv.lsx_id].ma} chưa khai số con/tờ", tv.lsx_id))
+                ra.append(_muc("thieu_ups", f"{lsx_map[tv.lsx_id].ma} chưa khai số {chu_con()}/tờ", tv.lsx_id))
         kq = kq or phan_tich(self, bg, lsx_map)
         theo_ma = {lsx.ma: lsx.id for lsx in lsx_map.values()}
         if kq.loi_in:
@@ -398,7 +399,7 @@ class GhepBaiService(BaiGhep2Service):
             ma_thieu, buoc = svc.kiem_thieu(lsx)
             theo_id = {cd.id: cd for cd in lsx.cong_doans}
             for ma in ma_thieu:
-                cau = _CHU_THIEU_LENH.get(ma, ma)
+                cau = chu_he_thong(_CHU_THIEU_LENH.get(ma, ma))
                 if ma not in buoc:
                     ra.append(_muc(ma, f"{lsx.ma} {cau}", lsx.id))
                     continue
@@ -689,7 +690,7 @@ class GhepBaiService(BaiGhep2Service):
                        if con_cu.get(tv.lsx_id) != tv.so_con_tren_to]
             if doi_con:
                 lsx_map = self._lsx_map(bg)
-                cau += ". Con trên tờ: " + ", ".join(
+                cau += f". {chu_con(hoa=True)} trên tờ: " + ", ".join(
                     f"{lsx_map[i].ma} {cu or 'trống'} → {moi or 'trống'}" for i, cu, moi in doi_con)
             if (kho_moi := self.kho_lay_bai(bg)) != kho_cu:
                 cau += f". Giấy lấy kho: {_nhan_kho_lay(kho_cu)} → {_nhan_kho_lay(kho_moi)}"

@@ -2,6 +2,7 @@
 // Ghi sản lượng, bảng các lần ghi. Bấm một dòng mở chi tiết lần đó kèm Sửa số, Chọn lại lần giao.
 import { Fragment, useState } from "react";
 import type { SxBanGiao, SxBatch, SxLenhTrongBai, SxWorkItem, SxWorkItemChiTiet } from "../../api/client";
+import { chuConHoa } from "../../lib/chuCon";
 import { useTat } from "../../auth/permissions";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icons";
@@ -42,7 +43,7 @@ function BangLenhTrongBai({ ds }: { ds: SxLenhTrongBai[] }) {
     <table className={`nv-lenh${coIn ? "" : " is-chung"}`} aria-label="Các lệnh trong bài">
       <thead>
         <tr>
-          <th>Lệnh</th><th className="r">Con trên tờ</th><th className="r">Cần</th>
+          <th>Lệnh</th><th className="r">{chuConHoa()} trên tờ</th><th className="r">Cần</th>
           {coIn && <><th className="r">Đã in được</th><th className="r">Còn thiếu</th></>}
         </tr>
       </thead>

@@ -30,6 +30,7 @@ from collections.abc import Iterable
 from functools import lru_cache
 from math import ceil, floor
 
+from ..phan_he import chu_con
 from .routing_engine import basis_qty, compute_step_cost
 # TRẠM dòng giấy, KHÔNG phải mã đơn vị: chuỗi bù hao khoá hệ số và đọc mốc số tờ theo trạm, để
 # xưởng khai mã riêng cho một chặng (`to_in` gắn cờ *tờ in*) vẫn khớp. Xem `services/dong_giay.py`.
@@ -1119,7 +1120,7 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
     if kho_ng_d > 0 and kho_ng_r > 0 and (kho_in_d > kho_ng_d or kho_in_r > kho_ng_r):
         warnings.append(
             f"Thành phần '{name}': khổ tờ in {kho_in_d:g}×{kho_in_r:g} lớn hơn khổ giấy "
-            f"{kho_ng_d:g}×{kho_ng_r:g} — số con có thể sai (bình bài vượt khổ giấy)."
+            f"{kho_ng_d:g}×{kho_ng_r:g} — số {chu_con()} có thể sai (bình bài vượt khổ giấy)."
         )
     # Khổ giấy CHẠY máy (cho XẢ GIẤY): khác khổ tờ in ② (vùng in) khi chọn máy. Thiếu → = khổ tờ in.
     kho_may_d = _f(tp.get("kho_may_dai")) or kho_in_d
@@ -1158,7 +1159,7 @@ def _compute_one(tp: dict, so_luong_mac_dinh: int, warnings: list[str], flags: d
                     f"{vung_d:g}×{vung_r:g} — máy không in hết bài."
                 )
         if con < 1:
-            warnings.append(f"Thành phần '{name}': khổ thành phẩm lớn hơn khổ tờ in — bình bài = 0, tạm 1 con/tờ.")
+            warnings.append(f"Thành phần '{name}': khổ thành phẩm lớn hơn khổ tờ in — bình bài = 0, tạm 1 {chu_con()}/tờ.")
             con = 1
     if con < 1:
         con = max(_i(tp.get("so_con"), 1), 1)   # fallback: nhập tay

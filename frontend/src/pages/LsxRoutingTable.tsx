@@ -11,6 +11,7 @@
 // Các kiểm tra (chưa gán tổ, thuê ngoài thiếu NCC, đứt đơn vị) chỉ TÔ MÀU, không chặn lưu.
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { ChipKhuon, chipKhuonTuDs } from "../components/ChipBuoc";
+import { chuCon } from "../lib/chuCon";
 import {
   LSX_LOAI_BUOC_LENH,
   type KhuonMoiInput,
@@ -805,7 +806,7 @@ export function LsxRoutingTable({
             ) : (
               baiGhep.ma
             )}
-            . Giấy, khổ tờ in và số con sửa tại bài.
+            . Giấy, khổ tờ in và số {chuCon()} sửa tại bài.
           </span>
         </div>
       )}

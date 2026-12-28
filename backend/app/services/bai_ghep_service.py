@@ -22,6 +22,7 @@ from ..models.bai_ghep_cong_doan import (
     BaiGhepCongDoan, BaiGhepCongDoanMap, BaiGhepCongDoanVatTu,
     NGUON_SL_DINH_MUC, NGUON_SL_THU_CONG,
 )
+from ..phan_he import chu_con
 from ..models.cong_doan import CD_CAT_CUON, CD_TE_GIAY_IN, CongDoan
 from ..models.customer import Customer
 from ..models.lsx import (
@@ -440,7 +441,7 @@ class BaiGhepService:
         if tv is None:
             raise BaiGhepNotFound("Không tìm thấy thành viên")
         if int(so_con_tren_to) < 0:
-            raise BaiGhepValidationError("Số con/tờ không hợp lệ")
+            raise BaiGhepValidationError(f"Số {chu_con()}/tờ không hợp lệ")
         tv.so_con_tren_to = int(so_con_tren_to)
         # `con/tờ` đổi → tổng con trên tờ đổi → RA của bước gộp `to → cai` đổi theo. Phải tính lại
         # CẢ hai tầng, không riêng tầng lệnh.
@@ -449,7 +450,7 @@ class BaiGhepService:
         self.audit.create(
             actor_user_id=getattr(actor, "id", None), action="sua_thanh_vien",
             target=f"bai_ghep:{bg.id}",
-            detail=f"Sửa con/tờ của 1 LSX trong {bg.ma} thành {int(so_con_tren_to)}",
+            detail=f"Sửa {chu_con()}/tờ của 1 LSX trong {bg.ma} thành {int(so_con_tren_to)}",
         )
         self.repo.commit()
         return self._get(bg.id)

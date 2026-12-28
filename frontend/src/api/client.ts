@@ -5,6 +5,7 @@
 // Hình dạng kết quả nhập Excel là CHUNG cho mọi màn (13 danh mục + Hồ sơ nhân sự) nên khai một
 // chỗ ở `rebuildCatalog`. `import type` ⇒ TS xoá lúc build, không đẻ vòng import lúc chạy.
 import type { ImportExcelOut } from "./rebuildCatalog";
+import { chuCon, chuConHoa } from "../lib/chuCon";
 import type { TrangThaiPhieu } from "./phieuGiaoHang";
 import { laAnhCanNen, nenNeuLaAnh } from "../lib/anhNen";
 import { cauLoi422 } from "./loi422";
@@ -853,8 +854,8 @@ export const LSX_THIEU_LABELS: Record<string, NhanMa> = {
   // số trang / trang mỗi tay (KHÔNG dùng con/tờ) — nên lệnh sách thiếu ở chỗ khác lệnh tờ rời.
   thieu_con_tren_to: (dv) =>
     dv.to && dv.tp
-      ? `Chưa khai Con/tờ — có công đoạn đổi ${dv.to} → ${dv.tp}`
-      : "Chưa khai Con/tờ — có công đoạn đổi cách đếm",
+      ? `Chưa khai ${chuConHoa()}/tờ — có công đoạn đổi ${dv.to} → ${dv.tp}`
+      : `Chưa khai ${chuConHoa()}/tờ — có công đoạn đổi cách đếm`,
   thieu_manh_xa: (dv) =>
     dv.toNguyen && dv.to
       ? `Chưa có số mảnh xả — có công đoạn đổi ${dv.toNguyen} → ${dv.to}`
@@ -883,7 +884,7 @@ export const BAI_GHEP_THIEU_LABELS: Record<string, string> = {
   thieu_thanh_vien: "Cần ít nhất 2 lệnh",
   thieu_giay: "Chưa chọn giấy chạy chung",
   thieu_kho_in: "Chưa có khổ tờ in chung",
-  thieu_ups: "Có thành viên chưa khai số con/tờ",
+  get thieu_ups() { return `Có thành viên chưa khai số ${chuCon()}/tờ`; },
   // Chưa gộp bước nào = N lệnh rời, chưa phải bài ghép. Đây là trạng thái MẶC ĐỊNH của bài mới
   // tạo, nên thiếu nhãn là ai mở bài cũng thấy chữ mã trần.
   thieu_buoc_chung: "Chưa gộp bước nào — chọn bước cùng công đoạn ở các lệnh rồi bấm Gộp",
@@ -892,7 +893,7 @@ export const BAI_GHEP_THIEU_LABELS: Record<string, string> = {
   khac_giay: "Giấy của bài lệch giấy đang khai ở một thành viên",
   buoc_chung_thieu_thanh_vien: "Bước dùng chung chưa gộp đủ mọi thành viên trong bài",
   thieu_buoc_chung_tren_giay: "Chưa có bước dùng chung nào nằm trên dòng giấy (điểm toả)",
-  vuot_con_toi_da: "Số con/tờ vượt khả năng khổ tờ ghép",
+  get vuot_con_toi_da() { return `Số ${chuCon()}/tờ vượt khả năng khổ tờ ghép`; },
   vuot_dien_tich: "Diện tích thành phẩm vượt quá tờ ghép",
 };
 

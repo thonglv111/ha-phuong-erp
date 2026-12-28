@@ -8,6 +8,7 @@ import {
   type VatLieuDauVao,
 } from "../../../api/client";
 import { lsxGhepApi, type BaiTrongLenh } from "../../../api/lsxGhep";
+import { chuCon } from "../../../lib/chuCon";
 import { useCan } from "../../../auth/permissions";
 import { useAuth } from "../../../auth/useAuth";
 import { BaiGhepDagCanvas, mauNhanh } from "../../../components/BaiGhepDagCanvas";
@@ -652,7 +653,7 @@ export function BaiDetailView({
       <ConfirmDialog
         open={hoi?.kieu === "tan"}
         title={hoi?.kieu === "tan" ? `Rút ${hoi.ma} khỏi ${d.ma}?` : ""}
-        message={`${d.ma} chỉ còn một lệnh nên bài sẽ tan. Số con, bước làm chung, vật tư và khuôn đã khai của bài mất theo.`}
+        message={`${d.ma} chỉ còn một lệnh nên bài sẽ tan. Số ${chuCon()}, bước làm chung, vật tư và khuôn đã khai của bài mất theo.`}
         confirmLabel="Rút và tan bài"
         cancelLabel="Thôi"
         danger
