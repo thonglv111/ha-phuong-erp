@@ -17,7 +17,7 @@ import {
   type LsxDetail,
   type LsxDinhKem,
   type LsxPhuThuocOption,
-  type LsxTongQuanOut,
+  type LsxDen, type LsxTongQuanOut,
   type LsxUpdateBody,
   type LsxXemTruocRoutingRow,
 } from "../api/client";
@@ -44,7 +44,7 @@ import { QuyCachLenh } from "./lenh-san-xuat/lenh/QuyCachLenh";
 import { ToInLenh, coCotToIn, soToIn } from "./lenh-san-xuat/lenh/ToInLenh";
 import { CuoiLenh, type NhapThongTin } from "./lenh-san-xuat/lenh/CuoiLenh";
 import { VatTuLenh } from "./lenh-san-xuat/lenh/VatTuLenh";
-import { BangLoi, DenTienDo, ngayGio, num } from "./keHoachSxShared";
+import { BangLoi, ngayGio, num } from "./keHoachSxShared";
 import "./lenh-san-xuat/bai/bai-in.css";
 import "./lenh-san-xuat/lenh/lenh-in.css";
 
@@ -529,6 +529,20 @@ export function LsxDetailView({
   const soIn = soToIn(d, tronGoi);
   const coToIn = coCotToIn(soIn);
   const xemSoDo = soDo && !donHuy;
+  // Đèn "vướng gì": mỗi đèn đứng ở đầu thẻ của việc đó, chữ thường. Đèn giữ hàng luôn nói (đã giữ
+  // hay chưa); các đèn khác chỉ nói khi vướng.
+  const denChu = (k: keyof LsxDen) => {
+    const x = den?.den?.[k];
+    if (!x?.chu || (k !== "vat_tu" && x.muc === "ok")) return null;
+    const nhay = x.nhay;
+    return (
+      <span className={`lenh-den lenh-den--${x.muc}`}>
+        {nhay && navigate
+          ? <button type="button" className="bi-link" onClick={() => roi(() => navigate(nhay.man, { focusLsxMa: d.ma }))}>{x.chu}</button>
+          : x.chu}
+      </span>
+    );
+  };
 
   // Mục thiếu cấp bước đếm theo từng bước; mục còn lại là một ô.
   const hoiThieu = !donHuy && !sanSang && !daQuaKeHoach;
@@ -687,16 +701,6 @@ export function LsxDetailView({
         </div>
       )}
 
-      {den?.den && (
-        <div className="khsx-denrow">
-          <DenTienDo
-            den={den.den}
-            lg
-            onNhay={navigate ? (nhay) => roi(() => navigate(nhay.man, { focusLsxMa: d.ma })) : undefined}
-          />
-        </div>
-      )}
-
       {/* Khối Thuê gia công chỉ đọc — không có việc nào thì không vẽ gì. */}
       <KhoiThueGiaCong
         ds={tgcDs}
@@ -731,7 +735,7 @@ export function LsxDetailView({
         </div>
 
         {!donHuy && !!qc.giay_id && (
-          <div className="bi-the lenh-vl">
+          <div className={`bi-the lenh-vl${d.bai_ghep ? " is-trong-bai" : ""}`}>
             <KhoiVatLieu
               lsxId={d.id}
               token={token}
@@ -750,6 +754,9 @@ export function LsxDetailView({
               <div className="bi-the bi-cot" id="lenh-cong-doan">
                 <div className="bi-tieu">
                   <h2>Công đoạn</h2>
+                  {denChu("may_gio")}
+                  {denChu("nguoi")}
+                  {!dmDoi && denChu("danh_muc")}
                   <span className="bi-dau__cach" />
                   <div className="dag-view-switch">
                     {([[false, "table", "Bảng"], [true, "workflow", "Sơ đồ"]] as const).map(([v, icon, chu]) => (
@@ -829,7 +836,7 @@ export function LsxDetailView({
 
       {tab === "vattu" && (
         <div role="tabpanel" id="khsx-panel-vattu" aria-labelledby="khsx-tab-vattu">
-          <VatTuLenh
+          <VatTuLenh trangThai={denChu("vat_tu")}
             ke={ke}
             theoPhieu={theoPhieu}
             chuaLuu={coDoi}

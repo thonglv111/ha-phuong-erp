@@ -917,8 +917,11 @@ export function LsxRoutingTable({
               // lệnh vẫn nằm nguyên trong DB (gỡ khỏi bài thì lệnh về số cũ), chỉ không bày ra đây.
               const deLen = baiGhep?.buoc_bi_de?.[r.key] ?? null;
               const suaHang = suaDuoc && !deLen;
-              const vao = deLen ? deLen.so_luong_vao : (r.so_luong_vao_moi ?? n(r.so_luong_vao));
-              const ra = deLen ? deLen.so_luong_ra : (r.so_luong_ra_moi ?? n(r.so_luong_ra));
+              // Bài chưa chốt số ở bước chung thì lấy số tờ của bài (chỉ đúng khi đơn vị là tờ in), còn
+              // lại để trống: số 0 đọc như bước không phải làm gì.
+              const soBai = (so: number, dv: string | null) => so || (dv === "to" ? baiGhep?.tong_to ?? 0 : 0);
+              const vao = deLen ? soBai(deLen.so_luong_vao, r.don_vi_vao) : (r.so_luong_vao_moi ?? n(r.so_luong_vao));
+              const ra = deLen ? soBai(deLen.so_luong_ra, r.don_vi_ra) : (r.so_luong_ra_moi ?? n(r.so_luong_ra));
               const motDau = vao === ra && r.don_vi_vao === r.don_vi_ra;
               // Bước riêng ngay sau đoạn làm chung nhận đủ số tờ của bài, thường nhiều hơn số lệnh cần.
               const chungTruoc = !deLen && i > 0 ? baiGhep?.buoc_bi_de?.[rows[i - 1].key] : undefined;
@@ -1005,7 +1008,7 @@ export function LsxRoutingTable({
                   )}
                   <td className="khsx-rt__qty">
                     {/* Bước ngoài dòng giấy chỉ có đơn vị khi người lập lệnh tự khai ở ngăn bước. */}
-                    {!!(r.don_vi_vao || r.don_vi_ra) && (
+                    {!!(r.don_vi_vao || r.don_vi_ra) && !(deLen && !vao && !ra) && (
                       <>
                         {/* Danh mục đổi sau khi tạo lệnh thì số đã lưu thành cũ: gạch số cũ, hiện số
                             mới. Không tự lưu, bấm "Lưu thay đổi" mới ghi. */}
@@ -1013,9 +1016,13 @@ export function LsxRoutingTable({
                           {!deLen && r.so_luong_vao_moi != null && (
                             <s className="khsx-rt__cu">{num(n(r.so_luong_vao))}</s>
                           )}
-                          <span className="khsx-num">{num(vao)}</span>
-                          <span className="khsx-rt__dv">{dvNhan(r.don_vi_vao)}</span>
-                          {!motDau && (
+                          {!(deLen && !vao) && (
+                            <>
+                              <span className="khsx-num">{num(vao)}</span>
+                              <span className="khsx-rt__dv">{dvNhan(r.don_vi_vao)}</span>
+                            </>
+                          )}
+                          {!motDau && !(deLen && !ra) && (
                             <>
                               <span className="khsx-rt__arrow" aria-label="ra">→</span>
                               {!deLen && r.so_luong_ra_moi != null && (

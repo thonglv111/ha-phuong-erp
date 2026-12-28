@@ -840,6 +840,19 @@ TEN_DOI_TUONG: dict[str, str] = {
 }
 
 
+# Tên cột của lệnh sản xuất đọc ra được, cho câu "Sửa lệnh …" trong Nhật ký.
+_TRUONG_LSX = {
+    "ten": "tên lệnh", "so_luong_dat": "số lượng đặt", "don_vi_tinh": "đơn vị tính",
+    "so_con": "con trên tờ", "is_rush": "hàng gấp", "may_id": "máy", "ghi_chu": "ghi chú kế hoạch",
+}
+
+
+def nhan_truong_lsx(cot: list[str]) -> str:
+    """`["is_rush", "quy_cach.so_mau"]` → "hàng gấp, quy cách". Mọi cột quy cách gộp làm một."""
+    nhan = (_TRUONG_LSX.get(c, "quy cách" if c.startswith("quy_cach.") else c) for c in cot)
+    return ", ".join(dict.fromkeys(nhan))
+
+
 def nhan_doi_tuong(target: str | None) -> str | None:
     """`tai_san:28` → "Tài sản #28"; loại chưa khai thì None (giao diện giữ cách hiện cũ)."""
     if not target:

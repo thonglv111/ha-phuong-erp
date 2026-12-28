@@ -7,6 +7,9 @@ import type { BangKeVatTu, NhomVatTu, TongKe } from "../../lsxVatTu";
 
 const NHOM: [NhomVatTu, string][] = [["nvl", "Giấy"], ["vat_tu", "Vật tư khác"], ["dung_cu", "Khuôn"]];
 
+/** Cột đã tên Khổ nên chỉ ghi số, cùng kiểu với bài ghép: "khổ 840 mm" → "840". */
+const soKho = (chu: string) => chu.match(/\d+/g)?.map((x) => num(Number(x))).join(" × ") ?? chu;
+
 /** Các bước ăn món này, kèm số của riêng bước đó. */
 function noiDung(ke: BangKeVatTu, m: TongKe) {
   return ke.buocs.flatMap((b) => {
@@ -15,7 +18,9 @@ function noiDung(ke: BangKeVatTu, m: TongKe) {
   });
 }
 
-export function VatTuLenh({ ke, theoPhieu, chuaLuu, onMoBuoc, onMoKeHoach }: {
+export function VatTuLenh({ trangThai, ke, theoPhieu, chuaLuu, onMoBuoc, onMoKeHoach }: {
+  /** Đèn giữ hàng của lệnh. */
+  trangThai?: ReactNode;
   ke: BangKeVatTu;
   /** Vật tư ghi ở phiếu tính giá mà chưa bước nào khai. */
   theoPhieu: { ten?: string; so_luong?: number }[];
@@ -38,6 +43,7 @@ export function VatTuLenh({ ke, theoPhieu, chuaLuu, onMoBuoc, onMoKeHoach }: {
     <div className="bi-the">
       <div className="bi-tieu">
         <h2>Vật tư cần cho lệnh</h2>
+        {trangThai}
         {chuaLuu && <span className="bi-vt__nhac">Lượng đang tính theo lần lưu gần nhất.</span>}
         <span className="bi-dau__cach" />
         {onMoKeHoach && <Button variant="ghost" onClick={onMoKeHoach}>Mở Kế hoạch vật tư</Button>}
@@ -70,7 +76,7 @@ export function VatTuLenh({ ke, theoPhieu, chuaLuu, onMoBuoc, onMoKeHoach }: {
                         <tr key={`${m.khoa}|${m.don_vi}`}>
                           <td className="bi-vt__ten">{m.ten}</td>
                           <td data-n="Mã" className="bi-vt__ma">{m.ma}</td>
-                          {coKho && <td data-n="Khổ" className="bi-nowrap">{m.chu_thich}</td>}
+                          {coKho && <td data-n="Khổ" className="bi-nowrap">{m.chu_thich && soKho(m.chu_thich)}</td>}
                           <td data-n="Số lượng" className="p bi-vt__sl">
                             {m.so_luong != null && <span>{num(m.so_luong)} <em>{m.don_vi}</em></span>}
                           </td>

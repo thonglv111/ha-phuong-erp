@@ -20,6 +20,7 @@ from math import ceil, floor
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, aliased, selectinload
 
+from ..audit_registry import nhan_truong_lsx
 from ..phan_he import KCS, tat
 from ..models.bai_ghep import BaiGhep, BaiGhepThanhVien
 from ..models.bai_ghep_cong_doan import BaiGhepCongDoan, BaiGhepCongDoanMap
@@ -3879,7 +3880,7 @@ class LsxService:
             self.tinh_lai_trang_thai(lsx)
             self.audit.create(
                 actor_user_id=actor.id, action="update_lsx", target=f"lsx:{lsx.id}",
-                detail=f"Sửa lệnh {lsx.ma}: {', '.join(changed)}",
+                detail=f"Sửa lệnh {lsx.ma}: {nhan_truong_lsx(changed)}",
             )
         self.repo.commit()
         return self.get(lsx_id)

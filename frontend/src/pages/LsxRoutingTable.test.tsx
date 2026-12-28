@@ -50,6 +50,17 @@ describe("LsxRoutingTable — lệnh nằm trong bài ghép", () => {
     expect(o.filter((x) => x.includes("Nhận"))).toHaveLength(1);
   });
 
+  it("bài chưa chốt số ở bước chung: lấy số tờ của bài, bước đổi ra con thì để trống, không in 0", () => {
+    const b = (key: string) => ({ gop_step_key: key, ten: key, to_ten: null, may_ten: null, so_luong_vao: 0, so_luong_ra: 0, hao_hut: 0 });
+    const { container } = ve(chuoi, null,
+      { id: 1, ma: "GB26-0002", tong_to: 250, buoc_bi_de: { in: b("in"), be: b("be") } } as unknown as LsxBaiGhep);
+    const o = [...container.querySelectorAll(".khsx-rt__qty")].map((x) => x.textContent ?? "");
+    expect(o[0]).toMatch(/^250/);
+    expect(o[2]).toMatch(/^250/);
+    expect(o[2]).not.toContain("→");
+    expect(o.join(" ")).not.toMatch(/(^| |→)0 ?[^\d.,]/);
+  });
+
   it("không dư thì không ghi", () => {
     ve(chuoi, null, bai(1250));
     expect(screen.queryByText(/Nhận/)).toBeNull();

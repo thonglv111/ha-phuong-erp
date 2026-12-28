@@ -211,4 +211,21 @@ describe("trang chi tiết lệnh", () => {
     fireEvent.click(nut("Chưa chọn khuôn")!);
     expect(screen.getByText("mở bước 72")).toBeTruthy();
   });
+
+  it("đèn đứng ở đầu thẻ của việc đó; có băng danh mục thì không nói lại", async () => {
+    vi.spyOn(api.lsx, "tongQuan").mockResolvedValue({ items: [{ lsx_id: 1, slack_ngay: null, den: {
+      vat_tu: { muc: "do", chu: "Chưa giữ hàng" }, may_gio: { muc: "ok", chu: "" }, nguoi: { muc: "ok", chu: "" },
+      danh_muc: { muc: "vang", chu: "1 công đoạn đang giữ số cũ" },
+    } }] } as never);
+    await ve(lenh({ danh_muc_doi: { so_buoc: 1, co_the_cap_nhat: true, ly_do_khoa: null, buocs: [] } }));
+    expect(screen.queryByText("1 công đoạn đang giữ số cũ")).toBeNull();
+    expect(screen.queryByText("Chưa giữ hàng")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Vật tư" }));
+    expect(screen.getByText("Chưa giữ hàng")).toBeTruthy();
+  });
+
+  it("lệnh trong bài chưa nhập con: ô Con trên tờ chỉ sang bài ghép", async () => {
+    await ve(lenh({ bai_ghep: { id: 9, ma: "GB-1", so_con_tren_to: 0, tong_to: 250, to_nguyen_can: 250, buoc_bi_de: {} } }));
+    expect(screen.getByText("Nhập ở bài ghép")).toBeTruthy();
+  });
 });

@@ -53,7 +53,7 @@ export function QuyCachLenh({ d, soLuong, giays, songs, giaiThich, onMoDon }: {
             <th scope="col">Giấy</th>
             <th scope="col">Khổ tờ in</th>
             <th scope="col">Màu và cách in</th>
-            <th scope="col" className="p">Số lượng</th>
+            <th scope="col" className="p lenh-qc__sl">Số lượng</th>
             <th scope="col">Hạn giao</th>
             <th scope="col" className="p">Con trên tờ</th>
           </tr>
@@ -104,7 +104,7 @@ export function QuyCachLenh({ d, soLuong, giays, songs, giaiThich, onMoDon }: {
                 {cachIn && <small>{cachIn}</small>}
               </span>
             </td>
-            <td className="p" data-n="Số lượng đặt">
+            <td className="p lenh-qc__sl" data-n="Số lượng đặt">
               <span>{num(soLuong)}<small>{nhanDonVi(d.don_vi_tinh)}</small></span>
             </td>
             <td data-n="Hạn giao">
@@ -113,7 +113,7 @@ export function QuyCachLenh({ d, soLuong, giays, songs, giaiThich, onMoDon }: {
                 {d.han_giao_khach && <small>{conNgay(d.han_giao_khach)}</small>}
               </span>
             </td>
-            <td className="p" data-n="Con trên tờ" title={giaiThich}>{con > 0 && num(con)}</td>
+            <td className="p" data-n="Con trên tờ" title={giaiThich}>{con > 0 ? num(con) : d.bai_ghep && <span className="khsx-muted">Nhập ở bài ghép</span>}</td>
           </tr>
         </tbody>
       </table>
