@@ -35,7 +35,7 @@ import { KhoiThueGiaCong } from "./thue-gia-cong/TrangThaiBuocNgoai";
 import { LsxRoutingTable, type NhapCongDoan } from "./LsxRoutingTable";
 import { KhoiVatLieu } from "./KhoiVatLieu";
 import { donViChuoi, nhanPhanThieu, themKhuonVaoLenh } from "./lsxBuoc";
-import { bangKeVatTu, giayVaVatTuQuyCach } from "./lsxVatTu";
+import { bangKeVatTu, buocRiengCuaLenh, giayVaVatTuQuyCach } from "./lsxVatTu";
 import { useNapTenDonVi } from "./tenDonVi";
 import { useDanhMucBuoc } from "./lenh-san-xuat/danhMucBuoc";
 import { useThayDoiMoi } from "./lenh-san-xuat/bai/useThayDoiMoi";
@@ -837,7 +837,7 @@ export function LsxDetailView({
       {tab === "vattu" && (
         <div role="tabpanel" id="khsx-panel-vattu" aria-labelledby="khsx-tab-vattu">
           <VatTuLenh trangThai={denChu("vat_tu")}
-            ke={ke}
+            ke={bangKeVatTu({ congDoans: buocRiengCuaLenh(d.cong_doans, d.bai_ghep?.buoc_bi_de) })}
             theoPhieu={theoPhieu}
             chuaLuu={coDoi}
             onMoBuoc={donHuy ? null : moBuocSo}

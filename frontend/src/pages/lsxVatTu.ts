@@ -93,6 +93,15 @@ function soHoac0(v: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** Bước còn là việc vật tư của RIÊNG lệnh khi lệnh nằm trong bài ghép, cùng luật với Kế hoạch vật tư:
+ *  bước đã làm chung thì vật tư tính ở bài, giấy in tính một lần cho cả bài; sóng vẫn của lệnh. */
+export function buocRiengCuaLenh(congDoans: LsxCongDoan[], biDe: Record<string, unknown> | null | undefined): LsxCongDoan[] {
+  if (!biDe) return congDoans;
+  return congDoans
+    .filter((c) => !(c.step_key && c.step_key in biDe))
+    .map((c) => ({ ...c, vat_tus: (c.vat_tus ?? []).filter((v) => v.hang_loai !== "giay" || v.giay_loai === "song") }));
+}
+
 export function bangKeVatTu(args: {
   congDoans: LsxCongDoan[];
 }): BangKeVatTu {

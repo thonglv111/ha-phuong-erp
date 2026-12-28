@@ -47,6 +47,8 @@
 .bi .bi-khac small { color: #b45309; }
 .bi-ql__sp { min-width: 112px; }
 @media (min-width: 721px) { .bi .bi-ql td[data-n="Giấy"] { min-width: 112px; } }
+/* Ba cột số đứng sát nhau đọc thành một cụm. */
+@media (min-width: 721px) { .bi .bi-ql th:nth-last-child(2), .bi .bi-ql td[data-n="Dư"] { padding-left: 16px; padding-right: 12px; } }
 .bi .bi-ql .bi-ql__bai td { background: #f8fafc; border-top: 1px solid var(--rule); }
 .bi-ql__tong { padding-right: 11px; }
 .bi input.bi-o { width: 56px; height: 34px; min-height: 0; border: 1px solid var(--rule); border-radius: 8px; text-align: right;
@@ -157,12 +159,17 @@
   .bi-ql__bai td:first-child { font-weight: 500; }
   .bi-ql .bi-lenh { text-align: left; }
   .bi-ql__sp { min-width: 0; }
-  .bi .bi-cd .bi-cd__ten { min-width: 92px; max-width: 108px; position: sticky; left: 0; z-index: 1; padding-left: 12px; }
+  .bi .bi-cd .bi-cd__ten { min-width: 84px; max-width: 96px; position: sticky; left: 0; z-index: 1; padding-left: 12px; }
   .bi .bi-cd__stt { display: none; }
-  .bi .bi-cd th.bi-cd__tick, .bi .bi-cd td.bi-cd__tick { width: 52px; white-space: normal; padding-left: 2px; padding-right: 2px; }
+  .bi .bi-cd th.bi-cd__tick, .bi .bi-cd td.bi-cd__tick { width: 40px; white-space: normal; padding-left: 2px; padding-right: 2px; }
   .bi .bi-cd .bi-cd__o { min-width: 130px; }
   .bi .bi-cd .bi-cd__bp { display: none; }
-  .bi .bi-cd td.is-chung .bi-hang { max-width: 156px; }
+  .bi .bi-cd td.is-chung .bi-hang { max-width: 190px; }
+  .bi .bi-cd .bi-cd__o { padding-left: 8px; }
+  .bi .bi-cd .bi-cd__o .khsx-rt__btn { width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
+  /* Bốn tab vừa một hàng, không thanh cuộn ngang. */
+  .bi .bi-tabs { padding: 0 8px; gap: 0; }
+  .bi .bi-tabs button { padding-left: 8px; padding-right: 8px; }
   .bi .bi-vt .bi-vt__nhom { padding: 12px 16px 6px; border-bottom: 0; }
   .bi .bi-vt .bi-vt__nhom th { display: block; padding: 0; border: 0; text-align: left; }
   .bi .bi-vt td { height: auto; }
