@@ -922,8 +922,8 @@ export interface BaiGhepThanhVien {
   nhu_cau_to: number;
   du_to: number;
   phan_giay_to: number; ty_le_giay: number;
-  /** D3: gợi ý con/tờ — tối đa theo khổ (ước lượng) + gợi ý cân sản lượng để giảm dư. 0 = không có. */
-  con_toi_da: number; con_goi_y: number;
+  /** Con/tờ tối đa theo khổ (ước lượng). 0 = không tính được. */
+  con_toi_da: number;
   giay_id: number | null; giay_ten: string | null;
   so_mau_a: number | null; so_mau_b: number | null; quy_cach_in: string | null;
   muc_a: string[]; muc_b: string[];

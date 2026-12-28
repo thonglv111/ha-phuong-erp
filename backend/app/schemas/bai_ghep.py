@@ -37,11 +37,8 @@ class ThanhVienOut(BaseModel):
     ty_le_giay: float = 0
     san_luong_du_kien: int = 0
     du: int = 0
-    # D3: gợi ý con/tờ — trần theo khổ (ước lượng) + mức cân sản lượng để bớt dư. `service` đã
-    # tính từ lâu nhưng THIẾU ở đây nên Pydantic nuốt im lặng: frontend nhận `undefined`, nút
-    # "dùng gợi ý" không bao giờ hiện. Thêm field mới phải đi hết dict → schema → type TS.
+    # Trần con/tờ theo khổ (ước lượng). Thêm field mới phải đi hết dict → schema → type TS.
     con_toi_da: int = 0
-    con_goi_y: int = 0
     giay_id: int | None = None
     giay_ten: str | None = None
     so_mau_a: int | None = None
@@ -336,13 +333,22 @@ class BaiTrongLenhOut(BaiGhepDetailOut):
     updated_at: datetime
     #: Kế hoạch vật tư đang giữ chỗ cho bài: trang bài chỉ đọc cho tới khi nhả.
     giu_cho_bat: bool = False
+    #: NULL = tự động làm chung; có giá trị = công đoạn cuối người đã chọn làm chung.
     tach_sau_cong_doan_id: int | None = None
-    #: Nguồn ô "Tách sau bước": bước In rồi tới các bước sau In còn khớp ở mọi lệnh.
+    #: Công đoạn mà luật tự động làm chung tới.
+    tach_tu_dong: int | None = None
+    #: Nguồn cột "Làm chung": bước In rồi tới các bước sau In còn khớp ở mọi lệnh
+    #: (`cong_doan_id`, `ten`, `buoc` = step_key các bước con, `ra_con`).
     doan_chung: list[dict] = Field(default_factory=list)
     #: Vì sao các lệnh không in chung được (null = in chung được).
     loi_in: str | None = None
     #: Câu thiếu viết sẵn (in không chung được, lệnh chưa có công đoạn sau In).
     thieu_chu: list[str] = Field(default_factory=list)
+
+
+class TinhThuOut(BaseModel):
+    bai: BaiTrongLenhOut
+    so_do: SoDoOut
 
 
 class BuocChungLuuIn(BaseModel):

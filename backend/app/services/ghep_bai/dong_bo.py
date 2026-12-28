@@ -2,7 +2,7 @@
 
 Một hàm đồng bộ DUY NHẤT: `dong_bo_buoc_chung`, chạy trong các thao tác ghi (tạo, thêm, rút, đổi
 "Tách sau", đổi routing lệnh con), chạy lại nhiều lần cho cùng kết quả. `phan_tich` là phần chỉ đọc
-của nó — trang bài đọc để dựng ô "Tách sau bước" và danh sách thiếu.
+của nó — trang bài đọc để dựng cột "Làm chung" và danh sách thiếu.
 
 Khâu chuẩn bị giấy (cắt cuộn, tề tờ) KHÔNG đi qua đây: vẫn `_dung_khau_chuan_bi_bai`.
 """
@@ -12,26 +12,31 @@ from dataclasses import dataclass, field
 
 from sqlalchemy import select
 
-from ...models.bai_ghep import BaiGhep
+from ...models.bai_ghep import TT_NHAP, BaiGhep
 from ...models.bai_ghep_cong_doan import (
     NGUON_SL_DINH_MUC, NGUON_SL_THU_CONG,
     BaiGhepCongDoan, BaiGhepCongDoanMap, BaiGhepCongDoanVatTu,
 )
 from ...models.cong_doan import CongDoan
+from ...models.don_vi_do import TRAM_CAI, TRAM_CON, TRAM_TO
 from ...models.lsx import LB_MAY, LB_THUE_NGOAI, Lsx, LsxCongDoan
 from ..bai_ghep_graph import kiem_gop
+from ..dong_giay import tram_cua
 
 NHOM_IN = "print"
 
 
 @dataclass
 class KetQuaDongBo:
-    #: Nguồn của ô "Tách sau bước": bước In rồi tới các bước sau In còn khớp ở mọi lệnh.
+    #: Nguồn cột "Làm chung": bước In rồi tới các bước sau In còn khớp ở mọi lệnh. Mỗi mục kèm
+    #: `buoc` (step_key các bước con) và `ra_con` (bước đổi từ tờ sang con, thường là bế).
     doan_chung: list[dict] = field(default_factory=list)
     #: Vì sao không in chung được (None = in chung được).
     loi_in: str | None = None
     #: Mã các lệnh kết thúc ngay ở In, không có công đoạn để tách hàng.
     het_o_in: list[str] = field(default_factory=list)
+    #: Công đoạn mà luật tự động sẽ làm chung tới (In hoặc một bước sau In).
+    tu_dong: int | None = None
     #: Các nhóm bước sẽ chạy chung; mỗi nhóm là `[(lsx, bước)]`.
     nhom: list[list[tuple[Lsx, LsxCongDoan]]] = field(default_factory=list)
 
@@ -90,6 +95,28 @@ def _loi_in(cac: list[tuple[Lsx, list[LsxCongDoan], int | None]]) -> str:
     return f"Bước In của các lệnh khác nhau ở {', '.join(khac) or 'công đoạn'}"
 
 
+def _ra_con(svc, cd: LsxCongDoan) -> bool:
+    """Bước đổi từ tờ sang con — nhận theo TRẠM của đơn vị, không theo tên bước."""
+    ban_do = svc._tram()
+    return (tram_cua(cd.don_vi_vao, ban_do) == TRAM_TO
+            and tram_cua(cd.don_vi_ra, ban_do) in (TRAM_CON, TRAM_CAI))
+
+
+def _muc_doan(svc, nhom) -> dict:
+    mau = _mau(nhom)
+    return {"cong_doan_id": mau.cong_doan_id, "ten": mau.ten,
+            "buoc": [cd.step_key for _l, cd in nhom], "ra_con": _ra_con(svc, mau)}
+
+
+def _dang_chung(svc, bg: BaiGhep, doan) -> int:
+    """Số bước sau In ĐANG chạy chung theo bản đã lưu (đếm liên tiếp từ đầu đoạn)."""
+    co = {m.lsx_step_key for c in svc._buoc_chungs(bg) for m in c.thanh_phans}
+    n = 0
+    while n < len(doan) and all(cd.step_key in co for _l, cd in doan[n]):
+        n += 1
+    return n
+
+
 def phan_tich(svc, bg: BaiGhep, lsx_map: dict[int, Lsx]) -> KetQuaDongBo:
     """Chỉ ĐỌC: bước nào chạy chung theo luật 6.2."""
     kq = KetQuaDongBo()
@@ -145,7 +172,9 @@ def phan_tich(svc, bg: BaiGhep, lsx_map: dict[int, Lsx]) -> KetQuaDongBo:
     if in_cuoi is None:
         kq.loi_in = _loi_in(cac)
         return kq
-    kq.doan_chung.append({"cong_doan_id": in_cuoi.cong_doan_id, "ten": in_cuoi.ten})
+    nhom_in = next(n for n in reversed(kq.nhom) if n[0][1] is in_cuoi)
+    kq.doan_chung.append(_muc_doan(svc, nhom_in))
+    kq.tu_dong = in_cuoi.cong_doan_id
     # Còn lượt In nào chạy riêng (lệch số lượt hoặc lệch kiểu) thì đó đã là chỗ lệch đầu tiên.
     so_luot_in = {len(k) for k in khoi_in}
     if len(so_luot_in) != 1 or sum(n[0][1].nhom == NHOM_IN for n in kq.nhom) < so_luot_in.pop():
@@ -165,14 +194,24 @@ def phan_tich(svc, bg: BaiGhep, lsx_map: dict[int, Lsx]) -> KetQuaDongBo:
             break
         thu.append(keys)
         doan.append(nhom)
-        kq.doan_chung.append({"cong_doan_id": nhom[0][1].cong_doan_id, "ten": nhom[0][1].ten})
+        kq.doan_chung.append(_muc_doan(svc, nhom))
         j += 1
 
+    # Tự động: chung tới hết bước đầu tiên ra con; không có bước đó thì hết đoạn khớp.
+    tu_dong = 0
+    if not kq.doan_chung[0]["ra_con"]:
+        tu_dong = next((k + 1 for k, d in enumerate(kq.doan_chung[1:]) if d["ra_con"]), len(doan))
+    kq.tu_dong = kq.doan_chung[tu_dong]["cong_doan_id"]
+
     moc = bg.tach_sau_cong_doan_id
-    toi = next((k for k, nhom in enumerate(doan) if nhom[0][1].cong_doan_id == moc), None)
-    if moc and toi is not None:
-        for nhom in doan[:toi + 1]:
-            _nhan(nhom)
+    toi = 0 if moc == in_cuoi.cong_doan_id else next(
+        (k + 1 for k, nhom in enumerate(doan) if nhom[0][1].cong_doan_id == moc), None)
+    if toi is None:
+        # Bài đã Sẵn sàng, đang giữ hàng hay đã đi tiếp thì KHÔNG tự đổi bước đang chạy chung.
+        dong_bang = bg.id is not None and (bg.trang_thai != TT_NHAP or bg.giu_cho_bat)
+        toi = _dang_chung(svc, bg, doan) if dong_bang else tu_dong
+    for nhom in doan[:toi]:
+        _nhan(nhom)
     return kq
 
 
@@ -223,17 +262,14 @@ def dong_bo_buoc_chung(svc, bg: BaiGhep, lsx_map: dict[int, Lsx], *, actor) -> K
     kq = phan_tich(svc, bg, lsx_map)
 
     moc = bg.tach_sau_cong_doan_id
-    if moc is not None and (not kq.doan_chung or moc == kq.doan_chung[0]["cong_doan_id"]):
-        if kq.doan_chung:
-            bg.tach_sau_cong_doan_id = None          # chọn đúng In = mặc định
-    elif moc is not None and moc not in {d["cong_doan_id"] for d in kq.doan_chung}:
+    if moc is not None and moc not in {d["cong_doan_id"] for d in kq.doan_chung}:
         bg.tach_sau_cong_doan_id = None
         ten = db.get(CongDoan, moc)
         svc.audit.create(
             actor_user_id=getattr(actor, "id", None), action="sua_bai_ghep",
             target=f"bai_ghep:{bg.id}", commit=False,
             detail=(f"{bg.ma}: công đoạn “{ten.ten if ten else moc}” không còn khớp ở mọi lệnh, "
-                    "tách sau lùi về In"))
+                    "làm chung về tự động"))
 
     khau = svc._id_khau()
     hien = [c for c in svc._buoc_chungs(bg) if c.cong_doan_id not in khau]

@@ -21,7 +21,7 @@ from ..repositories.bai_ghep_2_repo import BaiGhep2Repository
 from ..repositories.document_sequence_repo import DocumentSequenceRepository
 from ..schemas.bai_ghep import (
     BaiGhepActivityItem, BaiGhepActivityOut, BaiTrongLenhOut, BuocChungLuuIn, GhepBaiIn, LuuBaiIn, RutLenhOut, SoDoOut,
-    TrangThaiIn, VatTuHieuLucOut,
+    TinhThuOut, TrangThaiIn, VatTuHieuLucOut,
 )
 from ..services.actor_display import actor_labels
 from ..services.bai_ghep_service import (
@@ -142,6 +142,26 @@ def luu(
         raise _map(exc)
     _bao(user)
     return _ra(svc, bg)
+
+
+@router.post("/{bai_ghep_id}/tinh-thu", response_model=TinhThuOut)
+def tinh_thu(
+    bai_ghep_id: int,
+    payload: LuuBaiIn,
+    db: Annotated[Session, Depends(get_db)],
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+) -> TinhThuOut:
+    """Số của bài theo các ô đang gõ, chưa lưu. Không ghi gì — cùng cửa quyền với đọc bài."""
+    svc = _svc(db)
+    _guard(db, svc, user, authz, bai_ghep_id=bai_ghep_id)
+    try:
+        return svc.tinh_thu(
+            bai_ghep_id=bai_ghep_id, data=payload.model_dump(exclude_unset=True), actor=user,
+            dong_goi=lambda bai, so_do: TinhThuOut(
+                bai=BaiTrongLenhOut.model_validate(bai), so_do=SoDoOut.model_validate(so_do)))
+    except Exception as exc:
+        raise _map(exc)
 
 
 @router.put("/{bai_ghep_id}/buoc/{step_key}", response_model=BaiTrongLenhOut)

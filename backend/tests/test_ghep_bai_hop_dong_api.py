@@ -19,7 +19,7 @@ HOP_DONG = {
     ("/{bai_ghep_id}/buoc/{step_key}", "PUT"), ("/{bai_ghep_id}/khuon-chon-duoc", "GET"),
     ("/{bai_ghep_id}/lenh/{lsx_id}", "DELETE"), ("/{bai_ghep_id}/trang-thai", "POST"),
     ("/{bai_ghep_id}/so-do", "GET"), ("/{bai_ghep_id}/vat-tu-hieu-luc", "GET"),
-    ("/{bai_ghep_id}/activity", "GET"),
+    ("/{bai_ghep_id}/activity", "GET"), ("/{bai_ghep_id}/tinh-thu", "POST"),
 }
 
 

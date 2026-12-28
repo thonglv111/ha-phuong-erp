@@ -168,6 +168,13 @@ Ví dụ kiểm: A 8 con, B 12 con, C 12 con. Bế chung ra 8.000 thì A nhận 
 - Mô hình lưu theo trang chi tiết lệnh hiện có, một nút lưu.
 - Điện thoại 375: dùng được hết, không tràn ngang.
 
+**Đổi ngày 28/12/2026** (mẫu `docs/mockups/bai-ghep-mot-man.html`), thay các ý tương ứng ở 6.1, 6.2 và mục 7:
+
+- 6.1: số con vẫn để trống lúc ghép. Ô trống hiện số gợi ý mờ; chỉ điền khi bấm "Điền số con gợi ý". Gợi ý xếp mọi lệnh CHUNG một tờ (mỗi lệnh 1 con rồi thêm dần cho lệnh cần nhiều tờ nhất chừng nào còn vừa). Bỏ `con_goi_y` tính riêng từng lệnh. Không vừa tờ thì chỉ báo ở hình, không chặn Sẵn sàng.
+- 6.2 mục 6: `tach_sau_cong_doan_id` NULL nghĩa là máy tự làm chung từ In qua các bước còn khớp, tới hết bước đầu tiên đổi tờ sang con (nhận theo trạm đơn vị). Chọn tách ngay sau In thì lưu id công đoạn In. Bước đã chọn không còn hợp lệ thì về tự động và ghi nhật ký. Bài Sẵn sàng hoặc đang giữ hàng không tự đổi bước.
+- Mục 7: bốn tab (Bài in, Vật tư, Tệp đính kèm, Nhật ký). Tab Bài in gồm lưu ý gửi xưởng, bảng "Quy cách từng lệnh", một bảng Công đoạn mỗi lệnh một cột với cột tick "Làm chung" thay ô "Tách sau bước", khối "Tờ in chung". Đầu trang một nút "Còn N ô chưa điền", bỏ chip đơn và khách, bỏ dãy ô số.
+- Số trên trang đổi ngay khi gõ nhờ `POST /api/lsx/bai-ghep/{id}/tinh-thu` (tính thử, không ghi gì).
+
 ## 8. Phân quyền và gỡ màn Bài ghép
 
 - Xem bài: `san_xuat:read`, trong phạm vi người phụ trách; người có `reassign` thấy thêm hàng chờ trong phạm vi chủ đơn. Ghép, sửa, rút, Sẵn sàng: `san_xuat:update` và phải thấy được **mọi** lệnh liên quan. Ngoài phạm vi trả 404 như lệnh. Cửa xem của lệnh (`_guard_scope`) thêm nhánh: có `reassign`, lệnh chưa phát hành và chủ đơn nằm trong phạm vi thì mở được, không thì người giao không mở nổi lệnh Chưa giao. Mọi API bài đều qua cửa này, kể cả API đọc đang mở cho tất cả.

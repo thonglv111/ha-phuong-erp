@@ -1133,17 +1133,6 @@ class BaiGhepService:
                          "nhu_cau_to": per, "co_gop": bool(bo_hao),
                          "con_toi_da": self._con_toi_da(l, bg),
                          "toa_step_key": self._toa_tai(l, bo_hao), "_lsx": l})
-        # D3: gợi ý CÂN sản lượng — chọn con/tờ để các lệnh về đích GẦN CÙNG số tờ, giảm dư. `S` =
-        # số tờ chung nhỏ nhất khả thi khi mỗi lệnh xếp tối đa con/tờ; con gợi ý = ceil(can/S), trần
-        # là con tối đa. Chỉ là GỢI Ý (con/tờ vẫn do người bình bài quyết), KHÔNG tự ghi.
-        kha_thi = [ceil(r["can"] / r["con_toi_da"]) for r in rows if r["con_toi_da"] and r["can"]]
-        s_muc_tieu = max(kha_thi) if kha_thi else 0
-        for r in rows:
-            cap = r["con_toi_da"]
-            r["con_goi_y"] = (
-                min(ceil(r["can"] / s_muc_tieu), cap)
-                if s_muc_tieu > 0 and r["can"] > 0 and cap > 0 else 0
-            )
         # LƯỢT ĐI: bài chạy `so_to_tot` tờ chung, từ ĐIỂM TOẢ mỗi lệnh chạy xuôi chuỗi riêng để
         # biết sản lượng THẬT. Trước đây chỗ này là `so_to_tot × con` — bỏ qua sạch hao sau in nên
         # số dư báo lên gấp cả chục lần (vd 8.603 trong khi thật là 683).
@@ -2014,8 +2003,8 @@ class BaiGhepService:
                 "nhu_cau_to": r.get("nhu_cau_to", 0), "du_to": r.get("du_to", 0),
                 "san_luong_du_kien": r.get("san_luong_du_kien", 0), "du": r.get("du", 0),
                 "phan_giay_to": r.get("phan_giay_to", 0), "ty_le_giay": r.get("ty_le_giay", 0),
-                # D3: gợi ý con/tờ — tối đa theo khổ (ước lượng) + gợi ý cân sản lượng để giảm dư.
-                "con_toi_da": r.get("con_toi_da", 0), "con_goi_y": r.get("con_goi_y", 0),
+                # Con/tờ tối đa theo khổ (ước lượng).
+                "con_toi_da": r.get("con_toi_da", 0),
                 "giay_id": qc.get("giay_id"), "giay_ten": qc.get("giay_ten"),
                 # Gửi kèm TẬP MỰC: người ghép chọn ứng viên ngay ở bảng này, mà "4/1" của hai
                 # lệnh có thể là hai bộ mực khác nhau (CMYK/K với CMYK/185C) — chung tờ là chung

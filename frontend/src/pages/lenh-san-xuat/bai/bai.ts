@@ -1,6 +1,6 @@
 // Phần tính thuần của trang bài ghép: không dính React để kiểm được riêng.
 import type { BaiGhep2VatTuHieuLuc } from "../../../api/client";
-import type { BaiThieu, BaiTrongLenh } from "../../../api/lsxGhep";
+import type { BaiThieu, BaiTrongLenh, BuocDoan } from "../../../api/lsxGhep";
 
 export interface NhapBai {
   giay_id: number | null;
@@ -8,7 +8,7 @@ export interface NhapBai {
   kho_in_rong: number | null;
   /** Chữ trong ô: trống = máy tính, 0 = không bù. */
   bu_hao: string;
-  /** null = tách ngay sau In. */
+  /** null = máy tự làm chung tới hết bước ra con. */
   tach_sau_cong_doan_id: number | null;
   ghi_chu: string;
   /** `lsx_id` → chữ trong ô. 0 hiện thành ô trống. */
@@ -45,9 +45,73 @@ export function bodyLuuBai(d: BaiTrongLenh, n: NhapBai): Record<string, unknown>
   return Object.keys(body).length ? body : null;
 }
 
-/** Danh sách ô "Tách sau bước" = đúng đoạn làm chung máy chủ trả. Giá trị rỗng của bài nghĩa là bước đầu. */
-export function luaChonTach(d: Pick<BaiTrongLenh, "doan_chung">): { value: number; label: string }[] {
-  return d.doan_chung.map((b) => ({ value: b.cong_doan_id, label: b.ten }));
+/** Giá trị mới của `tach_sau_cong_doan_id` khi tick hay bỏ tick bước thứ `viTri` của đoạn làm chung.
+ *  Tick = chung từ đầu tới bước đó, bỏ tick = tách từ bước đó. Về đúng mức máy tự chọn mà bản lưu đang
+ *  để tự động thì trả null, để bản ghi coi như chưa đổi. */
+export function tachKhiTick(
+  doan: BuocDoan[], viTri: number, tick: boolean, tuDong: number | null, goc: number | null,
+): number | null {
+  const moc = doan[tick ? viTri : viTri - 1]?.cong_doan_id ?? null;
+  return goc == null && moc === tuDong ? null : moc;
+}
+
+export interface HangCongDoan {
+  id: string;
+  /** step_key bước chung; null = mỗi lệnh chạy riêng. */
+  chung: string | null;
+  /** `lsx_id` → step_key bước của lệnh đó. Vắng = lệnh không làm bước này. */
+  o: Record<number, string>;
+}
+
+/** Trộn chuỗi công đoạn của các lệnh thành một bảng: cùng công đoạn thì cùng dòng, giữ đúng thứ tự
+ *  riêng của từng lệnh; các bước đã gộp thành một bước chung thì là một dòng. */
+export function gopHang(
+  lenh: { lsxId: number; buoc: { key: string; congDoanId: number | null }[] }[],
+  gop: { step_key: string; thanh_vien: { lsx_step_key: string }[] }[],
+): HangCongDoan[] {
+  const chung = new Map(gop.flatMap((g) => g.thanh_vien.map((t) => [t.lsx_step_key, g.step_key] as const)));
+  const hang = lenh.map((l) => ({
+    lsxId: l.lsxId,
+    ds: l.buoc.map((b) => ({
+      key: b.key,
+      chung: chung.get(b.key) ?? null,
+      nhom: chung.has(b.key) ? `g:${chung.get(b.key)}` : b.congDoanId != null ? `c:${b.congDoanId}` : `k:${b.key}`,
+    })),
+  }));
+  const ra: HangCongDoan[] = [];
+  for (;;) {
+    const dau = hang.filter((h) => h.ds.length).map((h) => h.ds[0]);
+    if (!dau.length) return ra;
+    // Lấy bước đầu hàng mà không lệnh nào còn phải làm việc khác trước nó.
+    const chon = dau.find((d) => !hang.some((h) => h.ds.findIndex((x) => x.nhom === d.nhom) > 0)) ?? dau[0];
+    const o: Record<number, string> = {};
+    for (const h of hang) {
+      if (h.ds[0]?.nhom === chon.nhom) o[h.lsxId] = h.ds.shift()!.key;
+    }
+    ra.push({ id: `${chon.nhom}#${ra.length}`, chung: chon.chung, o });
+  }
+}
+
+/** Cấu trúc bước chung, để biết bản đang lưu có khác với bản đang hiện hay không. */
+export function chuKyGop(gop: { thanh_vien: { lsx_step_key: string }[] }[]): string {
+  return gop.map((g) => g.thanh_vien.map((t) => t.lsx_step_key).sort().join()).sort().join("|");
+}
+
+/** Gợi ý số con khi mọi lệnh CHUNG một tờ: mỗi lệnh 1 con, rồi lần lượt thêm cho lệnh đang cần nhiều tờ
+ *  nhất chừng nào còn xếp vừa. null = mỗi lệnh một con cũng không vừa. */
+export function goiYCon(
+  items: { lsxId: number; can: number; w: number; h: number }[], W: number, H: number,
+): Record<number, number> | null {
+  const con: Record<number, number> = Object.fromEntries(items.map((x) => [x.lsxId, 1]));
+  const vua = (c: Record<number, number>) => xepTo(items.map((x) => ({ ...x, con: c[x.lsxId] })), W, H) != null;
+  if (!items.length || items.some((x) => !(x.w > 0 && x.h > 0)) || !vua(con)) return null;
+  for (;;) {
+    const thu = [...items]
+      .sort((a, b) => b.can / con[b.lsxId] - a.can / con[a.lsxId])
+      .find((x) => con[x.lsxId] < 999 && vua({ ...con, [x.lsxId]: con[x.lsxId] + 1 }));
+    if (!thu) return con;
+    con[thu.lsxId] += 1;
+  }
 }
 
 export interface KhoaBai {
@@ -71,22 +135,17 @@ export function khoaCuaBai(d: { trang_thai: string; giu_cho_bat: boolean }): Kho
   return null;
 }
 
-export type DichThieu =
-  | { o: "con"; lsxId: number }
-  | { o: "giay" | "kho" | "lenh-trong-bai" }
-  | { o: "buoc-chung"; stepKey: string }
-  | { o: "buoc-lenh"; lsxId: number; stepKey: string }
-  | { o: "lenh"; lsxId: number };
-
-/** Một mục thiếu dẫn tới ô nào. */
-export function dichCuaThieu(t: BaiThieu): DichThieu {
-  if (t.ma === "thieu_ups" && t.lsx_id != null) return { o: "con", lsxId: t.lsx_id };
-  if (t.lsx_id != null && t.step_key) return { o: "buoc-lenh", lsxId: t.lsx_id, stepKey: t.step_key };
-  if (t.lsx_id != null) return { o: "lenh", lsxId: t.lsx_id };
-  if (t.step_key) return { o: "buoc-chung", stepKey: t.step_key };
-  if (t.ma === "thieu_giay") return { o: "giay" };
-  if (t.ma === "thieu_kho_in") return { o: "kho" };
-  return { o: "lenh-trong-bai" };
+/** Id của ô phải điền cho một mục thiếu. null = không phải một ô trên trang, phải hiện nguyên câu. */
+export function oCuaThieu(t: BaiThieu): string | null {
+  if (t.ma === "thieu_ups" && t.lsx_id != null) return `gb-con-${t.lsx_id}`;
+  if (t.step_key) {
+    const loai = t.ma.startsWith("thieu_bo_phan") ? "bp" : t.ma.startsWith("thieu_khuon") ? "kh" : "buoc";
+    return `gb-${loai}-${t.step_key}`;
+  }
+  if (t.lsx_id != null) return null;
+  if (t.ma === "thieu_giay") return "gb-giay";
+  if (t.ma === "thieu_kho_in") return "gb-kho";
+  return null;
 }
 
 /** Chỉ phần vật tư của bước làm chung, số cần cộng lại theo đúng phần đó. */

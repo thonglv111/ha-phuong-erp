@@ -71,13 +71,25 @@ export interface BaiThieu {
   step_key: string | null;
 }
 
+export interface BuocDoan {
+  cong_doan_id: number;
+  ten: string;
+  /** step_key của bước này ở từng lệnh con. */
+  buoc: string[];
+  /** Bước đổi từ tờ sang con (bế). */
+  ra_con: boolean;
+}
+
 export interface BaiTrongLenh extends Omit<BaiGhep2Detail, "thieu"> {
   thieu: BaiThieu[];
   updated_at: string;
   giu_cho_bat: boolean;
+  /** null = máy tự làm chung tới hết bước đầu tiên ra con. */
   tach_sau_cong_doan_id: number | null;
-  /** Nguồn ô "Tách sau bước": In rồi các bước sau In còn khớp ở mọi lệnh. */
-  doan_chung: { cong_doan_id: number; ten: string }[];
+  /** Công đoạn mà luật tự động làm chung tới. */
+  tach_tu_dong: number | null;
+  /** Nguồn cột "Làm chung": In rồi các bước sau In còn khớp ở mọi lệnh. */
+  doan_chung: BuocDoan[];
   loi_in: string | null;
   thieu_chu: string[];
 }
@@ -115,6 +127,9 @@ export const lsxGhepApi = {
   rut: (t: string, baiId: number, lsxId: number) =>
     authed<{ da_tan: boolean; ma_bai: string }>(`/api/lsx/bai-ghep/${baiId}/lenh/${lsxId}`, t, { method: "DELETE" }),
   bai: (t: string, id: number) => authed<BaiTrongLenh>(`/api/lsx/bai-ghep/${id}`, t),
+  /** Số của bài theo các ô đang gõ, máy chủ tính rồi bỏ, không ghi gì. */
+  tinhThu: (t: string, id: number, body: Record<string, unknown>) =>
+    authed<{ bai: BaiTrongLenh; so_do: BaiGhepSoDo }>(`/api/lsx/bai-ghep/${id}/tinh-thu`, t, gui(body)),
   soDo: (t: string, id: number) => authed<BaiGhepSoDo>(`/api/lsx/bai-ghep/${id}/so-do`, t),
   vatTu: (t: string, id: number) => authed<BaiGhep2VatTuHieuLuc>(`/api/lsx/bai-ghep/${id}/vat-tu-hieu-luc`, t),
   nhatKy: (t: string, id: number) => authed<{ items: BaiGhep2Activity[] }>(`/api/lsx/bai-ghep/${id}/activity`, t),

@@ -1,12 +1,12 @@
-// Trang chi tiết BÀI GHÉP trong Lệnh sản xuất: cùng khung và sáu tab của trang lệnh (LsxDetailView), phần
-// riêng của bài nằm ở các tệp cùng thư mục. Một nút lưu gửi cả trang: bài, bước làm chung, bước riêng của
-// từng lệnh con. Mọi con số do máy chủ tính, màn không tự tính lại.
+// Trang chi tiết BÀI GHÉP trong Lệnh sản xuất: quy cách từng lệnh, công đoạn và tờ in chung nằm một tab.
+// Một nút lưu gửi cả trang: bài, bước làm chung, bước riêng của từng lệnh con. Mọi con số do máy chủ
+// tính; trong lúc đang gõ thì hỏi máy chủ tính thử (không ghi gì).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError, api, type BaiGhep2VatTuHieuLuc, type BaiGhepSoDo, type KhuonChonDuoc, type LsxDetail,
   type LsxTrangThai,
 } from "../../../api/client";
-import { lsxGhepApi, type BaiThieu, type BaiTrongLenh } from "../../../api/lsxGhep";
+import { lsxGhepApi, type BaiTrongLenh } from "../../../api/lsxGhep";
 import { useCan } from "../../../auth/permissions";
 import { useAuth } from "../../../auth/useAuth";
 import { BaiGhepDagCanvas, mauNhanh } from "../../../components/BaiGhepDagCanvas";
@@ -15,30 +15,32 @@ import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { EmptyState } from "../../../components/EmptyState";
 import { Icon } from "../../../components/Icons";
 import { keVatTuBaiGhep } from "../../baiGhep2VatTu";
-import { BangLoi, TrangThaiPill, classHan, ngay, num } from "../../keHoachSxShared";
+import { BangLoi, TrangThaiPill } from "../../keHoachSxShared";
 import { LsxVatTuPanel } from "../../LsxVatTuPanel";
 import { bangKeVatTu } from "../../lsxVatTu";
 import { nhanPhanThieu, themKhuonVaoLenh } from "../../lsxBuoc";
 import { useNapTenDonVi } from "../../tenDonVi";
 import { useDanhMucBuoc } from "../danhMucBuoc";
-import { bodyLuuBai, dichCuaThieu, khoaCuaBai, nhapTuBai, vatTuPhanBai, type NhapBai } from "./bai";
-import { BangBuocChung } from "./BangBuocChung";
-import { KhoiBuocLenh, type NhapLenh } from "./KhoiBuocLenh";
+import {
+  bodyLuuBai, chuKyGop, goiYCon, khoaCuaBai, nhapTuBai, oCuaThieu, tachKhiTick, vatTuPhanBai, type NhapBai,
+} from "./bai";
+import { BangCongDoan } from "./BangCongDoan";
+import type { NhapLenh } from "./KhoiBuocLenh";
 import { bodyBuoc, nhapTuBuoc, type NhapBuoc } from "./nhapBuoc";
-import { TabChung } from "./TabChung";
-import { TabQuyCach } from "./TabQuyCach";
+import { QuyCachBang } from "./QuyCachBang";
+import { ToInChung, useCoTam } from "./ToInChung";
 import { DauLenh, NhatKyBai, TepCuaLenh } from "./TabTepNhatKy";
 import { useThayDoiMoi } from "./useThayDoiMoi";
 import "../../bai-ghep.css";
+import "./bai-in.css";
 
 const TABS = [
-  ["chung", "Thông tin chung"], ["quycach", "Quy cách"], ["routing", "Công đoạn"],
-  ["vattu", "Vật tư"], ["dinhkem", "Tệp đính kèm"], ["nhatky", "Nhật ký"],
+  ["bai", "Bài in"], ["vattu", "Vật tư"], ["dinhkem", "Tệp đính kèm"], ["nhatky", "Nhật ký"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
-const O_CHUNG = ["so_con", "tach_sau_cong_doan_id", "ghi_chu"];
-const O_QUY_CACH = ["giay_id", "kho_in_dai", "kho_in_rong", "bu_hao"];
+/** Chờ người gõ ngưng tay rồi mới hỏi máy chủ tính thử. */
+const CHO_TINH = 250;
 
 interface DuLieu {
   d: BaiTrongLenh;
@@ -46,6 +48,8 @@ interface DuLieu {
   vt: BaiGhep2VatTuHieuLuc | null;
   lenhs: LsxDetail[];
 }
+
+const KHONG_LENH: LsxDetail[] = [];
 
 type Hoi = { kieu: "roi"; lam: () => void } | { kieu: "tan"; lsxId: number; ma: string };
 
@@ -84,7 +88,7 @@ export function BaiDetailView({
 
   const [dl, setDl] = useState<DuLieu | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("chung");
+  const [tab, setTab] = useState<Tab>("bai");
   const [daMoTep, setDaMoTep] = useState(false);
   const [n, setN] = useState<NhapBai | null>(null);
   const [nBuoc, setNBuoc] = useState<Record<string, NhapBuoc>>({});
@@ -99,6 +103,10 @@ export function BaiDetailView({
   /** id lệnh đang rút. */
   const [dangRut, setDangRut] = useState<number | null>(null);
   const [dangDoi, setDangDoi] = useState(false);
+  /** Kết quả tính thử gần nhất; `lanVe` để bỏ kết quả của bản đã nạp lại. */
+  const [thu, setThu] = useState<{ d: BaiTrongLenh; sd: BaiGhepSoDo; lanVe: number } | null>(null);
+  const [dangTinh, setDangTinh] = useState(false);
+  const [loiTinh, setLoiTinh] = useState<string | null>(null);
 
   const { coMoi, danhDauXem, tuLam } = useThayDoiMoi(eventTick);
 
@@ -180,21 +188,56 @@ export function BaiDetailView({
   useEffect(() => {
     if (!tieuDiem) return;
     const el = document.getElementById(tieuDiem.id);
-    const o = el?.matches("input, button") ? el : el?.querySelector<HTMLElement>("input, button");
-    el?.scrollIntoView({ block: "center" });
+    const o = el?.matches("input, button, [tabindex]") ? el : el?.querySelector<HTMLElement>("input, button");
+    el?.scrollIntoView?.({ block: "center" });
     o?.focus();
   }, [tieuDiem]);
 
+  // Tính thử: chỉ nhận kết quả của lần gõ cuối.
+  const tinhDuoc = !!dl && canUpdate && !khoaCuaBai(dl.d) && dl.d.trang_thai === "nhap";
+  const thanThu = tinhDuoc && n ? JSON.stringify(bodyLuuBai(dl.d, n) ?? {}) : null;
+  const luotThu = useRef(0);
+  const daTinh = useRef(-1);
+  useEffect(() => {
+    const luot = ++luotThu.current;
+    setLoiTinh(null);
+    if (!token || thanThu == null) {
+      setDangTinh(false);
+      return;
+    }
+    setDangTinh(true);
+    const cho = setTimeout(() => {
+      lsxGhepApi.tinhThu(token, baiId, JSON.parse(thanThu) as Record<string, unknown>).then((r) => {
+        if (luot !== luotThu.current) return;
+        r.so_do.gop.sort((a, b) => a.thu_tu - b.thu_tu);
+        daTinh.current = lanVe;
+        setThu({ d: r.bai, sd: r.so_do, lanVe });
+        setDangTinh(false);
+      }).catch((e: unknown) => {
+        if (luot !== luotThu.current) return;
+        setLoiTinh(cau(e));
+        setDangTinh(false);
+      });
+    }, daTinh.current === lanVe ? CHO_TINH : 0);
+    return () => clearTimeout(cho);
+  }, [token, baiId, thanThu, lanVe, dl]);
+  const banThu = tinhDuoc && thu && thu.lanVe === lanVe ? thu : null;
+
+  const coTam = useCoTam(dl?.lenhs ?? KHONG_LENH, token, n?.kho_in_dai ?? 0, n?.kho_in_rong ?? 0);
+
   const thayDoi = useMemo(() => {
     if (!dl || !n) return null;
-    const bai = bodyLuuBai(dl.d, n);
+    let bai = bodyLuuBai(dl.d, n);
+    // Bài nháp cũ: mở ra đã khác luật đang chạy thì cho lưu, bản ghi chỉ đổi khi người dùng bấm.
+    if (!bai && banThu && chuKyGop(banThu.sd.gop) !== chuKyGop(dl.sd.gop)) bai = {};
+    const con = new Set((banThu?.sd ?? dl.sd).gop.map((g) => g.step_key));
     const buoc = dl.sd.gop.flatMap((g) => {
-      const body = bodyBuoc(g, nBuoc[g.step_key]);
+      const body = con.has(g.step_key) ? bodyBuoc(g, nBuoc[g.step_key]) : null;
       return body ? [{ g, body }] : [];
     });
     const lenh = dl.lenhs.filter((l) => nLenh[l.id]);
     return bai || buoc.length || lenh.length ? { bai, buoc, lenh } : null;
-  }, [dl, n, nBuoc, nLenh]);
+  }, [dl, n, nBuoc, nLenh, banThu]);
 
   if (!token || (!dl && !loi)) {
     return (
@@ -219,13 +262,17 @@ export function BaiDetailView({
   }
 
   const { d, sd, vt, lenhs } = dl;
+  /** Bản đang hiện: theo các ô đang gõ nếu đã tính thử. */
+  const xem = banThu ?? dl;
   const khoa = khoaCuaBai(d);
   const sanSang = d.trang_thai === "san_sang";
   const suaDuoc = canUpdate && !khoa && !sanSang;
   const canSua = suaDuoc && !dangLuu && dangRut == null && !dangDoi;
   const chan = lenhs.find((l) => nLenh[l.id]?.congDoan?.chan);
   const mauLenh = (id: number) => mauNhanh(d.thanh_vien.findIndex((t) => t.lsx_id === id));
-  const roi = (lam: () => void) => (thayDoi ? setHoi({ kieu: "roi", lam }) : lam());
+  // Chỉ hỏi "bỏ thay đổi" khi người dùng đã tự sửa; khác do luật mới thì không.
+  const daSua = !!thayDoi && (!!bodyLuuBai(d, n) || thayDoi.buoc.length > 0 || thayDoi.lenh.length > 0);
+  const roi = (lam: () => void) => (daSua ? setHoi({ kieu: "roi", lam }) : lam());
   const moLenh = (id: number) => roi(() => onMoLenh(id));
 
   async function luu() {
@@ -317,90 +364,86 @@ export function BaiDetailView({
     }
   }
 
-  function toiThieu(t: BaiThieu) {
-    const dich = dichCuaThieu(t);
-    switch (dich.o) {
-      case "con":
-        setTab("chung");
-        setTieuDiem({ id: `gb-con-${dich.lsxId}` });
-        break;
-      case "giay":
-      case "kho":
-        setTab("quycach");
-        setTieuDiem({ id: `gb-${dich.o}` });
-        break;
-      case "buoc-chung":
-        setTab("routing");
-        setSoDo(false);
-        setMoChung(dich.stepKey);
-        break;
-      case "buoc-lenh": {
-        const b = lenhs.find((l) => l.id === dich.lsxId)?.cong_doans.find((c) => c.step_key === dich.stepKey);
-        setTab("routing");
-        setSoDo(false);
-        if (b) setMoRieng({ lsxId: dich.lsxId, id: b.id, lan: Date.now() });
-        break;
-      }
-      case "lenh":
-        moLenh(dich.lsxId);
-        break;
-      default:
-        setTab("chung");
-    }
+  /** Mở đúng tab rồi đưa con trỏ tới ô thiếu đứng trước nhất trên trang. */
+  function toiThieu() {
+    const dich = xem.d.thieu
+      .map((t) => { const id = oCuaThieu(t); return id ? document.getElementById(id) : null; })
+      .filter((x): x is HTMLElement => !!x)
+      .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    setTab("bai");
+    setSoDo(false);
+    if (dich[0]) setTieuDiem({ id: dich[0].id });
   }
 
-  const don = [...new Map(lenhs.map((l) => [l.order_id, l.order_no])).entries()];
-  const khach = [...new Set(d.thanh_vien.map((t) => t.customer_name).filter((x): x is string => !!x))];
-  const tongCon = d.thanh_vien.reduce((s, t) => s + t.so_con_tren_to, 0);
-  const rieng = (l: LsxDetail) => l.cong_doans.filter((c) => !l.bai_ghep?.buoc_bi_de?.[c.step_key]);
-  const soBuoc = sd.gop.length + lenhs.reduce((s, l) => s + rieng(l).length, 0);
-  const suaO = (ds: string[]) => !!thayDoi?.bai && ds.some((k) => k in thayDoi.bai!);
-  const chamTab: Partial<Record<Tab, boolean>> = {
-    chung: suaO(O_CHUNG),
-    quycach: suaO(O_QUY_CACH),
-    routing: !!thayDoi && thayDoi.buoc.length + thayDoi.lenh.length > 0,
-  };
-  const oSo = (nhan: string, so: number | null | undefined, dv: string, hero = false) => (
-    <div className={`khsx-kpi-tile${hero ? " khsx-kpi-tile--hero" : ""}`}>
-      <span className="khsx-kpi-tile__label">{nhan}</span>
-      <span className="khsx-kpi-tile__val">{!!so && <>{num(so)} <small>{dv}</small></>}</span>
-    </div>
+  const sua = (p: Partial<NhapBai>) => setN((cu) => cu && { ...cu, ...p });
+  // Ô nào cũng có số con và máy chủ đã tính tới số đó thì mới hiện số lượng.
+  const du = xem.d.thanh_vien.every((t) => Number(n.so_con[t.lsx_id] || 0) > 0 && t.so_con_tren_to > 0);
+  const goiY = goiYCon(
+    d.thanh_vien.flatMap((t) => (coTam[t.lsx_id]
+      ? [{ lsxId: t.lsx_id, can: t.so_luong_dat, ...coTam[t.lsx_id] }] : [])),
+    Math.min(n.kho_in_dai ?? 0, n.kho_in_rong ?? 0), Math.max(n.kho_in_dai ?? 0, n.kho_in_rong ?? 0),
   );
+  const goiYDu = goiY && d.thanh_vien.every((t) => goiY[t.lsx_id]) ? goiY : null;
+  const rieng = (l: LsxDetail) => l.cong_doans.filter((c) => !l.bai_ghep?.buoc_bi_de?.[c.step_key]);
+  const coCon = xem.d.thieu.length > 0;
+  // Mục thiếu không phải một ô trên trang thì phải đọc được nguyên câu.
+  const cauThieu = xem.d.thieu.filter((t) => !oCuaThieu(t));
+  const luuY = lenhs.filter((l) => l.luu_y_gui_xuong);
+  const sale = [...new Set(lenhs.map((l) => l.sale_name).filter((x): x is string => !!x))];
+  const nguoi = [...new Set(lenhs.map((l) => l.nguoi_phu_trach_ten).filter((x): x is string => !!x))];
+  const moDon = can("don_hang_ban", "read") && navigate
+    ? (orderId: number) => roi(() => navigate("don-hang-ban", { openOrderId: orderId })) : null;
 
   return (
-    <div className="khsx-detail">
-      <header className="khsx-detail__head">
-        <button type="button" className="khsx-back" onClick={() => roi(onBack)}>{muiTrai} Quay lại danh sách lệnh</button>
-        <div className="khsx-detail__titlebox">
-          <div className="khsx-detail__titlerow">
-            <div className="khsx-detail__mabox">
-              <h1 className="khsx-detail__ma">{d.ma}</h1>
-              <TrangThaiPill tt={d.trang_thai as LsxTrangThai} lg />
-              {lenhs.some((l) => l.is_rush) && <span className="lds-chip lds-chip--do lds-chip--vuong">Gấp</span>}
-            </div>
-            {d.ten && d.ten !== `Bài ghép ${d.ma}` && <p className="khsx-detail__name">{d.ten}</p>}
-          </div>
-          <div className="khsx-detail__headnut">
-            <button type="button" className={`khsx-lammoi${coMoi ? " is-moi" : ""}`} onClick={() => roi(() => void nap())}>
-              <Icon name="refresh" size={13} />
-              {coMoi ? "Có thay đổi mới, làm mới" : "Làm mới"}
+    <div className="khsx-detail bi">
+      <header className="bi-the">
+        <div className="bi-dau">
+          <button type="button" className="khsx-back" onClick={() => roi(onBack)}>{muiTrai} Quay lại</button>
+          <h1>{d.ma}</h1>
+          <TrangThaiPill tt={d.trang_thai as LsxTrangThai} lg />
+          {lenhs.some((l) => l.is_rush) && <span className="lds-chip lds-chip--do lds-chip--vuong">Gấp</span>}
+          {d.ten && d.ten !== `Bài ghép ${d.ma}` && <span className="bi-dau__ten">{d.ten}</span>}
+          <span className="bi-dau__cach" />
+          <button type="button" className={`khsx-lammoi${coMoi ? " is-moi" : ""}`} onClick={() => roi(() => void nap())}>
+            <Icon name="refresh" size={13} />
+            {coMoi ? "Có thay đổi mới, làm mới" : "Làm mới"}
+          </button>
+          {!khoa && !sanSang && (coCon ? (
+            <button type="button" className="bi-con" disabled={!suaDuoc} onClick={toiThieu}>
+              <Icon name="alert" size={14} /> Còn {xem.d.thieu.length} ô chưa điền
             </button>
-          </div>
+          ) : <span className="bi-con bi-con--du"><Icon name="check" size={14} /> Đã điền đủ</span>)}
+          {canUpdate && !khoa && (
+            <>
+              {daSua && <Button variant="ghost" disabled={dangLuu} onClick={() => nhanDl(dl)}>Hoàn tác</Button>}
+              {thayDoi && <Button variant="primary" loading={dangLuu} disabled={!!chan} onClick={() => void luu()}>Lưu thay đổi</Button>}
+              {sanSang && <Button variant="ghost" loading={dangDoi} onClick={() => void doiTrangThai("nhap")}>Mở lại để sửa</Button>}
+              {!sanSang && !thayDoi && (
+                <Button variant="accent" loading={dangDoi} disabled={coCon || dangTinh || dangRut != null} onClick={() => void doiTrangThai("san_sang")}>
+                  Sẵn sàng lập kế hoạch
+                </Button>
+              )}
+            </>
+          )}
         </div>
-        <div className="khsx-detail__chips">
-          {don.map(([id, so]) => so && (!can("don_hang_ban", "read") ? (
-            <span key={id} className="khsx-chip-tag"><Icon name="cart" size={13} /> Đơn {so}</span>
-          ) : (
+        <div className="bi-tabs" role="tablist" aria-label="Nội dung bài ghép">
+          {TABS.map(([k, chu]) => (
             <button
-              key={id}
+              key={k}
               type="button"
-              className="khsx-chip-btn"
-              onClick={() => roi(() => navigate?.("don-hang-ban", { openOrderId: id }))}
+              role="tab"
+              id={`gb-tab-${k}`}
+              aria-selected={tab === k}
+              aria-controls="gb-panel"
+              onClick={() => {
+                setTab(k);
+                if (k === "dinhkem") setDaMoTep(true);
+              }}
             >
-              <Icon name="cart" size={13} /> Đơn {so}
+              {chu}
+              {k === "bai" && daSua && <span className="khsx-tabs__dot" aria-label="có thay đổi chưa lưu" />}
             </button>
-          )))}
-          {khach.map((k) => <span key={k} className="khsx-chip-tag"><Icon name="users" size={13} /> {k}</span>)}
+          ))}
         </div>
       </header>
 
@@ -413,221 +456,178 @@ export function BaiDetailView({
           )}
         </div>
       )}
-
-      <div className="khsx-topbar">
-        {!khoa && (
-          <div className="khsx-topbar__header">
-            <div className="khsx-topbar__status">
-              {!sanSang && (d.thieu.length > 0 ? (
-                <span className="khsx-topbar__tag khsx-topbar__tag--warn"><Icon name="alert" size={14} /> Còn thiếu {d.thieu.length} mục</span>
-              ) : (
-                <span className="khsx-topbar__tag khsx-topbar__tag--ok"><Icon name="check" size={14} /> Đủ dữ liệu</span>
-              ))}
-            </div>
-            {canUpdate && (
-              <div className="khsx-topbar__action">
-                {thayDoi && (
-                  <>
-                    <Button variant="ghost" disabled={dangLuu} onClick={() => nhanDl(dl)}>Hoàn tác</Button>
-                    <Button variant="primary" loading={dangLuu} disabled={!!chan} onClick={() => void luu()}>Lưu thay đổi</Button>
-                  </>
-                )}
-                {sanSang && <Button variant="ghost" loading={dangDoi} onClick={() => void doiTrangThai("nhap")}>Mở lại để sửa</Button>}
-                {!sanSang && !thayDoi && (
-                  <Button variant="accent" loading={dangDoi} disabled={d.thieu.length > 0 || dangRut != null} onClick={() => void doiTrangThai("san_sang")}>
-                    Sẵn sàng lập kế hoạch
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-        {chan && <p className="gb-chan">{chan.ma}: {nLenh[chan.id]?.congDoan?.chan}</p>}
-        {!khoa && !sanSang && d.thieu.length > 0 && (
-          <ul className="khsx-thieu gb-dsthieu">
-            {d.thieu.map((t, i) => (
-              <li key={i} className="khsx-thieu__dong">
-                {suaDuoc
-                  ? <button type="button" className="khsx-thieu__buoc gb-thieu" onClick={() => toiThieu(t)}>{t.chu} →</button>
-                  : <span>{t.chu}</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="khsx-topbar__metrics-grid">
-          {oSo("Số lệnh", d.thanh_vien.length, "lệnh")}
-          {oSo("Vào máy", d.so_to.tong_to, "tờ in", true)}
-          {oSo("Giấy nguyên", d.so_to.to_nguyen_can, "tờ")}
-          {oSo("Con trên tờ in", tongCon, "con")}
-          {oSo("Công đoạn", soBuoc, "bước")}
-          {oSo("Vật tư", vt?.items.length, "món")}
-          <div className="khsx-kpi-tile">
-            <span className="khsx-kpi-tile__label">Hạn giao</span>
-            <span className={`khsx-kpi-tile__val ${classHan(d.han_giao_khach)}`}>{d.han_giao_khach && ngay(d.han_giao_khach)}</span>
-          </div>
-        </div>
-      </div>
-
+      {!khoa && !sanSang && cauThieu.length > 0 && (
+        <ul className="bi-thieu-cau">
+          {cauThieu.map((t, i) => (
+            <li key={i}>
+              {t.lsx_id != null
+                ? <button type="button" className="bi-thieu" onClick={() => moLenh(t.lsx_id!)}>{t.chu}</button>
+                : t.chu}
+            </li>
+          ))}
+        </ul>
+      )}
+      {chan && <p className="gb-chan">{chan.ma}: {nLenh[chan.id]?.congDoan?.chan}</p>}
+      {loiTinh && <p className="bi-loi" role="alert">{loiTinh}</p>}
       {loi && <BangLoi text={loi} onRetry={() => roi(() => void nap())} />}
 
-      <div className="khsx-detail__grid">
-        <div className="khsx-detail__main">
-          <div className="khsx-tabs" role="tablist" aria-label="Nội dung bài ghép">
-            {TABS.map(([k, chu]) => (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                id={`gb-tab-${k}`}
-                aria-selected={tab === k}
-                aria-controls="gb-panel"
-                className={`khsx-tabs__btn ${tab === k ? "is-active" : ""}`}
-                onClick={() => {
-                  setTab(k);
-                  if (k === "dinhkem") setDaMoTep(true);
-                }}
-              >
-                {chu}
-                {chamTab[k] && <span className="khsx-tabs__dot" aria-label="có thay đổi chưa lưu" />}
-              </button>
-            ))}
+      <section role="tabpanel" id="gb-panel" aria-labelledby={`gb-tab-${tab}`} tabIndex={0}>
+        {/* Luôn dựng sẵn, chỉ ẩn: đổi tab không làm mất bước đang sửa dở. */}
+        <div className="bi-trang" hidden={tab !== "bai"}>
+          {luuY.map((l) => (
+            <div key={l.id} className="khsx-spec__note">
+              <Icon name="bell" size={16} />
+              <div>
+                <span className="khsx-spec__note-title">Lưu ý sản xuất của {l.ma}</span>
+                <span className="khsx-spec__note-content">{l.luu_y_gui_xuong}</span>
+              </div>
+            </div>
+          ))}
+
+          <div className="bi-the">
+            <div className="bi-tieu">
+              <h2>Quy cách từng lệnh</h2>
+              <span className="bi-dau__cach" />
+              {canSua && goiYDu && (
+                <Button variant="ghost" onClick={() => sua({
+                  so_con: Object.fromEntries(d.thanh_vien.map((t) => [t.lsx_id, String(goiYDu[t.lsx_id])])),
+                })}>
+                  Điền số con gợi ý
+                </Button>
+              )}
+            </div>
+            <QuyCachBang
+              key={lanVe}
+              d={xem.d}
+              lenhs={lenhs}
+              n={n}
+              danhMuc={danhMuc}
+              canSua={canSua}
+              coRut={suaDuoc}
+              dangRut={dangRut}
+              du={du}
+              goiY={goiYDu}
+              onSua={sua}
+              onMoLenh={moLenh}
+              onRut={(id, ma) => (d.thanh_vien.length <= 2
+                ? setHoi({ kieu: "tan", lsxId: id, ma })
+                : roi(() => void rut(id, ma)))}
+              onMoDon={moDon}
+            />
           </div>
 
-          <section className="khsx-panel" role="tabpanel" id="gb-panel" aria-labelledby={`gb-tab-${tab}`} tabIndex={0}>
-            {tab === "chung" && (
-              <TabChung
-                d={d}
-                lenhs={lenhs}
-                n={n}
-                canSua={canSua}
-                coRut={suaDuoc}
-                dangRut={dangRut}
-                onSua={(p) => setN((cu) => cu && { ...cu, ...p })}
-                onMoLenh={moLenh}
-                onRut={(id, ma) => (d.thanh_vien.length <= 2
-                  ? setHoi({ kieu: "tan", lsxId: id, ma })
-                  : roi(() => void rut(id, ma)))}
-              />
-            )}
-
-            {tab === "quycach" && (
-              <TabQuyCach
-                key={lanVe}
-                d={d}
-                lenhs={lenhs}
-                n={n}
-                token={token}
-                danhMuc={danhMuc}
-                canSua={canSua}
-                onSua={(p) => setN((cu) => cu && { ...cu, ...p })}
-              />
-            )}
-
-            {/* Luôn dựng sẵn, chỉ ẩn: đổi tab hay xem sơ đồ không làm mất bước đang sửa dở. */}
-            <div hidden={tab !== "routing"}>
-              <div className="khsx-spec__card">
-                <div className="khsx-spec__card-head khsx-spec__card-head--flex">
-                  <h4 className="khsx-spec__title">Công đoạn sản xuất</h4>
-                  <div className="dag-view-switch">
-                    {([[true, "workflow", "Sơ đồ"], [false, "table", "Bảng danh sách"]] as const).map(([v, icon, chu]) => (
-                      <button
-                        key={chu}
-                        type="button"
-                        aria-pressed={soDo === v}
-                        className={`dag-view-switch__btn ${soDo === v ? "dag-view-switch__btn--active" : ""}`}
-                        onClick={() => setSoDo(v)}
-                      >
-                        <Icon name={icon} size={14} /> {chu}
-                      </button>
-                    ))}
-                  </div>
+          <div className="bi-doi">
+            <div className="bi-the bi-cot">
+              <div className="bi-tieu">
+                <h2>Công đoạn</h2>
+                <span className="bi-dau__cach" />
+                <div className="dag-view-switch">
+                  {([[false, "table", "Bảng"], [true, "workflow", "Sơ đồ"]] as const).map(([v, icon, chu]) => (
+                    <button
+                      key={chu}
+                      type="button"
+                      aria-pressed={soDo === v}
+                      className={`dag-view-switch__btn ${soDo === v ? "dag-view-switch__btn--active" : ""}`}
+                      onClick={() => setSoDo(v)}
+                    >
+                      <Icon name={icon} size={14} /> {chu}
+                    </button>
+                  ))}
                 </div>
-                <div className="khsx-spec__card-body">
-                  {soDo && tab === "routing" && (
-                    <BaiGhepDagCanvas
-                      sd={sd}
-                      chon={null}
-                      onChon={() => {}}
-                      onMoLenh={moLenh}
-                      onMoBuocChung={(k) => {
-                        setSoDo(false);
-                        setMoChung(k);
-                      }}
-                    />
-                  )}
-                  <div hidden={soDo}>
-                    <div className="khsx-vl__tieu-de khsx-rt__hd">Làm chung</div>
-                    {sd.gop.length === 0 ? (
-                      <EmptyState icon="workflow" inline title="Chưa có bước nào làm chung" sub={d.loi_in ?? undefined} />
-                    ) : (
-                      <BangBuocChung
-                        token={token}
-                        baiId={baiId}
-                        gop={sd.gop}
-                        nhap={nBuoc}
-                        danhMuc={danhMuc}
-                        canUpdate={canSua}
-                        mo={moChung}
-                        setMo={setMoChung}
-                        onSua={suaBuoc}
-                      />
-                    )}
-                    {lenhs.map((l) => (
-                      <div key={l.id} className="gb-rieng">
-                        <div className="khsx-vl__tieu-de khsx-rt__hd">
-                          <DauLenh lenh={l} mau={mauLenh(l.id)} onMo={moLenh} />
-                        </div>
-                        <KhoiBuocLenh
-                          key={lanVe}
-                          lenh={l}
-                          token={token}
-                          danhMuc={danhMuc}
-                          canUpdate={canSua}
-                          mo={moRieng?.lsxId === l.id ? moRieng : null}
-                          onDaMo={() => setMoRieng(null)}
-                          onNhap={nhapLenh}
-                          onKhuonMoi={khuonMoi}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
+              </div>
+              {!d.so_to.so_to_tot && xem.d.loi_in && <p className="bi-loi bi-trong">{xem.d.loi_in}</p>}
+              {soDo && tab === "bai" && (
+                <BaiGhepDagCanvas
+                  sd={xem.sd}
+                  chon={null}
+                  onChon={() => {}}
+                  onMoLenh={moLenh}
+                  onMoBuocChung={(k) => {
+                    setSoDo(false);
+                    setMoChung(k);
+                  }}
+                />
+              )}
+              <div hidden={soDo}>
+                <BangCongDoan
+                  token={token}
+                  baiId={baiId}
+                  d={xem.d}
+                  sd={xem.sd}
+                  daLuu={new Set(sd.gop.map((g) => g.step_key))}
+                  lenhs={lenhs}
+                  danhMuc={danhMuc}
+                  canSua={canSua}
+                  du={du}
+                  mocDangTinh={canSua && dangTinh ? n.tach_sau_cong_doan_id ?? xem.d.tach_tu_dong : null}
+                  nBuoc={nBuoc}
+                  suaBuoc={suaBuoc}
+                  moChung={moChung}
+                  setMoChung={setMoChung}
+                  moRieng={moRieng}
+                  onDaMoRieng={() => setMoRieng(null)}
+                  onNhap={nhapLenh}
+                  onKhuonMoi={khuonMoi}
+                  lanVe={lanVe}
+                  onTach={(viTri, tick) => sua({
+                    tach_sau_cong_doan_id: tachKhiTick(
+                      xem.d.doan_chung, viTri, tick, xem.d.tach_tu_dong, d.tach_sau_cong_doan_id),
+                  })}
+                />
               </div>
             </div>
 
-            {tab === "vattu" && (
-              <>
-                <div className="khsx-spec__card">
-                  <div className="khsx-spec__card-head"><h4 className="khsx-spec__title">Vật tư của bước làm chung</h4></div>
-                  <div className="khsx-spec__card-body">
-                    {vt ? <LsxVatTuPanel ke={keVatTuBaiGhep(sd, vatTuPhanBai(vt))} />
-                      : <EmptyState icon="box" inline title="Chưa tải được vật tư của bài" />}
-                  </div>
-                </div>
-                {lenhs.map((l) => (
-                  <div key={l.id} className="khsx-spec__card">
-                    <div className="khsx-spec__card-head"><DauLenh lenh={l} mau={mauLenh(l.id)} onMo={moLenh} /></div>
-                    <div className="khsx-spec__card-body">
-                      <LsxVatTuPanel ke={bangKeVatTu({ congDoans: rieng(l) })} />
-                    </div>
-                  </div>
-                ))}
-              </>
-            )}
+            <div className="bi-the">
+              <div className="bi-tieu"><h2>Tờ in chung</h2></div>
+              <ToInChung d={xem.d} n={n} coTam={coTam} du={du} canSua={canSua} onSua={sua} />
+            </div>
+          </div>
 
-            {/* Giữ nguyên khi đổi tab để hàng chờ tải tệp chạy tiếp. */}
-            {daMoTep && (
-              <div hidden={tab !== "dinhkem"}>
-                {lenhs.map((l) => (
-                  <TepCuaLenh key={l.id} lenh={l} token={token} canEdit={canUpdate} tick={dinhKemDem?.[l.id] ?? 0} onMo={moLenh} />
-                ))}
-              </div>
+          <div className="bi-the bi-duoi">
+            <label className="khsx-field khsx-field--wide">
+              <span className="khsx-field__label">Ghi chú kế hoạch</span>
+              <textarea rows={3} value={n.ghi_chu} readOnly={!canSua} onChange={(e) => sua({ ghi_chu: e.target.value })} />
+            </label>
+            {(sale.length > 0 || nguoi.length > 0) && (
+              <dl className="gb-nguoi">
+                {sale.length > 0 && <div><dt>Kinh doanh phụ trách</dt>{sale.map((x) => <dd key={x}>{x}</dd>)}</div>}
+                {nguoi.length > 0 && <div><dt>Người phụ trách bài</dt>{nguoi.map((x) => <dd key={x}>{x}</dd>)}</div>}
+              </dl>
             )}
-
-            {tab === "nhatky" && <NhatKyBai baiId={baiId} ma={d.ma} lenhs={lenhs} token={token} onMo={moLenh} />}
-          </section>
+          </div>
         </div>
-      </div>
+
+        {tab === "vattu" && (
+          <>
+            <div className="khsx-spec__card">
+              <div className="khsx-spec__card-head"><h4 className="khsx-spec__title">Vật tư của bước làm chung</h4></div>
+              <div className="khsx-spec__card-body">
+                {vt ? <LsxVatTuPanel ke={keVatTuBaiGhep(sd, vatTuPhanBai(vt))} />
+                  : <EmptyState icon="box" inline title="Chưa tải được vật tư của bài" />}
+              </div>
+            </div>
+            {lenhs.map((l) => (
+              <div key={l.id} className="khsx-spec__card">
+                <div className="khsx-spec__card-head"><DauLenh lenh={l} mau={mauLenh(l.id)} onMo={moLenh} /></div>
+                <div className="khsx-spec__card-body">
+                  <LsxVatTuPanel ke={bangKeVatTu({ congDoans: rieng(l) })} />
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+
+        {/* Giữ nguyên khi đổi tab để hàng chờ tải tệp chạy tiếp. */}
+        {daMoTep && (
+          <div hidden={tab !== "dinhkem"}>
+            {lenhs.map((l) => (
+              <TepCuaLenh key={l.id} lenh={l} token={token} canEdit={canUpdate} tick={dinhKemDem?.[l.id] ?? 0} onMo={moLenh} />
+            ))}
+          </div>
+        )}
+
+        {tab === "nhatky" && <NhatKyBai baiId={baiId} ma={d.ma} lenhs={lenhs} token={token} onMo={moLenh} />}
+      </section>
 
       <ConfirmDialog
         open={hoi?.kieu === "roi"}

@@ -83,10 +83,10 @@ def _sua_routing(client, h, lsx_id, sua):
 
 def test_luat_1_2_cong_doan_truoc_in_chi_mot_lenh_co_thi_de_rieng(client):
     ids, h, (a, b), bai = _bai(client, BUOC_HOP, ("GB-IN", "GB-CAN", "GB-BE", "GB-DAN"))
-    assert _chung(bai["id"]) == [("In offset", [a, b])]
+    assert _chung(bai["id"]) == [("In offset", [a, b]), ("Cán màng", [a, b]), ("Bế", [a, b])]
 
     ids2, h2, lsx2, bai2 = _bai_them(client, ids, h, BUOC_HOP, BUOC_HOP)
-    assert _ten_chung(bai2["id"]) == ["Ghi kẽm", "In offset"]
+    assert _ten_chung(bai2["id"]) == ["Ghi kẽm", "In offset", "Cán màng", "Bế"]
 
 
 def _bai_them(client, ids, h, *buoc_moi_lenh):
@@ -106,7 +106,7 @@ def test_luat_2_buoc_gop_vao_sinh_vong_thi_de_rieng(client):
 def test_luat_3_in_hai_luot_deu_gop_va_o_tach_sau_ghi_luot_cuoi(client):
     buoc = ("GB-CTP", "GB-IN", "GB-IN", "GB-CAN", "GB-BE", "GB-DAN")
     ids, h, _lsx_ids, bai = _bai(client, buoc, buoc)
-    assert _ten_chung(bai["id"]) == ["Ghi kẽm", "In offset", "In offset"]
+    assert _ten_chung(bai["id"]) == ["Ghi kẽm", "In offset", "In offset", "Cán màng", "Bế"]
     assert [d["ten"] for d in bai["doan_chung"]] == ["In offset", "Cán màng", "Bế"]
 
 
@@ -131,6 +131,7 @@ def test_luat_5_lenh_ket_thuc_o_in_thi_in_van_gop(client):
 def test_luat_6_tach_sau_gop_toi_dung_buoc_da_chon_va_lui_ve_in(client):
     ids, h, (a, b), bai = _bai(client, BUOC_HOP, BUOC_HOP)
     assert bai["tach_sau_cong_doan_id"] is None
+    assert _ten_chung(bai["id"]) == ["Ghi kẽm", "In offset", "Cán màng", "Bế"], "tự động"
     sau = _luu(client, h, bai["id"], tach_sau_cong_doan_id=ids["GB-CAN"])
     assert sau["tach_sau_cong_doan_id"] == ids["GB-CAN"]
     assert _ten_chung(bai["id"]) == ["Ghi kẽm", "In offset", "Cán màng"]
@@ -138,13 +139,13 @@ def test_luat_6_tach_sau_gop_toi_dung_buoc_da_chon_va_lui_ve_in(client):
     r = client.put(f"{API}/{bai['id']}", headers=h, json={"tach_sau_cong_doan_id": ids["GB-DAN"]})
     assert r.status_code == 400, r.text
 
-    # Lệnh b bỏ Cán → Cán rơi khỏi đoạn chung → lùi về In, có nhật ký.
+    # Lệnh b bỏ Cán → bước đã chọn không còn hợp lệ → về tự động (lệch ngay sau In), có nhật ký.
     _sua_routing(client, h, b, lambda rows: [x for x in rows if x["cong_doan_id"] != ids["GB-CAN"]])
     assert _lay(client, h, bai["id"])["tach_sau_cong_doan_id"] is None
     assert _ten_chung(bai["id"]) == ["Ghi kẽm", "In offset"]
     db = SessionLocal()
     try:
-        assert any("lùi về In" in r.detail for r in db.scalars(
+        assert any("về tự động" in r.detail for r in db.scalars(
             select(AuditLog).where(AuditLog.target == f"bai_ghep:{bai['id']}")))
     finally:
         db.close()
@@ -188,7 +189,7 @@ def test_luat_9_get_khong_ghi(client):
 def test_bo_buoc_khoi_lenh_con_khong_bi_chan_va_bai_tu_gop_lai(client):
     ids, h, (a, b), bai = _bai(client, BUOC_HOP, BUOC_HOP)
     _sua_routing(client, h, b, lambda rows: [x for x in rows if x["cong_doan_id"] != ids["GB-CTP"]])
-    assert _ten_chung(bai["id"]) == ["In offset"]
+    assert _ten_chung(bai["id"]) == ["In offset", "Cán màng", "Bế"]
     db = SessionLocal()
     try:
         con_song = {k for k in db.scalars(select(LsxCongDoan.step_key))}
@@ -222,7 +223,7 @@ def test_bo_phan_dien_san_khi_cac_lenh_cung_bo_phan(client):
             select(BaiGhepCongDoan).where(BaiGhepCongDoan.bai_ghep_id == bai["id"]))}
     finally:
         db.close()
-    assert bo_phan == {"Ghi kẽm": None, "In offset": ids["phong"]}
+    assert bo_phan == {"Ghi kẽm": None, "In offset": ids["phong"], "Cán màng": None, "Bế": None}
 
 
 # --- Review Focus 3 + 6.3 + 6.4 ------------------------------------------------

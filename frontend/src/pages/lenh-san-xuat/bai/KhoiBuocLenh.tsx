@@ -1,11 +1,11 @@
-// Các bước RIÊNG của một lệnh con, sửa ngay trong trang bài bằng đúng bảng và ngăn bước của trang lệnh.
-// Không tự lưu: bản đang sửa đẩy lên trang bài, một nút lưu gửi tất cả.
-import { useCallback, useEffect, useRef, useState } from "react";
+// Bản công đoạn đang sửa của một lệnh con trong trang bài, dùng đúng hộp sửa và ngăn bước của trang lệnh.
+// Dòng của bảng do bảng Công đoạn của bài vẽ. Không tự lưu: bản đang sửa đẩy lên trang bài, một nút lưu gửi tất cả.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   api, type KhuonChonDuoc, type KhuonMoiInput, type LsxDetail, type LsxPhuThuocOption, type LsxXemTruocRoutingRow,
 } from "../../../api/client";
-import { LsxRoutingTable, type NhapCongDoan } from "../../LsxRoutingTable";
-import { donViChuoi } from "../../lsxBuoc";
+import { LsxRoutingTable, type HopBuocLenh, type NhapCongDoan } from "../../LsxRoutingTable";
+import { donViChuoi, type EditRow } from "../../lsxBuoc";
 import type { DanhMucBuoc } from "../danhMucBuoc";
 
 export interface NhapLenh {
@@ -13,7 +13,13 @@ export interface NhapLenh {
   soLuongDat: number | null;
 }
 
-export function KhoiBuocLenh({ lenh, token, danhMuc, canUpdate, mo, onDaMo, onNhap, onKhuonMoi }: {
+export function KhoiBuocLenh({
+  lenh, token, danhMuc, canUpdate, mo, onDaMo, onNhap, onKhuonMoi, deLen, onRows, onHop,
+}: {
+  /** Bước đang chạy chung theo bản đang hiện (có thể chưa lưu). */
+  deLen: NonNullable<LsxDetail["bai_ghep"]>["buoc_bi_de"];
+  onRows: (lsxId: number, rows: EditRow[]) => void;
+  onHop: (lsxId: number, hop: HopBuocLenh | null) => void;
   lenh: LsxDetail;
   token: string;
   danhMuc: DanhMucBuoc;
@@ -51,7 +57,15 @@ export function KhoiBuocLenh({ lenh, token, danhMuc, canUpdate, mo, onDaMo, onNh
     onNhap(id, congDoan || doiSl != null ? { congDoan, soLuongDat: doiSl } : null);
   }, [onNhap, id, congDoan, soLuongDat, lenh.so_luong_dat]);
 
-  const trongBai = useRef({ onNhap: setCongDoan });
+  const trongBai = useMemo(() => ({
+    onNhap: setCongDoan,
+    an: {
+      onRows: (rows: EditRow[]) => onRows(id, rows),
+      dieuKhien: (h: HopBuocLenh | null) => onHop(id, h),
+    },
+  }), [id, onRows, onHop]);
+  const baiGhep = useMemo(
+    () => lenh.bai_ghep && { ...lenh.bai_ghep, buoc_bi_de: deLen }, [lenh.bai_ghep, deLen]);
   const xemTruocBuoc = useCallback(
     (key: string, dang: Parameters<typeof api.lsx.xemTruocBuoc>[3]) => api.lsx.xemTruocBuoc(token, id, key, dang),
     [token, id]);
@@ -72,14 +86,14 @@ export function KhoiBuocLenh({ lenh, token, danhMuc, canUpdate, mo, onDaMo, onNh
   const qc = (lenh.quy_cach_json ?? {}) as Record<string, unknown>;
   return (
     <LsxRoutingTable
-      trongBai={trongBai.current}
+      trongBai={trongBai}
       giayId={Number(qc.giay_id) || null}
       songId={Number(qc.song_id) || null}
       congDoans={lenh.cong_doans}
       soLuongDat={soLuongDat ?? lenh.so_luong_dat}
       soKemLenh={Number(qc.so_kem) || 0}
       leadTime={lenh.lead_time}
-      baiGhep={lenh.bai_ghep}
+      baiGhep={baiGhep}
       {...danhMuc}
       khuonRefs={khuonRefs}
       tenSanPham={lenh.ten}
