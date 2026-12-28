@@ -79,15 +79,22 @@
 .bi-cd__ten { min-width: 170px; }
 .bi-cd .khsx-rt__ten { font-weight: 400; }
 .bi-cd .khsx-rt__chip { margin-left: 6px; }
-.bi small.bi-cd__bp, .bi .bi-cd__bp { display: block; width: fit-content; font-size: 12px; color: var(--ash-2); }
+.bi small.bi-cd__bp, .bi .bi-cd__bp { display: block; width: fit-content; margin-left: 2px; font-size: 12px; color: var(--ash-2); }
+.bi .bi-cd button.bi-cd__bp { margin-left: -4px; }
 .bi .bi-cd th.bi-cd__tick, .bi-cd__tick { width: 92px; text-align: center; }
 .bi-cd input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--rust); cursor: pointer; margin: 0; vertical-align: middle; }
 .bi-cd input[type="checkbox"]:disabled { cursor: default; opacity: .55; }
 .bi .bi-cd .bi-cd__o { border-left: 1px solid var(--rule-soft); min-width: 150px; padding-left: 12px; }
-.bi .bi-cd td.is-chung { background: var(--rule-hair); }
+.bi .bi-cd td.is-chung { background: var(--rule-hair); border-bottom-color: var(--rule-soft); }
 .bi-cd__khong { color: #94a3b8; }
 .bi-hang { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.bi-hang__nut { display: inline-flex; gap: 2px; margin-left: auto; }
+.bi-hang .khsx-rt__vt { margin-left: -4px; }
+/* Ô bước riêng: chữ bên trái, nút luôn giữa mép phải; nút ghi chú còn trống chỉ nổi lên khi rê chuột. */
+.bi-o-rieng { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.bi-o-rieng > .bi-hang { min-width: 0; }
+.bi-hang__nut { position: relative; display: inline-flex; gap: 2px; flex: none; }
+.bi-cd tr:hover .khsx-rt__ghi { opacity: 1; }
+@media (hover: hover) { .bi-hang__nut .khsx-rt__ghi:not(.is-co) { position: absolute; right: calc(100% + 2px); background: #fff; } }
 @media (min-width: 721px) { .bi .bi-hang__nut .khsx-rt__btn { width: 26px; height: 26px; min-height: 0; } }
 .bi .bi-hang .bi-nho { width: auto; min-width: 0; min-height: 28px; padding: 2px 6px; margin-left: -6px; }
 .bi .bi-thieu { border: 1px solid #fcd34d; background: #fffbeb; color: #92400e; border-radius: 7px; padding: 3px 9px; min-height: 0;
@@ -109,6 +116,7 @@
 .bi-so__vao dd { font-size: 19px; font-weight: 500; }
 .bi-duoi { padding: 16px 18px; }
 .bi-duoi .gb-nguoi { margin-top: 12px; }
+.bi-duoi .khsx-field__label { font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; }
 @media (max-width: 1180px) { .bi-doi { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 721px) {
   .bi .bi-cd__stt, .bi .bi-cd__ten { position: sticky; left: 0; z-index: 1; }

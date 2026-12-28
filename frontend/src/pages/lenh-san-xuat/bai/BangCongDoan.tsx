@@ -149,35 +149,37 @@ export function BangCongDoan({
     const coSo = du && node?.so_luong_vao != null && node.so_luong_ra != null && node.so_luong_vao > 0;
     const thieuBp = r.loai_buoc !== "thue_ngoai" && !r.department_id;
     return (
-      <span className="bi-hang">
-        <button type="button" id={`gb-buoc-${r.key}`} className="khsx-rt__o bi-nho"
-          aria-label={`Mở bước ${ten}`} onClick={() => h()?.moNgan(r.key)}>
-          {coSo ? soLuong(node.so_luong_vao!, node.so_luong_ra!, node.don_vi_vao, node.don_vi_ra)
-            : <span className="khsx-muted">Chi tiết</span>}
-        </button>
-        {r.loai_buoc === "thue_ngoai" && <span className="khsx-rt__chip khsx-rt__chip--ngoai">Gia công ngoài</span>}
-        {thieuBp ? (canSua ? (
-          <button type="button" id={`gb-bp-${r.key}`} className="bi-thieu"
-            onClick={(e) => h()?.moO(r.key, "to", e.currentTarget)}>
-            Chọn bộ phận
+      <span className="bi-o-rieng">
+        <span className="bi-hang">
+          <button type="button" id={`gb-buoc-${r.key}`} className="khsx-rt__o bi-nho"
+            aria-label={`Mở bước ${ten}`} onClick={() => h()?.moNgan(r.key)}>
+            {coSo ? soLuong(node.so_luong_vao!, node.so_luong_ra!, node.don_vi_vao, node.don_vi_ra)
+              : <span className="khsx-muted">Chi tiết</span>}
           </button>
-        ) : <span className="khsx-muted">chưa có bộ phận</span>) : hienBp && r.loai_buoc !== "thue_ngoai" && (canSua ? (
-          <button type="button" className="khsx-rt__o bi-nho khsx-muted" aria-label={`Đổi bộ phận làm của ${ten}`}
-            onClick={(e) => h()?.moO(r.key, "to", e.currentTarget)}>
-            {boPhanLenh(r)}
-          </button>
-        ) : <span className="khsx-muted">{boPhanLenh(r)}</span>)}
-        {r.requires_tooling && (canSua ? (
-          <span id={`gb-kh-${r.key}`}>
-            <NutKhuon ds={r.khuons} buoc={ten} onMo={(e) => h()?.moO(r.key, "khuon", e.currentTarget)} />
-          </span>
-        ) : <ChipKhuon can_khuon khuon={chipKhuonTuDs(r.khuons)} />)}
-        {r.vat_tus.length > 0 && (
-          <button type="button" className="khsx-rt__vt" title={r.vat_tus.map((v) => v.vat_tu_ten).join("\n")}
-            onClick={() => h()?.moNgan(r.key, "vat_tu")}>
-            {r.vat_tus.length} vật tư
-          </button>
-        )}
+          {r.loai_buoc === "thue_ngoai" && <span className="khsx-rt__chip khsx-rt__chip--ngoai">Gia công ngoài</span>}
+          {thieuBp ? (canSua ? (
+            <button type="button" id={`gb-bp-${r.key}`} className="bi-thieu"
+              onClick={(e) => h()?.moO(r.key, "to", e.currentTarget)}>
+              Chọn bộ phận
+            </button>
+          ) : <span className="khsx-muted">chưa có bộ phận</span>) : hienBp && r.loai_buoc !== "thue_ngoai" && (canSua ? (
+            <button type="button" className="khsx-rt__o bi-nho khsx-muted" aria-label={`Đổi bộ phận làm của ${ten}`}
+              onClick={(e) => h()?.moO(r.key, "to", e.currentTarget)}>
+              {boPhanLenh(r)}
+            </button>
+          ) : <span className="khsx-muted">{boPhanLenh(r)}</span>)}
+          {r.requires_tooling && (canSua ? (
+            <span id={`gb-kh-${r.key}`}>
+              <NutKhuon ds={r.khuons} buoc={ten} onMo={(e) => h()?.moO(r.key, "khuon", e.currentTarget)} />
+            </span>
+          ) : <ChipKhuon can_khuon khuon={chipKhuonTuDs(r.khuons)} />)}
+          {r.vat_tus.length > 0 && (
+            <button type="button" className="khsx-rt__vt" title={r.vat_tus.map((v) => v.vat_tu_ten).join("\n")}
+              onClick={() => h()?.moNgan(r.key, "vat_tu")}>
+              {r.vat_tus.length} vật tư
+            </button>
+          )}
+        </span>
         <span className="bi-hang__nut">
           {(canSua || r.ghi_chu) && (
             <button type="button" className={`khsx-rt__btn khsx-rt__ghi${r.ghi_chu ? " is-co" : ""}`}
