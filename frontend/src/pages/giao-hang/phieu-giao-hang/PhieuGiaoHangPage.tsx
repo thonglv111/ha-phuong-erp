@@ -207,7 +207,7 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, 
 
       <section className="lds-loc">
         <div className="lds-loc__thanh tl-thanh" role="search">
-          <OTim value={tim} onChange={setTim} placeholder="Tìm số phiếu, khách, đơn bán…" ariaLabel="Tìm phiếu giao hàng" />
+          <OTim value={tim} onChange={setTim} placeholder="Tìm số phiếu, khách, đơn bán, yêu cầu kho" ariaLabel="Tìm phiếu giao hàng" />
           <ThanhLoc ky={ky} moc={MOC} onKy={setKy} dieuKien={dieuKien} loc={loc} onLoc={setLoc} />
           {!dienThoai && <ChonCot cot={cotDu} {...luoi.chonCot} />}
           {dienThoai && nutHuy}

@@ -1,5 +1,5 @@
 /** Hộp In của phiếu giao: mở sẵn mẫu có giá, ẩn tiền, nhiều đơn ghi số đơn, Esc đóng mà ngăn vẫn còn. */
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,10 +21,10 @@ import { NganPhieu } from "./NganPhieu";
 
 const dongIn = (order_id: number) => ({
   order_id, order_no: `DH-${order_id}`, order_line_id: order_id * 10, ten: "Hộp giấy", dvt: "hộp", ma_hang: null,
-  so_luong: 10, so_xuat: 10, ...(quyen.tien ? { thanh_tien: 10_000, tien_vat: 800, vat_pct: 8 } : {}),
+  so_luong: 10, so_xuat: 10, so_yeu_cau: 12, ...(quyen.tien ? { thanh_tien: 10_000, tien_vat: 800, vat_pct: 8 } : {}),
 });
 const duLieuIn = () => ({
-  ma: "PGH0007", so_phieu: ["PXK-1"], ngay: "2026-12-20", nguoi_lap: "Lan", nguoi_mua: "Anh Bình",
+  ma: "PGH0007", so_phieu: ["PXK-1"], kho_ten: "Kho thành phẩm", ngay: "2026-12-20", nguoi_lap: "Lan", nguoi_mua: "Anh Bình",
   khach_ten: "Công ty Đồng Tiến", khach_ma_so_thue: "0312", khach_dia_chi: "Lô C7", khach_dien_thoai: "0900",
   orders: [{ id: 11, no: "DH-11", po: null, sale_name: "Hà" }, { id: 12, no: "DH-12", po: null, sale_name: "Hà" }],
   dong: [dongIn(11), dongIn(12)],
@@ -47,32 +47,49 @@ beforeEach(() => {
 });
 
 describe("Hộp In phiếu giao", () => {
+  it("mẫu có giá là phiếu 02-VT có đơn giá, thành tiền, cột yêu cầu và thực xuất", async () => {
+    await moHopIn();
+    await screen.findByRole("heading", { name: "PHIẾU XUẤT KHO" });
+    expect(screen.getByText("Mẫu số 02 - VT")).toBeInTheDocument();
+    for (const cot of ["Mã số", "Yêu cầu", "Thực xuất", "Đơn giá", "Thành tiền"]) {
+      expect(within(document.querySelector<HTMLElement>(".mx")!).getByRole("columnheader", { name: cot })).toBeInTheDocument();
+    }
+    const dong = screen.getByRole("cell", { name: "Hộp giấy (DH-11)" }).closest("tr")!;
+    expect([...dong.querySelectorAll("td")].map((td) => td.textContent)).toEqual(
+      ["1", "Hộp giấy (DH-11)", "", "hộp", "12", "10", "1.000", "10.000"]);
+    expect(screen.getByText(/Hai mươi nghìn đồng/)).toBeInTheDocument();
+    expect(screen.getByText("Kho thành phẩm", { selector: ".mx-dong-02 span" })).toBeInTheDocument();
+    expect(screen.getByText("Số: PGH0007")).toBeInTheDocument();
+    for (const ky of ["Thủ kho", "Kế toán trưởng", "Giám đốc"]) expect(screen.getByText(ky)).toBeInTheDocument();
+    expect(document.querySelector(".mx")!.textContent).not.toMatch(/thuế GTGT/i);
+  });
+
   it("mở mẫu có giá, nhiều đơn thì tên hàng ghi số đơn; in thì ghi nhật ký mẫu đó", async () => {
     vi.stubGlobal("print", vi.fn());
     await moHopIn();
-    expect(await screen.findByRole("heading", { name: "PHIẾU XUẤT KHO BÁN HÀNG" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "PHIẾU XUẤT KHO" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Hộp giấy (DH-11)" })).toBeInTheDocument();
-    // Khách ký tờ này: phải đối được với phiếu giao chứ không chỉ số phiếu kho.
-    expect(screen.getByText("Phiếu giao: PGH0007")).toBeInTheDocument();
+    // Khách ký tờ này: số phiếu là số phiếu giao.
+    expect(screen.getByText("Số: PGH0007")).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Hộp giấy (DH-12)" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "In / Lưu PDF" }));
     expect(goi.daIn).toHaveBeenCalledWith("token-test", 7, "co_gia");
     vi.unstubAllGlobals();
   });
 
-  it("bấm Không giá thì sang mẫu 02-VT, đổi lại Có giá được", async () => {
+  it("bấm Không giá thì sang mẫu không giá, đổi lại Có giá được", async () => {
     await moHopIn();
     await userEvent.click(await screen.findByRole("button", { name: /Không giá/ }));
-    expect(screen.getByRole("heading", { name: "PHIẾU XUẤT KHO" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Yêu cầu" })).not.toBeInTheDocument();
     expect(screen.getByText("Phiếu giao: PGH0007")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Có giá" }));
-    expect(screen.getByRole("heading", { name: "PHIẾU XUẤT KHO BÁN HÀNG" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Yêu cầu" })).toBeInTheDocument();
   });
 
   it("phiếu có biển số xe thì cả hai mẫu đều in", async () => {
     goi.duLieuIn.mockImplementation(async () => ({ ...duLieuIn(), bien_so_xe: "29C-555.55" }));
     await moHopIn();
-    await screen.findByRole("heading", { name: "PHIẾU XUẤT KHO BÁN HÀNG" });
+    await screen.findByRole("heading", { name: "PHIẾU XUẤT KHO" });
     expect(screen.getByText("29C-555.55")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Không giá/ }));
     expect(screen.getByRole("heading", { name: "PHIẾU XUẤT KHO" })).toBeInTheDocument();
@@ -84,12 +101,12 @@ describe("Hộp In phiếu giao", () => {
     await moHopIn();
     expect(await screen.findByRole("heading", { name: "PHIẾU XUẤT KHO" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Có giá" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Tiền thuế/)).not.toBeInTheDocument();
+    expect(screen.queryByText("10.000")).not.toBeInTheDocument();
   });
 
   it("Esc đóng hộp In, ngăn phiếu vẫn còn", async () => {
     await moHopIn();
-    await screen.findByRole("heading", { name: "PHIẾU XUẤT KHO BÁN HÀNG" });
+    await screen.findByRole("heading", { name: "PHIẾU XUẤT KHO" });
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByText("Xem trước bản in")).not.toBeInTheDocument();
     expect(onDong).not.toHaveBeenCalled();

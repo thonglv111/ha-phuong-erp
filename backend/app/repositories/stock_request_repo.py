@@ -21,6 +21,9 @@ from ..models.stock_request import (
     StockRequest,
     StockRequestLine,
 )
+from ..models.delivery import DeliveryRequest, DeliveryTrip
+from ..models.order import Order
+from ..models.phieu_giao_hang import PhieuGiaoHang, PhieuGiaoHangDong
 from ..models.stock_voucher import VOUCHER_POSTED, StockVoucher, StockVoucherLine
 from ..services.kho_giay import chuan_kho, co_don_vi_goc, co_kho
 from .loc_danh_sach import dk_khoang_ngay
@@ -160,6 +163,25 @@ _COT_MOC = {
 #: `san_xuat_cong_viec_id` (công việc thuê ngoài), xếp KCS trước là hàng nhà gia công giao về bị
 #: gọi là "KCS gửi thành phẩm".
 NGUON_YEU_CAU = ("mua_hang", "dieu_chuyen", "giao_hang", "gia_cong", "kcs", "san_xuat", "khong")
+
+
+def _dk_tim_truy_vet(like: str) -> list:
+    """Ô tìm bắt cả chứng từ liên quan: số phiếu kho đã lập, số phiếu giao hàng sinh ra yêu cầu và số
+    đơn bán của hàng trên yêu cầu (đơn theo từng DÒNG: nhập trả có thể chỉ của vài đơn trong phiếu)."""
+    don = select(Order.id).where(func.lower(Order.order_no).like(like))
+    return [
+        StockRequest.id.in_(select(StockVoucher.request_id).where(func.lower(StockVoucher.ma).like(like))),
+        StockRequest.phieu_giao_hang_id.in_(
+            select(PhieuGiaoHang.id).where(func.lower(PhieuGiaoHang.ma).like(like))),
+        StockRequest.id.in_(
+            select(StockRequestLine.request_id)
+            .join(PhieuGiaoHangDong, PhieuGiaoHangDong.id == StockRequestLine.phieu_giao_hang_dong_id)
+            .where(PhieuGiaoHangDong.order_id.in_(don))),
+        # Yêu cầu của chuyến giao (Hà Phương, dữ liệu cũ) không gắn dòng phiếu: đơn đi theo chuyến.
+        StockRequest.delivery_trip_id.in_(
+            select(DeliveryTrip.id).join(DeliveryRequest, DeliveryRequest.id == DeliveryTrip.request_id)
+            .where(DeliveryRequest.order_id.in_(don))),
+    ]
 
 
 def _dk_nguon(nguon: str):
@@ -525,6 +547,7 @@ class StockRequestRepository:
             conds.append(or_(
                 func.lower(StockRequest.ma).like(like),
                 func.lower(func.coalesce(StockRequest.ghi_chu, "")).like(like),
+                *_dk_tim_truy_vet(like),
             ))
         return conds
 

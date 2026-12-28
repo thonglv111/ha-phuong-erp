@@ -173,8 +173,14 @@ class PhieuGiaoHangDocRepository:
         q = (loc.q or "").strip()
         if q:
             mau = f"%{q}%"
+            yeu_cau = select(StockRequest.id).where(StockRequest.phieu_giao_hang_id == PhieuGiaoHang.id)
             dk.append(or_(
                 PhieuGiaoHang.ma.ilike(mau),
+                # Số yêu cầu kho và số phiếu kho đã ghi của phiếu — truy ngược từ màn kho.
+                exists(yeu_cau.where(StockRequest.ma.ilike(mau)).correlate(PhieuGiaoHang)),
+                exists(select(StockVoucher.id).where(
+                    StockVoucher.trang_thai == VOUCHER_POSTED, StockVoucher.ma.ilike(mau),
+                    StockVoucher.request_id.in_(yeu_cau.correlate(PhieuGiaoHang))).correlate(PhieuGiaoHang)),
                 exists(select(Customer.id).where(
                     Customer.id == PhieuGiaoHang.customer_id, Customer.name.ilike(mau))),
                 exists(select(PhieuGiaoHangDong.id).join(Order, Order.id == PhieuGiaoHangDong.order_id)
@@ -315,6 +321,12 @@ class PhieuGiaoHangDocRepository:
             .join(StockRequest, StockRequest.id == StockRequestLine.request_id)
             .where(StockRequest.phieu_giao_hang_id == phieu_id, StockVoucher.trang_thai == VOUCHER_POSTED)
             .order_by(StockVoucher.ghi_so_luc, StockVoucher.id, StockVoucherLine.id)).all()
+
+    def yeu_cau_kho(self, phieu_id: int) -> list[StockRequest]:
+        """Mọi yêu cầu kho (xuất, khách trả) của một phiếu, cũ trước."""
+        return list(self.db.execute(
+            select(StockRequest).where(StockRequest.phieu_giao_hang_id == phieu_id)
+            .order_by(StockRequest.id)).scalars())
 
     def lo_cua_hang(self, kho_ids: set[int], hang_ids: set[int]) -> list[StockLot]:
         """Mọi lô (kể cả đã hết, đang chờ KCS) của các mặt hàng ở các kho — cộng `sl_con_lai` ra tồn thật."""

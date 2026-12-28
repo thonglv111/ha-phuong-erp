@@ -232,6 +232,9 @@ class StockRequestOut(BaseModel):
     giao_luot_ma: str | None = None
     giao_yeu_cau_ma: str | None = None
     giao_don_mas: list[str] = []
+    # PHIẾU GIAO HÀNG sinh ra yêu cầu (xuất, và nhập lại khi khách trả): màn kho ghi số và mở phiếu.
+    phieu_giao_hang_id: int | None = None
+    phieu_giao_hang_ma: str | None = None
     #: Khối "Giao hàng" ở ngăn đề nghị (12/10/2026): khách, xe và tài xế TỚI LẤY hàng.
     giao_khach_ten: str | None = None
     giao_xe_bien_so: str | None = None

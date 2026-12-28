@@ -15,6 +15,7 @@ import { useAuth } from "../../../auth/useAuth";
 import type { NavigateFn } from "../../../components/AppShell";
 import { Button } from "../../../components/Button";
 import { ChungTuKhoNoi } from "../../../components/ChungTuKhoNoi";
+import { DieuHuongDanhMuc } from "../../danh-muc/dieuHuong";
 import { DaiDaSua, DaiTraLai } from "../../../components/duyet/DaiTraLai";
 import { ChipDuyet, NutDuyetChungTu, useDuyetChungTu, useManHep } from "../../../components/duyet/NutDuyetChungTu";
 import { TabQuyTrinh } from "../../../components/duyet/TabQuyTrinh";
@@ -25,6 +26,7 @@ import { ngayGio } from "../../ke-toan/shared/dinhDang";
 import { NganPhai } from "../../ke-toan/shared/NganPhai";
 import { Dong, KhungHuyPhieu, MenuThaoTac, useHuyPhieu, useTabNho } from "../../ke-toan/shared/NganPhieu";
 import { HopKhachTra } from "./HopKhachTra";
+import { KhoiYeuCauKho } from "./KhoiYeuCauKho";
 import { useMoDon } from "./moDon";
 import { PhieuGiaoHangPrint } from "./PhieuGiaoHangPrint";
 import { TabHangGiao } from "./TabHangGiao";
@@ -209,6 +211,7 @@ export function NganPhieu({
                 {p.khach_ma_so_thue && <span className="pgh-phu">{`Mã số thuế ${p.khach_ma_so_thue}`}</span>}
                 {p.khach_dia_chi && <span className="pgh-phu">{p.khach_dia_chi}</span>}
               </div>
+              <KhoiYeuCauKho ds={p.yeu_cau_kho} navigate={navigate} onMoPhieu={setPhieuKho} />
               <dl className="pgh-khoi pgh-kv">
                 <Dong nhan="Giao lúc">{ngayVN(p.ngay_giao)}</Dong>
                 <Dong nhan="Kho xuất">{p.kho_ten}</Dong>
@@ -346,7 +349,10 @@ export function NganPhieu({
         />
       )}
       {phieuKho != null && token && (
-        <ChungTuKhoNoi mo={{ loai: "phieu", id: phieuKho }} token={token} onClose={() => setPhieuKho(null)} lop="pgh-kho-lop" />
+        // Đang đứng ở chính phiếu giao này: số phiếu giao trong chứng từ kho để chữ thường.
+        <DieuHuongDanhMuc.Provider value={undefined}>
+          <ChungTuKhoNoi mo={{ loai: "phieu", id: phieuKho }} token={token} onClose={() => setPhieuKho(null)} lop="pgh-kho-lop" />
+        </DieuHuongDanhMuc.Provider>
       )}
     </>
   );

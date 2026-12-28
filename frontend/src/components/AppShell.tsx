@@ -2,6 +2,7 @@
 // On entry it loads the current user's readable modules (feat-010) to gate both
 // the sidebar (handled in Sidebar) and the content (a forbidden module → 403).
 import { EmptyState } from "./EmptyState";
+import { DieuHuongDanhMuc } from "../pages/danh-muc/dieuHuong";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
@@ -1896,7 +1897,8 @@ export function AppShell() {
                 </div>
               }
             >
-              {renderContent()}
+              {/* Số chứng từ nằm sâu trong ngăn (vd số phiếu giao ở màn Kho) mở sang màn khác qua đây. */}
+              <DieuHuongDanhMuc.Provider value={navigate}>{renderContent()}</DieuHuongDanhMuc.Provider>
               <BaoManDaHien onHien={baoManDaHien} />
             </Suspense>
           </div>

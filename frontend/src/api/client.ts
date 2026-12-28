@@ -10609,6 +10609,9 @@ export interface StockRequest {
   giao_luot_ma?: string | null;
   giao_yeu_cau_ma?: string | null;
   giao_don_mas?: string[];
+  /** Phiếu giao hàng sinh ra yêu cầu (xuất, khách trả). Máy chủ cũ chưa trả thì vắng. */
+  phieu_giao_hang_id?: number | null;
+  phieu_giao_hang_ma?: string | null;
   /** Khối "Giao hàng" ở ngăn đề nghị bên kho: khách, xe, tài xế tới lấy hàng. */
   giao_khach_ten?: string | null;
   giao_xe_bien_so?: string | null;

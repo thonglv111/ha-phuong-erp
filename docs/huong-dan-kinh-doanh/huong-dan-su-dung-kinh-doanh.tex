@@ -885,7 +885,8 @@ báo \q{Tài khoản của bạn chưa gắn hồ sơ nhân viên nên chưa xu�
 
 Thủ kho thấy đề nghị xuất ở \duong{Kho hàng > Yêu cầu nhập xuất}, lập phiếu xuất và ghi sổ. Kho xuất được bao nhiêu
 thì phần đó tính là đã giao. Xuất chưa đủ thì phiếu ghi \oo{Kho xuất một phần}, thủ kho lập phiếu xuất tiếp cho phần
-còn lại.
+còn lại. Ở màn kho, cột \oo{Nguồn} của đề nghị này ghi \oo{Phiếu giao} kèm số phiếu và số đơn; người có ô \oo{Xem} ở
+Phiếu giao hàng bấm số phiếu là mở đúng phiếu.
 
 \Needspace*{30\baselineskip}
 \subsection{Nhận việc Lập phiếu giao hàng}\label{giao-viec}
@@ -942,7 +943,8 @@ Duyệt xong phiếu tự sang kho, trạng thái là \oo{Chờ kho xuất}.
 \rong[0.88\linewidth]{kd-53-pgh-ds.png}
 
 \so{1} Các tab \oo{Tất cả}, \oo{Giao hôm nay}, \oo{Chờ lập hóa đơn}, \oo{Nháp}, và nút \oo{Đã hủy} bật xem phiếu đã
-hủy. \so{2} Tìm theo số phiếu, khách hoặc số đơn. Bên cạnh có bộ lọc thời gian, khách hàng, kho xuất, người lập,
+hủy. \so{2} Tìm theo số phiếu, khách, số đơn, số yêu cầu kho (DNX,
+DNN) hoặc số phiếu kho (PXK, PNK). Bên cạnh có bộ lọc thời gian, khách hàng, kho xuất, người lập,
 trạng thái, chọn cột và \oo{Xuất Excel}. \so{3} \oo{Phiếu mới}. Cột \oo{Tạm tính chưa thuế} chỉ hiện với người có ô
 \oo{Xem tiền}.
 
@@ -976,12 +978,17 @@ kèm lô và \oo{Tồn sau}, là tồn của món đó ở kho ngay sau khi ghi 
 tab \oo{Nhật ký} ghi ai làm gì. \so{2} \oo{In phiếu} mở được khi kho đã xuất hàng. \so{3} \oo{Khách trả hàng}.
 Đơn giá và thành tiền chỉ hiện với người có ô \oo{Xem tiền}.
 
+\so{4} Khối \oo{Yêu cầu kho} liệt kê đề nghị xuất, và đề nghị nhập khi khách trả hàng, kèm trạng thái và số phiếu kho
+đã ghi sổ. Trong lúc chờ, khối này nói bước tiếp theo, ví dụ \q{Kho đang giữ yêu cầu, chờ lập phiếu xuất.} Người vào
+được màn kho bấm số đề nghị để mở.
+
 \rong[0.66\linewidth]{kd-55-pgh-in.png}
 
-\so{1} \oo{Có giá}: mẫu \q{Phiếu xuất kho bán hàng}, có đơn giá và thành tiền. \so{2} \oo{Không giá (02-VT)}: mẫu
-phiếu xuất kho 02-VT, không có giá. Người không có ô \oo{Xem tiền} chỉ in được mẫu không giá. \so{3}
-\oo{In / Lưu PDF}. Số phiếu trên bản in là số phiếu xuất kho (PXK\ldots), phiếu giao nhiều đơn thì các số đơn nằm ở dòng
-\oo{Diễn giải} và dưới tên từng mặt hàng.
+\so{1} \oo{Có giá}: phiếu xuất kho mẫu 02-VT theo Thông tư 133/2016, có cột \oo{Yêu cầu}, \oo{Thực xuất},
+\oo{Đơn giá}, \oo{Thành tiền}, tổng tiền bằng chữ và năm ô ký. Tiền trên phiếu chưa gồm thuế. \so{2}
+\oo{Không giá (02-VT)}: phiếu xuất kho không có giá. Người không có ô \oo{Xem tiền} chỉ in được mẫu không giá. \so{3}
+\oo{In / Lưu PDF}. Số trên mẫu có giá là số phiếu giao, trên mẫu không giá là số phiếu xuất kho (PXK\ldots). Phiếu giao
+nhiều đơn thì tên từng mặt hàng ghi thêm số đơn.
 
 \Needspace*{12\baselineskip}
 \subsection{Lập hóa đơn từ phiếu}\label{giao-hoa-don}
@@ -998,7 +1005,7 @@ phiếu thành \oo{Hoàn thành}.
 
 \so{1} Gõ số khách trả ở từng mặt hàng. Dưới tên hàng ghi trả được tối đa bao nhiêu. \so{2} \oo{Gửi kho nhập lại}.
 Thủ kho lập phiếu nhập và ghi sổ, lúc đó số đã giao mới giảm và phần trả trở lại còn phải giao của đơn. Cần ô
-\oo{Khách trả hàng}.
+\oo{Khách trả hàng}. Đề nghị nhập (DNN) hiện ngay ở khối \oo{Yêu cầu kho} của phiếu.
 
 Phần đã ghi hóa đơn thì không trả ngay được. Hộp ghi \q{Trả ngay được 0} và nhắc điều chỉnh hóa đơn trước: báo Kế toán
 dùng \oo{Điều chỉnh} hoặc \oo{Thay thế} (chương \ref{tien}), rồi mới ghi trả.

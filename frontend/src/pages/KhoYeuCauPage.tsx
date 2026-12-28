@@ -376,7 +376,7 @@ export function KhoYeuCauPage({
       <section className="lds-loc">
         <LocNhanhTrangThai muc={muc} dang={tab} onChon={(k) => setTab(k as TabId)} />
         <div className="lds-loc__thanh tl-thanh" role="search">
-          <OTim value={q} onChange={setQ} placeholder="Tìm mã yêu cầu, số phiếu, vật tư" ariaLabel="Tìm phiếu từ yêu cầu" />
+          <OTim value={q} onChange={setQ} placeholder="Tìm mã yêu cầu, số phiếu, đơn bán" ariaLabel="Tìm phiếu từ yêu cầu" />
           <ThanhLoc
             ky={locMan.ky}
             moc={MOC_YEU_CAU_KHO}
@@ -540,7 +540,7 @@ const COT_YCK: CotKho[] = [
   { key: "ngay", label: "Ngày tạo", w: 104 },
   { key: "loai", label: "Loại", w: 104 },
   { key: "vattu", label: "Vật tư", w: 250 },
-  { key: "nguon", label: "Nguồn", w: 180 },
+  { key: "nguon", label: "Nguồn", w: 270 },
   { key: "tiendo", label: "Tiến độ", w: 170 },
   { key: "can", label: "Cần lúc", w: 150 },
   { key: "tt", label: "Trạng thái", w: 150 },
@@ -3762,6 +3762,7 @@ export function VoucherDrawer({
                   </div>
                 </TheA>
                 {req && <TheNguonHang r={req} khach={khachThe} />}
+                {req?.phieu_giao_hang_ma && <TheGiaoHang r={req} />}
                 {v.ghi_chu && (
                   <TheA tieuDe="Ghi chú">
                     <div className="kna-the__than kna-ghi">{v.ghi_chu}</div>

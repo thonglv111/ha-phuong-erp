@@ -294,7 +294,7 @@ export function KhoDeNghiPage({
       <section className="lds-loc">
         <LocNhanhTrangThai muc={muc} dang={tab} onChon={(k) => setTab(k as TabId)} />
         <div className="lds-loc__thanh tl-thanh" role="search">
-          <OTim value={q} onChange={setQ} placeholder="Tìm mã yêu cầu, vật tư" ariaLabel="Tìm yêu cầu nhập xuất" />
+          <OTim value={q} onChange={setQ} placeholder="Tìm mã yêu cầu, số phiếu, đơn bán" ariaLabel="Tìm yêu cầu nhập xuất" />
           <ThanhLoc
             ky={locMan.ky}
             moc={MOC_YEU_CAU_KHO}
@@ -476,7 +476,7 @@ const COT_YC: CotYC[] = [
   { key: "ngay", label: "Ngày tạo", w: 104 },
   { key: "loai", label: "Loại", w: 104 },
   { key: "vattu", label: "Vật tư", w: 250 },
-  { key: "nguon", label: "Nguồn", w: 180 },
+  { key: "nguon", label: "Nguồn", w: 270 },
   { key: "tiendo", label: "Tiến độ", w: 170 },
   { key: "can", label: "Cần lúc", w: 140 },
   { key: "tt", label: "Trạng thái", w: 150 },
