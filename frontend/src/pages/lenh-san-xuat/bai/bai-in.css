@@ -60,6 +60,8 @@
   /* `contain` để tên màu pha không đẩy cột phình ra: cột rộng theo `min-width`, còn thừa chỗ thì tên hiện thêm. */
   .bi .bi-muc { contain: inline-size; min-width: 148px; max-width: none; }
   .bi .bi-muc2 > span > .bi-muc { flex: 1 1 0; }
+  /* Còn chỗ thì hiện đủ tên, chỉ cắt khi cột thật sự hết chỗ. */
+  .bi .bi-muc__pha span { max-width: none; }
   .bi .bi-mau, .bi .bi-ql td[data-n="Màu và cách in"] .bi-khac { display: block; }
 }
 /* Ba cột số đứng sát nhau đọc thành một cụm. */
