@@ -48,6 +48,9 @@
 .bi .bi-link:disabled { opacity: .5; cursor: default; }
 .bi-khac { display: inline-block; background: #fef3c7; color: #92400e; border-radius: 5px; padding: 2px 7px; margin: -2px -7px; }
 .bi .bi-khac small { color: #b45309; }
+/* Hạn quá ngày chỉ đổi màu chữ: gỡ nền, viền và chữ đậm của `.khsx .khsx-date--late`. */
+.bi .bi-ql .khsx-date--late { color: var(--signal) !important; background: none !important; border: 0 !important;
+  padding: 0 !important; font-weight: 400 !important; }
 .bi-ql__sp { min-width: 112px; }
 @media (min-width: 721px) { .bi .bi-ql td[data-n="Giấy"] { min-width: 112px; } }
 /* Ba cột số đứng sát nhau đọc thành một cụm. */
@@ -67,6 +70,7 @@
 .bi-kho.is-thieu input { border-color: #f59e0b; background: #fffbeb; }
 .bi-giay.is-thieu button { border-color: #f59e0b; background: #fffbeb; }
 .bi-muc { display: flex; flex-wrap: wrap; gap: 3px; }
+.bi-muc__cum { display: flex; flex: none; gap: 3px; }
 .bi-muc b { width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 500;
   color: #fff; background: #475569; }
 .bi-muc b[data-muc="C"] { background: #0891b2; }

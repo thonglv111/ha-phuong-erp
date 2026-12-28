@@ -23,11 +23,15 @@ const thuTu = (m: string) => {
 };
 
 export function MucCham({ muc }: { muc: string[] }) {
+  const sap = [...muc].sort((x, y) => thuTu(x) - thuTu(y));
+  const thuong = sap.filter((m) => !laMucPha(m));
   return (
     <span className="bi-muc">
-      {[...muc].sort((x, y) => thuTu(x) - thuTu(y)).map((m) => (laMucPha(m) ? (
+      {/* Mực CMYK đi thành một cụm không xuống dòng, chỉ màu pha mới xuống. */}
+      {thuong.length > 0 && <span className="bi-muc__cum">{thuong.map((m) => <b key={m} data-muc={m}>{m}</b>)}</span>}
+      {sap.filter(laMucPha).map((m) => (
         <span key={m} className="bi-muc__pha"><i style={{ background: getPantoneColor(m).bg }} />{m}</span>
-      ) : <b key={m} data-muc={m}>{m}</b>))}
+      ))}
     </span>
   );
 }
@@ -87,7 +91,7 @@ export function QuyCachBang({
             <th scope="col" className="p">Số lượng</th>
             <th scope="col">Hạn giao</th>
             <th scope="col" className="p">{chuConHoa()} trên tờ</th>
-            <th scope="col" className="p">Cần chạy</th>
+            <th scope="col" className="p">Tờ tốt cần</th>
             <th scope="col" className="p">Dư</th>
             {coRut && <th scope="col"><span className="sr-only">Thao tác</span></th>}
           </tr>
@@ -177,7 +181,7 @@ export function QuyCachBang({
                     />
                   ) : so(con) > 0 && num(so(con))}
                 </td>
-                <td className="p" data-n="Cần chạy">{du && t.nhu_cau_to > 0 && `${num(t.nhu_cau_to)} tờ`}</td>
+                <td className="p" data-n="Tờ tốt cần">{du && t.nhu_cau_to > 0 && `${num(t.nhu_cau_to)} tờ`}</td>
                 <td className="p" data-n="Dư">{du && num(t.du)}</td>
                 {coRut && (
                   <td className="p">
@@ -238,7 +242,7 @@ export function QuyCachBang({
             <td />
             <td />
             <td className="p" data-n={`${chuConHoa()} trên tờ`}>{tongCon > 0 && <span className="bi-ql__tong">{num(tongCon)}</span>}</td>
-            <td className="p" data-n="Cần chạy">{du && d.so_to.so_to_tot > 0 && `${num(d.so_to.so_to_tot)} tờ`}</td>
+            <td className="p" data-n="Tờ tốt cần">{du && d.so_to.so_to_tot > 0 && `${num(d.so_to.so_to_tot)} tờ`}</td>
             <td />
             {coRut && <td />}
           </tr>
