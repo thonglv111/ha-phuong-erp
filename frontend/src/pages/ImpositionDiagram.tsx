@@ -192,7 +192,9 @@ export function ImpositionDiagram({
     const ro = new ResizeObserver(doDo);
     ro.observe(el);
     return () => ro.disconnect();
-  });
+    // Chỉ đo lại khi thẻ svg được gắn mới; đổi kích thước thì ResizeObserver báo. Đo sau mỗi lần vẽ
+    // từng làm sập trang lệnh ("Maximum update depth exceeded") khi thu màn hay đổi tab.
+  }, [ready, tuChoi]);
 
   // Chưa đủ khổ → khối hướng dẫn.
   if (!ready) {
