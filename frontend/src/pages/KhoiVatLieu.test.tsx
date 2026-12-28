@@ -100,13 +100,12 @@ describe("KhoiVatLieu", () => {
     expect(screen.getByText("Lệnh đang giữ chỗ vật tư")).toBeTruthy();
   });
 
-  it("lệnh trong bài ghép: giấy sửa tại bài nên nút tắt, không hiện tồn / cần của riêng lệnh", async () => {
-    xem.mockResolvedValue(du());
-    render(<KhoiVatLieu lsxId={7} token="t" khoaNgoai={null} phienBan={1} onDoi={vi.fn()} trongBai />);
-    const nut = await screen.findByRole("button", { name: "Khổ giấy in lấy ở kho" });
-    expect((nut as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryByText("Tồn / cần")).toBeNull();
-    expect(screen.queryByText("1.800 / 1.560 tờ")).toBeNull();
+  it("lệnh trong bài ghép: máy chủ không trả dòng giấy, dòng sóng vẫn đủ tồn / cần", async () => {
+    ve({ giay: null });
+    expect(await screen.findByRole("button", { name: "Khổ sóng lấy ở kho" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Khổ giấy in lấy ở kho" })).toBeNull();
+    expect(screen.getByText("Tồn / cần")).toBeTruthy();
+    expect(screen.getByText("1.800 / 1.500 tờ")).toBeTruthy();
   });
 
   it("lệnh tự khai bước chuẩn bị thì không có nút chọn", async () => {
