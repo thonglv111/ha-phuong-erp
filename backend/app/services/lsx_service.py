@@ -4013,8 +4013,11 @@ class LsxService:
         """
         quy_cach = quy_cach_bien(lsx)
         ra: list[dict] = []
+        # Bước đã làm chung trong bài ghép: vật tư và máy là của bài, đừng soi số riêng của lệnh.
+        lam_chung = set(self.db.scalars(select(BaiGhepCongDoanMap.lsx_step_key).where(
+            BaiGhepCongDoanMap.lsx_step_key.in_([c.step_key for c in lsx.cong_doans if c.step_key]))))
         for cd in sorted(lsx.cong_doans, key=lambda c: c.thu_tu):
-            if not cd.cong_doan_id:
+            if not cd.cong_doan_id or cd.step_key in lam_chung:
                 continue
             cd_obj = self.db.get(CongDoan, cd.cong_doan_id)
             if cd_obj is None:

@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.db import SessionLocal
 from app.models.audit import AuditLog
 from app.models.bai_ghep import BaiGhep, BaiGhepThanhVien
-from app.models.bai_ghep_cong_doan import BaiGhepCongDoan
+from app.models.bai_ghep_cong_doan import BaiGhepCongDoan, BaiGhepCongDoanMap
 from app.models.cong_doan import CongDoan
 from app.models.module_notification import ModuleNotification
 from app.models.user import User
@@ -558,3 +558,28 @@ def test_tu_choi_ghep_vi_giu_hang_noi_ro_lenh_nao_va_bam_gi(client):
         "LSX-GB-2 đang giữ hàng nên chưa ghép được. Mở Kế hoạch vật tư, xem theo Lệnh, "
         "bấm Nhả hàng ở dòng LSX-GB-2 rồi ghép lại."
     )
+
+
+def test_bang_danh_muc_doi_cua_lenh_bo_qua_buoc_lam_chung(client, monkeypatch):
+    from app.routers.lsx_bai_ghep import _svc
+    from app.services import lsx_service
+
+    monkeypatch.setattr(lsx_service, "vat_tu_lech", lambda *_: {
+        "them": [], "bo": [], "lech": [{"hang_loai": "vat_tu", "vat_tu_id": 1, "ten": "thử"}]})
+    monkeypatch.setattr(lsx_service.LsxService, "_vat_tu_bung",
+                        lambda *a, **k: ([{"hang_loai": "vat_tu", "vat_tu_id": 1}], []))
+    ids = _nen()
+    a, b = _lsx(ids, 1), _lsx(ids, 2)
+    h = _login(client, "gb_lam")
+
+    def buoc_bi_soi():
+        with SessionLocal() as db:
+            svc = _svc(db)._lsx_svc()
+            return {m["step_key"] for m in svc._soi_danh_muc(svc.get(a))}
+
+    truoc = buoc_bi_soi()
+    bai = _ok(_ghep(client, h, [a, b]))
+    with SessionLocal() as db:
+        chung = set(db.scalars(select(BaiGhepCongDoanMap.lsx_step_key)))
+    assert truoc & chung, "bài phải gộp được ít nhất một bước thì ca này mới có nghĩa"
+    assert bai["id"] and not (buoc_bi_soi() & chung)
