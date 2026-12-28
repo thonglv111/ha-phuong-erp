@@ -3,7 +3,7 @@
 % Người đọc: docs/personas/to-san-xuat.md. Khai báo nằm ở
 % ../huong-dan-cau-hinh/cau-hinh-he-thong.tex, phần lên lệnh ở ../huong-dan-ke-hoach-sx/huong-dan-ke-hoach-san-xuat.tex,
 % phần đơn từ ở ../huong-dan-nhan-su-luong/huong-dan-nhan-su-luong.tex.
-% Ảnh chụp bằng kịch bản chạy lại được (kich-ban/chup-ui.mjs + c02..c08), dữ liệu dựng bằng thao tác thật trên dev;
+% Ảnh chụp bằng kịch bản chạy lại được (kich-ban/chup-ui.mjs + c02, c02b, c08, c10), dữ liệu dựng bằng thao tác thật trên dev;
 % riêng chương Hộp thư và Công việc (c08) chụp trên app thử SQLite.
 \documentclass[11pt,a4paper]{article}
 \usepackage{fontspec}
@@ -122,7 +122,7 @@ Quản trị bật quyền ở \kb{phan-quyen-ma-tran}{Mở ma trận quyền} v
 \kbn{phan-quyen-gan-vai}{Gán vai và lập nhóm}. Chữ màu xanh là liên kết, bấm vào mở đúng mục bên tài liệu đó.
 
 Ảnh chụp từ phần mềm thật, dữ liệu là lệnh LSX26-0007 (Folder A4 cán mờ ép kim, 1.000 cái, khách Café Katinat)
-chạy đủ bảy bước. Ảnh màn Việc của tổ, ngăn việc và gửi nhập kho chụp trên lệnh khác. Ảnh chụp bằng tài khoản quản trị nên đầu màn ghi tên Admin và có thể hiện
+chạy đủ bảy bước. Ảnh màn Việc của tổ, ngăn việc và gửi kho chụp trên lệnh khác. Ảnh chụp bằng tài khoản quản trị nên đầu màn ghi tên Admin và có thể hiện
 nhiều nút hơn màn của một thợ. Riêng chương \ref{hop-thu} chụp bằng tài khoản tổ trưởng Ngô Văn An và thợ Lê Anh Tuấn. Ô đỏ đánh số là chỗ cần bấm hoặc cần đọc, số khớp với lời giải thích bên cạnh.
 
 \bigskip
@@ -142,14 +142,14 @@ nhận, kho nhận yêu cầu xuất vật tư. Tổ chưa thấy gì. Người 
 (xem \kh{ke-hoach-bo-phan}{Kế hoạch của bộ phận}), lúc đó việc mới hiện ở Việc của tổ được giao. Bộ phận rút
 lại khi tổ chưa bắt đầu thì việc biến khỏi Việc của tổ. Tổ trưởng giao người, nhận khuôn nếu bước cần khuôn, rồi bấm
 \oo{Bắt đầu}. Thợ ghi sản lượng từng lần, ghi xong phần mềm tự đề xuất giao lần đó sang tổ sau. Tổ sau bấm
-\oo{Xác nhận} là đã nhận hàng và bắt đầu được bước của mình. Cứ thế tới bước cuối.
+\oo{Nhận} là đã nhận hàng và bắt đầu được bước của mình. Cứ thế tới bước cuối.
 
-Bước cuối không giao cho tổ nào: tổ ghi sản lượng rồi bấm \oo{Gửi nhập kho}, thủ kho lập phiếu nhập là thành phẩm vào kho
+Bước cuối không giao cho tổ nào: tổ ghi sản lượng rồi bấm \oo{Gửi kho}, thủ kho lập phiếu nhập là thành phẩm vào kho
 (mục \ref{buoc-cuoi}).
 
 Bước gia công không thuộc tổ nào nên không hiện ở Việc của tổ. Đặt nhà gia công, mang hàng đi và nhận hàng về
 làm ở màn Thuê gia công (xem \kh{gia-cong}{Thuê gia công}). Hàng nhà gia công trả về bước của tổ mình thì tổ
-thấy ở tab Giao và nhận như hàng từ tổ trong xưởng.
+thấy ở ô Nhận từ của việc, như hàng từ tổ trong xưởng.
 
 % ============================================================
 \Needspace*{30\baselineskip}
@@ -191,28 +191,28 @@ Kiểu \oo{Sản lượng} là sổ sản lượng của tổ: mỗi lệnh mộ
 lần ghi, việc phát sinh và số lượng. Chọn kỳ theo ngày bắt đầu, mặc định là Tháng này.
 
 \Needspace*{29\baselineskip}
+\Needspace*{29\baselineskip}
 \subsection{Ngăn của một việc}\label{ngan-viec}
 
 \rong[0.85\linewidth]{vtt-13-ngan-viec.png}
 
-Đầu ngăn là mã lệnh, tên sản phẩm, khách, tên công đoạn và trạng thái. Nút việc (Bắt đầu, Tạm dừng, Kết thúc, dấu
-ba chấm) nằm góc phải, đổi theo trạng thái.
+Đầu ngăn là mã lệnh, tên sản phẩm, khách, tên công đoạn và trạng thái. Nút chạy máy (Bắt đầu, Tạm dừng, Kết thúc,
+dấu ba chấm) nằm góc phải, đổi theo trạng thái.
 
-\so{1} Năm tab: \oo{Quy cách} (giấy, khổ, màu, số kẽm, kế hoạch khối lượng và giờ), \oo{Sản lượng} (chương
-\ref{ghi-san-luong}), \oo{Giao và nhận} (chương \ref{giao-nhan}), \oo{Vật tư} (chương \ref{vat-tu}),
-\oo{Lịch sử} (ai bấm gì, lúc nào). Cuối tab Quy cách là \oo{Ghi chú kỹ thuật} của lệnh
-và \oo{Ghi chú kế hoạch}: điều kế hoạch bộ phận dặn lúc giao việc, kèm tên người ghi và lúc ghi; không có thì ghi
-\q{Không có}.
+Ngăn có ba tab: \oo{Làm việc}, \oo{Vật tư} (chương \ref{vat-tu}) và \oo{Lịch sử}. Việc hằng ngày làm hết ở tab Làm
+việc, từ trên xuống:
 
-\so{2} \oo{Hàng đang tới đâu}: các bước của lệnh từ trên xuống, chữ \q{tổ mình} đánh dấu bước của tổ, cuối dải là
-Nhập kho thành phẩm. Câu đầu nói gọn hàng đang ở đâu.
+\begin{itemize}
+\item Khung vàng những việc phải làm trước khi bắt đầu, chỉ có khi còn vướng (mục \ref{chua-bat-dau}).
+\item Khối ba ô \oo{Nhận từ}, \oo{Tổ mình}, \oo{Giao sang} (chương \ref{giao-nhan}). Ô giữa có dòng \q{Bước 3 trên 7,
+xem tất cả}: bấm để thấy các bước của lệnh, tổ nào làm, bước nào đã xong.
+\item Khối \oo{Sản lượng}: Cần làm, Đã làm, Đã giao đi, Còn phải làm, thanh tiến độ, nút \oo{Ghi sản lượng} và bảng
+các lần ghi (chương \ref{ghi-san-luong}).
+\item Cột phải: \oo{Dặn dò} (dặn ở bước này, kỹ thuật dặn, kế hoạch dặn), \oo{Người và máy} (thợ, máy, khuôn),
+\oo{Quy cách} (bấm \oo{Xem đủ thông số} để thấy hết, kèm khối lượng và giờ dự kiến) và \oo{Tệp của lệnh}.
+\end{itemize}
 
-\so{3} \oo{Tiến độ}: số tốt trên số cần, Nhận vào, Lỗi, Đã giao đi, Chờ giao, Còn phải làm.
-
-\so{4} \oo{Việc}: máy (kèm phiếu sửa chữa đang mở của máy nếu có), thợ được giao, khuôn, dặn dò của kế hoạch.
-Dưới cùng là \oo{Tệp của lệnh}, file kế hoạch đính kèm.
-
-Việc chưa bắt đầu được thì đầu cột phải có thêm khung vàng \oo{Chưa bắt đầu được vì} (mục \ref{chua-bat-dau}).
+Tab Lịch sử ghi ai bấm gì, lúc nào, lọc được theo Chạy máy, Người và khuôn, Sản lượng, Bàn giao, Vật tư.
 
 \Needspace*{32\baselineskip}
 \subsection{Trên điện thoại}\label{dien-thoai}
@@ -222,12 +222,11 @@ Việc chưa bắt đầu được thì đầu cột phải có thêm khung vàn
 Màn hẹp thì mỗi việc thành một thẻ: công đoạn, trạng thái, vật tư, tốt / cần, hàng đang tới đâu, máy, quy cách,
 định mức vật tư. Bộ lọc và chip trạng thái vẫn ở đầu màn, kéo ngang để xem hết chip.
 
-Bấm thẻ để mở việc. Ngăn mở hết màn, có thêm tab \oo{Tổng quan} gom hàng đang tới đâu, tiến độ và phần việc mà
-máy tính để ở cột phải. Mũi tên góc trái để quay về danh sách.
+Bấm thẻ để mở việc. Ngăn mở hết màn, vẫn ba tab như trên máy tính, các khối xếp một cột. Nút chạy máy nằm cố định ở
+đáy màn, đang chạy thì có thêm nút \oo{Ghi số}. Dấu x góc phải để quay về danh sách.
 
 Thanh dưới cùng là các màn của riêng người dùng (Của tôi, Công của tôi, Nghỉ phép, Phiếu lương) và \oo{Menu} để
 mở thanh bên.
-
 
 % ============================================================
 \Needspace*{30\baselineskip}
@@ -236,9 +235,15 @@ mở thanh bên.
 Bộ phận vừa giao việc xuống thì cả tổ tự được giao vào việc. Tổ trưởng chỉnh lại cho đúng người đứng việc này.
 
 \canh{0.36}{vtt-21-giao-nguoi.png}{%
-\so{1} \oo{Bắt đầu}: bấm là việc chuyển sang Đang chạy, giờ máy bắt đầu tính. Không có hộp hỏi lại.
-\so{2} Mỗi thợ là một chip. Bấm dấu x trên chip để rút người ra.
-\so{3} \oo{+ Giao người} mở ô tìm theo tên hoặc mã. Cả tổ đã được giao thì ô báo \q{Không còn ai để giao.}
+Người làm ở khối \oo{Người và máy}, cột phải:
+
+\begin{itemize}
+\item Mỗi thợ một dòng. Bấm dấu x cạnh tên để rút người ra.
+\item \oo{Giao người} (đã có người thì ghi \oo{Giao thêm người}) mở ô tìm theo tên hoặc mã. Cả tổ đã được giao thì ô
+báo \q{Không còn ai để giao.}
+\end{itemize}
+
+Đủ người rồi thì bấm \oo{Bắt đầu} ở đầu ngăn: việc chuyển sang Đang chạy, giờ máy bắt đầu tính, không có hộp hỏi lại.
 
 Giao người và rút người cần ô Thực hiện lệnh. Người được giao là người hiện sẵn ở ô \q{Người làm lần này} khi ghi
 sản lượng (chương \ref{ghi-san-luong}).}
@@ -247,28 +252,29 @@ sản lượng (chương \ref{ghi-san-luong}).}
 \subsection{Vì sao chưa bắt đầu được}\label{chua-bat-dau}
 
 \canh{0.38}{vtt-24-chua-bat-dau-duoc.png}{%
-Nút Bắt đầu mờ thì khung vàng \oo{Chưa bắt đầu được vì} nói lý do. Có bốn lý do:
+Nút Bắt đầu mờ thì đầu tab Làm việc có khung vàng \q{Làm các việc này rồi mới bắt đầu được} (việc đang tạm dừng
+thì ghi \q{Chưa tiếp tục được}). Mỗi lý do một dòng, xử lý được ngay thì có nút trên dòng:
 
 \begin{itemize}
-\item Chưa giao thợ: việc chưa có ai. Tổ trưởng giao người.
-\item Chưa nhận khuôn: bước cần khuôn mà tổ chưa bấm Đã nhận khuôn (mục \ref{khuon}).
-\item Chưa nhận hàng bước trước: tổ trước chưa giao, hoặc đã giao mà tổ mình chưa bấm Xác nhận ở tab Giao và nhận.
-Ảnh bên là Ép kim đang chờ hàng cán màng thuê ngoài về.
-\item Chưa sẵn sàng vật tư: kho chưa cấp, hoặc mới cấp một phần (chương \ref{vat-tu}).
+\item Chưa giao cho thợ nào: nút \oo{Giao người}.
+\item Chưa nhận khuôn: nút \oo{Đã nhận khuôn} hoặc \oo{Yêu cầu xuất khuôn} (mục \ref{khuon}).
+\item Chưa nhận hàng từ bước trước: tổ trước đã giao thì có nút \oo{Nhận} kèm số; chưa giao thì ghi \q{Tổ trước chưa
+giao sang}.
+\item Máy đang dừng chờ sửa: sửa xong hoặc đổi máy.
+\item Vật tư chưa sẵn sàng: kho chưa cấp, hoặc mới cấp một phần (chương \ref{vat-tu}).
 \end{itemize}
 
-Bộ lọc \oo{Chưa bắt đầu được vì} ở đầu màn lọc đúng theo bốn lý do này, để tổ trưởng thấy ngay việc nào đang kẹt
-ở đâu.}
+Bộ lọc \oo{Chưa bắt đầu được vì} ở đầu màn lọc theo lý do, để tổ trưởng thấy ngay việc nào đang kẹt ở đâu.}
 
 \Needspace*{29\baselineskip}
 \subsection{Nhận khuôn và trả khuôn}\label{khuon}
 
 \canh{0.38}{vtt-25-nhan-khuon.png}{%
-Bước cần khuôn có dòng \oo{Khuôn} ở cột phải: mỗi khuôn một dòng gồm mã, tên và kích thước. Bước
+Bước cần khuôn có dòng \oo{Khuôn} ở khối Người và máy: mỗi khuôn một dòng gồm mã, tên và kích thước. Bước
 dùng nhiều khuôn thì dòng đổi tên thành \oo{Các khuôn}, chip ở danh sách ghi mã khuôn đầu kèm số khuôn còn lại
 (ví dụ \q{KB-0001 +2}). Mỗi khuôn ghi đang ở đâu: ở kho nào, vị trí nào, hay ở tổ nào. Khuôn còn nằm trong Kho khuôn thì bấm
-\so{1} \oo{Yêu cầu xuất khuôn}: kho nhận yêu cầu, xuất đủ khuôn của việc thì việc tự ghi đã nhận, tổ được báo ngay. Khuôn nằm hai kho
-thì ra hai yêu cầu. Khuôn chưa từng nhập kho thì lấy ra máy rồi bấm \oo{Đã nhận khuôn}, một lần bấm là nhận cả bộ.
+\oo{Yêu cầu xuất khuôn}: kho nhận yêu cầu, xuất đủ khuôn của việc thì việc tự ghi đã nhận, tổ được báo ngay. Khuôn nằm hai kho
+thì ra hai yêu cầu. Khuôn chưa từng nhập kho thì lấy ra máy rồi bấm \so{1} \oo{Đã nhận khuôn}, một lần bấm là nhận cả bộ.
 Khuôn đang ở tổ khác thì phần mềm báo tên tổ đó. Chip khuôn đổi thành \q{đã nhận}, Bắt đầu hết bị chặn vì khuôn.}
 
 \canh{0.38}{vtt-26-tra-khuon.png}{%
@@ -289,7 +295,8 @@ Bắt đầu xong, \so{1} chip trạng thái ghi \q{Đang chạy từ} và giờ
 
 Làm được bao nhiêu thì ghi bấy nhiêu, ghi nhiều lần trong một việc. Mỗi lần ghi là căn cứ tính lương khoán cho
 người làm lần đó: tiền của lần ghi chia cho những người được tick, theo tỷ lệ lương bù lỗ, cách tính ở
-\kb{nhan-su-luong-khoan}{Lương khoán khối Sản xuất}. Mở tab \oo{Sản lượng}, bấm \oo{+ Ghi sản lượng}.
+\kb{nhan-su-luong-khoan}{Lương khoán khối Sản xuất}. Ở tab Làm việc, khối \oo{Sản lượng}, bấm \oo{Ghi sản lượng}. Chưa bấm
+Bắt đầu thì nút mờ; việc đã kết thúc thì nút ghi \oo{Ghi bù sản lượng}.
 
 \canh{0.46}{vtt-30-ghi-san-luong.png}{%
 \so{1} \oo{Số lượng làm được}, theo đơn vị ra của bước (tờ in, con, cái). Bước phần mềm tính được trần từ hàng đã
@@ -319,7 +326,7 @@ khai ở \kb{danh-muc-khoan}{Tiền khoán của công đoạn}.
 gõ số, không làm thì để trống.
 
 Dưới Ghi chú, lệnh có bước sau nhận được lần giao thì có thêm dòng báo ghi xong sẽ tự đề xuất giao lần này sang
-bước nào. Bước sau thuộc tổ khác thì lần này nằm ở Giao đi chờ tổ đó xác nhận (chương \ref{giao-nhan}).}
+bước nào. Bước sau thuộc tổ khác thì ô Giao sang ghi số đang chờ tổ đó nhận (chương \ref{giao-nhan}).}
 
 Mục Ghi chú để ghi thêm điều cần nhớ của lần này. Có dòng \q{còn ghi được} thì không ghi vượt được số đó. Ghi nhiều
 hơn kế hoạch vẫn được nếu hàng nhận vào còn đủ.
@@ -329,10 +336,15 @@ hơn kế hoạch vẫn được nếu hàng nhận vào còn đủ.
 
 \rong[0.85\linewidth]{vtt-31b-mo-lan.png}
 
-Mỗi lần ghi là một dòng \q{Lần N}: lúc ghi, người làm, máy, số tốt, số hỏng. Bấm một dòng để mở ra: đơn giá khoán
-và bậc giá của lần đó, cùng nút \oo{Sửa số}. Giá khoán chụp lúc ghi: danh mục khoán đổi sau đó thì dòng có chip
-\q{danh mục đổi}, mở ra thấy số lúc ghi và số mới, bấm \oo{Cập nhật theo danh mục} để lần đó lấy số mới. Kỳ lương đã
-chốt thì không cập nhật được.
+Trên bảng là bốn số: \oo{Cần làm}, \oo{Đã làm}, \oo{Đã giao đi} (bước cuối ghi \oo{Đã gửi kho}), \oo{Còn phải
+làm}. Có hỏng hay lỗi thì ghi thêm một dòng dưới. Lệnh chưa có số kế hoạch thì chỉ hiện Đã làm và \q{Chưa có số kế
+hoạch}.
+
+Mỗi lần ghi là một dòng: \oo{Lần ghi} (lần mấy, lúc nào), \oo{Người làm}, \oo{Máy}, \oo{Số lượng}, \oo{Giao đi} (Chưa
+giao, Chờ nhận, Chờ nhận lại, Đã nhận). Bấm một dòng để mở ra: đơn giá khoán và bậc giá của lần đó, nút \oo{Sửa số},
+và nút \oo{Chọn lại lần giao} khi bên nhận chưa xác nhận. Giá khoán chụp lúc ghi: danh mục khoán đổi sau đó thì dòng
+có chip \q{danh mục đổi}, mở ra thấy số lúc ghi và số mới, bấm \oo{Cập nhật theo danh mục} để lần đó lấy số mới. Kỳ
+lương đã chốt thì không cập nhật được.
 
 \Needspace*{22\baselineskip}
 \subsection{Sửa số đã ghi}\label{sua-so}
@@ -347,63 +359,80 @@ số mới. Số sửa và lý do vào tab Lịch sử của việc.}
 \Needspace*{31\baselineskip}
 \section{Giao và nhận giữa các tổ}\label{giao-nhan}
 
-Tab \oo{Giao và nhận} có hai phần: \oo{Nhận vào} (hàng tổ trước giao cho mình) và \oo{Giao đi} (hàng mình giao cho
-bước sau).
+Giao nhận làm ngay ở tab Làm việc, trên khối ba ô: \oo{Nhận từ} (hàng tổ trước giao cho mình), \oo{Tổ mình} và
+\oo{Giao sang} (bước sau). Bước đầu lệnh ô Nhận từ ghi \q{Kho}: vật tư lấy theo phiếu xuất ở tab Vật tư. Hai bước liền
+nhau cùng một tổ thì ghi \q{Cùng tổ, không cần giao nhận}.
 
 \rong[0.85\linewidth]{vtt-40-giao-di.png}
 
-Ảnh là bước In sau hai lần ghi 150 và 100 tờ. Bước đầu tiên không nhận hàng của ai, Nhận vào ghi \q{từ kho}: vật tư
-lấy theo phiếu xuất ở tab Vật tư. Giao đi có hai dòng, mỗi lần ghi một dòng, đang \oo{chờ xác nhận} của bên nhận.
-Bấm \oo{Chọn lại} ở một dòng để đổi bước nhận (khi lệnh có nhiều nhánh). Nút \oo{Đề xuất giao} để giao tay phần
-hàng tốt chưa giao, dùng khi ghi sản lượng không tự đề xuất được, ví dụ bước sau có nhiều nhánh.
+Ghi sản lượng xong phần mềm tự đề xuất giao. Phần hàng tốt chưa giao, ví dụ bước sau có nhiều nhánh, thì ô Giao sang
+có nút \oo{Giao} kèm số: bấm mở hộp \oo{Đề xuất giao}, chọn nơi nhận. Dưới nút ghi số đang \q{chờ tổ sau nhận} và số
+\q{Đã nhận}; bấm vào để xem bảng \oo{Các lần giao}. Lần giao chưa ai xác nhận thì có nút \oo{Chọn lại} để đổi các lần
+ghi đi theo nó.
 
 \Needspace*{29\baselineskip}
 \subsection{Xác nhận nhận hàng}\label{xac-nhan}
 
 \rong[0.85\linewidth]{vtt-41-nhan-vao.png}
 
-Tổ sau thấy chấm đỏ trên tab Giao và nhận. Đếm hàng thực nhận rồi tổ trưởng bấm \so{1} \oo{Xác nhận} ở cột Bên
-nhận của dòng \oo{chờ xác nhận}. Bấm là xong, không có hộp hỏi lại. Cột Bên nhận đổi thành tên người bấm và giờ bấm,
-trạng thái đổi thành \oo{đã xác nhận}, khung \q{Chưa bắt đầu được vì} mất lý do chờ hàng. Người không có quyền xác
-nhận thì cột Bên nhận chỉ ghi \q{Chưa xác nhận}.
-
-Hai bước liền nhau cùng một tổ thì không phải xác nhận: dòng nhận ghi \q{Tự nhận (cùng tổ)} và đã xác nhận sẵn.
+Tổ sau thấy chấm đỏ trên tab Làm việc. Đếm hàng thực nhận rồi tổ trưởng bấm nút \oo{Nhận} kèm số ở ô Nhận từ. Bấm là
+xong, không có hộp hỏi lại. Tổ giao sửa số sau khi mình đã nhận thì nút đổi thành \oo{Xác nhận lại}. Người không có
+quyền xác nhận thì ô chỉ ghi số đang chờ tổ mình nhận. Bấm \q{Đã nhận \dots} để xem bảng \oo{Các lần nhận}: số, công
+đoạn giao, người giao, người nhận, giờ.
 
 \rong[0.85\linewidth]{vtt-43-da-nhan.png}
 
-Hàng thuê ngoài về (ảnh trên là 250 tờ cán màng về bước Ép kim) cũng xác nhận y như vậy. Cột Từ ghi tên nhà gia
-công.
+Hàng thuê ngoài về cũng nhận y như vậy. Cột Từ ghi tên nhà gia công.
 
 \Needspace*{8\baselineskip}
 \subsection{Hàng ở nhà gia công}\label{nhan-gia-cong}
 
-Bước ngay trước bước của tổ mình đang thuê ngoài thì đầu phần Nhận vào có dòng \q{Hàng <bước> ở <nhà gia công>
-hẹn về <ngày>} và số còn ở ngoài. Hàng về tới xưởng thì bấm \oo{Nhận hàng gia công}: hộp mở đúng việc, xem lại
-số đạt, số hỏng rồi bấm \oo{Nhận về} (\kh{tgc-phieu-nhan}{Nhận về}). Người bấm có quyền xác nhận
-ở tổ mình thì hàng vào Nhận vào ở trạng thái đã xác nhận, không phải bấm Xác nhận nữa. Nhận đủ thì dòng nhắc mất.
+Bước ngay trước bước của tổ mình đang thuê ngoài thì dưới khối ba ô có dòng \q{Hàng <bước> ở <nhà gia công> hẹn về
+<ngày>} và số còn ở ngoài. Hàng về tới xưởng thì bấm \oo{Nhận hàng gia công}: hộp mở đúng việc, xem lại số đạt, số
+hỏng rồi bấm \oo{Nhận về} (\kh{tgc-phieu-nhan}{Nhận về}). Người bấm có quyền xác nhận ở tổ mình thì hàng vào là đã
+nhận luôn, không phải bấm Nhận nữa. Nhận đủ thì dòng nhắc mất.
 
 Ngược lại, bước sau của tổ mình là bước thuê ngoài thì hàng giao đi không có ai trong xưởng xác nhận: người bấm
 \oo{Mang đi} ở màn Thuê gia công là nhận phần đó.
 
 \Needspace*{22\baselineskip}
-\subsection{Bước cuối: gửi nhập kho}\label{buoc-cuoi}
+\subsection{Bước cuối: gửi kho}\label{buoc-cuoi}
 
-Bước cuối của lệnh không giao cho tổ nào. Hàng tốt đã ghi thì gửi thẳng vào kho thành phẩm.
+Bước cuối của lệnh không giao cho tổ nào: ô Giao sang đổi thành \oo{Gửi về} Kho thành phẩm.
 
 \rong[0.85\linewidth]{vtt-44-gui-nhap-kho.png}
 
-\so{1} Số hàng tốt đã ghi mà chưa gửi kho. \so{2} \oo{Gửi nhập kho} gửi hết số đó, phần mềm tự tính nên không phải gõ.
-Bấm xong thì \so{3} \oo{Đã gửi kho} tăng lên. Thủ kho nhận yêu cầu ở màn Yêu cầu nhập xuất, lập phiếu và ghi sổ thì
-\so{4} \oo{Kho đã nhận} tự đổi, không phải mở lại màn.
+Hàng tốt đã ghi mà chưa gửi nằm ngay trên nút \oo{Gửi kho} kèm số. Bấm là gửi hết số đó, không phải gõ. Dưới nút ghi
+\q{Đã gửi kho} và \q{Kho đã nhận}. Thủ kho nhận yêu cầu ở màn Yêu cầu nhập xuất, lập phiếu và ghi sổ thì số Kho đã
+nhận tự đổi, không phải mở lại màn.
 
-Làm nhiều đợt thì gửi nhiều lần, mỗi lần là phần tốt ghi thêm từ lần gửi trước. Việc đã Kết thúc vẫn gửi được số còn lại.
-Đã gửi rồi thì sửa số của lần ghi không xuống dưới số đã gửi được. Kho huỷ yêu cầu thì số đó quay lại phần chưa gửi.
+Làm nhiều đợt thì gửi nhiều lần, mỗi lần là phần tốt ghi thêm từ lần gửi trước. Việc đã Kết thúc vẫn gửi được số còn
+lại. Đã gửi rồi thì sửa số của lần ghi không xuống dưới số đã gửi được. Kho huỷ yêu cầu thì số đó quay lại phần chưa
+gửi.
 
-Bấm được nút là người có ô Thực hiện lệnh ở tổ làm bước cuối. Bước cuối đi thuê gia công thì hàng vào kho khi bấm Nhận về ở
-màn Thuê gia công, tổ không phải gửi.
+Bấm được nút là người có ô Thực hiện lệnh ở tổ làm bước cuối. Bước cuối đi thuê gia công thì hàng vào kho khi bấm Nhận
+về ở màn Thuê gia công, tổ không phải gửi.
 
 Lệnh không có thao tác đóng. Mọi bước đã kết thúc, bước cuối gửi hết và kho nhận xong thì lệnh coi như làm xong (xem
 \kh{lenh-xong}{Khi lệnh xong}).
+
+\Needspace*{20\baselineskip}
+\subsection{Bài ghép khi xuống xưởng}\label{bai-ghep-xuong}
+
+Nhiều lệnh in chung một tờ thì gộp thành một bài (xem \kh{ghep-bai}{Ghép nhiều lệnh thành một bài}). Xuống xưởng, mỗi
+bước làm chung là \textbf{một việc} mang mã GB, tổ ghi sản lượng một lần cho cả bài.
+
+Mở việc đó, khối Sản lượng có bảng \oo{Các lệnh trong bài}: \oo{Lệnh}, \oo{Con trên tờ}, \oo{Cần}. Ở bước làm chung
+cuối cùng, nơi hàng tách về từng lệnh, bảng có thêm \oo{Đã in được} và \oo{Còn thiếu}; làm dư thì ghi \q{Dư}, đủ thì
+ghi \q{Đủ}.
+
+\rong{vtt-33-bai-ghep.png}
+
+Ghi sản lượng ở bước tách là phần mềm \textbf{tự giao sang từng lệnh}, tổ sau không phải bấm nhận. Bước sau còn làm
+trên tờ thì mỗi lệnh nhận nguyên số tờ; bước sau làm trên con thì số tờ nhân với số con của lệnh đó. Ô Giao sang ghi
+từng lệnh và số lệnh đó đã nhận. Bước sau là thuê ngoài thì phần của lệnh chờ bấm \oo{Mang đi} ở màn Thuê gia công.
+
+Sau khi tách, mỗi lệnh đi tiếp là một việc riêng, ghi và giao như lệnh thường.
 
 % ============================================================
 \Needspace*{31\baselineskip}
@@ -456,8 +485,8 @@ mở phiên chạy mới.}
 \rong{vtt-61b-hoan-thanh.png}
 
 \oo{Kết thúc} đóng việc, chip đổi thành \q{Hoàn thành} kèm giờ. Bấm là xong, không hỏi lại. Kết thúc được khi mọi
-hàng tốt đã ghi đều đã đề xuất giao sang bước sau. Còn hàng chưa giao thì phần mềm báo, tổ vào tab Giao và nhận bấm
-Đề xuất giao trước. Việc có khuôn thì sau Kết thúc mới trả khuôn (mục \ref{khuon}).
+hàng tốt đã ghi đều đã đề xuất giao sang bước sau. Còn hàng chưa giao thì ngăn hiện câu nhắc và đưa tới ô
+Giao sang, bấm \oo{Giao} trước. Việc có khuôn thì sau Kết thúc mới trả khuôn (mục \ref{khuon}).
 
 \Needspace*{9\baselineskip}
 \subsection{Đổi máy}\label{doi-may}
@@ -515,7 +544,7 @@ Tin hay tới với thợ và tổ trưởng:
 
 \begin{itemize}
 \item \oo{Tổ có việc mới}: bộ phận vừa giao việc xuống tổ.
-\item \oo{Lệnh \dots{} bàn giao hàng tới tổ}: tổ trước đề xuất giao, vào tab Giao và nhận (chương \ref{giao-nhan}).
+\item \oo{Lệnh \dots{} bàn giao hàng tới tổ}: tổ trước đề xuất giao, mở việc và bấm Nhận (chương \ref{giao-nhan}).
 \item \oo{Yêu cầu kho \dots{} có phản hồi}: kho vừa làm gì đó với phiếu vật tư của tổ.
 \item \oo{Yêu cầu đã hoàn tất}: yêu cầu do chính mình gửi đã được kho làm xong. Mỗi yêu cầu chỉ báo một dòng.
 \item Đơn của mình đã được duyệt hay bị từ chối (nghỉ phép, tăng ca, đi muộn về sớm), ghi tên người quyết.
@@ -575,20 +604,19 @@ thẳng chứng từ; nút chữ \oo{i} cuối dòng mở nội dung để đọ
 
 \begin{description}[style=nextline,leftmargin=0pt,font=\normalfont\tieude\small]
 \item[Bấm Bắt đầu không được?]
-Đọc khung vàng \q{Chưa bắt đầu được vì} ở cột phải của ngăn. Bốn lý do và cách gỡ
+Đọc khung vàng ở đầu tab Làm việc. Các lý do và cách gỡ
 ở mục \ref{chua-bat-dau}.
 
 \item[Tổ trước nói đã giao mà không thấy hàng?]
-Mở tab Giao và nhận. Dòng Nhận vào còn \q{chờ xác nhận} thì tổ
-trưởng bấm Xác nhận. Không có dòng nào là tổ trước chưa ghi sản lượng hoặc chưa đề xuất giao, hỏi tổ trước. Hàng
-thuê ngoài thì xem dòng hẹn về ở đầu Nhận vào: hàng về rồi thì bấm Nhận hàng gia công (mục
-\ref{nhan-gia-cong}).
+Mở việc, xem ô Nhận từ. Có nút \oo{Nhận} thì tổ trưởng bấm. Ghi \q{Chưa có lần giao nào} là tổ trước chưa ghi sản
+lượng hoặc chưa giao, hỏi tổ trước. Hàng thuê ngoài thì xem dòng hẹn về dưới khối: hàng về rồi thì bấm Nhận hàng gia
+công (mục \ref{nhan-gia-cong}).
 
 \item[Ghi nhầm số?]
-Tổ trưởng mở dòng Lần N ở tab Sản lượng, bấm Sửa số, ghi lý do (mục \ref{sua-so}).
+Tổ trưởng mở dòng lần ghi ở khối Sản lượng, bấm Sửa số, ghi lý do (mục \ref{sua-so}).
 
 \item[Không bấm được Kết thúc?]
-Còn hàng tốt chưa đề xuất giao. Vào tab Giao và nhận bấm Đề xuất giao.
+Còn hàng tốt chưa giao. Bấm nút Giao ở ô Giao sang.
 
 \item[Không thấy nút Trả khuôn?]
 Nút chỉ hiện sau khi việc đã Kết thúc.
@@ -600,8 +628,8 @@ chạy được công đoạn này thì Đổi máy (chương \ref{dung-ket-thuc
 \item[Thiếu giấy giữa chừng?]
 Tab Vật tư, Yêu cầu bổ sung, gõ số xin thêm (chương \ref{vat-tu}).
 
-\item[Không thấy nút Gửi nhập kho?]
-Nút chỉ có ở bước cuối của lệnh, trong phần Giao đi của tab Giao và nhận, và chỉ hiện với người có ô Thực hiện lệnh. Chưa ghi
+\item[Không thấy nút Gửi kho?]
+Nút chỉ có ở bước cuối của lệnh, ở ô Gửi về của tab Làm việc, và chỉ hiện với người có ô Thực hiện lệnh. Chưa ghi
 sản lượng thì chưa có gì để gửi (mục \ref{buoc-cuoi}).
 
 \item[Đã gửi mà Kho đã nhận vẫn chưa tăng?]
