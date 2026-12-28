@@ -39,6 +39,8 @@ describe("màu và cách in", () => {
     expect(muc.children[0].className).toBe("bi-muc__cum");
     expect(muc.children[0].textContent).toBe("CMYK");
     expect(muc.children[1].getAttribute("title")).toBe("PANTONE REFLEX BLUE C");
+    // Trên chip bỏ chữ PANTONE để còn chỗ cho phần phân biệt màu.
+    expect(muc.children[1].textContent).toBe("REFLEX BLUE C");
     expect(hang(container)).toBe(1);
   });
 });
