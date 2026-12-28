@@ -23,8 +23,8 @@ export default async ({ page, chup, khoanh, mo }) => {
   await o("Nguyễn Văn Hải", "Sản lượng").fill("120");
   await o("Nguyễn Văn Hải", "Lỗi").fill("2");
   await o("Bùi Văn Toàn", "Sản lượng").fill("100");
-  await o("Lê Thị Hoa", "Sản lượng").fill("80");
-  await o("Lê Thị Hoa", "Lỗi").fill("1");
+  if (await o("Lê Thị Hoa", "Sản lượng").count()) await o("Lê Thị Hoa", "Sản lượng").fill("80");
+  if (await o("Lê Thị Hoa", "Sản lượng").count()) await o("Lê Thị Hoa", "Lỗi").fill("1");
   await page.getByRole("button", { name: "Ghi chú" }).click();
   await page.getByRole("textbox", { name: "Ghi chú" }).fill("ca chiều");
   await page.waitForTimeout(300);
