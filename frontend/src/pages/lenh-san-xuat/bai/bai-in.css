@@ -55,7 +55,13 @@
 .bi-ql__sp { min-width: 112px; }
 @media (min-width: 721px) { .bi .bi-ql td[data-n="Giấy"] { min-width: 112px; } }
 /* Các dòng lệnh cao bằng nhau, dù một mặt hay hai hàng A B. */
-@media (min-width: 721px) { .bi .bi-ql tbody tr:not(.bi-ql__bai) td { height: 76px; } }
+@media (min-width: 721px) {
+  .bi .bi-ql tbody tr:not(.bi-ql__bai) td { height: 82px; }
+  /* `contain` để tên màu pha không đẩy cột phình ra: cột rộng theo `min-width`, còn thừa chỗ thì tên hiện thêm. */
+  .bi .bi-muc { contain: inline-size; min-width: 148px; max-width: none; }
+  .bi .bi-muc2 > span > .bi-muc { flex: 1 1 0; }
+  .bi .bi-mau, .bi .bi-ql td[data-n="Màu và cách in"] .bi-khac { display: block; }
+}
 /* Ba cột số đứng sát nhau đọc thành một cụm. */
 @media (min-width: 721px) { .bi .bi-ql th:nth-last-child(2), .bi .bi-ql td[data-n="Dư"] { padding-left: 12px; padding-right: 8px; } }
 .bi .bi-ql .bi-ql__bai td { background: #f8fafc; border-top: 1px solid var(--rule); }
@@ -72,7 +78,7 @@
 @media (max-width: 720px) { .bi .bi-kho .kk-o { width: 52px; } }
 .bi-kho.is-thieu input { border-color: #f59e0b; background: #fffbeb; }
 .bi-giay.is-thieu button { border-color: #f59e0b; background: #fffbeb; }
-/* Một mặt một dòng: bốn màu không co, màu pha co lại. `max-width` giữ cột không phình theo số màu pha. */
+/* Một mặt một dòng: bốn màu không co, màu pha co lại. */
 .bi-mau { display: inline-block; vertical-align: middle; }
 .bi-muc { display: flex; flex-wrap: nowrap; align-items: center; gap: 3px; max-width: 190px; }
 .bi-muc__cum { display: flex; flex: none; gap: 3px; }
@@ -203,3 +209,30 @@
 .bi .bi-to__tep .dkt-compact-drop { flex-wrap: wrap; padding: 12px; }
 .bi .bi-to__tep .dkt-tep { grid-template-columns: 52px minmax(0, 1fr); }
 .bi .bi-to__tep .dkt-tep__nut { grid-column: 1 / -1; flex-wrap: wrap; }
+
+/* Màn hẹp (1280, 1366, 1440): dồn lề và ô nhập để bảng Quy cách không cuộn ngang. */
+@media (min-width: 721px) and (max-width: 1599px) {
+  .bi .bi-ql { font-size: 12.5px; }
+  .bi .bi-ql th { white-space: normal; line-height: 1.25; }
+  .bi .bi-ql th, .bi .bi-ql td { padding-left: 2px; padding-right: 2px; }
+  .bi .bi-ql tr > :first-child { padding-left: 10px; }
+  .bi .bi-ql tr > :last-child { padding-right: 8px; }
+  .bi .bi-ql .bi-lenh small { max-width: 92px; }
+  .bi .bi-ql__sp { min-width: 80px; }
+  .bi .bi-ql td[data-n="Giấy"] { min-width: 80px; }
+  .bi .bi-giay { width: 116px; }
+  .bi .bi-kho .kk-o { width: 36px; }
+  .bi input.bi-o { width: 44px; padding: 0 7px; }
+  .bi .bi-muc { min-width: 116px; gap: 2px; }
+  .bi .bi-muc__cum { gap: 2px; }
+  .bi .bi-muc__pha { min-width: 14px; gap: 3px; }
+  .bi .bi-muc2 > span { gap: 3px; }
+}
+/* Dòng có màu pha thì nới cột cho tên hiện được. */
+.bi .bi-muc:has(.bi-muc__pha) { min-width: 200px; }
+@media (min-width: 721px) and (max-width: 1599px) { .bi .bi-muc:has(.bi-muc__pha) { min-width: 128px; } }
+@media (min-width: 1400px) and (max-width: 1599px) {
+  .bi .bi-muc:has(.bi-muc__pha) { min-width: 190px; }
+  .bi .bi-giay { width: 146px; }
+}
+@media (max-width: 720px) { .bi .bi-muc:has(.bi-muc__pha) { min-width: 0; } }
