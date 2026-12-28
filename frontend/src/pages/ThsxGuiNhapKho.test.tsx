@@ -43,8 +43,7 @@ function mo(ct: SxWorkItemChiTiet, tat: PhanHe[], tab: ThsxDrawerTab = "gn") {
 describe("ThsxDrawer · Gửi nhập kho khi tắt KCS", () => {
   it("bấm một lần gửi số máy chủ tính, nút khoá tới khi số mới về", async () => {
     const { guiNhapKho } = mo(chiTiet(), ["kcs"]);
-    expect(screen.getByText("còn 2.000 hộp chưa gửi kho")).toBeTruthy();
-    const nut = screen.getByRole("button", { name: "Gửi nhập kho" });
+    const nut = screen.getByRole("button", { name: "Gửi kho 2.000 hộp" });
     fireEvent.click(nut);
     expect(guiNhapKho).toHaveBeenCalledWith(1, "Đã gửi nhập kho 2.000 hộp.");
     await vi.waitFor(() => expect((nut as HTMLButtonElement).disabled).toBe(true));
@@ -52,20 +51,21 @@ describe("ThsxDrawer · Gửi nhập kho khi tắt KCS", () => {
 
   it("chỉ có Xem: thấy số, không thấy nút", () => {
     mo(chiTiet({ run: false, nhapKho: { con_gui: 800, da_gui: 1200, da_nhan: 1200 } }), ["kcs"]);
-    expect(screen.queryByRole("button", { name: "Gửi nhập kho" })).toBeNull();
-    expect(screen.getByText("Đã gửi kho").parentElement?.textContent).toBe("Đã gửi kho1.200 hộp");
-    expect(screen.getByText("Kho đã nhận").parentElement?.textContent).toBe("Kho đã nhận1.200 hộp");
+    expect(screen.queryByRole("button", { name: /Gửi kho/ })).toBeNull();
+    expect(screen.getByText("800 hộp chưa gửi kho")).toBeTruthy();
+    expect(screen.getByText("Đã gửi kho 1.200 hộp")).toBeTruthy();
+    expect(screen.getByText("Kho đã nhận 1.200 hộp")).toBeTruthy();
   });
 
   it("chưa ghi sản lượng thì nói chưa có hàng chờ gửi", () => {
     mo(chiTiet({ nhapKho: { con_gui: 0, da_gui: 0, da_nhan: 0 } }), ["kcs"]);
-    expect(screen.getByText("Chưa có hàng tốt nào chờ gửi kho.")).toBeTruthy();
+    expect(screen.getByText("Chưa có hàng gửi kho")).toBeTruthy();
   });
 
   it("tắt KCS: không còn tab KCS, không chữ KCS; đường dẫn tab cũ về tab mặc định", () => {
     mo(chiTiet(), ["kcs"], tabTuCu("kcs"));
     expect(screen.queryByRole("tab", { name: /KCS/ })).toBeNull();
-    expect(screen.getByRole("tab", { name: /Quy cách/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Làm việc" }).getAttribute("aria-selected")).toBe("true");
     // Tab Vật tư và Lịch sử tự gọi API / cần dữ liệu riêng — không có chữ KCS ở đó (đã rà bằng máy thử).
     for (const t of screen.getAllByRole("tab").filter((x) => !/Vật tư|Lịch sử/.test(x.textContent ?? ""))) {
       fireEvent.click(t);
@@ -76,6 +76,6 @@ describe("ThsxDrawer · Gửi nhập kho khi tắt KCS", () => {
   it("còn KCS thì như cũ: có tab KCS, bước cuối nói gửi kho ở tab KCS", () => {
     mo(chiTiet({ nhapKho: null }), []);
     expect(screen.getByRole("tab", { name: "KCS" })).toBeTruthy();
-    expect(screen.getByText("Bước cuối, hàng tốt đề nghị nhập kho ở tab KCS.")).toBeTruthy();
+    expect(screen.getByText("Đề nghị nhập kho ở tab KCS")).toBeTruthy();
   });
 });

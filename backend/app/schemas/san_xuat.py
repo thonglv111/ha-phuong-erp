@@ -117,6 +117,8 @@ class WorkItemOut(BaseModel):
     nhan_luc: datetime | None = None
     so_luong_vao: float | None = None
     so_luong_ra: float | None = None
+    # Số kế hoạch đang là số điền tạm (lệnh nhập từ sổ) — hai ô số trên trả về trống.
+    chua_co_ke_hoach: bool = False
     don_vi_vao: str | None = None
     don_vi_ra: str | None = None
     # Bước NGOÀI dòng giấy (ghi kẽm đếm bản, đóng thùng đếm thùng): vào = ra nên cột "SL vào → ra"

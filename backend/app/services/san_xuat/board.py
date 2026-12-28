@@ -254,6 +254,28 @@ def _dm(cv, khoa: str):
     return cv.dinh_muc_json.get(khoa) if isinstance(cv.dinh_muc_json, dict) else None
 
 
+# Lệnh nhập từ sổ T08 chưa có số kế hoạch nên được điền tạm con số này. Phần ĐỌC cho màn Việc của tổ
+# coi như không có kế hoạch; dữ liệu và luật trần ghi giữ nguyên.
+SO_KE_HOACH_TAM = 1_000_000_000
+
+
+def _la_ke_hoach_tam(cv) -> bool:
+    return any(v is not None and float(v) >= SO_KE_HOACH_TAM for v in (cv.so_luong_vao, cv.so_luong_ra))
+
+
+def _bo_so_tam(cv, so: dict) -> dict:
+    """Gỡ mọi con số suy ra từ số kế hoạch điền tạm. Số thực (đã nhận qua bàn giao, đã làm) giữ."""
+    if not _la_ke_hoach_tam(cv):
+        return so
+    so = dict(so)
+    for khoa in ("so_luong_vao", "so_luong_ra", "muc_tieu", "con_thieu"):
+        if khoa in so:
+            so[khoa] = None
+    if (so.get("nhan") or 0) >= SO_KE_HOACH_TAM:
+        so.update(nhan=None, nhan_ra=None, loi=None)
+    return so
+
+
 def _item_dict(cv, lsx_map, bg_map, may_map, nhom_map, phien_map=None, so_map=None,
                chay_ids: set[int] | None = None, kcs_map=None, khach_map=None,
                dvt_map=None) -> dict:
@@ -268,7 +290,7 @@ def _item_dict(cv, lsx_map, bg_map, may_map, nhom_map, phien_map=None, so_map=No
         khach = (khach_map or {}).get(("lsx", cv.lsx_id))
     else:
         nguon_ma, nguon_ten, nguon_loai, khach = "", "", "", None
-    return {
+    return _bo_so_tam(cv, {
         "id": cv.id,
         # Tổ THẬT của việc — bàn nút cha gộp việc nhiều tổ con, nên thao tác theo tổ (danh chọn
         # người, xác nhận nhận vật tư) phải lấy tổ ở đây chứ không lấy nút đang mở.
@@ -350,7 +372,8 @@ def _item_dict(cv, lsx_map, bg_map, may_map, nhom_map, phien_map=None, so_map=No
         # Người xem bấm được Bắt đầu / Tạm dừng / Kết thúc ngay trên dòng? Chỗ gọi không truyền
         # `chay_ids` (vd. khối "cong_viec" của drawer — drawer đọc `quyen`) thì cứ False.
         "chay_duoc": cv.id in (chay_ids or ()),
-    }
+        "chua_co_ke_hoach": _la_ke_hoach_tam(cv),
+    })
 
 
 def _viec_chay_duoc(db: Session, user: User, q: QuyenTo, rows: list) -> set[int]:
@@ -1610,7 +1633,7 @@ def chi_tiet_cong_viec(
         # Người tổ mình bày trong hộp Ghi sản lượng (10/10/2026): ai đang được giao, kèm nghỉ / đang
         # ở việc khác đã bắt đầu / đang sang hỗ trợ tổ khác, và có tick sẵn không.
         "nguoi_ghi": ung_vien_ghi(db, cv, [pc.employee_id for pc in roster], hom_nay()),
-        "san_luong": {
+        "san_luong": _bo_so_tam(cv, {
             "tong_tot": _tong_tot_cv,
             # Một tờ của bài giao cho mọi lệnh: cộng các lần giao ra gấp nhiều lần số đã làm.
             "da_giao": (min(sl.tong_da_giao(cv.id), _tong_tot_cv) if cv.bai_ghep_id
@@ -1697,7 +1720,7 @@ def chi_tiet_cong_viec(
                 }
                 for b in batches
             ],
-        },
+        }),
         "ban_giao_di": [
             _bg_dict(b, b.dich_cong_viec_id, doi_tac_map, me_map, ten_bg, ben_map)
             for b in bg_di
@@ -1711,7 +1734,9 @@ def chi_tiet_cong_viec(
         "cong_doan_truoc": dau_vao.cong_doan_truoc(db, sl, cv),
         "tran_ghi": (
             {**t, "da_ghi": _tong_tot_cv, "con_ghi_duoc": max(0.0, t["toi_da"] - _tong_tot_cv)}
-            if (t := dau_vao.tran_ghi(db, cv, repo=sl)) else None
+            if (t := dau_vao.tran_ghi(db, cv, repo=sl))
+            # Trần lấy từ số kế hoạch điền tạm thì không bày (máy chủ vẫn gác trần như cũ lúc ghi).
+            and t["da_nhan"] < SO_KE_HOACH_TAM else None
         ),
         "thieu_dau_vao": dau_vao.thieu_dau_vao(sl, cv),
         # Câu chặn Bắt đầu vì vật tư (spec 2026-10-18 §5.3) — cùng hàm cổng máy chủ dùng.
