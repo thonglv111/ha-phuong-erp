@@ -6,46 +6,15 @@ import { chuCon, chuConHoa } from "../../../lib/chuCon";
 import type { BaiTrongLenh } from "../../../api/lsxGhep";
 import { mauNhanh } from "../../../components/BaiGhepDagCanvas";
 import { KhungKho } from "../../../components/kho-giay/KhungKho";
-import { getPantoneColor, laMucPha } from "../../../components/MucIn";
 import { Select } from "../../../components/Select";
-import { classHan, ngay, nhanCachIn, num } from "../../keHoachSxShared";
+import { classHan, ngay, num } from "../../keHoachSxShared";
 import { nhanDonVi } from "../../lsxBuoc";
 import type { DanhMucBuoc } from "../danhMucBuoc";
 import type { NhapBai } from "./bai";
+import { MauIn } from "./MauIn";
 
 const so = (v: unknown) => Number(v) || 0;
 const khoChu = (rong: number, dai: number) => `${num(rong)} × ${num(dai)}`;
-
-/** Mực thường theo thứ tự C M Y K, màu pha đứng sau. */
-const thuTu = (m: string) => {
-  const i = ["C", "M", "Y", "K"].indexOf(m);
-  return i < 0 ? 4 : i;
-};
-
-export function MucCham({ muc }: { muc: string[] }) {
-  const sap = [...muc].sort((x, y) => thuTu(x) - thuTu(y));
-  const thuong = sap.filter((m) => !laMucPha(m));
-  return (
-    <span className="bi-muc">
-      {/* Mực CMYK đi thành một cụm không xuống dòng, chỉ màu pha mới xuống. */}
-      {thuong.length > 0 && <span className="bi-muc__cum">{thuong.map((m) => <b key={m} data-muc={m}>{m}</b>)}</span>}
-      {sap.filter(laMucPha).map((m) => (
-        <span key={m} className="bi-muc__pha"><i style={{ background: getPantoneColor(m).bg }} />{m}</span>
-      ))}
-    </span>
-  );
-}
-
-/** Mực hai mặt: một mặt thì một hàng, hai mặt thì hàng A và hàng B. */
-function Muc({ a, b }: { a: string[]; b: string[] }) {
-  if (!b.length) return <MucCham muc={a} />;
-  return (
-    <span className="bi-muc2">
-      <span><em>A</em><MucCham muc={a} /></span>
-      <span><em>B</em><MucCham muc={b} /></span>
-    </span>
-  );
-}
 
 export function QuyCachBang({
   d, lenhs, n, danhMuc, canSua, coRut, dangRut, du, onSua, onMoLenh, onRut, onMoDon,
@@ -115,7 +84,7 @@ export function QuyCachBang({
                     <i style={{ background: mauNhanh(i) }} />
                     <span>
                       <button type="button" className="bi-link" onClick={() => onMoLenh(t.lsx_id)}>{t.lsx_ma}</button>
-                      <small>{t.customer_name}</small>
+                      <small title={t.customer_name ?? undefined}>{t.customer_name}</small>
                     </span>
                   </span>
                 </td>
@@ -154,8 +123,7 @@ export function QuyCachBang({
                 </td>
                 <td data-n="Màu và cách in">
                   <span className={khacIn ? "bi-khac" : undefined} title={khacIn ? "Khác với cả bài" : undefined}>
-                    <Muc a={t.muc_a} b={t.muc_b} />
-                    {t.quy_cach_in && <small>{nhanCachIn(t.quy_cach_in)}</small>}
+                    <MauIn a={t.muc_a} b={t.muc_b} cachIn={t.quy_cach_in} />
                   </span>
                 </td>
                 <td className="p" data-n="Số lượng đặt">
@@ -234,10 +202,7 @@ export function QuyCachBang({
               ) : coKhoBai && <span className="bi-nowrap">{khoChu(n.kho_in_rong!, n.kho_in_dai!)}</span>}
             </td>
             <td data-n="Màu và cách in">
-              <span>
-                <Muc a={d.muc_a} b={d.muc_b} />
-                {d.quy_cach_in && <small>{nhanCachIn(d.quy_cach_in)}</small>}
-              </span>
+              <MauIn a={d.muc_a} b={d.muc_b} cachIn={d.quy_cach_in} />
             </td>
             <td />
             <td />

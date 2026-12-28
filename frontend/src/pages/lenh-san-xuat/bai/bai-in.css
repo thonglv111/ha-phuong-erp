@@ -41,7 +41,8 @@
 .bi-nowrap { white-space: nowrap; }
 .bi-lenh { display: flex; gap: 9px; align-items: flex-start; white-space: nowrap; }
 .bi-lenh i { width: 10px; height: 10px; border-radius: 3px; margin-top: 4px; flex: none; }
-.bi-lenh small { white-space: normal; }
+.bi .bi-lenh small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  white-space: normal; }
 .bi .bi-link { border: 0; background: none; padding: 0; min-height: 0; font: inherit; color: var(--rust); cursor: pointer;
   white-space: nowrap; box-shadow: none; }
 .bi .bi-link:hover { text-decoration: underline; }
@@ -53,6 +54,8 @@
   padding: 0 !important; font-weight: 400 !important; }
 .bi-ql__sp { min-width: 112px; }
 @media (min-width: 721px) { .bi .bi-ql td[data-n="Giấy"] { min-width: 112px; } }
+/* Các dòng lệnh cao bằng nhau, dù một mặt hay hai hàng A B. */
+@media (min-width: 721px) { .bi .bi-ql tbody tr:not(.bi-ql__bai) td { height: 76px; } }
 /* Ba cột số đứng sát nhau đọc thành một cụm. */
 @media (min-width: 721px) { .bi .bi-ql th:nth-last-child(2), .bi .bi-ql td[data-n="Dư"] { padding-left: 12px; padding-right: 8px; } }
 .bi .bi-ql .bi-ql__bai td { background: #f8fafc; border-top: 1px solid var(--rule); }
@@ -69,7 +72,9 @@
 @media (max-width: 720px) { .bi .bi-kho .kk-o { width: 52px; } }
 .bi-kho.is-thieu input { border-color: #f59e0b; background: #fffbeb; }
 .bi-giay.is-thieu button { border-color: #f59e0b; background: #fffbeb; }
-.bi-muc { display: flex; flex-wrap: wrap; gap: 3px; }
+/* Một mặt một dòng: bốn màu không co, màu pha co lại. `max-width` giữ cột không phình theo số màu pha. */
+.bi-mau { display: inline-block; vertical-align: middle; }
+.bi-muc { display: flex; flex-wrap: nowrap; align-items: center; gap: 3px; max-width: 190px; }
 .bi-muc__cum { display: flex; flex: none; gap: 3px; }
 .bi-muc b { width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 500;
   color: #fff; background: #475569; }
@@ -77,8 +82,9 @@
 .bi-muc b[data-muc="M"] { background: #db2777; }
 .bi-muc b[data-muc="Y"] { background: #eab308; }
 .bi-muc b[data-muc="K"] { background: #111827; }
-.bi-muc__pha { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
-.bi-muc__pha i { width: 12px; height: 12px; border-radius: 50%; }
+.bi-muc__pha { display: inline-flex; flex: 0 1 auto; min-width: 28px; align-items: center; gap: 4px; font-size: 12px; }
+.bi-muc__pha i { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+.bi-muc__pha span { min-width: 0; max-width: 84px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .bi-muc2 { display: grid; gap: 3px; }
 .bi-muc2 > span { display: flex; align-items: center; gap: 6px; }
 .bi-muc2 em { font-style: normal; font-size: 11px; color: var(--ash-2); width: 10px; }
