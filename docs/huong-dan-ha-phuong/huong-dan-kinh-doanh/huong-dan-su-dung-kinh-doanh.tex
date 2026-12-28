@@ -999,8 +999,7 @@ xuất sang kho. Nút mờ khi còn thiếu gì, chân form ghi rõ.
 Ngày giao chọn từ hôm nay trở đi. \oo{Người nhận}, \oo{Điện thoại}, \oo{Địa chỉ giao} điền sẵn theo đơn và sửa được:
 chữ trên phiếu là nơi nhận của lần giao này. Địa chỉ bắt buộc khi đi giao; khách tự lấy hàng thì để trống được. Gộp
 nhiều đơn mà đơn nào ghi nơi giao khác thì dưới ô địa chỉ có nút \oo{Dùng nơi của} đơn đó. Người có \oo{Xem tiền}
-thấy đơn giá, \oo{CK~\%}, \oo{Thuế} và thành tiền lấy từ đơn. \oo{In không có tiền} dùng khi phiếu giấy đi theo hàng
-không được ghi giá.
+thấy đơn giá, \oo{CK~\%}, \oo{Thuế} và thành tiền lấy từ đơn.
 
 \Needspace*{14\baselineskip}
 \subsection{Chọn cách giao}\label{giao-cach}
@@ -1045,6 +1044,8 @@ Ngăn phiếu đã đi duyệt có thêm tab \oo{Quy trình}: đã tới bước
 
 \rong[0.86\linewidth]{kd-80-pgh-ds.png}
 
+Ô tìm nhận số phiếu, khách, số đơn, số yêu cầu kho (DNX, DNN) hoặc số phiếu kho (PXK, PNK).
+
 \so{1} \oo{Phiếu mới}. \so{2} Cột \oo{Cách giao}. Đầu màn có ba lọc nhanh \oo{Giao hôm nay}, \oo{Chờ lập hóa đơn},
 \oo{Nháp}; nút \oo{Đã hủy} hiện cả phiếu đã hủy. Cột \oo{Trạng thái} cho biết phiếu đang ở đâu:
 
@@ -1072,12 +1073,19 @@ có quyền ghi hóa đơn bán. \so{4} Tab \oo{Sổ kho}: phiếu kho đã lậ
 cho biết hàng đã lập hóa đơn và thu tiền tới đâu; tab \oo{Nhật ký} ghi ai làm gì. Phiếu kho đã xuất và đi giao thì
 người có ô Thao tác đánh dấu được từng dòng đã lên xe.
 
+\so{5} Khối \oo{Yêu cầu kho} liệt kê đề nghị xuất, và đề nghị nhập khi khách trả hàng, kèm trạng thái và số phiếu kho đã
+ghi sổ. Trong lúc chờ, khối này nói bước tiếp theo, ví dụ \q{Kho đang giữ yêu cầu, chờ lập phiếu xuất.} Người vào được
+màn kho bấm số đề nghị để mở. Ở màn kho, cột \oo{Nguồn} ghi \oo{Phiếu giao} kèm số phiếu và số đơn; người có ô \oo{Xem}
+ở Phiếu giao hàng bấm số phiếu là mở đúng phiếu.
+
 \Needspace*{26\baselineskip}
 \subsection{In phiếu}\label{giao-in}
 
 \rong[0.62\linewidth]{kd-82-pgh-in.png}
 
-Người có \oo{Xem tiền} chọn được hai mẫu: \oo{Có giá} (phiếu xuất kho bán hàng, như ảnh) và \oo{Không giá (02-VT)}.
+Người có \oo{Xem tiền} chọn được hai mẫu: \oo{Có giá} (như ảnh) và \oo{Không giá (02-VT)}. Mẫu có giá là phiếu xuất kho
+02-VT theo Thông tư 133/2016, có cột \oo{Yêu cầu}, \oo{Thực xuất}, \oo{Đơn giá}, \oo{Thành tiền}, tổng tiền bằng chữ và
+năm ô ký; số trên phiếu là số phiếu giao, tiền chưa gồm thuế.
 Người không có ô này chỉ in được mẫu không giá. Phiếu in đi theo hàng cho khách ký nhận.
 
 \Needspace*{14\baselineskip}
