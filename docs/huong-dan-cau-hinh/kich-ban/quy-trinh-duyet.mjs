@@ -25,7 +25,7 @@ export default async ({ page, chup, khoanh, mo }) => {
     await veDanhSach();
     await page.mouse.move(1430, 60);
     const tabDau = await tab(page, /^Luồng duyệt/).boundingBox();
-    const tabCuoi = await tab(page, /^Phân việc/).boundingBox();
+    const tabCuoi = await tab(page, /^Ủy quyền/).boundingBox();
     const locDau = await page.getByText("Tất cả", { exact: true }).first().boundingBox();
     const locCuoi = await page.getByText("Không cần duyệt").first().boundingBox();
     const gop = (a, b) => ({ first: () => ({ boundingBox: async () => ({ x: a.x, y: a.y, width: b.x + b.width - a.x, height: a.height }) }) });
@@ -63,8 +63,6 @@ export default async ({ page, chup, khoanh, mo }) => {
 
   if (buoc === "duyet") {
     await mo("cong-viec");
-    await tab(page, /^Duyệt/).click();
-    await cho(page);
     await page.mouse.move(1430, 60);
     const gop = async (a, b) => {
       const x = await a.first().boundingBox();
@@ -73,7 +71,6 @@ export default async ({ page, chup, khoanh, mo }) => {
     };
     const nutDuyet = page.locator("tbody tr").getByRole("button", { name: /^Duyệt/ });
     await khoanh([
-      { loc: await gop(tab(page, /^Việc của tôi/), tab(page, /^Duyệt/)) },
       { loc: await gop(page.getByText("Chờ tôi duyệt"), page.getByText("Đã xong")), pad: 10 },
       { loc: await gop(page.locator("tbody tr").getByRole("button", { name: /^Mở/ }), nutDuyet.last()), pad: 6 },
     ]);

@@ -9,7 +9,7 @@ export default async ({ page: p, chup, khoanh, mo }) => {
   const cho = (ms = 1200) => p.waitForTimeout(ms);
   // Cắt bỏ thanh bên và thanh trên, chỉ giữ phần nội dung cao `h`.
   const cat = (h) => ({ x: 244, y: 56, width: p.viewportSize().width - 244, height: h });
-  const hopViec = async () => { await mo("cong-viec"); await tab(/^Duyệt/).click(); await cho(); };
+  const hopViec = async () => { await mo("cong-viec"); await cho(); };
   const ngan = () => p.locator(".kt-ngan").last();
   const catNgan = async (h) => { const b = await ngan().boundingBox(); return { x: b.x, y: 0, width: p.viewportSize().width - b.x, height: h }; };
 
@@ -17,7 +17,7 @@ export default async ({ page: p, chup, khoanh, mo }) => {
     await hopViec();
     const a = dong("Hoàng Anh Tú", "Nghỉ phép"), b = dong("Đặng Quốc Bảo", "Nghỉ phép");
     await a.locator("input[type=checkbox]").check(); await b.locator("input[type=checkbox]").check(); await cho(500);
-    await khoanh([{ loc: tab(/^Duyệt/) }, { loc: a.locator("input[type=checkbox]") }, { loc: nut(/Duyệt 2 đơn/), tren: true },
+    await khoanh([{ loc: a.locator("input[type=checkbox]") }, { loc: nut(/Duyệt 2 đơn/), tren: true },
       { loc: a.getByRole("button", { name: "Mở", exact: true }), tren: true }, { loc: a.getByRole("button", { name: "Duyệt", exact: true }), tren: true }]);
     await chup("ns-20-viec-duyet", cat(520));
     await a.locator("input[type=checkbox]").uncheck(); await b.locator("input[type=checkbox]").uncheck();

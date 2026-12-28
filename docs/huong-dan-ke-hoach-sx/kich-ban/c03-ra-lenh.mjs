@@ -28,7 +28,7 @@ export default async ({ page, chup, khoanh, xoaKhoanh, mo }) => {
     await xoaKhoanh();
   };
   if (BUOC === "sansang") {
-    const san = nut(/^Sẵn sàng lập kế hoạch$/);
+    const san = nut(/^Sẵn sàng$/);
     if (await san.count()) {
       console.log("cờ thiếu:", await page.getByText(/Còn thiếu \d+ mục/).allTextContents());
       await san.first().click({ timeout: 5000 });
@@ -47,7 +47,7 @@ export default async ({ page, chup, khoanh, xoaKhoanh, mo }) => {
   await khoanh([
     { loc: page.getByText(/Còn thiếu \d+ mục/).first() },
     { loc: nut(new RegExp(BUOC_KHUON)) },
-    { loc: nut(/^Sẵn sàng lập kế hoạch$/) },
+    { loc: nut(/^Sẵn sàng$/) },
     { loc: page.getByText(/^Vào máy$/i).first().locator("xpath=..") },
     { loc: nut(/Thuê gia công trọn gói/) },
     { loc: nut(/Xoá lệnh/) },
