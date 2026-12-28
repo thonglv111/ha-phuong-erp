@@ -5003,6 +5003,25 @@ Dòng GIẤY (`hang_loai='giay'`) ghi mã + khổ + số tờ nguyên, không c�
 
 ---
 
+### `bai_ghep_dinh_kem`
+
+**Purpose:** Tệp đính kèm của MỘT bài ghép, trước hết là file bình thật (28/12/2026). Bytes nằm trong kho file (`san-xuat/bai-ghep/<bai_ghep_id>/…`), đọc qua `/api/files` có kiểm quyền `san_xuat`. Bảng mới, `create_all` tự tạo.
+
+| Column | Type (SQLAlchemy → SQLite / Postgres) | Key | Null | Default | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `Integer` → `INTEGER` / `SERIAL` | **PK** | no | auto | Surrogate PK. |
+| `bai_ghep_id` | `Integer` → `INTEGER` | FK→`bai_ghep.id` (CASCADE), IX | no | — | Bài sở hữu tệp. Xoá bài ⇒ xoá dòng và dọn object trong kho. |
+| `ten_tep` | `String(255)` → `VARCHAR(255)` | — | no | — | Tên đã làm sạch để hiện. |
+| `file_url` | `String(500)` → `VARCHAR(500)` | — | no | — | `/api/files/san-xuat/bai-ghep/…`. |
+| `content_type` | `String(100)` → `VARCHAR(100)` | — | yes | — | Kiểu trình duyệt gửi lên, để màn biết tệp nào là ảnh. |
+| `kich_thuoc` | `Integer` → `INTEGER` | — | no | `0` | Số byte, tối đa 50MB/tệp. |
+| `nguoi_tai_id` | `Integer` → `INTEGER` | — | yes | — | Soft → `users.id`, máy chủ chốt từ tài khoản. |
+| `tai_luc` | `DateTime(timezone=True)` → `DATETIME` / `TIMESTAMPTZ` | — | no | now (UTC) | Lúc tải lên. |
+
+**Tất cả cột:** `id`, `bai_ghep_id`, `ten_tep`, `file_url`, `content_type`, `kich_thuoc`, `nguoi_tai_id`, `tai_luc`.
+
+---
+
 ### `vat_tu_giu_cho`
 
 **Purpose:** GIỮ CHỖ vật tư — phần tồn kho đã có **chủ**, chưa xuất nhưng không ai khác lấy được. Chủ dự án chốt 17/08/2026: *lệnh phải giữ được vật tư thì mới được xếp lịch.*
@@ -5068,6 +5087,9 @@ Trước đó bảng cân đối **chỉ đọc**, tồn không thuộc về ai:
 | `giay_chot_luc` | `DateTime(timezone=True)` | — | yes | — | **Không còn dùng từ 18/10/2026** (khâu tổ Cắt chốt giấy đã gỡ, giấy nằm ở bước nào thì bước đó lấy; giữ cột, không đọc không ghi). Lúc tổ Cắt chốt (mg 0356). Gỡ chốt ⇒ NULL. |
 | `giay_chot_boi_id` | `Integer` | — | yes | — | **Không còn dùng từ 18/10/2026** (khâu tổ Cắt chốt giấy đã gỡ, giấy nằm ở bước nào thì bước đó lấy; giữ cột, không đọc không ghi). Soft → `users.id` — người chốt (mg 0356). |
 | `nguon_giay` | `String(12)` | — | yes | — | Nguồn giấy của BÀI (mg 0447, spec 2026-10-24-chuan-bi-giay §8), cùng bốn giá trị `lsx.nguon_giay`; chọn theo tồn tự do trên giấy + khổ in + khổ nguyên của bài lúc tạo bài / thêm / bỏ thành viên. Lệnh thành viên dựng Cắt giấy cuộn / Tề giấy in theo nguồn này; bài gộp In thì các bước đó gộp thành bước chung đứng trước In chung. NULL = bài cũ / bài chưa chọn giấy. |
+| `giay_kho_rong` | `Integer` | — | yes | — | Khổ giấy bài đang lấy ở kho (mg `0552`): rộng tờ hoặc rộng cuộn, mm. NULL = chưa chọn. |
+| `giay_kho_dai` | `Integer` | — | yes | — | Chiều dài tờ đang lấy, mm; `0` = lấy cuộn. |
+| `giay_kho_tay` | `Boolean` | — | no | `false` | Người chọn tay khổ đang lấy; `false` = máy chọn phương án điểm cao nhất. |
 | `tach_sau_cong_doan_id` | `Integer` | — | yes | — | Công đoạn cuối còn chạy chung (mg `0532`, spec 2026-12-23 mục 6.2). NULL = tự động: chung từ In qua các bước khớp liên tiếp, tới hết bước đầu tiên đổi từ tờ sang con; người chọn tách ngay sau In thì lưu mã công đoạn In. Soft → `cong_doan.id`. |
 
 > **Derived, KHÔNG lưu cột** (engine `bai_ghep_service` tính lúc đọc): số tờ tốt = `max_i(ceil(lsx.so_luong_dat / so_con_tren_to))` · sản lượng dự kiến/dư mỗi thành viên · tổng tờ cấp = số tờ tốt + hao hụt · hạn in muộn nhất = `min(han_hoan_thanh_sx)` · % tờ dùng (fill).
@@ -5080,7 +5102,7 @@ Trước đó bảng cân đối **chỉ đọc**, tồn không thuộc về ai:
 
 - Một `bai_ghep` có nhiều `bai_ghep_thanh_vien` (cascade delete). Các FK danh mục (`giay_id`, `may_id`) là MỀM.
 
-**Tất cả cột:** `id`, `ma`, `ten`, `han_hoan_thanh_sx`, `is_rush`, `nguoi_phu_trach_id`, `trang_thai`, `giu_cho_bat`, `giay_id`, `kho_in_dai`, `kho_in_rong`, `may_id`, `hao_hut_setup`, `hao_hut_chay`, `ghi_chu`, `created_by`, `created_at`, `updated_at`, `giay_chot_cach`, `giay_chot_luc`, `giay_chot_boi_id`, `nguon_giay`, `tach_sau_cong_doan_id`.
+**Tất cả cột:** `id`, `ma`, `ten`, `han_hoan_thanh_sx`, `is_rush`, `nguoi_phu_trach_id`, `trang_thai`, `giu_cho_bat`, `giay_id`, `giay_kho_rong`, `giay_kho_dai`, `giay_kho_tay`, `kho_in_dai`, `kho_in_rong`, `may_id`, `hao_hut_setup`, `hao_hut_chay`, `ghi_chu`, `created_by`, `created_at`, `updated_at`, `giay_chot_cach`, `giay_chot_luc`, `giay_chot_boi_id`, `nguon_giay`, `tach_sau_cong_doan_id`.
 
 ---
 

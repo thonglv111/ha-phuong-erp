@@ -5,6 +5,7 @@
 // Hình dạng kết quả nhập Excel là CHUNG cho mọi màn (13 danh mục + Hồ sơ nhân sự) nên khai một
 // chỗ ở `rebuildCatalog`. `import type` ⇒ TS xoá lúc build, không đẻ vòng import lúc chạy.
 import type { ImportExcelOut } from "./rebuildCatalog";
+import { chuCon, chuConHoa } from "../lib/chuCon";
 import type { TrangThaiPhieu } from "./phieuGiaoHang";
 import { laAnhCanNen, nenNeuLaAnh } from "../lib/anhNen";
 import { cauLoi422 } from "./loi422";
@@ -853,8 +854,8 @@ export const LSX_THIEU_LABELS: Record<string, NhanMa> = {
   // số trang / trang mỗi tay (KHÔNG dùng con/tờ) — nên lệnh sách thiếu ở chỗ khác lệnh tờ rời.
   thieu_con_tren_to: (dv) =>
     dv.to && dv.tp
-      ? `Chưa khai Con/tờ — có công đoạn đổi ${dv.to} → ${dv.tp}`
-      : "Chưa khai Con/tờ — có công đoạn đổi cách đếm",
+      ? `Chưa khai ${chuConHoa()}/tờ — có công đoạn đổi ${dv.to} → ${dv.tp}`
+      : `Chưa khai ${chuConHoa()}/tờ — có công đoạn đổi cách đếm`,
   thieu_manh_xa: (dv) =>
     dv.toNguyen && dv.to
       ? `Chưa có số mảnh xả — có công đoạn đổi ${dv.toNguyen} → ${dv.to}`
@@ -883,7 +884,7 @@ export const BAI_GHEP_THIEU_LABELS: Record<string, string> = {
   thieu_thanh_vien: "Cần ít nhất 2 lệnh",
   thieu_giay: "Chưa chọn giấy chạy chung",
   thieu_kho_in: "Chưa có khổ tờ in chung",
-  thieu_ups: "Có thành viên chưa khai số con/tờ",
+  get thieu_ups() { return `Có thành viên chưa khai số ${chuCon()}/tờ`; },
   // Chưa gộp bước nào = N lệnh rời, chưa phải bài ghép. Đây là trạng thái MẶC ĐỊNH của bài mới
   // tạo, nên thiếu nhãn là ai mở bài cũng thấy chữ mã trần.
   thieu_buoc_chung: "Chưa gộp bước nào — chọn bước cùng công đoạn ở các lệnh rồi bấm Gộp",
@@ -892,7 +893,7 @@ export const BAI_GHEP_THIEU_LABELS: Record<string, string> = {
   khac_giay: "Giấy của bài lệch giấy đang khai ở một thành viên",
   buoc_chung_thieu_thanh_vien: "Bước dùng chung chưa gộp đủ mọi thành viên trong bài",
   thieu_buoc_chung_tren_giay: "Chưa có bước dùng chung nào nằm trên dòng giấy (điểm toả)",
-  vuot_con_toi_da: "Số con/tờ vượt khả năng khổ tờ ghép",
+  get vuot_con_toi_da() { return `Số ${chuCon()}/tờ vượt khả năng khổ tờ ghép`; },
   vuot_dien_tich: "Diện tích thành phẩm vượt quá tờ ghép",
 };
 
@@ -1059,7 +1060,7 @@ export interface BaiGhepSoTo {
   /** T1: hao THẬT đang áp (tôn trọng khai tay/khai 0) + tỷ lệ hao/tốt (cảnh báo makeready nuốt sản lượng). */
   hao_ap_dung: number; ty_le_hao: number;
   /** T4: breakdown hao đề xuất per bước chung — để tooltip "Giấy lĩnh kho" nối tổng với thẻ. */
-  hao_theo_buoc: { ten: string; hao: number }[];
+  hao_theo_buoc: { ten: string; hao: number; don_vi?: string | null }[];
   to_nguyen_can: number; so_buoc_chung: number;
   rows: { thanh_vien_id: number; lsx_id: number; can: number; con: number; co_gop: boolean;
           toa_step_key: string | null;
@@ -1911,6 +1912,8 @@ export interface SxLotVao {
 }
 export interface SxBatch {
   id: number;
+  /** Lần giao bài ghép tự chia từ lần ghi này (không nằm trong `batch_ids` của lần giao). */
+  ban_giao_toa?: number[];
   bat_dau: string;
   ket_thuc: string;
   /** Ngày làm ghi tay (Sản xuất tại xưởng); null = lần ghi thường. Giờ bắt đầu/kết thúc chỉ là giờ nhập thật. */
@@ -2092,9 +2095,21 @@ export interface SxBanGiao {
 }
 /** CHẶNG SAU theo routing lệnh — đích bàn giao hợp lệ duy nhất. Nhiều dòng khi bước sau tách lần
  *  chạy ("lần k/N") hoặc routing rẽ nhánh; rỗng = bước cuối lệnh — không bàn giao, thành phẩm vào kho qua KCS. */
+export interface SxLenhTrongBai {
+  lsx_id: number;
+  lsx_ma: string;
+  ten: string;
+  con: number;
+  can: number;
+  /** Null ở bước chung chưa tách ra từng lệnh. `con_thieu` âm là dư. */
+  da_in: number | null;
+  con_thieu: number | null;
+}
 export interface SxBanGiaoChangSau {
   cong_viec_id: number;
   ten_cong_doan: string;
+  /** Chỉ có ở việc của bài ghép. */
+  lsx_ma?: string | null;
   to_id: number | null;
   to_ten: string | null;
   du_kien_bat_dau: string | null;
@@ -2338,6 +2353,8 @@ export interface SxWorkItemChiTiet {
   routing?: SxRoutingBuoc[];
   /** Việc là điểm tách của bài ghép: mỗi lần ghi tự chia số sang các lệnh trong bài. */
   chia_sang_lenh?: boolean;
+  /** Chỉ có ở việc của bài ghép. */
+  lenh_trong_bai?: SxLenhTrongBai[] | null;
   /** Bước cuối tự làm, bản cài không dùng KCS: số còn gửi kho được, đã gửi, kho đã nhận. */
   nhap_kho?: import("./sanXuatXuong").NhapKhoBuoc | null;
   dai_duoi?: SxDaiDuoi | null;
@@ -13201,8 +13218,8 @@ export const api = {
    *  thành viên một phòng ban "Tổ KCS" (mg 0306) — không phải ô quyền của vai. */
   myAccess(
     token: string,
-  ): Promise<{ modules: string[]; permissions: ModuleCapability[]; phan_he_tat?: string[] }> {
-    return authed<{ modules: string[]; permissions: ModuleCapability[]; phan_he_tat?: string[] }>(
+  ): Promise<{ modules: string[]; permissions: ModuleCapability[]; phan_he_tat?: string[]; chu_bat?: boolean }> {
+    return authed<{ modules: string[]; permissions: ModuleCapability[]; phan_he_tat?: string[]; chu_bat?: boolean }>(
       "/api/auth/permissions",
       token,
     );

@@ -15,6 +15,7 @@ from app.models.lsx import TT_SAN_SANG
 from app.models.phieu_tinh_gia import PhieuThanhPhan, PhieuThanhPham, PhieuTinhGia
 from app.models.vat_lieu_kho import GiayNguyen
 from app.services.kho_giay import kg_tu_to
+from app.services.lsx_service import LsxConflict
 from app.services.san_xuat.buoc_giay_bai import buoc_lay_giay_bai_lo
 from tests.ho_tro_buoc_chung import gop_buoc
 from tests.test_bai_ghep_service import bg_svc  # noqa: F401 — fixture dùng chung
@@ -63,10 +64,12 @@ def _ptg_hai_hop(db, *, song_a: bool = False) -> PhieuTinhGia:
     return p
 
 
-def _hai_lenh(db, orders, lsx_svc, admin, customer, *, song_to=None, **kw):
+def _hai_lenh(db, orders, lsx_svc, admin, customer, *, song_to=None, ton_nguyen=True, **kw):
     ptg = _ptg_hai_hop(db, **kw)
     if song_to:
         _ton(db, "G-SONGE", *song_to, "to", 999_999)
+    if ton_nguyen:      # kho có khổ nguyên 650×860: phương án điểm cao nhất là tờ to (xả 2)
+        _ton(db, "G-DUP350", 650, 860, "to", 999_999)
     d = _don_da_chuyen_sx(db, orders, admin, customer, ptg)
     ids = [l["order_line_id"] for l in lsx_svc.preview(d.id)["lines"]]
     a, b = lsx_svc.tao(order_id=d.id, order_line_ids=ids, actor=admin)
@@ -92,14 +95,18 @@ def _gop_in(db, bg_svc, lsx_svc, admin, bg, a, b):
 
 def test_lenh_vao_bai_dung_khau_theo_nguon_bai_giu_te_song(db, orders, lsx_svc, bg_svc, admin, customer):
     _le_song(db, 5)
-    a, b = _hai_lenh(db, orders, lsx_svc, admin, customer, song_a=True, song_to=(430, 650))
+    a, b = _hai_lenh(db, orders, lsx_svc, admin, customer, song_a=True, song_to=(430, 650), ton_nguyen=False)
     assert "TGI" not in _ma(db, lsx_svc.get(a.id))
+
+    _ton(db, "G-DUP350", 790, 1090, "to", 999_999)   # không phải khổ nguyên của phiếu
 
     bg = bg_svc.tao(lsx_ids=[a.id, b.id], actor=admin)
 
-    assert bg.nguon_giay == "mua"
+    # Chấm điểm như lệnh: tờ to đang có trong kho thắng tờ đúng khổ in chưa có hàng.
+    assert (bg.giay_kho_rong, bg.giay_kho_dai, bg.giay_kho_tay) == (790, 1090, False)
+    assert bg.nguon_giay == "to_nguyen"
     a, b = lsx_svc.get(a.id), lsx_svc.get(b.id)
-    assert a.nguon_giay == b.nguon_giay == "mua"
+    assert a.nguon_giay == b.nguon_giay == "to_nguyen"
     assert _ma(db, a) == ["TGI", "CD-IN-BG", "TS", "BTĐ", "CD-CAN-BG"]
     assert _ma(db, b) == ["TGI", "CD-IN-BG", "CD-CAN-BG"]
 
@@ -172,7 +179,7 @@ def test_khvt_bai_mot_dong_giay_o_buoc_chung_dau(db, orders, lsx_svc, bg_svc, sv
 
 
 def test_khvt_bai_cuon_ra_kg_theo_rong_cuon(db, orders, lsx_svc, bg_svc, svc, admin, customer):
-    a, b = _hai_lenh(db, orders, lsx_svc, admin, customer)
+    a, b = _hai_lenh(db, orders, lsx_svc, admin, customer, ton_nguyen=False)
     _ton(db, "G-DUP350", 870, 0, "kg", 50_000)
     bg = bg_svc.tao(lsx_ids=[a.id, b.id], actor=admin)
     assert bg.nguon_giay == "cuon"
@@ -263,3 +270,28 @@ def test_bai_nhap_cu_lech_khau_te_tu_ve_dung_khi_dong_bo(db, orders, lsx_svc, bg
 
     assert "TGI" in _ma(db, lsx_svc.get(b.id))
     assert [db.get(CongDoan, c.cong_doan_id).ma for c in _chung(db, bg)][0] == "TGI"
+
+
+def test_thieu_ton_lay_to_dung_kho_in(db, orders, lsx_svc, bg_svc, admin, customer):
+    a, b = _hai_lenh(db, orders, lsx_svc, admin, customer, ton_nguyen=False)
+
+    bg = bg_svc.tao(lsx_ids=[a.id, b.id], actor=admin)
+
+    assert (bg.nguon_giay, bg.giay_kho_rong, bg.giay_kho_dai) == ("to_in", 430, 650)
+    assert "TGI" not in _ma(db, lsx_svc.get(a.id))
+
+
+
+def test_lenh_trong_bai_chi_khoa_giay_song_van_doi_duoc(db, orders, lsx_svc, bg_svc, admin, customer):
+    _le_song(db, 5)
+    a, b = _hai_lenh(db, orders, lsx_svc, admin, customer, song_a=True, song_to=(430, 650))
+    bg_svc.tao(lsx_ids=[a.id, b.id], actor=admin)
+
+    vl = lsx_svc.phuong_an_vat_lieu(lsx_svc.get(a.id))
+
+    assert vl["giay"] is None and vl["khoa"] is None and vl["song"]["dang_lay"]
+    lsx_svc.doi_vat_lieu(lsx_id=a.id, vat_lieu="song", rong=None, dai=None, tru_le_mm=3,
+                         ve_tot_nhat=False, actor=admin)
+    with pytest.raises(LsxConflict):
+        lsx_svc.doi_vat_lieu(lsx_id=a.id, vat_lieu="giay", rong=None, dai=None, tru_le_mm=None,
+                             ve_tot_nhat=True, actor=admin)

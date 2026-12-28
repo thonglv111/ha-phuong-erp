@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Mous
 import { ChevronDown, ChevronRight } from "lucide-react";
 
 import { ApiError, api } from "../../api/client";
+import { chuCon } from "../../lib/chuCon";
 import {
   lsxGhepApi, type BaiTrongLenh, type DonViLsx, type DongChuaCoLenh, type TabLenh,
 } from "../../api/lsxGhep";
@@ -531,7 +532,7 @@ export function DanhSachLenh({
         <ConfirmDialog
           open
           title={`Rút ${hop.rut[1].ma} khỏi ${hop.rut[0].ma}?`}
-          message={`Bài chỉ có hai lệnh nên rút là tan bài: số con trên tờ, công đoạn làm chung, vật tư và khuôn đã khai cho ${hop.rut[0].ma} sẽ mất.`}
+          message={`Bài chỉ có hai lệnh nên rút là tan bài: số ${chuCon()} trên tờ, công đoạn làm chung, vật tư và khuôn đã khai cho ${hop.rut[0].ma} sẽ mất.`}
           confirmLabel="Rút và tan bài"
           cancelLabel="Thôi"
           busy={ban}

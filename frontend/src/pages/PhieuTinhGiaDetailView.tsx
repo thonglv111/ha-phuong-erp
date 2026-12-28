@@ -5,6 +5,7 @@
 // khi phiếu còn nháp) hoặc update(pid) — BE replace-all + tính lại + snapshot → refresh từ Out.
 // LƯU = TÍNH, và phiếu KHÔNG vào DB cho tới lần lưu đầu tiên (chống phiếu rỗng bỏ lại).
 import { MA_LOAI_KHUON, chuLoaiKhuon } from "../lib/loaiKhuon";
+import { chuCon } from "../lib/chuCon";
 import { PtgKhoiKhuon } from "./PtgKhoiKhuon";
 import { boKhuonCoSan, goiKhuon, khuonTuMayChu, type BuocKhuon } from "./ptgKhuon";
 import BuocVatTu, {
@@ -3329,7 +3330,7 @@ function ComponentModal({
                       <span>Trang mỗi mặt</span>
                       <span
                         className="tg-tag tg-tag--auto"
-                        title="Sách gấp nguyên tờ, không cắt rời — không có số con"
+                        title={`Sách gấp nguyên tờ, không cắt rời — không có số ${chuCon()}`}
                       >
                         <AutoIcon /> theo tay
                       </span>
@@ -3347,7 +3348,7 @@ function ComponentModal({
                 ) : (
                 <div className="tg-field tg-span-6">
                   <span className="tg-microlabel">
-                    <span>Số con</span>
+                    <span>Số {chuCon()}</span>
                     {c.con_auto ? (
                       canBinhBai ? (
                         <span className="tg-tag tg-tag--auto">
@@ -3381,7 +3382,7 @@ function ComponentModal({
                   />
                   {!c.con_auto && (
                     <span className="tg-hint" style={{ marginTop: "2px" }}>
-                      Đang ĐÈ số con — engine không bình bài lại. Xoá ô để tính tự động.
+                      Đang ĐÈ số {chuCon()} — engine không bình bài lại. Xoá ô để tính tự động.
                     </span>
                   )}
                 </div>
@@ -3850,7 +3851,7 @@ function ComponentModal({
                         {fmt(liveMeta.so_luong)} {c.don_vi_tinh || "cái"}
                         {(liveMeta.so_to_per_sp ?? 1) > 1 ? ` × ${fmt(liveMeta.so_to_per_sp ?? 1)} tờ` : ""}
                         {" ÷ "}
-                        {fmt(liveMeta.con)} con
+                        {fmt(liveMeta.con)} {chuCon()}
                       </em>
                     ) : null)}
                 </span>

@@ -115,7 +115,7 @@ export function LsxBuocDrawer({
   // (`onDoiMay` vẫn là prop nhưng drawer thôi chọn máy từ 07/11/2026, máy do bộ phận chọn.)
   onDoiTo,
   tabDau,
-  nutLuu = "Lưu công đoạn",
+  nutLuu = "Lưu thay đổi",
   onClose,
   onPrev,
   onNext,
@@ -1290,7 +1290,7 @@ export function KhuonCuaBuoc({
     }
     const loai = loaiMoi || row.tooling_types[0] || "";
     if (row.id == null) {
-      setLoi("Lưu công đoạn trước rồi mới tạo khuôn mới.");
+      setLoi("Lưu thay đổi trước rồi mới tạo khuôn mới.");
       return;
     }
     setDangTao(true);

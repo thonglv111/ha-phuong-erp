@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.db import SessionLocal
 from app.models.audit import AuditLog
 from app.models.bai_ghep import BaiGhep, BaiGhepThanhVien
-from app.models.bai_ghep_cong_doan import BaiGhepCongDoan
+from app.models.bai_ghep_cong_doan import BaiGhepCongDoan, BaiGhepCongDoanMap
 from app.models.cong_doan import CongDoan
 from app.models.module_notification import ModuleNotification
 from app.models.user import User
@@ -438,22 +438,26 @@ def test_mot_lan_luu_bai(client):
     cu = bai["updated_at"]
 
     sau = _ok(client.put(f"{API}/{bai['id']}", headers=h, json={
-        "giay_id": None, "kho_in_dai": 650, "kho_in_rong": 430, "bu_hao": 0,
+        "giay_id": None, "kho_in_dai": 650, "kho_in_rong": 430,
         "so_con": [{"lsx_id": a, "so_con_tren_to": 4}, {"lsx_id": b, "so_con_tren_to": 6}],
         "ghi_chu": "bình tay", "updated_at": cu,
     }))
     assert (sau["giay_id"], sau["kho_in_dai"], sau["kho_in_rong"]) == (None, 650, 430)
-    assert (sau["hao_hut_setup"], sau["hao_hut_chay"]) == (0, 0)
+    assert (sau["hao_hut_setup"], sau["hao_hut_chay"]) == (None, None)
     assert [t["so_con_tren_to"] for t in sau["thanh_vien"]] == [4, 6]
     assert sau["ghi_chu"] == "bình tay"
+
+    with SessionLocal() as db:
+        cau = db.query(AuditLog).filter_by(action="sua_bai_ghep").order_by(AuditLog.id.desc()).first().detail
+    ma = {t["lsx_id"]: t["lsx_ma"] for t in sau["thanh_vien"]}
+    assert f"Con trên tờ: {ma[a]} trống → 4, {ma[b]} trống → 6" in cau
 
     r = client.put(f"{API}/{bai['id']}", headers=h, json={"ghi_chu": "đè", "updated_at": cu})
     assert r.status_code == 409 and "tải lại" in r.json()["detail"], r.text
 
     r = client.put(f"{API}/{bai['id']}", headers=h, json={
-        "bu_hao": None, "nguoi_phu_trach_id": ids["lam2"]})
+        "nguoi_phu_trach_id": ids["lam2"]})
     assert r.status_code == 200, r.text
-    assert (r.json()["hao_hut_setup"], r.json()["hao_hut_chay"]) == (None, None)
     assert r.json()["nguoi_phu_trach_id"] == ids["lam"], "PUT bài không đổi người phụ trách"
 
     r = client.put(f"{API}/{bai['id']}", headers=h, json={"so_con": [{"lsx_id": 999, "so_con_tren_to": 1}]})
@@ -554,3 +558,28 @@ def test_tu_choi_ghep_vi_giu_hang_noi_ro_lenh_nao_va_bam_gi(client):
         "LSX-GB-2 đang giữ hàng nên chưa ghép được. Mở Kế hoạch vật tư, xem theo Lệnh, "
         "bấm Nhả hàng ở dòng LSX-GB-2 rồi ghép lại."
     )
+
+
+def test_bang_danh_muc_doi_cua_lenh_bo_qua_buoc_lam_chung(client, monkeypatch):
+    from app.routers.lsx_bai_ghep import _svc
+    from app.services import lsx_service
+
+    monkeypatch.setattr(lsx_service, "vat_tu_lech", lambda *_: {
+        "them": [], "bo": [], "lech": [{"hang_loai": "vat_tu", "vat_tu_id": 1, "ten": "thử"}]})
+    monkeypatch.setattr(lsx_service.LsxService, "_vat_tu_bung",
+                        lambda *a, **k: ([{"hang_loai": "vat_tu", "vat_tu_id": 1}], []))
+    ids = _nen()
+    a, b = _lsx(ids, 1), _lsx(ids, 2)
+    h = _login(client, "gb_lam")
+
+    def buoc_bi_soi():
+        with SessionLocal() as db:
+            svc = _svc(db)._lsx_svc()
+            return {m["step_key"] for m in svc._soi_danh_muc(svc.get(a))}
+
+    truoc = buoc_bi_soi()
+    bai = _ok(_ghep(client, h, [a, b]))
+    with SessionLocal() as db:
+        chung = set(db.scalars(select(BaiGhepCongDoanMap.lsx_step_key)))
+    assert truoc & chung, "bài phải gộp được ít nhất một bước thì ca này mới có nghĩa"
+    assert bai["id"] and not (buoc_bi_soi() & chung)

@@ -18,6 +18,7 @@ import {
   type SxSanLuongTo, type SxSlCongDoan, type SxSlKho, type SxSlLenh, type SxSlMe,
 } from "../api/client";
 import { useAuth } from "../auth/useAuth";
+import { chuConHoa } from "../lib/chuCon";
 import { Icon } from "../components/Icons";
 import { PhanTrangDayDu } from "../components/PhanTrangDayDu";
 import {
@@ -105,7 +106,7 @@ function cm(mm: number): string {
 function QuyCachLenh({ qc }: { qc: SxSlLenh["quy_cach"] }) {
   if (!qc) return <span className="thsx-sl__trong">Chưa có quy cách</span>;
   const kho: [string, SxSlKho | null][] = [
-    ["Tờ nguyên", qc.to_nguyen], ["Tờ in", qc.to_in], ["Con", qc.con],
+    ["Tờ nguyên", qc.to_nguyen], ["Tờ in", qc.to_in], [chuConHoa(), qc.con],
   ];
   return (
     <div className="thsx-sl__qc">

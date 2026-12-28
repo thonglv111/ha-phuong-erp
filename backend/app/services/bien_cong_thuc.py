@@ -25,6 +25,8 @@ import keyword
 import re
 import unicodedata
 
+from ..phan_he import chu_he_thong
+
 # Bốn ô gõ công thức. Ba ô đầu là công thức TIỀN (thế số ra đồng), ô cuối là công thức HỆ SỐ.
 LOAI_GIAY = "giay"
 LOAI_VAT_TU = "vat_tu"
@@ -338,10 +340,15 @@ def ma_hop_le(loai: str) -> frozenset[str]:
     return frozenset(b["ma"] for b in BIEN if loai in b["loai"])
 
 
+def hien_thi(b: dict) -> dict:
+    """Bản của một biến để BÀY ra màn: nhãn, mô tả, đơn vị theo chữ của bản cài. Mã biến giữ nguyên."""
+    return {**b, **{k: chu_he_thong(b[k]) for k in ("nhan", "mo_ta", "don_vi", "nguon")}}
+
+
 def nhan(ma: str) -> str:
     """Nhãn tiếng Việt của một mã; mã lạ trả về chính nó (đừng nuốt, để người đọc thấy)."""
     b = _THEO_MA.get(ma)
-    return b["nhan"] if b else ma
+    return chu_he_thong(b["nhan"]) if b else ma
 
 
 def _f(v) -> float:
@@ -603,6 +610,12 @@ def quy_cach_bien_bai(bai, *, thanh_vien=(), so_to=None, muc=None) -> dict:
         "gsm": _tu_thanh_vien("gsm", trong=cung_giay),
         "quy_cach_in": _tu_thanh_vien("quy_cach_in"),
     }
+    if getattr(bai, "giay_kho_rong", None):     # khổ bài đang lấy ở kho thắng khổ của lệnh thành viên
+        from .chuan_bi_giay import kho_nguyen_cua
+
+        kho_in = (int(_f(qc["kho_in_rong"])), int(_f(qc["kho_in_dai"])))
+        if kn := kho_nguyen_cua(bai.giay_kho_rong, bai.giay_kho_dai, kho_in):
+            qc["kho_nguyen_rong"], qc["kho_nguyen_dai"] = kn
     st = so_to or {}
     if _f(st.get("tong_to")) > 0:
         qc["to_dau_vao"] = _f(st["tong_to"])

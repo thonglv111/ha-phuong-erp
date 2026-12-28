@@ -36,8 +36,8 @@ describe("Việc của tổ · dòng Khuôn", () => {
     mo({ run_order: true }, trongKho);
     expect(nut("Yêu cầu xuất khuôn")).toBeNull();
     expect(nut("Đã nhận khuôn")).toBeNull();
-    expect(document.body.textContent).toContain("nhờ người có quyền Kho ở tổ này bấm “Yêu cầu xuất khuôn”");
-    expect(screen.getByText("Khuôn còn trong kho, cần quyền Kho ở tổ này mới yêu cầu xuất được.")).toBeTruthy();
+    expect(document.body.textContent).toContain("Khuôn KB-0004 còn trong kho");
+    expect(screen.getByText("Cần quyền Kho ở tổ này mới yêu cầu xuất được")).toBeTruthy();
   });
 
   it("chỉ có quyền Kho: thấy nút Yêu cầu xuất khuôn", () => {
@@ -47,8 +47,8 @@ describe("Việc của tổ · dòng Khuôn", () => {
 
   it("đã yêu cầu xuất: không bảo bấm nút nữa", () => {
     mo({ run_order: true, warehouse: true }, { ...trongKho, khuon_yeu_cau: { ma: "DNX1", loai: "XUAT", trang_thai: "approved" } });
-    expect(document.body.textContent).not.toContain("bấm “Yêu cầu xuất khuôn”");
-    expect(document.body.textContent).toContain("đang chờ kho xuất theo yêu cầu DNX1");
+    expect(nut("Yêu cầu xuất khuôn")).toBeNull();
+    expect(document.body.textContent).toContain("Đang chờ kho xuất khuôn KB-0004 theo yêu cầu DNX1");
   });
 
   it("trả khuôn lấy từ kho theo quyền Kho, khuôn khai tay theo quyền Thực hiện lệnh", () => {

@@ -14,6 +14,9 @@ from app.config import settings
 from app.models.stock_request import StockRequest
 from app.models.thue_gia_cong import NOI_VE_XUONG, TgcPhieuGiaoDong, TgcViec
 from app.models.user import User
+from app.repositories.rbac_repo import RoleRepository
+from app.repositories.san_xuat_san_luong_repo import SanXuatSanLuongRepository
+from app.schemas.san_xuat import WorkItemChiTietOut
 from app.services.rbac_service import AuthorizationService
 from app.services.san_xuat import kho, snapshot
 from app.services.thue_gia_cong import don as don_svc
@@ -151,6 +154,20 @@ def test_to_sang_to_nhan_nguyen_to_va_buoc_doi_o_xa_dung_con_cua_bai(db, orders,
     assert _tran(db, ids, "Cán") == [100] * 3
 
 
+def test_ngan_viec_diem_toa_tra_lan_giao_tu_chia_va_ma_lenh_noi_nhan(db, orders, lsx_svc, admin, customer):
+    """Ngăn Việc của tổ cần biết lần ghi đã đi theo lần giao nào, và nơi nhận là lệnh nào."""
+    bg, ids = _bai(db, orders, lsx_svc, admin, customer, buoc=[IN, ("Cán", "to", "to")], chung=[0])
+    cv = _chung(db, bg, "In")
+    _ghi(db, admin, cv, 100)
+    ct = WorkItemChiTietOut.model_validate(board.chi_tiet_cong_viec(
+        db, admin, AuthorizationService(RoleRepository(db)), cong_viec_id=cv.id)).model_dump()
+    (me,) = ct["san_luong"]["batches"]
+    assert sorted(me["ban_giao_toa"]) == sorted(b["id"] for b in ct["ban_giao_di"])
+    assert len(me["ban_giao_toa"]) == 3
+    ma = {db.get(Lsx, i).ma for i in ids}
+    assert {c["lsx_ma"] for c in ct["ban_giao_chang_sau"]} == ma
+
+
 def test_con_sang_con_chia_theo_ty_le(db, orders, lsx_svc, admin, customer):
     bg, ids = _bai(db, orders, lsx_svc, admin, customer,
                    buoc=[("Bế", "to", "cai"), ("Dán", "cai", "cai")], chung=[0])
@@ -258,6 +275,68 @@ def test_the_quy_cach_viec_chung_mang_giay_cua_bai(db, orders, lsx_svc, admin, c
     db.commit()
     the = _SoPhatHanh(db).the(bai_ghep_id=bg.id)
     assert (the["giay"], the["dinh_luong"], the["kho_nguyen"]) == ("Ivory 350", 350, "1090 × 790")
+
+
+def _bang_lenh(db, admin, cv):
+    return WorkItemChiTietOut.model_validate(board.chi_tiet_cong_viec(
+        db, admin, AuthorizationService(RoleRepository(db)), cong_viec_id=cv.id)).model_dump()["lenh_trong_bai"]
+
+
+def test_bang_cac_lenh_trong_bai_can_da_in_con_thieu(db, orders, lsx_svc, admin, customer):
+    bg, ids = _bai(db, orders, lsx_svc, admin, customer, con=(1, 2),
+                   buoc=[("Tề", "to", "to"), IN, ("Cán", "to", "to")], chung=[0, 1])
+    for i, can in zip(ids, (1000, 6000)):
+        db.get(Lsx, i).so_luong_dat = can
+    db.commit()
+    te, in_ = _chung(db, bg, "Tề"), _chung(db, bg, "In")
+    truoc = _bang_lenh(db, admin, te)
+    assert [(d["con"], d["can"], d["da_in"], d["con_thieu"]) for d in truoc] == [(1, 1000, None, None),
+                                                                              (2, 6000, None, None)]
+    _ghi(db, admin, te, 1500)
+    db.add(SanXuatBanGiao(nguon_cong_viec_id=te.id, dich_cong_viec_id=in_.id, so_luong=1500, don_vi="to",
+                          cung_to=False, trang_thai="confirmed", de_xuat_luc=_T0, xac_nhan_luc=_T0))
+    db.commit()
+    batch = _ghi(db, admin, in_, 1500)
+    so = lambda: {d["lsx_id"]: (d["da_in"], d["con_thieu"]) for d in _bang_lenh(db, admin, in_)}
+    assert so() == {ids[0]: (1500, -500), ids[1]: (3000, 3000)}
+    db.get(SanXuatBatch, batch["batch_id"]).tot = 1000
+    db.commit()
+    assert so() == {ids[0]: (1000, 0), ids[1]: (2000, 4000)}
+    assert _bang_lenh(db, admin, _rieng(db, ids[0], "Cán")) is None
+
+
+def test_bang_cac_lenh_trong_bai_khong_truy_van_theo_tung_lenh(db, orders, lsx_svc, admin, customer):
+    from tests.test_lenh_sx_boi_canh import _dem_sql
+
+    dem = []
+    for con in ((1, 2), (1, 2, 3, 4)):
+        bg, _ids = _bai(db, orders, lsx_svc, admin, customer, con=con, buoc=[IN, ("Cán", "to", "to")], chung=[0])
+        cv = _chung(db, bg, "In")
+        repo = SanXuatSanLuongRepository(db)
+        _ = (cv.don_vi_ra, cv.goi_id, cv.bai_ghep_id, cv.bai_ghep_cong_doan_id)
+        kq: list = []
+        dem.append(_dem_sql(db, lambda: kq.extend(board._lenh_trong_bai(db, repo, cv))))
+        assert len(kq) == len(con)
+    assert dem[0] == dem[1]
+
+
+def test_buoc_rieng_cua_lenh_trong_bai_mang_giay_cua_bai(db, orders, lsx_svc, admin, customer):
+    """Lệnh khai giấy khác vẫn chạy trên tờ của bài — bước sau in không được ghi giấy của lệnh."""
+    from app.models.vat_lieu_kho import GiayNguyen
+    from app.services.san_xuat.snapshot import _SoPhatHanh
+
+    bg, ids = _bai(db, orders, lsx_svc, admin, customer, buoc=[IN, ("Bế", "to", "con")], chung=[0])
+    g = GiayNguyen(ma="G-RIENG-BAI", ten="Couche 300", loai="giay", gsm=300, don_gia=1, kho_dai=1090, kho_rong=790)
+    db.add(g)
+    db.flush()
+    bg.giay_id = g.id
+    lsx = db.get(Lsx, ids[0])
+    lsx.quy_cach_json = {**(lsx.quy_cach_json or {}), "giay_ten": "Ivory 350"}
+    db.commit()
+    so = _SoPhatHanh(db)
+    the = so.the(lsx_id=ids[0])
+    assert (the["giay"], the["dinh_luong"], the["kho_nguyen"]) == ("Couche 300", 300, "1090 × 790")
+    assert the["so_con"] == CON[0]
 
 
 def test_ke_hoach_bo_phan_dong_cua_bai_du_san_pham_giay_han(db, orders, lsx_svc, admin, customer):

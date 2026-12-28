@@ -16,6 +16,7 @@ from ..services.nhat_ky_thao_tac import ghi_thao_tac
 from .. import gioi_han_dang_nhap
 from ..config import settings
 from ..db import get_db
+from ..phan_he import CHU_BAT, tat
 from ..deps import (
     FILE_COOKIE,
     FILE_COOKIE_PATH,
@@ -217,4 +218,5 @@ def my_permissions(
         modules=authz.readable_modules(current_user),
         permissions=authz.capabilities(current_user),
         phan_he_tat=phan_he_tat_cho_man(db),
+        chu_bat=not tat(CHU_BAT),
     )

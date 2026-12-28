@@ -5,8 +5,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError, api, type BaiGhep2VatTuHieuLuc, type BaiGhepSoDo, type KhuonChonDuoc, type LsxDetail,
   type LsxTrangThai,
+  type VatLieuDauVao,
 } from "../../../api/client";
 import { lsxGhepApi, type BaiTrongLenh } from "../../../api/lsxGhep";
+import { chuCon } from "../../../lib/chuCon";
 import { useCan } from "../../../auth/permissions";
 import { useAuth } from "../../../auth/useAuth";
 import { BaiGhepDagCanvas, mauNhanh } from "../../../components/BaiGhepDagCanvas";
@@ -19,8 +21,9 @@ import { nhanPhanThieu, themKhuonVaoLenh } from "../../lsxBuoc";
 import { useNapTenDonVi } from "../../tenDonVi";
 import { useDanhMucBuoc } from "../danhMucBuoc";
 import {
-  bodyLuuBai, chuKyGop, goiYCon, khoaCuaBai, nhapTuBai, oCuaThieu, tachKhiTick, type NhapBai,
+  bodyLuuBai, chuKyGop, khoaCuaBai, nhapTuBai, oCuaThieu, tachKhiTick, type NhapBai,
 } from "./bai";
+import { BangVatLieu } from "../../KhoiVatLieu";
 import { BangCongDoan } from "./BangCongDoan";
 import type { NhapLenh } from "./KhoiBuocLenh";
 import { bodyBuoc, nhapTuBuoc, type NhapBuoc } from "./nhapBuoc";
@@ -64,6 +67,13 @@ async function napBai(token: string, id: number): Promise<DuLieu> {
   const lenhs = await Promise.all(d.thanh_vien.map((t) => api.lsx.get(token, t.lsx_id)));
   return { d, sd, vt, lenhs };
 }
+
+const soVao = (sd: BaiGhepSoDo) => sd.gop.map((g) => `${g.step_key}:${g.so_luong_vao}`).sort().join();
+
+const khoDangLay = (d: { vat_lieu?: VatLieuDauVao | null }) => {
+  const k = d.vat_lieu?.giay?.dang_lay;
+  return k ? `${k.rong}x${k.dai}` : "";
+};
 
 export function BaiDetailView({
   baiId, navigate, onBack, onTan, onMoLenh, onDaMo, onChanged, eventTick = 0, dinhKemDem, onBao,
@@ -228,7 +238,8 @@ export function BaiDetailView({
     if (!dl || !n) return null;
     let bai = bodyLuuBai(dl.d, n);
     // Bài nháp cũ: mở ra đã khác luật đang chạy thì cho lưu, bản ghi chỉ đổi khi người dùng bấm.
-    if (!bai && banThu && chuKyGop(banThu.sd.gop) !== chuKyGop(dl.sd.gop)) bai = {};
+    if (!bai && banThu && (chuKyGop(banThu.sd.gop) !== chuKyGop(dl.sd.gop)
+      || khoDangLay(banThu.d) !== khoDangLay(dl.d) || soVao(banThu.sd) !== soVao(dl.sd))) bai = {};
     const con = new Set((banThu?.sd ?? dl.sd).gop.map((g) => g.step_key));
     const buoc = dl.sd.gop.flatMap((g) => {
       const body = con.has(g.step_key) ? bodyBuoc(g, nBuoc[g.step_key]) : null;
@@ -374,15 +385,15 @@ export function BaiDetailView({
     if (dich[0]) setTieuDiem({ id: dich[0].id });
   }
 
-  const sua = (p: Partial<NhapBai>) => setN((cu) => cu && { ...cu, ...p });
+  const sua = (p: Partial<NhapBai>) => setN((cu) => {
+    if (!cu) return cu;
+    const moi = { ...cu, ...p };
+    // Đổi giấy hay khổ tờ in: danh sách khổ đổi theo, bỏ lựa chọn chưa lưu.
+    if ("giay_id" in p || "kho_in_dai" in p || "kho_in_rong" in p) delete moi.giay_kho;
+    return moi;
+  });
   // Ô nào cũng có số con và máy chủ đã tính tới số đó thì mới hiện số lượng.
   const du = xem.d.thanh_vien.every((t) => Number(n.so_con[t.lsx_id] || 0) > 0 && t.so_con_tren_to > 0);
-  const goiY = goiYCon(
-    d.thanh_vien.flatMap((t) => (coTam[t.lsx_id]
-      ? [{ lsxId: t.lsx_id, can: t.so_luong_dat, ...coTam[t.lsx_id] }] : [])),
-    Math.min(n.kho_in_dai ?? 0, n.kho_in_rong ?? 0), Math.max(n.kho_in_dai ?? 0, n.kho_in_rong ?? 0),
-  );
-  const goiYDu = goiY && d.thanh_vien.every((t) => goiY[t.lsx_id]) ? goiY : null;
   const rieng = (l: LsxDetail) => l.cong_doans.filter((c) => !l.bai_ghep?.buoc_bi_de?.[c.step_key]);
   const coCon = xem.d.thieu.length > 0;
   // Mục thiếu không phải một ô trên trang thì phải đọc được nguyên câu.
@@ -487,13 +498,6 @@ export function BaiDetailView({
             <div className="bi-tieu">
               <h2>Quy cách từng lệnh</h2>
               <span className="bi-dau__cach" />
-              {canSua && goiYDu && (
-                <Button variant="ghost" onClick={() => sua({
-                  so_con: Object.fromEntries(d.thanh_vien.map((t) => [t.lsx_id, String(goiYDu[t.lsx_id])])),
-                })}>
-                  Điền số con gợi ý
-                </Button>
-              )}
             </div>
             <QuyCachBang
               key={lanVe}
@@ -505,7 +509,6 @@ export function BaiDetailView({
               coRut={suaDuoc}
               dangRut={dangRut}
               du={du}
-              goiY={goiYDu}
               onSua={sua}
               onMoLenh={moLenh}
               onRut={(id, ma) => (d.thanh_vien.length <= 2
@@ -514,6 +517,19 @@ export function BaiDetailView({
               onMoDon={moDon}
             />
           </div>
+
+          {xem.d.vat_lieu?.giay && (
+            <div className="bi-the bai-vl">
+              <BangVatLieu
+                data={xem.d.vat_lieu}
+                tat={!canSua}
+                onGui={(b) => {
+                  if (b.ve_tot_nhat) sua({ giay_kho: null });
+                  else if (b.rong != null && b.dai != null) sua({ giay_kho: { rong: b.rong, dai: b.dai } });
+                }}
+              />
+            </div>
+          )}
 
           <div className={`bi-doi${soDo ? " is-so-do" : ""}`}>
             <div className="bi-the bi-cot">
@@ -578,7 +594,7 @@ export function BaiDetailView({
 
             <div className="bi-the">
               <div className="bi-tieu"><h2>Tờ in chung</h2></div>
-              <ToInChung d={xem.d} n={n} coTam={coTam} du={du} canSua={canSua} onSua={sua} />
+              <ToInChung d={xem.d} n={n} coTam={coTam} du={du} token={token} canSuaTep={canUpdate} />
             </div>
           </div>
 
@@ -637,7 +653,7 @@ export function BaiDetailView({
       <ConfirmDialog
         open={hoi?.kieu === "tan"}
         title={hoi?.kieu === "tan" ? `Rút ${hoi.ma} khỏi ${d.ma}?` : ""}
-        message={`${d.ma} chỉ còn một lệnh nên bài sẽ tan. Số con, bước làm chung, vật tư và khuôn đã khai của bài mất theo.`}
+        message={`${d.ma} chỉ còn một lệnh nên bài sẽ tan. Số ${chuCon()}, bước làm chung, vật tư và khuôn đã khai của bài mất theo.`}
         confirmLabel="Rút và tan bài"
         cancelLabel="Thôi"
         danger

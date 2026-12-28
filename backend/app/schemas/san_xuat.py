@@ -117,6 +117,8 @@ class WorkItemOut(BaseModel):
     nhan_luc: datetime | None = None
     so_luong_vao: float | None = None
     so_luong_ra: float | None = None
+    # Số kế hoạch đang là số điền tạm (lệnh nhập từ sổ) — hai ô số trên trả về trống.
+    chua_co_ke_hoach: bool = False
     don_vi_vao: str | None = None
     don_vi_ra: str | None = None
     # Bước NGOÀI dòng giấy (ghi kẽm đếm bản, đóng thùng đếm thùng): vào = ra nên cột "SL vào → ra"
@@ -758,6 +760,7 @@ class BatchOut(BaseModel):
     # Mẻ đã đi theo một lần bàn giao chưa (`san_xuat_ban_giao_batch`) — form bàn giao chỉ liệt kê
     # mẻ chưa giao.
     da_ban_giao: bool = False
+    ban_giao_toa: list[int] = []
     # VIỆC KHOÁN của mẻ + ảnh chụp lúc ghi (mg `0318`). `viec_khoan_id = None` = mẻ ghi TRƯỚC
     # 18/09/2026 — bày "chưa khai việc khoán", KHÔNG đoán hộ.
     viec_khoan_id: int | None = None
@@ -821,6 +824,7 @@ class BanGiaoOut(BaseModel):
 
 
 class BanGiaoChangSauOut(BaseModel):
+    lsx_ma: str | None = None
     """CHẶNG SAU theo routing lệnh — đích bàn giao hợp lệ duy nhất (§11.2). Nhiều dòng khi bước
     sau tách lần chạy hoặc routing rẽ nhánh; rỗng = bước cuối lệnh (không bàn giao — thành phẩm qua KCS)."""
     cong_viec_id: int
@@ -1071,6 +1075,18 @@ class GhiChuKeHoachOut(BaseModel):
     luc: datetime | None = None
 
 
+class LenhTrongBaiOut(BaseModel):
+    """Một lệnh trong bài ghép. `da_in`/`con_thieu` chỉ có ở bước bài tách ra từng lệnh."""
+
+    lsx_id: int
+    lsx_ma: str
+    ten: str
+    con: int
+    can: int
+    da_in: float | None = None
+    con_thieu: float | None = None
+
+
 class WorkItemChiTietOut(BaseModel):
     cong_viec: WorkItemOut
     trang_thai: str
@@ -1080,6 +1096,7 @@ class WorkItemChiTietOut(BaseModel):
     routing: list[RoutingBuocOut] = []
     # Việc là điểm tách của bài ghép: mỗi lần ghi tự chia số sang các lệnh trong bài.
     chia_sang_lenh: bool = False
+    lenh_trong_bai: list[LenhTrongBaiOut] | None = None
     # Bước cuối tự làm khi `kcs` tắt (Sao Việt Nhật): khối Gửi nhập kho. None = không có khối.
     nhap_kho: NhapKhoBuocOut | None = None
     # Ô đuôi của dải: làm xong bước cuối thì hàng đi đâu — None khi không có dải.

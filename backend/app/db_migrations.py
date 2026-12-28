@@ -22447,3 +22447,54 @@ def _migrate_bao_gia_thieu_giay_theo_tien(db: Session) -> None:
 
 
 MIGRATIONS.append(("0551_bao_gia_co_thieu_giay_theo_tien", _migrate_bao_gia_thieu_giay_theo_tien))
+
+
+def _migrate_bai_ghep_kho_giay(db: Session) -> None:
+    """0552 (28/12/2026) — `bai_ghep.giay_kho_rong/dai/tay`: khổ giấy bài đang lấy ở kho và cờ người chọn
+    tay. Bài cũ để rỗng: bài nháp máy chọn lại ở lần lưu sau, bài khác giữ nguyên. Idempotent."""
+    insp = inspect(db.get_bind())
+    if "bai_ghep" not in set(insp.get_table_names()):
+        return
+    co = {c["name"] for c in insp.get_columns("bai_ghep")}
+    for cot, kieu in (("giay_kho_rong", "INTEGER"), ("giay_kho_dai", "INTEGER"),
+                      ("giay_kho_tay", "BOOLEAN NOT NULL DEFAULT FALSE")):
+        if cot not in co:
+            db.execute(text(f"ALTER TABLE bai_ghep ADD COLUMN {cot} {kieu}"))
+    db.commit()
+
+
+MIGRATIONS.append(("0552_bai_ghep_kho_giay", _migrate_bai_ghep_kho_giay))
+
+
+def _migrate_chu_bat(db: Session) -> None:
+    """0553 (28/12/2026) — bản cài bật `chu_bat` (In Hà Phương): đơn vị mã `con` đổi tên "bát", công đoạn hệ
+    thống TGI đổi tên "Cắt giấy trước in", kể cả tên đã chép sang bước lệnh, bước bài ghép và việc của tổ.
+
+    Chỉ đổi dòng còn ĐÚNG tên cũ, tìm theo MÃ. Không đụng nhật ký. Cờ tắt (Sao Việt Nhật) thì không đổi gì.
+    Idempotent."""
+    from .models.cong_doan import CD_HE_THONG, CD_TE_GIAY_IN, TEN_KHI_CHU_BAT
+    from .phan_he import CHU_BAT, chu_he_thong, tat
+
+    if tat(CHU_BAT):
+        return
+    co_bang = set(inspect(db.get_bind()).get_table_names())
+    if "don_vi_do" in co_bang:
+        for d in db.execute(text("SELECT id, ghi_chu FROM don_vi_do WHERE ma = 'con' AND ten = 'con'")).all():
+            db.execute(text("UPDATE don_vi_do SET ten = :ten, ghi_chu = :gc WHERE id = :id"),
+                       {"ten": "bát", "gc": chu_he_thong(d.ghi_chu), "id": d.id})
+    if "cong_doan" in co_bang:
+        ts = {"ma": CD_TE_GIAY_IN, "cu": CD_HE_THONG[CD_TE_GIAY_IN]["ten"], "moi": TEN_KHI_CHU_BAT[CD_TE_GIAY_IN]}
+        cua_tgi = "(SELECT id FROM cong_doan WHERE ma = :ma)"
+        for bang in ("lsx_cong_doan", "bai_ghep_cong_doan"):
+            if bang in co_bang:
+                db.execute(text(f"UPDATE {bang} SET ten = :moi WHERE ten = :cu AND cong_doan_id IN {cua_tgi}"), ts)
+        if {"san_xuat_cong_viec", "lsx_cong_doan", "bai_ghep_cong_doan"} <= co_bang:
+            db.execute(text(
+                "UPDATE san_xuat_cong_viec SET ten_cong_doan = :moi WHERE ten_cong_doan = :cu AND ("
+                f"lsx_cong_doan_id IN (SELECT id FROM lsx_cong_doan WHERE cong_doan_id IN {cua_tgi}) OR "
+                f"bai_ghep_cong_doan_id IN (SELECT id FROM bai_ghep_cong_doan WHERE cong_doan_id IN {cua_tgi}))"), ts)
+        db.execute(text("UPDATE cong_doan SET ten = :moi WHERE ma = :ma AND ten = :cu"), ts)
+    db.commit()
+
+
+MIGRATIONS.append(("0553_chu_bat", _migrate_chu_bat))

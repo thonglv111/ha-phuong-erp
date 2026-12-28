@@ -11,6 +11,8 @@ Công đoạn, cột tiền ở Việc của tổ…) giao diện tự ẩn theo
 """
 from __future__ import annotations
 
+import re
+
 from .config import get_settings
 
 LUONG = "luong"
@@ -77,12 +79,16 @@ KCS = "kcs"
 # "Ai rảnh thì nhận": không chia, chia lại, thu lại, tách món; cấu hình "Trưởng phòng chia" đã lưu được đọc như
 # "Ai rảnh thì nhận". Không sửa dữ liệu, bật lại là chạy đủ như trước.
 CHIA_VIEC = "chia_viec"
-CHI_BAT_KHI_KHAI = frozenset({CHIA_VIEC, SAN_XUAT_TAI_XUONG, XUAT_KHO_AM, NHAN_MAT_GIA, KHUON_MAT, APP_DIEN_THOAI, THUONG_MAI, GIAO_HANG_HP, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
+# Gọi sản phẩm trên tờ in là "bát" (28/12/2026): CHỈ In Hà Phương, bật bằng `PHAN_HE_BAT`, không có module
+# riêng. Chỉ đổi CHỮ người dùng thấy (kèm tên công đoạn hệ thống TGI); mã đơn vị `con`, tên biến, tên cột,
+# tên trường API giữ nguyên. Tắt thì Sao Việt Nhật y nguyên từng chữ.
+CHU_BAT = "chu_bat"
+CHI_BAT_KHI_KHAI = frozenset({CHU_BAT, CHIA_VIEC, SAN_XUAT_TAI_XUONG, XUAT_KHO_AM, NHAN_MAT_GIA, KHUON_MAT, APP_DIEN_THOAI, THUONG_MAI, GIAO_HANG_HP, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
                               CHEP_HANG_KHACH_KHAC, LOC_THEO_LIEN_HE, DIEU_CHUYEN_HAI_BUOC})
 CAC_PHAN_HE = (LUONG, KHOAN, HOA_HONG, GIAO_HANG, TAI_SAN, CHAM_CONG, SUA_CHUA, KE_GIA, THUONG_MAI,
                GIAO_HANG_HP, DUYET_DON_MUA, THUE_GIA_CONG, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
                CHEP_HANG_KHACH_KHAC, LOC_THEO_LIEN_HE, DIEU_CHUYEN_HAI_BUOC, MISA, APP_DIEN_THOAI, KHUON_MAT,
-               NHAN_MAT_GIA, XUAT_KHO_AM, SAN_XUAT_TAI_XUONG, KCS, CHIA_VIEC)
+               NHAN_MAT_GIA, XUAT_KHO_AM, SAN_XUAT_TAI_XUONG, KCS, CHIA_VIEC, CHU_BAT)
 
 # Module quyền mất hẳn khi tắt phân hệ. `khoan` / `hoa_hong` không có module riêng — chúng nằm
 # trong màn khác nên tắt bằng cờ ở service và giao diện.
@@ -129,6 +135,26 @@ def phan_he_tat() -> frozenset[str]:
 
 def tat(ten: str) -> bool:
     return ten in phan_he_tat()
+
+
+def chu_con(hoa: bool = False) -> str:
+    """Chữ gọi sản phẩm trên tờ in: "con", bản cài bật `chu_bat` thì "bát". `hoa` = viết hoa đầu câu."""
+    chu = "con" if tat(CHU_BAT) else "bát"
+    return chu.capitalize() if hoa else chu
+
+
+# Chữ "con" đứng riêng. Không khớp `so_con`, `{con}`, "còn".
+_CHU_CON = re.compile(r"(?<![\w.\-_${])(con|Con)(?![\w\-_}])")
+
+
+def chu_he_thong(chuoi: str) -> str:
+    """Đổi chữ "con" trong một câu CỐ ĐỊNH của hệ thống (nhãn biến, nhãn chặng, hằng khai ở đầu module).
+
+    CHỈ đưa vào đây câu do code viết, nơi "con" chắc chắn là sản phẩm trên tờ. Không đưa tên hàng, ghi chú
+    người dùng gõ, cũng không đưa câu có "tổ con", "dòng con"."""
+    if tat(CHU_BAT) or not chuoi:
+        return chuoi
+    return _CHU_CON.sub(lambda m: "Bát" if m.group(1) == "Con" else "bát", chuoi)
 
 
 def module_bi_tat(module_key: str) -> bool:

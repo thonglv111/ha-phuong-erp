@@ -718,6 +718,26 @@ class SanXuatSanLuongRepository:
             )
         )
 
+    def tong_tot_buoc_bai(self, goi_id: int, bai_ghep_cong_doan_id: int) -> float:
+        """Tổng TỐT mọi lần ghi của một bước làm chung, gộp các lần chạy tách của bước đó."""
+        return float(self.db.scalar(
+            select(func.coalesce(func.sum(SanXuatBatch.tot), 0))
+            .join(SanXuatCongViec, SanXuatCongViec.id == SanXuatBatch.cong_viec_id)
+            .where(SanXuatCongViec.goi_id == goi_id,
+                   SanXuatCongViec.bai_ghep_cong_doan_id == bai_ghep_cong_doan_id)
+        ))
+
+    def phan_chia_theo_lenh(self, goi_id: int, bai_ghep_cong_doan_id: int) -> dict[int, float]:
+        """{lsx_id: phần đã chia cho lệnh} từ mọi lần ghi của một bước làm chung."""
+        return {int(i): float(so) for i, so in self.db.execute(
+            select(SanXuatKetQuaNhanh.lsx_id, func.sum(SanXuatKetQuaNhanh.so_luong))
+            .join(SanXuatBatch, SanXuatBatch.id == SanXuatKetQuaNhanh.batch_id)
+            .join(SanXuatCongViec, SanXuatCongViec.id == SanXuatBatch.cong_viec_id)
+            .where(SanXuatCongViec.goi_id == goi_id,
+                   SanXuatCongViec.bai_ghep_cong_doan_id == bai_ghep_cong_doan_id)
+            .group_by(SanXuatKetQuaNhanh.lsx_id)
+        )}
+
     def co_ket_qua_nhanh(self, batch_id: int) -> bool:
         """Batch này có phải điểm toả (đã tách ra ≥1 nhánh LSX) hay không."""
         return self.db.scalar(

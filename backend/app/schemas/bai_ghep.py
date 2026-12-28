@@ -9,6 +9,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
+from .lsx import VatLieuDauVaoOut
+
 
 # ============================ Request ============================
 class TrangThaiIn(BaseModel):
@@ -305,16 +307,22 @@ class SoConBaiIn(BaseModel):
     so_con_tren_to: int = Field(ge=0)
 
 
+class KhoLayBaiIn(BaseModel):
+    rong: int = Field(gt=0)
+    #: 0 = lấy cuộn.
+    dai: int = Field(ge=0)
+
+
 class LuuBaiIn(BaseModel):
     """Một nút lưu của trang bài: chỉ trường GỬI LÊN mới đổi. Người phụ trách không đổi ở đây."""
 
     giay_id: int | None = None
     kho_in_dai: int | None = Field(default=None, ge=0)
     kho_in_rong: int | None = Field(default=None, ge=0)
-    #: Một ô bù hao: null = máy tính, 0 = không bù.
-    bu_hao: int | None = Field(default=None, ge=0)
     tach_sau_cong_doan_id: int | None = None
     so_con: list[SoConBaiIn] | None = None
+    #: Khổ giấy lấy ở kho người chọn; null = về phương án điểm cao nhất.
+    giay_kho: KhoLayBaiIn | None = None
     ghi_chu: str | None = None
     #: Mốc bài lúc mở trang; khác mốc đang lưu thì người khác vừa sửa.
     updated_at: datetime | None = None
@@ -333,6 +341,10 @@ class BaiTrongLenhOut(BaiGhepDetailOut):
     updated_at: datetime
     #: Kế hoạch vật tư đang giữ chỗ cho bài: trang bài chỉ đọc cho tới khi nhả.
     giu_cho_bat: bool = False
+    #: Người đã chọn tay khổ giấy lấy kho (máy không tự đổi).
+    giay_kho_tay: bool = False
+    #: Khối Vật liệu đầu vào của bài.
+    vat_lieu: VatLieuDauVaoOut | None = None
     #: NULL = tự động làm chung; có giá trị = công đoạn cuối người đã chọn làm chung.
     tach_sau_cong_doan_id: int | None = None
     #: Công đoạn mà luật tự động làm chung tới.

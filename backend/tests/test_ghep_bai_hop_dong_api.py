@@ -20,6 +20,8 @@ HOP_DONG = {
     ("/{bai_ghep_id}/lenh/{lsx_id}", "DELETE"), ("/{bai_ghep_id}/trang-thai", "POST"),
     ("/{bai_ghep_id}/so-do", "GET"), ("/{bai_ghep_id}/vat-tu-hieu-luc", "GET"),
     ("/{bai_ghep_id}/activity", "GET"), ("/{bai_ghep_id}/tinh-thu", "POST"),
+    ("/{bai_ghep_id}/dinh-kem", "GET"), ("/{bai_ghep_id}/dinh-kem", "POST"),
+    ("/{bai_ghep_id}/dinh-kem/{dinh_kem_id}", "DELETE"),
 }
 
 

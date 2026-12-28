@@ -3,6 +3,7 @@
 // chốt việc. Mở được cả từ Việc của tổ bước sau (GiaCongChoVe).
 import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
+import { chuCon } from "../../lib/chuCon";
 import {
   tgcApi, type TgcKetQua, type TgcNhanVeMoi, type TgcNhanVeViec, type TgcNhanVeViecIn, type TgcNoiVe,
 } from "../../api/thueGiaCong";
@@ -200,7 +201,7 @@ export function NhanVeHop({ viecIds, chotXong = false, onDong, onXong }: {
                 )}
                 {d.chia_theo_lenh.length > 0 && (
                   <table className="tgc-bang tgc-bang--hop">
-                    <thead><tr><th>Chia về lệnh</th><th className="n">Số con mỗi tờ</th><th className="n">Nhận</th></tr></thead>
+                    <thead><tr><th>Chia về lệnh</th><th className="n">Số {chuCon()} mỗi tờ</th><th className="n">Nhận</th></tr></thead>
                     <tbody>
                       {chiaNhan(t.dat, d.chia_theo_lenh).map(({ c, nhan }) => (
                         <tr key={c.lsx_id}>

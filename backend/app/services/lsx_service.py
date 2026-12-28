@@ -20,10 +20,12 @@ from math import ceil, floor
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, aliased, selectinload
 
-from ..phan_he import KCS, tat
+from ..audit_registry import nhan_truong_lsx
+from ..phan_he import KCS, tat, chu_con
 from ..models.bai_ghep import BaiGhep, BaiGhepThanhVien
 from ..models.bai_ghep_cong_doan import BaiGhepCongDoan, BaiGhepCongDoanMap
 from ..models.cong_doan import (
+    cong_doan_he_thong,
     CD_BOI, CD_CAT_CUON, CD_HE_THONG, CD_TE_GIAY_IN, CD_TE_SONG, CongDoan, CongDoanMay,
 )
 from ..models.customer import Customer
@@ -64,7 +66,7 @@ from ..models.vat_lieu_kho import HANG_GIAY, HANG_VAT_TU, LOAI_GIAY, GiayNguyen,
 from .may_to import cap_lech, loi_cap, to_khong_may
 from .ptg_giay_buoc import bang_giay, id_giay_cua_rows, loi_tran_giay
 from .chuan_bi_giay import (
-    DauVaoGiay, KhoLay, NguonChon, chon_nguon, dong_giay_buoc_dau, kho_nguyen_dung_duoc, khoa_ung_vien,
+    DauVaoGiay, KhoLay, NguonChon, dong_giay_buoc_dau, kho_nguyen_cua, kho_nguyen_dung_duoc,
     ma_buoc_giay, ma_buoc_lay, phuong_an_lay, so_manh,
 )
 from ..repositories.cong_doan_repo import id_cong_doan_he_thong
@@ -2277,6 +2279,9 @@ class LsxService:
         in đúng giấy của bài. Không lệnh nào in giấy đó ⇒ 1 (lấy thẳng tờ khổ in). Lệnh đó chưa khai
         khổ nguyên ⇒ None, giữ số đang có."""
         lenh = [l for tv in bg.thanh_viens if (l := self.db.get(Lsx, tv.lsx_id)) is not None]
+        kho_in = (int(_f(bg.kho_in_rong)), int(_f(bg.kho_in_dai)))
+        if (kn := kho_nguyen_cua(bg.giay_kho_rong, bg.giay_kho_dai, kho_in)) is not None:
+            return self._manh_xa_theo_bai({"kho_nguyen_rong": kn[0], "kho_nguyen_dai": kn[1]}, bg)
         cung = thanh_vien_cung_giay(bg, lenh)
         if not cung:
             return 1
@@ -2630,28 +2635,25 @@ class LsxService:
 
     def _dau_vao_giay(self, lsx: Lsx, so_to_in: float) -> DauVaoGiay | None:
         """Đầu vào chọn nguồn của lệnh — giấy của sản phẩm + khổ in + khổ nguyên + số mảnh xả. Lệnh
-        không giấy ⇒ None. Thiếu khổ nguyên / mảnh xả để None — `chon_nguon` tự lui về tờ khổ in."""
+        không giấy ⇒ None. Thiếu khổ nguyên / mảnh xả để None — khâu chuẩn bị tự lui về tờ khổ in."""
         qc = lsx.quy_cach_json or {}
         if not qc.get("giay_id"):
             return None
         giay = self.db.get(GiayNguyen, int(qc["giay_id"]))
         kn = (int(_f(qc.get("kho_nguyen_rong"))), int(_f(qc.get("kho_nguyen_dai"))))
+        kho_in = (int(_f(qc.get("kho_in_rong"))), int(_f(qc.get("kho_in_dai"))))
+        xa = int(_f(qc.get("so_manh_xa"))) or None
+        # Lệnh trong bài lấy giấy theo khổ của BÀI, khổ nguyên riêng của lệnh không còn nghĩa.
+        if (ghep := self._ghep_cua(lsx)) is not None and ghep[0].giay_kho_rong:
+            bg = ghep[0]
+            kho_in = (int(_f(bg.kho_in_rong)), int(_f(bg.kho_in_dai)))
+            kn = kho_nguyen_cua(bg.giay_kho_rong, bg.giay_kho_dai, kho_in) or kn
+            xa = so_manh(KhoLay("to", *kn), kho_in)[0] or xa
         return DauVaoGiay(
             giay_id=int(qc["giay_id"]), gsm=_f(getattr(giay, "gsm", None)),
-            kho_in=(int(_f(qc.get("kho_in_rong"))), int(_f(qc.get("kho_in_dai")))),
+            kho_in=kho_in,
             kho_nguyen=kn if all(kn) else None,
-            so_to_in=int(tran_len(_f(so_to_in))), so_manh_xa=int(_f(qc.get("so_manh_xa"))) or None)
-
-    def _chon_nguon_theo_ton(self, dv: DauVaoGiay) -> NguonChon:
-        """`chon_nguon` trên tồn tự do của mọi khoá ứng viên — dùng chung cho lệnh và bài ghép."""
-        from types import SimpleNamespace
-
-        from ..repositories.stock_lot_repo import StockLotRepository
-        from .giu_cho_service import GiuChoService
-
-        ton = GiuChoService(self.db, SimpleNamespace(lots=StockLotRepository(self.db))).ton_tu_do(
-            khoa_ung_vien(dv))
-        return chon_nguon(dv, lambda k: ton.get(k, 0.0))
+            so_to_in=int(tran_len(_f(so_to_in))), so_manh_xa=xa)
 
     def _them_buoc_he_thong(self, lsx: Lsx, ma: str) -> LsxCongDoan | None:
         obj = self.db.get(CongDoan, id_cong_doan_he_thong(self.db, ma) or 0)
@@ -2951,7 +2953,7 @@ class LsxService:
             return None
         return self._dat_giay(lsx, pa[2][0].kho, pa[0])
 
-    def _ly_do_khoa_vat_lieu(self, lsx: Lsx) -> str | None:
+    def _ly_do_khoa_vat_lieu(self, lsx: Lsx, vat_lieu: str = "giay") -> str | None:
         """Câu khoá đầu tiên trúng khi đổi vật liệu đầu vào — cùng các cửa của sửa routing."""
         viec = "đổi vật liệu đầu vào"
         if (loi := self._ly_do_khong_cap_nhat(lsx)) is not None:
@@ -2963,42 +2965,58 @@ class LsxService:
             return str(e)
         if self._co_tron_goi(lsx.id):
             return "Lệnh đang gia công trọn gói — nhà gia công tự lo giấy, không đổi vật liệu đầu vào."
-        if self._ghep_cua(lsx) is not None:
-            return "Lệnh đang nằm trong bài ghép — bỏ lệnh khỏi bài trước khi đổi vật liệu đầu vào."
+        if (ghep := self._ghep_cua(lsx)) is not None:
+            # Giấy là của bài. Sóng vẫn của lệnh, trừ khi bước bồi đang làm chung.
+            if vat_lieu == "giay":
+                return "Lệnh đang nằm trong bài ghép — giấy đổi ở trang bài."
+            bg = ghep[0]
+            if bg.giu_cho_bat or bg.trang_thai != "nhap":
+                return f"Bài ghép {bg.ma} không còn ở trạng thái nháp hoặc đang giữ hàng."
+            nhan = self._buoc_nhan(lsx, "song")
+            if nhan is not None and self.db.scalar(select(BaiGhepCongDoanMap.id).where(
+                    BaiGhepCongDoanMap.lsx_step_key == nhan.step_key)) is not None:
+                return "Bước bồi đang làm chung trong bài ghép — đổi sóng cần rút lệnh khỏi bài."
         return None
 
     @staticmethod
     def _pa_dict(p) -> dict:
         return {"dang": p.kho.dang, "rong": p.kho.rong, "dai": p.kho.dai, "so_manh": p.so_manh,
-                "buoc": [CD_HE_THONG[m]["ten"] for m in p.ma_buoc], "can": p.can, "don_vi": p.don_vi,
+                "buoc": [cong_doan_he_thong(m)["ten"] for m in p.ma_buoc], "can": p.can, "don_vi": p.don_vi,
                 "ton": round(p.ton, 2), "diem": p.diem}
+
+    def _vat_lieu_mot(self, vl: str, kc: tuple[int, int], so_to: int, gsm: float, ds: list, lay: KhoLay | None,
+                      *, ten_hang: str, vao_buoc: str, tru_le_mm: int | None = None,
+                      tu_khai: bool = False) -> dict:
+        """Một dòng của khối Vật liệu đầu vào — dùng chung cho lệnh và bài ghép."""
+        dang = next((p for p in ds if p.kho == lay), None)
+        if dang is None and lay is not None:
+            # Khổ đang lấy rơi khỏi top 8 (tồn đổi) vẫn hiện đúng như đang lấy, tồn tự do 0.
+            goc = "kg" if lay.dang == "cuon" else "to"
+            dang = next((p for p in phuong_an_lay(vl, kc, so_to, gsm, [(lay.rong, lay.dai, goc, 0.0)])
+                         if p.kho == lay), None)
+        return {
+            "ten_hang": ten_hang, "kho_can": list(kc), "so_to_can": so_to, "vao_buoc": vao_buoc,
+            "tru_le_mm": tru_le_mm, "dang_lay": self._pa_dict(dang) if dang else None,
+            "ds": [self._pa_dict(p) for p in ds],
+            "tot_nhat": dang is not None and bool(ds) and dang.kho == ds[0].kho, "tu_khai": tu_khai,
+        }
 
     def phuong_an_vat_lieu(self, lsx: Lsx) -> dict:
         """Khối Vật liệu đầu vào: mỗi vật liệu khổ cần, bước nhận, khổ đang lấy, tối đa 8 phương án."""
-        out: dict = {"khoa": self._ly_do_khoa_vat_lieu(lsx), "giay": None, "song": None}
+        trong_bai = self._ghep_cua(lsx) is not None     # giấy do bài lo, không bày ở lệnh
+        out: dict = {"khoa": self._ly_do_khoa_vat_lieu(lsx, "song" if trong_bai else "giay"),
+                     "giay": None, "song": None}
         tu_khai = self._tu_khai_giay(lsx)
-        for vl in ("giay", "song"):
+        for vl in (("song",) if trong_bai else ("giay", "song")):
             if (pa := self._phuong_an_cua(lsx, vl)) is None:
                 continue
             kc, nhan, ds, g = pa
             so_to = int(ceil(_f(nhan.so_luong_vao)))
             lay = self._giay_lay(lsx) if vl == "giay" else self._song_lay(lsx)
-            dang = next((p for p in ds if p.kho == lay), None)
-            if dang is None and lay is not None:
-                # Khổ đang lấy rơi khỏi top 8 (tồn đổi) vẫn hiện đúng như đang lấy, tồn tự do 0.
-                goc = "kg" if lay.dang == "cuon" else "to"
-                dang = next((p for p in phuong_an_lay(vl, kc, so_to, _f(getattr(g, "gsm", None)),
-                                                      [(lay.rong, lay.dai, goc, 0.0)])
-                             if p.kho == lay), None)
-            out[vl] = {
-                "ten_hang": getattr(g, "ten", None) or "", "kho_can": list(kc), "so_to_can": so_to,
-                "vao_buoc": nhan.ten,
-                "tru_le_mm": self._le_song(lsx) if vl == "song" else None,
-                "dang_lay": self._pa_dict(dang) if dang else None,
-                "ds": [self._pa_dict(p) for p in ds],
-                "tot_nhat": dang is not None and bool(ds) and dang.kho == ds[0].kho,
-                "tu_khai": tu_khai if vl == "giay" else False,
-            }
+            out[vl] = self._vat_lieu_mot(
+                vl, kc, so_to, _f(getattr(g, "gsm", None)), ds, lay, ten_hang=getattr(g, "ten", None) or "",
+                vao_buoc=nhan.ten, tru_le_mm=self._le_song(lsx) if vl == "song" else None,
+                tu_khai=tu_khai if vl == "giay" else False)
         return out
 
     def doi_vat_lieu(self, *, lsx_id: int, vat_lieu: str, rong: int | None, dai: int | None,
@@ -3006,7 +3024,7 @@ class LsxService:
         """Người kế hoạch đổi khổ lấy ở kho (hoặc lề sóng, hoặc về phương án tốt nhất): gỡ bước chuẩn bị
         của riêng vật liệu đó rồi dựng lại, không đụng bước khác."""
         lsx = self.get(lsx_id)
-        if (loi := self._ly_do_khoa_vat_lieu(lsx)) is not None:
+        if (loi := self._ly_do_khoa_vat_lieu(lsx, vat_lieu)) is not None:
             raise LsxConflict(loi)
         if vat_lieu not in ("giay", "song"):
             raise LsxValidationError("Vật liệu chỉ nhận giấy in hoặc sóng.")
@@ -3863,7 +3881,7 @@ class LsxService:
             self.tinh_lai_trang_thai(lsx)
             self.audit.create(
                 actor_user_id=actor.id, action="update_lsx", target=f"lsx:{lsx.id}",
-                detail=f"Sửa lệnh {lsx.ma}: {', '.join(changed)}",
+                detail=f"Sửa lệnh {lsx.ma}: {nhan_truong_lsx(changed)}",
             )
         self.repo.commit()
         return self.get(lsx_id)
@@ -3945,7 +3963,7 @@ class LsxService:
         """
         if getattr(lsx, "giu_cho_bat", False):
             raise LsxConflict(
-                f"Lệnh {lsx.ma} đang giữ hàng nên chưa sửa được số lượng, số con/tờ, quy cách, công đoạn "
+                f"Lệnh {lsx.ma} đang giữ hàng nên chưa sửa được số lượng, số {chu_con()}/tờ, quy cách, công đoạn "
                 f"và chưa xoá được. Mở Kế hoạch vật tư, xem theo Lệnh, bấm Nhả hàng ở dòng {lsx.ma} rồi làm lại."
             )
 
@@ -3996,8 +4014,11 @@ class LsxService:
         """
         quy_cach = quy_cach_bien(lsx)
         ra: list[dict] = []
+        # Bước đã làm chung trong bài ghép: vật tư và máy là của bài, đừng soi số riêng của lệnh.
+        lam_chung = set(self.db.scalars(select(BaiGhepCongDoanMap.lsx_step_key).where(
+            BaiGhepCongDoanMap.lsx_step_key.in_([c.step_key for c in lsx.cong_doans if c.step_key]))))
         for cd in sorted(lsx.cong_doans, key=lambda c: c.thu_tu):
-            if not cd.cong_doan_id:
+            if not cd.cong_doan_id or cd.step_key in lam_chung:
                 continue
             cd_obj = self.db.get(CongDoan, cd.cong_doan_id)
             if cd_obj is None:

@@ -18,6 +18,7 @@
 // tư thì ngược lại, PHẢI cộng — mỗi bước ăn một phần thật, nhìn riêng từng bước sẽ mua thiếu.
 // (Có thật ngay ở lệnh đầu tiên: màng cán bóng khai ở 2 bước, mỗi bước 5.200 m² ⇒ tổng 10.400 m².)
 import type { LsxCongDoan } from "../api/client";
+import { chuCon } from "../lib/chuCon";
 import { nhanTram, tenDonVi } from "./tenDonVi";
 import { nhanKho } from "../lib/khoGiay";
 
@@ -78,7 +79,8 @@ export interface BangKeVatTu {
  *  Đừng dựng bảng nhãn cứng ở đây — xem bài học ở `tenDonVi.ts`. */
 function nhanDv(ma: string | null | undefined): string {
   const k = (ma ?? "").trim();
-  return k ? (tenDonVi(k) ?? k) : "";
+  const ten = k ? (tenDonVi(k) ?? k) : "";
+  return ten === "con" ? chuCon() : ten;
 }
 
 /** Nhãn CHẶNG dòng giấy cho `don_vi_vao/ra` của bước — bảng RIÊNG, không tra danh mục Đơn vị:
@@ -91,6 +93,15 @@ function nhanChang(ma: string | null | undefined): string {
 function soHoac0(v: unknown): number {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
+}
+
+/** Bước còn là việc vật tư của RIÊNG lệnh khi lệnh nằm trong bài ghép, cùng luật với Kế hoạch vật tư:
+ *  bước đã làm chung thì vật tư tính ở bài, giấy in tính một lần cho cả bài; sóng vẫn của lệnh. */
+export function buocRiengCuaLenh(congDoans: LsxCongDoan[], biDe: Record<string, unknown> | null | undefined): LsxCongDoan[] {
+  if (!biDe) return congDoans;
+  return congDoans
+    .filter((c) => !(c.step_key && c.step_key in biDe))
+    .map((c) => ({ ...c, vat_tus: (c.vat_tus ?? []).filter((v) => v.hang_loai !== "giay" || v.giay_loai === "song") }));
 }
 
 export function bangKeVatTu(args: {

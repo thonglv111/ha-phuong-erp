@@ -294,6 +294,8 @@ POST /api/leaves/{request_id}/reject
 POST /api/leaves/{request_id}/xin-huy
 POST /api/lsx/bai-ghep/ghep
 PUT /api/lsx/bai-ghep/{bai_ghep_id}
+POST /api/lsx/bai-ghep/{bai_ghep_id}/dinh-kem
+DELETE /api/lsx/bai-ghep/{bai_ghep_id}/dinh-kem/{dinh_kem_id}
 PUT /api/lsx/bai-ghep/{bai_ghep_id}/buoc/{step_key}
 DELETE /api/lsx/bai-ghep/{bai_ghep_id}/lenh/{lsx_id}
 POST /api/lsx/bai-ghep/{bai_ghep_id}/trang-thai

@@ -2,6 +2,7 @@
 // bước nào của phần làm chung hay của lệnh nào, chỉ món chia cho nhiều nơi mới ghi thêm số ở từng nơi.
 import { Fragment } from "react";
 import type { LsxDetail } from "../../../api/client";
+import { chuCon } from "../../../lib/chuCon";
 import { Button } from "../../../components/Button";
 import { num } from "../../keHoachSxShared";
 import { nhanDonVi } from "../../lsxBuoc";
@@ -25,7 +26,7 @@ export function TabVatTu({
   useNapTenDonVi();
   const coKho = mons.some((m) => m.rong > 0 && m.dai > 0);
   const cots = [{ id: COT_CHUNG, ten: "Làm chung" }, ...lenhs.map((l) => ({ id: l.id, ten: l.ma }))];
-  const nhac = !du ? "Điền đủ số con trên tờ ở tab Bài in rồi lưu thì mới có lượng cần."
+  const nhac = !du ? `Điền đủ số ${chuCon()} trên tờ ở tab Bài in rồi lưu thì mới có lượng cần.`
     : chuaLuu ? "Lượng đang tính theo lần lưu gần nhất." : null;
 
   return (

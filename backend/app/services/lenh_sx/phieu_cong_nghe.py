@@ -122,7 +122,7 @@ from sqlalchemy.orm import Session
 
 from ...config import settings
 from ...models.don_vi_do import TRAM_CAI, TRAM_TO_NGUYEN, nhan_tram
-from ...phan_he import KCS, tat
+from ...phan_he import KCS, tat, chu_con
 from ...repositories.don_vi_do_repo import DonViDoRepository, nhan_don_vi
 from ...repositories.lsx_repo import LsxRepository
 from ..gio_xuong import gio_xuong
@@ -475,7 +475,7 @@ def render_pdf(
         ],
         "finishing": [
             ("Thành phẩm", kho(ts.get("dai_thanh_pham"), ts.get("rong_thanh_pham"), ts.get("cao_thanh_pham"))),
-            ("Con", f"{_so(ts['so_con'])} con một tờ in" if ts.get("so_con") else ""),
+            (chu_con(hoa=True), f"{_so(ts['so_con'])} {chu_con()} một tờ in" if ts.get("so_con") else ""),
         ],
     }
     ts_khau = {k: [(n, v) for n, v in ds if v not in (None, "", [])] for k, ds in ts_khau.items()}

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .phan_he import chu_he_thong
 from .catalog_registry import DANH_MUC
 
 
@@ -143,6 +144,8 @@ _HD += _dong("san_xuat", "san_xuat", {
     "doi_vat_lieu_dau_vao": "Đổi vật liệu đầu vào của lệnh",
     "lsx_dinh_kem_them": "Đính kèm tệp vào lệnh",
     "lsx_dinh_kem_xoa": "Xoá tệp đính kèm lệnh",
+    "bai_ghep_dinh_kem_them": "Đính kèm tệp vào bài ghép",
+    "bai_ghep_dinh_kem_xoa": "Xoá tệp đính kèm bài ghép",
     "gia_cong_ngoai_dat": "Đặt gia công ngoài",
     "gia_cong_ngoai_mang_di": "Mang hàng đi gia công ngoài",
     "gia_cong_ngoai_chot": "Chốt số gia công ngoài",
@@ -836,6 +839,19 @@ TEN_DOI_TUONG: dict[str, str] = {
     "stock_request": "Yêu cầu kho", "duyet_luot": "Lượt duyệt", "nhom_may": "Nhóm máy",
     "phieu_giao_hang": "Phiếu giao hàng",
 }
+
+
+# Tên cột của lệnh sản xuất đọc ra được, cho câu "Sửa lệnh …" trong Nhật ký.
+_TRUONG_LSX = {
+    "ten": "tên lệnh", "so_luong_dat": "số lượng đặt", "don_vi_tinh": "đơn vị tính",
+    "so_con": "con trên tờ", "is_rush": "hàng gấp", "may_id": "máy", "ghi_chu": "ghi chú kế hoạch",
+}
+
+
+def nhan_truong_lsx(cot: list[str]) -> str:
+    """`["is_rush", "quy_cach.so_mau"]` → "hàng gấp, quy cách". Mọi cột quy cách gộp làm một."""
+    nhan = (_TRUONG_LSX.get(c, "quy cách" if c.startswith("quy_cach.") else c) for c in cot)
+    return chu_he_thong(", ".join(dict.fromkeys(nhan)))
 
 
 def nhan_doi_tuong(target: str | None) -> str | None:

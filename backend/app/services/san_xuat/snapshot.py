@@ -13,7 +13,7 @@ KHÔNG commit (người gọi — `release.py` — chủ giao dịch).
 """
 from __future__ import annotations
 
-from ...phan_he import SAN_XUAT_TAI_XUONG, tat as _phan_he_tat
+from ...phan_he import SAN_XUAT_TAI_XUONG, tat as _phan_he_tat, chu_con, chu_he_thong
 from ...models.san_xuat import (
     BUOC_MAY,
     BUOC_THUE_NGOAI,
@@ -140,9 +140,26 @@ class _SoPhatHanh:
                 from ...repositories.bai_ghep_repo import so_con_cua_lenh
 
                 rieng = {"so_con": so_con_cua_lenh(self.db, lsx_id)}
-            self._the[khoa] = the_quy_cach(
+            the = the_quy_cach(
                 {**self.quy_cach(lsx_id=lsx_id, bai_ghep_id=bai_ghep_id), **rieng})
+            if lsx_id and not bai_ghep_id:
+                the = self._theo_giay_bai(the, lsx_id)
+            self._the[khoa] = the
         return self._the[khoa]
+
+    def _theo_giay_bai(self, the: dict | None, lsx_id: int) -> dict | None:
+        """Lệnh trong bài ghép chạy trên TỜ của bài: bước riêng của nó ghi giấy và khổ của bài, không
+        phải giấy khai ở lệnh. Bài chưa chọn giấy thì giữ của lệnh."""
+        from ...repositories.bai_ghep_repo import BaiGhepRepository
+
+        bg_id = BaiGhepRepository(self.db).id_cua_lenh(lsx_id)
+        if bg_id is None or not self._giay_cua_bai(bg_id):
+            return the
+        cua_bai = self.the(bai_ghep_id=bg_id) or {}
+        khoa_giay = ("giay", "dinh_luong", "kho_nguyen", "kho_in")
+        ra = {k: v for k, v in (the or {}).items() if k not in khoa_giay}
+        ra.update({k: cua_bai[k] for k in khoa_giay if k in cua_bai})
+        return ra or None
 
     def _giay_cua_bai(self, bg_id: int) -> dict:
         from ...models.bai_ghep import BaiGhep
@@ -853,13 +870,13 @@ def dung_diem_toa(
         theo_ty_le = tram_ra in dem_con and tram_vao in dem_con
         he_so_chia = con / tong_con[bai_id] if theo_ty_le else (1.0 if cung_dv else float(con))
         if theo_ty_le:
-            quy_tac = (f"Điểm toả bài ghép: số ra chung chia theo tỷ lệ con, lệnh này {con}/"
+            quy_tac = (f"Điểm toả bài ghép: số ra chung chia theo tỷ lệ {chu_con()}, lệnh này {con}/"
                        f"{tong_con[bai_id]}")
         elif cung_dv:
-            quy_tac = f"Điểm toả bài ghép: giao nguyên {don_vi_ra} chung, mỗi {don_vi_ra} cho {con} con của lệnh"
+            quy_tac = f"Điểm toả bài ghép: giao nguyên {chu_he_thong(don_vi_ra)} chung, mỗi {chu_he_thong(don_vi_ra)} cho {con} {chu_con()} của lệnh"
         else:
-            quy_tac = (f"Điểm toả bài ghép: 1 {don_vi_ra or '?'} chung → {con} "
-                       f"{don_vi_vao or '?'} riêng của lệnh")
+            quy_tac = (f"Điểm toả bài ghép: 1 {chu_he_thong(don_vi_ra or '?')} chung → {con} "
+                       f"{chu_he_thong(don_vi_vao or '?')} riêng của lệnh")
         # Bước riêng nhận TỜ GHÉP chạy qua mấy bước tờ → tờ rồi mới đổi ra con: mỗi bước ấy nhận đủ số
         # tờ của bài, còn bước đổi (Cắt / Bế) phải theo số con CỦA LỆNH TRONG BÀI, dù đứng sau mấy bước.
         viec_to = [cv_by_step[dich_cd.step_key]]

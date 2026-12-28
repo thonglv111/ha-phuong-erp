@@ -5,6 +5,7 @@
 import "./ImpositionDiagram.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, type BinhBaiOut } from "../api/client";
+import { chuCon } from "../lib/chuCon";
 import { useAuth } from "../auth/useAuth";
 
 interface Props {
@@ -125,7 +126,7 @@ function HopTrai({ td, tr, dai, rong, cao, anTai, longT = false, longP = false }
 export function ImpositionDiagram({
   khoInDai, khoInRong, daiTP, rongTP, caoTP = 0, chuaMm,
   chuaDai, chuaRong, chuaTho, soCon, trangMoiTay = 1,
-  dvCon = "con", dvTo = "tờ",
+  dvCon = chuCon(), dvTo = "tờ",
 }: Props) {
   const { token } = useAuth();
   // Máy chủ từ chối (403) thì nói ra, không vẽ tờ in trắng.
@@ -192,7 +193,9 @@ export function ImpositionDiagram({
     const ro = new ResizeObserver(doDo);
     ro.observe(el);
     return () => ro.disconnect();
-  });
+    // Chỉ đo lại khi thẻ svg được gắn mới; đổi kích thước thì ResizeObserver báo. Đo sau mỗi lần vẽ
+    // từng làm sập trang lệnh ("Maximum update depth exceeded") khi thu màn hay đổi tab.
+  }, [ready, tuChoi]);
 
   // Chưa đủ khổ → khối hướng dẫn.
   if (!ready) {

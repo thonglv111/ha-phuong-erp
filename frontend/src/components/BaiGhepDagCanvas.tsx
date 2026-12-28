@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BaiGhepSoDo as SoDo } from "../api/client";
+import { chuCon } from "../lib/chuCon";
 import { LSX_LOAI_BUOC_META } from "../api/client";
 import "../pages/dag-routing.css";
 import { Icon, type IconName } from "./Icons";
@@ -38,13 +39,15 @@ const CARD_W = 240;
 const CARD_H = 148;
 const GANG_W = 264;
 const HDR_W = 200;
+/** Bề rộng thẻ tổng kết cuối nhánh ("vừa đủ" / "dư +100 con"). */
+const RA_W = 184;
 const HDR_H = 148;
 const GAP_X = 56;
 const ROW_H = 190;
 const PAD = 32;
 /** Đệm quanh nội dung khi căn vừa, để node ngoài cùng không dính mép khung. */
 const PAD_BIEN = 48;
-const ZOOM_MIN = 0.35;
+const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 2.5;
 
 const kepZoom = (z: number) => Math.min(Math.max(z, ZOOM_MIN), ZOOM_MAX);
@@ -359,8 +362,16 @@ export function BaiGhepDagCanvas({
       const p = positions[`gop_${g.step_key}`];
       if (p) maxY = Math.max(maxY, p.y + caoGop(g) + PAD_BIEN);
     });
-    return { w: b.w, h: maxY };
-  }, [positions, sd.gop, caoGop]);
+    // Thẻ tổng kết cuối nhánh đứng sau cột cuối, không nằm trong `positions`: không cộng vào thì
+    // "Căn vừa" xén mất mép phải.
+    let maxX = b.w;
+    sd.nhanh.forEach((n) => {
+      if (!n.toa_step_key) return;
+      const cotCuoi = Math.max(0, ...n.buoc.map((v) => cot[v.step_key] ?? 0)) + 1;
+      maxX = Math.max(maxX, xCuaCot(cotCuoi) + RA_W + PAD);
+    });
+    return { w: maxX, h: maxY };
+  }, [positions, sd.gop, sd.nhanh, cot, xCuaCot, caoGop]);
 
   /** `toanCanh`: thu cho lọt cả hai chiều (nút "Căn vừa"). Không thì chỉ thu theo bề ngang và giữ
    *  sàn đọc được; chiều cao do khung nở theo nội dung. Không phóng quá 100%.
@@ -872,8 +883,8 @@ export function BaiGhepDagCanvas({
                         {n.lsx_ma}
                       </button>
                       {/* Khoá chia mọi thứ sau điểm toả: sản lượng và giấy đều chia theo con. */}
-                      <span className="bgsd-branch__ups" title="Số con xếp trên tờ ghép — khoá chia sản lượng và giấy">
-                        {n.so_con_tren_to} con/tờ
+                      <span className="bgsd-branch__ups" title={`Số ${chuCon()} xếp trên tờ ghép — khoá chia sản lượng và giấy`}>
+                        {n.so_con_tren_to} {chuCon()}/tờ
                       </span>
                     </div>
                     <div className="bgsd-card-branch__cust">
@@ -888,7 +899,7 @@ export function BaiGhepDagCanvas({
                           cần {num(n.nhu_cau_to)} tờ
                         </span>
                       ) : (
-                        <span className="bgsd-branch__can is-warn" title="Chưa xếp con nào lên tờ">chưa xếp con</span>
+                        <span className="bgsd-branch__can is-warn" title={`Chưa xếp ${chuCon()} nào lên tờ`}>chưa xếp {chuCon()}</span>
                       )}
                       {!n.toa_step_key && (
                         <span className="bgsd-branch__du" title="Lệnh chưa gộp bước nào — chưa chung tờ với bài">
@@ -901,7 +912,7 @@ export function BaiGhepDagCanvas({
                         <span
                           className="bgsd-branch__giay"
                           title={`Phần giấy lệnh này gánh: ${num(n.phan_giay_to)} tờ nguyên `
-                            + `(${n.ty_le_giay}% diện tích tờ, chia theo con)`}
+                            + `(${n.ty_le_giay}% diện tích tờ, chia theo ${chuCon()})`}
                         >
                           giấy {num(n.phan_giay_to)} tờ ({n.ty_le_giay}%)
                         </span>
@@ -1010,6 +1021,7 @@ export function BaiGhepDagCanvas({
                       style={{
                         left: xCuaCot(Math.max(0, ...n.buoc.map((b) => cot[b.step_key] ?? 0)) + 1),
                         top: yNhanh + CARD_H / 2 - 18,
+                        width: RA_W,
                       }}
                     >
                       {/* Bước gộp là bước CUỐI routing thì không còn thẻ riêng nào để treo chip
@@ -1030,7 +1042,7 @@ export function BaiGhepDagCanvas({
                       )}
                       {n.du > 0 ? (
                         <span className="bgsd-pill-status is-surplus">
-                          <Icon name="check" size={12} /> dư +{num(n.du)} con
+                          <Icon name="check" size={12} /> dư +{num(n.du)} {chuCon()}
                         </span>
                       ) : (
                         <span className="bgsd-pill-status is-exact">vừa đủ</span>

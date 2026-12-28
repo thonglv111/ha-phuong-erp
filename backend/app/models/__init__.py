@@ -144,7 +144,7 @@ from .phieu_tinh_gia import (
 )
 from .nhom_dung_chung import NhomDungChung, NhomDungChungThanhVien
 from .lsx import Lsx, LsxCongDoan, LsxCongDoanKhuon, LsxCongDoanVatTu, LsxCongDoanPhuThuoc, LsxDinhKem
-from .bai_ghep import BaiGhep, BaiGhepThanhVien
+from .bai_ghep import BaiGhep, BaiGhepDinhKem, BaiGhepThanhVien
 from .bai_ghep_cong_doan import (
     BaiGhepCongDoan, BaiGhepCongDoanKhuon, BaiGhepCongDoanMap, BaiGhepCongDoanVatTu,
 )

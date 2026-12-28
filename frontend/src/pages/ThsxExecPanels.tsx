@@ -97,11 +97,11 @@ const BG_TT: Record<string, { txt: string; mau: MauTT }> = {
 
 /** Bên giao sửa số mẻ của lần giao đã xác nhận mà bên nhận CHƯA xác nhận lại số mới
  *  (`ban_giao.cho_xac_nhan_lai`). Số mới đã có hiệu lực — cờ này chỉ đòi bên nhận bấm Xác nhận lại. */
-function choXacNhanLai(g: SxBanGiao): boolean {
+export function choXacNhanLai(g: SxBanGiao): boolean {
   return g.trang_thai === "confirmed" && !g.xac_nhan_luc && !g.cung_to;
 }
 /** Lần giao bên nhận phải bấm: mới đề xuất, hoặc bên giao vừa sửa số mẻ của nó. */
-function choBenNhan(g: SxBanGiao): boolean {
+export function choBenNhan(g: SxBanGiao): boolean {
   return g.trang_thai === "proposed" || choXacNhanLai(g);
 }
 // Trạng thái YÊU CẦU KHO của một lần đề nghị — nhãn giữ Y HỆT `REQUEST_STATUS` (khoShared.tsx),
@@ -202,7 +202,7 @@ export function ThsxExecPanels({ chiTiet, busy, hoTroUngVien, ungVienHomNay = nu
 
 // ─────────────────────────── SẢN LƯỢNG (§10-11) ───────────────────────────
 /** Trạng thái việc ghi sản lượng được — cùng `san_luong._TRANG_THAI_GHI_DUOC` ở máy chủ. */
-const GHI_DUOC = new Set(["running", "paused", "completed"]);
+export const GHI_DUOC = new Set(["running", "paused", "completed"]);
 
 function SanLuongSection({
   chiTiet, canAssign, canSuaSo, busy, exec, toKhac,
@@ -243,14 +243,14 @@ function SanLuongSection({
 
       {chiTiet.chia_sang_lenh && (
         <div className="thsx-bao thsx-bao--xanh thsx-b-bao">
-          Việc này là bài ghép, mỗi lần ghi tự chia sang các lệnh trong bài theo số con trên tờ.
+          Việc này là bài ghép, mỗi lần ghi tự giao sang từng lệnh trong bài.
         </div>
       )}
 
       {ketQuaToa && ketQuaToa.length > 0 && (
         <div className="thsx-bao thsx-bao--xanh thsx-b-bao thsx-b-toa">
           <div className="thsx-b-toa__dau">
-            <span>Đã chia cho các lệnh trong bài</span>
+            <span>Đã giao cho các lệnh trong bài</span>
             <button type="button" className="thsx-b-x" aria-label="Đóng" onClick={() => setKetQuaToa(null)}>
               <Icon name="x" size={12} />
             </button>
@@ -912,7 +912,7 @@ function ChonNguoiToKhac({ ds, daCo, ngay, homNay, onDong, onChon }: {
   );
 }
 
-function formatBatchTime(batDau: string | null | undefined, ketThuc: string | null | undefined): string {
+export function formatBatchTime(batDau: string | null | undefined, ketThuc: string | null | undefined): string {
   if (!batDau) return "—";
   const d1 = new Date(batDau);
   if (Number.isNaN(d1.getTime())) return "—";
@@ -949,6 +949,127 @@ function khungDungMay(s: SxBatch["su_co"][number], meBatDau: string): string {
     return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${gioNgan(v)}`;
   };
   return s.ket_thuc ? `${moc(s.bat_dau)}–${moc(s.ket_thuc)}` : `từ ${moc(s.bat_dau)}, chưa chạy lại`;
+}
+
+/** Lần ghi có gì để đọc thêm ngoài giờ, người, máy, số lượng không. */
+export function coChiTietLanGhi(b: SxBatch): boolean {
+  return (b.viec_khoan_don_gia != null && !!b.viec_khoan_don_vi) || b.phat_sinh.length > 0 || !!b.ca_ten
+    || nhanTuyChon(b.tuy_chon_khoan).length > 0 || !!b.bac_khoan_ten
+    || (b.hong > 0 && !!b.mo_ta_loi) || b.su_co.length > 0 || b.lot_vao.length > 0 || !!b.ghi_chu;
+}
+
+/** Phần mở ra của một lần ghi: băng "danh mục đã đổi", chi tiết và các nút (`nut`). Dùng chung dòng
+ *  mẻ (`BatchRow`) và bảng lần ghi của ngăn Việc của tổ. */
+export function ChiTietLanGhi({
+  b, canAssign, busy, exec, giuCu, setGiuCu, nut, coChiTiet = coChiTietLanGhi(b), the = nhanTuyChon(b.tuy_chon_khoan),
+}: {
+  b: SxBatch; canAssign: boolean; busy: boolean; exec: ThsxExec;
+  giuCu: boolean; setGiuCu: (v: boolean) => void; nut?: ReactNode; coChiTiet?: boolean; the?: string[];
+}) {
+  return (
+    <div className="thsx-b-me__ct">
+      {b.danh_muc_doi.length > 0 && giuCu && (
+        <p className="thsx-bao thsx-bao--vang thsx-b-bao" role="status">
+          Lần này đang giữ số lúc ghi — danh mục đã đổi.{" "}
+          <button type="button" className="thsx-b-lk" onClick={() => setGiuCu(false)}>Xem thay đổi</button>
+        </p>
+      )}
+      {b.danh_muc_doi.length > 0 && !giuCu && (
+        <div className="thsx-bao thsx-bao--vang thsx-b-bao" role="status">
+          <div>Danh mục đã đổi so với lúc ghi sản lượng</div>
+          <table className="thsx-vk-doi__tbl">
+            <thead><tr><th>Mục</th><th>Lúc ghi</th><th>Danh mục nay</th></tr></thead>
+            <tbody>
+              {/* `truong` KHÔNG duy nhất: việc khoán và từng việc phát sinh cùng có "don_gia". */}
+              {b.danh_muc_doi.map((d, i) => (
+                <tr key={`${i}:${d.nhan}`}>
+                  <td>{d.nhan}</td>
+                  <td className="thsx-vk-doi__cu">{d.cu ?? "—"}</td>
+                  <td className="thsx-vk-doi__moi">{d.mat ? "đã gỡ khỏi danh mục" : (d.moi ?? "—")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div>Không bấm Cập nhật thì lần này giữ nguyên số lúc ghi.</div>
+          <div className="thsx-b-hang-nut">
+            {canAssign && (
+              <button type="button" className="thsx-b-lk"
+                disabled={busy || !!b.ky_khoa || b.danh_muc_doi.every((d) => d.mat)}
+                title={b.ky_khoa ?? (b.danh_muc_doi.every((d) => d.mat) ? "Việc đã gỡ khỏi danh mục — không có số mới để lấy" : undefined)}
+                onClick={() => void exec.capNhatDanhMucMe(b.id)}>
+                Cập nhật theo danh mục
+              </button>
+            )}
+            <button type="button" className="thsx-b-lk" onClick={() => setGiuCu(true)}>Giữ số cũ</button>
+          </div>
+        </div>
+      )}
+      {/* Chi tiết bên trái, Sửa số ghim mép phải — mục nào trống thì không có dòng. */}
+      <div className="thsx-b-me__than">
+      {coChiTiet ? (
+      <dl className="thsx-b-kv thsx-b-kv--rong">
+        {b.viec_khoan_don_gia != null && b.viec_khoan_don_vi && (
+          <>
+            <dt>Đơn giá khoán</dt>
+            <dd className="thsx-num">
+              {num(b.viec_khoan_don_gia)} đ / {b.viec_khoan_don_vi_ten ?? nhanDonVi(b.viec_khoan_don_vi)}
+            </dd>
+          </>
+        )}
+        {b.bac_khoan_ten && (
+          <>
+            <dt>Bậc giá</dt>
+            <dd>{b.bac_khoan_ten}</dd>
+          </>
+        )}
+        {the.length > 0 && (
+          <>
+            <dt>Tuỳ chọn</dt>
+            <dd className="thsx-b-the">{the.map((t) => <ChipTT key={t} mau="cyan" vuong>{t}</ChipTT>)}</dd>
+          </>
+        )}
+        {b.phat_sinh.length > 0 && (
+          <>
+            <dt>Việc phát sinh</dt>
+            <dd>
+              {b.phat_sinh.map((ps) => (
+                <div key={ps.id} className="thsx-b-dong-ps">
+                  <span>{ps.ten ?? "—"}</span>
+                  <span className="thsx-num">{num(ps.so_luong)}{ps.don_vi ? ` ${ps.don_vi_ten ?? nhanDonVi(ps.don_vi)}` : ""}</span>
+                  {ps.cong_thuc_chu ? (
+                    <span className="thsx-b-mo3">tính theo cách tính giá: {ps.cong_thuc_chu}</span>
+                  ) : ps.don_gia != null && ps.don_vi && (
+                    <span className="thsx-b-mo3 thsx-num">{num(ps.don_gia)} đ / {ps.don_vi_ten ?? nhanDonVi(ps.don_vi)}</span>
+                  )}
+                </div>
+              ))}
+              <small>không cộng sản lượng</small>
+            </dd>
+          </>
+        )}
+        {b.ca_ten && <><dt>Ca</dt><dd>{b.ca_ten}</dd></>}
+        {b.hong > 0 && b.mo_ta_loi && <><dt>Lỗi hỏng</dt><dd>{b.mo_ta_loi}</dd></>}
+        {b.su_co.length > 0 && (
+          <>
+            <dt>Dừng máy</dt>
+            <dd>{b.su_co.map((sc, i) => <div key={i}>{`${khungDungMay(sc, b.bat_dau)}: ${sc.ly_do ?? ""}`}</div>)}</dd>
+          </>
+        )}
+        {b.lot_vao.length > 0 && (
+          <>
+            <dt>Lô vào</dt>
+            <dd>{b.lot_vao.map((l, i) => (
+              <div key={i} className="thsx-num">{num(l.so_luong)}{l.don_vi ? ` ${nhanDonVi(l.don_vi)}` : ""}</div>
+            ))}</dd>
+          </>
+        )}
+        {b.ghi_chu && <><dt>Ghi chú</dt><dd>{b.ghi_chu}</dd></>}
+      </dl>
+      ) : <span className="thsx-b-mo3">Không có ghi chú thêm</span>}
+      {nut}
+      </div>
+    </div>
+  );
 }
 
 /** MỘT MẺ trong danh sách sản lượng. Dòng gấp: giờ, người, máy, tốt, hỏng; mở ra đọc phần còn lại:
@@ -988,9 +1109,7 @@ export function BatchRow({
   // màn thì băng hiện lại — hệ không bao giờ tự quên là số đang cũ.
   const [giuCu, setGiuCu] = useState(false);
   const the = nhanTuyChon(b.tuy_chon_khoan);
-  const coChiTiet = (b.viec_khoan_don_gia != null && !!b.viec_khoan_don_vi) || b.phat_sinh.length > 0 || !!b.ca_ten
-    || the.length > 0 || !!b.bac_khoan_ten
-    || (b.hong > 0 && !!b.mo_ta_loi) || b.su_co.length > 0 || b.lot_vao.length > 0 || !!b.ghi_chu;
+  const coChiTiet = coChiTietLanGhi(b);
   return (
     <li className={`thsx-b-me__dong${mo ? " is-mo" : ""}`}>
       {/* Cột: Lúc | Người | Máy | Tốt | Hỏng | ▸. Người / máy / số đã nằm trên dòng thì phần mở ra
@@ -1026,113 +1145,14 @@ export function BatchRow({
         <Icon name="chevron" size={12} className={`thsx-b-me__mui${mo ? "" : " thsx-rot-90"}`} />
       </button>
       {mo && (
-        <div className="thsx-b-me__ct">
-          {b.danh_muc_doi.length > 0 && giuCu && (
-            <p className="thsx-bao thsx-bao--vang thsx-b-bao" role="status">
-              Lần này đang giữ số lúc ghi — danh mục đã đổi.{" "}
-              <button type="button" className="thsx-b-lk" onClick={() => setGiuCu(false)}>Xem thay đổi</button>
-            </p>
-          )}
-          {b.danh_muc_doi.length > 0 && !giuCu && (
-            <div className="thsx-bao thsx-bao--vang thsx-b-bao" role="status">
-              <div>Danh mục đã đổi so với lúc ghi sản lượng</div>
-              <table className="thsx-vk-doi__tbl">
-                <thead><tr><th>Mục</th><th>Lúc ghi</th><th>Danh mục nay</th></tr></thead>
-                <tbody>
-                  {/* `truong` KHÔNG duy nhất: việc khoán và từng việc phát sinh cùng có "don_gia". */}
-                  {b.danh_muc_doi.map((d, i) => (
-                    <tr key={`${i}:${d.nhan}`}>
-                      <td>{d.nhan}</td>
-                      <td className="thsx-vk-doi__cu">{d.cu ?? "—"}</td>
-                      <td className="thsx-vk-doi__moi">{d.mat ? "đã gỡ khỏi danh mục" : (d.moi ?? "—")}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div>Không bấm Cập nhật thì lần này giữ nguyên số lúc ghi.</div>
-              <div className="thsx-b-hang-nut">
-                {canAssign && (
-                  <button type="button" className="thsx-b-lk"
-                    disabled={busy || !!b.ky_khoa || b.danh_muc_doi.every((d) => d.mat)}
-                    title={b.ky_khoa ?? (b.danh_muc_doi.every((d) => d.mat) ? "Việc đã gỡ khỏi danh mục — không có số mới để lấy" : undefined)}
-                    onClick={() => void exec.capNhatDanhMucMe(b.id)}>
-                    Cập nhật theo danh mục
-                  </button>
-                )}
-                <button type="button" className="thsx-b-lk" onClick={() => setGiuCu(true)}>Giữ số cũ</button>
-              </div>
-            </div>
-          )}
-          {/* Chi tiết bên trái, Sửa số ghim mép phải — mục nào trống thì không có dòng. */}
-          <div className="thsx-b-me__than">
-          {coChiTiet ? (
-          <dl className="thsx-b-kv thsx-b-kv--rong">
-            {b.viec_khoan_don_gia != null && b.viec_khoan_don_vi && (
-              <>
-                <dt>Đơn giá khoán</dt>
-                <dd className="thsx-num">
-                  {num(b.viec_khoan_don_gia)} đ / {b.viec_khoan_don_vi_ten ?? nhanDonVi(b.viec_khoan_don_vi)}
-                </dd>
-              </>
-            )}
-            {b.bac_khoan_ten && (
-              <>
-                <dt>Bậc giá</dt>
-                <dd>{b.bac_khoan_ten}</dd>
-              </>
-            )}
-            {the.length > 0 && (
-              <>
-                <dt>Tuỳ chọn</dt>
-                <dd className="thsx-b-the">{the.map((t) => <ChipTT key={t} mau="cyan" vuong>{t}</ChipTT>)}</dd>
-              </>
-            )}
-            {b.phat_sinh.length > 0 && (
-              <>
-                <dt>Việc phát sinh</dt>
-                <dd>
-                  {b.phat_sinh.map((ps) => (
-                    <div key={ps.id} className="thsx-b-dong-ps">
-                      <span>{ps.ten ?? "—"}</span>
-                      <span className="thsx-num">{num(ps.so_luong)}{ps.don_vi ? ` ${ps.don_vi_ten ?? nhanDonVi(ps.don_vi)}` : ""}</span>
-                      {ps.cong_thuc_chu ? (
-                        <span className="thsx-b-mo3">tính theo cách tính giá: {ps.cong_thuc_chu}</span>
-                      ) : ps.don_gia != null && ps.don_vi && (
-                        <span className="thsx-b-mo3 thsx-num">{num(ps.don_gia)} đ / {ps.don_vi_ten ?? nhanDonVi(ps.don_vi)}</span>
-                      )}
-                    </div>
-                  ))}
-                  <small>không cộng sản lượng</small>
-                </dd>
-              </>
-            )}
-            {b.ca_ten && <><dt>Ca</dt><dd>{b.ca_ten}</dd></>}
-            {b.hong > 0 && b.mo_ta_loi && <><dt>Lỗi hỏng</dt><dd>{b.mo_ta_loi}</dd></>}
-            {b.su_co.length > 0 && (
-              <>
-                <dt>Dừng máy</dt>
-                <dd>{b.su_co.map((sc, i) => <div key={i}>{`${khungDungMay(sc, b.bat_dau)}: ${sc.ly_do ?? ""}`}</div>)}</dd>
-              </>
-            )}
-            {b.lot_vao.length > 0 && (
-              <>
-                <dt>Lô vào</dt>
-                <dd>{b.lot_vao.map((l, i) => (
-                  <div key={i} className="thsx-num">{num(l.so_luong)}{l.don_vi ? ` ${nhanDonVi(l.don_vi)}` : ""}</div>
-                ))}</dd>
-              </>
-            )}
-            {b.ghi_chu && <><dt>Ghi chú</dt><dd>{b.ghi_chu}</dd></>}
-          </dl>
-          ) : <span className="thsx-b-mo3">Không có ghi chú thêm</span>}
-          {canSuaSo && (
+        <ChiTietLanGhi b={b} canAssign={canAssign} busy={busy} exec={exec} coChiTiet={coChiTiet} the={the}
+          giuCu={giuCu} setGiuCu={setGiuCu}
+          nut={canSuaSo && (
             <Button variant="secondary" onClick={() => { toKhac?.onMo?.(); setSuaOpen(true); }} disabled={busy}
               aria-haspopup="dialog">
               Sửa số
             </Button>
-          )}
-          </div>
-        </div>
+          )} />
       )}
       {suaOpen && (
         <SuaSoMeForm b={b} lan={lan} dvt={dvt} tranGhi={tranGhi} banGiao={banGiao} busy={busy} nguoiGhi={nguoiGhi}
@@ -1225,7 +1245,7 @@ function GiaoDiSection({
  *
  *  Nhận vào không có cột thao tác (16/11/2026): nút Xác nhận đứng ngay ô Bên nhận, thay chữ "Chưa
  *  xác nhận" — chữ đó vốn nói lại chip trạng thái, mà cột thứ sáu đẩy bảng tràn ngang khỏi ngăn. */
-function BanGiaoBang({ phia, children }: { phia: "di" | "den"; children: ReactNode }) {
+export function BanGiaoBang({ phia, children }: { phia: "di" | "den"; children: ReactNode }) {
   return (
     <div className="thsx-b-tw">
       <table className="thsx-b-t thsx-b-bgt">
@@ -1298,7 +1318,7 @@ export function ThsxNhanVe({
 
 /** Nơi làm của một chặng sau. Bước thuê ngoài nói rõ nhà gia công — "giao ra ngoài" chung chung thì
  *  tổ không biết hàng đi đâu. Tên bước (đã kèm "lần k/N" nếu tách) đứng riêng một dòng phía trên. */
-function noiChangSau(c: SxBanGiaoChangSau): string | null {
+export function noiChangSau(c: SxBanGiaoChangSau): string | null {
   if (c.loai_buoc === "thue_ngoai") return c.nha_cung_cap ? `Gia công ngoài tại ${c.nha_cung_cap}` : "Gia công ngoài";
   return c.to_ten;
 }
@@ -1446,7 +1466,7 @@ export function BanGiaoForm({
   );
 }
 
-function BanGiaoRow({
+export function BanGiaoRow({
   g, phia, canAssign, busy, exec, batches = [], conLai = 0, dvt = null,
 }: {
   g: SxBanGiao; phia: "di" | "den"; canAssign: boolean; busy: boolean;

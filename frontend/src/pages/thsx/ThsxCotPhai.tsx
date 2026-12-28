@@ -38,6 +38,75 @@ export function AnhNguoi({ ten, url, size }: { ten: string; url?: string | null;
   );
 }
 
+/** Ô chọn người để giao: tìm tên hoặc mã, mỗi người kèm tình trạng (đang chạy việc nào, có tên ở
+ *  việc nào, nghỉ) — người rảnh lên đầu, người máy chủ sẽ chặn xuống cuối và tắt nút. Việc đang chạy
+ *  thì giao là mở khoảng tham gia ngay, nên người đang chạy việc khác cũng bị chặn. */
+export function ChonNguoiGiao({ candidates, dangGiao, ungVienHomNay, dangChay, onChon }: {
+  candidates: SxNhanVienChon[]; dangGiao: Set<number>; ungVienHomNay: string | null;
+  dangChay: boolean; onChon: (employeeId: number) => void;
+}) {
+  const [q, setQ] = useState("");
+  const dsChon = useMemo(() => {
+    const kw = q.trim().toLowerCase();
+    const ngay = ungVienHomNay ?? "";
+    return candidates
+      .filter((c) => !dangGiao.has(c.id))
+      .filter((c) => !kw || c.full_name.toLowerCase().includes(kw) || (c.code ?? "").toLowerCase().includes(kw))
+      .map((c) => ({ c, tt: tinhTrangChon(c, { ngay, homNay: ungVienHomNay, viecDangChay: dangChay }) }))
+      .sort((a, b) => a.tt.hang - b.tt.hang);
+  }, [candidates, dangGiao, q, ungVienHomNay, dangChay]);
+  return (
+    <div className="thsx-giao__pop" role="dialog" aria-label="Chọn người để giao">
+      <div className="thsx-giao__search">
+        <Icon name="search" size={14} />
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên hoặc mã" />
+      </div>
+      <div className="thsx-giao__list">
+        {dsChon.length === 0 ? (
+          <div className="thsx-giao__empty">Không còn ai để giao.</div>
+        ) : dsChon.map(({ c, tt: t }) => (
+          <button key={c.id} type="button" className="thsx-giao__opt"
+            disabled={!!t.chan} aria-disabled={!!t.chan || undefined} onClick={() => { if (!t.chan) onChon(c.id); }} title={t.chan ?? undefined}>
+            <span className="thsx-giao__dong">
+              <span className="thsx-giao__nm">{c.full_name}</span>
+              {c.code && <span className="thsx-giao__code">{c.code}</span>}
+            </span>
+            {/* Tình trạng LUÔN hiện: chặn · đang chạy việc khác · có tên ở việc chưa xong · rảnh. */}
+            <span className="thsx-giao__tt">
+              <span className={`thsx-giao__tt--${t.muc}`}>{t.tomTat}</span>
+              {t.ghiChu && <span className="thsx-giao__tt--ghi">{t.ghiChu}</span>}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Tên máy kèm các báo hỏng chưa xử lý xong của máy đó (11/10/2026): tổ sửa chữa nhận / sửa xong /
+ *  từ chối là dòng tự đổi hoặc rụng. Không có link — người bàn tổ thường không có quyền màn Sửa chữa máy. */
+export function MayVaHong({ may, hong }: { may: string; hong?: SxWorkItemChiTiet["bao_hong_may"] }) {
+  return (
+    <div>
+      <span>{may}</span>
+      {(hong ?? []).map((b) => (
+        <div key={`${b.loai}-${b.id}`} className="thsx-b-hong">
+          <div className="thsx-b-hong__dong">
+            <span className="thsx-b-hong__ma">{b.ma}</span>
+            {b.may_dung
+              ? <ChipTT mau="do">Máy dừng</ChipTT>
+              : <span className="thsx-b-mo3">vẫn chạy được</span>}
+            <ChipTT mau={MAU_TT_KTM[b.trang_thai] ?? "xam"}>
+              {(b.loai === "phieu" ? NHAN_TT_SUA_CHUA : NHAN_TT_YEU_CAU)[b.trang_thai] ?? b.trang_thai}
+            </ChipTT>
+          </div>
+          {b.trieu_chung && <small>{b.trieu_chung}</small>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Các câu chặn Bắt đầu / Tiếp tục — đúng bốn câu của chân ngăn cũ, chỉ dời vào cột phải. */
 export interface VuongMac {
   coNguoi: boolean;
@@ -81,23 +150,9 @@ export function ThsxCotPhai({
   const done = tt === "completed";
   const canGiao = canAssign && !done;
   const [giaoOpen, setGiaoOpen] = useState(false);
-  const [q, setQ] = useState("");
 
   const roster = useMemo(() => (chiTiet.phan_cong ?? []).filter((p) => p.trang_thai === "active"), [chiTiet]);
   const activeIds = useMemo(() => new Set(roster.map((p) => p.employee_id)), [roster]);
-  // Mỗi người kèm tình trạng (đang chạy việc nào, có tên ở việc nào, nghỉ) — người rảnh lên đầu, người
-  // máy chủ sẽ chặn xuống cuối và tắt nút. Việc đang chạy thì giao là mở khoảng tham gia ngay, nên
-  // người đang chạy việc khác cũng bị chặn.
-  const dsChon = useMemo(() => {
-    const kw = q.trim().toLowerCase();
-    const ngay = ungVienHomNay ?? "";
-    return candidates
-      .filter((c) => !activeIds.has(c.id))
-      .filter((c) => !kw || c.full_name.toLowerCase().includes(kw) || (c.code ?? "").toLowerCase().includes(kw))
-      .map((c) => ({ c, tt: tinhTrangChon(c, { ngay, homNay: ungVienHomNay, viecDangChay: tt === "running" }) }))
-      .sort((a, b) => a.tt.hang - b.tt.hang);
-  }, [candidates, activeIds, q, ungVienHomNay, tt]);
-
   // Ô chọn nhỏ đóng khi bấm ra ngoài hoặc Esc — như mọi ô chọn khác của ngăn.
   const giaoRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -113,11 +168,9 @@ export function ThsxCotPhai({
     if (!giaoOpen) onMoChonNguoi?.();
     setGiaoOpen((o) => !o);
   }
-  function chon(c: SxNhanVienChon, chan: string | null) {
-    if (chan) return;
-    onGiao(c.id);
+  function chon(id: number) {
+    onGiao(id);
     setGiaoOpen(false);
-    setQ("");
   }
 
   // 1 · Vướng mắc — chỉ khi việc chưa chạy (chờ làm / tạm dừng), như chân ngăn cũ.
@@ -283,26 +336,7 @@ export function ThsxCotPhai({
           {cv.may && (
             <div className="thsx-b-viec__d">
               <span className="thsx-b-viec__nh">Máy</span>
-              <div>
-                <span>{cv.may}</span>
-                {/* Báo hỏng chưa xử lý xong của máy này (11/10/2026): tổ sửa chữa nhận / sửa xong / từ
-                    chối là dòng tự đổi hoặc rụng, không phải tải lại. Không có link — người bàn tổ
-                    thường không có quyền màn Sửa chữa máy. */}
-                {(chiTiet.bao_hong_may ?? []).map((b) => (
-                  <div key={`${b.loai}-${b.id}`} className="thsx-b-hong">
-                    <div className="thsx-b-hong__dong">
-                      <span className="thsx-b-hong__ma">{b.ma}</span>
-                      {b.may_dung
-                        ? <ChipTT mau="do">Máy dừng</ChipTT>
-                        : <span className="thsx-b-mo3">vẫn chạy được</span>}
-                      <ChipTT mau={MAU_TT_KTM[b.trang_thai] ?? "xam"}>
-                        {(b.loai === "phieu" ? NHAN_TT_SUA_CHUA : NHAN_TT_YEU_CAU)[b.trang_thai] ?? b.trang_thai}
-                      </ChipTT>
-                    </div>
-                    {b.trieu_chung && <small>{b.trieu_chung}</small>}
-                  </div>
-                ))}
-              </div>
+              <MayVaHong may={cv.may} hong={chiTiet.bao_hong_may} />
             </div>
           )}
 
@@ -332,30 +366,8 @@ export function ThsxCotPhai({
                 )}
               </ul>
               {canGiao && giaoOpen && (
-                <div className="thsx-giao__pop" role="dialog" aria-label="Chọn người để giao">
-                  <div className="thsx-giao__search">
-                    <Icon name="search" size={14} />
-                    <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên hoặc mã" />
-                  </div>
-                  <div className="thsx-giao__list">
-                    {dsChon.length === 0 ? (
-                      <div className="thsx-giao__empty">Không còn ai để giao.</div>
-                    ) : dsChon.map(({ c, tt: t }) => (
-                      <button key={c.id} type="button" className="thsx-giao__opt"
-                        disabled={!!t.chan} aria-disabled={!!t.chan || undefined} onClick={() => chon(c, t.chan)} title={t.chan ?? undefined}>
-                        <span className="thsx-giao__dong">
-                          <span className="thsx-giao__nm">{c.full_name}</span>
-                          {c.code && <span className="thsx-giao__code">{c.code}</span>}
-                        </span>
-                        {/* Tình trạng LUÔN hiện: chặn · đang chạy việc khác · có tên ở việc chưa xong · rảnh. */}
-                        <span className="thsx-giao__tt">
-                          <span className={`thsx-giao__tt--${t.muc}`}>{t.tomTat}</span>
-                          {t.ghiChu && <span className="thsx-giao__tt--ghi">{t.ghiChu}</span>}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <ChonNguoiGiao candidates={candidates} dangGiao={activeIds} ungVienHomNay={ungVienHomNay}
+                  dangChay={tt === "running"} onChon={chon} />
               )}
             </div>
           </div>

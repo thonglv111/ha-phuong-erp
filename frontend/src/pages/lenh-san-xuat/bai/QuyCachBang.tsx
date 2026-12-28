@@ -2,6 +2,7 @@
 // lệnh khác với bài thì tô vàng.
 import { useMemo } from "react";
 import type { LsxDetail } from "../../../api/client";
+import { chuCon, chuConHoa } from "../../../lib/chuCon";
 import type { BaiTrongLenh } from "../../../api/lsxGhep";
 import { mauNhanh } from "../../../components/BaiGhepDagCanvas";
 import { KhungKho } from "../../../components/kho-giay/KhungKho";
@@ -43,7 +44,7 @@ function Muc({ a, b }: { a: string[]; b: string[] }) {
 }
 
 export function QuyCachBang({
-  d, lenhs, n, danhMuc, canSua, coRut, dangRut, du, goiY, onSua, onMoLenh, onRut, onMoDon,
+  d, lenhs, n, danhMuc, canSua, coRut, dangRut, du, onSua, onMoLenh, onRut, onMoDon,
 }: {
   d: BaiTrongLenh;
   lenhs: LsxDetail[];
@@ -55,7 +56,6 @@ export function QuyCachBang({
   dangRut: number | null;
   /** Đủ số con thì mới có số tờ, số dư. */
   du: boolean;
-  goiY: Record<number, number> | null;
   onSua: (p: Partial<NhapBai>) => void;
   onMoLenh: (id: number) => void;
   onRut: (lsxId: number, ma: string) => void;
@@ -86,7 +86,7 @@ export function QuyCachBang({
             <th scope="col">Màu và cách in</th>
             <th scope="col" className="p">Số lượng</th>
             <th scope="col">Hạn giao</th>
-            <th scope="col" className="p">Con trên tờ</th>
+            <th scope="col" className="p">{chuConHoa()} trên tờ</th>
             <th scope="col" className="p">Cần chạy</th>
             <th scope="col" className="p">Dư</th>
             {coRut && <th scope="col"><span className="sr-only">Thao tác</span></th>}
@@ -160,7 +160,7 @@ export function QuyCachBang({
                 <td className="bi-nowrap" data-n="Hạn giao">
                   {t.han_giao_khach && <span className={classHan(t.han_giao_khach)}>{ngay(t.han_giao_khach)}</span>}
                 </td>
-                <td className="p" data-n="Con trên tờ">
+                <td className="p" data-n={`${chuConHoa()} trên tờ`}>
                   {canSua ? (
                     <input
                       id={`gb-con-${t.lsx_id}`}
@@ -168,8 +168,7 @@ export function QuyCachBang({
                       inputMode="numeric"
                       maxLength={3}
                       autoComplete="off"
-                      aria-label={`Số con của ${t.lsx_ma} trên một tờ in`}
-                      placeholder={goiY?.[t.lsx_id] ? String(goiY[t.lsx_id]) : ""}
+                      aria-label={`Số ${chuCon()} của ${t.lsx_ma} trên một tờ in`}
                       value={con}
                       onChange={(e) => {
                         const v = e.target.value.trim();
@@ -238,7 +237,7 @@ export function QuyCachBang({
             </td>
             <td />
             <td />
-            <td className="p" data-n="Con trên tờ">{tongCon > 0 && <span className="bi-ql__tong">{num(tongCon)}</span>}</td>
+            <td className="p" data-n={`${chuConHoa()} trên tờ`}>{tongCon > 0 && <span className="bi-ql__tong">{num(tongCon)}</span>}</td>
             <td className="p" data-n="Cần chạy">{du && d.so_to.so_to_tot > 0 && `${num(d.so_to.so_to_tot)} tờ`}</td>
             <td />
             {coRut && <td />}

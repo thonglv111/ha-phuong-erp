@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -23,6 +23,8 @@ from ..schemas.bai_ghep import (
     BaiGhepActivityItem, BaiGhepActivityOut, BaiTrongLenhOut, BuocChungLuuIn, GhepBaiIn, LuuBaiIn, RutLenhOut, SoDoOut,
     TinhThuOut, TrangThaiIn, VatTuHieuLucOut,
 )
+from ..tai_len import doc_gioi_han
+from ..schemas.lsx import LsxDinhKemListOut, LsxDinhKemOut
 from ..services.actor_display import actor_labels
 from ..services.bai_ghep_service import (
     BaiGhepConflict, BaiGhepNotFound, BaiGhepValidationError,
@@ -30,6 +32,7 @@ from ..services.bai_ghep_service import (
 from ..services.can_doi_cache import xoa_cache_can_doi
 from ..services.ghep_bai.ghep import BaiThieu, CanChonNguoi, GhepBaiService
 from ..services.ke_hoach_vat_tu_service import KeHoachVatTuService
+from ..services.lsx_dinh_kem import MAX_BYTES, BaiGhepDinhKemService, TepBiChan, TepQuaLon
 from ..services.lsx_nhat_ky import co_mui_gio
 from ..services.sequence_service import SequenceService
 from ..services.thong_bao_man import bao
@@ -111,6 +114,62 @@ def ghep(
         _bao_giao_lenh(db, ma=[db.get(Lsx, i).ma for i in doi],
                        nguoi_nhan_id=bg.nguoi_phu_trach_id, actor=user)
     return _ra(svc, bg)
+
+
+# --- Tệp của bài (file bình) --------------------------------------------------
+def _bai_trong_pham_vi(db: Session, bai_ghep_id: int, user: User, authz):
+    svc = _svc(db)
+    _guard(db, svc, user, authz, bai_ghep_id=bai_ghep_id)
+    return svc._get(bai_ghep_id)
+
+
+@router.get("/{bai_ghep_id}/dinh-kem", response_model=LsxDinhKemListOut)
+def ds_dinh_kem(
+    bai_ghep_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "read"))],
+) -> LsxDinhKemListOut:
+    bg = _bai_trong_pham_vi(db, bai_ghep_id, user, authz)
+    return LsxDinhKemListOut(items=BaiGhepDinhKemService(db).danh_sach(bg))
+
+
+@router.post("/{bai_ghep_id}/dinh-kem", response_model=LsxDinhKemOut, status_code=status.HTTP_201_CREATED)
+def tai_dinh_kem(
+    bai_ghep_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "update"))],
+    file: UploadFile = File(...),
+) -> LsxDinhKemOut:
+    bg = _bai_trong_pham_vi(db, bai_ghep_id, user, authz)
+    data = doc_gioi_han(file, MAX_BYTES, cho_rong=True)
+    try:
+        out = BaiGhepDinhKemService(db).them(
+            bg, actor=user, ten_goc=file.filename, data=data, content_type=file.content_type)
+    except TepQuaLon as exc:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, str(exc)) from None
+    except TepBiChan as exc:
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from None
+    except Exception as exc:
+        raise _map_lsx(exc)
+    return LsxDinhKemOut.model_validate(out)
+
+
+@router.delete("/{bai_ghep_id}/dinh-kem/{dinh_kem_id}", status_code=status.HTTP_204_NO_CONTENT)
+def xoa_dinh_kem(
+    bai_ghep_id: int,
+    dinh_kem_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    authz: Authz,
+    user: Annotated[User, Depends(require_permission(MODULE, "update"))],
+) -> Response:
+    bg = _bai_trong_pham_vi(db, bai_ghep_id, user, authz)
+    try:
+        BaiGhepDinhKemService(db).xoa(bg, dinh_kem_id=dinh_kem_id, actor=user)
+    except Exception as exc:
+        raise _map_lsx(exc)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{bai_ghep_id}", response_model=BaiTrongLenhOut)

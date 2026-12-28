@@ -1,5 +1,5 @@
 // Chương 8: Hộp thư và Công việc của tổ trưởng, thợ (chỉ chụp), đăng nhập bằng CHUP_USER/CHUP_MK.
-// BUOC=1 tổ trưởng: vtt-70 (Hộp thư), 72 (Công việc, Duyệt), 73 (ngăn duyệt chỉnh công).
+// BUOC=1 tổ trưởng: vtt-70 (Hộp thư), 72 (Công việc), 73 (ngăn duyệt chỉnh công).
 // BUOC=2 thợ: vtt-71 (tin kho đã hoàn tất, không có nút Mở chứng từ).
 // BUOC=3 tổ trưởng, DT=1: vtt-74 (Công việc trên điện thoại).
 export default async ({ page, chup, khoanh, mo }) => {
@@ -18,10 +18,9 @@ export default async ({ page, chup, khoanh, mo }) => {
     await chup("vtt-70-hop-thu");
     await mo("cong-viec"); await nghi(6000);
     await khoanh([
-      { loc: tab(/^Duyệt/), so: 1 },
-      { loc: tab(/^Chờ tôi duyệt/), so: 2 },
-      { loc: page.locator("input[type=checkbox]").nth(1).locator(".."), so: 3 },
-      { loc: page.getByRole("button", { name: "Mở", exact: true }).first().locator(".."), so: 4 },
+      { loc: tab(/^Chờ tôi duyệt/), so: 1 },
+      { loc: page.locator("input[type=checkbox]").nth(1).locator(".."), so: 2 },
+      { loc: page.getByRole("button", { name: "Mở", exact: true }).first().locator(".."), so: 3 },
     ]);
     await chup("vtt-72-duyet");
     await page.getByRole("button", { name: "Mở", exact: true }).first().click(); await nghi(4000);

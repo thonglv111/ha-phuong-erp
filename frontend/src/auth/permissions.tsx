@@ -2,6 +2,7 @@
 // write actions the current user's role doesn't grant. Backend remains the real gate (403);
 // this only improves UX. AppShell loads the matrix once and provides it here.
 import { khoaTonKho, laKhoaTonKho } from "./quyenKho";
+import { datChuBat } from "../lib/chuCon";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { ModuleCapability, Scope } from "../api/client";
 import { crud } from "../api/rebuildCatalog";
@@ -133,15 +134,19 @@ export function PermissionsProvider({
   caps,
   onReload,
   phanHeTat = PHAN_HE_TAT_MAC_DINH,
+  chuBat = false,
   children,
 }: {
   caps: Capabilities;
   onReload?: () => void;
   phanHeTat?: ReadonlySet<PhanHe>;
+  /** Gọi sản phẩm trên tờ in là "bát" — CHỈ khi máy chủ nói rõ là bật (In Hà Phương). */
+  chuBat?: boolean;
   children: ReactNode;
 }) {
   // Báo cho lớp cầu nối app biết phân hệ app điện thoại bật hay tắt.
   datAppBat(!phanHeTat.has("app_dien_thoai"));
+  datChuBat(chuBat);
   function can(moduleKey: string, action: PermAction): boolean {
     // TRA THẲNG theo tên cờ, KHÔNG liệt kê từng động từ nữa (15/08/2026).
     //
