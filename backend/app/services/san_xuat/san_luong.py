@@ -20,6 +20,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
+from ..nhat_ky_thao_tac import ghi_thao_tac
 from ...phan_he import KCS, tat
 from ...models.san_xuat import BUOC_THUE_NGOAI, CV_DANG_CHAY, CV_HOAN_THANH, CV_TAM_DUNG
 from ...models.san_xuat_san_luong import (
@@ -863,5 +864,7 @@ def them_lot(
     )
     lot.batch_id = batch.id
     repo.add(lot)
+    ghi_thao_tac(db, user, "san_xuat_them_lot_dau_vao", f"san_xuat_batch:{batch.id}",
+                 f"Bổ sung lô đầu vào {float(so_luong):g} {don_vi or ''} cho một lần ghi sản lượng".replace("  ", " "))
     db.commit()
     return _ket_qua_batch(cv, batch)

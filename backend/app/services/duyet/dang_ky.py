@@ -87,6 +87,8 @@ class LoaiDuyet:
     #: `((đầu mã, tên), ...)`: phiếu có mã bắt đầu như vậy thì gọi tên đó.
     ten_theo_tien_to: tuple[tuple[str, str], ...] = ()
     tat_ca_hoac_khong: bool = False
+    #: Kết cục lượt mà `khi_*` của loại KHÔNG ghi nhật ký — bộ máy ghi thay (`may._nhat_ky_quyet`).
+    khong_tu_ghi: tuple[str, ...] = ()
     #: Cột của `dong()`.
     cot_dong: tuple[CotDong, ...] = ()
 

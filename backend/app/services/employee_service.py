@@ -769,6 +769,9 @@ class EmployeeService:
         except LoiDuyet as e:
             self.employees.db.rollback()
             raise EmployeeValidationError(e.message) from None
+        self.audit.create(actor_user_id=user.id, action="create_profile_request", target=f"employee:{emp.id}",
+                          detail=f"{emp.code} gửi đề nghị sửa hồ sơ số {req.id}", commit=False)
+        sau_commit(self.employees.db, self.audit.bao_co_dong_moi)
         self.employees.db.commit()
         return req
 

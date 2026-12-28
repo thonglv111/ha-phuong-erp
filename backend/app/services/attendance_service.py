@@ -70,6 +70,7 @@ from .bien_che import (
 )
 from ..repositories.attendance_repo import AttendanceRepository
 from ..repositories.audit_repo import AuditLogRepository
+from .nhat_ky_thao_tac import ghi_thao_tac
 from ..repositories.employee_repo import EmployeeRepository
 from ..shift_notify import push_shift_changes as _push_shift_changes
 from ..storage import key_from_url, make_key, url_from_key
@@ -1437,11 +1438,24 @@ class AttendanceService:
             dang_mo = self.attendance.last_log(emp.id)
             if dang_mo is not None and dang_mo.check_type == CHECK_IN:
                 ngay_cong = dang_mo.ngay_cong
+        chieu = "vào" if check_type == CHECK_IN else "ra"
+        cau = (f"{emp.full_name} ({emp.code}) chấm {chieu}{' tăng ca' if ot_mode else ''} "
+               f"tại {nearest.name} lúc {now_local:%H:%M} ngày {now_local:%d/%m/%Y} "
+               f"bằng {'app' if app is not None else 'web'}")
+
+        def truoc_commit(moi):
+            # Cùng giao dịch với lượt chấm: đường nóng giờ vào ca, không thêm commit.
+            if so_mat is not None:
+                so_mat(moi)
+            ghi_thao_tac(self.attendance.db, user,
+                         "attendance_check_in" if check_type == CHECK_IN else "attendance_check_out",
+                         f"attendance_log:{moi.id}", cau)
+
         log = self.attendance.create_log(
             ngay_cong=ngay_cong,
             employee_id=emp.id, work_location_id=nearest.id, check_type=check_type,
             latitude=lat, longitude=lon, distance_m=distance, accuracy_m=sai_so, within_range=True,
-            device_id=may.id, anh_url=anh_url, mat_ket_qua=mat_ket_qua, truoc_commit=so_mat,
+            device_id=may.id, anh_url=anh_url, mat_ket_qua=mat_ket_qua, truoc_commit=truoc_commit,
         )
         self.may.ghi_nhan_dung(may, van_tay, app)
         suffix = " TĂNG CA" if ot_mode else ""
@@ -3678,6 +3692,11 @@ class AttendanceService:
             status=REQ_PENDING, created_by_user_id=user.id,
         )
         self._goi_duyet(don_duyet.gui, "chinh_cong", r.id, actor=user)
+        gio = f" lúc {suggested_time}" if suggested_time else ""
+        ghi_thao_tac(self.attendance.db, user, "create_attendance_adjust_request",
+                     f"attendance_adjust_request:{r.id}",
+                     f"{emp.full_name} ({emp.code}) xin chấm {'vào' if check_type == CHECK_IN else 'ra'}{gio} "
+                     f"cho ngày {the_day:%d/%m/%Y}. Lý do: {reason}")
         self.attendance.db.commit()
         return self._req_out(r, emp_name=emp.full_name)
 

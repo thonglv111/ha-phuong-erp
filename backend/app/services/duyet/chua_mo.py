@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
+from ..nhat_ky_thao_tac import ghi_thao_tac
 from ...repositories.duyet_repo import DuyetRepository
 from . import dang_ky, may
 from .chung import bay_gio, iso
@@ -56,11 +57,13 @@ def danh_sach(db: Session) -> list[dict]:
     return ra
 
 
-def mo_lai(db: Session, *, loai: str | None, ma: int | None) -> dict:
+def mo_lai(db: Session, *, loai: str | None, ma: int | None, actor=None) -> dict:
     """Mở lại một chứng từ (`loai` + `ma`) hay tất cả. Trả số đã rời danh sách và phần còn lại."""
     if (loai is None) != (ma is None):
         raise LoiDuyet("NOT_ALLOWED", "Mở lại một đơn thì cần cả loại và mã.")
     truoc = len(danh_sach(db))
     may.mo_luot_ton_dong(db, chi_loai=loai, chi_ma=ma, bao_tin=True)
     con = danh_sach(db)
+    ghi_thao_tac(db, actor, "duyet_mo_lai_luot", f"duyet_luot:{ma or ''}",
+                 f"Mở lại {truoc - len(con)} đơn đang chờ mà chưa có lượt duyệt", commit=True)
     return {"opened": truoc - len(con), "items": con}

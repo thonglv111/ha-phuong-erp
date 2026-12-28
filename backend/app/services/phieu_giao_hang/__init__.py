@@ -86,6 +86,8 @@ class PhieuGiaoHangService:
         if d is None:
             raise PhieuGiaoHangNotFound("Không tìm thấy dòng hàng trên phiếu")
         d.gio_len_xe = datetime.now(timezone.utc) if len_xe else None
+        viec = "Đã lên xe một món" if len_xe else "Bỏ đánh dấu lên xe một món"
+        self._nhat_ky(actor, "len_xe", p, f"{viec} của phiếu {p.ma}")
         self.db.flush()
 
     # ===================================================================== Đọc để lập phiếu

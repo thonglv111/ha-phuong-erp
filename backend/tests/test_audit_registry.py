@@ -104,7 +104,9 @@ def _quet() -> dict[str, str]:
         except SyntaxError:  # pragma: no cover
             continue
         hang = _hang_chuoi_module(tree)
-        boc = _wrapper_chuyen_tiep(tree)
+        # `ghi_thao_tac(db, actor, action, ...)` là hàm bọc DÙNG CHUNG nhiều module.
+        boc = {**_wrapper_chuyen_tiep(tree), "ghi_thao_tac": 2, "_ghi_yeu_cau_kho": 2, "_ghi_yc": 3, "_ghi_chuyen": 3, "_ghi_giu": 2,
+               **_wrapper_chuyen_tiep(tree)}
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue

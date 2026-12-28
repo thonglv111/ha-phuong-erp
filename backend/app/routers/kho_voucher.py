@@ -26,6 +26,7 @@ from fastapi import (
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from ..services.nhat_ky_thao_tac import ghi_thao_tac
 from ..db import SessionLocal, get_db
 from ..deps import (
     get_authorization_service,
@@ -663,6 +664,9 @@ def update_lot_vi_tri(
         lot = svc.set_lot_vi_tri(lot_id, payload.vi_tri)
     except StockVoucherError as e:
         raise _err(e) from None
+    ghi_thao_tac(svc.vouchers.db, user, "kho_lo_vi_tri", f"stock_lot:{lot.id}",
+                 f"Lô {lot.ma_lo} cất ở {lot.vi_tri}" if lot.vi_tri else f"Bỏ vị trí cất của lô {lot.ma_lo}",
+                 commit=True)
     return {"id": lot.id, "vi_tri": lot.vi_tri}
 
 
@@ -713,6 +717,8 @@ def set_voucher_vi_tri(
         svc.set_draft_line_vi_tri(voucher_id, [ln.model_dump() for ln in payload.lines])
     except StockVoucherError as e:
         raise _err(e) from None
+    ghi_thao_tac(svc.vouchers.db, user, "kho_phieu_vi_tri", f"voucher:{voucher_id}",
+                 "Khai vị trí cất lô trên phiếu nhập", commit=True)
     return {"ok": True}
 
 
@@ -1346,6 +1352,7 @@ def sua_ghi_chu_lan_sua(
             or log.target not in _target_lich_su_sua(svc, kho_id, hang, loc)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Không thấy lần sửa này ở dòng tồn đang mở.")
     repo.dat_ghi_chu(log_id, payload.ghi_chu.strip(), getattr(user, "name", "") or "")
+    ghi_thao_tac(db, user, "kho_ghi_chu_lan_sua", f"kho:{kho_id}", f"Ghi chú một lần sửa tồn: {payload.ghi_chu.strip()}")
     db.commit()
     can_view_cost = gia_lo_theo_man(authz, user, "ton")(kho_id)
     return _dong_lich_su_sua(db, [log], can_view_cost)[0]

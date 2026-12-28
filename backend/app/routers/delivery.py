@@ -97,6 +97,7 @@ from ..schemas.delivery import (
     VeKhoIn,
     VeKhoOut,
 )
+from ..services.nhat_ky_thao_tac import ghi_thao_tac
 from ..services.delivery_service import (
     DeliveryError,
     DeliveryForbidden,
@@ -560,6 +561,22 @@ def _luot_out(d: dict | None) -> LuotXeTrongChuyenOut | None:
     return LuotXeTrongChuyenOut(**d) if d is not None else None
 
 
+_KET_QUA = {"thanh_cong": "Giao đủ hàng", "giao_thieu": "Khách nhận thiếu", "that_bai": "Giao không thành công"}
+
+
+def _ghi_yc(db, svc, user, action: str, request_id: int, them: str = "") -> None:
+    req = svc.deliveries.get_request(request_id)
+    cau = f"Yêu cầu giao {req.code}" if req is not None else "Yêu cầu giao"
+    ghi_thao_tac(db, user, action, f"delivery_request:{request_id}", f"{cau}. {them}" if them else cau)
+
+
+def _ghi_chuyen(db, svc, user, action: str, trip_id: int, them: str = "") -> None:
+    trip = svc.deliveries.get_trip(trip_id)
+    req = svc.deliveries.get_request(trip.request_id) if trip is not None else None
+    cau = f"Chuyến của yêu cầu giao {req.code}" if req is not None else "Chuyến giao"
+    ghi_thao_tac(db, user, action, f"delivery_trip:{trip_id}", f"{cau}. {them}" if them else cau)
+
+
 # =================================================================================
 # Yêu cầu giao hàng
 # =================================================================================
@@ -579,6 +596,7 @@ def tao_yeu_cau(body: DeliveryRequestCreate, svc: Service, db: Db, authz: Authz,
         )
     except DeliveryError as e:
         raise _err(e)
+    _ghi_yc(db, svc, user, "giao_hang_tao_yeu_cau", kq["request"].id)
     db.commit()
     return _request_out(db, svc, svc.deliveries.get_request(kq["request"].id))
 
@@ -690,6 +708,7 @@ def sua_yeu_cau(request_id: int, body: DeliveryRequestUpdate, svc: Service, db: 
                         **body.model_dump(exclude_unset=True))
     except DeliveryError as e:
         raise _err(e)
+    _ghi_yc(db, svc, user, "giao_hang_sua_yeu_cau", request_id)
     db.commit()
     return _request_out(db, svc, svc.deliveries.get_request(request_id))
 
@@ -704,6 +723,7 @@ def huy_yeu_cau(request_id: int, body: LyDoIn, svc: Service, db: Db, authz: Auth
         svc.huy_yeu_cau(request_id, ly_do=body.ly_do, actor=user, scope=_scope(authz, user))
     except DeliveryError as e:
         raise _err(e)
+    _ghi_yc(db, svc, user, "giao_hang_huy_yeu_cau", request_id, f"Lý do: {body.ly_do}")
     db.commit()
     return _request_out(db, svc, svc.deliveries.get_request(request_id))
 
@@ -757,6 +777,7 @@ def len_ke_hoach(body: PlanIn, svc: Service, db: Db, authz: Authz, user: Planner
     except StockRequestError as e:  # luật của KHO khi tự gửi đề nghị xuất (đơn vị không đổi được…)
         db.rollback()
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    _ghi_chuyen(db, svc, user, "giao_hang_len_chuyen", kq["trip"].id)
     db.commit()
     _bao_kho(svc, [kq["phieu"]])
     return PlanOut(trip=_trip_out(db, svc, svc.deliveries.get_trip(kq["trip"].id)),
@@ -779,6 +800,7 @@ def doi_ke_hoach(trip_id: int, body: PlanUpdate, svc: Service, db: Db,
                               **body.model_dump(exclude_unset=True))
     except DeliveryError as e:
         raise _err(e)
+    _ghi_chuyen(db, svc, user, "giao_hang_doi_chuyen", trip_id)
     db.commit()
     return PlanOut(trip=_trip_out(db, svc, svc.deliveries.get_trip(trip_id)),
                    canh_bao=kq["canh_bao"])
@@ -791,6 +813,7 @@ def huy_ke_hoach(trip_id: int, body: LyDoIn, svc: Service, db: Db,
         svc.huy_ke_hoach(trip_id, ly_do=body.ly_do, actor=user, scope=_scope(authz, user))
     except DeliveryError as e:
         raise _err(e)
+    _ghi_chuyen(db, svc, user, "giao_hang_huy_chuyen", trip_id, f"Lý do: {body.ly_do}")
     db.commit()
     return _trip_out(db, svc, svc.deliveries.get_trip(trip_id))
 
@@ -841,6 +864,7 @@ def bat_dau_giao(trip_id: int, svc: Service, db: Db, authz: Authz, user: Writer,
         )
     except DeliveryError as e:
         raise _err(e)
+    _ghi_chuyen(db, svc, user, "giao_hang_bat_dau", trip_id)
     db.commit()
     return _trip_out(db, svc, svc.deliveries.get_trip(trip_id), canh_bao=kq["canh_bao"])
 
@@ -862,6 +886,7 @@ def ghi_ket_qua(trip_id: int, body: KetQuaIn, svc: Service, db: Db,
         )
     except DeliveryError as e:
         raise _err(e)
+    _ghi_chuyen(db, svc, user, "giao_hang_ket_qua", trip_id, _KET_QUA.get(body.ket_qua, ""))
     db.commit()
     return _trip_out(db, svc, svc.deliveries.get_trip(trip_id))
 
@@ -883,6 +908,8 @@ def ve_kho(luot_id: int, body: VeKhoIn, svc: Service, db: Db, authz: Authz, user
                         scope=_scope(authz, user))
     except DeliveryError as e:
         raise _err(e)
+    luot = kq["luot"]
+    ghi_thao_tac(db, user, "giao_hang_ve_kho", f"luot_xe:{luot.id}", f"Lượt xe {luot.code}")
     db.commit()
     luot = kq["luot"]
     return VeKhoOut(id=luot.id, code=luot.code, so_dong_ho_ve_kho=luot.so_dong_ho_ve_kho,
@@ -909,6 +936,8 @@ def len_luot(body: LenLuotIn, svc: Service, db: Db, authz: Authz, user: Planner)
     except StockRequestError as e:  # luật của KHO khi tự gửi đề nghị xuất
         db.rollback()
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    for t in kq["trips"]:
+        _ghi_chuyen(db, svc, user, "giao_hang_len_chuyen", t.id)
     db.commit()
     _bao_kho(svc, kq["phieu"])
     nap = svc.deliveries.trips_theo_ids([t.id for t in kq["trips"]])
@@ -966,6 +995,7 @@ def hen_kho(body: DeNghiKhoIn, svc: Service, db: Db, authz: Authz, user: Planner
     except DeliveryError as e:
         db.rollback()
         raise _err(e)
+    ghi_thao_tac(db, user, "giao_hang_hen_kho", f"delivery_trip:{body.dong[0].trip_id}" if body.dong else "delivery_trip:", f"Hẹn kho soạn hàng {len(body.dong)} đề nghị")
     db.commit()
     for y in doi:
         svc.stock_requests.thong_bao_da_doi(y)
@@ -1106,6 +1136,7 @@ def bat_dau_giao_ca_luot(luot_id: int, svc: Service, db: Db, authz: Authz, user:
     except DeliveryError as e:
         db.rollback()
         raise _err(e)
+    ghi_thao_tac(db, user, "giao_hang_bat_dau", f"luot_xe:{luot_id}", f"Bắt đầu cả lượt {len(kq['trips'])} chuyến")
     db.commit()
     return CaLuotOut(so_chuyen=len(kq["trips"]), canh_bao=kq["canh_bao"])
 
@@ -1116,6 +1147,7 @@ def da_tra_hang(trip_id: int, svc: Service, db: Db, authz: Authz, user: Writer):
         svc.kho_nhan_lai_hang(trip_id, actor=user, scope=_scope(authz, user))
     except DeliveryError as e:
         raise _err(e)
+    _ghi_chuyen(db, svc, user, "giao_hang_da_tra_hang", trip_id)
     db.commit()
     return _trip_out(db, svc, svc.deliveries.get_trip(trip_id))
 
@@ -1260,6 +1292,7 @@ def dinh_kem_them(trip_id: int, svc: Service, db: Db, authz: Authz, user: Writer
         )
     except DeliveryError as e:
         raise _err(e)
+    _ghi_chuyen(db, svc, user, "giao_hang_dinh_kem_them", trip_id, row.file_name)
     db.commit()
     db.refresh(row)
     return DinhKemOut.model_validate(row)
@@ -1273,6 +1306,7 @@ def dinh_kem_xoa(trip_id: int, attachment_id: int, svc: Service, db: Db, authz: 
         svc.dinh_kem_xoa(trip_id, attachment_id, actor=user, scope=_scope(authz, user))
     except DeliveryError as e:
         raise _err(e)
+    _ghi_chuyen(db, svc, user, "giao_hang_dinh_kem_xoa", trip_id)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -1311,6 +1345,7 @@ def ghi_khoan_km_pct(
                                       pct_phu_xe=body.pct_phu_xe)
     except DeliveryError as e:
         raise _err(e)
+    ghi_thao_tac(db, _, "giao_hang_khoan_km_pct", f"department:{dept_id}", f"Tài xế {tx:g}% phụ xe {px:g}%")
     db.commit()
     return KhoanKmPctOut(pct_tai_xe=tx, pct_phu_xe=px)
 

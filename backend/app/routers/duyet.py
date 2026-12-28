@@ -295,8 +295,8 @@ def chua_mo_luot(db: Db, _u: Doc):
 
 
 @router.post("/unopened/open")
-def mo_lai_luot(than: MoLai, db: Db, _u: Sua):
-    return chua_mo.mo_lai(db, loai=than.type, ma=than.id)
+def mo_lai_luot(than: MoLai, db: Db, user: Sua):
+    return chua_mo.mo_lai(db, loai=than.type, ma=than.id, actor=user)
 
 
 # --- Ủy quyền và thay người ---------------------------------------------------------------------------
