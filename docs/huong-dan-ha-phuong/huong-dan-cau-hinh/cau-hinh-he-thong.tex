@@ -84,7 +84,7 @@
 {\tieude\small\color{xamchu} ERP Hà Phương}\par\vspace{3pt}
 {\tieude\fontsize{22}{26}\selectfont Hướng dẫn cấu hình hệ thống}\par\vspace{4pt}
 {\small Phòng ban, phân quyền, tài khoản, quy trình duyệt, danh mục dùng chung và danh mục của từng phòng}\par\vspace{2pt}
-{\small\color{xamchu} Cập nhật 27/12/2026}\par\vspace{6pt}
+{\small\color{xamchu} Cập nhật 28/12/2026}\par\vspace{6pt}
 \noindent{\color{black!25}\rule{\linewidth}{0.4pt}}\par\vspace{4pt}
 
 Tài liệu này gom mọi việc khai báo ban đầu của phần mềm vào một chỗ. Người làm là quản trị phần mềm và người
@@ -283,25 +283,6 @@ Khách nào cũng phải có \oo{NV phụ trách}. Khách bỏ trống ô này t
 Chỉ cần khi muốn một người thấy khách của vài sale chứ không phải cả phòng. Người để \oo{Của tôi} thấy thêm
 khách của người cùng nhóm. Người đã để \oo{Cả phòng} thì không cần nhóm.
 
-\Needspace*{16\baselineskip}
-\subsection{Việc vai này nhận}\label{phan-quyen-viec}
-
-\begin{boicanh}
-Chứng từ trước xong thì việc lập chứng từ sau tới người nhận, ví dụ khách chốt báo giá thì có việc
-\oo{Lập đơn hàng bán}. Khối này khai vai nào nhận việc nào, nằm ngay dưới ma trận quyền. Người không được xem
-màn Quy trình duyệt thì không thấy khối.
-\end{boicanh}
-
-\rong[0.6\linewidth]{21b-viec-vai-nhan.png}
-
-\so{1} Gạt công tắc ở việc muốn giao cho vai. Vai phải đủ ô quyền để làm việc đó (bảng ở mục \ref{phan-viec-quyen}).
-Mỗi việc chỉ một vai nhận, việc đang thuộc vai khác thì có dòng ghi tên vai đó.
-
-\so{2} Chọn cách nhận: \oo{Ai rảnh thì nhận}, hoặc \oo{Luôn giao một người} rồi chọn người.
-
-Xong bấm \oo{Lưu thay đổi}. Bật tắt từng việc và đặt hạn làm thì vào tab \oo{Phân việc} của màn Quy trình duyệt
-(mục \ref{phan-viec}).
-
 \Needspace*{12\baselineskip}
 \subsection{Vai này đang duyệt}\label{phan-quyen-dang-duyet}
 
@@ -446,7 +427,7 @@ bấm \oo{Tạo nhóm mới từ N người này}.
 
 \begin{boicanh}
 Phòng ban, vai trò và tài khoản đã có (chương \ref{phong-ban} đến \ref{nhan-su}). Chương này khai ai duyệt chứng từ
-nào và ai nhận việc lập chứng từ tiếp theo. Người làm là quản trị phần mềm, theo quyết định của giám đốc. Bản Hà Phương có bốn loại chứng từ đi qua màn này:
+nào. Người làm là quản trị phần mềm, theo quyết định của giám đốc. Bản Hà Phương có bốn loại chứng từ đi qua màn này:
 \oo{Báo giá}, \oo{Phiếu giao hàng}, \oo{Đơn mua hàng} và \oo{Cập nhật hồ sơ}.
 \end{boicanh}
 
@@ -459,7 +440,7 @@ Mở ma trận như mục \ref{phan-quyen-ma-tran}. Nhóm \duong{Quản lý hệ
 \rong[0.62\linewidth]{qt-quyen.png}
 
 \begin{itemize}
-\item \oo{Xem}: xem luồng duyệt, ủy quyền và lượt chạy.
+\item \oo{Xem}: xem luồng duyệt và ủy quyền.
 \item \oo{Thao tác}: đổi người duyệt của mọi chứng từ, thay người, đặt ủy quyền hộ người khác.
 \item Phạm vi chỉ có \oo{Tất cả}.
 \end{itemize}
@@ -473,9 +454,8 @@ Chỉ cấp cho người quản trị. Người duyệt chứng từ không cầ
 
 \rong[0.9\linewidth]{qt-danh-sach.png}
 
-Bốn tab trên đầu: \so{1} \oo{Luồng duyệt} là các loại chứng từ, \so{2} \oo{Ủy quyền} (mục
-\ref{quy-trinh-duyet-uy-quyen}), \so{3} \oo{Lượt chạy} (mục \ref{quy-trinh-duyet-luot}) và \oo{Phân việc} (mục
-\ref{phan-viec}). \so{4} Bấm tên loại chứng từ để mở luồng của nó.
+Hai tab trên đầu: \so{1} \oo{Luồng duyệt} là các loại chứng từ, \so{2} \oo{Ủy quyền} (mục
+\ref{quy-trinh-duyet-uy-quyen}). \so{3} Bấm tên loại chứng từ để mở luồng của nó.
 
 Mỗi dòng cho biết:
 
@@ -676,7 +656,7 @@ trước VAT thì chỉ có \oo{Gửi duyệt}, phải chờ giám đốc.
 Sau khi gửi: \so{1} chip ghi đang chờ ai. \so{2} Tab \oo{Quy trình} cho xem đã tới bước nào. \so{3} \oo{Rút lại}
 nếu cần sửa.
 
-\textbf{Giám đốc duyệt.} Vào \duong{Tổng quan > Công việc}, tab \oo{Duyệt}.
+\textbf{Giám đốc duyệt.} Vào \duong{Tổng quan > Công việc}, mục \oo{Chờ tôi duyệt}.
 
 \rong[0.9\linewidth]{qt-cho-duyet.png}
 
@@ -718,7 +698,7 @@ mua vẫn \oo{Rút lại} được.
 
 \so{1} Tab \oo{Quy trình}: đơn đã tới bước nào, đang chờ ai, và ai đã làm gì.
 
-Người duyệt vào \duong{Tổng quan > Công việc}, tab \oo{Duyệt}. Duyệt xong đơn mang chip \oo{Đã duyệt}, người mua bấm
+Người duyệt vào \duong{Tổng quan > Công việc}, mục \oo{Chờ tôi duyệt}. Duyệt xong đơn mang chip \oo{Đã duyệt}, người mua bấm
 \oo{Đã đặt hàng} rồi mới ghi đợt nhận.
 
 \begin{itemize}
@@ -767,23 +747,23 @@ Trước khi tin luồng vừa sửa, thử nó mà không gửi gì: bấm \oo{
 Thử cả hai phía của mốc, ví dụ 40 triệu và 86 triệu.
 
 \Needspace*{22\baselineskip}
-\subsection{Lượt chạy}\label{quy-trinh-duyet-luot}
+\subsection{Đơn bị kẹt}\label{quy-trinh-duyet-ket}
 
-Tab \oo{Lượt chạy} liệt kê chứng từ đã gửi duyệt: những cái bạn được xem, bạn đã gửi hoặc được giao duyệt.
+Chứng từ nằm mãi không ai duyệt thì trước hết xem nó đang chờ ai. Người gửi xem ở \duong{Công việc}, mục
+\oo{Tôi đã gửi}, hoặc mở tab \oo{Quy trình} trong ngăn chứng từ. Sau đó gỡ theo nguyên nhân:
 
-\rong[0.9\linewidth]{qt-luot-chay.png}
+\begin{itemize}
+\item \textit{Người duyệt đã bị khóa tài khoản}: phần mềm tự chuyển sang người được ủy quyền hoặc trưởng đơn vị
+cấp trên. Người đó còn đứng tên trong luồng thì đầu tab \oo{Ủy quyền} có dòng nhắc, bấm \oo{Thay người này} rồi
+chọn người thay.
+\item \textit{Không còn ai để duyệt}, \textit{người lập chưa thuộc đơn vị nào}: gán lại phòng, trưởng đơn vị hoặc
+vai cho đúng, hoặc sửa bước đó trong luồng. Cần chuyển ngay chứng từ đang chờ thì dùng \oo{Thay hẳn một người}
+hoặc \oo{Đặt ủy quyền hộ} ở tab \oo{Ủy quyền}.
+\item \textit{Người duyệt chậm}: nhắc họ, hoặc đặt ủy quyền cho người khác.
+\end{itemize}
 
-\so{1} Lọc \oo{Đang chờ}, \oo{Kẹt}, \oo{Đã xong}, \oo{Tất cả}. \so{2} Tìm theo số chứng từ hoặc người lập.
-\so{3} Bấm một dòng để mở ngăn chi tiết.
-
-\rong[0.62\linewidth]{qt-luot-ngan.png}
-
-\so{1} \oo{Đường đi}: sơ đồ kèm ai đã duyệt, lúc nào. \so{2} \oo{Nhật ký}. \so{3} \oo{Mở chứng từ}: bấm để mở chính
-chứng từ đó. Người được giao duyệt mở được
-chứng từ kể cả khi vai không vào được màn đó.
-
-Dòng \oo{Kẹt} là chứng từ không đi tiếp được, ví dụ không còn ai để duyệt, người duyệt đã bị khóa tài khoản, hay
-người lập chưa thuộc đơn vị nào. Sửa nguyên nhân hoặc sửa bước đó trong luồng.
+Chứng từ gửi đi lúc chưa tìm ra người duyệt thì sửa xong chỗ thiếu, bấm \oo{Lưu luồng} hoặc đổi trưởng đơn vị,
+phần mềm tự mở lại. Luồng sửa xong chỉ áp cho chứng từ gửi sau.
 
 \Needspace*{22\baselineskip}
 \subsection{Ủy quyền khi vắng}\label{quy-trinh-duyet-uy-quyen}
@@ -803,123 +783,6 @@ Người quản trị làm hộ ở tab \oo{Ủy quyền} của màn Quy trình 
 \so{1} \oo{Đặt ủy quyền hộ}: chọn \oo{Người vắng mặt}, \oo{Người duyệt thay} và khoảng ngày. \so{2} \oo{Thay hẳn một
 người}: dùng khi một người nghỉ việc hay đổi việc, phần mềm thay tên trong mọi luồng duyệt. Mỗi luồng bị đổi ra một
 bản mới, chứng từ đã gửi vẫn đi luồng cũ. \so{3} \oo{Thu hồi}.
-
-\Needspace*{26\baselineskip}
-\subsection{Tab Phân việc}\label{phan-viec}
-
-\begin{boicanh}
-Chứng từ trước xong thì phần mềm tự sinh việc lập chứng từ sau và đưa tới người nhận. Tab này khai việc nào đang bật,
-vai nào nhận và nhận bằng cách nào. Chỉ người có ô \oo{Thao tác} của dòng Quy trình duyệt mới sửa được.
-\end{boicanh}
-
-Mỗi việc là một khung. Khung \oo{Đặt mua} làm ví dụ:
-
-\rong[\linewidth]{pv-tab.png}
-
-\begin{itemize}
-\item \so{1} \oo{Đang bật}: tắt thì không sinh thêm việc loại này.
-\item \so{2} \oo{Hạn làm (giờ)}: tính từ lúc việc tới tay người nhận. Để trống thì không nhắc hạn.
-\item \so{3} \oo{Vai nhận}: mỗi việc một vai. Vai chưa đủ quyền thì không chọn được, ghi \oo{Chưa có quyền lập}.
-Chưa chọn vai thì việc đó không sinh ra.
-\item \so{4} \oo{Cách nhận}: \oo{Ai rảnh thì nhận} là việc vào hàng chung của vai, ai rảnh bấm \oo{Nhận việc};
-\oo{Luôn giao một người} là việc vào thẳng một người.
-\end{itemize}
-
-\rong[\linewidth]{pv-tab-luu.png}
-
-\begin{itemize}
-\item \so{5} \oo{Người nhận}: chỉ hiện khi chọn \oo{Luôn giao một người}.
-\item \so{6} \oo{Lưu} ở cuối trang. Lưu xong phần mềm rà cả chứng từ cũ còn dở và sinh việc cho chúng. Chưa \oo{Lưu}
-thì chưa có việc nào.
-\end{itemize}
-
-Đổi vai hay cách nhận thì việc đang chờ chuyển sang chỗ mới. Bỏ vai nhận thì việc còn mở của loại đó bị hủy.
-
-\Needspace*{16\baselineskip}
-Khi nào sinh việc, khi nào xong:
-
-\begin{longtable}{@{}p{0.22\linewidth}p{0.38\linewidth}p{0.32\linewidth}@{}}
-\toprule
-\textbf{Việc} & \textbf{Sinh khi} & \textbf{Xong khi} \\
-\midrule
-\endhead
-Lập đơn hàng bán & Khách đã đồng ý báo giá mà đơn chưa chốt & Đơn đã chốt \\
-Lập lệnh sản xuất & Đơn đã chuyển sản xuất, còn dòng chưa có lệnh hoặc lệnh chưa \oo{Sẵn sàng} & Mọi dòng có lệnh \oo{Sẵn sàng} \\
-Lập phiếu giao hàng & Đơn bán đã chốt còn hàng chưa giao và kho đã có hàng & Đơn hết hàng phải giao. Lập một phần thì việc ở lại với số còn lại \\
-Lập hóa đơn bán & Khách đã nhận hàng, còn phần chưa ghi hóa đơn & Ghi hết hóa đơn \\
-Đặt mua & Yêu cầu mua hàng còn món chưa vào đơn mua & Mọi món đã vào đơn mua và đơn đã chốt hoặc đã gửi duyệt \\
-Nhận hàng & Đơn mua đã chốt hoặc đã duyệt, còn hàng chưa nhận & Nhận đủ \\
-Ghi hóa đơn mua & Đợt nhận hàng còn dòng chưa ghi hóa đơn & Ghi hết \\
-Lập phiếu kho & Yêu cầu kho đã duyệt, còn hàng chưa nhập hoặc chưa xuất & Cấp đủ \\
-Lập phiếu thu & Đơn bán còn cọc hoặc hóa đơn chưa thu đủ & Thu đủ \\
-Lập phiếu chi & Đơn mua đã chốt hoặc đã duyệt, còn cọc hoặc đợt hàng chưa trả & Trả đủ \\
-\bottomrule
-\end{longtable}
-
-Không ai phải tự đánh dấu xong. Lập đúng chứng từ thì việc tự sang \oo{Đã xong}.
-
-\subsubsection*{Vai nhận cần ô quyền nào}\label{phan-viec-quyen}
-
-Bật ở \duong{Quản lý hệ thống > Phòng ban}, tab \oo{Vai trò \& Quyền}.
-
-\begin{longtable}{@{}p{0.24\linewidth}p{0.70\linewidth}@{}}
-\toprule
-\textbf{Việc} & \textbf{Ô phải có} \\
-\midrule
-\endhead
-Lập đơn hàng bán & \oo{Xem}, \oo{Thao tác} của Đơn hàng sản xuất \\
-Lập lệnh sản xuất & \oo{Xem}, \oo{Thao tác}, \oo{Giao lệnh} của Lệnh sản xuất \\
-Lập phiếu giao hàng & \oo{Xem}, \oo{Thao tác} của Phiếu giao hàng. Đơn phải nằm trong phạm vi của người làm \\
-Lập hóa đơn bán & \oo{Xem}, \oo{Thao tác} của Hóa đơn bán \\
-Đặt mua & \oo{Xem}, \oo{Thao tác} của Mua hàng \\
-Nhận hàng & \oo{Xem}, \oo{Thao tác} của Mua hàng và ô \oo{Ghi đợt giao} \\
-Ghi hóa đơn mua & \oo{Xem}, \oo{Thao tác} của Hóa đơn mua \\
-Lập phiếu kho & \oo{Xem} của Yêu cầu nhập xuất và ô \oo{Tiếp nhận yêu cầu, lập phiếu} \\
-Lập phiếu thu & \oo{Xem}, \oo{Thao tác} của Phiếu thu, và \oo{Xem} ở cả hai dòng Đơn hàng sản xuất, Đơn hàng thương mại \\
-Lập phiếu chi & \oo{Xem}, \oo{Thao tác} của Phiếu chi \\
-\bottomrule
-\end{longtable}
-
-Số tiền của việc chỉ hiện với người được xem chứng từ tiền đó.
-
-\Needspace*{24\baselineskip}
-\subsection{Việc của tôi}\label{viec-cua-toi}
-
-\begin{boicanh}
-Mỗi việc là một chứng từ phải lập tiếp. Nó nằm ở \duong{Tổng quan > Công việc}, số trên tab là việc đang mở.
-\end{boicanh}
-
-\textbf{Nhận việc.} Việc \oo{Ai rảnh thì nhận} nằm ở tab mang tên vai.
-
-\rong[0.9\linewidth]{pv-nhan.png}
-
-\so{1} Tab mang tên vai, ở đây là
-\oo{Việc nhân viên mua hàng}.
-
-\so{2} Bấm \oo{Nhận việc}, việc sang tab \oo{Việc của tôi}.
-Việc \oo{Luôn giao một người} thì nằm sẵn ở \oo{Việc của tôi}.
-
-\textbf{Làm việc.} Ở tab \oo{Việc của tôi}, cột \oo{Làm} có nút của việc đó.
-
-\rong[0.9\linewidth]{pv-lam.png}
-
-\so{1} Bấm nút, ví dụ \oo{Đặt mua}, form lập chứng từ mở ra đã điền sẵn.
-
-\Needspace*{24\baselineskip}
-\rong[0.86\linewidth]{pv-viec.png}
-
-\so{1} Dải việc: ai lập chứng từ trước, ai đang làm, bộ phận nào nhận tiếp. \so{2} \oo{Trả lại việc} nếu không làm
-được. \so{3} \oo{Lưu đơn}: đơn mua còn \oo{Nháp}, chốt hoặc gửi duyệt như thường.
-
-\canh{0.46}{pv-ngan.png}{%
-\raggedright
-Bấm vào dòng việc thì ngăn bên phải mở ra: việc từ chứng từ nào tới, đã qua tay ai, còn phải làm gì.
-
-\so{1} \oo{Trả lại}: ghi lý do rồi bấm \oo{Trả lại}, việc về hàng chung. Cũng trả được ở nút ba chấm trên dòng.
-
-\so{2} Nút làm việc, giống nút trên dòng.}
-
-Việc đã làm xong nằm ở \oo{Đã xong}.
 
 % ============================================================
 \Needspace*{14\baselineskip}
@@ -1642,10 +1505,10 @@ Mục tự thêm mà chưa phiếu nào dùng thì xoá được.}
 \section{Hộp thư và Công việc}\label{hop-thu}
 
 \begin{boicanh}
-Phần này cho mọi người dùng. Đơn chờ bạn duyệt và tin báo nằm ở \duong{Hộp thư}. Việc được giao cho bạn, đơn cần
-duyệt và đơn bạn đã gửi nằm ở \duong{Công việc}. Cả hai có trên thanh bên trái. Số cạnh \oo{Hộp thư} là số tin chưa
-đọc. Số cạnh \oo{Công việc} gồm việc đã giao cho bạn chưa xong, việc ở hàng chung mà vai của bạn nhận được, và đơn
-đang chờ bạn duyệt.
+Phần này cho mọi người dùng. Đơn chờ bạn duyệt và tin báo nằm ở \duong{Hộp thư}. Đơn cần duyệt và đơn bạn đã
+gửi nằm ở \duong{Công việc}. Mục \oo{Công việc} chỉ hiện trên thanh bên khi bạn có đơn chờ mình duyệt, đã duyệt
+hoặc đã gửi; đơn đầu tiên tới thì mục tự hiện ra. Số cạnh \oo{Hộp thư} là số tin chưa đọc, số cạnh
+\oo{Công việc} là số đơn đang chờ bạn duyệt.
 \end{boicanh}
 
 \Needspace*{22\baselineskip}
@@ -1665,15 +1528,13 @@ việc quá hạn, đánh dấu đã đọc hết, và thêm thao tác khác (tr
 \Needspace*{22\baselineskip}
 \subsection{Công việc}\label{cong-viec}
 
-Tab \oo{Duyệt} có ba phần \oo{Chờ tôi duyệt}, \oo{Tôi đã gửi}, \oo{Đã xong}. Cách duyệt ở \oo{Chờ tôi duyệt} xem ảnh
+Màn \oo{Công việc} có ba mục \oo{Chờ tôi duyệt}, \oo{Tôi đã gửi}, \oo{Đã xong}. Cách duyệt ở \oo{Chờ tôi duyệt} xem ảnh
 trong ví dụ mục \ref{quy-trinh-duyet-vi-du}. Ở \oo{Tôi đã gửi}, xem đơn của mình đang chờ ai, đã duyệt hay bị trả
 lại, từ chối:
 
 \rong[0.9\linewidth]{cv-02-toi-gui.png}
 
 \so{1} \oo{Tôi đã gửi}.
-
-Tab \oo{Việc của tôi} là việc lập chứng từ tiếp theo được giao cho bạn, xem mục \ref{viec-cua-toi}.
 
 \clearpage
 \section{Bảng chip trong công thức}\label{phu-luc-chip}
