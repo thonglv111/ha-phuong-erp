@@ -774,12 +774,26 @@ describe("ThsxDrawer · nội dung các tab (ngăn B)", () => {
     expect(nut.getAttribute("title")).toBe("Bấm Bắt đầu trước rồi mới ghi sản lượng");
   });
 
-  it("Câu chia mẻ sang các lệnh chỉ hiện ở bước là điểm tách của bài ghép", () => {
-    moTab("sl", { chia_sang_lenh: true }, { nguon_loai: "bai_ghep" });
-    expect(screen.getByText(/mỗi lần ghi tự giao sang từng lệnh trong bài/)).toBeTruthy();
+  it("Các lệnh trong bài: đủ cột ở bước tách ra, bước chung chỉ có con trên tờ và cần", () => {
+    const l = (lsx_id: number, con: number, can: number, da_in: number | null) => ({
+      lsx_id, lsx_ma: `LSX-${lsx_id}`, ten: `Hộp ${lsx_id}`, con, can, da_in,
+      con_thieu: da_in == null ? null : can - da_in,
+    });
+    moTab("sl", { lenh_trong_bai: [l(1, 1, 1000, 1500), l(2, 2, 6000, 3000), l(3, 1, 500, 500)] }, { nguon_loai: "bai_ghep" });
+    const dong = () => within(screen.getByRole("table", { name: "Các lệnh trong bài" })).getAllByRole("row")
+      .map((r) => Array.from(r.children, (o) => o.textContent));
+    expect(dong()).toEqual([
+      ["Lệnh", "Con trên tờ", "Cần", "Đã in được", "Còn thiếu"],
+      ["LSX-1Hộp 1", "1", "1.000", "1.500", "Dư 500"],
+      ["LSX-2Hộp 2", "2", "6.000", "3.000", "3.000"],
+      ["LSX-3Hộp 3", "1", "500", "500", "Đủ"],
+    ]);
     cleanup();
-    moTab("sl", { chia_sang_lenh: false }, { nguon_loai: "bai_ghep" });
-    expect(screen.queryByText(/mỗi lần ghi tự giao/)).toBeNull();
+    moTab("sl", { lenh_trong_bai: [l(1, 1, 1000, null)] }, { nguon_loai: "bai_ghep" });
+    expect(dong()).toEqual([["Lệnh", "Con trên tờ", "Cần"], ["LSX-1Hộp 1", "1", "1.000"]]);
+    cleanup();
+    moTab("sl", {});
+    expect(screen.queryByRole("table", { name: "Các lệnh trong bài" })).toBeNull();
   });
 
   it("còn hàng chưa giao: ô Giao sang gọi tên nơi nhận kèm nút Giao đúng số; không còn Hỗ trợ chéo", () => {

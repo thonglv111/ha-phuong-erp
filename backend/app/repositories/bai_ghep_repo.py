@@ -34,6 +34,17 @@ class BaiGhepRepository:
 
     # --- reads ---------------------------------------------------------------
 
+    def lenh_trong_bai(self, bai_ghep_id: int) -> list:
+        """(lsx_id, ma, ten, can, con) của mọi lệnh trong bài, MỘT truy vấn. `can` là số lượng đặt — đúng
+        số "cần" trên trang bài ghép; `con` không sửa được sau khi phát hành nên đọc thẳng."""
+        return list(self.db.execute(
+            select(Lsx.id.label("lsx_id"), Lsx.ma, Lsx.ten, Lsx.so_luong_dat.label("can"),
+                   BaiGhepThanhVien.so_con_tren_to.label("con"))
+            .join(Lsx, Lsx.id == BaiGhepThanhVien.lsx_id)
+            .where(BaiGhepThanhVien.bai_ghep_id == bai_ghep_id)
+            .order_by(Lsx.ma)
+        ))
+
     def id_cua_lenh(self, lsx_id: int) -> int | None:
         """Bài ghép chứa lệnh này — None là lệnh không ghép."""
         return self.db.scalar(

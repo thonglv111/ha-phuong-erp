@@ -2094,6 +2094,16 @@ export interface SxBanGiao {
 }
 /** CHẶNG SAU theo routing lệnh — đích bàn giao hợp lệ duy nhất. Nhiều dòng khi bước sau tách lần
  *  chạy ("lần k/N") hoặc routing rẽ nhánh; rỗng = bước cuối lệnh — không bàn giao, thành phẩm vào kho qua KCS. */
+export interface SxLenhTrongBai {
+  lsx_id: number;
+  lsx_ma: string;
+  ten: string;
+  con: number;
+  can: number;
+  /** Null ở bước chung chưa tách ra từng lệnh. `con_thieu` âm là dư. */
+  da_in: number | null;
+  con_thieu: number | null;
+}
 export interface SxBanGiaoChangSau {
   cong_viec_id: number;
   ten_cong_doan: string;
@@ -2342,6 +2352,8 @@ export interface SxWorkItemChiTiet {
   routing?: SxRoutingBuoc[];
   /** Việc là điểm tách của bài ghép: mỗi lần ghi tự chia số sang các lệnh trong bài. */
   chia_sang_lenh?: boolean;
+  /** Chỉ có ở việc của bài ghép. */
+  lenh_trong_bai?: SxLenhTrongBai[] | null;
   /** Bước cuối tự làm, bản cài không dùng KCS: số còn gửi kho được, đã gửi, kho đã nhận. */
   nhap_kho?: import("./sanXuatXuong").NhapKhoBuoc | null;
   dai_duoi?: SxDaiDuoi | null;

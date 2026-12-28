@@ -15,6 +15,7 @@ from app.models.stock_request import StockRequest
 from app.models.thue_gia_cong import NOI_VE_XUONG, TgcPhieuGiaoDong, TgcViec
 from app.models.user import User
 from app.repositories.rbac_repo import RoleRepository
+from app.repositories.san_xuat_san_luong_repo import SanXuatSanLuongRepository
 from app.schemas.san_xuat import WorkItemChiTietOut
 from app.services.rbac_service import AuthorizationService
 from app.services.san_xuat import kho, snapshot
@@ -274,6 +275,49 @@ def test_the_quy_cach_viec_chung_mang_giay_cua_bai(db, orders, lsx_svc, admin, c
     db.commit()
     the = _SoPhatHanh(db).the(bai_ghep_id=bg.id)
     assert (the["giay"], the["dinh_luong"], the["kho_nguyen"]) == ("Ivory 350", 350, "1090 × 790")
+
+
+def _bang_lenh(db, admin, cv):
+    return WorkItemChiTietOut.model_validate(board.chi_tiet_cong_viec(
+        db, admin, AuthorizationService(RoleRepository(db)), cong_viec_id=cv.id)).model_dump()["lenh_trong_bai"]
+
+
+def test_bang_cac_lenh_trong_bai_can_da_in_con_thieu(db, orders, lsx_svc, admin, customer):
+    bg, ids = _bai(db, orders, lsx_svc, admin, customer, con=(1, 2),
+                   buoc=[("Tề", "to", "to"), IN, ("Cán", "to", "to")], chung=[0, 1])
+    for i, can in zip(ids, (1000, 6000)):
+        db.get(Lsx, i).so_luong_dat = can
+    db.commit()
+    te, in_ = _chung(db, bg, "Tề"), _chung(db, bg, "In")
+    truoc = _bang_lenh(db, admin, te)
+    assert [(d["con"], d["can"], d["da_in"], d["con_thieu"]) for d in truoc] == [(1, 1000, None, None),
+                                                                              (2, 6000, None, None)]
+    _ghi(db, admin, te, 1500)
+    db.add(SanXuatBanGiao(nguon_cong_viec_id=te.id, dich_cong_viec_id=in_.id, so_luong=1500, don_vi="to",
+                          cung_to=False, trang_thai="confirmed", de_xuat_luc=_T0, xac_nhan_luc=_T0))
+    db.commit()
+    batch = _ghi(db, admin, in_, 1500)
+    so = lambda: {d["lsx_id"]: (d["da_in"], d["con_thieu"]) for d in _bang_lenh(db, admin, in_)}
+    assert so() == {ids[0]: (1500, -500), ids[1]: (3000, 3000)}
+    db.get(SanXuatBatch, batch["batch_id"]).tot = 1000
+    db.commit()
+    assert so() == {ids[0]: (1000, 0), ids[1]: (2000, 4000)}
+    assert _bang_lenh(db, admin, _rieng(db, ids[0], "Cán")) is None
+
+
+def test_bang_cac_lenh_trong_bai_khong_truy_van_theo_tung_lenh(db, orders, lsx_svc, admin, customer):
+    from tests.test_lenh_sx_boi_canh import _dem_sql
+
+    dem = []
+    for con in ((1, 2), (1, 2, 3, 4)):
+        bg, _ids = _bai(db, orders, lsx_svc, admin, customer, con=con, buoc=[IN, ("Cán", "to", "to")], chung=[0])
+        cv = _chung(db, bg, "In")
+        repo = SanXuatSanLuongRepository(db)
+        _ = (cv.don_vi_ra, cv.goi_id, cv.bai_ghep_id, cv.bai_ghep_cong_doan_id)
+        kq: list = []
+        dem.append(_dem_sql(db, lambda: kq.extend(board._lenh_trong_bai(db, repo, cv))))
+        assert len(kq) == len(con)
+    assert dem[0] == dem[1]
 
 
 def test_buoc_rieng_cua_lenh_trong_bai_mang_giay_cua_bai(db, orders, lsx_svc, admin, customer):

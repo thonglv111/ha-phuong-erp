@@ -82,7 +82,26 @@
   color: var(--tt-do-fg); }
 .nv-thanh { height: 6px; margin: 0 16px 14px; background: var(--rule-soft); border-radius: 3px; overflow: hidden; }
 .nv-thanh i { display: block; height: 100%; background: var(--tt-la-dot); }
-.nv-toa { margin: 0 16px 12px; }
+.nv-lenh { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.nv-lenh th { font-weight: 400; font-size: 13px; color: var(--ash-2); text-align: left; }
+.nv-lenh th, .nv-lenh td { padding: 7px 8px; vertical-align: top; border-top: 1px solid var(--rule-hair); }
+.nv-lenh th:first-child, .nv-lenh td:first-child { padding-left: 16px; }
+.nv-lenh th:last-child, .nv-lenh td:last-child { padding-right: 16px; }
+.nv-lenh .r { text-align: right; white-space: nowrap; }
+.nv-lenh .nv-xong { font-size: inherit; }
+.nv-lenh__ten > span { display: block; }
+/* Hẹp: mỗi lệnh một cụm hai dòng, các số vẫn thẳng cột với hàng tiêu đề. */
+@container (max-width: 480px) {
+  .nv-lenh, .nv-lenh thead, .nv-lenh tbody { display: block; }
+  .nv-lenh tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 8px; padding: 6px 16px;
+    border-top: 1px solid var(--rule-hair); }
+  .nv-lenh.is-chung tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nv-lenh th, .nv-lenh td, .nv-lenh th:first-child, .nv-lenh td:first-child,
+  .nv-lenh th:last-child, .nv-lenh td:last-child { padding: 1px 0; border: 0; }
+  .nv-lenh th:first-child { display: none; }
+  .nv-lenh__ten { grid-column: 1 / -1; }
+  .nv-lenh__ten > span { display: inline; margin-right: 8px; }
+}
 
 .nv-lan { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .nv-lan th { font-weight: 400; font-size: 13px; color: var(--ash-2); text-align: left; background: var(--paper);

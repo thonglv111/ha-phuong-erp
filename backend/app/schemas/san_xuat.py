@@ -1075,6 +1075,18 @@ class GhiChuKeHoachOut(BaseModel):
     luc: datetime | None = None
 
 
+class LenhTrongBaiOut(BaseModel):
+    """Một lệnh trong bài ghép. `da_in`/`con_thieu` chỉ có ở bước bài tách ra từng lệnh."""
+
+    lsx_id: int
+    lsx_ma: str
+    ten: str
+    con: int
+    can: int
+    da_in: float | None = None
+    con_thieu: float | None = None
+
+
 class WorkItemChiTietOut(BaseModel):
     cong_viec: WorkItemOut
     trang_thai: str
@@ -1084,6 +1096,7 @@ class WorkItemChiTietOut(BaseModel):
     routing: list[RoutingBuocOut] = []
     # Việc là điểm tách của bài ghép: mỗi lần ghi tự chia số sang các lệnh trong bài.
     chia_sang_lenh: bool = False
+    lenh_trong_bai: list[LenhTrongBaiOut] | None = None
     # Bước cuối tự làm khi `kcs` tắt (Sao Việt Nhật): khối Gửi nhập kho. None = không có khối.
     nhap_kho: NhapKhoBuocOut | None = None
     # Ô đuôi của dải: làm xong bước cuối thì hàng đi đâu — None khi không có dải.

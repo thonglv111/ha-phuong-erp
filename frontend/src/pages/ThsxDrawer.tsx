@@ -8,7 +8,7 @@
 // Màn Kế hoạch của bộ phận (`boPhan`) giữ ngăn cũ ở `thsx/ThsxDrawerBoPhan`.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type {
-  SxKetQuaNhanh, SxLichSuViec, SxNhanVienChon, SxTepLenhNhom, SxWorkItemChiTiet, SxHoTroUngVien,
+  SxLichSuViec, SxNhanVienChon, SxTepLenhNhom, SxWorkItemChiTiet, SxHoTroUngVien,
 } from "../api/client";
 import type { MayChon } from "../api/kyThuatMay";
 import { useTat } from "../auth/permissions";
@@ -131,12 +131,11 @@ function NganViecCuaTo({
   const [doiMayOpen, setDoiMayOpen] = useState(false);
   const [giaoOpen, setGiaoOpen] = useState(false);
   const [ghiOpen, setGhiOpen] = useState(false);
-  const [ketQua, setKetQua] = useState<SxKetQuaNhanh[] | null>(null);
   const [nhacGiao, setNhacGiao] = useState(false);
   const dayRef = useRef<HTMLElement>(null);
 
   const cv = chiTiet?.cong_viec ?? null;
-  useEffect(() => { setNhacGiao(false); setGiaoOpen(false); setGhiOpen(false); setKetQua(null); }, [cv?.id]);
+  useEffect(() => { setNhacGiao(false); setGiaoOpen(false); setGhiOpen(false); }, [cv?.id]);
 
   // Quyền TRÊN CHÍNH công việc này (máy chủ tính theo dòng quyền của tổ; mức "Của tôi" chỉ bật khi
   // việc đang giao cho mình). Vận hành = Thực hiện lệnh; KCS = KCS; nhập kho = Kho.
@@ -432,8 +431,7 @@ function NganViecCuaTo({
                       moSanNhan={tabDau === "gn"} khoiRef={dayRef} />
                     <NganSanLuong key={`sl-${cv.id}`} chiTiet={chiTiet} busy={busy} exec={exec} onGhi={moGhi}
                       toKhac={{ ds: hoTroUngVien, homNay: ungVienHomNay, onMo: onMoChonNguoi }}
-                      anNutGhi={hep && (tt === "running" || done)}
-                      ketQua={ketQua} onDongKetQua={() => setKetQua(null)} />
+                      anNutGhi={hep && (tt === "running" || done)} />
                   </div>
                   <NganCotViec key={`cot-${cv.id}`} chiTiet={chiTiet} candidates={candidates} ungVienHomNay={ungVienHomNay}
                     onMoChonNguoi={onMoChonNguoi} busy={busy} canAssign={canAssign} chuaGiaoChoToi={chuaGiaoChoToi}
@@ -461,7 +459,7 @@ function NganViecCuaTo({
           tranGhi={chiTiet.tran_ghi ?? null} nguoiGhi={chiTiet.nguoi_ghi ?? []}
           toKhac={{ ds: hoTroUngVien, homNay: ungVienHomNay, onMo: onMoChonNguoi }}
           giaoSang={chiTiet.ban_giao_chang_sau.length === 1 && cv.nguon_loai !== "bai_ghep" ? chiTiet.ban_giao_chang_sau[0].ten_cong_doan : null}
-          onXong={(kq) => { setGhiOpen(false); setKetQua(kq.length ? kq : null); }}
+          onXong={() => setGhiOpen(false)}
           exec={exec} />
       )}
 

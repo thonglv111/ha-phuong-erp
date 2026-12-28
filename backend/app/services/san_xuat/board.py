@@ -1328,6 +1328,29 @@ def vat_tu_cap_cua_viec(db: Session, cv, sl=None) -> dict:
     return _vat_tu_cap(db, sl, _kh_service(db, _hang_service(db)), cv, cac_dn, du_lieu_cu)
 
 
+def _lenh_trong_bai(db: Session, sl, cv) -> list[dict]:
+    """Bảng "Các lệnh trong bài" của ngăn việc. `da_in`/`con_thieu` chỉ có ở bước mà bài tách ra từng
+    lệnh; `con_thieu` âm là dư. Ra tờ thì số của lệnh = tốt × con trên tờ; bước đã ra con thì lấy đúng
+    phần đã chia cho lệnh."""
+    from ...repositories.bai_ghep_repo import BaiGhepRepository
+
+    chia = bool(sl.canh_toa_di_tu(cv.id))
+    ra_con = (cv.don_vi_ra or "").strip() in ("con", "cai")
+    tot, phan = 0.0, {}
+    if chia and ra_con:
+        phan = sl.phan_chia_theo_lenh(cv.goi_id, cv.bai_ghep_cong_doan_id)
+    elif chia:
+        tot = sl.tong_tot_buoc_bai(cv.goi_id, cv.bai_ghep_cong_doan_id)
+    ra = []
+    for d in BaiGhepRepository(db).lenh_trong_bai(cv.bai_ghep_id):
+        da_in = (phan.get(d.lsx_id, 0.0) if ra_con else round(tot * d.con, 3)) if chia else None
+        ra.append({
+            "lsx_id": d.lsx_id, "lsx_ma": d.ma, "ten": d.ten, "con": d.con, "can": d.can,
+            "da_in": da_in, "con_thieu": None if da_in is None else round(d.can - da_in, 3),
+        })
+    return ra
+
+
 def chi_tiet_cong_viec(
     db: Session, user: User, authz: AuthorizationService, *, cong_viec_id: int,
     chi_xem: bool = False,
@@ -1746,6 +1769,7 @@ def chi_tiet_cong_viec(
         "thieu_dau_vao": dau_vao.thieu_dau_vao(sl, cv),
         # Câu chặn Bắt đầu vì vật tư (spec 2026-10-18 §5.3) — cùng hàm cổng máy chủ dùng.
         "vat_tu_chua_san_sang": _vat_tu_chua_san_sang(db, cv),
+        "lenh_trong_bai": _lenh_trong_bai(db, sl, cv) if cv.bai_ghep_id else None,
         "ban_giao_chang_sau": [
             {
                 "cong_viec_id": c.id,

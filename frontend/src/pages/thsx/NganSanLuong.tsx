@@ -1,13 +1,13 @@
 // Khối "Sản lượng" của ngăn Việc của tổ (mẫu `viec-cua-to-mot-man.html`): bốn số, thanh tiến độ, nút
 // Ghi sản lượng, bảng các lần ghi. Bấm một dòng mở chi tiết lần đó kèm Sửa số, Chọn lại lần giao.
 import { Fragment, useState } from "react";
-import type { SxBanGiao, SxBatch, SxKetQuaNhanh, SxWorkItem, SxWorkItemChiTiet } from "../../api/client";
+import type { SxBanGiao, SxBatch, SxLenhTrongBai, SxWorkItem, SxWorkItemChiTiet } from "../../api/client";
 import { useTat } from "../../auth/permissions";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icons";
 import { ChipTT, type MauTT } from "../../components/LuoiDs";
 import { gioNgan, num } from "../keHoachSxShared";
-import { nhanChangLenh, nhanDonVi } from "../lsxBuoc";
+import { nhanChangLenh } from "../lsxBuoc";
 import {
   ChiTietLanGhi, choBenNhan, choXacNhanLai, formatBatchTime, GHI_DUOC, lanTheoId, SuaMeForm, SuaSoMeForm,
   type NguoiToKhac, type ThsxExec,
@@ -34,15 +34,47 @@ function trangThaiGiao(ds: SxBanGiao[]): { txt: string; mau: MauTT } {
   return ds.some(choBenNhan) ? { txt: "Chờ nhận", mau: "vang" } : { txt: "Đã nhận", mau: "la" };
 }
 
+/** Việc của bài ghép: mỗi lệnh cần bao nhiêu, đã in được bao nhiêu. Bước chung chưa tách ra từng lệnh
+ *  thì chỉ có số con và số cần. */
+function BangLenhTrongBai({ ds }: { ds: SxLenhTrongBai[] }) {
+  const coIn = ds.some((l) => l.da_in != null);
+  return (
+    <table className={`nv-lenh${coIn ? "" : " is-chung"}`} aria-label="Các lệnh trong bài">
+      <thead>
+        <tr>
+          <th>Lệnh</th><th className="r">Con trên tờ</th><th className="r">Cần</th>
+          {coIn && <><th className="r">Đã in được</th><th className="r">Còn thiếu</th></>}
+        </tr>
+      </thead>
+      <tbody>
+        {ds.map((l) => (
+          <tr key={l.lsx_id}>
+            <td className="nv-lenh__ten"><span>{l.lsx_ma}</span><span className="nv-mo">{l.ten}</span></td>
+            <td className="r thsx-num">{num(l.con)}</td>
+            <td className="r thsx-num">{num(l.can)}</td>
+            {coIn && (
+              <>
+                <td className="r thsx-num">{num(l.da_in ?? 0)}</td>
+                <td className="r thsx-num">
+                  {(l.con_thieu ?? 0) > 0 ? num(l.con_thieu ?? 0)
+                    : <span className="nv-xong">{l.con_thieu ? `Dư ${num(-l.con_thieu)}` : "Đủ"}</span>}
+                </td>
+              </>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function NganSanLuong({
-  chiTiet, busy, exec, toKhac, onGhi, anNutGhi = false, ketQua, onDongKetQua,
+  chiTiet, busy, exec, toKhac, onGhi, anNutGhi = false,
 }: {
   chiTiet: SxWorkItemChiTiet; busy: boolean; exec: ThsxExec; toKhac: NguoiToKhac;
   onGhi: () => void;
   /** Điện thoại: nút ghi đã cố định ở đáy ngăn. */
   anNutGhi?: boolean;
-  ketQua: SxKetQuaNhanh[] | null;
-  onDongKetQua: () => void;
 }) {
   const boKcs = useTat()("kcs");
   const cv = chiTiet.cong_viec;
@@ -118,28 +150,7 @@ export function NganSanLuong({
         </div>
       )}
 
-      {chiTiet.chia_sang_lenh && (
-        <p className="nv-ghi">Việc này là bài ghép, mỗi lần ghi tự giao sang từng lệnh trong bài.</p>
-      )}
-      {ketQua && ketQua.length > 0 && (
-        <div className="thsx-bao thsx-bao--xanh thsx-b-toa nv-toa">
-          <div className="thsx-b-toa__dau">
-            <span>Đã giao cho các lệnh trong bài</span>
-            <button type="button" className="thsx-b-x" aria-label="Đóng thông báo giao" onClick={onDongKetQua}>
-              <Icon name="x" size={12} />
-            </button>
-          </div>
-          <ul>
-            {ketQua.map((k) => (
-              <li key={k.lsx_id}>
-                <span>{k.lsx_ma}</span>
-                <span className="thsx-num">{num(k.so_luong)} {nhanDonVi(k.don_vi)}</span>
-                {k.ban_giao_id != null && <span>đã giao sang bước sau</span>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {chiTiet.lenh_trong_bai && <BangLenhTrongBai ds={chiTiet.lenh_trong_bai} />}
 
       {ds.length === 0 ? (
         <p className="nv-trong">{chuaBatDau ? "Bắt đầu việc rồi ghi sản lượng ở đây" : "Chưa ghi lần nào"}</p>
