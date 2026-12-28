@@ -11,7 +11,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.exc import IntegrityError
 
 from ...models.bai_ghep import BaiGhep, BaiGhepThanhVien
@@ -676,37 +676,9 @@ class GhepBaiService(BaiGhep2Service):
             doi_so = self._DOI_PHAN_CHUNG | {"bu_hao", "so_con"}
             if doi_so & set(data):
                 self._chan_dang_giu_cho(bg)
-            doi_chung = any(
-                f in data and data[f] != getattr(bg, f) for f in self._DOI_PHAN_CHUNG)
-            if (moc_tach := data.get("tach_sau_cong_doan_id")) is not None:
-                hop = {d["cong_doan_id"] for d in phan_tich(self, bg, self._lsx_map(bg)).doan_chung}
-                if moc_tach not in hop:
-                    raise BaiGhepValidationError(
-                        "Công đoạn này không còn khớp ở mọi lệnh nên không tách sau được")
-            for field in self._LUU_THANG:
-                if field in data:
-                    setattr(bg, field, data[field])
-            doi_hao = False
-            if "bu_hao" in data:
-                # Một ô: trống = máy tính, gõ số = lấy số đó, 0 = không bù.
-                moi = (None, None) if data["bu_hao"] is None else (int(data["bu_hao"]), 0)
-                doi_hao = moi != (bg.hao_hut_setup, bg.hao_hut_chay)
-                bg.hao_hut_setup, bg.hao_hut_chay = moi
-            doi_con = False
-            theo_lsx = {tv.lsx_id: tv for tv in bg.thanh_viens}
-            for dong in data.get("so_con") or []:
-                tv = theo_lsx.get(dong["lsx_id"])
-                if tv is None:
-                    raise BaiGhepValidationError("Có lệnh không nằm trong bài — tải lại trang")
-                if tv.so_con_tren_to != dong["so_con_tren_to"]:
-                    tv.so_con_tren_to = dong["so_con_tren_to"]
-                    doi_con = True
+            self._ap_du_lieu(bg, data, actor)
             bg.updated_at = datetime.now(timezone.utc)
             self.db.flush()
-            if doi_chung:
-                self._dong_bo(bg, actor)
-            elif doi_hao or doi_con:
-                self._tinh_lai(bg)
             self.theo_bai(bg)
             self.audit.create(
                 actor_user_id=actor.id, action="sua_bai_ghep", target=f"bai_ghep:{bg.id}",
@@ -716,6 +688,63 @@ class GhepBaiService(BaiGhep2Service):
             self.db.rollback()
             raise
         return self._get(bai_ghep_id)
+
+    def _ap_du_lieu(self, bg: BaiGhep, data: dict, actor) -> None:
+        """Ghi các ô của trang bài lên đối tượng rồi dựng lại phần chung. KHÔNG commit.
+
+        Dùng chung cho Lưu và Tính thử, để số xem trước đúng bằng số sau khi lưu."""
+        doi_chung = any(f in data and data[f] != getattr(bg, f) for f in self._DOI_PHAN_CHUNG)
+        if (moc_tach := data.get("tach_sau_cong_doan_id")) is not None:
+            hop = {d["cong_doan_id"] for d in phan_tich(self, bg, self._lsx_map(bg)).doan_chung}
+            if moc_tach not in hop:
+                raise BaiGhepValidationError(
+                    "Công đoạn này không còn khớp ở mọi lệnh nên không tách sau được")
+        for field in self._LUU_THANG:
+            if field in data:
+                setattr(bg, field, data[field])
+        doi_hao = False
+        if "bu_hao" in data:
+            # Một ô: trống = máy tính, gõ số = lấy số đó, 0 = không bù.
+            moi = (None, None) if data["bu_hao"] is None else (int(data["bu_hao"]), 0)
+            doi_hao = moi != (bg.hao_hut_setup, bg.hao_hut_chay)
+            bg.hao_hut_setup, bg.hao_hut_chay = moi
+        doi_con = False
+        theo_lsx = {tv.lsx_id: tv for tv in bg.thanh_viens}
+        for dong in data.get("so_con") or []:
+            tv = theo_lsx.get(dong["lsx_id"])
+            if tv is None:
+                raise BaiGhepValidationError("Có lệnh không nằm trong bài — tải lại trang")
+            if tv.so_con_tren_to != dong["so_con_tren_to"]:
+                tv.so_con_tren_to = dong["so_con_tren_to"]
+                doi_con = True
+        self.db.flush()
+        # Bài nháp: mọi lần ghi đều đưa bước chung về đúng luật đang hiện trên trang.
+        if doi_chung or (bg.trang_thai == TT_NHAP and not bg.giu_cho_bat):
+            self._dong_bo(bg, actor, chon_lai=doi_chung)
+        elif doi_hao or doi_con:
+            self._tinh_lai(bg)
+
+    def tinh_thu(self, *, bai_ghep_id: int, data: dict, actor, dong_goi):
+        """Số của bài nếu lưu các ô đang gõ. Chạy đúng đường của Lưu rồi HOÀN TÁC, không ghi gì.
+
+        `dong_goi(chi_tiet, so_do)` phải dựng xong kết quả trước khi hoàn tác."""
+        def _cam(_session):
+            raise RuntimeError("Tính thử không được ghi dữ liệu")
+
+        event.listen(self.db, "before_commit", _cam)
+        try:
+            bg = self._get(bai_ghep_id)
+            moc = bg.updated_at
+            if bg.trang_thai == TT_NHAP and not bg.giu_cho_bat:
+                self._ap_du_lieu(bg, data, actor)
+                self.db.flush()
+            chi_tiet = self.detail_dict(bg)
+            chi_tiet["updated_at"] = moc
+            return dong_goi(chi_tiet, self.so_do(bg))
+        finally:
+            self.db.rollback()
+            event.remove(self.db, "before_commit", _cam)
+            self._quen_bai()
 
     def detail_dict(self, bg: BaiGhep) -> dict:
         with self._doc_lo(bg):
@@ -728,6 +757,7 @@ class GhepBaiService(BaiGhep2Service):
         row["tach_sau_cong_doan_id"] = bg.tach_sau_cong_doan_id
         kq = phan_tich(self, bg, self._lsx_map(bg))
         row["doan_chung"] = kq.doan_chung
+        row["tach_tu_dong"] = kq.tu_dong
         row["loi_in"] = kq.loi_in
         row["thieu_chu"] = kq.thieu_chu
         row["thieu"] = self.thieu_day_du(bg, kq)

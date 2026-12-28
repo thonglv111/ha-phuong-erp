@@ -162,3 +162,8 @@ các sách dưới đây còn tả ba chỗ đó, chờ chủ gọi mới sửa:
 - Kinh doanh, bản Sao Việt Nhật: `viec-lap-don`, `giao-viec`.
 - Việc của tổ: câu "Tab Việc của tôi của Công việc không phải chỗ xem việc sản xuất". Chữ "Nhận việc" ở trang bìa sách này là việc của tổ, giữ nguyên.
 - Hà Phương (`docs/huong-dan-ha-phuong`): Cấu hình (cách nhận ở tab Phân việc, mục `viec-cua-toi`, câu nhắc Tab Việc của tôi ở phần sau), Kinh doanh (mục `viec-cua-toi`).
+
+28/12/2026 trang chi tiết bài ghép làm lại theo `docs/mockups/bai-ghep-mot-man.html`. Sách chưa sửa, chờ chủ gọi:
+
+- Kế hoạch sản xuất (`docs/huong-dan-ke-hoach-sx`, có ở cả hai repo), mục `ghep-bai`: `trang-bai` còn tả dãy ô số, "Còn thiếu N mục", sáu tab, tab Quy cách, nhóm Làm chung tách riêng và ô "Tách sau bước" mặc định In; ảnh `khsx-26-bai-chung`, `khsx-27-bai-quy-cach`, `khsx-28-bai-cong-doan`, `khsx-29-lenh-trong-bai` phải chụp lại. Câu "Phần mềm không gợi ý ghép" vẫn đúng, nhưng số con nay có nút Điền số con gợi ý.
+- Bộ riêng của Hà Phương (`docs/huong-dan-ha-phuong`) không nhắc tab của bài ghép hay "Tách sau bước".

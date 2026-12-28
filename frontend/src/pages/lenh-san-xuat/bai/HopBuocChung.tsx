@@ -1,23 +1,21 @@
-// Nhóm "Làm chung" ở tab Công đoạn của bài: bảng các bước chung và ngăn sửa một bước. Cùng khuôn bảng và
-// ngăn bước của lệnh. Máy, nhóm thợ và thứ tự do bộ phận chọn nên không có ở đây.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// Hộp sửa nhanh (bộ phận, ghi chú, khuôn) và ngăn chi tiết của một bước làm chung. Cùng khuôn ngăn bước
+// của lệnh. Máy, nhóm thợ và thứ tự do bộ phận chọn nên không có ở đây.
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { BaiGhepSoDoBuocChung, KhuonChonDuoc } from "../../../api/client";
 import { lsxGhepApi } from "../../../api/lsxGhep";
 import { Button } from "../../../components/Button";
-import { ChipKhuon, chipKhuonTuDs } from "../../../components/ChipBuoc";
 import { CongThucTip } from "../../../components/CongThucTip";
 import { Icon } from "../../../components/Icons";
 import { PopoverO } from "../../../components/PopoverO";
 import { Select } from "../../../components/Select";
 import { chuKichThuoc, chuLoaiKhuon } from "../../../lib/loaiKhuon";
-import { num } from "../../keHoachSxShared";
-import { heSoChu, nhanDonVi } from "../../lsxBuoc";
+import { nhanDonVi } from "../../lsxBuoc";
 import { DanhSachKhuon } from "../../DanhSachKhuon";
-import { NutKhuon, dvNhan } from "../../LsxRoutingTable";
 import type { DanhMucBuoc } from "../danhMucBuoc";
 import { nhapTuBuoc, type NhapBuoc } from "./nhapBuoc";
 
-const MA_CHUAN_BI = new Set(["CGC", "TGI", "TS"]);
+/** Hộp sửa nhanh đang mở trên một dòng; `truoc` để Huỷ trả lại đúng như cũ. */
+export interface HopMo { key: string; kieu: "bp" | "gc" | "khuon"; el: HTMLElement; truoc: NhapBuoc }
 
 interface Props {
   token: string;
@@ -29,21 +27,25 @@ interface Props {
   mo: string | null;
   setMo: (key: string | null) => void;
   onSua: (key: string, p: Partial<NhapBuoc>) => void;
+  oMo: HopMo | null;
+  setOMo: (v: HopMo | null) => void;
+  khuon: Record<string, KhuonChonDuoc[] | "loi">;
+  setKhuon: (fn: (cu: Record<string, KhuonChonDuoc[] | "loi">) => Record<string, KhuonChonDuoc[] | "loi">) => void;
 }
 
-export function BangBuocChung({ token, baiId, gop, nhap, danhMuc, canUpdate, mo, setMo, onSua }: Props) {
-  const [oMo, setOMo] = useState<{ key: string; kieu: "bp" | "gc" | "khuon"; el: HTMLElement; truoc: NhapBuoc } | null>(null);
-  const dongO = useCallback(() => setOMo(null), []);
+export function HopBuocChung({
+  token, baiId, gop, nhap, danhMuc, canUpdate, mo, setMo, onSua, oMo, setOMo, khuon, setKhuon,
+}: Props) {
+  const dongO = () => setOMo(null);
   const cua = (g: BaiGhepSoDoBuocChung) => nhap[g.step_key] ?? nhapTuBuoc(g);
-  const maCd = new Map((danhMuc.congDoanRefs ?? []).map((c) => [c.id, c.ma ?? ""]));
   const buocO = oMo ? gop.find((g) => g.step_key === oMo.key) : undefined;
   const iMo = gop.findIndex((g) => g.step_key === mo);
   const gMo = iMo >= 0 ? gop[iMo] : undefined;
 
   // Danh sách khuôn chỉ tải khi mở ngăn hoặc hộp khuôn của bước; khuôn đang chọn đã có sẵn theo bước.
-  const [khuon, setKhuon] = useState<Record<string, KhuonChonDuoc[] | "loi">>({});
   const gKhuon = oMo?.kieu === "khuon" ? buocO : gMo;
   const napCho = gKhuon?.requires_tooling ? gKhuon : undefined;
+  const khoaNap = napCho && `${napCho.step_key}:${(napCho.khuon_ids ?? []).join()}`;
   useEffect(() => {
     if (!napCho) return;
     let huy = false;
@@ -54,11 +56,9 @@ export function BangBuocChung({ token, baiId, gop, nhap, danhMuc, canUpdate, mo,
     return () => {
       huy = true;
     };
-  }, [token, baiId, napCho]);
-  const khuonCua = (g: BaiGhepSoDoBuocChung) => {
-    const ds = khuon[g.step_key];
-    return [...(Array.isArray(ds) ? ds : []), ...(g.khuons ?? [])];
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tính thử dựng lại `gop`, chỉ tải khi bước đổi
+  }, [token, baiId, khoaNap]);
+  const khuonCua = (g: BaiGhepSoDoBuocChung) => khuonCuaBuoc(khuon, g);
   const taiCua = (g: BaiGhepSoDoBuocChung) => {
     const ds = khuon[g.step_key];
     return ds === "loi" ? "loi" : ds ? "xong" : "dang";
@@ -66,120 +66,6 @@ export function BangBuocChung({ token, baiId, gop, nhap, danhMuc, canUpdate, mo,
 
   return (
     <>
-      <div className="khsx__tablewrap">
-        <table className="khsx-rt__table">
-          <caption className="sr-only">Các bước làm chung của bài. Bấm tên bước để mở chi tiết.</caption>
-          <colgroup>
-            <col style={{ width: 52 }} />
-            <col />
-            <col style={{ width: 170 }} />
-            <col style={{ width: 210 }} />
-            <col style={{ width: 170 }} />
-            <col style={{ width: 76 }} />
-          </colgroup>
-          <thead>
-            <tr>
-              <th scope="col" className="khsx-rt__thord"><span className="sr-only">Thứ tự</span></th>
-              <th scope="col">Công đoạn</th>
-              <th scope="col">Bộ phận làm</th>
-              <th scope="col">Số lượng</th>
-              <th scope="col">Làm sau</th>
-              <th scope="col"><span className="sr-only">Thao tác</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {gop.map((g, i) => {
-              const n = cua(g);
-              const bp = g.bo_phan_chon?.find((b) => b.id === n.department_id)?.ten
-                ?? (n.department_id === g.department_id ? g.to_ten : null);
-              const khuonChon = n.khuon_be_ids
-                .map((id) => khuonCua(g).find((k) => k.id === id))
-                .filter((k): k is KhuonChonDuoc => !!k);
-              const heSo = heSoChu(g.he_so_quy_doi || 1, g.don_vi_vao, g.don_vi_ra);
-              const motDau = g.so_luong_vao === g.so_luong_ra && g.don_vi_vao === g.don_vi_ra;
-              const cb = g.cong_doan_id != null && MA_CHUAN_BI.has(maCd.get(g.cong_doan_id) ?? "");
-              const chuBp = <span className={bp ? "" : "khsx-muted"}>{bp || "chưa có bộ phận"}</span>;
-              return (
-                <tr key={g.step_key} className={`khsx-rt__row${cb ? " is-cb" : ""}`}>
-                  <td className="khsx-rt__stt khsx-num">{(i + 1) * 10}</td>
-                  <td className={g.requires_tooling && canUpdate ? "khsx-rt__co-khuon" : undefined} data-vai-the="">
-                    <button type="button" className="khsx-rt__open" onClick={() => setMo(g.step_key)}>
-                      <span className="khsx-rt__ten">{g.ten}</span>
-                      {cb && <span className="khsx-rt__chip khsx-rt__chip--cb">Chuẩn bị</span>}
-                      {!canUpdate && <ChipKhuon can_khuon={g.requires_tooling} khuon={chipKhuonTuDs(khuonChon)} />}
-                    </button>
-                    {g.requires_tooling && canUpdate && (
-                      <NutKhuon
-                        ds={khuonChon}
-                        buoc={g.ten}
-                        onMo={(e) => setOMo({ key: g.step_key, kieu: "khuon", el: e.currentTarget, truoc: n })}
-                      />
-                    )}
-                    {n.vat_tus.length > 0 && (
-                      <button
-                        type="button"
-                        className="khsx-rt__vt"
-                        title={n.vat_tus.map((v) => v.ten).join("\n")}
-                        aria-label={`${n.vat_tus.length} vật tư của bước ${g.ten}`}
-                        onClick={() => setMo(g.step_key)}
-                      >
-                        {n.vat_tus.length} vật tư
-                      </button>
-                    )}
-                  </td>
-                  <td>
-                    {canUpdate ? (
-                      <button
-                        type="button"
-                        className="khsx-rt__o"
-                        aria-label={`Đổi bộ phận làm của ${g.ten}`}
-                        onClick={(e) => setOMo({ key: g.step_key, kieu: "bp", el: e.currentTarget, truoc: n })}
-                      >
-                        {chuBp}
-                      </button>
-                    ) : chuBp}
-                  </td>
-                  <td className="khsx-rt__qty">
-                    {g.tren_giay && g.so_luong_vao > 0 && (
-                      <>
-                        <span className="khsx-rt__vr">
-                          <span className="khsx-num">{num(g.so_luong_vao)}</span>
-                          <span className="khsx-rt__dv">{dvNhan(g.don_vi_vao)}</span>
-                          {!motDau && (
-                            <>
-                              <span className="khsx-rt__arrow" aria-label="ra">→</span>
-                              <span className="khsx-num">{num(g.so_luong_ra)}</span>
-                              <span className="khsx-rt__dv">{dvNhan(g.don_vi_ra)}</span>
-                            </>
-                          )}
-                        </span>
-                        {heSo && <span className="khsx-rt__sub2">{heSo}</span>}
-                      </>
-                    )}
-                  </td>
-                  <td className="khsx-rt__sau">{i === 0 && <span className="khsx-muted">Bắt đầu</span>}</td>
-                  <td>
-                    <div className="khsx-rt__acts gb-acts">
-                      {(canUpdate || n.ghi_chu) && (
-                        <button
-                          type="button"
-                          className={`khsx-rt__btn khsx-rt__ghi${n.ghi_chu ? " is-co" : ""}`}
-                          aria-label={n.ghi_chu ? `Ghi chú của ${g.ten}: ${n.ghi_chu}` : `Thêm ghi chú cho ${g.ten}`}
-                          title={n.ghi_chu || "Thêm ghi chú"}
-                          onClick={(e) => setOMo({ key: g.step_key, kieu: "gc", el: e.currentTarget, truoc: n })}
-                        >
-                          <Icon name="edit" size={14} />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
       {oMo?.kieu === "khuon" && buocO && (
         <PopoverO anchor={oMo.el} width={360} label="Khuôn của bước" onDong={dongO}>
           <div className="khsx-khuon-hop">
@@ -234,23 +120,31 @@ export function BangBuocChung({ token, baiId, gop, nhap, danhMuc, canUpdate, mo,
         </PopoverO>
       )}
 
-      {iMo >= 0 && (
+      {gMo && (
         <NganBuocChung
-          g={gop[iMo]}
+          g={gMo}
           i={iMo}
           tong={gop.length}
-          n={cua(gop[iMo])}
-          khuon={khuonCua(gop[iMo])}
-          khuonTai={taiCua(gop[iMo])}
+          n={cua(gMo)}
+          khuon={khuonCua(gMo)}
+          khuonTai={taiCua(gMo)}
           danhMuc={danhMuc}
           canUpdate={canUpdate}
-          onSua={(p) => onSua(gop[iMo].step_key, p)}
+          onSua={(p) => onSua(gMo.step_key, p)}
           onDong={() => setMo(null)}
           onDi={(k) => gop[iMo + k] && setMo(gop[iMo + k].step_key)}
         />
       )}
     </>
   );
+}
+
+/** Mọi khuôn biết được của một bước: danh sách đã tải cộng khuôn đang chọn sẵn. */
+export function khuonCuaBuoc(
+  khuon: Record<string, KhuonChonDuoc[] | "loi">, g: BaiGhepSoDoBuocChung,
+): KhuonChonDuoc[] {
+  const ds = khuon[g.step_key];
+  return [...(Array.isArray(ds) ? ds : []), ...(g.khuons ?? [])];
 }
 
 function OBoPhan({ id, g, value, disabled, onChange }: {

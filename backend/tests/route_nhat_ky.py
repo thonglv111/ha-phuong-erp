@@ -27,6 +27,7 @@ BO_QUA: dict[str, str] = {
     "POST /api/kho/de-nghi/{request_id}/seen": "Đánh dấu đã đọc hoặc hộp thông báo của riêng mình",
     "POST /api/late-early/mark-seen": "Đánh dấu đã đọc hoặc hộp thông báo của riêng mình",
     "POST /api/leaves/mark-seen": "Đánh dấu đã đọc hoặc hộp thông báo của riêng mình",
+    "POST /api/lsx/bai-ghep/{bai_ghep_id}/tinh-thu": "Chỉ đọc hoặc xem thử, không lưu gì",
     "POST /api/lsx/{lsx_id}/da-mo": "Đánh dấu đã đọc hoặc hộp thông báo của riêng mình",
     "POST /api/lsx/{lsx_id}/xem-truoc-quy-cach": "Chỉ đọc hoặc xem thử, không lưu gì",
     "POST /api/module-notifications/chuong/danh-dau-het": "Đánh dấu đã đọc hoặc hộp thông báo của riêng mình",

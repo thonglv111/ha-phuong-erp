@@ -133,6 +133,14 @@ export interface NhapCongDoan {
   chan: string | null;
 }
 
+/** Bảng công đoạn của trang bài ghép tự vẽ dòng; hộp sửa và ngăn bước vẫn là của bảng này. */
+export interface HopBuocLenh {
+  moNgan: (key: string, tab?: DrawerTabKey) => void;
+  moO: (key: string, kieu: "to" | "gc" | "khuon" | "menu", el: HTMLElement) => void;
+  /** Thêm bước đầu tiên cho lệnh chưa có bước nào. */
+  them: () => void;
+}
+
 /** Lỗi/nghi vấn của RIÊNG 1 dòng — chỉ tô màu, không chặn lưu. */
 export function LsxRoutingTable({
   congDoans,
@@ -174,7 +182,11 @@ export function LsxRoutingTable({
   /** Bảng đứng trong trang BÀI GHÉP: chỉ các bước riêng của lệnh, không thanh tiêu đề, không nút lưu.
    *  Bản đang sửa đẩy lên trang bài qua `onNhap` (null = chưa sửa gì) để một nút lưu gửi cả trang.
    *  Hàm phải giữ nguyên giữa các lần vẽ. */
-  trongBai?: { onNhap: (nhap: NhapCongDoan | null) => void };
+  trongBai?: {
+    onNhap: (nhap: NhapCongDoan | null) => void;
+    /** Trang bài vẽ bảng gộp nhiều lệnh: ở đây chỉ còn hộp sửa, ngăn bước và dải báo. */
+    an?: { onRows: (rows: EditRow[]) => void; dieuKhien: (h: HopBuocLenh | null) => void };
+  };
   /** Trạng thái CHỈ ĐỌC của việc thuê gia công theo `step_key` (lệnh đã phát hành). Lệnh không
    *  chọn nhà gia công — đặt, giao, nhận làm ở màn Thuê gia công. */
   trangThaiNgoai?: Record<string, TgcTrangThaiViec>;
@@ -690,6 +702,32 @@ export function LsxRoutingTable({
     }
   }
 
+  const an = trongBai?.an;
+  const onRows = an?.onRows;
+  useEffect(() => onRows?.(rows), [onRows, rows]);
+  // Cầm hàm mới nhất qua ref: trang bài nhận tay cầm một lần, bấm lúc nào cũng thấy bản đang sửa.
+  const hop = useRef<HopBuocLenh>(null!);
+  hop.current = {
+    moNgan: (key, tab) => {
+      const i = rows.findIndex((r) => r.key === key);
+      if (i >= 0) moDrawer(i, document.activeElement as HTMLElement | null, tab ?? "phan_cong");
+    },
+    moO: (key, kieu, el) => {
+      const r = rows.find((x) => x.key === key);
+      if (r) setOMo((cu) => (cu?.key === key && cu.kieu === kieu ? null : { key, kieu, el, truoc: r }));
+    },
+    them: () => them(),
+  };
+  const dieuKhien = an?.dieuKhien;
+  useEffect(() => {
+    dieuKhien?.({
+      moNgan: (k, t) => hop.current.moNgan(k, t),
+      moO: (k, kieu, el) => hop.current.moO(k, kieu, el),
+      them: () => hop.current.them(),
+    });
+    return () => dieuKhien?.(null);
+  }, [dieuKhien]);
+
   const flow = useMemo(
     () => rows.map((r) => ({ ten: tenBuoc(r, congDoanRefs) || "…", loai_buoc: r.loai_buoc })),
     [rows, congDoanRefs],
@@ -857,7 +895,7 @@ export function LsxRoutingTable({
         </div>
       )}
 
-      {viewMode === "dag" ? (
+      {an ? null : viewMode === "dag" ? (
         <DagRoutingCanvas
           rows={rows}
           congDoanRefs={congDoanRefs}

@@ -1,39 +1,98 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LsxDetail } from "../../../api/client";
-import type { BaiTrongLenh } from "../../../api/lsxGhep";
-import { bodyLuuBai, dichCuaThieu, khoaCuaBai, luaChonTach, nhapTuBai } from "./bai";
-import { TabChung } from "./TabChung";
+import type { BaiGhepSoDo, LsxDetail } from "../../../api/client";
+import { api } from "../../../api/client";
+import { lsxGhepApi, type BaiTrongLenh } from "../../../api/lsxGhep";
+import { BaiDetailView } from "./BaiDetailView";
+import { bodyLuuBai, goiYCon, gopHang, khoaCuaBai, nhapTuBai, oCuaThieu, tachKhiTick } from "./bai";
+import { QuyCachBang } from "./QuyCachBang";
+
+vi.mock("../../../auth/useAuth", () => ({ useAuth: () => ({ token: "t" }) }));
+vi.mock("../../../auth/permissions", () => ({ useCan: () => () => true }));
+vi.mock("../../tenDonVi", async (goc) => ({ ...(await goc<object>()), useNapTenDonVi: () => {} }));
+vi.mock("../danhMucBuoc", () => ({ useDanhMucBuoc: () => ({ giayRefs: [], congDoanRefs: [] }) }));
+// Bảng công đoạn của lệnh đã có test riêng; ở đây chỉ cần dòng của bảng bài.
+vi.mock("./KhoiBuocLenh", () => ({ KhoiBuocLenh: () => null }));
 
 afterEach(cleanup);
 
 const tv = (id: number, con: number) => ({
   id, lsx_id: id, lsx_ma: `LSX-${id}`, lsx_ten: "Hộp", customer_name: "Khách A", so_luong_dat: 1000,
   don_vi_tinh: "cai", han_giao_khach: null, so_con_tren_to: con, san_luong_du_kien: con * 500, du: 0,
+  nhu_cau_to: con ? 250 : 0, giay_id: 3, giay_ten: "Couche 300", quy_cach_in: "mot_mat", muc_a: ["C", "M"], muc_b: [],
 });
 const bai = {
-  id: 1, ma: "GB-1", ten: null, trang_thai: "nhap", giu_cho_bat: false, giay_id: 3, kho_in_dai: 86, kho_in_rong: 65,
-  hao_hut_setup: null, hao_hut_chay: null, tach_sau_cong_doan_id: null, ghi_chu: null,
-  doan_chung: [{ cong_doan_id: 5, ten: "In" }, { cong_doan_id: 6, ten: "Cán màng" }],
-  thanh_vien: [tv(11, 0), tv(12, 4)],
+  id: 1, ma: "GB-1", ten: null, trang_thai: "nhap", giu_cho_bat: false, giay_id: 3, giay_ten: "Couche 300",
+  kho_in_dai: 1020, kho_in_rong: 720, hao_hut_setup: null, hao_hut_chay: null, tach_sau_cong_doan_id: null,
+  tach_tu_dong: 6, ghi_chu: null, quy_cach_in: "mot_mat", muc_a: ["C", "M"], muc_b: [], so_kem: 2, loi_in: null,
+  kho_nguyen_dai: null, kho_nguyen_rong: null, han_giao_khach: null,
+  so_to: { so_to_tot: 0, hao_de_xuat: 0, hao_ap_dung: 0, tong_to: 0, to_nguyen_can: 0 },
+  doan_chung: [
+    { cong_doan_id: 5, ten: "In", buoc: ["a1", "b1"], ra_con: false },
+    { cong_doan_id: 6, ten: "Bế", buoc: ["a2", "b2"], ra_con: true },
+  ],
+  thieu: [
+    { ma: "thieu_ups", chu: "LSX-11 chưa có số con", lsx_id: 11, step_key: null },
+    { ma: "khac_in", chu: "Bước In của các lệnh khác nhau", lsx_id: null, step_key: null },
+  ],
+  thieu_chu: [], thanh_vien: [tv(11, 0), tv(12, 4)],
 } as unknown as BaiTrongLenh;
 
+const lenh = (id: number) => ({
+  id, ma: `LSX-${id}`, ten: "Hộp", order_id: 1, order_no: "DB-1", is_rush: false, updated_at: "x",
+  luu_y_gui_xuong: null, sale_name: null, nguoi_phu_trach_ten: null,
+  quy_cach_json: { dai_thanh_pham: 470, rong_thanh_pham: 330, kho_in_dai: 1020, kho_in_rong: 720 },
+  cong_doans: [], bai_ghep: null,
+}) as unknown as LsxDetail;
+
 const ve = (canSua: boolean, dangRut: number | null = null) => render(
-  <TabChung d={bai} lenhs={[] as LsxDetail[]} n={nhapTuBai(bai)} canSua={canSua} coRut={canSua || dangRut != null} dangRut={dangRut}
-    onSua={vi.fn()} onMoLenh={vi.fn()} onRut={vi.fn()} />);
+  <QuyCachBang d={bai} lenhs={[lenh(11), lenh(12)]} n={nhapTuBai(bai)} danhMuc={{ giayRefs: [] } as never}
+    canSua={canSua} coRut={canSua || dangRut != null} dangRut={dangRut} du={false} goiY={{ 11: 2, 12: 2 }}
+    onSua={vi.fn()} onMoLenh={vi.fn()} onRut={vi.fn()} onMoDon={null} />);
 
 describe("trang bài ghép", () => {
-  it("số con bằng 0 thì ô trống", () => {
+  it("số con bằng 0 thì ô trống, gợi ý chỉ là số mờ", () => {
     ve(true);
-    expect((screen.getByLabelText("Số con của LSX-11 trên một tờ in") as HTMLInputElement).value).toBe("");
+    const o = screen.getByLabelText("Số con của LSX-11 trên một tờ in") as HTMLInputElement;
+    expect([o.value, o.placeholder]).toEqual(["", "2"]);
     expect((screen.getByLabelText("Số con của LSX-12 trên một tờ in") as HTMLInputElement).value).toBe("4");
   });
 
-  it("Tách sau bước lấy đúng đoạn làm chung, mặc định bước đầu", () => {
-    expect(luaChonTach(bai)).toEqual([{ value: 5, label: "In" }, { value: 6, label: "Cán màng" }]);
-    ve(true);
-    expect(screen.getByLabelText("Tách sau bước").textContent).toContain("In");
+  it("gợi ý xếp mọi lệnh chung một tờ", () => {
+    const hop = (lsxId: number, can: number) => ({ lsxId, can, w: 330, h: 470 });
+    expect(goiYCon([hop(11, 1000), hop(12, 1000)], 720, 1020)).toEqual({ 11: 2, 12: 2 });
+    // Lệnh đặt nhiều hơn được thêm con trước.
+    const nho = (lsxId: number, can: number) => ({ lsxId, can, w: 200, h: 300 });
+    const r = goiYCon([nho(11, 3000), nho(12, 1000)], 720, 1020)!;
+    expect(r[11]).toBeGreaterThan(r[12]);
+    expect(goiYCon([hop(11, 1), hop(12, 1)], 320, 450)).toBeNull();
+  });
+
+  it("tick là làm chung tới bước đó, bỏ tick là tách từ bước đó", () => {
+    const doan = bai.doan_chung;
+    // Bỏ tick Bế: tách ngay sau In.
+    expect(tachKhiTick(doan, 1, false, 6, null)).toBe(5);
+    // Tick lại đúng mức tự động mà bản lưu đang để tự động: coi như chưa đổi.
+    expect(tachKhiTick(doan, 1, true, 6, null)).toBeNull();
+    // Bản lưu đã chọn tay thì tick ghi id bước.
+    expect(tachKhiTick(doan, 1, true, 6, 5)).toBe(6);
+  });
+
+  it("bảng công đoạn: cùng công đoạn cùng dòng, thiếu thì để trống ô", () => {
+    const b = (key: string, congDoanId: number) => ({ key, congDoanId });
+    const hang = gopHang(
+      [
+        { lsxId: 11, buoc: [b("a1", 5), b("a2", 9), b("a3", 6)] },
+        { lsxId: 12, buoc: [b("b1", 5), b("b3", 6)] },
+      ],
+      [{ step_key: "g", thanh_vien: [{ lsx_step_key: "a1" }, { lsx_step_key: "b1" }] }],
+    );
+    expect(hang.map((h) => [h.chung, h.o])).toEqual([
+      ["g", { 11: "a1", 12: "b1" }],
+      [null, { 11: "a2" }],
+      [null, { 11: "a3", 12: "b3" }],
+    ]);
   });
 
   it("đã phát hành hoặc đang giữ chỗ thì chỉ đọc và nói rõ việc phải làm", () => {
@@ -62,10 +121,50 @@ describe("trang bài ghép", () => {
   });
 
   it("mục thiếu dẫn tới đúng ô của đúng lệnh", () => {
-    const t = (ma: string, lsx_id: number | null, step_key: string | null) => dichCuaThieu({ ma, chu: "", lsx_id, step_key });
-    expect(t("thieu_ups", 11, null)).toEqual({ o: "con", lsxId: 11 });
-    expect(t("thieu_giay", null, null)).toEqual({ o: "giay" });
-    expect(t("x", null, "g1")).toEqual({ o: "buoc-chung", stepKey: "g1" });
-    expect(t("x", 11, "s1")).toEqual({ o: "buoc-lenh", lsxId: 11, stepKey: "s1" });
+    const t = (ma: string, lsx_id: number | null, step_key: string | null) => oCuaThieu({ ma, chu: "", lsx_id, step_key });
+    expect(t("thieu_ups", 11, null)).toBe("gb-con-11");
+    expect(t("thieu_giay", null, null)).toBe("gb-giay");
+    expect(t("thieu_kho_in", null, null)).toBe("gb-kho");
+    expect(t("thieu_bo_phan_chung", null, "g1")).toBe("gb-bp-g1");
+    expect(t("thieu_khuon", 11, "s1")).toBe("gb-kh-s1");
+    expect(t("khac_in", null, null)).toBeNull();
+  });
+
+  it("cả trang: nút còn ô chưa điền đưa con trỏ tới ô, gõ số thì hỏi tính thử, bỏ tick gửi bước tách", async () => {
+    const sd = {
+      nhanh: [],
+      gop: [{ step_key: "g", thu_tu: 1, cong_doan_id: 6, ten: "Bế", vat_tus: [], khuon_ids: [], so_gio_ke_hoach: 0,
+        department_id: 1, to_ten: "Tổ bế", ghi_chu: null, requires_tooling: false, loai_buoc: "noi_bo",
+        thanh_vien: [{ lsx_id: 11, lsx_step_key: "a2" }, { lsx_id: 12, lsx_step_key: "b2" }] }],
+    } as unknown as BaiGhepSoDo;
+    const lenhCo = (id: number, k: string) => ({
+      ...lenh(id),
+      cong_doans: [{ id: id * 10, step_key: `${k}2`, cong_doan_id: 6, ten_cong_doan: "Bế", thu_tu: 1, vat_tus: [], khuons: [] }],
+    }) as unknown as LsxDetail;
+    vi.spyOn(lsxGhepApi, "bai").mockResolvedValue(bai);
+    vi.spyOn(lsxGhepApi, "soDo").mockResolvedValue(sd);
+    vi.spyOn(lsxGhepApi, "vatTu").mockRejectedValue(new Error("không cần"));
+    const tinh = vi.spyOn(lsxGhepApi, "tinhThu").mockResolvedValue({ bai, so_do: sd });
+    vi.spyOn(api.lsx, "get").mockImplementation(async (_t, id) => lenhCo(id, id === 11 ? "a" : "b"));
+
+    render(<BaiDetailView baiId={1} onBack={vi.fn()} onTan={vi.fn()} onMoLenh={vi.fn()} onDaMo={vi.fn()}
+      onChanged={vi.fn()} onBao={vi.fn()} />);
+    const nut = await screen.findByRole("button", { name: "Còn 2 ô chưa điền" });
+    expect(screen.getByText("Bước In của các lệnh khác nhau")).toBeTruthy();
+
+    fireEvent.click(nut);
+    const o = screen.getByLabelText("Số con của LSX-11 trên một tờ in");
+    await waitFor(() => expect(document.activeElement).toBe(o));
+
+    fireEvent.change(o, { target: { value: "2" } });
+    await waitFor(() => expect(tinh).toHaveBeenLastCalledWith("t", 1, { so_con: [{ lsx_id: 11, so_con_tren_to: 2 }] }));
+
+    const bang = screen.getByRole("table", { name: "Công đoạn của từng lệnh trong bài" });
+    const tick = within(bang).getByRole("checkbox", { name: "Làm chung bước Bế" }) as HTMLInputElement;
+    expect([tick.checked, tick.disabled]).toEqual([true, false]);
+    fireEvent.click(tick);
+    await waitFor(() => expect(tinh).toHaveBeenLastCalledWith("t", 1, {
+      tach_sau_cong_doan_id: 5, so_con: [{ lsx_id: 11, so_con_tren_to: 2 }],
+    }));
   });
 });
