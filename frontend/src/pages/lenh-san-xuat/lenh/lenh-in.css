@@ -75,3 +75,24 @@
   .lenh .bi-tabs { padding: 0 8px; gap: 0; }
   .lenh .bi-tabs button { padding-left: 8px; padding-right: 8px; }
 }
+
+/* Điện thoại: mỗi bước đã là một thẻ riêng nên bỏ hai khung bọc ngoài; tên bước, số vật tư và tổ
+   đứng liền nhau. */
+@media (max-width: 720px) {
+  .lenh #lenh-cong-doan { border: 0; border-radius: 0; background: transparent; }
+  .lenh #lenh-cong-doan > .bi-tieu { min-height: 0; padding: 0 2px 8px; border: 0; }
+  .lenh-buoc .khsx__tablewrap { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+  :root:root:root .lenh-buoc table[data-the][data-the].khsx-rt__table > tbody > tr > td[data-nhan="Công đoạn"]::before { display: none; }
+  .lenh-buoc .khsx-rt__table[data-the] :is(.khsx-rt__vt, .khsx-rt__bp .khsx-rt__o) { min-height: 32px; }
+  /* Link nằm giữa câu: cao 44px như nút thì các dòng của câu giãn gấp đôi. */
+  .lenh .khsx-ghep-bang__mo { min-height: 0; }
+}
+
+/* "3.000 tờ nguyên → 3.000 tờ in" rộng hơn cột mặc định, chữ tràn dính vào cột Làm sau. */
+@media (min-width: 721px) { .lenh-buoc .khsx-rt__table col:nth-child(3) { width: 236px !important; } }
+/* Băng "Danh mục đã đổi": chữ thường; điện thoại thì nút xuống dòng dưới câu. */
+.lenh .khsx-dmdoi .khsx-luuy__title { font-weight: 500; flex-wrap: wrap; }
+@media (max-width: 720px) {
+  .lenh .khsx-dmdoi .khsx-luuy__title { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .lenh .khsx-dmdoi .khsx-dmdoi__nut { grid-column: 1 / -1; margin-left: 0; }
+}
