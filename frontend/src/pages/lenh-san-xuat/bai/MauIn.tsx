@@ -18,7 +18,7 @@ function MucCham({ muc }: { muc: string[] }) {
       {sap.filter(laMucPha).map((m) => (
         <span key={m} className="bi-muc__pha" title={m}>
           <i style={{ background: getPantoneColor(m).bg }} />
-          <span>{m}</span>
+          <span>{m.replace(/^PANTONE\s+/i, "")}</span>
         </span>
       ))}
     </span>
