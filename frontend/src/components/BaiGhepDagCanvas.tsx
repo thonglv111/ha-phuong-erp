@@ -38,6 +38,8 @@ const CARD_W = 240;
 const CARD_H = 148;
 const GANG_W = 264;
 const HDR_W = 200;
+/** Bề rộng thẻ tổng kết cuối nhánh ("vừa đủ" / "dư +100 con"). */
+const RA_W = 160;
 const HDR_H = 148;
 const GAP_X = 56;
 const ROW_H = 190;
@@ -359,8 +361,16 @@ export function BaiGhepDagCanvas({
       const p = positions[`gop_${g.step_key}`];
       if (p) maxY = Math.max(maxY, p.y + caoGop(g) + PAD_BIEN);
     });
-    return { w: b.w, h: maxY };
-  }, [positions, sd.gop, caoGop]);
+    // Thẻ tổng kết cuối nhánh đứng sau cột cuối, không nằm trong `positions`: không cộng vào thì
+    // "Căn vừa" xén mất mép phải.
+    let maxX = b.w;
+    sd.nhanh.forEach((n) => {
+      if (!n.toa_step_key) return;
+      const cotCuoi = Math.max(0, ...n.buoc.map((v) => cot[v.step_key] ?? 0)) + 1;
+      maxX = Math.max(maxX, xCuaCot(cotCuoi) + RA_W + PAD);
+    });
+    return { w: maxX, h: maxY };
+  }, [positions, sd.gop, sd.nhanh, cot, xCuaCot, caoGop]);
 
   /** `toanCanh`: thu cho lọt cả hai chiều (nút "Căn vừa"). Không thì chỉ thu theo bề ngang và giữ
    *  sàn đọc được; chiều cao do khung nở theo nội dung. Không phóng quá 100%.
@@ -373,8 +383,7 @@ export function BaiGhepDagCanvas({
     if (!(rong > 0)) return;
     const caoKhung = document.fullscreenElement ? el.clientHeight : window.innerHeight - CHUA_DAU_TRANG;
     const cao = caoKhung - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    // Chừa bề rộng một thanh cuộn: khung cao theo nội dung nên thanh dọc hiện sau phép đo.
-    const ti = toanCanh && cao > 0 ? Math.min((rong - 12) / bien.w, cao / bien.h) : rong / bien.w;
+    const ti = toanCanh && cao > 0 ? Math.min(rong / bien.w, cao / bien.h) : rong / bien.w;
     setZoom(kepZoom(Math.max(Math.min(ti, 1), toanCanh ? ZOOM_MIN : SAN_TU_CAN)));
     el.scrollTo?.({ left: 0, top: 0 });
   }, [bien]);
@@ -1011,6 +1020,7 @@ export function BaiGhepDagCanvas({
                       style={{
                         left: xCuaCot(Math.max(0, ...n.buoc.map((b) => cot[b.step_key] ?? 0)) + 1),
                         top: yNhanh + CARD_H / 2 - 18,
+                        width: RA_W,
                       }}
                     >
                       {/* Bước gộp là bước CUỐI routing thì không còn thẻ riêng nào để treo chip
