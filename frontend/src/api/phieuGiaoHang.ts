@@ -1,6 +1,6 @@
 // API phiếu giao hàng — gọi tới /api/phieu-giao-hang.
 import type { CachGiaoDoDang, CachGiaoRow, LoaiCachGiao } from "./giaoHangHp";
-import { authed, fetchNhiPhan } from "./client";
+import { authed, fetchNhiPhan, type StockRequestKind, type StockRequestStatus } from "./client";
 
 export interface PhieuGiaoDongIn {
   order_id: number;
@@ -12,6 +12,8 @@ export interface PhieuGiaoDongIn {
   /** Số khách thực nhận (mẫu có giá) và số kho thực xuất (mẫu 02-VT). */
   so_luong: number;
   so_xuat: number;
+  /** Số ghi trên phiếu giao — cột "Yêu cầu" của mẫu in. */
+  so_yeu_cau?: number;
   /** Chỉ có khi người xem có Xem tiền. */
   thanh_tien?: number;
   tien_vat?: number;
@@ -23,6 +25,7 @@ export interface PhieuGiaoDuLieuIn {
   bien_so_xe?: string | null;
   so_phieu: string[];
   ngay: string;
+  kho_ten?: string | null;
   nguoi_lap: string | null;
   nguoi_mua: string | null;
   khach_ten: string | null;
@@ -128,7 +131,18 @@ export interface PhieuGiaoHangDongCT {
   thanh_tien?: number;
 }
 
+/** Một yêu cầu kho của phiếu (xuất, hoặc nhập lại hàng khách trả) kèm các phiếu kho đã ghi sổ. */
+export interface PhieuGiaoYeuCauKho {
+  id: number;
+  ma: string;
+  loai: StockRequestKind;
+  trang_thai: StockRequestStatus;
+  phieu_kho: { id: number; ma: string }[];
+}
+
 export interface PhieuGiaoChiTiet extends PhieuGiaoHien {
+  /** Máy chủ cũ chưa trả thì vắng. */
+  yeu_cau_kho?: PhieuGiaoYeuCauKho[];
   id: number;
   ma: string;
   customer_id: number | null;

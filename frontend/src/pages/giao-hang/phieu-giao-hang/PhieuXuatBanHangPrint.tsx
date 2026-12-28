@@ -1,10 +1,8 @@
-// In PHIẾU XUẤT KHO BÁN HÀNG (có giá) / PHIẾU XUẤT KHO 02-VT (không giá) của MỘT yêu cầu giao —
-// chủ chốt 13/10/2026, dựng Y BỐ CỤC hai mẫu MISA công ty đang dùng (BH03479-26 / XK03479-26): không
-// logo, tên công ty góc trái, Nợ/Có góc phải, bảng kẻ ô, ô ký cuối trang. Mở từ nút "In phiếu giao"
-// ở ngăn đơn, chỉ sau khi kho ghi sổ phiếu xuất: hai mẫu cùng số phiếu xuất và cùng SỐ THỰC XUẤT.
+// In PHIẾU XUẤT KHO (có giá / không giá) của MỘT yêu cầu giao. Mở từ nút "In phiếu giao" ở ngăn đơn,
+// chỉ sau khi kho ghi sổ phiếu xuất. Bố cục hai mẫu nằm ở `ToPhieuXuat`.
 //
-// Giá bán, VAT, tên hàng ghép cụm lấy ở chi tiết đơn đã nạp; máy chủ trả phần đơn chưa có (số phiếu,
-// thực xuất + mã hàng theo dòng, MST / địa chỉ khách, kíp xe).
+// Giá bán, tên hàng ghép cụm lấy ở chi tiết đơn đã nạp; máy chủ trả phần đơn chưa có (số phiếu, tên
+// kho, thực xuất + mã hàng theo dòng, địa chỉ khách).
 import { useEffect, useState } from "react";
 import { ApiError, api } from "../../../api/client";
 import type { DonTienDoYeuCau, OrderDetail, PhieuXuatIn } from "../../../api/client";
@@ -21,6 +19,7 @@ function duLieuTo(d: OrderDetail, yc: DonTienDoYeuCau, px: PhieuXuatIn): DuLieuT
     donViTinh: l.don_vi_tinh,
     dvtNhom: l.dvt_nhom,
     thanhTien: l.line_total ?? 0,
+    // Hai mẫu không in thuế, nhưng phép gộp cụm đòi đủ trường.
     tienVat: Math.round(((l.line_total ?? 0) * (l.vat_pct_estimate || 0)) / 100),
     vatPct: l.vat_pct_estimate,
   }));
@@ -32,18 +31,16 @@ function duLieuTo(d: OrderDetail, yc: DonTienDoYeuCau, px: PhieuXuatIn): DuLieuT
     const khachNhan = Math.max(0, ...tx.map((x) => x.so_luong));
     const tile = g.soLuong > 0 ? khachNhan / g.soLuong : 0;
     return {
-      key: g.key, ten: g.ten, donViTinh: g.donViTinh, vatPct: g.vatPct, maHang: tx[0]?.ma_hang ?? "",
+      key: g.key, ten: g.ten, donViTinh: g.donViTinh, maHang: tx[0]?.ma_hang ?? "",
       yeuCau: Math.max(0, ...ids.map((i) => slYc.get(i) ?? 0)),
       khachNhan, khoXuat: Math.max(0, ...tx.map((x) => x.so_xuat)),
-      thanhTien: g.thanhTien * tile, tienVat: g.tienVat * tile,
+      thanhTien: g.thanhTien * tile,
     };
   });
   return {
-    soPhieu: px.so_phieu.join(", "), ngay: px.ngay, nguoiMua: px.nguoi_mua,
-    khach: d.customer_name ?? "", khachDiaChi: px.khach_dia_chi, khachDienThoai: px.khach_dien_thoai,
-    khachMaSoThue: px.khach_ma_so_thue,
+    soPhieu: px.so_phieu.join(", "), khoTen: px.kho_ten ?? null, ngay: px.ngay, nguoiMua: px.nguoi_mua,
+    khach: d.customer_name ?? "", khachDiaChi: px.khach_dia_chi,
     dienGiai: `${d.order_no}${d.customer_po_no ? ` - PO ${d.customer_po_no}` : ""}`,
-    banHang: d.sale_name ?? "",
     dong,
   };
 }

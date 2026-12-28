@@ -42,6 +42,10 @@
 .pgh-khoi { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; margin: 0; border: 1px solid var(--rule-soft);
   border-radius: 10px; font-size: 13px; overflow-wrap: anywhere; }
 .pgh-khoi__nhan { font-size: 12px; color: var(--ash-2); }
+/* Mỗi yêu cầu kho một cụm: số và trạng thái, phiếu kho, việc đang chờ. */
+.pgh-yc { display: flex; flex-direction: column; gap: 3px; }
+.pgh-yc + .pgh-yc { margin-top: 6px; }
+.pgh-yc__dau { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .pgh-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; }
 .pgh-kv dt { color: var(--ash-2); }
 .pgh-kv dd { margin: 0; }

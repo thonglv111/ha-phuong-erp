@@ -199,7 +199,17 @@ class PhieuGiaoHangDocService:
                      cho_tra=cho_tra, con_tra=con_tra, tra_ngay=tra_ngay,
                      da_ghi=da_ghi.get((d["order_id"], d["order_line_id"]), 0))
         ra["tong_quan"] = self._tong_quan(p, hd, orders, len(ra["dong"]), xem_tien=xem_tien)
+        ra["yeu_cau_kho"] = self._yeu_cau_kho(p.id, phieu_kho)
         return ra
+
+    def _yeu_cau_kho(self, phieu_id: int, phieu_kho: list) -> list[dict]:
+        """Yêu cầu kho của phiếu kèm các phiếu kho ĐÃ ghi sổ của từng yêu cầu (`phieu_kho` = `repo.so_kho`)."""
+        theo: dict[int, dict[int, str]] = {}
+        for v, *_ in phieu_kho:
+            theo.setdefault(v.request_id, {})[v.id] = v.ma
+        return [{"id": r.id, "ma": r.ma, "loai": r.loai, "trang_thai": r.trang_thai,
+                 "phieu_kho": [{"id": i, "ma": ma} for i, ma in theo.get(r.id, {}).items()]}
+                for r in self.repo.yeu_cau_kho(phieu_id)]
 
     def _tong_quan(self, p, hd: list, orders: dict, so_mat_hang: int, *, xem_tien: bool) -> dict:
         chung_tu = {i: ma for i, ma, *_ in hd}
@@ -333,7 +343,7 @@ class PhieuGiaoHangDocService:
             loai, hang_id = hang.get(d.id, (None, None))
             ra = {"order_id": d.order_id, "order_no": order_no, "order_line_id": d.order_line_id,
                   "ten": mo_ta, "dvt": dvt, "ma_hang": ma_hang.get(hang_id) if loai == "vat_tu" else None,
-                  "so_luong": min(xuat, nhan), "so_xuat": xuat}
+                  "so_luong": min(xuat, nhan), "so_xuat": xuat, "so_yeu_cau": float(d.so_luong or 0)}
             if xem_tien and c and c.so_luong:
                 ti_le = ra["so_luong"] / c.so_luong
                 truoc = sum(float(ln.line_total or 0) for ln in c.dong)
@@ -353,6 +363,7 @@ class PhieuGiaoHangDocService:
             # Hai mẫu in chỉ thêm dòng biển số ở bản cài Hà Phương.
             "bien_so_xe": None if tat(GIAO_HANG_HP) else p.bien_so_xe,
             "so_phieu": [v.ma for v in phieu_kho], "ngay": phieu_kho[-1].ngay,
+            "kho_ten": getattr(self.db.get(KhoHang, p.kho_id), "ten", None),
             "nguoi_lap": getattr(lap, "name", None), "nguoi_mua": nhan_thuc or p.nguoi_nhan,
             "khach_ten": getattr(kh, "name", None), "khach_ma_so_thue": getattr(kh, "tax_code", None),
             # Khách chưa khai thì lấy của phiếu, cùng cách với bản in ở đơn bán.

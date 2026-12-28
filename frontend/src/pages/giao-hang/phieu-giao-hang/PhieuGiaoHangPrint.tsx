@@ -8,11 +8,9 @@ import { ToPhieuXuat, type DuLieuToIn } from "./ToPhieuXuat";
 export function duLieuToCuaPhieu(p: PhieuGiaoDuLieuIn): DuLieuToIn {
   const nhieuDon = p.orders.length > 1;
   return {
-    soPhieu: p.so_phieu.join(", "), phieuGiao: p.ma, ngay: p.ngay, nguoiMua: p.nguoi_mua,
-    khach: p.khach_ten ?? "", khachDiaChi: p.khach_dia_chi, khachDienThoai: p.khach_dien_thoai,
-    khachMaSoThue: p.khach_ma_so_thue,
+    soPhieu: p.so_phieu.join(", "), khoTen: p.kho_ten ?? null, phieuGiao: p.ma, ngay: p.ngay, nguoiMua: p.nguoi_mua,
+    khach: p.khach_ten ?? "", khachDiaChi: p.khach_dia_chi,
     dienGiai: p.orders.map((o) => `${o.no}${o.po ? ` - PO ${o.po}` : ""}`).join(", "),
-    banHang: [...new Set(p.orders.map((o) => o.sale_name).filter(Boolean))].join(", "),
     bienSoXe: p.bien_so_xe,
     dong: p.dong.map((d) => ({
       key: `${d.order_id}-${d.order_line_id}`,
@@ -21,12 +19,10 @@ export function duLieuToCuaPhieu(p: PhieuGiaoDuLieuIn): DuLieuToIn {
       ten: d.ten,
       donSo: nhieuDon ? d.order_no : undefined,
       donViTinh: d.dvt ?? "",
-      yeuCau: 1,
+      yeuCau: d.so_yeu_cau ?? d.so_xuat,
       khachNhan: d.so_luong,
       khoXuat: d.so_xuat,
       thanhTien: d.thanh_tien ?? 0,
-      tienVat: d.tien_vat ?? 0,
-      vatPct: d.vat_pct ?? null,
     })),
   };
 }

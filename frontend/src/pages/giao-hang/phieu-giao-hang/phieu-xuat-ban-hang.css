@@ -1,4 +1,4 @@
-/* Phiếu xuất kho bán hàng / 02-VT — bố cục bám hai mẫu MISA công ty đang dùng (BH03479-26, XK03479-26).
+/* Phiếu xuất kho: mẫu có giá theo 02-VT (TT 133/2016), mẫu không giá bám mẫu MISA XK03479-26.
    Nằm trong khung .psheet (A4, Times New Roman, đen trắng) nên @media print của khung tự lo việc in. */
 .psheet .mx { font-size: 11.5pt; line-height: 1.35; }
 .psheet .mx-tai { font-style: italic; }

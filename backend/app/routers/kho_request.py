@@ -359,9 +359,11 @@ def _serialize(req, *, db: Session, can_view_stock: bool, can_view_cost: bool,
     dot = ten_map.get("dot", {}).get(getattr(req, "purchase_delivery_id", None))
     trip_id = getattr(req, "delivery_trip_id", None)
     giao = ten_map.get("giao", {}).get(trip_id) if trip_id else None
+    pgh_ma = None
     if getattr(req, "phieu_giao_hang_id", None):
         giao = ten_map.get("giao_phieu", {}).get(req.phieu_giao_hang_id)
         if giao:
+            pgh_ma = giao[1]
             # Phiếu gộp nhiều đơn nhưng một đề nghị (nhập trả) có thể chỉ của vài đơn: lấy theo dòng.
             theo_dong = ten_map.get("giao_dong", {})
             don = dict.fromkeys(theo_dong.get(ln.phieu_giao_hang_dong_id) for ln in req.lines)
@@ -400,6 +402,8 @@ def _serialize(req, *, db: Session, can_view_stock: bool, can_view_cost: bool,
         giao_luot_ma=giao[0] if giao else None,
         giao_yeu_cau_ma=giao[1] if giao else None,
         giao_don_mas=giao[2] if giao else [],
+        phieu_giao_hang_id=req.phieu_giao_hang_id if pgh_ma else None,
+        phieu_giao_hang_ma=pgh_ma,
         giao_khach_ten=giao[3] if giao else None,
         giao_xe_bien_so=giao[4] if giao else None,
         giao_tai_xe_ten=giao[5] if giao else None,

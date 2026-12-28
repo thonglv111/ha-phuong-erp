@@ -226,6 +226,8 @@ def test_du_lieu_in_mot_don_va_nhieu_don(client, h):
     assert all(d["order_no"] and d["ma_hang"] and d["ten"] == "Hop" and d["dvt"] == "hop" for d in ra["dong"])
     assert len(ra["so_phieu"]) == 1 and ra["ngay"] and ra["khach_ten"]
     assert sum(d["thanh_tien"] for d in ra["dong"]) == 15_000
+    # Mẫu 02-VT in cột "Yêu cầu" và dòng "Xuất tại kho".
+    assert [d["so_yeu_cau"] for d in ra["dong"]] == [10, 5] and ra["kho_ten"]
 
 
 def test_so_kho_va_nhat_ky(client, h):
