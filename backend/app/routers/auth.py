@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from sqlalchemy.orm import Session
 
+from ..services.nhat_ky_thao_tac import ghi_thao_tac
 from .. import gioi_han_dang_nhap
 from ..config import settings
 from ..db import get_db
@@ -198,6 +199,8 @@ def change_password(
     except PasswordChangeError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from None
     refresh_tokens.revoke_all_for_user(current_user.id)
+    ghi_thao_tac(refresh_tokens.db, current_user, "doi_mat_khau", f"user:{current_user.id}",
+                 "Tự đổi mật khẩu của mình", commit=True)
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     _clear_refresh_cookie(response)
     _clear_file_cookie(response)

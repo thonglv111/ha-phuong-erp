@@ -35,6 +35,7 @@ from ..models.stock_voucher import (
 )
 
 from ..repositories.audit_repo import AuditLogRepository
+from .nhat_ky_thao_tac import ghi_thao_tac
 from ..repositories.kho_khoa_so_repo import KhoKhoaSoRepository
 from ..repositories.kho_ky_ton_repo import KhoKyTonRepository
 from ..repositories.nguon_phieu_kho_repo import NguonPhieuKhoRepository
@@ -1942,17 +1943,23 @@ class StockVoucherService:
             file_type=content_type,
             uploaded_by=getattr(actor, "id", None),
         )
-        return self._attachment_out(self.vouchers.save_attachment(row))
+        ra = self._attachment_out(self.vouchers.save_attachment(row))
+        ghi_thao_tac(self.vouchers.db, actor, "kho_phieu_dinh_kem_them", f"voucher:{v.id}",
+                     f"Phiếu {v.ma}. Tệp {safe_name}", commit=True)
+        return ra
 
     def delete_attachment(self, voucher_id: int, attachment_id: int, *, actor) -> None:
-        self._voucher_or_raise(voucher_id)
+        v = self._voucher_or_raise(voucher_id)
         att = self.vouchers.get_attachment(attachment_id)
         if att is None or att.stock_voucher_id != voucher_id:
             raise StockVoucherError("Không tìm thấy file đính kèm.")
         key = key_from_url(att.file_url)
         if key:
             get_storage().delete(key)  # best-effort; row vẫn phải xoá dù file đã mất
+        ten = att.file_name
         self.vouchers.delete_attachment(att)
+        ghi_thao_tac(self.vouchers.db, actor, "kho_phieu_dinh_kem_xoa", f"voucher:{v.id}",
+                     f"Phiếu {v.ma}. Tệp {ten}", commit=True)
 
     @staticmethod
     def _attachment_out(row: StockVoucherAttachment) -> dict:

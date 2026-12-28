@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 from sqlalchemy.orm import Session
 
+from ..nhat_ky_thao_tac import ghi_thao_tac
 from ...models.duyet import DuyetLuot, DuyetViec
 from ...models.user import User
 from ...phan_he import DUYET_DON_MUA, phan_he_tat
@@ -656,6 +657,20 @@ def _quyet_dinh(c: _Chay, v: DuyetViec, b: dict, duyet: bool, y_kien: str | None
     _tien(c, v.buoc, tra_ve)
 
 
+def _nhat_ky_buoc(c: _Chay, b: dict, actor: User, action: str, them: str = "") -> None:
+    """Vết cho thao tác mà hàm `khi_*` của loại chứng từ không ghi: bước giữa chừng, thêm người, chuyển."""
+    cau = f"{c.loai.ten_cua(c.luot.so)} {c.luot.so or ''}. Bước {b['title']}"
+    ghi_thao_tac(c.db, actor, action, f"duyet_luot:{c.luot.id}", f"{cau}. {them}" if them else cau)
+
+
+def _nhat_ky_quyet(c: _Chay, b: dict, actor: User, duyet: bool, y_kien: str | None) -> None:
+    """Lượt còn chạy (còn bước sau, hay trả về một bước trước) thì chưa loại nào ghi. Lượt kết thúc thì
+    `khi_*` đã ghi, trừ kết cục nằm trong `khong_tu_ghi` của loại."""
+    if c.luot.trang_thai == "running" or c.luot.trang_thai in c.loai.khong_tu_ghi:
+        ly_do = f"Lý do: {y_kien}" if y_kien and not duyet else ""
+        _nhat_ky_buoc(c, b, actor, "duyet_buoc_dong_y" if duyet else "duyet_buoc_tu_choi", ly_do)
+
+
 def quyet(db: Session, viec_id: int, *, actor: User, duyet: bool, y_kien: str | None,
           tra_ve: int | None = None, nhap: dict | None = None, line_ids: list[str] | None = None) -> DuyetLuot:
     """Duyệt hoặc từ chối. `tra_ve` là bước người từ chối chọn (None là trả người lập);
@@ -686,6 +701,7 @@ def quyet(db: Session, viec_id: int, *, actor: User, duyet: bool, y_kien: str | 
             "snapshot": _anh_chup_dong(db, c.loai, c.obj, bg),
         }
     _quyet_dinh(c, v, b, duyet, y_kien, tra_ve)
+    _nhat_ky_quyet(c, b, actor, duyet, y_kien)
     return _xong_viec(c)
 
 
@@ -770,6 +786,7 @@ def _quyet_lo(db: Session, khai: LoaiDuyet, viec_ids: list[int], *, actor: User,
                     "snapshot": _anh_chup_dong(db, khai, c.obj, ban_ghi[c.luot.ban_ghi_id])}
             _quyet_dinh(c, v, _b, duyet, y_kien)
             _luu(c)
+            _nhat_ky_quyet(c, _b, actor, duyet, y_kien)
             viec_moi += [y for y in c.viec if y.id is None]
             tin += _tin_cua(c)
             ket = thong_bao.KET_QUA_THEO_LUOT.get(c.luot.trang_thai)
@@ -855,6 +872,7 @@ def hoi_y_kien(db: Session, viec_id: int, *, actor: User, user_ids: list[int], y
     ds = _nguoi_duoc_them(c, v, user_ids)
     _ghi_viec(c, v, "waiting", (y_kien or "").strip() or None)
     _tao_viec(c, b, ds, "consult", da_co=[], cha_id=v.id, nguoi_them_id=actor.id)
+    _nhat_ky_buoc(c, b, actor, "duyet_hoi_y_kien", "Hỏi " + " và ".join(c.to_chuc.ten(u) for u in ds))
     return _xong_viec(c)
 
 
@@ -862,6 +880,7 @@ def tra_loi(db: Session, viec_id: int, *, actor: User, dong_y: bool, y_kien: str
     c, v, b = _khoa(db, viec_id, actor, _bay_gio())
     _cam(v.kieu == "consult", "Đây không phải việc hỏi ý kiến.")
     _ghi_viec(c, v, "agreed" if dong_y else "disagreed", (y_kien or "").strip() or None)
+    _nhat_ky_buoc(c, b, actor, "duyet_tra_loi_y_kien", "Đồng ý" if dong_y else "Không đồng ý")
     _het_nguoi_duoc_hoi(c, b, v.cha_id)
     return _xong_viec(c)
 
@@ -892,6 +911,7 @@ def them_sau(db: Session, viec_id: int, *, actor: User, user_id: int) -> DuyetLu
     _cam(b["allowAdd"] and v.kieu != "consult")
     ds = _nguoi_duoc_them(c, v, [user_id])
     _tao_viec(c, b, ds, "after", da_co=[], cha_id=v.id, nguoi_them_id=actor.id, xep_hang=True)
+    _nhat_ky_buoc(c, b, actor, "duyet_them_nguoi", f"Thêm {c.to_chuc.ten(ds[0])} duyệt sau mình")
     return _xong_viec(c)
 
 
@@ -900,6 +920,8 @@ def them_cung(db: Session, viec_id: int, *, actor: User, user_ids: list[int]) ->
     c, v, b = _khoa(db, viec_id, actor, _bay_gio())
     _cam(b["allowAdd"] and v.kieu in THANH_VIEN)
     ds = _nguoi_duoc_them(c, v, user_ids)
+    _nhat_ky_buoc(c, b, actor, "duyet_them_nguoi",
+                  "Thêm " + " và ".join(c.to_chuc.ten(u) for u in ds) + " duyệt cùng")
     vi_tri = b["members"].index(v.nguoi_id) + 1
     moi = [u for u in ds if u not in b["members"]]
     b["members"][vi_tri:vi_tri] = moi
@@ -928,6 +950,7 @@ def chuyen(db: Session, viec_id: int, *, actor: User, user_id: int, ly_do: str) 
     _cam(b["allowTransfer"] and v.kieu in THANH_VIEN, "Bước này không cho chuyển việc.")
     moi = _nguoi_duoc_them(c, v, [user_id])[0]
     _doi_viec(c, b, v, moi, "transfer", ly_do, nguoi_them_id=actor.id)
+    _nhat_ky_buoc(c, b, actor, "duyet_chuyen_viec", f"Chuyển cho {c.to_chuc.ten(moi)}. Lý do: {ly_do}")
     _tien(c)
     return _xong_viec(c)
 

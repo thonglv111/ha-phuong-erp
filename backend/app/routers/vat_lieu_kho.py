@@ -15,6 +15,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
+from ..services.nhat_ky_thao_tac import ghi_thao_tac
 from ..db import get_db
 from ..deps import (
     CurrentUser, get_authorization_service, require_any_permission, require_permission,
@@ -441,6 +442,7 @@ def set_vat_lieu_anh(
     key, _name = make_key("materials", f"{loai}-{item_id}", file.filename)
     get_storage().save(key, data, file.content_type)
     svc.set_anh(loai, item_id, url_from_key(key))
+    ghi_thao_tac(svc.repo.db, user, "vat_tu_anh_dat", f"{loai}:{item_id}", f"Ảnh của {obj.ten}", commit=True)
     if old_key and old_key != key:
         try:
             get_storage().delete(old_key)   # ảnh cũ mồ côi không được chặn thao tác chính
@@ -461,6 +463,7 @@ def clear_vat_lieu_anh(
         raise loi_http(e) from None
     old_key = key_from_url(getattr(obj, "anh_url", None))
     svc.set_anh(loai, item_id, None)
+    ghi_thao_tac(svc.repo.db, user, "vat_tu_anh_go", f"{loai}:{item_id}", f"Ảnh của {obj.ten}", commit=True)
     if old_key:
         try:
             get_storage().delete(old_key)

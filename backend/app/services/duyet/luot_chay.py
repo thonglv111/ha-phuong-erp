@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from ...models.duyet import DuyetLuot, DuyetUyQuyen, DuyetViec
 from ...models.user import User
 from ...repositories.audit_repo import AuditLogRepository
+from ..nhat_ky_thao_tac import ghi_thao_tac
 from ...repositories.duyet_repo import VIEC_MO, DuyetRepository
 from ...repositories.rbac_repo import RoleRepository
 from ...schemas.chuong_thong_bao import ChuongDich
@@ -351,6 +352,11 @@ def tien_trinh(db: Session, user: User, khoa: str, chu: str) -> list[dict]:
 def rut_lai(db: Session, user: User, khoa: str, chu: str) -> None:
     _loai, ma = _chung_tu(db, user, khoa, chu)
     may.rut_lai(db, khoa, ma, actor=user)
+    # Hai loại này không tự ghi khi người gửi rút từ Hộp thư; các loại khác ghi trong `khi_rut`.
+    if khoa == "bao_gia":
+        ghi_thao_tac(db, user, "transition_draft", f"quote:{ma}", "Người gửi rút đề nghị duyệt")
+    elif khoa == "don_mua_hang":
+        ghi_thao_tac(db, user, "withdraw_purchase_request", f"purchase_request:{ma}", "Người gửi rút đề nghị duyệt")
 
 
 # --- Màn Lượt chạy -----------------------------------------------------------------------------------

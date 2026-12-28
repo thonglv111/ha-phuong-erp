@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFil
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from ..services.nhat_ky_thao_tac import ghi_thao_tac
 from ..db import get_db
 from ..deps import (
     get_authorization_service, get_customer_service, get_order_service, get_quotation_service,
@@ -793,6 +794,8 @@ def xuat_hang(
         if pt_cot is not None:
             pt_row = pt_svc.ghi(db, order_id=order.id, actor=user, cot=pt_cot,
                                 luot_xuat_tm_id=luot.id, ma_lan_xuat=luot.ma)
+        ghi_thao_tac(db, user, "xuat_hang_thuong_mai", f"order:{order.id}",
+                     f"Đơn {order.order_no}. Lần xuất {luot.ma} gửi kho yêu cầu {req.ma}")
         db.commit()
     except (DonThuongMaiError, DonThuongMaiNotFound) as e:
         db.rollback()
