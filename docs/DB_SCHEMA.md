@@ -7013,7 +7013,7 @@ không phải toàn cục — bản PDF có dấu là của đúng bản đó.
 | `sdt_nguoi_nhan` | `String(30)` → `VARCHAR(30)` | — | yes | — | Số điện thoại người nhận. |
 | `bien_so_xe` | `String(30)` → `VARCHAR(30)` | — | yes | — | Biển số xe. |
 | `ghi_chu` | `String(1000)` → `VARCHAR(1000)` | — | yes | — | Ghi chú cho kho. |
-| `in_khong_tien` | `Boolean` → `BOOLEAN` | — | no | `false` | Bản in mở sẵn mẫu không giá. |
+| `in_khong_tien` | `Boolean` → `BOOLEAN` | — | no | `false` | Không dùng nữa từ 28/12/2026, mẫu in chọn lúc in. Giữ vì migration dựng phiếu cũ còn ghi vào. |
 | `trang_thai` | `String(16)` → `VARCHAR(16)` | **IX** | no | `nhap` | `nhap` · `cho_duyet` · `bi_tra_lai` · `da_gui_kho` · `da_huy`. Có CHECK. |
 | `ly_do_huy` | `String(500)` → `VARCHAR(500)` | — | yes | — | Lý do hủy. |
 | `nguoi_lap_id` | `Integer` → `INTEGER` | **FK→users.id** (CASCADE), **IX** | yes | — | Người lập, máy chủ ghi từ tài khoản. |

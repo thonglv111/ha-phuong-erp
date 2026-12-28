@@ -72,7 +72,6 @@ class PhieuIn(BaseModel):
     sdt_nguoi_nhan: str | None = Field(None, max_length=30)
     bien_so_xe: str | None = Field(None, max_length=30)
     ghi_chu: str | None = Field(None, max_length=1000)
-    in_khong_tien: bool = False
     #: Chỉ bản cài Hà Phương đọc. Vắng thì giữ cách giao đã ghi; `loai` trống là bỏ chọn.
     phuong_thuc: PhuongThucGiaoIn | None = None
     dong: list[DongIn] = Field(min_length=1, max_length=500)

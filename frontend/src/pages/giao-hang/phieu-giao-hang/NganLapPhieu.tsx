@@ -47,12 +47,11 @@ interface ThongTin {
   sdt_nguoi_nhan: string;
   dia_chi: string;
   ghi_chu: string;
-  in_khong_tien: boolean;
 }
 
 const thongTinTrong = (): ThongTin => ({
   ngay_giao: homNayVN(), kho_id: null, bien_so_xe: "", nguoi_nhan: "", sdt_nguoi_nhan: "", dia_chi: "",
-  ghi_chu: "", in_khong_tien: false,
+  ghi_chu: "",
 });
 
 const dongMoi = (h: HangCuaDon, so: number): DongLap => ({ ...h, so: String(so) });
@@ -158,7 +157,6 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
       setTt({
         ngay_giao: p.ngay_giao, kho_id: p.kho_id, bien_so_xe: p.bien_so_xe ?? "", nguoi_nhan: p.nguoi_nhan ?? "",
         sdt_nguoi_nhan: p.sdt_nguoi_nhan ?? "", dia_chi: p.dia_chi ?? "", ghi_chu: p.ghi_chu ?? "",
-        in_khong_tien: p.in_khong_tien,
       });
       setCach(cachTuDaGhi(p.cach_giao));
       setDaLuu({ id: p.id, ban: p.ban_sua, ma: p.ma });
@@ -479,11 +477,6 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
           <ChonCachGiao value={cach} oInput="pgh-o" onChange={(v) => { setCach(v); setDoi(true); }} />
         </div>
       )}
-      <label className="pgh-khoi pgh-gat">
-        <span>In không có tiền</span>
-        <input type="checkbox" role="switch" checked={tt.in_khong_tien}
-          onChange={(e) => sua({ in_khong_tien: e.target.checked })} />
-      </label>
     </>
   );
   const hangGiao = (

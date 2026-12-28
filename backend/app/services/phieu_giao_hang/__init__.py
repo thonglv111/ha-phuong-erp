@@ -270,7 +270,6 @@ class PhieuGiaoHangService:
         phieu.dia_chi = (data.get("dia_chi") or "").strip() or next(iter(orders.values())).delivery_address or ""
         for cot in ("nguoi_nhan", "sdt_nguoi_nhan", "bien_so_xe", "ghi_chu"):
             setattr(phieu, cot, (data.get(cot) or "").strip() or None)
-        phieu.in_khong_tien = bool(data.get("in_khong_tien"))
         for tt, (oid, cum, so) in enumerate(dong):
             phieu.dong.append(PhieuGiaoHangDong(order_id=oid, order_line_id=cum.dong_dau.id,
                                                 so_luong=so, thu_tu=tt))
@@ -703,7 +702,7 @@ class PhieuGiaoHangService:
             dong.append(ra)
         ra = {k: getattr(p, k) for k in (
             "id", "ma", "customer_id", "kho_id", "ngay_giao", "dia_chi", "nguoi_nhan", "sdt_nguoi_nhan",
-            "bien_so_xe", "ghi_chu", "in_khong_tien", "trang_thai", "ly_do_huy", "nguoi_lap_id", "ban_sua")}
+            "bien_so_xe", "ghi_chu", "trang_thai", "ly_do_huy", "nguoi_lap_id", "ban_sua")}
         ra.update(khach_ten=self._ten_khach(p.customer_id), kho_ten=getattr(kho, "ten", None),
                   nguoi_lap_ten=getattr(lap, "name", None), dong=dong)
         if not tat(GIAO_HANG_HP):

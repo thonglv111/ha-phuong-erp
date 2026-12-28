@@ -21,7 +21,6 @@ export interface PhieuGiaoDongIn {
 export interface PhieuGiaoDuLieuIn {
   ma: string;
   bien_so_xe?: string | null;
-  in_khong_tien: boolean;
   so_phieu: string[];
   ngay: string;
   nguoi_lap: string | null;
@@ -144,7 +143,6 @@ export interface PhieuGiaoChiTiet extends PhieuGiaoHien {
   sdt_nguoi_nhan: string | null;
   bien_so_xe: string | null;
   ghi_chu: string | null;
-  in_khong_tien: boolean;
   trang_thai: string;
   ly_do_huy: string | null;
   nguoi_lap_ten: string | null;
@@ -240,7 +238,6 @@ export interface PhieuGiaoLapIn {
   sdt_nguoi_nhan: string;
   bien_so_xe: string;
   ghi_chu: string;
-  in_khong_tien: boolean;
   dong: { order_id: number; order_line_id: number; so_luong: number }[];
   phuong_thuc?: CachGiaoDoDang;
 }

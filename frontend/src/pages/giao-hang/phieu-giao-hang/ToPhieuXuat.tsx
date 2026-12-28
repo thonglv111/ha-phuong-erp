@@ -68,7 +68,7 @@ function Ky({ ten }: { ten: string }) {
 }
 
 export function ToPhieuXuat({
-  du, loi, onClose, coTien = true, mauDau = "co_gia", onIn,
+  du, loi, onClose, coTien = true, onIn,
 }: {
   /** Chưa tải xong thì null. */
   du: DuLieuToIn | null;
@@ -76,7 +76,6 @@ export function ToPhieuXuat({
   onClose: () => void;
   /** Người không có Xem tiền chỉ in được mẫu không giá. */
   coTien?: boolean;
-  mauDau?: Mau;
   onIn?: (mau: Mau) => void;
 }) {
   // Esc đóng tờ xem trước; chặn ở window (pha bắt) để ngăn nằm dưới không đóng theo.
@@ -89,8 +88,8 @@ export function ToPhieuXuat({
     window.addEventListener("keydown", bam, true);
     return () => window.removeEventListener("keydown", bam, true);
   }, [onClose]);
-  const [chon, setMau] = useState<Mau | null>(null);
-  const mau: Mau = coTien ? (chon ?? mauDau) : "khong_gia";
+  const [chon, setMau] = useState<Mau>("co_gia");
+  const mau: Mau = coTien ? chon : "khong_gia";
   const coGia = mau === "co_gia";
   // Điện thoại thu cả tờ A4 cho vừa bề ngang nên chữ rất nhỏ: cho phóng to để đọc (giấy in không đổi).
   const dienThoai = useLaDienThoai();

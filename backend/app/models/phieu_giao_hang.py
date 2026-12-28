@@ -51,6 +51,7 @@ class PhieuGiaoHang(Base):
     sdt_nguoi_nhan: Mapped[str | None] = mapped_column(String(30), nullable=True)
     bien_so_xe: Mapped[str | None] = mapped_column(String(30), nullable=True)
     ghi_chu: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    #: Không dùng nữa (28/12/2026, mẫu in chọn lúc in). Giữ cột vì migration dựng phiếu cũ còn ghi vào.
     in_khong_tien: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=sa_false(), default=False)
     trang_thai: Mapped[str] = mapped_column(
         String(16), index=True, nullable=False, server_default=PGH_NHAP, default=PGH_NHAP)
