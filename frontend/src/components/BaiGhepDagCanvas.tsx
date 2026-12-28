@@ -39,7 +39,7 @@ const CARD_H = 148;
 const GANG_W = 264;
 const HDR_W = 200;
 /** Bề rộng thẻ tổng kết cuối nhánh ("vừa đủ" / "dư +100 con"). */
-const RA_W = 160;
+const RA_W = 184;
 const HDR_H = 148;
 const GAP_X = 56;
 const ROW_H = 190;

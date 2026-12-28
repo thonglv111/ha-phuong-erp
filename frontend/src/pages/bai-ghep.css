@@ -232,6 +232,7 @@
   background: #f0fdf4;
 }
 .bgsd-pill-status {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 5px;
