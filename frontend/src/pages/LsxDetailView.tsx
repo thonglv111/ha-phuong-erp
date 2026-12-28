@@ -940,7 +940,7 @@ export function LsxDetailView({
           <div className="khsx-topbar__status">
             {d.trang_thai === "san_sang" ? (
               <span className="khsx-topbar__tag khsx-topbar__tag--ok">
-                <Icon name="check" size={14} /> Sẵn sàng lập kế hoạch
+                <Icon name="check" size={14} /> Sẵn sàng
               </span>
             ) : daQuaKeHoach ? null : d.thieu.length > 0 ? (
               <span className="khsx-topbar__tag khsx-topbar__tag--warn">
@@ -975,7 +975,7 @@ export function LsxDetailView({
               </Button>
             ) : (
               <Button variant="accent" disabled={d.thieu.length > 0} onClick={() => doiTrangThai("san_sang")}>
-                Sẵn sàng lập kế hoạch
+                Sẵn sàng
               </Button>
             )}
           </div>

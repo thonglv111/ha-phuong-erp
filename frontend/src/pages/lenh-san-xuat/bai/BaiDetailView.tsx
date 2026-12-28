@@ -419,7 +419,7 @@ export function BaiDetailView({
               {sanSang && <Button variant="ghost" loading={dangDoi} onClick={() => void doiTrangThai("nhap")}>Mở lại để sửa</Button>}
               {!sanSang && !thayDoi && (
                 <Button variant="accent" loading={dangDoi} disabled={coCon || dangTinh || dangRut != null} onClick={() => void doiTrangThai("san_sang")}>
-                  Sẵn sàng lập kế hoạch
+                  Sẵn sàng
                 </Button>
               )}
             </>
