@@ -116,7 +116,7 @@ mục bên tài liệu đó.
 
 Ảnh chụp từ phần mềm thật, dữ liệu là đơn DH003 của khách Café Katinat với ba lệnh LSX26-0007, 0008, 0009. Ảnh của
 phần đổi ngày 07/11 và 08/11/2026 (bảng công đoạn, ngăn bước, phát lệnh, Kế hoạch của bộ phận) chụp lệnh LSX26-0005 và
-LSX26-0011. Ảnh các chương Tạo lệnh, Rà lệnh, Ghép bài và Xếp lịch chụp lại ngày 23/12/2026 trên dữ liệu mẫu, ảnh Hộp thư và tab của vai chụp ngày 26/12/2026. Ô đỏ đánh số là chỗ cần bấm hoặc cần đọc, số khớp với lời giải thích bên cạnh.
+LSX26-0011. Ảnh các chương Tạo lệnh và Xếp lịch chụp lại ngày 23/12/2026 trên dữ liệu mẫu, ảnh chương Rà lệnh (LSX26-0021) và Ghép bài (GB26-0003) chụp lại ngày 28/12/2026, ảnh Hộp thư và tab của vai chụp ngày 26/12/2026. Ô đỏ đánh số là chỗ cần bấm hoặc cần đọc, số khớp với lời giải thích bên cạnh.
 
 \bigskip
 \tableofcontents
@@ -137,7 +137,7 @@ rồi bấm \oo{Sẵn sàng}. Lệnh sẵn sàng thì lo vật tư (giữ hàng 
 rồi bấm \oo{Đẩy xuống xưởng} ở màn Xếp lịch (lệnh phải giữ đủ vật tư trong kho mới đẩy được). Đẩy xong, mỗi bước nội bộ tới bộ phận
 nhận nó với trạng thái Chưa giao, kho nhận yêu cầu xuất vật tư, bước gia công thành một việc ở màn Thuê gia công. Bộ phận chọn máy và
 nhóm thợ rồi bấm Giao, lúc đó nhóm mới thấy việc ở màn Việc của tổ. Tổ ghi sản lượng. Tổ làm
-bước cuối bấm Gửi nhập kho, thủ kho nhận thành phẩm.
+bước cuối bấm Gửi kho, thủ kho nhận thành phẩm.
 
 Lệnh thuê gia công trọn gói đi đường tắt: không xếp lịch, không xuống tổ, hàng về thì nhập kho thành phẩm
 (chương \ref{gia-cong}).
@@ -332,108 +332,117 @@ Người không có ô Giao lệnh thì vào màn là thấy luôn danh sách n�
 Bấm dòng lệnh trên lưới để mở chi tiết. Việc ở chương này là làm cho lệnh đủ số để xưởng chạy được: đúng giấy,
 đúng chuỗi công đoạn, mỗi bước nội bộ có bộ phận nhận, bước cần khuôn có khuôn.
 
+Trang có bốn tab: \oo{Lệnh in}, \oo{Vật tư}, \oo{Tệp đính kèm}, \oo{Nhật ký}. Tab Lệnh in gom mọi việc làm hằng ngày,
+xếp từ trên xuống: Quy cách, Vật liệu đầu vào, Công đoạn (tờ in nằm bên phải), cuối trang là ghi chú và người phụ
+trách.
+
 \rong{khsx-20-tong-quan.png}
 
-\so{1} \oo{Còn thiếu N mục}: phần mềm tự đếm những gì lệnh còn thiếu. Bên dưới là từng mục kèm nút dẫn tới chỗ sửa.
-\so{2} Ở đây là bước Bế thành phẩm chưa chọn khuôn. Bấm tên bước, ngăn của bước đó mở ra. Chọn khuôn ngay trên bảng Các
-bước cũng được (mục \ref{chon-khuon}).
-\so{3} \oo{Sẵn sàng} mờ cho tới khi hết mục thiếu.
-\so{4} Dãy ô số đầu trang: SL đặt, Vào máy, Giấy nguyên, Con/tờ in, số công đoạn, số món vật tư, hạn giao.
-\so{5} \oo{Thuê gia công trọn gói}: giao cả lệnh cho một nhà gia công (mục \ref{tron-goi}).
-\so{6} \oo{Xoá lệnh}: chỉ có ở lệnh Nháp chưa giữ hàng, và chỉ hiện với người có quyền Xoá ở Sản xuất. Mặt hàng
-quay về chip Chưa có lệnh để tạo lại (mục \ref{tao-lenh}). Lệnh Sẵn sàng phải bấm Mở lại để sửa trước rồi mới xoá.
+Đầu trang chỉ có một hàng:
 
-Chip dưới mã lệnh dẫn về đơn, khách, PO, báo giá, phiếu tính giá. Mã phiếu tính giá chỉ bấm được khi bạn có quyền
-xem Tính giá. Có người khác vừa sửa lệnh thì nút \oo{Làm mới}
-báo \q{Có thay đổi mới}, bấm mới nạp lại. Sửa ở tab nào mà chưa lưu thì đầu trang hiện \oo{Hoàn tác} và
-\oo{Lưu thay đổi}.
+\begin{itemize}
+\item Mã lệnh, trạng thái, chip Gấp.
+\item \oo{Làm mới}. Có người khác vừa sửa lệnh thì nút ghi \q{Có thay đổi mới, làm mới}.
+\item Nút \oo{$\cdots$}: \oo{Thuê gia công trọn gói} (mục \ref{tron-goi}) và \oo{Xoá lệnh}. Việc đang bị chặn thì mục mờ, lý
+do ghi ngay dưới.
+\item \oo{Còn N ô chưa điền}: bấm là tới chỗ thiếu đầu tiên. Thiếu ở một bước thì ngăn của bước đó mở ra. Đủ rồi thì
+ghi \q{Đã điền đủ}. Chỗ thiếu không nằm ở ô nào thì ghi thành câu ngay dưới đầu trang.
+\item Một nút \oo{Lưu thay đổi} cho cả trang (tên lệnh, hàng gấp, ghi chú, công đoạn) và một nút \oo{Hoàn tác}. Lưu xong
+thì nút \oo{Sẵn sàng} mới hiện (mục \ref{san-sang}).
+\end{itemize}
 
-Những mục \q{Còn thiếu} hay gặp: chưa có bài tính giá, thiếu loại giấy hay khổ nguyên của giấy, chưa có công đoạn,
-thiếu ngày giao, có công đoạn chưa có bộ phận nhận, có công đoạn cần khuôn
-mà chưa chọn, chưa khai Con/tờ. Sách thì thêm Số trang, Trang mỗi tay, số mảnh xả.
+Còn chỗ sửa chưa lưu mà bạn rời trang, mở đơn, mở bài ghép hay bấm Làm mới thì phần mềm hỏi lại có bỏ thay đổi không.
+
+Xoá lệnh chỉ dùng được cho lệnh Nháp chưa giữ hàng, và chỉ hiện với người có quyền Xoá ở Sản xuất. Xoá xong mặt
+hàng quay về chip Chưa có lệnh để tạo lại (mục \ref{tao-lenh}). Lệnh Sẵn sàng phải bấm \oo{Mở lại để sửa} trước.
+
+Những chỗ thiếu hay gặp: chưa có bài tính giá, thiếu loại giấy hay khổ nguyên của giấy, chưa có công đoạn, thiếu ngày
+giao, có công đoạn chưa có bộ phận nhận, có công đoạn cần khuôn mà chưa chọn, chưa khai Con/tờ. Sách thì thêm Số
+trang, Trang mỗi tay, số mảnh xả.
 
 Mục \q{Có công đoạn chưa có bộ phận nhận} nghĩa là công đoạn đó chưa tick nhóm thợ nào ở danh mục, phần mềm không
-biết giao cho bộ phận nào. Nhờ người khai danh mục tick nhóm ở \kb{danh-muc-cong-doan}{Công đoạn} rồi mở lại lệnh: lưu xong công đoạn, bước của mọi lệnh chưa lập kế
-hoạch đang trống bộ phận tự nhận bộ phận làm công đoạn đó.
+biết giao cho bộ phận nào. Nhờ người khai danh mục tick nhóm ở \kb{danh-muc-cong-doan}{Công đoạn} rồi mở lại lệnh:
+lưu xong công đoạn, bước của mọi lệnh chưa lập kế hoạch đang trống bộ phận tự nhận bộ phận làm công đoạn đó.
 
-\Needspace*{14\baselineskip}
-\subsection{Thông tin chung}\label{thong-tin-chung}
+\Needspace*{6\baselineskip}
+\subsection{Ghi chú, hàng gấp, người phụ trách}\label{thong-tin-chung}
+
+Ở cuối tab Lệnh in.
 
 \rong{khsx-21-thong-tin.png}
 
-\so{1} Công tắc \oo{Hàng thường}, bật lên thành \q{Ưu tiên: Hàng GẤP}. Lệnh gấp đứng đầu tab Chờ đẩy.
-\so{2} Ghi chú kế hoạch: ghi chú điều phối, dặn dò xưởng.
-
-Phía dưới là khối Đơn hàng \& Nhân sự phụ trách: khách, hạn giao, người kinh doanh, người phụ trách lệnh. Lưu ý sản xuất
-của đơn hiện ở đầu tab Quy cách.
+Bên trái là ba thứ kế hoạch gõ được: \oo{Tên lệnh}, công tắc \oo{Hàng gấp} (lệnh gấp đứng đầu tab Chờ đẩy) và
+\oo{Ghi chú kế hoạch} để dặn dò xưởng. Bên phải để xem: đơn hàng, PO của khách, báo giá, phiếu tính giá, kinh doanh
+phụ trách, người điều phối, ngày bàn giao. Mã đơn bấm mở được, có nút \oo{Chép mã}. Mã phiếu tính giá chỉ bấm được khi
+bạn có quyền xem Tính giá. Đơn có lưu ý sản xuất thì câu lưu ý hiện ở đầu tab Lệnh in, trên Quy cách.
 
 \Needspace*{6\baselineskip}
 \subsection{Quy cách}\label{quy-cach}
 
-Tab Quy cách chỉ để xem: giấy, định lượng, khổ, cách in, số màu, số kẽm, con/tờ. Số kẽm lấy từ phiếu tính giá. Phiếu
-đã có người gõ số kẽm thì lệnh giữ đúng số đó, không tự tính lại. Lệnh chỉ tính lại số kẽm khi kế hoạch đổi mực in,
-quy cách in, số trang hoặc trang mỗi tay. Bước chế bản (như Ghi kẽm CTP) tự khai đơn vị ở ngăn sửa bước: chọn đơn
-vị thuộc nhóm Kẽm, như \oo{bản kẽm}, thì số vào và số ra tự điền bằng số kẽm của lệnh. Gõ số khác thì giữ số đã
-gõ, bấm \oo{tự tính (số kẽm)} cạnh ô để quay về. Kế hoạch đổi mực in làm số kẽm tính lại thì bước chưa gõ khác đi
-theo số mới. Hàng tờ rời nhiều trang, như sổ 100 trang, hiện \oo{Số tờ mỗi sản phẩm}
-thay cho \oo{Số tay mỗi cuốn} của sách, và không có dòng \oo{Trang mỗi tay}. Sản phẩm nhiều tờ mỗi cuốn không ghép
-bài được. Quy cách sai thì Kinh doanh sửa phiếu tính giá, kế hoạch xoá lệnh Nháp rồi tạo lại ở chip Chưa có lệnh.
+Quy cách là một bảng một dòng, chỉ để xem: sản phẩm (kèm tên khách, mã đơn), thành phẩm, giấy, khổ tờ in, màu và cách
+in, số lượng, hạn giao, con trên tờ. Lệnh nhiều loại giấy thì hiện đủ, có sóng thì thêm dòng Sóng. Chưa khai khổ tờ in
+thì ghi \q{In thẳng khổ nguyên}.
+
+Cột \oo{Tờ in} bên phải bảng công đoạn vẽ cách xếp con trên tờ và ghi số tờ vào máy in, giấy lấy kho, kẽm, lượt chạy
+máy. Số nào không có thì không hiện.
+
+Số kẽm lấy từ phiếu tính giá. Phiếu đã có người gõ số kẽm thì lệnh giữ đúng số đó, không tự tính lại. Lệnh chỉ tính
+lại số kẽm khi kế hoạch đổi mực in, quy cách in, số trang hoặc trang mỗi tay. Bước chế bản (như Ghi kẽm CTP) tự khai
+đơn vị ở ngăn sửa bước: chọn đơn vị thuộc nhóm Kẽm, như \oo{bản kẽm}, thì số vào và số ra tự điền bằng số kẽm của
+lệnh. Gõ số khác thì giữ số đã gõ, bấm \oo{tự tính (số kẽm)} cạnh ô để quay về. Kế hoạch đổi mực in làm số kẽm tính
+lại thì bước chưa gõ khác đi theo số mới. Hàng tờ rời nhiều trang, như sổ 100 trang, hiện \oo{Số tờ mỗi sản phẩm} thay
+cho \oo{Số tay mỗi cuốn} của sách. Sản phẩm nhiều tờ mỗi cuốn không ghép bài được. Quy cách sai thì Kinh doanh sửa
+phiếu tính giá, kế hoạch xoá lệnh Nháp rồi tạo lại ở chip Chưa có lệnh.
 
 \Needspace*{16\baselineskip}
-\subsection{Công đoạn}\label{cong-doan}
+\subsection{Vật liệu đầu vào và công đoạn}\label{cong-doan}
 
-Tab Công đoạn là chỗ kế hoạch sửa nhiều nhất. Trên cùng là khối \oo{Vật liệu đầu vào}, dưới là bảng \oo{Các
-bước}.
+Đây là chỗ kế hoạch sửa nhiều nhất. Trên là khối \oo{Vật liệu đầu vào}, dưới là bảng \oo{Công đoạn}.
 
 \rong{khsx-22-cong-doan.png}
 
-Khối Vật liệu đầu vào có một dòng Giấy in, thêm dòng Sóng nếu sản phẩm có sóng. Mỗi dòng ghi lấy khổ nào ở kho,
-cần chuẩn bị gì, vào bước nào với khổ nào, tồn so với cần.
+Khối Vật liệu đầu vào có một dòng Giấy in, thêm dòng Sóng nếu sản phẩm có sóng. Mỗi dòng ghi lấy khổ nào ở kho, cần
+chuẩn bị gì, vào bước nào, tồn so với cần.
 
-\so{1} \oo{Lấy ở kho}: phần mềm điền sẵn phương án điểm cao nhất. Bấm vào thấy tối đa 8 phương án, lấy từ các khổ
-đang có trong kho, luôn kèm một dòng tờ đúng khổ cần. Điểm tính trên 100: đủ tồn được 50, không cần bước chuẩn bị
-được 30 (mỗi bước phải thêm trừ 10), giấy thừa ít được tới 20. Chọn phương án khác thì phần mềm dựng lại bước cắt
-cuộn, tề giấy hay tề sóng cho khớp. Đang dùng phương án khác phương án điểm cao nhất thì có link \oo{Về phương án
-tốt nhất}.
+\begin{itemize}
+\item \oo{Lấy ở kho}: phần mềm điền sẵn phương án điểm cao nhất. Bấm vào thấy tối đa 8 phương án, lấy từ các khổ đang
+có trong kho, luôn kèm một dòng tờ đúng khổ cần. Điểm tính trên 100: đủ tồn được 50, không cần bước chuẩn bị được 30
+(mỗi bước phải thêm trừ 10), giấy thừa ít được tới 20. Chọn phương án khác thì phần mềm dựng lại bước cắt cuộn, tề
+giấy hay tề sóng cho khớp. Muốn quay lại thì bấm \oo{Về phương án tốt nhất}.
+\item Dòng Sóng có thêm ô \oo{trừ lề}: khổ sóng cần bằng khổ in trừ lề mỗi chiều, mặc định lấy ở công đoạn Tề sóng
+trong danh mục. Sóng lấy ở kho đúng khổ cần thì không có bước Tề sóng, sóng vào thẳng bước bồi.
+\item \oo{Tồn / cần}: thiếu thì chữ đỏ ghi thiếu bao nhiêu. Lệnh không mua giấy ở đây, phần thiếu do Kế hoạch vật tư
+lo (mục \ref{de-nghi-mua}). Kho chưa có khổ nào thì phần mềm lấy tờ đúng khổ cần, không thêm bước chuẩn bị.
+\end{itemize}
 
-Sản phẩm có sóng thì dòng Sóng có thêm ô \oo{trừ lề}: khổ sóng cần bằng khổ in trừ lề mỗi chiều, mặc định lấy ở công đoạn Tề sóng trong
-danh mục. Sóng lấy ở kho đúng khổ cần thì không có bước Tề sóng, sóng vào thẳng bước bồi.
+Khối khoá khi lệnh đã phát hành hay đã đóng, đang giữ hàng, đang gia công trọn gói, hoặc đang sửa công đoạn mà chưa
+lưu. Lệnh đang ghép bài thì khối không còn dòng Giấy in (giấy chọn ở trang bài, mục
+\ref{trang-bai}); dòng Sóng vẫn đổi được ở lệnh khi bước bồi làm riêng và bài còn Nháp. Lý do ghi ngay dưới khối. Bước chuẩn bị không bỏ hay đổi tay được ở bảng, muốn khác thì đổi khổ ở khối này.
 
-\so{2} \oo{Tồn / cần}: thiếu thì chữ đỏ ghi thiếu bao nhiêu. Lệnh không mua giấy ở đây, phần thiếu do Kế hoạch vật
-tư lo (mục \ref{de-nghi-mua}). Kho chưa có khổ nào thì phần mềm lấy tờ đúng khổ cần, không thêm bước chuẩn bị.
+Bảng Công đoạn có hai cách nhìn, \oo{Bảng} và \oo{Sơ đồ}; ảnh trên là Bảng. Mỗi dòng là một bước:
 
-Khối khoá khi lệnh đã phát hành hay đã đóng, đang giữ hàng, đang gia công trọn gói, hoặc đang
-sửa chuỗi mà chưa lưu. Lệnh đang ghép bài thì khối không còn dòng Giấy in (giấy chọn ở trang bài, mục
-\ref{trang-bai}); dòng Sóng vẫn đổi được ở lệnh khi bước bồi làm riêng và bài còn Nháp. Lý do ghi ngay dưới khối. Bước chuẩn bị không bỏ hay đổi tay được ở bảng, muốn khác thì đổi
-khổ ở khối này.
-
-Bảng Các bước có hai cách nhìn, \oo{Sơ đồ} và \oo{Bảng danh sách}; ảnh trên là Bảng danh sách. Mỗi dòng là một
-bước. Vạch màu đầu dòng và cột Nhánh cho biết bước thuộc nhánh Giấy (xanh), nhánh Sóng (tím) hay đã gộp sau bước
-bồi; lệnh không có sóng thì không có cột này. Dưới tên bước ghi số vật tư khai ở bước, bấm vào mở tab Vật tư của
-bước. Bước chuẩn bị có chip \q{Chuẩn bị}. Cột Số lượng ghi số vào và số ra trên một dòng, vào bằng ra thì chỉ ghi
-một số.
-
-\so{3} Bộ phận làm: bước nội bộ chỉ ghi tên bộ phận, bước gia công ghi chip \q{Gia công ngoài} kèm tình trạng việc
-ở màn Thuê gia công (chưa phát hành thì ghi \q{đặt ở màn Thuê gia công}). Bấm vào để đổi: đầu hộp là hai nút Nội bộ
-và Gia công, chọn Nội bộ thì bên dưới là ô chọn bộ phận, chọn Gia công thì không phải chọn gì thêm. Phần mềm tự
-chọn bộ phận theo danh mục Công đoạn: lấy các nhóm thợ được tick cho công đoạn, đi lên bộ phận chứa từng nhóm, chọn
-sẵn bộ phận có nhiều nhóm được tick nhất. Ô chọn có chỗ gõ tìm.
-
-\so{4} Làm sau: bước đầu mỗi nhánh ghi \q{Bắt đầu}, bước gộp từ nhiều bước ghi tên các bước đó, ví dụ \q{In và Tề
+\begin{itemize}
+\item Cột Công đoạn: tên bước, dưới là bộ phận làm và số vật tư. Bấm tên bước để mở ngăn của bước. Bước chuẩn bị có
+chip \q{Chuẩn bị}.
+\item Cột Nhánh, chỉ có khi lệnh có sóng: bước thuộc nhánh Giấy, nhánh Sóng hay đã gộp sau bước bồi.
+\item Cột Số lượng: số vào và số ra, vào bằng ra thì chỉ ghi một số.
+\item Cột Làm sau: bước đầu mỗi nhánh ghi \q{Bắt đầu}, bước gộp từ nhiều bước ghi tên các bước đó, ví dụ \q{In và Tề
 sóng}. Ô để trống là làm ngay sau bước ở dòng trên.
+\item Bước cần khuôn có nút \oo{Chọn khuôn} cạnh tên bước. Có khuôn rồi thì nút ghi mã khuôn (mục \ref{chon-khuon}).
+\item Cuối dòng có cây bút để ghi chú cho thợ và nút ba chấm: Chuyển lên, Chuyển xuống, Chèn công đoạn sau, Bỏ bước.
+\end{itemize}
 
-\so{5} Khuôn: bước cần khuôn có nút \oo{Chọn khuôn} cạnh tên bước. Có khuôn rồi thì nút ghi mã khuôn (mục \ref{chon-khuon}).
+Bấm vào tên bộ phận để đổi: đầu hộp là hai nút Nội bộ và Gia công. Chọn Nội bộ thì chọn bộ phận ở ô bên dưới (ô có
+chỗ gõ tìm), chọn Gia công thì không phải chọn gì thêm. Bước gia công ghi chip \q{Gia công ngoài} kèm tình trạng việc
+ở màn Thuê gia công. Phần mềm tự chọn sẵn bộ phận theo các nhóm thợ được tick cho công đoạn ở danh mục.
 
-Cuối dòng có cây bút mở ghi chú cho thợ (bước đã có ghi chú thì bút luôn hiện, chưa có thì rê chuột lên dòng mới
-thấy) và nút ba chấm có Chuyển lên, Chuyển xuống, Chèn công đoạn sau, Bỏ bước. Bấm tên bước để mở ngăn của bước.
+Lệnh không chọn máy, không chọn tổ và không tính giờ chạy. Máy, nhóm thợ và thứ tự làm do bộ phận chọn ở Kế hoạch bộ
+phận. Máy in đã chọn lúc tính giá vẫn đi theo lệnh.
 
-Lệnh không chọn máy, không chọn tổ và không tính giờ chạy nữa. Máy, nhóm thợ và thứ tự làm do bộ phận chọn ở Kế
-hoạch bộ phận. Máy in đã chọn lúc tính giá vẫn đi theo lệnh, sang tới bộ phận In thì việc đứng sẵn ở cột máy đó.
+Chuỗi khác bài tính giá, kể cả đổi một bước sang Gia công, thì phải ghi lý do ở ô hiện đầu bảng công đoạn. Lý do vào
+Nhật ký của lệnh, chưa ghi thì chưa lưu được. Sửa xong bấm \oo{Lưu thay đổi} ở đầu trang.
 
-Chuỗi khác bài tính giá, kể cả đổi một bước sang Gia công, thì phải ghi lý do ở ô hiện ngay dưới nút \oo{Lưu công đoạn}, lý do vào Nhật ký của lệnh. Chưa ghi lý do thì nút Lưu mờ. Sửa xong bấm \oo{Lưu công
-đoạn}. Dòng cuối bảng đếm số công đoạn và số bước gia công.
-
-Lệnh đang giữ hàng thì tab này khoá, muốn sửa phải nhả hàng ở Kế hoạch vật tư (mục \ref{giu-hang}).
+Lệnh đang giữ hàng thì công đoạn khoá, muốn sửa phải nhả hàng ở Kế hoạch vật tư (mục \ref{giu-hang}).
 
 \Needspace*{16\baselineskip}
 \subsection{Chọn khuôn và làm khuôn mới}\label{chon-khuon}
@@ -441,13 +450,13 @@ Lệnh đang giữ hàng thì tab này khoá, muốn sửa phải nhả hàng �
 \canh{0.47}{khsx-22b-chon-khuon.png}{%
 Bấm \oo{Chọn khuôn} trên dòng bước, hộp mở ngay cạnh nút, không phải mở ngăn của bước.
 
-\so{1} Khuôn có sẵn của đúng khách này, đúng loại khuôn của bước. Bấm một dòng là chọn, xong bấm \oo{Lưu công đoạn}.
+\so{1} Khuôn có sẵn của đúng khách này, đúng loại khuôn của bước. Bấm một dòng là chọn, xong bấm \oo{Lưu thay đổi}.
 
 \so{2} \oo{Khuôn mới}: gõ tên (điền sẵn tên sản phẩm), loại khi bước dùng nhiều loại, dài, rộng, rồi bấm \oo{Tạo khuôn}.
-Khuôn có mã, vào danh mục và gắn vào bước ngay, không cần Lưu công đoạn.}
+Khuôn có mã, vào danh mục và gắn vào bước ngay, không cần lưu.}
 
 Một bước gán được nhiều khuôn, nút ghi mã khuôn đầu và số khuôn còn lại, ví dụ \q{KB-0003 +1}. Bấm nút để thêm hay
-\oo{Bỏ} một khuôn. Đủ khuôn thì mục \q{Có công đoạn cần khuôn mà chưa chọn} ở đầu trang tự mất.
+\oo{Bỏ} một khuôn.
 
 Khuôn mới không tạo yêu cầu mua hàng. Xưởng tự làm hoặc đặt nhà làm khuôn, rồi báo kế toán số tiền kèm mã khuôn và mã
 lệnh. Kế toán lập phiếu chi, chọn mục chi làm khuôn. Làm xong thì nhập khuôn vào Kho khuôn.
@@ -459,16 +468,18 @@ lệnh. Kế toán lập phiếu chi, chọn mục chi làm khuôn. Làm xong th
 Bấm tên bước, ngăn của bước mở bên phải. Bước nội bộ có ba tab: Cấu hình \& Số lượng, Vật tư, Phụ thuộc. Bước gia
 công có Cấu hình \& Số lượng, Nhà gia công, Vật tư, Phụ thuộc. Mũi tên trên đầu chuyển sang bước trước hay bước sau.
 
-\so{1} Tab Cấu hình \& Số lượng. Ảnh là bước Bế thành phẩm của một lệnh.
+\so{1} Tab Cấu hình \& Số lượng. Ảnh là bước Khuôn hộp của một lệnh.
 
 \so{2} Loại bước: Nội bộ hoặc Gia công.
 
-\so{3} Bộ phận nhận, cùng luật với cột Bộ phận làm ở bảng. Ô chọn có chỗ gõ tìm, mỗi dòng ghi số nhóm làm được.
+\so{3} Bộ phận nhận, cùng luật với ở bảng. Ô chọn có chỗ gõ tìm, mỗi dòng ghi số nhóm làm được.
 
-\so{4} Khuôn của bước: dòng \textit{Sale báo giá} liệt kê khuôn sale định làm mới (loại, dài, rộng, không có tiền), danh sách khuôn đã gán cho bước (mỗi khuôn một dòng, nút \oo{Bỏ}), ô thêm khuôn có sẵn của khách và nút
-\oo{Khuôn mới}, làm giống như ở bảng (mục \ref{chon-khuon}). Một bước gán được nhiều khuôn. Sale định làm mới mà bước chưa có khuôn nào thì có một câu nhắc, không chặn. Chỉ hiện khuôn của đúng khách này.
+\so{4} Khuôn của bước: dòng \textit{Sale báo giá} liệt kê khuôn sale định làm mới (loại, dài, rộng, không có tiền),
+danh sách khuôn đã gán cho bước (mỗi khuôn một dòng, nút \oo{Bỏ}), ô thêm khuôn có sẵn của khách và nút
+\oo{Khuôn mới}, làm giống như ở bảng (mục \ref{chon-khuon}). Sale định làm mới mà bước chưa có khuôn nào thì có một câu
+nhắc, không chặn.
 
-\so{5} Sửa trong ngăn chưa lưu ngay. Bấm Xong để đóng ngăn rồi bấm Lưu công đoạn ở bảng chính.}
+\so{5} Sửa trong ngăn chưa lưu ngay. Bấm Xong để đóng ngăn rồi bấm Lưu thay đổi ở đầu trang.}
 
 Bộ phận nhận và khuôn lấy từ danh mục, xem \kb{danh-muc-cong-doan}{Công đoạn} và \kbn{danh-muc-khuon}{Khuôn \& phim}.
 Bộ phận cần chọn mà không có trong ô thì nhờ người khai danh mục tick thêm nhóm thợ của bộ phận đó cho công đoạn.
@@ -482,21 +493,30 @@ nội bộ sang gia công thì vật tư đã khai giữ nguyên và tick sẵn 
 \Needspace*{6\baselineskip}
 \subsection{Vật tư, Tệp đính kèm, Nhật ký}\label{tab-khac}
 
-Tab Vật tư gộp nhu cầu của cả lệnh theo nhóm: NVL chính, Phụ liệu, Dụng cụ, Khuôn, mỗi dòng ghi dùng ở bước nào.
-Tab Tệp đính kèm giữ file gửi kèm lệnh, bộ phận và tổ mở được các tệp này ở mục Kế hoạch của bộ phận và Việc của tổ. Tab
-Nhật ký ghi ai sửa gì, lúc nào, kèm lý do đổi chuỗi công đoạn.
+Tab Vật tư là một bảng cho cả lệnh: vật tư, mã, khổ, số lượng, dùng ở bước, chia ba nhóm Giấy, Vật tư khác, Khuôn.
+Món dùng ở nhiều bước thì ghi số của từng bước. Bước cần khuôn mà chưa chọn hiện dòng \q{Chưa chọn khuôn}, bấm để mở
+bước đó. Lượng ở tab này tính theo lần lưu gần nhất. Lệnh đang ghép bài thì tab này chỉ liệt kê vật tư của bước riêng;
+giấy và vật tư của bước làm chung xem ở trang bài.
+
+Tab Tệp đính kèm giữ file gửi kèm lệnh, bộ phận và tổ mở được các tệp này ở mục Kế hoạch của bộ phận và Việc của tổ.
+Tab Nhật ký ghi ai sửa gì, lúc nào, kèm lý do đổi chuỗi công đoạn.
 
 \Needspace*{14\baselineskip}
 \subsection{Nút Sẵn sàng}\label{san-sang}
 
-Hết mục thiếu thì nút Sẵn sàng sáng lên. Bấm là lệnh sang Sẵn sàng và vào tab Chờ đẩy của Xếp lịch.
+Hết chỗ thiếu thì nút \oo{Sẵn sàng} ở đầu trang sáng lên. Bấm là lệnh sang Sẵn sàng và vào tab Chờ đẩy của Xếp lịch.
 
 \rong{khsx-24-san-sang.png}
 
-\so{1} Chip trạng thái đổi sang Sẵn sàng.
-\so{2} Chip \q{Chưa giữ hàng}: lệnh chưa giữ hàng trong kho. Lệnh chưa giữ đủ vật tư trong kho thì không đẩy được ở Xếp lịch (mục \ref{du-vat-tu-day}).
-\so{3} \oo{Mở lại để sửa}: lệnh về Nháp. Lưu một thay đổi khi lệnh đang Sẵn sàng cũng đưa lệnh về Nháp. Lệnh về
-Nháp thì rời màn Xếp lịch, bấm Sẵn sàng lại thì lệnh quay về tab Chờ đẩy.
+Sau khi bấm:
+
+\begin{itemize}
+\item Trạng thái đổi sang Sẵn sàng.
+\item Lệnh chưa giữ hàng trong kho thì đầu tab \oo{Vật tư} ghi \q{Chưa giữ hàng}, bấm vào sang Kế hoạch vật tư. Chưa
+giữ đủ vật tư thì không đẩy được ở Xếp lịch (mục \ref{du-vat-tu-day}).
+\item \oo{Mở lại để sửa}: lệnh về Nháp. Lưu một thay đổi khi lệnh đang Sẵn sàng cũng đưa lệnh về Nháp. Lệnh về Nháp
+thì rời màn Xếp lịch, bấm Sẵn sàng lại thì lệnh quay về tab Chờ đẩy.
+\end{itemize}
 
 \Needspace*{6\baselineskip}
 \subsection{Hai băng nhắc danh mục đổi}\label{bang-nhac}
@@ -540,56 +560,86 @@ Những lệnh không ghép được, màn báo đúng mã lệnh và lý do:
 \Needspace*{14\baselineskip}
 \subsection{Trang của bài}\label{trang-bai}
 
-Bấm dòng GB trên lưới để mở bài. Trang này giống trang của một lệnh (chương \ref{ra-lenh}): cũng \oo{Còn thiếu N mục},
-dãy ô số, sáu tab, và một nút \oo{Lưu thay đổi} cho cả trang.
+Bấm dòng GB trên lưới để mở bài. Trang có bốn tab: \oo{Bài in}, \oo{Vật tư}, \oo{Tệp đính kèm}, \oo{Nhật ký}. Đầu trang
+giống trang của lệnh: \oo{Còn N ô chưa điền} (bấm là tới ô thiếu đầu tiên), một nút \oo{Lưu thay đổi} cho cả bài, rồi
+\oo{Sẵn sàng}.
+
+Tab Bài in là một màn, làm từ trên xuống: Quy cách từng lệnh, Vật liệu đầu vào, Công đoạn và Tờ in chung.
 
 \rong{khsx-26-bai-chung.png}
 
-\so{1} \oo{Còn thiếu N mục}: bấm từng mục để tới đúng ô phải điền. Mục của lệnh nào thì ghi rõ mã lệnh đó.
-\so{2} Bảng \oo{Các lệnh trong bài}. Gõ \oo{Con trên tờ} cho từng lệnh: một tờ in ra mấy con của lệnh đó. Ô này để trống
-lúc mới ghép, phần mềm không lấy số cũ của lệnh.
-\so{3} \oo{Dự kiến ra} và \oo{Dư}: lưu xong thì phần mềm tính mỗi lệnh ra bao nhiêu và thừa bao nhiêu so với số đặt. Số
-tờ của bài lấy theo lệnh cần nhiều tờ nhất.
-\so{4} \oo{Tách sau bước}: hàng tách về từng lệnh sau bước nào. Mặc định là In. Các lệnh cùng làm tiếp Cán màng hay Bế như
-nhau thì chọn bước đó, phần mềm gộp thêm các bước tới đúng bước đã chọn. Bước cuối của mỗi lệnh không bao giờ gộp, để
-thành phẩm nhập kho theo đúng đơn.
+\textbf{Quy cách từng lệnh.} Mỗi lệnh một dòng. Người bình bài gõ \oo{Con trên tờ}: một tờ in ra mấy con của lệnh đó,
+theo đúng cách xếp thật. Phần mềm không tự bình bài và không gợi ý số con.
+
+Dòng cuối \oo{Cả bài} chọn giấy và khổ tờ in chung. Các lệnh cùng giấy, cùng khổ thì phần mềm điền sẵn, khác nhau thì
+để trống cho người chọn. Ô của lệnh nào khác với cả bài thì được tô vàng.
 
 \rong{khsx-27-bai-quy-cach.png}
 
-Tab \oo{Quy cách} có \so{1} giấy và khổ tờ in của bài. Các lệnh cùng giấy, cùng khổ thì phần mềm điền sẵn, khác nhau thì
-để trống cho người chọn. \so{2} \oo{Bù hao}: để trống là lấy số máy tính, gõ số khác thì lấy số đó, gõ 0 là không bù.
-\so{3} Sơ đồ các con trên tờ, mỗi lệnh một màu, chỉ để hình dung. Bình bài thật do chế bản làm.
+\textbf{Số tờ của bài.} Phần mềm tính ngược từ số đặt: lấy số lượng của từng lệnh chia cho số con, ra số tờ lệnh đó cần
+chạy. Lệnh nào cần nhiều tờ nhất thì bài chạy theo số đó, cộng bù hao \textbf{một lần} cho cả bài, rồi đổi ra giấy lấy
+kho. Cột \oo{Cần chạy} ghi số tờ của từng lệnh, cột \oo{Dư} ghi số hàng làm thừa.
 
-Giữa bảng quy cách từng lệnh và phần Công đoạn là khối \oo{Vật liệu đầu vào} với dòng Giấy in của bài: lấy khổ nào ở
-kho, cần chuẩn bị gì, tồn so với cần. Cách chấm điểm và chọn khổ như ở lệnh (mục \ref{cong-doan}), tính theo giấy,
-khổ tờ in và số tờ của bài, kể cả bù hao. Chọn khổ khác thì bước cắt cuộn, tề giấy và số tờ trên trang đổi ngay, bấm
-\oo{Lưu thay đổi} mới ghi, \oo{Hoàn tác} thì bỏ. Khổ đã chọn tay được giữ khi đổi số con hay bù hao; đổi giấy hay
-khổ tờ in mà khổ đó không cắt được nữa thì phần mềm lấy lại phương án điểm cao nhất.
+Ví dụ bài có hai lệnh, bù hao 30 tờ:
+
+\begin{itemize}
+\item LSX 1 đặt 100 hộp, 1 con trên tờ: cần 100 tờ.
+\item LSX 2 đặt 200 hộp, 2 con trên tờ: cần 100 tờ.
+\item Bài chạy 100 tờ, cộng bù hao 30 thì vào máy 130 tờ. Không lệnh nào dư.
+\end{itemize}
+
+Nếu LSX 2 chỉ xếp được 1 con thì LSX 2 cần 200 tờ, bài phải chạy 200 tờ và LSX 1 dư 100 hộp. Vì vậy nên chia số con
+sao cho số tờ cần chạy của các lệnh gần bằng nhau.
+
+Bù hao lấy theo mức đã khai cho từng công đoạn ở danh mục, không nhập ở bài. Trên trang bài số bù hao chỉ để xem.
+Có hao thì liệt kê hao của từng công đoạn làm chung; chưa khai thì ghi \q{Các công đoạn làm chung chưa khai bù hao}. Bài đã phát hành giữ số bù hao cũ.
+
+\textbf{Vật liệu đầu vào.} Chọn khổ giấy lấy ở kho cho cả bài, chấm điểm như ở lệnh (mục \ref{cong-doan}), tính theo
+giấy, khổ tờ in và số tờ của bài, kể cả bù hao. Chọn khổ khác thì bước cắt cuộn, tề giấy và số tờ trên trang đổi ngay,
+bấm \oo{Lưu thay đổi} mới ghi, \oo{Hoàn tác} thì bỏ. Khổ đã chọn tay được giữ khi đổi số con. Đổi giấy hay khổ tờ in mà khổ đó không cắt
+được nữa thì phần mềm lấy lại phương án điểm cao nhất.
+
+\textbf{Công đoạn.} Một bảng cho cả bài, mỗi lệnh một cột, xem được dạng \oo{Bảng} hay \oo{Sơ đồ}.
 
 \rong{khsx-28-bai-cong-doan.png}
 
-Tab \oo{Công đoạn} chia hai phần. \so{1} \oo{Làm chung}: các bước cả bài làm một lần. Bấm tên bước để chọn bộ phận nhận,
-khuôn, vật tư, ghi chú cho thợ. Bước cần khuôn cũng có nút \oo{Chọn khuôn} ngay trên dòng; ở bước làm chung nút này chỉ chọn khuôn có sẵn. \so{2} Dưới đó là từng lệnh với các bước riêng của lệnh, sửa ngay tại đây như ở trang của
-lệnh. Phần mềm tự gộp những bước giống nhau, không có nút gộp hay tách từng bước.
+\begin{itemize}
+\item Ô tick \oo{Làm chung}: tick một bước là cả bài làm chung từ đầu tới bước đó, bỏ tick là hàng tách về từng lệnh từ
+bước đó. Phần mềm tick sẵn phần trước in và in. Các lệnh làm tiếp Cán màng hay Bế giống nhau thì tick thêm. Bước cuối
+của mỗi lệnh không gộp, để thành phẩm nhập kho theo đúng đơn.
+\item Bước làm chung trải ngang các cột. Bấm vào để chọn bộ phận nhận, khuôn, vật tư, ghi chú cho thợ. Nút
+\oo{Chọn khuôn} ở bước làm chung chỉ chọn khuôn có sẵn.
+\item Bước riêng nằm ở cột của từng lệnh, sửa ngay tại đây như ở trang của lệnh. Lệnh không làm bước đó thì ô ghi
+\q{Không làm}.
+\end{itemize}
 
-Đủ mục rồi thì bấm \oo{Lưu thay đổi}, bấm tiếp \oo{Sẵn sàng}: bài và mọi lệnh trong bài cùng sang Sẵn sàng.
-Bài đang giữ hàng hoặc đã phát hành thì chỉ xem được, dải trên đầu trang có nút mở thẳng Kế hoạch vật tư hoặc Xếp
-lịch để gỡ.
+\textbf{Tờ in chung.} Cạnh bảng công đoạn là hình xếp các con trên tờ, mỗi lệnh một màu, ghi rõ \q{Hình minh hoạ}. Dưới
+hình là số tờ đủ hàng cho mọi lệnh, bù hao, số tờ vào máy in, giấy lấy kho và số kẽm.
 
-\Needspace*{12\baselineskip}
-\needspace{18\baselineskip}
+Ngay dưới các số là chỗ \oo{File bình}: đính tệp bình bài thật của bài. Tệp là ảnh thì ảnh hiện thay cho hình minh hoạ.
+
+Cuối tab là ô \oo{Ghi chú kế hoạch} và người phụ trách.
+
+\textbf{Tab Vật tư} là một bảng cho cả bài: mỗi món một dòng, có tổng số lượng, rồi tới cột \oo{Làm chung} và một cột
+cho mỗi lệnh để biết món đó dùng ở đâu. Điền đủ số con rồi lưu thì mới có lượng cần.
+
+Đủ mục rồi thì bấm \oo{Lưu thay đổi}, bấm tiếp \oo{Sẵn sàng}: bài và mọi lệnh trong bài cùng sang Sẵn sàng. Bài đang
+giữ hàng hoặc đã phát hành thì chỉ xem được, dải trên đầu trang có nút mở thẳng Kế hoạch vật tư hoặc Xếp lịch để gỡ.
+
+\Needspace*{18\baselineskip}
 \subsection{Lệnh đang nằm trong bài}\label{lenh-trong-bai}
 
 \rong{khsx-29-lenh-trong-bai.png}
 
-Mở một lệnh đang nằm trong bài, tab Công đoạn báo \so{1} lệnh làm chung ở bài nào. \so{2} Bước đã làm chung ghi \q{Làm
-chung ở GB...}, bấm vào để sang bài, không sửa ở lệnh. Bước riêng của lệnh vẫn sửa bình thường. Giấy, khổ giấy lấy ở kho, khổ tờ in và số con
-sửa tại bài. Trang của lệnh lúc này không có nút Sẵn sàng, Mở lại để sửa hay Xoá lệnh, chỉ có nút \oo{Mở GB...} để sang bài.
+Mở một lệnh đang nằm trong bài, đầu trang có nút \oo{Mở GB...} để sang bài. Bước đã làm chung hiện mờ và ghi
+\q{Làm chung ở GB...}, số lượng theo bài, không sửa ở lệnh. Bước riêng của lệnh vẫn sửa bình thường. Giấy, khổ giấy lấy
+ở kho, khổ tờ in và số con sửa ở bài. Cột Tờ in ghi số của bài. Trang lệnh lúc này không có nút Sẵn sàng hay
+Mở lại để sửa; muốn xoá lệnh phải rút khỏi bài trước.
 
 \Needspace*{10\baselineskip}
 \subsection{Rút lệnh khỏi bài}\label{rut-lenh}
 
-Bấm \oo{Rút} ở dòng lệnh trên lưới hoặc trong bảng Các lệnh trong bài. Lệnh rút ra lấy lại phần trước in, in riêng, giấy
+Bấm \oo{Rút} ở dòng lệnh trên lưới hoặc ở bảng Quy cách từng lệnh trong trang bài. Lệnh rút ra lấy lại phần trước in, in riêng, giấy
 và số con của chính nó, về Nháp, vẫn do người phụ trách cũ giữ.
 
 Bài chỉ có hai lệnh thì rút một lệnh là tan bài, phần mềm hỏi lại trước: số con trên tờ, bước làm chung, vật tư và khuôn
@@ -605,9 +655,10 @@ báo phải gỡ ở đâu trước.
 \item Kế hoạch vật tư: giấy và vật tư của bước làm chung tính một lần theo bài, giữ hàng cũng theo bài.
 \item Xếp lịch: các lệnh trong bài đi chung một cụm, đủ vật tư cả bài mới đẩy được.
 \item Kế hoạch bộ phận và Việc của tổ: bước làm chung là một việc mang mã bài.
-\item Sản lượng: tổ ghi số một lần cho cả bài. Tới bước cuối làm chung, số đạt tự chia về từng lệnh theo số con trên tờ.
-Ví dụ một tờ có 8 con lệnh A và 12 con lệnh B, tổ bế ghi 1.000 con thì A nhận 400, B nhận 600. Sửa lần ghi đó về 500 con
-thì A còn 200, B còn 300.
+\item Sản lượng: tổ ghi số một lần cho cả bài. Tới bước cuối làm chung, phần mềm tự giao sang từng lệnh, tổ sau không
+phải bấm nhận. Bước sau làm trên tờ thì mỗi lệnh nhận nguyên số tờ. Bước sau làm trên con thì số tờ nhân với số con
+của lệnh đó. Ví dụ một tờ có 8 con lệnh A và 12 con lệnh B, tổ ghi 100 tờ: bước sau nhận tờ thì A và B đều nhận 100 tờ;
+bước sau nhận con thì A nhận 800 con, B nhận 1.200 con. Sửa lần ghi đó thì số của hai lệnh đổi theo.
 \item Hồ sơ lệnh: bước làm chung ghi số của \q{cả bài}.
 \end{itemize}
 
@@ -841,8 +892,8 @@ là \oo{Làm tay}. Mỗi máy có chip tình trạng (Xếp được, Đang ch�
 Lý do ghi vào nhật ký của lệnh.
 \so{3} Nhóm làm. Máy chỉ thuộc một nhóm thì điền sẵn, máy thuộc nhiều nhóm thì bấm chọn; chưa chọn thì cạnh nút
 Giao ghi \q{Chọn nhóm làm}.
-\so{4} \oo{Ghi chú kế hoạch}, không bắt buộc: điều muốn dặn nhóm, ví dụ chạy trước 10 giờ. Nhóm đọc ở tab Quy
-cách trong ngăn việc, kèm tên người ghi (lấy từ tài khoản đang đăng nhập) và lúc ghi. Xoá hết chữ rồi Giao là bỏ
+\so{4} \oo{Ghi chú kế hoạch}, không bắt buộc: điều muốn dặn nhóm, ví dụ chạy trước 10 giờ. Nhóm đọc ở khung \oo{Dặn dò}
+của ngăn việc, dòng \q{Kế hoạch dặn}, kèm tên người ghi (lấy từ tài khoản đang đăng nhập) và lúc ghi. Xoá hết chữ rồi Giao là bỏ
 ghi chú.
 \so{5} \oo{Giao}: nhóm thấy việc ngay, việc sang Đã giao.
 
@@ -914,7 +965,7 @@ Kanban không có giờ dự kiến hay số ước lượng nào.
 \Needspace*{12\baselineskip}
 \subsection{Ngăn của việc}\label{khbp-ngan}
 
-Bấm một dòng ở Bảng việc hoặc một thẻ ở Kanban để mở ngăn. Ngăn giống ngăn ở Việc của tổ nhưng chỉ xem.
+Bấm một dòng ở Bảng việc hoặc một thẻ ở Kanban để mở ngăn. Ngăn này chỉ để xem, chia tab khác ngăn của tổ.
 
 \rong[0.8\linewidth]{khsx-49-ngan-quy-cach.png}
 
@@ -938,7 +989,7 @@ và trả tiền đều làm ở màn \duong{Sản xuất > Thuê gia công}. M�
 \Needspace*{14\baselineskip}
 \subsection{Thuê ngoài một phần}\label{mot-phan}
 
-Ở tab Công đoạn, đổi Loại của bước sang Gia công trong ngăn bước (mục \ref{ngan-buoc}) rồi ghi lý do và lưu. Không
+Ở bảng Công đoạn của lệnh, đổi Loại của bước sang Gia công trong ngăn bước (mục \ref{ngan-buoc}) rồi ghi lý do và lưu. Không
 chọn nhà gia công ở đây. Phát hành xong, các bước gia công liền nhau thành một việc ở màn Thuê gia công, tình trạng
 Chưa đặt.
 
@@ -1028,8 +1079,8 @@ Tổ trước giao thêm đợt sau thì dòng lại có nút \oo{Mang đi}.
 \Needspace*{20\baselineskip}
 \subsection{Nhận về}\label{tgc-phieu-nhan}
 
-Hàng về thì bấm \oo{Nhận về}. Tổ của bước sau cũng nhận được ngay ở Việc của tổ, tab Giao và nhận, nút \oo{Nhận hàng gia
-công}. Người mang hàng đi cũng nhận được.
+Hàng về thì bấm \oo{Nhận về}. Tổ của bước sau cũng nhận được ngay ở Việc của tổ: mở việc, nút \oo{Nhận hàng gia
+công} nằm ở tab Làm việc. Người mang hàng đi cũng nhận được.
 
 \rong[0.6\linewidth]{khsx-56-nhan-ve.png}
 
@@ -1145,7 +1196,7 @@ lệnh từ lúc tạo, kể cả lúc bộ phận giao việc xuống nhóm, r�
 \Needspace*{10\baselineskip}
 \section{Khi lệnh xong}\label{lenh-xong}
 
-Không ai phải bấm đóng lệnh. Tổ làm bước cuối ghi sản lượng rồi bấm \oo{Gửi nhập kho} ở tab \oo{Giao và nhận} của việc,
+Không ai phải bấm đóng lệnh. Tổ làm bước cuối ghi sản lượng rồi bấm \oo{Gửi kho} (nút kèm số, ở ô \oo{Gửi về} trong ngăn việc),
 gửi làm nhiều đợt được. Thủ kho lập phiếu nhập từ yêu cầu đó. Mọi bước đã kết thúc, bước cuối gửi hết và kho nhận xong
 thì phần mềm coi lệnh là làm xong.
 
@@ -1173,7 +1224,7 @@ không có tab Hàng chờ tiếp nhận, chỉ thấy lệnh đã giao trong ph
 Ở trang của bài, bấm mã GB trong lệnh để mở (mục \ref{lenh-trong-bai}).
 
 \item[Nút Sẵn sàng mờ?]
-Đọc \oo{Còn thiếu N mục} ở đầu chi tiết lệnh, bấm từng mục để tới chỗ sửa
+Bấm \oo{Còn N ô chưa điền} ở đầu chi tiết lệnh để tới chỗ còn thiếu
 (mục \ref{ra-lenh}).
 
 \item[Không sửa được số lượng hay chuỗi công đoạn?]
@@ -1205,7 +1256,7 @@ cung cấp, rồi đề nghị lại.
 Bấm Mang đi ở màn Thuê gia công, xem số giấy rồi bấm Đã mang đi, kho xuất theo đề nghị đó (mục \ref{cap-giay}).
 
 \item[Các bước đã kết thúc mà Hồ sơ lệnh còn ghi Chờ gửi nhập kho?]
-Tổ làm bước cuối chưa bấm Gửi nhập kho, hoặc mới gửi một phần (chương \ref{lenh-xong}).
+Tổ làm bước cuối chưa bấm Gửi kho, hoặc mới gửi một phần (chương \ref{lenh-xong}).
 \end{description}
 
 \end{document}

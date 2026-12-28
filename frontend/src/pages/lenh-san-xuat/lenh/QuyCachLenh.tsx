@@ -2,9 +2,9 @@
 // của bài ghép. Muốn đổi thì sửa ở phiếu tính giá rồi tạo lại lệnh.
 import type { LsxDetail } from "../../../api/client";
 import { chuConHoa } from "../../../lib/chuCon";
-import { classHan, ngay, nhanCachIn, num } from "../../keHoachSxShared";
+import { classHan, ngay, num } from "../../keHoachSxShared";
 import { nhanDonVi } from "../../lsxBuoc";
-import { MucCham } from "../bai/QuyCachBang";
+import { MauIn } from "../bai/MauIn";
 
 const so = (v: unknown) => Number(v) || 0;
 const chu = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
@@ -38,7 +38,6 @@ export function QuyCachLenh({ d, soLuong, giays, songs, giaiThich, onMoDon }: {
   const khoRong = so(q.kho_in_rong);
   const a = chu(q.muc_a);
   const b = chu(q.muc_b);
-  const cachIn = q.quy_cach_in ? nhanCachIn(String(q.quy_cach_in)) : "";
   const con = d.bai_ghep?.so_con_tren_to ?? d.so_con;
   const ten = String(q.ten ?? "") || d.ten;
   const nhom = d.nhom || String(q.nhom_bao_gia ?? "");
@@ -95,15 +94,7 @@ export function QuyCachLenh({ d, soLuong, giays, songs, giaiThich, onMoDon }: {
                 : <span className="khsx-muted">In thẳng khổ nguyên</span>}
             </td>
             <td data-n="Màu và cách in">
-              <span>
-                {b.length ? (
-                  <span className="bi-muc2">
-                    <span><em>A</em><MucCham muc={a} /></span>
-                    <span><em>B</em><MucCham muc={b} /></span>
-                  </span>
-                ) : <MucCham muc={a} />}
-                {cachIn && <small>{cachIn}</small>}
-              </span>
+              <MauIn a={a} b={b} cachIn={q.quy_cach_in ? String(q.quy_cach_in) : null} />
             </td>
             <td className="p lenh-qc__sl" data-n="Số lượng đặt">
               <span>{num(soLuong)}<small>{nhanDonVi(d.don_vi_tinh)}</small></span>

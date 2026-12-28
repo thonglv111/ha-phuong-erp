@@ -21,6 +21,8 @@ const ctx = await browser.newContext(process.env.DT === "1"
   ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2.5, isMobile: true, hasTouch: true, locale: "vi-VN", colorScheme: "light" }
   : { viewport: { width: 1440, height: 950 }, deviceScaleFactor: 1.5, locale: "vi-VN", colorScheme: "light" });
 const page = await ctx.newPage();
+// API=http://localhost:8011: giao diện vẫn là BASE nhưng gọi máy chủ khác (bản sao DB khi kịch bản có ghi dữ liệu).
+if (process.env.API) await page.route("http://localhost:8000/**", (r) => r.continue({ url: r.request().url().replace("http://localhost:8000", process.env.API) }));
 await page.goto(BASE);
 await page.waitForLoadState("domcontentloaded");
 const mk = page.locator('input[type="password"]').first();
