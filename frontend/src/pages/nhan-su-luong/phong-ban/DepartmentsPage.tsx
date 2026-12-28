@@ -21,7 +21,7 @@ import { useCan, useReloadPermissions, useTat, useTenNhomNhanSu } from "../../..
 import { useTiLeThuViec } from "./useTiLeThuViec";
 import { VaiDangDuyet } from "../../../components/phan-quyen/VaiDangDuyet";
 import { KhoiPhanViec } from "../../../components/phan-viec/KhoiPhanViec";
-import { usePhanViec } from "../../../components/phan-viec/usePhanViec";
+import { AN_KHAI_PHAN_VIEC, usePhanViec } from "../../../components/phan-viec/usePhanViec";
 import { chanRoiTrang, useChanRoiTrang } from "../../../lib/chanRoiTrang";
 import { NhanBanVaiTroModal } from "./NhanBanVaiTroModal";
 import {
@@ -1302,7 +1302,8 @@ export function DepartmentsPage({
   // Việc vai đang mở nhận: cùng khối với tab Phân việc ở Quy trình duyệt, lưu chung nút Lưu của ngăn.
   const xemPhanViec = can("quy_trinh_duyet", "read");
   const suaPhanViec = can("quy_trinh_duyet", "update");
-  const phanViec = usePhanViec(token, xemPhanViec && editRoleOpen, false);
+  const hienPhanViec = xemPhanViec && !AN_KHAI_PHAN_VIEC;
+  const phanViec = usePhanViec(token, hienPhanViec && editRoleOpen, false);
   const chanRoiVai = useChanRoiTrang(editRoleOpen && phanViec.doi, () => window.history.back(), phanViec.boSua);
   const roiVai = (tiep: () => void) => {
     if (!chanRoiTrang(tiep)) tiep();
@@ -2694,7 +2695,7 @@ export function DepartmentsPage({
                           />
                         )}
 
-                        {xemPhanViec && (
+                        {hienPhanViec && (
                           <>
                             <p className="eyebrow depts__matrix-label">Việc vai này nhận</p>
                             <KhoiPhanViec pv={phanViec} vaiId={editRoleId} khoa={!suaPhanViec} />

@@ -1,4 +1,4 @@
-// Màn Quy trình duyệt (Quản lý hệ thống): bốn tab Luồng duyệt, Ủy quyền, Lượt chạy, Phân việc; bấm một loại chứng từ
+// Màn Quy trình duyệt (Quản lý hệ thống): tab Luồng duyệt và Ủy quyền; bấm một loại chứng từ
 // thì mở trang luồng riêng của nó. Tab, loại và lượt đang mở ghi lên URL để tải lại hay gửi link vẫn đúng chỗ.
 import { useEffect, useRef, useState } from "react";
 
@@ -25,6 +25,9 @@ const TABS: { id: TabChinh; ten: string }[] = [
   { id: "luot-chay", ten: "Lượt chạy" },
   { id: "phan-viec", ten: "Phân việc" },
 ];
+/** Chủ chốt 28/12/2026: ẩn hai tab này, mã giữ nguyên. Hiện lại thì bỏ tên khỏi đây (và `AN_KHAI_PHAN_VIEC`). */
+const TAB_AN: ReadonlySet<TabChinh> = new Set<TabChinh>(["luot-chay", "phan-viec"]);
+const TABS_HIEN = TABS.filter((t) => !TAB_AN.has(t.id));
 
 export function QuyTrinhDuyetPage({ onMo, loaiMo, navSeq }: {
   onMo?: (man: string, params?: NavParams) => void;
@@ -37,7 +40,7 @@ export function QuyTrinhDuyetPage({ onMo, loaiMo, navSeq }: {
   const [dau] = useState(() => docThamSoMan(MAN));
   const [tab, setTab] = useState<TabChinh>(() => {
     const t = dau?.get("tab");
-    return t === "uy-quyen" || t === "luot-chay" || t === "phan-viec" ? t : "luong";
+    return TABS_HIEN.find((x) => x.id === t)?.id ?? "luong";
   });
   const [loai, setLoai] = useState<string | null>(() => loaiMo ?? dau?.get("loai") ?? null);
   const [muc, setMuc] = useState<MucLuong>(() => {
@@ -83,7 +86,7 @@ export function QuyTrinhDuyetPage({ onMo, loaiMo, navSeq }: {
     <main className="qtd">
       <header className="qtd__dau">
         <h1 className="qtd__tieu-de">Quy trình duyệt</h1>
-        <DaiTab ds={TABS} chon={tab} onChon={doiTab} nhan="Mục của Quy trình duyệt" />
+        <DaiTab ds={TABS_HIEN} chon={tab} onChon={doiTab} nhan="Mục của Quy trình duyệt" />
       </header>
       {tab === "luong" && <BangLuong onMo={(t) => { setMuc("so-do"); setLoai(t); }} />}
       {tab === "uy-quyen" && <UyQuyen suaDuoc={suaDuoc} />}
