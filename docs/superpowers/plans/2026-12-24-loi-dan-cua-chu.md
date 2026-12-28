@@ -167,3 +167,7 @@ các sách dưới đây còn tả ba chỗ đó, chờ chủ gọi mới sửa:
 
 - Kế hoạch sản xuất (`docs/huong-dan-ke-hoach-sx`, có ở cả hai repo), mục `ghep-bai`: `trang-bai` còn tả dãy ô số, "Còn thiếu N mục", sáu tab, tab Quy cách, nhóm Làm chung tách riêng và ô "Tách sau bước" mặc định In; ảnh `khsx-26-bai-chung`, `khsx-27-bai-quy-cach`, `khsx-28-bai-cong-doan`, `khsx-29-lenh-trong-bai` phải chụp lại. Câu "Phần mềm không gợi ý ghép" vẫn đúng, nhưng số con nay có nút Điền số con gợi ý.
 - Bộ riêng của Hà Phương (`docs/huong-dan-ha-phuong`) không nhắc tab của bài ghép hay "Tách sau bước".
+
+28/12/2026 nút "Sẵn sàng lập kế hoạch" rút thành "Sẵn sàng", tab Vật tư của bài ghép gom về một bảng, và trang chi tiết lệnh sẽ làm lại theo kiểu trang bài ghép (`docs/superpowers/specs/2026-12-28-trang-lenh-theo-kieu-bai-ghep-design.md`). Sách chưa sửa, chờ chủ gọi:
+
+- Kế hoạch sản xuất: mọi chỗ ghi "Sẵn sàng lập kế hoạch" (mục `san-sang` và năm chỗ khác), hai kịch bản chụp ở `kich-ban/c03-ra-lenh.mjs`, tab Vật tư của bài ghép, và toàn bộ phần tả trang chi tiết lệnh khi trang mới xong.
