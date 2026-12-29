@@ -78,7 +78,9 @@ export type ActionKey =
   | "can_confirm_output"
   | "can_warehouse"
   // Chỉ dòng tổ có cờ KCS (mg 0382, 08/10/2026).
-  | "can_close_short";
+  | "can_close_short"
+  // Chỉ dòng Tính giá (mg 0554, 29/12/2026).
+  | "can_view_cost_total";
 
 //: Dòng có ô Xem cố định bật, không tắt được (kể cả "Tắt hết" của dòng / nhóm). Máy chủ ép bật lúc
 //: lưu — `rbac_repo.O_LUON_BAT`, mg 0410 / 0412 (Nội quy riêng một luật cũ).
@@ -159,15 +161,18 @@ const FINE_ACTIONS: Record<string, FineAction[]> = {
       hint: "Cho phép sửa: hạn mức công nợ; số ngày nợ tối đa; mức chiết khấu / biên lợi nhuận (trên giá vốn) của khách. Lưu ý: không bật thì chỉ xem.",
     },
   ],
-  // Tính giá: ô DUY NHẤT gác "ruột giá" — bảng Chi tiết dòng giá vốn + thẻ sản phẩm (chỗ khai
-  // giấy/khổ/số con/công đoạn). Thiếu ô này vẫn mở được phiếu, vẫn thấy giá vốn tổng + đơn giá
-  // bình quân (đủ đi chào khách), chỉ không thấy VÌ SAO ra con số đó. Dùng lại cột `can_view_cost`
-  // của Kho — cùng nghĩa "xem giá vốn", không đẻ cột mới.
+  // Tính giá (29/12/2026): tiền tách hẳn khỏi quyền khai phiếu. Thao tác = mở thẻ sản phẩm, khai, lưu;
+  // hai ô dưới quyết định thấy tiền tới đâu. Bật ô chi tiết là bật ô tổng (`applyPermissionDependency`).
   tinh_gia_thanh: [
+    {
+      key: "can_view_cost_total",
+      label: "Xem tổng giá vốn",
+      hint: "Thấy giá vốn và đơn giá của từng sản phẩm, tổng giá vốn của phiếu, và có nút Báo giá. Không bật thì vẫn khai và lưu phiếu được nếu có Thao tác, chỉ không thấy số tiền.",
+    },
     {
       key: "can_view_cost",
       label: "Xem chi tiết giá vốn",
-      hint: "Cho phép xem chi tiết từng dòng giá vốn và mở thẻ sản phẩm. Không bật thì chỉ thấy giá vốn tổng. Có quyền Thao tác thì ô này tự bật.",
+      hint: "Thấy từng dòng giá vốn: giấy, vật tư, công đoạn hết bao nhiêu tiền, và khối số tờ máy tự tính. Bật ô này thì ô Xem tổng giá vốn bật theo.",
     },
   ],
   // Báo giá: thao tác vòng đời THƯỜNG (gửi khách · ghi nhận Khách đồng ý/từ chối · hủy · tạo bản mới
@@ -1274,6 +1279,7 @@ export function defaultMatrix(modules: ModuleDef[]): PermissionRow[] {
     can_confirm_output: false,
     can_warehouse: false,
     can_close_short: false,
+    can_view_cost_total: false,
   }));
 }
 
@@ -1386,18 +1392,6 @@ const doiPhamViToanCty = (khoa: string, cot: string) =>
 
 const CANH_BAO_PHAM_VI =
   "Ô này áp cho cả công ty nên cần phạm vi “Tất cả”.";
-
-//: Ô chi tiết BẮT BUỘC bật khi module có quyền CHỈNH SỬA — bật kèm, khoá không cho tắt.
-//: `tinh_gia_thanh:can_view_cost`: lập hay sửa phiếu tính giá CHÍNH LÀ mở thẻ sản phẩm ra khai
-//: giấy/khổ/công đoạn, nên "được sửa mà không được xem chi tiết" là trạng thái không tồn tại. Máy
-//: chủ cũng đòi cả hai (`routers/phieu_tinh_gia.py` → `RuotGia`), nên để tắt được ô này chỉ tạo ra
-//: vai bấm Lưu phiếu là ăn 403.
-const FINE_THEO_WRITE: Record<string, ActionKey> = {
-  tinh_gia_thanh: "can_view_cost",
-};
-
-const CANH_BAO_FINE_THEO_WRITE =
-  "Có quyền Thao tác ở Tính giá thì ô này luôn bật. Tắt Thao tác thì mới tắt được ô này.";
 
 const CANH_BAO_O_CHET =
   "Ô này chưa dùng vào việc gì.";
@@ -1724,10 +1718,6 @@ export function PermissionMatrix({
                   const goiYMotPhan = ttGhi === "mot_phan"
                     ? `Đang có: ${tenCot(true)}. Thiếu: ${tenCot(false)}. Bấm để bật đủ, bấm lần nữa để tắt hết.`
                     : undefined;
-                  // Khoá ô chi tiết bắt buộc bám "CÓ ĐƯỜNG GHI NÀO KHÔNG", KHÔNG bám `canWrite`.
-                  // `canWrite` đòi đủ cả thêm+sửa+xóa nên vai thêm+sửa (không xóa) vẫn lọt: quản
-                  // trị tắt được ô, rồi người đó bấm Lưu phiếu là ăn 403 từ máy chủ.
-                  const coDuongGhi = row.can_create || row.can_update;
                   const xemSong = oSong(row.module_key, "read");
                   // Cột "Thao tác" bật nhiều cột một lúc — coi là còn sống nếu CÓ ÍT NHẤT MỘT
                   // trong số đó được máy chủ gác. Đòi tất cả thì gần như màn nào cũng bị khoá oan.
@@ -1847,10 +1837,6 @@ export function PermissionMatrix({
                             actionKeys.forEach((k) =>
                               onToggle(row.module_key, k, e.target.checked),
                             );
-                            // Bật Chỉnh sửa ⇒ bật kèm ô chi tiết bắt buộc (xem FINE_THEO_WRITE).
-                            // Tắt thì KHÔNG tắt theo: vai chỉ-đọc vẫn được phép giữ ô đó.
-                            const kem = FINE_THEO_WRITE[row.module_key];
-                            if (kem && e.target.checked) onToggle(row.module_key, kem, true);
                           }}
                         />
                         )}
@@ -1910,8 +1896,6 @@ export function PermissionMatrix({
                             const dongO = dongCua(a);
                             const song = oSong(khoaO, a.key.replace("can_", ""));
                             const canhPhamVi = doiPhamViToanCty(khoaO, a.key) && dongO.scope !== "all";
-                            // Ô bắt buộc theo Chỉnh sửa chỉ xét cho ô của CHÍNH dòng này.
-                            const theoGhi = !a.mod && FINE_THEO_WRITE[row.module_key] === a.key && coDuongGhi;
                             const theoNhapTay =
                               laDongKho(row.module_key) && a.key === "can_view_cost" && !!row.can_adjust;
                             return (
@@ -1920,12 +1904,10 @@ export function PermissionMatrix({
                                 type="checkbox"
                                 className="switch"
                                 checked={fineOn(a) && song}
-                                disabled={readOnly || !song || canhPhamVi || theoGhi || theoNhapTay}
+                                disabled={readOnly || !song || canhPhamVi || theoNhapTay}
                                 title={
-                                  theoGhi
-                                    ? CANH_BAO_FINE_THEO_WRITE
-                                    : theoNhapTay
-                                      ? CANH_BAO_GIA_THEO_NHAP_TAY
+                                  theoNhapTay
+                                    ? CANH_BAO_GIA_THEO_NHAP_TAY
                                     : canhPhamVi
                                       ? CANH_BAO_PHAM_VI
                                       : song

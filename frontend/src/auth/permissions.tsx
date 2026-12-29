@@ -66,7 +66,8 @@ export type PermAction =
   | "plan"                     // giao_hang — tab Yêu cầu chờ lên kế hoạch + phân công
   | "view_drivers"             // giao_hang — tab Nhân viên giao hàng
   | "handover"                 // thue_gia_cong — Nhận hàng gia công về
-  | "close_short";             // kcs — Đóng lệnh thiếu + mở lại nhóm đã đóng
+  | "close_short"              // kcs — Đóng lệnh thiếu + mở lại nhóm đã đóng
+  | "view_cost_total";         // tinh_gia_thanh — Xem tổng giá vốn
 
 export type Capabilities = Map<string, ModuleCapability>;
 

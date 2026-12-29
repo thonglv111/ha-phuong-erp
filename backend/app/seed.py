@@ -321,6 +321,8 @@ def _full(scope: str, *, can_approve_exception: bool = False) -> dict:
         can_record_output=True,
         # kcs (mg 0383): đóng nhóm thành phẩm khi còn việc chưa xong + mở lại.
         can_close_short=True,
+        # tinh_gia_thanh (mg 0554): Xem tổng giá vốn.
+        can_view_cost_total=True,
     )
 
 
@@ -775,10 +777,9 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "theo_doi_san_xuat": _read(SCOPE_OWN),
             # Tính giá: NV Sales tự lập phiếu tính giá của mình; phạm vi "Của tôi" (chỉ thấy phiếu mình lập),
             # TP KD/GĐ scope phòng/tất cả thấy hết (lọc theo `created_by`).
-            # `can_view_cost` = ô chi tiết "Xem chi tiết giá vốn" (24/09/2026): BẮT BUỘC đi kèm
-            # quyền lập/sửa — lập phiếu chính là mở thẻ sản phẩm ra khai giấy/khổ/công đoạn.
-            # Vai chỉ ĐỌC Tính giá thì quản trị tự quyết bật hay không.
-            "tinh_gia_thanh": {**_rcu(SCOPE_OWN), "can_view_cost": True},
+            # Hai ô giá vốn (tổng, chi tiết) tách khỏi quyền lập/sửa từ 29/12/2026: quản trị tự tắt ở vai nào
+            # chỉ khai phiếu mà không được thấy tiền.
+            "tinh_gia_thanh": {**_rcu(SCOPE_OWN), "can_view_cost": True, "can_view_cost_total": True},
             # Giao hàng (PRD §14): NV Sales tạo yêu cầu giao cho đơn CỦA MÌNH + theo dõi chuyến,
             # phạm vi "Của tôi". Không lên kế hoạch, không phân công tài xế, không huỷ chuyến.
             "giao_hang": {**_read(SCOPE_OWN), "can_create": True},
@@ -798,7 +799,7 @@ ROLES: list[tuple[str, str, dict[str, dict]]] = [
             "dashboard": _read(SCOPE_OWN),
             "quy_trinh_kinh_doanh": _read(SCOPE_ALL),
             "khach_hang": _read(SCOPE_ALL),
-            "tinh_gia_thanh": {**_rcu(SCOPE_ALL), "can_view_cost": True},
+            "tinh_gia_thanh": {**_rcu(SCOPE_ALL), "can_view_cost": True, "can_view_cost_total": True},
             "bao_gia": _full(SCOPE_ALL),
             "don_hang_ban": _rcu(SCOPE_ALL),
             # Luật chung: vai đọc được đơn bán thì xem được lệnh và tiến độ của đơn, cùng phạm vi.
