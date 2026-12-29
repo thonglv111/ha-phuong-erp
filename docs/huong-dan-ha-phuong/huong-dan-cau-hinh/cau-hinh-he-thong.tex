@@ -252,7 +252,8 @@ một phần (nút nằm giữa) và bật đủ. Bật một phần là vai m�
 gì, ví dụ \q{Đang có: Thêm. Thiếu: Sửa}. Ở kiểu này bấm một lần là bật đủ, bấm lần nữa là tắt hết.
 \item[\so{4}] \oo{Phạm vi}: thấy dữ liệu của ai, giải thích ở mục \ref{phan-quyen-pham-vi}.
 \item[\so{5}] Chip \oo{N/M chi tiết}: bấm để mở quyền chi tiết. Màn không có quyền chi tiết thì không có chip.
-\item[\so{6}] Quyền chi tiết. Ở Tính giá là \oo{Xem chi tiết giá vốn}: tắt thì chỉ thấy giá vốn tổng.
+\item[\so{6}] Quyền chi tiết. Ở Tính giá là hai ô \oo{Xem tổng giá vốn} và \oo{Xem chi tiết giá vốn}, giải thích ở mục
+\ref{kinh-doanh-quyen}.
 \end{enumerate}
 
 \rong[0.86\linewidth]{21c-ba-kieu-cong-tac.png}
@@ -1191,8 +1192,21 @@ tài chính} cho sửa hạn mức công nợ và rào giá của khách (mục 
 
 \rong[0.7\linewidth]{71-quyen-tinh-gia.png}
 
-\oo{Tính giá}: \oo{Xem chi tiết giá vốn} cho thấy từng dòng giá vốn và thẻ sản phẩm (giấy, khổ, công đoạn). Không
-bật thì chỉ thấy giá vốn tổng. Có \oo{Thao tác} thì ô này tự bật. Sale thường chỉ để \oo{Xem}.
+\oo{Tính giá}: \oo{Thao tác} cho lập phiếu, mở thẻ sản phẩm, khai giấy, khổ, công đoạn rồi lưu. Quyền này không kèm số
+tiền nào. Thấy tiền tới đâu do hai ô ở khối \so{2}:
+\begin{itemize}
+\item \oo{Xem tổng giá vốn}: cột \oo{Giá vốn}, \oo{Đơn giá}, khối \oo{Tổng giá vốn} và nút \oo{Báo giá →} trên phiếu,
+cột \oo{Tổng giá vốn} ở danh sách.
+\item \oo{Xem chi tiết giá vốn}: thêm bảng \oo{Chi tiết dòng giá vốn}, số tờ máy tự tính và giá vốn từng khoản trong thẻ
+sản phẩm. Bật ô này thì ô tổng tự bật; tắt ô tổng thì ô này tắt theo.
+\end{itemize}
+
+Muốn một người khai phiếu mà không thấy tiền: bật \oo{Xem}, \oo{Thao tác}, tắt cả hai ô giá vốn. Người đó vẫn khai đủ, vẫn
+thấy sơ đồ bình bài và lượng vật tư, nút \oo{Tính giá} đổi thành \oo{Lưu}. Phần mềm vẫn tính giá, người có quyền mở phiếu
+ra là thấy. Tiền người khai tự gõ (phí giao hàng, chi phí khác, khuôn làm mới) thì vẫn hiện với họ. Vai này cũng phải tắt
+\oo{Báo giá in ấn}, vì trên báo giá có giá vốn, và tắt \oo{Xem giá} của danh mục Giấy.
+
+Sale thường chỉ để \oo{Xem} và \oo{Xem tổng giá vốn}.
 
 \rong[0.7\linewidth]{72-quyen-bao-gia.png}
 
