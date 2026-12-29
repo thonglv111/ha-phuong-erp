@@ -431,7 +431,7 @@ class TimesheetRow(BaseModel):
     days: dict[str, TimesheetDay]  # keyed by day-of-month ("1".."31")
     total_days: int
     total_leave: int = 0             # số ngày nghỉ đã duyệt trong tháng
-    paid_leave_days: int = 0         # trong đó: nghỉ CÓ lương (Lương trả theo lương vị trí)
+    paid_leave_days: float = 0       # trong đó: nghỉ CÓ lương (Lương trả theo lương vị trí)
     total_hours: float
     total_cong: float | None = None  # tổng công (theo ca + nghỉ có lương)
     # Công thiếu nhưng CÓ ĐƠN nghỉ theo giờ đã duyệt — KHÔNG cộng vào total_cong (tiền công vẫn
