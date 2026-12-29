@@ -510,6 +510,8 @@ class LsxService:
         # Tổ của máy nạp sẵn cho cả trang (`lsx_tong_quan._den_danh_muc`) — `_soi_danh_muc` đọc
         # thay cho một câu `may_to` mỗi bước. None = tự hỏi theo bước (mở một lệnh).
         self._to_cua_may_nap: dict[int, list[int]] | None = None
+        # Bước làm chung trong bài ghép, cũng nạp sẵn cho cả trang. `None` = tự hỏi theo lệnh.
+        self._lam_chung_nap: set[str] | None = None
         self._vt_theo_id_nguon: dict | None = None
         self._cd_giu: list = []                 # công đoạn đã nạp sẵn (xem `_nap_cd`)
         self._cd_nap_ids: set[int] = set()
@@ -4000,6 +4002,12 @@ class LsxService:
                     f"bấm Nhả hàng ở dòng {lsx.ma} rồi làm lại.")
         return None
 
+    def buoc_lam_chung(self, lenhs: list[Lsx]) -> set[str]:
+        """`step_key` của các bước đã làm chung trong bài ghép, đọc MỘT câu cho mọi lệnh đưa vào."""
+        keys = [c.step_key for l in lenhs for c in l.cong_doans if c.step_key]
+        return set(self.db.scalars(select(BaiGhepCongDoanMap.lsx_step_key).where(
+            BaiGhepCongDoanMap.lsx_step_key.in_(keys)))) if keys else set()
+
     def _soi_danh_muc(self, lsx: Lsx) -> list[dict]:
         """Từng bước lệch danh mục ra sao — kèm rổ `ap` là thứ sẽ ghi nếu người dùng bấm cập nhật.
 
@@ -4015,8 +4023,7 @@ class LsxService:
         quy_cach = quy_cach_bien(lsx)
         ra: list[dict] = []
         # Bước đã làm chung trong bài ghép: vật tư và máy là của bài, đừng soi số riêng của lệnh.
-        lam_chung = set(self.db.scalars(select(BaiGhepCongDoanMap.lsx_step_key).where(
-            BaiGhepCongDoanMap.lsx_step_key.in_([c.step_key for c in lsx.cong_doans if c.step_key]))))
+        lam_chung = self._lam_chung_nap if self._lam_chung_nap is not None else self.buoc_lam_chung([lsx])
         for cd in sorted(lsx.cong_doans, key=lambda c: c.thu_tu):
             if not cd.cong_doan_id or cd.step_key in lam_chung:
                 continue
