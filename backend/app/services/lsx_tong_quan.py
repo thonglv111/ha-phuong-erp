@@ -195,6 +195,7 @@ def _den_danh_muc(db: Session, ids: list[int]) -> dict[int, dict]:
     from .may_to import to_cua_may
     svc._to_cua_may_nap = to_cua_may(
         db, {cd.may_id for lsx in rows for cd in lsx.cong_doans if cd.may_id})
+    svc._lam_chung_nap = svc.buoc_lam_chung(rows)
     for lsx in rows:
         try:
             buocs = svc._soi_danh_muc(lsx)
