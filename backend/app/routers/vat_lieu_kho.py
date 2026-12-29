@@ -88,9 +88,19 @@ def thay_gia_giay(db: Session, user: User) -> bool:
 
 
 def _che_gia_giay(svc: MotDanhMucVatLieu, user: User, rows: list) -> None:
-    if not thay_gia_giay(svc.audit.db, user):
-        for r in rows:
-            r.don_gia = None
+    db = svc.audit.db
+    if thay_gia_giay(db, user):
+        return
+    # Công thức giá thường gõ thẳng đơn giá ("so_kem * 62200"). Người mở được màn danh mục thì vẫn thấy vì
+    # họ sửa công thức ở đó; người chỉ mượn danh mục để chọn (Tính giá, Kho, Sản xuất) thì không.
+    authz = AuthorizationService(RoleRepository(db))
+    mo_danh_muc = authz.can(user, MODULE_BY_KIND[svc.kind], "read")
+    for r in rows:
+        r.don_gia = None
+        if hasattr(r, "gia_thi_truong"):
+            r.gia_thi_truong = None
+        if not mo_danh_muc:
+            r.cong_thuc_gia = None
 
 
 def _giu_gia_giay(svc: MotDanhMucVatLieu, user: User, item_id: int | None, data: dict) -> None:
@@ -100,10 +110,10 @@ def _giu_gia_giay(svc: MotDanhMucVatLieu, user: User, item_id: int | None, data:
         if "don_gia" in data and data["don_gia"] is None:
             data["don_gia"] = 0
         return
-    if item_id is None:
-        data["don_gia"] = 0
-    else:
-        data["don_gia"] = float(svc.get(item_id).don_gia or 0)
+    cu = svc.get(item_id) if item_id is not None else None
+    data["don_gia"] = float(cu.don_gia or 0) if cu is not None else 0
+    if "gia_thi_truong" in data:
+        data["gia_thi_truong"] = getattr(cu, "gia_thi_truong", None)
 
 
 def _mot(kind: str):

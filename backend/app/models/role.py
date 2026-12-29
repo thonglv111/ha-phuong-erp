@@ -316,3 +316,8 @@ class RolePermission(Base):
     can_close_short: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    # tinh_gia_thanh (mg 0554, 29/12/2026): XEM TỔNG GIÁ VỐN — cột Giá vốn, Đơn giá, thẻ tổng của phiếu.
+    # `can_view_cost` của dòng này là XEM CHI TIẾT giá vốn, bật thì ô tổng bật theo.
+    can_view_cost_total: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )

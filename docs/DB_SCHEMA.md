@@ -212,6 +212,7 @@ gets on that module.
 | `can_confirm_output` | `Boolean` → `BOOLEAN` | — | no | `false` | Dòng quyền theo tổ (mg 0302) — **Xác nhận sản lượng**: chia sản lượng (tính, chốt, mở lại, bù trừ, loại trừ chấm công) · bàn giao/nhận · hỗ trợ chéo. |
 | `can_warehouse` | `Boolean` → `BOOLEAN` | — | no | `false` | Dòng quyền theo tổ (mg 0302) — **Kho**: đề nghị vật tư · xác nhận nhận vật tư · yêu cầu nhập kho · huỷ phần chưa nhận. |
 | `can_close_short` | `Boolean` → `BOOLEAN` | — | no | `false` | **Đóng lệnh thiếu** (mg 0382) — ô chi tiết của dòng `kcs` (mg 0383, 09/10/2026): đóng nhóm thành phẩm khi còn cảnh báo (chưa kiểm · chưa gửi kho · thiếu số · việc dở) và mở lại nhóm đã đóng. Dòng khác không dùng. |
+| `can_view_cost_total` | `Boolean` → `BOOLEAN` | — | no | `false` | **Xem tổng giá vốn** (mg 0554, 29/12/2026) — ô chi tiết của dòng `tinh_gia_thanh`: cột Giá vốn, Đơn giá và thẻ tổng của phiếu tính giá. `can_view_cost` của dòng này là xem chi tiết từng dòng, bật thì ô này bật theo. Dòng khác không dùng. |
 
 **Keys & indexes**
 

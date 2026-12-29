@@ -78,6 +78,7 @@ ACTION_RUN_ORDER = "run_order"            # Thực hiện lệnh
 ACTION_CONFIRM_OUTPUT = "confirm_output"  # Xác nhận sản lượng
 ACTION_WAREHOUSE = "warehouse"            # Kho
 ACTION_CLOSE_SHORT = "close_short"        # kcs: Đóng lệnh thiếu (+ mở lại nhóm đã đóng)
+ACTION_VIEW_COST_TOTAL = "view_cost_total"  # tinh_gia_thanh: Xem tổng giá vốn
 # Ghi chú (24/12/2026): don_hang_ban — `update` chỉ thao tác đơn NHÁP (sửa, chốt, hủy); đơn đã chốt đi
 # ACTION_APPROVE_EXCEPTION (lưu ý sản xuất, hủy đơn) và ACTION_REQUEST (Xuất hàng).
 
@@ -137,6 +138,7 @@ _ACTION_ATTR = {
     ACTION_CONFIRM_OUTPUT: "can_confirm_output",
     ACTION_WAREHOUSE: "can_warehouse",
     ACTION_CLOSE_SHORT: "can_close_short",
+    ACTION_VIEW_COST_TOTAL: "can_view_cost_total",
 }
 
 _O_LUONG = frozenset({"can_view_salary", "can_edit_salary"})
@@ -306,6 +308,7 @@ class AuthorizationService:
                 "can_confirm_output": p.can_confirm_output,
                 "can_warehouse": p.can_warehouse,
                 "can_close_short": p.can_close_short,
+                "can_view_cost_total": p.can_view_cost_total,
             }
             for p in self._permissions_for(user.role_id)
         ]

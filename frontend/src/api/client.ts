@@ -3948,6 +3948,8 @@ export interface ModuleCapability {
   can_warehouse?: boolean;
   /** Chỉ dòng tổ có cờ KCS (mg 0382) — Đóng lệnh thiếu. */
   can_close_short?: boolean;
+  /** Chỉ dòng Tính giá (mg 0554) — Xem tổng giá vốn. */
+  can_view_cost_total?: boolean;
   /** cham_cong (mg 0194) — MỘT Ô = MỘT TAB. Xem `PermissionMatrix` để biết ô nào mở tab nào. */
   can_view_timesheet?: boolean;
   can_approve_late_early?: boolean;
@@ -4043,6 +4045,8 @@ export interface PermissionRow {
   can_warehouse?: boolean;
   /** Chỉ dòng tổ có cờ KCS (mg 0382) — Đóng lệnh thiếu. */
   can_close_short?: boolean;
+  /** Chỉ dòng Tính giá (mg 0554) — Xem tổng giá vốn. */
+  can_view_cost_total?: boolean;
   /** cham_cong (mg 0194) — MỘT Ô = MỘT TAB. Xem `PermissionMatrix` để biết ô nào mở tab nào. */
   can_view_timesheet?: boolean;
   can_approve_late_early?: boolean;
@@ -4701,8 +4705,11 @@ export interface PhieuTinhGiaListItem {
   /** Σ SL CÁC SẢN PHẨM bên trong phiếu (BE tính lại) — không phải ô SL mặc định ở đầu phiếu.
    *  Đây là số mà `gia_von_don` đang chia, nên SL × giá vốn/đơn = tổng giá vốn. */
   so_luong: number;
-  gia_von_don: number;
-  tong_gia_von: number;
+  /** null = vai không có ô "Xem tổng giá vốn". */
+  gia_von_don: number | null;
+  tong_gia_von: number | null;
+  /** Phiếu đã ra giá chưa; nhãn trạng thái đọc cờ này vì số tiền có thể bị che. */
+  da_tinh?: boolean;
   ktv: string | null;
   so_thanh_phan: number;
   /** Tên các sản phẩm BÊN TRONG phiếu, đúng thứ tự khai. Cột "Sản phẩm" rơi về đây khi ô tên ở
@@ -4721,7 +4728,7 @@ export interface PhieuTinhGiaListOut {
   items: PhieuTinhGiaListItem[];
   total: number;
   /** Σ tổng giá vốn của mọi dòng khớp bộ lọc — dòng "Cộng" cuối bảng. */
-  tong_gia_von?: number;
+  tong_gia_von?: number | null;
 }
 /** Đếm cho thanh tab — độc lập trang/tìm kiếm hiện tại. */
 export interface PhieuTinhGiaStatsOut {
@@ -4881,8 +4888,10 @@ export interface PhieuTinhGiaOut {
   ten_san_pham: string;
   kho_thanh_pham: string | null;
   so_luong: number;
-  tong_gia_von: number;
-  gia_von_don: number;
+  /** null = vai không có ô "Xem tổng giá vốn". Vai có Thao tác mà thiếu "Xem chi tiết giá vốn" vẫn nhận
+   *  `result`, nhưng chỉ còn số tờ, số con, định mức vật tư — không số tiền nào. */
+  tong_gia_von: number | null;
+  gia_von_don: number | null;
   result: TinhGiaPreviewOut | null;
   warnings: string[] | null;
   /** CHỈ có ở bản RÚT GỌN (vai thiếu `tinh_gia_thanh:view_cost`): tên + tổng tiền từng rổ, không

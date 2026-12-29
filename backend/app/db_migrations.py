@@ -22498,3 +22498,24 @@ def _migrate_chu_bat(db: Session) -> None:
 
 
 MIGRATIONS.append(("0553_chu_bat", _migrate_chu_bat))
+
+
+def _migrate_o_xem_tong_gia_von(db: Session) -> None:
+    """0554 (29/12/2026) — `role_permissions.can_view_cost_total`: ô "Xem tổng giá vốn" của Tính giá.
+
+    Trước đây ai có ô Xem đều thấy tổng giá vốn, nên mọi vai đang xem được Tính giá được bật sẵn: không ai mất
+    gì, quản trị tự tắt ở vai cần ẩn. Chỉ rót lúc vừa thêm cột, chạy lại không bật đè ô đã tắt."""
+    insp = inspect(db.get_bind())
+    if "role_permissions" not in set(insp.get_table_names()):
+        return
+    if "can_view_cost_total" in _existing_columns(insp, "role_permissions"):
+        return
+    db.execute(text(
+        "ALTER TABLE role_permissions ADD COLUMN can_view_cost_total BOOLEAN NOT NULL DEFAULT false"))
+    db.execute(text(
+        "UPDATE role_permissions SET can_view_cost_total = true "
+        "WHERE module_key = 'tinh_gia_thanh' AND can_read = true"))
+    db.commit()
+
+
+MIGRATIONS.append(("0554_o_xem_tong_gia_von", _migrate_o_xem_tong_gia_von))

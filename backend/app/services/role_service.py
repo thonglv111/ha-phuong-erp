@@ -171,6 +171,7 @@ READ_IMPLYING_KEYS = (
     "can_confirm_output",
     "can_warehouse",
     "can_close_short",
+    "can_view_cost_total",
 )
 
 
@@ -459,6 +460,7 @@ class RoleService:
                     "can_confirm_output": bool(p.can_confirm_output) if p else False,
                     "can_warehouse": bool(p.can_warehouse) if p else False,
                     "can_close_short": bool(p.can_close_short) if p else False,
+                    "can_view_cost_total": bool(p.can_view_cost_total) if p else False,
                 }
             )
         return rows
@@ -506,12 +508,10 @@ class RoleService:
             # Giao diện đã tự tick (`applyPermissionDependency`), đây là chốt cho đường gọi API thẳng.
             if normalized.get("can_edit_salary"):
                 normalized["can_view_salary"] = True
-            # Tính giá: có quyền ghi thì "Xem chi tiết giá vốn" bật kèm — lưu phiếu đòi cả hai
-            # (`routers/phieu_tinh_gia.py` → `RuotGia`). Giao diện khoá ô này (`FINE_THEO_WRITE`).
-            if normalized["module_key"] == "tinh_gia_thanh" and any(
-                normalized.get(k) for k in ("can_create", "can_update", "can_delete")
-            ):
-                normalized["can_view_cost"] = True
+            # Tính giá: xem được từng dòng giá vốn thì cộng ra được tổng, nên ô tổng bật kèm. Quyền Thao tác
+            # KHÔNG kéo theo ô tiền nào (29/12/2026): khai và lưu phiếu được mà không thấy giá vốn.
+            if normalized["module_key"] == "tinh_gia_thanh" and normalized.get("can_view_cost"):
+                normalized["can_view_cost_total"] = True
             if _la_scopeless(normalized["module_key"]):
                 normalized["scope"] = "all"
             can_approve = normalized.get("can_approve", False)
@@ -574,6 +574,7 @@ class RoleService:
                 can_confirm_output=normalized.get("can_confirm_output", False),
                 can_warehouse=normalized.get("can_warehouse", False),
                 can_close_short=normalized.get("can_close_short", False),
+                can_view_cost_total=normalized.get("can_view_cost_total", False),
                 commit=False,
                 co_san=co_san,
             )

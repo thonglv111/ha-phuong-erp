@@ -103,7 +103,7 @@ export default async ({ page, chup, khoanh, xoaKhoanh, mo }) => {
       { loc: congTac("Tính giá", 1), so: 3 },
       { loc: r.locator(".rdx-perm__scope"), so: 4 },
       { loc: r.locator(".rdx-perm__finechip"), so: 5 },
-      { loc: chiTiet(page, "Tính giá").locator(".rdx-perm__fine-item").first(), so: 6 },
+      { loc: chiTiet(page, "Tính giá"), so: 6 },
     ]);
     await cat("21-dong-quyen", r, chiTiet(page, "Tính giá"), 56);
   }

@@ -449,6 +449,7 @@ class PermissionRow(BaseModel):
     can_confirm_output: bool = False   # Xác nhận sản lượng
     can_warehouse: bool = False        # Kho
     can_close_short: bool = False      # Đóng lệnh thiếu — chỉ dòng tổ KCS
+    can_view_cost_total: bool = False  # Tính giá — Xem tổng giá vốn
 
 
 class PermissionMatrixIn(BaseModel):
