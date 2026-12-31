@@ -63,6 +63,8 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, 
   const [dangXuat, setDangXuat] = useState(false);
   const [mo, setMo] = useState<number | null>(null);
   // Ngăn lập phiếu: `id` null là phiếu mới, có số là sửa phiếu Nháp hoặc Bị trả lại.
+  /** Phiếu vừa xác nhận nhưng kho chưa xuất được: câu báo ở ngăn phiếu. */
+  const [loiKho, setLoiKho] = useState<{ id: number; cau: string } | null>(null);
   const [lap, setLap] = useState<{ id: number | null; donId?: number } | null>(null);
   useEffect(() => {
     if (moPhieu != null) setMo(moPhieu);
@@ -230,8 +232,8 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, 
       )}
 
       {mo != null && (
-        <NganPhieu key={mo} id={mo} eventTick={eventTick} navigate={navigate} len={len} xuong={xuong}
-          onDong={() => setMo(null)} onDoi={load}
+        <NganPhieu key={mo} id={mo} loiXuatKho={loiKho?.id === mo ? loiKho.cau : null} eventTick={eventTick} navigate={navigate} len={len} xuong={xuong}
+          onDong={() => setMo(null)} onDoi={() => { setLoiKho(null); load(); }}
           onSua={(id) => {
             setMo(null);
             setLap({ id });
@@ -244,7 +246,8 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, 
           traViec={viec.viecId && token
             ? <NutTraViec token={token} viec={viec} onXong={() => { viec.bo(); setLap(null); }} /> : undefined}
           onDong={() => { viec.bo(); setLap(null); }}
-          onXong={(id) => {
+          onXong={(id, loiXuatKho) => {
+            setLoiKho(loiXuatKho ? { id, cau: loiXuatKho } : null);
             if (viec.viecId) {
               nhacHopThu();
               viec.bo();

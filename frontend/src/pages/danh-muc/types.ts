@@ -89,7 +89,7 @@ export interface FieldDef {
   jsonKey?: string;             // field lưu LỒNG trong cột JSON này (vd "fields_theo_loai")
   /** Thuộc phân hệ tắt được theo bản cài (`useTat`, docs/prd-tat-phan-he-theo-ban-cai.md) — tắt
    *  thì ẩn hẳn. Viết chữ thay vì import `PhanHe`: file này chỉ được import `type ReactNode`. */
-  phanHe?: "luong" | "khoan" | "hoa_hong" | "giao_hang" | "sua_chua" | "thuong_mai";
+  phanHe?: "luong" | "khoan" | "hoa_hong" | "giao_hang" | "sua_chua" | "thuong_mai" | "kho_gon";
 }
 
 export interface ColumnDef {
@@ -105,7 +105,7 @@ export interface ColumnDef {
   render?: (r: Row, extra?: unknown) => ReactNode;
   /** Thuộc phân hệ tắt được theo bản cài (`useTat`, docs/prd-tat-phan-he-theo-ban-cai.md) — tắt
    *  thì ẩn hẳn. Viết chữ thay vì import `PhanHe`: file này chỉ được import `type ReactNode`. */
-  phanHe?: "luong" | "khoan" | "hoa_hong" | "giao_hang" | "thuong_mai";
+  phanHe?: "luong" | "khoan" | "hoa_hong" | "giao_hang" | "thuong_mai" | "kho_gon";
 }
 
 /** Một điều kiện của THANH LỌC chung (`pages/thanh-loc/ThanhLoc`, 06/10/2026) — chọn MỘT giá trị.

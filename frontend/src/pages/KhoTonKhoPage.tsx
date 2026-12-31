@@ -13,6 +13,7 @@ import {
   api,
   type DuBaoTonRow,
   type HangLoai,
+  type KhoDen,
   type NhomTon,
   type TinhTrangTon,
   type TonNhomMuc,
@@ -45,7 +46,7 @@ import {
   todayISO,
 } from "./khoShared";
 import { InboxRequestDrawer, VoucherDrawer } from "./KhoYeuCauPage";
-import { useLamDuocOKho } from "./KhoQuanLyPanel";
+import { useKhoDen, useLamDuocOKho } from "./KhoQuanLyPanel";
 import { khoaTonKho } from "../auth/quyenKho";
 import {
   LOC_PK_TRONG,
@@ -382,6 +383,8 @@ export function KhoTonKhoPage({
   // In Hà Phương: kho đã khai người quản lý thì chỉ họ (và quản trị) lập phiếu ở kho này.
   const lamDuoc = useLamDuocOKho(khoId);
   const canCreate = can("kho", "create") && lamDuoc;
+  const khoDen = useKhoDen(khoId, lamDuoc, khoOptions);
+  const chuyenDuoc = !AN_DIEU_CHUYEN && can("kho", "create") && khoDen.length > 0;
   // ĐÃ GỘP quyền: ghi sổ + hủy dùng CHUNG quyền lập phiếu (create) — không còn 'post' riêng.
   const canPost = canCreate;
   const canSetThreshold = can(khoaTonKho(khoId), "set_threshold");
@@ -716,7 +719,7 @@ export function KhoTonKhoPage({
 
   // Chọn nhiều dòng để lập yêu cầu mua (ô Yêu cầu mua hàng), in tem / điều chuyển (ô Kho) hoặc
   // sửa tồn / xoá (ô chi tiết nhập tay của kho này).
-  const selectable = canCreate || coTheMua || canNhapTay;
+  const selectable = canCreate || chuyenDuoc || coTheMua || canNhapTay;
   const cotTonDs = COT_TON.filter(
     (c) => (c.key !== "chon" || selectable) && (c.key !== "hsd" || coHsd) && (c.key !== "giatri" || canViewCost));
   const cotTon = luoiTon.rongHien(luoiTon.xep(cotTonDs).filter((c) => !luoiTon.an.has(c.key)));
@@ -831,7 +834,7 @@ export function KhoTonKhoPage({
             <span>Đã chọn {chon.size} mặt hàng</span>
             <button type="button" className="lds-btn" onClick={() => setChon(new Map())}>Bỏ chọn</button>
             <div className="lds-loc__phai">
-              {!AN_DIEU_CHUYEN && canCreate && khoOptions.filter((w) => w.id !== khoId).length > 0 && (
+              {chuyenDuoc && (
                 <button type="button" className="lds-btn" onClick={() => setDcBulkOpen(true)}>
                   <ArrowLeftRight size={14} aria-hidden="true" />Điều chuyển
                 </button>
@@ -1145,7 +1148,7 @@ export function KhoTonKhoPage({
           onXemDonMua={can("thu_mua", "read") ? (ma) => navigate("mua-hang", { focusRequestCode: ma }) : undefined}
           refreshTick={matTick}
           // Kho ĐÍCH khi điều chuyển = mọi kho khác kho hiện tại.
-          khoDich={lamDuoc ? khoOptions.filter((w) => w.id !== khoId) : []}
+          khoDich={khoDen}
           onOpenVoucher={setOpenVoucher}
           // Điều chuyển xong TRỪ TỒN NGUỒN NGAY → nạp lại tồn + phiếu để bảng phản ánh tức thì.
           onDieuChuyenDone={() => {
@@ -1236,7 +1239,7 @@ export function KhoTonKhoPage({
           token={token}
           khoNguonId={khoId}
           khoNguonTen={ten}
-          khoDich={lamDuoc ? khoOptions.filter((w) => w.id !== khoId) : []}
+          khoDich={khoDen}
           items={chonDs().map((g) => dcItemTu(g, g.total))}
           onDone={() => {
             setDcBulkOpen(false);
@@ -1632,7 +1635,7 @@ function MaterialHistoryDrawer({
   duRow: DuBaoTonRow | undefined;
   duBaoLoi: string | null;
   /** Kho ĐÍCH khả dĩ khi điều chuyển (đã loại kho hiện tại). Rỗng → ẩn nút "Chuyển kho". */
-  khoDich: { id: number; ma: string; ten: string }[];
+  khoDich: KhoDen[];
   /** Cha bump khi phiếu đổi (điều chỉnh/ghi sổ) → ngăn nạp lại tồn + lịch sử ngay, khỏi reload. */
   refreshTick?: number;
   onOpenVoucher: (voucherId: number) => void;
@@ -2000,12 +2003,14 @@ interface DcItem {
   kho: string;
   dvt: string;
   tonKhaDung: number;
+  laThanhPham: boolean;
 }
 
 function dcItemTu(g: MaterialGroup, tonKhaDung: number): DcItem {
   return {
     hang_loai: g.hang_loai, hang_id: g.hang_id, goc: g.goc, khoRong: g.khoRong, khoDai: g.khoDai,
     ten: g.name ?? g.code ?? "vật tư", kho: g.hang_loai === "giay" || (coKho(g.hang_loai) && g.khoRong) ? nhanKho(g.khoRong, g.khoDai) : "", dvt: g.dvt ?? "", tonKhaDung,
+    laThanhPham: !!g.muc?.la_thanh_pham,
   };
 }
 
@@ -2013,7 +2018,7 @@ function DieuChuyenDialog({
   token,
   khoNguonId,
   khoNguonTen,
-  khoDich,
+  khoDich: moiKhoDich,
   items,
   onDone,
   onCancel,
@@ -2021,13 +2026,18 @@ function DieuChuyenDialog({
   token: string;
   khoNguonId: number;
   khoNguonTen: string;
-  khoDich: { id: number; ma: string; ten: string }[];
+  khoDich: KhoDen[];
   items: DcItem[];
   onDone: () => void;
   onCancel: () => void;
 }) {
   const keyOf = (it: DcItem) =>
     khoaTon({ hang_loai: it.hang_loai, hang_id: it.hang_id, don_vi_goc: it.goc, kho_rong: it.khoRong, kho_dai: it.khoDai });
+  // Có thành phẩm trong danh sách thì chỉ còn các kho thành phẩm, toàn vật tư thì bỏ các kho đó khỏi lựa chọn
+  // (máy chủ chỉ đánh dấu khi có nhiều kho).
+  const coThanhPham = items.some((it) => it.laThanhPham);
+  const hopLoai = moiKhoDich.filter((k) => k.kho_thanh_pham == null || k.kho_thanh_pham === coThanhPham);
+  const khoDich = coThanhPham || hopLoai.length > 0 ? hopLoai : moiKhoDich;
   const [khoDenId, setKhoDenId] = useState<number | null>(khoDich.length === 1 ? khoDich[0].id : null);
   // Số chuyển từng dòng — mặc định TRỐNG (trống = không chuyển dòng đó).
   const [qty, setQty] = useState<Record<string, number | null>>({});
@@ -2104,6 +2114,7 @@ function DieuChuyenDialog({
           </button>
         </div>
         <div className="kdc__thanh">
+          {khoDich.length === 0 && <span className="lds-do">Thành phẩm chỉ chuyển sang kho thành phẩm khác.</span>}
           <button
             type="button"
             className="lds-lk"

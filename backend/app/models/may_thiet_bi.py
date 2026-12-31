@@ -101,6 +101,10 @@ class MayThietBi(Base):
     # liên quan đến kíp người"*. Bước TỔ nay khai SỐ GIỜ KẾ HOẠCH gõ tay
     # (`lsx_cong_doan.so_gio_ke_hoach`), không suy ra từ quân số nữa.
 
+    # Làm xong nhập kho (31/12/2026, chỉ In Hà Phương, mg 0555): bước CUỐI chạy máy này thì thành phẩm vào kho nào
+    # → `kho_hang.id`. Trống = Kho thành phẩm `KHO-TP`. Chỉ đọc khi bật `kho_gon`.
+    kho_nhap_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
     # ---- Khổ · vùng in · chừa lề (★ = engine bình bài đọc) ----
     kho_max_dai: Mapped[int | None] = mapped_column(Integer, nullable=True)   # ★ bình bài
     kho_max_rong: Mapped[int | None] = mapped_column(Integer, nullable=True)  # ★

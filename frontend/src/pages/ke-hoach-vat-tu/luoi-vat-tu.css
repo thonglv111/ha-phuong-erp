@@ -27,6 +27,8 @@
 .lvt-sheet { background: var(--canvas, #fff); border: 1px solid var(--rule-soft); border-radius: 10px; overflow: hidden; }
 .lvt-cuon { overflow-x: auto; }
 .lvt-g { border-collapse: collapse; width: 100%; min-width: 1180px; table-layout: fixed; }
+/* Thêm hai cột Tồn xưởng, Tồn văn phòng (bản cài Hà Phương). */
+.lvt-g--hai-noi { min-width: 1408px; }
 .kt-ngan .lvt-g { min-width: 860px; }
 /* Tab Vật tư của ngăn lệnh: đủ chỗ cho cả 9 cột ở bề ngang ngăn mặc định; ngăn hẹp hơn thì cuộn ngang. */
 .kt-ngan .lvt-g--ngan { min-width: 1120px; }

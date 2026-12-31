@@ -120,4 +120,14 @@ describe("Gửi nhập kho ở bước cuối", () => {
     const { container } = render(boc(<Man b={buoc({ so_loi_chua_xem: 2 })} />));
     expect(container.querySelector(".sxx-tram__cham")).toBeNull();
   });
+
+  it("kho gọn: nút là Nhập kho, ghi rõ kho vào, xong báo đã vào kho nào", async () => {
+    guiNhapKho.mockResolvedValue({ request_id: 5, ma: "YCN-0005", cong_viec_id: 9, so_luong: 1000, don_vi: "cuốn",
+      kho_ten: "Thành phẩm cửa hàng", loi_nhap_kho: null });
+    render(boc(<Man b={buoc({ nhap_kho: { ...KHO, kho_ten: "Thành phẩm cửa hàng" } })} />));
+    expect(nut()).not.toBeInTheDocument();
+    expect(screen.getByText("Thành phẩm cửa hàng")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Nhập kho 1\.000/ }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Đã nhập vào Thành phẩm cửa hàng");
+  });
 });

@@ -358,7 +358,7 @@ KHO_HANG = CatalogExcelSpec(
     ),
     # Cờ kho hàng thương mại chỉ In Hà Phương có (phân hệ `thuong_mai`, mg 0477): bày ra Excel thì bản cài
     # Sao Việt Nhật cũng thấy cột này. Đánh dấu ở form Khai báo kho.
-    loai_tru=frozenset({"la_kho_thuong_mai"}),
+    loai_tru=frozenset({"la_kho_thuong_mai", "chua_thanh_pham", "noi_kho"}),
 )
 
 
@@ -916,6 +916,8 @@ MAY_THIET_BI = CatalogExcelSpec(
         "vung_in_rong",
         # Bỏ tốc độ máy 08/11/2026: cột DB còn, Excel thôi bày.
         "toc_do", "toc_do_min", "toc_do_max", "don_vi_toc_do", "makeready_time_default",
+        # Ô "Làm xong nhập kho" chỉ In Hà Phương có (cờ `kho_gon`, mg 0555), khai ở form Máy.
+        "kho_nhap_id",
     }),
 )
 

@@ -209,6 +209,11 @@ const MAU_TT_MAY: Record<string, MauTT> = {
   ranh: "ngoc",
 };
 
+const NOI_KHO = [
+  { value: "xuong", label: "Xưởng" },
+  { value: "van_phong", label: "Văn phòng" },
+];
+
 export const CFG_MAY: CatalogConfig = {
   title: "Thiết bị & Máy móc",
   moduleQuyen: "dm_thiet_bi",
@@ -291,6 +296,10 @@ export const CFG_MAY: CatalogConfig = {
     { key: "hang_san_xuat", label: "Hãng sản xuất", type: "text", group: "Thông tin chung" },
     { key: "model", label: "Model", type: "text", group: "Thông tin chung" },
     { key: "so_seri", label: "Số seri", type: "text", group: "Thông tin chung" },
+    // Kho gọn (31/12/2026, chỉ In Hà Phương): bước cuối chạy máy này thì Nhập kho vào thẳng kho khai ở đây.
+    { key: "kho_nhap_id", label: "Làm xong nhập kho", type: "ref", group: "Thông tin chung",
+      refPrefix: "/api/may-thiet-bi/kho-nhap", phanHe: "kho_gon", xoaTrongLaNull: true,
+      hint: "Để trống thì vào kho thành phẩm mặc định (KHO-TP)." },
     // Khổ kẽm · Vùng in max · Chừa lề tờ in · Khổ giấy min/max ĐÃ ẨN (04/09/2026): mấy số này chỉ
     // phục vụ bình bài THEO MÁY ở phiếu tính giá, mà ô "Máy in" của phiếu cũng vừa ẩn cùng đợt.
     // Cột DB + engine giữ nguyên (phiếu cũ đã gắn máy vẫn tính đúng), chỉ không bày ra form nữa.
@@ -922,6 +931,8 @@ function KhoDeleteDialog({ row, token, onClose, onDone }: {
 // Khai báo kho — master data NHẸ (chỉ tên / vị trí / ghi chú). Kho tạo ở đây tự đổ
 // ra navbar (mục "Kho hàng"). Mã KHO-xxxx tự gợi ý (suggestNextCode). Xóa mềm để giữ dấu vết.
 export const CFG_KHO_HANG: CatalogConfig = {
+  // Bỏ trống ô Nơi đặt kho là chuỗi rỗng: máy chủ hiểu null là không gửi, giữ giá trị cũ.
+  transformSubmit: (body) => (body.noi_kho === null ? { ...body, noi_kho: "" } : body),
   title: "Kho hàng",             // danh từ ở nút/lọc: "Thêm kho hàng", "Lọc kho hàng"
   heading: "Khai báo kho",       // H1 khớp menu "Khai báo kho"
   moduleQuyen: "dm_kho_hang",
@@ -937,6 +948,11 @@ export const CFG_KHO_HANG: CatalogConfig = {
   widthMa: 120,
   widthTen: 230,
   columns: [
+    // Kho gọn (31/12/2026, chỉ In Hà Phương): thành phẩm chỉ nằm ở kho này; nơi đặt để tách tồn ở Kế hoạch vật tư.
+    { key: "chua_thanh_pham", label: "Kho thành phẩm", w: 140, phanHe: "kho_gon",
+      render: (r) => (r.chua_thanh_pham ? <ChipTT mau="xanh">Có</ChipTT> : "") },
+    { key: "noi_kho", label: "Nơi đặt kho", w: 120, phanHe: "kho_gon",
+      render: (r) => NOI_KHO.find((o) => o.value === r.noi_kho)?.label ?? "" },
     { key: "vi_tri", label: "Vị trí", w: 260, render: (r) => (r.vi_tri ? String(r.vi_tri) : "") },
     // Số kệ/ô đang dùng (server đếm, `so_vi_tri`). Chưa khai thì lập lô/phiếu không có gì để chọn.
     { key: "so_vi_tri", label: "Vị trí cất", w: 170, render: (r) => {
@@ -953,6 +969,10 @@ export const CFG_KHO_HANG: CatalogConfig = {
     { key: "ghi_chu", label: "Ghi chú", type: "text", group: "Thông tin" },
     { key: "la_kho_thuong_mai", label: "Kho hàng thương mại", type: "checkbox",
       group: "Thông tin", phanHe: "thuong_mai" },
+    { key: "chua_thanh_pham", label: "Kho thành phẩm", type: "checkbox",
+      group: "Thông tin", phanHe: "kho_gon" },
+    { key: "noi_kho", label: "Nơi đặt kho", type: "select", options: NOI_KHO,
+      group: "Thông tin", phanHe: "kho_gon", xoaTrongLaNull: true },
   ],
   // Tab thứ 2 trong drawer: khai DANH SÁCH vị trí cất (kệ/ô) của kho — để lập lô/phiếu chọn dropdown
   // thay vì gõ tay. Dùng lại điểm mở rộng `renderExtra` (như bảng quy đổi của Đơn vị). `moLaiSauKhiTao`
@@ -965,8 +985,9 @@ export const CFG_KHO_HANG: CatalogConfig = {
   // Kho thành phẩm của hệ thống (`KHO-TP`, 12/10/2026): ổ khoá, không nút xoá — như mục cố định của
   // Mục thu chi. Khác ở chỗ VẪN mở được để khai vị trí / ghi chú / vị trí cất; máy chủ chặn đổi tên,
   // ngừng dùng, xoá.
-  dongKhoa: (r) => (r.co_dinh ? "Kho cố định của hệ thống: không xoá, không ngừng dùng, không đổi tên được." : null),
+  dongKhoa: (r) => (r.co_dinh ? `Kho cố định của hệ thống: không xoá, không ngừng dùng${r.doi_ten_duoc ? "" : ", không đổi tên"} được.` : null),
   dongKhoaMoDuoc: true,
+  oKhoaKhiCoDinh: ["chua_thanh_pham"],
 };
 
 // Khai báo KHUÔN (bế đứt, bế nổi, ép kim, FIM) — master data NHẸ. Mỗi khuôn làm riêng cho 1 ấn

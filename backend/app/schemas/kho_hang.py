@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ..models.kho_hang import MA_KHO_THANH_PHAM
+from ..phan_he import KHO_GON, tat
 
 from .loc_danh_muc import DemDieuKien
 
@@ -18,6 +20,10 @@ class KhoHangIn(BaseModel):
     active: bool = True
     #: Kho hàng thương mại (chỉ In Hà Phương) — ô Kho xuất của đơn thương mại chỉ liệt kê kho có cờ này.
     la_kho_thuong_mai: bool | None = None
+    #: Kho chứa thành phẩm (chỉ In Hà Phương, `kho_gon`).
+    chua_thanh_pham: bool | None = None
+    #: Kho nằm ở xưởng hay văn phòng (chỉ In Hà Phương, `kho_gon`). Không gửi = giữ giá trị cũ, chuỗi rỗng = bỏ khai.
+    noi_kho: Literal["xuong", "van_phong", ""] | None = None
 
 
 class KhoHangRow(BaseModel):
@@ -29,14 +35,19 @@ class KhoHangRow(BaseModel):
     ghi_chu: str | None = None
     active: bool
     la_kho_thuong_mai: bool = False
+    chua_thanh_pham: bool = False
+    noi_kho: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
     #: Kho cố định của hệ thống (Kho thành phẩm `KHO-TP`) — màn hiện ổ khoá, không nút xoá.
     co_dinh: bool = False
+    #: Kho cố định vẫn đổi tên được khi bật `kho_gon` (hai kho thành phẩm cần tên phân biệt).
+    doi_ten_duoc: bool = True
 
     @model_validator(mode="after")
     def _co_dinh(self) -> "KhoHangRow":
         self.co_dinh = (self.ma or "").upper() == MA_KHO_THANH_PHAM
+        self.doi_ten_duoc = not (self.co_dinh and tat(KHO_GON))
         return self
     #: Số vị trí cất (kệ/ô) ĐANG DÙNG của kho — router gắn theo trang (`_dung_rows`), không phải cột.
     so_vi_tri: int = 0

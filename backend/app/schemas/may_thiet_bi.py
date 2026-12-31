@@ -48,6 +48,8 @@ class MayThietBiIn(BaseModel):
     active: bool = True
     # TỔ ĐỨNG MÁY (mg `0435`) — nhiều tổ, chỉ tổ LÁ khối Sản xuất. Vắng = giữ nguyên.
     to_ids: list[int] | None = None
+    # Bước cuối chạy máy này thì thành phẩm vào kho nào (chỉ In Hà Phương, `kho_gon`). None = Kho thành phẩm.
+    kho_nhap_id: int | None = None
 
 
 class MayThietBiRow(BaseModel):
@@ -88,6 +90,8 @@ class MayThietBiRow(BaseModel):
     fields_theo_loai: dict | None = None
     active: bool = True
     to_ids: list[int] = Field(default_factory=list)
+    kho_nhap_id: int | None = None
+    kho_nhap_ten: str | None = None
     ghi_chu: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None

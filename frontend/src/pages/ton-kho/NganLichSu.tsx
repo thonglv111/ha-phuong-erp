@@ -8,7 +8,7 @@ import { MapPin, Tags, User, Warehouse } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { api, ApiError } from "../../api/client";
-import { useTat } from "../../auth/permissions";
+import { useDieuChuyenHaiBuoc } from "../KhoQuanLyPanel";
 import type {
   ChuyenKhoPage,
   ChuyenKhoRow,
@@ -192,7 +192,7 @@ export function TabBangNgan({
   onLuuGhiChu: (id: number, ghiChu: string) => Promise<void>;
 }) {
   const luoi = useCauHinhLuoi(`kho-ngan-${tab}`);
-  const haiBuoc = !useTat()("dieu_chuyen_hai_buoc");
+  const haiBuoc = useDieuChuyenHaiBuoc();
   const dvd = useDvDong();
   const dvCua = (k: string) => dvd.dvCua(k, dv, dvtGoc);
   const sl = (k: string, n: number | null | undefined, dau = "") => (n == null ? tru : `${dau}${fmtQty(n / dvCua(k).heSo)}`);
@@ -251,7 +251,7 @@ export function TabBangNgan({
 export function TabDieuChuyenKho({ token, khoId, canViewCost }: { token: string; khoId: number; canViewCost: boolean }) {
   useNapTenDonVi();
   const luoi = useCauHinhLuoi("kho-dieu-chuyen");
-  const haiBuoc = !useTat()("dieu_chuyen_hai_buoc");
+  const haiBuoc = useDieuChuyenHaiBuoc();
   const dvd = useDvDong();
   const [loc, setLoc] = useState<LocTab>(() => locTabTrong("chuyen"));
   const [qGui, setQGui] = useState("");

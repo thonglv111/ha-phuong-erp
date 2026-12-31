@@ -183,7 +183,7 @@ export function KhoYeuCauPage({
   const canViewCost = can("kho", "view_cost");
   // In Hà Phương: điều chuyển hai bước — kho đi xuất trước, kho nhận đếm rồi bấm Nhận hàng.
   const tat = useTat();
-  const haiBuoc = dieuChuyen && !tat("dieu_chuyen_hai_buoc");
+  const haiBuoc = dieuChuyen && !tat("dieu_chuyen_hai_buoc") && tat("kho_gon");
 
   const [khoList, setKhoList] = useState<KhoOption[]>([]);
   // Cột "tồn khả dụng" trên dòng yêu cầu — đọc quyền của màn TỒN KHO, mỗi kho một dòng

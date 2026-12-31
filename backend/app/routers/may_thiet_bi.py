@@ -18,6 +18,7 @@ from ..services.nhat_ky_thao_tac import ghi_thao_tac
 from ..db import get_db
 from ..deps import require_any_permission, require_permission
 from ..models.user import User
+from ..phan_he import KHO_GON, chan_khi_tat
 from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.may_thiet_bi_repo import MayThietBiRepository, NhomMayRepository
 from ..schemas.cong_doan import RefOption, RefOptionListOut
@@ -65,6 +66,7 @@ def _dung_rows(svc: MayThietBiService, objs: list) -> list[MayThietBiRow]:
     """Điền TÊN đơn vị tốc độ (1 truy vấn cho cả trang) rồi mới dựng dòng — list · get · create ·
     update dùng chung một đường nên không chỗ nào lệch."""
     svc.gan_ten_don_vi(objs)
+    svc.gan_ten_kho_nhap(objs)
     return [MayThietBiRow.model_validate(o) for o in objs]
 
 
@@ -88,6 +90,12 @@ def trang_thai(
 def phong_ban(svc: Service, _: Annotated[User, Depends(_DOC)]) -> RefOptionListOut:
     """TỔ cho ô "Tổ đứng máy" (mg `0435`) — cửa riêng của màn Máy, không mượn quyền màn Công đoạn."""
     return RefOptionListOut(items=[RefOption(**r) for r in svc.phong_ban_options()])
+
+
+@router.get("/kho-nhap", response_model=RefOptionListOut, dependencies=[Depends(chan_khi_tat(KHO_GON))])
+def kho_nhap(svc: Service, _: Annotated[User, Depends(_DOC)]) -> RefOptionListOut:
+    """Kho thành phẩm cho ô "Làm xong nhập kho" (cờ `kho_gon`)."""
+    return RefOptionListOut(items=[RefOption(**r) for r in svc.kho_nhap_options()])
 
 
 make_catalog_router(

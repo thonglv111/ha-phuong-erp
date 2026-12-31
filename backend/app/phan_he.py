@@ -83,12 +83,17 @@ CHIA_VIEC = "chia_viec"
 # riêng. Chỉ đổi CHỮ người dùng thấy (kèm tên công đoạn hệ thống TGI); mã đơn vị `con`, tên biến, tên cột,
 # tên trường API giữ nguyên. Tắt thì Sao Việt Nhật y nguyên từng chữ.
 CHU_BAT = "chu_bat"
-CHI_BAT_KHI_KHAI = frozenset({CHU_BAT, CHIA_VIEC, SAN_XUAT_TAI_XUONG, XUAT_KHO_AM, NHAN_MAT_GIA, KHUON_MAT, APP_DIEN_THOAI, THUONG_MAI, GIAO_HANG_HP, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
+# Kho gọn (31/12/2026, docs/design-chuyen-kho-6-kho-ha-phuong.md): CHỈ In Hà Phương, bật bằng `PHAN_HE_BAT`, không
+# có module riêng. Mỗi việc kho một lần bấm: chuyển kho sang luôn (thắng `dieu_chuyen_hai_buoc`, cờ đó khi ấy chỉ còn
+# phần người quản lý kho), bước cuối bấm Nhập kho là vào kho, phiếu giao xuất luôn khi người lập giữ kho đó. Có thêm
+# ô Kho thành phẩm ở Khai báo kho và ô Làm xong nhập kho ở Máy. Tắt thì Sao Việt Nhật y nguyên.
+KHO_GON = "kho_gon"
+CHI_BAT_KHI_KHAI = frozenset({KHO_GON, CHU_BAT, CHIA_VIEC, SAN_XUAT_TAI_XUONG, XUAT_KHO_AM, NHAN_MAT_GIA, KHUON_MAT, APP_DIEN_THOAI, THUONG_MAI, GIAO_HANG_HP, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
                               CHEP_HANG_KHACH_KHAC, LOC_THEO_LIEN_HE, DIEU_CHUYEN_HAI_BUOC})
 CAC_PHAN_HE = (LUONG, KHOAN, HOA_HONG, GIAO_HANG, TAI_SAN, CHAM_CONG, SUA_CHUA, KE_GIA, THUONG_MAI,
                GIAO_HANG_HP, DUYET_DON_MUA, THUE_GIA_CONG, SAP_XEP_GIAY, CHUYEN_KHO_TP, SAN_LUONG_TUNG_NGUOI,
                CHEP_HANG_KHACH_KHAC, LOC_THEO_LIEN_HE, DIEU_CHUYEN_HAI_BUOC, MISA, APP_DIEN_THOAI, KHUON_MAT,
-               NHAN_MAT_GIA, XUAT_KHO_AM, SAN_XUAT_TAI_XUONG, KCS, CHIA_VIEC, CHU_BAT)
+               NHAN_MAT_GIA, XUAT_KHO_AM, SAN_XUAT_TAI_XUONG, KCS, CHIA_VIEC, CHU_BAT, KHO_GON)
 
 # Module quyền mất hẳn khi tắt phân hệ. `khoan` / `hoa_hong` không có module riêng — chúng nằm
 # trong màn khác nên tắt bằng cờ ở service và giao diện.

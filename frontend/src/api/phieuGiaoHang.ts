@@ -170,6 +170,8 @@ export interface PhieuGiaoChiTiet extends PhieuGiaoHien {
   };
   tam_tinh?: number;
   cach_giao?: CachGiaoRow | null;
+  /** Vừa xác nhận xong nhưng kho chưa xuất được. */
+  loi_xuat_kho?: string;
 }
 
 export interface PhieuGiaoSoKho {
@@ -226,6 +228,8 @@ export interface HangCuaDon {
   ton_khoa: string | null;
   ton_kha_dung: number;
   he_so: number;
+  /** Phần còn giao được ở từng kho thành phẩm (cờ `kho_gon`). */
+  ton_kho?: { kho_id: number; so_luong: number }[];
   /** Nơi giao đơn bán ghi. */
   dia_chi_giao?: string | null; nguoi_nhan?: string | null; sdt_nguoi_nhan?: string | null;
   /** Chỉ có khi người xem có Xem tiền. `don_gia` là giá sau CK; `don_gia_goc` chỉ có khi dòng có CK. */
@@ -237,8 +241,9 @@ export interface HangCuaDon {
 }
 
 export interface KhoXuat {
-  san_xuat: { id: number; ten: string }[];
-  thuong_mai: { id: number; ten: string }[];
+  /** `xuat_luon`: người xem giữ kho đó, xác nhận phiếu là xuất kho luôn. */
+  san_xuat: { id: number; ten: string; xuat_luon?: boolean }[];
+  thuong_mai: { id: number; ten: string; xuat_luon?: boolean }[];
   /** "submit": loại đang bật duyệt, nút là Gửi duyệt. */
   nhan_gui?: "submit" | "confirm";
 }

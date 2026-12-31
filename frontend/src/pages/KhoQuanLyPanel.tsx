@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 
-import { ApiError, api, type NguoiQuanLyKho } from "../api/client";
+import { ApiError, api, type KhoDen, type NguoiQuanLyKho } from "../api/client";
 import type { Row } from "../api/rebuildCatalog";
 import { useAuth } from "../auth/useAuth";
 import { useCan, useTat } from "../auth/permissions";
@@ -31,6 +31,33 @@ export function useLamDuocOKho(khoId: number | null): boolean {
   return tatCo || lamDuoc === true;
 }
 
+/** Chuyển kho phải chờ kho nhận bấm nhập (In Hà Phương trước 31/12/2026). Bật `kho_gon` thì chuyển là sang luôn. */
+export function useDieuChuyenHaiBuoc(): boolean {
+  const tat = useTat();
+  return !tat("dieu_chuyen_hai_buoc") && tat("kho_gon");
+}
+
+const KHONG_KHO: KhoDen[] = [];
+
+/** Các kho chuyển hàng của kho này sang được. Bản cài thường: mọi kho khác, khi lập được phiếu ở kho này.
+ *  Kho gọn (In Hà Phương): máy chủ trả, người giữ kho đi hay kho đến đều chuyển được. */
+export function useKhoDen(khoId: number | null, lamDuoc: boolean, moiKho: KhoDen[]): KhoDen[] {
+  const { token } = useAuth();
+  const gon = !useTat()("kho_gon");
+  const [ds, setDs] = useState<KhoDen[]>(KHONG_KHO);
+  useEffect(() => {
+    if (!gon || !token || khoId == null) return;
+    let huy = false;
+    setDs(KHONG_KHO);
+    api.kho.quanLy.chuyenSang(token, khoId)
+      .then((r) => { if (!huy) setDs(r.kho_den); })
+      .catch(() => undefined);
+    return () => { huy = true; };
+  }, [gon, token, khoId]);
+  if (gon) return ds;
+  return lamDuoc ? moiKho.filter((w) => w.id !== khoId) : KHONG_KHO;
+}
+
 /** Nội dung tab mở rộng của Khai báo kho: cờ tắt (Sao Việt Nhật) thì chỉ có vị trí như cũ. */
 export function KhoTabViTriQuanLy({ kho }: { kho: Row | null }) {
   const tat = useTat();
@@ -54,6 +81,7 @@ function KhoQuanLyPanel({ kho }: { kho: Row | null }) {
   const [chon, setChon] = useState<number | null>(null);
   const [ban, setBan] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const gon = !useTat()("kho_gon");
 
   const nap = useCallback(() => {
     if (!token || khoId == null) return;
@@ -84,7 +112,9 @@ function KhoQuanLyPanel({ kho }: { kho: Row | null }) {
     <section className="kvt">
       <h3 className="rc-sec__title">Người quản lý kho</h3>
       <p className="kvt__ghi">
-        Chỉ những người này lập và ghi sổ phiếu của kho, nhận hàng điều chuyển tới. Để trống thì ai có quyền Kho cũng làm được.
+        {gon
+          ? "Chỉ những người này lập phiếu, ghi sổ và chuyển hàng của kho. Để trống thì ai có quyền Kho cũng làm được."
+          : "Chỉ những người này lập và ghi sổ phiếu của kho, nhận hàng điều chuyển tới. Để trống thì ai có quyền Kho cũng làm được."}
       </p>
       {err && <div className="banner banner--error">{err}</div>}
       {dang.length === 0 ? (

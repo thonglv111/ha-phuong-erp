@@ -19,7 +19,7 @@ def _kho_tp(client, h) -> dict:
 def test_kho_thanh_pham_KHONG_xoa_ngung_doi_ten_duoc(client):
     h = _admin(client)
     kho = _kho_tp(client, h)
-    assert kho["co_dinh"] is True
+    assert kho["co_dinh"] is True and kho["doi_ten_duoc"] is False
     kid = kho["id"]
 
     chk = client.get(f"/api/kho/{kid}/delete-check", headers=h).json()

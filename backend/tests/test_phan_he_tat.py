@@ -27,7 +27,7 @@ def test_rong_la_bat_het(client, monkeypatch):
     r = client.get("/api/auth/permissions", headers=h).json()
     # Phân hệ chỉ In Hà Phương có thì mặc định tắt (08/11 và 18/11/2026) — Sao Việt Nhật không khai gì.
     assert r["phan_he_tat"] == ["app_dien_thoai", "chep_hang_khach_khac", "chia_viec", "chu_bat", "chuyen_kho_tp", "dieu_chuyen_hai_buoc", "giao_hang_hp",
-                                "khuon_mat", "loc_theo_lien_he", "nhan_mat_gia", "san_luong_tung_nguoi", "san_xuat_tai_xuong",
+                                "kho_gon", "khuon_mat", "loc_theo_lien_he", "nhan_mat_gia", "san_luong_tung_nguoi", "san_xuat_tai_xuong",
                                 "sap_xep_giay", "thuong_mai", "xuat_kho_am"]
     assert {"luong", "giao_hang", "dm_xe", "tai_san"} <= set(r["modules"])
     assert client.get("/api/luong/params", headers=h).status_code == 200
@@ -39,7 +39,7 @@ def test_tat_thi_admin_cung_mat_quyen(client, tat_het):
     h = _admin(client)
     r = client.get("/api/auth/permissions", headers=h).json()
     assert r["phan_he_tat"] == ["app_dien_thoai", "cham_cong", "chep_hang_khach_khac", "chia_viec", "chu_bat", "chuyen_kho_tp", "dieu_chuyen_hai_buoc",
-                                "giao_hang", "giao_hang_hp", "hoa_hong", "khoan", "khuon_mat", "loc_theo_lien_he", "luong",
+                                "giao_hang", "giao_hang_hp", "hoa_hong", "kho_gon", "khoan", "khuon_mat", "loc_theo_lien_he", "luong",
                                 "nhan_mat_gia", "san_luong_tung_nguoi", "san_xuat_tai_xuong", "sap_xep_giay", "sua_chua", "tai_san", "thuong_mai",
                                 "xuat_kho_am"]
     assert not {"luong", "giao_hang", "dm_xe", "tai_san"} & set(r["modules"])

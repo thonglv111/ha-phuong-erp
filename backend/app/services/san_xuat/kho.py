@@ -34,8 +34,9 @@ from sqlalchemy import select
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.orm import Session
 
+from ...models.may_thiet_bi import MayThietBi
 from ...models.san_xuat import BUOC_THUE_NGOAI, CV_HOAN_THANH, SanXuatCongViec
-from ...phan_he import KCS, tat
+from ...phan_he import KCS, KHO_GON, tat
 from ...models.san_xuat_vat_tu import SanXuatVatTuDeNghi
 from ...models.don_vi_do import TRAM_CAI
 from ...models.stock_request import REQ_CANCELLED, REQ_NHAP, REQ_REJECTED
@@ -53,7 +54,7 @@ from ...repositories.san_xuat_san_luong_repo import SanXuatSanLuongRepository
 from ...repositories.stock_lot_repo import StockLotRepository
 from ...repositories.stock_request_repo import StockRequestRepository
 from ..dong_giay import TRAM_MAC_DINH, tram_cua
-from ..kho_thanh_pham import id_kho_thanh_pham, ton_o_kho_thanh_pham
+from ..kho_thanh_pham import id_kho_thanh_pham, ids_kho_thanh_pham, ton_o_kho_thanh_pham
 from ..rbac_service import AuthorizationService
 from ..stock_request_service import StockRequestError, StockRequestService
 from ..thanh_pham_khai_bao import CumBan, cum_ban, gia_ban_cum, khai_cum, thanh_pham_cua_cum
@@ -300,8 +301,22 @@ def khoi_nhap_kho(db, cv, dong: list[DongNhapKhoTp], *, tot, loi_kcs, da_dong: b
     """Khối Gửi nhập kho của một bước cuối (đơn vị ra của bước) — màn xưởng và ngăn việc của tổ đọc chung.
     Lệnh đã đóng thì không còn gì để gửi."""
     con = 0.0 if da_dong else so_con_gui_kho_xuong(db, cv, dong, tot=tot, loi_kcs=loi_kcs)
-    return {"con_gui": round(con, 3), "da_gui": round(so_da_de_nghi_kcs(dong), 3),
-            "da_nhan": round(sum(d.sl_da_nhan_kcs for d in dong), 3)}
+    ra = {"con_gui": round(con, 3), "da_gui": round(so_da_de_nghi_kcs(dong), 3),
+          "da_nhan": round(sum(d.sl_da_nhan_kcs for d in dong), 3)}
+    if not tat(KHO_GON):   # bấm là vào kho luôn: màn ghi sẵn tên kho trên nút
+        kho_id = kho_nhap_cua_buoc(db, cv)
+        ra["kho_ten"] = KhoHangRepository(db).ten_theo_ids([kho_id]).get(kho_id)
+    return ra
+
+
+def kho_nhap_cua_buoc(db: Session, cv) -> int | None:
+    """Kho nhận thành phẩm của bước cuối (cờ `kho_gon`): ô "Làm xong nhập kho" của máy đang chạy bước. Máy không
+    khai, bước không có máy, hay kho đã khai thôi là kho thành phẩm ⇒ `KHO-TP`."""
+    if not tat(KHO_GON) and cv.may_id:
+        may = db.get(MayThietBi, cv.may_id)
+        if may is not None and may.kho_nhap_id in ids_kho_thanh_pham(db):
+            return may.kho_nhap_id
+    return id_kho_thanh_pham(db)
 
 
 def con_gui_cua_lenh(bc, lsx_id: int) -> float:
@@ -443,7 +458,7 @@ def lap_yeu_cau_nhap_tp(
             # đề nghị cấp vật tư và nhập lại (11/10/2026; trước đó ghi tổ Cắt dưới tên Admin).
             bo_phan_id=user.department_id,
             # Thành phẩm chỉ vào Kho thành phẩm (12/10/2026) — đề nghị gắn sẵn kho, kho khỏi chọn.
-            kho_id=id_kho_thanh_pham(db),
+            kho_id=kho_nhap_cua_buoc(db, cv),
             san_xuat_cong_viec_id=cv.id,
             ghi_chu=f"Nhập thành phẩm từ {nguon_ghi} · {nguon.than_chinh.ma} · {ten}"[:1000],
             **them,
@@ -536,9 +551,38 @@ def tao_yeu_cau_nhap_kho_xuong(db: Session, *, user, cong_viec_id: int) -> dict:
         detail=f"stock_request={req.id} ma={req.ma} so_luong_kcs={con:g}",
     )
     db.commit()
-    bao_yeu_cau_nhap_moi(db, req)
-    return {"request_id": req.id, "ma": req.ma, "cong_viec_id": cv.id,
-            "so_luong": round(con, 3), "don_vi": (cv.don_vi_ra or "").strip() or None}
+    ra = {"request_id": req.id, "ma": req.ma, "cong_viec_id": cv.id,
+          "so_luong": round(con, 3), "don_vi": (cv.don_vi_ra or "").strip() or None}
+    if tat(KHO_GON):
+        bao_yeu_cau_nhap_moi(db, req)
+        return ra
+    ra["kho_ten"] = KhoHangRepository(db).ten_theo_ids([req.kho_id]).get(req.kho_id)
+    ra["loi_nhap_kho"] = _nhap_kho_ngay(db, user=user, request_id=req.id)
+    req = StockRequestRepository(db).get(ra["request_id"])
+    if ra["loi_nhap_kho"]:
+        bao_yeu_cau_nhap_moi(db, req)   # chưa vào kho được: thủ kho làm tiếp như thường
+    else:
+        phat_su_kien_kho(req, bao_nguoi_tao=False)
+    return ra
+
+
+def _nhap_kho_ngay(db: Session, *, user, request_id: int) -> str | None:
+    """Cờ `kho_gon`: lập và ghi sổ phiếu nhập cho yêu cầu vừa tạo, hàng vào kho ngay. Quyền đã gác ở ô Ghi sản
+    lượng nên không đòi người bấm giữ kho. Trả câu lỗi khi không ghi sổ được (vd kỳ kho đã khóa)."""
+    from ...routers.kho_voucher import get_service
+    from ..stock_voucher_service import StockVoucherError
+
+    svc = get_service(db)
+    req = StockRequestRepository(db).get_with_lines(request_id)
+    try:
+        v = svc.create(user=user, request_id=req.id, kho_id=req.kho_id, ghi_so=True, _bo_giu_kho=True,
+                       lines=[{"request_line_id": rl.id, "so_luong": float(rl.sl_duyet or rl.sl_de_nghi)}
+                              for rl in req.lines])
+        svc.post(v.id, user, _bo_giu_kho=True)
+    except StockVoucherError as e:
+        db.rollback()
+        return str(e)
+    return None
 
 
 def _bao_ban_to_yeu_cau(req) -> None:

@@ -12,11 +12,16 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from ..phan_he import DIEU_CHUYEN_HAI_BUOC, tat
+from ..phan_he import DIEU_CHUYEN_HAI_BUOC, KHO_GON, tat
 
 
 def bat() -> bool:
     return not tat(DIEU_CHUYEN_HAI_BUOC)
+
+
+def hai_buoc() -> bool:
+    """Chuyển kho phải chờ kho nhận bấm nhập. Bật `kho_gon` thì chuyển là sang kho kia luôn."""
+    return bat() and tat(KHO_GON)
 
 
 def la_quan_tri(db: Session, user) -> bool:
@@ -24,6 +29,15 @@ def la_quan_tri(db: Session, user) -> bool:
     from .rbac_service import AuthorizationService
 
     return AuthorizationService(RoleRepository(db)).can(user, "dm_kho_hang", "update")
+
+
+def giu_kho(db: Session, user, kho_id: int) -> bool:
+    """Đứng tên quản lý kho này, hoặc kho chưa khai ai. Quản trị KHÔNG được tính: họ sửa được sổ mọi kho,
+    nhưng không phải người đứng ở kho đưa hàng ra."""
+    from ..repositories.kho_hang_repo import KhoHangRepository
+
+    ql = KhoHangRepository(db).quan_ly_cua(kho_id)
+    return not ql or user.id in ql
 
 
 def duoc_lam_o_kho(db: Session, user, kho_id: int | None) -> bool:

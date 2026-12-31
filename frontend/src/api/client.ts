@@ -8476,6 +8476,14 @@ export interface HangDangChuyen {
   dong: { request_line_id: number; ten: string; dvt: string | null; so_luong: number }[];
 }
 
+/** Kho nhận khi chuyển kho. `kho_thanh_pham` chỉ có khi bật `kho_gon`. */
+export interface KhoDen {
+  id: number;
+  ma: string;
+  ten: string;
+  kho_thanh_pham?: boolean;
+}
+
 export interface NguoiQuanLyKho {
   dang_chon: { id: number; name: string }[];
   ung_vien: { id: number; name: string }[];
@@ -11418,6 +11426,9 @@ export interface LuoiDong {
   /** Đã cấp cho xưởng + đã giữ trong kho + đã giữ trên đơn đang về (cột "Đã có"). */
   da_giu: number;
   con_thieu: number;
+  /** Tồn ở các kho khai là xưởng, văn phòng. Chỉ bản cài Hà Phương gửi về. */
+  ton_xuong?: number | null;
+  ton_van_phong?: number | null;
   /** Số sẽ đề nghị mua nếu tick — chỉ dòng "Cần mua". */
   so_de_nghi: number;
   phieu: LuoiPhieu | null;
@@ -11482,6 +11493,8 @@ export interface LuoiHang {
   don_vi_chua_khai?: boolean;
   ton: number;
   dang_ve: number;
+  ton_xuong?: number | null;
+  ton_van_phong?: number | null;
   /** Tồn + đang về của CÙNG mã + CÙNG khổ nhưng KHÁC đơn vị gốc — chỉ để hiện cạnh số chính,
    *  máy KHÔNG trừ vào thiếu (tờ và kg không quy đổi). */
   cung_kho_khac_don_vi: CungKhoKhacDonVi[];
@@ -18272,6 +18285,10 @@ export const api = {
         });
       },
       /** Người đang đăng nhập có lập, ghi sổ phiếu ở kho này được không. */
+      /** Các kho chuyển hàng của kho này sang được (cờ `kho_gon`). */
+      chuyenSang(token: string, khoId: number): Promise<{ kho_den: KhoDen[] }> {
+        return authed<{ kho_den: KhoDen[] }>(`/api/kho/${khoId}/chuyen-sang`, token);
+      },
       toiLamDuoc(token: string, khoId: number): Promise<{ lam_duoc: boolean }> {
         return authed<{ lam_duoc: boolean }>(`/api/kho/${khoId}/toi-lam-duoc`, token);
       },

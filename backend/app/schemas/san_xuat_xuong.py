@@ -95,6 +95,8 @@ class NhapKhoBuocOut(BaseModel):
     con_gui: float = 0
     da_gui: float = 0
     da_nhan: float = 0
+    #: Cờ `kho_gon`: bấm là hàng vào thẳng kho này. Vắng = bấm là gửi yêu cầu cho kho.
+    kho_ten: str | None = None
 
 
 class InChungOut(BaseModel):
@@ -176,3 +178,6 @@ class GuiNhapKhoOut(BaseModel):
     cong_viec_id: int
     so_luong: float
     don_vi: str | None = None
+    #: Cờ `kho_gon`: kho đã nhận hàng, và câu lỗi khi chưa vào kho được (yêu cầu vẫn nằm ở kho chờ làm).
+    kho_ten: str | None = None
+    loi_nhap_kho: str | None = None

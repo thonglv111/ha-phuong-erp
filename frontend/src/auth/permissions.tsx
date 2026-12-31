@@ -95,6 +95,8 @@ export type PhanHe = "luong" | "khoan" | "hoa_hong" | "giao_hang" | "tai_san" | 
   // Chỉ In Hà Phương (30/11/2026): chép hàng của khách khác, người liên hệ trên chứng từ và lọc theo họ,
   // điều chuyển kho hai bước.
   | "chep_hang_khach_khac" | "loc_theo_lien_he" | "dieu_chuyen_hai_buoc"
+  // Chỉ In Hà Phương (31/12/2026): kho gọn. Chuyển kho, nhập kho, xuất giao đều một lần bấm; nhiều kho thành phẩm.
+  | "kho_gon"
   // Nhập / xuất qua lại với MISA (01/12/2026): Sao Việt Nhật bật, In Hà Phương tắt bằng PHAN_HE_TAT.
   | "misa"
   // App điện thoại (06/12/2026): mặc định TẮT, chỉ staging bật bằng APP_DIEN_THOAI.
@@ -116,7 +118,7 @@ export type PhanHe = "luong" | "khoan" | "hoa_hong" | "giao_hang" | "tai_san" | 
 export const PHAN_HE_TAT_MAC_DINH: ReadonlySet<PhanHe> = new Set<PhanHe>([
   "sap_xep_giay", "chuyen_kho_tp", "san_luong_tung_nguoi", "chep_hang_khach_khac", "loc_theo_lien_he",
   "dieu_chuyen_hai_buoc", "app_dien_thoai", "khuon_mat",
-  "nhan_mat_gia", "xuat_kho_am", "chia_viec", "giao_hang_hp",
+  "nhan_mat_gia", "xuat_kho_am", "chia_viec", "giao_hang_hp", "kho_gon",
 ]);
 
 const PermissionsContext = createContext<PermissionsCtx>({

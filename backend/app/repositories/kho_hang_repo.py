@@ -12,9 +12,20 @@ from .catalog_base import CatalogRepo
 
 class KhoHangRepository(CatalogRepo):
     model = KhoHang
-    fields = ("ten", "vi_tri", "ghi_chu", "active", "la_kho_thuong_mai")
+    fields = ("ten", "vi_tri", "ghi_chu", "active", "la_kho_thuong_mai", "chua_thanh_pham", "noi_kho")
     ma_prefix = "KHO-"
     commit_on_write = False   # `KhoHangService` chốt sau khi đã ghi nhật ký — xem `catalog_base`
+
+    def ids_kho_thanh_pham(self) -> list[int]:
+        """Kho đang dùng có tick "Kho thành phẩm" (In Hà Phương, cờ `kho_gon`), theo tên."""
+        return list(self.db.execute(
+            select(KhoHang.id).where(KhoHang.active.is_(True), KhoHang.chua_thanh_pham.is_(True))
+            .order_by(KhoHang.ten)).scalars())
+
+    def noi_theo_kho(self) -> dict[int, str]:
+        """`{kho_id: "xuong" | "van_phong"}` của kho đang dùng đã khai nơi (In Hà Phương, cờ `kho_gon`)."""
+        return {int(i): n for i, n in self.db.execute(
+            select(KhoHang.id, KhoHang.noi_kho).where(KhoHang.active.is_(True), KhoHang.noi_kho.isnot(None))).all()}
 
     # --- Người quản lý kho (In Hà Phương, cờ `dieu_chuyen_hai_buoc`) ---------------------------
 

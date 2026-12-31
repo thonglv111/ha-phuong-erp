@@ -418,7 +418,7 @@ def _dieu_chuyen(client, monkeypatch):
     kho_id, mat_id = _setup(client)
     _nhap(client, kho_id=kho_id, mat_id=mat_id, qty=100, gia=1_000)
     goc = StockVoucherService.post
-    monkeypatch.setattr(StockVoucherService, "post", lambda self, vid, user=None: self.vouchers.get(vid))
+    monkeypatch.setattr(StockVoucherService, "post", lambda self, vid, user=None, **_: self.vouchers.get(vid))
     tk = _login(client, "t_thukho")
     den = client.post("/api/kho", json={"ten": "Kho đích NK"}, headers=_h(client)).json()["id"]
     r = client.post("/api/kho/dieu-chuyen", headers=tk, json={

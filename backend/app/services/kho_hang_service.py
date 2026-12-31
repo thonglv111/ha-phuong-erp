@@ -5,6 +5,7 @@ Thân CRUD dùng chung ở `services/catalog_base.CatalogService`; ở đây ch�
 from __future__ import annotations
 
 from ..models.kho_hang import MA_KHO_THANH_PHAM
+from ..phan_he import KHO_GON, THUONG_MAI, tat
 from ..repositories.kho_hang_repo import KhoHangRepository
 from .catalog_base import (
     CatalogDuplicate, CatalogError, CatalogInUse, CatalogNotFound, CatalogService,
@@ -74,10 +75,14 @@ class KhoHangService(CatalogService):
     def _chuan_hoa(self, data: dict) -> dict:
         """Cờ kho hàng thương mại (chỉ In Hà Phương): không gửi thì giữ giá trị cũ (nhập Excel, form bản
         cài tắt `thuong_mai`); phân hệ tắt thì bỏ qua cả khi có gửi."""
-        from ..phan_he import THUONG_MAI, tat
-
         if data.get("la_kho_thuong_mai") is None or tat(THUONG_MAI):
             data = {k: v for k, v in data.items() if k != "la_kho_thuong_mai"}
+        if data.get("chua_thanh_pham") is None or tat(KHO_GON):
+            data = {k: v for k, v in data.items() if k != "chua_thanh_pham"}
+        if data.get("noi_kho") is None or tat(KHO_GON):
+            data = {k: v for k, v in data.items() if k != "noi_kho"}
+        else:
+            data = {**data, "noi_kho": data["noi_kho"] or None}
         return data
 
     def _validate(self, data: dict, obj=None) -> None:
@@ -86,7 +91,8 @@ class KhoHangService(CatalogService):
         # Kho thành phẩm của hệ thống (12/10/2026): sửa vị trí / ghi chú được, đổi tên hay ngừng dùng
         # thì không — kể cả qua Excel (nhập Excel cũng đi `update`).
         if la_kho_co_dinh(obj):
-            if (data.get("ten") or "").strip() != obj.ten:
+            # Bản cài có hai kho thành phẩm (cờ `kho_gon`) thì đổi tên được, để phân biệt xưởng với cửa hàng.
+            if tat(KHO_GON) and (data.get("ten") or "").strip() != obj.ten:
                 raise KhoHangValidationError(f"{_KHOA_TP} Không đổi tên được.")
             if data.get("active") is False:
                 raise KhoHangValidationError(f"{_KHOA_TP} Không ngừng dùng được.")

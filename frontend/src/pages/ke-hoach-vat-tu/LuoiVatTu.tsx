@@ -21,7 +21,7 @@ import {
   type LuoiPhieu,
   type TinhTrangO,
 } from "../../api/client";
-import { useCan } from "../../auth/permissions";
+import { useCan, useTat } from "../../auth/permissions";
 import { useAuth } from "../../auth/useAuth";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { EmptyRow } from "../../components/EmptyState";
@@ -159,6 +159,8 @@ export function GhiChu({ ds }: { ds: string[] }) {
   );
 }
 
+const OTon = ({ v }: { v?: number | null }) => <td className={`n${v ? "" : " lvt-mu"}`}>{so(v)}</td>;
+
 const TIEU_DE_DA_CO = "Đã cấp cho xưởng, cộng phần đang giữ trong kho và giữ trên hàng đang về";
 
 type MoPhieu = (p: { ma: string; loai: "pmh" | "ycmh"; yc_ma: string }) => void;
@@ -221,6 +223,9 @@ export function LuoiVatTu({
   const can = useCan();
   const coGiu = can("ke_hoach_vat_tu", "update");
   const coHuy = can("yeu_cau_mua_hang", "update");
+  // Bản cài Hà Phương: tồn tách theo nơi đặt kho, nhìn là biết có sẵn ở nơi kia thì chuyển, không thì mua.
+  const haiNoi = !useTat()("kho_gon");
+  const soCot = haiNoi ? 12 : 10;
   const [xem, setXem] = useState<Xem>("lenh");
   const [q, setQ] = useState(focusLsxMa ?? "");
   const [tinh, setTinh] = useState<TinhTrangO | "co_ghi_chu" | null>(null);
@@ -423,13 +428,14 @@ export function LuoiVatTu({
 
       <div className="lds-sheet">
         <CuonLuoi ghim={2}>
-          <table className="lds-g lvt-g">
+          <table className={`lds-g lvt-g${haiNoi ? " lvt-g--hai-noi" : ""}`}>
             {/* Tổng cột cố định ~1070px + Ghi chú co giãn, vừa lưới rộng 1180px không phải cuộn ngang. Không có
                 cột ĐVT riêng: đơn vị đi sau số Cần (dòng mặt hàng ở cách xem theo lệnh, dòng nhóm ở cách xem theo
                 mặt hàng), nói một lần. */}
             <colgroup>
               <col style={{ width: 36 }} /><col style={{ width: 248 }} />
               <col style={{ width: 96 }} /><col style={{ width: 64 }} /><col style={{ width: 80 }} />
+              {haiNoi && <><col style={{ width: 104 }} /><col style={{ width: 124 }} /></>}
               <col style={{ width: 128 }} /><col style={{ width: 160 }} /><col style={{ width: 104 }} />
               <col style={{ width: 156 }} /><col />
             </colgroup>
@@ -440,6 +446,8 @@ export function LuoiVatTu({
                 <th className="n">Cần</th>
                 <th className="n" title={TIEU_DE_DA_CO}>Đã có</th>
                 <th className="n">Còn thiếu</th>
+                {haiNoi && <th className="n">Tồn xưởng</th>}
+                {haiNoi && <th className="n">Tồn văn phòng</th>}
                 <th>Phiếu mua</th>
                 <th>Bước của phiếu</th>
                 <th>Ngày có hàng</th>
@@ -448,10 +456,10 @@ export function LuoiVatTu({
               </tr>
             </thead>
             <tbody>
-              {items.length === 0 && loading && <EmptyRow colSpan={10} trangThai="dang-tai" />}
+              {items.length === 0 && loading && <EmptyRow colSpan={soCot} trangThai="dang-tai" />}
               {items.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={10} className="lds-trong">
+                  <td colSpan={soCot} className="lds-trong">
                     {q || tinh || loc.loai ? "Không dòng nào khớp điều kiện." : "Chưa lệnh nào cần vật tư."}
                   </td>
                 </tr>
@@ -459,7 +467,7 @@ export function LuoiVatTu({
               {items.map((n) => {
                 const mo = !dong.has(n.khoa);
                 return (
-                  <NhomDong key={n.khoa} n={n} xem={xem} mo={mo} onDoi={() => doiNhom(n.khoa)}
+                  <NhomDong key={n.khoa} n={n} xem={xem} mo={mo} haiNoi={haiNoi} onDoi={() => doiNhom(n.khoa)}
                     chon={chon} onChon={bat} canMua={canDeNghiMua} coGiu={coGiu} ban={ban}
                     onGiu={giuHang} moPhieu={moPhieu}
                     onNha={(d) => setNgLenh({ lsx_id: d.lsx_id, bai_ghep_id: d.bai_ghep_id, hoiNha: true })}
@@ -510,11 +518,13 @@ export function LuoiVatTu({
 
 // ============================================================================
 export function NhomDong({
-  n, xem, mo, onDoi, chon, onChon, canMua, coGiu, ban, onGiu, onNha, moPhieu, onMoLenh, onMoHang,
+  n, xem, mo, haiNoi = false, onDoi, chon, onChon, canMua, coGiu, ban, onGiu, onNha, moPhieu, onMoLenh, onMoHang,
 }: {
   n: LuoiOut["items"][number];
   xem: Xem;
   mo: boolean;
+  /** Có hai cột Tồn xưởng, Tồn văn phòng. */
+  haiNoi?: boolean;
   onDoi: () => void;
   chon: Map<string, LuoiDong>;
   onChon: (k: string) => void;
@@ -535,7 +545,7 @@ export function NhomDong({
     <>
       {l && (
         <tr className="gr lds-nhom">
-          <td colSpan={10} className="lead">
+          <td colSpan={haiNoi ? 12 : 10} className="lead">
             <div className="gl">
               {/* Nhãn và nút Giữ / Nhả đứng yên bên trái khi cuộn ngang. */}
               <span className="lds-dinh-trai">
@@ -581,6 +591,8 @@ export function NhomDong({
           <td className="n">{so(h.can)}<span className="lvt-u">{h.dvt}</span></td>
           <td className={`n${h.da_giu ? "" : " lvt-mu"}`}>{so(h.da_giu)}</td>
           <td className={`n${h.con_thieu > 0 ? " red" : " lvt-mu"}`}>{so(h.con_thieu)}</td>
+          {haiNoi && <OTon v={h.ton_xuong} />}
+          {haiNoi && <OTon v={h.ton_van_phong} />}
           {/* Dòng nhóm không có phiếu/bước/tình trạng riêng: Tồn kho, Đang về và ghi chú đặt dư dùng
               chung dải ô còn lại, để ghi chú dài không bị cắt trong cột Ghi chú hẹp. */}
           <td colSpan={5} title={h.ghi_chu.join("\n") || undefined}>
@@ -628,6 +640,9 @@ export function NhomDong({
               <td className="n">{so(d.can)}{xem === "lenh" && <span className="lvt-u">{d.dvt}</span>}</td>
               <td className={`n${d.da_giu ? "" : " lvt-mu"}`}>{so(d.da_giu)}</td>
               <td className={`n${d.con_thieu > 0 ? " red" : " lvt-mu"}`}>{so(d.con_thieu)}</td>
+              {/* Xem theo mặt hàng: tồn đã nằm ở dòng nhóm, các lệnh bên dưới dùng chung số đó. */}
+              {haiNoi && (xem === "lenh" ? <OTon v={d.ton_xuong} /> : <td />)}
+              {haiNoi && (xem === "lenh" ? <OTon v={d.ton_van_phong} /> : <td />)}
               <td>{chuaKhai && !d.phieu ? <ChuaKhaiDonVi d={d} /> : <OPhieu d={d} moPhieu={moPhieu} />}</td>
               <td>{d.phieu ? <Buoc b={d.phieu.buoc} /> : <span className="lvt-mu3">—</span>}</td>
               <td><NgayCoHang d={d} /></td>

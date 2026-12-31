@@ -63,5 +63,17 @@ export function giaoPhanCo(dong: DongLap[], khoa: string | null): DongLap[] {
   });
 }
 
+/** Đơn sản xuất có nhiều kho thành phẩm: đúng một kho còn hàng của phiếu thì lấy kho đó, hai kho cùng có thì
+ *  để người lập chọn (null), không kho nào có thì kho đầu. */
+export function khoTuChon(dong: DongLap[], khoIds: number[]): number | null {
+  const co = khoIds.filter((k) => dong.some((d) => d.ton_kho?.some((t) => t.kho_id === k && t.so_luong > 0)));
+  return co.length > 1 ? null : co[0] ?? khoIds[0] ?? null;
+}
+
+/** Tồn của dòng theo kho đang chọn; chưa chọn kho thì cộng các kho. */
+export const theoKho = (d: DongLap, khoId: number | null): DongLap => (d.ton_kho
+  ? { ...d, ton_kha_dung: d.ton_kho.reduce((t, k) => t + (khoId == null || k.kho_id === khoId ? k.so_luong : 0), 0) }
+  : d);
+
 export const thieuTon = (dong: DongLap[], d: DongLap) => tonSauKhiGiao(dong, d).conLai < -1e-9;
 export const vuotConPhaiGiao = (d: DongLap) => soCua(d) > d.con_phai_giao;

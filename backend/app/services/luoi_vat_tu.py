@@ -15,6 +15,8 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from ..models.purchase import LOAI_MUA_CHO_LSX
+from ..phan_he import KHO_GON, tat
+from ..repositories.kho_hang_repo import KhoHangRepository
 from .dinh_dang import _f, so_vn
 from .giu_cho_service import EPS_GIU, GiuChoService, _k_dong, _k_nhom
 from .kho_giay import co_kho, nhan_kho
@@ -143,7 +145,25 @@ def dung_luoi(giu: GiuChoService) -> dict:
         nhom = nhom_theo_hang.get(hang) or {}
         hang_out[kh_str] = _hang(hang, h0, nhom, ds, dang_ve.get(hang, []), mach, theo_o,
                                  giu_rows, lenh)
+    if not tat(KHO_GON):
+        _ton_theo_noi(kh, hang_theo_chuoi, dong, hang_out)
     return {"dong": dong, "lenh": lenh, "hang": hang_out}
+
+
+def _ton_theo_noi(kh, hang_theo_chuoi: dict[str, tuple], dong: list[dict], hang_out: dict[str, dict]) -> None:
+    """Hai cột Tồn xưởng, Tồn văn phòng (cờ `kho_gon`): tồn thật của mặt hàng ở các kho đã khai nơi đặt. Chỉ để
+    nhìn mà chuyển kho hay đề nghị mua, không vào phép tính thiếu. Kho chưa khai nơi thì không vào cột nào."""
+    noi = KhoHangRepository(kh.lots.db).noi_theo_kho()
+    ton = kh.lots.on_hand_by_kho(sorted(set(hang_theo_chuoi.values()))) if noi else {}
+    o: dict[str, dict] = {}
+    for k, hang in hang_theo_chuoi.items():
+        cong = {"xuong": 0.0, "van_phong": 0.0}
+        for kho_id, sl in ton.get(hang, {}).items():
+            if kho_id in noi:
+                cong[noi[kho_id]] += float(sl)
+        o[k] = {"ton_xuong": round(cong["xuong"], 4), "ton_van_phong": round(cong["van_phong"], 4)}
+    for d in (*dong, *hang_out.values()):
+        d.update(o[d["hang"]])
 
 
 def _dong(chu, hang, h, o, buoc, ph_o, mach, giu_rs, ma_don, *, nhom: dict | None = None) -> dict:
@@ -611,6 +631,9 @@ def xuat_xlsx(luoi: dict, *, xem: str = "lenh", q: str | None = None,
     ws.title = "Kế hoạch vật tư"
     dau = ["Lệnh", "Sản phẩm", "Khách", "Ngày giao", "Mặt hàng", "Khổ", "ĐVT", "Cần", "Đã có",
            "Còn thiếu", "Phiếu mua", "Bước của phiếu", "Ngày có hàng", "Tình trạng", "Ghi chú"]
+    hai_noi = not tat(KHO_GON)
+    if hai_noi:
+        dau[10:10] = ["Tồn xưởng", "Tồn văn phòng"]
     ws.append(dau)
     for c in ws[1]:
         c.font = Font(bold=True)
@@ -624,12 +647,16 @@ def xuat_xlsx(luoi: dict, *, xem: str = "lenh", q: str | None = None,
                 _ngay_vn(lv.get("han_giao_khach")), d["hang_ten"],
                 nhan_kho(d["kho_rong"], d["kho_dai"]) if co_kho(d["hang_loai"]) and d["kho_rong"]
                 else "",
-                d["dvt"], d["can"], d["da_giu"], d["con_thieu"], phieu,
+                d["dvt"], d["can"], d["da_giu"], d["con_thieu"],
+                *([d.get("ton_xuong"), d.get("ton_van_phong")] if hai_noi else []), phieu,
                 _NHAN_BUOC.get(ph["buoc"], "") if ph else "",
                 _ngay_co_hang_chu(d["ngay_co_hang"]), _NHAN_TT[d["tinh_trang"]],
                 "; ".join(d["ghi_chu"]),
             ])
-    for col, w in zip("ABCDEFGHIJKLMNO", (14, 26, 26, 12, 28, 14, 9, 11, 11, 11, 20, 20, 13, 15, 40)):
+    rong = [14, 26, 26, 12, 28, 14, 9, 11, 11, 11, 20, 20, 13, 15, 40]
+    if hai_noi:
+        rong[10:10] = [12, 14]
+    for col, w in zip("ABCDEFGHIJKLMNOPQ", rong):
         ws.column_dimensions[col].width = w
     out = BytesIO()
     wb.save(out)
