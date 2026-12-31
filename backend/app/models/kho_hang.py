@@ -50,6 +50,12 @@ class KhoHang(Base):
     #: Kho hàng thương mại (13/11/2026, chỉ In Hà Phương, mg 0477): ô Kho xuất của đơn thương mại chỉ liệt
     #: kê kho có cờ này. Ô tick chỉ hiện khi bật phân hệ `thuong_mai`.
     la_kho_thuong_mai: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=sa_false(), default=False)
+    #: Kho chứa thành phẩm (31/12/2026, chỉ In Hà Phương, mg 0555): ngoài `KHO-TP`, thành phẩm vào và giao từ kho có
+    #: cờ này. Chỉ đọc khi bật `kho_gon` (`services/kho_thanh_pham.py`).
+    chua_thanh_pham: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=sa_false(), default=False)
+    #: Kho nằm ở đâu: `xuong` | `van_phong` (31/12/2026, chỉ In Hà Phương, mg 0555). Kế hoạch vật tư đọc để tách tồn
+    #: ở xưởng và ở văn phòng. Trống = chưa khai, tồn kho đó không vào cột nào.
+    noi_kho: Mapped[str | None] = mapped_column(String(12), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False

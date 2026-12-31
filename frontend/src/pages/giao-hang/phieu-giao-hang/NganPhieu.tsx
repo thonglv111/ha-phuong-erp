@@ -44,10 +44,12 @@ const CON_GHI_DUOC = ["xuat_mot_phan", "cho_hoa_don", "hoa_don_mot_phan"];
 const SAU_DUYET = [{ unit: { id: "kho", title: "Gửi kho xuất" }, title: null }];
 
 export function NganPhieu({
-  id, eventTick, navigate, len, xuong, onDong, onDoi, onSua, chiXem = false,
+  id, eventTick, loiXuatKho, navigate, len, xuong, onDong, onDoi, onSua, chiXem = false,
 }: {
   id: number;
   eventTick: number;
+  /** Vừa xác nhận xong mà kho chưa xuất được. */
+  loiXuatKho?: string | null;
   navigate?: NavigateFn;
   len?: () => void;
   xuong?: () => void;
@@ -197,6 +199,7 @@ export function NganPhieu({
         cauHoiBo="Bỏ lý do đang gõ?"
       >
         {loi && <p className="lds-do" role="alert">{loi}</p>}
+        {loiXuatKho && <p className="lds-do" role="alert">{loiXuatKho}</p>}
         {coQuyTrinh && <><DaiTraLai duong={duyet.duong} dong={dongDuyet} /><DaiDaSua duong={duyet.duong} /></>}
         {p && huy.mo && (
           <KhungHuyPhieu ma={p.ma} huy={huy} goiY="VD: Khách hẹn lại ngày nhận"

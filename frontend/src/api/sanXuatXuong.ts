@@ -68,6 +68,8 @@ export interface NhapKhoBuoc {
   con_gui: number;
   da_gui: number;
   da_nhan: number;
+  /** Có thì bấm là vào thẳng kho này (cờ `kho_gon`), không chờ kho nhận. */
+  kho_ten?: string | null;
 }
 
 /** Bước chạy CHUNG của bài ghép: số đã ghi và số kế hoạch là của CẢ bài, ghi ở lệnh nào cũng cộng vào đó. */
@@ -150,6 +152,9 @@ export interface KetQuaGuiKho {
   cong_viec_id: number;
   so_luong: number;
   don_vi: string | null;
+  kho_ten?: string | null;
+  /** Đã gửi nhưng chưa vào kho được, câu của máy chủ. */
+  loi_nhap_kho?: string | null;
 }
 
 export interface LanCan {

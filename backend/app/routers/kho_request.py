@@ -51,7 +51,7 @@ from ..services.thuong_mai.luot_xuat import kho_huy_luot_xuat
 from ..services.kho_giay import (
     DON_VI_M2, DON_VI_TO_KHO, co_don_vi_goc, khoa_ton_cua, la_kho_to, to_tu_kg, to_tu_m2,
 )
-from ..services.kho_thanh_pham import hang_thanh_pham, id_kho_thanh_pham
+from ..services.kho_thanh_pham import hang_thanh_pham, ids_kho_thanh_pham
 from ..services.kho_xuat_vuot import duoc_xuat_vuot
 from ..services.mua_cho import mua_cho_cua_dong, mua_cho_theo_dot
 from ..services.quyen_kho import xem_ton_kho
@@ -164,11 +164,16 @@ def _ten_map(db: Session, reqs) -> dict[str, dict[int, str]]:
             {r.phieu_giao_hang_id for r in reqs if r.loai == "XUAT"}),
         "giao_dong": NguonPhieuKhoRepository(db).don_theo_dong_phieu(
             {getattr(ln, "phieu_giao_hang_dong_id", None) for r in reqs for ln in r.lines}),
-        # Mặt hàng thành phẩm trên trang + id Kho thành phẩm: đề nghị có thành phẩm thì phiếu chỉ
-        # lập ở kho đó (`kho_thanh_pham`) ⇒ `kho_bat_buoc_id`.
+        # Mặt hàng thành phẩm trên trang + các kho thành phẩm (KHO-TP đứng đầu): đề nghị có thành phẩm thì
+        # phiếu chỉ lập ở kho đó (`kho_thanh_pham`) ⇒ `kho_bat_buoc_id`.
         "tp": hang_thanh_pham(db, {(ln.hang_loai, ln.hang_id) for r in reqs for ln in r.lines}),
-        "kho_tp": id_kho_thanh_pham(db),
+        "kho_tp": ids_kho_thanh_pham(db),
     }
+
+
+def _kho_tp_cua(req, kho_tp: list[int]) -> int | None:
+    """Kho thành phẩm mà đề nghị phải làm: kho đã ghi trên đề nghị nếu là kho thành phẩm, không thì KHO-TP."""
+    return req.kho_id if req.kho_id in kho_tp else (kho_tp[0] if kho_tp else None)
 
 
 def _so_nhap_kho(hang_svc, req, ln, m) -> SoNhapKhoOut | None:
@@ -408,7 +413,7 @@ def _serialize(req, *, db: Session, can_view_stock: bool, can_view_cost: bool,
         giao_khach_ten=giao[3] if giao else None,
         giao_xe_bien_so=giao[4] if giao else None,
         giao_tai_xe_ten=giao[5] if giao else None,
-        kho_bat_buoc_id=(ten_map.get("kho_tp") if not getattr(req, "dieu_chuyen", False) and any(
+        kho_bat_buoc_id=(_kho_tp_cua(req, ten_map.get("kho_tp") or []) if not getattr(req, "dieu_chuyen", False) and any(
             (ln.hang_loai, ln.hang_id) in ten_map.get("tp", ()) for ln in req.lines) else None),
         # Gỡ nhãn UTC trước khi ra JSON: Postgres trả `can_luc` AWARE, còn FE (`fmtGioCan`,
         # `isOverdue`) đọc naive = giờ NHÀ MÁY — để nguyên là thủ kho thấy giờ cần lệch +7h.

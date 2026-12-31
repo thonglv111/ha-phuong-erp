@@ -66,6 +66,10 @@ class MayThietBiService(CatalogService):
         Gói ĐÃ CÓ id thì GIỮ NGUYÊN, không đụng vào: id là sợi dây nối tới những phiếu đã sinh, cấp
         lại là đứt hết lịch sử của gói đó.
         """
+        from ..phan_he import KHO_GON, tat
+
+        if tat(KHO_GON):   # ô "Làm xong nhập kho" chỉ In Hà Phương có
+            data = {k: v for k, v in data.items() if k != "kho_nhap_id"}
         tui = data.get("fields_theo_loai")
         if not isinstance(tui, dict) or not isinstance(tui.get("lich_bao_tri"), list):
             return data
@@ -102,6 +106,24 @@ class MayThietBiService(CatalogService):
             self.repo.db.commit()
         return obj
 
+    def kho_nhap_options(self) -> list[dict]:
+        """Kho cho ô "Làm xong nhập kho" (`{id, ma, ten}`) — các kho thành phẩm (cờ `kho_gon`)."""
+        from ..repositories.kho_hang_repo import KhoHangRepository
+        from .kho_thanh_pham import ids_kho_thanh_pham
+
+        ids = ids_kho_thanh_pham(self.repo.db)
+        kho = KhoHangRepository(self.repo.db).theo_ids(ids)
+        return [{"id": i, "ma": kho[i].ma, "ten": kho[i].ten} for i in ids if i in kho]
+
+    def gan_ten_kho_nhap(self, items) -> None:
+        """Tên kho ở ô "Làm xong nhập kho" cho cả trang, một câu."""
+        from ..repositories.kho_hang_repo import KhoHangRepository
+
+        ids = {it.kho_nhap_id for it in items if it.kho_nhap_id}
+        ten = KhoHangRepository(self.repo.db).ten_theo_ids(ids) if ids else {}
+        for it in items:
+            it.kho_nhap_ten = ten.get(it.kho_nhap_id)
+
     def phong_ban_options(self) -> list[dict]:
         """TỔ cho ô "Tổ đứng máy" (`{id, ma, ten}`) — cùng định nghĩa ô tổ của công đoạn."""
         return [{"id": d.id, "ma": d.code, "ten": d.name} for d in self.repo.to_san_xuat()]
@@ -120,6 +142,12 @@ class MayThietBiService(CatalogService):
     # -- validate (§8) --
     def _validate(self, data: dict, obj: MayThietBi | None = None) -> None:
         self._kiem_to(data, obj)
+        kho_id = data.get("kho_nhap_id")
+        if kho_id and kho_id != getattr(obj, "kho_nhap_id", None):
+            from .kho_thanh_pham import ids_kho_thanh_pham
+
+            if kho_id not in ids_kho_thanh_pham(self.repo.db):
+                raise MayThietBiValidationError("Làm xong nhập kho: chọn một kho thành phẩm.")
         if not (data.get("ma") or "").strip():
             raise MayThietBiValidationError("Mã máy không được trống.")
         if not (data.get("ten") or "").strip():

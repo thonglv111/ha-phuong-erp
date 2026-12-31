@@ -22,8 +22,9 @@ from ...models.phieu_giao_hang import (
 )
 from ...models.thuong_mai import LXTM_HUY
 from ...models.user import User
-from ...phan_he import GIAO_HANG_HP, tat
+from ...phan_he import GIAO_HANG_HP, KHO_GON, tat
 from ...repositories.audit_repo import AuditLogRepository
+from ...repositories.kho_hang_repo import KhoHangRepository
 from ...repositories.loc_danh_sach import hom_nay_vn
 from ...repositories.phieu_giao_hang_repo import PhieuGiaoHangRepository
 from ...repositories.rbac_repo import RoleRepository
@@ -33,10 +34,10 @@ from ..delivery_service import DeliveryError, DeliveryService
 from ..dinh_dang import so_vn
 from ..giao_hang_hp import phuong_thuc as cach_giao
 from ..hoa_don_ban.sua_xuat import LoiSuaSoXuat
-from ..kho_thanh_pham import id_kho_thanh_pham
+from ..kho_thanh_pham import id_kho_thanh_pham, ids_kho_thanh_pham
 from ..rbac_service import AuthorizationService
 from ..stock_request_service import StockRequestError
-from ..thanh_pham_khai_bao import CumBan, cum_ban
+from ..thanh_pham_khai_bao import CumBan, cum_ban, thanh_pham_cua_cum
 from ..thuong_mai.don_thuong_mai import DonThuongMaiError, ma_dvt_cua_dong
 from ..thuong_mai.luot_xuat import LuotXuatService, kho_xuat_thuong_mai
 from .kho import SoDong, _Phieu, kiem_hoa_don, so_kho
@@ -143,10 +144,10 @@ class PhieuGiaoHangService:
         return cho
 
     def kho_xuat(self) -> dict:
-        """Kho chọn được trên phiếu: đơn sản xuất chỉ Kho thành phẩm, đơn thương mại là các kho thương mại."""
-        tp = id_kho_thanh_pham(self.db)
-        kho = self.db.get(KhoHang, tp) if tp is not None else None
-        return {"san_xuat": [{"id": kho.id, "ten": kho.ten}] if kho else [],
+        """Kho chọn được trên phiếu: đơn sản xuất chỉ kho thành phẩm (In Hà Phương có thể khai nhiều kho), đơn
+        thương mại là các kho thương mại."""
+        tp = [k for i in ids_kho_thanh_pham(self.db) if (k := self.db.get(KhoHang, i)) is not None]
+        return {"san_xuat": [{"id": k.id, "ten": k.ten} for k in tp],
                 "thuong_mai": [{"id": i, "ten": ten} for i, ten in self.repo.kho_thuong_mai()]}
 
     def hang_cua_don(self, *, order_ids, actor, scope, kho_id=None, xem_tien=False) -> list[dict]:
@@ -161,6 +162,8 @@ class PhieuGiaoHangService:
                 dong = {k: h[k] for k in ("order_line_id", "ten", "dvt", "con_phai_giao", "giao_duoc", "ton",
                                           "ton_khoa", "ton_kha_dung", "he_so")}
                 dong["ma_hang"] = ma.get(h["hang_id"])
+                if not tat(KHO_GON) and "kha_dung_kho" in h:
+                    dong["ton_kho"] = [{"kho_id": k, "so_luong": round(sl, 3)} for k, sl in h["kha_dung_kho"].items()]
                 dong.update(order_id=o.id, order_no=o.order_no, dia_chi_giao=o.delivery_address,
                             nguoi_nhan=o.delivery_contact_name, sdt_nguoi_nhan=o.delivery_contact_phone)
                 if xem_tien:
@@ -184,7 +187,7 @@ class PhieuGiaoHangService:
                 "con_phai_giao": n["con_phai_giao"], "giao_duoc": n["giao_duoc"], "ton": n["ton_that"],
                 # Hai dòng cùng `ton_khoa` ăn chung một số tồn (đã trừ phần các yêu cầu giao đang giữ).
                 "hang_id": n["tp_id"], "ton_khoa": f"tp:{n['tp_id']}" if n["tp_id"] else None,
-                "ton_kha_dung": n["con_kho"], "he_so": 1,
+                "ton_kha_dung": n["con_kho"], "he_so": 1, "kha_dung_kho": n["kha_dung_kho"],
             } for n in cac_cum]
         for o in orders:
             if o.source_type == SOURCE_THUONG_MAI:
@@ -257,8 +260,8 @@ class PhieuGiaoHangService:
         if not orders:
             raise PhieuGiaoHangError("Phiếu chưa có mặt hàng nào.")
         self._chan_don(list(orders.values()), khach_id)
-        kho_id = self._kho_cua_phieu(list(orders.values()), data.get("kho_id"))
         dong = self._gom_dong(orders, data["dong"])
+        kho_id = self._kho_cua_phieu(list(orders.values()), data.get("kho_id"), [d[1] for d in dong])
 
         if phieu is None:
             phieu = PhieuGiaoHang(ma=self.repo.cap_ma(), nguoi_lap_id=actor.id, ban_sua=1, trang_thai=PGH_NHAP)
@@ -366,16 +369,45 @@ class PhieuGiaoHangService:
             raise PhieuGiaoHangError(
                 "Đơn thương mại và đơn sản xuất xuất từ hai kho khác nhau nên không chung một phiếu.")
 
-    def _kho_cua_phieu(self, orders: list[Order], kho_id) -> int | None:
+    def _kho_lai(self, phieu: PhieuGiaoHang, orders: dict[int, Order]) -> int | None:
+        """Xét lại kho xuất của phiếu đã lưu theo hàng trên phiếu."""
+        dau = {(d.order_id, d.order_line_id) for d in phieu.dong}
+        cum = [c for oid, o in orders.items() for c in cum_ban(o) if (oid, c.dong_dau.id) in dau]
+        return self._kho_cua_phieu(list(orders.values()), phieu.kho_id, cum)
+
+    def _kho_cua_phieu(self, orders: list[Order], kho_id, cums: list[CumBan]) -> int | None:
         if orders[0].source_type == SOURCE_THUONG_MAI:
             try:
                 return kho_xuat_thuong_mai(self.db, kho_id).id
             except DonThuongMaiError as e:
                 raise PhieuGiaoHangError(str(e)) from None
         tp = id_kho_thanh_pham(self.db)
+        cac_kho = ids_kho_thanh_pham(self.db)
+        if len(cac_kho) > 1:
+            return self._kho_dang_co_hang(orders, kho_id, cums, cac_kho)
         if kho_id and tp is not None and int(kho_id) != tp:
             raise PhieuGiaoHangError("Đơn sản xuất xuất từ Kho thành phẩm.")
         return tp
+
+    def _kho_dang_co_hang(self, orders: list[Order], kho_id, cums: list[CumBan], cac_kho: list[int]) -> int:
+        """Nhiều kho thành phẩm (In Hà Phương, cờ `kho_gon`): phiếu lấy ở kho đang có hàng của nó. Kho đã chọn
+        mà có hàng thì giữ, chỉ một kho có thì lấy kho đó, hai kho cùng có mà chưa chọn thì đòi chọn, chưa kho
+        nào có thì giữ kho đã chọn hoặc kho mặc định (nháp lập trước, lúc xuất xét lại)."""
+        kho_id = int(kho_id) if kho_id else None
+        ten = KhoHangRepository(self.db).ten_theo_ids(cac_kho)
+        if kho_id is not None and kho_id not in cac_kho:
+            raise PhieuGiaoHangError(f"Đơn sản xuất xuất từ {' hoặc '.join(ten[i] for i in cac_kho)}.")
+        don = {ln.id: o for o in orders for ln in o.lines}
+        tp_ids = {tp.id for c in cums if (tp := thanh_pham_cua_cum(self.db, don[c.dong_dau.id], c)) is not None}
+        ton = StockLotRepository(self.db).on_hand_by_kho([("vat_tu", i) for i in tp_ids]) if tp_ids else {}
+        co = [k for k in cac_kho if any(per.get(k, 0) > 1e-9 for per in ton.values())]
+        if kho_id in co:
+            return kho_id
+        if len(co) == 1:
+            return co[0]
+        if not co:
+            return kho_id or cac_kho[0]
+        raise PhieuGiaoHangError(f"Hàng của phiếu đang có ở {' và '.join(ten[i] for i in co)}. Chọn kho xuất.")
 
     # ===================================================================== Xác nhận, gửi kho
     def xac_nhan(self, id, *, ban, actor, scope) -> tuple[PhieuGiaoHang, object]:
@@ -410,7 +442,7 @@ class PhieuGiaoHangService:
         Gửi thẳng kho thì `gui_kho` kiểm bằng cách lập thật."""
         orders = {d.order_id: self.orders.get_by_id(d.order_id) for d in phieu.dong}
         self._chan_don(list(orders.values()), phieu.customer_id)
-        phieu.kho_id = self._kho_cua_phieu(list(orders.values()), phieu.kho_id)
+        phieu.kho_id = self._kho_lai(phieu, orders)
         self._chan_thieu_cach_giao(phieu)
         try:
             self.delivery._chan_ngay_qua_khu(phieu.ngay_giao)
@@ -430,6 +462,8 @@ class PhieuGiaoHangService:
             if d.so_luong > h["con_phai_giao"]:
                 raise PhieuGiaoHangError(
                     f"«{h['ten']}» của đơn {no} chỉ còn phải giao {so_vn(h['con_phai_giao'])}.")
+            if not tat(KHO_GON) and "kha_dung_kho" in h:
+                h["ton_kha_dung"] = h["kha_dung_kho"].get(phieu.kho_id, 0.0)
             if h["ton_khoa"] is None:
                 raise PhieuGiaoHangError(f"«{h['ten']}» của đơn {no} chưa có hàng trong kho.")
             g = can.setdefault(h["ton_khoa"], [h["ten"], 0.0, h["ton_kha_dung"], h["he_so"]])
@@ -448,7 +482,7 @@ class PhieuGiaoHangService:
         cùng mặt hàng không lấy quá tồn. Lỗi ở giữa thì người gọi rollback, không còn gì."""
         orders = {d.order_id: self.orders.get_by_id(d.order_id) for d in phieu.dong}
         self._chan_don(list(orders.values()), phieu.customer_id)
-        phieu.kho_id = self._kho_cua_phieu(list(orders.values()), phieu.kho_id)
+        phieu.kho_id = self._kho_lai(phieu, orders)
         if not sau_duyet:  # duyệt xong thì không xét lại: đã kiểm lúc gửi duyệt
             self._chan_thieu_cach_giao(phieu)
         self.repo.khoa_khach(phieu.customer_id)
@@ -512,6 +546,18 @@ class PhieuGiaoHangService:
             g = cong.setdefault(k, {**ln, "sl_de_nghi": 0})
             g["sl_de_nghi"] += ln["sl_de_nghi"]
         self.delivery._chan_thieu_ton(list(cong.values()), kho_id)
+        if tat(KHO_GON):
+            return
+        # Nhiều kho thành phẩm: tổng mọi kho đủ chưa chắc kho này đủ, vì phiếu khác có thể đang giữ hàng ở đây.
+        # Phần giữ đã gồm cả phiếu này (vừa lập), nên chỉ cần tồn không thấp hơn tổng phần giữ.
+        kd = self.delivery.kha_dung_theo_ma({i for _loai, i in cong})
+        for (_loai, i), ln in cong.items():
+            thieu = kd[i]["giu_kho"].get(kho_id, 0.0) - kd[i]["ton_kho"].get(kho_id, 0.0)
+            if thieu > 1e-9:
+                con = max(0.0, float(ln["sl_de_nghi"]) - thieu)
+                ten = KhoHangRepository(self.db).ten_theo_ids([kho_id]).get(kho_id) or "Kho"
+                raise PhieuGiaoHangError(f"{ten} chỉ còn giao được {so_vn(int(con + 1e-9))}, phần còn lại phiếu "
+                                         f"khác đang giữ. Phiếu cần {so_vn(int(float(ln['sl_de_nghi']) + 0.5))}.")
 
     def _lap_thuong_mai(self, phieu, orders, *, actor):
         kho = self.db.get(KhoHang, phieu.kho_id)

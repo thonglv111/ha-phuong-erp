@@ -74,7 +74,7 @@ export function NganDongChay({ chiTiet, busy, exec, tenTo, moSanNhan = false, kh
 
   const guiKho = async () => {
     if (!nhapKho) return;
-    if (await exec.guiNhapKho(cv.id, `Đã gửi nhập kho ${voiDv(nhapKho.con_gui, dvRa)}.`)) setDaGui(nhapKho);
+    if (await exec.guiNhapKho(cv.id, `${nhapKho.kho_ten ? "Đã nhập kho" : "Đã gửi nhập kho"} ${voiDv(nhapKho.con_gui, dvRa)}.`)) setDaGui(nhapKho);
   };
 
   return (
@@ -156,7 +156,7 @@ export function NganDongChay({ chiTiet, busy, exec, tenTo, moSanNhan = false, kh
               <>
                 {nhapKho.con_gui > 0 && (canThucHien ? (
                   <Button variant="secondary" disabled={busy || daGui === nhapKho} onClick={() => void guiKho()}>
-                    Gửi kho {voiDv(nhapKho.con_gui, dvRa)}
+                    {nhapKho.kho_ten ? "Nhập kho" : "Gửi kho"} {voiDv(nhapKho.con_gui, dvRa)}
                   </Button>
                 ) : <span className="nv-canh">{voiDv(nhapKho.con_gui, dvRa)} chưa gửi kho</span>)}
                 {nhapKho.da_gui > 0 ? (

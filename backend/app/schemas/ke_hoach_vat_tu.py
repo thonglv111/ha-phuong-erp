@@ -442,6 +442,9 @@ class LuoiDong(BaseModel):
     #: Đã xuất + đã giữ trong kho + đã giữ trên đơn đang về — cột "Đã có" trên lưới.
     da_giu: float
     con_thieu: float
+    #: Tồn ở các kho khai là xưởng / văn phòng (cờ `kho_gon`), chỉ để nhìn. Cờ tắt thì vắng.
+    ton_xuong: float | None = None
+    ton_van_phong: float | None = None
     #: Số sẽ đề nghị mua nếu tick (phần thiếu theo bảng cân đối) — chỉ dòng "Cần mua".
     so_de_nghi: float = 0
     phieu: LuoiPhieu | None = None
@@ -518,6 +521,9 @@ class LuoiHang(BaseModel):
     dvt: str
     ton: float = 0
     dang_ve: float = 0
+    #: Xem `LuoiDong.ton_xuong`.
+    ton_xuong: float | None = None
+    ton_van_phong: float | None = None
     #: Giấy / vật tư: tồn / đang về cùng mã + cùng khổ, KHÁC đơn vị gốc — bày cạnh, không trừ.
     cung_kho_khac_don_vi: list[CungKhoKhacDonVi] = Field(default_factory=list)
     #: [MỚI 10/10/2026] Xem `LuoiDong.don_vi_chua_khai`.

@@ -36,6 +36,28 @@ def dung_yeu_cau_kho(db: Session):
     )
 
 
+def xuat_kho_ngay(db: Session, req, *, actor) -> str | None:
+    """Người xác nhận phiếu cũng giữ kho xuất (cờ `kho_gon`): lập và ghi sổ phiếu xuất luôn, không chờ ai bấm
+    thêm. Gọi SAU commit của đề nghị. Trả câu lỗi khi không ghi sổ được (vd kỳ kho đã khóa): đề nghị vẫn nằm ở
+    kho chờ làm như thường."""
+    from ...routers.kho_voucher import get_service
+    from ..delivery_notify import kho_ghi_so_hang_giao
+    from ..stock_voucher_service import StockVoucherError
+    from ..thuong_mai.don_thuong_mai import DonThuongMaiError
+    from ..thuong_mai.luot_xuat import LuotXuatService
+
+    req_id = req.id
+    kho = get_service(db)
+    try:
+        LuotXuatService(db, request_service=kho.request_service, voucher_service=kho).ghi_so_ngay(
+            req=req, actor=actor)
+    except (DonThuongMaiError, StockVoucherError) as e:
+        db.rollback()
+        return str(e)
+    kho_ghi_so_hang_giao(db, req_id, actor=actor)
+    return None
+
+
 def dung_dich_vu(db: Session) -> PhieuGiaoHangService:
     # DeliveryService KHÔNG nối kho: lên chuyến không tự gửi kho, phiếu gom thành một đề nghị.
     delivery = DeliveryService(DeliveryRepository(db), OrderRepository(db), EmployeeRepository(db),

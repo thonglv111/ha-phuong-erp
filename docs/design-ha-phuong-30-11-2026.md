@@ -303,6 +303,8 @@ Theo luật một mục menu là một module, muốn tách quyền thì phải 
 
 ## 5. Điều chuyển kho hai bước: kho đi xuất, kho nhận nhập
 
+Từ 31/12/2026 thay bằng chuyển một lần bấm (cờ `kho_gon`), xem `docs/design-chuyen-kho-6-kho-ha-phuong.md`. Phần dưới giữ làm lịch sử.
+
 Trạng thái: thiết kế đã chốt 30/11/2026, chưa code.
 
 ### Nhu cầu

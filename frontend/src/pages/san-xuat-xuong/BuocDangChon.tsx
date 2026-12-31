@@ -149,6 +149,8 @@ function HangNhapKho({ congViecId, nhapKho, donVi, duocGui, phu, hd }: {
   // Gửi xong mà số mới chưa về thì nút vẫn khoá, khỏi bấm lần hai theo số cũ.
   const [daBam, setDaBam] = useState<NhapKhoBuoc | null>(null);
   const hienNut = duocGui && nhapKho.con_gui > 0;
+  // Bấm là vào thẳng kho (In Hà Phương), không chờ kho nhận.
+  const thang = !!nhapKho.kho_ten;
   if (!hienNut && nhapKho.da_gui <= 0) return null;
   const gui = async () => { if (await hd.guiNhapKho(congViecId)) setDaBam(nhapKho); };
   return (
@@ -156,11 +158,17 @@ function HangNhapKho({ congViecId, nhapKho, donVi, duocGui, phu, hd }: {
       {hienNut && (
         <button type="button" className={`sxx-nut${phu ? "" : " sxx-nut--toi"}`}
           disabled={hd.busy || daBam === nhapKho} onClick={() => void gui()}>
-          <Icon name="warehouse" size={15} /><span>Gửi nhập kho {num(nhapKho.con_gui)} {donVi}</span>
+          <Icon name="warehouse" size={15} /><span>{thang ? "Nhập kho" : "Gửi nhập kho"} {num(nhapKho.con_gui)} {donVi}</span>
         </button>
       )}
-      {nhapKho.da_gui > 0 && <span><span className="sxx-mu">Đã gửi kho</span>{num(nhapKho.da_gui)} {donVi}</span>}
-      {nhapKho.da_gui > 0 && <span><span className="sxx-mu">Kho đã nhận</span>{num(nhapKho.da_nhan)} {donVi}</span>}
+      {thang && hienNut && <span><span className="sxx-mu">Vào</span>{nhapKho.kho_ten}</span>}
+      {!thang && nhapKho.da_gui > 0 && <span><span className="sxx-mu">Đã gửi kho</span>{num(nhapKho.da_gui)} {donVi}</span>}
+      {nhapKho.da_gui > 0 && (
+        <span><span className="sxx-mu">{thang ? "Đã nhập" : "Kho đã nhận"}</span>{num(nhapKho.da_nhan)} {donVi}</span>
+      )}
+      {thang && nhapKho.da_gui > nhapKho.da_nhan && (
+        <span><span className="sxx-mu">Chờ kho nhập</span>{num(nhapKho.da_gui - nhapKho.da_nhan)} {donVi}</span>
+      )}
     </div>
   );
 }

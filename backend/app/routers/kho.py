@@ -23,7 +23,7 @@ from ..repositories.audit_repo import AuditLogRepository
 from ..repositories.kho_hang_repo import KhoHangRepository
 from ..repositories.kho_vi_tri_repo import KhoViTriRepository
 from ..repositories.user_repo import UserRepository
-from ..phan_he import DIEU_CHUYEN_HAI_BUOC, tat
+from ..phan_he import DIEU_CHUYEN_HAI_BUOC, KHO_GON, chan_khi_tat, tat
 from pydantic import BaseModel, Field
 from ..schemas.kho_hang import (
     KhoHangIn, KhoHangListOut, KhoHangRow, KhoViTriIn, KhoViTriListOut, KhoViTriRow,
@@ -150,6 +150,21 @@ def toi_lam_duoc(kho_id: int, db: Annotated[Session, Depends(get_db)],
     from ..services import quan_ly_kho
 
     return {"lam_duoc": quan_ly_kho.duoc_lam_o_kho(db, user, kho_id)}
+
+
+@router.get("/{kho_id}/chuyen-sang", dependencies=[Depends(chan_khi_tat(KHO_GON))])
+def chuyen_sang(kho_id: int, db: Annotated[Session, Depends(get_db)],
+                user: Annotated[User, Depends(require_permission("kho", "read"))]) -> dict:
+    """Các kho người đang đăng nhập chuyển hàng của kho này sang được: giữ kho đi thì mọi kho, không thì
+    những kho mình giữ. Cùng luật với `StockVoucherService.dieu_chuyen`."""
+    from ..services import quan_ly_kho
+    from ..services.kho_thanh_pham import ids_kho_thanh_pham
+
+    tp = set(ids_kho_thanh_pham(db))
+    giu_kho_di = quan_ly_kho.duoc_lam_o_kho(db, user, kho_id)
+    return {"kho_den": [{"id": k.id, "ma": k.ma, "ten": k.ten, "kho_thanh_pham": k.id in tp}
+                        for k in KhoHangRepository(db).list(active=True, page=1, size=500)[0]
+                        if k.id != kho_id and (giu_kho_di or quan_ly_kho.duoc_lam_o_kho(db, user, k.id))]}
 
 
 @router.put("/{kho_id}/quan-ly")

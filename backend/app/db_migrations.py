@@ -22519,3 +22519,27 @@ def _migrate_o_xem_tong_gia_von(db: Session) -> None:
 
 
 MIGRATIONS.append(("0554_o_xem_tong_gia_von", _migrate_o_xem_tong_gia_von))
+
+
+def _migrate_kho_gon(db: Session) -> None:
+    """0555 (31/12/2026, chỉ In Hà Phương đọc, cờ `kho_gon`) — kho gọn:
+    `kho_hang.chua_thanh_pham` (kho chứa thành phẩm ngoài `KHO-TP`), `kho_hang.noi_kho` (`xuong` | `van_phong`)
+    và `may_thiet_bi.kho_nhap_id` (bước cuối chạy máy này thì hàng vào kho nào).
+
+    `KHO-TP` là kho thành phẩm sẵn có nên đánh dấu luôn; kho khác không đoán theo tên, người dùng tự khai.
+    Idempotent."""
+    insp = inspect(db.get_bind())
+    bang = set(insp.get_table_names())
+    them = [(b, c, k) for b, c, k in (
+        ("kho_hang", "chua_thanh_pham", "BOOLEAN NOT NULL DEFAULT FALSE"),
+        ("kho_hang", "noi_kho", "VARCHAR(12)"),
+        ("may_thiet_bi", "kho_nhap_id", "INTEGER"),
+    ) if b in bang and c not in _existing_columns(insp, b)]
+    for b, c, k in them:
+        db.execute(text(f"ALTER TABLE {b} ADD COLUMN {c} {k}"))
+    if "kho_hang" in bang:
+        db.execute(text("UPDATE kho_hang SET chua_thanh_pham = true WHERE ma = 'KHO-TP'"))
+    db.commit()
+
+
+MIGRATIONS.append(("0555_kho_gon", _migrate_kho_gon))

@@ -18,7 +18,7 @@ ASSIGNABLE = (
     "kho_max_dai", "kho_max_rong", "kho_min_dai", "kho_min_rong",
     "kho_kem_dai", "kho_kem_rong", "vung_in_dai", "vung_in_rong", "nhip_giay_mm",
     "le_hong_mm", "duoi_thang_mau_mm",
-    "fields_theo_loai", "active", "to_ids",
+    "fields_theo_loai", "active", "to_ids", "kho_nhap_id",
 )
 
 

@@ -18,6 +18,7 @@ from typing import Any
 
 from sqlalchemy import inspect as sa_inspect
 
+from ..models.kho_hang import KhoHang
 from ..models.khuon_be import NHAN_LOAI_KHUON
 from ..models.may_thiet_bi import ma_don_vi_goc
 from ..models.user import User
@@ -120,6 +121,9 @@ NHAN: dict[str, str] = {
     # Khuôn bế · kho
     "vi_tri": "Vị trí",
     "la_kho_thuong_mai": "Kho hàng thương mại",
+    "chua_thanh_pham": "Kho thành phẩm",
+    "noi_kho": "Nơi đặt kho",
+    "kho_nhap_id": "Làm xong nhập kho",
     "ngay_lam": "Ngày làm",
     "khach_hang_id": "Khách hàng",
     "dai_cm": "Dài",
@@ -487,7 +491,19 @@ def anh_chup(obj: Any) -> dict[str, Any]:
         _chup_khuon(obj, ra)
     if getattr(obj, "__tablename__", "") == "cong_doan":
         ra.pop("tooling_type", None)
+    if getattr(obj, "__tablename__", "") == "kho_hang":
+        ra["noi_kho"] = {"xuong": "Xưởng", "van_phong": "Văn phòng"}.get(ra.get("noi_kho"))
+    if getattr(obj, "__tablename__", "") == "may_thiet_bi":
+        _chup_kho_nhap(obj, ra)
     return ra
+
+
+def _chup_kho_nhap(obj: Any, ra: dict[str, Any]) -> None:
+    """Ô "Làm xong nhập kho" in TÊN kho."""
+    kid = ra.get("kho_nhap_id")
+    s = sa_inspect(obj).session
+    kho = s.get(KhoHang, kid) if s is not None and kid else None
+    ra["kho_nhap_id"] = kho.ten if kho is not None else None
 
 
 def _chup_khuon(obj: Any, ra: dict[str, Any]) -> None:

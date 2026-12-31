@@ -336,4 +336,37 @@ describe("NganLapPhieu ở bản cài giao_hang_hp", () => {
     expect(screen.getByRole("radio", { name: "Giao nội bộ" })).toBeInTheDocument();
     expect(screen.queryByText("Biển số xe")).not.toBeInTheDocument();
   });
+
+  describe("hai kho thành phẩm", () => {
+    const HAI_KHO = [{ id: 1, ten: "Thành phẩm xưởng", xuat_luon: false }, { id: 2, ten: "Thành phẩm cửa hàng", xuat_luon: true }];
+    const moDon1 = async (xuong: number, cuaHang: number) => {
+      goi.khoXuat.mockResolvedValue({ san_xuat: HAI_KHO, thuong_mai: [], nhan_gui: "confirm" });
+      goi.donLayDuoc.mockResolvedValue({ items: [don(1, 7, "Đồng Tiến")], total: 1, trang: 1 });
+      goi.hangCuaDon.mockResolvedValue([{ ...hang(1, 50), ton_kha_dung: xuong + cuaHang,
+        ton_kho: [{ kho_id: 1, so_luong: xuong }, { kho_id: 2, so_luong: cuaHang }] }]);
+      render(<NganLapPhieu id={null} donId={1} onDong={onDong} onXong={onXong} />);
+      await screen.findByRole("textbox", { name: "Số lượng Hộp chung của DH-1" });
+    };
+
+    it("một kho có hàng thì tự lấy kho đó, mình giữ kho thì bấm là xuất luôn", async () => {
+      goi.xacNhan.mockResolvedValue({ id: 9, ma: "PGH0009", ban_sua: 2, loi_xuat_kho: "Kho chưa xuất được." });
+      await moDon1(0, 80);
+      expect(screen.getByRole("combobox", { name: "Kho xuất" })).toHaveValue("2");
+      expect(screen.getByText("Tồn 80")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Xác nhận và xuất kho" }));
+      await waitFor(() => expect(onXong).toHaveBeenCalledWith(9, "Kho chưa xuất được."));
+      expect(goi.lap.mock.calls[0][1]).toMatchObject({ kho_id: 2 });
+    });
+
+    it("hai kho cùng có hàng thì phải chọn, tồn đọc theo kho đã chọn", async () => {
+      await moDon1(60, 20);
+      expect(screen.getByText("Hàng đang có ở cả hai kho, chọn kho xuất.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Xác nhận" })).toBeDisabled();
+      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Kho xuất" }), "2");
+      expect(screen.getByText("thiếu 30")).toBeInTheDocument();
+      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Kho xuất" }), "1");
+      expect(screen.getByText("Tồn 60")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Xác nhận" })).toBeEnabled();
+    });
+  });
 });

@@ -1,7 +1,7 @@
 /** Ngăn LẬP phiếu giao hàng (và sửa phiếu Nháp, Bị trả lại): cột trái khách và thông tin giao, cột phải
  *  hàng lấy từ đơn bán. Số tồn, còn phải giao, đơn giá là của máy chủ. */
 import { PackagePlus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 
 import { ApiError } from "../../../api/client";
 import {
@@ -25,7 +25,8 @@ import {
 import { NganPhai, useDongNgan } from "../../ke-toan/shared/NganPhai";
 import { HopLayDon } from "./HopLayDon";
 import {
-  cacMonThieu, giaoPhanCo, goSoGiuConTro, soCua, thieuTon, tonSauKhiGiao, vuotConPhaiGiao, type DongLap,
+  cacMonThieu, giaoPhanCo, goSoGiuConTro, khoTuChon, soCua, theoKho, thieuTon, tonSauKhiGiao, vuotConPhaiGiao,
+  type DongLap,
 } from "./lapPhieu";
 import { useMoDon } from "./moDon";
 import "../../ke-toan/ke-toan.css";
@@ -89,7 +90,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
   traViec?: ReactNode;
   onDong: () => void;
   /** Đã lưu hoặc xác nhận xong: trang nạp lại bảng và mở phiếu. */
-  onXong: (id: number) => void;
+  onXong: (id: number, loiXuatKho?: string) => void;
 }) {
   const { token } = useAuth();
   const can = useCan();
@@ -103,8 +104,13 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
   const [tt, setTt] = useState<ThongTin>(thongTinTrong);
   const [khach, setKhach] = useState<Khach | null>(null);
   const [thuongMai, setThuongMai] = useState(false);
-  const [dong, setDong] = useState<DongLap[]>([]);
+  const [dongGoc, setDong] = useState<DongLap[]>([]);
   const [kho, setKho] = useState<KhoXuat | null>(null);
+  // In Hà Phương: đơn sản xuất có hơn một kho thành phẩm. Phiếu tự lấy kho đang có hàng, tồn đọc theo kho đó.
+  const nhieuKhoSx = !thuongMai && (kho?.san_xuat.length ?? 0) > 1;
+  const khoXuat = nhieuKhoSx ? tt.kho_id ?? khoTuChon(dongGoc, kho!.san_xuat.map((k) => k.id)) : tt.kho_id;
+  const dong = useMemo(
+    () => (nhieuKhoSx ? dongGoc.map((d) => theoKho(d, khoXuat)) : dongGoc), [dongGoc, nhieuKhoSx, khoXuat]);
   const [khoLoi, setKhoLoi] = useState(false);
   const [daLuu, setDaLuu] = useState<{ id: number; ban: number; ma: string } | null>(null);
   const [doi, setDoi] = useState(false);
@@ -199,7 +205,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
       setKhach({ id: dau.khach_id, ten: dau.khach_ten, mst: dau.khach_ma_so_thue, dia_chi: dau.khach_dia_chi });
       setThuongMai(dau.thuong_mai);
       setTt((t) => ({
-        ...t, kho_id: khoId,
+        ...t, kho_id: dau.thuong_mai ? khoId : t.kho_id,
         dia_chi: t.dia_chi || dau.dia_chi_giao || "",
         nguoi_nhan: t.nguoi_nhan || dau.nguoi_nhan || "",
         sdt_nguoi_nhan: t.sdt_nguoi_nhan || dau.sdt_nguoi_nhan || "",
@@ -262,7 +268,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
 
   const thieu = cacMonThieu(dong);
   const soDongThieu = dong.filter((d) => thieuTon(dong, d)).length;
-  const coDong = !!khach && dong.length > 0 && dong.every((d) => soCua(d) > 0) && (!thuongMai || tt.kho_id != null);
+  const coDong = !!khach && dong.length > 0 && dong.every((d) => soCua(d) > 0) && (!(thuongMai || nhieuKhoSx) || khoXuat != null);
   const thieuCach = coCachGiao ? loiCachGiao(cach) : null;
   // Địa chỉ lấy ở phiếu. Khách tự lấy hàng thì không đòi; bản cài không ghi cách giao thì đơn sản xuất
   // luôn đi giao (máy chủ kiểm lại y hệt).
@@ -280,7 +286,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
     try {
       if (!luu || doi) {
         const than: PhieuGiaoLapIn = {
-          customer_id: khach.id, ...tt, ...(coCachGiao ? { phuong_thuc: cachDeLuu(cach) } : {}),
+          customer_id: khach.id, ...tt, kho_id: khoXuat, ...(coCachGiao ? { phuong_thuc: cachDeLuu(cach) } : {}),
           dong: dong.map((d) => ({ order_id: d.order_id, order_line_id: d.order_line_id, so_luong: soCua(d) })),
         };
         const r = luu
@@ -290,8 +296,9 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
         setDaLuu(luu);
         setDoi(false);
       }
-      if (xacNhan) await phieuGiaoHangApi.xacNhan(token, luu.id, luu.ban);
-      onXong(luu.id);
+      const xong = xacNhan ? await phieuGiaoHangApi.xacNhan(token, luu.id, luu.ban) : null;
+      if (xong?.loi_xuat_kho) onXong(luu.id, xong.loi_xuat_kho);
+      else onXong(luu.id);
     } catch (e) {
       const nguoiKhacSua = e instanceof ApiError && e.status === 409;
       const cau = cauLoi(e, "Không lưu được phiếu.");
@@ -357,10 +364,10 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
   });
   // Chưa biết kho bắt duyệt hay không, hoặc đang hỏi đường duyệt: nút mờ, chưa hứa "Xác nhận" hay "Gửi".
   const choDuong = (!kho && !khoLoi) || dangCho;
-  const chuGui = xemTruoc ? chuNutGui(xemTruoc).nhan : kho?.nhan_gui === "submit" ? "Gửi duyệt" : "Xác nhận";
-  const tenKho = thuongMai
-    ? kho?.thuong_mai.find((k) => k.id === tt.kho_id)?.ten
-    : kho?.san_xuat[0]?.ten;
+  const khoDang = (thuongMai ? kho?.thuong_mai : kho?.san_xuat)?.find((k) => k.id === khoXuat);
+  const chuGui = xemTruoc ? chuNutGui(xemTruoc).nhan : kho?.nhan_gui === "submit" ? "Gửi duyệt"
+    : khoDang?.xuat_luon ? "Xác nhận và xuất kho" : "Xác nhận";
+  const tenKho = thuongMai || nhieuKhoSx ? khoDang?.ten : kho?.san_xuat[0]?.ten;
 
   const goSo = (e: ChangeEvent<HTMLInputElement>, d: DongLap) =>
     goSoGiuConTro(e.target, (so) => suaDong(dong.map((x) => (x === d ? { ...x, so } : x))));
@@ -433,10 +440,17 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
               <option value="" disabled>Chọn kho</option>
               {kho?.thuong_mai.map((k) => <option key={k.id} value={k.id}>{k.ten}</option>)}
             </select>
+          ) : nhieuKhoSx ? (
+            <select className="pgh-o" value={khoXuat ?? ""} onChange={(e) => sua({ kho_id: Number(e.target.value) })}>
+              <option value="" disabled>Chọn kho</option>
+              {kho!.san_xuat.map((k) => <option key={k.id} value={k.id}>{k.ten}</option>)}
+            </select>
           ) : (
             <span className="pgh-co-dinh">{tenKho}</span>
           )}
         </O>
+        {nhieuKhoSx && khoXuat == null && dong.length > 0
+          && <span className="pgh-sai">Hàng đang có ở cả hai kho, chọn kho xuất.</span>}
         {/* Bản cài Hà Phương: biển số đi theo xe chọn ở Cách giao, không gõ tay. */}
         {!coCachGiao && (
           <O nhan="Biển số xe">

@@ -63,7 +63,7 @@ from ..models.delivery import (
     YC_DA_HUY,
 )
 from ..models.delivery import LAN_GIAO_DANG_CHAY
-from ..phan_he import GIAO_HANG, tat
+from ..phan_he import GIAO_HANG, KHO_GON, tat
 from ..models.order import SOURCE_THUONG_MAI, STATUS_ORDERED
 from ..models.stock_request import REQ_DONE
 from ..models.role import SCOPE_ALL, SCOPE_DEPARTMENT, SCOPE_OWN
@@ -256,14 +256,14 @@ class DeliveryService:
                 chua_giao = int(ln.qty) - int(da_cua_req.get(ln.order_line_id, 0))
                 if chua_giao > 0:
                     dang_giu[ln.order_line_id] = dang_giu.get(ln.order_line_id, 0) + chua_giao
-        for o, cum, so in self._phieu_cho_duyet():
+        for o, cum, so, _kho in self._phieu_cho_duyet():
             if o.id == order.id:
                 for od in cum.dong:
                     dang_giu[od.id] = dang_giu.get(od.id, 0) + so
         return dat, da_giao, dang_giu
 
     def _phieu_cho_duyet(self) -> list[tuple]:
-        """`[(đơn, cụm, số)]` của các phiếu giao hàng đang chờ duyệt: chưa có yêu cầu giao nhưng đã
+        """`[(đơn, cụm, số, kho)]` của các phiếu giao hàng đang chờ duyệt: chưa có yêu cầu giao nhưng đã
         giữ hàng, để lúc duyệt xong không bị hết. Nháp thì không. Bản còn module Giao hàng không có
         phiếu nên không hỏi DB."""
         if not tat(GIAO_HANG):
@@ -273,8 +273,8 @@ class DeliveryService:
             return []
         orders = self.orders.theo_ids_kem_dong([r[0] for r in rows])
         cums = {oid: {od.id: c for c in cum_ban(o) for od in c.dong} for oid, o in orders.items()}
-        return [(orders[oid], cums[oid][lid], int(so))
-                for oid, lid, so, _kho in rows if lid in cums.get(oid, {})]
+        return [(orders[oid], cums[oid][lid], int(so), kho)
+                for oid, lid, so, kho in rows if lid in cums.get(oid, {})]
 
     def con_phai_giao(self, order_id: int) -> dict[int, int]:
         """{order_line_id: còn phải giao} = đặt − đã giao − đang GIỮ (xem `dang_giu_hang`).
@@ -294,20 +294,21 @@ class DeliveryService:
     def kha_dung_theo_ma(self, tp_ids) -> dict[int, dict]:
         """Tồn của mã thành phẩm và phần các yêu cầu giao (MỌI đơn) đang giữ mà kho CHƯA xuất.
 
-        `{tp_id: {"ton_kho": {kho_id: sl}, "ton": tổng, "giu": {order_id: sl}}}`. Thành phẩm thuộc
+        `{tp_id: {"ton_kho": {kho_id: sl}, "ton": tổng, "giu": {order_id: sl}, "giu_kho": {kho_id: sl}}}`.
+        `giu_kho` = phần giữ tính theo kho ghi trên phiếu giao (yêu cầu không có phiếu ⇒ `KHO-TP`). Thành phẩm thuộc
         về khách (11/10/2026), nên tồn của mã là hàng của khách — đơn nào của khách cũng dùng được,
         trừ phần đơn khác đã lập yêu cầu giao giữ. Phần giữ = SL dòng − max(đã xuất kho, đã giao): đã
         xuất thì tồn đã giảm (đang trên xe), đã giao thẳng thì chưa từng vào kho — trừ lần nữa là
         đếm hai lần.
 
         Tồn chỉ đếm Kho thành phẩm (12/10/2026) — thành phẩm chỉ vào / ra kho đó (`kho_thanh_pham`)."""
-        from .kho_thanh_pham import ton_o_kho_thanh_pham
+        from .kho_thanh_pham import id_kho_thanh_pham, ton_o_kho_thanh_pham
 
         ids = sorted({int(i) for i in tp_ids if i})
         if not ids:
             return {}
         ton = ton_o_kho_thanh_pham(self.deliveries.db, [("vat_tu", i) for i in ids])
-        ra = {i: {"ton_kho": dict(ton.get(("vat_tu", i), {})), "giu": {}} for i in ids}
+        ra = {i: {"ton_kho": dict(ton.get(("vat_tu", i), {})), "giu": {}, "giu_kho": {}} for i in ids}
         for i in ids:
             ra[i]["ton"] = float(sum(ra[i]["ton_kho"].values()))
         dong = self.deliveries.dong_giu_theo_ma(ids)
@@ -315,6 +316,11 @@ class DeliveryService:
         giu = self.yeu_cau_dang_giu(reqs.values())
         xuat = self.deliveries.da_xuat_theo_yeu_cau_giao(giu)
         da_giao = self.deliveries.da_giao_cua_nhieu_yeu_cau(sorted(giu))
+        kho_tp, kho_phieu = None, {}
+        if not tat(KHO_GON):   # một kho thành phẩm thì phần giữ nằm hết ở đó, khỏi hỏi DB
+            kho_tp = id_kho_thanh_pham(self.deliveries.db)
+            kho_phieu = PhieuGiaoHangRepository(self.deliveries.db).kho_theo_phieu(
+                r.phieu_giao_hang_id for r in reqs.values() if r.id in giu)
         for req, ln in dong:
             if req.id not in giu:
                 continue
@@ -324,13 +330,18 @@ class DeliveryService:
             if con > 0:
                 g = ra[int(ln.hang_id)]["giu"]
                 g[req.order_id] = g.get(req.order_id, 0.0) + con
+                gk = ra[int(ln.hang_id)]["giu_kho"]
+                kho = kho_phieu.get(req.phieu_giao_hang_id) or kho_tp
+                gk[kho] = gk.get(kho, 0.0) + con
         from .thanh_pham_khai_bao import thanh_pham_cua_cum
 
-        for o, cum, so in self._phieu_cho_duyet():
+        for o, cum, so, kho in self._phieu_cho_duyet():
             tp = None if o.source_type == SOURCE_THUONG_MAI else thanh_pham_cua_cum(self.deliveries.db, o, cum)
             if tp is not None and tp.id in ra:
                 g = ra[tp.id]["giu"]
                 g[o.id] = g.get(o.id, 0.0) + so
+                gk = ra[tp.id]["giu_kho"]
+                gk[kho or kho_tp] = gk.get(kho or kho_tp, 0.0) + so
         return ra
 
     def nguon_giao_theo_cum(self, order) -> list[dict]:
@@ -420,6 +431,9 @@ class DeliveryService:
                     "tp_id": tp.id if tp is not None else None,
                     "co_lenh": any(lenh.get(od.id) for od in c.dong),
                     "ton_kho": ton_kho,
+                    # Còn giao được ở TỪNG kho thành phẩm, đã trừ phần các phiếu khác đang giữ ở kho đó.
+                    "kha_dung_kho": {k: max(0.0, sl - v["giu_kho"].get(k, 0.0))
+                                     for k, sl in v["ton_kho"].items() if sl > 1e-9} if v else {},
                     "lsx_ids": sorted({s for od in c.dong for s in lenh.get(od.id, [])}),
                     "dat": int(c.so_luong),
                     "da_giao": int(da_giao.get(d, 0)),
@@ -459,7 +473,7 @@ class DeliveryService:
                     chua_giao = int(ln.qty) - int(da_giao_req[req.id].get(ln.order_line_id, 0))
                     if chua_giao > 0:
                         dang_giu[ln.order_line_id] = dang_giu.get(ln.order_line_id, 0) + chua_giao
-        for o, cum, so in self._phieu_cho_duyet():
+        for o, cum, so, _kho in self._phieu_cho_duyet():
             if o.id in cums:
                 for od in cum.dong:
                     dang_giu[od.id] = dang_giu.get(od.id, 0) + so
@@ -1658,8 +1672,13 @@ class DeliveryService:
             if co + 1e-9 < float(ln["sl_de_nghi"]):
                 h = self.deliveries.db.get(VatTuInAn, ln["hang_id"]) if ln["hang_loai"] == "vat_tu" else None
                 ten = getattr(h, "ten", None) or f"mặt hàng #{ln['hang_id']}"
+                ten_kho = "Kho thành phẩm"
+                if not tat(KHO_GON) and kho_id is not None:
+                    from ..repositories.kho_hang_repo import KhoHangRepository
+
+                    ten_kho = KhoHangRepository(self.deliveries.db).ten_theo_ids([kho_id]).get(int(kho_id), ten_kho)
                 raise DeliveryError(
-                    f"Kho thành phẩm chỉ còn {co:g} «{ten}», chuyến cần {float(ln['sl_de_nghi']):g}. "
+                    f"{ten_kho} chỉ còn {co:g} «{ten}», chuyến cần {float(ln['sl_de_nghi']):g}. "
                     "Chờ nhập kho thêm.")
 
     def doi_ke_hoach(self, trip_id, *, actor, scope=None, employee_id=None, ghi_chu_phan_cong=None,

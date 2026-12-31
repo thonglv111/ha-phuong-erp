@@ -43,7 +43,7 @@ from ..repositories.stock_lot_repo import goc_cua
 from .kho_xuat_vuot import duoc_xuat_vuot
 from .kho_giay import DON_VI_TO_KHO, chuan_kho, co_don_vi_goc, co_kho, khoa_dong, khoa_ton, nhan_kho
 from ..storage import get_storage, key_from_url, url_from_key
-from ..phan_he import CHUYEN_KHO_TP, XUAT_KHO_AM, tat
+from ..phan_he import CHUYEN_KHO_TP, KHO_GON, XUAT_KHO_AM, tat
 from .dinh_dang import so_vn
 
 # Đính kèm phiếu kho: byte đi qua storage.py (LocalStorage <backend>/static hoặc MinIO) rồi phục vụ
@@ -233,13 +233,14 @@ class StockVoucherService:
 
     def create(self, *, user, request_id: int, kho_id: int, lines: list[dict],
                ngay: date | None = None, ma: str | None = None,
-               _dc_dest: bool = False, ghi_so: bool = False, **header) -> StockVoucher:
+               _dc_dest: bool = False, ghi_so: bool = False, _bo_giu_kho: bool = False, **header) -> StockVoucher:
         # Khóa trước khi đọc trạng thái: người gửi có thể đang hủy đề nghị đúng lúc này.
         req = self.requests.khoa_nhieu([request_id]).get(int(request_id))
         if req is None:
             raise StockVoucherError("Không tìm thấy yêu cầu.")
         # Phiếu nhập đích của điều chuyển do hệ dựng thay kho nhận — người kho đi không cần quản lý kho nhận.
-        if not _dc_dest:
+        # `_bo_giu_kho` (cờ `kho_gon`): thao tác một lần bấm đã tự gác quyền ở cửa của nó.
+        if not (_dc_dest or _bo_giu_kho):
             self._kiem_kho(user, kho_id)
         # Luật 1: mọi phiếu phải ứng theo một yêu cầu ĐÃ DUYỆT.
         if req.trang_thai not in REQUEST_FULFILLABLE:
@@ -479,18 +480,24 @@ class StockVoucherService:
         NHẬP thành phẩm vào kho khác ⇒ chặn — gồm cả vế nhập đích của điều chuyển, nên thành phẩm
         không điều chuyển ra khỏi Kho thành phẩm được. XUẤT thành phẩm từ kho khác ⇒ chặn, trừ vế xuất
         nguồn của điều chuyển (đường đưa thành phẩm còn sót ở kho khác VỀ Kho thành phẩm)."""
-        from .kho_thanh_pham import hang_thanh_pham, id_kho_thanh_pham
+        from .kho_thanh_pham import hang_thanh_pham, ids_kho_thanh_pham, ten_kho_thanh_pham
 
         if loai == VOUCHER_XUAT and getattr(req, "dieu_chuyen", False):
             return
         # In Hà Phương (cờ `chuyen_kho_tp`, 18/11/2026): thành phẩm được chuyển sang kho khác (vd Cửa hàng)
         # và xuất từ kho đang giữ nó. Nhập thường (từ sản xuất) vẫn chỉ vào Kho thành phẩm.
-        if not tat(CHUYEN_KHO_TP) and (loai == VOUCHER_XUAT or getattr(req, "dieu_chuyen", False)):
+        # Bật thêm `kho_gon` thì điều chuyển chỉ qua lại giữa các kho thành phẩm.
+        if not tat(CHUYEN_KHO_TP) and (loai == VOUCHER_XUAT
+                                       or (getattr(req, "dieu_chuyen", False) and tat(KHO_GON))):
             return
         tp = hang_thanh_pham(self.vouchers.db, [(rl.hang_loai, rl.hang_id) for rl in req.lines])
-        kho_tp = id_kho_thanh_pham(self.vouchers.db)
-        if not tp or kho_tp is None or int(kho_id) == kho_tp:
+        kho_tp = ids_kho_thanh_pham(self.vouchers.db)
+        if not tp or not kho_tp or int(kho_id) in kho_tp:
             return
+        if len(kho_tp) > 1:
+            raise StockVoucherError(
+                f"Thành phẩm chỉ {'nhập vào' if loai == VOUCHER_NHAP else 'xuất từ'} "
+                f"{ten_kho_thanh_pham(self.vouchers.db)}.")
         raise StockVoucherError("Thành phẩm chỉ nhập vào Kho thành phẩm." if loai == VOUCHER_NHAP
                                 else "Thành phẩm chỉ xuất từ Kho thành phẩm.")
 
@@ -988,7 +995,7 @@ class StockVoucherService:
         except LoiSuaSoXuat as e:
             raise StockVoucherError(str(e)) from None
 
-    def post(self, voucher_id: int, user=None, cho_am: bool = False):
+    def post(self, voucher_id: int, user=None, cho_am: bool = False, _bo_giu_kho: bool = False):
         """Ghi sổ phiếu — điểm DUY NHẤT tồn kho đổi.
 
         MỘT giao dịch, MỘT commit — kể cả phần giữ chỗ (nhả khi xuất, chuyển đang-về → kho khi
@@ -1006,7 +1013,8 @@ class StockVoucherService:
             raise StockVoucherError("Không tìm thấy phiếu.")
         if v.trang_thai != VOUCHER_DRAFT:
             raise StockVoucherError("Chỉ ghi sổ được phiếu đang ở trạng thái Nháp.")
-        self._kiem_kho(user, v.kho_id)
+        if not _bo_giu_kho:
+            self._kiem_kho(user, v.kho_id)
         if v.request_id:
             self._chan_lenh_thu_hoi(v.request_id)
 
@@ -1378,12 +1386,21 @@ class StockVoucherService:
             raise StockVoucherError("Kho nguồn và kho đích phải khác nhau.")
         if not items:
             raise StockVoucherError("Chưa chọn mặt hàng để điều chuyển.")
-        # Chỉ kho đi khởi tạo (In Hà Phương): người quản lý kho đi.
-        self._kiem_kho(user, kho_nguon_id)
+        # Chỉ kho đi khởi tạo (In Hà Phương): người quản lý kho đi. Kho gọn (31/12/2026): chuyển một lần bấm,
+        # người giữ kho đi hay kho đến đều chuyển được.
+        from . import quan_ly_kho
+        gon = not tat(KHO_GON)
+        if not (gon and quan_ly_kho.duoc_lam_o_kho(self.vouchers.db, user, kho_den_id)):
+            self._kiem_kho(user, kho_nguon_id)
         # Thành phẩm nằm cố định ở Kho thành phẩm (12/10/2026): chỉ chuyển VỀ kho đó, không chuyển đi.
         # Vế nhập đích (`create(_dc_dest=True)`) cũng chặn — kiểm sớm để báo trước khi dựng gì.
-        from .kho_thanh_pham import hang_thanh_pham, id_kho_thanh_pham
+        from .kho_thanh_pham import (hang_thanh_pham, id_kho_thanh_pham, ids_kho_thanh_pham,
+                                     ten_kho_thanh_pham)
         kho_tp = id_kho_thanh_pham(self.vouchers.db)
+        if (gon and kho_den_id not in ids_kho_thanh_pham(self.vouchers.db)
+                and hang_thanh_pham(self.vouchers.db, [(it["hang_loai"], it["hang_id"]) for it in items])):
+            raise StockVoucherError(
+                f"Thành phẩm chỉ chuyển qua lại giữa các kho thành phẩm: {ten_kho_thanh_pham(self.vouchers.db)}.")
         if (tat(CHUYEN_KHO_TP) and kho_tp is not None and kho_den_id != kho_tp
                 and hang_thanh_pham(self.vouchers.db, [(it["hang_loai"], it["hang_id"]) for it in items])):
             raise StockVoucherError("Thành phẩm nằm ở Kho thành phẩm — không điều chuyển sang kho khác.")
@@ -1467,6 +1484,7 @@ class StockVoucherService:
         # phiếu nhập (xem `post`): trừ nguồn RỒI cộng đích cùng một nhịp, không trừ trước.
         xuat = self.create(
             user=user, request_id=src_req.id, kho_id=kho_nguon_id, ghi_chu=ghi_chu, lines=xuat_lines,
+            _bo_giu_kho=gon,
         )
         # Chụp VỊ TRÍ LẤY lên dòng xuất (03/11/2026): vị trí lô còn bị sửa về sau (sửa tồn, đổi kệ),
         # lịch sử chuyển kho phải giữ đúng chỗ đã lấy lúc bấm.
@@ -1510,8 +1528,7 @@ class StockVoucherService:
             user=user, request_id=dest_req.id, kho_id=kho_den_id, ghi_chu=ghi_chu,
             lines=nhap_lines, _dc_dest=True,
         )
-        from . import quan_ly_kho
-        if quan_ly_kho.bat():
+        if quan_ly_kho.hai_buoc():
             # HAI BƯỚC (In Hà Phương, design 30/11 phần 5): ghi sổ NGAY phiếu xuất kho đi (trừ tồn kho đi),
             # phiếu nhập kho nhận để nháp = "Chờ nhận" — người quản lý kho nhận đếm hàng rồi nhập
             # (`nhan_dieu_chuyen`). Trong lúc chờ, hàng "Đang chuyển": không thuộc tồn kho nào.
@@ -1535,7 +1552,7 @@ class StockVoucherService:
             return {"yeu_cau": dest_req, "phieu_xuat": xuat, "phieu_nhap": nhap,
                     "gia_von": tong_gia_von}
         try:
-            nhap = self.post(nhap.id, user)
+            nhap = self.post(nhap.id, user, _bo_giu_kho=gon)
         except StockVoucherError:
             self.vouchers.db.rollback()
             self.huy_dieu_chuyen(dest_req.id, "Chuyển kho không ghi sổ được", user)

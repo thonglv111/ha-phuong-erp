@@ -11,18 +11,20 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import CurrentUser, get_authorization_service, require_permission
 from ..models.role import SCOPE_OWN
+from ..models.stock_request import StockRequest
 from ..models.user import User
-from ..phan_he import module_bi_tat
+from ..phan_he import KHO_GON, module_bi_tat, tat
 from ..repositories.loc_danh_sach import hom_nay_vn
 from ..repositories.phieu_giao_hang_doc_repo import LocPhieu
 from ..schemas.giao_hang_hp import PhuongThucGiaoIn
+from ..services import quan_ly_kho
 from ..services.duyet import may
 from ..services.giao_hang_hp.phuong_thuc import bao_nguoi_giao_phieu
 from ..services.phieu_giao_hang import (
     LOAI_DUYET, PhieuGiaoHangConflict, PhieuGiaoHangError, PhieuGiaoHangNotFound, PhieuGiaoHangService,
 )
 from ..services.phieu_giao_hang.doc import PhieuGiaoHangDocService
-from ..services.phieu_giao_hang.dung import dung_dich_vu
+from ..services.phieu_giao_hang.dung import dung_dich_vu, xuat_kho_ngay
 from ..services.phieu_giao_hang.kho import bao_doi
 from ..services.phieu_xuat_ban_hang import PhieuXuatChuaCo
 from ..services.rbac_service import AuthorizationService
@@ -109,6 +111,12 @@ def _scope(authz: AuthorizationService, user: User) -> str:
     return authz.scope_for(user, MODULE) or SCOPE_OWN
 
 
+def _xuat_luon(db: Session, authz: AuthorizationService, user: User, kho_id: int | None) -> bool:
+    """Cờ `kho_gon`: người lập phiếu cũng đứng tên giữ kho xuất thì bấm là xuất kho luôn; còn lại chờ người giữ kho."""
+    return (not tat(KHO_GON) and kho_id is not None and authz.can(user, "kho", "create")
+            and quan_ly_kho.giu_kho(db, user, kho_id))
+
+
 def _ghi(db: Session, lam):
     try:
         ra = lam()
@@ -183,8 +191,12 @@ def bo_loc(doc: Doc, authz: Authz, user: Reader) -> dict:
 
 
 @router.get("/kho-xuat")
-def kho_xuat(svc: Service, user: Reader) -> dict:
-    return {**svc.kho_xuat(), "nhan_gui": may.nhan_gui(svc.db, LOAI_DUYET)}
+def kho_xuat(svc: Service, authz: Authz, user: Reader) -> dict:
+    ra = svc.kho_xuat()
+    if not tat(KHO_GON):
+        for k in (*ra["san_xuat"], *ra["thuong_mai"]):
+            k["xuat_luon"] = _xuat_luon(svc.db, authz, user, k["id"])
+    return {**ra, "nhan_gui": may.nhan_gui(svc.db, LOAI_DUYET)}
 
 
 @router.get("/don-lay-duoc")
@@ -265,12 +277,22 @@ def sua(phieu_id: int, body: PhieuSuaIn, svc: Service, db: Db, authz: Authz, use
 @router.post("/{phieu_id}/xac-nhan")
 def xac_nhan(phieu_id: int, body: BanIn, svc: Service, db: Db, authz: Authz, user: Writer) -> dict:
     _p, req = _ghi(db, lambda: svc.xac_nhan(phieu_id, ban=body.ban, actor=user, scope=_scope(authz, user)))
+    loi_xuat = None
     if req is not None:  # None: phiếu sang chờ duyệt, duyệt xong mới gửi kho
-        svc.stock_requests.thong_bao_yeu_cau_moi(req)  # SAU commit, không thì kho chưa thấy đề nghị
+        req_id = req.id
+        luon = _xuat_luon(db, authz, user, req.kho_id)
+        if luon:
+            loi_xuat = xuat_kho_ngay(db, req, actor=user)
+        if not luon or loi_xuat:
+            # SAU commit, không thì kho chưa thấy đề nghị
+            svc.stock_requests.thong_bao_yeu_cau_moi(db.get(StockRequest, req_id))
         if not module_bi_tat("giao_hang_hp"):
             bao_nguoi_giao_phieu(db, phieu_id)
     bao_doi()
-    return _chi_tiet(svc, authz, user, phieu_id)
+    ra = _chi_tiet(svc, authz, user, phieu_id)
+    if loi_xuat:
+        ra["loi_xuat_kho"] = f"Phiếu đã gửi kho nhưng chưa xuất được: {loi_xuat}"
+    return ra
 
 
 @router.post("/{phieu_id}/tra-hang")

@@ -6,11 +6,14 @@ import {
   ApiError, api,
   type SxBatchIn, type SxKetQuaNhanh, type SxSuaSoMeIn, type SxVatTuDeNghiIn, type SxVatTuNhapLaiIn,
 } from "../../api/client";
-import { sxxApi } from "../../api/sanXuatXuong";
+import { sxxApi, type KetQuaGuiKho } from "../../api/sanXuatXuong";
 import { useAuth } from "../../auth/useAuth";
 import type { ThsxExec } from "../ThsxExecPanels";
 
 const KHONG_DUNG = () => Promise.resolve(false);
+
+const cauNhapKho = (r: KetQuaGuiKho) =>
+  r.loi_nhap_kho ?? (r.kho_ten ? `Đã nhập vào ${r.kho_ten}` : `Đã gửi yêu cầu nhập kho ${r.ma}`);
 
 export interface HanhDongXuong {
   busy: boolean;
@@ -91,7 +94,7 @@ export function useHanhDongXuong(onXong: () => void): HanhDongXuong {
     ketThuc: (cvId, version) =>
       ok(chay(() => api.sanXuat.ketThuc(token!, cvId, { expected_version: version }), "Đã kết thúc.")),
     guiNhapKho: (cvId) =>
-      ok(chay(() => sxxApi.guiNhapKho(token!, cvId), (r) => `Đã gửi yêu cầu nhập kho ${r.ma}`)),
+      ok(chay(() => sxxApi.guiNhapKho(token!, cvId), cauNhapKho)),
     nhanKhuon: (cvId) => ok(chay(() => api.sanXuat.nhanKhuon(token!, cvId), "Đã nhận khuôn.")),
     yeuCauXuatKhuon: (cvId) =>
       ok(chay(() => api.sanXuat.yeuCauXuatKhuon(token!, cvId), "Đã gửi yêu cầu xuất khuôn cho kho.")),

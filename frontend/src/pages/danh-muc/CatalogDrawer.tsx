@@ -567,7 +567,7 @@ export function CatalogDrawer({ config, existing, onClose, onSaved }: {
               : (hint || undefined)} />
         ) : f.type === "checkbox" ? (
           <label className="rc-switch">
-            <input type="checkbox" checked={!!form[f.key]} onChange={(e) => set(f.key, e.target.checked)} />
+            <input type="checkbox" disabled={khoa} checked={!!form[f.key]} onChange={(e) => set(f.key, e.target.checked)} />
             <span className="rc-switch__slider" />
             <span className="rc-switch__label">{form[f.key] ? "Có" : "Không"}</span>
           </label>

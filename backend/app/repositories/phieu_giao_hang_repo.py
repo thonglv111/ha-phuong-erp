@@ -95,6 +95,14 @@ class PhieuGiaoHangRepository:
             .join(PhieuGiaoHang, PhieuGiaoHang.id == PhieuGiaoHangDong.phieu_id)
             .where(PhieuGiaoHang.trang_thai == PGH_CHO_DUYET)).all()]
 
+    def kho_theo_phieu(self, phieu_ids) -> dict[int, int | None]:
+        """`{phieu_id: kho_id}` một câu cho cả tập."""
+        ids = {int(i) for i in phieu_ids if i}
+        if not ids:
+            return {}
+        return dict(self.db.execute(
+            select(PhieuGiaoHang.id, PhieuGiaoHang.kho_id).where(PhieuGiaoHang.id.in_(ids))).all())
+
     def _ma_cua_don(self, order_id: int, *dieu_kien) -> list[str]:
         return list(self.db.execute(
             select(PhieuGiaoHang.ma).join(PhieuGiaoHangDong)
