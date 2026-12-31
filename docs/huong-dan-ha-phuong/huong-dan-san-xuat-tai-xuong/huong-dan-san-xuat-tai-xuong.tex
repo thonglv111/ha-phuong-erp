@@ -98,7 +98,7 @@ này, quý này, năm nay, 12 tháng qua hoặc \oo{Tuỳ chọn} một khoảng
 \so{3} Nút \oo{Lọc} mở bốn điều kiện: \oo{Trạng thái}, \oo{Cần lo}, \oo{Khách hàng}, \oo{Công đoạn đang làm}. Chọn một
 điều kiện thì hiện các giá trị kèm số lệnh, bấm là lọc ngay. \oo{Cần lo} có ba giá trị: \oo{Có việc cần ghi} (công đoạn
 đang làm còn chỗ ghi sản lượng), \oo{Chờ vật tư} (có đề nghị vật tư chưa xong), \oo{Chưa gửi kho} (công đoạn cuối
-còn số làm được mà chưa gửi nhập kho). \oo{Khách hàng} và \oo{Công đoạn đang làm} có ô gõ tìm. Điều kiện đã chọn hiện thành khối dưới thanh lọc,
+còn số làm được mà chưa nhập kho). \oo{Khách hàng} và \oo{Công đoạn đang làm} có ô gõ tìm. Điều kiện đã chọn hiện thành khối dưới thanh lọc,
 bấm dấu × để bỏ, hoặc \oo{Xoá bộ lọc} để bỏ hết. Bộ lọc nằm trên đường dẫn: gửi đường dẫn cho người khác là họ thấy đúng
 danh sách đó.
 
@@ -151,7 +151,7 @@ hàng sang nên dòng đầu ghi \oo{Kế hoạch nhận}: đó là số theo l�
 
 Mục nào trống thì không hiện: dặn dò của công đoạn (ghi chú kỹ thuật, ghi chú kế hoạch có người ghi và lúc ghi); khuôn;
 dải ghi sản lượng (mục \ref{ghi}); các lần ghi (ngày làm, \oo{Sản lượng}, \oo{Lỗi}, ghi chú; bấm một dòng để xem số
-từng người, mục \ref{xem-lan-ghi}); ở công đoạn cuối là hàng gửi nhập kho (mục \ref{gui-kho}) ngay dưới các lần ghi.
+từng người, mục \ref{xem-lan-ghi}); ở công đoạn cuối là hàng nhập kho (mục \ref{gui-kho}) ngay dưới các lần ghi.
 
 \so{5} Hàng \oo{Khuôn} chỉ có ở công đoạn dùng khuôn, như Bế: mã, tên, kích thước và nơi đang để khuôn. Quản đốc cầm
 khuôn trong tay thì bấm \oo{Đã nhận khuôn}, sau đó mới bấm \oo{Bắt đầu} được. Khuôn đang nằm trong kho thì nút là
@@ -269,29 +269,30 @@ In lại phiếu trước khi ghi.} Số người làm trên tờ cũ vẫn ché
 \end{itemize}
 
 \needspace{14\baselineskip}
-\section{Gửi thành phẩm nhập kho}\label{gui-kho}
+\section{Nhập kho thành phẩm}\label{gui-kho}
 
 \begin{boicanh}
-Công đoạn cuối làm ra thành phẩm. Hàng chỉ vào kho, và đơn chỉ xuất được cho khách, sau khi xưởng bấm gửi và kho nhận.
+Công đoạn cuối làm ra thành phẩm. Xưởng bấm \oo{Nhập kho} thì hàng vào kho ngay, và đơn xuất được cho khách.
 \end{boicanh}
 
 \rong{07-gui-nhap-kho.png}
 
-\so{1} Hàng \oo{Khuôn}: công đoạn dùng khuôn đã kết thúc thì có nút \oo{Trả khuôn}; trả rồi thì hàng ghi \oo{Đã trả}.
+\so{1} Nút \oo{Nhập kho} kèm số, ví dụ \q{Nhập kho 3.000 cái}, chỉ có ở công đoạn cuối và chỉ hiện khi còn số chưa nhập.
+Phần mềm tự tính số này: tổng \oo{Sản lượng} đã ghi trừ phần đã nhập. Không phải gõ số, nhiều lần ghi gộp vào một lần nhập.
+Ai có quyền \oo{Ghi sản lượng} thì bấm được, không cần là người giữ kho.
 
-\so{2} Nút \oo{Gửi nhập kho} kèm số, ví dụ \q{Gửi nhập kho 3.000 cái}, chỉ có ở công đoạn cuối và chỉ hiện khi còn số
-chưa gửi. Phần mềm tự tính số này: tổng \oo{Sản lượng} đã ghi trừ phần đã gửi. Không phải gõ số, nhiều lần ghi gộp vào một lần
-gửi. Bấm xong có thông báo kèm mã yêu cầu nhập, kho thấy ngay ở \duong{Kho hàng > Yêu cầu nhập xuất}. Ai có quyền
-\oo{Ghi sản lượng} thì bấm được.
+Dưới nút ghi hàng sẽ vào kho nào. Kho theo ô \oo{Làm xong nhập kho} của máy chạy công đoạn đó (danh mục Thiết bị \& Máy móc):
+máy in KTS ở văn phòng vào Thành phẩm cửa hàng, máy không khai thì vào kho thành phẩm ở xưởng. Bên cạnh là \oo{Đã nhập}.
+Phần mềm chưa ghi sổ được thì hiện lý do và số đó nằm ở \oo{Chờ kho nhập}: người giữ kho ghi sổ ở \duong{Kho hàng >
+Yêu cầu nhập xuất}.
 
-Cạnh nút là \oo{Đã gửi kho} và \oo{Kho đã nhận}. Kho lập phiếu nhập và ghi sổ xong thì \oo{Kho đã nhận} tăng ngay trên
-màn, không phải tải lại. Kho huỷ yêu cầu thì số đó quay lại nút để gửi lần nữa.
+Công đoạn dùng khuôn đã kết thúc thì hàng \oo{Khuôn} có nút \oo{Trả khuôn}; trả rồi thì hàng ghi \oo{Đã trả}.
 
-Không phải chờ làm xong cả lệnh: làm được đến đâu gửi đến đó. Công đoạn đã kết thúc mà còn số chưa gửi thì nút vẫn còn;
-tìm các lệnh này bằng \oo{Lọc}, \oo{Cần lo}, \oo{Chưa gửi kho}. Số đã gửi kho thì không sửa lần ghi xuống thấp hơn được.
+Không phải chờ làm xong cả lệnh: làm được đến đâu nhập đến đó. Công đoạn đã kết thúc mà còn số chưa nhập thì nút vẫn còn;
+tìm các lệnh này bằng \oo{Lọc}, \oo{Cần lo}, \oo{Chưa gửi kho}. Số đã nhập kho thì không sửa lần ghi xuống thấp hơn được.
 
-Hàng lỗi ghi vào ô \oo{Lỗi} kèm \oo{Ghi chú}, không tính vào số gửi kho. Lệnh không có thao tác đóng: mọi công đoạn đã
-kết thúc, đã gửi hết và kho đã nhận hết thì đơn hàng tự coi lệnh là xong. Thiếu so với số đặt thì đơn ghi
+Hàng lỗi ghi vào ô \oo{Lỗi} kèm \oo{Ghi chú}, không tính vào số nhập kho. Lệnh không có thao tác đóng: mọi công đoạn đã
+kết thúc và đã nhập kho hết thì đơn hàng tự coi lệnh là xong. Thiếu so với số đặt thì đơn ghi
 \oo{Làm thiếu} và thiếu bao nhiêu.
 
 \section{Vật tư và quy cách in}\label{vat-tu}
@@ -322,7 +323,7 @@ số lượng đặt, và hàng \oo{Mực in} với chip màu từng mặt. Đâ
 \section{Hộp thư và Công việc}\label{hop-thu}
 
 \begin{boicanh}
-Kho làm xong một yêu cầu bạn gửi (xin vật tư, hoặc gửi thành phẩm nhập kho) thì \oo{Hộp thư} hiện tin báo, kèm số đỏ
+Kho làm xong một yêu cầu bạn gửi (xin vật tư, hoặc nhập kho thành phẩm) thì \oo{Hộp thư} hiện tin báo, kèm số đỏ
 trên chuông.
 \end{boicanh}
 
@@ -332,7 +333,7 @@ trên chuông.
 Mỗi lần kho làm xong là một dòng tin.
 Trước đó, mỗi yêu cầu còn giữ một dòng tiến độ, đổi theo nấc mới nhất, từ
 \oo{Kho đã lập phiếu --- đang chuẩn bị} tới \oo{Kho đã cấp một phần}. Muốn xem số thì mở lại lệnh: khối \oo{Vật tư} ghi số đã xuất, công đoạn cuối
-ghi \oo{Kho đã nhận}.
+ghi \oo{Đã nhập}.
 
 Mục \oo{Công việc} trên thanh bên chỉ hiện khi bạn có đơn duyệt, việc ở xưởng không hiện ở đó. Việc cần làm vẫn xem ở màn
 \oo{Sản xuất tại xưởng}.
@@ -362,7 +363,7 @@ màn hình. Hai nút của khối \oo{Vật tư} xếp chồng ở đầu khối
 \item Vào màn từ thanh bên luôn ra danh sách lệnh. Muốn mở thẳng một lệnh thì dùng đường dẫn của lệnh đó; tải lại trang
 vẫn ở đúng lệnh.
 \item Phần mềm không tính khoán ở màn này; màn chỉ ghi số lượng.
-\item Kết thúc công đoạn cuối chưa phải là gửi kho. Kết thúc xong, còn nút \oo{Gửi nhập kho} thì phải bấm.
+\item Kết thúc công đoạn cuối chưa phải là nhập kho. Kết thúc xong, còn nút \oo{Nhập kho} thì phải bấm.
 \item Lệnh nằm trong bài ghép vẫn mở được ở màn này. Bước in chạy chung đứng đúng chỗ của nó trong dải công đoạn; ngay trên ô ghi
 có dòng báo tên bài ghép, các lệnh làm chung, số cả bài đã ghi và số còn lại theo kế hoạch của bài. Ghi ở lệnh nào cũng được, chỉ
 ghi một lần: lệnh kia thấy ngay số đã ghi. Ghi nhiều đợt vẫn được. Tổng \oo{Sản lượng} quá số \oo{Còn ghi được} thì dòng đó báo đỏ \q{Vượt N} và nút \oo{Ghi sản lượng}

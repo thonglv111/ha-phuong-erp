@@ -474,7 +474,7 @@ Lúc mới cài, bốn loại như sau:
 \midrule
 Báo giá & Chia ba nhánh. Báo giá thương mại không cần duyệt. Báo giá dưới 1 tỷ, không dưới vốn, trong mức của khách
 và đủ tiền giấy không cần duyệt. Còn lại: trưởng đơn vị của người đứng tên duyệt, phải ghi ý kiến, từ chối thì khóa báo giá. \\
-Phiếu giao hàng & Không cần duyệt. Người lập bấm \oo{Xác nhận} là đề nghị xuất sang kho. \\
+Phiếu giao hàng & Không cần duyệt. Người lập bấm \oo{Xác nhận} là đề nghị xuất sang kho; người lập giữ luôn kho đó thì xuất kho ngay. \\
 Đơn mua hàng & Không cần duyệt. Sơ đồ không có bước nào, người mua bấm \oo{Chốt đơn} là xong. \\
 Cập nhật hồ sơ & Một bước: trưởng đơn vị của người đứng tên duyệt. Từ chối thì đơn bị từ chối. \\
 \bottomrule
@@ -908,6 +908,9 @@ Bấm \oo{Thêm thiết bị \& máy móc}, hoặc mở một máy có sẵn. Ta
 \so{1} \oo{Nhóm máy}: chọn nhóm, ví dụ Bế, In. Thiếu nhóm thì bấm \oo{Thêm / xoá} cạnh đó.
 
 \so{2} \oo{Tổ đứng máy}: tick các tổ chạy được máy này. Ở danh mục Công đoạn, máy sẽ hiện theo tổ đã tick ở đây.
+
+\so{3} \oo{Làm xong nhập kho}: công đoạn cuối chạy trên máy này thì thành phẩm vào kho nào. Máy in KTS ở văn phòng chọn
+Thành phẩm cửa hàng. Để trống thì vào kho \oo{KHO-TP}.
 
 \oo{Hãng sản xuất}, \oo{Model}, \oo{Số seri}, \oo{Ghi chú} điền nếu có.}
 
@@ -1401,7 +1404,8 @@ khoản nợ riêng, hiện ở thẻ \oo{Mua hàng chờ chi} của màn Phiế
 
 \begin{boicanh}
 Mỗi kho khai ở đây tự hiện thành một mục dưới nhóm \oo{Kho hàng} trên thanh bên. \oo{Kho thành phẩm} (mã
-\oo{KHO-TP}) là kho cố định của phần mềm: thành phẩm chỉ nhập và xuất ở kho này.
+\oo{KHO-TP}) có sẵn, không xóa được nhưng đổi tên được, ví dụ thành Thành phẩm xưởng. Thành phẩm chỉ nhập, xuất và
+chuyển qua lại giữa các kho đánh dấu là kho thành phẩm.
 \end{boicanh}
 
 \rong[0.8\linewidth]{58-kho.png}
@@ -1409,10 +1413,17 @@ Mỗi kho khai ở đây tự hiện thành một mục dưới nhóm \oo{Kho h�
 \duong{Cấu hình danh mục > Khai báo kho}, bấm \oo{Thêm kho hàng}. \so{1} \oo{Tên}, ví dụ Kho giấy. \so{2}
 \oo{Vị trí kho}: kho nằm ở đâu, ví dụ Xưởng 2. Bấm \oo{Tạo mới}.
 
+\so{3} \oo{Kho thành phẩm}: bật cho kho chứa thành phẩm ngoài \oo{KHO-TP}, ví dụ Thành phẩm cửa hàng. Quên bật thì
+thành phẩm không nhập và không chuyển vào kho đó được.
+
+\so{4} \oo{Nơi đặt kho}: \oo{Xưởng} hoặc \oo{Văn phòng}. Màn \duong{Sản xuất > Kế hoạch vật tư} cộng tồn theo ô này
+vào hai cột \oo{Tồn xưởng} và \oo{Tồn văn phòng}: nơi kia còn hàng thì chuyển sang, không còn thì mua. Bỏ trống thì tồn
+của kho không vào cột nào.
+
 Kho để hàng thương mại (ví dụ Cửa hàng) thì bật thêm \oo{Kho hàng thương mại}. Ô \oo{Kho xuất} của đơn thương
 mại chỉ liệt kê kho có công tắc này; danh sách kho có thêm cột \oo{Kho hàng thương mại} ghi \q{Có}.
 
-\so{3} Tab \oo{Vị trí kho}: khai kệ, ô cất hàng trong kho (gõ tên như Kệ A1, bấm \oo{Thêm}). Lập lô hoặc phiếu
+\so{5} Tab \oo{Vị trí kho}: khai kệ, ô cất hàng trong kho (gõ tên như Kệ A1, bấm \oo{Thêm}). Lập lô hoặc phiếu
 nhập xuất sẽ chọn vị trí từ danh sách này. Tab này chỉ khai được sau khi
 bấm \oo{Tạo mới}: ngăn vẫn mở, bấm sang tab là khai tiếp.
 
@@ -1427,38 +1438,26 @@ quyền sửa Khai báo kho) làm được ở mọi kho.
 
 Khai người quản lý: mở kho ở \duong{Cấu hình danh mục > Khai báo kho}, tab \oo{Vị trí kho}. Khối \oo{Người quản lý
 kho} ở đầu tab. Chọn tài khoản ở ô \oo{Chọn tài khoản}, bấm \oo{Thêm}; một kho được nhiều người. Bấm thùng rác cuối
-dòng để bỏ một người. Ví dụ: thủ kho thành phẩm là người quản lý \oo{Kho thành phẩm}, nhân viên bán ở tiệm là người
-quản lý kho \oo{Cửa hàng}. Người có quyền Kho phạm vi \oo{Tất cả} cũng chỉ làm ở kho mình quản lý.
+dòng để bỏ một người. Ví dụ: thủ kho xưởng quản lý kho Vật tư xưởng và Thành phẩm xưởng, nhân viên bán ở tiệm quản
+lý kho Vật tư cửa hàng và Thành phẩm cửa hàng. Người có quyền Kho phạm vi \oo{Tất cả} cũng chỉ làm ở kho mình quản lý.
 
-Người không quản lý kho đang xem thì ở trang kho đó không có nút lập phiếu, \oo{Chuyển kho}; gọi thẳng vào phần mềm
-cũng bị chặn. Bán tại quầy cũng theo luật này: người bán không quản lý kho Cửa hàng thì \oo{Xuất ngay} của đơn
+Người không quản lý kho đang xem thì ở trang kho đó không có nút lập phiếu; gọi thẳng vào phần mềm cũng bị chặn. Bán tại quầy cũng theo luật này: người bán không quản lý kho Cửa hàng thì \oo{Xuất ngay} của đơn
 thương mại thành yêu cầu xuất gửi người quản lý.
 
-Điều chuyển đi hai bước, kho đi xuất rồi kho nhận nhập:
+Chuyển kho bấm một lần là xong, kho đi trừ và kho đến cộng cùng lúc:
 
 \begin{enumerate}
-\item Người quản lý kho đi mở trang kho, bấm \oo{Chuyển kho}, chọn kho nhận, một hay nhiều mặt hàng và số lượng.
-Phần mềm ghi sổ phiếu xuất ở kho đi, tồn kho đi trừ ngay, và gửi sang kho nhận một yêu cầu nhập mang giá vốn từng lô
-của kho đi.
-\item Người quản lý kho nhận được báo ngay, không phải tải lại trang: góc màn hình hiện thông báo kiểu
-\q{DC00003 có 1 mặt hàng từ Kho Giấy đang chờ nhận ở Cửa hàng}, và \duong{Kho > Yêu cầu nhập xuất} có chấm đỏ. Người
-bấm \oo{Chuyển kho} không nhận thông báo nào. Trong lúc chưa nhận, hàng không thuộc tồn kho nào. Tab \oo{Điều chuyển}
-của trang kho nhận có bảng \oo{Chờ nhận}, của trang kho đi có bảng \oo{Đang chuyển đi}: mã, ngày xuất, kho, mặt hàng,
-người xuất.
-\item Bấm \oo{Nhận hàng} ở dòng \oo{Chờ nhận}. Ngăn phiếu điều chuyển có khối \oo{Số thực nhận}: đếm hàng rồi gõ số
-thực nhận từng mặt hàng. Đơn giá khoá theo giá vốn kho đi, không sửa được. Bấm \oo{Nhận hàng} rồi xác nhận, tồn kho
-nhận được cộng đúng số thực nhận.
-\item Nhận ít hơn số kho đi xuất thì phải gõ \oo{Lý do nhận thiếu}. Phần chênh ghi là \q{Thiếu khi điều chuyển} để
-hai người quản lý đối chiếu, không tự cộng lại vào kho đi. Muốn trả hàng về thì kho nhận làm điều chuyển ngược.
+\item Mở trang kho đang có hàng, tab \oo{Tồn kho}, tích một hay nhiều mặt hàng rồi bấm \oo{Điều chuyển}.
+\item Chọn kho đến, gõ số ở cột \oo{Chuyển}; \oo{Vị trí cất} gõ nếu cần. Bấm \oo{Chuyển kho}.
 \end{enumerate}
 
-Bảng lịch sử ở tab \oo{Điều chuyển} có cột \oo{Đã nhận} cạnh \oo{Số lượng}: số kho nhận thực nhận, hoặc chữ
-\q{Chờ nhận} khi phiếu chưa nhận. Nhận thiếu thì \oo{Đã nhận} nhỏ hơn \oo{Số lượng} và tô màu khác.
+Người giữ kho đi hay người giữ kho đến đều bấm được. Người chỉ giữ kho đến thì ô chọn kho chỉ có kho của mình, và phải có
+quyền xem kho đi mới mở được trang kho đó. Chuyển thành phẩm thì chỉ chọn được kho thành phẩm; chuyển vật tư thì không có
+kho thành phẩm trong danh sách. Giá vốn đi theo hàng, không phải gõ.
 
-Chưa nhận thì người quản lý một trong hai kho bấm \oo{Hủy} ở ngăn phiếu, gõ lý do: kho nhận dùng để từ chối cả phiếu,
-kho đi dùng khi chuyển nhầm. Hàng trả về đúng lô cũ ở kho đi, kho nhận không cộng gì. Không nhận được gì thì bấm
-\oo{Hủy}, không nhận số 0. Nhận rồi thì không hủy được, chuyển nhầm thì chuyển ngược. Tên người xuất, người nhận lấy
-từ tài khoản đăng nhập.
+Phần mềm không có bước xác nhận đã nhận, nên hai bên đếm hàng và báo nhau như vẫn làm. Chuyển nhầm hay nhận thiếu thì chuyển
+ngược lại đúng số chênh. Tab \oo{Điều chuyển} của mỗi kho ghi ngày giờ, mặt hàng, từ kho nào sang kho nào, số lượng và
+người chuyển; tên người lấy từ tài khoản đăng nhập.
 
 \Needspace*{16\baselineskip}
 \subsection{Ai làm việc ở màn Sản xuất tại xưởng}\label{danh-muc-san-xuat-xuong-quyen}
@@ -1478,7 +1477,7 @@ Màn \duong{Sản xuất > Sản xuất tại xưởng} có dòng \oo{Sản xu�
 \so{2} \oo{Thao tác} (điều hành): Bắt đầu và Kết thúc một công đoạn, nhận và trả khuôn. Gán cho quản đốc.
 
 \so{3} \oo{Ghi sản lượng}: nhập số làm được của từng người theo ngày từ phiếu giấy của xưởng, sửa lại lần đã ghi; ở công
-đoạn cuối thì gửi thành phẩm nhập kho. Gán cho kế toán nhập liệu. Chưa ai có ô này thì không ai gửi được thành phẩm sang
+đoạn cuối thì bấm nhập kho thành phẩm. Gán cho kế toán nhập liệu. Chưa ai có ô này thì không ai nhập được thành phẩm vào
 kho: đơn bán đứng mãi ở dòng \q{Chờ gửi nhập kho}, kho không có hàng để xuất cho khách. Công đoạn đang làm mà không
 thấy ô nhập số lượng nghĩa là vai của tài khoản chưa bật ô này: bấm chip \oo{chi tiết} của dòng để mở ra và bật.
 
@@ -1488,7 +1487,7 @@ quản đốc.
 
 Quản đốc và kế toán nhập liệu cùng dùng một màn nhưng chỉ thấy các nút của ô mình có: quản đốc thấy \oo{Bắt đầu},
 \oo{Kết thúc}, \oo{Xin vật tư cho} công đoạn đang chọn, \oo{Trả vật tư thừa}; kế toán thấy \oo{Ghi sản lượng} và
-\oo{Gửi nhập kho}. Số đã ghi tự chuyển sang công đoạn sau, không ai phải xác nhận bàn giao. Phần mềm không tính khoán ở
+\oo{Nhập kho}. Số đã ghi tự chuyển sang công đoạn sau, không ai phải xác nhận bàn giao. Phần mềm không tính khoán ở
 màn này.
 
 \Needspace*{20\baselineskip}

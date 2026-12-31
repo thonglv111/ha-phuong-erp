@@ -131,7 +131,7 @@ hàng bán.
 
 Một việc không cần cho tính giá nhưng phải xong trước khi đơn đầu tiên xuống xưởng: có người giữ quyền
 \oo{Ghi sản lượng} ở màn Sản xuất tại xưởng, xem \kb{danh-muc-san-xuat-xuong-quyen}{Ai làm việc ở màn Sản xuất tại
-xưởng}. Thành phẩm chỉ vào kho khi xưởng bấm \oo{Gửi nhập kho} ở công đoạn cuối. Chưa ai có quyền này thì đơn đứng
+xưởng}. Thành phẩm chỉ vào kho khi xưởng bấm \oo{Nhập kho} ở công đoạn cuối. Chưa ai có quyền này thì đơn đứng
 mãi ở dòng \q{Chờ gửi nhập kho} và không xuất hàng được.
 
 Khai xong thì lập thử một phiếu mẫu và so với giá tính tay, theo \kb{kinh-doanh-kiem}{Kiểm bằng một phiếu tính giá
@@ -143,7 +143,8 @@ mẫu}.
 Khách hỏi giá thì sale ghi yêu cầu vào hồ sơ khách. Trợ lý lập phiếu tính giá, rồi làm báo giá. Sale gửi báo giá
 cho khách, ghi đồng ý hay từ chối, lên đơn và chốt đơn (trợ lý cũng lập đơn hộ được). Đơn cần cọc thì chờ Kế toán
 thu đủ cọc mới sang sản xuất, đơn không cần cọc thì sang thẳng. Trong lúc sản xuất, trợ lý theo dõi tiến độ để
-trả lời khách. Hàng vào kho thì trợ lý lập phiếu giao hàng và bấm xác nhận, kho lập phiếu xuất. Kho xuất xong, Kế toán
+trả lời khách. Hàng vào kho thì trợ lý lập phiếu giao hàng và bấm xác nhận, kho lập phiếu xuất (người lập giữ luôn kho đó
+thì bấm là xuất kho ngay). Kho xuất xong, Kế toán
 ghi chứng từ bán (hóa đơn) theo phiếu giao rồi thu tiền. Hóa đơn chỉ ghi và xem ở \duong{Kế toán > Hóa đơn bán}, ngăn đơn không còn
 chặng Hóa đơn.
 
@@ -160,8 +161,8 @@ giao hàng (13). Các bước khác do phòng khác làm, phòng Kinh doanh ch�
 
 \begin{itemize}
 \item Kế toán thu cọc (bước 6), ghi hóa đơn bán (15), thu tiền (16).
-\item Kế hoạch sản xuất lên lệnh, lo vật tư, xếp lịch máy (7 đến 9). Tổ sản xuất chạy công đoạn rồi gửi
-nhập kho, kho nhận thành phẩm (10 đến 12).
+\item Kế hoạch sản xuất lên lệnh, lo vật tư, xếp lịch máy (7 đến 9). Tổ sản xuất chạy công đoạn, xong
+công đoạn cuối thì bấm nhập kho, hàng vào kho thành phẩm ngay (10 đến 12).
 \item Kho soạn hàng theo đề nghị xuất, lập phiếu xuất và ghi sổ (14).
 \end{itemize}
 
@@ -891,7 +892,7 @@ lệnh cho người lập, \q{chờ phát hành lệnh} khi đã có người l�
 Khi lệnh đã chạy xong các công đoạn, dòng tóm tắt nói hàng đang ở xưởng hay kho:
 
 \begin{itemize}
-\item \q{Chờ gửi nhập kho}: hàng đã làm xong, xưởng chưa bấm gửi sang kho. Dòng này đứng lâu thì hỏi người nhập
+\item \q{Chờ gửi nhập kho}: hàng đã làm xong, xưởng chưa bấm \oo{Nhập kho}. Dòng này đứng lâu thì hỏi người nhập
 sản lượng ở xưởng.
 \item \q{Kho chưa nhận \ldots{} xưởng đã gửi}, ví dụ \q{Kho chưa nhận 1.000 hộp Hộp thuốc xưởng đã gửi}: xưởng đã
 gửi, thủ kho chưa nhận vào kho. Hỏi thủ kho.
@@ -936,7 +937,7 @@ Muốn xem sâu hơn từng bước của một lệnh thì mở \duong{Sản xu
 \begin{boicanh}
 Mỗi lần giao là một phiếu ở \duong{Kinh doanh > Phiếu giao hàng}. Trợ lý kinh doanh lập phiếu và bấm \oo{Xác nhận},
 kho soạn hàng theo đó rồi lập phiếu xuất và ghi sổ, ghi sổ xong phần đó tính là đã giao. Giao thiếu thì lần sau lập
-phiếu khác cho phần còn lại. Đơn hàng sản xuất giao từ Kho thành phẩm, đơn thương mại giao từ kho cửa hàng, nên
+phiếu khác cho phần còn lại. Đơn hàng sản xuất giao từ các kho thành phẩm (ở xưởng hoặc ở cửa hàng), đơn thương mại giao từ kho cửa hàng, nên
 hai loại không đi chung một phiếu.
 \end{boicanh}
 
@@ -954,7 +955,7 @@ Có hai đường vào cùng một form: bấm \oo{Lập phiếu giao hàng} ở
 \rong[0.85\linewidth]{kd-34-dh-giao.png}
 
 \so{1} Bấm chặng \oo{Giao} trên thanh chặng của đơn. Bảng ghi khách đặt, đã giao, còn phải giao, \oo{Đang có ở kho}
-(số đang nằm ở Kho thành phẩm, kể cả phần đã giữ cho lần xuất đang chờ) và \oo{Xuất được ngay}: số nhỏ hơn giữa còn
+(số đang nằm ở các kho thành phẩm, kể cả phần đã giữ cho lần xuất đang chờ) và \oo{Xuất được ngay}: số nhỏ hơn giữa còn
 phải giao và phần ở kho chưa ai giữ. Đơn đã có phiếu thì dưới bảng còn liệt kê từng phiếu, bấm số phiếu là mở (người không có ô \oo{Xem} ở Phiếu giao hàng chỉ thấy chữ).
 \so{2} \oo{Lập phiếu giao hàng} mở màn lập phiếu với hàng của đơn điền sẵn. Nút chỉ hiện với người được lập phiếu.
 
@@ -977,6 +978,12 @@ giao sau. Dưới ô số lượng có số tồn và số còn lại sau khi gi
 
 \so{4} \oo{Lưu nháp} hoặc \oo{Xác nhận}. Nháp chưa giữ hàng, còn sửa được. \oo{Xác nhận} mới giữ hàng và gửi đề nghị
 xuất sang kho. Nút mờ khi còn thiếu gì, chân form ghi rõ.
+
+\oo{Kho xuất} tự lấy kho đang có hàng, không phải chọn. Hàng nằm ở cả xưởng lẫn cửa hàng thì ô để trống kèm câu nhắc,
+chọn xong mới xác nhận được; tồn và số thiếu trên từng dòng tính theo đúng kho đã chọn.
+
+Người lập phiếu đứng tên quản lý kho xuất thì nút ghi \oo{Xác nhận và xuất kho}: bấm một lần là hàng ra khỏi kho, phiếu sang
+\oo{Chờ lập hóa đơn}. Kho do người khác giữ thì phiếu vào \oo{Chờ kho xuất} cho người đó lập phiếu xuất.
 
 Ngày giao chọn từ hôm nay trở đi. \oo{Người nhận}, \oo{Điện thoại}, \oo{Địa chỉ giao} điền sẵn theo đơn và sửa được:
 chữ trên phiếu là nơi nhận của lần giao này. Địa chỉ bắt buộc khi đi giao; khách tự lấy hàng thì để trống được. Gộp
@@ -1017,7 +1024,7 @@ phiếu giao, đơn hàng, mã vận đơn và tiền cước. Chi đủ thì d�
 Lúc mới cài, phiếu giao không cần duyệt. Công ty bật duyệt cho loại này (xem
 \kb{quy-trinh-duyet-giao-hang}{Quy trình duyệt phiếu giao hàng}) thì nút \oo{Xác nhận} đổi thành \oo{Gửi duyệt}, và
 trước khi bấm form cho xem phiếu sẽ đi qua ai. Phiếu ở \oo{Chờ duyệt} vẫn giữ hàng. Cần sửa thì \oo{Rút lại}; người
-duyệt trả lại thì phiếu thành \oo{Bị trả lại}, người lập sửa rồi gửi lại. Duyệt xong đề nghị xuất mới sang kho.
+duyệt trả lại thì phiếu thành \oo{Bị trả lại}, người lập sửa rồi gửi lại. Duyệt xong đề nghị xuất mới sang kho, kho lập phiếu xuất.
 Ngăn phiếu đã đi duyệt có thêm tab \oo{Quy trình}: đã tới bước nào, ai làm gì. Người duyệt làm ở
 \duong{Công việc} (chương \ref{hop-thu}).
 

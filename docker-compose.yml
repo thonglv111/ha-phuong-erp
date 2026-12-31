@@ -183,7 +183,8 @@ services:
       # sản lượng từng người chỉ chạy khi khai ở đây (docs/design-hang-thuong-mai-ha-phuong.md).
       # Sản xuất tại xưởng (15/12/2026): một người nhập hộ cả xưởng, thay Kế hoạch và Việc của tổ (san_xuat_tai_xuong).
       # Chữ "bát" thay "con" và công đoạn "Cắt giấy trước in" (chu_bat, 28/12/2026).
-      PHAN_HE_BAT: ${PHAN_HE_BAT:-thuong_mai,giao_hang_hp,sap_xep_giay,chuyen_kho_tp,san_luong_tung_nguoi,chep_hang_khach_khac,loc_theo_lien_he,dieu_chuyen_hai_buoc,san_xuat_tai_xuong,chu_bat}
+      # Kho gọn (kho_gon, 31/12/2026): chuyển kho, nhập kho, xuất giao một lần bấm; đè dieu_chuyen_hai_buoc.
+      PHAN_HE_BAT: ${PHAN_HE_BAT:-thuong_mai,giao_hang_hp,sap_xep_giay,chuyen_kho_tp,san_luong_tung_nguoi,chep_hang_khach_khac,loc_theo_lien_he,dieu_chuyen_hai_buoc,san_xuat_tai_xuong,chu_bat,kho_gon}
       APP_DIEN_THOAI: "false"
       # Chấm công ảnh khuôn mặt: chỉ Sao Việt Nhật, In Hà Phương tắt.
       KHUON_MAT: "false"
