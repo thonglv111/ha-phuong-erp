@@ -1,182 +1,181 @@
-// Ảnh chương Quy trình duyệt (cuốn Cấu hình bản Hà Phương), phần khai luồng: qt-quyen, qt-danh-sach, qt-luong,
-// qt-buoc, qt-vai, qt-tu-choi, qt-dieu-kien, qt-moc, qt-luu.
-// Chạy trong thư mục này, trên dữ liệu thử (kịch bản LƯU luồng Báo giá: dưới 50 triệu khỏi duyệt, còn lại Giám đốc):
+// Ảnh chương Quy trình duyệt (cuốn Cấu hình bản Hà Phương), phần khai luồng: qt-danh-sach, qt-luong, qt-buoc, qt-vai,
+// qt-tu-choi, qt-dieu-kien, qt-luu, qt-thu, qt-moc, qt-mua-luong. Ảnh qt-quyen chụp riêng (màn Phòng ban).
+// Chạy trong thư mục này, trên dữ liệu thử vừa cài mới (kịch bản LƯU luồng Báo giá: dưới 50 triệu khỏi duyệt,
+// còn lại Giám đốc):
 //   CHUP_BASE=... CHUP_USER=... CHUP_MK=... CHUP_RONG=1200 CHUP_CAO=860 \
 //   node ../../../huong-dan-ke-hoach-sx/kich-ban/chup-ui.mjs quy-trinh-duyet-luong-hp.mjs ../hinh
 
 export default async ({ page, chup, khoanh, mo }) => {
-  const nghi = (ms = 800) => page.waitForTimeout(ms);
+  const nghi = (ms = 700) => page.waitForTimeout(ms);
   const m = page.locator("main").first();
-  const vung = async () => {
+  const nut = (ten, exact = true) => m.getByRole("button", { name: ten, exact });
+  const khung = async (rong, cao) => { await page.setViewportSize({ width: rong, height: cao }); await nghi(900); };
+  const veDanhSach = async () => { await mo("quy-trinh-duyet"); await m.locator("tbody tr").first().waitFor({ timeout: 60000 }); await nghi(); };
+  const moLuong = async (ten) => {
+    await veDanhSach();
+    await m.locator("tbody tr").filter({ hasText: ten }).first().click();
+    await nghi(1800);
+    await page.mouse.move(700, 20);
+  };
+  // Cả dòng nhãn và ô trong ngăn bên phải.
+  const dong = (nhan) => m.locator(".qtl__bang .qtl__truong").filter({ has: page.getByText(nhan, { exact: true }) });
+  const ngan = async (cuoi, duoi = 14) => {
+    const b = await m.locator(".qtl__bang").last().boundingBox();
+    const c = cuoi && await cuoi.boundingBox();
+    return { x: b.x, y: b.y, width: b.width, height: c ? c.y + c.height + duoi - b.y : b.height };
+  };
+  const vung = async (den) => {
     const b = await m.boundingBox();
-    const v = page.viewportSize();
-    return { x: b.x, y: b.y, width: v.width - b.x, height: v.height - b.y };
+    return { x: b.x, y: b.y, width: page.viewportSize().width - b.x, height: den - b.y };
   };
-  const moLoai = async () => {
-    await mo("quy-trinh-duyet");
-    await m.getByText("Cập nhật hồ sơ", { exact: true }).waitFor({ timeout: 120000 });
+  const day = async (loc, duoi) => { const b = await loc.boundingBox(); return b.y + b.height + duoi; };
+  const chon = async (o, ten) => {
+    await o.click();
+    await nghi(300);
+    await page.getByRole("option", { name: ten }).first().click();
+    await nghi();
   };
-  const nutSo = (ten) => m.getByRole("button", { name: ten });
-
-  // ---- Ô quyền trên ma trận ----
-  await mo("phong-ban");
-  await page.getByText(/^Vai trò & Quyền/).first().click();
-  await page.getByText("Vai trò", { exact: true }).last().click();
-  const hop = page.getByRole("dialog");
-  await hop.waitFor();
-  await hop.getByPlaceholder(/Trưởng phòng/).fill("Người khai luồng duyệt");
-  await hop.getByText("Quản lý hệ thống", { exact: true }).click();
-  const hang = hop.locator("div, tr, li").filter({ has: page.getByText("Quy trình duyệt", { exact: true }) })
-    .filter({ has: page.locator('input[type="checkbox"]') }).last();
-  await hang.evaluate((e) => e.scrollIntoView({ block: "center" }));
-  await hang.locator('input[type="checkbox"]').first().check();
-  await nghi();
-  await khoanh([{ loc: hang, so: 1 }]);
-  const o = await hang.boundingBox();
-  const d = await hop.boundingBox();
-  await chup("qt-quyen", { x: d.x, y: o.y - 90, width: d.width, height: o.height + 110 });
+  const themBuoc = async (loc, loai) => {
+    await loc.click();
+    await nghi(300);
+    await page.getByRole("menuitem", { name: loai }).click();
+    await nghi();
+  };
 
   // ---- Danh sách loại chứng từ ----
-  await moLoai();
-  await nghi(2500);
+  await veDanhSach();
   await khoanh([
     { loc: m.getByText("Luồng duyệt", { exact: true }).first(), so: 1 },
     { loc: m.getByText("Ủy quyền", { exact: true }).first(), so: 2 },
-    { loc: m.getByText("Lượt chạy", { exact: true }).first(), so: 3 },
-    { loc: m.getByText("Báo giá", { exact: true }).last(), so: 4 },
+    { loc: m.locator(".qtd__segs").first(), so: 3, pad: 2 },
+    { loc: m.locator("tbody tr").filter({ hasText: "Báo giá" }).first(), so: 4, pad: 0 },
   ]);
-  const cuoi = await m.getByText("Cập nhật hồ sơ", { exact: true }).boundingBox();
-  const v0 = await vung();
-  await chup("qt-danh-sach", { ...v0, height: cuoi.y - v0.y + 48 });
+  await chup("qt-danh-sach", await vung(await day(m.locator("tbody tr").last(), 20)));
 
-  // ---- Sơ đồ luồng Báo giá đang có ----
-  await m.getByText("Báo giá", { exact: true }).last().click();
-  await m.getByText("Theo điều kiện", { exact: true }).first().waitFor({ timeout: 60000 });
-  await nghi(2000);
+  // ---- Sơ đồ luồng Báo giá lúc mới cài ----
+  await moLuong("Báo giá");
   await khoanh([
-    { loc: m.getByText("Cần duyệt", { exact: true }).first(), so: 1 },
-    { loc: m.getByText("Theo điều kiện", { exact: true }).first(), so: 2 },
-    { loc: m.getByText("Duyệt", { exact: true }).last(), so: 3 },
-    { loc: nutSo("Thêm vào đây").last(), so: 4 },
-    { loc: nutSo("Thử với chứng từ"), so: 5 },
-    { loc: m.getByText(/lưu ý$/).first(), so: 6 },
+    { loc: m.locator(".qtl__dau").getByText("Cần duyệt", { exact: true }), so: 1 },
+    { loc: m.locator(".qtl__the--re").first(), so: 2 },
+    { loc: m.locator(".qtl__the:not(.qtl__the--re)").first(), so: 3 },
+    { loc: m.locator(".qtl__them:not(.is-gon)").last(), so: 4 },
+    { loc: nut("Thử"), so: 5 },
+    { loc: m.getByText(/\d lưu ý$/).first(), so: 6 },
   ]);
-  const xong = await m.getByText("Khóa báo giá", { exact: true }).last().boundingBox();
-  const v1 = await vung();
-  await chup("qt-luong", { ...v1, height: xong.y - v1.y + 36 });
+  await chup("qt-luong", await vung(await day(m.getByText("Duyệt xong", { exact: true }).first(), 36)));
 
-  // ---- Bấm bước: Ai duyệt ----
-  await m.getByText("Duyệt", { exact: true }).last().click();
-  await m.getByLabel("Người duyệt", { exact: true }).waitFor();
-  await nghi();
-  const ngan = async () => {
-    const t = await m.getByText("Bước duyệt", { exact: true }).last().boundingBox();
-    return { x: t.x - 16, y: t.y - 14, width: page.viewportSize().width - (t.x - 16) - 14 };
-  };
-  await khoanh([
-    { loc: m.getByLabel("Người duyệt", { exact: true }), so: 1 },
-    { loc: m.getByText("Cho duyệt chứng từ của chính mình"), so: 2 },
-    { loc: m.getByRole("button", { name: "Thêm nguồn" }), so: 3 },
-    { loc: m.getByLabel("Cách duyệt", { exact: true }), so: 4 },
-    { loc: m.getByRole("button", { name: "Không cho gửi duyệt" }), so: 5 },
-    { loc: m.getByLabel("Tên bước"), so: 6 },
-  ]);
-  let c = await ngan();
-  const ten = await m.getByLabel("Tên bước").boundingBox();
-  await chup("qt-buoc", { ...c, height: ten.y + ten.height + 14 - c.y });
-
-  // ---- Người giữ vai trò, chỉ đúng phòng ----
-  await m.getByLabel("Người duyệt", { exact: true }).click();
-  await page.getByRole("option", { name: "Người giữ vai trò" }).click();
-  await m.getByLabel("Vai trò", { exact: true }).click();
-  await page.getByRole("option", { name: /^Giám đốc \(Ban giám đốc\)/ }).click();
-  await m.getByText("Hôm nay:", { exact: false }).waitFor();
+  // ---- Ngăn của bước: Người giữ vai trò ----
+  await m.locator(".qtl__the:not(.qtl__the--re)").first().click();
   await nghi();
   await khoanh([
-    { loc: m.getByLabel("Người duyệt", { exact: true }), so: 1 },
-    { loc: m.getByLabel("Vai trò", { exact: true }), so: 2 },
-    { loc: m.getByText("Đúng phòng mình", { exact: true }), so: 3 },
-    { loc: m.getByText("Hôm nay:", { exact: false }), so: 4 },
+    { loc: dong("Người duyệt"), so: 1, pad: 2 },
+    { loc: nut("Thêm người duyệt"), so: 2, pad: 2 },
+    { loc: dong("Cách duyệt"), so: 3, pad: 2 },
+    { loc: dong("Từ chối thì"), so: 4, pad: 2 },
+    { loc: m.getByRole("button", { name: /Nhắc và hạn duyệt/ }), so: 5, pad: 2 },
+    { loc: m.getByRole("button", { name: /Tùy chọn khác/ }), so: 6, pad: 2 },
   ]);
-  c = await ngan();
-  const homNay = await m.getByText("Hôm nay:", { exact: false }).boundingBox();
-  await chup("qt-vai", { ...c, height: homNay.y + homNay.height + 14 - c.y });
-  await m.getByLabel("Tên bước").fill("Giám đốc duyệt");
+  await chup("qt-buoc", await ngan(m.getByRole("button", { name: /Tùy chọn khác/ })));
 
-  // ---- Từ chối và hạn ----
-  await m.getByText("Từ chối và hạn", { exact: true }).click();
-  await nghi();
-  await page.setViewportSize({ width: 1200, height: 1100 }); // đủ cao để thanh Lưu không che công tắc cuối
+  await chon(m.getByLabel("Người duyệt", { exact: true }).first(), "Người giữ vai trò");
+  await chon(m.getByLabel("Vai trò", { exact: true }).first(), /^Giám đốc \(Ban giám đốc\)/);
+  const giu = m.getByText(/Đang giữ vai này/).first();
+  await giu.waitFor();
+  await khoanh([
+    { loc: dong("Người duyệt"), so: 1, pad: 2 },
+    { loc: dong("Duyệt đơn của"), so: 2, pad: 2 },
+    { loc: giu, so: 3 },
+  ]);
+  await chup("qt-vai", await ngan(nut("Thêm người duyệt")));
+
+  // ---- Từ chối, hạn, tùy chọn khác ----
+  await khung(1200, 1400);
+  await m.getByRole("button", { name: /Nhắc và hạn duyệt/ }).click();
+  await m.getByRole("button", { name: /Tùy chọn khác/ }).click();
   await nghi();
   await khoanh([
-    { loc: m.getByLabel("Từ chối thì chuyển về"), so: 1 },
-    { loc: m.getByText("Duyệt lại từ đầu", { exact: true }), so: 2 },
-    { loc: m.getByLabel("Nhắc sau (giờ)"), so: 3 },
-    { loc: m.getByLabel("Hạn duyệt (giờ)"), so: 4 },
-    { loc: m.getByLabel("Quá hạn thì"), so: 5 },
-    { loc: m.getByText("Bắt ghi ý kiến khi duyệt"), so: 6 },
+    { loc: dong("Từ chối thì"), so: 1, pad: 2 },
+    { loc: m.getByRole("button", { name: /Nhắc và hạn duyệt/ }), so: 2, pad: 2 },
+    { loc: m.getByRole("button", { name: /Tùy chọn khác/ }), so: 3, pad: 2 },
   ]);
-  c = await ngan();
-  const dauTab = await m.getByText("Từ chối và hạn", { exact: true }).boundingBox();
-  const yk = await m.getByText("Bắt ghi ý kiến khi duyệt").boundingBox();
-  await chup("qt-tu-choi", { x: c.x, y: dauTab.y - 14, width: c.width, height: yk.y + yk.height + 30 - dauTab.y });
+  const dau = await dong("Cách duyệt").boundingBox();
+  const n = await ngan(m.getByText("Bắt ghi ý kiến khi duyệt"), 24);
+  await chup("qt-tu-choi", { ...n, y: dau.y - 10, height: n.y + n.height - dau.y + 10 });
 
   // ---- Điều kiện: đổi ngưỡng 1 tỷ thành 50 triệu ----
-  await page.setViewportSize({ width: 1200, height: 1300 }); // ngăn điều kiện dài, khung thường cắt mất nửa dưới
-  await m.getByText("Theo điều kiện", { exact: true }).first().click();
-  const tenNhanh = m.getByLabel("Tên nhánh").nth(1);
-  await tenNhanh.waitFor();
-  await tenNhanh.fill("Dưới 50 triệu, không dưới vốn, trong mức khách");
-  await m.getByText("50 triệu", { exact: true }).first().click();
+  await khung(1200, 2200);
+  await m.locator(".qtl__the--re").first().click();
   await nghi();
-  const the = m.locator("[data-nhanh]").nth(1);
-  await the.evaluate((e) => e.scrollIntoView({ block: "start" }));
+  await nut("50 triệu").first().click();
+  await m.getByLabel("Tên nhánh").nth(1).fill("Dưới 50 triệu, không dưới vốn, trong mức khách");
+  await page.keyboard.press("Tab");
   await nghi();
+  const tenNhanh = dong("Tên nhánh").nth(1);
+  const khi = dong("Khi").nth(1);
   await khoanh([
-    { loc: tenNhanh, so: 1 },
-    { loc: the.getByLabel("Trường").first(), so: 2 },
-    { loc: the.getByText("50 triệu", { exact: true }).first(), so: 3 },
-    { loc: the.getByRole("button", { name: "Thêm điều kiện" }), so: 4 },
-    { loc: the.getByLabel("Đi hết nhánh thì"), so: 5 },
+    { loc: tenNhanh, so: 1, pad: 2 },
+    { loc: khi.getByLabel("Trường", { exact: true }).first(), so: 2, pad: 3 },
+    { loc: nut("50 triệu").first(), so: 3, pad: 3 },
+    { loc: khi.getByRole("button", { name: "Thêm điều kiện" }), so: 4, pad: 2 },
+    { loc: dong("Đi hết nhánh thì").nth(1), so: 5, pad: 2 },
   ]);
-  const t = await the.boundingBox();
-  const v2 = page.viewportSize();
-  await chup("qt-dieu-kien", { x: t.x - 8, y: t.y - 8, width: v2.width - t.x, height: Math.min(t.height + 16, v2.height - t.y + 8) });
+  const d = await tenNhanh.boundingBox();
+  const e = await ngan(m.getByText("Xóa nhánh", { exact: true }).nth(1), 14);
+  await chup("qt-dieu-kien", { ...e, y: d.y - 54, height: e.y + e.height - d.y + 54 });
 
   // ---- Lưu ----
-  await page.setViewportSize({ width: 1200, height: 760 });
-  await m.getByRole("button", { name: "Đóng", exact: true }).click();
+  await khung(1200, 700);
+  await nut("Đóng").first().click();
   await nghi();
   await khoanh([
-    { loc: m.getByText(/^Đã sửa/), so: 1 },
-    { loc: nutSo("Bỏ thay đổi"), so: 2 },
-    { loc: nutSo("Lưu luồng"), so: 3 },
+    { loc: m.getByText(/^(Đã sửa|\d+ chỗ)/).first(), so: 1 },
+    { loc: nut("Bỏ thay đổi"), so: 2 },
+    { loc: nut("Lưu luồng"), so: 3 },
   ]);
-  const thanh = await nutSo("Lưu luồng").boundingBox();
-  const v3 = await vung();
-  await chup("qt-luu", { x: v3.x, y: v3.y, width: v3.width, height: thanh.y + thanh.height + 14 - v3.y });
-  await nutSo("Lưu luồng").click();
-  await m.getByText(/Bản 2 dùng từ/).waitFor({ timeout: 30000 });
+  await chup("qt-luu", await vung(await day(nut("Lưu luồng"), 14)));
+  await nut("Lưu luồng").click();
+  await m.getByText(/Bản 2 dùng từ/).waitFor({ timeout: 20000 });
 
-  // ---- Chia theo mốc (chỉ để chụp, không lưu) ----
-  await moLoai();
-  await m.getByText("Đơn mua hàng", { exact: true }).last().click();
-  await nutSo("Thêm vào đây").first().click({ timeout: 60000 });
-  await page.getByRole("menuitem", { name: /^Điều kiện/ }).or(page.getByRole("button", { name: /^Điều kiện/ })).first().click();
-  await nghi(1500);
-  await m.getByText("Khác", { exact: true }).last().click();
-  await m.getByRole("button", { name: "Chuyển sang chia theo mốc" }).click();
-  await m.getByLabel("Mốc", { exact: true }).first().fill("20000000");
-  await page.setViewportSize({ width: 1200, height: 1300 });
-  await m.getByRole("button", { name: "Thêm mốc" }).click();
-  await nghi(1200);
+  // ---- Thử 86 triệu ----
+  await khung(1200, 1000);
+  await nut("Thử").click();
+  await nghi();
+  const o = m.locator(".qtl__bang--thu").getByLabel("Giá trị trước VAT");
+  await o.click();
+  await page.keyboard.type("86000000");
+  await nghi(2000);
+  await page.mouse.move(700, 20);
   await khoanh([
-    { loc: m.getByLabel("Chia theo trường"), so: 1 },
-    { loc: m.getByLabel("Mốc", { exact: true }).first(), so: 2 },
-    { loc: m.getByRole("button", { name: "Thêm mốc" }), so: 3 },
+    { loc: o, so: 1 },
+    { loc: m.locator(".qtl__thu-ds").first(), so: 2, pad: 4 },
+    { loc: m.getByText(/^Lấy một .* có sẵn để thử$/), so: 3, pad: 4 },
+    { loc: m.getByText("Vì sao đi đường này").first(), so: 4, pad: 4 },
   ]);
-  const truong = await m.getByLabel("Chia theo trường").boundingBox();
-  const them = await m.getByRole("button", { name: "Thêm mốc" }).boundingBox();
-  const v4 = page.viewportSize();
-  await chup("qt-moc", { x: truong.x - 16, y: truong.y - 34, width: v4.width - truong.x, height: Math.min(them.y + them.height + 16, v4.height) - (truong.y - 34) });
+  await chup("qt-thu", await ngan(m.locator(".qtl__ly-do").last(), 16));
+
+  // ---- Đơn mua hàng: chia theo mức tiền (chỉ để chụp, không lưu) ----
+  await khung(1200, 860);
+  await moLuong("Đơn mua hàng");
+  await m.getByRole("switch").or(m.locator(".qtl__dau input[type=checkbox]")).first().click();
+  await nghi(900);
+  await chon(m.getByLabel("Người duyệt", { exact: true }).first(), "Người giữ vai trò");
+  await chon(m.getByLabel("Vai trò", { exact: true }).first(), /^Kế toán tổng hợp/);
+  await khoanh([
+    { loc: m.locator(".qtl__the").first(), so: 1 },
+    { loc: dong("Người duyệt"), so: 2, pad: 2 },
+    { loc: nut("Lưu luồng"), so: 3 },
+  ]);
+  await chup("qt-mua-luong", await vung(await day(nut("Lưu luồng"), 14)));
+  await themBuoc(m.locator(".qtl__them:not(.is-gon)").first(), "Chia theo điều kiện");
+  await m.getByLabel("Mức", { exact: true }).click();
+  await page.keyboard.type("20000000");
+  await page.keyboard.press("Tab");
+  await nut("Thêm mức tiền").click();
+  await nghi(900);
+  await khoanh([
+    { loc: dong("Chia theo"), so: 1, pad: 2 },
+    { loc: m.getByLabel("Mức", { exact: true }).first(), so: 2, pad: 3 },
+    { loc: nut("Thêm mức tiền"), so: 3, pad: 2 },
+  ]);
+  await chup("qt-moc", await ngan(m.getByRole("button", { name: /Tùy chọn khác/ }).last()));
 };

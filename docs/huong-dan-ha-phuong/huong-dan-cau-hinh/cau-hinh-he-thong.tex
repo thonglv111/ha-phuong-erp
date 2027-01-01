@@ -456,14 +456,15 @@ Chỉ cấp cho người quản trị. Người duyệt chứng từ không cầ
 \rong[0.9\linewidth]{qt-danh-sach.png}
 
 Hai tab trên đầu: \so{1} \oo{Luồng duyệt} là các loại chứng từ, \so{2} \oo{Ủy quyền} (mục
-\ref{quy-trinh-duyet-uy-quyen}). \so{3} Bấm tên loại chứng từ để mở luồng của nó.
+\ref{quy-trinh-duyet-uy-quyen}). \so{3} Lọc loại cần duyệt, không cần duyệt, hoặc đang có lưu ý. \so{4} Bấm một dòng
+để mở luồng của loại đó.
 
 Mỗi dòng cho biết:
 
 \begin{itemize}
-\item \oo{Duyệt}: \oo{Cần duyệt} hay \oo{Không cần duyệt}.
-\item \oo{Ai duyệt}: người duyệt của bước đầu, hoặc số nhánh nếu luồng chia theo điều kiện.
-\item \oo{Kiểm tra}: số lỗi hoặc lưu ý của luồng. Bấm vào luồng để đọc.
+\item \oo{Ai duyệt}: người duyệt từng bước, hoặc chia theo gì và mấy nhánh. Loại không cần duyệt thì ghi rõ.
+\item \oo{Kiểm tra}: số lỗi hoặc lưu ý của luồng. Mở luồng để đọc.
+\item \oo{Sửa lần cuối}: ngày lưu luồng gần nhất.
 \end{itemize}
 
 Lúc mới cài, bốn loại như sau:
@@ -494,12 +495,13 @@ Với \oo{Đơn mua hàng}, chưa có bước nào thì không cần duyệt. Mu
 
 \begin{itemize}
 \item \so{1} \oo{Cần duyệt}: gạt tắt thì loại chứng từ này không phải duyệt nữa. Luồng chưa có bước thì công tắc tắt và
-ghi \oo{Không cần duyệt}; gạt bật là phần mềm thêm sẵn \oo{Bước 1}. Bỏ hết bước rồi \oo{Lưu luồng} thì phần mềm hỏi lại.
-\item \so{2} \oo{Theo điều kiện}: khối chia nhánh. Bấm vào để sửa điều kiện (mục \ref{quy-trinh-duyet-nhanh}).
-\item \so{3} Một bước duyệt. Bấm vào để chọn người duyệt (mục \ref{quy-trinh-duyet-buoc}).
-\item \so{4} Dấu cộng \oo{Thêm vào đây}: chèn \oo{Bước duyệt}, \oo{Điều kiện} hoặc \oo{Song song} vào đúng chỗ đó.
-\oo{Song song} là nhiều nhánh cùng chạy, đủ cả mới đi tiếp, một nhánh từ chối thì cả lượt bị từ chối.
-\item \so{5} \oo{Thử với chứng từ} (mục \ref{quy-trinh-duyet-thu}).
+ghi \oo{Không cần duyệt}; gạt bật là phần mềm thêm sẵn bước 1. Bỏ hết bước rồi \oo{Lưu luồng} thì phần mềm hỏi lại.
+\item \so{2} \oo{Chia theo điều kiện}: chỗ chia nhánh. Bấm vào để sửa điều kiện (mục \ref{quy-trinh-duyet-nhanh}).
+\item \so{3} Một bước duyệt: ai duyệt và từ chối thì sao. Bấm vào để sửa (mục \ref{quy-trinh-duyet-buoc}). Bấm thẳng dòng
+\oo{Từ chối thì} để đổi ngay cách từ chối.
+\item \so{4} \oo{Thêm bước}: chèn \oo{Bước duyệt}, \oo{Chia theo điều kiện} hoặc \oo{Nhiều bên duyệt song song} vào đúng
+chỗ đó. Song song là nhiều bên cùng duyệt, đủ cả mới đi tiếp, một bên từ chối thì cả lượt bị từ chối.
+\item \so{5} \oo{Thử} (mục \ref{quy-trinh-duyet-thu}).
 \item \so{6} Số lưu ý. Bấm để đọc.
 \end{itemize}
 
@@ -509,27 +511,28 @@ Tab \oo{Trạng thái} cho xem chứng từ đổi trạng thái thế nào khi 
 \Needspace*{26\baselineskip}
 \subsection{Chọn người duyệt cho một bước}\label{quy-trinh-duyet-buoc}
 
-Bấm vào bước trên sơ đồ, ngăn bên phải mở ra, tab \oo{Ai duyệt}.
+Bấm vào bước trên sơ đồ, ngăn bên phải mở ra.
 
 \canh{0.40}{qt-buoc.png}{%
 \raggedright
 \so{1} \oo{Người duyệt}: chọn một kiểu trong danh sách.
 
-\so{2} \oo{Cho duyệt chứng từ của chính mình}: tắt đi thì người lập không tự duyệt được.
+\so{2} \oo{Thêm người duyệt}: cộng thêm người duyệt khác vào cùng bước.
 
-\so{3} \oo{Thêm nguồn}: cộng thêm người duyệt khác vào cùng bước.
-
-\so{4} \oo{Cách duyệt}: \oo{Một người duyệt là đủ}, \oo{Tất cả cùng duyệt}, \oo{Lần lượt từng người} hoặc
+\so{3} \oo{Cách duyệt}: \oo{Một người duyệt là đủ}, \oo{Tất cả cùng duyệt}, \oo{Lần lượt từng người} hoặc
 \oo{Đủ số người thì qua}.
 
-\so{5} \oo{Nếu không tìm ra người duyệt}: \oo{Bỏ qua bước} hoặc \oo{Không cho gửi duyệt}.
+\so{4} \oo{Từ chối thì}: trả về ai, hay kết thúc.
 
-\so{6} \oo{Tên bước}: để trống thì phần mềm lấy tên người duyệt.}
+\so{5} \oo{Nhắc và hạn duyệt}, \so{6} \oo{Tùy chọn khác}: bấm để mở (mục \ref{quy-trinh-duyet-tu-choi}).}
 
-Bước đang không tìm ra người duyệt thì thẻ bước trên sơ đồ, ngăn cài đặt bước và tab \oo{Trạng thái} có dòng
-nhắc: đơn vị nào chưa có trưởng đơn vị (khai ở màn Phòng ban), hoặc vai nào chưa có người (gán ở màn Phòng ban, tab
-Nhân sự). Bước đặt \oo{Bỏ qua bước} thì dòng nhắc ghi thêm \q{Bước này sẽ được bỏ qua}. Dòng nhắc chỉ để biết,
-không chặn lưu luồng hay bật công tắc.
+Khung vàng đầu ngăn là lưu ý của bước. Trong ảnh: người lập cũng là trưởng đơn vị thì tự duyệt được báo giá của mình.
+Không muốn vậy thì mở \oo{Tùy chọn khác}, tắt \oo{Duyệt chứng từ của chính mình}.
+
+Bước đang không tìm ra người duyệt thì thẻ bước có dấu tam giác vàng, khung vàng đầu ngăn và tab \oo{Trạng thái} nói
+thiếu gì: đơn vị nào chưa có trưởng đơn vị (khai ở màn Phòng ban), hoặc vai nào chưa có người (gán ở màn Phòng ban, tab
+Nhân sự). Nhiều phòng cùng thiếu thì khung ghi số phòng, bấm \oo{Xem} để đọc tên. Bước đặt \oo{Bỏ qua bước} thì
+chứng từ của phòng thiếu đi qua mà không ai duyệt. Lời nhắc chỉ để biết, không chặn lưu luồng hay bật công tắc.
 
 Các kiểu ở ô \oo{Người duyệt}:
 
@@ -547,49 +550,51 @@ Chọn \oo{Người giữ vai trò} thì hiện thêm các ô:
 
 \canh{0.40}{qt-vai.png}{%
 \raggedright
-\so{1} \oo{Người giữ vai trò}.
+\so{1} \oo{Người giữ vai trò}, rồi chọn vai, ví dụ \q{Giám đốc (Ban giám đốc)}.
 
-\so{2} Chọn vai, ví dụ \q{Giám đốc (Ban giám đốc)}.
-
-\so{3} \oo{Duyệt đơn của}: \oo{Mọi phòng} là người giữ vai ở đâu cũng duyệt được. \oo{Phòng họ quản lý} là người
+\so{2} \oo{Duyệt đơn của}: \oo{Mọi phòng} là người giữ vai ở đâu cũng duyệt được. \oo{Phòng họ quản lý} là người
 giữ vai ở phòng của đơn hoặc phòng cấp trên. \oo{Đúng phòng mình} là chỉ người giữ vai ở đúng phòng của đơn.
 
-\so{4} Dòng \oo{Hôm nay} ghi đúng những ai đang giữ vai. Tài khoản quản trị cũng tính nếu nó được gán vai đó.}
+\so{3} \oo{Đang giữ vai này}: đúng những ai sẽ duyệt. Tài khoản quản trị cũng tính nếu nó được gán vai đó.}
 
 \Needspace*{26\baselineskip}
 \subsection{Ghi ý kiến, trả lại, từ chối và quá hạn}\label{quy-trinh-duyet-tu-choi}
 
-Cùng ngăn đó, tab \oo{Từ chối và hạn}.
+Cùng ngăn đó, phần dưới.
 
 \canh{0.40}{qt-tu-choi.png}{%
 \raggedright
-\so{1} \oo{Từ chối thì chuyển về}: \oo{Người lập}, \oo{Bước ngay trước}, \oo{Một bước ở trên} hoặc \oo{Để người từ
+\so{1} \oo{Từ chối thì}: \oo{Người lập}, \oo{Bước ngay trước}, \oo{Một bước ở trên} hoặc \oo{Để người từ
 chối chọn} là trả lại để sửa. \oo{Kết thúc} là từ chối hẳn, báo giá bị khóa.
 
-\so{2} \oo{Người lập gửi lại thì}: \oo{Duyệt lại từ đầu} hoặc \oo{Duyệt tiếp từ chỗ dừng}.
+\so{2} \oo{Nhắc và hạn duyệt}. \oo{Nhắc sau}: quá số giờ này thì nhắc người duyệt. \oo{Hạn duyệt} cũng tính bằng giờ. Để
+trống là không dùng. \oo{Quá hạn thì}: \oo{Không làm gì}, \oo{Chuyển lên cấp trên}, \oo{Tự duyệt} hoặc \oo{Tự từ chối}.
 
-\so{3} \oo{Nhắc sau (giờ)}: quá số giờ này thì nhắc người duyệt. Để trống là không nhắc.
+\so{3} \oo{Tùy chọn khác}:
 
-\so{4} \oo{Hạn duyệt (giờ)}.
+\begin{itemize}
+\item \oo{Gửi lại thì}: \oo{Duyệt lại từ đầu}, hoặc \oo{Duyệt tiếp} từ bước đã dừng.
+\item \oo{Không có người duyệt}: \oo{Bỏ qua bước} hoặc \oo{Không cho gửi}.
+\item \oo{Tên bước}: để trống thì lấy tên người duyệt.
+\item \oo{Người duyệt được}: duyệt chứng từ của chính mình, thêm người duyệt, chuyển cho người khác duyệt.
+\item \oo{Bắt ghi ý kiến khi duyệt}: báo giá đang bật sẵn.
+\end{itemize}}
 
-\so{5} \oo{Quá hạn thì}: \oo{Không làm gì}, \oo{Chuyển lên cấp trên}, \oo{Tự duyệt} hoặc \oo{Tự từ chối}.
-
-\so{6} \oo{Bắt ghi ý kiến khi duyệt}. Báo giá đang bật sẵn.}
-
-Ngăn này còn có \oo{Cho thêm người duyệt}, \oo{Cho chuyển người khác duyệt} và nút \oo{Áp cách này cho mọi bước}.
-Người duyệt thấy nút \oo{Trả lại} hay \oo{Từ chối} tùy theo ô \so{1}.
+Luồng có từ hai bước thì trong \oo{Tùy chọn khác} có thêm nút \oo{Áp cách từ chối này cho mọi bước}. Người duyệt thấy nút
+\oo{Trả lại} hay \oo{Từ chối} tùy theo ô \so{1}.
 
 \Needspace*{26\baselineskip}
 \subsection{Chia nhánh: tự đặt điều kiện}\label{quy-trinh-duyet-nhanh}
 
-Bấm khối \oo{Theo điều kiện}. Ngăn bên phải có hai tab \oo{Nhánh} và \oo{Khác}. Chứng từ đi nhánh đầu tiên mà nó thỏa
-đủ mọi điều kiện, tính từ trái sang phải. Nhánh cuối \oo{Còn lại} nhận hết phần còn lại.
+Bấm khối \oo{Chia theo điều kiện}. Ô \oo{Chia theo} đang là \oo{Tự viết điều kiện}, dưới đó mỗi nhánh một mục, bấm tên
+nhánh để mở hay gấp. Chứng từ đi nhánh đầu tiên mà nó thỏa đủ mọi điều kiện, tính từ trái sang phải. Nhánh cuối
+\oo{Còn lại} nhận hết phần còn lại.
 
 \canh{0.40}{qt-dieu-kien.png}{%
 \raggedright
-\so{1} \oo{Tên nhánh}. Gạt \oo{Bật} để tạm tắt nhánh.
+\so{1} \oo{Tên nhánh}. Muốn tạm tắt nhánh thì gạt \oo{Dùng nhánh này}.
 
-\so{2} \oo{Trường}: chọn thứ cần so, ví dụ \oo{Giá trị trước VAT}, \oo{Bán dưới giá vốn}, \oo{Ngoài mức cho phép
+\so{2} \oo{Khi}: chọn thứ cần so, ví dụ \oo{Giá trị trước VAT}, \oo{Bán dưới giá vốn}, \oo{Ngoài mức cho phép
 của khách}, \oo{Giá vốn thiếu tiền giấy}, \oo{Loại báo giá}. Rồi chọn phép so và giá trị.
 
 \so{3} Nút chọn nhanh số tiền.
@@ -598,22 +603,21 @@ của khách}, \oo{Giá vốn thiếu tiền giấy}, \oo{Loại báo giá}. R�
 
 \so{5} \oo{Đi hết nhánh thì}: \oo{Đi tiếp luồng}, \oo{Duyệt xong luôn} hoặc \oo{Không cho gửi duyệt}.
 
-Cuối thẻ có \oo{Sang trái}, \oo{Sang phải}, \oo{Xóa nhánh}. Cuối ngăn có \oo{Thêm nhánh}.}
+Dưới cùng của nhánh có \oo{Sang trái}, \oo{Sang phải}, \oo{Xóa nhánh}. Cuối ngăn có \oo{Thêm nhánh}.}
 
 \Needspace*{26\baselineskip}
-\subsection{Chia nhánh theo mốc}\label{quy-trinh-duyet-moc}
+\subsection{Chia nhánh theo mức tiền}\label{quy-trinh-duyet-moc}
 
-Khi chỉ chia theo một số tiền hay một ngày, chia theo mốc gọn hơn: tab \oo{Khác}, bấm \oo{Chuyển sang chia theo mốc}.
+Khi chỉ chia theo một số tiền hay một ngày, chia theo mức gọn hơn: bấm \oo{Thêm bước}, chọn \oo{Chia theo điều kiện}. Loại
+chứng từ có số tiền thì ngăn mở sẵn kiểu này. Ảnh là luồng Đơn mua hàng.
 
 \canh{0.40}{qt-moc.png}{%
 \raggedright
-\so{1} \oo{Chia theo trường}: chọn trường, ví dụ \oo{Tổng tiền}.
+\so{1} \oo{Chia theo}: chọn trường, ví dụ \oo{Tổng tiền}. Chọn \oo{Tự viết điều kiện} nếu cần so nhiều thứ.
 
-\so{2} Gõ mốc. Mỗi mốc tách ra một nhánh: dưới mốc, từ mốc này tới mốc kế, từ mốc cuối trở lên.
+\so{2} Gõ mức. Mỗi mức tách ra một nhánh: dưới mức đó, tới mức kế, và từ mức cuối trở lên.
 
-\so{3} \oo{Thêm mốc}.
-
-Tab \oo{Khác} còn có \oo{Khi trường để trống thì vào} và \oo{Chuyển sang điều kiện tự viết}.}
+\so{3} \oo{Thêm mức tiền}.}
 
 \Needspace*{26\baselineskip}
 \subsection{Lưu, và luồng áp cho chứng từ nào}\label{quy-trinh-duyet-luu}
@@ -635,11 +639,11 @@ thương mại vẫn không cần duyệt.
 \textbf{Khai luồng.} Làm trên luồng \oo{Báo giá}:
 
 \begin{enumerate}
-\item Bấm khối \oo{Theo điều kiện}, tìm thẻ nhánh thứ hai. Ở ô \oo{Giá trị trước VAT}, bấm nút \oo{50 triệu}.
+\item Bấm khối \oo{Chia theo điều kiện}, tìm nhánh thứ hai. Dưới \oo{Giá trị trước VAT}, bấm nút \oo{50 triệu}.
 \item Sửa \oo{Tên nhánh} thành \q{Dưới 50 triệu, không dưới vốn, trong mức khách}. Các điều kiện còn lại giữ
 nguyên, trong đó \oo{Giá vốn thiếu tiền giấy} là Không.
 \item Bấm bước duyệt ở nhánh \oo{Còn lại}. Ở \oo{Người duyệt}, chọn \oo{Người giữ vai trò} rồi chọn
-\q{Giám đốc (Ban giám đốc)}. Sửa \oo{Tên bước} thành \q{Giám đốc duyệt}.
+\q{Giám đốc (Ban giám đốc)}. Thẻ bước đổi tên thành \q{Giám đốc}.
 \item Bấm \oo{Lưu luồng}.
 \end{enumerate}
 
@@ -680,8 +684,8 @@ Duyệt xong, người lập thấy báo giá đã duyệt và gửi cho khách 
 
 \begin{enumerate}
 \item Ở danh sách luồng, bấm \oo{Đơn mua hàng}.
-\item Gạt công tắc \oo{Không cần duyệt} sang bật. \oo{Bước 1} hiện ra, ngăn bên phải mở sẵn.
-\item Chọn người duyệt (mục \ref{quy-trinh-duyet-buoc}) và đặt \oo{Tên bước}.
+\item Gạt công tắc \oo{Không cần duyệt} sang bật. Bước 1 hiện ra, ngăn bên phải mở sẵn.
+\item Chọn người duyệt (mục \ref{quy-trinh-duyet-buoc}).
 \item Bấm \oo{Lưu luồng}.
 \end{enumerate}
 
@@ -704,8 +708,8 @@ Người duyệt vào \duong{Tổng quan > Công việc}, mục \oo{Chờ tôi d
 
 \begin{itemize}
 \item Muốn tắt: gạt tắt \oo{Cần duyệt} ở đầu luồng rồi \oo{Lưu luồng}.
-\item Muốn đơn lớn phải thêm giám đốc: bấm dấu cộng phía trên bước vừa tạo, chọn \oo{Điều kiện}; chia theo mốc trường
-\oo{Tổng tiền} (mục \ref{quy-trinh-duyet-moc}); rồi bấm dấu cộng ở nhánh \oo{Từ} mốc \oo{trở lên}, thêm
+\item Muốn đơn lớn phải thêm giám đốc: bấm \oo{Thêm bước} dưới bước vừa tạo, chọn \oo{Chia theo điều kiện}, gõ mức
+\oo{Tổng tiền} (mục \ref{quy-trinh-duyet-moc}); rồi bấm \oo{Thêm bước} ở nhánh \oo{Từ} mức đó \oo{trở lên}, chọn
 \oo{Bước duyệt} cho giám đốc.
 \item Đơn đã gửi trước khi sửa vẫn đi luồng cũ (mục \ref{quy-trinh-duyet-luu}).
 \end{itemize}
@@ -731,21 +735,23 @@ Người bấm \oo{Xác nhận} hay gửi duyệt phiếu giao phải có tài k
 \ref{nhan-su-cap-tai-khoan}), trừ phiếu chỉ giao đơn thương mại. Thiếu thì phần mềm báo chưa gắn hồ sơ và không gửi.
 
 \Needspace*{30\baselineskip}
-\subsection{Thử với chứng từ}\label{quy-trinh-duyet-thu}
+\subsection{Thử trước khi dùng}\label{quy-trinh-duyet-thu}
 
-Trước khi tin luồng vừa sửa, thử nó mà không gửi gì: bấm \oo{Thử với chứng từ} ở đầu trang.
+Trước khi tin luồng vừa sửa, thử nó mà không gửi gì: bấm \oo{Thử} ở đầu trang. Bước và nhánh chứng từ sẽ đi qua được viền
+xanh trên sơ đồ.
 
 \canh{0.40}{qt-thu.png}{%
 \raggedright
-\so{1} \oo{Chứng từ mẫu}: chọn một chứng từ thật trong danh sách, hoặc để \oo{Tự nhập giá trị}.
+\so{1} Gõ các giá trị, ví dụ \oo{Giá trị trước VAT} 86 triệu.
 
-\so{2} Tự nhập thì gõ các giá trị, ví dụ \oo{Giá trị trước VAT} 86 triệu.
+\so{2} Từng bước và tên người duyệt.
 
-\so{3} \oo{Vì sao đi đường này}: chứng từ vào nhánh nào, và vì sao không vào các nhánh kia.
+\so{3} \oo{Lấy một báo giá có sẵn để thử}: chọn một chứng từ thật trong danh sách. \oo{Giả sử có bước từ chối}: xem bị từ
+chối thì chứng từ về đâu.
 
-\so{4} \oo{Ai duyệt}: từng bước và tên người duyệt.}
+\so{4} \oo{Vì sao đi đường này}: chứng từ vào nhánh nào, và vì sao không vào các nhánh kia.}
 
-Thử cả hai phía của mốc, ví dụ 40 triệu và 86 triệu.
+Thử cả hai phía của mức, ví dụ 40 triệu và 86 triệu.
 
 \Needspace*{22\baselineskip}
 \subsection{Đơn bị kẹt}\label{quy-trinh-duyet-ket}
