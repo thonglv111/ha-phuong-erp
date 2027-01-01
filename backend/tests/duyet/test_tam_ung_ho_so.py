@@ -460,8 +460,7 @@ def test_doc_mot_phieu_va_mot_de_nghi_cho_ngan_chi_tiet(client):
     assert "Số đang che" in [f["label"] for f in che["facts"]]
     assert che["open"]["nav"] == "nhan-su" and cua_minh["open"]["nav"] == "ho-so-cua-toi"
 
-    t = date.today()
-    ds = doc(f"/api/luong/advances?year={t.year}&month=8", "giamdoc")
+    ds = doc("/api/luong/advances?year=2026&month=8", "giamdoc")
     ds = ds.json() if ds.status_code == 200 else ds.text
     assert ds["ids_cho_toi"] == [tu], ds
 
@@ -553,8 +552,7 @@ def test_phieu_cho_toi_khong_theo_bo_loc(client):
     nguoi = _dung(client)
     tu = _phieu_cho("tam_ung", nguoi["tho_in"])
     _nang_cap()
-    t = date.today()
-    r = client.get(f"/api/luong/advances?year={t.year}&month=8&q=khong-co-ai-ten-nay",
+    r = client.get("/api/luong/advances?year=2026&month=8&q=khong-co-ai-ten-nay",
                    headers=_dang_nhap(client, "giamdoc"))
     assert r.status_code == 200, r.text
     assert r.json()["items"] == [] and r.json()["ids_cho_toi"] == [tu]

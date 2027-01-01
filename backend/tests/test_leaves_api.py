@@ -2,7 +2,7 @@
 tích hợp Bảng công tháng (ngày nghỉ đã duyệt hiện P/KL)."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from app.db import SessionLocal
 from app.models.employee import Employee
@@ -218,14 +218,21 @@ def test_quota_block_when_exceeding(client):
         headers=_h(token),
     ).json()["id"]
     _link_admin_employee(client, token)
-    # Thứ Hai→Thứ Tư 2026-08-03..05 = 3 ngày làm việc > hạn mức 2 → 400.
-    bad = client.post("/api/leaves", json={"leave_type_id": tid, "start_date": "2026-08-03", "end_date": "2026-08-05"}, headers=_h(token))
+    # `/me` trả hạn mức của NĂM NAY nên ngày nghỉ phải trong năm nay: lấy các tuần từ thứ Hai đầu tháng 8.
+    dau = date(date.today().year, 8, 1)
+    t2 = dau + timedelta(days=-dau.weekday() % 7)
+
+    def ngay(n: int) -> str:
+        return (t2 + timedelta(days=n)).isoformat()
+
+    # Thứ Hai→Thứ Tư = 3 ngày làm việc > hạn mức 2 → 400.
+    bad = client.post("/api/leaves", json={"leave_type_id": tid, "start_date": ngay(0), "end_date": ngay(2)}, headers=_h(token))
     assert bad.status_code == 400
-    # Thứ Hai→Thứ Ba 2026-08-10..11 = 2 ngày = hạn mức → 201.
-    ok = client.post("/api/leaves", json={"leave_type_id": tid, "start_date": "2026-08-10", "end_date": "2026-08-11"}, headers=_h(token))
+    # Thứ Hai→Thứ Ba tuần sau = 2 ngày = hạn mức → 201.
+    ok = client.post("/api/leaves", json={"leave_type_id": tid, "start_date": ngay(7), "end_date": ngay(8)}, headers=_h(token))
     assert ok.status_code == 201
-    # Còn lại 0 → thêm 1 ngày làm việc nữa (Thứ Tư 2026-08-12) phải bị chặn.
-    more = client.post("/api/leaves", json={"leave_type_id": tid, "start_date": "2026-08-12", "end_date": "2026-08-12"}, headers=_h(token))
+    # Còn lại 0 → thêm 1 ngày làm việc nữa (Thứ Tư) phải bị chặn.
+    more = client.post("/api/leaves", json={"leave_type_id": tid, "start_date": ngay(9), "end_date": ngay(9)}, headers=_h(token))
     assert more.status_code == 400
     # /me phản ánh hạn mức: đã dùng 2 / còn 0.
     me = client.get("/api/leaves/me", headers=_h(token)).json()

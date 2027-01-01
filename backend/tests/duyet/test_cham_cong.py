@@ -50,7 +50,9 @@ def nen(client):
     uid = _make_worker("cc_tho", _dept_id("Hành chính nhân sự"))
     emp = _link_employee(client, admin, full_name="Thợ Chỉnh Công", dept_id=_dept_id("Hành chính nhân sự"),
                          user_id=uid)
-    _shift_from_month_start(client, admin, emp)
+    # Lùi ca về đầu THÁNG TRƯỚC: các ca thử lùi vài ngày, chạy đầu tháng là rơi sang tháng trước.
+    dau_thang = date.fromisoformat(_vn_today_str()).replace(day=1)
+    _shift_from_month_start(client, admin, emp, eff=(dau_thang - timedelta(days=1)).replace(day=1))
     from app.security import create_access_token
 
     return {"admin": admin, "emp": emp, "tho": create_access_token(str(uid)), "uid": uid}

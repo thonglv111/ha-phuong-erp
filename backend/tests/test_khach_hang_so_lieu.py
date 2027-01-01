@@ -172,11 +172,12 @@ def test_bao_gia_nhom_dang_cho_het_han_va_thanh_don(client):
     qid = _bao_gia(cid, "BGTD", hn - timedelta(days=20), "converted_to_order", 30_000_000)
     _don(cid, "DHTD", hn - timedelta(days=12), [("Hộp", 30_000_000)], quotation_id=qid)
 
-    tk = client.get(f"/api/customers/{cid}/thong-ke", headers=_h(token)).json()
+    # Gửi kỳ rõ ràng: kỳ mặc định từ đầu năm nay, chạy trong tháng 1 là hụt mấy báo giá tháng 12.
+    tu = (hn - timedelta(days=60)).isoformat()
+    tk = client.get(f"/api/customers/{cid}/thong-ke?tu={tu}", headers=_h(token)).json()
     assert tk["dang_cho"] == {"so": 2, "tong": 15_000_000, "sap_het_han": 1}
     assert tk["bao_gia"]["tb_ngay_chot"] == 8
 
-    tu = (hn - timedelta(days=60)).isoformat()
     r = client.get(f"/api/customers/{cid}/quotations?tu={tu}", headers=_h(token)).json()
     assert r["dem"]["cho"] == 2 and r["dem"]["het_han"] == 1 and r["dem"]["thanh_don"] == 1
     nhom = {x["code"]: x["nhom"] for x in r["items"]}
