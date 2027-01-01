@@ -30,6 +30,7 @@ import {
 } from "../api/client";
 import { crud } from "../api/rebuildCatalog";
 import { DaiViec, NutTraViec, type ViecTrenPhieu } from "../components/phan-viec/DaiViec";
+import { useKhoGoiY } from "../hooks/useKhoGoiY";
 import { nhacHopThu } from "../lib/demHopThu";
 import { useAuth } from "../auth/useAuth";
 import { useCan, useTat } from "../auth/permissions";
@@ -219,7 +220,7 @@ export function KhoYeuCauPage({
   // openVoucher/creatingFor của nhánh Nhập/Xuất.
   const [openTransfer, setOpenTransfer] = useState<number | null>(null);
 
-  useEffect(() => {
+  const napKho = useCallback(() => {
     if (!token) return;
     let cancelled = false;
     crud("/api/kho")
@@ -242,6 +243,7 @@ export function KhoYeuCauPage({
       cancelled = true;
     };
   }, [token]);
+  useEffect(() => napKho(), [napKho]);
 
   useEffect(() => {
     writeStoredKho(KHO_KEY, khoId);
@@ -405,7 +407,12 @@ export function KhoYeuCauPage({
                 <tr>
                   <td colSpan={cotHien.length} className="lds-trong">
                     <span className="lds-do">{error}</span>{" "}
-                    <button type="button" className="lds-lk" onClick={load}>Thử lại</button>
+                    <button type="button" className="lds-lk"
+                      onClick={() => {
+                        load();
+                        // Mạng chậm thì danh sách kho hay hỏng cùng lượt: không nạp lại là ô chọn kho trống.
+                        if (khoList.length === 0) napKho();
+                      }}>Thử lại</button>
                   </td>
                 </tr>
               ) : requests.length === 0 ? (
@@ -1926,23 +1933,14 @@ function VoucherCreateDrawer({
   }, [token, khoId, isNhap]);
 
   // Tự chọn "Kho (xuất từ)" = kho có NHIỀU hàng nhất (ưu tiên mặt hàng đầu tiên) NGAY khi mở phiếu
-  // XUẤT — thay vì bê kho đang xem ở toolbar (dễ trỏ vào kho rỗng). Chỉ chạy MỘT LẦN, cho MỌI phiếu
-  // XUẤT thường; chỉ chừa ĐIỀU CHUYỂN (kho nguồn đã bị khoá). Sau đó thủ kho đổi tay tùy ý.
-  // KHÔNG dùng cờ `cancelled`: StrictMode (dev) chạy effect 2 lần — cleanup lần 1 sẽ set cancelled
-  // = true trong khi ref đã chặn lần 2 fetch → kết quả bị VỨT. Ref one-shot đủ đảm bảo gọi 1 lần;
-  // setKhoId idempotent, có unmount sớm cũng chỉ là no-op (React 18 không cảnh báo).
-  const daGoiYKho = useRef(false);
-  useEffect(() => {
-    if (daGoiYKho.current || isNhap || request.dieu_chuyen || khoBatBuoc != null) return;
-    daGoiYKho.current = true;
-    api.kho.deNghi
-      .goiYKho(token, request.id)
-      .then((r) => {
-        if (r.kho_id == null || !khoList.some((w) => w.id === r.kho_id)) return;
-        setKhoId(r.kho_id);
-      })
-      .catch(() => {});
-  }, [token, request, isNhap, khoList, khoBatBuoc]);
+  // XUẤT, thay vì bê kho đang xem ở toolbar (dễ trỏ vào kho rỗng). Cho MỌI phiếu XUẤT thường; chỉ
+  // chừa ĐIỀU CHUYỂN (kho nguồn đã bị khoá). Người lập chạm vào phiếu rồi thì không tự đổi kho nữa.
+  const giuKho = useKhoGoiY({
+    bat: !isNhap && !request.dieu_chuyen && khoBatBuoc == null,
+    hoi: () => api.kho.deNghi.goiYKho(token, request.id),
+    khoList,
+    datKho: setKhoId,
+  });
 
   // Gợi ý lô chạy NGAY khi mở drawer, không chờ bấm nút: thủ kho mở phiếu ra là để lấy hàng,
   // bắt bấm thêm một nút "gợi ý" chỉ để có đúng cái FEFO mặc định là thao tác thừa.
@@ -2047,6 +2045,7 @@ function VoucherCreateDrawer({
   }, [token, request, khoId, isNhap]);
 
   function patch(lineId: number, fn: (b: AllocBlock) => AllocBlock) {
+    giuKho();
     setDirty(true);
     setBlocks((prev) => prev.map((b) => (b.line.id === lineId ? fn(b) : b)));
   }
@@ -2289,6 +2288,7 @@ function VoucherCreateDrawer({
   // "Cấp tối đa theo tồn" (XUẤT): rót lại từng lô theo đúng thứ tự máy đã gợi ý (hết hạn trước) cho
   // tới đủ số còn phải cấp hoặc hết lô. "Nhập đủ theo yêu cầu" (NHẬP): mọi dòng về đúng số còn lại.
   function lamDay() {
+    giuKho();
     setDirty(true);
     setBlocks((prev) =>
       prev.map((b) => {
@@ -2328,6 +2328,7 @@ function VoucherCreateDrawer({
       return;
     }
     setError(null);
+    giuKho();
     setAskPost(true);
   }
 
@@ -2544,6 +2545,7 @@ function VoucherCreateDrawer({
                         value={khoId}
                         onChange={(v) => {
                           if (v == null) return;
+                          giuKho();
                           setDirty(true);
                           setKhoId(Number(v));
                         }}

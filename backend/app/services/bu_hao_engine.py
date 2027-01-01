@@ -15,6 +15,8 @@ trỏ tới bằng `bu_hao_id`; ô ấy cho phép khai khoảng hở/khoảng ch
 """
 from __future__ import annotations
 
+from math import floor, inf
+
 
 def _f(v, d: float = 0.0) -> float:
     try:
@@ -86,6 +88,39 @@ def hao_buoc(cd: dict, *, sl: float) -> tuple[float, float]:
         gt = _f(b.get("gia_tri"))
         return (0.0, gt) if b.get("don_vi") == "pct" else (gt, 0.0)
     return 0.0, 0.0
+
+
+def xuoi_buoc(cd: dict, *, vao: float, he_so: float = 1.0) -> tuple[float, float, float]:
+    """Lượt XUÔI của một bước: nhận `vao` (đơn vị VÀO) thì nhả ra bao nhiêu? Trả `(ra, tờ, %)`.
+
+    Nghịch đảo đúng lượt ngược `vao = ra ÷ hệ_số × (1 + %) + tờ`. Bậc bù hao tra theo số RA như
+    lượt ngược, mà số ra lại là thứ đang tìm, nên thử từng bậc: tính số ra theo hao của bậc đó, cắt
+    ở mốc trên của bậc, và chỉ nhận khi nó nằm đúng trong bậc. Nhiều bậc cùng đúng (hao đổi từ tờ
+    sang % ở mốc) thì lấy số ra LỚN nhất: nhờ vậy lấy đúng số tờ lượt ngược bảo cần thì lượt xuôi
+    luôn ra đủ hàng. Tra bậc theo số VÀO là lệch: 758 tờ rơi bậc "tới 2.000" trong khi ra 3.000 cái,
+    bài ghép báo đủ tờ mà lệnh hiện Dư âm.
+    """
+    if cd.get("kieu_bu_hao") == "theo_bac":
+        moc = [inf if b.get("sl_den") in (None, "") else _f(b.get("sl_den")) for b in _bac_cua(cd)]
+        if inf not in moc:
+            moc.append(inf)     # vượt mốc cuối của bảng hữu hạn: `hao_buoc` trả không hao
+    else:
+        moc = [inf]
+    tot: tuple[float, float, float] | None = None
+    duoi = 0.0
+    for tren in moc:
+        if tren <= duoi:
+            continue
+        # Hỏi `hao_buoc` bằng một số nằm trong bậc, không tự đọc lại bảng bậc ở đây.
+        fixed, pct = hao_buoc(cd, sl=duoi + 1.0 if tren == inf else tren)
+        pct = max(pct, 0.0)
+        # Dung sai 1e-9 như `san_xuong` (không import được: `thanh_phan_engine` đang import tệp này).
+        ra = float(max(0, floor((_f(vao) - fixed) / (1.0 + pct / 100.0) * he_so + 1e-9)))
+        ra = min(ra, tren)
+        if tot is None or (ra > duoi and ra > tot[0]):
+            tot = (ra, fixed, pct)
+        duoi = tren
+    return tot or (0.0, 0.0, 0.0)
 
 
 def chuoi_nguoc(cong_doans: list[dict], *, to_can: float) -> list[dict]:

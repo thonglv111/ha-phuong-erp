@@ -370,6 +370,11 @@ export function LsxRoutingTable({
         loai_buoc: r.loai_buoc,
         department_id: r.department_id,
         may_id: r.may_id,
+        // Bước ngoài dòng giấy: không gửi thì hồi đáp trả số trống, xoá mất số kẽm trên màn.
+        ...(r.tren_dong_giay ? {} : {
+          don_vi_vao: r.don_vi_vao || null, don_vi_ra: r.don_vi_ra || null,
+          so_luong_vao: Number(r.so_luong_vao) || 0, so_luong_ra: Number(r.so_luong_ra) || 0,
+        }),
         // Số lượng chạy theo `thu_tu` (thứ tự bảng), KHÔNG theo cạnh phụ thuộc — nên không gửi
         // `phu_thuoc_step_keys` (gửi vào chỉ tổ chạm guard tiền-nhiệm của replace_routing lúc vẽ
         // dở). Bước chèn giữa ra đúng số là nhờ nó nằm đúng vị trí `thu_tu` (chèn đúng chỗ khi thêm).
@@ -459,6 +464,9 @@ export function LsxRoutingTable({
           // Giữ cờ cũ là bước vừa đổi sang ghi kẽm (`m² → bài in`) vẫn bị đem so đơn vị với bước
           // in ngay sau, tức đúng cảnh báo giả vừa sửa nhưng sống lại lúc người dùng đang sửa.
           tren_dong_giay: m.tren_dong_giay !== false,
+          // Ra khỏi dòng giấy thì số tờ của công đoạn cũ hết nghĩa; bước làm kẽm được máy chủ điền
+          // số kẽm của lệnh ở lượt xem trước ngay sau đây.
+          ...(m.tren_dong_giay === false ? { so_luong_vao: "", so_luong_ra: "" } : {}),
           // Cờ DỤNG CỤ đi cùng công đoạn mới. Giữ cờ cũ là thẻ "Khuôn của bước" vẫn xưng loại của
           // công đoạn CŨ và ô chọn lọc kho theo loại đó — đổi sang bước khác thì vẫn
           // chỉ thấy dao của bước cũ. `khuon_be_id` PHẢI reset theo: con dao đang gán là của công đoạn cũ,

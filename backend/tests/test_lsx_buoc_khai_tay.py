@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from app.models.lsx import LB_MAY, LsxCongDoan
 from app.models.san_xuat import SanXuatCongViec
-from app.schemas.lsx import LsxCongDoanIn
+from app.schemas.lsx import LsxCongDoanIn, XemTruocRoutingRow
 from app.services.san_xuat import release
 
 # Fixtures + helper luồng thật (đơn → lệnh → sẵn sàng → công đoạn ghi kẽm).
@@ -246,3 +246,59 @@ def test_don_vi_ho_khac_khong_bi_dung_toi(db, orders, lsx_svc, admin, customer):
         a, **{key: dict(don_vi_vao="bai", don_vi_ra="bai", so_luong_vao=0, so_luong_ra=0)}))
     b = _buoc(lsx_svc.get(a.id), key)
     assert (float(b.so_luong_vao or 0), float(b.so_luong_ra or 0)) == (0.0, 0.0)
+
+
+def _don_vi_kem(db, ma="kem", ten="bản kẽm"):
+    from app.models.don_vi_do import DonViDo
+
+    if db.query(DonViDo).filter(DonViDo.ma == ma).one_or_none() is None:
+        db.add(DonViDo(ma=ma, ten=ten, ho="kem"))
+        db.commit()
+
+
+def test_chon_cong_doan_lam_kem_thi_dien_san_don_vi_ban_kem(
+        db, orders, lsx_svc, admin, customer):
+    """Công đoạn Trước In bỏ trống đơn vị ở danh mục (Ra kẽm) mà bước cũng trống thì xuống xưởng
+    không ghi được sản lượng, trong khi lệnh vẫn báo đủ (31/12/2026)."""
+    a, key = _lenh_co_ghi_kem(db, orders, lsx_svc, admin, customer, to_id=_to_ky_thuat(db, admin).id)
+    _don_vi_kem(db)
+    m = lsx_svc.mac_dinh_buoc(lsx_id=a.id, cong_doan_id=_buoc(a, key).cong_doan_id)
+    assert (m["don_vi_vao"], m["don_vi_ra"]) == ("kem", "kem")
+    assert m["tren_dong_giay"] is False
+
+    # Xem trước ngay lúc chọn cũng ra số kẽm, không xoá đơn vị vừa điền.
+    xem = {r["step_key"]: r for r in lsx_svc.xem_truoc_routing(lsx_id=a.id, actor=admin, rows_in=[
+        XemTruocRoutingRow(step_key=c.step_key, thu_tu=i, cong_doan_id=c.cong_doan_id, ten=c.ten, nhom=c.nhom,
+                           loai_buoc=c.loai_buoc, department_id=c.department_id, may_id=c.may_id,
+                           **(dict(don_vi_vao="kem", don_vi_ra="kem", so_luong_vao=0, so_luong_ra=0)
+                              if c.step_key == key else {}))
+        for i, c in enumerate(sorted(a.cong_doans, key=lambda c: c.thu_tu))])}
+    assert (xem[key]["don_vi_ra"], xem[key]["so_luong_vao"], xem[key]["so_luong_ra"]) == ("kem", 4, 4)
+
+    # Màn áp cặp đơn vị vừa lấy, bỏ trống số ⇒ máy chủ điền số kẽm của lệnh.
+    lsx_svc.replace_routing(lsx_id=a.id, actor=admin, rows_in=_rows(a, **{key: dict(
+        don_vi_vao="kem", don_vi_ra="kem", so_luong_vao=None, so_luong_ra=None)}))
+    db.refresh(a)
+    assert float(_buoc(a, key).so_luong_ra) == 4
+
+
+def test_hai_don_vi_ho_kem_thi_de_trong_cho_nguoi_chon(
+        db, orders, lsx_svc, admin, customer):
+    a, key = _lenh_co_ghi_kem(db, orders, lsx_svc, admin, customer, to_id=_to_ky_thuat(db, admin).id)
+    _don_vi_kem(db)
+    _don_vi_kem(db, "kem_nho", "bản kẽm nhỏ")
+    m = lsx_svc.mac_dinh_buoc(lsx_id=a.id, cong_doan_id=_buoc(a, key).cong_doan_id)
+    assert (m["don_vi_vao"], m["don_vi_ra"]) == (None, None)
+
+
+def test_cong_doan_sau_in_bo_trong_don_vi_khong_bi_gan_kem(
+        db, orders, lsx_svc, admin, customer):
+    from app.models.cong_doan import CongDoan
+
+    a, _key = _lenh_co_ghi_kem(db, orders, lsx_svc, admin, customer, to_id=_to_ky_thuat(db, admin).id)
+    _don_vi_kem(db)
+    dong_thung = CongDoan(ma="CD-DT-T", ten="Đóng thùng", nhom="finishing")
+    db.add(dong_thung)
+    db.commit()
+    m = lsx_svc.mac_dinh_buoc(lsx_id=a.id, cong_doan_id=dong_thung.id)
+    assert (m["don_vi_vao"], m["don_vi_ra"]) == (None, None)

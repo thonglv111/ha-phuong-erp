@@ -535,6 +535,36 @@ def test_du_tru_hao_cac_buoc_sau_diem_toa(db, orders, lsx_svc, bg_svc, admin, cu
     assert b["du"] == so_to_tot * b["so_con_tren_to"] - 8_000
 
 
+def test_du_khong_am_khi_so_vao_va_so_ra_roi_hai_bac_bu_hao(
+    db, orders, lsx_svc, bg_svc, admin, customer
+):
+    """Bài báo đủ tờ cho mọi lệnh thì không lệnh nào được ghi Dư âm.
+
+    Bậc bù hao của bước sau in tra theo số RA. Lượt đi từng tra theo số VÀO: 20.200 cái vào rơi bậc
+    trên (300 cái) trong khi số tờ được tính theo bậc dưới (1%), nên lệnh hiện Dư -100.
+    """
+    created = _hai_lsx_san_sang(db, orders, lsx_svc, admin, customer)   # A=20k, B=8k
+    lsx_a = next(l for l in created if l.so_luong_dat == 20_000)
+    cd = _them_buoc_hao_sau_in(db, lsx_svc, lsx_svc.get(lsx_a.id), admin, so_to_bu_hao=0)
+    cd.kieu_bu_hao = "theo_bac"
+    cd.bac_bu_hao = [{"sl_den": 20_100, "gia_tri": 1, "don_vi": "pct"},
+                     {"sl_den": None, "gia_tri": 300, "don_vi": "to"}]
+    db.flush()
+    _resync_don_vi(lsx_svc, lsx_a.id, admin)
+
+    bg = bg_svc.tao(lsx_ids=[l.id for l in created], actor=admin)
+    d = bg_svc.detail_dict(bg)
+    for sl, con in ((20_000, 4), (8_000, 2)):
+        bg_svc.sua_thanh_vien(bai_ghep_id=bg.id, thanh_vien_id=_by_sl(d, sl)["thanh_vien_id"],
+                              so_con_tren_to=con, actor=admin)
+    _gop_buoc_in(bg_svc, lsx_svc, bg, created, admin)
+
+    d2 = bg_svc.detail_dict(bg_svc._get(bg.id))
+    assert d2["so_to"]["so_to_tot"] == 5_050       # 20.000 cái + 1% = 20.200 cái ÷ 4
+    a = _by_sl(d2, 20_000)
+    assert (a["san_luong_du_kien"], a["du"]) == (20_000, 0)
+
+
 def test_hao_buoc_chung_dem_dung_mot_lan_cho_ca_luot(db, orders, lsx_svc, bg_svc, admin, customer):
     """Một lần lên máy thì canh máy MỘT lần — không phải mỗi lệnh một bộ hao cho cùng lượt đó.
 

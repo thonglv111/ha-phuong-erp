@@ -225,3 +225,37 @@ describe("Ngăn bước của lệnh trong bài, mở từ trang bài", () => {
     expect(await moNgan({})).toEqual(["—", "—"]);
   });
 });
+
+describe("Đổi bước sang công đoạn làm kẽm", () => {
+  it("lấy đơn vị bản kẽm và bỏ số tờ của công đoạn cũ để máy chủ điền số kẽm", async () => {
+    let hop: HopBuocLenh | null = null;
+    const xemTruoc = vi.fn().mockResolvedValue([]);
+    render(
+      <LsxRoutingTable
+        trongBai={{ onNhap: vi.fn(), so: {}, an: { onRows: vi.fn(), dieuKhien: (h) => { hop = h; } } }}
+        congDoans={[buoc({ step_key: "can", ten: "Cán", so_luong_vao: 1000, so_luong_ra: 1000 })]}
+        soLuongDat={1000} leadTime={null} baiGhep={null} toRefs={[]} mayRefs={[]}
+        congDoanRefs={[{ id: 15, ten: "Ra kẽm (CTP)", ma: "RA-KEM" }]}
+        khuonRefs={[]} tenSanPham="Hộp" tenKhach="" onTaoKhuon={vi.fn()} vatTuRefs={[]} giayRefs={[]}
+        phuThuocRefs={[]} canUpdate giuCho={false} saving={false} onSave={vi.fn()} onPatchLsx={vi.fn()}
+        onMacDinhBuoc={vi.fn().mockResolvedValue({
+          cong_doan_id: 15, ten: "Ra kẽm (CTP)", nhom: "prepress", department_id: null,
+          department_ids: [], bo_phan_chon: [], don_vi_vao: "kem", don_vi_ra: "kem", he_so_quy_doi: 1,
+          tren_dong_giay: false, requires_tooling: false, tooling_types: [], setup_phut: 0, may_id_goi_y: null,
+        })}
+        onXemTruocBuoc={vi.fn().mockResolvedValue({})}
+        onXemTruocRouting={xemTruoc} onDirtyChange={vi.fn()} dvChuoi={{ to: "tờ", tp: "con" } as never}
+        giayId={1} songId={null}
+      />,
+    );
+    await waitFor(() => expect(hop).not.toBeNull());
+    act(() => hop!.moNgan("can"));
+    fireEvent.click(screen.getByRole("button", { name: /Tên công đoạn/ }));
+    fireEvent.mouseDown(await screen.findByRole("option", { name: /Ra kẽm/ }));
+    await waitFor(() => expect(xemTruoc).toHaveBeenCalled());
+    const dong = xemTruoc.mock.calls.at(-1)![0][0];
+    expect(dong).toMatchObject({ cong_doan_id: 15, don_vi_vao: "kem", don_vi_ra: "kem" });
+    expect(dong.so_luong_vao || 0).toBe(0);
+    expect(dong.so_luong_ra || 0).toBe(0);
+  });
+});

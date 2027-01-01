@@ -187,3 +187,43 @@ def test_chuoi_nguoc_pct_10_phan_tram_ra_100_thi_vao_110():
     cd = _cd([{"sl_den": None, "gia_tri": 10, "don_vi": "pct"}])
     b = be.chuoi_nguoc([cd], to_can=100)
     assert round(b[0]["vao"], 2) == 110.0
+
+
+# --- Lượt XUÔI: biết số vào, tìm số ra -------------------------------------------------------------
+# Đúng ca gặp ở bài ghép 31/12/2026: cắt thành phẩm, tới 2.000 cái thì hao 20 tờ, trên đó hao 1%.
+CAT_TP = _cd([{"sl_den": 2000, "gia_tri": 20, "don_vi": "to"},
+              {"sl_den": None, "gia_tri": 1, "don_vi": "pct"}])
+
+
+def test_xuoi_buoc_tra_bac_theo_so_ra_nhu_luot_nguoc():
+    """758 tờ, 4 cái một tờ: phải trừ 1% (số ra 3.000 cái), không trừ 20 tờ vì 758 tờ < 2.000."""
+    ra, fixed, pct = be.xuoi_buoc(CAT_TP, vao=758, he_so=4)
+    assert (fixed, pct) == (0.0, 1.0)
+    assert ra == 3001
+
+
+def test_xuoi_buoc_khong_bao_gio_hut_so_da_lay_di_nguoc():
+    """Lấy đúng số tờ lượt ngược bảo cần thì lượt xuôi phải ra đủ hàng, kể cả sát mốc bậc."""
+    from app.services.thanh_phan_engine import tran_len
+
+    nhay_len = _cd([{"sl_den": 2000, "gia_tri": 1, "don_vi": "pct"},
+                    {"sl_den": 5000, "gia_tri": 60, "don_vi": "to"}])     # hết bậc thì không hao
+    co_dinh = {"kieu_bu_hao": "co_dinh", "so_to_bu_hao": 50}
+    for cd in (CAT_TP, nhay_len, co_dinh, _cd(IN_3_4), {"kieu_bu_hao": "khong"}):
+        for hs in (1, 4, 0.5):
+            for can in (1, 7, 1999, 2000, 2001, 3000, 3001, 5000, 5001, 30000, 30001):
+                f, p = be.hao_buoc(cd, sl=can)
+                vao = tran_len(can / hs * (1 + p / 100) + f)
+                assert be.xuoi_buoc(cd, vao=vao, he_so=hs)[0] >= can, (cd, hs, can, vao)
+
+
+def test_xuoi_buoc_so_ra_nam_dung_trong_bac_da_dung():
+    """Bậc sau hao nhiều hơn hẳn: số ra dừng ở mốc bậc trước, không vượt mốc bằng hao của bậc trước."""
+    cd = _cd([{"sl_den": 2000, "gia_tri": 0, "don_vi": "to"},
+              {"sl_den": None, "gia_tri": 100, "don_vi": "to"}])
+    assert be.xuoi_buoc(cd, vao=2050, he_so=1)[0] == 2000
+    assert be.xuoi_buoc(cd, vao=2150, he_so=1)[0] == 2050
+
+
+def test_xuoi_buoc_vao_it_hon_hao_thi_ra_0():
+    assert be.xuoi_buoc(CAT_TP, vao=15, he_so=4)[0] == 0
