@@ -1126,6 +1126,8 @@ class WorkItemChiTietOut(BaseModel):
     thieu_dau_vao: list[str] = []
     # Câu chặn Bắt đầu vì vật tư chưa sẵn sàng (spec 2026-10-18 §5.3); None = không chặn.
     vat_tu_chua_san_sang: str | None = None
+    # Câu chặn Bắt đầu / Tiếp tục vì đơn bán đã hủy (`san_xuat/don_huy.py`); None = không chặn.
+    don_da_huy: str | None = None
     ban_giao_chang_sau: list[BanGiaoChangSauOut]
     vat_tu: list[PhieuXuatVatTuOut]
     vat_tu_cap: VatTuCapOut = VatTuCapOut()

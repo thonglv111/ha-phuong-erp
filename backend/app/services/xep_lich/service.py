@@ -850,6 +850,8 @@ class XepLichLenhService:
         if con_nhap:
             raise XepLichLenhConflict(
                 f"Lệnh đi cùng cụm còn Nháp: {', '.join(con_nhap)} — bấm Sẵn sàng rồi mới phát hành cả cụm.")
+        self._chan_don_huy(cum)
+        self._chan_thieu_coc(cum)
         self._chan_chua_du_vat_tu(cum)
         for x in cum.values():
             if x.trang_thai not in (TT_DA_PHAT_HANH, TT_DA_DONG):
@@ -879,6 +881,28 @@ class XepLichLenhService:
                 "cum_lsx": sorted(tp.lsx_ids), "cum_bai_ghep": sorted(tp.bai_ghep_ids),
                 "vat_tu": {"so_yeu_cau": len(tu_lap["request_ids"]), "bo_qua": tu_lap["bo_qua"]},
                 "_tu_lap": tu_lap}
+
+    def _chan_don_huy(self, cum: dict) -> None:
+        """Đơn đã hủy thì không đẩy lệnh của nó xuống xưởng nữa, cả cụm nằm lại (01/01/2027)."""
+        from ...repositories.order_repo import OrderRepository
+
+        cho = [x for x in cum.values() if x.trang_thai in TT_XEP_DUOC]
+        huy = OrderRepository(self.db).don_da_huy([x.order_id for x in cho])
+        ly_do = [f"{x.ma} của đơn {huy[x.order_id]} đã hủy"
+                 for x in sorted(cho, key=lambda x: x.ma) if x.order_id in huy]
+        if ly_do:
+            raise XepLichLenhConflict(f"Chưa đẩy được: {'; '.join(ly_do)}.")
+
+    def _chan_thieu_coc(self, cum: dict) -> None:
+        """Đơn đang thiếu cọc (phiếu thu cọc bị hủy sau khi lệnh đã sinh) thì cả cụm nằm lại."""
+        from ..coc import don_thieu_coc
+
+        cho = [x for x in cum.values() if x.trang_thai in TT_XEP_DUOC]
+        thieu = don_thieu_coc(self.db, [x.order_id for x in cho])
+        ly_do = [f"{x.ma} của đơn {thieu[x.order_id]} chưa đủ cọc"
+                 for x in sorted(cho, key=lambda x: x.ma) if x.order_id in thieu]
+        if ly_do:
+            raise XepLichLenhConflict(f"Chưa đẩy được: {'; '.join(ly_do)}.")
 
     def _chan_chua_du_vat_tu(self, cum: dict) -> None:
         """CỬA CHẶN (12/12/2026): cả cụm phải ĐỦ vật tư mới được đẩy xuống xưởng.

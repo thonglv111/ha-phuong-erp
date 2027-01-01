@@ -56,6 +56,7 @@ class QuotationUpdate(BaseModel):
     contact_title_snapshot: str | None = None
     contact_email_snapshot: str | None = None
     items: list[QuoteItemUpdate] | None = None
+    moc_sua: str | None = Field(None, max_length=64)   # `QuotationDetailOut.moc_sua` lúc màn nạp báo giá
 
 
 class TransitionRequest(BaseModel):
@@ -214,6 +215,8 @@ class QuotationDetailOut(BaseModel):
     loai: str = "in_an"   # "in_an" | "thuong_mai"
     # Phiếu nguồn đã đổi SL / giá vốn / sản phẩm so với phiên bản đang xem → băng "Cập nhật theo phiếu".
     phieu_doi: bool = False
+    # Dấu nội dung bản đang xem; màn gửi lại lúc lưu để không ghi đè phần người khác vừa lưu.
+    moc_sua: str | None = None
     valid_until: date | None
     status: str
     cancel_reason: str | None

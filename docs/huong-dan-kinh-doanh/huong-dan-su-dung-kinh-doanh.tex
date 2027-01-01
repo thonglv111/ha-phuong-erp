@@ -614,6 +614,9 @@ VAT.
 
 \so{4} \oo{VAT}: chọn 0\%, 5\%, 8\% hoặc 10\%.
 
+Hai người cùng mở một báo giá nháp thì người lưu trước được giữ. Người lưu sau thấy băng đỏ ghi ai vừa lưu, lúc mấy giờ,
+và phần đang gõ chưa được lưu. Bấm \oo{Tải lại} để lấy bản mới rồi gõ lại. Khối \oo{Hoạt động} ghi từng số đã đổi.
+
 Phiếu tính giá sửa sau khi đã có báo giá thì báo giá hiện băng vàng. Báo giá còn nháp thì bấm \oo{Cập nhật theo
 phiếu}. Báo giá đã gửi khách thì bấm nút \oo{Tạo phiên bản mới theo phiếu}. Bản khách đang cầm vẫn giữ trong
 \oo{Lịch sử phiên bản}.
@@ -738,7 +741,8 @@ hóa đơn trước. Đơn còn hóa đơn
 Hủy đơn thì các lệnh sản xuất còn đang lập của đơn (\oo{Nháp}, \oo{Sẵn sàng}) tự bị xoá theo, lệnh đang nằm trong bài ghép
 thì tự rút khỏi bài. Lệnh đã lập kế hoạch hoặc đã phát hành xuống xưởng thì giữ nguyên. Lệnh nào còn nằm lại, hộp \oo{Đã
 hủy đơn} liệt kê mã lệnh kèm lý do, ví dụ \q{LSX26-0014 đã phát hành, giữ nguyên}: báo Kế hoạch sản xuất xử lý tiếp các
-lệnh đó.
+lệnh đó. Lệnh nằm lại không đẩy xuống xưởng được nữa. Lệnh đã xuống xưởng thì xưởng thấy thẻ \q{Đơn đã hủy} và không bắt đầu thêm
+công đoạn nào.
 
 \Needspace*{14\baselineskip}
 \subsection{Chờ cọc}\label{don-coc}
@@ -752,6 +756,9 @@ thiếu. Thiếu cọc thì đơn chưa xuống sản xuất.
 Thu cọc là việc của Kế toán: nút \oo{Lập phiếu thu cọc} chỉ hiện với người có quyền thu tiền. Sale báo khách chuyển
 khoản rồi báo Kế toán. Kế toán thu đủ cọc thì đơn tự xuống hàng chờ của Kế hoạch sản xuất, không ai phải bấm
 chuyển. Đơn không cần cọc thì xuống hàng chờ ngay khi chốt.
+
+Phiếu thu cọc bị hủy thì không còn trong phần \oo{Cọc}, đơn trở lại còn thiếu. Lệnh chưa xuống xưởng phải chờ thu đủ
+mới đẩy được.
 
 \Needspace*{24\baselineskip}
 \subsection{Đơn đang sản xuất}\label{don-sx}

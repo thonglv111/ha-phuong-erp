@@ -11,11 +11,12 @@ KHÔNG dùng cột `san_xuat_cong_viec_id` — cột đó là nhập THÀNH PH�
 from __future__ import annotations
 
 from datetime import datetime
+from math import floor
 
 from sqlalchemy.orm import Session
 
 from ...models.lsx import Lsx
-from ...models.stock_request import REQ_NHAP
+from ...models.stock_request import REQ_DONE, REQ_NHAP
 from ...phan_he import XUAT_KHO_AM, tat
 from ...repositories.audit_repo import AuditLogRepository
 from ...repositories.san_xuat_repo import SanXuatRepository
@@ -54,6 +55,84 @@ def _gia_binh_quan(k: tuple, nguon: dict) -> float:
     cung = [v for kk, v in nguon.items() if kk[:3] == k[:3]]
     tong = sum(sl for sl, _ in cung)
     return sum(sl * g for sl, g in cung) / tong if tong > 0 else 0.0
+
+
+#: Đơn vị gốc theo cân của giấy, đổi ra gam.
+_GAM = {"kg": 1e3, "tan": 1e6}
+
+
+def _thuoc_do(hang_loai: str, goc: str | None, kr, kd, sl: float, gsm) -> tuple[str, float]:
+    """`(thước, số)` để so hàng trả với hàng đã xuất. Giấy quy về m² vì trả được khác khổ và khác đơn vị
+    (kho xuất tờ nguyên, tổ trả tờ đã cắt hoặc trả theo kg); hàng khác so theo đơn vị gốc."""
+    if hang_loai == "giay":
+        if goc == DON_VI_TO_KHO and kr and kd:
+            return "m2", float(sl) * kr * kd / 1e6
+        if goc in _GAM and gsm:
+            return "m2", float(sl) * _GAM[goc] / float(gsm)
+    return goc or "", float(sl)
+
+
+def _chan_tra_qua(db: Session, kh_svc, hang, cv, dongs: list[dict]) -> None:
+    """Không trả về kho quá số kho đã xuất cho lệnh (01/01/2027): trả 500 tờ khi kho chỉ xuất 135 tờ từng
+    ghi sổ được, tồn kho dôi ra hàng không có thật.
+
+    Xét theo lệnh và bài ghép của nó, trừ các lần trả trước (cả yêu cầu đang chờ kho). Món chưa từng xin
+    cho lệnh vẫn khai tay được như cũ (11/10/2026): kho nhận hàng rồi mới ghi sổ."""
+    repo = SanXuatVatTuRepository(db)
+    lenh, bai = repo.nhom_lenh_bai(lsx_id=cv.lsx_id, bai_ghep_id=getattr(cv, "bai_ghep_id", None))
+    xuat = repo.vat_tu_da_xin_da_xuat(lenh, bai)
+    da_tra = repo.dong_da_tra(lenh, bai)
+
+    def do(loai, hid, dvt, goc, kr, kd, so, gsm) -> tuple[str, float]:
+        sl, _ = kh_svc.ve_don_vi_goc(loai, int(hid), dvt, float(so), goc=goc or None)
+        return _thuoc_do(loai, goc, kr, kd, sl, gsm)
+
+    dang_tra: dict[tuple, float] = {}
+    for d in dongs:
+        loai, hid = d["hang_loai"], d["hang_id"]
+        cung = {k: sl for k, sl in xuat.items() if k[:2] == (loai, hid)}
+        if not cung:
+            continue
+        mon = hang.get(loai, hid)
+        gsm = getattr(mon, "gsm", None)
+        goc = kh_svc.goc_cua_dvt(loai, hid, d["dvt"]) if co_don_vi_goc(loai) else ""
+        thuoc, so = do(loai, hid, d["dvt"], goc, d["kho_rong"], d["kho_dai"], d["sl_de_nghi"], gsm)
+        da_xuat = sum(s for t, s in (_thuoc_do(loai, k[2], k[3], k[4], sl, gsm)
+                                     for k, sl in cung.items()) if t == thuoc)
+        if da_xuat <= 0:
+            if any(sl > 0 for sl in cung.values()):
+                raise VatTuNhapLaiError(f"Kho không xuất «{mon.ten}» theo đơn vị này. Chọn đúng đơn vị kho đã xuất.")
+            raise VatTuNhapLaiError(f"Kho chưa xuất «{mon.ten}» cho lệnh này nên chưa có gì để trả.")
+        k = (loai, hid, thuoc)
+        if k not in dang_tra:
+            dang_tra[k] = 0.0
+            for ln in da_tra:
+                if (ln.hang_loai, ln.hang_id) != (loai, hid):
+                    continue
+                # Kho nhập xong thì tính số đã nhập, chưa xong thì tính số đang xin trả.
+                con = float(ln.sl_da_ung) if ln.request.trang_thai == REQ_DONE \
+                    else max(float(ln.sl_de_nghi), float(ln.sl_da_ung))
+                t, s = do(loai, hid, ln.dvt, ln.don_vi_goc, ln.kho_rong, ln.kho_dai, con, gsm)
+                if t == thuoc:
+                    dang_tra[k] += s
+        mot = so / d["sl_de_nghi"]                      # một đơn vị người gõ bằng bao nhiêu trên thước
+        con_lai = da_xuat - dang_tra[k]
+        if so > con_lai + mot * 0.01:                   # số lượng lưu hai số lẻ
+            con_go = floor(max(con_lai, 0) / mot * 100 + 1e-6) / 100
+            if d["hang_loai"] == "giay" and goc == DON_VI_TO_KHO:
+                con_go = floor(con_go + 1e-6)
+            if con_go <= 0:
+                raise VatTuNhapLaiError(f"«{mon.ten}» đã trả hết số kho xuất cho lệnh này.")
+            so_chu = f"{con_go:,.2f}".rstrip("0").rstrip(".").translate(str.maketrans(",.", ".,"))
+            raise VatTuNhapLaiError(
+                f"«{mon.ten}» chỉ còn trả được {so_chu} {_ten_dvt(db, d['dvt'])}, theo số kho đã xuất cho lệnh này.")
+        dang_tra[k] += so
+
+
+def _ten_dvt(db: Session, ma: str) -> str:
+    from ...repositories.xep_lich_lenh_repo import XepLichLenhRepository
+
+    return XepLichLenhRepository(db).ten_don_vi([ma]).get(ma, ma)
 
 
 def _chuan_dong(kh_svc, hang, ln: dict, don_gia_goc: dict,
@@ -155,6 +234,7 @@ def tao(db: Session, *, user, cong_viec_id: int, lines: list[dict],
     gia_lenh = sl_repo.gia_von_xuat_theo_hang(req_lenh)
     kho_gia = VatLieuKhoRepository(db)
     kho_lines = [_chuan_dong(kh_svc, hang, ln, gia, gia_lenh, kho_gia) for ln in lines]
+    _chan_tra_qua(db, kh_svc, hang, cv, kho_lines)
 
     lsx = db.get(Lsx, cv.lsx_id) if cv.lsx_id else None
     ma_lenh = lsx.ma if lsx is not None else ""

@@ -1011,6 +1011,16 @@ class OrderRepository:
         của người trước. SQLite không khóa dòng (nó ghi tuần tự)."""
         self.db.execute(self.cau_khoa_bao_gia(quotation_id))
 
+    def don_da_huy(self, order_ids) -> dict[int, str]:
+        """`{order_id: số đơn}` của những đơn đã hủy trong các đơn này."""
+        from ..models.order import STATUS_CANCELLED
+
+        ids = sorted({int(i) for i in order_ids if i})
+        if not ids:
+            return {}
+        return {i: no for i, no in self.db.execute(
+            select(Order.id, Order.order_no).where(Order.id.in_(ids), Order.status == STATUS_CANCELLED))}
+
     def active_order_for_quotation(self, quotation_id: int) -> Order | None:
         """Đơn CHƯA hủy đang tham chiếu báo giá này (guard 1 báo giá → 1 đơn)."""
         from ..models.order import STATUS_CANCELLED

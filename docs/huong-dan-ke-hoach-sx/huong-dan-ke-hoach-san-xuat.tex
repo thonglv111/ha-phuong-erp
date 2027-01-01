@@ -387,9 +387,10 @@ Cột \oo{Tờ in} bên phải bảng công đoạn vẽ cách xếp con trên t
 máy. Số nào không có thì không hiện.
 
 Số kẽm lấy từ phiếu tính giá. Phiếu đã có người gõ số kẽm thì lệnh giữ đúng số đó, không tự tính lại. Lệnh chỉ tính
-lại số kẽm khi kế hoạch đổi mực in, quy cách in, số trang hoặc trang mỗi tay. Bước chế bản (như Ghi kẽm CTP) tự khai
-đơn vị ở ngăn sửa bước: chọn đơn vị thuộc nhóm Kẽm, như \oo{bản kẽm}, thì số vào và số ra tự điền bằng số kẽm của
-lệnh. Gõ số khác thì giữ số đã gõ, bấm \oo{tự tính (số kẽm)} cạnh ô để quay về. Kế hoạch đổi mực in làm số kẽm tính
+lại số kẽm khi kế hoạch đổi mực in, quy cách in, số trang hoặc trang mỗi tay. Chọn công đoạn làm kẽm (như Ghi kẽm CTP)
+ở ngăn sửa bước thì đơn vị tự điền \oo{bản kẽm}, số vào và số ra tự điền bằng số kẽm của lệnh. Đơn vị sửa được, nhưng
+đừng bỏ trống: bước không có đơn vị thì tổ không ghi được sản lượng. Máy chỉ tự điền khi công đoạn thuộc nhóm Trước In,
+để trống đơn vị ở danh mục, và danh mục Đơn vị có đúng một đơn vị thuộc nhóm Kẽm. Gõ số khác thì giữ số đã gõ, bấm \oo{tự tính (số kẽm)} cạnh ô để quay về. Kế hoạch đổi mực in làm số kẽm tính
 lại thì bước chưa gõ khác đi theo số mới. Hàng tờ rời nhiều trang, như sổ 100 trang, hiện \oo{Số tờ mỗi sản phẩm} thay
 cho \oo{Số tay mỗi cuốn} của sách. Sản phẩm nhiều tờ mỗi cuốn không ghép bài được. Quy cách sai thì Kinh doanh sửa
 phiếu tính giá, kế hoạch xoá lệnh Nháp rồi tạo lại ở chip Chưa có lệnh.
@@ -751,7 +752,7 @@ tick lệnh rồi bấm đẩy.
 \so{2} Hàng chip lọc kèm số lệnh: \oo{Tất cả}, \oo{Đẩy được}, \oo{Thiếu vật tư}, \oo{Chưa giữ hàng}, \oo{Chờ lệnh cùng
 cụm}, \oo{Quá hạn giao}.
 \so{3} Cột \oo{Tình trạng} nói lệnh đẩy được chưa: \q{Đẩy được}, \q{Thiếu N món}, \q{Chưa giữ hàng}, \q{Chờ cùng cụm}, \q{Chưa quy đổi}
-(chưa tính được số cần).
+(chưa tính được số cần), \q{Chưa đủ cọc}, \q{Đơn đã hủy}.
 \so{4} Cột \oo{Còn vướng} ghi món còn thiếu và số còn thiếu. Thiếu nhiều món thì thẻ \q{+N} gom các món sau, rê chuột để
 đọc. Lệnh đủ vật tư mà chờ lệnh khác thì ghi chờ lệnh nào.
 \so{5} Cột \oo{Hàng về}: ngày món cuối cùng về kho theo phiếu mua, chữ đỏ khi về sau hạn giao, chưa có phiếu mua thì ghi
@@ -768,6 +769,13 @@ ngày}. Lệnh chưa đẩy được thì không có ô tick.
 Đủ vật tư nghĩa là mọi món của lệnh đã được giữ hàng đủ số trong kho. Hàng đang về trên đơn mua chưa tính: lệnh mới giữ
 trên hàng đang về vẫn là Thiếu, cho tới khi hàng nhập kho. Giữ hàng làm ở \duong{Kế hoạch vật tư} (mục \ref{giu-hang}),
 giữ xong thì dòng ở Xếp lịch tự đổi sang \q{Đẩy được}, không cần tải lại trang.
+
+Đơn bán cũng phải đủ cọc. Phiếu thu cọc bị hủy sau khi lệnh đã có thì lệnh ghi \q{Chưa đủ cọc}, cột \oo{Còn vướng} ghi
+số đơn. Kế toán thu lại đủ cọc thì đẩy được. Lệnh đã ở dưới xưởng thì vẫn chạy.
+
+Đơn bán bị hủy mà lệnh còn nằm lại thì lệnh ghi \q{Đơn đã hủy} và không đẩy được. Lệnh đã đẩy rồi thì tab \oo{Đã đẩy} gắn
+thẻ \q{Đơn đã hủy}: xưởng không bắt đầu thêm công đoạn nào, công đoạn đang làm dở vẫn ghi sản lượng và kết thúc được. Bài
+ghép còn lệnh của đơn khác thì phần làm chung của bài vẫn chạy.
 
 Lệnh nằm trong bài ghép giữ hàng theo bài nên phải đủ cả bài. Lệnh không khai vật tư nào thì coi như đủ.
 

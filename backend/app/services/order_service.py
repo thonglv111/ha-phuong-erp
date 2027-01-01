@@ -15,6 +15,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
+from ..models.accounting import PAYMENT_RECEIPT_CANCELLED
 from ..models.order import (
     ATTACH_KIND_CONSENT,
     APPROVAL_STATE_NONE,
@@ -368,6 +369,8 @@ class OrderService:
                 gop=len(r.lines) > 1, tong_phieu=int(r.amount_vnd),
             )
             for r in self.accounting_repo.list_order_receipts(order.id)
+            # Phiếu đã hủy không còn là tiền của đơn: bày ra là cộng các dòng không khớp "Đã thu".
+            if r.status != PAYMENT_RECEIPT_CANCELLED
         ]
         atts = [a for a in order.attachments if a.kind == ATTACH_KIND_CONSENT]
         nguoi_tai = self._user_names([a.uploaded_by for a in atts])

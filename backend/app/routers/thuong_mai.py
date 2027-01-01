@@ -841,6 +841,7 @@ class BaoGiaThuongMaiIn(BaseModel):
     contact_id: int | None = None
     # Địa chỉ giao in lên bản báo giá. Vắng = địa chỉ giao mặc định của khách (lúc tạo / đổi khách) hoặc giữ cũ.
     delivery_address: str | None = Field(None, max_length=500)
+    moc_sua: str | None = Field(None, max_length=64)   # chỉ lúc sửa: `QuotationDetailOut.moc_sua` lúc màn nạp
 
 
 class KhungDonOut(BaseModel):
@@ -900,16 +901,21 @@ def sua_bao_gia(
     quotation_id: int, body: BaoGiaThuongMaiIn, qsvc: QSvc, db: Db, authz: Authz,
     user: Annotated[User, Depends(require_quyen_bao_gia("update"))],
 ) -> QuotationDetailOut:
+    from ..services.quotation_service import QuotationConflict
     from ..services.thuong_mai.bao_gia_thuong_mai import BaoGiaThuongMaiService
 
     q = _bg_cua(qsvc, authz, user, quotation_id)
     try:
         BaoGiaThuongMaiService(qsvc).sua(
-            quote=q, actor=user, customer_id=body.customer_id, lines=[ln.model_dump() for ln in body.lines],
+            quote=q, actor=user, moc_sua=body.moc_sua,
+            customer_id=body.customer_id, lines=[ln.model_dump() for ln in body.lines],
             valid_until=body.valid_until, terms_text=body.terms_text,
             customer_note=body.customer_note, internal_note=body.internal_note,
             **({"contact_id": body.contact_id} if "contact_id" in body.model_fields_set else {}),
             **({"delivery_address": body.delivery_address} if "delivery_address" in body.model_fields_set else {}))
+    except QuotationConflict as e:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from None
     except (LookupError, ValueError) as e:
         db.rollback()
         raise _loi(e) from None

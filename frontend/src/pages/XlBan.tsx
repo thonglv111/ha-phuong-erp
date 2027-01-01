@@ -26,6 +26,7 @@ export function ngayGioDu(s: string | null | undefined): string {
  *  Tên chip bám tên nút lọc nhanh phía trên lưới. */
 export function chipTinhTrang(d: XlDongBan): { mau: MauTT; chu: string } {
   if (d.can_tick) return { mau: "la", chu: "Đẩy được" };
+  if (d.don_da_huy) return { mau: "do", chu: "Đơn đã hủy" };
   switch (d.tinh_trang_day) {
     case "thieu": {
       const n = d.thieu?.length ?? 0;
@@ -33,7 +34,7 @@ export function chipTinhTrang(d: XlDongBan): { mau: MauTT; chu: string } {
     }
     case "chua_giu": return { mau: "vang", chu: "Chưa giữ hàng" };
     case "khong_ro": return { mau: "xam", chu: "Chưa quy đổi" };
-    default: return { mau: "tim", chu: "Chờ cùng cụm" };
+    default: return d.thieu_coc ? { mau: "cam", chu: "Chưa đủ cọc" } : { mau: "tim", chu: "Chờ cùng cụm" };
   }
 }
 
@@ -70,7 +71,7 @@ export const COT_CHO_DAY: CotXl[] = [
   { key: "sl", label: "Số lượng", w: 100, n: true },
 ];
 export const COT_DA_DAY: CotXl[] = [
-  { key: "ma", label: "Lệnh", coDinh: true, w: 176 },
+  { key: "ma", label: "Lệnh", coDinh: true, w: 232 },
   { key: "sp", label: "Sản phẩm" },
   { key: "kh", label: "Khách hàng", w: 220 },
   { key: "sl", label: "Số lượng", w: 130, n: true },
@@ -96,6 +97,7 @@ function OHan({ d }: { d: XlDongBan }) {
  *  gom vào thẻ "+N" rê chuột. Lệnh đủ vật tư mà chờ cụm thì ghi chờ lệnh nào. */
 function OVuong({ d }: { d: XlDongBan }) {
   if (d.can_tick) return d.tinh_trang_day === "khong_can" ? <span className="lds-mu3">Không cần vật tư</span> : null;
+  if (d.don_da_huy) return <span title={d.ly_do_khong_tick ?? undefined}>{d.ly_do_khong_tick}</span>;
   // Máy chủ không trả tên món chưa quy đổi được; chip bên trái đã nói vì sao, ô này nói hệ quả.
   if (d.tinh_trang_day === "khong_ro") return <>Chưa tính được số cần</>;
   const mon = d.tinh_trang_day === "thieu" || d.tinh_trang_day === "chua_giu" ? d.thieu ?? [] : [];
@@ -158,6 +160,7 @@ export function XlBan({
           <>
             {d.ma}
             {d.is_rush && <span className="lds-tag lds-do">Gấp</span>}
+            {d.don_da_huy && d.luc_day && <span className="lds-tag lds-do">Đơn đã hủy</span>}
             {cung.length > 0 && <span className="lds-tag" title={`Đẩy cùng lúc với ${cung.join(", ")}`}>Cụm {cung.length + 1}</span>}
           </>
         );

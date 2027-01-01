@@ -728,6 +728,12 @@ class XemTruocRoutingRow(BaseModel):
     loai_buoc: str | None = None
     department_id: int | None = None
     may_id: int | None = None
+    #: Bốn ô người lập lệnh tự khai ở bước NGOÀI dòng giấy (ra kẽm). Bước trên dòng giấy không gửi:
+    #: chuỗi ngược tự tính.
+    don_vi_vao: str | None = None
+    don_vi_ra: str | None = None
+    so_luong_vao: float | None = None
+    so_luong_ra: float | None = None
 
 
 class XemTruocRoutingIn(BaseModel):

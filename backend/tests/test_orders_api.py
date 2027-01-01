@@ -153,6 +153,19 @@ def test_deposit_receipts_accumulate_and_gate_flips(svc, admin, customer, db):
     assert len(d.deposits) == 2
 
 
+def test_phieu_coc_da_huy_khong_con_trong_danh_sach_cua_don(svc, admin, customer, db):
+    """Hủy phiếu cọc thì khối Cọc chỉ còn phiếu đang có tiền, cộng lại đúng bằng "Đã thu" (01/01/2027)."""
+    q = _accepted_quote(db, customer)
+    d = svc.create(actor=admin, scope="all", payload=OrderCreate(source_type="bao_gia", quotation_id=q.id, deposit_pct=50))
+    for tien in (300_000, 200_000):
+        d = svc.add_deposit_receipt(order_id=d.id, actor=admin, scope="all",
+                                    payload=OrderDepositReceiptIn(receipt_method="cash", amount=tien))
+    svc.accounting.cancel_order_receipt(d.phieu_vua_lap_id, actor=admin, reason="Nhập nhầm số tiền")
+    d = svc.get(order_id=d.id, actor=admin, scope="all")
+    assert [x.amount for x in d.deposits] == [300_000] and d.deposit_received == 300_000
+    assert d.deposit_ok is False
+
+
 def test_deposit_receipt_rejects_bad_method_and_amount(svc, admin, customer, db):
     q = _accepted_quote(db, customer)
     d = svc.create(actor=admin, scope="all", payload=OrderCreate(quotation_id=q.id))

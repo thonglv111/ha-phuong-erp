@@ -398,3 +398,102 @@ def test_router_khong_goi_ham_ghi_cua_giu_cho():
     nguon = _inspect.getsource(r)
     for ham in ("GiuChoService", ".bat(", ".bat_nhieu(", ".tat(", "nhat_them"):
         assert ham not in nguon, ham
+
+
+# ============================================================== đơn thiếu cọc (01/01/2027)
+def _dat_coc(s, l: Lsx, tien: int) -> Order:
+    o = s.get(Order, l.order_id)
+    o.deposit_amount = tien
+    s.commit()
+    return o
+
+
+def _thu_coc(s, o: Order, tien: int, ma: str, tt="received"):
+    from app.models.accounting import PaymentReceipt, PaymentReceiptLine
+
+    p = PaymentReceipt(code=ma, receipt_method="cash", amount=tien, amount_vnd=tien, status=tt,
+                       receipt_date=_hom_nay(), payer_name="Khách", content="Cọc")
+    p.lines.append(PaymentReceiptLine(order_id=o.id, amount_vnd=tien))
+    s.add(p)
+    s.commit()
+    return p
+
+
+def test_don_thieu_coc_thi_lenh_khong_tick_va_khong_day_duoc(mt):
+    client, h, s, _c = mt
+    l = _lenh(s, "BD-C-1")
+    o = _dat_coc(s, l, 500_000)
+    p = _thu_coc(s, o, 500_000, "PT-BD-C1")
+    [d] = _ban(client, h, tim="BD-C-1")["dong"]
+    assert d["can_tick"] and not d["thieu_coc"]
+
+    p.status = "cancelled"                       # hủy phiếu cọc sau khi lệnh đã sinh
+    s.commit()
+    [d] = _ban(client, h, tim="BD-C-1")["dong"]
+    assert not d["can_tick"] and d["thieu_coc"]
+    assert d["ly_do_khong_tick"] == f"Đơn {o.order_no} chưa đủ cọc"
+    r = client.post(f"{GOC}/day-ngay", json={"lsx_ids": [l.id]}, headers=h).json()
+    assert r["da_day"] == [] and "chưa đủ cọc" in r["loi"][0]["ly_do"]
+    r = client.post(f"{GOC}/phat-hanh/{l.id}", headers=h)
+    assert r.status_code >= 400
+
+    _thu_coc(s, o, 500_000, "PT-BD-C2")          # thu lại đủ thì đẩy được ngay
+    [d] = _ban(client, h, tim="BD-C-1")["dong"]
+    assert d["can_tick"]
+    assert client.post(f"{GOC}/day-ngay", json={"lsx_ids": [l.id]}, headers=h).json()["da_day"] == ["BD-C-1"]
+
+
+def test_lenh_cung_cum_voi_lenh_thieu_coc_phai_cho(mt):
+    client, h, s, _c = mt
+    l1 = _lenh(s, "BD-CC-1", nhom="N")
+    l2 = _lenh(s, "BD-CC-2", nhom="N", don=l1.order_id)
+    _dat_coc(s, l1, 500_000)
+    ds = {d["ma"]: d for d in _ban(client, h, tim="BD-CC-")["dong"]}
+    assert not ds["BD-CC-1"]["can_tick"] and not ds["BD-CC-2"]["can_tick"]
+    assert l2.order_id == l1.order_id
+
+
+# ============================================================== đơn đã hủy (01/01/2027)
+def _huy_don(s, l: Lsx) -> Order:
+    from app.models.order import STATUS_CANCELLED
+
+    o = s.get(Order, l.order_id)
+    o.status = STATUS_CANCELLED
+    s.commit()
+    return o
+
+
+def test_don_da_huy_thi_lenh_khong_tick_va_khong_day_duoc(mt):
+    client, h, s, _c = mt
+    l = _lenh(s, "BD-H-1")
+    [d] = _ban(client, h, tim="BD-H-1")["dong"]
+    assert d["can_tick"] and not d["don_da_huy"]
+    o = _huy_don(s, l)
+    kq = _ban(client, h, tim="BD-H-1")
+    [d] = kq["dong"]
+    assert not d["can_tick"] and d["don_da_huy"]
+    assert d["ly_do_khong_tick"] == f"Đơn {o.order_no} đã hủy"
+    assert kq["dem_loc"]["day_duoc"] == 0 and kq["dem_loc"]["chua_giu"] == 0 and kq["dem_loc"]["thieu"] == 0
+    r = client.post(f"{GOC}/day-ngay", json={"lsx_ids": [l.id]}, headers=h).json()
+    assert r["da_day"] == [] and "đã hủy" in r["loi"][0]["ly_do"]
+    assert client.post(f"{GOC}/phat-hanh/{l.id}", headers=h).status_code >= 400
+
+
+def test_lenh_cung_cum_voi_lenh_don_huy_noi_ro_lenh_nao(mt):
+    client, h, s, _c = mt
+    l1 = _lenh(s, "BD-HC-1", nhom="N")
+    l2 = _lenh(s, "BD-HC-2", nhom="N", don=l1.order_id)
+    _huy_don(s, l1)
+    ds = {d["ma"]: d for d in _ban(client, h, tim="BD-HC-")["dong"]}
+    assert not ds["BD-HC-1"]["can_tick"] and not ds["BD-HC-2"]["can_tick"]
+    assert {k["ly_do"] for k in ds["BD-HC-2"]["keo_boi"]} == {"đơn đã hủy"}
+    assert l2.order_id == l1.order_id
+
+
+def test_lenh_da_day_roi_don_huy_thi_tab_da_day_bao(mt):
+    client, h, s, _c = mt
+    l = _lenh(s, "BD-HD-1")
+    _da_day(s, l)
+    _huy_don(s, l)
+    [d] = _ban(client, h, tab="da_day", tim="BD-HD-1")["dong"]
+    assert d["don_da_huy"]

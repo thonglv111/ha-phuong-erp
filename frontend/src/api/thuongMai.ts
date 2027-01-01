@@ -114,6 +114,8 @@ export interface BaoGiaThuongMaiInput {
   contact_id?: number | null;
   /** Địa chỉ giao in lên bản báo giá. Vắng = địa chỉ giao mặc định của khách. */
   delivery_address?: string | null;
+  /** Chỉ lúc sửa: `moc_sua` của bản đang xem, để máy chủ báo khi người khác vừa lưu. */
+  moc_sua?: string | null;
 }
 
 /** Điền sẵn trang Tạo đơn từ báo giá khách đã đồng ý. */

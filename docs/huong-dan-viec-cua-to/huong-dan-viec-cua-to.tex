@@ -262,6 +262,7 @@ thì ghi \q{Chưa tiếp tục được}). Mỗi lý do một dòng, xử lý đ
 giao sang}.
 \item Máy đang dừng chờ sửa: sửa xong hoặc đổi máy.
 \item Vật tư chưa sẵn sàng: kho chưa cấp, hoặc mới cấp một phần (chương \ref{vat-tu}).
+\item Đơn bán đã hủy: không bắt đầu nữa. Việc đang làm dở thì ghi nốt sản lượng, trả vật tư thừa rồi Kết thúc.
 \end{itemize}
 
 Bộ lọc \oo{Chưa bắt đầu được vì} ở đầu màn lọc theo lý do, để tổ trưởng thấy ngay việc nào đang kẹt ở đâu.}
@@ -465,7 +466,7 @@ thiếu, món không thiếu để trống. Chọn \oo{Cần xuất lúc} (Hôm 
 rồi bấm \oo{Gửi kho}. Lệnh, công đoạn, tổ khoá theo việc, không phải chọn.
 
 Hộp \oo{Yêu cầu nhập kho} giống vậy, cột là Kho đã xuất và \oo{Số lượng nhập}: điền số còn thừa trả về kho, món
-không trả để 0.}
+không trả để 0. Không trả được quá số kho đã xuất cho lệnh, tính cả các lần trả trước.}
 
 Yêu cầu gửi đi nằm ở màn Yêu cầu nhập xuất của kho. Kho lập phiếu, ghi sổ thì cột Kho đã xuất và Tình trạng ở tab
 này đổi theo. Vật tư chưa đủ thì Bắt đầu bị chặn (mục \ref{chua-bat-dau}).

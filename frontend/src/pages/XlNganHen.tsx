@@ -52,7 +52,7 @@ export function XlNganHen({
   const cung = cho ? maCungCum(cho) : [];
   const chip = cho ? chipTinhTrang(cho) : null;
   // Thiếu món nào, giữ được bao nhiêu thì bảng Vật tư bên dưới đã nói; dải lý do chỉ nói điều bảng không có.
-  const lyDo = cho && !cho.can_tick && (cho.tinh_trang_day === "du" || cho.tinh_trang_day === "khong_can")
+  const lyDo = cho && !cho.can_tick && (cho.don_da_huy || cho.tinh_trang_day === "du" || cho.tinh_trang_day === "khong_can")
     ? cho.ly_do_khong_tick : null;
 
   let chan: ReactNode;

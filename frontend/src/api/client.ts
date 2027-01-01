@@ -1240,6 +1240,10 @@ export interface XlDongBan {
   ve?: { ngay: string; ma_mua: string | null } | null;
   can_tick?: boolean;
   ly_do_khong_tick?: string | null;
+  /** Đơn bán của lệnh đang thiếu cọc (phiếu thu cọc bị hủy sau khi lệnh đã sinh). */
+  thieu_coc?: boolean;
+  /** Đơn bán của lệnh đã hủy. */
+  don_da_huy?: boolean;
   cum_id?: number | null;
   cum_lsx?: XlThanhVienCum[];
   keo_boi?: { id: number; ma: string; ly_do: string }[];
@@ -2388,6 +2392,8 @@ export interface SxWorkItemChiTiet {
   thieu_dau_vao: string[];
   /** Câu chặn Bắt đầu vì vật tư chưa sẵn sàng (spec 2026-10-18 §5.3); null = không chặn. */
   vat_tu_chua_san_sang?: string | null;
+  /** Câu chặn Bắt đầu / Tiếp tục vì đơn bán đã hủy; null = không chặn. */
+  don_da_huy?: string | null;
   ban_giao_chang_sau: SxBanGiaoChangSau[];
   vat_tu: SxPhieuXuatVatTu[];
   vat_tu_cap: SxVatTuCap;
@@ -3185,6 +3191,9 @@ export interface LsxXemTruocRoutingRow {
   step_key?: string | null; thu_tu?: number | null; cong_doan_id?: number | null;
   ten?: string | null; nhom?: string | null; loai_buoc?: string | null;
   department_id?: number | null; may_id?: number | null;
+  /** Chỉ gửi cho bước NGOÀI dòng giấy (ra kẽm): đơn vị và số do người lập lệnh khai. */
+  don_vi_vao?: string | null; don_vi_ra?: string | null;
+  so_luong_vao?: number; so_luong_ra?: number;
 }
 
 /* `LsxDauViecOption` GỠ 18/09/2026 (mg `0320`) cùng ô "Đầu việc thợ làm" của bước và endpoint
@@ -5245,6 +5254,8 @@ export interface QuotationDetail {
   loai?: LoaiBaoGia;
   /** Phiếu nguồn đã đổi SL / giá vốn / sản phẩm so với phiên bản đang xem. */
   phieu_doi?: boolean;
+  /** Dấu nội dung bản đang xem; gửi lại lúc lưu, máy chủ thấy khác thì báo có người vừa lưu (409). */
+  moc_sua?: string | null;
   valid_until: string | null;
   status: string;
   cancel_reason: string | null;
@@ -5339,6 +5350,7 @@ export interface QuotationUpdateInput {
   // Khách / điểm giao / người nhận / ghi chú nội bộ KẾ THỪA từ phiếu tính giá (04/10/2026) — không
   // gửi ở đây; máy chủ trả 422 nếu gửi khác giá trị đang có. Sửa ở phiếu: `phieuTinhGia.khachHang`.
   items: QuoteItemUpdateInput[] | null;
+  moc_sua?: string | null;
 }
 
 export interface QuotationEnumsOut {

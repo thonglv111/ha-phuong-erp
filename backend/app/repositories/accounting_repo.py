@@ -958,6 +958,21 @@ class AccountingRepository:
             self._sales_invoice_stmt().where(SalesInvoice.id == invoice_id)
         ).scalar_one_or_none()
 
+    @staticmethod
+    def cau_khoa_hoa_don_ban(invoice_ids):
+        return (select(SalesInvoice.id).where(SalesInvoice.id.in_(sorted({int(i) for i in invoice_ids})))
+                .order_by(SalesInvoice.id).with_for_update())
+
+    def khoa_hoa_don_ban(self, invoice_ids) -> None:
+        """Giữ các hóa đơn sắp thu tới lúc ghi xong phiếu, TRƯỚC khi tính phần còn phải thu: hai người cùng
+        thu một hóa đơn thì người sau đợi rồi kiểm với số người trước đã thu. Khóa theo thứ tự id để hai
+        phiếu gộp không chờ chéo nhau. SQLite (test) bỏ qua FOR UPDATE, khóa chỉ có thật trên Postgres."""
+        if not invoice_ids:
+            return
+        self.db.execute(self.cau_khoa_hoa_don_ban(invoice_ids)).all()
+        self.db.flush()
+        self.db.expire_all()
+
     def latest_sales_invoice_symbol(self) -> str | None:
         """Ký hiệu của hoá đơn bán ghi gần nhất (mọi đơn) — cả năm thường chỉ một dãy."""
         return self.db.execute(

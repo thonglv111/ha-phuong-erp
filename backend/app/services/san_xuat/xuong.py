@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from ...models.bai_ghep_cong_doan import BaiGhepCongDoanMap
 from ...models.lsx import TT_DA_DONG, Lsx
+from ...models.order import STATUS_CANCELLED
 from ...models.san_xuat import SanXuatCongViec, BUOC_THUE_NGOAI, CV_DANG_CHAY, CV_HOAN_THANH, CV_PHAT_HANH, CV_TAM_DUNG
 from ...models.san_xuat_kcs import SanXuatKcsBatch, SanXuatKcsLoi
 from ...repositories.lenh_sx_doc_repo import LenhNhe
@@ -306,6 +307,7 @@ def _dong(bc: BoiCanh, i: int, f: _Info) -> dict:
         "san_pham": lsx.ten,
         "khach": khach.name if khach is not None else None,
         "don": don.order_no if don is not None else None,
+        "don_da_huy": don is not None and don.status == STATUS_CANCELLED,
         "so_luong": lsx.so_luong_dat,
         "don_vi": lsx.don_vi_tinh,
         "han_giao": lsx.han_giao_khach,
@@ -557,6 +559,7 @@ def chi_tiet(db: Session, user, lsx_id: int) -> dict:
         "san_pham": lsx.ten,
         "khach": khach.name if khach is not None else None,
         "don": don.order_no if don is not None else None,
+        "don_da_huy": don is not None and don.status == STATUS_CANCELLED,
         "so_luong": lsx.so_luong_dat,
         "don_vi": lsx.don_vi_tinh,
         "han_giao": lsx.han_giao_khach,

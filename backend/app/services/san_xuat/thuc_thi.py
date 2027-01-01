@@ -288,6 +288,9 @@ def bat_dau(
     _kiem_version(cv, expected_version)
     if cv.trang_thai not in (CV_PHAT_HANH, CV_TAM_DUNG):
         raise ValueError("Chỉ công việc đang chờ hoặc tạm dừng mới bắt đầu/tiếp tục được.")
+    from .don_huy import chan_don_huy
+
+    chan_don_huy(db, cv)
 
     if quyen_xuong.dang_bat():
         roster = []  # Sản xuất tại xưởng: không đòi thợ, không mở khoảng tham gia.

@@ -3296,6 +3296,7 @@ class AccountingService:
         self, invoice_id: int, *, actor, order_id: int | None = None, **values
     ) -> dict:
         """Lập Phiếu thu đã thu tiền, gắn đích danh MỘT PHẦN (chứng từ, đơn) của hóa đơn bán còn nợ."""
+        self.repo.khoa_hoa_don_ban([invoice_id])
         invoice = self.repo.get_sales_invoice(invoice_id)
         if invoice is None:
             raise AccountingNotFound("Không tìm thấy hóa đơn bán.")
@@ -3383,6 +3384,8 @@ class AccountingService:
             raise AccountingValidationError("Chưa chọn khoản nào để thu.")
         if len(lines) > 50:
             raise AccountingValidationError("Một phiếu thu gộp tối đa 50 khoản.")
+        self.repo.khoa_hoa_don_ban(
+            [it["sales_invoice_id"] for it in lines if it.get("sales_invoice_id") is not None])
         receipt_date = shared.get("receipt_date")
         da_thay: set[tuple] = set()
         khach_id: int | None = None

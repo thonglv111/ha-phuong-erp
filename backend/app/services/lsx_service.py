@@ -72,7 +72,7 @@ from .chuan_bi_giay import (
 from ..repositories.cong_doan_repo import id_cong_doan_he_thong
 from ..repositories.thue_gia_cong_repo import ThueGiaCongRepository
 from .thue_gia_cong.tom_tat import theo_lenh as tom_tat_tgc_theo_lenh
-from ..services.bu_hao_engine import hao_buoc
+from ..services.bu_hao_engine import hao_buoc, xuoi_buoc
 from ..models.don_vi_do import (
     TRAM_CAI, TRAM_CON, TRAM_TAY, TRAM_TO, TRAM_TO_NGUYEN,
 )
@@ -91,7 +91,7 @@ from ..services.quy_doi_service import (
 )
 from ..services.thanh_phan_engine import safe_eval
 from ..services.thanh_phan_engine import (
-    cau_to_sang_cai, chua_theo_chieu, compute_phieu, san_xuong, tran_len,
+    cau_to_sang_cai, chua_theo_chieu, compute_phieu, tran_len,
 )
 from ..services.tinh_gia_service import _resolve_thanh_phan
 
@@ -666,6 +666,18 @@ class LsxService:
             self._ho_dv_cache = {
                 r.ma: (r.ho or "") for r in self.db.execute(select(DonViDo)).scalars()}
         return self._ho_dv_cache.get(ma) if ma else None
+
+    def _don_vi_lam_kem(self, cd: CongDoan) -> str | None:
+        """Đơn vị điền sẵn cho công đoạn LÀM KẼM: nhóm Trước In mà danh mục bỏ trống cả hai đơn vị
+        (cắt, tề giấy cùng nhóm đều khai đơn vị chặng giấy). Bỏ trống ở lệnh thì tổ không ghi được
+        sản lượng. Danh mục Đơn vị có đúng MỘT đơn vị họ kẽm còn dùng mới điền, không thì để người
+        lập lệnh chọn.
+        """
+        if cd.nhom != "prepress" or cd.don_vi_vao or cd.don_vi_ra:
+            return None
+        ma = list(self.db.scalars(
+            select(DonViDo.ma).where(DonViDo.ho == "kem", DonViDo.active.is_(True)).limit(2)))
+        return ma[0] if len(ma) == 1 else None
 
     def _dong_bo_buoc_kem(self, lsx: Lsx, kem_cu: int | None = None) -> None:
         """Số kẽm của lệnh thành SỐ KẾ HOẠCH của bước chế bản người lập lệnh tự khai. KHÔNG commit.
@@ -2160,6 +2172,8 @@ class LsxService:
 
         dv_vao, dv_ra, he_so = _don_vi_theo_buoc(
             cd, cau=self._he_so_cau(lsx), tram=self._tram())
+        if (kem := self._don_vi_lam_kem(cd)) is not None:
+            dv_vao = dv_ra = kem
         to_md, may_md = self._to_va_may_mac_dinh(cd, lsx.may_id, cd.nhom)
         return {
             "cong_doan_id": cd.id,
@@ -2421,6 +2435,7 @@ class LsxService:
 
         Nghịch đảo đúng công thức của lượt về (`vào = ra/hs × (1 + %) + tờ`):
             `ra = (vào − tờ) ÷ (1 + %) × hs`
+        Bậc bù hao vẫn tra theo số RA như lượt về, xem `bu_hao_engine.xuoi_buoc`.
 
         `tu_step_key` là ĐIỂM TOẢ — bước chạy chung cuối cùng. Bài giao `so_to` TỜ vào bước đó, và
         chính bước đó có thể đổi đơn vị (bế: 1 tờ → N con). Nên phải áp HỆ SỐ của bước toả trước
@@ -2462,11 +2477,8 @@ class LsxService:
         for pos in range(bat_dau + 1, len(idx)):
             i = idx[pos]
             cd = buoc[i]
-            fixed, pct = hao_buoc(_quy_tac(cd.cong_doan_id), sl=dang_co)
-            pct = max(pct, 0.0)
             hs = _hs(cd)
-            ra = (dang_co - fixed) / (1.0 + pct / 100.0) * hs
-            ra = max(0.0, san_xuong(ra))
+            ra, fixed, pct = xuoi_buoc(_quy_tac(cd.cong_doan_id), vao=dang_co, he_so=hs)
             out.append({
                 "idx": i, "step_key": cd.step_key, "thu_tu": cd.thu_tu, "ten": cd.ten,
                 "so_luong_vao": dang_co, "so_luong_ra": ra,

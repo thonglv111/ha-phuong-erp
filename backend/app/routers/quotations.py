@@ -79,6 +79,7 @@ from ..schemas.quotation import (
     VersionRow,
     QuoteItemOut,
 )
+from ..services.bao_gia_dau_vet import moc_sua
 from ..services.quotation_service import (
     STATUS_LABELS,
     QuotationConflict,
@@ -377,6 +378,7 @@ def _detail(
         phieu_tinh_gia_ma=svc.phieu_tinh_gia_ref(q)["ma"],
         loai=q.loai or "in_an",
         phieu_doi=svc.phieu_doi_theo(q, active_version),
+        moc_sua=moc_sua(q, active_version),
         valid_until=q.valid_until,
         status=q.status,
         cancel_reason=q.cancel_reason,
@@ -806,6 +808,7 @@ def update_quotation(
                 for k in svc.KE_THUA_TU_PHIEU if k in payload.model_fields_set
             },
             items_payload=items_payload_list,
+            moc_sua=payload.moc_sua,
         )
     except (QuotationNotFound, QuotationForbidden):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy báo giá.") from None

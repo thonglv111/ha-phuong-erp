@@ -293,7 +293,8 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
   const nhoXuat = !q.warehouse && ct?.cong_viec.khuon_yeu_cau?.loai !== "XUAT"
     && !!ct?.cong_viec.khuons?.some((k) => k.trong_kho);
   const lyDoKhuon = nhoXuat ? "Chưa nhận khuôn. Nhờ người có quyền Xin vật tư bấm Yêu cầu xuất khuôn." : "Chưa nhận khuôn";
-  const lyDoChan = (!tamDung && chan) || (chuaKhuon ? lyDoKhuon : null);
+  // Đơn đã hủy đứng trước hết và chặn cả lúc tạm dừng; ghi sản lượng, Kết thúc của bước làm dở vẫn mở.
+  const lyDoChan = ct?.don_da_huy || (!tamDung && chan) || (chuaKhuon ? lyDoKhuon : null);
   const khoaBatDau = hd.busy || !!lyDoChan;
   const lyBatDau = hienBatDau ? lyDoChan : null;
   const choQuanDoc = !!ct && !!q.confirm_output && !q.run_order && chuaBatDau;

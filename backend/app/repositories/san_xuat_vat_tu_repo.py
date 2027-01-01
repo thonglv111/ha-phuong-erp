@@ -1,7 +1,7 @@
 """Truy vấn cho đề nghị cấp vật tư theo công đoạn."""
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..models.san_xuat import SanXuatCongViec
@@ -52,6 +52,71 @@ class SanXuatVatTuRepository:
             .join(SanXuatCongViec, SanXuatCongViec.id == SanXuatVatTuDeNghi.cong_viec_id)
             .where(dk, SanXuatVatTuDeNghi.stock_request_id.is_not(None))
         ) if i]
+
+    def nhom_lenh_bai(self, *, lsx_id: int | None, bai_ghep_id: int | None) -> tuple[set[int], set[int]]:
+        """`(lệnh, bài)` dùng chung vật tư: lệnh ghép lấy giấy theo BÀI, nên tính cả bài và các lệnh cùng bài."""
+        from ..models.bai_ghep import BaiGhepThanhVien
+
+        bai = {bai_ghep_id} if bai_ghep_id else set(self.db.scalars(
+            select(BaiGhepThanhVien.bai_ghep_id).where(BaiGhepThanhVien.lsx_id == lsx_id)))
+        lenh = {lsx_id} if lsx_id else set()
+        if bai:
+            lenh |= set(self.db.scalars(
+                select(BaiGhepThanhVien.lsx_id).where(BaiGhepThanhVien.bai_ghep_id.in_(bai))))
+        return lenh, bai
+
+    def vat_tu_da_xin_da_xuat(self, lenh: set[int], bai: set[int]) -> dict[tuple, float]:
+        """`{(hang_loai, hang_id, don_vi_goc, kho_rong, kho_dai): sl_goc kho ĐÃ XUẤT}` cho các lệnh, bài này.
+
+        Gồm yêu cầu của công đoạn lẫn dòng xuất tay mang mã lệnh. Món đã xin mà kho chưa xuất vẫn có mặt
+        với số 0. Dòng xuất âm chưa có lô vẫn tính: hàng đã rời kho thật."""
+        from ..models.stock_request import (
+            REQ_CANCELLED, REQ_REJECTED, REQ_XUAT, StockRequest, StockRequestLine,
+        )
+        from ..models.stock_voucher import VOUCHER_POSTED, VOUCHER_XUAT, StockVoucher, StockVoucherLine
+
+        if not (lenh or bai):
+            return {}
+        cua_viec = (
+            select(SanXuatVatTuDeNghi.stock_request_id)
+            .join(SanXuatCongViec, SanXuatCongViec.id == SanXuatVatTuDeNghi.cong_viec_id)
+            .where(SanXuatVatTuDeNghi.stock_request_id.is_not(None),
+                   or_(SanXuatCongViec.lsx_id.in_(lenh), SanXuatCongViec.bai_ghep_id.in_(bai))))
+        cua_nhom = or_(StockRequestLine.request_id.in_(cua_viec),
+                       StockRequestLine.lsx_id.in_(lenh), StockRequestLine.bai_ghep_id.in_(bai))
+        ra: dict[tuple, float] = {}
+        xin = (StockRequestLine.hang_loai, StockRequestLine.hang_id, StockRequestLine.don_vi_goc,
+               StockRequestLine.kho_rong, StockRequestLine.kho_dai)
+        for k in self.db.execute(
+            select(*xin).join(StockRequest, StockRequest.id == StockRequestLine.request_id)
+            .where(StockRequest.loai == REQ_XUAT, cua_nhom,
+                   StockRequest.trang_thai.not_in((REQ_CANCELLED, REQ_REJECTED))).distinct()
+        ):
+            ra[tuple(k)] = 0.0
+        cot = (StockVoucherLine.hang_loai, StockVoucherLine.hang_id, StockVoucherLine.don_vi_goc,
+               StockVoucherLine.kho_rong, StockVoucherLine.kho_dai)
+        for *k, sl in self.db.execute(
+            select(*cot, func.sum(StockVoucherLine.sl_goc))
+            .join(StockVoucher, StockVoucher.id == StockVoucherLine.voucher_id)
+            .join(StockRequestLine, StockRequestLine.id == StockVoucherLine.request_line_id)
+            .where(StockVoucher.loai == VOUCHER_XUAT, StockVoucher.trang_thai == VOUCHER_POSTED, cua_nhom)
+            .group_by(*cot)
+        ):
+            ra[tuple(k)] = ra.get(tuple(k), 0.0) + float(sl or 0)
+        return ra
+
+    def dong_da_tra(self, lenh: set[int], bai: set[int]) -> list:
+        """Dòng yêu cầu NHẬP LẠI còn hiệu lực của các lệnh, bài này (kho đã nhập hoặc đang chờ nhập)."""
+        from ..models.stock_request import REQ_CANCELLED, REQ_REJECTED, StockRequest, StockRequestLine
+
+        if not (lenh or bai):
+            return []
+        return list(self.db.scalars(
+            select(StockRequestLine)
+            .join(StockRequest, StockRequest.id == StockRequestLine.request_id)
+            .join(SanXuatCongViec, SanXuatCongViec.id == StockRequest.vat_tu_tra_cong_viec_id)
+            .where(StockRequest.trang_thai.not_in((REQ_CANCELLED, REQ_REJECTED)),
+                   or_(SanXuatCongViec.lsx_id.in_(lenh), SanXuatCongViec.bai_ghep_id.in_(bai)))))
 
     def lan_ke_tiep(self, cong_viec_id: int) -> int:
         cao = self.db.scalar(

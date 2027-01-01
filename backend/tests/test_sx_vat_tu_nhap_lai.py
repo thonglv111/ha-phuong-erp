@@ -281,9 +281,9 @@ def test_tra_giay_khong_co_dong_da_xuat_cung_ma_dang_thi_dung_rieng(db, orders, 
     from app.models.vat_lieu_kho import GiayNguyen
     g = db.get(GiayNguyen, k0["hang_id"])
     nl = _nhap_lai(db, admin, cv, [{
-        "hang_loai": "giay", "hang_id": g.id, "dvt": g.don_vi_gia, "so_luong": 5,
+        "hang_loai": "giay", "hang_id": g.id, "dvt": g.don_vi_gia, "so_luong": 0.5,
         "kho_rong": 790}])
-    _ghi_so_phieu_nhap(db, admin, nl["id"], 5)
+    _ghi_so_phieu_nhap(db, admin, nl["id"], 0.5)
     ct = board.chi_tiet_cong_viec(db, admin, _authz(db), cong_viec_id=cv.id)
     cuon = next(d for d in ct["vat_tu_cap"]["doi_chieu"]
                 if d["hang_loai"] == "giay" and d["don_vi_goc"] not in ("", "to"))
@@ -422,3 +422,71 @@ def test_phieu_nhap_ghi_so_nam_cung_yeu_cau(db, orders, lsx_svc, admin, customer
     [r] = ct["vat_tu_cap"]["cac_nhap_lai"]
     [p] = r["cac_phieu"]
     assert p["ma"].startswith("PNK") and p["nguoi_nhap"] == admin.name and p["nhap_luc"]
+
+
+# ------------------------------------------------ không trả quá số kho đã xuất (01/01/2027)
+def _tra_to(k0, so, kr=800, kd=1090):
+    from app.services.kho_giay import don_vi_goc_to
+
+    return [{"hang_loai": "giay", "hang_id": k0["hang_id"], "dvt": don_vi_goc_to(), "so_luong": so,
+             "kho_rong": kr, "kho_dai": kd}]
+
+
+def test_tra_qua_so_kho_da_xuat_bi_chan(db, orders, lsx_svc, admin, customer):
+    cv, k0 = _cv_giay_da_cap(db, orders, lsx_svc, admin, customer, "TO-NLQ1", so_to=135)
+    with pytest.raises(ValueError, match="chỉ còn trả được 135 "):
+        _nhap_lai(db, admin, cv, _tra_to(k0, 500))
+    assert db.query(StockRequest).filter(StockRequest.vat_tu_tra_cong_viec_id.is_not(None)).count() == 0
+    _nhap_lai(db, admin, cv, _tra_to(k0, 135))          # trả đúng hết thì được
+
+
+def test_lan_tra_sau_tru_lan_tra_truoc_ke_ca_dang_cho_kho(db, orders, lsx_svc, admin, customer):
+    from app.models.stock_request import REQ_CANCELLED
+
+    cv, k0 = _cv_giay_da_cap(db, orders, lsx_svc, admin, customer, "TO-NLQ2", so_to=135)
+    ra = _nhap_lai(db, admin, cv, _tra_to(k0, 100))
+    with pytest.raises(ValueError, match="chỉ còn trả được 35 "):
+        _nhap_lai(db, admin, cv, _tra_to(k0, 36))
+    _nhap_lai(db, admin, cv, _tra_to(k0, 35))
+    with pytest.raises(ValueError, match="đã trả hết"):
+        _nhap_lai(db, admin, cv, _tra_to(k0, 1))
+    db.get(StockRequest, ra["id"]).trang_thai = REQ_CANCELLED   # kho hủy yêu cầu ⇒ trả lại được
+    db.commit()
+    _nhap_lai(db, admin, cv, _tra_to(k0, 100))
+
+
+def test_hai_dong_cung_mon_cong_don(db, orders, lsx_svc, admin, customer):
+    cv, k0 = _cv_giay_da_cap(db, orders, lsx_svc, admin, customer, "TO-NLQ3", so_to=135)
+    with pytest.raises(ValueError, match="chỉ còn trả được 35 "):
+        _nhap_lai(db, admin, cv, _tra_to(k0, 100) + _tra_to(k0, 100))
+
+
+def test_tra_to_da_cat_so_theo_dien_tich(db, orders, lsx_svc, admin, customer):
+    """Kho xuất tờ nguyên 800×1090, tổ trả tờ cắt đôi 400×1090 ⇒ trả được gấp đôi số tờ, không hơn."""
+    cv, k0 = _cv_giay_da_cap(db, orders, lsx_svc, admin, customer, "TO-NLQ4", so_to=100)
+    with pytest.raises(ValueError, match="chỉ còn trả được 200 "):
+        _nhap_lai(db, admin, cv, _tra_to(k0, 201, 400, 1090))
+    _nhap_lai(db, admin, cv, _tra_to(k0, 200, 400, 1090))
+
+
+def test_tra_theo_kg_khong_lach_duoc_tran(db, orders, lsx_svc, admin, customer):
+    """Đổi sang kg không thoát trần: 100 tờ C300 800×1090 nặng 26,16 kg."""
+    from app.models.vat_lieu_kho import GiayNguyen
+
+    cv, k0 = _cv_giay_da_cap(db, orders, lsx_svc, admin, customer, "TO-NLQ5", so_to=100)
+    g = db.get(GiayNguyen, k0["hang_id"])
+    nang = 100 * 0.8 * 1.09 * float(g.gsm) / 1000
+    dong = {"hang_loai": "giay", "hang_id": g.id, "dvt": "kg", "kho_rong": 800}
+    with pytest.raises(ValueError, match="chỉ còn trả được"):
+        _nhap_lai(db, admin, cv, [{**dong, "so_luong": round(nang + 1, 2)}])
+    _nhap_lai(db, admin, cv, [{**dong, "so_luong": round(nang - 1, 2)}])
+
+
+def test_da_xin_ma_kho_chua_xuat_thi_chua_tra_duoc(db, orders, lsx_svc, admin, customer):
+    from app.models.stock_voucher import StockVoucher
+
+    cv, k0 = _cv_giay_da_cap(db, orders, lsx_svc, admin, customer, "TO-NLQ6", so_to=135)
+    db.query(StockVoucher).filter(StockVoucher.ma == "PXK-TO-NLQ6").one().trang_thai = "draft"
+    db.commit()
+    with pytest.raises(ValueError, match="Kho chưa xuất"):
+        _nhap_lai(db, admin, cv, _tra_to(k0, 1))

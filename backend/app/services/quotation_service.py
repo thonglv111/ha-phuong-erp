@@ -49,6 +49,7 @@ from ..services.sequence_service import SequenceService
 from .duyet.loai import bao_gia as _loai_duyet  # noqa: F401  (đăng ký loại chứng từ)
 from .duyet import may
 from .duyet.dang_ky import LoiDuyet
+from . import bao_gia_dau_vet as dau_vet
 
 
 _QUY_CACH_IN_NHAN = {
@@ -1354,14 +1355,21 @@ class QuotationService:
         customer_note: str | None = None,
         ke_thua_gui: dict | None = None,
         items_payload: list[dict] | None = None,
+        moc_sua: str | None = None,
     ) -> Quote:
         """`ke_thua_gui` = các ô KẾ THỪA từ phiếu (`KE_THUA_TU_PHIEU`) mà client CÓ gửi lên. Gửi
-        đúng giá trị đang có thì bỏ qua (client cũ echo cả form); gửi khác ⇒ 422, chỉ đường sửa ở phiếu."""
+        đúng giá trị đang có thì bỏ qua (client cũ echo cả form); gửi khác ⇒ 422, chỉ đường sửa ở phiếu.
+        `moc_sua` = dấu nội dung lúc màn mở báo giá; khác bản đang có ⇒ người khác vừa lưu, không ghi đè."""
+        self.quotations.khoa_de_sua(quotation_id)
         quote = self.get_quotation(quotation_id=quotation_id, scope=scope, actor=actor)
         if quote.loai == LOAI_THUONG_MAI:
             raise QuotationValidationError("Báo giá thương mại sửa ở màn Báo giá thương mại.")
         if quote.status not in (STATUS_DRAFT,):
             raise QuotationLocked("Chỉ chỉnh sửa được báo giá ở trạng thái nháp.")
+        version = (self.quotations.db.get(QuoteVersion, quote.current_version_id)
+                   if quote.current_version_id else None)
+        self.chan_luu_de(quote, version, moc_sua, actor)
+        truoc = dau_vet.chup(quote, version)
 
         if valid_until and valid_until < date.today():
             raise QuotationValidationError("Hạn hiệu lực không được ở quá khứ.")
@@ -1380,8 +1388,6 @@ class QuotationService:
         quote.terms_text = (terms_text or "").strip() or DEFAULT_TERMS
         quote.customer_note = customer_note
 
-        # Find Draft Version
-        version = self.quotations.db.get(QuoteVersion, quote.current_version_id)
         if not version or version.status != VERSION_STATUS_DRAFT:
             raise QuotationLocked("Phiên bản hiện tại không ở trạng thái nháp để chỉnh sửa.")
 
@@ -1449,15 +1455,22 @@ class QuotationService:
 
         self.quotations.update(quote)
 
-        # Gộp các lần "Cập nhật báo giá" liên tiếp của cùng người → 1 mục (bump thời điểm), tránh
-        # nhật ký Hoạt động phình vô tận khi lưu nháp/sửa nhiều lần.
-        self.audit.create_collapsing(
+        # Các lần lưu liên tiếp của cùng người nằm chung 1 mục để nhật ký không phình; số đã đổi của
+        # từng lần nối vào mục đó, không đè mất lần trước.
+        self.audit.create_noi_tiep(
             actor_user_id=actor.id,
             action="update_quote",
             target=f"quote:{quote.id}",
-            detail=f"Cập nhật báo giá {quote.quote_number} v{version.version_number}",
+            dau=f"Cập nhật báo giá {quote.quote_number} v{version.version_number}",
+            phan=dau_vet.ke_doi(truoc, dau_vet.chup(quote, version)),
         )
         return quote
+
+    def chan_luu_de(self, quote: Quote, version, moc_sua: str | None, actor) -> None:
+        """Màn gửi mốc mà nội dung đã khác ⇒ có người lưu chen vào giữa: dừng, không ghi đè. Không gửi
+        mốc thì bỏ qua."""
+        if moc_sua and moc_sua != dau_vet.moc_sua(quote, version):
+            raise QuotationConflict(dau_vet.cau_da_luu(self.audit, quote, actor))
 
     # --- Writes: Transition (redesign-bao-gia §3) -----------------------------
     def _apply_send(self, quote: Quote, version) -> None:
