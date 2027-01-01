@@ -1991,7 +1991,8 @@
   .rdx-quote .vrow {
     flex-wrap: wrap;
   }
-  .rdx-quote .vmid {
+  /* Ba lớp: `bao-gia.css` nạp sau, hai lớp thì `min-width: 0` bên đó đè lại và chữ lại chồng nhau. */
+  .rdx-quote .vrow .vmid {
     flex: 1 1 140px;
     min-width: 140px;
   }

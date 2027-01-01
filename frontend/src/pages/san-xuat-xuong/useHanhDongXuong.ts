@@ -42,6 +42,8 @@ export function useHanhDongXuong(onXong: () => void): HanhDongXuong {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const hen = useRef<number | null>(null);
+  // Câu từ chối gần nhất, cho dải đỏ của form kho: form có dải đỏ thì toast bị ẩn.
+  const loiGhi = useRef<string | null>(null);
   const bao = useCallback((t: string) => {
     setToast(t);
     if (hen.current != null) window.clearTimeout(hen.current);
@@ -51,6 +53,7 @@ export function useHanhDongXuong(onXong: () => void): HanhDongXuong {
   const chay = useCallback(async <T,>(run: () => Promise<T>, ok: string | ((r: T) => string)): Promise<T | null> => {
     if (!token) return null;
     setBusy(true);
+    loiGhi.current = null;
     try {
       const r = await run();
       bao(typeof ok === "string" ? ok : ok(r));
@@ -58,7 +61,8 @@ export function useHanhDongXuong(onXong: () => void): HanhDongXuong {
       return r;
     } catch (e) {
       // Nguyên văn câu của máy chủ (trần ghi, cổng đầu vào, vật tư chưa sẵn sàng, ngày làm…).
-      bao(e instanceof ApiError ? e.message || "Không lưu được." : "Lỗi mạng, thử lại.");
+      loiGhi.current = e instanceof ApiError ? e.message || "Không lưu được." : "Lỗi mạng, thử lại.";
+      bao(loiGhi.current);
       onXong();
       return null;
     } finally {
@@ -83,6 +87,7 @@ export function useHanhDongXuong(onXong: () => void): HanhDongXuong {
     nhapLaiVatTu: (cvId: number, b: SxVatTuNhapLaiIn) =>
       ok(chay(() => api.sanXuat.nhapLaiVatTu(token!, cvId, b), "Đã gửi yêu cầu nhập kho, kho sẽ lập phiếu nhập.")),
     capNhatDanhMucMe: KHONG_DUNG,
+    loiVuaRoi: () => loiGhi.current,
   }), [chay, token]);
 
   return {

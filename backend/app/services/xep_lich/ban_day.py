@@ -43,6 +43,10 @@ class BanDayNotFound(BanDayError):
     """Không có lệnh — 404."""
 
 
+_CHUA_DU_COC = "chưa đủ cọc"
+_DON_DA_HUY = "đơn đã hủy"
+
+
 def _ra(dt: datetime | None) -> datetime | None:
     return dt.replace(tzinfo=None) if dt is not None else None
 
@@ -89,7 +93,8 @@ class BanDayService:
         self.lenh_repo = XepLichLenhRepository(db)
 
     # ------------------------------------------------------------ cụm
-    def _cum(self, goc: dict[int, DongBan], vt: dict[int, dict]) -> dict[int, dict]:
+    def _cum(self, goc: dict[int, DongBan], vt: dict[int, dict],
+             thieu_coc: dict[int, str], don_huy: dict[int, str]) -> dict[int, dict]:
         """`{lsx_id: {cum_id, cum_lsx, keo_boi}}` cho mọi lệnh chờ đẩy. Cụm = đơn vị phát hành sẵn có
         (`cum_lien_thong`); lệnh đã đẩy trong cụm bỏ qua như `phat_hanh`, lệnh Nháp (kể cả không nằm
         trên tab) vẫn tính vì nó giữ cụm lại."""
@@ -111,11 +116,15 @@ class BanDayService:
             for m in chua:
                 if m["trang_thai"] not in TT_XEP_DUOC:
                     keo.append({"id": m["id"], "ma": m["ma"], "ly_do": "còn Nháp"})
+                elif m["id"] in don_huy:
+                    keo.append({"id": m["id"], "ma": m["ma"], "ly_do": _DON_DA_HUY})
                 else:
                     d = vt[m["id"]]
                     if d["tinh_trang_day"] not in DAY_DUOC:
                         keo.append({"id": m["id"], "ma": m["ma"],
                                     "ly_do": ly_do_ngan(d["tinh_trang_day"], d)})
+                    elif m["id"] in thieu_coc:
+                        keo.append({"id": m["id"], "ma": m["ma"], "ly_do": _CHUA_DU_COC})
             cum_id = min(c) if len(chua) >= 2 else None
             for m in chua:
                 if m["id"] in goc:
@@ -126,10 +135,14 @@ class BanDayService:
     def _chu_cho(i: int, keo: list[dict]) -> str | None:
         """"Chờ LSX-a, LSX-b đủ vật tư" / "LSX-c còn Nháp" — lý do lệnh đủ mà cụm chưa đi được."""
         khac = [k for k in keo if k["id"] != i]
-        cho = [k["ma"] for k in khac if k["ly_do"] != "còn Nháp"]
+        coc = [k["ma"] for k in khac if k["ly_do"] == _CHUA_DU_COC]
+        huy = [k["ma"] for k in khac if k["ly_do"] == _DON_DA_HUY]
+        cho = [k["ma"] for k in khac if k["ly_do"] not in ("còn Nháp", _CHUA_DU_COC, _DON_DA_HUY)]
         nhap = [k["ma"] for k in khac if k["ly_do"] == "còn Nháp"]
         phan = ([f"chờ {', '.join(cho)} đủ vật tư"] if cho else []) \
-            + ([f"{', '.join(nhap)} còn Nháp"] if nhap else [])
+            + ([f"chờ {', '.join(coc)} đủ cọc"] if coc else []) \
+            + ([f"{', '.join(nhap)} còn Nháp"] if nhap else []) \
+            + ([f"{', '.join(huy)} thuộc đơn đã hủy"] if huy else [])
         return _viet_hoa("; ".join(phan)) if phan else None
 
     # ------------------------------------------------------------ bàn
@@ -177,30 +190,39 @@ class BanDayService:
                     "dem_loc": {k: 0 for k in LOC}, "khach_loc": khach_loc}
 
         vt = _vat_tu_dem(self.db, list(tat_ca))
-        cum = self._cum(tat_ca, vt)
+        # Không qua đệm: kế toán vừa thu đủ cọc thì lệnh phải đẩy được ngay.
+        thieu_coc, don_huy = self._vuong_don(list(tat_ca))
+        cum = self._cum(tat_ca, vt, thieu_coc, don_huy)
         thong: dict[int, dict] = {}
         for i in chon:
             d, v, c = tat_ca[i], vt[i], cum.get(i, {"cum_id": None, "cum_lsx": [], "keo_boi": []})
-            rieng_ok = v["tinh_trang_day"] in DAY_DUOC
+            du_vt = v["tinh_trang_day"] in DAY_DUOC
+            rieng_ok = du_vt and i not in thieu_coc and i not in don_huy
             keo = c["keo_boi"]
             tick = rieng_ok and not keo
-            if not rieng_ok:
+            if i in don_huy:       # đứng trước vật tư: đơn đã hủy thì khỏi lo vật tư nữa
+                ly_do = f"Đơn {don_huy[i]} đã hủy"
+            elif not du_vt:
                 ly_do = _viet_hoa(ly_do_ngan(v["tinh_trang_day"], v) or "")
+            elif not rieng_ok:
+                ly_do = f"Đơn {thieu_coc[i]} chưa đủ cọc"
             else:
                 ly_do = self._chu_cho(i, keo)
             thong[i] = {"tick": tick, "ly_do": ly_do,
                         "qua_han": d.han_giao_khach is not None and d.han_giao_khach < hom_nay,
-                        "cho_cum": rieng_ok and bool(keo)}
+                        "cho_cum": rieng_ok and bool(keo), "thieu_coc": i in thieu_coc, "don_da_huy": i in don_huy}
         dem_loc = {
             "day_duoc": sum(1 for t in thong.values() if t["tick"]),
-            "thieu": sum(1 for i in chon if vt[i]["tinh_trang_day"] in ("thieu", "khong_ro")),
-            "chua_giu": sum(1 for i in chon if vt[i]["tinh_trang_day"] == "chua_giu"),
+            "thieu": sum(1 for i in chon if i not in don_huy
+                         and vt[i]["tinh_trang_day"] in ("thieu", "khong_ro")),
+            "chua_giu": sum(1 for i in chon if i not in don_huy
+                             and vt[i]["tinh_trang_day"] == "chua_giu"),
             "cho_cum": sum(1 for t in thong.values() if t["cho_cum"]),
             "qua_han": sum(1 for t in thong.values() if t["qua_han"]),
         }
 
         def khop(i: int) -> bool:
-            t, tt = thong[i], vt[i]["tinh_trang_day"]
+            t, tt = thong[i], None if i in don_huy else vt[i]["tinh_trang_day"]
             return {None: True, "day_duoc": t["tick"], "thieu": tt in ("thieu", "khong_ro"),
                     "chua_giu": tt == "chua_giu", "cho_cum": t["cho_cum"],
                     "qua_han": t["qua_han"]}[loc or None]
@@ -212,6 +234,17 @@ class BanDayService:
         return {"dong": self._dong_cho_day(trang_nay, vt, cum, thong, hom_nay),
                 "tong": len(ds), "dem_tab": dem_tab, "dem_loc": dem_loc,
                 "khach_loc": khach_loc}
+
+    def _vuong_don(self, lsx_ids: list[int]) -> tuple[dict[int, str], dict[int, str]]:
+        """Hai bảng `{lsx_id: số đơn}`: lệnh mà đơn bán đang thiếu cọc, và lệnh mà đơn bán đã hủy."""
+        from ...repositories.order_repo import OrderRepository
+        from ..coc import don_thieu_coc
+
+        don = {i: l.order_id for i, l in self.lenh_repo.lsx_theo_ids(sorted(lsx_ids)).items()} if lsx_ids else {}
+        thieu = don_thieu_coc(self.db, don.values())
+        huy = OrderRepository(self.db).don_da_huy(don.values())
+        return ({i: thieu[o] for i, o in don.items() if o in thieu},
+                {i: huy[o] for i, o in don.items() if o in huy})
 
     def _bo_phan(self, lsx_ids: list[int]) -> dict[int, list[str]]:
         """Bộ phận sẽ nhận từng lệnh (từ routing); bước thuê ngoài ghi "Thuê ngoài"."""
@@ -258,7 +291,8 @@ class BanDayService:
                 "qua_han_ngay": -ngay if ngay is not None and ngay < 0 else None,
                 "con_ngay": ngay if ngay is not None and 0 <= ngay <= SAT_HAN_NGAY else None,
                 "tinh_trang_day": v["tinh_trang_day"], "thieu": v["thieu"], "ve": v["ve"],
-                "can_tick": t["tick"], "ly_do_khong_tick": t["ly_do"],
+                "can_tick": t["tick"], "ly_do_khong_tick": t["ly_do"], "thieu_coc": t["thieu_coc"],
+                "don_da_huy": t["don_da_huy"],
                 "cum_id": c.get("cum_id"),
                 "cum_lsx": [{**m, "ten": ten_tv.get(m["id"]), "bo_phan_nhan": bp.get(m["id"], [])}
                             for m in c.get("cum_lsx", [])],
@@ -271,14 +305,18 @@ class BanDayService:
     def _dong_da_day(self, ds: list[DongBan]) -> list[dict]:
         if not ds:
             return []
+        from ...repositories.order_repo import OrderRepository
+
         lenh = self.repo.lenh_va_khach([d.id for d in ds])
+        huy = OrderRepository(self.db).don_da_huy([l.order_id for l, _k in lenh.values()])
         ra = []
         for d in ds:
             l, khach = lenh[d.id]
             ra.append({"lsx_id": d.id, "ma": d.ma, "is_rush": d.is_rush, "san_pham": l.ten,
                        "khach": khach, "so_luong": l.so_luong_dat, "don_vi": l.don_vi_tinh,
                        "han_giao": d.han_giao_khach, "trang_thai": d.trang_thai,
-                       "luc_day": _ra(ve_gio_xuong(d.da_day_luc)), "updated_at": l.updated_at})
+                       "luc_day": _ra(ve_gio_xuong(d.da_day_luc)), "updated_at": l.updated_at,
+                       "don_da_huy": l.order_id in huy})
         return ra
 
     # ------------------------------------------------------------ ghi

@@ -34,6 +34,7 @@ from ...models.quotation import (
     QuoteVersion,
 )
 from ...phan_he import THUONG_MAI, tat
+from .. import bao_gia_dau_vet as dau_vet
 from .don_thuong_mai import DonThuongMaiError, chuan_dong
 
 
@@ -195,13 +196,17 @@ class BaoGiaThuongMaiService:
 
     def sua(self, *, quote: Quote, actor, customer_id: int, lines: list[dict], valid_until: date | None,
             terms_text: str | None, customer_note: str | None, internal_note: str | None,
-            contact_id=..., delivery_address=...) -> Quote:
+            contact_id=..., delivery_address=..., moc_sua: str | None = None) -> Quote:
         """Sửa trọn báo giá thương mại còn nháp: khách, dòng, hạn, điều khoản, ghi chú. Đã gửi khách thì
         khoá — muốn đổi giá thì huỷ và lập báo giá mới (không có phiên bản như báo giá in ấn)."""
         if not la_bao_gia_thuong_mai(quote):
             raise BaoGiaThuongMaiNotFound("Không tìm thấy báo giá thương mại")
+        self.q.quotations.khoa_de_sua(quote.id)
         if quote.status != STATUS_DRAFT:
             raise BaoGiaThuongMaiError("Báo giá đã gửi khách, không sửa được nữa.")
+        version = self.db.get(QuoteVersion, quote.current_version_id)
+        self.q.chan_luu_de(quote, version, moc_sua, actor)
+        truoc = dau_vet.chup(quote, version)
         self._kiem_chung(customer_id, valid_until)
         self._gan_khach(quote, customer_id, contact_id)
         if delivery_address is not ...:
@@ -210,7 +215,6 @@ class BaoGiaThuongMaiService:
         quote.terms_text = (terms_text or "").strip() or DEFAULT_TERMS_THUONG_MAI
         quote.customer_note = customer_note or None
         quote.internal_note = internal_note or None
-        version = self.db.get(QuoteVersion, quote.current_version_id)
         moi = _dong_bao_gia(self.db, version.id, lines)
         for it in list(version.items):
             self.db.delete(it)
@@ -220,9 +224,10 @@ class BaoGiaThuongMaiService:
         self.db.flush()
         self.db.refresh(version)
         self.q._cong_tong(version)
+        doi = dau_vet.ke_doi(truoc, dau_vet.chup(quote, version))
         self.q.audit.create(
             actor_user_id=actor.id, action="update_quote", target=f"quote:{quote.id}",
-            detail=f"Sửa báo giá thương mại {quote.quote_number}",
+            detail=f"Sửa báo giá thương mại {quote.quote_number}" + (f": {doi}" if doi else ""),
         )
         return quote
 

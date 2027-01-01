@@ -44,6 +44,7 @@ class LenhXuongDongOut(BaseModel):
     san_pham: str | None = None
     khach: str | None = None
     don: str | None = None
+    don_da_huy: bool = False
     so_luong: float | None = None
     don_vi: str | None = None
     han_giao: date | None = None
@@ -156,6 +157,7 @@ class LenhXuongChiTietOut(BaseModel):
     san_pham: str | None = None
     khach: str | None = None
     don: str | None = None
+    don_da_huy: bool = False
     so_luong: float | None = None
     don_vi: str | None = None
     han_giao: date | None = None

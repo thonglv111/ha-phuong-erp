@@ -195,6 +195,7 @@ export function ChiTietLenhXuong({
               <span>{lenh.san_pham}</span>
               <span className="sxx-dau__ma">{lenh.ma}</span>
               {lenh.gap && <span className="sxx-chipd sxx-chipd--do"><i />Gấp</span>}
+              {lenh.don_da_huy && <span className="sxx-chipd sxx-chipd--do"><i />Đơn đã hủy</span>}
             </h2>
             <dl className="sxx-dau__meta">
               <div><dt>Đơn hàng</dt><dd>{lenh.don ?? "—"}</dd></div>

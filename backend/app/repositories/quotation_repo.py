@@ -526,6 +526,17 @@ class QuotationRepository:
         self.db.refresh(quote)
         return quote
 
+    @staticmethod
+    def cau_khoa(quote_id: int):
+        return select(Quote.id).where(Quote.id == quote_id).with_for_update()
+
+    def khoa_de_sua(self, quote_id: int) -> None:
+        """Giữ dòng báo giá tới lúc lưu xong, rồi bỏ bản đã nạp trong phiên: hai người cùng bấm lưu thì
+        người sau đợi và đọc được nội dung người trước vừa ghi. SQLite (test) bỏ qua FOR UPDATE, khóa chỉ có thật trên Postgres."""
+        self.db.execute(self.cau_khoa(quote_id))
+        self.db.flush()
+        self.db.expire_all()
+
     def update(self, quote: Quote) -> Quote:
         self.db.commit()
         self.db.refresh(quote)

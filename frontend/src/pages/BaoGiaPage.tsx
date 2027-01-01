@@ -16,6 +16,7 @@ import {
   type LoaiBaoGia,
   type QuotationActivity,
   type QuotationDetail,
+  type QuotationUpdateInput,
   type QuotationEnumsOut,
   type QuotationRow,
   type QuotationStats,
@@ -730,6 +731,13 @@ export function StatusPill({ status, statuses, biTra, tuChoi }: { status: string
 
 // --- Detail 2-cột in-page (port "ý hệt" prototype inan5 02-bao-gia.html) ------------------------------------------------
 
+/** Số đã đổi của một lần "Cập nhật báo giá": phần sau dấu hai chấm của nhật ký, mỗi ý một dòng, mới nhất ở cuối.
+ *  Nhiều lần lưu liền nhau nằm chung một mục nên chỉ hiện 6 ý cuối; đủ cả ở màn Nhật ký. */
+export function soDaDoi(a: QuotationActivity): string[] {
+  const i = a.action === "update_quote" ? a.detail.indexOf(": ") : -1;
+  return i < 0 ? [] : a.detail.slice(i + 2).split("; ").slice(-6).map((x) => x.charAt(0).toUpperCase() + x.slice(1));
+}
+
 // Feed Hoạt động: action (audit backend) → [icon, lớp màu chấm, nhãn tiếng Việt].
 // Nhãn chỉ tả VIỆC, KHÔNG ghim vai ("Giám đốc KD duyệt") — vai thật đi kèm tên người thao tác,
 // backend ghi theo hồ sơ ("Ban giám đốc · Giám đốc · Nguyễn Văn Giám", xem actor_display.py).
@@ -951,6 +959,13 @@ export function QuotationDetailView({
   // phiên bản) đòi xoá ô gõ dở; lượt SSE mới hơn thắng nó vẫn phải làm việc đó thay.
   const luot = useRef(taoLuot()).current;
   const canDatLai = useRef(false);
+  // Bản mà các ô đang gõ dựa vào. Có ô gõ dở thì giữ nguyên mốc này dù số trên màn đã thay theo sự kiện:
+  // lúc lưu, máy chủ thấy mốc cũ là biết người khác vừa lưu và dừng, thay vì đè phần của họ.
+  const goc = useRef<{ moc: string | null; dieuKhoan: string; han: string }>({ moc: null, dieuKhoan: DEFAULT_TERMS, han: "" });
+  const [coNguoiLuu, setCoNguoiLuu] = useState(false);
+  const dangGo = useRef(false);
+  dangGo.current = Object.keys(nhap).length > 0 || dgOpen != null
+    || termsText !== goc.current.dieuKhoan || validUntilEdit !== goc.current.han;
   const reload = useCallback(
     // `giuNhap`: lượt nạp do sự kiện SSE — chỉ thay số của báo giá, KHÔNG xoá ô người dùng đang gõ dở
     // (số dòng, điều khoản, hạn hiệu lực). Sự kiện nhóm bán hàng tới cả khi người khác đụng báo giá khác.
@@ -967,8 +982,10 @@ export function QuotationDetailView({
         const det = await api.quotations.get(token, id);
         if (!conMoi()) return;
         setD(det);
-        if (!canDatLai.current) return;
+        if (!canDatLai.current && dangGo.current) return;
         canDatLai.current = false;
+        goc.current = { moc: det.moc_sua ?? null, dieuKhoan: det.terms_text ?? DEFAULT_TERMS, han: det.valid_until ?? "" };
+        setCoNguoiLuu(false);
         setNhap({});
         setTermsText(det.terms_text ?? DEFAULT_TERMS);
         setVerNote((det as any).change_reason ?? "");
@@ -1068,6 +1085,18 @@ export function QuotationDetailView({
   // Tên tóm tắt: dòng đầu thuộc nhóm thì lấy TÊN NHÓM (khách mua "quyển sách", không mua "ruột").
   const productSummary = d.items[0]?.nhom?.trim() || d.items[0]?.product_name || "—";
 
+  /** Lưu kèm mốc bản đang sửa; máy chủ báo 409 là có người vừa lưu, băng lỗi hiện nút Tải lại. */
+  async function luuBaoGia(id: number, than: Omit<QuotationUpdateInput, "moc_sua">) {
+    if (!token) return;
+    try {
+      const moi = await api.quotations.update(token, id, { ...than, moc_sua: goc.current.moc });
+      goc.current.moc = moi.moc_sua ?? null;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) setCoNguoiLuu(true);
+      throw e;
+    }
+  }
+
   // ---- Persist margin/VAT --------------------------------------------------
   // Patch theo dòng: bỏ trống field nào thì GIỮ giá trị hiện tại của dòng đó (dùng ?? để 0 vẫn áp).
   // Header lấy từ edit-state (không clobber ghi chú/điều khoản đang sửa chưa lưu).
@@ -1079,7 +1108,7 @@ export function QuotationDetailView({
     setErr(null);
     try {
       // Khách / điểm giao / người nhận / ghi chú nội bộ KẾ THỪA từ phiếu tính giá — không gửi.
-      await api.quotations.update(token, d.id, {
+      await luuBaoGia(d.id, {
         valid_until: validUntilEdit || null,
         terms_text: termsText,
         items: d.items.map((it) => {
@@ -1341,7 +1370,7 @@ export function QuotationDetailView({
     setBusy(true);
     setErr(null);
     try {
-      await api.quotations.update(token, d.id, {
+      await luuBaoGia(d.id, {
         valid_until: validUntilEdit || null,
         terms_text: termsText,
         items: null,
@@ -1549,7 +1578,13 @@ export function QuotationDetailView({
       </div>
 
       {err && (
-        <div className="banner banner--error" role="alert" style={{ marginBottom: "14px" }}>{err}</div>
+        <div className="banner banner--error" role="alert" style={{ marginBottom: "14px" }}>
+          {err}
+          {coNguoiLuu && (
+            <Button variant="secondary" disabled={busy} style={{ marginLeft: "12px" }}
+              onClick={() => { setErr(null); setDgOpen(null); void reload(d.id); }}>Tải lại</Button>
+          )}
+        </div>
       )}
       {/* Phiếu tính giá nguồn đã đổi số so với bản đang xem. Nháp tự theo khi lưu phiếu, nên băng
           này chủ yếu hiện ở báo giá đã gửi (khách đang cầm số cũ) và nháp lập trước 05/10/2026. */}
@@ -2110,6 +2145,7 @@ export function QuotationDetailView({
                     <span className="tlic"><ActIcon size={14} /></span>
                     <div className="tlb">
                       <div className="a">{m[2]}</div>
+                      {soDaDoi(a).map((x, j) => <div className="m" key={j}>{x}</div>)}
                       <div className="m">
                         {/* actor_name là "Tên (Phòng ban)" — cột phụ chỉ đủ chỗ cho TÊN, phòng ban
                             nằm ở tooltip. Tên và giờ là hai mẩu riêng, không nối bằng "·" (#68). */}

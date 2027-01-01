@@ -41,6 +41,14 @@ describe("lưới Xếp lịch", () => {
     expect(new Set(ca.map((c) => c.mau)).size).toBe(5);
   });
 
+  it("đơn thiếu cọc có chip riêng, không lẫn với Chờ cùng cụm, và nói rõ đơn nào", () => {
+    const d = dong({ can_tick: false, thieu_coc: true, ly_do_khong_tick: "Đơn DH195 chưa đủ cọc" });
+    expect(chipTinhTrang(d)).toEqual({ mau: "cam", chu: "Chưa đủ cọc" });
+    ve([d]);
+    expect(screen.getByText("Đơn DH195 chưa đủ cọc")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Chọn LSX-001" })).toBeNull();
+  });
+
   it("lệnh chưa đẩy được thì không có ô tick", () => {
     ve([dong({ can_tick: false, tinh_trang_day: "chua_giu" }), dong({ lsx_id: 2, ma: "LSX-002" })]);
     expect(screen.queryByRole("checkbox", { name: "Chọn LSX-001" })).toBeNull();

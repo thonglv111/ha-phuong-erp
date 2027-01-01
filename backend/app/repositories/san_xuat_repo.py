@@ -357,6 +357,23 @@ class SanXuatRepository:
             .where(BaiGhepThanhVien.bai_ghep_id == bai_ghep_id)
         ).scalars())
 
+    def don_cua_viec(self, cv: SanXuatCongViec) -> list[tuple[str | None, str | None]]:
+        """`(số đơn, trạng thái đơn)` của mọi lệnh mà việc này làm cho. Việc chung của bài ghép thì mỗi lệnh
+        trong bài một dòng; lệnh không gắn đơn trả `(None, None)`."""
+        cau = select(Order.order_no, Order.status).select_from(Lsx).join(
+            Order, Order.id == Lsx.order_id, isouter=True)
+        if cv.lsx_id is not None:
+            cau = cau.where(Lsx.id == cv.lsx_id)
+        elif cv.bai_ghep_id is not None:
+            cau = cau.join(BaiGhepThanhVien, BaiGhepThanhVien.lsx_id == Lsx.id).where(
+                BaiGhepThanhVien.bai_ghep_id == cv.bai_ghep_id)
+        elif cv.nhom_id is not None:
+            cau = cau.join(SanXuatNhomLsx, SanXuatNhomLsx.lsx_id == Lsx.id).where(
+                SanXuatNhomLsx.nhom_id == cv.nhom_id)
+        else:
+            return []
+        return [(no, tt) for no, tt in self.db.execute(cau.order_by(Lsx.id))]
+
     def member_of_lsx(self, lsx_id: int) -> SanXuatNhomLsx | None:
         return self.db.execute(
             select(SanXuatNhomLsx).where(SanXuatNhomLsx.lsx_id == lsx_id)

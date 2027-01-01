@@ -4,11 +4,11 @@
 // chê khuôn cũ mượn từ Tạo đơn): đầu trang có mã, trạng thái và các nút Xem bản in / Gửi khách; dưới là dải
 // khách hàng, bảng mặt hàng trải hết bề ngang, trái là Điều khoản & hiệu lực + Lịch sử, phải là thẻ tổng
 // tiền. Không có phiếu tính giá, bước duyệt, phiên bản hay kê; khách đồng ý thì lên MỘT đơn thương mại.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight, Ban, Calendar, Check, ChevronLeft, DollarSign, FileText, History, Printer, Save, Send, Table, X,
 } from "lucide-react";
-import { api, type EnumOption, type QuotationActivity, type QuotationDetail } from "../../api/client";
+import { api, ApiError, type EnumOption, type QuotationActivity, type QuotationDetail } from "../../api/client";
 import { thuongMaiApi, type DongThuongMaiInput } from "../../api/thuongMai";
 import { useAuth } from "../../auth/useAuth";
 import { useCan } from "../../auth/permissions";
@@ -17,7 +17,7 @@ import { ChonNgay } from "../../components/ChonNgay";
 import { DaiKhachHang, type DoiKhach, type KhachCuaPhieu } from "../../components/DaiKhachHang";
 import { OGoDinhDang } from "../../components/OGoDinhDang";
 import { soVN } from "../../components/LuoiDs";
-import { QuotationPrintModal, StatusPill } from "../BaoGiaPage";
+import { QuotationPrintModal, soDaDoi, StatusPill } from "../BaoGiaPage";
 import {
   ChonHang, chuSo, ckGui, ckQuaTien, ckTuDong, dongMoi, dvtCua, giaKhai, loi, OCk, thanhTienDong,
   useTenDvt, type Dong,
@@ -96,6 +96,9 @@ export function TrangBaoGiaThuongMai({ quotationId, statuses, navigate, onClose,
   const [dieuKhoan, setDieuKhoan] = useState(DIEU_KHOAN_TM);
   const [ghiKhach, setGhiKhach] = useState("");
   const [doi, setDoi] = useState(false);
+  const [coNguoiLuu, setCoNguoiLuu] = useState(false);
+  const dangGo = useRef(false);
+  dangGo.current = doi;
 
   const nhap = taoMoi || (d?.status === "draft" && suaDuoc);
 
@@ -106,11 +109,14 @@ export function TrangBaoGiaThuongMai({ quotationId, statuses, navigate, onClose,
     setDieuKhoan(x.terms_text ?? DIEU_KHOAN_TM);
     setGhiKhach(x.customer_note ?? "");
     setDoi(false);
+    setCoNguoiLuu(false);
   }
 
   useEffect(() => {
     if (!token || quotationId == null) return;
-    api.quotations.get(token, quotationId).then((x) => { setD(x); napForm(x); })
+    // Sự kiện tới lúc đang gõ dở thì giữ nguyên màn: nạp lại là mất phần chưa lưu. Lúc lưu, máy chủ thấy bản
+    // đang sửa đã cũ thì báo.
+    api.quotations.get(token, quotationId).then((x) => { if (dangGo.current) return; setD(x); napForm(x); })
       .catch((e) => setErr(loi(e, "Không tải được báo giá.")));
     api.quotations.activity(token, quotationId).then((r) => setHd(r.items)).catch(() => setHd([]));
   }, [token, quotationId, eventTick]);
@@ -195,16 +201,29 @@ export function TrangBaoGiaThuongMai({ quotationId, statuses, navigate, onClose,
         customer_note: ghiKhach.trim() || null, internal_note: ghiNoiBo.trim() || null,
         contact_id: khach.contact_id ?? null, delivery_address: khach.delivery_address ?? null,
       };
-      const x = d ? await thuongMaiApi.suaBaoGia(token, d.id, body) : await thuongMaiApi.taoBaoGia(token, body);
+      const x = d ? await thuongMaiApi.suaBaoGia(token, d.id, { ...body, moc_sua: d.moc_sua }) : await thuongMaiApi.taoBaoGia(token, body);
       onChanged();
       if (!d) { onCreated?.(x.id); return; }
       setD(x);
       napForm(x);
       api.quotations.activity(token, x.id).then((r) => setHd(r.items)).catch(() => undefined);
     } catch (e) {
+      if (e instanceof ApiError && e.status === 409) setCoNguoiLuu(true);
       setErr(loi(e, "Không lưu được báo giá."));
     } finally {
       setDang(false);
+    }
+  }
+
+  async function taiLai() {
+    if (!token || !d) return;
+    setErr(null);
+    try {
+      const x = await api.quotations.get(token, d.id);
+      setD(x);
+      napForm(x);
+    } catch (e) {
+      setErr(loi(e, "Không tải được báo giá."));
     }
   }
 
@@ -307,7 +326,12 @@ export function TrangBaoGiaThuongMai({ quotationId, statuses, navigate, onClose,
         </div>
       </div>
 
-      {err && <div className="banner banner--error" role="alert" style={{ marginBottom: "14px" }}>{err}</div>}
+      {err && (
+        <div className="banner banner--error" role="alert" style={{ marginBottom: "14px" }}>
+          {err}
+          {coNguoiLuu && <Button variant="secondary" style={{ marginLeft: "12px" }} onClick={() => void taiLai()}>Tải lại</Button>}
+        </div>
+      )}
       {d?.status === "draft" && suaDuoc && !doi && (
         <div className="banner banner--info bgtm__nhac" role="status">
           Bấm Xem bản in để in hoặc lưu PDF gửi khách, gửi xong bấm Gửi khách để ghi lại.
@@ -486,6 +510,7 @@ export function TrangBaoGiaThuongMai({ quotationId, statuses, navigate, onClose,
                     {hd.map((a, i) => (
                       <li key={i}>
                         <span>{NHAN_HOAT_DONG[a.action] ?? a.detail}</span>
+                        {soDaDoi(a).map((x, j) => <small key={j}>{x}</small>)}
                         <small>{a.actor_name ?? ""} {new Date(a.at).toLocaleString("vi-VN")}</small>
                       </li>
                     ))}

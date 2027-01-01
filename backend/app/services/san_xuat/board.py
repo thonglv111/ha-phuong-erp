@@ -47,6 +47,7 @@ from ..gio_xuong import lich_hien_thi, thuc_te_hien_thi, ve_utc_that
 from ..kho_giay import DON_VI_TO_KHO, co_don_vi_goc, khoa_dong, nhan_kho
 from ..may_trang_thai import bao_hong_dang_mo
 from . import dau_vao, loc_ban_to, quyen_xuong, routing_dai, viec_khoan
+from .don_huy import cau_don_huy
 from .khuon import ds_khuon
 from .khuon_xuat_tra import lam_giau as lam_giau_khuon
 from .nguoi_ghi import ung_vien_ghi
@@ -1769,6 +1770,7 @@ def chi_tiet_cong_viec(
         "thieu_dau_vao": dau_vao.thieu_dau_vao(sl, cv),
         # Câu chặn Bắt đầu vì vật tư (spec 2026-10-18 §5.3) — cùng hàm cổng máy chủ dùng.
         "vat_tu_chua_san_sang": _vat_tu_chua_san_sang(db, cv),
+        "don_da_huy": cau_don_huy(db, cv) if cv.trang_thai != CV_HOAN_THANH else None,
         "lenh_trong_bai": _lenh_trong_bai(db, sl, cv) if cv.bai_ghep_id else None,
         "ban_giao_chang_sau": [
             {

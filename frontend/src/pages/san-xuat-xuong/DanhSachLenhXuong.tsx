@@ -51,7 +51,7 @@ const COT: CotXx[] = [
   { key: "sl", label: "Số lượng", w: 90, n: true },
   { key: "han", label: "Hạn giao", w: 100 },
   { key: "buoc", label: "Bước đang làm", w: 160 },
-  { key: "tt", label: "Trạng thái", w: 200 },
+  { key: "tt", label: "Trạng thái", w: 232 },
   { key: "vt", label: "Vật tư", w: 120 },
   { key: "gc", label: "Ghi chú", w: 150 },
 ];
@@ -90,6 +90,7 @@ function Dong({ cot, d, boKcs }: { cot: string; d: LenhXuongList["items"][number
       return (
         <td>
           <ChipTT mau={MAU_TRANG_THAI[d.trang_thai]}>{NHAN_TRANG_THAI[d.trang_thai]}</ChipTT>
+          {d.don_da_huy && <span className="sxx-the sxx-the--do">Đơn đã hủy</span>}
           {d.loi_kcs_cho_xem && !boKcs && <span className="sxx-the sxx-the--do">Lỗi KCS</span>}
         </td>
       );

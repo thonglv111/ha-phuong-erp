@@ -11,6 +11,7 @@ export interface LenhXuongDong {
   san_pham: string | null;
   khach: string | null;
   don: string | null;
+  don_da_huy?: boolean;
   so_luong: number | null;
   don_vi: string | null;
   han_giao: string | null;
@@ -132,6 +133,7 @@ export interface LenhXuongChiTiet {
   san_pham: string | null;
   khach: string | null;
   don: string | null;
+  don_da_huy?: boolean;
   so_luong: number | null;
   don_vi: string | null;
   han_giao: string | null;

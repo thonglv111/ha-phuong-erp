@@ -1113,7 +1113,8 @@ export function OrderDrawer({
                         ]} />
                         <ChanKhung chu={isCocDone
                           ? (phieuCuoi ? `Đủ cọc lúc ${fmtDateTime(phieuCuoi.created_at)}.` : "Đủ cọc.")
-                          : canRecordDeposit && !laTM ? "Thiếu cọc thì đơn chưa xuống sản xuất." : "Chờ kế toán thu cọc."}>
+                          : sxReleased && !laTM ? "Đang thiếu cọc. Lệnh chưa xuống xưởng phải chờ thu đủ mới đẩy được."
+          : canRecordDeposit && !laTM ? "Thiếu cọc thì đơn chưa xuống sản xuất." : "Chờ kế toán thu cọc."}>
                           {!isCocDone && canRecordDeposit && <DepositForm order={order} onSaved={onSaved} />}
                         </ChanKhung>
                       </>

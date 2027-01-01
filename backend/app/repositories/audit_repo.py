@@ -140,6 +140,34 @@ class AuditLogRepository:
             actor_user_id=actor_user_id, action=action, target=target, detail=detail, commit=commit
         )
 
+    def lan_cuoi(self, *, target: str, action: str | None = None) -> AuditLog | None:
+        """Dòng nhật ký mới nhất của một đối tượng (lọc thêm theo hành động nếu cần)."""
+        cau = select(AuditLog).where(AuditLog.target == target)
+        if action is not None:
+            cau = cau.where(AuditLog.action == action)
+        return self.db.execute(
+            cau.order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).limit(1)
+        ).scalar_one_or_none()
+
+    def create_noi_tiep(self, *, actor_user_id: int | None, action: str, target: str, dau: str,
+                        phan: str = "", commit: bool = True) -> AuditLog:
+        """Như `create_collapsing` nhưng KHÔNG đè mất chi tiết: cùng người, cùng việc, liền nhau thì nối
+        `phan` vào sau dòng đang có ("{dau}: a; b"). Dòng quá dài thì mở dòng mới."""
+        latest = self.lan_cuoi(target=target)
+        if (latest is not None and latest.action == action and latest.actor_user_id == actor_user_id
+                and latest.detail.startswith(dau) and len(latest.detail) + len(phan) <= 2000):
+            latest.created_at = datetime.now(timezone.utc)
+            if phan and not latest.detail.endswith(phan):
+                latest.detail += (": " if latest.detail == dau else "; ") + phan
+            if commit:
+                self.db.commit()
+                self.db.refresh(latest)
+            else:
+                self.db.flush()
+            return latest
+        return self.create(actor_user_id=actor_user_id, action=action, target=target,
+                           detail=f"{dau}: {phan}" if phan else dau, commit=commit)
+
     def max_created_at(self, actions) -> datetime | None:
         """Thời điểm MỚI NHẤT của một nhóm hành động — chốt lương L15 hỏi "hồ sơ lương / tham số có đổi
         SAU lần Tính lại không" cho các bảng không có `updated_at` (08/09/2026)."""
