@@ -1,6 +1,5 @@
-// Mảnh dùng chung của màn Quy trình duyệt: nạp dữ liệu, chip, dải tab, công tắc, phân hệ.
+// Mảnh dùng chung của màn Quy trình duyệt: nạp dữ liệu, chip, dải tab, công tắc.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Briefcase, CircleDollarSign, Package, ShoppingCart, TrendingUp, Users, Workflow } from "lucide-react";
 
 export interface TaiVe<T> {
   data: T | undefined;
@@ -81,25 +80,6 @@ export function CongTac({ bat, onDoi, khoa, nhan }: { bat: boolean; onDoi: (v: b
       <span className="qtd__gat-ray" aria-hidden="true"><span className="qtd__gat-num" /></span>
       <span>{nhan}</span>
     </button>
-  );
-}
-
-const PHAN_HE: { khop: RegExp; icon: typeof Workflow; sac: SacChip }[] = [
-  { khop: /kinh doanh|bán/i, icon: TrendingUp, sac: "cam" },
-  { khop: /mua/i, icon: ShoppingCart, sac: "tim" },
-  { khop: /kho|giao/i, icon: Package, sac: "cyan" },
-  { khop: /nhân sự|công|phép|lương|tạm ứng/i, icon: Users, sac: "cham" },
-  { khop: /tiền/i, icon: CircleDollarSign, sac: "la" },
-  { khop: /kế toán/i, icon: Briefcase, sac: "ngoc" },
-];
-
-export function IconPhanHe({ ten }: { ten: string }) {
-  const p = PHAN_HE.find((x) => x.khop.test(ten));
-  const Icon = p?.icon ?? Workflow;
-  return (
-    <span className={`qtd__o-icon qtd__chip--${p?.sac ?? "slate"}`} aria-hidden="true">
-      <Icon size={14} />
-    </span>
   );
 }
 

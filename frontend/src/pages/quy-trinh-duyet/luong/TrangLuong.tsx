@@ -2,7 +2,7 @@
 // của qt-mold.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertCircle, CheckCircle2, ChevronLeft, ClipboardPaste, FlaskConical, GitBranch, Info, Maximize2, Redo2, Split, Undo2,
+  AlertCircle, ChevronLeft, ClipboardPaste, FlaskConical, GitBranch, Info, Maximize2, Redo2, Split, Undo2,
   UserCheck, ZoomIn, ZoomOut,
 } from "lucide-react";
 
@@ -22,12 +22,12 @@ import {
 import { canDuyetKhi, CongTac, DaiTab, ngayNgan, useTai } from "../chung";
 import { IconLoai } from "../../../components/duyet/IconLoai";
 import type { MucLuong } from "../QuyTrinhDuyetPage";
-import { BangCauHinh, type NguCanh, type TabBang } from "./BangCauHinh";
-import { dichTuChoi, dienTenBuoc, laDanhMuc, taoMoTa, type TenGoi } from "./chu";
+import { BangCauHinh, type NguCanh } from "./BangCauHinh";
+import { dichTuChoi, dienTenBuoc, laDanhMuc, laNgay, laSo, taoMoTa, tenMon, type TenGoi } from "./chu";
 import { LuongTrong } from "./LuongTrong";
 import { MenuNoi, MucMenu } from "./Menu";
 import { SoDo } from "./SoDo";
-import { cacChoSua, soBuoc, soChoSua, themBuocTrong, thieuGiaTri, useLichSu } from "./sua";
+import { cacChoSua, sangMoc, soBuoc, soChoSua, themBuocTrong, thieuGiaTri, useLichSu } from "./sua";
 import { MenuTuChoi } from "./MenuTuChoi";
 import { NhatKy } from "./NhatKy";
 import { duongDaTraLoi, Thu, THU_TRONG, useThu, type TrangThu } from "./Thu";
@@ -104,8 +104,6 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
   const { graph } = ls;
   const [bat, setBat] = useState(flow.active);
   const [chon, setChon] = useState<string | null>(() => (flow.graph.nodes.some((n) => n.id === buocMo) ? buocMo! : null));
-  const [re, setRe] = useState<string | null>(null);
-  const [tab, setTab] = useState<TabBang>("ai");
   const [daVe, setDaVe] = useState(Boolean(flow.flowId) || stepCount(flow.graph) > 0);
   const [them, setThem] = useState<{ cho: Place; neo: HTMLElement } | null>(null);
   const [menuTc, setMenuTc] = useState<{ id: string; neo: HTMLElement } | null>(null);
@@ -160,6 +158,7 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
     },
     phong: (id) => du.phong.find((p) => p.id === id)?.name ?? flow.refs.units[id] ?? "đơn vị không còn",
     danhMuc: (field, id) => tenMuc[`${field}:${id}`] ?? "…",
+    mon: tenMon(du.loai?.title),
   }), [tenNguoi, tenMuc, du, flow]);
   const nhoNguoi = useCallback((id: string, name: string) => setTenNguoi((c) => ({ ...c, [id]: name })), []);
   const moTa = useMemo(() => taoMoTa(graph, du.truong, ten, du.giu, du.loai?.onEnd), [graph, du, ten]);
@@ -184,8 +183,7 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
   }, [token, loai, graph, daVe]);
   const soLoi = issues.filter((i) => i.level === "error").length;
   const soLuuY = issues.length - soLoi;
-  const suaSet = useMemo(() => cacChoSua(flow.graph, graph), [flow, graph]);
-  const doiSoDo = suaSet.size > 0;
+  const doiSoDo = useMemo(() => cacChoSua(flow.graph, graph).size > 0, [flow, graph]);
   const doi = doiSoDo || bat !== flow.active;
   const chan = soLoi > 0 && (doiSoDo || (bat && !flow.active));
   // Chưa có bước thì dù công tắc lưu đang bật, chứng từ gửi đi vẫn chốt luôn: đầu trang nói đúng như danh sách.
@@ -201,13 +199,12 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
   }, [ls, graph]);
   const nut = chon?.split(":")[0];
   const conNut = Boolean(nut && graph.nodes.some((n) => n.id === nut));
-  // "Thử với chứng từ": bảng bên phải đổi thành ô thử, sơ đồ tô đường đi; bấm một khối thì về cấu hình.
+  // "Thử": bảng bên phải đổi thành ô thử, sơ đồ tô đường đi; bấm một khối thì về cấu hình.
   const [dangThu, setDangThu] = useState(false);
   const [thu, setThu] = useState<TrangThu>(THU_TRONG);
   const chonNut = useCallback((id: string | null) => {
     if (id) setDangThu(false);
     setChon(id);
-    if (id?.includes(":")) setTab("nhanh");
   }, []);
 
   const xoa = (id: string) => {
@@ -215,13 +212,13 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
     if (!n || n.kind === "start" || n.kind === "end" || n.kind === "join") return;
     sua(removeNode(graph, id));
     setChon(null);
-    setBao({ chu: n.kind === "step" ? "Đã xóa bước" : "Đã xóa chỗ rẽ nhánh", hoan: true });
+    setBao({ chu: n.kind === "step" ? "Đã xóa bước" : "Đã xóa chỗ chia nhánh", hoan: true });
   };
   const chepBuoc = (id: string) => {
     const c = copyOfStep(graph, id);
     if (c) {
       setChep(c);
-      setBao({ chu: "Đã chép bước, bấm dấu cộng để dán" });
+      setBao({ chu: "Đã chép bước, bấm Thêm bước để dán" });
     }
   };
   const themVao = (kieu: "buoc" | "dieu-kien" | "song-song" | "dan") => {
@@ -231,9 +228,11 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
         : insertStep(graph, them.cho, kieu === "dan" ? chep ?? {} : {});
     setThem(null);
     if (!ra.id) return;
-    sua(ra.graph);
+    // Chia theo mức là cách thường dùng: có trường tiền (hay số, ngày) thì mở sẵn cách đó, chỉ còn gõ mức.
+    const chia = kieu === "dieu-kien"
+      ? du.truong.find((t) => t.money) ?? du.truong.find(laSo) ?? du.truong.find(laNgay) : undefined;
+    sua(chia ? sangMoc(ra.graph, ra.id, chia.name) : ra.graph);
     setChon(ra.id);
-    setTab(kieu === "dieu-kien" ? "nhanh" : "ai");
   };
 
   const within = useMemo<WithinUnit>(() => (unit, root) => {
@@ -271,7 +270,6 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
     sua(ra.graph);
     setDaVe(true);
     setChon(ra.id);
-    setTab("ai");
     onMuc("so-do");
   };
 
@@ -357,11 +355,13 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
     else k.scrollLeft = (k.scrollWidth - k.clientWidth) / 2;
   }, [daVe, chon, nut, zoom, muc]);
 
+  // Lưu ý của một bước đã có dấu trên thẻ của nó; đầu trang chỉ nhắc khi có lỗi hay lưu ý không thuộc bước nào.
+  const luuYNgoai = issues.some((i) => !graph.nodes.some((n) => n.kind === "step" && n.id === i.node));
   const tenLoai = du.loai?.title ?? "Luồng duyệt";
-  const ghiChu = canDuyetLuong && flow.version > 0 ? `Bản ${flow.version}` : "";
+  const ghiChu = canDuyetLuong && flow.version > 0
+    ? `Bản ${flow.version}${du.loai?.flow?.savedAt ? ` dùng từ ${ngayNgan(du.loai.flow.savedAt)}` : ""}` : "";
   const nodeTc = menuTc ? graph.nodes.find((n) => n.id === menuTc.id) : undefined;
   const nc: NguCanh = { token, loai, truong: du.truong, giu: du.giu, phong: du.phong, ten, nhoNguoi, nhoMuc, chiXem, ket: du.loai?.onEnd };
-  const NutTrangThai = soLoi ? AlertCircle : soLuuY ? Info : CheckCircle2;
 
   return (
     <main className="qtd qtd--luong">
@@ -372,32 +372,34 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
         <h1>{tenLoai}</h1>
         <CongTac nhan={canDuyetLuong ? "Cần duyệt" : "Không cần duyệt"} bat={canDuyetLuong} khoa={chiXem}
           onDoi={doiCanDuyet} />
-        <span className="qtl__phu">{ghiChu}{canDuyetLuong && du.loai?.flow?.savedAt ? ` dùng từ ${ngayNgan(du.loai.flow.savedAt)}` : ""}</span>
-        {daVe && muc === "so-do" && (
-          <div className="qtl__dau-phai">
-          {(soBuocCo > 0 || issues.length > 0) && <button type="button" className={`qtl__trang-thai${soLoi ? " is-loi" : ""}`}
-            onClick={(e) => setMenuLoi(e.currentTarget)}>
-            <NutTrangThai size={16} aria-hidden="true" />
-            {soLoi ? `${soLoi} lỗi` : soLuuY ? `${soLuuY} lưu ý` : "Không có lỗi"}
-          </button>}
-          <button type="button" className={`btn ${thuMo ? "btn--primary" : "btn--secondary"}`} aria-pressed={thuMo}
-            onClick={() => { setDangThu(!thuMo); setChon(null); }}>
-            <FlaskConical size={16} aria-hidden="true" />Thử với chứng từ
-          </button>
-          </div>
-        )}
+        <DaiTab ds={MUC} chon={muc} onChon={onMuc} nhan="Mục của loại chứng từ" />
+        <div className="qtl__dau-phai">
+          {ghiChu && <span className="qtl__phu qtl__ban-dang">{ghiChu}</span>}
+          {daVe && muc === "so-do" && (
+            <>
+              {(soLoi > 0 || luuYNgoai) && <button type="button" className={`qtl__trang-thai${soLoi ? " is-loi" : ""}`}
+                onClick={(e) => setMenuLoi(e.currentTarget)}>
+                {soLoi ? <AlertCircle size={16} aria-hidden="true" /> : <Info size={16} aria-hidden="true" />}
+                {soLoi ? `${soLoi} lỗi` : `${soLuuY} lưu ý`}
+              </button>}
+              <button type="button" className="btn btn--secondary" aria-pressed={thuMo}
+                onClick={() => { setDangThu(!thuMo); setChon(null); }}>
+                <FlaskConical size={16} aria-hidden="true" />Thử
+              </button>
+            </>
+          )}
+        </div>
       </header>
-      <div className="qtl__muc"><DaiTab ds={MUC} chon={muc} onChon={onMuc} nhan="Mục của loại chứng từ" /></div>
 
       {muc === "so-do" && soBuocCo === 0 && (
         <p className="qtl__khong-buoc">
           Chưa có bước duyệt nào, nên gửi là chốt luôn.
-          {!chiXem && (daVe ? " Muốn có người duyệt thì bấm dấu cộng để thêm bước." : " Muốn có người duyệt thì chọn một mẫu bên dưới.")}
+          {!chiXem && (daVe ? " Muốn có người duyệt thì bấm Thêm bước." : " Muốn có người duyệt thì chọn một mẫu bên dưới.")}
         </p>
       )}
 
       {muc === "trang-thai" ? (
-        <TrangThai token={token} loai={loai} thieu={thieu} onLuong={() => onMuc("so-do")} />
+        <TrangThai token={token} loai={loai} thieu={thieu} tenBuoc={tenBuocCua} onLuong={() => onMuc("so-do")} />
       ) : muc === "nhat-ky" ? (
         <NhatKy nc={nc} onDung={() => onMuc("so-do")} />
       ) : !daVe && !chiXem ? (
@@ -406,9 +408,9 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
         <div className={`qtl__than${conNut || thuMo ? " co-bang" : ""}${thuMo ? " dang-thu" : ""}`}>
           <div className="qtl__vung">
             <div ref={khung} className="qtl__cuon" onPointerDown={(e) => { if (e.target === e.currentTarget) setChon(null); }}>
-              <SoDo graph={graph} issues={issues} thieu={thieu} moTa={moTa} chon={chon} sua={suaSet} zoom={zoom} chiXem={chiXem}
-                tuChoiCua={menuTc?.id ?? re ?? (graph.nodes.some((n) => n.id === chon && n.kind === "step") ? chon : null)}
-                duong={duong} nhanhDi={route?.choices} onChon={chonNut} onRe={setRe}
+              <SoDo graph={graph} issues={issues} thieu={thieu} moTa={moTa} chon={chon} zoom={zoom} chiXem={chiXem}
+                tuChoiCua={menuTc?.id ?? null}
+                duong={duong} nhanhDi={route?.choices} onChon={chonNut}
                 onThem={(cho, neo) => setThem({ cho, neo })}
                 onMenu={chiXem ? undefined : (id, neo) => setMenuNut({ id, neo })}
                 onTuChoi={(id, neo) => setMenuTc({ id, neo })} />
@@ -423,12 +425,12 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
           </div>
           {thuMo ? (
             <aside className="qtl__ben">
-              <Thu graph={graph} nc={nc} dap={dap} within={within} tenBuocCua={tenBuocCua} state={thu} onDoi={setThu}
+              <Thu graph={graph} nc={nc} dap={dap} within={within} tenBuocCua={tenBuocCua} coLoi={soLoi > 0} state={thu} onDoi={setThu}
                 onDong={() => setDangThu(false)} />
             </aside>
           ) : conNut && chon && (
             <aside className="qtl__ben">
-              <BangCauHinh graph={graph} chon={chon} issues={issues} thieu={thieu} nc={nc} moTa={moTa} tab={tab} onTab={setTab}
+              <BangCauHinh graph={graph} chon={chon} issues={issues} thieu={thieu} nc={nc} moTa={moTa}
                 sua={sua} onDong={() => setChon(null)} onChep={chepBuoc} onXoa={xoa} onChon={setChon} />
             </aside>
           )}
@@ -467,8 +469,8 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
       {them && (
         <MenuNoi neo={them.neo} nhan="Thêm vào đây" onDong={() => setThem(null)}>
           <MucMenu icon={<UserCheck size={15} />} onClick={() => themVao("buoc")}>Bước duyệt</MucMenu>
-          <MucMenu icon={<GitBranch size={15} />} onClick={() => themVao("dieu-kien")}>Điều kiện</MucMenu>
-          <MucMenu icon={<Split size={15} />} onClick={() => themVao("song-song")}>Song song</MucMenu>
+          <MucMenu icon={<GitBranch size={15} />} onClick={() => themVao("dieu-kien")}>Chia theo điều kiện</MucMenu>
+          <MucMenu icon={<Split size={15} />} onClick={() => themVao("song-song")}>Nhiều bên duyệt song song</MucMenu>
           {chep && <MucMenu icon={<ClipboardPaste size={15} />} onClick={() => themVao("dan")}>Dán bước đã chép</MucMenu>}
         </MenuNoi>
       )}
@@ -482,7 +484,7 @@ function SuaLuong({ token, loai, buocMo, du, suaDuoc, muc, onMuc, onVe, onTaiLai
       )}
       {menuTc && nodeTc?.kind === "step" && (
         <MenuTuChoi neo={menuTc.neo} graph={graph} node={nodeTc} moTa={moTa} dich={dichTuChoi(moTa.ket)}
-          ten={nodeTc.title || moTa.buoc(nodeTc, soBuoc(graph).get(nodeTc.id) ?? 0).title}
+          ten={tenBuocCua(nodeTc.id)}
           sua={sua} onDong={() => setMenuTc(null)} />
       )}
       {menuLoi && (

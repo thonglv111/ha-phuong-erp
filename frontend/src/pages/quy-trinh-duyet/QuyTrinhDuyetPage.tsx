@@ -1,6 +1,6 @@
 // Màn Quy trình duyệt (Quản lý hệ thống): tab Luồng duyệt và Ủy quyền; bấm một loại chứng từ
 // thì mở trang luồng riêng của nó. Tab, loại và lượt đang mở ghi lên URL để tải lại hay gửi link vẫn đúng chỗ.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useCan } from "../../auth/permissions";
 import { chanRoiTrang } from "../../lib/chanRoiTrang";
@@ -74,6 +74,12 @@ export function QuyTrinhDuyetPage({ onMo, loaiMo, navSeq }: {
   const doiTab = (id: TabChinh) => {
     if (!chanRoiTrang(() => setTab(id))) setTab(id);
   };
+
+  // Khung cuộn dùng chung với danh sách: không kéo về đầu thì trên điện thoại tên loại và nút quay lại bị khuất.
+  useLayoutEffect(() => {
+    const khung = loai ? document.querySelector(".shell__content") : null;
+    if (khung) khung.scrollTop = 0;
+  }, [loai]);
 
   if (loai) {
     return (

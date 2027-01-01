@@ -38,25 +38,40 @@ Element.prototype.scrollIntoView = vi.fn();
 
 const CAU = "Tổ In chưa có trưởng đơn vị. Khai ở màn Phòng ban.";
 const thieu = (skip = false) => [{ node: "a", title: "Duyệt", skip, message: CAU }];
+const dau = () => screen.findByRole("img", { name: CAU });
 const the = () => document.querySelector('[data-nut="a"]')!;
 
 describe("bước không ra người duyệt", () => {
-  it("nhắc trên thẻ bước và trong ngăn cấu hình, không khoá nút Lưu", async () => {
+  it("dấu nhắc trên thẻ, câu đầy đủ trong ngăn cấu hình, không khoá nút Lưu", async () => {
     goi.flow.mockResolvedValue(luong(true));
     goi.thieu.mockResolvedValue(thieu());
     ve();
-    expect(await screen.findByText(CAU)).toBeTruthy();
-    expect(the().textContent).toContain(CAU);
+    const nhac = await dau();
+    expect(the().contains(nhac)).toBe(true);
+    expect(screen.queryByText(CAU)).toBeNull();
     fireEvent.click(the());
-    expect(screen.getByRole("region", { name: "Duyệt" }).textContent).toContain(CAU);
+    expect(screen.getByRole("region", { name: "Lan" }).textContent).toContain(CAU);
     expect(goi.thieu).toHaveBeenCalledWith("t", "don_mua_hang", expect.objectContaining({ schema: 2 }));
+  });
+
+  it("sửa bước xong khung lưu ý vẫn chỉ có một", async () => {
+    goi.flow.mockResolvedValue(luong(true));
+    goi.thieu.mockResolvedValue(thieu());
+    ve();
+    await dau();
+    fireEvent.click(the());
+    fireEvent.click(screen.getByRole("button", { name: /Tùy chọn khác/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Duyệt tiếp" }));
+    fireEvent.change(screen.getByLabelText("Tên bước"), { target: { value: "Lan duyệt" } });
+    expect(document.querySelectorAll(".qtl__luu-y")).toHaveLength(1);
+    expect(screen.getAllByText(CAU)).toHaveLength(1);
   });
 
   it("bước đặt bỏ qua thì không tô như lỗi", async () => {
     goi.flow.mockResolvedValue(luong(true));
     goi.thieu.mockResolvedValue(thieu(true));
     ve();
-    expect((await screen.findByText(CAU)).className).toContain("is-bo-qua");
+    expect((await dau()).className).toContain("is-bo-qua");
     expect(the().querySelector(".is-loi")).toBeNull();
   });
 
@@ -64,7 +79,7 @@ describe("bước không ra người duyệt", () => {
     goi.flow.mockResolvedValue(luong(true));
     goi.thieu.mockResolvedValue(thieu());
     render(<TrangLuong loai="don_mua_hang" suaDuoc muc="trang-thai" onMuc={vi.fn()} onVe={vi.fn()} />);
-    expect(await screen.findByText(`Bước Duyệt: ${CAU}`)).toBeTruthy();
+    expect(await screen.findByText(`Bước Lan: ${CAU}`)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ai duyệt: xem Luồng duyệt" })).toBeTruthy();
   });
 });

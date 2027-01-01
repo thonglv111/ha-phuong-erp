@@ -55,9 +55,9 @@ export function keTheoNhanh(
       const n = byId.get(id);
       return n?.kind === "step" ? [n.title || "bước chưa đặt tên"] : [];
     });
-    const dau = re.kind === "condition" ? tenNhanh(re, i, truong, ten) : b.label || `Nhánh ${i + 1}`;
+    const dau = re.kind === "condition" ? tenNhanh(re, i, truong, ten) : b.label || `Bên ${i + 1}`;
     // Cùng chữ với sơ đồ: nhánh không có bước mà luồng còn bước khác thì đơn vẫn có người duyệt.
-    const trong = (re.kind === "condition" ? nhanhTrong(graph, re, re.branches[i]) : null) ?? "Không thêm bước duyệt";
+    const trong = (re.kind === "condition" ? nhanhTrong(graph, re, re.branches[i]) : null) ?? "Không thêm ai duyệt";
     return `${dau}: ${buoc.length ? buoc.join(", rồi ") : trong.toLowerCase()}`;
   });
   return { dau: `${dong} ${theo}${noi ? ` trong nhánh ${noi}` : ""}`, nhanh };

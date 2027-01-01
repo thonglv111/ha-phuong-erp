@@ -14,6 +14,13 @@ export interface LayoutOptions {
   readonly forkGap?: number;
   /** Between the last row of the branches and the join. `gapY` when absent. */
   readonly joinGap?: number;
+  /** Room kept in a branch without any node, for the words and the button drawn there. 0 when absent. */
+  readonly emptyBranch?: number;
+  /** Room below the start, and below a join. `gapY` when absent. */
+  readonly startGap?: number;
+  readonly afterJoinGap?: number;
+  /** Least width of a branch without any node, so its column is no wider than the words in it. `nodeWidth` when absent. */
+  readonly emptyWidth?: (fork: string, branch: string) => number;
   /** The height of one card whose text needs more lines than the standard; `undefined` keeps the standard one. */
   readonly heightFor?: (node: FlowNode) => number | undefined;
 }
@@ -87,6 +94,10 @@ export function layoutFlow(
     fg: options.forkGap ?? options.gapY ?? 40,
     jg: options.joinGap ?? options.gapY ?? 40,
   };
+  const startGap = options.startGap ?? sizes.gy;
+  const afterJoin = options.afterJoinGap ?? sizes.gy;
+  const columnOf = (fork: string, join: string, branch: { key: string; next: string }, box: Box): number =>
+    branch.next === join && options.emptyWidth ? options.emptyWidth(fork, branch.key) : Math.max(box.width, sizes.w);
   const byId = indexNodes(graph);
   const placed: PlacedNode[] = [];
   const slots: PlacedBranch[] = [];
@@ -108,6 +119,7 @@ export function layoutFlow(
     const key = `${from}>${stop ?? ''}`;
     const known = memo.get(key);
     if (known) return known;
+    if (from === stop) return { width: 0, height: options.emptyBranch ?? 0 };
     let width = 0;
     let height = 0;
     let current = from;
@@ -119,7 +131,7 @@ export function layoutFlow(
           measure(branch.next, node.join),
         );
         const spread =
-          inner.reduce((sum, box) => sum + Math.max(box.width, sizes.w), 0) +
+          inner.reduce((sum, box, i) => sum + columnOf(node.id, node.join, node.branches[i], box), 0) +
           sizes.gx * (inner.length - 1);
         width = Math.max(width, spread);
         height +=
@@ -129,14 +141,14 @@ export function layoutFlow(
           (inner.some((box) => box.height > 0) ? sizes.jg : 0);
         const join = byId.get(node.join);
         current = join && join.kind === 'join' ? join.next : '';
-        if (current) height += sizes.gy;
+        if (current) height += afterJoin;
         continue;
       }
       width = Math.max(width, node.kind === 'step' ? sizes.w : sizes.w);
       height += heightOf(node);
       if (node.kind === 'end') break;
       current = node.kind === 'join' ? node.next : (node as { next: string }).next;
-      if (current !== stop) height += sizes.gy;
+      if (current !== stop) height += node.kind === 'start' ? startGap : sizes.gy;
     }
     const box = { width, height };
     memo.set(key, box);
@@ -150,6 +162,7 @@ export function layoutFlow(
     cx: number,
     top: number,
   ): number => {
+    if (from === stop) return top + (options.emptyBranch ?? 0);
     let y = top;
     let current = from;
     for (let guard = 0; guard < 1000 && current !== stop; guard += 1) {
@@ -168,7 +181,7 @@ export function layoutFlow(
         const boxes = node.branches.map((branch) =>
           measure(branch.next, node.join),
         );
-        const widths = boxes.map((box) => Math.max(box.width, sizes.w));
+        const widths = boxes.map((box, i) => columnOf(node.id, node.join, node.branches[i], box));
         const spread =
           widths.reduce((sum, value) => sum + value, 0) +
           sizes.gx * (widths.length - 1);
@@ -195,7 +208,7 @@ export function layoutFlow(
           });
           y = joinY;
           current = join.next;
-          if (current !== stop) y += sizes.gy;
+          if (current !== stop) y += afterJoin;
         } else current = '';
         continue;
       }
@@ -211,7 +224,7 @@ export function layoutFlow(
       y += height;
       if (node.kind === 'end') break;
       current = node.next;
-      if (current !== stop) y += sizes.gy;
+      if (current !== stop) y += node.kind === 'start' ? startGap : sizes.gy;
     }
     return y;
   };

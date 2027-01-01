@@ -12,6 +12,8 @@ export interface TenGoi {
   vai: (id: string) => string;
   phong: (id: string) => string;
   danhMuc: (field: string, id: string) => string;
+  /** Gọi chứng từ của loại đang xem, xem `tenMon`. */
+  mon?: string;
 }
 
 /** Dòng dưới ô "Cách duyệt": khi nào bước này dừng (đúng `_ket_cua_nhom` ở máy chủ). */
@@ -41,6 +43,16 @@ export const ngayChu = (v: unknown): string => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v ?? ""));
   return m ? `${m[3]}/${m[2]}/${m[1]}` : String(v ?? "");
 };
+
+/** Tên bước người dùng tự đặt. Tên chung "Duyệt" không nói ai duyệt nên coi như chưa đặt. */
+export const tenRieng = (title: string): string => {
+  const t = title.trim();
+  return t.toLocaleLowerCase("vi") === "duyệt" ? "" : t;
+};
+
+/** Gọi một chứng từ của loại này giữa câu: "báo giá", "đơn mua hàng". Loại đặt tên theo việc (Nghỉ phép) thì là "đơn". */
+export const tenMon = (loai: string | undefined): string =>
+  !loai ? "chứng từ" : /^(báo giá|phiếu|đơn|yêu cầu|đề nghị|hóa đơn)/iu.test(loai) ? haChuDau(loai) : "đơn";
 
 export const tenTruong = (truong: readonly TruongLoai[], name: string): string =>
   truong.find((t) => t.name === name)?.title ?? "trường không còn dùng";
@@ -83,18 +95,22 @@ export function ketQua(s: ApproverSource, truong: readonly TruongLoai[], ten: Te
       if (pv === "unit") return daNeu ? "Chỉ duyệt đơn phòng họ quản lý" : `${vai} duyệt đơn phòng họ quản lý`;
       if (pv === "ownUnit") return daNeu ? "Chỉ người ở đúng phòng của đơn" : `${vai} duyệt đơn đúng phòng mình`;
       const v = giu[s.role];
-      if (v?.total === 1 && v.people[0]) return daNeu ? v.people[0].name : `${v.people[0].name} giữ vai ${vai}`;
-      if (v && v.total > 1) return daNeu ? `${v.total} người giữ vai trò này` : `${v.total} người giữ vai ${vai}`;
+      const giuVai = daNeu ? "" : ` giữ vai ${vai}`;
+      if (v?.total === 0) return daNeu ? "Chưa ai giữ vai này" : `Chưa ai giữ vai ${vai}`;
+      if (v?.people[0]) return `${v.people[0].name}${v.total > 1 ? ` và ${v.total - 1} người khác` : ""}${giuVai}`;
+      if (v) return `${v.total} người${giuVai || " giữ vai trò này"}`;
       return daNeu ? "Theo vai trò" : `Theo vai ${vai}`;
     }
     case "head": {
-      const cuoi = "người đứng tên chứng từ";
-      if (s.level === 1) return `Trưởng đơn vị của ${cuoi}`;
+      const cuoi = `người đứng tên ${ten.mon ?? "chứng từ"}`;
+      if (s.level === 1) {
+        return tenBuocHien.toLocaleLowerCase("vi").includes("trưởng đơn vị") ? `Theo phòng của ${cuoi}` : `Trưởng đơn vị của ${cuoi}`;
+      }
       if (s.level === 2) return `Cấp trên của trưởng đơn vị ${cuoi}`;
       if (s.level === 3) return `Cấp trên nữa của trưởng đơn vị ${cuoi}`;
       return `Cấp trên bậc ${s.level} của ${cuoi}`;
     }
-    case "headChain": return "Chuỗi trưởng đơn vị của người đứng tên chứng từ";
+    case "headChain": return `Chuỗi trưởng đơn vị của người đứng tên ${ten.mon ?? "chứng từ"}`;
     case "unitHead": return "Trưởng đơn vị đã chọn";
     case "field": return s.field ? `Theo ô ${tenTruong(truong, s.field)}` : "Chưa chọn ô";
   }
@@ -111,8 +127,8 @@ export const dichTuChoi = (ket: KetTuChoi = KET_MAC_DINH): Record<ReturnTarget, 
   choose: "Để người từ chối chọn",
   end: `Kết thúc, ${ket.short.toLocaleLowerCase("vi")}`,
 });
-const DICH_NGAN: Record<Exclude<ReturnTarget, "end">, string> = {
-  submitter: "Người lập", previous: "Bước trước", step: "Bước trên", choose: "Người từ chối chọn",
+const DICH_NGAN: Record<Exclude<ReturnTarget, "end" | "step">, string> = {
+  submitter: "trả về người lập", previous: "trả về bước trước", choose: "người từ chối chọn nơi trả về",
 };
 
 const TOAN_TU: Record<string, string> = {
@@ -151,7 +167,7 @@ export function tenNhanh(
   const nhanh = node.branches[index];
   if (!nhanh) return "";
   if (nhanh.label) return nhanh.label;
-  if (node.kind === "parallel") return `Nhánh ${index + 1}`;
+  if (node.kind === "parallel") return `Bên ${index + 1}`;
   if (node.rule.kind === "ranges") {
     const t = truong.find((x) => x.name === (node.rule.kind === "ranges" ? node.rule.field : ""));
     const moc = node.rule.bounds.map((b) => (b === "" ? "(chưa nhập)" : laNgay(t) ? ngayChu(b) : soVi(b)));
@@ -180,11 +196,13 @@ export interface ChuThe {
   title: string;
   who: string;
   reject: string;
+  /** Tên của đúng một người đang duyệt bước này, để vẽ ảnh chữ cái. */
+  anh?: string;
 }
 
 export interface MoTa {
   buoc: (node: StepNode, so: number) => ChuThe;
-  re: (node: ConditionNode | ParallelNode) => { title: string; sub: string };
+  re: (node: ConditionNode | ParallelNode) => { title: string };
   nhanh: (node: ConditionNode | ParallelNode, index: number) => string;
   tenBuoc: (id: string | undefined) => string;
   ket: KetTuChoi;
@@ -223,10 +241,14 @@ export function taoMoTa(
   graph: FlowGraph, truong: readonly TruongLoai[], ten: TenGoi, giu: RoleHolders, ket: KetTuChoi = KET_MAC_DINH,
 ): MoTa {
   const so = soBuoc(graph);
+  const tenHien = (node: StepNode, thu: number | undefined): string => {
+    const dau = node.who[0];
+    const them = node.who.length > 1 ? ` và ${node.who.length - 1} nguồn khác` : "";
+    return tenRieng(node.title) || (dau ? nguonNgan(dau, truong, ten) + them : thu ? `Bước ${thu}` : "Bước mới");
+  };
   const tenBuoc = (id: string | undefined): string => {
     const node = graph.nodes.find((n) => n.id === id);
-    if (node?.kind !== "step") return "";
-    return node.title || `Bước ${so.get(node.id) ?? ""}`;
+    return node?.kind === "step" ? tenHien(node, so.get(node.id)) : "";
   };
   return {
     tenBuoc,
@@ -234,19 +256,24 @@ export function taoMoTa(
     buoc: (node, thu) => {
       const dau = node.who[0];
       const them = node.who.length > 1 ? ` và ${node.who.length - 1} nguồn khác` : "";
-      const title = node.title || (dau ? nguonNgan(dau, truong, ten) + them : thu ? `Bước ${thu}` : "Bước mới");
+      const title = tenHien(node, thu);
       const who = dau ? ketQua(dau, truong, ten, giu, title) + them : "Chưa chọn người duyệt";
-      const dich = node.returnTo === "end" ? ket.short
-        : node.returnTo === "step" ? `Bước ${tenBuoc(node.returnStep)}` : DICH_NGAN[node.returnTo];
-      const lai = node.returnTo === "end" ? "" : node.resubmit === "resume" ? ", gửi lại: tiếp từ bước này" : ", gửi lại: từ đầu";
+      const dich = node.returnTo === "end" ? haChuDau(ket.short)
+        : node.returnTo === "step" ? `trả về bước ${tenBuoc(node.returnStep)}` : DICH_NGAN[node.returnTo];
+      // Gửi lại thì duyệt từ đầu là cách thường dùng nên không nhắc; chỉ nói khi khác đi.
+      const lai = node.returnTo !== "end" && node.resubmit === "resume" ? ", gửi lại thì duyệt tiếp" : "";
+      const vai = dau?.kind === "role" && phamVi(dau.scope) === "all" ? giu[dau.role] : undefined;
+      const anh = node.who.length !== 1 ? undefined
+        : vai?.total === 1 ? vai.people[0]?.name
+          : dau?.kind === "user" && dau.userIds.length === 1 ? ten.nguoi(dau.userIds[0]!) : undefined;
       // Dòng phụ trùng tên bước (bước chưa đặt tên, người duyệt đích danh) thì bỏ.
-      return { title, who: who === title ? "" : who, reject: `Từ chối → ${dich}${lai}` };
+      const phu = who === title ? "" : who;
+      return { title, who: phu, reject: `Từ chối thì ${dich}${lai}`, ...(phu && anh ? { anh } : {}) };
     },
     re: (node) => ({
-      title: node.kind === "parallel" ? "Song song"
-        : node.rule.kind === "ranges" && node.rule.field ? `Xét ${haChuDau(tenTruong(truong, node.rule.field))}`
-          : "Theo điều kiện",
-      sub: `${node.branches.length} nhánh`,
+      title: node.kind === "parallel" ? "Nhiều bên cùng duyệt"
+        : node.rule.kind === "ranges" && node.rule.field ? `Chia theo ${haChuDau(tenTruong(truong, node.rule.field))}`
+          : "Chia theo điều kiện",
     }),
     nhanh: (node, index) => tenNhanh(node, index, truong, ten),
     cauLoi: (i) => {
@@ -278,10 +305,16 @@ export function taoMoTa(
           const thieu = Array.isArray(i.params?.units) ? (i.params.units as string[]).join(" và ") : "";
           return thieu ? `Chưa ai giữ vai ${vai} ở phòng ${thieu}.` : `Chưa ai giữ vai ${vai}, bước này sẽ bị bỏ qua.`;
         }
-        case "selfApprove": return `Người lập có thể tự duyệt ${buoc}.`;
+        case "selfApprove": return `Người lập có thể tự duyệt bước ${buoc === "Bước này" ? "này" : buoc}.`;
         case "twiceInRow": return "Hai bước liền nhau do cùng một người duyệt.";
         case "quorumHigh": return `Số người cần duyệt (${String(i.params?.quorum)}) gần bằng số người có (${String(i.params?.people)}).`;
-        case "emptyBranch": return "Có nhánh còn trống, chứng từ đi qua mà không ai duyệt.";
+        case "emptyBranch": {
+          // Gọi tên nhánh: hai nhánh cùng trống mà ghi chung một câu thì thành lặp và không biết là nhánh nào.
+          const re = graph.nodes.find((n) => n.id === i.node);
+          const thu = re?.kind === "condition" ? re.branches.findIndex((x) => x.key === i.branch) : -1;
+          return re?.kind === "condition" && thu >= 0 ? `Nhánh "${tenNhanh(re, thu, truong, ten)}" không có ai duyệt.`
+            : "Có nhánh không có ai duyệt.";
+        }
         case "sameBranches": return "Hai nhánh giống hệt nhau.";
         default: return "Luồng có chỗ chưa đúng.";
       }

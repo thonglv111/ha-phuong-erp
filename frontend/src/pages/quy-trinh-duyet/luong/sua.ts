@@ -118,13 +118,13 @@ export function themBuocTrong(graph: FlowGraph, issues: readonly FlowIssue[]): r
 /** Câu ghi giữa một nhánh điều kiện không có bước, để nó không đọc như chỗ hở. */
 export function nhanhTrong(
   graph: FlowGraph, fork: ConditionNode, nhanh: ConditionNode["branches"][number],
-): "Không cần duyệt" | "Không thêm bước duyệt" | null {
+): "Không cần duyệt" | "Không thêm ai duyệt" | null {
   if (nhanh.next !== fork.join || nhanh.end === "refuse") return null;
-  if (locate(graph).before.get(fork.id)?.length) return "Không thêm bước duyệt";
+  if (locate(graph).before.get(fork.id)?.length) return "Không thêm ai duyệt";
   const byId = indexNodes(graph);
   let node = byId.get(fork.join);
   for (let chan = 0; node && node.kind !== "end" && chan < 200; chan += 1) {
-    if (node.kind !== "join") return "Không thêm bước duyệt";
+    if (node.kind !== "join") return "Không thêm ai duyệt";
     node = byId.get(node.next);
   }
   return "Không cần duyệt";

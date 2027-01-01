@@ -70,7 +70,7 @@ export function LuongTrong({ token, tenLoai, goiY, truong, onVe }: {
               Split, () => mau("ranges"), !khoang?.field)}
             {the("Chép từ loại khác", loaiChep.length ? "Chọn một loại đã có luồng" : "Chưa có loại nào có luồng để chép",
               Copy, () => setChep(true), !loaiChep.length)}
-            {the("Vẽ từ đầu", "Sơ đồ trống, thêm bằng dấu cộng", PenLine, () => onVe(null))}
+            {the("Vẽ từ đầu", "Sơ đồ trống, bấm Thêm bước để dựng", PenLine, () => onVe(null))}
           </div>
         </>
       )}

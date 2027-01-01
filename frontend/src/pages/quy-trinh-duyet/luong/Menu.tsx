@@ -1,4 +1,4 @@
-// Menu nổi cạnh nút vừa bấm (dấu cộng, dòng "Từ chối →", nút ba chấm, chấm trạng thái lỗi).
+// Menu nổi cạnh nút vừa bấm (Thêm bước, dòng "Từ chối thì", nút ba chấm, chấm trạng thái lỗi).
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
