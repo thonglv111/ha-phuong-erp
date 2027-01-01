@@ -145,8 +145,9 @@ nút \oo{Kết thúc} của quản đốc ở mép phải. Lúc này không hi�
 đến. Tài khoản không có quyền \oo{Ghi sản lượng} thì không có ô gõ số, công đoạn đang làm vẫn hiện các dòng đó.
 Công đoạn chưa bắt đầu hoặc đã xong thì hiện các dòng \oo{Tổ} làm công đoạn theo quy trình, \oo{Đã nhận} (đúng đơn vị
 đầu vào của công đoạn), \oo{Bắt đầu} và \oo{Kết thúc} (khi đã có), kèm nút \oo{Bắt đầu} của quản đốc (\oo{Tiếp tục} khi
-công đoạn đang tạm dừng). Nút \oo{Bắt đầu} bị chặn thì mờ đi, lý do đứng ngay cạnh: vật tư chưa sẵn sàng hoặc chưa
-nhận khuôn. Công đoạn trước chưa ghi sản lượng thì vẫn bắt đầu công đoạn sau được. Công đoạn đầu chuỗi không có ai giao
+công đoạn đang tạm dừng). Nút \oo{Bắt đầu} bị chặn thì mờ đi, lý do đứng ngay cạnh: vật tư chưa sẵn sàng, chưa
+nhận khuôn, hoặc đơn hàng đã hủy. Lệnh của đơn đã hủy có thẻ \q{Đơn đã hủy} ở danh sách và ở đầu trang; công đoạn đang làm dở
+vẫn ghi sản lượng và kết thúc được. Công đoạn trước chưa ghi sản lượng thì vẫn bắt đầu công đoạn sau được. Công đoạn đầu chuỗi không có ai giao
 hàng sang nên dòng đầu ghi \oo{Kế hoạch nhận}: đó là số theo lệnh, chưa phải số đã nhận thật.
 
 Mục nào trống thì không hiện: dặn dò của công đoạn (ghi chú kỹ thuật, ghi chú kế hoạch có người ghi và lúc ghi); khuôn;
@@ -311,6 +312,7 @@ số món đã đủ, ví dụ \q{4/5 món đủ}.
 xử lý thì cùng nút này mở lại đề nghị để sửa; đã xử lý thì mở phiếu bổ sung.
 
 \so{2} \oo{Trả vật tư thừa} mở phiếu \oo{Yêu cầu nhập kho} để trả vật tư thừa về kho; kho lập phiếu nhập.
+Không trả được quá số kho đã xuất cho lệnh, tính cả các lần trả trước.
 
 Phiếu có đường dẫn \q{Sản xuất tại xưởng > mã lệnh > công đoạn} và dòng \oo{Tổ} lấy theo tổ khai ở công đoạn (công đoạn
 không khai tổ thì không hiện dòng này). Cột \oo{Tồn} cho quản đốc xem số lượng tồn của món đang xin, không có tiền, dù
