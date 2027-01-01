@@ -1602,13 +1602,14 @@ thứ đó.
 
 \so{1} Hai tab: \oo{Luồng duyệt} và \oo{Ủy quyền}.
 
-\so{2} Lọc theo loại có cần duyệt hay không.
+\so{2} Lọc loại cần duyệt, không cần duyệt, hoặc đang có lưu ý.
 
-\so{3} Mỗi dòng là một loại đơn. Dòng \oo{Tạm ứng, lương đợt 1} là một luồng dùng cho cả hai loại phiếu. Cột \oo{Ai duyệt} tóm tắt người duyệt, cột \oo{Kiểm tra} báo luồng còn lỗi hay
-còn chỗ cần lưu ý. Bấm vào dòng để mở luồng.
+\so{3} Mỗi dòng là một loại đơn. Dòng \oo{Tạm ứng, lương đợt 1} là một luồng dùng cho cả hai loại phiếu. Cột \oo{Ai duyệt} ghi người duyệt từng bước, hoặc chia theo gì và mấy mức. Loại
+không cần duyệt thì ghi rõ. Cột \oo{Kiểm tra} báo luồng còn lỗi hay còn chỗ cần lưu ý, cột \oo{Sửa lần cuối} là ngày
+lưu gần nhất. Bấm vào dòng để mở luồng.
 
 \Needspace*{8\baselineskip}
-Ảnh là công ty đã đặt luồng riêng. Bản cài mới thì:
+Ảnh là bản cài mới:
 
 \begin{itemize}
 \item \oo{Phiếu giao hàng} không cần duyệt.
@@ -1626,8 +1627,10 @@ vẫn là trưởng đơn vị, kèm thêm các vai đó. Mở từng luồng đ
 
 \rong[0.9\linewidth]{qt-02-so-do.png}
 
-Luồng đọc từ trên xuống: người lập gửi duyệt, qua từng bước, cuối là \oo{Đã duyệt} hoặc \oo{Bị từ chối}. Bấm vào
-ô một bước để cài đặt, bấm dấu cộng để thêm. Trên cùng có công tắc. Loại đơn chưa có bước nào thì công tắc tắt và ghi
+Luồng đọc từ trên xuống: \oo{Người lập gửi duyệt}, qua từng bước đánh số, cuối là \oo{Duyệt xong}. Mỗi thẻ bước ghi ai
+duyệt và từ chối thì sao. Bấm vào thẻ để cài đặt ở ngăn bên phải, bấm \oo{Thêm bước} để thêm vào đúng chỗ đó. Rê chuột
+vào dòng \oo{Từ chối thì} để thấy đơn quay về đâu, bấm vào đó để đổi ngay. Chèn trước bước đầu thì rê chuột vào khoảng
+trống phía trên nó, dấu cộng hiện ra. Trên cùng có công tắc. Loại đơn chưa có bước nào thì công tắc tắt và ghi
 \oo{Không cần duyệt}, bật lên là phần mềm thêm luôn bước 1 để chọn người. Trang đó cũng bày sẵn vài mẫu,
 bấm một mẫu là có luồng. Đang có bước mà tắt công tắc rồi bấm
 \oo{Lưu luồng} thì đơn loại đó gửi đi là được duyệt ngay, không ai phải bấm. Bỏ hết bước rồi lưu thì phần mềm hỏi lại,
@@ -1648,7 +1651,7 @@ bấm \oo{Lưu không có bước} mới lưu.
 không có ô chọn người thì không hiện mục này.
 \end{itemize}
 
-Bấm \oo{Thêm nguồn} để gộp nhiều người cùng duyệt một bước.
+Bấm \oo{Thêm người duyệt} để gộp nhiều người cùng duyệt một bước.
 
 \so{2} \oo{Duyệt đơn của}: \oo{Mọi phòng}, \oo{Phòng họ quản lý} (phòng của đơn hoặc phòng cấp trên) hoặc
 \oo{Đúng phòng mình}.
@@ -1664,34 +1667,31 @@ Muốn tổ trưởng chỉ duyệt đơn của tổ mình, chọn một trong h
 \item \oo{Người giữ vai trò} với vai tổ trưởng, rồi chọn \oo{Đúng phòng mình}.
 \end{itemize}
 
-Công tắc \oo{Cho duyệt chứng từ của chính mình} bật lên thì người duyệt được tự duyệt đơn họ làm.
-
-Khi không tìm ra người duyệt, nên chọn \oo{Không cho gửi duyệt}: người lập được báo ngay, đơn không bị lọt qua.
-Bước mới thêm đang để \oo{Bỏ qua bước}, nhớ chọn lại.
-
-Bước đang không tìm ra người duyệt thì thẻ bước trên sơ đồ, ngăn cài đặt bước và tab \oo{Trạng thái} có dòng
-nhắc: đơn vị nào chưa có trưởng đơn vị (khai ở màn Phòng ban), hoặc vai nào chưa có người (gán ở màn Phòng ban, tab
-Nhân sự). Bước đặt \oo{Bỏ qua bước} thì dòng nhắc ghi thêm \q{Bước này sẽ được bỏ qua}. Dòng nhắc chỉ để biết,
-không chặn lưu luồng hay bật công tắc.
+Bước đang không tìm ra người duyệt thì thẻ bước có dấu tam giác vàng. Bấm vào thẻ, khung vàng đầu ngăn nói thiếu gì:
+đơn vị nào chưa có trưởng đơn vị (khai ở màn Phòng ban), hoặc vai nào chưa có người (gán ở màn Phòng ban, tab Nhân
+sự). Nhiều phòng cùng thiếu thì khung ghi số phòng, bấm \oo{Xem} để đọc tên. Tab \oo{Trạng thái} cũng nhắc. Nhắc chỉ
+để biết, không chặn lưu luồng hay bật công tắc.
 
 \Needspace*{24\baselineskip}
 \subsection{Từ chối, hạn duyệt, ý kiến}\label{qt-tu-choi}
 
 \canh{0.4}{qt-04-tu-choi.png}{%
-Ở tab \oo{Từ chối và hạn}:
+\so{1} \oo{Từ chối thì}: trả về người lập, bước ngay trước, một bước ở trên, để người từ chối chọn, hoặc kết thúc đơn.
 
-\oo{Từ chối thì chuyển về}: người lập, bước ngay trước, một bước ở trên, để người từ chối chọn, hoặc kết thúc
-đơn.
+\so{2} Nhóm \oo{Nhắc và hạn duyệt}, bấm để mở. \oo{Nhắc sau} và \oo{Hạn duyệt} tính bằng giờ, để trống nếu không
+cần. \oo{Quá hạn thì}: không làm gì, chuyển lên cấp trên, tự duyệt hoặc tự từ chối.
 
-\oo{Người lập gửi lại thì}: duyệt lại từ đầu, hoặc duyệt tiếp từ chỗ dừng. Nút
-\oo{Áp cách này cho mọi bước} đỡ phải chọn lại.
+\so{3} Nhóm \oo{Tùy chọn khác}:
 
-\oo{Nhắc sau (giờ)} và \oo{Hạn duyệt (giờ)}: để trống nếu không cần. \oo{Quá hạn thì}: không làm gì, chuyển lên
-cấp trên, tự duyệt hoặc tự từ chối.
-
-\oo{Cho thêm người duyệt}, \oo{Cho chuyển người khác duyệt}: người đang duyệt được nhờ thêm người hoặc giao lại.
-
-\oo{Bắt ghi ý kiến khi duyệt}: không gõ ý kiến thì không duyệt được.}
+\begin{itemize}
+\item \oo{Gửi lại thì}: duyệt lại từ đầu, hoặc duyệt tiếp từ chỗ dừng. Nút \oo{Áp cách từ chối này cho mọi bước} đỡ
+phải chọn lại.
+\item \oo{Không có người duyệt}: nên chọn \oo{Không cho gửi}, người lập được báo ngay, đơn không bị lọt qua. Bước mới
+thêm đang để \oo{Bỏ qua bước}, nhớ chọn lại.
+\item \oo{Tên bước}: để trống thì lấy theo người duyệt.
+\item \oo{Người duyệt được}: duyệt chứng từ của chính mình, thêm người duyệt, chuyển cho người khác duyệt.
+\item \oo{Bắt ghi ý kiến khi duyệt}: không gõ ý kiến thì không duyệt được.
+\end{itemize}}
 
 \Needspace*{22\baselineskip}
 \subsection{Chia nhánh theo số tiền hay điều kiện}\label{qt-dieu-kien}
@@ -1699,36 +1699,38 @@ cấp trên, tự duyệt hoặc tự từ chối.
 Ví dụ: tạm ứng và lương đợt 1 đều do trưởng đơn vị duyệt, từ 1.000.000 đ trở lên thì Nhân sự duyệt thêm.
 
 \begin{enumerate}
-\item Mở luồng \oo{Tạm ứng, lương đợt 1}, bước đầu chọn \oo{Trưởng đơn vị của người đứng tên}, đặt tên
-\q{Trưởng đơn vị duyệt}.
-\item Bấm dấu cộng dưới bước đó, chọn \oo{Điều kiện}.
+\item Mở luồng \oo{Tạm ứng, lương đợt 1}. Bước 1 đang là trưởng đơn vị, giữ nguyên.
+\item Bấm \oo{Thêm bước} dưới bước đó, chọn \oo{Chia theo điều kiện}.
 \end{enumerate}
 
 \rong[0.42\linewidth]{qt-05-them.png}
 
 \begin{enumerate}[resume]
-\item Ở bảng bên phải, mở tab \oo{Khác}, bấm \oo{Chuyển sang chia theo mốc}.
-\item Ô \oo{Chia theo trường} chọn \oo{Số tiền}, ô mốc gõ 1.000.000. Cần nhiều mốc thì bấm \oo{Thêm mốc}.
-\item Bấm dấu cộng dưới nhánh từ 1.000.000 trở lên, chọn \oo{Bước duyệt}, rồi chọn vai của Nhân sự.
-\item Ở mục không tìm ra người duyệt, chọn \oo{Không cho gửi duyệt}.
+\item Ngăn bên phải mở ra, ô \oo{Chia theo} đang là \oo{Số tiền}. Ô \oo{Dưới} gõ 1.000.000. Cần nhiều mức thì bấm
+\oo{Thêm mức tiền}.
+\item Bấm \oo{Thêm bước} dưới nhánh từ 1.000.000 trở lên, chọn \oo{Bước duyệt}, rồi chọn vai của Nhân sự.
+\item Mở \oo{Tùy chọn khác}, ở \oo{Không có người duyệt} chọn \oo{Không cho gửi}.
 \item Bấm \oo{Lưu luồng}.
 \end{enumerate}
 
 \rong[0.9\linewidth]{qt-06-vi-du-moc.png}
 
-Nhánh \q{Dưới 1.000.000} ghi \oo{Không thêm bước duyệt}: đơn nhỏ qua trưởng đơn vị là xong.
+Nhánh \q{Dưới 1.000.000} ghi \oo{Không thêm ai duyệt}: đơn nhỏ qua trưởng đơn vị là xong.
 
-Muốn đặt điều kiện không theo mốc thì để nguyên, bấm \oo{Thêm điều kiện} trong từng nhánh: chọn trường, phép so
+Muốn chia theo thứ khác mức tiền thì ở ô \oo{Chia theo} chọn \oo{Tự viết điều kiện}, rồi bấm \oo{Thêm điều kiện} trong
+từng nhánh: chọn trường, phép so
 (là, khác, là một trong, lớn hơn, trong khoảng, thuộc phòng\ldots) và giá trị. Đơn phải đúng mọi điều kiện của
 nhánh. Phần mềm xét các nhánh từ trái sang, nhánh cuối \oo{Còn lại} nhận hết phần không khớp. Ô
-\oo{Đi hết nhánh thì} chọn đi tiếp, duyệt xong luôn, hoặc không cho gửi duyệt. Trường chọn được tuỳ loại đơn, ví
+\oo{Đi hết nhánh thì} chọn đi tiếp, duyệt xong luôn, hoặc không cho gửi duyệt; chia theo mức tiền thì ô này nằm trong
+\oo{Tùy chọn khác}. Trường chọn được tuỳ loại đơn, ví
 dụ tổng tiền, chiết khấu, khách hàng ở báo giá, nhà cung cấp ở đơn mua, và phòng của đơn ở mọi loại.
 
 \Needspace*{22\baselineskip}
 \subsection{Thử trước khi dùng, lưu và xem lại}\label{qt-thu}
 
-Bấm \oo{Thử với chứng từ}, chọn một đơn có thật hoặc \oo{Tự nhập giá trị}. Đường đơn sẽ đi được tô đậm, bên
-phải ghi vì sao đi đường đó và từng bước do ai duyệt. Thử không gửi gì đi.
+Bấm \oo{Thử}, gõ số tiền. Bước và nhánh đơn sẽ đi qua được viền xanh, bên phải ghi từng bước do ai duyệt và vì sao
+đi đường đó. Muốn thử bằng đơn có thật thì bấm dòng \oo{Lấy một \ldots{} có sẵn để thử}. Bấm \oo{Giả sử có bước từ chối}
+để xem bị từ chối thì đơn về đâu. Thử không gửi gì đi.
 
 \rong[0.9\linewidth]{qt-07-thu.png}
 
@@ -1770,8 +1772,8 @@ khi bấm, việc này không hoàn tác bằng một nút được.
 \item \textit{Người duyệt đã bị khóa tài khoản}: phần mềm tự chuyển sang người được ủy quyền hoặc trưởng đơn vị
 cấp trên. Người đó còn đứng tên trong luồng thì đầu tab \oo{Ủy quyền} có dòng nhắc, bấm \oo{Thay người này} rồi
 chọn người thay.
-\item \textit{Không còn ai để duyệt}, \textit{người lập chưa thuộc đơn vị nào}: mở luồng, đọc dòng nhắc trên thẻ
-bước (mục \ref{qt-buoc}), gán lại phòng, trưởng đơn vị hoặc vai cho đúng. Cần chuyển ngay đơn đang chờ thì dùng
+\item \textit{Không còn ai để duyệt}, \textit{người lập chưa thuộc đơn vị nào}: mở luồng, bấm thẻ bước có dấu
+tam giác vàng để đọc câu nhắc (mục \ref{qt-buoc}), gán lại phòng, trưởng đơn vị hoặc vai cho đúng. Cần chuyển ngay đơn đang chờ thì dùng
 \oo{Thay hẳn một người} hoặc \oo{Đặt ủy quyền hộ} ở tab \oo{Ủy quyền}.
 \item \textit{Người duyệt chậm}: nhắc họ, hoặc đặt ủy quyền cho người khác.
 \end{itemize}
@@ -1787,12 +1789,12 @@ Hai luồng này do chủ công ty tự đặt, cách làm như trên. Luồng l
 
 \rong[0.86\linewidth]{qt-14-bao-gia.png}
 
-Ảnh là luồng \oo{Báo giá} đã giao cho vai Giám đốc: một bước duyệt, bắt ghi ý kiến, từ chối thì khóa báo giá.
+Ảnh là luồng \oo{Báo giá} lúc mới cài: trưởng đơn vị duyệt, bắt ghi ý kiến, từ chối thì khóa báo giá.
 Luồng không rẽ nhánh nên báo giá nào cũng phải duyệt.
 
-Đổi theo ý mình thì mở luồng và sửa. Ví dụ báo giá đặc thù phải thêm Giám đốc: thêm \oo{Điều kiện}, nhánh
-\oo{Báo giá đặc thù} là Có, trong nhánh thêm bước duyệt. Muốn rẽ riêng báo giá thiếu tiền giấy thì chọn
-điều kiện \oo{Giá vốn thiếu tiền giấy}. Đơn mua lớn thì chia mốc theo \oo{Tổng tiền}. Người duyệt chỉ đổi ở màn này, ma trận quyền
+Đổi theo ý mình thì mở luồng và sửa. Ví dụ báo giá đặc thù phải thêm Giám đốc: thêm \oo{Chia theo điều kiện}, chọn \oo{Tự viết
+điều kiện}, nhánh \oo{Báo giá đặc thù} là Có, trong nhánh thêm bước duyệt. Muốn rẽ riêng báo giá thiếu tiền giấy thì chọn
+điều kiện \oo{Giá vốn thiếu tiền giấy}. Đơn mua lớn thì chia mức theo \oo{Tổng tiền}. Người duyệt chỉ đổi ở màn này, ma trận quyền
 không đổi được.
 
 \paragraph{Hủy đơn mua.} Người lập có \oo{Thao tác} ở Mua hàng tự bấm \oo{Hủy phiếu} được đơn của mình khi còn nháp,

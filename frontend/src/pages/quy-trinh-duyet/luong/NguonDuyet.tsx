@@ -1,14 +1,13 @@
 // Chọn "Người duyệt": một ô chọn các kiểu hay dùng, kiểu nào cần thêm gì thì hiện ngay dưới; kiểu hiếm
-// nằm trong "Khác". Theo `approver-field.tsx` của qt-mold, thêm "chỉ người quản lý phòng của đơn" và
-// "người đứng tên được tự duyệt".
+// nằm trong "Khác". Theo `approver-field.tsx` của qt-mold, thêm "chỉ người quản lý phòng của đơn".
 import { useState } from "react";
 import { X } from "lucide-react";
 
 import { duyetApi, type NguoiChon } from "../../../api/duyet";
 import { Select } from "../../../components/Select";
 import type { ApproverSource } from "../../../lib/so-do-duyet/index.ts";
-import { CongTac, useTai } from "../chung";
-import { HaiLua, TruongBang, type NguCanh } from "./BangCauHinh";
+import { useTai } from "../chung";
+import { TruongBang, type NguCanh } from "./BangCauHinh";
 import { phamVi } from "./chu";
 import { OSo } from "./OSo";
 
@@ -81,7 +80,13 @@ function nguonMoi(kieu: Kieu, cu: ApproverSource): ApproverSource {
   }
 }
 
-export function NguonDuyet({ nguon, nc, onDoi }: { nguon: ApproverSource; nc: NguCanh; onDoi: (s: ApproverSource) => void }) {
+export function NguonDuyet({ nguon, nc, onDoi, nhan = "Người duyệt", onBo }: {
+  nguon: ApproverSource;
+  nc: NguCanh;
+  onDoi: (s: ApproverSource) => void;
+  nhan?: string;
+  onBo?: () => void;
+}) {
   const kieu = kieuCua(nguon);
   const pv = nguon.kind === "role" ? phamVi(nguon.scope) : null;
   const nguoiTrenPhieu = nc.truong.filter((t) => t.ref === "user");
@@ -92,12 +97,15 @@ export function NguonDuyet({ nguon, nc, onDoi }: { nguon: ApproverSource; nc: Ng
     .map(([id, v]) => ({ value: id, label: v.unit ? `${v.name} (${v.unit})` : v.name, group: v.unit ?? "Không thuộc phòng nào" }));
   const chon = (Object.keys(TEN_KIEU) as Kieu[]).filter((k) => k !== "field" || nguoiTrenPhieu.length > 0);
   return (
-    <div className="qtl__nguon">
-      <Select portal disabled={nc.chiXem} ariaLabel="Người duyệt" value={kieu}
-        options={chon.map((k) => ({ value: k, label: TEN_KIEU[k] }))}
-        onChange={(k) => { if (k !== kieu) onDoi(nguonMoi(k, nguon)); }} />
-      {kieu === "other" && (
-        <TruongBang nhan="Nguồn">
+    <>
+      <TruongBang nhan={nhan}>
+        <div className="qtl__dk-hang">
+          <Select portal disabled={nc.chiXem} ariaLabel="Người duyệt" value={kieu}
+            options={chon.map((k) => ({ value: k, label: TEN_KIEU[k] }))}
+            onChange={(k) => { if (k !== kieu) onDoi(nguonMoi(k, nguon)); }} />
+          {onBo && <button type="button" className="qtl__nut-icon" aria-label="Bỏ người duyệt này" onClick={onBo}><X size={16} /></button>}
+        </div>
+        {kieu === "other" && (
           <Select portal disabled={nc.chiXem} ariaLabel="Nguồn" value={nguon.kind}
             options={[
               ...(nguon.kind === "head" ? [{ value: "head" as const, label: `Trưởng đơn vị bậc ${nguon.level}` }] : []),
@@ -110,73 +118,68 @@ export function NguonDuyet({ nguon, nc, onDoi }: { nguon: ApproverSource; nc: Ng
               onDoi(k === "unitHead" ? { kind: "unitHead", unitId: "" }
                 : k === "role" ? { kind: "role", role: "", alsoRole: "" } : { kind: "headChain" });
             }} />
-        </TruongBang>
-      )}
+        )}
+        {nguon.kind === "unitHead" && (
+          <Select portal searchable disabled={nc.chiXem} ariaLabel="Đơn vị" placeholder="Chọn đơn vị" value={nguon.unitId}
+            options={nc.phong.map((p) => ({ value: p.id, label: p.name, sub: p.headName ?? "Chưa khai trưởng" }))}
+            onChange={(v) => onDoi({ ...nguon, unitId: v })} />
+        )}
+        {nguon.kind === "role" && (
+          <Select portal searchable disabled={nc.chiXem} ariaLabel="Vai trò" placeholder="Chọn vai trò" value={nguon.role}
+            options={vai} onChange={(role) => onDoi({ ...nguon, role })} />
+        )}
+        {nguon.kind === "user" && <ChonNhieuNguoi nc={nc} ids={nguon.userIds} onDoi={(userIds) => onDoi({ ...nguon, userIds })} />}
+        {nguon.kind === "field" && (
+          <Select portal disabled={nc.chiXem} ariaLabel="Ô trên chứng từ" placeholder="Chọn ô trên chứng từ" value={nguon.field}
+            options={nguoiTrenPhieu.map((t) => ({ value: t.name, label: t.title }))}
+            onChange={(field) => onDoi({ ...nguon, field })} />
+        )}
+      </TruongBang>
       {nguon.kind === "headChain" && (
         <>
-          <div className="qtl__truong">
-            <span>Số bậc đi lên</span>
+          <TruongBang nhan="Số bậc đi lên">
             <OSo nhan="Số bậc đi lên" khoa={nc.chiXem} value={nguon.levels ?? null}
               onChange={(v) => {
                 const { levels: _bo, ...con } = nguon;
                 onDoi(v === null ? con : { ...con, levels: v });
               }} />
-          </div>
-          <div className="qtl__truong">
-            <span>Dừng ở đơn vị</span>
+          </TruongBang>
+          <TruongBang nhan="Dừng ở đơn vị">
             <Select portal searchable disabled={nc.chiXem} ariaLabel="Dừng ở đơn vị" value={nguon.stopAt ?? ""}
               options={[{ value: "", label: "Đi tới cấp cao nhất" }, ...nc.phong.map((p) => ({ value: p.id, label: p.name }))]}
               onChange={(v) => {
                 const { stopAt: _bo, ...con } = nguon;
                 onDoi(v ? { ...con, stopAt: v } : con);
               }} />
-          </div>
+          </TruongBang>
         </>
       )}
-      {nguon.kind === "unitHead" && (
-        <Select portal searchable disabled={nc.chiXem} ariaLabel="Đơn vị" placeholder="Chọn đơn vị" value={nguon.unitId}
-          options={nc.phong.map((p) => ({ value: p.id, label: p.name, sub: p.headName ?? "Chưa khai trưởng" }))}
-          onChange={(v) => onDoi({ ...nguon, unitId: v })} />
-      )}
       {nguon.kind === "role" && (
-        <>
-          <Select portal searchable disabled={nc.chiXem} ariaLabel="Vai trò" placeholder="Chọn vai trò" value={nguon.role}
-            options={vai} onChange={(role) => onDoi({ ...nguon, role })} />
-          <TruongBang nhan="Duyệt đơn của">
-            <HaiLua<string> doc nhan="Duyệt đơn của" khoa={nc.chiXem} value={pv ?? ""} ds={PHAM_VI}
-              onDoi={(v) => {
-                const { scope: _bo, ...con } = nguon;
-                onDoi(v === "unit" || v === "ownUnit" ? { ...con, scope: v } : con);
-              }} />
+        <TruongBang nhan="Duyệt đơn của">
+          <Select<string> portal disabled={nc.chiXem} ariaLabel="Duyệt đơn của" placeholder="Chưa chọn" value={pv ?? ""}
+            options={PHAM_VI.map((x) => ({ value: x.value, label: x.label }))}
+            onChange={(v) => {
+              const { scope: _bo, ...con } = nguon;
+              onDoi(v === "unit" || v === "ownUnit" ? { ...con, scope: v } : con);
+            }} />
+          {pv !== "all" && (
             <span className="qtl__phu">
               {PHAM_VI.find((x) => x.value === pv)?.giai
                 ?? "Phạm vi đang lưu màn này chưa nhận ra, được giữ nguyên tới khi bạn chọn một trong ba."}
             </span>
-          </TruongBang>
-        </>
-      )}
-      {nguon.kind === "user" && <ChonNhieuNguoi nc={nc} ids={nguon.userIds} onDoi={(userIds) => onDoi({ ...nguon, userIds })} />}
-      {nguon.kind === "field" && (
-        <Select portal disabled={nc.chiXem} ariaLabel="Ô trên chứng từ" placeholder="Chọn ô trên chứng từ" value={nguon.field}
-          options={nguoiTrenPhieu.map((t) => ({ value: t.name, label: t.title }))}
-          onChange={(field) => onDoi({ ...nguon, field })} />
+          )}
+        </TruongBang>
       )}
       {kieu === "other" && (
-        <TruongBang nhan="Chỉ người đồng thời giữ vai trò">
-          <Select portal searchable disabled={nc.chiXem} ariaLabel="Chỉ người đồng thời giữ vai trò" value={nguon.alsoRole ?? ""}
-            options={[{ value: "", label: "Bất kỳ vai trò nào" }, ...vai]}
+        <TruongBang nhan="Phải giữ thêm vai">
+          <Select portal searchable disabled={nc.chiXem} ariaLabel="Phải giữ thêm vai" value={nguon.alsoRole ?? ""}
+            options={[{ value: "", label: "Không bắt buộc" }, ...vai]}
             onChange={(v) => {
               const { alsoRole: _bo, ...con } = nguon;
               onDoi((v ? { ...con, alsoRole: v } : con) as ApproverSource);
             }} />
-          <span className="qtl__phu">Không bắt buộc.</span>
         </TruongBang>
       )}
-      <CongTac khoa={nc.chiXem} nhan="Cho duyệt chứng từ của chính mình" bat={Boolean(nguon.allowSelf)}
-        onDoi={(v) => {
-          const { allowSelf: _bo, ...con } = nguon;
-          onDoi((v ? { ...con, allowSelf: true } : con) as ApproverSource);
-        }} />
-    </div>
+    </>
   );
 }

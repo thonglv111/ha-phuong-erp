@@ -12,32 +12,35 @@ afterEach(cleanup);
 const ten: TenGoi = { nguoi: (i) => i, vai: (i) => (i === "3" ? "Trưởng ca" : i), phong: (i) => i, danhMuc: (_f, i) => i };
 const nc = { truong: [], giu: {}, phong: [], ten, chiXem: false } as unknown as NguCanh;
 const vai = (scope?: string) => ({ kind: "role", role: "3", ...(scope ? { scope } : {}) }) as unknown as ApproverSource;
-const dangChon = () => screen.getByRole("group", { name: "Duyệt đơn của" })
-  .querySelectorAll('[aria-pressed="true"]');
+const oPhamVi = () => screen.getByRole("button", { name: "Duyệt đơn của" });
+const chon = (nhan: string) => {
+  fireEvent.click(oPhamVi());
+  fireEvent.mouseDown(screen.getByRole("option", { name: new RegExp(nhan) }));
+};
 
 describe("phạm vi duyệt của người giữ vai trò", () => {
   it.each([
     [undefined, "Mọi phòng"],
     ["unit", "Phòng họ quản lý"],
     ["ownUnit", "Đúng phòng mình"],
-  ])("mở luồng có scope %s thì chọn đúng nút %s", (scope, nhan) => {
+  ])("mở luồng có scope %s thì chọn đúng %s", (scope, nhan) => {
     render(<NguonDuyet nguon={vai(scope)} nc={nc} onDoi={vi.fn()} />);
-    expect([...dangChon()].map((b) => b.textContent)).toEqual([nhan]);
+    expect(oPhamVi().textContent).toContain(nhan);
   });
 
-  it("bấm Đúng phòng mình thì ghi ownUnit, bấm Mọi phòng thì bỏ scope", () => {
+  it("chọn Đúng phòng mình thì ghi ownUnit, chọn Mọi phòng thì bỏ scope", () => {
     const onDoi = vi.fn();
     const { rerender } = render(<NguonDuyet nguon={vai()} nc={nc} onDoi={onDoi} />);
-    fireEvent.click(screen.getByRole("button", { name: "Đúng phòng mình" }));
+    chon("Đúng phòng mình");
     expect(onDoi).toHaveBeenLastCalledWith({ kind: "role", role: "3", scope: "ownUnit" });
     rerender(<NguonDuyet nguon={vai("ownUnit")} nc={nc} onDoi={onDoi} />);
-    fireEvent.click(screen.getByRole("button", { name: "Mọi phòng" }));
+    chon("Mọi phòng");
     expect(onDoi).toHaveBeenLastCalledWith({ kind: "role", role: "3" });
   });
 
-  it("giá trị lạ thì không nút nào được chọn và nói rõ", () => {
+  it("giá trị lạ thì để trống ô và nói rõ", () => {
     render(<NguonDuyet nguon={vai("cuaToi")} nc={nc} onDoi={vi.fn()} />);
-    expect(dangChon().length).toBe(0);
+    expect(oPhamVi().textContent).toContain("Chưa chọn");
     expect(screen.getByText(/chưa nhận ra/)).toBeTruthy();
   });
 
@@ -48,7 +51,7 @@ describe("phạm vi duyệt của người giữ vai trò", () => {
       dueAfterHours: null, onOverdue: "escalate",
     } as unknown as StepNode;
     const graph = { schema: 2, nodes: [{ id: "start", kind: "start", next: "a" }, buoc, { id: "end", kind: "end" }] } as unknown as FlowGraph;
-    expect(taoMoTa(graph, [], ten, {}).buoc(buoc, 1).who).toBe("Trưởng ca duyệt đơn đúng phòng mình");
+    expect(taoMoTa(graph, [], ten, {}).buoc(buoc, 1).who).toBe("Chỉ người ở đúng phòng của đơn");
     const sau = normalizeGraph(graph, { typeKey: "don_mua_hang", fields: {} });
     expect((sau.nodes.find((n) => n.id === "a") as StepNode).who[0]).toMatchObject({ scope: "ownUnit" });
   });

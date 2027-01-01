@@ -9,8 +9,8 @@ import { Chip, useTai } from "../chung";
 import { CAO, RONG, thanhNet, xepTrangThai } from "./xepTrangThai";
 import { sacTrangThai } from "./chu";
 
-export function TrangThai({ token, loai, thieu = [], onLuong }: {
-  token: string; loai: string; thieu?: readonly ThieuNguoiDuyet[]; onLuong: () => void;
+export function TrangThai({ token, loai, thieu = [], tenBuoc, onLuong }: {
+  token: string; loai: string; thieu?: readonly ThieuNguoiDuyet[]; tenBuoc: (id: string) => string; onLuong: () => void;
 }) {
   const tai = useTai<TrangThaiLoai>(`trang-thai:${loai}`, () => duyetApi.states(token, loai));
   const [sang, setSang] = useState<string | null>(null);
@@ -76,7 +76,7 @@ export function TrangThai({ token, loai, thieu = [], onLuong }: {
       <section className="qtl__tt-cot" aria-label="Theo trạng thái">
         <h2>Theo trạng thái</h2>
         {thieu.map((n) => (
-          <p key={n.node} className={`qtl__nhac${n.skip ? " is-bo-qua" : ""}`}>{`Bước ${n.title}: ${n.message}`}</p>
+          <p key={n.node} className={`qtl__nhac${n.skip ? " is-bo-qua" : ""}`}>{`Bước ${tenBuoc(n.node) || n.title}: ${n.message}`}</p>
         ))}
         {d.states.map((s) => {
           const tiep = d.moves.filter((m) => m.from === s.key);

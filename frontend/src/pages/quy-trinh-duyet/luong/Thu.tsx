@@ -1,8 +1,8 @@
-// "Thử với chứng từ": chọn chứng từ mẫu hoặc tự nhập giá trị cho các trường mà chỗ rẽ nhánh đọc, thấy ngay
+// "Thử": chọn chứng từ mẫu hoặc tự nhập giá trị cho các trường mà chỗ rẽ nhánh đọc, thấy ngay
 // đường đi trên sơ đồ, vì sao vào nhánh đó, ai duyệt từng bước và từ chối thì về đâu. Chuyển từ
 // `flow/try-panel.tsx` của qt-mold; phần "vì sao" là thêm để người cấu hình kiểm điều kiện.
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { CheckCircle2, X } from "lucide-react";
 
 import { duyetApi, type SampleDoc, type Trial, type TruongLoai } from "../../../api/duyet";
 import { ChonNgay } from "../../../components/ChonNgay";
@@ -10,10 +10,11 @@ import { Select } from "../../../components/Select";
 import {
   conditionsHold, indexNodes, type ConditionNode, type FlowCondition, type FlowGraph, type WithinUnit,
 } from "../../../lib/so-do-duyet/index.ts";
+import { haChuDau } from "../../../components/duyet/duongDi";
 import { useTai } from "../chung";
 import type { NguCanh } from "./BangCauHinh";
-import { cauDieuKien, giaTriChu, KET_MAC_DINH, laDanhMuc, laNgay, laSo, tenNhanh, tenTruong } from "./chu";
-import { ChonDanhMuc, OTien } from "./DieuKien";
+import { cauDieuKien, giaTriChu, KET_MAC_DINH, laDanhMuc, laNgay, laSo, tenNhanh, tenRieng, tenTruong } from "./chu";
+import { ChonDanhMuc } from "./DieuKien";
 import { ChonNhieuNguoi } from "./NguonDuyet";
 import { OSo } from "./OSo";
 
@@ -61,7 +62,7 @@ function lyDoCua(graph: FlowGraph, route: Trial["route"], record: Record<string,
     const cau: string[] = [];
     if (node.rule.kind === "ranges") {
       cau.push(dang(node.rule.field));
-      if (trong(record[node.rule.field])) cau.push("Trường để trống thì vào nhánh đã chọn ở tab Khác");
+      if (trong(record[node.rule.field])) cau.push("Trường để trống thì vào nhánh đã chọn ở Tùy chọn khác");
     } else {
       node.branches.slice(0, i).forEach((b, o) => {
         if (!b.active) { cau.push(`Nhánh "${ten(o)}" đang tắt`); return; }
@@ -114,17 +115,20 @@ export function duongDaTraLoi(mo: boolean, dap: DapThu): ReadonlySet<string> | u
   return mo && !dap.cu && dap.kq ? new Set(dap.kq.route.nodes) : undefined;
 }
 
-export function Thu({ graph, nc, dap, within, tenBuocCua, state, onDoi, onDong }: {
+export function Thu({ graph, nc, dap, within, tenBuocCua, coLoi, state, onDoi, onDong }: {
   graph: FlowGraph;
   nc: NguCanh;
   dap: DapThu;
   within: WithinUnit;
   /** Tên đang hiện trên thẻ của một bước (bước chưa đặt tên thì là tên tự sinh). */
   tenBuocCua: (id: string) => string;
+  /** Sơ đồ còn lỗi: máy chủ không tính được, nói thẳng thay vì bày câu lỗi của nó. */
+  coLoi: boolean;
   state: TrangThu;
   onDoi: (s: TrangThu) => void;
   onDong: () => void;
 }) {
+  const mon = nc.ten.mon ?? "chứng từ";
   const nhap: NguCanh = { ...nc, chiXem: false };
   const mau = useTai<SampleDoc[]>(`mau:${nc.loai}`, () => duyetApi.samples(nc.token, nc.loai));
 
@@ -158,87 +162,77 @@ export function Thu({ graph, nc, dap, within, tenBuocCua, state, onDoi, onDong }
     }
     if (laNgay(t)) return <ChonNgay xoaDuoc aria-label={nhan} value={String(v ?? "")} onChange={(x) => dat(f, x)} />;
     if (laSo(t)) {
-      return t?.money
-        ? <OTien nhan={nhan} khoa={false} tien value={typeof v === "number" ? v : undefined} onChange={(x) => dat(f, x)} />
-        : <OSo nhan={nhan} value={typeof v === "number" ? v : null} onChange={(x) => dat(f, x)} />;
+      return <OSo nhan={nhan} value={typeof v === "number" ? v : null} onChange={(x) => dat(f, x)} />;
     }
     return <input className="input" aria-label={nhan} value={String(v ?? "")} onChange={(e) => dat(f, e.target.value)} />;
   };
 
+  const [moMau, setMoMau] = useState(Boolean(state.documentId));
+  const [moTuChoi, setMoTuChoi] = useState(Boolean(state.rejectAt));
   const cac = truongCanNhap(graph);
   const buoc = graph.nodes.filter((n) => n.kind === "step");
   const kq = dap.kq;
   const lyDo = kq ? lyDoCua(graph, kq.route, { ...state.record, ...kq.route.values }, within, nc) : [];
   return (
-    <section className="qtl__bang" aria-label="Thử với chứng từ">
+    <section className="qtl__bang qtl__bang--thu" aria-label="Thử">
       <div className="qtl__bang-dau">
-        <h2>Thử với chứng từ</h2>
+        <h2>Thử một {mon}</h2>
         <button type="button" className="qtl__nut-icon" aria-label="Đóng" onClick={onDong}><X size={18} /></button>
       </div>
       <div className="qtl__bang-than">
-        <div className="qtl__truong">
-          <span className="qtl__nhan">Chứng từ mẫu</span>
-          <Select portal ariaLabel="Chứng từ mẫu" value={state.documentId}
-            options={[{ value: "", label: "Tự nhập giá trị" }, ...(mau.data ?? []).map((d) => ({
-              value: d.id, label: d.number ?? d.id, sub: d.createdByName ?? undefined,
-            }))]}
-            onChange={(id) => {
-              const d = mau.data?.find((x) => x.id === id);
-              onDoi({ ...state, documentId: id, record: { ...d?.values } });
-            }} />
-        </div>
+        {!state.documentId && cac.length > 1 && <p className="qtl__thu-nhan">Nếu {mon} có</p>}
         {!state.documentId && cac.map((f) => (
-          <div key={f} className="qtl__truong">
-            <span className="qtl__nhan">{tenTruong(nc.truong, f)}</span>
+          <div key={f} className="qtl__o-doc">
+            <span>{cac.length > 1 ? tenTruong(nc.truong, f) : `Nếu ${mon} có ${haChuDau(tenTruong(nc.truong, f))}`}</span>
             {o(f)}
           </div>
         ))}
-        <div className="qtl__truong">
-          <span className="qtl__nhan">Giả sử bước này từ chối</span>
-          <Select portal ariaLabel="Giả sử bước này từ chối" value={state.rejectAt}
-            options={[{ value: "", label: "Không giả sử" }, ...buoc.map((b) => ({
-              value: b.id, label: tenBuocCua(b.id),
-            }))]}
-            onChange={(rejectAt) => onDoi({ ...state, rejectAt })} />
-        </div>
-
-        {lyDo.length > 0 && (
-          <div className="qtl__thu-khoi">
-            <h3>Vì sao đi đường này</h3>
-            {lyDo.map((l) => (
-              <div key={l.re} className="qtl__hop">
-                <span>Vào nhánh "{l.nhanh}"</span>
-                {l.cau.map((c, i) => <p key={i} className="qtl__phu">{c}</p>)}
-                {l.ket && <p className="qtl__loi-o">{l.ket}</p>}
-              </div>
-            ))}
+        {moMau && (
+          <div className="qtl__o-doc">
+            <span>Chọn một {mon} có sẵn</span>
+            <Select portal ariaLabel="Chứng từ có sẵn" value={state.documentId}
+              options={[{ value: "", label: "Tự nhập giá trị" }, ...(mau.data ?? []).map((d) => ({
+                value: d.id, label: d.number ?? d.id, sub: d.createdByName ?? undefined,
+              }))]}
+              onChange={(id) => {
+                const d = mau.data?.find((x) => x.id === id);
+                onDoi({ ...state, documentId: id, record: { ...d?.values } });
+              }} />
           </div>
         )}
 
         <div className={`qtl__thu-khoi${dap.cu ? " is-cu" : ""}`} aria-live="polite">
-          <h3>Ai duyệt</h3>
-          {dap.loi ? <p className="qtl__loi-o">{dap.loi}</p>
-            : !kq ? <p className="qtl__phu">Đang tính…</p>
-              : kq.refused ? <p className="qtl__loi-o">{kq.refused.message || "Không cho gửi duyệt theo nhánh này."}</p>
-                : !kq.steps.length ? <p className="qtl__phu">Không có bước duyệt nào, chứng từ được duyệt ngay.</p>
+          {coLoi ? <p className="qtl__loi-o">Sơ đồ còn chỗ báo lỗi, sửa xong mới thử được.</p>
+            : dap.loi ? <p className="qtl__loi-o">{dap.loi}</p>
+              : !kq ? <p className="qtl__phu">Đang tính…</p>
+                : kq.refused ? <p className="qtl__loi-o">{kq.refused.message || "Không cho gửi duyệt theo nhánh này."}</p>
                   : (
                     <ol className="qtl__thu-ds">
-                      {kq.steps.map((s) => (
-                        <li key={s.index} className="qtl__hop">
-                          <span>{s.title || tenBuocCua(s.node)}</span>
-                          {s.status === "skipped" ? <p className="qtl__phu">Bỏ qua vì không có người</p>
-                            : s.status === "error" || !s.members.length ? <p className="qtl__loi-o">Chưa tìm ra người duyệt</p>
-                              : s.members.map((m) => (
-                                <p key={m.id} className="qtl__phu">
-                                  {m.name ?? nc.ten.nguoi(m.id)}
-                                  {m.delegate ? ` (ủy quyền cho ${m.delegate.name ?? nc.ten.nguoi(m.delegate.id)})` : ""}
-                                </p>
-                              ))}
+                      {kq.steps.map((s, i) => (
+                        <li key={s.index}>
+                          <span className="qtl__stt">{i + 1}</span>
+                          <div>
+                            <p>{tenRieng(s.title) || tenBuocCua(s.node)}</p>
+                            {s.status === "skipped" ? <p className="qtl__phu">Bỏ qua vì không có người</p>
+                              : s.status === "error" || !s.members.length ? <p className="qtl__loi-o">Chưa tìm ra người duyệt</p>
+                                : s.members.map((m) => (
+                                  <p key={m.id} className="qtl__phu">
+                                    {m.name ?? nc.ten.nguoi(m.id)}
+                                    {m.delegate ? ` (ủy quyền cho ${m.delegate.name ?? nc.ten.nguoi(m.delegate.id)})` : ""}
+                                  </p>
+                                ))}
+                          </div>
                         </li>
                       ))}
+                      {!kq.rejected && (
+                        <li>
+                          <span className="qtl__o-icon is-xong"><CheckCircle2 size={15} aria-hidden="true" /></span>
+                          <div><p>{kq.steps.length ? "Duyệt xong" : "Duyệt xong ngay, không ai phải duyệt"}</p></div>
+                        </li>
+                      )}
                     </ol>
                   )}
-          {kq?.rejected && (
+          {!coLoi && kq?.rejected && (
             <p className="qtl__loi-o">
               {kq.rejected.target === "submitter" || kq.rejected.target === "start" ? "Từ chối ở đây thì chứng từ về người lập."
                 : kq.rejected.target === "end" ? `Từ chối ở đây thì ${(nc.ket ?? KET_MAC_DINH).sentence}.`
@@ -248,6 +242,36 @@ export function Thu({ graph, nc, dap, within, tenBuocCua, state, onDoi, onDong }
             </p>
           )}
         </div>
+
+        {moTuChoi && (
+          <div className="qtl__o-doc">
+            <span>Giả sử bước này từ chối</span>
+            <Select portal ariaLabel="Giả sử bước này từ chối" value={state.rejectAt}
+              options={[{ value: "", label: "Không giả sử" }, ...buoc.map((b) => ({
+                value: b.id, label: tenBuocCua(b.id),
+              }))]}
+              onChange={(rejectAt) => onDoi({ ...state, rejectAt })} />
+          </div>
+        )}
+        {(!moMau || (!moTuChoi && buoc.length > 0)) && (
+          <div className="qtl__thu-nut">
+            {!moMau && <button type="button" className="qtl__nut-chu" onClick={() => setMoMau(true)}>Lấy một {mon} có sẵn để thử</button>}
+            {!moTuChoi && buoc.length > 0 && <button type="button" className="qtl__nut-chu" onClick={() => setMoTuChoi(true)}>Giả sử có bước từ chối</button>}
+          </div>
+        )}
+
+        {!coLoi && lyDo.length > 0 && (
+          <div className="qtl__thu-khoi">
+            <h3>Vì sao đi đường này</h3>
+            {lyDo.map((l) => (
+              <div key={l.re} className="qtl__ly-do">
+                <p>Vào nhánh "{l.nhanh}"</p>
+                {l.cau.map((c, i) => <p key={i} className="qtl__phu">{c}</p>)}
+                {l.ket && <p className="qtl__loi-o">{l.ket}</p>}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

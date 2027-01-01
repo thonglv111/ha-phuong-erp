@@ -1,4 +1,4 @@
-// Menu mở từ dòng "Từ chối →" trên thẻ. Theo `flow/reject-menu.tsx` của qt-mold.
+// Menu mở từ dòng "Từ chối thì" trên thẻ. Theo `flow/reject-menu.tsx` của qt-mold.
 import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 

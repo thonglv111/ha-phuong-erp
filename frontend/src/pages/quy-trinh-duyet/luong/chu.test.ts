@@ -20,12 +20,12 @@ describe("Tên khối rẽ nhánh theo mốc", () => {
   };
 
   it("chỉ hạ chữ cái đầu, chữ viết tắt trong tên giữ nguyên", () => {
-    expect(xet("Giá trị trước VAT")).toBe("Xét giá trị trước VAT");
-    expect(xet("Số tiền")).toBe("Xét số tiền");
+    expect(xet("Giá trị trước VAT")).toBe("Chia theo giá trị trước VAT");
+    expect(xet("Số tiền")).toBe("Chia theo số tiền");
   });
 
   it("từ đầu là chữ viết tắt thì không hạ", () => {
-    expect(xet("VAT của đơn")).toBe("Xét VAT của đơn");
+    expect(xet("VAT của đơn")).toBe("Chia theo VAT của đơn");
   });
 });
 

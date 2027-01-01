@@ -24,7 +24,6 @@ const THU = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm",
 const hai = (n: number) => String(n).padStart(2, "0");
 const ngayDay = (d: Date) => `${THU[d.getDay()]}, ${hai(d.getDate())}/${hai(d.getMonth() + 1)}/${d.getFullYear()}`;
 const gioPhut = (d: Date) => `${hai(d.getHours())}:${hai(d.getMinutes())}`;
-const khong = () => {};
 
 // Bản gốc còn loại "Tham số"; bên mình không ghi nhật ký tham số nên không bày lựa chọn luôn rỗng.
 type Loai = "" | "flow" | "active";
@@ -288,13 +287,11 @@ function Ban({ nc, version, soVoi, onSo, onDong }: {
               )}
               <div ref={khung} className="qtl__ban-so">
                 <SoDo graph={graph!} issues={[]} moTa={taoMoTa(graph!, nc.truong, ten, nc.giu, nc.ket)} chon={chon}
-                  sua={KHONG_SUA} dau={cap ? dauSo : undefined} tuChoiCua={null}
-                  zoom={window.innerWidth >= 1024 ? 0.9 : 0.7} chiXem onChon={setChon} onRe={khong} />
+                  dau={cap ? dauSo : undefined} tuChoiCua={null}
+                  zoom={window.innerWidth >= 1024 ? 0.9 : 0.7} chiXem onChon={setChon} />
               </div>
             </>
           )}
     </section>
   );
 }
-
-const KHONG_SUA: ReadonlySet<string> = new Set();

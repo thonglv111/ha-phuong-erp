@@ -11,7 +11,7 @@ import { tenBuocRieng } from "../../components/duyet/duongDi";
 import { EmptyState } from "../../components/EmptyState";
 import { NganPhai } from "../ke-toan/shared/NganPhai";
 import { Chip, useTai, type SacChip } from "./chung";
-import { taoMoTa, type TenGoi } from "./luong/chu";
+import { taoMoTa, tenMon, type TenGoi } from "./luong/chu";
 import { gomNhanh, NHANH_KHAC, taiTenDanhMuc } from "./luong/duongChay";
 import { SoDo } from "./luong/SoDo";
 import type { NavParams } from "../../components/AppShell";
@@ -68,8 +68,6 @@ export function tinhTrangBuoc(d: RunDetail) {
 
 interface Du { run: RunDetail; truong: TruongLoai[]; giu: RoleHolders; phong: PhongChon[]; flow: TypeFlow | null; muc: Record<string, string> }
 
-const KHONG_SUA: ReadonlySet<string> = new Set();
-const khong = () => {};
 
 export function NganLuot({ id, suaDuoc, onDong, onMoLoai, onMo }: {
   id: string;
@@ -102,6 +100,7 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai, onMo }: {
       vai: (x) => du?.giu[x]?.name ?? "vai trò không còn",
       phong: (x) => du?.phong.find((p) => p.id === x)?.name ?? du?.flow?.refs.units[x] ?? "đơn vị không còn",
       danhMuc: (f, x) => du?.muc[`${f}:${x}`] ?? "mục đã xóa",
+      mon: tenMon(du?.run.run.typeTitle),
     };
   }, [du]);
 
@@ -175,9 +174,9 @@ export function NganLuot({ id, suaDuoc, onDong, onMoLoai, onMo }: {
                 <>
                   {gon && moTa ? (
                     <div className="qtd__so-do">
-                      <SoDo graph={gon.graph} issues={[]} moTa={moTa} chon={chon} sua={KHONG_SUA}
-                        tuChoiCua={null} zoom={0.85} chiXem onChon={setChon} onRe={khong} tinhTrang={tinhTrang}
-                        duong={duongDi ? new Set(duongDi) : undefined} nhanhDi={du.run.route?.choices} />
+                      <SoDo graph={gon.graph} issues={[]} moTa={moTa} chon={chon}
+                        tuChoiCua={null} zoom={0.85} chiXem onChon={setChon} tinhTrang={tinhTrang}
+                        lamMo duong={duongDi ? new Set(duongDi) : undefined} nhanhDi={du.run.route?.choices} />
                     </div>
                   ) : <p className="qtd__mo">Lượt này không lưu sơ đồ.</p>}
                   <ol className="qtd__buoc">
