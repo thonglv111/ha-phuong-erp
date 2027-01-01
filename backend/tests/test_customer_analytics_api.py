@@ -240,7 +240,9 @@ def test_order_history_csv_export(client):
     token = _admin_token(client)
     cid = _customer_id_by_name("An Phát")
     _add_orders(cid, "sale1")
-    resp = client.get(f"/api/customers/{cid}/orders.csv", headers=_h(token))
+    # Kỳ mặc định là từ đầu năm nay: chạy đầu tháng 1 thì đơn mấy ngày trước nằm ngoài kỳ.
+    tu = (datetime.now(timezone.utc) - timedelta(days=90)).date().isoformat()
+    resp = client.get(f"/api/customers/{cid}/orders.csv?tu={tu}", headers=_h(token))
     assert resp.status_code == 200
     assert "text/csv" in resp.headers["content-type"]
     assert "attachment" in resp.headers["content-disposition"]

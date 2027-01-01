@@ -4,6 +4,8 @@ có nhật ký, C5b hạn mức phép tách phần đang chờ.
 """
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 from app.db import SessionLocal
 from app.repositories.audit_repo import AuditLogRepository
 from tests.test_cua_tu_ky_08_09 import _gan_ca, _ho_so_cua, _vai_rieng
@@ -74,9 +76,13 @@ def test_C5b_han_muc_phep_tach_dang_cho(client):
     tid = (next((t["id"] for t in lt if t["annual_quota"] > 0), None)
            or client.post("/api/leaves/types", json={"name": "Phép năm", "is_paid": True, "annual_quota": 12},
                           headers=_h(admin)).json()["id"])
-    a = client.post("/api/leaves", json={"leave_type_id": tid, "start_date": f"{NAM}-09-14", "end_date": f"{NAM}-09-14"},
+    # `/me` trả hạn mức của NĂM NAY: lấy thứ Hai và thứ Ba tuần thứ hai tháng 9 năm nay (qua lễ 2/9).
+    moc = date(date.today().year, 9, 8)
+    t2 = moc + timedelta(days=-moc.weekday() % 7)
+    ng1, ng2 = t2.isoformat(), (t2 + timedelta(days=1)).isoformat()
+    a = client.post("/api/leaves", json={"leave_type_id": tid, "start_date": ng1, "end_date": ng1},
                     headers=_h(tok))
-    b = client.post("/api/leaves", json={"leave_type_id": tid, "start_date": f"{NAM}-09-15", "end_date": f"{NAM}-09-15"},
+    b = client.post("/api/leaves", json={"leave_type_id": tid, "start_date": ng2, "end_date": ng2},
                     headers=_h(tok))
     assert a.status_code == 201 and b.status_code == 201, (a.text, b.text)
     assert client.post(f"/api/leaves/{a.json()['id']}/approve", json={}, headers=_h(admin)).status_code == 200
