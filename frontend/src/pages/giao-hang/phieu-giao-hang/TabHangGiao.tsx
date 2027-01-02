@@ -16,7 +16,12 @@ function chuGiaoHang(p: PhieuGiaoChiTiet): string {
     case "da_tra_hang": return "Đã trả hàng";
     case "da_huy": return "Đã hủy";
     case "nhap": case "cho_duyet": case "bi_tra_lai": return "Chưa gửi kho";
-    default: return p.giao_thieu ? "Giao thiếu" : `Đủ ${p.tong_quan.so_mat_hang} mặt hàng`;
+    default: {
+      const tra = p.dong.filter((d) => (d.da_tra ?? 0) > 0);
+      if (tra.length === 1) return `Khách trả ${soVN(tra[0].da_tra!)}`;
+      if (tra.length) return `Khách trả hàng ở ${tra.length} mặt hàng`;
+      return p.giao_thieu ? "Giao thiếu" : `Đủ ${p.tong_quan.so_mat_hang} mặt hàng`;
+    }
   }
 }
 

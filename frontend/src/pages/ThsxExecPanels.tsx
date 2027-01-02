@@ -1813,7 +1813,12 @@ export function VatTuSection({
   const moDeNghi = (id: number) => setChungTu({ loai: "de_nghi", id });
   const vt = chiTiet.vat_tu;
   const cap = chiTiet.vat_tu_cap;
-  const cta = ctaMode(cap);
+  // Đơn đã hủy thì bước chưa bắt đầu không xin thêm (máy chủ chặn); đề nghị đã gửi vẫn sửa được để rút về 0.
+  const chanXin = !!chiTiet.don_da_huy && chiTiet.trang_thai === "released";
+  const ctaGoc = ctaMode(cap);
+  const cta = chanXin && ctaGoc !== "sua" ? null : ctaGoc;
+  const cauChanXin = chanXin && canAssign
+    ? <p className="thsx-b-mo3" role="note">Đơn đã hủy, công đoạn chưa bắt đầu nên không xin vật tư.</p> : null;
   const cvId = chiTiet.cong_viec.id;
   const lanSua = cap.cac_de_nghi.find((d) => d.id === cap.de_nghi_co_the_sua_id) ?? null;
 
@@ -1874,7 +1879,7 @@ export function VatTuSection({
           {canAssign && cta != null && (
             <Button variant="secondary" onClick={() => setFormMode(cta)} disabled={busy} aria-haspopup="dialog"
               title={tenBuoc ? `Xin vật tư cho ${tenBuoc}` : undefined}>
-              <Icon name="plus" size={16} />Xin vật tư{tenBuoc ? ` cho ${tenBuoc}` : ""}
+              <Icon name="plus" size={16} />{chanXin ? "Sửa đề nghị" : `Xin vật tư${tenBuoc ? ` cho ${tenBuoc}` : ""}`}
             </Button>
           )}
           {canAssign && (
@@ -1883,6 +1888,7 @@ export function VatTuSection({
             </Button>
           )}
         </div>
+        {cauChanXin}
         {cap.du_lieu_cu && (
           <div className="thsx-bao thsx-bao--vang thsx-b-bao" role="status">
             Dữ liệu lịch sử (trước 31/08/2026): công đoạn chưa từng gửi đề nghị nên phiếu đang lấy theo lệnh sản xuất cũ.
@@ -1914,6 +1920,8 @@ export function VatTuSection({
           </span>
         )}
       </div>
+
+      {cauChanXin}
 
       {cap.du_lieu_cu && (
         <div className="thsx-bao thsx-bao--vang thsx-b-bao" role="status">

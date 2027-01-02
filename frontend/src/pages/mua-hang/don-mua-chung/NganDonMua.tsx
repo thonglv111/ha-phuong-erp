@@ -159,6 +159,7 @@ export function NganDonMua({
   const xemPhieuChi = can("phieu_chi", "read");
   const huy = row.status === "cancelled" || row.status === "rejected";
   const chiXem = huy && row.deliveries.length === 0;
+  const dongBoi = mocDongDon(row);
   const coHangVe = row.deliveries.length > 0 || ["purchased", "partially_received", "received"].includes(row.status);
 
   // Phiếu chi của đơn — chỉ người có ô Xem màn Phiếu chi mới nạp (máy chủ cũng chặn).
@@ -226,6 +227,12 @@ export function NganDonMua({
                     : row.bi_tu_choi ? "Lý do từ chối" : "Lý do trả lại"}
                 </span>
                 <span>{row.reject_reason}</span>
+              </div>
+            )}
+            {dongBoi && (
+              <div className="mh-canh" style={{ marginBottom: 12 }}>
+                <span className="mh-canh__nhan">{dongBoi.actor_name ? `${dongBoi.actor_name} đã đóng đơn` : "Đơn đã đóng"}</span>
+                <span>{dongBoi.reason}</span>
               </div>
             )}
             <div className="mh-kv">
@@ -572,6 +579,15 @@ function CotPhai({
 
 // ---------------------------------------------------------------------------------------------- //
 
+/** Mốc "Đóng đơn" (nhà cung cấp không giao nốt): người bấm đưa đơn về đã nhận KÈM LÝ DO. Giao đủ thì máy
+ *  tự chuyển, không có lý do. */
+function mocDongDon(row: PurchaseRequestRow) {
+  if (row.status !== "received" || row.deliveries.length === 0) return undefined;
+  return row.activity_history.find(
+    (a) => a.event_type === "status" && a.to_status === "received" && a.source === "nguoi" && !!a.reason,
+  );
+}
+
 /** Số đã về của từng dòng đặt, cộng từ các đợt. */
 function daVeTheoDong(row: PurchaseRequestRow): Map<number, number> {
   const m = new Map<number, number>();
@@ -586,6 +602,7 @@ function TabMatHang({ row, coHangVe, onMoLenh }: { row: PurchaseRequestRow; coHa
   const [mo, setMo] = useState<Set<number>>(new Set());
   const thieu = (l: PurchaseRequestLineOut) => Math.max(0, l.quantity - (daVe.get(l.id) ?? 0));
   const soThieu = row.lines.filter((l) => thieu(l) > 0).length;
+  const chuThieu = mocDongDon(row) ? "Không giao" : "Còn thiếu";
   const dong = row.lines
     .filter((l) => !coHangVe || loc === "all" || (loc === "thieu" ? thieu(l) > 0 : thieu(l) <= 0))
     .filter((l) => !tim.trim() || l.item_name.toLowerCase().includes(tim.trim().toLowerCase()))
@@ -619,7 +636,7 @@ function TabMatHang({ row, coHangVe, onMoLenh }: { row: PurchaseRequestRow; coHa
                 Tất cả <span className="mh-so">{row.lines.length}</span>
               </button>
               <button type="button" aria-pressed={loc === "thieu"} onClick={() => setLoc("thieu")}>
-                <i style={{ background: "var(--tt-cam-dot)" }} />Còn thiếu <span className="mh-so">{soThieu}</span>
+                <i style={{ background: "var(--tt-cam-dot)" }} />{chuThieu} <span className="mh-so">{soThieu}</span>
               </button>
               <button type="button" aria-pressed={loc === "du"} onClick={() => setLoc("du")}>
                 <i style={{ background: "var(--tt-la-dot)" }} />Đã đủ <span className="mh-so">{row.lines.length - soThieu}</span>
@@ -656,7 +673,7 @@ function TabMatHang({ row, coHangVe, onMoLenh }: { row: PurchaseRequestRow; coHa
               <th>ĐVT</th>
               <th className="n">Đặt</th>
               {coHangVe && <th className="n">Đã về</th>}
-              {coHangVe && <th className="n">Còn thiếu</th>}
+              {coHangVe && <th className="n">{chuThieu}</th>}
               <th className="n">Đơn giá</th>
               <th className="n">VAT</th>
               <th className="n">Thành tiền</th>
@@ -706,7 +723,7 @@ function TabMatHang({ row, coHangVe, onMoLenh }: { row: PurchaseRequestRow; coHa
                     {coHangVe && <td className="n">{ve > 0 ? so(ve) : <span className="mh-mo3">0</span>}</td>}
                     {coHangVe && (
                       <td className="n">
-                        {t > 0 ? <span className="mh-cam">{so(t)}</span>
+                        {t > 0 ? <span className={chuThieu === "Không giao" ? "mh-mo" : "mh-cam"}>{so(t)}</span>
                           : ve > l.quantity ? <span className="mh-la" title="Phần vượt số đặt tính 0 đ">Dư {so(ve - l.quantity)}</span>
                           : <span className="mh-la">Đủ</span>}
                       </td>

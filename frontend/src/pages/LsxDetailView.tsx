@@ -40,6 +40,7 @@ import { bangKeVatTu, buocRiengCuaLenh, giayVaVatTuQuyCach } from "./lsxVatTu";
 import { useNapTenDonVi } from "./tenDonVi";
 import { useDanhMucBuoc } from "./lenh-san-xuat/danhMucBuoc";
 import { useThayDoiMoi } from "./lenh-san-xuat/bai/useThayDoiMoi";
+import { useVeDanhSach } from "./lenh-san-xuat/useVeDanhSach";
 import { DauLenhSx, type MucThem, type Tab } from "./lenh-san-xuat/lenh/DauLenhSx";
 import { QuyCachLenh } from "./lenh-san-xuat/lenh/QuyCachLenh";
 import { ToInLenh, coCotToIn, soToIn } from "./lenh-san-xuat/lenh/ToInLenh";
@@ -90,7 +91,7 @@ function bodySua(d: LsxDetail, n: NhapThongTin): LsxUpdateBody | null {
 
 export function LsxDetailView({
   lsxId,
-  onBack,
+  onBack, yeuCauVe = 0,
   onChanged: onChangedNgoai,
   navigate,
   onMoBai,
@@ -106,6 +107,8 @@ export function LsxDetailView({
   onMoBai?: (baiId: number) => void;
   /** `step_key` của bước cần mở ngay khi vào (trang bài bấm từ mục còn thiếu hoặc từ bảng công đoạn). */
   moBuoc?: string;
+  /** Tăng khi người dùng bấm lại mục trên thanh bên: rời trang như nút Quay lại. */
+  yeuCauVe?: number;
   /** Tick SSE của `AppShell`. Màn này KHÔNG tự nạp lại theo nó (bản đang sửa sẽ mất), chỉ báo có mới. */
   eventTick?: number;
   /** Số lần tệp đính kèm của RIÊNG lệnh này đổi (SSE). Danh sách tệp không có ô nhập dở dang nên tự
@@ -165,21 +168,21 @@ export function LsxDetailView({
   const [khuonRefs, setKhuonRefs] = useState<KhuonChonDuoc[] | null>(null);
   const [phuThuocRefs, setPhuThuocRefs] = useState<LsxPhuThuocOption[]>([]);
 
-  const { coMoi, danhDauXem, tuLam } = useThayDoiMoi(eventTick);
+  // Bản đang hiện bị gỡ (404) thì nạp lại để màn nói rõ, không giữ trạng thái và nút cũ.
+  const napLai = useRef<() => void>(() => {});
+  const coMoi = useThayDoiMoi(eventTick, d?.updated_at ?? null,
+    async () => (token ? (await api.lsx.get(token, lsxId)).updated_at : null),
+    { dangLam: loading || dangLuu || dangDoi, onMat: () => napLai.current() });
   const coMoiRef = useRef(coMoi);
   coMoiRef.current = coMoi;
-  const daLam = useCallback(() => {
-    tuLam();
-    onChangedNgoai();
-  }, [tuLam, onChangedNgoai]);
+  const daLam = onChangedNgoai;
 
   /** Nhận bản của máy chủ, bỏ mọi chỗ đang sửa. */
   const nhan = useCallback((r: LsxDetail) => {
-    danhDauXem();
     setD(r);
     setN(nhapTuLenh(r));
     setNhapCd(null);
-  }, [danhDauXem]);
+  }, []);
 
   // Lệnh + lần gia công ngoài: CHỜ cả hai rồi mới vẽ (trọn gói quyết bố cục). Đèn: không chờ.
   /** `d` mà đèn đã được hỏi cho nó — effect đèn bên dưới bỏ qua, khỏi gọi lần hai. */
@@ -196,14 +199,17 @@ export function LsxDetailView({
     ])
       .then(([r, ds]) => {
         denChoD.current = r;
-        tuLam();   // mở trang: máy chủ tắt chấm rồi báo lại cho chính mình
         nhan(r);
         setTgcDs(ds ?? []);
         hoiDen.then((x) => { if (denChoD.current === r) setDen(x); });
       })
-      .catch((e: unknown) => setLoi(cau(e)))
+      .catch((e: unknown) => {
+        if (e instanceof ApiError && e.status === 404) setD(null);
+        setLoi(cau(e));
+      })
       .finally(() => setLoading(false));
-  }, [token, lsxId, coTgc, nhan, tuLam]);
+  }, [token, lsxId, coTgc, nhan]);
+  napLai.current = load;
 
   useEffect(() => load(), [load]);
 
@@ -398,6 +404,7 @@ export function LsxDetailView({
 
   /** Rời chỗ đang đứng: còn thay đổi chưa lưu thì hỏi trước. */
   const roi = (lam: () => void) => (coDoi ? setHoi({ lam }) : lam());
+  useVeDanhSach(yeuCauVe, () => roi(onBack));
 
   function lamMoi() {
     load();
@@ -419,7 +426,6 @@ export function LsxDetailView({
         const r = await api.lsx.update(token, d.id, thongTin);
         daGhi = true;
         // Còn công đoạn chờ ghi: giữ nguyên bảng đang sửa, chỉ nhận phần thông tin đã lưu.
-        danhDauXem();
         setD((cu) => (nhapCd && cu ? { ...r, cong_doans: cu.cong_doans } : r));
         setN(nhapTuLenh(r));
       }

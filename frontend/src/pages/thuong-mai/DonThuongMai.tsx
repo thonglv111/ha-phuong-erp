@@ -699,7 +699,7 @@ function FormXuatHang({ order, st, onClose, onDone }: {
         <div className="dhb__invoice-form-actions">
           <button type="button" className="btn btn--secondary" onClick={onClose} disabled={luu}>Hủy</button>
           {thieuCach && <span className="dtm__lead" style={{ marginRight: "auto" }}>{thieuCach}</span>}
-          <button type="button" className="btn btn--primary" onClick={xuat} disabled={luu || !khoId || !!thieuCach}>{luu ? "Đang xuất…" : "Xuất hàng"}</button>
+          <button type="button" className="btn btn--primary" onClick={xuat} disabled={luu || !khoId || !!thieuCach}>{kho && !kho.ghi_so_duoc ? (luu ? "Đang gửi…" : "Gửi kho") : luu ? "Đang xuất…" : "Xuất hàng"}</button>
         </div>
       </div>
     </div>,

@@ -10,7 +10,8 @@ import pytest
 from fastapi import HTTPException
 
 from app.models.lsx import Lsx
-from app.models.order import STATUS_ORDERED, Order
+from app.models.order import STATUS_CANCELLED, STATUS_ORDERED, Order
+from app.models.san_xuat import CV_DANG_CHAY, CV_HOAN_THANH
 from app.models.san_xuat_kcs import KCS_KHONG_DAT, SanXuatKcsBatch
 from app.services.delivery_service import DeliveryService
 from app.services.lenh_sx import theo_doi_don
@@ -187,3 +188,31 @@ def test_nguon_giao_dung_ban_lo_khong_goi_tung_don(sess, lenh_that, monkeypatch)
 
     monkeypatch.setattr(DeliveryService, "nguon_giao_theo_cum", _cam)
     assert _dong(sess, o.id)["so_mon"] >= 1
+
+
+def test_don_huy_con_viec_dang_lam_thi_van_hien_xong_thi_rung(sess, lenh_that):
+    o = _don_cua(sess, lenh_that)
+    cvs = _cvs(sess, lenh_that)
+    cvs[0].trang_thai = CV_DANG_CHAY
+    o.status = STATUS_CANCELLED
+    sess.commit()
+    d = _dong(sess, o.id)
+    assert d["don_da_huy"] is True
+    assert d["so_mon"] == 1                      # dòng không có lệnh thì không còn gì ở xưởng
+    assert d["tre_ngay"] is None and d["con_ngay"] is None and d["vuong"] is None
+    c = theo_doi_don.chi_tiet_don(sess, o.id, sale_ids=None)
+    assert c["don"]["don_da_huy"] is True and [m["lenh"][0]["id"] for m in c["mon"]] == [lenh_that]
+    assert o.customer_id in [k["id"] for k in theo_doi_don.khach_loc(sess, sale_ids=None)]
+
+    # Việc đang làm kết thúc; các bước chưa bắt đầu không mở được nữa ⇒ đơn rụng.
+    cvs[0].trang_thai = CV_HOAN_THANH
+    sess.commit()
+    assert o.id not in [x["order_id"] for x in theo_doi_don.theo_don(sess, sale_ids=None)["items"]]
+    with pytest.raises(HTTPException) as e:
+        theo_doi_don.chi_tiet_don(sess, o.id, sale_ids=None)
+    assert e.value.status_code == 404
+
+
+def test_don_con_song_khong_mang_co_huy(sess, lenh_that):
+    o = _don_cua(sess, lenh_that)
+    assert _dong(sess, o.id)["don_da_huy"] is False

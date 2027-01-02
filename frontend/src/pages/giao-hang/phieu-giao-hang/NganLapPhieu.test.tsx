@@ -116,7 +116,7 @@ describe("NganLapPhieu", () => {
     await userEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Đã lưu nháp PGH0009. Kho chỉ còn 65.");
     await userEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
-    await waitFor(() => expect(onXong).toHaveBeenCalledWith(9));
+    await waitFor(() => expect(onXong).toHaveBeenCalledWith(9, undefined, expect.objectContaining({ id: 9 })));
     expect(goi.lap).toHaveBeenCalledTimes(1);
     expect(goi.sua).not.toHaveBeenCalled();
     expect(goi.xacNhan).toHaveBeenLastCalledWith("token-test", 9, 1);
@@ -185,6 +185,23 @@ describe("NganLapPhieu", () => {
     for (const chu of ["CK %", "Thuế", "2,5%", "8%", "10%", "5.000 đ", "1.000", "950"])
       expect(within(bang).getByText(chu)).toBeInTheDocument();
     expect(within(bang).getAllByText("9.000")).toHaveLength(2);
+  });
+
+  it("thành tiền lúc soạn đúng số máy chủ sẽ lưu: chia từ tiền đơn, không nhân đơn giá đã làm tròn", async () => {
+    // Đơn 4.000 cái giá 4.030.137 đ (đơn giá 1.007,53 hiện tròn 1.008); đã giao trước 1.333.
+    goi.hangCuaDon.mockImplementation(async (_t: string, ids: number[]) => ids.map((i) => ({
+      ...hang(i, 4000), don_gia: 1008,
+      ...(i === 1 ? { tien_dat: 4_030_137, so_dat: 4000, so_truoc: 0 } : { tien_dat: 4_030_137, so_dat: 4000, so_truoc: 1333 }),
+    })));
+    mo();
+    await layHaiDon();
+    await userEvent.clear(screen.getByRole("textbox", { name: "Số lượng Hộp chung của DH-2" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Số lượng Hộp chung của DH-2" }), "2667");
+    const bang = screen.getByRole("table", { name: "Hàng giao" });
+    expect(within(bang).getByText("4.030.137")).toBeInTheDocument();
+    // Phần còn lại = tiền đơn trừ phần đã lên phiếu trước (1.343.043).
+    expect(within(bang).getByText("2.687.094")).toBeInTheDocument();
+    expect(screen.getByText("6.717.231 đ")).toBeInTheDocument();
   });
 
   it.each([[true, ["Khách hàng", "Lấy từ đơn bán", "Người nhận"]], [false, ["Khách hàng", "Người nhận", "Lấy từ đơn bán"]]])(
@@ -354,7 +371,7 @@ describe("NganLapPhieu ở bản cài giao_hang_hp", () => {
       expect(screen.getByRole("combobox", { name: "Kho xuất" })).toHaveValue("2");
       expect(screen.getByText("Tồn 80")).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Xác nhận và xuất kho" }));
-      await waitFor(() => expect(onXong).toHaveBeenCalledWith(9, "Kho chưa xuất được."));
+      await waitFor(() => expect(onXong).toHaveBeenCalledWith(9, "Kho chưa xuất được.", expect.objectContaining({ id: 9 })));
       expect(goi.lap.mock.calls[0][1]).toMatchObject({ kho_id: 2 });
     });
 

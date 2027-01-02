@@ -199,7 +199,7 @@ Các tin của người làm kế hoạch:
 Tin & Tới ai, khi nào \\
 \midrule
 Đơn hàng DH\ldots{} chuyển sang sản xuất & Người có ô Giao lệnh, khi có đơn mới vào hàng chờ. \\
-Lệnh sản xuất LSX\ldots{} được giao cho bạn & Người được giao lệnh. \\
+Lệnh sản xuất LSX\ldots{} được giao cho bạn & Người được giao lệnh. Bấm vào là mở đúng lệnh đó; giao nhiều lệnh một lúc thì mở danh sách. \\
 Lệnh LSX\ldots{} vào hàng chờ xếp lịch & Người xem được Xếp lịch. \\
 Bộ phận có việc mới chờ giao & Người lập kế hoạch của bộ phận nhận bước. \\
 Yêu cầu đã hoàn tất hoặc đã bị hủy & Người lập yêu cầu kho, ví dụ đề nghị nhập lập khi bấm
@@ -774,7 +774,8 @@ giữ xong thì dòng ở Xếp lịch tự đổi sang \q{Đẩy được}, kh�
 số đơn. Kế toán thu lại đủ cọc thì đẩy được. Lệnh đã ở dưới xưởng thì vẫn chạy.
 
 Đơn bán bị hủy mà lệnh còn nằm lại thì lệnh ghi \q{Đơn đã hủy} và không đẩy được. Lệnh đã đẩy rồi thì tab \oo{Đã đẩy} gắn
-thẻ \q{Đơn đã hủy}: xưởng không bắt đầu thêm công đoạn nào, công đoạn đang làm dở vẫn ghi sản lượng và kết thúc được. Bài
+thẻ \q{Đơn đã hủy}: xưởng không bắt đầu thêm công đoạn nào và không xin vật tư cho công đoạn chưa bắt đầu, công đoạn đang làm dở vẫn xin
+thêm vật tư, ghi sản lượng và kết thúc được. Hồ sơ lệnh sản xuất cũng gắn thẻ này. Bài
 ghép còn lệnh của đơn khác thì phần làm chung của bài vẫn chạy.
 
 Lệnh nằm trong bài ghép giữ hàng theo bài nên phải đủ cả bài. Lệnh không khai vật tư nào thì coi như đủ.
@@ -1152,7 +1153,8 @@ tới đâu rồi}.
 \Needspace*{14\baselineskip}
 \subsection{Theo dõi sản xuất}\label{theo-doi-don}
 
-Mở \duong{Sản xuất > Theo dõi sản xuất}. Mỗi dòng là một đơn.
+Mở \duong{Sản xuất > Theo dõi sản xuất}. Mỗi dòng là một đơn. Đơn đã hủy mà xưởng còn công đoạn làm dở thì vẫn nằm
+trong bảng, gắn thẻ \q{Đơn đã hủy}, tới khi xưởng kết thúc công đoạn đó.
 
 \rong{khsx-60-theo-doi.png}
 

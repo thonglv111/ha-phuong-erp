@@ -55,17 +55,32 @@ export function ChiTietLenhXuong({
   // Vừa Kết thúc một bước: lần nạp lại kế tiếp chọn sang bước cần làm tiếp.
   const chonLai = useRef(false);
 
-  const nap = useCallback(() => {
+  // Câu trả lời của lượt hỏi cũ (hay của lệnh trước) về muộn thì bỏ, không đè lên bản mới hơn.
+  const luot = useRef(0);
+  const daNhan = useRef(0);
+  const docLenh = useCallback(() => {
     if (!token) return Promise.resolve();
-    return sxxApi.chiTiet(token, lsxId)
-      .then((r) => { setLenh(r); setLoi(null); })
-      .catch((e) => setLoi(e instanceof ApiError ? e.message : "Không tải được lệnh."));
+    const l = ++luot.current;
+    return sxxApi.chiTiet(token, lsxId).then((r) => {
+      if (l < daNhan.current) return;
+      daNhan.current = l;
+      setLenh(r);
+      setLoi(null);
+    });
   }, [token, lsxId]);
+  const nap = useCallback(() => {
+    const sau = luot.current + 1;
+    return docLenh().catch((e) => {
+      if (sau >= daNhan.current) setLoi(e instanceof ApiError ? e.message : "Không tải được lệnh.");
+    });
+  }, [docLenh]);
   const xong = useCallback(() => { setTick((t) => t + 1); }, []);
   const hd = useHanhDongXuong(xong);
-  const { ct } = useCtBuoc(chon, tick + (eventTick ?? 0));
+  const dangChon = lenh?.buoc.find((b) => b.cong_viec_id === chon);
+  const { ct } = useCtBuoc(chon, tick + (eventTick ?? 0),
+    dangChon ? `${dangChon.trang_thai}:${dangChon.version}:${dangChon.da_lam}` : "");
 
-  useEffect(() => { daChon.current = null; setLenh(null); setChon(null); setSoTep(null); xoaNhap({}); }, [lsxId, xoaNhap]);
+  useEffect(() => { daNhan.current = ++luot.current; daChon.current = null; setLenh(null); setChon(null); setSoTep(null); xoaNhap({}); }, [lsxId, xoaNhap]);
   useEffect(() => { void nap(); }, [nap, tick, eventTick]);
   useEffect(() => {
     onXemCongViec?.(chon);
@@ -237,7 +252,7 @@ export function ChiTietLenhXuong({
         {buoc && (
           <PhanCuaBuoc buoc={buoc} ct={ct && ct.cong_viec.id === chon ? ct : null} tick={tick + (eventTick ?? 0)} hd={hd}
             duocGhi={lenh.quyen.confirm_output} donViTinhLenh={dvLenh} ngayGhi={ngayGhi} onNgayGhi={setNgayGhi}
-            khoNhap={khoNhap} onDaKetThuc={() => { chonLai.current = true; }} />
+            khoNhap={khoNhap} onDaKetThuc={() => { chonLai.current = true; }} onDocSo={docLenh} />
         )}
       </section>
 

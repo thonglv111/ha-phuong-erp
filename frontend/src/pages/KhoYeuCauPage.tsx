@@ -2552,7 +2552,7 @@ function VoucherCreateDrawer({
                         ariaLabel="Kho của phiếu"
                         placeholder="Chọn kho"
                       />
-                      {!isNhap && <div className="kna-o-truong__goi">Gợi ý theo kho đang có nhiều hàng nhất</div>}
+                      {!isNhap && <div className="kna-o-truong__goi">{khoId === request.kho_id ? "Theo kho ghi trên yêu cầu" : "Gợi ý theo kho đang có nhiều hàng nhất"}</div>}
                     </div>
                   )}
                   {/* NGÀY NHẬP/XUẤT = HÔM NAY, khoá cứng: đây là ngày hạch toán quyết định kỳ khoá sổ. */}

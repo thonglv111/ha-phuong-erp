@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from ...models.bai_ghep_cong_doan import BaiGhepCongDoanMap
 from ...models.customer import Customer
 from ...models.lsx import TT_DA_DONG, Lsx, LsxCongDoan
-from ...models.order import Order
+from ...models.order import STATUS_CANCELLED, Order
 from ...models.san_xuat import BUOC_THUE_NGOAI, CV_DANG_CHAY, CV_HOAN_THANH, CV_TAM_DUNG, SanXuatCongViec
 from ...models.san_xuat_kcs import KCS_KHONG_DAT
 from ...repositories.lenh_sx_doc_repo import LenhNhe, LenhSxDocRepository
@@ -345,6 +345,7 @@ def _dong(bc: BoiCanh, lsx_id: int, khau_ct: tuple[str, str | None],
         "khach_hang": khach.name if khach is not None else None,
         "order_id": lsx.order_id,
         "order_no": don.order_no if don is not None else None,
+        "don_da_huy": don is not None and don.status == STATUS_CANCELLED,
         "han_hoan_thanh_sx": lsx.han_hoan_thanh_sx,
         "is_rush": bool(lsx.is_rush),
         "khau": khau_ct[0],

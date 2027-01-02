@@ -68,6 +68,7 @@ from ...models.employee import Employee
 from ...models.khuon_be import KhuonBe
 from ...models.ky_thuat_may import SuaChuaMay
 from ...models.lsx import TT_DA_DONG, Lsx, LsxCongDoan
+from ...models.order import STATUS_CANCELLED
 from ...models.san_xuat import GOI_DANG_PHAT_HANH, SanXuatGoiPhatHanh, SanXuatPhienBan
 from ...models.san_xuat_thuc_thi import (
     PC_DA_RUT, PHIEN_DOI_MAY, PHIEN_KET_THUC, PHIEN_TAM_DUNG, SanXuatPhanCong,
@@ -149,6 +150,7 @@ def _thong_tin(bc: BoiCanh, lsx_id: int) -> dict:
         "loai": lsx.loai,
         "order_id": lsx.order_id,
         "order_no": don.order_no if don is not None else None,
+        "don_da_huy": don is not None and don.status == STATUS_CANCELLED,
         "order_line_id": lsx.order_line_id,
         "khach_hang": khach.name if khach is not None else None,
         "khach_hang_id": khach.id if khach is not None else None,

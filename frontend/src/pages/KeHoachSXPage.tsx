@@ -3,7 +3,7 @@
 // Đơn xuống sản xuất thì mỗi dòng hàng tự có một lệnh ở Hàng chờ tiếp nhận (hiện ngay qua SSE). Người giao
 // tick lệnh rồi Ghép, Giao; lệnh đã giao nằm ở tab Lệnh sản xuất của người phụ trách, mở ra sửa công đoạn
 // và số lượng rồi đánh dấu "Sẵn sàng lập kế hoạch". Bài ghép mở ở cùng màn này.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { X } from "lucide-react";
 
@@ -111,6 +111,15 @@ export function KeHoachSXPage({
     if (token) lsxGhepApi.cham(token).then(setCham).catch(() => {});
   }, [token, tick, view.mode]);
 
+  // Bấm lại "Lệnh sản xuất" ở thanh bên (điều hướng không kèm lệnh, bài hay việc nào) ⇒ về danh sách.
+  const [yeuCauVe, setYeuCauVe] = useState(0);
+  const seqCu = useRef(openSeq);
+  useEffect(() => {
+    if (openSeq === seqCu.current) return;
+    seqCu.current = openSeq;
+    if (!openLsxId && !openBaiGhepId && !viecId) setYeuCauVe((v) => v + 1);
+  }, [openSeq, openLsxId, openBaiGhepId, viecId]);
+
   useEffect(() => {
     if (openLsxId) setView({ mode: "lenh", id: openLsxId });
   }, [openLsxId, openSeq]);
@@ -158,6 +167,7 @@ export function KeHoachSXPage({
           lsxId={view.id}
           navigate={navigate}
           onBack={veDanhSach}
+          yeuCauVe={yeuCauVe}
           onMoBai={moBai}
           moBuoc={view.buoc}
           onChanged={doiDuLieu}
@@ -177,6 +187,7 @@ export function KeHoachSXPage({
           baiId={view.id}
           navigate={navigate}
           onBack={veDanhSach}
+          yeuCauVe={yeuCauVe}
           onTan={(chu) => {
             setBao(chu);
             veDanhSach();

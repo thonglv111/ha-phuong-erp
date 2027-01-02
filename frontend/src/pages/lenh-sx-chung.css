@@ -269,6 +269,9 @@ button.lsc-tag:hover {
 
 /* Ô "Các bước" của bảng Hồ sơ lệnh: tuyến ngang không cắt chữ dưới chấm. */
 .lds-g td.lsc-o-tuyen { padding-top: 6px; padding-bottom: 4px; overflow: visible; }
+/* Ô Trạng thái có thêm thẻ: thẻ xuống dòng dưới chip, cột hẹp không cắt mất. */
+.lds-g td.lsc-o-the { white-space: normal; padding-top: 4px; padding-bottom: 4px; }
+.lds-g td.lsc-o-the .lds-tag { display: table; margin: 3px 0 0; }
 
 /* ---------- ngăn một lệnh (`LenhSxNgan`) ---------- */
 .lsn-the { display: inline-flex; align-items: center; gap: 8px; }

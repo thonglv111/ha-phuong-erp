@@ -788,18 +788,6 @@ export interface MaDonViChuoi {
 /** Nhãn dự phòng chặng tờ nguyên khi danh mục chặng chưa nạp / routing không có bước xả. */
 const NHAN_TO_NGUYEN = "tờ nguyên";
 
-/** Sau thao tác của CHÍNH MÌNH (lưu, đổi trạng thái…) máy chủ broadcast SSE; client gộp nhịp 400 ms nên
- *  tick về SAU khi dữ liệu trả về. Tick nhảy trong cửa sổ này sau thao tác của mình là của mình. */
-export const CUA_SO_TU_LAM_MS = 3000;
-
-/** Banner "Có thay đổi mới" có hiện không? `tuLamLuc` = mốc (ms) thao tác thành công gần nhất của chính
- *  người dùng, 0 = chưa có. Tick vượt mốc đã xem mà rơi trong cửa sổ sau thao tác của mình ⇒ KHÔNG báo;
- *  người khác đổi (ngoài cửa sổ) vẫn báo. */
-export function tickConLaCuaNguoiKhac(eventTick: number, daXem: number, tuLamLuc: number, now: number): boolean {
-  if (eventTick <= daXem) return false;
-  return !(tuLamLuc > 0 && now - tuLamLuc <= CUA_SO_TU_LAM_MS);
-}
-
 /** MÃ bốn chặng (server) → TÊN bốn chặng (danh mục).
  *
  *  LUẬT SUY CHẶNG NẰM Ở SERVER, đúng một bản: `services/dong_giay.don_vi_chuoi`. Hàm này chỉ dịch

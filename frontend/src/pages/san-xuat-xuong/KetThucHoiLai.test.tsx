@@ -1,6 +1,7 @@
 // Kết thúc công đoạn không mở lại được (27/12/2026): bấm là hỏi lại, nêu tên công đoạn và số đã ghi.
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SxWorkItemChiTiet } from "../../api/client";
 import type { BuocXuong } from "../../api/sanXuatXuong";
@@ -15,7 +16,9 @@ vi.mock("../../api/client", async (goc) => {
   return { ...m, api: { ...m.api, sanXuat: { ...m.api.sanXuat, ketThuc, kcsCongViec } } };
 });
 
-function Man({ daLam = 0 }: { daLam?: number }) {
+function Man({ daLam: dau = 0, moiVe }: { daLam?: number; moiVe?: Promise<number> }) {
+  const [daLam, setDaLam] = useState(dau);
+  const onDocSo = moiVe ? () => moiVe.then(setDaLam) : undefined;
   const hd = useHanhDongXuong(() => {});
   const buoc = {
     cong_viec_id: 9, ten: "Bế", to: null, trang_thai: "running", da_nhan: null, da_nhan_la_ke_hoach: false, da_lam: daLam,
@@ -26,7 +29,8 @@ function Man({ daLam = 0 }: { daLam?: number }) {
     trang_thai: "running", quyen: { run_order: true }, version: 1, vat_tu_chua_san_sang: null, thieu_dau_vao: [],
     san_luong: { batches: [] }, tran_ghi: null, cong_viec: { id: 9, don_vi_ra: "to", don_vi_vao: "to", khuons: [] },
   } as unknown as SxWorkItemChiTiet;
-  return <PhanCuaBuoc buoc={buoc} ct={ct} tick={0} hd={hd} donViTinhLenh="cuốn" ngayGhi={undefined} onNgayGhi={() => {}} onDaKetThuc={() => {}} />;
+  return <PhanCuaBuoc buoc={buoc} ct={ct} tick={0} hd={hd} donViTinhLenh="cuốn" ngayGhi={undefined} onNgayGhi={() => {}} onDaKetThuc={() => {}}
+    onDocSo={onDocSo} />;
 }
 
 beforeEach(() => { ketThuc.mockReset(); ketThuc.mockResolvedValue({}); });
@@ -52,5 +56,18 @@ describe("Kết thúc công đoạn ở xưởng hỏi lại", () => {
     expect(hop).toHaveTextContent("Đã ghi 1.817 to.");
     await userEvent.click(within(hop).getByRole("button", { name: "Kết thúc" }));
     expect(ketThuc).toHaveBeenCalledWith("t", 9, { expected_version: 1 });
+  });
+
+  it("mở hộp thì đọc số mới từ máy chủ, đang đọc thì nói đang đọc và chưa cho bấm", async () => {
+    let ve = (_: number) => {};
+    render(<Man moiVe={new Promise<number>((r) => { ve = r; })} />);
+    await bamKetThuc();
+    const hop = screen.getByRole("dialog", { name: "Kết thúc Bế?" });
+    expect(hop).toHaveTextContent("Đang đọc số đã ghi");
+    expect(hop).not.toHaveTextContent("Chưa ghi sản lượng");
+    expect(within(hop).getByRole("button", { name: "Kết thúc" })).toBeDisabled();
+    await act(async () => ve(500));
+    expect(hop).toHaveTextContent("Đã ghi 500 to.");
+    expect(within(hop).getByRole("button", { name: "Kết thúc" })).toBeEnabled();
   });
 });

@@ -22,6 +22,7 @@ from sqlalchemy import event
 from app.db import engine
 from app.models.customer import Customer
 from app.models.lsx import Lsx
+from app.models.order import STATUS_CANCELLED, Order
 from app.models.san_xuat import (
     CV_DANG_CHAY,
     CV_HOAN_THANH,
@@ -273,7 +274,7 @@ def test_item_chi_con_cot_tinh(client, seed_credentials, sess, lenh_that):
     assert set(row) == {
         "id", "ma", "ten", "so_luong_dat", "don_vi_tinh", "khach_hang", "order_id", "order_no",
         "han_hoan_thanh_sx", "is_rush", "khau", "khau_chi_tiet", "da_dong", "created_at",
-        "han_giao_khach", "tron_goi", "nha_gia_cong", "chang",
+        "han_giao_khach", "tron_goi", "nha_gia_cong", "chang", "don_da_huy",
     }
     assert row["khau"] == trang_thai.KHAU_DANG_SX
     assert row["khau_chi_tiet"] is None
@@ -705,3 +706,23 @@ def test_sua_lenh_gui_han_sx_thi_khong_doi(client, seed_credentials, sess, admin
     lsx = sess.get(Lsx, lid)
     assert lsx.han_hoan_thanh_sx is None
     assert lsx.ghi_chu == "sửa ghi chú"
+
+
+def test_don_huy_bao_o_danh_sach_va_ho_so(client, seed_credentials, sess, lenh_that):
+    h = _h(_tok(client, seed_credentials))
+
+    def dong():
+        r = client.get("/api/lenh-san-xuat", headers=h)
+        assert r.status_code == 200, r.text
+        [d] = [x for x in r.json()["items"] if x["id"] == lenh_that]
+        return d
+
+    def dau_ho_so():
+        r = client.get(f"/api/lenh-san-xuat/{lenh_that}", headers=h)
+        assert r.status_code == 200, r.text
+        return r.json()["thong_tin"]
+
+    assert dong()["don_da_huy"] is False and dau_ho_so()["don_da_huy"] is False
+    sess.get(Order, sess.get(Lsx, lenh_that).order_id).status = STATUS_CANCELLED
+    sess.commit()
+    assert dong()["don_da_huy"] is True and dau_ho_so()["don_da_huy"] is True

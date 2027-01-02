@@ -18,6 +18,20 @@ export function goSoGiuConTro(el: HTMLInputElement, ghi: (so: string) => void) {
 
 export const soCua = (d: DongLap) => Number(d.so) || 0;
 
+/** Làm tròn nửa về số chẵn, đúng như máy chủ. */
+const tron = (v: number) => {
+  const san = Math.floor(v);
+  return v - san > 0.5 || (v - san === 0.5 && san % 2 !== 0) ? san + 1 : san;
+};
+
+/** Thành tiền của dòng đang soạn, cùng phép tính với máy chủ (`phieu_giao_hang/tien.py`): chia từ tiền cả
+ *  dòng đơn theo số cộng dồn, KHÔNG nhân đơn giá đã làm tròn. */
+export function tienDong(d: DongLap): number {
+  if (d.tien_dat == null || !d.so_dat) return soCua(d) * (d.don_gia ?? 0);
+  const truoc = d.so_truoc ?? 0;
+  return tron((d.tien_dat * (truoc + soCua(d))) / d.so_dat) - tron((d.tien_dat * truoc) / d.so_dat);
+}
+
 /** Phần tồn còn lại của món sau khi trừ mọi dòng cùng món, theo đơn vị của dòng `d`. Âm = thiếu. */
 export function tonSauKhiGiao(dong: DongLap[], d: DongLap): { ton: number; conLai: number } {
   const cung = d.ton_khoa ? dong.filter((x) => x.ton_khoa === d.ton_khoa) : [d];

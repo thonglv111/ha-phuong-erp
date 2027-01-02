@@ -41,6 +41,7 @@ from ..thanh_pham_khai_bao import CumBan, cum_ban, thanh_pham_cua_cum
 from ..thuong_mai.don_thuong_mai import DonThuongMaiError, ma_dvt_cua_dong
 from ..thuong_mai.luot_xuat import LuotXuatService, kho_xuat_thuong_mai
 from .kho import SoDong, _Phieu, kiem_hoa_don, so_kho
+from .tien import SoTruoc, thanh_tien_cum, tien_giao
 
 _SUA_DUOC = (PGH_NHAP, PGH_BI_TRA_LAI)
 _MOI_TRANG = 20
@@ -150,12 +151,13 @@ class PhieuGiaoHangService:
         return {"san_xuat": [{"id": k.id, "ten": k.ten} for k in tp],
                 "thuong_mai": [{"id": i, "ten": ten} for i, ten in self.repo.kho_thuong_mai()]}
 
-    def hang_cua_don(self, *, order_ids, actor, scope, kho_id=None, xem_tien=False) -> list[dict]:
+    def hang_cua_don(self, *, order_ids, actor, scope, kho_id=None, xem_tien=False, phieu_id=None) -> list[dict]:
         orders = [self._don_duoc_xem(i, actor=actor, scope=scope) for i in dict.fromkeys(order_ids)]
         for o in orders:
             self._chan_don_chua_giao_duoc(o)
         hang = self._hang(orders, kho_id=kho_id)
         ma = self.repo.ma_mat_hang(h["hang_id"] for ds in hang.values() for h in ds)
+        truoc = SoTruoc(self.db, [h["order_line_id"] for ds in hang.values() for h in ds]) if xem_tien else None
         ra = []
         for o in orders:
             for h in hang[o.id]:
@@ -167,7 +169,7 @@ class PhieuGiaoHangService:
                 dong.update(order_id=o.id, order_no=o.order_no, dia_chi_giao=o.delivery_address,
                             nguoi_nhan=o.delivery_contact_name, sdt_nguoi_nhan=o.delivery_contact_phone)
                 if xem_tien:
-                    dong.update(_tien_form(h["cum"]))
+                    dong.update(_tien_form(h["cum"]), so_truoc=truoc(phieu_id, h["order_line_id"]))
                 ra.append(dong)
         return ra
 
@@ -734,6 +736,7 @@ class PhieuGiaoHangService:
         lap = self.db.get(User, p.nguoi_lap_id) if p.nguoi_lap_id else None
         cum: dict[int, dict[int, CumBan]] = {}
         dong, tong = [], 0
+        truoc = SoTruoc(self.db, [d.order_line_id for d in p.dong]) if gia else None
         for d in p.dong:
             order = self.orders.get_by_id(d.order_id)
             if d.order_id not in cum:
@@ -744,7 +747,7 @@ class PhieuGiaoHangService:
                   "dvt": _dvt(c) if c else None, "so_luong": d.so_luong,
                   "gio_len_xe": d.gio_len_xe}
             if gia and c:
-                thanh_tien = round(_thanh_tien_cum(c) * d.so_luong / c.so_luong) if c.so_luong else 0
+                thanh_tien = tien_giao(c, d.so_luong, truoc(p.id, d.order_line_id))
                 ra.update(don_gia=_don_gia(c), thanh_tien=thanh_tien)
                 tong += thanh_tien
             dong.append(ra)
@@ -802,19 +805,16 @@ def _dvt(cum: CumBan) -> str | None:
     return (getattr(d, "dvt_nhom", None) if len(cum.dong) > 1 else None) or getattr(d, "don_vi_tinh", None)
 
 
-def _thanh_tien_cum(cum: CumBan) -> int:
-    return sum(int(getattr(ln, "line_total", 0) or 0) for ln in cum.dong)
-
-
 def _tien_form(cum: CumBan) -> dict:
     """Cột tiền của form lập phiếu, chép nguyên từ dòng đơn. `don_gia` là giá sau CK (để nhân ra thành
     tiền); `don_gia_goc` chỉ có khi dòng có CK, để cột Đơn giá đứng cạnh cột CK không bị hiểu trừ hai lần."""
     ln = cum.dong_dau
     ck_pct = float(ln.ck_pct) if ln.ck_pct else None
     ck_tien = int(ln.ck_tien) if ln.ck_tien else None
-    return {"don_gia": _don_gia(cum), "don_gia_goc": ln.unit_price_snapshot if ck_pct or ck_tien else None,
+    return {"tien_dat": thanh_tien_cum(cum), "so_dat": cum.so_luong,
+            "don_gia": _don_gia(cum), "don_gia_goc": ln.unit_price_snapshot if ck_pct or ck_tien else None,
             "vat_pct": int(ln.vat_pct_estimate or 0), "ck_pct": ck_pct, "ck_tien": ck_tien}
 
 
 def _don_gia(cum: CumBan) -> int:
-    return round(_thanh_tien_cum(cum) / cum.so_luong) if cum.so_luong else 0
+    return round(thanh_tien_cum(cum) / cum.so_luong) if cum.so_luong else 0

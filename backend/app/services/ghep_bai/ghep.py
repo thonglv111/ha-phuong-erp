@@ -763,6 +763,9 @@ class GhepBaiService(BaiGhep2Service):
 
         event.listen(self.db, "before_commit", _cam)
         try:
+            # Khoá như lúc lưu (lệnh trước, bài sau): tính thử ghi đúng những dòng đó rồi mới hoàn
+            # tác, không khoá thì chạy cùng lúc với Lưu là hai bên khoá chéo nhau.
+            self._khoa(self.lien_quan([], bai_ghep_id), bai_ghep_id)
             bg = self._get(bai_ghep_id)
             moc = bg.updated_at
             if bg.trang_thai == TT_NHAP and not bg.giu_cho_bat:

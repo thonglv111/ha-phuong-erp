@@ -11,7 +11,7 @@ from ..models.delivery import LG_DANG_CHUAN_BI, DeliveryRequest, DeliveryTrip
 from ..models.duyet import DuyetLuot
 from ..models.kho_hang import KhoHang
 from ..models.phieu_giao_hang import (
-    PGH_BI_TRA_LAI, PGH_CHO_DUYET, PGH_NHAP, PhieuGiaoHang, PhieuGiaoHangDong,
+    PGH_BI_TRA_LAI, PGH_CHO_DUYET, PGH_DA_HUY, PGH_NHAP, PhieuGiaoHang, PhieuGiaoHangDong,
 )
 from ..models.stock_request import REQ_CANCELLED, REQ_DONE, REQ_REJECTED, StockRequest, StockRequestLine
 from ..models.vat_lieu_kho import VatTuInAn
@@ -94,6 +94,16 @@ class PhieuGiaoHangRepository:
                    PhieuGiaoHangDong.so_luong, PhieuGiaoHang.kho_id)
             .join(PhieuGiaoHang, PhieuGiaoHang.id == PhieuGiaoHangDong.phieu_id)
             .where(PhieuGiaoHang.trang_thai == PGH_CHO_DUYET)).all()]
+
+    def so_cua_dong_don(self, line_ids) -> list[tuple[int, int, int]]:
+        """`[(phieu_id, order_line_id, số)]` của mọi phiếu chưa hủy có dòng đơn trong danh sách."""
+        ids = {int(i) for i in line_ids if i}
+        if not ids:
+            return []
+        return [tuple(r) for r in self.db.execute(
+            select(PhieuGiaoHangDong.phieu_id, PhieuGiaoHangDong.order_line_id, PhieuGiaoHangDong.so_luong)
+            .join(PhieuGiaoHang, PhieuGiaoHang.id == PhieuGiaoHangDong.phieu_id)
+            .where(PhieuGiaoHangDong.order_line_id.in_(ids), PhieuGiaoHang.trang_thai != PGH_DA_HUY)).all()]
 
     def kho_theo_phieu(self, phieu_ids) -> dict[int, int | None]:
         """`{phieu_id: kho_id}` một câu cho cả tập."""

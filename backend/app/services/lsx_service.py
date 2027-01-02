@@ -1990,6 +1990,14 @@ class LsxService:
         self._nap_cd(c.cong_doan_id for c in lsx.cong_doans)
         return lsx
 
+    def cau_khong_con(self, lsx_id: int) -> str:
+        """Câu cho người đang mở một lệnh vừa bị gỡ vì đơn hủy. Rỗng = không phải trường hợp đó."""
+        vet = self.audit.detail_moi_nhat("delete_lsx", f"lsx:{lsx_id}")
+        if not vet.endswith(" đã hủy") or " vì đơn " not in vet:
+            return ""
+        ma, don = vet.removeprefix("Xoá lệnh ").split(" vì đơn ", 1)
+        return f"Lệnh {ma} không còn vì đơn {don}."
+
     def thieu_cua(self, lsx: Lsx) -> list[str]:
         """Checklist CHẶN — còn mã nào thì không cho đánh dấu "Sẵn sàng lập kế hoạch" (§12)."""
         return self.kiem_thieu(lsx)[0]
@@ -4491,6 +4499,8 @@ class LsxService:
         detail = f"Sửa công đoạn lệnh {lsx.ma}: {truoc} → {len(rows)} công đoạn"
         if (ly_do or "").strip():
             detail += f" — lý do: {ly_do.strip()}"
+        # Công đoạn nằm ở bảng con nên mốc sửa của lệnh không tự dời: người đang mở lệnh sẽ không biết.
+        lsx.updated_at = datetime.now(timezone.utc)
         self.audit.create(
             actor_user_id=actor.id, action="update_lsx_routing", target=f"lsx:{lsx.id}",
             detail=detail, commit=False,
@@ -4721,9 +4731,11 @@ class LsxService:
             raise LsxConflict("Lệnh đang Sẵn sàng — bấm Mở lại để sửa rồi mới xoá")
         order_id, ma = lsx.order_id, lsx.ma
         self.repo.delete(lsx)
+        don = self.db.get(Order, order_id)
+        vi_don = f" vì đơn {don.order_no} đã hủy" if don is not None and don.status == STATUS_CANCELLED else ""
         self.audit.create(
             actor_user_id=actor.id, action="delete_lsx", target=f"lsx:{lsx_id}",
-            detail=f"Xoá lệnh {ma}",
+            detail=f"Xoá lệnh {ma}{vi_don}",
         )
         self.repo.commit()
         return order_id

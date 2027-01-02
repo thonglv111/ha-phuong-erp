@@ -1,5 +1,5 @@
 /** Ngăn xem phiếu: dải bốn ô, nhóm theo đơn, lý do chưa lập hóa đơn, nút theo quyền, ẩn tiền, tick lên xe. */
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -257,6 +257,18 @@ describe("NganPhieu: khách trả hàng và hủy phiếu", () => {
     expect(goi.traHang).not.toHaveBeenCalled();
   });
 
+  it("khách đã trả thì ô Giao hàng ghi số trả, không ghi Đủ", async () => {
+    goi.chiTiet.mockImplementation(async () => {
+      const p = daXuat();
+      Object.assign(p.dong[0], { da_tra: 3 });
+      return p;
+    });
+    mo();
+    const o = await screen.findByRole("group", { name: "Giao hàng" });
+    expect(within(o).getByText("Khách trả 3")).toBeInTheDocument();
+    expect(within(o).queryByText(/^Đủ /)).toBeNull();
+  });
+
   it("đang chờ kho nhập lại thì cột Đã lập hóa đơn chỉ còn phần lập được", async () => {
     goi.chiTiet.mockImplementation(async () => {
       const p = daXuat();
@@ -300,5 +312,72 @@ describe("NganPhieu có cách giao", () => {
     expect(await screen.findByText("Tài xế Hải")).toBeInTheDocument();
     expect(screen.getAllByText("29C-555.55")).toHaveLength(1);
     expect(screen.queryByText("Biển số xe giao")).not.toBeInTheDocument();
+  });
+});
+
+
+describe("NganPhieu: đọc lại khi có sự kiện đẩy", () => {
+  /** Mỗi lượt đọc phiếu treo tới khi ca kiểm thử tự trả lời. */
+  const treo = () => {
+    const cho: ((ma: string) => void)[] = [];
+    goi.chiTiet.mockImplementation(() => new Promise((tra) => {
+      cho.push((ma) => tra({ ...chiTietMau(), ma }));
+    }));
+    return cho;
+  };
+  const ngan = (tick: number) => <NganPhieu id={7} eventTick={tick} onDong={() => {}} onDoi={() => {}} />;
+
+  it("có câu trả lời đầu là hiện, sự kiện tới giữa chừng không bắt chờ lại, các lượt đọc không chồng nhau", async () => {
+    const cho = treo();
+    const { rerender } = render(ngan(0));
+    rerender(ngan(1));
+    rerender(ngan(2));
+    expect(goi.chiTiet).toHaveBeenCalledTimes(1);
+    await act(async () => cho[0]("PGH-DAU"));
+    expect(screen.getByText("PGH-DAU")).toBeInTheDocument();
+    // Hai sự kiện trong lúc đang đọc gộp thành đúng một lượt đọc lại, chạy ngầm.
+    expect(goi.chiTiet).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Đang tải…")).not.toBeInTheDocument();
+    await act(async () => cho[1]("PGH-SAU"));
+    expect(screen.getByText("PGH-SAU")).toBeInTheDocument();
+    expect(goi.chiTiet).toHaveBeenCalledTimes(2);
+    expect(goi.soKho).toHaveBeenCalledTimes(2);
+    expect(goi.nhatKy).toHaveBeenCalledTimes(2);
+  });
+
+  it("vừa xác nhận xong thì hiện phiếu liền, không đợi lượt đọc", () => {
+    treo();
+    render(<NganPhieu id={7} daCo={{ ...chiTietMau(), ma: "PGH-VUA-LAP" }} eventTick={0} onDong={() => {}} onDoi={() => {}} />);
+    expect(screen.getByText("PGH-VUA-LAP")).toBeInTheDocument();
+  });
+
+  it("phiếu hiện ngay cả khi sổ kho và nhật ký chưa về", async () => {
+    goi.soKho.mockImplementation(() => new Promise(() => {}));
+    goi.nhatKy.mockImplementation(() => new Promise(() => {}));
+    render(ngan(0));
+    expect(await screen.findByRole("tab", { name: /Hàng giao/ })).toBeInTheDocument();
+  });
+
+  it("câu trả lời của lượt đọc trước khi hủy phiếu không đè phiếu vừa hủy", async () => {
+    const chua = () => {
+      const p = chiTietMau();
+      p.dong.forEach((d) => { d.so_xuat = 0; });
+      return { ...p, trang_thai_hien: "cho_kho" as const };
+    };
+    goi.chiTiet.mockImplementationOnce(async () => chua());
+    const { rerender } = render(ngan(0));
+    await screen.findByRole("button", { name: "Thao tác khác" });
+    const cho = treo();
+    rerender(ngan(1));
+    goi.huy.mockImplementation(async () => ({ ...chua(), ma: "PGH-DA-HUY" }));
+    await userEvent.click(screen.getByRole("button", { name: "Thao tác khác" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: /Hủy phiếu/ }));
+    const khung = within(screen.getByRole("region", { name: "Hủy phiếu PGH-2026-00007" }));
+    await userEvent.type(khung.getByRole("textbox"), "Khách hoãn");
+    await userEvent.click(khung.getByRole("button", { name: "Hủy phiếu" }));
+    expect(await screen.findByText("PGH-DA-HUY")).toBeInTheDocument();
+    await act(async () => cho[0]("PGH-CU"));
+    expect(screen.queryByText("PGH-CU")).not.toBeInTheDocument();
+    expect(screen.getByText("PGH-DA-HUY")).toBeInTheDocument();
   });
 });

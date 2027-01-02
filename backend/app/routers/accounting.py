@@ -1476,6 +1476,7 @@ def create_payment_receipt_gop(
     except (AccountingValidationError, AccountingConflict, AccountingNotFound) as exc:
         raise _map_error(exc) from None
     _bao_cac_don_cua_phieu_thu(row, "sales_invoice_receipt_created")
+    _bao_neu_doi_coc(row)
     bao_ck_ke(db, svc.repo, actor_id=user.id,
               order_ids=sorted({d.get("order_id") for d in row.get("lines") or [] if d.get("order_id")}))
     # Dòng cọc = thu cọc thật: đủ cọc ⇒ báo Sale + tự xuống SX, đúng như thu cọc lẻ trên đơn.
@@ -1490,6 +1491,15 @@ def create_payment_receipt_gop(
         if moi:
             _bao_xuong_sx(db, d, user)
     return PaymentReceiptOut(**row)
+
+
+def _bao_neu_doi_coc(row: dict) -> None:
+    """Phiếu thu có phần cọc ⇒ báo màn Xếp lịch."""
+    from .orders import _bao_coc_doi
+
+    if row.get("source_type") == "order_deposit" or any(
+            d.get("sales_invoice_id") is None and d.get("order_id") for d in row.get("lines") or []):
+        _bao_coc_doi()
 
 
 def _bao_cac_don_cua_phieu_thu(row: dict, event_type: str) -> None:
@@ -1553,6 +1563,7 @@ def update_payment_receipt(
     except (AccountingValidationError, AccountingConflict, AccountingNotFound) as exc:
         raise _map_error(exc) from None
     _notify_accounting_changed(row.get("code"))
+    _bao_neu_doi_coc(row)
     return PaymentReceiptOut(**row)
 
 
@@ -1573,6 +1584,7 @@ def mark_payment_receipt_received(
     except (AccountingValidationError, AccountingConflict, AccountingNotFound) as exc:
         raise _map_error(exc) from None
     _notify_accounting_changed(row.get("code"))
+    _bao_neu_doi_coc(row)
     bao_ck_ke(svc.repo.db, svc.repo, actor_id=user.id,
               order_ids=sorted({d.get("order_id") for d in row.get("lines") or [] if d.get("order_id")}
                                | ({row["order_id"]} if row.get("order_id") else set())))
@@ -1590,6 +1602,7 @@ def cancel_payment_receipt(
         row = svc.cancel_receipt(receipt_id, actor=user, reason=payload.reason)
     except (AccountingValidationError, AccountingConflict, AccountingNotFound) as exc:
         raise _map_error(exc) from None
+    _bao_neu_doi_coc(row)
     if len(row.get("lines") or []) > 1:
         # Phiếu gộp: báo từng đơn; có dòng cọc thì màn Đơn hàng bán / hàng chờ ghi cọc tự tải lại.
         _bao_cac_don_cua_phieu_thu(row, "accounting_changed")

@@ -1,13 +1,14 @@
 // Tab "Quy trình" trong ngăn chứng từ (ảnh chu-02, `road-view.tsx` của qt-mold): đường đi nằm ngang ở trên, bảng
 // Lúc, Ai, Làm gì, Nội dung, Lần gửi ở dưới. Ngăn tự nạp đường đi bằng `useDuongChungTu` (dải trả lại và số trên
 // tab cũng đọc câu trả lời này).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { authed } from "../../api/client";
 import type { DuongChungTu, TruongLoai } from "../../api/duyet";
 import { AnhNguoi } from "./ChuoiNguoi";
 import { DuongDi } from "./SoDoDuongDi";
 import { cacCot, cacO, lucChu, suKien, type SauDuyet, type SuKien } from "./duongDi";
+import { useDocNoiTiep } from "../../lib/useDocNoiTiep";
 import "./duong-di.css";
 
 /** Câu trả lời của `/documents/{type}/{id}/road`, kèm nhãn trường của loại (đã bỏ trường người xem không thấy). */
@@ -26,15 +27,13 @@ export function useDuongChungTu(token: string, loai: string, id: string | number
   const khoa = id === null ? "" : `${loai}/${id}`;
   const [co, setCo] = useState<{ khoa: string; duong: DuongNgan | null; loi: boolean }>({ khoa: "", duong: null, loi: false });
   const [lan, setLan] = useState(0);
-  useEffect(() => {
-    if (!khoa) return;
-    let bo = false;
-    authed<DuongNgan>(`/api/duyet/documents/${encodeURIComponent(loai)}/${encodeURIComponent(String(id))}/road`, token)
-      .then((duong) => !bo && setCo({ khoa, duong: { ...duong, loai }, loi: false }))
-      // Nạp lại mà hỏng thì giữ cái đang xem.
-      .catch(() => !bo && setCo((cu) => ({ khoa, duong: cu.khoa === khoa ? cu.duong : null, loi: true })));
-    return () => { bo = true; };
-  }, [token, khoa, loai, id, nhip, lan]);
+  useDocNoiTiep(
+    khoa && `${token}|${khoa}`, `${String(nhip)}:${lan}`,
+    () => authed<DuongNgan>(`/api/duyet/documents/${encodeURIComponent(loai)}/${encodeURIComponent(String(id))}/road`, token),
+    (duong) => setCo({ khoa, duong: { ...duong, loai }, loi: false }),
+    // Nạp lại mà hỏng thì giữ cái đang xem.
+    () => setCo((cu) => ({ khoa, duong: cu.khoa === khoa ? cu.duong : null, loi: true })),
+  );
   const taiLai = useCallback(() => setLan((n) => n + 1), []);
   const dung = co.khoa === khoa;
   return {

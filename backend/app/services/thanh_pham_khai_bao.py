@@ -46,8 +46,11 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
+from sqlalchemy.exc import IntegrityError
+
 from ..models.vat_lieu_kho import VatTuInAn
 from ..repositories.don_vi_do_repo import DonViDoRepository
+from .catalog_excel import _ep_mo_giao_dich
 
 #: Tiền tố mã thành phẩm. `ma` chỉ 30 ký tự nên `TP-` + mã khách (`KH001`) + `-001` là vừa.
 TIEN_TO = "TP"
@@ -147,23 +150,33 @@ def _khai_moi(db, *, customer_id: int | None, ten: str, dvt: str | None,
               order_id: int | None = None, order_line_id: int | None = None) -> VatTuInAn:
     """Đẻ một mã thành phẩm MỚI thuộc `customer_id`. `flush()` chứ không `commit()`: nơi gọi làm chủ
     giao dịch — `confirm()` chốt đơn và khai thành phẩm phải đi CHUNG một giao dịch."""
-    obj = VatTuInAn(
-        ma=_ma_ke_tiep(db),
-        la_thanh_pham=True,
-        # NGUYÊN VĂN mô tả dòng đơn (PRD L3) — kho tìm bằng đúng cái tên khách đặt. Cắt 150 theo
-        # `vat_tu_in_an.ten`.
-        ten=(ten or "").strip()[:150] or "(chưa có tên)",
-        don_vi_gia=ma_don_vi(db, dvt),
-        don_gia=0,
-        customer_id=customer_id,
-        # `order_id` / `order_line_id` = đơn ĐẦU TIÊN đặt món này, giữ để tra nguồn gốc. KHÔNG
-        # dùng làm khoá định danh và KHÔNG cập nhật ở lần đặt sau (xem đầu file).
-        order_id=order_id,
-        order_line_id=order_line_id,
-        ghi_chu=None,
-    )
-    db.add(obj)
-    db.flush()
+    # Hai người chốt đơn cùng lúc có thể cùng tính ra một mã: người ghi sau vướng khoá trùng mã, bỏ
+    # riêng dòng đó (savepoint) rồi lấy mã kế tiếp. Đơn đang chốt vẫn đi tiếp.
+    _ep_mo_giao_dich(db)
+    for lan in range(20):
+        obj = VatTuInAn(
+            ma=_ma_ke_tiep(db),
+            la_thanh_pham=True,
+            # NGUYÊN VĂN mô tả dòng đơn (PRD L3) — kho tìm bằng đúng cái tên khách đặt. Cắt 150 theo
+            # `vat_tu_in_an.ten`.
+            ten=(ten or "").strip()[:150] or "(chưa có tên)",
+            don_vi_gia=ma_don_vi(db, dvt),
+            don_gia=0,
+            customer_id=customer_id,
+            # `order_id` / `order_line_id` = đơn ĐẦU TIÊN đặt món này, giữ để tra nguồn gốc. KHÔNG
+            # dùng làm khoá định danh và KHÔNG cập nhật ở lần đặt sau (xem đầu file).
+            order_id=order_id,
+            order_line_id=order_line_id,
+            ghi_chu=None,
+        )
+        try:
+            with db.begin_nested():
+                db.add(obj)
+                db.flush()
+            break
+        except IntegrityError:
+            if lan == 19:
+                raise
     # Nhớ đơn vị dòng đơn của món VỪA đẻ (không phải cột): lần ghi này mà hỏng thì món bị hoàn tác,
     # câu báo lỗi phải chỉ vào danh mục đơn vị chứ không vào món đó.
     obj.dvt_vua_de = (dvt or "").strip()

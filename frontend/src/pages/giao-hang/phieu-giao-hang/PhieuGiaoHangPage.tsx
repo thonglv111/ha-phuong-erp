@@ -5,7 +5,7 @@ import { Download, EyeOff, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ApiError } from "../../../api/client";
-import { phieuGiaoHangApi, type PhieuGiaoBoLoc, type PhieuGiaoDs } from "../../../api/phieuGiaoHang";
+import { phieuGiaoHangApi, type PhieuGiaoBoLoc, type PhieuGiaoChiTiet, type PhieuGiaoDs } from "../../../api/phieuGiaoHang";
 import { useCan, useTat } from "../../../auth/permissions";
 import { useAuth } from "../../../auth/useAuth";
 import type { NavigateFn } from "../../../components/AppShell";
@@ -17,6 +17,7 @@ import { useTimTre, useTrangTheoKhoa } from "../../ke-toan/shared/trangPhieu";
 import { docThamSoMan, useDongBoUrl } from "../../ke-toan/shared/urlMan";
 import { ThanhLoc } from "../../thanh-loc/ThanhLoc";
 import { DaiViec, NutTraViec, useViecTrenPhieu } from "../../../components/phan-viec/DaiViec";
+import { useDocNoiTiep } from "../../../lib/useDocNoiTiep";
 import { nhacHopThu } from "../../../lib/demHopThu";
 import { BangPhieu, COT_PGH } from "./BangPhieu";
 import {
@@ -65,6 +66,8 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, 
   // Ngăn lập phiếu: `id` null là phiếu mới, có số là sửa phiếu Nháp hoặc Bị trả lại.
   /** Phiếu vừa xác nhận nhưng kho chưa xuất được: câu báo ở ngăn phiếu. */
   const [loiKho, setLoiKho] = useState<{ id: number; cau: string } | null>(null);
+  /** Phiếu vừa xác nhận: ngăn hiện liền nội dung này. */
+  const [vuaLap, setVuaLap] = useState<PhieuGiaoChiTiet | null>(null);
   const [lap, setLap] = useState<{ id: number | null; donId?: number } | null>(null);
   useEffect(() => {
     if (moPhieu != null) setMo(moPhieu);
@@ -94,49 +97,31 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, 
       return moi;
     });
 
-  const lanTai = useRef(0);
-  const load = useCallback(() => {
-    if (!token) return;
-    const lan = ++lanTai.current;
-    setLoading(true);
-    phieuGiaoHangApi.danhSach(token, { ...thamSoLoc(loc, timTre, ky), trang, moi_trang: size })
-      .then((r) => {
-        if (lan !== lanTai.current) return;
-        setDs(r);
-        setLoi(null);
-      })
-      .catch((e) => {
-        if (lan !== lanTai.current) return;
-        setDs(null);
-        setLoi(e instanceof ApiError ? e.message : "Không tải được danh sách phiếu giao hàng.");
-      })
-      .finally(() => {
-        if (lan === lanTai.current) setLoading(false);
-      });
-  }, [token, loc, timTre, ky, trang, size]);
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const taiBoLoc = useCallback(() => {
-    if (!token) return;
-    // Hỏng thì chỉ thiếu danh sách chọn trong bộ lọc, bảng vẫn chạy.
-    phieuGiaoHangApi.boLoc(token).then(setBoLoc).catch(() => undefined);
-  }, [token]);
-  useEffect(() => {
-    taiBoLoc();
-  }, [taiBoLoc]);
-
-  // Sự kiện đẩy (SSE): bảng, số trên tab tự nạp lại (ngăn đang mở nhận cùng `eventTick`).
-  const moiNhat = useRef({ load, taiBoLoc });
-  moiNhat.current = { load, taiBoLoc };
-  const tickDau = useRef(eventTick);
-  useEffect(() => {
-    if (eventTick === tickDau.current) return;
-    tickDau.current = eventTick;
-    moiNhat.current.load();
-    moiNhat.current.taiBoLoc();
-  }, [eventTick]);
+  // Bảng và bộ lọc đọc lại khi có sự kiện đẩy (SSE) hoặc vừa ghi xong, mỗi lúc một lượt: một lần xác nhận
+  // kéo theo vài sự kiện liền nhau, đọc chồng lên nhau thì phiếu vừa lập phải chờ sau cả chục lượt.
+  const [lanTai, setLanTai] = useState(0);
+  const load = useCallback(() => setLanTai((n) => n + 1), []);
+  const nhip = `${eventTick}:${lanTai}`;
+  const thamSo = { ...thamSoLoc(loc, timTre, ky), trang, moi_trang: size };
+  useDocNoiTiep(
+    token ? `${token}|${JSON.stringify(thamSo)}` : "", nhip,
+    () => {
+      setLoading(true);
+      return phieuGiaoHangApi.danhSach(token!, thamSo);
+    },
+    (r) => {
+      setDs(r);
+      setLoi(null);
+      setLoading(false);
+    },
+    (e) => {
+      setDs(null);
+      setLoi(e instanceof ApiError ? e.message : "Không tải được danh sách phiếu giao hàng.");
+      setLoading(false);
+    },
+  );
+  // Hỏng thì chỉ thiếu danh sách chọn trong bộ lọc, bảng vẫn chạy.
+  useDocNoiTiep(token ?? "", nhip, () => phieuGiaoHangApi.boLoc(token!), setBoLoc, () => undefined);
 
   async function xuatExcel() {
     if (!token || dangXuat) return;
@@ -232,8 +217,8 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, 
       )}
 
       {mo != null && (
-        <NganPhieu key={mo} id={mo} loiXuatKho={loiKho?.id === mo ? loiKho.cau : null} eventTick={eventTick} navigate={navigate} len={len} xuong={xuong}
-          onDong={() => setMo(null)} onDoi={() => { setLoiKho(null); load(); }}
+        <NganPhieu key={mo} id={mo} daCo={vuaLap?.id === mo ? vuaLap : null} loiXuatKho={loiKho?.id === mo ? loiKho.cau : null} eventTick={eventTick} navigate={navigate} len={len} xuong={xuong}
+          onDong={() => { setMo(null); setVuaLap(null); }} onDoi={() => { setLoiKho(null); load(); }}
           onSua={(id) => {
             setMo(null);
             setLap({ id });
@@ -246,7 +231,8 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, 
           traViec={viec.viecId && token
             ? <NutTraViec token={token} viec={viec} onXong={() => { viec.bo(); setLap(null); }} /> : undefined}
           onDong={() => { viec.bo(); setLap(null); }}
-          onXong={(id, loiXuatKho) => {
+          onXong={(id, loiXuatKho, phieu) => {
+            setVuaLap(phieu ?? null);
             setLoiKho(loiXuatKho ? { id, cau: loiXuatKho } : null);
             if (viec.viecId) {
               nhacHopThu();
@@ -255,7 +241,6 @@ export function PhieuGiaoHangPage({ navigate, eventTick = 0, moPhieu, lapTuDon, 
             setLap(null);
             setMo(id);
             load();
-            taiBoLoc();
           }} />
       )}
     </main>
