@@ -182,7 +182,7 @@ Các bước này không nối nhau, thử riêng từng dòng được. Dùng �
 - Lệnh in kỹ thuật số có thêm công đoạn Cắt thành phẩm thì hàng vào Thành phẩm xưởng, vì máy cắt chưa khai kho cửa hàng. Kịch bản 4 vì thế chỉ dùng một công đoạn.
 - Bản dev còn nhiều lệnh và yêu cầu cũ: Hàng chờ tiếp nhận 86 lệnh, Xếp lịch 109 lệnh, Kế hoạch vật tư 662 dòng. Muốn thấy đơn thử thì gõ mã lệnh vào ô tìm.
 - Yêu cầu xuất vừa sinh ra đã ghi Quá hạn, vì hạn đặt đúng lúc đẩy lệnh.
-- Ô Xuất từ kho tự chọn kho đang có nhiều hàng nhất, có khi là kho mình không giữ. Xem lại ô này trước khi bấm Tạo và ghi sổ.
+- Ô Xuất từ kho lấy theo kho ghi trên yêu cầu. Yêu cầu không ghi kho thì ô chọn kho đang có nhiều hàng nhất, có khi là kho mình không giữ: xem lại trước khi bấm Tạo và ghi sổ.
 
 ## Đã bấm thử
 
@@ -198,7 +198,7 @@ Ngày 01/01/2027 bấm thêm trên cùng bản chép đó:
 - Kịch bản 8: đủ 26 bước, 24 bước đúng, hai bước lộ lỗi là 8.14 và 8.20, đã sửa cùng ngày và bấm lại đúng.
 - Hủy chứng từ, hai người cùng làm một phiếu, bấm trên khổ điện thoại: đã thử, kết quả ở mục dưới.
 
-Bốn lỗi tìm thấy khi bấm, đã sửa ở mã nguồn cả hai bản và bấm lại đạt, chưa đưa lên ihp-dev:
+Bốn lỗi tìm thấy khi bấm, đã sửa và bấm lại đạt:
 
 1. Bài ghép tính số dư sai khi công đoạn sau in đổi từ tờ sang cái. Bài báo đủ hàng nhưng một lệnh ghi Dư -48. Nay ghi Dư 1.
 2. Ở Lập phiếu xuất kho, gợi ý kho về muộn đè lên kho người dùng vừa chọn. Nay giữ nguyên kho đã chọn.
@@ -212,6 +212,19 @@ Lỗi tìm thấy ngày 01/01/2027, đã sửa trong ngày:
 7. Hủy phiếu thu cọc sau khi lệnh đã sinh mà vẫn đẩy được lệnh xuống xưởng. Nay Xếp lịch ghi Chưa đủ cọc và số đơn, không cho đẩy tới khi thu đủ.
 
 Phiếu trả 500 tờ đã ghi sổ trên bản thử không tự sửa, tồn kho vẫn dôi 365 tờ.
+
+### Chạy lại từ đầu, ngày 01/01 và 02/01/2027
+
+Chạy lại cả 8 kịch bản trên bản chép dữ liệu ihp-dev ở máy lập trình, đăng nhập đúng 12 người trong phân công. Các bước đều đạt, gồm những ca đã sửa ngày 01/01: trả vật tư, cọc, đơn đã hủy, báo giá và phiếu thu. Khổ điện thoại mới thử trên trình duyệt (375 px), chưa thử máy thật. Chưa bấm trên chính ihp-dev.
+
+Đợt này ghi 19 lỗi. 18 lỗi đã sửa và bấm lại đạt. Lỗi còn lại là các tài khoản mẫu tự mở lại trên ihp-dev sau mỗi lần đưa bản mới lên, phải đổi cấu hình máy chủ nên còn chờ duyệt.
+
+Những chỗ thao tác khác trước:
+
+- Ô Xuất từ kho lấy đúng kho ghi trên yêu cầu. Kho đó hết hàng, hoặc yêu cầu không ghi kho, thì mới gợi ý kho nhiều hàng nhất.
+- Đơn đã hủy mà xưởng đang làm dở: đơn vẫn nằm ở Theo dõi sản xuất với thẻ Đơn đã hủy tới khi xưởng kết thúc công đoạn đó. Công đoạn chưa bắt đầu không bắt đầu và không xin vật tư được nữa.
+- Bấm tin giao lệnh trong Hộp thư thì mở thẳng lệnh hoặc bài ghép đó.
+- Tiền trên phiếu giao lúc soạn bằng đúng tiền sau khi lưu. Giao nhiều lần thì cộng lại bằng tiền đơn.
 
 ### Ngoài kịch bản, thử ngày 01/01/2027
 
