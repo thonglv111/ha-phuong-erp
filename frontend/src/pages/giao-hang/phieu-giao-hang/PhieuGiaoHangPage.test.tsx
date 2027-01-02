@@ -135,4 +135,19 @@ describe("PhieuGiaoHangPage", () => {
     render(<PhieuGiaoHangPage lapTuDon={3} viecId={5} />);
     expect(await screen.findByText("lập id=9 đơn=undefined")).toBeInTheDocument();
   });
+
+  it("năm sự kiện đẩy dồn lúc đang đọc thì chỉ đọc thêm một lượt", async () => {
+    const { rerender } = render(<PhieuGiaoHangPage eventTick={0} />);
+    await screen.findByText("PGH-2026-00007");
+    const truoc = [goi.danhSach.mock.calls.length, goi.boLoc.mock.calls.length];
+    let xong = (_v: unknown) => {};
+    goi.danhSach.mockImplementationOnce(() => new Promise((r) => { xong = r; }));
+    for (let i = 1; i <= 5; i++) rerender(<PhieuGiaoHangPage eventTick={i} />);
+    expect(goi.danhSach.mock.calls.length).toBe(truoc[0] + 1);
+    xong(dsMau(true));
+    await waitFor(() => expect(goi.danhSach.mock.calls.length).toBe(truoc[0] + 2));
+    await waitFor(() => expect(goi.boLoc.mock.calls.length).toBe(truoc[1] + 2));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(goi.danhSach.mock.calls.length).toBe(truoc[0] + 2);
+  });
 });

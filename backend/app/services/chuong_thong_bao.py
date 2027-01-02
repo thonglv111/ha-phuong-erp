@@ -15,6 +15,8 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..models.bai_ghep import BaiGhep
+from ..models.lsx import Lsx
 from ..models.order import Order
 from ..models.quotation import Quote
 from ..repositories.hop_thu_repo import TIN_CUA_VIEC, HopThuRepository
@@ -199,6 +201,10 @@ def _dich(kenh: str, ma: str | None, tra_id: dict[tuple[str, str], int], loai: s
             params["openQuoteId"] = tra_id[("quote", ma)]
         elif kenh == "don_hang_ban" and ("order", ma) in tra_id:
             params["openOrderId"] = tra_id[("order", ma)]
+        elif kenh == "san_xuat" and ("lsx", ma) in tra_id:
+            params["openLsxId"] = tra_id[("lsx", ma)]
+        elif kenh == "san_xuat" and ("bai", ma) in tra_id:
+            params["openBaiGhepId"] = tra_id[("bai", ma)]
     return ChuongDich(kenh=kenh, params=params)
 
 
@@ -230,7 +236,11 @@ def _tra_id(db: Session, dong: list[dict]) -> dict[tuple[str, str], int]:
     quotes = {d["source_code"] for d in dong if d["channel"] == "bao_gia" and d["source_code"]}
     orders = {d["source_code"] for d in dong if d["channel"] == "don_hang_ban" and d["source_code"]}
     don_mua = {d["source_code"] for d in dong if d["channel"] in ("thu_mua", "ke_toan") and d["source_code"]}
+    lenh = {d["source_code"] for d in dong if d["channel"] == "san_xuat" and d["source_code"]}
     kq: dict[tuple[str, str], int] = {}
+    if lenh:
+        for khoa, cot_id, cot_ma in (("lsx", Lsx.id, Lsx.ma), ("bai", BaiGhep.id, BaiGhep.ma)):
+            kq.update({(khoa, ma): i for i, ma in db.execute(select(cot_id, cot_ma).where(cot_ma.in_(lenh))).all()})
     if don_mua:
         kq.update({("don_mua", ma): i for ma, i in HopThuRepository(db).id_don_mua(don_mua).items()})
     if quotes:

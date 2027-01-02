@@ -177,6 +177,7 @@ class DonDongOut(BaseModel):
 
     order_id: int
     order_no: str
+    don_da_huy: bool = False
     khach_hang: str | None = None
     phu_trach: str | None = None
     so_mon: int = 0

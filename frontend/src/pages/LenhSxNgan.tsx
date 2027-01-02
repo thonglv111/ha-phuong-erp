@@ -547,6 +547,7 @@ export function LenhSxNgan({
           <span className="lsn-the">
             <PillKhau khau={td.khau} ct={td.khau_chi_tiet} />
             {tt?.da_dong && <TheDaDong />}
+            {tt?.don_da_huy && <span className="lds-tag lds-do">Đơn đã hủy</span>}
           </span>
         ) : undefined
       }

@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session, selectinload
 from ...models.customer import Customer
 from ...models.department import Department
 from ...models.lsx import TT_DA_DONG, TT_DA_XUONG_XUONG, Lsx, LsxCongDoan
-from ...models.order import STATUS_ORDERED, Order, OrderLine
+from ...models.order import STATUS_CANCELLED, Order, OrderLine
 from ...models.san_xuat import BUOC_THUE_NGOAI, CV_DANG_CHAY, CV_HOAN_THANH, CV_TAM_DUNG
 from ...models.user import User
 from ...repositories.bai_ghep_repo import BaiGhepRepository
@@ -98,7 +98,7 @@ def _cau_don(sale_ids: set[int] | None, *, q: str | None = None, khach_hang_id: 
              phu_trach_id: int | None = None, tu_ngay: date | None = None,
              den_ngay: date | None = None, moc: str = "chot"):
     stmt = (select(Order).options(selectinload(Order.lines))
-            .where(Order.status == STATUS_ORDERED, Order.san_xuat_released_at.is_not(None)))
+            .where(pham_vi.don_con_o_xuong(), Order.san_xuat_released_at.is_not(None)))
     stmt = pham_vi.loc_don(stmt, sale_ids)
     if khach_hang_id is not None:
         stmt = stmt.where(Order.customer_id == khach_hang_id)
@@ -128,7 +128,7 @@ def _tinh(db: Session, orders: list[Order], bay_gio: datetime) -> tuple[dict[int
     lenh = XepLichLenhRepository(db).lsx_theo_ids(lsx_ids)
     chay = [i for i in lsx_ids if lenh[i].trang_thai in TT_DA_XUONG_XUONG]
     bc, tinh = danh_sach._soi(db, chay, bay_gio) if chay else (None, {})
-    tom = dhsx.tom_tat_nhieu_don(db, orders, nguon_san=nguon, lenh_san=lenh, bc_san=bc)
+    tom = dhsx.tom_tat_nhieu_don(db, orders, nguon_san=nguon, lenh_san=lenh, bc_san=bc, ca_don_huy=True)
     ncc = tron_goi_theo_lenh(db, lsx_ids)
     tron_goi = set(ncc)
 
@@ -162,6 +162,11 @@ def _tinh(db: Session, orders: list[Order], bay_gio: datetime) -> tuple[dict[int
         for m in t["mon"]:
             n = theo_khoa.get(m["khoa"]) or {}
             ls = [lenh_mot(x) for x in m["lenh"]]
+            if o.status == STATUS_CANCELLED:
+                # Đơn đã hủy chỉ còn phần đã xuống xưởng; dòng khác không còn việc gì để theo dõi.
+                ls = [x for x in ls if x["da_xuong"]]
+                if not ls:
+                    continue
             co = sorted({c for x in ls for c in x["co"]}, key=THU_TU_CO.index)
             if m["o"] == dhsx.O_DONG_THIEU:
                 co.append(CO_DONG_THIEU)
@@ -235,7 +240,12 @@ def _dong_don(o: Order, t: dict, *, khach: str | None, phu_trach: str | None, ho
         buoc_vuong = next((x["buoc"] for m in vuong for x in m["lenh"] if ly_do in x["co"] and x["buoc"]), None)
 
     nhom = CHIP_DA_GIAO if giao_xong else CHIP_CHO_GIAO if du_hang else CHIP_DANG_LAM
-    can_de_y = not giao_xong and (
+    # Đơn đã hủy không còn hẹn giao khách: không đếm trễ, không nhắc vướng, chỉ còn việc dở ở xưởng.
+    da_huy = o.status == STATUS_CANCELLED
+    if da_huy:
+        tre = con = ly_do = None
+        nhom, vuong = CHIP_DANG_LAM, []
+    can_de_y = not da_huy and not giao_xong and (
         bool(vuong) or bool(tre) or (con is not None and con <= NGAY_SAT_HAN and not du_hang)
     )
     dau = mons[0] if mons else None
@@ -244,6 +254,7 @@ def _dong_don(o: Order, t: dict, *, khach: str | None, phu_trach: str | None, ho
     return {
         "order_id": o.id,
         "order_no": o.order_no,
+        "don_da_huy": da_huy,
         "khach_hang": khach,
         "phu_trach": phu_trach,
         "so_mon": so_mon,
@@ -278,6 +289,7 @@ def _dong_da_giao(o: Order, *, khach: str | None, phu_trach: str | None) -> dict
     dau = cums[0] if cums else None
     return {
         "order_id": o.id, "order_no": o.order_no, "khach_hang": khach, "phu_trach": phu_trach,
+        "don_da_huy": o.status == STATUS_CANCELLED,
         "so_mon": len(cums), "mon_dau": dau.ten if dau else None,
         "so_luong": int(dau.so_luong) if dau and len(cums) == 1 else None,
         "don_vi": dau.dvt if dau and len(cums) == 1 else None,
@@ -500,7 +512,7 @@ def phu_trach_loc(db: Session, *, sale_ids: set[int] | None) -> list[dict]:
 
     chu = pham_vi.chu_don().label("chu")
     sub = pham_vi.loc_don(
-        select(chu).where(Order.status == STATUS_ORDERED, Order.san_xuat_released_at.is_not(None)),
+        select(chu).where(pham_vi.don_con_o_xuong(), Order.san_xuat_released_at.is_not(None)),
         sale_ids,
     ).subquery()
     rows = db.execute(
@@ -517,7 +529,7 @@ def khach_loc(db: Session, *, sale_ids: set[int] | None) -> list[dict]:
     stmt = pham_vi.loc_don(
         select(Customer.id, Customer.name, func.count(Order.id))
         .join(Order, Order.customer_id == Customer.id)
-        .where(Order.status == STATUS_ORDERED, Order.san_xuat_released_at.is_not(None)),
+        .where(pham_vi.don_con_o_xuong(), Order.san_xuat_released_at.is_not(None)),
         sale_ids,
     ).group_by(Customer.id, Customer.name).order_by(Customer.name)
     return [{"id": i, "ten": t or f"Khách #{i}", "so": n} for i, t, n in db.execute(stmt).all()]

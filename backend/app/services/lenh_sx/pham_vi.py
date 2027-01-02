@@ -18,12 +18,14 @@ xuống xưởng. Lệnh nháp/đang lập vẫn xem ở màn Kế hoạch sản
 from __future__ import annotations
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.orm import Session
 
-from ...models.lsx import TT_DA_XUONG_XUONG, Lsx
-from ...models.order import STATUS_ORDERED, Order
+from ...models.bai_ghep_cong_doan import BaiGhepCongDoanMap
+from ...models.lsx import TT_DA_PHAT_HANH, TT_DA_XUONG_XUONG, Lsx
+from ...models.order import STATUS_CANCELLED, STATUS_ORDERED, Order
 from ...models.role import SCOPE_ALL, SCOPE_DEPARTMENT, SCOPE_OWN
+from ...models.san_xuat import CV_DANG_CHAY, CV_TAM_DUNG, SanXuatCongViec
 from ...models.user import User
 from ...repositories.org_scope import chu_cua, chu_theo_khach, dept_subtree_ids, nhom_dung_chung_user_ids
 
@@ -89,6 +91,20 @@ def _don_trong_pham_vi(db: Session, order: Order | None, sale_ids: set[int] | No
     return order is not None and chu_cua(db, order.customer_id, order.sale_user_id) in sale_ids
 
 
+def don_con_o_xuong():
+    """Đơn còn mặt ở Theo dõi sản xuất: đơn đã chốt, hoặc đơn đã hủy mà xưởng còn công đoạn làm dở (đang
+    chạy, tạm dừng). Công đoạn chưa bắt đầu của đơn hủy không mở được nữa nên không giữ đơn lại."""
+    do_dang = SanXuatCongViec.trang_thai.in_((CV_DANG_CHAY, CV_TAM_DUNG))
+    cua_don = and_(Lsx.order_id == Order.id, Lsx.trang_thai == TT_DA_PHAT_HANH)
+    rieng = exists().where(cua_don, SanXuatCongViec.lsx_id == Lsx.id, do_dang)
+    chung = exists().where(
+        cua_don, BaiGhepCongDoanMap.lsx_id == Lsx.id,
+        SanXuatCongViec.bai_ghep_cong_doan_id == BaiGhepCongDoanMap.bai_ghep_cong_doan_id, do_dang,
+    )
+    return or_(Order.status == STATUS_ORDERED,
+               and_(Order.status == STATUS_CANCELLED, or_(rieng.correlate(Order), chung.correlate(Order))))
+
+
 def chan_ngoai_pham_vi(db: Session, lsx: Lsx | None, sale_ids: set[int] | None) -> None:
     """404 khi lệnh không có / chưa xuống xưởng, 403 khi có thật mà ngoài phạm vi.
 
@@ -105,7 +121,8 @@ def chan_ngoai_pham_vi(db: Session, lsx: Lsx | None, sale_ids: set[int] | None) 
 def chan_don_ngoai_pham_vi(db: Session, order: Order | None, sale_ids: set[int] | None) -> None:
     """Cùng luật cho ngăn đơn của Theo dõi: 404 khi đơn không có hoặc chưa giao xưởng, 403 khi
     ngoài phạm vi. Thân lỗi không mang chữ nào của nội dung đơn."""
-    if order is None or order.status != STATUS_ORDERED or order.san_xuat_released_at is None:
+    if order is None or order.san_xuat_released_at is None or db.execute(
+            select(Order.id).where(Order.id == order.id, don_con_o_xuong())).first() is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy đơn đã giao xưởng")
     if _don_trong_pham_vi(db, order, sale_ids):
         return

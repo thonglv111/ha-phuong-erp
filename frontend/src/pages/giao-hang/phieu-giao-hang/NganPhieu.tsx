@@ -3,7 +3,7 @@
  *  Menu ⋯ có Hủy phiếu; Khách trả hàng khi còn số trả được. Nút chính là việc làm tiếp mà người xem có
  *  quyền. */
 import { FilePlus2, Pencil, Phone, Printer, Undo2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { ApiError } from "../../../api/client";
 import { NHAN_CACH_GIAO } from "../../../api/giaoHangHp";
@@ -12,6 +12,7 @@ import {
 } from "../../../api/phieuGiaoHang";
 import { useCan } from "../../../auth/permissions";
 import { useAuth } from "../../../auth/useAuth";
+import { useDocNoiTiep } from "../../../lib/useDocNoiTiep";
 import type { NavigateFn } from "../../../components/AppShell";
 import { Button } from "../../../components/Button";
 import { ChungTuKhoNoi } from "../../../components/ChungTuKhoNoi";
@@ -44,9 +45,11 @@ const CON_GHI_DUOC = ["xuat_mot_phan", "cho_hoa_don", "hoa_don_mot_phan"];
 const SAU_DUYET = [{ unit: { id: "kho", title: "Gửi kho xuất" }, title: null }];
 
 export function NganPhieu({
-  id, eventTick, loiXuatKho, navigate, len, xuong, onDong, onDoi, onSua, chiXem = false,
+  id, daCo, eventTick, loiXuatKho, navigate, len, xuong, onDong, onDoi, onSua, chiXem = false,
 }: {
   id: number;
+  /** Nội dung phiếu đã cầm sẵn trong tay (vừa xác nhận xong): hiện liền, đọc lại chạy ngầm. */
+  daCo?: PhieuGiaoChiTiet | null;
   eventTick: number;
   /** Vừa xác nhận xong mà kho chưa xuất được. */
   loiXuatKho?: string | null;
@@ -66,7 +69,7 @@ export function NganPhieu({
   const coTien = can("phieu_giao_hang", "view_cost");
   const dienThoai = useLaDienThoai();
   const moDon = useMoDon(navigate);
-  const [p, setP] = useState<PhieuGiaoChiTiet | null>(null);
+  const [p, setP] = useState<PhieuGiaoChiTiet | null>(daCo ?? null);
   const [soKho, setSoKho] = useState<PhieuGiaoSoKho[] | null>(null);
   const [nhatKy, setNhatKy] = useState<PhieuGiaoNhatKy[] | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
@@ -75,9 +78,16 @@ export function NganPhieu({
   const [dangGhiHd, setDangGhiHd] = useState(false);
   const [phieuKho, setPhieuKho] = useState<number | null>(null);
   const [lamMoi, setLamMoi] = useState(0);
+  const [docLaiPhieu, setDocLaiPhieu] = useState(0);
+  /** Đổi ở chỗ khác mà ngăn chưa có số mới (đường duyệt, in, ghi hóa đơn): đọc lại cả ba phần. */
+  const docLai = () => {
+    setDocLaiPhieu((n) => n + 1);
+    setLamMoi((n) => n + 1);
+  };
   const [dangTra, setDangTra] = useState(false);
   /** Phiếu vừa đổi từ trong ngăn: nạp lại ngăn (sổ kho, nhật ký) và bảng bên dưới. */
   const vuaDoi = (moi: PhieuGiaoChiTiet) => {
+    boPhieu();
     setP(moi);
     setLoi(null);
     setLamMoi((n) => n + 1);
@@ -87,7 +97,7 @@ export function NganPhieu({
     token && p ? (lyDo) => phieuGiaoHangApi.huy(token, id, p.ban_sua, lyDo) : null, vuaDoi);
   const duyet = useDuyetChungTu(token ?? "", "phieu_giao_hang", id, {
     onThayDoi: () => {
-      setLamMoi((n) => n + 1);
+      docLai();
       onDoi();
     },
   });
@@ -101,31 +111,27 @@ export function NganPhieu({
 
   const baoLoi = useCallback((e: unknown, cau: string) => setLoi(e instanceof ApiError ? e.message : cau), []);
 
-  useEffect(() => {
-    if (!token) return;
-    let conHieuLuc = true;
-    Promise.all([
-      phieuGiaoHangApi.chiTiet(token, id),
-      phieuGiaoHangApi.soKho(token, id),
-      phieuGiaoHangApi.nhatKy(token, id),
-    ])
-      .then(([ct, sk, nk]) => {
-        if (!conHieuLuc) return;
-        setP(ct);
-        setSoKho(sk);
-        setNhatKy(nk);
-        setLoi(null);
-      })
-      .catch((e) => conHieuLuc && baoLoi(e, "Không tải được phiếu."));
-    return () => {
-      conHieuLuc = false;
-    };
-  }, [token, id, eventTick, lamMoi, baoLoi]);
+  // Ba phần đọc riêng: phần nào về trước hiện trước, sự kiện đẩy chỉ nạp ngầm.
+  const khoa = token ? `${token}:${id}` : "";
+  const nhip = `${eventTick}:${lamMoi}`;
+  const boPhieu = useDocNoiTiep(
+    khoa, `${eventTick}:${docLaiPhieu}`, () => phieuGiaoHangApi.chiTiet(token!, id),
+    (r) => {
+      setP(r);
+      setLoi(null);
+    },
+    (e) => baoLoi(e, "Không tải được phiếu."),
+  );
+  useDocNoiTiep(
+    khoa, nhip, () => phieuGiaoHangApi.soKho(token!, id), setSoKho, (e) => baoLoi(e, "Không tải được sổ kho."));
+  useDocNoiTiep(
+    khoa, nhip, () => phieuGiaoHangApi.nhatKy(token!, id), setNhatKy, (e) => baoLoi(e, "Không tải được nhật ký."));
 
   const lenXe = (dongId: number, lenXeChua: boolean) => {
     if (!token) return;
     phieuGiaoHangApi.lenXe(token, id, dongId, lenXeChua)
       .then((r) => {
+        boPhieu();
         setP(r);
         setLoi(null);
       })
@@ -331,7 +337,7 @@ export function NganPhieu({
           </div>
         )}
       </NganPhai>
-      {dangIn && <PhieuGiaoHangPrint phieuId={id} coTien={coTien} onClose={() => { setDangIn(false); setLamMoi((n) => n + 1); }} />}
+      {dangIn && <PhieuGiaoHangPrint phieuId={id} coTien={coTien} onClose={() => { setDangIn(false); docLai(); }} />}
       {dangTra && p && token && (
         <HopKhachTra p={p} token={token} onDong={() => setDangTra(false)}
           onXong={(moi) => {
@@ -346,7 +352,7 @@ export function NganPhieu({
           onDong={() => setDangGhiHd(false)}
           onDaGhi={() => {
             setDangGhiHd(false);
-            setLamMoi((n) => n + 1);
+            docLai();
             onDoi();
           }}
         />

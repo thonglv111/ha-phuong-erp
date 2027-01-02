@@ -202,6 +202,63 @@ describe("trang bài ghép", () => {
     await waitFor(() => expect(tinh).toHaveBeenLastCalledWith("t", 1, {}));
     expect(bodyLuuBai(coVl, { ...nhapTuBai(coVl), giay_kho: null })).toBeNull();
   });
+  it("các lượt gọi máy chủ của một bài xếp hàng: tính thử không chồng nhau, Lưu chờ lượt đang chạy", async () => {
+    const sd = { nhanh: [], gop: [] } as unknown as BaiGhepSoDo;
+    vi.spyOn(lsxGhepApi, "bai").mockResolvedValue(bai);
+    vi.spyOn(lsxGhepApi, "soDo").mockResolvedValue(sd);
+    vi.spyOn(lsxGhepApi, "vatTu").mockRejectedValue(new Error("không cần"));
+    const xong: (() => void)[] = [];
+    const tinh = vi.spyOn(lsxGhepApi, "tinhThu").mockReset()
+      .mockImplementation(() => new Promise((r) => xong.push(() => r({ bai, so_do: sd }))));
+    const luuBai = vi.spyOn(lsxGhepApi, "luuBai").mockReset().mockResolvedValue(bai as never);
+    vi.spyOn(api.lsx, "get").mockImplementation(async (_t, id) => lenh(id));
+    const nghi = () => new Promise((r) => setTimeout(r, 400));
+
+    render(<BaiDetailView baiId={1} onBack={vi.fn()} onTan={vi.fn()} onMoLenh={vi.fn()} onDaMo={vi.fn()}
+      onChanged={vi.fn()} onBao={vi.fn()} />);
+    const o = await screen.findByLabelText("Số con của LSX-11 trên một tờ in");
+    // Lượt đầu chạy ngay lúc mở trang và đang treo.
+    await waitFor(() => expect(tinh).toHaveBeenCalledTimes(1));
+    for (const v of ["2", "3", "5"]) {
+      fireEvent.change(o, { target: { value: v } });
+      await nghi();
+    }
+    expect(tinh).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+    await nghi();
+    expect(luuBai).not.toHaveBeenCalled();
+
+    xong[0]();
+    // Chỉ giá trị mới nhất được hỏi tiếp, hai giá trị gõ giữa chừng bỏ qua.
+    await waitFor(() => expect(tinh).toHaveBeenCalledTimes(2));
+    expect(tinh.mock.calls[1][2]).toMatchObject({ so_con: [{ lsx_id: 11, so_con_tren_to: 5 }] });
+    expect(luuBai).not.toHaveBeenCalled();
+    xong[1]();
+    await waitFor(() => expect(luuBai).toHaveBeenCalledTimes(1));
+    expect(luuBai.mock.calls[0][2]).toMatchObject({ so_con: [{ lsx_id: 11, so_con_tren_to: 5 }] });
+  });
+
+  it("bấm lại mục ở thanh bên: chưa sửa gì thì rời ngay, đang sửa dở thì hỏi", async () => {
+    const sd = { nhanh: [], gop: [] } as unknown as BaiGhepSoDo;
+    vi.spyOn(lsxGhepApi, "bai").mockResolvedValue(bai);
+    vi.spyOn(lsxGhepApi, "soDo").mockResolvedValue(sd);
+    vi.spyOn(lsxGhepApi, "vatTu").mockRejectedValue(new Error("không cần"));
+    vi.spyOn(lsxGhepApi, "tinhThu").mockResolvedValue({ bai, so_do: sd });
+    vi.spyOn(api.lsx, "get").mockImplementation(async (_t, id) => lenh(id));
+    const ve = vi.fn();
+    const man = (yeuCauVe: number) => <BaiDetailView baiId={1} yeuCauVe={yeuCauVe} onBack={ve} onTan={vi.fn()}
+      onMoLenh={vi.fn()} onDaMo={vi.fn()} onChanged={vi.fn()} onBao={vi.fn()} />;
+    const h = render(man(0));
+    const o = await screen.findByLabelText("Số con của LSX-11 trên một tờ in");
+    h.rerender(man(1));
+    await waitFor(() => expect(ve).toHaveBeenCalledTimes(1));
+    fireEvent.change(o, { target: { value: "2" } });
+    h.rerender(man(2));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(ve).toHaveBeenCalledTimes(1);
+  });
+
 });
 
 describe("khối tờ in chung", () => {

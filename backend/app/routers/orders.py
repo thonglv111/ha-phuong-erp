@@ -76,6 +76,11 @@ def _order_changed(order_no: str | None = None) -> None:
     toán thấy đơn chờ ghi cọc)."""
     hub.gui({"type": "order_pending_changed", "code": order_no}, quyen=MAN_BAN_HANG)
 
+def _bao_coc_doi() -> None:
+    """Thu hay hủy cọc đổi đèn "Chưa đủ cọc" ở màn Xếp lịch đang mở. Không mang số tiền."""
+    hub.gui({"type": "xep_lich_changed"}, quyen=hop(MAN_THEO_LENH, MAN_KHVT))
+
+
 MODULE = "don_hang_ban"
 
 Service = Annotated[OrderService, Depends(get_order_service)]
@@ -545,6 +550,7 @@ def add_deposit_receipt(
         bao(db, kenh="don_hang_ban", loai="don_du_coc", actor_id=user.id,
             nguoi_nhan=nhan, ma=d.order_no)
     _order_changed(d.order_no)
+    _bao_coc_doi()
     if svc.vua_chuyen_sx:   # đủ cọc → đơn TỰ xuống hàng chờ Kế hoạch
         _bao_xuong_sx(db, d, user)
     # Cọc thu sau khi đã ghi hóa đơn có thể làm hóa đơn thu đủ ⇒ vào hàng chờ chi CK / kê.

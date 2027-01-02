@@ -30,6 +30,7 @@ from ...repositories.phieu_giao_hang_doc_repo import (
 from ..kho_giay import khoa_ton_dong
 from ..thanh_pham_khai_bao import cum_ban
 from .kho import _DA_CHOT, so_kho
+from .tien import SoTruoc, tien_giao
 
 NHAN_TRANG_THAI = {
     PGH_NHAP: "Nháp", PGH_CHO_DUYET: "Chờ duyệt", PGH_BI_TRA_LAI: "Bị trả lại", CHO_KHO: "Chờ kho xuất",
@@ -84,12 +85,14 @@ class PhieuGiaoHangDocService:
         don: dict[int, dict[int, tuple]] = {}
         tien: dict[int, int] = {}
         cum: dict[int, dict] = {}
-        for pid, oid, lid, so_luong, order in self.repo.dong_va_don([p.id for p in phieu]):
+        cac_dong = self.repo.dong_va_don([p.id for p in phieu])
+        truoc = SoTruoc(self.repo.db, [x[2] for x in cac_dong]) if xem_tien else None
+        for pid, oid, lid, so_luong, order in cac_dong:
             don.setdefault(pid, {})[oid] = (order.order_no, order.source_type == SOURCE_THUONG_MAI)
             if xem_tien:
                 if oid not in cum:
                     cum[oid] = {c.dong_dau.id: c for c in cum_ban(order)}
-                tien[pid] = tien.get(pid, 0) + _tien_dong(cum[oid].get(lid), so_luong)
+                tien[pid] = tien.get(pid, 0) + tien_giao(cum[oid].get(lid), so_luong, truoc(pid, lid))
         giao = {}
         if not tat(GIAO_HANG_HP):
             hp = GiaoHangHpRepository(self.db)
@@ -197,6 +200,7 @@ class PhieuGiaoHangDocService:
             tra_ngay = max(0, min(con_tra, con_tra - ghi_cum))
             d.update(lo=lo.get(d["id"], []), so_xuat=s.ra if s else 0, so_giao=so_giao,
                      cho_tra=cho_tra, con_tra=con_tra, tra_ngay=tra_ngay,
+                     da_tra=int(round(s.tra + s.cho_tra)) if s else 0,  # khách trả, kể cả đã nhập lại
                      da_ghi=da_ghi.get((d["order_id"], d["order_line_id"]), 0))
         ra["tong_quan"] = self._tong_quan(p, hd, orders, len(ra["dong"]), xem_tien=xem_tien)
         ra["yeu_cau_kho"] = self._yeu_cau_kho(p.id, phieu_kho)
@@ -330,6 +334,7 @@ class PhieuGiaoHangDocService:
         chuyen = {t.request.order_id: t for t in self.repo.chuyen_cua_phieu(p.id)}
         luot = {x.order_id: x for x in self.repo.luot_cua_phieu(p.id)}
         ten = self._ten_dong(p)
+        truoc = SoTruoc(self.repo.db, [d.order_line_id for d in p.dong]) if xem_tien else None
         dong, don = [], {}
         for d in p.dong:
             order = self.orders.get_by_id(d.order_id)
@@ -346,12 +351,11 @@ class PhieuGiaoHangDocService:
                   "so_luong": min(xuat, nhan), "so_xuat": xuat, "so_yeu_cau": float(d.so_luong or 0)}
             if xem_tien and c and c.so_luong:
                 ti_le = ra["so_luong"] / c.so_luong
-                truoc = sum(float(ln.line_total or 0) for ln in c.dong)
                 # Làm tròn từng dòng đơn kiểu nửa-lên như bản in đang chạy ở trình duyệt.
                 vat = sum(math.floor(float(ln.line_total or 0) * float(ln.vat_pct_estimate or 0) / 100 + 0.5)
                           for ln in c.dong)
                 muc = {ln.vat_pct_estimate for ln in c.dong}
-                ra.update(thanh_tien=truoc * ti_le, tien_vat=vat * ti_le,
+                ra.update(thanh_tien=tien_giao(c, ra["so_luong"], truoc(p.id, d.order_line_id)), tien_vat=vat * ti_le,
                           vat_pct=muc.pop() if len(muc) == 1 else None)
             dong.append(ra)
         kh = self.db.get(Customer, p.customer_id) if p.customer_id else None
@@ -393,12 +397,6 @@ def cua_don(db: Session, order_id: int, *, hom_nay) -> list[dict]:
                       "so_giao": _khach_nhan(d.order_line_id, chuyen, luot)}
                      for d in p.dong if d.order_id == order_id]})
     return sorted(ra, key=lambda x: x["id"])
-
-
-def _tien_dong(cum, so_luong: int) -> int:
-    if cum is None or not cum.so_luong:
-        return 0
-    return round(sum(int(ln.line_total or 0) for ln in cum.dong) * so_luong / cum.so_luong)
 
 
 def _khong_mui(luc: datetime | None) -> datetime:

@@ -26,6 +26,7 @@ from ...realtime import hub
 from ..ke_hoach_vat_tu_service import KeHoachVatTuError
 from ..kho_giay import DON_VI_TO_KHO, co_don_vi_goc, don_vi_goc_to, khoa_dong
 from ..quyen_to import VIEC_KHO
+from .don_huy import chan_xin_vat_tu_don_huy
 from .thuc_thi import _gate
 
 _EPS = 0.0005      # cùng dung sai làm tròn với `san_luong.tao_batch`
@@ -492,6 +493,7 @@ def tao(db: Session, *, user, cong_viec_id: int, can_luc: datetime,
     # dưới — bất kỳ `commit()` nào chen vào giữa cũng nhả khoá và mở lại nguyên ca đua trên.
     repo.khoa_cong_viec(cong_viec_id)
     _gate(db, user, cv, VIEC_KHO)
+    chan_xin_vat_tu_don_huy(db, cv)
 
     vt_repo = SanXuatVatTuRepository(db)
     cac = vt_repo.cac_de_nghi(cong_viec_id)
@@ -575,6 +577,9 @@ def sua(db: Session, *, user, cong_viec_id: int, de_nghi_id: int,
     kh_svc = kh_svc or _kh_service(db, hang)
     dongs = _chuan_hoa(kh_svc, cv, lines)
     kho_lines = _lines_kho(hang, cv, dongs)
+    # Đưa mọi dòng về 0 (rút đề nghị đã gửi) thì vẫn cho.
+    if kho_lines:
+        chan_xin_vat_tu_don_huy(db, cv)
 
     # KHÁC `tao()`: `sua()` KHÔNG chạy trọn trong một giao dịch, và cố ý dừng ở đó. Ba nhánh đồng
     # bộ/hủy bên dưới kết bằng `requests.save()` mặc định — tức TỰ COMMIT giữa hàm, nhả luôn cái

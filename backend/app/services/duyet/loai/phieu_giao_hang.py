@@ -101,18 +101,21 @@ class PhieuGiaoHangDuyet(LoaiDuyet):
         """Dòng hàng kèm tiền của nhiều phiếu, hai câu đọc. Ruột và bìa là một dòng."""
         cum: dict[int, dict] = {}
         ra: dict[int, list[dict]] = {}
-        for pid, oid, lid, so_luong, order in PhieuGiaoHangDocRepository(db).dong_va_don(ids):
+        from ...phieu_giao_hang.tien import SoTruoc, tien_giao
+
+        cac_dong = PhieuGiaoHangDocRepository(db).dong_va_don(ids)
+        truoc = SoTruoc(db, [x[2] for x in cac_dong])
+        for pid, oid, lid, so_luong, order in cac_dong:
             if oid not in cum:
                 cum[oid] = {c.dong_dau.id: c for c in cum_ban(order)}
             c = cum[oid].get(lid)
             if c is None:
                 continue
             from ...phieu_giao_hang import _don_gia, _dvt
-            from ...phieu_giao_hang.doc import _tien_dong
 
             ra.setdefault(pid, []).append({
                 "id": f"{oid}-{lid}", "ten": c.ten, "don": order.order_no, "so_luong": float(so_luong),
-                "don_vi": _dvt(c), "don_gia": _don_gia(c), "thanh_tien": _tien_dong(c, so_luong)})
+                "don_vi": _dvt(c), "don_gia": _don_gia(c), "thanh_tien": tien_giao(c, so_luong, truoc(pid, lid))})
         return ra
 
     def doc(self, db, obj) -> BanGhiDuyet:

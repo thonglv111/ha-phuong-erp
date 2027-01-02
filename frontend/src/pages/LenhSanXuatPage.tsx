@@ -437,9 +437,10 @@ function OLenh({ cot, r }: { cot: string; r: LenhSxItem }) {
     case "tt": {
       const mau = (r.khau === "sau_sx" && r.khau_chi_tiet && MAU_KHAU_CT[r.khau_chi_tiet]) || MAU_KHAU[r.khau] || "xam";
       return (
-        <td>
+        <td className={r.da_dong || r.don_da_huy ? "lsc-o-the" : undefined}>
           <ChipTT mau={mau}>{nhanKhau(r.khau, r.khau_chi_tiet, boKcs)}</ChipTT>
           {r.da_dong ? <span className="lds-tag">Đã đóng lệnh</span> : null}
+          {r.don_da_huy ? <span className="lds-tag lds-do">Đơn đã hủy</span> : null}
         </td>
       );
     }

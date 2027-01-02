@@ -51,6 +51,7 @@ class LenhSxItem(BaseModel):
     khach_hang: str | None = None
     order_id: int | None = None
     order_no: str | None = None
+    don_da_huy: bool = False
     han_hoan_thanh_sx: date | None = None
     is_rush: bool = False
     khau: str
@@ -101,6 +102,7 @@ class ThongTinOut(BaseModel):
     loai: str | None = None
     order_id: int | None = None
     order_no: str | None = None
+    don_da_huy: bool = False
     order_line_id: int | None = None
     khach_hang: str | None = None
     khach_hang_id: int | None = None

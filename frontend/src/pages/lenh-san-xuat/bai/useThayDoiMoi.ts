@@ -1,20 +1,34 @@
-import { useCallback, useEffect, useRef } from "react";
-import { tickConLaCuaNguoiKhac } from "../../lsxBuoc";
+import { useEffect, useRef, useState } from "react";
+import { ApiError } from "../../../api/client";
 
-/** Báo có người khác vừa sửa, cùng luật với trang lệnh. `danhDauXem` gọi TRƯỚC khi đặt dữ liệu mới,
- *  gọi sau thì lần vẽ đó vẫn còn báo. */
-export function useThayDoiMoi(eventTick: number) {
-  const tick = useRef(eventTick);
-  tick.current = eventTick;
-  const daXem = useRef(eventTick);
-  const tuLamLuc = useRef(0);
-  const coMoi = tickConLaCuaNguoiKhac(eventTick, daXem.current, tuLamLuc.current, Date.now());
+/** Mốc sửa mới nhất trong các mốc (chuỗi ISO). */
+export const mocMoiNhat = (ds: (string | null | undefined)[]): string | null =>
+  ds.reduce<string | null>((a, b) => (b && (!a || Date.parse(b) > Date.parse(a)) ? b : a), null);
+
+/** Có ai khác vừa sửa bản đang mở không. Tín hiệu real-time (`eventTick`) chỉ nói CÓ gì đó đổi ở đâu
+ *  đó trong xưởng, kể cả việc của chính mình hay đơn mua của người khác, nên phải hỏi lại mốc sửa trên
+ *  máy chủ: mới hơn mốc đang hiện thì mới báo.
+ *  - `moc`: mốc sửa của bản đang hiện.
+ *  - `docMoc`: đọc mốc sửa hiện tại của máy chủ; trả 404 thì gọi `onMat` (bản ghi không còn).
+ *  - `dangLam`: đang tự ghi, mốc trên màn chưa kịp đổi nên chưa báo. */
+export function useThayDoiMoi(
+  eventTick: number, moc: string | null, docMoc: () => Promise<string | null>,
+  { dangLam = false, onMat }: { dangLam?: boolean; onMat?: () => void } = {},
+): boolean {
+  const [mayChu, setMayChu] = useState<string | null>(null);
+  const viec = useRef({ docMoc, onMat });
+  viec.current = { docMoc, onMat };
+  const tickCu = useRef(eventTick);
+  const luot = useRef(0);
   useEffect(() => {
-    if (!tickConLaCuaNguoiKhac(eventTick, daXem.current, tuLamLuc.current, Date.now())) {
-      daXem.current = Math.max(daXem.current, eventTick);
-    }
+    if (eventTick === tickCu.current) return;
+    tickCu.current = eventTick;
+    const l = ++luot.current;
+    viec.current.docMoc().then((m) => {
+      if (l === luot.current) setMayChu(m);
+    }).catch((e: unknown) => {
+      if (l === luot.current && e instanceof ApiError && e.status === 404) viec.current.onMat?.();
+    });
   }, [eventTick]);
-  const danhDauXem = useCallback(() => { daXem.current = tick.current; }, []);
-  const tuLam = useCallback(() => { tuLamLuc.current = Date.now(); }, []);
-  return { coMoi, danhDauXem, tuLam };
+  return !dangLam && !!mayChu && !!moc && Date.parse(mayChu) > Date.parse(moc);
 }

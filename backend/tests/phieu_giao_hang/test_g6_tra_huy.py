@@ -30,10 +30,11 @@ def test_so_con_tra_duoc_theo_tung_don(client, h):
     assert (_dong(client, h, p, a)["con_tra"], _dong(client, h, p, b)["con_tra"]) == (10, 0)
     assert _tra(client, h, p, a, 3).status_code == 200
     d = _dong(client, h, p, a)
-    assert (d["con_tra"], d["cho_tra"]) == (7, 3)
+    assert (d["con_tra"], d["cho_tra"], d["da_tra"]) == (7, 3, 3)
     assert _ghi_so(client, h, _nhap_tra(client, h, p, a, 3)).status_code == 200
     d = _dong(client, h, p, a)
     assert (d["con_tra"], d["cho_tra"], d["so_giao"]) == (7, 0, 7)
+    assert d["da_tra"] == 3  # kho nhập lại rồi thì số khách trả vẫn còn đó
 
 
 def test_chan_tra_phan_da_ghi_hoa_don_noi_ro_hoa_don_nao(client, h):

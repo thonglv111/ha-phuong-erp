@@ -212,10 +212,11 @@ def don_lay_duoc(svc: Service, authz: Authz, user: Reader, khach_id: int | None 
 
 @router.get("/hang-cua-don")
 def hang_cua_don(svc: Service, authz: Authz, user: Reader,
-                 order_ids: list[int] = Query(..., max_length=100), kho_id: int | None = None) -> list[dict]:
+                 order_ids: list[int] = Query(..., max_length=100), kho_id: int | None = None,
+                 phieu_id: int | None = None) -> list[dict]:
     try:
         return svc.hang_cua_don(order_ids=order_ids, actor=user, scope=_scope(authz, user), kho_id=kho_id,
-                                xem_tien=authz.can(user, MODULE, "view_cost"))
+                                xem_tien=authz.can(user, MODULE, "view_cost"), phieu_id=phieu_id)
     except PhieuGiaoHangError as e:
         raise _loi(e) from None
 

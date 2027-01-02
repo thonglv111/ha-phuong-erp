@@ -387,3 +387,15 @@ describe("LenhSanXuatPage · số đơn trong hồ sơ lệnh", () => {
     expect(await screen.findByRole("button", { name: /Đơn DH017/ })).toBeInTheDocument();
   });
 });
+
+describe("LenhSanXuatPage · lệnh của đơn đã hủy", () => {
+  it("đầu hồ sơ ghi Đơn đã hủy", async () => {
+    HOSO_BY_ID[89] = {
+      ...HOSO_77,
+      thong_tin: { ...HOSO_77.thong_tin, id: 89, ma: "LSX26-0089", order_id: 17, order_no: "DH017", don_da_huy: true },
+    };
+    stubApi();
+    ve(89);
+    expect(await screen.findByText("Đơn đã hủy")).toBeInTheDocument();
+  });
+});

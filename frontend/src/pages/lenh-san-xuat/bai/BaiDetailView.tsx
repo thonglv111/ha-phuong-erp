@@ -31,7 +31,8 @@ import { QuyCachBang } from "./QuyCachBang";
 import { ToInChung, useCoTam } from "./ToInChung";
 import { NhatKyBai, TepCuaLenh } from "./TabTepNhatKy";
 import { TabVatTu } from "./TabVatTu";
-import { useThayDoiMoi } from "./useThayDoiMoi";
+import { mocMoiNhat, useThayDoiMoi } from "./useThayDoiMoi";
+import { useVeDanhSach } from "../useVeDanhSach";
 import { monCuaBai } from "./vatTuBai";
 import "../../bai-ghep.css";
 import "./bai-in.css";
@@ -76,11 +77,13 @@ const khoDangLay = (d: { vat_lieu?: VatLieuDauVao | null }) => {
 };
 
 export function BaiDetailView({
-  baiId, navigate, onBack, onTan, onMoLenh, onDaMo, onChanged, eventTick = 0, dinhKemDem, onBao,
+  baiId, navigate, onBack, yeuCauVe = 0, onTan, onMoLenh, onDaMo, onChanged, eventTick = 0, dinhKemDem, onBao,
 }: {
   baiId: number;
   navigate?: (id: string, params?: Record<string, unknown>) => void;
   onBack: () => void;
+  /** Tăng khi người dùng bấm lại mục trên thanh bên: rời trang như nút Quay lại. */
+  yeuCauVe?: number;
   onTan: (chu: string) => void;
   onMoLenh: (id: number, buoc?: string) => void;
   onDaMo: (lsxId: number) => void;
@@ -117,17 +120,15 @@ export function BaiDetailView({
   const [dangTinh, setDangTinh] = useState(false);
   const [loiTinh, setLoiTinh] = useState<string | null>(null);
 
-  const { coMoi, danhDauXem, tuLam } = useThayDoiMoi(eventTick);
 
   /** Nhận bản của máy chủ và bỏ mọi chỗ đang sửa. */
   const nhanDl = useCallback((x: DuLieu) => {
-    danhDauXem();
     setDl(x);
     setN(nhapTuBai(x.d));
     setNBuoc({});
     setNLenh({});
     setLanVe((v) => v + 1);
-  }, [danhDauXem]);
+  }, []);
   // Chỉ nhận lần nạp mới nhất: lần cũ về muộn sẽ đè mất chỗ người dùng vừa gõ.
   const luotNap = useRef(0);
   const nap = useCallback(async () => {
@@ -138,26 +139,40 @@ export function BaiDetailView({
       const x = await napBai(token, baiId);
       if (luot === luotNap.current) nhanDl(x);
     } catch (e: unknown) {
-      if (luot === luotNap.current) setLoi(cau(e));
+      if (luot !== luotNap.current) return;
+      // Bài đã tan (người khác rút, đơn hủy): không giữ nội dung và nút cũ.
+      if (e instanceof ApiError && e.status === 404) setDl(null);
+      setLoi(cau(e));
     }
   }, [token, baiId, nhanDl]);
   useEffect(() => {
     void nap();
   }, [nap]);
 
+  const coMoi = useThayDoiMoi(eventTick,
+    dl ? mocMoiNhat([dl.d.updated_at, ...dl.lenhs.map((l) => l.updated_at)]) : null,
+    async () => {
+      if (!token) return null;
+      const b = await lsxGhepApi.bai(token, baiId);
+      const ds = await Promise.all(b.thanh_vien.map((t) => api.lsx.get(token, t.lsx_id)));
+      return mocMoiNhat([b.updated_at, ...ds.map((l) => l.updated_at)]);
+    },
+    { dangLam: dangLuu || dangDoi || dangRut != null, onMat: () => void nap() });
+
+  // `roi` (hỏi trước khi rời) chỉ có sau khi tải xong; chưa tải xong thì về thẳng.
+  const veDanhSach = useRef(onBack);
+  veDanhSach.current = onBack;
+  useVeDanhSach(yeuCauVe, () => veDanhSach.current());
+
   // Mở bài là đã xem mọi lệnh trong bài.
   const daBaoMo = useRef(false);
   useEffect(() => {
     if (!dl || daBaoMo.current) return;
     daBaoMo.current = true;
-    tuLam();   // máy chủ báo lại cho chính mình, đừng tưởng người khác vừa sửa
     dl.d.thanh_vien.forEach((t) => onDaMo(t.lsx_id));
-  }, [dl, onDaMo, tuLam]);
+  }, [dl, onDaMo]);
 
-  const daLam = () => {
-    tuLam();
-    onChanged();
-  };
+  const daLam = onChanged;
 
   // Khuôn mới ghi thẳng vào máy chủ giữa lúc trang còn đang sửa: nhận khuôn, danh sách còn thiếu và mốc
   // sửa mới để lúc lưu không tưởng người khác sửa. Đang báo có thay đổi của người khác thì giữ mốc cũ.
@@ -166,7 +181,6 @@ export function BaiDetailView({
   const khuonMoi = useCallback((lsxId: number, buocId: number, k: KhuonChonDuoc) => {
     if (!token) return;
     const giuMoc = coMoiRef.current;
-    tuLam();
     onChanged();
     const doiLenh = (lam: (l: LsxDetail) => LsxDetail) => setDl((cu) => cu && {
       ...cu, lenhs: cu.lenhs.map((l) => (l.id === lsxId ? lam(l) : l)),
@@ -180,7 +194,7 @@ export function BaiDetailView({
           updated_at: giuMoc ? cu.d.updated_at : b.updated_at },
       });
     }).catch(() => {});
-  }, [token, baiId, tuLam, onChanged]);
+  }, [token, baiId, onChanged]);
 
   const suaBuoc = useCallback((key: string, p: Partial<NhapBuoc>) => {
     const g = dl?.sd.gop.find((x) => x.step_key === key);
@@ -207,6 +221,9 @@ export function BaiDetailView({
   const thanThu = tinhDuoc && n ? JSON.stringify(bodyLuuBai(dl.d, n) ?? {}) : null;
   const luotThu = useRef(0);
   const daTinh = useRef(-1);
+  // Tính thử và Lưu cùng ghi vào các dòng của bài nên xếp chung một hàng, lượt sau chờ lượt trước:
+  // chạy chồng nhau thì cơ sở dữ liệu khoá chéo.
+  const hangGoi = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
     const luot = ++luotThu.current;
     setLoiTinh(null);
@@ -215,18 +232,24 @@ export function BaiDetailView({
       return;
     }
     setDangTinh(true);
-    const cho = setTimeout(() => {
-      lsxGhepApi.tinhThu(token, baiId, JSON.parse(thanThu) as Record<string, unknown>).then((r) => {
+    const hoi = async () => {
+      // Tới lượt mà người dùng đã gõ giá trị khác thì bỏ, lượt mới đang chờ phía sau.
+      if (luot !== luotThu.current) return;
+      try {
+        const r = await lsxGhepApi.tinhThu(token, baiId, JSON.parse(thanThu) as Record<string, unknown>);
         if (luot !== luotThu.current) return;
         r.so_do.gop.sort((a, b) => a.thu_tu - b.thu_tu);
         daTinh.current = lanVe;
         setThu({ d: r.bai, sd: r.so_do, lanVe });
         setDangTinh(false);
-      }).catch((e: unknown) => {
+      } catch (e: unknown) {
         if (luot !== luotThu.current) return;
         setLoiTinh(cau(e));
         setDangTinh(false);
-      });
+      }
+    };
+    const cho = setTimeout(() => {
+      hangGoi.current = hangGoi.current.then(hoi);
     }, daTinh.current === lanVe ? CHO_TINH : 0);
     return () => clearTimeout(cho);
   }, [token, baiId, thanThu, lanVe, dl]);
@@ -283,6 +306,7 @@ export function BaiDetailView({
   // Chỉ hỏi "bỏ thay đổi" khi người dùng đã tự sửa; khác do luật mới thì không.
   const daSua = !!thayDoi && (!!bodyLuuBai(d, n) || thayDoi.buoc.length > 0 || thayDoi.lenh.length > 0);
   const roi = (lam: () => void) => (daSua ? setHoi({ kieu: "roi", lam }) : lam());
+  veDanhSach.current = () => roi(onBack);
   const moLenh = (id: number) => roi(() => onMoLenh(id));
 
   async function luu() {
@@ -292,7 +316,11 @@ export function BaiDetailView({
     let moc = d.updated_at;
     let phan = `bài ${d.ma}`;
     const xong: string[] = [];
+    const truoc = hangGoi.current;
+    let nhaHang = () => {};
+    hangGoi.current = new Promise<void>((r) => { nhaHang = r; });
     try {
+      await truoc;
       // Soát mốc của mọi thứ sắp ghi TRƯỚC khi ghi thứ đầu tiên: người lưu sau phải tải lại.
       const [baiMoi, ...lenhMoi] = await Promise.all([
         lsxGhepApi.bai(token, baiId),
@@ -334,6 +362,7 @@ export function BaiDetailView({
         setLoi(cau(e));
       }
     } finally {
+      nhaHang();
       setDangLuu(false);
     }
   }

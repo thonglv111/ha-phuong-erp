@@ -52,3 +52,26 @@ def test_gio_nhat_ky_co_mui_gio_nhu_nhat_ky_lenh(client):
     for x in cua_bai + cua_lenh:
         gio = datetime.fromisoformat(x["at"].replace("Z", "+00:00"))
         assert gio.utcoffset() is not None, x
+
+
+def test_tinh_thu_khoa_dong_nhu_luc_luu(client, monkeypatch):
+    """Tính thử ghi rồi hoàn tác: phải khoá lệnh + bài TRƯỚC khi ghi như Lưu, không thì khoá chéo."""
+    from app.services.ghep_bai.ghep import GhepBaiService
+
+    _, h, (a, b), bai = _bai(client)
+    thu_tu = []
+    khoa, ap = GhepBaiService._khoa, GhepBaiService._ap_du_lieu
+
+    def ghi_khoa(self, lsx_ids, bai_ghep_id):
+        thu_tu.append(("khoa", sorted(lsx_ids), bai_ghep_id))
+        return khoa(self, lsx_ids, bai_ghep_id)
+
+    def ghi_ap(self, *args, **kw):
+        thu_tu.append(("ghi",))
+        return ap(self, *args, **kw)
+
+    monkeypatch.setattr(GhepBaiService, "_khoa", ghi_khoa)
+    monkeypatch.setattr(GhepBaiService, "_ap_du_lieu", ghi_ap)
+    _ok(client.post(f"{API}/{bai['id']}/tinh-thu", headers=h,
+                    json={"so_con": [{"lsx_id": a, "so_con_tren_to": 5}]}))
+    assert thu_tu == [("khoa", sorted([a, b]), bai["id"]), ("ghi",)]

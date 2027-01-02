@@ -340,3 +340,35 @@ describe("Tab Vật tư mở form Kho", () => {
     expect(screen.queryByText(/Bỏ nội dung/)).toBeNull();
   });
 });
+
+describe("Đơn đã hủy", () => {
+  const CAU = "Đơn đã hủy, công đoạn chưa bắt đầu nên không xin vật tư.";
+  const veDonHuy = (trang_thai: string, kieuXuong?: boolean) => render(
+    <VatTuSection
+      chiTiet={{ ...chiTiet(capMoi), don_da_huy: "Đơn DH1 đã hủy.", trang_thai } as SxWorkItemChiTiet}
+      canAssign busy={false} exec={exec()} kieuXuong={kieuXuong} />,
+  );
+
+  it.each([[true, /Xin vật tư/], [false, /Yêu cầu cấp vật tư/]])(
+    "bước chưa bắt đầu: không mở nút xin vật tư và nói vì sao (màn xưởng %s)", (kieuXuong, ten) => {
+      veDonHuy("released", kieuXuong);
+      expect(screen.queryByRole("button", { name: ten })).toBeNull();
+      expect(screen.getByText(CAU)).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Trả vật tư|Yêu cầu trả kho|Yêu cầu nhập kho/ })).toBeTruthy();
+    });
+
+  it("đề nghị đã gửi vẫn sửa được để rút về 0", () => {
+    render(
+      <VatTuSection
+        chiTiet={{ ...chiTiet(capSua), don_da_huy: "Đơn DH1 đã hủy.", trang_thai: "released" } as SxWorkItemChiTiet}
+        canAssign busy={false} exec={exec()} kieuXuong />,
+    );
+    expect(screen.getByRole("button", { name: /Sửa đề nghị/ })).toBeTruthy();
+  });
+
+  it("bước đang làm dở vẫn xin được", () => {
+    veDonHuy("running", true);
+    expect(screen.getByRole("button", { name: /Xin vật tư/ })).toBeTruthy();
+    expect(screen.queryByText(CAU)).toBeNull();
+  });
+});

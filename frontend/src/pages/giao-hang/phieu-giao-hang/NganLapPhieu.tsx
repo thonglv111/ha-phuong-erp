@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, ty
 
 import { ApiError } from "../../../api/client";
 import {
-  phieuGiaoHangApi, type DonLayDuoc, type HangCuaDon, type KhoXuat, type PhieuGiaoLapIn,
+  phieuGiaoHangApi, type DonLayDuoc, type HangCuaDon, type KhoXuat, type PhieuGiaoChiTiet, type PhieuGiaoLapIn,
 } from "../../../api/phieuGiaoHang";
 import { useCan, useTat } from "../../../auth/permissions";
 import { useAuth } from "../../../auth/useAuth";
@@ -25,7 +25,7 @@ import {
 import { NganPhai, useDongNgan } from "../../ke-toan/shared/NganPhai";
 import { HopLayDon } from "./HopLayDon";
 import {
-  cacMonThieu, giaoPhanCo, goSoGiuConTro, khoTuChon, soCua, theoKho, thieuTon, tonSauKhiGiao, vuotConPhaiGiao,
+  cacMonThieu, giaoPhanCo, goSoGiuConTro, khoTuChon, soCua, theoKho, thieuTon, tienDong, tonSauKhiGiao, vuotConPhaiGiao,
   type DongLap,
 } from "./lapPhieu";
 import { useMoDon } from "./moDon";
@@ -90,7 +90,8 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
   traViec?: ReactNode;
   onDong: () => void;
   /** Đã lưu hoặc xác nhận xong: trang nạp lại bảng và mở phiếu. */
-  onXong: (id: number, loiXuatKho?: string) => void;
+  /** `phieu`: nội dung máy chủ trả ngay lúc xác nhận, để ngăn phiếu hiện liền khỏi đợi đọc lại. */
+  onXong: (id: number, loiXuatKho?: string, phieu?: PhieuGiaoChiTiet) => void;
 }) {
   const { token } = useAuth();
   const can = useCan();
@@ -149,7 +150,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
     try {
       const p = await phieuGiaoHangApi.chiTiet(token, id);
       const tm = p.orders.some((o) => o.thuong_mai);
-      const hang = await phieuGiaoHangApi.hangCuaDon(token, p.orders.map((o) => o.id), tm ? p.kho_id : null);
+      const hang = await phieuGiaoHangApi.hangCuaDon(token, p.orders.map((o) => o.id), tm ? p.kho_id : null, id);
       setDong(p.dong.map((d) => {
         const h = hang.find((x) => x.order_id === d.order_id && x.order_line_id === d.order_line_id);
         return dongMoi(h ?? {
@@ -195,7 +196,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
     const dau = don[0];
     const khoId = dau.thuong_mai ? tt.kho_id ?? kho?.thuong_mai[0]?.id ?? null : null;
     try {
-      const hang = await phieuGiaoHangApi.hangCuaDon(token, don.map((d) => d.order_id), khoId);
+      const hang = await phieuGiaoHangApi.hangCuaDon(token, don.map((d) => d.order_id), khoId, daLuu?.id);
       setDong((cu) => {
         const co = new Set(cu.map((d) => `${d.order_id}:${d.order_line_id}`));
         return [...cu, ...hang
@@ -235,7 +236,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
   /** Đọc lại tồn và số còn phải giao của các dòng, giữ số người lập đã gõ. */
   const napLaiTon = async (khoId: number | null) => {
     if (!token || !dong.length) return;
-    const hang = await phieuGiaoHangApi.hangCuaDon(token, [...new Set(dong.map((d) => d.order_id))], khoId);
+    const hang = await phieuGiaoHangApi.hangCuaDon(token, [...new Set(dong.map((d) => d.order_id))], khoId, daLuu?.id);
     setDong((cu) => cu.map((d) => {
       const h = hang.find((x) => x.order_id === d.order_id && x.order_line_id === d.order_line_id);
       return h ? { ...d, ...h, so: d.so } : d;
@@ -297,7 +298,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
         setDoi(false);
       }
       const xong = xacNhan ? await phieuGiaoHangApi.xacNhan(token, luu.id, luu.ban) : null;
-      if (xong?.loi_xuat_kho) onXong(luu.id, xong.loi_xuat_kho);
+      if (xong) onXong(luu.id, xong.loi_xuat_kho || undefined, xong);
       else onXong(luu.id);
     } catch (e) {
       const nguoiKhacSua = e instanceof ApiError && e.status === 409;
@@ -355,7 +356,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
   const noiKhac = nhieuDon || noiCuaDonDaRoi
     ? donCon.filter((d) => !!d.dia_chi_giao?.trim() && d.dia_chi_giao.trim() !== tt.dia_chi.trim())
     : [];
-  const tong = dong.reduce((t, d) => t + soCua(d) * (d.don_gia ?? 0), 0);
+  const tong = dong.reduce((t, d) => t + tienDong(d), 0);
   // Loại đang bật duyệt thì hỏi trước phiếu này sẽ qua ai. Người không xem tiền thì không gửi tạm tính.
   const { xemTruoc, dangCho } = useXemTruocCho(token ?? "", "phieu_giao_hang", {
     id: daLuu?.id,
@@ -549,7 +550,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
                 {tonCua(d)}
                 {coTien && chuCk(d) && <span className="pgh-phu">{`CK ${chuCk(d)}`}</span>}
                 {coTien && d.vat_pct != null && <span className="pgh-phu">{`Thuế ${d.vat_pct}%`}</span>}
-                {coTien && <span className="pgh-phu">{`Thành tiền ${soVN(soCua(d) * (d.don_gia ?? 0))}`}</span>}
+                {coTien && <span className="pgh-phu">{`Thành tiền ${soVN(tienDong(d))}`}</span>}
               </div>
             ))}
           </div>
@@ -583,7 +584,7 @@ export function NganLapPhieu({ id, donId, navigate, dauViec, traViec, onDong, on
                     {coTien && <td className="n">{soVN(d.don_gia_goc ?? d.don_gia ?? 0)}</td>}
                     {coTien && <td className="n">{chuCk(d)}</td>}
                     {coTien && <td className="n">{d.vat_pct != null ? `${d.vat_pct}%` : ""}</td>}
-                    {coTien && <td className="n">{soVN(soCua(d) * (d.don_gia ?? 0))}</td>}
+                    {coTien && <td className="n">{soVN(tienDong(d))}</td>}
                     <td>{nutXoa(d)}</td>
                   </tr>
                 ))}

@@ -60,18 +60,31 @@ export function buocMacDinh(buoc: BuocXuong[], quyen: { run_order?: boolean; con
 }
 
 /** Chi tiết MỘT công đoạn (đã có sẵn ở `/api/san-xuat/work-items/{id}`): quyền, phiên bản, lần ghi, trần. */
-export function useCtBuoc(cvId: number | null, tick: number) {
+/** `dauBuoc` là dấu trạng thái của bước đọc ở lệnh: đổi thì đọc lại chi tiết, kẻo lệnh ghi "Đang làm"
+ *  mà chi tiết vẫn là bản trước khi bắt đầu nên không có ô ghi. */
+export function useCtBuoc(cvId: number | null, tick: number, dauBuoc = "") {
   const { token } = useAuth();
   const [ct, setCt] = useState<SxWorkItemChiTiet | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   useEffect(() => { setCt(null); setLoi(null); }, [cvId]);
+  // Câu trả lời của lượt hỏi cũ về muộn thì bỏ, không đè lên lượt mới.
+  const luot = useRef(0);
+  const daNhan = useRef(0);
   const nap = useCallback(() => {
     if (!token || cvId == null) return Promise.resolve();
+    const l = ++luot.current;
     return api.sanXuat.chiTiet(token, cvId)
-      .then((r) => { setCt((cu) => (r.cong_viec.id === cvId ? r : cu)); setLoi(null); })
-      .catch((e) => setLoi(e instanceof ApiError ? e.message : "Không tải được công đoạn."));
+      .then((r) => {
+        if (l < daNhan.current || r.cong_viec.id !== cvId) return;
+        daNhan.current = l;
+        setCt(r);
+        setLoi(null);
+      })
+      .catch((e) => {
+        if (l >= daNhan.current) setLoi(e instanceof ApiError ? e.message : "Không tải được công đoạn.");
+      });
   }, [token, cvId]);
-  useEffect(() => { void nap(); }, [nap, tick]);
+  useEffect(() => { void nap(); }, [nap, tick, dauBuoc]);
   return { ct, loi };
 }
 
@@ -240,7 +253,7 @@ function KhoiInChung({ c, dv }: { c: InChungBuoc; dv: string }) {
 
 /** Phần của bước đang chọn: tên + tổ + mốc giờ và nút thao tác một hàng, dặn dò, khuôn, số liệu, ô ghi sản lượng tại
  *  chỗ, các lần ghi, lỗi KCS (hoặc hàng Gửi nhập kho khi không dùng KCS). Mục trống không vẽ. */
-export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGhi, onNgayGhi, onDaKetThuc, khoNhap }: {
+export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGhi, onNgayGhi, onDaKetThuc, khoNhap, onDocSo }: {
   buoc: BuocXuong;
   ct: SxWorkItemChiTiet | null;
   tick: number;
@@ -255,11 +268,20 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
   onDaKetThuc: () => void;
   /** Số đang gõ dở của dải ghi từng người, theo công đoạn. */
   khoNhap?: KhoNhap;
+  /** Đọc lại số của lệnh từ máy chủ: người khác có thể vừa ghi mà màn chưa kịp nạp. */
+  onDocSo?: () => Promise<unknown>;
 }) {
   const tat = useTat();
   const boKcs = tat("kcs");
   const tungNguoi = !tat("san_luong_tung_nguoi");
   const [hoiKetThuc, setHoiKetThuc] = useState<number | null>(null);
+  const [docSo, setDocSo] = useState<"dang" | "loi" | null>(null);
+  const moHoi = () => {
+    setHoiKetThuc(buoc.cong_viec_id);
+    if (!onDocSo) return;
+    setDocSo("dang");
+    onDocSo().then(() => setDocSo(null), () => setDocSo("loi"));
+  };
   const q = (ct?.quyen ?? {}) as Record<string, boolean | undefined>;
   const luuY = buoc.luu_y.filter((m) => m.noi_dung);
   const lan = ct?.san_luong.batches ?? [];
@@ -310,8 +332,10 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
   const daGhi = buoc.in_chung ? buoc.in_chung.da_ghi : buoc.da_lam;
   const hopKetThuc = (
     <ConfirmDialog open={hoiKetThuc === buoc.cong_viec_id} title={`Kết thúc ${buoc.ten}?`} confirmLabel="Kết thúc" busy={hd.busy}
-      onConfirm={() => void ketThuc()} onCancel={() => setHoiKetThuc(null)}>
-      <p>{daGhi ? `${buoc.in_chung ? "Cả bài đã ghi" : "Đã ghi"} ${num(daGhi)} ${nhanChangLenh(buoc.don_vi, donViTinhLenh)}.` : "Chưa ghi sản lượng."}
+      confirmDisabled={docSo === "dang"} onConfirm={() => void ketThuc()} onCancel={() => setHoiKetThuc(null)}>
+      <p>{docSo === "dang" ? "Đang đọc số đã ghi…"
+        : docSo === "loi" ? "Chưa đọc được số đã ghi. Kiểm lại trước khi kết thúc."
+        : daGhi ? `${buoc.in_chung ? "Cả bài đã ghi" : "Đã ghi"} ${num(daGhi)} ${nhanChangLenh(buoc.don_vi, donViTinhLenh)}.` : "Chưa ghi sản lượng."}
         <br />
         Kết thúc rồi thì không mở lại được.</p>
     </ConfirmDialog>
@@ -351,7 +375,7 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
           </button>
         )}
         {hienKetThuc && (
-          <button type="button" className={`sxx-nut${toi}`} disabled={hd.busy} onClick={() => setHoiKetThuc(buoc.cong_viec_id)}
+          <button type="button" className={`sxx-nut${toi}`} disabled={hd.busy} onClick={moHoi}
             aria-label={`Kết thúc ${buoc.ten}`}>
             <span>Kết thúc</span>
           </button>
@@ -445,7 +469,7 @@ export function PhanCuaBuoc({ buoc, ct, tick, hd, duocGhi, donViTinhLenh, ngayGh
               </button>
             )}
             {hienKetThuc && (
-              <button type="button" className={`sxx-nut${hienGhi ? "" : " sxx-nut--toi"}`} disabled={hd.busy} onClick={() => setHoiKetThuc(buoc.cong_viec_id)}
+              <button type="button" className={`sxx-nut${hienGhi ? "" : " sxx-nut--toi"}`} disabled={hd.busy} onClick={moHoi}
                 aria-label={`Kết thúc ${buoc.ten}`}>
                 <Icon name="badgeCheck" size={15} /><span>Kết thúc</span>
               </button>

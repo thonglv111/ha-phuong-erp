@@ -15,7 +15,7 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from ..models.lsx import TT_DA_DONG, TT_DA_XUONG_XUONG, Lsx
-from ..models.order import SOURCE_THUONG_MAI, STATUS_ORDERED
+from ..models.order import SOURCE_THUONG_MAI, STATUS_CANCELLED, STATUS_ORDERED
 from ..models.san_xuat import CV_HOAN_THANH
 from ..repositories.accounting_repo import AccountingRepository
 from ..repositories.delivery_repo import DeliveryRepository
@@ -96,8 +96,10 @@ def _lenh_mot(bc, l: Lsx, viecs: list, mo_cua: dict) -> dict:
 
 
 def tom_tat_nhieu_don(db: Session, orders: list, *, nguon_san: dict[int, list] | None = None,
-                      lenh_san: dict[int, Lsx] | None = None, bc_san=None) -> dict[int, dict]:
-    """`{order_id: {"mon": [...], "dang_cho": [...]}}` cho các đơn ĐÃ CHỐT. Đơn khác vắng mặt.
+                      lenh_san: dict[int, Lsx] | None = None, bc_san=None,
+                      ca_don_huy: bool = False) -> dict[int, dict]:
+    """`{order_id: {"mon": [...], "dang_cho": [...]}}` cho các đơn ĐÃ CHỐT. Đơn khác vắng mặt; `ca_don_huy`
+    thì tính thêm đơn đã hủy (Theo dõi sản xuất còn bày việc dở ở xưởng).
 
     Tiến độ một đơn đã nạp sẵn mọi thứ dưới đây — truyền vào để khỏi nạp lần hai (trước 06/10/2026
     `tien-do` nạp bối cảnh lệnh HAI lần, ~1/3 số câu SQL của nó):
@@ -106,7 +108,8 @@ def tom_tat_nhieu_don(db: Session, orders: list, *, nguon_san: dict[int, list] |
       · `bc_san`: `boi_canh.nap` của đúng tập lệnh đã xuống xưởng trong `lenh_san`."""
     from .lenh_sx import boi_canh
 
-    orders = [o for o in orders if o is not None and o.status == STATUS_ORDERED]
+    tinh = (STATUS_ORDERED, STATUS_CANCELLED) if ca_don_huy else (STATUS_ORDERED,)
+    orders = [o for o in orders if o is not None and o.status in tinh]
     if not orders:
         return {}
     svc = DeliveryService(DeliveryRepository(db), OrderRepository(db), EmployeeRepository(db), None, None)

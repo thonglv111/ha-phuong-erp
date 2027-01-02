@@ -63,6 +63,13 @@ class AuditLogRepository:
             self.db.flush()
         return entry
 
+    def detail_moi_nhat(self, action: str, target: str) -> str:
+        """Nội dung dòng nhật ký mới nhất của một việc trên một đối tượng; rỗng nếu chưa có."""
+        return self.db.execute(
+            select(AuditLog.detail).where(AuditLog.target == target, AuditLog.action == action)
+            .order_by(AuditLog.id.desc()).limit(1)
+        ).scalar() or ""
+
     def _ten_luc_do(self, actor_user_id: int | None) -> str:
         """Tên người thao tác, chụp tại lúc ghi. Truy vấn thẳng cột `name` chứ không nạp cả
         `User` — đây là đường nóng, mọi thao tác trong hệ đều đi qua."""

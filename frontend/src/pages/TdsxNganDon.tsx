@@ -389,7 +389,12 @@ export function TdsxNganDon({
     <NganPhai
       duongDan="Theo dõi sản xuất"
       tieuDe={don?.order_no ?? "Đơn hàng"}
-      the={don ? <ChipTT mau={mauNhom}>{nhanNhom}</ChipTT> : undefined}
+      the={don ? (
+        <>
+          <ChipTT mau={mauNhom}>{nhanNhom}</ChipTT>
+          {don.don_da_huy && <span className="lds-tag lds-do">Đơn đã hủy</span>}
+        </>
+      ) : undefined}
       phuDe={
         don ? (
           <span className="tdsx-ngan__phu">

@@ -365,7 +365,7 @@ function ODon({ cot, r }: { cot: string; r: TdsxDonDong }) {
   const boKcs = useTat()("kcs");
   switch (cot) {
     case "don":
-      return <td>{r.order_no}</td>;
+      return <td>{r.order_no}{r.don_da_huy && <> <span className="lds-tag lds-do">Đơn đã hủy</span></>}</td>;
     case "khach":
       return r.khach_hang ? <td title={r.khach_hang}>{tenKhachGon(r.khach_hang)}</td> : <td className="lds-mu3">—</td>;
     case "mh":

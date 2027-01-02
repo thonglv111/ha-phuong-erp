@@ -11669,6 +11669,8 @@ export interface LenhSxItem {
   khach_hang: string | null;
   order_id: number | null;
   order_no: string | null;
+  /** Đơn của lệnh đã hủy. */
+  don_da_huy?: boolean;
   /** `date` (không có giờ) ⇒ format bằng `ngay()`. */
   han_hoan_thanh_sx: string | null;
   is_rush: boolean;
@@ -11737,6 +11739,8 @@ export interface LenhSxThongTin {
   loai: string | null;
   order_id: number | null;
   order_no: string | null;
+  /** Đơn của lệnh đã hủy. */
+  don_da_huy?: boolean;
   order_line_id: number | null;
   khach_hang: string | null;
   khach_hang_id: number | null;
@@ -12148,6 +12152,8 @@ export interface TdsxDonVuong {
 export interface TdsxDonDong {
   order_id: number;
   order_no: string;
+  /** Đơn đã hủy. */
+  don_da_huy?: boolean;
   khach_hang: string | null;
   phu_trach: string | null;
   so_mon: number;

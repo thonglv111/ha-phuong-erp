@@ -692,7 +692,8 @@ class StockRequestService:
         return levels, on_hand
 
     def goi_y_kho_xuat(self, req) -> int | None:
-        """Gợi ý "Kho (xuất từ)" khi lập phiếu XUẤT: chọn kho có NHIỀU hàng nhất theo THỨ TỰ
+        """Gợi ý "Kho (xuất từ)" khi lập phiếu XUẤT: yêu cầu ghi kho nào và kho đó còn hàng thì lấy
+        đúng kho đó; không thì chọn kho có NHIỀU hàng nhất theo THỨ TỰ
         dòng của yêu cầu — kho nào tồn mặt hàng ĐẦU tiên nhiều nhất thì chọn; hoà thì xét mặt
         hàng thứ 2, thứ 3… (so sánh từ điển). Không kho nào còn lô của các mặt hàng này → None
         (giữ nguyên kho đang chọn, không ép bừa). Chỉ đọc — không đụng tồn."""
@@ -706,6 +707,9 @@ class StockRequestService:
 
         def vector(kho_id: int) -> tuple[float, ...]:
             return tuple(by_kho.get(h, {}).get(kho_id, 0.0) for h in hangs)
+
+        if req.kho_id is not None and any(v > 0 for v in vector(req.kho_id)):
+            return req.kho_id
 
         # Vector tồn theo đúng thứ tự dòng: lớn hơn (so từ điển) = ưu tiên. Hoà tất cả → kho_id
         # nhỏ nhất cho ổn định (−k để max chọn số nhỏ). Toàn 0 ⇒ coi như không gợi ý được.

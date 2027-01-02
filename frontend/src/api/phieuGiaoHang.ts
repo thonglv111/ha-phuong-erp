@@ -121,6 +121,8 @@ export interface PhieuGiaoHangDongCT {
   da_ghi: number;
   /** Khách đã trả, đang chờ kho ghi sổ phiếu nhập. */
   cho_tra: number;
+  /** Tổng số khách đã trả, gồm cả phần kho đã nhập lại. */
+  da_tra?: number;
   /** Số còn trả được (đã trừ phần đang chờ kho). */
   con_tra: number;
   /** Phần của `con_tra` chưa lập hóa đơn: trả được ngay, không phải điều chỉnh hóa đơn trước. */
@@ -235,6 +237,10 @@ export interface HangCuaDon {
   /** Chỉ có khi người xem có Xem tiền. `don_gia` là giá sau CK; `don_gia_goc` chỉ có khi dòng có CK. */
   don_gia?: number;
   don_gia_goc?: number | null;
+  /** Tiền và số đặt của cả dòng đơn, số đã lên các phiếu trước: để tính thành tiền đúng như máy chủ. */
+  tien_dat?: number;
+  so_dat?: number;
+  so_truoc?: number;
   vat_pct?: number;
   ck_pct?: number | null;
   ck_tien?: number | null;
@@ -287,9 +293,9 @@ export const phieuGiaoHangApi = {
     Promise<{ items: DonLayDuoc[]; total: number; trang: number }> {
     return authed(`${GOC}/don-lay-duoc${chuoiLoc(p)}`, token);
   },
-  hangCuaDon(token: string, order_ids: number[], kho_id?: number | null): Promise<HangCuaDon[]> {
+  hangCuaDon(token: string, order_ids: number[], kho_id?: number | null, phieu_id?: number | null): Promise<HangCuaDon[]> {
     const q = order_ids.map((i) => `order_ids=${i}`).join("&");
-    return authed<HangCuaDon[]>(`${GOC}/hang-cua-don?${q}${kho_id ? `&kho_id=${kho_id}` : ""}`, token);
+    return authed<HangCuaDon[]>(`${GOC}/hang-cua-don?${q}${kho_id ? `&kho_id=${kho_id}` : ""}${phieu_id ? `&phieu_id=${phieu_id}` : ""}`, token);
   },
   khoXuat(token: string): Promise<KhoXuat> {
     return authed<KhoXuat>(`${GOC}/kho-xuat`, token);

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from sqlalchemy.orm.attributes import flag_modified
+
 from ..models.bai_ghep import BaiGhep
 from ..models.lsx import Lsx
 from ..repositories.lsx_repo import TAB_CHO
@@ -249,6 +251,7 @@ class LsxGiaoService:
         doi = [x for x in ds if x.nguoi_phu_trach_id == user_id and x.phu_trach_mo_luc is None]
         for x in doi:
             x.phu_trach_mo_luc = bay_gio
+            flag_modified(x, "updated_at")   # mở xem không phải là sửa: giữ nguyên mốc
         if doi:
             self.repo.commit()
         return bool(doi)

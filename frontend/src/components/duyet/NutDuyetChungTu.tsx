@@ -23,6 +23,7 @@ import { ApiError, authed } from "../../api/client";
 import { duyetViecApi, type ChiTietViec } from "../../api/duyetViec";
 import { nhacHopThu, SU_KIEN_HOP_THU } from "../../lib/demHopThu";
 import { phatToast } from "../../lib/toastNoi";
+import { useDocNoiTiep } from "../../lib/useDocNoiTiep";
 import type { DongCanSua } from "./HopTraLai";
 import { useDangChoDuyet, useKhiDuyetXong } from "./HoanDuyet";
 import { useDuongChungTu } from "./TabQuyTrinh";
@@ -64,21 +65,20 @@ export function useDuyetChungTu(token: string, loai: string, id: string | number
   }, [taiLai]);
 
   const tab = useDuongChungTu(token, loai, id, lan);
-  useEffect(() => {
-    if (!khoa) return;
-    let bo = false;
-    void (async () => {
+  // Đọc không được thì giữ cái đang xem; tab Quy trình tự nói lỗi.
+  useDocNoiTiep(
+    khoa && `${token}|${khoa}`, String(lan),
+    async () => {
       const tom = await authed<{ taskId: string | null; canWithdraw: boolean }>(
         `/api/duyet/documents/${encodeURIComponent(loai)}/${encodeURIComponent(String(id))}/summary`, token);
       const viec = tom.taskId ? await duyetViecApi.chiTiet(token, tom.taskId) : null;
-      if (bo) return;
-      setToi((cu) => ({
-        khoa, viec, rutDuoc: tom.canWithdraw,
-        tungGiu: viec?.taskId ?? (cu.khoa === khoa ? cu.tungGiu : null),
-      }));
-    })().catch(() => {}); // Không đọc được thì giữ cái đang xem; tab Quy trình tự nói lỗi.
-    return () => { bo = true; };
-  }, [token, khoa, loai, id, lan]);
+      return { viec, rutDuoc: tom.canWithdraw };
+    },
+    ({ viec, rutDuoc }) => setToi((cu) => ({
+      khoa, viec, rutDuoc, tungGiu: viec?.taskId ?? (cu.khoa === khoa ? cu.tungGiu : null),
+    })),
+    () => {},
+  );
 
   const dung = toi.khoa === khoa;
   const viec = dung ? toi.viec : null;

@@ -197,3 +197,16 @@ describe("TheoDoiSanXuatPage · theo đơn", () => {
     expect(within(bang).getByText("Tờ hướng dẫn")).toBeInTheDocument();
   });
 });
+
+describe("TheoDoiSanXuatPage · đơn đã hủy còn việc ở xưởng", () => {
+  it("dòng và đầu ngăn ghi Đơn đã hủy", async () => {
+    const huy = { ...DONG, don_da_huy: true, vuong: null, con_ngay: null };
+    stubApi({ list: { ...LIST, items: [huy] }, ct: { ...CT_MOT, don: huy } });
+    ve();
+    const dong = (await screen.findByText("DH007")).closest("tr")!;
+    expect(within(dong).getByText("Đơn đã hủy")).toBeInTheDocument();
+    await userEvent.click(dong);
+    const ngan = await screen.findByRole("dialog");
+    expect(within(ngan).getByText("Đơn đã hủy")).toBeInTheDocument();
+  });
+});

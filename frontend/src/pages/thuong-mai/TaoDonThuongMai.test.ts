@@ -15,6 +15,10 @@ describe("trang Tạo đơn thương mại", () => {
     expect(nhanNutChinh(true, false)).toBe("Tạo, chốt và thu tiền");
     expect(nhanNutChinh(false, true)).toBe("Tạo, chốt và xuất hàng");
     expect(nhanNutChinh(false, false)).toBe("Tạo và chốt đơn");
+    // Kho do người khác giữ: mới gửi yêu cầu cho kho, chưa xuất.
+    expect(nhanNutChinh(true, true, true)).toBe("Tạo, chốt, gửi kho và thu tiền");
+    expect(nhanNutChinh(false, true, true)).toBe("Tạo, chốt và gửi kho");
+    expect(nhanNutChinh(true, false, true)).toBe("Tạo, chốt và thu tiền");
   });
 });
 

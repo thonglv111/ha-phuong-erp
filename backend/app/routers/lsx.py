@@ -405,7 +405,9 @@ def _bao_giao_lenh(db: Session, *, ma: list[str], nguoi_nhan_id: int, actor: Use
         return
     hub.gui({"type": "lsx_giao", "codes": ma, "nguoi_giao": actor.name or actor.username},
             nguoi=[nguoi_nhan_id])
-    bao(db, kenh=MODULE, loai="giao_lsx", actor_id=actor.id, nguoi_nhan=nguoi_nhan_id, ma=ma[0])
+    # Một thứ thì mã tin là đúng mã đó để bấm vào mở thẳng; nhiều thứ thì không khớp mã nào, bấm ra danh sách.
+    nhan = ma[0] if len(ma) == 1 else f"{ma[0]} và {len(ma) - 1} lệnh khác"
+    bao(db, kenh=MODULE, loai="giao_lsx", actor_id=actor.id, nguoi_nhan=nguoi_nhan_id, ma=nhan)
 
 
 @router.get("/nguoi-nhan", response_model=list[NguoiLamLenhOut])
@@ -481,6 +483,8 @@ def get_item(
     svc = _svc(db)
     try:
         lsx = svc.get(lsx_id)
+    except LsxNotFound as exc:
+        raise _map(LsxNotFound(svc.cau_khong_con(lsx_id) or str(exc)))
     except Exception as exc:
         raise _map(exc)
     _guard_scope(db, lsx, user, authz)

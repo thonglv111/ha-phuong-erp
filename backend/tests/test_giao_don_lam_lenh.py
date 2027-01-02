@@ -14,6 +14,7 @@ from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.models.audit import AuditLog
+from app.models.bai_ghep import BaiGhep, BaiGhepThanhVien
 from app.models.lsx import TT_NHAP, Lsx
 from app.models.module_notification import ModuleNotification
 from app.models.order import STATUS_ORDERED, Order, OrderLine
@@ -186,3 +187,37 @@ def test_don_moi_chi_bao_nguoi_giao():
     from app.services.thong_bao_man import KENH
 
     assert "reassign" in KENH["san_xuat"]
+
+
+def test_tin_giao_lenh_mo_dung_lenh(client):
+    """Một lệnh hoặc một bài thì tin trong Hộp thư mở thẳng lệnh, bài đó; giao nhiều thứ một lượt thì ra
+    danh sách."""
+    ids = _cay()
+    db = SessionLocal()
+    try:
+        bai = BaiGhep(ma="GB-TIN-1", trang_thai=TT_NHAP)
+        db.add(bai)
+        db.flush()
+        db.add_all([BaiGhepThanhVien(bai_ghep_id=bai.id, lsx_id=ids[k]) for k in ("l3a", "l3b")])
+        db.commit()
+        bai_id = bai.id
+    finally:
+        db.close()
+    hg, hl = _login(client, "giao_don_kh"), _login(client, "lam_lenh_kh")
+
+    def dich(cau: str) -> dict:
+        r = client.get("/api/hop-thu", headers=hl, params={"tab": "all"})
+        assert r.status_code == 200, r.text
+        [tin] = [x for x in r.json()["items"] if x["title"] == cau]
+        return tin["target"]
+
+    assert _giao(client, hg, [ids["l1"]], ids["lam"]).status_code == 200
+    assert dich(f"Lệnh sản xuất {L1} được giao cho bạn") == {"kenh": "san_xuat", "params": {"openLsxId": ids["l1"]}}
+
+    r = client.post("/api/lsx/giao", headers=hg, json={"bai_ghep_ids": [bai_id], "nguoi_nhan_id": ids["lam"]})
+    assert r.status_code == 200, r.text
+    assert dich("Lệnh sản xuất GB-TIN-1 được giao cho bạn")["params"] == {"openBaiGhepId": bai_id}
+
+    assert _giao(client, hg, [ids["l1"], ids["l2"]], ids["lam2"]).status_code == 200
+    hl = _login(client, "lam_lenh_kh2")
+    assert dich(f"Lệnh sản xuất {L2} và 1 lệnh khác được giao cho bạn") == {"kenh": "san_xuat", "params": {}}

@@ -37,11 +37,12 @@ export function donDaLuu(e: unknown): { orderId: number; ma: string } | null {
   return d?.loai === "don_da_luu" ? { orderId: d.order_id!, ma: d.ma_don! } : null;
 }
 
-/** Chữ nút chính theo hai lựa chọn Thanh toán và Xuất hàng. */
-export function nhanNutChinh(traNgay: boolean, xuatNgay: boolean): string {
-  if (traNgay && xuatNgay) return "Tạo, chốt, xuất hàng và thu tiền";
+/** Chữ nút chính theo hai lựa chọn Thanh toán và Xuất hàng. `guiKho`: kho do người khác giữ, bấm xong
+ *  mới gửi yêu cầu cho kho, hàng chưa xuất. */
+export function nhanNutChinh(traNgay: boolean, xuatNgay: boolean, guiKho = false): string {
+  if (traNgay && xuatNgay) return guiKho ? "Tạo, chốt, gửi kho và thu tiền" : "Tạo, chốt, xuất hàng và thu tiền";
   if (traNgay) return "Tạo, chốt và thu tiền";
-  if (xuatNgay) return "Tạo, chốt và xuất hàng";
+  if (xuatNgay) return guiKho ? "Tạo, chốt và gửi kho" : "Tạo, chốt và xuất hàng";
   return "Tạo và chốt đơn";
 }
 
@@ -233,7 +234,8 @@ export function TaoDonThuongMai({ order, tuBaoGia, onClose, onSaved, onDoDang, n
   const traLai = cachNhan === "cash" ? Math.max(0, soDua - tong) : 0;
   const conPhaiThu = Math.max(0, tong - phieuGhi);
   // Sửa đơn nháp: đơn đã có nên nút nói "Lưu" thay cho "Tạo".
-  const nutChinh = order ? nhanNutChinh(traNgay, xuatNgay).replace(/^Tạo/, "Lưu") : nhanNutChinh(traNgay, xuatNgay);
+  const chuNut = nhanNutChinh(traNgay, xuatNgay, !!kho && !kho.ghi_so_duoc);
+  const nutChinh = order ? chuNut.replace(/^Tạo/, "Lưu") : chuNut;
 
   /** Dòng gửi đi, hoặc câu nói ô mặt hàng còn thiếu / sai đầu tiên (`sai` = đã gõ nhưng sai). */
   function kiemDong(): { lines: DongThuongMaiInput[] } | { loi: string; sai?: boolean } {
