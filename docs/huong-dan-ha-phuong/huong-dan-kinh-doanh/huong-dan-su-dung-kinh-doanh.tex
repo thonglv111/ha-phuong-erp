@@ -863,8 +863,8 @@ phiếu giao chưa xuất xong, thì phải xử lý các chứng từ đó trư
 Hủy đơn thì các lệnh sản xuất còn đang lập của đơn (\oo{Nháp}, \oo{Sẵn sàng}) tự bị xoá theo, lệnh đang nằm trong bài ghép
 thì tự rút khỏi bài. Lệnh đã lập kế hoạch hoặc đã phát hành xuống xưởng thì giữ nguyên. Lệnh nào còn nằm lại, hộp \oo{Đã
 hủy đơn} liệt kê mã lệnh kèm lý do, ví dụ \q{LSX26-0014 đã phát hành, giữ nguyên}: báo Kế hoạch sản xuất xử lý tiếp các
-lệnh đó. Lệnh nằm lại không đẩy xuống xưởng được nữa. Lệnh đã xuống xưởng thì xưởng thấy thẻ \q{Đơn đã hủy} và không bắt đầu thêm
-công đoạn nào.
+lệnh đó. Lệnh nằm lại không đẩy xuống xưởng được nữa. Lệnh đã xuống xưởng thì xưởng thấy thẻ \q{Đơn đã hủy}, không bắt đầu thêm
+công đoạn nào và không xin vật tư cho công đoạn chưa bắt đầu.
 
 \Needspace*{14\baselineskip}
 \subsection{Chờ cọc}\label{don-coc}
@@ -914,6 +914,7 @@ Hạn giao cam kết ở bên phải dòng tóm tắt, quá hạn thì có chữ
 \begin{boicanh}
 \duong{Sản xuất > Theo dõi sản xuất} gom mọi đơn đã xuống xưởng vào một bảng. Đây là màn trả lời khách nhanh nhất:
 mỗi dòng một đơn, thấy ngay đơn đang làm gì, có vướng gì, còn bao lâu tới hạn. Bảng chỉ hiện đơn trong phạm vi quyền của bạn.
+Đơn đã hủy mà xưởng còn công đoạn làm dở thì vẫn nằm trong bảng, gắn thẻ \q{Đơn đã hủy}, tới khi xưởng kết thúc công đoạn đó.
 \end{boicanh}
 
 Các tab trên cùng lọc nhanh: \oo{Cần để ý} (trễ hạn, đang vướng), \oo{Đang làm}, \oo{Chờ giao}, \oo{Đã giao đủ}.
@@ -1255,7 +1256,8 @@ của đơn.
 \begin{itemize}
 \item \oo{Lưu nháp}: chỉ cần khách và mặt hàng. Đơn giữ cả các lựa chọn xuất hàng và thanh toán.
 \item Nút chính (ví dụ \oo{Tạo, chốt, xuất hàng và thu tiền}, chữ đổi theo lựa chọn của bạn): lưu rồi chốt, xuất, thu
-ngay trên đơn đó. Nút mờ thì chân trang nhắc ô còn thiếu.
+ngay trên đơn đó. Kho do người khác giữ thì nút ghi \oo{gửi kho} thay cho \oo{xuất hàng}: bấm xong kho mới nhận yêu cầu,
+hàng xuất khi thủ kho ghi sổ. Nút mờ thì chân trang nhắc ô còn thiếu.
 \item Đơn nháp muốn sửa thì bấm \oo{Sửa} ở ngăn đơn, trang mở lại đúng như đã chọn. Đổi khách thì người phụ trách
 đổi theo.
 \end{itemize}
